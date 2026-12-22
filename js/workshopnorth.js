@@ -636,11 +636,24 @@ function northFloorOn(floor) {
       return on;
     }
 // The cab to a floor (empty, or carrying the forklift: onY gets the cab floor's world height each frame)
+// The gate of an upper floor's lift opening: up out of the way (its foot 2.9 m over the deck) before anything goes in or out,
+// down again before the car leaves. Shut wherever the car is not (BUG-205: it was one fixed box, and the forklift drove through)
+const WN_GATE_RISE = 4.6;
+async function wnLiftGateSlide(floor, to) {
+      const G = wnBuilt.north && wnBuilt.north.userData.liftGates && wnBuilt.north.userData.liftGates[floor];
+      if (!G || G.k === to) return;
+      const from = G.k;
+      await wsAnimate(1400 * Math.abs(to - from), t => { const e = t * t * (3 - 2 * t); G.k = from + (to - from) * e; G.gate.position.y = G.y + WN_GATE_RISE * G.k; });
+      G.k = to; G.gate.position.y = G.y + WN_GATE_RISE * to;
+    }
+// Which floor the car stands at now (0: between floors)
+function wnLiftFloorNow() { const g = wnBuilt.north, y = g && g.userData.liftCab ? g.userData.liftCab.position.y : 0; return NORTH_BUILDING.floors.findIndex(f => Math.abs(f - y) < 0.05) + 1; }
 async function wnCabTo(floor, onY = null) {
       const B = NORTH_BUILDING, g = wnBuilt.north || buildNorthBuilding3D(), cab = g && g.userData.liftCab;
       if (!cab) return;
       const from = cab.position.y, to = B.floors[floor - 1];
       if (Math.abs(to - from) > 0.01) {
+        await wnLiftGateSlide(wnLiftFloorNow(), 0);
         const ms = Math.max(1200, Math.abs(to - from) / (B.lift.mps * 1.6) * 1000);
         // (eased at both ends, like the cab's other rides)
         await wsAnimate(ms, k => {
@@ -652,6 +665,7 @@ async function wnCabTo(floor, onY = null) {
       cab.position.y = to;
       if (onY) onY(g.position.y + to);
       wnJobTrip.liftFloor = floor;
+      await wnLiftGateSlide(floor, 1);
     }
 // --- The Blender model (assets/models/workshop/north_building.glb, tools/blender/workshop/north_building.py) ---
 // Its pieces "<group>__<name>" replace the drawn walls (each side keeps its own fading cladding material), decks
@@ -778,7 +792,11 @@ function buildNorthBuilding3D() {
         // a guard rail round the stairwell's east side
         mmBox(struct, 0.06, 1.1, SG.landZ - SG.z0, yellow, SG.x1 + 0.05, y, (SG.z0 + SG.landZ) / 2);
         // a guard rail round the shaft's open side on the decks (a gate at the cab)
-        mmBox(g, 0.06, 1.1, L.d, yellow, lx1 + 0.1, y, L.z);
+        // (it goes up between two posts while the car stands at that floor: wnLiftGateSlide)
+        const gate = mmGroup(g, lx1 + 0.1, y, L.z), bar = mmBox(gate, 0.06, 1.1, L.d - 0.4, yellow, 0, 0, 0);
+        gate.name = `lift_gate_${i + 2}`; bar.userData.wsKeep = true;
+        [-1, 1].forEach(sz => mmBox(g, 0.12, WN_GATE_RISE + 1.2, 0.12, navy, lx1 + 0.2, y, L.z + sz * (L.d / 2 - 0.2)));
+        (g.userData.liftGates = g.userData.liftGates || {})[i + 2] = { gate, y, k: 0 };
         mmBox(g, L.w, 0.06, 0.06, yellow, L.x, y + 1.05, lz0 - 0.05);
         mmBox(g, L.w, 0.06, 0.06, yellow, L.x, y + 1.05, lz1 + 0.05);
       });
@@ -1826,6 +1844,7 @@ async function wnRideCab(floor, rider) {
       const B = NORTH_BUILDING, g = wnBuilt.north, cab = g.userData.liftCab;
       const from = B.floors[wnJobTrip.liftFloor - 1], to = B.floors[floor - 1];
       const ms = Math.max(1200, Math.abs(to - from) / (B.lift.mps * 1.6) * 1000), base = g.position.y;
+      if (from !== to) await wnLiftGateSlide(wnLiftFloorNow(), 0);
       await tripRide(ms, e => {
         const y = from + (to - from) * e;
         cab.position.y = y;
@@ -1833,6 +1852,7 @@ async function wnRideCab(floor, rider) {
       });
       cab.position.y = to;
       wnJobTrip.liftFloor = floor;
+      await wnLiftGateSlide(floor, 1);
     }
 
 // What a machine's act(ctx) gets here: the same as in the Workshop (wsContext), on this building's floors

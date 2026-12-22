@@ -270,7 +270,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-198 [read, Skins #1] weldGloveFore (js/weldgloves.js:340) keeps the forearm size by hand joint: after a skin change a glove's cuff keeps the old skin's size. Owner: Skins #2, fix/skins.
 - [ ] BUG-199 [seen in the game and measured, Skins #1, all 30 skins] 8 skins stand on one flat slab instead of two boots, 5 have a gap at the waist, most of the later 20 are Classic in another colour with plain shapes stuck on, pads and wings go up to 19 cm into the head. Table per skin: .claude/handoffs/fix-skins.md on fix/skins. Owner: Skins #2.
 
-- [ ] BUG-200 [read, Item models #10] His way to the welder with the gas cylinder cart crosses the empty weld pallet on the floor (WELD_PALLET, js/weldcrane.js); there is no other way in. Owner: Forklift #3, fix/forklift-real2.
+- [ ] BUG-200 [read, Item models #10] His way to the welder with the gas cylinder cart crosses the empty weld pallet on the floor (WELD_PALLET, js/weldcrane.js); there is no other way in. Owner: Forklift #3, fix/forklift-real2. The way is about 2.2 m wide; the pallet is turned a quarter and put to one side, about 1.2 m stays clear.
 
 - [ ] BUG-201 [measured, Ways on foot #1] The walk planner knows nothing of water or ice: from NetNode to the west shore the way cuts over the lake and he gives up at (-11.6, 8.5). Owner: Ways on foot #1, fix/ways.
 - [ ] BUG-202 [measured, Ways on foot #1] Long ways round: house to garden 40 u for 13 straight, cafe 38 for 16; indoors Workshop 1 printers 9 to 11 for 3 to 4, north floor 2 MJF 29 for 10, binder printer 25 for 9. Cause being looked for. Owner: Ways on foot #1.
@@ -278,7 +278,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-203 [live, Forklift #3, only on fix/factory-line3] A pallet set on floor 2's top shelf ends 5 cm too low, in the beams. Owner: Electronics floor #7 (use flSetDown).
 - [ ] BUG-204 [probe, Forklift #3; main not checked] The forklift passes through panels at three doors; whether they are doors that stay shut is being looked at. Owner: Forklift #3, fix/forklift-real2. They are roller doors that do open; the probe did not follow their curtains. Being measured again.
 
-- [ ] BUG-205 [seen and measured, Forklift #3] The yellow gate at the freight lift on the north building's upper floors (js/workshopnorth.js:795) never opens: the forklift and its load drive straight through it. Owner: Forklift #3, fix/forklift-real2.
+- [ ] BUG-205 [seen and measured, Forklift #3] The yellow gate at the freight lift on the north building's upper floors (js/workshopnorth.js:795) never opens: the forklift and its load drive straight through it. Owner: Forklift #3, fix/forklift-real2. Built on fix/forklift-real2 after 7d21db2; full gates and live checks running.
 
 - [ ] BUG-206 [read, Workshop #19] An engine pull on a machine at the column lifts or on the floor rolls the hoist to the two-post lift's spot (js/garagehall.js HOIST_WAY). Owner: Workshop #20, fix/workshop-next.
 

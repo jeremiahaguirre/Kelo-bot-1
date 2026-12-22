@@ -9,7 +9,7 @@ High, headless, software drawing, JS time only. NO graphics card and no Windows 
 | js/cloudpuffs.js: clouds in one go | 318 -> 147 draws, 12.7 -> 11.7 ms in a view with clouds |
 | js/explore.js: the Explore arm at rest looks every third frame | Workshop 39.3 -> 34.2 ms |
 | Unlocking LA: road surfaces (js/roads.js, same mesh number for number) and railway in steps; far chunks joined (js/chunks.js) and near hills made (js/scene.js) over frames | cured from single pieces of 40 to 95 ms; no before/after freeze count of their own |
-| BUG-220: changing worlds in Explore puts the lens at the station | live, both looks |
+| BUG-220: changing worlds in Explore puts the lens at the station | live on the way home; the way into LA has the same call but was NOT run |
 | Home after the train: scripts/la-home-sight.cjs | whole at first sight; later only snow, a flying lamp, hills' near detail |
 Pictures (scripts/perf-shots.cjs, off against on): day and night, High and Medium, the same but for the noise the same setting shows against itself (shadow edges, once 8327 px).
 Tried and dropped: Kelo-1 as a batch (51 draws fewer, no time saved); joining LA by material per chunk (nothing gained at Bright Byte).

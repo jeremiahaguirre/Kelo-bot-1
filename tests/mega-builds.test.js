@@ -357,6 +357,14 @@ describe('mega builds: stages in order, progress only from a built stage', () =>
     runInCtx(ctx, `state.hydration = 90;`);
     assert.equal(runInCtx(ctx, `megaWhyNotNow(state.projects[0])`), null);
   });
+
+  it('he stops to recharge before bed takes him (his charge is state.health; below 40, bed at 30: BUG-25)', () => {
+    const ctx = setup();
+    runInCtx(ctx, `state.projects.unshift({ id: 'hc', key: 'mega_ferry_pier_5', status: 'gathering', startedAt: 1 }); state.fullness = 90; state.hydration = 90; state.health = 39; var hr = 10; worldNow = () => ({ hour: hr });`);
+    assert.equal(runInCtx(ctx, `megaWhyNotNow(state.projects[0])`), 'I need to recharge first');
+    runInCtx(ctx, `state.health = 80;`);
+    assert.equal(runInCtx(ctx, `megaWhyNotNow(state.projects[0])`), null);
+  });
 });
 
 // js/woodshop.js wraps buildProject: only a lumber stage of a big project is milled in the woodshop

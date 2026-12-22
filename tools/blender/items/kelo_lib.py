@@ -131,7 +131,8 @@ def shade_smooth(o, angle=40):
     o.data.set_sharp_from_angle(angle=math.radians(angle)) if hasattr(o.data, 'set_sharp_from_angle') else None
 
 def join_all(name):
-    objs = [o for o in bpy.context.scene.objects if o.type == 'MESH']
+    # (a part marked o['part'] = 1 stays its own named node, for the game to move)
+    objs = [o for o in bpy.context.scene.objects if o.type == 'MESH' and not o.get('part')]
     for o in objs: apply(o)
     bpy.ops.object.select_all(action='DESELECT')
     for o in objs: o.select_set(True)

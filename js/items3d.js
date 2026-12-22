@@ -436,6 +436,20 @@ function group(...children) {
       return g;
     }
 
+// One geometry holding a copy of `geo` at each of `matrices` (repeated small parts drawn in one call)
+function copiesJoined(geo, matrices) {
+      const src = geo.index ? geo.toNonIndexed() : geo.clone(), out = new THREE.BufferGeometry();
+      const copies = matrices.map(m => src.clone().applyMatrix4(m));
+      Object.keys(src.attributes).forEach(n => {
+        const size = src.attributes[n].itemSize, len = src.attributes[n].count * size, arr = new Float32Array(len * copies.length);
+        copies.forEach((c, i) => arr.set(c.attributes[n].array, i * len));
+        out.setAttribute(n, new THREE.BufferAttribute(arr, size));
+      });
+      copies.forEach(c => c.dispose());
+      src.dispose();
+      return out;
+    }
+
 // Real-size fruit heaped in a small woven basket (built in metres). `kind` picks the fruit's own
 // shape and skin from everydaymodels.js (apple, peach, cherry, berry) when it is loaded.
 function fruitBasket(color, radius, count, kind = 'berry') {
@@ -450,13 +464,24 @@ function fruitBasket(color, radius, count, kind = 'berry') {
       rim.rotation.x = Math.PI / 2;
       rim.position.y = 0.09;
       const g = group(wicker, handle, rim);
+      // One fruit, copied to every spot and joined part by part: a heap of 60 berries is two draw calls, not 120
+      const one = typeof fruitPiece === 'function' ? fruitPiece(kind, color, radius) : group(mesh(new THREE.SphereGeometry(radius, 10, 8), color, { roughness: 0.4 }));
+      const spots = [], euler = new THREE.Euler(), unit = new THREE.Vector3(1, 1, 1);
       for (let i = 0; i < count; i++) {
         const a = i * 2.4, ring = Math.sqrt(i / count) * (0.12 - radius);
-        const fruit = typeof fruitPiece === 'function' ? fruitPiece(kind, color, radius) : mesh(new THREE.SphereGeometry(radius, 10, 8), color, { roughness: 0.4 });
-        fruit.position.set(Math.cos(a) * ring, 0.07 + radius + (1 - i / count) * radius * 1.4, Math.sin(a) * ring);
-        fruit.rotation.set((i % 3) * 0.4, a, (i % 2) * 0.3);
-        g.add(fruit);
+        spots.push(new THREE.Matrix4().compose(new THREE.Vector3(Math.cos(a) * ring, 0.07 + radius + (1 - i / count) * radius * 1.4, Math.sin(a) * ring),
+          new THREE.Quaternion().setFromEuler(euler.set((i % 3) * 0.4, a, (i % 2) * 0.3)), unit));
       }
+      one.updateMatrixWorld(true);
+      const parts = [];
+      one.traverse(o => { if (o.isMesh) parts.push(o); });
+      parts.forEach(o => {
+        const heap = new THREE.Mesh(copiesJoined(o.geometry, spots.map(m => m.clone().multiply(o.matrixWorld))), o.material);
+        heap.castShadow = o.castShadow;
+        heap.receiveShadow = o.receiveShadow;
+        g.add(heap);
+        o.geometry.dispose();
+      });
       return realSize(g);
     }
 
@@ -695,6 +720,8 @@ function splitItemList(name) {
       // So is a thing whose real model shows all of it ("sand bucket and spade", js/realmodels.js)
       const real = typeof realModelEntry === 'function' ? realModelEntry(lower) : null;
       if (real && real.whole && real.whole.test(lower)) return null;
+      // (and a farm implement by its full name, js/farm2models.js, or a bulk load: "Screened compost, 10 m³ load")
+      if (/\d\s*m³/.test(lower) || ITEM_MODEL_RULES.some(([re]) => re.whole && re.test(lower))) return null;
       if (/^(an? )?(parts kit|tools for|set of|kit of|pair of|box of|bundle of|bag of|survey kit)\b|\b(set|kit)$|^[^:]+:/.test(lower.replace(/\([^)]*\)/g, '').trim())) return null;
       const parts = lower.replace(/\([^)]*\)/g, ' ').split(/\s*(?:,|&|\+|\band\b)\s*/i).map(p => p.trim()).filter(p => p.length > 2);
       if (parts.length < 2 || parts.length > 5 || parts.some(p => !/[a-z]{3}/.test(p))) return null;
@@ -737,6 +764,8 @@ function buildItemModel3D(name, { kind = 'gift', thumb = null, label = true } = 
         const kit = /^(parts kit|tools for|roadwork kit|runway kit)/.test(lower);
         if (!kit && typeof applyMaterialLook === 'function') applyMaterialLook(model, name);
         if (!kit && typeof polishItemSurfaces === 'function') polishItemSurfaces(model, name);
+        // Its real surfaces at real size: leather, wool, brushed steel... (js/surfaces.js)
+        if (!kit && typeof surfaceItem === 'function') surfaceItem(model, name);
         // Standing on y = 0, so it sits on a shelf, the pick-up table or the ground (js/itemmodels.js)
         if (typeof imGround === 'function' && !model.userData.fullSize) imGround(model);
       }
@@ -846,7 +875,10 @@ function setCarriedObject(object3d, holdMs = 0, opts = null) {
       const old = carriedObject;
       carriedObject = object3d || null;
       // Anything not already sized is held at life size, up to an armful
-      if (carriedObject && carriedObject.scale.x === 1) lifeSize(carriedObject, 1.4);
+      // (a long tool he grips by its handle is held at its full real length, js/longtools.js)
+      const long = carriedObject && carriedObject.userData.realSize && typeof keloLongKind === 'function' && keloLongKind(carriedObject);
+      if (long) lifeSize(carriedObject);
+      else if (carriedObject && carriedObject.scale.x === 1) lifeSize(carriedObject, 1.4);
       carriedUntil = holdMs > 0 ? Date.now() + holdMs : 0;
       if (carriedObject) carriedObject.traverse(o => { if (o.userData && o.userData.isLabel) o.visible = false; });
       // He reaches for it and sets the old one down for real (js/kelo-handoff.js)

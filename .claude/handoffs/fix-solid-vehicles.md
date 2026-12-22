@@ -10,6 +10,7 @@ Holds trial/fiftysixth 12c92f65 and fix/solid-world 3fb201ec (merged, one checke
 ## Numbers (steps finished; vehicle seconds in things; metres; one run each)
 - main: 24 of 43, 280 s, 3,825 m. This branch (build of 8f, before the last commit): 30 of 43, 13.6 s, 3,357 m, 12.4 s of them in the unfinished haul v7. Vehicle in vehicle main 70 s, here 0.5 s (v10, not looked at). main's v1 to v7 were counted with the checker before the merge of fix/solid-world, so measure both again with one version.
 - After the last commit, one run by probe, not by the checker: v9 finished, 196 s and 294 m (main 206 s, 300 m).
+- Tests: npm run test:affected on 69bcd53: 35 failed lines in 5 files, all one cause (drvSize measured stand-ins without a model again), cured after it; those 5 files and 3 more then pass 48 of 48. The whole affected set was not run again.
 ## Next
 1. Trips still worse than main:
    - v7 haul: the excavator, off the route grid (x > 88), drives at its place (92.7, -110.2) and its boom, 9 u ahead of it, meets the hall's corner (87.1, -113.9). manPlanJob in js/rigplan.js plans nothing for a crawler off the grid; give it manSpinPlace's way in, or a load place further from the hall (js/lowloader.js, lowloader-load-place).
@@ -19,7 +20,7 @@ Holds trial/fiftysixth 12c92f65 and fix/solid-world 3fb201ec (merged, one checke
    - v1b's second trip is 13 percent longer (141 against 124 m), v8 boat trip turned back on both, v10 the dump truck does not get out of the hall (both), paver "false in 0 s": 67 u is more than a crawler drives itself without a low-loader (llTransportWanted), "home false in 0 s": not looked at.
 2. Reservations for the truck lane, gates, garage doors: not written. Scripted moves not on the check: js/blasting.js 445, turnPlaneTo, js/farmhaul.js, roll onto the hitch, trains. js/forklift.js forkliftDrivePoses with Forklift (js/liftsolid.js; scripts/solid-page.js on fix/solid-forklift is the version to take).
 3. Things in roads, whole list: probe roads.play. Left: Park Lane runs 2.4 u from the hangar wall at z -144 (js/roads.js, Signs and roads #1), plant legs 4.1 u from the loop's middle.
-4. Tests to write: vsNearGrid against vsPoseHits, park places clear of each other, barrier, vsAheadCap; frame time in turns with main on Low and High (vsNearGrid, vsAheadCap and 8 bands not measured); old save with machines on the old park places.
+4. Tests to write: vsNearGrid against vsPoseHits, park places clear of each other, barrier, vsAheadCap; frame time in turns with main on Low and High (vsNearGrid, vsAheadCap, vsLookAt and 8 bands not measured; Performance #8, fix/play-freeze5, was asked to profile 69bcd53); old save with machines on the old park places.
 5. Then BUG-128, 195, 212, 213, 20, BUG-239; full gates on a clean checkout.
 ## Unverified
 - How it looks: no picture taken of the depot slab, pump feet, barrier, braces, moved posts and mast. Old saves. Frame times.

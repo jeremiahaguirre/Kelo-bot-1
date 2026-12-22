@@ -47,7 +47,7 @@ function drvSize(v, m) {
       let d = drvDims[v.id];
       // (measured again when its real model has taken its stand-in's place: the compactor was planned 1 u too narrow for good)
       const shape = typeof vsBoxes === 'function' && m.isObject3D ? vsBoxes(v.id, m).n : 0;
-      if (d && d.shape !== shape) d = null;
+      if (d && shape && d.shape !== shape) d = null;
       if (!d) {
         const r = m.rotation.y; m.rotation.y = 0; m.updateMatrixWorld(true);
         const box = new THREE.Box3();

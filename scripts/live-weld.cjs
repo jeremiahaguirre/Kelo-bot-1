@@ -17,15 +17,17 @@ const server = http.createServer((q, r) => { let p = decodeURIComponent(q.url.sp
 server.listen(PORT, async () => {
   const b = await chromium.launch(); const p = await (await b.newContext({ viewport: { width: +(process.env.VIEW_W || 240), height: +(process.env.VIEW_W || 240) * 2 / 3 } })).newPage();
   const errs = []; p.on('pageerror', e => errs.push(e.message)); const warns = []; p.on('console', m => { if ((m.type() === 'warning' || m.type() === 'error') && /weld|workshop|kit/i.test(m.text())) warns.push(m.text().slice(0, 300)); });
-  await p.goto(`http://localhost:${PORT}/`, { waitUntil: 'load' }); await p.waitForTimeout(15000);
+  await p.goto(`http://localhost:${PORT}/`, { waitUntil: 'load', timeout: 90000 }); await p.waitForTimeout(15000);
   await p.evaluate(() => { decideNextAction = async () => {}; });
   for (let i = 0; i < +(process.env.FREE_S || 180); i++) { if (await p.evaluate(() => keloIsFree() && !state.isWalking && !state.isBusy && !state.isPracticing && !state.isBuilding)) break; await p.waitForTimeout(1000); }
   console.log('busy before start', await p.evaluate(() => { const b = state.isBusy ? state.moodTitle : null; state.isBusy = false; state.isPracticing = false; state.isBuilding = false; return b; }));
-  const go = await p.evaluate(([BEAD_MS, process_env_SETUP, TRACE, HEAVY, SHOP, ASK]) => {
+  const go = await p.evaluate(([BEAD_MS, process_env_SETUP, TRACE, HEAVY, SHOP, ASK, METAL]) => {
     decideNextAction = async () => {};
     ['A welding hood with an auto-darkening lens', 'A pair of leather welding gloves', 'A 75/25 argon-CO2 shielding gas cylinder', 'A spool of ER70S-6 MIG wire (0.030 inch)', 'A bundle of mild steel stock (square tube, angle, flat bar and plate)']
       .forEach(n => { if (!hasItem(new RegExp(n.slice(2, 20).replace(/[()]/g, '.'), 'i'))) state.toolInventory.push(n); });
-    state.jobKnowledge = state.jobKnowledge || {}; state.jobKnowledge.weld_mig = { at: Date.now() };
+    // (METAL=stainless with SHOP: his DC TIG, with its gas, tungsten, rods and stock given as well)
+    if (METAL === 'stainless') [...WELD_CONSUMABLES.tig.stainless, WELD_STOCK.stainless].forEach(c => { if (!hasItem(c.re)) state.toolInventory.push(c.ask); });
+    state.jobKnowledge = state.jobKnowledge || {}; state.jobKnowledge.weld_mig = { at: Date.now() }; state.jobKnowledge.weld_tig = { at: Date.now() };
     // (no snow for the run: his wade through it to the door, and the lesson he takes from it, are not the weld)
     inSnow = () => false;
     // (no shadows: software rendering is 2.5 frames a second in this hall with them)
@@ -127,6 +129,8 @@ server.listen(PORT, async () => {
     window.__farGrab = []; const G = weldGrab;
     weldGrab = (obj, side) => { const h = G(obj, side); if (h && h.off.length() > 0.16) window.__farGrab.push([state.moodTitle, side, +(h.off.length() / 1.6 * 100).toFixed(0), [weldRig.pose && weldRig.pose.kind, weldRig.hand.right && +weldRig.hand.right.distanceTo(weldPalmWorld(new THREE.Vector3(), keloRightHand)).toFixed(3)]]); return h; };
     window.__said = []; setInterval(() => { const q = state.speechBubble; if (/can't|cannot|waits|couldn't|too heavy|low/i.test(q) && window.__said[window.__said.length - 1] !== q) window.__said.push(q); }, 200);
+    // (every visit to the table or a walk that did not come out, for the log)
+    window.__fails = []; for (const n of ['goIntoWorkshop', 'waitForArrival', 'fetchFromStorehouse']) { const F = { goIntoWorkshop, waitForArrival, fetchFromStorehouse }[n], G2 = async (...q) => { const t0 = performance.now(), r = await F(...q); if (!r || (Array.isArray(r) && !r.every(x => x === true))) window.__fails.push([n, JSON.stringify(r), Math.round(performance.now() - t0), state.moodTitle, state.speechBubble.slice(0, 120), [state.botPos.x, state.botPos.z].map(v => +v.toFixed(1))]); return r; }; if (n === 'goIntoWorkshop') goIntoWorkshop = G2; else if (n === 'waitForArrival') waitForArrival = G2; else fetchFromStorehouse = G2; }
     state.isBusy = false; state.isPracticing = false; state.isBuilding = false;
     // (his own queued builds cleared: the run is this one weld, not another build he had lined up first)
     if (typeof buildQueue !== 'undefined') buildQueue.length = 0; state.pendingBuilds = [];
@@ -135,9 +139,9 @@ server.listen(PORT, async () => {
     // (SHOP=bracket: a shop order for that instead, js/shopmaker.js makerWeldRun, to the Storehouse; one over 25 kg, SHOP=chair
     // with HEAVY=1, goes by the crane and the forklift)
     if (SHOP) {
-      const product = makerJobNamed('weldstudio', { make: SHOP }).product;
+      const product = makerJobNamed('weldstudio', { make: SHOP, metal: METAL || undefined }).product;
       window.__shop = { product, kg: weldProductKg(product), wallet: JSON.stringify(state.wallet), result: null };
-      makerShopRun('weldstudio', { make: SHOP }, 'Live shop order').then(v => { window.__shop.result = v; }, e => { window.__shop.result = 'threw ' + e.message; });
+      makerShopRun('weldstudio', { make: SHOP, metal: METAL || undefined }, 'Live shop order').then(v => { window.__shop.result = v; }, e => { window.__shop.result = 'threw ' + e.message; });
       return { start: [o.x, o.z].map(v => +v.toFixed(1)), shop: window.__shop };
     }
     // (ASK=1 with HEAVY=1: the build pallet gone and no spare left, as after three heavy pieces; the pallets he asks for are
@@ -150,7 +154,7 @@ server.listen(PORT, async () => {
     weldAndPlace(creation, 'the test spot');
     if (HEAVY > 1) weldAndPlace({ ...creation, title: 'Live Heavy Two', parts: parts.map(q => ({ ...q })) }, 'the test spot');
     return { start: [o.x, o.z].map(v => +v.toFixed(1)) };
-  }, [+(process.env.BEAD_MS || 4000), process.env.SETUP !== '0', Boolean(process.env.TRACE), +(process.env.HEAVY || 0), process.env.SHOP || '', Boolean(process.env.ASK)]);
+  }, [+(process.env.BEAD_MS || 4000), process.env.SETUP !== '0', Boolean(process.env.TRACE), +(process.env.HEAVY || 0), process.env.SHOP || '', Boolean(process.env.ASK), process.env.METAL || '']);
   console.log('start', JSON.stringify(go));
   let last = '', n = 0, weldStarted = false, lastChange = 0, lastAt = null; const seen = {};
   for (let t = 0; t < +(process.env.MAX_S || 420); t++) {
@@ -176,6 +180,7 @@ server.listen(PORT, async () => {
       }
     }
     if (process.env.SHOP ? await p.evaluate(() => window.__shop.result !== null && !state.isBuilding && !state.pendingBuilds.length) : !s.building && !s.pending && t > 20) break;
+    if (t % 20 === 19) console.log('at', t, await p.evaluate(() => JSON.stringify([state.botPos.x, state.botPos.z, state.targetPos.x, state.targetPos.z].map(v => +v.toFixed(1)).concat([state.isWalking, state.riding && state.riding.name || state.riding, indoorTrip.active, state.moodTitle.slice(0, 40)]))));
     // (stuck before the table, e.g. wading through snow on the way (a flake of his walk, not the weld): stop early
     // so the run can be started again; said in the output)
     { const at = await p.evaluate(() => { const q = indoorTrip.active && indoorTrip.pos || state.botPos; return [q.x, q.z]; }); if (!lastAt || Math.hypot(at[0] - lastAt[0], at[1] - lastAt[1]) > 0.5) { lastAt = at; lastChange = t; } }
@@ -216,6 +221,7 @@ server.listen(PORT, async () => {
       drawnVsLastPallet: g && lp ? +(Math.hypot(g.position.x - lp.x, g.position.z - lp.z) / 1.6 * 100).toFixed(1) : null, liftedSeated: window.__palOn || null, drove: Boolean(window.__drove),
       forklift: (() => { const v = theForklift(); return v ? { plugged: v.plugged, charge: Math.round(v.charge) } : null; })() }); }));
   console.log('gloves', await p.evaluate(() => JSON.stringify({ saved: state.weldSetup.glovesAt, now: ['left', 'right'].map(k => weldGloves[k] && weldGloves[k].at), steps: window.__gl })));
+  console.log('did not come out', JSON.stringify(await p.evaluate(() => window.__fails)).slice(0, 1500));
   console.log('page errors', errs.length, errs.slice(0, 3).join(' | '));
   await b.close(); server.close();
 });

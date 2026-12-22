@@ -156,6 +156,10 @@ function fcamChaseUpdate(dt) {
 // Driving, the same lens follows at the vehicle's own distance (FCAM_CHASE_PRESETS, fcamChaseUpdate).
 const FCAM_OUT = { dist: 6.2, pitch: 0.24 }, FCAM_IN = { dist: 3.7, pitch: 0.15 }, FCAM_LIFT = { dist: 2.4, pitch: 0.12 };
 const FCAM_SIDE = 0.75, FCAM_UP = 0.3;      // what it looks at: this far right of his chest and above it
+// Indoors: his head and upper body belong in the picture, his head at most about a third of its height. So the view is a
+// little wider there, aims lower on him, and takes a seat with at least FCAM_NEED of room (fcamSeat): to one side of
+// behind him or higher up, looking down
+const FCAM_FOV_IN = 56, FCAM_UP_IN = 0.02, FCAM_NEED = 2.8;
 const FCAM_ORBIT_MS = 3000;
 const FCAM_ZOOM = [0.6, 2.4];               // the player's zoom, as a share of the usual distance
 const FCAM_BLOCK_S = 0.3, FCAM_CLEAR_S = 1.4;
@@ -171,7 +175,7 @@ const FCAM_FADE_TO = 0.16, FCAM_FADE_OUT_S = 0.16, FCAM_FADE_BACK_S = 0.45, FCAM
 const fcamView = {
   on: false, p: { x: 0, y: 0, z: 0 }, s: { x: 0, y: 0, z: 0 }, yaw: 0, yawV: 0, side: FCAM_SIDE, reach: 99, blockT: 0, clearT: 0, short: false,
   stuckT: 0, zoom: 1, wrote: null, base: FCAM_OUT.dist, basePitch: FCAM_OUT.pitch, inside: false, insideT: 0, roofAt: -1e9, roofNow: false,
-  trail: [], still: 0, last: null, turnTo: null, back: null, tight: 0, bias: 0, biasAt: 0, cuts: 0, lookAt: 0
+  trail: [], still: 0, last: null, turnTo: null, back: null, tight: 0, bias: 0, lift: 0, inK: 0, fov: 0, near: 0, seatOk: 0, biasAt: 0, cuts: 0, lookAt: 0
 };
 const fcamRay = new THREE.Raycaster(), fcamRayO = new THREE.Vector3(), fcamRayD = new THREE.Vector3(), fcamHits = [];
 const fcamSpot = new THREE.Vector3(), fcamPivot = new THREE.Vector3();
@@ -184,6 +188,15 @@ function fcamViewOn() {
   if (typeof keloGroup === 'undefined' || !keloGroup || typeof exploreArmSlide !== 'function') return false;
   if (typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.cutLevel > 0) return false;
   return true;
+}
+
+// Is the lens in the room with him? His visits take a front wall off, or thin it out, to look in from outside; from
+// in here that wall is a wall again, or the outside shows through it (BUG-116). The box is the building's, top its
+// eaves. was: it has been in since the visit began, and the wall stays on until the visit or this view ends
+function fcamLensInRoom(x0, x1, z0, z1, top, was) {
+  if (!fcamViewOn() || !fcamView.on) return false;
+  const p = fcamView.p;
+  return Boolean(was) || (p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1 && p.y < top);
 }
 
 // Solid for the lens: drawn and not see-through, or see-through only because it is faded here
@@ -329,9 +342,12 @@ function fcamGather(T, reach) {
   const all = exploreArmMeshes(T, reach);
   fcamList = fcamOwn ? all.filter(o => !fcamIsOwn(o)) : all;
   fcamBoxes = [];
+  const L = fcamView.on ? fcamView.p : null;
   if (typeof laInLaArea === 'function' && laInLaArea(T.x, T.z) && typeof laCamBuildingBoxes === 'function') {
     fcamBoxes = laCamBuildingBoxes().filter(b => Math.abs(b.x - T.x) < b.hw + reach + 2 && Math.abs(b.z - T.z) < b.hd + reach + 2
-      && !(Math.abs(b.x - T.x) < b.hw && Math.abs(b.z - T.z) < b.hd && T.y < b.roof));
+      && !(Math.abs(b.x - T.x) < b.hw && Math.abs(b.z - T.z) < b.hd && T.y < b.roof)
+      // (nor the one the lens is still in, coming out after him: it was held there and then cut across to him)
+      && !(L && Math.abs(b.x - L.x) < b.hw + 0.4 && Math.abs(b.z - L.z) < b.hd + 0.4 && L.y < b.roof));
   }
   fcamLook(fcamList);
 }
@@ -371,7 +387,10 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
   const cp = Math.cos(pitch), dir = { x: Math.sin(yaw) * cp, y: Math.sin(pitch), z: Math.cos(yaw) * cp };
   const P = V.p, at = r => ({ x: S.x + dir.x * r, y: S.y + dir.y * r, z: S.z + dir.z * r });
   // carried along with him, and turned with the view
-  const turn = V.stepYaw === undefined ? 0 : fcamWrapAngle(yaw - V.stepYaw), c = Math.cos(turn), n = Math.sin(turn);
+  // (far behind him, as after a ride, the turn alone swept it round at 40 units a second: at most at its top speed;
+  // the player's own hand on the view is followed as it is)
+  const arc = (Date.now() - fcamState.lastUserOrbitAt < 500 ? Infinity : FCAM_LENS_TOP * Math.max(1, V.quick || 1)) * dt / Math.max(1, Math.hypot(P.x - V.s.x, P.z - V.s.z));
+  const turn = V.stepYaw === undefined ? 0 : Math.max(-arc, Math.min(arc, fcamWrapAngle(yaw - V.stepYaw))), c = Math.cos(turn), n = Math.sin(turn);
   V.stepYaw = yaw;
   const rx = P.x - V.s.x, ry = P.y - V.s.y, rz = P.z - V.s.z;
   const Q = { x: S.x + rx * c + rz * n, y: S.y + ry, z: S.z - rx * n + rz * c };
@@ -391,13 +410,15 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
       if (!V.room) V.room = Math.max(FCAM_MIN, Math.min(dist, cast(S, dir, 0.1, dist + 1) - EXPLORE_ARM_KEEP - 0.1));
     }
     const room = Math.min(dist, V.room);
+    // (too near him indoors, in a doorway he went through: out again as soon as there is room, while he walks)
+    const near = V.inside && V.reach < FCAM_NEED && (V.still < 0.9 || Boolean(V.boxed));
     // (drawn in again soon after it was let out: while he stands there it waits twice as long each time before it
     // tries again; forgotten as he walks on)
     V.pumps = Math.max(0, (V.pumps || 0) - (V.still > 0.4 ? 0 : dt));
     V.outFor = V.letOut ? 0 : Math.min(9, (V.outFor === undefined ? 9 : V.outFor) + dt);   // (s since it was last let out)
     if (room < V.reach - 0.05) { if (!V.drawing && V.outFor < 5) V.pumps = Math.min(5, V.pumps + 1); V.drawing = true; V.letOut = false; } else V.drawing = false;
-    if (room < V.reach - 0.05) { V.reach = Math.max(room, V.reach - FCAM_IN_SPEED * dt); V.hold = (V.reach < dist * 0.5 ? FCAM_CLEAR_S * 0.4 : FCAM_CLEAR_S) * 2 ** Math.ceil(V.pumps); }
-    else { V.hold = Math.max(0, (V.hold || 0) - dt); if (!V.hold && room > V.reach + 0.4) V.letOut = true; if (V.letOut) { V.reach = Math.min(room, V.reach + Math.max(FCAM_OUT_SPEED, (dist * 0.7 - V.reach) * 2) * dt); if (V.reach >= room - 0.01) V.letOut = false; } }
+    if (room < V.reach - 0.05) { V.reach = Math.max(room, V.reach - FCAM_IN_SPEED * dt); V.hold = (near ? 0.15 : V.reach < dist * 0.5 ? FCAM_CLEAR_S * 0.4 : FCAM_CLEAR_S) * 2 ** Math.ceil(V.pumps); }
+    else { V.hold = Math.max(0, Math.min(V.hold || 0, near ? 0.15 : 99) - dt); if (!V.hold && room > V.reach + 0.4) V.letOut = true; if (V.letOut) { V.reach = Math.min(room, V.reach + Math.max(FCAM_OUT_SPEED, (dist * 0.7 - V.reach) * 2, near ? (FCAM_NEED - V.reach) * 5 : 0) * dt); if (V.reach >= room - 0.01) V.letOut = false; } }
     if (V.reach >= dist - 0.02 && V.clearT > FCAM_CLEAR_S) V.short = false;
   } else V.reach = dist;
   let G = at(Math.min(dist, V.reach));
@@ -438,10 +459,21 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
   if (round) { Q.x = P.x; Q.y = P.y; Q.z = P.z; }
   const ex = G.x - Q.x, ey = G.y - Q.y, ez = G.z - Q.z, e = Math.hypot(ex, ey, ez);
   const behind = Math.hypot(P.x - S.x, P.y - S.y, P.z - S.z);
-  const most = Math.max(FCAM_LENS_SPEED * (V.quick || 1), Math.min(FCAM_LENS_TOP * Math.max(1, (V.quick || 1) / 2), round ? behind * 1.8 : e * 1.2)) * dt;
+  const quick = V.boxed && behind < FCAM_NEED ? Math.max(1.6, V.quick || 1) : V.quick || 1;   // (too near him in a room: off at a brisker pace)
+  const most = Math.max(FCAM_LENS_SPEED * quick, Math.min(FCAM_LENS_TOP * Math.max(1, (V.quick || 1) / 2), round ? behind * 1.8 : e * 1.2)) * dt;
   const k = e > 1e-6 ? Math.min(1, Math.min(most, round ? e : e * (1 - Math.exp(-7 * dt))) / e) : 0;
   const x0 = P.x, y0 = P.y, z0 = P.z;
-  exploreArmSlide(cast, P, Q.x + ex * k - x0, Q.y + ey * k - y0, Q.z + ez * k - z0);
+  let gx = Q.x + ex * k, gz = Q.z + ez * k;
+  // (in a room the lens goes round him, not through him: a step that would bring it nearer than FCAM_OFF goes along
+  // the circle it is on instead, the way round to its seat)
+  if (V.boxed && !round) {
+    const hx = Q.x - S.x, hz = Q.z - S.z, h = Math.hypot(hx, hz), h1 = Math.hypot(gx - S.x, gz - S.z);
+    if (h > 0.3 && h1 < Math.min(h, FCAM_OFF, dist * 0.8)) {
+      const a0 = Math.atan2(hx, hz), step = Math.hypot(ex, ez) * k, a = a0 + Math.max(-step / h, Math.min(step / h, fcamWrapAngle(yaw - a0)));
+      gx = S.x + Math.sin(a) * h; gz = S.z + Math.cos(a) * h;
+    }
+  }
+  exploreArmSlide(cast, P, gx - x0, Q.y + ey * k - y0, gz - z0);
   // Something came up to it (a door swinging, a machine's arm): off it, sideways
   // (once at a limited speed; again at once if that still leaves it nearer than the hard clearance)
   for (let again = 0; again < 2; again++) {
@@ -450,6 +482,12 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
     for (const ax of EXPLORE_ARM_AXES) {
       const h = cast(P, ax, 0, keep);
       if (h < keep) { const m = keep - h; px -= ax.x * m; py -= ax.y * m; pz -= ax.z * m; }
+    }
+    // (a lamp post beside it as the player swings the view round is thinner than the gaps between those six: all round)
+    if (!px && !pz && V.quick >= 5 && !V.inside) {
+      let near = keep, by = null;
+      for (const d of FCAM_ROUND) { const h = cast(P, d, 0, near); if (h < near) { near = h; by = d; } }
+      if (by) { px = -by.x * (keep - near); pz = -by.z * (keep - near); }
     }
     const pl = Math.hypot(px, py, pz);
     if (pl < 1e-3) break;
@@ -460,6 +498,10 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
   if (floorAt) { const f = floorAt(P.x, P.z) - 0.5; if (P.y < f) P.y = f; }
   return P;
 }
+
+// The directions round the lens between the four of EXPLORE_ARM_AXES
+const FCAM_ROUND = [];
+for (let i = 0; i < 16; i++) if (i % 4) FCAM_ROUND.push({ x: Math.sin(i * Math.PI / 8), y: 0, z: Math.cos(i * Math.PI / 8) });
 
 // How far the lens may stand from him that way before the wall of the room he is in: a thing in between only fades,
 // but the lens belongs in the room with him, not on the porch looking in. A wall is what is met by the line itself, by
@@ -472,6 +514,48 @@ function fcamWallAt(cast, S, yaw, pitch, dist) {
   const w = at(0, 0);
   if (!(w < far) || !(at(FCAM_WALL_SIDE, 0) < far + 1) || !(at(-FCAM_WALL_SIDE, 0) < far + 1) || !(at(0, FCAM_WALL_UP) < far + 1)) return Infinity;
   return Math.max(at(0, FCAM_WALL_UP), w) - EXPLORE_ARM_KEEP - 0.1;
+}
+
+// His house, the cafe, NetNode, the Post Office, the Storehouse (in front of its racks) and the Museum are one room each, of a known size: the room's box in the world
+// (the walls' insides and the ceiling) when he is in it, else null. The rays above take a window or the open door for
+// no wall at all, and in a room this small the view hangs on it
+const FCAM_ROOMS = ['house', 'cafe', 'cyber', 'post_office', 'storehouse', 'museum', 'workshop'], fcamRooms = {};
+function fcamRoomBox(key) {
+  if (key === 'house') {
+    if (typeof HOUSE === 'undefined') return null;
+    const w = HOUSE.w / 2 - 0.2, d = HOUSE.d / 2 - 0.2;
+    return { x0: HOUSE.x - w, x1: HOUSE.x + w, z0: HOUSE.z - d, z1: HOUSE.z + d, y0: HOUSE.floorY, y1: HOUSE.floorY + HOUSE.wallH };
+  }
+  // (the Workshop's floor 1: the lens was drawn in to 1.2 u behind him for a second as he came in by its door)
+  if (key === 'workshop') {
+    if (typeof WORKSHOP_SITE === 'undefined') return null;
+    const B = WORKSHOP_SITE, w = B.w / 2 - 0.2, d = B.d / 2 - 0.2;
+    return { x0: B.x - w, x1: B.x + w, z0: B.z - d, z1: B.z + d, y0: WORKSHOP_PAD_Y + WS_F1, y1: WORKSHOP_PAD_Y + WS_F2 - 0.4 };
+  }
+  if (key === 'storehouse' || key === 'museum') {
+    const s = typeof basementSite === 'function' ? basementSite(key) : null;
+    if (!s) return null;
+    const o = s.group.position, k = siteScale(s), w = (s.w / 2 - 0.15) * k, d = (s.d / 2 - 0.15) * k, store = key === 'storehouse';
+    return { x0: o.x - w, x1: o.x + w, z0: store ? o.z + (STOREHOUSE_RACK_Z + 0.3) * k : o.z - d, z1: o.z + d, y0: o.y + s.floorY * k, y1: o.y + (store ? STOREHOUSE_MODEL.wallH : 0.5 + MUSEUM.wallH) * k };
+  }
+  const room = typeof interiorRooms !== 'undefined' ? interiorRooms[key] : null;
+  if (!room) return null;
+  const S = INTERIOR_SPECS[key], o = room.root.position, k = interiorScale(key), w = (S.w / 2 - 0.12) * k, d = (S.d / 2 - 0.12) * k;
+  return { x0: o.x - w, x1: o.x + w, z0: o.z - d, z1: o.z + d, y0: o.y + S.floor * k, y1: o.y + S.H * k };
+}
+function fcamRoomKnown(key) { return fcamRooms[key] || (fcamRooms[key] = fcamRoomBox(key)); }   // (worked out once)
+function fcamInBox(b, p, slack) { return p.x > b.x0 - slack && p.x < b.x1 + slack && p.z > b.z0 - slack && p.z < b.z1 + slack && p.y > b.y0 - 1 && p.y < b.y1 + slack; }
+function fcamRoomAt(p) {
+  for (const k of FCAM_ROOMS) { const b = fcamRoomKnown(k); if (b && fcamInBox(b, p, 0)) return b; }
+  return null;
+}
+// How far from S that way (a unit direction) to m short of the box's walls and ceiling
+function fcamBoxRoom(b, S, x, y, z, m) {
+  let r = Infinity;
+  if (x > 1e-6) r = Math.min(r, (b.x1 - m - S.x) / x); else if (x < -1e-6) r = Math.min(r, (b.x0 + m - S.x) / x);
+  if (z > 1e-6) r = Math.min(r, (b.z1 - m - S.z) / z); else if (z < -1e-6) r = Math.min(r, (b.z0 + m - S.z) / z);
+  if (y > 1e-6) r = Math.min(r, (b.y1 - m - S.y) / y);
+  return Math.max(0, r);
 }
 
 // Called by exploreCameraUpdate (js/explore.js) once exploreCam.cur has been eased: places the camera
@@ -489,9 +573,12 @@ function fcamFrame(dt) {
   // changed what stands behind it, which moved the lens again, in and out for as long as he stood there)
   if (!(Math.abs(far - V.sideFar) < 1)) V.sideFar = far;
   side *= Math.min(1, V.sideFar / 3);
+  // (a tall narrow picture, a phone held upright: never further aside than keeps all of him in it)
+  side = Math.min(side, Math.max(0, V.sideFar * Math.tan(camera.fov * Math.PI / 360) * camera.aspect - 0.6));
   if (side > 0) side = Math.max(0, Math.min(side, cast(T, { x: rx, y: 0, z: rz }, 0, side + 0.4) - 0.4));
   V.side += (side - V.side) * fcamDamp(5, dt);
-  const up = riding ? 0 : FCAM_UP;
+  V.inK += ((V.inside && !riding ? 1 : 0) - V.inK) * fcamDamp(4, dt);
+  const up = riding ? 0 : FCAM_UP + (FCAM_UP_IN - FCAM_UP) * V.inK;
   fcamPivot.set(T.x + rx * V.side, T.y + up, T.z + rz * V.side);
   // (another view had the camera meanwhile, a train or a room in Los Angeles: taken on from where it left it)
   if (V.on && Math.hypot(camera.position.x - V.p.x, camera.position.y - V.p.y, camera.position.z - V.p.z) > 0.3) V.on = false;
@@ -509,15 +596,28 @@ function fcamFrame(dt) {
   }
   const floorAt = (x, z) => exploreSolidGroundAt(x, z) + 0.85;
   // (the wall of his room: looked for a few times a second, drawn in and let out at the usual speeds)
-  V.wallT = (V.wallT || 0) - dt;
-  if (V.wallT <= 0) { V.wallT = 0.15; V.wallAt = V.inside && !riding ? Math.max(FCAM_MIN, fcamWallAt(cast, fcamPivot, cur.yaw, cur.pitch, cur.dist)) : Infinity; }
-  if (V.wallAt < cur.dist) V.walled = true;
-  if (!V.walled || !(V.wall < cur.dist)) { V.wall = cur.dist; V.walled = V.wallAt < cur.dist; }   // (no wall: the asked distance itself)
-  // (let out only once there has been clearly more room for a while)
-  const wall = Math.min(cur.dist, V.wallAt);
-  if (wall > V.wall + (V.wallOut ? 0 : 0.4) || V.wallAt === Infinity && wall > V.wall) V.wallHold = (V.wallHold || 0) + dt; else { V.wallHold = 0; V.wallOut = false; }
-  if (V.wallHold > FCAM_CLEAR_S) V.wallOut = true;
-  if (wall < V.wall) V.wall = Math.max(wall, V.wall - FCAM_IN_SPEED * dt); else if (V.wallOut) V.wall = Math.min(wall, V.wall + FCAM_OUT_SPEED * dt);
+  // (in a room of known size it is that, at once; as he comes in, only once the lens is in the doorway after him: he can stop
+  // right inside, and it was left standing there, close behind him)
+  V.box = V.inside && !riding ? fcamRoomAt(fcamPivot) : null;
+  if (V.box && !fcamInBox(V.box, V.p, V.boxed === V.box ? 0.5 : 0.3)) V.boxed = null; else V.boxed = V.box;
+  if (V.boxed) {
+    const cp = Math.cos(cur.pitch), room = fcamBoxRoom(V.box, fcamPivot, Math.sin(cur.yaw) * cp, Math.sin(cur.pitch), Math.cos(cur.yaw) * cp, FCAM_BOX_KEEP), to = Math.min(cur.dist, Math.max(FCAM_MIN, room));
+    V.wall = Number.isFinite(V.wall) ? Math.min(cur.dist, V.wall) : cur.dist;
+    V.wall = to < V.wall ? Math.max(to, V.wall - FCAM_IN_SPEED * dt) : Math.min(to, V.wall + Math.max(FCAM_OUT_SPEED, (to - V.wall) * 4) * dt);
+    V.wallAt = room; V.walled = room < cur.dist; V.wallHold = 0; V.wallOut = false; V.wallT = 0;
+  } else if (V.box) { V.wall = cur.dist; V.wallAt = Infinity; V.walled = false; }
+  else {
+    V.wallT = (V.wallT || 0) - dt;
+    if (V.wallT <= 0) { V.wallT = 0.15; V.wallAt = V.inside && !riding ? Math.max(FCAM_MIN, fcamWallAt(cast, fcamPivot, cur.yaw, cur.pitch, cur.dist)) : Infinity; }
+    if (V.wallAt < cur.dist) V.walled = true;
+    if (!V.walled || !(V.wall < cur.dist)) { V.wall = cur.dist; V.walled = V.wallAt < cur.dist; }   // (no wall: the asked distance itself)
+    // (let out only once there has been clearly more room for a while)
+    const wall = Math.min(cur.dist, V.wallAt);
+    if (wall > V.wall + (V.wallOut ? 0 : 0.4) || V.wallAt === Infinity && wall > V.wall) V.wallHold = (V.wallHold || 0) + dt; else { V.wallHold = 0; V.wallOut = false; }
+    const near = V.wall < FCAM_NEED && V.still < 0.9;   // (too near him in a doorway he went through: sooner, and quicker)
+    if (V.wallHold > (near ? 0.25 : FCAM_CLEAR_S)) V.wallOut = true;
+    if (wall < V.wall) V.wall = Math.max(wall, V.wall - FCAM_IN_SPEED * dt); else if (V.wallOut) V.wall = Math.min(wall, V.wall + Math.max(FCAM_OUT_SPEED, near ? (FCAM_NEED - V.wall) * 5 : 0) * dt);
+  }
   fcamLensStep(V, fcamPivot, cur.yaw, cur.pitch, V.wall, dt, cast, floorAt);
   camera.position.set(V.p.x, V.p.y, V.p.z);
   // (taken on from another view: what it looks at moves over too, not at once)
@@ -546,7 +646,7 @@ function fcamWalkGoal(dt) {
   const touched = since < FCAM_ORBIT_MS || Boolean(exploreCam.drag && exploreCam.drag.moved);
   const heading = keloGroup.rotation.y, back = fcamBehind(V, spot, heading, dt);
   V.yaw = g.yaw;
-  if (touched) { V.yawV = 0; V.turnTo = null; V.bias = 0; } else {
+  if (touched) { V.yawV = 0; V.turnTo = null; V.bias = 0; V.lift = 0; } else {
     if (back !== null) V.back = back;
     const bias = fcamOpenSide(V, dt);
     if (back !== null) V.turnTo = back + bias;
@@ -561,16 +661,94 @@ function fcamWalkGoal(dt) {
       g.yaw += Math.abs(step) > Math.abs(d) && step * d > 0 ? d : step;
       if (Math.abs(d) < 0.02 && Math.abs(V.yawV) < 0.05) { V.turnTo = null; V.yawV = 0; }
     }
-    g.pitch += (V.basePitch - g.pitch) * fcamDamp(2.5, dt);
+    V.tip = V.boxed && V.inside ? fcamTip(V) : 0;
+    g.pitch += (V.basePitch + Math.max(V.lift, V.tip) - g.pitch) * fcamDamp(V.tip > V.lift ? 8 : 2.5, dt);
   }
   g.dist = V.base * V.zoom;
   V.wrote = g.dist;
+}
+
+// In a room of known size (fcamRoomAt): the seat for the lens, how far round from behind him and how much higher than usual. The first in the list
+// with FCAM_NEED of room to the wall and the ceiling, from where he will be in a moment; what is nearest to right behind
+// him and level comes first. The seat it has is kept while it has room; back behind him once there has been room there
+// for a while
+const FCAM_OFF = 1.7;
+const FCAM_BOX_KEEP = 0.6;                  // the lens this far off the walls and the ceiling of such a room
+const FCAM_SEATS = [];
+for (const b of [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2.1, -2.1, 2.7, -2.7]) for (const l of [0, 0.25, 0.5]) FCAM_SEATS.push([b, l, Math.abs(b) + l * 1.3]);
+FCAM_SEATS.sort((p, q) => p[2] - q[2]);
+const fcamSeatAt = { x: 0, y: 0, z: 0 };
+function fcamSeat(V, dt) {
+  const now = performance.now(), S = fcamSeatAt, was = V.seatS, gone = was ? (now - was.at) / 1000 : 0;
+  if (was && gone < 0.2) return V.bias;
+  // (nearly a second on, along the way he walks, as far as there is nothing in the way)
+  const vx = was && gone < 0.6 ? (V.s.x - was.x) / gone : 0, vz = was && gone < 0.6 ? (V.s.z - was.z) / gone : 0, v = Math.hypot(vx, vz);
+  V.seatS = { at: now, x: V.s.x, z: V.s.z };
+  S.x = V.s.x; S.y = V.s.y; S.z = V.s.z;
+  if (v > 0.3) { const L = Math.max(0, Math.min(v * 0.9, fcamCast(V.s, { x: vx / v, y: 0, z: vz / v }, 0, v * 0.9 + 0.6) - 0.6)); S.x += vx / v * L; S.z += vz / v * L; }
+  const len = V.base * V.zoom, need = Math.min(FCAM_NEED, len * 0.95), from = V.back === null ? exploreCam.cur.yaw : V.back;
+  const box = V.box;
+  const room = (b, l) => {
+    const y = from + b, p = V.basePitch + l, cp = Math.cos(p), x = Math.sin(y) * cp, h = Math.sin(p), z = Math.cos(y) * cp;
+    const r = Math.min(len, fcamBoxRoom(box, S, x, h, z, FCAM_BOX_KEEP));
+    // (nor a seat inside a shelf)
+    return r < need || exploreArmLensClear(fcamCast, S.x + x * r, S.y + h * r, S.z + z * r) ? r : r * 0.5;
+  };
+  if (V.bias || V.lift) {
+    const home = room(0, 0);
+    V.seatOk = home >= need + 0.3 ? V.seatOk + Math.min(gone, 0.5) : 0;
+    if (V.seatOk > 0.8) { V.seatOk = 0; V.lift = 0; return 0; }
+  }
+  if (room(V.bias, V.lift) >= need) return V.bias;
+  // (the cheapest with room: not far from right behind him, nor from where the lens is now, so it seldom crosses over)
+  let best = null, most = -1, cost = Infinity;
+  for (const s of FCAM_SEATS) {
+    if (v > 0.5 && Math.abs(s[0]) > 1.6 && best && most > 2) break;   // (walking: not one he walks into, if another does)
+    const c = s[2] + 0.45 * Math.abs(fcamWrapAngle(from + s[0] - exploreCam.cur.yaw));
+    if (s[2] >= cost) break;
+    if (c >= cost) continue;
+    const r = room(s[0], s[1]);
+    if (r >= need + 0.1) { best = s; cost = c; } else if (cost === Infinity && r > most + 0.2) { most = r; best = s; }
+  }
+  V.lift = best[1];
+  return best[0];
+}
+
+// The view swings past a wall close by (he turned round in front of it): over him meanwhile, as high as it takes
+// (and up in time: also for where it will be in the turn a moment on)
+function fcamTip(V) { const y = exploreCam.cur.yaw; return Math.max(fcamTipAt(V, y), Math.abs(V.yawV) > 0.3 ? Math.max(fcamTipAt(V, y + V.yawV * 0.2), fcamTipAt(V, y + V.yawV * 0.4)) : 0); }
+function fcamTipAt(V, y) {
+  const need = Math.min(FCAM_NEED, V.base * V.zoom * 0.95);
+  let best = 0, most = 0;
+  for (let l = 0; l < 0.95; l += 0.1) {
+    const p = V.basePitch + l, cp = Math.cos(p), r = fcamBoxRoom(V.boxed, V.s, Math.sin(y) * cp, Math.sin(p), Math.cos(y) * cp, FCAM_BOX_KEEP);
+    if (r >= need) return l;
+    if (r > most + 0.05) { most = r; best = l; }
+  }
+  return best;
+}
+
+// The view's width: a little wider indoors in this view, eased, and as it was in every other. (Called every frame
+// from js/explore.js, whoever has the camera; his eyes and a Workshop visit set their own)
+function fcamFovStep(dt) {
+  const V = fcamView, on = V.on && V.inside && !state.riding && fcamViewOn();
+  if (!V.fov) { if (!on) return; V.fov = camera.fov; V.near = camera.near; }
+  const want = on ? Math.max(V.fov, FCAM_FOV_IN) : V.fov, d = want - camera.fov;
+  if (on && d === 0) return;
+  camera.fov = Math.abs(d) < 0.02 ? want : camera.fov + d * fcamDamp(3, dt);
+  // (the near plane's corners stay as close to the lens as they were, so they do not reach into a wall beside it)
+  const corner = f => { const t = Math.tan(f * Math.PI / 360); return Math.sqrt(1 + t * t * (1 + camera.aspect * camera.aspect)); };
+  camera.near = V.near * corner(V.fov) / corner(camera.fov);
+  camera.updateProjectionMatrix();
+  if (!on && camera.fov === V.fov) { camera.near = V.near; V.fov = 0; camera.updateProjectionMatrix(); }
 }
 
 // Right behind him is no room (he came out of a door and turned along the wall, or works with his back to one):
 // how far round, to the nearer side, the view has most of its length. 0: behind him is fine
 const FCAM_SIDES = [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2.1, -2.1];
 function fcamOpenSide(V, dt) {
+  if (V.inside && V.on && V.box) return fcamSeat(V, dt);
+  V.lift = 0;
   V.tight = V.on && (V.short && V.reach < 0.6 * exploreCam.cur.dist || V.wall < 0.6 * exploreCam.cur.dist) ? (V.tight || 0) + dt : 0;
   if (!V.bias && V.tight < 0.35) return 0;
   const now = performance.now();
@@ -587,10 +765,23 @@ function fcamOpenSide(V, dt) {
   return best;
 }
 
+// The way to come in to him: yaw, or the nearest to it with nothing solid within dist of him
+function fcamOpenYaw(yaw, dist, pitch) {
+  const T = exploreKeloSpot(new THREE.Vector3()), cp = Math.cos(pitch), h = Math.sin(pitch);
+  fcamGather(T, dist + 1);
+  let best = yaw, most = -1;
+  for (const b of [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.5, -1.5, 2, -2, 2.6, -2.6, Math.PI]) {
+    const y = yaw + b, r = fcamCast(T, { x: Math.sin(y) * cp, y: h, z: Math.cos(y) * cp }, 0.3, dist + 0.6);
+    if (r > dist + 0.6) return y;
+    if (r > most + 0.5) { most = r; best = y; }
+  }
+  return best;
+}
+
 // The view was given to something else (Explore, a flight, his eyes): start afresh next time
 function fcamLetGo() {
   const V = fcamView;
-  V.on = false; V.wrote = null; V.trail.length = 0; V.last = null; V.turnTo = null; V.back = null; V.yawV = 0; V.bias = 0; V.tight = 0;
+  V.on = false; V.wrote = null; V.trail.length = 0; V.last = null; V.turnTo = null; V.back = null; V.yawV = 0; V.bias = 0; V.lift = 0; V.tight = 0; V.seatS = null; V.seatOk = 0;
 }
 
 // --- What comes between fades --------------------------------------------------------------------
@@ -643,7 +834,10 @@ function fcamFadeStep(T, dt) {
     let begun = 0;
     V.fadeWas = { at: now, p: { ...V.p }, t: { x: T.x, z: T.z } };
     for (const [dy, near, ahead] of [[0.35, 0.7, 0], [-0.3, 0.7, 0], [-1.1, 0.8, 0], [0.35, 0.7, 1], [-0.3, 0.7, 1]]) {
-      const P = lead(ahead), x = P.tx - P.x, y = T.y + dy - P.y, z = P.tz - P.z, L = Math.hypot(x, y, z);
+      const P = lead(ahead);
+      // (both in his room: so is where they will be, and the walls, joined into one mesh, are never between)
+      if (V.boxed) { const b = V.boxed, c = (v, lo, hi) => Math.max(lo + 0.15, Math.min(hi - 0.15, v)); P.x = c(P.x, b.x0, b.x1); P.z = c(P.z, b.z0, b.z1); P.tx = c(P.tx, b.x0, b.x1); P.tz = c(P.tz, b.z0, b.z1); }
+      const x = P.tx - P.x, y = T.y + dy - P.y, z = P.tz - P.z, L = Math.hypot(x, y, z);
       if (L < near + 0.2) continue;
       const d = { x: x / L, y: y / L, z: z / L };
       for (const c of fcamNear) {

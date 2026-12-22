@@ -5,7 +5,7 @@
 //     number (the weather's own wetShown, js/weather.js) in the shader of every lit material; nothing is worked out per
 //     thing, and while it is dry the shader skips it. Low has none of it (as before).
 //   - HOT: hotThing(mesh, { heat, secs }) glows by its temperature (yellow, orange, dull red) and cools to its own look.
-//   - HUNG: clothSway(material, ...) lets cloth hang and stir a little in the wind, on the graphics card.
+//   - HUNG: craneSwayAdd(rig, ...) lets a crane's hook swing on its rope as it starts and stops; clothSway(material, ...) lets cloth hang and stir a little in the wind, on the graphics card.
 const MATTER = { darken: 0.5, shine: 0.55, epsilon: 0.004 };
 
 // --- Wet ------------------------------------------------------------------------------------------------------
@@ -200,10 +200,47 @@ function clothOfModel(root) {
       return root;
     }
 
+// A crane's hook on its rope (BUG-93): a pendulum hung from the trolley. The trolley's changes of pace set it swinging, it
+// dies away by itself, quicker while it goes up or down. A load is held by its tag line: it swings a quarter as far and is
+// still within a second or two, so it is set down where it was sent. Worked out only while it swings or its trolley moves.
+//   at(p, out): where the trolley hangs it from for pose p, world units, out = [x, z]; drop(p): the rope's length, the rig's
+//   own units; u: world units in one of those; yaw(p): how far the arm is turned; hook, line: the block and its rope
+//   (line's middle is its origin); hookY: the block's height in its own frame
+const craneSways = new Map();
+function craneSwayAdd(rig, o) { craneSways.set(rig, { ...o, x: 0, z: 0, vx: 0, vz: 0, px: NaN, pz: 0, wx: 0, wz: 0, d: 0, still: true }); }
+const _swayAt = [0, 0];
+function craneSwayFrame(dt) {
+      if (!(dt > 0)) return;
+      for (const [rig, s] of craneSways) {
+        const p = rig.pose;
+        s.at(p, _swayAt);
+        const first = !Number.isFinite(s.px), vx = first ? 0 : (_swayAt[0] - s.px) / dt, vz = first ? 0 : (_swayAt[1] - s.pz) / dt;
+        const d = s.drop(p), L = Math.max(0.3, d * s.u), hoist = Math.abs(d - s.d) > 1e-5, load = Boolean(rig.load), give = load ? 0.25 : 1;
+        s.vx -= (vx - s.wx) * give / L; s.vz -= (vz - s.wz) * give / L;
+        s.px = _swayAt[0]; s.pz = _swayAt[1]; s.wx = vx; s.wz = vz; s.d = d;
+        if (Math.abs(s.x) + Math.abs(s.z) + Math.abs(s.vx) + Math.abs(s.vz) < 4e-4) {
+          if (s.still) continue;
+          s.x = s.z = s.vx = s.vz = 0; s.still = true;   // (hangs straight again)
+        } else {
+          s.still = false;
+          const c = load ? 3 : hoist ? 1.5 : 0.35, n = Math.max(1, Math.ceil(dt / 0.02)), h = dt / n;
+          for (let i = 0; i < n; i++) {
+            s.vx += (-15.7 / L * s.x - c * s.vx) * h; s.vz += (-15.7 / L * s.z - c * s.vz) * h;   // (g: 9.8 m/s2, 1.6 units a metre)
+            s.x += s.vx * h; s.z += s.vz * h;
+          }
+          s.x = Math.max(-0.15, Math.min(0.15, s.x)); s.z = Math.max(-0.15, Math.min(0.15, s.z));
+        }
+        const a = s.yaw ? s.yaw(p) : 0, tx = s.x * Math.cos(a) - s.z * Math.sin(a), tz = s.x * Math.sin(a) + s.z * Math.cos(a), y = s.hookY || 0, hook = s.hook(), line = s.line();
+        hook.rotation.z = tx; hook.rotation.x = -tz;
+        hook.position.x = tx * (d + y); hook.position.z = tz * (d + y);   // (its bowl at y in its frame stays on the rope's end)
+        line.rotation.z = tx; line.rotation.x = -tz;
+        line.position.x = tx * d / 2; line.position.z = tz * d / 2;
+      }
+    }
 let matterFarmAt = 0;
 function matterFrame(now) {
       const dt = matterLast ? Math.min(0.25, (now - matterLast) / 1000) : 0; matterLast = now;
       if (now - matterFarmAt > 500) { matterFarmAt = now; matterFarmNow(); if (typeof rainfall !== 'undefined') matterFallStops(rainfall); if (typeof snowfall !== 'undefined') matterFallStops(snowfall); }
-      matterWetFrame(); if (hotThings.size) hotFrame(dt);
+      matterWetFrame(); if (hotThings.size) hotFrame(dt); if (craneSways.size) craneSwayFrame(dt);
     }
 if (typeof keloEveryFrame === 'function') keloEveryFrame(matterFrame);

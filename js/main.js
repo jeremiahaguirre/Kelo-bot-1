@@ -675,6 +675,9 @@ function showToast(msg) {
 
 window.addEventListener('DOMContentLoaded', () => {
   loadPersistentBrainState();
+  // (machines that moved: jobs, vehicles and he himself at their old spots. After the save is loaded: as the files are read
+  // there is no save yet, and nothing was moved)
+  [typeof garageMigrateSave === 'function' && garageMigrateSave, typeof plasmaMigrateSave === 'function' && plasmaMigrateSave].forEach(f => { try { if (f) f(); } catch (e) { console.warn('moved machines', e); } });
   // Keep his memory safe: save every 20 seconds and whenever the tab is hidden or closed
   if (typeof perfEvery === 'function') perfEvery(20000, savePersistentBrainState); else setInterval(savePersistentBrainState, 20000);
   // Leaving or hiding the page saves straight away (other saves are gathered up, see agent.js)

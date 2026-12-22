@@ -1,5 +1,6 @@
 # Procedural, tileable ground textures for assets/textures/terrain (made for this project, CC0).
 # Usage: python3 scripts/terrain-textures.py assets/textures/terrain   (needs numpy and Pillow)
+# (soil, sand and snow come from scripts/ground-textures.py now)
 import sys, numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 N = 512
@@ -46,7 +47,6 @@ for i in range(900):
     for ox in (-N, 0, N):
         for oy in (-N, 0, N):
             d.ellipse([x + ox - s, y + oy - s * 0.8, x + ox + s, y + oy + s * 0.8], fill=c)
-save('dirt', np.asarray(img.filter(ImageFilter.GaussianBlur(0.6))) / 255)
 
 # Grass: dense short blades in many greens over a dark, earthy base
 base = np.clip(0.5 + noise(1.5) * 0.12, 0, 1)
@@ -76,7 +76,6 @@ v = 0.5 + grain + ripple + noise(1.6) * 0.05
 rgb = col([200, 180, 140]) * (v[..., None] / 0.5)
 sp = np.random.default_rng(5).random((N, N)) > 0.985
 rgb[sp] *= 0.7
-save('sand', np.clip(rgb, 0, 1))
 
 # Snow: soft drifts, faint blue shadows in the hollows, a few glints
 v = 0.5 + noise(1.8) * 0.022 + noise(0.8, 30) * 0.012
@@ -84,4 +83,3 @@ rgb = col([234, 238, 244]) * (v[..., None] / 0.5)
 rgb += np.clip(-noise(1.8, 0, 20) - 0.6, 0, 1)[..., None] * col([-8, -5, 0])
 gl = np.random.default_rng(9).random((N, N)) > 0.996
 rgb[gl] = 1
-save('snow', np.clip(rgb, 0, 1))

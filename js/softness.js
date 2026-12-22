@@ -177,8 +177,8 @@ function softRelease(S) {
     }
 
 // Bend it: held at x from ax to bx and at z0 (a palm wide), w of the way, its ends swinging by sx, sz radians
-function softBend(S, ax, bx, z0, w, sx = 0, sz = 0) {
-      const B = S.box, h = SOFT.hand / S.m, cl = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+function softBend(S, ax, bx, z0, w, sx = 0, sz = 0, hz = 0) {
+      const B = S.box, h = hz || SOFT.hand / S.m, cl = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
       const a = cl(ax, B.min.x, B.max.x), b = Math.max(a, cl(bx, B.min.x, B.max.x)), za = cl(z0 - h, B.min.z, B.max.z), zb = Math.max(za, cl(z0 + h, B.min.z, B.max.z));
       // The two bends are added, not turned into each other: along its threads both ways nothing stretches, it only shears
       // on the bias, as woven cloth does. (The longer way hangs freely, the other way follows part of it.)
@@ -225,10 +225,11 @@ function softFrame(dt) {
       const gap = _soL.distanceTo(_soR), one = (typeof keloClip !== 'undefined' && keloClip.hand === 'r') || (typeof keloCarrySize === 'function' && (Math.max(keloCarrySize(obj).x, keloCarrySize(obj).z) < gap * 0.7 || softInOneHand(obj)));
       _soQ.copy(obj.quaternion).invert(); const k = 1 / (obj.scale.x || 1);
       _soL.sub(obj.position).applyQuaternion(_soQ).multiplyScalar(k); _soR.sub(obj.position).applyQuaternion(_soQ).multiplyScalar(k);
-      const hw = SOFT.hand / H.S.m, a = one ? _soR.x - hw : Math.min(_soL.x, _soR.x), b = one ? _soR.x + hw : Math.max(_soL.x, _soR.x), z = one ? _soR.z : (_soL.z + _soR.z) / 2;
-      const key = [a * 400 | 0, b * 400 | 0, z * 400 | 0, w * 250 | 0, sx * 250 | 0, sz * 250 | 0].join();
+      const hw = SOFT.hand / H.S.m, a = one ? _soR.x - hw : Math.min(_soL.x, _soR.x), b = one ? _soR.x + hw : Math.max(_soL.x, _soR.x), z = one ? _soR.z : (_soL.z + _soR.z) / 2,
+        across = !one && obj.userData.carryTurn ? Math.abs(_soL.z - _soR.z) / 2 : 0;   // (turned across him: his palms are along its own z)
+      const key = [across * 400 | 0, a * 400 | 0, b * 400 | 0, z * 400 | 0, w * 250 | 0, sx * 250 | 0, sz * 250 | 0].join();
       if (key === H.key) return; // (standing still: nothing to do)
-      H.key = key; const t0 = performance.now(); softBend(H.S, a, b, z, w, sx, sz); H.ms = performance.now() - t0;
+      H.key = key; const t0 = performance.now(); softBend(H.S, across ? (a + b) / 2 - hw : a, across ? (a + b) / 2 + hw : b, z, w, sx, sz, across); H.ms = performance.now() - t0;
     }
 
 // For anything that is not in his hands (a strap, a tarp over a beam, a glove on a hook): the same bend once, on a shape of

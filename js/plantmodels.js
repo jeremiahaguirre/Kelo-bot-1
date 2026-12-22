@@ -44,7 +44,7 @@ function plantMats() {
         asphaltGrey: std(0xa3a8ae, 0.5, 0.5),
         drum: std(0x3b4047, 0.55, 0.6),
         cladding: std(0xd3d7dc, 0.3, 0.75),       // insulated, aluminium-clad tanks and silo
-        concrete: std(0xb9b5ad, 0.92, 0),
+        concrete: floorMaterial('concrete', { color: 0xb0aca3 }),
         sand: std(0xc9a46c, 0.98, 0),
         gravel: std(0x8e8a84, 0.95, 0),
         stone: std(0x6f6c68, 0.95, 0),
@@ -370,7 +370,7 @@ function buildAggregatePlantGround() {
             const d = KELO_ADDED_LAND.reduce((m, L) => Math.min(m, addedLandDistance(L, vx, vz)), Infinity);
             if (d > 4.3) continue;
             const walk = (vz < S.z + S.d / 2 + 2.2 && vz > S.z && Math.abs(vx - S.x) < S.w / 2 + 0.6)
-              || (typeof TRAILER_SLOTS !== 'undefined' && TRAILER_SLOTS.some(([tx, tz]) => tz > 9 && Math.abs(vx - tx) < 3.4 && Math.abs(vz - tz) < 1.5));
+              || (typeof TRAILER_SLOTS !== 'undefined' && TRAILER_SLOTS.some(([tx, tz]) => tz > 9 && Math.abs(vx - tx) < 3.6 && Math.abs(vz - tz) < 1.5));
             if (d > -1.3) c = (pos.getY(i) > WATER_LEVEL + 0.02 ? new THREE.Color(0xd2bf93) : new THREE.Color(0x8a7a5c)).lerp(new THREE.Color(0xc8b48c), wob * 0.4);
             else if (walk) c = new THREE.Color(0xb3a58c).lerp(dark, wob / 4);
             else c = new THREE.Color(0x5d7d33).lerp(new THREE.Color(0x46662a), wob * 0.6).lerp(new THREE.Color(0x87884a), (1 - wob) * 0.3);

@@ -50,7 +50,15 @@ const SURFACES = {
   masonry:    { tile: 1.25, relief: 1, rough: 0.95, drawn: 'cast', plain: true },                             // laid stone, marble slabs, beds of soil
   terracotta: { tile: 0.12, relief: 0.35, rough: 0.92, drawn: 'cast' },
   concrete:   { set: 'concrete_floor_worn_001', tile: 3, relief: 0.7, rough: 0.94, drawn: 'grit', mean: [0.336, 0.341, 0.329] },
-  asphalt:    { set: 'asphalt_02', tile: 3, relief: 0.8, rough: 0.94, drawn: 'grit', mean: [0.355, 0.352, 0.331] },   // (tile est.)
+  asphalt:    { set: 'worn_asphalt', nor: '512', tile: 2, relief: 0.8, rough: 0.94, drawn: 'grit', mean: [0.239, 0.23, 0.222], colour: 0x5a5a58 },
+  // (floors and ground, js/floors.js; nor: its relief picture's size, or none)
+  floorconcrete: { set: 'brushed_concrete', nor: '512', tile: 2.5, relief: 0.6, rough: 0.8, drawn: 'grit', mean: [0.395, 0.388, 0.375], colour: 0xb4b2ab },
+  marble:     { set: 'marble_slab', nor: false, tile: 2.4, relief: 0, rough: 0.18, drawn: 'fine', mean: [0.89, 0.888, 0.897], colour: 0xe9e6df },
+  terrazzo:   { set: 'terrazzo_fine', nor: false, tile: 0.6, relief: 0, rough: 0.26, drawn: 'cast', mean: [0.798, 0.793, 0.783], colour: 0xc9c5bc },
+  carpet:     { set: 'carpet_loop', px: 512, tile: 0.5, relief: 1, rough: 1, drawn: 'pebble', mean: [0.554, 0.554, 0.554], colour: 0x5b6470, soft: 0.05 },
+  sand:       { set: 'ground_sand', px: 512, nor: false, tile: 1.25, relief: 0, rough: 0.95, drawn: 'fine', mean: [0.804, 0.73, 0.601], colour: 0xd9c8a0 },
+  treadplate: { tile: 0.16, relief: 1, rough: 0.5, drawn: 'tread', colour: 0x7b8086 },                                 // steel checker plate, lozenges 40 mm apart
+  gravel:     { set: 'gravel_floor', nor: '512', tile: 2.2, relief: 1, rough: 0.96, drawn: 'cast', mean: [0.651, 0.544, 0.418], colour: 0x8d867b },
   paintedwood: { tile: 0.4, relief: 0.3, rough: 0.6, drawn: 'wood', grain: true, plain: true },
   mdf:        { tile: 0.12, relief: 0.15, rough: 0.92, drawn: 'fibre' },
   firebrick:  { tile: 0.12, relief: 0.5, rough: 0.95, drawn: 'cast' },
@@ -154,6 +162,10 @@ function surfaceDrawn(kind) {
       } else if (kind === 'wood') { // straight grain along x, a few darker late-wood lines and pores
         const w = []; for (let y = 0; y < N; y++) w.push(0.05 * Math.sin(y * T * 9 + 2 * Math.sin(y * T * 3)) + 0.03 * Math.sin(y * T * 31));
         each((x, y) => w[((y + 5 * Math.sin(x * T) + N) | 0) % N]); streaks(900, 0.14, 60);
+      } else if (kind === 'tread') { // raised lozenges, every other one turned
+        each((x, y) => { const c = 64, i = x / c | 0, j = y / c | 0, dx = x % c - c / 2, dy = y % c - c / 2, s = (i + j) % 2 ? 1 : -1, u = (dx + s * dy) / 1.414, v = (dx - s * dy) / 1.414; return 0.16 * Math.max(0, Math.min(1, (1 - (u * u / 720 + v * v / 62)) * 3)) - 0.06; }); streaks(500, 0.05, 40); noise(0.03);
+      } else if (kind === 'boards') { // planed floorboards: fine straight grain, no wide waves (those read as stripes on a whole floor)
+        each((x, y) => 0.012 * Math.sin(y * T * 5 + 0.5 * Math.sin(x * T))); streaks(2600, 0.13, 170); streaks(1200, -0.07, 24); noise(0.03);
       } else { blobs(700, 2, 5, 0.03); noise(0.04); } // 'fine'
       let sum = 0;
       for (let i = 0; i < N * N; i++) { const v = Math.max(0, Math.min(1, H[i])); sum += v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); const q = Math.round(v * 255); img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = q; img.data[i * 4 + 3] = 255; }
@@ -172,12 +184,12 @@ function surfacePhoto(key, then) {
       if (P && P.ready) return P;
       if (!P) {
         P = surfacePhotos[S.set] = { ready: false, waits: [] };
-        const L = new THREE.TextureLoader(), files = [['map', 'diff'], ['normal', 'nor_gl']];
+        const L = new THREE.TextureLoader(), files = [['map', 'diff']]; if (S.nor !== false) files.push(['normal', 'nor_gl']);
         if (S.roughMap) files.push(['rough', 'rough']);
         let left = files.length;
         const one = ok => { if (!ok) P.failed = true; if (--left) return; if (P.failed) { P.waits = []; return; } P.ready = true; const w = P.waits; P.waits = []; w.forEach(f => f(P)); };
         try { files.forEach(([slot, name]) => {
-          const t = P[slot] = L.load(`assets/textures/cc0/${S.set}_${name}_${S.px || '1k'}.webp`, () => one(true), undefined, () => one(false));
+          const t = P[slot] = L.load(`assets/textures/cc0/${S.set}_${name}_${(name === 'nor_gl' && S.nor) || S.px || '1k'}.webp`, () => one(true), undefined, () => one(false));
           t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
           if (slot === 'map') keloPictureTexture(t); else t.colorSpace = THREE.NoColorSpace;
         }); } catch (e) { P.failed = true; P.waits = []; } // (no pictures here: the drawn ones stay)
@@ -210,7 +222,7 @@ function surfaceDress(mat, key) {
       if (S.plain) { mat.needsUpdate = true; return mat; }
       surfaceTint(mat, D.mean);
       const photo = P => {
-        mat.map = P.map; mat.normalMap = P.normal; mat.normalScale.set(S.relief, S.relief);
+        mat.map = P.map; mat.normalMap = P.normal || null; mat.normalScale.set(S.relief, S.relief);
         if (P.rough) { mat.roughnessMap = P.rough; mat.roughness = 1; }
         surfaceTint(mat, S.mean || SURFACE_MEAN * (S.gain || 1)); mat.needsUpdate = true;
       };

@@ -213,7 +213,7 @@
     // groups: the four bents, one at a time, and the deck (ltStage shows them in order).
     ferryPier = new THREE.Group();
     const fpLen = 16, fpW = 4.8, fpTop = 0.6, fpX = 10.5, fpZ = 7.95 + fpLen / 2;
-    const pierDeck = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.88 });
+    const pierDeck = floorMaterial('deckboards');
     const pierPostMat = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.9 });
     const fpSteel = new THREE.MeshStandardMaterial({ color: 0x374151, roughness: 0.45, metalness: 0.7 });
     const fpBox = (g, w, h, d, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; g.add(o); return o; };
@@ -273,7 +273,7 @@
     const fbGirderDrop = 0.3 + 0.35 / 2;   // deck centre to the girders' underside
     const fbH = fbRoadTop + 5.5 * 1.6 + fbGirderDrop;
     const fbSteel = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.5, metalness: 0.6 });
-    const fbDeckMat = new THREE.MeshStandardMaterial({ color: 0xa16207, roughness: 0.86 });
+    const fbDeckMat = floorMaterial('deckboards', { color: 0x94795a, turn: 90 });
     // (each part's geometry is built where it stands, so the weathering knows what is low: ltDress)
     const fbBox = (g, w, h, d, mat, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d).translate(x, y, z), mat); m.castShadow = m.receiveShadow = true; g.add(m); return m; };
     const fbObs = [];
@@ -360,7 +360,7 @@
     boathouse = new THREE.Group();
     const bhX = -62, bhZ = 11.6, bhY = 0.35;   // (z 6.8 to 16.4: the first 1.4 units on the beach)
     const bhMat = c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85 });
-    const bhPileMat = bhMat(0x451a03), bhDeckMat = bhMat(0x92400e);
+    const bhPileMat = bhMat(0x451a03), bhDeckMat = floorMaterial('deckboards');
     // (each part's geometry is built where it stands, so the weathering knows what is low: ltDress)
     const bhPart = (g, geo, mat, x, y, z) => { const m = new THREE.Mesh(geo.translate(x, y, z), mat); m.castShadow = m.receiveShadow = true; g.add(m); return m; };
     // stage 1: the piles, each from the floor down to the bed under it

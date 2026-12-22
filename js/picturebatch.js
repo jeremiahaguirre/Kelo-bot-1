@@ -27,7 +27,7 @@ class KeloPictureBatchLayers extends THREE.Layers {
 
 const pictureBatchNames = new Set(['position', 'normal', 'uv', 'uv1', 'uv2', 'color']);
 function pictureBatchMaterial(m) {
-      return Boolean(m) && !Array.isArray(m) && m.visible && !m.transparent && !(m.transmission > 0) && !m.wireframe && m.onBeforeCompile === chunkDefaultBeforeCompile;
+      return Boolean(m) && !Array.isArray(m) && m.visible && !m.transparent && !(m.transmission > 0) && !m.wireframe && (m.onBeforeCompile === chunkDefaultBeforeCompile || (typeof floorJoins === 'function' && floorJoins(m)));
     }
 function pictureBatchCan(o, c, now) {
       if (!o.isMesh || o.isInstancedMesh || o.isBatchedMesh || o.isSkinnedMesh || o.morphTargetInfluences || o.renderOrder !== 0 || !o.frustumCulled) return false;

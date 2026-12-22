@@ -767,6 +767,19 @@ function drvGridExitRoute(from, to) {
       currentPathPartial = false;
       return null;
     }
+// The plain planner's way beyond the grid, round the other vehicles with half his machine's width to spare. (It knows only
+// the heavy ones, and those for a man on foot: live, the wrecker drove home from the garage hall through the pickup it
+// had just set down.) With no such way, the plain one, as before
+function drvOffGridPath(base, from, to, me) {
+      const keep = worldObstacles, pad = me.half - KELO_RADIUS;
+      const boxes = drvOtherVehicles(me).map(b => obstacleBox(b.x, b.z, b.hl + pad, b.hw + pad, { rot: b.a }))
+        .filter(o => obstacleProbe(o, from.x, from.z).d > 0 && obstacleProbe(o, to.x, to.z).d > 0);
+      if (boxes.length) {
+        worldObstacles = keep.filter(o => !o.parkedMachine).concat(boxes);
+        try { const r = base(from, to); if (!currentPathPartial) return r; } finally { worldObstacles = keep; }
+      }
+      return base(from, to);
+    }
 if (typeof findPath === 'function') {
   const drvBaseFindPath = findPath;
   findPath = function (from, to) {
@@ -780,7 +793,7 @@ if (typeof findPath === 'function') {
         // (only for a goal well beyond the grid: DRV_EXIT_FAR)
         const far = pathOffGrid(to) && Math.hypot(pathGridEdge(to).x - to.x, pathGridEdge(to).z - to.z) > DRV_EXIT_FAR;
         try { exit = me.v && me.kind !== 'boat' && far ? drvGridExitRoute(from, to) : null; } catch (e) { console.warn('driving.js grid exit:', e); }
-        return exit || drvBaseFindPath(from, to);
+        return exit || drvOffGridPath(drvBaseFindPath, from, to, me);
       }
       // over the range by the pass, each leg planned with the rules
       const pass = typeof pathPassRoute === 'function' ? pathPassRoute(from, to) : null;

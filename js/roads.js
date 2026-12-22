@@ -91,6 +91,19 @@ function roadCentreDistance(r, x, z) {
       return best;
     }
 
+// Is (x, z) closer than `reach` to a road's centre line? The same as roadCentreDistance(r, x, z) < reach, but a point past
+// the line's own box by that much is told at once (laying the roads anew asks this 100,000 times)
+const roadLineBoxes = new WeakMap();
+function roadWithin(r, x, z, reach) {
+      let b = roadLineBoxes.get(r);
+      if (!b || b.pts !== r.pts || b.n !== r.pts.length) {
+        const xs = r.pts.map(p => p[0]), zs = r.pts.map(p => p[1]);
+        roadLineBoxes.set(r, b = { pts: r.pts, n: r.pts.length, x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) });
+      }
+      if (x < b.x0 - reach || x > b.x1 + reach || z < b.z0 - reach || z > b.z1 + reach) return false;
+      return roadCentreDistance(r, x, z) < reach;
+    }
+
 // Each road's box, for quick rejects
 const KELO_ROAD_BOXES = KELO_ROADS.map(r => {
   const xs = r.pts.map(p => p[0]), zs = r.pts.map(p => p[1]), h = r.w / 2;
@@ -188,79 +201,11 @@ function roadSamples(r, step) {
       });
       return out;
     }
-let roadTexCache = null;
-function roadAsphaltTextures() {
-      if (roadTexCache) return roadTexCache;
-      const size = 256;
-      let seed = 1337;
-      const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-      const mk = () => { const c = document.createElement('canvas'); c.width = c.height = size; return [c, c.getContext('2d')]; };
-      const [colC, colG] = mk();
-      const [bmpC, bmpG] = mk();
-      const [rghC, rghG] = mk();
-
-      // Near-white base so vertex colours keep their hue while aggregate grain reads clearly
-      colG.fillStyle = 'rgb(228,228,230)';
-      colG.fillRect(0, 0, size, size);
-      bmpG.fillStyle = 'rgb(128,128,128)';
-      bmpG.fillRect(0, 0, size, size);
-      rghG.fillStyle = 'rgb(232,232,232)';
-      rghG.fillRect(0, 0, size, size);
-
-      // Soft wrapped blotches for subtle asphalt variation
-      for (let i = 0; i < 28; i++) {
-        const x = rnd() * size, y = rnd() * size, r = 8 + rnd() * 20;
-        const v = 205 + Math.floor(rnd() * 40), bv = 112 + Math.floor(rnd() * 32), rv = 212 + Math.floor(rnd() * 36);
-        [-size, 0, size].forEach(ox => [-size, 0, size].forEach(oy => {
-          const g = colG.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r);
-          g.addColorStop(0, `rgba(${v},${v},${v},0.32)`);
-          g.addColorStop(1, `rgba(${v},${v},${v},0)`);
-          colG.fillStyle = g;
-          colG.fillRect(x + ox - r, y + oy - r, r * 2, r * 2);
-
-          const bg = bmpG.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r);
-          bg.addColorStop(0, `rgba(${bv},${bv},${bv},0.35)`);
-          bg.addColorStop(1, `rgba(${bv},${bv},${bv},0)`);
-          bmpG.fillStyle = bg;
-          bmpG.fillRect(x + ox - r, y + oy - r, r * 2, r * 2);
-
-          const rg = rghG.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r);
-          rg.addColorStop(0, `rgba(${rv},${rv},${rv},0.3)`);
-          rg.addColorStop(1, `rgba(${rv},${rv},${rv},0)`);
-          rghG.fillStyle = rg;
-          rghG.fillRect(x + ox - r, y + oy - r, r * 2, r * 2);
-        }));
-      }
-
-      // Fine mineral aggregate grit
-      for (let i = 0; i < 2200; i++) {
-        const x = rnd() * size, y = rnd() * size, s = 0.7 + rnd() * 1.5;
-        const v = 165 + Math.floor(rnd() * 90);
-        colG.fillStyle = `rgb(${v},${v},${v})`;
-        colG.fillRect(x, y, s, s);
-        const bv = 70 + Math.floor(rnd() * 140);
-        bmpG.fillStyle = `rgb(${bv},${bv},${bv})`;
-        bmpG.fillRect(x, y, s, s);
-        const rv = 195 + Math.floor(rnd() * 55);
-        rghG.fillStyle = `rgb(${rv},${rv},${rv})`;
-        rghG.fillRect(x, y, s, s);
-      }
-
-      const setup = (c, isColor) => {
-        const t = new THREE.CanvasTexture(c);
-        t.wrapS = t.wrapT = THREE.RepeatWrapping;
-        t.anisotropy = 4;
-        if (!isColor) t.colorSpace = THREE.NoColorSpace;
-        return t;
-      };
-      roadTexCache = { map: setup(colC, true), bumpMap: setup(bmpC, false), roughnessMap: setup(rghC, false) };
-      return roadTexCache;
-    }
-
 const CURB_ROADS = new Set(['west_road', 'east_road', 'pass_road', 'yard_street', 'hangar_lane', 'north_apron']);
 function buildRoadSurfaces3D() {
       if (roadSurfaceMesh || typeof THREE === 'undefined' || typeof scene === 'undefined') return roadSurfaceMesh;
-      const S = ROAD_SURFACE, pos = [], col = [], uv = [], idx = [], c = new THREE.Color();
+      const S = ROAD_SURFACE, pos = [], col = [], uv = [], parts = { asphalt: [], gravel: [], concrete: [], flags: [] }, c = new THREE.Color();
+      let idx = parts.asphalt; // (what the next strips are made of: js/floors.js)
       const paved = KELO_ROADS.filter(r => r.kind === 'paved' && !r.elevated && keloRoadActive(r));
       const ground = (x, z) => getAnalyticalGroundHeight(x, z);
       const pushV = (x, y, z, hex, vCoord) => {
@@ -294,21 +239,21 @@ function buildRoadSurfaces3D() {
         if (ny >= 0) idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
         else idx.push(base, base + 2, base + 1, base, base + 3, base + 2);
       };
-      const inOther = (r, x, z, pad = 0) => paved.some(o => o !== r && roadCentreDistance(o, x, z) < o.w / 2 + pad);
+      const inOther = (r, x, z, pad = 0) => paved.some(o => o !== r && roadWithin(o, x, z, o.w / 2 + pad));
       const junctionRoads = KELO_ROADS.filter(o => (o.kind === 'paved' && !o.elevated && keloRoadActive(o)) || o.id === 'main_street' || o.id === 'workshop_road');
-      const inAnyJunction = (r, x, z, pad = 0) => junctionRoads.some(o => o !== r && roadCentreDistance(o, x, z) < o.w / 2 + pad);
+      const inAnyJunction = (r, x, z, pad = 0) => junctionRoads.some(o => o !== r && roadWithin(o, x, z, o.w / 2 + pad));
 
       paved.forEach((r, ri) => {
         const smp = roadSamples(r, S.step), h = r.w / 2, mat = S.lift.mat + ri * 0.004;
         const lineLift = Math.max(S.lift.line, mat + 0.008);
-        strip(r, smp, -h - S.shoulder, h + S.shoulder, S.lift.shoulder, 0x9a8f7c);
-        strip(r, smp, -h, h, mat, 0x3b3c3f);
+        idx = parts.gravel; strip(r, smp, -h - S.shoulder, h + S.shoulder, S.lift.shoulder, 0x9a8f7c);
+        idx = parts.asphalt; strip(r, smp, -h, h, mat, 0x62625f);
         const clear = p => !inOther(r, p.x, p.z, 0.4);
 
         // Subtle tyre wear bands in both lanes
         [-h * 0.5, h * 0.5].forEach(lc => {
           [-0.44, 0.44].forEach(tw => {
-            strip(r, smp, lc + tw - 0.22, lc + tw + 0.22, mat + 0.002, 0x303135, clear);
+            strip(r, smp, lc + tw - 0.22, lc + tw + 0.22, mat + 0.002, 0x585856, clear);
           });
         });
 
@@ -318,6 +263,7 @@ function buildRoadSurfaces3D() {
 
         // Raised concrete curbs on town & yard paved streets: a real 0.15 m kerb (ROAD_CURB_H 0.24 units)
         if (CURB_ROADS.has(r.id)) {
+          idx = parts.concrete;
           const curbClear = p => !inAnyJunction(r, p.x, p.z, 0.6);
           [-1, 1].forEach(sd => {
             const inner = sd * (h + 0.02), outer = sd * (h + 0.24);
@@ -341,13 +287,14 @@ function buildRoadSurfaces3D() {
           });
         }
 
+        idx = parts.asphalt;
         // Crosswalks and stop bars at town & yard intersections
         junctionRoads.forEach(o => {
           if (o === r) return;
           const hits = [];
           let start = -1;
           smp.forEach((p, i) => {
-            const hit = roadCentreDistance(o, p.x, p.z) < o.w / 2 + 0.6;
+            const hit = roadWithin(o, p.x, p.z, o.w / 2 + 0.6);
             if (hit && start < 0) start = i;
             if (!hit && start >= 0) { hits.push([start, i - 1]); start = -1; }
           });
@@ -390,17 +337,20 @@ function buildRoadSurfaces3D() {
       });
 
       // Seamless 3D compacted-gravel roads (Main Street, Workshop Road, Haul Road, etc.)
+      idx = parts.gravel;
       KELO_ROADS.filter(r => r.kind === 'gravel').forEach((r, gi) => {
         const smp = roadSamples(r, S.step), h = r.w / 2, lift = 0.032 + gi * 0.001;
         strip(r, smp, -h - 0.65, h + 0.65, 0.018, 0x857c6b);
         strip(r, smp, -h, h, lift, 0x9b907e);
-        strip(r, smp, -h * 0.45, h * 0.45, lift + 0.003, 0x8e8372);
+        strip(r, smp, -h * 0.45, h * 0.45, lift + 0.003, 0x958a78);
       });
 
       // Seamless 3D stone-paver footpaths in town (Shore Promenade, Garden Lane, NetNode Lane)
       KELO_ROADS.filter(r => r.kind === 'path').forEach((r, pi) => {
+        idx = parts.concrete;
         const smp = roadSamples(r, 0.75), h = r.w / 2, lift = 0.038 + pi * 0.001;
         strip(r, smp, -h - 0.14, h + 0.14, lift + 0.006, 0x8f8372);
+        idx = parts.flags;
         strip(r, smp, -h, h, lift, 0xb6a792);
       });
 
@@ -408,22 +358,13 @@ function buildRoadSurfaces3D() {
       geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
       geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
       geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-      geo.setIndex(idx);
+      const kinds = Object.keys(parts), all = [];
+      kinds.forEach((k, i) => { geo.addGroup(all.length, parts[k].length, i); for (const v of parts[k]) all.push(v); });
+      geo.setIndex(all);
       geo.computeVertexNormals();
       geo.computeBoundingSphere();
-      const tex = roadAsphaltTextures();
-      const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
-        vertexColors: true,
-        map: tex.map,
-        bumpMap: tex.bumpMap,
-        bumpScale: 0.028,
-        roughnessMap: tex.roughnessMap,
-        roughness: 0.95,
-        metalness: 0,
-        polygonOffset: true,
-        polygonOffsetFactor: -2,
-        polygonOffsetUnits: -2
-      }));
+      const extra = { vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 };
+      const m = new THREE.Mesh(geo, kinds.map(k => floorMaterial(k, { color: 0xffffff, extra, ...(k === 'concrete' ? { size: null } : null) })));
       m.name = 'roadSurfaces';
       m.receiveShadow = true;
       m.userData.castLocked = true;   // (flat on the ground: its shadow would only fall on itself)

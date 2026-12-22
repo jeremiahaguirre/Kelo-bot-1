@@ -100,6 +100,7 @@ function keloIkGroundAt(x, z, refY) {
           if (!h.face || !keloIkShown(h.object)) continue;
           _ikN.copy(h.face.normal).transformDirection(h.object.matrixWorld);
           if (_ikN.y < 0.55) continue;   // a wall or a rail, not something to stand on
+          keloIK.under = h.object;       // (what he stands on: js/groundmarks.js)
           return h.point.y;
         }
         return refY;
@@ -272,6 +273,7 @@ function keloApplyIK(t, dt, ctx) {
             const g = probe(A.x, A.z);
             F.lx = A.x; F.lz = A.z; F.ly = g.y; F.pitch = g.pitch; F.roll = g.roll;
             F.probeX = A.x; F.probeZ = A.z;
+            if (!F.planted && ph && !onCabStep && typeof keloFootDown === 'function') keloFootDown(F.lx, F.ly, F.lz, yaw, a.speed || 0);   // (a step taken: its sound, its print)
             F.planted = true;
           }
           F.src = null; F.liftP = 0;

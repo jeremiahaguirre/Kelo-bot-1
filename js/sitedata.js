@@ -68,7 +68,7 @@ const SITE = {
     { id: 'east', name: 'Yard loading', x: 12.6, z: -4.1, ry: 0, model: false, trolley: { x: 12.6, z: -4.1, ry: 0 }, shops: ['cyber', 'post_office'] }
   ],
   layout: {
-    house: { x: -9.5, z: -15.2 }, storehouse: { x: 9.6, z: -14.9 }, weld: { x: 50.7, z: -24.7 }, workBench: { x: 56.3, z: -23.3 },
+    house: { x: -9.5, z: -15.2 }, storehouse: { x: 9.6, z: -14.9 }, weld: { x: 50.7, z: -24.7 }, workBench: { x: 56.3, z: -24.2 },
     museum: { x: -23, z: -15.5 }, windSock: { x: -37.5, z: 3.9 }, stove: { x: -15.6, z: -12.6 }, campfire: { x: -33, z: -12.5 },
     garden: { x: -10.7, z: 1.6 }
   },
@@ -251,3 +251,19 @@ function siteMapForAI() {
         + `the balloon field is the west meadow at (${B.x}, ${B.z}); the helipad is at (${H.x}, ${H.z}); foothills rise gently to the west and north, with forests on them; `
         + `a strip from (116, -16) north is reserved land: never build, plant or dig there`;
     }
+
+// (used by every file that cuts a speech bubble to length: js/voice.js reads bubbles aloud)
+// Cuts a line to at most n characters at the end of a sentence, or else between words with an ellipsis,
+// never in the middle of a word (bubbles are read aloud as they are shown)
+function clipSaid(text, n) {
+  const s = String(text ?? '');
+  if (s.length <= n) return s;
+  const cut = s.slice(0, n);
+  let end = -1;
+  for (let i = cut.length - 1; i >= n * 0.5; i--) {
+    if ('.!?'.includes(cut[i]) && (i === cut.length - 1 || cut[i + 1] === ' ')) { end = i + 1; break; }
+  }
+  if (end > 0) return cut.slice(0, end);
+  const sp = cut.lastIndexOf(' ', n - 1);
+  return (sp > n * 0.3 ? cut.slice(0, sp) : cut.slice(0, n - 1)).replace(/[\s,;:\-]+$/, '') + '\u2026';
+}

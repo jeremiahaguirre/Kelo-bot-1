@@ -438,6 +438,8 @@ const state = {
   "scrapbook": [],           // agent.js awardScrapbookStamp
   "serviceParts": {},        // js/maintenance.js parts ledger
   "poCrate": null,           // js/cratepad.js: the crate waiting on the Post Office pad
+  "pushTools": {},           // js/pushtools.js: where the wheelbarrow, compactor and roller stand
+  "heavyGoods": [],          // js/heavygoods.js: where the hydrant, the barrels and the net wrap stand
   "trolleyAt": {},           // js/loadingbays.js: a trolley left away from its bay, by bay id
   "machineParkV": null,      // js/machinepark.js: old heavy machines were moved to their new bays (once)
   "la": { "v": 1, "trips": 0, "bag": [], "bought": [], "roles": [], "lastTripAt": 0, "fares": 0, "resume": null },
@@ -1607,7 +1609,7 @@ function loadPersistentBrainState() {
           const known = state.visitorMemories.find(v => v.name.toLowerCase() === saved.lastVisitorName.toLowerCase());
           if (known) {
             known.visits = (known.visits || 1) + 1;
-            state.speechBubble = `Oh, welcome back ${known.name}! I still remember you (${known.impression.slice(0, 75)}...).`;
+            state.speechBubble = `Oh, welcome back ${known.name}! I still remember you (${clipSaid(known.impression, 75)}).`;
           }
         }
       } catch (e) { console.warn('Loading the saved game stopped early:', e); }
@@ -3058,6 +3060,8 @@ async function receiveItem(name, category, from, note = '', extra = {}) {
       if (typeof receiveFuel === 'function') receiveFuel(item);
       if (typeof receivePrinterThing === 'function') receivePrinterThing(item);
       if (typeof receiveChoreTool === 'function') receiveChoreTool(item);
+      if (typeof receivePushTool === 'function') receivePushTool(item);
+      if (typeof receiveHeavyGoods === 'function') receiveHeavyGoods(item);
       // How much is in it, and (for something he doesn't recognise) what it's for, looked up once
       if (typeof noteSupplyArrived === 'function') noteSupplyArrived(item);
       if (typeof lookUpItemUse === 'function') lookUpItemUse(item).catch(() => null);

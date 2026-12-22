@@ -546,7 +546,7 @@ function laBuildMassings(W) {
         if (W.done[lot.key]) return;
         const L = laLotLocal(lot);
         // the lot's paving
-        laBox(g, L.w, 0.1, L.d, lot.key === 'park' ? M.grass : M.concrete, L.cx, 0.05, L.cz, { shadow: false });
+        laBox(g, L.w, 0.1, L.d, lot.key === 'park' ? M.grass : laFloor('paving', {}, L.x0, L.z0), L.cx, 0.05, L.cz, { shadow: false });
         if (!lot.h) return;
         const mat = new THREE.MeshStandardMaterial({ color: lot.c, roughness: 0.78, metalness: lot.h > 30 ? 0.3 : 0.05 });
         if (typeof finishMaterial === 'function') {   // (every level: the drawn finish; photo sets only Medium/High)

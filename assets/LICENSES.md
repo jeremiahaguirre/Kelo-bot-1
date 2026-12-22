@@ -59,6 +59,13 @@ the game gives them its own drawn finishes when they load (js/buildingmodels.js)
 | `models/buildings/chore-mower.glb` | Walk-behind battery mower (after an EGO 21 in) | CC0 1.0 (original work) |
 | `models/buildings/chore-snowblower.glb` | Battery snow blower (after an EGO SNT2110) | CC0 1.0 (original work) |
 | `models/buildings/chore-shelter.glb` | Yard-tool shelter with battery charger | CC0 1.0 (original work) |
+| `models/buildings/push-barrow.glb` | Contractor wheelbarrow with its load (after a Jackson M6T22) | CC0 1.0 (original work) |
+| `models/buildings/push-compactor.glb` | Vibratory plate compactor (after a Wacker Neuson VP1550) | CC0 1.0 (original work) |
+| `models/buildings/push-roller.glb` | Walk-behind road roller (after a BOMAG BW 65 H) | CC0 1.0 (original work) |
+| `models/buildings/push-striper.glb` | Walk-behind line striper (after a Graco LineLazer 3400) | CC0 1.0 (original work) |
+| `models/buildings/push-sprayer.glb` | Emulsion sprayer cart with a 205 L drum | CC0 1.0 (original work) |
+| `models/buildings/push-bin.glb` | 240 L wheelie bin | CC0 1.0 (original work) |
+| `models/buildings/push-handtruck.glb` | Dual-handle hand truck (after a Harper 50T60) | CC0 1.0 (original work) |
 | `models/buildings/chore-book.glb` | Hardback book with a turning leaf | CC0 1.0 (original work) |
 | `models/buildings/chore-snowshovel.glb` | 18 in snow shovel | CC0 1.0 (original work) |
 | `models/buildings/chore-ladder.glb` | 20 ft aluminium extension ladder | CC0 1.0 (original work) |
@@ -132,9 +139,11 @@ Original work made for Kelo-1 in Blender 4.0 from `tools/blender/workshop/north_
 |---|---|
 | `workshop/north_building.glb` | the north building's walls, decks, columns, the 20 t freight lift (shaft, rails, drive, counterweight, moving car) and the NW stair |
 | `workshop/pillar_jib.glb` | the pillar jib crane by the GM-2-5AX (3.2 t, 5 m jib: pillar, slewing arm, trolley and hoist, hook block) |
-| `workshop/weld_jib.glb` | the Welding Studio's pillar jib crane, from `tools/blender/workshop/weld_jib.py` (500 kg, 2 m jib: pillar, slewing arm, trolley and chain hoist, hook, radio remote) |
 | `workshop/garage-*.glb` | the garage hall's machines (`tools/blender/workshop/garage.py`, `blender -b -P`): two-post and four-post lift, tire changer, wheel balancer, brake lathe, engine hoist, shop press, spray-cabinet parts washer, air compressor, air tools, MIG welder. Own work, CC0; real sizes in the script's head |
-| `workshop/wood-*.glb` (bandsaw, drillpress, routertable, sanders, bench, dust, lumberrack, clamprack, spraybooth, dryingrack, assemblytable) | the woodshop on north floor 3 (`tools/blender/workshop/wood_shop.py`, `blender -b -P`). Own work, CC0; real sizes and their sources in the script (racks and booth: est.) |
+| `workshop/weld_jib.glb` | the Welding Studio's pillar jib crane, from `tools/blender/workshop/weld_jib.py` (500 kg, 2 m jib: pillar, slewing arm, trolley and chain hoist, hook, radio remote) |
+| `workshop/weld-cart.glb` | the Welding Studio's MIG/TIG welder on its cart (`tools/blender/workshop/weld_cart.py`, Power MIG 215 MPi size) |
+| `workshop/plasma-table.glb`, `workshop/roll-cabinet.glb`, `workshop/swarf-bin.glb` | 179 + 122 + 94 KB | CC0 1.0 (original work) | Wing plasma table (Torchmate 4400 size), tool roll cabinet and swarf bin on Workshop floor 1 |
+| `workshop/glove-station.glb` | 74 KB | CC0 1.0 (original work) | glove box on its post and the bin beside it (`tools/blender/workshop/glove_station.py`) |
 
 ## Vehicles and machinery (`assets/models/vehicles/`)
 
@@ -181,6 +190,7 @@ at real sizes, with plain PBR colours and no textures. Original work for this pr
 | `items/hanger-wetsuit.glb` | 12 KB | `hanger-wetsuit.py` (+ `garment_lib.py`) | CC0 1.0 (original work) | LA Pacific Surf Co.: a youth fullsuit on a 14 in hanger |
 | `items/shovel.glb` | 8 KB | `shovel.py` | CC0 1.0 (original work) | shovel, spade |
 | `items/landscape-rake.glb` | 13 KB | `landscape-rake.py` | CC0 1.0 (original work) | landscape rake, 0.61 m head |
+| `items/post-driver.glb` | 47 KB | `post-driver.py` | CC0 1.0 (original work) | gas-powered fence post driver |
 | `items/asphalt-rake.glb` | 11 KB | `asphalt-rake.py` | CC0 1.0 (original work) | asphalt rake |
 | `items/garden-rake.glb` | 16 KB | `garden-rake.py` | CC0 1.0 (original work) | garden rake |
 | `items/garden-hoe.glb` | 6 KB | `garden-hoe.py` | CC0 1.0 (original work) | hoe |
@@ -287,6 +297,7 @@ at real sizes, with plain PBR colours and no textures. Original work for this pr
 | `items/pie-slice.glb` | 34 KB | `pie-slice.py` | CC0 1.0 (original work) | slice of pie |
 | `items/cross-country-skis.glb` | 44 KB | `cross-country-skis.py` | CC0 1.0 (original work) | cross-country skis and poles |
 | `items/welding-gloves.glb` | 160 KB | `welding-gloves.py` | CC0 1.0 (original work) | leather welding gloves |
+| `items/nitrile-gloves.glb` | 176 KB | `nitrile-gloves.py` | CC0 1.0 (original work) | thin nitrile gloves |
 | `items/tig-torch.glb` | 40 KB | `tig-torch.py` | CC0 1.0 (original work) | TIG torch |
 | `items/soft-pretzel.glb` | 42 KB | `soft-pretzel.py` | CC0 1.0 (original work) | soft pretzel |
 | `items/steel-railing.glb` | 15 KB | `steel-railing.py` | CC0 1.0 (original work) | steel railing section |
@@ -324,7 +335,8 @@ MIT License, Copyright © 2010-2026 three.js authors (https://github.com/mrdoob/
 | `hdri/venice_sunset_1k.hdr` | Sunset HDR photo (golden hour lighting) | Poly Haven "Venice Sunset", via the three.js repo (tag r128) | CC0 1.0 |
 | `hdri/moonless_golf_1k.hdr` | Night HDR photo (starlight) | Poly Haven "Moonless Golf", via the three.js repo (`dev` branch) | CC0 1.0 |
 | `textures/waternormals.jpg` | Tiling water ripple normal map | three.js repo, `examples/textures/waternormals.jpg` (tag r128) | MIT (three.js) |
-| `textures/terrain/grass.jpg`, `dirt.jpg`, `rock.jpg`, `sand.jpg`, `snow.jpg` | Tiling ground textures | Generated for this project by `scripts/terrain-textures.py` | CC0 1.0 |
+| `textures/terrain/grass.jpg`, `rock.jpg` | Tiling ground textures | Generated for this project by `scripts/terrain-textures.py` | CC0 1.0 |
+| `textures/terrain/sand.jpg`, `sand_n.webp`, `dirt.jpg`, `crushed.jpg`, `litter.jpg`, `snow.jpg`, `textures/cc0/ground_sand_diff_512.webp` | Tiling ground pictures without blotches of their own | Generated for this project by `scripts/ground-textures.py` | CC0 1.0 |
 
 The sky, HDR loader and post-processing add-ons are part of `js/vendor/three/three-global.js` (see Code above).
 
@@ -419,3 +431,8 @@ Original work made for Kelo-1 in Blender 4.0 by `tools/blender/studio/build_all.
 ## Surface photos (`textures/cc0/`, used by js/surfaces.js)
 
 Poly Haven (https://polyhaven.com), CC0 1.0: brown_leather, scuba_suede, denim_fabric_04, rough_linen, hessian_230, cotton_jersey, knitted_fleece, poly_wool_herringbone, terry_cloth, plywood, oak_veneer_02, white_maple_veneer. Colour maps made neutral, converted to WebP (512 or 1024 px).
+
+## Floor and ground pictures (`textures/cc0/`, used by js/floors.js; made by scripts/floor-textures.py)
+
+Poly Haven (https://polyhaven.com), CC0 1.0: brushed_concrete (2.5 m), worn_asphalt (2 m), gravel_floor (2.2 m). Slow light and dark taken out, concrete and asphalt made nearly neutral, WebP (colour 1024 px, relief 512 px).
+Original work for this project, CC0 1.0: marble_slab (2.4 m), terrazzo_fine (0.6 m), carpet_loop (0.5 m).

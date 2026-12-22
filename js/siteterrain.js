@@ -86,11 +86,11 @@ function sitePadHeight(x, z, base) {
 // The colour of the open land (the terrain material reads it to choose grass, forest floor, rock,
 // sand or snow): meadow on the valley floor, darker forest ground in the forests and on the hills,
 // rock on the mountains and the quarry's faces, snow on the high peaks, sand at the shore
-const siteMeadow = new THREE.Color(0x5d7d33), siteMeadowDeep = new THREE.Color(0x46662a), siteDryGrass = new THREE.Color(0x87884a), siteForest = new THREE.Color(0x3d5a28),
+const siteMeadow = new THREE.Color(0x5d7d33), siteMeadowDeep = new THREE.Color(0x46662a), siteDryGrass = new THREE.Color(0x87884a), siteForest = new THREE.Color(0x3d5a28), siteLitter = new THREE.Color(0x5a4a30),
   siteRock = new THREE.Color(0x77736a), siteMown = new THREE.Color(0x6a8a3a), siteQuarryRock = new THREE.Color(0x8a8378);
 function siteLandColour(c, x, y, z) {
       if (y > 115) return c.setHex(0xeef1f5).lerp(siteRock, Math.max(0, 1 - (y - 115) / 25) * 0.5);   // (snow only on the high peaks)
-      if (z > SITE.lake.shoreZ + 0.7 && y < 0.3) return c.setHex(0xc8b48c);
+      if (z > SITE.lake.shoreZ + 0.7 && y < 0.3) return c.setHex(0xd2c09a);
       // (the same wobble and dry patches as the island's own mesh, js/scene.js, so the meshes meet unseen)
       const wobble = Math.sin(x * 0.9) * Math.cos(z * 0.7) * 0.5 + Math.sin(x * 0.23 + z * 0.31) * 0.5;
       const dry = Math.max(0, Math.sin(x * 0.13 - z * 0.21) * Math.cos(z * 0.09 + x * 0.05));
@@ -98,10 +98,10 @@ function siteLandColour(c, x, y, z) {
       // wildflower patches and lusher clover on the open meadow (js/meadowlife.js)
       if (y < 8 && typeof meadowGroundColour === 'function') meadowGroundColour(c, x, z);
       const inForest = SITE.forests.some(f => siteInBox(f, x, z, -4));
-      if (inForest || y > 6) c.lerp(siteForest, inForest ? 0.85 : Math.min(0.8, (y - 6) / 14));
+      if (inForest || y > 6) c.lerp(inForest ? siteLitter : siteForest, inForest ? 0.9 : Math.min(0.8, (y - 6) / 14));
       if (y > 30) c.lerp(siteRock, Math.min(1, (y - 30) / 30));
       // the quarry's ground is bare rock and crushed stone
-      if (siteInBox(SITE.quarry, x, z, -2)) c.lerp(siteQuarryRock, 0.75);
+      if (siteInBox(SITE.quarry, x, z, -2)) c.lerp(siteQuarryRock, 0.95); // (less, and the green left in it made it grass)
       // the runway field is kept mown, a shade lighter than the meadows round it
       if (z < SITE.runway.maxZ && typeof onRunwayField === 'function' && onRunwayField(x, z, -2)) c.lerp(siteMown, 0.55);
       if (typeof keloRoadColour === 'function' && y < 40) keloRoadColour(c, x, z);

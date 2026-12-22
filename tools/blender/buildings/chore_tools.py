@@ -211,6 +211,7 @@ def shelter():
               meta={'prop': 'chore_shelter', 'units_per_model': 1.0, 'charger': [cx - 0.089, 0.995, 0], 'bays': [-0.5, 0.5]})
 
 
-mower()
-blower()
-shelter()
+if __name__ == '__main__':      # (push_tools.py uses the helpers above)
+    mower()
+    blower()
+    shelter()

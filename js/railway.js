@@ -153,7 +153,7 @@ function railBuild3D() {
       const pts = railBuildProfile(), PU = SITE.unitsPerMetre, R = SITE.railCorridor;
       railGroup = new THREE.Group(); railGroup.name = 'railway';
       const std = (color, rough = 0.8, metal = 0.1) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal });
-      const M = { ballast: std(0x77726a, 1), sleeper: std(0x5b5650, 0.9), rail: std(0x8e9196, 0.35, 0.85), concrete: std(0xb9b5ad, 0.9), dark: std(0x0b0c0e, 1),
+      const M = { ballast: floorMaterial('ballast', { color: 0x7f7a72 }), sleeper: std(0x5b5650, 0.9), rail: std(0x8e9196, 0.35, 0.85), concrete: floorMaterial('paving', { color: 0xb0aca3 }), dark: std(0x0b0c0e, 1),
         canopy: std(0x3f4d5c, 0.6, 0.4), yellow: std(0xf2c230, 0.6), red: new THREE.MeshStandardMaterial({ color: 0x400000, emissive: 0xff2020, emissiveIntensity: 0 }), white: std(0xf3f4f6, 0.5) };
       railLightMats = [M.red];
       // Ballast bed, sleepers and rails: instanced along the line with smooth slope pitch (no stair steps)

@@ -291,7 +291,7 @@ function railBridgeRampMesh() {
       g.name = 'railBridgeRamps';
       // (two-sided: three turns the normal to the side looked at, so every face is lit and solid either way)
       const meshes = [
-        [road, new THREE.MeshStandardMaterial({ color: 0x3a3d42, roughness: 0.95, side: THREE.DoubleSide }), 'road'],
+        [road, floorMaterial('asphalt', { extra: { side: THREE.DoubleSide } }), 'road'],
         [wall, railBridgeConcreteMaterial('precast_panel', 0xf2f2f4, { vertexColors: true, side: THREE.DoubleSide }), 'walls'],
         [cast, railBridgeConcreteMaterial('cast_concrete', 0xe8e8ea, { vertexColors: true, side: THREE.DoubleSide }), 'coping']
       ];

@@ -230,8 +230,8 @@ async function fillDigSite(site) {
       state.moodTitle = 'Going to fill in his oldest hole';
       state.speechBubble = 'I have enough holes open. The oldest one gets filled in before I start another.';
       renderAllUI();
+      if (typeof holdJobTool === 'function') await holdJobTool(/shovel|spade|pick ?axe/i, 'normal');
       if (!(await walkThere({ x: site.x - 0.9, z: site.z }, 'my old dig site'))) return false;
-      if (typeof setCarriedObject === 'function') setCarriedObject(buildItemModel3D('shovel', { label: false }));
       state.botRotY = Math.atan2(p.x - state.botPos.x, p.z - state.botPos.z);
       state.moodTitle = 'Filling in an old hole';
       state.microPose = 'digging';
@@ -331,10 +331,8 @@ async function digAt(x, z, originLabel = 'Digging') {
           return 'blocked';
         }
 
-        // Dig: tool in hand, debris flying, hole deepening in steps
-        if (typeof setCarriedObject === 'function') {
-          setCarriedObject(buildItemModel3D(digToolModelName(site), { label: false }));
-        }
+        // Dig: the tool he brought in hand, debris flying, hole deepening in steps
+        if (typeof holdJobTool === 'function') await holdJobTool(site.depth >= ROCK_DEPTH && hasEquipment('rock') ? TOOL_NEEDS.rock.re : TOOL_NEEDS.dig.re, 'digging');
         state.botRotY = Math.atan2(site.x - state.botPos.x, site.z - state.botPos.z);
         state.moodTitle = site.depth >= ROCK_DEPTH ? 'Jackhammering through rock' : 'Digging into the mountain';
         state.microPose = 'digging';

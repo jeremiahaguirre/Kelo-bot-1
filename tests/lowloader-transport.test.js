@@ -14,7 +14,7 @@ const garageSlice = (from, to) => { const a = GARAGE_SRC.indexOf(from), b = GARA
 
 function setup() {
   const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/worldclock.js', 'js/vehicles.js', 'js/knowhow.js']);
-  runInCtx(ctx, garageSlice('const GARAGE_PARTS', 'function g2('));
+  runInCtx(ctx, garageSlice('const GARAGE_PARTS', 'function gh('));
   runInCtx(ctx, garageSlice('// The garage itself', 'function garageConditionHtml'));
   runInCtx(ctx, garageSlice('function garageServiceFor', '// --- The garage job'));
   runInCtx(ctx, `

@@ -19,9 +19,9 @@ function buildMuseum3D() {
       museumGroup.position.set(cx, gy, cz);
       const marble = new THREE.MeshStandardMaterial({ color: 0xf5f1e8, roughness: 0.55 });
       const stone = new THREE.MeshStandardMaterial({ color: 0xd6d0c4, roughness: 0.8 });
-      const floorMat = new THREE.MeshStandardMaterial({ color: 0xcbbfa8, roughness: 0.4 });
+      const floorMat = floorMaterial('marble', { color: 0xe3dccd, at: [cx - w / 2, cz - d / 2] });
       // Real veined marble and cut stone (js/materials.js)
-      if (typeof finishMaterial === 'function') { finishMaterial(marble, 'marble'); finishMaterial(stone, 'stone', { repeat: 3 }); finishMaterial(floorMat, 'marble', { repeat: 4 }); }
+      if (typeof finishMaterial === 'function') { finishMaterial(marble, 'marble'); finishMaterial(stone, 'stone', { repeat: 3 }); }
       // Plinth base and floor, raised on steps
       // (both with the round stairwell cut through them)
       const base = new THREE.Mesh(floorWithStairwell(w + 1, d + 1, 0.5, MUSEUM_HATCH_LOCAL), stone);

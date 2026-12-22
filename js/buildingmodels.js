@@ -231,6 +231,8 @@ function buildingModelNext() {
     }
 
 // Swap the file's materials for the game's own (shared kit materials, finishes at real size)
+// What is walked on in the files, by its material's name (js/floors.js)
+const BUILDING_MODEL_FLOORS = { depot_concrete: ['concrete', { color: 0xaaa69d }], depot_apron: ['asphalt', {}], pad_concrete: ['concrete', { size: null, color: 0xaaa69d }], bay_concrete: ['shopfloor', { size: null }], skid_deck: ['deckboards', {}], bridge_asphalt: ['asphalt', {}] };
 const buildingModelFinished = new Map(); // 'fin:<key>|colour' -> material, shared by every model
 // own: false for the north building's machines, which look after their own materials
 function buildingModelMaterials(tmpl, own = true) {
@@ -251,6 +253,7 @@ function buildingModelMaterials(tmpl, own = true) {
             buildingModelFinished.set(id, m);
           }
         }
+        const walked = own && BUILDING_MODEL_FLOORS[name]; if (walked) m = floorMaterial(...walked);
         if (src !== m) src.dispose();
         else if (own && typeof surfaceModelMesh === 'function') { surfaceModelMesh(o); if (m.userData.surfaceKey) o.geometry = surfaceUVs(o.geometry, m.userData.surfaceKey, { x: 1, y: 1, z: 1 }); } // (flat colours get their relief: js/surfaces.js)
         if ((m.map || m.bumpMap) && typeof worldScaleUVs === 'function') worldScaleUVs(o.geometry, tile);
@@ -261,10 +264,18 @@ function buildingModelMaterials(tmpl, own = true) {
       return tmpl;
     }
 
+// A building he goes into has a lining or its trim millimetres in front of its walls. The side faces of a window opening
+// behind that are nearly edge-on from inside, and at a pixel's antialiasing samples their depth came out up to half a pixel's
+// slope too near: they showed through as dark hairlines (BUG-129). Set back by that slope; a face seen flat stays where it is
+function buildingModelSetBack(m) {
+      for (const q of [].concat(m)) if (q && !q.polygonOffset && !(q.transparent && q.opacity < 0.9)) { q.polygonOffset = true; q.polygonOffsetFactor = 1; q.polygonOffsetUnits = 0; }
+    }
+
 // Put the model's parts in place of the drawn shell. A part the file lacks keeps its drawn shell.
 function buildingModelApply(site, tmpl) {
       const k = 1.6 / (Math.abs(site.root.scale.x) || 1);
       const { mats = {}, hooks = {}, onPart } = site.opts || {};
+      const lined = site.key === 'house' || typeof interiorRooms !== 'undefined' && Boolean(interiorRooms[site.key]);
       const placed = [];
       Object.entries(site.parts).forEach(([part, p]) => {
         const node = tmpl.getObjectByName(part);
@@ -283,6 +294,7 @@ function buildingModelApply(site, tmpl) {
             o.material = m;
           }
           if (hooks[name]) o.onBeforeRender = hooks[name];
+          if (lined) buildingModelSetBack(o.material);
         });
         p.host.add(copy);
         p.model = copy;

@@ -229,7 +229,9 @@ function exploreFlyTo(dest) {
       exploreCam.fly = {
         from, to, follow: Boolean(dest.follow),
         t0: performance.now(),
-        ms: exploreClamp(650 + travel * 14, 800, 2200),
+        // (back to him from near by: long enough that the lens, swinging round behind him too, keeps under
+        // EXPLORE_FLY_TOP; the ease runs at 3 times the average speed half way)
+        ms: Math.max(exploreClamp(650 + travel * 14, 800, 2200), dest.follow ? Math.min(2600, 3000 * exploreFlyLength(from, to) / EXPLORE_FLY_TOP) : 0),
         lift: Math.min(45, travel * 0.35)
       };
       // Nothing else may move the camera during the flight
@@ -237,10 +239,19 @@ function exploreFlyTo(dest) {
       exploreUpdateUI();
     }
 
+const EXPLORE_FLY_TOP = 26;   // units a second
+// About how far the lens goes on a flight: the target's way, the swing round it and the change of length
+function exploreFlyLength(a, b) {
+      const mid = (a.dist + b.dist) / 2, x = Math.abs(b.yaw - a.yaw) * mid * Math.cos((a.pitch + b.pitch) / 2), y = Math.abs(b.pitch - a.pitch) * mid;
+      return a.target.distanceTo(b.target) + Math.hypot(x, y, b.dist - a.dist);
+    }
+
 function exploreFlyToKelo() {
       exploreViewWorld(null);
-      // (lands behind him, where the view over his shoulder takes over)
-      const yaw = keloGroup && !state.riding ? keloGroup.rotation.y + Math.PI : undefined;
+      // (straight in along the way it looks now, or the nearest side of him that is open; the view over his shoulder
+      // takes over there and goes round behind him close by. Swinging round on the way, far out, it went through
+      // buildings and jumped up to 18 u in a frame, BUG-116)
+      const yaw = keloGroup && !state.riding && typeof fcamOpenYaw === 'function' ? fcamOpenYaw(exploreCam.cur ? exploreCam.cur.yaw : keloGroup.rotation.y + Math.PI, 15, 0.42) : undefined;
       exploreFlyTo({ follow: true, dist: state.riding ? exploreClamp(exploreCam.cur ? exploreCam.cur.dist : 22, 10, 30) : FCAM_OUT.dist + 1, pitch: 0.4, yaw });
     }
 
@@ -273,6 +284,7 @@ function exploreCameraUpdate() {
       // Walking round the Workshop as a visitor (js/shopvisit.js) places it too
       if (typeof shopVisitFrame === 'function' && shopVisitFrame(dt)) { exploreCam.driving = false; return true; }
 
+      if (typeof fcamFovStep === 'function') fcamFovStep(dt);
       // Walking into the Storehouse or the Museum (and in every view while he is down a basement):
       // js/basements.js looks in through the cutaway. A flight back to him ends there, as it would
       // aim at him underground from up over the roof.
@@ -298,7 +310,7 @@ function exploreCameraUpdate() {
         const u = exploreClamp((now - f.t0) / f.ms, 0, 1), e = exploreEase(u);
         cur.target.lerpVectors(f.from.target, f.to.target, e);
         cur.yaw = f.from.yaw + (f.to.yaw - f.from.yaw) * e;
-        cur.pitch = f.from.pitch + (f.to.pitch - f.from.pitch) * e;
+        cur.pitch = f.from.pitch + (f.to.pitch - f.from.pitch) * (f.follow && f.to.pitch < f.from.pitch ? e * e * e : e);   // (down to him only once it is near)
         cur.dist = f.from.dist + (f.to.dist - f.from.dist) * e + Math.sin(Math.PI * u) * f.lift;
         exploreCam.goal = exploreCopy(cur);
         if (u >= 1) {
@@ -431,7 +443,9 @@ function exploreCameraUpdate() {
       // there too, at most EXPLORE_ARM_SPEED a second: no jump in)
       // (and after it, until the lens is back where it would be without it: dropping it there jumped it 21 u)
       const armHere = exploreArmHere(shown.target.x, shown.target.z) || Boolean(exploreCam.arm && !exploreCam.arm.settled);
-      if (adj.hard === undefined || (hardPull < adj.hard && !armHere)) adj.hard = hardPull;
+      // (and on the flight back to him, which comes in by an open side of him: it cut 12 u at the cafe's door)
+      const hardEased = armHere || Boolean(exploreCam.fly && exploreCam.fly.follow);
+      if (adj.hard === undefined || (hardPull < adj.hard && !hardEased)) adj.hard = hardPull;
       else if (hardPull < adj.hard) adj.hard = Math.max(hardPull, adj.hard - EXPLORE_ARM_SPEED * dt / Math.max(1, shown.dist));
       else adj.hard += (hardPull - adj.hard) * (1 - Math.exp(-4 * dt));
       shown.dist *= adj.hard;

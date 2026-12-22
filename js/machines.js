@@ -212,8 +212,9 @@ const WS_CYCLES = {
   // DED robot cell, watched while it deposits: a small part about 3 h
   // (JOB_TIMES ded: unattended, Jeremiah 2026-12-21: he starts it and comes back to take the part off)
   ded: { step: /^Depositing /, hours: 3, alone: true, collect: 'Taking the part off the build plate' },
-  // Fabricating a trailer hitch: tacking and MIG welding it out, about 1.5 h
-  migtig: { step: /^Tacking and MIG welding/, hours: 1 },   // (JOB_TIMES hitchMig: 60 game min)
+  // Fabricating a trailer hitch: its parts cut on the plasma table (the welding is a job of its own at the welding table;
+  // the second step is an old save's, half way through it)
+  migtig: { steps: [[/out of the plate$/, 4 / 60], [/^Tacking and MIG welding/, 1]], hours: 1 },   // (JOB_TIMES plasma: 4 game min, hitchMig: 60)
   // CNC plasma: cutting a few brackets out of a sheet, about 15 min
   plasma: { step: /out of the plate$/, hours: 4 / 60 },   // (JOB_TIMES plasma: 4 game min)
   // Glass: shaping a small piece at the bench, about 30 min of the work
@@ -576,6 +577,8 @@ function workshopQueueJob(machine, job = {}, opts = {}) {
         batchCount: Math.max(1, Number(opts.batchCount) || 1),
         addedAt: Date.now()
       };
+      // (two jobs queued in the same millisecond could share an id: cancelling one then took the other)
+      while (w.queue.some(q => q && q.id === item.id)) item.id += 'x';
       w.queue.push(item);
       savePersistentBrainState();
       renderWorkshopBrain();
@@ -723,7 +726,7 @@ function requestSupplies(def, missing, context = 'Workshop') {
         asked.push(s.ask);
       });
       const names = missing.map(k => WORKSHOP_SUPPLIES[k] ? plainItem(WORKSHOP_SUPPLIES[k].ask).toLowerCase() : k);
-      state.speechBubble = `For the ${def.name} I still need ${names.join(', ')}.${asked.length ? ` I asked for ${asked.length === 1 ? 'it' : 'them'}.` : ' I\'m waiting for them to come.'}`.slice(0, 380);
+      state.speechBubble = clipSaid(`For the ${def.name} I still need ${names.join(', ')}.${asked.length ? ` I asked for ${asked.length === 1 ? 'it' : 'them'}.` : ' I\'m waiting for them to come.'}`, 380);
       if (asked.length) showToast(`🏭 Kelo-1 asked for what the ${def.name} needs`);
       savePersistentBrainState();
       renderAllUI();
@@ -790,7 +793,7 @@ async function researchMachine(key, originLabel = 'Reading Up on a Machine') {
         state.webHistory.unshift({ query: `How to use a ${def.name}`, time: 'Just now', verdict: def.learned, hops });
         if (state.webHistory.length > 12) state.webHistory.length = 12;
         state.moodTitle = `Learned how the ${def.name} works`.slice(0, 80);
-        state.speechBubble = `${def.learned} ${needs.length ? `It takes: ${needs.join(', ')}.` : ''}`.slice(0, 400);
+        state.speechBubble = clipSaid(`${def.learned} ${needs.length ? `It takes: ${needs.join(', ')}.` : ''}`, 400);
         state.changedLatelySummary = `Researched the ${def.name} at NetNode`;
         state.wonderLevel = Math.min(100, state.wonderLevel + 5);
         state.diaryEntries.unshift({

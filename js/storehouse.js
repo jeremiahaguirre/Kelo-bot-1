@@ -77,6 +77,7 @@ function storeShelfOwned() {
           || (typeof wreckPieceAtCrash === 'function' && wreckPieceAtCrash(i.name))
           || (typeof isSetUpMachine === 'function' && isSetUpMachine(i.name))
           || (typeof keptInChoreShelter === 'function' && keptInChoreShelter(i.name))
+          || (typeof keptOnItsWheels === 'function' && keptOnItsWheels(i.name))
           || (typeof keptAtWeldStudio === 'function' && keptAtWeldStudio(i.name))) return false;
         if (typeof keptInWorkshop === 'function') {
           const k = i.name.toLowerCase(), left = inWorkshop.has(k) ? inWorkshop.get(k) : keptInWorkshop(i.name);
@@ -282,7 +283,7 @@ function buildStorehouse3D() {
       const trim = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.3, metalness: 0.65 });
       const accentCyan = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, emissive: 0x0284c7, emissiveIntensity: 0.65, roughness: 0.25 });
       // a sealed concrete floor and steel pallet racking (blue uprights, orange beams, galvanised decks)
-      const woodFloor = new THREE.MeshStandardMaterial({ color: 0xa9a59c, roughness: 0.55 });
+      const woodFloor = floorMaterial('shopfloor', { fit: [w, d], at: [STOREHOUSE.x - w / 2, STOREHOUSE.z - d / 2] });
       const shelfWood = new THREE.MeshStandardMaterial({ color: 0xb9bec4, roughness: 0.45, metalness: 0.6 });
       const rackBlue = new THREE.MeshStandardMaterial({ color: 0x1f4e9c, roughness: 0.45, metalness: 0.35 });
       const rackOrange = new THREE.MeshStandardMaterial({ color: 0xe0631c, roughness: 0.45, metalness: 0.3 });
@@ -456,7 +457,7 @@ function buildStorehouse3D() {
       overflowGroup = new THREE.Group();
       storehouseGroup.add(shelfItemsGroup, overflowGroup);
       // Matte architectural steel cladding & sealed concrete floor (js/materials.js)
-      if (typeof dressBuilding === 'function') dressBuilding(storehouseGroup, [[barnRed, 'cladding', 2], [roofMat, 'metalroof', 2], [woodFloor, 'concretefloor', 2]]);
+      if (typeof dressBuilding === 'function') dressBuilding(storehouseGroup, [[barnRed, 'cladding', 2], [roofMat, 'metalroof', 2]]);
       scene.add(storehouseGroup);
       // The Blender model (tools/blender/buildings/storehouse.py) takes the walls' and roof's place once it
       // loads, in the Storehouse's own materials (the cutaway roof keeps working); the floor, racks, crane,
@@ -1155,8 +1156,21 @@ async function putAwayItems() {
         // (an older bug could leave a made thing without a name: drop it, it can't be shelved or used)
         state.unstoredItems = state.unstoredItems.filter(n => typeof n === 'string' && n.trim());
         state.belongings = state.belongings.filter(b => b && typeof b.name === 'string' && b.name.trim());
-        const items = state.unstoredItems.slice();
-        const returns = storeCopiesToPutBack().slice();
+        let items = state.unstoredItems.slice(), returns = storeCopiesToPutBack().slice();
+        // (a tool that lies where he used it he fetches from there, one at a time, js/jobtools.js)
+        const laid = typeof jobLaidFind === 'function' && returns.find(c => jobLaidFind(c.name));
+        if (laid && (typeof jobToolInHand !== 'function' || !jobToolInHand())) {
+          state.moodTitle = `Fetching the ${laid.name.replace(/^(an?|the)\s+/i, '')} back in`.slice(0, 80);
+          renderAllUI();
+          const lying = jobLaidFind(laid.name);
+          if (await jobToolPick(lying)) { items = []; returns = [laid]; }
+          else if (lying.obj.parent && (lying.missed = (lying.missed || 0) + 1) < 4) {
+            // (could not get to it now: it stays lying there and he tries again later, it never comes into his hands from afar)
+            returns = returns.filter(c => !jobLaidFind(c.name));
+            if (!items.length && !returns.length) { doWhenFree(putAwayItems, { key: 'putaway', delayMs: 60000 }); return false; }
+          }
+          if (jobLaid.length) doWhenFree(putAwayItems, { key: 'putaway', delayMs: 3000 });
+        }
         const names = [...items, ...returns.map(c => c.name)];
         // Where each one will sit (worked out now, so nothing shifts while he walks): a copy he took out
         // goes back to its own slot, each new one to the lowest empty slot
@@ -1165,13 +1179,13 @@ async function putAwayItems() {
           ...returns.map(c => ({ name: c.name, slot: c.slot, copy: c })),
           ...items.map(name => { const slot = storeLowestFreeSlot(used); used.add(slot); return { name, slot, copy: null }; })
         ].sort((p, q) => p.slot - q.slot).map(p => ({ ...p, at: storehouseSlotFor(p.slot), done: false }));
-        if (typeof setCarriedObject === 'function' && placed.length) setCarriedObject(buildItemModel3D(placed[0].name, { label: false }), 0, { inHand: true }); // (already his, in his arms: no reach to the ground)
+        if (typeof setCarriedObject === 'function' && placed.length && !(typeof jobToolInHand === 'function' && jobToolInHand() === placed[0].name)) setCarriedObject(buildItemModel3D(placed[0].name, { label: false }), 0, { inHand: true }); // (already his, in his arms: no reach to the ground)
         state.currentLocKey = 'custom';
         state.customPlaceName = 'his Storehouse';
         state.microPose = 'normal';
         state.moodEmoji = '📦';
-        state.moodTitle = (items.length ? `Putting away ${names.length > 1 ? `${names.length} things` : names[0]}` : `Putting the ${names[0]} back`).slice(0, 80);
-        state.speechBubble = items.length ? `Taking ${names.length > 1 ? 'my new things' : names[0]} to the Storehouse.` : `Putting ${names.length > 1 ? 'my things' : `the ${names[0]}`} back where ${names.length > 1 ? 'they go' : 'it goes'}.`;
+        state.moodTitle = (items.length ? `Putting away ${names.length > 1 ? `${names.length} things` : names[0]}` : `Putting the ${names[0].replace(/^(an?|the)\s+/i, '')} back`).slice(0, 80);
+        state.speechBubble = items.length ? `Taking ${names.length > 1 ? 'my new things' : names[0]} to the Storehouse.` : `Putting ${names.length > 1 ? 'my things' : `the ${names[0].replace(/^(an?|the)\s+/i, '')}`} back where ${names.length > 1 ? 'they go' : 'it goes'}.`;
         renderAllUI();
         const shelve = p => () => {
           if (p.done) return true;
@@ -1211,10 +1225,33 @@ async function putAwayItems() {
       }
     }
 
+// The walk to its door, set off on again when snow, a slow computer or something in the way cut it short
+async function storehouseDoorReached() {
+      const site = typeof basementSite === 'function' ? basementSite('storehouse') : null;
+      if (!site || !site.outside || typeof siteToWorld !== 'function') return true;
+      const door = siteToWorld(site, site.outside.x, site.outside.z, 0), off = () => Math.hypot(state.botPos.x - door.x, state.botPos.z - door.z);
+      for (let i = 0; i < 3 && off() > 1; i++) {
+        state.targetPos = { x: door.x, z: door.z };
+        if ((await waitForArrival(60000 + off() * 2500)) !== false && off() <= 1.6) return true;
+      }
+      return off() <= 1.6;
+    }
+
+// Bulk goods leave by the loading side, on the forklift or in the barrow (js/projects.js megaHaul): off the shelf
+function storeTakeOut(name) {
+      const item = storedItems().find(i => i.name.toLowerCase() === String(name).toLowerCase()), copy = item && (state.storeCopies || []).find(c => c.id === item.id);
+      if (!copy) return false;
+      copy.out = true;
+      invalidateStoreCache();
+      renderStorehouseShelves3D();
+      return true;
+    }
+
 // Before a job that needs a tool, he walks over, looks it up at the AS/RS kiosk and picks it up off the conveyor.
 // Called from inside another activity, so it doesn't change the activity flags itself.
 // That copy is out (its slot shows empty) until he puts it back once he is free again.
-async function fetchFromStorehouse(matchName) {
+// opts.also: another long tool that comes out in the same visit, carried together with it (js/jobtools.js jobBundle)
+async function fetchFromStorehouse(matchName, opts = {}) {
       const matches = n => (matchName instanceof RegExp ? matchName.test(n) : n.toLowerCase() === String(matchName).toLowerCase());
       // He still has one out from last time (not put back yet): he uses that, not a second copy
       const already = storeCopiesOut().find(c => matches(c.name));
@@ -1240,17 +1277,27 @@ async function fetchFromStorehouse(matchName) {
       state.moodTitle = `Retrieving the ${plain} from the Storehouse`.slice(0, 80);
       renderAllUI();
       const at = storehouseSlotFor(item.slot);
-      const carry = () => buildItemModel3D(item.name, { label: false });
       const copy = (state.storeCopies || []).find(c => c.id === item.id);
+      const second = opts.also ? list.find(i => i.id !== item.id && i.name.toLowerCase() === String(opts.also).toLowerCase()) : null, at2 = second && storehouseSlotFor(second.slot);
+      const ready = second && at2 && typeof jobBundle === 'function' && (await Promise.all([item.name, second.name].map(n => typeof preloadRealModel === 'function' ? preloadRealModel(n).catch(() => null) : null)), true);
+      const carry = () => {
+        const obj = buildItemModel3D(item.name, { label: false });
+        return ready ? jobBundle(lifeSize(obj), lifeSize(buildItemModel3D(second.name, { label: false }))) : obj;
+      };
+      const copy2 = ready ? (state.storeCopies || []).find(c => c.id === second.id) : null;
       if (typeof goIndoors === 'function' && at) {
+        // (never reached the door: it stays on its shelf, nothing comes into his hands from afar)
+        if (!(await storehouseDoorReached())) return null;
         await goIndoors('storehouse', [{
           mode: 'asrs-take', level: at.level, slot: at.slot, bayCode: storehouseBayCode(item.slot),
           what: `The ${plain}`, itemName: item.name, carried: carry,
-          onStart: () => { if (copy) { copy.out = true; invalidateStoreCache(); } renderStorehouseShelves3D(); }
+          also: ready ? { level: at2.level, slot: at2.slot, bayCode: storehouseBayCode(second.slot), itemName: second.name } : null,
+          onStart: () => { if (copy) { copy.out = true; invalidateStoreCache(); } if (copy2) { copy2.out = true; invalidateStoreCache(); } renderStorehouseShelves3D(); }
         }]);
       }
       // That copy is in his hands now: its slot stays empty until he puts it back
       if (copy) { copy.out = true; invalidateStoreCache(); }
+      if (copy2) { copy2.out = true; invalidateStoreCache(); }
       renderStorehouseShelves3D();
       if (typeof doWhenFree === 'function') doWhenFree(putAwayItems, { key: 'putaway' });
       if (typeof setCarriedObject === 'function' && (typeof carriedObject === 'undefined' || !carriedObject)) setCarriedObject(carry());

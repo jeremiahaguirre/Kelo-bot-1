@@ -306,6 +306,7 @@ function laPierRamp(W, mat, proxy) {
       geo.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
       geo.setIndex([0, 1, 2, 0, 2, 3]);   // (head north, head south, foot south, foot north: facing up)
       geo.computeVertexNormals();
+      if (mat && mat.userData && mat.userData.laTile) laTileUVs(geo, geo.attributes.position, geo.attributes.normal, mat.userData.laTile);
       const top = new THREE.Mesh(geo, mat); top.receiveShadow = true; top.castShadow = true;
       W.group.add(top);
       const fl = new THREE.Mesh(geo, proxy); W.floors.add(fl);
@@ -334,7 +335,7 @@ function* laBuildPier(W) {
       const M = laMaterials(), g = new THREE.Group();
       g.name = 'la-pier';
       const S = laSheet, Y = LA_PIER_Y, PF = laPierGroup(W.floors, 'la-pier-floors');
-      const deck = new THREE.MeshStandardMaterial({ color: 0x8b6b4a, roughness: 0.85 }), pile = new THREE.MeshStandardMaterial({ color: 0x4a3b2c, roughness: 0.9 });
+      const deck = M.deckPier, pile = new THREE.MeshStandardMaterial({ color: 0x4a3b2c, roughness: 0.9 });
       // (the deck ends on the sand west of the promenade; a ramp runs up to it from the promenade)
       const PL = laPierPlan(), walk = PL.walk, sq = PL.sq;
       const plank = (a, b) => {
@@ -668,7 +669,10 @@ function laWheelTick(t, dt) {
       const W = laWorld, wh = W && W.wheel;
       if (!wh) return;
       wh.t += dt;
-      const turnS = wh.R * wh.step / LA_U / 0.4, pauseS = wh.rider ? 0.6 : 2.4;
+      const homing = Boolean(wh.rider && typeof laCalledHome === 'function' && laCalledHome());
+      // (called home up there: the operator brings him round without the stops, at twice the pace, 0.8 m/s)
+      if (!wh.turnS || (wh.phase === 'turn' && wh.t <= dt)) wh.turnS = wh.R * wh.step / LA_U / (homing ? 0.8 : 0.4);
+      const turnS = wh.turnS, pauseS = homing ? 0 : wh.rider ? 0.6 : 2.4;
       if (wh.phase === 'turn') {
         const k = Math.min(1, wh.t / turnS), e = k * k * (3 - 2 * k);
         wh.angle = wh.base + wh.step * e;
@@ -906,20 +910,20 @@ function laBuildAmusements(W) {
       laPolRooftopUnits(sh.roof, aw, sh.D, H + 0.35, { count: 2, hatch: true });
       // game cabinets in rows, screens glowing
       const inner = laInteriorGroup(sh.g, sh.F);
-      const cab = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.5 }), scr = [0x22d3ee, 0xf472b6, 0xa3e635, 0xfacc15].map(c => new THREE.MeshStandardMaterial({ color: 0x0b1220, emissive: c, emissiveIntensity: 1.1 }));
+      const scr = [0x22d3ee, 0xf472b6, 0xa3e635, 0xfacc15].map(c => new THREE.MeshStandardMaterial({ color: 0x0b1220, emissive: c, emissiveIntensity: 1.1 }));
       const machines = [];
       for (let r = 0; r < 3; r++) for (let i = 0; i < 7; i++) {
         const x = -aw / 2 + 4 + i * ((aw - 8) / 6), z = -7 - r * 7.5;
         if (Math.abs(x) < 2.2) continue;
-        laBox(inner, 1.2, 2.9, 1.1, cab, x, 1.45, z);
-        laBox(inner, 1.0, 0.9, 0.06, scr[(i + r) % 4], x, 2.1, z + 0.54, { rx: -0.15, shadow: false });
-        laBox(inner, 1.2, 0.12, 0.55, cab, x, 1.45, z + 0.78);
-        machines.push({ x, z });
+        // (the cabinet: a Blender one at real size, tools/blender/items/models/arcade-cabinet.py; its screen glows here)
+        laBox(inner, 1.0, 0.9, 0.06, scr[(i + r) % 4], x, 2.1, z + 0.3, { rx: -0.15, shadow: false });
+        machines.push({ x, z, slot: { kind: 'cabinet', color: [0x2563eb, 0xdc2626, 0x7c3aed, 0x0d9488, 0xd97706][(i * 2 + r) % 5], x, y: 0, z, ry: 0 } });
       }
+      const cabStock = laGarmentStock(inner, machines.map(m => m.slot));
       // prize counter at the back
       laCounter(inner, 0, -sh.D + 2.6, 10, 1.06, 0, new THREE.MeshStandardMaterial({ color: 0xdb2777, roughness: 0.5 }), M.white);
       laMergeStatic(sh.g);
-      const arcade = { id: 'arcade', name: 'Arcade Hall', g: sh.g, machines, door: { x: 0, z: 0.8 }, entryIn: { x: 0, z: -2.5 } };
+      const arcade = { id: 'arcade', name: 'Arcade Hall', g: sh.g, machines, cabStock, F: sh.F, door: { x: 0, z: 0.8 }, entryIn: { x: 0, z: -2.5 } };
       W.arcade = arcade;
       // the food stalls (corn dogs, funnel cake, seafood) in a row with their counters facing south, and
       // outdoor seating (tables with umbrellas and chairs) on the plaza in front
@@ -960,6 +964,9 @@ function laBuildAmusements(W) {
     }
 
 // Play a game in the arcade: in, to a free machine, coin in, both hands on the controls, a few rounds
+// The arcade cabinet's controls, metres in its own frame (tools/blender/items/models/arcade-cabinet.py): the stick's pivot,
+// its ball over that, the first of the front row of buttons; and how far from the cabinet's middle he stands
+const LA_ARCADE = { stick: [-0.17, 0.97, 0.42], ball: 0.07, button: [0.08, 0.977, 0.45], stand: 0.86 };
 async function laPlayArcade(W) {
       const t0 = Date.now();   // js/jobtimes.js la.arcade
       const a = W.arcade;
@@ -976,11 +983,30 @@ async function laPlayArcade(W) {
         laShowRoomOf(a, false);
         return;
       }
-      const pl = laShopToLocal(a, m.x - 0.28, m.z + 0.8), pr = laShopToLocal(a, m.x + 0.28, m.z + 0.8);
-      const y = LA_CURB + 0.05 + 1.45;
-      const L = new THREE.Vector3(pl.x + LA_ORIGIN.x, y, pl.z + LA_ORIGIN.z), R = new THREE.Vector3(pr.x + LA_ORIGIN.x, y, pr.z + LA_ORIGIN.z);
-      const reach = () => { const t = performance.now() / 1000; return { l: L.clone().add(new THREE.Vector3(Math.sin(t * 9) * 0.05, 0, Math.cos(t * 7) * 0.04)), r: R.clone().add(new THREE.Vector3(0, Math.max(0, Math.sin(t * 13)) * 0.04, 0)) }; };
-      const scrP = laShopToLocal(a, m.x, m.z + 0.55), scr = new THREE.Vector3(scrP.x + LA_ORIGIN.x, LA_CURB + 2.1, scrP.z + LA_ORIGIN.z);
+      // he steps up to the panel; the left hand holds the stick's ball and the stick tilts with it, the right one goes from
+      // button to button (metres in the cabinet's frame, as modelled: arcade-cabinet.py)
+      await laWalkLocal([S(m.x, m.z + LA_ARCADE.stand * LA_U)]);
+      laFace(laShopYaw(a, Math.PI));
+      const U = LA_U, Fy = (a.F || LA_CURB + 0.05), sticks = ((a.cabStock && a.cabStock.meshes.cabinet) || []).filter(im => im.userData.node === 'Stick');
+      const at = (x, y, z, v) => { const p = laShopToLocal(a, m.x + x * U, m.z + z * U); return v.set(p.x + LA_ORIGIN.x, Fy + y * U, p.z + LA_ORIGIN.z); };
+      const tilt = { x: 0, z: 0, tx: 0, tz: 0, next: 0, b: 0, last: performance.now() }, L = new THREE.Vector3(), R = new THREE.Vector3(), out = { l: L, r: R };
+      const m0 = new THREE.Matrix4(), m1 = new THREE.Matrix4(), eul = new THREE.Euler();
+      const setStick = () => sticks.forEach(im => {
+        const pv = im.userData.pivot;
+        m0.makeRotationFromEuler(eul.set(tilt.x, 0, tilt.z)).setPosition(m.x + pv.x, pv.y, m.z + pv.z).multiply(m1.makeTranslation(-pv.x, -pv.y, -pv.z));
+        im.setMatrixAt(m.slot.k, m0); im.instanceMatrix.needsUpdate = true;
+      });
+      const reach = () => {
+        const t = performance.now(), dt = Math.min(0.1, (t - tilt.last) / 1000), e = 1 - Math.exp(-dt * 16); tilt.last = t;
+        if (t > tilt.next) { tilt.next = t + 220 + Math.random() * 500; const d = Math.floor(Math.random() * 5); tilt.tx = d === 1 ? 0.2 : d === 2 ? -0.2 : 0; tilt.tz = d === 3 ? 0.2 : d === 4 ? -0.2 : 0; tilt.b = Math.floor(Math.random() * 3); }
+        tilt.x += (tilt.tx - tilt.x) * e; tilt.z += (tilt.tz - tilt.z) * e;
+        setStick();
+        const A = LA_ARCADE;
+        at(A.stick[0] - Math.sin(tilt.z) * A.ball, A.stick[1] + A.ball, A.stick[2] + Math.sin(tilt.x) * A.ball, L);
+        at(A.button[0] + tilt.b * 0.065, A.button[1] + Math.max(0, Math.sin(t * 0.013)) * 0.02, A.button[2], R);
+        return out;
+      };
+      const scrP = laShopToLocal(a, m.x, m.z + 0.3), scr = new THREE.Vector3(scrP.x + LA_ORIGIN.x, LA_CURB + 2.1, scrP.z + LA_ORIGIN.z);
       if (typeof setKeloFocus === 'function') setKeloFocus(() => scr);
       if (typeof setKeloReach === 'function') setKeloReach(reach);
       state.moodTitle = 'Playing an arcade game';
@@ -989,6 +1015,7 @@ async function laPlayArcade(W) {
       if (typeof laJobFill === 'function') await laJobFill('la.arcade', t0, async k => { state.speechBubble = ['Another round!', 'High score…', 'One more go.'][k % 3]; await laWait(4000 + Math.random() * 4000); });
       if (typeof clearKeloReach === 'function') clearKeloReach(reach);
       if (typeof clearKeloFocus === 'function') clearKeloFocus();
+      tilt.x = tilt.z = 0; setStick();   // (let go, the stick springs upright)
       state.happiness = Math.min(100, (state.happiness || 0) + 6);
       state.speechBubble = ['High score!', 'So close. One more time next visit.', 'I beat level three!'][Math.floor(Math.random() * 3)];
       await laWalkLocal([S(0, m.z + 2.0), S(0, -2.5), S(0, 1.8, LA_CURB)]);
@@ -1258,12 +1285,10 @@ async function laEatIceCream(W) {
         await laWalkLocal([P(-3.6, 4.0)]);
         return;
       }
-      const cone = new THREE.Group();
-      const c1 = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.28, 10), new THREE.MeshStandardMaterial({ color: 0xd4a15a, roughness: 0.8 })); c1.rotation.x = Math.PI; c1.position.y = -0.1; cone.add(c1);
-      const sc = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), new THREE.MeshStandardMaterial({ color: it.id === 'bi-mint' ? 0xa7f3d0 : 0xfbcfe8, roughness: 0.6 })); sc.position.y = 0.06; cone.add(sc);
-      cone.scale.setScalar(1.3);
+      // (the thing itself at its real size: a strawberry cone, a paper cup of mint chip, a root beer float in its mug)
+      const treat = laItemModel(it);
       const win = P(-3.6, 0.3, 1.1);
-      if (typeof setCarriedObject === 'function') setCarriedObject(cone, 0, { from: new THREE.Vector3(win.x + LA_ORIGIN.x, 1.1, win.z + LA_ORIGIN.z) });
+      if (typeof setCarriedObject === 'function') setCarriedObject(treat, 0, { from: new THREE.Vector3(win.x + LA_ORIGIN.x, 1.1, win.z + LA_ORIGIN.z) });
       const tb = s.tables[Math.floor(Math.random() * s.tables.length)];
       // to the chair on the north side of the table (it faces the table, +z), then sit
       const seat = { x: tb.x, z: tb.z - 1.3 }, before = { x: tb.x - 1.25, z: tb.z - 1.3 };
@@ -1273,7 +1298,7 @@ async function laEatIceCream(W) {
       indoorTrip.pose = () => keloAction('sit');
       state.speechBubble = 'Cold! Sweet! Perfect.';
       await laWait(5500);
-      if (typeof laJobFill === 'function') await laJobFill('la.snack', t0, async k => { state.speechBubble = ['Before it melts…', 'Mm, vanilla.'][k % 3]; await laWait(4000 + Math.random() * 4000); });
+      if (typeof laJobFill === 'function') await laJobFill('la.snack', t0, async k => { state.speechBubble = ['Before it melts…', it.id === 'bi-mint' ? 'Mm, mint.' : it.id === 'bi-float' ? 'Fizzy!' : 'Mm, strawberry.'][k % 2]; await laWait(4000 + Math.random() * 4000); });
       if (typeof setCarriedObject === 'function') setCarriedObject(null, 0, { stow: true });
       laEatTreat(it);
       indoorTrip.pose = null;
@@ -1527,15 +1552,27 @@ function laCruiseMount(bike) {
 function laCruiseDismount() { laCruise.want = 0; }
 // Pedalling along LA-local points (not walking: no stride, the bike carries him): he speeds up to `speed` units/s,
 // slows for corners sharper than 45 degrees and to a stop at the end, and turns toward the way he goes
-async function laCruiseRide(pts, speed, W = laWorld) {
+// The short way back to where he got on, when he is called home out there: on the side of the path that goes that way
+function laCruiseTurnBack(pos, home, lanes) {
+      const dz = home.z - pos.z, dir = Math.sign(dz), x = dir < 0 ? lanes.xn : lanes.xs, way = [];
+      if (Math.abs(dz) > 3) way.push({ x, z: pos.z + 3 * dir, y: lanes.y }, { x, z: home.z, y: lanes.y });
+      way.push({ x: lanes.xn, z: home.z, y: lanes.y }, home);
+      return way;
+    }
+async function laCruiseRide(pts, speed, W = laWorld, lanes = null) {
       const path = pts.map(p => ({ x: p.x + LA_ORIGIN.x, z: p.z + LA_ORIGIN.z, y: p.y !== undefined ? p.y : LA_CURB }));
       indoorTrip.path = null;
-      let v = 0, done = null, stuck = 0;
+      let v = 0, done = null, stuck = 0, turned = false;
       const end = new Promise(r => { done = r; });
       const tick = (t, dt) => {
         if (laTrip.abort) { done(); return; }
         const pos = indoorTrip.pos;
         if (!path.length || !pos) { done(); return; }
+        if (lanes && !turned && typeof laCalledHome === 'function' && laCalledHome()) {
+          turned = true;
+          const way = laCruiseTurnBack({ x: pos.x - LA_ORIGIN.x, z: pos.z - LA_ORIGIN.z }, pts[pts.length - 1], lanes);
+          path.splice(0, path.length, ...way.map(p => ({ x: p.x + LA_ORIGIN.x, z: p.z + LA_ORIGIN.z, y: p.y !== undefined ? p.y : LA_CURB })));
+        }
         dt = Math.min(0.25, dt || 1 / 60);
         let rem = 0, px = pos.x, pz = pos.z;
         for (const p of path) { rem += Math.hypot(p.x - px, p.z - pz); px = p.x; pz = p.z; }
@@ -1690,7 +1727,7 @@ async function laRentBike(W) {
       // on the bike path (js/laboulevard.js) where there is one, keeping right: north in its east lane, south in its west
       const py = laGroundLocal(pr.x1, 0) + 0.2, B = W.bikePath, xn = B ? B.laneN : x, xs = B ? B.laneS : x;
       try {
-        await laCruiseRide([{ x: xn, z: here.z, y: py }, { x: xn, z: pr.z0 + 30, y: py }, { x: xs, z: pr.z0 + 33, y: py }, { x: xs, z: pr.z1 - 20, y: py }, { x: xn, z: pr.z1 - 23, y: py }, { x: xn, z: here.z, y: py }, here], 4.2, W);
+        await laCruiseRide([{ x: xn, z: here.z, y: py }, { x: xn, z: pr.z0 + 30, y: py }, { x: xs, z: pr.z0 + 33, y: py }, { x: xs, z: pr.z1 - 20, y: py }, { x: xn, z: pr.z1 - 23, y: py }, { x: xn, z: here.z, y: py }, here], 4.2, W, { xn, xs, y: py });
       } finally {
         // off where he got on, the bike left standing; then he lifts it back onto its place on the rack
         laCruiseDismount();
@@ -1987,7 +2024,7 @@ function laPierPlaces(W, nav) {
       if (W.pier.obs) {
         const OB = W.pier.obs;
         laPlace(W, 'pierObs', 'the observation deck', Q((OB.x0 + OB.x1) / 2, OB.z0 + 3.2));
-        if (!LA_ACTIVITIES.some(a => a.key === 'pier:obs')) LA_ACTIVITIES.push({ key: 'pier:obs', place: 'pierObs', weight: () => 0.4, run: laVisitPierObs });
+        laAddActivity('pier:obs', 'pierObs', 0.4, laVisitPierObs);
       }
       if (W.pierStalls) Object.values(W.pierStalls).forEach(st => laPlace(W, st.id, st.title, Q(st.x, st.z), [Q(st.x, pz)], { joinAt: Q(st.x, pz) }));
     }
@@ -2109,7 +2146,7 @@ LA_BUILDERS.push(function* laCoast(W) {
         });
       }
       [['wheel', 0.8, laRideWheel], ['coaster', 0.65, laRideCoaster], ['carousel', 0.55, laRideCarousel], ['arcade', 0.7, laPlayArcade], ['foodStalls', 0.6, laSnack], ['pierPretzels', 0.55, laPierPretzels], ['pierLemonade', 0.6, laPierLemonade], ['pierTackle', 0.5, laPierTackle], ['iceCream', 1.0, laEatIceCream], ['bikeRental', 0.6, laRentBike], ['pacificSurf', 0.6, laRentSurfboard], ['beach', 0.75, laGoSurfing]].forEach(([place, w, fn]) => {
-        if (!LA_ACTIVITIES.some(a => a.key === 'coast:' + place)) LA_ACTIVITIES.push({ key: 'coast:' + place, place, weight: () => w, run: fn });
+        laAddActivity('coast:' + place, place, w, fn);
       });
     });
 

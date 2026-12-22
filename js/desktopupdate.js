@@ -2,24 +2,43 @@
 // The Windows app's updates in Settings (desktop only: window.keloDesktop.updates, desktop/preload.js):
 // the app's version and which game build runs, a "Check for updates" button, and "Restart to update"
 // once a game update (from the website) or an app update (from GitHub Releases) is downloaded. When
-// one is ready a popup says so, with Restart now and Later (Settings keeps its Restart button); the
-// portable app, which can't update itself, gets a popup with the download page instead.
-const desktopUpd = { info: null, pending: null, holdTimer: 0, back: null };
+// one is ready a popup says so, with Restart now and Later (Settings keeps its Restart button). The app
+// downloads everything itself, installed or portable. Only portable copies from before 1.1.5 can't: this
+// same game runs in them, and their popup says what to do by hand that one time (state available-portable,
+// which newer apps never send).
+const desktopUpd = { info: null, pending: null, holdTimer: 0, back: null, offered: new Set() };
 const DESKTOP_UPDATE_SEEN_KEY = 'kelo1_update_popup_seen';
+// Why a check or download failed, in plain words (the app passes on the raw error)
+function desktopUpdateWhy(error) {
+      const e = String(error || '');
+      if (/checksum|sha512|sha256/i.test(e)) return 'the file arrived damaged and was thrown away';
+      if (/ERR_INTERNET_DISCONNECTED|ERR_NAME_NOT_RESOLVED|ENOTFOUND/i.test(e)) return 'there is no internet connection';
+      if (/ENOSPC|disk space/i.test(e)) return 'there is not enough free disk space';
+      if (/net::|ECONN|ETIMEDOUT|aborted|connection|timeout/i.test(e)) return 'the connection was lost';
+      return e || 'unknown error';
+    }
+function desktopUpdateFailed(info) {
+      const c = (info && info.content) || {}, s = (info && info.shell) || {};
+      return c.state === 'error' || c.state === 'offline' || s.state === 'error';
+    }
+// "C:\Games\Kelo.exe" -> "Kelo.exe"
+function desktopUpdateFileName(file) { return String(file || '').split(/[\\/]/).pop(); }
 function desktopUpdateText(info) {
       if (!info) return { line: '', status: '' };
       const c = info.content || {}, s = info.shell || {};
       const line = `Kelo-1 World ${info.appVersion}${c.build ? ` · game ${c.build.slice(0, 8)}${c.source === 'downloaded' ? ' (updated from the website)' : ''}` : ''}`;
       let status = '';
-      if (s.state === 'ready') status = `App ${s.version || ''} is downloaded: restart to install it.`;
-      else if (s.state === 'available-portable') status = `App ${s.version || ''} is out. This portable copy can't update itself: get it from the download page.`;
+      const again = 'This version keeps running, and it tries again later.';
+      if (s.state === 'ready') status = s.portable ? `App ${s.version || ''} is downloaded: restart to open it.${s.moved ? ` It is saved as ${s.file}.` : ''}`
+        : `App ${s.version || ''} is downloaded: restart to install it.`;
+      else if (s.state === 'available-portable') status = `App ${s.version || ''} is out. This portable copy is too old to fetch it: download Kelo-1-World-Portable-${s.version || ''}.exe by hand this one time, close this copy and open the new one. After that it updates itself.`;
       else if (c.state === 'ready') status = 'A game update is downloaded: restart to use it.';
-      else if (c.state === 'needs-app-update') status = `The latest game needs app ${c.needsApp} or newer; the app update comes from the download page or arrives here when it is published.`;
       else if (c.state === 'downloading' || s.state === 'downloading') status = `Downloading an update… ${Math.round(100 * Math.max(c.progress || 0, s.progress || 0))}%`;
       else if (c.state === 'checking' || s.state === 'checking') status = 'Checking…';
-      else if (c.state === 'offline') status = 'Could not reach the website; this version keeps running.';
-      else if (c.state === 'error') status = `The update didn't download (${c.error}); this version keeps running.`;
-      else if (s.state === 'error') status = `App update check failed (${s.error || 'unknown error'}); this version keeps running.`;
+      else if (c.state === 'offline') status = `Could not reach the website. ${again}`;
+      else if (c.state === 'error') status = `The game update didn't download: ${desktopUpdateWhy(c.error)}. ${again}`;
+      else if (s.state === 'error') status = `The app update didn't download: ${desktopUpdateWhy(s.error)}. ${again}`;
+      else if (c.state === 'needs-app-update') status = `The latest game needs app ${c.needsApp} or newer, which isn't out yet. This version keeps running and looks for it again later.`;
       else if (c.state === 'up-to-date') status = 'Up to date.';
       return { line, status };
     }
@@ -31,18 +50,28 @@ function desktopUpdateRender(info) {
       if ($('desktopUpdateStatus')) $('desktopUpdateStatus').textContent = t.status;
       const ready = Boolean(s.state === 'ready' || c.state === 'ready');
       if ($('btnRestartUpdate')) $('btnRestartUpdate').classList.toggle('hidden', !ready);
-      if ($('btnOpenReleases')) $('btnOpenReleases').classList.toggle('hidden', !(s.state === 'available-portable' || c.state === 'needs-app-update'));
+      if ($('btnCheckUpdates')) $('btnCheckUpdates').textContent = desktopUpdateFailed(info) ? 'Try again' : 'Check for updates';
+      if ($('desktopUpdateManualLink')) $('desktopUpdateManualLink').classList.toggle('hidden', s.state !== 'available-portable');
       desktopUpdateOffer(info);
     }
 
 // --- The update popup -------------------------------------------------------------------------------
 // What the popup says for this status, or null. One popup per downloaded update (its key): the app's
-// installer for a version, a game build, or (portable app) a published version.
+// installer for a version, a game build, a new portable .exe, or (old portable copies) a published version.
 function desktopUpdatePopupFor(info) {
       if (!info) return null;
       const s = info.shell || {}, c = info.content || {};
       const name = v => (v ? `Kelo-1 World ${v}` : 'A new version of Kelo-1 World');
       const later = 'Later keeps playing; Restart to update stays in Settings.';
+      if (s.state === 'ready' && s.portable) return {
+        // (once per start, not once ever: an old .exe that is opened again is still the old version)
+        key: `portable-ready:${s.version || '?'}`, kind: 'app', action: 'restart', everyStart: true,
+        title: 'Update ready', primary: 'Restart now',
+        text: `${name(s.version)} is downloaded.`,
+        note: `Restart now saves Kelo-1's progress, closes this copy and opens the new one. ${s.moved
+          ? `This copy's folder couldn't take the new file, so it is saved as ${s.file}. Open it from there from now on.`
+          : `The new file is ${desktopUpdateFileName(s.file)}, next to this one. Open that one from now on.`} ${later}`
+      };
       if (s.state === 'ready') return {
         key: `app:${s.version || '?'}`, kind: 'app', action: 'restart',
         title: 'Update ready', primary: 'Restart now',
@@ -56,13 +85,14 @@ function desktopUpdatePopupFor(info) {
         note: `Restart now saves Kelo-1's progress and opens the game again on the new version. ${later}`
       };
       if (s.state === 'available-portable') return {
-        key: `portable:${s.version || '?'}`, kind: 'portable', action: 'open-page',
-        title: 'New version available', primary: 'Open download page',
-        text: `${name(s.version)} is out. This portable copy can't update itself.`,
-        note: 'Open download page opens the release page in your web browser; download the new version there. Later keeps playing; the Download page button stays in Settings.'
+        key: `portable:${s.version || '?'}`, kind: 'portable', action: 'close', link: true,
+        title: 'New version: one time by hand', primary: 'OK',
+        text: `${name(s.version)} is out. This portable copy is too old to fetch it.`,
+        note: `Do this once: download Kelo-1-World-Portable-${s.version || ''}.exe from the address below, close this copy and open the new file. Kelo-1's memory and your settings carry over. From then on the app downloads its updates itself. These steps stay in Settings.`
       };
       return null;
     }
+function desktopUpdateShown(p) { return p.everyStart ? desktopUpd.offered.has(p.key) : desktopUpdatePopupSeen(p.key); }
 // Shown once: the keys already shown are kept on this computer (newest 20)
 function desktopUpdatePopupSeen(key) {
       try { const seen = JSON.parse(localStorage.getItem(DESKTOP_UPDATE_SEEN_KEY) || '[]'); return Array.isArray(seen) && seen.includes(key); } catch (e) { return false; }
@@ -98,7 +128,7 @@ function desktopUpdateSafeNow() {
 // A new ready update: show its popup now if it is a safe moment, else hold it and look again every second
 function desktopUpdateOffer(info) {
       const p = desktopUpdatePopupFor(info);
-      if (!p || desktopUpdatePopupSeen(p.key)) return;
+      if (!p || desktopUpdateShown(p)) return;
       if (desktopUpd.pending && desktopUpd.pending.key === p.key) return;
       desktopUpd.pending = p;
       if (desktopUpdateTryShow()) return;
@@ -107,10 +137,11 @@ function desktopUpdateOffer(info) {
 function desktopUpdateTryShow() {
       const p = desktopUpd.pending;
       if (!p) return true;
-      if (desktopUpdatePopupSeen(p.key) || !desktopUpdateSafeNow()) return false;
+      if (desktopUpdateShown(p) || !desktopUpdateSafeNow()) return false;
       if (desktopUpd.holdTimer) { clearInterval(desktopUpd.holdTimer); desktopUpd.holdTimer = 0; }
       desktopUpd.pending = null;
-      desktopUpdatePopupMarkSeen(p.key);
+      desktopUpd.offered.add(p.key);
+      if (!p.everyStart) desktopUpdatePopupMarkSeen(p.key);
       desktopUpdateOpenPopup(p);
       return true;
     }
@@ -120,6 +151,7 @@ function desktopUpdateOpenPopup(p) {
       $('desktopUpdateModalTitle').textContent = p.title;
       $('desktopUpdateModalText').textContent = p.text;
       $('desktopUpdateModalNote').textContent = p.note;
+      if ($('desktopUpdateModalLink')) $('desktopUpdateModalLink').classList.toggle('hidden', !p.link);
       const primary = $('btnDesktopUpdatePrimary');
       primary.textContent = p.primary; primary.disabled = false;
       primary.dataset.action = p.action;
@@ -147,14 +179,14 @@ function desktopUpdateWirePopup(U) {
         // (Escape closes only this popup, not Settings or a panel behind it)
         if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); desktopUpdateClosePopup(); return; }
         if (e.key !== 'Tab') return;
-        const items = [...m.querySelectorAll('button:not([disabled])')];
+        const items = [...m.querySelectorAll('button:not([disabled]), a[href]:not(.hidden)')];
         if (!items.length) return;
         const first = items[0], last = items[items.length - 1];
         if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
         else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
       });
       primary.addEventListener('click', () => {
-        if (primary.dataset.action === 'open-page') { Promise.resolve(U.openReleasesPage()).catch(() => {}); desktopUpdateClosePopup(); return; }
+        if (primary.dataset.action === 'close') { desktopUpdateClosePopup(); return; }
         primary.disabled = true;
         primary.textContent = 'Restarting…';
         Promise.resolve(U.restart())
@@ -214,5 +246,4 @@ window.addEventListener('DOMContentLoaded', () => {
             desktopUpdateRender(desktopUpd.info);
           });
       });
-      if ($('btnOpenReleases')) $('btnOpenReleases').addEventListener('click', () => U.openReleasesPage());
     });

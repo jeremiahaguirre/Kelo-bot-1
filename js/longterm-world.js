@@ -708,7 +708,8 @@
       );
     }
 
-    if (inLA) buildLaProps();
+    // (LA thrown away: its star and poster went with it, and so does the note of that world)
+    if (inLA || (laPropsFor && typeof laWorld !== 'undefined' && !laWorld)) buildLaProps();
     if (laStar) laStar.visible = Boolean(inLA && lt && lt.laGigs > 0);
     if (laPoster) laPoster.visible = Boolean(inLA && lt && lt.laFilms && lt.laFilms.length > 0);
 

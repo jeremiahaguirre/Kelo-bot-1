@@ -84,7 +84,7 @@ for nm, ang in (('grip_L', 150), ('grip_R', 30)):
     empty('mark_' + nm, (0, WRIM * math.sin(math.radians(ang)), WRIM * math.cos(math.radians(ang))), parent=sw)
 # the steering pedestal under the column's lower end, a small display on its rear face
 PX, PT = SWX + 0.33 * math.cos(A), SWY - 0.33 * math.sin(A) + 0.03
-box('pedestal', (0.26, PT - FLOOR, 0.24), (PX + 0.03, (FLOOR + PT) / 2, 0), dark, body, bevel=0.02)
+box('pedestal', (0.26, PT - FLOOR, 0.2), (PX + 0.03, (FLOOR + PT) / 2, 0), dark, body, bevel=0.02)
 box('display', (0.02, 0.1, 0.14), (PX - 0.11, PT - 0.12, 0), mat('screen', 0x0b1220, rough=0.2), body)
 pl = empty('ctl_propel', (SX + 0.2, CUSH + 0.14, 0.33))
 rod('propel_stalk', (0, 0, 0), (0, 0.08, 0), 0.012, steel, pl)
@@ -119,6 +119,9 @@ for s in (-1, 1):
 empty('mark_hpoint', (HX, HY, HZ))
 empty('mark_eye', (HX + 0.07, HY + 0.72, HZ))
 empty('mark_floor_heel', (HX + 0.5, FLOOR, HZ))
+# (his feet on the floor either side of the pedestal: straight ahead of his hips they and his shins stood in it)
+for nm, z in (('L', -0.21), ('R', 0.21)):
+    empty('mark_foot_' + nm, (HX + 0.56, FLOOR, z))
 empty('mark_step_1', (0.2, 0.57, -0.58))
 empty('mark_step_2', (0.2, 0.91, -0.58))
 empty('mark_grab_L', (0.85, 1.7, -0.62))

@@ -738,55 +738,54 @@ function laBuildMotors(W) {
       laPlace(W, 'motors', 'Pacific Motors', { x: Fr.x0 + 46, z: Fr.z0 - 1.6, y: LA_CURB });
       laShopActivity('motors', 0.6);
       // sitting in the showroom waiting lounge, admiring the cars
-      if (!LA_ACTIVITIES.some(a => a.key === 'motors:lounge')) LA_ACTIVITIES.push({
-        key: 'motors:lounge', place: 'motors', weight: () => 0.5,
-        async run(W2) {
-          if (!(await laGoTo('motors', W2))) return;
-          const s = W2 && W2.shops && W2.shops.motors;
-          if (!s) return;
-          const P = (x, z, y) => { const p = laShopToLocal(s, x, z); return { x: p.x, z: p.z, y: y !== undefined ? y : LA_CURB + 0.06 }; };
-          const line = 'One day, maybe. That red one\'s my favourite.';
-          const easePos = async (ax, ay, az, bx, by, bz, ms) => {
-            const step = k => {
-              const e = k * k * (3 - 2 * k);
-              indoorTrip.pos.x = ax + (bx - ax) * e;
-              indoorTrip.pos.y = ay + (by - ay) * e;
-              indoorTrip.pos.z = az + (bz - az) * e;
-            };
-            if (typeof laTween === 'function') await laTween(ms, step);
-            else step(1);
-          };
-          let inside = false;
-          try {
-            laShowRoomOf(s, true);
-            inside = true;
-            // Route down the centre aisle (x = 46) to z = 13 before turning east so Kelo clears the reception desk (x 55.3..56.7, z 6.1..10.9)
-            await laWalkLocal([P(46, -0.4, LA_CURB), P(46, 4.5), P(46, 13), P(57.5, 13)]);
-            laFace(laShopYaw(s, -Math.PI / 2));
-            await laWait(300);
-            // ease smoothly back into the lounge chair, looking at the cars
-            const standW = P(57.5, 13), seatW = P(59, 13);
-            const sx = standW.x + LA_ORIGIN.x, sy = standW.y, sz = standW.z + LA_ORIGIN.z;
-            const tx = seatW.x + LA_ORIGIN.x, ty = LA_CURB + 0.06 + 0.69 - (KELO_LEG_Y - KELO_THIGH_R), tz = seatW.z + LA_ORIGIN.z;
-            indoorTrip.pose = () => keloAction('sit');
-            await easePos(sx, sy, sz, tx, ty, tz, 480);
-            state.speechBubble = line;
-            // a good sit in the car (js/jobtimes.js la.dealer.lounge): the seat, the dash, the view out
-            const tSeat = Date.now();
-            await laWait(6000);
-            if (typeof laJobFill === 'function') await laJobFill('la.dealer.lounge', tSeat, async k => { state.speechBubble = ['Nice dash.', 'Comfy seat.', 'I could get used to this.'][k % 3]; await laWait(5000 + Math.random() * 3000); });
-            indoorTrip.pose = null;
-            await easePos(tx, ty, tz, sx, sy, sz, 420);
-            if (state.speechBubble === line) state.speechBubble = '';
-            await laWait(800);
-            await laWalkLocal([P(46, 13), P(46, 4.5), P(46, -0.4, LA_CURB)]);
-          } finally {
-            if (typeof indoorTrip !== 'undefined' && indoorTrip) indoorTrip.pose = null;
-            if (typeof state !== 'undefined' && state && state.speechBubble === line) state.speechBubble = '';
-            if (inside && typeof laWorld !== 'undefined' && laWorld && typeof laShowRoomOf === 'function') laShowRoomOf(s, false);
-          }
-        }
-      });
+      laAddActivity('motors:lounge', 'motors', 0.5, laMotorsLounge);
+    }
+// Sitting in the showroom's waiting lounge
+async function laMotorsLounge(W2) {
+      if (!(await laGoTo('motors', W2))) return;
+      const s = W2 && W2.shops && W2.shops.motors;
+      if (!s) return;
+      const P = (x, z, y) => { const p = laShopToLocal(s, x, z); return { x: p.x, z: p.z, y: y !== undefined ? y : LA_CURB + 0.06 }; };
+      const line = 'One day, maybe. That red one\'s my favourite.';
+      const easePos = async (ax, ay, az, bx, by, bz, ms) => {
+        const step = k => {
+          const e = k * k * (3 - 2 * k);
+          indoorTrip.pos.x = ax + (bx - ax) * e;
+          indoorTrip.pos.y = ay + (by - ay) * e;
+          indoorTrip.pos.z = az + (bz - az) * e;
+        };
+        if (typeof laTween === 'function') await laTween(ms, step);
+        else step(1);
+      };
+      let inside = false;
+      try {
+        laShowRoomOf(s, true);
+        inside = true;
+        // Route down the centre aisle (x = 46) to z = 13 before turning east so Kelo clears the reception desk (x 55.3..56.7, z 6.1..10.9)
+        await laWalkLocal([P(46, -0.4, LA_CURB), P(46, 4.5), P(46, 13), P(57.5, 13)]);
+        laFace(laShopYaw(s, -Math.PI / 2));
+        await laWait(300);
+        // ease smoothly back into the lounge chair, looking at the cars
+        const standW = P(57.5, 13), seatW = P(59, 13);
+        const sx = standW.x + LA_ORIGIN.x, sy = standW.y, sz = standW.z + LA_ORIGIN.z;
+        const tx = seatW.x + LA_ORIGIN.x, ty = LA_CURB + 0.06 + 0.69 - (KELO_LEG_Y - KELO_THIGH_R), tz = seatW.z + LA_ORIGIN.z;
+        indoorTrip.pose = () => keloAction('sit');
+        await easePos(sx, sy, sz, tx, ty, tz, 480);
+        state.speechBubble = line;
+        // a good sit in the car (js/jobtimes.js la.dealer.lounge): the seat, the dash, the view out
+        const tSeat = Date.now();
+        await laWait(6000);
+        if (typeof laJobFill === 'function') await laJobFill('la.dealer.lounge', tSeat, async k => { state.speechBubble = ['Nice dash.', 'Comfy seat.', 'I could get used to this.'][k % 3]; await laWait(5000 + Math.random() * 3000); });
+        indoorTrip.pose = null;
+        await easePos(tx, ty, tz, sx, sy, sz, 420);
+        if (state.speechBubble === line) state.speechBubble = '';
+        await laWait(800);
+        await laWalkLocal([P(46, 13), P(46, 4.5), P(46, -0.4, LA_CURB)]);
+      } finally {
+        if (typeof indoorTrip !== 'undefined' && indoorTrip) indoorTrip.pose = null;
+        if (typeof state !== 'undefined' && state && state.speechBubble === line) state.speechBubble = '';
+        if (inside && typeof laWorld !== 'undefined' && laWorld && typeof laShowRoomOf === 'function') laShowRoomOf(s, false);
+      }
     }
 
 // A plain office chair facing +z (rotY turns it), human height like the town's

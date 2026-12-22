@@ -55,7 +55,8 @@ function laBuildBikePath(W) {
       if (!pr) return;
       const B = laBikePathPlan(pr), g = new THREE.Group(), y = laGroundLocal(pr.x1, 0) + 0.2, l = B.z1 - B.z0, cz = (B.z0 + B.z1) / 2;
       g.name = 'la-bike-path';
-      const red = new THREE.MeshStandardMaterial({ color: 0x9b4a3c, roughness: 0.85 }), M = laMaterials();
+      // (red-coloured asphalt, js/surfaces.js: any red plaster became bricks half a metre long in laDressAllSteps)
+      const red = typeof surfaceMaterial === 'function' ? surfaceMaterial('asphalt', 0x9b5648) : new THREE.MeshStandardMaterial({ color: 0x9b5648, roughness: 0.94 }), M = laMaterials();
       laBox(g, B.x1 - B.x0, 0.02, l, red, B.mid, y + 0.01, cz, { shadow: false });
       [B.x0 + 0.12, B.x1 - 0.12].forEach(x => laBox(g, 0.12, 0.012, l, M.paint, x, y + 0.026, cz, { shadow: false }));
       for (let z = B.z0 + 1; z < B.z1 - 2; z += 4.8) laBox(g, 0.12, 0.012, 2.4, M.yellow, B.mid, y + 0.026, z + 1.2, { shadow: false });

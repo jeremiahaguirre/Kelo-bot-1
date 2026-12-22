@@ -8,6 +8,11 @@
 // laLife() runs from his arrival until laLifeStop() (going home). laGoTo(id) walks him to a place's door.
 
 const LA_ACTIVITIES = [];        // { key, place, weight(W) -> number, run(W) -> Promise }
+// Adds one, once. LA's builders add theirs through this and never with a function written inside the builder: that
+// would hold the whole LA of the first trip in memory for good (weight: a number, or a function that stands outside)
+function laAddActivity(key, place, weight, run) {
+      if (!LA_ACTIVITIES.some(a => a.key === key)) LA_ACTIVITIES.push({ key, place, weight: typeof weight === 'function' ? weight : () => weight, run });
+    }
 const laLifeNow = { running: false, stop: false, at: null, did: [], idleSince: 0, kuberTo: null, kuberRiding: false,
   // errand: a place he was asked to go to (Talk tab, Places list): { id, kuber, resolve }. streetWalk: he is on the
   // street walk to the place of what he is doing and nothing has started there yet, so it can be dropped for the

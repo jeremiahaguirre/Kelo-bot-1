@@ -122,7 +122,7 @@ function laBuildPierEnd(W) {
         const q = laPierPt({ x, z });
         W.bounds.minX = Math.min(W.bounds.minX, LA_ORIGIN.x + q.x - 20); W.bounds.minZ = Math.min(W.bounds.minZ, LA_ORIGIN.z + q.z - 20);
       });
-      if (!LA_ACTIVITIES.some(a => a.key === 'pier:end')) LA_ACTIVITIES.push({ key: 'pier:end', place: 'wheel', weight: () => 0.5, run: laVisitPierEnd });
+      laAddActivity('pier:end', 'wheel', 0.5, laVisitPierEnd);
     }
 
 // The Stars and Stripes (1.9:1): thirteen stripes, the blue canton with fifty white stars in rows of six and five

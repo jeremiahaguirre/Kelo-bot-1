@@ -386,6 +386,7 @@ function laBuildTrain(label = 'VALLEY – LA LINE') {
 function laDisposeTrain(train) {
       if (!train) return;
       if (train.group.parent) train.group.parent.remove(train.group);
+      if (typeof shaderWarmForget === 'function') shaderWarmForget(train.group);
       train.group.traverse(o => {
         if (o.geometry) o.geometry.dispose();
         if (o.material && o.material.map && !Object.values(laTrainMaterials()).includes(o.material)) { o.material.map.dispose(); o.material.dispose(); }

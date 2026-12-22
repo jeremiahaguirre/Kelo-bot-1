@@ -1,0 +1,52 @@
+// What LA round trips leave behind: npm run build:site && node scripts/la-memory-probe.cjs [trips=4] [--why]
+// Heap after a garbage collection and the renderer's counts at home, after each trip there and back (LA built, lived
+// in for a few seconds and thrown away, the train made and thrown away). --why: also what still holds the first trips'
+// things (a heap snapshot: the shortest ways from the page to them, counted).
+const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
+const N = Number(process.argv[2]) || 4, WHY = process.argv.includes('--why'), ROOT = path.resolve(process.env.SITE || path.join(__dirname, '..', '_site'));
+const T = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.glb': 'model/gltf-binary', '.svg': 'image/svg+xml', '.wasm': 'application/wasm' };
+const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html'; const f = path.join(ROOT, p); if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'Content-Type': T[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); });
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+/* global state, renderer, laTrip, laWorld, laUnlocked, ensureLaLoaded, laTripTeleport, laTripAbortHome, laBuildTrain, laPick, laPickActivity:writable, LA_ACTIVITIES */
+srv.listen(0, '127.0.0.1', async () => {
+  const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 160, height: 100 } }), errs = [], cdp = await p.context().newCDPSession(p);
+  p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (/^LA /.test(m.text())) errs.push(m.text()); });
+  await p.addInitScript(() => { const f = () => { try { if (laTrip.phase === 'home') state.isBusy = true; } catch (e) { try { state.isBusy = true; } catch (e2) {} } requestAnimationFrame(f); }; f(); });
+  await p.goto(`http://127.0.0.1:${srv.address().port}/`, { waitUntil: 'load' }); await sleep(9000);
+  await p.evaluate(async () => { state.unlockedFeatures = state.unlockedFeatures || {}; state.unlockedFeatures.laExpansion = true; await ensureLaLoaded(); laPickActivity = () => LA_ACTIVITIES.find(a => a.key === 'stroll'); });
+  await sleep(4000);
+  const measure = async () => { for (let i = 0; i < 3; i++) { await cdp.send('HeapProfiler.collectGarbage'); await sleep(150); } const h = await cdp.send('Runtime.getHeapUsage'); return { heapMB: Math.round(h.usedSize / 104857.6) / 10, bufferMB: Math.round((h.backingStorageSize || 0) / 104857.6) / 10, ...await p.evaluate(() => ({ geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, programs: renderer.info.programs.length })) }; };
+  const rows = [await measure()];
+  for (let i = 1; i <= N; i++) {
+    await p.evaluate(async ([n, why]) => {
+      state.isBusy = false; if (!laTripTeleport()) throw new Error('no trip');
+      const wait = ms => new Promise(r => setTimeout(r, ms)); await wait(3500);
+      laTrip.train = laBuildTrain(); laTrip.walkRoot.add(laTrip.train.group); await wait(1500);
+      if (why) {
+        class LeftBehind { constructor(k) { this.k = k; } }
+        [laWorld.group, laWorld.floors, laTrip.train.group].forEach(g => g.traverse(o => { o.__left = new LeftBehind(n); if (o.geometry && !o.geometry.__left) o.geometry.__left = new LeftBehind(n); }));
+        laWorld.__left = new LeftBehind(n);
+      }
+      laTripAbortHome(true); await wait(1200);
+    }, [i, WHY]);
+    rows.push(await measure());
+  }
+  rows.forEach((r, i) => console.log(i ? 'after trip ' + i : 'at home    ', JSON.stringify(r)));
+  const mb = r => r.heapMB; console.log(`kept a trip, after the first: ${Math.round((mb(rows[N]) - mb(rows[1])) / Math.max(1, N - 1) * 10) / 10} MB heap, ${Math.round((rows[N].bufferMB - rows[1].bufferMB) / Math.max(1, N - 1) * 10) / 10} MB buffers; page errors ${errs.length} ${errs.slice(0, 3).join(' | ')}`);
+  if (WHY) {
+    const parts = []; cdp.on('HeapProfiler.addHeapSnapshotChunk', c => parts.push(c.chunk));
+    await cdp.send('HeapProfiler.takeHeapSnapshot', { reportProgress: false });
+    const s = JSON.parse(parts.join('')), M = s.snapshot.meta, NF = M.node_fields, EF = M.edge_fields, nf = NF.length, ef = EF.length, ns = s.nodes, es = s.edges, str = s.strings;
+    const nN = NF.indexOf('name'), nE = NF.indexOf('edge_count'), eT = EF.indexOf('type'), eN = EF.indexOf('name_or_index'), eTo = EF.indexOf('to_node'), types = M.edge_types[eT], count = ns.length / nf;
+    const first = new Uint32Array(count + 1); for (let i = 0, e = 0; i < count; i++) { first[i] = e; e += ns[i * nf + nE]; first[i + 1] = e; }
+    const from = new Int32Array(count).fill(-1), by = new Int32Array(count), queue = [0]; from[0] = 0;
+    for (let q = 0; q < queue.length; q++) { const i = queue[q]; for (let e = first[i]; e < first[i + 1]; e++) { const t = types[es[e * ef + eT]]; if (t === 'weak') continue; const to = es[e * ef + eTo] / nf; if (t === 'internal' && /part of key|WeakMap/.test(str[es[e * ef + eN]] || '')) continue; if (from[to] < 0) { from[to] = i; by[to] = e; queue.push(to); } } }
+    const ways = {}; let left = 0;
+    for (let i = 0; i < count; i++) if (str[ns[i * nf + nN]] === 'LeftBehind' && from[i] >= 0) {
+      left++; const w = []; for (let j = i; j !== 0 && w.length < 40; j = from[j]) { const e = by[j], t = types[es[e * ef + eT]], n = es[e * ef + eN]; w.push((t === 'element' || t === 'hidden' ? '[]' : '.' + str[n]) + '<' + (str[ns[from[j] * nf + nN]] || '').slice(0, 28)); }
+      const k = w.reverse().filter(x => !/^\[\]<(\(|Array$)|children<|parent</.test(x)).slice(0, 14).join(' '); ways[k] = (ways[k] || 0) + 1;
+    }
+    console.log('things of the trips still held:', left); Object.entries(ways).sort((a, b2) => b2[1] - a[1]).slice(0, Number(process.env.TOP) || 14).forEach(([k, v]) => console.log(v, k.slice(0, 700)));
+  }
+  await b.close(); process.exit(0);
+});

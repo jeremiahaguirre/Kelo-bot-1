@@ -300,11 +300,12 @@ function* laBuildDowntown(W) {
       laPlace(W, 'skyLounge', 'the Sky Lounge Observatory', W.skyLift.door);
       laPlace(W, 'bank', 'the bank', { x: bankB.door.x, z: bankB.door.z, y: LA_CURB });
       laPlace(W, 'penthouse', 'the Tower B Penthouse', W.penthouse.lift.door);
-      if (!LA_ACTIVITIES.some(a => a.key === 'downtown:penthouse')) LA_ACTIVITIES.push({ key: 'downtown:penthouse', place: 'penthouse', weight: () => (laPenthouseOwned() ? (laState().sit?.key === 'la.penthouse.visit' ? 20 : 0.8) : 0), run: laVisitPenthouse });
-      if (!LA_ACTIVITIES.some(a => a.key === 'downtown:skyLounge')) {
-        LA_ACTIVITIES.push({ key: 'downtown:skyLounge', place: 'skyLounge', weight: () => (laState().sit?.key === 'la.skylounge' ? 20 : 0.45), run: laVisitSkyLounge });   // (a sit cut off by a reload: back to it first)
-      }
+      laAddActivity('downtown:penthouse', 'penthouse', laPenthouseWeight, laVisitPenthouse);
+      laAddActivity('downtown:skyLounge', 'skyLounge', laSkyLoungeWeight, laVisitSkyLounge);
     }
+// How much he feels like going up there (a sit cut off by a reload: back to it first)
+function laPenthouseWeight() { return laPenthouseOwned() ? (laState().sit?.key === 'la.penthouse.visit' ? 20 : 0.8) : 0; }
+function laSkyLoungeWeight() { return laState().sit?.key === 'la.skylounge' ? 20 : 0.45; }
 
 // The Sky Lounge on Tower A's roof (h is the tower's height): an 18 x 10 m glass room on the crown that the
 // lift in the tower's core opens straight into, the fire stair's door beside it. Behind the core, to the
@@ -1451,6 +1452,6 @@ LA_BUILDERS.push(function* laDowntown(W) {
       yield;
       laBuildPark(W);
       [['cafe', 0.9, laCoffee], ['bank', 0.3, laAtm], ['park', 0.8, laParkVisit], ['officeTower', 1.1, laOfficeShift]].forEach(([place, w, fn]) => {
-        if (!LA_ACTIVITIES.some(a => a.key === 'city:' + place)) LA_ACTIVITIES.push({ key: 'city:' + place, place, weight: () => w, run: fn });
+        laAddActivity('city:' + place, place, w, fn);
       });
     });

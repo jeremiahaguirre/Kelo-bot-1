@@ -2002,7 +2002,7 @@ function laPierPlaces(W, nav) {
       if (W.pier.obs) {
         const OB = W.pier.obs;
         laPlace(W, 'pierObs', 'the observation deck', Q((OB.x0 + OB.x1) / 2, OB.z0 + 3.2));
-        if (!LA_ACTIVITIES.some(a => a.key === 'pier:obs')) LA_ACTIVITIES.push({ key: 'pier:obs', place: 'pierObs', weight: () => 0.4, run: laVisitPierObs });
+        laAddActivity('pier:obs', 'pierObs', 0.4, laVisitPierObs);
       }
       if (W.pierStalls) Object.values(W.pierStalls).forEach(st => laPlace(W, st.id, st.title, Q(st.x, st.z), [Q(st.x, pz)], { joinAt: Q(st.x, pz) }));
     }
@@ -2124,7 +2124,7 @@ LA_BUILDERS.push(function* laCoast(W) {
         });
       }
       [['wheel', 0.8, laRideWheel], ['coaster', 0.65, laRideCoaster], ['carousel', 0.55, laRideCarousel], ['arcade', 0.7, laPlayArcade], ['foodStalls', 0.6, laSnack], ['pierPretzels', 0.55, laPierPretzels], ['pierLemonade', 0.6, laPierLemonade], ['pierTackle', 0.5, laPierTackle], ['iceCream', 1.0, laEatIceCream], ['bikeRental', 0.6, laRentBike], ['pacificSurf', 0.6, laRentSurfboard], ['beach', 0.75, laGoSurfing]].forEach(([place, w, fn]) => {
-        if (!LA_ACTIVITIES.some(a => a.key === 'coast:' + place)) LA_ACTIVITIES.push({ key: 'coast:' + place, place, weight: () => w, run: fn });
+        laAddActivity('coast:' + place, place, w, fn);
       });
     });
 

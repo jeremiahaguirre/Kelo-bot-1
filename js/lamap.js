@@ -413,6 +413,7 @@ function laWorldDispose(W) { laRunAll(laWorldDisposeSteps(W)); }
 function* laWorldDisposeSteps(W) {
       if (W.group.parent) W.group.parent.remove(W.group);
       if (W.floors.parent) W.floors.parent.remove(W.floors);
+      if (typeof shaderWarmForget === 'function') shaderWarmForget(W.group, W.floors);   // (none of it is prepared for drawing any more)
       const shared = new Set(Object.values(laMaterials()).concat(Object.values(laTrainMaterials())));
       if (typeof laLookTreeMats !== 'undefined') laLookTreeMats.forEach(m => shared.add(m));
       const drop = o => {
@@ -426,6 +427,7 @@ function* laWorldDisposeSteps(W) {
       };
       for (const root of [W.group, W.floors]) for (const part of root.children) { drop(part); yield; }
       if (typeof laMatCanon !== 'undefined') laMatCanon.clear();
+      if (typeof laCrowdNearList !== 'undefined') { laCrowdNearList.length = 0; laCrowdGrid.clear(); }   // (kept between frames: its people are gone)
       if (typeof W.dispose === 'function') try { W.dispose(); } catch (e) {}
     }
 

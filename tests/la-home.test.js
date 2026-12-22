@@ -141,7 +141,7 @@ describe('BUG-64: what his brain wants to do in LA exists there', () => {
     const wants = [...src('agent.js').matchAll(/act === '(\w+)'[^\n]*_laWantActivity = '([a-z]+):(\w+)'/g)].map(m => m.slice(1, 4));
     assert.deepEqual(wants.map(w => w[0]).sort(), ['acting', 'beach', 'office']);
     wants.forEach(([, group, place]) => {
-      const named = all.includes(`key: '${group}:${place}'`) || (all.includes(`key: '${group}:' + place`) && new RegExp(`\\['${place}', [\\d.]+, la\\w+\\]`).test(all));
+      const named = all.includes(`key: '${group}:${place}'`) || (all.includes(`laAddActivity('${group}:' + place`) && new RegExp(`\\['${place}', [\\d.]+, la\\w+\\]`).test(all));
       assert.ok(named, `${group}:${place} is no LA activity`);
     });
   });

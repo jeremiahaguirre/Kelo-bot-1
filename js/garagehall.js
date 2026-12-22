@@ -362,6 +362,7 @@ function hallJobVehicle(plan) {
 async function runGarageHallVisit(plan) {
       buildGarageHall3D();
       hallMachinesBuild();
+      oilStillOff();
       const site = garageHallSite(), v = hallJobVehicle(plan);
       if (!site || !keloGroup || typeof indoorTrip === 'undefined') return false;
       const service = v && wsCycleRun && wsCycleRun.job ? wsCycleRun.job.service : null;

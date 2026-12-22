@@ -3,7 +3,7 @@
 // his and the vehicle's jump since the last frame, hands to what they reach for.
 // RETURN=1, RELOAD=<step>: see below.
 //   npm run build:site && node scripts/live-garage-hall.cjs [service=tires] [vehicle name=A pickup truck] [shots dir]
-// Setup (said in every report): free will paused, noon, supplies said to be had, the vehicle given and put in front of the
+// Setup (said in every report): free will paused, noon in July, supplies said to be had, the vehicle given and put in front of the
 // hall with him beside it, job times shortened (WS_CYCLES garage hours / 600).
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = path.resolve(process.env.SITE || path.join(__dirname, '..', '_site')), PORT = +(process.env.PORT || 8961), [, , SVC = 'tires', NAME = 'A pickup truck', SHOTS = ''] = process.argv;
@@ -21,7 +21,7 @@ server.listen(PORT, async () => {
   if (!(await p.evaluate(() => keloIsFree() && !state.isPracticing && !vehDriveRunning && !state.riding))) { console.log('he never came free: no run', await p.evaluate(() => state.moodTitle)); process.exit(1); }
   console.log('start', JSON.stringify(await p.evaluate(([svc, name]) => {
     state.isBusy = state.isPracticing = state.isBuilding = false;
-    { const cal = ensureCalendar(); cal.epoch -= ((12 - worldNow().hour + 24) % 24) / 24 * WORLD_DAY_MS; applyTimeOfDay(); }
+    { const cal = ensureCalendar(); cal.epoch -= ((12 - worldNow().hour + 24) % 24) / 24 * WORLD_DAY_MS; cal.epoch -= ((190 - worldNow().dayOfYear + 365) % 365) * WORLD_DAY_MS; applyTimeOfDay(); }
     WS_CYCLES.garage.steps.forEach(s => { s[1] /= 600; });
     state.belongings.push({ name, category: 'vehicle' });
     const v = registerVehicle(name); v.charge = 90; v.fuel = 90; window.__v = v.id;

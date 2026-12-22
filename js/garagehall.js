@@ -379,6 +379,7 @@ async function runGarageHallVisit(plan) {
           await wnDriveAlong(v, [{ x: bay.x, z: front.z }, { x: bay.x, z: GARAGE_HALL.z + GARAGE_HALL.d / 2 + 1 }, at], 7000);
           state.botRotY = Math.PI;
           wnPark(v);
+          v.hallStay = home;   // (saved with it: a game loaded again in mid job finds it on its lift, and he walks in to finish)
         } else {
           if (Math.hypot(state.botPos.x - out.x, state.botPos.z - out.z) > 14 && typeof travelTo === 'function') await travelTo({ x: out.x, z: out.z }, 'Heading to the garage hall');
           if (state.riding) { const rv = state.vehicles.find(x => x.id === state.riding); if (rv) wnPark(rv); }
@@ -393,7 +394,7 @@ async function runGarageHallVisit(plan) {
         Object.assign(indoorTrip, { active: true, site, pos: p0, rotY: state.botRotY, path: null, pose: null, crouch: 0, crouchTarget: 0, lastT: null, cutLevel: 0 });
         hallTrip.active = true; onFoot = true;
         if (!v || stay) await tripWalk([out, ...site.walkIn.map(p => siteToWorld(site, p.x, p.z, p.y))]);
-        const n = plan.stepCount || plan.stops.length;
+        const n = Math.max(plan.stepCount || plan.stops.length, ...plan.stops.map(s => (Number.isFinite(s.origIdx) ? s.origIdx : 0) + 1));   // (a job gone on with has only its last stops)
         for (const stop of plan.stops) {
           if (plan.leave && plan.leave()) break;
           const def = WORKSHOP_MACHINES[stop.key], idx = Number.isFinite(stop.origIdx) ? stop.origIdx : plan.stops.indexOf(stop);

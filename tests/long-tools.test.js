@@ -22,7 +22,6 @@ function kelo() {
   runInCtx(ctx, `buildKelo1Character3D({ skin: 'classic', detached: true });
     scene = new THREE.Scene(); scene.add(keloGroup);
     keloFloorAt = () => 0;
-    var indoorTrip = { active: false };
     var carriedObject = null, T = 0, U = 1.6;
     Math.random = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
     // [name, length m, head width m, long axis, head at the far end]
@@ -34,7 +33,6 @@ function kelo() {
     }
     function run(spec, act) {
       if (carriedObject) keloGroup.remove(carriedObject);
-      indoorTrip.active = spec[5] === 'in';
       const o = carriedObject = tool(...spec), L = spec[1]; keloGroup.add(o);
       let z = 0; const r = { l: 0, r: 0, lo: 99, hi: -99, hw: 0, bite: 99 }, a = new THREE.Vector3(), b = new THREE.Vector3(), v = new THREE.Vector3();
       for (let i = 0; i < 420; i++) {
@@ -66,12 +64,16 @@ function kelo() {
   // the shovel at work with a fault put in: each arm is sent to a grip on the other side of him
   go.swapped = spec => JSON.parse(runInCtx(ctx, `(() => { const was = keloLongReach; keloLongReach = () => { const g = was(); if (g) { const p = new THREE.Vector3(0.25, 1.3, 0.45), q = new THREE.Vector3(-0.25, 1.3, 0.45); g.l = keloGroup.localToWorld(p); g.r = keloGroup.localToWorld(q); } return g; };
     try { return JSON.stringify(run(${JSON.stringify(spec)}, 'work').crossed); } finally { keloLongReach = was; } })()`));
+  go.ride = spec => JSON.parse(runInCtx(ctx, `(() => { const r = { jump: 0 }; run(${JSON.stringify(spec)}, 'stand'); const o = carriedObject; let was = o.scale.x;
+    for (let i = 0; i < 240; i++) { T += 1 / 60; state.riding = i < 120 ? 'v' : null; state.isWalking = false; beginKeloPose(T); keloAnim.mode = i < 120 ? 'ride' : 'idle'; finishKeloPose(T);
+      if (i === 100) r.on = o.visible; r.jump = Math.max(r.jump, Math.abs(o.scale.x - was) / 1.6); was = o.scale.x; }
+    r.off = o.scale.x; r.vis = o.visible; return JSON.stringify(r); })()`));
   return go;
 }
 const SHOVEL = ['A sturdy shovel', 1.3, 0.23, 'y', false], RAKE = ['A landscape rake', 1.695, 0.61, 'y', false],
   BROOM = ['A broom', 1.53, 0.26, 'x', true], ROD = ['A fishing rod', 2.1, 0.12, 'x', false],
   PICK = ['A pickaxe', 0.92, 0.69, 'y', true], AXE = ['An axe', 0.76, 0.19, 'y', true],
-  SNOW = ['A snow shovel', 1.64, 0.46, 'y', false], SKIS = ['A pair of cross-country skis', 1.97, 0.12, 'y', false], IN = s => [...s, 'in'];
+  SNOW = ['A snow shovel', 1.64, 0.46, 'y', false], SKIS = ['A pair of cross-country skis', 1.97, 0.12, 'y', false];
 
 describe('Long tools at their real length, both hands on the handle', () => {
   const run = kelo();
@@ -79,7 +81,7 @@ describe('Long tools at their real length, both hands on the handle', () => {
     it(`${spec[0]}, ${act}`, () => {
       const r = run(spec, act), at = JSON.stringify(r);
       assert.ok(Math.abs(r.len - spec[1]) < 0.02, `its real length: ${at}`);
-      assert.ok(r.l < (spec === RAKE ? 6 : 3) && r.r < 3, `palms on the handle, cm: ${at}`);   // (carried head up his left hand gives a little)
+      assert.ok(r.l < (spec === RAKE || spec === ROD ? 6 : 3) && r.r < 3, `palms on the handle, cm: ${at}`);   // (carried head up his left hand gives a little)
       if (process.env.SHOW) console.log(spec[0], act, at);
       assert.ok(r.lo > 1, `clear of the ground: ${at}`);
       assert.equal(r.crossed, 0, `his arms never cross: ${at}`);
@@ -92,13 +94,17 @@ describe('Long tools at their real length, both hands on the handle', () => {
     assert.ok(r.hi > 25, `and comes up with its load: ${at}`);
   });
   it('through a 0.9 m door: everything within 0.45 m of his middle, and under a 2.13 m head as he stands', () => {
-    for (const spec of [SHOVEL, RAKE, SNOW, BROOM, PICK, AXE, SKIS, IN(ROD)]) { const r = run(spec, 'walk'); if (process.env.SHOW) console.log('door', spec[0], r.hw, r.top, r.head);  assert.ok(r.hw < 0.445 && r.top < 2.13, `${spec[0]}: ${JSON.stringify(r)}`); assert.ok(r.l < 6 && r.r < 3 && r.lo > 1 && !r.crossed && r.head > 0, `${spec[0]}: ${JSON.stringify(r)}`); }
+    for (const spec of [SHOVEL, RAKE, SNOW, BROOM, PICK, AXE, SKIS, ROD]) { const r = run(spec, 'walk'); if (process.env.SHOW) console.log('door', spec[0], r.hw, r.top, r.head);  assert.ok(r.hw < 0.445 && r.top < 2.13, `${spec[0]}: ${JSON.stringify(r)}`); assert.ok(r.l < 6 && r.r < 3 && r.lo > 1 && !r.crossed && r.head > 0, `${spec[0]}: ${JSON.stringify(r)}`); }
   });
   it('turning a rake over, from carrying it to raking and back, it never goes through his head or into the ground', () => {
     const r = run(RAKE, 'turns'), at = JSON.stringify(r);
     // (his left hand lets go and takes it again as it goes over; the ball is up to 8 cm wider than his helmet)
     assert.ok(r.head > -9 && r.lo > -12 && r.l < 16 && r.r < 3 && !r.crossed, at);
     assert.ok(r.step < 40, `its head moves on frame by frame, no jump, cm a frame: ${at}`);
+  });
+  it('riding he has put it away, and it is back at its full length once he is off', () => {
+    const r = run.ride(SHOVEL);
+    assert.deepEqual([r.on, r.off, r.jump < 0.12], [false, 1.6, true], JSON.stringify(r));
   });
   it('a rake stays at the ground, both ways', () => {
     const r = run(RAKE, 'work'), at = JSON.stringify(r);

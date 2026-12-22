@@ -1777,10 +1777,12 @@ function buildPostOffice3D() {
       // Sleek brushed-steel flagpole and modern red/blue parcel drop kiosks
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 4.2, 8), brushed);
       pole.position.set(2.5, 2.1, 1.6);
-      const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.55), new THREE.MeshStandardMaterial({ color: 0xef4444, side: THREE.DoubleSide }));
+      // (a real cloth: it waves from the pole outward in the wind and droops when there is little, js/matterstate.js)
+      const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.55, 14, 5), new THREE.MeshStandardMaterial({ color: 0xef4444, side: THREE.DoubleSide }));
       flag.position.set(2.95, 3.85, 1.6);
-      flag.userData = { baseRotZ: 0, phase: 1.3 };
-      pennantFlags.push(flag);
+      if (typeof surfaceDress === 'function') { flag.geometry = surfaceUVs(flag.geometry, 'nylon', { x: 1.5, y: 1.5, z: 1.5 }); surfaceDress(flag.material, 'nylon'); }
+      if (typeof clothSway === 'function') clothSway(flag.material, { edge: 'x', at: -0.45, len: 0.9, give: 0.13 });
+      flag.userData.sways = true;
       const mailbox = new THREE.Group();
       const redBoxMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, metalness: 0.35, roughness: 0.35 });
       const blueBoxMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, metalness: 0.35, roughness: 0.35 });
@@ -3287,10 +3289,21 @@ function animateDiorama() {
           if (miningDebrisParticles) miningDebrisParticles.visible = false;
           forgeArcLight.intensity = 0;
         } else if (state.currentLocKey === 'bed') {
-          keloGroup.position.set(TOWN_LOCATIONS.bed.x, Math.max(groundY, (typeof HOUSE !== 'undefined' ? HOUSE.floorY : 0.02) + 0.93), TOWN_LOCATIONS.bed.z);   // on the mattress (js/house.js)
+          keloGroup.position.set(TOWN_LOCATIONS.bed.x, Math.max(groundY, (typeof HOUSE !== 'undefined' ? HOUSE.floorY : 0.02) + 0.84), TOWN_LOCATIONS.bed.z);   // sunk into the mattress (js/house.js, js/softrest.js)
           keloGroup.rotation.set(-Math.PI / 2, 0, 0);
           // sits on the edge, swings round and lies back; breathes; stretches and gets up (js/kelo-clips.js)
           keloAction('sleep');
+          weldingSparks.visible = false;
+          if (miningDebrisParticles) miningDebrisParticles.visible = false;
+          forgeArcLight.intensity = 0;
+        } else if (state.currentLocKey === 'couch' && !(typeof carriedObject !== 'undefined' && carriedObject) && typeof HOUSE !== 'undefined' && HOUSE.sofaSeat
+          && Math.hypot(state.botPos.x - TOWN_LOCATIONS.couch.x, state.botPos.z - TOWN_LOCATIONS.couch.z) < 0.5) {
+          // On his sofa, looking out the front windows: he lowers himself onto the cushion, which gives (js/softrest.js)
+          keloGroup.position.set(HOUSE.sofaSeat.x, HOUSE.sofaSeat.h - (KELO_LEG_Y - KELO_THIGH_R), HOUSE.sofaSeat.z);
+          keloGroup.rotation.set(0, 0, 0);
+          keloAction('sit');
+          if (keloDrillToolGroup) keloDrillToolGroup.visible = false; // (thinking of digging, he doesn't take the drill to the sofa)
+          if (keloWeldTorchGroup) keloWeldTorchGroup.visible = false;
           weldingSparks.visible = false;
           if (miningDebrisParticles) miningDebrisParticles.visible = false;
           forgeArcLight.intensity = 0;

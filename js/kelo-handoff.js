@@ -61,6 +61,7 @@ function keloHandoffMeasure(obj) {
       u.hoH = empty ? 0.3 : _hoBox.max.y - _hoBox.min.y;
       u.hoBottom = empty ? 0 : _hoBox.min.y;
       u.hoW = empty ? 0.3 : Math.max(_hoBox.max.x - _hoBox.min.x, _hoBox.max.z - _hoBox.min.z);
+      u.hoBackZ = empty ? 0 : _hoBox.max.z;   // (lying down its front is underneath)
       obj.position.copy(p); obj.quaternion.copy(q);
       if (parent) parent.add(obj);
       return u;
@@ -133,7 +134,9 @@ function keloHandoffDown(obj, opts) {
       keloHandoffHandsLocal(_hoV);
       // a long thing (a shovel, an axe) left on the ground is laid down flat across in front of him
       const lay = !opts.to && u.hoH > 2.2 * u.hoW;
-      const qEnd = obj.quaternion.clone();
+      // (a long tool is held slanted, js/longtools.js: it is set down straight)
+      const long = typeof keloLongKind === 'function' && keloLongKind(obj);
+      const qEnd = long ? new THREE.Quaternion() : obj.quaternion.clone();
       if (lay) qEnd.setFromEuler(new THREE.Euler(Math.PI / 2, 0, Math.PI / 2, 'YXZ'));
       H.down = { obj, t: 0, contact: KELO_HANDOFF.contactDown, to, high, off: obj.position.clone().sub(_hoV), q: obj.quaternion.clone(), qEnd, lay,
         placed: opts.placed || null, real: Boolean(opts.real), parent: opts.parent || null, clip: keloHandoffTripPose() ? null : high ? 'putHigh' : 'putDown', started: false };
@@ -258,8 +261,10 @@ function keloHandoffDownFrame(D, dt) {
       keloHandoffHandsLocal(_hoV).add(D.off);
       // ...and arrives exactly on its spot at the contact frame
       const a = smoothstep((D.t - (D.contact - 0.32)) / 0.32);
-      // (laid flat: it rests on its side, its middle over the spot)
-      if (D.lay) _hoW.set(D.to.x, D.to.y + u.hoW * 0.5 * obj.scale.y, D.to.z).sub(_hoBox.min.set(0, (u.hoBottom + u.hoH / 2) * obj.scale.y, 0).applyQuaternion(D.qEnd));
+      // (laid flat: it rests on its thin side, its middle over the spot, turned with him: D.qEnd is in his frame)
+      if (D.lay) {
+        _hoW.set(D.to.x, D.to.y + u.hoBackZ, D.to.z).sub(_hoBox.min.set(0, u.hoBottom + u.hoH / 2, 0).applyQuaternion(_hoQ.copy(D.qEnd).premultiply(keloGroup.quaternion)));
+      }
       else _hoW.set(D.to.x, D.to.y - u.hoBottom * obj.scale.y, D.to.z);
       keloGroup.worldToLocal(_hoW);
       obj.position.lerpVectors(_hoV, _hoW, a);
@@ -291,6 +296,11 @@ function keloHandoffSides(obj, contact, t, to, u) {
 
 // For js/kelo-ik.js: { l, r, w } while his hands go to a thing, or null
 function keloHandoffReach() {
+      // (a long tool in his hands: his grips on its handle, once it is his and until he sets it down, js/longtools.js)
+      if (!keloHand.down && !keloHand.release && (!keloHand.up || keloHand.up.attached) && typeof keloLongReach === 'function') {
+        const long = keloLongReach();
+        if (long) return long;
+      }
       return _hoReach.w > 0.001 ? _hoReach : null;
     }
 

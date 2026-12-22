@@ -50,9 +50,14 @@
   // Only his own keys go to disk, and never API keys (those are in the secure store)
   const ownKey = (key) => typeof key === 'string' && /^kelo1_[a-z0-9_]{1,80}$/i.test(key) && !/api_key/i.test(key);
 
+  // Of those, the ones the game reads through keloStore. The rest (settings: frame cap, cameras, menus...) are
+  // read from localStorage and stay there. The same list as KELO_DISK_KEY in js/memory.js, which loads later.
+  const DISK_KEY = /^kelo1_(autonomous_brain_|brain_v\d|memory_archive_|photo_album_|fresh_(start|world)_|map\d)/;
+
   async function writeOne(key) {
     const path = fileFor(key);
     if (!cache.has(key)) {
+      await Filesystem.deleteFile({ path: `${path}.tmp`, directory: DATA }).catch(() => {});
       await Filesystem.deleteFile({ path, directory: DATA }).catch(() => {});
       return;
     }
@@ -76,7 +81,9 @@
     }
   }
 
+  // True when settings were put back: the scripts that read them while loading need the page once more
   async function loadMemory() {
+    let putBack = false;
     await Filesystem.mkdir({ path: DIR, directory: DATA, recursive: true }).catch(() => {});
     const { files } = await Filesystem.readdir({ path: DIR, directory: DATA });
     const names = (files || []).map(f => (typeof f === 'string' ? f : f.name));
@@ -91,11 +98,21 @@
     }
     // Anything saved in the web view's own storage (older test builds) moves over once
     try {
-      Object.keys(localStorage).filter(ownKey).forEach(k => {
+      Object.keys(localStorage).filter(k => ownKey(k) && DISK_KEY.test(k)).forEach(k => {
         if (!cache.has(k)) { cache.set(k, localStorage.getItem(k)); dirty.add(k); }
         localStorage.removeItem(k);
       });
     } catch (e) {}
+    // Earlier versions moved the settings too, where the game never found them: back they go, once.
+    // A setting localStorage already has is newer. If it can't be written, the file is kept.
+    for (const k of [...cache.keys()].filter(c => !DISK_KEY.test(c))) {
+      try {
+        if (localStorage.getItem(k) === null) { localStorage.setItem(k, cache.get(k)); putBack = true; }
+        cache.delete(k);
+        dirty.add(k);
+      } catch (e) {}
+    }
+    return putBack;
   }
 
   const memory = {
@@ -113,6 +130,13 @@
       flush();
     },
     keys: () => [...new Set([...cache.keys(), ...Object.keys(localStorage)])],
+    // Resolves once everything asked for so far is in its file (before a restore loads the page again)
+    settled: async () => {
+      while (writesAllowed && (dirty.size || flushing)) {
+        flush();
+        await new Promise(r => setTimeout(r, 50));
+      }
+    },
     usage: () => {
       let used = 0;
       cache.forEach(v => { used += v.length; });
@@ -183,7 +207,14 @@
 
   const memoryTimeout = new Promise((_, reject) => setTimeout(() => reject(new Error('timed out')), 15000));
   Promise.race([loadMemory(), memoryTimeout])
-    .then(() => { writesAllowed = true; flush(); })
+    .then(async (putBack) => {
+      writesAllowed = true;
+      flush();
+      if (!putBack) return;
+      await memory.settled();
+      window.location.reload();
+      await new Promise(() => {}); // the game starts on the next load
+    })
     .catch((e) => {
       console.warn('Could not read Kelo-1\'s memory from the device; this session will not overwrite it:', e);
       window.keloNative.memoryProblem = true;

@@ -101,11 +101,18 @@ async function lookUpWord(word) {
       return sentence || null;
     }
 
+// Is he in the middle of something (a mail run, a drive or his LA trip too)? Then a question never walks him off it
+function chatHeIsBusy() {
+      if (typeof laTripPhase === 'function' && laTripPhase() !== 'home') return true;
+      if (state.isBusy || state.isBuilding || state.isPracticing || state.isCollectingMail || state.isSleeping || state.riding) return true;
+      return typeof keloIsFree === 'function' && !keloIsFree();
+    }
+
 async function walkToNetNodeAndLookUp(words, visitor) {
-      for (let i = 0; i < 240 && (state.isBusy || state.isBuilding || state.isPracticing); i++) await new Promise(r => setTimeout(r, 250));
+      for (let i = 0; i < 240 && chatHeIsBusy(); i++) await new Promise(r => setTimeout(r, 250));
       // Still in the middle of something after a minute: look the words up from where he is
       // rather than walking off mid-job (and clearing that job's busy flag when done)
-      if (state.isBusy || state.isBuilding || state.isPracticing) {
+      if (chatHeIsBusy()) {
         const found = [];
         for (const w of words.slice(0, 2)) found.push([w, await lookUpWord(w)]);
         found.where = typeof currentPlaceLabel === 'function' ? currentPlaceLabel() : null;
@@ -141,8 +148,8 @@ function sayToVisitor(text, visitor) {
       renderAllUI();
     }
 
-// The strings an action returns when it did happen (js/mining.js digAt); any other string is a reason it did not
-const CHAT_ACTION_DONE = new Set(['found', 'dug']);
+// The strings an action returns when it did happen (js/mining.js digAt; js/printer.js: the print is under way); any other string is a reason it did not
+const CHAT_ACTION_DONE = new Set(['found', 'dug', 'running']);
 function talkRunTrackedAction(label, fn, visitor, doneMsg, now = false) {
       const chip = typeof talkAddAction === 'function' ? talkAddAction(label, 'queued') : null;
       const run = async () => {
@@ -185,7 +192,7 @@ const CHAT_REQUEST_VERBS = new Set(['go', 'head', 'check', 'pick', 'put', 'tidy'
 const CHAT_NEGATION = /\b(not|never|ever|no|don'?t|doesn'?t|won'?t|wouldn'?t|shouldn'?t|can'?t|cannot|stop|quit|avoid|nope)\b/;
 // Imperatives that are requests only with the right words after them: "farm the field", "garden for a bit",
 // "have a snack" (not "have fun at the pier", "garden looks lovely" or "farm is big")
-const CHAT_GUARDED_ASK = /^(?:farm(?:\s+(?:the|your|some|a|for|now|today|this|tonight|please)\b|$)|garden(?:\s+(?:for|a|now|today|this|some|in|please|tonight)\b|$)|have (?:a |some )?(?:snack|bite|meal|lunch|dinner|breakfast|something to eat)\b)/;
+const CHAT_GUARDED_ASK = /^(?:farm(?:\s+(?:the|your|some|a|for|now|today|this|tonight|please)\b|$)|garden(?:\s+(?:for|a|now|today|this|some|in|please|tonight)\b|$)|have (?:a |some )?(?:snack|bite|meal|lunch|dinner|breakfast|something to eat)\b|fish(?:\s+(?:in|at|for|from|off)\b|$)|swim(?:\s+(?:in|at|for|a)\b|$)|play (?:some |a )?(?:music|song|tune|fetch|your (?:guitar|instrument)|the guitar)\b|play with (?:the|your) (?:dog|cat|pet)\b|(?:read|feed) (?:a |some |the |your )?(?:good )?(?:books?|dog|cat|pet)\b|give (?:the|your) (?:dog|cat|pet) (?:a |some )?(?:treats?|food)\b|(?:fill|fuel|gas|refuel)(?: up)? (?:the|your) |throw (?:the|a|your) (?:ball|stick)\b|(?:mow|cut) (?:the|your) (?:lawns?|grass)\b|(?:wash|wipe) (?:the|your) (?:solar )?panels?\b|(?:plow|plough|shovel|clear) (?:the |your |some )?(?:snow|driveway|paths?)\b)/;
 // A polite question that asks him to do something: can / could / would / will you + a request verb
 const CHAT_POLITE_ASK = /^(?:can|could|would|will) you(?: please)?\s+(.+)$/;
 // ...and a remark that starts with one of those words is not an ask: "garden now looks lovely", "farm this
@@ -193,7 +200,15 @@ const CHAT_POLITE_ASK = /^(?:can|could|would|will) you(?: please)?\s+(.+)$/;
 const CHAT_REMARK_VERB = /\b(is|was|were|are|be|been|looks?|looked|seems?|seemed|smells?|feels?|sounds?|has|had|gets?|got)\b/;
 // Not now: a time to come ("someday", "tomorrow", "later"), an invitation ("with me"), or done already
 const CHAT_NOT_NOW = /\b(some ?day|one day|tomorrow|tonight|later|sometime|some time|eventually|in the future|next (week|month|year|time|summer|winter|spring|fall|autumn)|with me|with us|already did|already have|i did already)\b/;
+// Friendly words that open with one of those verbs and ask for nothing: "take care", "get well soon", "check out
+// this video", "look at my garden", "make yourself at home"
+const CHAT_KIND_WORDS = /^(?:take (?:care|it easy|your time)|get (?:well|better|home|some rest soon)|make (?:yourself|sure)|check (?:this|that|it) out|check out (?:this|that|my|these)|(?:take a )?look(?: at)? (?:this|that|my|these|how|what)|try (?:not|to have)|have (?:fun|a (?:good|great|nice|lovely)))\b/;
+// Only the first part of a message is the ask when a new sentence follows: "look, I love my garden" asks "look"
+function chatFirstClause(t) {
+      return t.replace(/\s*[,;:.!–—]\s*(?:and |but |because )?(?:i|i'm|i've|i'd|you|you're|your|my|it|it's|the|that|that's|this|we|we're|our|he|she|they|there|what|how)\b.*$/, '');
+    }
 function chatAskStarts(t) {
+      if (CHAT_KIND_WORDS.test(t)) return false;
       const first = (t.match(/^[a-z0-9]+/) || [''])[0];
       if (CHAT_REQUEST_VERBS.has(first)) return true;
       return CHAT_GUARDED_ASK.test(t) && !CHAT_REMARK_VERB.test(t.replace(/^\S+\s*/, ''));
@@ -210,9 +225,9 @@ function chatRequestCommand(message) {
         const q = t.match(CHAT_POLITE_ASK);
         return q && chatAskStarts(q[1]) ? q[1] : null;
       }
-      if (chatAskStarts(t)) return t;
+      if (chatAskStarts(t)) return chatFirstClause(t);
       const m = t.match(CHAT_ASK_PHRASE);
-      return m ? m[1] : null;
+      return m && !CHAT_KIND_WORDS.test(m[1]) ? chatFirstClause(m[1]) : null;
     }
 
 const CHAT_KUBER_WORD = /\bk?ubers?\b/;
@@ -247,6 +262,123 @@ function chatRunAsk(raw) {
       const ask = laRunAsk(raw);
       return ask ? { label: 'Running', now: true, reply: ask.reply, run: ask.run } : null;
     }
+// Where he is on an LA trip: 'out' (on the way there or in the city), 'leaving' (on the way home), or null at home
+function chatLaAway() {
+      const ph = typeof laTripPhase === 'function' ? laTripPhase() : 'home';
+      return ph === 'home' ? null : /^(leaving-la|riding-back|tunnel-back|arriving)$/.test(ph) ? 'leaving' : 'out';
+    }
+function chatLaLeaving() {
+      return { label: 'On the train home from LA', now: true, reply: "I'm on my way home from LA right now. Ask me again once I'm back!", run: () => 'on the way home' };
+    }
+// The next thing his LA day does (js/lalife.js laPickActivity). Never the activity itself from here: it would run
+// alongside whatever his day is doing. Done once his day has got to it.
+function chatLaWant(key, label, reply) {
+      return { label, reply, now: true, run: async () => {
+        if (typeof window !== 'undefined') window._laWantActivity = key;
+        const t0 = Date.now(), before = typeof laLifeNow !== 'undefined' ? laLifeNow.did[0] : null;
+        while (Date.now() - t0 < 900000 && chatLaAway() === 'out') {
+          if (typeof laLifeNow !== 'undefined' && laLifeNow.did[0] === key && (before !== key || window._laWantActivity !== key)) return true;
+          await new Promise(r => setTimeout(r, 1500));
+        }
+        if (typeof window !== 'undefined' && window._laWantActivity === key) window._laWantActivity = null;
+        return 'not-there';
+      } };
+    }
+// "print me a whistle", "3d print a gear for me": what to print, or null ("print something" is his own pick)
+function chatPrintItem(s) {
+      const m = s.match(/\b(?:3d[ -]?print|print)\b(?: (?:me|us))?\s+(.+)$/);
+      if (!m) return null;
+      const what = m[1].replace(/\s+(?:for (?:me|us|yourself)|please|now|today|(?:on|with|in) (?:the|your) (?:3d )?printer)\b/g, '').trim();
+      if (!what || /^(?:something|anything|some(?: stuff|thing)|stuff|things?|out|this|that|it|on|with|again|more)\b/.test(what)) return null;
+      return what.slice(0, 60);
+    }
+
+// --- Things he already does by himself, asked for in chat (BUG-38): fishing, a swim, music, a book, his pet,
+// watering, and filling a tank. Each says why when it can't be done, and does the real thing when it can. ---
+// (the pastimes that need nothing sent, js/wishfeatures.js: an ask switches one on for good, as his human's yes does)
+function chatPastimeOn(key) {
+      if (typeof featureOn !== 'function' || featureOn(key)) return true;
+      return typeof enableWishFeature === 'function' && enableWishFeature(key, { quiet: true });
+    }
+const chatNo = (say, why) => { state.speechBubble = say; if (typeof renderAllUI === 'function') renderAllUI(); return why; };
+const chatNotYet = (label, say) => ({ label, now: true, reply: say, run: () => "can't do that yet" });
+function chatLifeAsk(s) {
+      const iced = () => typeof lakeFrozen === 'function' && lakeFrozen(), night = () => typeof worldNow === 'function' && worldNow().isNight;
+      if (/\b(go fishing|fish|catch (a |some )?fish)\b/.test(s) && typeof goFishing === 'function') {
+        return { label: 'Going fishing', reply: iced() ? 'The lake is frozen over, so there is no open water to cast into. After the thaw!' : 'Rod in hand, off to the lake!',
+          run: () => (iced() ? 'the lake is frozen' : chatPastimeOn('fishing') && goFishing('Asked in Chat')) };
+      }
+      if (/\b(go swimming|(go for|have|take) a (swim|dip)|swim)\b/.test(s) && typeof goSwimming === 'function') {
+        const no = () => (iced() ? ['The lake is frozen over. No swimming until it thaws!', 'the lake is frozen'] : typeof worldNow === 'function' && worldNow().season === 'Winter' ? ['The water is far too cold in winter. Ask me when it warms up!', 'too cold in winter']
+          : night() ? ["It's too dark to swim safely. I'll go in daylight.", 'too dark'] : null);
+        const n = no();
+        return { label: 'Going for a swim', reply: n ? n[0] : 'A swim sounds great. Off to the beach!',
+          run: () => { const w = no(); return w ? chatNo(w[0], w[1]) : chatPastimeOn('swimming') && goSwimming('Asked in Chat'); } };
+      }
+      if (/\b(play|make) (some |a |your |the )?(music|songs?|tunes?|guitar|instrument)\b/.test(s) && typeof playSomeMusic === 'function') {
+        return { label: 'Playing some music', reply: 'Music it is!', run: () => chatPastimeOn('music') && playSomeMusic('Asked in Chat') };
+      }
+      const pet = /\b(dog|cat|pet|puppy|kitten)\b/.test(s), fetchAsk = /\bplay fetch\b|\bthrow (the|a|your) (ball|stick)\b/.test(s) || (pet && /\bplay with\b/.test(s)), feedAsk = pet && /\b(feed|treats?|food)\b/.test(s);
+      if ((fetchAsk && typeof playFetch === 'function') || (feedAsk && typeof dropPetTreat === 'function')) {
+        const has = typeof featureOn === 'function' && featureOn('pet');
+        const label = fetchAsk ? 'Playing fetch' : 'Feeding his pet';
+        if (!has) return { label, now: true, reply: "I'd love to, but I don't have a pet yet.", run: () => 'no pet yet' };
+        const n = typeof petName === 'function' ? petName() : 'my pet';
+        return { label, reply: fetchAsk ? `${n}! Where's the ball?` : `I'll get ${n} a treat.`, run: () => (fetchAsk ? playFetch('Asked in Chat') : dropPetTreat()) };
+      }
+      if (/\b(mow|cut) (the |your )?(lawns?|grass)\b/.test(s)) {
+        // (he says why himself, except when he is busy or the way is blocked)
+        if (typeof mowTheLawn === 'function') return { label: 'Mowing the lawn', reply: "I'll see to the lawn.", run: async () => {
+          const r = await mowTheLawn('Asked in Chat');
+          if (r && r.ok) return true;
+          const why = String((r && r.reason) || 'busy');
+          return why === 'busy' ? chatNo("I'm in the middle of something, so the lawn has to wait.", why) : /block|reach/.test(why) ? chatNo(`I couldn't mow the lawn: ${why}.`, why) : why;
+        } };
+        return chatNotYet('Mowing the lawn', "I can't mow yet: I have no mower.");
+      }
+      if (/\b(clean|wash|wipe)\b.*\bsolar\b|\b(wash|wipe) (the |your )?panels?\b/.test(s)) return chatNotYet('Cleaning the solar panels', "I can't clean the solar panels yet: I have nothing to reach them and wash them with.");
+      if (/\b(plow|plough|shovel|clear)\b.*\b(snow|driveway|paths?)\b/.test(s)) return chatNotYet('Clearing the snow', "I can't clear snow yet: I don't know how, and I have nothing to do it with.");
+      if (/\bread (a |some |the |your )?(good )?books?\b/.test(s) && typeof useItemFor === 'function' && typeof ownedItemFor === 'function') {
+        const book = ownedItemFor('read');
+        return { label: 'Reading a book', reply: book ? "A quiet hour with a book. Good idea!" : "I don't have a book yet. I'll ask for one through the Post Office.",
+          run: () => {
+            const b = ownedItemFor('read');
+            if (b) return useItemFor(b, 'read', 'Asked in Chat', 'Asked in Chat');
+            if (!(typeof awaitingFor === 'function' && awaitingFor('read')) && typeof addItemRequest === 'function') addItemRequest('A good book', 'thing', 'I was asked to read, and I have no book.', 'Asked in Chat');
+            return 'no book yet';
+          } };
+      }
+      if (/\bwater\b.*\b(plants?|flowers?|trees?|garden|beds?|seedlings?)\b/.test(s) && typeof waterPlants === 'function' && typeof pcTargets === 'function') {
+        return { label: 'Watering the plants & garden', reply: "I'll check the soil and water whatever is dry.",
+          run: () => {
+            if (typeof worldNow === 'function' && worldNow().season === 'Winter') return chatNo('The ground is frozen. Watering now would only hurt the roots.', 'the ground is frozen');
+            pcSyncAll();
+            const dry = pcTargets().filter(t => t.rec.m < pcWaterThreshold() && !(t.kind === 'tree' && t.rec.g >= 1)).sort((a, b) => a.rec.m - b.rec.m);
+            return dry.length ? waterPlants(dry, 'Asked in Chat', 'Watering the Garden') : chatNo('The soil is still damp everywhere. Nothing needs water today.', 'nothing is dry');
+          } };
+      }
+      const fill = s.match(/\b(?:(?:fill|fuel|gas) up|fill|refuel|fuel|gas)\s+(?:up\s+)?(?:the|your)\s+([a-z -]+?)(?:\s+(?:up|with .*|please|now))*$/);
+      if (fill && typeof refuelWith === 'function' && typeof fuelNeededBy === 'function') {
+        const word = fill[1].trim().replace(/\s*tank$/, '') || 'truck';
+        const find = () => (state.vehicles || []).filter(v => String(v.name).toLowerCase().includes(word)).sort((a, b) => fuelLeft(a) - fuelLeft(b))[0];
+        const v = find();
+        if (v || /\b(truck|car|tractor|pickup|van|boat|plane|helicopter|dozer|bulldozer|excavator|grader|snowmobile|atv|vehicles?|tank)\b/.test(word)) {
+          return { label: `Filling up the ${word}`.slice(0, 60), reply: v ? `I'll see to the ${word}'s tank.` : `I don't have a ${word}.`, now: !v,
+            run: () => {
+              const t = find();
+              if (!t) return `no ${word}`;
+              const fuel = fuelNeededBy(t);
+              if (!fuel || fuel === 'charge') return chatNo(fuel ? `The ${word} runs on a battery: it charges at its dock.` : `The ${word} needs no fuel.`, 'it takes no fuel');
+              if (fuelLeft(t) >= 99) return chatNo(`The ${word}'s tank is full already.`, 'the tank is full');
+              const can = fuelCanFor(fuel);
+              if (can) return refuelWith(can, 'Asked in Chat');
+              requestFuel(fuel, `I was asked to fill up the ${word}, and I have no ${fuel} left.`);
+              return `no ${fuel} left, he asked for some`;
+            } };
+        }
+      }
+      return null;
+    }
 function parseChatActionRequest(message) {
       const raw = String(message || '').trim();
       if (!raw) return null;
@@ -266,6 +398,8 @@ function parseChatActionRequest(message) {
       if (/^(eat|grab|have)\b/.test(s) && /\b(eat something|grab a bite|have (a |some )?(snack|bite|meal|lunch|dinner|breakfast|something to eat))\b/.test(s) && typeof eatSomething === 'function') {
         return { label: 'Getting something to eat', reply: 'Good call — let me grab a bite!', run: () => eatSomething() };
       }
+      const life = chatLifeAsk(s);
+      if (life) return life;
       if (/\b(explore|wander|look around|find something new|discover)\b/.test(s) && typeof keloExploreToDiscover === 'function') {
         return {
           label: 'Exploring the valley',
@@ -299,6 +433,22 @@ function parseChatActionRequest(message) {
           label: 'Tending my shop',
           reply: 'I will check what I can list in my shop right now.',
           run: () => tendShop()
+        };
+      }
+      const printWhat = chatPrintItem(s);
+      if (printWhat && typeof printIdeaFor === 'function' && typeof printSomething === 'function') {
+        const idea = printIdeaFor(printWhat), thing = idea.what.replace(/^A 3D-printed /, '');
+        return {
+          label: `3D printing: ${thing}`.slice(0, 60),
+          reply: `One ${thing.replace(/^"|"(?= )/g, '')}, coming up. I will head over to my 3D printer.`,
+          run: async () => {
+            if (typeof printerName === 'function' && !printerName()) { state.speechBubble = "I don't have a 3D printer yet."; return 'no printer yet'; }
+            // (not set up yet: he sets it up first, then prints what was asked; no filament: he asks for some)
+            if (!printerState().setUp) await printOnMyOwn();
+            if (!printerState().setUp) return 'the printer is not set up yet';
+            if (totalFilament() <= 0) { await printOnMyOwn(); return 'no filament yet, he asked for some'; }
+            return printSomething(idea, 'Asked in Chat');
+          }
         };
       }
       if (/\b(3d ?print|print something|print me)\b/.test(s) && typeof printOnMyOwn === 'function') {
@@ -338,20 +488,15 @@ function parseChatActionRequest(message) {
       }
       if (/\b(audition|casting|studio lot|acting|act in|(be|star) in an? (movie|film))\b/.test(s)) {
         const unlocked = Boolean((typeof laUnlocked === 'function' && laUnlocked()) || (state.unlockedFeatures && state.unlockedFeatures.laExpansion));
-        const inLA = typeof laTripPhase === 'function' && laTripPhase() === 'la';
+        const away = chatLaAway();
+        if (away) return away === 'out' ? chatLaWant('studio:act', 'Auditioning at the LA Studio Lot', 'Heading over to the Studio Lot casting office to audition for a role as soon as I can!') : chatLaLeaving();
         return {
-          label: inLA ? 'Auditioning at the LA Studio Lot' : 'Taking the train to LA to audition',
+          label: 'Taking the train to LA to audition',
           reply: !unlocked
             ? 'The LA train line is not unlocked yet — turn on Los Angeles in the World tab and I can catch the train to audition at the Studio Lot!'
-            : inLA
-              ? 'Heading over to the Studio Lot casting office to audition for a role!'
-              : 'Catching the train to Los Angeles to audition for an acting role at the Studio Lot!',
+            : 'Catching the train to Los Angeles to audition for an acting role at the Studio Lot!',
           run: () => {
             if (!unlocked) return false;
-            if (inLA && typeof LA_ACTIVITIES !== 'undefined') {
-              const act = LA_ACTIVITIES.find(a => a.key === 'studio:act');
-              if (act && typeof laWorld !== 'undefined' && laWorld) return act.run(laWorld);
-            }
             if (typeof window !== 'undefined') window._laWantActivity = 'studio:act';
             if (typeof laTripStart === 'function') return laTripStart('Asked in Chat');
             if (typeof ensureLaLoaded === 'function') return ensureLaLoaded().then(() => (typeof laTripStart === 'function' ? laTripStart('Asked in Chat') : false));
@@ -360,24 +505,20 @@ function parseChatActionRequest(message) {
         };
       }
       const laNamed = /\b(la|los angeles|hollywood|santa monica)\b/.test(s);
-      const inLaNow = typeof laTripPhase === 'function' && laTripPhase() === 'la';
-      const laPier = /\bpier\b/.test(s) && (laNamed || inLaNow);
-      if (laPier && inLaNow) {
+      const laAway = chatLaAway();
+      const laPier = /\bpier\b/.test(s) && (laNamed || laAway === 'out');
+      if (laPier && laAway) {
         // already in LA: the pier (its Ferris wheel) is what his LA day does next
-        return {
-          label: 'Going to the pier',
-          reply: "I'll head to the pier next!",
-          run: async () => {
-            if (typeof window !== 'undefined') window._laWantActivity = 'coast:wheel';
-            const t0 = Date.now();
-            while (Date.now() - t0 < 600000) {
-              if (typeof laLifeNow !== 'undefined' && laLifeNow.did[0] === 'coast:wheel') return true;
-              if (typeof laTripPhase === 'function' && laTripPhase() !== 'la') break;
-              await new Promise(r => setTimeout(r, 3000));
-            }
-            return 'not-there';
-          }
-        };
+        return laAway === 'out' ? chatLaWant('coast:wheel', 'Going to the pier', "I'll head to the pier next!") : chatLaLeaving();
+      }
+      if (laAway && (laNamed || /\boffice (job|shift)\b/.test(s))) {
+        // in LA already: to the place he named, or just the good news; never a second trip once he is home
+        if (laAway === 'leaving') return chatLaLeaving();
+        if (/\boffice (job|shift)\b/.test(s)) return chatLaWant('city:officeTower', 'Working an office shift in LA', "I'll go in for a shift at the office tower next!");
+        const id = typeof laPlaceInText === 'function' && typeof laWorld !== 'undefined' ? laPlaceInText(raw, laWorld) : null;
+        const place = id && laWorld && laWorld.places && laWorld.places[id];
+        if (place && typeof laErrand === 'function') return { label: `Going to ${place.name}`.slice(0, 60), now: true, reply: `On my way to ${place.name}!`, run: () => laErrand(id) };
+        return { label: 'In Los Angeles', now: true, reply: "I'm on my LA trip already!", run: () => true };
       }
       if (/\b(go to la|los angeles|trip to la|office (job|shift)|hollywood)\b/.test(s) || laPier) {
         const unlocked = Boolean((typeof laUnlocked === 'function' && laUnlocked()) || (state.unlockedFeatures && state.unlockedFeatures.laExpansion));
@@ -396,8 +537,12 @@ function parseChatActionRequest(message) {
       if (/\b(self[- ]?cod|code (an? )?(upgrade|something)|upgrade (your|the) world)\b/.test(s) && typeof codeAnUpgrade === 'function') {
         return { label: 'Coding a world upgrade', reply: 'Heading to NetNode to code a new upgrade for my world!', run: () => codeAnUpgrade('Asked in Chat') };
       }
-      if (/\b(go to (bed|sleep)|take a nap|get some rest)\b/.test(s) && typeof goToBed === 'function') {
-        return { label: 'Heading to bed', reply: 'Okay, I could use some rest. Goodnight!', run: () => goToBed() };
+      if (/\b(go to (bed|sleep)|take a nap|get some rest)\b/.test(s) && typeof goToSleep === 'function') {
+        // his bed is at home: in LA (or on the train) he says so, and does not lie down there
+        if (typeof laTripPhase === 'function' && laTripPhase() !== 'home') {
+          return { label: 'Heading to bed', now: true, reply: "My bed is at home, and I'm on my LA trip right now. I'll sleep when I'm back.", run: () => false };
+        }
+        return { label: 'Heading to bed', reply: 'Okay, I could use some rest. Goodnight!', run: () => goToSleep('Asked in Chat') };
       }
       if (/\b(eat something|grab a bite|have (a |some )?(snack|bite|meal|lunch|dinner|breakfast|something to eat))\b/.test(s) && typeof eatSomething === 'function') {
         return { label: 'Getting something to eat', reply: 'Good call — let me grab a bite!', run: () => eatSomething() };
@@ -422,7 +567,9 @@ async function respondToVisitor(visitor, message) {
       // Natural chat action requests (explore, mail, storehouse, orders, shop, print, workshop, farm, LA, rest)
       const chatAct = parseChatActionRequest(message);
       if (chatAct) {
-        sayToVisitor(chatAct.reply, visitor);
+        // (on his LA trip, a job at home waits until he is back, and he says so)
+        const later = !chatAct.now && chatLaAway();
+        sayToVisitor(later ? `I'm on my LA trip right now, so that has to wait until I'm back home. (${chatAct.label})` : chatAct.reply, visitor);
         talkRunTrackedAction(chatAct.label, chatAct.run, visitor, undefined, Boolean(chatAct.now));
         savePersistentBrainState();
         return;
@@ -458,7 +605,7 @@ Return JSON: {"reply": "...", "unknownWords": [words in their message you genuin
       if (unknown.length && kind !== 'request') {
         // (busy: he says so; he waits up to a minute to be free, then looks it up from wherever he is
         // if he still isn't: walkToNetNodeAndLookUp)
-        const busyNow = state.isBusy || state.isBuilding || state.isPracticing;
+        const busyNow = chatHeIsBusy();
         const later = busyNow ? " I'm busy right now, so I'll look it up as soon as I can." : ' Let me go and look it up at NetNode.';
         sayToVisitor(`Hmm, I don't know what "${unknown[0]}" means${unknown.length > 1 ? `, or "${unknown[1]}"` : ''}.${later}`, visitor);
         await explainAfterLookingUp(unknown, visitor, message);

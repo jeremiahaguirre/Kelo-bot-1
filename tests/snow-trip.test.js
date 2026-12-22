@@ -1,6 +1,6 @@
 'use strict';
 
-// Deep snow without snow gear stops him and turns him back (js/seasons.js getStuckInSnow). On a trip that took over the
+// Deep snow without snow gear stops him for a moment, and once turned him back (js/seasons.js getStuckInSnow). On a trip that took over the
 // trip's own walk: a Workshop visit from the north yard went to (127, -70) on the "turn back" target before tripBoard
 // put him on the scooter (2026-12-21). On a trip he now wades on where he was going; off a trip he still stops.
 const { describe, it } = require('node:test');
@@ -107,9 +107,9 @@ describe('a job that begins while he stands in the snow', () => {
     const r = await after(play(`state.isBusy = true; state.targetPos = { x: 50, z: -20 }; state.moodTitle = 'Going to the bench';`));
     assert.deepEqual(r, { t: { x: 50, z: -20 }, title: 'Going to the bench' });
   });
-  it('with nothing begun he turns back', async () => {
+  it('with nothing begun he goes on where he was going', async () => {
     const r = await after(play(''));
-    assert.ok(r.t.x > 84.3 && r.title === 'Wading through snow again', JSON.stringify(r));
+    assert.deepEqual(r, { t: { x: 19.5, z: 5.1 }, title: 'Out for a walk' });
   });
 });
 

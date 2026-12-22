@@ -714,6 +714,9 @@ function northGlbColliders(sc) {
     }
 // The lift's floor: checker plate (js/floors.js), laid on the car, which rides
 function northLiftPlate() { return floorMaterial('treadplate', { still: false, extra: { metalness: 0.2 } }); }
+// The lift's car is hung this much lower than it was drawn: its 5 cm plate flush with the floor it stands at (2 mm proud), as a
+// freight lift's is; he and the forklift ride at the floor's height, and his feet were in the plate (BUG-208)
+const WN_LIFT_SINK = 0.076;
 function northApplyGlb(g, sc) {
       if (!g || !sc || g.userData.glb || !g.userData.struct) return;
       const U = g.userData, model = new THREE.Group(), car = sc.getObjectByName('lift_car');
@@ -738,7 +741,7 @@ function northApplyGlb(g, sc) {
         car.traverse(o => {
           if (!o.isMesh) return;
           const geo = o.geometry.clone();
-          geo.applyMatrix4(new THREE.Matrix4().makeScale(1.6, 1.6, 1.6).multiply(inv).multiply(o.matrixWorld));
+          geo.applyMatrix4(new THREE.Matrix4().makeTranslation(0, -WN_LIFT_SINK, 0).scale(new THREE.Vector3(1.6, 1.6, 1.6)).multiply(inv).multiply(o.matrixWorld));
           const c = new THREE.Mesh(geo, o.material);
           c.castShadow = true; c.name = o.parent && o.parent.name || 'lift_car'; if (c.name === 'lift_car_platform') c.material = northLiftPlate();
           cab.add(c);
@@ -826,12 +829,12 @@ function buildNorthBuilding3D() {
       mmBox(struct, L.cw - 0.1, 1.6 * 1.6, 1.4, 'dark', lx0 + L.cw / 2, B.floors[B.floors.length - 1] + 0.6, L.z).name = 'lift_counterweight';
       const cab = mmGroup(g, car.cx, 0.12, L.z);
       cab.name = 'lift_car';
-      const plate = mmBox(cab, car.w, 0.08, car.d, 'dark', 0, 0, 0); plate.name = 'lift_car_platform'; plate.material = northLiftPlate();
+      const plate = mmBox(cab, car.w, 0.08, car.d, 'dark', 0, -WN_LIFT_SINK, 0); plate.name = 'lift_car_platform'; plate.material = northLiftPlate();
       // (its top is what he stands on while it rides: a walk surface that follows the car, once js/chunks.js has them)
-      if (typeof addWalkSurface === 'function') addWalkSurface(cab, car.w, car.d, 0.08);
-      [-1, 1].forEach(sz => mmBox(cab, car.w, 0.012, 0.12, mmMat('hazard'), 0, 0.085, sz * (car.d / 2 - 0.25)));
-      [-1, 1].forEach(sx => [-1, 1].forEach(sz => mmBox(cab, 0.14, car.h, 0.14, 'yellow', sx * (car.w / 2 - 0.07), 0.08, sz * (car.d / 2 - 0.07))));
-      mmBox(cab, car.w, 0.16, car.d, 'steel', 0, 0.08 + car.h, 0).name = 'lift_car_roof';
+      if (typeof addWalkSurface === 'function') addWalkSurface(cab, car.w, car.d, 0.08 - WN_LIFT_SINK);
+      [-1, 1].forEach(sz => mmBox(cab, car.w, 0.012, 0.12, mmMat('hazard'), 0, 0.085 - WN_LIFT_SINK, sz * (car.d / 2 - 0.25)));
+      [-1, 1].forEach(sx => [-1, 1].forEach(sz => mmBox(cab, 0.14, car.h, 0.14, 'yellow', sx * (car.w / 2 - 0.07), 0.08 - WN_LIFT_SINK, sz * (car.d / 2 - 0.07))));
+      mmBox(cab, car.w, 0.16, car.d, 'steel', 0, 0.08 - WN_LIFT_SINK + car.h, 0).name = 'lift_car_roof';
       mmBox(struct, 0.3, 0.6, L.d + 0.3, navy, lx1 + 0.15, B.floors[0] + 5.0, L.z);
       mmLabel(g, `FREIGHT LIFT  ${(car.d / 1.6).toFixed(1)} x ${(car.w / 1.6).toFixed(2)} m  •  ${L.kg.toLocaleString('en-US')} kg`, 3.4, 0.32, lx1 + 0.32, B.floors[0] + 5.0 + 0.15, L.z, { bg: '#facc15', fg: '#111827', ry: Math.PI / 2 });
       g.userData.liftCab = cab;

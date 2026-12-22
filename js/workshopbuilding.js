@@ -1384,13 +1384,15 @@ function wsClearSceneryInside() {
       scene.children.slice().forEach(o => {
         if (o === wsGroup || o.isLight || o.isCamera || !o.position || o.userData.isWorkshop) return;
         if (o === terrainSwapGroup || o === keloGroup) return;
+        // (his own things that stand here when a save is read: the trolley at the front door, the tote, goods and tools on wheels)
+        if (typeof chunkDynamic !== 'undefined' && chunkDynamic.has(o)) return;
         const p = o.position;
         if (!inside(p.x, p.z) || Math.abs(p.y - getAnalyticalGroundHeight(p.x, p.z)) > 1.5) return;
         const box = new THREE.Box3().setFromObject(o);
         if (box.isEmpty() || box.max.x - box.min.x > 6 || box.max.z - box.min.z > 6) return;
         scene.remove(o);
       });
-      worldObstacles = worldObstacles.filter(o => o.workshop || !inside(o.x, o.z) || o.r > 6);
+      worldObstacles = worldObstacles.filter(o => o.workshop || o.trolley || o.heavy || o.pushTool || !inside(o.x, o.z) || o.r > 6);
     }
 
 // A weld bay (screens, a steel welding table) and his work bench on floor 1; the assembly bay is
@@ -1792,13 +1794,13 @@ function buildWorkshopHangar3D() {
       for (let i = -5; i <= 5; i++) line(b1.x + i * 1.6, b1.z - b1.d / 2 + 0.35, 0.05, i % 5 ? 0.4 : 0.7);
       flat('KEEP CLEAR  •  CRANE OVERHEAD', 3.4, -2.0, hz - 0.5, '#b91c1c');
       // A parts cart and two trestles in build bay 1, a pair of sawhorses in build bay 2
-      const cart = mmGroup(g, b1.x + b1.w / 2 - 1.0, 0.1, b1.z - b1.d / 2 + 1.2);
+      const [cartAt, tr1, tr2, saw1, saw2] = wsHangarThings();
+      const cart = mmGroup(g, cartAt.x, 0.1, cartAt.z);
       mmBox(cart, 0.9, 0.05, 0.6, 'red', 0, 0.35, 0);
       mmBox(cart, 0.9, 0.05, 0.6, 'red', 0, 0.9, 0);
       [-0.42, 0.42].forEach(x => mmBox(cart, 0.04, 0.95, 0.04, 'red', x, 0, 0.27));
-      [-3, 3].forEach(x => { mmBox(g, 1.2, 0.08, 0.3, 'wood', b1.x + x, 0.95, b1.z - 1.5); [-0.5, 0.5].forEach(dx => mmBox(g, 0.06, 0.95, 0.4, 'wood', b1.x + x + dx, 0.1, b1.z - 1.5)); });
-      const b2 = WORKSHOP_HANGAR_BAYS.find(b => b.key === 'build2');
-      [-1.6, 1.6].forEach(x => { mmBox(g, 0.12, 0.06, 1.0, 'wood', b2.x + x, 0.8, b2.z - 0.2); [-0.4, 0.4].forEach(dz => mmBox(g, 0.3, 0.75, 0.05, 'wood', b2.x + x, 0.1, b2.z - 0.2 + dz)); });
+      [tr1, tr2].forEach(t => { mmBox(g, 1.2, 0.08, 0.3, 'wood', t.x, 0.95, t.z); [-0.5, 0.5].forEach(dx => mmBox(g, 0.06, 0.95, 0.4, 'wood', t.x + dx, 0.1, t.z)); });
+      [saw1, saw2].forEach(t => { mmBox(g, 0.12, 0.06, 1.0, 'wood', t.x, 0.8, t.z); [-0.4, 0.4].forEach(dz => mmBox(g, 0.3, 0.75, 0.05, 'wood', t.x, 0.1, t.z + dz)); });
       if (typeof dressBuilding === 'function') dressBuilding(g, [[roofMat, 'metalroof', 1.2], [plinth, 'stone', 2]]);
       // Its many small fixed parts (trusses, markings, trims, carts) join per material now, the way the
       // Workshop's do (mergeStaticMeshes below leaves the shared-geometry parts alone)
@@ -1826,6 +1828,13 @@ function buildWorkshopHangar3D() {
       }
     }
 
+// What stands loose in its build bays (hangar-local middle, w along x, d along z): bay 1's parts cart and two trestles, bay
+// 2's pair of sawhorses. Solid for him indoors and for the forklift (js/forklift.js flHangarThings, BUG-215)
+function wsHangarThings() {
+      const b1 = WORKSHOP_HANGAR_BAYS.find(b => b.key === 'build1'), b2 = WORKSHOP_HANGAR_BAYS.find(b => b.key === 'build2');
+      return [{ x: b1.x + b1.w / 2 - 1.0, z: b1.z - b1.d / 2 + 1.2, w: 0.9, d: 0.6, what: 'the parts cart' },
+        ...[-3, 3].map(x => ({ x: b1.x + x, z: b1.z - 1.5, w: 1.2, d: 0.4, what: 'a trestle' })), ...[-1.6, 1.6].map(x => ({ x: b2.x + x, z: b2.z - 0.2, w: 0.3, d: 1.0, what: 'a sawhorse' }))];
+    }
 // The hangar's bays as world rectangles: { key, kind, label, x, y, z (centre on the floor), w, d, rotY }
 function workshopHangarBays(kind) {
       const H = WORKSHOP_HANGAR;
@@ -2634,6 +2643,7 @@ async function runWorkshopVisit(plan) {
           state.targetPos = { x: outside.x, z: outside.z };
           await waitForArrival(Math.min(150000, 15000 + left * 1500));
         }
+        if (Math.hypot(state.botPos.x - outside.x, state.botPos.z - outside.z) <= 3.5 && typeof snowGearOffFirst === 'function') await snowGearOffFirst();
         if (Math.hypot(state.botPos.x - outside.x, state.botPos.z - outside.z) > 3.5) return false;
       }
       const roofs = typeof cutawayRoofMeshes !== 'undefined' ? cutawayRoofMeshes.filter(r => r.parent === wsGroup && !wsDeckMeshes.includes(r) && !wsDeck3Meshes.includes(r)) : [];

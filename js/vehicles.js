@@ -227,9 +227,15 @@ function registerVehicle(name) {
       return v;
     }
 
+// What wheels stand on at (x, z): a road's drawn top where one is laid (js/roads.js; they were 3 to 6 cm down in the asphalt), else
+// the ground. (Not a kerb's top: this is asked under an axle's middle, not under its wheels.)
+function wheelFloorAt(x, z) {
+      const y = getIslandGroundHeight(x, z), r = typeof roadSurfaceTopAt === 'function' ? roadSurfaceTopAt(x, z) : null;
+      return r !== null && r > y - 0.05 && r < y + 0.12 ? r : y;
+    }
 function vehicleGroundY(v) {
       const type = vehicleTypeFor(v.name);
-      const ground = getIslandGroundHeight(v.x, v.z);
+      const ground = wheelFloorAt(v.x, v.z);
       return type && type.mode === 'water' ? Math.max(ground, WATER_LEVEL) - 0.05 : ground;
     }
 
@@ -518,7 +524,7 @@ function vehRideGroundY(m, centreY, t) {
       const rs = typeof vehicleRideStates !== 'undefined' ? vehicleRideStates.get(m) : null;
       const L = rs && rs.halfBase > 0 ? rs.halfBase : 0;
       const a = state.botRotY - Math.PI / 2, fx = Math.cos(a), fz = -Math.sin(a), p = state.botPos;
-      const want = L > 0 ? (getIslandGroundHeight(p.x + fx * L, p.z + fz * L) + getIslandGroundHeight(p.x - fx * L, p.z - fz * L)) / 2 : centreY;
+      const want = L > 0 ? (wheelFloorAt(p.x + fx * L, p.z + fz * L) + wheelFloorAt(p.x - fx * L, p.z - fz * L)) / 2 : centreY;
       const dt = u.rideYT === undefined ? 0 : Math.max(0, Math.min(0.25, t - u.rideYT));
       u.rideYT = t;
       // (a new ride, or moved a long way since the last frame: starts on the ground where it is)
@@ -541,7 +547,7 @@ function updateVehicles(t) {
       const air = type.mode === 'air' ? airAltitude(m, v, t) : 0;
       // (while he climbs in, the vehicle stays where it stands and he moves to it: vehClimbFrame)
       const at = vehClimb && vehClimb.dir === 'in' && vehClimb.id === v.id ? vehClimb.to : state.botPos;
-      let y = getIslandGroundHeight(at.x, at.z);
+      let y = wheelFloorAt(at.x, at.z);
       if (type.mode === 'land' || type.mode === 'snow') y = vehRideGroundY(m, y, t);
       if (type.mode === 'water') y = Math.max(y, WATER_LEVEL) + Math.sin(t * 2.2) * 0.04;
       if (type.mode === 'air') y = Math.max(y, WATER_LEVEL) + air;
@@ -806,7 +812,7 @@ function vehicleRideFrame(now) {
           if (moving || turned || settling || !rs.pitchSet || Math.abs(rs.pitchGoal - rs.pitch) > 1e-3) {
             if (moving || turned || settling || !rs.pitchSet) {
               const L = rs.halfBase, x = m.position.x, z = m.position.z;
-              const slope = Math.atan2(getIslandGroundHeight(x + fx * L, z + fz * L) - getIslandGroundHeight(x - fx * L, z - fz * L), 2 * L);
+              const slope = Math.atan2(wheelFloorAt(x + fx * L, z + fz * L) - wheelFloorAt(x - fx * L, z - fz * L), 2 * L);
               rs.pitchGoal = Math.max(-0.35, Math.min(0.35, slope - (m.userData.rigid ? 0 : Math.max(-0.04, Math.min(0.04, rs.acc * 0.01)))));   // (rigid: a forklift has no springs; nodding as it braked, it put its fork tips 4 cm into the pallet)
             }
             rs.pitch = rs.pitchSet ? dampTo(rs.pitch, rs.pitchGoal, 6, dt) : rs.pitchGoal;
@@ -1184,6 +1190,8 @@ async function keloWalkUpTo(v, timeoutMs = 60000, tries = 3) {
         state.targetPos = boardingSpot(v);
         await waitForArrival(timeoutMs);
       }
+      // (his snowshoes first, js/snowgear.js: then back to its door)
+      if (keloAtVehicle(v) && typeof snowGearAboard === 'function' && await snowGearAboard(v) && !keloAtVehicle(v)) return keloWalkUpTo(v, timeoutMs, tries);
       return keloAtVehicle(v);
     }
 // Put him at p: one small step when he is right there, otherwise he walks it (a blocked walk tried again a

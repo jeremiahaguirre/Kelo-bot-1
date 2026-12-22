@@ -725,13 +725,23 @@ function keloHoldInHands(mode) {
         // Something small or wide sits between his palms; something tall is held a third of the way up
         const size = keloCarrySize(obj), h = size.y;
         obj.rotation.set(0, 0, 0);
+        const hang = obj.userData.hangAt;
+        if (hang) { // a bag by its grab loop, in his right hand, its wide side along his way; it swings a little as he walks
+          const u = obj.userData, S = obj.scale.x, sway = u.sway = dampTo(u.sway || 0, state.isWalking ? 1 : 0, 3, keloAnim.dt || 0), t = clock.elapsedTime;
+          obj.rotation.set(sway * 0.07 * Math.sin(t * 9.5 - 0.9), Math.PI / 2, sway * 0.03 * Math.sin(t * 4.75), 'YXZ');
+          obj.position.copy(_keloHandR).sub(_keloGrip.set(hang[0] * S, hang[1] * S, hang[2] * S).applyEuler(obj.rotation));
+          return;
+        }
         if (typeof softInOneHand === 'function' && softInOneHand(obj)) { // gloves, a cap, a rag: over his right hand, hanging from it (js/softness.js)
           obj.position.copy(_keloHandR).sub(keloCarryCentre(obj)); obj.position.y -= size.y * 0.2;
           return;
         }
         // (in one fist or between both palms: it doesn't go from the one to the other as his hands sway a little)
         const across = Math.max(size.x, size.z), u = obj.userData;
-        u.inFist = across < handGap * (u.inFist === undefined ? 0.7 : u.inFist ? 0.85 : 0.5);
+        // (nothing wider than a hand span and a half in one fist: a guitar stood 23 cm off his other hand. And not decided anew while
+        // his arms come up with it: apart from the clip for a moment, he had a watering can in one fist for a few steps, BUG-173)
+        const rising = typeof keloHand !== 'undefined' && (keloHand.up || keloHand.after);
+        if (u.inFist === undefined || !rising) u.inFist = across < Math.min(handGap * (u.inFist === undefined ? 0.7 : u.inFist ? 0.85 : 0.5), u.inFist ? 0.5 : 0.45);
         if (u.inFist) {
           // too small to span his hands: it sits in his right fist, its side against his palm and its middle
           // level with the palm's (his fingers close round it), not hanging half below his hand

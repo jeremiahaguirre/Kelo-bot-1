@@ -56,7 +56,7 @@ function drvSize(v, m) {
         const real = beam ? beam[1] : DRV_WIDTH_M[v.kind];
         // (as wide as it is drawn, its mirrors and its blade too: planned at the maker's body width the grader was 1.5 u too narrow,
         // the mixer 1.2 u, and their sides went through what they passed, BUG-233)
-        const E = !beam && typeof vsExtent === 'function' ? vsExtent(v.id, m) : null;
+        const E = v.kind !== 'boat' && typeof vsExtent === 'function' ? vsExtent(v.id, m) : null;
         const len = Math.max(1.2, Math.min(18, s.x || 3)), wid = E ? Math.min(7.4, E.half * 2) : real ? real * 1.6 : Math.max(1, Math.min(7, (s.z || 2) * 0.85));
         d = drvDims[v.id] = { v, kind: v.kind, len, wid, half: wid / 2, tracked: DRV_TRACKED.has(v.kind), turnR: Math.max(2.2, len * 0.62), cx: (box.min.x + box.max.x) / 2 - m.position.x };
         // An articulated rig (its vehicle type has `articulated`, e.g. the low-loader, js/lowloader.js): planned

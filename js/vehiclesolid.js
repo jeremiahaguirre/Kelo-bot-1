@@ -64,6 +64,7 @@ function vsJoin(slots) {
       return out;
     }
 function vsMeasure(m) {
+      if (!m.isObject3D) return [];
       const u = m.userData || {}, nodes = new Map([[m, new Map()]]);
       VS_PARTS.forEach(k => { const o = u[k]; if (o && o.isObject3D) nodes.set(o, new Map()); });
       const skip = new Set([...VS_NOT].map(k => u[k]).filter(o => o && o.isObject3D)), ups = new Map(), inv = new THREE.Matrix4(), rel = new THREE.Matrix4();
@@ -75,12 +76,12 @@ function vsMeasure(m) {
           const mt = Array.isArray(o.material) ? o.material[0] : o.material;
           if (!(mt && (mt.blending === THREE.AdditiveBlending || (mt.transparent && mt.opacity < 0.2)))) vsAddMesh(o, vsRel(o, part, rel), nodes.get(part), ups.get(part));
         }
-        for (const c of o.children) go(c, part);
+        for (const c of o.children || []) go(c, part);
       };
       go(m, m);
       return [...nodes].map(([node, slots]) => ({ node, boxes: vsJoin(slots) })).filter(p => p.boxes.length);
     }
-function vsMeshCount(m) { let n = 0; m.traverse(o => { if (o.isMesh && o.visible) n++; }); return n; }
+function vsMeshCount(m) { let n = 0; if (typeof m.traverse === 'function') m.traverse(o => { if (o.isMesh && o.visible) n++; }); return n; }
 // Its boxes in its own frame, as its parts stand now: [{ x, z, ux, uz, hl, hw, y0, y1, part }] (part: the node it belongs to)
 function vsBoxes(id, m) {
       let S = vsShapes[id];
@@ -92,7 +93,7 @@ function vsBoxes(id, m) {
       for (const p of S.parts) if (p.node !== m) { const o = p.node; key += `${o.rotation.x.toFixed(3)},${o.rotation.y.toFixed(3)},${o.rotation.z.toFixed(3)},${o.position.x.toFixed(2)},${o.position.y.toFixed(2)},${o.position.z.toFixed(2)};`; }
       if (S.out && S.key === key) return S;
       S.key = key; S.out = []; S.r = 0;
-      const sc = m.scale.x || 1;
+      const sc = (m.scale && m.scale.x) || 1;
       for (const p of S.parts) {
         const e = vsRel(p.node, m, vsM).elements, L = Math.hypot(e[0], e[2]);
         // (the way it faces, on the ground; a part standing on end keeps the vehicle's)

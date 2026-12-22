@@ -370,10 +370,10 @@ function tripFace(p) {
 // what his arms reach upright, and aims his arms at it.
 function reachPose(h, out) {
       // (a low shelf: squat down, at most about half his leg length)
-      // (something on the floor, 0.6 down to 0.2 above his feet: a deeper squat, and he folds further over it until his
+      // (something on the floor, 0.8 down to 0.3 above his feet: a deeper squat, and he folds further over it until his
       // arms reach. His hands stopped 29-44 cm over a drain pan, BUG-108)
-      const low = KELO_SHOULDER.y * 0.5, deep = Math.max(0, Math.min(1, (0.6 - h) / 0.4));
-      const crouch = h < low ? Math.min((0.45 + 0.11 * deep) * (KELO_THIGH + KELO_SHIN), low - h) : 0;
+      const low = KELO_SHOULDER.y * 0.5, deep = Math.max(0, Math.min(1, (0.8 - h) / 0.5));
+      const crouch = h < low ? Math.min((0.45 + 0.11 * deep) * (KELO_THIGH + KELO_SHIN), low - h + 0.2 * deep) : 0;
       indoorTrip.crouchTarget = crouch;
       const reach = KELO_UPPER_ARM + KELO_FOREARM + KELO_PALM;
       const down = KELO_SHOULDER.y - crouch - (h + 0.12);

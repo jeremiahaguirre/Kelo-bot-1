@@ -285,6 +285,11 @@ async function garageTake(model, from, ctx = null) {
       const place = model.parent ? model.parent : from.isObject3D ? from.parent : null;
       if (place) { place.updateWorldMatrix(true, false); part.scale.multiply(place.getWorldScale(new THREE.Vector3())); }
       part.visible = true; part.position.set(0, 0, 0); part.rotation.set(0, 0, 0);
+      // (carried by its base, js/animations.js keloHoldInHands: a wheel, whose origin is its hub, sank 0.33 into the floor as
+      // he lifted it)
+      part.updateMatrixWorld(true);
+      const pb = new THREE.Box3().setFromObject(part);
+      if (Number.isFinite(pb.min.y)) { const pc = pb.getCenter(new THREE.Vector3()); part.position.set(-pc.x, -pb.min.y, -pc.z); }
       c.add(part);
       c.userData = { ...part.userData, garagePart: true };
       c.traverse(o => { o.visible = true; });

@@ -1,7 +1,0 @@
-const {chromium}=require('playwright'),{serve}=require('./perf-lib.cjs');(async()=>{const s=await serve(process.argv[2]),b=await chromium.launch();
-await Promise.all([[104,-79],[60,9]].map(async home=>{const p=await b.newPage();
-await p.addInitScript(()=>document.addEventListener('DOMContentLoaded',()=>{decideNextAction=async()=>{};tryActivity=async()=>false;agendaTick=goalsTick=runAutonomousLifeTick=runFamiliarRoutineTick=agendaLifeTick=()=>false;noticeNewPlaces=async()=>false;doWhenFree=()=>false;const pr=WebGL2RenderingContext.prototype;for(const m of['drawArrays','drawElements','drawArraysInstanced','drawElementsInstanced'])pr[m]=()=>{};}));
-await p.goto(`http://127.0.0.1:${s.address().port}/`,{waitUntil:'load'});await p.waitForTimeout(9000);
-await p.evaluate(home=>{const cal=ensureCalendar();cal.epoch-=((190-worldNow().dayOfYear+365)%365)*WORLD_DAY_MS;state.belongings.push({name:'A pickup truck',category:'vehicle'});const v=registerVehicle('A pickup truck');v.fuel=90;Object.assign(v,{x:102,z:-104.3,rotY:Math.PI/2});renderVehicles3D();window.__v=v;const q=boardingSpot(v);state.botPos={...q};state.targetPos={...q};window.__r='-';driveVehicle(v,{x:home[0],z:home[1]},'home').then(r=>window.__r=r)},home);
-for(let i=0;i<45;i++){await p.waitForTimeout(1000);const r=await p.evaluate(()=>[+state.botPos.x.toFixed(1),+state.botPos.z.toFixed(1),+(state.botRotY%6.283).toFixed(2),state.isWalking,window.__r]);if(i<12||r[4]!=='-')console.log(home.join(),i,JSON.stringify(r));if(r[4]!=='-')break;}
-}));await b.close();s.close();process.exit()})()

@@ -1489,6 +1489,23 @@ async function driveVehicle(v, target, label, opts = {}) {
       vehDriveRunning = v && v.id || true;
       try { return await driveVehicleRun(v, target, label, opts); } finally { vehDriveRunning = null; }
     }
+// Driven past a point on the way, not stopped on it: on to the next once it is near enough for its turning circle (the
+// last one closer), or past it. Waited for to the metre, the mixer circled the point: every curve planned to it ends
+// further along, so it turned round again, 38 to 68 u each time, for 90 s a point (BUG-183, live at (132, -22)).
+const DRIVE_PAST_STALL_MS = 30000;
+async function drivePassing(v, wp, last = false) {
+      const mesh = vehicleMeshes[v.id], me = typeof drvSize === 'function' && mesh ? drvSize(v, mesh) : null, wide = Math.max(8, ((me && me.turnR) || 0) + 1);
+      state.targetPos = { x: wp.x, z: wp.z };
+      let best = Infinity, bestAt = driveGameMs();
+      while (state.riding === v.id && vehFramesRunning()) {
+        const d = Math.hypot(wp.x - state.botPos.x, wp.z - state.botPos.z), now = driveGameMs();
+        if (d < (last ? Math.max(2, arrivalNear(state.targetPos)) : wide) || (best < wide && d > best + 3)) return true;
+        if (d < best - 0.4) { best = d; bestAt = now; }
+        if (now - bestAt > DRIVE_PAST_STALL_MS) return false;
+        await new Promise(r => setTimeout(r, 50));
+      }
+      return false;
+    }
 async function driveVehicleRun(v, target, label, opts = {}) {
       const driveStartedAt = Date.now();
       const type = vehicleTypeFor(v.name);
@@ -1550,7 +1567,8 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       const lead = opts && opts.lineUp && Number.isFinite(opts.rotY) && type.mode === 'land' && !type.articulated
         ? { x: target.x - Math.cos(opts.rotY) * opts.lineUp, z: target.z + Math.sin(opts.rotY) * opts.lineUp } : null;
       const onBridge = p => typeof railBridgeRawSurfaceAt === 'function' && typeof laExpansionOn === 'function' && laExpansionOn() && railBridgeRawSurfaceAt(p.x, p.z) !== null;
-      for (const wp of (typeof plantLoopWaypoints === 'function' && !(opts && opts.rig && opts.rig.load) && !onBridge(target) && !onBridge(state.botPos) ? plantLoopWaypoints(v, type, state.botPos, lead || target) : [])) { state.targetPos = { x: wp.x, z: wp.z }; if ((await waitForArrival(90000)) === false && state.riding !== v.id) break; }
+      const loopWay = typeof plantLoopWaypoints === 'function' && !(opts && opts.rig && opts.rig.load) && !onBridge(target) && !onBridge(state.botPos) ? plantLoopWaypoints(v, type, state.botPos, lead || target) : [];
+      for (let i = 0; i < loopWay.length && state.riding === v.id; i++) await drivePassing(v, loopWay[i], i === loopWay.length - 1);
       // (opts.rig, js/rigplan.js: a planned stop on one of its poses, a tow truck to what it lifts or to the shop with it on)
       const rigged = opts && opts.rig && type.mode === 'land' && typeof rigDrive === 'function' ? await rigDrive(v, target, opts.rig) : null;
       // An articulated rig with a pose to reach drives a forward-only path at its turning circle (js/lowloader.js

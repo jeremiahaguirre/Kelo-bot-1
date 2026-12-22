@@ -674,6 +674,7 @@ function buildWildlife3D() {
       wildlifeGroup.name = 'Wildlife';
       scene.add(wildlifeGroup);
       const env = wildUpdateEnv(1e9);
+      wildEnvAt = -1e9;   // (or it was never worked out again: day, night and rain stayed as they were at the build)
       // Songbirds that are here this time of year, in flocks of the season's size (fewer on the Low setting)
       const species = wildBirdsInSeason(env.dayOfYear).sort(() => Math.random() - 0.5);
       const flocks = env.low ? 1 : 2, size = wildFlockSize(env.dayOfYear);

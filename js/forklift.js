@@ -41,6 +41,10 @@ const FL_PALLET = { l: 1.28, w: 1.0667, board: 0.0235, block: 0.1333, under: 0.1
 const FL_PALLET_DECK = 0.1525;            // the pallet's deck top above its foot
 const FL_CARRY_H = 0.2;                   // the carriage's height loaded (forks 24 cm up), driving empty 0.1 (15 cm)
 const FL_EMPTY_H = 0.1;
+// The mast's two stages: the carriage's height at which it is at the inner stage's top (its plate's top 0.58 over it, the
+// rails' 2.35), and the most it goes up with the inner stage raised (the forks' top then 4.1 units, 2.6 m, over the floor)
+const FL_STAGE = 1.77, FL_MAST_MAX = 2.65;
+function flStageAt(h) { return Math.max(0, h - FL_STAGE); }
 const FL_LIFT_SPEED = 0.45;               // the forks' pace, units a second (est. 0.28 m/s laden)
 const PALLET_GOODS = ['glass batch', 'maple lumber', 'aluminium sheet stock', 'a truck engine', 'machine parts'];
 
@@ -102,16 +106,21 @@ function forkliftModel() {
       // the carriage with its backrest grille and forks rides up it
       const mast = group();
       mast.position.set(FL_TINE.mastX, FL_TINE.foot, 0);
-      [-0.38, 0.38].forEach(z => {
-        mast.add(at(mesh(new THREE.BoxGeometry(0.08, 2.4, 0.1), 0x6b7280, { metalness: 0.6 }), 0, 1.2, z));
-        mmBox(mast, 0.06, 2.3, 0.04, 'castIron', 0.02, 0.05, z - Math.sign(z) * 0.07);
-        mmBox(mast, 0.01, 2.0, 0.03, 'steel', 0.03, 0.3, z * 0.55);
+      // (two stages: the outer channels stay; the inner stage stands in them until the carriage is at its top, then
+      // rises with it, flStageAt. The outer cross members are behind the inner rails)
+      const inner = group();
+      [-1, 1].forEach(s => {
+        mmBox(mast, 0.08, 2.4, 0.1, 'castIron', 0, 0, s * 0.38);
+        mmCyl(mast, 0.035, 1.5, 'castIron', -0.075, 0.8, s * 0.27);
+        mmBox(inner, 0.06, 2.3, 0.04, 'castIron', 0.02, 0.05, s * 0.31);
+        mmBox(inner, 0.015, 1.4, 0.03, 'steel', -0.02, 0.4, s * 0.12);
+        mmCyl(inner, 0.022, 1.75, 'chrome', -0.075, 1.425, s * 0.27);
       });
-      mast.children.forEach(c => { if (c.material && !c.material.userData.shared) c.material = mmMat('castIron'); });
-      [0.05, 1.2, 2.38].forEach(y => mmBox(mast, 0.06, 0.06, 0.86, 'castIron', 0, y, 0));
-      mmCyl(mast, 0.05, 1.6, 'chrome', -0.06, 0.9, 0);
-      mmCyl(mast, 0.07, 0.9, 'castIron', -0.06, 0.45, 0);
-      mmCable(mast, [[-0.03, 1.8, 0.12], [0.0, 1.0, 0.18], [0.02, 0.4, 0.15]], 0.012, 'rubber');
+      [0.02, 1.17, 2.35].forEach(y => mmBox(mast, 0.05, 0.06, 0.86, 'castIron', -0.045, y, 0));
+      [0.12, 2.26].forEach(y => mmBox(inner, 0.05, 0.06, 0.6, 'castIron', 0, y, 0));
+      mmCyl(inner, 0.05, 1.5, 'castIron', -0.03, 0.93, 0);
+      mmCyl(inner, 0.03, 0.4, 'chrome', -0.03, 1.85, 0);
+      mast.add(inner);
       const carriage = group();
       mmBox(carriage, 0.06, 0.55, 0.9, 'anthracite', 0.07, 0.03, 0);
       for (let i = 0; i < 6; i++) mmBox(carriage, 0.03, 0.5, 0.03, 'black', 0.08, 0.58, -0.36 + i * 0.144);
@@ -137,9 +146,11 @@ function forkliftModel() {
       b.traverse(o => { if (o.isMesh) o.castShadow = true; });
       b.scale.setScalar(FORKLIFT_SCALE);
       // (matched to forklift.glb at rest, whatever they are doing when it has loaded: js/vehicleglb.js vglbPlan)
-      [mast, carriage].forEach(o => { o.userData.restPos = o.position.clone(); });
+      // (the inner stage goes by where the carriage is drawn, on every walk of the scene: js/vehicles.js eases the carriage)
+      inner.updateMatrix = function () { this.position.y = flStageAt(carriage.position.y); THREE.Object3D.prototype.updateMatrix.call(this); };
+      [mast, carriage, inner].forEach(o => { o.userData.restPos = o.position.clone(); });
       const F = FORKLIFT_SCALE;
-      const fl = miniature(b, { seat: { x: -0.3 * F, y: (1.0 * 1.6 / 1.5) * F - (typeof KELO_SIT_OFFSET === 'number' ? KELO_SIT_OFFSET : 0.3), z: 0 }, mast, carriage, load, beacon, rigid: true, forkL: carriage.userData.tines[0], forkR: carriage.userData.tines[1] });
+      const fl = miniature(b, { seat: { x: -0.3 * F, y: (1.0 * 1.6 / 1.5) * F - (typeof KELO_SIT_OFFSET === 'number' ? KELO_SIT_OFFSET : 0.3), z: 0 }, mast, mastInner: inner, carriage, load, beacon, rigid: true, forkL: carriage.userData.tines[0], forkR: carriage.userData.tines[1] });
       if (typeof machineMergeStatic === 'function') machineMergeStatic(fl);
       return fl;
     }
@@ -392,7 +403,7 @@ async function forkliftAnim(ms, fn) {
 function forkliftMast(v, h, tilt) {
       const m = vehicleMeshes[v.id];
       if (!m || !m.userData.carriage) return;
-      m.userData.carriage.position.y = h;
+      m.userData.carriage.position.y = Math.min(h, FL_MAST_MAX);
       m.userData.mast.rotation.z = tilt;
     }
 

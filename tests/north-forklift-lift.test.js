@@ -109,25 +109,26 @@ describe('north building: the forklift up the freight lift', () => {
 // backed off, and back into the car empty (js/forklift.js forkliftLeg on northFloorOn/northFloorObstacles, as
 // forkliftNorthUpperPlan plans it). The east row starts 1.7 units off the span's south end so the truck can turn
 // in front of the first machine (js/workshopnorth.js NORTH_ROWS inset).
-describe('north building: the forklift reaches every floor-4 P/D', () => {
+describe('north building: the forklift reaches every upper-floor P/D (floor 4, and the AltMill\'s on floor 2)', () => {
   const { ctx, run } = loadBundle();
   ctx.setTimeout = setTimeout;
   it('each P/D is planned there and back from the lift car', async () => {
     await run(`(async () => {
       const S = WORKSHOP_SITE, B = NORTH_BUILDING, L = B.lift, car = northLiftCar(), out = [];
       const inCar = loaded => flSnap({ x: B.x + car.x0 + FL_MARGIN + (loaded ? FL_SIZE.load + FL_SIZE.loadHalf.x : FL_SIZE.forkTip) + 0.13 - S.x, z: B.z + L.z - S.z }, Math.PI);
-      for (const pd of northBuildingPD().filter(p => p.floor === 4)) {
-        const up = (loaded, extra = []) => { const prep = flWorldPrep([...northFloorObstacles(4), ...extra]), on = northFloorOn(4); return q => forkliftWorldHit(q, prep, loaded, on); };
+      for (const pd of northBuildingPD().filter(p => p.floor >= 2)) {
+        const up = (loaded, extra = []) => { const prep = flWorldPrep([...northFloorObstacles(pd.floor), ...extra]), on = northFloorOn(pd.floor); return q => forkliftWorldHit(q, prep, loaded, on); };
         const pw = northBuildingToWorld(pd.x, pd.z), drop = flPoseForLoad({ x: pw.x - S.x, z: pw.z - S.z }, pd.ry), at = flLoadAt(drop);
         const there = await forkliftLeg(null, inCar(true), drop, [], true, up(true));
         const off = there.fail ? null : forkliftBackOut(drop, 2.0 + FL_MARGIN + 0.25, [], false, up(false));
         const back = !off || off.fail ? null : await forkliftLeg(null, off.poses[off.poses.length - 1], inCar(false), [], false, up(false, [{ x: S.x + at.x, z: S.z + at.z, r: FL_SIZE.loadHalf.x }]));
-        out.push({ key: pd.key, there: there.fail || 'ok', off: off ? off.fail || 'ok' : '-', back: back ? back.fail || 'ok' : '-' });
+        out.push({ key: pd.key, floor: pd.floor, there: there.fail || 'ok', off: off ? off.fail || 'ok' : '-', back: back ? back.fail || 'ok' : '-' });
       }
       globalThis.__pdLegs = JSON.stringify(out);
     })()`);
     const legs = JSON.parse(ctx.__pdLegs);
     assert.equal(legs.length, 9);
+    assert.deepEqual(legs.filter(l => l.floor === 2).map(l => l.key), ['R1']);
     legs.forEach(l => assert.deepEqual([l.there, l.off, l.back], ['ok', 'ok', 'ok'], `P/D ${l.key}: ${JSON.stringify(l)}`));
   });
 });

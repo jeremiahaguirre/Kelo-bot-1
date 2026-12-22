@@ -33,7 +33,7 @@ const SV_AREAS = [
   { key: 'f2', bld: 'shop', icon: '2', name: 'Floor 2 (electronics)', short: 'Floor 2', floor: 2, note: 'PCB line, laser' },
   { key: 'f3', bld: 'shop', icon: '3', name: 'Floor 3 (glass and wood)', short: 'Floor 3', floor: 3, note: 'glass studio, woodshop' },
   { key: 'n1', bld: 'north', icon: '1', name: 'North building, floor 1 (gantry mill, metal printers)', short: 'Floor 1', floor: SV_NB + 1, note: 'Haas GM-2-5AX, metal and powder printers, freight lift' },
-  { key: 'n2', bld: 'north', icon: '2', name: 'North building, floor 2', short: 'Floor 2', floor: SV_NB + 2, note: 'empty storey: stair and freight lift landing' },
+  { key: 'n2', bld: 'north', icon: '2', name: 'North building, floor 2', short: 'Floor 2', floor: SV_NB + 2, note: 'the AltMill CNC router, stair and freight lift landing' },
   { key: 'n3', bld: 'north', icon: '3', name: 'North building, floor 3', short: 'Floor 3', floor: SV_NB + 3, note: 'empty storey: stair and freight lift landing' },
   { key: 'n4', bld: 'north', icon: '4', name: 'North building, floor 4 (CNC routers)', short: 'Floor 4', floor: SV_NB + 4, note: 'CNC routers, SLS and PolyJet printers, bead blaster, freight lift' },
   { key: 'hall', bld: 'hall', icon: '🔧', name: 'Garage hall (north yard)', short: 'Garage hall', floor: 1, note: 'car garage: two-post, four-post and column lifts, service pit, tire and brake machines, drive-through and wash bay' },
@@ -172,6 +172,9 @@ function svGeoNorth() {
       for (let n = 2; n <= floors; n++) starts['n' + n] = { floor: SV_NB + n, ...liftSpot };
       // (floor 4: between the rows on the main aisle, looking down it past the routers and the printers)
       if (floors >= 4) starts.n4 = { floor: SV_NB + 4, x: X + main.x, z: Z + lz1 + 2.5, yaw: 0 };
+      // (floor 2: the AltMill router at the west row's north end, 2026-12-21: on the main aisle 4 units south of it, facing it)
+      const am = typeof WORKSHOP_MACHINES !== 'undefined' && WORKSHOP_MACHINES.altmill && WORKSHOP_MACHINES.altmill.floor === 2 && WORKSHOP_MACHINES.altmill.at;
+      if (floors >= 2 && am) starts.n2 = { floor: SV_NB + 2, x: X + main.x, z: Z + am.z + 4, yaw: Math.atan2(am.x - main.x, -4) };
       return { area: N(-hx, hx, -hz, hz), rects, circles, zones, lift, liftSpot, starts, floors };
     }
 

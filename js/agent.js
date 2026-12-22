@@ -437,6 +437,7 @@ const state = {
   "trolleyAt": {},           // js/loadingbays.js: a trolley left away from its bay, by bay id
   "machineParkV": null,      // js/machinepark.js: old heavy machines were moved to their new bays (once)
   "la": { "v": 1, "trips": 0, "bag": [], "bought": [], "roles": [], "lastTripAt": 0, "fares": 0, "resume": null },
+  "fuelDepot": null,         // js/fueldepot.js tank and trailer litres (null: both tanks full, made on first use)
   "discovered": null
 };
 

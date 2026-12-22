@@ -106,7 +106,7 @@ function chunkDrawable(o) { return o.isMesh || o.isPoints || o.isLine || o.isSpr
 function chunkConsider(o) {
       if (chunkSeen.has(o)) return;
       chunkSeen.add(o);
-      if (typeof surfaceFitTree === 'function' && (o.children.length === 0 || o.children.length < 400)) surfaceFitTree(o); // real-size surfaces (js/surfaces.js)
+      if (typeof surfaceFitTree === 'function' && (o.children.length === 0 || o.children.length < 400)) surfaceFitTree(o, !chunkIsDynamic(o)); // real-size surfaces (js/surfaces.js)
       if (chunkIsDynamic(o)) return;
       const box = new THREE.Box3().setFromObject(o);
       if (box.isEmpty()) {

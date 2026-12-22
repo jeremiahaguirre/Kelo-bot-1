@@ -198,6 +198,7 @@ function laGarmentStock(inner, slots) {
         stock.meshes[kind] = parts.map(p => {
           const colored = !root || /^(cloth|cotton|rib|hem|board|deck|shell|paint)/.test(p.mat.name || '');
           const mat = root ? laGarmentMat(p.mat, 0xffffff) : p.mat;
+          if (inner.userData.frRoom) laFrRoomLit(mat, inner.userData.frRoom);   // (its room's light, js/lafronts.js)
           const im = new THREE.InstancedMesh(p.geo, mat, mine.length);
           im.castShadow = false; im.receiveShadow = true; im.userData.laKeep = true; im.userData.node = p.node; im.userData.pivot = p.pivot;
           if (typeof LA_LAYER !== 'undefined') im.layers.enable(LA_LAYER);
@@ -513,6 +514,7 @@ function laBuildSunsetThreads(W, lot) {
       laBox(front, HW + laM(0.9), laM(0.3), laM(0.7), gold, 0, laM(8.75), hz);
       laBox(front, HW + laM(0.7), laM(0.55), laM(0.4), maroonDark, 0, HH - laM(0.2), hz - laM(0.1));
       laFrDoorBulbs(W, front, laM(2.92), laM(0.04), gold);
+      laFrSpill(front, 'sunsetThreads', bays, laM(0.15));
       laFrDone(W, front);
       g.add(front);
       laPolRooftopUnits(S.roof, Wd, D, H + 0.35, { count: 2, hatch: true, waterTank: true });
@@ -655,6 +657,7 @@ function laBuildBrightByte(W, lot) {
         names: sd < 0 ? ['PHONES', 'LAPTOPS', 'CAMERAS'] : ['AUDIO', 'GAMING', 'SMART HOME'], signBg: '#0b1220', signFg: '#7dd3fc', lit: 'letters', family: 'Arial Black, Arial, sans-serif', awn: null
       }));
       laFrDoorBulbs(W, front, laM(2.8), laM(0.06), alu);
+      laFrSpill(front, 'brightByte', bays, laM(0.15));
       laFrDone(W, front);
       g.add(front);
       laPolRooftopUnits(S.roof, Wd, D, H + 0.35, { count: 3, hatch: true });
@@ -800,6 +803,7 @@ function laBuildCasaLuz(W, lot) {
       // two lamps on the sign's arch throw their light up the gable wall, one over each side of it
       [-1, 1].forEach(sd => { laBox(front, laM(0.22), laM(0.12), laM(0.2), iron, sd * laM(1.5), laM(5.42), hz + laM(0.12), { shadow: false }); laBox(front, laM(0.16), laM(0.02), laM(0.14), laFrGlow(W, { color: 0xfff1d6, emissive: 0xffd08a, on: 1.5, day: 0.05 }), sd * laM(1.5), laM(5.49), hz + laM(0.12), { shadow: false }); laFrPool(front, { kind: 'up', x: sd * laM(1.5), y: laM(7.6), z: hz + laM(0.012), w: laM(3.6), h: laM(4.4), wall: 0xf1e7d6, power: 0.5 }); });
       laFrDoorBulbs(W, front, laM(3.67), hz + laM(0.06), iron);
+      laFrSpill(front, 'casaLuz', bays.filter(b => b.kind === 'win'), laM(0.15));
       laFrDone(W, front);
       g.add(front);
       laPolRooftopUnits(S.roof, Wd, D, H + 0.35, { count: 2, waterTank: true });
@@ -918,6 +922,7 @@ function laBuildStarLane(W, lot) {
       bigStar.position.set(0, laM(8.9), hz + laM(0.55)); front.add(bigStar);
       const inStar = new THREE.Mesh(new THREE.ExtrudeGeometry(laStarShape(laM(0.95), laM(0.4)), { depth: laM(0.05), bevelEnabled: false }), neonPink); inStar.position.set(0, laM(8.9), hz + laM(0.82)); front.add(inStar);
       laFrDoorBulbs(W, front, laM(3.3), laM(0.05), navy);
+      laFrSpill(front, 'starLane', bays, laM(0.15));
       laFrDone(W, front);
       g.add(front);
       laPolRooftopUnits(S.roof, Wd, D, H + 0.35, { count: 2, hatch: true });

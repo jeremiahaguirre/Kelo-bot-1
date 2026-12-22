@@ -104,7 +104,7 @@ function laShopShell(W, opts) {
       g.add(fp);
       W.group.add(g);
       W.roofs = W.roofs || [];
-      W.roofs.push({ roof, group: g, Wd, D, frontExtra: opts.frontExtra || null, shellH: H });
+      W.roofs.push({ roof, group: g, Wd, D, frontExtra: opts.frontExtra || null, shellH: H, lining: [floor, inMat].map(laCanonMaterial) });   // (lining: what the room itself is lined with, js/lafronts.js laFrRooms)
       return { g, roof, F, H, Wd, D };
     }
 let laShopLamp = null;
@@ -1032,7 +1032,7 @@ function laShopActivity(id, weight = 1) {
       if (LA_ACTIVITIES.some(a => a.key === 'shop:' + id)) return;
       LA_ACTIVITIES.push({
         key: 'shop:' + id, place: id,
-        weight: W => (W.shops && W.shops[id] && laShopChoices(W.shops[id]).length && !(typeof keloInventoryCrowded === 'function' && keloInventoryCrowded()) ? weight : weight * 0.25),
+        weight: W => (typeof laFrOpen === 'function' && !laFrOpen(id) ? 0 : W.shops && W.shops[id] && laShopChoices(W.shops[id]).length && !(typeof keloInventoryCrowded === 'function' && keloInventoryCrowded()) ? weight : weight * 0.25),
         async run(W) { if (await laGoTo(id, W)) await laShopVisit(id); }
       });
     }

@@ -26,7 +26,7 @@ const [,, ROOT, LEVEL = 'high', OUT, HOURS = '12,22', SHOPS = 'all', VIEWS = 'fr
     for (const id of SHOPS === 'all' ? ['sunsetThreads', 'brightByte', 'casaLuz', 'starLane'] : SHOPS.split(',')) for (const v of VIEWS.split(',')) {
       const r = await page.evaluate(async ([id, v, n, scale]) => {
         const s = laWorld.shops[id], o = LA_ORIGIN, P = (dx, y, dz) => { const a = laShopToLocal(s, s.door.x + dx, s.door.z + dz); return [a.x + o.x, y, a.z + o.z]; };
-        const V = { front: [P(6, 6, 34), P(0, 6, 0)], near: [P(4, 4, 15), P(-1, 8, 0)], left: [P(-26, 3.2, 18), P(-20, 7, 0)], right: [P(26, 3.2, 18), P(20, 7, 0)], street: [P(-46, 3.2, 20), P(10, 6, 0)] }[v];
+        const V = { front: [P(6, 6, 34), P(0, 6, 0)], near: [P(4, 4, 15), P(-1, 8, 0)], left: [P(-26, 3.2, 18), P(-20, 7, 0)], right: [P(26, 3.2, 18), P(20, 7, 0)], street: [P(-46, 3.2, 20), P(10, 6, 0)], glass: [P(-13, 3.4, 13), P(-5, 2.4, -6)], door: [P(3, 3.2, 9), P(-1, 2.6, -8)] }[v];
         exploreCameraUpdate = () => { camera.position.set(...V[0]); controls.target.set(...V[1]); camera.lookAt(...V[1]); return true; };
         await new Promise(r => setTimeout(r, 700));
         const gl = renderer.getContext(), px = new Uint8Array(4), ts = []; let d = 0, tri = 0;

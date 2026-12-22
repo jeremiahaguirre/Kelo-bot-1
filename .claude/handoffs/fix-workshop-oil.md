@@ -1,10 +1,10 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
 
-Branch fix/workshop-oil (Workshop work #18), on trial/thirtyseventh + origin/main 86516ac0. No attribution lines.
+Branch fix/workshop-oil (Workshop work #18), on trial/thirtyseventh + origin/main 22ae4724. No attribution lines.
 Done
 - 1 BUG-82, js/oilchange.js (new; the oil parts of js/maintenance.js and js/garage.js are gone). One sequence, three set-ups (garageLiftFor): lift4 cars, columns
   big machines on wheels (raised so the underside is 2.62 u over the floor, plug at 2.12), floor tracked and drum ones (drain valve and filter at the side).
-  The coordinator's yes for the column lifts and the floor; the painted pit is used by nothing now (BUG-168, Jeremiah is asked).
+  The coordinator's yes for the column lifts and the floor; bay 2 is a plain garage bay now (BUG-168, Jeremiah 2026-12-22): grating, rail and texts gone.
   Things in the hall: oilKitMake (pan, wrenches, shelf, drums with pump, dolly with hose). Rolling: oilPushPoses / oilEasePoses / oilRoll. What is done is saved in v.oilDone;
   an old save's v.hallWork.oil (steps of the old pit) becomes that (oilDone).
   Live, complete, even clock: pickup result true, 0 jumps (its funnel moved beside the jug after that run, that stage again: worst hand 14.7 cm); dump truck true, 0 jumps, 17.8 cm;
@@ -14,6 +14,7 @@ Done
 - 3 js/benchtools.js: soldering (iron from its holder, reel in the left hand), drill press and band saw on a bench of their own right of the sawhorses (BENCH_MACH).
   Live to the end: result true, 0 jumps, 0 page errors; iron 8.8 cm, saw 18.0 cm, press 20.5 cm in one frame (the feed handle's rest moved since, that frame not run again).
 Next, in order
+0. FULL GATES NOT RUN on this branch yet: merge origin/main once the large update (trial/thirtyeighth a87675a0) is on it, then the gates and the old save (OLD=.. STORE=..).
 1. Contact sheets (task 4): scripts/floor-views.cjs has spots for all floors now (workshop1b ... north4b, weldwing, garagehallb), but it draws floors 2 and 3 without
    decks and machines (the game shows them only for the floor he or a visitor is on), so its day sheet is no base for suggestions. Use js/shopvisit.js areas (as scripts/perf-floor-ab.cjs SEAT does), day 12.5 and night 22.
 2. Then the short list of suggestions to the coordinator; build nothing from it.

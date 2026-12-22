@@ -187,6 +187,8 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-143 [live, Driving #23] Excavator on the low-loader's ramps: median 2 cm, at least 1 % of frames up to 78 cm; wheel-lift hands 20.8 cm at most in one run. Owner: Driving #24.
 - [ ] BUG-144 [live, Driving #23] Planning the low-loader's route takes frames of 100 to 200 ms. Owner: Driving #24.
 
+- [ ] BUG-145 [live, Electronics #2; on main too] Workshop freight lift: the gate has a column and the mast in its opening and its leaves never move, so he walks through all three. Floors 2 and 3 fixed on fix/electronics-real-size 0ab7c3e (gates 1.69 m and 0.81 m, leaves slide); floor 1's opening still close to the mast. Owner: Electronics and gloves #3.
+
 **On branches, not on main (fix before their merge)**
 - [x] BUG-107 (on main 2026-12-22) [live, fix/garage-yard] The engine job refuses at once, "couldn't get into the Workshop just now" (last 2 of 2 runs, cause not found). Owner: Workshop #14. The live check's own fault, engine job runs to the end; fix/garage-yard bdb0ba4b.
 - [x] BUG-108 (on main 2026-12-22) [live, fix/garage-yard] Hands 29 to 44 cm off when he lifts the drain pan from the floor. Owner: Workshop #14. FIXED on fix/garage-yard bdb0ba4b.

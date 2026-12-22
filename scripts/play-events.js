@@ -16,7 +16,9 @@
   const click = id => { const el = document.getElementById(id); if (!el) return 'no ' + id; el.click(); return 'clicked'; };
   const known = key => { const def = WORKSHOP_MACHINES[key], w = workshopState(); if (!def) return 'no job ' + key; w.known[def.learnAs || key] = w.known[key] = { at: Date.now(), from: [] }; w.kept = w.kept || {}; for (const k of jobNeeds(def, {})) { const s = WORKSHOP_SUPPLIES[k]; if (s && !supplyOwned(k)) { state.toolInventory.push(s.ask); w.kept[s.ask.toLowerCase()] = 1; } } return null; };
   const workshopDoor = () => { buildWorkshop3D(); const s = workshopSite(), o = siteToWorld(s, s.outside.x, s.outside.z, 0); put(o.x, o.z); };
-  const at = (n, f) => Object.keys(WORKSHOP_STATIONS).filter(k => { const s = WORKSHOP_STATIONS[k]; return s.local && (n ? s.building === 'north' : !s.building) && s.floor === f; }).slice(0, 1).map(k => ({ stand: workshopStationStandLocal(k), floor: f, building: n ? 'north' : undefined, act: async () => { await wait(800); return true; } }));
+  const at = (n, f) => (n ? Object.keys(WORKSHOP_MACHINES).filter(k => WORKSHOP_MACHINES[k].building === 'north' && WORKSHOP_MACHINES[k].floor === f && WORKSHOP_MACHINES[k].at).slice(0, 1).map(key => ({ key }))
+    : Object.keys(WORKSHOP_STATIONS).filter(k => { const s = WORKSHOP_STATIONS[k]; return s.local && !s.building && s.floor === f; }).slice(0, 1).map(k => ({ stand: workshopStationStandLocal(k) })))
+    .map(o => ({ ...o, floor: f, building: n ? 'north' : undefined, act: async () => { await wait(800); return true; } }));
   const SETS = {
     // rain starts and stops, snow falls, the lamps come on (the clock run through the evening), the seasons turn
     sky: async () => {
@@ -28,8 +30,8 @@
       await step('winter', async () => trySetSeason('Winter'), 9e3, 12000);
     },
     rooms: async () => {
-      await step('NetNode', async () => { const p = TOWN_LOCATIONS.cyber; put(p.x, p.z); await wait(300); return Boolean(interiorEnsureVisit('cyber')); }, 9e3, 8000);
-      await step('cafe', async () => { const v = interiorVisitNow; const p = TOWN_LOCATIONS.cafe; state.targetPos = { x: p.x, z: p.z }; if (v) await v.done; put(p.x, p.z); await wait(300); return Boolean(interiorEnsureVisit('cafe')); }, 2e4, 8000);
+      await step('NetNode', async () => { const p = TOWN_LOCATIONS.cyber; put(p.x, p.z); for (let i = 0; i < 40 && !interiorCanStart('cyber'); i++) { put(p.x, p.z); await wait(250); } return Boolean(interiorEnsureVisit('cyber')); }, 2e4, 8000);
+      await step('cafe', async () => { const v = interiorVisitNow; const p = TOWN_LOCATIONS.cafe; state.targetPos = { x: p.x, z: p.z }; if (v) await v.done; for (let i = 0; i < 40 && !interiorCanStart('cafe'); i++) { put(p.x, p.z); await wait(250); } return Boolean(interiorEnsureVisit('cafe')); }, 2e4, 8000);
       await step('house', async () => { const v = interiorVisitNow; const p = TOWN_LOCATIONS.bed; state.targetPos = { x: p.x, z: p.z }; if (v) await v.done; put(p.x, p.z); }, 2e4, 4000);
       await step('Workshop', async () => { workshopDoor(); return goIntoWorkshop({ title: 'A look round', stops: at(false, 1).concat(at(false, 2)) }); }, 9e4);
     },
@@ -58,6 +60,7 @@
         for (const t of [...new Set([...document.querySelectorAll('[data-tab]')].map(x => x.dataset.tab))]) await step('tab ' + t, async () => { document.querySelector(`[data-tab="${t}"]`).click(); return 'clicked'; }, 9e3, 900);
         await step('menu closes', async () => click('btnCloseMenu'), 9e3, 700);
         await step('shop visit', async () => { shopVisitStart('f1'); return shopVisitActive(); }, 9e3, 5000);
+        await step('shop visit floor 2', async () => { shopVisitStart('f2'); return shopVisit.floor; }, 9e3, 3000);
         await step('shop visit ends', async () => { shopVisitExit(); }, 9e3, 1500);
         await step('places', async () => click('btnPlaces'), 9e3, 1000);
         await step('places close', async () => click('btnClosePlaces'), 9e3, 500);

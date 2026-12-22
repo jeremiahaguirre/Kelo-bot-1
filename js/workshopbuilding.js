@@ -1994,6 +1994,17 @@ function workshopShowFloor(floor, on) {
       }
     }
 
+// The same floor made ready over the frames before it is needed, one machine a frame (floor 2 in one frame: 89 ms). Nothing
+// shows yet: the floor itself comes into view with wsSetDecksFor.
+async function wsBuildUpperAhead(floor) {
+      if (!wsUpperBuilt.hasOwnProperty(floor) || wsUpperBuilt[floor]) return;
+      for (const def of workshopMachinesOn(floor)) {
+        if (wsModels[def.key]) continue;
+        wsBuildModel(def);
+        await tripPause(16);
+      }
+    }
+
 function workshopShowUpstairs(on) {
       workshopShowFloor(2, on);
       if (!on) workshopShowFloor(3, false);
@@ -2694,12 +2705,14 @@ async function wsChangeFloor(site, cur, floor, via = null) {
       if (route === 'stairs') {
         const entry = wsStairEntry(from);
         await wsWalkTo(site, cur, entry);
+        if (floor > 1) await wsBuildUpperAhead(floor);
         if (floor > 1) workshopShowFloor(floor, true);
         tripMood(`Taking the stairs to floor ${floor}`, floor > from ? `Taking the steps up to floor ${floor}!` : `Heading down the steps to floor ${floor}.`);
         const pts = wsStairWaypoints(from, floor);
         for (const p of pts) {
           if (p.floor !== workshopTrip.floor) {
             workshopTrip.floor = p.floor;
+            if (p.floor > 1) await wsBuildUpperAhead(p.floor);
             if (p.floor > 1) workshopShowFloor(p.floor, true);
             if (typeof wsSetDecksFor === 'function') wsSetDecksFor(p.floor);
           }
@@ -2715,6 +2728,7 @@ async function wsChangeFloor(site, cur, floor, via = null) {
       await wsWalkTo(site, cur, { x: WS_LIFT.x - WS_LIFT.w / 2 - 0.5, z: WS_LIFT_GATE });
       await tripWalk([siteToWorld(site, onLift.x, onLift.z, wsFloorY(from))]);
       tripFace(siteToWorld(site, onLift.x, onLift.z + 2, 0));
+      if (floor > 1) await wsBuildUpperAhead(floor);
       if (floor > 1) workshopShowFloor(floor, true);
       tripMood(`Taking the car elevator to floor ${floor}`, floor > from ? `Up to floor ${floor}!` : null);
       await tripPause(400);
@@ -2966,6 +2980,7 @@ async function wsVehicleTour(site, v, floors) {
       await wsDriveAlong(site, v, [{ x: WS_DOORS.vehicle.x, z: WORKSHOP_SITE.d / 2 + 4.2, ry }], 2000);
       await wsDriveAlong(site, v, [{ x: WS_DOORS.vehicle.x, z: WORKSHOP_SITE.d / 2 + 1.5, ry }, { x: WS_LIFT.x, z: WS_LIFT.z, ry }], 3800);
       for (const f of floors) {
+        if (f > 1) await wsBuildUpperAhead(f);
         if (f > 1) workshopShowFloor(f, true);
         tripMood(`Car elevator: riding to floor ${f} with the ${nm}`);
         await wsRideLift(f, [y => { mesh.position.y = y; wsHoldVehicle(mesh); wsSeatKelo(mesh); }]);

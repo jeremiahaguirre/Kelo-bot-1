@@ -716,6 +716,11 @@ function laBuildMotors(W) {
       W.group.add(g);
       W.roofs = W.roofs || [];
       W.roofs.push({ roof, group: g }, { roof: wroof, group: g, tag: 'workshop' });
+      // (js/roomsight.js: glass west and at the showroom's front; the offices' front and the east wall are solid, the wall to the workshop has doors)
+      if (typeof laViewBox === 'function') {   // (from the inside of the offices' front wall, 0.3 thick)
+        const vb = laViewBox(Fr.x0 + B.x0, Fr.x0 + B.x1, Fr.z0 + B.z0 + 0.3, Fr.z0 + B.z1, F, H), ox = LA_ORIGIN.x + Fr.x0;
+        laGlassRoom(W, 'motors', vb, g, [{ axis: 'x', at: vb.z0, a: vb.x0, b: vb.x1, holes: [[ox + B.x0, ox + sx1, vb.y0, vb.y1]] }, { axis: 'z', at: vb.x1, a: vb.z0, b: vb.z1 }]);
+      }
       // the shop: lot-local points (lightAt centers W.roomLight inside the showroom; camOut < 0 views from Ocean Ave front)
       const shop = {
         id: 'motors', name: 'Pacific Motors', g, frame: g, H,

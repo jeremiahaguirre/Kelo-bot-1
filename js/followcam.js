@@ -546,6 +546,8 @@ function fcamRoomBox(key) {
 function fcamRoomKnown(key) { return fcamRooms[key] || (fcamRooms[key] = fcamRoomBox(key)); }   // (worked out once)
 function fcamInBox(b, p, slack) { return p.x > b.x0 - slack && p.x < b.x1 + slack && p.z > b.z0 - slack && p.z < b.z1 + slack && p.y > b.y0 - 1 && p.y < b.y1 + slack; }
 function fcamRoomAt(p) {
+  const la = typeof laTrip !== 'undefined' && laTrip && laTrip.room && laTrip.room.viewBox;   // (LA's lobbies, lounge and penthouse: js/ladowntown.js laViewBox)
+  if (la && fcamInBox(la, p, 0)) return la;
   for (const k of FCAM_ROOMS) { const b = fcamRoomKnown(k); if (b && fcamInBox(b, p, 0)) return b; }
   return null;
 }
@@ -555,7 +557,10 @@ function fcamBoxRoom(b, S, x, y, z, m) {
   if (x > 1e-6) r = Math.min(r, (b.x1 - m - S.x) / x); else if (x < -1e-6) r = Math.min(r, (b.x0 + m - S.x) / x);
   if (z > 1e-6) r = Math.min(r, (b.z1 - m - S.z) / z); else if (z < -1e-6) r = Math.min(r, (b.z0 + m - S.z) / z);
   if (y > 1e-6) r = Math.min(r, (b.y1 - m - S.y) / y);
-  return Math.max(0, r);
+  r = Math.max(0, r);
+  // (what stands in the middle of it, a lift's shaft or a bedroom's wall, ends it too)
+  if (b.solid && r > FCAM_MIN) { const h = fcamCast(S, { x, y, z }, 0.1, r + EXPLORE_ARM_KEEP + 0.1, true); if (h < r + EXPLORE_ARM_KEEP + 0.1) r = Math.min(r, Math.max(0, h - EXPLORE_ARM_KEEP - 0.1)); }
+  return r;
 }
 
 // Called by exploreCameraUpdate (js/explore.js) once exploreCam.cur has been eased: places the camera
@@ -730,7 +735,7 @@ function fcamTipAt(V, y) {
 
 // Where the lens has no room to stand back (a lift's door, a corner of his house, a street stall) the view grows wider the
 // nearer it is, so his head stays FCAM_HEAD of the picture's height instead of filling it: the lens itself does not move
-const FCAM_HEAD = 0.3, FCAM_HEAD_H = 0.91, FCAM_FOV_TIGHT = 76, FCAM_FOV_SPEED = 60;   // (his head's height over the shoulder, in u, as it shows)
+const FCAM_HEAD = 0.27, FCAM_HEAD_H = 0.91, FCAM_FOV_TIGHT = 80, FCAM_FOV_SPEED = 60;   // (his head's height over the shoulder, in u, as it shows)
 function fcamFovFor(dist) { return Math.min(FCAM_FOV_TIGHT, 2 * Math.atan(FCAM_HEAD_H / (2 * FCAM_HEAD * Math.max(0.1, dist))) * 180 / Math.PI); }
 
 // The view's width: a little wider indoors in this view, eased, and as it was in every other. (Called every frame
@@ -743,7 +748,7 @@ function fcamFovStep(dt) {
   if (!V.fov) { if (!on) return; V.fov = camera.fov; V.near = camera.near; }
   const want = on ? Math.max(V.fov, V.inside ? FCAM_FOV_IN : 0, tight) : V.fov, d = want - camera.fov;
   if (on && d === 0) return;
-  const most = FCAM_FOV_SPEED * dt, step = d * fcamDamp(on && tight >= want ? 9 : 3, dt);
+  const most = FCAM_FOV_SPEED * dt, step = d * fcamDamp(on && tight >= want ? 12 : 3, dt);
   camera.fov = Math.abs(d) < 0.02 ? want : camera.fov + Math.max(-most, Math.min(most, step));
   // (the near plane's corners stay as close to the lens as they were, so they do not reach into a wall beside it)
   const corner = f => { const t = Math.tan(f * Math.PI / 360); return Math.sqrt(1 + t * t * (1 + camera.aspect * camera.aspect)); };

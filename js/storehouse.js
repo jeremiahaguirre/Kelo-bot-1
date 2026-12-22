@@ -1157,13 +1157,16 @@ async function putAwayItems() {
         state.unstoredItems = state.unstoredItems.filter(n => typeof n === 'string' && n.trim());
         state.belongings = state.belongings.filter(b => b && typeof b.name === 'string' && b.name.trim());
         let items = state.unstoredItems.slice(), returns = storeCopiesToPutBack().slice();
-        // (a tool that lies where he used it he fetches from there, one at a time, js/jobtools.js)
+        // (a tool that lies where he used it he fetches from there, two together when he can carry them so, js/jobtools.js)
+        let pair = null;
         const laid = typeof jobLaidFind === 'function' && returns.find(c => jobLaidFind(c.name));
         if (laid && (typeof jobToolInHand !== 'function' || !jobToolInHand())) {
           state.moodTitle = `Fetching the ${laid.name.replace(/^(an?|the)\s+/i, '')} back in`.slice(0, 80);
           renderAllUI();
-          const lying = jobLaidFind(laid.name);
-          if (await jobToolPick(lying)) { items = []; returns = [laid]; }
+          const lying = jobLaidFind(laid.name), more = returns.find(c => c !== laid && jobLaidFind(c.name) && jobPair(laid.name, c.name));
+          if (more && await jobToolPickTwo(lying, jobLaidFind(more.name))) { items = []; pair = jobPair(laid.name, more.name); returns = [laid, more]; }
+          else if (jobToolInHand() && returns.some(c => jobSameName(c.name, jobToolInHand()))) { items = []; returns = [returns.find(c => jobSameName(c.name, jobToolInHand()))]; }
+          else if (await jobToolPick(lying)) { items = []; returns = [laid]; }
           else if (lying.obj.parent && (lying.missed = (lying.missed || 0) + 1) < 4) {
             // (could not get to it now: it stays lying there and he tries again later, it never comes into his hands from afar)
             returns = returns.filter(c => !jobLaidFind(c.name));
@@ -1178,7 +1181,7 @@ async function putAwayItems() {
         const placed = [
           ...returns.map(c => ({ name: c.name, slot: c.slot, copy: c })),
           ...items.map(name => { const slot = storeLowestFreeSlot(used); used.add(slot); return { name, slot, copy: null }; })
-        ].sort((p, q) => p.slot - q.slot).map(p => ({ ...p, at: storehouseSlotFor(p.slot), done: false }));
+        ].sort((p, q) => pair ? (jobSameName(q.name, pair[0]) ? 1 : 0) - (jobSameName(p.name, pair[0]) ? 1 : 0) : p.slot - q.slot).map(p => ({ ...p, at: storehouseSlotFor(p.slot), done: false }));
         if (typeof setCarriedObject === 'function' && placed.length && !(typeof jobToolInHand === 'function' && jobToolInHand() === placed[0].name)) setCarriedObject(buildItemModel3D(placed[0].name, { label: false }), 0, { inHand: true }); // (already his, in his arms: no reach to the ground)
         state.currentLocKey = 'custom';
         state.customPlaceName = 'his Storehouse';
@@ -1199,6 +1202,9 @@ async function putAwayItems() {
         const jobs = placed.map((p, k) => (p.at && k < 4 ? {
           mode: 'asrs-place', level: p.at.level, slot: p.at.slot, bayCode: storehouseBayCode(p.slot), what: p.name,
           carry: () => buildItemModel3D(p.name, { label: false }),
+          // (two in his hands: both onto the belt at once, the second one waits there for its turn)
+          also: pair && k === 0 ? () => jobBundle(lifeSize(buildItemModel3D(pair[0], { label: false })), lifeSize(buildItemModel3D(pair[1], { label: false }))) : null,
+          waiting: Boolean(pair && k === 1),
           onPlaced: shelve(p)
         } : { mode: 'bookkeeping', onPlaced: shelve(p) }));
         if (typeof goIndoors === 'function') await goIndoors('storehouse', jobs);

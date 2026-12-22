@@ -1062,8 +1062,10 @@ function laInteriorLight(shop) {
       // in the middle of the room, or where the room says (shop.lightAt: x and z in the room's own frame, y the
       // height in LA-local units); shop.lightPower its strength (0 for none)
       const at = shop.lightAt, c = laShopToLocal(shop, at ? at.x : 0, at ? at.z : -D / 2);
-      L.position.set(c.x, at && at.y !== undefined ? at.y : Math.max(3.5, H - 1.2), c.z);
-      L.intensity = shop.lightPower !== undefined ? shop.lightPower : 90;
+      // (half way up, so the walls get as much as the ceiling: close under it at three times the strength it burnt out the ceiling
+      // and the upper walls, BUG-161)
+      L.position.set(c.x, at && at.y !== undefined ? at.y : Math.max(3.2, H * 0.6), c.z);
+      L.intensity = shop.lightPower !== undefined ? shop.lightPower : 30;
     }
 LA_BUILDERS.push(function laRoomLight(W) { W.roomLight = new THREE.PointLight(0xfff1dc, 0, 46, 1.1); W.group.add(W.roomLight); });
 // The station hall's fifteen ceiling lamps (js/lamap.js laHallInside) glow after dark, but nothing in the hall was lit by them
@@ -1071,19 +1073,39 @@ LA_BUILDERS.push(function laRoomLight(W) { W.roomLight = new THREE.PointLight(0x
 // dark, over him when he is in there, and down again with the distance, so it is never seen going on or off
 const LA_HALL_LAMP = { power: 50, near: 45, far: 80, under: 1.6 };
 let laHallLit = false;
+// Out of doors too, among the lamps of the places people go at night (BUG-161: their lamps glowed, but lit nothing): LA-local
+// boxes, h the light's height. The light stands for the lamps nearest him and keeps to their box; no other light is made.
+const LA_NIGHT_LAMP = { power: 13, near: 3, far: 26 };
+function laNightPlaces(W) {
+      if (W.nightPlaces) return W.nightPlaces;
+      const P = W.nightPlaces = [], add = (key, h, y = 0) => { const l = typeof laLot === 'function' && laLot(key); if (l) P.push({ x0: l.x0, x1: l.x1, z0: l.z0, z1: l.z1, y: y + h }); return l; };
+      const arc = add('pierShops', 9), shops = add('beachShops', 9);
+      if (arc && shops) { P[1].x0 = arc.x0; const q = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => laPierPt({ x: laSheet(165 + a * 110, 0).x, z: laSheet(0, 705 + b * 60).z })); P.push({ x0: Math.min(...q.map(p => p.x)), x1: Math.max(...q.map(p => p.x)), z0: Math.min(...q.map(p => p.z)), z1: Math.max(...q.map(p => p.z)), y: 10 }); }
+      add('studioNorth', 10); add('studioSouth', 11); add('park', 9);
+      const a = add('towerA', 10), d = add('towerD', 10); if (a && d) { a.x1 = d.x1; P.splice(-2, 2, { x0: a.x0, x1: d.x1, z0: a.z0, z1: d.z1, y: 10 }); }
+      const o = add('officeTower', 10), c = add('cafe', 10); if (o && c) P.splice(-2, 2, { x0: o.x0, x1: c.x1, z0: o.z0, z1: c.z1, y: 10 });
+      return P;
+    }
 function laHallLightFrame(t, dt) {
       const W = laWorld, L = W && W.roomLight, H = W && W.station && W.station.hall;
       if (!L || !H) return;
       const O = LA_ORIGIN, k = typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.pos || camera.position;
       const away = p => Math.hypot(Math.max(H.x0 + O.x - p.x, 0, p.x - H.x1 - O.x), Math.max(H.z0 + O.z - p.z, 0, p.z - H.z1 - O.z)), d = Math.min(away(k), away(camera.position));
-      const free = !laTrip.room && !laTrip.shot && d < LA_HALL_LAMP.far;
+      let C = LA_HALL_LAMP, B = { x0: H.x0, x1: H.x1, z0: H.z0, z1: H.z1, y: LA_PLATFORM_Y + H.h - LA_HALL_LAMP.under }, off = d;
+      if (off > 0 && typeof laSheet === 'function') {   // (not in the hall: the brighter of the hall and the nearest place out of doors)
+        const px = k.x - O.x, pz = k.z - O.z; let best = null, bd = LA_NIGHT_LAMP.far;
+        for (const p of laNightPlaces(W)) { const q = Math.hypot(Math.max(p.x0 - px, 0, px - p.x1), Math.max(p.z0 - pz, 0, pz - p.z1)); if (q < bd) { bd = q; best = p; } }
+        const up = (c, q) => c.power * Math.max(0, Math.min(1, (c.far - q) / (c.far - c.near)));
+        if (best && up(LA_NIGHT_LAMP, bd) > up(LA_HALL_LAMP, d)) { C = LA_NIGHT_LAMP; B = best; off = bd; }
+      }
+      const free = !laTrip.room && !laTrip.shot && off < C.far;
       // (a room took it, or it is far off: given back, dark unless the room has already set it)
       if (!free) { if (laHallLit) { laHallLit = false; if (!laTrip.room && !laTrip.shot) L.intensity = 0; } return; }
-      const dark = typeof skyDarkness === 'function' ? skyDarkness() : 0, want = LA_HALL_LAMP.power * Math.max(0, Math.min(1, (dark - 0.1) / 0.4)) * Math.min(1, (LA_HALL_LAMP.far - d) / (LA_HALL_LAMP.far - LA_HALL_LAMP.near));
-      const in3 = (v, a, b) => Math.max(a + 4, Math.min(b - 4, v)), x = in3(k.x - O.x, H.x0, H.x1), z = in3(k.z - O.z, H.z0, H.z1), y = LA_PLATFORM_Y + H.h - LA_HALL_LAMP.under;
+      const dark = typeof skyDarkness === 'function' ? skyDarkness() : 0, want = C.power * Math.max(0, Math.min(1, (dark - 0.1) / 0.4)) * Math.min(1, (C.far - off) / (C.far - C.near));
+      const in3 = (v, a, b) => Math.max(a + 4, Math.min(b - 4, v)), x = in3(k.x - O.x, B.x0, B.x1), z = in3(k.z - O.z, B.z0, B.z1), y = B.y;
       if (!laHallLit) { laHallLit = true; L.intensity = 0; L.position.set(x, y, z); }
       const e = 1 - Math.exp(-2 * (dt || 1 / 60));
-      L.position.x += (x - L.position.x) * e; L.position.y = y; L.position.z += (z - L.position.z) * e;
+      L.position.x += (x - L.position.x) * e; L.position.y += (y - L.position.y) * e; L.position.z += (z - L.position.z) * e;
       L.intensity += (want - L.intensity) * e;
     }
 
@@ -1106,6 +1128,7 @@ function* laFinishInteriors(W) {
       for (const g of W.interiors) { g.traverse(o => { if (o.isMesh) o.castShadow = false; }); try { laMergeStatic(g); } catch (e) {} g.userData.wp = g.getWorldPosition(new THREE.Vector3()); yield; }
       // each roof (slab, ceiling, light panels) folded into a few meshes; it still hides as one when he goes in
       for (const r of (W.roofs || [])) if (r.roof && !r.roof.userData.laMerged) { r.roof.userData.laMerged = true; try { laMergeStatic(r.roof); } catch (e) {} yield; }
+      if (typeof laLampPools === 'function') laLampPools(W);
       W.ticks.push(laRoomShellFrame);
       W.ticks.push(laHallLightFrame);
       let next = 0;

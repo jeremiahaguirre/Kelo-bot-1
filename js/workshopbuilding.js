@@ -1384,13 +1384,15 @@ function wsClearSceneryInside() {
       scene.children.slice().forEach(o => {
         if (o === wsGroup || o.isLight || o.isCamera || !o.position || o.userData.isWorkshop) return;
         if (o === terrainSwapGroup || o === keloGroup) return;
+        // (his own things that stand here when a save is read: the trolley at the front door, the tote, goods and tools on wheels)
+        if (typeof chunkDynamic !== 'undefined' && chunkDynamic.has(o)) return;
         const p = o.position;
         if (!inside(p.x, p.z) || Math.abs(p.y - getAnalyticalGroundHeight(p.x, p.z)) > 1.5) return;
         const box = new THREE.Box3().setFromObject(o);
         if (box.isEmpty() || box.max.x - box.min.x > 6 || box.max.z - box.min.z > 6) return;
         scene.remove(o);
       });
-      worldObstacles = worldObstacles.filter(o => o.workshop || !inside(o.x, o.z) || o.r > 6);
+      worldObstacles = worldObstacles.filter(o => o.workshop || o.trolley || o.heavy || o.pushTool || !inside(o.x, o.z) || o.r > 6);
     }
 
 // A weld bay (screens, a steel welding table) and his work bench on floor 1; the assembly bay is

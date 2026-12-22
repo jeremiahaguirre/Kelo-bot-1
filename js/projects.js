@@ -2140,6 +2140,11 @@ async function buildMegaStage(p, plan, originLabel) {
             // (already out at the site before he stopped last time)
             const idx = alloc.indexOf(a);
             if (W.hauled[idx] === 'set' || (a.m.haul && W.hauled[idx] >= a.m.haul.n)) continue;
+            // (too big for his truck and still with the post: it comes while he is away and nobody looks, js/heavygoods.js)
+            if (typeof heavyKey === 'function' && heavyKey(a.item) && !heavyMoves({ name: a.item }) && !heavyLongOne(a.item) && heavyWaits(a.item)) {
+              state.speechBubble = `The ${megaAskName(a.item)} for the ${g.title} site is still on its way with the post truck.`;
+              return 'interrupted';
+            }
             // (over 25 kg in all: the whole stack on his pallet truck in one trip, or it was set down out there with a crane, js/heavygoods.js)
             if (typeof heavyKey === 'function' && heavyKey(a.item) && (heavyMoves({ name: a.item }) || heavyLongOne(a.item))) {
               state.currentLocKey = 'custom';
@@ -2148,7 +2153,7 @@ async function buildMegaStage(p, plan, originLabel) {
               if (p.status !== 'gathering') return 'interrupted';
               // (no way through for the long truck: from the pile load by load, no load over 25 kg)
               if (!there) {
-                const h = heavyWaits(a.item) ? null : a.m.haul || heavyArmfuls(a.item);   // (still with the post: another day)
+                const h = heavyWaits(a.item) || heavyLongOne(a.item) ? null : a.m.haul || heavyArmfuls(a.item);   // (still with the post: another day)
                 const r = h ? await megaHaul(p, g, { ...a, m: { ...a.m, haul: h } }, idx, work) : 'interrupted';
                 if (r !== true) {
                   if (r === 'stopped for now') W.restUntil = megaNow() + MEGA_BREAK_H * MEGA_HOUR_MS;

@@ -3,7 +3,7 @@
 //   lift4    cars and pickups up on the four-post lift
 //   columns  big machines on wheels up on the four column lifts, just high enough for him
 //   floor    tracked and drum machines (column lifts take a machine by its wheels): they stay on the floor, the oil
-//            comes out of a drain valve at the side
+//            comes out of a drain valve at the side; their hydraulic oil too (a hydraulic repair: js/trackservice.js)
 // The drain pan stands by the waste drums with the wrench and the filter wrench on its grate. He lays the new filters on it,
 // rolls it on its casters by its handle to the machine, takes each tool off the grate and lays it back, rolls the pan
 // to the drums, pumps the old oil over, and brings the fresh oil from the shelf (a jug, or the oil dolly for a big engine).
@@ -11,7 +11,7 @@
 // Lengths are units (1.6 a metre) unless they say metres. What is done is saved on the vehicle: v.oilDone.
 const OIL_U = 1.6;
 const OIL_FLOOR_KINDS = new Set(['excavator', 'dozer', 'paver', 'soilroller', 'tandemroller']);
-const OIL_HOME = { pan: { x: -14.5, z: 10.6, h: 0 }, dolly: { x: -14.6, z: 6.75, h: Math.PI / 2 }, drums: [{ x: -14.9, z: 8.2 }, { x: -14.9, z: 9.3 }], shelf: { x: -15.62, z: 4.9 } };
+const OIL_HOME = { pan: { x: -14.5, z: 10.6, h: 0 }, dolly: { x: -14.6, z: 6.75, h: Math.PI / 2 }, hyd: { x: -8.3, z: -11.95, h: 0 }, drums: [{ x: -14.9, z: 8.2 }, { x: -14.9, z: 9.3 }], shelf: { x: -15.62, z: 4.9 } };
 // (len: middle to grip; gy: the grip over the floor; him: he stands this far past the grip; half: for the way it needs)
 const OIL_ROLL = { pan: { len: 1.3, gy: 1.1, half: 0.85 }, dolly: { len: 0.62, gy: 1.12, half: 0.45 } }, OIL_HIM = 0.36;
 // On the grate (metres, the pan's own frame, its handle toward -x, he works from its +z side)
@@ -47,9 +47,9 @@ function oilKitBuild() {
     }
 // After a reload in the middle of an oil change: the pan stands beside the machine as he left it, with what lies on it
 function oilPanAsLeft() {
-      const K = oilKit, v = K && (state.vehicles || []).find(q => q.hallStay && q.oilDone && Array.isArray(q.oilDone.pan)), D = v && v.oilDone;
+      const K = oilKit, v = K && (state.vehicles || []).find(q => q.hallStay && [q.oilDone, q.hydDone].some(d => d && Array.isArray(d.pan))), D = v && [v.oilDone, v.hydDone].find(d => d && Array.isArray(d.pan));
       if (!D) return;
-      const [x, z, h, heavy] = D.pan, air = Boolean(maintParts(v).airFilter);
+      const [x, z, h, heavy] = D.pan, air = D === v.oilDone && Boolean(maintParts(v).airFilter);
       oilFilterSize(heavy);
       oilPut(K.pan, { x, z, h }); oilPanLevel(D.lv || 0);
       K.filterNew.visible = !D.filter; K.filterOld.visible = Boolean(D.filter); K.airNew.visible = air && !D.air; K.airOld.visible = air && Boolean(D.air);
@@ -104,22 +104,14 @@ async function oilKitMake() {
       const jug = take('jug', new THREE.Group(), 0.98, 0.12, Math.PI / 2); jug.add(M.jug);
       K.funnel = oilGroup(jug); K.funnel.add(M.funnel); oilFunnelOnJug();
       take('shelfFilter', M.filter.clone(true), 1.48, 0.12); take('shelfAir', oilAirFilter(), 1.64, 0.5);
-      // The oil dolly: fresh oil for the big engines, a lever pump, its hose and nozzle
-      const dolly = K.dolly = { g: oilGroup(K.root), ...OIL_ROLL.dolly }, d = dolly.g;
-      mmCyl(d, 0.34, 0.8, 'red', 0, 0.55, 0); mmCyl(d, 0.36, 0.04, 'dark', 0, 0.13, 0); mmCyl(d, 0.05, 0.42, 'steel', 0, 1.15, 0);
-      [[-0.24, 0.24], [0.24, 0.24], [-0.24, -0.24], [0.24, -0.24]].forEach(([x, z]) => mmCyl(d, 0.055, 0.05, 'black', x, 0.055, z, { axis: 'x' }));
-      mmLabel(d, '15W-40', 0.36, 0.12, 0, 0.62, 0.345, { bg: '#111827', fg: '#ffffff' });
-      [-0.1, 0.1].forEach(z => mmRod(d, [-0.3, 0.75, z], [-dolly.len, dolly.gy, z], 0.014, 'steel')); mmRod(d, [-dolly.len, dolly.gy, -0.17], [-dolly.len, dolly.gy, 0.17], 0.02, 'black');
-      dolly.lever = oilGroup(d, 0, 1.3, 0); mmRod(dolly.lever, [0, 0, 0], [0, 0.05, -0.46], 0.015, 'steel'); mmCyl(dolly.lever, 0.026, 0.13, 'black', 0, 0.047, -0.44, { axis: 'z' });
-      const nz = K.nozzle = oilGroup(d, 0.38, 0.72, 0); mmRod(nz, [0, 0.16, 0], [0, 0, 0], 0.024, 'dark'); mmRod(nz, [0, 0, 0], [0, -0.16, 0], 0.014, 'steel');
-      K.tools.nozzle = { g: nz, p: nz.position.clone(), q: nz.quaternion.clone(), parent: d };
-      K.hose = oilHoseMake(K.root);
-      oilPut(dolly, OIL_HOME.dolly);
-      oilHoseShape();
+      // Two oil dollies: fresh oil for the big engines, and hydraulic oil
+      K.dolly = oilDollyMake(K, 'red', '15W-40', OIL_HOME.dolly); K.nozzle = K.dolly.nozzle.g; K.tools.nozzle = K.dolly.nozzle;
+      K.hyd = oilDollyMake(K, 'blue', 'ISO 46', OIL_HOME.hyd);
       // (what never moves by itself on each thing drawn as one piece a material)
       const J = (g, ...keep) => wsMergeStatic(g, new Set(), keep, 2);
       J(pan.g, pan.oil, ...Object.values(K.tools).filter(t => t.parent === pm).map(t => t.g), K.filterNew, K.filterOld, K.airNew, K.airOld);
-      J(d, dolly.lever, nz); J(nz); J(pump.pipe); J(pump.g, pump.lever, pump.pipe); J(jug, K.funnel);
+      [K.dolly, K.hyd].forEach(d => { J(d.g, d.lever, d.nozzle.g); J(d.nozzle.g); });
+      J(pump.pipe); J(pump.g, pump.lever, pump.pipe); J(jug, K.funnel);
       oilShadows(K.root);
       return K;
     }
@@ -208,8 +200,23 @@ function oilStillOn() {
       oilStill.g.visible = true; root.visible = false; root.matrixWorldAutoUpdate = false;
     }
 if (typeof perfEvery === 'function') perfEvery(2000, oilStillOn);
+// A drum on casters with a lever pump, its hose and nozzle
+function oilDollyMake(K, color, label, home) {
+      const dolly = { g: oilGroup(K.root), ...OIL_ROLL.dolly }, d = dolly.g;
+      mmCyl(d, 0.34, 0.8, color, 0, 0.55, 0); mmCyl(d, 0.36, 0.04, 'dark', 0, 0.13, 0); mmCyl(d, 0.05, 0.42, 'steel', 0, 1.15, 0);
+      [[-0.24, 0.24], [0.24, 0.24], [-0.24, -0.24], [0.24, -0.24]].forEach(([x, z]) => mmCyl(d, 0.055, 0.05, 'black', x, 0.055, z, { axis: 'x' }));
+      mmLabel(d, label, 0.36, 0.12, 0, 0.62, 0.345, { bg: '#111827', fg: '#ffffff' });
+      [-0.1, 0.1].forEach(z => mmRod(d, [-0.3, 0.75, z], [-dolly.len, dolly.gy, z], 0.014, 'steel')); mmRod(d, [-dolly.len, dolly.gy, -0.17], [-dolly.len, dolly.gy, 0.17], 0.02, 'black');
+      dolly.lever = oilGroup(d, 0, 1.3, 0); mmRod(dolly.lever, [0, 0, 0], [0, 0.05, -0.46], 0.015, 'steel'); mmCyl(dolly.lever, 0.026, 0.13, 'black', 0, 0.047, -0.44, { axis: 'z' });
+      const nz = oilGroup(d, 0.38, 0.72, 0); mmRod(nz, [0, 0.16, 0], [0, 0, 0], 0.024, 'dark'); mmRod(nz, [0, 0, 0], [0, -0.16, 0], 0.014, 'steel');
+      dolly.nozzle = { g: nz, p: nz.position.clone(), q: nz.quaternion.clone(), parent: d };
+      dolly.hose = oilHoseMake(K.root); dolly.root = K.root;
+      oilPut(dolly, home);
+      oilHoseShape(dolly);
+      return dolly;
+    }
 // Where a thing on casters stands: its middle, and h the way from there to its handle. (its own -x is the handle's end)
-function oilPut(R, p) { R.x = p.x; R.z = p.z; R.h = p.h; R.g.position.set(p.x, 0, p.z); R.g.rotation.y = p.h + Math.PI / 2; R.g.updateMatrixWorld(true); if (oilKit && R === oilKit.dolly) oilHoseShape(); }
+function oilPut(R, p) { R.x = p.x; R.z = p.z; R.h = p.h; R.g.position.set(p.x, 0, p.z); R.g.rotation.y = p.h + Math.PI / 2; R.g.updateMatrixWorld(true); if (R.hose) oilHoseShape(R); }
 function oilPanLevel(k) { const o = oilKit ? oilKit.pan.oil : null; if (o) { o.visible = k > 0.004; o.position.y = 0.075 * Math.min(1, k); } if (oilKit) oilKit.pan.level = k; }
 function oilPipe(k) { const p = oilKit ? oilKit.pump.pipe : null; if (p) { p.rotation.x = 0; p.position.y = 0.2 + 0.6 * (1 - k); } }
 const OIL_FUNNEL = [-0.19, 0, 0];   // (it stands beside the jug's handle, taken along with it: on the cap it was over his reach on the engine bay)
@@ -226,13 +233,12 @@ function oilHoseMake(parent) {
       return m;
     }
 const oilHoseV = Array.from({ length: 6 }, () => new THREE.Vector3());
-function oilHoseShape() {
-      const K = oilKit; if (!K || !K.hose) return;
-      const [a, b, c, p, t, n] = oilHoseV, H = OIL_HOSE, P = K.hose.geometry.attributes.position, N = K.hose.geometry.attributes.normal;
-      K.root.worldToLocal(K.dolly.g.localToWorld(a.set(0.05, 1.05, 0))); K.nozzle.updateWorldMatrix(true, false); K.root.worldToLocal(K.nozzle.localToWorld(b.set(0, 0.16, 0)));
+function oilHoseShape(D) {
+      const [a, b, c, p, t, n] = oilHoseV, H = OIL_HOSE, P = D.hose.geometry.attributes.position, N = D.hose.geometry.attributes.normal, nz = D.nozzle.g;
+      D.root.worldToLocal(D.g.localToWorld(a.set(0.05, 1.05, 0))); nz.updateWorldMatrix(true, false); D.root.worldToLocal(nz.localToWorld(b.set(0, 0.16, 0)));
       // (it keeps its length: the nearer its ends, the lower it hangs, never into the floor)
       const d = a.distanceTo(b), sag = Math.min((a.y + b.y) / 2 - 0.12, Math.sqrt(Math.max(0.04, 2.6 * 2.6 - d * d)) * 0.5);
-      c.copy(a).add(b).multiplyScalar(0.5); c.y -= sag; const out = Math.max(0, 0.5 - d) * 0.7; c.x += Math.cos(K.dolly.g.rotation.y) * out; c.z -= Math.sin(K.dolly.g.rotation.y) * out;
+      c.copy(a).add(b).multiplyScalar(0.5); c.y -= sag; const out = Math.max(0, 0.5 - d) * 0.7; c.x += Math.cos(D.g.rotation.y) * out; c.z -= Math.sin(D.g.rotation.y) * out;
       for (let i = 0; i <= H.n; i++) {
         const k = i / H.n, u = 1 - k;
         p.set(0, 0, 0).addScaledVector(a, u * u * u).addScaledVector(c, 3 * u * k).addScaledVector(b, k * k * k);
@@ -247,7 +253,7 @@ function oilHoseShape() {
 function oilCircles() {
       const D = OIL_HOME.drums.map(d => ({ ...d, r: 0.47 })), S = OIL_HOME.shelf;
       const out = [...D, { x: S.x, z: S.z - 0.5, r: 0.36 }, { x: S.x, z: S.z + 0.5, r: 0.36 }], K = oilKit;
-      [[K && K.pan || OIL_HOME.pan, 0.42, [-0.3, 0.3]], [K && K.dolly || OIL_HOME.dolly, 0.38, [0]]].forEach(([R, r, at]) => { if (oilJob && oilJob.rolling && oilJob.rolling === R) return; at.forEach(k => out.push({ x: R.x + Math.sin(R.h) * k, z: R.z + Math.cos(R.h) * k, r })); });
+      [[K && K.pan || OIL_HOME.pan, 0.42, [-0.3, 0.3]], [K && K.dolly || OIL_HOME.dolly, 0.38, [0]], [K && K.hyd || OIL_HOME.hyd, 0.38, [0]]].forEach(([R, r, at]) => { if (oilJob && oilJob.rolling && oilJob.rolling === R) return; at.forEach(k => out.push({ x: R.x + Math.sin(R.h) * k, z: R.z + Math.cos(R.h) * k, r })); });
       return out;
     }
 
@@ -394,11 +400,15 @@ const oilStep = (ctx, title, min, fn, say) => machineStep({ ...ctx, work: () => 
 
 // --- The machine -------------------------------------------------------------------------------------------
 function oilMode(v) { return garageLiftFor(v, 'oil'); }
+// What goes in and what it is called: the engine's oil, or the hydraulic oil (oilJob.hyd)
+const OIL_HYD_L = 20;   // (the pail he asks for)
+function oilJobParts(J = oilJob) { const P = maintParts(J.v); return J.hyd ? { ...P, oil: P.hydraulics, oilLitres: OIL_HYD_L, oilFilter: 'A hydraulic return filter', airFilter: null } : P; }
+const oilLevelKey = () => (oilJob && oilJob.hyd ? 'hydLevel' : 'oilLevel');
 function oilRay(mesh, from, dir, far) { const r = new THREE.Raycaster(from, dir, 0, far); return r.intersectObject(mesh, true).find(h => { for (let o = h.object; o && o !== mesh.parent; o = o.parent) if (!o.visible || o.userData.oilRig) return false; return true; }) || null; }
 // Where everything is for this machine, hall-local, and how high it goes up
 function oilSpec(v) {
       const mode = oilMode(v), mesh = vehicleMeshes[v.id], spot = hallLiftSpot(mode), G = wnBuilt.hall.position, F = G.y + HALL_FLOOR_Y;
-      const heavy = mode !== 'lift4', S = { mode, heavy, litres: maintParts(v).oilLitres, up: 0 };
+      const heavy = mode !== 'lift4', S = { mode, heavy, litres: oilJobParts().oilLitres, up: 0 };
       mesh.updateMatrixWorld(true);
       if (mode === 'floor') {
         // (at the side toward the west aisle, where the machine comes out furthest at the height of his hands)
@@ -463,19 +473,21 @@ if (typeof finishKeloPose === 'function') {
 // What was done of it, kept with the vehicle: drained, plug (back in), filter, emptied (the pan), air, poured (the oil taken from
 // the stock), filled, all; pan: where it stands with the filters and the old oil (lv) on it. An old save counted the steps
 // of the pit's three in v.hallWork.oil: 1 drained, 2 new filter and fresh oil in, 3 checked.
-function oilDone(v) {
+function oilDone(v, hyd = false) {
+      if (hyd) return v.hydDone || (v.hydDone = {});
       const w = v.hallWork && v.hallWork.oil;
       if (!v.oilDone && w > 0) v.oilDone = w > 1 ? { drained: 1, plug: 1, filter: 1, emptied: 1, air: 1, filled: 1 } : { drained: 1, plug: 1 };
       if (v.hallWork && 'oil' in v.hallWork) delete v.hallWork.oil;
       return v.oilDone || (v.oilDone = {});
     }
-function oilMark(v, ...keys) { const d = oilDone(v); keys.forEach(k => { d[k] = 1; }); if (typeof savePersistentBrainState === 'function') savePersistentBrainState(); }
+function oilMark(v, ...keys) { const d = oilJob && oilJob.v === v ? oilJob.done : oilDone(v); keys.forEach(k => { d[k] = 1; }); if (typeof savePersistentBrainState === 'function') savePersistentBrainState(); }
 // As he starts on a machine: its fittings on it, the pan with nothing left on it but the tools
-async function oilBegin(v) {
+async function oilBegin(v, hyd = false) {
       oilStillOff();
       await oilKitBuild();
       if (!oilKit || !vehicleMeshes[v.id]) return null;
-      oilJob = { v, done: oilDone(v) };
+      oilJob = { v, hyd, done: oilDone(v, hyd) };
+      if (hyd) oilJob.done.air = 1;   // (no air filter in this one)
       oilJob.S = oilSpec(v);
       if (!oilJob.S) { oilJob = null; return null; }
       oilRigMake();
@@ -490,8 +502,8 @@ async function oilBringPan(ctx) {
       // (gone on with: it stands beside the machine with all of it on)
       if (D.pan) { const h = oilHimAt(K.pan); await ctx.walk(h.x - 0.2, h.z + 0.3); return oilRoll(ctx, K.pan, oilEasePoses(K.pan, S.pan), S.mode === 'floor' ? 'Drain pan beside the drain valve' : 'Drain pan under the plug'); }
       const stock = [];
-      if (!D.filter) stock.push([K.shelfFilter, K.filterNew, 'The new oil filter onto the pan']);
-      if (!D.air && maintParts(J.v).airFilter) stock.push([K.shelfAir, K.airNew, 'The new air filter with it']);
+      if (!D.filter) stock.push([K.shelfFilter, K.filterNew, J.hyd ? 'The new return filter onto the pan' : 'The new oil filter onto the pan']);
+      if (!D.air && oilJobParts().airFilter) stock.push([K.shelfAir, K.airNew, 'The new air filter with it']);
       oilFilterSize(S.heavy);
       for (const [from, to, title] of stock) {
         await ctx.walk(H.shelf.x + 0.85, from === K.shelfAir ? H.shelf.z + 0.5 : H.shelf.z + 0.12);
@@ -500,7 +512,7 @@ async function oilBringPan(ctx) {
         await ctx.walk(H.pan.x + 0.95, H.pan.z);
         await garageSetDown(to, ctx);
       }
-      if (!D.filter) useWorkshopSupply('oilFilter', 1, 'Oil change');
+      if (!D.filter && !J.hyd) useWorkshopSupply('oilFilter', 1, 'Oil change');
       const R = K.pan, out = { x: H.pan.x + 3.1, z: 10.9, h: -Math.PI / 2 }, him = oilHimAt(R);
       await ctx.walk(him.x + 0.9, Math.min(him.z, 12));
       const go = oilEasePoses(R, out);
@@ -530,8 +542,9 @@ function oilWrenchAt(q, stroke, side, C, len, along) {
 async function oilDrain(ctx) {
       const J = oilJob, S = J.S, v = J.v, s = maintService(v), side = S.mode === 'floor', C = oilWorld(S.plug), plug = J.plug, P0 = plug.position.clone(), hold = new THREE.Vector3(), face = () => C;
       if (side) C.x -= 0.06;
-      if (!J.done.drained && (!Number.isFinite(s.oilLevel) || s.oilLevel <= 0)) s.oilLevel = 0.6;
-      const L0 = s.oilLevel, out = (k, t) => { plug.position.copy(P0); plug.position[side ? 'x' : 'y'] -= 0.05 * k; plug.rotation[side ? 'x' : 'y'] = -(side ? 1 : 1) * t; };
+      const lk = oilLevelKey();
+      if (!J.done.drained && (!Number.isFinite(s[lk]) || s[lk] <= 0)) s[lk] = 0.6;
+      const L0 = s[lk], out = (k, t) => { plug.position.copy(P0); plug.position[side ? 'x' : 'y'] -= 0.05 * k; plug.rotation[side ? 'x' : 'y'] = -(side ? 1 : 1) * t; };
       // (gone on with after a reload, the oil out already: the plug hangs by its first threads)
       const run = !J.done.drained;
       if (!run) out(1, 11);
@@ -550,12 +563,12 @@ async function oilDrain(ctx) {
         const a = plug.position.clone();
         if (run) await wsAnimate(700, k => { plug.position.copy(a); if (side) { plug.position.x -= 0.16 * k; plug.position.z += 0.2 * k; } else { plug.position.x -= 0.24 * k; plug.position.z += 0.1 * k; plug.position.y -= 0.12 * k; } });
         const b = plug.position.clone();
-        if (run) await oilStep(ctx, `Old oil draining: ${S.litres} L`, 2 + S.litres / 15, k => {
+        if (run) await oilStep(ctx, J.hyd ? `Hydraulic oil draining: ${S.litres} L` : `Old oil draining: ${S.litres} L`, 2 + S.litres / 15, k => {
           const lv = k * Math.min(1, S.litres / 40), y0 = (0.045 + 0.075 * lv) * OIL_U, w = k < 0.98 ? 1 - 0.65 * k : 0;
           st.visible = w > 0; st.scale.set(0.02 * w, S.plug.y - y0, 0.02 * w); st.position.set(lip - tilt, (S.plug.y + y0) / 2, S.plug.z - (side ? 0.32 * 0 : 0)); st.rotation.z = side ? -Math.atan2(tilt, S.plug.y) : 0;
-          oilPanLevel(lv); J.done.lv = +lv.toFixed(3); s.oilLevel = L0 * (1 - k);
-        }, `Black and thin. ${S.litres} litres out of the ${plainItem(v.name).toLowerCase()}.`);
-        st.visible = false; s.oilLevel = 0; if (run) oilMark(v, 'drained');
+          oilPanLevel(lv); J.done.lv = +lv.toFixed(3); s[lk] = L0 * (1 - k);
+        }, `${J.hyd ? 'Dark and a bit cloudy' : 'Black and thin'}. ${S.litres} litres out of the ${plainItem(v.name).toLowerCase()}.`);
+        st.visible = false; s[lk] = 0; if (run) oilMark(v, 'drained');
         await oilStep(ctx, 'New washer, drain plug back in', 0.3, k => { const e = Math.min(1, k * 2.5), f = Math.max(0, (k - 0.4) / 0.6), T = { x: P0.x, y: P0.y, z: P0.z }; T[side ? 'x' : 'y'] -= 0.05 * (1 - f); plug.position.lerpVectors(b, new THREE.Vector3(T.x, T.y, T.z), e * e * (3 - 2 * e)); plug.rotation[side ? 'x' : 'y'] = f * 9; }, 'New crush washer on the plug. Started by hand.');
         plug.position.copy(P0);
       } finally { free(); st.visible = false; }
@@ -567,7 +580,7 @@ async function oilDrain(ctx) {
       oilMark(v, 'plug');
     }
 async function oilFilterSwap(ctx) {
-      const J = oilJob, S = J.S, v = J.v, P = maintParts(v), side = S.mode === 'floor', can = J.can, up = new THREE.Vector3(0, 1, 0), K = oilKit, hgt = 0.3 * can.scale.y, mid = new THREE.Vector3();
+      const J = oilJob, S = J.S, v = J.v, P = oilJobParts(), side = S.mode === 'floor', can = J.can, up = new THREE.Vector3(0, 1, 0), K = oilKit, hgt = 0.3 * can.scale.y, mid = new THREE.Vector3();
       const axis = () => { can.updateWorldMatrix(true, false); return can.localToWorld(mid.set(0, 0.18, 0)); };   // (its middle, a hand's height up it)
       const face = () => oilWorld(S.filter), a0 = side ? -0.3 : 0.55;
       if (S.mode !== 'floor' || S.filter.z !== S.plug.z) await garageTurnTo(face());
@@ -731,29 +744,30 @@ async function oilJugFill(ctx, bay, stand) {
     }
 function oilFunnelRest(jug) { jug.updateWorldMatrix(true, false); return { p: jug.localToWorld(new THREE.Vector3(...OIL_FUNNEL)), q: jug.getWorldQuaternion(new THREE.Quaternion()) }; }
 async function oilDollyFill(ctx, bay, stand) {
-      const K = oilKit, J = oilJob, v = J.v, P = maintParts(v), s = maintService(v), R = K.dolly, at = { x: stand.x - 0.15, z: stand.z + 0.95, h: -Math.PI / 2 }, near = { x: at.x - 1.2, z: at.z, h: -Math.PI / 2 };
+      const K = oilKit, J = oilJob, v = J.v, P = oilJobParts(), s = maintService(v), lk = oilLevelKey(), home = J.hyd ? OIL_HOME.hyd : OIL_HOME.dolly, R = J.hyd ? K.hyd : K.dolly, at = { x: stand.x - 0.15, z: stand.z + 0.95, h: -Math.PI / 2 }, near = { x: at.x - 1.2, z: at.z, h: -Math.PI / 2 };
       const him = oilHimAt(R); await ctx.walk(him.x, him.z);
-      const way = oilWay(ctx, R, near);
-      if (!way || !(await oilRoll(ctx, R, way, 'Rolling the oil dolly to the machine', 'Fresh oil by the drum: too much of it for a jug.')) || !(await oilRoll(ctx, R, oilEasePoses(R, at)))) return false;
+      // (come from the side: turned toward the machine on the spot first, or it swung round faster than he walked)
+      const way = oilWay(ctx, R, near), turned = way && Math.abs(oilTurn(way[way.length - 1].h, at.h)) > 0.9;
+      if (!way || !(await oilRoll(ctx, R, way, J.hyd ? 'Rolling the hydraulic oil to the machine' : 'Rolling the oil dolly to the machine', 'Fresh oil by the drum: too much of it for a jug.')) || !(await oilRoll(ctx, R, [...(turned ? oilSpinPoses(R, at.h) : []), ...oilEasePoses(turned ? { x: near.x, z: near.z, h: at.h } : R, at)]))) return false;
       await ctx.walk(stand.x, stand.z);
       const B = bay(); if (!B) return false;
       await garageTurnTo(B);
-      const N = K.tools.nozzle, nz = N.g, w = new THREE.Vector3(), get = () => { nz.updateWorldMatrix(true, false); return nz.localToWorld(w.set(0, 0.08, 0)); }, away = new THREE.Vector3(indoorTrip.pos.x - B.x, 0, indoorTrip.pos.z - B.z).normalize();
+      const N = R.nozzle, nz = N.g, w = new THREE.Vector3(), get = () => { nz.updateWorldMatrix(true, false); return nz.localToWorld(w.set(0, 0.08, 0)); }, away = new THREE.Vector3(indoorTrip.pos.x - B.x, 0, indoorTrip.pos.z - B.z).normalize();
       const inAt = () => ({ p: new THREE.Vector3(B.x + away.x * 0.12, B.y + 0.1, B.z + away.z * 0.12), q: oilAxes(new THREE.Vector3(away.x, 0.8, away.z), new THREE.Vector3(away.z, 0, -away.x)) });
-      const go = async (to, ms) => { await oilEase(nz, () => { oilHoseShape(); return to(); }, ms, 0.05); oilHoseShape(); };
+      const go = async (to, ms) => { await oilEase(nz, () => { oilHoseShape(R); return to(); }, ms, 0.05); oilHoseShape(R); };
       const hand = async fn => { await oilLook(get()); const free = await oilReach(get); try { await oilHandsThere(null, get); await fn(); } finally { free(); } };
       const b = new THREE.Vector3(), lever = () => { R.lever.updateWorldMatrix(true, false); return R.lever.localToWorld(b.set(0, 0.047, -0.44)); };
       await hand(async () => { ctx.say('The nozzle into the filler'); await go(inAt, 1300); });
       await garageTurnTo(lever());
       const free = await oilReach(lever);
-      try { await oilHandsThere(null, lever); await oilStep(ctx, `Refilling: ${P.oilLitres} L of ${P.oil.replace(/^An? [\d ]*L? ?(drum|pail|jug) of /i, '')}`, 1 + P.oilLitres / 10, (k, t) => { R.lever.rotation.x = -0.3 * Math.sin(t * 3.6); s.oilLevel = k; }, `${P.oilLitres} litres, stroke by stroke, the meter counting.`); } finally { free(); R.lever.rotation.x = 0; }
-      s.oilLevel = 1; oilMark(v, 'filled');
-      await hand(async () => { ctx.say('The nozzle back on the dolly'); const rest = () => { N.parent.updateWorldMatrix(true, false); return { p: N.parent.localToWorld(N.p.clone()), q: N.parent.getWorldQuaternion(new THREE.Quaternion()).multiply(N.q) }; }; oilLook(rest().p); await go(rest, 1300); nz.position.copy(N.p); nz.quaternion.copy(N.q); oilHoseShape(); });
+      try { await oilHandsThere(null, lever); await oilStep(ctx, `Refilling: ${P.oilLitres} L of ${P.oil.replace(/^An? [\d ]*L? ?(drum|pail|jug) of /i, '')}`, 1 + P.oilLitres / 10, (k, t) => { R.lever.rotation.x = -0.3 * Math.sin(t * 3.6); s[lk] = k; }, `${P.oilLitres} litres, stroke by stroke, the meter counting.`); } finally { free(); R.lever.rotation.x = 0; }
+      s[lk] = 1; oilMark(v, 'filled');
+      await hand(async () => { ctx.say('The nozzle back on the dolly'); const rest = () => { N.parent.updateWorldMatrix(true, false); return { p: N.parent.localToWorld(N.p.clone()), q: N.parent.getWorldQuaternion(new THREE.Quaternion()).multiply(N.q) }; }; oilLook(rest().p); await go(rest, 1300); nz.position.copy(N.p); nz.quaternion.copy(N.q); oilHoseShape(R); });
       J.dollyBack = async () => {
         const h = oilHimAt(R); await ctx.walk(h.x, h.z);
-        const back = { x: OIL_HOME.dolly.x + 1.3, z: OIL_HOME.dolly.z, h: Math.PI / 2 };
+        const back = J.hyd ? { x: home.x, z: home.z + 1.3, h: 0 } : { x: home.x + 1.3, z: home.z, h: Math.PI / 2 };
         if (!(await oilRoll(ctx, R, oilEasePoses(R, near), 'The oil dolly back to its place'))) return;
-        const w2 = oilWay(ctx, R, back); if (w2 && await oilRoll(ctx, R, w2)) await oilRoll(ctx, R, oilEasePoses(R, OIL_HOME.dolly));
+        const w2 = oilWay(ctx, R, back); if (w2 && await oilRoll(ctx, R, w2)) await oilRoll(ctx, R, oilEasePoses(R, home));
       };
       return true;
     }
@@ -787,6 +801,10 @@ async function oilChange(ctx, H) {
         await oilFilterSwap(ctx);
         if (!(await oilPanOut(ctx))) return false;
       }
+      if (J.hyd && !D.seals) {
+        await hydSeals(ctx);
+        if (!indoorTrip.active) return false;
+      }
       await ctx.walk(H.nose.x, H.nose.z);
       await H.down();
       oilRigGone();
@@ -795,8 +813,8 @@ async function oilChange(ctx, H) {
       if (!D.air) await oilAir(ctx, H.bay, H.nose);
       if ((oilKit.pan.level || 0) > 0 || Math.hypot(oilKit.pan.x - OIL_HOME.pan.x, oilKit.pan.z - OIL_HOME.pan.z) > 0.2) { if (!(await oilEmpty(ctx))) return false; }
       if (!indoorTrip.active) return false;
-      if (!D.filled) { if (!D.poured) { useWorkshopSupply('engineOil', 1, 'Oil change'); oilMark(v, 'poured'); } if (!(await (S.litres > OIL_JUG_L ? oilDollyFill : oilJugFill)(ctx, H.bay, H.nose))) return false; }
-      await oilCheck(ctx, H.bay, H.nose);
+      if (!D.filled) { if (!J.hyd && !D.poured) { useWorkshopSupply('engineOil', 1, 'Oil change'); oilMark(v, 'poured'); } if (!(await (S.litres > OIL_JUG_L ? oilDollyFill : oilJugFill)(ctx, H.bay, H.nose))) return false; }
+      if (J.hyd) await hydCheck(ctx, H.nose); else await oilCheck(ctx, H.bay, H.nose);
       const back = J.jugBack || J.dollyBack;
       if (back) await back();
       await ctx.walk(H.nose.x, H.nose.z);

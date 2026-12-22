@@ -820,7 +820,7 @@ function lookWeatherMaterial(m, key) {
       const prev = m.onBeforeCompile, W = LOOK.weather, roof = key === 'metalroof' || key === 'shingles';
       m.onBeforeCompile = function (shader, r) {
         if (prev && prev !== THREE.Material.prototype.onBeforeCompile) prev.call(this, shader, r);
-        shader.vertexShader = 'varying vec3 vLookObj;\nvarying vec3 vLookW;\nvarying float vLookUp;\n' + shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n\tvLookObj = transformed;\n\tvLookW = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;\n\tvLookUp = abs( normalize( objectNormal ).y );');
+        shader.vertexShader = 'varying vec3 vLookObj;\nvarying vec3 vLookW;\nvarying float vLookUp;\n' + shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n\tvLookObj = transformed;\n\t\n#ifdef USE_BATCHING\n\tvLookW = ( modelMatrix * batchingMatrix * vec4( transformed, 1.0 ) ).xyz;\n#else\n\tvLookW = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;\n#endif\n\tvLookUp = abs( normalize( objectNormal ).y );');
         shader.fragmentShader = 'varying vec3 vLookObj;\nvarying vec3 vLookW;\nvarying float vLookUp;\n' + shader.fragmentShader
           .replace('#include <color_fragment>', `#include <color_fragment>
 	{
@@ -835,6 +835,8 @@ function lookWeatherMaterial(m, key) {
           .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
 	${roof ? '' : `roughnessFactor = min( 1.0, roughnessFactor + 0.12 * ( 1.0 - smoothstep( 0.0, ${W.grimeH.toFixed(2)}, vLookObj.y ) ) * ( 1.0 - smoothstep( 0.5, 0.8, vLookUp ) ) );`}`);
       };
+      // (measured on the thing itself, or it knows a batch: js/twins.js)
+      if (prev === THREE.Material.prototype.onBeforeCompile) m.userData.batchOwn = m.onBeforeCompile;
       const key0 = m.customProgramCacheKey;
       m.customProgramCacheKey = function () { return (key0 ? key0.call(this) : '') + '|lookWeather' + (roof ? 'R' : 'W'); };
       m.needsUpdate = true;
@@ -1047,6 +1049,16 @@ function lookRoofOverLens(o) {
       if (typeof fcamViewOn !== 'function' || !fcamViewOn()) return false;
       return camera.position.y < lookRoofB.setFromObject(o).max.y + (lookRoofKept.has(o) ? 0.3 : -0.3);
     }
+// The Workshop's decks are in the roofs' list, but they are floors too. With the lens in there and him somewhere else
+// (or on another floor), the floor under the lens stays and what is over it goes: for a visitor by the floor he is on
+// (js/shopvisit.js), in Explore by the height of the lens. null: not a floor, or the lens is not in that building (BUG-226)
+function lookRoofFloorShown(o, camIn, kIn) {
+      const n = typeof wsDeckMeshes !== 'undefined' && wsDeckMeshes.includes(o) ? 2 : typeof wsDeck3Meshes !== 'undefined' && wsDeck3Meshes.includes(o) ? 3 : 0;
+      if (!n || !camIn) return null;
+      if (typeof shopVisit !== 'undefined' && shopVisit.on) return shopVisit.floor >= n;
+      if (kIn) return null;   // (his own floor decides)
+      return camera.position.y > lookRoofB.setFromObject(o).max.y;
+    }
 function lookRoofApply() {
       const now = performance.now();
       if (now - lookRoof.at < 250 && lookRoof.mode !== 'on') {
@@ -1069,6 +1081,8 @@ function lookRoofApply() {
           const kIn = k && (root === hisRoot || (box.containsPoint(lookRoofV.set(k.x, Math.max(box.min.y, Math.min(box.max.y, k.y + 0.5)), k.z))));
           const camIn = box.containsPoint(camera.position);
           if (mode === 'auto' && !kIn && !camIn) return;
+          const floor = lookRoofFloorShown(o, camIn, kIn);
+          if (floor !== null) { if (!floor) want.add(o); return; }
           // in his building, only what is above his floor; elsewhere (Off) everything in the list
           if (kIn) { lookRoofB.setFromObject(o); if (!lookRoofB.isEmpty() && lookRoofB.min.y < k.y + 0.9) return; }
           if (kIn) inside.add(o);

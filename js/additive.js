@@ -184,7 +184,7 @@ function wshHands(fn, held = true) {
       return () => { if (typeof clearKeloReach === 'function') clearKeloReach(eased); };
     }
 function wshHandsEase(fn, from) {
-      const t0 = performance.now(), L = new THREE.Vector3(), R = new THREE.Vector3(), side = new THREE.Vector3();
+      const ran = keloClock(), L = new THREE.Vector3(), R = new THREE.Vector3(), side = new THREE.Vector3();
       let ms = null, done = false;
       return () => {
         const p = fn();
@@ -199,7 +199,7 @@ function wshHandsEase(fn, from) {
           ms = d / WSH_HAND_SPEED * 1000;
           if (ms < 60) { done = true; return p; }
         }
-        const k = Math.min(1, (performance.now() - t0) / ms);
+        const k = Math.min(1, ran() / ms);
         if (k >= 1) { done = true; return p; }
         const e = k * k * (3 - 2 * k);
         const ol = tl ? (from.l ? from.l.clone().lerp(tl, e) : tl.clone()) : null, or = tr ? (from.r ? from.r.clone().lerp(tr, e) : tr.clone()) : null;

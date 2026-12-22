@@ -205,12 +205,12 @@ const WORKSHOP_STATIONS = {
   // foot: what really stands on the floor there, as boxes [x0, x1, z0, z1] from the station's centre,
   // measured off the built models (js/weldstudio.js: the table, the welder on its cart, the stock rack,
   // spare cylinders and offcut bin on the left, the extractor's wall post; js/workbench.js: the bench and
-  // its two sawhorses; the weld bay's west screen is in the rack's box). wsObstacles covers each box with circles, so no route clips a corner of them.
+  // the steel one beside it; the weld bay's west screen is in the rack's box). wsObstacles covers each box with circles, so no route clips a corner of them.
   weld: { local: { x: -2.8, z: -17.6 }, floor: 1, rotY: 0, size: { w: 3.4, d: 2.2 }, label: 'Welding Studio',
     foot: [[-1.2, 1.2, -0.7, 0.7], [0.86, 1.96, 0, 0.85], [1.34, 1.96, -0.79, 0], [-2.0, -1.25, -2.1, 0.85], [-1.69, -1.11, -2.02, -1.74], [-0.49, -0.11, -2.06, -0.5],
       [3.52, 4.48, -0.13, 0.19], [3.52, 4.48, 0.19, 0.51], [3.52, 4.48, 0.51, 0.83]] },   // (the last three: the crane pillar's base plate, js/weldcrane.js WELD_CRANE, in strips so its circles hug it)
   bench: { local: { x: 2.8, z: -18.5 }, floor: 1, rotY: 0, size: { w: 3.2, d: 1.8 }, label: 'Work Bench',
-    foot: [[-1.1, 2.5, -0.46, 0.46], [2.65, 4.45, -0.45, 0.45]] },   // (the bench with its sawhorses; the drill press and band saw's own: js/benchtools.js)
+    foot: [[-1.1, 1.15, -0.46, 0.46], [1.22, 4.45, -0.45, 0.45]] },   // (the bench; the steel one with the drill press, saws, notcher and vise: js/benchtools.js, js/metalbench.js)
   assembly: { local: { x: -5.9, z: 4.6 }, floor: 1, rotY: 0, size: { w: 17, d: 12.7 }, label: 'Hangar build bay 1', world: { x: 33.1 - 2.7, z: -16.5 - 1.85 } },
   assembly2: { local: { x: -5.9, z: 4.6 }, floor: 1, rotY: 0, size: { w: 7.0, d: 3.6 }, label: 'Hangar build bay 2', world: { x: 33.1 - 7.6, z: -16.5 + 6.5 } },
   smallAssembly: { local: { x: -5.9, z: 4.6 }, floor: 1, rotY: 0, size: { w: 3.4, d: 4.6 }, label: 'Small-parts assembly bay' },

@@ -131,8 +131,8 @@ function hallContext(site, def, model, stop) {
 const HALL_HEAVY_KINDS = new Set(['excavator', 'dozer', 'grader', 'mixer', 'paver', 'soilroller', 'tandemroller', 'combine', 'graintruck', 'wrecker']);
 function garageLiftFor(v, service) {
       const s = vehicleSizeOf(v);
-      // (a column lift takes a machine by its wheels: on tracks or drums it stays on the floor for its oil, js/oilchange.js)
-      if (service === 'oil' && OIL_FLOOR_KINDS.has(v.kind)) return 'floor';
+      // (a column lift takes a machine by its wheels: on tracks or drums it stays on the floor, whatever the job, BUG-186)
+      if (OIL_FLOOR_KINDS.has(v.kind)) return 'floor';
       if (HALL_HEAVY_KINDS.has(v.kind) || (s && (Math.min(s.x, s.z) > 3.9 || Math.max(s.x, s.z) > 10))) return 'columns';
       return /^(tires|brakes|engine)$/.test(service) ? 'lift2' : 'lift4';
     }
@@ -145,7 +145,7 @@ function hallLiftSpot(lift) {
 // Raise the lift he uses (and the vehicle on it) to h over the floor
 async function hallLiftTo(ctx, h, ms = 2500) {
       const v = wnTrip.vehicle, from = wnTrip.liftH || 0;
-      if (Math.abs(from - h) < 0.01) return;
+      if (wnTrip.lift === 'floor' || Math.abs(from - h) < 0.01) return;
       const m = wnTrip.lift === 'columns' ? null : hallMachineModel(wnTrip.lift);
       const parts = m ? m.userData.carriages || m.userData.runways : wnBuilt.hall.userData.parts.columns;
       await ctx.animate(ms, k => {
@@ -245,13 +245,13 @@ async function garageStep(ctx, point, title, ms, anim = null, speech = null) {
       const G = ctx.site.group.position, pos = indoorTrip.pos;
       ctx.face(p.x - G.x, p.z - G.z);
       const pose = () => { const q = point() || p; reachPose(q.y - pos.y, Math.hypot(q.x - pos.x, q.z - pos.z)); };
-      const t0 = performance.now(), l = new THREE.Vector3(), r = new THREE.Vector3();
+      const ran = keloClock(), l = new THREE.Vector3(), r = new THREE.Vector3();
       // (something low or well out in front: he bends to it first, then his hands go out; sent at once they stopped 25-33 cm
       // short while he was still going down, BUG-122)
       indoorTrip.pose = pose;
       if (indoorTrip.pos.y + KELO_SHOULDER.y * 0.55 > p.y || Math.hypot(p.x - pos.x, p.z - pos.z) > 0.7) await ctx.wait(600);
       const free = wshHands(() => {
-        const q = point() || p, t = (performance.now() - t0) / 1000, f = indoorTrip.rotY, sx = Math.cos(f) * 0.13, sz = -Math.sin(f) * 0.13;
+        const q = point() || p, t = ran() / 1000, f = indoorTrip.rotY, sx = Math.cos(f) * 0.13, sz = -Math.sin(f) * 0.13;
         l.set(q.x - sx, q.y + 0.03 * Math.sin(t * 3), q.z - sz); r.set(q.x + sx, q.y + 0.04 * Math.sin(t * 4 + 1), q.z + sz);
         return { l, r };
       });
@@ -302,8 +302,8 @@ function hallHoistSet(x, z, ry) {
       if (m) { m.position.x = x; m.position.z = z; m.rotation.y = ry; }
     }
 function hallHoistHands(m, pump = 0) {
-      const t0 = performance.now();
-      return wshHands(() => ({ l: wshWorld(m, -0.08, 1.75, -1.03), r: wshWorld(m, 0.08, 1.5 + pump * 0.12 * Math.sin((performance.now() - t0) / 1000 * 7), -1.03) }));
+      const ran = keloClock();
+      return wshHands(() => ({ l: wshWorld(m, -0.08, 1.75, -1.03), r: wshWorld(m, 0.08, 1.5 + pump * 0.12 * Math.sin(ran() / 1000 * 7), -1.03) }));
     }
 async function hallHoistGo(ctx, to) {
       const d = WORKSHOP_MACHINES.hoist, m = hallMachineModel('hoist');
@@ -381,9 +381,11 @@ async function runGarageHallVisit(plan) {
           wnShowInsides(true);
           if (!(await wnBoard(v))) return false;
           inHall = true;
+          if (lift === 'floor') await trackPoseGo(v, 'travel');   // (boom down under the door, bucket off the ground)
           state.moodTitle = `Driving the ${nm} ${lift === 'floor' ? 'into bay 2' : `onto the ${lift === 'lift2' ? 'two-post' : lift === 'lift4' ? 'four-post' : 'column'} lift`}`;
           await wnDriveAlong(v, [{ x: bay.x, z: front.z }, { x: bay.x, z: GARAGE_HALL.z + GARAGE_HALL.d / 2 + 1 }, at], 7000);
           state.botRotY = Math.PI;
+          if (lift === 'floor') { state.moodTitle = v.kind === 'excavator' ? 'Bucket down on the floor' : 'Blade down on the floor'; await trackPoseGo(v, 'ground'); }
           await wnPark(v);
           v.hallStay = home;   // (saved with it: a game loaded again in mid job finds it on its lift, and he walks in to finish)
         } else {
@@ -451,16 +453,19 @@ async function runGarageHallVisit(plan) {
           try {
             wnTrip.lift = null;
             if (state.riding === v.id || (await wnBoard(v)) || ((await keloWalkUpTo(v, 8000)) && (await wnBoard(v)))) {
+              if (lift === 'floor') { if (service === 'hydraulics' && results.length && results.every(r => r !== false)) await trackBleed(v); await trackPoseGo(v, 'travel'); }
               state.moodTitle = `Reversing the ${nm} out of the bay`;
               const m = vehicleMeshes[v.id], L = m && vehicleSizeOf(v), extra = L ? Math.max(0, Math.max(L.x, L.z) / 2 - 4) : 0;
               await wnDriveAlong(v, [{ x: bay.x, z: GARAGE_HALL.z + GARAGE_HALL.d / 2 + 1 }, { x: bay.x, z: bay.front.z + extra }], 7000, true);
+              if (lift === 'floor') await trackPoseGo(v, 'work');
               await hallTurnOut(v, home);
               await wnPark(v);
               delete v.hallStay;
             } else { v.hallStay = home; keloCantReach(v); }
           } catch (e) { console.warn('garage hall drive out', e); }
         }
-        oilEnd();
+        oilEnd(); trackEnd();
+        wnTrip.implement = null;
         if (v && vehicleMeshes[v.id]) { wnTrip.wheelOff = null; hallVehicleParts(vehicleMeshes[v.id]); }
         Object.assign(wnTrip, { active: false, vehicle: null, trailer: null, lift: null, liftH: 0, size: null, hoodK: left ? wnTrip.hoodK : 0, wheelOff: null });
         wnShowInsides(false);
@@ -526,6 +531,8 @@ function garageMigrateSave() {
         if (!Number.isFinite(v.x) || !Number.isFinite(v.z)) return;
         const job = cycles.some(c => c.key === 'garage' && c.job && c.job.vehicle && c.job.vehicle.id === v.id);
         if (!job && v.engineOut) delete v.engineOut;
+        // (a tracked machine left on the column lifts by an older build: its place is on the floor of bay 2)
+        if (v.hallStay && job && OIL_FLOOR_KINDS.has(v.kind)) { const s = hallLiftSpot('floor'), p = hallToWorld(s.x, s.z); v.x = p.x; v.z = p.z; }
         if (v.hallStay && !job) { delete v.hallStay; yard(v); }
         else if (Math.abs(v.x - S.x) < S.w / 2 && Math.abs(v.z - S.z) < S.d / 2) yard(v);
         // (left standing inside the hall by a visit a reload cut off: a job starts from the yard; v.hallWork keeps what was done)
@@ -536,6 +543,7 @@ function garageMigrateSave() {
         c.floor = 1;
         const v = c.job && c.job.vehicle, svc = c.job && c.job.service;
         if (c.stopKey === 'migtig') c.stopKey = 'hallmig';
+        else if (v && OIL_FLOOR_KINDS.has(v.kind) && /^(tirechanger|brakelathe)$/.test(c.stopKey)) c.stopKey = 'garage';
         else if (c.stopKey === 'lift2' && v && /^(oil|hydraulics|battery|body)$/.test(svc)) c.stopKey = 'lift4';
       });
       return moved;

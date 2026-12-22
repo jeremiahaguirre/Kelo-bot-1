@@ -81,6 +81,10 @@ const GARAGE_SERVICES = {
   body: { title: 'a weld repair on the frame', words: /weld|frame|body|crack/i, needs: ['migWire', 'shieldGas', 'weldHelmet', 'gloves'] }
 };
 
+// On tracks, not wheels: its 'tires' are its tracks (js/trackservice.js)
+function isTracked(v) { return Boolean(v && typeof MAINT_TRACKED !== 'undefined' && MAINT_TRACKED.has(v.kind)); }
+function garageServiceTitle(v, service) { return service === 'tires' && isTracked(v) ? 'a track service' : GARAGE_SERVICES[service].title; }
+
 // Which vehicles the garage takes (called every frame from the cab's lamps: no new array each call)
 const GARAGE_TAKES_KINDS = new Set(['truck', 'excavator', 'bike', 'snowmobile']);
 function garageTakes(v) {
@@ -128,7 +132,7 @@ function garageServiceDue() {
         });
       });
       if (!best) return null;
-      return { key: 'garage', job: { vehicle: best.v, service: best.part }, why: `My ${plainItem(best.v.name).toLowerCase()} needs ${GARAGE_SERVICES[best.part].title} (${Math.round(best.wear)}% worn).` };
+      return { key: 'garage', job: { vehicle: best.v, service: best.part }, why: `My ${plainItem(best.v.name).toLowerCase()} needs ${garageServiceTitle(best.v, best.part)} (${Math.round(best.wear)}% worn).` };
     }
 
 function garageConditionHtml() {
@@ -327,7 +331,7 @@ registerWorkshopMachine({
   teaches: ['lift2', 'lift4', 'tirechanger', 'balancer', 'brakelathe', 'hoist', 'press', 'partswasher', 'hallmig', 'compressor', 'airtools'],
   wiki: ['Automobile repair shop', 'Vehicle lift', 'Tire changer'],
   learned: 'In a garage the vehicle goes up on a lift at its jacking points. Wheels come off with an impact wrench from the air compressor; tires are swapped on a tire changer and balanced with weights; brake pads are replaced and rotors turned on a brake lathe; oil drains from the sump and a new filter goes on; an engine comes out with a hoist after everything is disconnected.',
-  needsFor: job => GARAGE_SERVICES[garageServiceFor(job)].needs,
+  needsFor: job => { const s = garageServiceFor(job), n = GARAGE_SERVICES[s].needs; return s === 'tires' && isTracked(job.vehicle) ? n.filter(k => k !== 'tires' && k !== 'wheelWeights') : n; },
   words: [/garage|lift|oil change|tire|tyre|brake|engine pull|service (the|my)|truck|mechanic/i],
   products: [], noSolo: false,
   plan(job) {
@@ -339,7 +343,7 @@ registerWorkshopMachine({
     job.service = service;
     // With its trailer: the drive-through bay
     if (garageHallWanted(v, job)) return garageHallPlan(job, v, service);
-    const svc = GARAGE_SERVICES[service];
+    const svc = { ...GARAGE_SERVICES[service], title: garageServiceTitle(v, service) }, tracked = isTracked(v), hyd = service === 'hydraulics' && garageLiftFor(v, service) === 'floor';
     const vname = plainItem(v.name).toLowerCase();
     // The lift for it, where he stands beside the vehicle on it, and under it
     const lift = garageLiftFor(v, service), spot = hallLiftSpot(lift), size = vehicleSizeOf(v);
@@ -360,10 +364,10 @@ registerWorkshopMachine({
     const nitrile = async (ctx, spot = null, why = 'Hands clean, and nothing soaks in: gloves on.') => { if (nitrileWorn() || wshHolding() || carriedObject) return; if (await nitrileOn(ctx, why) && spot) await ctx.walk(spot.x, spot.z); };
     // Up it goes
     at(liftKey, side, async ctx => {
-      if (service === 'oil' && !(await oilBegin(v))) { ctx.say('No oil change now', "I can't get to the drain on this one, or my tools aren't here yet."); return false; }
+      if ((service === 'oil' || hyd) && !(await oilBegin(v, hyd))) { ctx.say(hyd ? 'No hydraulic repair now' : 'No oil change now', "I can't get to the drain on this one, or my tools aren't here yet."); return false; }
       useWorkshopSupply('gloves', 1, 'Garage work');
       if (lift === 'floor') { await garageStep(ctx, low, 'Key out, parking brake on', 1200, null, 'It stays on the floor: a column lift takes a machine by its wheels, and this one has none.'); machineSkill(liftKey, 2); await nitrile(ctx); return true; }
-      await garageStep(ctx, low, ...(lift === 'lift2' ? ['Lift arms under the jacking points', 1800, null, 'Pads under the pinch welds, all four.'] : lift === 'lift4' ? ['Chocks behind the wheels', 1800, null, 'On the runways, brake on, chocked front and back.'] : typeof MAINT_TRACKED !== 'undefined' && MAINT_TRACKED.has(v.kind) ? ['Rolling the column lifts to the tracks', 2200, null, 'Under the track frames at all four corners, the columns paired to the console.'] : ['Rolling the column lifts to the wheels', 2200, null, 'Forks under every tyre, all four columns paired to the console.']));
+      await garageStep(ctx, low, ...(lift === 'lift2' ? ['Lift arms under the jacking points', 1800, null, 'Pads under the pinch welds, all four.'] : lift === 'lift4' ? ['Chocks behind the wheels', 1800, null, 'On the runways, brake on, chocked front and back.'] : ['Rolling the column lifts to the wheels', 2200, null, 'Forks under every tyre, all four columns paired to the console.']));
       if (service === 'battery') { machineSkill(liftKey, 2); await nitrile(ctx); return true; }   // (its hood is at his height on the floor)
       // (gone on with, the new filter on already: the rest is done on the floor)
       if (service === 'oil' && oilJob.done.filter) { machineSkill(liftKey, 2); await nitrile(ctx); return true; }
@@ -373,7 +377,8 @@ registerWorkshopMachine({
       if (oily) await nitrile(ctx);
       return true;
     });
-    if (service === 'tires' || service === 'brakes') {
+    if (service === 'tires' && tracked) trackStops(v, at, side);
+    if ((service === 'tires' || service === 'brakes') && !tracked) {
       at('compressor', null, async ctx => {
         const u = ctx.model.userData;
         useWorkshopSupply('airToolOil', 1, 'Air tools');
@@ -391,7 +396,7 @@ registerWorkshopMachine({
         return true;
       });
     }
-    if (service === 'tires') {
+    if (service === 'tires' && !tracked) {
       at('tirechanger', null, async ctx => {
         const u = ctx.model.userData;
         useWorkshopSupply('tires', 1, 'Tire change');
@@ -443,7 +448,17 @@ registerWorkshopMachine({
         return true;
       });
     }
-    if (service === 'brakes') {
+    if (service === 'brakes' && tracked) {
+      // (no wheels, no rotors: its brakes sit in the drive, behind a cover at its side)
+      at('garage', side, async ctx => {
+        useWorkshopSupply('brakeCleaner', 1, 'Brakes');
+        await nitrile(ctx, side, 'Brake dust and brake cleaner: gloves on.');
+        await garageStep(ctx, low, 'Side cover off, the old brake parts out', jobMinutesMs(4), null, 'Bolts out crosswise, cover off, everything washed with brake cleaner.');
+        await garageStep(ctx, low, 'New brake parts in, cover back on', jobMinutesMs(5), null, 'New ones in, a new gasket, the cover bolts tight crosswise.');
+        return true;
+      });
+    }
+    if (service === 'brakes' && !tracked) {
       at('brakelathe', null, async ctx => {
         const u = ctx.model.userData;
         // (the rotor he carried over onto the arbor)
@@ -551,7 +566,14 @@ registerWorkshopMachine({
         return true;
       });
     }
-    if (service === 'hydraulics') {
+    if (hyd) {
+      at(liftKey, side, async ctx => {
+        if (!oilJob) { if (!(await oilBegin(v, true))) return false; if (oilJob.done.all) return true; }
+        await nitrile(ctx);
+        return oilChange(ctx, { nose, bay: () => garageCarSide(1.35), down: async () => {}, hoodTo: async () => {} });
+      });
+      Object.assign(stops[stops.length - 1], { resumable: true, rest: true });   // (v.hydDone says what is done)
+    } else if (service === 'hydraulics') {
       at(liftKey, under, async ctx => {
         // (what is done of it is kept with the vehicle, as in the drive-through bay: gone on with after a reload it is up again first,
         // then the rest. The refill was left out)
@@ -587,7 +609,7 @@ registerWorkshopMachine({
         return true;
       });
     }
-    if (service === 'tires' || service === 'brakes') {
+    if ((service === 'tires' || service === 'brakes') && !tracked) {
       at('airtools', side, async ctx => {
         // (what he carried back goes on the hub)
         if (typeof carriedObject !== 'undefined' && carriedObject) { const at = garageCarSide(); if (at) await garageSetDown(at, ctx); wnTrip.wheelOff = null; hallVehicleParts(vehicleMeshes[v.id]); }
@@ -607,12 +629,13 @@ registerWorkshopMachine({
       speech: `Taking the ${vname} to the garage hall for ${svc.title}.`,
       stops,
       // (stopped part way: nothing left in his hands)
-      cleanup: () => { oilEnd(); return garageLetGo(); },
+      cleanup: () => { oilEnd(); trackEnd(); return garageLetGo(); },
       // (all its steps done, but the game was closed before he had it home and booked: js/machines.js wsCollectCycle)
       over: () => (v.hallDone === service ? (v.hallStay ? 'drive' : 'book') : ''),
       finish: () => {
         delete v.hallDone;
         if (service === 'oil') delete v.oilDone;
+        if (service === 'hydraulics') delete v.hydDone;
         if (v.hallWork) delete v.hallWork[service];
         const s = vehicleService(v);
         // (hydraulics and the battery are not in GARAGE_PARTS: js/maintenance.js keeps their wear)

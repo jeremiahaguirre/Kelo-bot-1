@@ -229,13 +229,14 @@ const WS_CYCLES = {
     [/^Turning the brake rotors/, 5 / 60],         // rotors turned on the brake lathe
     [/^Calipers cleaned, new pads in/, 0.25],    // pads and hardware, both axles (JOB_TIMES calipers: 15 game min)
     [/^Old oil draining/, 3 / 60],               // the rest of the oil change is his own steps (js/oilchange.js, about 15 min in all)
+    [/^Hydraulic oil draining/, 3 / 60],         // (its other steps are his own too, js/trackservice.js. Without this line no job was saved: a reload lost it)
     // (JOB_TIMES engine: the three engine steps 3 game h in all, was 6.5 h, each cut in the same proportion)
     [/^Pulling the engine with the hoist/, 0.7], // engine out
     [/^Pressing new bearings in/, 1.4],          // bottom-end rebuild work
     [/^New gaskets, engine back in/, 0.9],       // engine in, gaskets, everything reconnected
+    [/^Heads off, pistons and liners out/, 0.7], // the same three game hours for a big engine done in its frame
+    [/^New liners, pistons and gaskets in/, 0.9],
     [/^MIG welding the cracked frame/, 0.25],    // a frame crack ground out and welded (JOB_TIMES frameWeld: 15 game min)
-    [/^New seals on the leaking line/, 5 / 60],  // hydraulic line and seals (realistic but short: Jeremiah 2026-12-21)
-    [/^Refilling and bleeding the cylinders/, 4 / 60],
     [/^Terminals cleaned, new battery in/, 10 / 60]   // (JOB_TIMES battery: 10 game min)
   ] }
 };

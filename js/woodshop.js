@@ -192,7 +192,7 @@ function woodGlb(file) {
       if (typeof THREE === 'undefined' || typeof THREE.GLTFLoader !== 'function' || typeof document === 'undefined') { rec.failed = true; rec.promise = Promise.resolve(null); return rec; }
       rec.promise = new Promise(resolve => {
         try {
-          new THREE.GLTFLoader().load('assets/models/workshop/' + file, gltf => { rec.scene = gltf.scene; resolve(rec.scene); },
+          new THREE.GLTFLoader().load('assets/models/workshop/' + file, gltf => { rec.scene = keloModelColors(gltf.scene); resolve(rec.scene); },
             undefined, () => { rec.failed = true; resolve(null); });
         } catch (e) { rec.failed = true; resolve(null); }
       });

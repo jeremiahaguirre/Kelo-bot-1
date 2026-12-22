@@ -85,3 +85,15 @@ describe('The one shared room lamp', { skip: !has && 'the bundle did not load' }
     assert.deepEqual([...r], [null, 'storehouse', 'museum', null, null, null]);
   });
 });
+
+describe('The lens far behind him while the view turns', { skip: !has && 'the bundle did not load' }, () => {
+  // (0.68 u in one 17 ms frame was seen once and never explained: 24 u out, the view turning at FCAM_TURN)
+  it('moves no faster than its own top speed, and near him turns with the view as before', () => {
+    const r = run(`(() => {
+      const step = (R, dt) => { const V = { p: { x: 0, y: 2, z: R }, s: { x: 0, y: 2, z: 0 }, stepYaw: 0, reach: 6.2, blockT: 0, clearT: 9, short: false, stuckT: 0, trail: [], still: 0, cuts: 0 };
+        const S = { x: 0, y: 2, z: 0 }; fcamLensStep(V, S, FCAM_TURN * dt, 0, 6.2, dt, () => Infinity, null); return Math.hypot(V.p.x, V.p.y - 2, V.p.z - R); };
+      return { far: step(24, 0.017), near: step(6.2, 0.017), turn: FCAM_TURN * 0.017 * 6.2 }; })()`);
+    assert.ok(r.far < 0.32, `24 u out it moved ${r.far.toFixed(2)} in 17 ms`);
+    assert.ok(Math.abs(r.near - r.turn) < 0.01, `${r.near} against ${r.turn}`);
+  });
+});

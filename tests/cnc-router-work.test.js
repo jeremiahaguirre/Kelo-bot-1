@@ -280,3 +280,42 @@ describe('Router job: done with his hands', () => {
     assert.ok(r.held, 'held where it was, no loop running');
   });
 });
+
+describe('BUG-137: a sheet left on the bed before its cut', () => {
+  it('is in the save, stays where it lies after a reload, and needs no forklift; one that is nowhere comes up again', async () => {
+    const { ctx } = await shop();
+    const r = JSON.parse(await runInCtx(ctx, `(async () => {
+      var runs = 0; globalThis.savePersistentBrainState = () => {}; if (typeof state === 'undefined') globalThis.state = {};
+      globalThis.forkliftSheetToBed = async (k, y, o) => { runs++; const s = new THREE.Mesh(new THREE.BoxGeometry(2.44, 0.018, 1.22)); s.position.set(3, 1, -2); scene.add(s); o.onBed(s); return true; };
+      const def = WORKSHOP_MACHINES.avid4896, at = { x: 2, z: -3, ry: Math.PI / 2 }, m = build('avid4896', at), out = {};
+      out.first = await def.plan({ make: 'workbench top' }).afterLift({});
+      out.saved = JSON.parse(JSON.stringify(w0.bedSheets));
+      const p0 = m.userData.sheet.position.clone();
+      out.here = routerSheetHere('avid4896', false); out.mdf = routerSheetHere('avid4896', true);
+      // the reload: the machine built afresh from the save
+      floor.remove(m); w0 = JSON.parse(JSON.stringify(w0));
+      const m2 = def.model(); m2.position.copy(m.position); m2.rotation.copy(m.rotation); floor.add(m2); scene.updateMatrixWorld(true);
+      def.onBuilt(m2);
+      out.moved = m2.userData.sheet ? Math.hypot(m2.userData.sheet.position.x - p0.x, m2.userData.sheet.position.z - p0.z) : 99;
+      out.load = Boolean(m2.userData.sheetLoad);
+      globalThis.workshopModel = () => m2;
+      const plan = def.plan({ make: 'workbench top' });
+      out.second = await plan.afterLift({}); out.runs = runs;
+      keloGroup.position.set(machineStand(def).x, 0, machineStand(def).z);
+      out.cut = await plan.stops[0].act(stepCtx(def, m2));
+      out.after = Object.keys(w0.bedSheets).length;
+      out.gone = routerSheetHere('avid4896', false);
+      return JSON.stringify(out);
+    })()`.replace("const def = WORKSHOP_MACHINES.avid4896, at", "globalThis.workshopModel = () => m; const def = WORKSHOP_MACHINES.avid4896, at")));
+    assert.equal(r.first, true);
+    assert.equal(r.saved.avid4896.mdf, false);
+    assert.ok(r.here && !r.mdf);
+    assert.ok(r.moved < 0.002, `the sheet ${r.moved} m from where it lay`);
+    assert.ok(r.load);
+    assert.equal(r.second, true);
+    assert.equal(r.runs, 1, 'no second forklift run');
+    assert.equal(r.cut, true);
+    assert.equal(r.after, 0, 'used up: off the record');
+    assert.equal(r.gone, false, 'an empty pallet and an empty bed: not up there');
+  });
+});

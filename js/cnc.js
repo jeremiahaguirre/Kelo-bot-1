@@ -343,6 +343,40 @@ function routerSheetFromForklift(m, sheet) {
       return true;
     }
 
+// A sheet on a router's bed that is not cut yet is in the save (workshopState().bedSheets[key]: { mdf, x, z } in the
+// frame's metres), so a job stopped or reloaded between the forklift run and the cut goes on with that sheet where it
+// lies. Without it the job counted the sheet as upstairs, cleared the bed and sent the forklift to a pallet with nothing
+// on it: the sheet started about 2 m off him (BUG-137)
+function routerBedNote(key, m, mdf) {
+      const w = typeof workshopState === 'function' ? workshopState() : null, p = m && m.userData.sheet && m.userData.sheet.position;
+      if (!w) return;
+      if (!w.bedSheets || typeof w.bedSheets !== 'object') w.bedSheets = {};
+      if (p) w.bedSheets[key] = { mdf: Boolean(mdf), x: +p.x.toFixed(3), z: +p.z.toFixed(3) };
+      else delete w.bedSheets[key];
+    }
+function routerBedNoted(key) {
+      const w = typeof workshopState === 'function' ? workshopState() : null, r = w && w.bedSheets && w.bedSheets[key];
+      return r && Number.isFinite(r.x) && Number.isFinite(r.z) ? r : null;
+    }
+function routerBedUsed(key) { const w = typeof workshopState === 'function' ? workshopState() : null; if (w && w.bedSheets) delete w.bedSheets[key]; }
+// Its sheet drawn on the bed again (the model built after a reload, or rebuilt)
+function routerBedRestore(key, m) {
+      const r = routerBedNoted(key), u = m && m.userData;
+      if (!r || !u) return false;
+      if (!u.sheet) u.sheet = mmBox(u.frame || m, ROUTER_SHEET.l, ROUTER_SHEET.t, ROUTER_SHEET.w, r.mdf ? 'mdf' : 'ply', r.x, u.bedTop, r.z);
+      u.sheetLoad = routerBed(m).side;
+      return true;
+    }
+// Is a sheet that counts as upstairs really at this router: on its bed, or on the pallet at its P/D?
+function routerSheetHere(key, mdf) {
+      const b = routerBedNoted(key), pd = typeof wsHeavyPD === 'function' ? wsHeavyPD(key) : null;
+      if (b && Boolean(b.mdf) === Boolean(mdf)) return true;
+      if (!pd || typeof northBuildingToWorld !== 'function') return true;
+      const w = northBuildingToWorld(pd.x, pd.z), near = o => Math.hypot(o.x - w.x, o.z - w.z) < 1.0, mat = mdf ? /mdf/i : /plywood/i;
+      if ((workshopState().pallets || []).some(r => r && (r.floor || 1) === pd.floor && near(r) && (r.sheet ? mat.test(r.sheet.material) : mat.test(String(r.what || '')) && !/empty/i.test(r.what)))) return true;
+      return typeof scene !== 'undefined' && scene && Array.isArray(scene.children) && scene.children.some(o => o && o.userData && o.userData.isPallet && near(o.position) && o.children.some(c => c.userData && c.userData.sheet && mat.test(c.userData.sheet.material)));
+    }
+
 // A hand target that starts where his hands are and eases onto fn's points (both hands, or l / r): over
 // ROUTER_REACH_MS, or longer when a hand has far to go, so no hand moves faster than ROUTER_HAND_MPS (about 2.5 cm
 // a frame at 60 fps)
@@ -797,9 +831,10 @@ function routerPlan(def, job) {
             await writeCam(C(ctx), def, name, u.cutPts);
             free();
             // the sheet squared up: pushed by its back edge along the bed until it is centred on it
-            if (onBed) await squareSheet(ctx, m);
+            if (onBed) { await squareSheet(ctx, m); if (routerBedNoted(key)) routerBedNote(key, m, mdf); }
             routerSheetShow(m, mdf, false);
             useWorkshopSupply(mdf ? 'mdf' : 'plywood', 1, `${def.short} job`);
+            routerBedUsed(key);
             if (def.vacuum) await machineStep(ctx, 'Sheet on the vacuum table, pump on', 1600, null, 'The vacuum pump pulls it down flat. No clamps in the way.');
             else {
               // (shown back on their parking spots first: he moves them one at a time)
@@ -882,12 +917,15 @@ function routerPlan(def, job) {
         plan.afterLift = async () => {
           const m = typeof workshopModel === 'function' ? workshopModel(key) : null;
           if (!m) return false;
+          const u = m.userData, was = routerBedNoted(key);
+          // (left on the bed by a job that was stopped before the cut: there already, no forklift)
+          if (was && was.mdf === mdf && routerBedRestore(key, m)) return true;
           routerClear(m);
-          const u = m.userData;
+          routerBedUsed(key);
           u.sheetLoad = null;
           const sup = typeof WORKSHOP_SUPPLIES !== 'undefined' && WORKSHOP_SUPPLIES[mdf ? 'mdf' : 'plywood'];
           const sheet = (sup && sup.sheet) || { material: mdf ? 'mdf' : 'plywood' };
-          const ok = await forkliftSheetToBed(pd.key, u.bedTop, { what: mdf ? 'MDF sheet' : 'plywood sheet', sheet, onBed: s => routerSheetFromForklift(m, s) });
+          const ok = await forkliftSheetToBed(pd.key, u.bedTop, { what: mdf ? 'MDF sheet' : 'plywood sheet', sheet, onBed: s => { const on = routerSheetFromForklift(m, s); if (on) { routerBedNote(key, m, mdf); if (typeof savePersistentBrainState === 'function') savePersistentBrainState(); } return on; } });
           if (!ok || !u.sheetLoad) {
             if (typeof state !== 'undefined') state.speechBubble = `The ${mdf ? 'MDF' : 'plywood'} sheet is still on its pallet at P/D ${pd.key}: the forklift could not load it onto the ${def.short}. The job waits.`;
             return false;
@@ -918,7 +956,7 @@ function routerDef(spec) {
           // (the gantry at its resting place, the wand and the sanding block in theirs, from the start)
           routerPark(m.userData);
           routerTools(m);
-          if (!rec) return;
+          if (!rec) { routerBedRestore(spec.key, m); return; }
           const sign = /sign|letter|name|plaque|carv/i.test(job.make || '') || (!job.make && spec.signs);
           const mdf = /\bmdf\b|cabinet door/i.test(job.make || '') || spec.stock === 'mdf';
           routerRunning(m, this, rec, sign, mdf);

@@ -224,7 +224,10 @@ function woodGlbMat(m) {
 // A copy of a loaded model with its own geometry (a model dropped with the floor disposes its geometry)
 function woodGlbClone(src) {
       const c = src.clone(true);
-      c.traverse(o => { if (o.isMesh) { o.geometry = o.geometry.clone(); o.material = woodGlbMat(o.material); } });
+      // (the loader's userData.name off: with it the joiner, js/machinemodels.js mmJoin, takes every piece for a working part and
+      // leaves it on its own: 57 draws for the lumber rack, and as many again for its shadow)
+      c.traverse(o => { delete o.userData.name; if (o.isMesh) { o.geometry = o.geometry.clone(); o.material = woodGlbMat(o.material); } });
+      c.userData.wholeParts = true;
       return c;
     }
 // Its size in units from the model's own bounds (the walk circles round the lathe come from this, js/workshopbuilding.js machineCircles)

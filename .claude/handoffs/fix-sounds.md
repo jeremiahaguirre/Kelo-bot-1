@@ -29,3 +29,6 @@ On fix/floors2 bed4208 + main. All sounds are synthesised; no recordings are shi
 
 ## Still silent
 Songbirds, gulls, crickets; LA shop doors and Kuber doors; the low-loader's winch and ramps; mixer drum by itself; indoor taps; thunder (there is none in the game).
+
+## Gates (2026-12-22, once, on f5f4249: this branch with main merged in)
+npm test 2825 pass, 0 fail; site and mobile builds; smoke 148 models, 0 page errors, 0 local 4xx (main: 148); a save made on main loads, state the same, 0 page errors.

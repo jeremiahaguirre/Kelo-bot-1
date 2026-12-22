@@ -247,3 +247,84 @@ test('BUG-83: the e-scooter is a real entry in his belongings, in a new game and
   assert.deepEqual(r.lost, ['Stand-up electric scooter']);
   assert.ok(!r.shelf.includes('Stand-up electric scooter'), 'not on a Storehouse shelf');
 });
+
+test('BUG-89: nothing is read or learned at NetNode when he never got there', async () => {
+  const r = await scene(`
+    blockWalks();
+    wikiSummary = async () => { asked++; return null; }; let asked = 0; refpOnline = () => false;
+    state.knowHow = {}; state.webHistory = [];
+    const know = JSON.stringify(state.knowHow), life = state.life && state.life.searches;
+    const plan = { key: 'boat', vehicle: { name: 'A canoe' }, missing: [], learn: [], reasoning: '', trailerKind: { label: 'trailer' } };
+    const out = [await learnToUse('A telescope'), await researchTransport(plan), await browseInternet('quasars'), await researchMedium(Object.keys(PAINT_MEDIA).find(k => !paintKnows(k))),
+      await startProject(BUILD_PLANS[0].key), await goalWalkAndNote(GOAL_SPOTS[0], 'I was there')];
+    lookUpWord = async () => null;
+    const said = await walkToNetNodeAndLookUp(['quasar'], 'v');
+    return JSON.stringify({ out, asked: out.length && state.webHistory.length, know: JSON.stringify(state.knowHow) === know, projects: state.projects.length, diary: state.diaryEntries.filter(d => /I was there/.test(d.text)).length, where: said.where === 'NetNode Cyber Cafe', free: keloIsFree() });
+  `);
+  assert.deepEqual(r, { out: [false, false, false, false, false, false], asked: 0, know: true, projects: 0, diary: 0, where: false, free: true });
+});
+
+const BUILD = `
+  const plan = BUILD_PLANS.find(p => !p.inTree && !p.mega && !p.beach);
+  const gather = () => { state.projects = [{ id: 'p1', key: plan.key, status: 'gathering' }]; state.belongings = plan.materials.map(m => ({ name: m.ask, category: 'material' })); state.toolInventory = plan.tools.map(t => BUILD_TOOLS[t].ask); };
+  buildItemModel3D = () => ({}); setCarriedObject = () => {}; fetchFromStorehouse = async () => {}; keloHandoffSettled = async () => {};
+  const mesh = () => ({ position: { set() {}, x: 0, y: 0, z: 0 }, scale: { x: 1, setScalar() {} }, rotation: {} });
+  finishBuildModel = lifeSize = realSize = mesh; placeProjectMesh = p => placed.push([p.x, p.z]); const placed = [];
+  plan.build = mesh;
+  scene = { add() {}, remove() {} }; gather();
+`;
+test('BUG-90: a build is only made at the bench and set down where he got to; the materials stay his', async () => {
+  const r = await scene(`${BUILD}
+    const mats = state.belongings.length;
+    blockWalks();
+    const noBench = [await buildProject('p1'), state.projects[0].status, state.belongings.length === mats];
+    // the bench is fine, the first spot for the build is not: he takes the next
+    const spots = [{ x: 200, z: 200 }, { x: 20, z: -20 }, { x: 25, z: -20 }]; let n = 0;
+    buildSpot = () => spots[Math.min(n++, 2)];
+    waitForArrival = async () => { if (state.targetPos.x > 100) { state.targetPos = { ...state.botPos }; return false; } state.botPos = { ...state.targetPos }; return true; };
+    const second = [await buildProject('p1'), state.projects[0].status, placed[0]];
+    // no spot he can reach
+    gather(); buildSpot = () => spots[0];
+    const none = [await buildProject('p1'), state.projects[0].status, state.belongings.length === mats, placed.length];
+    return JSON.stringify({ noBench, second, none });
+  `);
+  assert.deepEqual(r, { noBench: [false, 'gathering', true], second: [true, 'built', [20, -20]], none: [false, 'gathering', true, 1] });
+});
+
+test('BUG-90: a tool is not mended, and nothing leaves the Museum or goes in the pit, when he never got there', async () => {
+  const r = await scene(`
+    buildItemModel3D = () => ({}); setCarriedObject = () => {}; fetchFromStorehouse = async () => {}; renderMuseum3D = () => {}; buildCreationGroup = () => ({}); lifeSize = m => m;
+    storedItems = () => []; travelTo = async () => {}; let thrown = 0; dropIntoPit = async () => { thrown++; }; forgetPaintingImages = () => { thrown++; };
+    state.belongings = [{ name: 'Bent shovel', category: 'junk' }, { name: 'An old boot' }]; state.toolInventory = [];
+    const sculpture = { title: 'Wind', inMuseum: true }, painting = { text: 'KELO', id: 'm1' };
+    state.inventedCreations = [sculpture]; state.murals = [painting]; allMuseumSculptures = () => state.inventedCreations; allMuseumPaintings = () => state.murals;
+    takeFromMuseum = async () => {};
+    blockWalks();
+    const out = [await straightenAtBench('Bent shovel'), await takeOutOfMuseum('Wind'), await disposeItem('An old boot')];
+    // he gets to the Museum but not to the place it should go
+    const door = MUSEUM_DOOR; let far = true;
+    waitForArrival = async () => { const t = state.targetPos; if (Math.hypot(t.x - door.x, t.z - door.z) > 0.1) { state.targetPos = { ...state.botPos }; return false; } state.botPos = { ...t }; return true; };
+    out.push(await takeOutOfMuseum('Wind'), await takeOutOfMuseum('KELO', 'dispose'));
+    return JSON.stringify({ out, bent: state.belongings.map(b => b.name), tools: state.toolInventory, art: [state.inventedCreations.length, state.murals.length, sculpture.inMuseum], thrown, free: keloIsFree() });
+  `);
+  assert.deepEqual(r, { out: [false, false, false, false, false], bent: ['Bent shovel', 'An old boot'], tools: [], art: [1, 1, true], thrown: 0, free: true });
+});
+
+test('BUG-90: an upgrade is built only where he got to; until then its plan and materials are kept', async () => {
+  const r = await scene(`
+    const code = { name: 'Lantern' }; let used = 0, installed = 0;
+    state.worldUpgrades = []; state.upgradePlans = [{ id: 'u1', code, mats: [{ ask: 'A lamp' }], asked: ['A lamp'], askedAt: Date.now() }];
+    upgradeMatsMissing = () => []; upgradeUseMats = () => { used++; return []; }; placeForUpgrade = () => ({ x: 30, z: -30 });
+    const seen = []; installWorldUpgrade = (c, o) => { installed++; seen.push([o.site.x, state.botPos.x]); return { ok: true, rec: { id: 'r', name: c.name, x: 30, z: -30 } }; };
+    commitUpgradeToRepo = upgradeDiary = unveilWorldUpgrade = () => {}; travelTo = async () => {};
+    const jobs = []; doWhenFree = f => jobs.push(f);
+    blockWalks();
+    const no = [await buildPlannedUpgrade('u1'), installed, used, state.upgradePlans.length];
+    upgradePlansTick(); const soon = jobs.length;
+    __now += 11 * 60000; upgradePlansTick(); const later = jobs.length;
+    openWalks();
+    const yes = [await jobs[0](), installed, used, state.upgradePlans.length, Math.abs(seen[0][0] - seen[0][1]) < 4];
+    return JSON.stringify({ no, soon, later, yes });
+  `);
+  assert.deepEqual(r, { no: [false, 0, 0, 1], soon: 0, later: 1, yes: [true, 1, 1, 0, true] });
+});

@@ -904,7 +904,7 @@ function* siteValleyTileSteps(x0, x1, z0, z1, step, heightAt, coarseBorder = fal
         uv[i * 2] = x / 20; uv[i * 2 + 1] = z / 20;
         i++;
       } yield; }
-      if (typeof roadsCutGround === 'function') { roadsCutGround(pos, W, H); yield; }   // (under the roads, at this level's own cells: js/roads.js)
+      if (typeof roadsCutSteps === 'function') yield* roadsCutSteps(pos, W, H);   // (under the roads, at this level's own cells: js/roads.js)
       // (deep enough to close any crack to a neighbour of another level: more on hilly edges)
       let eLo = Infinity, eHi = -Infinity;
       border.forEach(k => { const y = pos[k * 3 + 1]; if (y < eLo) eLo = y; if (y > eHi) eHi = y; });

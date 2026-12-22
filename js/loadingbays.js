@@ -43,6 +43,7 @@ function loadingBayDrape(node, group) {
         }
         pos.needsUpdate = true;
         o.geometry.computeBoundingSphere();
+        if (typeof groundStaysUnder === 'function') groundStaysUnder(`bay:${group.position.x},${group.position.z}:${o.name}`, o.geometry, o.matrixWorld);   // (js/roads.js)
         o.receiveShadow = true;
         o.castShadow = false;
       });

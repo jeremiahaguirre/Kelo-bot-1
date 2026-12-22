@@ -189,7 +189,7 @@ function keloRoadColour(c, x, z) {
 // the ground (BUG-236). It stands ROAD_SURFACE.lift over the ground, runs out flush at its edges, and has a skirt down
 // into the ground all round, so no gap shows where the ground meets it. The drawn ground is kept under it at every
 // level of detail (roadsCutGround below).
-const ROAD_SURFACE = { shoulder: 0.8, verge: 0.65, border: 0.14, step: 1.0, lift: { paved: 0.045, gravel: 0.024, path: 0.034, edge: 0.008, paint: 0.006 }, edgeIn: 0.3, edgeW: 0.14, dash: [3, 3], centreW: 0.14, colMax: 1.4, skirt: 0.6, under: 0.02 };
+const ROAD_SURFACE = { shoulder: 0.8, verge: 0.65, border: 0.14, lift: { paved: 0.045, gravel: 0.024, path: 0.034, edge: 0.008, paint: 0.006 }, edgeIn: 0.3, edgeW: 0.14, dash: [3, 3], centreW: 0.14, colMax: 1.4, skirt: 0.6, under: 0.02 };
 let roadSurfaceMesh = null;
 function roadSamples(r, step) {
       const out = [];
@@ -205,12 +205,13 @@ function roadSamples(r, step) {
       return out;
     }
 // The point `o` sideways from sample i. On the inside of a bend the edge stops at the bend's middle line, where the other
-// leg's begins (a mitre): the strips meet there instead of folding over each other
+// leg's begins (a mitre): the strips meet there instead of folding over each other. (Bends over 36 degrees; in a curve of small ones
+// the few faces that fold back are turned up again where they are drawn.)
 function roadPoint(smp, i, o) {
       const p = smp[i]; let x = p.x + p.nx * o, z = p.z + p.nz * o;
       if (!smp.bends) {
         smp.bends = [];
-        smp.forEach((c, k) => { if (!c.v) return; const a = smp[k - 1], b = smp[k + 1], la = Math.hypot(c.x - a.x, c.z - a.z), lb = Math.hypot(b.x - c.x, b.z - c.z), t1 = [(c.x - a.x) / la, (c.z - a.z) / la], t2 = [(b.x - c.x) / lb, (b.z - c.z) / lb], tx = t1[0] + t2[0], tz = t1[1] + t2[1], l = Math.hypot(tx, tz); if (l > 0.2) smp.bends[c.seg] = { k, x: c.x, z: c.z, t1, t2, tb: [tx / l, tz / l], turn: Math.sign(t1[0] * t2[1] - t1[1] * t2[0]) }; });
+        smp.forEach((c, k) => { if (!c.v) return; const a = smp[k - 1], b = smp[k + 1], la = Math.hypot(c.x - a.x, c.z - a.z), lb = Math.hypot(b.x - c.x, b.z - c.z), t1 = [(c.x - a.x) / la, (c.z - a.z) / la], t2 = [(b.x - c.x) / lb, (b.z - c.z) / lb], tx = t1[0] + t2[0], tz = t1[1] + t2[1], l = Math.hypot(tx, tz); if (l > 0.2 && l < 1.9) smp.bends[c.seg] = { k, x: c.x, z: c.z, t1, t2, tb: [tx / l, tz / l], turn: Math.sign(t1[0] * t2[1] - t1[1] * t2[0]) }; });
       }
       // (the end of its own leg's bend, and the bend its leg began at)
       const slide = (B, t, side) => { if (!B || B.turn * o <= 0) return; const d = (x - B.x) * B.tb[0] + (z - B.z) * B.tb[1]; if (d * side > 0 || B.k === i) { const f = B.k === i ? 0 : d / (t[0] * B.tb[0] + t[1] * B.tb[1]); x -= t[0] * f; z -= t[1] * f; } };
@@ -232,7 +233,8 @@ function roadCovers(r, x, z, inset = 0.05) {
       for (let i = 1; i <= last; i++) {
         const ax = P[i - 1][0], az = P[i - 1][1], dx = P[i][0] - ax, dz = P[i][1] - az, t = ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1);
         if (t >= 0 && t <= 1 && Math.hypot(x - ax - dx * t, z - az - dz * t) < h) return true;
-        if (i < last && Math.hypot(x - P[i][0], z - P[i][1]) < h * 0.9) return true;
+        // (the wedge outside a bend: past this leg's end, before the next one's beginning)
+        if (i < last && t > 1 && (x - P[i][0]) * (P[i + 1][0] - P[i][0]) + (z - P[i][1]) * (P[i + 1][1] - P[i][1]) < 0 && Math.hypot(x - P[i][0], z - P[i][1]) < h * 0.9) return true;
       }
       return false;
     }
@@ -248,17 +250,54 @@ function roadColumns(r) {
       half.filter(q => q[1] - q[0] > 1e-6).forEach(([a, b, k]) => { const n = Math.ceil((b - a) / S.colMax - 1e-9); for (let i = 0; i < n; i++) cut.push({ a: a + (b - a) * i / n, b: a + (b - a) * (i + 1) / n, k }); });
       return [...cut.map(c => ({ a: -c.b, b: -c.a, k: c.k })).reverse(), ...cut];
     }
+// Where a road ends at another road's end and goes off at an angle, both are drawn on to their outer corner (a wedge of bare
+// ground stayed open between them)
+function roadJoined(r) {
+      const n = r.pts.length, pts = r.pts.map(p => p.slice()), dir = (P, e) => { const i = e ? P.length - 1 : 0, j = e ? i - 1 : 1, x = P[i][0] - P[j][0], z = P[i][1] - P[j][1], l = Math.hypot(x, z) || 1; return [x / l, z / l]; };
+      [0, 1].forEach(e => {
+        const E = r.pts[e ? n - 1 : 0], d = dir(r.pts, e); let far = 0;
+        for (const o of KELO_ROADS) {
+          if (o === r || o.elevated || !keloRoadActive(o)) continue;
+          [0, 1].forEach(f => { const F = o.pts[f ? o.pts.length - 1 : 0]; if (Math.hypot(F[0] - E[0], F[1] - E[1]) > 0.6) return; const q = dir(o.pts, f), c = -(d[0] * q[0] + d[1] * q[1]); if (c < -0.2 || c > 0.9999) return; far = Math.max(far, Math.min(r.w, o.w) / 2 * Math.min(1, Math.sqrt((1 - c) / (1 + c)))); });
+        }
+        if (far > 0.05) { pts[e ? n - 1 : 0] = [E[0] + d[0] * far, E[1] + d[1] * far]; }
+      });
+      return { ...r, pts };
+    }
+// The rows across a road: every 3 units (a dash's length) on even ground, closer where the ground bends (until its middle lies
+// within 4 mm of the straight line between two rows) and where another road is near
+function roadRows(r) {
+      const S = ROAD_SURFACE, W = r.w / 2 + (r.kind === 'paved' ? S.shoulder : r.kind === 'gravel' ? S.verge : S.border), base = roadSamples(r, 3), G = getAnalyticalGroundHeight;
+      const others = KELO_ROADS.filter(o => o.id !== r.id && !o.elevated && keloRoadActive(o));
+      const mid = (a, b) => { const l = Math.hypot(b.x - a.x, b.z - a.z); return { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, s: (a.s + b.s) / 2, seg: b.seg, v: false, nx: -(b.z - a.z) / l, nz: (b.x - a.x) / l, l }; };
+      let rows = base;
+      for (let pass = 0; pass < 5; pass++) {
+        const out = [rows[0]], at = i => rows[i].h || (rows[i].h = [-W, -r.w / 4, 0, r.w / 4, W].map(o => { const [x, z] = roadPoint(rows, i, o); return [x, z, G(x, z)]; })); let split = 0;
+        for (let i = 1; i < rows.length; i++) {
+          const a = rows[i - 1], b = rows[i];
+          if (!b.fine) {
+            const m = mid(a, b); let more = m.l > 1.01 && others.some(o => roadWithin(o, m.x, m.z, (o.w + r.w) / 2 + 2.5));
+            // (between the two rows as they are drawn, bends and all)
+            if (m.l > 0.3) { const A = at(i - 1), B = at(i); m.h = A.map((p, k) => { const x = (p[0] + B[k][0]) / 2, z = (p[1] + B[k][1]) / 2, y = G(x, z); if (Math.abs(y - (p[2] + B[k][2]) / 2) > 0.006) more = true; return [x, z, y]; }); }
+            if (more) { out.push(m); split++; } else b.fine = true;
+          }
+          out.push(b);
+        }
+        rows = out; if (!split) break;
+      }
+      return rows;
+    }
 // A road laid out on the ground: its samples along (rows) and its strips' edges across (bounds), the ground's height at
 // each crossing and how far over it the surface lies. Also what the ground under it is kept below.
 function roadLayout(r) {
-      const S = ROAD_SURFACE, smp = roadSamples(r, r.kind === 'path' ? 0.75 : S.step), cols = roadColumns(r), off = [cols[0].a, ...cols.map(c => c.b)];
+      const S = ROAD_SURFACE, smp = roadRows(roadJoined(r)), cols = roadColumns(r), off = [cols[0].a, ...cols.map(c => c.b)];
       const n = smp.length, m = off.length, h = r.w / 2, x = new Float32Array(n * m), z = new Float32Array(n * m), g = new Float32Array(n * m), lift = new Float32Array(n * m);
-      const ends = [smp[0], smp[n - 1]].map(p => KELO_ROADS.some(o => o !== r && roadWithin(o, p.x, p.z, o.w / 2 + 0.6)));
+      const meets = (x, z) => KELO_ROADS.some(o => o.id !== r.id && !o.elevated && keloRoadActive(o) && roadWithin(o, x, z, o.w / 2 + 0.05));
       for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) {
         const q = i * m + j, o = off[j];
         [x[q], z[q]] = roadPoint(smp, i, o); g[q] = getAnalyticalGroundHeight(x[q], z[q]);
         // (out flush at the edges, and at an end that meets no other road: no step up or down)
-        lift[q] = Math.abs(o) > h + 1e-6 || (i === 0 && !ends[0]) || (i === n - 1 && !ends[1]) ? S.lift.edge : S.lift[r.kind];
+        lift[q] = Math.abs(o) > h + 1e-6 || ((i === 0 || i === n - 1) && !meets(x[q], z[q])) ? S.lift.edge : S.lift[r.kind];
       }
       return { r, smp, cols, off, n, m, x, z, g, lift };
     }
@@ -288,9 +327,11 @@ function* roadSurfaceSteps() {
       const meets = (r, L) => { const b = boxOf(r); return L.filter(o => { const q = boxOf(o); return o !== r && q.minX < b.maxX + 3 && q.maxX > b.minX - 3 && q.minZ < b.maxZ + 3 && q.maxZ > b.minZ - 3; }); };
       const UP = [0, 1, 0];
 
+      // (a layout kept from the ground's cut is good while the same roads are there)
+      const laSame = roadLaidLa === (typeof laExpansionOn === 'function' && laExpansionOn());
       for (const r of all) {
         yield;
-        const L = roadLayout(r), { smp, cols, n, m } = L, h = r.w / 2, near = meets(r, all), over = near.filter(o => roadOver(o, r)), nearPaved = meets(r, paved), nearJunction = meets(r, junctionRoads);
+        const L = (!laSame ? null : roadLaid.get(r)) || roadLayout(r), smp = roadSamples(r, 1), { cols, n, m } = L, rows = L.smp, h = r.w / 2, near = meets(r, all), over = near.filter(o => roadOver(o, r)), nearPaved = meets(r, paved), nearJunction = meets(r, junctionRoads);
         const inAnyJunction = (x, z, pad) => nearJunction.some(o => roadWithin(o, x, z, o.w / 2 + pad));
         // the ground's own slope at each crossing (the surface is lit as the ground it lies on, no facets between strips)
         const normal = q => {
@@ -305,8 +346,8 @@ function* roadSurfaceSteps() {
           if (over.length && over.some(o => roadCovers(o, L.x[q], L.z[q]))) hidden[q] = 1;
           if (near.length && near.some(o => ROAD_RANK[o.kind] >= ROAD_RANK[r.kind] && roadCovers(o, L.x[q], L.z[q]))) lane[q] = 1;
         }
-        for (let i = 0; i < n; i++) clear[i] = nearPaved.some(o => roadWithin(o, smp[i].x, smp[i].z, o.w / 2 + 0.4)) ? 0 : 1;
-        const isClear = (i, sd) => clear[i] && !nearPaved.some(o => roadWithin(o, smp[i].x + smp[i].nx * sd * h, smp[i].z + smp[i].nz * sd * h, o.w / 2 + 0.4));
+        for (let i = 0; i < n; i++) clear[i] = nearPaved.some(o => roadWithin(o, rows[i].x, rows[i].z, o.w / 2 + 0.4)) ? 0 : 1;
+        const isClear = (i, sd) => clear[i] && !nearPaved.some(o => roadWithin(o, rows[i].x + rows[i].nx * sd * h, rows[i].z + rows[i].nz * sd * h, o.w / 2 + 0.4));
         const cellGone = (i, j) => { const a = (i - 1) * m + j, b = i * m + j, F = /^(shoulder|verge|border)$/.test(cols[j].k) ? lane : hidden; return F[a] && F[a + 1] && F[b] && F[b + 1]; };
         cols.forEach((C, j) => {
           const sd = C.a + C.b < 0 ? -1 : 1, [part, base] = ROAD_STRIP_LOOK[C.k], idx = parts[part];
@@ -316,11 +357,13 @@ function* roadSurfaceSteps() {
             let hex = base;
             if (C.k === 'track' && !(clear[i - 1] && clear[i])) hex = ROAD_STRIP_LOOK.mat[1];
             else if (C.k === 'line' && !(isClear(i - 1, sd) && isClear(i, sd))) hex = ROAD_STRIP_LOOK.mat[1];
-            else if (C.k === 'centre' && !(clear[i - 1] && clear[i] && ((smp[i - 1].s + smp[i].s) / 2) % (S.dash[0] + S.dash[1]) < S.dash[0])) hex = ROAD_STRIP_LOOK.mat[1];
+            else if (C.k === 'centre' && !(clear[i - 1] && clear[i] && ((rows[i - 1].s + rows[i].s) / 2) % (S.dash[0] + S.dash[1]) < S.dash[0])) hex = ROAD_STRIP_LOOK.mat[1];
             const row = k => { const q = k * m + j, a = pushV(L.x[q], L.z[q], L.g[q], L.lift[q], hex, normal(q)); pushV(L.x[q + 1], L.z[q + 1], L.g[q + 1], L.lift[q + 1], hex, normal(q + 1)); return a; };
             if (prev < 0 || was !== hex) prev = row(i - 1);
             const b = row(i);
-            idx.push(prev, prev + 1, b, prev + 1, b + 1, b);
+            // (in a loop tighter than the road is wide the inside folds back: its faces still look up)
+            const X = k => pos[k * 3], Z = k => pos[k * 3 + 2];
+            for (const [A, B, C] of [[prev, prev + 1, b], [prev + 1, b + 1, b]]) if ((Z(B) - Z(A)) * (X(C) - X(A)) - (X(B) - X(A)) * (Z(C) - Z(A)) >= 0) idx.push(A, B, C); else idx.push(A, C, B);
             prev = b; was = hex;
           }
         });
@@ -353,7 +396,7 @@ function* roadSurfaceSteps() {
               if (((Q.z - P.z) * -out[0] + (Q.x - P.x) * out[2]) > 0) idx.push(a, b, e, a, e, d); else idx.push(a, e, b, a, d, e);
             };
             const at = (k, o) => { const [x, z] = roadPoint(smp, k, o * sd); return { x, z, y: ground(x, z) }; };
-            for (let i = 1; i < n; i++) {
+            for (let i = 1; i < smp.length; i++) {
               if (!free[i - 1] || !free[i]) continue;
               const p = smp[i - 1], q = smp[i], A = at(i - 1, h + 0.02), B = at(i, h + 0.02), C = at(i - 1, h + 0.24), D = at(i, h + 0.24), N = [q.nx * sd, 0, q.nz * sd];
               const a = pushV(A.x, A.z, A.y, top, 0xa29d94, UP), b = pushV(B.x, B.z, B.y, top, 0xa29d94, UP), d = pushV(C.x, C.z, C.y, top, 0xa29d94, UP), e = pushV(D.x, D.z, D.y, top, 0xa29d94, UP);
@@ -361,7 +404,7 @@ function* roadSurfaceSteps() {
               face(A, B, [-N[0], 0, -N[2]]); face(C, D, N);
               const tx = (q.x - p.x), tz = (q.z - p.z), l = Math.hypot(tx, tz) || 1;
               if (i === 1 || !free[i - 2]) face(A, C, [-tx / l, 0, -tz / l]);
-              if (i === n - 1 || !free[i + 1]) face(B, D, [tx / l, 0, tz / l]);
+              if (i === smp.length - 1 || !free[i + 1]) face(B, D, [tx / l, 0, tz / l]);
             }
           });
         }
@@ -423,7 +466,7 @@ function* roadSurfaceSteps() {
       m.userData.castLocked = true;   // (flat on the ground: its shadow would only fall on itself)
       m.matrixAutoUpdate = false;
       scene.add(m);
-      roadSurfaceMesh = m;
+      roadSurfaceMesh = m; roadLaid.clear();
       roadSurfaceLa = typeof laExpansionOn === 'function' && laExpansionOn();
       return m;
     }
@@ -434,54 +477,104 @@ function* roadSurfaceSteps() {
 // written into a drawn mesh (js/scene.js: the island, the valley's tiles at every level, the north yard, after a dig, a fill
 // or a grading; js/quarry.js; js/farmland.js), roadsCutGround lowers its corners, as little as it takes, until the mesh lies
 // ROAD_SURFACE.under below the road at every point of it. What he stands on (getAnalyticalGroundHeight) is not touched.
+let roadLaidLa = null;
+const roadLaid = new Map();                 // road -> its layout, from the ground's cut until the roads are drawn
 let roadUnder = null;                       // { x, z, y, lift, cells } the points the ground stays below
 const ROAD_UNDER_CELL = 24;
-function roadUnderPut(U, x, z, g, lift) {
+function roadUnderPut(U, x, z, g, lift, own = null) {
       const k = Math.floor(x / ROAD_UNDER_CELL) * 10007 + Math.floor(z / ROAD_UNDER_CELL); let l = U.cells.get(k);
       if (!l) U.cells.set(k, l = []);
-      l.push(U.x.length); U.x.push(x); U.z.push(z); U.lift.push(lift); U.y.push(g + lift);
+      l.push(U.x.length); U.x.push(x); U.z.push(z); U.lift.push(lift); U.y.push(g + lift); U.own.push(own);
+    }
+function roadUnderRoad(U, r) {
+      const L = roadLayout(r), { x, z, g, lift, n, m } = L; roadLaid.set(r, L); roadLaidLa = typeof laExpansionOn === 'function' && laExpansionOn();
+      for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) {
+        const q = i * m + j; roadUnderPut(U, x[q], z[q], g[q], lift[q], r);
+        if (i + 1 === n || j + 1 === m) continue;
+        // (inside a cell, on its two faces as drawn: every 0.75 units, and closer where the ground bends within it)
+        const a = q + 1, b = q + m, e = b + 1, bend = Math.abs(g[q] + g[e] - g[a] - g[b]) / 4 + (i ? Math.abs(g[q - m] - 2 * g[q] + g[b]) / 8 : 0) + (j ? Math.abs(g[q - 1] - 2 * g[q] + g[a]) / 8 : 0), d = bend > 0.0025 ? 0.25 : bend > 0.0007 ? 0.5 : 1.01;
+        const along = Math.max(1, Math.ceil(Math.hypot(x[b] - x[q], z[b] - z[q]) / d)), wide = Math.max(1, Math.ceil(Math.hypot(x[a] - x[q], z[a] - z[q]) / d));
+        for (let t = 0; t < along; t++) for (let s = 0; s < wide; s++) {
+          if (!s && !t) continue;
+          const u = s / wide, v = t / along, W = u + v <= 1 ? [1 - u - v, u, v, 0] : [0, 1 - v, 1 - u, u + v - 1], mix = l => l[q] * W[0] + l[a] * W[1] + l[b] * W[2] + l[e] * W[3];
+          roadUnderPut(U, mix(x), mix(z), mix(g), mix(lift) - Math.min(0.02, bend / 2), r);
+        }
+      }
     }
 function roadUnderPoints() {
       if (roadUnder) return roadUnder;
-      const U = roadUnder = { x: [], z: [], y: [], lift: [], cells: new Map() };
+      const U = roadUnder = { x: [], z: [], y: [], lift: [], own: [], cells: new Map() };
       // (every road, also those only there with or without the LA expansion: a hair lower under bare ground is not seen)
-      for (const r of KELO_ROADS) {
-        if (r.elevated) continue;
-        const { x, z, g, lift, n, m } = roadLayout(r);
-        for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) {
-          const q = i * m + j; roadUnderPut(U, x[q], z[q], g[q], lift[q]);
-          if (i + 1 < n) { const p = q + m; roadUnderPut(U, (x[q] + x[p]) / 2, (z[q] + z[p]) / 2, (g[q] + g[p]) / 2, (lift[q] + lift[p]) / 2); }
-          if (j + 1 < m && Math.abs(x[q + 1] - x[q]) + Math.abs(z[q + 1] - z[q]) > 0.6) roadUnderPut(U, (x[q] + x[q + 1]) / 2, (z[q] + z[q + 1]) / 2, (g[q] + g[q + 1]) / 2, (lift[q] + lift[q + 1]) / 2);
-          if (i + 1 < n && j + 1 < m) { const a = q + 1, b = q + m; roadUnderPut(U, (x[a] + x[b]) / 2, (z[a] + z[b]) / 2, (g[a] + g[b]) / 2, (lift[a] + lift[b]) / 2);
-            // (where the ground bends within a cell: points all over it, on its two faces as drawn)
-            const cx = (x[a] + x[b]) / 2, cz = (z[a] + z[b]) / 2;
-            if (Math.abs(getAnalyticalGroundHeight(cx, cz) - (g[a] + g[b]) / 2) > 0.008) for (let s = 0; s <= 4; s++) for (let t = 0; t <= 4; t++) {
-              const u = s / 4, v = t / 4, e = b + 1, W = u + v <= 1 ? [1 - u - v, u, v, 0] : [0, 1 - v, 1 - u, u + v - 1], mix = l => l[q] * W[0] + l[a] * W[1] + l[b] * W[2] + l[e] * W[3];
-              roadUnderPut(U, mix(x), mix(z), mix(g), mix(lift));
-            } }
-        }
-      }
+      for (const r of KELO_ROADS) if (!r.elevated) roadUnderRoad(U, r);
       return U;
     }
-// The ground itself moved in this box (a dig, a fill, the Workshop's pad, the railway's cut): the roads there lie on it again
-function roadsGroundMoved(box) {
-      const inBox = (x, z) => x >= box.minX && x <= box.maxX && z >= box.minZ && z <= box.maxZ;
-      const c0 = Math.floor(box.minX / ROAD_UNDER_CELL), c1 = Math.floor(box.maxX / ROAD_UNDER_CELL), r0 = Math.floor(box.minZ / ROAD_UNDER_CELL), r1 = Math.floor(box.maxZ / ROAD_UNDER_CELL);
-      let moved = false;
-      if (roadUnder) for (let q = c0; q <= c1; q++) for (let r = r0; r <= r1; r++) for (const i of roadUnder.cells.get(q * 10007 + r) || []) {
-        const U = roadUnder; if (!inBox(U.x[i], U.z[i])) continue;
-        const y = getAnalyticalGroundHeight(U.x[i], U.z[i]) + U.lift[i];
-        if (Math.abs(y - U.y[i]) > 1e-3) { U.y[i] = y; moved = true; }
+// Anything else laid flat on the ground (his own roads, a footpath, a bay's paint): the drawn ground stays under it too, at every
+// level and in tiles drawn later. `geo` its faces, `m4` where it stands (none: already in the world); the same `id` counts once.
+const roadUnderIds = new Set();
+function groundStaysUnder(id, geo, m4 = null) {
+      if (!geo || !geo.attributes || !geo.attributes.position || roadUnderIds.has(id)) return false;
+      roadUnderIds.add(id);
+      const U = roadUnderPoints(), p = geo.attributes.position, ix = geo.index, n = ix ? ix.count : p.count, V = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], box = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
+      for (let i = 0; i < n; i += 3) {
+        V.forEach((v, k) => { v.fromBufferAttribute(p, ix ? ix.getX(i + k) : i + k); if (m4) v.applyMatrix4(m4); });
+        const [a, b, c] = V; if ((b.z - a.z) * (c.x - a.x) - (b.x - a.x) * (c.z - a.z) < 1e-6) continue;
+        const k = Math.min(12, Math.ceil(Math.max(Math.hypot(a.x - b.x, a.z - b.z), Math.hypot(b.x - c.x, b.z - c.z), Math.hypot(c.x - a.x, c.z - a.z)) / 0.5));
+        for (let s = 0; s <= k; s++) for (let t = 0; t <= k - s; t++) {
+          const u = s / k, v = t / k, w = 1 - u - v, x = a.x * u + b.x * v + c.x * w, z = a.z * u + b.z * v + c.z * w, g = getAnalyticalGroundHeight(x, z);
+          roadUnderPut(U, x, z, g, a.y * u + b.y * v + c.y * w - g);
+          if (x < box.minX) box.minX = x; if (x > box.maxX) box.maxX = x; if (z < box.minZ) box.minZ = z; if (z > box.maxZ) box.maxZ = z;
+        }
       }
-      const G = moved && roadSurfaceMesh && roadSurfaceMesh.geometry, L = G && G.userData.roadLift; if (!L) return moved;
+      if (box.maxX >= box.minX) roadsCutDrawn(box);
+      return true;
+    }
+// Cut the ground meshes already drawn in this box (their edges' skirts follow)
+function roadsCutDrawn(box) {
+      const done = (g, W, H, G = null) => {
+        const pos = g.attributes.position; if (!roadsCutGround(pos.array, W, H, box)) return;
+        if (G) G.border.forEach((k, j) => pos.setY(G.n + j, pos.getY(k) - G.drop));
+        pos.needsUpdate = true; g.computeVertexNormals();
+      };
+      if (typeof terrainGroundMesh !== 'undefined' && terrainGroundMesh) { const g = terrainGroundMesh.geometry; done(g, g.parameters.widthSegments + 1, g.parameters.heightSegments + 1); }
+      if (typeof siteValleyMeshes === 'function') siteValleyMeshes().forEach(m => { const G = m.geometry.userData.siteGrid; if (G) done(m.geometry, G.W, G.H, G); });
+      if (typeof northPatchMesh !== 'undefined' && northPatchMesh) { const g = northPatchMesh.geometry, p = g.attributes.position; let W = 1; while (W < p.count && p.getZ(W) === p.getZ(0)) W++; done(g, W, p.count / W); }
+      if (typeof siteValleyJob !== 'undefined' && siteValleyJob) siteValleyJob.redo = true;   // (a tile being made: once more)
+    }
+// The ground itself moved in this box (a dig, a fill, the Workshop's pad, the railway's cut): the roads there lie on it again,
+// at once with the corners they have, and a moment later laid anew over some frames, with rows as close as the new ground needs
+let roadRelay = null;
+function roadsGroundMoved(box) {
+      if (!roadUnder) return false;
+      const U = roadUnder, inBox = (x, z) => x >= box.minX && x <= box.maxX && z >= box.minZ && z <= box.maxZ;
+      const c0 = Math.floor(box.minX / ROAD_UNDER_CELL), c1 = Math.floor(box.maxX / ROAD_UNDER_CELL), r0 = Math.floor(box.minZ / ROAD_UNDER_CELL), r1 = Math.floor(box.maxZ / ROAD_UNDER_CELL), roads = new Set();
+      const G = roadSurfaceMesh && roadSurfaceMesh.geometry, L = G && G.userData.roadLift;
+      for (let q = c0; q <= c1; q++) for (let r = r0; r <= r1; r++) for (const i of U.cells.get(q * 10007 + r) || []) {
+        if (U.y[i] > 1e8 || !inBox(U.x[i], U.z[i]) || roads.has(U.own[i])) continue;
+        const y = getAnalyticalGroundHeight(U.x[i], U.z[i]) + U.lift[i];
+        // (a road's points lie on its own faces, up to 1 cm off the bare ground between its corners)
+        if (Math.abs(y - U.y[i]) > (U.own[i] ? 0.03 : 1e-3)) { if (U.own[i]) roads.add(U.own[i]); else U.y[i] = y; }
+      }
+      if (!roads.size) return false;
+      for (let i = 0; i < U.y.length; i++) if (roads.has(U.own[i])) U.y[i] = 1e9;   // (no longer asked)
+      roads.forEach(r => roadUnderRoad(U, r));
+      if (!L) return true;
       const p = G.attributes.position, a = p.array;
       for (let i = 0; i < L.length; i++) if (inBox(a[i * 3], a[i * 3 + 2])) a[i * 3 + 1] = getAnalyticalGroundHeight(a[i * 3], a[i * 3 + 2]) + L[i];
       p.needsUpdate = true;
-      return moved;
+      roadsRelayLater();
+      return true;
     }
+function roadsRelayLater() {
+      if (roadRelay) clearTimeout(roadRelay.timer);
+      const job = roadRelay = { steps: null, timer: null }, next = () => { if (roadRelay !== job) return; if (!job.steps) job.steps = roadsRelaySteps(); let done = true; try { done = job.steps.next().done; } catch (e) { console.warn('roads', e); } if (done) roadRelay = null; else job.timer = setTimeout(next, 16); };
+      job.timer = setTimeout(next, 700);
+    }
+function* roadsRelaySteps() { const old = roadSurfaceMesh; yield* roadSurfaceSteps(); if (old && old !== roadSurfaceMesh) { scene.remove(old); old.geometry.dispose(); } }
 // Keep a drawn ground grid under the roads: `a` its xyz array, rows of W corners (its x lines) by H (its z lines), each cell split
 // along its (q, r+1)-(q+1, r) diagonal as every ground mesh here is; `box` only there. Gives back how many corners it lowered.
-function roadsCutGround(a, W, H, box = null) {
+function roadsCutGround(a, W, H, box = null) { const steps = roadsCutSteps(a, W, H, box); let r; do r = steps.next(); while (!r.done); return r.value; }
+// (in small steps, for a tile made over frames: js/scene.js siteValleyTileSteps)
+function* roadsCutSteps(a, W, H, box = null) {
       const U = roadUnderPoints(), xs = new Float64Array(W), zs = new Float64Array(H);
       for (let q = 0; q < W; q++) xs[q] = a[q * 3];
       for (let r = 0; r < H; r++) zs[r] = a[r * W * 3 + 2];
@@ -489,12 +582,13 @@ function roadsCutGround(a, W, H, box = null) {
       if (!(x1 >= x0 && z1 >= z0)) return 0;
       const find = (l, v) => { let lo = 0, hi = l.length - 2; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (l[m] <= v) lo = m; else hi = m - 1; } return lo; };
       const P = [], under = ROAD_SURFACE.under;
-      for (let cq = Math.floor(x0 / ROAD_UNDER_CELL); cq <= Math.floor(x1 / ROAD_UNDER_CELL); cq++) for (let cr = Math.floor(z0 / ROAD_UNDER_CELL); cr <= Math.floor(z1 / ROAD_UNDER_CELL); cr++) for (const i of U.cells.get(cq * 10007 + cr) || []) {
+      for (let cq = Math.floor(x0 / ROAD_UNDER_CELL); cq <= Math.floor(x1 / ROAD_UNDER_CELL); cq++) for (let cr = Math.floor(z0 / ROAD_UNDER_CELL); cr <= Math.floor(z1 / ROAD_UNDER_CELL); cr++) { const l = U.cells.get(cq * 10007 + cr); if (!l) continue; yield; for (const i of l) {
         // (a point just past the mesh's edge counts at the edge: the road goes on over it)
+        if (U.y[i] > 1e8) continue;
         const x = Math.max(x0, Math.min(x1, U.x[i])), z = Math.max(z0, Math.min(z1, U.z[i])); if (Math.abs(x - U.x[i]) + Math.abs(z - U.z[i]) > 0.6) continue;
         const q = find(xs, x), r = find(zs, z), u = (x - xs[q]) / (xs[q + 1] - xs[q]), v = (z - zs[r]) / (zs[r + 1] - zs[r]), k = r * W + q;
         if (u + v <= 1) P.push(k, k + 1, k + W, 1 - u - v, u, v, U.y[i] - under); else P.push(k + W + 1, k + W, k + 1, u + v - 1, 1 - u, 1 - v, U.y[i] - under);
-      }
+      } }
       const low = new Set();
       for (let sweep = 0; sweep < 40; sweep++) {
         let worst = 0;
@@ -506,6 +600,7 @@ function roadsCutGround(a, W, H, box = null) {
           a[A] -= wa * f; a[B] -= wb * f; a[C] -= wc * f; low.add(P[i]); low.add(P[i + 1]); low.add(P[i + 2]);
         }
         if (worst <= 1e-3) break;
+        if (sweep % 4 === 3) yield;
       }
       return low.size;
     }
@@ -515,7 +610,8 @@ let roadSurfaceLa = null;
 function refreshRoadSurfaces3D(overFrames = false) {
       const on = typeof laExpansionOn === 'function' && laExpansionOn();
       if (!roadSurfaceMesh || roadSurfaceLa === on) return null;
-      const steps = (function* () { const old = roadSurfaceMesh; yield* roadSurfaceSteps(); scene.remove(old); old.geometry.dispose(); })();
+      if (roadRelay) { clearTimeout(roadRelay.timer); roadRelay = null; }
+      const steps = roadsRelaySteps();
       if (overFrames) return steps;
       while (!steps.next().done);
       return null;

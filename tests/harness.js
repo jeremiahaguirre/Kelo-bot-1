@@ -304,6 +304,9 @@ function createGameContext(files = [], extraGlobals = {}) {
     TextDecoder,
     structuredClone: typeof structuredClone === 'function' ? structuredClone : (x => JSON.parse(JSON.stringify(x))),
     performance: { now: () => Date.now() },
+    // js/scene.js keloClock and keloPoseTime, by the plain clock (loading js/scene.js puts the real ones in their place)
+    keloClock: () => { const t = sandbox.performance.now(); return () => sandbox.performance.now() - t; },
+    keloPoseTime: () => sandbox.performance.now() / 1000,
     setTimeout,
     clearTimeout,
     setInterval,

@@ -7,6 +7,7 @@
 // UP=1: heavy stock is on its floor already (no forklift trip; not for sheets, which are loaded from their pallet).
 // STORE=1: the supplies start on the Storehouse shelves, not in the Workshop. RELOAD=1: the page is reloaded once the sheet lies on
 // the router's bed and he is at it, before the cut, and the same job started again. Sheets owned, wallet and forklift runs are printed.
+// WARP=1: QUICK and more: its own clock (scripts/live-clock.cjs), many times faster than a real-time run.
 // RETURN=1: an unattended machine is done at once and he comes back for it. MAX_S, PORT, SITE as in live-garage-hall.cjs.
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = path.resolve(process.env.SITE || path.join(__dirname, '..', '_site')), PORT = +(process.env.PORT || 8971), [, , JOB = 'woodshop', OPTS = '{"make":"side table"}', SHOTS = ''] = process.argv;
@@ -21,6 +22,8 @@ const server = http.createServer((q, r) => { let p = decodeURIComponent(q.url.sp
 server.listen(PORT, async () => {
   const b = await chromium.launch(), p = await (await b.newContext({ viewport: { width: 480, height: 320 } })).newPage(), errs = [], warns = [];
   p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'warning' && /north|wood|walk|job|router/i.test(m.text())) warns.push(m.text().slice(0, 300)); });
+  // (WARP=1: the page's own clock, 30 even frames a second as fast as the machine gets through them, nothing drawn: a job in minutes)
+  if (process.env.WARP === '1') { await p.addInitScript(require('./live-clock.cjs')); await p.addInitScript(() => { const pr = WebGL2RenderingContext.prototype; for (const m of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) pr[m] = () => {}; document.addEventListener('DOMContentLoaded', () => { setTimeout(() => { window.__warp = true; }, 3000); }); }); }
   await p.goto(`http://localhost:${PORT}/`, { waitUntil: 'load', timeout: 120000 });
   const setup = async again => {
   await p.evaluate(() => { const cal = ensureCalendar(); cal.epoch -= ((12 - worldNow().hour + 24) % 24) / 24 * WORLD_DAY_MS; cal.epoch -= ((190 - worldNow().dayOfYear + 365) % 365) * WORLD_DAY_MS; applyTimeOfDay(); });
@@ -45,7 +48,7 @@ server.listen(PORT, async () => {
     renderer.render = (sc, cam) => {
       if (sc === scene) { window.__f++; const k = keloGroup.position.clone(), d1 = Math.max(0.016, (performance.now() - lt) / 1000), dt = Math.max(d1, d0); d0 = d1; lt = performance.now();   // (the longer of two frames: he moves by the frame before's time, and a steady 9 units/s run read as jumps at 12 fps)
         const drv = Boolean(state.riding || workshopTrip.forkliftPose);
-        if (lk && k.distanceTo(lk) > Math.max(0.5, (drv ? 14 : 9) * dt)) window.__j.push(['kelo', +k.distanceTo(lk).toFixed(2), +dt.toFixed(2), state.moodTitle]);
+        if (lk && k.distanceTo(lk) > Math.max(0.5, (drv ? 14 : 9) * dt)) window.__j.push(['kelo', +k.distanceTo(lk).toFixed(2), +dt.toFixed(3), state.moodTitle, state.riding ? (state.vehicles.find(q => q.id === state.riding) || {}).kind || 'riding' : 'on foot']);
         lk = k;
         // (what he carries: in one frame no further than he could swing it)
         if (carriedObject && carriedObject.parent) { const c = W(carriedObject); if (lco === carriedObject && lc && c.distanceTo(lc) > Math.max(0.6, 9 * dt)) window.__j.push(['carried', +c.distanceTo(lc).toFixed(2), +dt.toFixed(2), state.moodTitle]); lc = c; lco = carriedObject; } else lco = null;
@@ -68,7 +71,7 @@ server.listen(PORT, async () => {
   await setup(false);
   let last = '', back = false, shot = 0, reloaded = process.env.RELOAD !== '1';
   const report = async () => {
-  const o = await p.evaluate(() => ({ h: __h, j: __j, far: __far, res: __res, fps: __f / (performance.now() - __t0) * 1000, made: workshopState().made.slice(0, 1), carried: Boolean(carriedObject) }));
+  const o = await p.evaluate(() => ({ h: __h, j: __j, far: __far, res: __res, fps: __f / (performance.now() - __t0) * 1000, made: workshopState().made.slice(0, 1), carried: carriedObject ? `${carriedObject.name || ''} ${JSON.stringify(Object.fromEntries(Object.entries(carriedObject.userData).filter(([, v]) => typeof v !== 'object' && typeof v !== 'function')))} ${new THREE.Box3().setFromObject(carriedObject).getSize(new THREE.Vector3()).toArray().map(x => x.toFixed(2))}`.slice(0, 300) : false }));
   for (const [k, a] of Object.entries(o.h)) { a.sort((x, y) => x - y); console.log(`hands cm | ${k} | frames ${a.length} | median ${a[a.length >> 1].toFixed(1)} | p95 ${a[Math.floor(a.length * 0.95)].toFixed(1)} | max ${a[a.length - 1].toFixed(1)}`); }
   const n = {}; console.log('over 20 cm [step, frame, cm, left [height, out], right, he stands, trip, [weight, reach lag]]', JSON.stringify(o.far.filter(x => (n[x[0]] = (n[x[0]] || 0) + 1) % +(process.env.EVERY || 8) === 1).slice(0, 40)), 'frames', o.far.length);
   console.log('stock', JSON.stringify(await p.evaluate(() => __stock())));

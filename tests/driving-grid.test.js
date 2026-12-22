@@ -133,6 +133,7 @@ describe('straight legs: an obstacle is asked only where the leg comes near it',
     const ctx = vm.createContext({ Math, KELO_RADIUS: 0.55, worldObstacles: [] });
     vm.runInContext(cut('const obstacleProbeOut', '// Is (x, z) at least `pad` clear') + cut('function obstacleHoldsTarget', '// Where he really walks to') + cut('function segmentTouches', "// Which grid cells he can't stand in"), ctx);
     const r = JSON.parse(vm.runInContext(`(() => {
+      footLakeOff = true;   // (obstacles only: the lake's rule is tests/foot-lake.test.js)
       let s = 9; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, P = () => ({ x: rnd() * 60, z: rnd() * 60 });
       for (let i = 0; i < 24; i++) worldObstacles.push(i % 2 ? { ...P(), r: rnd() * 2 } : { ...P(), hw: rnd() * 3, hd: rnd() * 2, rot: i % 4 ? rnd() * 3 : 0, r: 3 });
       worldObstacles.push({ x: 5, z: 5 }, { x: 9, z: 9, r: -0.2 });

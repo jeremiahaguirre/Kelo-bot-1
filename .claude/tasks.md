@@ -309,9 +309,11 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [x] BUG-224 (on main 2026-12-22) [seen and measured on the LIVE version, LA shop fronts #2 and the coordinator; Low only, 11 joined pieces 12000 units off] Sunset Threads in LA stands without its front wall (js/latrain.js laMergeStaticSteps, came live 2026-12-22 17:09 with fix/la-fronts). FIXED on fix/la-front-wall 14b868a2 (0 pieces off), waits for Jeremiah's yes; also in trial/fiftysecond.
 - [ ] BUG-225 [read, Workshop #20] Workshop models loaded by wshGlb and woodGlb do not say their colours are linear (js/lighting.js KELO_LINEAR_COLORS): unmapped ones are drawn too dark. Owner: Workshop #20, after its sha.
 
-- [ ] BUG-226 [seen, Electronics floor #7; on main too] Visiting the Workshop's floor 2 with roofs on Auto and Kelo outside, the floor is not drawn (js/look.js lookRoofApply hides the deck). Owner: Electronics floor #8, fix/roof-floor2, first.
+- [ ] BUG-226 [seen, Electronics floor #7; on main too] Visiting the Workshop's floor 2 with roofs on Auto and Kelo outside, the floor is not drawn (js/look.js lookRoofApply hides the deck). Owner: Electronics floor #8, fix/roof-floor2, first. FIXED on fix/roof-floor2 0a78b67b (floors 1 to 3 and north 1 to 4 in Auto, Off and On, live), in trial/fiftyfifth.
 
 - [ ] BUG-227 [live, Workshop #20] Hands 21.7 cm off for one frame at the oil change ("Service counter reset") and 20.7 cm at the go-kart's notching (rule: 20). Owner: Workshop #20, fix/workshop-next.
+
+- [ ] BUG-228 [seen, Electronics floor #8; on main too] The Workshop's decks are drawn at 98 %, so the lit "3D PRINTING" sign below shows faintly through floor 2. Owner: Electronics floor #8, after part A.
 
 **On branches, not on main (fix before their merge)**
 - [x] BUG-107 (on main 2026-12-22) [live, fix/garage-yard] The engine job refuses at once, "couldn't get into the Workshop just now" (last 2 of 2 runs, cause not found). Owner: Workshop #14. The live check's own fault, engine job runs to the end; fix/garage-yard bdb0ba4b.

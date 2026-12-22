@@ -673,6 +673,7 @@ function interiorSit(key, seat, pose) {
       indoorTrip.pos.z = p.z;
       indoorTrip.pos.y = p.y + seat.h * interiorFurnScale() - (KELO_LEG_Y - KELO_THIGH_R);
       indoorTrip.rotY = seat.rotY;
+      indoorTrip.seated = true;   // (on the seat: js/solid.js does not keep him out of it)
       indoorTrip.crouchTarget = 0;
       indoorTrip.pose = pose;
     }

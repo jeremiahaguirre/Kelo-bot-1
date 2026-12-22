@@ -487,6 +487,8 @@ e2({ key: 'encbench', name: 'Enclosure printer bench (FDM + SLA)', short: 'enclo
     g.userData.fdm = f; g.userData.sla = s;
     // the print scraper lies on the bench in front of the printers
     wshBenchTool(g, 'print-scraper', { tip: [0.08, 0.98 + 0.009, 0.27], dir: [-1, 0, 0] });
+    // (it takes shadows as the line's machines do: only parts alike in that are drawn together, js/picturebatch.js)
+    g.traverse(o => { if (o.isMesh && !o.material.transparent) o.receiveShadow = true; });
     return g;
   } });
 

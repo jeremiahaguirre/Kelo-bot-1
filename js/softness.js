@@ -129,24 +129,34 @@ const _soM = new THREE.Matrix4(), _soI = new THREE.Matrix4(), _soV = new THREE.V
 // What one part is made of bends? (its bending length in metres, or 0)
 function softOf(mat) { const S = mat && mat.userData && SURFACES[mat.userData.surfaceKey]; return S && S.soft || 0; }
 
+// What the thing is called (glove leather is the thinnest and most worked there is)
+function softName(obj) { return obj.userData.itemName || obj.name || ''; }
+// Small soft things are held in one hand, gathered at their middle, and hang from it on both sides (js/animations.js)
+// (by its size alone, 0.45 m: it must not change hands while his arms move)
+function softInOneHand(obj) { return Boolean(obj.userData.soft) && Math.max(keloCarrySize(obj).x, keloCarrySize(obj).z) < 0.72; }
+
 // Get a thing ready to bend: its parts in its own space, cut finely enough. Null when it is rigid. Its shapes are its own
 // copies while it is held; softRelease puts the originals back.
 function softPrepare(obj) {
+<<<<<<< HEAD
       if (typeof keloLongKind === 'function' && keloLongKind(obj)) return null;   // (a broom's bristles are soft, its handle is not: js/longtools.js)
       const parts = []; let soft = 0, all = 0, cSum = 0;
+=======
+      const parts = [], glove = /\b(gloves?|mittens?|gauntlets?)\b/i.test(softName(obj)); let soft = 0, all = 0, cSum = 0;
+>>>>>>> origin/main
       obj.updateMatrixWorld(true); _soI.copy(obj.matrixWorld).invert(); _soB.makeEmpty();
       const m = Math.abs(obj.getWorldScale(_soV).x) / 1.6 || 1;
       obj.traverse(o => {
         if (!o.isMesh || !o.visible || o.isSkinnedMesh || o.isInstancedMesh || (o.userData && o.userData.isLabel) || !o.geometry.attributes.position) return;
         const M = new THREE.Matrix4().multiplyMatrices(_soI, o.matrixWorld), g = o.geometry; if (!g.boundingBox) g.computeBoundingBox();
-        const b = g.boundingBox.clone().applyMatrix4(M), s = b.getSize(new THREE.Vector3()), A = s.x * s.y + s.y * s.z + s.z * s.x, c = softOf(Array.isArray(o.material) ? o.material[0] : o.material);
+        const b = g.boundingBox.clone().applyMatrix4(M), s = b.getSize(new THREE.Vector3()), A = s.x * s.y + s.y * s.z + s.z * s.x, c = softOf(Array.isArray(o.material) ? o.material[0] : o.material) || (glove ? SURFACES.leather.soft : 0); // (a glove's piping and stitching bend with it)
         all += A; if (c) { soft += A; cSum += c * A; } _soB.union(b);
         parts.push({ mesh: o, M, c, box: b });
       });
       if (!soft || soft < all * SOFT.share) return null;
       const size = _soB.getSize(new THREE.Vector3()), thick = Math.min(size.x, size.y, size.z) * m;
-      // (a shaped thing, sewn and stuffed, is stiffer than a flat one: a boot stands, a shirt doesn't)
-      const c = cSum / soft * (1 + thick / 0.12), box = _soB.clone();
+      // (a shaped thing, sewn and stuffed, is stiffer than a flat one: a boot stands, a shirt or an empty glove doesn't)
+      const c = cSum / soft * (1 + Math.pow(thick / 0.12, 3)) * (glove ? 0.62 : 1), box = _soB.clone();
       if (softDroop(Math.max(size.x, size.z) * m * 0.6, c) < 0.03) return null;
       const cap = SOFT.maxVerts / parts.filter(p => p.c).length;
       parts.forEach(p => {
@@ -161,7 +171,7 @@ function softPrepare(obj) {
         g.userData = {}; p.geo = g; o.geometry = g; o.userData.sharedGeometry = false; o.frustumCulled = false;
       });
       // slide: the layers of a folded stack slide over each other instead of stretching the outer ones
-      return { parts, box, c, m, slide: Math.min(1, 0.02 / Math.max(1e-4, thick)), y0: box.min.y + (box.max.y - box.min.y) * 0.5 };
+      return { parts, box, c, m, slide: Math.min(1, (glove ? 0.006 : 0.02) / Math.max(1e-4, thick)), y0: box.min.y + (box.max.y - box.min.y) * 0.5 };
     }
 
 function softRelease(S) {
@@ -215,7 +225,7 @@ function softFrame(dt) {
       const walk = state.isWalking ? 1 : 0; H.swing = (H.swing || 0) + (walk - (H.swing || 0)) * Math.min(1, dt * 3);
       const t = clock.elapsedTime, sz = H.swing > 0.01 ? H.swing * (0.1 + 0.13 * Math.sin(t * 9.5 - 0.9)) : 0, sx = H.swing > 0.01 ? H.swing * 0.09 * Math.sin(t * 4.75 - 0.6) : 0;
       keloPalmLocal(keloLeftHand, _soL); keloPalmLocal(keloRightHand, _soR);
-      const gap = _soL.distanceTo(_soR), one = (typeof keloClip !== 'undefined' && keloClip.hand === 'r') || (typeof keloCarrySize === 'function' && Math.max(keloCarrySize(obj).x, keloCarrySize(obj).z) < gap * 0.7);
+      const gap = _soL.distanceTo(_soR), one = (typeof keloClip !== 'undefined' && keloClip.hand === 'r') || (typeof keloCarrySize === 'function' && (Math.max(keloCarrySize(obj).x, keloCarrySize(obj).z) < gap * 0.7 || softInOneHand(obj)));
       _soQ.copy(obj.quaternion).invert(); const k = 1 / (obj.scale.x || 1);
       _soL.sub(obj.position).applyQuaternion(_soQ).multiplyScalar(k); _soR.sub(obj.position).applyQuaternion(_soQ).multiplyScalar(k);
       const hw = SOFT.hand / H.S.m, a = one ? _soR.x - hw : Math.min(_soL.x, _soR.x), b = one ? _soR.x + hw : Math.max(_soL.x, _soR.x), z = one ? _soR.z : (_soL.z + _soR.z) / 2;

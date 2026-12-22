@@ -18,12 +18,13 @@ const SETUP = `
   forkliftChargerShow = () => {}; forkliftAnim = async (ms, fn) => { fn(1); }; forkliftMast = () => {};
   renderAllUI = () => {}; savePersistentBrainState = () => {};
   state.isBusy = state.isBuilding = state.isPracticing = state.isSleeping = false;
-  var log = [], drives = [], reverses = [], mode = 'ok';
+  var log = [], drives = [], reverses = [], mode = 'ok', skew = { z: 0, h: 0 };
   driveVehicle = async (v, target, label, opts) => {
     drives.push({ target: { ...target }, label, opts: opts ? JSON.parse(JSON.stringify(opts)) : null });
     if (mode === 'short' && /Carrying/.test(label)) { v.x = target.x - 20; return false; }
-    v.x = target.x + (mode === 'off' ? 1.5 : 0); v.z = target.z;
-    if (opts && Number.isFinite(opts.rotY)) v.rotY = opts.rotY;
+    v.x = target.x; v.z = target.z + (mode === 'off' ? 2.5 : 0);   // (off: too far off the row to steer in)
+    if (opts && Number.isFinite(opts.rotY)) v.rotY = opts.rotY + skew.h;
+    if (opts && opts.stayIn) { v.z += skew.z; state.riding = v.id; state.ridingMode = 'land'; state.botPos = { x: v.x, z: v.z }; state.botRotY = v.rotY + Math.PI / 2; }
     return true;
   };
   tripReverse = async (v, to) => { reverses.push({ from: { x: v.x, z: v.z }, to: { ...to } }); v.x = to.x; v.z = to.z; };
@@ -41,8 +42,11 @@ describe('Post Office crate: the forklift fetches it from the yard side', () => 
     })()`));
     assert.equal(r.res, true, JSON.stringify(r));
     const [toPad, carry] = r.drives;
-    // forks over the pallet spot: the forklift stands FL_SIZE.load east of it, heading west (ry = PI)
-    assert.ok(Math.abs(toPad.target.x - (r.spot.x + r.load)) < 1e-6 && Math.abs(toPad.target.z - r.C.z) < 1e-6, JSON.stringify(toPad));
+    // lined up on the row further out, heading west (ry = PI), then straight in: forks over the pallet spot when it
+    // lifts, the forklift FL_SIZE.load east of it
+    assert.ok(Math.abs(r.reverses[0].from.x - (r.spot.x + r.load)) < 1e-6, JSON.stringify(r.reverses));
+    assert.equal(toPad.opts.stayIn, true);
+    assert.ok(toPad.target.x > r.spot.x + r.load + 3 && Math.abs(toPad.target.z - r.C.z) < 1e-6, JSON.stringify(toPad));
     assert.equal(toPad.opts.rotY, Math.PI);
     // in from the turning circle along the row (the via is on the circle, on the row's centre line)
     assert.ok(Math.hypot(toPad.opts.via.x - r.C.turn.x, toPad.opts.via.z - r.C.turn.z) < r.C.turn.r, JSON.stringify(toPad.opts.via));
@@ -110,6 +114,64 @@ describe('Post Office crate: the forklift fetches it from the yard side', () => 
     })()`));
     assert.equal(r.a, false);
     assert.ok(r.b === false || r.b === 'pad');
+  });
+});
+
+describe('Post Office crate: lining up (BUG-73)', () => {
+  // (it was sent straight to the pick pose, whose forks are in the crate: no manoeuvre could be planned there and it
+  // stopped 0.21 rad off its line, live 2 of 2)
+  it('the line-up pose is clear of the crate\'s collider with the walking margin and a cell, still inside the row', async () => {
+    const { run } = loadBundle();
+    const r = JSON.parse(await run(`(async () => { ${SETUP}
+      state.poCrate = { what: 'machine parts', at: 1 };
+      await forkliftFetchPoCrate();
+      const S = poCratePadSpot(), b = poCrateFootprintObstacles(PO_CRATE_FILE, S.x, S.z, 0, {});
+      return JSON.stringify({ t: drives[0].target, east: Math.max(...b.map(o => o.x + o.hw)), tip: FL_SIZE.forkTip, back: FL_SIZE.back, half: FL_SIZE.halfW, grow: KELO_RADIUS + PATH_MARGIN + PATH_CELL, A: SITE.poCratePad.aisle });
+    })()`));
+    assert.ok(r.t.x - r.tip > r.east + r.grow, JSON.stringify(r));
+    assert.ok(r.t.x - r.back < r.A.maxX && r.t.z - r.half > r.A.minZ, JSON.stringify(r));
+  });
+  it('a line-up a little off is steered onto the line: no step over 0.2 u, no sharper turn than its circle, dead straight under the crate', async () => {
+    const { run } = loadBundle();
+    const r = JSON.parse(run(`JSON.stringify((() => {
+      const to = { x: 20, z: -1.2, ry: Math.PI }, out = [];
+      for (const [dz, dh] of [[0, 0], [0.5, 0.08], [-0.5, 0.08], [0.5, -0.08], [-0.4, -0.15]]) {
+        const from = { x: 20 + FL_PAD_LINE_UP, z: -1.2 + dz, ry: Math.PI + dh }, p = forkliftCreepPoses(from, to);
+        if (!p) { out.push({ dz, dh, none: true }); continue; }
+        let step = 0, bend = 0;
+        for (let i = 1; i < p.length; i++) { const A = flAxle(p[i - 1]), B = flAxle(p[i]), d = Math.hypot(A.x - B.x, A.z - B.z); step = Math.max(step, Math.hypot(p[i].x - p[i - 1].x, p[i].z - p[i - 1].z)); bend = Math.max(bend, Math.abs(p[i].ry - p[i - 1].ry) / d); }
+        const a = p[0], z = p[p.length - 1], ins = p.filter(q => q.x < 20 + FL_CREEP_STRAIGHT - 0.1);
+        out.push({ dz, dh, step, bend, start: Math.hypot(a.x - from.x, a.z - from.z) + Math.abs(a.ry - from.ry), end: Math.hypot(z.x - to.x, z.z - to.z) + Math.abs(z.ry - to.ry), straight: Math.max(...ins.map(q => Math.abs(q.ry - to.ry) + Math.abs(q.z - to.z))) });
+      }
+      return { out, far: forkliftCreepPoses({ x: 25, z: 3, ry: Math.PI }, to), across: forkliftCreepPoses({ x: 25, z: -1.2, ry: 0 }, to), R: FL_CREEP_R };
+    })())`));
+    for (const o of r.out) {
+      assert.ok(!o.none, JSON.stringify(o));
+      assert.ok(o.step < 0.2 && o.bend <= 1 / r.R + 0.02 && o.start < 1e-6 && o.end < 1e-6 && o.straight < 1e-6, JSON.stringify(o));
+    }
+    assert.equal(r.far, null); assert.equal(r.across, null);
+  });
+  it('lined up 0.4 u and 0.08 rad off, it still lifts the crate in line', async () => {
+    const { run } = loadBundle();
+    const r = JSON.parse(await run(`(async () => { ${SETUP}
+      skew = { z: 0.4, h: -0.08 }; let at = null; const take = poCratePadTake; poCratePadTake = () => { const v = state.vehicles[0]; at = [v.z - poCratePadSpot().z, Math.abs(v.rotY - Math.PI)]; return take(); };
+      state.poCrate = { what: 'machine parts', at: 1 };
+      const res = await forkliftFetchPoCrate();
+      return JSON.stringify({ res, at, riding: state.riding });
+    })()`));
+    assert.equal(r.res, true);
+    assert.ok(Math.abs(r.at[0]) < 1e-6 && r.at[1] < 1e-6, JSON.stringify(r));
+    assert.equal(r.riding, null);
+  });
+  it('driven up but too far off to steer in: he gets off, nothing lifted', async () => {
+    const { run } = loadBundle();
+    const r = JSON.parse(await run(`(async () => { ${SETUP}
+      skew = { z: 2.5, h: 0 };
+      state.poCrate = { what: 'machine parts', at: 1 };
+      const res = await forkliftFetchPoCrate();
+      return JSON.stringify({ res, log, riding: state.riding, crate: !!state.poCrate });
+    })()`));
+    assert.deepEqual(r, { res: false, log: [], riding: null, crate: true });
   });
 });
 

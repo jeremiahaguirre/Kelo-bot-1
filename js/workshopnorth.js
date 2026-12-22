@@ -2098,6 +2098,7 @@ function wnFarBox(B, rotY, clad, roof, look) {
       g.position.set(B.x, WORKSHOP_PAD_Y, B.z);
       g.rotation.y = rotY;
       g.visible = false;
+      g.userData.solidPass = 'a picture of the building for a camera far away';
       scene.add(g);
       return g;
     }
@@ -2115,6 +2116,7 @@ function wnUpdateView(now) {
         const d = camera ? Math.hypot(camera.position.x - B.x, camera.position.z - B.z, camera.position.y) : 0;
         const full = v.buildings && (d < WN_FAR || wnTrip.active), imp = v.buildings && !full;
         g.visible = full;
+        g.userData.solidKept = true;   // (hidden only for the camera's sake: js/solid.js)
         if (far) far.visible = imp;
         return `${full ? 1 : 0}${imp ? 1 : 0}`;
       };

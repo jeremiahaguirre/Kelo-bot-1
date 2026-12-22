@@ -70,6 +70,12 @@ server.listen(PORT, async () => {
     const palmAt = side => weldPalmWorld(V(), weldGloveHand(side));
     const still = async name => { if (shots) { await frame(); await shoot(name + '-back', palmAt('right'), side3(0.45, 0.4, 0.3), 40, true); await shoot(name + '-palm', palmAt('right'), side3(-0.5, 0.15, 0.4), 40, true); } };
     await forMs(900); for (let i = 0; i < 200 && Math.abs(Math.abs(keloGroup.rotation.y) - Math.PI) > 0.01; i++) await frame(); await forMs(300); last.left = last.right = null; R.step = 0; R.big = []; if (shots) await shoot('0-on-the-welder', weldMark('glovesRest'), V().set(-0.35, 0.8, -0.5), 40);
+    if (only === 'reload') return R;
+    if (only === 'carry') { // (fetched: both in his fist, standing and walking on the spot; lit close-ups)
+      s.glovesAt = null; syncWeldRig(); const m = lifeSize(buildItemModel3D(ask, { label: false }), 1.1); setCarriedObject(m, 0); await forMs(1800); await still('0-carried-standing');
+      const pick = async n => { await frame(); await shoot(n, palmAt('right').add(V().set(0, -0.15, 0)), side3(0.9, 0.35, 1.3), 34); }; await pick('0-carried-front'); const palm = palmAt('right');
+      R.carry = ['left', 'right'].map(k => weldGloves[k].at + ' ' + (Math.min(...weldGloves[k].parts.map(q => { const a = q.mesh.geometry.attributes.position.array; let n = 9; for (let i = 0; i < a.length; i += 3) n = Math.min(n, Math.hypot(a[i] + weldGloves[k].group.position.x - palm.x, a[i + 1] + weldGloves[k].group.position.y - palm.y, a[i + 2] + weldGloves[k].group.position.z - palm.z)); return n; })) / 1.6 * 100).toFixed(1) + ' cm'); return R;
+    }
     s.glovesAt = 'hands'; const tOn = performance.now(), real0 = realNow(); if (only && only !== 'on') { weldGlovesSettle('hands'); weldRig.pose = null; await frame(); await frame(); R.big = []; last.left = last.right = null; R.step = 0; } else await film('1-on', weldGlovesOn()); R.onMs = Math.round(performance.now() - tOn);
     // worn: every grip from open to a fist, both hands held out
     console.warn('GL worn ' + R.frames); phase = '2-worn'; await forMs(100);
@@ -81,6 +87,12 @@ server.listen(PORT, async () => {
     R.stepCm = +(R.step / 1.6 * 100).toFixed(1); R.heldCm = +(R.held / 1.6 * 100).toFixed(1); delete R.step; delete R.held; R.fps = +(R.frames / ((realNow() - real0) / 1000)).toFixed(1);
     return R;
   }, [Boolean(SHOTS), process.env.ONLY || '']);
+  // (ONLY=reload: he has the gloves and hood on, the page is loaded again: everything lies in its place, nothing is lost)
+  if (process.env.ONLY === 'reload') {
+    const before = await p.evaluate(() => { const s = weldSetupState(); s.glovesAt = 'hands'; s.hoodAt = 'head'; weldGlovesSettle('hands'); syncWeldRig(); savePersistentBrainState(); return { at: ['left', 'right'].map(k => weldGloves[k].at), owned: state.toolInventory.filter(n => /welding gloves/i.test(n)).length }; });
+    await p.waitForTimeout(1500); await p.reload({ waitUntil: 'domcontentloaded', timeout: 90000 }); await p.waitForFunction(() => typeof weldRig !== 'undefined' && weldRig.built && typeof weldGloves !== 'undefined' && weldGloves.left, null, { timeout: 90000 }); await p.waitForTimeout(4000);
+    console.log('reload', JSON.stringify({ before, after: await p.evaluate(() => ({ glovesAt: state.weldSetup.glovesAt, hoodAt: state.weldSetup.hoodAt, at: ['left', 'right'].map(k => weldGloves[k].at), shown: weldGloves.left.group.visible, owned: state.toolInventory.filter(n => /welding gloves/i.test(n)).length, active: weldRig.active })) }));
+  }
   console.log(JSON.stringify(out, null, 1)); console.log('seconds', Math.round((Date.now() - t0) / 1000), 'page errors', errs.length, errs.slice(0, 3).join(' | '));
   await b.close(); server.close();
 });

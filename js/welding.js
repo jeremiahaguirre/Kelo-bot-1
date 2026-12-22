@@ -1164,11 +1164,12 @@ async function prepareWeldingStation(plan) {
         await weldReach(v => weldMark('gunSocket', v), 1600, { cable: 'gun' });
         weldHold(null);
         P.plug.visible = false;
-        s.hoses.gun = true;
-        syncWeldRig();
-        // Lay the gun on the table, ready
+        // Off its hook and onto the table, ready (in his hand before the setup says it lies there: it was already drawn on
+        // the table, 0.9 m off, when he reached for it, and came to his hand from there)
         await weldReach(v => P.gun.getWorldPosition(v), 700);
         weldHold(P.gun);
+        s.hoses.gun = true;
+        syncWeldRig();
         await weldWalkTo('weld');
         weldSay(null, `The ${info.gun} goes on the table, ready to pick up.`);
         await weldReach(v => weldLocal(WELD_GUN_REST.x, WELD_GUN_REST.y + 0.03, WELD_GUN_REST.z, v), 1000);
@@ -1768,6 +1769,9 @@ function weldSeamAt(u, out = new THREE.Vector3()) {
 function poseKeloForWelding(t) {
       if (typeof poseKeloAtWorkBench === 'function') poseKeloAtWorkBench(t);
       weldRig.turnWant = null;
+      // (js/scene.js puts a torch in his fist whenever his step has the word "welding" in it: not while he fetches the
+      // welding hood or gloves, live he had one in his hand all the way from the Storehouse)
+      if (!weldRig.active && keloWeldTorchGroup && keloWeldTorchGroup.visible && (state.isWalking || (typeof carriedObject !== 'undefined' && carriedObject) || (typeof keloHand !== 'undefined' && (keloHand.up || keloHand.down)))) keloWeldTorchGroup.visible = false;
       if (!weldRig.active || !keloBody) return;
       // Nothing else is welding while he sets up: no stray arc, sparks or torch from the old routine
       if (typeof weldingSparks !== 'undefined' && weldingSparks) weldingSparks.visible = false;

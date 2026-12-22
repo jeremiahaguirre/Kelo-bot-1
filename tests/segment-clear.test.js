@@ -12,6 +12,7 @@ describe('segmentClear: same answers, far fewer obstacle probes', () => {
   it('matches testing every obstacle at every sample on 4000 random segments', () => {
     const { run } = loadBundle();
     const r = JSON.parse(run(`(() => {
+      footLakeOff = true;   // (obstacles only: the lake's rule is tests/foot-lake.test.js)
       let seed = 7;
       const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
       const obs = [];

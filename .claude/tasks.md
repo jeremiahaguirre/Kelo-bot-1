@@ -343,6 +343,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-249 a machine job is lost by a reload before its long step has begun (all machine jobs; hydraulic jobs cured on fix/workshop-truck once the oil runs). Owner: Workshop #24. (found by Workshop #23, 2026-12-22)
 - [ ] BUG-250 the north building's model and both jib cranes load without the colour cure of BUG-225 (js/workshopnorth.js, js/weldcrane.js; read in the code, not looked at yet). Owner: Workshop #24. (2026-12-22)
 - [ ] BUG-251 tow truck and bulldozer: he moves 0.26 to 0.29 u in one frame as he climbs out. Owner: Driving #29. (2026-12-22)
+- [ ] BUG-252 fishing is broken off after about a minute: the 45 s busy watchdog (js/agent.js) clears the flags of any activity not in its list; the catch came 13 min later in the NetNode. Cure at the root for all activities; fishing's 30 game minutes down to about 6. Owner: Workshop #24. (played by Solid world #2, 2026-12-22)
 - [ ] BUG-234 [seen, Skins B #1, on fix/skins and fix/skins-b only] skinlib bury() leaves a fully buried object in the file ("o.017"), and keloSkinPutOn then throws (js/kelo-model.js:348). Owner: Skins #5. CURED on fix/skins with a test (Skins #5).
 
 **On branches, not on main (fix before their merge)**

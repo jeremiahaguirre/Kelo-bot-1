@@ -56,13 +56,14 @@ function mailOfficeVisit() {
         ? interiorVisitNow : null;
     }
 
-let walksAwaited = 0;   // walks something is waiting for right now (js/seasons.js: those are not turned back in the snow)
 function waitForArrival(timeoutMs = 15000) {
       const goal = { x: state.targetPos.x, z: state.targetPos.z };
       return new Promise(resolve => {
         let last = Date.now(), spent = 0;
-        const done = there => { walksAwaited--; resolve(there); };
-        walksAwaited++;
+        // (a walk something waits for is not turned back in the snow: js/seasons.js)
+        const awaited = n => { if (typeof snowWalkAwaited === 'function') snowWalkAwaited(n); };
+        const done = there => { awaited(-1); resolve(there); };
+        awaited(1);
         const check = () => {
           const now = Date.now();
           // (through deep snow he is slower, and so is the clock: js/seasons.js)

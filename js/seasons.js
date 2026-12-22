@@ -174,6 +174,8 @@ function checkSnowStuck() {
 // browsing, a trip (tripGoTo) or an indoor walk. Only free wandering is turned back. (isPracticing was missing:
 // fuel walks, welding probes and the glass cross-build check were stopped and turned round every 90 s, and each
 // walk's retry walked him back into it; 40+ min wading near the glass shop, 2026-12-21)
+let walksAwaited = 0;   // walks something is waiting for right now (js/postoffice.js waitForArrival)
+function snowWalkAwaited(n) { walksAwaited += n; }
 function snowOnDeliberateWalk() {
       if (typeof keloIsFree === 'function' && !keloIsFree()) return true;
       if (state.isBusy || state.isBuilding || state.isPracticing || state.isBrowsing || state.isCollectingMail) return true;

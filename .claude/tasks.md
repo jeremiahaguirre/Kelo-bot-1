@@ -113,11 +113,11 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-89 [read by Bug fixes life #1] Reading at the NetNode and 10 similar walks count even when he never got there (knowhow.js:169, paintstudio.js:211, seasons.js:116, trips.js:874, refpaint.js:684, photobrowse.js:132, projects.js:355, goaltemplates.js:178, assembly.js:577, netnode.js:320, upgrades.js:1070). Owner: Bug fixes life #1, fix/audit-life2.
 - [ ] BUG-90 [read by Bug fixes life #1] Same for project work and setting a build down (projects.js:485/531), tool repair (materials.js:459) and takeout (takeout.js:32). Owner: Bug fixes life #1.
 
-- [ ] BUG-91 [seen by Materials #2] His thigh goes through the forklift seat when he sits in it. Owner: Driving #20. Driving #21: not only the forklift, in nearly every cab his knees and shins go 8 to 15 cm into the front of the cushion; being fixed for all on fix/driving-next. Fixed with tests on fix/driving-next e58ee812, not on main.
+- [ ] BUG-91 [seen by Materials #2] His thigh goes through the forklift seat when he sits in it. Owner: Driving #20. Driving #21: not only the forklift, in nearly every cab his knees and shins go 8 to 15 cm into the front of the cushion; being fixed for all on fix/driving-next. FIXED on fix/driving-next 7c052e2f (every cab), not on main.
 - [ ] BUG-92 [seen by Materials #2 on fix/materials2] Things get wet under porches and under farm buildings he puts up himself. Owner: Materials #2, fix/materials3.
 - [ ] BUG-93 [seen by Materials #2] Plates beside a weld and plasma-cut steel do not glow, crane hooks do not swing. Owner: Materials #2, after the Workshop branches are on main.
 
-- [ ] BUG-94 [seen once by Performance #2 on fix/freeze-rest, not compared with main] In a busy session the pickup's drive timed out and the drive after it failed. Owner: Driving #21. Fixed with tests on fix/driving-next e58ee812, not on main.
+- [ ] BUG-94 [seen once by Performance #2 on fix/freeze-rest, not compared with main] In a busy session the pickup's drive timed out and the drive after it failed. Owner: Driving #21. FIXED on fix/driving-next 7c052e2f (route over the pass replanned back; gave up at the Workshop corner), not on main.
 
 - [ ] BUG-95 [measured by WS glass+CNC #7, on main too] Roofs on Auto: the north building's roof hides when he is only near the Workshop (js/look.js lookRoofBox). Owner: camera #5.
 - [ ] BUG-96 [measured by camera #5, same code on main] waitForArrival loops without a pause while another trip has him seated at the NetNode: the game freezes for about 15 s. Fixed with a test on fix/ws-explore (called BUG-91 there).
@@ -126,8 +126,8 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 
 - [ ] BUG-98 [seen by the coordinator in a picture of fix/materials2] The two welding gloves he carries hover between his hands, neither hand touches them. Owner: Welding #6, with BUG-78.
 
-- [ ] BUG-99 [live, one run by Bug fixes life #1, cause not proven] Farm spreader job gave up on strip 1 ("a clear run across the field"); complete runs also log 'stuck' as the tractor leaves the spreader hitch at (328, -110). The game retries after 5 min. Owner: Driving #21, after its gates.
-- [ ] BUG-100 [reported by Bug fixes life #1, not measured by the coordinator] tests/forklift-sheet-bed.test.js takes 313 s alone (over 100 s on main 4952950); find the slow loop, keep every check. Owner: Driving #21, after BUG-99.
+- [ ] BUG-99 [live, one run by Bug fixes life #1, cause not proven] Farm spreader job gave up on strip 1 ("a clear run across the field"); complete runs also log 'stuck' as the tractor leaves the spreader hitch at (328, -110). The game retries after 5 min. Owner: Driving #22.
+- [ ] BUG-100 [reported by Bug fixes life #1, not measured by the coordinator] tests/forklift-sheet-bed.test.js takes 313 s alone (over 100 s on main 4952950); find the slow loop, keep every check. Owner: Driving #22.
 
 - [ ] BUG-101 [read in the code; Jeremiah 2026-12-22: "make sure the window version doesn't download from a browser instead running its own connection"] The portable Windows app sends him to the browser for a new app version (shell-updater.js autoDownload off, "Open download page"), and so does 'needs-app-update'. Game updates and the installed app already download over the app's own connection. Owner: Windows app #1, fix/windows-own-updates. Needs a new Windows release at the end (Jeremiah's yes).
 

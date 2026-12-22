@@ -11,7 +11,7 @@ Done
   scripts/perf-floor-draws.cjs lists what costs a draw of its own at a seat (SETTLING=1: with and without the woodshop).
 - 3a AltMill parts onto the pallet: worst hand 8.9 cm in the AltMill run, nothing to fix any more (Avid 16.8).
 - 3b js/assembly.js: shovel comes out with the screed (4th argument of jobToolBring). js/benchtools.js: cut and drill steps at the work bench on a board with
-  the step's own tool. Live, worst hand while he works: circular saw 15.1, router 17.7, drill 11.5, jigsaw 21.8 cm (1 of 577 frames listed over 20, as he lays it back;
+  the step's own tool. Live, worst hand while he works: circular saw 15.1, router 17.7, drill 11.5, jigsaw 21.8 cm (over 20 in at most 12 of 577 frames, as he lays it back;
   that move was slowed afterwards, not run again), 0 jumps, 0 page errors.
 Next, in order
 1. A dining table down by forklift, live: node scripts/live-wood-job.cjs woodshop '{"make":"dining table"}' (UP=1: lumber already up). woodClampSeat leaves out a piece over 0.66 m.

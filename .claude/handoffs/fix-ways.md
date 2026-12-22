@@ -14,11 +14,12 @@ Commit as jeremiahaguirre, no AI lines, no force-push, never main/tags/PR. Coord
 - BUG-219: pace, not a jump: he runs 8.4 u/s and one frame could hold 167 ms of it (87 cm). On foot at most KELO_FOOT_MAX_STEPS (5) steps a frame: 44 cm. Seen once and not explained: 117 cm on a 16.7 ms frame in a probe (not in 6 later runs with the setter watched).
 - To a place on the ice (the ice test) he goes along the shore, and out only within 2.5 u of it.
 ## Next, in order
-1. Merge origin/trial/fiftyfirst 7621f190 (it holds eafafd9c and an earlier fix/winter); only GEMINI.md clashes. Then the snow routes again there (snow-routes.js), and the gates.
+1. Start from trial/fiftyfourth (coordinator: it holds 5030c691 and fix/winter 72c1ff55; not run by me). Run the snow routes there (snow-routes.js).
 2. BUG-211's rest: a free walk is still turned back by deep snow (js/seasons.js getStuckInSnow). That file and js/snowwork.js, js/snowgear.js are Winter #3's (session_014qc4kKAwW395FU4CBuHAhk); asked it to drop the turn-back and keep his target. Check afterwards that a free walk never stands stuck (walk-logged.js names who redirects him).
 3. scripts/ways-audit.cjs does not look at: the farm (needs a chosen site: farmSite()), dug sites (none in a new game), LA. In LA read and report only; cure only in the planner (LA files: Performance #6, LA shop fronts #2).
 4. The way through the north wing by itself: not checked.
 ## Open findings
+- Seen once, cause unknown: he moved 117 cm on a 16.7 ms frame in uneven-frames.js, before the limit on steps. Not in 6 later runs with every write to state.botPos logged. Another activity of his (a drive, a climb) may have run over the probe: not shown.
 - A whole concrete pour is not run live: it waits for the mixer's drive (Driving #26). The second mixer's place (PLANT_MIXER_WAIT on fix/smooth-moves) was left out for the same owner.
 - Drawn, he moved up to 51 cm in one frame in one uneven-frame test (stored 44).
 - Two of 44 snow walks come out 1.5 to 2.5 % slower.

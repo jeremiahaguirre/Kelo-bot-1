@@ -2,7 +2,7 @@
 
 How the Kelo-1 World Windows app keeps itself up to date, and what to do for each kind of update. Which kind a change is (app or game) is decided per change; the rule is in `GEMINI.md`, section 3, "Git and releases".
 
-There are two kinds of update.
+There are two kinds of update. The app downloads both itself, over its own connection, installed or portable; it never sends the player to a web browser for one (Jeremiah, 2026-12-22). The one exception cannot be changed any more: a **portable copy from 1.1.0 to 1.1.4** has the old code, so it needs the next version by hand, once (below).
 
 | | Game update | App update |
 |---|---|---|
@@ -38,23 +38,40 @@ Checklist:
    - `Kelo-1-World-Setup-<version>.exe` (the installer);
    - `Kelo-1-World-Setup-<version>.exe.blockmap` (lets apps download only the changed parts);
    - `latest.yml` (what installed apps read to find the new version);
-   - `Kelo-1-World-Portable-<version>.exe`.
-6. Check the release page lists all four files. Without `latest.yml` the installed apps can't see the release.
-7. Installed apps (1.1.0 and later) check 20 seconds after start and every 4 hours. They download in the background, then show **Restart to update**. The portable app can't replace itself: it shows the download page instead.
+   - `Kelo-1-World-Portable-<version>.exe`;
+   - `latest-portable.json` (what portable apps read: version, file name, size and SHA-512 of the portable .exe; `scripts/portable-manifest.mjs` writes it from the built file).
+6. Check the release page lists all five files. Without `latest.yml` the installed apps can't see the release, without `latest-portable.json` the portable ones can't.
+7. Installed apps (1.1.0 and later) check 20 seconds after start and every 4 hours. They download in the background, then show **Restart to update**. Portable apps from 1.1.5 on do the same with their own downloader.
+
+### The portable app (`desktop/portable-updater.js`, from the first release after 1.1.4)
+
+1. It reads `latest-portable.json` from the newest release, then downloads the new .exe to `<name>.part` next to the running one. Only GitHub's release addresses over https are allowed, also after a redirect, and never more bytes than the list says.
+2. The file gets its real name only when its size and SHA-512 are right. A wrong hash or a cut connection throws it away; the running version stays.
+3. If its folder can't be written to (locked USB stick, Program Files) or has no room, the file goes to `%APPDATA%\Kelo-1 World\app\`, and the popup and Settings say so.
+4. **Restart now:** the file is checked again, the game saves, the old app closes, then the new .exe starts. If Windows refuses to start it, the old one opens again.
+5. When the new version's game runs, it deletes the old .exe, but only one in the same folder, with the release's file name, and byte for byte the file that handed over. A renamed .exe stays. **A shortcut to the old .exe stops working then; it has to be made again.**
+6. Every start unpacks to a new temporary folder (`portable.unpackDirName: true` in `package.json`; in electron-builder 26.17.0 `false` still means one fixed folder per build). With the fixed folder, a restart of the same .exe could delete the files it was starting from. A normal close removes the folder (the app ends Electron's helper processes first, because they would lock files in it); what a crash leaves behind goes at a later start, once it is 10 minutes old and nothing runs from it.
+
+Why a file of our own and not GitHub's asset digest: it comes the same way as `latest.yml`, needs no API (which has an hourly limit per address), and the test feed can serve it. It protects against damaged downloads; the trust is still GitHub Releases over https.
+
+### When a check or download fails
+
+Settings says why in plain words, **Check for updates** becomes **Try again**, and the app tries again by itself after 5, 20 and 60 minutes, then every 4 hours (`desktop/retry.js`, app and game updates). When the newest game needs a newer app, the app looks for that app update at once.
 
 ## The update popup (game code, reaches 1.1.1 and later)
 
 When an update is ready, the game shows a popup (`js/desktopupdate.js`, `#desktopUpdateModal` in `index.html`):
 - **App update downloaded:** "Kelo-1 World X is downloaded." **Restart now** saves, installs and reopens; **Later** keeps playing.
 - **Game update downloaded:** "A new version of the game is downloaded." **Restart now** saves and reopens on the new game; **Later** keeps playing.
-- **Portable app, new version out:** "This portable copy can't update itself." **Open download page** opens the release page; **Later** keeps playing.
+- **Portable app, new version downloaded:** the same, and it names the new file and where it is. It comes once per start, because an old .exe that is opened again is still the old version.
+- **Portable copy from 1.1.0 to 1.1.4, new version out:** "This portable copy is too old to fetch it", what to do by hand that one time, and the address as a link. The button is **OK**; nothing opens unless the player clicks the link.
 
 Rules:
 - Once per update: the ones already shown are kept in `localStorage` (`kelo1_update_popup_seen`, newest 20).
 - Never while Kelo is away on the LA trip (`laIsAway`), and not while someone is typing in a text box (chat, a name, a search). It waits and looks again every second.
 - It doesn't wait for saves: a save runs in one go, and **Restart now** has the app save the game first (`flushPage` in `desktop/main.js`) on both restart paths.
 - Focus starts on **Later**, so an Enter meant for something else never restarts the game.
-- After **Later**, **Restart to update** (or **Download page**) stays in Settings.
+- After **Later**, **Restart to update** stays in Settings.
 - Only in the Windows app (it needs `window.keloDesktop.updates`); never on the website or the phone apps.
 
 ## 1.0.0 installs: no reminder (Jeremiah, 2026-12-07)
@@ -94,6 +111,19 @@ To go back to the installed game by hand, quit the app and delete `content\`. Hi
 
 ## What has been tested, and what hasn't
 
+**Portable app, on a Windows Actions runner (22 Dec 2026, `scripts/validate-windows-portable.cjs`, real packaged .exe files, feed on 127.0.0.1), all passed:**
+- a wrong hash and a cut connection are thrown away, the running version stays;
+- download, popup, **Restart now**, the new .exe runs, the old one is deleted, no web browser started, the save carries over;
+- a folder without write rights: saved to and started from `%APPDATA%\Kelo-1 World\app\`, the old .exe stays;
+- a game update restarts the same .exe with all its files;
+- a normal close leaves nothing in the temp folder; a crash's leftovers go at a later start; a folder in use is kept;
+- the published 1.1.4 portable app runs this game and shows the steps by hand.
+
+The installed app's test (below) passed on the same commit, without its game regressions step. The download of a real release file over GitHub's own addresses was tested in Electron on Linux (the 1.1.4 portable .exe, 138 MB, hash checked; the list file was stood in for, no release has one yet).
+
+Not tested: the whole portable update from a real GitHub Release (there is none with `latest-portable.json` yet), a player's own PC with a virus scanner or SmartScreen, a real USB stick, a full disk.
+
+
 On Windows, by **Validate Windows updater (no release)** (`.github/workflows/validate-windows-updates.yml`). It runs on pushes to `agent/loading-validation`, builds the historical 1.0.0 installer, a 1.1.0 build and a temporary, unpublished 1.1.1 feed on a local server, then runs the packaged app. Its run on a6ab4bd (4 Dec 2026) passed every step:
 - "Validate 1.0.0 upgrade, shell updater, and load-failure fallback";
 - "Run required game regressions (one at a time)".
@@ -113,7 +143,6 @@ Tested in Electron 44 (on Linux, with a local server standing in for the website
 
 Not yet tested:
 - An app update from a real GitHub Release on a player's machine (the validation uses a local feed).
-- The portable app's "new version" popup in a real portable build. The popup itself is tested in the browser with the app's bridge stubbed.
 
 Not built:
 - Code signing. Windows SmartScreen warns on unsigned installers; signing needs a certificate and a secret in the build.

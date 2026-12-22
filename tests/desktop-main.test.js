@@ -25,6 +25,7 @@ function loadDesktopMain({ userDataDir, encryptionAvailable = true, contentStub,
   const windows = [];
   const trays = [];
   const createdImagePaths = [];
+  const appCalls = [];
 
   class FakeWindow extends EventEmitter {
     constructor(opts) {
@@ -81,8 +82,8 @@ function loadDesktopMain({ userDataDir, encryptionAvailable = true, contentStub,
     app: Object.assign(appEvents, {
       commandLine: { switches: [], appendSwitch(name) { this.switches.push(name); } },
       requestSingleInstanceLock: () => true,
-      quit: () => {},
-      relaunch: () => {},
+      quit: () => { appCalls.push(['quit']); },
+      relaunch: (...args) => { appCalls.push(['relaunch', ...args]); },
       getPath: (name) => (name === 'userData' ? userDataDir : userDataDir),
       getVersion: () => '1.1.4',
       whenReady: () => readyPromise
@@ -134,9 +135,10 @@ function loadDesktopMain({ userDataDir, encryptionAvailable = true, contentStub,
     status: { state: 'idle' },
     checkShell: async () => ({ state: 'idle' }),
     startShellChecks: () => {},
+    prepareShellUpdate: async () => false,
     installShellUpdate: () => false,
-    onStatus: () => () => {},
-    RELEASES_PAGE: 'https://github.com/jeremiahaguirre/Kelo-bot-1/releases/latest'
+    shellBooted: async () => false,
+    onStatus: () => () => {}
   };
 
   const origLoad = Module._load;
@@ -159,6 +161,7 @@ function loadDesktopMain({ userDataDir, encryptionAvailable = true, contentStub,
     windows,
     trays,
     createdImagePaths,
+    appCalls,
     ipcOnHandlers,
     ipcHandleHandlers,
     ready: async () => {
@@ -342,5 +345,73 @@ describe('desktop/main.js: tray icon, keys fallback, relaunch reveal, memory key
       global.clearTimeout = origClearTimeout;
       global.setInterval = origSetInterval;
     }
+  });
+
+  const contentStub = extra => ({
+    status: { state: 'idle', build: null },
+    chooseContentDir: (appDir) => appDir,
+    useInstalled: () => {},
+    checkForContentUpdate: async () => ({ state: 'idle' }),
+    markBad: () => {},
+    onStatus: () => () => {},
+    ...extra
+  });
+  // The page's side of the save before a restart
+  function restart(env) {
+    const wc = env.windows[0].webContents, send = wc.send;
+    wc.send = (ch, ...args) => {
+      send(ch, ...args);
+      if (ch === 'kelo:flush') { env.appCalls.push(['saved']); setImmediate(() => env.ipcOnHandlers.get('kelo:flushed')({ sender: wc })); }
+    };
+    return env.ipcHandleHandlers.get('kelo:updates-restart')({ ...appEvent, sender: wc });
+  }
+
+  it('fetches the app update at once when the newest game needs a newer app', async () => {
+    const heard = [];
+    let checks = 0;
+    const env = loadDesktopMain({
+      userDataDir: tmpDir,
+      contentStub: contentStub({ onStatus: fn => { heard.push(fn); return () => {}; } }),
+      shellStub: { status: { state: 'idle' }, checkShell: async () => { checks++; }, startShellChecks: () => {}, onStatus: () => () => {} }
+    });
+    await env.ready();
+    heard.forEach(fn => fn({ state: 'checking' }));
+    assert.equal(checks, 0);
+    heard.forEach(fn => fn({ state: 'needs-app-update', needsApp: '9.0.0' }));
+    assert.equal(checks, 1);
+  });
+
+  it('checks the downloaded app, then saves, then hands over; a bad download stops before the save', async () => {
+    let good = true;
+    const env = loadDesktopMain({
+      userDataDir: tmpDir,
+      shellStub: {
+        status: { state: 'ready' }, checkShell: async () => {}, startShellChecks: () => {}, onStatus: () => () => {},
+        prepareShellUpdate: async () => { env.appCalls.push(['prepared']); return good; },
+        installShellUpdate: () => { env.appCalls.push(['handed over']); return true; }
+      }
+    });
+    await env.ready();
+    assert.equal(await restart(env), true);
+    assert.deepEqual(env.appCalls, [['prepared'], ['saved'], ['handed over']]);
+    env.appCalls.length = 0; good = false;
+    assert.equal(await restart(env), false);
+    assert.deepEqual(env.appCalls, [['prepared']]);
+  });
+
+  it('restarts into a game update by the portable .exe itself, or the installed app as before', async () => {
+    const had = process.env.PORTABLE_EXECUTABLE_FILE;
+    try {
+      process.env.PORTABLE_EXECUTABLE_FILE = 'E:\\Kelo-1-World-Portable-1.1.5.exe';
+      let env = loadDesktopMain({ userDataDir: tmpDir, contentStub: contentStub({ status: { state: 'ready', available: 'abc' } }) });
+      await env.ready();
+      assert.equal(await restart(env), true);
+      assert.deepEqual(env.appCalls, [['saved'], ['relaunch', { execPath: 'E:\\Kelo-1-World-Portable-1.1.5.exe', args: [] }], ['quit']]);
+      delete process.env.PORTABLE_EXECUTABLE_FILE;
+      env = loadDesktopMain({ userDataDir: tmpDir, contentStub: contentStub({ status: { state: 'ready', available: 'abc' } }) });
+      await env.ready();
+      assert.equal(await restart(env), true);
+      assert.deepEqual(env.appCalls, [['saved'], ['relaunch'], ['quit']]);
+    } finally { if (had === undefined) delete process.env.PORTABLE_EXECUTABLE_FILE; else process.env.PORTABLE_EXECUTABLE_FILE = had; }
   });
 });

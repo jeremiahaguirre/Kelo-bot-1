@@ -9,7 +9,7 @@
 //     a rotating drum dryer with its burner and flame, a baghouse with exhaust fan and stack, a heated
 //     bitumen tank with hot-oil heater, a pugmill, a slat conveyor to a hot storage silo over the truck
 //     lane, a burner fuel tank and a control house
-//   - a drivable concrete mixer truck (built at real size like the dump truck, js/gearmodels.js)
+//   - a drivable concrete mixer truck, a Mack Granite GU813 with a McNeilus 10 yd drum (MIXER_DIM; mixer.glb)
 //   - his concrete pours (formwork, wet, screeded, curing, cured), drawn from state.concretePours
 // Everything repeated (beams, legs, rails, idlers, rungs, bolts...) is drawn with one InstancedMesh per
 // material; materials are shared. Full detail is built only while the camera is near (js/perf.js);
@@ -857,97 +857,98 @@ function plantStandIns(kind) {
       return perfStandIns(spots, { castShadow: true });
     }
 
-// --- Concrete mixer truck (real size, +x is forward, like the dump truck in js/gearmodels.js) ------
-const MIXER_U = 1.6; // the model is drawn in metres
+// --- Concrete mixer truck (real size, +x is forward, like the dump truck in js/heavymodels.js) ------
+// A Mack Granite GU813 (6x4) with a McNeilus 10 yd rear-discharge drum. Metres in MIXER_DIM, drawn at 1.6 units a
+// metre. Sourced: Mack Granite 113.5 in (2.883 m) bumper to back of cab (Mack Granite spec sheet), 236 in (5.99 m)
+// wheelbase to the middle of the tandem (a dealer listing of a 2017 GU813 10.5 yd mixer). The same Mack cab and front
+// end as the dump truck (js/heavymodels.js hvDumpTruckModel: back of cab x 0.62, front axle x 2.95, 11R22.5 tyres,
+// seat cushion 1.83 m, roof 3.02 m). Estimates (no McNeilus sheet reachable): the tandem spread 1.32 m (52 in), the
+// drum (4.6 m long, 2.36 m across, its open end up 0.19 rad), the hopper top 3.9 m, the chute, the water tank on
+// the right side.
+const MIXER_U = 1.6;
+const MIXER_DIM = { cabBack: 0.62, cabFront: 2.08, bumper: 3.53, frontAxle: 2.95, wheelbase: 5.994, spread: 1.32, tyreR: 0.52, track: 2.04,
+  cushion: 1.83, roof: 3.02, halfW: 1.15, drum: { x: -1.85, y: 2.4, tilt: -0.19, len: 4.6, r: 1.18 }, chute: { x: -4.6, y: 2.4 } };
 function mixerTruckModel() {
-      const white = 0xf1f5f9, dark = 0x1f2937, chrome = 0xcbd5e1, drumCol = 0xffffff;
-      const b = group();
-      // Frame, wheels, fenders
-      [-0.5, 0.5].forEach(z => b.add(at(mesh(new THREE.BoxGeometry(7.6, 0.3, 0.26), dark), -0.2, 0.92, z)));
-      [3.0, -1.75, -2.95].forEach(x => [-1.05, 1.05].forEach(z => b.add(at(wheel(0.58, 0.44), x, 0.58, z))));
-      [-1.12, 1.12].forEach(z => {
-        b.add(at(mesh(new THREE.BoxGeometry(2.8, 0.1, 0.55), dark), -2.35, 1.28, z));
-        const arch = mesh(new THREE.CylinderGeometry(0.74, 0.74, 0.5, 16, 1, true, Math.PI / 2, Math.PI), white, { side: THREE.DoubleSide });
-        arch.rotation.x = Math.PI / 2;
-        b.add(at(arch, 3.0, 0.62, z));
-      });
-      // Cab
-      b.add(at(mesh(new THREE.BoxGeometry(1.8, 1.2, 2.45), white, { metalness: 0.3, roughness: 0.4 }), 3.05, 1.6, 0));
-      b.add(at(mesh(new THREE.BoxGeometry(0.7, 0.9, 2.3), white, { metalness: 0.3, roughness: 0.4 }), 4.2, 1.45, 0));
-      for (let i = 0; i < 5; i++) b.add(at(mesh(new THREE.BoxGeometry(0.06, 0.05, 1.4), chrome, { metalness: 0.9, roughness: 0.2 }), 4.57, 1.15 + i * 0.14, 0));
-      [-0.85, 0.85].forEach(z => {
-        const lamp = mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.06, 14), 0xfffbeb, { emissive: 0xfef3c7, emissiveIntensity: 0.6 });
-        lamp.rotation.z = Math.PI / 2;
-        b.add(at(lamp, 4.57, 1.62, z));
-      });
-      b.add(at(mesh(new THREE.BoxGeometry(0.26, 0.3, 2.6), dark), 4.62, 0.9, 0));
-      b.add(at(glass(new THREE.BoxGeometry(1.7, 1.35, 2.35)), 3.05, 2.88, 0));
-      [[2.2, -1.18], [2.2, 1.18], [3.9, -1.18], [3.9, 1.18]].forEach(([x, z]) => b.add(at(mesh(new THREE.BoxGeometry(0.12, 1.35, 0.12), white), x, 2.88, z)));
-      b.add(at(mesh(new THREE.BoxGeometry(1.9, 0.15, 2.5), white), 3.05, 3.62, 0));
-      [-0.6, 0, 0.6].forEach(z => b.add(at(mesh(new THREE.BoxGeometry(0.12, 0.1, 0.22), 0xf59e0b, { emissive: 0xf59e0b, emissiveIntensity: 0.4 }), 3.8, 3.74, z)));
-      b.add(at(mesh(new THREE.BoxGeometry(0.8, 0.22, 0.9), dark), 2.85, 1.12, -0.45));
-      b.add(at(mesh(new THREE.BoxGeometry(0.2, 1.0, 0.9), dark), 2.45, 1.68, -0.45));
-      const steer = mesh(new THREE.TorusGeometry(0.25, 0.04, 8, 20), dark);
-      steer.rotation.y = Math.PI / 2;
-      steer.rotation.x = 0.5;
-      b.add(at(steer, 3.6, 2.1, -0.45));
-      steer.userData.steeringWheel = true; // turns with the front wheels (js/vehicles.js)
+      const D = MIXER_DIM, white = 0xf1f5f9, dark = 0x1f2937, chrome = 0xcbd5e1, drumCol = 0xffffff;
+      const b = group(), tm = D.frontAxle - D.wheelbase;
+      // Frame, wheels (steered front, dual tyres on the tandem), fenders
+      [-0.5, 0.5].forEach(z => b.add(at(mesh(new THREE.BoxGeometry(D.bumper - tm + 1.1, 0.3, 0.26), dark), (D.bumper + tm - 1.1) / 2, 0.92, z)));
+      [-1, 1].forEach(s => b.add(at(wheel(D.tyreR, 0.3), D.frontAxle, D.tyreR, s * D.track / 2)));
+      [tm + D.spread / 2, tm - D.spread / 2].forEach(x => [-1, 1].forEach(s => b.add(at(wheel(D.tyreR, 0.6), x, D.tyreR, s * (D.track / 2 - 0.13)))));
+      [-1.12, 1.12].forEach(z => b.add(at(mesh(new THREE.BoxGeometry(D.spread + 1.2, 0.1, 0.62), dark), tm, 1.2, z)));
+      // Cab (the dump truck's Mack Granite day cab) and the hood, grille, bumper, lights
+      const cl = D.cabFront - D.cabBack, cx = (D.cabFront + D.cabBack) / 2;
+      b.add(at(mesh(new THREE.BoxGeometry(cl, 0.75, 2 * D.halfW), white, { metalness: 0.3, roughness: 0.4 }), cx, 1.6, 0));
+      b.add(at(glass(new THREE.BoxGeometry(cl - 0.1, 0.92, 2 * D.halfW - 0.06)), cx, 2.44, 0));
+      [[D.cabBack + 0.05, -1], [D.cabBack + 0.05, 1], [D.cabFront - 0.05, -1], [D.cabFront - 0.05, 1]].forEach(([x, s]) => b.add(at(mesh(new THREE.BoxGeometry(0.1, 0.92, 0.1), white), x, 2.44, s * (D.halfW - 0.05))));
+      b.add(at(mesh(new THREE.BoxGeometry(cl + 0.1, 0.12, 2 * D.halfW + 0.04), white), cx, D.roof - 0.06, 0));
+      [-0.6, 0, 0.6].forEach(z => b.add(at(mesh(new THREE.BoxGeometry(0.12, 0.08, 0.2), 0xf59e0b, { emissive: 0xf59e0b, emissiveIntensity: 0.4 }), D.cabFront - 0.1, D.roof + 0.04, z)));
+      b.add(at(mesh(new THREE.BoxGeometry(D.bumper - D.cabFront - 0.2, 0.95, 1.9), white, { metalness: 0.3, roughness: 0.4 }), (D.bumper + D.cabFront - 0.2) / 2, 1.5, 0));
+      for (let i = 0; i < 5; i++) b.add(at(mesh(new THREE.BoxGeometry(0.06, 0.05, 1.3), chrome, { metalness: 0.9, roughness: 0.2 }), D.bumper - 0.18, 1.2 + i * 0.14, 0));
+      [-0.8, 0.8].forEach(z => { const lamp = mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.06, 14), 0xfffbeb, { emissive: 0xfef3c7, emissiveIntensity: 0.6 }); lamp.rotation.z = Math.PI / 2; b.add(at(lamp, D.bumper - 0.17, 1.3, z)); });
+      b.add(at(mesh(new THREE.BoxGeometry(0.22, 0.3, 2.45), dark), D.bumper - 0.11, 0.75, 0));
+      // inside: the driver's seat, the dash (the steering wheel is the GLB's ctl_steering, as in the dump truck)
+      b.add(at(mesh(new THREE.BoxGeometry(0.5, 0.15, 0.5), dark), 0.98, D.cushion - 0.07, -0.5));
+      b.add(at(mesh(new THREE.BoxGeometry(0.12, 0.6, 0.5), dark), 0.7, D.cushion + 0.3, -0.5));
+      b.add(at(mesh(new THREE.BoxGeometry(0.25, 0.35, 2 * D.halfW - 0.1), dark), D.cabFront - 0.2, 1.95, 0));
+      // the driver's door, hinged at its front edge (opened as he climbs in)
+      const door = group(); door.position.set(D.cabFront - 0.05, 0, -D.halfW);
+      door.add(at(mesh(new THREE.BoxGeometry(cl - 0.15, 0.75, 0.05), white), -(cl - 0.15) / 2, 1.6, -0.02));
+      door.add(at(glass(new THREE.BoxGeometry(cl - 0.2, 0.85, 0.03)), -(cl - 0.15) / 2, 2.42, -0.02));
+      b.add(door);
       [-1, 1].forEach(s => {
-        b.add(rod([3.9, 2.6, s * 1.25], [3.9, 2.6, s * 1.6], 0.03, dark));
-        b.add(at(mesh(new THREE.BoxGeometry(0.08, 0.48, 0.24), dark), 3.9, 2.5, s * 1.62));
-        b.add(at(mesh(new THREE.BoxGeometry(0.5, 0.06, 0.3), chrome, { metalness: 0.8 }), 2.6, 0.78, s * 1.3));
+        b.add(rod([D.cabFront - 0.1, 2.5, s * D.halfW], [D.cabFront - 0.1, 2.5, s * 1.5], 0.03, dark));
+        b.add(at(mesh(new THREE.BoxGeometry(0.08, 0.48, 0.22), dark), D.cabFront - 0.1, 2.4, s * 1.52));
+        b.add(at(mesh(new THREE.BoxGeometry(0.4, 0.06, 0.3), chrome, { metalness: 0.8 }), 1.35, 0.64, s * 1.2));
       });
-      b.add(at(mesh(new THREE.CylinderGeometry(0.09, 0.09, 2.2, 10), chrome, { metalness: 0.9, roughness: 0.2 }), 2.05, 2.5, 1.05));
+      b.add(at(mesh(new THREE.CylinderGeometry(0.09, 0.09, 2.1, 10), chrome, { metalness: 0.9, roughness: 0.2 }), D.cabBack - 0.15, 2.45, 0.9));
       // Water tank behind the cab, for washing out and adjusting slump
-      const wtank = mesh(new THREE.CylinderGeometry(0.32, 0.32, 1.6, 16), 0x2b6cb0, { metalness: 0.3 });
-      wtank.rotation.x = Math.PI / 2;
-      b.add(at(wtank, 1.75, 1.85, 0));
-      // The drum: a striped lathe tilted up at the back, turning on its axis
-      const pts = [[0.0, -2.4], [0.5, -2.35], [0.62, -2.0], [1.05, -0.9], [1.08, 0.3], [0.9, 1.3], [0.55, 2.05], [0.2, 2.2], [0.0, 2.2]].map(([r, y]) => new THREE.Vector2(r, y));
-      const drumGeo = new THREE.LatheGeometry(pts, 28);
-      const tex = mixerDrumTexture();
-      const drumMat = new THREE.MeshStandardMaterial({ color: drumCol, roughness: 0.38, metalness: 0.3, map: tex });
+      const wtank = mesh(new THREE.CylinderGeometry(0.25, 0.25, 1.4, 16), 0x2b6cb0, { metalness: 0.3 });
+      wtank.rotation.z = Math.PI / 2;
+      b.add(at(wtank, -1.0, 1.2, 0.95));
+      // The drum: a striped lathe tilted up at the back, turning on its axis (opening at -x)
+      const R = D.drum.r, hl = D.drum.len / 2;
+      const pts = [[0.0, -hl], [0.45, -hl + 0.05], [0.58, -hl + 0.4], [R * 0.97, -0.9], [R, 0.2], [R * 0.84, 1.1], [0.55, hl - 0.15], [0.2, hl], [0.0, hl]].map(([r, y]) => new THREE.Vector2(r, y));
+      const drumMat = new THREE.MeshStandardMaterial({ color: drumCol, roughness: 0.38, metalness: 0.3, map: mixerDrumTexture() });
       const pivot = group();
-      pivot.position.set(-0.7, 2.25, 0);
-      pivot.rotation.z = 0.19;          // the open end (rear, -x) is higher
+      pivot.position.set(D.drum.x, D.drum.y, 0);
+      pivot.rotation.z = D.drum.tilt;   // negative: the open end (rear, -x) is higher
       const drum = group();
-      const drumMesh = mesh(drumGeo, drumCol);
+      const drumMesh = mesh(new THREE.LatheGeometry(pts, 28), drumCol);
       drumMesh.material = drumMat;
-      drumMesh.rotation.z = Math.PI / 2;  // lathe axis (y) along -x..+x; the opening at -x
+      drumMesh.rotation.z = Math.PI / 2;
       drumMesh.rotation.y = Math.PI;
       drum.add(drumMesh);
-      // Roller track ring at the back
-      const ring = mesh(new THREE.TorusGeometry(0.66, 0.06, 8, 24), 0x334155, { metalness: 0.7 });
+      const ring = mesh(new THREE.TorusGeometry(0.72, 0.06, 8, 24), 0x334155, { metalness: 0.7 });
       ring.rotation.y = Math.PI / 2;
-      drum.add(at(ring, -1.85, 0, 0));
+      drum.add(at(ring, -hl + 0.5, 0, 0));
       pivot.add(drum);
       b.add(pivot);
-      // Drum supports: front pedestal and rear rollers frame
-      b.add(at(mesh(new THREE.BoxGeometry(0.4, 1.3, 1.0), dark), 1.25, 1.65, 0));
-      [-0.55, 0.55].forEach(z => b.add(rod([-2.6, 1.05, z], [-2.55, 2.55, z * 1.05], 0.08, dark)));
+      // Drum supports: the front pedestal and the rear roller frame
+      b.add(at(mesh(new THREE.BoxGeometry(0.4, 0.8, 0.9), dark), D.drum.x + hl - 0.25, 1.48, 0));
+      [-0.6, 0.6].forEach(z => b.add(rod([D.drum.x - hl + 0.6, 1.05, z], [D.drum.x - hl + 0.55, 2.7, z * 1.05], 0.08, dark)));
       // Hopper, collector and chute at the back
+      const hx = D.drum.x - hl - 0.2;
       const hop = mesh(new THREE.CylinderGeometry(0.62, 0.24, 0.6, 4, 1, true), 0x64748b, { side: THREE.DoubleSide, metalness: 0.5 });
       hop.rotation.y = Math.PI / 4;
-      b.add(at(hop, -3.35, 3.0, 0));
+      b.add(at(hop, hx, 3.6, 0));
       const load = mesh(new THREE.SphereGeometry(0.36, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), 0x6f7276, { roughness: 0.35 });
       load.scale.set(1, 0.45, 1);
       load.visible = false;
-      b.add(at(load, -3.35, 2.82, 0));
+      b.add(at(load, hx, 3.42, 0));
       const chute = group();
-      chute.position.set(-3.45, 2.15, 0);
+      chute.position.set(D.chute.x, D.chute.y, 0);
       const trough = mesh(new THREE.CylinderGeometry(0.22, 0.22, 1.5, 12, 1, true, Math.PI / 2, Math.PI), 0x64748b, { side: THREE.DoubleSide, metalness: 0.5 });
       trough.rotation.z = Math.PI / 2 + 0.55;
       trough.position.set(-0.6, -0.4, 0);
       chute.add(trough);
       b.add(chute);
       // Ladder up to the hopper
-      [-0.25, 0.25].forEach(z => b.add(rod([-3.75, 0.8, z + 0.8], [-3.65, 2.7, z + 0.8], 0.025, chrome)));
-      for (let y = 1.0; y < 2.7; y += 0.3) b.add(rod([-3.72, y, 0.55], [-3.72, y, 1.05], 0.02, chrome));
-      // It is drawn in metres: at 1.6 units a metre (like HV_U) that is a real 8 m³ transit mixer, 9.6 m long and
-      // 3.8 m high on 1.16 m tyres with a 5.95 m wheelbase. The wheels roll by their real radius.
+      [-0.25, 0.25].forEach(z => b.add(rod([hx - 0.25, 0.8, z + 0.8], [hx - 0.15, 3.3, z + 0.8], 0.025, chrome)));
+      for (let y = 1.0; y < 3.3; y += 0.3) b.add(rod([hx - 0.22, y, 0.55], [hx - 0.22, y, 1.05], 0.02, chrome));
       b.scale.setScalar(MIXER_U);
       b.traverse(o => { if (o.userData && o.userData.wheelRadius) o.userData.wheelRadius *= MIXER_U; });
-      return miniature(b, { seat: { x: 2.85 * MIXER_U, y: 1.25 * MIXER_U - KELO_SIT_OFFSET, z: -0.45 * MIXER_U }, drum, loadMesh: load, chute });
+      return miniature(b, { seat: { x: 0.98 * MIXER_U, y: D.cushion * MIXER_U - KELO_SIT_OFFSET, z: -0.5 * MIXER_U }, drum, loadMesh: load, chute, door, doorHinge: 'front' });
     }
 
 // Diagonal stripes so the turning drum is easy to see

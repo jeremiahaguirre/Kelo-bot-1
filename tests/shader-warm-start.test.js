@@ -120,4 +120,15 @@ describe('shaders are ready before the first picture', () => {
     const bad = fs.readdirSync(dir).filter(f => f.endsWith('.js') && /renderer\.compile\(\s*scene\s*,/.test(fs.readFileSync(path.join(dir, f), 'utf8')));
     assert.deepEqual(bad, []);
   });
+  it('pictures of something thrown away (LA) are not sent any more; the ones still in the scene are found again', () => {
+    const g = make();
+    g.run(`t = 2000; var sent = [], P = new Map(), of = o => { if (!P.has(o)) P.set(o, {}); return P.get(o); }; programs.length = 0;
+      renderer.properties.get = of; renderer.initTexture = x => { sent.push(x.n); t += 5; of(x).__version = x.version; };
+      var put = n => { const o = new Group(); o.isMesh = true; o.material = { version: 0, map: { isTexture: true, n, version: 1, image: {} } }; Object.assign(of(o.material), { currentProgram: {}, uniforms: {} }); scene.add(o); return o; };
+      var home = put('home'), home2 = put('home2'), la = ['la1', 'la2', 'la3'].map(put); shaderWarmFrame(t);`);
+    assert.equal(g.run('sent.length'), 1);
+    g.run('scene.children = [home, home2]; la.forEach(o => { o.parent = null; }); shaderWarmForget(...la); for (let i = 0; i < 6; i++) { t += 600; shaderWarmFrame(t); }');
+    assert.ok(g.run("['home', 'home2'].every(n => sent.includes(n))"), String(g.run('sent')));
+    assert.ok(g.run('sent.filter(n => /^la/.test(n)).length') <= 1, 'nothing of it after it was thrown away: ' + g.run('sent'));
+  });
 });

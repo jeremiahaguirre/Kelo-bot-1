@@ -1,16 +1,25 @@
 # The rowboat (js/gearmodels.js rowboatModel).
 # blender -b --python tools/blender/vehicles/rowboat.py  ->  assets/models/vehicles/rowboat.glb
 #
-# Sizes (metres; 1.6 units a metre). Reference: Lowe V1260 (12 ft): 3.68 m long (the size used by
-# tests/vehicle-glb.test.js; its listed beam is 60 in., 1.52 m). The drawn boat is 4.6 x 1.9 x 0.75 units scaled by
-# ROWBOAT_SCALE (3.68 * 1.6 / 4.6), so one drawn unit is 0.8 m here: hull 3.68 m long, 1.52 m beam over the hull,
-# 0.6 m deep amidships. The oarlocks sit on the gunwales (z 0.9 drawn, 0.72 m out); the oars reach 0.1 drawn further
-# inboard so their grips stay where Kelo-1's hands reach from the rowing thwart (ROWBOAT_LOCK_X; z 0.26 m out).
+# Sizes (metres; 1.6 units a metre). Reference: Lowe V1260 (12 ft): 3.68 m long, 1.52 m beam. The drawn boat is
+# 4.6 x 1.9 x 0.75 units scaled by ROWBOAT_SCALE (3.68 * 1.6 / 4.6), so one drawn unit is 0.8 m here: hull 3.68 m
+# long, 1.52 m beam, 0.6 m deep amidships.
+# Kelo-1 rows as a real rower does (Jeremiah, 2026-12-15: "Face the back like a real rower"): he sits on the
+# rowing thwart facing the STERN (-x), his back to the bow, and the boat still goes bow first. So the oarlocks are
+# AFT of the rowing thwart, 13 in (0.33 m) back from its aft edge (Small Craft Advisor, 'Fixed Seat Rowing
+# Geometry': "approximately 13 in back from the aft edge of the rowing seat"; builders' 12 in, boatdesign.net), on
+# the gunwales (ROWBOAT_LOCK_Z); the oar grips in front of his chest, between him and the oarlocks; the foot brace
+# toward the stern. The drive pulls the handles toward his chest (toward the bow): the blades sweep sternward in
+# the water and the boat moves bow first (js/vehicles.js turns the oars, unchanged: a negative turn about up moves a
+# blade on +z toward -x and its handle toward +x).
+# Parked, the game ships the oars inside the hull (js/gearmodels.js rowboatOarPose); here they are at the oarlocks.
 #
-# Moving parts: oarL (s = +1, Kelo's left, z +0.72) and oarR (z -0.72) turn on the oarlocks, as the drawn oars do
+# Moving parts: oarL (s = +1, the stern-facing rower's left, +z) and oarR (-z) turn on the oarlocks, as the drawn oars do
 # (js/vehicles.js sets their rotation each frame); their grips are mark_grip_L / mark_grip_R inside them.
-# Anchors: seat (Kelo's origin seated, as the drawn userData.seat), mark_hpoint over the rowing thwart, mark_eye,
-# mark_foot_L/R on the floorboards, mark_step_1 (where he steps in), mark_oarlock_L/R.
+# Anchors: seat (Kelo's origin seated, as the drawn userData.seat), mark_hpoint over the rowing thwart, turned to
+# face the stern (a half turn about up: js/kelo-cab.js seats him facing the way it points), mark_eye (facing the
+# stern too), mark_foot_L/R against the foot brace aft of him (L on +z: his left as he faces the stern),
+# mark_step_1 (where he steps in), mark_oarlock_L/R.
 # The thwarts are material 'thwart' (no body_seat: js/kelo-cab.js slides a body_seat on its rail; a thwart is fixed).
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -140,14 +149,27 @@ _obj('floor', bm, floorm, body, (0, 0, 0), None)
 for k in range(-2, 3):
     box('slat%d' % k, (LEN * 0.7, 0.01, 0.025 * S), (0, FLOOR_Y + 0.005, k * 0.12 * S), slat, body)
 
-# thwarts (as drawn: x -0.9 the rowing thwart, 1.45 drawn units across; x 0.5 the bow thwart, 1.62 across)
-TH_Y, TH_H = (0.05 + LIFT / S * 0.2) * S, 0.07 * S
-for nm, x, w in (('thwart_rowing', -0.9, 1.45), ('thwart_bow', 0.5, 1.62)):
-    box(nm, (0.32 * S, TH_H, w * S), (x * S, TH_Y, 0), thwart, body, bevel=0.01)
-CUSHION = TH_Y + TH_H / 2
+# thwarts (as drawn: x -0.9 the rowing thwart, x 0.5 the bow thwart), their tops ROWBOAT_THWART_TOP (0.1775 drawn,
+# 0.142 m) over the floorboards. Fixed-seat rowing geometry (Angus Rowboats, 'Fixed Seat Rowing Geometry': the seat
+# 5.5-8 in over the bilge; John Welsford via Small Craft Advisor / 'Where do oarlocks go': the oarlocks 8-11 in,
+# 20-28 cm, over the seat): 0.142 m over the floorboards, the oarlock rings (0.448 m) 0.202 m over it. Each reaches
+# across to the hull's sides (0.97 of the inside width at its underside, as drawn).
+TH_TOP = FLOOR_Y + 0.1775 * S
+TH_H = 0.07 * S
+TH_Y = TH_TOP - TH_H / 2
+def half_at(x, y):
+    """The hull's inside half width at x, height y (as the drawn floor outline)."""
+    i = max(0, min(NX, round((x / LEN + 0.5) * NX)))
+    t, _, top, w, d = station(i)
+    below = (top - y) / d
+    return 0.0 if below >= 1 else w * math.sqrt(1 - below * below)
+for nm, x in (('thwart_rowing', -0.9), ('thwart_bow', 0.5)):
+    w = 2 * 0.97 * min(half_at((x - 0.16) * S, TH_Y - TH_H / 2), half_at((x + 0.16) * S, TH_Y - TH_H / 2))
+    box(nm, (0.32 * S, TH_H, w), (x * S, TH_Y, 0), thwart, body, bevel=0.01)
+CUSHION = TH_TOP
 
 # oarlocks: a socket on the gunwale and the ring the oar turns in, at ROWBOAT_LOCK_X
-LOCK_X, LOCK_Y, LOCK_Z = -0.09 * S, 0.52 * S, 0.9 * S
+LOCK_X, LOCK_Y, LOCK_Z = -1.47 * S, 0.52 * S, 0.8 * S   # ROWBOAT_LOCK_X / ROWBOAT_LOCK_Z: 0.33 m aft of the thwart (aft edge -1.06)
 for s in (-1, 1):
     z = s * LOCK_Z
     _, _, gtop, _, _ = station(round((LOCK_X / LEN + 0.5) * NX))
@@ -173,31 +195,40 @@ def blade(parent, a, b, width, thick):
     return _obj('blade', bm, oarw, parent, (0, 0, 0), None)
 
 
-# the oars: s = +1 is Kelo-1's left (oarL). Modelled in the oar's own frame round the oarlock pivot, as drawn
+# the oars: s = +1 is the stern-facing rower's left (oarL). Modelled in the oar's own frame round the oarlock pivot,
+# as drawn (js/gearmodels.js ROWBOAT_OAR, drawn units): 2.29 m (7.5 ft, the usual oar for a 12 ft rowboat), 0.545 m
+# inboard of the oarlock to the handle's end (the grips stay 0.2 m either side of the middle, in front of his chest),
+# the rest outboard. At rest the oar is square across the boat, its handle a little toward the bow.
+G = Vector((0.0725, 0.19, -0.55))                 # the grip from the oarlock (left oar; drawn units)
+UN = G.normalized()
+IN_END, GRIP_HALF, OUT_END = 0.681, 0.094, 1.606  # drawn units along the oar: handle end, half the rubber grip, shaft end
 for s, nm in ((1, 'L'), (-1, 'R')):
     oar = empty('oar' + nm, (LOCK_X, LOCK_Y, s * LOCK_Z))
-    rod('shaft', (-0.38 * S, 0.22 * S, -s * 0.67 * S), (0.95 * S, -0.56 * S, s * 1.45 * S), 0.04 * S, oarw, oar, 10)
-    rod('grip', (-0.24 * S, 0.14 * S, -s * 0.45 * S), (-0.40 * S, 0.23 * S, -s * 0.70 * S), 0.046 * S, rubber, oar, 10)
-    # the blade: on the shaft's line, from its end outward (the drawn blade sits 0.13 of the shaft beyond the
-    # end, turned off the shaft's line; here it is the shaft's own continuation, flat to the water)
-    a, b = Vector((-0.38 * S, 0.22 * S, -s * 0.67 * S)), Vector((0.95 * S, -0.56 * S, s * 1.45 * S))
-    blade(oar, b - (b - a).normalized() * 0.04, b + (b - a).normalized() * 0.5, 0.16, 0.024)
+    f = lambda v: Vector((v.x * S, v.y * S, s * v.z * S))
+    a, b = f(UN * IN_END), f(-UN * OUT_END)
+    rod('shaft', tuple(a), tuple(b), 0.04 * S, oarw, oar, 10)
+    rod('grip', tuple(f(UN * (G.length - GRIP_HALF))), tuple(a), 0.046 * S, rubber, oar, 10)
+    # the blade: the shaft's own continuation, flat to the water
+    blade(oar, b - (b - a).normalized() * 0.05 * S, b + (b - a).normalized() * 0.575 * S, 0.2 * S, 0.03 * S)   # ROWBOAT_BLADE
     # the hand grip (the drawn oar's userData.gripOffset)
-    empty('mark_grip_' + nm, (-0.32 * S, 0.19 * S, -s * 0.58 * S), parent=oar)
+    empty('mark_grip_' + nm, tuple(f(G)), parent=oar)
 
-# Kelo-1 seated on the rowing thwart (the drawn userData.seat: x -0.9, y 0.13 drawn units, less KELO_SIT_OFFSET)
+# Kelo-1 seated on the rowing thwart (the drawn userData.seat: x -0.9, y its top 0.13 + 0.1775 drawn units, less KELO_SIT_OFFSET)
 SX = -0.9 * S
-empty('seat', (SX, 0.13 * S - 0.3 / U, 0))
-empty('mark_hpoint', (SX, CUSHION + 0.1, 0))
-empty('mark_eye', (SX + 0.03, CUSHION + 0.1 + 0.72, 0))
+empty('seat', (SX, CUSHION - 0.3 / U, 0))
+empty('mark_hpoint', (SX, CUSHION + 0.1, 0), ry=math.pi)          # facing the stern
+empty('mark_eye', (SX - 0.03, CUSHION + 0.1 + 0.72, 0), ry=math.pi)
+# the foot brace: a board across the floorboards aft of him, his feet against it (the marks: the balls of his feet)
+FOOT_X = SX - 0.6
+box('foot_brace', (0.04, 0.08, 0.5), (FOOT_X - 0.07, FLOOR_Y + 0.04, 0), wood, body, bevel=0.008)
 for s, nm in ((1, 'L'), (-1, 'R')):
-    empty('mark_foot_' + nm, (SX + 0.6, FLOOR_Y, s * 0.15))
+    empty('mark_foot_' + nm, (FOOT_X, FLOOR_Y, s * 0.15))
 empty('mark_step_1', (SX + 0.45, FLOOR_Y, 0))   # on the floorboards between the thwarts, where he steps in
 
 bpy.context.view_layer.update()
+if os.environ.get("ROW_DEBUG"):
+    _, _, gt, gw, _ = station(round((LOCK_X / LEN + 0.5) * NX)); print("ROWDBG gunwale half width at the oarlocks", round(gw, 3), "lock z", round(LOCK_Z, 3), "gunwale top", round(gt, 3))
 join_parts()
 export(os.path.abspath(os.path.join(os.path.dirname(__file__), '../../../assets/models/vehicles/rowboat.glb')))
-try:
-    render('/tmp/claude-0/s/699285341161/scratchpad/renders/rowboat.png', views=('front3q', 'side', 'top'))
-except Exception as e:
-    print('VKIT render skipped:', e)
+if os.environ.get('RENDER_DIR'):
+    render(os.path.join(os.environ['RENDER_DIR'], 'rowboat.png'), views=('front3q', 'side', 'top'))

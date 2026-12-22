@@ -34,9 +34,13 @@ const VGLB_MODELS = [
   { fn: 'rwRollerModel', file: 'tandemroller.glb', args: 'tandem' },
   { fn: 'rwPaverModel', file: 'paver.glb', args: 'js/roadworks.js PAVER_DIM (Cat AP555)' },
   { fn: 'rwDozerModel', file: 'dozer.glb', args: 'js/heavymodels.js hvDozerModel, D6_DIM (Cat D6)' },
+  { fn: 'rwGraderModel', file: 'grader.glb', args: 'js/heavymodels.js hvGraderModel, CAT140_DIM (Cat 140)' },
+  { fn: 'mixerTruckModel', file: 'mixer.glb', args: 'js/plantmodels.js MIXER_DIM (Mack Granite GU813, McNeilus 10 yd drum)' },
   { fn: 'bicycleModel', file: 'bike.glb' },
   { fn: 'snowmobileModel', file: 'snowmobile.glb' },
   { fn: 'rowboatModel', file: 'rowboat.glb', args: 'js/gearmodels.js ROWBOAT_SCALE (Lowe V1260 length): the oars are the drawn oarL/oarR' },
+  { fn: 'canoeBoatModel', file: 'canoe.glb', args: 'js/gearmodels.js CANOE_DIM (Old Town Discovery 158): the paddle is the drawn paddle' },
+  { fn: 'kayakBoatModel', file: 'kayak.glb', args: 'js/gearmodels.js KAYAK_DIM (Wilderness Systems Pungo 120): the paddle is the drawn paddle' },
   { fn: 'helicopterModel', file: 'helicopter.glb' },
   { fn: 'hotAirBalloonModel', file: 'balloon.glb' },
   { fn: 'quarryCrusherModel', file: 'crusher.glb' },
@@ -162,6 +166,14 @@ function vglbPlan(wrap, glbRoot) {
       const mini = wrap.userData.mini, body = mini && mini.children[0];
       if (!mini || !body) return null;
       const D = vglbDrawnParts(wrap), plan = [], used = new Set();
+      // parts with a rest pose of their own (the rowboat's oars are built shipped inside the hull: js/gearmodels.js
+      // rowboatOarPose; the grader's moldboard, which js/grading.js lifts to carry) are matched at rest, then put back
+      const moved = Object.values(D.named).filter(o => o.userData && o.userData.restPos).map(o => ({ o, p: o.position.clone(), q: o.quaternion.clone() }));
+      moved.forEach(({ o }) => { o.position.copy(o.userData.restPos); if (o.userData.restQuat) o.quaternion.copy(o.userData.restQuat); else o.quaternion.identity(); });
+      try { return vglbPlanParts(glbRoot, D, plan, used, mini, body); }
+      finally { moved.forEach(({ o, p, q }) => { o.position.copy(p); o.quaternion.copy(q); }); mini.updateMatrixWorld(true); }
+    }
+function vglbPlanParts(glbRoot, D, plan, used, mini, body) {
       for (const g of vglbPartNodes(glbRoot)) {
         if (g.role === 'marker') continue;
         let target = null;
@@ -250,6 +262,8 @@ function vglbApply(wrap, file, glbRoot) {
       vglbPartNodes(glbRoot).forEach(g => {
         if (!/^mark_/.test(g.name)) return;
         (wrap.userData.anchors || (wrap.userData.anchors = {}))[g.name.slice(5)] = g.pos.clone();
+        // (and which way it faces, in the same frame: the rowboat's H-point is turned to the stern, js/kelo-cab.js)
+        (wrap.userData.anchorRot || (wrap.userData.anchorRot = {}))[g.name.slice(5)] = g.rot.clone();
         if (g.on && g.local) (wrap.userData.anchorOn || (wrap.userData.anchorOn = {}))[g.name.slice(5)] = { part: g.on, pos: g.local.pos.clone() };
       });
       wrap.userData.glbModel = file;
@@ -469,9 +483,13 @@ if (typeof farmGrainTruckModel === 'function') farmGrainTruckModel = vglbWrapBui
 if (typeof rwRollerModel === 'function') rwRollerModel = vglbWrapBuilder(rwRollerModel, args => (args[0] ? 'tandemroller.glb' : 'roller.glb'));
 if (typeof rwPaverModel === 'function') rwPaverModel = vglbWrapBuilder(rwPaverModel, () => 'paver.glb');
 if (typeof rwDozerModel === 'function') rwDozerModel = vglbWrapBuilder(rwDozerModel, () => 'dozer.glb');
+if (typeof rwGraderModel === 'function') rwGraderModel = vglbWrapBuilder(rwGraderModel, () => 'grader.glb');
+if (typeof mixerTruckModel === 'function') mixerTruckModel = vglbWrapBuilder(mixerTruckModel, () => 'mixer.glb');
 if (typeof bicycleModel === 'function') bicycleModel = vglbWrapBuilder(bicycleModel, () => 'bike.glb');
 if (typeof snowmobileModel === 'function') snowmobileModel = vglbWrapBuilder(snowmobileModel, () => 'snowmobile.glb');
 if (typeof rowboatModel === 'function') rowboatModel = vglbWrapBuilder(rowboatModel, () => 'rowboat.glb');
+if (typeof canoeBoatModel === 'function') canoeBoatModel = vglbWrapBuilder(canoeBoatModel, () => 'canoe.glb');
+if (typeof kayakBoatModel === 'function') kayakBoatModel = vglbWrapBuilder(kayakBoatModel, () => 'kayak.glb');
 if (typeof helicopterModel === 'function') helicopterModel = vglbWrapBuilder(helicopterModel, () => 'helicopter.glb');
 if (typeof hotAirBalloonModel === 'function') hotAirBalloonModel = vglbWrapBuilder(hotAirBalloonModel, () => 'balloon.glb');
 if (typeof BUILD_MODELS !== 'undefined' && typeof BUILD_MODELS.ultralight === 'function') {

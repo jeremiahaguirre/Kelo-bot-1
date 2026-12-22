@@ -98,7 +98,7 @@ HX, HY, HZ = SX - 0.1, CUSH + 0.1, 0.0
 box('seat_cushion', (0.5, 0.12, 0.5), (SX, CUSH - 0.06, 0), seatm, body, bevel=0.05)
 box('seat_back', (0.12, 0.55, 0.5), (SX - 0.28, CUSH + 0.31, 0), seatm, body, bevel=0.05, rot=(0, 0, 0.12))
 box('seat_base', (0.36, CUSH - 0.12 - CY0, 0.36), (SX, (CY0 + CUSH - 0.12) / 2, 0), dark, body)
-box('console', (0.3, 0.66, 0.24), (0.38, CY0 + 0.33, 0), dark, body, bevel=0.03)
+box('console', (0.3, 0.66, 0.2), (0.38, CY0 + 0.33, 0), dark, body, bevel=0.03)
 box('armrest_R', (0.46, 0.14, 0.14), (SX + 0.02, CUSH + 0.08, 0.36), dark, body, bevel=0.02)
 box('armrest_pad', (0.26, 0.03, 0.1), (SX - 0.07, CUSH + 0.165, 0.36), seatm, body)
 A = math.radians(55)
@@ -128,6 +128,9 @@ for y in (1.15, 1.75):
 empty('mark_hpoint', (HX, HY, HZ))
 empty('mark_eye', (HX + 0.07, HY + 0.72, HZ))
 empty('mark_floor_heel', (HX + 0.5, CY0, HZ))
+# (his feet on the floor either side of the pedestal: straight ahead of his hips they and his shins stood in it)
+for nm, z in (('L', -0.21), ('R', 0.21)):
+    empty('mark_foot_' + nm, (HX + 0.56, CY0, z))
 empty('mark_step_1', (0.0, 0.27, -0.82))
 empty('mark_step_2', (0.0, 0.57, -0.82))
 empty('mark_grab_L', (CX1 + 0.06, 1.45, -CZ - 0.05))

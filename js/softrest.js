@@ -115,7 +115,7 @@ function softRideSeat(now) {
       if (id !== R.id) { if (R.place) { softRestEnd(R.place); softRests.splice(softRests.indexOf(R.place), 1); } R.id = id; R.place = null; R.tries = 0; R.at = 0; }
       if (!id || R.place || R.tries > 20 || now < R.at) return;
       R.at = now + 500; R.tries++; const m = typeof vehicleMeshes !== 'undefined' && vehicleMeshes[id], seats = []; if (!m) return;
-      m.traverse(o => { if (o.isMesh && o.userData.vglb && /^(seat|seat_cloth|saddle)$/.test(o.material && o.material.name || '')) seats.push(o); });
+      m.traverse(o => { if (o.isMesh && o.userData.vglb && /^(seat|seat_cloth|saddle|seat_pad)$/.test(o.material && o.material.name || '')) seats.push(o); });
       if (!seats.length) return;
       R.place = softRestPlace('ride', m, seats, seats.some(o => o.material.name === 'saddle') ? 0.03 : 0.16, () => state.riding === id && Boolean(keloClip.cur) && keloClip.cur.phase !== 'out');
       seats.forEach(o => { delete o.userData.gives; });

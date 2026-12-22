@@ -114,3 +114,10 @@ test('no new file moves him by itself', () => {
 test('the check runs once a frame, after his place is known and before he is drawn', () => {
   const s = JS('scene.js'), at = s.indexOf('solidFrame()'); assert.ok(at > s.indexOf('updateIndoorTrip(t)') && at < s.indexOf('finishKeloPose(t)'));
 });
+test('grass tufts and wild flowers, which have no name, are not in his way; a wall beside them is', () => {
+  for (const fx of ['grass', 'flowers', 'splitting']) {
+    const w = world(), m = w.add(2, 1, 0.4, 0, 2); m.userData.fx = fx; w.look(); w.put(0, 0);
+    let p; for (let i = 0; i < 80; i++) p = w.put(0, w.ctx.state.botPos.z + 0.05);
+    if (fx === 'splitting') assert.ok(p.z < 1.51, `through a solid thing: ${p.z}`); else assert.ok(p.z > 3.9, `held up by ${fx}: ${p.z}`);
+  }
+});

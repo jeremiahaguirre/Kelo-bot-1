@@ -35,6 +35,7 @@ function solidThingLook(o) {
       const m = Array.isArray(o.material) ? o.material[0] : o.material;
       if (!m || m.visible === false || m.blending === THREE.AdditiveBlending || m.side === THREE.BackSide || SOLID_AIR.test(o.name || '')) return false;
       if (m.userData && (m.userData.seasonal || m.userData.solidPass)) return false;   // (a tree's crown: twigs and needles give way, its trunk does not)
+      if (/^(grass|flowers)$/.test(o.userData.fx || '')) return false;   // (the tufts and wild flowers round the camera have no name: they bent for nobody, and he went round them)
       let q = o;
       for (let i = 0; q && i < 4; i++, q = q.parent) if ((q.userData && (q.userData.solidPass || q.userData.natureModel === 'reeds')) || (q.name && SOLID_PASS.some(p => p[0].test(q.name)))) return false;
       return true;

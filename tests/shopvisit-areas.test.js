@@ -60,8 +60,8 @@ describe('Visit the Workshop: the chooser matches what is built', () => {
     })()`));
     assert.deepEqual(r.bad, []);
     assert.deepEqual(r.n1, ['binder', 'dmls', 'ebm', 'mjf', 'mjfstation', 'taurus']);
-    assert.deepEqual(r.n4, ['altmill', 'avid4896', 'avid60120', 'beadblast', 'depowder', 'dust', 'laguna', 'polyjet', 'shopsaber', 'sls']);
-    assert.deepEqual(r.n2, []);
+    assert.deepEqual(r.n4, ['avid4896', 'avid60120', 'beadblast', 'depowder', 'dust', 'laguna', 'polyjet', 'shopsaber', 'sls']);
+    assert.deepEqual(r.n2, ['altmill']);   // (moved down from floor 4, 2026-12-21)
     assert.ok(!r.f1.includes('taurus') && !r.f1.some(k => /avid|laguna|altmill|shopsaber/.test(k)), 'the gantry mill and the routers are not on Workshop floor 1');
     assert.deepEqual(r.wing, ['haasvs1', 'haasvs3']);
     assert.ok(r.nlift, 'the freight lift has a status card');
@@ -76,7 +76,7 @@ describe('Visit the Workshop: the chooser matches what is built', () => {
     assert.match(r.n1.live, /3D printing/);
     assert.match(r.n4.live, /CNC routers/);
     assert.match(r.n4.live, /3D printing/);
-    assert.match(r.n2.live, /^empty storey, stair, 20 t freight lift$/);
+    assert.match(r.n2.live, /CNC routers/);
     assert.match(r.n3.live, /^empty storey/);
     assert.match(r.wing.live, /CNC/);
     assert.match(r.hall.live, /service pit/);

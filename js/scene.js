@@ -304,18 +304,16 @@ function initDiorama3D() {
         if (typeof resizePostProcessing === 'function') resizePostProcessing();
       });
 
-      // The world's shaders compile before the first frame; where the GPU driver compiles in parallel
-      // (KHR_parallel_shader_compile) that no longer blocks the page. At most 6 s, then the loop starts anyway.
-      let loopStarted = false;
-      const startLoop = () => { if (loopStarted) return; loopStarted = true; keloShaderWarmup.ms = Math.round(performance.now() - keloShaderWarmup.t0); animateDiorama(); };
-      try {
-        keloShaderWarmup.t0 = performance.now();
-        keloShaderWarmup.parallel = Boolean(renderer.extensions && renderer.extensions.has('KHR_parallel_shader_compile'));
-        if (typeof renderer.compileAsync === 'function') { renderer.compileAsync(scene, camera).then(startLoop, startLoop); setTimeout(startLoop, 6000); }
-        else startLoop();
-      } catch (e) { startLoop(); }
+      // The world's shaders are prepared before the first picture (js/shaderwarm.js shaderWarmHold): the game runs, the
+      // canvas is still hidden, and nothing is drawn until they are ready, 6 s at most. In the background where the
+      // GPU driver can (KHR_parallel_shader_compile), else in slices.
+      keloShaderWarmup.t0 = performance.now();
+      keloShaderWarmup.parallel = Boolean(renderer.extensions && renderer.extensions.has('KHR_parallel_shader_compile'));
+      if (typeof shaderWarmHold === 'function') shaderWarmHold();
+      else keloShaderWarmup.frame = renderer.info.render.frame;
+      animateDiorama();
     }
-const keloShaderWarmup = { t0: 0, ms: null, parallel: null };
+const keloShaderWarmup = { t0: 0, ms: null, parallel: null, frame: null };
 
 // The 3D view fades in once its first frames are drawn and the ground textures are in (at most a
 // few seconds), instead of popping in half-built over the dark page
@@ -323,10 +321,16 @@ function fadeInWorldWhenReady(canvas) {
       canvas.style.opacity = '0';
       canvas.style.transition = 'opacity 0.9s ease-out';
       const start = performance.now();
+      let last = start, smooth = 0, drawnAt = 0;
       const check = () => {
-        const frames = renderer && renderer.info ? renderer.info.render.frame : 0;
+        // (counted from the first picture of the world: the sky's reflections are drawn before it)
+        const now = performance.now(), frames = renderer && renderer.info && keloShaderWarmup.frame !== null ? renderer.info.render.frame - keloShaderWarmup.frame : 0;
         const tex = typeof TERRAIN_TEXTURES === 'undefined' || Object.values(TERRAIN_TEXTURES).every(x => !x || x.image);
-        if ((frames >= 3 && tex) || performance.now() - start > 6000) canvas.style.opacity = '1';
+        // (and not while the first pictures still hold the page up: three frames in a row at an even pace, or 2 s of
+        // drawing on a computer that is never that quick)
+        smooth = drawnAt && now - last < 80 ? smooth + 1 : 0; last = now;
+        if (frames >= 3 && !drawnAt) drawnAt = now;
+        if ((frames >= 3 && tex && (smooth >= 3 || now - drawnAt > 2000)) || now - start > 6000) canvas.style.opacity = '1';
         else requestAnimationFrame(check);
       };
       requestAnimationFrame(check);
@@ -2394,24 +2398,34 @@ function pointBlocked(x, z, target) {
 // Same answer as testing every obstacle at every sample (pointBlocked), but only the obstacles that
 // can come within his radius of the segment are probed: straightening a long route used to test all
 // 200+ obstacles at hundreds of points per leg (356 ms in one frame for a walk to the quarry)
-const segmentClearNear = [];
+// (and each only at the points of the segment that are near enough to touch it: a long diagonal leg has half the
+// town's obstacles in its box, and straightening a path was up to 240 ms)
+function segmentTouches(o, ax, az, bx, bz, steps, i0) {
+      const r = (o.hw === undefined ? Math.max(0, o.r || 0) : Math.hypot(o.hw, o.hd || 0)) + KELO_RADIUS + 1e-3;
+      const dx = bx - ax, dz = bz - az, len2 = dx * dx + dz * dz;
+      let a = i0, b = steps;
+      if (len2 > 0) {
+        const at = ((o.x - ax) * dx + (o.z - az) * dz) / len2, off = (o.x - ax) * dz - (o.z - az) * dx;
+        const reach2 = r * r - off * off / len2;
+        if (reach2 < 0) return false;
+        const half = Math.sqrt(reach2 / len2);
+        a = Math.max(i0, Math.floor((at - half) * steps)); b = Math.min(steps, Math.ceil((at + half) * steps));
+      }
+      for (let i = a; i <= b; i++) {
+        const t = i / steps;
+        if (obstacleProbe(o, ax + dx * t, az + dz * t).d < KELO_RADIUS) return true;
+      }
+      return false;
+    }
 function segmentClear(ax, az, bx, bz, target) {
       const steps = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.3);
       if (!(steps >= 1)) return true;
-      const near = segmentClearNear;
-      near.length = 0;
       const minX = Math.min(ax, bx) - KELO_RADIUS, maxX = Math.max(ax, bx) + KELO_RADIUS;
       const minZ = Math.min(az, bz) - KELO_RADIUS, maxZ = Math.max(az, bz) + KELO_RADIUS;
       for (const o of worldObstacles) {
         const reach = o.hw === undefined ? Math.max(0, o.r || 0) : Math.hypot(o.hw, o.hd || 0);
         if (o.x + reach < minX || o.x - reach > maxX || o.z + reach < minZ || o.z - reach > maxZ) continue;
-        if (obstacleHoldsTarget(o, target)) continue;
-        near.push(o);
-      }
-      if (!near.length) return true;
-      for (let i = 1; i <= steps; i++) {
-        const t = i / steps, x = ax + (bx - ax) * t, z = az + (bz - az) * t;
-        for (let k = 0; k < near.length; k++) if (obstacleProbe(near[k], x, z).d < KELO_RADIUS) return false;
+        if (segmentTouches(o, ax, az, bx, bz, steps, 1) && !obstacleHoldsTarget(o, target)) return false;
       }
       return true;
     }
@@ -2586,12 +2600,7 @@ function pathLegSearch(from, to, pad) {
       const len = Math.hypot(to.x - from.x, to.z - from.z), steps = Math.ceil(len / 0.3);
       for (const o of worldObstacles) {
         if (obstacleHoldsTarget(o, to)) continue;
-        let hit = false;
-        for (let i = 0; i <= steps && !hit; i++) {
-          const t = i / steps;
-          if (obstacleProbe(o, from.x + (to.x - from.x) * t, from.z + (to.z - from.z) * t).d < KELO_RADIUS) hit = true;
-        }
-        if (!hit) continue;
+        if (!segmentTouches(o, from.x, from.z, to.x, to.z, steps, 0)) continue;
         const r = o.hw !== undefined ? Math.hypot(o.hw, o.hd) : o.r;
         x0 = Math.min(x0, o.x - r); x1 = Math.max(x1, o.x + r); z0 = Math.min(z0, o.z - r); z1 = Math.max(z1, o.z + r);
       }
@@ -2618,7 +2627,8 @@ function pathLegSearch(from, to, pad) {
       blocked[start] = 0;
       if (!pointBlocked(to.x, to.z, to)) blocked[goal] = 0;
       const g = new Float32Array(N).fill(Infinity), came = new Int32Array(N).fill(-1), closed = new Uint8Array(N);
-      const h = i => Math.hypot(cx(i % cols) - to.x, cz((i / cols) | 0) - to.z);
+      const hs = new Float64Array(N).fill(-1);   // (each cell's distance to the goal, worked out once)
+      const h = i => (hs[i] >= 0 ? hs[i] : (hs[i] = Math.hypot(cx(i % cols) - to.x, cz((i / cols) | 0) - to.z)));
       const heapF = [], heapI = [];
       const push = (f, i) => {
         let k = heapF.length;
@@ -2726,7 +2736,9 @@ function findPath(from, to) {
       if (!pointBlocked(to.x, to.z, to)) blocked[goal] = 0;
       if (!pathBuf.g) { pathBuf.g = new Float32Array(N); pathBuf.came = new Int32Array(N); pathBuf.closed = new Uint8Array(N); }
       const g = pathBuf.g.fill(Infinity), came = pathBuf.came.fill(-1), closed = pathBuf.closed.fill(0);
-      const h = i => Math.hypot(cx(i % PATH_COLS) - to.x, cz((i / PATH_COLS) | 0) - to.z);
+      if (!pathBuf.h) pathBuf.h = new Float64Array(N);
+      const hs = pathBuf.h.fill(-1);   // (each cell's distance to the goal, worked out once)
+      const h = i => (hs[i] >= 0 ? hs[i] : (hs[i] = Math.hypot(cx(i % PATH_COLS) - to.x, cz((i / PATH_COLS) | 0) - to.z)));
       // Binary heap of [f, cell]
       const heapF = [], heapI = [];
       const push = (f, i) => {

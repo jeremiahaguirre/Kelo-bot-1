@@ -1,6 +1,6 @@
 // What scripts/solid-check.cjs plays, each part about a minute. play runs in the page: { wait, free, step(what, fn, longest ms), arg }.
 const walks = async ({ step, arg }) => {
-  const go = async p => { state.isBusy = true; state.currentLocKey = 'custom'; state.customPlaceName = 'a walk'; state.targetPos = { x: p.x, z: p.z }; const d = Math.hypot(p.x - state.botPos.x, p.z - state.botPos.z); await waitForArrival(20000 + d * 1200); return Math.hypot(state.botPos.x - p.x, state.botPos.z - p.z).toFixed(1) + ' u from it'; };
+  const go = async p => { state.isBusy = true; state.currentLocKey = 'custom'; state.customPlaceName = 'a walk'; state.targetPos = { x: p.x, z: p.z }; const d = Math.hypot(p.x - state.botPos.x, p.z - state.botPos.z); await waitForArrival(20000 + d * 1200); const off = Math.hypot(state.botPos.x - p.x, state.botPos.z - p.z), g = walkGoalFor(p), left = Math.hypot(state.botPos.x - g.x, state.botPos.z - g.z); return (left > 2.2 && !indoorTrip.active && (state.walkBlocked || currentPathPartial) ? 'NOT REACHED, ' : '') + off.toFixed(1) + ' u from it'; };
   const all = [], add = (n, p) => { if (p && Number.isFinite(p.x) && Number.isFinite(p.z)) all.push({ n, x: p.x, z: p.z }); };
   Object.entries(TOWN_LOCATIONS).forEach(([k, p]) => add(k, p)); GOAL_SPOTS.forEach(s => add(s.place, s)); Object.entries(UPGRADE_ANCHORS).forEach(([k, p]) => add('upgrade ' + k, p));
   Object.entries(PASTIME_SPOTS).forEach(([k, p]) => add('pastime ' + k, p)); Object.entries(MAP_LAYOUT).forEach(([k, p]) => add('map ' + k, p));
@@ -21,8 +21,8 @@ const floors = async ({ step, arg, wait }) => {
   if (o) { state.botPos = { x: o.x, z: o.z }; state.targetPos = { ...state.botPos }; }
   const order = arg.mix ? keys.map((k, i) => [(i * 7) % keys.length, k]).sort((a, b) => a[0] - b[0]).map(q => q[1]) : keys;
   const stops = order.map(key => ({ key, floor: WORKSHOP_MACHINES[key].floor || 1, act: async () => { window.__solid.step = 'from ' + key; await wait(1500); return true; } }));
-  // (five machines a visit: one he finds no way to ends that visit, not the round)
-  for (let i = 0; i < stops.length; i += 5) await step('round ' + arg.building + ' ' + arg.floors + ': ' + order.slice(i, i + 5), () => goIntoWorkshop({ title: 'A look round', stops: stops.slice(i, i + 5) }), 900000);
+  // (five machines a visit: one he finds no way to ends that visit, not the round; what was not reached is a failure of its own)
+  for (let i = 0; i < stops.length; i += 5) await step('round ' + arg.building + ' ' + arg.floors + ': ' + order.slice(i, i + 5), async () => { const r = await goIntoWorkshop({ title: 'A look round', stops: stops.slice(i, i + 5) }), n = Array.isArray(r) ? r.filter(q => q === true).length : 0; return n === order.slice(i, i + 5).length ? 'all ' + n : 'NOT REACHED: ' + order.slice(i + n, i + 5); }, 900000);
 };
 const job = async ({ step, arg, free }) => {
   buildWorkshop3D(); state.placesNoticed = Object.assign(state.placesNoticed || {}, { workshop: Date.now(), plant: Date.now() });
@@ -50,7 +50,13 @@ const life = async ({ step, wait, free }) => {
 };
 // His own free will: whatever he thinks of
 const day = async ({ step, wait }) => { await step('free will', async () => { for (;;) await wait(5000); }, 1e9); };
+// Los Angeles: on foot along its streets from place to place (the train there is left out: he is put at the station)
+const la = async ({ step, arg }) => {
+  await ensureLaLoaded(); laSetUnlocked(true, 'test'); laLife = async () => {}; laTripTeleport(); const ids = Object.keys(laWorld.places).filter((k, i) => i % 2 === arg.half);
+  for (const id of ids) await step('LA, to ' + id, () => laGoTo(id, laWorld, { walkOnly: true }), 400000);
+};
 module.exports = {
+  la1: { play: la, arg: { half: 0 } }, la2: { play: la, arg: { half: 1 } },
   life: { play: life }, day: { play: day, arg: { freeWill: true }, max: 60 }, day2: { play: day, arg: { freeWill: true }, max: 60, seed: 11, extra: true },
   drive1: { play: drives, arg: { trips: [['Pickup truck', [[60, -20], [72, -100], [30, -8]]], ['Dump truck', [[60, -20], [72, -60]]]] } }, drive2: { play: drives, arg: { trips: [['Excavator', [[60, -20], [72, -60]]], ['Concrete mixer truck', [[60, -20], [30, -8]]], ['Mountain bike', [[10, 6], [-20, 6]]]] } },
   town1: { play: walks, arg: { box: [-40, 0, -48, 48] } }, town2: { play: walks, arg: { box: [0, 62, -48, 48] } },
@@ -58,7 +64,7 @@ module.exports = {
   shop1: { play: floors, arg: { building: 'shop', floors: [1] } }, shop1mix: { play: floors, arg: { building: 'shop', floors: [1], mix: true } }, shop23: { play: floors, arg: { building: 'shop', floors: [2, 3], mix: true } },
   north12: { play: floors, arg: { building: 'north', floors: [1, 2], mix: true } }, north34: { play: floors, arg: { building: 'north', floors: [3, 4], mix: true } }, hall: { play: floors, arg: { building: 'hall', floors: [1], mix: true } },
   indoors: { play: indoors },
-  jobs1: { play: job, arg: { jobs: ['woodturning', 'printbench', 'sls'] } }, jobs2: { play: job, arg: { jobs: ['taurus', 'laser', 'glassstudio'] } }
+  jobs1: { play: job, arg: { jobs: ['woodturning', 'laser'] } }, jobs2: { play: job, arg: { jobs: ['pcbmill', 'glassstudio'] } }, jobs3: { play: job, arg: { jobs: ['sls', 'printbench'] } }
 };
 Object.assign(module.exports, require('./solid-parts-vehicles.cjs'));
 Object.assign(module.exports, require('./solid-parts-lifts.cjs'));

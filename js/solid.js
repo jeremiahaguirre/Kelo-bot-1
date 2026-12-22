@@ -21,7 +21,16 @@ const SOLID_PASS = [
 const solid = { recs: new Map(), grid: new Map(), scan: null, pass: 0, at: null, body: null, hit: null, plans: new Map(), planJob: null, frames: 0, held: 0, foot: 0.36, onPut: null, onOut: null };
 
 // --- The index -----------------------------------------------------------------------------------
+// (asked of every thing in every round: the answer is kept while its material, name and shape stay the same)
+const solidSaid = new WeakMap();
 function solidThing(o) {
+      const S = solidSaid.get(o), u = o.userData, p = o.parent;
+      if (S && S.mat === o.material && S.name === o.name && S.geo === o.geometry && S.up === p && S.see === (o.material && o.material.visible) && S.model === u.natureModel && S.pass === u.solidPass) return S.yes;
+      const yes = solidThingLook(o);
+      solidSaid.set(o, { mat: o.material, name: o.name, geo: o.geometry, up: p, see: o.material && o.material.visible, model: u.natureModel, pass: u.solidPass, yes });
+      return yes;
+    }
+function solidThingLook(o) {
       if (!o.isMesh || o.isSkinnedMesh || o.isBatchedMesh || !o.geometry || !o.geometry.attributes || !o.geometry.attributes.position) return false;
       const m = Array.isArray(o.material) ? o.material[0] : o.material;
       if (!m || m.visible === false || m.blending === THREE.AdditiveBlending || m.side === THREE.BackSide || SOLID_AIR.test(o.name || '')) return false;
@@ -50,7 +59,7 @@ function solidPut(o, i, m, moved) {   // (one thing, or one copy of an instanced
       if (solid.onPut) solid.onPut(r);
       return r;
     }
-function solidLook(o) {
+function* solidLook(o) {
       let K = solid.recs.get(o);
       const e = o.matrixWorld.elements, many = o.isInstancedMesh, v = many ? o.instanceMatrix.version + ':' + o.count : 0;
       if (K && K.geo === o.geometry && K.v === v && solidSame(K.m, e)) { K.pass = solid.pass; return; }
@@ -64,6 +73,7 @@ function solidLook(o) {
         o.getMatrixAt(i, _solidM);
         const r = solidPut(o, i, _solidM.premultiply(o.matrixWorld), K.moved);
         if (r) K.list.push(r);
+        if (i % 16 === 15) yield;
       }
     }
 function* solidScan() {
@@ -72,8 +82,8 @@ function* solidScan() {
         const st = [scene];
         while (st.length) {
           const o = st.pop();
-          if (!o.visible || SOLID_COPIES.has(o.name) || o === keloGroup) continue;
-          if (o.isMesh && solidThing(o)) solidLook(o);
+          if (!solidThere(o) || SOLID_COPIES.has(o.name) || o === keloGroup) continue;
+          if (o.isMesh && solidThing(o)) yield* solidLook(o);
           for (let i = o.children.length - 1; i >= 0; i--) st.push(o.children[i]);
           yield;
         }
@@ -85,16 +95,53 @@ function* solidScan() {
 function solidScanFrame(ms = SOLID.SCAN_MS) {
       if (!solid.scan) solid.scan = solidScan();
       const t0 = performance.now();
-      for (let n = 1; ; n++) { if (solid.scan.next().value === true) return true; if (n % 24 === 0 && performance.now() - t0 >= ms) return false; }
+      for (let n = 1; ; n++) { if (solid.scan.next().value === true) return true; if (n % 8 === 0 && performance.now() - t0 >= ms) return false; }
     }
 
 // --- Faces near him ------------------------------------------------------------------------------
 // A shape's triangles in boxes of a few in a row: the same boxes the camera's rays use (js/rayfast.js)
 const solidTrees = new WeakMap();
+function solidTreeOf(g) {   // its boxes, if they are made (here, or by a ray of the camera's)
+      const pos = g.attributes.position, index = g.index, key = index || pos, tris = Math.floor((index ? index.count : pos.count) / 3), pv = rayFastVersion(pos), iv = rayFastVersion(index);
+      const T = solidTrees.get(key);
+      if (T && T.pos === pos && T.pv === pv && T.iv === iv && T.tris === tris) return T;
+      const F = rayFastTrees.get(key);
+      if (!F || !F.levels || F.pos !== pos || F.pv !== pv || F.iv !== iv || Math.floor(F.count / 3) !== tris) return null;
+      const N = { pos, index, pv, iv, tris, levels: F.levels };
+      solidTrees.set(key, N);
+      return N;
+    }
+// Made a few thousand triangles at a time (a building's shell in one go stood the game still for a tenth of a second):
+// the same boxes as rayFastBuild (js/rayfast.js)
+function* solidTreeSteps(g) {
+      if (solidTreeOf(g)) return;
+      const pos = g.attributes.position, index = g.index, tris = Math.floor((index ? index.count : pos.count) / 3), R = RAY_FAST.ROW, levels = [], pv = rayFastVersion(pos), iv = rayFastVersion(index);
+      let n = Math.ceil(tris / R), box = new Float64Array(n * 6);
+      for (let b = 0; b < n; b++) {
+        let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+        for (let i = b * R * 3, e = Math.min(tris, (b + 1) * R) * 3; i < e; i++) {
+          const v = index ? index.getX(i) : i, x = pos.getX(v), y = pos.getY(v), z = pos.getZ(v);
+          if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z;
+        }
+        const p = 1e-6 + 1e-6 * Math.max(Math.abs(x0), Math.abs(x1), Math.abs(y0), Math.abs(y1), Math.abs(z0), Math.abs(z1));
+        box.set([x0 - p, y0 - p, z0 - p, x1 + p, y1 + p, z1 + p], b * 6);
+        if (b % 64 === 63) yield;
+      }
+      if (n) levels.push(box);
+      while (n > R) {
+        const m = Math.ceil(n / R), up = new Float64Array(m * 6);
+        for (let b = 0; b < m; b++) {
+          for (let k = 0; k < 3; k++) { up[b * 6 + k] = Infinity; up[b * 6 + 3 + k] = -Infinity; }
+          for (let c = b * R, e = Math.min(n, c + R); c < e; c++) for (let k = 0; k < 3; k++) { up[b * 6 + k] = Math.min(up[b * 6 + k], box[c * 6 + k]); up[b * 6 + 3 + k] = Math.max(up[b * 6 + 3 + k], box[c * 6 + 3 + k]); }
+        }
+        levels.push(box = up); n = m;
+        yield;
+      }
+      if (rayFastVersion(pos) === pv && rayFastVersion(index) === iv) solidTrees.set(index || pos, { pos, index, pv, iv, tris, levels });
+    }
 function solidTree(g) {
-      const pos = g.attributes.position, index = g.index, key = index || pos, tris = Math.floor((index ? index.count : pos.count) / 3), v = rayFastVersion(pos) + ':' + rayFastVersion(index);
-      let T = solidTrees.get(key);
-      if (!T || T.pos !== pos || T.v !== v || T.tris !== tris) solidTrees.set(key, T = { pos, index, v, tris, levels: tris ? rayFastBuild(index, pos, tris) : [] });
+      let T = solidTreeOf(g);
+      if (!T) { for (const s = solidTreeSteps(g); !s.next().done;); T = solidTreeOf(g); }
       return T;
     }
 // Every triangle of a thing that may come within a box of the world: fn(nine numbers, in the world)
@@ -148,7 +195,10 @@ function solidNearest(t, x, z, y0, y1) {
       O.d = n > 2 && (pos === 0) !== (neg === 0) && Math.max(pos, neg) === n ? 0 : Math.sqrt(best); O.x = bx; O.z = bz;
       return O;
     }
-function solidShown(o) { while (o) { if (!o.visible) return false; o = o.parent; } return true; }
+// There: drawn, or only not drawn because the camera is far off (userData.solidKept, set by who hides it for that). What is in his
+// way never hangs on where somebody looks from; a stand-in painted for a camera far away has userData.solidPass
+function solidThere(o) { return o.visible || o.userData.solidKept === true; }
+function solidShown(o) { while (o) { if (!solidThere(o)) return false; o = o.parent; } return true; }
 function solidOwn() {   // (what is his: in his hands, under him, or the thing he is climbing into or pushing)
       const own = [keloGroup];
       if (typeof carriedObject !== 'undefined' && carriedObject) own.push(carriedObject);
@@ -288,14 +338,16 @@ function solidTripWatch(trip, hit) {
       const wp = trip.path[0];
       if (trip.path.length > 1 && Math.hypot(wp.x - trip.pos.x, wp.z - trip.pos.z) < 0.3) { trip.path.shift(); W.since = now; W.best = Infinity; return; }
       // (a small thing in the line of it, his scooter left before the door: a step aside and past it)
-      if (!W.aside || W.aside.n < 3 && Math.hypot(W.aside.x - trip.pos.x, W.aside.z - trip.pos.z) > 0.8) {
-        const s = solidAside(trip.pos, wp);
+      if (!W.aside || W.aside.n < 6 && Math.hypot(W.aside.x - trip.pos.x, W.aside.z - trip.pos.z) > 0.8) {
+        // (a point of the way that itself lies in the thing, a lamp post on a street corner, is left out for the next one)
+        while (trip.path.length > 1 && solidRoom(solidAround(trip.path[0].x, trip.path[0].z, trip.pos.y, SOLID.R), trip.path[0].x, trip.path[0].z, trip.pos.y, SOLID.R).d < SOLID.R - 0.02) trip.path.shift();
+        const s = solidAside(trip.pos, trip.path[0]);
         W.aside = { x: trip.pos.x, z: trip.pos.z, n: W.aside ? W.aside.n + 1 : 1 };
-        if (s) { trip.path.unshift({ x: s.x, y: trip.pos.y, z: s.z }); W.since = now; W.best = Infinity; return; }
+        if (s) { trip.path.unshift(...s.map(q => ({ x: q.x, y: trip.pos.y, z: q.z }))); W.since = now; W.best = Infinity; return; }
       }
       if (now - W.since < 600 + W.tries * 1500) return;
       const site = trip.site, end = W.goal;
-      if (site && W.tries < 3 && Math.abs(end.y - trip.pos.y) < 0.05) {
+      if (site && site.nodes && site.obstacles && site.group && W.tries < 3 && Math.abs(end.y - trip.pos.y) < 0.05) {
         W.tries++;
         solidPlanNow(site, trip.pos.y);
         const o = site.group.position, k = siteScale(site) || 1, inside = p => ({ x: (p.x - o.x) / k, z: (p.z - o.z) / k });
@@ -308,12 +360,17 @@ function solidTripWatch(trip, hit) {
       if (typeof renderAllUI === 'function') renderAllUI();
       solidTripEnd(trip, false);
     }
-// The nearest spot beside him that he can walk to, and from there on to q
+// The nearest spot beside him that he can walk to, and from there on toward q: the points to it (a step back first, when he
+// stands between two things)
 function solidAside(p, q) {
-      const goes = (a, b) => { const m = solidMove(a, b, p.y); return Math.hypot(m.x - b.x, m.z - b.z) < 0.05; }, to = Math.atan2(q.z - p.z, q.x - p.x);
-      for (let r = 0.5; r <= 2.6; r += 0.35) for (const a of [0.5, -0.5, 0.9, -0.9, 1.3, -1.3, 1.7, -1.7, 2.1, -2.1]) {
-        const s = { x: p.x + Math.cos(to + a) * r, z: p.z + Math.sin(to + a) * r };
-        if (goes(p, s) && goes(s, q)) return s;
+      const goes = (a, b) => { const m = solidMove(a, b, p.y); return Math.hypot(m.x - b.x, m.z - b.z) < 0.05; }, to = Math.atan2(q.z - p.z, q.x - p.x), L = Math.hypot(q.x - p.x, q.z - p.z);
+      for (const back of [0, 0.5, 1]) {
+        const b = { x: p.x - Math.cos(to) * back, z: p.z - Math.sin(to) * back };
+        if (back && !goes(p, b)) continue;
+        for (let r = 0.5; r <= 4.1; r += 0.4) for (const a of [0.5, -0.5, 0.9, -0.9, 1.3, -1.3, 1.6, -1.6, 2.1, -2.1]) {
+          const s = { x: b.x + Math.cos(to + a) * r, z: b.z + Math.sin(to + a) * r }, D = Math.hypot(q.x - s.x, q.z - s.z), k = Math.min(1, 5 / (D || 1));
+          if (D < L + 5 && goes(b, s) && goes(s, { x: s.x + (q.x - s.x) * k, z: s.z + (q.z - s.z) * k })) return back ? [b, s] : [s];
+        }
       }
       return null;
     }
@@ -339,7 +396,8 @@ function* solidPlanSteps(site, y) {
         if (!r.cells) r.cells = new Map();
         let mine = r.cells.get(band);
         if (!mine) {
-          mine = new Set(); let n = 0;
+          yield* solidTreeSteps(r.geo);
+          mine = new Set();
           const X0 = Math.max(x0, r.b[0] - C), X1 = Math.min(x1, r.b[3] + C), Z0 = Math.max(z0, r.b[2] - C), Z1 = Math.min(z1, r.b[5] + C);
           // (strips of the thing, so that a whole building's shell is not one long moment)
           for (let a = X0; a < X1; a += 4) {
@@ -393,7 +451,9 @@ function solidExtras(site, circles) {
 // small circles (drawn: true), so his way is planned round it. They go again when he is far off, or drives (js/driving.js has its own
 // look at what stands about), and are made anew when something there came, went or was moved. All of a round goes in at once: a change
 // of the list has his way planned anew.
-const SOLID_YARD = { TILE: 8, NEAR: 18, FAR: 34, AGAIN_MS: 4000, STILL: 240 };
+// (R: the walkers' rules keep KELO_RADIUS, 0.55, and a margin from a circle; so much less than that is what his body needs from the
+// middle of a square, SOLID.R and half the square. With more, his own front door, 1.75 between the posts, was no way for the planner)
+const SOLID_YARD = { R: -0.25, TILE: 8, NEAR: 18, FAR: 34, AGAIN_MS: 4000, STILL: 240 };
 const solidYard = { tiles: new Map(), job: null, at: 0, put: 0 };
 function solidTileWhat(i, j, own) {   // the still things over a tile
       const T = SOLID_YARD.TILE, C = SOLID.CELL, out = new Set();
@@ -404,7 +464,10 @@ function solidTileWhat(i, j, own) {   // the still things over a tile
       return out;
     }
 function* solidTileSteps(i, j, what) {
-      const T = SOLID_YARD.TILE, C = 0.25, out = [], full = new Set(), W = 2;
+      const T = SOLID_YARD.TILE, C = 0.25, out = [], full = new Set(), W = 2, mx = (i + 0.5) * T, mz = (j + 0.5) * T;
+      for (const r of what) yield* solidTreeSteps(r.geo);
+      const known = worldObstacles.filter(o => !o.drawn && Math.hypot(o.x - mx, o.z - mz) < (o.r || 0) + T);
+      yield;
       for (let x0 = i * T; x0 < (i + 1) * T; x0 += W) for (let z0 = j * T; z0 < (j + 1) * T; z0 += W) {
         const g = keloFloorAt(x0 + W / 2, z0 + W / 2), y0 = g + SOLID.FOOT, y1 = g + SOLID.TOP;
         for (const r of what) {
@@ -422,9 +485,9 @@ function* solidTileSteps(i, j, what) {
       }
       for (const k of full) {
         const v = ((k % 100003) + 100003 + 50001) % 100003 - 50001, u = Math.round((k - v) / 100003), x = (u + 0.5) * C, z = (v + 0.5) * C;
-        // (every other square is enough; what the list knows already stays with it. r: his body, not his elbows, stays clear)
+        // (every other square is enough; what the list knows already stays with it)
         if ((u + v) % 2 && full.has(k - 1) && full.has(k + 1) && full.has(k - 100003) && full.has(k + 100003)) continue;
-        if (!worldObstacles.some(o => !o.drawn && obstacleProbe(o, x, z).d < 0.12)) out.push({ x, z, r: -0.1, drawn: true });
+        if (!known.some(o => obstacleProbe(o, x, z).d < 0.12)) out.push({ x, z, r: SOLID_YARD.R, drawn: true });
       }
       return out;
     }

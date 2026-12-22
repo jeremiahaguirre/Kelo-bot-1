@@ -896,7 +896,9 @@ function plantRoadsideStop(d, p) {
             // (the truck's middle line, from the tail to the nose)
             const body = [-0.5, -0.25, 0, 0.25, 0.5].map(k => { const s = way * ((d.cx || 0) + d.len * k); return [x + dx * s, z + dz * s]; });
             const near = Math.min(...body.map(b => segDist(b[0], b[1], p)));
-            if (near <= PLANT_ROADSIDE_MAX) spots.push({ r, body, cost: near + 0.2 * Math.hypot(body[2][0] - mid.x, body[2][1] - mid.z), at: { x, z, rotY: Math.atan2(-dz * way, dx * way) } });
+            // (its nose toward the way out: at a road's end by the town it had no room to turn, and drove off through the town)
+            const nose = way * ((d.cx || 0) + d.len / 2), out = [6, 12, 18].every(f => { const x1 = x + dx * (nose + way * f), z1 = z + dz * (nose + way * f), on = keloRoadAt(x1, z1, 0); return on && !on.walkOnly && !inTownNoVehicles(x1, z1, d.half); });
+            if (near <= PLANT_ROADSIDE_MAX) spots.push({ r, body, cost: (out ? 0 : 30) + near + 0.2 * Math.hypot(body[2][0] - mid.x, body[2][1] - mid.z), at: { x, z, rotY: Math.atan2(-dz * way, dx * way) } });
           }
         }
       }

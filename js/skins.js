@@ -1166,9 +1166,9 @@ const KELO_SKINS = [
           if (R.rain) R.rain.material.color.setHex(Math.sin(t * 9) > 0 ? 0xff2a1a : 0x5a0a06);
         }
       },
-      // 5. Blacksmith
+      // 5. Furnace
       {
-        id: 'copper_foundry', name: 'Blacksmith', category: 'tech', priceCents: 599, currency: 'USD', rarity: 'legendary',
+        id: 'copper_foundry', name: 'Furnace', category: 'tech', priceCents: 599, currency: 'USD', rarity: 'legendary',
         blurb: 'A copper furnace on legs, with glowing coals, two smoking chimneys and a leather apron.',
         palette: { shell: { color: 0xc4703a, metalness: 0.95, roughness: 0.32, surface: 'hammered' }, cream: { color: 0xd9ad4c, metalness: 0.95, roughness: 0.28, surface: 'brass' }, cover: { color: 0x34302e, metalness: 0.6, roughness: 0.6, surface: 'castiron' }, joint: { color: 0x2a2624, roughness: 0.7 }, rubber: { color: 0x1c1815 }, amber: { color: 0xd9ad4c, metalness: 0.9, roughness: 0.3 }, glass: { color: 0x120804 }, eye: { color: 0xffc04a }, eyeGlow: { color: 0xff7a10, opacity: 0.6 }, led: { color: 0xff8a2a } },
         shape: _shape({ kind: 'lathe', profile: [[0, 0.0], [0.19, 0], [0.205, 0.02], [0.205, 0.26], [0.19, 0.32], [0.14, 0.38], [0.06, 0.41], [0, 0.415]], sx: 1.05, sz: 1.0 },
@@ -1354,9 +1354,9 @@ const KELO_SKINS = [
           if (R.bee) { const a = t * 1.5; R.bee.position.set(Math.cos(a) * (0.72 + 0.1 * Math.sin(t * 2.3)), 2.05 + 0.2 * Math.sin(t * 1.9), Math.sin(a) * 0.72); R.bee.rotation.set(0, -a, 0.2 * Math.sin(t * 5)); R.beeWings.forEach((w, i) => { w.rotation.z = (i ? 1 : -1) * 0.7 * Math.sin(t * 60); }); }
         }
       },
-      // 11. Gold Statue
+      // 11. Movie Camera
       {
-        id: 'sunset_studio', name: 'Gold Statue', category: 'la', priceCents: 699, currency: 'USD', rarity: 'legendary',
+        id: 'sunset_studio', name: 'Movie Camera', category: 'la', priceCents: 699, currency: 'USD', rarity: 'legendary',
         blurb: 'A gold robot with a film camera for a head, two turning reels and a red cape.',
         palette: { shell: { color: 0xf0b63a, metalness: 1, roughness: 0.17, clearcoat: 0.8, clearcoatRoughness: 0.05 }, cream: { color: 0xffe6a6, metalness: 0.9, roughness: 0.24, clearcoat: 0.6 }, cover: { color: 0x17181c, metalness: 0.5, roughness: 0.4 }, joint: { color: 0x24262b, metalness: 0.5, roughness: 0.4 }, rubber: { color: 0x141518 }, seam: { color: 0x8a5c10 }, amber: { color: 0xf0b63a, metalness: 1, roughness: 0.2 }, glass: { color: 0x0a0714, metalness: 0.3, roughness: 0.03 }, eye: { color: 0xbfe6ff }, eyeGlow: { color: 0x7a5cff, opacity: 0.6 }, led: { color: 0xff3020 } },
         shape: _shape({ kind: 'box', w: 0.3, h: 0.36, d: 0.5, r: 0.05 },
@@ -1482,9 +1482,9 @@ const KELO_SKINS = [
           (R.spools || []).forEach(w => { w.rotation.z = -t * 2; }); (R.rollers || []).forEach(w => { w.rotation.x = R.roll; });
         }
       },
-      // 15. Kuber Driver
+      // 15. Taxi
       {
-        id: 'kuber_vip', name: 'Kuber Driver', category: 'la', priceCents: 599, currency: 'USD', rarity: 'legendary',
+        id: 'kuber_vip', name: 'Taxi', category: 'la', priceCents: 599, currency: 'USD', rarity: 'legendary',
         blurb: 'A yellow taxi on two legs, with headlights, wipers and a lit Kuber sign.',
         palette: { shell: { color: 0xffc414, metalness: 0.15, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.05 }, cream: { color: 0x14161b, metalness: 0.4, roughness: 0.2, clearcoat: 1 }, cover: { color: 0x14161b, metalness: 0.4, roughness: 0.25 }, joint: { color: 0x202329, roughness: 0.6 }, rubber: { color: 0x121317 }, seam: { color: 0x7a5a08 }, amber: { color: 0xdfe5ec, metalness: 1, roughness: 0.15 }, glass: { color: 0x0a1420, roughness: 0.03 }, eye: { color: 0xc8f2ff }, eyeGlow: { color: 0x4fc8ff, opacity: 0.5 }, led: { color: 0xffb020 } },
         shape: _shape({ kind: 'box', w: 0.52, h: 0.34, d: 0.42, r: 0.1 }, { kind: 'box', w: 0.46, h: 0.5, d: 0.3, r: 0.08 },

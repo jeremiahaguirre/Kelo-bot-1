@@ -10,7 +10,8 @@
 - BUG-149: laHallLightFrame (js/lashops.js): LA's one room light stands for the hall's lamps after dark. No new light.
 - BUG-141: Fresnel heads on the stage's grid (laStageGridLamps), working light 55 -> 130, for a take 16 -> 45 and spots 52 -> 90. Lower third of the picture 90 -> 143 (work), 82 -> 124 (take) of 255.
 - BUG-140: real winter was green too (only the town's own mesh was recoloured). Snow in the ground shader (keloSnow, js/realism.js), eased by js/seasons.js seasonSnowStep. Ground alone in winter, High, least of
-  25 frames, before -> now: meadow 103 -> 98, forest 337 -> 331, quarry 181 -> 161, shore 172 -> 172, runway 101 -> 96 ms. Low not measured again after the last change.
+  25 frames, before -> now: meadow 103 -> 98, forest 337 -> 331, quarry 181 -> 161, shore 172 -> 172, runway 101 -> 96 ms. Low, two runs: forest 175 -> 183 and 171 -> 187 (medians 239 -> 236, 236 -> 217), the rest
+  up or down between runs. Software GL. High was measured before the last small change for Low.
 - js/look.js: the baked mountain shadow ended in a straight line (seen on the snow): faded out at its edge.
 - js/roomsight.js: 14 LA rooms (laShopShell), Storehouse, Museum. Draw calls: Storehouse 1028 -> 645, Museum 842 -> 505 (Low); LA shops 20 to 70 % fewer. Pixel check on High and Low, lens in the
   open front too: nothing missing; up to 42 pixels in all views of a room differ, each on a solid wall (stray specks through hairline seams that are drawn without it, BUG-129's kind).
@@ -29,6 +30,10 @@
 5. Night: pier stalls, backlot, stage 2, plaza, park and coaster have no light of their own.
 6. Shops by day and night: ceiling and walls close to white; the ice cream shop's back wall is bare from the door.
 7. Pavements dark grey, daylight dull: LA's are pale concrete in hard sun.
+
+## Gates
+ad98e8f: npm test 2955 pass, 0 fail, 0 skipped; syntax, duplicate names, both builds ok; smoke 151 models, 0 errors; a save made on main loads, 0 errors. After it only the ground shader's
+snow lines changed (js/realism.js): its tests, the bundle test, build and smoke again, not the whole suite.
 
 ## Commands: .claude/handoffs/fix-la-rooms-probes (each file's head says how)
 balls.cjs, roomprobe.cjs, laprobe.cjs, laview.cjs, walkla.cjs, sightrooms.cjs, ground-winter.cjs

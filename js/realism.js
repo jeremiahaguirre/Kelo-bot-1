@@ -1052,7 +1052,8 @@ vec3 keloTex2( sampler2D m, vec2 uv, float k ) {
 	if ( kSnowy ) {
 		kUnder = smoothstep( -3.0, 4.0, kWood );
 		float kUp = 1.0 - kSlope, kThin = max( kUnder * 0.62, wDirt * ( 1.0 - kUnder ) * 0.6 );
-		float kBits = kMacro + 0.3 * sin( vKeloW.x * 0.83 + 2.1 * sin( vKeloW.z * 0.57 ) ) * sin( vKeloW.z * 1.13 + 1.7 * sin( vKeloW.x * 0.71 ) );
+		float kBits = kMacro;
+		if ( kThin > 0.0 ) kBits += 0.3 * sin( vKeloW.x * 0.83 + 2.1 * sin( vKeloW.z * 0.57 ) ) * sin( vKeloW.z * 1.13 + 1.7 * sin( vKeloW.x * 0.71 ) );
 		float kOn = keloSnow * ( 0.18 + 0.82 * smoothstep( 0.68, 0.82, kUp ) ) * mix( 0.6, 1.0, smoothstep( 0.8, 0.97, kUp ) );
 		kOn *= 1.0 - kThin * smoothstep( 0.75, 1.15, kBits + kThin * 0.25 );
 		kOn *= 1.0 - smoothstep( 4.5, 7.8, vKeloW.z ); // (the shore)
@@ -1079,7 +1080,12 @@ vec3 keloTex2( sampler2D m, vec2 uv, float k ) {
 		if ( kLit > 0.0 ) kDetail += ( kSnowy ? keloTex( litterMap, kUv * 0.417 ) : keloTex2( litterMap, kUv * 0.417, 0.71 ) ) / litterMean * wDirt * kLit; // (between the snow patches one look is enough)
 	}
 	if ( wSand > 0.0 ) kDetail += keloTex( sandMap, kUv * 0.5 ) / sandMean * wSand;
-	if ( wSnow > 0.0 ) kDetail += keloTex( snowMap, kUv * 0.3125 ) / snowMean * wSnow;
+	#if KELO_DETAIL > 0
+	const float kPlain = 0.0;
+	#else
+	float kPlain = kUnder; // (Low: the patches between the forest's trees are plain snow, one look less)
+	#endif
+	if ( wSnow > 0.0 ) kDetail += ( kPlain < 1.0 ? mix( keloTex( snowMap, kUv * 0.3125 ) / snowMean, vec3( 1.0 ), kPlain ) : vec3( 1.0 ) ) * wSnow;
 	if ( wRock > 0.0 ) {
 		kFlat = smoothstep( 0.93, 0.985, kNn.y );
 		if ( kFlat > 0.0 ) kDetail += keloTex2( crushedMap, kUv * 0.39, 0.67 ) / crushedMean * wRock * kFlat; // lying flat: broken stone

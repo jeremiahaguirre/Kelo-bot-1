@@ -154,6 +154,13 @@ function keloMcTurnYaw(a, want, dt, canStep) {
       // the way to face can move while he turns: further the same way stretches the turn; back the
       // other way, he finishes this step-round and turns again from there
       const total = T.dir * keloMcWrap(want - T.yaw0);
+      if (T.dir * keloMcWrap(want - a.yaw) < -0.05) {
+        // (now behind him: this turn stops where he is and the next one steps round the other way from there; it went
+        // on to its end, up to ~1 rad away from where he was to face, and then all the way back, live after an
+        // indoor walk and face())
+        T.end = true; a.yawVel = 0;
+        return true;
+      }
       if (total > 0.05) {
         T.total = total;
         T.n = Math.max(T.n, Math.round(total / KELO_MC.segAngle));

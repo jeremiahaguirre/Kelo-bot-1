@@ -5,6 +5,7 @@ dist/
 # The published build (npm run build:site); made fresh from the repo files each time
 _site/
 tools/blender/buildings/__pycache__/
+tools/blender/workshop/__pycache__/
 .aistudio/
 .build-outputs/
 .gradle/

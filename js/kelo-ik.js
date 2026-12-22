@@ -44,7 +44,8 @@ const keloIK = {
 // (or null) per hand. Read every frame, so it follows a swinging door or a moving part.
 // opts.held: a thing in his hands (a tool he carries): kept while he walks, and his hands stay on it exactly as
 // it moves (not eased after it, which trailed a carried tool by its speed / 14 s)
-const keloReach = { fn: null, until: 0, held: false };
+// walk (set by its owner): kept while he walks too (a machine he pushes, js/chores.js), eased in his own frame
+const keloReach = { fn: null, until: 0, held: false, walk: false };
 function setKeloReach(fn, ms = 10 * 60000, opts = null) {
       keloReach.fn = fn;
       keloReach.until = Date.now() + ms;
@@ -480,7 +481,7 @@ function keloApplyReach(t, dt, ctx) {
       const K = keloIK;
       // (riding: hands on the steering wheel or rowboat oar grips while drive/row plays, js/kelo-clips.js)
       const rideTg = ctx.riding && typeof keloClipRideReach === 'function' ? keloClipRideReach() : null;
-      const worldTg = !ctx.riding && !ctx.resting && (!state.isWalking || keloReach.held) ? keloReachTargets() : null;
+      const worldTg = !ctx.riding && !ctx.resting && (!state.isWalking || keloReach.held || keloReach.walk) ? keloReachTargets() : null;
       // An action clip can lift his hands off the target for a while (checking a machine, waiting, mixing paint)
       // (not while he walks carrying a held tool: a clip still playing or fading out let the hands drift off it,
       // weight ~0.5 and the target trailing 67 cm live, walking with the lathe gouge)
@@ -519,7 +520,7 @@ function keloApplyReach(t, dt, ctx) {
       const gm = keloGroup.parent && keloGroup.parent !== scene ? _ikMg.multiplyMatrices(keloGroup.parent.matrixWorld, keloGroup.matrix) : keloGroup.matrix;
       // (a ride target is on the vehicle, which carries him: eased in his own frame, so only its moves on the vehicle
       // are smoothed; eased in the world it trailed behind by speed / posRate, 15-25 cm at a truck's speed)
-      const ride = mode === 'ride', gmi = ride ? _ikMgi.copy(gm).invert() : null;
+      const ride = mode === 'ride' || (mode === 'world' && keloReach.walk), gmi = ride ? _ikMgi.copy(gm).invert() : null;
       if (rawL && Number.isFinite(rawL.x)) {
         _ikReachL.copy(rawL); K.holdL = false;
         if (!K.hasReachL) { K.reachPosL.copy(_ikReachL); K.hasReachL = true; }

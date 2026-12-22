@@ -117,7 +117,8 @@ const LA_STOCK_SITS = new Set(['folded', 'wax', 'skate', 'helmet', 'cruiser', 'd
 const LA_DECOR_KINDS = new Set(['vase', 'lantern', 'planter', 'throw', 'rug', 'globe', 'magnet', 'mug', 'clapper', 'postcards']);
 const laGarmentGlbCache = new Map();
 let laGarmentLoader = null;
-function laGarmentGlb(kind) {
+function laGarmentGlb(kind) { const p = laFetchGarmentGlb(kind); return typeof laAfterBuild === 'function' ? laAfterBuild(p) : p; }
+function laFetchGarmentGlb(kind) {
       const file = LA_GARMENT_FILES[kind];
       if (laGarmentGlbCache.has(file)) return laGarmentGlbCache.get(file);
       const pr = new Promise(resolve => {
@@ -809,10 +810,10 @@ function laHollywoodPromenade(W) {
     }
 
 // Build all four on their lots, register them as shops and as places on the walking network
-LA_BUILDERS.push(function laHollywoodShops(W) {
+LA_BUILDERS.push(function* laHollywoodShops(W) {
       W.done = W.done || {};
       W.shops = W.shops || {};
-      [['sunsetThreads', laBuildSunsetThreads], ['brightByte', laBuildBrightByte], ['casaLuz', laBuildCasaLuz], ['starLane', laBuildStarLane]].forEach(([key, fn]) => {
+      for (const [key, fn] of [['sunsetThreads', laBuildSunsetThreads], ['brightByte', laBuildBrightByte], ['casaLuz', laBuildCasaLuz], ['starLane', laBuildStarLane]]) {
         const lot = laLot(key);
         try {
           const shop = fn(W, lot);
@@ -822,7 +823,8 @@ LA_BUILDERS.push(function laHollywoodShops(W) {
           laPlace(W, shop.id, shop.name, { x: door.x, z: door.z, y: LA_CURB });
           laShopActivity(shop.id, 1.2);
         } catch (e) { console.warn('LA shop', key, e); }
-      });
+        yield;
+      }
       try { laHollywoodPromenade(W); } catch (e) { console.warn('LA promenade', e); }
       if (!(typeof graphicsLevel === 'string' && graphicsLevel === 'fast')) {
         const bulbGeo = new THREE.SphereGeometry(0.11, 6, 5);

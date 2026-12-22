@@ -1,5 +1,5 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
-Branch fix/winter (Winter #2). SENT FOR THE TRIAL: 72c1ff55 (full gates 3074/3074, winter old save ok). Everything after it is BUG-210, NOT READY: do not take the head. origin/main 336396e is not merged.
+Branch fix/winter (Winter #2). SENT FOR THE TRIAL: 72c1ff55 (full gates 3074/3074, winter old save ok). Everything after it is BUG-210, NOT READY: do not take the head. Main now holds 73baec50 (trial/fiftieth, 25c5644d): merge origin/main before the next full gates. Ways on foot #1 does BUG-211 and will write one line about deep snow and snowshoes.
 
 Done
 - 72c1ff55: hallFloorAt guard. 66f24b3c failed 2 tests (kelo-feet-surface) without it.

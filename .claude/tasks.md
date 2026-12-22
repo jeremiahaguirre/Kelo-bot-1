@@ -113,6 +113,10 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-89 [read by Bug fixes life #1] Reading at the NetNode and 10 similar walks count even when he never got there (knowhow.js:169, paintstudio.js:211, seasons.js:116, trips.js:874, refpaint.js:684, photobrowse.js:132, projects.js:355, goaltemplates.js:178, assembly.js:577, netnode.js:320, upgrades.js:1070). Owner: Bug fixes life #1, fix/audit-life2.
 - [ ] BUG-90 [read by Bug fixes life #1] Same for project work and setting a build down (projects.js:485/531), tool repair (materials.js:459) and takeout (takeout.js:32). Owner: Bug fixes life #1.
 
+- [ ] BUG-91 [seen by Materials #2] His thigh goes through the forklift seat when he sits in it. Owner: Driving #20.
+- [ ] BUG-92 [seen by Materials #2 on fix/materials2] Things get wet under porches and under farm buildings he puts up himself. Owner: Materials #2, fix/materials3.
+- [ ] BUG-93 [seen by Materials #2] Plates beside a weld and plasma-cut steel do not glow, crane hooks do not swing. Owner: Materials #2, after the Workshop branches are on main.
+
 **On branches, not on main (fix before their merge)**
 - [ ] BUG-40 [read] fix/fuel-real-2: the fuel depot's levels are lost on reload, fuelDepot is not in the initial state (fueldepot.js:33). Sent to Driving #19.
 - [x] BUG-41 [read] fix/std-vehicles3: quarrymachines.js:81/90 set state.botAction, which nothing on main reads, so the working pose probably never shows. Sent to Driving #19.

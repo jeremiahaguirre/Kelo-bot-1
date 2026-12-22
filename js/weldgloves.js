@@ -29,7 +29,7 @@ const NITRILE_GLOVE = Object.assign({}, WELD_GLOVE, {
  
   half: [[-0.165, 0.044, 0.0029], [-0.094, 0.044, 0.0029], [-0.083, 0.051, 0.0029], [-0.06, 0.053, 0.0029], [-0.03, 0.051, 0.0029], [0, 0.049, 0.0029], [0.03, 0.053, 0.0029], [0.066, 0.06, 0.0029]],
   round: [[-0.165, 0.046, 0.024], [-0.094, 0.048, 0.026], [-0.083, 0.05, 0.0275], [-0.06, 0.05, 0.029], [-0.03, 0.05, 0.0295], [0, 0.05, 0.036], [0.02, 0.05, 0.05], [0.066, 0.05, 0.05]],
-  grab: 0.052, peelAt: 0.058, over: 0.24, openFrom: 0.02, openOver: 0.03, wrinkle: 0.35, fing: { w: 0.97, h: 5.6, tw: 1, th: 5.8 }, fore: 0.0022, thumbIn: 0.012
+  grab: 0.052, peelAt: 0.058, over: 0.24, openFrom: 0.02, openOver: 0.03, wrinkle: 0.35, fing: { w: 0.97, h: 5.6, tw: 1, th: 5.8 }, fore: 0.0042, thumbIn: 0.012
 });
 const nitrileGloves = { left: null, right: null, asked: false, nitrile: true };
 const wgMore = [];   // his other pairs (js/workgloves.js), each { left, right, busy }: bent and shown as these two are

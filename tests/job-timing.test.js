@@ -179,7 +179,7 @@ test('each registered workshop plan dispatches a timed main operation, including
     // (timers fire at once on a clock that moves with them: a plan that waits a while for a model goes on)
     let clock=0;performance.now=()=>clock;setTimeout=(f,ms)=>{clock+=Number(ms)||16;Promise.resolve().then(f);return 1;};
     wnBuilt.hall=model; indoorTrip.pos={x:0,y:0,z:0};   // (runGarageHallVisit builds the hall before any stop)
-    keloGroup=model; workshopModel=()=>model; showToast=()=>{}; glassToolsGlb=()=>null; glassParkTools=()=>{}; glassParkPose=()=>model;
+    keloGroup=model; workshopModel=()=>model; showToast=()=>{}; renderAllUI=()=>{}; glassToolsGlb=()=>null; glassParkTools=()=>{}; glassParkPose=()=>model;
     elStockPiece=()=>model; elWalkTo=async()=>{}; wshHands=()=>()=>{}; wshHolding=()=>false;   // (the laser: its sheet and his hands)
     glassRig=()=>({hands(){},update(){},on:()=>true,drop(){},hold:()=>({}),find:()=>null,items:[],body:{u:model},v:model}); glassPieceMesh=()=>model; glassPieceShow=glassPieceOn=()=>{};
     liftTo=northJibClampCasting=hallHoistGo=hallHoistBoom=async()=>true;

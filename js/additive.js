@@ -1642,22 +1642,43 @@ registerWorkshopMachine({
   products: ['A DED-built stainless turbine blade', 'A DED-built stainless flange'], makes: [/turbine|flange|blade/],
   plan(job) {
     const key = this.key, name = madeName('DED-built', 'stainless', job.make, wsPick(this.products));
+    // the part: a stainless flange blank, 125 mm across and 90 mm tall as deposited (about 8.5 kg: by hand), its bottom
+    // on the turntable's plate
+    const blank = model => {
+      const part = amMark(new THREE.Group(), name), p = model.userData.plate;
+      mmCyl(part, 0.1, 0.144, 'steel', 0, 0.072, 0);
+      part.position.set(p.x, p.y, p.z);
+      model.add(part);
+      return part;
+    };
+    const offTable = async (ctx, part) => {
+      const u = ctx.model.userData;
+      // the deposited part off the turntable into his hands, carried to the Haas: he steps into the cell
+      // through its light curtain (the robot parked) to the positioner's front, as it is too far to reach
+      // from outside (118 cm live from the cell's side)
+      await gloveFor(ctx, 'heat', null, 'The part is still hot from the arc: the long gloves on.');
+      const G = amGroup(ctx);
+      if (ctx.walk && G) {
+        const at = wshWorld(ctx.model, u.plate.x, 0, u.plate.z + 0.48), f = wshWorld(ctx.model, u.plate.x, 0, u.plate.z);
+        await ctx.walk(at.x - G.position.x, at.z - G.position.z);
+        if (ctx.face) ctx.face(f.x - G.position.x, f.z - G.position.z);
+      }
+      ctx.say('Lifting the part off the turntable');
+      await wshTake(part);
+      if (part.parent) part.parent.remove(part);
+      await amCoolDown(ctx);
+    };
     return {
       title: `Building ${wsWhat(name)} with the DED robot`, product: name, speech: 'Helmet down. That arc is bright.',
       stops: [
         {
           key, act: async ctx => {
             const u = ctx.model.userData;
-            useWorkshopSupply('gloves', 1, 'DED');
             useWorkshopSupply('dedWire', 1, 'DED build');
             useWorkshopSupply('shieldGas', 1, 'DED shielding gas');
-            // the part: a stainless flange blank, 125 mm across and 90 mm tall as deposited (about 8.5 kg: by hand),
-            // its bottom on the turntable's plate
-            const part = amMark(new THREE.Group(), name);
-            mmCyl(part, 0.1, 0.144, 'steel', 0, 0.072, 0);
-            part.position.set(u.plate.x, u.plate.y, u.plate.z);
+            const old = amFindPart(ctx.model); if (old && old.parent) old.parent.remove(old);
+            const part = blank(ctx.model);
             part.scale.y = 0.01;
-            ctx.model.add(part);
             mmSetTower(u.tower, 'run');
             await machineStep(ctx, `Depositing ${wsWhat(name)} bead by bead`, 9000, (k, t) => {
               const a = t * 2.4;
@@ -1671,23 +1692,11 @@ registerWorkshopMachine({
               u.tip.visible = Math.random() > 0.1;
               wsGlowSet(u.tip, 0.7 + Math.random() * 0.3);
             });
+            if (wshLeaving()) return true;   // (it goes on by itself: he comes back for the part, collect below)
             wsGlowSet(u.tip, 0);
             mmSetTower(u.tower, 'idle');
             part.rotation.y = 0;
-            // the deposited part off the turntable into his hands, carried to the Haas: he steps into the cell
-            // through its light curtain (the robot parked) to the positioner's front, as it is too far to reach
-            // from outside (118 cm live from the cell's side)
-            await gloveFor(ctx, 'heat', null, 'The part is still hot from the arc: the long gloves on.');
-            const G = amGroup(ctx);
-            if (ctx.walk && G) {
-              const at = wshWorld(ctx.model, u.plate.x, 0, u.plate.z + 0.48), f = wshWorld(ctx.model, u.plate.x, 0, u.plate.z);
-              await ctx.walk(at.x - G.position.x, at.z - G.position.z);
-              if (ctx.face) ctx.face(f.x - G.position.x, f.z - G.position.z);
-            }
-            ctx.say('Lifting the part off the turntable');
-            await wshTake(part);
-            if (part.parent) part.parent.remove(part);
-            await amCoolDown(ctx);
+            await offTable(ctx, part);
             return true;
           }
         },
@@ -1705,6 +1714,7 @@ registerWorkshopMachine({
               part.position.set(0, 0.12, 0);
               u.vise.add(part);
               ctx.say('Clamping the part in the vise');
+              await wshStepIn(ctx, 'haasvs1');
               await wshPut(part);
               if (prev) prev.visible = false;
               u.vise.userData.stock = part;
@@ -1722,7 +1732,7 @@ registerWorkshopMachine({
             // and out of the vise into his hands, to the printer bench
             if (part) {
               await gloveFor(ctx, 'cut', 'haasvs1', 'Fresh off the end mill, every edge is sharp: cut gloves on.');
-              ctx.say('Taking the machined part out of the vise'); await wshTake(part); if (part.parent) part.parent.remove(part);
+              ctx.say('Taking the machined part out of the vise'); await wshStepIn(ctx, 'haasvs1'); await wshTake(part); if (part.parent) part.parent.remove(part);
               if (workGloveWorn()) await gloveTray(ctx, { title: 'Breaking the sharp edges with a file', speech: 'A few strokes on every edge, then I can hold it bare-handed.', ms: 3500 });
             }
             return true;
@@ -1731,6 +1741,13 @@ registerWorkshopMachine({
         amBenchStop({ size: 0.14 })
       ],
       cleanup: wshLetGo,
+      collect: async ctx => {
+        const u = ctx.model.userData;
+        const part = amFindPart(ctx.model) || blank(ctx.model);   // (made again after a reload)
+        part.scale.y = 1; part.rotation.y = 0;
+        wsGlowSet(u.tip, 0); u.tip.visible = false; mmSetTower(u.tower, 'idle');
+        await offTable(ctx, part);
+      },
       finish: printerFinish(key, name, 'DED cell')
     };
   }

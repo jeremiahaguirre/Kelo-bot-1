@@ -32,8 +32,9 @@ const step = async () => {
   const say = sayNow(), t = +((vt - T0) / 1000).toFixed(1); if (say !== R.say) { R.say = say; R.says.push(t + ' ' + say); }
   const g = gl(); if (g !== lastG) { R.gloves.push(t + ' ' + g + ' | ' + say); lastG = g; }
   const k = keloGroup.position; if (lastPos && Math.hypot(k.x - lastPos.x, k.z - lastPos.z) > 0.25) R.jumps.push([t, say, 'he', r2(Math.hypot(k.x - lastPos.x, k.z - lastPos.z))].join(' ')); lastPos = k.clone();
-  if (T1.shot) { const nm = T1.shot; await close(nm + '-back'); await close(nm + '-palm', 'right', V(-0.45, -0.25, 0.5)); T1.shot = null; }
+  if (T1.shot) { const nm = T1.shot; weldRig.group.children.forEach(o => { if (window.SHEET && !/Glove/.test(o.name)) o.visible = false; }); await close(nm + '-back'); await close(nm + '-palm', 'right', V(-0.2, -0.45, 0.6)); if (window.SHEET) await close(nm + '-near', 'right', V(0.16, 0.2, 0.3)); T1.shot = null; }
   if (window.SHOTS && window.FILM && /gloves/i.test(say) && weldRig.active && n % window.FILM === 0) await close('film-' + String(n).padStart(5, '0'), 'right', V(0.25, 0.7, 1.5));
+  { const b = V(0, 0, 0); for (const sd of ['left', 'right']) { const q = P(sd).sub(k), key = 'pv' + sd, d = last[key] ? cm(q.distanceTo(last[key])) : 0; last[key] = q; if (d > 11 && !state.isWalking) (R.fast = R.fast || []).push([t, sd, d, gl().includes('oo') ? 'gloved' : 'bare', keloHand.up ? 'up' + keloHand.up.t.toFixed(2) : keloHand.down ? 'down' + keloHand.down.t.toFixed(2) : '-', keloClip.cur && keloClip.cur.name, 'w' + r2(keloIK['reachW' + sd[0].toUpperCase()]), say.slice(0, 30)].join(' ')); } }
   const H = keloHand;
   for (const [nm, o] of [['take', H.up], ['put', H.down]]) if (o) {
     const rec = nm === 'take' ? lastUp : lastDown;
@@ -50,15 +51,26 @@ const step = async () => {
 };
 const until = async (test, maxS) => { const e = vt + maxS * 1000; while (!test() && vt < e) await step(); return test(); };
 const calm = async () => { for (let q = 0; q < 10; q++) { if (await until(() => keloIsFree() && !indoorTrip.active && !state.isWalking && !state.isBusy && !state.isPracticing && wsHandsFree(), 40)) return true; state.isBusy = state.isPracticing = false; if (carriedObject) setCarriedObject(null); } return false; };
+if (KEY === 'garage' && !AT) { maintPartsMissing = () => []; const nm = window.CAR || 'A blue pickup truck'; state.belongings.push({ name: nm, category: 'vehicle' }); if (typeof invalidateOwnedCache === 'function') invalidateOwnedCache(); const v = registerVehicle(nm); if (v) { v.fuel = 100; JOB.vehicle = v; R.car = v.name + ' ' + v.kind; } else R.car = 'none'; }
 state.isBusy = false; state.isPracticing = false; R.calm = await calm();
 { const p = WORKSHOP_SITE; if (state.riding) R.riding = 1; else state.botPos = { x: p.x, z: p.z + 14 }; if (!state.riding) state.targetPos = { ...state.botPos }; for (let i = 0; i < 20; i++) await step(); R.says.length = 0; lastPos = null; R.jumps.length = 0; }
 if (!AT) { const d = WORKSHOP_MACHINES[KEY]; R.missing = missingSupplies(d, JOB); }
 const c0 = Object.fromEntries(Object.keys(WORKSHOP_SUPPLIES).map(k => [k, typeof workshopSupplyLeft === 'function' ? workshopSupplyLeft(k) : 0]));
-const close = async (nm, side = 'right', off = null) => { const keep = new Set([keloGroup, weldGloves.left && weldGloves.left.group, ...[nitrileGloves, workGloves.heat, workGloves.cut].flatMap(q => q.left ? [q.left.group, q.right.group] : [])]), hid = []; scene.children.forEach(o => { if (!keep.has(o) && !o.isLight && o.visible) { o.visible = false; hid.push(o); } }); const c = P(side), y = keloGroup.rotation.y, o = (off || V(0.35, 0.45, 0.55)).clone().applyAxisAngle(V(0, 1, 0), y); await shootW(nm, c.clone().add(o), c, 40, 480, 400); hid.forEach(q => { q.visible = true; }); };
+const close = async (nm, side = 'right', off = null) => { const keep = new Set([keloGroup, weldRig.group, ...[nitrileGloves, workGloves.heat, workGloves.cut].flatMap(q => q.left ? [q.left.group, q.right.group] : [])]), hid = []; scene.children.forEach(o => { if (!keep.has(o) && !o.isLight && o.visible) { o.visible = false; hid.push(o); } }); const c = P(side), y = keloGroup.rotation.y, o = (off || V(0.35, 0.45, 0.55)).clone().applyAxisAngle(V(0, 1, 0), y); const bg = scene.background, fg = scene.fog; scene.background = new THREE.Color(0xd9dee3); scene.fog = null; await shootW(nm, c.clone().add(o), c, window.FOV || 40, 480, 400); scene.background = bg; scene.fog = fg; hid.forEach(q => { q.visible = true; }); };
 const standAct = async ctx => { const kind = d0.gloves; let t = vt; T1.on = await (kind === 'nitrile' ? nitrileOn(ctx) : workGloveOn(ctx, kind)); T1.onS = (vt - t) / 1000; T1.worn = gl();
   if (window.SHOTS) { Object.assign(weldRig, { active: true, face: keloGroup.rotation.y }); weldRig.pose = null; weldArmsAsDrawn(); for (const grip of [0, 0.5, 1]) { weldRig.pose = { kind: 'glove', worn: 'right', hold: 'left', arm: 'on', target: v => keloGroup.localToWorld(v.set(-0.3, 1.3, 0.5)), gripWorn: grip, gripHold: grip }; await ctx.wait(1500); T1.shot = 'grip-' + grip; while (T1.shot) await ctx.wait(30); } weldRig.pose = null; await ctx.wait(300); weldRig.active = false; }
   t = vt; T1.off = await (kind === 'nitrile' ? nitrileOff(ctx) : workGloveOff(ctx)); T1.offS = (vt - t) / 1000; return true; };
-const RUN = () => AT ? goIntoWorkshop({ title: 'glove test', stops: [{ key: KEY, floor: d0.floor, act: standAct }] }) : runMachineJob(KEY, JOB, 'Live');
+const sheetAct = async ctx => {   // SHEET=1: every kind on his hands (set on, not pulled on), open, round a 25 mm bar and close up
+  const kinds = { nitrile: nitrileGloves, welding: weldGloves, heat: workGloves.heat, cut: workGloves.cut };
+  await workGloveLoad(workGloves.heat); await workGloveLoad(workGloves.cut); await nitrileLoad(); weldGlovesLoad(); for (let i = 0; i < 200 && !weldGloves.left; i++) await ctx.wait(100);
+  Object.assign(weldRig, { active: true, face: keloGroup.rotation.y }); weldArmsAsDrawn(); const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.5, 20), new THREE.MeshStandardMaterial({ color: 0xa8adb3, metalness: 0.7, roughness: 0.35 })); window.BAR = bar;
+  for (const [kind, set] of Object.entries(kinds)) { if (!set.left) { T1[kind] = 'not loaded'; continue; }
+    nitrileSettle(); state.weldSetup.glovesAt = kind === 'welding' ? 'hands' : null; weldGlovesSettle(kind === 'welding' ? 'hands' : null); Object.values(workGloves).forEach(workGloveSettle);
+    if (kind === 'nitrile') ['left', 'right'].forEach(k => Object.assign(set[k], { at: 'on', sl: 0, d: 0, key: '' })); else if (set.kind) { set.st = {}; weldGlovesSettle('hands', set); }
+    for (const [nm, grip] of [['open', 0], ['bar', 0.87], ['fist', 1]]) { weldRig.pose = { kind: 'glove', worn: 'right', hold: 'left', arm: 'on', target: v => keloGroup.localToWorld(v.set(-0.3, 1.3, 0.5)), gripWorn: grip, gripHold: grip }; await ctx.wait(1200);
+      const h = keloRightHand; if (nm === 'bar') { h.add(bar); bar.position.set(-0.044, -0.082, 0); bar.rotation.set(Math.PI / 2, 0, 0); } T1.shot = kind + '-' + nm; while (T1.shot) await ctx.wait(30); if (bar.parent) bar.parent.remove(bar); } }
+  weldRig.pose = null; nitrileSettle(); Object.values(workGloves).forEach(workGloveSettle); state.weldSetup.glovesAt = null; weldGlovesSettle(null); await ctx.wait(300); weldRig.active = false; T1.on = true; return true; };
+const RUN = () => AT ? goIntoWorkshop({ title: 'glove test', stops: [{ key: KEY, floor: d0.floor, act: window.SHEET ? sheetAct : standAct }] }) : runMachineJob(KEY, JOB, 'Live');
 let done = null, fails = 0; log('start', (rNow() - T0) / 1000 | 0);
 for (let q = 0; q < 5; q++) { done = null; const g0 = vt; RUN().then(r => { done = r; }, e => { done = 'threw ' + e.message + e.stack.slice(0, 300); }); await until(() => done !== null, 500); if (AT ? T1.on !== undefined : done !== false || vt - g0 > 60000) break; await calm(); }
 R.first = done; R.bubble = state.speechBubble; log('first visit', done, (vt - T0) / 1000 | 0, 's game', (rNow() - T0) / 1000 | 0, 's real');
@@ -70,6 +82,6 @@ for (let v = 0; v < 6 && (workshopState().cycles || []).length; v++) {
 R.made = (workshopState().made || []).slice(-1).map(m => m.name || m); R.left = (workshopState().cycles || []).length; R.gameS = (vt - T0) / 1000 | 0; R.realS = (rNow() - T0) / 1000 | 0; R.frames = n; delete R.say; if (AT) R.T1 = T1;
 R.hand.forEach(h => { delete h.o; delete h.w; delete h.shot; }); R.hand = R.hand.map(h => [h.t, h.nm, h.item, 'palm-target L' + h.l, 'R' + h.r, 'to box ' + h.box, 'out ' + h.out, 'up ' + h.up, '|', h.say].join(' '));
 R.targets = Object.entries(R.targets).filter(([, e]) => e.end > 20 || e.max > 45).map(([k, e]) => k + ' max ' + e.max + ' end ' + e.end + ' mean ' + (e.sum / e.n).toFixed(0)); R.carry = Object.entries(R.carry).filter(([, e]) => e.far > 12).map(([k, e]) => k + ' near ' + e.near + ' far ' + e.far);
-if (!window.FULL) { R.says = R.says.length > 40 ? R.says.slice(0, 60) : R.says; } R.jumps = R.jumps.filter(j => !/scooter|Heading to/.test(j)).slice(0, 10); R.gloveJumps = R.gloveJumps.slice(0, 10); delete R.bare;
+if (!window.FULL) { R.says = R.says.length > 40 ? R.says.slice(0, 60) : R.says; } R.fast = (R.fast || []).slice(0, 40); R.jumps = R.jumps.filter(j => !/scooter|Heading to/.test(j)).slice(0, 10); R.gloveJumps = R.gloveJumps.slice(0, 10); delete R.bare;
 R.supplies = Object.keys(c0).map(k => [k, c0[k], typeof workshopSupplyLeft === 'function' ? workshopSupplyLeft(k) : 0]).filter(a => a[1] !== a[2]).map(a => a.join(' ')).join(', ');
 return R;

@@ -384,7 +384,7 @@ if (typeof WORKSHOP_MACHINES !== 'undefined' && WORKSHOP_MACHINES.edm && !WORKSH
       return {
         title: `Wire EDM cutting ${wsWhat(name)}`, product: name, speech: 'Plate clamped in the tank, wire threaded, and the water rises.',
         stops: [
-          { key, act: async ctx => { useWorkshopSupply('gloves', 1, 'EDM'); await nitrileFor(ctx, key, 'The tank is wet and full of fine metal dust: gloves on.'); await machineStep(ctx, 'Clamping the plate and threading the wire', 2200, null, 'Brass wire threaded top to bottom, the start hole drilled.'); useWorkshopSupply(stock, 1, 'EDM'); return true; } },
+          { key, act: async ctx => { useWorkshopSupply('gloves', 1, 'EDM'); await nitrileFor(ctx, key, 'The tank is wet and full of fine metal dust: gloves on.'); await wshStepIn(ctx, key); await machineStep(ctx, 'Clamping the plate and threading the wire', 2200, null, 'Brass wire threaded top to bottom, the start hole drilled.'); useWorkshopSupply(stock, 1, 'EDM'); return true; } },
           postStop('edm', `Cutting ${wsWhat(name)} out of the plate`, 7000, POST_ANIMS.edm, { part: name, size: 0.14, consume: { edmWire: 1 }, speech: `Thousands of sparks a second, each one taking a speck of ${metal}.` })
         ],
         collect: ctx => edmCollect(ctx, name),

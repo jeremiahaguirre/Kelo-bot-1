@@ -26,9 +26,9 @@ function gloveStationModel() {
   { key: 'gloves1', floor: 1, at: { x: 0.36, z: 3.98, ry: Math.PI }, learnAs: 'sla' },
   { key: 'gloves2', floor: 2, at: { x: 3.3, z: -4.3, ry: 0 }, learnAs: 'pcbline' },
   { key: 'glovesN', floor: 2, building: 'north', at: { x: 11.6, z: 6.1, ry: -Math.PI / 2 }, learnAs: 'sls', noPD: true },
-  { key: 'glovesN2', floor: 2, building: 'north', at: { x: 10.2, z: -6.75, ry: -Math.PI / 2 }, learnAs: 'polyjet', noPD: true },
-  { key: 'glovesN3', floor: 2, building: 'north', at: { x: -0.88, z: 11.25, ry: Math.PI / 2 }, learnAs: 'edm', noPD: true },
-  { key: 'glovesG', floor: 1, building: 'hall', at: { x: 7.95, z: 1.4, ry: Math.PI / 2 }, learnAs: 'garage' }
+  { key: 'glovesN2', floor: 2, building: 'north', side: 'east', at: { x: 10.2, z: -6.5, ry: -Math.PI / 2 }, learnAs: 'polyjet', noPD: true },
+  { key: 'glovesN3', floor: 2, building: 'north', side: 'west', at: { x: -0.88, z: 10.9, ry: Math.PI / 2 }, learnAs: 'edm', noPD: true },
+  { key: 'glovesG', floor: 1, building: 'hall', at: { x: 15.35, z: 2.2, ry: -Math.PI / 2 }, learnAs: 'garage' }
 ].forEach(d => registerWorkshopMachine({ gloves: 'nitrile', name: 'Glove box and bin', short: 'glove box', kind: 'post', size: { w: GLOVE_STATION.w, h: GLOVE_STATION.h, d: GLOVE_STATION.d }, color: 0x2257b8, model: gloveStationModel,
   stand: { x: d.at.x + Math.sin(d.at.ry) * GLOVE_STATION.stand, z: d.at.z + Math.cos(d.at.ry) * GLOVE_STATION.stand }, ...d }));
 

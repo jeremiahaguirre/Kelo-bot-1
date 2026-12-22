@@ -161,6 +161,18 @@ function printerFinish(key, name, fromLabel) {
 function printFailChance(key) {
       return Math.max(0.03, 0.22 - machineLevel(key) * 0.03);
     }
+// Does this print fail? He leaves it running, so a failure goes on its cycle's record (js/machines.js) with what
+// he will find, and he finds it when he comes back for it.
+function printFails(key, title, speech) {
+      const fail = Math.random() < printFailChance(key);
+      if (fail && wsCycleRun) wsCycleRun.fail = { title, speech };
+      return fail;
+    }
+function printLeft() { return Boolean(wsCycleRun && wsCycleRun.leave); }
+const PRINT_FAILS = {
+  fdm: ['The print came off the bed!', 'It lifted at the corner and knocked loose. Glue stick and a cleaner bed next time.'],
+  resin: ['The print stuck to the tank film', 'It peeled off the platform and stayed in the vat. I\'ll filter the resin and check the platform level.']
+};
 
 // --- The printers ------------------------------------------------------------------------------------
 // Positions are local to the Workshop (x across, z toward the front doors), floor 1.
@@ -208,7 +220,7 @@ deskPrinterDef('fdm', 'Prusa FDM printer', 'FDM printer', fdmPrinterModel, 0, {
           u.bed.add(part);
           part.scale.y *= 0.01;
           const full = part.scale.x;
-          fail = Math.random() < printFailChance(key);
+          fail = printFails(key, ...PRINT_FAILS.fdm);
           await machineStep(ctx, `Printing ${wsWhat(name)}`, 7000, (k, t) => {
             const kk = fail ? Math.min(k, 0.45) : k;
             u.head.position.x = Math.sin(t * 7) * u.travel.x;
@@ -218,9 +230,8 @@ deskPrinterDef('fdm', 'Prusa FDM printer', 'FDM printer', fdmPrinterModel, 0, {
             part.scale.y = Math.max(0.01, kk) * full;
             if (fail && k > 0.45) part.rotation.z = (k - 0.45) * 1.2;
           });
-          if (fail) {
-            ctx.say('The print came off the bed!', 'It lifted at the corner and knocked loose. Glue stick and a cleaner bed next time.');
-            if (typeof printerState === 'function') printerState().lessons.adhesion = true;
+          if (fail && !printLeft()) {
+            ctx.say(...PRINT_FAILS.fdm);
             await ctx.wait(1800);
             u.bed.remove(part);
             return false;
@@ -231,7 +242,7 @@ deskPrinterDef('fdm', 'Prusa FDM printer', 'FDM printer', fdmPrinterModel, 0, {
         }
       }],
       finish: printerFinish(key, name, 'FDM printer'),
-      failed: () => { machineSkill(key, 3); state.speechBubble = 'The FDM print failed. I learned something about bed adhesion.'; }
+      failed: () => { machineSkill(key, 3); if (typeof printerState === 'function') printerState().lessons.adhesion = true; state.speechBubble = 'The FDM print failed. I learned something about bed adhesion.'; }
     };
   }
 });
@@ -256,7 +267,7 @@ function resinPlan(def, job, prefix, products, label) {
               u.platform.add(part);
               const full = part.scale.x;
               part.scale.y = 0.01;
-              ok = Math.random() >= printFailChance(key);
+              ok = !printFails(key, ...PRINT_FAILS.resin);
               await machineStep(ctx, `Printing ${wsWhat(name)} layer by layer`, 8000, (k, t) => {
                 const layers = 26, f = k * layers, lk = f - Math.floor(f);
                 const reach = ok ? k : Math.min(k, 0.5);
@@ -266,8 +277,8 @@ function resinPlan(def, job, prefix, products, label) {
                 if (!ok && k > 0.5) part.visible = false; // it stayed stuck to the film in the vat
               });
               wsGlowSet(u.uv, 0);
-              if (!ok) {
-                ctx.say('The print stuck to the tank film', 'It peeled off the platform and stayed in the vat. I\'ll filter the resin and check the platform level.');
+              if (!ok && !printLeft()) {
+                ctx.say(...PRINT_FAILS.resin);
                 await ctx.wait(1500);
                 u.platform.remove(part);
                 return false;

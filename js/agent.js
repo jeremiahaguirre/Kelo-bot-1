@@ -388,6 +388,7 @@ const state = {
   "rainLikes": 0,
   "rainShelters": 0,
   "plantCare": { "can": 0, "waterings": 0, "feedings": 0, "refills": 0, "firstWiltAt": null },
+  "chores": { "tools": {}, "lawn": {}, "last": {}, "counts": {}, "battery": "charger" },   // js/chores.js
   "knowsIceRule": false,
   "knowsIceSafe": false,
   "iceTestedWinter": null,
@@ -2787,7 +2788,8 @@ function applyDecision(decision, originLabel) {
         if (laOn) {
           const act = String(decision.goToLA.activity || '').toLowerCase();
           if (act === 'acting' && typeof window !== 'undefined') window._laWantActivity = 'studio:act';
-          else if (act === 'office' && typeof window !== 'undefined') window._laWantActivity = 'office:shift';
+          else if (act === 'office' && typeof window !== 'undefined') window._laWantActivity = 'city:officeTower';
+          else if (act === 'beach' && typeof window !== 'undefined') window._laWantActivity = 'coast:beach';
           doWhenFree(() => {
             if (typeof laTripStart === 'function') return laTripStart(title);
             if (typeof ensureLaLoaded === 'function') return ensureLaLoaded().then(() => (typeof laTripStart === 'function' ? laTripStart(title) : false));
@@ -3042,6 +3044,7 @@ async function receiveItem(name, category, from, note = '', extra = {}) {
       if (typeof registerVehicle === 'function' && vehicleTypeFor(item)) registerVehicle(item);
       if (typeof receiveFuel === 'function') receiveFuel(item);
       if (typeof receivePrinterThing === 'function') receivePrinterThing(item);
+      if (typeof receiveChoreTool === 'function') receiveChoreTool(item);
       // How much is in it, and (for something he doesn't recognise) what it's for, looked up once
       if (typeof noteSupplyArrived === 'function') noteSupplyArrived(item);
       if (typeof lookUpItemUse === 'function') lookUpItemUse(item).catch(() => null);
@@ -3186,6 +3189,8 @@ function runAutonomousLifeTick() {
       if (disc('netnode') && typeof wishForCode === 'function' && canTryKey('codewish') && Math.random() < codeWishChance()) { tryKey('codewish', () => wishForCode()); return; }
       // Things his human switched on for him: studying wildlife, his pet, fishing, the campfire...
       if (typeof wishFeatureActivity === 'function' && wishFeatureActivity()) return;
+      // The lawn is long: now and then he sees to it himself (js/chores.js)
+      if (typeof choreOnMyOwn === 'function' && canTryKey('chore') && Math.random() < choreChance()) { tryKey('chore', () => choreOnMyOwn()); return; }
       // Coding an upgrade for his world at NetNode, or a routine he coded (js/upgrades.js)
       if (disc('netnode') && typeof upgradeLifeTick === 'function' && upgradeLifeTick()) return;
       // Now and then he reshapes a bit of the valley

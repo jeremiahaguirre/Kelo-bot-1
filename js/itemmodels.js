@@ -11,12 +11,13 @@
 function imKit() {
       const mats = new Map();
       const mat = (color, extra = {}) => {
-        const key = color + '|' + JSON.stringify(extra);
+        const surface = imSurfaceOf(extra, color), key = color + '|' + JSON.stringify(extra) + '|' + surface;
         if (!mats.has(key)) {
           const m = new THREE.MeshStandardMaterial({ color, roughness: 0.55, ...extra });
           // A part modelled with its own finish keeps it (the name's words don't turn a bag of glass beads
           // into glass); wooden parts still get their grain
           if (Object.keys(extra).length && extra !== IM.wood) m.userData.keepLook = true;
+          if (surface !== undefined) m.userData.surface = surface; // what it is made of (js/surfaces.js)
           // Polished metal needs something to reflect (js/materials.js; null when the HDR sky lights the scene)
           if (m.metalness >= 0.5 && typeof materialReflections === 'function') { m.envMap = materialReflections(); m.envMapIntensity = 1; }
           mats.set(key, m);
@@ -45,6 +46,9 @@ function imKit() {
           geo.translate(0, 0, -depth / 2);
           return put(geo, color, extra);
         },
+        // Cloth, leather, paper: an outline (x, y points) lying flat, y0 = 0, rounded and softly rumpled (js/softness.js)
+        sheet: (pts, thick, color, extra = {}, opts) => put(softSheetGeometry(pts, thick, opts), color, extra),
+        of: (geo, color, extra = {}) => put(geo, color, extra),
         rod: (a, b, r, color, extra = {}) => {
           const from = new THREE.Vector3(...a), to = new THREE.Vector3(...b), dir = to.clone().sub(from);
           const o = put(new THREE.CylinderGeometry(r, r, dir.length(), 10), color, extra);
@@ -99,6 +103,15 @@ const IM = {
   glass: { transparent: true, opacity: 0.35, roughness: 0.05, metalness: 0.1 }, screen: { roughness: 0.15, metalness: 0.2, emissive: 0x0b1220, emissiveIntensity: 0.6 },
   cloth: { roughness: 0.95 }, wood: { roughness: 0.7 }, ceramic: { roughness: 0.25 }, paper: { roughness: 0.9 }
 };
+
+// What each of those finishes is made of (a js/surfaces.js key; null: smooth or see-through, it stays as it is)
+const IM_SURFACES = new Map([[IM.steel, 'steel'], [IM.chrome, null], [IM.alu, 'aluminium'], [IM.iron, 'castiron'], [IM.plastic, 'plastic'], [IM.rubber, 'rubber'], [IM.glass, null], [IM.screen, null],
+  [IM.cloth, 'cloth'], [IM.ceramic, null], [IM.paper, 'cardboard']]);
+function imSurfaceOf(extra, color) {
+      if (extra === IM.wood) { const c = _imCol.set(color), l = c.r * 0.3 + c.g * 0.59 + c.b * 0.11; return l < 0.36 ? 'darkwood' : l < 0.62 ? 'oak' : 'pine'; }
+      return IM_SURFACES.get(extra);
+    }
+const _imCol = new THREE.Color();
 
 // --- Kitchen -----------------------------------------------------------------------------------
 function imPanModel(lower) {
@@ -1384,30 +1397,22 @@ function imClothingModel(lower) {
         });
         return K.done(...parts);
       }
-      if (/gloves|mittens|mitts/.test(lower) && !/weld|nitrile|heat|kevlar|work gloves|rubber gloves/.test(lower)) {
-        const col = tone ?? 0x7f1d1d, parts = [];
-        [-1, 1].forEach(s => {
-          parts.push(K.slab([[-0.045, 0], [0.045, 0], [0.05, 0.13], [0.03, 0.18], [-0.03, 0.18], [-0.05, 0.12]], 0.025, col, IM.cloth));
-          parts.push(K.slab([[0.04, 0.06], [0.08, 0.1], [0.07, 0.12], [0.04, 0.1]], 0.022, col, IM.cloth));
-          parts.slice(-2).forEach(p => { p.rotation.x = -Math.PI / 2; p.position.set(s * 0.06 - (s < 0 ? 0.0 : 0), 0.0125 + (s > 0 ? 0.025 : 0), 0.09); if (s < 0) p.scale.x = -1; });
-        });
-        return K.done(...parts);
-      }
+      if (/gloves|mittens|mitts/.test(lower) && !/weld|nitrile|heat|kevlar|work gloves|rubber gloves/.test(lower)) return imGlovePair(K, tone ?? 0x7f1d1d, IM.cloth, /mitten|mitts/.test(lower), 0.022);
       if (/socks/.test(lower)) {
         const col = tone ?? 0x6b7280;
-        return K.done(...[-1, 1].map(s => { const p = K.slab([[-0.035, 0], [0.035, 0], [0.035, 0.18], [0.1, 0.22], [0.1, 0.27], [-0.035, 0.27]], 0.012, col, IM.cloth); p.rotation.x = -Math.PI / 2; p.position.set(s * 0.06, 0.006 + (s > 0 ? 0.012 : 0), 0.13); return p; }));
+        return K.done(...[-1, 1].map(s => { const p = K.sheet([[-0.035, 0], [0.035, 0], [0.037, 0.1], [0.04, 0.17], [0.055, 0.2], [0.092, 0.215], [0.1, 0.235], [0.095, 0.26], [0.07, 0.27], [-0.005, 0.27], [-0.03, 0.25], [-0.036, 0.2]], 0.012, col, IM.cloth, { round: 0.014, seed: s + 3 }); p.position.set(s * 0.06, s > 0 ? 0.012 : 0, 0.13); return p; }));
       }
       if (/pants|jeans|trousers|shorts/.test(lower)) {
-        const col = tone ?? 0x1e3a8a, L = /shorts/.test(lower) ? 0.25 : 0.4;
-        const legs = K.slab([[-0.18, 0], [0.18, 0], [0.16, -L], [0.02, -L], [0, -0.1], [-0.02, -L], [-0.16, -L]], 0.04, col, IM.cloth);
-        legs.rotation.x = -Math.PI / 2; legs.position.set(0, 0.02, -L / 2);
+        const col = tone ?? (/jeans|denim/.test(lower) ? 0x34507c : 0x1e3a8a), L = /shorts/.test(lower) ? 0.25 : 0.4;
+        const legs = K.sheet([[-0.18, 0], [0.18, 0], [0.16, -L], [0.02, -L], [0, -0.1], [-0.02, -L], [-0.16, -L]], 0.04, col, IM.cloth);
+        legs.position.set(0, 0, -L / 2);
         const band = K.box(0.36, 0.041, 0.035, col, 0, 0.02, -L / 2 - 0.015, IM.cloth);
         return K.done(legs, band);
       }
       // A shirt, sweater, hoodie, jacket or coat, laid out flat: its outline, collar, cuffs and hem
       const coat = /jacket|coat|parka|raincoat/.test(lower), knit = /sweater|jumper|wool|knit|cardigan/.test(lower);
       const long = !/t-?shirt|tee\b|vest|short.?sleeve/.test(lower), vest = /\bvest\b/.test(lower);
-      const col = tone ?? (coat ? 0x1f2937 : knit ? 0x9f1239 : /hoodie|fleece|sweatshirt/.test(lower) ? 0x6b7280 : 0x2563eb);
+      const col = tone ?? (/denim|jean/.test(lower) ? 0x3d5a86 : coat ? 0x1f2937 : knit ? 0x9f1239 : /hoodie|fleece|sweatshirt/.test(lower) ? 0x6b7280 : 0x2563eb);
       const W = coat ? 0.29 : 0.26, L = coat ? 0.72 : 0.66, S = vest ? 0 : long ? 0.58 : 0.2, T = coat ? 0.04 : knit ? 0.025 : 0.012;
       const outline = [[-W, 0], [W, 0], [W, L - 0.2]];
       if (S) outline.push([W + S * 0.92, L - 0.2 - S * 0.55], [W + S, L - 0.2 - S * 0.4], [W + 0.03, L - 0.04]);
@@ -1415,8 +1420,8 @@ function imClothingModel(lower) {
       if (S) outline.push([-W - 0.03, L - 0.04], [-W - S, L - 0.2 - S * 0.4], [-W - S * 0.92, L - 0.2 - S * 0.55]);
       outline.push([-W, L - 0.2]);
       const fin = { roughness: coat ? 0.6 : 1 };
-      const body = K.slab(outline, T, col, fin);
-      body.rotation.x = -Math.PI / 2; body.position.set(0, T / 2, L / 2);
+      const body = K.sheet(outline, T, col, fin, { rumple: 0.18, round: Math.max(0.014, T * 0.8), edge: 0.026 });
+      body.position.set(0, 0, L / 2);
       const parts = [body];
       const top = T + 0.0015;
       const collar = K.torus(0.075, coat ? 0.016 : 0.01, col, 0, top, -L / 2 + 0.02, fin, Math.PI); collar.rotation.x = -Math.PI / 2; parts.push(collar);
@@ -1427,6 +1432,18 @@ function imClothingModel(lower) {
       if (knit) parts.push(...[-1, 1].map(sx => K.box(0.05, 0.004, 0.06, col, sx * (W + S * 0.94), top, -0.25 + S * 0.47, { roughness: 1 })));
       if (!coat && !knit && !/hoodie/.test(lower)) parts.push(K.box(0.05, 0.002, 0.055, 0xf8fafc, -0.12, top, -L / 2 + 0.18, IM.cloth)); // a chest pocket or print
       return K.done(...parts);
+    }
+
+// A pair of gloves laid side by side: four fingers and a thumb each (mittens: one round end), wrist towards +z
+function imGlovePair(K, col, extra, mitten, T, cuff) {
+      const hand = mitten ? [[-0.04, 0], [0.04, 0], [0.046, 0.05], [0.083, 0.09], [0.078, 0.113], [0.05, 0.1], [0.046, 0.15], [0.028, 0.18], [-0.028, 0.18], [-0.046, 0.15], [-0.048, 0.08]]
+        : [[-0.04, 0], [0.04, 0], [0.046, 0.045], [0.066, 0.062], [0.084, 0.095], [0.08, 0.11], [0.066, 0.108], [0.048, 0.09], [0.047, 0.15], [0.044, 0.172], [0.031, 0.174], [0.026, 0.152], [0.024, 0.115],
+          [0.022, 0.16], [0.018, 0.183], [0.005, 0.184], [0.001, 0.16], [0, 0.116], [-0.003, 0.156], [-0.008, 0.174], [-0.02, 0.173], [-0.024, 0.152], [-0.024, 0.112], [-0.028, 0.135], [-0.034, 0.149], [-0.045, 0.146], [-0.048, 0.128], [-0.047, 0.07]];
+      return K.done(...[-1, 1].flatMap(s => {
+        const g = K.sheet(s < 0 ? hand.map(([x, y]) => [-x, y]).reverse() : hand, T, col, extra, { round: 0.011, rumple: 0.12, edge: 0.007, seed: s + 4 }); g.position.set(s * 0.062, s > 0 ? T * 0.4 : 0, 0.09);
+        if (!cuff) return [g];
+        const c = K.sheet([[-0.046, -0.055], [0.046, -0.055], [0.041, 0.012], [-0.041, 0.012]], T, cuff, IM.cloth, { round: 0.01, rumple: 0.12, edge: 0.012 }); c.position.copy(g.position); return [g, c];
+      }));
     }
 
 function imTextileModel(lower) {
@@ -1813,14 +1830,7 @@ function imSafetyGearModel(lower) {
       if (/nitrile|latex|disposable/.test(lower)) return imCartonModel(0.24, 0.07, 0.12, 0x1d4ed8, 0xf8fafc, [K2 => K2.box(0.08, 0.002, 0.03, 0x1d4ed8, 0, 0.071, 0)]);
       // work gloves (leather, Kevlar heat gloves)
       const col = /kevlar|heat/.test(lower) ? 0xeab308 : 0xc69c6d;
-      const parts = [];
-      [-1, 1].forEach(s => {
-        const p = K.slab([[-0.05, 0], [0.05, 0], [0.055, 0.14], [0.035, 0.24], [-0.035, 0.24], [-0.055, 0.14]], 0.03, col, { roughness: 0.9 });
-        p.rotation.x = -Math.PI / 2; p.position.set(s * 0.065, 0.015 + (s > 0 ? 0.03 : 0), 0.13);
-        const cuff = K.box(0.12, 0.03, 0.12, col, s * 0.065, 0.015 + (s > 0 ? 0.03 : 0), -0.05, { roughness: 0.9 });
-        parts.push(p, cuff);
-      });
-      return K.done(...parts);
+      return imGlovePair(K, col, IM.cloth, false, 0.026, col);
     }
 
 function imCutterSetModel(lower) {
@@ -2053,8 +2063,9 @@ function imFuelContainerModel(lower) {
 function imBulkPileModel(lower) {
       const K = imKit();
       const t = Number((lower.match(/(\d+(?:\.\d+)?)\s*t\b/) || [])[1]) || 5;
-      const r = Math.cbrt(t / 1.6 / 0.733), h = r * 0.7;
-      const col = /dust|fine|sand/.test(lower) ? 0xb8ada0 : /topsoil|soil/.test(lower) ? 0x4a3527 : /asphalt/.test(lower) ? 0x27272a : 0x9a958c;
+      const m3 = Number((lower.match(/(\d+(?:\.\d+)?)\s*m³/) || [])[1]) || t / 1.6;
+      const r = Math.cbrt(m3 / 0.733), h = r * 0.7;
+      const col = /shaving|sawdust|wood ?chip/.test(lower) ? 0xd9b98a : /compost|mulch/.test(lower) ? 0x3b2a1e : /dust|fine|sand/.test(lower) ? 0xb8ada0 : /topsoil|soil/.test(lower) ? 0x4a3527 : /asphalt/.test(lower) ? 0x27272a : 0x9a958c;
       const geo = new THREE.ConeGeometry(r, h, 28, 6);
       const p = geo.attributes.position, rnd = seededRandom(Math.round(t * 100));
       for (let i = 0; i < p.count; i++) { if (p.getY(i) > h / 2 - 1e-3 || p.getY(i) < -h / 2 + 1e-3) continue; const k = 1 + (rnd() - 0.5) * 0.12; p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); }
@@ -2244,6 +2255,7 @@ function imCrateModel(lower) {
 // Checked in order, before the general rules in items3d.js. Kept away from vehicles' names (they
 // park outside with their own models) and from the specific makers' rules other files add first.
 const IM_RULES = [
+  [/\b(bulk|load)\b.*\d\s*m³|\d\s*m³ (load|bulk)/, l => imBulkPileModel(l)],
   // things he makes or gets delivered by the line
   [/^roadwork kit|^runway kit|parts crate|^crate of/, l => imCrateModel(l)],
   [/binder-jetted|-printed\b|-sintered|-machined|-milled|-routed|laser-cut (?!.*(sign|coaster|stencil|plaque))/, l => (typeof madePartModel === 'function' ? realSize(madePartModel(l)) : imCartonModel(0.1, 0.06, 0.08, 0xd6b38a, 0xf8fafc))],

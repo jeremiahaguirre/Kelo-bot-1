@@ -375,8 +375,9 @@ async function farmGateBoard(v, speed) {
       if (!(await farmGateWalk(boardingSpot(v)))) return false;
       const type = vehicleTypeFor(v.name);
       state.riding = v.id; state.ridingSpeed = speed || type.speed; state.ridingMode = type.mode;
-      state.botPos = { x: v.x, z: v.z }; state.targetPos = { ...state.botPos };
       state.botRotY = (v.rotY || 0) + Math.PI / 2;
+      if (typeof vehClimbIn === 'function') await vehClimbIn(v); else state.botPos = { x: v.x, z: v.z };   // (along the climb-in, js/vehicles.js)
+      state.targetPos = { ...state.botPos };
       if (typeof keloMotion !== 'undefined' && keloMotion) keloMotion.heading = state.botRotY;
       return true;
     }
@@ -391,7 +392,7 @@ async function farmGateCross(dir) {
       try {
         state.targetPos = { ...state.botPos };
         if (!farmGateOpen()) {
-          if (v) farmUnboard(v);
+          if (v) await farmUnboard(v);
           if (typeof farmSay === 'function') farmSay('Opening the gate', '🚪', v ? 'Out of the cab, lift the chain off the latch, swing it in and hook it back.' : 'Chain off the latch, swing it in.');
           ok = await farmGateWalk(farmGateLatch(near));
           if (ok) await farmGateSwing(true);
@@ -401,7 +402,7 @@ async function farmGateCross(dir) {
         if (ok) ok = await farmGateWalk(farmGateStop(far, Boolean(v), true));
         R.holders.delete('kelo');
         if (!R.holders.size && farmGateOpen()) {
-          if (v) farmUnboard(v);
+          if (v) await farmUnboard(v);
           if (typeof farmSay === 'function') farmSay('Shutting the gate', '🚪', 'Swing it to and chain it.');
           await farmGateWalk(farmGateLatch(ok ? far : near));
           await farmGateSwing(false);

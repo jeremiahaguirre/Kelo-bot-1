@@ -1076,7 +1076,7 @@ if (typeof GROUND_JOBS !== 'undefined') {
 }
 
 if (typeof ITEM_MODEL_RULES !== 'undefined') {
-  ITEM_MODEL_RULES.unshift([/fertili[sz]er|compost|bone ?meal|blood ?meal|plant food|manure|worm castings/, lower => {
+  ITEM_MODEL_RULES.unshift([/^(?!.*\d\s*m³).*(fertili[sz]er|compost|bone ?meal|blood ?meal|plant food|manure|worm castings)/, lower => {
     const g = group();
     const kind = /compost|manure|castings/.test(lower) ? 0x5b4630 : /bone/.test(lower) ? 0xe9e1c8 : 0x2f7d4a;
     const sack = mesh(new THREE.BoxGeometry(0.3, 0.42, 0.14), kind, { roughness: 0.9 });

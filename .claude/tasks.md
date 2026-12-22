@@ -237,7 +237,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [x] BUG-176 (on main 2026-12-22) [live, Item models #9, trial/thirtyninth; main not checked] With one tool in his hand and another lying where he worked, putting back takes both: the lying one appears in his hands at the belt, is booked as shelved, and its model stays outside (js/storehouse.js putAwayItems). Owner: Item models #9, fix/item-models8. Main has it too (read). FIXED on fix/item-models8 2a80158, seen live there; comes with fix/item-models9 (Item models #10). fix/item-models9 57987823 (3015 pass), in trial/fortysecond.
 
 - [ ] BUG-177 [test, Electronics #5, only on fix/factory-line] The new oven stands on floor 2's pallet place: pallets of machine parts no longer go up. Owner: Electronics floor #6, fix/factory-line2. FIXED on fix/factory-line2 d9d985f (a shelf 2.1 m up), unit test only; live by Electronics floor #7.
-- [ ] BUG-178 [seen, LA looks #9; before its work too] In LA a shop's room light comes on at once as he enters. Owner: Performance #6 (LA files). Now LA shop fronts #2 with BUG-218.
+- [ ] BUG-178 [seen, LA looks #9; before its work too] In LA a shop's room light comes on at once as he enters. Owner: Performance #6 (LA files). Built and seen live on fix/la-fronts2 (LA shop fronts #2); full gates still to run.
 
 - [x] BUG-179 [seen once, Forklift #1] driveVehicle (js/driving.js) catches up a stall in steps of 21 to 25 cm. Owner: Driving #25. CLOSED, not a bug: a slow frame moves on at most 1/6 s of game time (js/scene.js keloSimAdvance).
 - [ ] BUG-180 [read, Forklift #1] The parts pallet in parking bay 1 still appears when a forklift run starts. Owner: next Forklift machine, fix/forklift-real2. Also (read, Forklift #3): when the delivered crate still stands, the run does not use it; a second pallet with the same goods appears. Plan: one stack of empties beside the welding spares, shared with the welding (js/weldcrane.js), and the standing crate itself is used. Old saves where a paid crate had vanished: the goods are still counted and used, tried live with a made save. One shared stack with the welding on fix/forklift-real2 506c4cd (live, both users in turn; 3071 pass); left: the big hangar's own pallet. Forklift #4. The rest (big hangar) live on fix/forklift-real2, gates to come (Forklift #4).
@@ -296,7 +296,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-216 [seen, Forklift #3] The pallet of building goods appears out of nothing in front of the forks at the Storehouse (js/projects.js megaHaulLoads). Owner: Forklift #3. Live on fix/forklift-real2, gates to come.
 - [ ] BUG-217 [measured, Forklift #3] On a slope two corners of that pallet hang 5 and 7 cm in the air. Owner: Forklift #3, with heavyLie of fix/item-models9.
 
-- [ ] BUG-218 [seen, LA shop fronts #1] LA at night: Sunset Threads and most shop windows are dark, no light from inside. Owner: LA shop fronts #1, fix/la-fronts2.
+- [ ] BUG-218 [seen, LA shop fronts #1] LA at night: Sunset Threads and most shop windows are dark, no light from inside. Built and seen live on fix/la-fronts2 (LA shop fronts #2); full gates still to run: .claude/handoffs/fix-la-fronts2.md.
 
 - [x] BUG-219 (on main 2026-12-22) [seen once, Forklift #3, not looked into] Walking to the e-scooter he moved 53 to 68 cm in one frame, four times (frames of 51 to 74 ms). Owner: Ways on foot #1. His running pace on slow frames, not a jump; at most 44 cm a frame on fix/ways 5030c691.
 

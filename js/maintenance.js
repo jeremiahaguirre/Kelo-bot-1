@@ -435,21 +435,22 @@ if (typeof openRoadworkKit === 'function') {
       return true;
     };
 }
-// Where the parts go: the garage hall for what does not fit the Workshop's door 1, else the Workshop
+// Where the parts go: the garage hall (the Workshop only when there is no hall)
 function maintShopSpot(v) {
-      if (v && typeof garageHallWanted === 'function' && garageHallWanted(v) && typeof garageHallBays === 'function') { const b = garageHallBays()[0]; if (b && b.front) return { ...b.front, name: 'the garage hall' }; }
+      if (v && typeof garageHallBays === 'function') { const b = garageHallBays()[0]; if (b && b.front) return { ...b.front, name: 'the garage hall' }; }
       if (typeof workshopAssemblyBay === 'function') { const o = workshopAssemblyBay(1).outside; if (o) return { x: o.x, z: o.z, name: 'the Workshop' }; }
       return null;
     }
-// Where a tow machine stops with a broken-down vehicle: on the vehicle lane outside door 1 (or the
-// garage hall apron) with clearance for the tow machine's front end, never at the glass pedestrian door
+// Where a tow machine stops with a broken-down vehicle: on the vehicle lane outside the garage hall's bay (or
+// Workshop door 1) with clearance for the tow machine's front end, never at the glass pedestrian door
 function maintTowSpot(v, tow, service) {
       const tb = tow && typeof parkBody === 'function' && typeof vehicleMeshes !== 'undefined' && vehicleMeshes[tow.id]
         ? parkBody(tow, vehicleMeshes[tow.id]) : null;
       const lead = tb ? Math.max(3.5, tb.len / 2 + tb.cx + 1.5) : 5.0;
-      if (v && typeof garageHallWanted === 'function' && garageHallWanted(v) && typeof garageHallBays === 'function') {
-        // (the bay the hall's plan uses for this service, js/workshopnorth.js garageHallPlan)
-        const bays = garageHallBays(), b = bays.find(x => x.key === (service === 'oil' ? 'g2' : 'g3')) || bays[0];
+      if (v && typeof garageHallBays === 'function') {
+        // (the bay the job uses for this service: js/garagehall.js garageLiftFor, the pit for a big machine's oil)
+        const heavy = typeof garageLiftFor !== 'function' || garageLiftFor(v, service) === 'columns';
+        const bays = garageHallBays(), b = bays.find(x => x.key === (!heavy ? 'g4' : service === 'oil' ? 'g2' : 'g3')) || bays[0];
         if (b && b.front) return { x: b.front.x, z: b.front.z + Math.max(2.0, lead - 3.0), name: 'the garage hall' };
       }
       if (typeof WORKSHOP_SITE !== 'undefined' && typeof WS_DOORS !== 'undefined' && WS_DOORS.vehicle) {

@@ -1,27 +1,30 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
 
-Branches: fix/workshop-work (done, see its status line in GEMINI.md 5), then fix/garage-yard (made from it, NO garage code yet), then fix/woodshop-north. Workshop work #11 -> #12.
+Branch fix/garage-yard (Workshop work #12 -> #13). NOT ready for trial. origin/main 05ef838 merged in. Then fix/woodshop-north, then plane hold in js/assembly.js.
 
-Done (#11, fix/workshop-work)
-- ab03bed BUG-85/86: js/kelo-ik.js keloReachSides (points to the arm on their side), keloIkWeight, keloIkFollow; js/animations.js armSwL/R ease. tests/kelo-reach-sides.
-- ba18261 BUG-87 forklift sheet push held while walking; bay build end-or-front grip chosen by the way he faces. Live numbers in GEMINI.md 5.
-- 61d9d59 merge of main c980099; 7407eb7 new reach easing only for plain reaches (it lifted the rake 17 cm with js/longtools.js). npm test 2161/2169, 0 fail.
+Done (#12)
+- Picnic table full live run on main 4952950 (sawn, placed, driven out by the forklift): result true, both drives true, 0 page errors. Hands: up to 46.9 cm while putting it together at about 1 drawn frame a second (one-frame lag as he turns); repeated with nothing drawn (QUICK, about 60 fps): placing max 13.9, walking 9.2, measuring 11.5, sanding 11.6. No game change made. Jumps are not counted by that script.
+- js/garagehall.js (new, after maintenance.js): the garage's machines are building 'hall' (registered with gh() in js/garage.js), the vehicle job (runGarageHallVisit): in through bay door 4 (3 for big machines), lift2 (tires, brakes, engine), lift4 (oil, hydraulics, battery, body) or the column lifts, stops at the hall's machines, backed out, home. A big machine's oil change stays at the pit (garageHallVisit, maintenance.js's oil sequence); drive-through unchanged.
+- 11 Blender models, tools/blender/workshop/garage.py -> assets/models/workshop/garage-*.glb; maker, model and sizes in its head (figures read in web-search extracts, not opened PDFs; est. marked). All within 5%.
+- Unattended: the engine job's spray-cabinet parts washer (WS_STATION_CYCLES.partswasher, 20 game min): he lowers the lift, leaves, v.hallStay keeps the vehicle there (driveVehicle refuses it), he comes back in on foot for the rest.
+- Old saves: garageMigrateSave (vehicle inside the Workshop -> yard; running garage cycles -> hall machines; step numbers unchanged because each service keeps its stop order: keep it so).
+- Workshop lift is called freight elevator everywhere; wsDriveIn, wsDriveOut, wsFitsOne.garageLift and WORKSHOP_STATIONS.garage are gone. wsVehicleTour STAYS: js/forklift.js:618 takes pallets upstairs with it.
+- Bay 4 was a wash bay with nothing using it: its drain, washer and reel moved to bay 1 (flush, lane clear). migtig and plasma still stand on Workshop floor 2 (welding's).
+- Parts and towed vehicles go to the hall (js/maintenance.js maintShopSpot, maintTowSpot).
+- Hall floor: getIslandGroundHeight is raised by the 0.12 u slab inside the hall, with a drawn ramp in each doorway.
 
-Next: fix/garage-yard
-0. Merge origin/fix/workshop-work into it first (it was cut at 03aa798).
-1. The coordinator's answer on the car lift (WS_LIFT) must come first. Asked 2026-12-22, my advice: keep it as the freight elevator, take out only the garage and vehicle rides. Users that stay either way: wsChangeFloor (his ride when the stair is further), js/shopvisit.js (WASD visit), the drive-through lane (WS_LIFT.x), forklift and north plans (its gate as obstacle: forklift.js ~1257, 1415, 1659, 2042; workshopnorth.js ~2530), tests indoor-route, workshop-access, door4, workshop-door-pillars. Garage users: wsDriveIn, wsDriveOut, wsVehicleTour, wsFitsOne.carElevator/garageLift (js/workshopbuilding.js), garageHallWanted (js/workshopnorth.js).
-2. The floor-2 garage machines are NOT real size: twoPostLiftModel's columns are 3.4 u = 2.1 m (js/machinemodels.js ~1741); fourPostLiftModel's 2.8 u = 1.75 m. Take each machine's size from its maker's sheet and rebuild it with kelo-blender-model: lift2, lift4, tirechanger, balancer, brakelathe, hoist, press, partswasher, compressor, airtools (and check the hall's column lifts). Keep the moving parts named as in each mmFinish(...) userData: the jobs move them.
-3. The hall (GARAGE_HALL, js/workshopnorth.js:18) is 32 x 26 u = 20 x 16.25 m, 9.6 u high at the wall (6 m), doors 5.8 x 6.2 u. Bays g1 drive-through (keep clear), g2 pit, g3 column lift, g4 wash, each 7.4 u wide. Buildings and obstacles in buildGarageHall3D. Back wall is already taken by a bench, cabinets and shelves; west wall has a drawn compressor (replace it with the real one).
-4. Jobs: js/garage.js plan() runs stops on floor 2 with ctx.model (workshopModel(key), wsGroup, WS_F2 in liftTo). In the hall js/workshopnorth.js garageHallVisit has only text steps (wnStep) and no machines. Needed: the js/garage.js stops run in the hall for every vehicle, with hall coordinates in place of wsGroup and floor 2; then garageHallWanted returns true for all.
-5. Keep: job key 'garage' and the machine keys (skills, learned, wear and queued jobs in old saves), shopmaker's migtig job (floor 2 stop, js/shopmaker.js:381-394), maintenance.js wrappers of garageHallPlan and garageHallVisit. migtig and plasma are not garage items: they go to welding (floor 1 wing).
-6. Texts that name floor 2: js/shopvisit.js:33, js/machines.js:1658, garage.js diary and the AI context. Then the floor-2 space is free for electronics.
+Checked: tests/garage-hall 7/7 and the 11 test files around it pass on the merge; smoke 145 models, 0 page errors (before the maintenance.js change). Old save from main 4952950 loads, 0 page errors, but it had no vehicle in the Workshop and no garage job (those only in the test). Live, before the merge of main:
+- tires, pickup: a whole run gave result true, 0 jumps, 0 errors, but BEFORE the animation fix. After it: steps 1-5 seen, 0 jumps, truck on its lift; not run to the end.
+- engine, pickup: to the washer, result 'running', hands at work max 13.7 cm, 0 jumps, 0 errors. The coming back is NOT run.
+- test:affected on the pre-merge head: 1 failure (garage-let-go), fixed since; the full affected list was not run again.
 
-Then fix/woodshop-north: spots from fix/north-ceiling (.claude/handoffs/fix-north-ceiling.md there): AltMill on north floor 3 at north-local (-2.26, -9.385), P/D W1 (0.9, -9.385); the rest of floor 3 is free. Routers on 4: R1 laguna, R2 shopsaber, R3 avid60120, R4 avid4896. The whole woodshop from Workshop floor 3 goes there at real size; running wood jobs carry over.
-
-Open findings
-- Bay builds of the doghouse, kayak rack and treehouse not run live. forkliftSheetToBed not run live at a real router by us. BUG-86 not re-measured on the glass job.
-- tests/forklift-sheet-bed.test.js alone takes about 6 minutes, longer than the rest of the suite.
+Next
+1. The engine hoist works at its parking spot, not at the truck. Plan: park it at (8.0, 10.2) ry PI; move airtools to (8.1, -3.0); he pushes it (stands 1.82 u behind its middle) along x 8.1 to z 1.0, turns it round its middle, on to (11.33, 1.95) heading (.959, .282), so the hook is at about (12.0, 2.15) over the engine bay with the lift at 0.25; back out with the engine hanging, in again for the refit, then park. Mutate def.at while it moves (hallMachineCircles reads it).
+2. Hands over 20 cm, tires job: carrying 'Seating the beads' 44, 'Spinning on the balancer' 27, 'Breaking the bead' 22-24 (garageTake/garageSetDown at the tire changer and balancer; garageStepTo's route check probably refuses the step in, not traced). 'on their way or letting go' frames are counted apart.
+3. Not run live: oil, brakes, body, hydraulics, battery; the excavator on the column lifts; the return to the washer; reload in mid job; a tow to the hall. Look at screenshots: NO picture of the hall or its models has been looked at yet (SHOTS arg, without QUICK).
+4. Hall machines beyond garage: tyre size for big machines uses the car tire changer. Doors: his walk in through door 4 (v.hallStay case) not seen live.
+5. GEMINI.md/tasks status, full gates once (npm test, build:site, build:web, smoke, old save with a vehicle on floor 2), then "ready for trial <sha>".
 
 Commands
-- Quick picnic (about 4 min, 2 with PARTS=2): `npm run build:site && QUICK=1 PARTS=2 FAR_CM=20 node scripts/live-bench-build.cjs picnic`; full: without QUICK and PARTS, MAX_S=2000.
-- `node scripts/live-sheet-push.cjs` (1 min); old save: `node scripts/live-old-save.cjs <main _site> _site`.
+- `npm run build:site && QUICK=1 MAX_S=200 node scripts/live-garage-hall.cjs <service> "A pickup truck"` (QUICK: nothing drawn, 60 fps; one service about 2-4 min; at most two at once, started 15 s apart, or pages time out). SITE=<dir> takes a copy of _site.
+- `blender -b -P tools/blender/workshop/garage.py -- assets/models/workshop [key ...]` (needs `apt-get install -y python3-numpy` in a new container).

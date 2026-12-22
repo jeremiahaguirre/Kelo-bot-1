@@ -4,8 +4,9 @@
 # Sizes (metres; 1.6 units a metre). The drawn model is in its own units scaled by FORKLIFT_SCALE 1.5,
 # so a drawn unit is 1.5 / 1.6 = 0.9375 m here (K below), and every pivot is the drawn one times K.
 # Reference: Toyota 8FBH25 (2.5 t, 48 V electric) listing: overhead guard 2.105 m (82.9 in), length to
-# fork face 2.29 m (90.2 in). This model: guard roof 2.11 m, counterweight to fork face 2.23 m, forks
-# 1.03 m long, 1.30 m wide over the tyres, mast 2.25 m tall (lowered).
+# fork face 2.29 m (90.2 in). This model: guard roof 2.11 m, counterweight to fork face 2.05 m, forks
+# 1.05 m long and 40 mm thick (42 in class II: 1.07 m, 40 mm), their underside 5 cm off the floor lowered,
+# 1.30 m wide over the tyres, mast 2.30 m tall (lowered).
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from vkit import *
@@ -142,7 +143,8 @@ for name, x, r, z in (('wheel_FL', 0.55, 0.32, -0.47), ('wheel_FR', 0.55, 0.32, 
     solid(name, x, r, z)
 
 # --- The mast (tilts at its foot): channels, cross members, lift cylinder, chains
-mast = empty('mast', k(1.05, 0.35, 0))
+# (its foot 5 cm off the floor: at 0.35 up, the forks could go no lower than 33 cm, through the goods, BUG-169)
+mast = empty('mast', k(1.05, 0.05, 0))
 for s in (-1, 1):
     box('outer_rail%d' % s, (0.08 * K, 2.4 * K, 0.1 * K), k(0, 1.2, s * 0.38), iron, mast)
     bb('inner_rail%d' % s, (0.06 * K, 2.3 * K, 0.04 * K), k(0.02, 0.05, s * 0.31), iron, mast)
@@ -153,7 +155,7 @@ cyl('lift_barrel', 0.07 * K, 0.9 * K, k(-0.06, 0.45, 0), iron, 'y', mast, 14)
 cyl('lift_rod', 0.05 * K, 1.6 * K, k(-0.06, 1.3, 0), chrome, 'y', mast, 14)
 cyl('sheave', 0.07 * K, 0.1 * K, k(-0.04, 2.1, 0), steel, 'z', mast, 14)
 for s in (-1, 1):
-    cyl('tilt_ram%d' % s, 0.035 * K, 0.5 * K, k(-0.25, 0.55, s * 0.42), chrome, 'x', mast, 10, rot=(0, 0, 0.25))
+    cyl('tilt_ram%d' % s, 0.035 * K, 0.5 * K, k(-0.25, 0.85, s * 0.42), chrome, 'x', mast, 10, rot=(0, 0, 0.25))
 
 # --- The carriage rides up the mast: plate, backrest grille, the forks
 car = empty('carriage', (0, 0, 0), parent=mast)
@@ -161,10 +163,12 @@ bb('carriage_plate', (0.06 * K, 0.55 * K, 0.9 * K), k(0.07, 0.03, 0), anth, car)
 for i in range(6):
     bb('backrest_bar%d' % i, (0.03 * K, 0.5 * K, 0.03 * K), k(0.08, 0.58, -0.36 + i * 0.144), black, car)
 bb('backrest_top', (0.03 * K, 0.03 * K, 0.9 * K), k(0.08, 1.08, 0), black, car)
-for z in (-0.25, 0.25):
-    bb('fork_blade%.2f' % z, (1.1 * K, 0.05 * K, 0.12 * K), k(0.6, 0.005, z), iron, car)
-    bb('fork_shank%.2f' % z, (0.05 * K, 0.4 * K, 0.12 * K), k(0.1, 0.03, z), iron, car)
-    bb('fork_tip%.2f' % z, (0.05 * K, 0.02 * K, 0.13 * K), k(1.12, 0.02, z), stripe, car)
+# (each fork its own part: they slide along the carriage's bar for a wider or closer load, js/projects.js projectSetForks.
+# One forged piece, tapered over its last 0.36 m so it goes into a pallet's opening, FL_TINE in js/forklift.js)
+for nm, z in (('forkL', -0.25), ('forkR', 0.25)):
+    f = empty(nm, k(0, 0, z), parent=car)
+    profile(nm + '_l', [(x * K, y * K) for x, y in ((0.07, 0.005), (1.23, 0.005), (1.23, 0.018), (0.85, 0.048), (0.113, 0.048), (0.113, 0.43), (0.07, 0.43))], 0.12 * K, iron, f)
+    bb(nm + '_mark', (0.04 * K, 0.002, 0.10 * K), k(0.80, 0.0475, 0), stripe, f)
 
 empty('seat', (-0.3 * 1.5 / 1.6, (CUSH * 1.6 - 0.3) / 1.6, 0))
 bpy.context.view_layer.update()
@@ -185,4 +189,5 @@ bpy.data.objects.remove(space)
 join_parts()
 share_meshes()
 export(os.path.abspath(os.path.join(os.path.dirname(__file__), '../../../assets/models/vehicles/forklift.glb')))
-render('/tmp/claude-0/s/612207644843/scratchpad/renders/forklift.png', views=('front3q', 'rear3q'))
+if os.environ.get('RENDER'):
+    render(os.environ['RENDER'], views=('front3q', 'side'))

@@ -187,6 +187,7 @@ function* laBuildStreets(W) {
       g.add(stars);
       W.walkOfFame = { x0: hb.a.x, x1: hb.b.x, z0: hb.a.z, z1: hb.b.z };
       laPavingDetail(W, g, hs, vs, hb);
+      laPaveBlocks(W, g);
       // the beach promenade (a boardwalk along the top of the sand) and the street back from the beach
       const pr = laPromenadePlan();
       laBox(g, pr.x1 - pr.x0, 0.2, pr.z1 - pr.z0, M.deck, (pr.x0 + pr.x1) / 2, laGroundLocal(pr.x1, 0) + 0.1, (pr.z0 + pr.z1) / 2);
@@ -220,8 +221,11 @@ function laBuildStreetTrees(W) {
       const { hs, vs } = W.streets;
       // (palms ~12 m apart, every third spot a street light; none in front of a Hollywood shop's centre bay, so its
       // sign is in sight from across the boulevard)
+      // (nor before the studio's gate and the office tower's door: BUG-161)
+      const ot = laLot('officeTower'), sn = laLot('studioNorth');
+      const doors = [sn && { x: laSheet(965, 0).x, z: sn.z1 }, ot && { x: ot.cx, z: ot.z0 }].filter(Boolean);
       const sight = ['sunsetThreads', 'brightByte', 'casaLuz', 'starLane'].map(k => laLot(k)).filter(Boolean);
-      const clear = (x, z) => !W.streets.crossings.some(c => Math.abs(c.x - x) < H + SW + 2.5 && Math.abs(c.z - z) < H + SW + 2.5) && !sight.some(l => Math.abs(x - l.cx) < laM(9) && z > l.z1 && z < l.z1 + laM(40));
+      const clear = (x, z) => !W.streets.crossings.some(c => Math.abs(c.x - x) < H + SW + 2.5 && Math.abs(c.z - z) < H + SW + 2.5) && !sight.some(l => Math.abs(x - l.cx) < laM(9) && z > l.z1 && z < l.z1 + laM(40)) && !doors.some(d => Math.abs(x - d.x) < (d.ew ? laM(12) : laM(5)) && Math.abs(z - d.z) < (d.ew ? laM(3) : laM(12)));
       const step = laM(12);
       hs.forEach(s => [-1, 1].forEach(sd => { for (let x = s.a + 6; x < s.b - 3; x += step) { const z = s.z + sd * (H + 0.9); if (clear(x, z)) (Math.round(x / step) % 3 === 1 ? lamps : spots).push({ x, z, r: sd > 0 ? 0 : Math.PI }); } }));
       vs.forEach(s => [-1, 1].forEach(sd => { for (let z = s.a + 6; z < s.b - 3; z += step) { const x = s.x + sd * (H + 0.9); if (clear(x, z)) (Math.round(z / step) % 3 === 1 ? lamps : spots).push({ x, z, r: sd > 0 ? -Math.PI / 2 : Math.PI / 2 }); } }));
@@ -274,7 +278,8 @@ function laPalmCrownGeometry() {
       return g;
     }
 function laPalms(W, spots) {
-      const trunkGeo = new THREE.CylinderGeometry(laM(0.24), laM(0.36), 1, 10, 12).translate(0, 0.5, 0);
+      // (a Mexican fan palm's trunk: 0.3 m thick under the crown, about 0.5 m at the ground)
+      const trunkGeo = new THREE.CylinderGeometry(laM(0.15), laM(0.25), 1, 10, 12).translate(0, 0.5, 0);
       const p = trunkGeo.attributes.position;
       for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setX(i, p.getX(i) + y * y * laM(0.9)); }
       trunkGeo.computeVertexNormals();
@@ -329,6 +334,56 @@ function laPalms(W, spots) {
       }
     }
 
+// A lamp's light on the ground: a warm spot, bright in the middle
+let laPoolTex = null;
+function laPoolTexture() {
+      if (laPoolTex) return laPoolTex;
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = 64;
+      const ctx = cv.getContext('2d'), grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+      grad.addColorStop(0, 'rgba(255,212,138,1)');
+      grad.addColorStop(0.35, 'rgba(255,194,112,0.46)');
+      grad.addColorStop(0.75, 'rgba(255,178,94,0.1)');
+      grad.addColorStop(1, 'rgba(255,165,80,0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 64, 64);
+      laPoolTex = new THREE.CanvasTexture(cv);
+      return laPoolTex;
+    }
+// The other lamps' light on the ground (string lights, bollards, the park's and the lot's lamps, wall lamps): builders put
+// { x, y, z, size, k } in W.poolSpots (LA-local, k how bright), all drawn together after the last builder. No lights of
+// their own: LA's one free light (js/lashops.js laHallLightFrame) lights the walls and people round him.
+function laLampPools(W) {
+      const list = W.poolSpots || [];
+      if (!list.length) return null;
+      const mat = new THREE.MeshBasicMaterial({ map: laPoolTexture(), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+      W.nightMats = W.nightMats || []; W.nightMats.push({ mat, on: 0.3, day: 0, prop: 'opacity' });
+      const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mat, list.length), m4 = new THREE.Matrix4(), c = new THREE.Color();
+      list.forEach((p, i) => { m.setMatrixAt(i, m4.makeScale(p.size, 1, p.size).setPosition(p.x, (p.y || 0) + 0.03, p.z)); m.setColorAt(i, c.setScalar(p.k === undefined ? 1 : p.k)); });
+      m.castShadow = m.receiveShadow = false; m.userData.noShadow = true; m.name = 'la-lamp-pools';
+      W.group.add(m);
+      return m;
+    }
+
+// A square's lamp post: a 3.6 m steel post with a globe, its light on the ground (the globe's glass is the caller's night material)
+function laGlobeLamp(W, g, mat, x, z, y = 0.1) {
+      const h = laM(3.6), M = laMaterials();
+      laCyl(g, 0.16, 0.2, 0.5, M.steel, x, y + 0.25, z, 10); laCyl(g, 0.07, 0.1, h, M.steel, x, y + h / 2, z, 8);
+      const gl = new THREE.Mesh(new THREE.SphereGeometry(laM(0.2), 12, 10), mat); gl.position.set(x, y + h + laM(0.16), z); g.add(gl);
+      (W.poolSpots = W.poolSpots || []).push({ x, y, z, size: 15, k: 1 });
+    }
+
+// The bare ground of the blocks behind the pavements (round the arcade and its stalls, behind the beach shops and the bike
+// rental, before the station): paved, level with the pavement (BUG-161: it was dug soil)
+function laPaveBlocks(W, g) {
+      const M = laMaterials(), C = LA_CURB, pr = laPromenadePlan(), shops = laLot('beachShops'), sn = laLot('studioNorth'), ss = laLot('studioSouth');
+      const x0 = pr.x1 - 0.1, x1 = shops.x1 + 0.4, bx = laSheet(425, 0).x, bz0 = laSheet(0, 905).z - 2, bz1 = bz0 + 4 * 22.6 + 4;
+      [[x0, x1, sn.z0 - 0.4, sn.z1 + 0.4], [x0, x1, ss.z0 - 0.4, bz0], [x0, x1, bz1, ss.z1 + 0.4], [bx + 28, x1, bz0, bz1], [275.9, 279.1, ss.z0 - 0.4, ss.z1 + 0.4]].forEach(([a, b, c, d], i) => {
+        const h = i === 4 ? 0.11 : C;
+        laBox(g, b - a, h, d - c, M.paving, (a + b) / 2, h / 2, (c + d) / 2, { shadow: false });
+      });
+    }
+
 // Street lights: a slim pole with an arm and a lamp that glows after dark (W.nightMats)
 function laStreetLamps(W, spots) {
       if (!spots || !spots.length) return;
@@ -343,16 +398,7 @@ function laStreetLamps(W, spots) {
       W.nightMats = W.nightMats || [];
       W.nightMats.push({ mat: lampMat, on: 2.4 });
 
-      const cv = document.createElement('canvas');
-      cv.width = cv.height = 64;
-      const ctx = cv.getContext('2d'), grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
-      grad.addColorStop(0, 'rgba(255,212,138,1)');
-      grad.addColorStop(0.35, 'rgba(255,194,112,0.46)');
-      grad.addColorStop(0.75, 'rgba(255,178,94,0.1)');
-      grad.addColorStop(1, 'rgba(255,165,80,0)');
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, 64, 64);
-      const poolTex = new THREE.CanvasTexture(cv);
+      const poolTex = laPoolTexture();
 
       const poolGeo = new THREE.PlaneGeometry(5.6, 5.6).rotateX(-Math.PI / 2).translate(1.55, 0, 0);
       const poolMat = new THREE.MeshBasicMaterial({

@@ -928,6 +928,18 @@ function imSheetGoodsModel(lower) {
       return K.done(...parts);
     }
 
+// A 10 lb sledgehammer: a 36 in hickory handle, a steel head 170 mm long and 64 mm across, its edges bevelled (est.)
+function imSledgehammerModel() {
+      const K = imKit(), y = 0.88, parts = [
+        K.lathe([[0, 0], [0.017, 0.004], [0.019, 0.03], [0.0155, 0.12], [0.0155, 0.5], [0.0175, 0.78], [0.0165, 0.915], [0, 0.916]], 0xb98a4e, IM.wood, 18)];
+      for (const [r0, r1, l, at] of [[0.032, 0.032, 0.126, 0], [0.032, 0.026, 0.022, 0.074], [0.026, 0.032, 0.022, -0.074]]) {
+        const c = K.cyl(r0, r1, l, 0x4b5158, 0, 0, 0, IM.steel, 8);
+        c.rotation.z = Math.PI / 2; c.position.set(-at, y, 0);
+        parts.push(c);
+      }
+      return K.done(...parts);
+    }
+
 function imLumberModel(lower) {
       const K = imKit(), parts = [];
       const big = /4x4|post|beam|6x6/.test(lower);
@@ -2372,6 +2384,7 @@ const IM_RULES = [
   [/life ?jacket|life vest|\bpfd\b|buoyancy aid/, () => imLifeJacketModel()],
   [/^(?!.*weld).*(helmet|hard ?hat)/, l => imHelmetModel(l)],
   [/ice skates|roller skates|inline skates|figure skates|hockey skates|\bskates\b/, l => imSkatesModel(l)],
+  [/sledge ?hammer|\b\d+ ?(lb|kg) sledge\b|splitting maul/, () => imSledgehammerModel()],
   [/\bsled\b|sledge|toboggan|snow saucer/, l => imSledModel(l)],
   [/umbrella|parasol/, () => imUmbrellaModel()],
   [/snow shovel/, () => imSnowShovelModel()],

@@ -27,9 +27,9 @@ describe('the garage hall', () => {
   it('every machine is within 5% of its maker\'s size and stands on the floor', () => {
     const r = J(`garageHallMachineKeys().map(d => { const m = hallModels[d.key], b = new THREE.Box3(); m.updateMatrixWorld(true); m.traverse(o => { let hid = false; for (let q = o; q; q = q.parent) if (!q.visible) hid = true; if (o.isMesh && !hid) b.union(new THREE.Box3().setFromObject(o, true)); });
       return { key: d.key, s: d.size, y: b.min.y - (wnBuilt.hall.position.y + HALL_FLOOR_Y), glb: Boolean(m.userData.glb) }; })`);
-    assert.equal(r.length, 12);   // (the eleven machines and the glove box, js/nitrilegloves.js, measured by its own test)
+    assert.equal(r.length, 13);   // (the eleven machines and the two glove boxes, js/nitrilegloves.js, measured by its own test)
     for (const m of r) {
-      if (m.key === 'glovesG') continue;
+      if (/^glovesG/.test(m.key)) continue;
       assert.ok(m.glb, m.key + ' is the real model');
       assert.ok(Math.abs(m.y) < 0.02, `${m.key} base ${m.y} off the floor`);
       (SPEC[m.key] || []).forEach((v, i) => { if (v) { const got = [m.s.w, m.s.d, m.s.h][i] / 1.6; assert.ok(Math.abs(got - v) / v <= 0.05, `${m.key} ${'WDH'[i]} ${got} m, spec ${v}`); } });

@@ -163,6 +163,8 @@ function makeStudioCtx(opts = {}) {
     }
     function laPolSignNight(W, text, w, h, opts) { return laSignPlane(text, w, h, opts); }
     function laPolSconce() {}
+    function laPolNightMat() { return new THREE.MeshStandardMaterial(); }
+    function laGlobeLamp() {}
     function laPolRooftopUnits() {}
     function laPlace(W, id, name, door) { W.places = W.places || {}; W.places[id] = { id, name, door }; return W.places[id]; }
     function laSheet(px, py) { return { x: (px - 1000) * 0.416, z: (py - 746) * 0.416 }; }

@@ -65,7 +65,21 @@ const shore = async ({ step, free }) => {
   clearInterval(watch);
   await step('lowest ground he walked on ' + JSON.stringify(lows.sort((p, q) => p[2] - q[2])[0].map(v => +v.toFixed(2))), async () => true, 1000);
 };
+// The pickup with a stand-in as long as the airplane's trailer (hitch to axles 9.3, its end 13.76 behind the hitch) once round on
+// the turning ground: in from the east on Workshop Road, out the way it came. Prints how far it swept.
+const rigturn = async ({ step, wait, arg }) => {
+  const have = n => state.vehicles.find(q => q.name === n) || (state.belongings.push({ name: n, category: 'vehicle' }), registerVehicle(n));
+  const v = have('Pickup truck'), t = have('Lowboy trailer'); renderVehicles3D(); for (let i = 0; i < 80 && !(vehicleMeshes[v.id] && vehicleMeshes[t.id]); i++) await wait(100);
+  Object.assign(vehicleMeshes[t.id].userData, { tongue: 9.3, deckLen: 8.3, width: 4.1 }); v.fuel = 100;
+  const [x, z] = arg.at, hx = tripHitchX(v);
+  Object.assign(v, { x, z, rotY: Math.PI }); Object.assign(t, { x: x - hx + 9.3, z, rotY: Math.PI });
+  tripStateNow().hitch = { tow: v.id, trailer: t.id, home: { x, z, rotY: Math.PI } }; state.botPos = boardingSpot(v); state.targetPos = { ...state.botPos };
+  const box = [1e9, -1e9, 1e9, -1e9], on = [], watch = setInterval(() => { const me = drvRiding(); if (!me || !me.artic) return; const c = me.artic.corners({}, state.botPos, state.botRotY); for (const [a, b] of c) { box[0] = Math.min(box[0], a); box[1] = Math.max(box[1], a); box[2] = Math.min(box[2], b); box[3] = Math.max(box[3], b); } on.push([state.botPos.x, state.botPos.z, state.botRotY].map(q => +q.toFixed(1))); }, 100);
+  for (const [gx, gz, h] of arg.goals) await step('rig to ' + gx + ',' + gz, async () => { const ok = await rigTow(v, [{ x: gx, z: gz, h, run: 3 }], 'Round with the trailer'); return (ok ? 'there' : 'NOT REACHED') + ' at ' + state.botPos.x.toFixed(1) + ',' + state.botPos.z.toFixed(1) + ', heading ' + (((state.botRotY * 57.296) % 360 + 360) % 360).toFixed(0); }, 200000);
+  clearInterval(watch); await step('swept x ' + box.slice(0, 2).map(q => q.toFixed(1)) + ', z ' + box.slice(2).map(q => q.toFixed(1)) + '; way ' + JSON.stringify(on.filter((q, i) => i % 20 === 0)), async () => true, 1000);
+};
 module.exports = {
+  rigturn: { play: rigturn, arg: { at: [62, 5.2], goals: [[66, 5.2, Math.PI / 2]] } },
   shore: { play: shore, arg: {} }, shoredrive: { play: drives, arg: { trips: [['Pickup truck', [[49, 24], [38, 14], [60, 14], [49, 10], [72, -20]]]] } },
   la1: { play: la, arg: { half: 0 } }, la2: { play: la, arg: { half: 1 } },
   life: { play: life }, day: { play: day, arg: { freeWill: true }, game: 900 }, day2: { play: day, arg: { freeWill: true }, game: 900, seed: 11, extra: true },

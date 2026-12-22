@@ -2,7 +2,7 @@
 // picture to the end (software GL here: compare, do not read as a player's), draw calls and triangles.
 //   NODE_PATH=$(npm root -g) node scripts/perf-two-builds.cjs <siteA> <siteB> [level] [turns]
 const { serve, boot } = require('./perf-lib.cjs'), path = require('path');
-const V = { workshop: s => [[S.x - 2, 3, S.z + 3], [S.x + 2, 2.5, S.z - 6]], yard: () => [[62, 4, 14], [74, 0, 4]], north: () => [[50, 6, -98], [66, 0, -107]], valley: () => [[-60, 30, 60], [-150, 0, -100]], top: () => [[60, 160, 0], [60, 0, -70]] };
+const V = { shore: () => [[33, 4.5, -6], [46, 0, 30]], shoreside: () => [[27, 14, 34], [38, 0, 18]], workshop: s => [[S.x - 2, 3, S.z + 3], [S.x + 2, 2.5, S.z - 6]], yard: () => [[62, 4, 14], [74, 0, 4]], north: () => [[50, 6, -98], [66, 0, -107]], valley: () => [[-60, 30, 60], [-150, 0, -100]], top: () => [[60, 160, 0], [60, 0, -70]] };
 (async () => { const [, , A, B, level = 'balanced', turns = '8'] = process.argv, P = [];
   for (const d of [A, B]) { const srv = await serve(path.resolve(d)); P.push(await boot(srv, { level, width: 480, height: 270, seed: 7, settle: 1500, nodraw: true })); }
   for (const { page } of P) await page.evaluate(() => { decideNextAction = async () => {}; const wn = worldNow; worldNow = function () { return { ...wn.apply(this, arguments), hour: 13, season: 'Summer', dayOfYear: 200, isNight: false }; }; SEASON_SNOW.value = 0; animateDiorama = () => {}; window.S = WORKSHOP_SITE; if (typeof signsMountRest === 'function') for (let i = 0; i < 40; i++) signsMountRest();

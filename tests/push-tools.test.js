@@ -43,6 +43,14 @@ test('real sizes: wheelbarrow, plate compactor, walk-behind roller, all standing
   for (const [n, a] of [['barrow', B], ['compactor', c(['body', 'wheel'])], ['roller', R]]) assert.ok(Math.abs(a.min[1]) < 0.012, n + ' on the ground: ' + a.min[1]);
 });
 
+test('real sizes: wheelie bin (240 L) and hand truck (Harper 50T60)', () => {
+  const B = glb('push-bin.glb')(['body', 'wheel']), H = glb('push-handtruck.glb')(['body', 'wheel']);
+  within(B.max[1], 1.07, 0.05, 'bin height'); within(B.size[0], 0.58, 0.05, 'width'); within(B.size[2], 0.74, 0.05, 'depth');
+  within(H.max[1], 1.27, 0.05, 'hand truck height'); within(H.size[0], 0.508, 0.05, 'width');
+  within(glb('push-handtruck.glb')(['wheel']).size[1], 0.254, 0.05, '10 in wheels');
+  for (const b of [B, H]) assert.ok(Math.abs(b.min[1]) < 0.012, 'on the ground: ' + b.min[1]);
+});
+
 test('his hands\' places are on each model\'s own grips', () => {
   for (const [key, T] of Object.entries(json('PUSH_TOOLS'))) {
     const j = glb(T.file)(['body']);
@@ -78,7 +86,7 @@ test('striper and sprayer cart: real size, on the ground, wheeled like the other
   within(S.size[2], 1.684, 0.05, 'striper length'); within(S.size[0], 0.660, 0.05, 'width'); within(S.max[1], 1.03, 0.05, 'height');
   assert.ok(P.max[1] > 0.88 + 0.2 && P.size[0] > 0.585, 'a 205 L drum stands on the cart');
   for (const b of [S, P]) assert.ok(Math.abs(b.min[1]) < 0.012, 'on the ground: ' + b.min[1]);
-  const T = json('PUSH_TOOLS'), W = { barrow: 'push-barrow.glb', compactor: 'push-compactor.glb', roller: 'push-roller.glb', striper: 'push-striper.glb', sprayer: 'push-sprayer.glb' };
+  const T = json('PUSH_TOOLS'), W = { barrow: 'push-barrow.glb', compactor: 'push-compactor.glb', roller: 'push-roller.glb', striper: 'push-striper.glb', sprayer: 'push-sprayer.glb', bin: 'push-bin.glb', handtruck: 'push-handtruck.glb' };
   for (const k in W) { const b = glb(W[k])(['body', 'wheel', 'wheel_front', 'drum_rear', 'drum_front']); within(b.size[0], T[k].wide, 0.05, k + ' as wide as its route is planned for'); assert.ok(b.max[2] <= T[k].long + 0.01, k + ' no longer than planned: ' + b.max[2]); }
   assert.equal(run(`pushToolKey('A walk-behind line striper (airless)')`), 'striper');
   assert.equal(run(`pushToolKey('An asphalt distributor (emulsion sprayer cart)')`), 'sprayer');

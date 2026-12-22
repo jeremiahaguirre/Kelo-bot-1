@@ -187,7 +187,7 @@ function surfacePhoto(key, then) {
         const L = new THREE.TextureLoader(), files = [['map', 'diff']]; if (S.nor !== false) files.push(['normal', 'nor_gl']);
         if (S.roughMap) files.push(['rough', 'rough']);
         let left = files.length;
-        const one = ok => { if (!ok) P.failed = true; if (--left) return; if (P.failed) { P.waits = []; return; } P.ready = true; const w = P.waits; P.waits = []; w.forEach(f => f(P)); };
+        const one = ok => { if (!ok) P.failed = true; if (--left) return; if (P.failed) { P.waits = []; return; } const on = () => { P.ready = true; const w = P.waits; P.waits = []; w.forEach(f => f(P)); }; if (typeof shaderWarmBeforeSwap === 'function') shaderWarmBeforeSwap([P.map, P.normal, P.rough], on); else on(); };
         try { files.forEach(([slot, name]) => {
           const t = P[slot] = L.load(`assets/textures/cc0/${S.set}_${name}_${(name === 'nor_gl' && S.nor) || S.px || '1k'}.webp`, () => one(true), undefined, () => one(false));
           t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;

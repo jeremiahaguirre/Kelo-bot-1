@@ -158,7 +158,7 @@ function floorMaterial(key, opts = {}) {
         floorWear: V(F.wear || 0, F.stains || 0, F.air === undefined ? 1 : F.air, F.cracks || 0), floorMore: V(F.tint || 0, F.own ? 1 : 0, F.bevel || 0, F.relief || 0), floorCheck: V(ck.r, ck.g, ck.b, F.check !== undefined ? 1 : 0)
       };
       mat.defines = { ...mat.defines };
-      const photo = P => { if (!('KELO_FLOOR_RICH' in mat.defines)) return; U.floorMap.value = P.map; if (P.normal) U.floorNor.value = P.normal; const m = S.mean ? S.mean.map(surfaceLin) : null, k = SURFACE_MEAN * (S.gain || 1); U.floorMean.value.set(...(m || [k, k, k])); if (typeof shaderWarmPictures !== 'undefined') shaderWarmPictures.seen.delete(mat); /* (sent to the graphics card ahead, a little a frame: js/shaderwarm.js) */ };
+      const photo = P => { if (!('KELO_FLOOR_RICH' in mat.defines)) return; U.floorMap.value = P.map; if (P.normal) U.floorNor.value = P.normal; const m = S.mean ? S.mean.map(surfaceLin) : null, k = SURFACE_MEAN * (S.gain || 1); U.floorMean.value.set(...(m || [k, k, k])); /* (already on the graphics card: js/surfaces.js) */ };
       if (F.size) mat.defines.KELO_FLOOR_PIECES = ''; if (F.own && F.size) mat.defines.KELO_FLOOR_OWN = '';  if (F.still === false) mat.defines.KELO_FLOOR_LOCAL = '';
       // (no other look on top: wall finishes, grime and scuffs keep off what is marked here)
       Object.assign(mat.userData, { floor: key, finish: 'floor', lookWear: true, lookWeather: 'none (a floor)', keepLook: true, laTile: 3 });

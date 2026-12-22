@@ -94,8 +94,29 @@ function shaderWarmTexturesOf(m) {
       for (const k in props.uniforms) { const u = props.uniforms[k]; if (u && u.value) look(u.value); }
       if (all) P.seen.set(m, m.version);
     }
+// Pictures that take another's place on something in plain sight (a floor's photo when it has loaded, js/surfaces.js): the
+// next frame would send them all at once (22 in one, 357 ms). They are sent first, a few ms a frame, and put on after that.
+const shaderWarmSwaps = [];
+function shaderWarmBeforeSwap(list, then) {
+      if (window.KELO_SHADER_WARM_OFF || typeof renderer === 'undefined' || !renderer || typeof renderer.initTexture !== 'function') return then();
+      shaderWarmSwaps.push({ list: list.filter(t => t && t.isTexture), then });
+    }
+function shaderWarmSwap(t0, ms) {
+      while (shaderWarmSwaps.length) {
+        const { list, then } = shaderWarmSwaps[0];
+        while (list.length) {
+          if (performance.now() - t0 >= ms) return;
+          const t = list.shift();
+          try { if (renderer.properties.get(t).__version !== t.version) { renderer.initTexture(t); shaderWarmPictures.sent++; } } catch (e) { /* sent when it is first drawn, as before */ }
+        }
+        shaderWarmSwaps.shift();
+        then();
+      }
+    }
 function shaderWarmSend(ms) {
       const P = shaderWarmPictures, t0 = performance.now();
+      shaderWarmSwap(t0, ms);
+      if (performance.now() - t0 >= ms) return;
       while (P.queue.length) {
         const t = P.queue.shift();
         P.queued.delete(t);

@@ -510,6 +510,9 @@ function laShowLayers(inLA) {
       // the home map's pins and labels
       // the home map's pins, labels and minimap are not shown in LA
       ['poiLabelsContainer', 'exploreMinimapWrap', 'btnShowMinimap'].forEach(id => { const el = document.getElementById(id); if (el) el.style.visibility = inLA ? 'hidden' : ''; });
+      // LA's own sun, and its own glow round the lamps (js/realism.js, js/lalook.js)
+      if (typeof skyOver === 'function') skyOver(inLA);
+      if (typeof laLookGlow === 'function') laLookGlow(inLA);
     }
 function laKeloOnLayer() {
       if (typeof keloGroup !== 'undefined' && keloGroup) keloGroup.traverse(o => o.layers.enable(LA_LAYER));

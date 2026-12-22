@@ -128,7 +128,7 @@ function laMaterials() {
       const std = (color, rough = 0.85, metal = 0.02, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, ...extra });
       const seaNor = laWaterNormalTex();
       laMats = {
-        asphalt: std(0x36393f, 0.92), sidewalk: std(0xf2efe9, 0.88), curb: std(0xa9a49a, 0.85), concrete: std(0xbdb8ae, 0.88), concreteDark: std(0x88837b, 0.9), roof: std(0xb4b3ae, 0.92),
+        asphalt: std(0x36393f, 0.92), curb: std(0xa9a49a, 0.85), concrete: std(0xbdb8ae, 0.88), concreteDark: std(0x88837b, 0.9), roof: std(0xb4b3ae, 0.92),
         grass: std(0x638d3e, 0.95), sand: std(0xe4cf9b, 0.95),
         sea: new THREE.MeshPhysicalMaterial({ color: 0x1a6a91, roughness: 0.06, metalness: 0, ior: 1.333, reflectivity: 0.9, envMapIntensity: 1.4, normalMap: seaNor, normalScale: new THREE.Vector2(0.42, 0.42), transparent: true, opacity: 0.88 }),
         hill: std(0x8e9158, 0.96), hillDry: std(0xa89b66, 0.96), paint: std(0xf3f4f6, 0.55), yellow: std(0xf2c230, 0.55), ballast: std(0x77726a, 0.96), sleeper: std(0x5b5650, 0.9),
@@ -140,6 +140,8 @@ function laMaterials() {
       laPbrMaterials(laMats);
       // the streets and yards, the concrete by the beach, the stones under the tracks (js/floors.js; their own materials: the rain changes them)
       laMats.asphalt = laFloor('asphalt', { own: true, color: 0x6a6a67 }); laMats.promenade = laFloor('concrete', { own: true, size: null, color: 0xb4aea3 }); laMats.ballast = laFloor('ballast', { color: 0x86817a });
+      // the pavements: pale, sun-bleached concrete (their joints are laid by js/lacity.js laPavingDetail), and the slabs of the squares behind them
+      laMats.sidewalk = laFloor('concrete', { own: true, size: null, color: 0xc4beb2 }); laMats.paving = laFloor('paving', { color: 0xc2bcb0 });
       // the boardwalk's and the pier's deck: real boards (laDeckTexture), across the way people walk
       laMats.deck = laDeckMaterial(false); laMats.deckPier = laDeckMaterial(true);
       return laMats;
@@ -192,7 +194,7 @@ function laDeckMaterial(turned) {
 // material with userData.laTile). Loaded once, only when LA is first built; the plain colours stand in
 // until they arrive and on the low graphics level.
 const LA_PBR = {
-  sidewalk: ['gravel_embedded_concrete', 2.5], concrete: ['concrete_wall_003', 6], concreteDark: ['concrete_wall_003', 6], roof: ['gravel_embedded_concrete', 3],
+  concrete: ['concrete_wall_003', 6], concreteDark: ['concrete_wall_003', 6], roof: ['gravel_embedded_concrete', 3],
   stucco: ['beige_wall_001', 5], boardwalk: ['oak_veneer_02', 1.6], brick: ['red_brick', 3],
   hill: ['rock_face_03', 10], hillDry: ['rock_face_03', 10], canopy: ['corrugated_iron', 3]
 };
@@ -206,7 +208,7 @@ const LA_PBR_WEATHER = { stucco: 'plaster', brick: 'brick', concrete: 'concrete'
 const laPbrCache = {};
 // Low has no photo sets (as at home, look.js lookCC0Material): the same materials get the drawn finish (texture
 // and bump, js/materials.js) instead, never flat colour. Called again when the level changes in LA.
-const LA_PBR_DRAWN = { sidewalk: 'stone', concrete: 'stone', concreteDark: 'stone', roof: 'gravel', stucco: 'plaster', boardwalk: 'wood', brick: 'brick', hill: 'stone', hillDry: 'stone', canopy: 'metalroof' };
+const LA_PBR_DRAWN = { concrete: 'stone', concreteDark: 'stone', roof: 'gravel', stucco: 'plaster', boardwalk: 'wood', brick: 'brick', hill: 'stone', hillDry: 'stone', canopy: 'metalroof' };
 function laPbrMaterials(M) {
       // (the graphics level's own flag, as look.js lookCC0Material reads it: photo sets with normalDetail)
       const low = typeof graphics === 'function' ? !graphics().normalDetail : typeof graphicsLevel === 'string' && graphicsLevel === 'fast';

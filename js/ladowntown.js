@@ -267,8 +267,12 @@ function* laBuildDowntown(W) {
         const bx = fc.x + Math.cos(a + 0.39) * 11.5, bz = fc.z + Math.sin(a + 0.39) * 11.5;
         laCyl(g, 0.14, 0.16, 1.1, M.steel, bx, 0.65, bz, 8);
         laCyl(g, 0.14, 0.14, 0.22, bollardGlow, bx, 1.25, bz, 8, { shadow: false });
+        (W.poolSpots = W.poolSpots || []).push({ x: bx, y: 0.12, z: bz, size: 9, k: 0.9 });
       }
       yield;
+      // lamp posts on both squares
+      const squareLamp = laPolNightMat(W, { color: 0xfff8e6, emissive: 0xffd98e, on: 2.0, day: 0.1 });
+      [[1340, 604], [1340, 664], [1520, 604], [1520, 664], [1430, 712], [1400, 1012], [1462, 1012], [1400, 1112], [1462, 1112]].forEach(([px, py]) => { const p = S(px, py); laGlobeLamp(W, g, squareLamp, p.x, p.z, 0.12); });
       // sky bridges between the towers (C-102: the long bridge from tower B down to tower D and across)
       const tb = laLot('towerB'), td = laLot('towerD'), tc = laLot('towerC');
       laBox(g, 4.2, 4.0, td.z0 - tb.z1, M.glass, tb.cx, 26, (tb.z1 + td.z0) / 2, { shadow: false });
@@ -1166,6 +1170,7 @@ function laBuildPark(W) {
         laBox(g, 2.2, 0.5, 0.6, M.boardwalk, bx, 0.4, bz);
         laCyl(g, 0.06, 0.09, 3.6, M.steel, bx + 2.0, 1.9, bz - 0.5, 8);
         const gl = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), parkLampMat); gl.position.set(bx + 2.0, 3.85, bz - 0.5); g.add(gl);
+        (W.poolSpots = W.poolSpots || []).push({ x: bx + 2.0, y: 0.14, z: bz - 0.5, size: 13, k: 1 });
       }
       if (typeof laLookNoteGround === 'function') laLookNoteGround(W, g);   // lawn and what stands on it, for the grass
       laMergeStatic(g);

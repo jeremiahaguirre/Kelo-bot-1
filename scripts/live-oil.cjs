@@ -25,13 +25,13 @@ const [, , NAME = 'A pickup truck', SHOTS = ''] = process.argv, FAST = +(process
     await q.addInitScript(liveClock); await q.addInitScript(quiet); await q.addInitScript(() => { const pr = WebGL2RenderingContext.prototype; for (const m of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) pr[m] = () => {}; });
     await q.goto(`http://127.0.0.1:${s0.address().port}/`, { waitUntil: 'load', timeout: 120000 });
     await q.waitForFunction(() => typeof keloGroup !== 'undefined' && keloGroup && renderer.info.render.frame > 10, null, { timeout: 120000 }); await q.waitForTimeout(500);
-    await q.evaluate(async ([name, fast]) => {
+    await q.evaluate(async ([name, fast, service]) => {
       state.isBusy = state.isPracticing = state.isBuilding = false; missingFor = () => ({ materials: [], tools: [] }); machineReady = () => true; maintPartsMissing = () => []; const J0 = jobMinutesMs; jobMinutesMs = m => J0(m) / fast;
       state.belongings.push({ name, category: 'vehicle' }); const v = registerVehicle(name); v.charge = v.fuel = 90; window.__v = v.id; const f = garageHallBays().find(z => z.key === 'g2').front; Object.assign(v, { x: f.x, z: f.z + 6, rotY: Math.PI / 2 }); renderVehicles3D(); await new Promise(r => setTimeout(r, 3000)); renderVehicles3D();
-      const s = boardingSpot(v); state.botPos = { ...s }; state.targetPos = { ...s }; window.__warp = true; runMachineJob('garage', { vehicle: v, service: 'oil', supplied: true });
-    }, [NAME, FAST]);
+      const s = boardingSpot(v); state.botPos = { ...s }; state.targetPos = { ...s }; window.__warp = true; runMachineJob('garage', { vehicle: v, service, supplied: true });
+    }, [NAME, FAST, process.env.SERVICE || 'oil']);
     const step = +(process.env.OLDSTEP || 1); let o = null;
-    for (let i = 0; i < 400; i++) { o = await q.evaluate(() => { const v = state.vehicles.find(z => z.id === __v); return { step: state.moodTitle, work: v.hallWork || null, at: [v.x, v.z], oil: v.maint && v.maint.oilLevel }; }); if (o.work && o.work.oil >= step) break; await q.waitForTimeout(250); }
+    for (let i = 0; i < 400; i++) { o = await q.evaluate(() => { const v = state.vehicles.find(z => z.id === __v); return { step: state.moodTitle, work: v.hallWork || null, at: [v.x, v.z], oil: v.maint && v.maint.oilLevel }; }); if (o.work && o.work[process.env.SERVICE || 'oil'] >= step) break; await q.waitForTimeout(250); }
     console.log('old build, saved at', JSON.stringify(o)); await q.evaluate(() => savePersistentBrainStateNow());
     const store = await q.evaluate(() => ({ ...localStorage })); await q.close(); s0.close(); if (process.env.STORE) fs.writeFileSync(process.env.STORE, JSON.stringify(store));
     await p.addInitScript(st => { for (const k in st) localStorage.setItem(k, st[k]); }, store);

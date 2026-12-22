@@ -32,6 +32,14 @@ describe('a reload while he is inside', () => {
       assert.ok(r.done && Math.abs(r.dx) < 1e-6 && Math.abs(r.out - 1.6) < 1e-6, JSON.stringify(r));
     }
   });
+  it('something parked at the door: he starts beside it, on free ground, also when he was saved at the door', () => {
+    for (const from of ['{ x: WORKSHOP_SITE.x, z: WORKSHOP_SITE.z }', '{ ...workshopDoorsOutside()[0].out }']) {
+      const r = get(`const d = workshopDoorsOutside()[0].out, keep = worldObstacles, cars = state.vehicles; worldObstacles = [...keep, { x: d.x, z: d.z, r: 1.2 }];
+        state.vehicles = [{ id: 'probe', x: d.x + 2, z: d.z + 0.5 }]; state.riding = null; state.botPos = ${from}; const done = workshopAfterLoad(), p = state.botPos;
+        const r = { done, free: workshopDoorSpotFree(p), inside: workshopAreaAt(p.x, p.z), far: Math.hypot(p.x - d.x, p.z - d.z) }; worldObstacles = keep; state.vehicles = cars; return r;`);
+      assert.ok(r.done && r.free && r.inside === null && r.far < 6, JSON.stringify(r));
+    }
+  });
   it('leaves him alone outdoors and in a vehicle', () => {
     assert.deepEqual(get(`state.botPos = { x: 0, z: 8 }; const a = workshopAfterLoad(); state.botPos = { x: WORKSHOP_SITE.x, z: WORKSHOP_SITE.z }; state.riding = 'forklift';
       const b = workshopAfterLoad(), x = state.botPos.x === WORKSHOP_SITE.x; state.riding = null; return [a, b, x];`), [false, false, true]);

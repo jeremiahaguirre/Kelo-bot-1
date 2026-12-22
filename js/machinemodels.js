@@ -131,7 +131,7 @@ function mmRefsOf(o) {
     }
 
 function mmPlainUserData(o) {
-      for (const k in o.userData) if (k !== 'sharedGeometry') return false;
+      for (const k in o.userData) if (k !== 'sharedGeometry' && k !== 'wholeParts') return false;
       return true;
     }
 
@@ -186,7 +186,7 @@ function mmJoin(root, keep, dropBase = false) {
         const g = o.geometry;
         if (!g || !g.attributes.position || o.matrixWorld.determinant() < 0 || o.morphTargetInfluences) return;
         const names = Object.keys(g.attributes).sort();
-        const tier = mmFineTierOf(g, m.multiplyMatrices(inv, o.matrixWorld));
+        const tier = root.userData.wholeParts ? 0 : mmFineTierOf(g, m.multiplyMatrices(inv, o.matrixWorld));   // (wholeParts: every part shows and casts its shadow at any distance, as the Blender models did)
         const key = `${o.material.uuid}|${o.castShadow}|${o.renderOrder}|${tier}|${names.map(n => n + g.attributes[n].itemSize).join(',')}`;
         if (!sets.has(key)) sets.set(key, Object.assign([], { tier }));
         sets.get(key).push(o);
@@ -210,7 +210,7 @@ function mmJoin(root, keep, dropBase = false) {
         mesh.receiveShadow = list[0].receiveShadow;
         mesh.renderOrder = list[0].renderOrder;
         mesh.matrixAutoUpdate = false;
-        mesh.userData.noShadow = !mesh.castShadow || list.tier > 0;
+        mesh.userData.noShadow = !root.userData.wholeParts && (!mesh.castShadow || list.tier > 0);   // (a Blender model's casters are picked later, js/realism.js)
         mesh.userData.joinedParts = list.length;
         if (list.tier) mmFineTier.set(mesh, list.tier);
         root.add(mesh);

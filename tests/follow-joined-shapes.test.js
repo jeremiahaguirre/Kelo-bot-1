@@ -7,9 +7,9 @@ const vm = require('node:vm');
 let THREE; try { THREE = require('three'); } catch (e) { THREE = null; }
 const read = f => fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8');
 
-test('the joined shapes of js/chunks.js, picturebatch.js and shadowbatch.js are not in the list of solid meshes', { skip: !THREE }, () => {
+test('the joined shapes of js/chunks.js, picturebatch.js, shadowbatch.js and twins.js are not in the list of solid meshes', { skip: !THREE }, () => {
   const src = read('explore.js'), code = src.slice(src.indexOf('const exploreArmList'), src.indexOf('// The arm against the drawn meshes'));
-  const names = ['chunks.js', 'picturebatch.js', 'shadowbatch.js'].map(f => read(f).match(/[rR]oot\.name = '(\w+)'/)[1]);
+  const names = ['chunks.js', 'picturebatch.js', 'shadowbatch.js', 'twins.js'].map(f => read(f).match(/[rR]oot\.name = '(\w+)'/)[1]);
   const scene = new THREE.Scene(), box = () => new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial());
   const door = box(); scene.add(door);
   for (const n of names) { const g = new THREE.Group(); g.name = n; g.add(box()); scene.add(g); }

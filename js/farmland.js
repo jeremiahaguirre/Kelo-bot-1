@@ -222,9 +222,9 @@ function farmSurveySite(R) {
 // --- Keeping other jobs off it (the shared gate, js/landscape.js) ----------------------------------
 let farmJobActive = false;
 const farmOrigOffLimits = typeof offLimits === 'function' ? offLimits : null;
-if (farmOrigOffLimits) offLimits = function (x, z, pad = 0) {
+if (farmOrigOffLimits) offLimits = function (x, z, pad = 0, path = false) {
   if (!farmJobActive && farmInArea(x, z, pad)) return 'my farm';
-  return farmOrigOffLimits(x, z, pad);
+  return farmOrigOffLimits(x, z, pad, path);
 };
 // The lane and the farm roads are roads to his vehicles (js/trips.js terrain rules)
 if (typeof tripOnRoad === 'function') {

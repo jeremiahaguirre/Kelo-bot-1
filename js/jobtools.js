@@ -219,3 +219,15 @@ if (typeof perfEvery === 'function') perfEvery(5000, () => {
   // (gone from his things while it lay there: used up, given away)
   for (let i = jobLaid.length - 1; i >= 0; i--) if (!jobLaid[i].obj.parent || !ownedItemNames().some(n => jobSameName(n, jobLaid[i].name))) keloHandoffDispose(jobLaid.splice(i, 1)[0].obj);
 });
+// The game loaded again in the middle of a job: what he had taken out is in his hands from the start (the same one he puts back
+// first, js/storehouse.js putAwayItems). It was nowhere until he set off with it, and then it was suddenly there.
+function jobHeldAtLoad() {
+      if (carriedObject || state.riding || state.isSleeping || (typeof pushHeld !== 'undefined' && pushHeld) || (typeof indoorTrip !== 'undefined' && indoorTrip.active)) return false;
+      const c = storeCopiesToPutBack().slice().sort((a, b) => a.slot - b.slot)[0];
+      if (!c) return false;
+      setCarriedObject(buildItemModel3D(c.name, { label: false }), 0, { inHand: true });
+      return true;
+    }
+if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('DOMContentLoaded', () => setTimeout(() => {
+  try { if (typeof keloGroup !== 'undefined' && keloGroup) jobHeldAtLoad(); } catch (e) { console.warn('held at load', e); }
+}, 1250));

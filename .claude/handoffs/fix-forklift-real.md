@@ -23,3 +23,7 @@
 - MODE=store|up3|down|bed|casting|pad|po|weld node .claude/handoffs/fix-ws-plasma-probes/look.cjs .claude/handoffs/fix-forklift-real-probes/jobs.js <shots>; heavy.js: a picnic table out.
 - node scripts/live-forklift-saves.cjs <old _site> <new _site>
 - Blender: PYTHONPATH=<numpy<2 for Python 3.12> blender -b --python-use-system-env --python tools/blender/vehicles/forklift.py (it aborts on exit after a good export).
+
+## Asked by other machines, nothing built (for the coordinator)
+- Electronics floor #6, BUG-177 (d9d985f on fix/factory-line2): floor 2's pallet on a shelf 3.42 u over the deck. The drawn mast is one stage, 2.4 model units: with the carriage plate still about 0.4 in the rails the shelf top can be about 2.86 u at most (worked out, not run); forkliftMast has no limit and gives no warning. A lower shelf, or a second mast stage in forklift.glb and forkliftModel. Merge of js/liftpallets.js: keep flSetDown (with the shelf's height on floor 2) and the record handling from here, their raise, shelf and restore.
+- Item models #10, BUG-151: forkliftCarryHeavy(obj, from, to, what), yard to hangar. Nearest model: wsSkidPlan. The hangar floor has no free place but flHangarPlace; a 3.0 m stack crosswise sweeps about 3.6 u + 0.5 against the yard circle's 3.47 u and is wider than door 5 (4.4 u).

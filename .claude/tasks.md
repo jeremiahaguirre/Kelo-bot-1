@@ -313,7 +313,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 
 - [ ] BUG-227 [live, Workshop #20] Hands 21.7 cm off for one frame at the oil change ("Service counter reset") and 20.7 cm at the go-kart's notching (rule: 20). The oil change part cured on fix/workshop-oil (Workshop #21): a step back from the jug first, 19.9 cm at most as his hand arrives, live on the pickup. Owner: Workshop #20, fix/workshop-next.
 
-- [ ] BUG-228 [seen, Electronics floor #8; on main too] The Workshop's decks are drawn at 98 %, so the lit "3D PRINTING" sign below shows faintly through floor 2. Owner: Electronics floor #8, after part A.
+- [ ] BUG-228 [seen, Electronics floor #8; on main too] The Workshop's decks are drawn at 98 %, so the lit "3D PRINTING" sign below shows faintly through floor 2. Owner: Electronics floor #8, after part A. FIXED on fix/factory-line3: the deck is drawn solid; with floor 1 hidden 0 faintly changed pixels (3937 before), tests/deck-solid.test.js.
 
 - [ ] BUG-229 [measured, Forklift #4] In the Workshop's north building his lowest point is about 3.6 cm under the floor (median), 3.8 cm in the lift. Owner: Winter #3, fix/winter (see BUG-209). Covered by BUG-209's fix: standing on floors 1, 2 and 3 his soles are 0.0 cm off the drawn floor on fix/winter (.claude/handoffs/fix-winter/soles.cjs). Floor 4 and the lift not measured.
 

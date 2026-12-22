@@ -474,6 +474,7 @@ function wsWallWithOpenings(parent, axis, fixed, a, b, h, thick, mat, openings, 
       // Openings may overlap along the wall (a door under a long window band): the wall is cut into strips
       // at every opening edge, and each strip is solid only where no opening covers it, so a window's
       // below-sill panel never closes a door under it
+      if (typeof sightWall === 'function') sightWall(parent, axis, fixed, a, b, h, openings);
       const cuts = [a, b];
       openings.forEach(o => { cuts.push(Math.max(a, Math.min(b, o.c - o.w / 2)), Math.max(a, Math.min(b, o.c + o.w / 2))); });
       const xs = [...new Set(cuts)].sort((p, q) => p - q);
@@ -2671,7 +2672,17 @@ async function runWorkshopVisit(plan) {
       }
     }
 
-function wsSetFrontFade(opacity) {
+// (following him over his shoulder it is solid again once the lens is in there with him: wsFrontFrame)
+let wsFrontAsked = 1, wsFrontKept = false;
+function wsSetFrontFade(opacity) { wsFrontAsked = opacity; wsFrontKept = false; wsFrontApply(opacity); }
+function wsFrontFrame() {
+      if (wsFrontAsked >= 1 || typeof fcamLensInRoom !== 'function') return;
+      const s = WORKSHOP_SITE, hw = s.w / 2 - 0.3, hd = s.d / 2 - 0.3;
+      const kept = fcamLensInRoom(s.x - hw, s.x + hw, s.z - hd, s.z + hd, WORKSHOP_PAD_Y + WS_EAVE, wsFrontKept);
+      if (kept !== wsFrontKept) { wsFrontKept = kept; wsFrontApply(kept ? 1 : wsFrontAsked); }
+    }
+if (typeof keloEveryFrame === 'function') keloEveryFrame(wsFrontFrame);
+function wsFrontApply(opacity) {
       wsFrontFade.forEach(m => {
         const mat = m.material;
         if (!mat) return;

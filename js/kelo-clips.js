@@ -1027,7 +1027,7 @@ function keloActPose(name, e, r) {
 function keloDigActFor(obj) {
       if (!obj) return 'drill';
       const n = String(obj.userData && obj.userData.itemName || '').toLowerCase();
-      if (/jack ?hammer|breaker|demolition/.test(n)) return 'jackhammer';
+      if (/jack ?hammer|breaker|demolition|post ?(driver|pounder)/.test(n)) return 'jackhammer';
       if (/pick ?axe|pickaxe|mattock|\bpick\b|sledge|\bmaul\b/.test(n)) return 'pick';
       if (/\baxe\b|hatchet|chain ?saw/.test(n)) return 'chop';
       if (/\brake\b|\blute\b|\bhoe\b|bull float/.test(n)) return 'rake';

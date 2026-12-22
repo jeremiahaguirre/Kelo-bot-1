@@ -2118,6 +2118,8 @@ LA_BUILDERS.push(function* laCoast(W) {
         const fwMat = new THREE.PointsMaterial({ color: 0xfde047, size: 0.75, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
         const fwPts = new THREE.Points(fwGeo, fwMat);
         fwPts.visible = false;
+        // (its points move every burst: its bounds, worked out once at the start, would cull a burst in plain view)
+        fwPts.frustumCulled = false; fwPts.userData.fx = 'fireworks';
         W.group.add(fwPts);
         const fwColors = [0xfde047, 0x38bdf8, 0xf472b6, 0x4ade80, 0xfb923c];
         let fwNext = 3, fwStart = -10, fwOrigin = [laBeachEdge(pz) - 38, 28, pz - 18];
@@ -2128,6 +2130,7 @@ LA_BUILDERS.push(function* laCoast(W) {
             fwStart = t;
             fwNext = t + 7 + Math.random() * 7;
             fwOrigin = [laBeachEdge(pz) - 32 - Math.random() * 24, 24 + Math.random() * 12, pz - 25 + Math.random() * 50];
+            W.fireworkAt = fwOrigin;   // (its bang: js/soundwatch.js)
             fwMat.color.setHex(fwColors[Math.floor(Math.random() * fwColors.length)]);
           }
           const age = t - fwStart;

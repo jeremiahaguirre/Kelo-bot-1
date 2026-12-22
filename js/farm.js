@@ -101,7 +101,7 @@ function farmSay(title, emoji, speech) {
       state.customPlaceName = 'his farm';
       state.moodEmoji = emoji || '🌾';
       state.moodTitle = String(title).slice(0, 80);
-      if (speech) state.speechBubble = String(speech).slice(0, 400);
+      if (speech) state.speechBubble = clipSaid(String(speech), 400);
       if (typeof renderAllUI === 'function') renderAllUI();
     }
 function farmDiary(title, emoji, text) {
@@ -403,7 +403,7 @@ async function farmOpenKit(parcel, req) {
       if (state.giftLog.length > 30) state.giftLog.length = 30;
       state.moodEmoji = parcel.emoji || '🌾';
       state.moodTitle = `Unpacked ${parcel.name.toLowerCase()}`.slice(0, 80);
-      state.speechBubble = `For the farm: ${got.slice(0, 5).join(', ')}${got.length > 5 ? ` and ${got.length - 5} more` : ''}. Thank you, ${parcel.from}! ${typeof farmToHaulKeys === 'function' && farmToHaulKeys().length ? 'I will haul it out to the farm.' : 'It is delivered out to the farm.'}`.slice(0, 400);
+      state.speechBubble = clipSaid(`For the farm: ${got.slice(0, 5).join(', ')}${got.length > 5 ? ` and ${got.length - 5} more` : ''}. Thank you, ${parcel.from}! ${typeof farmToHaulKeys === 'function' && farmToHaulKeys().length ? 'I will haul it out to the farm.' : 'It is delivered out to the farm.'}`, 400);
       state.giftLog[0].reaction = state.speechBubble;
       state.chatLog.push({ sender: 'Kelo-1', text: state.speechBubble, time: 'Just now', isBot: true });
       farmLog(`Kit arrived: ${got.slice(0, 3).join(', ')}`);
@@ -570,8 +570,8 @@ async function farmPourFoundation(key) {
       const stages = [['forms', 'Setting the forms and rebar', `Forms staked to the string lines, ${B.concrete} m³ of footing and slab to fill. Rebar chaired up 75 mm.`],
         ['pouring', 'Pouring the concrete', 'The ready-mix comes down the chute; I rake it into the corners and vibrate it.'],
         ['screeded', 'Screeding and floating', 'Struck off to the forms, bull-floated, edged and jointed. Now it has to cure.']];
-      // (the screed is laid ready beside the forms before the concrete goes in)
-      if (typeof jobToolBring === 'function' && (b.pourStep || 0) < 12) await jobToolBring(/screed|float|level/i, rects[0].x - rects[0].w / 2 - 2, rects[0].z + rects[0].d / 2 + 2);
+      // (the screed and the shovel come along in one go, laid ready beside the forms before the concrete goes in, BUG-134)
+      if (typeof jobToolBring === 'function' && (b.pourStep || 0) < 12) await jobToolBring(/screed|float|level/i, rects[0].x - rects[0].w / 2 - 2, rects[0].z + rects[0].d / 2 + 2, (b.pourStep || 0) < 8 ? /shovel|spade|rake/i : null);
       for (const [index, [stage, title, say]] of stages.entries()) {
         farmSay(`${B.label}: ${title.toLowerCase()}`, '🧱', say);
         if (typeof holdJobTool === 'function') await holdJobTool(stage === 'screeded' ? /screed|float|level/i : /shovel|spade|rake/i, 'digging');

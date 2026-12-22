@@ -374,12 +374,13 @@ function chunkFrame(now) {
       const sc = typeof sunLight !== 'undefined' && sunLight && sunLight.castShadow !== false ? sunLight.shadow.camera : null;
       V.shadowOk = Boolean(sc && renderer.shadowMap.enabled && !sc.matrixWorldInverse.equals(V.m.identity()));
       if (V.shadowOk) V.shadow.setFromProjectionMatrix(V.m.multiplyMatrices(sc.projectionMatrix, sc.matrixWorldInverse));
-      const far = chunkDrawDistance(), cam = camera.position;
+      if (typeof sightFrame === 'function') sightFrame(camera, V.frustum, now);   // (what the walls round the lens hide: js/roomsight.js)
+      const far = chunkDrawDistance(), cam = camera.position, walled = typeof sight !== 'undefined' && sight.on;
       let build = null;
       chunkMap.forEach(c => {
         if (c.box.isEmpty()) { c.inView = false; c.shadow = false; c.proxyOn = false; return; }
         c.dist = c.box.distanceToPoint(cam);
-        c.inView = V.frustum.intersectsBox(c.viewBox);
+        c.inView = V.frustum.intersectsBox(c.viewBox) && (!walled || sightChunk(c, now));
         c.inRange = c.dist < far;
         c.shadow = !V.shadowOk || V.shadow.intersectsBox(V.box.copy(c.box).expandByScalar(CHUNK_SHADOW_MARGIN));
         const wantProxy = c.dist > CHUNK_PROXY_NEAR && now - c.changedAt > CHUNK_QUIET_MS;

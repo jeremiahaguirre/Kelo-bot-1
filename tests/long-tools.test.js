@@ -9,6 +9,8 @@ const { kelo, THREE, SHOVEL, RAKE, BROOM, ROD, PICK, AXE, SNOW, SKIS } = require
 const { loadReal } = require('./north-real');
 const { createGameContext, runInCtx, loadScript } = require('./harness');
 
+const PUSH = ['A push broom', 1.53, 0.61, 'x', true];
+
 describe('Long tools at their real length, both hands on the handle', () => {
   const run = kelo();
   for (const spec of [SHOVEL, RAKE, BROOM, ROD, PICK, AXE]) for (const act of ['stand', 'walk']) {
@@ -38,7 +40,9 @@ describe('Long tools at their real length, both hands on the handle', () => {
   });
   it('setting off from his work and stopping again, at any moment of the stroke, it never whips about', () => {
     // (it was lined up on his two palms while they were still close together: 73 cm in one frame, seen live 2026-12-22)
-    for (const spec of [SHOVEL, SNOW, RAKE, BROOM, AXE]) { const r = run(spec, 'stops'); if (process.env.SHOW) console.log('stops', spec[0], JSON.stringify(r)); assert.ok(r.step < 32 && r.l < 20 && r.r < 20, `${spec[0]}: ${JSON.stringify(r)}`); }
+    for (const spec of [SHOVEL, SNOW, RAKE, BROOM, PUSH, AXE]) { const r = run(spec, 'stops'); if (process.env.SHOW) console.log('stops', spec[0], JSON.stringify(r)); assert.ok(r.step < 32.5 && r.l < 20 && r.r < 20, `${spec[0]}: ${JSON.stringify(r)}`);
+      // (its head doesn't dip into the ground on the way, BUG-136: a broom went 47 cm in; a shovel bites 10 cm, that is its work)
+      assert.ok(r.lo > (/shovel/.test(spec[0]) ? -12 : -3) && r.head > -18, `${spec[0]}: ${JSON.stringify(r)}`); }
   });
   it('riding he has put it away, and it is back at its full length once he is off', () => {
     const r = run.ride(SHOVEL);

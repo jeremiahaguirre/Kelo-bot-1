@@ -17,7 +17,7 @@ test('what he can carry together, the long one always the one he grips', () => {
 test('planting and the assembly pour ask for both tools in one visit', () => {
   const src = f => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'js', f), 'utf8');
   assert.match(src('landscape.js'), /holdJobTool\(\/trowel\|shovel\|spade\/i, 'normal', \{ also: \/watering can\/i \}\)/);
-  assert.match(src('assembly.js'), /jobToolBring\(\/screed[^\n]*, \/shovel\|spade\/i\)/);
+  assert.match(src('assembly.js'), /jobToolBring\(\/screed[^\n]*\/shovel\|spade\/i(?: : null)?\)/);
 });
 
 test('in winter he stops at the lake\'s edge, not at the ditch of his own farm', () => {

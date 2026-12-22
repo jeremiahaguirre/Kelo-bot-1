@@ -1047,6 +1047,16 @@ function lookRoofOverLens(o) {
       if (typeof fcamViewOn !== 'function' || !fcamViewOn()) return false;
       return camera.position.y < lookRoofB.setFromObject(o).max.y + (lookRoofKept.has(o) ? 0.3 : -0.3);
     }
+// The Workshop's decks are in the roofs' list, but they are floors too. With the lens in there and him somewhere else
+// (or on another floor), the floor under the lens stays and what is over it goes: for a visitor by the floor he is on
+// (js/shopvisit.js), in Explore by the height of the lens. null: not a floor, or the lens is not in that building (BUG-226)
+function lookRoofFloorShown(o, camIn, kIn) {
+      const n = typeof wsDeckMeshes !== 'undefined' && wsDeckMeshes.includes(o) ? 2 : typeof wsDeck3Meshes !== 'undefined' && wsDeck3Meshes.includes(o) ? 3 : 0;
+      if (!n || !camIn) return null;
+      if (typeof shopVisit !== 'undefined' && shopVisit.on) return shopVisit.floor >= n;
+      if (kIn) return null;   // (his own floor decides)
+      return camera.position.y > lookRoofB.setFromObject(o).max.y;
+    }
 function lookRoofApply() {
       const now = performance.now();
       if (now - lookRoof.at < 250 && lookRoof.mode !== 'on') {
@@ -1069,6 +1079,8 @@ function lookRoofApply() {
           const kIn = k && (root === hisRoot || (box.containsPoint(lookRoofV.set(k.x, Math.max(box.min.y, Math.min(box.max.y, k.y + 0.5)), k.z))));
           const camIn = box.containsPoint(camera.position);
           if (mode === 'auto' && !kIn && !camIn) return;
+          const floor = lookRoofFloorShown(o, camIn, kIn);
+          if (floor !== null) { if (!floor) want.add(o); return; }
           // in his building, only what is above his floor; elsewhere (Off) everything in the list
           if (kIn) { lookRoofB.setFromObject(o); if (!lookRoofB.isEmpty() && lookRoofB.min.y < k.y + 0.9) return; }
           if (kIn) inside.add(o);

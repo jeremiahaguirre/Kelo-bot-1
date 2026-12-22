@@ -263,7 +263,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 
 - [ ] BUG-194 Reload while the oil drains (oil change): afterwards he skips the filter and the fresh oil, drives home, and the job is booked as done. Found live by Workshop #18 on fix/workshop-oil 27b62885 (whether main does it too is not checked); cure pushed there (js/machines.js wsCollectCycle, js/garage.js), live proof still running.
 
-- [ ] BUG-195 [measured, Gloves #6; the same on trial/fortythird] Climbing out of a machine his left hand jumps 38 to 40 cm in one frame, 31 cm in the low-loader's cab (js/kelo-cab.js). Owner: Driving #26, fix/driving-hands2.
+- [ ] BUG-195 [measured, Gloves #6; the same on trial/fortythird] Climbing out of a machine his left hand jumps 38 to 40 cm in one frame, 31 cm in the low-loader's cab (js/kelo-cab.js). Owner: Driving #26, fix/driving-hands2. NOT reproduced by Driving #26: at most 13 cm at 30 fps in 20 cabs, 12 cm live in 12 machines; 19 to 39 cm only on frames of 60 to 180 ms, so likely his speed on slow frames. Closed when its test is in and the low-loader is run once.
 - [ ] BUG-196 [seen once each on main and fix/gloves4, Gloves #6] "Could not get to the build": a greenhouse whose spot falls near (-38.9, 8.1). Owner: Ways on foot #1, fix/ways, with a check of every place he walks to. Cause, seen live: only the middle of a build spot is checked; his working place for it lies in the lake (30 of 60 sampled greenhouse, shed and cabin spots, up to 3.6 u deep; the ultralight and dock kits too).
 - [ ] BUG-197 [read, and seen in the hand's speed, Gloves #6] Fitting glass he swings the cordless drill like a hammer: assemblyPose goes by the verb, not the tool. Owner: Workshop #19, fix/tool-in-hand.
 
@@ -287,8 +287,8 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-209 [measured, Winter #1] North hangar: 8 cm into the floor when he walks in the ordinary way, summer too. Owner: Winter #1. FIXED on fix/winter 66f24b3c (live: 210 of 448 foot samples under the floor before, 3 of 452 after, at the threshold).
 - [ ] BUG-210 [read, Winter #1] Snowshoes and skis work by owning them; he never puts them on. Owner: Winter #1. Now Winter #2. Decided: on and off at the door by hand; at other doors they stand by the wall; in a vehicle they ride along.
 - [ ] BUG-211 [read, Winter #1] His route does not prefer bare roads over deep snow. Owner: Ways on foot #1.
-- [ ] BUG-212 [seen, Driving #26; main not checked] A long truck that plans a turn at the corner stops dead from about 16 u/s. Owner: Driving #26.
-- [ ] BUG-213 [seen, Driving #24 and #26] The excavator stands about 90 degrees off the asked heading at the garage hall. Owner: Driving #26.
+- [ ] BUG-212 [seen, Driving #26; main not checked] A long truck that plans a turn at the corner stops dead from about 16 u/s. Owner: Driving #26. Fixed in code on fix/driving-hands2, live runs going.
+- [ ] BUG-213 [seen, Driving #24 and #26] The excavator stands about 90 degrees off the asked heading at the garage hall. Owner: Driving #26. FIXED on fix/driving-hands2 (live).
 
 - [ ] BUG-214 [Jeremiah; seen in the before sheets] The shoulders of all skins are not attached to the chest (air between), and the hips under it. Every body part and everything he wears joined in every pose, with a test. Halos, ice shards, moons, rings, aurora and the like may float: special effects (Jeremiah). Owner: Skins #2, fix/skins.
 

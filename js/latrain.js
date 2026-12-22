@@ -122,7 +122,9 @@ function laRunAll(steps) {
       return r.value;
     }
 function* laMergeStaticSteps(root) {
-      root.updateMatrixWorld(true);
+      // (what it stands in first: LA's own group is new and its place not worked out yet; done by somebody else between two
+      // steps, the parts joined after that went 12000 units off, and Sunset Threads stood without its front)
+      root.updateWorldMatrix(true, true);
       const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
       const sets = new Map(), drop = [];
       const m4 = new THREE.Matrix4();

@@ -1109,6 +1109,8 @@ async function asrsTakeJob(site, job, cur) {
       if (typeof setKeloReach === 'function') setKeloReach(pickupReach);
       await tripPause(300);
       if (job.carried && typeof setCarriedObject === 'function') {
+        // (from here his hands go to the thing itself, js/kelo-handoff.js: held at the belt's middle too, they pulled a long handle askew, and it whipped straight when they let go)
+        if (typeof clearKeloReach === 'function') clearKeloReach(pickupReach);
         setCarriedObject(job.carried(), 0, { from: itemObj || pickupW });
         if (typeof keloHandoffSettled === 'function') await keloHandoffSettled();
       }

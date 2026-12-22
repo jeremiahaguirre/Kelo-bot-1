@@ -38,7 +38,11 @@ const FLOOR_VERT = `#include <project_vertex>
 		#ifdef KELO_FLOOR_LOCAL
 		vec3 fP = transformed * vec3( length( modelMatrix[ 0 ].xyz ), length( modelMatrix[ 1 ].xyz ), length( modelMatrix[ 2 ].xyz ) ), fN = objectNormal;
 		#else
-		mat3 fM = mat3( modelMatrix ); vec3 fP = fM * transformed + ( modelMatrix[ 3 ].xyz - vec3( floorPlace.x, 0.0, floorPlace.y ) ), fN = fM * objectNormal;
+		mat3 fM = mat3( modelMatrix ); vec3 fP = transformed, fN = objectNormal;
+		#ifdef USE_INSTANCING
+		fP = ( instanceMatrix * vec4( fP, 1.0 ) ).xyz; fN = mat3( instanceMatrix ) * fN;
+		#endif
+		fP = fM * fP + ( modelMatrix[ 3 ].xyz - vec3( floorPlace.x, 0.0, floorPlace.y ) ); fN = fM * fN;
 		#endif
 		vec3 fA = abs( fN );
 		vFloor = fA.y * 1.2 >= max( fA.x, fA.z ) ? vec2( dot( fP.xz, floorTurn ), dot( fP.xz, vec2( - floorTurn.y, floorTurn.x ) ) ) : ( fA.x > fA.z ? fP.zy : fP.xy );
@@ -85,7 +89,7 @@ const FLOOR_FRAG_MAP = `{
 	diffuseColor.rgb = mix( diffuseColor.rgb, floorJoint.rgb, fJoint );
 	float fSeal = 0.0;
 	if ( floorWear.w > 0.0 ) { // a crack sealed with tar: a band some 6 cm wide, here and there
-		vec2 fcp = fp * 0.16 + 0.35 * vec2( floorNoise( fp * 0.8 ), floorNoise( fp * 0.8 + 23.0 ) ); float fcn = floorNoise( fcp ) - 0.5, fcw = max( fwidth( fcn ), 1e-5 );
+		vec2 fcp = fp * vec2( 0.17, 0.035 ) + 0.09 * vec2( floorNoise( fp * 0.9 ), floorNoise( fp * 0.9 + 23.0 ) ); float fcn = floorNoise( fcp ) - 0.5, fcw = max( fwidth( fcn ), 1e-5 );
 		fSeal = clamp( ( 0.006 + fcw * 0.5 - abs( fcn ) ) / fcw, 0.0, min( 1.0, 0.012 / fcw ) ) * smoothstep( 0.52, 0.62, floorNoise( fp * 0.07 + 71.0 ) ) * floorWear.w;
 		diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.012 ), fSeal );
 	}
@@ -112,17 +116,21 @@ function floorShader(sh) {
         .replace('#include <common>', '#include <common>\n' + FLOOR_FRAG_HEAD);
     }
 
+// Laid in the world's own metres, so shapes of one floor may be joined (js/chunks.js, js/picturebatch.js): the same picture
+function floorJoins(m) { return m.onBeforeCompile === floorShader && !('KELO_FLOOR_LOCAL' in m.defines); }
+
 // The floor `key` as a material. color: its own colour. at: [x, z] world units of a corner (or the middle) the pieces are
 // laid from. turn: degrees the pieces are turned. size, joint, check: other than the table's. still: false for a floor that
 // moves (a lift, a railway car): laid on the thing itself. own: a material nobody shares (its opacity changes).
+// fit: [w, d] world units of the room: big slabs get the size that divides it evenly. extra: other material settings.
 const floorShared = new Map(), floorAll = new Set();
 function floorMaterial(key, opts = {}) {
       const F = { ...FLOORS[key], ...opts }, id = key + JSON.stringify(opts);
       if (!FLOORS[key]) throw new Error('no such floor: ' + key);
       if (!opts.own && floorShared.has(id)) return floorShared.get(id);
       const S = SURFACES[F.surface], rich = typeof graphics !== 'function' || graphics().normalDetail !== false, lin = c => new THREE.Color(c).convertSRGBToLinear();
-      const mat = new THREE.MeshStandardMaterial({ color: F.color !== undefined ? F.color : S.colour || 0xffffff, roughness: F.rough, metalness: 0 });
-      const D = surfaceDrawn(S.drawn), at = F.at || [0, 0], a = (F.turn || 0) * Math.PI / 180, size = F.size || [1, 1], jc = lin(F.jointColour || 0), ck = F.check !== undefined ? lin(F.check) : new THREE.Color(0);
+      const mat = new THREE.MeshStandardMaterial({ color: F.color !== undefined ? F.color : S.colour || 0xffffff, roughness: F.rough, metalness: 0, ...F.extra });
+      const D = surfaceDrawn(S.drawn), at = F.at || [0, 0], a = (F.turn || 0) * Math.PI / 180, size = F.size && F.fit ? F.size.map((s, i) => F.fit[i] / 1.6 / Math.max(1, Math.round(F.fit[i] / 1.6 / s))) : F.size || [1, 1], jc = lin(F.jointColour || 0), ck = F.check !== undefined ? lin(F.check) : new THREE.Color(0);
       const bond = F.bond === 'random' ? -1 : F.bond || 0, V = (x, y, z, w) => ({ value: new THREE.Vector4(x, y, z, w) });
       const U = {
         floorMap: { value: D.map }, floorNor: { value: D.map }, floorMean: { value: new THREE.Vector3(D.mean, D.mean, D.mean) },
@@ -145,6 +153,7 @@ function floorMaterial(key, opts = {}) {
       }, enumerable: false });
       mat.userData.floorLevel(rich); floorAll.add(mat); mat.addEventListener('dispose', () => floorAll.delete(mat));
       mat.onBeforeCompile = floorShader; mat.customProgramCacheKey = () => 'keloFloor';
+      mat.clone = () => { const m = floorMaterial(key, { ...opts, own: true }); ['transparent', 'opacity', 'depthWrite', 'side', 'roughness', 'visible'].forEach(k => { m[k] = mat[k]; }); m.color.copy(mat.color); return m; };
       if (!opts.own) floorShared.set(id, mat);
       return mat;
     }

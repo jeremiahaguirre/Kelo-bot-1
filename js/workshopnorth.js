@@ -69,7 +69,7 @@ function wnShed(o) {
       const clad = new THREE.MeshStandardMaterial({ color: o.clad || 0xd3d8de, roughness: 0.5, metalness: 0.22, map: rib, bumpMap: rib, bumpScale: 0.03 });
       const band = new THREE.MeshStandardMaterial({ color: o.band || 0x3b4a5e, roughness: 0.5, metalness: 0.25, map: rib, bumpMap: rib, bumpScale: 0.03 });
       const plinth = new THREE.MeshStandardMaterial({ color: 0x8f8f8a, roughness: 0.92 });
-      const floorMat = new THREE.MeshStandardMaterial({ color: 0xb9bab5, roughness: 0.55, metalness: 0.05, map: wsConcreteTexture() });
+      const floorMat = floorMaterial('shopfloor', { own: true, at: [o.x - hx, o.z - hz], fit: [o.w, o.d] });
       const doorMat = new THREE.MeshStandardMaterial({ color: 0xe5e7eb, roughness: 0.45, metalness: 0.45, map: slat, bumpMap: slat, bumpScale: 0.02 });
       const navy = mmMat('navy'), yellow = mmMat('yellow');
       wsPanel(g, o.w + 0.6, 0.38, o.d + 0.6, plinth, 0, -0.3, 0, 3).castShadow = false;
@@ -287,7 +287,7 @@ function buildGarageHall3D() {
       if (wnBuilt.hall || !scene) return;
       const G = GARAGE_HALL, hz = G.d / 2;
       const fronts = GARAGE_HALL_BAYS.map(b => b.x), backs = GARAGE_HALL_BAYS.filter(b => b.back).map(b => b.x);
-      const s = wnShed({ w: G.w, d: G.d, h: G.h, rise: G.rise, front: fronts, back: backs, doorW: G.door.w, doorH: G.door.h,
+      const s = wnShed({ x: G.x, z: G.z, w: G.w, d: G.d, h: G.h, rise: G.rise, front: fronts, back: backs, doorW: G.door.w, doorH: G.door.h,
         sign: 'GARAGE HALL', signW: 5.6, signX: 0, backWindows: { c: 4, w: 18 }, backSign: 'GARAGE HALL  •  BAY 1', backSignW: 5.2, backSignH: 0.8, backSignX: -12, backSignY: G.door.h + 1.0 });
       const g = s.g;
       g.position.set(G.x, WORKSHOP_PAD_Y, G.z);
@@ -304,7 +304,7 @@ function buildGarageHall3D() {
         mmBox(g, 0.12, 0.01, 6, yellow, b.x + G.door.w / 2 - 0.4, 0.02, hz + 3.2);
       });
       // A concrete apron in front of the doors (and behind the drive-through's back door)
-      const apron = new THREE.MeshStandardMaterial({ color: 0xa8a49b, roughness: 0.9, map: wsConcreteTexture() });
+      const apron = floorMaterial('concrete', { color: 0xaaa69d });
       wsPanel(g, G.w + 2, 0.06, 7, apron, 0, -0.05, hz + 3.5, 3.2).castShadow = false;
       wsPanel(g, G.door.w + 3, 0.06, 7, apron, GARAGE_HALL_BAYS[0].x, -0.05, -hz - 3.5, 3.2).castShadow = false;
       const parts = {};
@@ -405,7 +405,7 @@ function buildNorthHangar3D() {
       if (wnBuilt.hangar || !scene) return;
       const H = NORTH_HANGAR, hx = H.w / 2, hz = H.d / 2;
       // a back door for people (and the forklift) on the south face, by the lane
-      const s = wnShed({ w: H.w, d: H.d, h: H.h, rise: H.rise, front: [0], back: [{ c: 0, w: 4.4, h: 4.9 }, { c: -14, w: 1.5, h: 3.1 }], doorW: H.door.w, doorH: H.door.h,
+      const s = wnShed({ x: H.x, z: H.z, w: H.w, d: H.d, h: H.h, rise: H.rise, front: [0], back: [{ c: 0, w: 4.4, h: 4.9 }, { c: -14, w: 1.5, h: 3.1 }], doorW: H.door.w, doorH: H.door.h,
         sign: 'HANGAR 2  •  ASSEMBLY & PARKING', signW: 9, bollards: false, backWindows: { c: 14, w: 20 },
         backSign: 'KELO-1 WORKSHOP  •  NORTH YARD', backSignW: 13, backSignX: -4.5, backSignY: H.h - 1.5 - 3.4 });
       const g = s.g;
@@ -467,7 +467,7 @@ function buildNorthHangar3D() {
       mmBox(charger, 0.5, 0.3, 0.04, 'screen', 0, 1.0, 0.21);
       mmLabel(inside, 'KEEP CLEAR  •  CRANE OVERHEAD', 5, 0.55, 0, 0.13, hz - 0.8, { bg: '#b9bab5', fg: '#b91c1c' }).rotation.x = -Math.PI / 2;
       // Apron outside the door (concrete, with a yellow centre line toward the taxiway)
-      const apronMat = new THREE.MeshStandardMaterial({ color: 0xa8a49b, roughness: 0.9, map: wsConcreteTexture() });
+      const apronMat = floorMaterial('concrete', { color: 0xaaa69d });
       wsPanel(g, H.door.w + 4, 0.06, 6, apronMat, 0, -0.05, hz + 3, 3.2).castShadow = false;
       for (let z = hz + 1; z < hz + 6; z += 1.4) mmBox(g, 0.18, 0.012, 0.8, yellow, 0, 0.02, z);
       // and a smaller apron at the back door, with a walk to the people door
@@ -770,7 +770,7 @@ function buildNorthBuilding3D() {
       if (wnBuilt.north || !scene || typeof NORTH_BUILDING === 'undefined') return null;
       try { northRowsMigrateSave(); } catch (e) { console.warn('north rows save', e); }
       const B = NORTH_BUILDING, hx = B.w / 2, hz = B.d / 2, SD = B.doors.south, DK = B.doors.dock, L = B.lift;
-      const s = wnShed({ w: B.w, d: B.d, h: B.h, rise: B.rise, front: [{ c: SD.x, w: SD.w, h: SD.h }], back: [{ c: B.doors.bay.x, w: B.doors.bay.w, h: B.doors.bay.h }], bollards: true, east: [{ c: DK.z, w: DK.w, h: DK.h }],
+      const s = wnShed({ x: B.x, z: B.z, w: B.w, d: B.d, h: B.h, rise: B.rise, front: [{ c: SD.x, w: SD.w, h: SD.h }], back: [{ c: B.doors.bay.x, w: B.doors.bay.w, h: B.doors.bay.h }], bollards: true, east: [{ c: DK.z, w: DK.w, h: DK.h }],
         bands: [2.4, ...B.floors.slice(1).map(y => y + 2.4)], doorW: SD.w, doorH: SD.h, sign: 'NORTH BUILDING  •  FABRICATION', signW: 9 });
       const g = s.g;
       g.position.set(B.x, WORKSHOP_PAD_Y, B.z);
@@ -798,7 +798,7 @@ function buildNorthBuilding3D() {
       });
       // The VS-3's bay at the back (NORTH_BUILDING.bay): a shed of the same cladding against the back wall, open to the
       // building by the back wall's door, its own roll door on the east side; its walls fade with the building's sides
-      const Y = B.bay, bayS = wnShed({ w: Y.x1 - Y.x0, d: Y.z1 - Y.z0, h: Y.h, rise: Y.rise, noFront: true, front: [], back: [], east: [{ c: Y.dock.z - (Y.z0 + Y.z1) / 2, w: Y.dock.w, h: Y.dock.h }],
+      const Y = B.bay, bayS = wnShed({ x: B.x + (Y.x0 + Y.x1) / 2, z: B.z + (Y.z0 + Y.z1) / 2, w: Y.x1 - Y.x0, d: Y.z1 - Y.z0, h: Y.h, rise: Y.rise, noFront: true, front: [], back: [], east: [{ c: Y.dock.z - (Y.z0 + Y.z1) / 2, w: Y.dock.w, h: Y.dock.h }],
         doorW: Y.dock.w, doorH: Y.dock.h, sign: 'NORTH BUILDING BAY' });
       const bayG = bayS.g;
       bayG.name = 'north_bay';

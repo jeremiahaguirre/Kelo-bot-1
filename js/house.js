@@ -115,15 +115,10 @@ function buildKeloHouse3D() {
       const plinth = new THREE.Mesh(new THREE.BoxGeometry(w + 0.3, plinthH, d + 0.3), stoneMat);
       plinth.position.set(wx(0), HOUSE_FOOT_Y + plinthH / 2, wz(0));
       plinth.receiveShadow = true;
-      const boards = new THREE.Mesh(new THREE.BoxGeometry(w - 0.1, 0.12, d - 0.1), lightWood);
+      const boards = new THREE.Mesh(new THREE.BoxGeometry(w - 0.1, 0.12, d - 0.1), floorMaterial('wideoak', { at: [HOUSE.x - w / 2, HOUSE.z - d / 2] }));
       boards.position.set(wx(0), floorY - 0.06, wz(0));
       boards.receiveShadow = true;
       ground.add(plinth, boards);
-      for (let i = -3; i <= 3; i++) {
-        const seam = new THREE.Mesh(new THREE.BoxGeometry(w - 0.2, 0.005, 0.02), darkWood);
-        seam.position.set(0, floorY + 0.003, i * 0.85);
-        house.add(seam);
-      }
 
       const hsWalls = house.children.length; // (the shell the Blender model replaces: js/buildingmodels.js)
       // --- Walls (thickness 0.2) with large modern architectural window openings

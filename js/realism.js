@@ -975,11 +975,11 @@ const TERRAIN_TEXTURE_FILES = {
   grass: 'assets/textures/terrain/grass.jpg',
   dirt: 'assets/textures/terrain/dirt.jpg',
   rock: 'assets/textures/terrain/rock.jpg',
-  sand: 'assets/textures/terrain/sand.jpg',
+  sand: 'assets/textures/cc0/dense_sand_diff_1k.webp',
   snow: 'assets/textures/terrain/snow.jpg'
 };
 // Average colour of each texture (sRGB), so a texture only adds detail and keeps the ground's own colour
-const TERRAIN_TEXTURE_MEANS = { grass: [0.275, 0.344, 0.146], dirt: [0.477, 0.379, 0.28], rock: [0.45, 0.431, 0.396], sand: [0.778, 0.702, 0.546], snow: [0.912, 0.929, 0.953] };
+const TERRAIN_TEXTURE_MEANS = { grass: [0.275, 0.344, 0.146], dirt: [0.477, 0.379, 0.28], rock: [0.45, 0.431, 0.396], sand: [0.58, 0.505, 0.389], snow: [0.912, 0.929, 0.953] };
 const TERRAIN_TEXTURES = { grass: null, dirt: null, rock: null, sand: null, snow: null };
 
 function makeRealisticTerrainMaterial() {

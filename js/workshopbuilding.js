@@ -566,8 +566,7 @@ function buildWorkshop3D() {
       [cladFront, cladFrontDark].forEach(m => { m.transparent = true; m.opacity = 1; });
       const trim = new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.5, metalness: 0.4 });
       const plinth = new THREE.MeshStandardMaterial({ color: 0x8f8f8a, roughness: 0.92 });
-      const conc = wsConcreteTexture();
-      const floorMat = new THREE.MeshStandardMaterial({ color: 0xb9bab5, roughness: 0.55, metalness: 0.05, map: conc });
+      const floorMat = floorMaterial('shopfloor', { own: true, at: [S.x - W / 2, S.z - D / 2], fit: [W, D] });
       const slat = wsSlatTexture();
       const doorMat = new THREE.MeshStandardMaterial({ color: 0xe5e7eb, roughness: 0.45, metalness: 0.45, map: slat, bumpMap: slat, bumpScale: 0.02 });
       // Weathering (M15): a splash band of road dirt up the foot of the walls and doors, worn edges, a
@@ -576,7 +575,6 @@ function buildWorkshop3D() {
         [cladding, cladDark, cladFront, cladFrontDark].forEach(m => hvGrime(m, { world: true, top: 1.5, dirt: 0.42, wear: 0.25, mottle: 0.12, scale: 0.35 }));
         hvGrime(plinth, { world: true, top: 1.0, dirt: 0.5, wear: 0.4, mottle: 0.2, scale: 0.35 });
         hvGrime(doorMat, { world: true, top: 1.2, dirt: 0.45, wear: 0.35, mottle: 0.1, scale: 0.35 });
-        hvGrime(floorMat, { world: true, top: 0.01, dirt: 0.35, wear: 0, mottle: 0.18, scale: 0.22, dirtColor: 0x5a5148 });
       }
       const steel = mmMat('steel'), yellow = mmMat('yellow');
       const glassMat = new THREE.MeshStandardMaterial({ color: 0x9cc7e6, roughness: 0.06, metalness: 0.3, transparent: true, opacity: 0.38, emissive: 0xffd9a0, emissiveIntensity: 0 });
@@ -593,7 +591,7 @@ function buildWorkshop3D() {
       apron.castShadow = false;
       // The paved vehicle lane from door 1 down the east side to the beach (WORKSHOP_LAND.lane)
       const ln = WORKSHOP_LAND.lane, laneZ1 = ln.maxZ - 0.9 - S.z, laneZ0 = hz + 1.1;
-      const asphalt = new THREE.MeshStandardMaterial({ color: 0x55585c, roughness: 0.85, metalness: 0.02, map: conc });
+      const asphalt = floorMaterial('asphalt');
       // (east of x 58.6: the plant's pad, js/plants.js, ends there)
       const lx0 = Math.max(ln.minX, 58.6), lx1 = ln.maxX - 0.3;
       const lanePave = wsPanel(wsGroup, lx1 - lx0, 0.04, laneZ1 - laneZ0, asphalt, (lx0 + lx1) / 2 - S.x, -0.03, (laneZ0 + laneZ1) / 2, 3.2);
@@ -862,7 +860,7 @@ function buildWorkshop3D() {
       mmBox(wsGroup, 0.58, 0.62, 0.58, steel, 2.6, WS_F1 + 0.31, -4.6);
 
       // Floor 2 deck: a steel-framed concrete deck over the main shop (not the high bay, not the lift)
-      const deckMat = new THREE.MeshStandardMaterial({ color: 0xa8a9a4, roughness: 0.6, metalness: 0.05, map: conc, transparent: true, opacity: state.roofCutaway ? 0.18 : 0.95 });
+      const deckMat = floorMaterial('shopfloor', { own: true, at: [S.x - W / 2, S.z - D / 2], fit: [W, D], wear: 0.35, stains: 0.35, extra: { transparent: true, opacity: state.roofCutaway ? 0.18 : 0.95 } });
       const deckX0 = -3.95, liftX0 = WS_LIFT.x - WS_LIFT.w / 2 - 0.1, liftZ0 = WS_LIFT.z - WS_LIFT.d / 2 - 0.1;
       const deckA = wsPanel(wsGroup, liftX0 - deckX0, 0.3, D - 0.3, deckMat, (deckX0 + liftX0) / 2, WS_F2 - 0.3, 0, 3.2);
       const deckB = wsPanel(wsGroup, WS_IN.x - liftX0, 0.3, liftZ0 + WS_IN.z, deckMat, (liftX0 + WS_IN.x) / 2, WS_F2 - 0.3, (liftZ0 - WS_IN.z) / 2, 3.2);
@@ -1558,7 +1556,7 @@ function buildWorkshopHangar3D() {
       const clad = new THREE.MeshStandardMaterial({ color: 0xd3d8de, roughness: 0.5, metalness: 0.22, map: rib, bumpMap: rib, bumpScale: 0.03 });
       const band = new THREE.MeshStandardMaterial({ color: 0x3b4a5e, roughness: 0.5, metalness: 0.25, map: rib, bumpMap: rib, bumpScale: 0.03 });
       const plinth = new THREE.MeshStandardMaterial({ color: 0x8f8f8a, roughness: 0.92 });
-      const floorMat = new THREE.MeshStandardMaterial({ color: 0xb9bab5, roughness: 0.55, metalness: 0.05, map: wsConcreteTexture() });
+      const floorMat = floorMaterial('shopfloor', { own: true, at: [H.x - H.w / 2, H.z - H.d / 2], fit: [H.w, H.d] });
       const slat = wsSlatTexture();
       const doorMat = new THREE.MeshStandardMaterial({ color: 0xe5e7eb, roughness: 0.45, metalness: 0.45, map: slat, bumpMap: slat, bumpScale: 0.02 });
       // Weathered like the Workshop (M15)
@@ -1566,7 +1564,6 @@ function buildWorkshopHangar3D() {
         [clad, band].forEach(m => hvGrime(m, { world: true, top: 1.5, dirt: 0.42, wear: 0.25, mottle: 0.12, scale: 0.35 }));
         hvGrime(plinth, { world: true, top: 1.0, dirt: 0.5, wear: 0.4, mottle: 0.2, scale: 0.35 });
         hvGrime(doorMat, { world: true, top: 1.2, dirt: 0.45, wear: 0.35, mottle: 0.1, scale: 0.35 });
-        hvGrime(floorMat, { world: true, top: 0.01, dirt: 0.35, wear: 0, mottle: 0.18, scale: 0.22, dirtColor: 0x5a5148 });
       }
       const yellow = mmMat('yellow'), navy = mmMat('navy');
       wsPanel(g, H.w + 0.6, 0.38, H.d + 0.6, plinth, 0, -0.3, 0, 3).castShadow = false;

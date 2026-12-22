@@ -666,6 +666,7 @@ const KELO_ACTS = {
   greet: { loop: ['wave'] },
   think: { loop: ['think'] },
   celebrate: { loop: ['celebrate'] },
+  strap: { in: 'kneelDown', loop: ['plantPat'], out: 'kneelUp', hold: 1 },   // (down at his bindings, his hands on them: js/snowgear.js)
   inspect: { in: 'crouchDown', loop: ['inspectLook', 'inspectTouch'], out: 'crouchUp', hold: 1 },
   water: { loop: ['waterPour'], bi: 0.5 },
   paint: { loop: ['paintDab', 'paintStroke', 'paintStroke', 'paintMix', 'paintLook'], hand: 'r' },

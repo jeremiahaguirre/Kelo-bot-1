@@ -122,18 +122,20 @@ function snowGear() {
       if (ownsGear(/snow ?shoes?/i)) return 'snowshoes';
       return null;
     }
+// What is on his feet now (js/snowgear.js): owning them alone does not hold him up (BUG-210)
+function snowWorn() { return typeof gearWorn === 'function' ? gearWorn() : snowGear(); }
 
 // Multiplies his walking step: crawling through deep snow, steady on snowshoes, gliding on skis
 function snowWalkFactor(p) {
       if (state.riding || !inSnow(p)) return 1;
-      const gear = snowGear();
+      const gear = snowWorn();
       if (snowOnStreet(p.x, p.z)) return gear === 'skis' ? 1.15 : SNOW_STREET_PACE;
       return gear === 'skis' ? 1.15 : gear === 'snowshoes' ? 0.8 : 0.28;
     }
 
 // How fast the clock of a walk runs (js/postoffice.js waitForArrival): wading at 0.28 of his pace, a walk may take that
 // much longer before it counts as given up
-function snowWalkClock() { return state.riding || !state.isWalking ? 1 : Math.min(1, snowWalkFactor(state.botPos)); }
+function snowWalkClock() { return typeof snowGearBusy === 'function' && snowGearBusy() ? 0 : state.riding || !state.isWalking ? 1 : Math.min(1, snowWalkFactor(state.botPos)); }
 
 // How deep he is in it now: the snow slopes down to a cleared or bare edge, so he comes up out of it before he steps on
 // the road and goes in over a few steps (he dropped 28 cm in one frame there). Once a frame, from the loop below.
@@ -158,13 +160,13 @@ const snowAhead = { x: 0, z: 0 };
 function snowSink(p) { return snowStep.on && p === state.botPos ? snowStep.v : snowDepthFor(p); }
 function snowDepthFor(p) {
       // (a street's sheet lies on the road he walks on: his soles are on the road, the snow round his feet)
-      if (state.riding || snowGear() || !inDeepSnow(p)) return 0;
+      if (state.riding || snowWorn() || !inDeepSnow(p)) return 0;
       return SNOW_SINK;
     }
 
 // --- Getting stuck, and working out what to do about it ------------------------------------------
 function checkSnowStuck() {
-      if (!state.isWalking || state.riding || state.isSleeping || snowGear() || !inDeepSnow(state.botPos)) return;
+      if (!state.isWalking || state.riding || state.isSleeping || snowWorn() || !inDeepSnow(state.botPos)) return;
       // (indoors, in any building he walks through on a trip: no snow to wade in, and his step titles stay)
       if (typeof indoorTrip !== 'undefined' && indoorTrip && indoorTrip.active) return;
       if (Date.now() - lastStuckAt < 90000) return;

@@ -389,6 +389,7 @@ const state = {
   "rainShelters": 0,
   "plantCare": { "can": 0, "waterings": 0, "feedings": 0, "refills": 0, "firstWiltAt": null },
   "chores": { "tools": {}, "lawn": {}, "last": {}, "counts": {}, "battery": "charger" },   // js/chores.js
+  "snowGear": null,   // where his snowshoes and skis are: js/snowgear.js
   "knowsIceRule": false,
   "knowsIceSafe": false,
   "iceTestedWinter": null,

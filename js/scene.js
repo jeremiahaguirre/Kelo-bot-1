@@ -3490,11 +3490,11 @@ function animateDiorama() {
           weldingSparks.visible = false;
           if (miningDebrisParticles) miningDebrisParticles.visible = false;
           forgeArcLight.intensity = 0;
-        } else if (state.currentLocKey === 'meadow' || state.microPose === 'crouch_inspect') {
+        } else if (state.currentLocKey === 'meadow' || state.microPose === 'crouch_inspect' || state.microPose === 'strap_low') {
           // Crouched down looking closely at something, head tilting, a hand reaching to touch it (js/kelo-clips.js)
           keloGroup.position.set(state.botPos.x, groundY, state.botPos.z);
           keloGroup.rotation.set(0, state.botRotY, 0);
-          keloAction('inspect');
+          keloAction(state.microPose === 'strap_low' ? 'strap' : 'inspect');
           weldingSparks.visible = false;
           if (miningDebrisParticles) miningDebrisParticles.visible = false;
           forgeArcLight.intensity = 0;

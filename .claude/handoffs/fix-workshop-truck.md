@@ -17,7 +17,10 @@ Done
 - 3 BUG-117 seen live, whole job, twice: fix/solid-vehicles 69bcd53d (the build Driving #28 named) and fix/driving-hands2 f01c5426: true, 0 jumps, 0 in the town, 0 page errors. Set up: concrete stock full, jobs shortened, nothing drawn.
   trial/fiftyeighth: the mixer gives up at (58, -31), so the set with this needs Driving's branch.
 - 4 BUG-166 is in the trials. BUG-206: b40ae869 cherry-picked, its own live proof is Workshop #20's.
+- READY: 2518290c (trial/sixtythird merged), clean checkout: 3237 pass, 0 fail, 0 skipped; syntax, duplicate names, build:site, build:web, smoke 161 real models / 0 page errors, old save from main 40b53976 ok. On that build again
+  live: the dump truck's hydraulics (true, 0 jumps), three of the colour pictures. The reload stages ran before the last two merges (gate build of 97eba4f1 for the save from main).
 Open
+- Not run: scripts/solid-check.cjs (its parts do not cover the garage hall on foot), frame times (nothing is drawn more while no job runs but a tin and a ring in the still copy).
 - The north building (north_building.glb) and the jib cranes (pillar_jib.glb, weld_jib.glb) are loaded by js/workshopnorth.js and js/weldcrane.js without either cure: read in the code, not measured.
 - Mixer and grain truck: hydraulic repair only by unit test (they do not wear hydraulics, only when asked for).
 Commands

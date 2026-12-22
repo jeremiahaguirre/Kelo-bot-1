@@ -152,6 +152,9 @@ const REAL_MODELS = [
   { re: /^(?!.*(hay|wheel|power|tractor|tow|handle|toy|sand|leaf)).*\brake\b/, file: 'items/garden-rake.glb', metres: 1.595 },
   { re: /^(?!.*(back|track|toy|handle|power|tractor)).*\bhoe\b/, file: 'items/garden-hoe.glb', metres: 1.492 },
   { re: /pitch ?fork|(hay|manure|stable) fork/, file: 'items/pitchfork.glb', metres: 1.4 },
+  { re: /^(?!.*(rod|kit|tackle)).*(fishing|landing|dip|scoop) nets?\b/, file: 'items/fishing-net.glb', metres: 0.681 },
+  { re: /^(?!.*(barbell|dumbbell|kettle|pepper|door|bike|bicycle|alarm|tower|church|diving|jar|cow|foundry|mou?ld)).*((brass|hand|school|dinner|desk) bells?\b)|^(an? |the )?bell$/, file: 'items/brass-bell.glb', metres: 0.171 },
+  { re: /^(?!.*(milk|egg|\bdog\b|\bpet\b)).*plastic (storage |stacking )?crates?\b/, file: 'items/plastic-crate.glb', metres: 0.6 },
   // building sites and the farm
   { re: /^(?!.*(house|coop|\brun\b|feed|food|egg|roast|soup|wire|toy|rubber|ration)).*(\bhens?\b|\bpullets?\b|(live|laying) chickens?)/, file: 'items/hen.glb', metres: 0.49 },
   { re: /^(?!.*baler).*(bale )?net ?wrap/, file: 'items/net-wrap.glb', metres: 1.242 },
@@ -319,6 +322,7 @@ function putRealModelIn(wrapper, scene) {
       }
       wrapper.userData.drawnModel = null;
       wrapper.add(copyRealModel(scene));
+      if (wrapper.userData.brokenAs && typeof brokenLook === 'function') brokenLook(wrapper, wrapper.userData.brokenAs); // (js/breakage.js)
       wrapper.userData.realModelPending = null;
     }
 

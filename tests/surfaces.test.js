@@ -58,7 +58,7 @@ const bend = (n, extra = '') => json(`(() => { const m = buildItemModel3D(${JSON
 
 it('cloth and leather bend over his hands without stretching, and are themselves again afterwards', () => {
   const shirt = bend('A cotton shirt'), apron = bend('A leather apron'), gloves = bend('Leather work gloves'), blanket = bend('A wool blanket');
-  assert.ok(shirt.drop > 0.12 && shirt.drop < 0.75, JSON.stringify(shirt)); assert.ok(apron.drop > 0.1); assert.ok(shirt.drop > blanket.drop, 'one layer hangs more than a folded stack');
+  assert.ok(shirt.drop > 0.12 && shirt.drop < 0.75, JSON.stringify(shirt)); assert.ok(apron.drop > 0.1); assert.ok(gloves.drop > 0.05, 'empty gloves are soft leather, not a board: ' + gloves.drop); assert.ok(shirt.drop > blanket.drop, 'one layer hangs more than a folded stack');
   for (const r of [shirt, apron, blanket, gloves]) if (r) { assert.ok(r.long < 0.12, JSON.stringify(r)); assert.equal(r.back, true); }
 });
 

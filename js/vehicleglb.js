@@ -78,6 +78,7 @@ function vglbLoadFile(file) {
         const job = () => vglbLoader.load(VGLB_DIR + file, gltf => {
           rec.scene = gltf.scene;
           rec.scene.updateMatrixWorld(true);
+          if (typeof vehicleSurfaceFile === 'function') vehicleSurfaceFile(rec.scene, file);
           done(rec.scene);
         }, undefined, () => {
           // A missing or blocked file just means the drawn model stays
@@ -225,7 +226,7 @@ function vglbApply(wrap, file, glbRoot) {
             o.receiveShadow = true;
             o.userData.realModel = true;       // applyMaterialLook leaves it alone
             o.userData.sharedGeometry = true;  // every copy shares it
-            o.material = Array.isArray(o.material) ? o.material.map(vglbMaterial) : vglbMaterial(o.material);
+            o.material = Array.isArray(o.material) ? o.material.map(m => vglbMaterial(m)) : vglbMaterial(o.material, o);
           });
           holder.add(copy);
         });
@@ -274,13 +275,14 @@ function vglbNothing() {
 
 // Each copy gets its own materials (so fading or tinting one vehicle leaves the rest alone), set up like
 // js/realmodels.js does: glTF colours are linear, and polished metal needs something to reflect
-function vglbMaterial(m) {
+function vglbMaterial(m, mesh = null) {
       const c = m.clone();
       if (typeof matchRendererEncoding === 'function') matchRendererEncoding(c);
       if (c.metalness > 0.3 && !c.envMap && typeof materialReflections === 'function') {
         c.envMap = materialReflections();
         c.envMapIntensity = 1;
       }
+      if (typeof vehicleSurfaceDress === 'function') vehicleSurfaceDress(c, mesh); // (what it is made of: js/vehiclesurfaces.js)
       return c;
     }
 
@@ -392,7 +394,7 @@ function vglbApplyStaged(root, file, glbRoot) {
             if (!o.isMesh) return;
             o.castShadow = true; o.receiveShadow = true;
             o.userData.realModel = true; o.userData.sharedGeometry = true; o.userData.sharedMat = /^drawn/.test(o.material.name || '');
-            o.material = o.userData.sharedMat && own ? own : vglbMaterial(o.material);
+            o.material = o.userData.sharedMat && own ? own : vglbMaterial(o.material, o);
           });
           holder.add(copy);
         });
@@ -424,7 +426,7 @@ function vglbApplyStaged(root, file, glbRoot) {
             if (!o.isMesh) return;
             o.castShadow = true; o.receiveShadow = true;
             o.userData.realModel = true; o.userData.sharedGeometry = true;
-            o.material = vglbMaterial(o.material);
+            o.material = vglbMaterial(o.material, o);
           });
           holder.add(copy);
         });

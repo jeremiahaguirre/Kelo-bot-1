@@ -261,7 +261,7 @@ function weldGloveBend(g, hand, wear, lie) {
             const f = _wglF[k], l = F[i * 4 + 1], w = F[i * 4 + 2], jk = wgStep((l - f.j + 0.011) / 0.022), pd = h < 0 ? 1 : 0;
             // leather folds into the bend of each joint on the palm side and pulls tight over the back of it
             const e1 = Math.exp(-Math.pow((l - f.j) / 0.009, 2)) * f.bend, e0 = Math.exp(-Math.pow((l - 0.004) / 0.011, 2)) * f.bend1, cr = pd * (0.16 * (e1 + e0) - 0.07 * (Math.exp(-Math.pow((Math.abs(l - f.j) - 0.013) / 0.006, 2)) * f.bend)) + (1 - pd) * -0.04 * (e1 + e0);
-            const fw = wgLerp(1, k === 3 ? 0.9 : 0.93, f.fill), fh = wgLerp(1 + 0.12 * slack, k === 3 ? 1.28 : 1.3, f.fill);
+            const fw = wgLerp(1, k === 3 ? 0.98 : 0.93, f.fill), fh = wgLerp(1 + 0.12 * slack, k === 3 ? 1.4 : 1.3, f.fill);
             q.copy(f.q1).slerp(f.q2, jk);
             p.copy(f.b).add(v.set(0, -Math.min(l, f.j) * W.size, 0).applyQuaternion(f.q1)); if (l > f.j) p.add(v.set(0, (f.j - l) * W.size, 0).applyQuaternion(f.q2));
             v.set(s * h * fh * (1 - cr), 0, w * fw * (1 + 0.4 * Math.max(0, cr))).multiplyScalar(W.size).applyQuaternion(q).add(p);

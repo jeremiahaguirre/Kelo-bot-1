@@ -267,12 +267,13 @@ function* laDressAllSteps(W) {
       let seed = 1;
       // how big the biggest thing made of each material is: wall finishes (and their grime) only for building-sized
       // things; a bench, a bin or a planter gets a painted finish (no wall grime)
-      const big = new Map(), box = new THREE.Box3(), size = new THREE.Vector3();
+      const big = new Map(), stands = new Set(), box = new THREE.Box3(), size = new THREE.Vector3();
       W.group.updateMatrixWorld(true);
       W.group.traverse(o => {
         if (!o.isMesh || !o.material || Array.isArray(o.material) || !o.geometry) return;
         if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
         box.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld).getSize(size);
+        if (size.y > 0.5 || Math.max(size.x, size.z) < 4) stands.add(o.material);
         big.set(o.material, Math.max(big.get(o.material) || 0, Math.min(size.y, Math.max(size.x, size.z))));
       });
       yield;
@@ -291,7 +292,7 @@ function* laDressAllSteps(W) {
             const key = m.metalness >= 0.5 ? 'steel'
               : m.metalness >= 0.2 ? 'cladding'
               : (c.r > 0.55 && c.g < 0.42 && c.b < 0.38) ? 'brick'
-              : 'plaster';
+              : stands.has(m) ? 'plaster' : 'stone'; // (all of it lying flat: ground, never a wall's render)
             // (small things keep the drawn finish but not the walls' grime: look.js skips a material already marked)
             if (!building && m.metalness < 0.5) m.userData.lookWeather = 'none (not a wall)';
             finishMaterial(m, key, { seed: seed++ });

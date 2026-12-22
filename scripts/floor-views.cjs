@@ -6,6 +6,7 @@ const { serve, boot } = require('./perf-lib.cjs');
 const [SITE_DIR, OUT, LEVEL = 'high', WHERE = 'valley', HOUR = '12.5', NAMES = 'all'] = process.argv.slice(2);
 // name: [x, z, look x, look z, floor height ('g' the ground there), eye height in metres if not standing]
 const VALLEY = {
+  in_cafe: [-19, 6.6, -19, 0.2, 0.3], in_cyber: [-1.8, 8, -1.8, 1.4, 0.3], in_post_office: [11.1, 8, 11.1, 1, 0.3],
   house: [-7.2, -12.9, -11.5, -16.6, 0.7], porch: [-9.5, -8.4, -9.5, -12, 'g'], storehouse: [9.6, -12.9, 9.6, -17.5, 0.12], museum: [-23, -13.2, -23, -17, 0.4], cafe: [-19, 2.9, -19, -2, 0.1], netnode: [-1.8, 4.2, -1.8, -0.5, 0.1], postoffice: [11.1, 4.2, 11.1, -0.5, 0.1],
   workshop1: [57, -3, 50, -10, 0.17], workshop2: [58, -2, 50, -10, 5.45], workshop3: [58, -2, 50, -10, 13.05], wing: [40, -10, 30, -20, 0.17],
   north1: [46, -40, 34, -52, 0.17], north2: [46, -40, 34, -52, 7.25], north3: [46, -40, 34, -52, 13.65], north4: [46, -40, 34, -52, 20.05], northbay: [44, -76, 38, -84, 0.17],
@@ -32,7 +33,7 @@ const LA = {
   await page.evaluate(() => { window.__rw = renderWorld; renderWorld = () => {}; try { decideNextAction = async () => {}; } catch (e) {} });
   const want = NAMES === 'all' ? Object.keys(V) : NAMES.split(',');
   for (const name of want) {
-    const url = await page.evaluate(async ({ v, la, hour, wet, first, season }) => {
+    const url = await page.evaluate(async ({ name, v, la, hour, wet, first, season }) => {
       const O = la ? LA_ORIGIN : { x: 0, z: 0 }, g = (x, z) => (la ? laGroundLocal(x, z) : getIslandGroundHeight(x, z)), y = v[4] === 'g' ? g(v[0], v[1]) : v[4], ly = v[4] === 'g' ? g(v[2], v[3]) : v[4], up = (v[5] || 1.68) * 1.6;
       if (first) {
         const wn = worldNow, winter = season === 'Winter'; worldNow = function () { const r = wn.apply(this, arguments); return { ...r, hour, season, dayOfYear: winter ? 20 : 200, isNight: hour < 6 || hour > 20 }; };
@@ -41,6 +42,9 @@ const LA = {
         window.__nodraw = false; SKY_STATE.envKey = ''; updateEnvironment();
         if (la) { laLife = () => {}; laShowLayers(true); }
       }
+      // (inside: the room as it is while he is in it)
+      if (la) { const id = Object.keys(laWorld.shops).find(k => k.toLowerCase() === name); laInteriorLight(id ? laWorld.shops[id] : null); }
+      else if (name.startsWith('in_')) { interiorShow(name.slice(3), true); interiorRooms[name.slice(3)].root.updateMatrixWorld(true); }
       if (wet) { matterWetFrame = () => { matterWet[0] = 1; }; matterWet[0] = 1; }
       const put = () => { camera.position.set(v[0] + O.x, y + up, v[1] + O.z); camera.lookAt(v[2] + O.x, ly + 0.2, v[3] + O.z); camera.updateMatrixWorld(true); if (typeof controls !== 'undefined' && controls) controls.target.set(v[2] + O.x, ly, v[3] + O.z); };
       exploreCameraUpdate = () => { put(); return true; }; put();
@@ -49,7 +53,7 @@ const LA = {
       for (let i = 0; i < 2; i++) { put(); if (typeof chunkFrame === 'function') chunkFrame(performance.now() + i * 300); __rw(); }
       const c = document.createElement('canvas'); c.width = renderer.domElement.width; c.height = renderer.domElement.height; c.getContext('2d').drawImage(renderer.domElement, 0, 0);
       return c.toDataURL('image/jpeg', 0.9);
-    }, { v: V[name], la, hour: Number(HOUR), wet: Boolean(process.env.WET), first: name === want[0], season: process.env.SEASON || 'Summer' });
+    }, { name, v: V[name], la, hour: Number(HOUR), wet: Boolean(process.env.WET), first: name === want[0], season: process.env.SEASON || 'Summer' });
     fs.writeFileSync(path.join(OUT, `${name}.jpg`), Buffer.from(url.split(',')[1], 'base64'));
   }
   console.log('page errors', errors.length, errors.slice(0, 3).join(' | '));

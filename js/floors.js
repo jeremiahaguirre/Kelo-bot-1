@@ -113,6 +113,7 @@ function floorShader(sh) {
       sh.vertexShader = FLOOR_VERT_HEAD + sh.vertexShader.replace('#include <project_vertex>', FLOOR_VERT);
       sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', FLOOR_FRAG_MAP).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor = floorR;')
         .replace('#include <normal_fragment_maps>', FLOOR_FRAG_NORMAL).replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n\tradiance *= floorWear.z;\n\tiblIrradiance = mix( vec3( dot( iblIrradiance, vec3( 0.3, 0.59, 0.11 ) ) ), iblIrradiance, floorWear.z );')
+        .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n\treflectedLight.directSpecular *= floorWear.z * floorWear.z;') // (a room's one lamp stands for a whole ceiling of panels: no burnt spot under it)
         .replace('#include <common>', '#include <common>\n' + FLOOR_FRAG_HEAD);
     }
 

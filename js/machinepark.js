@@ -79,23 +79,31 @@ if (typeof registerVehicle === 'function') {
       return v;
     };
 }
-// Old saves: heavy machines on old bays go to their new ones (once)
+// Old saves: heavy machines on old bays go to their new ones (once, right after loading, before anything is drawn). All of them are
+// taken off their old places first: one still standing on its neighbour's old bay would count as in the way there
+const PARK_V4_X = [54.2, 60.6, 67, 73.4, 79.8, 8, 1.6, -4.8, -11.2, -17.6, -24, -30.4, -36.8, -43.2, -49.6, -56];   // (6.4 u apart: he could not walk out from between the two widest)
 function parkMoveOld() {
-      if (!state.vehicles || state.machineParkV === 4) return;
-      const oldSpots = [[26.5, 0.6], [26.5, -4.6], ...(typeof YARD_SLOTS !== 'undefined' ? YARD_SLOTS : []), ...(typeof YARD_OLD_SLOTS !== 'undefined' ? YARD_OLD_SLOTS : []), ...((typeof rwParkingSlots === 'function' && rwParkingSlots()) || [])];
+      if (!state.vehicles || state.machineParkV === 5) return;
+      const oldSpots = state.machineParkV === 4 ? [] : [[26.5, 0.6], [26.5, -4.6], ...(typeof YARD_SLOTS !== 'undefined' ? YARD_SLOTS : []), ...(typeof YARD_OLD_SLOTS !== 'undefined' ? YARD_OLD_SLOTS : []), ...((typeof rwParkingSlots === 'function' && rwParkingSlots()) || [])];
+      const moving = [];
       state.vehicles.forEach(v => {
-        if (!PARK_HEAVY.has(v.kind)) return;
+        // (in the middle of something: on the low-loader or waiting for it, broken down, being driven)
+        if (!PARK_HEAVY.has(v.kind) || v.llHaul || v.broken || v.id === state.riding || state.vehicles.some(r => r.kind === 'lowloader' && r.load === v.id)) return;
         // (v3 parked the excavator in the yard's second bay: it now lives in the Machine Park)
-        const spots = v.kind === 'excavator' ? [...oldSpots, YARD_HEAVY_BAYS[1]] : oldSpots;
-        if (!spots.some(([x, z]) => Math.hypot(v.x - x, v.z - z) < 0.6)) return;
+        const spots = v.kind === 'excavator' && state.machineParkV !== 4 ? [...oldSpots, YARD_HEAVY_BAYS[1]] : oldSpots;
+        if (spots.some(([x, z]) => Math.hypot(v.x - x, v.z - z) < 0.6) || PARK_V4_X.some(x => Math.hypot(v.x - x, v.z + 161) < 2.3)) moving.push({ v, x: v.x, z: v.z });
+      });
+      moving.sort((p, q) => (MACHINE_PARK_OWN[p.v.kind] === undefined) - (MACHINE_PARK_OWN[q.v.kind] === undefined));
+      moving.forEach(({ v }) => { v.x = v.z = 1e6; });
+      moving.forEach(({ v, x, z }) => {
         const type = typeof vehicleTypeFor === 'function' ? vehicleTypeFor(v.name) : null;
         const bays = v.kind === 'mixer' && type && typeof parkingSlotsFor === 'function' ? parkingSlotsFor(type, v.name) : parkBaysFor(v.kind);
         const bay = typeof pickFreeParkingSlot === 'function' && type
           ? pickFreeParkingSlot(bays, type, v.name, v)
           : bays.find(([x, z]) => !state.vehicles.some(o => o !== v && Math.hypot(o.x - x, o.z - z) < 3.2));
-        if (bay) Object.assign(v, { x: bay[0], z: bay[1], rotY: bay[2] !== undefined ? bay[2] : 0 });
+        Object.assign(v, bay ? { x: bay[0], z: bay[1], rotY: bay[2] !== undefined ? bay[2] : 0 } : { x, z });
       });
-      state.machineParkV = 4;
+      state.machineParkV = 5;
       if (typeof renderVehicles3D === 'function') renderVehicles3D();
     }
 // Relocate any saved vehicle stuck inside or clipping the Workshop front glass wall back to its proper bay

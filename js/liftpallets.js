@@ -128,11 +128,11 @@ async function liftPalletSetDown(site, v, floor, pallet, what) {
       const h0 = mesh.userData.carriage ? mesh.userData.carriage.position.y : 0, t0 = mesh.userData.mast ? mesh.userData.mast.rotation.z : 0;
       // (lowered until it stands on the deck, whatever the forks' own height is)
       const fy = fg.getWorldPosition(new THREE.Vector3()).y;
-      // (the mast to where the pallet is level, whatever tilt it was picked up at)
+      // (the mast to where the pallet is level, whatever tilt it was picked up at and however the truck leans from braking)
       const up = new THREE.Vector3(), fwd = new THREE.Vector3(), q4 = new THREE.Quaternion();
       const pitch = t => {
         forkliftMast(v, h0, t); mesh.updateMatrixWorld(true);
-        up.set(0, 1, 0).applyQuaternion(pallet.getWorldQuaternion(q4)); fwd.set(1, 0, 0).applyQuaternion(mesh.getWorldQuaternion(q4));
+        up.set(0, 1, 0).applyQuaternion(pallet.getWorldQuaternion(q4)); fwd.set(1, 0, 0).applyQuaternion(mesh.getWorldQuaternion(q4)).setY(0).normalize();
         return Math.asin(Math.max(-1, Math.min(1, up.dot(fwd))));
       };
       const p0 = pitch(t0), t1 = t0 - p0 / ((pitch(t0 + 0.02) - p0) / 0.02);

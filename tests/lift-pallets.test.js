@@ -31,7 +31,7 @@ describe('Pallets upstairs in the Workshop (BUG-159)', () => {
       m.position.set(WORKSHOP_SITE.x + WS_LIFT.x, wsGroup.position.y + WS_F1, WORKSHOP_SITE.z + WS_LIFT.z); m.rotation.y = Math.PI / 2;
       forkliftMast(v, 0, 0.03); m.updateMatrixWorld(true);
       const p = m.localToWorld(new THREE.Vector3(FL_SIZE.load, 0, 0)); pal.position.copy(p); scene.add(pal); m.userData.load.attach(pal);
-      forkliftMast(v, 0.25, 0.08); m.position.y = wsGroup.position.y + WS_F3;
+      forkliftMast(v, 0.25, 0.08); m.position.y = wsGroup.position.y + WS_F3; m.rotation.order = 'YXZ'; m.rotation.z = 0.04;   // (leaning from braking)
       let lo = 9, gateAtCross = [], low = 9; const deck = wsGroup.position.y + WS_F3;
       const see = () => { m.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(pal); low = Math.min(low, b.min.y - deck); if (b.min.z - WORKSHOP_SITE.z < LIFT_NORTH_GATE.z && b.max.z - WORKSHOP_SITE.z > LIFT_NORTH_GATE.z) gateAtCross.push(liftNorthGates[3].k); };
       const steps = async (n, fn) => { for (let i = 1; i <= n; i++) { fn(i / n); see(); } };

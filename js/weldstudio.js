@@ -10,6 +10,49 @@
 const WELD_STUDIO = { x: MAP_LAYOUT.weld.x, z: MAP_LAYOUT.weld.z };
 let weldStudio = null;
 
+// The welder on its cart (assets/models/workshop/weld-cart.glb, tools/blender/workshop/weld_cart.py): a multi-process
+// machine of the Lincoln Power MIG 215 MPi class, case 0.279 x 0.590 x 0.380 m (the maker's 11 x 23.2 x 15 in, from web
+// search text), on a cart with the bottle behind it. It was drawn at 0.39 x 0.28 x 0.26 m.
+// Sizes and marks in units (1.6 a metre), the cart's own space: x right, z to the front, y from the floor.
+const WELD_CART_AT = { x: 1.65, z: 0.35 };
+const WELD_CART = { w: 0.4464, d: 0.944, h: 0.608, shelf: 0.3344, front: 0.2352, hinge: { x: 0.2264, y: 0.6384, z: -0.16 } };
+const WELD_CART_MARKS = {
+  gunSocket: [-0.128, 0.66, 0.26], workSocket: [0.128, 0.66, 0.26], gasInlet: [0.176, 0.86, -0.744], bottle: [0, 0.112, -0.888],
+  spool: [0.1312, 0.672, -0.5], hoodHook: [-0.2944, 1.0, 0.1], gunHook: [-0.2944, 0.84, -0.12], regulatorHook: [0.224, 1.176, -1.0352],
+  clampRest: [0.096, 0.2144, 0.12], glovesRest: [0, 0.95, 0], knobs: [-0.0888, 0.84, 0.27]
+};
+function weldCartBuild() {
+      const cart = new THREE.Group();
+      Object.entries(WELD_CART_MARKS).forEach(([name, p]) => { const o = new THREE.Object3D(); o.name = name; o.position.set(...p); cart.add(o); });
+      cart.userData.knobs = [];
+      let rec = null;
+      const model = () => {
+        const m = woodGlbClone(rec.scene);
+        m.scale.setScalar(1.6);
+        cart.userData.stand.forEach(o => cart.remove(o));
+        cart.add(m);
+        cart.userData.stand = [];
+        cart.userData.glb = m;
+        const was = cart.userData.door, d = cart.userData.door = m.getObjectByName('door');
+        cart.userData.knobs = [m.getObjectByName('knob_0'), m.getObjectByName('knob_1')];
+        d.rotation.y = was ? was.rotation.y : 0;
+        if (weldStudio && weldStudio.cart === cart) { weldStudio.door = d; weldStudio.knobs = cart.userData.knobs; }
+      };
+      // (until the model is in, or if it does not load: plain boxes of its size)
+      const C = WELD_CART, paint = color => new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0.2 });
+      const box = (w, h, d, x, y, z, color) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), paint(color)); o.position.set(x, y, z); return o; };
+      const door = new THREE.Group();
+      door.position.set(C.hinge.x, C.hinge.y, C.hinge.z);
+      door.add(box(0.01, 0.52, 0.52, 0.005, 0, -0.26, 0x1a408c));
+      cart.userData.door = door;
+      cart.userData.stand = [door, box(C.w, C.h, C.d, 0, C.shelf + C.h / 2, C.front - C.d / 2, 0x1a408c), box(0.48, 0.03, C.d + 0.06, 0, C.shelf - 0.015, C.front - C.d / 2, 0x1a1c1f),
+        box(0.48, 0.02, 0.32, 0, 0.1, -0.88, 0x1a1c1f), ...[-0.184, 0.184].map(x => box(0.035, 1.15, 0.035, x, 0.67, -1.0352, 0x1a1c1f))];
+      cart.userData.stand.forEach(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } cart.add(o); });
+      // (after the bundle has run: woodGlb is js/woodshop.js, later in it)
+      if (typeof document !== 'undefined') setTimeout(() => { rec = typeof woodGlb === 'function' ? woodGlb('weld-cart.glb') : null; if (rec) rec.promise.then(sc => { if (sc) model(); }); }, 0);
+      return cart;
+    }
+
 // Concrete with trowel marks, stains, and burn marks where hot slag and spatter land around the table
 function scorchedConcreteTexture() {
       const size = 512, c = document.createElement('canvas');
@@ -155,50 +198,11 @@ function buildWeldingStudio3D() {
       cyl(0.012, 0.012, 0.28, std(0x6e4b2a, 0.8), 0.6, T + 0.015, -0.4, 6, 0, 0.6, Math.PI / 2);
       box(0.12, 0.03, 0.03, blackSteel, 0.68, T + 0.015, -0.52, 0, 0.6, 0);
 
-      // --- MIG welder on its cart, front facing the open shop. The hoses, cables, regulator, gas
-      // cylinder, wire spool, hood and gloves are put in place by js/welding.js as he sets up; these
-      // empty markers are where each one connects.
-      const cart = new THREE.Group();
-      const mark = (name, x, y, z) => { const o = new THREE.Object3D(); o.name = name; o.position.set(x, y, z); cart.add(o); return o; };
-      box(0.7, 0.05, 0.5, darkPaint, 0, 0.18, 0, 0, 0, 0, cart);
-      box(0.7, 0.04, 0.5, darkPaint, 0, 0.5, 0, 0, 0, 0, cart);
-      [[-0.33, -0.23], [0.33, -0.23], [-0.33, 0.23], [0.33, 0.23]].forEach(([x, z]) => box(0.03, 0.4, 0.03, darkPaint, x, 0.33, z, 0, 0, 0, cart));
-      [[-0.3, -0.21], [0.3, -0.21], [-0.3, 0.21], [0.3, 0.21]].forEach(([x, z]) => cyl(0.07, 0.07, 0.04, rubber, x, 0.07, z, 10, 0, 0, Math.PI / 2, cart));
-      // The bottle rack at the back: a low platform, two uprights and the push handle
-      box(0.34, 0.04, 0.3, darkPaint, 0.12, 0.1, -0.42, 0, 0, 0, cart);
-      [-0.05, 0.29].forEach(x => box(0.03, 1.05, 0.03, darkPaint, x, 0.62, -0.57, 0, 0, 0, cart));
-      cyl(0.016, 0.016, 0.42, rubber, 0.12, 1.15, -0.57, 8, 0, 0, Math.PI / 2, cart);
-      // The machine: blue case, black front panel with a display, two knobs and the output sockets
-      box(0.62, 0.42, 0.45, welderBlue, 0, 0.73, 0, 0, 0, 0, cart);
-      box(0.5, 0.32, 0.02, std(0x1a1a1a, 0.4), 0, 0.75, 0.232, 0, 0, 0, cart);
-      box(0.1, 0.045, 0.006, new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x16a34a, emissiveIntensity: 0.8 }), 0.14, 0.86, 0.243, 0, 0, 0, cart);
-      const knobs = [[-0.13, 0.84], [0.0, 0.84]].map(([x, y]) => cyl(0.03, 0.03, 0.03, std(0xdddddd, 0.4), x, y, 0.25, 12, Math.PI / 2, 0, 0, cart));
-      cyl(0.03, 0.03, 0.025, std(0xb08d3c, 0.35, 0.9), -0.15, 0.66, 0.246, 12, Math.PI / 2, 0, 0, cart);   // euro gun socket
-      cyl(0.024, 0.024, 0.025, std(0x111111, 0.6), 0.16, 0.66, 0.246, 12, Math.PI / 2, 0, 0, cart);       // work (-) socket
-      cyl(0.012, 0.014, 0.05, std(0xb08d3c, 0.35, 0.9), 0.2, 0.86, -0.245, 8, Math.PI / 2, 0, 0, cart);   // gas inlet
-      // Wire-feed compartment door on the right side, hinged at the front
-      const door = new THREE.Group();
-      door.position.set(0.313, 0.73, 0.21);
-      box(0.012, 0.38, 0.4, welderBlue, 0, 0, -0.2, 0, 0, 0, door);
-      box(0.014, 0.06, 0.02, std(0x111111, 0.5), 0.004, 0, -0.37, 0, 0, 0, door);
-      cart.add(door);
-      // The spindle the wire spool goes on, and the drive rolls that feed the wire to the gun
-      cyl(0.012, 0.012, 0.12, steel, 0.24, 0.76, -0.08, 8, 0, 0, Math.PI / 2, cart);
-      [0.84, 0.8].forEach(y => cyl(0.022, 0.022, 0.02, std(0xb08d3c, 0.35, 0.9), 0.28, y, 0.14, 10, 0, 0, Math.PI / 2, cart));
-      // Hooks: the hood and gun hang on the left side; the regulator waits on the handle
-      [[-0.32, 1.02, 0.1], [-0.32, 0.86, -0.12]].forEach(([x, y, z]) => cyl(0.008, 0.008, 0.08, steel, x - 0.04, y, z, 6, 0, 0, Math.PI / 2, cart));
-      mark('gunSocket', -0.15, 0.66, 0.26);
-      mark('workSocket', 0.16, 0.66, 0.26);
-      mark('gasInlet', 0.2, 0.86, -0.27);
-      mark('bottle', 0.12, 0.12, -0.42);
-      mark('spool', 0.24, 0.76, -0.08);
-      mark('hoodHook', -0.38, 1.0, 0.1);
-      mark('gunHook', -0.38, 0.84, -0.12);
-      mark('regulatorHook', 0.12, 1.1, -0.6);
-      mark('clampRest', 0.12, 0.215, 0.05);
-      mark('glovesRest', 0.05, 0.95, 0.0);
-      mark('knobs', -0.06, 0.84, 0.27);
-      cart.position.set(1.65, 0.03, 0.35);
+      // --- The MIG/TIG welder on its cart, front facing the open shop: a real-size Blender model (weldCartBuild). The hoses,
+      // cables, regulator, gas cylinder, wire spool, hood and gloves are put in place by js/welding.js as he sets up;
+      // the empty marks are where each one connects.
+      const cart = weldCartBuild(), door = cart.userData.door, knobs = cart.userData.knobs;
+      cart.position.set(WELD_CART_AT.x, 0, WELD_CART_AT.z);
       g.add(cart);
 
       // --- Spare gas cylinders chained to the back wall (shown when he has a spare one)
@@ -305,7 +309,7 @@ function buildWeldingStudio3D() {
         const walls = [...obstacleWall(X - 1.95, Z - 2.12, X + 2.95, Z - 2.12, 0.3), ...obstacleWall(X - 1.88, Z - 2.12, X - 1.88, Z + 0.06, 0.3)];
         walls.forEach((o, i) => { o.legacy = i ? [] : legacy; });
         addObstacle(walls, { x: X + 2.88, z: Z, r: 0.12, legacy: [] }, { x: X + 2.88, z: Z - 2.12, r: 0.12, legacy: [] });
-        w(-1.6, -1.2, 0.4); w(-1.5, -0.15, 0.35); w(-1.45, 0.6, 0.25); w(1.65, 0.3, 0.45); w(-1.72, 1.5, 0.15);
+        w(-1.6, -1.2, 0.4); w(-1.5, -0.15, 0.35); w(-1.45, 0.6, 0.25); w(1.65, 0.3, 0.45); w(1.65, -0.35, 0.4); w(-1.72, 1.5, 0.15);
       }
       return g;
     }

@@ -1,6 +1,6 @@
 // node look.cjs <snippet.js> <shots dir>   env: SITE PORT Q (query) W H
 const { chromium } = require('playwright'); const http = require('http'), fs = require('fs'), path = require('path');
-const ROOT = process.env.SITE || '/home/user/Kelo-bot-1/_site', PORT = +(process.env.PORT || 8961), SHOTS = process.argv[3] || '/tmp/claude-0/s/477742299661/scratchpad/shots';
+const ROOT = process.env.SITE || '/home/user/Kelo-bot-1/_site', PORT = +(process.env.PORT || 8961), SHOTS = process.argv[3] || '/tmp/shots';
 fs.mkdirSync(SHOTS, { recursive: true });
 const T = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.glb': 'model/gltf-binary', '.wasm': 'application/wasm', '.svg': 'image/svg+xml' };
 const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html'; const f = path.join(ROOT, p); if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'Content-Type': T[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); });

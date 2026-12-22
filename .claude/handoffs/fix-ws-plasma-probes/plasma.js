@@ -2,7 +2,7 @@
 await Promise.all(['plasma-table.glb'].map(f => woodGlb(f).promise));
 for (let i = 0; i < 60 && !keloIsFree(); i++) await wait(100);
 const R = { busy: !keloIsFree(), frames: 0, maxHand: 0, big: [], says: [], gjump: 0 };
-inSnow = () => false; wsWorldHourMs = () => 6000;
+inSnow = () => false; if (window.HOUR_MS) wsWorldHourMs = () => window.HOUR_MS;   // (else the game's own time)
 workshopState().known.plasma = workshopState().known.plasma || { at: Date.now() };
 ['steelPlate', 'plasmaKit', 'weldHelmet', 'gloves'].forEach(k => { const s = WORKSHOP_SUPPLIES[k]; state.toolInventory.push(s.ask); });
 R.ready = machineReady('plasma', {}, {});
@@ -17,8 +17,11 @@ while (done === null && performance.now() - t0 < 420000) {
   if (u && u.gantry) { const p = plasmaToolAt(u); if (lastG) R.gjump = Math.max(R.gjump, Math.hypot(p.x - lastG.x, p.z - lastG.z)); lastG = p; }
   const f = typeof keloReach !== 'undefined' && keloReach ? keloReach.fn : null;
   if (f && /Cutting|sheet|plate|Lifting|Setting|scrap/.test(say)) { try { const q = f(); for (const [sd, nm] of [['r', 'right'], ['l', 'left']]) if (q && q[sd]) { const w = weldPalmWorld(V(0, 0, 0), weldGloveHand(nm)); const c = w.distanceTo(q[sd]) / 1.6 * 100; const e = (R.hands = R.hands || {})[say + ' ' + nm] = (R.hands[say + ' ' + nm] || { n: 0, end: 0, max: 0 }); e.n++; e.end = r2(c); e.max = Math.max(e.max, r2(c)); } } catch (e) { R.handErr = e.message; } }
+  // (what he carries: how far each palm is from its box, while he holds it and nothing is being handed over)
+  if (carriedObject && carriedObject.userData.wshPiece) { const bx = new THREE.Box3().setFromObject(carriedObject), pl = ['right', 'left'].map(nm => bx.distanceToPoint(weldPalmWorld(V(0, 0, 0), weldGloveHand(nm))) / 1.6 * 100); const e = (R.carry = R.carry || {})[say] = (R.carry[say] || { n: 0, near: 0, far: 0, worst: 0 }); e.n++; const nr = Math.min(...pl), fr = Math.max(...pl); e.near += nr; e.far += fr; if (fr > e.worst) { e.worst = r2(fr); e.at = [state.isWalking, keloHandoffBusy(), bx.min.toArray().map((v, i) => r2(v - k.toArray()[i]))]; } if (/Setting|Onto|Laying/.test(say) && state.isWalking && !(shots.carry > 40)) { shots.carry = (shots.carry || 0) + 1; if (shots.carry % 12 === 1) await shootW('carry-' + shots.carry, V(k.x + 1.6, k.y + 1.8, k.z + 2.6), V(k.x, k.y + 1, k.z), 45); } }
   const key = /^Cutting/.test(say) ? (u && u.arc.visible ? 'cutting' : 'console') : /stack/.test(say) ? 'stack' : /Laying/.test(say) ? 'laying' : /Setting/.test(say) ? 'setting' : /skeleton/.test(say) ? 'skeleton' : null;
   if (key && m) { shots[key] = (shots[key] || 0) + 1; if (shots[key] === 12) await shoot('pl-' + key, [6.0, 2.9, -11.4], [4.1, 1.2, -13.8], 48); }
 }
+Object.values(R.carry || {}).forEach(e => { e.near = r2(e.near / e.n); e.far = r2(e.far / e.n); });
 R.frames = n; R.fps = r2(n / ((performance.now() - t0) / 1000)); R.done = done; R.made = (state.workshop.made || []).slice(-1); R.cycles = (state.workshop.cycles || []).map(c => [c.key, c.durMs]); R.glb = !!wsModels.plasma?.userData.glb; R.pos = [r2(keloGroup.position.x - S.x), r2(keloGroup.position.z - S.z)]; R.shots = shots;
 return R;

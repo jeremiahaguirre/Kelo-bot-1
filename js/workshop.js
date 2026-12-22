@@ -135,6 +135,7 @@ function weldPieceOnTable(piece, scale = null, assembled = false, onPallet = fal
       piece.traverse(o => {
         if (o.isMesh && o.material) {
           o.material = Array.isArray(o.material) ? o.material.map(m => m.clone()) : o.material.clone();
+          if (typeof weldHotPlate === 'function') [].concat(o.material).forEach(weldHotPlate);   // (the steel beside a weld glows)
           o.userData.isLabel = false;
         }
       });

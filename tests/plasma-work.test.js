@@ -143,7 +143,7 @@ describe('the plasma table and the welder in the wing', () => {
     assert.equal(r.floor, 1); assert.equal(r.migtig, 1);
     assert.ok(!r.upstairs.includes('plasma') && !r.upstairs.includes('migtig'), 'neither is upstairs any more');
     assert.ok(r.x1 < r.bar - 0.1, 'clear of the bar rack'); assert.ok(r.z1 < r.aisle - 0.05, 'clear of the forklift aisle');
-    assert.ok(r.x0 > r.pillar + 0.8, 'a way past the crane pillar'); assert.ok(r.z0 - r.benchStand > 0.4, `he fits at the bench behind it (${(r.z0 - r.benchStand).toFixed(2)})`);
+    assert.ok(r.x0 > r.pillar + 0.8, 'a way past the crane pillar'); assert.ok(r.z0 - r.benchStand > 0.96, `60 cm behind him at the bench (${(r.z0 - r.benchStand).toFixed(2)})`);
     r.spares.forEach(q => assert.ok(Math.hypot(q[0] - r.rack.x, q[1] - r.rack.z) < 1e-6, 'the spare pallets are in the racking'));
     assert.ok(r.circles.every(c => Math.hypot(c.x - r.stand.x, c.z - r.stand.z) > c.r), 'where he stands is free'); assert.ok(r.stand.z - r.z1 < 0.5, 'near enough to reach over it');
   });

@@ -1692,6 +1692,12 @@ async function driveVehicleRun(v, target, label, opts = {}) {
             await waitForDriveArrival(300000, 40000);
           }
         }
+        // (a crawler still not facing its way: round on the spot)
+        if (posed && state.riding === v.id && mesh && typeof manSpinTo === 'function' && Math.hypot(state.botPos.x - target.x, state.botPos.z - target.z) < 3) {
+          const want2 = opts.rotY + Math.PI / 2, me = drvSize(v, mesh);
+          const t0 = driveGameMs(), spin = me.tracked && Math.abs(manWrap(state.botRotY - want2)) > 0.05 && manSpinTo(state.botPos, state.botRotY, want2, me);
+          while (spin && manState.traj && state.riding === v.id && vehFramesRunning() && driveGameMs() - t0 < 20000) await new Promise(r => setTimeout(r, 50));
+        }
       } finally {
         if (posed) manSetPoseGoal(null);
       }

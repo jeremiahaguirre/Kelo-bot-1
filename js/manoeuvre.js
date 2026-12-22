@@ -737,6 +737,19 @@ function manConsider(from, route, to, force = false, noBay = false) {
       manState.tried = key;
       return manStart({ x: from.x, z: from.z, h }, { x: P.x, z: P.z, h: dirH }, me, { tol: 1.5, tolH: 0.45 }, to);
     }
+// A crawler that stands on its spot turns there to face `h`, one track forward and one back, at a crawler's pace, where its
+// body has room to swing. (Past the edge of the route grid no turn is planned for it, and the excavator stood 90 degrees
+// off at the garage hall.) True if it has begun
+const MAN_SPIN = 0.5;   // rad/s
+function manSpinTo(p, from, h, me) {
+      if (!me || !me.tracked || manState.traj || typeof rigGround !== 'function') return false;
+      const s = { x: p.x, z: p.z, h: from }, clear = rigClear(me, rigGround(me, s, s), drvOtherVehicles(me)), off = manWrap(h - from);
+      for (let k = 0.1; k < Math.abs(off) + 0.1; k += 0.1) if (!clear({ x: p.x, z: p.z, h: from + Math.sign(off) * Math.min(k, Math.abs(off)) })) return false;
+      const T = [{ x: p.x, z: p.z, h: from, rev: false }];
+      T.spin = h; T.turned = 0;
+      Object.assign(manState, { traj: T, i: 0, s: 0, v: 0, pause: 0, goal: { ...state.targetPos }, rider: state.riding });
+      return true;
+    }
 // Each movement step while a manoeuvre runs: the next pose along it (null when none)
 function manPose(dt) {
       const M = manState, T = M.traj;
@@ -763,6 +776,13 @@ function manPose(dt) {
           else { if (typeof currentPathKey !== 'undefined') currentPathKey = ''; return null; }
         }
         return { x: T[0].x, z: T[0].z, h: T[0].h, v: 0, rev: false };
+      }
+      // (a crawler turning on the spot, manSpinTo)
+      if (T.spin !== undefined) {
+        const off = manWrap(T.spin - T[0].h), w = Math.min(MAN_SPIN, 0.1 + T.turned * 1.5, 0.1 + Math.abs(off) * 1.5) * dt, end = Math.abs(off) <= w;
+        T[0].h += end ? off : Math.sign(off) * w; T.turned += w;
+        if (end) { M.traj = null; if (typeof currentPathKey !== 'undefined') currentPathKey = ''; }
+        return { x: T[0].x, z: T[0].z, h: T[0].h, v: 0, rev: false, done: end };
       }
       if (M.pause > 0) { M.pause -= dt; return { x: T[M.i].x, z: T[M.i].z, h: T[M.i].h, v: 0, rev: T[M.i].rev }; }
       // speed: easing up, slowing to a stop before a change of direction and at the end

@@ -124,4 +124,13 @@ describe('beside the grid, and inside something', () => {
     assert.ok(r.most < 0.5, 'most in one step: ' + r.most);
     assert.ok(r.moved > 1, 'it does get out: ' + r.moved);
   });
+  it('a crawler on its spot turns there to the way it was to face, at a crawler\'s pace, or not at all where it has no room', () => {
+    const r = get(`const ex = { ...me, tracked: true, len: 6, half: 2, cx: 0, kind: 'excavator' }, p = { x: 104.5, z: -110.2 }; drvRiding = () => ex; drvOtherVehicles = () => []; state.targetPos = { ...p };
+      const go = obs => { worldObstacles = obs; manState.traj = null; const on = manSpinTo(p, 0.03, 0.04 + Math.PI / 2, ex); manState.rider = state.riding; let h = 0.03, n = 0, most = 0, q = null;
+        for (; on && manState.traj && n < 2000; n++) { q = manPose(1 / 60); most = Math.max(most, Math.abs(q.h - h) * 60); h = q.h; } return { on, h, s: n / 60, most, x: q && q.x }; };
+      return JSON.stringify([go([]), go([{ x: 108, z: -108, hw: 0.4, hd: 0.4 }])]);`);
+    assert.ok(r[0].on && Math.abs(r[0].h - 0.04 - Math.PI / 2) < 1e-6 && r[0].x === 104.5, JSON.stringify(r[0]));
+    assert.ok(r[0].most <= 0.51 && r[0].s > 3 && r[0].s < 8, JSON.stringify(r[0]));
+    assert.equal(r[1].on, false);
+  });
 });

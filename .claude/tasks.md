@@ -240,7 +240,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-178 [seen, LA looks #9; before its work too] In LA a shop's room light comes on at once as he enters. Owner: Performance #6 (LA files).
 
 - [x] BUG-179 [seen once, Forklift #1] driveVehicle (js/driving.js) catches up a stall in steps of 21 to 25 cm. Owner: Driving #25. CLOSED, not a bug: a slow frame moves on at most 1/6 s of game time (js/scene.js keloSimAdvance).
-- [ ] BUG-180 [read, Forklift #1] The parts pallet in parking bay 1 still appears when a forklift run starts. Owner: next Forklift machine, fix/forklift-real2. Also (read, Forklift #3): when the delivered crate still stands, the run does not use it; a second pallet with the same goods appears. Plan: one stack of empties beside the welding spares, shared with the welding (js/weldcrane.js), and the standing crate itself is used. Old saves where a paid crate had vanished: the goods are still counted and used, tried live with a made save.
+- [ ] BUG-180 [read, Forklift #1] The parts pallet in parking bay 1 still appears when a forklift run starts. Owner: next Forklift machine, fix/forklift-real2. Also (read, Forklift #3): when the delivered crate still stands, the run does not use it; a second pallet with the same goods appears. Plan: one stack of empties beside the welding spares, shared with the welding (js/weldcrane.js), and the standing crate itself is used. Old saves where a paid crate had vanished: the goods are still counted and used, tried live with a made save. One shared stack with the welding on fix/forklift-real2 506c4cd (live, both users in turn; 3071 pass); left: the big hangar's own pallet. Forklift #4.
 
 - [ ] BUG-181 [live, Gloves #5; the same on d73e178f] At the welding table his hands jump 30 to 60 cm in one frame between steps. Owner: Gloves #6, fix/gloves4. In work on fix/gloves4: a whole weld, 60 to 16 cm at most at the table, one frame of 22 cm left outdoors. FIXED on fix/gloves4 f7e5447 (a whole weld, 60 to 16 cm at most in a frame).
 - [ ] BUG-182 [Gloves #5] Glazing the greenhouse and the dome is still done bare-handed; sheet-metal gloves only where he fetches the metal from the Storehouse. Owner: Gloves #6. FIXED on fix/gloves4 f7e5447 (on for the whole job; greenhouse, dome and shed roof live).
@@ -278,7 +278,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-203 [live, Forklift #3, only on fix/factory-line3] A pallet set on floor 2's top shelf ends 5 cm too low, in the beams. Owner: Electronics floor #7 (use flSetDown).
 - [x] BUG-204 [probe, Forklift #3; main not checked] The forklift passes through panels at three doors; whether they are doors that stay shut is being looked at. Owner: Forklift #3, fix/forklift-real2. They are roller doors that do open; the probe did not follow their curtains. Being measured again. NOT A BUG: measured, the doors are open when the truck passes.
 
-- [ ] BUG-205 [seen and measured, Forklift #3] The yellow gate at the freight lift on the north building's upper floors (js/workshopnorth.js:795) never opens: the forklift and its load drive straight through it. Owner: Forklift #3, fix/forklift-real2. Built on fix/forklift-real2 after 7d21db2; full gates and live checks running.
+- [ ] BUG-205 [seen and measured, Forklift #3] The yellow gate at the freight lift on the north building's upper floors (js/workshopnorth.js:795) never opens: the forklift and its load drive straight through it. Owner: Forklift #3, fix/forklift-real2. Built on fix/forklift-real2 after 7d21db2; full gates and live checks running. FIXED on fix/forklift-real2 506c4cd (the truck live, on foot by test).
 
 - [ ] BUG-206 [read, Workshop #19] An engine pull on a machine at the column lifts or on the floor rolls the hoist to the two-post lift's spot (js/garagehall.js HOIST_WAY). Owner: Workshop #20, fix/workshop-next.
 
@@ -297,6 +297,8 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-217 [measured, Forklift #3] On a slope two corners of that pallet hang 5 and 7 cm in the air. Owner: Forklift #3, with heavyLie of fix/item-models9.
 
 - [ ] BUG-218 [seen, LA shop fronts #1] LA at night: Sunset Threads and most shop windows are dark, no light from inside. Owner: LA shop fronts #1, fix/la-fronts2.
+
+- [ ] BUG-219 [seen once, Forklift #3, not looked into] Walking to the e-scooter he moved 53 to 68 cm in one frame, four times (frames of 51 to 74 ms). Owner: Ways on foot #1.
 
 **On branches, not on main (fix before their merge)**
 - [x] BUG-107 (on main 2026-12-22) [live, fix/garage-yard] The engine job refuses at once, "couldn't get into the Workshop just now" (last 2 of 2 runs, cause not found). Owner: Workshop #14. The live check's own fault, engine job runs to the end; fix/garage-yard bdb0ba4b.

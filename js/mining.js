@@ -218,6 +218,43 @@ function digToolModelName(site) {
 // Kelo-1 goes to a spot and digs. Returns what happened.
 let digWorkActive = false;
 async function digAt(x, z, originLabel = 'Digging') {
+// He goes to an old hole and shovels its pile back in, a layer at a time, until the ground is as it was; then the
+// site is off his list. False when he could not get there (the hole stays, and stays on the list).
+const DIG_FILL_STEPS = 5;
+async function fillDigSite(site) {
+      const p = pileOffset(site);
+      state.currentLocKey = 'custom';
+      state.customPlaceName = 'an old dig site';
+      state.microPose = 'normal';
+      state.moodEmoji = '⛏️';
+      state.moodTitle = 'Going to fill in his oldest hole';
+      state.speechBubble = 'I have enough holes open. The oldest one gets filled in before I start another.';
+      renderAllUI();
+      if (!(await walkThere({ x: site.x - 0.9, z: site.z }, 'my old dig site'))) return false;
+      if (typeof setCarriedObject === 'function') setCarriedObject(buildItemModel3D('shovel', { label: false }));
+      state.botRotY = Math.atan2(p.x - state.botPos.x, p.z - state.botPos.z);
+      state.moodTitle = 'Filling in an old hole';
+      state.microPose = 'digging';
+      renderAllUI();
+      const depth = site.depth, dirt = site.dirt;
+      for (let left = DIG_FILL_STEPS - 1; left >= 0; left--) {
+        await new Promise(r => setTimeout(r, jobMinutesMs(1)));
+        const reach = 1.6 + site.depth * 0.45;
+        site.depth = Math.round(depth * left / DIG_FILL_STEPS * 100) / 100;
+        site.dirt = Math.round(dirt * left / DIG_FILL_STEPS * 100) / 100;
+        refreshTerrainAround(site.x, site.z, reach);
+        updateDirtPile3D(site);
+        state.botAltitudeY = getIslandGroundHeight(state.botPos.x, state.botPos.z);
+        savePersistentBrainState();
+      }
+      delete dirtPileMeshes[site.id];   // (its last clods went with the last of the dirt, updateDirtPile3D)
+      state.digSites = state.digSites.filter(s => s !== site);
+      if (typeof setCarriedObject === 'function') setCarriedObject(null);
+      state.microPose = 'normal';
+      savePersistentBrainState();
+      return true;
+    }
+
       if (state.isBusy || state.isBuilding || state.isPracticing) return 'busy';
       x = Math.round(clampNumber(x, WORLD_MIN_X + 1, WORLD_MAX_X - 1, 0) * 10) / 10;
       z = Math.round(clampNumber(z, WORLD_VALLEY_MIN_Z + 1, 7, -20) * 10) / 10;
@@ -274,7 +311,8 @@ async function digAt(x, z, originLabel = 'Digging') {
         if (!site) {
           site = { id: 'dig-' + Date.now(), x, z, depth: 0, dirt: 0, finds: [], startedAt: Date.now(), pile: pileSideFor(x, z) || undefined };
           state.digSites.unshift(site);
-          if (state.digSites.length > MAX_DIG_SITES) state.digSites.length = MAX_DIG_SITES;
+        // Room for one more? The oldest hole is filled back in first, with its own dirt
+        while (!site && state.digSites.length >= MAX_DIG_SITES) if (!(await fillDigSite(state.digSites[state.digSites.length - 1]))) return 'blocked';
         }
         const placeLabel = site.z < -14 ? `the mountain dig (${site.x}, ${site.z})` : `the dig site (${site.x}, ${site.z})`;
         state.currentLocKey = 'custom';

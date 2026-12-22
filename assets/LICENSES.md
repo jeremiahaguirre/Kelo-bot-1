@@ -150,6 +150,10 @@ at real sizes, with plain PBR colours and no textures. Original work for this pr
 | `items/garden-rake.glb` | 16 KB | `garden-rake.py` | CC0 1.0 (original work) | garden rake |
 | `items/garden-hoe.glb` | 6 KB | `garden-hoe.py` | CC0 1.0 (original work) | hoe |
 | `items/pitchfork.glb` | 14 KB | `pitchfork.py` | CC0 1.0 (original work) | pitchfork |
+| `items/hen.glb` | 35 KB | `hen.py` | CC0 1.0 (original work) | hens, pullets (the farm's own hen, whole) |
+| `items/net-wrap.glb` | 34 KB | `net-wrap.py` | CC0 1.0 (original work) | round-bale net wrap |
+| `items/steel-columns-stair.glb` | 9 KB | `steel-columns-stair.py` | CC0 1.0 (original work) | footbridge steel columns and stair |
+| `items/steel-girders.glb` | 9 KB | `steel-girders.py` | CC0 1.0 (original work) | footbridge edge girders |
 | `items/hand-saw.glb` | 11 KB | `hand-saw.py` | CC0 1.0 (original work) | hand saw |
 | `items/cordless-drill.glb` | 13 KB | `cordless-drill.py` | CC0 1.0 (original work) | cordless drill, power drill |
 | `items/axe.glb` | 7 KB | `axe.py` | CC0 1.0 (original work) | axe, hatchet |

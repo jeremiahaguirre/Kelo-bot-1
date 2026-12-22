@@ -2053,8 +2053,9 @@ function imFuelContainerModel(lower) {
 function imBulkPileModel(lower) {
       const K = imKit();
       const t = Number((lower.match(/(\d+(?:\.\d+)?)\s*t\b/) || [])[1]) || 5;
-      const r = Math.cbrt(t / 1.6 / 0.733), h = r * 0.7;
-      const col = /dust|fine|sand/.test(lower) ? 0xb8ada0 : /topsoil|soil/.test(lower) ? 0x4a3527 : /asphalt/.test(lower) ? 0x27272a : 0x9a958c;
+      const m3 = Number((lower.match(/(\d+(?:\.\d+)?)\s*m³/) || [])[1]) || t / 1.6;
+      const r = Math.cbrt(m3 / 0.733), h = r * 0.7;
+      const col = /shaving|sawdust|wood ?chip/.test(lower) ? 0xd9b98a : /compost|mulch/.test(lower) ? 0x3b2a1e : /dust|fine|sand/.test(lower) ? 0xb8ada0 : /topsoil|soil/.test(lower) ? 0x4a3527 : /asphalt/.test(lower) ? 0x27272a : 0x9a958c;
       const geo = new THREE.ConeGeometry(r, h, 28, 6);
       const p = geo.attributes.position, rnd = seededRandom(Math.round(t * 100));
       for (let i = 0; i < p.count; i++) { if (p.getY(i) > h / 2 - 1e-3 || p.getY(i) < -h / 2 + 1e-3) continue; const k = 1 + (rnd() - 0.5) * 0.12; p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); }
@@ -2255,6 +2256,7 @@ const IM_RULES = [
   [/service kit|repair kit|tune.?up kit|rebuild kit|maintenance kit/, () => imHardwareBagModel('consumables kit')],
   [/culvert/, l => imPipesModel(l)],
   [/runway (edge |threshold )?light|threshold (and end )?light|end light|taxiway light|edge light|windsock|runway designation sign|taxiway sign|lighted .*sign/, l => imAirfieldModel(l)],
+  [/\b(bulk|load)\b.*\d\s*m³|\d\s*m³ (load|bulk)/, l => imBulkPileModel(l)],
   [/(\d+(\.\d+)?\s*t\b.*\bload\b|\bload of\b).*(gravel|stone|aggregate|crusher dust|sand|topsoil|fill|rock)|^(an? )?load of (crushed )?gravel/, l => imBulkPileModel(l)],
   [/(drum|barrel) of|jerry ?can|gas can|fuel can|can of (gasoline|diesel|gas|fuel|kerosene)|propane tank|propane bottle|tanker of|bitumen|\b(200|205) ?l\b|55.?gal|gasoline|unleaded|\bdiesel\b|kerosene|jet fuel|\bfuel\b(?! (pump|hose|filter|shutoff|sight|system|valve|gauge|line|tank cap))/, l => imFuelContainerModel(l)],
   [/\btyres?\b|\btires?\b(?! chains)|caster wheels?|main wheels|tailwheel|wheels? with|on rims/, l => imTyreModel(l)],

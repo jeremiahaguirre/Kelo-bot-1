@@ -720,6 +720,8 @@ function splitItemList(name) {
       // So is a thing whose real model shows all of it ("sand bucket and spade", js/realmodels.js)
       const real = typeof realModelEntry === 'function' ? realModelEntry(lower) : null;
       if (real && real.whole && real.whole.test(lower)) return null;
+      // (and a farm implement by its full name, js/farm2models.js, or a bulk load: "Screened compost, 10 m³ load")
+      if (/\d\s*m³/.test(lower) || ITEM_MODEL_RULES.some(([re]) => re.whole && re.test(lower))) return null;
       if (/^(an? )?(parts kit|tools for|set of|kit of|pair of|box of|bundle of|bag of|survey kit)\b|\b(set|kit)$|^[^:]+:/.test(lower.replace(/\([^)]*\)/g, '').trim())) return null;
       const parts = lower.replace(/\([^)]*\)/g, ' ').split(/\s*(?:,|&|\+|\band\b)\s*/i).map(p => p.trim()).filter(p => p.length > 2);
       if (parts.length < 2 || parts.length > 5 || parts.some(p => !/[a-z]{3}/.test(p))) return null;

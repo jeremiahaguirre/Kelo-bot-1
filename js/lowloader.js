@@ -480,6 +480,16 @@ function lowloaderFrame() {
       }
     }
 if (typeof keloEveryFrame === 'function') keloEveryFrame(lowloaderFrame);
+// (and on the ramps or the deck already before he is posed in its cab, not only after: his hands were posed on the levers of
+// the machine drawn on the ground, up to 130 cm from where they then stood)
+if (typeof updateVehicles === 'function') {
+  const llBaseUpdate = updateVehicles;
+  updateVehicles = function (t) {
+      const r = llBaseUpdate(t);
+      for (const id in llAnim) if (typeof llAnim[id] === 'function') llAnim[id]();
+      return r;
+    };
+}
 // Where a machine stands on the deck, in the trailer's own units: its middle over the middle of the well, its
 // tracks on the deck
 function lowloaderDeckSpot(cargo, cm, ll) {

@@ -1109,6 +1109,8 @@ async function asrsTakeJob(site, job, cur) {
       if (typeof setKeloReach === 'function') setKeloReach(pickupReach);
       await tripPause(300);
       if (job.carried && typeof setCarriedObject === 'function') {
+        // (from here his hands go to the thing itself, js/kelo-handoff.js: held at the belt's middle too, they pulled a long handle askew, and it whipped straight when they let go)
+        if (typeof clearKeloReach === 'function') clearKeloReach(pickupReach);
         setCarriedObject(job.carried(), 0, { from: itemObj || pickupW });
         if (typeof keloHandoffSettled === 'function') await keloHandoffSettled();
       }
@@ -1123,8 +1125,20 @@ async function asrsTakeJob(site, job, cur) {
       if (typeof setStorehouseKioskStatus === 'function') setStorehouseKioskStatus('AS/RS READY', 'idle');
       if (typeof setStorehouseConveyorLed === 'function') setStorehouseConveyorLed('idle');
       await tripPause(250);
+      // (a rake or a shovel, lifted clear of the belt, comes down again before he turns: a step to the side of the
+      // belt, still facing that way, or its top goes through the roof beam and the door's edge on his way out, BUG-123)
+      if (typeof carriedObject !== 'undefined' && carriedObject && typeof keloLongKind === 'function' && keloLongKind(carriedObject)) {
+        const ry = indoorTrip.rotY, off = { x: pickupStand.x - ASRS_STEP_ASIDE, z: pickupStand.z };
+        indoorTrip.faceFn = () => ry;
+        try {
+          await tripWalk([atFloor(off)]);
+          cur = off;
+          for (let i = 0; i < 30 && indoorTrip.active && keloLong.ground > 0.08; i++) await tripPause(50);
+        } finally { indoorTrip.faceFn = null; }
+      }
       return cur;
     }
+const ASRS_STEP_ASIDE = 0.95;      // units
 
 // AS/RS storage: check in at kiosk, place item on conveyor intake, scan through RFID arch,
 // carry along belt to stacker crane (level 0) or vault lift (level > 0), and slot into storage

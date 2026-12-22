@@ -64,6 +64,18 @@ describe('Pallets upstairs in the Workshop (BUG-159)', () => {
     assert.ok(Math.abs(r.y) < 1e-6 && Math.hypot(r.dx, r.dz) < 1e-6 && r.round);
   });
 
+  it('left to himself he takes the one that waits, or moves one to the hangar when none does; never one out of thin air', async () => {
+    const r = JSON.parse(await run(`(async () => {
+      const got = [], trip = liftPalletTrip, move = forkliftMovePallet; liftPalletTrip = async n => { got.push('up ' + n.rec.what + ' ' + n.floor); return true; }; forkliftMovePallet = async () => { got.push('move'); return true; };
+      const v = theForklift(); v.charge = 100; state.isBusy = state.isPracticing = state.isBuilding = state.isSleeping = false; readyToOperate = () => true;
+      await forkliftDeliverUpstairs(2, 'a truck engine');
+      state.workshop.pallets.unshift({ what: 'machine parts', x: PARK.x + 3, z: PARK.z, at: 2 }); liftPalletsRestore();
+      await forkliftDeliverUpstairs(3, 'glass batch');
+      liftPalletTrip = trip; forkliftMovePallet = move; return JSON.stringify(got);
+    })()`));
+    assert.deepEqual(r, ['move', 'up machine parts 2']);
+  });
+
   it('the lift\'s cross beam is higher than the forklift', () => {
     const r = J(`(() => { const b = new THREE.Box3().setFromObject(forkliftModel()); const hits = new THREE.Raycaster(new THREE.Vector3(WS_LIFT.x + wsGroup.position.x, wsGroup.position.y + WS_F3 + 0.1, wsGroup.position.z + WS_LIFT.z - (WS_LIFT.d / 2 - 0.2)), new THREE.Vector3(0, 1, 0)); wsGroup.updateMatrixWorld(true); const h = hits.intersectObject(wsGroup, true).find(x => x.distance > 0.5); return { top: b.max.y, beam: h ? h.distance + 0.1 : 99 }; })()`);
     assert.ok(r.beam > r.top + 0.1, `beam ${r.beam.toFixed(2)}, truck ${r.top.toFixed(2)}`);

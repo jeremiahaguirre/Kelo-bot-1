@@ -220,3 +220,17 @@ async function liftPalletTrip(next = liftPalletNext()) {
         state.isPracticing = false;
       }
     }
+
+// What he does of his own accord (js/forklift.js forkliftOnMyOwn calls it with a floor and goods picked at random): the
+// pallet that really waits in the hangar for a floor with room. None does: he moves one from the racking to the hangar.
+if (typeof forkliftDeliverUpstairs === 'function') {
+  forkliftDeliverUpstairs = async function () {
+    const v = theForklift();
+    if (!v || forkliftBusy || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
+    const next = liftPalletNext();
+    if (!next) return forkliftMovePallet();
+    if (typeof readyToOperate === 'function' && !readyToOperate(v.name, v)) return 'learning';
+    if (forkliftCharge(v) < 25) { await forkliftToCharger(v, 'The forklift needs charging first'); return 'charging'; }
+    return liftPalletTrip(next);
+  };
+}

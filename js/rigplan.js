@@ -48,7 +48,7 @@ function rigGround(me, from, goal, more = [], fine = null) {
         let r = seen[key] === 0 ? undefined : seen[key] === 2;
         if (r === undefined) {
           const X = (cx + 0.5) * S, Z = (cz + 0.5) * S, i = drvCell(X, Z);
-          r = X < x0 || X > x1 || Z < z0 || Z > z1 || (i >= 0 ? T[i] !== 0 || (fine ? Boolean(town) && drvInTown(X, Z, small) : Boolean(town && town[i]))
+          r = X < x0 || X > x1 || Z < z0 || Z > z1 || (i >= 0 ? T[i] !== 0 || (fine ? Boolean(town) && (typeof inTownNoVehicles === 'function' ? inTownNoVehicles(X, Z, small ? 0 : S / 2, small) : drvInTown(X, Z, small)) : Boolean(town && town[i]))
             : drvOffGridGrade(X, Z) || drvInTown(X, Z, small)) || (!fine && near.some(o => obstacleProbe(o, X, Z).d < wall));
           seen[key] = r ? 2 : 1;
         }
@@ -214,22 +214,22 @@ function rigPlanJob(s, goal, me, opts = {}) {
       };
       return { step };
     }
-// A corner (js/manoeuvre.js manCorner) can be left at many places along the way on: a short look at each of `aims`, the
-// nearest first, with one length of move and size of cell and then another, and a long search to the first only after
-// that. A way is found within 1500 steps or not at all: which places a move of one fixed length can reach decides it. From
-// 11 places round the yard's corner: 1.3 and 0.7 found one from all 11 (0.3 s together), 1 and 1 from 10, 0.75 and 0.7 from 8
-const RIG_AIM_EXP = 1500, RIG_AIM_TRIES = [{ pace: 1.3, near: 0.7 }, { pace: 1, near: 0.6 }], RIG_AIMS = 6;
+// A corner (js/manoeuvre.js manCorner) can be left at many places along the way on: short searches that may end at any of
+// `aims`, each with another length of move and size of cell. A way is found within 1500 steps or not at all, and which
+// places moves of one fixed length can reach decides it: from 15 places on the way to the yard's corner each of these
+// finds one from 3 to 6, all of them together from every one (one place aimed at at a time: from 6, for 4 times the work)
+const RIG_AIM_EXP = 1500, RIG_AIMS = 6;
+const RIG_AIM_TRIES = [[1.3, 0.7], [1.6, 0.8], [1, 0.6], [0.7, 0.5], [1.15, 0.65], [1.45, 0.75], [0.6, 0.45]].map(([pace, near]) => ({ pace, near }));
 function rigCornerJob(s, aims, me, opts) {
-      const A = aims.slice(0, RIG_AIMS), looks = RIG_AIM_TRIES.flatMap(t => A.map(g => [g, Object.assign({ maxExp: RIG_AIM_EXP, quiet: true }, t)]));
-      let i = 0, job = null, spent = 0;
+      const every = Math.max(1, Math.ceil(aims.length / RIG_AIMS)), more = aims.filter((g, i) => i % every === 0);
+      let i = 0, job = null;
       return { step: sliceMs => {
         const until = performance.now() + sliceMs;
         for (;;) {
-          const long = i >= looks.length, t0 = performance.now(), [g, how] = long ? [aims[0], { maxMs: Math.max(300, MAN_MAX_MS - spent) }] : looks[i];
-          if (!job) job = manPlanJob(s, g, me, Object.assign({}, opts, how));
-          const r = job.step(until - t0);
-          spent += performance.now() - t0;
-          if (r.done && (r.traj || long)) return Object.assign(r, { quick: false });
+          const last = i === RIG_AIM_TRIES.length - 1;
+          if (!job) job = manPlanJob(s, more[0], me, Object.assign({}, opts, RIG_AIM_TRIES[i], { more, maxExp: RIG_AIM_EXP, quiet: !last }));
+          const r = job.step(until - performance.now());
+          if (r.done && (r.traj || last)) return Object.assign(r, { quick: false });
           if (r.done) { job = null; i++; }
           if (performance.now() >= until) return { done: false };
         }
@@ -283,8 +283,10 @@ if (typeof manPlanJob === 'function') {
       // (and from each place the search gets to, a forward curve on to the goal: round what was in the way of the first one)
       const bare = rigClear(me, solid, others), whole = p => { for (const k of [7, 1]) for (let i = p.length - 1; i >= 0; i -= k) if (!bare(p[i])) return false; return true; };
       const shot = me.tracked || !Number.isFinite(goal.h) ? null : n => {
-        if (Math.hypot(n.x - goal.x, n.z - goal.z) < (opts.tol || 1) && Math.abs(manWrap(n.h - goal.h)) < (opts.tolH || 0.3)) return [];
-        for (const c of rigCurves(n, goal, me.turnR, null)) { const p = c.path(); if (opts.rig && c.bend(p) > Math.abs(manWrap(goal.h - n.h)) + 1.4) continue; if (whole(p)) return p.slice(1); }
+        // (opts.more: other places as good as the goal, js/manoeuvre.js manCorner. Any of them ends it)
+        const ends = opts.more || [goal];
+        for (const g of ends) if (Math.hypot(n.x - g.x, n.z - g.z) < (opts.tol || 1) && Math.abs(manWrap(n.h - g.h)) < (opts.tolH || 0.3)) return [];
+        for (const g of ends) for (const c of rigCurves(n, g, me.turnR, null)) { const p = c.path(); if (opts.rig && c.bend(p) > Math.abs(manWrap(g.h - n.h)) + 1.4) continue; if (whole(p)) return p.slice(1); }
         return null;
       };
       return rigPlanJob(s, goal, me, Object.assign({}, opts, { solid, others, shot }));

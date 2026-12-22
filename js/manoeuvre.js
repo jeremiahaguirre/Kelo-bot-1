@@ -490,8 +490,95 @@ function* manCornerJob(s, legs, me, solid, others) {
       }
       // (aimed past the next bend only when the first leg alone leaves no way round it; the other leg is the second try)
       // (a leg of a few units between two bends is no place to line up on at all)
-      out.aims = (legs[1] && (out.short || (!out.arc && legs[0].length <= 10)) ? [legs[1], legs[0]] : legs).map(l => l.filter(g => onward(g, bare)).slice(0, 9)).filter(l => l.length);
+      out.aims = (legs[1] && (out.short || (!out.arc && legs[0].length <= 10)) ? [legs[1], legs[0]] : legs).map(l => l.filter(g => onward(g, bare)).slice(0, 24)).filter(l => l.length);
       return out;
+    }
+// --- No part of a long machine over the town's edge (BUG-128) -----------------------------------------------
+// When no curve and no turn fits a corner, the plain steering drove on through it, up to 1.3 u of the mixer's side over
+// the footpaths of the town. Where its steering would take it is looked at ahead of it: seen in time, a turn onto the
+// way on is planned from there; at the edge it stops, backs straight up to where there is room, and plans again.
+const MAN_TOWN_LOOK = 12;        // units ahead: a turn is planned
+const MAN_TOWN_STOP = 1.2;       // and this far from it, over what it takes to stop, it stops
+const MAN_TOWN_BACK = 5;         // units backed up before the next plan
+const MAN_TOWN_TRIES = 4;
+const manTown = { ride: null, tries: 0, at: null, plan: null, back: null, frame: null, near: Infinity };
+// How far the body reaches into the town at a pose (0: not at all)
+function manTownDepth(x, z, h, me, fp) {
+      const T = TOWN_NO_VEHICLES, r = me.len, fx = Math.sin(h), fz = Math.cos(h);
+      if (x < T.minX - r || x > T.maxX + r || z < T.minZ - r || z > T.maxZ + r) return 0;
+      let deep = 0;
+      for (const [a, b] of fp) {
+        const X = x + fx * a + fz * b, Z = z + fz * a - fx * b;
+        deep = Math.max(deep, Math.min(X - T.minX, T.maxX - X, Z - T.minZ, T.maxZ - Z));
+      }
+      return deep;
+    }
+// How far it gets, steered along `route` as the plain driving steers it, before its body is further into the town than
+// it is now: units, Infinity if it stays out for `far`
+function manTownAhead(p, heading, me, route, far) {
+      const fp = manFootprint(me), now = manTownDepth(p.x, p.z, heading, me, fp), ds = 0.4;
+      let x = p.x, z = p.z, h = heading, i = 0;
+      for (let d = ds; d <= far; d += ds) {
+        while (i < route.length - 1) {
+          const a = route[i], b = route[i + 1], L = Math.hypot(b.x - a.x, b.z - a.z), off = Math.hypot(a.x - x, a.z - z);
+          if (L > 1e-6 && off > 0.45 && !(off < Math.max(2.2, me.half + 1.5) && (x - a.x) * (b.x - a.x) + (z - a.z) * (b.z - a.z) >= 0)) break;
+          i++;
+        }
+        const e = manWrap(Math.atan2(route[i].x - x, route[i].z - z) - h);
+        h += Math.max(-ds / me.turnR, Math.min(ds / me.turnR, e));
+        x += Math.sin(h) * ds; z += Math.cos(h) * ds;
+        if (manTownDepth(x, z, h, me, fp) > now + 0.02) return d;
+      }
+      return Infinity;
+    }
+// Straight back by `d`: its body touches nothing and stays out of the town
+function manBackClear(p, heading, me, d, clear) {
+      for (let k = 0.5; k <= d; k += 0.5) if (!clear({ x: p.x - Math.sin(heading) * k, z: p.z - Math.cos(heading) * k, h: heading })) return false;
+      return true;
+    }
+// The movement of this step when the plain steering must not have it (as js/driving.js drvStep gives it), or null
+function manTownGuard(p, heading, speed, me) {
+      if (typeof TOWN_NO_VEHICLES === 'undefined') return null;
+      const K = manTown, T = TOWN_NO_VEHICLES, r = me.len + MAN_TOWN_LOOK;
+      if (me.tracked || me.artic || me.len < MAN_CORNER_LEN || manState.traj || !currentPath.length || typeof rigGround !== 'function') return null;
+      if (p.x < T.minX - r || p.x > T.maxX + r || p.z < T.minZ - r || p.z > T.maxZ + r) { K.back = null; K.tries = 0; return null; }
+      if (typeof maintTow !== 'undefined' && maintTow && maintTow.following && maintTow.tow && maintTow.tow.id === state.riding) return null;
+      if (K.ride !== state.riding || (K.at && Math.hypot(p.x - K.at.x, p.z - K.at.z) > 25)) Object.assign(K, { ride: state.riding, tries: 0, at: null, plan: null, back: null, frame: null, near: Infinity });
+      const pose = { x: p.x, z: p.z, h: heading }, still = { rev: false, rateCap: 0, creep: 0, hold: true };
+      const plan = () => {
+        K.at = K.at || { x: p.x, z: p.z }; K.plan = { x: p.x, z: p.z };
+        const aims = [], others = drvOtherVehicles(me), far = manAlong(p, currentPath, 34) || Object.assign({ h: heading }, currentPath[currentPath.length - 1]);
+        const solid = rigGround(me, pose, far, [], RIG_FINE), wide = rigClear(me, solid, others, RIG_PAD), bare = rigClear(me, solid, others);
+        for (const clear of [wide, bare]) for (const side of [0, 0.8, -0.8]) for (let d = 10; d <= 34; d += 4) {
+          const q = manAlong(p, currentPath, d);
+          if (!q || aims.length >= 6) continue;
+          const g = { x: q.x + Math.cos(q.h) * side, z: q.z - Math.sin(q.h) * side, h: q.h }, on = { x: g.x + Math.sin(g.h) * 3, z: g.z + Math.cos(g.h) * 3, h: g.h };
+          if (clear(g) && clear(on) && !aims.some(a => Math.hypot(a.x - g.x, a.z - g.z) < 1)) aims.push(g);
+        }
+        drvNote('town-plan', { aims: aims.length, tries: K.tries });
+        return aims.length > 0 && manStart(pose, aims[0], me, { tol: 1.2, tolH: 0.25, rig: true, solid, aims }, { ...state.targetPos });
+      };
+      if (K.back) {
+        const gone = Math.hypot(p.x - K.back.x, p.z - K.back.z), clear = rigClear(me, K.back.solid, drvOtherVehicles(me));
+        if (gone < MAN_TOWN_BACK && manBackClear(p, heading, me, 1, clear)) return { rev: true, rateCap: 0.01, creep: 0.8, hold: false };
+        if (speed > 0.05) return Object.assign(still, { rev: true });
+        K.back = null; K.near = Infinity;
+        plan();
+        return still;
+      }
+      // (looked at once a frame, however many steps the frame owes)
+      const frame = typeof keloSim !== 'undefined' ? keloSim.lastT : null;
+      if (frame === null || frame !== K.frame) { K.frame = frame; K.near = manTownAhead(p, heading, me, currentPath, MAN_TOWN_LOOK); }
+      if (K.near === Infinity || K.tries > MAN_TOWN_TRIES) return null;
+      if (!K.plan || Math.hypot(p.x - K.plan.x, p.z - K.plan.z) > 3) { if (plan()) return still; }
+      if (K.near > MAN_TOWN_STOP + speed * speed / 10 + speed / 5) return null;   // (js/motion.js: 5 u/s2, easing out)
+      if (speed > 0.05) return still;
+      const solid = rigGround(me, pose, pose, [], RIG_FINE);
+      K.tries++;
+      if (!manBackClear(p, heading, me, 1, rigClear(me, solid, drvOtherVehicles(me)))) { drvNote('town-no-way-back'); K.tries = MAN_TOWN_TRIES + 1; return null; }
+      K.back = { x: p.x, z: p.z, solid };
+      drvNote('town-back', { near: +K.near.toFixed(1), tries: K.tries });
+      return still;
     }
 // Where a manoeuvre onto a route ends: a point on the route about one and a half lengths on, lined up with it
 function manRouteTarget(from, route, me) {

@@ -40,7 +40,8 @@ function laLoadPeopleQueue(L, urls) {
 
 // Fetch and parse each person once (a promise of laCrowdSrc.gltfs). Our models first; the Kenney ones
 // only if none of ours could be loaded.
-function laLoadPeople() {
+function laLoadPeople() { const p = laFetchPeople(); return typeof laAfterBuild === 'function' ? laAfterBuild(p) : p; }
+function laFetchPeople() {
       if (laCrowdSrc.loading) return laCrowdSrc.loading;
       if (!THREE.GLTFLoader) return (laCrowdSrc.loading = Promise.resolve([]));
       const L = new THREE.GLTFLoader();

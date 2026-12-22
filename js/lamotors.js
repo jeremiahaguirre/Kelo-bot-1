@@ -131,7 +131,8 @@ function laCarPaint(color) {
 // geometries so laWorldDispose() frees GPU buffers on LA exit while the cached template stays intact.
 const laVehicleGlbCache = new Map();
 let laVehicleGlbLoader = null;
-function laLoadVehicleGlb(file) {
+function laLoadVehicleGlb(file) { const p = laFetchVehicleGlb(file); return typeof laAfterBuild === 'function' ? laAfterBuild(p) : p; }
+function laFetchVehicleGlb(file) {
       let rec = laVehicleGlbCache.get(file);
       if (rec) return rec.promise;
       rec = { scene: null, failed: false, promise: null };

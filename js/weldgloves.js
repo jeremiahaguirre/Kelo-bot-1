@@ -372,7 +372,7 @@ function weldGlovesCarried(dt) {
 // One leather, heat or cut glove, bent to where it is now, unless nothing in it moved: true when it was bent again
 // A glove that is on, his fingers and wrist as they were when it was last bent: it goes along with his hand as it is,
 // nothing worked out again (bent every frame it cost 1.3 ms while he walked). True when that was enough
-const _wgrM = new THREE.Matrix4(), _wgrI = new THREE.Matrix4(), _wgrNow = new Float32Array(36);
+const _wgrM = new THREE.Matrix4(), _wgrI = new THREE.Matrix4(), _wgrNow = new Float32Array(37);
 function wgBentLike(hand, out) {
       const u = hand.userData; let i = 0;
       const put = q => { out[i++] = q.x; out[i++] = q.y; out[i++] = q.z; out[i++] = q.w; };
@@ -383,7 +383,10 @@ function wgRides(g, hand) {
       if (g.at !== 'on' || g.by || !g.group.parent) { g.rides = null; return false; }
       const R = g.rides; if (!R) return false;
       const n = wgBentLike(hand, _wgrNow);
-      for (let i = 0; i < n; i++) if (Math.abs(_wgrNow[i] - R.like[i]) > 0.004) return false;
+      // (a hair's turn, under 2 degrees, waits for the sixth frame, the two gloves not in the same one)
+      let off = 0; for (let i = 0; i < n; i++) off = Math.max(off, Math.abs(_wgrNow[i] - R.like[i]));
+      R.n = (R.n || 0) + 1;
+      if (off > 0.015 || (off > 0.002 && R.n >= (g.s > 0 ? 6 : 9))) return false;
       hand.updateWorldMatrix(true, false); g.group.parent.updateWorldMatrix(true, false);
       _wgrM.multiplyMatrices(hand.matrixWorld, R.rel).premultiply(_wgrI.copy(g.group.parent.matrixWorld).invert()).decompose(g.group.position, g.group.quaternion, g.group.scale);
       return true;
@@ -391,8 +394,8 @@ function wgRides(g, hand) {
 // (just bent: how it lies on his hand, for the frames after)
 function wgBent(g, hand) {
       if (g.at !== 'on' || g.by || !g.group.parent) { g.rides = null; return; }
-      const R = g.rides || (g.rides = { like: new Float32Array(36), rel: new THREE.Matrix4() });
-      wgBentLike(hand, R.like); g.group.updateWorldMatrix(true, false);
+      const R = g.rides || (g.rides = { like: new Float32Array(37), rel: new THREE.Matrix4() });
+      R.n = 0; wgBentLike(hand, R.like); g.group.updateWorldMatrix(true, false);
       R.rel.copy(_wgrI.copy(hand.matrixWorld).invert()).multiply(g.group.matrixWorld);
     }
 function weldGloveFollow(g, hand, dt) {

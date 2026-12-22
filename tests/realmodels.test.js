@@ -81,6 +81,9 @@ const REAL_DIMENSIONS = {
   'street-lantern.glb': [4.0, 2.42, 0.72],
   'items/claw-hammer.glb': [0.33, 0.14, 0.035],
   'items/shovel.glb': [1.3, 0.23, 0.042],
+  'items/landscape-rake.glb': [0.61, 1.695, 0.112], 'items/asphalt-rake.glb': [0.61, 1.858, 0.135], 'items/garden-rake.glb': [0.4, 1.595, 0.086],
+  'items/hen.glb': [0.49, 0.48, 0.272], 'items/net-wrap.glb': [1.242, 0.281, 0.281], 'items/steel-columns-stair.glb': [4.01, 0.28, 1.744], 'items/steel-girders.glb': [16, 0.51, 0.9],
+  'items/garden-hoe.glb': [0.16, 1.492, 0.142], 'items/pitchfork.glb': [0.209, 1.4, 0.052],
   'items/hand-saw.glb': [0.66, 0.18, 0.03],
   'items/cordless-drill.glb': [0.26, 0.23, 0.075],
   'items/axe.glb': [0.76, 0.19, 0.035],
@@ -155,8 +158,36 @@ const REAL_DIMENSIONS = {
   'items/washing-machine.glb': [0.85, 0.627, 0.6],
   'items/steel-pipe.glb': [3.05, 0.0603, 0.0603],
   'items/wheelbarrow.glb': [1.46, 0.672, 0.614],
-  'items/dining-chair.glb': [0.885, 0.52, 0.46]
+  'items/dining-chair.glb': [0.885, 0.52, 0.46],
+  'items/combination-wrench.glb': [0.318, 0.051, 0.009],
+  'items/filter-wrench.glb': [0.34, 0.123, 0.034],
+  'items/hd-oil-filter.glb': [0.302, 0.1184, 0.1184],
+  'items/oil-jug.glb': [0.327, 0.208, 0.097],
+  'items/oil-funnel.glb': [0.22, 0.179, 0.152],
+  'items/engine-dipstick.glb': [0.6, 0.044, 0.017],
+  'items/oil-drain-pan.glb': [0.876, 0.527, 0.14],
+  'items/oil-drum.glb': [0.876, 0.584, 0.584],
+  'items/wheel-chock.glb': [0.254, 0.203, 0.1535],
+  'items/ice-cream-cone-mint.glb': [0.166, 0.066, 0.065],
+  'items/ice-cream-cone-strawberry.glb': [0.166, 0.066, 0.065],
+  'items/split-firewood.glb': [0.48, 0.425, 0.422],
+  'items/supply-tote.glb': [0.457, 0.28, 0.152],
+  'items/car-keys.glb': [0.159, 0.042, 0.014],
+  'items/soup-bowl.glb': [0.212, 0.16, 0.09],
+  'items/pie-slice.glb': [0.1143, 0.0875, 0.038],
+  'items/cross-country-skis.glb': [1.97, 0.176, 0.104],
+  'items/welding-gloves.glb': [0.365, 0.356, 0.06],
+  'items/tig-torch.glb': [0.202, 0.092, 0.028],
+  'items/soft-pretzel.glb': [0.155, 0.121, 0.037],
+  'items/steel-railing.glb': [1.5, 1.07, 0.1],
+  'items/timber-piling.glb': [3.0, 0.203, 0.203],
+  'items/grade-stakes.glb': [0.621, 0.2, 0.165],
+  'items/concrete-bag.glb': [0.483, 0.318, 0.114],
+  'items/chemical-tote.glb': [0.66, 0.606, 0.508],
+  'items/round-bale.glb': [1.524, 1.524, 1.22]
 };
+// (from 2026-12-21 a new model is held to 5%)
+const WITHIN_5 = new Set(['items/combination-wrench.glb', 'items/filter-wrench.glb', 'items/hd-oil-filter.glb', 'items/oil-jug.glb', 'items/oil-funnel.glb', 'items/engine-dipstick.glb', 'items/oil-drain-pan.glb', 'items/oil-drum.glb', 'items/wheel-chock.glb', 'items/ice-cream-cone-mint.glb', 'items/ice-cream-cone-strawberry.glb', 'items/split-firewood.glb', 'items/supply-tote.glb', 'items/car-keys.glb', 'items/soup-bowl.glb', 'items/pie-slice.glb', 'items/cross-country-skis.glb', 'items/welding-gloves.glb', 'items/tig-torch.glb', 'items/soft-pretzel.glb', 'items/steel-railing.glb', 'items/timber-piling.glb', 'items/grade-stakes.glb', 'items/concrete-bag.glb', 'items/chemical-tote.glb', 'items/round-bale.glb']);
 
 describe('real models: files', () => {
   for (const e of REAL_MODELS) {
@@ -176,7 +207,7 @@ describe('real models: files', () => {
       if (real) {
         const want = [...real].sort((a, b) => b - a).map(v => v * e.metres / Math.max(...real));
         assert.ok(Math.abs(Math.max(...real) - e.metres) < 0.005, `${e.file}: REAL_MODELS metres ${e.metres} is its real size ${Math.max(...real)}`);
-        scaled.forEach((v, i) => assert.ok(Math.abs(v - want[i]) <= want[i] * 0.15,
+        scaled.forEach((v, i) => assert.ok(Math.abs(v - want[i]) <= want[i] * (WITHIN_5.has(e.file) ? 0.05 : 0.15),
           `${e.file}: side ${i} is ${v.toFixed(3)} m, real ${want[i]} m`));
         if (e.file.startsWith('items/')) assert.ok(fs.statSync(file).size < 300 * 1024, `${e.file}: small enough for the web`);
       }
@@ -198,12 +229,97 @@ describe('real models: files', () => {
   });
 });
 
+it('the oil drain pan keeps its oil as its own part, below the rim, for the game to raise', () => {
+  const json = readGlb(path.join(ROOT, 'assets/models/items/oil-drain-pan.glb'));
+  assert.ok(json.nodes.some(n => n.name === 'oil' && n.mesh !== undefined));
+});
+
 describe('real models: names', () => {
   const cases = {
+    'items/combination-wrench.glb': { yes: ['A combination wrench'], no: ['Combination wrench set (3/8–3/4 in.)', 'Torque wrench (inch-pounds)'] },
+    'items/filter-wrench.glb': { yes: ['An oil filter wrench'], no: ['An oil filter'] },
+    'items/hd-oil-filter.glb': { yes: ['A heavy-duty oil filter'], no: ['An oil filter'] },
+    'items/oil-jug.glb': { yes: ['A jug of engine oil', 'A jug of 15W-40 engine oil'], no: ['A bottle of motor oil', 'A jug of binder-jet liquid binder'] },
+    'items/oil-funnel.glb': { yes: ['An oil funnel', 'funnel'], no: ['A funnel cake'] },
+    'items/engine-dipstick.glb': { yes: ['An engine dipstick'], no: ['A stick'] },
+    'items/oil-drain-pan.glb': { yes: ['An oil drain pan'], no: ['A frying pan'] },
+    'items/oil-drum.glb': { yes: ['A waste oil drum'], no: ['A drum of jet fuel', 'A snare drum'] },
+    'items/wheel-chock.glb': { yes: ['A wheel chock', 'Wheel chocks'], no: ['A wheel'] },
+    'items/ice-cream-cone-mint.glb': { yes: ['Mint chip ice cream cone'], no: ['Strawberry ice cream cone', 'A traffic cone'] },
+    'items/ice-cream-cone-strawberry.glb': { yes: ['strawberry waffle cone', 'Ice cream cone'], no: ['Mint chip ice cream cone', 'A traffic cone', 'A tub of ice cream'] },
+    'items/split-firewood.glb': {
+      yes: ['Split firewood', 'Firewood logs'],
+      no: ['A firewood rack', 'A log splitter', 'Pine planks']
+    },
+    'items/supply-tote.glb': {
+      yes: ['A tote of workshop supplies'],
+      no: ['A tote bag', 'Urea fertilizer 46-0-0 (1 t tote)']
+    },
+    'items/car-keys.glb': {
+      yes: ['keys', 'A set of car keys', 'The truck key'],
+      no: ['A set of hex keys', 'Piano keys', 'Allen keys', 'A keyboard', 'A key lime pie']
+    },
+    'items/soup-bowl.glb': {
+      yes: ['a bowl of soup', 'Tomato and carrot soup'],
+      no: ['A bowl of ramen', 'A soup pot', 'A soup spoon', 'A can of soup']
+    },
+    'items/pie-slice.glb': {
+      yes: ['a slice of peach pie', 'A slice of pie'],
+      no: ['A peach pie', 'A slice of pizza', 'Butter tarts']
+    },
+    'items/cross-country-skis.glb': {
+      yes: ['A pair of cross-country skis', 'Skis'],
+      no: ['Ski goggles', 'Water skis', 'A jet ski', 'Ski boots']
+    },
+    'items/welding-gloves.glb': {
+      yes: ['A pair of leather welding gloves', "Welder's gauntlets"],
+      no: ['A box of nitrile gloves', 'A baseball glove']
+    },
+    'items/tig-torch.glb': {
+      yes: ['TIG torch'],
+      no: ['TIG torch lead', 'A blow torch', 'A flashlight']
+    },
+    'items/soft-pretzel.glb': {
+      yes: ['Pretzel', 'Salted pretzel'],
+      no: ['Pretzel sticks', 'A bag of pretzels']
+    },
+    'items/steel-railing.glb': {
+      yes: ['7 steel railing sections (1.5 m)', '22 steel railing sections (1.5 m)'],
+      no: ['2 steel edge girders (16 m)', 'A steel bar']
+    },
+    'items/timber-piling.glb': {
+      yes: ['8 pressure-treated pilings'],
+      no: ['Pressure-treated fence posts 4 in × 8 ft (bundle of 50)']
+    },
+    'items/grade-stakes.glb': {
+      yes: ['A bundle of 100 wooden grade stakes and lath', 'Survey stakes and flagging tape (bundle of 100)'],
+      no: ['A set of concrete form boards and stakes']
+    },
+    'items/concrete-bag.glb': {
+      yes: ['1,530 bags of concrete mix (80 lb)', 'A bag of cement', 'A bag of mortar'],
+      no: ['A bag of sand', 'Concrete blocks', 'A load of concrete']
+    },
+    'items/chemical-tote.glb': {
+      yes: ['Glyphosate 540 herbicide (115 L tote)'],
+      no: ['Lambda-cyhalothrin insecticide (10 L jug)', 'Urea fertilizer 46-0-0 (1 t tote)']
+    },
+    'items/round-bale.glb': {
+      yes: ['Grass-alfalfa round bales from a neighbour, delivered (10 bales, 4.5 t)'],
+      no: ['Round-bale net wrap (roll, about 350 bales)', 'A 4 × 5 ft round baler with net wrap', 'A 9 m flat hay wagon and a bale spear for the loader']
+    },
     'items/claw-hammer.glb': {
       yes: ['A claw hammer', 'hammer', 'A framing hammer'],
       no: ['A jackhammer', 'A sledgehammer', 'A hammer drill', 'A toy hammer', 'A rubber mallet', 'A hammock']
     },
+    'items/landscape-rake.glb': { yes: ['A landscape rake', 'A gravel rake'], no: ['An asphalt rake', 'A hay rake'] },
+    'items/asphalt-rake.glb': { yes: ['An asphalt rake'], no: ['A landscape rake', 'A load of hot-mix asphalt'] },
+    'items/garden-rake.glb': { yes: ['A garden rake', 'A rake'], no: ['A hay rake', 'Brake pads', 'A landscape rake'] },
+    'items/hen.glb': { yes: ['Point-of-lay ISA Brown hens (20 weeks)', 'A hen'], no: ['A hen house', 'Chicken soup', 'Hen feed', 'A wrench'] },
+    'items/net-wrap.glb': { yes: ['Round-bale net wrap (roll, about 350 bales)'], no: ['A 4 × 5 ft round baler with net wrap', 'Bubble wrap'] },
+    'items/steel-columns-stair.glb': { yes: ['2 steel columns and a steel stair'], no: ['A steel stool'] },
+    'items/steel-girders.glb': { yes: ['2 steel edge girders (16 m)'], no: ['Steel railing sections'] },
+    'items/garden-hoe.glb': { yes: ['A garden hoe'], no: ['A backhoe', 'A pair of shoes'] },
+    'items/pitchfork.glb': { yes: ['A pitchfork', 'A manure fork'], no: ['Knives and forks', 'A bike fork'] },
     'items/shovel.glb': {
       yes: ['A sturdy shovel', 'A garden spade', 'shovel'],
       no: ['A snow shovel', 'Sand bucket and spade', 'A pail and shovel', 'A power shovel', 'Shovelnose sturgeon']

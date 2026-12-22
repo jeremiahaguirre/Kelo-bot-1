@@ -38,7 +38,8 @@ function minimapUseSheet(key) {
         minimap.base = kept.base || null;
         minimap.baseSig = kept.sig || '';
       }
-      if (!minimap.base || minimap.baseSig !== minimapSignature()) minimapBuildBase();
+      // (a picture that is only out of date stays up while minimapBaseWork prepares the new one)
+      if (!minimap.base) minimapBuildBase();
     }
 
 // The sheet the camera is over (north of the range's crest: the north sheet)
@@ -199,8 +200,32 @@ function minimapSignature() {
       return [digs, edits, fills, season, frozen].join('|');
     }
 
-// The terrain picture: colour by height, with soft hill shading
+// The terrain picture of the sheet shown, now
 function minimapBuildBase() {
+      for (const step of minimapBaseSteps(minimap.sheet)) if (step) break;
+    }
+// Building one takes tens of milliseconds, a visible hitch when the camera crossed onto another sheet or the land
+// changed. So every sheet's picture is prepared ahead, and again when it is out of date, a few rows a frame.
+const MINIMAP_SLICE_MS = 3;
+const minimapWork = { steps: null, nextAt: 0 };
+function minimapBaseWork(now) {
+      const W = minimapWork;
+      if (!minimap.canvas || !minimap.base) return;
+      if (!W.steps) {
+        if (now < W.nextAt) return;
+        W.nextAt = now + 4000;
+        const sig = minimapSignature();
+        const key = [minimap.sheet, ...Object.keys(MINIMAP_SHEETS)].find(k => (k === minimap.sheet ? minimap.baseSig : (minimap.bases[k] || {}).sig) !== sig);
+        if (!key) return;
+        W.steps = minimapBaseSteps(key);
+      }
+      const until = performance.now() + MINIMAP_SLICE_MS;
+      do { if (W.steps.next().done) { W.steps = null; W.nextAt = 0; return; } } while (performance.now() < until);
+    }
+// Works out a sheet's picture row by row (colour by height, with soft hill shading) and puts it in place at the end
+function* minimapBaseSteps(sheetKey) {
+      const { x0: MINIMAP_X0, z0: MINIMAP_Z0, w: MINIMAP_W, h: MINIMAP_H, res: MINIMAP_RES } = MINIMAP_SHEETS[sheetKey];
+      const sig = minimapSignature();
       const cw = Math.round(MINIMAP_W * MINIMAP_RES), ch = Math.round(MINIMAP_H * MINIMAP_RES);
       const off = document.createElement('canvas');
       off.width = cw; off.height = ch;
@@ -216,6 +241,7 @@ function minimapBuildBase() {
           const x = MINIMAP_X0 + (i + 0.5) / MINIMAP_RES, z = MINIMAP_Z0 + (j + 0.5) / MINIMAP_RES;
           hs[j * cw + i] = getAnalyticalGroundHeight(x, z);
         }
+        yield false;
       }
       const mix = (a, b, t) => a.map((v, k) => v + (b[k] - v) * Math.max(0, Math.min(1, t)));
       for (let j = 0; j < ch; j++) {
@@ -245,10 +271,12 @@ function minimapBuildBase() {
           img.data[k + 2] = Math.min(255, c[2] * shade);
           img.data[k + 3] = 255;
         }
+        yield false;
       }
       ctx.putImageData(img, 0, 0);
-      minimap.base = off;
-      minimap.baseSig = minimapSignature();
+      if (minimap.sheet === sheetKey) { minimap.base = off; minimap.baseSig = sig; minimapDrawKey = ''; }
+      else minimap.bases[sheetKey] = { base: off, sig };
+      yield true;
     }
 
 // What part of the world the map shows: all of it, or a closer look around the camera
@@ -444,10 +472,9 @@ function initExploreMinimap() {
         minimapDraw();
       };
       if (typeof perfEvery === 'function') perfEvery(125, minimapDrawTick); else setInterval(minimapDrawTick, 125);
-      const minimapBaseTick = () => {
-        if (minimapSignature() !== minimap.baseSig) minimapBuildBase();
-      };
-      if (typeof perfEvery === 'function') perfEvery(4000, minimapBaseTick); else setInterval(minimapBaseTick, 4000);
+      const minimapBaseTick = now => { if (!document.hidden) minimapBaseWork(now); };
+      if (typeof keloEveryFrame === 'function') keloEveryFrame(minimapBaseTick);
+      else setInterval(() => minimapBaseTick(performance.now()), 50);
       initChangesMap();
     }
 

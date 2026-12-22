@@ -2245,6 +2245,7 @@ function imCrateModel(lower) {
 // Checked in order, before the general rules in items3d.js. Kept away from vehicles' names (they
 // park outside with their own models) and from the specific makers' rules other files add first.
 const IM_RULES = [
+  [/\b(bulk|load)\b.*\d\s*m³|\d\s*m³ (load|bulk)/, l => imBulkPileModel(l)],
   // things he makes or gets delivered by the line
   [/^roadwork kit|^runway kit|parts crate|^crate of/, l => imCrateModel(l)],
   [/binder-jetted|-printed\b|-sintered|-machined|-milled|-routed|laser-cut (?!.*(sign|coaster|stencil|plaque))/, l => (typeof madePartModel === 'function' ? realSize(madePartModel(l)) : imCartonModel(0.1, 0.06, 0.08, 0xd6b38a, 0xf8fafc))],
@@ -2256,7 +2257,6 @@ const IM_RULES = [
   [/service kit|repair kit|tune.?up kit|rebuild kit|maintenance kit/, () => imHardwareBagModel('consumables kit')],
   [/culvert/, l => imPipesModel(l)],
   [/runway (edge |threshold )?light|threshold (and end )?light|end light|taxiway light|edge light|windsock|runway designation sign|taxiway sign|lighted .*sign/, l => imAirfieldModel(l)],
-  [/\b(bulk|load)\b.*\d\s*m³|\d\s*m³ (load|bulk)/, l => imBulkPileModel(l)],
   [/(\d+(\.\d+)?\s*t\b.*\bload\b|\bload of\b).*(gravel|stone|aggregate|crusher dust|sand|topsoil|fill|rock)|^(an? )?load of (crushed )?gravel/, l => imBulkPileModel(l)],
   [/(drum|barrel) of|jerry ?can|gas can|fuel can|can of (gasoline|diesel|gas|fuel|kerosene)|propane tank|propane bottle|tanker of|bitumen|\b(200|205) ?l\b|55.?gal|gasoline|unleaded|\bdiesel\b|kerosene|jet fuel|\bfuel\b(?! (pump|hose|filter|shutoff|sight|system|valve|gauge|line|tank cap))/, l => imFuelContainerModel(l)],
   [/\btyres?\b|\btires?\b(?! chains)|caster wheels?|main wheels|tailwheel|wheels? with|on rims/, l => imTyreModel(l)],

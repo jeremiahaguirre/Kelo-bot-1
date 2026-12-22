@@ -322,6 +322,10 @@ function laSkyLoungeWeight() { return laState().sit?.key === 'la.skylounge' ? 20
 // into it (south). Sizes are real ones in metres (js/latowerrooms.js has the references).
 // A room's inside for the follow view (js/followcam.js fcamRoomAt), from LA-local walls, in the world: glass all round and a
 // lift shaft in the middle, so what stands in it counts too (solid)
+// The same room for what the lens can see out of it (js/roomsight.js): walls as there, all the rest glass
+function laGlassRoom(W, key, box, group, walls = []) {
+      (W.glassRooms = W.glassRooms || []).push({ key, box, walls: walls.map(w => ({ y0: box.y0, y1: box.y1, holes: [], ...w })), lid: () => { const r = (W.roofs || []).find(q => q.group === group && !q.tag); return Boolean(r && r.roof.visible); } });
+    }
 function laViewBox(x0, x1, z0, z1, y0, y1) { return { x0: x0 + LA_ORIGIN.x, x1: x1 + LA_ORIGIN.x, z0: z0 + LA_ORIGIN.z, z1: z1 + LA_ORIGIN.z, y0, y1, solid: true }; }
 function laBuildSkyLounge(g, W, ta, h) {
       const M = laMaterials(), U = LA_U, K = ltrKit(W);
@@ -419,6 +423,9 @@ function laBuildSkyLounge(g, W, ta, h) {
       W.skyLift.lounge = { x0: ta.cx - half, x1: ta.cx + half, z0: zN, z1: zN + ld };
       W.skyLounge = { id: 'skyLounge', name: 'the Sky Lounge', g: frame, H: floorY + LH, camH: 9, camOut: 9, D: ld, cutIn: true, viewBox: laViewBox(ta.cx - half, ta.cx + half, zN, zN + ld, floorY, floorY + LH), lightAt: { x: 0, z: -ld / 2, y: floorY + 2.9 * U },   // (y: its height in LA, not in the room)
         m: { Dm, bar, seats, binos, exitIn: { x: 0, z: -0.9 } } };
+      // (its north wall is plaster but for the core with the lift's and the stair's doors)
+      const vb = W.skyLounge.viewBox, coreX = LA_ORIGIN.x + ta.cx, coreW = L.shaft.w / 2 + laM(L.core.stairW + 0.3);
+      laGlassRoom(W, 'skyLounge', vb, frame, [{ axis: 'x', at: vb.z0, a: vb.x0, b: vb.x1, holes: [[coreX - coreW, coreX + coreW, vb.y0, vb.y1]] }]);
     }
 // A metres group inside a metres group (no second scale)
 function ltrInM(parent, x, z, ry = 0, y = 0) {
@@ -731,6 +738,7 @@ function laBuildPenthouse(g, W, tb, h) {
       const ph = { id: 'penthouse', name: 'the Tower B Penthouse', g: frame, H: floorY + roomH, camH: 11, camOut: 10, cutIn: true, viewBox: laViewBox(x0, x1, tb.z0 + 1, zS, floorY, floorY + roomH), lightAt: { x: 0, z: laM(zf + 2.5), y: floorY + roomH - 0.8 },
         sofa: { x: laM(sofa.x), z: laM(sofa.z) }, bed: { x: laM(bedX), z: laM(bedZ) }, half, D, coreZ, coreFront: laM(zf + 1.2), lift, signs: { sale, banner, plate }, lampMat, spots };
       W.penthouse = ph;
+      laGlassRoom(W, 'penthouse', ph.viewBox, frame);
       let owned = null, next = 0;
       const showOwner = () => {
         const now = laPenthouseOwned();

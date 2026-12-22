@@ -801,6 +801,8 @@ function* laBuildStation(W) {
         toPlatform: [laW(hcx, hcz, PY), laW(hx1 - 0.6, hcz, PY), laW(hx1 + 1.2, hcz, PY)],
         hall: { x0: hx0, x1: hx1, z0: hz0, z1: hz1, h: HH }
       };
+      // (js/roomsight.js: its north and south walls and its roof are solid, the street's and the platform's sides glass)
+      { const O = LA_ORIGIN, b = { x0: O.x + hx0, x1: O.x + hx1, z0: O.z + hz0, z1: O.z + hz1, y0: PY, y1: PY + HH }; (W.glassRooms = W.glassRooms || []).push({ key: 'hall', box: b, walls: [b.z0, b.z1].map(at => ({ axis: 'x', at, a: b.x0, b: b.x1, y0: b.y0, y1: b.y1, holes: [] })), lid: () => true }); }
     }
 
 // The transit hall inside: a polished terrazzo floor in 1.2 m slabs with metal strips between them, a skirting, lit panels in

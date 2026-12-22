@@ -66,6 +66,15 @@ describe('What the walls of more rooms hide (js/roomsight.js)', () => {
       assert.ok(new THREE.Vector3(...sides[0].out).distanceTo(out) < 1e-6, `turn ${q}: open toward ${sides[0].out}`);
     }
   });
+  it('a room of glass is open all round; its floor, its solid walls and, while it is on, its roof hide things', () => {
+    let roof = true; const box = { x0: 0, x1: 20, y0: 50, y1: 55, z0: 0, z1: 12 };
+    ctx.laWorld = { roofs: [], glassRooms: [{ key: 'glass', box, walls: [{ axis: 'x', at: 0, a: 0, b: 20, y0: 50, y1: 55, holes: [[8, 12, 50, 55]] }], lid: () => roof }] };
+    const cam = new THREE.PerspectiveCamera(90, 1, 0.1, 500), see = (x, y, z) => { cam.position.set(10, 52, 6); cam.lookAt(x, y, z); cam.updateMatrixWorld(); const f = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); ctx.cam = cam; ctx.f = f; vm.runInContext('sight.rooms = null; sightFrame(cam, f, 1e6)', ctx); assert.ok(vm.runInContext('sight.on', ctx)); return vm.runInContext(`sightBall(${x}, ${y}, ${z}, 1)`, ctx); };
+    assert.ok(see(80, 50, 6) && see(10, 45, 60) && see(10, 52, -40), 'through the glass and the door');
+    assert.ok(!see(12, 10, 8), 'straight below the floor'); assert.ok(!see(-20, 52, -40), 'behind the solid wall');
+    assert.ok(!see(10, 90, 8), 'over the roof'); roof = false; assert.ok(see(10, 90, 8), 'the roof taken off');
+    ctx.laWorld = null;
+  });
   it('a building with a basement is open downward too', () => {
     const r = vm.runInContext(`sightRoom({ x0: 0, x1: 8, y0: 0, y1: 5, z0: 0, z1: 6, down: true }, [])`, ctx), y = r.open.filter(o => o.axis === 'y').map(o => o.out[1]).sort();
     assert.deepEqual([...y], [-1, 1]);

@@ -39,7 +39,7 @@ function sightRoom(box, walls) {
   };
   face('x', box.z0, box.x0, box.x1); face('x', box.z1, box.x0, box.x1);
   face('z', box.x0, box.z0, box.z1); face('z', box.x1, box.z0, box.z1);
-  open.push({ axis: 'y', at: box.y1, r: [box.x0, box.x1, box.z0, box.z1] });
+  open.push({ axis: 'y', at: box.y1, r: [box.x0, box.x1, box.z0, box.z1], top: true });
   if (box.down) open.push({ axis: 'y', at: box.y0, r: [box.x0, box.x1, box.z0, box.z1] });   // (stairs and a lift through its floor)
   open.forEach(o => sightOpening(o, box));
   return { box, open };
@@ -64,6 +64,7 @@ function sightThinned(o, k) {
   const open = [], on = (lo, hi, at) => lo < at + 0.02 && hi > at - 0.02;
   if (b[3] > k.x0 && b[0] < k.x1) for (const at of [k.z0, k.z1]) if (on(b[2], b[5], at)) open.push({ axis: 'x', at, r: [b[0], b[3], b[1], b[4]] });
   if (b[5] > k.z0 && b[2] < k.z1) for (const at of [k.x0, k.x1]) if (on(b[0], b[3], at)) open.push({ axis: 'z', at, r: [b[2], b[5], b[1], b[4]] });
+  if (b[3] > k.x0 && b[0] < k.x1 && b[5] > k.z0 && b[2] < k.z1 && b[4] > k.y1 - 0.3) open.push({ axis: 'y', at: k.y1, r: [b[0], b[3], b[2], b[5]] });   // (its ceiling)
   open.forEach(q => sightOpening(q, k));
   sightThin.set(o, { key, open });
   return open;
@@ -115,6 +116,10 @@ function sightRooms() {
     const all = three(b).concat([{ axis: 'x', at: b.z1, a: b.x0, b: b.x1, y0: b.y0, y1: b.y1, holes: [] }]);
     add('la:' + r.group.name, b, all.filter(w => !(w.axis === (alongX ? 'z' : 'x') && w.at === front)), () => r.group.visible);
   }
+  // ...and its rooms with glass round them (the station's hall, the lounge, the penthouse, Pacific Motors: W.glassRooms, each { key,
+  // box in the world, walls, lid }): glass is an opening like any other; what is hidden is behind their floor, their solid walls and,
+  // while it is on and solid (lid), their roof
+  if (typeof laWorld !== 'undefined' && laWorld) for (const r of laWorld.glassRooms || []) { add('la:' + r.key, r.box, r.walls || [], () => true); const R = out[out.length - 1]; R.lid = r.lid; R.under = R.open.filter(o => !o.top); }
   return out;
 }
 
@@ -132,7 +137,7 @@ function sightFrame(cam, frustum, now) {
   }
   const R = S.rooms.find(r => inside(r.box));
   if (!R || !R.ok()) return;
-  S.open = R.open;
+  S.open = R.lid && R.lid() ? R.under : R.open;
   if (typeof fcamFades !== 'undefined' && fcamFades.size) for (const o of fcamFades.keys()) {
     const more = sightThinned(o, R.box);
     if (!more) return;

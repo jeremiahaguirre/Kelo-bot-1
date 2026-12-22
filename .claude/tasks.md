@@ -214,11 +214,11 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-159 [read, Electronics #3] forkliftDeliverUpstairs never sets the pallet down upstairs: it vanishes from the forks when the trip ends. Owner: Electronics floor #4, fix/electronics-floor2. FIXED on fix/electronics-floor2 5a412b3, in trial.
 - [ ] BUG-160 [measured, Electronics #3] His body drops up to 26 cm for moments while he walks on plain Workshop floors. Owner: Electronics floor #4. FIXED on fix/electronics-floor2 5a412b3, in trial.
 
-- [ ] BUG-161 [seen, Camera and LA rooms #8, sheets in .claude/handoffs/fix-la-rooms/] LA looks wrong: night glow tints the whole picture (Bright Byte, Star Lane, wheel, boardwalk); dark dug soil round arcade, stalls, bike rental; studio lot ground near black, big bare walls; palms before the studio gate and office door, post before the arcade; pier stalls, backlot, plaza, park unlit at night; shop interiors near white; pavements dark grey, daylight dull. Owner: LA looks #9, fix/la-looks.
+- [ ] BUG-161 [seen, Camera and LA rooms #8, sheets in .claude/handoffs/fix-la-rooms/] LA looks wrong: night glow tints the whole picture (Bright Byte, Star Lane, wheel, boardwalk); dark dug soil round arcade, stalls, bike rental; studio lot ground near black, big bare walls; palms before the studio gate and office door, post before the arcade; pier stalls, backlot, plaza, park unlit at night; shop interiors near white; pavements dark grey, daylight dull. Owner: LA looks #9, fix/la-looks. FIXED on fix/la-looks f89c550e, in trial.
 - [ ] BUG-162 [measured, Gloves #4; without gloves too] His hands move 20 to 60 cm in one frame at bent pick-ups (garageBendTo). Owner: Gloves #5, fix/gloves3.
 - [ ] BUG-163 [seen, Gloves #4] The doors of the industrial printers' chambers never open. Owner: Gloves #5.
 - [ ] BUG-164 [measured, Performance #5, High, headless] LA station walk: 7 frames over 100 ms (worst 150); tunnel in the dark: 12 (worst 283), mostly shader compiling. Owner: Performance #6, fix/play-freeze4.
-- [ ] BUG-165 [measured, Performance #5] exploreArmMeshes takes 15 to 47 ms per gathering in LA. Owner: LA looks #9.
+- [ ] BUG-165 [measured, Performance #5] exploreArmMeshes takes 15 to 47 ms per gathering in LA. Owner: LA looks #9. FIXED on fix/la-looks f89c550e, in trial (17.7 to 2.6 ms median, single readings to 14 ms).
 
 - [ ] BUG-166 [live, Workshop #17, on fix/woodshop-north3] Dining table job: hands reach 28.6 cm (piece off the assembly table) and 23.5 cm (sander, 14 frames in all); a supply box set down at 21.1 cm on north floor 3; one 0.89 unit step on the way to the north building not traced. Owner: Workshop #18, fix/workshop-oil.
 - [ ] BUG-167 [measured, Workshop #17, High and Low] Walking through north floor 3, one seat costs about 10% more until js/picturebatch.js has rebuilt the joined pictures (settled there: 3 to 10% less than before the woodshop). Owner: Performance #6.
@@ -235,6 +235,9 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-175 [read, Item models #8] Gas cylinders and bundles of metal stock (js/welding.js) have no weight in their name and are carried by hand. Owner: Item models #9.
 
 - [ ] BUG-176 [live, Item models #9, trial/thirtyninth; main not checked] With one tool in his hand and another lying where he worked, putting back takes both: the lying one appears in his hands at the belt, is booked as shelved, and its model stays outside (js/storehouse.js putAwayItems). Owner: Item models #9, fix/item-models8.
+
+- [ ] BUG-177 [test, Electronics #5, only on fix/factory-line] The new oven stands on floor 2's pallet place: pallets of machine parts no longer go up. Owner: Electronics floor #6, fix/factory-line2.
+- [ ] BUG-178 [seen, LA looks #9; before its work too] In LA a shop's room light comes on at once as he enters. Owner: Performance #6 (LA files).
 
 **On branches, not on main (fix before their merge)**
 - [x] BUG-107 (on main 2026-12-22) [live, fix/garage-yard] The engine job refuses at once, "couldn't get into the Workshop just now" (last 2 of 2 runs, cause not found). Owner: Workshop #14. The live check's own fault, engine job runs to the end; fix/garage-yard bdb0ba4b.

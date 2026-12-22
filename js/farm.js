@@ -862,48 +862,15 @@ function farmPathClear(me, path) {
       }
       return true;
     }
-// Lining up with a strip: one curve, straight and curve at its turning circle from where it stands to `goal`, facing
-// along the strip (dir), forwards or all of it backing; the shortest that is clear. Null when it faces that way
+// Lining up with a strip: the curve (js/manoeuvre.js drvLineUpPath) from where it stands to `goal`, facing along the
+// strip (dir). Null when it faces that way
 // already, false when nothing is clear. (He came to the first strip at a slant, swung a metre off its line getting
 // round, and the job gave up on 'a clear run across the field': BUG-99.)
 function farmLineUpPath(me, goal, dir) {
-      const p = state.botPos, R = me.turnR, h0 = manWrap(state.botRotY), h1 = dir * Math.PI / 2, T2 = Math.PI * 2;
+      const p = state.botPos, R = me.turnR, h0 = manWrap(state.botRotY), h1 = dir * Math.PI / 2;
       const err = manWrap(h1 - h0), ahead = (goal.x - p.x) * dir;
       if (Math.abs(err) < 0.06 && Math.abs(goal.z - p.z) < 0.3 && ahead > -1) return null;
-      const mod = a => ((a % T2) + T2) % T2, runs = [];
-      for (const rev of [false, true]) {
-        // (backing is the same curve driven with the heading turned round)
-        const a0 = h0 + (rev ? Math.PI : 0), a1 = h1 + (rev ? Math.PI : 0);
-        const middle = (q, a, s) => ({ x: q.x + s * R * Math.cos(a), z: q.z - s * R * Math.sin(a) });
-        for (const s0 of [1, -1]) for (const s1 of [1, -1]) {
-          const A = middle(p, a0, s0), B = middle(goal, a1, s1), d = Math.hypot(B.x - A.x, B.z - A.z);
-          if (s0 !== s1 && d < 2 * R) continue;
-          const along = (d < 1e-6 ? a0 : Math.atan2(B.x - A.x, B.z - A.z)) + (s0 === s1 ? 0 : s0 * Math.asin(2 * R / d));
-          const t0 = mod(s0 * (along - a0)), t1 = mod(s1 * (a1 - along)), L = s0 === s1 ? d : Math.sqrt(d * d - 4 * R * R);
-          const near0 = t => (T2 - t < 1e-6 ? 0 : t);   // (a whole circle that is only rounding)
-          runs.push({ rev, a0, along, s0, s1, t0: near0(t0), t1: near0(t1), L, len: (near0(t0) + near0(t1)) * R + L });
-        }
-      }
-      runs.sort((a, b) => a.len - b.len);
-      for (const r of runs) {
-        const flip = r.rev ? Math.PI : 0, path = [{ x: p.x, z: p.z, h: h0, rev: r.rev }];
-        let a = r.a0;
-        const arc = (s, t) => {
-          const q = path[path.length - 1], n = Math.ceil(t * R / 0.35), from = a;
-          for (let i = 1; i <= n; i++) {
-            a = from + s * t * i / n;
-            path.push({ x: q.x + s * R * (Math.cos(from) - Math.cos(a)), z: q.z + s * R * (Math.sin(a) - Math.sin(from)), h: a - flip, rev: r.rev });
-          }
-        };
-        arc(r.s0, r.t0);
-        const q = path[path.length - 1], n = Math.ceil(r.L / 0.35);
-        for (let i = 1; i <= n; i++) path.push({ x: q.x + Math.sin(a) * r.L * i / n, z: q.z + Math.cos(a) * r.L * i / n, h: a - flip, rev: r.rev });
-        arc(r.s1, r.t1);
-        const end = path[path.length - 1];
-        path.loop = !r.rev;   // (js/manoeuvre.js manPose: at a steady walking pace)
-        if (Math.hypot(end.x - goal.x, end.z - goal.z) < 0.05 && farmPathClear(me, path)) return path;
-      }
-      return false;
+      return drvLineUpPath(p, h0, goal, h1, R, path => farmPathClear(me, path)) || false;
     }
 async function farmApproachStrip(v, a, dir) {
       const riding = () => (state.riding === v.id && typeof drvRiding === 'function' && drvRiding()) || null;

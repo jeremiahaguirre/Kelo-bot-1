@@ -205,7 +205,7 @@ if (typeof SKILL_WORDS !== 'undefined') SKILL_WORDS.unshift({ kind: 'mixer', re:
 if (typeof parkingSlotsFor === 'function') {
   const plantOrigSlots = parkingSlotsFor;
   parkingSlotsFor = function (type, name = '') {
-      if (type && type.kind === 'mixer') { const b = plantSpot('batch', 'bay'); return [[b.x, b.z], [b.x + 3.4, b.z - 0.1]]; }
+      if (type && type.kind === 'mixer') { const b = plantSpot('batch', 'bay'); return [[b.x, b.z], [b.x - 17, b.z]]; }   // (a second one waits a truck's length behind it)
       return plantOrigSlots(type, name);
     };
 }
@@ -573,11 +573,14 @@ function plantSay(kind, title, speech) {
     }
 
 // Park a truck exactly in a loading bay (after driving it over)
+// The truck to its loading bay, driven right up to the mark and lined up with the lane (it was driven to 3 u short and
+// set into the bay from there in one frame). True when it stands there.
+const PLANT_BAY_OFF = 0.4, PLANT_BAY_TURN = 0.05;
 async function plantBringTruck(v, bay, label) {
-      if (Math.hypot(v.x - bay.x, v.z - bay.z) > 0.8 && (await driveVehicle(v, { x: bay.x - 3, z: bay.z }, label)) === false) return false;
-      v.x = bay.x; v.z = bay.z; v.rotY = bay.rotY || 0;
-      renderVehicles3D();
-      return true;
+      const rotY = bay.rotY || 0;
+      const there = () => Math.hypot(v.x - bay.x, v.z - bay.z) <= PLANT_BAY_OFF && Math.abs(Math.atan2(Math.sin((v.rotY || 0) - rotY), Math.cos((v.rotY || 0) - rotY))) <= PLANT_BAY_TURN;
+      for (let i = 0; i < 2 && !there(); i++) if ((await driveVehicle(v, { x: bay.x, z: bay.z }, label, { rotY, lineUp: 24 })) === false) return false;
+      return there();
     }
 
 // Everything a run needs before it starts. Returns true, or a reason string (and sets about fixing it).
@@ -1261,8 +1264,13 @@ if (typeof minimapBuildings === 'function') {
 // Saves from before the plant moved east: its trucks parked at the old bays go to the new ones
 // (concrete he poured stays where it is: that land is still there)
 function plantMoveOldParking() {
-      const O = PLANT_OLD_SITE;
+      const O = PLANT_OLD_SITE, B = plantSpot('batch', 'bay');
       (state.vehicles || []).forEach(v => {
+        // (a mixer saved with its middle under the chute, where he could not reach its door: up to the bay as it is now)
+        if (v.kind === 'mixer' && typeof PLANT_HOPPER_BACK === 'number' && !(state.riding && state.riding === v.id) && Math.abs(v.z - B.z) < 1 && v.x > B.x - PLANT_HOPPER_BACK - 1 && v.x < B.x - 2) {
+          Object.assign(v, { x: B.x, z: B.z, rotY: B.rotY || 0 });
+          return;
+        }
         if (!(v.x > O.minX && v.x < O.maxX && v.z > O.minZ && v.z < O.maxZ)) return;
         const bay = v.kind === 'mixer' ? plantSpot('batch', 'bay') : v.kind === 'truck' ? plantSpot('asphalt', 'bay') : null;
         if (!bay || (state.riding && state.riding === v.id)) return;

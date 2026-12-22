@@ -1133,7 +1133,7 @@ function waitForDriveArrival(maxMs = 600000, stallMs = 40000, onCheck = null) {
           // facing away, drove off to turn round 10 u away, came back, and again, then gave up: 94 s)
           const posedNow = typeof manPoseGoal !== 'undefined' && manPoseGoal;
           const detour = manoeuvring || (state.riding && typeof drvState !== 'undefined' && drvState.turnSpot);
-          if (detour && !posedNow && state.ridingMode === 'land' && d < DRIVE_NEAR_UNPOSED) {
+          if (detour && !posedNow && !(manoeuvring && manState.traj.exact) && state.ridingMode === 'land' && d < DRIVE_NEAR_UNPOSED) {
             state.targetPos = { x: p.x, z: p.z };
             if (typeof drvState !== 'undefined') drvState.turnSpot = null;
             if (typeof drvNote === 'function') drvNote('near-enough', { d: +d.toFixed(2) });
@@ -1478,8 +1478,12 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       // (not to or from the rail bridge's road, js/railbridge.js: its east half and ramp run through the plants' box
       // overhead, and a truck to the east ramp was sent round the loop first, under the Pass Road span or blocked,
       // live 2026-12-21)
+      // (opts.lineUp, with rotY: from that far back along the way it is to face, on one curve that ends dead on the spot
+      // and straight, for a truck under a chute)
+      const lead = opts && opts.lineUp && Number.isFinite(opts.rotY) && type.mode === 'land' && !type.articulated
+        ? { x: target.x - Math.cos(opts.rotY) * opts.lineUp, z: target.z + Math.sin(opts.rotY) * opts.lineUp } : null;
       const onBridge = p => typeof railBridgeRawSurfaceAt === 'function' && typeof laExpansionOn === 'function' && laExpansionOn() && railBridgeRawSurfaceAt(p.x, p.z) !== null;
-      for (const wp of (typeof plantLoopWaypoints === 'function' && !onBridge(target) && !onBridge(state.botPos) ? plantLoopWaypoints(v, type, state.botPos, target) : [])) { state.targetPos = { x: wp.x, z: wp.z }; await waitForArrival(90000); }
+      for (const wp of (typeof plantLoopWaypoints === 'function' && !onBridge(target) && !onBridge(state.botPos) ? plantLoopWaypoints(v, type, state.botPos, lead || target) : [])) { state.targetPos = { x: wp.x, z: wp.z }; await waitForArrival(90000); }
       // An articulated rig with a pose to reach drives a forward-only path at its turning circle (js/lowloader.js
       // articRoute), point by point, taking the next point once it is within 8 units (no stopping at each)
       // (point by point along a planned forward route, taking the next point once within 8 units (the last within
@@ -1564,7 +1568,19 @@ async function driveVehicleRun(v, target, label, opts = {}) {
         if (!(await articFollowPts(pts))) runIn = false;
         if (runIn) state.targetPos = { ...state.botPos };
       }
-      const posed = !runIn && opts && Number.isFinite(opts.rotY) && !towArtic && type.mode === 'land' && typeof manSetPoseGoal === 'function';
+      let linedUp = false;
+      if (lead) {
+        state.targetPos = { ...lead };
+        await waitForDriveArrival();
+        const me = state.riding === v.id && drvRiding(), here = { x: state.botPos.x, z: state.botPos.z };
+        if (me && Math.hypot(here.x - target.x, here.z - target.z) < opts.lineUp + 4) {
+          const hard = manHardGrid(target, here, me), others = drvOtherVehicles(me), fp = manFootprint(me);
+          const start = manPoseHits(here.x, here.z, state.botRotY, me, hard, others, fp);
+          const path = drvLineUpPath(here, state.botRotY, target, opts.rotY + Math.PI / 2, me.turnR, q => q.every((o, i) => i % 2 || manPoseHits(o.x, o.z, o.h, me, hard, others, fp) <= start));
+          if (path) { path.exact = true; Object.assign(manState, { traj: path, i: 0, s: 0, v: 0, pause: 0, goal: target, rider: v.id }); linedUp = true; }
+        }
+      }
+      const posed = !runIn && !linedUp && opts && Number.isFinite(opts.rotY) && !towArtic && type.mode === 'land' && typeof manSetPoseGoal === 'function';
       if (posed && opts.via) { state.targetPos = { x: opts.via.x, z: opts.via.z }; await waitForDriveArrival(); }
       if (posed) manSetPoseGoal({ x: target.x, z: target.z, rotY: opts.rotY });
       try {
@@ -1977,11 +1993,10 @@ async function wadeIntoLake(originLabel = 'Curious About the Water') {
         const x = Math.round(randRange(-10, 12) * 10) / 10;
         state.currentLocKey = 'custom';
         state.customPlaceName = 'the edge of the lake';
-        state.targetPos = { x, z: 9.4 };
         state.moodEmoji = '🌊';
         state.moodTitle = state.knowsLakeDanger ? 'Looking at the deep water' : 'Wading into the lake';
         renderAllUI();
-        await waitForArrival(60000);
+        if (!(await walkThere({ x, z: 9.4 }, 'the edge of the lake'))) return false;
         if (state.knowsLakeDanger) {
           state.speechBubble = 'I know better than to go in deeper. I need a boat.';
         } else {
@@ -1990,8 +2005,13 @@ async function wadeIntoLake(originLabel = 'Curious About the Water') {
           state.targetPos = { x, z: 13.2 };
           state.speechBubble = 'The water is getting deeper...';
           renderAllUI();
-          await waitForArrival(20000);
-          await waitForArrival(20000);
+          // (the first walk ends in deep water, turned back, or out there; the second is the way back to the sand. One
+          // that gave up with the water still shallow: he has been in no deep water, and turns back himself)
+          const wentIn = await waitForArrival(20000), out = await waitForArrival(20000);
+          if (!state.knowsLakeDanger && (wentIn === false || out === false)) {
+            state.speechBubble = "I can't get any further in here. Back to the sand.";
+            if (!(await walkThere({ x, z: 8.3 }, 'the sand'))) return false;
+          }
         }
         savePersistentBrainState();
         renderAllUI();

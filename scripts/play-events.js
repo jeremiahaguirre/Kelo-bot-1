@@ -1,4 +1,4 @@
-// Events of an ordinary day for scripts/perf-probe.cjs (PLAY_SCRIPT=scripts/play-events.js, PLAY_SET=sky|rooms|north|basement|jobs|ui|trip):
+// Events of an ordinary day for scripts/perf-probe.cjs (PLAY_SCRIPT=scripts/play-events.js, PLAY_SET=sky|rooms|north|basement|jobs|paint|print|ui|trip):
 // in the page, his own decisions off, each step kept with its times in window.__busy, so a long frame can be matched to what
 // began just before it. He is put down at the door of each place first (that jump is the script's, not the game's).
 (() => {
@@ -41,8 +41,16 @@
     },
     jobs: async () => {
       readyToOperate = () => true;
-      for (const key of (window.__playJobs || 'migtig,desktopfdm').split(',')) { const no = known(key); await step('job ' + key, async () => { if (no) return no; workshopDoor(); return runMachineJob(key, {}); }, 55e3); await free(); }
-      await step('painting', async () => { paintReady = () => true; const p = TOWN_LOCATIONS.bed; put(p.x, p.z); return paintPicture('watercolour', null, {}); }, 5e4);
+      for (const key of (window.__playJobs || 'migtig').split(',')) { const no = known(key); await step('job ' + key, async () => { if (no) return no; workshopDoor(); return runMachineJob(key, {}); }, 75e3); await free(); }
+    },
+    paint: async () => {
+      paintReady = () => true;
+      await step('painting', async () => { const p = TOWN_LOCATIONS.bed; put(p.x, p.z); return paintPicture('watercolour', null, {}); }, 75e3);
+    },
+    print: async () => {
+      readyToOperate = () => true;
+      state.toolInventory.push('A 3D printer', 'A spool of PLA filament'); printerState().setUp = true;
+      await step('printing', async () => { put(PRINTER_STAND.x + 2, PRINTER_STAND.z + 2); return printSomething(); }, 75e3);
     },
     ui: async () => {
       for (let i = 0; i < 2; i++) {
@@ -57,10 +65,10 @@
       }
     },
     trip: async () => {
-      const v = registerVehicle('A pickup truck') || state.vehicles[0];
+      state.belongings.push({ name: 'A pickup truck', category: 'vehicle' }); const v = registerVehicle('A pickup truck') || state.vehicles[0];
       readyToOperate = () => true; for (let i = 0; i < 50 && !vehicleMeshes[v.id]; i++) await wait(100);
       v.fuel = 100;
-      await step('trip starts', async () => { put(v.x + 4, v.z + 4); return takeTrip(v); }, 5e4);
+      await step('trip starts', async () => { put(v.x + 4, v.z + 4); const r = await takeTrip(v); return r === true ? r : r + ', so a drive: ' + await driveVehicle(v, { x: v.x > 0 ? v.x - 60 : v.x + 60, z: v.z }, 'a drive'); }, 6e4);
     }
   };
   (async () => { await free(); await wait(1000); await SETS[set](); B.push({ what: 'end', from: Math.round(performance.now()) }); window.__playDone = true; })();

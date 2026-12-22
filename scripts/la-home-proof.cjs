@@ -3,6 +3,8 @@
 //   reload-visit   a reload in the middle of a visit: he goes back to LA when he is free (BUG-67)
 //   pickup         Pacific Motors, asked twice for the pickup: one is bought, the second is not (BUG-63)
 //   coast:wheel    (any activity key) "Come home" during it: how long until he is done with it, and that he gets home and his next visit works (BUG-60)
+//   trip           a whole trip at its own pace, nothing speeded up or skipped: from home by train, the arcade, called home, home
+//                  again; every phase with its seconds, and each on-foot move over 2 units in a frame (js jump guard)
 // Drawing is off (his day runs at a real frame rate). He is put at the activity's place and, once it has ended, at
 // the station's door: the walks between are not what is measured. The activity and its end run at their own pace; the
 // rest of the way home, and the shop visits of 'pickup', are speeded up (LA_TIME_SCALE).
@@ -53,6 +55,14 @@ srv.listen(0, '127.0.0.1', async () => {
       await p.evaluate(() => { window._hold = false; state.isBusy = false; });
       const went = await until(() => laTrip.phase !== 'home', c === 'reload-ride' ? 40000 : 90000);
       out.wentBack = Boolean(went); out.final = await phase();
+    } else if (c === 'trip') {
+      await p.evaluate(() => { try { localStorage.setItem('kelo-jump-guard', '1'); } catch (e) {} const pick = laPickActivity; laPickActivity = W => LA_ACTIVITIES.find(a => a.key === 'coast:arcade') || pick(W);
+        window._ph = []; let was = ''; setInterval(() => { const now = laTrip.phase + (laLifeNow.inAct ? ' / ' + (laLifeNow.at || '') + ': ' + state.moodTitle : ''); if (now !== was) { was = now; window._ph.push([Math.round(performance.now() / 1000), now]); } }, 100); });
+      out.started = Boolean(await until(() => { state.isBusy = false; window._hold = false; if (laTrip.phase !== 'home' || laTrip.busy) return true; laTripStart(); return laTrip.busy || laTrip.phase !== 'home'; }, 40000));
+      out.playing = Boolean(await until(() => state.moodTitle === 'Playing an arcade game', 1500000)); say('playing'); await sleep(4000);
+      out.wallet = await p.evaluate(() => walletBalance());
+      await p.evaluate(() => { laTripReturn(); }); out.home = Boolean(await until(() => laTrip.phase === 'home' && !laTrip.busy, 1500000));
+      Object.assign(out, await p.evaluate(() => ({ phases: window._ph, jumps: typeof keloJumpLog !== 'undefined' ? keloJumpLog.slice(0, 12) : 'no log', carried: Boolean(carriedObject), indoor: indoorTrip.active, resume: laState().resume }))); // eslint-disable-line no-undef
     } else if (c === 'pickup') {
       out.there = Boolean(await toLa('stroll'));
       await near('motors');

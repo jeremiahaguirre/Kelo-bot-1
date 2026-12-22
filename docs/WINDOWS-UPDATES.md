@@ -111,6 +111,19 @@ To go back to the installed game by hand, quit the app and delete `content\`. Hi
 
 ## What has been tested, and what hasn't
 
+**Portable app, on a Windows Actions runner (22 Dec 2026, `scripts/validate-windows-portable.cjs`, real packaged .exe files, feed on 127.0.0.1), all passed:**
+- a wrong hash and a cut connection are thrown away, the running version stays;
+- download, popup, **Restart now**, the new .exe runs, the old one is deleted, no web browser started, the save carries over;
+- a folder without write rights: saved to and started from `%APPDATA%\Kelo-1 World\app\`, the old .exe stays;
+- a game update restarts the same .exe with all its files;
+- a normal close leaves nothing in the temp folder; a crash's leftovers go at a later start; a folder in use is kept;
+- the published 1.1.4 portable app runs this game and shows the steps by hand.
+
+The installed app's test (below) passed on the same commit, without its game regressions step. The download of a real release file over GitHub's own addresses was tested in Electron on Linux (the 1.1.4 portable .exe, 138 MB, hash checked; the list file was stood in for, no release has one yet).
+
+Not tested: the whole portable update from a real GitHub Release (there is none with `latest-portable.json` yet), a player's own PC with a virus scanner or SmartScreen, a real USB stick, a full disk.
+
+
 On Windows, by **Validate Windows updater (no release)** (`.github/workflows/validate-windows-updates.yml`). It runs on pushes to `agent/loading-validation`, builds the historical 1.0.0 installer, a 1.1.0 build and a temporary, unpublished 1.1.1 feed on a local server, then runs the packaged app. Its run on a6ab4bd (4 Dec 2026) passed every step:
 - "Validate 1.0.0 upgrade, shell updater, and load-failure fallback";
 - "Run required game regressions (one at a time)".

@@ -46,8 +46,14 @@ describe('his skins', () => {
     const F = G.figure(id), THREE = require('../node_modules/three'), v = new THREE.Vector3(), b = new THREE.Box3(), skip = G.run(`KELO_SKIN_BY_ID['${id}'].effects || []`);
     G.run("state.riding = 'car'"); F.update(1); G.run('state.riding = null'); F.group.position.set(0, 0, 0); F.group.updateMatrixWorld(true);
     F.group.traverseVisible(o => { if (!o.isMesh || skip.includes(o.material.userData.slot) || skip.includes(o.parent.userData.moving)) return; const P = o.geometry.attributes.position; for (let i = 0; i < P.count; i++) b.expandByPoint(v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld)); });
-    const wide = (b.max.x - b.min.x) / 1.6, back = -b.min.z / 1.6; const most = { spark: 0.82, ember: 0.78 }[id] || 0.68;   // (their big heads, as wide as before)
+    const wide = (b.max.x - b.min.x) / 1.6, back = -b.min.z / 1.6; const most = { spark: 0.76, ember: 0.78 }[id] || 0.68;   // (their big heads, as wide as before)
     assert.ok(wide < most && back < 0.47, `${wide.toFixed(2)} m wide, ${back.toFixed(2)} m behind his middle`);
+  });
+  // One body for all skins (js/solid.js: a cylinder, 0.19 m to each side up to his shoulders). Folded, no solid part of any skin reaches beyond this
+  const ROOM = { side: 0.38, back: 0.36, front: 0.43, top: 1.85 };
+  for (const id of ids) it(`${id}: folded, he keeps within the room every skin has`, () => {
+    const s = require('../scripts/skin-size.cjs').size(id).folded, side = Math.max(s.low[0], s.high[0]), front = Math.max(s.low[1], s.high[1]), back = Math.max(s.low[2], s.high[2]);
+    assert.ok(side <= ROOM.side && front <= ROOM.front && back <= ROOM.back && s.top <= ROOM.top, `${side.toFixed(2)} m to the side, ${front.toFixed(2)} in front, ${back.toFixed(2)} behind, ${s.top.toFixed(2)} high; at most ${JSON.stringify(ROOM)}`);
   });
   it('cloth from a file lies over his lap when he sits', () => {
     const F = G.figure('copper_foundry'), R = F.R, m = R.cloths[0], { nu, nv } = m.userData.cloth; for (const s of ['l', 'r']) { R[s + 'Leg'].rotation.x = -1.4; R[s + 'Knee'].rotation.x = 1.4; } F.update(1);

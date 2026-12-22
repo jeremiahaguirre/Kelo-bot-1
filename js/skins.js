@@ -218,6 +218,14 @@ function skinIndoors() { // looked at five times a second
       if (typeof indoorTrip !== 'undefined' && indoorTrip.active) return skinRoom.in = true;
       return skinRoom.in = typeof FCAM_ROOMS !== 'undefined' && typeof fcamRoomKnown === 'function' && FCAM_ROOMS.some(k => { const b = fcamRoomKnown(k); return b && fcamInBox(b, keloGroup.position, 2.6); });   // (1.6 m out from its walls: folded by the time he is in the doorway)
     }
+// Something solid within an arm's length of him outside: a wall, a lamp post, a car (js/solid.js knows them). His wings fold before they reach it
+const skinSide = { at: 0, near: false, till: 0 };
+function skinBeside() {
+      const now = performance.now(); if (now - skinSide.at < 200) return skinSide.near; skinSide.at = now;
+      if (typeof solidRoom !== 'function' || typeof solidAround !== 'function' || !keloSkinBuilt || !(keloSkinDef(keloSkinBuilt.skin) || {}).wide) return skinSide.near = false;   // (only those with something to fold)
+      const p = keloGroup.position, r = 1.1; if (solidRoom(solidAround(p.x, p.z, p.y, r), p.x, p.z, p.y, r).d < r - 0.01) skinSide.till = now + 700;
+      return skinSide.near = now < skinSide.till;
+    }
 function skinSeated(R) { // on a seat, a saddle or his knees, or lying down
       const a = -R.lLeg.rotation.x, b = -R.rLeg.rotation.x, low = Math.min(a, b);
       if (R.group === keloGroup && (Math.abs(keloGroup.rotation.x) > 0.5 || Math.abs(keloGroup.rotation.z) > 0.5 || state.riding || typeof laCruise !== 'undefined' && laCruise.want)) return 1;
@@ -250,7 +258,7 @@ function skinHeadwear(skin, R) {
 function skinFrame(skin, R, dt = 1 / 60) {
       const live = R.group === keloGroup, near = (k, to) => { R[k] = R[k] === undefined ? to : R[k] + (to - R[k]) * (1 - Math.exp(-dt * 6)); };
       if (R.lLeg) { // (held for a moment after, so that they do not go open and shut as he shifts)
-        let seat = skinSeated(R); const now = performance.now(); if (seat > 0.6) R.satAt = now; else if (live && now - R.satAt < 1500) seat = 1; near('seat', seat); near('tight', live && skinIndoors() ? 1 : seat); } near('hat', live ? skinHeadwear(skin, R) : 0);
+        let seat = skinSeated(R); const now = performance.now(); if (seat > 0.6) R.satAt = now; else if (live && now - R.satAt < 1500) seat = 1; near('seat', seat); near('tight', live && (skinIndoors() || skinBeside()) ? 1 : seat); } near('hat', live ? skinHeadwear(skin, R) : 0);
       if (R.leans) for (const [g, arm, k] of R.leans) { g.quaternion.copy(R[arm].quaternion).invert(); if (k < 1) { const q = g.quaternion; q.set(q.x * k, q.y * k, q.z * k, q.w * k + (1 - k) * (q.w < 0 ? -1 : 1)).normalize(); } }
       if (R.cloths) for (const m of R.cloths) skinClothFrame(R, m, dt);
       if (skin.update) skin.update(R, dt);
@@ -713,12 +721,13 @@ const KELO_SKINS = [
       leg: { kind: 'capsule', hip: 0.095, thigh: [0.104, 0.1], knee: 0.09, shin: [0.112, 0.108] },
       boot: { kind: 'dome', w: 0.15, h: 0.16, l: 0.21, toe: 0.04 }
     },
-    model: true, hood: [1.36, 1.36, 1.5], under: ['core'], effects: ['arc0', 'arc1', 'arc2'],
+    model: true, wide: true, hood: [1.36, 1.36, 1.5], under: ['core'], effects: ['arc0', 'arc1', 'arc2'],
     stuff: () => ({ blue: skinGlow(0x5cc8ff, 1), bolt: skinGlow(0xdff4ff, 1), pink: skinGlow(0xff7fae, 1), copper: new THREE.MeshStandardMaterial({ color: 0xc8703a, metalness: 0.95, roughness: 0.28 }), volt: new THREE.MeshPhysicalMaterial({ color: 0xffcf14, metalness: 0.1, roughness: 0.25, clearcoat: 1, emissive: 0xff9a00, emissiveIntensity: 0.35 }) }),
     // lightning jumps between the two coils, never the same twice; the reactor beats, the battery fills up and empties, the bolts on his back fold where there is little room
     update(R) {
       const t = skinNow(), P = R.parts; if (!P) return;
-      const n = Math.floor(t * 14), pick = Math.abs(Math.floor(Math.sin(n * 127.1) * 43758.5)) % 4, lit = R.hat < 0.5;   // (one time in four it rests)
+      const n = Math.floor(t * 14), pick = Math.abs(Math.floor(Math.sin(n * 127.1) * 43758.5)) % 4, lit = R.hat < 0.5 && R.tight < 0.4;   // (one time in four it rests)
+      for (const [k, s] of [['L', -1], ['R', 1]]) { const e = P['ear' + k], c = P['coil' + k], h = 0.22 * R.tight; e.position.x = e.userData.home.x - s * 0.065 * R.tight; c.position.set(c.userData.home.x - s * 0.295 * h, c.userData.home.y - 0.955 * h, c.userData.home.z); }   // (the ear discs sink in, the coils slide down their posts)
       for (const [k, s] of [['L', -1], ['R', 1]]) P['fin' + k].rotation.set(0, s * (0.3 + 0.06 * Math.sin(t * 1.8) + skinStride(R) * 0.25) * (1 - R.tight), -s * 1.35 * R.tight);
       for (let i = 0; i < 3; i++) { const a = P['arc' + i]; a.visible = lit && pick === i; a.scale.z = n & 1 ? -1 : 1; }
       P.core.scale.setScalar(1 + 0.05 * Math.sin(t * 5)); P.charge.scale.y = Math.max(0.05, t * 0.35 % 1);
@@ -755,7 +764,7 @@ const KELO_SKINS = [
       leg: { kind: 'capsule', hip: 0.1, thigh: [0.1, 0.095], knee: 0.088, shin: [0.096, 0.088] },
       boot: { kind: 'ball', w: 0.13, h: 0.11, l: 0.2, toe: 0.06 }
     },
-    model: true, hood: [1.2, 1.2, 1.66], under: ['cream', 'scale', 'heart'], effects: ['breath', 'pupilL', 'pupilR'],
+    model: true, wide: true, hood: [1.2, 1.2, 1.66], under: ['cream', 'scale', 'heart'], effects: ['breath', 'pupilL', 'pupilR'],
     stuff: M => ({ scale: Object.assign(M.shell.clone(), { map: null, bumpMap: null, normalMap: null, roughnessMap: null, roughness: 0.3, color: new THREE.Color(0x37c283), userData: {} }), web: new THREE.MeshStandardMaterial({ color: 0xb8432a, roughness: 0.55, metalness: 0.05, side: THREE.DoubleSide, emissive: 0x3a0c04, emissiveIntensity: 0.5 }),
       ivory: new THREE.MeshStandardMaterial({ color: 0xfff4da, roughness: 0.35 }), mouth: new THREE.MeshStandardMaterial({ color: 0x8a1e22, roughness: 0.6 }), fire: skinGlow(0xffa040, 1), flame: skinLit(skinRamp('fire', [[0, '#7a0a04'], [0.25, '#e2330a'], [0.55, '#ff8a10'], [0.85, '#ffd84a'], [1, '#fff6c8']])) }),
     // wings that beat (more as he runs) and fold where there is little room; a tail that sways, hangs down indoors and curls round him on a seat; now and then he breathes fire
@@ -1337,7 +1346,7 @@ const KELO_SKINS = [
           { kind: 'box', w: 0.104, h: 0.1, l: 0.19, toe: 0.05, sole: 0.026, toeH: 0.62, mat: 'cream' },
           { ears: 'none', antenna: false, mouth: true, cheeks: false, face: { yc: 0.185, w: 0.44, h: 0.23 }, faceFrame: 'amber', eyes: { y: 0.2, x: 0.1, r: 0.058, mouthDy: 0.085 }, belly: { yc: 0.22, w: 0.001, h: 0.001, hy: 0.001 }, pack: { w: 0.001, h: 0.001, d: 0.001 }, pelvisMat: 'cover' }),
         view: { yaw: 0.45, elev: 0.05 },
-        model: true, under: ['front'],
+        model: true, wide: true, under: ['front'],
         stuff() {
           const lit = c => new THREE.MeshBasicMaterial({ color: c }), check = skinTexture('chequer', 128, 32, g => { for (let y = 0; y < 2; y++) for (let x = 0; x < 8; x++) { g.fillStyle = (x + y) % 2 ? '#111318' : '#f6f7f9'; g.fillRect(x * 16, y * 16, 16, 16); } });
           const plate = (t, bg, fg) => skinTexture('plate' + t + bg, 256, 96, g => { g.fillStyle = bg; g.fillRect(0, 0, 256, 96); g.strokeStyle = fg; g.lineWidth = 6; g.strokeRect(6, 6, 244, 84); g.fillStyle = fg; g.font = 'bold 66px Arial, Helvetica, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, 128, 52, 226); });
@@ -1402,7 +1411,7 @@ const KELO_SKINS = [
           { kind: 'ball', w: 0.07, h: 0.075, l: 0.1, toe: 0.02, mat: 'cream' },
           { ears: 'none', antenna: false, mouth: false, cheeks: false, face: null, eyes: { y: 0.33, phi: 0.52, r: 0.075, tilt: -0.25, sy: 1.1, lift: 0.014 }, belly: { yc: 0.3, hy: 0.001, phi: 0.01 }, pack: { w: 0.001, h: 0.001, d: 0.001 } }),
         view: { yaw: 0.45, elev: 0.02 },
-        model: true, hood: [1.02, 1.05, 1.3], under: ['plume', 'sun'],
+        model: true, wide: true, hood: [1.02, 1.05, 1.3], under: ['plume', 'sun'],
         stuff(M) {
           const run = skinRamp('fire', [[0, '#7a0a04'], [0.25, '#e2330a'], [0.55, '#ff8a10'], [0.85, '#ffd84a'], [1, '#fff6c8']]);
           return { gold: M.cream, fire: skinLit(run), star: skinGlow(0xffe27a, 1),

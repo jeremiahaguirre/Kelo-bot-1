@@ -223,6 +223,7 @@ function keloLocomote(dist, dt, t) {
 
       // Turn: the rate eases in and out (no instant snaps), and is capped
       let maxRate = gait ? gait.turnRate : (m.pivot ? KELO_GAIT.pivotRate : KELO_GAIT.turnRate);
+      if (!gait && typeof pushTurnCap === 'function' && pushTurnCap()) maxRate = Math.min(maxRate, pushTurnCap());   // (a barrow or roller in his hands, js/pushtools.js)
       if (drv && drv.rateCap !== undefined) maxRate = Math.min(maxRate, drv.rateCap);
       // (an articulated rig may steer away from the way it wants to go, to swing wide: drv.steerErr, js/driving.js)
       const steer = drv && drv.steerErr !== undefined ? drv.steerErr : err;

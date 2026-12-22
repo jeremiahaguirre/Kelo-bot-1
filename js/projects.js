@@ -1815,12 +1815,15 @@ function megaHoursText(h) {
 // sleep, a meal) he carries on from there. True once it is all at the site; 'stopped for now' or 'interrupted'.
 function megaHaulTrips(h, how) { return Math.ceil(h.n / Math.max(1, how === 'forklift' ? h.pallet : how === 'barrow' ? h.barrow : h.hand)); }
 async function megaHaul(p, g, a, idx, work) {
+      try { return await megaHaulLoads(p, g, a, idx, work); } finally { if (typeof pushToolLetGo === 'function') pushToolLetGo(); }
+    }
+async function megaHaulLoads(p, g, a, idx, work) {
       const h = a.m.haul, W = megaWork(p), plain = megaAskName(a.m.ask).replace(/^[\d,]+\s+/, ''), store = TOWN_LOCATIONS.storehouse || { x: 6.4, z: -4.0 };
       W.hauled = W.hauled && typeof W.hauled === 'object' ? W.hauled : {};
       const fl = typeof theForklift === 'function' ? theForklift() : null;
       const flReady = () => fl && !(typeof forkliftBusy !== 'undefined' && forkliftBusy) && (typeof forkliftCharge !== 'function' || forkliftCharge(fl) >= 25)
         && (typeof readyToOperate !== 'function' || readyToOperate(fl.name, fl) === true) && typeof driveVehicle === 'function';
-      const barrow = ownedItemNames().some(n => /wheelbarrow/i.test(n));
+      let barrow = Boolean(pushToolOwned('barrow'));
       if (typeof setCarriedObject === 'function') setCarriedObject(null);
       while ((Number(W.hauled[idx]) || 0) < h.n) {
         const done = Number(W.hauled[idx]) || 0;
@@ -1854,14 +1857,21 @@ async function megaHaul(p, g, a, idx, work) {
             await megaWalkTo(store);
             if (p.status !== 'gathering') return 'interrupted';
           }
-          if (typeof setCarriedObject === 'function' && typeof buildItemModel3D === 'function') setCarriedObject(buildItemModel3D(how === 'barrow' ? 'wheelbarrow' : plain, { label: false }));
+          if (how === 'barrow') {
+            // (his own barrow, wheeled out with the goods in its tray and back for the next, js/pushtools.js)
+            if (!(await pushToolTake('barrow'))) { barrow = false; continue; }
+            pushCargo(buildItemModel3D(plain, { label: false }));
+          } else if (typeof setCarriedObject === 'function' && typeof buildItemModel3D === 'function') setCarriedObject(buildItemModel3D(plain, { label: false }));
           state.moodTitle = `Taking ${label} out ${how === 'barrow' ? 'in the wheelbarrow' : 'by hand'} (${trips} trip${trips === 1 ? '' : 's'} to go)`.slice(0, 80);
           renderAllUI();
           await megaWalkTo(work);
           if (p.status !== 'gathering') return 'interrupted';
           const bp = state.botPos || {};
           if (Math.hypot((Number(bp.x) || 0) - work.x, (Number(bp.z) || 0) - work.z) > MEGA_AT_SITE) { state.speechBubble = `I couldn't get to the ${g.title} site, so nothing was built today.`; return 'interrupted'; }
-          if (typeof setCarriedObject === 'function') setCarriedObject(null, 0, done + load >= h.n ? { placed: o => megaSetDown.push(o) } : undefined);
+          if (how === 'barrow') {
+            const out = await pushTip(0);
+            if (out && out.isObject3D) { if (done + load >= h.n) megaSetDown.push(out); else keloHand.ghosts.push({ obj: out, at: Date.now() }); }
+          } else if (typeof setCarriedObject === 'function') setCarriedObject(null, 0, done + load >= h.n ? { placed: o => megaSetDown.push(o) } : undefined);
           await new Promise(r => setTimeout(r, 800));
         }
         W.hauled[idx] = done + load;

@@ -874,6 +874,11 @@ let carriedUntil = 0;
 
 // opts (js/kelo-handoff.js): from / to (where it is picked up from or set down), placed, real, stow
 function setCarriedObject(object3d, holdMs = 0, opts = null) {
+      // (a wheelbarrow or a compactor in his hands is let go of first, and is never in his arms: js/pushtools.js)
+      if (typeof pushToolLetGo === 'function') {
+        pushToolLetGo();
+        if (object3d && keptOnItsWheels(object3d.userData.itemName)) object3d = null;
+      }
       const old = carriedObject;
       carriedObject = object3d || null;
       // Anything not already sized is held at life size, up to an armful

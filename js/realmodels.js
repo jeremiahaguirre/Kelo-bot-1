@@ -171,6 +171,8 @@ const REAL_MODELS = [
   // the pier stalls and the surf shop name these by a word (js/lacoast.js)
   { re: /^souvenir$/, file: 'items/pier-lure.glb', metres: 0.113 },
   { re: /^wax$/, file: 'items/surf-wax.glb', metres: 0.09 },
+  { re: /^(?!.*(soil|drum|trash|waste|garbage|hand tamper)).*(compactor|\btamper\b)/, file: 'buildings/push-compactor.glb', metres: 1.089 },
+  { re: /\b(road|walk.?behind|pedestrian) roller\b/, file: 'buildings/push-roller.glb', metres: 2.195 },
   { re: /wheel ?barrows?/, file: 'items/wheelbarrow.glb', metres: 1.46 }
 ];
 const REAL_MODEL_DIR = 'assets/models/';

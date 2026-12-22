@@ -1,0 +1,26 @@
+// The wheeled tools and the shop trolley in his hands (js/pushtools.js, js/loadingbays.js): he takes each, pushes it, tips the barrow, brings it home.
+// Every frame: palms to the grips, crossed arms, the tool's lowest point over the ground, what its footprint touches, its biggest step. Pictures if DIR is given.
+// NODE_PATH=$(npm root -g) node scripts/item-probes/push.cjs _site 8975 barrow|compactor|roller|trolley [DIR]
+const {boot}=require('./boot.cjs'),{ARMS_CROSSED}=require('../../tests/arms-crossed.js');const [,,ROOT,PORT,KEY,DIR]=process.argv;
+(async()=>{const pics=!!DIR,g=await boot({root:ROOT,port:+PORT,w:pics?640:160,h:pics?400:100});await g.page.evaluate(`(() => { ${ARMS_CROSSED}; window.keloArmsCrossed = keloArmsCrossed; })()`);
+if(DIR)await g.page.exposeFunction('__save',(n,d)=>require('fs').writeFileSync(DIR+'/'+n+'.png',Buffer.from(d.split(',')[1],'base64')));
+const r=await g.page.evaluate(async({KEY,pics})=>{window.decideNextAction=async()=>{};window.keloExploreToDiscover=()=>false;const draw=window.renderWorld;if(!pics)window.renderWorld=()=>{};
+ const next=()=>new Promise(r=>requestAnimationFrame(r)),T0=performance.now();const free=()=>keloIsFree()&&!state.isBusy&&!state.isBuilding&&!state.isPracticing;__warp(8);while(!free()&&performance.now()-T0<320000)await next();__warp(1);if(!free())return'never free: '+[state.isBusy,state.isBuilding,state.isPracticing,state.isSleeping,state.moodTitle];
+ window.doWhenFree=()=>true;const tr=KEY==='trolley';if(!tr){state.belongings.push({name:{barrow:'A wheelbarrow',compactor:'A plate compactor',roller:'A walk-behind road roller'}[KEY],at:Date.now()});pushSync(KEY)}
+ const M=tr?trolleys.east||Object.values(trolleys)[0]:pushTools[KEY];while(!tr&&!M.model)await next();state.isBusy=!tr;
+ const go=(x,z)=>{state.botPos={x,z};state.targetPos={x,z}};if(tr){const b=SITE.loadingBays.find(b=>trolleys[b.id]===M);go(b.trolley.x-Math.cos(b.trolley.ry)*4,b.trolley.z+Math.sin(b.trolley.ry)*4)}else go(21.5,PUSH_HOME[KEY].z);
+ for(let i=0;i<10;i++)await next();const shot=async n=>{if(!pics)return;const f=keloGroup.rotation.y+2.2,p=keloGroup.position;camera.position.set(p.x+Math.sin(f)*4.5,p.y+2.4,p.z+Math.cos(f)*4.5);camera.lookAt(p.x,p.y+.9,p.z);camera.updateMatrixWorld();renderer.render(scene,camera);await __save(KEY+'-'+n,renderer.domElement.toDataURL('image/png'))};
+ let done=false;const log=[],v=new THREE.Vector3(),R={};let phase='take',was=null;const t0=performance.now();
+ (async()=>{try{if(tr){log.push('run '+await loadingBayRun(SITE.loadingBays.find(b=>trolleys[b.id]===M).shops[0]))}else{
+  log.push('took '+await pushToolTake(KEY));await shot('held');phase='push';if(KEY==='barrow')pushHeap('gravel',1);const p1=choreGo(19.5,-6.5,.4);await sleep(1800);await shot('push');log.push('pushed '+await p1);
+  if(KEY==='barrow'){phase='tip';const t=pushTip(0);await sleep(1250);await shot('tip');await t}else{phase='work';pushWork(true);log.push('worked '+await choreGo(14.5,-7,.4));await shot('work');pushWork(false)}
+  phase='letgo';pushToolLetGo();await sleep(700);await shot('stands');phase='home';state.isBusy=false;log.push('home '+await pushToolsHome());await sleep(600);await shot('home')}}catch(e){log.push('ERR '+e.stack)}done=true})();
+ const foot=BUILDING_FOOTPRINTS[tr?TROLLEY_FILE:M.tool.file].reduce((u,q)=>[Math.min(u[0],q[0]),Math.min(u[1],q[1]),Math.max(u[2],q[2]),Math.max(u[3],q[3])],[9,9,-9,-9]);
+ while(!done&&performance.now()-t0<150000){await next();const held=tr?M.pushing:M.held;const k=phase+(held?'':' (free)'),Q=R[k]=R[k]||{n:0,off:0,far:0,x:0,low:99,step:0,hit:{}};Q.n++;
+  const G=M.group;G.updateMatrixWorld(true);if(was&&held)Q.step=Math.max(Q.step,G.position.distanceTo(was));was=G.position.clone();if(!held)continue;
+  const g=tr?trolleyGrips(M):pushGrips(M);keloGroup.updateMatrixWorld(true);const off=Math.max(keloGroup.localToWorld(keloPalmLocal(keloLeftHand,v)).distanceTo(g.l),keloGroup.localToWorld(keloPalmLocal(keloRightHand,v)).distanceTo(g.r))/1.6*100;Q.off=Math.max(Q.off,off);if(off>20)Q.far++;Q.x+=keloArmsCrossed().crossed?1:0;
+  const P=tr?{x:G.position.x,z:G.position.z,ry:G.rotation.y}:pushSpotOf(M),c=Math.cos(P.ry),s=Math.sin(P.ry);let low=99;
+  for(const [a,b] of [[0,1],[0,3],[2,1],[2,3],[1,1],[1,3]]){const lx=(a===1?(foot[0]+foot[2])/2:foot[a])*1.6,lz=foot[b]*1.6,x=P.x+lx*c+lz*s,z=P.z-lx*s+lz*c;for(const o of worldObstacles){const d=obstacleProbe(o,x,z).d;if(d<-.02){const n=(Object.keys(o).filter(q=>typeof o[q]==='string'||o[q]===true).map(q=>q+':'+o[q]).join()||'?')+'@'+o.x.toFixed(0)+','+o.z.toFixed(0);Q.hit[n]=Math.min(Q.hit[n]||0,+(d/1.6*100).toFixed(0))}}}
+  if(!tr){for(const [y,z] of KEY==='barrow'?[[0,.44],[0,1.227]]:[[0,M.tool.axle[1]],[0,M.tool.other]]){M.tilt.localToWorld(v.set(0,y-M.tool.axle[0],z-M.tool.axle[1]));low=Math.min(low,(v.y-pushGround(v.x,v.z))/1.6*100)}Q.low=Math.min(Q.low,low)}}
+ return log.join(' | ')+(done?'':' NOT DONE '+phase)+'\n'+Object.entries(R).map(([k,Q])=>k+': '+Q.n+' frames | palms off the grips at most '+Q.off.toFixed(1)+' cm, over 20 cm in '+Q.far+' | crossed '+Q.x+' | lowest '+Q.low.toFixed(1)+' cm | biggest step '+(Q.step/1.6*100).toFixed(0)+' cm | touches '+JSON.stringify(Q.hit)).join('\n')},{KEY,pics});
+console.log(KEY,r,'\nerrors',g.errors.length,g.errors[0]||'');await g.close()})().catch(e=>{console.log(e.message);process.exit(1)});

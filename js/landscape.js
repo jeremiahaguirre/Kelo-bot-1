@@ -681,20 +681,22 @@ async function buildRoad(fromX, fromZ, toX, toZ, why = '', originLabel = 'Shapin
         ];
         const steps = 4;
         for (const st of stages) {
-          if (typeof holdJobTool === 'function') holdJobTool(st.tool, st.pose); else state.microPose = 'digging';
+          await holdJobTool(st.tool, st.pose);
+          const barrow = pushHeld === pushTools.barrow && pushHeld;
+          if (barrow) pushHeap('gravel', 1);
           state.moodTitle = `Building a road: ${st.say.replace(/^(First|Now|And) /, '').replace(/\.$/, '')}`.slice(0, 80);
           state.speechBubble = st.say;
           renderAllUI();
-          state.targetPos = { x: e.x, z: e.z };
-          await waitForArrival(30000);
+          await pushWalk(e.x, e.z);
+          if (!barrow) pushWork(true);
           for (let i = 1; i <= steps; i++) {
+            if (barrow) { await pushWalk(e.x + (e.toX - e.x) * i / steps, e.z + (e.toZ - e.z) * i / steps); await pushTip(1 - i / steps); }
             const part = { ...e, id: e.id + '-wip', stage: st.stage, toX: e.x + (e.toX - e.x) * i / steps, toZ: e.z + (e.toZ - e.z) * i / steps };
             const done = { ...e, id: e.id + '-wip0', stage: stages[stages.indexOf(st) - 1] ? stages[stages.indexOf(st) - 1].stage : 'none' };
             removeEditMesh(part.id);
             renderEdit(part);
             if (i === 1) { removeEditMesh(done.id); if (done.stage !== 'none') renderEdit(done); }
-            state.targetPos = { x: part.toX, z: part.toZ };
-            await waitForArrival(30000);
+            await pushWalk(part.toX, part.toZ);
             await new Promise(r => setTimeout(r, 700));
           }
           removeEditMesh(e.id + '-wip0');
@@ -744,8 +746,12 @@ async function raiseHill(x, z, why = '', originLabel = 'Shaping the Valley', low
         state.worldEdits.push(e);
         for (let i = 1; i <= 5; i++) {
           // Dig a load, then wheel it to (or away from) the spot
-          if (typeof holdJobTool === 'function') holdJobTool(i % 2 ? /shovel|spade/i : /wheelbarrow/i, i % 2 ? 'digging' : 'normal');
-          if (i % 2 === 0) { state.targetPos = { x: x - HILL_RADIUS - 0.4 + (Math.random() - 0.5) * 2, z: z + (Math.random() - 0.5) * 2 }; }
+          if (typeof holdJobTool === 'function') await holdJobTool(i % 2 ? /shovel|spade/i : /wheelbarrow/i, i % 2 ? 'digging' : 'normal');
+          if (i % 2 === 0) {
+            pushHeap('soil', 1);
+            await pushWalk(x - HILL_RADIUS - 0.4 + (Math.random() - 0.5) * 2, z + (Math.random() - 0.5) * 2);
+            await pushTip(0);
+          }
           await new Promise(r => setTimeout(r, 1200));
           e.h = Math.round(full * i / 5 * 100) / 100;
           hillTerrainRefresh(e);

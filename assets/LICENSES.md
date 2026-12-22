@@ -59,6 +59,9 @@ the game gives them its own drawn finishes when they load (js/buildingmodels.js)
 | `models/buildings/chore-mower.glb` | Walk-behind battery mower (after an EGO 21 in) | CC0 1.0 (original work) |
 | `models/buildings/chore-snowblower.glb` | Battery snow blower (after an EGO SNT2110) | CC0 1.0 (original work) |
 | `models/buildings/chore-shelter.glb` | Yard-tool shelter with battery charger | CC0 1.0 (original work) |
+| `models/buildings/push-barrow.glb` | Contractor wheelbarrow with its load (after a Jackson M6T22) | CC0 1.0 (original work) |
+| `models/buildings/push-compactor.glb` | Vibratory plate compactor (after a Wacker Neuson VP1550) | CC0 1.0 (original work) |
+| `models/buildings/push-roller.glb` | Walk-behind road roller (after a BOMAG BW 65 H) | CC0 1.0 (original work) |
 | `models/buildings/town-lamppost.glb` | Town lamppost (post-top acorn lamp, Main Street and the promenade) | CC0 1.0 (original work) |
 | `models/buildings/rail-bridge.glb` | Road bridge over the LA railway (deck, piers, parapets, abutments) | CC0 1.0 (original work) |
 | `models/buildings/pass-road-span.glb` | The rail bridge's west ramp span over Pass Road (deck on the ramp's grade, parapets, abutments) | CC0 1.0 (original work) |

@@ -1,0 +1,362 @@
+// Kelo-bot-1 — js/pushtools.js
+// Loaded after chores.js. The wheeled tools of the road jobs (BUG-103): the wheelbarrow, the plate compactor and the
+// walk-behind road roller. They weigh 26, 86 and about 700 kg, so they are never in his arms: each stands on the ground
+// where he left it, he takes it by its two grips, pushes it there on its own wheels (or drums) and lets it go again.
+//
+// Real-size Blender models (tools/blender/buildings/push_tools.py; CC0), their origin on the ground under the grips,
+// pointing along +z. A tool stands on its wheel and one other point (the barrow's legs, the compactor's plate). In his
+// hands it turns about the axle: the barrow's legs come off the ground, the compactor tips back onto its transport
+// wheels, and to empty the barrow he lifts its handles until the tray pours.
+//
+// Not in use they stand beside the Storehouse's east wall, far enough apart that he can swing each one round
+// (PUSH_HOME). A new one waits on the Post Office's promenade until he wheels it home.
+//
+// state.pushTools: { barrow: { at: 'home' | 'post' | 'yard', x, z, ry } }   (x, z: under the grips)
+
+const PUSH_U = 1.6;
+// grip, axle: metres. other: the second point it stands on (z). carry: how high the grips are held; tilt: how far it is
+// tipped back instead (radians, minus = its front up). spin: the parts that roll, with their radius.
+const PUSH_TOOLS = {
+  barrow: { re: /\bwheel ?barrow\b/i, file: 'push-barrow.glb', grip: [0.297, 0.596], axle: [0.203, 1.227], other: 0.44, carry: 0.72,
+    spin: { wheel: 0.203 }, hold: 0.42, pace: 0.6, turn: 2.0, long: 1.43 },
+  compactor: { re: /\bplate compactor\b|\bcompactor\b|\btamper\b/i, file: 'push-compactor.glb', grip: [0.155, 0.93], axle: [0.09, 0.44], other: 0.98, tilt: -0.2,
+    spin: { wheel: 0.09 }, hold: 0.44, pace: 0.5, turn: 1.6, long: 1.07, work: 0.25, shake: 0.004 },
+  roller: { re: /\b(road|walk.?behind|pedestrian) roller\b/i, file: 'push-roller.glb', grip: [0.20, 0.93], axle: [0.20, 1.45], other: 1.975,
+    spin: { drum_rear: 0.20, drum_front: 0.20 }, hold: 0.44, pace: 0.36, turn: 0.9, long: 2.175, work: 0.25, shake: 0.0015 }
+};
+const PUSH_NOT = /\b(toy|parts|kit|tyre|tire|spare|hand tamper|trash|waste|garbage|soil|single.?drum|tandem|cover)\b/i;
+const PUSH_HOME = { barrow: { x: 17.0, z: -19.4, ry: -Math.PI / 2 }, compactor: { x: 16.5, z: -16.1, ry: -Math.PI / 2 }, roller: { x: 18.2, z: -11.7, ry: -Math.PI / 2 } };
+const PUSH_POST = { barrow: { x: 21.6, z: 7.4, ry: Math.PI / 2 }, compactor: { x: 20.4, z: 9.0, ry: Math.PI / 2 }, roller: { x: 18.6, z: 10.8, ry: Math.PI / 2 } };
+const PUSH_TIP = 0.75;                      // the barrow emptied: its handles up at 43 degrees
+const PUSH_HEAP = { gravel: 0x8d8a84, asphalt: 0x232326, soil: 0x5a4330 };
+
+const pushTools = {};                       // key -> { group, tilt, parts, obstacles, held, ... }
+let pushHeld = null;                        // the one in his hands
+const pushHands = { l: new THREE.Vector3(), r: new THREE.Vector3() }, pushV = new THREE.Vector3();
+
+function pushToolKey(name) {
+      const n = String(name || '');
+      if (!n || PUSH_NOT.test(n) || (typeof vehicleTypeFor === 'function' && vehicleTypeFor(n))) return null;
+      return Object.keys(PUSH_TOOLS).find(k => PUSH_TOOLS[k].re.test(n)) || null;
+    }
+function pushToolOwned(key) { return ownedItemNames().find(n => pushToolKey(n) === key) || null; }
+// Stands outside, not on a Storehouse shelf (js/storehouse.js asks)
+function keptOnItsWheels(name) { return Boolean(pushToolKey(name)); }
+function pushState() {
+      if (!state.pushTools || typeof state.pushTools !== 'object' || Array.isArray(state.pushTools)) state.pushTools = {};
+      return state.pushTools;
+    }
+function pushGround(x, z) { return typeof keloFloorAt === 'function' ? keloFloorAt(x, z) : getIslandGroundHeight(x, z); }
+
+// Where the grips are, tipped by th about the axle: [height over the axle's ground, distance ahead of the axle], units
+function pushGripAt(T, th) {
+      const y = T.grip[1] - T.axle[0], z = -T.axle[1], c = Math.cos(th), s = Math.sin(th);
+      return [(T.axle[0] + y * c - z * s) * PUSH_U, (y * s + z * c) * PUSH_U];
+    }
+// How far it is tipped standing on its own on the ground there (its axle over ax, az)
+function pushRestTilt(M, ax, az, ry) {
+      const T = M.tool, d = (T.axle[1] - T.other) * PUSH_U;     // (minus: the other point is ahead of the axle)
+      return Math.atan((pushGround(ax - Math.sin(ry) * d, az - Math.cos(ry) * d) - pushGround(ax, az)) / d);
+    }
+// How far it is tipped in his hands: the barrow so that its grips are at his hands' height, whatever the slope
+function pushCarryTilt(M, ax, az, ry) {
+      const T = M.tool, rest = pushRestTilt(M, ax, az, ry);
+      if (T.carry === undefined) return rest + (M.working ? 0 : T.tilt || 0);
+      const y = T.grip[1] - T.axle[0], len = Math.hypot(y, T.axle[1]);
+      const up = (keloGroup.position.y - pushGround(ax, az)) / PUSH_U + T.carry - T.axle[0];
+      return Math.max(rest + 0.03, Math.min(0.45, Math.asin(Math.max(-1, Math.min(1, up / len))) - Math.atan2(y, T.axle[1])));
+    }
+// Put it with its axle over (ax, az), pointing ry, tipped th; its wheels roll by as much as it moved
+function pushSet(M, ax, az, ry, th) {
+      if (M.ax !== undefined) {
+        const step = (ax - M.ax) * Math.sin(ry) + (az - M.az) * Math.cos(ry);
+        if (Math.abs(step) < 1.5) for (const n in M.tool.spin) if (M.parts[n]) M.parts[n].rotation.x += step / (M.tool.spin[n] * PUSH_U);
+      }
+      M.ax = ax; M.az = az; M.ry = ry; M.th = th;
+      M.group.position.set(ax, pushGround(ax, az), az);
+      M.group.rotation.y = ry;
+      M.tilt.rotation.x = th;
+    }
+// The point on the ground under its grips when it stands (what is saved)
+function pushSpotOf(M) { const d = M.tool.axle[1] * PUSH_U; return { x: M.ax - Math.sin(M.ry) * d, z: M.az - Math.cos(M.ry) * d, ry: M.ry }; }
+function pushStandAt(M, P) {
+      const d = M.tool.axle[1] * PUSH_U, ax = P.x + Math.sin(P.ry) * d, az = P.z + Math.cos(P.ry) * d;
+      M.ax = undefined;
+      pushSet(M, ax, az, P.ry, pushRestTilt(M, ax, az, P.ry));
+    }
+function pushObstacle(M, on) {
+      if (M.obstacles.length) {
+        worldObstacles = worldObstacles.filter(o => !M.obstacles.includes(o));
+        obstacleVersion++;
+        M.obstacles = [];
+      }
+      const boxes = on && typeof BUILDING_FOOTPRINTS !== 'undefined' ? BUILDING_FOOTPRINTS[M.tool.file] : null;
+      if (!boxes || !boxes.length) return;
+      const b = boxes.reduce((u, q) => [Math.min(u[0], q[0]), Math.min(u[1], q[1]), Math.max(u[2], q[2]), Math.max(u[3], q[3])], [9, 9, -9, -9]);
+      const P = pushSpotOf(M), cx = (b[0] + b[2]) / 2 * PUSH_U, cz = (b[1] + b[3]) / 2 * PUSH_U, c = Math.cos(M.ry), s = Math.sin(M.ry);
+      M.obstacles = [obstacleBox(P.x + cx * c + cz * s, P.z - cx * s + cz * c, (b[2] - b[0]) / 2 * PUSH_U, (b[3] - b[1]) / 2 * PUSH_U, { rot: M.ry, pushTool: M.key })];
+      addObstacle(M.obstacles);
+    }
+function pushSync(key) {
+      const M = pushTools[key];
+      if (!M || M.held) return;
+      const own = Boolean(pushToolOwned(key)), S = pushState();
+      M.group.visible = own;
+      if (!own) { delete S[key]; pushObstacle(M, false); return; }
+      const saved = S[key], ok = saved && [saved.x, saved.z, saved.ry].every(Number.isFinite);
+      // (one he already had in an older save stands at home; a new one is given its place by receivePushTool)
+      const P = ok && saved.at !== 'home' ? saved : PUSH_HOME[key];
+      if (!ok) S[key] = { at: 'home', ...P };
+      pushStandAt(M, P);
+      pushObstacle(M, true);
+    }
+function buildPushTool(key) {
+      const g = new THREE.Group(), tilt = new THREE.Group(), T = PUSH_TOOLS[key];
+      g.name = 'pushTool:' + key;
+      g.scale.setScalar(PUSH_U);
+      tilt.position.set(0, T.axle[0], 0);
+      g.add(tilt);
+      if (typeof chunkDynamic !== 'undefined' && chunkDynamic.add) chunkDynamic.add(g);
+      scene.add(g);
+      const M = pushTools[key] = { key, tool: T, group: g, tilt, parts: {}, obstacles: [], held: false, working: false, heap: 0, heapWant: 0, tip: null, ease: null, th: 0, pull: T.hold, lastT: 0 };
+      pushSync(key);
+      buildingModelFile(T.file).then(tmpl => {
+        if (!tmpl) return;
+        const copy = tmpl.clone();
+        copy.position.set(0, -T.axle[0], -T.axle[1]);
+        tilt.add(copy);
+        M.model = copy;
+        for (const n in T.spin) { const p = copy.getObjectByName(n); if (p) M.parts[n] = chorePivot(p); }
+        const load = copy.getObjectByName('load');
+        if (load) {
+          M.load = load;
+          load.traverse(o => { if (o.isMesh) o.material = o.material.clone(); });
+          pushHeapShow(M);
+        }
+      });
+    }
+
+// --- What is in the barrow ---------------------------------------------------------------------------------
+const PUSH_TRAY_Y = 0.411;                  // the tray's floor
+function pushHeapShow(M) {
+      if (!M.load) return;
+      M.load.visible = M.heap > 0.01;
+      M.load.scale.set(1, Math.max(0.01, M.heap), 1);
+      M.load.position.y = PUSH_TRAY_Y * (1 - M.heap);
+    }
+// Fill it (kind: gravel, asphalt, soil) to amount 0..1, or empty it; it rises or runs out over about a second
+function pushHeap(kind, amount) {
+      const M = pushTools.barrow;
+      if (!M) return;
+      if (kind && M.load) M.load.traverse(o => { if (o.isMesh) o.material.color.setHex(PUSH_HEAP[kind] || PUSH_HEAP.soil); });
+      M.heapWant = Math.max(0, Math.min(1, amount));
+    }
+// Goods in the tray, in place of a heap (a big build's bags or boards, js/projects.js)
+function pushCargo(obj) {
+      const M = pushTools.barrow;
+      if (!M || !obj) return null;
+      lifeSize(obj, 1.4);
+      obj.scale.divideScalar(PUSH_U);
+      const box = new THREE.Box3().setFromObject(obj), w = box.max.x - box.min.x, d = box.max.z - box.min.z;
+      if (!box.isEmpty() && w > d) obj.rotation.y = Math.PI / 2;       // (a long thing lies along it)
+      obj.position.set(0, PUSH_TRAY_Y - (box.isEmpty() ? 0 : box.min.y) + 0.005 - M.tool.axle[0], 0.74 - M.tool.axle[1]);
+      M.tilt.add(obj);
+      return (M.cargo = obj);
+    }
+
+// --- In his hands --------------------------------------------------------------------------------------------
+function pushGrips(M) {
+      const T = M.tool, y = T.grip[1] - T.axle[0], z = -T.axle[1];
+      M.group.updateMatrixWorld();
+      // (the arm named "left" hangs at his -x side, js/kelo-body.js)
+      M.tilt.localToWorld(pushHands.l.set(-T.grip[0], y, z));
+      M.tilt.localToWorld(pushHands.r.set(T.grip[0], y, z));
+      return pushHands;
+    }
+function pushHoldSpot(M, back) { const P = pushSpotOf(M); return { x: P.x - Math.sin(P.ry) * back, z: P.z - Math.cos(P.ry) * back }; }
+// Walk up to it where it stands and take it by both grips. True once it is in his hands.
+async function pushToolTake(key) {
+      const M = pushTools[key];
+      if (!M || !pushToolOwned(key)) return false;
+      if (pushHeld === M) return true;
+      if (typeof setCarriedObject === 'function') setCarriedObject(null);       // (both hands free; this lets go of another one too)
+      if (typeof keloHandoffSettled === 'function') await keloHandoffSettled();
+      const a = pushHoldSpot(M, 1.5), b = pushHoldSpot(M, M.tool.hold);
+      if (!(await choreGo(a.x, a.z, 0.4, 240000))) return false;
+      pushObstacle(M, false);
+      if (!(await choreStand(b.x, b.z, M.ry, 0.2))) { pushObstacle(M, true); return false; }
+      choreReach(() => pushGrips(M));
+      await sleep(600);
+      M.ease = { ax: M.ax, az: M.az, ry: M.ry, th: M.th, t0: performance.now() };
+      M.held = true; M.working = false; M.pull = M.tool.hold; M.lastT = 0;
+      pushHeld = M;
+      pushState()[key] = { at: 'yard', ...pushSpotOf(M) };
+      state.ridingSpeed = M.tool.pace;
+      await sleep(650);
+      return pushHeld === M;
+    }
+// The compactor or roller set to work (its plate down, shaking) or back on its transport wheels
+function pushWork(on) {
+      const M = pushHeld;
+      if (!M || !M.tool.work) return;
+      M.working = on;
+      state.ridingSpeed = on ? M.tool.work : M.tool.pace;
+    }
+// Let go of it: it settles onto its legs (or plate) where it stands
+function pushToolLetGo(at = 'yard') {
+      const M = pushHeld;
+      if (!M) return;
+      pushHeld = null;
+      M.held = false; M.working = false; M.ease = null; M.tip = null;
+      M.settle = { th: M.th, t0: performance.now() };
+      if (keloReach.fn) choreLetGo();
+      state.ridingSpeed = 1;
+      pushState()[M.key] = { at, ...pushSpotOf(M) };
+      pushObstacle(M, true);
+      if (at !== 'home') pushHomeSoon();
+    }
+// Lift the handles till the tray pours, down to `left` of the load, and lower them again (about 2.4 s)
+async function pushTip(left = 0) {
+      const M = pushHeld;
+      if (!M || M.key !== 'barrow') return false;
+      state.targetPos = { x: state.botPos.x, z: state.botPos.z };
+      M.tip = { t0: performance.now() };
+      await sleep(900);
+      M.heapWant = left;
+      const cargo = left <= 0 ? M.cargo : null;
+      await sleep(350);
+      if (cargo) {
+        // it slides out over the front onto the ground there
+        M.cargo = null;
+        scene.attach(cargo);
+        const box = new THREE.Box3().setFromObject(cargo), from = cargo.position.clone(), q0 = cargo.quaternion.clone();
+        const x = M.ax + Math.sin(M.ry) * 1.3, z = M.az + Math.cos(M.ry) * 1.3, low = box.isEmpty() ? 0 : cargo.position.y - box.min.y;
+        const to = new THREE.Vector3(x, pushGround(x, z) + low * 0.9, z), q1 = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, M.ry, 0)), t0 = performance.now();
+        for (let k = 0; k < 1;) {
+          k = Math.min(1, (performance.now() - t0) / 450);
+          cargo.position.lerpVectors(from, to, k); cargo.position.y = from.y + (to.y - from.y) * k * k;
+          cargo.quaternion.copy(q0).slerp(q1, k);
+          await sleep(16);
+        }
+        cargo.position.y += pushGround(x, z) - new THREE.Box3().setFromObject(cargo).min.y;
+      }
+      while (M.tip && pushHeld === M) await sleep(40);
+      return cargo || true;
+    }
+// Walk to a spot of a job, with whatever he has in hand: as long as it takes while he pushes something
+async function pushWalk(x, z) {
+      if (pushHeld) return choreGo(x, z, 0.35, 240000);
+      state.targetPos = { x, z };
+      return waitForArrival(30000);
+    }
+// js/motion.js: how fast he turns with it (rad/s), or 0 with his hands free
+function pushTurnCap() { return pushHeld ? pushHeld.tool.turn : typeof trolleyTurnCap === 'function' ? trolleyTurnCap() : 0; }
+
+function pushFollow(M) {
+      const T = M.tool, y = keloGroup.rotation.y, now = performance.now(), dt = Math.min(0.1, (now - (M.lastT || now)) / 1000);
+      M.lastT = now;
+      // tipped as his hands have it now (eased, so taking hold, setting to work and slopes are all smooth)
+      let want = pushCarryTilt(M, M.ax, M.az, y), rate = 7;
+      if (M.tip) {
+        const t = (now - M.tip.t0) / 1000, k = t < 1.1 ? smoothstep(t / 1.1) : t < 1.5 ? 1 : 1 - smoothstep((t - 1.5) / 0.9);
+        want += (PUSH_TIP - want) * k; rate = 20;
+        if (t > 2.4) M.tip = null;
+      }
+      const th = M.th + (want - M.th) * (1 - Math.exp(-rate * dt));
+      // (he draws it in when a shoulder goes back out of reach, as with the mower, js/chores.js)
+      const g = pushGrips(M);
+      const far = Math.max(keloLeftArm.getWorldPosition(pushV).distanceTo(g.l), keloRightArm.getWorldPosition(pushV).distanceTo(g.r));
+      const pull = Math.max(0.3, Math.min(T.hold, M.pull + 0.72 - far));
+      M.pull += (pull - M.pull) * (1 - Math.exp(-9 * dt));
+      const d = M.pull - pushGripAt(T, th)[1];              // him to the axle
+      let ax = keloGroup.position.x + Math.sin(y) * d, az = keloGroup.position.z + Math.cos(y) * d, ry = y;
+      const E = M.ease;
+      if (E) {
+        const e = smoothstep(Math.min(1, (now - E.t0) / 600));
+        ax = E.ax + (ax - E.ax) * e; az = E.az + (az - E.az) * e; ry = E.ry + Math.atan2(Math.sin(y - E.ry), Math.cos(y - E.ry)) * e;
+        if (now - E.t0 >= 600) M.ease = null;
+      }
+      pushSet(M, ax, az, ry, th);
+      if (M.model) M.model.position.y = -T.axle[0] + (M.working ? (Math.sin(now * 0.31) * 0.5 + 0.5) * T.shake : 0);
+      Object.assign(pushState()[M.key] || (pushState()[M.key] = { at: 'yard' }), pushSpotOf(M));
+    }
+function pushFrame() {
+      for (const k in pushTools) {
+        const M = pushTools[k];
+        if (M.held) pushFollow(M);
+        else if (M.settle) {
+          const e = Math.min(1, (performance.now() - M.settle.t0) / 350);
+          pushSet(M, M.ax, M.az, M.ry, M.settle.th + (pushRestTilt(M, M.ax, M.az, M.ry) - M.settle.th) * smoothstep(e));
+          if (M.model) M.model.position.y = -M.tool.axle[0];
+          if (e >= 1) M.settle = null;
+        }
+        if (M.heap !== M.heapWant) {
+          const s = Math.min(0.03, Math.abs(M.heapWant - M.heap));
+          M.heap = Math.abs(M.heapWant - M.heap) < 0.005 ? M.heapWant : M.heap + Math.sign(M.heapWant - M.heap) * s;
+          pushHeapShow(M);
+        }
+      }
+    }
+
+// --- Home again ------------------------------------------------------------------------------------------------
+function pushHomeSoon(delayMs = 4000) {
+      if (typeof doWhenFree === 'function') doWhenFree(pushToolsHome, { key: 'push-home', delayMs });
+    }
+// Wheel one that is out back beside the Storehouse; the next one after that
+async function pushToolsHome() {
+      if (!keloIsFree() || state.isBusy || state.isPracticing || state.isSleeping || state.riding) return false;
+      const S = pushState(), key = Object.keys(PUSH_TOOLS).find(k => pushTools[k] && pushToolOwned(k) && S[k] && S[k].at !== 'home');
+      if (!key) return true;
+      const M = pushTools[key], H = PUSH_HOME[key], fromPost = S[key].at === 'post', plain = pushToolOwned(key).replace(/^(an?|the|some)\s+/i, '').toLowerCase();
+      state.isBusy = true;
+      try {
+        state.currentLocKey = 'custom';
+        state.customPlaceName = 'beside his Storehouse';
+        state.moodEmoji = '🛞';
+        state.moodTitle = `Wheeling the ${plain} home`.slice(0, 80);
+        state.speechBubble = fromPost ? `The ${plain} is here! I'll wheel it home.` : `The ${plain} goes back beside the Storehouse.`;
+        renderAllUI();
+        if (!(await pushToolTake(key))) return false;
+        const back = M.tool.hold, at = b => [H.x - Math.sin(H.ry) * b, H.z - Math.cos(H.ry) * b];
+        // (off the promenade round the Post Office's east side, as with the mower: NetNode Lane is too narrow)
+        const way = fromPost ? [[23.4, 7.9], [23.4, -4.8]] : [];
+        for (const [x, z] of [...way, at(back + 2.2)]) if (!(await choreGo(x, z, 0.35, 240000)) || pushHeld !== M) return false;
+        const [hx, hz] = at(back);
+        if (!(await choreStand(hx, hz, H.ry, 0.12)) || pushHeld !== M) return false;
+        await sleep(300);
+        pushToolLetGo('home');
+        // the last few centimetres into its own place, as it settles
+        S[key] = { at: 'home', ...pushSpotOf(M) };
+        savePersistentBrainState();
+        return true;
+      } finally {
+        pushToolLetGo();
+        state.isBusy = false;
+        renderAllUI();
+        if (Object.keys(S).some(k => S[k] && S[k].at !== 'home' && pushTools[k])) pushHomeSoon(8000);
+      }
+    }
+// js/agent.js receiveItem: it waits on the promenade; he wheels it home
+function receivePushTool(name) {
+      const key = pushToolKey(name);
+      if (!key) return;
+      state.unstoredItems = state.unstoredItems.filter(n => pushToolKey(n) !== key);
+      if (pushHeld === pushTools[key] && pushHeld) return;
+      if (!pushState()[key]) pushState()[key] = { at: 'post', ...PUSH_POST[key] };
+      pushSync(key);
+      pushHomeSoon();
+    }
+
+function buildPushTools3D() {
+      if (pushTools.barrow || typeof scene === 'undefined' || !scene || !terrainGroundMesh) return;
+      Object.keys(PUSH_TOOLS).forEach(buildPushTool);
+      const S = pushState();
+      if (Object.keys(S).some(k => S[k].at !== 'home')) pushHomeSoon(20000);
+      keloEveryFrame(pushFrame);
+      perfEvery(3000, () => Object.keys(pushTools).forEach(k => { if (!pushTools[k].held && pushTools[k].group.visible !== Boolean(pushToolOwned(k))) pushSync(k); }));
+    }
+if (typeof window !== 'undefined') {
+  window.addEventListener('DOMContentLoaded', () => setTimeout(() => {
+    try { buildPushTools3D(); } catch (e) { console.warn('push tools init', e); }
+  }, 960));
+}

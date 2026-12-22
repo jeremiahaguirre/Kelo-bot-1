@@ -163,9 +163,16 @@ async function researchJob(key, originLabel = 'Researching the Right Way') {
       }
     }
 
-// Put this tool in his hands for the next step. `dig` grips it like a shovel; anything else he pushes or carries.
+// Put this tool in his hands for the next step. `dig` grips it like a shovel; anything else he carries.
+// A wheelbarrow, compactor or roller he fetches from where it stands and pushes (js/pushtools.js): wait for that.
 function holdJobTool(re, pose = 'digging') {
-      const name = hasItem(re);
+      // (a riding roller or other vehicle that fits the words is not a thing for his hands)
+      const names = ownedItemNames().filter(n => re.test(n)), key = typeof pushToolKey === 'function' ? names.map(pushToolKey).find(Boolean) : null;
+      if (key) {
+        state.microPose = 'normal';
+        return pushToolTake(key).then(ok => (ok ? pushToolOwned(key) : null));
+      }
+      const name = names.find(n => !(typeof vehicleTypeFor === 'function' && vehicleTypeFor(n))) || null;
       if (typeof setCarriedObject === 'function') setCarriedObject(name && typeof buildItemModel3D === 'function' ? buildItemModel3D(name, { label: false }) : null);
       state.microPose = pose;
       return name;
@@ -184,7 +191,7 @@ async function paveRoad(id = 'any', why = '', originLabel = 'Paving a Road') {
       const asphalt = hasItem(/^(?!.*(rake|lute|roller)).*(asphalt|blacktop|tarmac)/i);
       if (!startJob(e.x, e.z)) return false;
       try {
-        if (typeof fetchFromStorehouse === 'function') await fetchFromStorehouse(hasItem(/wheelbarrow/i));
+        if (typeof fetchFromStorehouse === 'function') await fetchFromStorehouse(hasItem(/asphalt rake|lute|\brake\b/i));
         state.currentLocKey = 'custom';
         state.customPlaceName = 'his road';
         state.moodEmoji = '🛣️';
@@ -197,17 +204,19 @@ async function paveRoad(id = 'any', why = '', originLabel = 'Paving a Road') {
         ];
         const steps = 4;
         for (const st of stages) {
-          holdJobTool(st.tool, st.pose);
+          await holdJobTool(st.tool, st.pose);
+          const barrow = pushHeld === pushTools.barrow && pushHeld;
+          if (barrow) pushHeap('asphalt', 1);
           state.speechBubble = st.say;
           renderAllUI();
-          state.targetPos = { x: e.x, z: e.z };
-          await waitForArrival(30000);
+          await pushWalk(e.x, e.z);
+          if (!barrow) pushWork(true);
           for (let i = 1; i <= steps; i++) {
             const part = { ...e, id: e.id + '-pave', surface: 'asphalt', stage: st.stage, toX: e.x + (e.toX - e.x) * i / steps, toZ: e.z + (e.toZ - e.z) * i / steps };
+            if (barrow) { await pushWalk(part.toX, part.toZ); await pushTip(1 - i / steps); }
             removeEditMesh(part.id);
             renderEdit(part);
-            state.targetPos = { x: part.toX, z: part.toZ };
-            await waitForArrival(30000);
+            await pushWalk(part.toX, part.toZ);
             await new Promise(r => setTimeout(r, 700));
           }
         }

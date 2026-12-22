@@ -9,7 +9,9 @@ Head before this file: cb843ca8, main merged at 6451e74d. The first part (67958b
 - BUG-114: Anthropic SDK 1.3.0 in js/vendor/anthropic (340 KB, licences beside it), jsdelivr out of the CSP. Its call was proven with a played API on site, phone build and file://.
 
 ## Proof
-- Windows runner, packaged .exe files, local feed: run 50985680146 (295384e6), both jobs green: renamed copy opened by a .lnk updates and the same .lnk opens the new version, wrong hash, cut connection, locked folder (old .exe still starts, late swap), game-update restart, crash leftovers, 1.1.4 with this game, installed 1.0.0 -> 1.1.0 -> 1.1.1.
+- Windows runner, packaged .exe files, local feed: run 50985680146 (295384e2), both jobs green: renamed copy opened by a .lnk updates and the same .lnk opens the new version, wrong hash, cut connection, locked folder (old .exe still starts, late swap), game-update restart, crash leftovers, 1.1.4 with this game, installed 1.0.0 -> 1.1.0 -> 1.1.1.
+
+- After the last main merge: npm test 2671 pass, 0 fail, 0 skipped; syntax, both builds, smoke, old save ok.
 
 ## Next (all need Jeremiah's yes)
 1. Merge this branch. 2. Website live first (old portable copies get their text from the game). 3. App release: docs/WINDOWS-UPDATES.md, "App updates", checklist; check latest-portable.json is on the release page.

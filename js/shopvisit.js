@@ -88,7 +88,7 @@ function svGeo() {
         { floor: 3, to: 2, r: L(-6.95, -6.15, 3.3, 6.6), arrive: P(-5.3, 6.95, Math.PI / 2) }
       ];
       // Stepping onto the freight elevator (its landing gate) offers a ride
-      const lift = { 1: L(3.9, 7.7, 4.4, 7.2), 2: L(2.85, 3.75, ...WS_LIFT_GAP[2]), 3: L(2.85, 3.75, ...WS_LIFT_GAP[3]) };
+      const lift = { 1: L(3.9, 7.7, 4.4, 6.1), 2: L(2.85, 3.75, ...WS_LIFT_GAP[2]), 3: L(2.85, 3.75, ...WS_LIFT_GAP[3]) };
       const liftSpot = f => f > SV_NB && geoN ? geoN.liftSpot : P(lx0 - 0.65, wsLiftGateZ(f), Math.PI);
       const toW = c => ({ x: S.x + c.x, z: S.z + c.z, r: c.r });
       // (the same obstacles his own indoor routes use: every machine in WORKSHOP_MACHINES, the

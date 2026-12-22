@@ -64,4 +64,26 @@ describe('Workshop floor 2: real sizes', () => {
     const bench = src('js/electronics.js').match(/key: 'scopebench'.*z: ([\d.]+), ry/)[1];
     assert.ok(Number(bench) + 1.2 <= z0, 'the bench beside it stays out of the opening');
   });
+  it('every landing gate is clear of the masts and of every machine, and he walks through its middle', () => {
+    const { loadBundle } = require('./bundle-sandbox'), { run } = loadBundle();
+    const r = JSON.parse(run(`(() => { const out = {}; for (const f of [1, 2, 3]) { const g = WS_LIFT_GAP[f], lx = WS_LIFT.x - WS_LIFT.w / 2, near = [];
+      workshopMachinesOn(f).forEach(d => { const q = Math.abs(Math.sin(d.at.ry || 0)) > 0.7, w = (q ? d.size.d : d.size.w) / 2, l = (q ? d.size.w : d.size.d) / 2;
+        // (the way in: his body, 0.34 to each side of the gate's middle, a metre back from it)
+        if (d.at.x + w > lx - 1.6 && d.at.x - w < lx && d.at.z + l > wsLiftGateZ(f) - 0.34 && d.at.z - l < wsLiftGateZ(f) + 0.34) near.push(d.key); });
+      out[f] = { g, mid: wsLiftGateZ(f), near }; } return JSON.stringify(out); })()`));
+    const mast = 2.65 + 9.3 / 2 - 1.0 - 0.16;
+    for (const f of [1, 2, 3]) { const { g, mid, near } = r[f]; assert.ok(g[1] <= mast && g[1] - g[0] >= 0.8 * 1.6, `floor ${f}: ${g}`); assert.equal(mid, (g[0] + g[1]) / 2); assert.deepEqual(near, [], `floor ${f}`); }
+  });
+  it('the platform is called when it is on another floor, and goes down by itself, never at once', async () => {
+    const { loadBundle } = require('./bundle-sandbox'), { run } = loadBundle();
+    const r = JSON.parse(await run(`(async () => { const log = []; wsGroup = wsGroup || { position: { x: 0, y: 0, z: 0 }, userData: {} }; const site = workshopSite();
+      wsWalkTo = async (s, a, b) => { log.push('walk'); }; tripFace = () => {}; tripMood = () => {}; wsUpdateLift = () => {}; setKeloReach = () => log.push('button'); clearKeloReach = () => {}; siteToWorld = (s, x, z, y) => ({ x, y, z });
+      setTimeout = f => { Promise.resolve().then(f); return 1; };
+      wsRideLift = async f => { log.push('ride' + f); workshopTrip.liftY = wsFloorY(f) - WS_F1; };
+      workshopTrip.floor = 1; workshopTrip.liftY = wsFloorY(2) - WS_F1; await wsCallLift(site, { x: 0, z: 0 }); await wsCallLift(site, { x: 0, z: 0 });
+      workshopTrip.liftY = wsFloorY(3) - WS_F1; const top = workshopTrip.liftY; wsLiftGoHome(); const at0 = workshopTrip.liftY; let t = performance.now(), n = 0, step = 0, was = at0;
+      while (wsLiftHome && n < 2000) { t += 1000 / 60; wsLiftHomeFrame(t); step = Math.max(step, was - workshopTrip.liftY); was = workshopTrip.liftY; n++; }
+      return JSON.stringify({ log, same: at0 === top, end: workshopTrip.liftY, step, s: n / 60 }); })()`));
+    assert.deepEqual(r.log, ['walk', 'button', 'ride1']); assert.ok(r.same); assert.ok(Math.abs(r.end) < 1e-9); assert.ok(r.step < 0.06, String(r.step)); assert.ok(r.s > 5);
+  });
 });

@@ -1529,7 +1529,7 @@ registerWorkshopMachine({
   }
 });
 registerWorkshopMachine({
-  key: 'waterjet', name: 'Support-removal waterjet', short: 'waterjet', kind: 'post', floor: 1, at: { x: 3.35, z: 5.45, ry: Math.PI }, size: { w: 0.8, h: 1.4, d: 0.6 }, stand: { x: 3.35, z: 4.75 },
+  key: 'waterjet', name: 'Support-removal waterjet', short: 'waterjet', kind: 'post', floor: 1, at: { x: 0.4, z: 6.95, ry: Math.PI }, size: { w: 0.8, h: 1.4, d: 0.6 }, stand: { x: 0.4, z: 6.25 },
   learnAs: 'waterjet', skill: 'Support removal', model: waterjetBoothModel
 });
 

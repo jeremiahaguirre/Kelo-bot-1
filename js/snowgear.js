@@ -355,7 +355,7 @@ function gearVehBed(kind, v) {
         const p = m.localToWorld(new THREE.Vector3(x, 0, z)); p.y = m.position.y + 6;
         ray.set(p, down);
         const h = ray.intersectObject(m, true).find(q => keloIkShown(q.object));
-        return h ? h.point.y - m.position.y : null;
+        return h ? m.worldToLocal(h.point).y : null;   // (its own height: it may stand on a slope)
       };
       const side = m.worldToLocal(_gP.set(state.botPos.x, 0, state.botPos.z)).z < 0 ? -1 : 1, half = G.tail * 0.95;
       for (let x = box.min.x + half + 0.15; x <= box.max.x - half; x += 0.3) for (const z of [0.55, 0.3]) {
@@ -363,7 +363,7 @@ function gearVehBed(kind, v) {
         for (const f of [-1, -0.5, 0, 0.5, 1]) for (const w of [-1, 1]) ys.push(top(x + f * half, side * z + w * G.side));
         if (ys.some(y => y === null)) continue;
         const lo = Math.min(...ys), hi = Math.max(...ys);
-        if (hi - lo < 0.06 && lo > 0.7 && lo < 1.9) return { x, y: m.worldToLocal(new THREE.Vector3(m.position.x, m.position.y + hi, m.position.z)).y, z: side * z };
+        if (hi - lo < 0.06 && lo > 0.7 && lo < 1.9) return { x, y: hi, z: side * z };
       }
       return null;
     }
@@ -421,6 +421,7 @@ function gearDoorAhead() {
     }
 function gearWatch() {
       if (gearRun.on || !state.snowGear || state.riding || !state.isWalking || state.isSkating || gearIndoors() || !Object.keys(gearParts).length) return;
+      if ((typeof interiorVisitNow !== 'undefined' && interiorVisitNow) || snowGearInHouse(state.botPos)) return;   // (he comes out first)
       const S = state.snowGear, worn = gearWorn(), slung = gearCarried(), has = worn || slung;
       if (has && gearHandsFree()) {
         const door = gearDoorAhead();

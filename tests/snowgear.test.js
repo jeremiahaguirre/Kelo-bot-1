@@ -31,3 +31,16 @@ test('one set down somewhere else stays there', () => {
   const at = { at: 'stand', x: 13.8, y: 0.3, z: 5.5, ry: 0 };
   assert.deepEqual(JSON.parse(fresh([SHOES], { snowshoes: at }))[0].snowshoes, at);
 });
+test('before a ride: across his back on a bike, in a pickup\'s bed, else they stay standing; what he carries goes down first', async () => {
+  const fs = require('node:fs'), path = require('node:path'), read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  run(`var did = []; var vehicleTypeFor = n => ({ kind: /scooter/.test(n) ? 'scooter' : 'pickup' }); var bed = null;
+    gearVehBed = () => bed; gearWallSpot = () => null; gearOff = async (kind, to) => { did.push(to); return true; }; state.isWalking = false;`);
+  const board = async (name, b) => { run(`did = []; bed = ${JSON.stringify(b)}; state.riding = null; state.snowGear = { snowshoes: { at: 'feet' } }`); const r = await run(`snowGearAboard({ id: 'v', name: '${name}' })`); return [r, run('did.join()')]; };
+  assert.deepEqual(await board('An e-scooter', null), [true, 'back']);
+  assert.deepEqual(await board('A pickup', { x: 0, y: 1, z: 0 }), [true, 'veh']);
+  assert.deepEqual(await board('A dump truck', null), [true, 'stand']);
+  run(`state.snowGear.snowshoes.at = 'stand'`);
+  assert.equal(await run(`snowGearAboard({ id: 'v', name: 'A pickup' })`), false);
+  // everything that boards a vehicle or starts a way indoors asks first
+  for (const [f, re] of [['js/vehicles.js', /async function keloWalkUpTo[\s\S]{0,700}snowGearAboard\(v\)/], ['js/trips.js', /async function tripBoard[\s\S]{0,500}keloWalkUpTo\(v\)/], ['js/basements.js', /async function runIndoorTrip[\s\S]{0,900}snowGearOffFirst\(\)/], ['js/workshopbuilding.js', /async function runWorkshopVisit[\s\S]{0,4200}snowGearOffFirst\(\)/], ['js/latrip.js', /snowGearOffFirst\(\)/], ['js/weather.js', /snowGearOffFirst\(\)/]]) assert.match(read(f), re, f);
+});

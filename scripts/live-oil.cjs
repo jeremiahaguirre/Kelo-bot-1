@@ -18,7 +18,7 @@ const [, , NAME = 'A pickup truck', SHOTS = ''] = process.argv, FAST = +(process
   await p.addInitScript(() => { const pr = WebGL2RenderingContext.prototype; for (const m of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) { const f = pr[m]; pr[m] = function (...a) { if (window.__draw) return f.apply(this, a); }; } });
   const quiet = () => document.addEventListener('DOMContentLoaded', () => { decideNextAction = async () => {}; tryActivity = async () => false; agendaTick = goalsTick = runAutonomousLifeTick = runFamiliarRoutineTick = agendaLifeTick = () => false; noticeNewPlaces = async () => false; doWhenFree = () => false; freeQueue.length = 0; });
   await p.addInitScript(quiet);
-  // OLD=<site dir>: first an oil change on that older build (its pit), saved once a step of it is done (OLDSTEP=1), then this build with that save
+  // OLD=<site dir>: first an oil change on that older build (its pit), saved once a step of it is done (OLDSTEP=1, or OLDAT=<step pattern>), then this build with that save
   if (process.env.OLD && process.env.STORE && fs.existsSync(process.env.STORE)) { const store = JSON.parse(fs.readFileSync(process.env.STORE)); await p.addInitScript(st => { for (const k in st) localStorage.setItem(k, st[k]); }, store); }   // (STORE=<file>: the save kept there, used again)
   else if (process.env.OLD) {
     const s0 = await serve(path.resolve(process.env.OLD)), q = await (await b.newContext({ viewport: { width: 480, height: 320 } })).newPage(); q.on('pageerror', e => errs.push('old: ' + e.message));
@@ -28,10 +28,10 @@ const [, , NAME = 'A pickup truck', SHOTS = ''] = process.argv, FAST = +(process
     await q.evaluate(async ([name, fast, service]) => {
       state.isBusy = state.isPracticing = state.isBuilding = false; missingFor = () => ({ materials: [], tools: [] }); machineReady = () => true; maintPartsMissing = () => []; const J0 = jobMinutesMs; jobMinutesMs = m => J0(m) / fast;
       state.belongings.push({ name, category: 'vehicle' }); const v = registerVehicle(name); v.charge = v.fuel = 90; window.__v = v.id; const f = garageHallBays().find(z => z.key === 'g2').front; Object.assign(v, { x: f.x, z: f.z + 6, rotY: Math.PI / 2 }); renderVehicles3D(); await new Promise(r => setTimeout(r, 3000)); renderVehicles3D();
-      const s = boardingSpot(v); state.botPos = { ...s }; state.targetPos = { ...s }; window.__warp = true; runMachineJob('garage', { vehicle: v, service, supplied: true });
+      let s = boardingSpot(v); if (service !== 'oil') { const sp = hallLiftSpot(garageLiftFor(v, service)), at = hallToWorld(sp.x, sp.z); Object.assign(v, { x: at.x, z: at.z, hallStay: { x: 104, z: -80, rotY: Math.PI / 2 } }); renderVehicles3D(); s = { x: GARAGE_HALL.x + 12, z: GARAGE_HALL.z + GARAGE_HALL.d / 2 + 2.5 }; } state.botPos = { ...s }; state.targetPos = { ...s }; window.__warp = true; runMachineJob('garage', { vehicle: v, service, supplied: true });
     }, [NAME, FAST, process.env.SERVICE || 'oil']);
     const step = +(process.env.OLDSTEP || 1); let o = null;
-    for (let i = 0; i < 400; i++) { o = await q.evaluate(() => { const v = state.vehicles.find(z => z.id === __v); return { step: state.moodTitle, work: v.hallWork || null, at: [v.x, v.z], oil: v.maint && v.maint.oilLevel }; }); if (o.work && o.work[process.env.SERVICE || 'oil'] >= step) break; await q.waitForTimeout(250); }
+    for (let i = 0; i < 1600; i++) { o = await q.evaluate(() => { const v = state.vehicles.find(z => z.id === __v); return { step: state.moodTitle, work: v.hallWork || null, at: [v.x, v.z], oil: v.maint && v.maint.oilLevel }; }); if (process.env.LOG && i % 20 === 0) console.log('old', JSON.stringify(o)); if (o.work && o.work[process.env.SERVICE || 'oil'] >= step || process.env.OLDAT && new RegExp(process.env.OLDAT).test(o.step)) break; await q.waitForTimeout(250); }
     console.log('old build, saved at', JSON.stringify(o)); await q.evaluate(() => savePersistentBrainStateNow());
     const store = await q.evaluate(() => ({ ...localStorage })); await q.close(); s0.close(); if (process.env.STORE) fs.writeFileSync(process.env.STORE, JSON.stringify(store));
     await p.addInitScript(st => { for (const k in st) localStorage.setItem(k, st[k]); }, store);
@@ -44,7 +44,7 @@ const [, , NAME = 'A pickup truck', SHOTS = ''] = process.argv, FAST = +(process
     const R = renderer.render.bind(renderer); window.__R = R; window.__quick = !draw; window.__draw = draw || shots;
     state.isBusy = state.isPracticing = state.isBuilding = false; missingFor = () => ({ materials: [], tools: [] }); machineReady = () => true; maintPartsMissing = () => [];
     const J0 = jobMinutesMs; jobMinutesMs = m => J0(m) / fast;
-    if (!old) state.belongings.push({ name, category: 'vehicle' }); const v = old ? state.vehicles.find(q => q.name === name && q.hallWork) : registerVehicle(name); v.charge = v.fuel = 90; window.__v = v.id; renderVehicles3D(); const loaded = old ? { at: [v.x, v.z], work: { ...v.hallWork }, oil: v.maint && v.maint.oilLevel } : null;
+    if (!old) state.belongings.push({ name, category: 'vehicle' }); const v = old ? state.vehicles.find(q => q.name === name && (q.hallWork || q.hallStay)) : registerVehicle(name); v.charge = v.fuel = 90; window.__v = v.id; renderVehicles3D(); const loaded = old ? { at: [v.x, v.z], work: { ...v.hallWork }, oil: v.maint && v.maint.oilLevel } : null;
     await new Promise(r => setTimeout(r, 4000)); renderVehicles3D();
     if (done) v[service === 'oil' ? 'oilDone' : service === 'tires' ? 'trackDone' : 'hydDone'] = JSON.parse(done); if (pit) v.hallWork = { oil: +pit };
     const lift = garageLiftFor(v, service), sp = hallLiftSpot(lift), at = hallToWorld(sp.x, sp.z); if (!old) Object.assign(v, { x: at.x, z: at.z, rotY: Math.PI / 2, hallStay: { x: 104, z: -80, rotY: Math.PI / 2 } }); if (drive) { const f = garageHallBays().find(z => z.key === 'g2').front; Object.assign(v, { x: f.x, z: f.z + 8, rotY: Math.PI / 2 }); delete v.hallStay; readyToOperate = () => true; } renderVehicles3D();

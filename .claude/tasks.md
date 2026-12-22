@@ -119,8 +119,8 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 
 - [x] BUG-94 (on main 2026-12-22) [seen once by Performance #2 on fix/freeze-rest, not compared with main] In a busy session the pickup's drive timed out and the drive after it failed. Owner: Driving #21. FIXED on fix/driving-next 7c052e2f (route over the pass replanned back; gave up at the Workshop corner), not on main.
 
-- [ ] BUG-95 [measured by WS glass+CNC #7, on main too] Roofs on Auto: the north building's roof hides when he is only near the Workshop (js/look.js lookRoofBox). Owner: camera #5.
-- [ ] BUG-96 [measured by camera #5, same code on main] waitForArrival loops without a pause while another trip has him seated at the NetNode: the game freezes for about 15 s. Fixed with a test on fix/ws-explore (called BUG-91 there).
+- [ ] BUG-95 [measured by WS glass+CNC #7, on main too] Roofs on Auto: the north building's roof hides when he is only near the Workshop (js/look.js lookRoofBox). Owner: camera #5. Fixed on fix/ws-explore: a loose part stretched the building's box over the Workshop; the roofs give the outline now (tests/follow-roof-auto.test.js).
+- [ ] BUG-96 [measured by camera #5, same code on main] waitForArrival loops without a pause while another trip has him seated at the NetNode: the game freezes for about 15 s. Fixed with a test on fix/ws-explore. Test: tests/arrival-wait-yields.test.js.
 
 - [x] BUG-97 (on main 2026-12-22) (fixed on fix/snow-indoors, ready for trial) [checked in the running code by Materials #3, on main too] In winter inSnow() (js/seasons.js) is true indoors everywhere but the Workshop: without snow gear he walks at 0.28 speed in his house, the cafe, storehouse, museum and north building, sinks 28 cm into the floor and can get "Stuck in deep snow!". Owner: New chores #3, fix/snow-indoors from main.
 

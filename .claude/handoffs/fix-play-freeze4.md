@@ -10,6 +10,7 @@ High, headless, software drawing left out, JS and shader time only. NO graphics 
 | BUG-242: smeared rock by the LA tunnel (js/scene.js groundGridMesh sinkAt) | seen before and after |
 LA seen (scripts/la-fronts.cjs, VISITS=2): four fronts and the street whole on Low and High, first and second visit; Medium one picture.
 Price: with the probe's jump to the station he waits about 3 s longer for the train (shaders paced); on the real walk no difference.
+Gates on 06c4561, clean checkout: syntax and duplicate names clean; npm test 3224 pass, 0 fail, 0 skipped; both builds; smoke 161 models, 0 page errors; a home save and an LA save from main 40b5397 load, 0 page errors; six trips again: buffers 57 -> 57 MB, heap 89 -> 95 MB (about 1 MB a trip is still kept, not looked into).
 ## Next, in order
 1. BUG-164's rest: the first 2 s after a jump of the camera hold most long frames of the station walk (the probe's own jump); in the tunnel the builder's steps (laInFrames, up to 83 ms).
 2. BUG-167: joined pictures ready before he walks onto north floor 3 (js/picturebatch.js; `scripts/perf-floor-ab.cjs`). Not started.

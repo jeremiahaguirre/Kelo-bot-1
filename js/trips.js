@@ -180,7 +180,7 @@ function tripGridNow() {
           const x = G.x0 + i * G.step, z = G.z0 + j * G.step;
           const h = getAnalyticalGroundHeight(x, z);
           const water = z > 7.5 && h < WATER_LEVEL - 0.05;
-          cells.push({ i, j, x, z, h, water, ice: water && frozen, snow: !water && typeof inSnow === 'function' && inSnow({ x, z }), road: !water && tripOnRoad(x, z) });
+          cells.push({ i, j, x, z, h, water, ice: water && frozen, snow: !water && typeof snowLies === 'function' && snowLies({ x, z }), road: !water && tripOnRoad(x, z) });
         }
       }
       return cells;
@@ -318,7 +318,7 @@ function canDriveLeg(key, from, target) {
         const x = from.x + (target.x - from.x) * s / steps, z = from.z + (target.z - from.z) * s / steps;
         const h = getAnalyticalGroundHeight(x, z);
         const water = z > 7.5 && h < WATER_LEVEL - 0.05;
-        const b = { x, z, h, water, ice: water && typeof lakeFrozen === 'function' && lakeFrozen(), snow: !water && typeof inSnow === 'function' && inSnow({ x, z }), road: tripOnRoad(x, z) };
+        const b = { x, z, h, water, ice: water && typeof lakeFrozen === 'function' && lakeFrozen(), snow: !water && typeof snowLies === 'function' && snowLies({ x, z }), road: tripOnRoad(x, z) };
         if (a && !tripCanStep(key, a, b)) return false;
         if (!a && key === 'snowmobile' && !b.snow) return false;
         a = b;
@@ -1458,7 +1458,7 @@ function vehicleReadiness(v) {
       const rule = typeof knowHowRule === 'function' && knowHowRule(v.name);
       if (rule && !state.knowHow[rule.key]) return 'needs know-how';
       if (typeof fuelNeededBy === 'function' && fuelNeededBy(v) && fuelLeft(v) <= 0) return 'empty tank';
-      if (key === 'snowmobile' && !(typeof inSnow === 'function' && inSnow(v))) return 'no snow here: needs hauling';
+      if (key === 'snowmobile' && !(typeof snowLies === 'function' && snowLies(v))) return 'no snow here: needs hauling';
       if (key === 'boat' && boatOnLand(v)) return 'on land: needs trailering to the water';
       return 'ready';
     }

@@ -19,6 +19,7 @@ const KNOWN = {
   // not bugs: these functions come with other branches
   addWalkSurface: 'js/workshopbuilding.js, js/workshopnorth.js',
   rowboatOarPose: 'js/vehicles.js',
+  matterUnderRoof: 'js/seasons.js (defined in js/matterstate.js on fix/materials3)',
   amFloorExtras: 'js/workshopnorth.js (defined in js/additive.js on fix/ws-electronics)',
   amSiteExtras: 'js/workshopnorth.js (defined in js/additive.js on fix/ws-electronics)'
 };

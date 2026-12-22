@@ -3569,14 +3569,43 @@ function dropLookBeacon(x, z) {
         _lookBeaconMesh.visible = true;
         setTimeout(() => { if (_lookBeaconMesh) _lookBeaconMesh.visible = false; }, 14000);
       }
-      state.currentLocKey = 'custom';
-      state.customPlaceName = 'where you pointed';
-      state.targetPos = { x: gx, z: gz };
-      state.moodEmoji = '👀';
-      state.moodTitle = 'Checking out where you pointed';
-      state.speechBubble = 'On my way to check that spot out!';
-      if (typeof renderAllUI === 'function') renderAllUI();
+      lookSpot = { x: gx, z: gz };
+      if (lookVisiting) { state.targetPos = { ...lookSpot }; return true; }   // (already on his way to look: the newest place)
+      const away = typeof laTrip !== 'undefined' && (laTrip.busy || laTrip.inLA);
+      if (keloIsFree() && !away) { visitLookSpot(); return true; }
+      // In the middle of something (a job, a drive, asleep): that goes on, and he looks once he is free
+      doWhenFree(visitLookSpot, { key: 'look-beacon', delayMs: 1000 });
+      if (typeof showToast === 'function') showToast(state.isSleeping ? '👀 Kelo-1 is asleep. He will go and look when he is up.' : '👀 Kelo-1 will go and look there when he is done with what he is doing.');
       return true;
+    }
+let lookSpot = null, lookVisiting = false;
+async function visitLookSpot() {
+      if (!lookSpot || lookVisiting || !keloIsFree()) return false;
+      lookVisiting = true;
+      state.isPracticing = true;
+      try {
+        let spot = null, ok = false;
+        while (spot !== lookSpot) {   // (pointed somewhere else on the way: there instead)
+          spot = lookSpot;
+          state.currentLocKey = 'custom';
+          state.customPlaceName = 'where you pointed';
+          state.microPose = 'normal';
+          state.moodEmoji = '👀';
+          state.moodTitle = 'Checking out where you pointed';
+          state.speechBubble = 'On my way to check that spot out!';
+          renderAllUI();
+          ok = await walkThere(spot, 'where you pointed', () => spot === lookSpot);
+        }
+        if (!ok) return false;
+        state.speechBubble = 'Here I am. This is the spot you pointed at.';
+        renderAllUI();
+        await new Promise(r => setTimeout(r, 4000));
+        return true;
+      } finally {
+        lookVisiting = false;
+        lookSpot = null;
+        state.isPracticing = false;
+      }
     }
 
 // Unified activity lock helper: guarantees lock release and logs unexpected failures

@@ -792,17 +792,17 @@ function projectMastFor(v, y) {
     }
 // The forks slid along the carriage's bar to `side` (world units each side of the middle), by hand: he walks to the
 // front of the forks, his hands on each tine as it slides, and back to the seat's side
+// (false: he could not get to the fork tips, or back to the cab: nothing is lifted then)
 async function projectSetForks(v, side, ry) {
       const m = vehicleMeshes[v.id], car = m && m.userData.carriage, tines = car && car.userData.tines;
-      if (!tines || tines.length !== 2) return;
+      if (!tines || tines.length !== 2) return true;
       const want = side / FORKLIFT_SCALE, now = Math.abs(tines[1].position.z);
-      if (Math.abs(want - now) < 0.01) return;
+      if (Math.abs(want - now) < 0.01) return true;
       const f = flFwd(ry);
       state.moodTitle = want > now ? 'Sliding the forks wider' : 'Sliding the forks closer';
       state.speechBubble = 'Forks to the width of the load, then a tug on each to check the pin is down.';
       renderAllUI();
-      state.targetPos = { x: v.x + f.x * 3.9, z: v.z + f.z * 3.9 };
-      await waitForArrival(20000);
+      if (!(await walkThere({ x: v.x + f.x * 3.9, z: v.z + f.z * 3.9 }, 'the fork tips'))) return false;
       const reach = { l: new THREE.Vector3(), r: new THREE.Vector3() }, fn = () => reach;
       const tip = t => t.localToWorld(new THREE.Vector3(1.05, 0.06, 0));
       if (typeof setKeloReach === 'function') setKeloReach(fn, 600000);
@@ -813,8 +813,7 @@ async function projectSetForks(v, side, ry) {
         }
       } finally { if (typeof clearKeloReach === 'function') clearKeloReach(fn); }
       const b = boardingSpot(v);
-      state.targetPos = { x: b.x, z: b.z };
-      await waitForArrival(20000);
+      return walkThere(b, "the forklift's step");
     }
 // Back in the seat of the truck beside him (along the climb, js/vehicles.js), or out of it
 async function projectSeat(v) {
@@ -927,7 +926,7 @@ async function projectForkliftOut(p, plan, wip, to) {
           say(`Couldn't line the forklift up`, `I couldn't line the forklift up with the ${name}. It waits in the bay for now.`); return false;
         }
         // (the forks set to the load's width by hand, at the fork tips, if they are not already)
-        await projectSetForks(v, fit.side, ry0);
+        if (!(await projectSetForks(v, fit.side, ry0))) return false;
         if (stopped()) return false;
         await projectSeat(v);
         const hIn = projectMastFor(v, fit.y);

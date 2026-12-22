@@ -127,8 +127,8 @@ describe('north building: the forklift reaches every upper-floor P/D (floors 2 t
       globalThis.__pdLegs = JSON.stringify(out);
     })()`);
     const legs = JSON.parse(ctx.__pdLegs);
-    assert.equal(legs.length, 15);
-    assert.deepEqual([2, 3, 4].map(f => legs.filter(l => l.floor === f).map(l => l.key).sort().join()), ['E1,E2,E3,E4,P1,P2,P3,P4,P5,P6', 'W1', 'R1,R2,R3,R4']);
+    assert.equal(legs.length, 16);
+    assert.deepEqual([2, 3, 4].map(f => legs.filter(l => l.floor === f).map(l => l.key).sort().join()), ['E1,E2,E3,E4,P1,P2,P3,P4,P5,P6', 'E5,W1', 'R1,R2,R3,R4']);
     legs.forEach(l => assert.deepEqual([l.there, l.off, l.back], ['ok', 'ok', 'ok'], `P/D ${l.key}: ${JSON.stringify(l)}`));
   });
 });

@@ -9,6 +9,7 @@ const { loadBundle } = require('./bundle-sandbox');
 
 // Real W x D x H (m), Appendix A
 const REAL = {
+  glovesN: [0.55, 0.2625, 0.80625, 2],   // the glove box on its post and the bin (js/nitrilegloves.js; est.)
   // floor 1: the Haas GM-2-5AX (shipping size), the VS-1, and the VS-3 in its bay at the back (both est.)
   taurus: [5.74, 3.63, 3.48, 1], haasvs1: [6.706, 6.731, 3.886, 1], haasvs3: [10.1875, 6.78125, 4.24375, 1],
   // floor 2: all industrial 3D printing and its finishing
@@ -31,11 +32,11 @@ describe('north building machine rows (real sizes)', () => {
       return { key: d.key, side: d.side, noPD: d.noPD, minX: d.at.x - hx, maxX: d.at.x + hx, minZ: d.at.z - hz, maxZ: d.at.z + hz, size: s, ry: a, zone: d.zone, floor: d.floor, stand: machineStand(d) }; };
     return JSON.stringify({
       B: { w: B.w, d: B.d, h: B.h, aisles: B.aisles, wallT: 0.3, lift: B.lift, dock: B.doors.dock, stair: B.stair, deck: B.deck }, car: northLiftCar(),
-      row: northMachinesOn().map(box),
+      row: northMachinesOn().filter(d => d.kind !== 'wood').map(box),   // (the woodshop on floor 3: tests/north-woodshop.test.js)
       onWorkshop: northMachinesOn().filter(d => [1, 2, 3].some(f => workshopMachinesOn(f).includes(d))).map(d => d.key),
       floors: B.floors,
       cols: northBuildingColumns(), beams: northDeckBeams(), bay: { ...B.bay, door: B.doors.bay },
-      pd: northBuildingPD()
+      pd: northBuildingPD().filter(p => p.machine !== 'lumberrack')
     });
   })()`));
   const aisle = r.B.aisles.find(a => a.key === 'main');

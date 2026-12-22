@@ -13,6 +13,7 @@ const WELD_GLOVE = {
   fingers: [{ z: 0.034, out: 0.24 }, { z: 0, out: 0 }, { z: -0.034, out: -0.24 }], thumb: { y: -0.032, z: 0.046, out: 0.75 },
   half: [[-0.165, 0.046, 0.012], [-0.094, 0.046, 0.012], [-0.083, 0.057, 0.0165], [-0.06, 0.06, 0.0185], [-0.03, 0.062, 0.0185], [0, 0.069, 0.017], [0.03, 0.079, 0.018], [0.08, 0.09, 0.02], [0.14, 0.1, 0.021], [0.24, 0.1155, 0.022]],   // slack: y, half width, half height
   round: [[-0.165, 0.046, 0.026], [-0.094, 0.058, 0.03], [-0.083, 0.063, 0.034], [-0.06, 0.062, 0.034], [-0.03, 0.061, 0.037], [0, 0.056, 0.048], [0.03, 0.064, 0.06], [0.08, 0.069, 0.067], [0.14, 0.074, 0.073], [0.24, 0.083, 0.082]],   // with a hand and forearm in it
+  palm: { x: 0.025, y: 0.088, z: 0.044 },   // his palm and a little over: half its thickness, its length, half its width
   knots: 26, grab: 0.19, pull: -0.125, over: 0.42,          // he takes the cuff here, the fingertips there; how far a glove slides on
   arm: KELO_ADULT ? { on: [-0.35, -0.25, -1.25, -0.4], off: [0.25, 0.5, -1.85, -0.6] } : { on: [-1.1, -0.25, -0.95, -0.6], off: [-0.5, 0.05, -1.25, -1.2] },
   across: 0.9,   // how far the other arm is turned in its shoulder, to reach across to it (all found by a search: palms within 2 cm, neither forearm in his body)
@@ -20,7 +21,7 @@ const WELD_GLOVE = {
   // arm: the arm that gets the glove: shoulder x, z, elbow x, shoulder y (his +x arm; mirrored)
 };
 const weldGloves = { left: null, right: null, asked: false, ms: 0 };
-const _wglA = new THREE.Vector3(), _wglB = new THREE.Vector3(), _wglC = new THREE.Vector3(), _wglQ = new THREE.Quaternion(), _wglQ2 = new THREE.Quaternion(), _wglM = new THREE.Matrix4(), _wglE = new THREE.Euler();
+const _wglA = new THREE.Vector3(), _wglB = new THREE.Vector3(), _wglC = new THREE.Vector3(), _wglQ = new THREE.Quaternion(), _wglQ2 = new THREE.Quaternion(), _wglM = new THREE.Matrix4(), _wglP = new THREE.Matrix4(), _wglE = new THREE.Euler();
 const wgLerp = (a, b, k) => a + (b - a) * k, wgStep = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
 function wgHalf(table, y) {
       let i = 0; while (i < table.length - 2 && table[i + 1][0] < y) i++;
@@ -248,6 +249,7 @@ function weldGloveBend(g, hand, wear, lie) {
       g.group.position.copy(centre); g.group.updateMatrixWorld(true);
       // (the ball of his thumb fills the palm side as it closes)
       const ball = inF * 0.95 * Math.max(0, Math.min(1, u.grip)); const cx = centre.x, cy = centre.y, cz = centre.z, wrist = 2 * Math.acos(Math.min(1, Math.abs(hand.quaternion.w))) * wear;
+      const PALM = W.palm; _wglP.copy(hand.matrixWorld).invert();
       for (const part of g.parts) {
         const pos = part.mesh.geometry.attributes.position.array, L = part.L, F = part.F;
         for (let i = 0; i < part.n; i++) {
@@ -274,6 +276,14 @@ function weldGloveBend(g, hand, wear, lie) {
               const m = Math.hypot(mx, my, mz) || 1, far = Math.min(1.7, wgLerp(Math.hypot(ax, ay, az), Math.hypot(bx, by, bz), kw) / m), o = h > 0 ? far : 1;
               x0 = f.b.x + mx * o; y1 = f.b.y + my * o; z0 = f.b.z + mz * o;
             } else { x0 = v.x; y1 = v.y; z0 = v.z; }
+          }
+          if (k === 3 && inF > 0) { // (the web between thumb and palm never sinks into his palm as the thumb closes: out to the nearest side of it)
+            v.set(x0, y1, z0).applyMatrix4(_wglP);
+            if (v.y > -PALM.y && v.y < 0 && Math.abs(v.x) < PALM.x && Math.abs(v.z) < PALM.z) {
+              const dx = PALM.x - Math.abs(v.x), dz = PALM.z - Math.abs(v.z);
+              if (dx < dz) v.x += Math.sign(v.x || 1) * dx * inF; else v.z += Math.sign(v.z || 1) * dz * inF;
+              v.applyMatrix4(hand.matrixWorld); x0 = v.x; y1 = v.y; z0 = v.z;
+            }
           }
           pos[i * 3] = x0 - cx; pos[i * 3 + 1] = y1 - cy; pos[i * 3 + 2] = z0 - cz;
         }

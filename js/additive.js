@@ -314,7 +314,7 @@ const AM_PORTS = {
 };
 function postStop(key, title, ms, anim, opts = {}) {
       return {
-        key, act: async ctx => {
+        key, opts, act: async ctx => {
           const m = ctx.model;
           const u = m ? m.userData : {};
           if (opts.consume) for (const [k, n] of Object.entries(opts.consume)) useWorkshopSupply(k, n, title);
@@ -351,10 +351,12 @@ function postStop(key, title, ms, anim, opts = {}) {
           if (part && opts.offPlate) amOffPlate(part, host);
           // (the last station: the finished part stays where it is, shown)
           if (part && opts.keep) { part.userData.amPart = false; part.userData.amKept = true; if (opts.after) opts.after(u); machineSkill(key, 3); return true; }
+          if (part && part.parent && key === 'furnace') await gloveFor(ctx, 'heat', key, 'Still hot: the long gloves on.');
           if (part && part.parent) { if (!(await wshTake(part)) && part.parent) part.parent.remove(part); }
           if (part && part.parent && !part.visible) part.parent.remove(part);
           if (opts.after) opts.after(u);
           machineSkill(key, 3);
+          if (key === 'furnace') await amCoolDown(ctx);
           return true;
         }
       };
@@ -422,11 +424,34 @@ const AM_DIRTY = {
   dmls: 'Metal powder all over it: gloves on.', binder: 'Metal powder all over it: gloves on.', ebm: 'Titanium powder all over it: gloves on.',
   polyjet: 'Sticky with gel and uncured resin: gloves on.'
 };
+// Out of the furnace, or the DED cell, in his heat gloves: onto the firebrick by the glove stand until bare hands can take it
+async function amCoolDown(ctx) {
+      if (typeof gloveTray !== 'function' || !workGloveWorn()) return;
+      if (!(await gloveTray(ctx, { title: 'Letting it cool on the firebrick', speech: 'A minute on the brick before I touch it with bare hands.', ms: 2500, hot: 0.45 })) && !wshHolding()) await gloveDone(ctx);
+    }
+// Collecting what a station did by itself (the wire EDM, the furnace), with the job's own part in it: in nitrile gloves out
+// of the wet tank, in heat gloves out of the furnace. (It was collected as out of the printer: a new part taken from 12 m away)
+async function amStationCollect(ctx, title, name, size) {
+      const key = ctx.def.key, m = ctx.model, host = m.userData.inner || m, hot = key === 'furnace', rec = wsCycleRun && wsCycleRun.rec, stop = rec && (wsCycleRun.plan && wsCycleRun.plan.stops || [])[rec.stopIdx || 0], opts = stop && stop.opts || {};
+      await gloveFor(ctx, hot ? 'heat' : 'nitrile', key, hot ? 'Still hot inside: the long gloves on.' : 'Wet from the tank, and the metal dust sticks: gloves on.');
+      ctx.say(hot ? 'Taking the part out of the furnace' : key === 'edm' ? 'Taking the part and the plate out of the tank' : title);
+      let part = amFindPart(host);
+      if (!part) { part = amMark(wsPartOn(host, name, opts.size || size), name); host.add(part); }   // (after a reload)
+      if (opts.offPlate) amOffPlate(part, host);
+      if (!hot) await wshStepIn(ctx, key);
+      if (hot && host.userData.door) await ctx.animate(700, k => { host.userData.door.rotation.y = -1.2 * k * k * (3 - 2 * k); });
+      await ctx.wait(300);
+      await wshTake(part); if (part.parent) part.parent.remove(part);
+      if (opts.after) opts.after(m.userData);
+      machineSkill(key, 3);
+      if (hot) await amCoolDown(ctx);
+    }
 // Collecting a big printer's build (js/machines.js wsCollectCycle, plan.collect): the machine idled, the build unit
 // rolled out by its handle (MJF), then the piece lifted out into his hands. size: the part's size
 async function amBigCollect(ctx, title, key, name, size = 0.14) {
       const m = ctx.model;
       if (!m) return;
+      if (ctx.def && ctx.def.key !== key) return amStationCollect(ctx, title, name, size);
       const inner = m.userData.inner || m, u = inner.userData;
       if (AM_DIRTY[key]) await nitrileFor(ctx, key, AM_DIRTY[key]);
       ctx.say(title);
@@ -1408,7 +1433,7 @@ registerWorkshopMachine({
   emoji: '🔩', skill: 'Metal 3D printing (DMLS)', teaches: ['edm', 'bandsaw', 'furnace'], model: dmlsPrinterModel,
   stand: { x: -2.75, z: 4.8 },
   wiki: ['Selective laser melting', 'Electrical discharge machining'], learned: 'DMLS/SLM melts metal powder with a fibre laser in a chamber flooded with argon so it can\'t oxidise. The part is welded to a steel build plate: it comes off by wire EDM or bandsaw, then gets a stress-relief heat treatment. Metal powder needs a respirator and gloves.',
-  needs: ['steelPowder', 'argonHP', 'respirator', 'gloves', 'edmWire'], words: [/\bdmls\b|\bslm\b|metal (3d )?print|laser melt|m ?290/i],
+  needs: ['steelPowder', 'argonHP', 'respirator', 'gloves', 'heatGloves', 'edmWire'], words: [/\bdmls\b|\bslm\b|metal (3d )?print|laser melt|m ?290/i],
   products: ['A DMLS-printed stainless steel bracket', 'A DMLS-printed stainless rocket nozzle', 'A DMLS-printed stainless manifold'], makes: [/nozzle|manifold|metal bracket/],
   plan(job) {
     const key = this.key, name = madeName('DMLS-printed', 'stainless', job.make, wsPick(this.products));
@@ -1574,7 +1599,7 @@ registerWorkshopMachine({
   key: 'binder', name: 'ExOne InnoventX (binder jetting)', short: 'binder jet printer', kind: 'printer', floor: 1, at: { x: 1.9, z: 5.45, ry: Math.PI }, size: { w: 1.1, h: 1.5, d: 0.85 }, color: 0xb8bec6,
   emoji: '⚙️', skill: 'Binder jetting', teaches: ['furnace', 'depowder'], model: binderJetModel, stand: { x: 1.9, z: 4.75 },
   wiki: ['Binder jetting', 'Sintering'], learned: 'Binder jetting glues metal powder layer by layer with a liquid binder from an inkjet head, no laser. The "green" part is cured, gently depowdered, then sintered in a furnace near melting point, where it shrinks about a fifth into solid metal.',
-  needs: ['bjPowder', 'binder', 'respirator', 'gloves'], words: [/binder.?jet|exone|innovent/i],
+  needs: ['bjPowder', 'binder', 'respirator', 'gloves', 'heatGloves'], words: [/binder.?jet|exone|innovent/i],
   products: ['A binder-jetted stainless impeller', 'A binder-jetted stainless gear'], makes: [/impeller|gear/],
   plan(job) {
     const key = this.key, name = madeName('binder-jetted', 'stainless', job.make, wsPick(this.products));
@@ -1613,7 +1638,7 @@ registerWorkshopMachine({
   key: 'ded', name: 'DED robot cell', short: 'DED cell', kind: 'printer', floor: 1, at: { x: 2.6, z: 0.15, ry: 0 }, size: { w: 1.95, h: 1.7, d: 1.95 }, color: 0xf4b400,
   emoji: '🤖', skill: 'Directed energy deposition', model: dedCellModel, stand: { x: 1.0, z: 0.3 },
   wiki: ['Directed energy deposition'], learned: 'Directed energy deposition feeds metal wire (or powder) into a melt pool made by an arc or laser on a robot arm, under shielding gas, building big near-net shapes bead by bead. The rough part is then machined to size.',
-  needs: ['dedWire', 'shieldGas', 'weldHelmet', 'gloves', 'endMills', 'coolant'], words: [/\bded\b|directed energy|robot arm|wire arc|waam/i],
+  needs: ['dedWire', 'shieldGas', 'weldHelmet', 'heatGloves', 'cutGloves', 'endMills', 'coolant'], words: [/\bded\b|directed energy|robot arm|wire arc|waam/i],
   products: ['A DED-built stainless turbine blade', 'A DED-built stainless flange'], makes: [/turbine|flange|blade/],
   plan(job) {
     const key = this.key, name = madeName('DED-built', 'stainless', job.make, wsPick(this.products));
@@ -1652,6 +1677,7 @@ registerWorkshopMachine({
             // the deposited part off the turntable into his hands, carried to the Haas: he steps into the cell
             // through its light curtain (the robot parked) to the positioner's front, as it is too far to reach
             // from outside (118 cm live from the cell's side)
+            await gloveFor(ctx, 'heat', null, 'The part is still hot from the arc: the long gloves on.');
             const G = amGroup(ctx);
             if (ctx.walk && G) {
               const at = wshWorld(ctx.model, u.plate.x, 0, u.plate.z + 0.48), f = wshWorld(ctx.model, u.plate.x, 0, u.plate.z);
@@ -1661,6 +1687,7 @@ registerWorkshopMachine({
             ctx.say('Lifting the part off the turntable');
             await wshTake(part);
             if (part.parent) part.parent.remove(part);
+            await amCoolDown(ctx);
             return true;
           }
         },
@@ -1693,7 +1720,11 @@ registerWorkshopMachine({
             }
             machineSkill('haasvs1', 3);
             // and out of the vise into his hands, to the printer bench
-            if (part) { ctx.say('Taking the machined part out of the vise'); await wshTake(part); if (part.parent) part.parent.remove(part); }
+            if (part) {
+              await gloveFor(ctx, 'cut', 'haasvs1', 'Fresh off the end mill, every edge is sharp: cut gloves on.');
+              ctx.say('Taking the machined part out of the vise'); await wshTake(part); if (part.parent) part.parent.remove(part);
+              if (workGloveWorn()) await gloveTray(ctx, { title: 'Breaking the sharp edges with a file', speech: 'A few strokes on every edge, then I can hold it bare-handed.', ms: 3500 });
+            }
             return true;
           }
         },

@@ -11,8 +11,11 @@ HAND = [(0.075, 0.054, T), (0.05, 0.054, T), (0.03, 0.053, T), (0.0, 0.050, T), 
 def pair(side):
     o = skin(HAND, knit, 0.0058, 0.012, 0.0172, T, 0.0172, 0.078, 0.0665)
     o.data.materials.append(coat)
-    for p in o.data.polygons:   # dipped: the palm side, over the fingertips a little
-        if p.center.z < (-0.001 if p.center.y > -0.13 else 0.004) and p.center.y < 0.004: p.material_index = 1
+    bm = bmesh.new(); bm.from_mesh(o.data)             # dipped: the palm side, a clean edge along the fingers and under the wrist
+    for co, no in (((0, 0, -0.001), (0, 0, 1)), ((0, -0.004, 0), (0, 1, 0))):
+        bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], dist=0.0004, plane_co=co, plane_no=no)
+    for f in bm.faces: c = f.calc_center_median(); f.material_index = 1 if c.z < -0.001 and c.y < -0.004 else 0
+    bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4]); bm.to_mesh(o.data); bm.free()
     rows = []
     for i in range(15): y = 0.011 + 0.056 * i / 14; k = 0.0016 * (1 if i % 2 else 0); rows.append((y, 0.0515 + 0.003 * i / 14 + k * 0.6, T + k))
     wrist = tube(rows, rib, 32); hem = tube([(0.066, 0.053, T - 0.002), (0.066, 0.0562, T + 0.002), (0.071, 0.0566, T + 0.0025), (0.075, 0.0560, T + 0.001), (0.074, 0.053, T - 0.002)], edge, 32)

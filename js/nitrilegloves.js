@@ -4,6 +4,7 @@
 // out from the cuff and dropped in the bin. The gloves and how they bend are js/weldgloves.js (NITRILE_GLOVE, the same
 // code as his leather ones); here are the stations (box and bin, tools/blender/workshop/glove_station.py), where they
 // are and what he does there. A pair is used once. Nothing of it is saved: loaded again in the middle, his hands are bare.
+const WORK_GLOVE_STAND = 0.62;   // (js/workgloves.js: he stands this far in front of a stand's middle)
 const GLOVE_STATION = { w: 0.88, d: 0.42, h: 1.29, stand: 0.62, box: -0.216, bin: 0.232 };   // box, bin: how far their middles are from the station's, along it
 function gloveStationModel() {
       const g = new THREE.Group(), rec = wshGlb('glove-station');
@@ -24,15 +25,15 @@ function gloveStationModel() {
 [
   { key: 'gloves1', floor: 1, at: { x: 0.36, z: 3.98, ry: Math.PI }, learnAs: 'sla' },
   { key: 'gloves2', floor: 2, at: { x: 3.3, z: -4.3, ry: 0 }, learnAs: 'pcbline' },
-  { key: 'glovesN', floor: 2, building: 'north', at: { x: 11.6, z: 6.1, ry: -Math.PI / 2 }, learnAs: 'sls', noPD: true }
-].forEach(d => registerWorkshopMachine({ name: 'Glove box and bin', short: 'glove box', kind: 'post', size: { w: GLOVE_STATION.w, h: GLOVE_STATION.h, d: GLOVE_STATION.d }, color: 0x2257b8, model: gloveStationModel,
+  { key: 'glovesN', floor: 2, building: 'north', at: { x: 11.6, z: 6.1, ry: -Math.PI / 2 }, learnAs: 'sls', noPD: true },
+  { key: 'glovesN2', floor: 2, building: 'north', at: { x: 10.2, z: -6.75, ry: -Math.PI / 2 }, learnAs: 'polyjet', noPD: true },
+  { key: 'glovesN3', floor: 2, building: 'north', at: { x: -0.88, z: 11.25, ry: Math.PI / 2 }, learnAs: 'edm', noPD: true },
+  { key: 'glovesG', floor: 1, building: 'hall', at: { x: 7.95, z: 1.4, ry: Math.PI / 2 }, learnAs: 'garage' }
+].forEach(d => registerWorkshopMachine({ gloves: 'nitrile', name: 'Glove box and bin', short: 'glove box', kind: 'post', size: { w: GLOVE_STATION.w, h: GLOVE_STATION.h, d: GLOVE_STATION.d }, color: 0x2257b8, model: gloveStationModel,
   stand: { x: d.at.x + Math.sin(d.at.ry) * GLOVE_STATION.stand, z: d.at.z + Math.cos(d.at.ry) * GLOVE_STATION.stand }, ...d }));
 
 function nitrileWorn() { return Boolean(typeof nitrileGloves !== 'undefined' && nitrileGloves.left && (nitrileGloves.left.at === 'on' || nitrileGloves.right.at === 'on')); }
-function nitrileStation(ctx) {
-      const here = ctx && ctx.def && ctx.def.building, floor = ctx && (ctx.floor || (ctx.def && ctx.def.floor)) || 1;
-      return Object.values(WORKSHOP_MACHINES).find(d => /^gloves/.test(d.key) && (d.building || '') === (here || '') && (d.floor || 1) === floor) || null;
-    }
+function nitrileStation(ctx) { return gloveStation(ctx, 'nitrile'); }
 async function nitrileLoad() {
       if (typeof nitrileGloves === 'undefined') return false;
       if (nitrileGloves.left) return true;
@@ -49,7 +50,7 @@ function nitrileSettle() { ['left', 'right'].forEach(k => { const g = nitrileGlo
 function nitrileGloveFrame(g, dt) {
       const hand = weldGloveHand(g.side); if (!hand) return false;
       // (out of the building, a job cut short: off. Not while he carries a sticky part over to the other building in them)
-      if (typeof indoorTrip !== 'undefined' && !indoorTrip.active && !(wshHolding() && typeof workshopJobRunning !== 'undefined' && workshopJobRunning)) { nitrileSettle(); return false; }
+      if (typeof indoorTrip !== 'undefined' && !indoorTrip.active && !(typeof wnTrip !== 'undefined' && wnTrip.active) && !(wshHolding() && typeof workshopJobRunning !== 'undefined' && workshopJobRunning)) { nitrileSettle(); return false; }
       g.group.visible = true;
       if (g.at === 'thrown') { // (let go of over the bin: it falls in and lies there crumpled)
         g.fall.v += 9.8 * 1.6 * dt; g.group.position.y -= g.fall.v * dt;
@@ -77,11 +78,13 @@ function wgFromBox(g, y, palm, out) {
     }
 
 // At the station: his arms by the welding rig's hands (js/welding.js), as for the leather gloves
-async function nitrileAt(ctx, st, lx, fn) {
-      const model = st.building ? (typeof northMachineModel === 'function' ? northMachineModel(st.key) : null) : wsModels[st.key], node = model && model.userData.gloveNode;
+async function gloveAt(ctx, st, spot, fn) {
+      const model = workshopModel(st.key), node = model && model.userData.gloveNode;
       if (!node || weldRig.active) return false;
+      model.updateWorldMatrix(true, true);
+      const lx = typeof spot === 'number' ? spot : model.worldToLocal(node(spot).getWorldPosition(new THREE.Vector3())).x;
       const s = machineStand(st), ry = st.at.ry, ox = Math.cos(ry) * lx, oz = -Math.sin(ry) * lx;   // (in front of the box, or of the bin)
-      await ctx.walk(s.x + ox, s.z + oz); ctx.face(st.at.x + ox, st.at.z + oz); await ctx.wait(450);
+      await ctx.walk(s.x + ox, s.z + oz); ctx.face(st.at.x + ox, st.at.z + oz); await ctx.wait(100);
       for (let i = 0; i < 90 && Math.cos(keloGroup.rotation.y - ry - Math.PI) < 0.9998; i++) await keloNextFrame();   // (turned all the way to it)
       if (typeof indoorTrip !== 'undefined') { indoorTrip.pose = null; indoorTrip.crouchTarget = 0; }
       const at = n => { const o = node(n); o.updateWorldMatrix(true, false); return o.getWorldPosition(new THREE.Vector3()); };
@@ -89,26 +92,27 @@ async function nitrileAt(ctx, st, lx, fn) {
       weldRig.hand.left = weldRig.hand.right = null; weldRig.ik.left = weldRig.ik.right = null;
       // (his arms go on from where they are drawn now)
       weldArmsAsDrawn(); ['left', 'right'].forEach(k => { weldRig.ik[k] = weldRig.drawnPalm.bent[k].slice(); });
-      try { await weldTurnTo(ry + Math.PI); await fn(at, node); await weldWait(500); } finally { weldRig.pose = null; weldRig.active = false; weldRig.face = null; }
+      try { await weldTurnTo(ry + Math.PI); await fn(at, node, model); await weldWait(250); } finally { weldRig.pose = null; weldRig.active = false; weldRig.face = null; }
       return true;
     }
 // Both on. True when he has them on
 async function nitrileOn(ctx, why = '') {
       if (nitrileWorn()) return true;
+      if (workGloveWorn() && !(await workGloveOff(ctx))) return false;
       const st = nitrileStation(ctx);
       if (!st || !ctx.walk || wshHolding() || !(await nitrileLoad())) return false;
       ctx.say('Pulling on nitrile gloves', why || 'A fresh pair out of the box, one finger at a time.');
-      const ok = await nitrileAt(ctx, st, GLOVE_STATION.box, async (at, node) => {
+      const ok = await gloveAt(ctx, st, GLOVE_STATION.box, async (at, node) => {
         const box = node('glove_box'); if (box) box.visible = true;
         const slot = at('slot');
         for (const side of ['left', 'right']) {
           const g = nitrileGloves[side], h = side === 'left' ? 'right' : 'left';
           Object.assign(g, { seq: (g.seq || 0) + 1, grab: 'cuff', by: null, sl: 0, lie: 1, d: g.W.over, hold: 0, box: slot, tail: null, key: '' });
-          const pick = await weldReach(v => v.copy(slot).setY(slot.y + 0.012), 400, { side: h, grip: 0.12, keep: true });
+          const pick = await weldReach(v => v.copy(slot).setY(slot.y + 0.012), 220, { side: h, grip: 0.12, keep: true });
           g.at = 'held'; g.by = h;
           await weldGloveTween(200, k => { pick.grip = 0.12 + 0.75 * k; g.hold = wgStep(k); });
           // out of the box: up until it is free, then it hangs from his fingers
-          await weldReach(v => v.copy(slot).setY(slot.y + 0.3), 250, { side: h, grip: 0.87, keep: true });
+          await weldReach(v => v.copy(slot).setY(slot.y + 0.3), 120, { side: h, grip: 0.87, keep: true });
           await weldGloveTween(200, k => { g.lie = 1 - wgStep(k); }); g.lie = 0;
           await weldGloveOver(g, h, side === 'right');
         }
@@ -123,7 +127,7 @@ async function nitrileOff(ctx) {
       if (!st || !ctx.walk || wshHolding()) return false;
       ctx.say('Peeling the gloves off', 'Off inside out, so nothing on them touches my hands. Into the bin.');
       try {
-        return await nitrileAt(ctx, st, GLOVE_STATION.bin, async (at, node) => {
+        return await gloveAt(ctx, st, GLOVE_STATION.bin, async (at, node) => {
           const rim = at('rim'), used = node('used');
           for (const side of ['right', 'left']) {
             const g = nitrileGloves[side], h = side === 'left' ? 'right' : 'left', W = g.W;
@@ -136,8 +140,8 @@ async function nitrileOff(ctx) {
             await weldGloveTween(1300, k => { g.fold = wgLerp(W.mouth, W.tip, wgStep(k)); });
             await weldGloveWait(pose, 1500);
             await weldGloveTween(450, k => { g.sl = 1 - wgStep(k); });
-            const over = await weldReach(v => v.copy(rim).setY(rim.y + 0.4), 300, { side: h, grip: 0.87, keep: true, turn: g.s * 0.6 });
-            await weldWait(400);   // (it stops swinging)
+            const over = await weldReach(v => v.copy(rim).setY(rim.y + 0.4), 200, { side: h, grip: 0.87, keep: true, turn: g.s * 0.6 });
+            await weldWait(250);   // (it stops swinging)
             g.fall = { x: rim.x, z: rim.z, y: rim.y - 0.7, v: 0, done: () => { if (used) used.visible = true; } };
             g.at = 'thrown'; g.by = null;
             await weldGloveTween(220, k => { over.grip = 0.87 - 0.7 * k; });
@@ -153,5 +157,5 @@ async function nitrileFor(ctx, key, why = '') {
     }
 async function nitrileDone(ctx, key = null) {
       if (!nitrileWorn()) return;
-      await nitrileOff(ctx); if (key) await wshToStand(ctx, key);
+      if (await nitrileOff(ctx) && key) await wshToStand(ctx, key);
     }

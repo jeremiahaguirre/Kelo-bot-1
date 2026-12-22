@@ -391,20 +391,23 @@ function* roadSurfaceSteps() {
           const curbClear = (x, z) => !inAnyJunction(x, z, 0.6);
           [-1, 1].forEach(sd => {
             const free = smp.map(p => curbClear(p.x + p.nx * sd * h, p.z + p.nz * sd * h) && curbClear(p.x, p.z));
-            const face = (P, Q, out) => {   // an upright face between two points, seen from the side `out` points to
-              const a = pushV(P.x, P.z, P.y, 0, 0x7d7971, out, P.y * 0.35), b = pushV(Q.x, Q.z, Q.y, 0, 0x7d7971, out, Q.y * 0.35), d = pushV(P.x, P.z, P.y, top, 0x9b968d, out, (P.y + top) * 0.35), e = pushV(Q.x, Q.z, Q.y, top, 0x9b968d, out, (Q.y + top) * 0.35);
+            // (a run of kerb begins and ends flush with the road and rises over its first piece: a ramped end stone, no square stub)
+            const topOf = k => free[k] && k > 0 && free[k - 1] && k < smp.length - 1 && free[k + 1] ? top : S.lift.paved;
+            const face = (P, Q, out, tp, tq) => {   // an upright face between two points, seen from the side `out` points to
+              const a = pushV(P.x, P.z, P.y, 0, 0x7d7971, out, P.y * 0.35), b = pushV(Q.x, Q.z, Q.y, 0, 0x7d7971, out, Q.y * 0.35), d = pushV(P.x, P.z, P.y, tp, 0x9b968d, out, (P.y + tp) * 0.35), e = pushV(Q.x, Q.z, Q.y, tq, 0x9b968d, out, (Q.y + tq) * 0.35);
               if (((Q.z - P.z) * -out[0] + (Q.x - P.x) * out[2]) > 0) idx.push(a, b, e, a, e, d); else idx.push(a, e, b, a, d, e);
             };
             const at = (k, o) => { const [x, z] = roadPoint(smp, k, o * sd); return { x, z, y: ground(x, z) }; };
             for (let i = 1; i < smp.length; i++) {
               if (!free[i - 1] || !free[i]) continue;
-              const p = smp[i - 1], q = smp[i], A = at(i - 1, h + 0.02), B = at(i, h + 0.02), C = at(i - 1, h + 0.24), D = at(i, h + 0.24), N = [q.nx * sd, 0, q.nz * sd];
-              const a = pushV(A.x, A.z, A.y, top, 0xa29d94, UP), b = pushV(B.x, B.z, B.y, top, 0xa29d94, UP), d = pushV(C.x, C.z, C.y, top, 0xa29d94, UP), e = pushV(D.x, D.z, D.y, top, 0xa29d94, UP);
+              const p = smp[i - 1], q = smp[i], A = at(i - 1, h + 0.02), B = at(i, h + 0.02), C = at(i - 1, h + 0.24), D = at(i, h + 0.24), N = [q.nx * sd, 0, q.nz * sd], t0 = topOf(i - 1), t1 = topOf(i);
+              if (t0 < top && t1 < top) continue;   // (too short a run to be a kerb)
+              const a = pushV(A.x, A.z, A.y, t0, 0xa29d94, UP), b = pushV(B.x, B.z, B.y, t1, 0xa29d94, UP), d = pushV(C.x, C.z, C.y, t0, 0xa29d94, UP), e = pushV(D.x, D.z, D.y, t1, 0xa29d94, UP);
               if (sd > 0) idx.push(a, d, b, d, e, b); else idx.push(a, b, d, d, b, e);
-              face(A, B, [-N[0], 0, -N[2]]); face(C, D, N);
+              face(A, B, [-N[0], 0, -N[2]], t0, t1); face(C, D, N, t0, t1);
               const tx = (q.x - p.x), tz = (q.z - p.z), l = Math.hypot(tx, tz) || 1;
-              if (i === 1 || !free[i - 2]) face(A, C, [-tx / l, 0, -tz / l]);
-              if (i === smp.length - 1 || !free[i + 1]) face(B, D, [tx / l, 0, tz / l]);
+              if (i === 1 || !free[i - 2]) face(A, C, [-tx / l, 0, -tz / l], t0, t0);
+              if (i === smp.length - 1 || !free[i + 1]) face(B, D, [tx / l, 0, tz / l], t1, t1);
             }
           });
         }

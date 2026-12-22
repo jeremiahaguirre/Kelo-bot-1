@@ -266,6 +266,13 @@ at real sizes, with plain PBR colours and no textures. Original work for this pr
 | `items/whistle.glb` | 7 KB | `whistle.py` | CC0 1.0 (original work) | whistle |
 | `items/clapperboard.glb` | 8 KB | `clapperboard.py` | CC0 1.0 (original work) | clapperboard |
 | `items/ball-cap.glb` | 7 KB | `ball-cap.py` | CC0 1.0 (original work) | ball cap |
+| `items/camera-tripod.glb` | 40 KB | `camera-tripod.py` | CC0 1.0 (original work) | camera tripod, folded |
+| `items/canoe-paddle.glb` | 52 KB | `canoe-paddle.py` | CC0 1.0 (original work) | canoe paddle |
+| `items/bamboo-pole.glb` | 82 KB | `bamboo-pole.py` | CC0 1.0 (original work) | bamboo pole |
+| `items/flag-pole.glb` | 65 KB | `flag-pole.py` | CC0 1.0 (original work) | flag pole, its flag rolled up |
+| `items/cello.glb` | 206 KB | `cello.py` | CC0 1.0 (original work) | cello |
+| `items/crowbar.glb` | 44 KB | `crowbar.py` | CC0 1.0 (original work) | crowbar, pry bar |
+| `items/rolled-rug.glb` | 105 KB | `rolled-rug.py` | CC0 1.0 (original work) | a rug rolled up |
 | `items/surfboard.glb` | 9 KB | `surfboard.py` | CC0 1.0 (original work) | surfboard, longboard (LA) |
 | `items/boogie-board.glb` | 6 KB | `boogie-board.py` | CC0 1.0 (original work) | boogie board (LA) |
 | `items/skateboard.glb` | 16 KB | `skateboard.py` | CC0 1.0 (original work) | skateboard (LA, Surfside Bike & Skate) |

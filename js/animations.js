@@ -725,6 +725,13 @@ function keloHoldInHands(mode) {
         // Something small or wide sits between his palms; something tall is held a third of the way up
         const size = keloCarrySize(obj), h = size.y;
         obj.rotation.set(0, 0, 0);
+        const hang = obj.userData.hangAt;
+        if (hang) { // a bag by its grab loop, in his right hand, its wide side along his way; it swings a little as he walks
+          const u = obj.userData, S = obj.scale.x, sway = u.sway = dampTo(u.sway || 0, state.isWalking ? 1 : 0, 3, keloAnim.dt || 0), t = clock.elapsedTime;
+          obj.rotation.set(sway * 0.07 * Math.sin(t * 9.5 - 0.9), Math.PI / 2, sway * 0.03 * Math.sin(t * 4.75), 'YXZ');
+          obj.position.copy(_keloHandR).sub(_keloGrip.set(hang[0] * S, hang[1] * S, hang[2] * S).applyEuler(obj.rotation));
+          return;
+        }
         if (typeof softInOneHand === 'function' && softInOneHand(obj)) { // gloves, a cap, a rag: over his right hand, hanging from it (js/softness.js)
           obj.position.copy(_keloHandR).sub(keloCarryCentre(obj)); obj.position.y -= size.y * 0.2;
           return;

@@ -118,7 +118,7 @@ test('nothing wheeled goes into his arms, and the jobs wait until he has it', ()
 
 test('the shop trolley: both hands on its handle from before it moves until it is parked', () => {
   const s = src('js/loadingbays.js'), at = p => { const i = s.indexOf(p); assert.ok(i > 0, p); return i; };
-  assert.ok(at('choreReach(() => trolleyGrips(t))') < at('t.pushing = pushed = true'));
+  assert.ok(at('choreReach(() => trolleyGrips(t))') < at('t.pushing = true'));
   assert.ok(s.indexOf('choreLetGo()', at('await trolleyRollHome(bay)')) > 0);
   const G = json(`(() => { const t = { group: new THREE.Group() }; t.group.position.set(3, 1, 5); t.group.rotation.y = 0.7; const g = trolleyGrips(t), f = [Math.cos(0.7), -Math.sin(0.7)]; const m = [(g.l.x + g.r.x) / 2 - 3, (g.l.z + g.r.z) / 2 - 5]; return { along: m[0] * f[0] + m[1] * f[1], y: g.l.y - 1, apart: Math.hypot(g.l.x - g.r.x, g.l.z - g.r.z), left: (g.l.x - g.r.x) * f[1] - (g.l.z - g.r.z) * f[0] }; })()`);
   assert.ok(Math.abs(G.along + 0.6 * U) < 1e-3 && Math.abs(G.y - 0.9 * U) < 1e-3 && Math.abs(G.apart - 0.4 * U) < 1e-3);

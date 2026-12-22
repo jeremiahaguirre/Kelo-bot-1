@@ -327,15 +327,21 @@ async function wsFetchSupplies(def, job = {}) {
       wsKeptSync();
       const fetched = [];
       if (typeof fetchFromStorehouse !== 'function' || typeof storedItems !== 'function') return { ok: true, fetched };
+      // (several things off the shelves: on the trolley, js/loadingbays.js)
+      const shelf = typeof trolleySupplies !== 'function' ? [] : jobNeeds(def, job).map(wsSupplyItemName).filter((n, i, all) => n && all.indexOf(n) === i && !(keptInWorkshop(n) > 0) && !heavyKey(n) && (trolleyHas(n) || storedItems().some(q => q.name.toLowerCase() === n.toLowerCase())));
+      const rode = shelf.length > 1 && trolleyFree(shelf) ? await trolleySupplies(shelf) : [];
+      if (rode.length && rode.length < shelf.length) return { ok: false, fetched: rode };
+      fetched.push(...rode);
       for (const k of jobNeeds(def, job)) {
         const name = wsSupplyItemName(k);
-        if (!name || keptInWorkshop(name) > 0) continue;
+        if (!name || keptInWorkshop(name) > 0 || rode.includes(name)) continue;
         const key = name.toLowerCase();
         const onShelf = storedItems().some(i => i.name.toLowerCase() === key);
         const inHand = state.unstoredItems.some(n => String(n).toLowerCase() === key);
         // (over 25 kg: from the yard to the hangar door on his hand truck or pallet truck, js/heavygoods.js)
         if (typeof heavyKey === 'function' && heavyKey(name)) {
           if (await heavyBring(name, WORKSHOP_SITE.x, WORKSHOP_SITE.z + WORKSHOP_SITE.d / 2 + 4)) fetched.push(name);   // (no way through with the truck: it stays in the yard)
+          else if (heavyWaits(name)) return { ok: false, fetched };   // (still with the post)
           continue;
         }
         if (!onShelf && !inHand) continue;
@@ -349,7 +355,7 @@ async function wsFetchSupplies(def, job = {}) {
         }
         fetched.push(name);
       }
-      if (fetched.length > 1 && typeof setCarriedObject === 'function' && typeof buildItemModel3D === 'function') {
+      if (fetched.length > 1 && !(rode.length && jobToolInHand() === 'A tote of workshop supplies') && typeof setCarriedObject === 'function' && typeof buildItemModel3D === 'function') {
         setCarriedObject(buildItemModel3D('A tote of workshop supplies', { label: false }));
       }
       return { ok: true, fetched };
@@ -867,7 +873,8 @@ async function runMachineJob(key, job = {}, originLabel = 'In the Workshop') {
         // First the supplies: off the Storehouse shelves and into his hands (they come with him)
         const sup = await wsFetchSupplies(def, job);
         if (!sup.ok) {
-          state.speechBubble = `I couldn't get what the ${def.name} needs out of the Storehouse just now. I'll try later.`;
+          const pal = typeof flFetchText === 'function' ? flFetchText('shop') : null;
+          state.speechBubble = pal ? `The job on the ${def.name} waits for ${pal}.` : `I couldn't get what the ${def.name} needs out of the Storehouse just now. I'll try later.`;
           if (sup.fetched.length && typeof setCarriedObject === 'function') setCarriedObject(null);
           return false;
         }
@@ -1707,7 +1714,9 @@ function renderWorkshopBrain() {
       const cyc = wsCyclesSummary();
       const cyclesHtml = cyc.length ? `<div class="text-2xs uppercase tracking-wide text-slate-500 mt-1">⏱️ Running (game time)</div>` + cyc.map(c => `
           <div class="ui-row text-2xs flex items-center gap-2"><span class="flex-1 truncate">${escapeHtml(c.machine)}: ${escapeHtml(c.product || '')}</span><span class="${c.alone ? 'text-sky-300' : 'text-amber-300'}">${escapeHtml(c.text)}</span></div>`).join('') : '';
-      const queueHtml = floorHudHtml + cyclesHtml + (w.queue.length ? `<div class="text-2xs uppercase tracking-wide text-slate-500 mt-1">Workshop Queue (${w.queue.reduce((s, q) => s + (q.batchCount || 1), 0)})</div>`
+      const palWait = typeof flFetchText === 'function' ? flFetchText() : null;   // (js/emptypallets.js)
+      const palHtml = palWait ? `<div class="ui-row text-2xs text-amber-300">Waiting for ${escapeHtml(palWait)}</div>` : '';
+      const queueHtml = floorHudHtml + palHtml + cyclesHtml + (w.queue.length ? `<div class="text-2xs uppercase tracking-wide text-slate-500 mt-1">Workshop Queue (${w.queue.reduce((s, q) => s + (q.batchCount || 1), 0)})</div>`
         + w.queue.map((q, idx) => {
           const def = WORKSHOP_MACHINES[q.machine];
           const label = def ? (def.short || def.name) : (typeof makerShopName === 'function' ? makerShopName(q.machine) : q.machine);

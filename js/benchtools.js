@@ -125,10 +125,10 @@ async function benchToolWork(kind, kinds = [kind], ms = 60000) {
       if (T.at) return benchMachineWork(J, T);
       // up off the board and to where the work starts
       const p0 = J.tool.getWorldPosition(new THREE.Vector3()), q0 = J.tool.getWorldQuaternion(new THREE.Quaternion());
-      J.t0 = performance.now(); J.held = true;
+      J.ran = keloClock(); J.held = true;
       await benchToolGo(J, p0, q0, () => benchToolStroke(J, 0), 1100);
-      J.t0 = performance.now();
-      J.pose = () => benchToolStroke(J, (performance.now() - J.t0) / 1000);
+      J.ran = keloClock();
+      J.pose = () => benchToolStroke(J, J.ran() / 1000);
       J.stop = woodEachFrame(() => { if (J.pose) J.pose(); });
       return true;
     }
@@ -368,8 +368,8 @@ async function benchMachineWork(J, T) {
       await benchToolGo(J, ...at(), () => benchMachStroke(J, 0), 900);
       if (T.start) await T.start(J);
       if (T.at === 'press') { J.change(() => { J.near = [-0.12, 0.03, 0.02]; J.lever = M.knob; }); await benchWait(500); await benchHandsOn(J, 1200); }
-      J.t0 = performance.now();
-      J.pose = () => benchMachStroke(J, (performance.now() - J.t0) / 1000);
+      J.ran = keloClock();
+      J.pose = () => benchMachStroke(J, J.ran() / 1000);
       J.stop = woodEachFrame(() => { if (J.pose) J.pose(); });
       return true;
     }

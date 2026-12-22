@@ -147,9 +147,9 @@ async function trackTool(ctx, node, home, stand, point, title, ms, speech, anim 
       const p = point();
       if (p) {
         await garageTurnTo(p);
-        const pos = indoorTrip.pos, l = new THREE.Vector3(), r = new THREE.Vector3(), t0 = performance.now(), pose = () => reachPose(p.y - pos.y, Math.hypot(p.x - pos.x, p.z - pos.z) - 0.2);
+        const pos = indoorTrip.pos, l = new THREE.Vector3(), r = new THREE.Vector3(), ran = keloClock(), pose = () => reachPose(p.y - pos.y, Math.hypot(p.x - pos.x, p.z - pos.z) - 0.2);
         indoorTrip.pose = pose; await ctx.wait(650);
-        const free = wshHands(() => { const f = indoorTrip.rotY, fx = Math.sin(f), fz = Math.cos(f), j = 0.01 * Math.sin((performance.now() - t0) / 1000 * 30); r.set(p.x - fx * (0.26 + j), p.y, p.z - fz * (0.26 + j)); l.set(p.x - fx * 0.34 + fz * 0.12, p.y + 0.02, p.z - fz * 0.34 - fx * 0.12); return { l, r }; });
+        const free = wshHands(() => { const f = indoorTrip.rotY, fx = Math.sin(f), fz = Math.cos(f), j = 0.01 * Math.sin(ran() / 1000 * 30); r.set(p.x - fx * (0.26 + j), p.y, p.z - fz * (0.26 + j)); l.set(p.x - fx * 0.34 + fz * 0.12, p.y + 0.02, p.z - fz * 0.34 - fx * 0.12); return { l, r }; });
         try { await machineStep({ ...ctx, work: () => { indoorTrip.pose = pose; } }, title, ms, anim, speech); } finally { free(); indoorTrip.pose = null; indoorTrip.crouchTarget = 0; }
       }
       await ctx.walk(home.x, home.z);

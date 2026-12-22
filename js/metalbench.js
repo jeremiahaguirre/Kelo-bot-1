@@ -122,8 +122,7 @@ async function metalGlassesGo(on) {
         await benchHandsOn(J, 2600);
         scene.attach(G.o);
         J.live = true;
-        const t0 = performance.now(), ms = 1500;
-        for (;;) { const e = Math.min(1, (performance.now() - t0) / ms); k = on ? e : 1 - e; J.lean = 1 - 0.5 * k; put(); if (e >= 1) break; await keloNextFrame(); }
+        await keloTween(1500, e => { k = on ? e : 1 - e; J.lean = 1 - 0.5 * k; put(); });
         if (on) { keloHead.add(G.o); G.o.position.fromArray(METAL_FACE); G.o.quaternion.identity(); G.o.scale.setScalar(WOOD_U); G.on = true; } else metalGlassesDown();
       } finally { clearKeloReach(reach); metalReachNow = null; }
     }
@@ -219,9 +218,9 @@ async function metalGrindStart(J) { J.live = true; J.phase = -1; }
 function metalGrinderHands(J, l, r) { const G = J.mach.parts.grinder; G.updateWorldMatrix(true, false); G.localToWorld(l.set(-0.005, 0.085, -0.045)); G.localToWorld(r.set(-0.17, 0.0, -0.045)); }
 // Stopped, at the end or half way: the saw up off the work, the grinder laid down, his hands back to the piece
 async function metalRelease(J) {
-      const t0 = performance.now(), t = (t0 - J.t0) / 1000, ms = J.kind === 'grind' ? 1400 : 400, T = BENCH_TOOLS[J.kind];
+      const t = J.ran ? J.ran() / 1000 : 0, ms = J.kind === 'grind' ? 1400 : 400, T = BENCH_TOOLS[J.kind];
       J.pose = null;
-      for (let k = 0; k < 1;) { k = Math.min(1, (performance.now() - t0) / ms); J.letGo = Math.max(0.001, k); T.stroke(J, t); await keloNextFrame(); }
+      await keloTween(ms, k => { J.letGo = Math.max(0.001, k); T.stroke(J, t); });
       metalSparks(null);
       J.live = false; J.letGo = 0;
       if (J.lever) { J.change(() => { J.lever = J.near = null; }); await benchWait(500); }
@@ -232,7 +231,7 @@ function metalSparks(at, dx = 0, dy = 0, dz = 1) {
       if (!at) { if (metalSparkObj) metalSparkObj.visible = false; return; }
       const n = 28;
       if (!metalSparkObj) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 6), 3)); metalSparkObj = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xffb347, transparent: true, opacity: 0.9, depthWrite: false })); metalSparkObj.frustumCulled = false; metalSparkObj.userData.sparks = true; scene.add(metalSparkObj); }
-      const a = metalSparkObj.geometry.attributes.position, now = performance.now() / 1000;
+      const a = metalSparkObj.geometry.attributes.position, now = keloPoseTime();
       for (let i = 0; i < n; i++) { const s = (i * 0.618) % 1, life = 0.28 + 0.2 * s, q = ((now + s * 7) / life) % 1, v = 1.3 + 1.2 * ((i * 0.377) % 1), sx = (((i * 0.731) % 1) - 0.5) * 0.5, sy = (((i * 0.459) % 1) - 0.4) * 0.5; [q, Math.min(1, q + 0.09)].forEach((p, e) => a.setXYZ(i * 2 + e, (dx + sx) * v * p * life, (dy + sy) * v * p * life - 2.4 * (p * life) ** 2, (dz + sx * 0.4) * v * p * life)); }
       a.needsUpdate = true; metalSparkObj.position.copy(at); metalSparkObj.visible = true;
     }

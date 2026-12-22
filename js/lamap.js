@@ -461,6 +461,7 @@ function* laBuildWorldSteps() {
       if (typeof laBuildMassings === 'function') try { laBuildMassings(W); } catch (e) { console.warn('LA massings', e); }
       yield;
       yield* laDressAllSteps(W);
+      if (typeof laFrRooms === 'function') try { yield* laFrRooms(W); } catch (e) { console.warn('LA rooms', e); }   // (the shops lit from inside, js/lafronts.js)
       // lamps, string lights and windows glow after dark: from the sky, as the home windows do (look.js
       // lookUpdateWindows: night, and the dusk of the evening more than the morning's), so a dark winter
       // afternoon or a storm lights them too; his clock only where the sky state is missing

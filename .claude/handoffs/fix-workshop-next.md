@@ -28,3 +28,6 @@ Commands
 - SERVICE=engine|tires|hydraulics node scripts/live-oil.cjs "An excavator"
 - node scripts/perf-hall-ab.cjs <main site> _site high|fast 5; node scripts/perf-bench-ab.cjs <main site> _site high|fast    (alone)
 - Blender's glTF export needs numpy: tools/blender/workshop/README.md
+Workshop #22, parked for BUG-230 (fix/weld-look); trial/fiftyfifth merged in, no gates yet
+- BUG-227, measured: go-kart notching (scripts/live-build-step.cjs gokart notch 0): only the left hand, at the grinder's side handle as he lifts it: 20.6 cm with the step sped up 8 times, 17.4 at true pace, 15 steady: the grinder lies too deep on the bench. TRY='METAL_BENCH.grinder.p[2]=-0.05': 17.3 sped up. Next: lie it further forward still, or the left hand joins once it is up; lift time in seconds, not a share of the step.
+- Oil change: 21.5 cm in one frame, arms only two thirds of the way (reach share 0.66), before he touches the jug; none over 20 once it is in his hands. The card says "Service counter reset" while he carries the jug back: oilJugFill jugBack needs its own line (js/oilchange.js, Workshop #21: agree).

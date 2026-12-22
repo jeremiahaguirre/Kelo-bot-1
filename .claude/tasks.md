@@ -275,6 +275,9 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-201 [measured, Ways on foot #1] The walk planner knows nothing of water or ice: from NetNode to the west shore the way cuts over the lake and he gives up at (-11.6, 8.5). Owner: Ways on foot #1, fix/ways.
 - [ ] BUG-202 [measured, Ways on foot #1] Long ways round: house to garden 40 u for 13 straight, cafe 38 for 16; indoors Workshop 1 printers 9 to 11 for 3 to 4, north floor 2 MJF 29 for 10, binder printer 25 for 9. Cause being looked for. Owner: Ways on foot #1.
 
+- [ ] BUG-203 [live, Forklift #3, only on fix/factory-line3] A pallet set on floor 2's top shelf ends 5 cm too low, in the beams. Owner: Electronics floor #7 (use flSetDown).
+- [ ] BUG-204 [probe, Forklift #3; main not checked] The forklift passes through panels at three doors; whether they are doors that stay shut is being looked at. Owner: Forklift #3, fix/forklift-real2.
+
 **On branches, not on main (fix before their merge)**
 - [x] BUG-107 (on main 2026-12-22) [live, fix/garage-yard] The engine job refuses at once, "couldn't get into the Workshop just now" (last 2 of 2 runs, cause not found). Owner: Workshop #14. The live check's own fault, engine job runs to the end; fix/garage-yard bdb0ba4b.
 - [x] BUG-108 (on main 2026-12-22) [live, fix/garage-yard] Hands 29 to 44 cm off when he lifts the drain pan from the floor. Owner: Workshop #14. FIXED on fix/garage-yard bdb0ba4b.

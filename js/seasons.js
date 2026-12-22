@@ -135,7 +135,26 @@ function snowWalkFactor(p) {
 // much longer before it counts as given up
 function snowWalkClock() { return state.riding || !state.isWalking ? 1 : Math.min(1, snowWalkFactor(state.botPos)); }
 
-function snowSink(p) {
+// How deep he is in it now: the snow slopes down to a cleared or bare edge, so he comes up out of it before he steps on
+// the road and goes in over a few steps (he dropped 28 cm in one frame there). Once a frame, from the loop below.
+const SNOW_SLOPE_S = 0.35;              // about how long he takes from the top of the snow to its full depth
+const snowStep = { v: 0, on: false };
+function snowStepFrame(dt) {
+      const S = snowStep, p = state.botPos;
+      let want = state.isWalking ? snowDepthFor(p) : 0;
+      if (want && typeof keloMotion !== 'undefined') {
+        const far = Math.max(0.5, (keloMotion.speed || 0) * SNOW_SLOPE_S), h = keloMotion.heading || 0;
+        snowAhead.x = p.x + Math.sin(h) * far; snowAhead.z = p.z + Math.cos(h) * far;
+        want = Math.min(want, snowDepthFor(snowAhead));
+      }
+      const most = SNOW_SINK / SNOW_SLOPE_S * dt;
+      S.v += Math.max(-most, Math.min(most, want - S.v));
+      if (!state.isWalking) S.v = 0;                                              // (standing, he is on top of it: js/scene.js)
+      S.on = true;
+    }
+const snowAhead = { x: 0, z: 0 };
+function snowSink(p) { return snowStep.on && p === state.botPos ? snowStep.v : snowDepthFor(p); }
+function snowDepthFor(p) {
       // (a street's sheet lies on the road he walks on: his soles are on the road, the snow round his feet)
       if (state.riding || snowGear() || !inDeepSnow(p)) return 0;
       return SNOW_SINK;
@@ -158,6 +177,8 @@ function checkSnowStuck() {
 function snowOnDeliberateWalk() {
       if (typeof keloIsFree === 'function' && !keloIsFree()) return true;
       if (state.isBusy || state.isBuilding || state.isPracticing || state.isBrowsing || state.isCollectingMail) return true;
+      // (something waits for him to arrive, whatever flags it set: a Workshop visit was turned round in its yard, BUG-187)
+      if (walksAwaited > 0) return true;
       return (typeof tripGoToDepth !== 'undefined' && tripGoToDepth > 0) || (typeof indoorTrip !== 'undefined' && indoorTrip.active);
     }
 
@@ -356,7 +377,7 @@ window.addEventListener('DOMContentLoaded', () => {
     buildSnowfall();
     applySeasonLook();
     let was = performance.now();
-    const frame = now => { updateSnowfall(now / 1000); seasonSnowStep(Math.max(0, Math.min(0.1, (now - was) / 1000))); was = now; };
+    const frame = now => { const dt = Math.max(0, Math.min(0.1, (now - was) / 1000)); updateSnowfall(now / 1000); seasonSnowStep(dt); snowStepFrame(dt); was = now; };
     if (typeof keloEveryFrame === 'function') keloEveryFrame(frame);
     else (function loop(now) { frame(now); requestAnimationFrame(loop); })(performance.now());
     const seasonTick = () => {

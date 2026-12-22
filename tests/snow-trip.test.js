@@ -122,3 +122,26 @@ describe('the clock of a walk', () => {
     assert.deepEqual(r, [0.28, 1, 1, 1]);
   });
 });
+
+describe('a walk something waits for', () => {
+  it('is not turned back, whatever flags are set; after it he is free again', async () => {
+    const { run } = loadBundle();
+    const r = JSON.parse(await run(`(async () => { state.isBusy = false; state.botPos = { x: 0, z: 0 }; state.targetPos = { x: 9, z: 0 };
+      const was = setTimeout; let go; setTimeout = f => { go = f; return 0; };
+      const a = snowOnDeliberateWalk(); waitForArrival(60000); const b = snowOnDeliberateWalk(); state.botPos = { x: 9, z: 0 }; go(); setTimeout = was;
+      return JSON.stringify([a, b, snowOnDeliberateWalk(), walksAwaited]); })()`));
+    assert.deepEqual(r, [false, true, false, 0]);
+  });
+});
+
+describe('the edge of the deep snow', () => {
+  it('slopes: no drop in one frame, and he is up out of it before the road', () => {
+    const { run } = loadBundle();
+    const r = JSON.parse(run(`(() => { currentSeason = () => 'Winter'; state.toolInventory = []; state.riding = null; state.isWalking = true;
+      roadSurfaceTopAt = (x, z) => (x > 10 ? 0 : null); keloMotion.speed = 2.35; keloMotion.heading = Math.PI / 2;
+      let step = 0, onRoad = 0, deepest = 0, last = 0; state.botPos = { x: 4, z: -60 };
+      for (let i = 0; i < 260; i++) { state.botPos.x += 2.35 / 60; snowStepFrame(1 / 60); const v = snowSink(state.botPos); step = Math.max(step, Math.abs(v - last)); deepest = Math.max(deepest, v); if (state.botPos.x > 10) onRoad = Math.max(onRoad, v); last = v; }
+      return JSON.stringify({ step, onRoad, deepest }); })()`));
+    assert.ok(r.step < 0.03 && r.onRoad < 0.03 && Math.abs(r.deepest - 0.45) < 1e-9, JSON.stringify(r));
+  });
+});

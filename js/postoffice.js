@@ -56,10 +56,13 @@ function mailOfficeVisit() {
         ? interiorVisitNow : null;
     }
 
+let walksAwaited = 0;   // walks something is waiting for right now (js/seasons.js: those are not turned back in the snow)
 function waitForArrival(timeoutMs = 15000) {
       const goal = { x: state.targetPos.x, z: state.targetPos.z };
       return new Promise(resolve => {
         let last = Date.now(), spent = 0;
+        const done = there => { walksAwaited--; resolve(there); };
+        walksAwaited++;
         const check = () => {
           const now = Date.now();
           // (through deep snow he is slower, and so is the clock: js/seasons.js)
@@ -70,8 +73,8 @@ function waitForArrival(timeoutMs = 15000) {
           // Hand off to the interior wait as soon as he enters the building (there: true).
           const entered = state.isCollectingMail && mailOfficeVisit() &&
             state.targetPos.x === TOWN_LOCATIONS.post_office.x && state.targetPos.z === TOWN_LOCATIONS.post_office.z;
-          if (entered) resolve(true);
-          else if (d < arrivalNear(state.targetPos) || spent > timeoutMs) resolve(keloArrivedAt(goal, 0.3));
+          if (entered) done(true);
+          else if (d < arrivalNear(state.targetPos) || spent > timeoutMs) done(keloArrivedAt(goal, 0.3));
           else setTimeout(check, 250);
         };
         check();

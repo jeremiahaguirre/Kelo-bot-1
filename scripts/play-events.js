@@ -7,11 +7,12 @@
   const step = async (what, f, max = 20000, after = 1500) => {
     const e = { what, from: Math.round(performance.now()) }; B.push(e);
     try { e.end = String(await Promise.race([f(), wait(max).then(() => 'time up')])).slice(0, 80); } catch (x) { e.end = 'error ' + (x && x.message); }
+    if (/false|cannot|undefined$/.test(e.end)) e.why = JSON.stringify({ riding: state.riding, busy: state.isBusy, practicing: state.isPracticing, sleeping: state.isSleeping, indoor: indoorTrip.active, pos: [state.botPos.x, state.botPos.z].map(Math.round), says: String(state.speechBubble).slice(0, 80) });
     await wait(after);
     e.to = Math.round(performance.now());
   };
   const free = async () => { for (let i = 0; i < 150 && !keloIsFree(); i++) await wait(200); };
-  const put = (x, z) => { state.botPos = { x, z }; state.targetPos = { x, z }; keloGroup.position.x = x; keloGroup.position.z = z; };
+  const put = (x, z) => { if (state.riding) { state.riding = null; state.ridingSpeed = 1; state.ridingMode = null; } state.botPos = { x, z }; state.targetPos = { x, z }; keloGroup.position.x = x; keloGroup.position.z = z; };
   const hour = h => { const cal = ensureCalendar(), now = worldNow().hour; cal.epoch -= ((h - now + 24) % 24) / 24 * WORLD_DAY_MS; };
   const click = id => { const el = document.getElementById(id); if (!el) return 'no ' + id; el.click(); return 'clicked'; };
   const known = key => { const def = WORKSHOP_MACHINES[key], w = workshopState(); if (!def) return 'no job ' + key; w.known[def.learnAs || key] = w.known[key] = { at: Date.now(), from: [] }; w.kept = w.kept || {}; for (const k of jobNeeds(def, {})) { const s = WORKSHOP_SUPPLIES[k]; if (s && !supplyOwned(k)) { state.toolInventory.push(s.ask); w.kept[s.ask.toLowerCase()] = 1; } } return null; };

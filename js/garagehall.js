@@ -242,9 +242,9 @@ async function garageStep(ctx, point, title, ms, anim = null, speech = null) {
       const G = ctx.site.group.position, pos = indoorTrip.pos;
       ctx.face(p.x - G.x, p.z - G.z);
       const pose = () => { const q = point() || p; reachPose(q.y - pos.y, Math.hypot(q.x - pos.x, q.z - pos.z)); };
-      const t0 = performance.now(), l = new THREE.Vector3(), r = new THREE.Vector3();
+      const ran = keloClock(), l = new THREE.Vector3(), r = new THREE.Vector3();
       const free = wshHands(() => {
-        const q = point() || p, t = (performance.now() - t0) / 1000, f = indoorTrip.rotY, sx = Math.cos(f) * 0.13, sz = -Math.sin(f) * 0.13;
+        const q = point() || p, t = ran() / 1000, f = indoorTrip.rotY, sx = Math.cos(f) * 0.13, sz = -Math.sin(f) * 0.13;
         l.set(q.x - sx, q.y + 0.03 * Math.sin(t * 3), q.z - sz); r.set(q.x + sx, q.y + 0.04 * Math.sin(t * 4 + 1), q.z + sz);
         return { l, r };
       });
@@ -297,8 +297,8 @@ function hallHoistSet(x, z, ry) {
       if (m) { m.position.x = x; m.position.z = z; m.rotation.y = ry; }
     }
 function hallHoistHands(m, pump = 0) {
-      const t0 = performance.now();
-      return wshHands(() => ({ l: wshWorld(m, -0.08, 1.75, -1.03), r: wshWorld(m, 0.08, 1.5 + pump * 0.12 * Math.sin((performance.now() - t0) / 1000 * 7), -1.03) }));
+      const ran = keloClock();
+      return wshHands(() => ({ l: wshWorld(m, -0.08, 1.75, -1.03), r: wshWorld(m, 0.08, 1.5 + pump * 0.12 * Math.sin(ran() / 1000 * 7), -1.03) }));
     }
 async function hallHoistGo(ctx, to) {
       const d = WORKSHOP_MACHINES.hoist, m = hallMachineModel('hoist');

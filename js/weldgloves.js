@@ -387,8 +387,8 @@ function weldGlovePose(pose, dt, gy) {
     }
 // k from 0 to 1 over ms, once a frame
 async function weldGloveTween(ms, fn) {
-      const t0 = performance.now();
-      for (;;) { const k = Math.min(1, (performance.now() - t0) / ms); fn(k); if (k >= 1) return; await keloNextFrame(); }
+      const ran = keloClock();
+      for (;;) { const k = Math.min(1, ran() / ms); fn(k); if (k >= 1) return; await keloNextFrame(); }
     }
 // Up from v to want, at most as fast as leather falls into place (a slow frame never makes it jump)
 const wgToward = (v, want) => Math.max(v, Math.min(want, v + 2.6 * Math.min(0.05, typeof keloAnim !== 'undefined' && keloAnim.dt > 0 ? keloAnim.dt : 1 / 60)));

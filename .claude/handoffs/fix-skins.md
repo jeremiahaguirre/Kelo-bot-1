@@ -2,7 +2,7 @@ Follow GEMINI.md section 3 Blender rules and 4.5 owners.
 Branch fix/skins, from trial/fortyfourth 9743b9a0 (Skins #1). No game file is changed yet: step 1 (review) is done, steps 2 to 4 are open.
 
 ## Done
-- `scripts/skin-sheets.cjs`: contact sheets of every skin in the built game, one spot, one light. Sheets of today's skins: `.claude/handoffs/fix-skins/before/` (day angle, side, back, face, hands, walk, sit, sitback, up, crouch; night and rain angle and face).
+- `scripts/skin-sheets.cjs`: contact sheets of every skin in the built game, one spot, one light, fixed poses (`scripts/skin-poses.json`; two runs differ by 2 to 5 of 255 on average). Drawn without the bloom pass. Sheets of today's skins: `.claude/handoffs/fix-skins/before/` (day angle, side, back, face, hands, walk, sit, sitback, up, crouch; night and rain angle and face).
 - `tests/skin-fit.js`: how deep each skin's own parts go into his head, torso, arms and legs through his real walk, run, sit, crouch, kneel, reach and arms-up clips (cm; Classic is clear). A helper, not a test yet: `node tests/skin-fit.js [ids]`, 22 s for all.
 - "cm" below is from that tool, the rest was seen on the sheets or read in js/skins.js (marked "code").
 

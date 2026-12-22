@@ -243,6 +243,34 @@ const markerFile = path.join(USER_DATA, 'kelo-memory', 'kelo1_validation_marker.
     fs.rmSync(path.join(USER_DATA, 'content'), { recursive: true, force: true });
   }
 
+  // 4b. What a crash leaves in the temp folder goes at the next start; a folder in use stays whole
+  {
+    const { file } = folderWith(NEW, 'crash');
+    await openApp(file, env(good));
+    const [left] = appFolders();
+    killAll();                                   // the .exe and the app at once: nobody cleans up
+    await gone('the killed app');
+    assert(fs.existsSync(path.join(left, 'Kelo-1 World.exe')), 'the crash left nothing to test with');
+    const used = path.join(TEMP, 'nsinuse1.tmp', 'app');
+    fs.cpSync(left, used, { recursive: true });
+    const count = fs.readdirSync(used, { recursive: true }).length;
+    const user = spawn(path.join(used, 'Kelo-1 World.exe'), ['-e', 'setTimeout(() => {}, 600000)'], { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' }, stdio: 'ignore' });
+    await sleep(3000);
+    const old = new Date(Date.now() - 3 * 3600e3);
+    fs.utimesSync(left, old, old);
+    fs.utimesSync(used, old, old);
+    await openApp(file, env(good));
+    await poll(() => fs.existsSync(left), there => !there, 60000, 'the crashed copy\'s folder to be removed');
+    await sleep(5000);
+    assert(user.exitCode === null && fs.readdirSync(used, { recursive: true }).length === count, 'a folder in use was touched');
+    user.kill();
+    record('crash leftovers removed, a folder in use kept', { left, used, count });
+    await closeApp();
+    await sleep(1000);
+    fs.rmSync(path.dirname(used), { recursive: true, force: true });
+    assert(!unpacked().length, `left in temp: ${unpacked()}`);
+  }
+
   // 5. The published 1.1.4 portable app with this game: says what to do by hand, opens nothing
   {
     const { file } = folderWith(V114, 'v114');

@@ -58,7 +58,7 @@ test('BUG-48: the time he gets for a walk grows with the distance', async () => 
   assert.ok(r[1] >= 600000, String(r[1]));
 });
 
-test('BUG-48: fishing, cooking, a swim, a campfire and ice tests do not happen where he never got to', async () => {
+test('BUG-48: fishing, cooking, a swim, a campfire, ice tests and stargazing do not happen where he never got to', async () => {
   const r = await scene(`
     blockWalks();
     pastimeIsNight = () => true; currentSeason = () => 'Winter'; lakeFrozen = () => true;
@@ -67,10 +67,11 @@ test('BUG-48: fishing, cooking, a swim, a campfire and ice tests do not happen w
     PASTIME_SPOTS.stove = PASTIME_SPOTS.stove || { x: 0, z: 0 };
     pastimeStoveGroup = { userData: { pan: {}, food: { material: { color: { setHex() {} } } } } }; pastimeFire = {};
     const out = [];
-    for (const f of [goSwimming, sitByCampfire, testTheIce, buildSnowmanActivity]) out.push(await f());
+    state.belongings = [{ name: 'A telescope' }]; readyToOperate = () => true; fetchFromStorehouse = async () => {};
+    for (const f of [goSwimming, sitByCampfire, testTheIce, buildSnowmanActivity, stargaze]) out.push(await f());
     return JSON.stringify({ out, wrote: state.diaryEntries.length - diary, same: state.happiness === happy && state.calmLevel === calm, swim: Boolean(state.isSwimming), free: !state.isPracticing });
   `);
-  assert.deepEqual(r, { out: [false, false, false, false], wrote: 0, same: true, swim: false, free: true });
+  assert.deepEqual(r, { out: [false, false, false, false, false], wrote: 0, same: true, swim: false, free: true });
 });
 
 test('BUG-49: the watchdog leaves him his farm job while he waits for the livestock hauler', async () => {

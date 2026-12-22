@@ -310,7 +310,7 @@ async function stargaze(originLabel = 'Looking Up') {
         state.moodEmoji = '🔭';
         state.moodTitle = 'Setting up the telescope in the meadow';
         renderAllUI();
-        await waitForArrival(60000);
+        if (!(await walkThere(spot, 'the meadow'))) { if (typeof setCarriedObject === 'function') setCarriedObject(null); return false; }
         // Set it up on its tripod beside him and look through it
         if (typeof setCarriedObject === 'function') setCarriedObject(null);
         placed = lifeSize(buildItemModel3D(scope, { label: false }));

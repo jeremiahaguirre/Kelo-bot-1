@@ -33,3 +33,6 @@ Indoor taps: nothing in the game turns one on (searched js/: the only tap that r
 ## Not checked
 - Nobody has listened. Bird, gull and cricket calls are made from memory of the real ones, not compared with recordings.
 - Real GL frame times on a graphics card (this container has none). The low-loader and the Kuber's door were moved by their own functions, not in a whole trip. Autumn crickets by table only.
+
+## Gates (2026-12-22, once, on f5093e0: this branch with main merged in)
+npm test 2830 pass, 0 fail; syntax; no duplicate names; site and mobile builds; smoke 148 models, 0 page errors, 0 local 4xx; a save made on main loads, state the same, 0 page errors.

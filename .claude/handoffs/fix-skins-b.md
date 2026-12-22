@@ -12,6 +12,7 @@ Draws and triangles from the preview, sizes from the build. Seen on High only.
 - Pictures: .claude/handoffs/fix-skins-b/sheet-1.jpg (front, side, back, walk, sit, arm up), wear-1.jpg. Jeremiah has not seen them.
 
 ## Next
+0. FIRST merge origin/fix/skins: its skinlib.py is newer (bury() keeps hidden joints, box() cuts big faces up, save() leaves out shapes only measured on, new helpers). Put clothes.py in tools/blender/kelo/, import it instead of the inlined helpers, rebuild all five and check them again (not done).
 1. Spy: carbon_stealth.py, last line before save(): the lace tubes at (0.096, 0.062) do not touch the shoe; lower them or measure the shoe with cling().
 2. LA shop jacket over a skin: harness (pilot), breastplate and gauge (diver), leaves (maple), lapels (spy) poke through (wear-1.jpg, third column). `under` names slots, but plain slots are joined into one mesh and cannot be hidden: put those parts on a node (as Race Car's 'nose') and name the node in `under`.
 3. Four files are over the aim of about 400 KB (the test allows 560).
@@ -21,7 +22,7 @@ Draws and triangles from the preview, sizes from the build. Seen on High only.
 
 ## Open findings
 - Unverified: Low, night, rain, frame times, LA, a real doorway, cab or bed, phone and Windows.
-- Skins #4 was asked whether my skins may share tools/blender/kelo/clothes.py; no answer, so the helpers are inlined in each script.
+- Skins #4 said yes (after the models were pushed) to a shared tools/blender/kelo/clothes.py, imported only by these 14 scripts. The five scripts still have the helpers inlined.
 - For Skins #4: skinlib bury() leaves an object whose faces are ALL buried in the scene; it is exported as "o.017" and keloSkinPutOn throws (js/kelo-model.js:348).
 
 ## Commands (tools in .claude/handoffs/fix-skins-b/; they have my scratchpad path in them: change it first)

@@ -52,13 +52,13 @@ const [, , ROOT, PORT, JOB, WARP = '3', WITHOUT = ''] = process.argv;
     const v = new THREE.Vector3(), q = new THREE.Vector3(), box = new THREE.Box3(), tri = new THREE.Triangle(), H = {}, jumps = [], cache = new WeakMap();
     const tris = o => { if (cache.has(o)) return cache.get(o); o.updateMatrixWorld(true); const inv = o.matrixWorld.clone().invert(), T = []; o.traverse(m => { if (!m.isMesh || !m.visible || !m.geometry.attributes.position) return; const P = m.geometry.attributes.position, ix = m.geometry.index, M = inv.clone().multiply(m.matrixWorld), n = ix ? ix.count : P.count; for (let i = 0; i + 2 < n; i += 3) T.push([0, 1, 2].map(e => new THREE.Vector3().fromBufferAttribute(P, ix ? ix.getX(i + e) : i + e).applyMatrix4(M))); }); const k = Math.ceil(T.length / 1500), t = T.filter((_, i) => i % k === 0); cache.set(o, t); return t; };
     const near = (o, p) => { const L = o.worldToLocal(p.clone()), s = o.getWorldScale(new THREE.Vector3()).x; let b = 1e9; for (const t of tris(o)) { tri.set(...t); tri.closestPointToPoint(L, q); b = Math.min(b, q.distanceToSquared(L)); } return Math.sqrt(b) * s / 1.6 * 100; };
-    let was = null, wasT = now(), objWas = null, objOf = null, lastTitle = '', held = '', still = now(), fr = 0, worst = 0;
+    let dtWas = 0, dtNow = 0, was = null, wasT = now(), objWas = null, objOf = null, lastTitle = '', held = '', still = now(), fr = 0, worst = 0;
     while (!done && now() - t0 < 1500000) {
       await next(); fr++;
-      const t = now(), dt = (t - wasT) / 1000; wasT = t; worst = Math.max(worst, dt / +WARP);
+      const t = now(), dt = (t - wasT) / 1000; wasT = t; dtWas = dtNow; dtNow = dt; worst = Math.max(worst, dt / +WARP);
       if (state.moodTitle !== lastTitle) { lastTitle = state.moodTitle; log.push(sec() + ' s [' + lastTitle + '] at ' + state.botPos.x.toFixed(1) + ',' + state.botPos.z.toFixed(1)); }
       const p = keloGroup.position, sp = Math.max(1.5, keloMotion.speed || 0);
-      if (was) { const d = Math.hypot(p.x - was.x, p.z - was.z), dy = Math.abs(p.y - was.y); if (d > 0.12 + sp * dt * 1.6 || dy > 0.5) jumps.push(sec() + ' s he moved ' + (d / 1.6 * 100).toFixed(0) + ' cm, up/down ' + (dy / 1.6 * 100).toFixed(0) + ' in ' + (dt * 1000).toFixed(0) + ' ms, speed ' + sp.toFixed(1) + (indoorTrip.active ? ' indoors' : '') + ' [' + lastTitle + ']'); if (d > 0.01) still = t; }
+      if (was) { const d = Math.hypot(p.x - was.x, p.z - was.z), dy = Math.abs(p.y - was.y); if (d > 0.12 + sp * dt * 1.6 || dy > 0.5) jumps.push(sec() + ' s he moved ' + (d / 1.6 * 100).toFixed(0) + ' cm, up/down ' + (dy / 1.6 * 100).toFixed(0) + ' in ' + (dt * 1000).toFixed(0) + ' ms (frame before ' + (dtWas * 1000).toFixed(0) + '), speed ' + sp.toFixed(1) + (indoorTrip.active ? ' indoors' : '') + ' [' + lastTitle + ']'); if (d > 0.01) still = t; }
       was = p.clone();
       if (t - still > 90000) { still = t + 1e6; log.push(sec() + ' s STANDS STILL 90 s: ' + lastTitle + ' | target ' + JSON.stringify(state.targetPos) + ' walking ' + state.isWalking + ' trip ' + indoorTrip.active + ' hand ' + Boolean(keloHand.up) + '/' + Boolean(keloHand.down)); }
       const o = carriedObject || (pushHeld && pushHeld.obj) || null, name = carriedObject ? carriedObject.userData.itemName || 'something' : pushHeld ? 'PUSH ' + pushHeld.key : '';

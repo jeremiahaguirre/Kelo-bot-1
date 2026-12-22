@@ -2634,7 +2634,7 @@ function imConcreteToolModel(lower) {
       if (/bull float|darby/.test(lower)) {
         // (the blade lies flat on the concrete while he pushes and pulls it by the pole, on its tilting bracket)
         const plate = K.box(0.9, 0.02, 0.2, 0x9ca3af, 0, 0.02, 0, IM.alu);
-        plate.rotation.x = 0.8;
+        plate.rotation.x = 0.6;
         const bracket = K.rod([0, 0.02, 0], [0, 0.05, 0.12], 0.022, 0x6b7280, IM.alu);
         const pole = K.rod([0, 0.05, 0.1], [0, 0.05, 1.45], 0.016, 0x9ca3af, IM.alu);
         return K.done(plate, bracket, pole);

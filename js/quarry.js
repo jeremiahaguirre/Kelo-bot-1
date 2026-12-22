@@ -580,6 +580,7 @@ async function quarryFallbackDrive(v, spot) {
     }
 async function quarryShift() {
       const Q = quarryState(), S = SITE.quarry;
+      // (a load on the crusher's feed: he starts the plant or shuts it down, whatever else the shift had)
       if (Q.crush && typeof Q.crush === 'object') return quarryCrushResume(Q);
       const work = Q.shiftWork || (Q.shiftWork = {});
       const face = { x: QUARRY_MOUTH.x - quarryReach(Q) * 0.7, z: QUARRY_MOUTH.z - quarryReach(Q) * 0.7 };

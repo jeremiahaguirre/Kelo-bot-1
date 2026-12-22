@@ -28,6 +28,9 @@ const HIDDEN_FINDS = (() => {
     ['Buried time capsule', '📦'], ['Silver coin from 1898', '🥈'], ['Trilobite fossil', '🪲'], ['Garnet vein sample', '🔴'],
     ['Petrified wood', '🪵'], ['Obsidian arrowhead', '🗿']
   ];
+  // These five came out under the town, the Workshop's or the Museum's grounds, where digging is refused: the same
+  // finds (id and depth), on open ground
+  const moved = { 1: [12, -23], 2: [-36, -19], 3: [-24, -37], 5: [8, -37], 8: [-40, -36] };
   return kinds.map(([name, emoji], i) => ({
     id: `find-${i}`,
     name,
@@ -35,7 +38,7 @@ const HIDDEN_FINDS = (() => {
     x: Math.round((-40 + rng() * 80) * 10) / 10,
     z: Math.round((i < 4 ? -8 - rng() * 8 : -16 - rng() * 22) * 10) / 10, // a few in the foothills, most in the mountain
     depth: Math.round((0.6 + rng() * (i % 3 === 0 ? 4.5 : 2.5)) * 10) / 10
-  }));
+  })).map((f, i) => (moved[i] ? { ...f, x: moved[i][0], z: moved[i][1] } : f));
 })();
 
 const dirtPileMeshes = {};
@@ -215,6 +218,43 @@ function digToolModelName(site) {
       return ownedItemNames().find(n => /pick ?axe/i.test(n)) ? 'pickaxe' : 'shovel';
     }
 
+// He goes to an old hole and shovels its pile back in, a layer at a time, until the ground is as it was; then the
+// site is off his list. False when he could not get there (the hole stays, and stays on the list).
+const DIG_FILL_STEPS = 5;
+async function fillDigSite(site) {
+      const p = pileOffset(site);
+      state.currentLocKey = 'custom';
+      state.customPlaceName = 'an old dig site';
+      state.microPose = 'normal';
+      state.moodEmoji = '⛏️';
+      state.moodTitle = 'Going to fill in his oldest hole';
+      state.speechBubble = 'I have enough holes open. The oldest one gets filled in before I start another.';
+      renderAllUI();
+      if (!(await walkThere({ x: site.x - 0.9, z: site.z }, 'my old dig site'))) return false;
+      if (typeof setCarriedObject === 'function') setCarriedObject(buildItemModel3D('shovel', { label: false }));
+      state.botRotY = Math.atan2(p.x - state.botPos.x, p.z - state.botPos.z);
+      state.moodTitle = 'Filling in an old hole';
+      state.microPose = 'digging';
+      renderAllUI();
+      const depth = site.depth, dirt = site.dirt;
+      for (let left = DIG_FILL_STEPS - 1; left >= 0; left--) {
+        await new Promise(r => setTimeout(r, jobMinutesMs(1)));
+        const reach = 1.6 + site.depth * 0.45;
+        site.depth = Math.round(depth * left / DIG_FILL_STEPS * 100) / 100;
+        site.dirt = Math.round(dirt * left / DIG_FILL_STEPS * 100) / 100;
+        refreshTerrainAround(site.x, site.z, reach);
+        updateDirtPile3D(site);
+        state.botAltitudeY = getIslandGroundHeight(state.botPos.x, state.botPos.z);
+        savePersistentBrainState();
+      }
+      delete dirtPileMeshes[site.id];   // (its last clods went with the last of the dirt, updateDirtPile3D)
+      state.digSites = state.digSites.filter(s => s !== site);
+      if (typeof setCarriedObject === 'function') setCarriedObject(null);
+      state.microPose = 'normal';
+      savePersistentBrainState();
+      return true;
+    }
+
 // Kelo-1 goes to a spot and digs. Returns what happened.
 let digWorkActive = false;
 async function digAt(x, z, originLabel = 'Digging') {
@@ -271,10 +311,11 @@ async function digAt(x, z, originLabel = 'Digging') {
         if (typeof fetchFromStorehouse === 'function') {
           await fetchFromStorehouse(site && site.depth >= ROCK_DEPTH && hasEquipment('rock') ? TOOL_NEEDS.rock.re : TOOL_NEEDS.dig.re);
         }
+        // Room for one more? The oldest hole is filled back in first, with its own dirt
+        while (!site && state.digSites.length >= MAX_DIG_SITES) if (!(await fillDigSite(state.digSites[state.digSites.length - 1]))) return 'blocked';
         if (!site) {
           site = { id: 'dig-' + Date.now(), x, z, depth: 0, dirt: 0, finds: [], startedAt: Date.now(), pile: pileSideFor(x, z) || undefined };
           state.digSites.unshift(site);
-          if (state.digSites.length > MAX_DIG_SITES) state.digSites.length = MAX_DIG_SITES;
         }
         const placeLabel = site.z < -14 ? `the mountain dig (${site.x}, ${site.z})` : `the dig site (${site.x}, ${site.z})`;
         state.currentLocKey = 'custom';
@@ -285,8 +326,7 @@ async function digAt(x, z, originLabel = 'Digging') {
         state.moodTitle = 'Heading out to dig';
         state.speechBubble = `Grabbing my ${digToolModelName(site)} and heading to ${placeLabel}.`;
         renderAllUI();
-        await waitForArrival(60000);
-        if (Math.hypot(state.botPos.x - (site.x - 0.9), state.botPos.z - site.z) > 1.5) {
+        if (!(await walkThere({ x: site.x - 0.9, z: site.z }, 'the dig site')) || Math.hypot(state.botPos.x - (site.x - 0.9), state.botPos.z - site.z) > 1.5) {
           state.moodTitle = 'Could not reach the dig site';
           return 'blocked';
         }
@@ -389,6 +429,22 @@ async function digAt(x, z, originLabel = 'Digging') {
     }
 
 // Where he feels like digging: an existing site, near a hunch, or somewhere new on the mountain
+// May he dig here (the same rules as digAt)?
+function canDigAt(x, z) {
+      if (z > 7 || (typeof inTown === 'function' && inTown(x, z))) return false;
+      if (typeof pointBlocked === 'function' && pointBlocked(x, z, { x: 999, z: 999 })) return false;
+      return Boolean(siteNear(x, z)) || (!earthworkBlocked(x, z) && Boolean(pileSideFor(x, z)));
+    }
+// The nearest place to dig that still uncovers something buried at f (a hole within 3.2 of it does), or null
+function digSpotFor(f) {
+      let best = null;
+      for (let dx = -3; dx <= 3; dx += 0.5) for (let dz = -3; dz <= 3; dz += 0.5) {
+        const d = Math.hypot(dx, dz), x = Math.round((f.x + dx) * 10) / 10, z = Math.round((f.z + dz) * 10) / 10;
+        if (d <= 3 && (!best || d < best.d) && canDigAt(x, z)) best = { x, z, d };
+      }
+      return best;
+    }
+
 function chooseDigSpot() {
       const unfinished = state.digSites.filter(s => s.depth < MAX_DEPTH);
       if (unfinished.length && Math.random() < 0.6) return pick(unfinished);
@@ -482,17 +538,19 @@ function checkForGlints() {
       }
       if (now - lastGlintCheck < 1000 || now < glintCooldownUntil) return;
       lastGlintCheck = now;
-      const near = HIDDEN_FINDS.find(f => !state.foundItems.some(g => g.id === f.id)
-        && Math.hypot(f.x - state.botPos.x, f.z - state.botPos.z) < 7);
+      const away = f => Math.hypot(f.x - state.botPos.x, f.z - state.botPos.z);
+      const near = HIDDEN_FINDS.filter(f => !state.foundItems.some(g => g.id === f.id) && away(f) < 7).sort((a, b) => away(a) - away(b))[0];
       if (!near || Math.random() > 0.35) return;
       glintCooldownUntil = now + 45000;
       showGlint(near);
       if (!state.knowsDigging) {
         discoverDigging('While I was exploring, something glinted between the rocks and then disappeared.');
       } else if (!state.isBusy && !state.isBuilding && !state.isPracticing && Math.random() < 0.5) {
+        const at = digSpotFor(near);   // (the ground right over it may be a road: beside it then)
+        if (!at) return;
         state.speechBubble = 'Did something just glint over there? I want to dig and see.';
         renderAllUI();
-        doWhenFree(() => digAt(near.x, near.z, 'Saw Something Glint'), { key: `dig:${near.x},${near.z}` });
+        doWhenFree(() => digAt(at.x, at.z, 'Saw Something Glint'), { key: `dig:${at.x},${at.z}` });
       }
     }
 

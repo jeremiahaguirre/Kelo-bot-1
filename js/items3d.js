@@ -766,6 +766,8 @@ function buildItemModel3D(name, { kind = 'gift', thumb = null, label = true } = 
         if (!kit && typeof polishItemSurfaces === 'function') polishItemSurfaces(model, name);
         // Its real surfaces at real size: leather, wool, brushed steel... (js/surfaces.js)
         if (!kit && typeof surfaceItem === 'function') surfaceItem(model, name);
+        // A bent, snapped, torn or squashed one looks it (js/breakage.js)
+        if (!kit && typeof brokenLook === 'function') brokenLook(model, name);
         // Standing on y = 0, so it sits on a shelf, the pick-up table or the ground (js/itemmodels.js)
         if (typeof imGround === 'function' && !model.userData.fullSize) imGround(model);
       }

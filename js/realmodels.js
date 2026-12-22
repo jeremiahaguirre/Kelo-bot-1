@@ -324,6 +324,7 @@ function putRealModelIn(wrapper, scene) {
       }
       wrapper.userData.drawnModel = null;
       wrapper.add(copyRealModel(scene));
+      if (wrapper.userData.brokenAs && typeof brokenLook === 'function') brokenLook(wrapper, wrapper.userData.brokenAs); // (js/breakage.js)
       wrapper.userData.realModelPending = null;
     }
 

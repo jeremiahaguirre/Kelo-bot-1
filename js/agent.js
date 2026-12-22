@@ -441,6 +441,7 @@ const state = {
   "trolleyAt": {},           // js/loadingbays.js: a trolley left away from its bay, by bay id
   "machineParkV": null,      // js/machinepark.js: old heavy machines were moved to their new bays (once)
   "la": { "v": 1, "trips": 0, "bag": [], "bought": [], "roles": [], "lastTripAt": 0, "fares": 0, "resume": null },
+  "fuelDepot": null,         // js/fueldepot.js tank and trailer litres (null: both tanks full, made on first use)
   "discovered": null
 };
 
@@ -1978,6 +1979,25 @@ async function walkToJobSpot(spot, ms) {
       const goal = { x: spot.x, z: spot.z };
       state.targetPos = { ...goal };
       return (await waitForArrival(ms)) !== false && atJobSpot(goal);
+    }
+
+// Walk to where he will eat, drink, sleep, fish...: time enough for the distance, a blocked walk tried once
+// more (unless still() says he is off to somewhere else by now). True once he is there; false leaves him where his walk stopped, and what he went for does not happen.
+async function walkThere(spot, what, still = () => true) {
+      const goal = { x: spot.x, z: spot.z };
+      for (let i = 0; i < 2; i++) {
+        const far = Math.hypot(goal.x - state.botPos.x, goal.z - state.botPos.z);
+        state.targetPos = { ...goal };
+        if ((await waitForArrival(Math.max(60000, 30000 + far * 1000))) !== false) return true;
+        if (!still()) return false;
+      }
+      state.targetPos = { x: state.botPos.x, z: state.botPos.z };
+      state.microPose = 'normal';
+      state.moodEmoji = '🚧';
+      state.moodTitle = `Could not get to ${what}`;
+      state.speechBubble = `I can't get to ${what} from here, so I'll leave it for now.`;
+      renderAllUI();
+      return false;
     }
 
 // Active hand work keeps the busy watchdog from releasing a stationary worker.
@@ -3555,14 +3575,44 @@ function dropLookBeacon(x, z) {
         _lookBeaconMesh.visible = true;
         setTimeout(() => { if (_lookBeaconMesh) _lookBeaconMesh.visible = false; }, 14000);
       }
-      state.currentLocKey = 'custom';
-      state.customPlaceName = 'where you pointed';
-      state.targetPos = { x: gx, z: gz };
-      state.moodEmoji = '👀';
-      state.moodTitle = 'Checking out where you pointed';
-      state.speechBubble = 'On my way to check that spot out!';
-      if (typeof renderAllUI === 'function') renderAllUI();
+      lookSpot = { x: gx, z: gz };
+      if (lookVisiting) { state.targetPos = { ...lookSpot }; return true; }   // (already on his way to look: the newest place)
+      const away = typeof laTrip !== 'undefined' && (laTrip.busy || laTrip.inLA);
+      if (keloIsFree() && !away) { visitLookSpot().catch(e => console.warn('Look there', e)); return true; }
+      // In the middle of something (a job, a drive, asleep): that goes on, and he looks once he is free
+      doWhenFree(visitLookSpot, { key: 'look-beacon', delayMs: 1000 });
+      if (typeof showToast === 'function') showToast(state.isSleeping ? '👀 Kelo-1 is asleep. He will go and look when he is up.' : '👀 Kelo-1 will go and look there when he is done with what he is doing.');
       return true;
+    }
+let lookSpot = null, lookVisiting = false;
+async function visitLookSpot() {
+      if (!lookSpot || lookVisiting || !keloIsFree()) return false;
+      lookVisiting = true;
+      state.isPracticing = true;
+      try {
+        let spot = null, ok = false;
+        while (spot !== lookSpot) {   // (pointed somewhere else on the way: there instead)
+          spot = lookSpot;
+          state.currentLocKey = 'custom';
+          state.customPlaceName = 'where you pointed';
+          state.microPose = 'normal';
+          state.moodEmoji = '👀';
+          state.moodTitle = 'Checking out where you pointed';
+          state.speechBubble = 'On my way to check that spot out!';
+          renderAllUI();
+          ok = await walkThere(spot, 'where you pointed', () => spot === lookSpot);
+        }
+        if (!ok) return false;
+        // (a spot inside a building is reached at its edge)
+        state.speechBubble = Math.hypot(state.botPos.x - spot.x, state.botPos.z - spot.z) < 1.5 ? 'Here I am. This is the spot you pointed at.' : 'This is as close as I can get to where you pointed.';
+        renderAllUI();
+        await new Promise(r => setTimeout(r, 4000));
+        return true;
+      } finally {
+        lookVisiting = false;
+        lookSpot = null;
+        state.isPracticing = false;
+      }
     }
 
 // Unified activity lock helper: guarantees lock release and logs unexpected failures

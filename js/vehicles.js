@@ -1302,8 +1302,11 @@ const VEHICLE_FUEL = Object.freeze({
   pickup:         { tankL: 80, lPer100km: 13 },                   // full-size petrol pickup
   kart:           { tankL: 8, lPerH: 3, kmh: 40, lPer100km: 7.5 },
   snowmobile:     { tankL: 40, lPer100km: 15 },
-  airplane:       { tankL: 200, lPerH: 32, kmh: 200, lPer100km: 16 },   // four-seat piston single
-  helicopter:     { tankL: 180, lPerH: 60, kmh: 180, lPer100km: 33 },   // light piston helicopter
+  // his home-built ultralight (js/bom.js: Rotax 582 two-stroke); est., ~60 L tank, 15-20 L/h at ~100 km/h
+  airplane:       { tankL: 60, lPerH: 18, kmh: 100, lPer100km: 18 },
+  // the Robinson R22 Beta II (js/gearmodels.js): 72 L main + 40 L auxiliary usable (POH, ~112 L), ~30 L/h
+  // (8 US gal/h, est.) at ~165 km/h cruise; 100LL avgas
+  helicopter:     { tankL: 112, lPerH: 30, kmh: 165, lPer100km: 18 },
   excavator:      { tankL: 400, lPerH: 15, kmh: 5, lPer100km: 300 },    // 20 t crawler excavator
   crusher:        { tankL: 400, lPerH: 25, kmh: 1, lPer100km: 2500 },   // tracked jaw crusher (LT106 class)
   screenplant:    { tankL: 300, lPerH: 12, kmh: 1, lPer100km: 1200 },   // tracked screen
@@ -1317,6 +1320,16 @@ const VEHICLE_FUEL = Object.freeze({
   farmbigtractor: { tankL: 600, lPerH: 30, kmh: 40, lPer100km: 75 },
   combine:        { tankL: 750, lPerH: 40, kmh: 25, lPer100km: 160 }
 });
+// Its VEHICLE_FUEL row (null when it is not in the table), and the litres in its tank now (v.fuel stays a percent
+// of the tank, as saved games have it)
+function vehicleFuelSpec(v) {
+      const rule = v && typeof knowHowRule === 'function' ? knowHowRule(v.name) : null;
+      return (rule && VEHICLE_FUEL[rule.key]) || null;
+    }
+function vehicleFuelLitres(v) {
+      const f = vehicleFuelSpec(v);
+      return f && typeof fuelLeft === 'function' ? Math.round(fuelLeft(v) / 100 * f.tankL * 10) / 10 : null;
+    }
 // Percent of its tank a unit driven takes, from VEHICLE_FUEL; null when it is not in the table
 function vehicleFuelRate(v) {
       const rule = v && typeof knowHowRule === 'function' ? knowHowRule(v.name) : null, f = rule && VEHICLE_FUEL[rule.key];
@@ -1480,7 +1493,10 @@ async function driveVehicleRun(v, target, label, opts = {}) {
         return true;
       };
       // (its turning circle as it is now: wider with the trailer's telescope out, js/lowloader.js LL_ARTIC.sized)
-      const artA = type.articulated && typeof type.articulated.sized === 'function' ? type.articulated.sized(v) : type.articulated;
+      // (a truck with a trailer on its hitch, opts.towArtic { turnR, planWidth }, is driven the same way: forward
+      // only, js/fueldepot.js. A backing manoeuvre would push the trailer.)
+      const towArtic = (opts && opts.towArtic) || null;
+      const artA = towArtic ? towArtic : type.articulated && typeof type.articulated.sized === 'function' ? type.articulated.sized(v) : type.articulated;
       // A leg longer than articRoute plans whose route sets off behind the rig: first a forward route at its
       // turning circle onto the route (js/lowloader.js articLeadIn); the route planner on from there
       if (type.articulated && typeof articLeadIn === 'function' && typeof findPath === 'function') {
@@ -1525,7 +1541,7 @@ async function driveVehicleRun(v, target, label, opts = {}) {
         }
       }
       let runIn = false;
-      if (type.articulated && opts && Number.isFinite(opts.rotY) && typeof articRoute === 'function') {
+      if (artA && opts && Number.isFinite(opts.rotY) && typeof articRoute === 'function') {
         const g = opts.via || target, h = opts.rotY + Math.PI / 2;
         const pts = near || articRoute(v, artA, { x: state.botPos.x, z: state.botPos.z, h: state.botRotY }, { x: g.x, z: g.z, h });
         // (a straight run-in from the via to the stop, dead ahead on the pose's heading: driven on along the same
@@ -1540,7 +1556,7 @@ async function driveVehicleRun(v, target, label, opts = {}) {
         if (!(await articFollowPts(pts))) runIn = false;
         if (runIn) state.targetPos = { ...state.botPos };
       }
-      const posed = !runIn && opts && Number.isFinite(opts.rotY) && type.mode === 'land' && typeof manSetPoseGoal === 'function';
+      const posed = !runIn && opts && Number.isFinite(opts.rotY) && !towArtic && type.mode === 'land' && typeof manSetPoseGoal === 'function';
       if (posed && opts.via) { state.targetPos = { x: opts.via.x, z: opts.via.z }; await waitForDriveArrival(); }
       if (posed) manSetPoseGoal({ x: target.x, z: target.z, rotY: opts.rotY });
       try {
@@ -1597,6 +1613,8 @@ async function driveVehicleRun(v, target, label, opts = {}) {
           return reached;
         }
       }
+      // (stayIn: got there, and the caller drives it on from the seat and gets him off itself, js/forklift.js)
+      if (reached && opts && opts.stayIn) return true;
       state.riding = null;
       state.ridingSpeed = 1;
       state.ridingMode = null;

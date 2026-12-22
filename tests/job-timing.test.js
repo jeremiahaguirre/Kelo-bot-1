@@ -172,11 +172,19 @@ test('each registered workshop plan dispatches a timed main operation, including
         if(key===Symbol.toPrimitive)return ()=>1;
         return model;
       },
-      apply(){return model}
+      apply(){return model},
+      construct(){return model}
     });
-    liftTo=northJibClampCasting=async()=>true;garageCanCarry=()=>false;woodBowlToCarry=()=>model;woodLatheGouge=()=>null;woodMountBlank=woodTurnedRound=async()=>{};
+    THREE=new Proxy({},{get:()=>model});   // (some garage steps measure a part's box)
+    // (timers fire at once on a clock that moves with them: a plan that waits a while for a model goes on)
+    let clock=0;performance.now=()=>clock;setTimeout=(f,ms)=>{clock+=Number(ms)||16;Promise.resolve().then(f);return 1;};
+    keloGroup=model; workshopModel=()=>model; showToast=()=>{}; glassToolsGlb=()=>null; glassParkTools=()=>{}; glassParkPose=()=>model;
+    elStockPiece=()=>model; elWalkTo=async()=>{}; wshHands=()=>()=>{}; wshHolding=()=>false;   // (the laser: its sheet and his hands)
+    glassRig=()=>({hands(){},update(){},on:()=>true,drop(){},hold:()=>({}),find:()=>null,items:[],body:{u:model},v:model}); glassPieceMesh=()=>model; glassPieceShow=glassPieceOn=()=>{};
+    liftTo=northJibClampCasting=async()=>true;
+    woodMountBlank=woodTurnedRound=async()=>{}; woodLatheGouge=()=>null;   // (his hands on the lathe, no model here)
     mmSetTower=mmSphere=wsPartOn=useWorkshopSupply=()=>model;
-    const ctx={model,walk:async()=>true,reach(){},say(){},work(){},idle(){},face(){},world:()=>model,wait:async()=>{},animate:async()=>{}};
+    const ctx={model,walk:async()=>{},reach(){},say(){},work(){},idle(){},face(){},world:()=>model,wait:async()=>{},animate:async()=>{}};
     const failures=[], reached=Symbol('timed');
     for(const [key,def] of Object.entries(WORKSHOP_MACHINES)){
       if(!def.plan)continue;

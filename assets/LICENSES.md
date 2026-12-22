@@ -49,6 +49,8 @@ the game gives them its own drawn finishes when they load (js/buildingmodels.js)
 |---|---|---|
 | `models/buildings/post-office.glb` | Post Office | CC0 1.0 (original work) |
 | `models/buildings/po-crate-pad.glb` | Post Office crate staging pad | CC0 1.0 (original work) |
+| `models/buildings/fuel-depot.glb` | North Yard fuel depot (bund, two 30,000 L tanks, dispensers; tools/blender/buildings/fuel_depot.py) | CC0 1.0 (original work) |
+| `models/buildings/fuel-bowser.glb` | 1,000 L towed fuel bowser (tools/blender/buildings/fuel_bowser.py) | CC0 1.0 (original work) |
 | `models/buildings/shipping-crate.glb` | Shipping crate on a pallet | CC0 1.0 (original work) |
 | `models/buildings/casting-skid.glb` | Hardwood skid for the GM-2-5AX casting | CC0 1.0 (original work) |
 | `models/buildings/skid-bay.glb` | Skid bay slab by the crate pad | CC0 1.0 (original work) |
@@ -109,8 +111,12 @@ Original work made for Kelo-1 in Blender 4.0 from the scripts in `tools/blender/
 |---|---|
 | `workshop/wood-lathe.glb` | the woodshop's bowl lathe (size of a Powermatic 3520C, no brand marks): spindle, chuck, tool rest, tailstock, and the cherry bowl with its turning stages as morph targets |
 | `workshop/bowl-gouge.glb` | the 5/8 in bowl gouge he turns with, with a grip for each hand |
+| `workshop/glass-tools.glb` | the glass studio's hand tools at real size: a 4 ft blowpipe and punty, jacks, a cherry paddle and a wet cherry block, each with a grip and a tip mark (tools/blender/workshop/glass_tools.py) |
+| `workshop/haas-part.glb` | the Haas job at real size: a 150 x 75 x 75 mm billet with its cut stages (faced, pocket, two holes, chamfered edges), a deburring tool and 150 mm calipers (tools/blender/workshop/haas_part.py) |
 | `workshop/wood-board.glb` | the maple board he mills in the woodshop (rough 4/4 x 6 in x 36 in to a 3/4 x 3-1/2 x 24 in part: jointed, planed, ripped and crosscut stages as morph targets) and a 3/4 in plywood push stick |
 | `workshop/jointer.glb`, `workshop/planer.glb`, `workshop/table-saw.glb`, `workshop/mitre-saw.glb` | the woodshop's milling machines at real size (6 in jointer, 13 in planer on a stand, 10 in cabinet saw with rip fence, 12 in sliding mitre saw on a stand; no brand marks), tools/blender/workshop/wood_milling.py |
+| `workshop/soldering-iron.glb`, `workshop/flush-cutter.glb`, `workshop/precision-driver.glb`, `workshop/print-scraper.glb` | the electronics bench's and the printer bench's hand tools at real size (a pencil soldering iron, side cutters, a precision screwdriver, a print scraper; no brand marks), each with its grip and working end marked, tools/blender/workshop/bench_tools.py |
+| `workshop/laptop.glb`, `workshop/isp-programmer.glb`, `workshop/isp-clip.glb` | the electronics bench's design station and programmer at real size (an 11.6-inch class laptop with its lid on a hinge node, an in-system programmer box and its 2 x 5 plug; no brand marks), with the hand and screen marks, tools/blender/workshop/design_station.py |
 
 ## Workshop north building (`assets/models/workshop/`)
 

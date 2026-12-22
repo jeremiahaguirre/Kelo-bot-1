@@ -348,7 +348,7 @@ async function practiceHobby(hobby, originLabel = 'Practising a Hobby') {
         state.moodTitle = `Heading off to practise ${hobby.name}`.slice(0, 80);
         state.speechBubble = `Time for some ${hobby.name.toLowerCase()} at ${spot.label}.`;
         renderAllUI();
-        await waitForArrival(45000);
+        if (!(await walkThere(spot, 'a good spot for it'))) return false;
 
         state.microPose = 'procedural_custom';
         state.proceduralMotion = {

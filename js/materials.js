@@ -382,6 +382,7 @@ function forceToolOnRock(toolName) {
       const result = applyForce(toolName, randRange(500, 1900));
       if (result.broken && result.newName !== toolName) {
         replaceOwnedItem(toolName, result.newName, result.outcome === 'bends' ? '🔩' : '🪵');
+        if (typeof brokenLook === 'function' && typeof carriedObject !== 'undefined' && carriedObject) brokenLook(carriedObject, result.newName); // (it shows in his hands: js/breakage.js)
         result.text = `I leaned my whole weight on the ${plainItemName(toolName)} against the bedrock. ${result.text}`;
         if (result.outcome === 'bends') {
           result.text += ' Metal bends instead of breaking, so I can straighten it at the welding bench.';
@@ -466,7 +467,7 @@ async function straightenAtBench(name) {
         state.moodTitle = `Straightening the bent ${straight}`.slice(0, 80);
         state.speechBubble = `The ${straight} is bent. Heat and a hammer should fix it.`;
         renderAllUI();
-        await waitForArrival(60000);
+        if (!(await walkThere(bench, 'the welding bench'))) return false;
         if (typeof setCarriedObject === 'function') setCarriedObject(buildItemModel3D(bent, { label: false }));
         await new Promise(r => setTimeout(r, 4000));
         // A bent tool went to the junk pile; straight again, it's a tool once more

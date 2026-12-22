@@ -24,7 +24,7 @@ describe('firewood from a felled tree', () => {
     assert.equal(ctxT.ms(-5), 0);
     const chop = SRC.match(/async function chopTree[\s\S]*?\n    \}\n/)[0];
     assert.match(chop, /chopWorkFor\(chopWorkMs\(CHOP_FELL_REAL_MIN\), 'digging'/, 'he swings the axe for the whole felling time');
-    assert.match(SRC, /await chopWorkFor\(chopWorkMs\(CHOP_SPLIT_REAL_MIN_PER_LOAD\), 'digging'\)/, 'and waits out each load\'s splitting time');
+    assert.match(SRC, /await chopWorkFor\(chopWorkMs\(CHOP_SPLIT_REAL_MIN_PER_LOAD\), 'digging'[,)]/, 'and waits out each load\'s splitting time');
     assert.ok(!/setTimeout\(r, 700\)\);\n        \}\n        state\.microPose = 'normal';/.test(chop), 'no fixed 3.5 s chop any more');
   });
 

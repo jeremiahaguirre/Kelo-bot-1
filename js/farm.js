@@ -340,9 +340,10 @@ if (typeof rwLineGot === 'function') {
 function farmListRequest(listKey) { return (state.requestsToUser || []).find(r => r.category === 'joblist' && r.farm && r.farmList === listKey && !r.declined) || null; }
 function farmSendList(listKey, title, icon, question, lines) {
       let req = farmListRequest(listKey);
-      if (req) return req;
+      // (one that came in full is over: what is short now goes on a new list)
+      if (req && !req.lines.every(l => farmLineGot(l) >= l.qty)) return req;
       const need = lines.map(l => ({ ...l, sent: 0, got: 0 })).filter(l => farmLineGot(l) < l.qty);
-      if (!need.length) return null;
+      if (!need.length) return req || null;
       req = { id: 'req-farm-' + listKey + '-' + Date.now().toString(36), category: 'joblist', farm: true, farmList: listKey, icon, urgency: 'Parts list',
         title: String(title).slice(0, 80), question, jobTask: (agendaGet('farm:main') || {}).id || null, lines: need, listRev: Date.now(), fulfilled: false, declined: false, userAnswer: '' };
       state.requestsToUser.unshift(req);
@@ -700,23 +701,17 @@ if (typeof goToSleep === 'function') {
   goToSleep = async function (originLabel = 'Sleepy', where = 'bed') {
       const F = state.farm;
       if (!(where === 'bed' && F && F.home === 'farm' && F.buildings.farmhouse && F.buildings.farmhouse.stage === 'done' && farmSite())) return farmOrigSleep(originLabel, where);
-      if (state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
-      state.isSleeping = true; state.isPracticing = true;
-      try {
-        const r = farmBuildingRect('farmhouse');
-        farmSay('Heading home to the farmhouse', '🏡', 'Home to the farmhouse.');
-        if (!(await farmGo({ x: r.x, z: r.z + r.hd + 2.6 }, 300000))) return false;
-        state.currentLocKey = 'custom'; state.customPlaceName = 'his farmhouse';
-        state.moodEmoji = '😴'; state.moodTitle = 'Asleep in the farmhouse'; state.speechBubble = 'Zzz...';
-        renderAllUI();
-        while (state.isSleeping) {
-          await new Promise(res => setTimeout(res, 3000));
-          state.health = Math.min(100, state.health + 4);
-          if (state.health >= 98) break;   // (a robot's short sleep: up as soon as he is charged, day or night)
+      // The same sleep as in town (js/needs.js: its length, a reload carrying it on, the memories sorted, the
+      // morning diary), in the farmhouse
+      return farmOrigSleep(originLabel, where, {
+        place: 'his farmhouse', asleep: 'Asleep in the farmhouse', woke: 'Woke up rested in the farmhouse',
+        says: () => (worldNow().isNight ? 'Rested. The fields can wait till light; plenty to do meanwhile.' : 'Good morning, fields.'),
+        go: () => {
+          const r = farmBuildingRect('farmhouse');
+          farmSay('Heading home to the farmhouse', '🏡', 'Home to the farmhouse.');
+          return farmGo({ x: r.x, z: r.z + r.hd + 2.6 }, 300000);
         }
-        state.speechBubble = worldNow().isNight ? 'Rested. The fields can wait till light; plenty to do meanwhile.' : 'Good morning, fields.';
-        return true;
-      } finally { state.isSleeping = false; state.isPracticing = false; }
+      });
     };
 }
 
@@ -760,7 +755,7 @@ function farmProcessMs(machine, tonnes) {
       return jobMinutesMs(60 * tonnes / (machine === 'dryer' ? 13 : 0.04));
     }
 function farmRouteWait(label) {
-      return { type: 'time', label, until: Date.now() + 5 * 60000 / farmFastK() };
+      return { type: 'time', label, retry: true, until: Date.now() + 5 * 60000 / farmFastK() };
     }
 // The raised tool follows the hitch rigidly during a turn. Measure it in its
 // current fold configuration, relative to the same anchor used by farmImplFrame.
@@ -1018,7 +1013,7 @@ function farmFieldOpDone(f, opKey) {
       const O = FARM_OPS[opKey], C = FARM_CROPS[f.crop];
       if (opKey === 'plough') { f.soil = 'ploughed'; f.w = Math.max(0.03, f.w * 0.3); }
       if (opKey === 'disc') { f.soil = 'harrowed'; f.w = Math.max(0.03, f.w * 0.6); }
-      if (opKey === 'fertilize') { const nAdd = Math.max(0, (FARM_CROPS[f.planned] || FARM_CROPS.wheat).n - 45); f.n += nAdd; f.fert = (f.fert || 0) + 1; }
+      if (opKey === 'fertilize') { const nAdd = Math.max(0, (FARM_CROPS[f.planned] || FARM_CROPS.wheat).n - 45); f.n += nAdd; f.fert = (f.fert || 0) + 1; f.fed = true; }
       if (opKey === 'seed') { f.soil = 'seeded'; f.g = 0; f.yp = 1; f.seededDay = Math.floor(farmDayNow()); f.pest = null; f.p = 0; f.w = Math.min(f.w, 0.08); f.harvestedT = 0; }
       if (opKey === 'spray') { if (f.pest) { f.pest = null; f.p = 0; } else { const yr = farmState().seasonYear; f.sprayCount = f.sprayYear === yr ? (f.sprayCount || 0) + 1 : 1; f.sprayYear = yr; } f.w = Math.min(f.w, 0.03); f.sprayed = (f.sprayed || 0) + 1; }
       if (opKey === 'harvest') {
@@ -1026,7 +1021,7 @@ function farmFieldOpDone(f, opKey) {
         if (typeof bumpLifeStat === 'function') bumpLifeStat('harvests');
         farmState().harvests.unshift({ field: f.name, crop: f.crop, t, ha: Math.round(farmFieldHa(f) * 100) / 100, tPerHa: Math.round(t / farmFieldHa(f) * 100) / 100, moisture: Math.round((f.grainM || C.harvestMoisture) * 10) / 10, day: Math.floor(farmDayNow()), year: worldNow().year });
         f.history.push(f.crop); if (f.history.length > 6) f.history.shift();
-        f.lastCrop = f.crop; f.crop = null; f.planned = null; f.soil = 'stubble'; f.g = 0;
+        f.lastCrop = f.crop; f.crop = null; f.planned = null; f.soil = 'stubble'; f.g = 0; f.fed = false;
       }
       f.op = null;
       farmLog(`${O.label} done: ${f.name}`);
@@ -1346,12 +1341,25 @@ function farmStartSeason(why = '') {
       return agendaAdd({ ref, kind: 'farmseason', title: `Grow this year's grain (year ${yr})`, emoji: '🌾', priority: 4,
         why: why || 'Wheat, canola and corn on the three fields, in rotation', steps: FARM_SEASON_STEPS.map(s => s[1]), data: { year: yr, done: {} } });
     }
+// Fertilizer is for the crop, not the calendar: a field that was harvested wants it again for the next crop, even
+// in the same year. (f.fed; saves from before it: this season's, unless a crop has come off the field since)
+function farmFieldFed(f) {
+      if (typeof f.fed === 'boolean') return f.fed;
+      const F = farmState();
+      return f.fertYear === F.seasonYear && !(F.harvests || []).some(h => h.field === f.name && h.year === f.fertYear);
+    }
+// A season begun in the autumn is sown in the spring: from then on it is that year's season
+function farmSeasonThisYear(t) {
+      const yr = worldNow().year, ref = 'farm:season:' + yr, F = farmState();
+      if (!(yr > t.data.year) || F.fields.some(f => f.soil === 'seeded') || agendaGet(ref)) return;
+      t.data.year = yr; t.ref = ref; t.title = `Grow this year's grain (year ${yr})`; F.seasonYear = yr;
+    }
 // Is this op wanted on this field now? (null = no, else true)
 function farmOpWanted(f, opKey) {
       const crop = f.planned || f.crop;
       if (opKey === 'plough') return f.soil === 'sod' || f.soil === 'stubble';
       if (opKey === 'disc') return f.soil === 'ploughed';
-      if (opKey === 'fertilize') return f.soil === 'harrowed' && !(f.fertYear === farmState().seasonYear);
+      if (opKey === 'fertilize') return f.soil === 'harrowed' && !farmFieldFed(f);
       if (opKey === 'seed') return f.soil === 'harrowed' && Boolean(crop);
       // weeds: once or twice a season, when they are worth it (over 30% cover); insects whenever they show
       if (opKey === 'spray') return f.soil === 'seeded' && f.g < 0.8 && (f.p > 0.05 || (f.w > 0.3 && (f.sprayYear === farmState().seasonYear ? f.sprayCount || 0 : 0) < 2));
@@ -1376,6 +1384,7 @@ async function farmRunSeason(t) {
           return true;
         }
         if (['plough', 'disc', 'fertilize', 'seed'].includes(key)) {
+          farmSeasonThisYear(t);
           const due = F.fields.filter(f => farmOpWanted(f, key));
           if (!due.length) { agendaStep(t.id, t.step + 1, ''); return true; }
           const work = farmFieldWorkable(key);
@@ -1387,7 +1396,8 @@ async function farmRunSeason(t) {
           if (key === 'seed') {
             f = due.find(x => farmInWindow(x.planned)) || null;
             if (!f) {
-              if (due.every(x => doy > FARM_CROPS[x.planned].window[1]) || (F.fields.some(x => x.soil === 'seeded') && !due.some(x => doy <= FARM_CROPS[x.planned].window[1]))) {
+              // (nothing in the ground at all: too late this year, so he waits for the next planting window)
+              if (F.fields.some(x => x.soil === 'seeded') && !due.some(x => doy <= FARM_CROPS[x.planned].window[1])) {
                 agendaStep(t.id, t.step + 1, '');
                 return true;
               }
@@ -1457,7 +1467,7 @@ function farmSpringCheck() { const F = state.farm; const doy = farmDayInfo(farmD
 function farmWindowCheck() {
       const F = state.farm, doy = farmDayInfo(farmDayNow()).doy;
       const due = F.fields.filter(f => farmOpWanted(f, 'seed'));
-      return !due.length || due.some(f => farmInWindow(f.planned)) || due.every(f => doy > FARM_CROPS[f.planned].window[1]);
+      return !due.length || due.some(f => farmInWindow(f.planned)) || (F.fields.some(f => f.soil === 'seeded') && due.every(f => doy > FARM_CROPS[f.planned].window[1]));
     }
 function farmInputsCheck() { const F = state.farm; return ['urea', 'map', 'herbicide'].every(k => farmStock(k) > 0) || !F.fields.length; }
 function farmGrowCheck() { farmSimulate(); return state.farm.fields.some(f => farmOpWanted(f, 'harvest') || farmOpWanted(f, 'spray')) || !state.farm.fields.some(f => f.soil === 'seeded'); }

@@ -20,10 +20,14 @@
 
 const SHADER_WARM = {
   NODES_PER_FRAME: 4000,   // scene nodes looked at per frame (the walk restarts when it is done)
-  PER_FRAME: 3,            // materials prepared per frame at most
+  PER_FRAME: 3,            // materials prepared per frame, more (up to PER_FRAME_MAX) while that stays quick
+  PER_FRAME_MAX: 48,
+  LINK_MS: 4,              // spent a frame on finishing prepared shaders before they are drawn
+  START_MS: 12,            // the same before the first picture, in slices so the page stays alive
   REWALK_MS: 500           // a finished walk starts again after this long
 };
-const shaderWarm = { building: false, stack: [], queue: [], queued: new WeakSet(), failed: new WeakSet(), walkDoneAt: -1e9, built: 0, walks: 0, started: false };
+const shaderWarm = { building: false, stack: [], queue: [], queued: new WeakSet(), failed: new WeakSet(), walkDoneAt: -1e9, built: 0, walks: 0, started: false, perFrame: 3 };
+const shaderWarmLinked = new WeakSet();   // programs whose link has been waited for
 
 // A stand-in for an object: everything is read through to the real one (geometry, instancing,
 // skinning, shadows), but it has no children, so preparing it touches only its own materials
@@ -82,7 +86,7 @@ function shaderWarmBuild() {
       if (!S.queue.length) return;
       const group = new THREE.Group();
       const mats = new Set();
-      while (S.queue.length && mats.size < SHADER_WARM.PER_FRAME) {
+      while (S.queue.length && mats.size < S.perFrame) {
         const o = S.queue.shift();
         S.queued.delete(o);
         if (!shaderWarmInScene(o)) continue;
@@ -96,6 +100,7 @@ function shaderWarmBuild() {
       // High graphics draws the world into the post chain's linear target; the screen path draws to null
       const was = renderer.getRenderTarget();
       const target = (typeof postComposer !== 'undefined' && postComposer) ? postComposer.readBuffer : null;
+      const t0 = performance.now();
       try {
         if (target !== was) renderer.setRenderTarget(target);
         S.building = true;
@@ -108,6 +113,68 @@ function shaderWarmBuild() {
         S.building = false;
         if (renderer.getRenderTarget() !== was) renderer.setRenderTarget(was);
       }
+      // (most materials share a shader that is already there and cost next to nothing; a new one takes milliseconds)
+      const ms = performance.now() - t0;
+      S.perFrame = ms > 4 ? SHADER_WARM.PER_FRAME : ms < 2 ? Math.min(SHADER_WARM.PER_FRAME_MAX, S.perFrame * 2) : S.perFrame;
+    }
+
+// A prepared shader is only waited for when it is first used, and that wait lands in the frame that first draws it.
+// Here the ones the driver has finished are taken up ahead of that, for at most `ms`; true when none are left.
+function shaderWarmLink(ms) {
+      const t0 = performance.now(), L = renderer.info.programs;
+      let left = false;
+      for (let i = 0; i < L.length; i++) {
+        const p = L[i];
+        if (shaderWarmLinked.has(p)) continue;
+        if (performance.now() - t0 >= ms || !p.isReady()) { left = true; continue; }
+        shaderWarmLinked.add(p);
+        try { p.getUniforms(); } catch (e) { /* its first draw says so, as before */ }
+      }
+      return !left;
+    }
+
+// Before the first picture (js/scene.js initDiorama3D). The first frames only run the game: they switch the lamps on for
+// the hour and finish the buildings, and a shader depends on both. Then every material is prepared as the first picture
+// will draw it (the steady light count, the post chain's target), the shaders are taken up in slices, and it is drawn.
+const shaderWarmFirst = { hold: false, frames: 0, last: 0, t0: 0 };
+function shaderWarmHold() {
+      if (window.KELO_SHADER_WARM_OFF || typeof renderer.compileAsync !== 'function') return shaderWarmRelease();
+      Object.assign(shaderWarmFirst, { hold: true, frames: 0, last: 0, t0: performance.now() });
+      setTimeout(shaderWarmRelease, 6000);
+    }
+function shaderWarmRelease() {
+      if (keloShaderWarmup.frame !== null) return;
+      shaderWarmFirst.hold = false;
+      keloShaderWarmup.ms = Math.round(performance.now() - keloShaderWarmup.t0);
+      keloShaderWarmup.frame = renderer.info.render.frame;
+    }
+// Waits for three frames at an even pace (1.5 s at most), then prepares everything once
+function shaderWarmHoldFrame(now) {
+      const F = shaderWarmFirst;
+      if (F.frames < 0) return;
+      F.frames = now - F.last < 80 ? F.frames + 1 : 0;
+      F.last = now;
+      if (F.frames < 3 && now - F.t0 < 1500) return;
+      F.frames = -1;
+      try { shaderWarmStart().then(shaderWarmRelease, shaderWarmRelease); } catch (e) { shaderWarmRelease(); }
+    }
+if (typeof renderWorld === 'function') {
+  const shaderWarmDraw = renderWorld;
+  renderWorld = function () { if (!shaderWarmFirst.hold) return shaderWarmDraw.apply(this, arguments); };
+}
+function shaderWarmStart() {
+      const was = renderer.getRenderTarget();
+      const target = (typeof postComposer !== 'undefined' && postComposer) ? postComposer.readBuffer : null;
+      let ready;
+      try {
+        steadyLightsFrame(camera);
+        renderer.setRenderTarget(target);
+        ready = renderer.compileAsync(scene, camera);
+      } finally { renderer.setRenderTarget(was); }
+      return ready.then(() => new Promise(done => {
+        const slice = () => (shaderWarmLink(SHADER_WARM.START_MS) ? done() : setTimeout(slice, 0));
+        slice();
+      }));
     }
 
 // --- Steady light count ------------------------------------------------------------------------
@@ -197,8 +264,10 @@ function shaderWarmFrame(now) {
         };
       }
       if (typeof document !== 'undefined' && document.hidden) return;
+      if (shaderWarmFirst.hold) return shaderWarmHoldFrame(performance.now());
       shaderWarmWalk(typeof now === 'number' ? now : performance.now());
       shaderWarmBuild();
+      shaderWarmLink(SHADER_WARM.LINK_MS);
     }
 
 if (typeof keloEveryFrame === 'function') keloEveryFrame(shaderWarmFrame);

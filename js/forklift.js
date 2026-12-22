@@ -426,6 +426,64 @@ function forkliftPoCrateWaiting() {
       const v = theForklift();
       return Boolean(v && (v.flCrate || (state.poCrate && typeof SITE !== 'undefined' && SITE.poCratePad && typeof poCratePadSpot === 'function')));
     }
+// How far back from the pick pose it lines up on the row: the fork tips then stand about 2.5 u clear of the crate
+const FL_PAD_LINE_UP = 5.4;
+// He gets off where it stands: out beside the door along the climb (js/vehicles.js vehClimbOut), not set there at once
+async function forkliftGetOff(v) {
+      if (state.riding !== v.id) return;
+      state.riding = null; state.ridingMode = null; state.ridingSpeed = 1;
+      v.x = Math.round(v.x * 100) / 100; v.z = Math.round(v.z * 100) / 100;
+      await vehClimbOut(v);
+      state.targetPos = { ...state.botPos };
+    }
+// The poses from `from` onto the line through `to` (heading to.ry) and in along it: the drive axle follows a smooth
+// steered curve onto the line, the last 1.2 u dead straight. Null when that needs a tighter turn than FL_CREEP_R.
+const FL_CREEP_R = 2.2, FL_CREEP_STRAIGHT = 1.2;
+function forkliftCreepPoses(from, to) {
+      const f = flFwd(to.ry), sd = flSide(to.ry), a = flAxle(from), b = flAxle(to);
+      const u0 = (a.x - b.x) * f.x + (a.z - b.z) * f.z, w0 = (a.x - b.x) * sd.x + (a.z - b.z) * sd.z;
+      const dh = Math.atan2(Math.sin(from.ry - to.ry), Math.cos(from.ry - to.ry)), L = -u0 - FL_CREEP_STRAIGHT;
+      if (!(L > 1) || Math.abs(dh) > 0.6) return null;
+      const s0 = -Math.tan(dh) * L;   // (sideways per unit forward at the start, over the whole curve)
+      const w = t => w0 * (2 * t * t * t - 3 * t * t + 1) + s0 * (t * t * t - 2 * t * t + t);
+      const dw = t => (w0 * (6 * t * t - 6 * t) + s0 * (3 * t * t - 4 * t + 1)) / L;
+      const ddw = t => (w0 * (12 * t - 6) + s0 * (6 * t - 4)) / (L * L);
+      if (Math.max(Math.abs(ddw(0)), Math.abs(ddw(1))) > 1 / FL_CREEP_R) return null;
+      const n = Math.max(2, Math.ceil(-u0 / 0.1)), out = [];
+      for (let i = 0; i <= n; i++) {
+        const u = -u0 * i / n, t = Math.min(1, u / L), lat = t < 1 ? w(t) : 0, sl = t < 1 ? dw(t) : 0;
+        out.push(flFromAxle({ x: b.x + f.x * (u0 + u) + sd.x * lat, z: b.z + f.z * (u0 + u) + sd.z * lat }, to.ry - Math.atan(sl)));
+      }
+      return out;
+    }
+// Drive it in at a walking pace with him in the seat. False, and it stays where it is, when it stands too far off
+// the line to steer in or another vehicle is in the way.
+async function forkliftCreepTo(v, to, speed = 1.1) {
+      const poses = forkliftCreepPoses({ x: state.botPos.x, z: state.botPos.z, ry: state.botRotY - Math.PI / 2 }, to);
+      if (!poses || state.riding !== v.id) return false;
+      const m = vehicleMeshes[v.id];
+      if (m && typeof drvSize === 'function') {
+        const me = drvSize(v, m), others = drvOtherVehicles(me);
+        const pts = manFootprint(me);
+        if (poses.some(p => pts.some(([a, b]) => { const h = p.ry + Math.PI / 2, x = p.x + Math.sin(h) * a + Math.cos(h) * b, z = p.z + Math.cos(h) * a - Math.sin(h) * b; return others.some(o => drvInBox(o, x, z, 0.15)); }))) return false;
+      }
+      const cum = [0];
+      for (let i = 1; i < poses.length; i++) cum.push(cum[i - 1] + Math.hypot(poses[i].x - poses[i - 1].x, poses[i].z - poses[i - 1].z));
+      const len = cum[cum.length - 1], r0 = state.botRotY - Math.PI / 2;
+      let i = 0;
+      await forkliftAnim(len / speed * 1500, k => {
+        const s = len * k * k * (3 - 2 * k);   // (eased off the mark and to a stop)
+        while (i < poses.length - 2 && cum[i + 1] < s) i++;
+        const a = poses[i], b = poses[i + 1], u = Math.max(0, Math.min(1, (s - cum[i]) / Math.max(1e-6, cum[i + 1] - cum[i])));
+        state.botPos = { x: a.x + (b.x - a.x) * u, z: a.z + (b.z - a.z) * u };
+        state.targetPos = { ...state.botPos };
+        // (kept on the same turn of the circle as he had, so nothing eases round the long way)
+        const ry = a.ry + (b.ry - a.ry) * u;
+        state.botRotY = r0 + Math.atan2(Math.sin(ry - r0), Math.cos(ry - r0)) + Math.PI / 2;
+      });
+      v.x = state.botPos.x; v.z = state.botPos.z; v.rotY = state.botRotY - Math.PI / 2;
+      return true;
+    }
 async function forkliftFetchPoCrate(originLabel = 'Fetching a crate from the Post Office') {
       const v = theForklift();
       if (!v || forkliftBusy || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
@@ -449,18 +507,25 @@ async function forkliftFetchPoCrate(originLabel = 'Fetching a crate from the Pos
           const spot = poCratePadSpot(), f = flFwd(C.ry);
           const pick = { x: spot.x - f.x * FL_SIZE.load, z: spot.z - f.z * FL_SIZE.load };
           const via = { x: C.turn.x, z: C.z };
-          if ((await driveVehicle(v, pick, 'Driving the forklift round to the Post Office crate pad', { rotY: C.ry, via })) === false) return false;
+          // (lined up on the row clear of the crate first: the pick pose itself is inside the crate's own collider, so
+          // no manoeuvre could be planned into it and it rolled in 0.21 rad off its line, or shuffled at the circle, BUG-73)
+          const line = { x: pick.x - f.x * FL_PAD_LINE_UP, z: pick.z - f.z * FL_PAD_LINE_UP };
+          if ((await driveVehicle(v, line, 'Driving the forklift round to the Post Office crate pad', { rotY: C.ry, via, stayIn: true })) === false) { await forkliftGetOff(v); return false; }
+          state.moodTitle = 'Forks low, straight in under the crate';
+          renderAllUI();
+          await forkliftCreepTo(v, { ...pick, ry: C.ry });
           const off = Math.hypot(v.x - pick.x, v.z - pick.z), turn = Math.abs(Math.atan2(Math.sin((v.rotY || 0) - C.ry), Math.cos((v.rotY || 0) - C.ry)));
           if (off > 0.6 || turn > 0.2) {
             state.speechBubble = 'I couldn\'t line the forklift up with the crate on the pad. I\'ll try again later.';
             renderAllUI();
+            await forkliftGetOff(v);
             return false;
           }
           state.moodTitle = `Lifting the crate of ${what} off the pad`.slice(0, 80);
           renderAllUI();
           await forkliftAnim(1800, k => forkliftMast(v, k * 0.25, k * 0.08));
           const taken = poCratePadTake();
-          if (!taken) return false;
+          if (!taken) { await forkliftGetOff(v); return false; }
           what = taken.what || what;
           v.flCrate = what;
           const m = vehicleMeshes[v.id];
@@ -468,17 +533,10 @@ async function forkliftFetchPoCrate(originLabel = 'Fetching a crate from the Pos
           // straight back along the middle row to the turning circle (no turning between the yard's bays; it is
           // lined up with the row within 0.2 rad, so straight back is along its own line)
           const back = { x: Math.min(C.aisle.maxX + 1, C.turn.x), z: v.z };
-          state.riding = v.id; state.ridingMode = 'land'; state.ridingSpeed = 0.5;
-          state.botPos = { x: v.x, z: v.z }; state.botRotY = (v.rotY || 0) + Math.PI / 2;
+          state.ridingSpeed = 0.5;
           state.moodTitle = 'Backing the forklift out along the yard\'s middle row';
           renderAllUI();
-          try { await tripReverse(v, back, 1.2); } finally {
-            state.riding = null; state.ridingMode = null; state.ridingSpeed = 1;
-            v.x = Math.round(v.x * 100) / 100; v.z = Math.round(v.z * 100) / 100;
-            // (out beside the door along the climb, js/vehicles.js vehClimbOut, not set there at once)
-            await vehClimbOut(v);
-            state.targetPos = { ...state.botPos };
-          }
+          try { await tripReverse(v, back, 1.2); } finally { await forkliftGetOff(v); }
         }
         // on to the hangar's first parking bay, as for any pallet (js/forklift.js forkliftMovePallet)
         const park = typeof workshopHangarBays === 'function' ? workshopHangarBays('parking')[0] : null;
@@ -1032,7 +1090,7 @@ async function forkliftDrivePoses(v, poses, outside = false, floorY = null) {
           const inNorth = H && Math.abs(wx - H.x) < H.w / 2 && Math.abs(wz - H.z) < H.d / 2;
           // (a leg that starts or ends inside the Workshop, through the hangar's rear door: on its floor there)
           // (on the apron, its threshold and the forklift road: on the slab's top, which stands above the ground)
-          const slab = typeof NORTH_BUILDING !== 'undefined' && Math.abs(wx - NORTH_BUILDING.x) < NORTH_BUILDING.w / 2 && Math.abs(wz - NORTH_BUILDING.z) < NORTH_BUILDING.d / 2 ? WORKSHOP_PAD_Y + NORTH_BUILDING.floors[0]
+          const slab = typeof inNorthBuilding === 'function' && inNorthBuilding(wx, wz) ? WORKSHOP_PAD_Y + NORTH_BUILDING.floors[0]
             : typeof workshopSlabTopAt === 'function' ? workshopSlabTopAt(wx, wz) : null;
           mesh.position.y = inNorth ? WORKSHOP_PAD_Y + 0.12 : typeof workshopAreaAt === 'function' && workshopAreaAt(wx, wz) ? wsGroup.position.y + WS_F1
             : slab !== null ? Math.max(slab, getIslandGroundHeight(wx, wz)) : getIslandGroundHeight(wx, wz);
@@ -2372,7 +2430,7 @@ function flRestoreSheetPallets(g) {
         const words = String(r.what || '').toLowerCase();
         const sheet = r.sheet || (/(plywood|\bmdf\b).*sheet|sheet stock/.test(words) && !/empty/.test(words) ? { ...FL_SHEET_DEFAULT, material: /mdf/.test(words) ? 'mdf' : 'plywood' } : null);
         if (!sheet) return;
-        if (Math.abs(r.x - B.x) > B.w / 2 || Math.abs(r.z - B.z) > B.d / 2) return;
+        if (!inNorthBuilding(r.x, r.z)) return;
         if (scene.children.some(o => o && o.userData && o.userData.isPallet && Math.hypot(o.position.x - r.x, o.position.z - r.z) < 0.3)) return;
         const f = r.floor || 1, pal = palletModel(words, { sheet });
         pal.scale.setScalar(FORKLIFT_SCALE);

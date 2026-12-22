@@ -358,7 +358,7 @@ function buildKeloHouse3D() {
       const bedLen = bedFoot - bedHead, bedMid = (bedFoot + bedHead) / 2, bedW = 1.8;
       box(bedW + 0.1, 0.3, bedLen, darkWood, bedX, floorY + 0.3, bedMid);
       [[-1, bedHead + 0.1], [1, bedHead + 0.1], [-1, bedFoot - 0.1], [1, bedFoot - 0.1]].forEach(([s, z]) => box(0.12, 0.2, 0.12, darkWood, bedX + s * (bedW / 2 - 0.02), floorY + 0.1, z));
-      cushion(bedW - 0.06, 0.18, bedLen - 0.1, fabricMat(0xf8fafc), bedX, floorY + 0.54, bedMid, { round: [0.06, 0.06, 0.06], rumple: 0.01 });
+      const mattress = cushion(bedW - 0.06, 0.18, bedLen - 0.1, fabricMat(0xf8fafc), bedX, floorY + 0.54, bedMid, { round: [0.06, 0.06, 0.06], rumple: 0.01 });
       // Quilt over the lower two thirds, folded back at the top
       const quiltLen = bedLen * 0.66;
       // (one cloth across the bed: it lies on the mattress and its loose sides hang down over the edge)
@@ -367,9 +367,11 @@ function buildKeloHouse3D() {
         const g = softBentGeometry(flat, -bedW / 2 + 0.05, bedW / 2 - 0.05, SURFACES.cotton.soft * 1.6); flat.dispose();
         return mesh(g, mat, bedX, y, z);
       };
-      quilt(quiltLen, 0.06, fabricMat(0x10b981), floorY + 0.62, bedFoot - quiltLen / 2 + 0.02, 1);
-      quilt(0.24, 0.05, fabricMat(0xd1fae5), floorY + 0.662, bedFoot - quiltLen + 0.12, 2);
-      cushion(1.2, 0.2, 0.45, fabricMat(0xfff7ed), bedX, floorY + 0.72, bedHead + 0.35, { round: [0.2, 0.1, 0.14], rumple: 0.03, edge: 0.05 });
+      const quilt1 = quilt(quiltLen, 0.06, fabricMat(0x10b981), floorY + 0.62, bedFoot - quiltLen / 2 + 0.02, 1);
+      const quilt2 = quilt(0.24, 0.05, fabricMat(0xd1fae5), floorY + 0.662, bedFoot - quiltLen + 0.12, 2);
+      const bedPillow = cushion(1.2, 0.2, 0.45, fabricMat(0xfff7ed), bedX, floorY + 0.72, bedHead + 0.35, { round: [0.2, 0.1, 0.14], rumple: 0.03, edge: 0.05 });
+      // It all gives under him (js/softrest.js)
+      if (typeof softRestPlace === 'function') softRestPlace('bed', house, [mattress, quilt1, quilt2, bedPillow], 0.24, () => !state.isWalking && (state.currentLocKey === 'bed' || keloClipHolds()) && Math.hypot(keloGroup.position.x - TOWN_LOCATIONS.bed.x, keloGroup.position.z - TOWN_LOCATIONS.bed.z) < 1.6);
       // Headboard with a rounded top rail
       box(bedW + 0.2, 1.3, 0.1, darkWood, bedX, floorY + 0.65, bedHead - 0.02);
       const headRail = mesh(new THREE.CylinderGeometry(0.08, 0.08, bedW + 0.24, 12), lightWood, bedX, floorY + 1.32, bedHead - 0.02);
@@ -526,8 +528,11 @@ function buildKeloHouse3D() {
       cushion(cW, 0.42, 0.95, couchMat, cX, floorY + 0.33, cZ, { round: [0.04, 0.04, 0.04], rumple: 0 });
       cushion(cW, 0.75, 0.25, couchMat, cX, floorY + 0.8, cZ - 0.37, arm);
       [-1, 1].forEach(s => cushion(0.24, 0.65, 0.95, couchMat, cX + s * (cW / 2 - 0.12), floorY + 0.45, cZ, arm));
-      [-1, 1].forEach(s => cushion(cW / 2 - 0.26, 0.14, 0.7, cushionMat, cX + s * (cW / 4 - 0.06), floorY + 0.6, cZ + 0.08, seat));
+      const seats = [-1, 1].map(s => cushion(cW / 2 - 0.26, 0.14, 0.7, cushionMat, cX + s * (cW / 4 - 0.06), floorY + 0.6, cZ + 0.08, seat));
       [-1, 1].forEach(s => cushion(cW / 2 - 0.3, 0.5, 0.14, cushionMat, cX + s * (cW / 4 - 0.06), floorY + 0.9, cZ - 0.2, { round: [0.1, 0.1, 0.07], rumple: 0.008 }));
+      // He sits on the near cushion's middle (js/scene.js); it gives under him, and the frame's padding under it a little
+      HOUSE.sofaSeat = { x: HOUSE.x + cX + (cW / 4 - 0.06), z: HOUSE.z + cZ + 0.2, h: floorY + 0.67 - 0.05 };
+      if (typeof softRestPlace === 'function') softRestPlace('sofa', house, [seats[1]], 0.12, () => !state.isWalking && (state.currentLocKey === 'couch' || keloClipHolds()) && Math.hypot(keloGroup.position.x - HOUSE.sofaSeat.x, keloGroup.position.z - HOUSE.sofaSeat.z) < 1.2);
       const pillow = cushion(0.38, 0.32, 0.12, fabricMat(0x0ea5e9), cX - cW / 2 + 0.45, floorY + 0.85, cZ - 0.08, { round: [0.12, 0.12, 0.06], rumple: 0.01, edge: 0.03 });
       pillow.rotation.z = 0.25;
       [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => box(0.08, 0.12, 0.08, darkWood, cX + sx * (cW / 2 - 0.1), floorY + 0.06, cZ + sz * 0.38));

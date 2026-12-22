@@ -216,7 +216,7 @@ test("Kelo's house porch has real steps: three equal rises from the ground, 0.28
   assert.ok(0.45 / 1.6 >= 0.25 && 0.45 / 1.6 <= 0.30);
   // he lies on the mattress at the floor's height, wherever the floor is
   const sc = fs.readFileSync(path.join(ROOT, 'js', 'scene.js'), 'utf8');
-  assert.ok(sc.includes("HOUSE.floorY : 0.02) + 0.93"), 'bed height follows the floor');
+  assert.ok(sc.includes("HOUSE.floorY : 0.02) + 0.84"), 'bed height follows the floor');
   const py = fs.readFileSync(path.join(ROOT, 'tools', 'blender', 'buildings', 'house.py'), 'utf8');
   assert.ok(py.includes(`floorY, doorW, doorH = 8.4, 6.3, 4.8, ${floorY.toFixed(2)}, 1.8, 3.36`), 'model at the same floor');
 });

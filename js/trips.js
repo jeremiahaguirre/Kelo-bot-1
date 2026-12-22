@@ -686,7 +686,7 @@ function planTrip(v, to) {
       // really takes: a quarter extra and a few units more, so a tank doesn't run dry on the way home
       const fuelFor = (veh, length) => {
         if (typeof fuelNeededBy !== 'function' || !fuelNeededBy(veh)) return;
-        plan.fuel.push({ v: veh, need: Math.min(100, Math.ceil((length * 2 + 12) * FUEL_PER_UNIT * 1.25)) });
+        plan.fuel.push({ v: veh, need: Math.min(100, Math.ceil((length * 2 + 12) * (typeof fuelPerUnit === 'function' ? fuelPerUnit(veh) : FUEL_PER_UNIT) * 1.25)) });   // (its real-size use, js/vehicles.js VEHICLE_FUEL)
       };
       const learnFor = veh => { const r = typeof knowHowRule === 'function' && knowHowRule(veh.name); if (r && !state.knowHow[r.key]) plan.learn.push(veh.name); };
       if (key && (key.includes('trailer') || key === 'lowboy')) return { ...plan, ok: false, why: `The ${plain} has no engine. It only goes where a truck pulls it.` };
@@ -871,7 +871,7 @@ async function researchTransport(plan, originLabel = 'Planning a Trip') {
         state.moodTitle = `Looking up: ${query.toLowerCase()}`.slice(0, 80);
         state.speechBubble = plan.reasoning;
         renderAllUI();
-        await waitForArrival(60000);
+        if (!(await walkThere(TOWN_LOCATIONS.cyber, 'NetNode'))) return false;
         await new Promise(r => setTimeout(r, 2500));
         let article = null;
         try { article = typeof wikiSummary === 'function' ? await wikiSummary(key === 'boat' ? 'Boat trailer' : 'Trailer (vehicle)') : null; } catch (e) {}

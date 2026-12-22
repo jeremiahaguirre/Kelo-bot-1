@@ -23,7 +23,7 @@ const GEAR_KNOWHOW = [
     how: 'Keep pedalling to stay balanced, look where you want to go, and squeeze the brakes gently.' },
   { key: 'snowmobile', re: /snowmobile|snow ?machine/i, label: 'a snowmobile', wiki: 'Snowmobile', fuel: 'gasoline',
     how: 'Squeeze the throttle with your thumb, lean into turns, and keep it on the snow.' },
-  { key: 'helicopter', re: /helicopter|gyrocopter/i, label: 'a helicopter', wiki: 'Helicopter', fuel: 'jet fuel',
+  { key: 'helicopter', re: /helicopter|gyrocopter/i, label: 'a helicopter', wiki: 'Helicopter', fuel: 'avgas',
     how: 'The collective lifts you, the cyclic tilts you, and the pedals turn the tail.' },
   { key: 'balloon', re: /hot.?air balloon/i, label: 'a hot-air balloon', wiki: 'Hot air balloon', fuel: 'propane',
     how: 'Fill the propane tank, light the burner, and heat the air in the envelope to rise.' },
@@ -36,6 +36,9 @@ const GEAR_KNOWHOW = [
 const FUEL_TYPES = {
   diesel: { re: /diesel/i, ask: 'A jerry can of diesel' },
   gasoline: { re: /gasoline|petrol|\bgas can\b|\bcans? of gas\b|\bjerry ?can of gas\b/i, ask: 'A can of gasoline' },
+  // (the helicopter is a Robinson R22, js/gearmodels.js: a piston engine on 100LL avgas, not jet fuel, and not car
+  // gasoline either)
+  avgas: { re: /avgas|100 ?ll\b|aviation gasoline/i, ask: 'A drum of 100LL avgas' },
   'jet fuel': { re: /jet fuel|aviation fuel|kerosene/i, ask: 'A drum of jet fuel' },
   propane: { re: /propane/i, ask: 'A full propane tank' }
 };
@@ -170,7 +173,7 @@ async function learnToUse(name, originLabel = 'Learning How Things Work') {
         state.moodTitle = `Looking up how to use ${rule.label}`;
         state.speechBubble = `Before I touch the ${plain}, I want to know how it's meant to work.`;
         renderAllUI();
-        await waitForArrival(60000);
+        if (!(await walkThere(cafe, 'NetNode'))) return false;
         await new Promise(r => setTimeout(r, 2500));
         let article = null;
         try { article = typeof wikiSummary === 'function' ? await wikiSummary(rule.wiki) : null; } catch (e) {}
@@ -201,6 +204,46 @@ async function learnToUse(name, originLabel = 'Learning How Things Work') {
     }
 
 // --- Fuel deliveries ---------------------------------------------------------------------------
+// Old saves: the R22 used to ask for "A drum of jet fuel". It runs on 100LL avgas now (FUEL_TYPES.avgas), so a
+// jet-fuel drum he owns, has in the mailbox, on a shelf or still asked for becomes the same drum of avgas, litre
+// for litre (both are the same 200 L drum, FUEL_TYPES ask): the name changes, what is left in it does not. Two
+// part-used drums (a jet-fuel one and an avgas one) are poured together: the total litres are kept. Runs on load;
+// returns how many entries it changed (0 once done).
+const FUEL_JET_DRUM_RE = /^an? drum of jet fuel$/i;
+function fuelMigrateJetFuel() {
+      if (typeof state === 'undefined' || !state) return 0;
+      const to = FUEL_TYPES.avgas.ask;
+      let n = 0;
+      const ren = x => { if (typeof x === 'string' && FUEL_JET_DRUM_RE.test(x.trim())) { n++; return to; } return x; };
+      if (Array.isArray(state.toolInventory)) state.toolInventory = state.toolInventory.map(ren);
+      ['toys', 'belongings', 'mailbox', 'storeCopies'].forEach(k => { if (Array.isArray(state[k])) state[k].forEach(o => { if (o && o.name) o.name = ren(o.name); }); });
+      if (Array.isArray(state.unstoredItems)) state.unstoredItems = state.unstoredItems.map(ren);
+      if (Array.isArray(state.requestsToUser)) state.requestsToUser.forEach(r => { if (r && !r.fulfilled && r.requestedGear) r.requestedGear = ren(r.requestedGear); });
+      // what is left in the drum he has open (js/itemuse.js state.supplies, keyed by the lower-case name)
+      const S = state.supplies, jk = FUEL_TYPES['jet fuel'].ask.toLowerCase(), ak = to.toLowerCase();
+      if (S && S[jk]) {
+        const j = S[jk], a = S[ak];
+        delete S[jk]; n++;
+        if (!a) S[ak] = j;
+        else {
+          // (cur is what is left in the open drum; the rest are full: two open drums poured into one)
+          const sum = (Number(a.cur) || 0) + (Number(j.cur) || 0), per = a.per || j.per || 100;
+          if (sum > per) S[ak] = { cur: Math.round((sum - per) * 10) / 10, per };
+          else {
+            S[ak] = { cur: Math.round(sum * 10) / 10, per };
+            const i = Array.isArray(state.belongings) ? state.belongings.findIndex(b => b && b.name === to) : -1;
+            if (i >= 0) state.belongings.splice(i, 1);
+            else if (Array.isArray(state.toolInventory) && state.toolInventory.includes(to)) state.toolInventory.splice(state.toolInventory.indexOf(to), 1);
+          }
+        }
+      }
+      if (n && typeof console !== 'undefined') console.info('fuel: ' + n + ' jet-fuel drum entries are avgas now');
+      return n;
+    }
+if (typeof window !== 'undefined' && window.addEventListener) {
+  window.addEventListener('DOMContentLoaded', () => setTimeout(() => { try { fuelMigrateJetFuel(); } catch (e) { console.warn('fuel: jet fuel to avgas', e); } }, 0));
+}
+
 function fuelTypeOf(item) {
       return Object.keys(FUEL_TYPES).find(k => FUEL_TYPES[k].re.test(String(item || ''))) || null;
     }
@@ -314,7 +357,7 @@ async function stargaze(originLabel = 'Looking Up') {
         state.moodEmoji = '🔭';
         state.moodTitle = 'Setting up the telescope in the meadow';
         renderAllUI();
-        await waitForArrival(60000);
+        if (!(await walkThere(spot, 'the meadow'))) { if (typeof setCarriedObject === 'function') setCarriedObject(null); return false; }
         // Set it up on its tripod beside him and look through it
         if (typeof setCarriedObject === 'function') setCarriedObject(null);
         placed = lifeSize(buildItemModel3D(scope, { label: false }));

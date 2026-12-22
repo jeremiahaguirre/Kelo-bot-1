@@ -1052,30 +1052,34 @@ function binderJetModel() {
       return mmFinish(c.g, 'binder', { ...c, w: 1.1, d: 0.85 });
     }
 
-function furnaceModel(name = 'furnace', label = 'SINTER / HEAT TREAT') {
-      const g = new THREE.Group();
-      mmRBox(g, 0.95, 1.15, 0.85, 'anthracite', 0, 0.1, 0, { r: 0.03 });
-      mmFeet(g, 0.9, 0.8, { inset: 0.06 });
-      mmBox(g, 0.85, 0.1, 0.75, 'dark', 0, 0, 0);
-      mmRBox(g, 0.97, 0.06, 0.87, 'red', 0, 1.25, 0, { r: 0.012 });
-      // The firebrick-lined mouth glowing behind the door
-      mmBox(g, 0.58, 0.5, 0.02, 'firebrick', 0, 0.51, 0.415);
-      const inside = mmBox(g, 0.5, 0.42, 0.02, mmGlow('hot'), 0, 0.55, 0.41);
-      const door = mmGroup(g, -0.3, 0.5, 0.44);
-      mmRBox(door, 0.62, 0.55, 0.06, 'grey', 0.3, 0, 0, { r: 0.015 });
-      mmBox(door, 0.5, 0.42, 0.02, 'firebrick', 0.3, 0.065, -0.035);
-      mmCyl(door, 0.02, 0.2, 'chrome', 0.55, 0.28, 0.04);
-      [0.15, 0.4].forEach(y => mmCyl(door, 0.022, 0.07, 'steel', 0, y, 0.0, { seg8: true }));
-      // Controller: temperature readout, buttons, e-stop
-      mmRBox(g, 0.3, 0.22, 0.03, 'plasticDark', 0.28, 0.86, 0.425, { r: 0.01 });
-      const temp = mmLabel(g, '20 C', 0.16, 0.06, 0.24, 0.95, 0.443, { bg: '#020617', fg: '#f87171' });
-      mmButtons(g, 3, 0.24, 0.9, 0.44, { gap: 0.04, r: 0.01 });
-      mmEstop(g, 0.38, 0.95, 0.44, 0, 0.8);
-      mmVents(g, 0.4, 0.15, -0.476, 0.4, 0, { ry: -Math.PI / 2, n: 5 });
-      mmCyl(g, 0.06, 0.04, 'steel', 0.3, 1.32, -0.2);
-      mmRod(g, [0.3, 1.3, -0.2], [0.3, 1.9, -0.2], 0.05, 'steel');
-      mmCable(g, [[-0.4, 1.0, -0.43], [-0.42, 0.6, -0.45], [-0.4, 0.02, -0.46]], 0.012);
-      return mmFinish(g, name, { inside, door, temp, plate: { y: 0.35 }, w: 0.95, d: 0.85 });
+// The sintering and heat-treat furnace at real size (units, 1.6 a metre): Nabertherm LH 120/12, 0.89 x 1.18 x 1.47 m
+// outside, a 500 mm cube inside (nabertherm.com), its door hinged at the left, the controller at the right.
+function heatFurnaceModel() {
+      const g = new THREE.Group(), W = 1.424, H = 2.352, D = 1.888, F = D / 2 - 0.1, c0 = 1.0;
+      [-1, 1].forEach(a => [-1, 1].forEach(b => mmBox(g, 0.1, 0.55, 0.1, 'dark', a * (W / 2 - 0.1), 0, b * (D / 2 - 0.2))));
+      mmBox(g, W - 0.1, 0.06, D - 0.3, 'dark', 0, 0.3, -0.05);
+      // the body round the chamber: floor, sides, top, back, and its firebrick lining
+      const bd = F + D / 2, bz = (F - D / 2) / 2;
+      mmRBox(g, W, c0 - 0.55, bd, 'lightGrey', 0, 0.55, bz, { r: 0.02 });
+      mmRBox(g, W, H - 0.12 - c0 - 0.8, bd, 'lightGrey', 0, c0 + 0.8, bz, { r: 0.02 });
+      mmRBox(g, W, 0.12, bd, 'anthracite', 0, H - 0.12, bz, { r: 0.02 });
+      [-1, 1].forEach(s => mmBox(g, W / 2 - 0.4, 0.8, bd, 'lightGrey', s * (W / 4 + 0.2), c0, bz));
+      mmBox(g, 0.8, 0.8, bd - 0.8, 'firebrick', 0, c0, bz - 0.4);
+      [-1, 1].forEach(s => mmBox(g, 0.02, 0.8, 0.8, 'firebrick', s * 0.39, c0, F - 0.4));
+      mmBox(g, 0.8, 0.02, 0.8, 'firebrick', 0, c0, F - 0.4);
+      mmBox(g, 0.8, 0.02, 0.8, 'firebrick', 0, c0 + 0.78, F - 0.4);
+      const inside = mmBox(g, 0.74, 0.74, 0.02, mmGlow('hot'), 0, c0 + 0.03, F - 0.78);
+      const door = mmGroup(g, -0.5, c0 - 0.08, F + 0.01);
+      mmRBox(door, 1.0, 0.96, 0.08, 'grey', 0.5, 0, 0.04, { r: 0.02 });
+      mmBox(door, 0.78, 0.78, 0.05, 'firebrick', 0.5, 0.09, -0.03);
+      mmCyl(door, 0.022, 0.5, 'chrome', 0.93, 0.48, 0.075);
+      [0.2, 0.76].forEach(y => mmCyl(door, 0.03, 0.12, 'steel', 0, y, 0.02, { seg8: true }));
+      mmRBox(g, 0.34, 0.3, 0.05, 'plasticDark', 0.5, H - 0.48, F + 0.02, { r: 0.01 });
+      const temp = mmLabel(g, '20 C', 0.24, 0.09, 0.5, H - 0.29, F + 0.05, { bg: '#020617', fg: '#f87171' });
+      mmButtons(g, 3, 0.42, H - 0.41, F + 0.045, { gap: 0.07, r: 0.014 });
+      mmLabel(g, 'SINTER / HEAT TREAT', 0.7, 0.1, -0.3, H - 0.3, F + 0.004);
+      mmVents(g, 0.6, 0.25, -W / 2 - 0.002, 0.7, bz, { ry: -Math.PI / 2, n: 5 });
+      return mmFinish(g, 'furnace', { inside, door, temp, plate: { y: c0 + 0.02, z: F - 0.2 }, w: W, d: D });
     }
 
 // A robot cell for DED: safety fence, a six-axis arm with a deposition head, a positioner and a wire feeder
@@ -1197,29 +1201,45 @@ function beadBlastModel() {
     }
 
 // Wire EDM (cuts the part off the build plate) and a horizontal bandsaw
+// The wire EDM at real size (units, 1.6 a metre): Sodick ALC400G, 2.115 x 2.5 x 2.23 m, work tank 850 x 610 mm, its
+// table 995 mm up (sodick.com). The tank is at the front, the column with the wire's heads and spool behind it, the
+// dielectric reservoir and filters at the back, the control on an arm at the right.
 function wireEdmModel() {
-      const g = new THREE.Group();
-      mmRBox(g, 1.0, 0.75, 0.85, 'offWhite', 0, 0.1, 0, { r: 0.03 });
-      mmRBox(g, 0.96, 0.1, 0.81, 'plasticDark', 0, 0, 0, { r: 0.01 });
-      mmBox(g, 0.75, 0.04, 0.6, 'steel', 0, 0.82, 0.05);
-      const tank = mmBox(g, 0.7, 0.2, 0.55, 'resin', 0, 0.85, 0.05);
-      [-1, 1].forEach(s => mmBox(g, 0.02, 0.22, 0.57, 'blackAnod', s * 0.36, 0.84, 0.05));
-      mmBox(g, 0.74, 0.22, 0.02, 'blackAnod', 0, 0.84, -0.235);
-      mmRBox(g, 0.2, 0.95, 0.22, 'blue', 0, 0.85, -0.35, { r: 0.025 });
-      mmRBox(g, 0.14, 0.09, 0.52, 'blue', 0, 1.67, -0.12, { r: 0.025 });
-      mmCyl(g, 0.08, 0.06, 'brass', 0.13, 1.45, -0.35, { axis: 'x' });
-      mmCyl(g, 0.04, 0.07, 'plasticDark', 0.13, 1.45, -0.35, { axis: 'x' });
-      const head = mmGroup(g, 0, 1.6, 0.05);
-      mmRBox(head, 0.1, 0.12, 0.1, 'dark', 0, 0, 0, { r: 0.015 });
-      const wire = mmCyl(head, 0.003, 0.6, 'brass', 0, -0.3, 0);
-      const spark = mmSphere(head, 0.02, mmGlow('arc'), 0, -0.52, 0);
-      mmVents(g, 0.5, 0.2, 0, 0.4, 0.426, { n: 6 });
-      mmPlate(g, 0.12, 0.06, 0.36, 0.25, 0.428);
-      mmScreen(g, 0.16, 0.1, 0.55, 1.2, 0.3, -0.4);
-      mmBox(g, 0.05, 0.05, 0.3, 'dark', 0.55, 1.18, 0.12);
-      mmEstop(g, 0.62, 1.08, 0.33, -0.4, 0.8);
-      mmCable(g, [[0.5, 0.86, -0.42], [0.6, 0.6, -0.5], [0.45, 0.02, -0.55]], 0.025, 'cable');
-      return mmFinish(g, 'edm', { head, wire, spark, tank, plate: { y: 0.95 }, w: 1.0, d: 0.85 });
+      const g = new THREE.Group(), W = 3.384, H = 3.568, D = 4.0, F = D / 2, T = 1.592, tz = F - 0.68, wz = F - 0.42;
+      mmRBox(g, W - 0.5, 0.1, 2.3, 'plasticDark', -0.25, 0, F - 1.2, { r: 0.02 });
+      mmRBox(g, W - 0.5, T - 0.2, 2.3, 'offWhite', -0.25, 0.1, F - 1.17, { r: 0.04 });
+      // The work tank: walls round it (the front one drops for loading), the table in it, the water
+      mmBox(g, 1.4, 0.06, 1.0, 'steel', -0.25, T - 0.1, tz);
+      [-1, 1].forEach(s => mmBox(g, 0.04, 0.42, 1.06, 'blackAnod', -0.25 + s * 0.72, T - 0.1, tz));
+      mmBox(g, 1.48, 0.42, 0.04, 'blackAnod', -0.25, T - 0.1, tz - 0.53);
+      mmBox(g, 1.48, 0.12, 0.04, 'blackAnod', -0.25, T - 0.1, tz + 0.53);
+      const tank = mmBox(g, 1.38, 0.1, 0.98, 'resin', -0.25, T - 0.05, tz);
+      [-1, 1].forEach(s => mmBox(g, 1.0, 0.05, 0.08, 'steel', -0.25, T - 0.05, wz + s * 0.2));
+      // The column, the upper arm out over the tank, the wire spool and its guide pulleys
+      mmRBox(g, 1.3, H - T, 0.9, 'blue', -0.25, T, F - 1.85, { r: 0.04 });
+      mmRBox(g, 0.7, 0.45, 1.3, 'blue', -0.25, H - 0.75, F - 1.05, { r: 0.04 });
+      mmCyl(g, 0.2, 0.14, 'brass', 0.5, 2.9, F - 1.8, { axis: 'x' });
+      mmCyl(g, 0.08, 0.18, 'plasticDark', 0.5, 2.9, F - 1.8, { axis: 'x' });
+      const head = mmGroup(g, -0.25, 2.3, wz);
+      mmRBox(head, 0.26, 0.5, 0.26, 'dark', 0, 0, 0, { r: 0.02 });
+      mmCyl(head, 0.05, 0.12, 'steel', 0, -0.06, 0);
+      const wire = mmCyl(head, 0.004, 0.72, 'brass', 0, -0.36, 0);
+      const spark = mmSphere(head, 0.02, mmGlow('arc'), 0, -0.6, 0);
+      mmVents(g, 1.0, 0.35, -0.25, 0.5, F - 0.018, { n: 7 });
+      mmPlate(g, 0.24, 0.1, 0.75, 1.15, F - 0.016);
+      // The control: a cabinet at the right with the screen on its front, an e-stop below it
+      const cx = W / 2 - 0.26;
+      mmRBox(g, 0.5, 2.7, 0.9, 'lightGrey', cx, 0, F - 1.1, { r: 0.03 });
+      mmScreen(g, 0.4, 0.28, cx, 2.1, F - 0.645, 0);
+      mmRBox(g, 0.46, 0.05, 0.25, 'plasticDark', cx, 1.6, F - 0.53, { r: 0.01 });
+      mmButtons(g, 3, cx - 0.12, 1.86, F - 0.65, { gap: 0.08, r: 0.018 });
+      mmEstop(g, cx + 0.14, 1.87, F - 0.65, 0, 1);
+      // Behind: the dielectric reservoir (est. from a dealer's 0.70 x 2.16 m), its filters and pump, the hoses
+      mmRBox(g, W, 1.1, 1.15, 'offWhite', 0, 0.08, -F + 0.575, { r: 0.03 });
+      [-1.1, -0.6].forEach(x => mmCyl(g, 0.21, 0.75, 'blue', x, 1.55, -F + 0.55));
+      mmCyl(g, 0.14, 0.6, 'dark', 0.9, 1.48, -F + 0.55);
+      mmCable(g, [[-0.6, 1.9, -F + 0.55], [-0.5, 2.0, -F + 1.0], [-0.4, 1.5, F - 2.25]], 0.05, 'cable');
+      return mmFinish(g, 'edm', { head, wire, spark, tank, plate: { y: T - 0.0, x: -0.25, z: wz }, headX: -0.25, w: W, d: D });
     }
 
 function bandsawModel() {
@@ -1251,9 +1271,12 @@ function bandsawModel() {
 // A gantry router: a frame on legs, an MDF spoilboard, the gantry riding the long rails, a Z carriage
 // with the spindle and its dust shoe. colours: frame, gantry, accent; spec: w (along x), d, heavy, atc.
 function cncRouterModel(spec) {
-      const { w, d, frame, gantryMat, accent, heavy = false, atc = false, vacuum = false } = spec;
+      // (legH: the frame's height, the bed's top 0.1 above it; cabinetEnd: -1 puts the control cabinet at the -x end;
+      // compact: the cabinet under the table at that end and the pendant on the frame at the +x end, so the machine
+      // is its frame's size, as a published footprint is)
+      const { w, d, frame, gantryMat, accent, heavy = false, atc = false, vacuum = false, legH = 0.72, cabinetEnd = 1, compact = false } = spec;
       const g = new THREE.Group();
-      const legH = 0.72, railH = heavy ? 0.18 : 0.14, railW = heavy ? 0.2 : 0.14;
+      const ce = cabinetEnd < 0 ? -1 : 1, railH = heavy ? 0.18 : 0.14, railW = heavy ? 0.2 : 0.14;
       // Base frame: welded tube legs with cross members and levelling feet
       const legs = heavy ? [-1, -0.33, 0.33, 1] : [-1, 0, 1];
       legs.forEach(fx => [-1, 1].forEach(sz => {
@@ -1276,7 +1299,7 @@ function cncRouterModel(spec) {
       });
       [-1, 1].forEach(sx => mmRBox(g, 0.1, railH, d, frame, sx * (w / 2 - 0.05), legH, 0, { r: 0.012 }));
       // Spoilboard (MDF with T-tracks) or a vacuum table (grid, zones, plenum)
-      const bed = mmBox(g, w - 0.2, 0.05, d - railW * 2 - 0.04, vacuum ? 'dark' : 'mdf', 0, legH + 0.05, 0);
+      const bed = mmBox(g, w - 0.2, 0.05, d - railW * 2 - (compact ? 0.01 : 0.04), vacuum ? 'dark' : 'mdf', 0, legH + 0.05, 0);
       const bedTop = legH + 0.1;
       if (vacuum) {
         for (let i = -6; i <= 6; i++) mmBox(g, 0.01, 0.004, d - railW * 2 - 0.1, 'grey', i * (w - 0.3) / 13, bedTop - 0.002, 0);
@@ -1292,12 +1315,12 @@ function cncRouterModel(spec) {
       for (let i = 0; i < 12; i++) mmRBox(g, w * 0.55 / 12 * 0.85, 0.05, 0.07, 'black', -w * 0.2 - w * 0.275 + (i + 0.5) * w * 0.55 / 12, legH + railH, -d / 2 - 0.05, { r: 0.008 });
       // The gantry: two upright side plates on bearing blocks, the beam across with its rail, the X motors
       const gantry = mmGroup(g, 0, legH + railH, 0);
-      const plateH = heavy ? 0.75 : 0.66, beamY = plateH - 0.12;
+      const plateH = spec.plateH || (heavy ? 0.75 : 0.66), beamY = plateH - 0.12;   // (plateH: the gantry's side plates, its height)
       [-1, 1].forEach(sz => {
         const z = sz * (d / 2 - railW / 2);
         mmRBox(gantry, 0.34, 0.06, railW + 0.06, 'dark', 0, 0, z, { r: 0.01 });
         mmRBox(gantry, heavy ? 0.36 : 0.3, plateH, 0.05, gantryMat, 0, 0.06, z + sz * 0.05, { r: 0.012 });
-        mmMotor(gantry, -0.16, 0.17, z + sz * 0.13, accent, 'y');
+        mmMotor(gantry, -0.16, 0.17, z + sz * (compact ? 0.04 : 0.13), accent, 'y');   // (compact: tucked in over its plate)
       });
       mmRBox(gantry, heavy ? 0.26 : 0.2, heavy ? 0.3 : 0.24, d + 0.1, gantryMat, 0, beamY, 0, { r: 0.02 });
       mmBox(gantry, 0.02, 0.05, d - 0.2, 'chrome', 0.11 + (heavy ? 0.03 : 0), beamY + 0.04, 0);
@@ -1313,8 +1336,11 @@ function cncRouterModel(spec) {
       mmRBox(carriage, 0.05, 0.36, 0.26, gantryMat, 0, -0.18, 0, { r: 0.01 });
       [-1, 1].forEach(s => mmBox(carriage, 0.03, 0.05, 0.05, 'dark', -0.03, s * 0.06 - 0.06, s * 0.09));
       mmMotor(carriage, 0.04, 0.24, 0, accent, 'y');
-      const zSlide = mmGroup(carriage, 0.09, -0.05, 0);
-      mmRBox(zSlide, 0.04, 0.32, 0.16, 'alu', -0.03, -0.25, 0, { r: 0.008 });
+      // (compact: the Z slide hangs so the bit rests 10 cm over the bed whatever the gantry's height, spec.plateH, with
+      // its plate as long as that needs; otherwise as drawn before)
+      const zBase = compact ? Math.min(-0.05, bedTop + 0.1 + 0.505 - (legH + railH + beamY + 0.1)) : -0.05, drop = -0.05 - zBase;
+      const zSlide = mmGroup(carriage, 0.09, zBase, 0);
+      mmRBox(zSlide, 0.04, 0.32 + drop, 0.16, 'alu', -0.03, -0.25, 0, { r: 0.008 });
       const spindle = mmCyl(zSlide, 0.06, 0.34, heavy ? 'offWhite' : 'blackAnod', 0.04, -0.22, 0);
       mmCyl(zSlide, 0.065, 0.04, accent, 0.04, -0.06, 0);
       mmCyl(zSlide, 0.066, 0.012, 'steel', 0.04, -0.15, 0);
@@ -1341,7 +1367,9 @@ function cncRouterModel(spec) {
         }
       }
       // The control cabinet (drives, spindle drive, controller) and the pendant on its stand
-      const box = mmGroup(g, w / 2 + 0.3, 0, -d / 2 + 0.3);
+      const cabX = compact ? ce * (w / 2 - 0.25 - (w - 0.5) / 6) : ce * (w / 2 + 0.3), cabZ = compact ? -d / 2 + 0.4 : -d / 2 + 0.3;
+      const box = mmGroup(g, cabX, 0, cabZ);
+      if (compact) box.scale.y = (legH - 0.1) / 1.1;
       mmRBox(box, 0.4, 1.06, 0.35, heavy ? 'lightGrey' : 'anthracite', 0, 0.04, 0, { r: 0.015 });
       mmFeet(box, 0.4, 0.35, { inset: 0.04 });
       mmBox(box, 0.36, 0.9, 0.004, 'black', 0, 0.12, 0.176);
@@ -1351,14 +1379,22 @@ function cncRouterModel(spec) {
       mmCyl(box, 0.04, 0.03, 'lampRed', 0.12, 0.8, 0.18, { axis: 'z' });
       mmCyl(box, 0.045, 0.02, 'yellow', -0.1, 0.8, 0.185, { axis: 'z' });
       mmBox(box, 0.02, 0.07, 0.03, 'red', -0.1, 0.77, 0.2);
-      mmCable(g, [[w / 2 + 0.3, 1.1, -d / 2 + 0.3], [w / 2 + 0.1, 1.25, -d / 2 + 0.1], [w / 2 - 0.2, legH + railH + 0.05, -d / 2 - 0.05]], 0.03, 'cable');
-      const pendant = mmGroup(g, w / 2 - 0.15, 0, d / 2 + 0.25);
-      mmRBox(pendant, 0.3, 0.02, 0.3, 'anthracite', 0, 0, 0, { r: 0.008 });
-      mmRBox(pendant, 0.05, 1.03, 0.05, 'anthracite', 0, 0.02, 0, { r: 0.01 });
+      if (compact) mmCable(g, [[cabX, legH - 0.12, cabZ], [cabX, legH - 0.05, -d / 2 + 0.02], [cabX + 0.2, legH + railH + 0.05, -d / 2 - 0.05]], 0.03, 'cable');
+      else mmCable(g, [[ce * (w / 2 + 0.3), 1.1, -d / 2 + 0.3], [ce * (w / 2 + 0.1), 1.25, -d / 2 + 0.1], [ce * (w / 2 - 0.2), legH + railH + 0.05, -d / 2 - 0.05]], 0.03, 'cable');
+      const pendant = compact ? mmGroup(g, w / 2 + 0.02, 0, d / 2 - 0.25) : mmGroup(g, w / 2 - 0.15, 0, d / 2 + 0.25);
+      if (compact) {
+        // (on an arm bolted to the frame's end, facing out over the loading end)
+        pendant.rotation.y = Math.PI / 2;
+        mmBox(pendant, 0.12, 0.06, 0.06, 'anthracite', 0, legH - 0.2, -0.06);
+        mmRBox(pendant, 0.05, 1.03 - (legH - 0.2), 0.05, 'anthracite', 0, legH - 0.2, 0, { r: 0.01 });
+      } else {
+        mmRBox(pendant, 0.3, 0.02, 0.3, 'anthracite', 0, 0, 0, { r: 0.008 });
+        mmRBox(pendant, 0.05, 1.03, 0.05, 'anthracite', 0, 0.02, 0, { r: 0.01 });
+      }
       mmBox(pendant, 0.3, 0.02, 0.18, 'anthracite', 0, 0.9, 0.06, { rx: -0.25 });
       mmScreen(pendant, 0.2, 0.14, 0, 1.12, 0.03).rotation.x = -0.25;
       mmEstop(pendant, 0.13, 1.02, 0.05, 0, 0.8);
-      return mmFinish(g, spec.name || 'router', { gantry, carriage, zSlide, spindle, bit, shoe, bed, bedTop, travel: { x: w / 2 - 0.3, z: d / 2 - 0.3 }, pendant, w, d, plate: { y: bedTop } });
+      return mmFinish(g, spec.name || 'router', { gantry, carriage, zSlide, spindle, bit, shoe, bed, bedTop, zBase, travel: compact ? { x: w / 2 - 0.12, z: d / 2 - railW - 0.005 } : { x: w / 2 - 0.3, z: d / 2 - 0.3 }, pendant, w, d, plate: { y: bedTop } });
     }
 
 // Dust collector (cyclone and bags), which the routers' hoses run to
@@ -1384,57 +1420,77 @@ function dustCollectorModel() {
     }
 
 // --- Haas VS vertical machining centres --------------------------------------------------------------
-function haasVmcModel(big) {
-      const g = new THREE.Group();
-      const w = big ? 2.7 : 1.9, h = big ? 2.35 : 2.15, d = big ? 1.75 : 1.55;
-      mmRBox(g, w, 0.35, d, 'anthracite', 0, 0, 0, { r: 0.02 });
-      mmBox(g, w - 0.1, 0.06, 0.02, 'black', 0, 0.06, d / 2 + 0.001);
-      mmFeet(g, w, d, { inset: 0.12 });
-      mmRBox(g, w, h - 0.35, 0.06, 'haas', 0, 0.35, -d / 2 + 0.03, { r: 0.02 });
+// The VS-1 and VS-3 at real size (fix/north-ceiling, 2026-12-22): drawn in units, 1.6 to the metre, the same every
+// way, to the footprint and height in WORKSHOP_MACHINES[key].size (js/workshopnorth.js NORTH_ROWS and the VS-3's
+// bay; est.: Haas's own layout sheets could not be read). Travels published by Haas: VS-1 2540 x 1270 x 1270 mm,
+// VS-3 3810 x 1270 x 1270 mm; the VS-3's table 3886 x 1245 mm (a dealer's listing), the VS-1's 2616 x 1245 est.
+// From the front: the enclosure with two sliding doors, the table along it with a 6 in. vise near its front edge
+// (where he can reach it), the head on a ram out of the column behind; the electrical cabinet and the coolant tank
+// at the back; the chip conveyor, its cart and a rack of saw-cut billets on the left, the pendant on the right.
+// userData.workZ: the vise's line (z); .d: twice the doors' plane; .startBtn, .rack: the green button, the billets.
+const HAAS_VS = { haasvs1: { size: { w: 10.73, h: 6.22, d: 10.77 }, table: [2.616, 1.245] }, haasvs3: { size: { w: 16.3, h: 6.79, d: 10.85 }, table: [3.886, 1.245] } };
+const HAAS_TABLE_Y = 0.88 * 1.6;      // the table's top (est., as the routers' beds)
+function haasVsModel(key) {
+      const V = HAAS_VS[key], { w: W, h: H, d: D } = V.size, big = key === 'haasvs3', g = new THREE.Group();
+      const side = 1.4, w = W - 2 * side, F = D / 2 - 0.1, zb = F - 5.6, h = 4.6, T = HAAS_TABLE_Y, workZ = F - 0.725, mid = (F + zb) / 2, dep = F - zb;
+      // The base casting and the enclosure: sides, roof beams (open over the ram), the front either side of the doors
+      const doorW = 4.8, sill = 0.5, doorH = 3.3, jamb = (w - doorW) / 2;
+      mmRBox(g, w, 0.3, dep, 'anthracite', 0, 0.06, mid, { r: 0.03 });
+      for (let i = 0; i <= (big ? 5 : 3); i++) [zb + 0.4, F - 0.4].forEach(z => mmCyl(g, 0.12, 0.06, 'steel', -w / 2 + 0.4 + i * (w - 0.8) / (big ? 5 : 3), 0.03, z));
       [-1, 1].forEach(s => {
-        mmRBox(g, 0.06, h - 0.35, d, 'haas', s * (w / 2 - 0.03), 0.35, 0, { r: 0.02 });
-        mmBox(g, 0.004, h - 0.6, 0.006, 'black', s * (w / 2 + 0.001), 0.45, -d * 0.1, { ry: Math.PI / 2 });
-        mmVents(g, 0.4, 0.15, s * (w / 2 + 0.002), 0.55, -d * 0.3, { ry: s * Math.PI / 2, n: 5 });
+        mmRBox(g, 0.12, h - 0.36, dep, 'haas', s * (w / 2 - 0.06), 0.36, mid, { r: 0.02 });
+        mmBox(g, 0.01, 1.3, 1.9, 'glass', s * (w / 2 + 0.002), 1.9, mid + 0.4);
+        mmVents(g, 0.9, 0.35, s * (w / 2 + 0.004), 0.8, mid - 1.6, { ry: s * Math.PI / 2, n: 7 });
+        // (the fixed front panels, each with a window)
+        const x = s * (doorW / 2 + jamb / 2);
+        mmRBox(g, jamb, 1.5, 0.1, 'haas', x, 0.36, F - 0.05, { r: 0.02 });
+        mmRBox(g, jamb, h - 0.36 - 3.2, 0.1, 'haas', x, 3.56, F - 0.05, { r: 0.02 });
+        [-1, 1].forEach(e => mmBox(g, 0.18, 1.7, 0.1, 'haas', x + e * (jamb / 2 - 0.09), 1.86, F - 0.05));
+        mmBox(g, jamb - 0.36, 1.7, 0.03, 'glass', x, 1.86, F - 0.05);
       });
-      mmRBox(g, w, 0.06, d, 'haas', 0, h - 0.06, 0, { r: 0.025 });
-      // The front: a rounded header over the doors with a thin accent stripe, a work-light lens
-      mmRBox(g, w, 0.45, 0.08, 'haas', 0, h - 0.45, d / 2 - 0.04, { r: 0.035 });
-      mmBox(g, w - 0.06, 0.03, 0.01, 'anthracite', 0, h - 0.32, d / 2 + 0.002);
-      mmPlate(g, 0.2, 0.08, w / 2 - 0.3, h - 0.2, d / 2 + 0.003);
-      mmBox(g, w - 0.02, 0.06, 0.08, 'haas', 0, 0.35, d / 2 - 0.04);
-      mmBox(g, w - 0.1, 0.01, 0.03, 'steel', 0, 0.41, d / 2 + 0.015);
+      mmRBox(g, w, h - sill - doorH, 0.12, 'haas', 0, sill + doorH, F - 0.08, { r: 0.03 });
+      mmBox(g, w - 0.2, 0.06, 0.01, 'anthracite', 0, h - 0.3, F - 0.014);
+      mmBox(g, doorW, sill - 0.36, 0.1, 'haas', 0, 0.36, F - 0.05);
+      mmBox(g, doorW * 1.9, 0.04, 0.06, 'steel', 0, sill, F - 0.02);
+      mmLabel(g, big ? 'HAAS  VS-3' : 'HAAS  VS-1', 1.5, 0.32, -w / 2 + 1.1, h - 0.62, F - 0.01, { bg: '#d9dcdf', fg: '#b91c1c' });
+      [zb + 0.1, mid, F - 0.35].forEach(z => mmRBox(g, w, 0.14, 0.2, 'haas', 0, h - 0.14, z, { r: 0.02 }));
+      // The sliding doors: a leaf each side, a window, a tall handle at the meeting edge
       const doors = [-1, 1].map(s => {
-        const door = mmGroup(g, s * w / 4, 0.35, d / 2 + 0.01);
-        const dw = w / 2 - 0.02, dh = h - 0.82, ww = dw - 0.14, wh = dh - 0.52;
-        mmRBox(door, dw, 0.3, 0.04, 'haas', 0, 0, 0, { r: 0.012 });
-        mmRBox(door, dw, dh - 0.3 - wh, 0.04, 'haas', 0, 0.3 + wh, 0, { r: 0.012 });
-        [-1, 1].forEach(sx => mmBox(door, (dw - ww) / 2, wh, 0.04, 'haas', sx * (ww + (dw - ww) / 2) / 2, 0.3, 0));
-        mmBox(door, ww, wh, 0.01, 'glass', 0, 0.3, 0.005);
-        mmFrame(door, ww + 0.02, wh + 0.02, 0.012, 0, 0.29, 0.02, 'plasticDark', 0.008);
-        mmBox(door, ww, 0.015, 0.02, 'dark', 0, 0.3 + wh * 0.5, 0.012);
-        mmBox(door, 0.04, 0.4, 0.06, 'chrome', -s * (w / 4 - 0.12), 0.4, 0.04);
-        [0.25, 0.55].forEach(y => mmBox(door, 0.03, 0.03, 0.05, 'chrome', -s * (w / 4 - 0.12), y, 0.02));
-        door.userData.closedX = s * w / 4;
-        door.position.x = s * w / 4 * 1.85; // open
+        const dw = doorW / 2 - 0.02, door = mmGroup(g, s * doorW / 4, sill, F + 0.02);
+        mmRBox(door, dw, 0.75, 0.05, 'haas', 0, 0.02, 0, { r: 0.012 });
+        mmRBox(door, dw, 0.5, 0.05, 'haas', 0, doorH - 0.52, 0, { r: 0.012 });
+        [-1, 1].forEach(e => mmBox(door, 0.2, doorH - 1.25, 0.05, 'haas', e * (dw / 2 - 0.1), 0.76, 0));
+        mmBox(door, dw - 0.4, doorH - 1.25, 0.015, 'glass', 0, 0.76, 0.005);
+        mmFrame(door, dw - 0.38, doorH - 1.23, 0.02, 0, 0.75, 0.03, 'plasticDark', 0.008);
+        mmBox(door, 0.05, 1.3, 0.05, 'chrome', -s * (doorW / 4 - 0.12), 0.35, 0.055);
+        door.userData.closedX = s * doorW / 4;
+        door.position.x = s * doorW / 4 * 1.85;   // (open)
         return door;
       });
-      // Inside: the T-slot table with a vise, the cast column and the spindle head that moves over it
-      const tableY = 0.82;
-      mmRBox(g, w * 0.7, 0.1, d * 0.42, 'castIron', 0, tableY, 0.05, { r: 0.01 });
-      for (let i = -2; i <= 2; i++) mmBox(g, w * 0.68, 0.004, 0.018, 'black', 0, tableY + 0.1, 0.05 + i * d * 0.07);
-      mmBox(g, w * 0.66, 0.38, d * 0.5, 'dark', 0, 0.42, 0.05);
-      const table = mmGroup(g, 0, tableY + 0.1, 0.05);
-      const vise = mmGroup(table, 0, 0, 0);
+      // Inside: the bed, the table along x with its T-slots, the vise near its front edge
+      const [tl, td] = V.table.map(v => v * 1.6), tz = workZ + 0.33 - td / 2;
+      mmRBox(g, tl * 0.8, T - 0.66, td * 0.75, 'castIron', 0, 0.36, tz, { r: 0.03 });
+      mmRBox(g, tl, 0.3, td, 'castIron', 0, T - 0.3, tz, { r: 0.02 });
+      for (let i = -3; i <= 3; i++) mmBox(g, tl - 0.04, 0.004, 0.028, 'black', 0, T, tz + i * td / 8 - 0.05);
+      [-1, 1].forEach(s => mmRBox(g, 0.5, 0.5, 0.9, 'dark', s * (tl / 2 + 0.3), T - 0.75, tz, { r: 0.03 }));
+      const table = mmGroup(g, 0, T, workZ), vise = mmGroup(table, 0, 0, 0);
       mmRBox(vise, 0.36, 0.12, 0.14, 'blue', 0, 0, 0, { r: 0.01 });
       mmBox(vise, 0.06, 0.06, 0.14, 'steel', -0.15, 0.12, 0);
       mmBox(vise, 0.06, 0.06, 0.14, 'steel', 0.15, 0.12, 0);
       mmCyl(vise, 0.015, 0.08, 'chrome', 0.22, 0.06, 0, { axis: 'x' });
-      mmRBox(g, w * 0.3, h - 0.9, 0.3, 'castIron', 0, 0.35, -d / 2 + 0.2, { r: 0.03 });
-      mmBox(g, w * 0.28, h - 1.0, 0.004, 'steel', 0, 0.4, -d / 2 + 0.352);
-      const head = mmGroup(g, 0, h - 0.78, 0.05);
+      // The column behind the enclosure (the machine's highest part), its ways and way covers
+      const colW = big ? 4.0 : 3.2, colF = zb + 0.5, colB = zb - 2.2;
+      mmRBox(g, colW, H - 0.06, colF - colB, 'haas', 0, 0.06, (colF + colB) / 2, { r: 0.05 });
+      [-1, 1].forEach(s => {
+        mmBox(g, 0.16, h - 1.2, 0.06, 'steel', s * colW * 0.3, 0.9, colF + 0.03);
+        mmBox(g, (w - colW) / 2, h - 0.36, 0.08, 'haas', s * (colW / 2 + (w - colW) / 4), 0.36, zb + 0.04);
+      });
+      // The head on its ram, the spindle over the vise
+      const headY = T + 0.5, head = mmGroup(g, 0, headY, workZ), back = workZ - colF;
       mmRBox(head, 0.36, 0.4, 0.36, 'castIron', 0, 0, -0.1, { r: 0.03 });
-      mmCyl(head, 0.11, 0.2, 'anthracite', 0, 0.5, -0.1);
-      mmCyl(head, 0.12, 0.02, 'steel', 0, 0.41, -0.1);
+      mmRBox(head, 1.1, 1.5, 1.3, 'haas', 0, 0.4, -0.45, { r: 0.05 });
+      mmRBox(head, 0.8, 1.0, back, 'castIron', 0, 0.6, -back / 2 - 0.3, { r: 0.03 });
+      mmCyl(head, 0.24, 0.3, 'anthracite', 0, 2.02, -0.45);
       const spindle = mmCyl(head, 0.07, 0.18, 'chrome', 0, -0.05, 0);
       mmCyl(head, 0.09, 0.03, 'steel', 0, -0.13, 0);
       const tool = mmCyl(head, 0.018, 0.12, 'brass', 0, -0.2, 0);
@@ -1448,48 +1504,58 @@ function haasVmcModel(big) {
         const a = i * 2.39, r = 0.12 + (i % 5) * 0.035;
         mmBox(chips, 0.03, 0.006, 0.012, i % 3 ? 'alu' : 'steel', Math.cos(a) * r, 0.003, Math.sin(a) * r * 0.6, { ry: a });
       }
-      mmBox(chips, w * 0.62, 0.004, d * 0.36, coolMat, 0, 0.001, 0);
+      mmBox(chips, 1.2, 0.004, 0.5, coolMat, 0, 0.001, 0);
       chips.visible = false;
-      // The control pendant on its swing arm
-      const arm = [w / 2 - 0.04, h - 0.5, d / 2 - 0.1];
-      mmRBox(g, 0.18, 0.08, 0.1, 'anthracite', arm[0] + 0.04, arm[1], arm[2], { r: 0.02 });
-      mmRod(g, [arm[0] + 0.1, arm[1] + 0.04, arm[2]], [w / 2 + 0.12, 1.55, d / 2 - 0.1], 0.03, 'anthracite');
-      const pendant = mmGroup(g, w / 2 + 0.12, 1.25, d / 2 - 0.1);
-      pendant.rotation.y = -0.35;
-      mmRBox(pendant, 0.44, 0.58, 0.09, 'anthracite', 0, 0, 0, { centre: true, r: 0.025 });
-      mmBox(pendant, 0.3, 0.2, 0.005, mmHmiMat(), 0, 0.12, 0.046, { centre: true });
-      mmFrame(pendant, 0.32, 0.22, 0.012, 0, 0.01, 0.046, 'black', 0.006);
-      for (let i = 0; i < 18; i++) mmBox(pendant, 0.035, 0.022, 0.008, i === 17 ? 'lampRed' : i % 6 === 0 ? 'lightGrey' : 'plasticGrey', -0.16 + (i % 6) * 0.042, -0.06 - Math.floor(i / 6) * 0.034, 0.046, { centre: true });
-      mmCyl(pendant, 0.035, 0.02, 'blackAnod', 0.15, -0.19, 0.05, { axis: 'z' });
-      mmCyl(pendant, 0.03, 0.01, 'chrome', 0.15, -0.19, 0.062, { axis: 'z' });
-      mmEstop(pendant, 0.17, 0.22, 0.045, 0, 1);
-      mmButtons(pendant, 2, -0.12, -0.2, 0.045, { mats: ['lampGreen', 'red'], gap: 0.05, r: 0.014 });
-      // Chip conveyor out of the side into a chip cart, the coolant tank and its pump
-      mmRBox(g, 0.4, 0.5, 0.5, 'haas', -w / 2 - 0.22, 0, -0.2, { r: 0.02 });
-      mmCyl(g, 0.05, 0.08, 'blue', -w / 2 - 0.12, 0.54, -0.3);
-      mmRBox(g, 0.18, 0.12, 0.7, 'anthracite', -w / 2 - 0.12, 0.42, 0.25, { r: 0.015, rx: -0.5 });
-      mmRBox(g, 0.32, 0.3, 0.32, 'blue', -w / 2 - 0.2, 0, 0.65, { r: 0.02 });
-      mmRod(g, [-w / 2 - 0.22, 0.5, -0.2], [-w / 2 - 0.45, 1.0, -0.2], 0.08, 'dark');
-      mmCable(g, [[w / 2 - 0.3, h, -d / 2 + 0.2], [w / 2 - 0.5, h + 0.12, -d / 2 + 0.1], [w / 2 - 0.8, h + 0.05, -d / 2 + 0.05]], 0.03, 'cable');
-      const tower = mmLightTower(g, w / 2 - 0.1, h, -d / 2 + 0.1);
-      // A work light inside, and a window in the side panel onto the tool changer
-      mmBox(g, w * 0.6, 0.03, 0.04, mmMat('lampGreen'), 0, h - 0.62, -d / 2 + 0.12).material = (() => { const m = mmGlow('window'); m.emissive.setHex(0xf8fafc); m.emissiveIntensity = 1.0; return m; })();
-      mmBox(g, 0.012, 0.45, 0.6, 'glass', -w / 2 - 0.006, h - 1.25, -d / 2 + 0.45);
-      mmBox(g, 0.016, 0.5, 0.012, 'plasticDark', -w / 2 - 0.006, h - 1.275, -d / 2 + 0.15);
-      mmBox(g, 0.016, 0.5, 0.012, 'plasticDark', -w / 2 - 0.006, h - 1.275, -d / 2 + 0.75);
-      // The side-mount tool changer: a carousel of tool holders beside the column, and its arm
-      const atc = mmGroup(g, -w / 2 + 0.38, h - 0.95, -d / 2 + 0.45);
-      mmCyl(atc, 0.3, 0.08, 'grey', 0, 0, 0);
-      mmCyl(atc, 0.32, 0.12, 'haas', 0, 0.1, 0);
-      const carousel = mmGroup(atc, 0, -0.06, 0);
-      for (let i = 0; i < 12; i++) {
-        const a = i / 12 * Math.PI * 2;
-        mmCyl(carousel, 0.03, 0.1, i % 4 ? 'steel' : 'blue', Math.cos(a) * 0.25, -0.05, Math.sin(a) * 0.25);
-        mmCyl(carousel, 0.012, 0.08, 'brass', Math.cos(a) * 0.25, -0.13, Math.sin(a) * 0.25);
+      // The work light (its glow found by its colour, js/cnc.js haasCut)
+      mmBox(g, w * 0.6, 0.05, 0.08, mmMat('lampGreen'), 0, h - 0.3, F - 0.5).material = (() => { const m = mmGlow('window'); m.emissive.setHex(0xf8fafc); m.emissiveIntensity = 1.0; return m; })();
+      // The side-mount tool changer (50 + 1 tools) at the left of the column: the carousel and its arm
+      const atc = mmGroup(g, -colW / 2 - 0.9, 2.6, zb + 0.75);
+      mmCyl(atc, 0.75, 0.16, 'grey', 0, 0, 0, { axis: 'z' });
+      const carousel = mmGroup(atc, 0, 0, 0.2);
+      for (let i = 0; i < 24; i++) {
+        const a = i / 24 * Math.PI * 2;
+        mmCyl(carousel, 0.055, 0.2, i % 4 ? 'steel' : 'blue', Math.cos(a) * 0.65, Math.sin(a) * 0.65, 0.05, { axis: 'z' });
       }
-      const atcArm = mmGroup(atc, 0.3, -0.12, 0.2);
-      mmRBox(atcArm, 0.5, 0.04, 0.06, 'dark', 0.15, 0, 0, { centre: true, r: 0.012 });
-      return mmFinish(g, big ? 'haasvs3' : 'haasvs1', { doors, head, spindle, tool, table, vise, tower, carousel, atcArm, streams, chips, plate: { y: tableY + 0.22, z: 0.05 }, travel: { x: w * 0.25, z: d * 0.14 }, w: w + 0.6, d, headY: h - 0.78 });
+      const atcArm = mmGroup(atc, 0.95, 0, 0.35);
+      mmRBox(atcArm, 0.9, 0.1, 0.14, 'dark', 0, 0, 0, { centre: true, r: 0.02 });
+      // The control pendant on its arm at the right of the doors, his eye level; the green Cycle Start bottom left
+      const px = w / 2 + 0.5, pz = F - 0.15;
+      mmRBox(g, 0.6, 0.12, 0.14, 'anthracite', w / 2 + 0.28, 2.6, pz - 0.25, { r: 0.02 });
+      mmRod(g, [px, 2.66, pz - 0.25], [px, 1.7, pz - 0.06], 0.04, 'anthracite');
+      const pendant = mmGroup(g, px, 1.4, pz);
+      mmRBox(pendant, 0.62, 0.8, 0.09, 'anthracite', 0, 0, 0, { centre: true, r: 0.025 });
+      mmBox(pendant, 0.46, 0.3, 0.005, mmHmiMat(), 0, 0.18, 0.046, { centre: true });
+      mmFrame(pendant, 0.48, 0.32, 0.012, 0, 0.02, 0.046, 'black', 0.006);
+      for (let i = 0; i < 24; i++) mmBox(pendant, 0.04, 0.026, 0.008, i === 23 ? 'lampRed' : i % 8 === 0 ? 'lightGrey' : 'plasticGrey', -0.2 + (i % 8) * 0.05, -0.06 - Math.floor(i / 8) * 0.04, 0.046, { centre: true });
+      mmEstop(pendant, 0.24, 0.3, 0.045, 0, 1);
+      mmButtons(pendant, 2, -0.18, -0.27, 0.045, { mats: ['lampGreen', 'red'], gap: 0.06, r: 0.018 });
+      const startBtn = new THREE.Object3D();
+      startBtn.position.set(-0.18, -0.27, 0.06);
+      pendant.add(startBtn);
+      // The chip conveyor up out of the left side into its cart
+      const cx = -W / 2 + 0.5;
+      mmRBox(g, 1.3, 0.5, 0.7, 'haas', -w / 2 - 0.1, 0.1, mid - 0.4, { r: 0.03 });
+      mmRod(g, [-w / 2 - 0.3, 0.5, mid - 0.4], [cx, 2.0, mid - 0.4], 0.26, 'haas');
+      mmRBox(g, 0.5, 0.55, 0.7, 'haas', cx + 0.02, 1.6, mid - 0.4, { r: 0.03 });
+      mmRBox(g, 1.0, 0.95, 1.2, 'blue', cx, 0.15, mid - 0.4, { r: 0.02 });
+      [-1, 1].forEach(a => [-1, 1].forEach(b => mmCyl(g, 0.08, 0.06, 'black', cx + a * 0.38, 0.08, mid - 0.4 + b * 0.45, { axis: 'x' })));
+      // The rack of saw-cut billets at the left front (one aluminium, one steel on its top shelf, js/cnc.js)
+      const rack = mmGroup(g, -w / 2 - 0.65, 0, F - 0.3);
+      [-1, 1].forEach(a => [-1, 1].forEach(b => mmBox(rack, 0.05, 1.3, 0.05, 'blue', a * 0.42, 0, b * 0.2)));
+      [0.35, 0.8, 1.25].forEach(y => mmBox(rack, 0.9, 0.04, 0.46, 'steel', 0, y, 0));
+      // (longer stock lying on the lower shelves)
+      [-0.14, 0, 0.14].forEach((z, i) => { mmBox(rack, 0.8, 0.12, 0.1, i % 2 ? 'steel' : 'alu', 0, 0.39, z); mmBox(rack, 0.7, 0.1, 0.1, i % 2 ? 'alu' : 'steel', 0, 0.84, z); });
+      // Behind: the electrical cabinet on the right, the coolant tank with its pumps on the left, a disconnect at the side
+      const zc = -D / 2;
+      mmRBox(g, 3.0, 3.4, 1.1, 'haas', w / 2 - 1.7, 0.1, zc + 0.55, { r: 0.03 });
+      [-0.75, 0.75].forEach(x => mmFrame(g, 1.4, 3.1, 0.015, w / 2 - 1.7 + x, 0.25, zc + 1.106, 'plasticDark', 0.006));
+      mmRBox(g, 3.2, 1.1, 1.9, 'lightGrey', -w / 2 + 1.8, 0.08, zc + 0.95, { r: 0.03 });
+      [-0.9, 0, 0.9].forEach(x => mmCyl(g, 0.16, 0.7, 'blue', -w / 2 + 1.8 + x, 1.5, zc + 0.9));
+      mmRod(g, [-w / 2 + 1.8, 1.7, zc + 0.9], [-w / 2 + 1.8, 1.7, zb], 0.06, 'black');
+      mmRBox(g, side - 0.2, 1.6, 0.6, 'lightGrey', w / 2 + side / 2 + 0.1, 0.9, zb + 0.6, { r: 0.02 });
+      mmBox(g, 0.12, 0.9, 0.12, 'steel', w / 2 + side - 0.4, 0, zb + 0.6);
+      const tower = mmLightTower(g, w / 2 - 0.3, h, F - 0.4);
+      return mmFinish(g, key, { doors, head, spindle, tool, table, vise, tower, carousel, atcArm, streams, chips, startBtn, rack, plate: { y: T + 0.12, z: workZ }, workZ, w: doorW + 0.6, d: 2 * F, headY });
     }
 
 // --- Waldrich Coburg Taurus: a travelling-gantry mill. Two long rails, a bridge across them riding

@@ -34,7 +34,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [x] BUG-21 [live name check] His jump check skips obstacles, so he can hop into one: `obstacles` should be worldObstacles (motion.js:554).
 - [x] BUG-22 [live name check] A gamepad can't move the camera: exploreMode doesn't exist (nextgen-ui.js:691). Needs camera #4's camera state.
 - [x] BUG-23 [read] Mist and the other rain effects never react to rain: state.weather is never set, use isRaining() (nextgen-world.js:240, realism.js:1681).
-- [ ] BUG-24 [read] The Follow camera's painting/welding close-up only works at the paint spot: state.isPainting and isWelding are never set (followcam.js:86). Owner: camera #4.
+- [ ] BUG-24 [read] The Follow camera's painting/welding close-up only works at the paint spot: state.isPainting and isWelding are never set (followcam.js:86). Owner: camera #4. 2026-12-22: followcam.js on fix/ws-explore no longer has these flags (camera #4).
 - [x] BUG-25 (on main with fix/workshop-work) [read] The "I need to recharge first" check never applies to projects: state.energy is never set (projects.js:239). Owner: Workshop #10.
 - [x] BUG-26 [read] Custom 3D-print orders are never offered: orders.js:328 looks for kind 'additive', the printers are 'printer'.
 - [x] BUG-27 [read] Declining a board order, or letting it expire, leaves its Workshop job queued.
@@ -42,14 +42,14 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [x] BUG-29 [read] Daily bond, wishes and porch surprise renew only on a page load, not at midnight (polish.js:352). After several days open, the streak restarts at 1.
 - [x] BUG-30 [script] The research and blueprint lists grow without limit (longterm-data.js:277), which adds to BUG-04. Cap them, with a separate counter for the names.
 
-- [ ] BUG-48 [script for drinking; rest read] Drinking, eating and going to bed count even when he never got there: the result of waitForArrival(60000) is ignored (needs.js:117/151/184). He drank while standing at the west farm. Same pattern in mining.js digAt, some pastimes and farm.js farmWorkField (a field could be worked without the machine reaching it). Scale the wait to the distance.
-- [ ] BUG-49 [script] The busy watchdog can free him during a farm job, for example while he waits for the livestock hauler, so two jobs run at once (agent.js:1866). Already fixed on fix/job-times (agent.js:1918 has farmBusy): add a test there, tick when it is on main.
+- [ ] BUG-48 [script for drinking; rest read] Drinking, eating and going to bed count even when he never got there: the result of waitForArrival(60000) is ignored (needs.js:117/151/184). He drank while standing at the west farm. Same pattern in mining.js digAt, some pastimes and farm.js farmWorkField (a field could be worked without the machine reaching it). Scale the wait to the distance. FIXED on fix/audit-life: needs, digging, pastimes, hobbies, weather and stargazing now stop when he did not get there; farmWorkField already checks it (tests/audit-life.test.js); tick when on main.
+- [ ] BUG-49 [script] The busy watchdog can free him during a farm job, for example while he waits for the livestock hauler, so two jobs run at once (agent.js:1866). Already fixed on fix/job-times (agent.js:1918 has farmBusy): add a test there, tick when it is on main. FIXED on fix/audit-life: fixed by fix/job-times; test added (tests/audit-life.test.js); tick when on main.
 - [x] BUG-50 [script] Friendly remarks start jobs: "Look, I love my garden", "take care, your garden is lovely", "get well soon, I miss your letters", "check out this workshop video" (conversation.js:182).
 - [x] BUG-51 [script] "Print me a whistle" prints something of his own choice, the item asked for is never passed on (conversation.js:304).
-- [ ] BUG-52 [script] Sleeping in the farmhouse skips the wake-up: no memory consolidation, no morning diary, and his mood stays "Asleep in the farmhouse" (farm.js:640).
-- [ ] BUG-53 [script] "Go look there" (the beacon) overrides whatever he is doing: he then "drinks" at the beacon, and a drive loses its target (agent.js:3355). Asleep: read only. Fix: queue it until he is free.
+- [ ] BUG-52 [script] Sleeping in the farmhouse skips the wake-up: no memory consolidation, no morning diary, and his mood stays "Asleep in the farmhouse" (farm.js:640). FIXED on fix/audit-life (tests/audit-life.test.js); tick when on main.
+- [ ] BUG-53 [script] "Go look there" (the beacon) overrides whatever he is doing: he then "drinks" at the beacon, and a drive loses its target (agent.js:3355). Asleep: read only. Fix: queue it until he is free. FIXED on fix/audit-life (tests/audit-life.test.js); tick when on main.
 - [x] BUG-54 [script] A chat question during a mail run cancels it, the parcel stays unopened until a later trip (conversation.js:104 doesn't check isCollectingMail).
-- [ ] BUG-55 [script; repeated glints read] One hidden treasure (quartz crystal cluster at -2.5, -8.8) lies in the town where digging is refused, so the collection stops at 13 of 14 and he keeps noticing it (mining.js:23/466). Move it out of town, same id.
+- [ ] BUG-55 [script; repeated glints read] One hidden treasure (quartz crystal cluster at -2.5, -8.8) lies in the town where digging is refused, so the collection stops at 13 of 14 and he keeps noticing it (mining.js:23/466). Move it out of town, same id. FIXED on fix/audit-life: five finds, not one, lay where digging is refused; all moved, same ids (tests/audit-life.test.js); tick when on main.
 
 - [x] BUG-59 [live] He gets "Wading through snow again" in Los Angeles, on the walk to LA Station: inSnow (seasons.js:24) uses the home valley's ground heights at LA's coordinates. Fix: no snow while he is in LA. Owner: Driving #19, fix/snow-turnback.
 
@@ -57,7 +57,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [x] BUG-63 [script] Pacific Motors sells him a second pickup, e-bike or e-scooter, ignoring the one-of-each limit (lashops.js:368).
 - [x] BUG-64 [script for office; beach read] When his own brain picks LA for the office or the beach he does something random: `office:shift` doesn't exist (it is `city:officeTower`), beach is not mapped (`coast:beach`) (agent.js:2588).
 
-- [ ] BUG-66 [measured by welding #5] The forklift can plan a run through the CNC wing's back wall: the road area in flOnFloor (forklift.js:652) reaches the hangar's back wall line over its full width and overlaps the wing. Owner: Workshop #10.
+- [x] BUG-66 (on main with fix/workshop-work 4f21a28d) [measured by welding #5] The forklift can plan a run through the CNC wing's back wall: the road area in flOnFloor (forklift.js:652) reaches the hangar's back wall line over its full width and overlaps the wing. Owner: Workshop #10.
 
 - [x] BUG-67 [live, 4 of 4] A reload in the middle of an LA visit doesn't bring him back to LA as the code intends: it tries once, about 1.5 s after the LA code loads, and he is already busy at home by then (latrip.js:1113). `resume` stays set, so a later reload within 2 h can still send him off unexpectedly. Fix: queue the resume with doWhenFree and clear it when it runs or expires. Owner: LA #1, with BUG-61.
 
@@ -74,9 +74,9 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 
 - [ ] BUG-46 [measured by welding #5 in the built game] Welded shop orders have single parts over 25 kg that he carries by hand (steel cabinet 62.1 kg, workbench 52.8, chair 50.9, bed frame 44.3, wheelbarrow 38.8, crate 32.7; 24 of 165 product names): makerWeldRun has no weight guard. Two of his own sculptures too (Dome 46.2, Mountain 29.2), AI designs up to at least 268.7. Owner: welding #5, a real-size shop crane at the weld station.
 
-- [ ] BUG-56 [read] Starting one dig site too many drops the oldest from the list but leaves its hole and dirt pile until a reload (mining.js:275).
-- [ ] BUG-57 [script] The second grain season can miss its fertilizer when the first starts and sells in the same world year (farm.js:1019). Related: farmListRequest returns an already fulfilled list (:298). Rare: months of play.
-- [ ] BUG-58 [script] A blocked farm chore repeats "has to wait" and "came through" in the diary, 5 entries in 20 minutes (farm2year.js:203/220, agenda.js:139).
+- [ ] BUG-56 [read] Starting one dig site too many drops the oldest from the list but leaves its hole and dirt pile until a reload (mining.js:275). FIXED on fix/audit-life: he fills the oldest hole in first (tests/audit-life.test.js); tick when on main.
+- [ ] BUG-57 [script] The second grain season can miss its fertilizer when the first starts and sells in the same world year (farm.js:1019). Related: farmListRequest returns an already fulfilled list (:298). Rare: months of play. FIXED on fix/audit-life (tests/audit-life.test.js); tick when on main.
+- [ ] BUG-58 [script] A blocked farm chore repeats "has to wait" and "came through" in the diary, 5 entries in 20 minutes (farm2year.js:203/220, agenda.js:139). FIXED on fix/audit-life (tests/audit-life.test.js); tick when on main.
 
 - [x] BUG-65 [read] News from home held back while he is in LA is never shown (laToastHeld, latrip.js:57/1039). Fix: show it when he is home.
 
@@ -87,7 +87,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [x] BUG-70 [read by Bug fixes saves+shop #1] Phone: native.js:89-97 moves every kelo1_ setting out of localStorage at start, but settings such as the frame cap and camera choices are read from localStorage, so they are probably lost at each launch. Owner: Bug fixes saves+shop #1 (fix/audit-saves2).
 - [x] BUG-71 [live, once] He got wedged in the plants beside the Museum (-14.25, -12.57) with no path anywhere, and had to be moved out by hand. Owner: Bug fixes world+chat #1.
 - [x] BUG-72 [read] An FDM print that should fail still counts as good: the failure is ignored once he leaves the printer running. Owner: Bug fixes saves+shop #1 (fix/audit-saves2).
-- [ ] BUG-73 [live, 3 of 3] The forklift doesn't pick up a crate on the Post Office pad: twice it stopped 0.21 rad off line (limit 0.2, forklift.js), once at the turning circle; after 3 tries he carries the goods in himself. Owner: Driving #19.
+- [x] BUG-73 (on main with fix/pad-crate) [live, 3 of 3] The forklift doesn't pick up a crate on the Post Office pad: twice it stopped 0.21 rad off line (limit 0.2, forklift.js), once at the turning circle; after 3 tries he carries the goods in himself. Owner: Driving #19.
 
 - [ ] BUG-74 [live, 5 of 5 test sites] The motor grader can't turn round at the road's end for its second pass (gradeRoadPasses: manoeuvre-failed, then stuck), with nothing else in the way. Owner: Driving #19.
 - [x] BUG-75 [read] The rain wish always reads "needs code": wishfeatures.js:92 rainHook calls setWeather, which doesn't exist. Owner: Bug fixes world+chat #1.
@@ -101,7 +101,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-81 (done on fix/la-realism, waits for its merge) [read] LA ice cream shop: the mint chip cup and the root beer float show a cone; the real cone models of fix/item-models are not used yet (lacoast.js). Owner: LA #1.
 - [ ] BUG-82 [read] Oil change (maintenance.js): the 9 real tool models of fix/item-models are not used yet, and he carries the 0.88 m drain pan on casters instead of rolling it. Owner: after fix/job-times, first free machine.
 
-- [ ] BUG-83 [live and read by Bug fixes saves+shop #2] The e-scooter goes into his belongings as bare text without a name (escooter.js, belongings.push(SCOOTER_NAME)), so putAwayItems (storehouse.js:1156) throws that entry out; the scooter itself stays in his vehicles. Owner: next saves+shop machine.
+- [ ] BUG-83 [live and read by Bug fixes saves+shop #2] The e-scooter goes into his belongings as bare text without a name (escooter.js, belongings.push(SCOOTER_NAME)), so putAwayItems (storehouse.js:1156) throws that entry out; the scooter itself stays in his vehicles. Owner: next saves+shop machine. FIXED on fix/audit-life (tests/audit-life.test.js); tick when on main.
 
 - [x] BUG-84 (white glare fixed, on main; whether the black blocks on Windows go too is not known, Jeremiah has to look) [measured by LA #1, on main too] A huge white glare covers up to half the picture on Medium and High, in LA and perhaps at home: three.js's bump map divides by zero on thin edge-on boxes and the bloom spreads the bad pixels. May also be the cause of the black blocks at home (not checked). Owner: LA #1, fix/bump-glare from main.
 - [ ] BUG-85 (tools, carrying and plain reaches fixed, on main; still crossed: e-scooter grips gearmodels.js:475-477, Item models #2; arcade joystick lacoast.js:975-977, LA #2) [seen by New chores #2 and WS glass+CNC #6] Crossed arms: keloLeftArm sits on the RIGHT of the way he faces, so two-handed code that gives it the left grip crosses his arms. Owners: Item models #2 (tools, carrying), Workshop #11 (workshop), welding #5; the mower is fixed on fix/new-chores2 53e9213.
@@ -113,11 +113,23 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-89 [read by Bug fixes life #1] Reading at the NetNode and 10 similar walks count even when he never got there (knowhow.js:169, paintstudio.js:211, seasons.js:116, trips.js:874, refpaint.js:684, photobrowse.js:132, projects.js:355, goaltemplates.js:178, assembly.js:577, netnode.js:320, upgrades.js:1070). Owner: Bug fixes life #1, fix/audit-life2.
 - [ ] BUG-90 [read by Bug fixes life #1] Same for project work and setting a build down (projects.js:485/531), tool repair (materials.js:459) and takeout (takeout.js:32). Owner: Bug fixes life #1.
 
-- [ ] BUG-91 [seen by Materials #2] His thigh goes through the forklift seat when he sits in it. Owner: Driving #20.
+- [ ] BUG-91 [seen by Materials #2] His thigh goes through the forklift seat when he sits in it. Owner: Driving #20. Driving #21: not only the forklift, in nearly every cab his knees and shins go 8 to 15 cm into the front of the cushion; being fixed for all on fix/driving-next.
 - [ ] BUG-92 [seen by Materials #2 on fix/materials2] Things get wet under porches and under farm buildings he puts up himself. Owner: Materials #2, fix/materials3.
 - [ ] BUG-93 [seen by Materials #2] Plates beside a weld and plasma-cut steel do not glow, crane hooks do not swing. Owner: Materials #2, after the Workshop branches are on main.
 
 - [ ] BUG-94 [seen once by Performance #2 on fix/freeze-rest, not compared with main] In a busy session the pickup's drive timed out and the drive after it failed. Owner: Driving #21.
+
+- [ ] BUG-95 [measured by WS glass+CNC #7, on main too] Roofs on Auto: the north building's roof hides when he is only near the Workshop (js/look.js lookRoofBox). Owner: camera #5.
+- [ ] BUG-96 [measured by camera #5, same code on main] waitForArrival loops without a pause while another trip has him seated at the NetNode: the game freezes for about 15 s. Fixed with a test on fix/ws-explore (called BUG-91 there).
+
+- [ ] BUG-97 [checked in the running code by Materials #3, on main too] In winter inSnow() (js/seasons.js) is true indoors everywhere but the Workshop: without snow gear he walks at 0.28 speed in his house, the cafe, storehouse, museum and north building, sinks 28 cm into the floor and can get "Stuck in deep snow!". Owner: New chores #3, fix/snow-indoors from main.
+
+- [ ] BUG-98 [seen by the coordinator in a picture of fix/materials2] The two welding gloves he carries hover between his hands, neither hand touches them. Owner: Welding #6, with BUG-78.
+
+- [ ] BUG-99 [live, one run by Bug fixes life #1, cause not proven] Farm spreader job gave up on strip 1 ("a clear run across the field"); complete runs also log 'stuck' as the tractor leaves the spreader hitch at (328, -110). The game retries after 5 min. Owner: Driving #21, after its gates.
+- [ ] BUG-100 [reported by Bug fixes life #1, not measured by the coordinator] tests/forklift-sheet-bed.test.js takes 313 s alone (over 100 s on main 4952950); find the slow loop, keep every check. Owner: Driving #21, after BUG-99.
+
+- [ ] BUG-101 [read in the code; Jeremiah 2026-12-22: "make sure the window version doesn't download from a browser instead running its own connection"] The portable Windows app sends him to the browser for a new app version (shell-updater.js autoDownload off, "Open download page"), and so does 'needs-app-update'. Game updates and the installed app already download over the app's own connection. Owner: Windows app #1, fix/windows-own-updates. Needs a new Windows release at the end (Jeremiah's yes).
 
 **On branches, not on main (fix before their merge)**
 - [ ] BUG-40 [read] fix/fuel-real-2: the fuel depot's levels are lost on reload, fuelDepot is not in the initial state (fueldepot.js:33). Sent to Driving #19.
@@ -130,6 +142,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [x] BUG-45 Graphics level change about 0.5 s, minimap 51 ms, render cost per frame. Performance render #1.
 
 ## Menu merge (2026-12-18)
+- **2026-12-22 merge (Jeremiah: "Put all five sets live"):** `fix/pad-crate` 8f08c7c1, `fix/fuel-real-2` ecbe2df8, `fix/freeze-rest` 350938f3, `fix/ws-glass-cnc` ce8b8332, `fix/materials2` 068bda9e. npm test on the merge commit 2242 pass, 0 fail, 8 skipped; smoke 145 models, 0 errors; both builds; old save ok. High, headless, 20 s after the world is shown: 0 frames over 100 ms (before: 5, worst 0.6 s).
 - **2026-12-22 merge (Jeremiah: "Yea" to the Workshop update, uncrossed arms and new item models):** `fix/item-models2` second set 989d9bb, `fix/workshop-work` 65b36dd0 (code 7407eb7b). npm test on the merge commit 2169 pass, 0 fail, 8 skipped; smoke 145 models, 0 errors; both builds; old save ok. A full drawn picnic run on the merged code has not been reported yet.
 - **2026-12-22 merge (Jeremiah: "Yes" to the white glare fix):** `fix/bump-glare` 60520049 (BUG-84). npm test on the merge commit 2091 pass, 0 fail, 8 skipped; smoke, both builds, old save ok.
 - **2026-12-22 merge (Jeremiah: "Put all ten sets live"):** `fix/audit-saves2` f4ae8345, `fix/item-models` a2e44670, `fix/perf-render` 614745c, `fix/new-chores` 5359ad9 + 53e9213, `fix/la-entry` a3256c6, `fix/audit-world` 48cb3092, `fix/snow-turnback` b9869781, `fix/std-vehicles3` af805b2b (squashed into one commit, its old history has a few commits with a wrong author name), `fix/materials` c2e4ae5, `fix/item-models2` f090bbe. npm test 2090 pass, 0 fail, 8 skipped on the merged tree; smoke 142 models, 0 errors; both builds; old save from main loads (bal 1234). BUG-61, 63, 64, 65, 67 are proven by unit tests, not live. The desktop graphics setting in desktop/main.js only takes effect with the next app release.

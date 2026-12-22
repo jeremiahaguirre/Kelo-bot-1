@@ -426,7 +426,7 @@ const firewoodWorkers = new Set();
 async function workFirewoodPile(pile) {
       if (!pile || firewoodWorkers.has(pile.id)) return 0;
       firewoodWorkers.add(pile.id);
-      try { return await workFirewoodPileOnce(pile); } finally { firewoodWorkers.delete(pile.id); }
+      try { return await workFirewoodPileOnce(pile); } finally { firewoodWorkers.delete(pile.id); if (typeof splitDone === 'function') splitDone(); }
     }
 async function workFirewoodPileOnce(pile) {
       const S = (typeof TOWN_LOCATIONS !== 'undefined' && TOWN_LOCATIONS.storehouse) || null;
@@ -437,7 +437,7 @@ async function workFirewoodPileOnce(pile) {
       while (pile.unsplit > 0) {   // (never below 0)
         state.speechBubble = `Splitting load ${pile.split + 1} of ${pile.split + pile.unsplit}...`;
         renderAllUI();
-        await chopWorkFor(chopWorkMs(CHOP_SPLIT_REAL_MIN_PER_LOAD), 'digging');
+        await chopWorkFor(chopWorkMs(CHOP_SPLIT_REAL_MIN_PER_LOAD), 'digging', k => { if (typeof splitStroke === 'function') splitStroke(k); }); // (js/breakage.js)
         if (pile.unsplit <= 0 || !arrivedAt(atPile)) break;
         pile.unsplit--; pile.split++;
         saveFirewoodPiles();

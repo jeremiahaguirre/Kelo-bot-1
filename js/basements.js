@@ -1240,14 +1240,21 @@ async function asrsPlaceJob(site, job, cur, checkedIn) {
       if (typeof setStorehouseShuttlePose === 'function') setStorehouseShuttlePose(C.x, C.y);
       const intakeW = siteToWorld(site, C.x, C.intakeZ, C.y + deckTop);
       setAsrsActiveOrder('place', itemLabel, bay, 'intake', intakeW);
-      tripMood(`Placing ${itemLabel} on intake conveyor${bay ? ` -> ${bay}` : ''}`);
+      const onBelt = job.waiting ? site.asrsWaiting : null;
+      site.asrsWaiting = null;
+      if (!onBelt) tripMood(`Placing ${itemLabel} on intake conveyor${bay ? ` -> ${bay}` : ''}`);
       tripFace(intakeW);
+      let transitObj = onBelt;
+      if (!onBelt) {
       indoorTrip.pose = () => reachPose(intakeW.y - indoorTrip.pos.y, 0.45);
       const intakeReach = () => intakeW;
       if (typeof setKeloReach === 'function') setKeloReach(intakeReach);
       await tripPause(450);
 
-      const transitObj = asrsTransitModel(site, job.carry);
+      const only = second => () => { const o = job.also(); o.children.forEach(c => { if (Boolean(c.userData.rider) !== second) c.visible = false; }); return o; };
+      transitObj = asrsTransitModel(site, job.also ? only(false) : job.carry);
+      const second = job.also ? asrsTransitModel(site, only(true)) : null;
+      if (second) { second.position.set(C.x, C.y + deckTop, C.intakeZ); second.visible = false; }
       if (transitObj) {
         transitObj.position.set(C.x, C.y + deckTop, C.intakeZ);
         transitObj.visible = false;
@@ -1260,8 +1267,10 @@ async function asrsPlaceJob(site, job, cur, checkedIn) {
         if (typeof keloHandoffSettled === 'function') await keloHandoffSettled();
       }
       if (transitObj) transitObj.visible = true;
+      if (second) { second.visible = true; site.asrsWaiting = second; }
       if (typeof clearKeloReach === 'function') clearKeloReach(intakeReach);
       indoorTrip.pose = null;
+      }
 
       // Belt runs in reverse through the RFID scanner arch to the AS/RS transfer node
       setAsrsActiveOrder('place', itemLabel, bay, 'conveyor', intakeW);
@@ -1389,7 +1398,7 @@ async function runIndoorTrip(siteKey, jobs) {
           const job = sorted[ji];
           const isAsrs = job.mode === 'asrs-take' || job.mode === 'asrs-place';
           const want = isAsrs ? 0 : (job.level || 0);
-          if ((job.mode === 'place' || job.mode === 'asrs-place') && job.carry && typeof setCarriedObject === 'function' && (typeof carriedObject === 'undefined' || !carriedObject)) setCarriedObject(job.carry(), 0, { inHand: true }); // (the next thing he brought: already in his arms)
+          if ((job.mode === 'place' || job.mode === 'asrs-place') && job.carry && !job.waiting && typeof setCarriedObject === 'function' && (typeof carriedObject === 'undefined' || !carriedObject)) setCarriedObject(job.carry(), 0, { inHand: true }); // (the next thing he brought: already in his arms)
           if (want !== level) {
             const entry = stairEntry(site);
             if (!basementBuilt) {

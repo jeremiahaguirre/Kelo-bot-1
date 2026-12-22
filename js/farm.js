@@ -1906,7 +1906,8 @@ async function farmLandStep(key) {
             const [ax, az, bx, bz] = run[i];
             const len = Math.hypot(bx - ax, bz - az);
             if (total > 0 && (acc + len) / total <= done0 + 1e-6) { acc += len; continue; }
-            if (!(await farmGo({ x: ax, z: az }, 300000))) return farmRouteWait('reaching the fence line');
+            // (carrying on after a break: straight to where the next post goes, not back to this run's first corner)
+            if (acc / total >= done0 - 1e-6 && !(await farmGo({ x: ax, z: az }, 300000))) return farmRouteWait('reaching the fence line');
             const lenM = len / FARM_U, posts = Math.max(1, Math.round(lenM / 5));
             const postMs = typeof jobMs === 'function' ? jobMs('farm.fence.per', 1, lenM / posts) : 0;
             for (let j = 1; j <= posts; j++) {

@@ -274,12 +274,12 @@ function skinHang(R, add, nu, nv, f, mat, o = {}) { const m = skinCloth(keloMesh
 const KELO_SKINS = [
   {
     id: 'classic', name: 'Classic', priceCents: 0, currency: 'USD', rarity: 'standard',
-    blurb: 'His own round teal body, cream panels and headphone ears.',
+    blurb: 'A round teal robot with cream panels and headphone ears.',
     palette: {}, shape: null, parts: null, view: { yaw: 0.35, elev: 0.08 }
   },
   {
-    id: 'explorer', name: 'Explorer', priceCents: 99, currency: 'USD', rarity: 'standard',
-    blurb: 'Heavy field armour: a huge dome helmet with stacked ear modules and twin aerials, big shoulder pads and gauntlets, a wide hip plate on wheel joints and big shin shells.',
+    id: 'explorer', name: 'Astronaut', priceCents: 99, currency: 'USD', rarity: 'standard',
+    blurb: 'A white space suit with a huge round helmet, two aerials and big boots.',
     view: { yaw: 0.12, elev: -0.05 },
     palette: {
       shell: { color: 0xf3f4f5, metalness: 0.05, roughness: 0.4, clearcoat: 0.5, clearcoatRoughness: 0.2 },
@@ -368,8 +368,8 @@ const KELO_SKINS = [
     }
   },
   {
-    id: 'twirl', name: 'Twirl', priceCents: 199, currency: 'USD', rarity: 'epic',
-    blurb: 'A giant glossy pearl head with swirls on the crown, two thick curled horns and huge glowing almond eyes, on a tiny dark body in a flared white dress, with thin glowing limbs and white shoes.',
+    id: 'twirl', name: 'Dancer', priceCents: 199, currency: 'USD', rarity: 'epic',
+    blurb: 'A shiny white head with two curled horns and big eyes, in a wide white dress.',
     view: { yaw: -0.35, elev: 0.0 },
     palette: {
       shell: { color: 0xf2f3f6, metalness: 0.35, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.03 },
@@ -479,8 +479,8 @@ const KELO_SKINS = [
     }
   },
   {
-    id: 'kitbot', name: 'Kitbot', priceCents: 149, currency: 'USD', rarity: 'rare',
-    blurb: 'A chibi space cat: a huge white helmet with a magenta rim round a dark screen face, cat ears and magenta headphones, on a short stubby suit with a colour-bar chest panel.',
+    id: 'kitbot', name: 'Space Cat', priceCents: 149, currency: 'USD', rarity: 'rare',
+    blurb: 'A white space suit with cat ears, pink headphones and a dark screen for a face.',
     view: { yaw: 0.15, elev: 0.05 },
     palette: {
       shell: { color: 0xf9f9fb, metalness: 0.03, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.08 },
@@ -558,7 +558,7 @@ const KELO_SKINS = [
   },
   {
     id: 'marshmallow', name: 'Marshmallow', priceCents: 149, currency: 'USD', rarity: 'rare',
-    blurb: 'Soft-touch pastel pink: a smooth round head with a little window face and a gold side lens, a loose sweater with a light-up chest panel, wide sleeves and trousers, and chunky round shoes.',
+    blurb: 'A soft pink robot in a loose sweater and chunky round shoes.',
     view: { yaw: 0.6, elev: -0.2 },
     palette: {
       shell: { kind: 'std', color: 0xf7d0d2, metalness: 0, roughness: 0.82 },
@@ -621,8 +621,8 @@ const KELO_SKINS = [
     }
   },
   {
-    id: 'spark', name: 'Spark', priceCents: 299, currency: 'USD', rarity: 'legendary',
-    blurb: 'A chibi silver bot: a huge helmet with a big black visor face, sparkling eyes and a smile, glowing ear spikes and crown light, a small body with a blue core, and stubby glowing limbs on chunky boots.',
+    id: 'spark', name: 'Lightning Bot', priceCents: 299, currency: 'USD', rarity: 'legendary',
+    blurb: 'A silver robot with a big black visor, glowing blue rings and a spike on each ear.',
     view: { yaw: 0.25, elev: 0.15 },
     palette: {
       shell: { color: 0xd5dae2, metalness: 0.75, roughness: 0.18, clearcoat: 0.9, clearcoatRoughness: 0.06 },
@@ -701,8 +701,8 @@ const KELO_SKINS = [
     }
   },
   {
-    id: 'ember', name: 'Ember', priceCents: 399, currency: 'USD', rarity: 'legendary',
-    blurb: 'A young dragon bot: emerald scales and a gold belly, a snout with ember eyes, swept-back horns and spines, bat wings that beat slowly, a swaying spade tail and a furnace glowing in his chest.',
+    id: 'ember', name: 'Dragon', priceCents: 399, currency: 'USD', rarity: 'legendary',
+    blurb: 'A green dragon with gold horns, bat wings and a swaying tail.',
     view: { yaw: 0.7, elev: 0.05 },
     palette: {
       shell: { color: 0x1f7a5a, metalness: 0.35, roughness: 0.32, clearcoat: 0.8, clearcoatRoughness: 0.12 },
@@ -805,8 +805,8 @@ const KELO_SKINS = [
     }
   },
   {
-    id: 'aegis', name: 'Aegis', priceCents: 449, currency: 'USD', rarity: 'legendary',
-    blurb: 'A knight in polished steel: a great helm with a glowing eye slit and a blue plume, layered pauldrons with gold trim, a sun emblem on his breastplate, and a royal-blue cape and tabard that swing as he strides.',
+    id: 'aegis', name: 'Knight', priceCents: 449, currency: 'USD', rarity: 'legendary',
+    blurb: 'A knight in steel armour with a blue plume, a cape and a gold sun on his chest.',
     view: { yaw: 0.45, elev: 0.0 },
     palette: {
       shell: { color: 0xcfd5de, metalness: 0.92, roughness: 0.18, clearcoat: 0.6, clearcoatRoughness: 0.08 },
@@ -888,8 +888,8 @@ const KELO_SKINS = [
     }
   },
   {
-    id: 'nebula', name: 'Nebula', priceCents: 499, currency: 'USD', rarity: 'legendary',
-    blurb: 'Made of night sky: a body full of stars and glowing nebula clouds, a dark visor with star-white eyes, violet light at every joint, a planet ring round his head, little moons in orbit and hover rings under his feet.',
+    id: 'nebula', name: 'Galaxy', priceCents: 499, currency: 'USD', rarity: 'legendary',
+    blurb: 'A body full of stars, with a ring round his head and three little moons.',
     view: { yaw: 0.3, elev: 0.1 },
     palette: {
       shell: { color: 0xffffff, metalness: 0.2, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.05, emissive: 0xffffff, emissiveIntensity: 0.55 },
@@ -958,7 +958,7 @@ const KELO_SKINS = [
   },
   {
     id: 'clockwork', name: 'Clockwork', priceCents: 349, currency: 'USD', rarity: 'legendary',
-    blurb: 'A steam-age gentleman bot in brass and copper: a top hat with a gear band, brass lens eyes and a monocle chain, gauge ears, a boiler body with gears turning behind a glass chest window, and piston arms.',
+    blurb: 'A brass robot in a top hat, with gears turning behind a window in his chest.',
     view: { yaw: 0.55, elev: 0.05 },
     palette: {
       shell: { color: 0xc9a04a, metalness: 0.9, roughness: 0.32, clearcoat: 0.3 },
@@ -1065,10 +1065,10 @@ const KELO_SKINS = [
     const _shape = (head, torso, arm, leg, boot, extra) => ({ ...KELO_SHAPE_CLASSIC, head, torso, arm, leg, boot, ...extra });
     const _hex = (r, h) => new THREE.CylinderGeometry(r, r * 0.92, h, 6);
     return [
-      // 1. TECH — Titanium Pro (Rare): angular mech crest, cyclops visor, swept jetpack thrusters
+      // 1. Jet Pilot
       {
-        id: 'titanium_pro', name: 'Titanium Pro', category: 'tech', priceCents: 299, currency: 'USD', rarity: 'rare',
-        blurb: 'Aerospace titanium mech with swept jetpack thrusters and ice-blue cyclops visor.',
+        id: 'titanium_pro', name: 'Jet Pilot', category: 'tech', priceCents: 299, currency: 'USD', rarity: 'rare',
+        blurb: 'A silver robot with a blue visor and two jet engines on his back.',
         palette: { shell: { color: 0xcbd5e1, metalness: 0.82, roughness: 0.2 }, cream: { color: 0xf8fafc, roughness: 0.3 }, cover: { color: 0x334155, metalness: 0.65 }, eye: { color: 0x38bdf8 }, eyeGlow: { color: 0x38bdf8 }, led: { color: 0x38bdf8 } },
         shape: _shape({ kind: 'lathe', profile: skinBallHead(0.32, 0.04, 0.92), sx: 1.08, sz: 0.95 }, { kind: 'lathe', profile: [[0, 0.16], [0.22, 0.2], [0.28, 0.44], [0.24, 0.6], [0, 0.63]], sx: 1.12, sz: 0.88 }, { kind: 'capsule', shoulder: 0.075, upper: [0.05, 0.048], elbow: 0.055, fore: [0.09, 0.08] }, { kind: 'capsule', hip: 0.075, thigh: [0.068, 0.06], knee: 0.065, shin: [0.095, 0.085] }, { kind: 'box', w: 0.14, h: 0.09, l: 0.24, toe: 0.05, sole: 0.025 }, { ears: 'none', antenna: false }),
         parts(M, R, add) {
@@ -1083,10 +1083,10 @@ const KELO_SKINS = [
           });
         }
       },
-      // 2. TECH — Carbon Stealth (Epic): faceted stealth cowl, dual crimson NVGs, dorsal stealth fins
+      // 2. Spy
       {
-        id: 'carbon_stealth', name: 'Carbon Stealth', category: 'tech', priceCents: 399, currency: 'USD', rarity: 'epic',
-        blurb: 'Faceted matte-carbon recon chassis with dual crimson NVGs and dorsal stealth fins.',
+        id: 'carbon_stealth', name: 'Spy', category: 'tech', priceCents: 399, currency: 'USD', rarity: 'epic',
+        blurb: 'A black robot with red night-vision goggles.',
         palette: { shell: { color: 0x18181b, metalness: 0.45, roughness: 0.42 }, cream: { color: 0x27272a, roughness: 0.5 }, cover: { color: 0x09090b, metalness: 0.7 }, eye: { color: 0xf43f5e }, eyeGlow: { color: 0xf43f5e }, led: { color: 0xf43f5e } },
         shape: _shape({ kind: 'lathe', profile: [[0, -0.04], [0.26, 0.04], [0.3, 0.28], [0.24, 0.52], [0, 0.56]], sx: 1.0, sz: 1.08 }, { kind: 'lathe', profile: [[0, 0.16], [0.18, 0.22], [0.25, 0.46], [0.21, 0.6], [0, 0.63]], sx: 1.05, sz: 0.82 }, KELO_SHAPE_CLASSIC.arm, KELO_SHAPE_CLASSIC.leg, KELO_SHAPE_CLASSIC.boot, { ears: 'none', antenna: false, mouth: false }),
         parts(M, R, add) {
@@ -1099,10 +1099,10 @@ const KELO_SKINS = [
           });
         }
       },
-      // 3. TECH — Arctic Rescue (Rare): emergency strobe dome, snow-tread boots, med-pack & twin whip antennas
+      // 3. Snow Rescue
       {
-        id: 'arctic_rescue', name: 'Arctic Rescue', category: 'tech', priceCents: 249, currency: 'USD', rarity: 'rare',
-        blurb: 'Glacier-white polar responder with roof strobe beacon, med-kit pack, and snow treads.',
+        id: 'arctic_rescue', name: 'Snow Rescue', category: 'tech', priceCents: 249, currency: 'USD', rarity: 'rare',
+        blurb: 'A white robot with an orange warning light and a first-aid pack.',
         palette: { shell: { color: 0xf8fafc, roughness: 0.28 }, cream: { color: 0xf97316, roughness: 0.38 }, cover: { color: 0x1e293b }, eye: { color: 0x38bdf8 }, eyeGlow: { color: 0x38bdf8 }, led: { color: 0xf97316 } },
         shape: _shape({ kind: 'lathe', profile: skinBallHead(0.31, 0.04, 0.96), sx: 1.04, sz: 1.0 }, KELO_SHAPE_CLASSIC.torso, KELO_SHAPE_CLASSIC.arm, KELO_SHAPE_CLASSIC.leg, { kind: 'box', w: 0.17, h: 0.11, l: 0.28, toe: 0.06, sole: 0.04 }, { ears: 'none', antenna: false }),
         parts(M, R, add) {
@@ -1115,10 +1115,10 @@ const KELO_SKINS = [
           [-1, 1].forEach(s => add(R.body, keloMesh(new THREE.CylinderGeometry(0.008, 0.012, 0.45, 8), M.cover, { pos: [s * 0.14, 0.72, -0.24] })));
         }
       },
-      // 4. TECH — Cobalt Racer ⭐ LEGENDARY: aerodynamic aero-head, GT rear spoiler, spinning chest turbo-fan
+      // 4. Race Car
       {
-        id: 'cobalt_racer', name: 'Cobalt Racer', category: 'tech', priceCents: 549, currency: 'USD', rarity: 'legendary',
-        blurb: 'Legendary half robot, half race car: a nose-cone chest with a jet fan, racing slicks on his shoulders and heels that turn as he goes, a carbon rear wing and flaming exhausts.',
+        id: 'cobalt_racer', name: 'Race Car', category: 'tech', priceCents: 549, currency: 'USD', rarity: 'legendary',
+        blurb: 'A blue race car robot with tyres on his shoulders, a jet fan and a rear wing.',
         palette: { shell: { color: 0x1246d8, metalness: 0.45, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.05 }, cream: { color: 0xf6f8fb, roughness: 0.25, clearcoat: 1 }, cover: { color: 0x3a3f48, surface: 'carbon' }, joint: { color: 0x15181d, roughness: 0.6 }, rubber: { color: 0x101114 }, amber: { color: 0xffd21a, roughness: 0.3, emissive: 0x4a3000, emissiveIntensity: 0.4 }, glass: { color: 0x080d18, roughness: 0.04 }, eye: { color: 0xffe04a }, eyeGlow: { color: 0xffc21a, opacity: 0.45 }, led: { color: 0xff3a2a } },
         shape: _shape({ kind: 'lathe', profile: [[0, 0.0], [0.17, 0.0], [0.22, 0.06], [0.25, 0.16], [0.255, 0.27], [0.23, 0.38], [0.16, 0.46], [0.07, 0.49], [0, 0.495]], sx: 0.98, sz: 1.32 },
           { kind: 'lathe', profile: [[0, 0.02], [0.13, 0.03], [0.17, 0.12], [0.22, 0.28], [0.25, 0.42], [0.23, 0.53], [0.14, 0.62], [0, 0.65]], sx: 1.02, sz: 0.86 },
@@ -1166,10 +1166,10 @@ const KELO_SKINS = [
           if (R.rain) R.rain.material.color.setHex(Math.sin(t * 9) > 0 ? 0xff2a1a : 0x5a0a06);
         }
       },
-      // 5. TECH — Copper Foundry ⭐ LEGENDARY: heavy furnace chest with pulsing molten core & twin smokestacks
+      // 5. Blacksmith
       {
-        id: 'copper_foundry', name: 'Copper Foundry', category: 'tech', priceCents: 599, currency: 'USD', rarity: 'legendary',
-        blurb: 'Legendary walking furnace: a pot-bellied hammered copper stove with a barred fire door, a tiny welder-visored head, a leather apron and two chimneys that puff smoke.',
+        id: 'copper_foundry', name: 'Blacksmith', category: 'tech', priceCents: 599, currency: 'USD', rarity: 'legendary',
+        blurb: 'A copper furnace on legs, with glowing coals, two smoking chimneys and a leather apron.',
         palette: { shell: { color: 0xc4703a, metalness: 0.95, roughness: 0.32, surface: 'hammered' }, cream: { color: 0xd9ad4c, metalness: 0.95, roughness: 0.28, surface: 'brass' }, cover: { color: 0x34302e, metalness: 0.6, roughness: 0.6, surface: 'castiron' }, joint: { color: 0x2a2624, roughness: 0.7 }, rubber: { color: 0x1c1815 }, amber: { color: 0xd9ad4c, metalness: 0.9, roughness: 0.3 }, glass: { color: 0x120804 }, eye: { color: 0xffc04a }, eyeGlow: { color: 0xff7a10, opacity: 0.6 }, led: { color: 0xff8a2a } },
         shape: _shape({ kind: 'lathe', profile: [[0, 0.0], [0.19, 0], [0.205, 0.02], [0.205, 0.26], [0.19, 0.32], [0.14, 0.38], [0.06, 0.41], [0, 0.415]], sx: 1.05, sz: 1.0 },
           { kind: 'lathe', profile: [[0, -0.16], [0.17, -0.155], [0.26, -0.09], [0.315, 0.04], [0.33, 0.18], [0.31, 0.32], [0.25, 0.46], [0.19, 0.54], [0.17, 0.6], [0.17, 0.64], [0, 0.65]], sx: 0.9, sz: 1.08 },
@@ -1224,10 +1224,10 @@ const KELO_SKINS = [
           (R.puffs || []).forEach(p => { const u = (t * 0.3 + p.userData.puff.at) % 1, o = p.userData.puff.top; p.position.set(o[0] + 0.05 * Math.sin(u * 6), o[1] + 0.05 + u * 0.5, o[2] - u * 0.18); p.scale.setScalar(0.35 + u * 1.1); p.material.opacity = 0.55 * (1 - u); });
         }
       },
-      // 6. NATURE — Okanagan Pine (Rare): ranger brimmed hat, pine-cone pack, hip lantern
+      // 6. Park Ranger
       {
-        id: 'okanagan_pine', name: 'Okanagan Pine', category: 'nature', priceCents: 199, currency: 'USD', rarity: 'rare',
-        blurb: 'Forest ranger Kelo with a wide-brim ranger hat, pine-cone backpack, and glowing trail lantern.',
+        id: 'okanagan_pine', name: 'Park Ranger', category: 'nature', priceCents: 199, currency: 'USD', rarity: 'rare',
+        blurb: 'A green robot in a wide ranger hat, with a lantern on his hip.',
         palette: { shell: { color: 0x15803d, roughness: 0.55 }, cream: { color: 0xd97706, roughness: 0.65 }, cover: { color: 0x14532d }, eye: { color: 0xa7f3d0 }, eyeGlow: { color: 0x34d399 }, led: { color: 0x4ade80 } },
         shape: KELO_SHAPE_CLASSIC,
         parts(M, R, add) {
@@ -1239,10 +1239,10 @@ const KELO_SKINS = [
           add(R.body, keloMesh(new THREE.CylinderGeometry(0.06, 0.06, 0.025, 10), M.cover, { pos: [0.27, 0.29, 0.06] }));
         }
       },
-      // 7. NATURE — Autumn Maple (Rare): curved maple-leaf crown crest, flared autumn shoulder capes
+      // 7. Maple Leaf
       {
-        id: 'autumn_maple', name: 'Autumn Maple', category: 'nature', priceCents: 249, currency: 'USD', rarity: 'rare',
-        blurb: 'Crimson foliage spirit with a triple maple-leaf crown and flared autumn shoulder capes.',
+        id: 'autumn_maple', name: 'Maple Leaf', category: 'nature', priceCents: 249, currency: 'USD', rarity: 'rare',
+        blurb: 'A red robot in autumn colours with gold points on his head and shoulders.',
         palette: { shell: { color: 0xdc2626, roughness: 0.48 }, cream: { color: 0xf59e0b, roughness: 0.52 }, cover: { color: 0x451a03 }, eye: { color: 0xfef08a }, eyeGlow: { color: 0xfacc15 }, led: { color: 0xf97316 } },
         shape: _shape(KELO_SHAPE_CLASSIC.head, { kind: 'lathe', profile: [[0, 0.16], [0.24, 0.22], [0.25, 0.45], [0.19, 0.61], [0, 0.64]], sx: 1.04, sz: 0.88 }, KELO_SHAPE_CLASSIC.arm, KELO_SHAPE_CLASSIC.leg, KELO_SHAPE_CLASSIC.boot, { antenna: false }),
         parts(M, R, add) {
@@ -1254,10 +1254,10 @@ const KELO_SKINS = [
           });
         }
       },
-      // 8. NATURE — Glacial Frost ⭐ LEGENDARY: jagged ice-crystal crown, shoulder shards, orbiting snowflakes
+      // 8. Ice King
       {
-        id: 'glacial_frost', name: 'Glacial Frost', category: 'nature', priceCents: 549, currency: 'USD', rarity: 'legendary',
-        blurb: 'Legendary ice golem: a hulking giant of blue glacier ice with boulder shoulders, a small head under a frozen crown, a beard of icicles, a cold light beating in its chest and real six-sided snowflakes circling it.',
+        id: 'glacial_frost', name: 'Ice King', category: 'nature', priceCents: 549, currency: 'USD', rarity: 'legendary',
+        blurb: 'A big ice giant with a frozen crown, a glowing heart and snowflakes round him.',
         palette: { shell: { color: 0x8fd0ee, metalness: 0, roughness: 0.1, clearcoat: 1, clearcoatRoughness: 0.04, emissive: 0x0b4a78, emissiveIntensity: 0.35, surface: 'ice' }, cream: { color: 0xeaf8ff, roughness: 0.6, clearcoat: 0.2 }, cover: { color: 0x2c7fae, roughness: 0.2 }, joint: { color: 0x1d5c86, roughness: 0.3, emissive: 0x0a3a66, emissiveIntensity: 0.4 }, rubber: { color: 0x174a6c }, seam: { color: 0xbfe8fb }, amber: { color: 0xd8f4ff, roughness: 0.2 }, glass: { color: 0x05202f }, eye: { color: 0xe8fbff }, eyeGlow: { color: 0x4fd0ff, opacity: 0.75 }, led: { color: 0x7fe0ff } },
         shape: _shape({ kind: 'lathe', profile: [[0, 0], [0.12, 0.0], [0.19, 0.06], [0.215, 0.16], [0.205, 0.27], [0.15, 0.36], [0, 0.39]], sx: 1.05, sz: 1.0 },
           { kind: 'lathe', profile: [[0, -0.03], [0.15, -0.02], [0.18, 0.08], [0.24, 0.24], [0.3, 0.4], [0.315, 0.5], [0.28, 0.6], [0.18, 0.68], [0, 0.71]], sx: 0.95, sz: 0.95 },
@@ -1296,10 +1296,10 @@ const KELO_SKINS = [
           (R.flakes || []).forEach((m, i) => { const a = i * 0.698 + t * (0.35 + (i % 3) * 0.08), r = 0.66 + (i % 4) * 0.06, u = (i * 0.37 + t * 0.09) % 1; m.position.set(Math.sin(a) * r, 1.15 - u * 1.6, Math.cos(a) * r); m.rotation.set(t * 0.7 + i, t * 0.5 + i * 2, t * 0.4); });
         }
       },
-      // 9. NATURE — Lake Emerald (Rare): brass diving-bell helmet, porthole visor, twin scuba tanks, flipper boots
+      // 9. Diver
       {
-        id: 'lake_emerald', name: 'Lake Emerald', category: 'nature', priceCents: 249, currency: 'USD', rarity: 'rare',
-        blurb: 'Deep-water Okanagan diver with a brass-rimmed porthole helmet, twin scuba tanks, and flippers.',
+        id: 'lake_emerald', name: 'Diver', category: 'nature', priceCents: 249, currency: 'USD', rarity: 'rare',
+        blurb: 'A teal diver with brass rings on his helmet and two air tanks.',
         palette: { shell: { color: 0x0d9488, metalness: 0.45, roughness: 0.2 }, cream: { color: 0xd97706, metalness: 0.75, roughness: 0.28 }, cover: { color: 0x134e4a }, eye: { color: 0x5eead4 }, eyeGlow: { color: 0x2dd4bf }, led: { color: 0x2dd4bf } },
         shape: _shape({ kind: 'lathe', profile: skinBallHead(0.34, 0.05, 1.0), sx: 1.02, sz: 1.02 }, KELO_SHAPE_CLASSIC.torso, KELO_SHAPE_CLASSIC.arm, KELO_SHAPE_CLASSIC.leg, { kind: 'box', w: 0.18, h: 0.06, l: 0.34, toe: 0.09, sole: 0.02 }, { ears: 'none', antenna: false, mouth: false }),
         parts(M, R, add) {
@@ -1311,10 +1311,10 @@ const KELO_SKINS = [
           });
         }
       },
-      // 10. NATURE — Sunflower Field ⭐ LEGENDARY: 10-petal rotating sunflower halo, vine gauntlets, pollen core
+      // 10. Sunflower
       {
-        id: 'sunflower_field', name: 'Sunflower Field', category: 'nature', priceCents: 499, currency: 'USD', rarity: 'legendary',
-        blurb: 'Legendary walking sunflower: a huge seeded flower face in a ring of real petals, a leafy stem of a body growing out of a flowerpot, vines round his limbs and a bee that will not leave.',
+        id: 'sunflower_field', name: 'Sunflower', category: 'nature', priceCents: 499, currency: 'USD', rarity: 'legendary',
+        blurb: 'A sunflower with a face, growing out of a flowerpot, with a bee flying round him.',
         palette: { shell: { color: 0x5f9a3a, roughness: 0.62, clearcoat: 0.2, clearcoatRoughness: 0.6 }, cream: { color: 0x6b3f1c, roughness: 0.85, clearcoat: 0 }, cover: { color: 0x3f7a2a, roughness: 0.65 }, joint: { color: 0x3c6b26, roughness: 0.75 }, rubber: { color: 0x3a2413 }, amber: { color: 0xffc21f, roughness: 0.5 }, seam: { color: 0x35601f }, frame: { color: 0xc4683c, roughness: 0.9, metalness: 0, surface: 'terracotta' }, glass: { color: 0x1d1008, roughness: 0.16 }, eye: { color: 0xfff2a0 }, eyeGlow: { color: 0xffc83a, opacity: 0.4 }, led: { color: 0xffd23a }, cheek: { color: 0xff9a4a, opacity: 0.7 } },
         shape: _shape({ kind: 'lathe', profile: [[0, -0.02], [0.14, 0.0], [0.25, 0.08], [0.315, 0.2], [0.33, 0.31], [0.31, 0.42], [0.25, 0.53], [0.14, 0.61], [0, 0.63]], sx: 1.0, sz: 0.72 },
           { kind: 'lathe', profile: [[0, 0.02], [0.11, 0.03], [0.1, 0.14], [0.105, 0.28], [0.13, 0.42], [0.17, 0.53], [0.16, 0.6], [0.08, 0.645], [0, 0.65]], sx: 1.0, sz: 0.92 },
@@ -1354,10 +1354,10 @@ const KELO_SKINS = [
           if (R.bee) { const a = t * 1.5; R.bee.position.set(Math.cos(a) * (0.72 + 0.1 * Math.sin(t * 2.3)), 2.05 + 0.2 * Math.sin(t * 1.9), Math.sin(a) * 0.72); R.bee.rotation.set(0, -a, 0.2 * Math.sin(t * 5)); R.beeWings.forEach((w, i) => { w.rotation.z = (i ? 1 : -1) * 0.7 * Math.sin(t * 60); }); }
         }
       },
-      // 11. LA — Sunset Studio Gold ⭐ LEGENDARY: mirror-gold statue, spinning star-halo, red-carpet sash, drone
+      // 11. Gold Statue
       {
-        id: 'sunset_studio', name: 'Sunset Studio Gold', category: 'la', priceCents: 699, currency: 'USD', rarity: 'legendary',
-        blurb: 'Legendary golden movie camera on legs: a big glass lens for an eye, two film reels turning on his head, a film-strip sash, a red velvet cape and a trophy star on his chest.',
+        id: 'sunset_studio', name: 'Gold Statue', category: 'la', priceCents: 699, currency: 'USD', rarity: 'legendary',
+        blurb: 'A gold robot with a film camera for a head, two turning reels and a red cape.',
         palette: { shell: { color: 0xf0b63a, metalness: 1, roughness: 0.17, clearcoat: 0.8, clearcoatRoughness: 0.05 }, cream: { color: 0xffe6a6, metalness: 0.9, roughness: 0.24, clearcoat: 0.6 }, cover: { color: 0x17181c, metalness: 0.5, roughness: 0.4 }, joint: { color: 0x24262b, metalness: 0.5, roughness: 0.4 }, rubber: { color: 0x141518 }, seam: { color: 0x8a5c10 }, amber: { color: 0xf0b63a, metalness: 1, roughness: 0.2 }, glass: { color: 0x0a0714, metalness: 0.3, roughness: 0.03 }, eye: { color: 0xbfe6ff }, eyeGlow: { color: 0x7a5cff, opacity: 0.6 }, led: { color: 0xff3020 } },
         shape: _shape({ kind: 'box', w: 0.3, h: 0.36, d: 0.5, r: 0.05 },
           { kind: 'lathe', profile: [[0, -0.02], [0.12, 0], [0.14, 0.08], [0.17, 0.22], [0.225, 0.38], [0.235, 0.47], [0.2, 0.56], [0.12, 0.63], [0, 0.65]], sx: 1.08, sz: 0.8 },
@@ -1401,10 +1401,10 @@ const KELO_SKINS = [
           if (R.rec) R.rec.visible = t % 1.2 < 0.75;
         }
       },
-      // 12. LA — Hollywood Noir (Epic): tilted fedora, tuxedo bowtie, trench lapels, glowing silver monocle
+      // 12. Detective
       {
-        id: 'hollywood_noir', name: 'Hollywood Noir', category: 'la', priceCents: 399, currency: 'USD', rarity: 'epic',
-        blurb: 'Classic 1940s detective with a tilted fedora, tuxedo bowtie, trench lapels, and glowing monocle.',
+        id: 'hollywood_noir', name: 'Detective', category: 'la', priceCents: 399, currency: 'USD', rarity: 'epic',
+        blurb: 'A black robot in a tilted hat and a bow tie, with a monocle.',
         palette: { shell: { color: 0x0f172a, metalness: 0.35, roughness: 0.32 }, cream: { color: 0xf8fafc, roughness: 0.28 }, cover: { color: 0x020617 }, eye: { color: 0xe2e8f0 }, eyeGlow: { color: 0xf8fafc }, led: { color: 0xcbd5e1 } },
         shape: KELO_SHAPE_CLASSIC,
         parts(M, R, add) {
@@ -1418,10 +1418,10 @@ const KELO_SKINS = [
           add(R.body, keloMesh(new THREE.ConeGeometry(0.06, 0.1, 4), M.cover, { pos: [0.05, 0.52, 0.2], rot: [0, 0, Math.PI / 2] }));
         }
       },
-      // 13. LA — Pacific Surfer (Rare): retro shades visor, surfboard strapped to back, sandal boots
+      // 13. Surfer
       {
-        id: 'pacific_surfer', name: 'Pacific Surfer', category: 'la', priceCents: 299, currency: 'USD', rarity: 'rare',
-        blurb: 'Santa Monica surfer with wrap-around shades and a coral-striped surfboard strapped to his back.',
+        id: 'pacific_surfer', name: 'Surfer', category: 'la', priceCents: 299, currency: 'USD', rarity: 'rare',
+        blurb: 'A blue robot in dark sunglasses with a pink surfboard on his back.',
         palette: { shell: { color: 0x06b6d4, roughness: 0.26 }, cream: { color: 0xf472b6, roughness: 0.32 }, cover: { color: 0x164e63 }, eye: { color: 0xfef08a }, eyeGlow: { color: 0xfde047 }, led: { color: 0x22d3ee } },
         shape: _shape(KELO_SHAPE_CLASSIC.head, KELO_SHAPE_CLASSIC.torso, KELO_SHAPE_CLASSIC.arm, KELO_SHAPE_CLASSIC.leg, { kind: 'box', w: 0.14, h: 0.05, l: 0.25, toe: 0.04, sole: 0.02 }, { antenna: false }),
         parts(M, R, add) {
@@ -1432,10 +1432,10 @@ const KELO_SKINS = [
           add(R.body, board);
         }
       },
-      // 14. LA — Venice Pastel ⭐ LEGENDARY: glowing roller-skate wheels, oversized DJ headphones, spinning disco chest
+      // 14. Roller Disco
       {
-        id: 'venice_pastel', name: 'Venice Pastel', category: 'la', priceCents: 549, currency: 'USD', rarity: 'legendary',
-        blurb: 'Legendary roller-disco bot: a spinning mirror ball for a head, a boombox for a chest with speakers that thump and dancing level lights, flared trousers and light-up roller skates.',
+        id: 'venice_pastel', name: 'Roller Disco', category: 'la', priceCents: 549, currency: 'USD', rarity: 'legendary',
+        blurb: 'A mirror ball for a head, a boombox for a chest, flared trousers and roller skates.',
         palette: { shell: { color: 0xff9ecb, metalness: 0.1, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.08 }, cream: { color: 0x9fe8e0, roughness: 0.3, clearcoat: 0.8 }, cover: { color: 0x7a4fd0, roughness: 0.4 }, joint: { color: 0x4a2f86, roughness: 0.5 }, rubber: { color: 0x2c1d4e }, amber: { color: 0xfff08a, roughness: 0.4 }, glass: { color: 0x1a0f33 }, visor: { color: 0xff9ae6, opacity: 0.2 }, eye: { color: 0xfff6a0 }, eyeGlow: { color: 0xff6ad8, opacity: 0.55 }, led: { color: 0xff6ad8 } },
         shape: _shape({ kind: 'lathe', profile: skinBallHead(0.31, 0.0, 1.0), sx: 1, sz: 1 },
           { kind: 'box', w: 0.5, h: 0.44, d: 0.27, r: 0.07 },
@@ -1482,10 +1482,10 @@ const KELO_SKINS = [
           (R.spools || []).forEach(w => { w.rotation.z = -t * 2; }); (R.rollers || []).forEach(w => { w.rotation.x = R.roll; });
         }
       },
-      // 15. LA — Kuber VIP ⭐ LEGENDARY: glowing amber KUBER taxi roof sign, chrome grille, headlight knees
+      // 15. Kuber Driver
       {
-        id: 'kuber_vip', name: 'Kuber VIP', category: 'la', priceCents: 599, currency: 'USD', rarity: 'legendary',
-        blurb: 'Legendary taxi that stood up: a chrome grille and shining headlights on his chest, a windscreen for a face with wipers, a lit KUBER roof sign, wing mirrors, chequered doors and wheels at his heels.',
+        id: 'kuber_vip', name: 'Kuber Driver', category: 'la', priceCents: 599, currency: 'USD', rarity: 'legendary',
+        blurb: 'A yellow taxi on two legs, with headlights, wipers and a lit Kuber sign.',
         palette: { shell: { color: 0xffc414, metalness: 0.15, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.05 }, cream: { color: 0x14161b, metalness: 0.4, roughness: 0.2, clearcoat: 1 }, cover: { color: 0x14161b, metalness: 0.4, roughness: 0.25 }, joint: { color: 0x202329, roughness: 0.6 }, rubber: { color: 0x121317 }, seam: { color: 0x7a5a08 }, amber: { color: 0xdfe5ec, metalness: 1, roughness: 0.15 }, glass: { color: 0x0a1420, roughness: 0.03 }, eye: { color: 0xc8f2ff }, eyeGlow: { color: 0x4fc8ff, opacity: 0.5 }, led: { color: 0xffb020 } },
         shape: _shape({ kind: 'box', w: 0.52, h: 0.34, d: 0.42, r: 0.1 }, { kind: 'box', w: 0.46, h: 0.5, d: 0.3, r: 0.08 },
           { kind: 'capsule', shoulder: 0.09, upper: [0.066, 0.056], upperMat: 'cover', elbow: 0.056, fore: [0.076, 0.062] },
@@ -1528,10 +1528,10 @@ const KELO_SKINS = [
           (R.wheels || []).forEach(g => { g.rotation.x = R.roll; });
         }
       },
-      // 16. COSMIC — Aurora Borealis ⭐ LEGENDARY: shimmering twin aurora ribbon arcs & floating prism halo
+      // 16. Northern Lights
       {
-        id: 'aurora_borealis', name: 'Aurora Borealis', category: 'cosmic', priceCents: 649, currency: 'USD', rarity: 'legendary',
-        blurb: 'Legendary spirit of the northern lights: a slender one-eyed being with a cut-crystal head, trailing curtains of green and violet light that never stop moving.',
+        id: 'aurora_borealis', name: 'Northern Lights', category: 'cosmic', priceCents: 649, currency: 'USD', rarity: 'legendary',
+        blurb: 'A slim robot with one eye, an ice crown and green and purple lights flowing behind him.',
         palette: { shell: { color: 0x0d2b3e, metalness: 0.5, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.05 }, cream: { color: 0x9ff5e0, metalness: 0.2, roughness: 0.15, clearcoat: 1 }, cover: { color: 0x0a1a2c, metalness: 0.6, roughness: 0.25 }, joint: { color: 0x2ad6a8, roughness: 0.4, emissive: 0x1fd6a0, emissiveIntensity: 0.6 }, rubber: { color: 0x0a1a2c }, amber: { color: 0x7dffd8, emissive: 0x2affb8, emissiveIntensity: 1 }, glass: { color: 0x04101a }, eye: { color: 0xc8fff0 }, eyeGlow: { color: 0x34f5b0, opacity: 0.7 }, led: { color: 0xa78bfa } },
         shape: _shape({ kind: 'lathe', profile: [[0, 0.02], [0.05, 0.03], [0.15, 0.16], [0.27, 0.34], [0.33, 0.45], [0.31, 0.51], [0.2, 0.57], [0, 0.6]], sx: 1.0, sz: 0.72 },
           { kind: 'lathe', profile: [[0, -0.02], [0.085, 0], [0.1, 0.1], [0.11, 0.24], [0.15, 0.38], [0.215, 0.5], [0.23, 0.56], [0.15, 0.62], [0, 0.64]], sx: 1.05, sz: 0.76 },
@@ -1572,10 +1572,10 @@ const KELO_SKINS = [
           });
         }
       },
-      // 17. COSMIC — Solar Flare ⭐ LEGENDARY: 8-ray solar corona crown & twin articulated plasma wings
+      // 17. Phoenix
       {
-        id: 'solar_flare', name: 'Solar Flare', category: 'cosmic', priceCents: 649, currency: 'USD', rarity: 'legendary',
-        blurb: 'Legendary sun phoenix: a beaked bird of fire with a flame crest, feathered wings that beat, a trailing tail and a star burning in his breast.',
+        id: 'solar_flare', name: 'Phoenix', category: 'cosmic', priceCents: 649, currency: 'USD', rarity: 'legendary',
+        blurb: 'A fire bird with a gold beak, a flame crest and big feathered wings.',
         palette: { shell: { color: 0xa81a10, metalness: 0.55, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.1 }, cream: { color: 0xffb52e, metalness: 0.85, roughness: 0.24, clearcoat: 0.6 }, cover: { color: 0x5a0f0a, metalness: 0.4, roughness: 0.4 }, joint: { color: 0x3a0d08, roughness: 0.5 }, amber: { color: 0xffc23a, emissive: 0xff8a00, emissiveIntensity: 1 }, glass: { color: 0x1c0503 }, eye: { color: 0xfff2b0 }, eyeGlow: { color: 0xff9a1a, opacity: 0.6 }, led: { color: 0xffc23a } },
         shape: _shape({ kind: 'lathe', profile: [[0, -0.02], [0.13, 0], [0.22, 0.08], [0.27, 0.2], [0.28, 0.3], [0.24, 0.42], [0.16, 0.52], [0.07, 0.6], [0, 0.63]], sx: 1.0, sz: 1.1 },
           { kind: 'lathe', profile: [[0, 0], [0.12, 0.01], [0.17, 0.08], [0.21, 0.2], [0.26, 0.34], [0.27, 0.44], [0.23, 0.54], [0.14, 0.62], [0, 0.65]], sx: 0.98, sz: 1.0 },
@@ -1629,10 +1629,10 @@ const KELO_SKINS = [
           if (R.tail) R.tail.rotation.set(-0.28 - 0.35 * run + 0.04 * Math.sin(t * 1.4), 0, 0.06 * Math.sin(t * 1.1));
         }
       },
-      // 18. COSMIC — Cyber Synth (Epic): neon-magenta laser visor, boombox backpack, cyan wireframe rings
+      // 18. Boombox
       {
-        id: 'cyber_synth', name: 'Cyber Synth', category: 'cosmic', priceCents: 399, currency: 'USD', rarity: 'epic',
-        blurb: 'Retro-futuristic synthwave rider with a neon-magenta laser visor and cassette boombox pack.',
+        id: 'cyber_synth', name: 'Boombox', category: 'cosmic', priceCents: 399, currency: 'USD', rarity: 'epic',
+        blurb: 'A pink robot with a neon visor and a boombox on his back.',
         palette: { shell: { color: 0xdb2777, metalness: 0.58, roughness: 0.24 }, cream: { color: 0x22d3ee, roughness: 0.28 }, cover: { color: 0x1e1b4b }, eye: { color: 0x22d3ee }, eyeGlow: { color: 0x06b6d4 }, led: { color: 0xf472b6 } },
         shape: _shape(KELO_SHAPE_CLASSIC.head, KELO_SHAPE_CLASSIC.torso, KELO_SHAPE_CLASSIC.arm, KELO_SHAPE_CLASSIC.leg, KELO_SHAPE_CLASSIC.boot, { antenna: false }),
         parts(M, R, add) {
@@ -1643,10 +1643,10 @@ const KELO_SKINS = [
           ['lElbow', 'rElbow', 'lKnee', 'rKnee'].forEach(k => add(R[k], skinLimbRing(0.095, 0.014, -0.1, cy)));
         }
       },
-      // 19. COSMIC — Nebula Violet (Epic): pointed astrologer hat, floating brass astrolabe waist ring
+      // 19. Wizard
       {
-        id: 'nebula_violet', name: 'Nebula Violet', category: 'cosmic', priceCents: 349, currency: 'USD', rarity: 'epic',
-        blurb: 'Starlight astronomer in a pointed wizard-astrologer hat with a brass astrolabe waist ring.',
+        id: 'nebula_violet', name: 'Wizard', category: 'cosmic', priceCents: 349, currency: 'USD', rarity: 'epic',
+        blurb: 'A purple robot in a pointed hat with a gold star on top.',
         palette: { shell: { color: 0x6d28d9, metalness: 0.6, roughness: 0.26 }, cream: { color: 0xe9d5ff, roughness: 0.35 }, cover: { color: 0x2e1065 }, eye: { color: 0xf9a8d4 }, eyeGlow: { color: 0xf472b6 }, led: { color: 0xa78bfa } },
         shape: KELO_SHAPE_CLASSIC,
         parts(M, R, add) {
@@ -1657,10 +1657,10 @@ const KELO_SKINS = [
           add(R.body, keloMesh(new THREE.TorusGeometry(0.36, 0.018, 8, 28).rotateX(Math.PI / 2 - 0.25), star, { pos: [0, 0.24, 0], shadow: false }));
         }
       },
-      // 20. COSMIC — Obsidian Starlight ⭐ LEGENDARY: volcanic obsidian armor, twin orbiting golden moons, chest sigil
+      // 20. Black Hole
       {
-        id: 'obsidian_star', name: 'Obsidian Starlight', category: 'cosmic', priceCents: 699, currency: 'USD', rarity: 'legendary',
-        blurb: 'Legendary being of broken volcanic glass: black shards floating round a body of pure golden light, a tall faceted head with one burning eye and a slow ring of gold dust turning behind it.',
+        id: 'obsidian_star', name: 'Black Hole', category: 'cosmic', priceCents: 699, currency: 'USD', rarity: 'legendary',
+        blurb: 'Black glass shards round a golden light, with a glowing ring turning behind his head.',
         palette: { shell: { color: 0x15131c, metalness: 0.25, roughness: 0.07, clearcoat: 1, clearcoatRoughness: 0.02 }, cream: { color: 0x1a1722, roughness: 0.1, clearcoat: 1 }, cover: { color: 0x15131c, metalness: 0.4, roughness: 0.12 }, joint: { kind: 'basic', color: 0xffc23a }, rubber: { color: 0x100e16 }, seam: { color: 0xffb52e, emissive: 0xff9a10, emissiveIntensity: 1.2 }, frame: { kind: 'basic', color: 0xffb52e }, amber: { kind: 'basic', color: 0xffc23a }, glass: { color: 0x07050c, roughness: 0.03 }, eye: { color: 0xfff0b0 }, eyeGlow: { color: 0xffa81a, opacity: 0.8 }, led: { color: 0xffd76a } },
         shape: _shape({ kind: 'lathe', profile: [[0, 0.03], [0.06, 0.08], [0.17, 0.27], [0.19, 0.36], [0.13, 0.55], [0, 0.78]], sx: 1.0, sz: 0.85 },
           { kind: 'lathe', profile: [[0, 0.24], [0.06, 0.26], [0.17, 0.38], [0.24, 0.49], [0.23, 0.55], [0.11, 0.6], [0, 0.61]], sx: 1.05, sz: 0.78 },

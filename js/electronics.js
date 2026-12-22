@@ -56,7 +56,7 @@ function elBenchFrame(what) {
       return g;
     }
 function elBenchModel() {
-      const g = elBenchFrame([['scope', -0.42, 0.468, -0.17], ['psu', -0.56, 0, -0.14], ['station', 0.42, 0, -0.18], ['holder', 0.54, 0, -0.16], ['fume', 0.42, 0.468, -0.2, 0]]);
+      const g = elBenchFrame([['scope', -0.42, 0.468, -0.17], ['psu', -0.56, 0, -0.14], ['station', 0.42, 0, -0.18], ['holder', 0.54, 0, -0.16]]);
       const blanks = [], sheets = [];
       for (let i = 0; i < 4; i++) blanks.push(mmBox(g, 0.16, 0.006, 0.1, 'copper', EL_SPOT.blanks[0], EL_TOP + i * 0.006, EL_SPOT.blanks[1]));
       for (let i = 0; i < 3; i++) sheets.push(mmBox(g, 0.24, 0.004, 0.16, 'glass', EL_SPOT.acrylic[0], EL_TOP + i * 0.004, EL_SPOT.acrylic[1]));
@@ -68,6 +68,44 @@ function elBenchModel() {
       elBenchProp(g, 'isp-programmer', EL_DESK.prog);
       elBenchProp(g, 'isp-clip', EL_DESK.clip);
       return g;
+    }
+// The second bench: a stereo microscope over the work, the soldering station and a fume absorber beside it. The board
+// lies under the lens (EL_SCOPE.work, bench space).
+const EL_SCOPE = { z: -0.16, work: [0, 0.27] };
+function elScopeBenchModel() {
+      const g = elBenchFrame([['microscope', 0, 0, EL_SCOPE.z], ['station', 0.42, 0, -0.18], ['holder', 0.54, 0, -0.16], ['fume', -0.28, 0, -0.1, 0.5]]);
+      wshBenchTool(g, 'soldering-iron', { tip: [0.42, EL_TOP + 0.013, 0.36], dir: [-1, 0, 0.1] });
+      g.userData.machineModel = 'scopebench';
+      return g;
+    }
+// The board he brings from the AOI, looked over under the microscope; a joint the AOI flagged is done again with the
+// iron. Then it is in his hands again. (Part of the AOI's stop: a saved job's stops keep their numbers.)
+async function elScopeCheck(ctx0, b, flagged) {
+      const model = typeof wsModels !== 'undefined' && wsModels.scopebench, def = WORKSHOP_MACHINES.scopebench;
+      if (!model || !def || !ctx0.walk) return false;
+      const ctx = { ...ctx0, def, model };
+      await elBackToStand(ctx);
+      model.attach(b); b.rotation.set(0, 0, 0);
+      b.position.set(EL_SCOPE.work[0], EL_TOP, EL_SCOPE.work[1]);
+      b.updateMatrixWorld(true);
+      ctx.say('Laying the board under the microscope');
+      await wshPut(b);
+      const knob = s => wshWorld(model, s * 0.088, EL_TOP + 0.496, EL_SCOPE.z * WSH_U + 0.432);
+      const iron = model.userData.wshTools && model.userData.wshTools['soldering-iron'];
+      if (flagged) {
+        const r = b.userData.parts[1] || b.userData.parts[0];
+        await wshUseTool(ctx, iron, {
+          title: 'Reworking the tombstoned resistor', ms: elGameMin(1),
+          work: (k, t) => ({ ...elToolOver(model, b, r.position.x, 0.012, r.position.z, t * 9), dir: new THREE.Vector3(-0.75, -0.4, -0.5) }),
+          other: () => b.localToWorld(new THREE.Vector3(-0.07, 0.01, 0.04)),
+          speech: 'A dab of the iron on each end and it lies down flat.'
+        });
+      }
+      const free = wshHands(() => ({ l: knob(-1), r: knob(1) }));
+      try { await machineStep(ctx, 'Looking the joints over under the microscope', elGameMin(1), null, flagged ? 'Flat now, and shiny on both ends.' : 'Shiny little hills of solder, every one.'); } finally { free(); }
+      ctx.say('Taking the board');
+      await wshTake(b);
+      return true;
     }
 function elStorageModel() {
       const g = new THREE.Group(), plain = mmBox(g, 1.44, 2.88, 0.72, 'lightGrey', 0, 0, 0), rec = wshGlb('parts-storage');
@@ -202,7 +240,7 @@ function elBoardStage(b, { milled = true, paste = false, parts = 0 } = {}) {
       b.userData.parts.forEach((p, i) => { p.visible = i < parts; });
     }
 // The board, wherever it is shown (a line machine, the mill, the bench)
-const EL_BOARD_PLACES = ['pcbmill', 'paste', 'pnp', 'reflow', 'aoi', 'wave', 'esd'];
+const EL_BOARD_PLACES = ['pcbmill', 'paste', 'pnp', 'reflow', 'aoi', 'scopebench', 'wave', 'esd'];
 function elFindBoard() {
       for (const key of EL_BOARD_PLACES) {
         const m = typeof wsModels !== 'undefined' && wsModels[key];
@@ -263,6 +301,7 @@ async function elRideOnto(ctx, b, model) {
 
 // (the bench faces where he stands: its front, ESD mat and tools toward him, its pegboard behind)
 e2({ key: 'esd', name: 'ESD electronics bench', short: 'electronics bench', at: { x: 2.86, z: -0.6, ry: -Math.PI / 2 }, size: { w: EL_BENCH.w, h: 3.2, d: EL_BENCH.d }, learnAs: 'pcbline', model: elBenchModel, stand: { x: 2.86 - EL_STAND_Z, z: -0.6 } });
+e2({ key: 'scopebench', name: 'Microscope and soldering bench', short: 'microscope bench', at: { x: 2.86, z: 2.2, ry: -Math.PI / 2 }, size: { w: EL_BENCH.w, h: 3.2, d: EL_BENCH.d }, learnAs: 'pcbline', model: elScopeBenchModel, stand: { x: 2.86 - EL_STAND_Z, z: 2.2 } });
 // Reels, small parts and bins, by the lift
 e2({ key: 'elparts', name: 'Parts shelving', short: 'parts shelving', at: { x: 1.5, z: 6.96, ry: Math.PI }, size: { w: 1.44, h: 2.88, d: 0.72 }, learnAs: 'pcbline', model: elStorageModel, stand: { x: 1.5, z: 6.05 } });
 e2({ key: 'paste', name: 'DEK solder paste printer', short: 'solder paste printer', at: { x: -3.3, z: PCB_ROW, ry: 0 }, size: { w: 0.9, h: 1.4, d: 0.8 }, learnAs: 'pcbline', skill: 'Solder paste printing', model: pastePrinterModel, stand: { x: -3.3, z: -5.5 } });
@@ -776,6 +815,7 @@ registerWorkshopMachine({
           await elWalkTo(ctx, m, u.w / 2 - 0.05, u.d / 2 + 0.42, u.w / 2 + 0.05, 0);
           ctx.say('Taking the board off the end of the line');
           await wshTake(b);
+          if (await elScopeCheck(ctx, b, aoiFound)) aoiFound = false;
           machineSkill('aoi', 2);
           return true;
         } },

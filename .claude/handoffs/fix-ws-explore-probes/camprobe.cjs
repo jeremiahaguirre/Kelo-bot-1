@@ -121,10 +121,12 @@ const JOB = process.env.JOB || 'woodturning', MODE = process.env.MODE || 'follow
       // (and the view on him there first, as when following him over: not a fly-in from where the camera was)
       exploreFlyToKelo(); });
     await p.waitForTimeout(6000);
+    // (something of his own may have begun in those seconds: at the first moment he is free)
+    await p.waitForFunction(() => keloIsFree() && !state.isWalking, null, { timeout: 180000, polling: 50 }).catch(() => {});
     await p.evaluate(JOB => { window.__ran = null; runMachineJob(JOB, {}).then(r => { window.__ran = String(r); }, e => { window.__ran = 'threw ' + e; }); }, JOB);
     await p.waitForTimeout(3000);
     if (await p.evaluate(() => window.__ran !== 'false')) { await p.evaluate(() => { window.__go = true; }); break; }
-    console.log('start refused, trying again');
+    console.log('start refused, trying again', await p.evaluate(() => JSON.stringify({ busy: state.isBusy, building: state.isBuilding, practicing: state.isPracticing, asleep: state.isSleeping, job: workshopJobRunning, mood: state.moodTitle, says: String(state.speechBubble).slice(0, 90) })));
   }
   const t0 = Date.now();
   let shot = 0, lastStep = '', exploreSet = false;

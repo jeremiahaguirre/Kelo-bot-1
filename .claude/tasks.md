@@ -107,6 +107,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-85 [seen by New chores #2 and WS glass+CNC #6] Crossed arms: keloLeftArm sits on the RIGHT of the way he faces, so two-handed code that gives it the left grip crosses his arms. Owners: Item models #2 (tools, carrying), Workshop #11 (workshop), welding #5; the mower is fixed on fix/new-chores2 53e9213.
 - [ ] BUG-86 [measured by WS glass+CNC #6] A free arm pops 13-27 cm when a walk starts or stops; reaching for a lid that is moving, his hand trails about 20 cm for half a second (kelo-ik.js). Owner: Workshop #11.
 - [ ] BUG-87 [measured by WS glass+CNC #6] The forklift's sheet slide logs a hand 67 cm off (flSheetPush). Owner: Workshop #11.
+- [ ] BUG-88 [caught live by WS explore camera #5, on main too; fixed on fix/ws-explore a3e3a29] The page freezes for up to 15 s: a trip that waits for him to walk to the north building (wnWaitWhileWalking) asks waitForArrival again and again without a pause when another trip has seated him at NetNode, the cafe or the Post Office (or he stands at another walk's end). Test: tests/arrival-wait-yields.test.js.
 
 **On branches, not on main (fix before their merge)**
 - [ ] BUG-40 [read] fix/fuel-real-2: the fuel depot's levels are lost on reload, fuelDepot is not in the initial state (fueldepot.js:33). Sent to Driving #19.

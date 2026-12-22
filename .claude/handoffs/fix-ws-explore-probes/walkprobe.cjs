@@ -133,6 +133,7 @@ function clock(FPS) {
         const url = await p.evaluate(() => { __clock.stop = true; window.__shoot = true; renderWorld(); renderWorld(); window.__shoot = false; const u = renderer.domElement.toDataURL('image/jpeg', 0.88); __clock.stop = false; return u; });
         fs.mkdirSync(SHOTS, { recursive: true }); fs.writeFileSync(path.join(SHOTS, `${leg}-${++n}.jpg`), Buffer.from(url.split(',')[1], 'base64')); console.log('shot', leg, n, JSON.stringify(s));
       }
+      if (s.d && SHOTS) console.log('lights', leg, await p.evaluate(() => typeof steadyLights === 'undefined' ? '' : JSON.stringify({ kept: steadyLights.want.point, grown: steadyLights.grown, programs: renderer.info.programs.length })));
       if (s.d) { console.log('leg', leg, JSON.stringify(s), ((Date.now() - t0) / 1000).toFixed(0) + ' s real'); break; }
       if (Date.now() - t0 > +(process.env.LEG_MS || 200000)) { await p.evaluate(() => { __m.leg = null; }); console.log('leg', leg, 'TIMEOUT', JSON.stringify(s)); break; }
     }

@@ -535,7 +535,7 @@ async function oilEmpty(ctx) {
       const D = OIL_HOME.drums[1], stand = { x: D.x + 1.1, z: D.z + 0.12 }, byPipe = { x: D.x + 1.18, z: D.z + 1.0 };
       await ctx.walk(byPipe.x, byPipe.z);
       if (lv > 0.01) {
-        const pull = async (to, title) => { await ctx.walk(byPipe.x, byPipe.z); ctx.say(title); await garageTurnTo(pipe()); const free = await oilReach(pipe); try { await oilHandsThere(null, pipe); await wsAnimate(900, k => oilPipe(to ? k : 1 - k)); } finally { free(); } };
+        const pull = async (to, title) => { await ctx.walk(byPipe.x, byPipe.z); ctx.say(title); await ctx.wait(300); await garageTurnTo(pipe()); const free = await oilReach(pipe); try { await oilHandsThere(null, pipe); await wsAnimate(900, k => oilPipe(to ? k : 1 - k)); } finally { free(); } };
         await pull(1, 'The pump\'s pipe down into the pan');
         await ctx.walk(stand.x, stand.z); await garageTurnTo(lever());
         const free = await oilReach(lever);
@@ -629,6 +629,7 @@ async function oilJugFill(ctx, bay, stand) {
       try { await oilHandsThere(null, grip); await oilEase(fu, () => oilFunnelRest(jug), 1100, 0.04); jug.attach(fu); } finally { free(); }
       oilMark(v, 'filled');
       J.jugBack = async () => {
+        await ctx.wait(300);   // (his hands down from the step before first: 21 cm off the jug as he took it)
         if (!(await garageTake(jug, jug, ctx))) return;
         K.root.attach(jug); jug.position.copy(home.p); jug.quaternion.copy(home.q); jug.scale.setScalar(OIL_U); oilFunnelOnJug();
         await ctx.walk(sh.x + 0.85, sh.z + 0.12); await garageSetDown(jug, ctx);

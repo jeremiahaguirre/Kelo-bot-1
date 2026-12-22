@@ -133,7 +133,7 @@ function liftPartsStock() { const n = state.workshop && state.workshop.partsStoc
 // The cartons on the parts shelving as his records have them. A used-up one goes only while floor 2 is not shown.
 function liftShelfCartons() {
       const m = typeof wsModels !== 'undefined' && wsModels.elparts;
-      if (!m) return [];
+      if (!m || !m.isObject3D) return [];
       if (!m.userData.liftCartons) {
         m.userData.liftCartons = [-1, 1].map(s => { const c = liftCartonMesh(); c.scale.setScalar(WSH_U); c.position.set(s * 0.215 * WSH_U, (LIFT_CARTON.top + LIFT_CARTON.h / 2) * WSH_U, 0); c.userData.wsKeep = true; c.visible = false; m.add(c); return c; });
         m.userData.liftCartons.fresh = true;

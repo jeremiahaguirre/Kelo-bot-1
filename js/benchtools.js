@@ -305,12 +305,16 @@ function benchPieceMake(kind) {
 async function benchWait(ms) { const t0 = performance.now(); while (performance.now() - t0 < ms) await keloNextFrame(); }
 // In front of him as he walks, level, both hands on it
 function benchPieceCarry(J) { const p = woodOwnPoint(0, 0.68, 0.27, new THREE.Vector3()); woodToolAt(J.tool, p, keloGroup.rotation.y); }
+async function benchTurn(face) {
+      const r0 = keloGroup.rotation.y, da = Math.atan2(Math.sin(face - r0), Math.cos(face - r0)), t0 = performance.now(), ms = 200 + Math.abs(da) * 350;
+      for (let k = 0; k < 1;) { k = Math.min(1, (performance.now() - t0) / ms); state.botRotY = r0 + da * k * k * (3 - 2 * k); await keloNextFrame(); }
+    }
 async function benchStepTo(x, z) {
+      await benchTurn(Math.atan2(x - state.botPos.x, z - state.botPos.z));
       state.targetPos = { x, z };
       await waitForArrival(8000);
       // (round to the machine over a moment, the piece going with him)
-      const r0 = keloGroup.rotation.y, da = Math.atan2(Math.sin(WORK_BENCH.face - r0), Math.cos(WORK_BENCH.face - r0)), t0 = performance.now(), ms = 200 + Math.abs(da) * 350;
-      for (let k = 0; k < 1;) { k = Math.min(1, (performance.now() - t0) / ms); state.botRotY = r0 + da * k * k * (3 - 2 * k); await keloNextFrame(); }
+      await benchTurn(WORK_BENCH.face);
       await benchWait(250);
       return Math.hypot(state.botPos.x - x, state.botPos.z - z) < 0.3;
     }

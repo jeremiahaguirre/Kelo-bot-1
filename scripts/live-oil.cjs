@@ -18,7 +18,8 @@ const [, , NAME = 'A pickup truck', SHOTS = ''] = process.argv, FAST = +(process
   const quiet = () => document.addEventListener('DOMContentLoaded', () => { decideNextAction = async () => {}; tryActivity = async () => false; agendaTick = goalsTick = runAutonomousLifeTick = runFamiliarRoutineTick = agendaLifeTick = () => false; noticeNewPlaces = async () => false; doWhenFree = () => false; freeQueue.length = 0; });
   await p.addInitScript(quiet);
   // OLD=<site dir>: first an oil change on that older build (its pit), saved once a step of it is done (OLDSTEP=1), then this build with that save
-  if (process.env.OLD) {
+  if (process.env.OLD && process.env.STORE && fs.existsSync(process.env.STORE)) { const store = JSON.parse(fs.readFileSync(process.env.STORE)); await p.addInitScript(st => { for (const k in st) localStorage.setItem(k, st[k]); }, store); }   // (STORE=<file>: the save kept there, used again)
+  else if (process.env.OLD) {
     const s0 = await serve(path.resolve(process.env.OLD)), q = await (await b.newContext({ viewport: { width: 480, height: 320 } })).newPage(); q.on('pageerror', e => errs.push('old: ' + e.message));
     await q.addInitScript(liveClock); await q.addInitScript(quiet); await q.addInitScript(() => { const pr = WebGL2RenderingContext.prototype; for (const m of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) pr[m] = () => {}; });
     await q.goto(`http://127.0.0.1:${s0.address().port}/`, { waitUntil: 'load', timeout: 120000 });
@@ -31,7 +32,7 @@ const [, , NAME = 'A pickup truck', SHOTS = ''] = process.argv, FAST = +(process
     const step = +(process.env.OLDSTEP || 1); let o = null;
     for (let i = 0; i < 400; i++) { o = await q.evaluate(() => { const v = state.vehicles.find(z => z.id === __v); return { step: state.moodTitle, work: v.hallWork || null, at: [v.x, v.z], oil: v.maint && v.maint.oilLevel }; }); if (o.work && o.work.oil >= step) break; await q.waitForTimeout(250); }
     console.log('old build, saved at', JSON.stringify(o)); await q.evaluate(() => savePersistentBrainStateNow());
-    const store = await q.evaluate(() => ({ ...localStorage })); await q.close(); s0.close();
+    const store = await q.evaluate(() => ({ ...localStorage })); await q.close(); s0.close(); if (process.env.STORE) fs.writeFileSync(process.env.STORE, JSON.stringify(store));
     await p.addInitScript(st => { for (const k in st) localStorage.setItem(k, st[k]); }, store);
   }
   await p.goto(`http://127.0.0.1:${srv.address().port}/`, { waitUntil: 'load', timeout: 120000 });
@@ -47,14 +48,14 @@ const [, , NAME = 'A pickup truck', SHOTS = ''] = process.argv, FAST = +(process
     if (done) v.oilDone = JSON.parse(done); if (pit) v.hallWork = { oil: +pit };
     const lift = garageLiftFor(v, 'oil'), sp = hallLiftSpot(lift), at = hallToWorld(sp.x, sp.z); if (!old) Object.assign(v, { x: at.x, z: at.z, rotY: Math.PI / 2, hallStay: { x: 104, z: -80, rotY: Math.PI / 2 } }); renderVehicles3D();
     buildGarageHall3D(); await oilKitBuild();
-    const o = old ? { ...boardingSpot(v) } : { x: GARAGE_HALL.x + GARAGE_HALL_BAYS[3].x, z: GARAGE_HALL.z + GARAGE_HALL.d / 2 + 2.5 }; state.botPos = { ...o }; state.targetPos = { ...o }; keloGroup.position.set(o.x, getIslandGroundHeight(o.x, o.z), o.z);
+    const o = old ? { ...boardingSpot(v) } : { x: GARAGE_HALL.x + GARAGE_HALL_BAYS[3].x, z: GARAGE_HALL.z + GARAGE_HALL.d / 2 + 2.5 }; state.botPos = { ...o }; state.targetPos = { ...o }; keloGroup.position.set(o.x, getIslandGroundHeight(o.x, o.z), o.z); keloSimSnap();
     Object.assign(window, { __j: [], __h: {}, __far: [], __res: null, __f: 0, __t0: performance.now(), __pop: [] });
     const W = q => q.getWorldPosition(new THREE.Vector3()); let last = {}, seen = {}, lt = performance.now();
     const palm = h => h.localToWorld(new THREE.Vector3(0, -KELO_PALM, 0));
     renderer.render = (sc, cam) => {
       if (sc === scene) { __f++; const now = performance.now(), dt = Math.max(0.016, (now - lt) / 1000); lt = now; const T = { kelo: keloGroup }, K = oilKit, J = oilJob;
         if (K) Object.assign(T, { pan: K.pan.g, dolly: K.dolly.g, wrench: K.tools.wrench.g, filterWrench: K.tools.filterWrench.g, nozzle: K.nozzle, jug: K.jug, funnel: K.funnel }); if (J && J.can) T.can = J.can; if (J && J.plug) T.plug = J.plug;
-        for (const [n, o] of Object.entries(T)) { let vis = true; for (let q = o; q; q = q.parent) { if (!q.visible) vis = false; if (!q.parent && q !== scene) vis = false; } const c = W(o), d = last[n] && vis && seen[n] ? c.distanceTo(last[n]) : 0; if (d > Math.max(n === 'kelo' && state.riding ? 0.5 : 0.25, 6 * dt)) __j.push([n, +d.toFixed(2), +dt.toFixed(3), state.moodTitle.slice(0, 44)]); last[n] = c; seen[n] = vis; }
+        for (const [n, o] of Object.entries(T)) { let vis = true; for (let q = o; q; q = q.parent) { if (!q.visible) vis = false; if (!q.parent && q !== scene) vis = false; } const c = W(o), d = last[n] && vis && seen[n] ? c.distanceTo(last[n]) : 0; if (d > Math.max(n === 'kelo' && state.riding ? 0.5 : 0.25, 6 * dt)) __j.push([n, +d.toFixed(2), +dt.toFixed(3), state.moodTitle.slice(0, 44), Math.round((now - __t0) / 100) / 10, state.riding ? 'riding' : 'on foot', +c.x.toFixed(1), +c.z.toFixed(1)]); last[n] = c; seen[n] = vis; }
         // (parts that change hands: how many there are to see, on the grate, the shelf, the machine, in his hands)
         if (K) { const n = [K.filterNew, K.filterOld, K.airNew, K.airOld, K.shelfFilter, K.shelfAir, K.jug].map(q => +q.visible).join('') + (J && J.can && J.can.parent ? +J.can.visible : '-') + (carriedObject ? 'C' : '.') + (keloHand.down ? 'd' : '') + (keloHand.up ? 'u' : ''); if (n !== window.__n) { __pop.push([Math.round((now - __t0) / 100) / 10, n, state.moodTitle.slice(0, 40)]); window.__n = n; } }
         const ho = keloHandoffReach(), t = keloReachTargets(), H = [palm(keloLeftHand), palm(keloRightHand)]; let cm = null, how = '';

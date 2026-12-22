@@ -238,7 +238,7 @@ const oilLead = { y: 0 };
 async function oilReach(get, other = null) {
       const p = new THREE.Vector3(), q = new THREE.Vector3(); let h = null, o = 0, on = false;
       // (his body goes with where his hand is on its way, not to where it will be: he stood up with his hand still at the grate, 33 cm short)
-      indoorTrip.pose = () => { const T = on ? keloReachTargets() : null, c = T && (T.r || T.l || T.both) || p, k = indoorTrip.pos, y = c.y + oilLead.y - k.y, d = Math.hypot(c.x - k.x, c.z - k.z); h = h === null ? y : h + (y - h) * 0.4; o += (d - o) * 0.4; reachPose(h, o); };
+      indoorTrip.pose = () => { const T = on ? keloReachTargets() : null, c = T && (T.r || T.l || T.both) || p, k = indoorTrip.pos, y = c.y + oilLead.y - k.y, d = Math.hypot(c.x - k.x, c.z - k.z); h = h === null ? y : h + (y - h) * 0.4; o += (d - o) * 0.4; reachPose(h, o); if (!other) { keloLeftArm.rotation.set(-keloBody.rotation.x * 0.8, 0, 0.12); keloLeftElbow.rotation.x = 0.1; } };   // (one hand at work: the other arm hangs)
       p.copy(get());
       if (p.y - indoorTrip.pos.y < KELO_SHOULDER.y * 0.55) await wsAnimate(650, () => { p.copy(get()); });
       const free = wshHands(() => ({ r: p.copy(get()), l: other ? q.copy(other()) : null }));
@@ -322,7 +322,7 @@ function oilRigMake() {
       g.userData.oilRig = true; g.position.set(G.x, F, G.z);
       const P = S.plug, Q = S.filter, s = S.heavy ? 1 : 0.42;
       if (side) { mmCyl(g, 0.06, 0.05, 'steel', P.x - 0.02, P.y, P.z, { axis: 'x' }); mmBox(g, 0.03, 0.2, 0.2, 'dark', Q.x + 0.01, Q.y + 0.5, Q.z); }
-      else { const top = OIL_UNDER_Y + 0.03; mmBox(g, 0.62, top - P.y - 0.02, 0.82, 'dark', P.x, P.y + 0.02, P.z - 0.36); mmBox(g, 0.2, top - Q.y - 0.48 * s, 0.2, 'dark', Q.x, Q.y + 0.48 * s, Q.z); }
+      else { const top = OIL_UNDER_Y + 0.03; mmBox(g, 0.62, top - P.y - 0.02, 0.82, 'castIron', P.x, P.y + 0.02, P.z - 0.36); mmBox(g, 0.2, top - Q.y - 0.48 * s, 0.2, 'castIron', Q.x, Q.y + 0.48 * s, Q.z); }
       const plug = J.plug = oilGroup(g, side ? P.x - 0.06 : P.x, P.y, side ? P.z : P.z - 0.02);
       const head = mmCyl(plug, 0.032, 0.03, 'chrome', 0, 0, 0); mmCyl(plug, 0.018, 0.06, 'chrome', 0, 0.03, 0); head.name = 'plug';
       if (side) plug.rotation.z = -Math.PI / 2;

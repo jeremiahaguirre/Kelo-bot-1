@@ -6,7 +6,7 @@
 const path = require('path'), fs = require('fs'), { serve, boot } = require('./perf-lib.cjs');
 const [SITE, KEY = 'shed', SHOTS = ''] = process.argv.slice(2);
 (async () => {
-  const srv = await serve(path.resolve(SITE)), { browser, page, errors } = await boot(srv, { level: 'fast', nodraw: true, seed: 7, settle: 500, width: 640, height: 420 });
+  const srv = await serve(path.resolve(SITE)), { browser, page, errors } = await boot(srv, { level: 'fast', nodraw: true, clock: true, seed: 7, settle: 500, width: 640, height: 420 });
   const start = await page.evaluate(async ([KEY, KEY2]) => {
     decideNextAction = async () => {}; agendaTick = goalsTick = runAutonomousLifeTick = runFamiliarRoutineTick = agendaLifeTick = () => false; noticeNewPlaces = async () => false; tryActivity = async () => false; freeQueue.length = 0;
     const wait = ms => new Promise(q => setTimeout(q, ms)); buildWorkshop3D(); buildWorkBench3D();
@@ -26,6 +26,7 @@ const [SITE, KEY = 'shed', SHOTS = ''] = process.argv.slice(2);
       if (kit) { const b = W(kit.userData.board), n = benchJob && benchJob.tool ? W(benchJob.tool) : null; if (lb && b.distanceTo(lb) > Math.max(0.25, 9 * dt)) __j.push(['board', +b.distanceTo(lb).toFixed(2), +dt.toFixed(3), state.moodTitle]); if (n && lt && lk === benchJob.kind && n.distanceTo(lt) > Math.max(0.15, 4 * dt)) __j.push(['tool', +n.distanceTo(lt).toFixed(2), +dt.toFixed(3), state.moodTitle]); lb = b; lt = n; lk = benchJob ? benchJob.kind : ''; } else lb = lt = null;
       if (benchJob && benchJob.held && keloIK.reachW > 0.95) { const q = benchJob.hands(), a = palm(keloLeftHand), c = palm(keloRightHand); const cm = Math.min(Math.max(a.distanceTo(q.l), c.distanceTo(q.r)), Math.max(a.distanceTo(q.r), c.distanceTo(q.l))) / 0.016; const key = benchJob.kind + (benchJob.stop && benchJob.pose ? ' at work' : ' taking it or laying it back'); (__h[key] = __h[key] || []).push(cm); if (cm > 20) (window.__far = window.__far || []).push([key, __h[key].length, Math.round(cm), +(keloGroup.position.z - WORK_BENCH.z).toFixed(2), +(benchJob.leanNow || 0).toFixed(2)]); } }
       return R(sc, cam); };
+    window.__warp = true;
     buildNextSubAssembly(p.id).then(r => { __res = r; }, e => { __res = 'error ' + e.stack.slice(0, 300); });
     return steps.map(s => `${s.verb}:${s.tool}:${(bomToolByKey(bom, s.tool) || {}).name}`);
   }, [KEY, process.env.TOOL || '']);
@@ -34,7 +35,7 @@ const [SITE, KEY = 'shed', SHOTS = ''] = process.argv.slice(2);
     const s = await page.evaluate(() => ({ m: state.moodTitle, k: benchJob && benchJob.held ? benchJob.kind : '', r: __res }));
     if (s.m + s.k !== last) { last = s.m + s.k; console.log(t, s.m, s.k); }
     if (SHOTS && s.k && !(s.k in (global.shot = global.shot || {}))) { shot[s.k] = 1; await page.waitForTimeout(1500); fs.mkdirSync(SHOTS, { recursive: true });
-      const url = await page.evaluate(() => { __nodraw = false; const k = keloGroup.position, r = camera.clone(), f = keloGroup.rotation.y; r.near = 0.1; r.position.set(k.x + Math.sin(f + 1.15) * 2.6, k.y + 2.9, k.z + Math.cos(f + 1.15) * 2.6); r.lookAt(k.x + Math.sin(f) * 0.9, k.y + 1.6, k.z + Math.cos(f) * 0.9); r.updateMatrixWorld(); renderer.render(scene, r); const u = renderer.domElement.toDataURL('image/jpeg', 0.85); __nodraw = true; return u; });
+      const url = await page.evaluate(() => { __nodraw = false; const k = keloGroup.position, r = camera.clone(), f = keloGroup.rotation.y; r.near = 0.1; r.position.set(k.x + Math.sin(f + 1.9) * 2.4, k.y + 2.5, k.z + Math.cos(f + 1.9) * 2.4); r.lookAt(k.x + Math.sin(f) * 0.9, k.y + 1.6, k.z + Math.cos(f) * 0.9); r.updateMatrixWorld(); renderer.render(scene, r); const u = renderer.domElement.toDataURL('image/jpeg', 0.85); __nodraw = true; return u; });
       fs.writeFileSync(path.join(SHOTS, `${s.k}.jpg`), Buffer.from(url.split(',')[1], 'base64')); }
     if (s.r !== null) break; await page.waitForTimeout(700);
   }

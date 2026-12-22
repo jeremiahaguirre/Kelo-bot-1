@@ -20,6 +20,7 @@ async function boot(srv, opts = {}) {
   if (process.env.CONSOLE) page.on('console', m => { if (m.text().includes(process.env.CONSOLE)) console.log(m.text().slice(0, 200)); });
   const errors = []; page.on('pageerror', e => errors.push(String(e.message || e)));
   await page.route('**/*', r => (r.request().url().startsWith(base) ? r.continue() : r.fulfill({ status: 404, body: '' })));
+  if (opts.clock) await page.addInitScript(require('./live-clock.cjs'));   // (its own clock: window.__warp = true for even frames, fast)
   await page.addInitScript(o => {
     try { localStorage.setItem('kelo-graphics', o.level || 'balanced'); localStorage.setItem('kelo1_perf_level', 'high'); localStorage.setItem('kelo1_fps_cap', '0'); } catch (e) {}
     if (o.seed) { let s = o.seed >>> 0; Math.random = () => { s = (s + 0x6D2B79F5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }

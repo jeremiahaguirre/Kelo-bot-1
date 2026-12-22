@@ -30,6 +30,9 @@ function liftPalletStanding(r) {
     }
 // The newest pallet in the hangar that belongs upstairs and has room there: { rec, obj, floor } or null
 function liftPalletNext() {
+      // (a load still on the forks goes first: an empty pallet to the hangar; anything else is forkliftFetchPoCrate's)
+      const fl = theForklift();
+      if (fl && fl.flCrate) return fl.flCrate === 'an empty pallet' ? { empty: true, floor: 1 } : null;
       for (const rec of (state.workshop && state.workshop.pallets) || []) {
         if (!rec || rec.floor || !Number.isFinite(rec.x) || workshopAreaAt(rec.x, rec.z) !== 'hangar') continue;
         const floor = liftPalletFloorFor(rec.what), obj = floor ? liftPalletStanding(rec) : null;
@@ -293,6 +296,10 @@ async function liftPalletTrip(next = liftPalletNext()) {
       const v = theForklift();
       if (!v || !next || forkliftBusy) return false;
       if (next.parts) return liftPartsTrip(next);
+      if (next.empty) {
+        forkliftBusy = state.isPracticing = true;
+        try { return await liftEmptyDown(v); } finally { forkliftBusy = false; state.isPracticing = false; }
+      }
       const { rec, obj, floor } = next, what = rec.what, S = WORKSHOP_SITE;
       const say = (title, line) => { state.moodEmoji = '🏗️'; state.moodTitle = title.slice(0, 80); if (line) state.speechBubble = line; renderAllUI(); };
       state.isPracticing = true;

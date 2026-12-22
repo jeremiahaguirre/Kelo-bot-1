@@ -144,6 +144,11 @@ describe('Pallets upstairs in the Workshop (BUG-159)', () => {
     assert.deepEqual(r, { full: null, half: null, one: true, used: 0.5, none: 0 });
   });
 
+  it('an empty pallet still on the forks goes to the hangar before any other trip', () => {
+    const r = J(`(() => { const v = theForklift(); v.flCrate = 'an empty pallet'; const a = liftPalletNext(); v.flCrate = 'glass batch'; const b = liftPalletNext(); v.flCrate = null; return [a, b]; })()`);
+    assert.deepEqual(r, [{ empty: true, floor: 1 }, null]);
+  });
+
   it('cartons go from the pallet to the shelving one for one, he takes them at hand height, and the pallet goes back up', async () => {
     const r = JSON.parse(await run(`(async () => {
       const S = WORKSHOP_SITE, m = forkliftModel(), v = { id: 'fl3', name: 'An electric forklift' }; scene.add(m); vehicleMeshes.fl3 = m; m.userData.mini.scale.setScalar(1);

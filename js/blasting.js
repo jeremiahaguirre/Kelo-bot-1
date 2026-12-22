@@ -451,16 +451,12 @@ async function blastFellTree(tr, dozer, dx, dz, sx = 0, sz = 0, off = 0) {
       let gone = 0, far = 0;   // gone: it has turned to the trunk; far: how far it has pushed
       // the script's clock waits for what is in the way; one that never goes leaves the dozer where it is, the tree falls all the same
       const drive = async (ms, p, fn) => {
-        const ran = typeof smClock === 'function' ? smClock(dozer, t => pose(gone ? 1 : Math.min(1, t / ms), p(Math.min(1, t / ms)))) : typeof keloClock === 'function' ? keloClock() : (t0 => () => Date.now() - t0)(Date.now());
-        let still = false, k0 = 0, t0 = 0;
-        for (;;) {
-          if (!still && ran.over && ran.over()) { still = true; t0 = performance.now(); }
-          const k = still ? Math.min(1, k0 + (performance.now() - t0) / ms) : Math.min(1, ran() / ms);
-          if (!still) k0 = k;
-          fn(k, still ? k0 : k);
-          if (k >= 1) return !still;
-          if (typeof keloNextFrame === 'function') await keloNextFrame(); else await new Promise(r => setTimeout(r, 16));
-        }
+        const tween = typeof keloTween === 'function' ? keloTween : async (t, f) => f(1);
+        if (typeof smPlay !== 'function') { await tween(ms, k => fn(k, k)); return true; }
+        let k0 = 0;
+        if (await smPlay(dozer, ms, k => pose(gone ? 1 : k, p(k)), k => { k0 = k; fn(k, k); })) return true;
+        await tween(ms * (1 - k0), k => fn(k0 + (1 - k0) * k, k0));
+        return false;
       };
       const face = k => {
         const r = rFrom + rTurn * Math.min(1, k * 3);

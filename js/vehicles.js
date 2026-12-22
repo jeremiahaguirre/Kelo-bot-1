@@ -1263,15 +1263,10 @@ async function boatTieUp(boat, bay) {
       const from = { x: state.botPos.x, z: state.botPos.z, r: state.botRotY };
       const want = bay.rotY + Math.PI / 2, turn = Math.atan2(Math.sin(want - from.r), Math.cos(want - from.r));
       const ms = Math.max(600, Math.abs(turn) * 900 + Math.hypot(bay.x - from.x, bay.z - from.z) * 700);
-      const at = t => { const k = Math.min(1, t / ms), e = k * k * (3 - 2 * k); return { x: from.x + (bay.x - from.x) * e, z: from.z + (bay.z - from.z) * e, rotY: from.r + turn * e - Math.PI / 2 }; };
+      const at = k => { const e = k * k * (3 - 2 * k); return { x: from.x + (bay.x - from.x) * e, z: from.z + (bay.z - from.z) * e, rotY: from.r + turn * e - Math.PI / 2 }; };
       // (another boat in the way: it waits, and is tied up where it lies when that does not go, js/scriptmoves.js)
-      const ran = typeof smClock === 'function' ? smClock(boat, at) : keloClock();
-      for (;;) {
-        const held = ran.over && ran.over(), t = ran(), p = at(t);
-        state.botPos = { x: p.x, z: p.z }; state.botRotY = p.rotY + Math.PI / 2; state.targetPos = { ...state.botPos };
-        if (held || t >= ms) break;
-        await keloNextFrame();
-      }
+      const set = k => { const p = at(k); state.botPos = { x: p.x, z: p.z }; state.botRotY = p.rotY + Math.PI / 2; state.targetPos = { ...state.botPos }; };
+      if (typeof smPlay === 'function') await smPlay(boat, ms, at, set); else if (typeof keloTween === 'function') await keloTween(ms, set); else set(1);
       boat.x = state.botPos.x; boat.z = state.botPos.z; boat.rotY = state.botRotY - Math.PI / 2;
       state.riding = null; state.ridingSpeed = 1; state.ridingMode = null;
       if (typeof renderVehicles3D === 'function') renderVehicles3D();

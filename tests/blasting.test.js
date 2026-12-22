@@ -62,7 +62,7 @@ describe('blasting: clearing trees on a new road line', () => {
 describe('blasting: the dozer at each tree', () => {
   it('he is in the cab while it pushes the tree over, and climbs out after', async () => {
     const ctx = setup();
-    runInCtx(ctx, `dozer = { id: 'dz', name: 'A crawler bulldozer', kind: 'dozer', x: -10, z: 0 }; state.riding = null; var ridingInTween = []; keloClock = () => { let t = 0; return () => (t += 400); }; keloNextFrame = async () => { ridingInTween.push(state.riding); }; keloTween = async (ms, fn) => { fn(1); ridingInTween.push(state.riding); };`);
+    runInCtx(ctx, `dozer = { id: 'dz', name: 'A crawler bulldozer', kind: 'dozer', x: -10, z: 0 }; state.riding = null; var ridingInTween = []; keloTween = async (ms, fn) => { fn(1); ridingInTween.push(state.riding); };`);
     await runInCtx(ctx, `RW_STEP_RUN.clear({ title: 'Road', data: { blastsChecked: true, blastsRules: BLAST_RULES_V, blasts: [], width: 4 } })`);
     const r = runInCtx(ctx, `({ during: ridingInTween, after: state.riding, rotY: dozer.rotY })`);
     assert.ok(r.during.length > 0);

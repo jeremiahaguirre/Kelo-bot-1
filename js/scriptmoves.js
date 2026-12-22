@@ -2,6 +2,7 @@
 // backed out of the garage hall): each one passes the last check of js/vehiclesolid.js on its way, not only at its ends.
 //   smFree(v, poses, skip)      null when it may go from where it is drawn through these poses, or what is in the way
 //   smClock(v, pose, skip)      vsClock that leaves out what belongs to the move (the one who pushes it, the truck it is rolled up to)
+//   smPlay(v, ms, pose, each)   a short move as a tween on that clock
 //   smGate(v)                   the same as a gate for a drive along points (js/workshopbuilding.js wsDoorGatedAnimate)
 //   smLetGo(x, z, r)            the squares round there made anew at once: a thing there has just been taken in hand
 // What stands there for good is seen before the move begins, so it takes another way or says so; what moves is waited for.
@@ -47,6 +48,18 @@ function smSetDown(pieces, from, to) {
       return [...at.values()];
     }
 function smClock(v, pose, skip) { return smReady(v) ? vsClock(v, pose, smAround(v, skip)) : keloClock(); }
+// A short move played as a tween: each(k 0..1) at every frame, standing still while the way to pose(k) is not free. False when it gave up
+async function smPlay(v, ms, pose, each, skip) {
+      if (!smReady(v)) { await keloTween(ms, each); return true; }
+      const ran = smClock(v, t => pose(Math.min(1, t / ms)), skip);
+      for (;;) {
+        if (ran.over && ran.over()) return false;
+        const k = Math.min(1, ran() / ms);
+        each(k);
+        if (k >= 1) return true;
+        await keloNextFrame();
+      }
+    }
 // v goes with him in its seat (state.botPos): the pose the script has just set is taken back when the way to it is not free.
 // over(): it has stood still for something for VS_GIVE_UP_MS, he says what for and the drive ends where it is
 function smGate(v, skip) {

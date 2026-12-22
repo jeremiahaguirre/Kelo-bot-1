@@ -39,7 +39,7 @@ server.listen(PORT, async () => {
     const alone = () => { const keep = new Set([keloGroup, weldRig.group, lamp]), hid = []; scene.children.forEach(o => { if (!keep.has(o) && !o.isLight && o.visible) { o.visible = false; hid.push(o); } }); weldRig.group.children.forEach(o => { if (!/weldGlove/.test(o.name) && o.visible) { o.visible = false; hid.push(o); } }); return hid; };
     const shoot = (name, look, off, fov = 34, bare = false) => { scene.add(lamp); const hid = bare ? alone() : []; const c = new THREE.PerspectiveCamera(fov, 1.5, 0.02, 200); c.position.copy(look).add(off); c.lookAt(look); const q = renderer.getSize(new THREE.Vector2()), pr = renderer.getPixelRatio(); renderer.setPixelRatio(1); renderer.setSize(720, 480, false); RR(scene, c); const u = renderer.domElement.toDataURL('image/jpeg', 0.88); scene.remove(lamp); hid.forEach(o => { o.visible = true; }); renderer.setPixelRatio(pr); renderer.setSize(q.x, q.y, false); return window.__shot(name, u); };
     const side3 = (x, y, z) => V().set(x, y, z).applyAxisAngle(V().set(0, 1, 0), keloGroup.rotation.y);
-    const chest = () => keloGroup.localToWorld(new THREE.Vector3(0, 1.3, 0.4));
+    const chest = () => keloGroup.localToWorld(new THREE.Vector3(0, 1.38, 0.45));
     const measure = () => {
       R.frames++; R.ms.push(weldGloves.ms); scene.updateMatrixWorld(true);
       for (const side of ['left', 'right']) {
@@ -69,7 +69,7 @@ server.listen(PORT, async () => {
     const film = async (name, promise) => { phase = name; console.warn('GL film ' + name); let done = false, k = 0; promise.then(() => { done = true; }, e => { R.threw = name + ' ' + e.message; done = true; }); while (!done) { await frame(); if (shots && vt > nextAt) { nextAt = vt + 330; await shoot(`${name}-${String(++k).padStart(2, '0')}`, chest(), side3(0.35, 0.75, 1.45), 42); } } };
     const palmAt = side => weldPalmWorld(V(), weldGloveHand(side));
     const still = async name => { if (shots) { await frame(); await shoot(name + '-back', palmAt('right'), side3(0.45, 0.4, 0.3), 40, true); await shoot(name + '-palm', palmAt('right'), side3(-0.5, 0.15, 0.4), 40, true); } };
-    await forMs(900); last.left = last.right = null; R.step = 0; R.big = []; if (shots) await shoot('0-on-the-welder', weldMark('glovesRest'), V().set(-0.35, 0.8, -0.5), 40);
+    await forMs(900); for (let i = 0; i < 200 && Math.abs(Math.abs(keloGroup.rotation.y) - Math.PI) > 0.01; i++) await frame(); await forMs(300); last.left = last.right = null; R.step = 0; R.big = []; if (shots) await shoot('0-on-the-welder', weldMark('glovesRest'), V().set(-0.35, 0.8, -0.5), 40);
     s.glovesAt = 'hands'; const tOn = performance.now(), real0 = realNow(); if (only && only !== 'on') { weldGlovesSettle('hands'); weldRig.pose = null; await frame(); await frame(); R.big = []; last.left = last.right = null; R.step = 0; } else await film('1-on', weldGlovesOn()); R.onMs = Math.round(performance.now() - tOn);
     // worn: every grip from open to a fist, both hands held out
     console.warn('GL worn ' + R.frames); phase = '2-worn'; await forMs(100);

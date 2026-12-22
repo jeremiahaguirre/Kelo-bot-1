@@ -54,6 +54,9 @@ describe('the welding gloves', () => {
     const r = run(`(() => { state.weldSetup.glovesAt = 'hands'; weldGlovesSettle('hands'); let least = 9, where = '';
       for (const grip of [0, 0.3, 0.6, 0.87, 1]) { [keloLeftHand, keloRightHand].forEach(h => setKeloGrip(h, grip)); bend();
         for (const k of ['left', 'right']) { const g = weldGloves[k], u = weldGloveHand(k).userData, part = g.parts.find(p => p.mesh.name === 'hide'), hide = part.mesh; weldRig.group.updateMatrixWorld(true); hide.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 2);
+          // (every point of his palm: leather outside it, seen from the palm's middle line)
+          { const palm = weldGloveHand(k).children.find(o => o.isMesh), P = palm.geometry.attributes.position; for (let i = 0; i < P.count; i += 3) { const v = new THREE.Vector3().fromBufferAttribute(P, i); if (v.y > 0.034) continue; const from = palm.localToWorld(new THREE.Vector3(0, Math.max(-0.02, v.y), 0)), to = palm.localToWorld(v.clone()), far = from.distanceTo(to);
+            const hits = new THREE.Raycaster(from, to.clone().sub(from).normalize(), 0, 0.15).intersectObject(hide), room = hits.length ? hits[hits.length - 1].distance - far : -1; if (room < least) { least = room; where = [k, 'palm', grip, v.x, v.y, v.z].join(); } } }
           [...u.fingers.map(f => [f.base, f.tip, 0.032, 0.0145]), [u.thumb, u.thumbTip, 0.028, 0.015]].forEach(([a, b, lb, rad], i) => {
             [[b, lb * 0.4], [b, lb - 0.0135]].forEach(([o, l]) => { const c = o.localToWorld(new THREE.Vector3(0, -l, 0));
               for (let q = 0; q < 8; q++) { const d = new THREE.Vector3(Math.cos(q * Math.PI / 4), 0, Math.sin(q * Math.PI / 4)).transformDirection(o.matrixWorld);

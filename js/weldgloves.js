@@ -12,10 +12,10 @@ const WELD_GLOVE = {
   H: 0.022, apart: 0.121, mouth: 0.2385, tip: -0.163, knuckle: -0.083,
   fingers: [{ z: 0.034, out: 0.24 }, { z: 0, out: 0 }, { z: -0.034, out: -0.24 }], thumb: { y: -0.032, z: 0.046, out: 0.75 },
   half: [[-0.165, 0.046, 0.012], [-0.094, 0.046, 0.012], [-0.083, 0.057, 0.0165], [-0.06, 0.06, 0.0185], [-0.03, 0.062, 0.0185], [0, 0.069, 0.017], [0.03, 0.079, 0.018], [0.08, 0.09, 0.02], [0.14, 0.1, 0.021], [0.24, 0.1155, 0.022]],   // slack: y, half width, half height
-  round: [[-0.165, 0.046, 0.026], [-0.094, 0.048, 0.03], [-0.083, 0.056, 0.034], [-0.06, 0.062, 0.034], [-0.03, 0.061, 0.037], [0, 0.056, 0.048], [0.03, 0.064, 0.06], [0.08, 0.069, 0.067], [0.14, 0.074, 0.073], [0.24, 0.083, 0.082]],   // with a hand and forearm in it
+  round: [[-0.165, 0.046, 0.026], [-0.094, 0.058, 0.03], [-0.083, 0.063, 0.034], [-0.06, 0.062, 0.034], [-0.03, 0.061, 0.037], [0, 0.056, 0.048], [0.03, 0.064, 0.06], [0.08, 0.069, 0.067], [0.14, 0.074, 0.073], [0.24, 0.083, 0.082]],   // with a hand and forearm in it
   knots: 26, grab: 0.19, pull: -0.125, over: 0.42,          // he takes the cuff here, the fingertips there; how far a glove slides on
-  arm: KELO_ADULT ? { on: [0.25, 0.08, -1.85, -0.4], off: [0.55, 0.36, -2.15, -0.2] } : { on: [-0.35, -0.2, -1.25, -0.6], off: [-0.35, -0.2, -1.25, -0.6] },
-  across: 0.9,   // how far the other arm is turned in its shoulder, to reach across to it (all found by a search: palms within 2 cm)
+  arm: KELO_ADULT ? { on: [-0.35, -0.25, -1.25, -0.4], off: [0.25, 0.5, -1.85, -0.6] } : { on: [-1.1, -0.25, -0.95, -0.6], off: [-0.5, 0.05, -1.25, -1.2] },
+  across: 0.9,   // how far the other arm is turned in its shoulder, to reach across to it (all found by a search: palms within 2 cm, neither forearm in his body)
   size: KELO_PROPS.hand   // (his hands are 1.25 times as big in the adult proportions, and his gloves with them)
   // arm: the arm that gets the glove: shoulder x, z, elbow x, shoulder y (his +x arm; mirrored)
 };
@@ -72,7 +72,8 @@ function weldGlovePart(m, s) {
         let best = -1, bw = 9, bl = 0, bk = 0;
         for (const k of [3, 0, 1, 2]) {
           const d = D[k], dz = z - d.z, dy = y - d.y, l = dz * Math.sin(d.out) - dy * Math.cos(d.out), w = dz * Math.cos(d.out) + dy * Math.sin(d.out);
-          const kw = wgStep((l - d.from) / (d.to - d.from)) * (k === 3 ? wgStep((z - 0.038) / 0.022) : 1);
+          const late = k < 3 ? (h > 0 ? 0.016 : 0.004) : 0;   // (over the back of the hand the skin stays with the palm a little longer: his palm's square end is under it)
+          const kw = wgStep((l - d.from - late) / (d.to - d.from)) * (k === 3 ? wgStep((z - 0.038) / 0.022) : 1);
           if (kw <= 0 || Math.abs(w) > d.reach || (k < 3 && y > W.knuckle + 0.01)) continue;
           if (Math.abs(w) < bw) { bw = Math.abs(w); best = k; bl = l; bk = kw; F[q * 4 + 2] = w; }
           if (k === 3) break;
@@ -252,7 +253,7 @@ function weldGloveBend(g, hand, wear, lie) {
           if (kw < 1) {
             const f = Math.max(0, Math.min(N - 1.0001, (y - W.tip) * S)), a = f | 0, t = f - a;
             // folds round the wrist and up the loose cuff, deeper as the wrist bends
-            const fold = 1 + (y > -0.02 ? (0.035 * slack + 0.03 * wear + 0.1 * wrist * Math.exp(-Math.pow((y - 0.01) / 0.03, 2))) * Math.sin(y * 150 + 2.4 * Math.sin(z * 24 + s) + (h > 0 ? 0 : 2)) : 0);
+            const fold = 1 + (y > -0.02 ? (0.035 * slack + 0.03 * wear + 0.1 * wrist * Math.exp(-Math.pow((y - 0.01) / 0.03, 2))) * Math.sin(y * 150 + 2.4 * Math.sin(z * 24 + s) + (h > 0 ? 0.016 : 0.004)) : 0);
             p.copy(g.P[a]).lerp(g.P[a + 1], t); q.copy(g.Q[a]).slerp(g.Q[a + 1], t);
             v.set(s * h * wgLerp(high[a], high[a + 1], t) * fold, 0, z * wgLerp(wide[a], wide[a + 1], t) * fold).multiplyScalar(W.size).applyQuaternion(q).add(p);
             x0 = v.x; y1 = v.y; z0 = v.z;
@@ -394,7 +395,7 @@ async function weldGloveOff(side) {
       g.by = h; g.at = 'held'; g.tail = null;
       await weldGloveTween(1500, k => { const q = Math.min(1, k / 0.13); g.hold = wgStep(q); pose.gripHold = 0.15 + 0.72 * q; g.d = WELD_GLOVE.over * wgStep(k); });
       await weldGloveWait(pose, 1500);
-      await weldGloveTween(350, k => { g.sl = 1 - wgStep(k); });
+      await weldGloveTween(700, k => { g.sl = 1 - wgStep(k); });
       // laid back on the welder: the cuff comes down first, then he lets the fingers go
       const lay = weldReach(v => weldGloveLyingAt(g, WELD_GLOVE.pull, v).add(_wglB.set(0, 0.012, 0)), 500, { side: h, grip: 0.87, keep: true });
       const down = weldRig.pose, t0 = Date.now();

@@ -693,7 +693,7 @@ function manRememberFailed(s, goal) {
 const MAN_ROLL_STOP = 5;   // u/s2, about 3 m/s2
 function manRollOut(s, me, opts) {
       const v = typeof keloMotion !== 'undefined' && !(typeof drvState !== 'undefined' && drvState.rev) ? keloMotion.speed || 0 : 0;
-      if (v < 0.5 || me.tracked || me.artic || typeof rigGround !== 'function') return null;
+      if (v < 0.5 || me.tracked || me.artic || me.len < MAN_CORNER_LEN || typeof rigGround !== 'function') return null;
       const d = v * v / (2 * MAN_ROLL_STOP), at = k => ({ x: s.x + Math.sin(s.h) * k, z: s.z + Math.cos(s.h) * k, h: s.h }), to = at(d);
       const clear = rigClear(me, opts.solid || rigGround(me, s, to), drvOtherVehicles(me));
       for (let k = Math.min(0.5, d); k < d; k += 0.5) if (!clear(at(k))) return null;
@@ -739,7 +739,7 @@ function manStart(s, goal, me, opts, to, next = null) {
       // (the search itself begins with the next frame: this one has had the route search and the loop)
       const job = opts.aims ? rigCornerJob(s, opts.aims, me, opts) : manPlanJob(s, goal, me, opts, share);
       const hold = [{ x: s.x, z: s.z, h: s.h, rev: false }];
-      hold.pending = job; hold.from = s; hold.goal = goal; hold.next = next; hold.roll = roll;
+      hold.pending = job; hold.from = s; hold.goal = goal; hold.next = roll ? null : next; hold.roll = roll;   // (next plans from where it was when it began to roll: set back there it jumped 2.4 u)
       drvNote('manoeuvre-planning');
       return begin(hold);
     }
@@ -848,6 +848,7 @@ function manPose(dt) {
           if (r.failed) manRememberFailed(T.from, T.goal);
           M.traj = null;
           // (found at once that there is none: the route he has stands, or what else there was to try)
+          if (T.roll) { M.tried = ''; if (typeof currentPathKey !== 'undefined') currentPathKey = ''; return null; }
           if (r.quick) { if (!T.next || !T.next()) return null; }
           else { if (typeof currentPathKey !== 'undefined') currentPathKey = ''; return null; }
         }

@@ -141,6 +141,16 @@ describe('beside the grid, and inside something', () => {
     assert.ok(r.most <= 0.3, 'speed changed in one step by ' + r.most);
     assert.ok(Math.abs(r.stood - 8.6) < 0.01 && r.on < 0.11 && r.back === 0 && r.path, JSON.stringify(r));
   });
+  it('no turn found while it still rolls: on from where it is, never set back to where it began to brake; a scooter stops as before', () => {
+    const r = get(`worldObstacles = []; drvRiding = () => me; drvOtherVehicles = () => []; manState.traj = null; manState.failed = []; keloMotion.speed = 6; drvState.rev = false; state.targetPos = { x: 60, z: 40 };
+      const job = manPlanJob; manPlanJob = () => { let n = 0; return { step: () => (++n < 5 ? { done: false } : { done: true, traj: null, failed: true, quick: true }) }; }; let asked = 0;
+      const opts = { tol: 1.5, tolH: 0.45 }, from = { x: 45, z: 5, h: 0 }, to = { x: 60, z: 40 }; manStart(from, { x: 60, z: 40, h: 1.2 }, me, opts, to, () => { asked++; return manStart(from, { x: 61, z: 42, h: 1.2 }, me, opts, to); });
+      let z = 5, back = 0; for (let i = 0; i < 60; i++) { keloSim.lastT = i; const q = manState.traj && manPose(1 / 60); if (!q) break; back = Math.min(back, q.z - z); z = q.z; }
+      const over = manState.traj; manState.traj = null; manPlanJob = job;
+      return JSON.stringify({ asked, back, z, over: !over, small: manRollOut(from, { ...me, len: 1.9, half: 0.4, kind: 'scooter' }, {}) });`);
+    assert.ok(r.asked === 0 && r.back === 0 && r.z > 5.2 && r.over, JSON.stringify(r));
+    assert.equal(r.small, null);
+  });
   it('and it slows down on the way to a sharp corner, not to a gentle bend or on a straight', () => {
     const r = get(`worldObstacles = []; drvRiding = () => me; manState.traj = null; const v = (x, path) => { currentPath = path; manApproachLast.frame = -1; return manApproach({ x, z: 0 }); }, turn = [{ x: 0, z: 0 }, { x: 0, z: -40 }];
       return JSON.stringify([v(60, turn), v(30, turn), v(18, turn), v(60, [{ x: 0, z: 0 }, { x: -40, z: -8 }]) === Infinity, v(60, [{ x: 0, z: 0 }]) === Infinity]);`);

@@ -135,3 +135,34 @@ test('gas cylinders go on the cylinder cart, bundles of metal on the hand truck,
   assert.deepEqual(json('state.heavyGoods').map(r => r.at), ['home']);
   run(`state.weldSetup = undefined; state.heavyGoods = []`);
 });
+
+test('BUG-241: over 600 kg or 3.7 m comes with the post truck to the yard or the site, only while he is away and nobody looks', () => {
+  const rec = () => json('state.heavyGoods')[0], big = '60 bags of concrete mix (80 lb)', long = '37 lengths of rebar (6 m)';
+  run('var seen = true, see0 = farmHaulBoxUnseen, site0 = heavySiteOf; farmHaulBoxUnseen = () => !seen; heavySiteOf = () => null');
+  own([big]);
+  run('state.heavyGoods = []; state.botPos = { x: 100, z: 100 }; heavyMatch(true); heavyMatch(true)');
+  assert.ok(rec().wait && rec().at === 'post' && rec().x === undefined && !run(`heavyShown(${JSON.stringify(rec())})`), 'somebody looks at the yard: still with the post');
+  assert.ok(run(`Boolean(heavyWaits('${big}'))`));
+  run('seen = false; state.botPos = { x: HEAVY_PALLETS[state.heavyGoods[0].home].x + 5, z: HEAVY_PALLETS[state.heavyGoods[0].home].z }; heavyRoom.pallets = -1e9; heavyMatch(true)');
+  assert.equal(rec().at, 'post', 'he stands there: not either, however long');
+  run('state.botPos = { x: 100, z: 100 }; heavyMatch(true)');
+  assert.deepEqual([rec().at, rec().wait, rec().x], ['home', undefined, json('HEAVY_PALLETS')[rec().home].x]);
+  // (long steel for a build: to its site)
+  own([long]);
+  run('heavySiteOf = () => ({ x: 60, z: -300 }); seen = true; state.heavyGoods = []; heavyMatch(true)');
+  assert.equal(rec().at, 'post');
+  assert.equal(run(`heavyOutThere('${long}', { x: 60, z: -300 })`), null);
+  run('seen = false; heavyMatch(true)');
+  assert.equal(rec().at, 'site');
+  assert.ok(Math.hypot(rec().x - 60, rec().z + 300) < 14);
+  assert.equal(run(`heavyOutThere('${long}', { x: 60, z: -300 }).at`), 'site');
+  // (bought before the build was begun: from the yard to the site the same way)
+  run(`Object.assign(state.heavyGoods[0], { at: 'home', x: -6.4, z: -45 }); seen = true`);
+  assert.equal(run(`heavyOutThere('${long}', { x: 60, z: -300 })`), null);
+  run('heavyMatch(true)'); assert.equal(rec().at, 'home');
+  run('seen = false; heavyMatch(true)'); assert.equal(rec().at, 'site');
+  // (a save read again while it waited: it is there)
+  run('state.heavyGoods = [{ name: state.belongings[0].name, at: "post", wait: true }]; seen = true; heavyMatch(false)');
+  assert.equal(rec().at, 'site');
+  run('farmHaulBoxUnseen = see0; heavySiteOf = site0');
+});

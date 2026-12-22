@@ -139,6 +139,8 @@ function keloFloorAt(x, z) {
       if (tile !== null && tile > y) y = tile;
       if (typeof iceFloorAt === 'function') y = Math.max(y, iceFloorAt({ x, z }));
       const road = typeof roadSurfaceTopAt === 'function' ? roadSurfaceTopAt(x, z) : null;
+      const dock = typeof dockDeckTopAt === 'function' ? dockDeckTopAt(x, z) : null;
+      if (dock !== null && dock > y) y = dock;
       return road !== null && road > y ? road : y;
     }
 
@@ -2976,7 +2978,8 @@ function keloToolWords() {
         w.a = a; w.b = b; w.c = c;
         const text = `${a} ${b} ${c}`.toLowerCase();
         w.mining = /drill|gold|\bmine\b|\bmining|\bdig|auger|\bores?\b|quarry|excavat|mycelium/i.test(text);
-        w.welding = /weld|forge|titanium|track|rail|sculpt|arch|spire/i.test(text);
+        // (whole words: 'trailer', 'search', 'inspired' and 'forget' had him welding)
+        w.welding = /\bweld|\bforg(e|es|ed|ing)\b|titanium|\btracks?\b|\brails?\b|\brailing|sculpt|\barch(es|way)?\b|\bspires?\b/i.test(text);
       }
       return w;
     }
@@ -3149,7 +3152,7 @@ function animateDiorama() {
       // (the text tests run only when the words change, not every frame)
       const toolWords = keloToolWords();
       const isMiningOrDrilling = state.microPose === 'digging' || state.currentLocKey === 'mountain_peak' || toolWords.mining;
-      const isWeldingOrBuilding = state.currentLocKey === 'weld' || Boolean(state.proceduralMotion?.sparkBurst) || toolWords.welding;
+      const isWeldingOrBuilding = !(typeof keloCab !== 'undefined' && keloCab.tip) && (state.currentLocKey === 'weld' || Boolean(state.proceduralMotion?.sparkBurst) || toolWords.welding);
 
       if (keloDrillToolGroup && keloWeldTorchGroup) {
         // A carried tool (shovel, jackhammer...) replaces the built-in drill arm

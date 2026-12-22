@@ -176,7 +176,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 
 - [ ] BUG-136 [live, Item models #6] The push broom dips up to 47 cm into the ground as he sets off from sweeping (44 before the BUG-135 fix). Owner: Item models #7, fix/item-models6. FIXED on fix/item-models6 bfc20bad, in trial.
 
-- [ ] BUG-137 [Workshop #15, only in a state its own check made] An AltMill sheet upstairs with no pallet at its P/D spot starts about 2 m off. Owner: Workshop #16, fix/woodshop-north2. Play can reach it (a job stopped or reloaded between the sheet going on the bed and the cut). FIXED on fix/woodshop-north2 fdc4ab34, unit test only, not run live; in trial.
+- [ ] BUG-137 [Workshop #15, only in a state its own check made] An AltMill sheet upstairs with no pallet at its P/D spot starts about 2 m off. Owner: Workshop #16, fix/woodshop-north2. Play can reach it (a job stopped or reloaded between the sheet going on the bed and the cut). FIXED on fix/woodshop-north2 fdc4ab34, unit test only, not run live; in trial. LIVE-PROVEN by Workshop #17 on the code of trial/thirtyfirst (AltMill and floor 4 Avid, reload with the uncut sheet on the bed).
 - [ ] BUG-138 [live, Workshop #15, 1 run of 2] The excavator jumped 1.78 u in one frame driving to the garage hall. Owner: Driving #24, fix/driving-hands.
 
 - [ ] BUG-139 [read and seen live, Floors #2; on main too] js/worldsfx.js:198 stores the GainNode as conveyor.gain, :311 calls setTargetAtTime on it: the world-sound update throws there every time, so crusher, blast, engines, splash and the rest after it are silent. Owner: Sounds #1, fix/sounds. FIXED on fix/sounds 1573bc3, in trial (the same mistake was on all 8 running parts and in the mute).
@@ -187,7 +187,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-143 [live, Driving #23] Excavator on the low-loader's ramps: median 2 cm, at least 1 % of frames up to 78 cm; wheel-lift hands 20.8 cm at most in one run. Owner: Driving #24.
 - [ ] BUG-144 [live, Driving #23] Planning the low-loader's route takes frames of 100 to 200 ms. Owner: Driving #24.
 
-- [ ] BUG-145 [live, Electronics #2; on main too] Workshop freight lift: the gate has a column and the mast in its opening and its leaves never move, so he walks through all three. Floors 2 and 3 fixed on fix/electronics-real-size 0ab7c3e (gates 1.69 m and 0.81 m, leaves slide); floor 1's opening still close to the mast. Owner: Electronics and gloves #3. All floors done and run live there.
+- [ ] BUG-145 [live, Electronics #2; on main too] Workshop freight lift: the gate has a column and the mast in its opening and its leaves never move, so he walks through all three. Floors 2 and 3 fixed on fix/electronics-real-size 0ab7c3e (gates 1.69 m and 0.81 m, leaves slide); floor 1's opening still close to the mast. Owner: Electronics and gloves #3. All floors done and run live there. FIXED on fix/electronics-real-size 5b9581c0, in trial.
 
 - [ ] BUG-146 [read, Sounds #1] The quarry blast's flash light is added and removed per blast, so the shaders are remade each time. Owner: Sounds #2, fix/sounds2. FIXED on fix/sounds2 eafe4c10, in trial.
 
@@ -206,6 +206,13 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-155 [live, Electronics #3, on fix/gloves] Taking the finished part, a hand target lay 38 to 44 cm (SLS) and 140 cm (PolyJet, walking to the Workshop) from his hands. Owner: Gloves #4.
 
 - [ ] BUG-156 [read and run, Sounds #2; on main too] Valley animals' hour, night and rain were worked out once at the build and never again: birds built at night sat asleep all day. FIXED on fix/sounds2 eafe4c10, in trial.
+
+- [ ] BUG-157 [measured by the coordinator, High, headless; live build and trial/thirtyfirst alike] In 1 of 2 runs one frame of about 0.8 s (860 live, 793 trial) falls just after the world is shown at the start. Owner: Performance #5, fix/play-freeze3.
+
+- [ ] BUG-158 [live, Workshop #17] A sheet from the forklift lay about 10 cm above the router's bed: deck height taken with the mast tilted (js/forklift.js), and a vehicle that braked to a stop kept its nose-dive (js/vehicles.js). FIXED on fix/woodshop-north3, not in a trial yet. Code 845af2f2 taken into trial/thirtyfifth.
+
+- [ ] BUG-159 [read, Electronics #3] forkliftDeliverUpstairs never sets the pallet down upstairs: it vanishes from the forks when the trip ends. Owner: Electronics floor #4, fix/electronics-floor2.
+- [ ] BUG-160 [measured, Electronics #3] His body drops up to 26 cm for moments while he walks on plain Workshop floors. Owner: Electronics floor #4.
 
 **On branches, not on main (fix before their merge)**
 - [x] BUG-107 (on main 2026-12-22) [live, fix/garage-yard] The engine job refuses at once, "couldn't get into the Workshop just now" (last 2 of 2 runs, cause not found). Owner: Workshop #14. The live check's own fault, engine job runs to the end; fix/garage-yard bdb0ba4b.

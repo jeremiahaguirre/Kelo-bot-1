@@ -128,13 +128,14 @@ async function walkToNetNodeAndLookUp(words, visitor) {
         state.moodEmoji = '📖';
         state.moodTitle = `Looking up "${words[0]}"`;
         renderAllUI();
-        await waitForArrival(90000);
+        // (he could not get there: he looks them up from where he stands, and says so)
+        const there = await walkThere(cafe, 'NetNode');
         const found = [];
         for (const w of words.slice(0, 2)) {
           const meaning = await lookUpWord(w);
           found.push([w, meaning]);
         }
-        found.where = 'NetNode Cyber Cafe';
+        found.where = there ? 'NetNode Cyber Cafe' : typeof currentPlaceLabel === 'function' ? currentPlaceLabel() : null;
         return found;
       } finally {
         state.isBusy = false;

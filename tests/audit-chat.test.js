@@ -106,7 +106,7 @@ test('BUG-51: "print me a whistle" prints a whistle, and a running print counts 
 });
 
 test('BUG-54: a question during a mail run is looked up from where he is; the run goes on', async () => {
-  const c = chat({ setTimeout: f => setImmediate(f), currentPlaceLabel: () => 'the path', TOWN_LOCATIONS: { cyber: { x: 5, z: 5 } }, waitForArrival: async () => true, lookUpAnywhere: async () => null, keloIsFree: () => false });
+  const c = chat({ setTimeout: f => setImmediate(f), currentPlaceLabel: () => 'the path', TOWN_LOCATIONS: { cyber: { x: 5, z: 5 } }, walkThere: async () => true, lookUpAnywhere: async () => null, keloIsFree: () => false });
   Object.assign(c.state, { isCollectingMail: true, targetPos: { x: 99, z: 9 } });
   const found = await c.walkToNetNodeAndLookUp(['quasar'], 'v');
   assert.equal(found.where, 'the path');

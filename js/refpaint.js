@@ -681,7 +681,7 @@ async function refpGatherAtNetNode(plan, medium, { visitor = null } = {}) {
           ? `I'm off to NetNode to find two reference photos: "${plan.query}" and "${plan.queryB}". I'll combine them into one ${M.title}.`
           : `I'm off to NetNode to find a reference photo of "${plan.query}" for my next ${M.title}.`;
         renderAllUI();
-        await waitForArrival(90000);
+        if (!(await walkThere(cafe, 'NetNode'))) return false;
         await new Promise(r => setTimeout(r, 2500));
         // 1. A look at DuckDuckGo for ideas (looking only: its pictures' licences are unknown)
         let looked = [];

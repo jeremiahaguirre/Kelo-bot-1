@@ -721,7 +721,7 @@ async function repairBalloon(originLabel = 'Fixing the Balloon') {
           state.speechBubble = `Time to fix the ${plain}. First I need all the pieces.`;
           renderAllUI();
           if (typeof travelTo === 'function') await travelTo({ x: wreck.x + 2.2, z: wreck.z + 1.5 }, `Heading to the ${plain} wreck`);
-          else { state.targetPos = { x: wreck.x + 2.2, z: wreck.z + 1.5 }; await waitForArrival(90000); }
+          if (Math.hypot(state.botPos.x - wreck.x - 2.2, state.botPos.z - wreck.z - 1.5) > 4 && !(await walkThere({ x: wreck.x + 2.2, z: wreck.z + 1.5 }, 'the wreck'))) return false;
           state.microPose = 'digging';
           state.speechBubble = 'Folding the envelope, untangling the ropes, picking up every bit of wicker.';
           renderAllUI();
@@ -742,7 +742,7 @@ async function repairBalloon(originLabel = 'Fixing the Balloon') {
         state.speechBubble = 'Off to the welding table with all of it.';
         renderAllUI();
         state.targetPos = { x: bench.x, z: bench.z };
-        await waitForArrival(90000);
+        if (!(await walkThere(bench, 'the welding table'))) return false;
         if (typeof setCarriedObject === 'function') setCarriedObject(null);
 
         // 3. Weld and patch: the pieces sit on the bench while the sparks fly

@@ -112,7 +112,10 @@ function vehicleTerrainFactor(p, heading) {
       const onRoad = typeof tripOnRoad === 'function' && tripOnRoad(p.x, p.z);
       let grip = 1;
       if (state.ridingMode === 'land') {
-        if (onRoad) grip = 1.1;
+        // Field implement speeds already specify the off-road working pace.
+        // Slopes and wet ground still affect the vehicle below.
+        if (typeof farmImplState !== 'undefined' && farmImplState.strip && farmImplState.strip.vehicle === state.riding) grip = 1;
+        else if (onRoad) grip = 1.1;
         else if (kind === 'scooter' || kind === 'bike') grip = 0.78;
         else if (kind === 'excavator' || kind === 'dozer') grip = 0.92;
         else grip = 0.86;

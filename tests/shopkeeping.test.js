@@ -14,7 +14,7 @@ describe('shopkeeping: SHOP_KINDS, quarry 200t reserve, listForSale & markListin
       var QUARRY_PRICE = { aggregate: 22, gravel: 18, fines: 14 };
       var _quarryState = { stock: { aggregate: 0, gravel: 0, fines: 0 }, sold: 0, earnings: 0 };
       function quarryState() { return _quarryState; }
-      function waitForArrival() { return Promise.resolve(true); }
+      function waitForArrival() { state.botPos = { ...state.targetPos }; return Promise.resolve(true); }
       function savePersistentBrainState() {}
       function renderAllUI() {}
       function showToast() {}

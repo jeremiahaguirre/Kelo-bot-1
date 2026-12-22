@@ -38,7 +38,7 @@ describe('Long tools at their real length, both hands on the handle', () => {
   });
   it('setting off from his work and stopping again, at any moment of the stroke, it never whips about', () => {
     // (it was lined up on his two palms while they were still close together: 73 cm in one frame, seen live 2026-12-22)
-    for (const spec of [SHOVEL, RAKE, BROOM]) { const r = run(spec, 'stops'); if (process.env.SHOW) console.log('stops', spec[0], JSON.stringify(r)); assert.ok(r.step < 40 && r.l < 20 && r.r < 20, `${spec[0]}: ${JSON.stringify(r)}`); }
+    for (const spec of [SHOVEL, SNOW, RAKE, BROOM, AXE]) { const r = run(spec, 'stops'); if (process.env.SHOW) console.log('stops', spec[0], JSON.stringify(r)); assert.ok(r.step < 32 && r.l < 20 && r.r < 20, `${spec[0]}: ${JSON.stringify(r)}`); }
   });
   it('riding he has put it away, and it is back at its full length once he is off', () => {
     const r = run.ride(SHOVEL);

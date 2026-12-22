@@ -259,15 +259,18 @@ function keloLongPose(obj, dt) {
       } else {
         // slanted across his front, low on his left: narrow enough for a doorway. A shovel's or an axe's head is down; a
         // rake's or another wide one, and a rod, is up, clear of the snow and his shins
-        const x = 0.06 * B, y = (kind === 'axe' ? (wide ? 1.51 : 1.55) : 1.6) * B, deep = S.under * sc;
+        const x = 0.06 * B, y = (kind === 'axe' ? (wide ? 1.58 : 1.55) : 1.6) * B, deep = S.under * sc;
+        const sideways = kind === 'axe' && !keloLongIndoors();   // (in snow; indoors there are doors)
         const low = headUp ? Math.max(1.2, Math.min(1.5, len / B - 1.6)) : 1.42;   // (of his grip above its low end; its top stays under a door's head, 2.1 m)
-        G.d = Math.min(len * (kind === 'axe' ? 0.97 : 0.93), Math.max(0.3, low * B - Math.max(0, G.ground)));   // (deep snow or a step ahead: his hands go down the handle)
+        G.d = Math.min(len * (kind === 'axe' ? 0.97 : 0.93), sideways ? 9 : Math.max(0.3, low * B - Math.max(0, G.ground)));   // (deep snow or a step ahead: his hands go down the handle)
         const fits = (room, arm) => Math.asin(Math.max(0, Math.min(1, room / Math.max(0.01, arm))));
-        const lean = Math.max(0.03, Math.min(0.36, fits(KELO_LONG_DOOR + x - (headUp ? 0 : wide ? 0.3 : hw), G.d), fits(KELO_LONG_DOOR - x - (headUp ? deep : 0), len - G.d)));
+        let lean = Math.max(0.03, Math.min(0.36, fits(KELO_LONG_DOOR + x - (headUp ? 0 : wide ? 0.3 : hw), G.d), fits(KELO_LONG_DOOR - x - (headUp ? deep : 0), len - G.d)));
+        // (a pickaxe or axe is too short for that, its handle would come up into his face: its head goes out to the side and up instead)
+        if (sideways && G.ground > 0.05) lean = Math.max(lean, Math.acos(Math.max(0.1, Math.cos(lean) - 1.1 * (G.ground - 0.05) / G.d)));
         _klA.set(-Math.sin(lean), -Math.cos(lean), headUp ? 0.2 : wide ? 0.36 : kind === 'axe' ? 0.3 : 0.12 - 0.4 * Math.max(0, Math.min(0.6, G.ground))).normalize();   // (held short, what sticks up leans away from his face)
         G.R.set(x, y, 0.6 * B);
         if (headUp) { G.d = len - G.d; _klA.negate(); sep = -sep; _klN.set(-1, 0, 0); }   // (its width along his way, its teeth away from him)
-        else if (wide) _klN.set(1, 0, -0.35);   // (a pickaxe: along his way too, the point behind turned out from his legs)
+        else if (wide) _klN.set(Math.cos(lean), -Math.sin(lean), -0.35 * Math.cos(lean));   // (a pickaxe: along his way too, the point behind turned out from his legs)
         else _klN.set(0, 0, 1);
         keloLongTurn(_klA, _klN, S, G.q);
       }

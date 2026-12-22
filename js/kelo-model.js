@@ -214,6 +214,10 @@ function loadKeloSkinFile(id) {
       const scripts = typeof document === 'undefined' || document.readyState !== 'loading' ? null : new Promise(r => document.addEventListener('DOMContentLoaded', r, { once: true }));
       return rec.promise = new Promise((ok, no) => new THREE.GLTFLoader().load(`${KELO_SKIN_DIR}${id}.glb`, ok, undefined, no))
         .then(gltf => scripts ? scripts.then(() => gltf) : gltf)   // (its surfaces are looked up in scripts that may still be loading)
+        .then(async gltf => {   // (the shorter lists of triangles for when he is small on the screen, tools/blender/kelo/far.py)
+          const todo = []; gltf.scene.traverse(o => { if (o.isMesh && o.userData.far !== undefined) todo.push(gltf.parser.getDependency('accessor', o.userData.far).then(a => { o.geometry.userData.far = a.array; })); });
+          await Promise.all(todo); return gltf;
+        })
         .then(gltf => { Object.assign(rec, keloSkinReadFile(gltf.scene), { status: 'ready' }); return true; }).catch(fail);
     }
 // A shape in plain numbers and game units, in its joint's own space; mirrored ones (his left side) turned right side out
@@ -229,8 +233,8 @@ function keloSkinGeometry(src, M) {
       if (uv) { const T = new Float32Array(n * 2); for (let i = 0; i < n; i++) { T[i * 2] = uv.getX(i) * 4; T[i * 2 + 1] = 1 - uv.getY(i) * 4; } g.setAttribute('uv', new THREE.BufferAttribute(T, 2)); }   // (written at a quarter of their size, and upside down as glTF has it)
       const bytes = src.attributes.normal.data;   // (his baked shade rides in the byte each normal leaves free, skinlib.py pack)
       if (bytes && bytes.stride === 4) { const C = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { C[i * 4] = C[i * 4 + 1] = C[i * 4 + 2] = bytes.array[i * 4 + 3] & 255; C[i * 4 + 3] = 255; } g.setAttribute('color', new THREE.BufferAttribute(C, 4, true)); }
-      const I = src.index.array.slice(); if (flip) for (let i = 0; i < I.length; i += 3) { const t = I[i]; I[i] = I[i + 1]; I[i + 1] = t; }
-      g.setIndex(new THREE.BufferAttribute(I, 1));
+      const turned = J => { const I = J.slice(); if (flip) for (let i = 0; i < I.length; i += 3) { const t = I[i]; I[i] = I[i + 1]; I[i + 1] = t; } return I; };
+      g.setIndex(new THREE.BufferAttribute(turned(src.index.array), 1)); if (src.userData.far) g.userData.far = turned(src.userData.far);
       g.computeBoundingSphere();
       g.userData.shared = true;   // (one shape for every figure of this skin: freed with the file, not with a figure)
       return g;
@@ -242,6 +246,7 @@ function keloSkinReadFile(root) {
         if (c.isMesh) return;
         const list = [];
         if (KELO_MODEL_JOINTS.includes(c.name)) parts[c.name] = list;
+        else if (!on) return;   // (hangs on no joint: a leftover, not a part of him)
         else moves.push({ name: c.name, on, cloth: c.userData.kelo_cloth ? JSON.parse(c.userData.kelo_cloth) : null, at: c.position.clone().multiplyScalar(KELO_MODEL_UNITS), parts: list });
         own(c, list); walk(c, c.name);
       });
@@ -254,7 +259,7 @@ function keloSkinReadFile(root) {
 function dropKeloSkinFile(id) {
       const f = keloSkinFile(id), P = typeof skinUI !== 'undefined' && skinUI.preview;
       if (!f || (keloSkinBuilt && keloSkinBuilt.skin === id) || keloSkinWait.id === id || (P && P.id === id)) return;
-      [...Object.values(f.parts), ...f.moves.map(m => m.parts)].forEach(l => l.forEach(p => p.geometry.dispose()));
+      [...Object.values(f.parts), ...f.moves.map(m => m.parts)].forEach(l => l.forEach(p => { p.geometry.dispose(); if (p.geometry.userData.farGeo) p.geometry.userData.farGeo.dispose(); }));
       Object.values(f.strips || {}).forEach(S => ['roughnessMap', 'emissiveMap', 'clearcoatMap'].forEach(k => { if (S[k]) S[k].dispose(); }));
       keloSkinFiles.delete(id);
     }
@@ -266,10 +271,10 @@ function keloSkinJoin(file, skin, own) {
       const apart = new Set([...(skin.live || []), ...(skin.effects || [])]), slots = { plain: [], paint: [] };
       const kind = slot => {
         const m = own[slot];
-        if (!m || !m.isMeshStandardMaterial || apart.has(slot) || m.userData.skinSurface || m.transparent || m.opacity < 1 || m.side !== THREE.FrontSide || m.flatShading || m.envMapIntensity !== 1) return null;
+        if (!m || !m.isMeshStandardMaterial || apart.has(slot) || m.userData.skinSurface || m.transparent || m.opacity < 1 || m.side !== THREE.FrontSide || m.flatShading || (m.envMap && m.envMapIntensity !== 1)) return null;   // (three.js reads envMapIntensity only with a reflection of its own)
         if (['map', 'normalMap', 'bumpMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'alphaMap'].some(k => m[k])) return null;
         if (!m.isMeshPhysicalMaterial) return 'plain';
-        return m.sheen > 0 || m.transmission > 0 || m.iridescence > 0 || m.anisotropy > 0 ? null : 'paint';
+        return m.sheen > 0 || m.transmission > 0 || m.iridescence > 0 || m.anisotropy > 0 ? null : m.clearcoat > 0 ? 'paint' : 'plain';
       };
       const lists = [...Object.values(file.parts), ...file.moves.filter(m => !m.cloth).map(m => m.parts)];
       lists.forEach(l => l.forEach(({ slot }) => { const k = kind(slot); if (k && !slots[k].includes(slot)) slots[k].push(slot); }));
@@ -277,14 +282,16 @@ function keloSkinJoin(file, skin, own) {
         const set = l.filter(p => slots[k].includes(p.slot)); if (!set.length) return;
         const n = set.reduce((t, p) => t + p.geometry.attributes.position.count, 0), P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Uint16Array(n * 4).fill(65535), T = new Float32Array(n * 2);
         const I = new (n < 65536 ? Uint16Array : Uint32Array)(set.reduce((t, p) => t + p.geometry.index.count, 0)); let v = 0, i = 0;
+        const low = g => g.userData.far || g.index.array, F = set.some(p => p.geometry.userData.far) ? new I.constructor(set.reduce((t, p) => t + low(p.geometry).length, 0)) : null; let f = 0;
         set.forEach(({ slot, geometry: g }) => {
           const c = own[slot].color, shade = g.attributes.color, u = (slots[k].indexOf(slot) + 0.5) / slots[k].length, q = g.attributes.position.count, J = g.index.array;
           P.set(g.attributes.position.array, v * 3); N.set(g.attributes.normal.array, v * 3);
           for (let a = 0; a < q; a++) { const w = shade ? shade.array[a * 4] / 255 : 1, o = (v + a) * 4; C[o] = Math.round(c.r * w * 65535); C[o + 1] = Math.round(c.g * w * 65535); C[o + 2] = Math.round(c.b * w * 65535); T[(v + a) * 2] = u; T[(v + a) * 2 + 1] = 0.5; }
           for (let a = 0; a < J.length; a++) I[i++] = J[a] + v;
+          if (F) { const Q = low(g); for (let a = 0; a < Q.length; a++) F[f++] = Q[a] + v; }
           v += q; g.dispose();
         });
-        const g = new THREE.BufferGeometry(); g.setIndex(new THREE.BufferAttribute(I, 1)); g.userData.shared = true;
+        const g = new THREE.BufferGeometry(); g.setIndex(new THREE.BufferAttribute(I, 1)); g.userData.shared = true; if (F) g.userData.far = F;
         g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.BufferAttribute(T, 2)); g.setAttribute('color', new THREE.BufferAttribute(C, 4, true));
         g.computeBoundingSphere();
         const shadow = set.some(p => !KELO_MODEL_NO_SHADOW.has(p.slot));
@@ -304,6 +311,26 @@ function keloSkinJoin(file, skin, own) {
         if (k === 'paint') { S.clearcoat = 1; S.clearcoatRoughness = 1; S.clearcoatMap = S.clearcoatRoughnessMap = strip(list, m => [m.clearcoat, m.clearcoatRoughness, 0, 1]); }
       });
     }
+// Drawn small, he needs fewer triangles: most of the full ones are smaller than a pixel then, and each still lights a block of
+// four. The shorter list uses the same corners and moves no surface by more than 3.5 mm (far.py), so up to KELO_SKIN_FAR_PX
+// pixels a game unit it is under a pixel off. (his height is 2.6 units)
+const KELO_SKIN_FAR_PX = 150;
+function keloSkinFarOf(g) {
+      if (!g.userData.far) return null;
+      if (g.userData.farGeo) return g.userData.farGeo;
+      const h = new THREE.BufferGeometry(); Object.keys(g.attributes).forEach(k => h.setAttribute(k, g.attributes[k]));
+      h.setIndex(new THREE.BufferAttribute(g.userData.far, 1)); h.boundingSphere = g.boundingSphere; h.userData.shared = true;
+      return g.userData.farGeo = h;
+    }
+function keloSkinFarSet(R, far) { if (R.isFar === far) return; R.isFar = far; (R.fars || []).forEach(([m, near, small]) => { m.geometry = far ? small : near; }); }
+const _keloFar = { v: null, s: null };
+function keloSkinFar(R) {   // (js/skins.js skinFrame, each frame)
+      if (!R.fars || !R.fars.length || typeof camera === 'undefined' || typeof renderer === 'undefined' || !camera || !renderer) return;
+      const F = _keloFar; if (!F.v) { F.v = new THREE.Vector3(); F.s = new THREE.Vector2(); }
+      const e = camera.matrixWorld.elements, p = F.v.setFromMatrixPosition(R.group.matrixWorld), d = Math.max(0.1, Math.hypot(p.x - e[12], p.y + 1.3 - e[13], p.z - e[14]) - 0.5);
+      const px = renderer.getDrawingBufferSize(F.s).y / 2 * camera.projectionMatrix.elements[5] / d;
+      keloSkinFarSet(R, px < KELO_SKIN_FAR_PX * (R.isFar ? 1.08 : 1));
+    }
 // A cloth from the file: its corners put back in rows (its picture places say which is which), as js/skins.js skinClothFrame moves them. A figure has its own
 function keloSkinCloth(src, { nu, nv, size }, m) {
       const g = new THREE.BufferGeometry(), w = nu + 1, n = w * (nv + 1), uv = src.attributes.uv, idx = [];
@@ -315,10 +342,25 @@ function keloSkinCloth(src, { nu, nv, size }, m) {
       if (S) { const t = g.attributes.uv.array; for (let i = 0; i < t.length; i += 2) { t[i] *= size[0] / S.tile; t[i + 1] *= size[1] / S.tile; } }   // (its weave at real size)
       g.setIndex(idx); return g;
     }
+// One picture that is his colour and also his glow, gloss or relief is read once a pixel for all of them (three.js reads it for each)
+function keloSkinOnePicture(d) {
+      if (!d.map) return;
+      const glow = d.emissiveMap === d.map, gloss = d.roughnessMap === d.map && !d.metalnessMap, relief = d.bumpMap === d.map; if (!glow && !gloss && !relief) return;
+      if (glow) d.emissiveMap = null; if (gloss) d.roughnessMap = null;
+      const line = /diffuseColor \*= ([^;]*sampledDiffuseColor[^;]*);/, first = 'texture2D( bumpMap, vBumpMapUv ).x';
+      d.onBeforeCompile = sh => {
+        const C = THREE.ShaderChunk, m = C.map_fragment.match(line); if (!m || (relief && !C.bumpmap_pars_fragment.includes(first))) { console.error('kelo-model.js: the shader chunks changed'); return; }
+        const put = (chunk, by) => { sh.fragmentShader = sh.fragmentShader.replace(`#include <${chunk}>`, () => by); };
+        put('map_fragment', C.map_fragment.replace(line, () => `vec4 keloPic = ${m[1]};\n\tdiffuseColor *= keloPic;${glow ? '\n\ttotalEmissiveRadiance *= keloPic.rgb;' : ''}${relief ? '\n\tkeloHigh = sampledDiffuseColor.x;' : ''}`));
+        if (gloss) put('roughnessmap_fragment', 'float roughnessFactor = roughness * sampledDiffuseColor.g;');
+        if (relief) put('bumpmap_pars_fragment', 'float keloHigh;\n' + C.bumpmap_pars_fragment.replace(first, 'keloHigh'));
+      };
+      d.customProgramCacheKey = () => `kelo-one-picture ${glow} ${gloss} ${relief}`;
+    }
 // Hang a skin's file on his joints (js/kelo-body.js). R.parts: its moving groups, by name
 function keloSkinPutOn(file, skin, M, joints, R) {
       const own = Object.assign({}, M, typeof skin.stuff === 'function' ? skin.stuff(M) : null), dressed = {};
-      keloSkinJoin(file, skin, own);
+      keloSkinJoin(file, skin, own); R.fars = []; R.isFar = false;
       const stuff = (slot, geo) => {
         if (dressed[slot]) return dressed[slot];
         const S = file.strips[slot];
@@ -326,6 +368,7 @@ function keloSkinPutOn(file, skin, M, joints, R) {
         const m = own[slot]; if (!m) throw new Error(`${skin.id}: no material "${slot}"`);
         const d = dressed[slot] = m.clone();   // (his fingers and tools use the plain one: they have no baked shade)
         d.userData = { ...m.userData, slot }; d.vertexColors = Boolean(geo.attributes.color);
+        keloSkinOnePicture(d);
         return d;
       };
       const hang = (list, on) => list.forEach(({ slot, geometry, shadow }) => {
@@ -337,8 +380,12 @@ function keloSkinPutOn(file, skin, M, joints, R) {
         }
         const mesh = keloMesh(geometry, m, { shadow: shadow === undefined ? !KELO_MODEL_NO_SHADOW.has(slot) && !m.isMeshBasicMaterial : shadow });
         mesh.name = 'keloModel';
+        const far = keloSkinFarOf(geometry); if (far) R.fars.push([mesh, geometry, far]);
         on.add(mesh);
       });
+      // (three.js draws by the age of a material: thin sheets that cover the rest first, plain parts last, so little of him is lit twice)
+      const rank = slot => (slot === 'plain' ? 3 : slot === 'paint' ? 2 : own[slot] && own[slot].side === THREE.DoubleSide ? 0 : 1);
+      [...Object.values(file.parts), ...file.moves.map(m => m.parts)].flat().sort((a, b) => rank(a.slot) - rank(b.slot)).forEach(p => stuff(p.slot, p.geometry));
       Object.keys(joints).forEach(k => hang(file.parts[k] || [], joints[k]));
       R.parts = {};
       file.moves.forEach(({ name, on, at, parts, cloth }) => {

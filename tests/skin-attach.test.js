@@ -4,7 +4,7 @@
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path');
-const { rig, floating, readGlb, POSES, DIR } = require('./skin-attach');
+const { loosely, rig, floating, readGlb, POSES, DIR } = require('./skin-attach');
 const G = rig(), ids = G.run('KELO_SKINS.filter(s => s.model).map(s => s.id)');
 const show = L => L.slice(0, 5).map(f => `${f.pose}: ${f.part} on ${f.on} at ${f.at}`).join('; ');
 describe('his skins', () => {
@@ -20,6 +20,20 @@ describe('his skins', () => {
     F.group.updateMatrixWorld(true); let lo = 9; const v = new THREE.Vector3();
     for (const k of ['lFoot', 'rFoot']) F.R[k].traverseVisible(o => { if (o.isMesh) { const P = o.geometry.attributes.position; for (let i = 0; i < P.count; i++) lo = Math.min(lo, v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld).y); } });
     assert.ok(Math.abs(lo) < 0.012, `his soles are at ${lo.toFixed(3)}`);
+  });
+  // Drawn small he has fewer triangles (tools/blender/kelo/far.py): cheap, over the same corners, and still in one piece
+  for (const id of ids) it(`${id}: from afar he is lighter, and nothing floats`, () => {
+    const F = G.figure(id), count = () => { let n = 0; F.group.traverseVisible(o => { if (o.isMesh) n += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; }); return n; }, near = count();
+    G.ctx.__R = F.R; G.run('keloSkinFarSet(__R, true)'); const far = count(); assert.ok(far <= 28500 && far < near * 0.9, `${Math.round(near)} triangles, from afar ${Math.round(far)}`);
+    for (const [, full, small] of F.R.fars) assert.equal(small.attributes.position, full.attributes.position, 'the same corners');
+    const L = loosely(0.0045, () => floating(F, { stand: POSES.stand, drive: POSES.drive }));   // (2.8 mm, far.py MOST: under a pixel where these are drawn)
+    assert.equal(L.length, 0, show(L));
+  });
+  it('a leftover in a file that hangs on no joint is not put on him (BUG-234)', () => {
+    const THREE = require('../node_modules/three'), root = readGlb(path.join(DIR, 'classic.glb')), stray = new THREE.Group(); stray.name = 'o.017'; root.add(stray); G.ctx.__root = root;
+    G.run("keloSkinFiles.set('classic', Object.assign({ status: 'ready' }, keloSkinReadFile(__root)))"); assert.equal(G.run("keloSkinFiles.get('classic').moves.some(m => m.name === 'o.017')"), false);
+    G.run("buildKelo1Character3D({ skin: 'classic', detached: true })");
+    for (const id of ids) for (const o of readGlb(path.join(DIR, id + '.glb')).children) assert.ok(['body', 'lLeg', 'rLeg'].includes(o.name), `${id}: ${o.name} hangs on nothing`);
   });
   it('no skin with a file makes a shape in code', () => { for (const id of ids) assert.equal(G.run(`typeof KELO_SKIN_BY_ID['${id}'].parts`), 'undefined', id); });
   // (the drawn Classic: 78 draws; triangles include his eyes, fingers and tools)

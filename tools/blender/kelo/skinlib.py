@@ -9,6 +9,7 @@
 # the slots that are always so), 'keep' = the shape's own (colour runs).
 # save() bakes contact shading into the vertices, writes the file and packs it (16-bit places, 8-bit normals).
 import bpy, bmesh, math, os, sys, json, struct
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import far
 from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
@@ -214,7 +215,12 @@ def bury(M, clear=(), rays=48):      # what can never be seen goes: a face from 
         for slot, o in L:
             me = o.data; k = len(me.polygons); D = [i - at for i in dead if at <= i < at + k]; at += k; gone += len(D)
             if D: b = bmesh.new(); b.from_mesh(me); b.faces.ensure_lookup_table(); bmesh.ops.delete(b, geom=[b.faces[i] for i in D], context='FACES'); b.to_mesh(me); b.free()
-    print('KELO_BURIED', gone, 'of', was, 'faces'); return {k: o for k, o in M.items() if len(o.data.polygons)}
+    print('KELO_BURIED', gone, 'of', was, 'faces')
+    for o in [o for o in M.values() if not len(o.data.polygons)]: bpy.data.objects.remove(o)      # (nothing of it is ever seen: it must not be written as an empty thing on no joint, BUG-234)
+    return {k: o for k, o in M.items() if alive(o)}
+def alive(o):
+    try: return len(o.data.polygons) > 0
+    except ReferenceError: return False
 key = lambda v: (round(v.x * 2e4), round(v.y * 2e4), round(v.z * 2e4))
 def welded(V, F): ids = {}; return pieces([[ids.setdefault(key(V[i]), len(ids)) for i in f] for f in F])
 def bridge(back, dead, F, V, near):      # the faces from what came back to what never left
@@ -252,8 +258,10 @@ def shade(M, far=0.22, rays=20):      # contact shading: how much of the sky eac
 def save(name, real=(), out=None, clear=()):      # clear: slots one sees through
     M, mine = {}, {p[2].name for p in puts}
     for o in [x for x in COL.objects if x.name not in mine]: bpy.data.objects.remove(o)      # (shapes only measured on)
+    from far import LIT
     for n, slot, o, uv, ang in puts:
-        me = o.data; uv = uv or ('m' if slot in real else None)
+        me = o.data; ang = 180 if slot in LIT else ang      # (its own light has no shine: no crisp edges, fewer corners)
+        uv = uv or ('m' if slot in real else None)
         for p in me.polygons: p.use_smooth = True
         if uv is None:
             while me.uv_layers: me.uv_layers.remove(me.uv_layers[0])
@@ -291,7 +299,7 @@ def save(name, real=(), out=None, clear=()):      # clear: slots one sees throug
     path = out or os.path.join(ROOT, 'assets', 'models', 'kelo', 'skins', name + '.glb'); os.makedirs(os.path.dirname(path), exist_ok=True)
     if os.environ.get('KELO_BLEND'): bpy.ops.wm.save_as_mainfile(filepath=os.environ['KELO_BLEND'])
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', export_extras=True, export_yup=True, export_texcoords=True, export_normals=True, export_colors=True, export_animations=False)
-    pack(path); print('KELO', name, 'triangles', tris, 'meshes', len(M), 'bytes', os.path.getsize(path))
+    pack(path); far.add(path); print('KELO', name, 'triangles', tris, 'meshes', len(M), 'bytes', os.path.getsize(path))
 
 # --- packing: the exporter writes 48 bytes a corner; this writes 12 to 16 (KHR_mesh_quantization, read by three.js as it is) ----
 def pack(path):

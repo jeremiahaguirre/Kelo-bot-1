@@ -7,7 +7,8 @@ const fs = require('node:fs'), path = require('node:path');
 const { createGameContext, runInCtx, loadScript } = require('./harness');
 const THREE = require('../node_modules/three');
 const DIR = path.join(__dirname, '..', 'assets/models/kelo/skins');
-const TOUCH = 0.0005;   // units: 0.3 mm
+let TOUCH = 0.0005;   // units: 0.3 mm
+const loosely = (units, f) => { const was = TOUCH; TOUCH = units; try { return f(); } finally { TOUCH = was; } };   // (another limit, for the shapes drawn from afar)
 
 // a .glb of ours as three.js objects, as GLTFLoader makes them (quantized places, normals, colours)
 function readGlb(file) {
@@ -16,7 +17,7 @@ function readGlb(file) {
   const acc = i => { const a = J.accessors[i], v = J.bufferViews[a.bufferView], A = T[a.componentType], k = K[a.type], st = (v.byteStride || k * A.BYTES_PER_ELEMENT) / A.BYTES_PER_ELEMENT, off = bin.byteOffset + (v.byteOffset || 0) + (a.byteOffset || 0), src = new A(bin.buffer.slice(off, off + v.byteLength)), out = new A(a.count * k);
     if (T[a.componentType] === Int8Array && v.byteStride === 4) return new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(src, 4), 3, 0, true);
     for (let i = 0; i < a.count; i++) for (let c = 0; c < k; c++) out[i * k + c] = src[i * st + c]; return new THREE.BufferAttribute(out, k, a.normalized === true); };
-  const objs = J.nodes.map(d => { let o = new THREE.Group(); if (d.mesh !== undefined) { const p = J.meshes[d.mesh].primitives[0], g = new THREE.BufferGeometry(); for (const [k, a] of Object.entries({ POSITION: 'position', NORMAL: 'normal', TEXCOORD_0: 'uv', COLOR_0: 'color' })) if (p.attributes[k] !== undefined) g.setAttribute(a, acc(p.attributes[k])); g.setIndex(acc(p.indices)); o = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ name: J.materials[p.material].name })); }
+  const objs = J.nodes.map(d => { let o = new THREE.Group(); if (d.mesh !== undefined) { const p = J.meshes[d.mesh].primitives[0], g = new THREE.BufferGeometry(); const far = (J.meshes[d.mesh].extras || {}).far; if (far !== undefined) g.userData.far = acc(far).array; for (const [k, a] of Object.entries({ POSITION: 'position', NORMAL: 'normal', TEXCOORD_0: 'uv', COLOR_0: 'color' })) if (p.attributes[k] !== undefined) g.setAttribute(a, acc(p.attributes[k])); g.setIndex(acc(p.indices)); o = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ name: J.materials[p.material].name })); }
     o.name = d.name; Object.assign(o.userData, d.extras); if (d.translation) o.position.fromArray(d.translation); if (d.scale) o.scale.fromArray(d.scale); return o; });
   J.nodes.forEach((d, i) => (d.children || []).forEach(c => objs[i].add(objs[c])));
   const root = new THREE.Group(); J.scenes[J.scene || 0].nodes.forEach(i => root.add(objs[i])); return root;
@@ -97,5 +98,5 @@ function floating(F, poses = POSES) {
   }
   return out;
 }
-module.exports = { rig, floating, readGlb, POSES, DIR };
+module.exports = { loosely, rig, floating, readGlb, POSES, DIR };
 if (require.main === module) { const G = rig(); for (const id of process.argv[2] ? process.argv[2].split(',') : G.run('KELO_SKINS.map(s => s.id)')) { const t = Date.now(), L = floating(G.figure(id)), by = {}; L.forEach(f => { const k = `${f.on}:${f.part} at ${f.at}`; (by[k] = by[k] || []).push(f.pose); }); console.log(id, Object.keys(by).length ? '' : 'all attached', ((Date.now() - t) / 1000).toFixed(1) + ' s'); Object.entries(by).slice(0, 14).forEach(([k, v]) => console.log('   ', k, v.length === Object.keys(POSES).length ? 'every pose' : v.join(','))); } }

@@ -4,7 +4,7 @@ from skinlib import *
 H = [(0, 0.0), (0.17, 0), (0.205, 0.02), (0.21, 0.13), (0.205, 0.26), (0.192, 0.285), (0, 0.29)]; HX, HZ = 1.05, 1.0
 B = [(0, -0.16), (0.17, -0.155), (0.26, -0.09), (0.315, 0.04), (0.33, 0.18), (0.31, 0.32), (0.25, 0.46), (0.19, 0.54), (0.17, 0.6), (0.17, 0.64), (0, 0.65)]; BX, BZ = 0.9, 1.08
 # --- the stove
-put('body', 'shell', lathe(B, 40, BX, BZ)); put('body', 'cream', [hoop(B, BX, BZ, y, 0.016) for y in (-0.03, 0.42)] + [hoop(B, BX, BZ, 0.6, 0.02, 0.0, 32)] + rivets(B, BX, BZ, 0.0, 22) + rivets(B, BX, BZ, 0.452, 18))
+put('body', 'shell', lathe(B, 34, BX, BZ)); put('body', 'cream', [hoop(B, BX, BZ, y, 0.016) for y in (-0.03, 0.42)] + [hoop(B, BX, BZ, 0.6, 0.02, 0.0, 32)] + rivets(B, BX, BZ, 0.0, 22) + rivets(B, BX, BZ, 0.452, 18))
 put('body', 'cover', lathe([(0, -0.2), (0.12, -0.195), (0.19, -0.16), (0.21, -0.11), (0, -0.09)], 30, 1.05, 0.95)); put('body', 'joint', [torus(0.115, 0.018, 26, 6, M=T(0, y, 0)) for y in (0.655, 0.69)] + [cyl(0.1, 0.1, 0.12, 24, M=T(0, 0.68, 0))])
 shoulders(0.1, 'cover', 'cream', x0=0.14, y0=0.52, r0=0.12)
 D = facing(*on(B, BX, BZ, 0.245, 0, 0.0))      # the fire door: a frame, coals, thick bars, hinges and a latch
@@ -35,7 +35,7 @@ for s in (1, -1):
     W = T(s * 0.262, 0.15, -0.01) @ RZ(-s * PI / 2); put('head', 'cover', cyl(0.022, 0.03, 0.09, 14, 0.004, T(s * 0.235, 0.15, -0.01) @ RZ(-s * PI / 2)))
     put('head', 'red', [torus(0.074, 0.012, 26, 6, M=W)] + [box(0.128, 0.01, 0.014, 0.003, 1, W @ RY(i * PI / 3)) for i in range(3)]); put('head', 'cream', lathe([(0, -0.02), (0.022, -0.02), (0.024, 0.012), (0.012, 0.02), (0, 0.022)], 14, sub=1, M=W))
 # --- arms: hoses, copper shoulder caps, big banded gauntlets
-both('Arm', 'cover', ball(0.1, 22, 14)); both('Arm', 'joint', [cyl(0.05, 0.05, 0.3, 16, M=T(0, -0.19, 0))] + [torus(0.052, 0.012, 20, 6, M=T(0, y, 0)) for y in [-0.09 - k * 0.028 for k in range(9)]])
+both('Arm', 'cover', ball(0.1, 22, 14)); both('Arm', 'joint', [cyl(0.05, 0.05, 0.3, 16, M=T(0, -0.19, 0))] + [torus(0.052, 0.012, 16, 5, M=T(0, y, 0)) for y in [-0.09 - k * 0.028 for k in range(9)]])
 both('Arm', 'shell', dome(0.124, 1.3, 0, M=RZ(-0.55))); both('Arm', 'cream', [torus(0.1205, 0.011, 28, 6, M=RZ(-0.55) @ T(0, 0.034, 0)), ball(0.02, 12, 8, 1, 0.7, 1, RZ(-0.55) @ T(0, 0.124, 0))])
 F = [(0, -0.3), (0.06, -0.3), (0.092, -0.29), (0.094, -0.26), (0.088, -0.2), (0.098, -0.09), (0.104, -0.045), (0.09, -0.03), (0, -0.026)]
 both('Elbow', 'joint', [ball(0.066, 20, 12)] + ribs(0.062, (0.026, 0, -0.026))); both('Elbow', 'shell', lathe(F, 28, sub=1)); both('Elbow', 'cover', [torus(0.1, 0.014, 28, 6, M=T(0, -0.06, 0)), torus(0.092, 0.017, 28, 6, M=T(0, -0.272, 0))]); both('Elbow', 'cream', rivets(F, 1, 1, -0.235, 9, 0.011) + [box(0.02, 0.15, 0.012, 0.004, 1, T(0.0, -0.165, 0.091))])

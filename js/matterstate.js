@@ -1,7 +1,7 @@
 // Kelo-bot-1 — js/matterstate.js
 // Loaded last of the world files. The state things are in, seen on the things themselves:
 //   - WET: whatever stands in the rain darkens (cloth, wood, brick and soil a lot, paint and metal hardly) and shines
-//     more, most on top and less on its sides, and dries again slowly after; inside a building it stays dry. One shared
+//     more, most on top and less on its sides, and dries again slowly after; under a roof, a porch, an awning or a parasol it stays dry (matterUnderRoof), and no drops or flakes are drawn there. One shared
 //     number (the weather's own wetShown, js/weather.js) in the shader of every lit material; nothing is worked out per
 //     thing, and while it is dry the shader skips it. Low has none of it (as before).
 //   - HOT: hotThing(mesh, { heat, secs }) glows by its temperature (yellow, orange, dull red) and cools to its own look.
@@ -23,33 +23,107 @@ function matterDryBoxes() {
       if (typeof GARAGE_HALL !== 'undefined') add(GARAGE_HALL.x, GARAGE_HALL.z, GARAGE_HALL.w, GARAGE_HALL.d, GARAGE_HALL.h);
       if (typeof TOWN_BUILDINGS !== 'undefined') ['post_office', 'cafe', 'cyber'].forEach(k => { const b = TOWN_BUILDINGS[k]; if (b) add(b.x, b.z, b.w, b.d, 5.2); });
       if (typeof SITE !== 'undefined' && SITE.layout && SITE.layout.museum) add(SITE.layout.museum.x, SITE.layout.museum.z, 12.6, 7, 5.6);
+      // Porches, awnings and canopies: [x0, x1, z0, z1] from the building's middle, up to the underside
+      const open = (o, x0, x1, z0, z1, y) => B.push([o.x + x0, o.x + x1, o.z + z0, o.z + z1, y, 1]); // (1: open sides, the wet comes in softly)
+      if (typeof HOUSE !== 'undefined') open(HOUSE, -2.2, 2.2, HOUSE.d / 2 - 0.5, HOUSE.d / 2 + 1.72, HOUSE.floorY + HOUSE.wallH - 0.1); // (his porch, js/house.js: under the glass on its slats)
+      if (typeof TOWN_BUILDINGS !== 'undefined') { // (tools/blender/buildings/cafe.py and post_office.py: the awning over the window, the slab over the door)
+        const c = TOWN_BUILDINGS.cafe, p = TOWN_BUILDINGS.post_office, gy = b => (typeof getAnalyticalGroundHeight === 'function' ? getAnalyticalGroundHeight(b.x, b.z) : 0);
+        if (c) open(c, -1.89 * c.scale, 1.89 * c.scale, 1.1 * c.scale, 2.17 * c.scale, gy(c) + 1.78 * c.scale);
+        if (p) open(p, -1.05 * p.scale, 1.05 * p.scale, 1.35 * p.scale, 2.39 * p.scale, gy(p) + 1.945 * p.scale);
+      }
       return B.filter(b => b.every(Number.isFinite));
+    }
+// Under the cafe's two parasols (tools/blender/buildings/cafe_patio_set.py: 2.74 m across, their edge 2.0 m up): [x, z, r, height]
+function matterDryDiscs() {
+      const c = typeof TOWN_BUILDINGS !== 'undefined' && TOWN_BUILDINGS.cafe; if (!c) return [];
+      return [-1.3, 1.6].map(k => { const x = c.x + k * c.scale, z = c.z + 2.2 * c.scale; return [x, z, 1.3 * 1.6, (typeof getAnalyticalGroundHeight === 'function' ? getAnalyticalGroundHeight(x, z) : 0) + 1.98 * 1.6]; });
+    }
+// The farm buildings he puts up himself come and go, and stand on the site he chose: their places from the site's corner
+// are fixed, so the shader has them written in, and one shared value says where the farm is and which roofs are on:
+// [corner x, corner z, its level, the roofs that are on as bits (minus: the mirrored west site)].
+// Each: the middle, then [x0, x1, z0, z1] round it (z towards its front) and the underside of the roof (js/farmmodels.js, farm2models.js)
+const matterFarm = new Float32Array([0, 0, 0, 0]);
+function matterFarmRoofs() {
+      if (typeof FARM_BUILDINGS === 'undefined' || typeof FARM_U === 'undefined') return [];
+      const U = FARM_U, out = [], eaves = { farmhouse: 5.4, barn: 5, shed: 6, stand: 2.45, packshed: 3.6, hayshed: 5.2, coop: 2.2, milkhouse: 3.4, well: 2.4 };
+      Object.keys(eaves).forEach((key, i) => {
+        const B = FARM_BUILDINGS[key]; if (!B) return;
+        const w = B.w * U / 2, d = B.d * U / 2, add = (x0, x1, z0, z1, h, soft) => out.push({ soft, key, bit: 1 << i, cx: B.at[0] * U, cz: -B.at[1] * U, x0, x1, z0, z1, h: 0.25 + h * U });
+        const o = key === 'stand' || key === 'hayshed' ? 0.2 * U : 0; // (open sides: under the edge of the roof too)
+        add(-w - o, w + o, -d - o, d + o, eaves[key], o > 0);
+        if (key === 'farmhouse') add(-w * 0.82, w * 0.82, d - 0.5, d + 2.55 * U, 2.67, true); // its porch
+      });
+      return out;
+    }
+// Which roofs are on, looked at twice a second
+function matterFarmNow() {
+      const S = typeof farmSite === 'function' && farmSite(), F = S && state.farm.buildings; let bits = 0;
+      if (F) for (const r of MATTER_FARM_ROOFS) { const b = F[r.key]; if (b && (b.stage === 'done' || (b.stage === 'roof' && (b.prog || 0) >= 1))) bits |= r.bit; }
+      const west = S && S.id === 'west';
+      matterFarm[0] = S ? (west ? S.maxX : S.minX) : 0; matterFarm[1] = S ? S.maxZ : 0; matterFarm[2] = S ? farmSiteY() : 0; matterFarm[3] = west ? -bits : bits;
+    }
+const MATTER_DRY = matterDryBoxes(), MATTER_DISCS = matterDryDiscs(), MATTER_FARM_ROOFS = matterFarmRoofs();
+// Is this spot (world units) under a roof, a porch, an awning or a parasol? The same places as in the shader below
+function matterUnderRoof(x, y, z) {
+      if (MATTER_DRY.some(b => x > b[0] && x < b[1] && z > b[2] && z < b[3] && y < b[4])) return true;
+      if (MATTER_DISCS.some(d => y < d[3] && Math.hypot(x - d[0], z - d[1]) < d[2])) return true;
+      matterFarmNow(); const s = matterFarm[3] < 0 ? -1 : 1, bits = Math.abs(matterFarm[3]); if (!bits) return false;
+      const fx = (x - matterFarm[0]) * s, fz = z - matterFarm[1], fy = y - matterFarm[2];
+      return MATTER_FARM_ROOFS.some(r => (bits & r.bit) && fx - r.cx > r.x0 && fx - r.cx < r.x1 && (fz - r.cz) * s > r.z0 && (fz - r.cz) * s < r.z1 && fy < r.h);
+    }
+function matterDryGLSL() {
+      const f = v => Number(v).toFixed(2), R = MATTER_FARM_ROOFS, far = R.length ? { x: Math.max(...R.map(r => r.cx + r.x1)), z: Math.min(...R.map(r => r.cz + Math.min(r.z0, -r.z1))) } : null;
+      const v4 = (x0, x1, z0, z1) => `vec4( ${f(x0)}, ${f(z0)}, ${f(x1)}, ${f(z1)} )`;
+      return `
+uniform vec4 keloFarm;
+float keloSoft( vec2 p, vec4 b ) { vec2 k = smoothstep( b.xy - 0.2, b.xy + 0.2, p ) * smoothstep( -b.zw - 0.2, -b.zw + 0.2, -p ); return k.x * k.y; }
+bool keloIn( vec2 p, vec4 b ) { return all( greaterThan( p, b.xy ) ) && all( lessThan( p, b.zw ) ); }
+float keloDry( vec3 p ) { // 1 under a roof (js/matterstate.js)
+	float k = 0.0;
+${MATTER_DRY.map(b => `	if ( p.y < ${f(b[4])} ) ${b[5] ? `k = max( k, keloSoft( p.xz, ${v4(b[0], b[1], b[2], b[3])} ) );` : `if ( keloIn( p.xz, ${v4(b[0], b[1], b[2], b[3])} ) ) return 1.0;`}`).join('\n')}
+${MATTER_DISCS.map(d => `	if ( p.y < ${f(d[3])} ) k = max( k, 1.0 - smoothstep( ${f(d[2] - 0.2)}, ${f(d[2] + 0.2)}, distance( p.xz, vec2( ${f(d[0])}, ${f(d[1])} ) ) ) );`).join('\n')}
+${far ? `	if ( keloFarm.w != 0.0 ) {
+		float s = sign( keloFarm.w ); int on = int( abs( keloFarm.w ) + 0.5 ); vec3 q = vec3( ( p.x - keloFarm.x ) * s, p.y - keloFarm.z, p.z - keloFarm.y ); vec2 c;
+		if ( q.x > -9.0 && q.x < ${f(far.x + 1)} && q.z < 9.0 && q.z > ${f(far.z - 1)} ) {
+${R.map(r => `			c = vec2( q.x - ( ${f(r.cx)} ), ( q.z - ( ${f(r.cz)} ) ) * s ); if ( ( on & ${r.bit} ) != 0 && q.y < ${f(r.h)} ) ${r.soft ? `k = max( k, keloSoft( c, ${v4(r.x0, r.x1, r.z0, r.z1)} ) );` : `if ( keloIn( c, ${v4(r.x0, r.x1, r.z0, r.z1)} ) ) return 1.0;`}`).join('\n')}
+		}
+	}` : ''}
+	return k;
+}`;
     }
 const MATTER_WET_OK = (function matterPatchWet() {
       const C = typeof THREE !== 'undefined' && THREE.ShaderChunk, L = C && THREE.ShaderLib;
       if (!C || !L || !L.physical || !C.emissivemap_fragment || !C.fog_vertex || !C.fog_pars_vertex || !C.fog_pars_fragment) return false;
-      const f = v => { const s = Number(v).toFixed(2); return s; }, B = matterDryBoxes();
+      const f = v => { const s = Number(v).toFixed(2); return s; };
       C.fog_pars_vertex += '\n#ifdef STANDARD\n\tvarying vec3 vKeloWorld;\n#endif';
       C.fog_vertex += '\n#ifdef STANDARD\n\tvKeloWorld = ( mvPosition.xyz - viewMatrix[ 3 ].xyz ) * mat3( viewMatrix );\n#endif';
-      C.fog_pars_fragment += '\n#ifdef STANDARD\n\tvarying vec3 vKeloWorld;\n\tuniform vec4 keloWet;\n#endif';
+      C.fog_pars_fragment += '\n#ifdef STANDARD\n\tvarying vec3 vKeloWorld;\n\tuniform vec4 keloWet;' + matterDryGLSL() + '\n#endif';
       C.emissivemap_fragment += `
 #ifdef STANDARD
 	if ( keloWet.x > 0.0 ) { // (js/matterstate.js)
-		vec3 kW = vKeloWorld; float kDry = 0.0;
-${B.map(b => `\t\tif ( kW.x > ${f(b[0])} && kW.x < ${f(b[1])} && kW.z > ${f(b[2])} && kW.z < ${f(b[3])} && kW.y < ${f(b[4])} ) kDry = 1.0;`).join('\n')}
 		float kUp = dot( normal, ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz );
-		float kWet = keloWet.x * ( 1.0 - kDry ) * smoothstep( -0.55, 0.65, kUp );
+		float kWet = keloWet.x * ( 1.0 - keloDry( vKeloWorld ) ) * smoothstep( -0.55, 0.65, kUp );
 		float kSoaks = smoothstep( 0.42, 0.85, roughnessFactor ) * ( 1.0 - metalnessFactor ); // (what soaks it up darkens)
 		diffuseColor.rgb *= 1.0 - ${f(MATTER.darken)} * kWet * kSoaks;
 		roughnessFactor = max( 0.04, roughnessFactor * ( 1.0 - ${f(MATTER.shine)} * kWet ) );
 	}
 #endif`;
-      ['standard', 'physical'].forEach(k => { if (L[k]) L[k].uniforms.keloWet = { value: matterWet }; });
+      ['standard', 'physical'].forEach(k => { if (L[k]) { L[k].uniforms.keloWet = { value: matterWet }; L[k].uniforms.keloFarm = { value: matterFarm }; } });
       return true;
     })();
 function matterWetFrame() {
       const w = typeof wetShown === 'number' && typeof graphics === 'function' && graphics().normalDetail !== false ? wetShown : 0;
       matterWet[0] = w < MATTER.epsilon * 5 ? 0 : w;
+    }
+// The drops and flakes themselves (js/weather.js, js/seasons.js): none are drawn under a roof
+function matterFallStops(o) {
+      if (!o || o.userData.keloFall) return; o.userData.keloFall = true;
+      o.material.onBeforeCompile = sh => {
+        sh.uniforms.keloFarm = { value: matterFarm };
+        sh.vertexShader = 'varying vec3 vKeloFall;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n\tvKeloFall = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
+        sh.fragmentShader = 'varying vec3 vKeloFall;\n' + matterDryGLSL() + '\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>', 'if ( keloDry( vKeloFall ) > 0.5 ) discard;\n\t#include <clipping_planes_fragment>');
+      };
+      o.material.customProgramCacheKey = () => 'keloFall'; o.material.needsUpdate = true;
     }
 
 // --- Hot ------------------------------------------------------------------------------------------------------
@@ -125,8 +199,10 @@ function clothOfModel(root) {
       return root;
     }
 
+let matterFarmAt = 0;
 function matterFrame(now) {
       const dt = matterLast ? Math.min(0.25, (now - matterLast) / 1000) : 0; matterLast = now;
+      if (now - matterFarmAt > 500) { matterFarmAt = now; matterFarmNow(); if (typeof rainfall !== 'undefined') matterFallStops(rainfall); if (typeof snowfall !== 'undefined') matterFallStops(snowfall); }
       matterWetFrame(); if (hotThings.size) hotFrame(dt);
     }
 if (typeof keloEveryFrame === 'function') keloEveryFrame(matterFrame);

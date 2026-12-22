@@ -122,6 +122,8 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-95 [measured by WS glass+CNC #7, on main too] Roofs on Auto: the north building's roof hides when he is only near the Workshop (js/look.js lookRoofBox). Owner: camera #5.
 - [ ] BUG-96 [measured by camera #5, same code on main] waitForArrival loops without a pause while another trip has him seated at the NetNode: the game freezes for about 15 s. Fixed with a test on fix/ws-explore (called BUG-91 there).
 
+- [ ] BUG-97 [seen once by Materials #2, not looked into] "Stuck in deep snow!" at his own front door (-8.65, -12.98) as he walked out of the house, in a check that had moved him to the sofa. Owner: Materials #3 finds out if it is real, then New chores #3 (snow).
+
 **On branches, not on main (fix before their merge)**
 - [ ] BUG-40 [read] fix/fuel-real-2: the fuel depot's levels are lost on reload, fuelDepot is not in the initial state (fueldepot.js:33). Sent to Driving #19.
 - [x] BUG-41 [read] fix/std-vehicles3: quarrymachines.js:81/90 set state.botAction, which nothing on main reads, so the working pose probably never shows. Sent to Driving #19.

@@ -19,7 +19,9 @@
 //   stow: true to put it away without setting it down (eaten, pocketed): it shrinks away in his hands
 // While a hand-off is under way he stands still (keloClipHolds), at most about a second and a half.
 
-const KELO_HANDOFF = { contactUp: 0.4, contactUpHeavy: 0.5, contactDown: 0.47, high: 0.55, ghostFar: 14, ghostMs: 180000, ghostMax: 6, settleMs: 2500 };
+const KELO_HANDOFF = {
+  reach: 0.7,   // (how far out in front of him, units, his hands take a thing: his arm's length)
+  contactUp: 0.4, contactUpHeavy: 0.5, contactDown: 0.47, high: 0.55, ghostFar: 14, ghostMs: 180000, ghostMax: 6, settleMs: 2500 };
 const keloHand = { up: null, down: null, ghosts: [], stows: [], waiters: [], placeholder: null, release: null };
 const _hoV = new THREE.Vector3(), _hoW = new THREE.Vector3(), _hoBox = new THREE.Box3(), _hoQ = new THREE.Quaternion();
 const _hoL = new THREE.Vector3(), _hoR = new THREE.Vector3(), _hoReach = { l: null, r: null, w: 0 };
@@ -117,6 +119,8 @@ function keloHandoffUp(obj, opts) {
       // (in the world where it lies, turned the way he faces, its bottom on the spot)
       scene.add(obj);
       obj.rotation.set(0, keloGroup.rotation.y, 0);
+      // (opts.turned: as it lies, eased round into his hands with the lift; a routed sheet flipped 90 degrees in a frame)
+      if (opts.turned && opts.from && opts.from.isObject3D) opts.from.getWorldQuaternion(obj.quaternion);
       obj.position.set(at.x, at.y - u.hoBottom * obj.scale.y, at.z);
       if (hide) hide.visible = false;
       const high = at.y - keloHandoffFloorY() > KELO_HANDOFF.high;
@@ -296,6 +300,15 @@ function keloHandoffSides(obj, contact, t, to, u) {
         obj.updateMatrixWorld(true);
         obj.getWorldPosition(_hoW);
         _hoW.y += (u.hoBottom + u.hoH * 0.45) * obj.scale.y;
+      }
+      // (a sheet longer than his arms: not at its middle but as far in from its near edge as he can reach)
+      const kx = keloGroup.position.x - _hoW.x, kz = keloGroup.position.z - _hoW.z, away = Math.hypot(kx, kz);
+      if (away > KELO_HANDOFF.reach) {
+        _hoBox.setFromObject(obj);
+        const ux = kx / away, uz = kz / away, ex = (_hoBox.max.x - _hoBox.min.x) / 2, ez = (_hoBox.max.z - _hoBox.min.z) / 2;
+        const edge = Math.min(Math.abs(ux) > 1e-6 ? ex / Math.abs(ux) : Infinity, Math.abs(uz) > 1e-6 ? ez / Math.abs(uz) : Infinity);
+        const go = Math.max(0, Math.min(away - KELO_HANDOFF.reach, edge - 0.05));
+        _hoW.x += ux * go; _hoW.z += uz * go;
       }
       _hoL.set(_hoW.x - rx * half, _hoW.y, _hoW.z - rz * half);
       _hoR.set(_hoW.x + rx * half, _hoW.y, _hoW.z + rz * half);

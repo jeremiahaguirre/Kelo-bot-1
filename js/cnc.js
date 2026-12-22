@@ -690,7 +690,7 @@ function routerPlan(def, job) {
         await on(ctx);
         await machineStep(C(ctx), `Lifting the ${what} off the bed`, 900, null, `The ${what}: about ${Math.round(kg)} kg, one lift.`);
         free(); still();
-        const took = typeof garageTake === 'function' ? await garageTake(piece.clone(true), piece) : false;
+        const took = typeof garageTake === 'function' ? await garageTake(piece.clone(true), piece, null, { turned: true }) : false;
         if (!took) piece.visible = false;
         // (onto the pallet's deck at the P/D: he stands beside it, its middle in front of him)
         const at = palletAt(m), pal = at && at.pallet;

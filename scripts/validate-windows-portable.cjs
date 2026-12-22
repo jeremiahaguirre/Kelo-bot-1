@@ -34,8 +34,9 @@ function record(name, details = {}) {
   results.push(entry);
   console.log(JSON.stringify(entry));
 }
-function ps(command) {
-  const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', command], { encoding: 'utf8', windowsHide: true });
+function ps(command, env = {}) {
+  const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', command], { encoding: 'utf8', windowsHide: true, env: { ...process.env, ...env } });
+  if ((r.stderr || '').trim()) console.log(`powershell: ${r.stderr.trim().slice(0, 600)}`);
   return (r.stdout || '').trim();
 }
 const q = s => `'${String(s).replace(/'/g, "''")}'`;
@@ -98,13 +99,16 @@ function serve(root, over = {}) {
 // The page over the DevTools protocol: the portable .exe passes its arguments on to the app
 function makeShortcut(lnk, target) {
   ps(`$s=(New-Object -ComObject WScript.Shell).CreateShortcut(${q(lnk)}); $s.TargetPath=${q(target)}; $s.Arguments='--remote-debugging-port=${PORT}'; $s.Save()`);
-  assert(fs.existsSync(lnk), 'no shortcut was made');
+  const to = ps(`(New-Object -ComObject WScript.Shell).CreateShortcut(${q(lnk)}).TargetPath`);
+  assert(fs.existsSync(lnk) && fs.existsSync(to), `the shortcut leads to: ${to}`);
 }
 async function openApp(exe, env) {
   const from = Date.now();
   // (a shortcut holds the argument itself, and Windows opens it as a double click does)
-  const [program, args] = /\.lnk$/.test(exe) ? ['powershell.exe', ['-NoProfile', '-Command', `Start-Process -FilePath ${q(exe)}`]] : [exe, [`--remote-debugging-port=${PORT}`]];
-  spawn(program, args, { detached: true, stdio: 'ignore', cwd: path.dirname(exe), env: { ...process.env, ...env } }).unref();
+  if (/\.lnk$/.test(exe)) {
+    const said = ps(`try { Start-Process -FilePath ${q(exe)} -ErrorAction Stop; 'started' } catch { "$_" }`, env);
+    assert(said === 'started', `the shortcut did not open: ${said}`);
+  } else spawn(exe, [`--remote-debugging-port=${PORT}`], { detached: true, stdio: 'ignore', cwd: path.dirname(exe), env: { ...process.env, ...env } }).unref();
   const page = await poll(async () => (await (await fetch(`http://127.0.0.1:${PORT}/json`)).json()).find(t => t.type === 'page' && /index\.html/.test(t.url)), Boolean, 180000, `${path.basename(exe)} to open`);
   const openMs = Date.now() - from;
   const ws = new WebSocket(page.webSocketDebuggerUrl);

@@ -106,7 +106,7 @@ function buildSnowSheet() {
       for (let j = 0; j < SNOW_GRID.nz; j++) for (let i = 0; i < SNOW_GRID.nx; i++) {
         const x = SNOW_GRID.x0 + (i + 0.5) * SNOW_CELL, z = SNOW_GRID.z0 + (j + 0.5) * SNOW_CELL, kind = snowKind(x, z);
         if (!kind) continue;
-        const c = j * SNOW_GRID.nx + i, y0 = terrainMeshHeightAt(x, z), y = y0 === null ? getAnalyticalGroundHeight(x, z) : y0;
+        const c = j * SNOW_GRID.nx + i, y0 = terrainMeshHeightAt(x, z), r0 = typeof roadSurfaceTopAt === 'function' ? roadSurfaceTopAt(x, z) : null, y = y0 === null && r0 === null ? getAnalyticalGroundHeight(x, z) : Math.max(y0 === null ? -Infinity : y0, r0 === null ? -Infinity : r0);   // (on a road's top; the drawn ground lies under it: js/roads.js)
         at[c] = snowVerts.length;
         snowVerts.push({ c, x, z, y, street: kind === 'street', deep: SNOW_DEEP * (0.8 + 0.4 * Math.abs(Math.sin(i * 1.7 + j * 2.3))) });
         pos.push(x, y, z); col.push(1, 1, 1, 0);

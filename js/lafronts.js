@@ -231,3 +231,15 @@ function laFrDoorBulbs(W, front, y, z, rail) {
         sets.forEach((s, k) => { s.visible = dark > 0.2 && (k === phase || dark > 0.7); });
       });
     }
+// A front's window panes (js/lahollywood.js laFrontWall, laArchHead) joined into one sheet a kind of glass: they stand in one
+// line along the street, so nothing changes in what is seen through what; each was a draw call of its own before
+function laFrJoinGlass(front) {
+      const panes = front.children.filter(o => o.isMesh && o.userData.laKeep && o.material.transparent && o.material.depthWrite === false && !o.material.map && /^(Plane|Circle)Geometry$/.test(o.geometry.type));
+      if (panes.length < 2) return null;
+      const g = new THREE.Group(); g.name = 'la-front-glass'; g.userData.laKeep = true;
+      panes.forEach(o => { o.userData.laKeep = false; o.castShadow = false; g.add(o); });
+      laMergeStatic(g); front.add(g);
+      return g;
+    }
+// The front is built: its glass joined, its lamps' light made
+function laFrDone(W, front) { laFrJoinGlass(front); return laFrPoolsDone(W, front); }

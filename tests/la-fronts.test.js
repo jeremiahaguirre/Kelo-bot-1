@@ -90,6 +90,16 @@ describe('what the fronts are made of and lit by (js/lafronts.js)', () => {
     assert.equal(r.kids, 1); assert.deepEqual(r.day, [false, 0]); assert.deepEqual(r.night, [true, 1]);
     assert.ok(r.dark < r.pale * 0.1); assert.equal(r.idx, r.n - 1); assert.ok(r.additive);
   });
+  it('a front\'s window panes are one mesh a kind of glass, each pane where it was', () => {
+    const r = q(`const f = new THREE.Group(), glass = new THREE.MeshStandardMaterial({ transparent: true, opacity: 0.46, depthWrite: false }), wall = new THREE.MeshStandardMaterial();
+      const win = [-20, -10, 10, 20].map(x => ({ x0: x - 3, x1: x + 3, y0: 1, y1: 6, glass: true }));
+      laFrontWall(f, 60, 10, win, wall, 0.3, glass); win.forEach(w => laArchHead(f, (w.x0 + w.x1) / 2, 6, 3, wall, glass));
+      const area = () => { let a = 0; f.updateMatrixWorld(true); const v = [0, 1, 2].map(() => new THREE.Vector3()); f.traverse(m => { if (!m.isMesh || m.material !== glass) return; const P = m.geometry.attributes.position, I = m.geometry.index; for (let i = 0; i < (I ? I.count : P.count); i += 3) { v.forEach((o, k) => o.fromBufferAttribute(P, I ? I.getX(i + k) : i + k).applyMatrix4(m.matrixWorld)); a += v[1].clone().sub(v[0]).cross(v[2].clone().sub(v[0])).length() / 2; } }); return a; };
+      const n = () => { let k = 0; f.traverse(m => { if (m.isMesh && m.material === glass) k++; }); return k; };
+      const a0 = area(), n0 = n(), g = laFrJoinGlass(f), b = new THREE.Box3().setFromObject(g);
+      return { a0, a1: area(), n0, n1: n(), b: [b.min.x, b.max.x, b.min.y, b.max.y] };`);
+    assert.equal(r.n0, 8); assert.equal(r.n1, 1); assert.ok(Math.abs(r.a0 - r.a1) < 1e-3); assert.ok(Math.abs(r.b[0] + 23) < 1e-6 && Math.abs(r.b[1] - 23) < 1e-6 && r.b[2] === 1 && Math.abs(r.b[3] - 9) < 1e-6);
+  });
   it('gooseneck lamps: real size, over head height, out over the board', () => {
     const r = q(`const W = { nightMats: [] }, f = new THREE.Group(); laPolNightMat = () => new THREE.MeshStandardMaterial();
       laFrGooseneck(W, f, 0, laM(5), 0, new THREE.MeshStandardMaterial(), null); const b = new THREE.Box3().setFromObject(f); return [b.min, b.max];`);

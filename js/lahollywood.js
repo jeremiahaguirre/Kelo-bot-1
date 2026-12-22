@@ -513,7 +513,7 @@ function laBuildSunsetThreads(W, lot) {
       laBox(front, HW + laM(0.9), laM(0.3), laM(0.7), gold, 0, laM(8.75), hz);
       laBox(front, HW + laM(0.7), laM(0.55), laM(0.4), maroonDark, 0, HH - laM(0.2), hz - laM(0.1));
       laFrDoorBulbs(W, front, laM(2.92), laM(0.04), gold);
-      laFrPoolsDone(W, front);
+      laFrDone(W, front);
       g.add(front);
       laPolRooftopUnits(S.roof, Wd, D, H + 0.35, { count: 2, hatch: true, waterTank: true });
       // Inside (A-102 laid across the floor): window platforms + mannequins behind every window; merchandise tables
@@ -656,7 +656,7 @@ function laBuildBrightByte(W, lot) {
         names: sd < 0 ? ['PHONES', 'LAPTOPS', 'CAMERAS'] : ['AUDIO', 'GAMING', 'SMART HOME'], signBg: '#0b1220', signFg: '#7dd3fc', lit: 'letters', family: 'Arial Black, Arial, sans-serif', awn: null
       }));
       laFrDoorBulbs(W, front, laM(2.8), laM(0.06), alu);
-      laFrPoolsDone(W, front);
+      laFrDone(W, front);
       g.add(front);
       laPolRooftopUnits(S.roof, Wd, D, H + 0.35, { count: 3, hatch: true });
       // Inside: a mezzanine-free double-height hall; wall shelving all round, the demo-table grid, counters and back rooms
@@ -802,7 +802,7 @@ function laBuildCasaLuz(W, lot) {
       // two lamps on the sign's arch throw their light up the gable wall, one over each side of it
       [-1, 1].forEach(sd => { laBox(front, laM(0.22), laM(0.12), laM(0.2), iron, sd * laM(1.5), laM(5.42), hz + laM(0.12), { shadow: false }); laBox(front, laM(0.16), laM(0.02), laM(0.14), laFrGlow(W, { color: 0xfff1d6, emissive: 0xffd08a, on: 1.5, day: 0.05 }), sd * laM(1.5), laM(5.49), hz + laM(0.12), { shadow: false }); laFrPool(front, { kind: 'up', x: sd * laM(1.5), y: laM(7.6), z: hz + laM(0.012), w: laM(3.6), h: laM(4.4), wall: 0xf1e7d6, power: 0.5 }); });
       laFrDoorBulbs(W, front, laM(3.67), hz + laM(0.06), iron);
-      laFrPoolsDone(W, front);
+      laFrDone(W, front);
       g.add(front);
       laPolRooftopUnits(S.roof, Wd, D, H + 0.35, { count: 2, waterTank: true });
       // Inside: vignettes along the front (behind the arched windows), racks and textile racks in the middle,
@@ -921,7 +921,7 @@ function laBuildStarLane(W, lot) {
       bigStar.position.set(0, laM(8.9), hz + laM(0.55)); front.add(bigStar);
       const inStar = new THREE.Mesh(new THREE.ExtrudeGeometry(laStarShape(laM(0.95), laM(0.4)), { depth: laM(0.05), bevelEnabled: false }), neonPink); inStar.position.set(0, laM(8.9), hz + laM(0.82)); front.add(inStar);
       laFrDoorBulbs(W, front, laM(3.3), laM(0.05), navy);
-      laFrPoolsDone(W, front);
+      laFrDone(W, front);
       g.add(front);
       laPolRooftopUnits(S.roof, Wd, D, H + 0.35, { count: 2, hatch: true });
       // Inside: memorabilia cases at the front, souvenir aisles (gondolas) either side, T-shirt walls at both ends,

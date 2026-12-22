@@ -39,7 +39,6 @@ const ALLOWED = [
   ['pushtools.js', 't0', 'FOR ITS OWNER (Workshop: tools in his hand)'],
   ['weldgloves.js', 'performance.now()', 'FOR ITS OWNER (Gloves)'],
   ['welding.js', 'Date.now()', 'FOR ITS OWNER (Gloves: the welding table)'],
-  ['heavygoods.js', 'performance.now()', 'FOR ITS OWNER (Item models: pallet and hand truck)']
 ];
 const NOW = String.raw`(?:performance\.now\(\)|Date\.now\(\)|now\(\)|\bnow\b)`;
 // (now - start) / length, and what is worked out in seconds since a start

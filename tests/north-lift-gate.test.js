@@ -32,4 +32,10 @@ describe("the north building's freight lift has gates that open (BUG-205)", () =
         const t = new THREE.Triangle(), v = i => new THREE.Vector3().fromBufferAttribute(p, I ? I.getX(i) : i).applyMatrix4(o.matrixWorld); for (let i = 0; i < n; i += 3) { t.set(v(i), v(i + 1), v(i + 2)); if (b.intersectsTriangle(t)) { const c = t.getMidpoint(new THREE.Vector3()).sub(G.position); hits.push([f, o.name, +c.x.toFixed(2), +(c.y - F[f - 1]).toFixed(2), +c.z.toFixed(2)]); break; } } }); } return JSON.stringify(hits);`);
     assert.deepEqual(r, []);
   });
+
+  it("the car's plate lies flush with the floor it stands at, drawn or from the model: his feet are on it, not in it (BUG-208)", async () => {
+    const r = await J(`const top = () => { G.updateMatrixWorld(true); let y = -9; G.userData.liftCab.traverse(o => { if (o.name === 'lift_car_platform') y = Math.max(y, new THREE.Box3().setFromObject(o).max.y); }); return +(y - G.position.y - G.userData.liftCab.position.y).toFixed(4); }, drawn = top();
+      const sc = new THREE.Group(), car = new THREE.Group(), pl = new THREE.Group(), m = new THREE.Mesh(new THREE.BoxGeometry(3.75, 0.05, 4.5)); car.name = 'lift_car'; car.position.set(-5.8125, 0.075, -9.9375); pl.name = 'lift_car_platform'; m.position.y = 0.025; pl.add(m); car.add(pl); sc.add(car); G.userData.glb = null; const X = G.userData, keep = { ...X }; try { northApplyGlb(G, sc); } catch (e) {} const model = top(); return JSON.stringify({ drawn, model, floors: F });`);
+    assert.ok(r.drawn > 0 && r.drawn < 0.008, `drawn ${r.drawn}`); assert.ok(r.model > 0 && r.model < 0.008, `model ${r.model}`);
+  });
 });

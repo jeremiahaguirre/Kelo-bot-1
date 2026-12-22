@@ -72,6 +72,7 @@ const SURFACE_PART_NAMES = [
   [/^leather/, 'fineleather', /baseball glove/],
   [/^(hide|cuff|saddle|leather)/, 'leather'], [/^(cotton|cloth|hem|rib|duvet|mattress|fleece)$/, 'cotton'], [/^(felt|wool|border|diamond|w[123])$/, 'wool'],
   [/^(scarf|stripe)$/, 'knit', /scarf|toque/], [/^t[123]$/, 'terry', /towel/], [/^(sail2?|stripe[12])$/, 'nylon', /kite|umbrella/], [/^(fabric|webbing|strap|leash|neoprene|pouch)$/, 'canvas'],
+  [/^(rug wool|rug border wool)$/, 'wool'], [/^flag (white )?cloth$/, 'nylon'], [/^twine$/, 'rope'], [/varnish|^ash$|^walnut$|bridge maple/, 'darkwood', /cello|paddle/], [/^bamboo/, 'pine'],
   [/^rope2?$/, 'rope'], [/^(rubber|tyre|grips?|gasket|griptape)$/, 'rubber'], [/^(kraft|paper)$/, 'kraft'], [/^(card|pages|backing)$/, 'cardboard'],
   [/^(pine2?|inside|crate_\w+)$/, 'pine', /crate|stake/], [/^(oak|hickory|ash|beech|maple|frame)$/, 'oak', /chair|axe|hammer|shovel|barrel|casting|bench|bed|cube/], [/^(walnut|mahogany|wood)$/, 'darkwood'],
   [/^(steel|blade|head|edge|chuck|hoops|wheel|upright|shelf)$/, 'steel'], [/^chrome$/, null], [/^(brass|ferrule)$/, 'brass'], [/^(zinc|galvanised|galv)$/, 'galvanised'], [/^iron$/, 'castiron'],

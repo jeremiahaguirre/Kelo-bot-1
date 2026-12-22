@@ -920,7 +920,9 @@ async function woodMillPass(ctx, key, title, ms, speech) {
       await keloHandoffSettled();
       if (B.board.parent !== m) m.attach(B.board);
       const rip = { push: null };
-      const hands = M.along ? woodRipHands(B, m, from, rip) : woodBoardHands(B, from);
+      const grips = M.along ? woodRipHands(B, m, from, rip) : woodBoardHands(B, from);
+      // (at the sander the board goes to and fro past his reach at its ends, 23.5 cm short: his hands slide along it, BUG-166)
+      const hands = M.sand ? Object.assign(() => { grips.regrip(); return grips(); }, { regrip: grips.regrip }) : grips;
       if (hands.regrip) hands.regrip();
       // (as it swings round to the fence one end can be out of his reach for a moment: 24-34 cm short at the mitre saw)
       const square = M.along ? hands : woodHandsNear(hands);
@@ -1432,11 +1434,20 @@ async function woodGlueUp(ctx, shared, name, ms) {
 // He bends to what is low before his hands go to it or let it go (js/garage.js garageBendTo), and stands up after
 async function woodBend(at, size, fn) {
       const up = typeof garageBendTo === 'function' ? await garageBendTo(at, size) : null;
+      // (a wide thing, a table's base: his hands go to its two sides, further off than its middle, so he folds further over it, BUG-166)
+      const pose = up && typeof indoorTrip !== 'undefined' ? indoorTrip.pose : null, o = at && at.isObject3D ? at : size;
+      if (pose && o && o.isObject3D) {
+        const b = new THREE.Box3().setFromObject(o), w = Math.max(b.max.x - b.min.x, b.max.z - b.min.z) / 2, k = indoorTrip.pos, c = at.isObject3D ? b.getCenter(new THREE.Vector3()) : at;
+        const far = Math.hypot(Math.hypot(c.x - k.x, c.z - k.z), Math.min(w, 0.6)), more = Math.max(0, Math.min(0.32, (far - 0.8) * 1.2));
+        if (more > 0.02) { indoorTrip.pose = t => { pose(t); keloBody.rotation.x += more; }; await tripPause(300); }
+      }
       try { await fn(); await keloHandoffSettled(); } finally { if (up) await up(); }
     }
 // Up into his hands from where it stands, and down onto a machine's work mark (its parent there: on(o))
-async function woodPieceUp(piece) {
+async function woodPieceUp(piece, ctx = null) {
       if (!piece || typeof setCarriedObject !== 'function') return;
+      // (a step up to it first: the glued-up table was taken from 1.39 u away, 28.6 cm past his hands, BUG-166)
+      if (ctx && typeof garageStepTo === 'function') await garageStepTo(ctx, piece);
       const b = new THREE.Box3().setFromObject(piece);
       scene.attach(piece);
       await woodBend(piece, null, () => setCarriedObject(piece, 0, { from: { x: (b.min.x + b.max.x) / 2, y: b.min.y, z: (b.min.z + b.max.z) / 2 } }));
@@ -1507,7 +1518,7 @@ async function woodPieceToPallet(ctx, shared, piece) {
         g.userData.realSize = true;
         ctx.say(top ? 'Taking the top to the pallet' : 'Taking the base to the pallet', top ? 'Too heavy in one piece: the top first, then the base.' : null);
         await ctx.walk(back.x, back.z); ctx.face(ctx.def.at.x, ctx.def.at.z); await woodTurnedRound(ctx);
-        await woodPieceUp(g);
+        await woodPieceUp(g, ctx);
         await ctx.walk(spot.x, spot.z); ctx.face(spot.x, pd.z); await woodTurnedRound(ctx);
         const b = new THREE.Box3().setFromObject(g);
         const to = { x: G.x + pd.x, y: y + h, z: G.z + pd.z };
@@ -1584,7 +1595,7 @@ registerWorkshopMachine({
           const left = woodGameMs(woodFurnitureMin(pr.name)) - woodGameMs(WS_CYCLES.woodshop.hours * 60) - (Date.now() - (shared.t0 || Date.now())) * woodFillSpeed - 2800;
           await woodWorkFill(ctx, left, woodBenchTarget(shared, ctx));
           // (the cut parts over to the low assembly table)
-          if (shared.B && shared.B.board.parent && carriedObject !== shared.B.board) await woodPieceUp(shared.B.board);
+          if (shared.B && shared.B.board.parent && carriedObject !== shared.B.board) await woodPieceUp(shared.B.board, ctx);
           machineSkill('woodbench', 2);
           return true;
         } },
@@ -1608,7 +1619,7 @@ registerWorkshopMachine({
             await woodHandsWork(ctx, 'Wiping on the finish', 'Three thin coats, a light sand between them.', 'sand', 6000, shared.piece || ctx.model);
             machineSkill('spraybooth', 1);
             await woodPieceToPallet(ctx, shared, shared.piece);
-          } else await woodPieceUp(shared.piece);
+          } else await woodPieceUp(shared.piece, ctx);
           return true;
         } },
         ...(heavy ? [] : [
@@ -1618,7 +1629,7 @@ registerWorkshopMachine({
             await woodSpray(ctx, 'Finishing it in the spray booth', 9000, 'Three thin coats, a light sand between them.');
             const F = WORKSHOP_MACHINES.spraybooth;
             await ctx.walk(F.stand.x, F.stand.z); ctx.face(F.at.x, F.at.z); await woodTurnedRound(ctx);
-            await woodPieceUp(shared.piece);
+            await woodPieceUp(shared.piece, ctx);
             machineSkill('spraybooth', 2);
             return true;
           } },
@@ -1626,7 +1637,7 @@ registerWorkshopMachine({
           { floor: 3, key: 'dryingrack', act: async ctx => {
             if (await woodPieceDown(ctx, shared.piece)) {
               await woodHandsWork(ctx, 'Drying: dry to the touch?', 'Still a little tacky. A minute more by the fan.', 'fit', 5000, shared.piece);
-              await woodPieceUp(shared.piece);
+              await woodPieceUp(shared.piece, ctx);
             }
             return true;
           } }

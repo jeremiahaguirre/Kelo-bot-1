@@ -143,7 +143,9 @@ function keloFloorAt(x, z) {
       if (dock !== null && dock > y) y = dock;
       const hall = typeof hallFloorAt === 'function' ? hallFloorAt(x, z) : null;
       if (hall !== null && hall > y) y = hall;
-      return road !== null && road > y ? road : y;
+      // (the drawn ground stays under a road, js/roads.js; a hair of the bare ground between the road's own corners is not
+      // stood on, but a heap on the road, or the bridge over it, is)
+      return road !== null && road > y - 0.05 ? road : y;
     }
 // The floor inside the north yard's halls and the north building with its bay (js/workshopnorth.js wnShed: its top 0.12
 // over the pad), or null: on an ordinary walk he stood on the ground under it, 8 cm down in the floor (BUG-209)
@@ -369,6 +371,7 @@ function buildAlpineTerrainAndMountains3D() {
       const colors = [];
 
       for (let i = 0; i < pos.count; i++) pos.setY(i, getAnalyticalGroundHeight(pos.getX(i), pos.getZ(i)));
+      if (typeof roadsCutGround === 'function') roadsCutGround(pos.array, groundGeo.parameters.widthSegments + 1, groundGeo.parameters.heightSegments + 1);   // (the ground stays under the roads: js/roads.js)
       groundGeo.computeVertexNormals();
       const nrm = groundGeo.attributes.normal;
       const rockA = new THREE.Color(), rockB = new THREE.Color(0x5e5b55), snowC = new THREE.Color(0xeef1f5);
@@ -609,6 +612,12 @@ function refreshTerrainAround(cx, cz, radius) {
           if (typeof mottleGround === 'function') mottleGround(c, vx, vz, 0.1);
           col.setXYZ(i, c.r, c.g, c.b);
         }
+      }
+      // (the roads there lie on the ground as it is now, and the drawn ground stays under them: js/roads.js)
+      if (typeof roadsCutGround === 'function') {
+        const box = { minX: cx - radius - 1.5, maxX: cx + radius + 1.5, minZ: cz - radius - 1.5, maxZ: cz + radius + 1.5 };
+        roadsGroundMoved(box);
+        roadsCutGround(pos.array, geo.parameters.widthSegments + 1, geo.parameters.heightSegments + 1, box);
       }
       pos.needsUpdate = true;
       col.needsUpdate = true;
@@ -895,6 +904,7 @@ function* siteValleyTileSteps(x0, x1, z0, z1, step, heightAt, coarseBorder = fal
         uv[i * 2] = x / 20; uv[i * 2 + 1] = z / 20;
         i++;
       } yield; }
+      if (typeof roadsCutSteps === 'function') yield* roadsCutSteps(pos, W, H);   // (under the roads, at this level's own cells: js/roads.js)
       // (deep enough to close any crack to a neighbour of another level: more on hilly edges)
       let eLo = Infinity, eHi = -Infinity;
       border.forEach(k => { const y = pos[k * 3 + 1]; if (y < eLo) eLo = y; if (y > eHi) eHi = y; });
@@ -1126,6 +1136,7 @@ function groundGridMesh(xs, zs, heightAt, colourAt, material) {
         col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
         i++;
       }
+      if (typeof roadsCutGround === 'function') roadsCutGround(pos, xs.length, zs.length);   // (js/roads.js)
       const idx = [], W = xs.length;
       for (let r = 0; r < zs.length - 1; r++) for (let q = 0; q < W - 1; q++) {
         const a = r * W + q, b = a + W;
@@ -3693,11 +3704,11 @@ function animateDiorama() {
           weldingSparks.visible = false;
           if (miningDebrisParticles) miningDebrisParticles.visible = false;
           forgeArcLight.intensity = 0;
-        } else if (state.currentLocKey === 'meadow' || state.microPose === 'crouch_inspect') {
+        } else if (state.currentLocKey === 'meadow' || state.microPose === 'crouch_inspect' || state.microPose === 'strap_low') {
           // Crouched down looking closely at something, head tilting, a hand reaching to touch it (js/kelo-clips.js)
           keloGroup.position.set(state.botPos.x, groundY, state.botPos.z);
           keloGroup.rotation.set(0, state.botRotY, 0);
-          keloAction('inspect');
+          keloAction(state.microPose === 'strap_low' ? 'strap' : 'inspect');
           weldingSparks.visible = false;
           if (miningDebrisParticles) miningDebrisParticles.visible = false;
           forgeArcLight.intensity = 0;

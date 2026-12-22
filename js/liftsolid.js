@@ -141,7 +141,7 @@ function solidPathOf(o) { const n = []; while (o && n.length < 4) { if (o.name) 
 // Tiles of small squares, a bit for each band of height over the floor there; pallets and skids are left out (they come and go:
 // asked one by one below), so is everything on wheels (the planner has its own list of that)
 const lsTiles = new Map();   // key -> { sign, cells, any }
-function lsPalletOf(o) { while (o) { if (o.userData && o.userData.flPallet) return o; o = o.parent; } return null; }
+function lsPalletOf(o) { let p = null; while (o) { if (o.userData && (o.userData.flPallet || o.userData.isPallet)) p = o; o = o.parent; } return p; }   // (the outermost: with all that stands on it)
 function lsRecs(x0, z0, y) {
       return solidNear(x0, y + LS_HIGH[0], z0, x0 + LS_TILE, y + LS_HIGH[4], z0 + LS_TILE, [keloGroup]).filter(r => !lsPassed(r) && !lsPalletOf(r.o) && !lsMoves(r.o) && !solidVehicle(r.o) && solid.frames - r.moved > 60);
     }
@@ -215,9 +215,18 @@ function lsPallets() {
         if (B.isEmpty()) continue;
         const e = p.matrixWorld.elements, k = Math.hypot(e[0], e[1], e[2]); B.getCenter(c).applyMatrix4(p.matrixWorld); B.getSize(d).multiplyScalar(k / 2);
         const L = Math.hypot(e[0], e[2]) || 1;
-        out.push({ x: c.x, z: c.z, ux: e[0] / L, uz: e[2] / L, hl: d.x, hw: d.z, y0: c.y - d.y, y1: c.y + d.y });
+        out.push({ px: e[12], pz: e[14], x: c.x, z: c.z, ux: e[0] / L, uz: e[2] / L, hl: d.x, hw: d.z, y0: c.y - d.y, y1: c.y + d.y });
       }
       return out;
+    }
+// A load as it is drawn, wider or longer than its pallet: [u0, u1, half width] in the truck's frame when it is taken at pose q
+// (Workshop frame), for FL_LOAD_EXTRA (js/forklift.js); null when the pallet's own size covers it
+function lsLoadRect(load, q) {
+      if (typeof lsPalletOf !== 'function' || !load || !load.isObject3D) return null;
+      const S = WORKSHOP_SITE, f = flFwd(q.ry), sd = flSide(q.ry), B = new THREE.Box3(), P = new THREE.Vector3(), H = FL_SIZE.loadHalf; let u0 = Infinity, u1 = -Infinity, w = 0;
+      load.updateWorldMatrix(true, true);
+      load.traverse(o => { if (!o.isMesh || !o.geometry || !solidThere(o)) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); B.copy(o.geometry.boundingBox); for (let i = 0; i < 8; i++) { P.set(i & 1 ? B.max.x : B.min.x, i & 2 ? B.max.y : B.min.y, i & 4 ? B.max.z : B.min.z).applyMatrix4(o.matrixWorld); const dx = P.x - S.x - q.x, dz = P.z - S.z - q.z, u = dx * f.x + dz * f.z; u0 = Math.min(u0, u); u1 = Math.max(u1, u); w = Math.max(w, Math.abs(dx * sd.x + dz * sd.z)); } });
+      return u1 > u0 && (u0 < FL_SIZE.load - H.x - 0.05 || u1 > FL_SIZE.load + H.x + 0.05 || w > H.z + 0.05) ? [Math.max(u0, FL_SIZE.bodyFront), u1, w] : null;
     }
 // The floor under a world point where the forklift drives: a hall's slab, the paving's top, the ground
 function lsFloorAt(wx, wz) {
@@ -227,27 +236,31 @@ function lsFloorAt(wx, wz) {
       const slab = typeof inNorthBuilding === 'function' && inNorthBuilding(wx, wz) ? WORKSHOP_PAD_Y + NORTH_BUILDING.floors[0] : typeof workshopSlabTopAt === 'function' ? workshopSlabTopAt(wx, wz) : null;
       return slab !== null ? Math.max(slab, getIslandGroundHeight(wx, wz)) : getIslandGroundHeight(wx, wz);
     }
+let lsTake = null;   // where this run picks its load up (world): that one is on the forks from there on, not in the way of any leg (flLegIn)
+function lsTaking(pick) { const a = pick && flLoadAt(pick); lsTake = a ? { x: WORKSHOP_SITE.x + a.x, z: WORKSHOP_SITE.z + a.z } : null; }
 // hit(q) for one leg of the forklift's way (poses in the Workshop's frame): null, or what is in the way in words. The pallet it
-// takes or sets down at an end of the leg is not in its way there.
+// takes, or has just set down, is not in its way there; one that stands where it brings its load is: the place is taken.
 function lsLeg(from, to, loaded, floorY = null) {
       if (!lsReady() || typeof WORKSHOP_SITE === 'undefined') return () => null;
-      const S = WORKSHOP_SITE, f0 = lsFloorCache(), ends = [from, to].filter(Boolean).map(p => { const a = flLoadAt(p); return { x: S.x + a.x, z: S.z + a.z }; });
-      const pal = lsPallets().filter(p => !ends.some(e => Math.hypot(e.x - p.x, e.z - p.z) < 1.1));
+      const S = WORKSHOP_SITE, f0 = lsFloorCache(), ends = (loaded ? [from] : [from, to]).filter(Boolean).map(p => { const a = flLoadAt(p); return { x: S.x + a.x, z: S.z + a.z }; });
+      if (lsTake) ends.push(lsTake);
+      const pal = lsPallets().filter(p => !ends.some(e => Math.hypot(e.x - p.px, e.z - p.pz) < 1.1));
       const rects = [[FL_SIZE.back, FL_SIZE.bodyFront, FL_SIZE.halfW, LS_FOOT, LS_HIGH[4], 15], [FL_SIZE.bodyFront, FL_SIZE.forkTip, FL_SIZE.forkHalfW, LS_FOOT, 0.5, 1]];
       if (loaded) flLoadedRects().forEach(([a, b, h]) => rects.push([a, b, h, 0.2, LS_LOAD_H, 7]));
-      const at = q => {
+      const at = (q, only) => {
         const f = flFwd(q.ry), sd = flSide(q.ry), w = { x: S.x + q.x, z: S.z + q.z }, y = Number.isFinite(floorY) ? floorY : f0(w.x, w.z);
         for (const [u0, u1, hw, lo, hi, bits] of rects) {
-          const M = LS_ROOM, h = lsRect(w, f, sd, u0 - M, u1 + M, hw + M, bits, y);
+          const M = LS_ROOM, h = only ? null : lsRect(w, f, sd, u0 - M, u1 + M, hw + M, bits, y);
           if (h) return `something drawn at (${(h.x - S.x).toFixed(1)}, ${(h.z - S.z).toFixed(1)})`;
           const u = (u0 + u1) / 2, box = { x: w.x + f.x * u, z: w.z + f.z * u, ux: f.x, uz: f.z, hl: (u1 - u0) / 2, hw };
-          for (const p of pal) if (p.y0 < y + hi && p.y1 > y + lo && vsInto(box, p, M) > 0) return `a pallet at (${(p.x - S.x).toFixed(1)}, ${(p.z - S.z).toFixed(1)})`;
+          for (const p of pal) if (p.y0 < y + hi && p.y1 > y + lo && vsInto(box, p, M) > 0) return `what stands on its pallet at (${(p.x - S.x).toFixed(1)}, ${(p.z - S.z).toFixed(1)})`;
         }
         return null;
       };
-      // (an end that is itself closer to something than that, its charger, a place between machines: there it may be)
+      // (an end that is itself closer than that to something built, its charger, a place between machines: there it may be. To what
+      // stands on a pallet there, never: the place is taken)
       const near = [from, to].filter(p => p && at(p));
-      return q => (near.some(p => Math.hypot(p.x - q.x, p.z - q.z) < 0.8 && Math.abs(Math.sin((p.ry - q.ry) / 2)) < 0.03) ? null : at(q));
+      return q => at(q, near.some(p => Math.hypot(p.x - q.x, p.z - q.z) < 0.8 && Math.abs(Math.sin((p.ry - q.ry) / 2)) < 0.03));
     }
 function lsFloorCache() { const M = new Map(); return (x, z) => { const i = Math.round(x), j = Math.round(z), k = i * 100003 + j; let y = M.get(k); if (y === undefined) M.set(k, y = lsFloorAt(i, j)); return y; }; }
 // The tiles round a leg made a little at a time, so no picture waits for them

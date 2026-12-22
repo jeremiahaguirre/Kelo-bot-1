@@ -508,6 +508,7 @@ function flLoadCircles(at, ry) {
       return (d < 0.05 ? [0] : [-1, 0, 1]).map(k => ({ x: at.x + a.x * d * k, z: at.z + a.z * d * k, r, contents: true }));
     }
 async function flLegIn(site, from, pick, circles, hitFn = null) {
+      if (typeof lsTaking === 'function') lsTaking(pick);
       const f = flFwd(pick.ry), base = flPrep(circles), hit0 = hitFn || (q => forkliftPoseHit(q, base, false)), it = flLoadCircles(flLoadAt(pick), pick.ry);
       let leg = { fail: 'no way in' };
       for (const [d, solid] of [[FL_STRAIGHT_IN, true], [2.0, false], [0, false]]) {
@@ -1271,7 +1272,7 @@ async function forkliftLeg(site, from, to, circles, loaded, hitFn = null) {
       const leg = await flLegTry(site, from, to, circles, loaded, hitFn, false);
       if (!leg.fail || /square|grid/.test(leg.fail) || typeof lsReady !== 'function' || !lsReady()) return leg;
       const close = await flLegTry(site, from, to, circles, loaded, hitFn, true);
-      return close.fail ? leg : close;
+      return close;
     }
 async function flLegTry(site, from, to, circles, loaded, hitFn, tight) {
       circles = flPrep(circles);
@@ -1395,7 +1396,7 @@ function forkliftBackOut(p, dist, circles, loaded, hitFn = null) {
       const drawn = typeof lsLeg === 'function' ? lsLeg(p, null, loaded, hitFn ? hitFn.floorY : null) : () => null;
       const at = q => (hitFn ? hitFn(q) : forkliftPoseHit(q, circles, loaded)), way = hit => { for (const q of poses) { const h = hit(q) || drawn(q); if (h) return h; } return null; };
       let fail = way(at);
-      if (fail && typeof lsReady === 'function' && lsReady() && !way(flTightly(at))) fail = null;
+      if (fail && typeof lsReady === 'function' && lsReady()) fail = way(flTightly(at));
       return fail ? { fail, poses } : { poses };
     }
 
@@ -1568,6 +1569,8 @@ async function forkliftCarryBuildParts(p, sub, planFn = forkliftPartsPlan, opts 
       if (typeof readyToOperate === 'function' && !readyToOperate(v.name, v)) return false;
       if (forkliftCharge(v) < 15) { state.speechBubble = opts.what ? `The forklift battery is low (${Math.round(forkliftCharge(v))}%), so the ${opts.what} ${flAre(opts.what) === 'are' ? 'wait' : 'waits'} until it has charged.` : 'The forklift battery is low, so I carry these by hand this time.'; return false; }
       const what = opts.what || `${String(sub.name || 'build').toLowerCase()} parts`;
+      const extra0 = FL_LOAD_EXTRA;
+      if (typeof lsTaking === 'function') lsTaking(null);
       forkliftBusy = true;
       try {
         const S = WORKSHOP_SITE, mesh = vehicleMeshes[v.id];
@@ -1597,6 +1600,7 @@ async function forkliftCarryBuildParts(p, sub, planFn = forkliftPartsPlan, opts 
         savePersistentBrainState();
         return Array.isArray(res) && res.length > 0 && res[res.length - 1] === true && res.every(r => r !== false);
       } finally {
+        FL_LOAD_EXTRA = extra0;
         forkliftBusy = false;
       }
     }
@@ -1919,6 +1923,7 @@ async function forkliftPalletPickPlan(site, v, spot, opts = {}) {
       const own = opts.pallet && opts.pallet.rotation && !(opts.pallet.userData || {}).forkUnder ? [0, Math.PI].map(a => flHeading(opts.pallet.rotation.y + a) * Math.PI / 2) : [];
       for (const ry of opts.ry || [...own, ...[Math.PI / 2, -Math.PI / 2, 0, Math.PI].filter(a => !own.some(b => Math.abs(Math.sin((a - b) / 2)) < 0.1))]) {
         const pick = flPoseForLoad(spot, ry);
+        if (typeof lsLoadRect === 'function' && opts.pallet) FL_LOAD_EXTRA = lsLoadRect(opts.pallet, pick);   // (its true size with what stands on it; put back when the run is over)
         const toPick = await flLegIn(site, start, pick, base);
         if (toPick.fail) { why = `to the pallet: ${toPick.fail}`; continue; }
         const out1 = forkliftBackOut(pick, 2.0, base, true);

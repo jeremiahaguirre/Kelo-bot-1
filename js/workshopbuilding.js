@@ -353,7 +353,7 @@ function workshopMachinesOn(floor) {
 // Where he stands to work a machine (local), in front of it unless the machine says otherwise
 function machineStand(def) {
       if (def.stand) return def.stand;
-      const a = def.at.ry || 0, d = (def.size ? def.size.d : 1) / 2 + 0.6;
+      const a = def.at.ry || 0, d = (def.size ? def.size.d : 1) / 2 + (def.standOff === undefined ? 0.6 : def.standOff);
       return { x: def.at.x + Math.sin(a) * d, z: def.at.z + Math.cos(a) * d };
     }
 

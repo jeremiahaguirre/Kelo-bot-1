@@ -8,7 +8,8 @@
 // two grips (keloLongReach, handed to js/kelo-ik.js by keloHandoffReach), and the tool is set on his palms where they
 // really ended up (keloLongHold, called by keloHoldInHands).
 //
-// Distances are game units (1.6 a metre) for his classic body; +x is his right hand's side, +z is ahead of him.
+// Distances are game units (1.6 a metre) for his classic body; +x is keloRightArm's side, +z is ahead of him (so -x, where
+// keloLeftArm hangs, is really his right: the names are swapped all through the game; tests/arms-crossed.js checks).
 
 const KELO_LONG_KINDS = [
   { kind: 'jack', re: /jack ?hammer/ },
@@ -25,13 +26,13 @@ const KELO_LONG_NOT = /^(parts kit|tools for|set of|kit of|box of|bundle of|bag 
 const KELO_LONG_WORK = {
   dig: [
     [0, 0, 0.06, 1.5, 0.44, -0.1, 0, 0], [0.3, 0.3, 0.06, 1.56, 0.44, -0.05, 0, 0], [0.48, -0.16, 0.05, 1.38, 0.62, 0, 0, 0],
-    [0.62, -0.16, 0.05, 1.34, 0.6, 0, 0, 0], [1.05, 0.42, 0.02, 1.36, 0.44, 0.05, 0, 0], [1.35, 0.5, 0.08, 1.4, 0.44, 0.35, 0, 0],
+    [0.62, -0.16, 0.05, 1.34, 0.6, 0, 0, 0], [1.05, 0.42, 0.02, 1.36, 0.44, 0.05, 0, 0], [1.35, 0.5, 0.08, 1.4, 0.44, 0.15, 0, 0],
     [1.55, 0.85, -0.02, 1.42, 0.48, -0.75, -0.9, 0], [1.8, 0.7, -0.04, 1.42, 0.48, -0.85, -1.3, 0], [2.3, 0, 0.06, 1.5, 0.44, -0.1, 0, 0]],
   digRest: [
     [0, 0, 0.06, 1.5, 0.44, -0.1, 0, 0], [0.6, 0, 0.06, 1.52, 0.48, 0, 0, 0], [1.7, 0, 0.06, 1.52, 0.48, 0, 0, 0], [2.4, 0, 0.06, 1.5, 0.44, -0.1, 0, 0]],
   rake: [
-    [0, 0, 0.05, 1.56, 0.44, -0.12, 0, 0], [0.28, 0.1, 0.05, 1.45, 0.54, 0.1, 0, 0], [0.55, 0, 0.05, 1.32, 0.62, 0.28, 0, 0],
-    [1.25, 0, 0.03, 1.62, 0.44, -0.12, 0, 0], [1.52, 0.1, 0.02, 1.45, 0.54, -0.2, 0, 0], [1.8, 0, 0.0, 1.32, 0.62, -0.32, 0, 0],
+    [0, 0, 0.05, 1.56, 0.44, -0.12, 0, 0], [0.28, 0.1, 0.05, 1.45, 0.54, 0.05, 0, 0], [0.55, 0, 0.05, 1.32, 0.62, 0.13, 0, 0],
+    [1.25, 0, 0.03, 1.62, 0.44, -0.12, 0, 0], [1.52, 0.1, 0.02, 1.45, 0.54, -0.2, 0, 0], [1.8, 0, 0.0, 1.32, 0.62, -0.42, 0, 0],
     [2.5, 0, 0.05, 1.62, 0.44, 0.1, 0, 0], [2.8, 0, 0.05, 1.56, 0.44, -0.12, 0, 0]]
 };
 const KELO_LONG_SEP = 0.24;       // between his fists on the handle
@@ -170,11 +171,13 @@ function keloLongPose(obj, dt) {
         _klQ.setFromEuler(_klE.set(-0.2 + cv('tool'), cv('toolY'), cv('toolZ')));
         _klA.set(0, 1, 0).applyQuaternion(_klQ);
         G.d = len * 0.85; sep = -Math.min(0.2, len * 0.12);
-        keloPalmLocal(keloRightHand, G.R); G.R.x *= 0.35;   // (in front of him, where both his hands reach it)
+        keloPalmLocal(keloRightHand, G.R); G.R.x = -0.06 * B;   // (in front of him, where both his hands reach it)
         // (raised, it goes up in front of his face, not back through his head)
         const up = smoothstep((G.R.y / B - 1.25) / 0.45);
         G.R.z += Math.max(0, 0.6 * B - G.R.z) * up;
         if (_klA.z < 0.05) { _klW.copy(_klA); _klW.z += (0.05 - _klA.z) * up; _klW.y = Math.max(_klW.y, 0.25 * up); _klW.normalize(); _klQ.premultiply(_klQ2.setFromUnitVectors(_klA, _klW)); _klA.copy(_klW); }
+        // (its head never swings past his middle to the other side: his other hand, lower down, would cross under this one)
+        if (_klA.x < 0.02) { _klW.copy(_klA); _klW.x = 0.02; _klW.normalize(); _klQ.premultiply(_klQ2.setFromUnitVectors(_klA, _klW)); _klA.copy(_klW); }
         G.q.copy(_klQ).multiply(S.toFrame);
       } else if (st === 'jack') {
         const jit = keloClipValue('tool') * 0.05;
@@ -186,7 +189,7 @@ function keloLongPose(obj, dt) {
         const k = keloLongKeys(st, st === 'rake' ? keloClip.cur.t / keloClip.cur.clip.d * 2.8 : keloClip.cur.t);
         G.d = Math.min(len * 0.94, 2.6 * B) - k[6] * B;
         G.R.set(k[1] * B, k[2] * B, k[3] * B);
-        if (kind === 'sweep') { k[4] += keloBody.rotation.y; G.R.applyAxisAngle(_klT.set(0, 1, 0), keloBody.rotation.y); }   // (round with his shoulders)
+        if (kind === 'sweep') { k[4] = Math.min(0.12, k[4] + keloBody.rotation.y); G.R.applyAxisAngle(_klT.set(0, 1, 0), keloBody.rotation.y); }   // (round with his shoulders)
         // (its teeth or the back of its blade are what touches the ground, not the end of the handle)
         G.tipY = k[0] * B + G.ground;
         const tip = G.tipY;
@@ -267,6 +270,8 @@ function keloLongReach() {
       G.gm.copy(keloGroup.matrixWorld); G.hasGm = true;
       G.reach.l = keloGroup.localToWorld(_klLw.copy(G.L));
       G.reach.r = keloGroup.localToWorld(_klRw.copy(G.R));
+      // (a fast swing: his hands keep up with it, else the two grips trail by different amounts and his forearms meet)
+      if (G.state === 'swing') { if (K.hasReachL) K.reachPosL.lerp(G.reach.l, 0.6); if (K.hasReachR) K.reachPosR.lerp(G.reach.r, 0.6); }
       G.reach.w = 1;
       return G.reach;
     }

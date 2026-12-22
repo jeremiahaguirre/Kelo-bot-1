@@ -7,6 +7,7 @@ const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const { createGameContext, runInCtx, loadScript } = require('./harness');
 const { loadReal } = require('./north-real');
+const { ARMS_CROSSED } = require('./arms-crossed');
 const THREE = require('../node_modules/three');
 
 const CANVAS = `(() => { const ce = document.createElement.bind(document);
@@ -48,10 +49,16 @@ function kelo() {
         r.l = Math.max(r.l, gap(keloLeftHand)); r.r = Math.max(r.r, gap(keloRightHand));
         const box = new THREE.Box3().setFromObject(o, true), low = box.min.y / U * 100;
         r.lo = Math.min(r.lo, low); r.hi = Math.max(r.hi, low); r.hw = Math.max(r.hw, box.max.x / U, -box.min.x / U); r.len = a.distanceTo(b) / U;
+        const X = keloArmsCrossed(); r.crossed = (r.crossed || 0) + X.crossed; r.swap = Math.max(r.swap ?? -9, X.swap); r.gap = Math.min(r.gap ?? 9, X.gap);
       }
       return r;
     }`);
-  return (spec, act) => JSON.parse(runInCtx(ctx, `JSON.stringify(run(${JSON.stringify(spec)}, '${act}'))`));
+  runInCtx(ctx, ARMS_CROSSED);
+  const go = (spec, act) => JSON.parse(runInCtx(ctx, `JSON.stringify(run(${JSON.stringify(spec)}, '${act}'))`));
+  // the shovel at work with a fault put in: each arm is sent to a grip on the other side of him
+  go.swapped = spec => JSON.parse(runInCtx(ctx, `(() => { const was = keloLongReach; keloLongReach = () => { const g = was(); if (g) { const p = new THREE.Vector3(0.25, 1.3, 0.45), q = new THREE.Vector3(-0.25, 1.3, 0.45); g.l = keloGroup.localToWorld(p); g.r = keloGroup.localToWorld(q); } return g; };
+    try { return JSON.stringify(run(${JSON.stringify(spec)}, 'work').crossed); } finally { keloLongReach = was; } })()`));
+  return go;
 }
 const SHOVEL = ['A sturdy shovel', 1.3, 0.23, 'y', false], RAKE = ['A landscape rake', 1.695, 0.61, 'y', false],
   BROOM = ['A broom', 1.53, 0.26, 'x', true], ROD = ['A fishing rod', 2.1, 0.12, 'x', false],
@@ -65,6 +72,7 @@ describe('Long tools at their real length, both hands on the handle', () => {
       assert.ok(Math.abs(r.len - spec[1]) < 0.02, `its real length: ${at}`);
       assert.ok(r.l < 3 && r.r < 3, `palms on the handle, cm: ${at}`);
       assert.ok(r.lo > 1, `clear of the ground: ${at}`);
+      assert.equal(r.crossed, 0, `his arms never cross: ${at}`);
     });
   }
   it('a shovel bites the ground and is lifted out of it', () => {
@@ -77,6 +85,10 @@ describe('Long tools at their real length, both hands on the handle', () => {
     const r = run(RAKE, 'work'), at = JSON.stringify(r);
     assert.ok(r.l < 3 && r.r < 3, at);
     assert.ok(r.lo > -12 && r.hi < 15, at);
+  });
+  it('his arms never cross while he works (BUG-85), and the check does see crossed arms', () => {
+    for (const spec of [SHOVEL, RAKE, BROOM, PICK, AXE]) { const r = run(spec, 'work'); assert.equal(r.crossed, 0, `${spec[0]}: ${JSON.stringify(r)}`); }
+    assert.ok(run.swapped(SHOVEL) > 100, 'grips handed to the wrong arms are caught');
   });
   it('a pickaxe reaches the ground with both hands on it', () => {
     const r = run(PICK, 'work'), at = JSON.stringify(r);

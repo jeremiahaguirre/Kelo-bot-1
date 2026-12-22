@@ -210,7 +210,7 @@ function palletModel(what, opts = {}) {
       // (five deck boards along it, then three rows across: its three blocks, the board over them and the one under them)
       for (let i = 0; i < 5; i++) g.add(at(mesh(geo.board, 0xc89b62), 0, D - P.board / 2, (i - 2) * (P.w - 0.15) / 4));
       [-1, 0, 1].forEach(s => g.add(at(mesh(geo.row, 0xa47f55), s * (P.l - P.block) / 2, 0, 0)));
-      g.children.forEach(m => { m.userData.sharedGeometry = true; });
+      g.children.forEach((m, i) => { m.userData.sharedGeometry = true; if (i % 5) m.material = g.children[i < 5 ? 0 : 5].material; });
       const w = String(what || '');
       // (a real-size sheet, opts.sheet: one mesh, the pallet's ninth child, flSheetMesh)
       if (opts.sheet) { g.add(flSheetMesh(flSheetSpec(opts.sheet))); return g; }
@@ -222,6 +222,7 @@ function palletModel(what, opts = {}) {
       else if (/sheet/.test(w)) on(1.15, 0.2, 0.9, 0xc9ced4, 0, 0, { metalness: 0.8, roughness: 0.3 });
       else if (/engine/.test(w)) { on(0.7, 0.5, 0.55, 0x1f2937); on(0.5, 0.15, 0.35, 0xc62828, 0, 0.5); }
       else on(1.0, 0.6, 0.8, 0x8a6a45);
+      if (/glass|lumber/.test(w)) g.children.slice(9).forEach(m => { m.material = g.children[8].material; });
       return g;
     }
 let flPalletGeoCache = null;
@@ -554,7 +555,10 @@ function flHangarFree() {
     }
 function flPalletObj(what, x, y, z, ry, crate = false) {
       const o = crate && typeof poCrateModel === 'function' ? poCrateModel() : palletModel(what);
-      if (!o.userData.poCrate) o.scale.setScalar(FORKLIFT_SCALE);
+      if (!o.userData.poCrate) {
+        o.scale.setScalar(FORKLIFT_SCALE);
+        if (typeof machineMergeStatic === 'function') machineMergeStatic(o);   // (one mesh a material: it only ever moves whole)
+      }
       o.position.set(x, y, z);
       o.rotation.y = ry;
       o.userData.isPallet = true;

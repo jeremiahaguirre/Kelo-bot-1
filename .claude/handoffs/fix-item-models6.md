@@ -14,3 +14,5 @@ Follow GEMINI.md section 3 Blender rules and 4.5 owners.
 - Planting with a shovel and a can: two visits (a can does not go into a bundle).
 - "40 cedar decking boards (3 m)" are put back in his arms: far over 25 kg.
 - BUG-104: loadingBayRun still has no caller. More than 6 heavy things: the rest wait inside the Post Office, not drawn.
+## Gates (code 5c7cdc73 or its docs-only successor)
+npm test 2850 pass, 0 fail, 0 skipped; syntax and duplicate names clean; build:site, build:web; smoke 151 models / 0 errors. Old save (made on main) loaded with 0 errors on the code before the last fix in js/motion.js (he walks out of something that turns solid round him, 22 cm in one frame before); an old save with a hydrant in it only in tests/heavy-goods.test.js.

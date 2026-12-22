@@ -651,18 +651,34 @@ function flStoreNext(what = null) {
         // (one that belongs upstairs and has room there goes first, else the one that has stood longest)
         const up = i => (typeof liftPalletFloorFor === 'function' && liftPalletFloorFor(rack[i].what) && liftPalletRoom(liftPalletFloorFor(rack[i].what)) ? 1 : 0);
         const i = have.sort((a, b) => up(b) - up(a) || rack[a].at - rack[b].at)[0];
-        return { what: rack[i].what, i, from: flRackPlace(i), to: flHangarPlace(), obj: flRackPallets[i], crate: rack[i].crate };
+        return { what: rack[i].what, i, from: flRackPlace(i), to: flHangarPlace(), obj: flRackPallets[i], crate: rack[i].crate, name: rack[i].name };
       }
       const obj = forkliftPlacedPallets.find(o => o && o.parent === scene && Math.hypot(o.position.x - rec.x, o.position.z - rec.z) < 0.5), i = rack.indexOf(null);
       if (!obj || i < 0 || (what && rec.what !== what)) return null;
-      return { what: rec.what, i, rec, from: { ...flHangarPlace(), x: rec.x - S.x, z: rec.z - S.z, ry: flHeading(Number.isFinite(rec.ry) ? rec.ry : Math.PI) * Math.PI / 2 }, to: flRackPlace(i), obj, crate: rec.crate };
+      return { what: rec.what, i, rec, from: { ...flHangarPlace(), x: rec.x - S.x, z: rec.z - S.z, ry: flHeading(Number.isFinite(rec.ry) ? rec.ry : Math.PI) * Math.PI / 2 }, to: flRackPlace(i), obj, crate: rec.crate, name: rec.name };
     }
-// The oldest pallet's goods used up: away, to make room for a delivery; only one that nobody has in view. True when one went
+// Is what came on this pallet still his? A crate's goods are booked as kept in the Workshop (js/cratepad.js poCrateDeliver) until
+// a job has used them: as many of its kind as are still kept are full, the newest of them, and only an older one is empty. The
+// stock that has stood on the racking from the start is on no book of his. Anything else unknown counts as his
+function flGoodsLeft(r) {
+      if (!r) return false;
+      const is = typeof poCrateLabel === 'function' ? (q => (q.name && r.name ? String(q.name).toLowerCase() === String(r.name).toLowerCase() : q.what === r.what)) : (q => q.what === r.what);
+      const kept = typeof wsKeptSync === 'function' && typeof ownedItemNames === 'function' ? wsKeptSync() : {};
+      const mine = Object.keys(kept).filter(k => (r.name ? k === String(r.name).toLowerCase() : typeof poCrateLabel === 'function' && poCrateLabel(k) === r.what)).reduce((n, k) => n + kept[k], 0);
+      if (!mine) return !(r.crate || r.name || PALLET_GOODS.includes(r.what));
+      const same = [...flRackState(), ...((state.workshop && state.workshop.pallets) || [])].filter(q => q && is(q)).sort((a, b) => (b.at || 0) - (a.at || 0));
+      return same.indexOf(r) < mine;
+    }
+// A crate's record: that it is one, and the thing of his in it
+function flCrateMark(r) { return { ...(r && r.crate ? { crate: true } : {}), ...(r && r.name ? { name: r.name } : {}) }; }
+// The oldest pallet whose goods are used up: away, to make room for a delivery; only one that nobody has in view, and never one
+// with anything of his still on it (it went by age alone, and a crate he had paid for went with its goods still in his books).
+// True when one went
 function flUsedUp(hangarOnly = false) {
       const rack = flRackState(), rec = flHangarRecord(), hourMs = (typeof WORLD_DAY_MS === 'number' ? WORLD_DAY_MS : 12 * 3600000) / 24;
       const all = hangarOnly ? [] : rack.map((r, i) => r && { r, i, obj: flRackPallets[i] }).filter(Boolean);
       if (rec) all.push({ r: rec, i: -1, obj: forkliftPlacedPallets.find(o => o && o.parent === scene && Math.hypot(o.position.x - rec.x, o.position.z - rec.z) < 0.5) });
-      const old = all.filter(a => Date.now() - (a.r.at || 0) > hourMs && !flSeen(a.obj)).sort((a, b) => (a.r.at || 0) - (b.r.at || 0))[0];
+      const old = all.filter(a => Date.now() - (a.r.at || 0) > hourMs && !flSeen(a.obj) && !flGoodsLeft(a.r)).sort((a, b) => (a.r.at || 0) - (b.r.at || 0))[0];
       if (!old) return false;
       if (old.obj && old.obj.parent) old.obj.parent.remove(old.obj);
       if (old.i >= 0) { rack[old.i] = null; flRackPallets[old.i] = null; } else { state.workshop.pallets.splice(state.workshop.pallets.indexOf(rec), 1); const k = forkliftPlacedPallets.indexOf(old.obj); if (k >= 0) forkliftPlacedPallets.splice(k, 1); }
@@ -687,9 +703,9 @@ async function forkliftMovePallet(what = null) {
           plan.legs.find(l => l.kind === 'lower').onDown = rec => {
             const rack = flRackState();
             if (to.dy) {
-              rack[i] = { what: w, at: Date.now(), ...(next.crate ? { crate: true } : {}) }; flRackPallets[i] = obj;
+              rack[i] = { what: w, at: Date.now(), ...flCrateMark(next) }; flRackPallets[i] = obj;
               const k = forkliftPlacedPallets.indexOf(obj); if (k >= 0) forkliftPlacedPallets.splice(k, 1);
-            } else { rack[i] = null; flRackPallets[i] = null; Object.assign(rec, { store: true }, next.crate ? { crate: true } : {}); forkliftPlacedPallets.unshift(obj); }
+            } else { rack[i] = null; flRackPallets[i] = null; Object.assign(rec, { store: true }, flCrateMark(next)); forkliftPlacedPallets.unshift(obj); }
           };
           if (to.dy) plan.legs.find(l => l.kind === 'lower').unrecorded = true;
           return plan;
@@ -885,7 +901,7 @@ async function forkliftFetchPoCrate(originLabel = 'Fetching a crate from the Pos
         if (load) { at = await flSetDown(v, load, P.y); forkliftPlacedPallets.unshift(load); }
         state.workshop = state.workshop || {};
         const list = (state.workshop.pallets = state.workshop.pallets || []);
-        list.unshift({ what, x: at.x, z: at.z, ry: at.ry, at: Date.now(), store: true, ...(v.flCrateBox ? { crate: true } : {}) });
+        list.unshift({ what, x: at.x, z: at.z, ry: at.ry, at: Date.now(), store: true, ...flCrateMark({ crate: v.flCrateBox, name: state.workshop.crateOnForks }) });
         flPalletsTrim(list);
         v.flCrateBox = false;
         flStoreWorldSync();
@@ -1203,6 +1219,10 @@ function forkliftPoseHit(q, circles, loaded) {
 const FL_GRID = 0.25;
 const FL_DIRS = [[1, 0], [0, -1], [-1, 0], [0, 1]];   // heading h: ry = h * 90 degrees
 function flHeading(ry) { return ((Math.round(ry / (Math.PI / 2)) % 4) + 4) % 4; }
+// (the planner's work in slices: how long one may take, ms, and when the last one began)
+const FL_SLICE_MS = 5;
+let flSliceAt = 0;
+async function flBreath() { await new Promise(r => setTimeout(r, 0)); flSliceAt = performance.now(); }
 async function forkliftLeg(site, from, to, circles, loaded, hitFn = null) {
       circles = flPrep(circles);
       const hitAt = hitFn || (q => forkliftPoseHit(q, circles, loaded));
@@ -1262,8 +1282,8 @@ async function forkliftLeg(site, from, to, circles, loaded, hitFn = null) {
       const best = new Map([[key(i0, j0, h0), 0]]), prev = new Map();
       let found = false, n = 0;
       while (heap.length && n++ < 400000) {
-        // (a long search gives the page its frames back now and then)
-        if (n % 2000 === 0) await new Promise(r => setTimeout(r, 0));
+        // (a long search gives the page its frames back, by the clock: 2000 steps in one go held the picture up to 0.15 s)
+        if (n % 2000 === 0 || (n % 16 === 0 && performance.now() - flSliceAt > FL_SLICE_MS)) await flBreath();
         const [, g, i, j, h] = hpop();
         const k = key(i, j, h);
         if (g > best.get(k)) continue;
@@ -1585,9 +1605,14 @@ function flRecordAt(p, floor = 1) {
       const d = r => Math.hypot(r.x - p.x, r.z - p.z);
       return ((state.workshop && state.workshop.pallets) || []).filter(r => r && (r.floor || 1) === (floor || 1) && d(r) < 1.5).sort((a, b) => d(a) - d(b))[0] || null;
     }
-// The save keeps 24; one that stands in its place (upstairs, in the hangar's store, or with a sheet on) is never forgotten
+// The save keeps 24; one that stands in its place (upstairs, in the hangar's store, or with a sheet, a casting or a thing of his on) is never forgotten
 function flPalletsTrim(list) {
-      while (list.length > 24) { let i = list.length - 1; while (i > 0 && (list[i].lift || list[i].store || list[i].sheet)) i--; list.splice(i, 1); }
+      while (list.length > 24) {
+        let i = list.length - 1;
+        while (i >= 0 && list[i] && (list[i].lift || list[i].store || list[i].sheet || list[i].name || flSkidLoad(list[i].what))) i--;
+        if (i < 0) return;
+        list.splice(i, 1);
+      }
     }
 
 // Drive a planned run (forkliftPartsPlan, forkliftHaulPlan, forkliftNorthPlan): the parts pallet put where

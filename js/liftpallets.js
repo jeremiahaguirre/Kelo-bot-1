@@ -146,7 +146,7 @@ async function liftPalletSetDown(site, v, floor, pallet, what) {
       await wsDriveAlong(site, v, [{ x, z: LIFT_PALLET_TRUCK_Z, ry }], ms);
       tripMood(`Setting the pallet of ${what} down on floor ${floor}`.slice(0, 80));
       const at = await flSetDown(v, pallet, fg.getWorldPosition(new THREE.Vector3()).y, fg);
-      const rec = { what, x: at.x, z: at.z, ry: at.ry, at: Date.now(), floor, lift: true, ...(v.flCrateBox ? { crate: true } : {}) };
+      const rec = { what, x: at.x, z: at.z, ry: at.ry, at: Date.now(), floor, lift: true, ...flCrateMark({ crate: v.flCrateBox, name: state.workshop && state.workshop.crateOnForks }) };
       pallet.userData.liftPallet = rec;
       const list = state.workshop.pallets = state.workshop.pallets || [];
       list.unshift(rec);
@@ -203,6 +203,7 @@ async function liftPalletTrip(next = liftPalletNext()) {
         const pi = forkliftPlacedPallets.indexOf(obj);
         if (pi >= 0) forkliftPlacedPallets.splice(pi, 1);
         v.flCrateBox = Boolean(rec.crate);
+        if (rec.name) state.workshop.crateOnForks = rec.name;
         forkliftBusy = true;
         say(`Taking the pallet of ${what} up to floor ${floor} on the forklift`);
         let down = false;
@@ -210,7 +211,7 @@ async function liftPalletTrip(next = liftPalletNext()) {
         v.charge = Math.max(0, forkliftCharge(v) - 15);
         // (its record in the hangar stood until now: a reload on the way finds it there. Not set down: it is on the forks)
         { const list = state.workshop.pallets || [], i = list.indexOf(rec); if (i >= 0) list.splice(i, 1); }
-        if (!down) v.flCrate = what;
+        if (!down) v.flCrate = what; else if (rec.name) delete state.workshop.crateOnForks;
         if (down) {
           say('Pallet delivered upstairs', `The pallet of ${what} stands on floor ${floor}, by the elevator. Battery at ${Math.round(v.charge)}%.`);
           if (typeof gainSkill === 'function') gainSkill('vehicle-forklift', 'Driving the forklift', 4);

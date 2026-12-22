@@ -483,14 +483,19 @@ function reparkOldVehicles() {
       });
     }
 
+// The dock's boards: he walks on them (js/scene.js keloFloorAt); his feet were 0.38 u down in them, on the beach below
+const DOCK_DECK = { x: 2.1, len: 8.5, z0: 8.0, z1: 9.92, top: 0.225 };
+function dockDeckTopAt(x, z) {
+      return dockGroup && Math.abs(x - DOCK_DECK.x) <= DOCK_DECK.len / 2 && z >= DOCK_DECK.z0 && z <= DOCK_DECK.z1 ? DOCK_DECK.top : null;
+    }
 function buildDock3D() {
       dockGroup = new THREE.Group();
       const wood = new THREE.MeshStandardMaterial({ color: 0x9a6b3f, roughness: 0.9 });
       // A real dock: 1.2 m wide (DOCK_W 1.92 units; it was 0.75 m), its shore edge where it was (z 8.0),
       // widened out toward the boats at z 11.6, on two rows of posts
-      const DOCK_W = 1.92, dockZ = 8.0 + DOCK_W / 2;
-      const deck = new THREE.Mesh(new THREE.BoxGeometry(8.5, 0.15, DOCK_W), wood);
-      deck.position.set(2.1, 0.15, dockZ);
+      const DOCK_W = DOCK_DECK.z1 - DOCK_DECK.z0, dockZ = DOCK_DECK.z0 + DOCK_W / 2;
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(DOCK_DECK.len, 0.15, DOCK_W), wood);
+      deck.position.set(DOCK_DECK.x, DOCK_DECK.top - 0.075, dockZ);
       dockGroup.add(deck);
       for (let i = 0; i < 6; i++) [dockZ - DOCK_W / 2 + 0.1, dockZ + DOCK_W / 2 - 0.1].forEach(pz => {
         const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.0, 8), wood);
@@ -1222,7 +1227,8 @@ async function boatRowAshore(boat, dockAt = null) {
         if (land) {
           boat.x = Math.round(state.botPos.x * 10) / 10; boat.z = Math.round(state.botPos.z * 10) / 10;
           state.riding = null; state.ridingSpeed = 1; state.ridingMode = null;
-          state.botPos = { x: land.x, z: land.z }; state.targetPos = { ...state.botPos };
+          vehClimbStart(boat, 'out', state.botPos, land); await vehWaitClimb();   // (over the side along the climb-out)
+          state.targetPos = { ...state.botPos };
           if (typeof renderVehicles3D === 'function') renderVehicles3D();
           return true;
         }

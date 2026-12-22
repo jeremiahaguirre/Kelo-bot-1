@@ -1676,9 +1676,11 @@ async function flyPlaneCircuit(v, start, u) {
       state.riding = v.id;
       state.ridingSpeed = type.speed;
       state.ridingMode = 'air';
-      state.botPos = { x: v.x, z: v.z };
-      state.targetPos = { ...state.botPos };
       state.botRotY = Math.atan2(u.x, u.z);
+      // (held on the ground while he climbs in, along the climb, js/vehicles.js)
+      Object.assign(mesh.userData, { alt: 0, landing: true, lift: 1 });
+      await vehClimbIn(v);
+      state.targetPos = { ...state.botPos };
       Object.assign(mesh.userData, { alt: 0, landing: false, lift: 1, flight: { plan, s: 0, lastT: null, phase: null, pitch: 0, bank: 0, heading: Math.atan2(u.x, u.z), done: false } });
       const t0 = Date.now();
       try {
@@ -1699,7 +1701,7 @@ async function flyPlaneCircuit(v, start, u) {
         state.ridingSpeed = 1;
         state.ridingMode = null;
         if (typeof renderVehicles3D === 'function') renderVehicles3D();
-        state.botPos = boardingSpot(v);
+        await vehClimbOut(v);
         state.targetPos = { ...state.botPos };
       }
       return true;

@@ -79,6 +79,7 @@ function loadDesktopMain({ userDataDir, encryptionAvailable = true, contentStub,
 
   const electronMock = {
     app: Object.assign(appEvents, {
+      commandLine: { switches: [], appendSwitch(name) { this.switches.push(name); } },
       requestSingleInstanceLock: () => true,
       quit: () => {},
       relaunch: () => {},
@@ -178,6 +179,11 @@ describe('desktop/main.js: tray icon, keys fallback, relaunch reveal, memory key
 
   afterEach(() => {
     fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  it('asks for the fast graphics card before the app is ready (later would do nothing)', () => {
+    const env = loadDesktopMain({ userDataDir: tmpDir });
+    assert.ok(env.app.commandLine.switches.includes('force_high_performance_gpu'));
   });
 
   it('ships resources/icon-only.png in package.json build.files and creates a tray with sanitized tooltips', async () => {

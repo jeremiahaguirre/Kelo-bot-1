@@ -1,0 +1,8 @@
+// The mower's refusals in the built game: winter, rain, and not a step or a thing moved by either
+(async()=>{const h=await require('./h.cjs')('/home/user/Kelo-bot-1/_site',{wait:9000});const p=h.p;
+const run=async(doy,rain)=>{const T0=Date.now(),lap=n=>console.log(n,Date.now()-T0);const s=await h.season(doy,11);lap('season '+s);p.on('console',m=>/^STG/.test(m.text())&&console.log(m.text()));const r=await p.evaluate(async rain=>{for(let i=0;i<100&&!keloIsFree();i++)await new Promise(r=>setTimeout(r,100));
+ console.log('STG free '+keloIsFree()+' '+state.isSleeping);if(!choreOwns('mower'))state.toolInventory.unshift('An electric lawn mower');choreState().tools.mower={at:'shelter',...choreBayPose('mower')};choreState().lawn={};choreMachineSync('mower');choreBatteryPlace();
+ for(let i=0;i<100&&!choreBatteryMesh;i++)await new Promise(r=>setTimeout(r,100));rainOverride=rain;console.log('STG bat '+!!choreBatteryMesh+' '+choreMowBlocked());
+ const M=choreMachines.mower,a=[M.x,M.z,state.botPos.x,state.botPos.z],req=(state.itemRequests||[]).length;const res=await mowTheLawn('Test');console.log('STG res');await new Promise(r=>setTimeout(r,2000));
+ const b=[M.x,M.z,state.botPos.x,state.botPos.z];return {free:keloIsFree(),res,say:state.speechBubble,moved:+Math.max(...a.map((v,i)=>Math.abs(v-b[i]))).toFixed(3),busy:state.isBusy,running:choreRunning,held:M.held,bat:choreBat.at,own:choreChance(),due:choreDueNow(),newReq:(state.itemRequests||[]).length-req};},rain);console.log(s.join(),rain,JSON.stringify(r));};
+const [D,R]=process.argv.slice(2);await run(+D,R==='rain'?true:null);console.log('errs',h.errs);await h.close();process.exit(0)})()

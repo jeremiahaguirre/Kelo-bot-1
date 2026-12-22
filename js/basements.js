@@ -89,6 +89,7 @@ function stairEntry(site, r = 0.98) {
 // --- Finding his way around inside (a few known open spots, avoiding plinths and the stairwell)
 // (a circle whose middle is further than its radius outside the segment's box cannot touch it, so it
 // is skipped without the closest-point sum: the same answer, a good deal less work per route)
+let indoorBlockedBy = null;   // the circle that stopped the last line that was not clear
 function indoorSegmentClear(a, b, circles) {
       const dx = b.x - a.x, dz = b.z - a.z, len2 = dx * dx + dz * dz || 1e-9;
       const minX = Math.min(a.x, b.x), maxX = Math.max(a.x, b.x), minZ = Math.min(a.z, b.z), maxZ = Math.max(a.z, b.z);
@@ -96,9 +97,46 @@ function indoorSegmentClear(a, b, circles) {
         const c = circles[i];
         if (c.x < minX - c.r || c.x > maxX + c.r || c.z < minZ - c.r || c.z > maxZ + c.r) continue;
         const u = Math.max(0, Math.min(1, ((c.x - a.x) * dx + (c.z - a.z) * dz) / len2));
-        if (!(Math.hypot(a.x + dx * u - c.x, a.z + dz * u - c.z) >= c.r - 1e-6)) return false;
+        if (!(Math.hypot(a.x + dx * u - c.x, a.z + dz * u - c.z) >= c.r - 1e-6)) { indoorBlockedBy = c; return false; }
       }
       return true;
+    }
+
+// Which circles can stand in the way of a straight line from a point, by the direction it leaves in: the
+// circles sorted once into INDOOR_SECTORS slices round the point, so each line is checked against the few
+// in its own slice instead of all of them (the Workshop: 681 spots, 165 circles)
+const INDOOR_SECTORS = 48;
+function indoorSectorOf(dx, dz) {
+      const k = Math.floor((Math.atan2(dz, dx) / (Math.PI * 2) + 0.5) * INDOOR_SECTORS);
+      return k >= INDOOR_SECTORS ? 0 : k;
+    }
+function indoorSectors(p, circles) {
+      const out = Array.from({ length: INDOOR_SECTORS }, () => []);
+      for (const c of circles) {
+        const dx = c.x - p.x, dz = c.z - p.z, d = Math.hypot(dx, dz);
+        if (d <= c.r * 1.0001 + 1e-6) { out.forEach(s => s.push(c)); continue; }
+        const mid = (Math.atan2(dz, dx) / (Math.PI * 2) + 0.5) * INDOOR_SECTORS;
+        const half = Math.asin(c.r / d) / (Math.PI * 2) * INDOOR_SECTORS + 1e-3;
+        for (let k = Math.floor(mid - half); k <= Math.floor(mid + half); k++) out[((k % INDOOR_SECTORS) + INDOOR_SECTORS) % INDOOR_SECTORS].push(c);
+      }
+      return out;
+    }
+
+// What was found out about the lines between a building's own spots, kept while its spots and what stands
+// there are the same: 0 not looked at yet, 1 clear, n + 2 stopped by obstacle n. Walking out of the Workshop
+// looks for a way to four doors in one go, up to four times each (107-257 ms); all but the first find it here.
+const INDOOR_SEEN_KEEP = 6, INDOOR_SEEN_MAX = 1200;   // (tables kept; no table for more spots than this)
+let indoorSeenTables = [];
+function indoorSeenTable(nodes, obstacles, room) {
+      if (nodes.length > INDOOR_SEEN_MAX) return null;
+      let t = indoorSeenTables.find(q => q.room === room && q.nodes.length === nodes.length * 2 && q.obs.length === obstacles.length * 3
+        && nodes.every((n, i) => q.nodes[i * 2] === n.x && q.nodes[i * 2 + 1] === n.z)
+        && obstacles.every((c, i) => q.obs[i * 3] === c.x && q.obs[i * 3 + 1] === c.z && q.obs[i * 3 + 2] === c.r));
+      if (t) indoorSeenTables.splice(indoorSeenTables.indexOf(t), 1);
+      else t = { room, nodes: nodes.flatMap(n => [n.x, n.z]), obs: obstacles.flatMap(c => [c.x, c.z, c.r]), seen: new Uint16Array(nodes.length * nodes.length) };
+      indoorSeenTables.push(t);
+      if (indoorSeenTables.length > INDOOR_SEEN_KEEP) indoorSeenTables.shift();
+      return t;
     }
 
 // The circles are the things themselves; his route keeps his body clear of them too (he is about
@@ -123,27 +161,61 @@ function routeInsideOrNull(site, a, b) {
 function routeInsideWith(site, a, b, room) {
       // (a spot he starts from or walks to inside the extra room only trims that circle back to it,
       // so the walk up to a machine still goes round the machine, not through it)
-      const circles = site.obstacles().map(c => {
+      const all = site.obstacles(), trimmed = new Uint8Array(all.length);
+      const circles = all.map((c, i) => {
         const near = Math.min(Math.hypot(a.x - c.x, a.z - c.z), Math.hypot(b.x - c.x, b.z - c.z));
-        return { x: c.x, z: c.z, r: near > c.r ? Math.min(c.r + room, near - 0.02) : 0 };
+        const r = near > c.r ? Math.min(c.r + room, near - 0.02) : 0;
+        if (r !== c.r + room) trimmed[i] = 1;
+        return { x: c.x, z: c.z, r, i };
       }).filter(c => c.r > 0);
+      const cut = all.filter((c, i) => trimmed[i]).map(c => ({ x: c.x, z: c.z, r: c.r + room }));   // (the trimmed ones, whole)
       if (indoorSegmentClear(a, b, circles)) return [b];
-      const pts = [a, b, ...site.nodes.filter(n => circles.every(c => Math.hypot(n.x - c.x, n.z - c.z) > c.r))];
-      const dist = pts.map(() => Infinity), prev = pts.map(() => -1), done = pts.map(() => false);
+      const nodes = site.nodes, table = indoorSeenTable(nodes, all, room), seen = table && table.seen, N = nodes.length;
+      const pts = [a, b], at = [-1, -1];   // (at: a spot's place in the table)
+      for (let i = 0; i < N; i++) {
+        const n = nodes[i];
+        let free = true;
+        for (let j = 0; free && j < circles.length; j++) {
+          const c = circles[j], dx = n.x - c.x, dz = n.z - c.z;
+          free = dx > c.r || -dx > c.r || dz > c.r || -dz > c.r || Math.hypot(dx, dz) > c.r;
+        }
+        if (free) { pts.push(n); at.push(i); }
+      }
+      const M = pts.length, dist = new Float64Array(M).fill(Infinity), prev = new Int32Array(M).fill(-1);
+      const X = Float64Array.from(pts, p => p.x), Z = Float64Array.from(pts, p => p.z), toB = Float64Array.from(pts, p => Math.hypot(b.x - p.x, b.z - p.z));
+      const open = Int32Array.from(pts, (p, i) => i);   // (the spots not settled yet, in their order)
+      let openN = M;
       dist[0] = 0;
       // (a way that would not be shorter is not checked for walls: the same route, far fewer checks;
       // the full search took 75-110 ms in one go when a Workshop walk started)
       for (;;) {
-        let u = -1;
-        for (let i = 0; i < pts.length; i++) if (!done[i] && dist[i] < Infinity && (u < 0 || dist[i] < dist[u])) u = i;
+        let u = -1, w = 0;
+        for (let i = 0; i < openN; i++) { const o = open[i]; if (dist[o] < Infinity && (u < 0 || dist[o] < dist[u])) u = o; }
         if (u < 0 || u === 1) break;
-        done[u] = true;
-        const pu = pts[u];
-        for (let v = 0; v < pts.length; v++) {
-          if (done[v]) continue;
-          const p = pts[v];
-          const nd = dist[u] + Math.hypot(p.x - pu.x, p.z - pu.z);
-          if (!(nd < dist[v]) || !indoorSegmentClear(pu, p, circles)) continue;
+        for (let i = 0; i < openN; i++) if (open[i] !== u) open[w++] = open[i];
+        openN = w;
+        const pu = pts[u], du = dist[u], ux = X[u], uz = Z[u], row = seen && at[u] >= 0 ? at[u] * N : -1;
+        let sectors = null;
+        for (let i = 0; i < openN; i++) {
+          const v = open[i], k = row >= 0 && at[v] >= 0 ? row + at[v] : -1, known = k >= 0 ? seen[k] : 0;
+          if (known > 1 && !trimmed[known - 2]) continue;
+          const dx = X[v] - ux, dz = Z[v] - uz, left = dist[v] - du, d2 = dx * dx + dz * dz;
+          if (d2 > left * left * (1 + 1e-9)) continue;   // (cannot be shorter)
+          // (a way already longer than the best one found to b cannot be part of a shorter one)
+          if (v !== 1 && du + Math.sqrt(d2) + toB[v] > dist[1] + 1e-6) continue;
+          const nd = du + Math.hypot(dx, dz);
+          if (!(nd < dist[v])) continue;
+          if (known !== 1) {
+            const p = pts[v];
+            if (!sectors) sectors = indoorSectors(pu, circles);
+            const clear = indoorSegmentClear(pu, p, sectors[indoorSectorOf(dx, dz)]);
+            if (k >= 0) {
+              // (a circle trimmed for this walk says nothing about the next one)
+              const found = clear ? (cut.length && !indoorSegmentClear(pu, p, cut) ? 0 : 1) : trimmed[indoorBlockedBy.i] ? 0 : indoorBlockedBy.i + 2;
+              if (found) seen[k] = seen[at[v] * N + at[u]] = found;
+            }
+            if (!clear) continue;
+          }
           dist[v] = nd; prev[v] = u;
         }
       }

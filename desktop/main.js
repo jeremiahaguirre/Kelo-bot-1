@@ -66,6 +66,10 @@ function openExternalSafely(url) {
   } catch (e) {}
 }
 
+// On a computer with two graphics chips (most gaming laptops), draw with the fast one. Electron's documented switch;
+// it does nothing where there is only one. Must be set before the app is ready.
+app.commandLine.appendSwitch('force_high_performance_gpu');
+
 // One copy of the app at a time, so two windows never write his memory at once
 if (!app.requestSingleInstanceLock()) app.quit();
 app.isQuitting = false;

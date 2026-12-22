@@ -698,7 +698,6 @@ function quarryBlastFx(p) {
         requestAnimationFrame(step);
       };
       step();
-      if (typeof camera !== 'undefined' && Math.hypot(camera.position.x - p.x, camera.position.z - p.z) < 200 && typeof shakeCamera === 'function') shakeCamera(0.4);
     }
 // His own plants take what they need first (up to each bin's capacity)
 function quarrySupplyPlants() {

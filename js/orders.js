@@ -134,11 +134,39 @@ function vorderIsExpired(order) {
   return Boolean(order && Number.isFinite(order.expiresAtHour) && vorderWorldHours() >= order.expiresAtHour);
 }
 
+// An order that is declined, ran out or was filled from his shelves takes its Workshop job off the queue, unless he
+// has started it (orders accepted before the job's id was kept: the queued job for the same thing)
+function vorderDropWorkshopJob(order) {
+  if (!order || !order.queuedWorkshop || typeof workshopState !== 'function' || typeof workshopCancelJob !== 'function') return false;
+  const job = workshopState().queue.find(q => q && q.status === 'queued' && vorderOwnsJob(order, q));
+  return Boolean(job && workshopCancelJob(job.id));
+}
+function vorderOwnsJob(order, q) {
+  if (order.workshopJobId) return q.id === order.workshopJobId;
+  const make = order.workshopMake || (order.reqs && order.reqs[0] && order.reqs[0].name) || order.title;
+  return q.machine === order.workshopMachine && Boolean(q.job && q.job.make === make);
+}
+// The board's order a queued Workshop job is for, or null
+function vorderForJob(q) { return vorderEnsureState().open.find(o => o.queuedWorkshop && vorderOwnsJob(o, q)) || null; }
+
+// The name a machine gives a thing: its plan's own, so what he makes answers the order. Printer plans put their
+// own words in front ("An FDM-printed PETG ..."), so those come off what he is asked to make.
+const VORDER_PRINTERS = new Set(['fdm', 'sla', 'dlp', 'msla', 'sls', 'mjf', 'polyjet', 'lom']);   // (metal prints cost far more than a board order pays)
+function vorderMakeFor(machine, product) {
+  const make = VORDER_PRINTERS.has(machine.key) ? product.replace(/^(an?|the)\s+/i, '').replace(/^\S+-(printed|built)\s+/i, '') : product;
+  const plan = typeof machine.plan === 'function' ? machine.plan({ make }) : null;
+  return { make, name: plan && plan.product || product };
+}
+
 function vorderPruneExpired() {
   const V = vorderEnsureState();
   const before = V.open.length;
   const nowH = vorderWorldHours();
-  V.open = V.open.filter(o => !Number.isFinite(o.expiresAtHour) || o.expiresAtHour > nowH);
+  V.open = V.open.filter(o => {
+    const keep = !Number.isFinite(o.expiresAtHour) || o.expiresAtHour > nowH;
+    if (!keep) vorderDropWorkshopJob(o);
+    return keep;
+  });
   return V.open.length !== before;
 }
 
@@ -325,22 +353,28 @@ function vorderBuildCandidates() {
 
   // 7. Queueable workshop / 3D print request if board has room (lets Kelo queue via workshopQueueJob)
   if (typeof WORKSHOP_MACHINES !== 'undefined') {
-    const queueable = Object.values(WORKSHOP_MACHINES).filter(m => m && Array.isArray(m.products) && m.products.length && (m.kind === 'wood' || m.kind === 'additive'));
+    // (only things he could hand over: a pedal or a drone frame counts as a vehicle or a tool, never as sold stock,
+    // and a figure is art: he takes it to his Museum)
+    const queueable = Object.values(WORKSHOP_MACHINES).filter(m => m && Array.isArray(m.products) && (m.kind === 'wood' || VORDER_PRINTERS.has(m.key)))
+      .flatMap(m => m.products.map(p => ({ m, ...vorderMakeFor(m, p) })))
+      .filter(x => typeof isSellableMadeBelonging !== 'function' || isSellableMadeBelonging({ name: x.name, category: 'made' })
+        && !(typeof itemKindOf === 'function' && (itemKindOf(x.name) || {}).art));
     if (queueable.length) {
-      const m = queueable[Math.floor(Math.random() * queueable.length)];
-      const prod = m.products[Math.floor(Math.random() * m.products.length)];
-      const fair = m.kind === 'additive' ? 14 : 34;
+      const { m, make, name: prod } = queueable[Math.floor(Math.random() * queueable.length)];
+      const isPrint = VORDER_PRINTERS.has(m.key);
+      const fair = isPrint ? 14 : 34;
       out.push({
-        kind: m.kind === 'additive' ? 'printed' : 'made',
+        kind: isPrint ? 'printed' : 'made',
         ref: `vorder-wk-${m.key}-${prod}`,
-        title: `Custom ${m.kind === 'additive' ? '3D print' : 'workshop'} build: ${prod}`,
+        title: `Custom ${isPrint ? '3D print' : 'workshop'} build: ${prod}`,
         emoji: m.emoji || '🛠️',
-        note: `Digital request to fabricate a ${prod.toLowerCase()} in the Workshop.`,
+        note: `Digital request to make ${isPrint ? prod : prod.toLowerCase()} in the Workshop.`,
         fairPrice: fair,
         payout: vorderFair(fair),
         durationHours: 24,
         workshopMachine: m.key,
-        reqs: [{ type: 'belonging', name: prod, category: m.kind === 'additive' ? 'printed' : 'made', label: prod, need: 1, unit: '×' }]
+        workshopMake: make,
+        reqs: [{ type: 'belonging', name: prod, category: 'made', label: prod, need: 1, unit: '×' }]
       });
     }
   }
@@ -380,6 +414,7 @@ function vorderGenerateBatch(maxToAdd = 2) {
       fairPrice: c.fairPrice,
       payout: c.payout,
       workshopMachine: c.workshopMachine || null,
+      workshopMake: c.workshopMake || null,
       queuedWorkshop: false,
       reqs: c.reqs
     });
@@ -403,7 +438,8 @@ function vorderAcceptOrder(id) {
   order.status = 'accepted';
   if (order.workshopMachine && !order.queuedWorkshop && typeof workshopQueueJob === 'function') {
     const req = order.reqs[0];
-    workshopQueueJob(order.workshopMachine, { make: req ? req.name : order.title }, { priority: 'normal', batch: false });
+    const job = workshopQueueJob(order.workshopMachine, { make: order.workshopMake || (req ? req.name : order.title) }, { priority: 'normal', batch: false });
+    order.workshopJobId = job ? job.id : null;
     order.queuedWorkshop = true;
   }
   if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
@@ -415,6 +451,7 @@ function vorderDeclineOrder(id) {
   const V = vorderEnsureState();
   const idx = V.open.findIndex(o => o.id === id);
   if (idx < 0) return false;
+  vorderDropWorkshopJob(V.open[idx]);
   V.open.splice(idx, 1);
   if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
   vorderRenderSoon();
@@ -442,7 +479,12 @@ function vorderConsumeReq(req) {
     if (Array.isArray(state.belongings)) {
       const idx = state.belongings.findIndex(b => b && b.name && b.name.toLowerCase() === String(req.name || '').toLowerCase()
         && (typeof isSellableMadeBelonging !== 'function' || isSellableMadeBelonging(b)));
-      if (idx >= 0) state.belongings.splice(idx, 1);
+      if (idx >= 0) {
+        // (one he hadn't put away yet is off that list too)
+        const ui = Array.isArray(state.unstoredItems) ? state.unstoredItems.indexOf(state.belongings[idx].name) : -1;
+        if (ui >= 0) state.unstoredItems.splice(ui, 1);
+        state.belongings.splice(idx, 1);
+      }
     }
     if (typeof cleanStoreCopies === 'function') cleanStoreCopies();
     const shop = typeof ensureShop === 'function' ? ensureShop() : null;
@@ -512,6 +554,7 @@ function vorderFulfilOrder(id) {
     // Remove from open & add to completed
     const curIdx = V.open.indexOf(order);
     if (curIdx >= 0) V.open.splice(curIdx, 1);
+    vorderDropWorkshopJob(order);
     V.completed.unshift({
       id: order.id,
       kind: order.kind,

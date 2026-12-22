@@ -433,6 +433,6 @@ function manRideReset() {
       if (state.riding === manLastRide) return;
       manLastRide = state.riding;
       Object.assign(manState, { traj: null, i: 0, s: 0, v: 0, pause: 0, goal: null, tried: '', rider: null, failed: [] });
-      if (typeof drvState !== 'undefined') Object.assign(drvState, { rev: false, revFrom: null, holdSince: 0, holdFor: null, turning: false, legs: 0, legFrom: null, turnSpot: null, backoff: null, frontStuck: false, blockedFor: null, saidBlocked: false });
+      if (typeof drvState !== 'undefined') Object.assign(drvState, { rev: false, revFrom: null, holdSince: 0, holdFor: null, turning: false, legs: 0, legFrom: null, turnSpot: null, pullOn: null, backoff: null, frontStuck: false, blockedFor: null, saidBlocked: false });
     }
 if (typeof keloEveryFrame === 'function') keloEveryFrame(manRideReset);

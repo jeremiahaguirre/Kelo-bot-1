@@ -761,6 +761,12 @@ function drvStep(m, err, p, dist, dt) {
         if (Math.hypot(p.x - S.backoff.x, p.z - S.backoff.z) > 3 || drvLegBlocked(p, m.heading, me, true, getOthers())) { S.backoff = null; if (typeof currentPathKey !== 'undefined') currentPathKey = ''; }
         else return { rev: true, rateCap: 0.05, creep: 0.8, hold };
       }
+      // Turning is blocked by something beside it (a building's corner it is rounding), not ahead: straight on past it
+      // first, up to DRV_PULL_ON, then the way is planned again from there (drvPullOn below)
+      if (S.pullOn) {
+        if (S.pullOnRide !== state.riding || Math.hypot(p.x - S.pullOn.x, p.z - S.pullOn.z) > DRV_PULL_ON || !drvAheadClear(p, m.heading, me, 0.5, getOthers())) { S.pullOn = null; if (typeof currentPathKey !== 'undefined') currentPathKey = ''; if (typeof manState !== 'undefined') manState.tried = ''; return { rev: false, rateCap: 0, creep: 0, hold: true }; }
+        return { rev: false, rateCap: 0.02, creep: 1.2, hold };
+      }
       const big = Math.abs(err) > 0.85;
       if (!S.turning && big && dist > 2 && typeof manTurnNow === 'function' && manTurnNow(p)) return { rev: false, rateCap: 0, creep: 0, hold: true };
       if (!S.turning && big && dist > 2) { S.turning = true; S.rev = false; S.legs = 0; S.stuckFlips = 0; S.legPad = DRV_LEG_PAD; S.legFrom = { x: p.x, z: p.z }; S.legHard = null; drvNote('turn-start', { err: +err.toFixed(2) }); }
@@ -775,6 +781,7 @@ function drvStep(m, err, p, dist, dt) {
             drvNote(S.rev ? 'reverse-leg' : 'forward-leg', { leg: +leg.toFixed(1) });
             // (no move either way with the margin, in a tight bay: the bare body, still touching nothing, before giving up)
             if (S.stuckFlips >= 2 && S.legPad > 0) { S.legPad = 0; S.legHard = null; S.stuckFlips = 0; drvNote('leg-margin-off'); }
+            if (S.stuckFlips >= 2 && drvPullOn(p, m.heading, me, getOthers())) return { rev: false, rateCap: 0.02, creep: 1.2, hold };
             if (S.legs > 30 || S.stuckFlips >= 2) { S.turning = false; S.rev = false; S.legHard = null; drvNote('turn-gave-up', { legs: S.legs, stuck: S.stuckFlips >= 2 }); if (typeof walkGiveUp === 'function') walkGiveUp('no-room-to-turn'); }
           }
         }
@@ -790,7 +797,7 @@ function drvStep(m, err, p, dist, dt) {
 // it gives up and says so (walkGiveUp) rather than folding or clipping.
 function drvArticStep(m, err, p, dist, dt, me) {
       const S = drvState, now = performance.now(), A = me.artic;
-      S.rev = false; S.turning = false; S.backoff = null;
+      S.rev = false; S.turning = false; S.backoff = null; S.pullOn = null;
       const who = dist > 1 ? drvMoversAhead(p, m.heading, me, false) : null;
       let hold = false;
       if (who) {
@@ -819,6 +826,27 @@ function drvArticClipped(me, p, heading) {
       // (its own parked footprint and the machine on its deck are skipped inside drvSpotBlocked: no list swapped per frame)
       for (const [x, z] of pts) if (drvSpotBlocked(x, z, me, 0.15)) return [+x.toFixed(1), +z.toFixed(1)];
       return null;
+    }
+// Its whole body, driven straight on by up to `far`, touches nothing more than it does now
+function drvAheadClear(p, heading, me, far, others) {
+      const S = drvState, hits = d => manPoseHits(p.x + Math.sin(heading) * d, p.z + Math.cos(heading) * d, heading, me, S.pullHard, others || drvOtherVehicles(me), S.legFpRaw), now = hits(0);
+      for (let d = 0.5; d <= far; d += 0.5) if (hits(d) > now) return false;
+      return true;
+    }
+// No turn either way where it stands but clear ahead: it drives straight on a little and turns there. Before, a pickup
+// coming down the east road stopped at the Workshop's corner with an empty road in front of it ('turn-gave-up' at
+// (63.4, 0.7), BUG-94). At most DRV_PULL_ONS times a ride, then it gives up as before.
+const DRV_PULL_ON = 3.5, DRV_PULL_ONS = 3;
+function drvPullOn(p, heading, me, others) {
+      const S = drvState;
+      if (S.pullOnRide !== state.riding) { S.pullOnRide = state.riding; S.pullOns = 0; }
+      if (S.pullOns >= DRV_PULL_ONS) return false;
+      if (typeof manPoseHits !== 'function' || !S.legHard || !S.legFpRaw) return false;
+      S.pullHard = S.legHard;
+      if (!drvAheadClear(p, heading, me, 2, others)) return false;
+      S.pullOns++; S.pullOn = { x: p.x, z: p.z }; S.turning = false; S.rev = false; S.stuckFlips = 0; S.legHard = null;
+      drvNote('pull-on', { n: S.pullOns });
+      return true;
     }
 // The leading end (front, or back when reversing) within half a metre of leaving clear ground
 function drvLegBlocked(p, heading, me, rev, others) {

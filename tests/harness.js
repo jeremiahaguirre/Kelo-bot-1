@@ -358,6 +358,9 @@ function createGameContext(files = [], extraGlobals = {}) {
   sandbox.globalThis = sandbox;
 
   const ctx = vm.createContext(sandbox);
+  // A file loaded without js/floors.js and js/lamap.js: a plain stand-in for the floor's look (the real one replaces it when loaded)
+  vm.runInContext(`function floorMaterial(key, o = {}) { const m = new THREE.MeshStandardMaterial({ color: o.color === undefined ? 0xffffff : o.color, roughness: 0.8, ...o.extra }); m.userData = Object.assign(m.userData || {}, { floor: key, laTile: 3 }); return m; }
+    function laFloor(key, o) { return floorMaterial(key, o); }`, ctx);
 
   for (const rel of files) {
     loadScript(ctx, rel);

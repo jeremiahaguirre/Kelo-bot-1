@@ -246,7 +246,7 @@ function intWindow(g, M, side, S, along, y, w, h) {
 // in height by q (see interiorScale)
 function buildCafeInside(room, S, sh, q) {
       const M = interiorMaterials(), F = S.floor, g = new THREE.Group();
-      intRoomShell(sh, S, F, M.oak, M.cream, M.walnut);
+      intRoomShell(sh, S, F, floorMaterial('oakfloor'), M.cream, M.walnut);
       // wainscot round the room
       const iw = S.w - 0.24, id = S.d - 0.24;
       intBox(sh, iw, 0.85, 0.015, M.latte, 0, F + 0.43, -id / 2 + 0.01);
@@ -315,7 +315,7 @@ function buildCafeInside(room, S, sh, q) {
 
 function buildNetNodeInside(room, S, sh, q) {
       const M = interiorMaterials(), F = S.floor, g = new THREE.Group();
-      intRoomShell(sh, S, F, M.vinyl, M.slate, M.black);
+      intRoomShell(sh, S, F, floorMaterial('vinyl', { color: 0x5d6672 }), M.slate, M.black);
       intWindow(sh, M, 'left', S, 0, 1.45, 0.9, 0.45);
       intWindow(sh, M, 'right', S, 0.5, 1.45, 0.9, 0.45);
       intWindow(sh, M, 'back', S, -0.5, 1.45, 1.2, 0.45);
@@ -389,16 +389,7 @@ function buildNetNodeInside(room, S, sh, q) {
 
 function buildPostOfficeInside(room, S, sh, q) {
       const M = interiorMaterials(), F = S.floor, g = new THREE.Group();
-      // A checkerboard tile floor (one small canvas, repeated)
-      const c = document.createElement('canvas');
-      c.width = c.height = 64;
-      const cg = c.getContext('2d');
-      cg.fillStyle = '#e7e2d6'; cg.fillRect(0, 0, 64, 64);
-      cg.fillStyle = '#3f4a5a'; cg.fillRect(0, 0, 32, 32); cg.fillRect(32, 32, 32, 32);
-      const tex = new THREE.CanvasTexture(c);
-      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-      tex.repeat.set(5, 4);
-      const floorMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.45 });
+      const floorMat = floorMaterial('ceramic', { color: 0xe7e2d6, check: 0x3f4a5a });
       intRoomShell(sh, S, F, floorMat, M.sage, M.walnut);
       const iw = S.w - 0.24, id = S.d - 0.24;
       intBox(sh, iw, 0.8, 0.015, M.walnut, 0, F + 0.4, -id / 2 + 0.01);

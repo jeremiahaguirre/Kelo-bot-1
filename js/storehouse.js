@@ -282,7 +282,7 @@ function buildStorehouse3D() {
       const trim = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.3, metalness: 0.65 });
       const accentCyan = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, emissive: 0x0284c7, emissiveIntensity: 0.65, roughness: 0.25 });
       // a sealed concrete floor and steel pallet racking (blue uprights, orange beams, galvanised decks)
-      const woodFloor = new THREE.MeshStandardMaterial({ color: 0xa9a59c, roughness: 0.55 });
+      const woodFloor = floorMaterial('shopfloor', { fit: [w, d], at: [STOREHOUSE.x - w / 2, STOREHOUSE.z - d / 2] });
       const shelfWood = new THREE.MeshStandardMaterial({ color: 0xb9bec4, roughness: 0.45, metalness: 0.6 });
       const rackBlue = new THREE.MeshStandardMaterial({ color: 0x1f4e9c, roughness: 0.45, metalness: 0.35 });
       const rackOrange = new THREE.MeshStandardMaterial({ color: 0xe0631c, roughness: 0.45, metalness: 0.3 });
@@ -456,7 +456,7 @@ function buildStorehouse3D() {
       overflowGroup = new THREE.Group();
       storehouseGroup.add(shelfItemsGroup, overflowGroup);
       // Matte architectural steel cladding & sealed concrete floor (js/materials.js)
-      if (typeof dressBuilding === 'function') dressBuilding(storehouseGroup, [[barnRed, 'cladding', 2], [roofMat, 'metalroof', 2], [woodFloor, 'concretefloor', 2]]);
+      if (typeof dressBuilding === 'function') dressBuilding(storehouseGroup, [[barnRed, 'cladding', 2], [roofMat, 'metalroof', 2]]);
       scene.add(storehouseGroup);
       // The Blender model (tools/blender/buildings/storehouse.py) takes the walls' and roof's place once it
       // loads, in the Storehouse's own materials (the cutaway roof keeps working); the floor, racks, crane,

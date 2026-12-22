@@ -186,7 +186,7 @@
     if (!laRedCarpet && st2 && st2.g && typeof laShopToLocal === 'function') {
       // a 1.5 m x 4 m carpet from the stage door across the apron, with brass posts and velvet ropes
       laRedCarpet = new THREE.Group();
-      const carpet = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 6.4).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.85 }));
+      const carpet = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 6.4).rotateX(-Math.PI / 2), floorMaterial('carpet', { color: 0xa81c1c }));
       carpet.position.set(0, 0.02, 3.2);
       laRedCarpet.add(carpet);
       const brass = new THREE.MeshStandardMaterial({ color: 0xd4a537, metalness: 0.8, roughness: 0.3 });

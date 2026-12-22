@@ -59,5 +59,8 @@ describe('steady lamps while playing', () => {
     for (let i = 0; i < 500 && h.run('steadyLights.goal !== null'); i++) { h.timers.splice(0).forEach(f => f()); await new Promise(r => setImmediate(r)); }
     assert.ok(h.run('compiledFor.length === 40 && compiledFor.every(n => n === 4)'), h.run('compiledFor.length + ": " + compiledFor[0]'));
     assert.equal(h.run('steadyLightsFrame(camera, true), steadyLights.goal'), null, 'once');
+    const la = game(); // LA drawn for the first time in the tunnel's dark
+    la.run('lamp(1); steadyLightsFrame(camera); var laTrip = { building: false, warming: true }; var in_ = [lamp(1), lamp(1), lamp(1)]; steadyLightsFrame(camera, true);');
+    assert.deepEqual([la.run('steadyLights.want.point'), la.run('alight(in_)')], [5, 3]);
   });
 });

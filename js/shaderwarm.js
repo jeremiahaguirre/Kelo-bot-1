@@ -401,6 +401,9 @@ function steadyLightsFill(point, spot) {
       fill('point', point);
       fill('spot', spot);
     }
+// LA is built and drawn for the first time behind the black of the tunnel (js/latrip.js): there the count grows at once, so
+// that everything is drawn, and made, for the lamps it will be seen with
+function steadyLightsInTheDark() { return typeof laTrip !== 'undefined' && Boolean(laTrip.building || laTrip.warming); }
 function steadyLightsFrame(cam, inPlay = false) {
       const S = steadyLights;
       if (window.KELO_SHADER_WARM_OFF || !cam || !cam.layers) return;
@@ -411,7 +414,7 @@ function steadyLightsFrame(cam, inPlay = false) {
         scene.traverse(o => { if (o.isLight && !o.userData.keloStandIn) steadyLightsKnow(o); });
       }
       if (S.group.parent !== scene) scene.add(S.group);
-      const wait = inPlay && shaderWarmPlaying(), count = { point: 0, spot: 0 }, lit = { point: 0, spot: 0 };
+      const wait = inPlay && shaderWarmPlaying() && !steadyLightsInTheDark(), count = { point: 0, spot: 0 }, lit = { point: 0, spot: 0 };
       let sum = S.want.point * 31 + S.want.spot * 7;
       for (let i = 0; i < S.known.length; i++) {
         const l = S.known[i];

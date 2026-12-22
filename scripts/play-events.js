@@ -12,6 +12,8 @@
     e.to = Math.round(performance.now());
   };
   const free = async () => { for (let i = 0; i < 150 && !keloIsFree(); i++) await wait(200); };
+  // free at this very moment (something he had begun may still be going when a step starts)
+  const now = async () => { for (let i = 0; i < 1200 && !keloIsFree(); i++) await wait(50); return keloIsFree(); };
   const put = (x, z) => { if (state.riding) { state.riding = null; state.ridingSpeed = 1; state.ridingMode = null; } state.botPos = { x, z }; state.targetPos = { x, z }; keloGroup.position.x = x; keloGroup.position.z = z; };
   const hour = h => { const cal = ensureCalendar(), now = worldNow().hour; cal.epoch -= ((h - now + 24) % 24) / 24 * WORLD_DAY_MS; };
   const click = id => { const el = document.getElementById(id); if (!el) return 'no ' + id; el.click(); return 'clicked'; };
@@ -44,16 +46,16 @@
     },
     jobs: async () => {
       readyToOperate = () => true;
-      for (const key of (window.__playJobs || 'migtig').split(',')) { const no = known(key); await step('job ' + key, async () => { if (no) return no; workshopDoor(); return runMachineJob(key, {}); }, 75e3); await free(); }
+      for (const key of (window.__playJobs || 'migtig').split(',')) { const no = known(key); await step('job ' + key, async () => { if (no) return no; await now(); workshopDoor(); return runMachineJob(key, {}); }, 75e3); await free(); }
     },
     paint: async () => {
       paintReady = () => true;
-      await step('painting', async () => { const p = TOWN_LOCATIONS.bed; put(p.x, p.z); return paintPicture('watercolour', null, {}); }, 75e3);
+      await step('painting', async () => { const p = TOWN_LOCATIONS.bed; await now(); put(p.x, p.z); return paintPicture('watercolour', null, {}); }, 75e3);
     },
     print: async () => {
       readyToOperate = () => true;
       state.toolInventory.push('A 3D printer', 'A spool of PLA filament'); printerState().setUp = true;
-      await step('printing', async () => { put(PRINTER_STAND.x + 2, PRINTER_STAND.z + 2); return printSomething(); }, 75e3);
+      await step('printing', async () => { await now(); put(PRINTER_STAND.x + 2, PRINTER_STAND.z + 2); return printSomething(); }, 75e3);
     },
     ui: async () => {
       for (let i = 0; i < 2; i++) {
@@ -72,7 +74,7 @@
       state.belongings.push({ name: 'A pickup truck', category: 'vehicle' }); const v = registerVehicle('A pickup truck') || state.vehicles[0];
       readyToOperate = () => true; for (let i = 0; i < 50 && !vehicleMeshes[v.id]; i++) await wait(100);
       v.fuel = 100;
-      await step('trip starts', async () => { put(v.x + 4, v.z + 4); const r = await takeTrip(v); return r === true ? r : r + ', so a drive: ' + await driveVehicle(v, { x: v.x > 0 ? v.x - 60 : v.x + 60, z: v.z }, 'a drive'); }, 6e4);
+      await step('trip starts', async () => { await now(); put(v.x + 4, v.z + 4); const r = await takeTrip(v); return r === true ? r : r + ', so a drive: ' + await driveVehicle(v, { x: v.x > 0 ? v.x - 60 : v.x + 60, z: v.z }, 'a drive'); }, 9e4);
     }
   };
   (async () => { await free(); await wait(1000); await SETS[set](); B.push({ what: 'end', from: Math.round(performance.now()) }); window.__playDone = true; })();

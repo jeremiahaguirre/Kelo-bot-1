@@ -85,32 +85,31 @@ function findVehicle(kind) {
       return state.vehicles.find(v => v.kind === kind) || null;
     }
 
+// How much room each kind takes where it stands, as drawn (units: length, width, how far its middle is ahead of its point), for one
+// whose model is not in yet (measured in the game, 2026-12-22)
+const PARK_ROOM = { truck: [12.85, 5.05, 0.34], pickup: [7.75, 3.4, -0.2], excavator: [11.3, 4.4, 3.17], mixer: [15.3, 5.25, -1.9], dozer: [8.7, 5.3, 0.2], grader: [16.2, 5.55, -1], soilroller: [6.6, 3.7, -0.2], tandemroller: [4.05, 2.35, 0],
+  paver: [9.45, 5, -0.3], wrecker: [16.4, 5.15, 0], farmtractor: [7.9, 4.05, 0.25], farmbigtractor: [13.5, 7.15, 0.2], combine: [14.4, 6.5, -0.8], graintruck: [13, 5.1, 0], boat: [6, 2.6, 0], trailer: [7.1, 2.7, 0.65], snowmobile: [4.7, 2.35, 0],
+  bike: [3.75, 2.35, 0], scooter: [2, 1.1, 0], forklift: [6, 2.4, 0], kart: [3, 2.2, 0], lowloader: [25.8, 5.2, -6.25] };
+const PARK_GAP = 0.2;   // (what is kept between two of them: the yard's two pickup bays are 0.25 u apart)
+function parkRoomOf(kind, v) {
+      const m = v && typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[v.id] : null, E = m && typeof vsExtent === 'function' ? vsExtent(v.id, m) : null;
+      if (E) return [E.x1 - E.x0, E.half * 2, (E.x0 + E.x1) / 2];
+      return PARK_ROOM[kind] || [7.5, 3, 0];
+    }
+function parkRoomBox(room, x, z, rot) {
+      const c = Math.cos(rot || 0), s = Math.sin(rot || 0);
+      return { x: x + c * room[2], z: z - s * room[2], ux: c, uz: -s, hl: room[0] / 2, hw: room[1] / 2 };
+    }
+// Would a vehicle of this type stand in another one at (x, z, rotY)? By the room each really takes. (By distances between their
+// middles a snowmobile's place lay inside the pickup's bay, and the pickup could not get out, BUG-233)
 function parkingSlotOccupied(x, z, type, others, rotY) {
-      const heavyIn = typeof PARK_HEAVY !== 'undefined' && type && PARK_HEAVY.has(type.kind);
-      const minDist = type && type.mode === 'air' ? PAD_RADIUS : (heavyIn ? 3.5 : 2.2);
-      let inHalfLen = 0, inHalfWid = 2.0, inCx = 0;
-      if (heavyIn) {
-        const sample = typeof drvSize === 'function' ? (state.vehicles || []).find(v => v.kind === type.kind && vehicleMeshes[v.id]) : null;
-        if (sample) {
-          const d = drvSize(sample, vehicleMeshes[sample.id]);
-          inHalfLen = d.len / 2; inHalfWid = d.half; inCx = d.cx;
-        } else {
-          inHalfLen = (typeof PARK_KIND_LEN !== 'undefined' && PARK_KIND_LEN[type.kind] ? PARK_KIND_LEN[type.kind] : 9) / 2;
-        }
-      }
+      const minDist = type && type.mode === 'air' ? PAD_RADIUS : 1.2, kind = type && type.kind;
+      const same = (state.vehicles || []).find(v => v.kind === kind && typeof vehicleMeshes !== 'undefined' && vehicleMeshes[v.id]);
+      const mine = type ? parkRoomBox(parkRoomOf(kind, same), x, z, rotY) : null;
       return others.some(o => {
+        if (!o || !Number.isFinite(o.x)) return false;
         if (Math.hypot(o.x - x, o.z - z) < minDist) return true;
-        if (typeof parkCovers === 'function' && typeof PARK_HEAVY !== 'undefined' && PARK_HEAVY.has(o.kind) && parkCovers(o, x, z, 1.0)) return true;
-        if (heavyIn) {
-          if (rotY !== undefined && rotY !== null) {
-            const dx = o.x - x, dz = o.z - z;
-            const lx = dx * Math.cos(rotY) - dz * Math.sin(rotY), lz = dx * Math.sin(rotY) + dz * Math.cos(rotY);
-            if (Math.abs(lx - inCx) < inHalfLen + 1.0 && Math.abs(lz) < inHalfWid + 1.0) return true;
-          } else if (Math.hypot(o.x - x, o.z - z) < inHalfLen + 1.0) {
-            return true;
-          }
-        }
-        return false;
+        return Boolean(mine && typeof vsInto === 'function' && vsInto(mine, parkRoomBox(parkRoomOf(o.kind, o), o.x, o.z, o.rotY), PARK_GAP) > 0);
       });
     }
 
@@ -137,7 +136,7 @@ function overflowParkingSlot(slots, type, others) {
         }
       }
       const spacing = type && type.mode === 'air' ? PAD_RADIUS * 2.2 : (typeof PARK_HEAVY !== 'undefined' && type && PARK_HEAVY.has(type.kind) ? 6.4 : 3.6);
-      const land = type && type.mode === 'land' && !(typeof PARK_HEAVY !== 'undefined' && PARK_HEAVY.has(type.kind));
+      const land = type && (type.mode === 'land' || type.mode === 'snow') && !(typeof PARK_HEAVY !== 'undefined' && PARK_HEAVY.has(type.kind));
       for (let ring = 1; ring <= 12; ring++) {
         for (let dx = -ring; dx <= ring; dx++) {
           for (let dz = -ring; dz <= ring; dz++) {

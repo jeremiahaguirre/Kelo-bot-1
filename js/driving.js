@@ -54,7 +54,10 @@ function drvSize(v, m) {
         // (the body's own width: the bounding box also holds mirrors, a blade's ends and the like)
         const beam = v.kind === 'boat' && DRV_BOAT_BEAM_M.find(([re]) => re.test(v.name || ''));
         const real = beam ? beam[1] : DRV_WIDTH_M[v.kind];
-        const len = Math.max(1.2, Math.min(18, s.x || 3)), wid = real ? real * 1.6 : Math.max(1, Math.min(7, (s.z || 2) * 0.85));
+        // (as wide as it is drawn, its mirrors and its blade too: planned at the maker's body width the grader was 1.5 u too narrow,
+        // the mixer 1.2 u, and their sides went through what they passed, BUG-233)
+        const E = !beam && typeof vsExtent === 'function' ? vsExtent(v.id, m) : null;
+        const len = Math.max(1.2, Math.min(18, s.x || 3)), wid = E ? Math.min(7.4, E.half * 2) : real ? real * 1.6 : Math.max(1, Math.min(7, (s.z || 2) * 0.85));
         d = drvDims[v.id] = { v, kind: v.kind, len, wid, half: wid / 2, tracked: DRV_TRACKED.has(v.kind), turnR: Math.max(2.2, len * 0.62), cx: (box.min.x + box.max.x) / 2 - m.position.x };
         // An articulated rig (its vehicle type has `articulated`, e.g. the low-loader, js/lowloader.js): planned
         // at its whole length with its real turning circle and room for the trailer, and driven by drvArticStep
@@ -301,18 +304,24 @@ function drvTailMouths(me) {
       const at = z => Math.floor((z - PATH_MIN_Z) / PATH_CELL), col = x => Math.floor((x - PATH_MIN_X) / PATH_CELL);
       return DRV_TAIL_MOUTHS.map(m => ({ from: at(m.z), to: at(m.z) + m.dz, c0: col(m.x0), c1: col(m.x1) }));
     }
-// Other vehicles (parked ones and any not being driven) as oriented boxes
+// Everything else that has wheels, wings or a hull, as oriented boxes: the same list as the last check (js/vehiclesolid.js). Aircraft
+// on the ground and boats ashore too, and a vehicle that is not drawn at the moment, where it stands. Not what hangs together with it
+// (its trailer, its load, the one on its tow), and nothing up in the air.
+const DRV_BOWSER = { id: 'bowser', kind: 'bowser', name: 'the fuel trailer' };
 function drvOtherVehicles(me) {
-      const out = [];
+      const out = [], own = me && typeof vsTogether === 'function' ? new Set(vsTogether(me.v.id).map(q => q.id)) : null;
       (state.vehicles || []).forEach(v => {
-        if (me && v.id === me.v.id) return;
+        if (me && (v.id === me.v.id || (own && own.has(v.id)))) return;
         const type = vehicleTypeFor(v.name);
-        if (!type || type.mode === 'water' || type.mode === 'air') return;
-        const m = vehicleMeshes[v.id];
-        if (!m || !m.parent) return;
-        const d = drvSize(v, m), a = m.rotation.y;
-        out.push({ x: m.position.x + Math.cos(a) * d.cx, z: m.position.z - Math.sin(a) * d.cx, a, hl: d.len / 2, hw: d.half, v });
+        if (!type) return;
+        const m = vehicleMeshes[v.id], drawn = m && m.parent;
+        if (!drawn && !Number.isFinite(v.x)) return;
+        if (drawn && type.mode === 'air' && typeof getIslandGroundHeight === 'function' && m.position.y > getIslandGroundHeight(m.position.x, m.position.z) + 6.5) return;
+        const d = m ? drvSize(v, m) : { len: 7.5, half: 1.5, cx: 0 }, a = drawn ? m.rotation.y : v.rotY || 0, x = drawn ? m.position.x : v.x, z = drawn ? m.position.z : v.z;
+        out.push({ x: x + Math.cos(a) * d.cx, z: z - Math.sin(a) * d.cx, a, hl: d.len / 2, hw: d.half, v });
       });
+      // (the fuel trailer, js/fueldepot.js: no vehicle of its own)
+      if (typeof fuelDepotBowser !== 'undefined' && fuelDepotBowser && !(own && own.has('bowser'))) { const b = fuelDepotBowser; out.push({ x: b.position.x, z: b.position.z, a: b.rotation.y, hl: FUEL_BOWSER.lenM * 0.8, hw: FUEL_BOWSER.wM * 0.8, v: DRV_BOWSER }); }
       return out;
     }
 function drvInBox(b, x, z, pad) {

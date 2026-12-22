@@ -388,10 +388,12 @@ function forkliftChargeTick() {
 // --- Jobs -------------------------------------------------------------------------------------------
 let forkliftBusy = false;
 
-async function forkliftAnim(ms, fn) {
-      // (one slow frame moves it on by a tenth of a second at the most: js/scene.js keloClock)
-      const ran = keloClock();
+async function forkliftAnim(ms, fn, drive = null) {
+      // (one slow frame moves it on by a tenth of a second at the most: js/scene.js keloClock. A drive, { v, at(k) }, waits for
+      // what stands in its way, js/vehiclesolid.js; false when that does not go away)
+      const ran = drive && typeof vsClock === 'function' ? vsClock(drive.v, t => drive.at(ms > 0 ? Math.min(1, t / ms) : 1)) : keloClock();
       for (;;) {
+        if (ran.over && ran.over()) return false;
         const k = ms > 0 ? Math.min(1, ran() / ms) : 1;
         fn(k);
         if (k >= 1) return;
@@ -779,7 +781,13 @@ async function forkliftCreepTo(v, to, speed = 1.1) {
       for (let i = 1; i < poses.length; i++) cum.push(cum[i - 1] + Math.hypot(poses[i].x - poses[i - 1].x, poses[i].z - poses[i - 1].z));
       const len = cum[cum.length - 1], r0 = state.botRotY - Math.PI / 2;
       let i = 0;
-      await forkliftAnim(len / speed * 1500, k => {
+      const at = k => {
+        const s = len * k * k * (3 - 2 * k);
+        let j = 0; while (j < poses.length - 2 && cum[j + 1] < s) j++;
+        const a = poses[j], b = poses[j + 1], u = Math.max(0, Math.min(1, (s - cum[j]) / Math.max(1e-6, cum[j + 1] - cum[j])));
+        return { x: a.x + (b.x - a.x) * u, z: a.z + (b.z - a.z) * u, rotY: a.ry + (b.ry - a.ry) * u };
+      };
+      const went = await forkliftAnim(len / speed * 1500, k => {
         const s = len * k * k * (3 - 2 * k);   // (eased off the mark and to a stop)
         while (i < poses.length - 2 && cum[i + 1] < s) i++;
         const a = poses[i], b = poses[i + 1], u = Math.max(0, Math.min(1, (s - cum[i]) / Math.max(1e-6, cum[i + 1] - cum[i])));
@@ -788,9 +796,9 @@ async function forkliftCreepTo(v, to, speed = 1.1) {
         // (kept on the same turn of the circle as he had, so nothing eases round the long way)
         const ry = a.ry + (b.ry - a.ry) * u;
         state.botRotY = r0 + Math.atan2(Math.sin(ry - r0), Math.cos(ry - r0)) + Math.PI / 2;
-      });
+      }, { v, at });
       v.x = state.botPos.x; v.z = state.botPos.z; v.rotY = state.botRotY - Math.PI / 2;
-      return true;
+      return went !== false;
     }
 // From where it stands in the hangar, him in the seat, home to its charger by the indoor way (the road driver has no room to
 // turn by a pallet). He climbs out beside it there. False, and nothing has moved, when there is no clear way

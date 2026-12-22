@@ -1002,8 +1002,13 @@ async function tripExitVehicle(v) {
 async function tripReverse(v, to, speed = 1.3) {
       const rot = state.botRotY, from = { ...state.botPos };
       // Timed by the clock, not by steps, so a slow computer doesn't make it crawl
-      const len = Math.hypot(to.x - from.x, to.z - from.z), ms = Math.max(300, len / Math.abs(speed) * 1000), ran = keloClock();
+      const len = Math.hypot(to.x - from.x, to.z - from.z), ms = Math.max(300, len / Math.abs(speed) * 1000);
+      const at = t => { const p = Math.min(1, t / ms); return { x: from.x + (to.x - from.x) * p, z: from.z + (to.z - from.z) * p, rotY: rot - Math.PI / 2 }; };
+      // (it waits while something is in its way, js/vehiclesolid.js; false when that does not go away)
+      const ran = typeof vsClock === 'function' ? vsClock(v, at) : keloClock();
+      let ok = true;
       for (;;) {
+        if (ran.over && ran.over()) { ok = false; break; }
         const p = Math.min(1, ran() / ms);
         state.botPos = { x: from.x + (to.x - from.x) * p, z: from.z + (to.z - from.z) * p };
         state.targetPos = { ...state.botPos };
@@ -1012,14 +1017,17 @@ async function tripReverse(v, to, speed = 1.3) {
         await keloNextFrame();
       }
       v.x = state.botPos.x; v.z = state.botPos.z; v.rotY = rot - Math.PI / 2;
+      return ok;
     }
 
 // Turning the vehicle to face a heading, a little at a time
 async function tripTurnTo(b) {
       const want = b + Math.PI / 2;
       let d = ((want - state.botRotY) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI;
-      const start = state.botRotY, ms = Math.max(200, Math.abs(d) * 600), ran = keloClock();
+      const start = state.botRotY, ms = Math.max(200, Math.abs(d) * 600), v = (state.vehicles || []).find(q => q.id === state.riding);
+      const ran = v && typeof vsClock === 'function' ? vsClock(v, t => ({ x: state.botPos.x, z: state.botPos.z, rotY: start + d * Math.min(1, t / ms) - Math.PI / 2 })) : keloClock();
       for (;;) {
+        if (ran.over && ran.over()) return false;
         const p = Math.min(1, ran() / ms);
         state.botRotY = start + d * p;
         state.targetPos = { ...state.botPos };
@@ -1087,13 +1095,15 @@ async function tripLoad(cargo, trailer, label) {
         if (Math.hypot(cargo.x - foot.x, cargo.z - foot.z) > 1.5) await tripDrive(cargo, [foot], `Creeping the ${plain} over to the ramp`);
         else await tripBoard(cargo);
         if (state.riding !== cargo.id) return false;   // (he could not get to it: nothing goes up the ramp)
-        await tripTurnTo(b);
+        if ((await tripTurnTo(b)) === false) { await tripExitVehicle(cargo); return false; }
         state.moodTitle = label || `Riding the ${plain} up the ramp`;
         state.speechBubble = 'Slow and steady up the ramp...';
         renderAllUI();
         tripRig.ramp = { cargoId: cargo.id, from: foot, to: deck };
         tripSetRiding(cargo, 0.3);
-        await tripReverse(cargo, deck, 0.9); // at a crawl, in a straight line up the ramp
+        const up = await tripReverse(cargo, deck, 0.9); // at a crawl, in a straight line up the ramp
+        // (something stands in its way: back down to the foot, and nothing is loaded)
+        if (up === false) { await tripReverse(cargo, foot, 0.9); tripRig.ramp = null; await tripExitVehicle(cargo); return false; }
         tripRig.ramp = null;
         state.riding = null; state.ridingSpeed = 1; state.ridingMode = null;
       }
@@ -1136,7 +1146,8 @@ async function tripUnload(cargo, trailer, waterAt = null) {
       state.speechBubble = 'Easy... easy... and down.';
       renderAllUI();
       tripRig.ramp = { cargoId: cargo.id, from: foot, to: deck };
-      await tripReverse(cargo, foot, 0.9);
+      // (something stands at the foot of the ramp: up again, and it stays on the trailer)
+      if ((await tripReverse(cargo, foot, 0.9)) === false) { await tripReverse(cargo, deck, 0.9); tripRig.ramp = null; await tripExitVehicle(cargo); ts.loads[trailer.id] = cargo.id; return false; }
       tripRig.ramp = null;
       tripRampDown(trailer, false);
       Object.assign(cargo, { x: foot.x, z: foot.z, rotY: b });

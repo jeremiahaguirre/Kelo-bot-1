@@ -588,14 +588,27 @@ async function lowloaderMove(ll, cargo, pts, speed, rotY, winch) {
       llAnim[ll.id] = true;
       let total = 0;
       for (let i = 1; i < pts.length; i++) total += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
-      const ran = keloClock(), ms = total / HV_U / speed * 1000;
+      const ms = total / HV_U / speed * 1000;
+      // (where it is t ms on its way: what else stands there is looked at before each step, js/vehiclesolid.js. When nothing gives way
+      // it goes back the way it came, and false: not loaded, or still on the deck)
+      const on = t => {
+        const kk = Math.min(1, t / ms);
+        let s = kk * total, i = 1;
+        while (i < pts.length - 1 && s > Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z)) { s -= Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z); i++; }
+        const p = pts[i - 1], q = pts[i], f = Math.min(1, s / (Math.hypot(q.x - p.x, q.z - p.z) || 1));
+        return { x: p.x + (q.x - p.x) * f, z: p.z + (q.z - p.z) * f, rotY: rotY - dr * (1 - Math.min(1, kk * total / easeL)) };
+      };
+      const ran = typeof vsClock === 'function' ? vsClock(cargo, on) : keloClock();
+      let back = null, gone = 0;   // (back: the clock of its way back)
       // (from the way it stands to rotY over the first stretch of the path, never in one frame: a machine 0.15 rad off
       // the rig's line pivots onto it on its tracks as it sets off up the ramps)
       const r0 = cm.rotation.y, dr = Math.atan2(Math.sin(rotY - r0), Math.cos(rotY - r0));
       const easeL = Math.max(1, pts.length > 1 ? Math.hypot(pts[1].x - pts[0].x, pts[1].z - pts[0].z) : 1);
       try {
         for (;;) {
-          const kk = Math.min(1, ran() / ms);
+          if (!back && ran.over && ran.over()) back = keloClock();
+          if (!back) gone = Math.min(ms, ran());
+          const kk = back ? Math.max(0, gone - back()) / ms : gone / ms;
           let s = kk * total, i = 1;
           while (i < pts.length - 1 && s > Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z)) { s -= Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z); i++; }
           const p = pts[i - 1], q = pts[i], seg = Math.hypot(q.x - p.x, q.z - p.z) || 1, f = Math.min(1, s / seg);
@@ -621,7 +634,7 @@ async function lowloaderMove(ll, cargo, pts, speed, rotY, winch) {
             u.cable.scale.set(1, Math.max(0.01, L), 1);
             if (L > 1e-6) u.cable.quaternion.setFromUnitVectors(LL_UP, llW.multiplyScalar(1 / L));
           }
-          if (kk >= 1) break;
+          if (back ? kk <= 0 : kk >= 1) return !back;
           await (typeof keloNextFrame === 'function' ? keloNextFrame() : new Promise(r => setTimeout(r, 33)));
         }
       } finally {
@@ -865,6 +878,7 @@ async function llCarryRun(v, ll, K) {
         await lowloaderRampsTo(ll, 'down', 2600);
         // 3. up the ramps: under its own power with a booster pack on a flat battery, else on the winch
         Object.assign(R, { loadedBack: back });
+        let up = true;
         // (the operator stows the boom for the haul before it goes up, so its place on the deck is worked out for
         // the pose it rides in: no jump when it arrives; and the loading is marked in the save, so a reload part way
         // through puts it back where it stood, llResumeLoads)
@@ -882,7 +896,7 @@ async function llCarryRun(v, ll, K) {
           state.riding = v.id; state.ridingMode = 'land'; state.ridingSpeed = 0.3;
           state.botRotY = (v.rotY || 0) + Math.PI / 2;   // (it faces the way it stands while he climbs in)
           await vehClimbIn(v);   // (into its cab from beside it, along the climb)
-          try { await lowloaderMove(ll, v, path, LL_CRAWL_MS, rotY, false); } finally {
+          try { up = await lowloaderMove(ll, v, path, LL_CRAWL_MS, rotY, false); } finally {
             state.riding = null; state.ridingMode = null; state.ridingSpeed = 1;
             // (down beside the deck, clear of the rig: its door spot on the deck was 0.6 u inside the rig's own parked
             // footprint, and the next step pushed him out of it, 0.65-0.8 u in a frame, live runs 5, 6 and 8)
@@ -892,8 +906,10 @@ async function llCarryRun(v, ll, K) {
         } else {
           if (!(await llGo({ x: path[1].x + ffz * llSideOff(ll), z: path[1].z - ffx * llSideOff(ll) }))) return notThere('winch hook-up');
           state.speechBubble = `Winch cable out to the ${plain(v)}'s tow point, hooked on. Winching it up the ramps, slowly.`;
-          await lowloaderMove(ll, v, path, LL_WINCH_MS, rotY, true);
+          up = await lowloaderMove(ll, v, path, LL_WINCH_MS, rotY, true);
         }
+        // (something stood in its way and it is back where it was: nothing is loaded)
+        if (up === false) { delete R.loadingOnto; delete R.loadFrom; llLive.delete(v.id); maintNote('tow-failed', { id: v.id, tow: ll.id, step: 'up the ramps' }); return K.fail(); }
         ll.load = v.id;
         R.onLowloader = ll.id;
         delete R.loadingOnto; delete R.loadFrom;
@@ -970,10 +986,13 @@ async function llCarryRun(v, ll, K) {
         llAnim[ll.id] = () => { cm.position.set(px, py, pz); cm.rotation.set(rx, ry, rz); };
         await vehClimbIn(v);
       }
-      try { await lowloaderMove(ll, v, path, crawl && (rideDown || !K.ride) ? LL_CRAWL_MS : LL_WINCH_MS, rotY, !(crawl && (rideDown || !K.ride))); } finally {
+      let down = true;
+      try { down = await lowloaderMove(ll, v, path, crawl && (rideDown || !K.ride) ? LL_CRAWL_MS : LL_WINCH_MS, rotY, !(crawl && (rideDown || !K.ride))); } finally {
         llLive.delete(v.id);
         if (rideDown) { state.riding = null; state.ridingMode = null; state.ridingSpeed = 1; await vehClimbOut(v); state.targetPos = { ...state.botPos }; }
       }
+      // (something stands at the foot of the ramps and does not go away: it is back on the deck, and comes off another time)
+      if (down === false) { ll.load = v.id; R.onLowloader = ll.id; delete R.unloadTo; maintNote('tow-failed', { id: v.id, tow: ll.id, step: 'down the ramps' }); return K.fail(); }
       delete R.onLowloader; delete R.unloadTo;
       // (the ramps go up only once he is at the levers; if he can't get there they stay down until next time)
       if (await llGo(lever)) {

@@ -1469,8 +1469,7 @@ async function flyBuiltAirplane(originLabel = 'Flying His Own Airplane') {
         // then pushes it back in tail first
         await turnPlaneTo(v, site.rotY || 0, 'Turning his airplane around');
         if (site.inWorkshop) {
-          await pushPlane(v, start, 'Pushing his airplane back to the hangar door');
-          await pushPlane(v, { x: site.x, z: site.z }, 'Pushing his airplane back into the hangar');
+          if ((await pushPlane(v, start, 'Pushing his airplane back to the hangar door')) !== false) await pushPlane(v, { x: site.x, z: site.z }, 'Pushing his airplane back into the hangar');
         }
         if (typeof renderVehicles3D === 'function') renderVehicles3D();
         const first = !p.firstFlightAt;
@@ -1589,8 +1588,11 @@ async function pushPlane(v, to, label) {
       holdPlaneTail(v);
       const letGo = planeTakeHold(v);
       await sleepPace(450);   // (his hands onto it)
-      const dur = dist * 450, ran = keloClock();
+      const dur = dist * 450, at = t => { const k = Math.min(1, t / dur), e = k * k * (3 - 2 * k); return { x: from.x + (to.x - from.x) * e, z: from.z + (to.z - from.z) * e }; };
+      const ran = typeof vsClock === 'function' ? vsClock(v, at) : keloClock();
       for (;;) {
+        // (something stands in its way and stays there: he leaves it where it is)
+        if (ran.over && ran.over()) { letGo(); return false; }
         const k = Math.min(1, ran() / dur), e = k * k * (3 - 2 * k); // eased start and stop
         v.x = from.x + (to.x - from.x) * e;
         v.z = from.z + (to.z - from.z) * e;

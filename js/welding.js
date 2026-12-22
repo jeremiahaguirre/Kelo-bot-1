@@ -240,6 +240,8 @@ function weldPalletModel(at = WELD_PALLET) {
       out.scale.setScalar(typeof FORKLIFT_SCALE === 'number' ? FORKLIFT_SCALE : 1.5);
       out.name = 'weldPallet';
       out.userData.isPallet = true;
+      // (turned a quarter to the forks, its three rows run along them: they bear on the deck boards themselves, js/forklift.js)
+      if (typeof FL_PALLET !== 'undefined') out.userData.forkUnder = FL_PALLET_DECK - FL_PALLET.board;
       weldLocal(at.x, 0, at.z, out.position);
       return out;
     }

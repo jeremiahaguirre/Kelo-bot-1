@@ -1,0 +1,120 @@
+'use strict';
+// BUG-169: the forks went no lower than 33 cm and through the goods. BUG-170: moving a pallet added one while the racking's
+// stayed, always on one spot. BUG-171: a stall was caught up in one frame. Measured on the drawn truck and the real loads.
+const { describe, it } = require('node:test');
+const assert = require('node:assert/strict');
+const { loadReal } = require('./north-real');
+
+const SETUP = `setTimeout = (f, ms) => { if (!ms) Promise.resolve().then(f); return 0; }; renderAllUI = () => {}; savePersistentBrainState = () => {}; keloNextFrame = async () => {};
+  forkliftAnim = async (ms, fn) => { for (let i = 1; i <= 25; i++) { fn(i / 25); if (globalThis.__see) __see(); } };
+  state.workshop = state.workshop || {};
+  var U = 1.6, FM = forkliftModel(), FV = { id: 'fl', name: 'An electric forklift' }; FM.userData.mini.scale.setScalar(1); scene.add(FM);
+  vehicleMeshes.fl = FM; state.vehicles = [FV];
+  // every solid box of an object, those joined into one mesh each by itself (a box is 36 corners of triangles)
+  var boxesOf = (o, inv = null) => { const out = []; o.updateWorldMatrix(true, true); o.traverse(m => { if (!m.isMesh) return; const g = m.geometry, p = g.attributes.position, N = g.index ? g.index.count : p.count, n = N % 36 ? N : 36;
+    for (let i = 0; i < N; i += n) { const b = new THREE.Box3(), q = new THREE.Vector3(); for (let k = i; k < i + n; k++) b.expandByPoint(q.fromBufferAttribute(p, g.index ? g.index.getX(k) : k).applyMatrix4(m.matrixWorld).applyMatrix4(inv || ONE)); out.push(b); } }); return out; };
+  var ONE = new THREE.Matrix4(), tineBoxes = inv => FM.userData.carriage.userData.tines.flatMap(t => boxesOf(t, inv));
+  // how deep the forks are in it (cm), measured along the forks as they tilt: the least overlap of the deepest pair
+  var into = o => { let d = 0; FM.updateMatrixWorld(true); const inv = FM.userData.carriage.matrixWorld.clone().invert(), T = tineBoxes(inv); for (const b of boxesOf(o, inv)) for (const t of T) d = Math.max(d, Math.min(...['x', 'y', 'z'].map(a => Math.min(b.max[a], t.max[a]) - Math.max(b.min[a], t.min[a])))); return d / U * 100; };`;
+
+describe('The forklift, its forks and its loads (BUG-169 to 171)', () => {
+  const { run } = loadReal();
+  run(SETUP);
+  const J = c => JSON.parse(run(`JSON.stringify(${c})`));
+
+  it('the forks go down to 5 cm, are 4 cm thick and about 1.05 m long; the pallet is 1200 x 1000 x 143 mm', () => {
+    const r = J(`(() => { FM.position.set(0, 0, 0); FM.rotation.y = 0; forkliftMast(FV, 0, 0); FM.updateMatrixWorld(true); const b = new THREE.Box3(); FM.userData.carriage.userData.tines.forEach(t => b.union(boxesOf(t).sort((p, q) => p.min.y - q.min.y)[0]));
+      const p = palletModel('an empty pallet'); p.scale.setScalar(FORKLIFT_SCALE); const q = new THREE.Box3().setFromObject(p).getSize(new THREE.Vector3());
+      return { under: b.min.y / U, thick: (b.max.y - b.min.y) / U, len: (FL_SIZE.forkTip - FL_SIZE.bodyFront) / U, p: [q.x / U, q.z / U, q.y / U], kids: p.children.length }; })()`);
+    assert.ok(r.under > 0.03 && r.under < 0.06, `underside ${r.under} m`);
+    assert.ok(Math.abs(r.thick - 0.04) < 0.002, `thick ${r.thick}`);
+    assert.ok(Math.abs(r.len / 1.07 - 1) < 0.05, `long ${r.len}`);
+    [1.2, 1.0, 0.143].forEach((v, i) => assert.ok(Math.abs(r.p[i] / v - 1) < 0.01, `pallet ${r.p}`));
+    assert.equal(r.kids, 8, 'nothing on an empty one');
+  });
+
+  const loads = { 'glass batch': `palletModel('glass batch')`, lumber: `palletModel('maple lumber')`, engine: `palletModel('a truck engine')`, parts: `palletModel('machine parts')`,
+    'plywood sheet': `palletModel('plywood sheet stock', { sheet: {} })`, casting: `palletModel('big casting for the gantry mill')`, 'welding pallet': `weldPalletModel()`, crate: `poCrateModel()` };
+  for (const [name, make] of Object.entries(loads)) for (const [where, y] of [['the floor', 0], ['the racking', 2.52]]) {
+    if (where === 'the racking' && !/glass|lumber|parts|crate/.test(name)) continue;
+    it(`${name} off ${where}: in under it, lifted, carried and set down without a jump or a fork in it`, async () => {
+      const r = JSON.parse(await run(`(async () => { __see = null;
+        const o = ${make}; if (!o.userData.poCrate && !o.userData.forkUnder) o.scale.setScalar(FORKLIFT_SCALE);
+        const back = flUseLoad(${JSON.stringify(name)}), load = FL_SIZE.load; back();
+        FM.position.set(3, 0.17, 5); FM.rotation.order = 'YXZ'; FM.rotation.y = Math.PI / 2; FM.rotation.z = 0.01; forkliftMast(FV, 0, 0);
+        o.rotation.y = Math.PI / 2; o.position.set(3, 0.17 + ${y}, 5 - load); scene.add(o);
+        const h = flEntryH(FV, o); forkliftMast(FV, h, flLevelTilt(FV));
+        // (in from 2 units back at that height)
+        let entry = 0; for (let i = 0; i <= 20; i++) { FM.position.z = 5 + 2 * (1 - i / 20); FM.updateMatrixWorld(true); entry = Math.max(entry, into(o)); }
+        let step = 0, dig = 0, low = 9, last = null, was = o.parent;
+        __see = () => { FM.rotation.z *= 0.95; o.updateWorldMatrix(true, true); const p = o.getWorldPosition(new THREE.Vector3()); if (last) step = Math.max(step, p.distanceTo(last)); last = p; dig = Math.max(dig, into(o));
+          low = Math.min(low, new THREE.Box3().setFromObject(o).min.y - 0.17); };
+        await flTake(FV, o); const on = o.parent === FM.userData.load; FM.updateMatrixWorld(true);
+        const under = new THREE.Box3().setFromObject(o).min.y - 0.17, b = boxesOf(o), t = tineBoxes();
+        const at = await flSetDown(FV, o, 0.17 + ${y}); __see(); const foot = new THREE.Box3().setFromObject(o).min.y - 0.17 - ${y};
+        let out = 0; for (let i = 0; i <= 20; i++) { FM.position.z = 5 + 2 * i / 20; FM.updateMatrixWorld(true); out = Math.max(out, into(o)); }
+        __see = null; scene.remove(o);
+        return JSON.stringify({ h, entry, on, under: under / U * 100, dig, step: step / U * 100, low: low / U * 100, foot: foot / U * 100, out, moved: Math.hypot(at.x - 3, at.z - (5 - load)) / U * 100, tilt: Math.abs(o.rotation.x) + Math.abs(o.rotation.z) }); })()`));
+      assert.ok(r.on, 'on the forks');
+      assert.ok(r.entry < 0.15 && r.out < 0.15, `forks into it going in ${r.entry} cm, coming out ${r.out} cm`);
+      assert.ok(r.dig < 0.3, `forks ${r.dig} cm into it as they bear it`);
+      assert.ok(r.under > 5, `carried ${r.under} cm up`);
+      assert.ok(r.step < 8, `moved ${r.step} cm in one step`);
+      assert.ok(r.low > -0.2 && Math.abs(r.foot) < 0.1 && r.tilt < 1e-9, `stands on it, level: ${JSON.stringify(r)}`);
+      assert.ok(r.moved < 4, `set down ${r.moved} cm from where it was`);
+    });
+  }
+
+  it('one pallet is one thing: off the racking, into the free place in the hangar, back, and never two on one spot', async () => {
+    const r = JSON.parse(await run(`(async () => {
+      state.workshop.pallets = []; delete state.workshop.rack; flRackPallets.fill(null); forkliftPlacedPallets.length = 0; flRackDraw(); flRackDraw();
+      const all = () => scene.children.filter(o => o.userData && o.userData.isPallet && o.name !== 'weldPallet' && !o.userData.skid).length, out = { n0: all(), rack0: state.workshop.rack.map(q => q && q.what), log: [] };
+      const site = workshopSite(), C = FORKLIFT_CHARGER.park, S = WORKSHOP_SITE;
+      readyToOperate = () => true; FV.charge = 90; state.isBusy = state.isBuilding = state.isPracticing = state.isSleeping = false;
+      goIntoWorkshop = async o => { for (const s of o.stops) await s.act({ site, say: () => {} }); return [true]; };
+      forkliftDrivePoses = async (v, poses) => { const e = poses[poses.length - 1]; FM.position.x = S.x + e.x; FM.position.z = S.z + e.z; FM.rotation.y = e.ry; FM.rotation.z = 0; FM.updateMatrixWorld(true); };
+      const fails = []; const plan0 = flStorePlan; flStorePlan = async (...a) => { const p = await plan0(...a); if (p.fail) fails.push(p.fail); return p; };
+      for (let i = 0; i < 4; i++) {
+        FM.position.set(C.x, wsGroup.position.y + WS_F1, C.z); FM.rotation.set(0, C.rotY, 0); forkliftMast(FV, 0, 0);
+        const ok = await forkliftMovePallet(), h = forkliftPlacedPallets[0];
+        out.log.push({ ok, n: all(), rack: state.workshop.rack.map(q => q && q.what), floor: state.workshop.pallets.map(q => q.what), forks: FM.userData.load.children.length, y: h ? h.position.y - wsGroup.position.y - WS_F1 : null, ry: h ? h.rotation.y : null });
+      }
+      out.fails = fails; return JSON.stringify(out); })()`));
+    assert.deepEqual(r.fails, []);
+    assert.deepEqual(r.rack0, ['glass batch', 'maple lumber']);
+    assert.equal(r.n0, 2, 'drawn once');
+    r.log.forEach((l, i) => {
+      assert.equal(l.ok, true, JSON.stringify(l)); assert.equal(l.n, 2, 'never a third'); assert.equal(l.forks, 0);
+      assert.equal(l.rack.filter(Boolean).length + l.floor.length, 2, JSON.stringify(l));
+      assert.equal(l.floor.length, i % 2 ? 0 : 1);
+      if (l.floor.length) assert.ok(Math.abs(l.y) < 1e-6, `on the floor: ${l.y}`);
+    });
+  });
+
+  it('an old save: pallets piled on one spot each get a place of their own, none lost, once', () => {
+    const r = J(`(() => { const P = workshopHangarBays('parking')[0]; forkliftPlacedPallets.length = 0;
+      state.workshop.pallets = ['glass batch', 'machine parts', 'maple lumber', 'a truck engine', 'glass batch', 'machine parts'].map((what, i) => ({ what, x: P.x + i * 0.02, z: P.z, at: 100 - i }));
+      const n = liftPalletsRestore(), again = liftPalletsRestore(), at = state.workshop.pallets.map(q => [q.x, q.z]);
+      let near = 9; at.forEach((a, i) => at.forEach((b, j) => { if (i < j) near = Math.min(near, Math.hypot(a[0] - b[0], a[1] - b[1])); }));
+      return { n, again, len: state.workshop.pallets.length, near, park: Math.min(...at.map(a => Math.hypot(a[0] - P.x, a[1] - P.z))), first: Math.hypot(at[0][0] - WORKSHOP_SITE.x - flHangarPlace().x, at[0][1] - WORKSHOP_SITE.z - flHangarPlace().z), drawn: forkliftPlacedPallets.length,
+        north: at.slice(1).every(a => Math.abs(a[0] - NORTH_HANGAR.x) < NORTH_HANGAR.w / 2 - 1 && Math.abs(a[1] - NORTH_HANGAR.z) < NORTH_HANGAR.d / 2 - 1) }; })()`);
+    assert.deepEqual([r.n, r.again, r.len, r.drawn], [6, 0, 6, 6]);
+    assert.ok(r.near > 1.9, `apart ${r.near}`); assert.ok(r.park > 2.5, 'off the parts\' place'); assert.ok(r.first < 1e-6, 'the newest in the hangar'); assert.ok(r.north);
+  });
+
+  it('a second\'s stall moves a leg on by a tenth of a second at most', () => {
+    const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../js/workshopbuilding.js'), 'utf8');
+    const fn = n => src.slice(src.indexOf('function ' + n + '('), src.indexOf('\n    }\n', src.indexOf('function ' + n + '(')) + 7);
+    const sc = require('node:fs').readFileSync(require('node:path').join(__dirname, '../js/scene.js'), 'utf8'), clock = sc.slice(sc.indexOf('const KELO_CLOCK_MAX'), sc.indexOf('\n    }\n', sc.indexOf('function keloClock()')) + 7);
+    let now = 0, raf = null;
+    const make = new Function('performance', 'document', 'requestAnimationFrame', 'workshopTrip', 'wsOtherBuildingTrip', clock + fn('wsAnimate') + fn('wsDoorGatedAnimate') + 'return { wsAnimate, wsDoorGatedAnimate };');
+    const { wsAnimate } = make({ now: () => now }, { hidden: false }, f => { raf = f; }, { active: true }, () => false);
+    for (const gate of [null, { before() {}, blocked: () => false }]) {
+      const ks = []; now = 0; wsAnimate(10000, k => ks.push(k), gate);
+      for (const dt of [16, 16, 5000, 16]) { now += dt; raf(); }
+      const jump = Math.max(...ks.map((k, i) => (i ? k - ks[i - 1] : 0)));
+      assert.ok(jump <= 0.0101, `gate ${Boolean(gate)}: ${jump} of the leg in one step`);
+      assert.ok(ks[ks.length - 1] < 0.02, `${ks[ks.length - 1]}`);
+    }
+  });
+});

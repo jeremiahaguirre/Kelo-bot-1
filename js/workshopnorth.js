@@ -2815,8 +2815,8 @@ async function wsSkidPlan(site, v, rec, from, dest, what, label, toLabel, to) {
       const take = flPoseForLoad({ x: from.x - S.x, z: from.z - S.z }, from.ry), stage = flLoadAt(take);
       // (the skid drawn there is the one the forks go under: flStagePallet takes it)
       const drawn = wsSkidDrawn.get(rec);
-      if (drawn) { drawn.position.set(S.x + stage.x, drawn.position.y, S.z + stage.z); drawn.userData.waitingAt = { x: stage.x, z: stage.z }; forkliftPartsPallet = drawn; }
-      const toPick = await forkliftLeg(site, start, take, [], false, flSiteHit(base, world, false));
+      if (drawn) { drawn.userData.waitingAt = { x: stage.x, z: stage.z }; forkliftPartsPallet = drawn; }
+      const toPick = await flLegIn(site, start, take, [], flSiteHit(base, world, false));
       if (toPick.fail) return { fail: `to the skid at ${label}: ${toPick.fail}` };
       const out1 = forkliftBackOut(take, 2.0 + FL_MARGIN + 0.25, [], true, flSiteHit(base, world, true));
       if (out1.fail) return { fail: `backing off ${label} with the skid: ${out1.fail}` };

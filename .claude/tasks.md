@@ -245,7 +245,12 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-181 [live, Gloves #5; the same on d73e178f] At the welding table his hands jump 30 to 60 cm in one frame between steps. Owner: Gloves #6, fix/gloves4.
 - [ ] BUG-182 [Gloves #5] Glazing the greenhouse and the dome is still done bare-handed; sheet-metal gloves only where he fetches the metal from the Storehouse. Owner: Gloves #6.
 
-- [ ] BUG-183 [live and probe, Driving #25; the same without its work] The mixer facing away from the plant at (118, -16) wanders to (77, -107) and back to turn round (200 s). Owner: Driving #25, fix/driving-hands2.
+- [ ] BUG-183 [live and probe, Driving #25; the same without its work] The mixer facing away from the plant at (118, -16) wanders to (77, -107) and back to turn round (200 s). Owner: Driving #26, fix/driving-hands2 (fixed there, 19 of 20 in the fast probe, live pours running).
+
+- [ ] BUG-184 [live, Workshop #18] Climbing down from the bulldozer after backing out he moves up to 0.29 u a frame at 30 fps (about 9 u/s) for some frames (vehClimbOut, js/vehicles.js). Owner: Driving #26, fix/driving-hands2.
+- [ ] BUG-185 [live, Workshop #18, only on fix/workshop-oil] At the drill press a hand is 20.8 cm off in one frame of about 1,700, as he lifts the piece away. Owner: Workshop #19, fix/workshop-next.
+- [ ] BUG-186 [read, Workshop #18] Tires and hydraulics of tracked machines still go on the column lifts. Owner: Workshop #19, fix/workshop-next.
+- [ ] BUG-187 [reported, cause unknown, not measured since BUG-97] Kelo sinks into the floor indoors in winter; and he stood "Stuck in deep snow!" in the Workshop's yard as a bench job began (live check, Workshop #18). Owner: Winter #1, fix/winter.
 
 **On branches, not on main (fix before their merge)**
 - [x] BUG-107 (on main 2026-12-22) [live, fix/garage-yard] The engine job refuses at once, "couldn't get into the Workshop just now" (last 2 of 2 runs, cause not found). Owner: Workshop #14. The live check's own fault, engine job runs to the end; fix/garage-yard bdb0ba4b.

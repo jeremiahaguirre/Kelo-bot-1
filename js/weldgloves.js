@@ -338,14 +338,15 @@ function weldGloveNormals(part) {
 // How thick his forearm is where the cuff goes over it, measured on what is drawn (every skin has its own)
 const weldGloveForeOf = new Map();   // (for each kind of glove, each hand)
 function weldGloveFore(hand, W = WELD_GLOVE) {
-      let memo = weldGloveForeOf.get(W); if (!memo) weldGloveForeOf.set(W, memo = new WeakMap()); let r = memo.get(hand); if (r !== undefined) return r;
-      r = 0; const elbow = hand.parent, v = new THREE.Vector3(), M = new THREE.Matrix4(), K = W.size; elbow.updateWorldMatrix(true, true); const inv = elbow.matrixWorld.clone().invert();
+      let memo = weldGloveForeOf.get(W); if (!memo) weldGloveForeOf.set(W, memo = new WeakMap()); const on = typeof laDressed !== 'undefined' && laDressed.sig || '', was = memo.get(hand); if (was && was.on === on) return was.r;   // (again when he puts a jacket on)
+      let r = 0; const elbow = hand.parent, v = new THREE.Vector3(), M = new THREE.Matrix4(), K = W.size; elbow.updateWorldMatrix(true, true); const inv = elbow.matrixWorld.clone().invert();
       const scan = o => {
-        if (o === hand || !o.visible) return; const P = o.isMesh && o.geometry && o.geometry.attributes.position;
+        if (o === hand || !o.visible || /^cuff/.test(o.userData.moving || '')) return;   // (what stands out on his sleeve is not drawn under gloves: js/skins.js skinGloves)
+        const P = o.isMesh && o.geometry && o.geometry.attributes.position;
         if (P) { M.multiplyMatrices(inv, o.matrixWorld); for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(M); const y = v.y - hand.position.y; if (y > -0.01 && y < W.mouth * K) r = Math.max(r, Math.hypot(v.x, v.z)); } }
         o.children.forEach(scan);
       };
-      scan(elbow); r = Math.min(0.13, r || 0.064) / K; memo.set(hand, r); return r;
+      scan(elbow); r = Math.min(0.13, r || 0.064) / K; memo.set(hand, { on, r }); return r;
     }
 
 // The pair in his hands, fetched from the shelf or on its way to the welder (BUG-98): these same two gloves, both cuffs
@@ -381,7 +382,7 @@ function wgBentLike(hand, out) {
     }
 function wgRides(g, hand) {
       if (g.at !== 'on' || g.by || !g.group.parent) { g.rides = null; return false; }
-      const R = g.rides; if (!R) return false;
+      const R = g.rides; if (!R || R.fore !== weldGloveFore(hand, g.W)) return false;   // (another sleeve under it: bent again)
       const n = wgBentLike(hand, _wgrNow);
       // (a hair's turn, under 2 degrees, waits for the sixth frame, the two gloves not in the same one)
       let off = 0; for (let i = 0; i < n; i++) off = Math.max(off, Math.abs(_wgrNow[i] - R.like[i]));
@@ -394,7 +395,7 @@ function wgRides(g, hand) {
 // (just bent: how it lies on his hand, for the frames after)
 function wgBent(g, hand) {
       if (g.at !== 'on' || g.by || !g.group.parent) { g.rides = null; return; }
-      const R = g.rides || (g.rides = { like: new Float32Array(37), rel: new THREE.Matrix4() });
+      const R = g.rides || (g.rides = { like: new Float32Array(37), rel: new THREE.Matrix4() }); R.fore = weldGloveFore(hand, g.W);
       R.n = 0; wgBentLike(hand, R.like); g.group.updateWorldMatrix(true, false);
       R.rel.copy(_wgrI.copy(hand.matrixWorld).invert()).multiply(g.group.matrixWorld);
     }

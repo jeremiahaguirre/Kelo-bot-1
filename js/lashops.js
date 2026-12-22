@@ -974,20 +974,20 @@ function laTopMeshes(w) {
       const arms = [[typeof keloLeftArm !== 'undefined' ? keloLeftArm : null, typeof keloLeftElbow !== 'undefined' ? keloLeftElbow : null],
         [typeof keloRightArm !== 'undefined' ? keloRightArm : null, typeof keloRightElbow !== 'undefined' ? keloRightElbow : null]];
       const up = A.upper || [0.07, 0.058], fore = A.fore || [0.064, 0.05], most = jacket ? 0.105 : 0.15, thin = r => Math.min(r, most);
-      const ball = Math.max(thin(A.shoulder || 0.088), thin(up[0])) + off, bend = thin(Math.max(up[1], fore[0], A.elbow || 0.056)) + off, wrist = thin(Math.max(fore[1], 0.045)) + off;
+      const ball = Math.max(thin(A.shoulder || 0.088), thin(up[0])) + off, bend = Math.min(jacket ? 0.09 : most, Math.max(up[1], fore[0], A.elbow || 0.056)) + off, wrist = Math.min(0.074, Math.max(fore[1], 0.045)) + off;   // (slim enough at the wrist for a welding glove over it)
       body.userData.sleeves = jacket ? 'long' : 'short';
       const turned = (P, seg = 20) => new THREE.LatheGeometry(P.map(q => new THREE.Vector2(Math.max(0, q[0]), q[1])), seg);
       const round = (r, to, n = 7) => Array.from({ length: n + 1 }, (_, i) => { const t = to + (Math.PI / 2 - to) * i / n; return [r * Math.cos(t), r * Math.sin(t)]; });   // from angle `to` up over the top
       arms.forEach(([sh, el]) => {
         if (!sh) return;
-        const s = Math.sign(sh.position.x) || 1, X = Math.abs(sh.position.x), Y = sh.position.y, d = 0.045, a = new THREE.Vector3(s * 0.13, Y - 0.05, 0), c = new THREE.Vector3(s * (X - d), Y, 0);
-        const r1 = Math.sqrt(ball * ball - d * d) * 0.985, r0 = Math.max(r1, thin(A.shoulder || 0.088) + 0.012 + off), L = a.distanceTo(c), yoke = new THREE.Mesh(turned([[0, 0], [r0, 0], [r0 * 0.6 + r1 * 0.4, L * 0.5], [r1, L], [0, L]]), cloth);
+        const s = Math.sign(sh.position.x) || 1, X = Math.abs(sh.position.x), Y = sh.position.y, d = 0.045, a = new THREE.Vector3(s * 0.13, Y - 0.042, 0), c = new THREE.Vector3(s * (X - d), Y, 0);
+        const r1 = Math.sqrt(ball * ball - d * d) + 0.004, r0 = Math.max(r1, thin(A.shoulder || 0.088) + 0.012 + off), L = a.distanceTo(c), yoke = new THREE.Mesh(turned([[0, 0], [r0, 0], [r0 * 0.6 + r1 * 0.4, L * 0.5], [r1, L], [0, L]]), cloth);
         yoke.name = 'la-yoke'; yoke.position.copy(a); yoke.rotation.z = Math.atan2(a.x - c.x, c.y - a.y); body.add(yoke);
         const end = jacket ? -KELO_UPPER_ARM + 0.01 : -0.14, rEnd = jacket ? bend * 0.97 : Math.max(thin(up[0]) + off, ball * 0.97);
         const sl = new THREE.Mesh(turned([...(jacket ? [[0, end]] : [[rEnd - 0.012, end + 0.02], [rEnd - 0.01, end]]), [rEnd, end], [(ball + rEnd) / 2 + 0.002, end * 0.5], ...round(ball, -0.15)]), cloth); sl.name = 'la-sleeve';
         out.push([sh, sl]);
         if (jacket && el) {
-          const low = -KELO_FOREARM + 0.018, fs = new THREE.Mesh(turned([[0, low + 0.004], [wrist - 0.004, low], [wrist, low + 0.01], [(bend + wrist) / 2 + 0.004, low * 0.5], ...round(bend, -0.15)]), cloth);
+          const low = -KELO_FOREARM + 0.018, fs = new THREE.Mesh(turned([[0, low + 0.004], [wrist - 0.004, low], [wrist, low + 0.01], [wrist + (bend - wrist) * 0.3, low * 0.5], [wrist + (bend - wrist) * 0.55, low * 0.25], ...round(bend, -0.15)]), cloth);
           fs.name = 'la-sleeve'; out.push([el, fs]);
           const cuff = new THREE.Mesh(new THREE.TorusGeometry(wrist, 0.01, 6, 20).rotateX(Math.PI / 2), rib); cuff.position.y = low + 0.012; cuff.userData.cuff = true; out.push([el, cuff]);
         }

@@ -252,6 +252,11 @@ function skinUnder(skin, R, worn) {
       if (long) for (const k of ['lArm', 'rArm', 'lElbow', 'rElbow']) R[k].children.forEach(o => { if (o.visible && !/^la-/.test(o.name) && !o.userData.cuff && (o.isMesh || o.userData.moving || o.userData.keloSkin)) { o.visible = false; R.sleeved.push(o); } });
       if (skin.under) skin.under.forEach(n => { if (R.parts && R.parts[n]) R.parts[n].visible = !top; else R.body.children.forEach(c => { if (c.isMesh && c.material.userData.slot === n) c.visible = !top; }); });
     }
+// Welding gloves are pulled over his sleeves: what stands out there (parts `cuffL` and `cuffR`: a wide sleeve's end, ice, contacts) is not drawn under them
+function skinGloves(R) {
+      const P = R.parts; if (!P || !P.cuffL || typeof weldGloves === 'undefined') return;
+      for (const [k, g] of [['cuffL', weldGloves.left], ['cuffR', weldGloves.right]]) P[k].visible = !(g && g.at === 'on') && !(R.sleeved || []).includes(P[k]);
+    }
 function skinHeadwear(skin, R) {
       const hood = typeof weldRig !== 'undefined' && weldRig.hood; if (hood && R.hoodFor !== hood) { R.hoodFor = hood; hood.scale.set(...(skin.hood || [1, 1, 1])); }
       const worn = typeof laDressed !== 'undefined' && laDressed.group; if (worn !== R.hatFor) { R.hatFor = worn; R.hatOn = Boolean(worn) && skinHatFit(R, worn); skinUnder(skin, R, worn); }
@@ -261,7 +266,7 @@ function skinHeadwear(skin, R) {
 function skinFrame(skin, R, dt = 1 / 60) {
       const live = R.group === keloGroup, near = (k, to) => { R[k] = R[k] === undefined ? to : R[k] + (to - R[k]) * (1 - Math.exp(-dt * 6)); };
       if (R.lLeg) { // (held for a moment after, so that they do not go open and shut as he shifts)
-        let seat = skinSeated(R); const now = performance.now(); if (seat > 0.6) R.satAt = now; else if (live && now - R.satAt < 1500) seat = 1; near('seat', seat); near('tight', live && (skinIndoors() || skinBeside()) ? 1 : seat); } near('hat', live ? skinHeadwear(skin, R) : 0);
+        let seat = skinSeated(R); const now = performance.now(); if (seat > 0.6) R.satAt = now; else if (live && now - R.satAt < 1500) seat = 1; near('seat', seat); near('tight', live && (skinIndoors() || skinBeside()) ? 1 : seat); } near('hat', live ? skinHeadwear(skin, R) : 0); if (live) skinGloves(R);
       if (R.leans) for (const [g, arm, k] of R.leans) { g.quaternion.copy(R[arm].quaternion).invert(); if (k < 1) { const q = g.quaternion; q.set(q.x * k, q.y * k, q.z * k, q.w * k + (1 - k) * (q.w < 0 ? -1 : 1)).normalize(); } }
       if (R.cloths) for (const m of R.cloths) skinClothFrame(R, m, dt);
       if (skin.update) skin.update(R, dt);
@@ -545,10 +550,11 @@ const KELO_SKINS = [
     model: true, wide: true, hood: [1.36, 1.36, 1.5], under: ['core'], effects: ['arc0', 'arc1', 'arc2'],
     stuff: () => ({ blue: skinGlow(0x5cc8ff, 1), bolt: skinGlow(0xdff4ff, 1), pink: skinGlow(0xff7fae, 1), copper: new THREE.MeshStandardMaterial({ color: 0xc8703a, metalness: 0.95, roughness: 0.28 }), volt: new THREE.MeshPhysicalMaterial({ color: 0xffcf14, metalness: 0.1, roughness: 0.25, clearcoat: 1, emissive: 0xff9a00, emissiveIntensity: 0.35 }) }),
     // lightning jumps between the two coils, never the same twice; the reactor beats, the battery fills up and empties, the bolts on his back fold where there is little room
-    update(R) {
+    update(R, dt = 1 / 60) {
       const t = skinNow(), P = R.parts; if (!P) return;
+      const cab = state.riding && R.seat > 0.3 ? 1 : 0, low = R.roof = R.roof === undefined ? cab : R.roof + (cab - R.roof) * Math.min(1, dt * 6); P.sign.scale.y = 1 - 0.92 * low;   // (under the roof of a cab the coils go right in and the sign lies flat)
       const n = Math.floor(t * 14), pick = Math.abs(Math.floor(Math.sin(n * 127.1) * 43758.5)) % 4, lit = R.hat < 0.5 && R.tight < 0.4;   // (one time in four it rests)
-      for (const [k, s] of [['L', -1], ['R', 1]]) { const e = P['ear' + k], c = P['coil' + k], h = 0.22 * R.tight; e.position.x = e.userData.home.x - s * 0.065 * R.tight; c.position.set(c.userData.home.x - s * 0.295 * h, c.userData.home.y - 0.955 * h, c.userData.home.z); }   // (the ear discs sink in, the coils slide down their posts)
+      for (const [k, s] of [['L', -1], ['R', 1]]) { const e = P['ear' + k], c = P['coil' + k], h = 0.22 * R.tight + 0.17 * low; e.position.x = e.userData.home.x - s * 0.065 * R.tight; c.position.set(c.userData.home.x - s * 0.295 * h, c.userData.home.y - 0.955 * h, c.userData.home.z); }   // (the ear discs sink in, the coils slide down their posts)
       for (const [k, s] of [['L', -1], ['R', 1]]) P['fin' + k].rotation.set(0, s * (0.3 + 0.06 * Math.sin(t * 1.8) + skinStride(R) * 0.25) * (1 - R.tight), -s * 1.35 * R.tight);
       for (let i = 0; i < 3; i++) { const a = P['arc' + i]; a.visible = lit && pick === i; a.scale.z = n & 1 ? -1 : 1; }
       P.core.scale.setScalar(1 + 0.05 * Math.sin(t * 5)); P.charge.scale.y = Math.max(0.05, t * 0.35 % 1);

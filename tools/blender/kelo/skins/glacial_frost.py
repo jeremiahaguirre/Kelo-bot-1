@@ -41,8 +41,8 @@ node('crown', 'head', (0, 0.27, 0)); put('crown', 'crystal', [crystal(0.036 if i
 # --- arms: rough upper arms, fists like clubs, frost round the wrists
 both('Arm', 'shell', [facet(ball(0.128, 11, 8), 0.004, 2), facet(capsule(0.092, 0.08, UPPER - 0.01, -0.01, 0.008, 10), 0.006, 5)]); both('Elbow', 'joint', [ball(0.076, 16, 10)] + ribs(0.072, (0.028, 0, -0.028)))
 both('Elbow', 'shell', facet(lathe([(0, -0.292), (0.09, -0.29), (0.128, -0.255), (0.132, -0.2), (0.116, -0.11), (0.1, -0.05), (0.06, -0.02), (0, -0.015)], 11, sub=1), 0.007, 7))
-both('Elbow', 'crystal', [crystal(r, h, T(x, y, z) @ RZ(-t) @ RX(l)) for r, h, x, y, z, t, l in ((0.036, 0.2, 0.09, -0.2, 0, 0.4, 0), (0.03, 0.15, 0.1, -0.13, 0.04, 0.55, 0.3), (0.03, 0.16, 0.085, -0.15, -0.05, 0.4, -0.35), (0.026, 0.12, 0.03, -0.16, 0.1, 0.1, 0.45))])
-both('Elbow', 'snow', noisy(torus(0.112, 0.026, 18, 6, M=T(0, -0.262, 0)), 0.008, 2)); both('Hand', 'joint', [ball(0.036, 14, 9), cyl(0.036, 0.03, 0.07, 14, M=T(0, 0.02, 0))])
+W_ = pair('cuff', 'Elbow', (0, 0, 0)); put(W_, 'crystal', [crystal(r, h, T(x, y, z) @ RZ(-t) @ RX(l)) for r, h, x, y, z, t, l in ((0.036, 0.2, 0.09, -0.2, 0, 0.4, 0), (0.03, 0.15, 0.1, -0.13, 0.04, 0.55, 0.3), (0.03, 0.16, 0.085, -0.15, -0.05, 0.4, -0.35), (0.026, 0.12, 0.03, -0.16, 0.1, 0.1, 0.45))])
+put(W_, 'snow', noisy(torus(0.112, 0.026, 18, 6, M=T(0, -0.262, 0)), 0.008, 2)); both('Hand', 'joint', [ball(0.036, 14, 9), cyl(0.036, 0.03, 0.07, 14, M=T(0, 0.02, 0))])
 # --- legs: pillars of ice, snow over the boots
 both('Leg', 'joint', ball(0.098, 18, 11)); both('Leg', 'shell', facet(capsule(0.104, 0.094, THIGH - 0.01, -0.01, 0.01, 10), 0.007, 8)); both('Knee', 'joint', [ball(0.09, 18, 11)])
 both('Knee', 'shell', facet(lathe([(0, -0.42), (0.1, -0.415), (0.122, -0.36), (0.112, -0.2), (0.1, -0.08), (0.06, -0.03), (0, -0.025)], 11, sub=1), 0.007, 9)); both('Knee', 'crystal', [rock(0.07, 7, T(0, -0.01, 0.07) @ S(1, 1.2, 0.7)), crystal(0.034, 0.17, T(0.05, -0.33, 0.085) @ RZ(-0.25) @ RX(0.2)), crystal(0.028, 0.13, T(0.1, -0.33, 0.02) @ RZ(-0.4))])

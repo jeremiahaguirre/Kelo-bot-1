@@ -19,9 +19,15 @@ Owns js/electronics*.js, js/additive.js, js/nitrilegloves.js, js/weld*.js, Works
 - Old save from main with the mill and the SLA enclosure half done (scripts/live-electronics-oldsave.cjs <old _site> <new _site>): loads, 0 page errors, the board collected, the gadget being screwed shut when the 240 s ran out.
 - Probe: look.cjs with fix-electronics-strap-probe.js.
 
+## Later the same day (#2)
+- Gloves live, all with 0 page errors: gloves2 on and off; SLS and PolyJet jobs to the end (logged true, print failures off; for SLS the powder's forklift trip was skipped: JOB run with wsLiftHeavySupplies answering ok). He puts them on to load powder or cartridges. NOT gloved: lifting the part out of the SLS cake (amBigCollect 'Lifting it out') and taking it off the PolyJet tray. Depowdering and blasting are closed cabinets with their own gloves. In the SLS run two new hand targets lay 38 and 44 cm away as he let go of the cabinets (eased, not looked at).
+- Lift (js/workshopbuilding.js WS_LIFT_GAP, wsLiftGateZ): floor 2's gate 1.69 m at z 3.1 to 5.8, clear of the column and the mast he walked through; floor 3's 0.81 m between the wood bench and the mast; floor 1's as it was (its line at z 6 still passes the mast at 6.14 closely; the waterjet and the print bench stand where a wider one would be). The leaves were joined into the static mesh and never moved: now they slide (0.9 s). The platform's west fence is open at the gates. Beams under deck 2 and a 750 kg/m2 sign (rating est.).
+- Benches moved north for the gate: esd z -1.0, scopebench z 1.7. fix-electronics-layoutA-probe.js still has the lift at z 6 and must be run again with the new gate. Layout A's test bench, shelving and selective machine positions are in it.
+- Tests after the lift change: the workshop, lift, visit and electronics files pass (91 + 5). test:affected (234 files, passed) was run BEFORE the lift change: run it again. Smoke not run since.
+
 ## Next
-1. gloves2 (floor 2, beside the enclosure printers) not run live; it moves with the new layout.
-2. Floor 2 at real size (NOTHING built yet). Free floor: x -4.4 (open edge) to 3.85 (lift), z -7.35 to 7.35 = 5.1 x 9.2 m. Everything stands at z < -2: the front half is empty. Drawn now, mm W x H x D: esd 1000x1206x437, paste 688x1018x616, pnp 875x1081x662, reflow 1375x1031x616, aoi 688x1049x530, wave 1187x1187x616, encbench 1000x1206x437, pcbmill 545x1043x427, laser 688x1001x692. Far too small for the industrial machines they are named after.
+1. Jeremiah's answer A or B, then the machines (coordinator: A with the bench-top selective solder machine and a separate test bench, if A). Gloves for lifting parts out of powder. Then test:affected, smoke.
+2. Floor 2 at real size (NOTHING built yet). Free floor: x -4.4 (open edge) to 3.85 (lift), z -7.35 to 7.35 = 5.1 x 9.2 m. Everything stands at z < -2: the front half is empty. Drawn now, mm W x H x D: paste 688x1018x616, pnp 875x1081x662, reflow 1375x1031x616, aoi 688x1049x530, wave 1187x1187x616, encbench 1000x1206x437, pcbmill 545x1043x427, laser 688x1001x692. Far too small for the industrial machines they are named after.
    Idea: a real bench-top prototyping line. Keep the machine KEYS (old saves), change name and size. Sizes from web search summaries, no maker's PDF opened by us:
    - PCB mill LPKF ProtoMat S104: 680 x 560 x 800 mm, 95 kg, sheet says W x H x D (lpkfusa datasheet)
    - Reflow LPKF ProtoFlow S4: 555 W x 480 D x 300 H mm, 38 kg (LPKF datasheet)
@@ -32,7 +38,7 @@ Owns js/electronics*.js, js/additive.js, js/nitrilegloves.js, js/weld*.js, Works
    Order from the lift: incoming parts, PCB mill, paste, place, reflow, AOI/microscope, soldering, assembly, test, storage. 90 cm walkways, mat + wrist strap at every hand bench. Machines over 25 kg stay put.
    Places to change: e2({...}) defs js/electronics.js:227-268, EL_* spots at the top, WORKSHOP_STATIONS.electronics, models in js/machinemodels.js, js/shopvisit.js:33, gloves2.
 3. One whole job live per machine, then an old save with an electronics job (pcbline, pcbmill, laser) half done.
-4. Merge origin/main, full gates once, send the sha. This clone is shallow: test:affected found "no merge base", so fetch more history first.
+4. Merge origin/main, full gates once, send the sha.
 
 ## Commands (npm run build:site first)
 - MODE=gloves1|gloves2|glovesN node .claude/handoffs/fix-ws-plasma-probes/look.cjs .claude/handoffs/fix-electronics-gloves-probe.js <shots>   (under a minute; EVERY=1e6 inside it: no pictures, set 450 for them)

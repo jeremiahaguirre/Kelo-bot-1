@@ -230,9 +230,11 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-171 [seen once, Electronics #4, tests running beside it] After a long stall a forklift leg caught up 8.5 m in one frame. Owner: Forklift #1.
 
 - [ ] BUG-172 [seen, Item models #8] Held things at the wrong size: boards 0.88 m for 2.44, pipes, kite, guitar, crowbar, paint roller and burlap sack too small; backpack and sack stiff. Owner: Item models #9, fix/item-models8.
-- [ ] BUG-173 [measured, Item models #8] Watering can: the far hand up to 37 cm off for a moment while walking; post driver 23 cm as it leaves the ground. Owner: Item models #9.
+- [ ] BUG-173 [measured, Item models #8] Watering can: the far hand up to 37 cm off for a moment while walking; post driver 23 cm as it leaves the ground. Owner: Item models #9. Also at the Storehouse belt: 21 cm (float), 31 cm (hammer).
 - [ ] BUG-174 [measured, Item models #8] A pallet's corner goes up to 8 cm into uneven ground. Owner: Item models #9.
 - [ ] BUG-175 [read, Item models #8] Gas cylinders and bundles of metal stock (js/welding.js) have no weight in their name and are carried by hand. Owner: Item models #9.
+
+- [ ] BUG-176 [live, Item models #9, trial/thirtyninth; main not checked] With one tool in his hand and another lying where he worked, putting back takes both: the lying one appears in his hands at the belt, is booked as shelved, and its model stays outside (js/storehouse.js putAwayItems). Owner: Item models #9, fix/item-models8.
 
 **On branches, not on main (fix before their merge)**
 - [x] BUG-107 (on main 2026-12-22) [live, fix/garage-yard] The engine job refuses at once, "couldn't get into the Workshop just now" (last 2 of 2 runs, cause not found). Owner: Workshop #14. The live check's own fault, engine job runs to the end; fix/garage-yard bdb0ba4b.

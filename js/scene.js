@@ -3650,32 +3650,11 @@ function animateDiorama() {
           keloGroup.position.set(state.botPos.x, groundY, state.botPos.z);
           keloGroup.rotation.set(0, state.botRotY, 0);
           const arcLit = keloWeldPose(t), tip = keloWeldTipGlow ? keloWeldTipGlow.getWorldPosition(torchTipAt) : torchTipAt.set(state.botPos.x, groundY + 1.35, state.botPos.z);
-          weldingSparks.visible = arcLit;
-          if (keloWeldTipGlow) keloWeldTipGlow.visible = arcLit;
+          weldingSparks.visible = false;
           if (miningDebrisParticles) miningDebrisParticles.visible = false;
-          forgeArcLight.intensity = arcLit ? (1.5 + Math.random() * 2.0) * KELO_LIGHTING.lamps.forgeArc.intensity : 0;
-          forgeArcLight.position.copy(tip);
-
-          const sparkOriginX = tip.x, sparkOriginY = tip.y, sparkOriginZ = tip.z;
-
-          const posAttr = weldingSparks.geometry.attributes.position;
-          const vels = weldingSparks.userData.vels;
-          const w60 = dt * 60;
-          for (let i = 0; i < vels.length; i++) {
-            vels[i].life += 0.06 * w60;
-            if (vels[i].life >= 1) {
-              posAttr.setXYZ(i, sparkOriginX, sparkOriginY, sparkOriginZ);
-              vels[i].life = 0;
-            } else {
-              posAttr.setXYZ(
-                i,
-                posAttr.getX(i) + vels[i].vx * w60,
-                Math.max(groundY + 0.05, posAttr.getY(i) + (vels[i].vy - vels[i].life * 0.08) * w60),
-                posAttr.getZ(i) + vels[i].vz * w60
-              );
-            }
-          }
-          posAttr.needsUpdate = true;
+          forgeArcLight.intensity = 0;
+          // (the same small arc, light and sparks as at the welding table: js/weldlook.js)
+          if (arcLit && typeof weldRig !== 'undefined' && weldRig.built) weldRig.loose = { at: tip, kind: 'mig', floor: groundY + 0.02 };
         } else if (state.currentLocKey === 'cyber') {
           keloGroup.position.set(state.botPos.x, Math.max(groundY, 0.2), state.botPos.z);
           keloGroup.rotation.set(0, Math.PI, 0);

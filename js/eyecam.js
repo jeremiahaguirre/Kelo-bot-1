@@ -94,7 +94,7 @@ function eyeCamHideNear(pos) {
       eyeCamNearHidden.clear();
       if (!keloGroup || !pos) return;
       keloGroup.traverse(o => {
-        if (!o.isMesh || !o.visible || !o.geometry) return;
+        if (!o.isMesh || !o.visible || !o.geometry || o.userData.eyeKeep) return;   // (eyeKeep: the welding torch, one thin mesh, js/weldlook.js)
         const g = o.geometry;
         if (!g.boundingSphere) g.computeBoundingSphere();
         _eyeSph.copy(g.boundingSphere).applyMatrix4(o.matrixWorld);
@@ -349,7 +349,7 @@ function eyeCamFrame(dt) {
       const pos = _eyeV.copy(eyeCam.pos); pos.y += bob;
       const dir = _eyeDir.set(Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
       const target = _eyeTarget.copy(pos).addScaledVector(dir, 6);
-      const fov = Math.max(40, Math.min(90, (EYECAM_FOV + (busy ? 6 : 0)) * eyeCam.zoom));
+      const fov = Math.max(40, Math.min(90, (EYECAM_FOV + (busy ? 6 : 0)) * eyeCam.zoom * (typeof weldEyeZoom === 'function' ? weldEyeZoom() : 1)));
 
       // Against a wall his eyes stay on his side of it: the lens comes back toward his middle (at eye
       // height) to just in front of the wall (js/explore.js exploreClearShare, the camera's wall rule)

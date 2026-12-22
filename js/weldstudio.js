@@ -264,25 +264,8 @@ function buildWeldingStudio3D() {
       shopLight.position.set(0.5, 2.35, -0.9);
       g.add(shopLight);
 
-      // The arc: a blue-white flare at the torch that only shows while he welds
-      const flareCanvas = document.createElement('canvas');
-      flareCanvas.width = flareCanvas.height = 64;
-      const fctx = flareCanvas.getContext('2d');
-      const fg = fctx.createRadialGradient(32, 32, 0, 32, 32, 32);
-      fg.addColorStop(0, 'rgba(255,255,255,1)');
-      fg.addColorStop(0.15, 'rgba(200,230,255,0.9)');
-      fg.addColorStop(0.5, 'rgba(110,170,255,0.25)');
-      fg.addColorStop(1, 'rgba(80,140,255,0)');
-      fctx.fillStyle = fg;
-      fctx.fillRect(0, 0, 64, 64);
-      const flare = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(flareCanvas), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false }));
-      flare.position.set(0, 1.02, 0.2);
-      flare.scale.setScalar(0.5);
-      flare.visible = false;
-      g.add(flare);
-
       scene.add(g);
-      weldStudio = { group: g, shopLight, glow, flare, cart, door, knobs, gy };
+      weldStudio = { group: g, shopLight, glow, cart, door, knobs, gy };
       // His hoses, cables, regulator, hood and the arc itself (js/welding.js), and the work bench next door (js/workbench.js)
       if (typeof buildWeldingRig3D === 'function') buildWeldingRig3D();
       if (typeof buildWorkBench3D === 'function') buildWorkBench3D();
@@ -308,12 +291,5 @@ function updateWeldingStudio(t) {
       const dark = typeof skyDarkness === 'function' ? skyDarkness() : 0;
       weldStudio.shopLight.intensity = (0.4 + 1.6 * dark) * KELO_LIGHTING.lamps.weldShop;
       weldStudio.glow.emissiveIntensity = 0.4 + 1.4 * dark;
-      if (typeof updateWeldingRigAfterPose === 'function' && updateWeldingRigAfterPose(t)) return; // the rig drives the flare itself
-      const arcOn = typeof forgeArcLight !== 'undefined' && forgeArcLight && forgeArcLight.intensity > 0;
-      weldStudio.flare.visible = arcOn;
-      if (arcOn) {
-        const s = 0.35 + Math.random() * 0.45;
-        weldStudio.flare.scale.set(s, s, 1);
-        weldStudio.flare.material.opacity = 0.7 + Math.random() * 0.3;
-      }
+      if (typeof updateWeldingRigAfterPose === 'function') updateWeldingRigAfterPose(t);   // (his rig, and the arc: js/welding.js, js/weldlook.js)
     }

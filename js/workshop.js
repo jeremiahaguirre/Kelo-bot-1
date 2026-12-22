@@ -139,6 +139,9 @@ function weldPieceOnTable(piece, scale = null, assembled = false, onPallet = fal
           o.userData.isLabel = false;
         }
       });
+      // (the lumps of weld a finished model has at its joints, js/materials.js, are no parts to cut and weld on: he took one off the stock and
+      // welded it on, a glowing ball. His own bead is laid ripple by ripple, js/weldlook.js)
+      piece.children.filter(o => o.userData && o.userData.weldBead).forEach(o => piece.remove(o));
       if (scale === null) weldCutParts(piece);
       const parts = piece.children.filter(o => !(o.userData && o.userData.isLabel));
       parts.forEach(o => { o.userData.home = { p: o.position.clone(), q: o.quaternion.clone() }; });

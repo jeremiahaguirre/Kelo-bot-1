@@ -57,7 +57,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [x] BUG-63 [script] Pacific Motors sells him a second pickup, e-bike or e-scooter, ignoring the one-of-each limit (lashops.js:368).
 - [x] BUG-64 [script for office; beach read] When his own brain picks LA for the office or the beach he does something random: `office:shift` doesn't exist (it is `city:officeTower`), beach is not mapped (`coast:beach`) (agent.js:2588).
 
-- [ ] BUG-66 [measured by welding #5] The forklift can plan a run through the CNC wing's back wall: the road area in flOnFloor (forklift.js:652) reaches the hangar's back wall line over its full width and overlaps the wing. Owner: Workshop #10.
+- [x] BUG-66 (on main with fix/workshop-work 4f21a28d) [measured by welding #5] The forklift can plan a run through the CNC wing's back wall: the road area in flOnFloor (forklift.js:652) reaches the hangar's back wall line over its full width and overlaps the wing. Owner: Workshop #10.
 
 - [x] BUG-67 [live, 4 of 4] A reload in the middle of an LA visit doesn't bring him back to LA as the code intends: it tries once, about 1.5 s after the LA code loads, and he is already busy at home by then (latrip.js:1113). `resume` stays set, so a later reload within 2 h can still send him off unexpectedly. Fix: queue the resume with doWhenFree and clear it when it runs or expires. Owner: LA #1, with BUG-61.
 
@@ -119,6 +119,13 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 
 - [ ] BUG-94 [seen once by Performance #2 on fix/freeze-rest, not compared with main] In a busy session the pickup's drive timed out and the drive after it failed. Owner: Driving #21.
 
+- [ ] BUG-95 [measured by WS glass+CNC #7, on main too] Roofs on Auto: the north building's roof hides when he is only near the Workshop (js/look.js lookRoofBox). Owner: camera #5.
+- [ ] BUG-96 [measured by camera #5, same code on main] waitForArrival loops without a pause while another trip has him seated at the NetNode: the game freezes for about 15 s. Fixed with a test on fix/ws-explore (called BUG-91 there).
+
+- [ ] BUG-97 [checked in the running code by Materials #3, on main too] In winter inSnow() (js/seasons.js) is true indoors everywhere but the Workshop: without snow gear he walks at 0.28 speed in his house, the cafe, storehouse, museum and north building, sinks 28 cm into the floor and can get "Stuck in deep snow!". Owner: New chores #3, fix/snow-indoors from main.
+
+- [ ] BUG-98 [seen by the coordinator in a picture of fix/materials2] The two welding gloves he carries hover between his hands, neither hand touches them. Owner: Welding #6, with BUG-78.
+
 **On branches, not on main (fix before their merge)**
 - [ ] BUG-40 [read] fix/fuel-real-2: the fuel depot's levels are lost on reload, fuelDepot is not in the initial state (fueldepot.js:33). Sent to Driving #19.
 - [x] BUG-41 [read] fix/std-vehicles3: quarrymachines.js:81/90 set state.botAction, which nothing on main reads, so the working pose probably never shows. Sent to Driving #19.
@@ -128,7 +135,6 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-43 Driving grid rebuild 140-367 ms and long path searches. Driving #19.
 - [x] BUG-44 Building LA on arrival, 1.2 s in one go. LA branch.
 - [x] BUG-45 Graphics level change about 0.5 s, minimap 51 ms, render cost per frame. Performance render #1.
-- [ ] BUG-95 [measured by WS glass+CNC #7 on main 9d109b6c] Auto roofs hide the north building's roof while Kelo-1 is only near the Workshop: js/look.js lookRoofBox measures a building's box once and keeps it, for the north building before it is in its final place (kept box x -4.1..56.5, z -74.3..3.9; the real one x 23.1..56.5, z -74.3..-32.6), so he counts as inside it. Fix: measure again once the group is in place. Owner: js/look.js.
 
 ## Menu merge (2026-12-18)
 - **2026-12-22 merge (Jeremiah: "Yea" to the Workshop update, uncrossed arms and new item models):** `fix/item-models2` second set 989d9bb, `fix/workshop-work` 65b36dd0 (code 7407eb7b). npm test on the merge commit 2169 pass, 0 fail, 8 skipped; smoke 145 models, 0 errors; both builds; old save ok. A full drawn picnic run on the merged code has not been reported yet.

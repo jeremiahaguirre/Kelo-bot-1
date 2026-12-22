@@ -371,9 +371,13 @@ function pushFrame() {
     }
 
 // Stand with it so that its grips are over P (a leaning one stood up there)
-async function pushParkAt(P, back = pushHeld.tool.hold) {
+function pushParkSpot(P, back = pushHeld.tool.hold) {
       const b = back + (pushHeld.tool.lean ? pushLeanRoll(pushHeld.tool) : 0);
-      if (!(await choreStand(P.x - Math.sin(P.ry) * b, P.z - Math.cos(P.ry) * b, P.ry, 0.12))) return false;
+      return { x: P.x - Math.sin(P.ry) * b, z: P.z - Math.cos(P.ry) * b, ry: P.ry };
+    }
+async function pushParkAt(P, back = pushHeld.tool.hold) {
+      const S = pushParkSpot(P, back);
+      if (!(await choreStand(S.x, S.z, S.ry, 0.12))) return false;
       return pushHeld && pushHeld.tool.lean ? pushLean(true) : Boolean(pushHeld);
     }
 
@@ -399,7 +403,7 @@ async function pushToolsHome() {
         if (!(await pushToolTake(key))) return false;
         const back = M.tool.hold;
         // (round the Post Office's east side, as with the mower: NetNode Lane is too narrow)
-        for (const [x, z] of fromPost ? [[23.4, -4.8]] : []) if (!(await choreGo(x, z, 0.35, 240000)) || pushHeld !== M) return false;
+        for (const [x, z] of fromPost && !pointBlocked(23.4, -4.8, { x: 999, z: 999 }) ? [[23.4, -4.8]] : []) if (!(await choreGo(x, z, 0.35, 240000)) || pushHeld !== M) return false;
         if (!(await pushParkAt(H, back)) || pushHeld !== M) return false;
         await sleep(300);
         pushToolLetGo('home');

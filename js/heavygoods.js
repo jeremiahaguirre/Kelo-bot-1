@@ -10,7 +10,8 @@
 //   (whiskyadvocate.com, 110 lb); bale net wrap, 48 in x 9,840 ft, 32 to 33 kg (tractorsupply.com, messicks.com).
 //
 // What is long, flat or comes by the stack (forty deck boards, sheets, bags of concrete mix; BUG-151) stands on wooden
-// pallets in the pallet yard across the lane, where the delivery truck sets it down. He takes it to a job on the
+// pallets. A new one waits at the edge of the Post Office's yard, by Workshop Road, until he has taken it to the pallet yard across the
+// lane from his Storehouse (or straight to a job); a second one meanwhile the delivery truck sets down there. He takes it on the
 // long-fork pallet truck: forks in under the pallet, pumped up, wheeled off, let down; and back the same way when it was
 // not used. Over 600 kg or 3.7 m he takes it load by load from there, or the forklift does (js/projects.js megaHaul).
 //
@@ -75,6 +76,9 @@ const HEAVY_HOME = Array.from({ length: 21 }, (_, i) => 9.4 - i * 1.6).map(x => 
 const HEAVY_PALLETS = Array.from({ length: 21 }, (_, i) => ({ x: -6.4 - (i % 7) * 2.6, z: -45 - Math.floor(i / 7) * 13, ry: Math.PI }));
 // (on the pavement east of the Post Office)
 const HEAVY_POST = [18.4, 20.0, 21.6, 23.2].map(x => ({ x, z: 1.5, ry: 0 }));
+// (a pallet: at the far edge of the Post Office's yard, by Workshop Road, as near as a delivery truck gets to it: clear of the
+// bays, the forklift's way, the Town bypass and the hangar's doors; he comes to it from the road)
+const HEAVY_POST_PALLETS = [{ x: 43.5, z: -2, ry: Math.PI }];
 const heavyThings = [];                             // { rec, key, group, w, d (metres), obstacles }
 
 // The key of one that is never in his arms: its own kind (HEAVY_GOODS), or 'goods' for any other over 25 kg
@@ -98,6 +102,7 @@ function heavyBy(r) { const w = heavyWeigh(r.name); return w ? w.by : 'handtruck
 // (what a weld needs of it stands in the welding studio meanwhile, js/welding.js weldGasReady: at 'studio')
 function heavyRow(r) { return heavyBy(r) === 'pallettruck' ? 'pallets' : 'yard'; }
 function heavyHomes(r) { return heavyRow(r) === 'pallets' ? HEAVY_PALLETS : HEAVY_HOME; }
+function heavyPosts(r) { return heavyRow(r) === 'pallets' ? HEAVY_POST_PALLETS : HEAVY_POST; }
 const HEAVY_TRUCK_NAMES = { handtruck: 'hand truck', pallettruck: 'pallet truck', cylindercart: 'cylinder cart' };
 // The machines standing on the welding wing's floor, in his way while he pushes something in there (they are no obstacles outdoors)
 let heavyWingObs = [];
@@ -140,10 +145,11 @@ function heavyMatch(fresh) {
         const homes = heavyHomes(r), by = heavyRow(r);
         if (r.gone) { const w = heavyWeigh(r.name); Object.assign(r, { at: 'home', ox: r.x, oz: r.z, ory: 0, out: w && w.n || 0 }); delete r.gone; if (!r.out || ![r.ox, r.oz].every(Number.isFinite)) ['out', 'ox', 'oz', 'ory'].forEach(k => delete r[k]); }   // (a save from before)
         if (!Number.isInteger(r.home) || !homes[r.home] || S.some(q => q !== r && q.home === r.home && S.indexOf(q) < S.indexOf(r) && heavyRow(q) === by)) { delete r.home; r.home = heavyFree(homes, 'home', by); if (r.home < 0) { delete r.home; continue; } }
-        if (r.at === 'post' && by === 'pallets') r.at = 'home';
-        if (r.at === 'post' && !HEAVY_POST[r.post]) { r.post = heavyFree(HEAVY_POST, 'post'); if (r.post < 0) { delete r.post; r.at = 'home'; } }
+        const posts = heavyPosts(r);
+        if (r.at === 'post' && !heavyMoves(r)) r.at = 'home';                 // (too much for one trip of his truck)
+        if (r.at === 'post' && !posts[r.post]) { r.post = heavyFree(posts, 'post', by); if (r.post < 0) { delete r.post; r.at = 'home'; } }
         else if (r.at !== 'post') delete r.post;
-        const P = r.at === 'home' ? homes[r.home] : r.at === 'post' ? HEAVY_POST[r.post] : [r.x, r.z, r.ry].every(Number.isFinite) ? r : Object.assign(r, { at: 'home' }, homes[r.home]);
+        const P = r.at === 'home' ? homes[r.home] : r.at === 'post' ? posts[r.post] : [r.x, r.z, r.ry].every(Number.isFinite) ? r : Object.assign(r, { at: 'home' }, homes[r.home]);
         if (P) Object.assign(r, { x: P.x, z: P.z, ry: P.ry });
       }
     }
@@ -287,7 +293,7 @@ function heavySync(fresh = true) {
 
 const HEAVY_TRUCKS = ['handtruck', 'pallettruck', 'cylindercart'];
 // One he has to fetch home. (What is too heavy or too long for the pallet truck stays where it was set down.)
-function heavyAway(r) { return Boolean(r.back && r.out) || !['home', 'site', 'studio'].includes(r.at) && heavyShown(r) && heavyMoves(r); }
+function heavyAway(r) { return r.out ? Boolean(r.back) : !['home', 'site', 'studio'].includes(r.at) && heavyShown(r) && heavyMoves(r); }
 function heavyMoves(r) { const w = heavyWeigh(r.name); return !w || (w.kg <= HEAVY_TRUCK_MAX && !(w.stack && w.stack.l > HEAVY_LONG_MAX)); }
 
 // --- On the truck ---------------------------------------------------------------------------------------------
@@ -340,7 +346,8 @@ async function heavyEase(group, p1, q1, ms = 450) {
 // The spot under the truck's grips when it stands with its plate under a thing that stands at P
 function heavyDock(H, P) { const d = (heavyFront(H) + H.d / 2) * PUSH_U; return { x: P.x - Math.sin(P.ry) * d, z: P.z - Math.cos(P.ry) * d, ry: P.ry }; }
 function heavyBehind(P, d) { return { x: P.x - Math.sin(P.ry) * d, z: P.z - Math.cos(P.ry) * d, ry: P.ry }; }
-async function heavyPick(H) {
+// (`next`: where it goes from here, { x, z, ry }: he looks for the way while he pumps)
+async function heavyPick(H, next = null) {
       const M = pushHeld, D = heavyDock(H, H.rec);
       if (!(await pushParkAt(heavyBehind(D, heavyGap(H)))) || pushHeld !== M) return false;
       heavyObstacle(H, false);
@@ -350,7 +357,7 @@ async function heavyPick(H) {
       await sleep(250);
       if (pushHeld !== M) { heavyObstacle(H, true); return false; }
       const seat = heavyLoad(M, H);
-      if (H.by === 'pallettruck') { await heavyPump(M, H, seat, true); return pushHeld === M; }
+      if (H.by === 'pallettruck') { if (next) pushRouteAhead(pushParkSpot(heavyDock(H, next))); await heavyPump(M, H, seat, true); return pushHeld === M; }
       await heavyEase(H.group, seat, new THREE.Quaternion(), 350);
       return pushLean(false);
     }
@@ -431,7 +438,7 @@ async function heavyBring(name, x, z) {
         const place = heavyPlaceNear(H, x, z);
         if (!(await pushToolTake(H.by))) return null;
         const P = await place;
-        if (!P || (M.goods !== H && !(await heavyPick(H))) || !(await heavySetDown(P, 'site'))) return null;
+        if (!P || (M.goods !== H && !(await heavyPick(H, P))) || !(await heavySetDown(P, 'site'))) return null;
         savePersistentBrainState();
         return H;
       } finally { pushToolLetGo(); }
@@ -466,7 +473,7 @@ function heavyArmfuls(name) {
       return hand > 0 ? { n: w.n, unit: 'pieces', pallet: w.n, barrow: 0, hand } : null;
     }
 // Where he stands to take from a stack of his in the pallet yard, or null: it is not one
-function heavyPile(name) { const H = name && heavyWeigh(name) && heavyWeigh(name).n ? heavyThings.find(q => q.rec.name === name && q.rec.at === 'home') : null; return H ? heavyBehind(H.rec, H.d / 2 * PUSH_U + 0.9) : null; }
+function heavyPile(name) { const H = name && heavyWeigh(name) && heavyWeigh(name).n ? heavyThings.find(q => q.rec.name === name && ['home', 'post'].includes(q.rec.at)) : null; return H ? heavyBehind(H.rec, H.d / 2 * PUSH_U + 0.9) : null; }
 // Taken out by the armful: the stack in the yard grows less by as much, its pallet stays where it is. r.out: pieces out
 // there, lying at (ox, oz). Not used after all, he brings them back the same way (heavyHomeLoad).
 function heavyTaken(name, out, work = null) {
@@ -495,7 +502,7 @@ function heavyShowLeft(H, inHand = 0) {
     }
 // One armful of it back onto its pallet in the yard; the next one another time
 async function heavyHomeLoad(H) {
-      const r = H.rec, w = heavyWeigh(r.name), h = heavyArmfuls(r.name), P = heavyHomes(r)[r.home], plain = r.name.replace(/^\s*\d[\d,]*\s+/, '').toLowerCase();
+      const r = H.rec, w = heavyWeigh(r.name), h = heavyArmfuls(r.name), P = { x: r.x, z: r.z, ry: r.ry }, plain = r.name.replace(/^\s*\d[\d,]*\s+/, '').toLowerCase();
       if (!h || !H.stack) return false;
       const n = Math.min(h.hand, r.out), top = (g, k) => new THREE.Vector3(g.x, g.y + (Math.ceil(k / Math.max(1, Math.floor(0.9 / (w.stack.w + 0.006)))) * w.stack.t) * PUSH_U, g.z);
       state.moodTitle = `Bringing the ${plain} back, ${n} of ${r.out}`.slice(0, 80);
@@ -538,7 +545,7 @@ async function heavyPlaceAt(H, P, at) {
       const M = pushTools[H.by];
       if (M.goods && M.goods !== H) return false;
       heavyWing(true);
-      try { return Boolean(await pushToolTake(H.by)) && (M.goods === H || await heavyPick(H)) && await heavySetDown(P, at); }
+      try { return Boolean(await pushToolTake(H.by)) && (M.goods === H || await heavyPick(H, P)) && await heavySetDown(P, at); }
       finally { pushToolLetGo(); heavyWing(false); savePersistentBrainState(); }
     }
 
@@ -563,9 +570,11 @@ async function heavyHome() {
         if (!M.goods && H.rec.out) return (done = await heavyHomeLoad(H));
         if (!(await pushToolTake(H.by))) return false;
         if (!M.goods) {
-          if (fromPost && !(await choreGo(23.4, -4.8, 0.35, 240000))) return false;
-          if (!(await heavyPick(H))) return false;
-          if (fromPost) { delete H.rec.post; if (!(await choreGo(23.4, -4.8, 0.35, 240000))) return false; }
+          const round = fromPost && H.by !== 'pallettruck' && !pointBlocked(23.4, -4.8, { x: 999, z: 999 });   // (the pavement: round the Post Office's east side; with a pickup in that bay he finds his own way)
+          if (round && !(await choreGo(23.4, -4.8, 0.35, 240000))) return false;
+          if (!(await heavyPick(H, heavyHomes(H.rec)[H.rec.home]))) return false;
+          if (fromPost) delete H.rec.post;
+          if (round && !(await choreGo(23.4, -4.8, 0.35, 240000))) return false;
         }
         state.moodTitle = `Wheeling the ${plain} home`.slice(0, 80);
         renderAllUI();

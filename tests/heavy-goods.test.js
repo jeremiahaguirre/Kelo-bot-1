@@ -82,9 +82,16 @@ test('BUG-151: pallets have places of their own, and a save with the boards at a
   own(['40 cedar decking boards (3 m)', '16 sheets of plywood', 'An anvil']);
   run('state.heavyGoods = []; heavyMatch(true)');
   const S = json('state.heavyGoods'), at = n => S.find(r => r.name === n);
-  assert.equal(at('An anvil').at, 'post');
-  for (const n of ['40 cedar decking boards (3 m)', '16 sheets of plywood']) { assert.equal(at(n).at, 'home'); assert.ok(at(n).z < -30, 'in the pallet yard'); }
-  assert.notDeepEqual([at('16 sheets of plywood').x], [at('40 cedar decking boards (3 m)').x]);
+  // (one pallet waits at the edge of the Post Office's yard; the next one meanwhile the delivery truck sets down in the pallet yard)
+  assert.deepEqual(['An anvil', '40 cedar decking boards (3 m)', '16 sheets of plywood'].map(n => at(n).at), ['post', 'post', 'home']);
+  assert.deepEqual([at('40 cedar decking boards (3 m)').x, at('40 cedar decking boards (3 m)').z], [json('HEAVY_POST_PALLETS[0].x'), json('HEAVY_POST_PALLETS[0].z')]);
+  assert.ok(at('16 sheets of plywood').z < -30, 'in the pallet yard');
+  // (too much for one trip of his truck: straight to the yard; clear of the crate pad's way, the bays, the town and every road)
+  own(['60 bags of concrete mix (80 lb)']);
+  run('state.heavyGoods = []; heavyMatch(true)');
+  assert.equal(json('state.heavyGoods')[0].at, 'home');
+  assert.equal(run('(() => { const P = HEAVY_POST_PALLETS[0]; for (let z = -2; z <= 2; z += 0.2) for (const x of [-0.5, 0, 0.5]) { const q = { x: P.x + x * 1.6, z: P.z + z * 1.6 }; if (onCratePadWay(q.x, q.z, 0.3) || inVehicleYard(q.x, q.z) || inTown(q.x, q.z) || KELO_ROADS.some(R => R.pts.slice(1).some((b, i) => { const a = R.pts[i], dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((q.x - a[0]) * dx + (q.z - a[1]) * dz) / (dx * dx + dz * dz))); return Math.hypot(q.x - a[0] - dx * t, q.z - a[1] - dz * t) < R.w / 2; }))) return false; } return true; })()'), true);
+    assert.notEqual(at('16 sheets of plywood').home, at('40 cedar decking boards (3 m)').home);
   own([]);
   run('heavyMatch(true)');
 });

@@ -371,3 +371,12 @@ def disc(r, seg=28, M=None): o = mesh([(0, 0, 0)] + [(r * cos(i / seg * 2 * PI),
 def dome(r, th=1.35, t=0.012, seg=26, n=8, M=None):      # a cap with a rolled rim, over +y; th: how far down it comes
     p = [(0, r * cos(th))] + [(r * sin(th * i / n), r * cos(th * i / n)) for i in range(n + 1)][::-1]; o = lathe(p, seg, sub=1, M=M)
     return join([o, torus(r * sin(th), t, seg, 6, M=(M or Matrix()) @ T(0, r * cos(th), 0))]) if t else o
+def noisy(o, amp, k=0, f=1):      # rough, as if broken or grown
+    for v in o.data.vertices: c = v.co; v.co = c + v.normal * amp * (sin(c.x * 31 * f + k) * cos(c.y * 27 * f + c.z * 23 * f + k) + 0.5 * sin(c.y * 47 * f + k * 2 + c.x * 19 * f))
+    return o
+def facet(o, amp=0, k=0): o = noisy(o, amp, k) if amp else o; o['ang'] = 1; return o      # flat faces with crisp edges
+def crystal(r, h, M=None, n=6): return facet(lathe([(0, -0.02 * h), (0.8 * r, 0), (r, 0.12 * h), (0.72 * r, 0.62 * h), (0, h)], n, sub=1, M=M))      # a six-sided spire along +y
+def rock(r, k=0, M=None, amp=0.12, seg=9, rings=6): o = noisy(ball(r, seg, rings), r * amp, k, 0.12 / r); return facet(xf(o, M) if M is not None else o)
+def blade(L, w, kind='leaf', cup=0.2, curl=0.2, nu=4, nv=8, wave=0, M=None):      # a petal or a leaf growing up +y from its stalk, facing +z
+    q = (lambda v: sin(PI * min(1, 0.08 + v * 0.92)) ** 0.7) if kind == 'petal' else (lambda v: sin(PI * min(1, 0.03 + v * 0.97) ** 0.72) ** 0.9)
+    return grid(nu, nv, lambda u, v: ((u * 2 - 1) * w * q(v), L * v, cup * w * (u * 2 - 1) ** 2 * q(v) - curl * L * v * v + wave * sin(v * 9 + u * 3) * w), False, M)

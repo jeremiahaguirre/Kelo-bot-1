@@ -7,7 +7,7 @@ Branch fix/skins, from trial/fortyfourth 9743b9a; origin/main NOT merged since. 
 
 ## Done
 - The path: `model: true` on a skin = <id>.glb holds every solid part. Code keeps bones, eyes, mouth, fingers, tools, materials (`stuff(M)`) and motion (`update(R, dt)`, R.parts.<name>). A change waits for the file; a failed file -> Classic; Classic's failing -> the drawn body.
-- Files: solar_flare 449 KB, classic 302, cobalt_racer 405, copper_foundry about 500. save() leaves out triangles nobody can see (`bury`), rounds thin rings, packs the shade into the normals.
+- Files (KB): classic 302, cobalt_racer 405, solar_flare 449, copper_foundry 504, aurora_borealis 299, sunflower_field 351, glacial_frost 371, sunset_studio 410. save() leaves out triangles nobody can see (`bury`), rounds thin rings, packs the shade into the normals.
 - On loading, plain slots (no picture, not see-through) are joined to one mesh a bone (`keloSkinJoin`). Classic 67 draws, 30k triangles (drawn body 78, 24k).
 - Frame time (scripts/skin-frames.cjs, him alone, software GL): Low Classic 43.1 ms, drawn Classic 43.3; High 38.9 against 38.4: the same within the noise. Race Car 46 and 45, Phoenix 73 and 69 (wings: more of the picture). First frame after a change: no spike.
 - Start (scripts/skin-start.cjs): from the hold to the warm-up 1.2 to 1.4 s with the file, 1.3 to 2.0 s without: not longer. The rest of the start varies by seconds in this container either way.
@@ -21,7 +21,7 @@ Branch fix/skins, from trial/fortyfourth 9743b9a; origin/main NOT merged since. 
 5. Build and check: `apt-get install -y blender python3-numpy`, `blender -b --python tools/blender/kelo/skins/<id>.py`, `node tests/skin-attach.js <id>` (0.3 s: "all attached"), `npm run build:site`, `SIZE=300 COLS=1 VIEWS=face,angle,back,shoulderup,sit,walk node scripts/skin-sheets.cjs _site <out> high <id>`, `node scripts/skin-wear.cjs _site <out.jpg> <id>` (hood, hat, jacket, gloves, tools, folded), `node --test tests/skin-attach.test.js` (limits: 90 draws, 45k triangles, 560 KB, 0.68 m wide and 0.45 m deep folded). Aim: 400 KB, 35k triangles.
 
 ## Next
-aurora_borealis, sunflower_field, glacial_frost, sunset_studio, venice_pastel, kuber_vip, obsidian_star, then spark, ember, aegis, nebula, clockwork; a sheet after every five. Then: `parts` helpers no longer used go; merge the newest trial, full gates, old save with three skins, LA, both builds, READY. The adult trial (?keloadult=1) and its files stay, switched off.
+venice_pastel, kuber_vip, obsidian_star, then spark, ember, aegis, nebula, clockwork; a sheet after every five. Then: `parts` helpers no longer used go; merge the newest trial, full gates, old save with three skins, LA, both builds, READY. The adult trial (?keloadult=1) and its files stay, switched off.
 
 ## Open findings
 - Unverified: phone and Windows builds with the files, frame times in play on a real graphics card, a skin change while in LA, wings in a real doorway, cab and bed (only their size is measured).

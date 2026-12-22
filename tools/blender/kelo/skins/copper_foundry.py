@@ -39,7 +39,7 @@ both('Arm', 'cover', ball(0.1, 22, 14)); both('Arm', 'joint', [cyl(0.05, 0.05, 0
 both('Arm', 'shell', dome(0.124, 1.3, 0, M=RZ(-0.55))); both('Arm', 'cream', [torus(0.1205, 0.011, 28, 6, M=RZ(-0.55) @ T(0, 0.034, 0)), ball(0.02, 12, 8, 1, 0.7, 1, RZ(-0.55) @ T(0, 0.124, 0))])
 F = [(0, -0.3), (0.06, -0.3), (0.092, -0.29), (0.094, -0.26), (0.088, -0.2), (0.098, -0.09), (0.104, -0.045), (0.09, -0.03), (0, -0.026)]
 both('Elbow', 'joint', [ball(0.066, 20, 12)] + ribs(0.062, (0.026, 0, -0.026))); both('Elbow', 'shell', lathe(F, 28, sub=1)); both('Elbow', 'cover', [torus(0.1, 0.014, 28, 6, M=T(0, -0.06, 0)), torus(0.092, 0.017, 28, 6, M=T(0, -0.272, 0))]); both('Elbow', 'cream', rivets(F, 1, 1, -0.235, 9, 0.011) + [box(0.02, 0.15, 0.012, 0.004, 1, T(0.0, -0.165, 0.091))])
-both('Hand', 'joint', [ball(0.04, 16, 10), cyl(0.034, 0.05, 0.05, 16, M=T(0, 0.0, 0))])
+both('Hand', 'joint', [ball(0.036, 16, 10), cyl(0.034, 0.03, 0.06, 16, M=T(0, 0.012, 0))])
 # --- legs: iron thighs, copper shins like stove pipes, iron boots with brass toes; a leather apron over them
 legs(0.09, (0.084, 0.078), 0.08, (0.095, 0.1), ('cover', 'shell'), None); both('Knee', 'cream', [torus(0.103, 0.013, 28, 6, M=T(0, y, 0)) for y in (-0.12, -0.35)] + [dome(0.062, 1.2, 0, 18, 5, T(0, 0, 0.04) @ RX(PI / 2))])
 boots(0.118, 0.115, 0.2, 0.045, 0.15, 0.1, 'cover', trim='cream'); both('Foot', 'cream', rivets([(0.1, -1), (0.1, 1)], 1, 1, 0.0, 8, 0.01))

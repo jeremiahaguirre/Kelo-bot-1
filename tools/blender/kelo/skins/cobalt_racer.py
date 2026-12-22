@@ -5,7 +5,7 @@ H = [(0, 0.0), (0.17, 0.0), (0.22, 0.06), (0.25, 0.16), (0.255, 0.27), (0.23, 0.
 C = [(0, 0.02), (0.13, 0.03), (0.17, 0.12), (0.22, 0.28), (0.25, 0.42), (0.23, 0.53), (0.14, 0.62), (0, 0.65)]
 e = lambda x, k=0.75: math.copysign(abs(x) ** k, x)
 trunk(C, 1.02, 0.86, slot='shell', hips='cover', belt='amber', seams=(0.13,)); shoulders(0.07, 'cover', 'amber', y0=0.55, r0=0.085)
-arms(0.07, (0.05, 0.046), 0.052, (0.074, 0.056), ('joint', 'joint', 'shell')); legs(0.075, (0.074, 0.064), 0.066, (0.072, 0.09), ('joint', 'shell'), 'cream')
+arms(0.07, (0.05, 0.046), 0.052, (0.064, 0.052), ('joint', 'joint', 'shell')); legs(0.075, (0.074, 0.064), 0.066, (0.072, 0.09), ('joint', 'shell'), 'cream')
 boots(0.1, 0.09, 0.2, 0.06, 0.15, 0.092, 'cream', trim='amber')
 def foil(span, chord, th, camber, M): return grid(20, 1, lambda u, v: ((v - 0.5) * span, sin(u * 2 * PI) * th * (0.55 + 0.45 * cos(u * 2 * PI)) + camber * cos(u * 2 * PI) ** 2, cos(u * 2 * PI) * chord / 2), True, M)
 def wing(slot, span, chord, th, camber, M, on='body'): o = foil(span, chord, th, camber, M); mod(o, 'SOLIDIFY', thickness=0.003, offset=0); put(on, slot, o)

@@ -342,7 +342,8 @@ function keloSkinPutOn(file, skin, M, joints, R) {
       Object.keys(joints).forEach(k => hang(file.parts[k] || [], joints[k]));
       R.parts = {};
       file.moves.forEach(({ name, on, at, parts, cloth }) => {
-        if (cloth) { const p = parts[0], cm = stuff(p.slot, p.geometry), m = skinCloth(keloMesh(keloSkinCloth(p.geometry, cloth, cm), cm), { ...cloth }); m.userData.keloSkin = skin.id; joints.body.add(m); (R.cloths = R.cloths || []).push(m); R.parts[name] = m; return; }
+        if (cloth) { const p = parts[0], cm = stuff(p.slot, p.geometry), m = skinCloth(keloMesh(keloSkinCloth(p.geometry, cloth, cm), cm), { ...cloth }); m.userData.keloSkin = skin.id; joints.body.add(m); if (!cloth.free) (R.cloths = R.cloths || []).push(m);   // (free: the skin's own update moves it)
+        R.parts[name] = m; return; }
         if (name === 'antenna') { keloAntenna.position.copy(at); return hang(parts, keloAntenna); }   // (it bounces by itself, js/kelo-body.js)
         const g = new THREE.Group(); g.name = 'keloSkin'; g.position.copy(at); g.userData = { keloSkin: skin.id, moving: name, home: at };
         hang(parts, g); (R.parts[on] || joints[on]).add(g); R.parts[name] = g;

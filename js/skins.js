@@ -1175,7 +1175,7 @@ const KELO_SKINS = [
         palette: { shell: { color: 0x1246d8, metalness: 0.45, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.05 }, cream: { color: 0xf6f8fb, roughness: 0.25, clearcoat: 1 }, cover: { color: 0x3a3f48, surface: 'carbon' }, joint: { color: 0x15181d, roughness: 0.6 }, rubber: { color: 0x101114 }, amber: { color: 0xffd21a, roughness: 0.3, emissive: 0x4a3000, emissiveIntensity: 0.4 }, glass: { color: 0x080d18, roughness: 0.04 }, eye: { color: 0xffe04a }, eyeGlow: { color: 0xffc21a, opacity: 0.45 }, led: { color: 0xff3a2a } },
         shape: _shape({ kind: 'lathe', profile: [[0, 0.0], [0.17, 0.0], [0.22, 0.06], [0.25, 0.16], [0.255, 0.27], [0.23, 0.38], [0.16, 0.46], [0.07, 0.49], [0, 0.495]], sx: 0.98, sz: 1.32 },
           { kind: 'lathe', profile: [[0, 0.02], [0.13, 0.03], [0.17, 0.12], [0.22, 0.28], [0.25, 0.42], [0.23, 0.53], [0.14, 0.62], [0, 0.65]], sx: 1.02, sz: 0.86 },
-          { kind: 'capsule', shoulder: 0.07, upper: [0.05, 0.046], upperMat: 'joint', elbow: 0.052, fore: [0.074, 0.056] },
+          { kind: 'capsule', shoulder: 0.07, upper: [0.05, 0.046], upperMat: 'joint', elbow: 0.052, fore: [0.064, 0.052] },
           { kind: 'capsule', hip: 0.075, thigh: [0.074, 0.064], thighMat: 'joint', knee: 0.066, shin: [0.072, 0.098] },
           { kind: 'box', w: 0.1, h: 0.085, l: 0.2, toe: 0.06, sole: 0.022, toeH: 0.42, mat: 'shell', shaftMat: 'cream' },
           { ears: 'none', antenna: false, mouth: false, cheeks: false, faceFrame: 'cream', face: { yc: 0.225, hy: 0.115, phi: 1.2 }, eyes: { y: 0.225, phi: 0.42, r: 0.062, tilt: -0.35, sy: 0.75, lift: 0.014 }, belly: { yc: 0.3, hy: 0.001, phi: 0.01 }, pack: { w: 0.001, h: 0.001, d: 0.001 }, waistMat: 'joint', pelvisMat: 'cover' }),
@@ -1265,34 +1265,16 @@ const KELO_SKINS = [
           { kind: 'dome', w: 0.128, h: 0.13, l: 0.19, toe: 0.045 },
           { ears: 'none', antenna: false, mouth: false, cheeks: false, neck: false, face: null, eyes: { y: 0.18, phi: 0.36, r: 0.042, tilt: -0.3, sx: 1.25, sy: 0.7, lift: 0.012 }, belly: { yc: 0.3, hy: 0.001, phi: 0.01 }, pack: { w: 0.001, h: 0.001, d: 0.001 }, pelvisMat: 'shell' }),
         view: { yaw: 0.4, elev: 0 },
-        parts(M, R, add) {
-          const ice = new THREE.MeshPhysicalMaterial({ color: 0xa8e0f8, metalness: 0, roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.03, flatShading: true, emissive: 0x1a6fa8, emissiveIntensity: 0.3 }), snow = skinStuff('terry', 0xf6fbff);
-          const spire = (r, h) => keloGrid(6, 3, (u, v) => { const a = u * Math.PI * 2, j = Math.round(v * 3), q = [0.8, 1, 0.72, 0][j] * r; return [Math.sin(a) * q, [0, 0.12, 0.62, 1][j] * h, Math.cos(a) * q]; }, true).toNonIndexed();
-          const rock = (r, k) => { const g = new THREE.IcosahedronGeometry(r, 1), P = g.attributes.position, v = new THREE.Vector3(); for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i); const n = 1 + 0.16 * Math.sin(v.x * 31 + k) * Math.cos(v.y * 27 + v.z * 23 + k); P.setXYZ(i, v.x * n, v.y * n, v.z * n); } return g; };
-          // a heavy brow, a frozen crown, a beard of icicles
-          add(R.head, keloMesh(skinMerge([[rock(0.075, 1), [-0.085, 0.262, 0.165], [0, 0, 0.3], [1.35, 0.6, 0.8]], [rock(0.075, 2), [0.085, 0.262, 0.165], [0, 0, -0.3], [1.35, 0.6, 0.8]]]), ice));
-          add(R.head, keloMesh(skinMerge(Array.from({ length: 11 }, (_, i) => { const a = (i - 5) * 0.52, b = i % 2; return [spire(b ? 0.036 : 0.05, (b ? 0.17 : 0.33) * (1 - Math.abs(i - 5) * 0.05)), [Math.sin(a) * 0.15, 0.27, Math.cos(a) * 0.14 - 0.02], [Math.cos(a) * 0.28, 0, -Math.sin(a) * 0.36]]; })), ice));
-          add(R.head, keloMesh(skinMerge(Array.from({ length: 9 }, (_, i) => { const a = (i - 4) * 0.27; return [spire(0.022, 0.13 - Math.abs(i - 4) * 0.013 + (i % 2) * 0.022), [Math.sin(a) * 0.205, 0.095, Math.cos(a) * 0.205], [Math.PI - 0.75, 0, 0]]; })), ice));
-          // the cold heart, behind a ring of crystal in his chest
-          const at = skinOnShape(new THREE.Group(), R.torsoProfile, R.TSX, R.TSZ, 0.4, 0, 0.0);
-          const heart = keloMesh(new THREE.IcosahedronGeometry(0.075, 1), new THREE.MeshBasicMaterial({ color: 0x9fecff }), { pos: [0, 0, 0.004], shadow: false }); heart.userData.moving = 'heart'; at.add(heart); R.heart = heart;
-          const halo = keloMesh(new THREE.CircleGeometry(0.2, 30), new THREE.MeshBasicMaterial({ map: skinTexture('softdisc', 64, 64, g => { const G = g.createRadialGradient(32, 32, 0, 32, 32, 32); G.addColorStop(0, 'rgba(255,255,255,1)'); G.addColorStop(0.4, 'rgba(255,255,255,0.45)'); G.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = G; g.fillRect(0, 0, 64, 64); }), color: 0x5fdcff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), { pos: [0, 0, 0.055], shadow: false }); halo.renderOrder = 3; halo.userData.moving = 'halo'; at.add(halo); R.halo = halo;
-          at.add(keloMesh(skinMerge(Array.from({ length: 9 }, (_, i) => { const a = i / 9 * Math.PI * 2; return [spire(0.03, 0.11 + (i % 3) * 0.025), [Math.sin(a) * 0.085, Math.cos(a) * 0.085, 0], [0.5 * Math.cos(a), 0.5 * -Math.sin(a), -a]]; })), ice)); add(R.body, at);
-          // boulder shoulders with spires and settled snow; a ridge of crystals down his back
-          ['lArm', 'rArm'].forEach((k, i) => { const s = i ? 1 : -1, g = skinLean(R, k, 0.85, add); g.add(keloMesh(skinMerge([[rock(0.165, 3 + i), [s * 0.045, 0.03, 0]], [spire(0.05, 0.25), [s * 0.1, 0.08, 0], [0, 0, -s * 0.7]], [spire(0.038, 0.19), [s * 0.12, 0.05, 0.05], [0.35, 0, -s * 1.15]], [spire(0.036, 0.18), [s * 0.08, 0.09, -0.07], [-0.5, 0, -s * 0.45]]]), ice)); g.add(keloMesh(new THREE.SphereGeometry(0.13, 16, 8, 0, Math.PI * 2, 0, 1.0), snow, { pos: [s * 0.03, 0.078, 0] })); });
-          add(R.body, keloMesh(skinMerge([[0.6, 0.22, 0], [0.5, 0.3, 0.09], [0.5, 0.27, -0.09], [0.36, 0.26, 0], [0.24, 0.17, 0.05], [0.18, 0.14, -0.05]].map(([y, h, x]) => [spire(0.05, h), [x, y, -keloProfileR(R.torsoProfile, y) * R.TSZ + 0.03], [-1.05, 0, -x * 4]])), ice));
-          // rough ice fists and shins, frost round the joints
-          ['lElbow', 'rElbow'].forEach((k, i) => { const s = i ? 1 : -1; add(R[k], keloMesh(skinMerge([[spire(0.032, 0.15), [s * 0.1, -0.2, 0], [0, 0, -s * 0.4]], [spire(0.026, 0.11), [s * 0.11, -0.14, 0.03], [0.3, 0, -s * 0.5]], [spire(0.026, 0.12), [s * 0.1, -0.15, -0.04], [-0.35, 0, -s * 0.4]]]), ice)); add(R[k], keloMesh(new THREE.TorusGeometry(0.108, 0.026, 8, 22).rotateX(Math.PI / 2), snow, { pos: [0, -0.245, 0] })); });
-          ['lKnee', 'rKnee'].forEach(k => { add(R[k], keloMesh(skinMerge([[rock(0.07, 7), [0, -0.05, 0.065], [0, 0, 0], [1, 1.2, 0.7]], [spire(0.03, 0.12), [0.03, -0.3, 0.09], [0.3, 0, -0.2]]]), ice)); add(R[k], keloMesh(new THREE.TorusGeometry(0.104, 0.028, 8, 22).rotateX(Math.PI / 2), snow, { pos: [0, -0.36, 0] })); });
-          // snowflakes: six arms, each with its branches
-          const arm = []; for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3, q = (l, w, d, t) => arm.push([new THREE.BoxGeometry(w, l, 0.006), [Math.sin(a) * d - Math.sin(a + t) * 0 + Math.sin(a + t) * (t ? l / 2 : 0), Math.cos(a) * d + Math.cos(a + t) * (t ? l / 2 : 0), 0], [0, 0, -(a + t)]]); q(0.07, 0.008, 0.035, 0); [0.028, 0.048].forEach(d => { q(0.022, 0.006, d, 0.95); q(0.022, 0.006, d, -0.95); }); }
-          const flake = skinMerge(arm), white = new THREE.MeshBasicMaterial({ color: 0xe6f8ff });
-          R.flakes = Array.from({ length: 9 }, (_, i) => { const m = keloMesh(flake, white, { shadow: false }); m.scale.setScalar(0.8 + (i % 3) * 0.35); return skinMoving(R.body, m, add); });
-        },
+        model: true, under: ['heart', 'halo', 'ring'], effects: ['heart', 'halo', 'flakes0', 'flakes1', 'flakes2'],
+        stuff: () => ({ crystal: new THREE.MeshPhysicalMaterial({ color: 0xcdf0ff, roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.03, emissive: 0x2a86c0, emissiveIntensity: 0.25 }), snow: new THREE.MeshStandardMaterial({ color: 0xf6fbff, roughness: 0.92 }),
+          cold: new THREE.MeshBasicMaterial({ color: 0x9fecff }), flake: new THREE.MeshBasicMaterial({ color: 0xe6f8ff }),
+          halo: new THREE.MeshBasicMaterial({ map: skinTexture('softdisc', 64, 64, g => { const G = g.createRadialGradient(32, 32, 0, 32, 32, 32); G.addColorStop(0, 'rgba(255,255,255,1)'); G.addColorStop(0.4, 'rgba(255,255,255,0.45)'); G.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = G; g.fillRect(0, 0, 64, 64); }), color: 0x5fdcff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }) }),
+        // a heart that beats, three rings of snowflakes that sink and turn round him (closer in where there is little room), spikes that stand up beside him in a doorway, a crown that lies down under a hat
         update(R) {
-          const t = skinNow(), b = Math.pow(0.5 + 0.5 * Math.sin(t * 2.2), 3);
-          if (R.heart) { R.heart.scale.setScalar(0.92 + 0.16 * b); R.heart.rotation.y = t * 0.5; R.halo.material.opacity = 0.45 + 0.5 * b; }
-          (R.flakes || []).forEach((m, i) => { const a = i * 0.698 + t * (0.35 + (i % 3) * 0.08), r = 0.66 + (i % 4) * 0.06, u = (i * 0.37 + t * 0.09) % 1; m.position.set(Math.sin(a) * r, 1.15 - u * 1.6, Math.cos(a) * r); m.rotation.set(t * 0.7 + i, t * 0.5 + i * 2, t * 0.4); });
+          const t = skinNow(), b = Math.pow(0.5 + 0.5 * Math.sin(t * 2.2), 3), P = R.parts; if (!P) return;
+          P.heart.scale.setScalar(0.92 + 0.16 * b); P.heart.rotation.y = t * 0.5; P.halo.scale.setScalar(0.8 + 0.35 * b); P.halo.children[0].renderOrder = 3;
+          for (let i = 0; i < 3; i++) { const f = P['flakes' + i]; f.rotation.y = t * (0.35 + i * 0.12) * (i & 1 ? -1 : 1); f.position.y = f.userData.home.y + 0.12 * Math.sin(t * 0.6 + i * 2.1); f.scale.setScalar(1 - 0.25 * R.tight); }
+          P.crown.scale.y = 1 - 0.8 * R.hat; P.spikesL.rotation.z = -0.95 * R.tight; P.spikesR.rotation.z = 0.95 * R.tight; P.spikesL.scale.x = P.spikesR.scale.x = 1 - 0.3 * R.tight;
         }
       },
       // 9. Diver
@@ -1322,35 +1304,19 @@ const KELO_SKINS = [
           { kind: 'dome', w: 0.1, h: 0.1, l: 0.15, toe: 0.04, mat: 'cream' },
           { ears: 'none', antenna: false, neck: true, faceFrame: 'cream', face: { yc: 0.3, hy: 0.24, phi: 1.05 }, eyes: { y: 0.33, phi: 0.36, r: 0.066 }, belly: { yc: 0.3, hy: 0.001, phi: 0.01 }, pack: { w: 0.001, h: 0.001, d: 0.001 }, pelvis: { profile: [[0, -0.17], [0.15, -0.17], [0.165, -0.15], [0.21, 0.07], [0.245, 0.075], [0.25, 0.09], [0.25, 0.135], [0.235, 0.145], [0.215, 0.135], [0.2, 0.115], [0, 0.125]], sx: 1.0, sz: 0.92 }, pelvisMat: 'frame' }),
         view: { yaw: 0.3, elev: 0.02 },
-        parts(M, R, add) {
-          const petal = new THREE.MeshPhysicalMaterial({ map: skinRamp('petal', [[0, '#c86a08'], [0.2, '#f59a0c'], [0.55, '#ffc71f'], [1, '#ffe45a']]), roughness: 0.55, sheen: 0.4, sheenColor: 0xfff0a0, side: THREE.DoubleSide });
-          const leaf = new THREE.MeshStandardMaterial({ map: skinTexture('leafveins', 64, 128, g => { const G = g.createLinearGradient(0, 128, 0, 0); G.addColorStop(0, '#3a7a20'); G.addColorStop(1, '#7fbf45'); g.fillStyle = G; g.fillRect(0, 0, 64, 128); g.strokeStyle = 'rgba(205,235,150,0.8)'; g.lineWidth = 2.4; g.beginPath(); g.moveTo(32, 128); g.lineTo(32, 0); g.stroke(); g.lineWidth = 1.2; for (let y = 118; y > 12; y -= 15) { g.beginPath(); g.moveTo(32, y); g.lineTo(2, y - 24); g.moveTo(32, y); g.lineTo(62, y - 24); g.stroke(); } }), roughness: 0.65, side: THREE.DoubleSide });
-          // two rings of petals behind the face, opening and closing slowly; green sepals behind them
-          const ring = (n, len, w, z, off, mat, curl) => skinMerge(Array.from({ length: n }, (_, i) => { const a = (i + off) / n * Math.PI * 2, k = (0.92 + 0.12 * Math.sin(i * 7.3)) * (1 - 0.5 * keloSmooth(0.45, 1, -Math.cos(a)) - 0.12 * keloSmooth(0.6, 1, Math.abs(Math.sin(a)))); return [skinBlade(len * k, w, { cup: 0.35, curl }), [Math.sin(a) * 0.285, 0.305 + Math.cos(a) * 0.275, z], [0, 0, -a]]; }));
-          R.petals = [[17, 0.3, 0.075, -0.01, 0, petal, 0.02], [17, 0.35, 0.08, -0.06, 0.5, petal, 0.16], [14, 0.2, 0.06, -0.14, 0.2, leaf, 0.6]].map(([n, l, w, z, o, m, c]) => skinMoving(R.head, keloMesh(ring(n, l, w, z, o, m, c), m), add));
-          // seeds in the spiral every sunflower has: round the face, and all over the back of the head
-          const seed = new THREE.SphereGeometry(0.013, 6, 5).scale(1, 1.5, 0.7), H = R.headProfile, list = [];
-          for (let i = 0; i < 150; i++) { const q = Math.sqrt((i + 90) / 240), a = i * 2.39996, x = Math.sin(a) * 0.31 * q, y = 0.305 + Math.cos(a) * 0.29 * q, r = keloProfileR(H, y), z2 = r * r - x * x; if (z2 > 0.002) list.push([seed, [x, y, Math.sqrt(z2) * R.HSZ + 0.002], [0, 0, -a]]); }
-          add(R.head, keloMesh(skinMerge(list), M.rubber, { shadow: false }));
-          // the pot: terracotta, soil in it, a leafy collar where the stem comes out
-          add(R.body, keloMesh(new THREE.CircleGeometry(0.21, 26).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x3a2415, roughness: 1 }), { pos: [0, 0.13, 0], shadow: false }));
-          for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + 0.3; add(R.body, keloMesh(skinBlade(0.24, 0.07, { shape: 'leaf', curl: -0.55, cup: 0.3 }), leaf, { pos: [Math.sin(a) * 0.1, 0.13, Math.cos(a) * 0.1], rot: [0.55, a, 0, 'YXZ'].slice(0, 3) })); }
-          // big leaves for shoulders, small ones up the stem
-          ['lArm', 'rArm'].forEach((k, i) => { const s = i ? 1 : -1, lean = skinLean(R, k, 0.8, add); [[0.3, 0.1, 1.95, 0], [0.24, 0.08, 1.7, 0.6], [0.24, 0.08, 1.7, -0.6]].forEach(([l, w, z, y]) => { const g = new THREE.Group(); g.rotation.y = (s > 0 ? 0 : Math.PI) + y; g.position.y = 0.05; g.add(keloMesh(skinBlade(l, w, { shape: 'leaf', curl: 0.35, cup: 0.2 }).rotateY(Math.PI / 2), leaf, { rot: [0, 0, -z] })); lean.add(g); }); });
-          // vines round his arms and legs, with leaves
-          const vine = (k, r, len, turns, dir) => { const pts = []; for (let i = 0; i <= 28; i++) { const f = i / 28, a = f * turns * Math.PI * 2 * dir; pts.push([Math.sin(a) * r, -0.05 - len * f, Math.cos(a) * r]); } add(R[k], skinPipe(pts, 0.01, M.cover, 48, 6)); [0.25, 0.55, 0.85].forEach(f => { const a = f * turns * Math.PI * 2 * dir; add(R[k], keloMesh(skinBlade(0.075, 0.026, { shape: 'leaf', curl: -0.3, nu: 2, nv: 5 }), leaf, { pos: [Math.sin(a) * r, -0.05 - len * f, Math.cos(a) * r], rot: [0.9, a, 0] })); }); };
-          vine('lElbow', 0.05, 0.2, 2, 1); vine('rElbow', 0.05, 0.2, 2, -1); vine('lKnee', 0.06, 0.26, 2, -1); vine('rKnee', 0.06, 0.26, 2, 1);
-          // the bee
-          const bee = new THREE.Group(), fur = new THREE.MeshStandardMaterial({ map: skinTexture('bee', 16, 64, g => { for (let i = 0; i < 6; i++) { g.fillStyle = i % 2 ? '#1d1408' : '#ffbf1a'; g.fillRect(0, i * 11, 16, 11); } }), roughness: 0.9 });
-          bee.add(keloMesh(new THREE.SphereGeometry(0.036, 14, 10).scale(1, 1.35, 1).rotateX(Math.PI / 2), fur)); bee.add(keloMesh(new THREE.SphereGeometry(0.024, 10, 8), M.rubber, { pos: [0, 0.004, 0.052] }));
-          const wingM = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false });
-          R.beeWings = [-1, 1].map(s => { const p = new THREE.Group(); p.position.y = 0.03; p.add(keloMesh(new THREE.CircleGeometry(0.034, 12).scale(1.3, 0.7, 1).rotateX(-Math.PI / 2), wingM, { pos: [s * 0.045, 0, 0], shadow: false })); bee.add(p); return p; });
-          R.bee = skinMoving(R.group, bee, add);
+        model: true, effects: ['bee', 'beewingL', 'beewingR'], under: ['leaf'],
+        stuff() {
+          const both = o => new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, ...o });
+          return { petal: both({ map: skinRamp('petal', [[0, '#c86a08'], [0.2, '#f59a0c'], [0.55, '#ffc71f'], [1, '#ffe45a']]), roughness: 0.55 }), daisy: both({ color: 0xffffff, roughness: 0.6 }), clay: new THREE.MeshStandardMaterial({ color: 0xa8542c, roughness: 0.85 }), soil: new THREE.MeshStandardMaterial({ color: 0x2f1d10, roughness: 1 }),
+            leaf: both({ map: skinTexture('leafveins', 64, 128, g => { const G = g.createLinearGradient(0, 128, 0, 0); G.addColorStop(0, '#3a7a20'); G.addColorStop(1, '#7fbf45'); g.fillStyle = G; g.fillRect(0, 0, 64, 128); g.strokeStyle = 'rgba(205,235,150,0.8)'; g.lineWidth = 2.4; g.beginPath(); g.moveTo(32, 128); g.lineTo(32, 0); g.stroke(); g.lineWidth = 1.2; for (let y = 118; y > 12; y -= 15) { g.beginPath(); g.moveTo(32, y); g.lineTo(2, y - 24); g.moveTo(32, y); g.lineTo(62, y - 24); g.stroke(); } }), roughness: 0.65 }),
+            fur: new THREE.MeshStandardMaterial({ map: skinTexture('bee', 16, 64, g => { for (let i = 0; i < 6; i++) { g.fillStyle = i % 2 ? '#1d1408' : '#ffbf1a'; g.fillRect(0, i * 11, 16, 11); } }), roughness: 0.9 }), gauze: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }) };
         },
+        // petals that breathe, and close where there is little room or a hat goes on; a bee that circles him
         update(R) {
-          const t = skinNow(), run = skinStride(R);
-          (R.petals || []).forEach((p, i) => { const k = 1 + 0.025 * Math.sin(t * 1.3 + i); p.scale.set(k, k, 1); p.position.y = 0.305 * (1 - k); p.rotation.z = 0.02 * Math.sin(t * 0.8 + i * 1.7) * (1 + run); });
-          if (R.bee) { const a = t * 1.5; R.bee.position.set(Math.cos(a) * (0.72 + 0.1 * Math.sin(t * 2.3)), 2.05 + 0.2 * Math.sin(t * 1.9), Math.sin(a) * 0.72); R.bee.rotation.set(0, -a, 0.2 * Math.sin(t * 5)); R.beeWings.forEach((w, i) => { w.rotation.z = (i ? 1 : -1) * 0.7 * Math.sin(t * 60); }); }
+          const t = skinNow(), run = skinStride(R), P = R.parts; if (!P) return;
+          const shut = 1 - 0.28 * R.tight * (1 - R.hat) - 0.32 * R.hat;
+          for (let i = 0; i < 3; i++) { const p = P['petals' + i], k = (1 + 0.025 * Math.sin(t * 1.3 + i)) * shut; p.scale.set(k, k, 1 + 0.6 * R.tight); p.rotation.z = 0.02 * Math.sin(t * 0.8 + i * 1.7) * (1 + run); }
+          const a = t * 1.5; P.bee.position.set(Math.cos(a) * (0.72 + 0.1 * Math.sin(t * 2.3)), 1.0 + 0.2 * Math.sin(t * 1.9), Math.sin(a) * 0.72); P.bee.rotation.set(0, -a, 0.2 * Math.sin(t * 5)); P.beewingL.rotation.z = -0.7 * Math.sin(t * 60); P.beewingR.rotation.z = 0.7 * Math.sin(t * 60);
         }
       },
       // 11. Movie Camera
@@ -1365,39 +1331,17 @@ const KELO_SKINS = [
           { kind: 'dome', w: 0.088, h: 0.085, l: 0.17, toe: 0.05 },
           { ears: 'none', antenna: false, mouth: false, cheeks: false, face: null, eyes: { y: 0.18, x: 0, r: 0.075, one: true, lift: 0.155 }, belly: { yc: 0.3, hy: 0.001, phi: 0.01 }, pack: { w: 0.001, h: 0.001, d: 0.001 }, pelvisMat: 'shell' }),
         view: { yaw: 0.65, elev: 0.05 },
-        parts(M, R, add) {
-          const black = M.cover, gold = M.shell, turn = (p, z, y = 0.18) => keloMesh(new THREE.LatheGeometry(p.map(v => new THREE.Vector2(...v)), 36).rotateX(Math.PI / 2), black, { pos: [0, y, z] });
-          // the lens: a black barrel in steps, gold focus rings, deep coloured glass his eye looks out of, and a hood with barn doors
-          add(R.head, turn([[0.155, 0], [0.155, 0.05], [0.135, 0.055], [0.135, 0.11], [0.15, 0.115], [0.15, 0.17], [0.125, 0.17], [0.115, 0.145], [0, 0.14]], 0.25));
-          [[0.157, 0.275], [0.138, 0.33], [0.152, 0.392]].forEach(([r, z]) => add(R.head, keloMesh(new THREE.TorusGeometry(r, 0.008, 8, 36), gold, { pos: [0, 0.18, z], shadow: false })));
-          const coat = new THREE.MeshPhysicalMaterial({ color: 0x3a1c7a, metalness: 0.2, roughness: 0.02, clearcoat: 1, transparent: true, opacity: 0.22, depthWrite: false }), dome = keloMesh(new THREE.SphereGeometry(0.19, 26, 10, 0, Math.PI * 2, 0, 0.7).rotateX(Math.PI / 2).translate(0, 0, -0.19 * Math.cos(0.7)), coat, { pos: [0, 0.18, 0.4], shadow: false }); dome.renderOrder = 3; add(R.head, dome);
-          [[0, 0.31, 0.45, -0.5, 0.3, 0.1], [0, 0.05, 0.45, 0.5, 0.3, 0.1]].forEach(([x, y, z, a, w, h]) => add(R.head, keloMesh(keloRoundedBox(w, 0.008, h, 0.003, 0.002), black, { pos: [x, y + (a < 0 ? 0.035 : -0.035), z], rot: [a, 0, 0] })));
-          // the camera's body: panel lines, a viewfinder, a crank, vents, the red recording light
-          [-1, 1].forEach(s => { add(R.head, keloMesh(keloRoundedBox(0.008, 0.26, 0.36, 0.03, 0.002), M.cream, { pos: [s * 0.153, 0.18, -0.02], shadow: false })); [0, 1, 2, 3].forEach(i => add(R.head, keloMesh(keloRoundedBox(0.006, 0.012, 0.12, 0.004, 0.001), black, { pos: [s * 0.159, 0.12 + i * 0.03, -0.12], shadow: false }))); });
-          add(R.head, keloMesh(keloRoundedBox(0.07, 0.07, 0.3, 0.015, 0.006), black, { pos: [-0.2, 0.29, -0.02] })); add(R.head, keloMesh(new THREE.CylinderGeometry(0.045, 0.036, 0.07, 18).rotateX(Math.PI / 2), M.rubber, { pos: [-0.2, 0.29, -0.2] }));
-          const crank = new THREE.Group(); crank.position.set(0.175, 0.2, 0.06); crank.add(keloMesh(new THREE.CylinderGeometry(0.03, 0.03, 0.02, 16).rotateZ(Math.PI / 2), gold)); crank.add(keloMesh(keloRoundedBox(0.012, 0.1, 0.018, 0.006, 0.002), gold, { pos: [0.012, 0.045, 0] })); crank.add(keloMesh(new THREE.CylinderGeometry(0.012, 0.012, 0.05, 10).rotateZ(Math.PI / 2), black, { pos: [0.04, 0.09, 0] })); keloJoinRigid(crank, new Set()); R.crank = skinMoving(R.head, crank, add);
-          const rec = keloMesh(new THREE.SphereGeometry(0.02, 12, 8), new THREE.MeshBasicMaterial({ color: 0xff2a1a }), { pos: [0.11, 0.315, 0.262], shadow: false }); R.rec = skinMoving(R.head, rec, add);
-          // two big reels one behind the other, wound with film, five holes in each side
-          const side = r => { const sh = new THREE.Shape(); sh.absarc(0, 0, r, 0, Math.PI * 2); for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2, h = new THREE.Path(); h.absarc(Math.sin(a) * r * 0.6, Math.cos(a) * r * 0.6, r * 0.24, 0, Math.PI * 2, true); sh.holes.push(h); } return new THREE.ExtrudeGeometry(sh, { depth: 0.01, bevelEnabled: true, bevelSize: 0.004, bevelThickness: 0.003, bevelSegments: 1, curveSegments: 20 }).rotateY(Math.PI / 2); };
-          R.reels = [[0.17, 0.53, 0.115], [0.2, 0.6, -0.225]].map(([r, y, z]) => { const g = new THREE.Group(); g.position.set(0, y, z); [-0.05, 0.036].forEach(x => g.add(keloMesh(side(r), gold, { pos: [x, 0, 0] }))); g.add(keloMesh(new THREE.CylinderGeometry(r * 0.82, r * 0.82, 0.07, 30).rotateZ(Math.PI / 2), M.rubber)); g.add(keloMesh(new THREE.CylinderGeometry(0.025, 0.025, 0.13, 12).rotateZ(Math.PI / 2), M.cream)); keloJoinRigid(g, new Set()); g.userData.r = r; return skinMoving(R.head, g, add); });
-          add(R.head, keloMesh(keloRoundedBox(0.06, 0.06, 0.36, 0.015, 0.005), black, { pos: [0, 0.38, -0.05] }));
-          // the film-strip sash, lying on his chest from shoulder to hip and round his back
+        model: true, hood: [1, 1, 1.32], under: ['dress'],
+        stuff() {
           const film = skinTexture('film', 256, 32, g => { g.fillStyle = '#15161a'; g.fillRect(0, 0, 256, 32); for (let i = 0; i < 8; i++) { const G = g.createLinearGradient(i * 32, 6, i * 32, 26); G.addColorStop(0, ['#ff8a4a', '#ffb347', '#e85a6a', '#7a5cff'][i % 4]); G.addColorStop(1, '#3a1a4a'); g.fillStyle = G; g.fillRect(i * 32 + 3, 7, 26, 18); g.fillStyle = '#f4ead0'; for (let k = 0; k < 4; k++) { g.fillRect(i * 32 + 2 + k * 8, 2, 4, 3); g.fillRect(i * 32 + 2 + k * 8, 27, 4, 3); } } });
-          const T = R.torsoProfile, sash = keloGrid(64, 3, (u, v) => { const a = u * Math.PI * 2, y = 0.33 + 0.2 * Math.sin(a) * 1 + (v - 0.5) * 0.085, r = keloProfileR(T, y) + 0.012; return [-Math.sin(a) * r * R.TSX * -1, y, Math.cos(a) * r * R.TSZ]; }, true), uv = sash.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * 3);
-          add(R.body, keloMesh(sash, new THREE.MeshStandardMaterial({ map: film, emissiveMap: film, emissive: 0xffffff, emissiveIntensity: 0.25, roughness: 0.3, side: THREE.DoubleSide })));
-          // a trophy star, a bow tie, a cape of red velvet
-          const st = new THREE.Shape(); for (let i = 0; i <= 10; i++) { const a = i * Math.PI / 5, r = i % 2 ? 0.026 : 0.062; st[i ? 'lineTo' : 'moveTo'](Math.sin(a) * r, Math.cos(a) * r); }
-          const star = skinOnShape(keloMesh(new THREE.ExtrudeGeometry(st, { depth: 0.012, bevelEnabled: true, bevelSize: 0.006, bevelThickness: 0.008, bevelSegments: 1 }), new THREE.MeshStandardMaterial({ color: 0xfff0b8, metalness: 0.9, roughness: 0.12, emissive: 0xffc040, emissiveIntensity: 0.6 })), T, R.TSX, R.TSZ, 0.46, -0.45, 0.01); add(R.body, star);
-          const bow = s => keloGrid(6, 6, (u, v) => [s * (0.012 + 0.085 * v), (u - 0.5) * (0.03 + 0.06 * v), 0.014 * Math.cos((u - 0.5) * 9) * (1 - v * 0.4)]);
-          const velvet = skinStuff('terry', 0x9c0f1e, { side: THREE.DoubleSide, sheen: 1, sheenColor: new THREE.Color(0xff5a5a), sheenRoughness: 0.35 });
-          const tie = new THREE.Group(); tie.position.set(0, 0.62, 0.155); tie.add(keloMesh(bow(1), velvet), keloMesh(bow(-1), velvet), keloMesh(keloRoundedBox(0.032, 0.04, 0.03, 0.01, 0.004), gold)); add(R.body, tie);
-          skinHang(R, add, 26, 12, (u, v) => { const q = u * 2 - 1, a = Math.PI + q * 1.15, w = 0.03 * Math.cos(q * 17) * Math.min(1, v * 1.6), r = 0.215 + 0.17 * v + w; return [Math.sin(a) * r * 1.12, 0.6 - 0.05 * q * q - 1.02 * v, Math.cos(a) * r * 0.95 - 0.02]; }, velvet, { gap: 0.03, swing: 0.7 });
+          return { film: new THREE.MeshStandardMaterial({ map: film, emissiveMap: film, emissive: 0xffffff, emissiveIntensity: 0.25, roughness: 0.3, side: THREE.DoubleSide }), gem: new THREE.MeshStandardMaterial({ color: 0xfff0b8, metalness: 0.9, roughness: 0.12, emissive: 0xffc040, emissiveIntensity: 0.6 }), rec: new THREE.MeshBasicMaterial({ color: 0xff2a1a }),
+            silk: new THREE.MeshStandardMaterial({ color: 0x8c0c1a, roughness: 0.45 }), velvet: skinStuff('terry', 0x9c0f1e, { side: THREE.DoubleSide, sheen: 1, sheenColor: new THREE.Color(0xff5a5a), sheenRoughness: 0.35 }) };
         },
-        update(R, dt) {
-          const t = skinNow(), run = skinStride(R); R.wind = (R.wind || 0) + (dt || 0.016) * (0.9 + run * 3);
-          (R.reels || []).forEach(g => { g.rotation.x = R.wind * 0.2 / g.userData.r; });
-          if (R.crank) R.crank.rotation.x = -R.wind * 1.6;
-          if (R.rec) R.rec.visible = t % 1.2 < 0.75;
+        // the reels wind (faster as he runs), the crank turns, the recording light blinks; the reels fold down under a hat
+        update(R, dt = 1 / 60) {
+          const t = skinNow(), run = skinStride(R), P = R.parts; if (!P) return; R.wind = (R.wind || 0) + dt * (0.9 + run * 3);
+          P.reel0.rotation.x = R.wind * 1.15; P.reel1.rotation.x = R.wind * 0.95; P.crank.rotation.x = -R.wind * 1.6; P.rec.visible = t % 1.2 < 0.75;
+          P.reels.scale.setScalar(1 - 0.72 * R.hat); P.reels.position.y = P.reels.userData.home.y - 0.12 * R.hat;
         }
       },
       // 12. Detective
@@ -1531,40 +1475,32 @@ const KELO_SKINS = [
       {
         id: 'aurora_borealis', name: 'Northern Lights', category: 'cosmic', priceCents: 649, currency: 'USD', rarity: 'legendary',
         blurb: 'A slim robot with one eye, an ice crown and green and purple lights flowing behind him.',
-        palette: { shell: { color: 0x0d2b3e, metalness: 0.5, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.05 }, cream: { color: 0x9ff5e0, metalness: 0.2, roughness: 0.15, clearcoat: 1 }, cover: { color: 0x0a1a2c, metalness: 0.6, roughness: 0.25 }, joint: { color: 0x2ad6a8, roughness: 0.4, emissive: 0x1fd6a0, emissiveIntensity: 0.6 }, rubber: { color: 0x0a1a2c }, amber: { color: 0x7dffd8, emissive: 0x2affb8, emissiveIntensity: 1 }, glass: { color: 0x04101a }, eye: { color: 0xc8fff0 }, eyeGlow: { color: 0x34f5b0, opacity: 0.7 }, led: { color: 0xa78bfa } },
+        palette: { shell: { color: 0x1a5680, metalness: 0.5, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.05 }, cream: { color: 0x9ff5e0, metalness: 0.2, roughness: 0.15, clearcoat: 1 }, cover: { color: 0x2a4a86, metalness: 0.6, roughness: 0.28 }, joint: { color: 0x2ad6a8, roughness: 0.4, emissive: 0x1fd6a0, emissiveIntensity: 0.6 }, rubber: { color: 0x0a1a2c }, amber: { color: 0x7dffd8, emissive: 0x2affb8, emissiveIntensity: 1 }, glass: { color: 0x04101a }, eye: { color: 0xc8fff0 }, eyeGlow: { color: 0x34f5b0, opacity: 0.7 }, led: { color: 0xa78bfa } },
         shape: _shape({ kind: 'lathe', profile: [[0, 0.02], [0.05, 0.03], [0.15, 0.16], [0.27, 0.34], [0.33, 0.45], [0.31, 0.51], [0.2, 0.57], [0, 0.6]], sx: 1.0, sz: 0.72 },
           { kind: 'lathe', profile: [[0, -0.02], [0.085, 0], [0.1, 0.1], [0.11, 0.24], [0.15, 0.38], [0.215, 0.5], [0.23, 0.56], [0.15, 0.62], [0, 0.64]], sx: 1.05, sz: 0.76 },
           { kind: 'capsule', shoulder: 0.066, upper: [0.044, 0.036], elbow: 0.042, fore: [0.05, 0.036] },
           { kind: 'capsule', hip: 0.066, thigh: [0.064, 0.05], knee: 0.05, shin: [0.05, 0.062] },
           { kind: 'ball', w: 0.078, h: 0.09, l: 0.17, toe: 0.05 },
-          { ears: 'none', antenna: false, mouth: false, cheeks: false, face: { yc: 0.4, hy: 0.1, phi: 0.95 }, faceFrame: 'cream', eyes: { y: 0.4, phi: 0, r: 0.075, one: true, sx: 1.5, lift: 0.014 }, belly: { yc: 0.3, hy: 0.001, phi: 0.01 }, pack: { w: 0.001, h: 0.001, d: 0.001 }, pelvis: { profile: [[0, -0.12], [0.06, -0.11], [0.12, -0.04], [0.12, 0.03], [0.09, 0.09], [0, 0.1]], sx: 1.15, sz: 0.85 }, pelvisMat: 'shell' }),
+          { ears: 'none', antenna: false, mouth: false, cheeks: false, face: { yc: 0.4, hy: 0.1, phi: 0.95 }, faceFrame: 'cream', eyes: { y: 0.4, phi: 0, r: 0.075, one: true, sx: 1.5, lift: 0.026 }, belly: { yc: 0.3, hy: 0.001, phi: 0.01 }, pack: { w: 0.001, h: 0.001, d: 0.001 }, pelvis: { profile: [[0, -0.12], [0.06, -0.11], [0.12, -0.04], [0.12, 0.03], [0.09, 0.09], [0, 0.1]], sx: 1.15, sz: 0.85 }, pelvisMat: 'shell' }),
         view: { yaw: 0.4, elev: 0.02 },
-        parts(M, R, add) {
+        model: true, under: ['plates'], effects: ['veil', 'veil0', 'veil1', 'veil2'],
+        stuff() {
           // the curtain: rays of light, green at the hem, violet and gone at the top
           const veil = skinTexture('aurora', 256, 128, (g, N, r) => {
             for (let x = 0; x < N; x++) { const k = 0.45 + 0.3 * Math.sin(x * 0.0491) + 0.25 * Math.sin(x * 0.1718 + 1) * Math.sin(x * 0.0245), a = Math.max(0.1, Math.min(1, k + (r() - 0.5) * 0.3)), G = g.createLinearGradient(0, 128, 0, 0);
               [[0, `rgba(190,255,225,0)`], [0.05, `rgba(200,255,225,${a})`], [0.2, `rgba(50,255,165,${a})`], [0.5, `rgba(40,205,215,${a * 0.75})`], [0.78, `rgba(150,95,255,${a * 0.6})`], [1, 'rgba(210,80,255,0)']].forEach(([p, c]) => G.addColorStop(p, c)); g.fillStyle = G; g.fillRect(x, 0, 1, 128); }
           });
-          const light = () => skinLit(veil, { transparent: true, depthWrite: false, opacity: 0.95 });
-          R.veils = [[0.44, 1.3, 1.95, -0.86, 0], [0.62, 1.05, 1.8, -0.62, 2.2], [0.35, 1.5, 0.8, 0.52, 4.1]].map(([rad, half, h, y, ph], i) => {
-            const f = (u, v) => { const a = Math.PI + (u * 2 - 1) * half; return [Math.sin(a) * rad * (1 + 0.25 * (1 - v)), y + h * v * (i === 2 ? 1 : 0.8), Math.cos(a) * rad * 0.8 - 0.14]; };
-            const m = keloMesh(keloGrid(36, 5, f), light(), { shadow: false }); m.renderOrder = 3 + i; m.frustumCulled = false; m.userData.wave = { base: null, ph, rad };
-            return skinMoving(R.body, m, add);
-          });
-          // a crown of clear ice spires, and one in his breast
-          const ice = new THREE.MeshPhysicalMaterial({ color: 0xc8fff2, metalness: 0.1, roughness: 0.06, clearcoat: 1, flatShading: true, emissive: 0x2affc0, emissiveIntensity: 0.28 });
-          const spire = (r, h) => keloGrid(6, 3, (u, v) => { const a = u * Math.PI * 2, q = [0.55, 1, 0.8, 0][Math.round(v * 3)] * r, y = [0, 0.2, 0.72, 1][Math.round(v * 3)] * h; return [Math.sin(a) * q, y, Math.cos(a) * q]; }, true);
-          add(R.head, keloMesh(skinMerge([-3, -2, -1, 0, 1, 2, 3].map(i => [spire(0.042 - Math.abs(i) * 0.004, 0.4 - Math.abs(i) * 0.065), [i * 0.066, 0.545 - i * i * 0.009, -0.03], [-0.12, 0, -i * 0.17]])), ice));
-          add(R.body, skinOnShape(keloMesh(skinMerge([[spire(0.05, 0.13), [0, 0, 0]], [spire(0.05, 0.13), [0, 0, 0], [Math.PI, 0, 0]]]), ice), R.torsoProfile, R.TSX, R.TSZ, 0.46, 0, 0.012));
-          // long crystal pauldrons, and light running down his limbs
-          ['lArm', 'rArm'].forEach((k, i) => { const s = i ? 1 : -1; skinLean(R, k, 0.6, add).add(keloMesh(skinMerge([0, 1, 2].map(j => [spire(0.036 - j * 0.006, 0.2 - j * 0.045), [s * (0.02 + j * 0.022), 0.03 - j * 0.02, 0], [0, 0, -s * (0.75 + j * 0.42)]])), ice)); });
-          const run = skinGlow(0x5dffc8, 1);
-          [['lArm', 0.26, 0.043], ['rArm', 0.26, 0.043], ['lElbow', 0.2, 0.048], ['rElbow', 0.2, 0.048], ['lLeg', 0.3, 0.06], ['rLeg', 0.3, 0.06], ['lKnee', 0.28, 0.056], ['rKnee', 0.28, 0.056]].forEach(([k, l, z]) => add(R[k], keloMesh(keloRoundedBox(0.012, l, 0.01, 0.005, 0.002), run, { pos: [0, -l / 2 - 0.07, z], shadow: false })));
+          return { veil: skinLit(veil, { transparent: true, depthWrite: false, opacity: 0.95 }), glow: skinGlow(0x5dffc8, 1), frost: new THREE.MeshPhysicalMaterial({ color: 0xe4fff8, roughness: 0.12, clearcoat: 1, emissive: 0x2affc0, emissiveIntensity: 0.16 }),
+            crystal: new THREE.MeshPhysicalMaterial({ color: 0xc8fff2, metalness: 0.1, roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.03, emissive: 0x2affc0, emissiveIntensity: 0.28 }) };
         },
+        // the curtains wave, and draw in where there is little room; the antlers lie back under a hat
         update(R) {
           const t = skinNow(), run = skinStride(R);
-          (R.veils || []).forEach(m => {
-            const W = m.userData.wave, P = m.geometry.attributes.position; if (W.geo !== m.geometry) { W.geo = m.geometry; W.base = P.array.slice(); }
+          const P0 = R.parts; if (!P0) return;
+          P0.crown.scale.y = 1 - 0.85 * R.hat; P0.antlers.scale.set((1 - 0.18 * R.tight) * (1 - 0.25 * R.hat), 1 - 0.75 * R.hat, 1); P0.antlers.rotation.x = -0.5 * R.hat;
+          [0, 1, 2].forEach(i => {
+            const m = P0['veil' + i], W = m.userData.wave || (m.userData.wave = { ph: [0, 2.2, 4.1][i], rad: [0.44, 0.62, 0.4][i] }); m.renderOrder = 3 + i; m.scale.setScalar(1 - 0.3 * R.tight); if (i === 2) m.position.y = 0.2 * R.tight;
+            const P = m.geometry.attributes.position; if (W.geo !== m.geometry) { W.geo = m.geometry; W.base = P.array.slice(); }
             const A = P.array, B = W.base, uv = m.geometry.attributes.uv.array;
             for (let i = 0, j = 0; i < A.length; i += 3, j += 2) { const u = uv[j], v = uv[j + 1], d = 0.055 * Math.sin(u * 13 + t * 1.5 + W.ph) + 0.035 * Math.sin(u * 29 - t * 2.1 + W.ph), q = 1 + d / W.rad * (0.5 + v * 0.5); A[i] = B[i] * q; A[i + 2] = B[i + 2] - Math.abs(d) * 0.8 - run * 0.16 * (1 - v); }
             P.needsUpdate = true; m.material.opacity = 0.82 + 0.16 * Math.sin(t * 0.9 + W.ph);

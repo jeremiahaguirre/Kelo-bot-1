@@ -92,7 +92,9 @@ async function gloveAt(ctx, st, spot, fn) {
       weldRig.hand.left = weldRig.hand.right = null; weldRig.ik.left = weldRig.ik.right = null;
       // (his arms go on from where they are drawn now)
       weldArmsAsDrawn(); ['left', 'right'].forEach(k => { weldRig.ik[k] = weldRig.drawnPalm.bent[k].slice(); });
-      try { await weldTurnTo(ry + Math.PI); await fn(at, node, model); await weldWait(250); } finally { weldRig.pose = null; weldRig.active = false; weldRig.face = null; }
+      // (and his first reach from where his palms are now: it began at the hanging arm's, 46 cm off, in one frame)
+      const palms = () => { keloGroup.updateMatrixWorld(true); [['left', keloLeftHand, keloLeftArm, keloLeftElbow], ['right', keloRightHand, keloRightArm, keloRightElbow]].forEach(([k, h, a, e]) => { const p = weldPalmWorld(new THREE.Vector3(), h); p.userData = 'palm'; weldRig.hand[k] = p; weldRig.ik[k] = [a.rotation.x, a.rotation.z, e.rotation.x, a.rotation.y]; }); };
+      try { await weldTurnTo(ry + Math.PI); palms(); await fn(at, node, model); await weldWait(250); } finally { weldRig.pose = null; weldRig.active = false; weldRig.face = null; }
       return true;
     }
 // Both on. True when he has them on

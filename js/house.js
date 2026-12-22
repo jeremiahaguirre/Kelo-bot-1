@@ -685,7 +685,8 @@ function buildKeloHouse3D() {
       for (let z = -d / 2 + 0.45; z < d / 2 - 0.1; z += 0.45) walls.push([-w / 2, z], [w / 2, z]);
       walls.push([chimX, chimZ]);
       [[-half, pz0 + 0.65], [-half, pz1], [half, pz0 + 0.65], [half, pz1], [-gap - 0.6, pz1], [gap + 0.6, pz1]].forEach(p => walls.push(p));
-      const furniture = [[0.35, -d / 2 + 0.45, 0.45], [2.85, -d / 2 + 0.6, 0.5], [3.4, -d / 2 + 0.6, 0.45], [nsX, nsZ, 0.3]];
+      // (the bookshelf is 1.6 wide and 0.44 deep: three circles along it, so he can stand close enough to take a book)
+      const furniture = [[bsX - 0.55, bsZ, 0.25], [bsX, bsZ, 0.25], [bsX + 0.55, bsZ, 0.25], [2.85, -d / 2 + 0.6, 0.5], [3.4, -d / 2 + 0.6, 0.45], [nsX, nsZ, 0.3]];
       HOUSE.obstacles = walls.map(([x, z]) => ({ x: wx(x), z: wz(z), r: 0.32 }))
         .concat(furniture.map(([x, z, r]) => ({ x: wx(x), z: wz(z), r })));
       // Added once the rest of the scene is built, so the seeded valley trees keep their old spots and ids

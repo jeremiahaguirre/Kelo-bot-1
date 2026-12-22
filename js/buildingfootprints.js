@@ -43,6 +43,18 @@ const BUILDING_FOOTPRINTS = {
   'casting-skid.glb': [
 
   ],
+  'chore-book.glb': [
+
+  ],
+  'chore-brushpole.glb': [
+
+  ],
+  'chore-hosereel.glb': [
+
+  ],
+  'chore-ladder.glb': [
+
+  ],
   'chore-mower.glb': [
     [-0.298, 0.806, -0.253, 1.034],
     [-0.298, 1.501, -0.253, 1.679],
@@ -95,6 +107,9 @@ const BUILDING_FOOTPRINTS = {
     [0.178, 0.012, 0.212, 0.368],
     [0.192, 0.531, 0.238, 0.709],
     [0.266, 0.803, 0.28, 1.143]
+  ],
+  'chore-snowshovel.glb': [
+
   ],
   'fuel-bowser.glb': [
     [-1.24, -0.45, -1.2, 0.45],

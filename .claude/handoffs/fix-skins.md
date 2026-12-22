@@ -1,10 +1,17 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
 Branch fix/skins, from trial/fortyfourth 9743b9a0 (Skins #1). No game file is changed yet: step 1 (review) is done, steps 2 to 4 are open.
 
-## Done
-- `scripts/skin-sheets.cjs`: contact sheets of every skin in the built game, one spot, one light, fixed poses (`scripts/skin-poses.json`; two runs differ by 2 to 5 of 255 on average). Drawn without the bloom pass. Sheets of today's skins: `.claude/handoffs/fix-skins/before/` (day angle, side, back, face, hands, walk, sit, sitback, up, crouch; night and rain angle and face).
-- `tests/skin-fit.js`: how deep each skin's own parts go into his head, torso, arms and legs through his real walk, run, sit, crouch, kneel, reach and arms-up clips (cm; Classic is clear). A helper, not a test yet: `node tests/skin-fit.js [ids]`, 22 s for all.
-- "cm" below is from that tool, the rest was seen on the sheets or read in js/skins.js (marked "code").
+## Jeremiah's own words (2026-12-22, to Skins #2; they lead)
+- "make sure the ones taged legendary actually look legendary"; "not just material wise but I want it to be fun, like actually different" with two pictures of cartoon robots of very different builds (egg, TV head, cyclops, glass dome, flared shins) as inspiration, "thats for the legendary ones only". The pictures are stock art: never copy one or put them in the repo.
+- So every legendary is its own kind of body, with a big shape, something that moves, and light or a rich material. Rare and epic stay simpler.
+
+## Done (Skins #1: review; Skins #2: below)
+- `scripts/skin-sheets.cjs` (views now also `feet`), `tests/skin-fit.js` (22 s, a helper, not a test yet), before sheets in `fix-skins/before/`, after sheet of ten legendaries (day, back, walking, night) `fix-skins/after/legendary-1.jpg`. `scripts/skin-cost.cjs <site>`: build time, draws, triangles, update time a skin.
+- Shared (js/kelo-body.js): `keloGrid` (sculpted surface), box boots are real boots (`keloBootParts`; heel, instep, toe, shaft, sole), boots wider than his stance stand further out, a rubber waist closes every gap, his neck reaches a box chest, `hose` limbs, a single eye (`eyes.one`, phi or x 0).
+- Shared (js/skins.js): real surfaces (`skinStuff`, palette `surface:`; own drawn carbon, ice, scales, hammered, obsidian in `SKIN_DRAWN`; shared pictures survive a skin change), sculpting (`skinBlade`, `skinMerge`, `skinRamp`, `skinPipe`), `skinMoving`, `skinLean` (shoulder parts lean part way with his arm), `skinHang` (cloth that lies on his legs), `skinFlatten` (fixed assemblies join: fewer draws).
+- Ten legendaries rebuilt: solar_flare, aurora_borealis, copper_foundry, cobalt_racer, sunflower_field, glacial_frost, sunset_studio, venice_pastel, kuber_vip, obsidian_star. The table below is the state BEFORE.
+- Checked: 40 affected test files (561 tests) passed before the last three small edits (flatten, neck, skate wheels); after them 32 tests of 6 files passed. 0 page errors in the sheets. Skin change builds in 16 to 50 ms (before 12 to 25), so near the 50 ms limit.
+- Measured, still open: skin parts in his thighs when kneeling: solar_flare 7.2 cm, kuber_vip 5.2, venice_pastel 5.4, copper_foundry 5.1; sunflower_field petals 5.4 in the chest (arms up), glacial_frost shoulders 5.2. Draws are up to 29 more than before (venice 83 to 112 before its wheels were paired; copper 77 to 98; cobalt 82 to 100). Frame time on Low and High and the first draw after a change: NOT measured.
 
 ## Review, worst first
 Shared faults: (A) box boots are flat slabs wider than his stance (half width 0.13 to 0.18 u, legs 0.12 u from the middle), so both feet join into one plate: titanium_pro, arctic_rescue, cobalt_racer, copper_foundry, lake_emerald, pacific_surfer, explorer, clockwork. (B) the torso starts at y 0.16 u, his hips end at 0.10: the upper body floats, daylight through the waist: titanium_pro, carbon_stealth, cobalt_racer, copper_foundry, autumn_maple. (C) no `belly`/`pack` of their own: Classic's belly plate and backpack show under their parts. (D) plain colour only, no cloth, leather, wood or metal surface (code: none uses js/materials.js).
@@ -42,16 +49,15 @@ Shared faults: (A) box boots are flat slabs wider than his stance (half width 0.
 | nebula | Head ring clips the antenna; moons 2.8 cm into the forearms; stars hard to see by day |
 | classic | Clear. Keep; finer seams only |
 
-Not reviewed yet: gloves on, welding hood, helmet and tools on each skin; the picker's pictures (same builder as the sheets, code; not looked at); moving parts over time (the sheets are stills).
+Not reviewed yet: gloves on, welding hood, helmet and tools on each skin (the new builds have other forearms and heads); the picker's pictures; moving parts over time (stills only).
 
 ## Next
-1. Shared fixes in js/kelo-body.js: box boots shaped like boots and never wider than his stance; torso floor so no skin floats at the waist. Then the skins, in table order, committed a few at a time; the first ten stay recognisable.
-2. Big heads (explorer, twirl, kitbot, spark): bones and clips may not change, so make the pads and cuffs slimmer or the head sides narrower; measure with tests/skin-fit.js.
-3. Turn tests/skin-fit.js into a test: every skin under a limit (Classic 0), waist closed, feet apart, each part touching him unless it is meant to hover.
-4. Gloves, hood, helmet and tools per skin (scripts/live-gloves.cjs); equip freeze (no frame over 50 ms), frame time and draws per skin before and after, Low and High (scripts/perf-lib.cjs); after sheets; old save with three skins; full gates; READY.
-
-## Findings for others (read in code, not run)
-- Gloves #6: `weldGloveFore` (js/weldgloves.js:340) keeps the forearm size by hand joint, and a skin change keeps the same joint, so a cuff made on a thin-armed skin stays that size on a thick-armed one.
+1. Legendaries of the first ten, which Jeremiah approved: spark, ember, aegis, nebula, clockwork: recognisable, but pushed further (Ember real scales, sculpted snout, wings of skin; Aegis cloth by `skinHang`, pauldrons by `skinLean`; ...).
+2. Rare and epic, simpler: titanium_pro, carbon_stealth, arctic_rescue, okanagan_pine, autumn_maple, lake_emerald, hollywood_noir, pacific_surfer, cyber_synth, nebula_violet. Boots and waist are already right there.
+3. explorer, twirl, kitbot, marshmallow: fit in the big heads, skirt with `skinHang` (closed), knit; slimmer pads and cuffs.
+4. The open clips and draws above; build time under 40 ms; frame time and first draw, Low and High.
+5. `weldGloveFore` (js/weldgloves.js:340) forgets the old skin's forearm; gloves, hood, helmet and tools per skin; picker pictures.
+6. tests/skin-fit.js as a gate test (limit, feet apart, waist closed, every legendary has moving parts); merge origin/trial/fortyfifth; full gates; old save with three skins; READY.
 
 ## Commands
-`npm ci && npm run build:site`, copy `_site` aside as the before build. `VIEWS=angle,sit LIGHTS=day node scripts/skin-sheets.cjs _site <out> high [ids]` (about 10 s a view for 30 skins after a 30 s start; run at most three side by side).
+`npm ci && npm run build:site`, copy `_site` aside as the before build. `VIEWS=angle,sit LIGHTS=day node scripts/skin-sheets.cjs _site <out> high [ids]` (about 20 s). `node tests/skin-fit.js [ids]`. `node scripts/skin-cost.cjs _site`.

@@ -142,11 +142,12 @@ function keloMaterials(skinId) {
         const over = pal[k] || {};
         const Kind = KELO_MAT_KINDS[over.kind || kind] || THREE.MeshStandardMaterial;
         const params = Object.assign({}, base, over);
-        delete params.kind;
+        delete params.kind; delete params.surface;
         // settings a plainer material kind doesn't have are left out
         if (Kind !== THREE.MeshPhysicalMaterial) { delete params.clearcoat; delete params.clearcoatRoughness; }
         if (Kind === THREE.MeshBasicMaterial) { ['metalness', 'roughness', 'emissive', 'emissiveIntensity', 'envMapIntensity'].forEach(n => delete params[n]); }
         M[k] = new Kind(params);
+        if (over.surface && typeof skinSurface === 'function') skinSurface(M[k], over.surface);   // (real cloth, leather, metal...: js/skins.js)
       });
       M.id.map = keloIdTexture(skin && skin.idColor);
       return M;
@@ -252,6 +253,49 @@ function keloRoundedBox(w, h, d, r, bevel = 0.012) {
       const geo = new THREE.ExtrudeGeometry(s, { depth: Math.max(0.001, d - bevel * 2), bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2, curveSegments: 4 });
       geo.center();
       return geo;
+    }
+
+// A sculpted surface: f(u, v) gives [x, y, z] for u, v in 0..1, on a grid of nu by nv. closed: u runs all the way round
+function keloGrid(nu, nv, f, closed = false) {
+      const pos = [], uv = [], idx = [], w = nu + 1;
+      for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { pos.push(...f(closed && i === nu ? 0 : i / nu, j / nv)); uv.push(i / nu, j / nv); }
+      for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * w + i, b = a + 1, c = a + w, d = c + 1; idx.push(a, b, d, a, d, c); }
+      if (closed) { // a closed shape faces outward, whichever way round f runs
+        let vol = 0; const P = (i, k) => pos[i * 3 + k];
+        for (let t = 0; t < idx.length; t += 3) { const [a, b, c] = [idx[t], idx[t + 1], idx[t + 2]]; vol += P(a, 0) * (P(b, 1) * P(c, 2) - P(b, 2) * P(c, 1)) - P(a, 1) * (P(b, 0) * P(c, 2) - P(b, 2) * P(c, 0)) + P(a, 2) * (P(b, 0) * P(c, 1) - P(b, 1) * P(c, 0)); }
+        if (vol < 0) for (let t = 0; t < idx.length; t += 3) { const q = idx[t]; idx[t] = idx[t + 1]; idx[t + 1] = q; }
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      g.setIndex(idx); g.computeVertexNormals();
+      if (closed) { // no line where it meets itself
+        const n = g.attributes.normal, v = new THREE.Vector3();
+        for (let j = 0; j <= nv; j++) { const a = j * w, b = a + nu; v.set(n.getX(a) + n.getX(b), n.getY(a) + n.getY(b), n.getZ(a) + n.getZ(b)).normalize(); n.setXYZ(a, v.x, v.y, v.z); n.setXYZ(b, v.x, v.y, v.z); }
+      }
+      return g;
+    }
+
+// A boot (kind 'box'): a real one, heel, instep and toe, with a shaft round his ankle and a sole with a heel.
+// t runs from heel (0) to toe (1); w, h, l are the half width, height and half length the skin asks for.
+// B.toeH: how high the toe is (of h); B.shaft: how high the shaft stands above the sole
+function keloBootWidth(t) { // the outline of a foot: heel, narrow waist, wide ball, round toe
+      const s = keloSmooth, e = Math.pow(Math.max(0, 1 - Math.pow(Math.abs(2 * t - 1), 5)), 1 / 2.6);
+      return e * (0.84 - 0.1 * s(0.1, 0.36, t) + 0.26 * s(0.36, 0.7, t));
+    }
+function keloSmooth(a, b, x) { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
+function keloBootParts(B, toe, shin) {
+      const sole = B.sole || 0.025, z = t => toe - B.l + 2 * B.l * t, toeH = B.toeH || 0.56;
+      const high = t => B.h * (1 - (1 - toeH) * keloSmooth(0.4, 0.74, t)) * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(2 * t - 1), 9)), 1 / 3);
+      const pw = (c, e) => Math.sign(c) * Math.pow(Math.abs(c), e);
+      const upper = keloGrid(18, 18, (u, v) => { const a = Math.PI * u; return [pw(Math.cos(a), 0.62) * B.w * keloBootWidth(v), sole + pw(Math.sin(a), 0.7) * high(v), z(v)]; });
+      const r = Math.min(B.w * 0.96, (shin || 0.08) + 0.014), top = sole + (B.shaft || Math.max(B.h + 0.045, 0.16));
+      const shaft = keloGrid(20, 5, (u, v) => { const a = u * Math.PI * 2, k = [0.94, 1, 0.98, 1.06, 1.08, 0.96][Math.round(v * 5)], y = [0.45, 0.75, 0.86, 0.9, 0.98, 1][Math.round(v * 5)]; return [Math.sin(a) * r * k, top * y, Math.cos(a) * r * k]; }, true);
+      // the sole: the same outline a little wider, cut up behind the heel
+      const ring = (u, k, y) => { const f = u * 2, t = f <= 1 ? f : 2 - f, sd = f <= 1 ? 1 : -1; return [sd * (B.w * keloBootWidth(t) + 0.006) * k, y + (y < sole * 0.6 ? sole * 0.42 * keloSmooth(0.3, 0.34, t) * (1 - keloSmooth(0.44, 0.5, t)) : 0), toe + (z(t) - toe) * (1 + 0.008 / B.l) * k]; };
+      const L = [[0, 0], [0.96, 0], [1, 0.12], [1, 0.12], [1, 1], [1, 1], [0, 1]];
+      const under = keloGrid(40, 6, (u, v) => { const [k, y] = L[Math.round(v * 6)]; return ring(u, k, y * sole); }, true);
+      return { upper, shaft, under };
     }
 
 // Radius of a lathe profile at height y
@@ -372,6 +416,12 @@ function keloLimbGeometry(kind, rTop, rBot, len, bulge) {
         g.translate(0, -len / 2, 0);
         return g;
       }
+      if (kind === 'hose') { // a ribbed hose: rings all the way down
+        const n = Math.max(5, Math.round(len / 0.036)), p = [[0, -len]];
+        for (let i = 0; i <= n * 4; i++) { const f = i / (n * 4), r = rBot + (rTop - rBot) * f; p.push([r * (0.9 + 0.13 * Math.pow(Math.abs(Math.sin(f * n * Math.PI)), 0.7)), -len + len * f]); }
+        p.push([0, 0]);
+        return new THREE.LatheGeometry(p.map(([r, y]) => new THREE.Vector2(r, y)), 18);
+      }
       return new THREE.LatheGeometry(keloCapsuleProfile(rTop, rBot, len, bulge).map(([r, y]) => new THREE.Vector2(r, y)), 20);
     }
 function keloSkinShape(skinId) {
@@ -457,6 +507,13 @@ function buildKelo1Character3D(opts = {}) {
       keloBody.add(keloShapeMesh(T, mat(S.torsoMat, M.shell), 32));
       if (T.kind !== 'box') keloBody.add(keloSeamRing(T.profile, 0.535, TSX, TSZ, M), keloSeamRing(T.profile, 0.075, TSX, TSZ, M));
       keloBody.add(keloShapePanel(T, S.belly, 0.004, M.cream, 0.1));
+      // A torso that starts above his hips stands on a waist: a ribbed rubber joint, wide enough to fill the gap as he bends
+      const waistTo = T.kind === 'box' ? 0 : T.profile[0][1], pelvisTop = P.profile[P.profile.length - 1][1];
+      if (waistTo > pelvisTop - 0.02 && S.waist !== false) {
+        const y0 = pelvisTop - 0.05, y1 = waistTo + 0.05, wr = Math.min(keloProfileR(P.profile, y0 + 0.02) * P.sx, keloProfileR(T.profile, y1) * TSX) * 0.9, n = 4, wp = [];
+        for (let i = 0; i <= n * 4; i++) wp.push([wr * (1 + 0.035 * Math.cos(i / 4 * Math.PI * 2)), y0 + (y1 - y0) * i / (n * 4)]);
+        keloBody.add(keloLathe(wp, mat(S.waistMat, M.joint), { sz: 0.8, seg: 28 }));
+      }
       keloTagParts(keloBody, bodyFrom, 'torso');
       const idAt = keloShapePoint(T, 0.5, 0.5, 0.008);
       keloStick(new THREE.Mesh(new THREE.PlaneGeometry(0.15, 0.075), M.id), keloBody, idAt.p, idAt.n);
@@ -483,7 +540,9 @@ function buildKelo1Character3D(opts = {}) {
       // Neck: short and soft
       if (S.neck !== false) {
         const neckFrom = keloBody.children.length;
-        keloBody.add(keloLathe([[0.09, 0.6], [0.078, 0.64], [0.075, 0.73]], M.rubber, { seg: 20 }));
+        const neckFoot = Math.min(0.6, keloShapeTop(T) - 0.03);   // (a box chest is lower: his neck reaches down to it)
+        keloBody.add(keloLathe([[0.09, neckFoot], [0.078, neckFoot + 0.04], [0.075, 0.73]], M.rubber, { seg: 20 }));
+        for (let y = 0.63; y > neckFoot + 0.04; y -= 0.03) keloBellows(keloBody, 0.08, y, 1, 0.03, M);
         keloBellows(keloBody, 0.08, 0.69, 2, 0.03, M);
         keloTagParts(keloBody, neckFrom, 'neck');
       }
@@ -543,6 +602,7 @@ function buildKelo1Character3D(opts = {}) {
       };
       keloLeftEye = makeEye(-1);
       keloRightEye = makeEye(1);
+      if (E.one) keloRightEye.visible = false;   // (a skin with a single eye: eyes.phi 0)
       // A small smile under the eyes (flipped into a frown when he is sad)
       keloMouth = new THREE.Mesh(new THREE.TorusGeometry(0.04, 0.009, 5, 14, Math.PI), M.eye);
       const mouthY = E.y - (E.mouthDy || 0.13);
@@ -634,7 +694,11 @@ function buildKelo1Character3D(opts = {}) {
       const ankleBall = new THREE.SphereGeometry(0.05, 12, 8);
       const ankleY = KELO_LEG_Y - KELO_THIGH - KELO_SHIN;   // how high his ankles are above the ground
       const sole = new THREE.CylinderGeometry(1, 1, 1, 24);
-      const bootGeo = B.kind === 'box' ? keloRoundedBox(B.w * 2, B.h, B.l * 2, Math.min(B.w, B.h) * 0.45, 0.015)
+      const toe = B.toe !== undefined ? B.toe : 0.05;
+      const bootMade = B.kind === 'box' ? keloBootParts(B, toe, G.shin[1]) : null;
+      // two feet, never one slab: a boot wider than his stance stands a little further out under his ankle
+      const bootOut = B === KELO_SHAPE_CLASSIC.boot ? 0 : Math.max(0, B.w + 0.012 - KELO_PROPS.hipX);
+      const bootGeo = bootMade ? bootMade.upper
         : B.kind === 'ball' ? new THREE.SphereGeometry(1, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.62)
         : new THREE.SphereGeometry(1, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2);
 
@@ -656,18 +720,19 @@ function buildKelo1Character3D(opts = {}) {
         knee.add(ankle);
         ankle.add(keloMesh(ankleBall, M.joint));
         keloTagParts(ankle, 0, 'leg');
-        const toe = B.toe !== undefined ? B.toe : 0.05;
-        if (B.kind === 'box') {
-          ankle.add(keloMesh(bootGeo, mat(B.mat, M.shell), { pos: [0, -ankleY + (B.sole || 0.025) + B.h / 2, toe] }));
+        const bootX = s * bootOut;
+        if (bootMade) {
+          ankle.add(keloMesh(bootGeo, mat(B.mat, M.shell), { pos: [bootX, -ankleY + (B.lift || 0), 0] }), keloMesh(bootMade.under, mat(B.soleMat, M.rubber), { pos: [bootX, -ankleY + (B.lift || 0), 0] }));
+          if (B.shaft !== 0) ankle.add(keloMesh(bootMade.shaft, mat(B.shaftMat || B.mat, M.shell), { pos: [bootX * 0.5, -ankleY + (B.lift || 0), 0] }));
         } else {
-          const b = keloMesh(bootGeo, mat(B.mat, M.shell), { pos: [0, -ankleY + (B.sole || 0.025), toe] });
+          const b = keloMesh(bootGeo, mat(B.mat, M.shell), { pos: [bootX, -ankleY + (B.sole || 0.025), toe] });
           b.scale.set(B.w, B.h, B.l);
           ankle.add(b);
+          const soleH = B.sole || 0.025;
+          const so = keloMesh(sole, M.rubber, { pos: [bootX, -ankleY + soleH / 2, toe] });
+          so.scale.set(B.w + 0.005, soleH, B.l + 0.005);
+          ankle.add(so);
         }
-        const soleH = B.sole || 0.025;
-        const so = keloMesh(sole, M.rubber, { pos: [0, -ankleY + soleH / 2, toe] });
-        so.scale.set(B.w + 0.005, soleH, B.l + 0.005);
-        ankle.add(so);
         keloTagParts(ankle, 1, 'boot');
         keloGroup.add(hip);
         return { hip, knee, ankle };
@@ -691,6 +756,7 @@ function buildKelo1Character3D(opts = {}) {
 
       // One mesh per material on each joint (the seams, bellows and shells added above)
       const keep = new Set([keloMouth, ...keloCheeks]);
+      if (typeof skinSurfaceUVs === 'function') skinSurfaceUVs(keloGroup);
       [keloBody, keloHead, pack, L.shoulder, L.elbow, L.hand, R.shoulder, R.elbow, R.hand, LL.hip, LL.knee, LL.ankle, RL.hip, RL.knee, RL.ankle]
         .forEach(g => keloJoinRigid(g, keep));
 
@@ -702,7 +768,7 @@ function buildKelo1Character3D(opts = {}) {
           lArm: L.shoulder, rArm: R.shoulder, lElbow: L.elbow, rElbow: R.elbow, lHand: L.hand, rHand: R.hand,
           lLeg: LL.hip, rLeg: RL.hip, lKnee: LL.knee, rKnee: RL.knee, lFoot: LL.ankle, rFoot: RL.ankle,
           lEye: keloLeftEye, rEye: keloRightEye, antenna: keloAntenna, cheeks: keloCheeks,
-          S, headProfile, HSX, HSZ, torsoProfile, TSX, TSZ, ankleY, earX, earY, headTop
+          S, headProfile, HSX, HSZ, torsoProfile, TSX, TSZ, ankleY, bootOut, earX, earY, headTop
         });
       }
 
@@ -712,7 +778,7 @@ function buildKelo1Character3D(opts = {}) {
       buildKeloHandTools(M);
       buildKeloSkateBoots(LL.ankle, RL.ankle, B, ankleY, M);
       const skinDef = typeof keloSkinDef === 'function' ? keloSkinDef(skinId) : null;
-      keloSkinBuilt = { skin: skinId, M, update: skinDef && skinDef.update ? skinDef.update.bind(null, keloSkinRig) : null };
+      keloSkinBuilt = { skin: skinId, M, update: skinDef && (skinDef.update || keloSkinRig.leans || keloSkinRig.cloths) ? skinFrame.bind(null, skinDef, keloSkinRig) : null };
       keloGroup.traverse(o => keloBuiltParts.add(o));
       if (opts.detached) return;
 

@@ -33,7 +33,7 @@ const SPOT = (process.env.SPOT || '-2.75,27.65').split(',').map(Number), SIZE = 
     return KELO_SKINS.map(s => s.id);
   }, [{ x: SPOT[0], z: SPOT[1] }, JSON.parse(fs.readFileSync(path.join(__dirname, 'skin-poses.json'), 'utf8'))]);
   const ids = IDS ? IDS.split(',') : info;
-  const V = { run: ['run', 1.1, 0.08], front: ['stand', 0.0, 0.06], angle: ['stand', 0.6, 0.12], side: ['stand', 1.571, 0.06], back: ['stand', 3.14, 0.1], face: ['stand', 0.3, 0.05, 'head'], hands: ['stand', 0.5, 0.2, 'hand'], walk: ['walk', 1.1, 0.08], sit: ['sit', 0.8, 0.1], reach: ['reach', 0.5, 0.05], crouch: ['crouch', 0.8, 0.1], kneel: ['kneel', 0.9, 0.1], up: ['up', 0.4, 0.05], sitback: ['sit', 2.6, 0.2], far: ['stand', 0.4, 0.15, 'far'] };
+  const V = { run: ['run', 1.1, 0.08], front: ['stand', 0.0, 0.06], angle: ['stand', 0.6, 0.12], side: ['stand', 1.571, 0.06], back: ['stand', 3.14, 0.1], face: ['stand', 0.3, 0.05, 'head'], hands: ['stand', 0.5, 0.2, 'hand'], walk: ['walk', 1.1, 0.08], sit: ['sit', 0.8, 0.1], reach: ['reach', 0.5, 0.05], crouch: ['crouch', 0.8, 0.1], kneel: ['kneel', 0.9, 0.1], up: ['up', 0.4, 0.05], sitback: ['sit', 2.6, 0.2], feet: ['stand', 0.6, 0.35, 'feet'], far: ['stand', 0.4, 0.15, 'far'] };
   for (const light of ['day', 'night', 'rain'].filter(l => list('LIGHTS', 'day').includes(l))) for (const view of list('VIEWS', 'angle,side,back,face,walk,sit,reach,up,crouch')) {
     const t = Date.now();
     const url = await page.evaluate(async ({ light, view, v, ids, COLS, SIZE }) => {
@@ -60,7 +60,7 @@ const SPOT = (process.env.SPOT || '-2.75,27.65').split(',').map(Number), SIZE = 
         scene.add(f.group); f.group.visible = true; try { if (f.update) f.update(); } catch (e) { errs.push(id + ' ' + e.message); }
         f.group.updateMatrixWorld(true);
         const c = new THREE.Vector3(at.x, gy + 1.32, at.z); let d = 7.6;
-        if (zoom === 'head') { R.head.getWorldPosition(c); c.y += 0.32; d = 3.0; } else if (zoom === 'hand') { R.rHand.getWorldPosition(c); d = 1.5; } else if (zoom === 'far') d = 26;
+        if (zoom === 'head') { R.head.getWorldPosition(c); c.y += 0.32; d = 3.0; } else if (zoom === 'hand') { R.rHand.getWorldPosition(c); d = 1.5; } else if (zoom === 'feet') { c.y = gy + 0.25; d = 2.2; } else if (zoom === 'far') d = 26;
         else if (pose !== 'stand') c.y = gy + 1.2 + P.dy * 0.6;
         camera.fov = 26; camera.aspect = W / H; camera.near = 0.05; camera.updateProjectionMatrix();
         camera.position.set(c.x + Math.sin(yaw + S.turn) * Math.cos(elev) * d, c.y + Math.sin(elev) * d, c.z + Math.cos(yaw + S.turn) * Math.cos(elev) * d); camera.lookAt(c); camera.updateMatrixWorld(true);

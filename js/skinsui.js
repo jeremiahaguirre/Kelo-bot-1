@@ -39,10 +39,10 @@ function disposeKeloFigure(fig) {
         const p = renderer.properties.get(m).currentProgram;
         if (!p || skinUI.kept.has(p.cacheKey)) return;
         skinUI.kept.set(p.cacheKey, m);
-        if (m.map) m.map.dispose();
+        if (m.map && !m.userData.skinSurface && !m.map.userData.shared) m.map.dispose();
         mats.delete(m);
       });
-      mats.forEach(m => { if (m.map) m.map.dispose(); m.dispose(); });
+      mats.forEach(m => { if (m.map && !m.userData.skinSurface && !m.map.userData.shared) m.map.dispose(); m.dispose(); });
       if (fig.group.parent) fig.group.parent.remove(fig.group);
       if (skinUI.on === fig.group) skinUI.on = null;
     }

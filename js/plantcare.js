@@ -905,6 +905,8 @@ async function waterPlants(targets = null, why = '', originLabel = 'Watering the
       try {
         state.moodEmoji = '💧';
         state.moodTitle = 'Watering his plants';
+        // (his own can, from where it is: its shelf, or where he left it, BUG-133)
+        if (typeof holdJobTool === 'function' && !(await holdJobTool(PC_CAN_RE, 'normal'))) return false;
         pcHoldCan();
         for (const t of list) {
           if (pc.can < 0.2 && !(await refillCan())) return false;
@@ -969,7 +971,9 @@ async function feedPlants(targets = null, why = '', originLabel = 'Feeding the G
           fert = ownedFertilizer();
           if (!fert) break;
           const feed = pcFeedOf(fert);
-          if (typeof setCarriedObject === 'function') setCarriedObject(buildItemModel3D(fert, { label: false }));
+          // (the bag from its shelf, or the one he already holds, BUG-133)
+          const same = n => n.toLowerCase() === fert.toLowerCase();
+          if (typeof holdJobTool === 'function' && !(await holdJobTool({ test: same }, 'normal'))) return false;
           const spot = pcStandFor(t);
           if (!(await pcWalkTo(spot, t.kind === 'bed' ? 'the garden beds' : 'his plantings'))) return false;
           state.speechBubble = `A handful of ${feed.label}, scattered round the base and scratched in.`;

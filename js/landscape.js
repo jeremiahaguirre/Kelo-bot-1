@@ -668,7 +668,11 @@ async function buildRoad(fromX, fromZ, toX, toZ, why = '', originLabel = 'Shapin
       if (!startJob(fromX, fromZ)) return false;
       let e;
       try {
-        if (typeof fetchFromStorehouse === 'function') await fetchFromStorehouse(shovel);
+        // (the shovel and the rake along in one go, laid down beside where the road begins, BUG-134)
+        if (typeof fetchFromStorehouse === 'function') {
+          const len = Math.hypot(toX - fromX, toZ - fromZ) || 1;
+          await jobToolBring(/shovel|spade/i, fromX + (toZ - fromZ) / len * 2.1, fromZ - (toX - fromX) / len * 2.1, /\brake\b|lute/i);
+        }
         state.currentLocKey = 'custom';
         state.customPlaceName = 'his new road';
         state.moodEmoji = '🛤️';

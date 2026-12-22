@@ -115,7 +115,7 @@ const FLOOR_FRAG_NORMAL = `#include <normal_fragment_maps>
 	}
 	#endif`;
 function floorShader(sh) {
-      Object.assign(sh.uniforms, this.userData.floorUniforms);
+      Object.assign(sh.uniforms, (floorInner.get(this) || {}).uniforms);
       sh.vertexShader = FLOOR_VERT_HEAD + sh.vertexShader.replace('#include <project_vertex>', FLOOR_VERT);
       sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', FLOOR_FRAG_MAP).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor = floorR;')
         .replace('#include <normal_fragment_maps>', FLOOR_FRAG_NORMAL).replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n\tradiance *= floorWear.z;\n\tiblIrradiance = mix( vec3( dot( iblIrradiance, vec3( 0.3, 0.59, 0.11 ) ) ), iblIrradiance, floorWear.z );')
@@ -142,7 +142,9 @@ function floorJoins(m) { return m.onBeforeCompile === floorShader && !('KELO_FLO
 // laid from. turn: degrees the pieces are turned. size, joint, check: other than the table's. still: false for a floor that
 // moves (a lift, a railway car): laid on the thing itself. own: a material nobody shares (its opacity changes).
 // fit: [w, d] world units of the room: big slabs get the size that divides it evenly. extra: other material settings.
-const floorShared = new Map(), floorAll = new Set();
+// floorInner: a floor's own numbers and its switch for the graphics level. Kept beside the material, not in its userData: the
+// follow camera's see-through copies get a new userData (js/followcam.js), and a level change then stopped on an error.
+const floorShared = new Map(), floorAll = new Set(), floorInner = new WeakMap();
 function floorMaterial(key, opts = {}) {
       const F = { ...FLOORS[key], ...opts }, id = key + JSON.stringify(opts);
       if (!FLOORS[key]) throw new Error('no such floor: ' + key);
@@ -162,15 +164,15 @@ function floorMaterial(key, opts = {}) {
       if (F.size) mat.defines.KELO_FLOOR_PIECES = ''; if (F.own && F.size) mat.defines.KELO_FLOOR_OWN = '';  if (F.still === false) mat.defines.KELO_FLOOR_LOCAL = '';
       // (no other look on top: wall finishes, grime and scuffs keep off what is marked here)
       Object.assign(mat.userData, { floor: key, finish: 'floor', lookWear: true, lookWeather: 'none (a floor)', keepLook: true, laTile: 3 });
-      Object.defineProperty(mat.userData, 'floorUniforms', { value: U, enumerable: false });
-      Object.defineProperty(mat.userData, 'floorLevel', { value: now => { // the graphics level now: relief and photo, or the drawn picture
+      const level = now => { // the graphics level now: relief and photo, or the drawn picture
         if (now === 'KELO_FLOOR_RICH' in mat.defines && now) return;
         mat.needsUpdate = true;
         if (!now) { delete mat.defines.KELO_FLOOR_RICH; U.floorMap.value = D.map; U.floorMean.value.setScalar(D.mean); U.floorLook.value.y = Math.min(1, F.contrast); return; } // (the drawn pictures are strong already)
         U.floorLook.value.y = F.contrast; mat.defines.KELO_FLOOR_RICH = ''; if (typeof surfNormalFor === 'function') U.floorNor.value = surfNormalFor(D.map);
         const P = surfacePhoto(F.surface, photo); if (P) photo(P);
-      }, enumerable: false });
-      mat.userData.floorLevel(rich); floorAll.add(mat); mat.addEventListener('dispose', () => { if (opts.own) floorAll.delete(mat); }); // (a shared one is handed out again after LA is taken down: it goes on following the graphics level)
+      };
+      floorInner.set(mat, { uniforms: U, level });
+      level(rich); floorAll.add(mat); mat.addEventListener('dispose', () => { if (opts.own) floorAll.delete(mat); }); // (a shared one is handed out again after LA is taken down: it goes on following the graphics level)
       mat.onBeforeCompile = floorShader; mat.customProgramCacheKey = () => 'keloFloor';
       mat.clone = () => { const m = floorMaterial(key, { ...opts, own: true }); ['transparent', 'opacity', 'depthWrite', 'side', 'roughness', 'visible'].forEach(k => { m[k] = mat[k]; }); m.color.copy(mat.color); return m; };
       if (!opts.own) floorShared.set(id, mat);
@@ -178,5 +180,5 @@ function floorMaterial(key, opts = {}) {
     }
 if (typeof lookApplyLevelExtras === 'function') {
   const floorBaseLevelExtras = lookApplyLevelExtras;
-  lookApplyLevelExtras = function () { floorBaseLevelExtras.apply(this, arguments); const rich = graphics().normalDetail !== false; floorAll.forEach(m => m.userData.floorLevel(rich)); };
+  lookApplyLevelExtras = function () { floorBaseLevelExtras.apply(this, arguments); const rich = graphics().normalDetail !== false; floorAll.forEach(m => floorInner.get(m).level(rich)); };
 }

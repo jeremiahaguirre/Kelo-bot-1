@@ -18,6 +18,7 @@ const WRECKER_ASK = 'A heavy wrecker tow truck';   // (with a recovery boom and 
 // asin(0.33 / 2.95)). `reach`: how far the inner arm slides out (model units)
 const WRECKER_LIFT = { stowed: 1.35, down: -0.236, up: -0.112 };
 const WRECKER_LIFT_TOP = 0.42 * WRECKER_U;   // units: the cradles' tops (so the lifted tyres' bottoms) when lifted
+const WRECKER_LEVERS = { x: -4.45, y: 1.13, z: 1.3 };   // the wheel-lift's levers, on either side (metres)
 const WRECKER_REACH = { in: -0.2, out: -1.4 };
 
 function wreckerModel() {
@@ -96,6 +97,11 @@ function wreckerModel() {
         P.add(hvDecalGeo(3.4, 0.08, 'reflect'), 'decal', -0.75, 1.13, s * 1.262, 0, s > 0 ? 0 : Math.PI, 0);
         P.add(hvRBox(2.9, 0.1, 0.58, 0.03), 'steel', -2.92, 1.3, s * 1.12);                              // rear fenders
         P.add(hvRBox(0.03, 0.55, 0.5, 0.02), 'rubber', -4.3, 0.58, s * 1.0);                             // mud flaps
+      });
+      // the wheel-lift's valve box at the back corner on each side, two levers standing up from it (WRECKER_LEVERS)
+      [-1, 1].forEach(s => {
+        P.add(hvRBox(0.2, 0.2, 0.3, 0.02), 'steel', WRECKER_LEVERS.x, 0.92, s * 1.2);
+        [-0.06, 0.06].forEach(x => { P.add(hvCyl(0.008, 0.008, 0.12, 6), 'chrome', WRECKER_LEVERS.x + x, 1.07, s * WRECKER_LEVERS.z); P.add(hvCyl(0.02, 0.02, 0.045, 8), 'black', WRECKER_LEVERS.x + x, WRECKER_LEVERS.y, s * WRECKER_LEVERS.z); });
       });
       P.add(hvUV(new THREE.BoxGeometry(4.4, 0.12, 2.3), 'tread'), 'atlas', -0.9, 1.16, 0);
       P.add(hvCyl(0.6, 0.7, 1.1, low ? 14 : 24), 'steel', -1.5, 1.75, 0);

@@ -14,6 +14,9 @@
 #   Emulsion sprayer cart: a standard 205 L drum (585 mm across, 880 mm high) on a two-wheeled cart with a front
 #     caster, a pump engine and a spray bar; no maker publishes the size of such a cart, so all of it but the drum is est.
 #   Walk-behind roller, BOMAG BW 65 H: 2200 x 762 x 960 mm, two drums 650 mm wide and 400 mm across, about 700 kg.
+#   Hand truck, Harper 50T60 (webstaurantstore.com): dual handle, 50 in high, 20 in wide, base 14 in wide, 10 x 2.5 in
+#     solid rubber wheels, 600 lb (272 kg). Its nose plate's depth, 9 in, and the frame's bends are est.
+#   Wheelie bin, 240 L (testvalley.gov.uk, ajproducts.co.uk): 1.07 m high, 0.58 wide, 0.74 deep, 200 mm wheels, 10 to 16 kg.
 import math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kb
@@ -26,7 +29,8 @@ def mats():
     return dict(
         tray=kb.mat('pt_tray', 0x1f5fa8, 0.42, 0.45), wood=kb.mat('pt_wood', 0xa9794a, 0.7), black=kb.mat('pt_black', 0x1b1e22, 0.6),
         rubber=kb.mat('pt_rubber', 0x17181b, 0.92), steel=kb.mat('pt_steel', 0x8b9198, 0.4, 0.85), plate=kb.mat('pt_plate', 0x4a5057, 0.45, 0.8),
-        yellow=kb.mat('pt_yellow', 0xeab308, 0.42), grey=kb.mat('pt_grey', 0x5b6168, 0.55), load=kb.mat('pt_load', 0x8d8a84, 0.96))
+        yellow=kb.mat('pt_yellow', 0xeab308, 0.42), grey=kb.mat('pt_grey', 0x5b6168, 0.55), load=kb.mat('pt_load', 0x8d8a84, 0.96),
+        blue=kb.mat('pt_blue', 0x1d4f91, 0.42, 0.35), green=kb.mat('pt_green', 0x2c5a37, 0.6))
 
 
 def rect(w, y, z0, z1):
@@ -229,5 +233,59 @@ def sprayer():
     done('push-sprayer', {'grip': [0.22, 0.95, 0], 'axle': [R, ZR]})
 
 
-for f in (barrow, compactor, roller, striper, sprayer):
-    f()
+def handtruck():
+    """Upright, on its wheels and its nose plate. The load leans on the front of its frame (z 0.195) and stands on the plate."""
+    kb.reset(1.0)
+    M = mats()
+    R, ZA = 0.127, 0.10
+    for s in (-1, 1):
+        x = s * 0.165
+        rod('body', (x, 0.02, 0.18), (x, 0.92, 0.18), 0.014, M['blue'], 12)                        # the uprights
+        rod('body', (x, 0.92, 0.18), (s * 0.18, 1.10, 0.115), 0.014, M['blue'], 12)                # bent back to the handles
+        rod('body', (s * 0.18, 1.10, 0.115), (s * 0.18, 1.257, 0.09), 0.013, M['blue'], 12)
+        rod('body', (s * 0.18, 1.257, 0.09), (s * 0.18, 1.18, 0.0), 0.013, M['blue'], 12)          # down over the grip
+        rod('body', (s * 0.18, 1.225, 0.053), (s * 0.18, 1.145, -0.045), 0.0185, M['rubber'], 14)  # grip
+        rod('body', (s * 0.18, 1.145, -0.045), (s * 0.18, 1.02, 0.143), 0.012, M['blue'], 12)      # and back to the upright
+        rod('body', (x, 0.42, 0.18), (s * 0.165, R, ZA), 0.010, M['blue'], 10)                     # axle brace
+        rod('body', (x, 0.05, 0.18), (s * 0.165, R, ZA), 0.010, M['blue'], 10)
+        kb.cyl('wheel', R, 0.056, s * 0.226, R, ZA, M['rubber'], axis='x', verts=30)
+        kb.cyl('wheel', 0.066, 0.0575, s * 0.226, R, ZA, M['steel'], axis='x', verts=22)
+        for i in range(5):
+            q = i * math.tau / 5
+            kb.box('wheel', 0.0578, 0.014, 0.014, s * 0.226, R + math.sin(q) * 0.042, ZA + math.cos(q) * 0.042, M['black'])
+        kb.box('body', 0.014, 0.10, 0.10, s * 0.166, 0.058, 0.215, M['blue'])                      # gusset to the plate
+    for y in (0.16, 0.42, 0.68, 0.90):
+        rod('body', (-0.165, y, 0.18), (0.165, y, 0.18), 0.011, M['blue'], 10)
+    for x in (-0.055, 0.055):
+        kb.box('body', 0.028, 0.74, 0.005, x, 0.53, 0.193, M['blue'])                              # straps the load leans on
+    rod('body', (-0.254, R, ZA), (0.254, R, ZA), 0.008, M['steel'], 10)
+    kb.box('body', 0.356, 0.006, 0.229, 0, 0.003, 0.31, M['plate'])                                # nose plate, 14 x 9 in
+    done('push-handtruck', {'grip': [0.18, 1.185, 0], 'axle': [R, ZA]})
+
+
+def bin240():
+    kb.reset(1.0)
+    M = mats()
+    R, ZA = 0.10, 0.085
+    r = lambda w, y, z0, z1: ring(w, z1 - z0, y, (z0 + z1) / 2, 0.05)
+    shell('body', [r(0.44, 0.03, 0.10, 0.62), r(0.46, 0.055, 0.085, 0.64), r(0.545, 0.93, 0.035, 0.70)], M['green'])
+    shell('body', [r(0.575, 0.925, 0.02, 0.715), r(0.58, 0.935, 0.018, 0.72), r(0.58, 0.965, 0.018, 0.72)], M['green'])   # its comb rim
+    shell('body', [r(0.58, 0.968, 0.02, 0.725), r(0.575, 0.995, 0.024, 0.72), r(0.50, 1.035, 0.06, 0.66), r(0.30, 1.05, 0.16, 0.52)], M['green'])   # the lid
+    for s in (-1, 1):
+        kb.box('body', 0.030, 0.060, 0.075, s * 0.255, 0.965, 0.0, M['green'])                     # handle brackets
+        kb.cyl('body', 0.022, 0.05, s * 0.255, 1.0, 0.028, M['green'], axis='x', verts=14)          # hinge
+        kb.box('body', 0.03, 0.40, 0.012, s * 0.10, 0.40, 0.055, M['green'], rx=-0.05)              # ribs down its back
+        kb.cyl('wheel', R, 0.048, s * 0.250, R, ZA, M['rubber'], axis='x', verts=28)
+        kb.cyl('wheel', 0.062, 0.050, s * 0.250, R, ZA, M['black'], axis='x', verts=18)
+        for i in range(6):
+            q = i * math.tau / 6
+            kb.box('wheel', 0.0505, 0.012, 0.012, s * 0.250, R + math.sin(q) * 0.05, ZA + math.cos(q) * 0.05, M['grey'])
+        kb.box('body', 0.05, 0.03, 0.05, s * 0.16, 0.015, 0.585, M['green'])                       # its two feet in front
+    rod('body', (-0.26, 0.965, -0.005), (0.26, 0.965, -0.005), 0.0145, M['green'], 14)               # the handle bar
+    rod('body', (-0.25, R, ZA), (0.25, R, ZA), 0.010, M['steel'], 10)
+    done('push-bin', {'grip': [0.18, 0.965, 0], 'axle': [R, ZA]})
+
+
+TOOLS = dict(barrow=barrow, compactor=compactor, roller=roller, striper=striper, sprayer=sprayer, handtruck=handtruck, bin=bin240)
+for f in (sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else TOOLS):
+    TOOLS[f]()

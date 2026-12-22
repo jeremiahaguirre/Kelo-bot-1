@@ -56,3 +56,13 @@ test('BUG-34: a sold thing he had not put away yet is off that list too', () => 
     vorderConsumeReq({ type: 'belonging', name: 'A handmade maple stool', need: 1 });`);
   assert.deepEqual(JSON.parse(run('JSON.stringify(state.unstoredItems)')), ['A turned cherry bowl']);
 });
+
+test('BUG-147: two jobs queued in the same millisecond never share an id', () => {
+  const run = board();
+  const ids = JSON.parse(run(`(() => { const now = Date.now, rnd = Math.random; Date.now = () => 1800000000000; Math.random = () => 0.5;
+    try { ['one', 'two', 'three'].forEach(make => workshopQueueJob('fdm', { make }, { batch: false })); } finally { Date.now = now; Math.random = rnd; }
+    return JSON.stringify(state.workshop.queue.map(q => q.id)); })()`));
+  assert.equal(new Set(ids).size, 3, ids.join(' '));
+  run('workshopCancelJob(state.workshop.queue[1].id)');
+  assert.deepEqual(JSON.parse(run('JSON.stringify(state.workshop.queue.map(q => q.job.make))')), ['one', 'three']);
+});

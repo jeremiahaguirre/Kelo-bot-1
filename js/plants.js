@@ -469,7 +469,7 @@ function requestPlantMaterials(kind, short, context) {
       const title = kind === 'batch' ? 'the concrete plant' : 'the asphalt plant';
       const sent = short.filter(m => addItemRequest(m.ask, 'material', `For one batch at ${title} I need ${fmtStock(m.key, m.need)} of ${m.label}, and I only have ${fmtStock(m.key, m.have)}.`, context)).length;
       const list = short.map(m => `${fmtStock(m.key, Math.max(0, m.need - m.have))} more ${m.label}`).join(', ');
-      state.speechBubble = `${title.charAt(0).toUpperCase() + title.slice(1)} is short: ${list}. ${plantAskWord(sent, short.length, short.map(m => m.ask.replace(/^an?\s+/i, '').toLowerCase()).join(', '))}`.slice(0, 400);
+      state.speechBubble = clipSaid(`${title.charAt(0).toUpperCase() + title.slice(1)} is short: ${list}. ${plantAskWord(sent, short.length, short.map(m => m.ask.replace(/^an?\s+/i, '').toLowerCase()).join(', '))}`, 400);
       if (sent) showToast(`🧱 Kelo-1 asked for materials for ${title}`);
       renderAllUI();
     }
@@ -972,7 +972,7 @@ async function pourConcrete(kind = 'path', x = null, z = null, toX = null, toZ =
         ];
         const steps = 4;
         // (the screed is laid ready beside the forms before the concrete goes in)
-        if (typeof jobToolBring === 'function') await jobToolBring(stages[2].tool, p.x - (p.toZ - p.z) / (len || 1) * (w / 2 + 1.3), p.z + (p.toX - p.x) / (len || 1) * (w / 2 + 1.3));
+        if (typeof jobToolBring === 'function') await jobToolBring(stages[2].tool, p.x - (p.toZ - p.z) / (len || 1) * (w / 2 + 1.3), p.z + (p.toX - p.x) / (len || 1) * (w / 2 + 1.3), stages[1].tool);
         for (const st of stages) {
           if (typeof holdJobTool === 'function') await holdJobTool(st.tool, st.pose);
           state.moodTitle = `Concrete ${kind}: ${st.title.toLowerCase()}`;

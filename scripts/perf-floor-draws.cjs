@@ -1,5 +1,5 @@
 // Which objects cost their own draw at one seat on north floor 3, and why js/picturebatch.js did not join them.
-//   SETTLING=1: also how the count settles after the woodshop is taken out and put back.
+//   SETTLING=1: also how the count settles after the woodshop is hidden and shown again.
 //   node scripts/perf-floor-draws.cjs <siteDir> [high|fast] [seat 0-3]      (counts only: other work on the computer does not matter)
 const path = require('path'), { serve, boot } = require('./perf-lib.cjs');
 const [SITE, LEVEL = 'high', SEAT = '1'] = process.argv.slice(2);
@@ -17,12 +17,12 @@ const [SITE, LEVEL = 'high', SEAT = '1'] = process.argv.slice(2);
     const an = animateDiorama; let want = false, got = null, n = 0; window.__draw = () => { n++; };
     animateDiorama = function (...a) { on = want; n = 0; try { return an.apply(this, a); } finally { window.__n = n; if (on) { on = want = false; got(); } } };
     await new Promise(q => { got = q; want = true; });
-    // how the draws settle after the woodshop is taken out and put back (B, A), as perf-floor-ab.cjs does
-    const wood = northMachinesOn(3).filter(d => d.kind === 'wood').map(d => wnModels[d.key]).filter(Boolean).concat(wnWood.ducts || []), homes = wood.map(m => m.parent), settle = {};
+    // how the draws settle after the woodshop is hidden and shown again (B, A), as perf-floor-ab.cjs does
+    const wood = northMachinesOn(3).filter(d => d.kind === 'wood').map(d => wnModels[d.key]).filter(Boolean).concat(wnWood.ducts || []), settle = {};
     const series = async k => { settle[k] = []; for (let i = 0; i < 5; i++) { await wait(4000); settle[k].push(window.__n); } };
     settle.start = window.__n; const cull = wnDeckCull, view = wnWoodshopView;
-    if (window.__settle) { wnDeckCull = () => {}; wnWoodshopView = () => {}; wood.forEach(m => m.removeFromParent()); await series('B'); wood.forEach((m, i) => homes[i].add(m)); wnDeckCull = cull; wnWoodshopView = view; await series('A');
-      const first = new Map(seen); seen.clear(); await new Promise(q => { got = q; want = true; }); settle.more = [...seen].map(([k, v]) => [k, v - (first.get(k) || 0)]).filter(v => v[1] > 1).sort((a, b) => b[1] - a[1]).slice(0, 30).map(v => v.join(' '));
+    if (window.__settle) { wnDeckCull = () => {}; wnWoodshopView = () => {}; wood.forEach(m => { m.visible = false; }); await series('B'); wood.forEach(m => { m.visible = true; }); wnDeckCull = cull; wnWoodshopView = view; await series('A');
+      seen.clear(); await new Promise(q => { got = q; want = true; }); settle.more = [...seen].filter(([k]) => wood.some(m => k.endsWith(' ' + m.userData.machineModel)) || /wood|clamp|plane|saw|chisel|block|rule|lumber|\?/.test(k)).sort((a, b) => b[1] - a[1]).slice(0, 30).map(v => v.join(' '));
       settle.chunks = [...chunkMap.values()].filter(c => pictureBatchActive(c) && !c.box.isEmpty()).map(c => { let out = 0; const t = performance.now(); c.entries.forEach(e => e.obj.traverseVisible(o => { if (!(o.layers.picturePart && o.layers.picturePart.on) && pictureBatchCan(o, c, t)) out++; })); return [out, c.pictureOut, c.pictureJoined ? c.pictureJoined.reduce((n, b) => n + b.shown, 0) : 0]; });
       settle.shadow = shadowBatch.live ? shadowBatch.live.size : null; }
     const now = performance.now(), chunks = [];

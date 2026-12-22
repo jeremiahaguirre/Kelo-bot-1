@@ -1,10 +1,12 @@
 // What the woodshop's machines cost a frame on north floor 3, and what leaving out the machines under the deck saves: one page,
 // blocks of frames taken turn about (A: the floor as it is; B: as before the woodshop: its machines and pipes out, nothing left
 // out under the deck), so the computer's own ups and downs hit both alike.
+// SEAT=0-3: that one seat only, so it is measured as it stands once the pictures there are joined (the four in turn give each half a
+// second: like walking through, before js/picturebatch.js has rebuilt what came into view).
 //   node scripts/perf-floor-ab.cjs <siteDir> [high|fast]      (GL draws counted, not drawn: JS ms)
 const path = require('path'), { serve, boot } = require('./perf-lib.cjs');
 const [SITE, LEVEL = 'high'] = process.argv.slice(2), ROUNDS = Number(process.env.ROUNDS || 5), BLOCK = Number(process.env.BLOCK || 40), SETTLE = Number(process.env.SETTLE || 14000);
-const SEATS = [[4, 18, Math.PI], [4, -17, 0], [4, 5, -Math.PI / 2], [4, 1, Math.PI / 2]];
+const SEATS = [[4, 18, Math.PI], [4, -17, 0], [4, 5, -Math.PI / 2], [4, 1, Math.PI / 2]].filter((s, i) => !process.env.SEAT || i === +process.env.SEAT);
 (async () => {
   const srv = await serve(path.resolve(SITE)), { browser, page, errors } = await boot(srv, { level: LEVEL, nodraw: true, seed: 7, settle: 2000 });
   const r = await page.evaluate(async ([SEATS, ROUNDS, BLOCK, SETTLE]) => {

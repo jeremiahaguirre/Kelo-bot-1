@@ -2790,6 +2790,57 @@ function pathLegSearch(from, to, pad, fine = PATH_CELL) {
 // The way he walks, looked at again where the coarse grid does badly. Its cells are 0.75 u: a lane he fits through can lie
 // between two rows of them (house to garden, past the cafe's wall: 40 u round the NetNode for 13), so on foot a way that
 // comes out long, or shut, is looked for once more over a finer grid with the same room to spare.
+// Snow on his way (BUG-211): deep snow is a quarter of his pace, a road or a cleared street his own, so on foot a cell of
+// deep snow counts as long as it takes him (js/seasons.js snowWalkFactor, with what he wears). What lies on each cell is
+// looked at a few hundred cells a frame and kept (a look costs about 5 us, the grid has some 50,000 cells); looked at
+// again now and then, for what he has cleared or what fell since.
+const PATH_SNOW_MS = 0.4, PATH_SNOW_AGAIN = 30000;   // of a frame; from one look over the grid to the next
+const pathSnow = { kind: null, at: 0, season: '', deep: 0, street: 0, doneAt: -Infinity };   // kind: 1 a street's thin snow, 2 deep
+function pathSnowLook() {
+      const S = pathSnow;
+      if (typeof currentSeason !== 'function' || typeof inSnow !== 'function' || (typeof laIsAway === 'function' && laIsAway())) return;
+      const now = performance.now(), season = currentSeason();
+      if (S.season !== season) { S.season = season; S.at = 0; S.doneAt = -Infinity; }
+      if (!S.at && now - S.doneAt < PATH_SNOW_AGAIN) return;
+      const N = PATH_COLS * PATH_ROWS, p = { x: 0, z: 0 };
+      if (!S.kind) S.kind = new Uint8Array(N);
+      for (; S.at < N; S.at++) {
+        if ((S.at & 15) === 15 && performance.now() - now > PATH_SNOW_MS) { S.at++; return; }
+        p.x = PATH_MIN_X + (S.at % PATH_COLS + 0.5) * PATH_CELL; p.z = PATH_MIN_Z + (((S.at / PATH_COLS) | 0) + 0.5) * PATH_CELL;
+        const k = !inSnow(p) ? 0 : typeof inDeepSnow === 'function' && !inDeepSnow(p) ? 1 : 2;
+        S.kind[S.at] = k;
+        if (k === 2) S.deep = S.at + 1; else if (k === 1) S.street = S.at + 1;
+      }
+      S.at = 0; S.doneAt = now;
+    }
+if (typeof keloEveryFrame === 'function') keloEveryFrame(pathSnowLook);
+// What a unit of each kind costs him now, [bare, street, deep]; null: no snow, or he rides
+function pathSnowCosts() {
+      const S = pathSnow;
+      if (!S.kind || !(S.deep || S.street) || (typeof state !== 'undefined' && state.riding) || typeof snowWalkFactor !== 'function') return null;
+      const cost = i => {
+        if (!i) return 1;
+        const p = { x: PATH_MIN_X + ((i - 1) % PATH_COLS + 0.5) * PATH_CELL, z: PATH_MIN_Z + (((i - 1) / PATH_COLS | 0) + 0.5) * PATH_CELL };
+        return Math.max(1, 1 / Math.max(0.1, snowWalkFactor(p)));
+      };
+      const deep = cost(S.deep), street = cost(S.street);
+      return deep > 1.05 || street > 1.05 ? [1, street, deep] : null;
+    }
+// How long a straight line is for him, its snow counted
+function pathSnowLine(ax, az, bx, bz, costs) {
+      const L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(L / 0.5));
+      let sum = 0;
+      for (let i = 0; i < n; i++) {
+        const c = Math.floor((ax + (bx - ax) * (i + 0.5) / n - PATH_MIN_X) / PATH_CELL), r = Math.floor((az + (bz - az) * (i + 0.5) / n - PATH_MIN_Z) / PATH_CELL);
+        sum += c < 0 || r < 0 || c >= PATH_COLS || r >= PATH_ROWS ? 1 : costs[pathSnow.kind[r * PATH_COLS + c]];
+      }
+      return sum * L / n;
+    }
+function pathSnowLength(from, path, costs) {
+      let sum = 0, a = from;
+      for (const q of path) { sum += pathSnowLine(a.x, a.z, q.x, q.z, costs); a = q; }
+      return sum;
+    }
 const PATH_FINE = 0.375, PATH_FINE_REACH = 60, PATH_FINE_LONGER = 6, PATH_FINE_RATIO = 1.5;
 function pathLength(from, path) {
       let len = 0, last = from;
@@ -2799,10 +2850,13 @@ function pathLength(from, path) {
 function pathFiner(from, to, path) {
       const shut = currentPathPartial, straight = Math.hypot(to.x - from.x, to.z - from.z);
       if ((typeof state !== 'undefined' && state.riding) || straight > PATH_FINE_REACH) return path;
-      const len = pathLength(from, path);
+      const costs = shut ? null : pathSnowCosts(), measure = way => (costs ? pathSnowLength(from, way, costs) : pathLength(from, way));
+      const len = measure(path);
+      // (a long way because the short one lies deep in snow is the right one)
+      if (costs && pathSnowLine(from.x, from.z, to.x, to.z, costs) * PATH_FINE_RATIO > len) return path;
       if (!shut && (len < straight + PATH_FINE_LONGER || len < straight * PATH_FINE_RATIO)) return path;
       const out = pathLegSearch(from, to, 8, PATH_FINE);
-      if (out.partial || (!shut && pathLength(from, out.path) > len - 2)) return path;
+      if (out.partial || (!shut && measure(out.path) > len - 2)) return path;
       currentPathPartial = false;
       return out.path;
     }
@@ -2823,7 +2877,9 @@ function findPath(from, to) {
         const last = findPath(pass[pass.length - 1], to);
         return [...first, ...pass.slice(1), ...last];
       }
-      if (segmentClear(from.x, from.z, to.x, to.z, to)) return [{ x: to.x, z: to.z }];
+      const snow = pathOffGrid(from) || pathOffGrid(to) ? null : pathSnowCosts(), straight = Math.hypot(to.x - from.x, to.z - from.z);
+      // (straight there, unless a good deal of it is snow: then the search weighs it against the roads)
+      if (segmentClear(from.x, from.z, to.x, to.z, to) && !(snow && pathSnowLine(from.x, from.z, to.x, to.z, snow) > straight + 6)) return [{ x: to.x, z: to.z }];
       if (pathOffGrid(from) && pathOffGrid(to)) {
         const mx = (from.x + to.x) / 2, mz = (from.z + to.z) / 2;
         const dx = to.x - from.x, dz = to.z - from.z, len = Math.hypot(dx, dz) || 1;
@@ -2918,7 +2974,7 @@ function findPath(from, to) {
             if (blocked[n] && !stepOut) continue;
             // No cutting corners between two blocked cells
             if (corner && !stepOut) continue;
-            const cost = g[cur] + (dr && dc ? 1.414 : 1) * PATH_CELL * (roadMask[n] ? PATH_ROAD_COST : 1);
+            const cost = g[cur] + (dr && dc ? 1.414 : 1) * PATH_CELL * (roadMask[n] ? PATH_ROAD_COST : 1) * (snow ? snow[pathSnow.kind[n]] : 1);
             if (cost < g[n]) {
               g[n] = cost;
               came[n] = cur;
@@ -2943,12 +2999,14 @@ function findPath(from, to) {
       if (found) cells[cells.length - 1] = { x: to.x, z: to.z };
       // Smooth the path: skip waypoints he can walk straight past
       const smooth = [];
-      let anchor = { x: from.x, z: from.z };
+      let anchor = { x: from.x, z: from.z }, along = 0;   // (along: the cells' own way since the anchor, its snow counted)
       for (let k = 0; k < cells.length; k++) {
-        const next = cells[k + 1];
-        if (next && segmentClear(anchor.x, anchor.z, next.x, next.z, to)) continue;
+        const next = cells[k + 1], leg = snow && next ? pathSnowLine(cells[k].x, cells[k].z, next.x, next.z, snow) : 0;
+        if (snow && !k) along = pathSnowLine(anchor.x, anchor.z, cells[0].x, cells[0].z, snow);
+        // (never a short cut through deep snow that the search went round)
+        if (next && segmentClear(anchor.x, anchor.z, next.x, next.z, to) && !(snow && pathSnowLine(anchor.x, anchor.z, next.x, next.z, snow) > along + leg + 0.6)) { along += leg; continue; }
         smooth.push(cells[k]);
-        anchor = cells[k];
+        anchor = cells[k]; along = leg;
       }
       return pathFiner(from, to, smooth);
     }
@@ -3224,6 +3282,9 @@ function keloToolWords() {
 // end, unless something placed him during the frame (an indoor trip, a flight, a script): that wins.
 // Other files add steps with keloEveryStep(fn(h, simT)); keloSim.steps says how many ran this frame.
 const KELO_SIM_HZ = 60, KELO_SIM_H = 1 / KELO_SIM_HZ, KELO_SIM_MAX_STEPS = 10;
+// On foot he goes on by at most this many steps in one frame (a twelfth of a second, 44 cm at a run): after a slow frame he
+// is a little behind, he does not hop (BUG-219: 53 to 68 cm in one frame on the way to his scooter)
+const KELO_FOOT_MAX_STEPS = 5;
 const keloSim = {
   acc: 0, lastT: null, step: 0, steps: 0, alpha: 1, t: 0, walking: false,
   prev: { x: 0, z: 0, rot: 0 }, cur: { x: 0, z: 0, rot: 0 }, has: false,
@@ -3295,7 +3356,8 @@ function keloSimAdvance(t) {
         s.step++;
         s.t = t - s.acc - (n - 1 - i) * KELO_SIM_H;
         s.prev.x = s.cur.x; s.prev.z = s.cur.z; s.prev.rot = s.cur.rot;
-        keloWalkStep(KELO_SIM_H, s.t);
+        if (state.riding || n - i <= KELO_FOOT_MAX_STEPS) keloWalkStep(KELO_SIM_H, s.t);
+        else if (typeof keloMotion !== 'undefined' && keloMotion.simStep === s.step - 1) keloMotion.simStep = s.step;   // (still on the move)
         for (const hk of keloStepHooks) {
           try { hk.fn(KELO_SIM_H, s.t); } catch (e) { if (!hk.failed) { hk.failed = true; console.warn('A simulation step failed:', e); } }
         }

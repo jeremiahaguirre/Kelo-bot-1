@@ -112,13 +112,14 @@ describe('indoor routes: what was found out for one walk serves the next', () =>
       moved = 0;
       const count = f => { lines = 0; f(); return lines; };
       if (typeof indoorSeenTables !== 'undefined') indoorSeenTables = [];
-      const first = count(() => routeInsideOrNull(site, starts[0], goals[0])), four = count(() => walk(starts[0], false));
+      const four = count(() => walk(starts[0], false)), again = count(() => walk(starts[0], false)), fresh = count(() => walk(starts[0], true));
       indoorSegmentClear = clear0;
-      return JSON.stringify({ differ, found, n: starts.length * 4, first, four });
+      return JSON.stringify({ differ, found, n: starts.length * 4, four, again, fresh });
     })()`));
     assert.equal(r.differ, 0);
     assert.ok(r.found > r.n / 2, `ways found: ${r.found} of ${r.n}`);
-    assert.ok(r.four < r.first, `lines checked: ${r.first} for the first door, ${r.four} for all four after that`);
+    // (against the same four walks with nothing remembered: how much the first of them costs depends on the floor)
+    assert.ok(r.four * 2 < r.fresh && r.again * 20 < r.fresh, `lines checked for the four doors: ${r.four}, a second time ${r.again}, with nothing remembered ${r.fresh}`);
   });
 });
 

@@ -36,8 +36,9 @@ def ubox(name, w, h, d, x, y0, z, material, parent):
 
 # --- Walls: each side split at its openings into vertical strips; a strip's part from the floor up is a
 # collider piece (its bounds block the way), the parts over doors and between windows are not
+# (the one-storey bay at the back, NORTH_BUILDING.bay, the same way: groups walls_bay_back/west/east)
 t = W['t']
-for side, sd in W['sides'].items():
+for side, sd, WH in [(k, v, W['h']) for k, v in W['sides'].items()] + [(k, v, S['bay']['h']) for k, v in S['bay']['sides'].items()]:
     edges = sorted({sd['a'], sd['b'], *[o['c'] - o['w'] / 2 for o in sd['open']], *[o['c'] + o['w'] / 2 for o in sd['open']]})
     k = 0
     for a, b in zip(edges, edges[1:]):
@@ -50,8 +51,8 @@ for side, sd in W['sides'].items():
             if h0 > y + 1e-6:
                 parts.append((y, h0))
             y = max(y, h1)
-        if W['h'] > y + 1e-6:
-            parts.append((y, W['h']))
+        if WH > y + 1e-6:
+            parts.append((y, WH))
         for y0, y1 in parts:
             solid = y0 < 1e-6
             p = empty('walls_%s__%s%d%s' % (side, 'low' if solid else 'up', k, '_solid' if solid else ''))
@@ -70,6 +71,12 @@ for i, y in enumerate(B['floors'][1:]):
 # --- Columns under the decks (0.36 units square, to floor 4's deck)
 for i, (x, z) in enumerate(S['cols']):
     ubox('column', 0.36, B['floors'][-1] - 0.3, 0.36, x, B['floors'][0], z, navy, empty('frame__col%d_solid' % i))
+
+# --- The beams on the column rows under each deck: slim-floor beams, their bottom plates 0.08 units under the slab
+for i, y in enumerate(B['floors'][1:]):
+    p = empty('frame__beams%d' % (i + 2))
+    for b in S['beams']:
+        ubox('beam', b['w'], b['t'], b['z1'] - b['z0'], b['x'], y - 0.3 - b['t'], (b['z0'] + b['z1']) / 2, navy, p)
 
 # --- The freight lift (NORTH_BUILDING.lift): shaft walls north and south, a guide rail on each at the car's
 # middle, the drive on top of the shaft, the counterweight against the west wall, the car open to the east

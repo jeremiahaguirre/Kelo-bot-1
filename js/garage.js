@@ -563,28 +563,154 @@ registerWorkshopMachine({
     const name = job.make ? madeName('plasma-cut', 'steel', job.make, this.products[0]) : wsPick(this.products);
     return {
       title: `Plasma cutting ${wsWhat(name)}`, product: name,
-      stops: [{ floor: 2, key, act: async ctx => {
-        const u = ctx.model.userData, m = ctx.model;
-        await writeCam(ctx, WORKSHOP_MACHINES.plasma, name, strokePoints(PART_STROKES, 1.0, 0.6));
-        useWorkshopSupply('steelPlate', 1, 'Plasma');
-        useWorkshopSupply('plasmaKit', 1, 'Plasma');
-        const plate = mmBox(m, 1.2, 0.02, 0.7, 'steel', 0, 0.61, 0);
-        const pts = strokePoints(PART_STROKES, 1.0, 0.6);
-        await machineStep(ctx, `Cutting ${wsWhat(name)} out of the plate`, 7000, (k, t) => {
-          const f = k * (pts.length - 1), i = Math.min(pts.length - 2, Math.floor(f)), uu = f - i;
-          const a = pts[i], b = pts[i + 1];
-          u.gantry.position.x = a.x + (b.x - a.x) * uu;
-          u.torch.position.z = a.z + (b.z - a.z) * uu;
-          u.arc.visible = b.down;
-          wsGlowSet(u.arc, b.down ? 0.8 + Math.random() * 0.2 : 0);
-          if (b.down) wsSpray(m, new THREE.Vector3(u.gantry.position.x + 0.06, 0.6, u.torch.position.z), { color: 0xffa94d, rate: 3, speed: 0.4, up: -0.2, size: 0.012, floor: 0.0, life: 0.4, max: 40 });
-        }, 'Shade 5 lenses down. The arc screams through the steel.');
-        wsGlowSet(u.arc, 0);
-        wsClearSpray(m);
-        m.remove(plate);
-        return true;
-      } }],
+      stops: [{ floor: 2, key, act: async ctx => { await plasmaCut(ctx, name); return true; } }],
+      // (stopped part way: the sheet or the part in his hands is set down in front of him)
+      cleanup: () => (typeof wshLetGo === 'function' ? wshLetGo() : false),
       finish: () => { addMadeThing(name, 'plasma table', { emoji: '⚡' }); machineSkill(key, 6); }
     };
   }
 });
+
+// Job time: CAM plus a bracket out of one sheet, about 4 game min (JOB_TIMES 'garage.plasma.cut' of js/jobtimes.js
+// on fix/job-times, to switch to once it lands)
+if (typeof WS_CYCLES !== 'undefined' && WS_CYCLES.plasma) WS_CYCLES.plasma.hours = 4 / 60;
+// The plasma table's work, by his hands: a sheet of 10-gauge plate (3.4 mm, 0.4 x 0.3 m, about 3.2 kg: carried by
+// hand) taken off the stack on the table's right end and laid on the slats at the cutting end; the torch follows
+// the part's outline with the kerf showing behind it; the part is lifted out of the skeleton and laid across the
+// middle of the slats, and the skeleton goes on the scrap pile on the floor by the table's end (the last one shows
+// there). Sizes in the table's own space, in units (1.6 a metre).
+const PLASMA_SHEET = { w: 0.64, t: 0.0054, d: 0.48 };
+const PLASMA_STACK_X = 0.45, PLASMA_CUT_X = -0.45, PLASMA_SCRAP = { x: -1.2, z: 0.3 };
+// (the slats' tops, 0.65 in the table's model: a sheet lies on them, above the deck)
+const PLASMA_ON_SLATS = 0.651;
+function plasmaSheet() {
+      const g = new THREE.Group();
+      mmBox(g, PLASMA_SHEET.w, PLASMA_SHEET.t, PLASMA_SHEET.d, 'steel', 0, 0, 0);
+      return g;
+    }
+// The stack of plate on the slats at the stack end (made once with the table, kept)
+function plasmaStack(m) {
+      const u = m.userData;
+      if (u.plateStack) return u.plateStack;
+      const st = new THREE.Group();
+      st.position.set(PLASMA_STACK_X, PLASMA_ON_SLATS, 0);
+      for (let i = 0; i < 3; i++) { const sh = plasmaSheet(); sh.position.y = i * (PLASMA_SHEET.t + 0.001); st.add(sh); }
+      m.add(st);
+      u.plateStack = st;
+      return st;
+    }
+const PLASMA_STACK_TOP = 3 * (PLASMA_SHEET.t + 0.001);
+// Where he stands in front of a point on the table's x (the floor's own space: the table is turned half round)
+function plasmaStandAt(def, lx) {
+      return { x: def.at.x + lx * Math.cos(def.at.ry || 0), z: def.stand.z };
+    }
+async function plasmaCut(ctx, name) {
+      const m = ctx.model, u = m.userData, def = WORKSHOP_MACHINES.plasma;
+      const pts = strokePoints(PART_STROKES, 0.4, 0.3);
+      await writeCam(ctx, def, name, pts);
+      const stack = plasmaStack(m);
+      const walk = async lx => {
+        if (!ctx.walk) return;
+        const p = plasmaStandAt(def, lx);
+        await ctx.walk(p.x, p.z);
+        if (ctx.face) ctx.face(p.x, def.at.z);
+      };
+      // (the last part made, still across the slats: it went into his things when it was made)
+      if (u.plasmaPart && u.plasmaPart.parent) u.plasmaPart.parent.remove(u.plasmaPart);
+      // the top sheet off the stack, into his hands
+      await walk(PLASMA_STACK_X);
+      ctx.say('Taking a sheet of plate off the stack');
+      const top = plasmaSheet();
+      top.position.set(PLASMA_STACK_X, PLASMA_ON_SLATS + PLASMA_STACK_TOP, 0);
+      m.add(top);
+      await wshTake(top);
+      m.remove(top);
+      // laid on the slats at the cutting end
+      await walk(PLASMA_CUT_X);
+      const sheet = plasmaSheet();
+      sheet.position.set(PLASMA_CUT_X, PLASMA_ON_SLATS, 0);
+      m.add(sheet);
+      ctx.say('Laying the plate on the slats');
+      if (wshHolding()) await wshPut(sheet); else sheet.visible = true;
+      useWorkshopSupply('steelPlate', 1, 'Plasma');
+      useWorkshopSupply('plasmaKit', 1, 'Plasma');
+      // the kerf: one strip per cut segment, grown as the torch passes
+      const kerf = [];
+      for (let i = 1; i < pts.length; i++) {
+        const a = pts[i - 1], b = pts[i];
+        if (!b.down) continue;
+        const seg = mmBox(sheet, 1, PLASMA_SHEET.t + 0.0006, 0.008, 'dark', 0, -0.0003, 0);
+        seg.rotation.y = -Math.atan2(b.z - a.z, b.x - a.x);
+        seg.visible = false;
+        seg.userData.kerf = true;
+        kerf.push({ seg, a, b, len: Math.hypot(b.x - a.x, b.z - a.z), i });
+      }
+      const showKerf = f => kerf.forEach(K => {
+        const p = Math.max(0, Math.min(1, f - (K.i - 1)));
+        K.seg.visible = p > 0;
+        K.seg.scale.x = Math.max(0.0001, K.len * p);
+        K.seg.position.x = K.a.x + (K.b.x - K.a.x) * p / 2;
+        K.seg.position.z = K.a.z + (K.b.z - K.a.z) * p / 2;
+      });
+      // while it cuts: at the console end, his right hand by the screen and his left on the e-stop
+      await walk(0.7);
+      const watch = wshHands(() => ({ r: wshWorld(m, 0.72, 0.98, 0.6), l: wshWorld(m, 0.86, 0.92, 0.6) }), false);
+      try {
+        await machineStep(ctx, `Cutting ${wsWhat(name)} out of the plate`, 7000, (k, t) => {
+          const f = Math.min(0.9999, k) * (pts.length - 1), i = Math.min(pts.length - 2, Math.floor(f)), uu = f - i;
+          const a = pts[i], b = pts[i + 1];
+          u.gantry.position.x = PLASMA_CUT_X + a.x + (b.x - a.x) * uu;
+          u.torch.position.z = a.z + (b.z - a.z) * uu;
+          u.arc.visible = b.down;
+          wsGlowSet(u.arc, b.down ? 0.8 + Math.random() * 0.2 : 0);
+          showKerf(f);
+          if (b.down) wsSpray(m, new THREE.Vector3(u.gantry.position.x + 0.06, 0.6, u.torch.position.z), { color: 0xffa94d, rate: 3, speed: 0.4, up: -0.2, size: 0.012, floor: 0.0, life: 0.4, max: 40 });
+        }, 'Shade 5 lenses down. The arc screams through the steel.');
+      } finally { watch(); }
+      wsGlowSet(u.arc, 0);
+      wsClearSpray(m);
+      u.gantry.position.x = u.travel.x; u.torch.position.z = 0;   // (home, at the stack end: clear of the part's place)
+      showKerf(pts.length);
+      // the part, cut free inside the outer kerf (its window cut out too), lifted out of the skeleton
+      await walk(PLASMA_CUT_X);
+      const o = PART_STROKES[0], h = PART_STROKES[1];
+      const part = new THREE.Group();
+      mmBox(part, (o[1][0] - o[0][0]) * 0.4 - 0.008, PLASMA_SHEET.t, (o[2][1] - o[1][1]) * 0.3 - 0.008, 'steel', 0, 0, 0);
+      mmBox(part, (h[1][0] - h[0][0]) * 0.4 + 0.008, PLASMA_SHEET.t + 0.001, (h[2][1] - h[1][1]) * 0.3 + 0.008, 'dark', 0, -0.0005, 0);
+      part.position.set(PLASMA_CUT_X, PLASMA_ON_SLATS + 0.0004, 0);
+      m.add(part);
+      ctx.say(`Lifting ${wsWhat(name)} out of the skeleton`);
+      await wshTake(part);
+      m.remove(part);
+      // what is left: the sheet with the part's hole in it
+      const hw = (o[1][0] - o[0][0]) * 0.4, hd = (o[2][1] - o[1][1]) * 0.3, W = PLASMA_SHEET.w, D = PLASMA_SHEET.d;
+      sheet.children.slice().forEach(c => sheet.remove(c));
+      [-1, 1].forEach(s => {
+        mmBox(sheet, (W - hw) / 2, PLASMA_SHEET.t, D, 'steel', s * (W + hw) / 4, 0, 0);
+        mmBox(sheet, hw, PLASMA_SHEET.t, (D - hd) / 2, 'steel', 0, 0, s * (D + hd) / 4);
+      });
+      // across the middle of the slats, between the stack and the cutting end
+      await walk(0);
+      const laid = part.clone(true);
+      laid.rotation.y = Math.PI / 2;
+      laid.position.set(0, PLASMA_ON_SLATS, 0);
+      m.add(laid);
+      u.plasmaPart = laid;
+      ctx.say(`Setting ${wsWhat(name)} down`);
+      if (wshHolding()) await wshPut(laid); else laid.visible = true;
+      // the skeleton off the slats onto the scrap pile by the table's end
+      await walk(PLASMA_CUT_X);
+      ctx.say('Lifting the skeleton off the slats');
+      await wshTake(sheet);
+      m.remove(sheet);
+      await walk(PLASMA_SCRAP.x);
+      if (u.plasmaScrap && u.plasmaScrap.parent) u.plasmaScrap.parent.remove(u.plasmaScrap);
+      const scrap = sheet.clone(true);
+      scrap.position.set(PLASMA_SCRAP.x, 0.002, PLASMA_SCRAP.z);
+      scrap.visible = false;
+      m.add(scrap);
+      u.plasmaScrap = scrap;
+      ctx.say('Onto the scrap pile with the skeleton');
+      if (wshHolding()) await wshPut(scrap); else scrap.visible = true;
+      return true;
+    }

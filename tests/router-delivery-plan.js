@@ -12,7 +12,7 @@ module.exports = async function routerDeliveries(machines) {
       const park = FORKLIFT_CHARGER.park;
       vehicleMeshes.fl = { position: { x: park.x, y: 0, z: park.z }, rotation: { y: park.rotY }, userData: {} };
       const v = { id: 'fl', name: 'A forklift', x: park.x, z: park.z, rotY: park.rotY }, out = [];
-      const all = northBuildingPD().filter(q => /^R/.test(q.key));
+      const all = northBuildingPD().filter(q => /^[RW]/.test(q.key));
       for (const pd of all.filter(q => ${JSON.stringify(machines)}.includes(q.machine))) {
         const un = flUseSheet(flSheetSpec({ across: true }));
         try { const plan = await forkliftNorthBuildingPlan(null, v, pd.key, 'plywood sheet stock'); out.push({ key: pd.key, machine: pd.machine, fail: plan.fail || null }); }

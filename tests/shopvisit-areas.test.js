@@ -56,14 +56,15 @@ describe('Visit the Workshop: the chooser matches what is built', () => {
         else if (a.floor !== x.floor) bad.push(d.key + ': floor ' + x.floor + ' in ' + a.key);
       });
       const by = k => t.filter(o => o.type === 'machine' && o.area === k).map(o => o.key).sort();
-      return JSON.stringify({ bad, n1: by('n1'), n4: by('n4'), n2: by('n2'), f1: by('f1'), wing: by('wing'), nlift: t.some(o => o.type === 'nlift') });
+      return JSON.stringify({ bad, n1: by('n1'), n4: by('n4'), n2: by('n2'), n3: by('n3'), f1: by('f1'), wing: by('wing'), nlift: t.some(o => o.type === 'nlift') });
     })()`));
     assert.deepEqual(r.bad, []);
-    assert.deepEqual(r.n1, ['binder', 'dmls', 'ebm', 'mjf', 'mjfstation', 'taurus']);
-    assert.deepEqual(r.n4, ['avid4896', 'avid60120', 'beadblast', 'depowder', 'dust', 'laguna', 'polyjet', 'shopsaber', 'sls']);
-    assert.deepEqual(r.n2, ['altmill']);   // (moved down from floor 4, 2026-12-21)
+    assert.deepEqual(r.n1, ['haasvs1', 'haasvs3', 'taurus']);
+    assert.deepEqual(r.n4, ['avid4896', 'avid60120', 'dust', 'laguna', 'shopsaber']);
+    assert.deepEqual(r.n2, ['beadblast', 'binder', 'depowder', 'dmls', 'ebm', 'edm', 'furnace', 'mjf', 'mjfstation', 'polyjet', 'sls']);
+    assert.deepEqual(r.n3, ['altmill']);
     assert.ok(!r.f1.includes('taurus') && !r.f1.some(k => /avid|laguna|altmill|shopsaber/.test(k)), 'the gantry mill and the routers are not on Workshop floor 1');
-    assert.deepEqual(r.wing, ['haasvs1', 'haasvs3']);
+    assert.deepEqual(r.wing, []);
     assert.ok(r.nlift, 'the freight lift has a status card');
   });
 
@@ -72,13 +73,13 @@ describe('Visit the Workshop: the chooser matches what is built', () => {
     const r = JSON.parse(run(`JSON.stringify(Object.fromEntries(SV_AREAS.map(a => [a.key, { live: svAreaNote(a), fixed: a.note }])))`));
     assert.doesNotMatch(r.f1.fixed, /router|taurus/i, 'floor 1 no longer has the routers or the Taurus');
     assert.doesNotMatch(r.f1.live, /CNC/, 'no CNC machine is on Workshop floor 1');
-    assert.match(r.n1.live, /gantry mill/i);
-    assert.match(r.n1.live, /3D printing/);
+    assert.match(r.n1.live, /CNC mills/);
+    assert.doesNotMatch(r.n1.live, /3D printing/);
     assert.match(r.n4.live, /CNC routers/);
-    assert.match(r.n4.live, /3D printing/);
-    assert.match(r.n2.live, /CNC routers/);
-    assert.match(r.n3.live, /^empty storey/);
-    assert.match(r.wing.live, /CNC/);
+    assert.doesNotMatch(r.n4.live, /3D printing/);
+    assert.match(r.n2.live, /3D printing/);
+    assert.match(r.n3.live, /CNC routers/);
+    assert.doesNotMatch(r.wing.live, /CNC/);
     assert.match(r.hall.live, /service pit/);
     assert.match(r.hangar2.live, /2 build bays, 3 parking bays, bridge crane/);
   });

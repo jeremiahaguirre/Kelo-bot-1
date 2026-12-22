@@ -90,7 +90,210 @@ function wsMachineIdle(u) {
       if (u.tower) mmSetTower(u.tower, 'idle');
     }
 
-// Walk to a post-processing station and run it: ctx stop for goIntoWorkshop
+// --- His hands on the work (shared with js/electronics.js) ----------------------------------------------
+// Jeremiah: "his hands are empty ... you should be able to see his progress". The piece is carried to each
+// machine in his hands (js/garage.js garageTake/garageSetDown and js/kelo-handoff.js: he reaches, his hands close
+// on it, it is set down where the machine shows it), and a hand tool is picked up off its bench, used with its
+// tip on the work and laid back where it was. The tools are real-size Blender models
+// (tools/blender/workshop/bench_tools.py, assets/models/workshop/*.glb, CC0) in metres, drawn at 1.6 units a metre.
+const WSH_U = 1.6;
+const WSH_GLB = {};   // file -> { scene, failed, promise }
+const WSH_X = new THREE.Vector3(1, 0, 0);
+function wshGlb(file) {
+      if (WSH_GLB[file]) return WSH_GLB[file];
+      const rec = WSH_GLB[file] = { scene: null, failed: false, promise: null };
+      if (typeof THREE.GLTFLoader !== 'function' || typeof document === 'undefined') { rec.failed = true; rec.promise = Promise.resolve(null); return rec; }
+      rec.promise = new Promise(resolve => {
+        try {
+          new THREE.GLTFLoader().load('assets/models/workshop/' + file + '.glb', gltf => { rec.scene = gltf.scene; resolve(rec.scene); },
+            undefined, () => { rec.failed = true; resolve(null); });
+        } catch (e) { rec.failed = true; resolve(null); }
+      });
+      return rec;
+    }
+// A tool from its loaded model (null until it has loaded): its own group in units, along +x from its butt;
+// userData.grip / userData.tip are how far along it the hand holds it and its working end is (units)
+function wshToolFrom(file) {
+      const rec = wshGlb(file);
+      if (!rec.scene) return null;
+      const g = new THREE.Group(), c = rec.scene.clone(true);
+      c.scale.setScalar(WSH_U);
+      c.traverse(o => { if (o.isMesh) { o.castShadow = true; o.material = typeof woodGlbMat === 'function' ? woodGlbMat(o.material) : o.material; } });
+      g.add(c);
+      const at = n => { const o = rec.scene.getObjectByName(n); return o ? o.position.x * WSH_U : 0; };
+      g.userData = { wshTool: file, grip: at('grip'), tip: at('tip_mark') };
+      g.name = 'wsh-' + file;
+      return g;
+    }
+// The tool lying at its place on a bench (host: the bench's model; rest: { tip: [x, y, z], dir: [x, y, z] } in its
+// space). Laid there once it has loaded, and kept there: it is part of the bench, picked up and put back
+function wshBenchTool(host, file, rest) {
+      if (!host) return null;
+      host.userData.wshTools = host.userData.wshTools || {};
+      const have = host.userData.wshTools[file];
+      if (have) return have.parent === host ? have : null;
+      const lay = () => {
+        if (host.userData.wshTools[file]) return host.userData.wshTools[file];
+        const t = wshToolFrom(file);
+        if (!t) return null;
+        t.userData.rest = { tip: new THREE.Vector3(...rest.tip), dir: new THREE.Vector3(...rest.dir).normalize() };
+        wshPoseTool(t, t.userData.rest.tip, t.userData.rest.dir);
+        host.add(t);
+        host.userData.wshTools[file] = t;
+        return t;
+      };
+      const now = lay();
+      if (!now) { const rec = wshGlb(file); if (rec.promise) rec.promise.then(() => { if (host.parent) lay(); }); }
+      return now;
+    }
+// Its working end at tip, pointing along dir (both in its parent's space)
+function wshPoseTool(tool, tip, dir) {
+      const d = dir.clone().normalize();
+      tool.quaternion.setFromUnitVectors(WSH_X, d);
+      tool.position.copy(tip).addScaledVector(d, -tool.userData.tip);
+    }
+// Where his hand holds it, in the world
+function wshGripWorld(tool, out = new THREE.Vector3()) {
+      tool.updateMatrixWorld(true);
+      return tool.localToWorld(out.set(tool.userData.grip, 0, 0));
+    }
+// A point in a model's own space, in the world
+function wshWorld(model, x, y, z, out = new THREE.Vector3()) {
+      model.updateMatrixWorld(true);
+      return model.localToWorld(out.set(x, y, z));
+    }
+// Which side of a model he stands on (+1: its +z side, -1: its -z side): his front edge of a bench
+function wshSide(model) {
+      if (typeof keloGroup === 'undefined' || !keloGroup) return 1;
+      model.updateMatrixWorld(true);
+      return model.worldToLocal(keloGroup.position.clone()).z >= 0 ? 1 : -1;
+    }
+
+// His hands on points: fn() gives { l, r } world points (or one point for both), read every frame. Returns the
+// release (his hands come off). held: they stay exactly on a thing that moves (a tool in his hand)
+// (from the last target, his hands travel to the new one, never jump: a held target is followed exactly by
+// js/kelo-ik.js, so a new one 74 cm from the last moved the hand there in one frame. Here they ease over the
+// distance at about 0.75 m a second, then stay exactly on the new points)
+const WSH_HAND_SPEED = 1.2;   // units a second (0.75 m/s), the average over the move
+function wshHands(fn, held = true) {
+      if (typeof setKeloReach !== 'function') return () => {};
+      const K = typeof keloIK !== 'undefined' ? keloIK : null;
+      const from = K ? { l: K.hasReachL && K.reachWL > 0.05 ? K.reachPosL.clone() : null, r: K.hasReachR && K.reachWR > 0.05 ? K.reachPosR.clone() : null } : null;
+      const eased = from && (from.l || from.r) ? wshHandsEase(fn, from) : fn;
+      setKeloReach(eased, 30 * 60000, { held });
+      return () => { if (typeof clearKeloReach === 'function') clearKeloReach(eased); };
+    }
+function wshHandsEase(fn, from) {
+      const t0 = performance.now(), L = new THREE.Vector3(), R = new THREE.Vector3(), side = new THREE.Vector3();
+      let ms = null, done = false;
+      return () => {
+        const p = fn();
+        if (done || !p) return p;
+        // (one point for both: each hand to its own side of it, as js/kelo-ik.js puts them, 9 cm each way)
+        const both = p.isVector3;
+        if (both && typeof keloBody !== 'undefined' && keloBody) { keloBody.updateMatrixWorld(true); side.setFromMatrixColumn(keloBody.matrixWorld, 0).multiplyScalar(0.09); }
+        else side.set(0, 0, 0);
+        const tl = both ? L.copy(p).sub(side) : p.l, tr = both ? R.copy(p).add(side) : p.r;
+        if (ms === null) {
+          const d = Math.max(from.l && tl ? from.l.distanceTo(tl) : 0, from.r && tr ? from.r.distanceTo(tr) : 0);
+          ms = d / WSH_HAND_SPEED * 1000;
+          if (ms < 60) { done = true; return p; }
+        }
+        const k = Math.min(1, (performance.now() - t0) / ms);
+        if (k >= 1) { done = true; return p; }
+        const e = k * k * (3 - 2 * k);
+        const ol = tl ? (from.l ? from.l.clone().lerp(tl, e) : tl.clone()) : null, or = tr ? (from.r ? from.r.clone().lerp(tr, e) : tr.clone()) : null;
+        return { l: ol, r: or };
+      };
+    }
+// A hand tool picked up off its bench, worked (work(k, t) -> { tip, dir } in the bench's space, his other hand on
+// other(k, t) -> a world point or null) through a machineStep, and laid back in its place
+async function wshUseTool(ctx, tool, { title, ms, work, other = null, speech = null, anim = null }) {
+      if (!tool || !tool.userData.rest) {
+        // (the tool's model is not loaded: his hands on the work itself)
+        const free = other ? wshHands(() => other(0, 0), false) : () => {};
+        try { await machineStep(ctx, title, ms, anim, speech); } finally { free(); }
+        return;
+      }
+      const rest = tool.userData.rest, G = new THREE.Vector3();
+      let k0 = 0, t0 = 0;
+      const free = wshHands(() => { const r = wshGripWorld(tool, G); const l = other ? other(k0, t0) : null; return { l: l || null, r }; });
+      const move = async (a, b, ms2) => ctx.animate(ms2, k => {
+        const e = k * k * (3 - 2 * k);
+        wshPoseTool(tool, a.tip.clone().lerp(b.tip, e).add(new THREE.Vector3(0, Math.sin(e * Math.PI) * 0.06, 0)), a.dir.clone().lerp(b.dir, e));
+      });
+      try {
+        await ctx.wait(450);   // his hand goes to it where it lies
+        const w0 = work(0, 0);
+        await move(rest, w0, 650);
+        await machineStep(ctx, title, ms, (k, t) => {
+          k0 = k; t0 = t;
+          const p = work(k, t);
+          wshPoseTool(tool, p.tip, p.dir);
+          if (anim) anim(k, t);
+        }, speech);
+        const w1 = work(k0, t0);
+        await move(w1, rest, 650);
+        await ctx.wait(250);
+      } finally {
+        wshPoseTool(tool, rest.tip, rest.dir);
+        free();
+      }
+    }
+
+// A piece into his hands from where it is shown (obj: hidden as his hands take it), and out of them into a
+// place (obj: put there hidden, shown as he lets go). Without the hand-off code (js/kelo-handoff.js) the piece
+// is just shown in its new place, as before.
+function wshCanCarry() { return typeof garageTake === 'function' && typeof garageCanCarry === 'function' && garageCanCarry(); }
+async function wshTake(obj) {
+      if (!obj) return false;
+      // (his hands already hold something else, a parcel or a gift: that stays in them, the piece stays where it is)
+      if (typeof carriedObject !== 'undefined' && carriedObject && !wshHolding()) return false;
+      if (!wshCanCarry()) { obj.visible = false; return false; }
+      const ok = await garageTake(obj, obj);
+      if (ok && typeof carriedObject !== 'undefined' && carriedObject) carriedObject.userData.wshPiece = true;
+      return ok;
+    }
+async function wshPut(obj) {
+      if (!obj) return;
+      obj.visible = false;
+      if (!wshCanCarry() || typeof carriedObject === 'undefined' || !carriedObject) { obj.visible = true; return; }
+      await garageSetDown(obj);
+    }
+// Whether he has a piece of the job in his hands
+function wshHolding() {
+      return typeof carriedObject !== 'undefined' && Boolean(carriedObject && carriedObject.userData && carriedObject.userData.wshPiece);
+    }
+// A job stopped part way with its piece in his hands: set down on the floor in front of him, where it stays
+async function wshLetGo() {
+      if (!wshHolding() || typeof keloGroup === 'undefined') return false;
+      const f = keloGroup.rotation.y, k = keloGroup.position;
+      setCarriedObject(null, 0, { to: { x: k.x + Math.sin(f) * 0.45, y: k.y, z: k.z + Math.cos(f) * 0.45 } });
+      if (typeof keloHandoffSettled === 'function') await keloHandoffSettled();
+      return true;
+    }
+// Whether this visit is over at this stop (an unattended cycle was just started: he leaves it running)
+function wshLeaving() { return Boolean(typeof wsCycleRun !== 'undefined' && wsCycleRun && wsCycleRun.leave); }
+
+// The print he is working on, wherever it is: on a printer's plate, in a station, or on the printer bench
+function amFindPart(model) {
+      let found = null;
+      if (model) model.traverse(o => { if (!found && o.userData && o.userData.amPart) found = o; });
+      return found;
+    }
+function amMark(part, name) { part.userData.amPart = true; part.userData.amName = name; return part; }
+
+// Walk to a post-processing station and run it: ctx stop for goIntoWorkshop. The part comes in his hands from the
+// printer (or the station before) and is set down in the station, his hands stay on it (or the station's basket
+// or turntable) while it is worked, and he takes it out again for the next station. A station left running by
+// itself keeps the part inside until he comes back for it (plan.collect: amCollect).
+// The glove ports of the closed stations (their own space, js/machinemodels.js): the depowdering glove box
+// (mmGloveBox 0.9 x 0.8 x 0.6, ports 0.2 off centre), the blast cabinet, the MJF processing station
+const AM_PORTS = {
+  depowder: [[-0.2, 0.975, 0.31], [0.2, 0.975, 0.31]],
+  beadblast: [[-0.18, 1.0, 0.33], [0.18, 1.0, 0.33]],
+  mjfstation: [[-0.24, 0.72, 0.4], [0, 0.72, 0.4]]
+};
 function postStop(key, title, ms, anim, opts = {}) {
       return {
         key, act: async ctx => {
@@ -99,9 +302,35 @@ function postStop(key, title, ms, anim, opts = {}) {
           if (opts.consume) for (const [k, n] of Object.entries(opts.consume)) useWorkshopSupply(k, n, title);
           let part = null;
           const host = m && (m.userData.inner || m);
-          if (host && opts.part) { part = wsPartOn(host, opts.part, opts.size || 0.14); host.add(part); }
-          await machineStep(ctx, title, ms, (k, t) => anim && anim(u, k, t, part), opts.speech);
-          if (part && part.parent) part.parent.remove(part);
+          if (host && opts.part) {
+            part = amFindPart(host);
+            if (!part) {
+              // (the piece in his hands, the cake or the build plate with the part on it, goes in as itself)
+              const held = wshHolding() && carriedObject.userData.amName ? carriedObject : null;
+              // (a finished piece left here by the last job went into his things then: this one takes its place)
+              host.children.filter(c => c.userData && c.userData.amKept).forEach(c => host.remove(c));
+              part = amMark(held ? amPieceLike(held, host) : wsPartOn(host, opts.part, opts.size || 0.14), opts.part);
+              host.add(part);
+              if (wshHolding()) await wshPut(part); else part.visible = true;
+            }
+          }
+          // his hands on the part (or on the station) while it is worked; in a glove box, in its gloves at the ports,
+          // working the part inside (the part itself is out of his reach behind the glass: 50-80 cm live)
+          const P = new THREE.Vector3(), ports = m && AM_PORTS[key];
+          let tt = 0;
+          // (held: a waiting or checking clip no longer folds his arms away from it)
+          const free = ports ? wshHands(() => ({ l: wshWorld(m, ports[0][0] + Math.sin(tt * 2.1) * 0.015, ports[0][1], ports[0][2] - 0.02 - Math.abs(Math.sin(tt * 1.3)) * 0.02), r: wshWorld(m, ports[1][0] + Math.cos(tt * 1.7) * 0.015, ports[1][1], ports[1][2] - 0.02 - Math.abs(Math.cos(tt * 1.1)) * 0.02) }))
+            : part ? wshHands(() => { part.updateMatrixWorld(true); const c = new THREE.Box3().setFromObject(part).getCenter(P); return { l: c.clone().add(new THREE.Vector3(-0.06, 0.02, 0)), r: c.clone().add(new THREE.Vector3(0.06, 0.02, 0)) }; }) : () => {};
+          const cake = part && opts.decake ? part.getObjectByName('amCake') : null;
+          try { await machineStep(ctx, title, ms, (k, t) => { tt = t; if (anim) anim(u, k, t, part); if (cake) { cake.visible = k < 0.95; cake.scale.set(1 - k * 0.5, Math.max(0.01, 1 - k), 1 - k * 0.5); } }, opts.speech); } finally { free(); }
+          if (cake && cake.parent) cake.parent.remove(cake);
+          if (wshLeaving()) return true;   // (it runs by itself with the part inside: he comes back for it)
+          // (cut off its build plate: the plate stays in the station, the part comes out alone)
+          if (part && opts.offPlate) amOffPlate(part, host);
+          // (the last station: the finished part stays where it is, shown)
+          if (part && opts.keep) { part.userData.amPart = false; part.userData.amKept = true; if (opts.after) opts.after(u); machineSkill(key, 3); return true; }
+          if (part && part.parent) { if (!(await wshTake(part)) && part.parent) part.parent.remove(part); }
+          if (part && part.parent && !part.visible) part.parent.remove(part);
           if (opts.after) opts.after(u);
           machineSkill(key, 3);
           return true;
@@ -109,13 +338,734 @@ function postStop(key, title, ms, anim, opts = {}) {
       };
     }
 
+// --- Out of the big printers in his hands --------------------------------------------------------------
+// What comes out of a big printer when he collects it, in his hands: the part in its powder cake, or on its build
+// plate (sizes in units, 1.6 a metre; all well under 25 kg, so by hand):
+//   DMLS: EOS M 290 build plate 250 x 250 x 25 mm steel, about 12 kg with the part (est. from the maker's plate size)
+//   EBM: Arcam Q10 start plate 150 x 150 x 10 mm stainless, about 2 kg, in its sintered cake
+//   binder: the ExOne InnoventX job box, 160 x 65 x 65 mm of build, about 4 kg with the powder
+//   SLS, MJF, PolyJet: the part itself (dug out of the cake or lifted off the tray); LOM: the block on its plate
+const AM_OUT = {
+  sls: { at: 'chamber', cake: { w: 0.26, h: 0.2, d: 0.2, mat: 'powder' } },
+  dmls: { at: 'chamber', plate: { w: 0.4, t: 0.04, d: 0.4 } },
+  ebm: { at: 'chamber', plate: { w: 0.24, t: 0.016, d: 0.24 }, cake: { w: 0.24, h: 0.14, d: 0.24, mat: 'tiPowder' } },
+  binder: { at: 'chamber', box: { w: 0.3, h: 0.14, d: 0.14 } },
+  mjf: { at: 'unit' },
+  polyjet: { at: 'tray' },
+  lom: { at: 'stack', plate: { w: 0.34, t: 0.01, d: 0.26 }, cake: { w: 0.3, h: 0.07, d: 0.22, mat: 'paper' } }
+};
+// The piece built as it comes out (its bottom at y 0): a plate or a box under the part, or the cake round it
+function amPiece(key, name, size = 0.14) {
+      const o = AM_OUT[key] || {}, g = new THREE.Group();
+      let y = 0;
+      if (o.plate) { const pl = mmBox(g, o.plate.w, o.plate.t, o.plate.d, 'steel', 0, 0, 0); pl.name = 'amPlate'; y = o.plate.t; }
+      if (o.box) { mmBox(g, o.box.w, 0.01, o.box.d, 'steel', 0, 0, 0); [-1, 1].forEach(s => { mmBox(g, o.box.w, o.box.h, 0.01, 'steel', 0, 0, s * o.box.d / 2); mmBox(g, 0.01, o.box.h, o.box.d, 'steel', s * o.box.w / 2, 0, 0); }); y = 0.01; }
+      const part = wsPartOn(g, name, Math.min(size, o.box ? o.box.d * 0.9 : size), { y });
+      part.name = 'amPartMesh';
+      g.add(part);
+      if (o.cake) { const c = mmBox(g, o.cake.w, o.cake.h, o.cake.d, o.cake.mat, 0, y, 0); c.name = 'amCake'; }
+      return g;
+    }
+// A copy of what he carries, to set into a station (at its plate), as itself
+function amPieceLike(held, host) {
+      const c = held.clone(true);
+      c.userData = { amPart: true, amName: held.userData.amName };
+      const p = host.userData.plate || { y: 0.1 };
+      c.position.set(p.x || 0, p.y || 0, p.z || 0);
+      c.rotation.set(0, 0, 0);
+      return c;
+    }
+// Cut off its build plate: the plate stays in the station where it lies (the last one there)
+function amOffPlate(part, host) {
+      const pl = part.getObjectByName('amPlate');
+      if (!pl) return;
+      host.children.filter(c => c.userData && c.userData.amOldPlate).forEach(c => host.remove(c));
+      host.attach(pl);
+      pl.userData.amOldPlate = true;
+    }
+// Where it comes out of the printer, in the printer's space
+function amOutAt(key, u) {
+      const o = AM_OUT[key] || {};
+      if (o.at === 'chamber' && u.chamber) return u.chamber.position.clone().add(new THREE.Vector3(0, -0.01, 0.04));
+      if (o.at === 'unit' && u.unit) return u.unit.position.clone().add(new THREE.Vector3(0, 0.45, 0));
+      if (o.at === 'tray' && u.tray) return u.tray.position.clone().add(new THREE.Vector3(0, 0.012, 0));
+      const p = u.plate || { y: 0.5 };
+      return new THREE.Vector3(p.x || 0, p.y || 0.5, p.z || 0);
+    }
+// Collecting a big printer's build (js/machines.js wsCollectCycle, plan.collect): the machine idled, the build unit
+// rolled out by its handle (MJF), then the piece lifted out into his hands. size: the part's size
+async function amBigCollect(ctx, title, key, name, size = 0.14) {
+      const m = ctx.model;
+      if (!m) return;
+      const inner = m.userData.inner || m, u = inner.userData;
+      ctx.say(title);
+      if (u.tower) mmSetTower(u.tower, 'idle');
+      if (u.window) wsGlowSet(u.window, 0);
+      let parked = false;
+      if (key === 'mjf' && u.unit) {
+        // (a step back first, its towing length from where it will stand rolled out)
+        // (where it will stand rolled out, in the building's own coordinates: his towing length beyond that)
+        if (ctx.walk && typeof machineStand === 'function') {
+          const A = amAway(WORKSHOP_MACHINES.mjf), G = amGroup(ctx), L = amUnitSize(ctx, u.unit).L;
+          u.unit.updateMatrixWorld(true);
+          const out = G ? G.worldToLocal(u.unit.parent.localToWorld(u.unit.position.clone().add(new THREE.Vector3(0, 0, 0.35)))) : { x: A.s.x, z: A.s.z };
+          await ctx.walk(out.x + A.x * L, out.z + A.z * L);
+          if (ctx.face) ctx.face(WORKSHOP_MACHINES.mjf.at.x, WORKSHOP_MACHINES.mjf.at.z);
+        }
+        u.unit.visible = true;
+        const z0 = u.unit.position.z, handle = new THREE.Vector3();
+        const free = wshHands(() => { u.unit.updateMatrixWorld(true); return u.unit.localToWorld(handle.set(0, 0.55, 0.245)); });
+        try { await ctx.wait(400); await ctx.animate(2200, k => { u.unit.position.z = z0 + 0.35 * k * k * (3 - 2 * k); }); } finally { free(); }
+        // the build unit pushed on its casters to the processing station, where it is unpacked (HP's way)
+        parked = await amUnitToStation(ctx, u.unit);
+      }
+      const piece = amMark(amPiece(key, name, size), name);
+      if (parked) {
+        // (out of the unit's top, where it stands by the station; parked turned in the gap, out of its end toward him,
+        // 0.08 in from that end as drawn: its middle would be past his reach from the aisle)
+        const G = amGroup(ctx), pk = u.unit.userData.amPark;
+        G.add(piece);
+        let lx = 0;
+        if (pk) { u.unit.updateMatrixWorld(true); const e = u.unit.localToWorld(new THREE.Vector3(1, 0, 0)).sub(u.unit.localToWorld(new THREE.Vector3(0, 0, 0))); const ed = G.worldToLocal(e.add(G.getWorldPosition(new THREE.Vector3()))); lx = (ed.x * pk.d.x + ed.z * pk.d.z > 0 ? -1 : 1) * 0.17; }
+        piece.position.copy(G.worldToLocal(u.unit.localToWorld(new THREE.Vector3(lx, 0.67, 0))));
+      } else {
+        piece.position.copy(amOutAt(key, u));
+        inner.add(piece);
+      }
+      ctx.say(key === 'mjf' ? 'Digging the part out of the build unit' : key === 'polyjet' ? 'Taking the part off the tray' : 'Lifting it out');
+      await ctx.wait(400);
+      await wshTake(piece);
+      if (piece.parent) piece.parent.remove(piece);
+      if (key === 'mjf' && u.unit && !parked) {
+        const z1 = u.unit.position.z;
+        await ctx.animate(1600, k => { u.unit.position.z = z1 - 0.35 * k * k * (3 - 2 * k); });
+        u.unit.visible = false;
+      }
+    }
+// Moving the MJF build unit on its casters (the unit with its cake is far over 25 kg: never lifted, only rolled).
+// The way is planned for the unit as well as for him (js/basements.js routeInsideWith, with the room its footprint
+// needs round every machine), and the unit rolls along the very line he walked: tow, it trails a fixed length behind
+// him on his own track (his right hand on its handle, its handle toward him), so it never cuts a corner he went
+// round; push, it rolls that length ahead of him along the planned line (both hands on its back). To (lx, lz)
+// Workshop-local, his face toward (fx, fz). False (the unit left where it is) when no way is wide enough for it.
+async function amPushUnit(ctx, unit, lx, lz, fx, fz, mode = 'tow', opts = {}) {
+      const G = amGroup(ctx);
+      if (!ctx.walk || !G || typeof keloGroup === 'undefined') return false;
+      const K = new THREE.Vector3(), U = new THREE.Vector3();
+      const kelo = () => { G.worldToLocal(keloGroup.getWorldPosition(K)); return { x: K.x, z: K.z }; };
+      G.worldToLocal(unit.getWorldPosition(U));
+      const k0 = kelo(), u0 = { x: U.x, z: U.z }, gap = Math.hypot(k0.x - u0.x, k0.z - u0.z);
+      // (pushed, the unit's own way from where it stands to its length past his end spot, toward where he faces;
+      // he walks that same way behind it)
+      const fl = Math.hypot(fx - lx, fz - lz) || 1, uEnd = { x: lx + (fx - lx) / fl * gap, z: lz + (fz - lz) / fl * gap };
+      // (opts.onward, towed: the unit is to end at (lx, lz), so he walks on past it by its length, straight on, or
+      // else to either side, where that is clear)
+      let leg1 = mode === 'tow' ? amUnitRoute(ctx, unit, k0, { x: lx, z: lz }) : amUnitRoute(ctx, unit, u0, uEnd);
+      // (towed off the other way from where it points: first he walks round it at its length while it turns on its
+      // casters, in steps of 20 degrees, then sets off; turned on the spot it would come straight at him)
+      let turn = [];
+      if (leg1 && mode === 'tow' && gap > 0.05) {
+        const f0 = Math.atan2(k0.x - u0.x, k0.z - u0.z), f1 = Math.atan2(leg1[0].x - k0.x, leg1[0].z - k0.z), da = Math.atan2(Math.sin(f1 - f0), Math.cos(f1 - f0));
+        if (Math.abs(da) > Math.PI / 4) {
+          const n = Math.ceil(Math.abs(da) / (Math.PI / 9));
+          for (let i = 1; i <= n; i++) { const f = f0 + da * i / n; turn.push({ x: u0.x + Math.sin(f) * gap, z: u0.z + Math.cos(f) * gap }); }
+          const ok = turn.every((q, i) => { const r = amUnitRoute(ctx, unit, i ? turn[i - 1] : k0, q); return r && r.length === 1; });
+          const again = ok ? amUnitRoute(ctx, unit, turn[turn.length - 1], { x: lx, z: lz }) : null;
+          if (again) leg1 = [...turn, ...again]; else turn = [];
+        }
+      }
+      let leg2 = [];
+      if (leg1 && mode === 'tow' && opts.onward) {
+        const prev = leg1.length > 1 ? leg1[leg1.length - 2] : k0, dl = Math.hypot(lx - prev.x, lz - prev.z) || 1, dx = (lx - prev.x) / dl, dz = (lz - prev.z) / dl;
+        const D0 = Math.max(0.5, gap);
+        for (const [cx, cz] of [[dx, dz], [-dz, dx], [dz, -dx]]) {
+          const r = amUnitRoute(ctx, unit, { x: lx, z: lz }, { x: lx + cx * D0, z: lz + cz * D0 });
+          if (r && r.length === 1) { leg2 = r; break; }
+        }
+      }
+      const legs = leg1 ? [...leg1, ...leg2] : null;
+      if (!legs) { ctx.say('No way wide enough for the build unit', "There isn't room to get the build unit through. I'll unpack it here."); return false; }
+      if (unit.parent !== G) amAttachUpright(G, unit);
+      unit.visible = true;
+      const H = new THREE.Vector3(), B = new THREE.Vector3();
+      // (the unit is moved in each frame's own hand pass too, after his step and before the frame is drawn: on the timer
+      // alone it showed a frame behind him, and pushed he walks toward it)
+      let follow = null, rolling = true;
+      const free = wshHands(() => {
+        if (follow && rolling) follow();
+        unit.updateMatrixWorld(true);
+        return mode === 'tow' ? { l: null, r: unit.localToWorld(H.set(0.1, 0.55, 0.245)) }
+          : { l: unit.localToWorld(H.set(-0.15, 0.5, -0.24)), r: unit.localToWorld(B.set(0.15, 0.5, -0.24)) };
+      });
+      // tow: his track, starting at the unit (it rolls where he walked); push: its planned way, him on it behind it
+      const D = Math.max(0.5, gap);   // (its length from him: as it starts, so it never jumps)
+      const track = mode === 'tow' ? [u0, k0] : [k0, u0, ...legs];
+      let walked = 0, last = k0, sAt = 0;
+      let mine = legs;
+      if (mode !== 'tow') {
+        // (his own legs: the unit's way, ending its length short of its end)
+        const total = track.reduce((t, q, i) => i ? t + Math.hypot(q.x - track[i - 1].x, q.z - track[i - 1].z) : 0, 0);
+        mine = []; let at = 0;
+        for (let i = 1; i < track.length; i++) { at += Math.hypot(track[i].x - track[i - 1].x, track[i].z - track[i - 1].z); if (at < total - gap - 0.01) mine.push(track[i]); }
+        mine.push(amAlong(track, Math.max(0, total - gap)));
+      }
+      follow = () => {
+        const k = kelo(), step = Math.hypot(k.x - last.x, k.z - last.z);
+        if (step > 0.002) { walked += step; last = k; if (mode === 'tow') track.push(k); }
+        let p;
+        if (mode === 'tow') {
+          // (at a turn the straight line to him is shorter than the track: it waits there, never closer than 0.9 of
+          // its length, and never rolls back)
+          let s = Math.max(0, gap + walked - D);
+          p = amAlong(track, s);
+          while (s > sAt && Math.hypot(k.x - p.x, k.z - p.z) < D * 0.9) { s = Math.max(sAt, s - 0.01); p = amAlong(track, s); }
+          sAt = s;
+        }
+        else p = amAlong(track, walked + gap);
+        unit.position.x = p.x;
+        unit.position.z = p.z;
+        // its handle side (+z) toward him when towed, its back toward him when pushed
+        const want = Math.atan2(k.x - p.x, k.z - p.z) + (mode === 'tow' ? 0 : Math.PI);
+        // (turned by its handle: square to his hand, as it rolls)
+        if (Math.hypot(k.x - p.x, k.z - p.z) > 0.05) unit.rotation.y = want;
+      };
+      const iv = setInterval(follow, 16);
+      try {
+        await ctx.wait(400);
+        await amWalkLegs(ctx, mine);
+        if (ctx.face) ctx.face(fx, fz);
+        // (it comes to rest square to him: the last of its turn, eased out)
+        clearInterval(iv);
+        follow(); rolling = false;
+        const r0 = unit.rotation.y, k = kelo(), want = Math.atan2(k.x - unit.position.x, k.z - unit.position.z) + (mode === 'tow' ? 0 : Math.PI);
+        const dr = Math.atan2(Math.sin(want - r0), Math.cos(want - r0));
+        await ctx.animate(600, e => { unit.rotation.y = r0 + dr * e * e * (3 - 2 * e); });
+      } finally { clearInterval(iv); free(); }
+      return true;
+    }
+// The point at arc length s along a line of points (clamped to its ends)
+function amAlong(pts, s) {
+      for (let i = 1; i < pts.length; i++) {
+        const a = pts[i - 1], b = pts[i], L = Math.hypot(b.x - a.x, b.z - a.z);
+        if (s <= L || i === pts.length - 1) { const k = L > 1e-9 ? Math.max(0, Math.min(1, s / L)) : 1; return { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k }; }
+        s -= L;
+      }
+      return { x: pts[0].x, z: pts[0].z };
+    }
+// His legs from a to b inside the Workshop, with room round every machine for the unit as well as for him: the
+// unit's half diagonal and a little more (it turns at a corner), never less than his own body room. Straight when
+// there is no planner (a test); null when no way is wide enough.
+function amUnitRoute(ctx, unit, a, b) {
+      const site = ctx.site || null;
+      if (typeof routeInsideWith !== 'function') return [b];
+      if (!site || typeof site.obstacles !== 'function') return [b];
+      const need = Math.max(0.42, amUnitSize(ctx, unit).half + 0.08);
+      for (const room of [0.55, need]) { if (room < need) continue; const r = routeInsideWith(site, a, b, room); if (r) return r; }
+      return null;
+    }
+// The unit's footprint in the building's own units (the printer model is drawn to its real size in the north
+// building, so the unit with it: 1.15 x 0.7 there, 0.5 x 0.45 as modelled): half width (its x), half depth (its z, the
+// handle side), half diagonal; L his towing length (its handle in reach, his body clear of it), R the radius he
+// walks round it at
+function amUnitSize(ctx, unit) {
+      const bx = new THREE.Box3();
+      // (its parts' own matrices brought up to date first: before it is first drawn they can be stale)
+      unit.updateMatrixWorld(true);
+      unit.traverse(o => { if (o.isMesh && o.geometry) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); const g = o.geometry.boundingBox.clone(); o.updateMatrix(); for (let q = o; q && q !== unit; q = q.parent) g.applyMatrix4(q.matrix); bx.union(g); } });
+      const G = amGroup(ctx), sc = unit.getWorldScale(new THREE.Vector3()), gs = G ? G.getWorldScale(new THREE.Vector3()) : new THREE.Vector3(1, 1, 1);
+      const hw = bx.isEmpty() ? 0.25 : (bx.max.x - bx.min.x) / 2 * sc.x / gs.x, hd = bx.isEmpty() ? 0.225 : (bx.max.z - bx.min.z) / 2 * sc.z / gs.z;
+      const half = Math.hypot(hw, hd);
+      return { hw, hd, half, L: hd + 0.45, R: half + 0.42 };
+    }
+// His legs walked as given, straight from point to point (planned with room for the unit: a walk planned again
+// for him alone could cut through it); each leg by his own walk where there is no scripted walk (a test)
+async function amWalkLegs(ctx, pts) {
+      if (!pts.length) return;
+      if (typeof tripWalk === 'function' && typeof ctx.world === 'function') { await tripWalk(pts.map(q => ctx.world(q.x, q.z))); return; }
+      for (const q of pts) await ctx.walk(q.x, q.z);
+    }
+// The building the job is in (its ctx.site: the Workshop, or the north building for the big printers): his walks
+// and its stands are in that group's own coordinates
+function amGroup(ctx) {
+      if (ctx && ctx.site && ctx.site.group) return ctx.site.group;
+      return typeof wsGroup !== 'undefined' ? wsGroup : null;
+    }
+// Moved under another parent where it is, kept upright: only its turn about y (attach alone can give a half turn as
+// x and z flips, and turning its y then tipped it over)
+function amAttachUpright(parent, obj) {
+      parent.attach(obj);
+      const f = new THREE.Vector3(0, 0, 1).applyQuaternion(obj.quaternion);
+      obj.rotation.set(0, Math.atan2(f.x, f.z), 0);
+    }
+// From where he stands, 'back' away from a machine (Workshop-local unit vector)
+function amAway(def) {
+      const s = machineStand(def), dx = s.x - def.at.x, dz = s.z - def.at.z, L = Math.hypot(dx, dz) || 1;
+      return { s, x: dx / L, z: dz / L };
+    }
+// To the processing station, towed: it ends standing beside the station's end. Where only its short side fits the gap
+// there (the north building: 0.83 units between the station and its neighbours, the unit 1.16 x 0.70), it is parked
+// turned, as an operator would: towed to a spot out in front of the gap, turned there on its casters by its handle
+// until its long side points into the gap, then pushed sideways into it from its end. True once it is out of the
+// printer (where it ends up is where it is unpacked)
+async function amUnitToStation(ctx, unit) {
+      if (!ctx.walk || typeof WORKSHOP_MACHINES === 'undefined' || typeof machineStand !== 'function') return false;
+      const def = WORKSHOP_MACHINES.mjfstation;
+      if (!def) return false;
+      ctx.say('Pulling the build unit over to the processing station');
+      const S = amUnitSize(ctx, unit), spot = amStationSpot(ctx, def, S, WORKSHOP_MACHINES.mjf && WORKSHOP_MACHINES.mjf.at);
+      const a = def.at.ry || 0, ez = { x: Math.sin(a), z: Math.cos(a) };
+      if (spot.turned) {
+        if (!await amPushUnit(ctx, unit, spot.stage.x, spot.stage.z, spot.stage.x, spot.stage.z, 'tow', { onward: true })) return false;
+        ctx.say('Turning the build unit on its casters');
+        let ok = await amTurnUnit(ctx, unit, spot.ry, spot.ry + Math.PI);
+        const c = { x: unit.position.x, z: unit.position.z }, d = { x: -ez.x, z: -ez.z };
+        // (round it to its end on the aisle side, both hands on that end)
+        if (ok) { ctx.say('Going round to its end'); ok = await amWalkRound(ctx, c, { x: c.x - d.x * (S.hw + AM_SIDE_GAP), z: c.z - d.z * (S.hw + AM_SIDE_GAP) }, S.R, false); }
+        if (ok) {
+          ctx.say('Pushing the build unit sideways into the gap beside the station');
+          if (ctx.face) ctx.face(c.x, c.z);
+          ok = await amSlideUnit(ctx, unit, spot, 'push', S.hw);
+        }
+        if (ok) {
+          unit.userData.amPark = { stage: spot.stage, d };
+          amParked = { building: def.building || null, floor: def.floor || 1, x: unit.position.x, z: unit.position.z, ry: unit.rotation.y, hw: S.hw, hd: S.hd };
+          if (ctx.face) ctx.face(unit.position.x, unit.position.z);
+        }
+        return true;
+      }
+      // (parked beside the station's end, just behind its front, on the side with room for it: towed out into the
+      // aisle in front of that spot, he goes round it and pushes it back in)
+      const front = { x: spot.x + ez.x * (2 * S.hd + 0.15), z: spot.z + ez.z * (2 * S.hd + 0.15) };
+      let ok = await amPushUnit(ctx, unit, front.x, front.z, front.x, front.z, 'tow', { onward: true });
+      const c = ok ? amGroup(ctx).worldToLocal(unit.getWorldPosition(new THREE.Vector3())) : null;
+      // (no clear way round it to push it in: it is unpacked where it stands, out in the aisle)
+      if (ok && !spot.aisle) ctx.say('Going round the build unit');
+      if (ok && !spot.aisle && await amWalkRound(ctx, c, { x: c.x + ez.x * S.L, z: c.z + ez.z * S.L }, S.R, false)) {
+        ctx.say('Pushing the build unit in beside the station');
+        if (ctx.face) ctx.face(c.x, c.z);
+        ok = await amPushUnit(ctx, unit, spot.x + ez.x * S.L, spot.z + ez.z * S.L, spot.x, spot.z, 'push');
+        unit.userData.amAisle = ez;   // (the way out of its spot, for amUnitHome)
+        // (round its side to its front, between it and the aisle, to unpack it)
+        if (ok) { const u1 = amGroup(ctx).worldToLocal(unit.getWorldPosition(new THREE.Vector3())); await amWalkRound(ctx, u1, { x: u1.x + ez.x * S.L, z: u1.z + ez.z * S.L }, S.R); }
+      }
+      // (he turns to it, to unpack it)
+      const cu = unit.position;
+      if (ok && ctx.face) ctx.face(cu.x, cu.z);
+      return ok;
+    }
+// His middle from the end of the unit he pushes or pulls sideways (units): his hands flat on that end, arms bent
+const AM_SIDE_GAP = 0.38;
+// The least room left between the unit and anything else as it is turned or pushed into its place (units: 3 cm)
+const AM_ROOM = 0.048;
+// The parked unit, while it stands by the processing station (building coordinates; null while it is in the printer or
+// on its way): its outline for the walks planned in the building and the forklift's planner (amSiteExtras,
+// amFloorExtras). Not saved: a reloaded game has it back in its bay
+let amParked = null;
+// A rectangle (building coordinates): middle, turn about y (three.js: its own x along (cos ry, -sin ry)), half sizes
+function amRectOf(x, z, ry, hw, hd) { return { x, z, ux: { x: Math.cos(ry), z: -Math.sin(ry) }, uz: { x: Math.sin(ry), z: Math.cos(ry) }, hw, hd }; }
+function amRectCorners(R) {
+      return [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([i, j]) => ({ x: R.x + R.ux.x * R.hw * i + R.uz.x * R.hd * j, z: R.z + R.ux.z * R.hw * i + R.uz.z * R.hd * j }));
+    }
+// A point's distance from a rectangle (0 inside it)
+function amRectDist(R, p) {
+      const dx = p.x - R.x, dz = p.z - R.z, a = dx * R.ux.x + dz * R.ux.z, b = dx * R.uz.x + dz * R.uz.z;
+      return Math.hypot(Math.max(0, Math.abs(a) - R.hw), Math.max(0, Math.abs(b) - R.hd));
+    }
+// The room between two rectangles (0 when they touch or overlap)
+function amRectGap(A, B) {
+      // (overlap: no axis of either separates them)
+      const sep = [A.ux, A.uz, B.ux, B.uz].some(n => {
+        const pa = amRectCorners(A).map(q => q.x * n.x + q.z * n.z), pb = amRectCorners(B).map(q => q.x * n.x + q.z * n.z);
+        return Math.max(...pa) < Math.min(...pb) || Math.max(...pb) < Math.min(...pa);
+      });
+      if (!sep) return 0;
+      return Math.min(...amRectCorners(A).map(q => amRectDist(B, q)), ...amRectCorners(B).map(q => amRectDist(A, q)));
+    }
+// What the unit must keep clear of where the station stands (building coordinates): the machines on that floor of that
+// building by their real footprints (the printer and the station too), the posts and columns by their circles, and in
+// the north building the jib crane's pillar plate
+function amFloorThings(ctx, def) {
+      const rects = typeof WORKSHOP_MACHINES === 'object' ? Object.values(WORKSHOP_MACHINES).filter(o => o.at && o.size && (o.building || null) === (def.building || null) && (o.floor || 1) === (def.floor || 1))
+        .map(o => Object.assign(amRectOf(o.at.x, o.at.z, o.at.ry || 0, o.size.w / 2, o.size.d / 2), { key: o.key || null, def: o })) : [];
+      if (def.building === 'north' && (def.floor || 1) === 1 && typeof NORTH_JIB !== 'undefined') { const h = NORTH_JIB.m.plate / 2 * 1.6; rects.push(Object.assign(amRectOf(NORTH_JIB.x, NORTH_JIB.z, 0, h, h), { key: 'jib' })); }
+      const posts = ctx.site && typeof ctx.site.obstacles === 'function' ? ctx.site.obstacles().filter(c => c.r <= 0.4) : [];
+      return { rects, posts };
+    }
+// The room round the unit's outline R among those things (units), and the least of it to each one by name
+function amRoomAt(things, R, skip = null) {
+      let min = Infinity;
+      for (const o of things.rects) if (o !== skip) min = Math.min(min, amRectGap(R, o));
+      for (const c of things.posts) min = Math.min(min, amRectDist(R, c) - c.r);
+      return min;
+    }
+// Where the unit stands by the processing station (building coordinates): beside one end of it, the end nearer `near`
+// first. Its long side across the gap there when that fits (just behind the station's front); else turned, its short
+// side across the gap and its long side running back from the row's front line, in the middle of the gap, with the
+// spot out in front where it is turned (stage) and the room left to the station and to the other side (side: units);
+// else out in the aisle in front of the station's end (aisle)
+function amStationSpot(ctx, def, S = { hw: 0.25, hd: 0.225, half: 0.34 }, near = null) {
+      const a = def.at.ry || 0, ex = { x: Math.cos(a), z: -Math.sin(a) }, ez = { x: Math.sin(a), z: Math.cos(a) };
+      const w = (def.size && def.size.w) || 1, d = (def.size && def.size.d) || 0.75;
+      const things = amFloorThings(ctx, def), self = things.rects.find(o => o.def === def) || null;
+      const ends = [1, -1].sort((p, q) => near ? Math.hypot(def.at.x + ex.x * p * w / 2 - near.x, def.at.z + ex.z * p * w / 2 - near.z) - Math.hypot(def.at.x + ex.x * q * w / 2 - near.x, def.at.z + ex.z * q * w / 2 - near.z) : 0);
+      const at = (t, b) => ({ x: def.at.x + ex.x * t + ez.x * b, z: def.at.z + ex.z * t + ez.z * b });
+      // (its long side across the gap)
+      for (const sd of [1, -1]) {
+        const p = at(sd * (w / 2 + S.hw + 0.05), d / 2 - S.hd);
+        if (amRoomAt(things, amRectOf(p.x, p.z, a, S.hw, S.hd), self) >= AM_ROOM) return p;
+      }
+      // (turned: its own x along the row's depth; the middle of the room there, found along the end)
+      const ry = Math.atan2(-ez.z, ez.x), back = d / 2 - S.hw - 0.02;
+      for (const sd of ends) {
+        let best = -Infinity, bt = null;
+        for (let t = w / 2 + S.hd; t <= w / 2 + S.hd + 1.0; t += 0.005) {
+          const p = at(sd * t, back), R = amRectOf(p.x, p.z, ry, S.hw, S.hd), room = amRoomAt(things, R);
+          if (room > best + 1e-6) { best = room; bt = t; } else if (room < best - 1e-6 && best >= AM_ROOM) break;
+          if (best >= 0.1) break;
+        }
+        if (bt === null || best < AM_ROOM) continue;
+        const p = at(sd * bt, back), stage = at(sd * bt, d / 2 + S.half + 0.85), R = amRectOf(p.x, p.z, ry, S.hw, S.hd);
+        // (the way in from the stage, its outline every 2 cm)
+        const L = Math.hypot(stage.x - p.x, stage.z - p.z);
+        let way = Infinity;
+        for (let s = 0; s <= L; s += 0.0125) way = Math.min(way, amRoomAt(things, amRectOf(p.x + ez.x * s, p.z + ez.z * s, ry, S.hw, S.hd)));
+        if (way < AM_ROOM - 1e-6) continue;
+        let side = Infinity;
+        for (const o of things.rects) if (o !== self) side = Math.min(side, amRectGap(R, o));
+        return { x: p.x, z: p.z, ry, turned: true, stage, room: { station: self ? amRectGap(R, self) : null, side } };
+      }
+      // (no room at either end: in front of its right end, out in the aisle)
+      return { x: def.at.x + ex.x * (w / 2 - S.hw) + ez.x * (d / 2 + S.hd + 0.2), z: def.at.z + ex.z * (w / 2 - S.hw) + ez.z * (d / 2 + S.hd + 0.2), aisle: true };
+    }
+// Turned on its casters where it stands, by its handle (he walks round it holding the handle, it swings to him), to
+// the nearer of the turns given; false (left as it is) when its corners would come within AM_ROOM of anything as it
+// swings, or his own way round would cross a machine
+async function amTurnUnit(ctx, unit, ...rys) {
+      const G = amGroup(ctx);
+      if (!G || typeof keloGroup === 'undefined') return false;
+      const c = { x: unit.position.x, z: unit.position.z }, K = G.worldToLocal(keloGroup.getWorldPosition(new THREE.Vector3()));
+      const D = Math.max(0.5, Math.hypot(K.x - c.x, K.z - c.z)), a0 = Math.atan2(K.x - c.x, K.z - c.z), r0 = unit.rotation.y;
+      const wrap = v => Math.atan2(Math.sin(v), Math.cos(v));
+      const ry = rys.reduce((p, q) => Math.abs(wrap(q - r0)) < Math.abs(wrap(p - r0)) ? q : p), da = wrap(ry - r0);
+      const S = amUnitSize(ctx, unit), def = WORKSHOP_MACHINES.mjfstation, things = def ? amFloorThings(ctx, def) : { rects: [], posts: [] };
+      const n = Math.max(1, Math.ceil(Math.abs(da) / (Math.PI / 12))), pts = [];
+      for (let i = 1; i <= n; i++) { const f = a0 + da * i / n; pts.push({ x: c.x + Math.sin(f) * D, z: c.z + Math.cos(f) * D }); }
+      for (let i = 0; i <= 60; i++) if (amRoomAt(things, amRectOf(c.x, c.z, r0 + da * i / 60, S.hw, S.hd)) < AM_ROOM) return false;
+      if (pts.some(q => things.rects.some(o => amRectDist(o, q) < 0.2))) return false;
+      const H = new THREE.Vector3(), B = new THREE.Vector3();
+      // (its handle toward him: the turn follows him round, never past the turn wanted; in each frame's hand pass too)
+      let turning = true;
+      const follow = () => {
+        if (!turning) return;
+        const k = G.worldToLocal(keloGroup.getWorldPosition(new THREE.Vector3()));
+        if (Math.hypot(k.x - c.x, k.z - c.z) < 0.05) return;
+        const f = wrap(Math.atan2(k.x - c.x, k.z - c.z) - a0), e = da ? Math.max(0, Math.min(1, f / da)) : 1;
+        unit.rotation.y = r0 + da * e;
+      };
+      const free = wshHands(() => { follow(); unit.updateMatrixWorld(true); return { l: unit.localToWorld(H.set(-0.1, 0.55, 0.245)), r: unit.localToWorld(B.set(0.1, 0.55, 0.245)) }; });
+      const iv = setInterval(follow, 16);
+      try {
+        await ctx.wait(300);
+        await amWalkLegs(ctx, pts);
+        clearInterval(iv);
+        follow(); turning = false;
+        const r1 = unit.rotation.y, dr = wrap(ry - r1);
+        await ctx.animate(400, e => { unit.rotation.y = r1 + dr * e * e * (3 - 2 * e); });
+        unit.rotation.y = ry;
+      } finally { clearInterval(iv); free(); }
+      return true;
+    }
+// Pushed (or pulled) sideways on its casters in a straight line to `to` (building coordinates), its turn kept: he
+// walks behind its end (ext: its half length that way), both hands flat on that end (pushed), or ahead of it with his
+// hand back on it (pulled). False when its outline would come within AM_ROOM of anything on the way
+async function amSlideUnit(ctx, unit, to, mode = 'push', ext = 0.5) {
+      const G = amGroup(ctx);
+      if (!G || typeof keloGroup === 'undefined') return false;
+      const c0 = { x: unit.position.x, z: unit.position.z }, L = Math.hypot(to.x - c0.x, to.z - c0.z);
+      if (L < 0.01) return true;
+      const d = { x: (to.x - c0.x) / L, z: (to.z - c0.z) / L }, sg = mode === 'pull' ? 1 : -1, off = ext + AM_SIDE_GAP;
+      const def = WORKSHOP_MACHINES.mjfstation, S = amUnitSize(ctx, unit), ry = unit.rotation.y;
+      if (def) { const things = amFloorThings(ctx, def); for (let s = 0; s <= L + 1e-9; s += 0.0125) if (amRoomAt(things, amRectOf(c0.x + d.x * s, c0.z + d.z * s, ry, S.hw, S.hd)) < AM_ROOM - 1e-6) return false; }
+      const start = { x: c0.x + d.x * sg * off, z: c0.z + d.z * sg * off }, end = { x: to.x + d.x * sg * off, z: to.z + d.z * sg * off };
+      const kelo = () => G.worldToLocal(keloGroup.getWorldPosition(new THREE.Vector3()));
+      const k0 = kelo();
+      // (to its end: a step straight there when he is by it, else his own way there)
+      const away = Math.hypot(k0.x - start.x, k0.z - start.z);
+      if (away > 0.6 && ctx.walk) await ctx.walk(start.x, start.z);
+      if (away > 0.05) await amWalkLegs(ctx, [start]);
+      if (ctx.face) ctx.face(c0.x, c0.z);
+      const F = new THREE.Vector3(), H = new THREE.Vector3(), B = new THREE.Vector3(), sx = -d.z, sz = d.x;
+      const hands = () => {
+        // (the end toward him, at his hands' height on it)
+        const y = unit.position.y + 0.5 * unit.scale.y, fx = unit.position.x + d.x * sg * ext, fz = unit.position.z + d.z * sg * ext;
+        if (mode === 'pull') return { l: null, r: G.localToWorld(F.set(fx, y, fz)) };
+        return { l: G.localToWorld(H.set(fx + sx * 0.18, y, fz + sz * 0.18)), r: G.localToWorld(B.set(fx - sx * 0.18, y, fz - sz * 0.18)) };
+      };
+      // (it rolls as far along as he has come: never back, never past its spot; moved in each frame's hand pass, after
+      // his step and before the frame is drawn, and on a timer)
+      let at = 0;
+      const follow = () => {
+        const k = kelo(), s = Math.max(at, Math.min(L, (k.x - start.x) * d.x + (k.z - start.z) * d.z));
+        at = s; unit.position.x = c0.x + d.x * s; unit.position.z = c0.z + d.z * s;
+      };
+      const free = wshHands(() => { follow(); return hands(); });
+      const iv = setInterval(follow, 16);
+      try {
+        await ctx.wait(300);
+        await amWalkLegs(ctx, [end]);
+        clearInterval(iv);
+        follow(); at = L;
+        unit.position.x = to.x; unit.position.z = to.z;
+      } finally { clearInterval(iv); free(); }
+      return true;
+    }
+// The parked unit for the walks planned in the building (northBuildingSite's obstacles): its outline as walking circles
+// on that floor (building coordinates, the room he keeps round a machine), none while it is not parked
+function amSiteExtras(floor) {
+      const P = amParked;
+      if (!P || P.building !== 'north' || (floor || 1) !== P.floor || typeof machineCircles !== 'function') return [];
+      return machineCircles({ at: { x: P.x, z: P.z, ry: P.ry }, size: { w: 2 * P.hw, d: 2 * P.hd } });
+    }
+// And for the forklift's planner on that floor (northFloorObstacles: world units, a box by its real outline)
+function amFloorExtras(floor) {
+      const P = amParked;
+      if (!P || P.building !== 'north' || (floor || 1) !== P.floor || typeof NORTH_BUILDING === 'undefined') return [];
+      const across = Math.abs(Math.sin(P.ry)) > 0.7;
+      return [{ x: NORTH_BUILDING.x + P.x, z: NORTH_BUILDING.z + P.z, hw: across ? P.hd : P.hw, hd: across ? P.hw : P.hd, rot: 0, flWhat: 'the MJF build unit' }];
+    }
+// Back into its bay in the printer for the next build (from beside the station, where the last build was unpacked):
+// towed to a few steps in front of the printer, he goes round behind it, pushes it up to the printer and rolls it
+// into its bay
+async function amUnitHome(ctx, printer, unit) {
+      const G = amGroup(ctx);
+      if (!unit || unit.parent === printer || !G || !ctx.walk) return;
+      const def = WORKSHOP_MACHINES.mjf, A = amAway(def);
+      unit.updateMatrixWorld(true);
+      const c = G.worldToLocal(unit.localToWorld(new THREE.Vector3(0, 0, 0))), S = amUnitSize(ctx, unit);
+      const to = { x: A.s.x + A.x * (S.L + 0.5) + A.z * (S.half + 0.4), z: A.s.z + A.z * (S.L + 0.5) - A.x * (S.half + 0.4) };
+      // (he takes its handle on the side it is going: the unit swings round on its casters to him there. He goes
+      // round it to that side, never through it)
+      // (parked beside the station: its handle taken from the aisle side, it comes out the way it went in)
+      const dl = Math.hypot(to.x - c.x, to.z - c.z) || 1, out = unit.userData.amAisle || null, pk = unit.userData.amPark || null;
+      let dx = out ? out.x : (to.x - c.x) / dl, dz = out ? out.z : (to.z - c.z) / dl;
+      delete unit.userData.amAisle;
+      ctx.say('Taking the empty build unit back to the printer');
+      if (pk) {
+        // (parked turned in the gap: pulled out sideways by its end to where it was turned, then taken by its handle)
+        delete unit.userData.amPark;
+        amParked = null;
+        ctx.say('Pulling the build unit out of the gap by its end');
+        if (await amSlideUnit(ctx, unit, pk.stage, 'pull', S.hw)) {
+          c.set(unit.position.x, c.y, unit.position.z);
+          dx = Math.sin(unit.rotation.y); dz = Math.cos(unit.rotation.y);
+        }
+      }
+      const h = { x: c.x + dx * S.L, z: c.z + dz * S.L };
+      await amWalkRound(ctx, c, h, S.R);
+      if (ctx.face) ctx.face(c.x, c.z);
+      // towed to the printer's side of the room, then round behind it and pushed up to its bay
+      if (!await amPushUnit(ctx, unit, to.x, to.z, def.at.x, def.at.z)) return false;
+      // (round it, not through it, to behind it)
+      const u0 = unit.position.clone();
+      await amWalkRound(ctx, u0, { x: u0.x + A.x * S.L, z: u0.z + A.z * S.L }, S.R);
+      if (ctx.face) ctx.face(def.at.x, def.at.z);
+      if (!await amPushUnit(ctx, unit, A.s.x, A.s.z, def.at.x, def.at.z, 'push')) return false;
+      // rolled into its bay
+      amAttachUpright(printer, unit);
+      const p0 = unit.position.clone(), r0 = unit.rotation.y, H = new THREE.Vector3(), B = new THREE.Vector3();
+      const dr = Math.atan2(Math.sin(-r0), Math.cos(-r0));
+      const free = wshHands(() => { unit.updateMatrixWorld(true); return { l: unit.localToWorld(H.set(-0.15, 0.5, 0.24)), r: unit.localToWorld(B.set(0.15, 0.5, 0.24)) }; });
+      try {
+        await ctx.animate(1600, k => {
+          const e = k * k * (3 - 2 * k);
+          unit.position.set(p0.x * (1 - e), p0.y * (1 - e), p0.z + (0.75 - p0.z) * e);
+          unit.rotation.y = r0 + dr * e;
+        });
+      } finally { free(); }
+      unit.position.set(0, 0, 0.75); unit.rotation.set(0, 0, 0);
+      unit.visible = false;
+    }
+
+// Round the unit standing at c (building coordinates) to the spot h by it: out to R from its middle, round it in
+// steps of at most 30 degrees (no step cuts in closer than 0.97 R), then in to h. The shorter way unless that
+// passes through a machine; walked straight, as planned (his own walk planned again could cut through the unit)
+async function amWalkRound(ctx, c, h, R = 0.75, orWalk = true) {
+      const K = amGroup(ctx).worldToLocal(keloGroup.getWorldPosition(new THREE.Vector3()));
+      if (Math.hypot(K.x - h.x, K.z - h.z) < 0.05) return true;
+      const a0 = Math.atan2(K.x - c.x, K.z - c.z), a1 = Math.atan2(h.x - c.x, h.z - c.z);
+      const short = Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0)), long = short - Math.sign(short || 1) * 2 * Math.PI;
+      const circles = ctx.site && typeof ctx.site.obstacles === 'function' && typeof indoorSegmentClear === 'function'
+        ? ctx.site.obstacles().map(q => ({ x: q.x, z: q.z, r: q.r - 0.2 })).filter(q => q.r > 0 && Math.hypot(K.x - q.x, K.z - q.z) > q.r && Math.hypot(h.x - q.x, h.z - q.z) > q.r) : null;
+      for (const da of [short, long]) {
+        const n = Math.ceil(Math.abs(da) / (Math.PI / 6)), pts = [];
+        for (let i = 0; i <= n; i++) { const a = a0 + da * i / n; pts.push({ x: c.x + Math.sin(a) * R, z: c.z + Math.cos(a) * R }); }
+        pts.push({ x: h.x, z: h.z });
+        if (circles && ![K, ...pts].every((q, i, all) => !i || indoorSegmentClear(all[i - 1], q, circles))) continue;
+        await amWalkLegs(ctx, pts);
+        return true;
+      }
+      // (no clear way round: his own walk, or false, left to the caller)
+      if (!orWalk) return false;
+      await ctx.walk(h.x, h.z);
+      return true;
+    }
+
+// --- The desktop prints in his hands ------------------------------------------------------------------
+const AM_DESK = ['fdm', 'sla', 'dlp', 'msla', 'wash', 'cure'];
+const AM_RESIN = ['sla', 'dlp', 'msla'];
+// To where he stands at a machine
+async function wshToStand(ctx, key) {
+      const def = WORKSHOP_MACHINES[key];
+      if (!def || !ctx.walk || typeof machineStand !== 'function') return;
+      const s = machineStand(def);
+      await ctx.walk(s.x, s.z);
+      if (ctx.face) ctx.face(def.at.x, def.at.z);
+    }
+// A resin printer's cover lifted (or shut) with his hands on its sides
+async function amCover(ctx, inner, up) {
+      const lid = inner.userData.lid;
+      if (!lid) return;
+      lid.userData.y0 = lid.userData.y0 === undefined ? lid.position.y : lid.userData.y0;
+      const from = lid.position.y, to = lid.userData.y0 + (up ? 0.32 : 0);
+      if (Math.abs(from - to) < 1e-4) return;
+      const free = wshHands(() => ({ l: wshWorld(lid, -0.19, 0.2, 0.1), r: wshWorld(lid, 0.19, 0.2, 0.1) }));
+      try { await ctx.wait(350); await ctx.animate(900, k => { lid.position.y = from + (to - from) * k * k * (3 - 2 * k); }); } finally { free(); }
+    }
+// The print off its plate into his hands: the FDM part scraped off the steel sheet with the scraper from the
+// printer bench, a resin part's cover lifted, the platform up and the part lifted off it
+async function amOffThePlate(ctx, model, title) {
+      const inner = model.userData.inner || model, u = inner.userData;
+      const part = amFindPart(model);
+      if (!part) return false;
+      ctx.say(title);
+      if (u.bed) {
+        const bench = typeof wsModels !== 'undefined' && wsModels.printbench;
+        const scraper = bench && bench.userData.wshTools && bench.userData.wshTools['print-scraper'];
+        const front = new THREE.Vector3();
+        await wshUseTool(ctx, scraper, {
+          title, ms: 1600,
+          work: (k, t) => {
+            part.updateMatrixWorld(true);
+            const b = new THREE.Box3().setFromObject(part);
+            front.set((b.min.x + b.max.x) / 2 + Math.sin(t * 6) * 0.02, b.min.y + 0.004, b.max.z + 0.02 - Math.min(1, k * 2) * 0.025);
+            return { tip: bench.worldToLocal(front.clone()), dir: bench.worldToLocal(front.clone().add(new THREE.Vector3(0, -0.25, -1))).sub(bench.worldToLocal(front.clone())) };
+          },
+          other: () => { const b = new THREE.Box3().setFromObject(part); return new THREE.Vector3(b.min.x - 0.01, (b.min.y + b.max.y) / 2, (b.min.z + b.max.z) / 2); }
+        });
+      } else if (u.platform) {
+        await amCover(ctx, inner, true);
+        const y0 = u.platform.position.y;
+        await ctx.animate(900, k => { u.platform.position.y = y0 + (0.42 - y0) * k; });
+        await ctx.wait(600);   // (it drips back into the tank)
+      }
+      const ok = await wshTake(part);
+      if (part.parent) part.parent.remove(part);
+      if (u.platform) { await amCover(ctx, inner, false); u.platform.position.y = 0.26; }
+      return ok;
+    }
+// Collecting a print or a station left running (js/machines.js wsCollectCycle, plan.collect)
+async function amCollect(ctx, title, rec) {
+      const m = ctx.model;
+      if (!m) return;
+      const key = rec && rec.stopKey;
+      if (key === 'wash' || key === 'cure') {
+        ctx.say(title);
+        const part = amFindPart(m), u = (m.userData.inner || m).userData;
+        if (u.basket) { const y0 = u.basket.position.y; await ctx.animate(800, k => { u.basket.position.y = y0 + (0.36 - y0) * k; if (part) part.position.y = u.basket.position.y + 0.04; }); }
+        if (part) { await wshTake(part); if (part.parent) part.parent.remove(part); }
+        return;
+      }
+      await amOffThePlate(ctx, m, title);
+    }
+// A print that failed while he was away: off the bed in his hands and away (one stuck to the tank's film, out of
+// sight in the vat, goes out with the resin he filters)
+async function amClearFailed(ctx) {
+      const part = amFindPart(ctx.model);
+      if (!part) return;
+      if (part.visible) await wshTake(part);
+      if (part.parent) part.parent.remove(part);
+      await wshLetGo();
+    }
+// The print from wherever it is into his hands (he walks to it), when it is not there already
+async function amFetch(ctx) {
+      if (wshHolding()) return true;
+      for (const key of AM_DESK) {
+        const m = typeof wsModels !== 'undefined' && wsModels[key];
+        const part = amFindPart(m);
+        if (!part) continue;
+        await wshToStand(ctx, key);
+        if (key === 'wash' || key === 'cure') { const ok = await wshTake(part); if (part.parent) part.parent.remove(part); return ok; }
+        return amOffThePlate(ctx, m, 'Taking the print off the plate');
+      }
+      return false;
+    }
+// The last stop: the print set down on the printer bench, and (a resin print) its supports clipped off with the
+// flush cutters, his other hand holding it. It stays there, finished.
+function amBenchStop({ clip = false, size = 0.14 } = {}) {
+      return {
+        key: 'printbench', act: async ctx => {
+          const bench = ctx.model;
+          if (!wshHolding()) { await amFetch(ctx); await wshToStand(ctx, 'printbench'); }
+          const name = typeof carriedObject !== 'undefined' && carriedObject && carriedObject.userData.amName;
+          if (!name) return true;
+          // (as it came: the same piece he carries)
+          const piece = amMark(amPieceLike(carriedObject, bench), name);
+          piece.position.set(0.12, 0.98, 0.2);
+          bench.add(piece);
+          ctx.say('Setting it down on the bench');
+          await wshPut(piece);
+          if (clip) {
+            const cutter = bench.userData.wshTools && bench.userData.wshTools['flush-cutter'];
+            const top = new THREE.Vector3();
+            await wshUseTool(ctx, cutter, {
+              title: 'Clipping off the supports', ms: 1800, speech: 'Snip the supports, sand the nubs. Done.',
+              work: (k, t) => {
+                piece.updateMatrixWorld(true);
+                const b = new THREE.Box3().setFromObject(piece), a = k * Math.PI * 2;
+                top.set((b.min.x + b.max.x) / 2 + Math.cos(a) * 0.03, b.min.y + 0.01 + Math.abs(Math.sin(t * 4)) * 0.01, (b.min.z + b.max.z) / 2 + Math.sin(a) * 0.03);
+                return { tip: bench.worldToLocal(top.clone()), dir: new THREE.Vector3(-0.5, -0.6, -0.6) };
+              },
+              other: () => { const b = new THREE.Box3().setFromObject(piece); return new THREE.Vector3(b.min.x, (b.min.y + b.max.y) / 2, (b.min.z + b.max.z) / 2); }
+            });
+          }
+          piece.userData.amPart = false;   // (finished: not the next job's print)
+          return true;
+        }
+      };
+    }
+// A desktop print or a station left running by itself, shown as far as it has got (also after a reload, when the
+// printers are built again without it). Read once a second.
+function amCycleShow() {
+      if (typeof wsModels === 'undefined' || typeof workshopState !== 'function') return;
+      for (const rec of (workshopState().cycles || [])) {
+        const at = rec.stopKey;
+        if (!rec.alone || !AM_DESK.includes(at)) continue;
+        const m = wsModels[at];
+        if (!m || (typeof wsCycleLive !== 'undefined' && wsCycleLive.has(rec.id) && wsCycleRun && !wsCycleRun.leave)) continue;
+        const inner = m.userData.inner || m, u = inner.userData, name = rec.product || '';
+        // (a print that goes wrong while he is away stops growing where it did)
+        const k = Math.min(rec.fail ? 0.45 : 1, rec.durMs ? Math.max(0, Math.min(1, 1 - wsCycleLeft(rec) / rec.durMs)) : 1);
+        let part = amFindPart(m);
+        if (!part && name) {
+          if (u.bed) { part = amMark(wsPartOn(inner, name, 0.14, { y: 0.012 }), name); u.bed.add(part); }
+          else if (u.platform) { part = amMark(wsPartOn(inner, name, 0.1, { y: -0.012 }), name); part.rotation.x = Math.PI; u.platform.add(part); }
+          else { part = amMark(wsPartOn(inner, name, 0.09), name); inner.add(part); }
+          part.userData.full = part.scale.y;
+        }
+        if (!part || !part.userData.full || at === 'wash' || at === 'cure') continue;
+        part.scale.y = Math.max(0.01, k) * part.userData.full;
+        if (u.platform) u.platform.position.y = 0.215 + k * 0.16;
+      }
+    }
+if (typeof setInterval === 'function') { const t = setInterval(() => { try { amCycleShow(); } catch (e) {} }, 1000); if (t && typeof t.unref === 'function') t.unref(); }
+
 // The common post-processing anims
 const POST_ANIMS = {
   wash: (u, k, t, part) => { if (u.basket) { u.basket.position.y = 0.2 + Math.abs(Math.sin(t * 2)) * 0.16 * (1 - k) + (k > 0.9 ? 0.16 : 0); u.basket.rotation.y = t * 3; } if (part) { part.position.y = u.basket ? u.basket.position.y + 0.04 : 0.3; part.rotation.y = t * 3; } },
   cure: (u, k, t, part) => { if (u.table) u.table.rotation.y = t * 1.5; if (part) part.rotation.y = t * 1.5; wsGlowSet(u.glow, k < 0.97 ? 0.8 + Math.sin(t * 20) * 0.1 : 0); },
   depowder: (u, k, t, part) => { if (u.nozzle) { u.nozzle.rotation.y = Math.sin(t * 4) * 0.8; u.nozzle.position.x = Math.sin(t * 2.3) * 0.15; } wsPuff(u, 0xeeeeee, t); },
   blast: (u, k, t, part) => { if (u.nozzle) { u.nozzle.rotation.y = Math.sin(t * 5) * 0.9; u.nozzle.position.x = Math.sin(t * 2.7) * 0.18; } if (part) part.rotation.y = t; wsPuff(u, 0xd6d3d1, t); },
-  edm: (u, k, t, part) => { if (u.head) u.head.position.x = -0.18 + k * 0.36; if (u.spark) { u.spark.visible = Math.random() > 0.2; wsGlowSet(u.spark, Math.random()); } },
+  edm: (u, k, t, part) => { if (u.head) u.head.position.x = (u.headX || 0) - 0.18 + k * 0.36; if (u.spark) { u.spark.visible = Math.random() > 0.2; wsGlowSet(u.spark, Math.random()); } },
   bandsaw: (u, k, t) => { if (u.arm) u.arm.rotation.z = -0.25 * (1 - k); if (u.blade) u.blade.position.x = 0.4 + Math.sin(t * 40) * 0.01; },
   furnace: (u, k) => { wsGlowSet(u.inside, k < 0.85 ? Math.min(1, k * 2) : (1 - k) * 6); if (u.door) u.door.rotation.y = k < 0.05 || k > 0.95 ? -1.2 : 0; },
   waterjet: (u, k, t, part) => { if (u.nozzle) { u.nozzle.rotation.z = Math.sin(t * 6) * 0.6; u.nozzle.position.x = Math.sin(t * 2) * 0.15; } if (part) part.rotation.y = t * 0.8; wsPuff(u, 0x93c5fd, t); },
@@ -177,21 +1127,33 @@ const PRINT_FAILS = {
 // --- The printers ------------------------------------------------------------------------------------
 // Positions are local to the Workshop (x across, z toward the front doors), floor 1.
 const DESK = { x: 2.35, z: 3.95 }; // the desktop printer bench (FDM, SLA, DLP, MSLA, wash and cure)
+// (he stands close to the bench's front edge, 0.26 units off it (closer stands inside the walk circles round
+// the bench, tests/workshop-access.test.js): the small Kelo's hands nearer the printers (at 0.85, 19-36 cm short live)
+const DESK_STAND = 0.66;
 
 function deskSpot(i) {
       return { x: DESK.x - 1.25 + i * 0.5, z: DESK.z };
     }
 
 registerWorkshopMachine({
-  key: 'printbench', name: 'Desktop printer bench', kind: 'post', floor: 1, at: { x: DESK.x, z: DESK.z, ry: Math.PI }, size: { w: 3.0, h: 1.4, d: 0.8 }, color: 0x8a6a45, stand: { x: DESK.x, z: DESK.z - 0.85 },
-  model: () => { const g = workBenchModel(3.0, 0.8); g.userData.machineKey = 'printbench'; return g; }
+  key: 'printbench', name: 'Desktop printer bench', kind: 'post', floor: 1, at: { x: DESK.x, z: DESK.z, ry: Math.PI }, size: { w: 3.0, h: 1.4, d: 0.8 }, color: 0x8a6a45, stand: { x: DESK.x, z: DESK.z - DESK_STAND },
+  // (bench space, ry PI: +z is its front, toward where he stands; the desk printers along it at x 1.25 .. -0.25, the
+  // wash and cure at -0.75 and -1.25.) The print scraper lies in front of the FDM printer, the flush cutters in the
+  // middle, where he clips the supports off a resin print (Blender models, picked up and put back)
+  model: () => {
+    const g = workBenchModel(3.0, 0.8);
+    g.userData.machineKey = 'printbench';
+    wshBenchTool(g, 'print-scraper', { tip: [0.95, 0.98 + 0.009, 0.3], dir: [1, 0, 0] });
+    wshBenchTool(g, 'flush-cutter', { tip: [-0.12, 0.98 + 0.006, 0.3], dir: [1, 0, 0.2] });
+    return g;
+  }
 });
 
 function deskPrinterDef(key, name, short, modelFn, i, extra) {
       const at = deskSpot(i);
       return registerWorkshopMachine({
         key, name, short, kind: 'printer', floor: 1, at: { x: at.x, z: at.z, ry: Math.PI }, size: { w: 0.45, h: 0.6, d: 0.45 }, color: 0xf26b1d,
-        stand: { x: at.x, z: at.z - 0.85 }, model: () => { const m = modelFn(); m.position.y = 0.98; const g = new THREE.Group(); g.add(m); g.userData = { ...m.userData, inner: m }; return g; },
+        stand: { x: at.x, z: at.z - DESK_STAND }, model: () => { const m = modelFn(); m.position.y = 0.98; const g = new THREE.Group(); g.add(m); g.userData = { ...m.userData, inner: m }; return g; },
         ...extra
       });
     }
@@ -211,15 +1173,22 @@ deskPrinterDef('fdm', 'Prusa FDM printer', 'FDM printer', fdmPrinterModel, 0, {
       title: `Printing ${wsWhat(name)} on the FDM printer`, product: name,
       stops: [{
         key, act: async ctx => {
-          const u = ctx.model.userData.inner.userData;
-          await machineStep(ctx, 'Slicing the model and levelling the bed', 1800, null, 'Slice, level, heat up. PLA at 215, the bed at 60.');
+          const inner = ctx.model.userData.inner, u = inner.userData;
+          const W = (o, x, y, z) => wshWorld(o, x, y, z);
+          // his right hand on the knob of the screen, his left on the bed while he levels it
+          let free = wshHands(() => ({ l: W(u.bed, 0, 0.02, 0.14), r: W(inner, 0.215, 0.1, 0.225) }), false);
+          try { await machineStep(ctx, 'Slicing the model and levelling the bed', 1800, null, 'Slice, level, heat up. PLA at 215, the bed at 60.'); } finally { free(); }
           const fil = useWorkshopSupply('filament', 40, 'FDM print');
           if (!fil) return false;
-          const part = wsPartOn(ctx.model.userData.inner, name, 0.14, { y: 0.012 });
+          // the filament fed off the spool into the extruder by hand
+          free = wshHands(() => ({ l: W(inner, 0.02, 0.44, 0.02), r: W(u.head, 0, 0.03, 0.035) }), false);
+          try { await machineStep(ctx, 'Loading the filament', 1600, (k) => { if (u.spool) u.spool.rotation.x = -k * 1.5; }, 'Feed it in until it comes out of the nozzle.'); } finally { free(); }
+          const part = amMark(wsPartOn(inner, name, 0.14, { y: 0.012 }), name);
           part.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.color.set(fil.color || '#f97316'); } });
           u.bed.add(part);
+          part.userData.full = part.scale.y;
           part.scale.y *= 0.01;
-          const full = part.scale.x;
+          const full = part.userData.full;
           fail = printFails(key, ...PRINT_FAILS.fdm);
           await machineStep(ctx, `Printing ${wsWhat(name)}`, 7000, (k, t) => {
             const kk = fail ? Math.min(k, 0.45) : k;
@@ -233,14 +1202,17 @@ deskPrinterDef('fdm', 'Prusa FDM printer', 'FDM printer', fdmPrinterModel, 0, {
           if (fail && !printLeft()) {
             ctx.say(...PRINT_FAILS.fdm);
             await ctx.wait(1800);
-            u.bed.remove(part);
+            // (the failed print lifted off and taken off the bed)
+            if (!wshLeaving()) { await wshTake(part); if (part.parent) part.parent.remove(part); await wshLetGo(); }
             return false;
           }
-          await machineStep(ctx, 'Flexing it off the steel sheet', 1200);
-          u.bed.remove(part);
+          if (wshLeaving()) return true;   // (it prints on by itself: the part grows on the bed until he comes back)
+          await amOffThePlate(ctx, ctx.model, 'Flexing it off the steel sheet');
           return true;
         }
-      }],
+      }, amBenchStop()],
+      collect: (ctx, title, rec) => amCollect(ctx, title, rec),
+      cleanup: wshLetGo,
       finish: printerFinish(key, name, 'FDM printer'),
       failed: () => { machineSkill(key, 3); if (typeof printerState === 'function') printerState().lessons.adhesion = true; state.speechBubble = 'The FDM print failed. I learned something about bed adhesion.'; }
     };
@@ -260,12 +1232,18 @@ function resinPlan(def, job, prefix, products, label) {
             key, act: async ctx => {
               const u = ctx.model.userData.inner.userData;
               useWorkshopSupply('gloves', 1, 'Resin printing');
-              await machineStep(ctx, 'Shaking the resin, filling the tank', 2000, () => {}, 'Nitrile gloves on. Shake the resin well, fill the tank to the line.');
+              // the cover up, his hands at the tank while he fills it, the cover shut again
+              const inner = ctx.model.userData.inner;
+              await amCover(ctx, inner, true);
+              const free = wshHands(() => ({ l: wshWorld(inner, -0.11, 0.24, 0.1), r: wshWorld(inner, 0.11, 0.24, 0.1) }), false);
+              try { await machineStep(ctx, 'Shaking the resin, filling the tank', 2000, () => {}, 'Nitrile gloves on. Shake the resin well, fill the tank to the line.'); } finally { free(); }
+              await amCover(ctx, inner, false);
               useWorkshopSupply('resin', 1, `${label} print`);
-              const part = wsPartOn(ctx.model.userData.inner, name, 0.1, { y: -0.012 });
+              const part = amMark(wsPartOn(ctx.model.userData.inner, name, 0.1, { y: -0.012 }), name);
               part.rotation.x = Math.PI;
               u.platform.add(part);
               const full = part.scale.x;
+              part.userData.full = full;
               part.scale.y = 0.01;
               ok = !printFails(key, ...PRINT_FAILS.resin);
               await machineStep(ctx, `Printing ${wsWhat(name)} layer by layer`, 8000, (k, t) => {
@@ -277,25 +1255,23 @@ function resinPlan(def, job, prefix, products, label) {
                 if (!ok && k > 0.5) part.visible = false; // it stayed stuck to the film in the vat
               });
               wsGlowSet(u.uv, 0);
-              if (!ok && !printLeft()) {
+              if (wshLeaving()) return true;   // (it prints on by itself: the part grows on the platform until he comes back)
+              if (!ok) {
                 ctx.say(...PRINT_FAILS.resin);
                 await ctx.wait(1500);
                 u.platform.remove(part);
                 return false;
               }
-              u.platform.position.y = 0.42;
-              await machineStep(ctx, 'Lifting the platform off and draining it', 1400);
-              u.platform.remove(part);
-              u.platform.position.y = 0.26;
+              await amOffThePlate(ctx, ctx.model, 'Lifting the platform off and draining it');
               return true;
             }
           },
           postStop('wash', 'Washing the print in IPA', 4500, POST_ANIMS.wash, { part: name, size: 0.09, consume: { ipa: 1 }, speech: 'Ten minutes swishing in isopropyl alcohol to get the sticky resin off.' }),
           postStop('cure', 'UV curing it on the turntable', 4500, POST_ANIMS.cure, { part: name, size: 0.09, speech: 'Then UV light and a little heat, so it is fully hard.' }),
-          {
-            key, stand: null, act: async ctx => { await machineStep(ctx, 'Clipping off the supports', 1500, null, 'Snip the supports, sand the nubs. Done.'); return true; }
-          }
+          amBenchStop({ clip: true, size: 0.09 })
         ],
+        collect: (ctx, title, rec) => amCollect(ctx, title, rec),
+        cleanup: wshLetGo,
         finish: printerFinish(key, name, label),
         failed: () => { machineSkill(key, 3); }
       };
@@ -327,12 +1303,12 @@ deskPrinterDef('msla', 'Elegoo Saturn (MSLA/LCD)', 'MSLA printer', msslaPrinterM
 
 registerWorkshopMachine({
   key: 'wash', name: 'Form Wash (IPA)', short: 'wash station', kind: 'post', floor: 1, at: { x: deskSpot(4).x, z: DESK.z, ry: Math.PI }, size: { w: 0.35, h: 0.6, d: 0.35 },
-  stand: { x: deskSpot(4).x, z: DESK.z - 0.85 }, learnAs: 'wash', skill: 'Washing resin prints',
+  stand: { x: deskSpot(4).x, z: DESK.z - DESK_STAND }, learnAs: 'wash', skill: 'Washing resin prints',
   model: () => { const m = washStationModel(); m.position.y = 0.98; const g = new THREE.Group(); g.add(m); g.userData = { ...m.userData, inner: m }; return g; }
 });
 registerWorkshopMachine({
   key: 'cure', name: 'Form Cure (UV)', short: 'cure station', kind: 'post', floor: 1, at: { x: deskSpot(5).x, z: DESK.z, ry: Math.PI }, size: { w: 0.35, h: 0.5, d: 0.35 },
-  stand: { x: deskSpot(5).x, z: DESK.z - 0.85 }, learnAs: 'cure', skill: 'UV curing',
+  stand: { x: deskSpot(5).x, z: DESK.z - DESK_STAND }, learnAs: 'cure', skill: 'UV curing',
   model: () => { const m = cureStationModel(); m.position.y = 0.98; const g = new THREE.Group(); g.add(m); g.userData = { ...m.userData, inner: m }; return g; }
 });
 
@@ -363,9 +1339,12 @@ registerWorkshopMachine({
             return true;
           }
         },
-        postStop('depowder', 'Digging out and depowdering the part', 3500, POST_ANIMS.depowder, { part: name, size: 0.14 }),
-        postStop('beadblast', 'Bead blasting it smooth', 3500, POST_ANIMS.blast, { part: name, size: 0.14, consume: { blastMedia: 1 } })
+        postStop('depowder', 'Digging out and depowdering the part', 3500, POST_ANIMS.depowder, { part: name, size: 0.14, decake: true }),
+        // (finished in the bead blaster's cabinet, in the north building where it was made)
+        postStop('beadblast', 'Bead blasting it smooth', 3500, POST_ANIMS.blast, { part: name, size: 0.14, consume: { blastMedia: 1 }, keep: true })
       ],
+      collect: (ctx, title) => amBigCollect(ctx, title, key, name, 0.14),
+      cleanup: wshLetGo,
       finish: printerFinish(key, name, 'SLS printer')
     };
   }
@@ -408,9 +1387,12 @@ registerWorkshopMachine({
             return true;
           }
         },
-        postStop('edm', 'Wire EDM cutting it off the build plate', 4000, POST_ANIMS.edm, { part: name, size: 0.16, consume: { edmWire: 1 }, speech: 'A brass wire and a lot of tiny sparks, under water.' }),
-        postStop('furnace', 'Stress-relief heat treatment', 4000, POST_ANIMS.furnace, { part: name, size: 0.16, speech: 'Two hours at 650 degrees takes the stress out of the metal.' })
+        postStop('edm', 'Wire EDM cutting it off the build plate', 4000, POST_ANIMS.edm, { part: name, size: 0.16, consume: { edmWire: 1 }, offPlate: true, speech: 'A brass wire and a lot of tiny sparks, under water.' }),
+        postStop('furnace', 'Stress-relief heat treatment', 4000, POST_ANIMS.furnace, { part: name, size: 0.16, speech: 'Two hours at 650 degrees takes the stress out of the metal.' }),
+        amBenchStop({ size: 0.16 })
       ],
+      collect: (ctx, title) => amBigCollect(ctx, title, key, name, 0.16),
+      cleanup: wshLetGo,
       finish: printerFinish(key, name, 'DMLS printer')
     };
   }
@@ -426,7 +1408,7 @@ registerWorkshopMachine({
 });
 registerWorkshopMachine({
   key: 'furnace', name: 'Sintering / heat-treat furnace', short: 'furnace', kind: 'post', floor: 1, at: { x: -1.45, z: 6.7, ry: Math.PI }, size: { w: 0.95, h: 1.3, d: 0.85 }, stand: { x: -1.45, z: 5.7 },
-  learnAs: 'furnace', skill: 'Heat treating and sintering', model: () => furnaceModel()
+  learnAs: 'furnace', skill: 'Heat treating and sintering', model: () => heatFurnaceModel()
 });
 
 // MJF: PA12 with fusing and detailing agents, infrared fusing; it cools in the build unit, then unpacking
@@ -444,6 +1426,7 @@ registerWorkshopMachine({
         {
           key, act: async ctx => {
             const u = ctx.model.userData;
+            await amUnitHome(ctx, ctx.model, u.unit);
             await machineStep(ctx, 'Loading powder, checking the agents', 2000);
             useWorkshopSupply('pa12', 1, 'MJF build');
             useWorkshopSupply('fusingAgent', 1, 'MJF build');
@@ -465,9 +1448,12 @@ registerWorkshopMachine({
             return true;
           }
         },
-        postStop('mjfstation', 'Unpacking and sieving at the processing station', 3500, POST_ANIMS.unpack, {}),
-        postStop('beadblast', 'Bead blasting it clean', 3000, POST_ANIMS.blast, { part: name, size: 0.14, consume: { blastMedia: 1 } })
+        postStop('mjfstation', 'Brushing and sieving the powder off at the processing station', 3500, POST_ANIMS.unpack, { part: name, size: 0.14 }),
+        postStop('beadblast', 'Bead blasting it clean', 3000, POST_ANIMS.blast, { part: name, size: 0.14, consume: { blastMedia: 1 } }),
+        amBenchStop({ size: 0.14 })
       ],
+      collect: (ctx, title) => amBigCollect(ctx, title, key, name, 0.14),
+      cleanup: wshLetGo,
       finish: printerFinish(key, name, 'MJF printer')
     };
   }
@@ -496,6 +1482,7 @@ registerWorkshopMachine({
             useWorkshopSupply('polyjetCart', 1, 'PolyJet build');
             useWorkshopSupply('supportCart', 1, 'PolyJet support');
             const part = wsPartOn(ctx.model, name, 0.22, { y: 0.012 });
+            part.name = 'amTrayPart';
             u.tray.add(part);
             const full = part.scale.x;
             part.scale.y = 0.01;
@@ -506,14 +1493,22 @@ registerWorkshopMachine({
               u.tray.position.y = 1.06 - k * 0.02;
               part.scale.y = Math.max(0.01, k) * full;
             });
+            if (wshLeaving()) return true;   // (it prints on by itself, the part growing on the tray)
             wsGlowSet(u.lamp, 0);
             mmSetTower(u.tower, 'idle');
             u.tray.remove(part);
             return true;
           }
         },
-        postStop('waterjet', 'Waterjetting the gel support away', 4000, POST_ANIMS.waterjet, { part: name, size: 0.16 })
+        postStop('waterjet', 'Waterjetting the gel support away', 4000, POST_ANIMS.waterjet, { part: name, size: 0.16 }),
+        amBenchStop({ size: 0.16 })
       ],
+      collect: async (ctx, title) => {
+        const u = ctx.model && ctx.model.userData;
+        if (u && u.tray) { const old = u.tray.getObjectByName('amTrayPart'); if (old) u.tray.remove(old); wsGlowSet(u.lamp, 0); }
+        await amBigCollect(ctx, title, key, name, 0.22);
+      },
+      cleanup: wshLetGo,
       finish: printerFinish(key, name, 'PolyJet printer')
     };
   }
@@ -547,9 +1542,12 @@ registerWorkshopMachine({
             return true;
           }
         },
-        postStop('depowder', 'Carefully depowdering the fragile green part', 3000, POST_ANIMS.depowder, { part: name, size: 0.16 }),
-        postStop('furnace', 'Sintering it in the furnace (it shrinks about 20%)', 5000, POST_ANIMS.furnace, { part: name, size: 0.13 })
+        postStop('depowder', 'Carefully depowdering the fragile green part', 3000, POST_ANIMS.depowder, { part: name, size: 0.16, offPlate: true }),
+        postStop('furnace', 'Sintering it in the furnace (it shrinks about 20%)', 5000, POST_ANIMS.furnace, { part: name, size: 0.13 }),
+        amBenchStop({ size: 0.13 })
       ],
+      collect: (ctx, title) => amBigCollect(ctx, title, key, name, 0.16),
+      cleanup: wshLetGo,
       finish: printerFinish(key, name, 'binder jet printer')
     };
   }
@@ -573,8 +1571,10 @@ registerWorkshopMachine({
             useWorkshopSupply('gloves', 1, 'DED');
             useWorkshopSupply('dedWire', 1, 'DED build');
             useWorkshopSupply('shieldGas', 1, 'DED shielding gas');
-            const part = new THREE.Group();
-            mmCyl(part, 0.16, 1, 'steel', 0, 0.5, 0);
+            // the part: a stainless flange blank, 125 mm across and 90 mm tall as deposited (about 8.5 kg: by hand),
+            // its bottom on the turntable's plate
+            const part = amMark(new THREE.Group(), name);
+            mmCyl(part, 0.1, 0.144, 'steel', 0, 0.072, 0);
             part.position.set(u.plate.x, u.plate.y, u.plate.z);
             part.scale.y = 0.01;
             ctx.model.add(part);
@@ -587,13 +1587,25 @@ registerWorkshopMachine({
               u.wrist.rotation.z = 0.9;
               u.table.rotation.y = t * 1.2;
               part.rotation.y = t * 1.2;
-              part.scale.y = Math.max(0.01, k) * 0.35;
+              part.scale.y = Math.max(0.01, k);
               u.tip.visible = Math.random() > 0.1;
               wsGlowSet(u.tip, 0.7 + Math.random() * 0.3);
             });
             wsGlowSet(u.tip, 0);
             mmSetTower(u.tower, 'idle');
-            ctx.model.remove(part);
+            part.rotation.y = 0;
+            // the deposited part off the turntable into his hands, carried to the Haas: he steps into the cell
+            // through its light curtain (the robot parked) to the positioner's front, as it is too far to reach
+            // from outside (118 cm live from the cell's side)
+            const G = amGroup(ctx);
+            if (ctx.walk && G) {
+              const at = wshWorld(ctx.model, u.plate.x, 0, u.plate.z + 0.48), f = wshWorld(ctx.model, u.plate.x, 0, u.plate.z);
+              await ctx.walk(at.x - G.position.x, at.z - G.position.z);
+              if (ctx.face) ctx.face(f.x - G.position.x, f.z - G.position.z);
+            }
+            ctx.say('Lifting the part off the turntable');
+            await wshTake(part);
+            if (part.parent) part.parent.remove(part);
             return true;
           }
         },
@@ -602,12 +1614,37 @@ registerWorkshopMachine({
             const u = ctx.model.userData;
             useWorkshopSupply('coolant', 1, 'Machining the DED part');
             useWorkshopSupply('endMills', 1, 'Machining the DED part');
-            await haasCycle(ctx, u, `Machining the DED part to size`, 5000, name);
+            // the part he carried clamped in the vise as the cycle's stock (the Haas's own stock block put back after)
+            const held = wshHolding() ? carriedObject : null;
+            const prev = u.vise.userData.stock;
+            let part = null;
+            if (held) {
+              part = amMark(amPieceLike(held, u.vise), name);
+              part.position.set(0, 0.12, 0);
+              u.vise.add(part);
+              ctx.say('Clamping the part in the vise');
+              await wshPut(part);
+              if (prev) prev.visible = false;
+              u.vise.userData.stock = part;
+            }
+            try {
+              await haasCycle(ctx, u, `Machining the DED part to size`, 5000, name);
+            } finally {
+              if (part) {
+                u.vise.userData.stock = prev;
+                part.visible = true;
+                part.scale.y = 0.65;   // (faced and turned to size: what the cycle took off)
+              }
+            }
             machineSkill('haasvs1', 3);
+            // and out of the vise into his hands, to the printer bench
+            if (part) { ctx.say('Taking the machined part out of the vise'); await wshTake(part); if (part.parent) part.parent.remove(part); }
             return true;
           }
-        }
+        },
+        amBenchStop({ size: 0.14 })
       ],
+      cleanup: wshLetGo,
       finish: printerFinish(key, name, 'DED cell')
     };
   }
@@ -640,8 +1677,11 @@ registerWorkshopMachine({
             return true;
           }
         },
-        postStop('depowder', 'Blasting the powder cake off and recovering the powder', 3500, POST_ANIMS.depowder, { part: name, size: 0.15 })
+        postStop('depowder', 'Blasting the powder cake off and recovering the powder', 3500, POST_ANIMS.depowder, { part: name, size: 0.15, decake: true, offPlate: true }),
+        amBenchStop({ size: 0.15 })
       ],
+      collect: (ctx, title) => amBigCollect(ctx, title, key, name, 0.15),
+      cleanup: wshLetGo,
       finish: printerFinish(key, name, 'EBM printer')
     };
   }
@@ -667,6 +1707,7 @@ registerWorkshopMachine({
             useWorkshopSupply('lomGlue', 1, 'LOM build');
             useWorkshopSupply('lomBlade', 1, 'LOM build');
             const block = mmBox(u.stack, 0.3, 1, 0.22, 'paper', 0, 0, 0);
+            block.userData.lomBlock = true;
             block.scale.y = 0.001;
             await machineStep(ctx, `Gluing and cutting sheet after sheet`, 8000, (k, t) => {
               const f = k * 20, lk = f - Math.floor(f);
@@ -677,14 +1718,42 @@ registerWorkshopMachine({
               block.scale.y = Math.max(0.001, k * 0.14);
               u.sheet.position.y = 0.33 + k * 0.14;
             });
+            if (wshLeaving()) return true;   // (it laminates on by itself)
             u.stack.remove(block);
             u.sheet.position.y = 0.33;
             u.sheet.visible = true;
             return true;
           }
         },
-        { key: 'printbench', stand: { x: DESK.x, z: DESK.z - 0.85 }, act: async ctx => { await machineStep(ctx, 'Decubing: breaking away the waste cubes', 3000, null, 'Snap, snap... the part is in here somewhere.'); return true; } }
+        {
+          // the block set down on the printer bench, the waste cubes broken away with his hands on it
+          key: 'printbench', stand: { x: DESK.x, z: DESK.z - DESK_STAND }, act: async ctx => {
+            const bench = ctx.model;
+            let piece = null;
+            if (wshHolding() && carriedObject.userData.amName) {
+              piece = amMark(amPieceLike(carriedObject, bench), name);
+              piece.position.set(0.12, 0.98, 0.2);
+              bench.add(piece);
+              ctx.say('Setting the block down on the bench');
+              await wshPut(piece);
+            }
+            const cake = piece && piece.getObjectByName('amCake'), C = new THREE.Vector3();
+            const free = piece ? wshHands(() => { const c = new THREE.Box3().setFromObject(piece).getCenter(C); return { l: c.clone().add(new THREE.Vector3(-0.08, 0.03, 0)), r: c.clone().add(new THREE.Vector3(0.08, 0.03, 0)) }; }, false) : () => {};
+            try {
+              await machineStep(ctx, 'Decubing: breaking away the waste cubes', 3000, k => { if (cake) { cake.visible = k < 0.95; cake.scale.set(1 - k * 0.4, Math.max(0.01, 1 - k), 1 - k * 0.4); } }, 'Snap, snap... the part is in here somewhere.');
+            } finally { free(); }
+            if (cake && cake.parent) cake.parent.remove(cake);
+            if (piece) piece.userData.amPart = false;   // (finished: not the next job's print)
+            return true;
+          }
+        }
       ],
+      collect: async (ctx, title) => {
+        const u = ctx.model && ctx.model.userData.inner && ctx.model.userData.inner.userData;
+        if (u && u.stack) { u.stack.children.slice().forEach(c => { if (c.userData.lomBlock) u.stack.remove(c); }); u.sheet.position.y = 0.33; u.sheet.visible = true; }
+        await amBigCollect(ctx, title, key, name, 0.16);
+      },
+      cleanup: wshLetGo,
       finish: printerFinish(key, name, 'LOM printer')
     };
   }

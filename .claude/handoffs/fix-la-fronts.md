@@ -20,7 +20,7 @@ Branch fix/la-fronts (LA shop fronts #1, BUG-188). Code head 8e8d99b0, merged in
 - Whole arrival trip unproven (see 3).
 
 ## Commands (npm run build:site first; copy _site away per build to compare)
-- Pictures, draws: node scripts/la-fronts.cjs <site> high <out> 12,22 all front 0 (about 95 s alone). At most two browsers at once: with three on 4 cores the start alone took over 57 s, on main's look too. Views: front, near, left, right, street.
+- Pictures, draws: node scripts/la-fronts.cjs <site> high <out> 12,22 all front 0 (about 95 s alone). At most two browsers at once: with three on 4 cores the start alone took over 57 s, on the build before the fronts too. Views: front, near, left, right, street.
 - In .claude/handoffs/fix-la-fronts/ (give absolute site paths): alt.cjs A B level hour frames (alternate frames; SHOPS=casaLuz picks shops), count.cjs site level (meshes, shadow casters), steps.cjs site level (build steps), MAIN=.. SITE=.. lasave.cjs (save made in LA).
 - Tests: node --test tests/la-fronts.test.js tests/la-shop-stock.test.js
 - Letters laid over lamp light need renderOrder 3, or the light washes them out.

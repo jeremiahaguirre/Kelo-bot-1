@@ -101,6 +101,10 @@ const KELO_CLIP_DEFS = {
     [1.2, { lKneeX: 1.0, rKneeX: 1.6, headZ: 0.06 }, 's'], [1.6, { lKneeX: 1.6, rKneeX: 1.0, headZ: -0.06 }, 's'],
     [2.0, {}, 's'], [3.0, {}, 'l']], base: 'first' },
 
+  readSit: { k: [   // still, his head down over the page, following the lines
+    [0, kpm(KP.chair, { bodyX: 0.03, headX: 0.32, lArmX: -0.8, rArmX: -0.8, lElbowX: -0.9, rElbowX: -0.9 })],
+    [2.2, { headY: 0.07, headX: 0.35 }, 's'], [4.4, { headY: -0.07 }, 's'], [6.6, { headY: 0.05, headX: 0.38 }, 's'], [8.4, {}, 's']], base: 'first' },
+
   // On the ground, knees up (the shore stones, a rest in the meadow)
   sitDownGround: { k: [
     [0, {}],
@@ -627,6 +631,7 @@ function PKW() { return KP.wheel; }
 // pickaxe or axe head swings out on the far end); ride: allowed (legs too) while riding; bi/bo: blend in/out seconds; mode: keloAnim.mode
 const KELO_ACTS = {
   sit: { in: 'sitDown', loop: ['sitIdle', 'sitIdle', 'sitFeet'], out: 'standUp', grp: 'seat', hold: 1 },
+  read: { in: 'sitDown', loop: ['readSit'], out: 'standUp', grp: 'seat', hold: 1 },   // (js/reading.js)
   type: { in: 'sitDown', loop: ['typeBurst', 'typeBurst', 'typePause'], out: 'standUp', grp: 'seat', hold: 1, add: KP.chair },
   eat: { in: 'sitDown', loop: ['eatBite', 'eatChew', 'eatBite', 'eatSip'], out: 'standUp', grp: 'seat', hold: 1, add: KP.chair },
   typeStand: { loop: ['typeBurst', 'typeBurst', 'typePause'] },

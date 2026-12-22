@@ -88,6 +88,8 @@ function keloHandoffHeavy(obj) {
 function keloHandoffSwap(old, obj, opts) {
       opts = opts || {};
       const H = keloHand, can = keloHandoffCan();
+      // (measured as it is, before it bends over his hands, js/softness.js: a bent one was set down in the air)
+      if (obj && !obj.userData.realModelPending) keloHandoffMeasure(obj);
       // something still on its way into his hands: it never got there
       if (H.up && H.up.obj === old && !H.up.attached) { keloHandoffDrop(H.up); H.up = null; old = null; }
       // (the parcel already in his hand from his PO box becomes the real thing: no reaching for it)
@@ -125,6 +127,12 @@ function keloHandoffUp(obj, opts) {
         clip: keloHandoffTripPose() ? null : high ? 'pickHigh' : heavy ? 'pickUpHeavy' : 'pickUp', started: false, hide };
     }
 
+// Whether it is laid down on its side: a long upright thing on the ground (a pickaxe too: it doesn't stand on its point)
+function keloHandoffDownPlan(obj, opts) {
+      const u = keloHandoffMeasure(obj);
+      return !opts.to && (u.hoH > 2.2 * u.hoW || Boolean(typeof keloLongKind === 'function' && keloLongKind(obj) && u.hoH > u.hoW));
+    }
+
 function keloHandoffDown(obj, opts) {
       const H = keloHand, u = keloHandoffMeasure(obj);
       if (H.down) keloHandoffFinishDown(H.down, true);
@@ -133,7 +141,7 @@ function keloHandoffDown(obj, opts) {
       keloGroup.updateMatrixWorld(true);
       keloHandoffHandsLocal(_hoV);
       // a long thing (a shovel, an axe) left on the ground is laid down flat across in front of him
-      const lay = !opts.to && u.hoH > 2.2 * u.hoW;
+      const lay = keloHandoffDownPlan(obj, opts);
       // (a long tool is held slanted, js/longtools.js: it is set down straight)
       const long = typeof keloLongKind === 'function' && keloLongKind(obj);
       const qEnd = long ? new THREE.Quaternion() : obj.quaternion.clone();
@@ -232,6 +240,7 @@ function keloHandoffUpFrame(U, dt) {
           if (U.hide && U.hide.parent) U.hide.visible = false;
           keloGroup.attach(obj);
           U.attached = true;
+          H.release = null;   // (his hands are done with what he set down before it: a long tool's own grips wait for that)
           U.p0 = obj.position.clone(); U.q0 = obj.quaternion.clone();
         }
         return;

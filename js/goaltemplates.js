@@ -175,7 +175,7 @@ async function goalWalkAndNote(spot, text, emoji = '🧭') {
         state.moodEmoji = emoji;
         state.moodTitle = `Off to ${spot.place}`.slice(0, 80);
         if (typeof renderAllUI === 'function') renderAllUI();
-        if (typeof waitForArrival === 'function') await waitForArrival(90000);
+        if (!(await walkThere(spot, spot.place))) return false;
         await new Promise(r => setTimeout(r, 2500));
         state.speechBubble = text;
         state.diaryEntries.unshift({

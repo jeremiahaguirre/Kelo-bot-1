@@ -14,6 +14,8 @@
 //     the soil needs it, filling his watering can at the garden tap or the lake. Water runs from the
 //     can's rose in droplets that splash and darken the soil.
 
+// A vegetable bed from sowing to harvest at full rate, in game days (js/jobtimes.js veg.bed.grow: weeks, like a real bed)
+function pcVegBedDays() { return typeof jobMinutes === 'function' ? Math.max(5, jobMinutes('veg.bed.grow') / 1440) : 5; }
 const PC_STEP_MS = WORLD_DAY_MS / 24 / 6;   // ten world minutes (five real ones)
 const PC_STEP_HOURS = 1 / 6;
 const PC_MAX_STEPS = 40000;                  // catch-up limit (about 140 real days)
@@ -107,7 +109,7 @@ function pcSimulate(c, kind, now = Date.now()) {
         if (live !== null && c.t + PC_STEP_MS > now - 2 * PC_STEP_MS) wx = { ...wx, rain: live };
         if (kind === 'bed') {
           const rate = pcStep(c, wx, false);
-          c.g = Math.min(100, c.g + rate * PC_STEP_HOURS * 100 / (5 * 24));
+          c.g = Math.min(100, c.g + rate * PC_STEP_HOURS * 100 / (pcVegBedDays() * 24));
         } else {
           const rate = pcStep(c, wx, kind === 'tree' && c.g >= 1);
           const days = kind === 'tree' ? GROW_DAYS : GROW_DAYS * 0.6;
@@ -714,9 +716,8 @@ function pcStandFor(t) {
 async function pcWalkTo(spot, placeName) {
       state.currentLocKey = 'custom';
       state.customPlaceName = placeName;
-      state.targetPos = { x: spot.x, z: spot.z };
       renderAllUI();
-      await waitForArrival(45000);
+      if (!(await walkToJobSpot(spot, 45000))) return false;
       state.botRotY = spot.face;
       // Turn to face it before starting (his body eases round)
       for (let i = 0; i < 16; i++) {
@@ -725,12 +726,14 @@ async function pcWalkTo(spot, placeName) {
         await new Promise(r => setTimeout(r, 250));
       }
       await new Promise(r => setTimeout(r, 300));
+      return atJobSpot(spot);
     }
 
 const pcWait = sleep;
 
 // Tip the can, let it run for `ms`, and soak the soil a little at a time
-async function pcPour(t, amount, ms = 3200) {
+async function pcPour(t, amount, ms = jobMinutesMs(0.5)) {
+      const spot = { ...state.botPos };
       const pc = pcState();
       pcWater.source = pcRoseSource(t.floorY);
       pcHeld.want = 0.95;
@@ -740,6 +743,7 @@ async function pcPour(t, amount, ms = 3200) {
       await pcWait(500);
       for (let i = 0; i < parts; i++) {
         await pcWait(ms / parts);
+        if (!atJobSpot(spot)) return false;
         pcSyncAll();
         t.rec.m = Math.min(1, t.rec.m + amount / parts);
         pc.can = Math.max(0, pc.can - 0.22 / parts);
@@ -749,6 +753,7 @@ async function pcPour(t, amount, ms = 3200) {
       if (typeof keloDoing === 'function') keloDoing(null);
       await pcWait(400);
       pcWater.source = null;
+      return true;
     }
 
 // He sets the can down on the tap's pad to fill it, then picks it up again
@@ -793,7 +798,7 @@ async function refillCan(originLabel = 'Filling the Watering Can') {
       state.moodTitle = useTap ? 'Filling the watering can at the tap' : 'Filling the watering can at the lake';
       state.speechBubble = pc.can > 0.05 ? 'Nearly empty. Time for a refill.' : 'First, some water in the can.';
       if (useTap) {
-        await pcWalkTo({ x: PC_TAP.x, z: PC_TAP.z + 1.0, face: Math.PI }, 'the garden tap');
+        if (!(await pcWalkTo({ x: PC_TAP.x, z: PC_TAP.z + 1.0, face: Math.PI }, 'the garden tap'))) return false;
         pcSetCanUnderTap(true);
         if (pcTapGroup) pcTapGroup.userData.lever.rotation.y = -1.2;
         state.speechBubble = 'Lever up... and the water runs.';
@@ -805,7 +810,7 @@ async function refillCan(originLabel = 'Filling the Watering Can') {
         await pcWait(400);
         pcSetCanUnderTap(false);
       } else {
-        await pcWalkTo({ x: lake.x, z: lake.z, face: 0 }, 'the lakeshore');
+        if (!(await pcWalkTo({ x: lake.x, z: lake.z, face: 0 }, 'the lakeshore'))) return false;
         state.speechBubble = 'Dip it in and let it fill.';
         renderAllUI();
         pcHeld.want = 1.2;
@@ -832,24 +837,26 @@ async function refillCan(originLabel = 'Filling the Watering Can') {
 async function waterInPlanting(x, z) {
       const pc = pcState();
       const spot = { x: state.botPos.x, z: state.botPos.z };
-      pcHoldCan();
-      if (pc.can < 0.2) {
-        await refillCan();
-        await pcWalkTo({ ...spot, face: 0 }, 'a patch of open ground');
-        state.speechBubble = 'And a good long drink to settle it in.';
-      }
-      state.botRotY = Math.atan2(x - state.botPos.x, z - state.botPos.z);
-      state.microPose = 'normal';
-      pcWater.source = pcRoseSource(() => getIslandGroundHeight(x, z) + 0.03);
-      pcHeld.want = 0.95;
-      await pcWait(2800);
-      pcHeld.want = 0;
-      pcWater.source = null;
-      await pcWait(300);
-      pc.can = Math.max(0, pc.can - 0.2);
-      pc.waterings++;
-      pcHeld.tilt.rotation.x = 0;
-      pcHeld = null;
+      try {
+        pcHoldCan();
+        if (pc.can < 0.2) {
+          if (!(await refillCan())) return false;
+          if (!(await pcWalkTo({ ...spot, face: 0 }, 'a patch of open ground'))) return false;
+          state.speechBubble = 'And a good long drink to settle it in.';
+        }
+        state.botRotY = Math.atan2(x - state.botPos.x, z - state.botPos.z);
+        state.microPose = 'normal';
+        pcWater.source = pcRoseSource(() => getIslandGroundHeight(x, z) + 0.03);
+        pcHeld.want = 0.95;
+        if (!(await workAtPoint(spot, 0.5))) return false;
+        pcHeld.want = 0;
+        pcWater.source = null;
+        await pcWait(300);
+        pc.can = Math.max(0, pc.can - 0.2);
+        pc.waterings++;
+        pcHeld.tilt.rotation.x = 0;
+        return true;
+      } finally { pcDropHeld(); }
     }
 
 // --- Looking after them -----------------------------------------------------------------------------
@@ -886,14 +893,14 @@ async function waterPlants(targets = null, why = '', originLabel = 'Watering the
         state.moodTitle = 'Watering his plants';
         pcHoldCan();
         for (const t of list) {
-          if (pc.can < 0.2) await refillCan();
+          if (pc.can < 0.2 && !(await refillCan())) return false;
           state.moodEmoji = '💧';
           state.moodTitle = `Watering ${t.label}`.slice(0, 80);
-          await pcWalkTo(pcStandFor(t), t.kind === 'bed' ? 'the garden beds' : 'his plantings');
+          if (!(await pcWalkTo(pcStandFor(t), t.kind === 'bed' ? 'the garden beds' : 'his plantings'))) return false;
           const before = t.rec.m;
           state.speechBubble = before < 0.15 ? 'Bone dry. Here you go, a long slow drink.' : before > 0.6 ? 'Still damp, so just a splash.' : 'Slowly, at the base, until the soil goes dark.';
           renderAllUI();
-          await pcPour(t, pcPourAmount(t.rec));
+          if (!(await pcPour(t, pcPourAmount(t.rec)))) return false;
           pc.waterings++;
           watered.push(t.label);
         }
@@ -949,7 +956,8 @@ async function feedPlants(targets = null, why = '', originLabel = 'Feeding the G
           if (!fert) break;
           const feed = pcFeedOf(fert);
           if (typeof setCarriedObject === 'function') setCarriedObject(buildItemModel3D(fert, { label: false }));
-          await pcWalkTo(pcStandFor(t), t.kind === 'bed' ? 'the garden beds' : 'his plantings');
+          const spot = pcStandFor(t);
+          if (!(await pcWalkTo(spot, t.kind === 'bed' ? 'the garden beds' : 'his plantings'))) return false;
           state.speechBubble = `A handful of ${feed.label}, scattered round the base and scratched in.`;
           renderAllUI();
           // Granules fall from his hands onto the soil
@@ -960,12 +968,12 @@ async function feedPlants(targets = null, why = '', originLabel = 'Feeding the G
             const dir = new THREE.Vector3(Math.sin(state.botRotY), -0.6, Math.cos(state.botRotY)).normalize();
             return { pos: from, dir, speed: 0.9, spread: 0.7, rate: 70, floorY: t.floorY(), splash: false };
           };
-          await pcWait(2400);
+          if (!(await workAtPoint(spot, 1))) return false;
           pcGrain.source = null;
           pcSyncAll();
+          if (!useUpItem(fert, 1, { why: 'feeding my plants' }).used) return false;
           t.rec.n = Math.min(1, t.rec.n + feed.n);
           if (feed.m) t.rec.m = Math.min(1, t.rec.m + feed.m);
-          if (typeof useUpItem === 'function') useUpItem(fert, 1, { why: 'feeding my plants' }); else if (typeof forgetItem === 'function') forgetItem(fert);
           pc.feedings++;
           fed.push(t.label);
           refreshPlantLooks();
@@ -992,7 +1000,7 @@ async function noticeWiltingPlant(t) {
       try {
         state.moodEmoji = '🥀';
         state.moodTitle = `Something is wrong with ${t.label}`.slice(0, 80);
-        await pcWalkTo(pcStandFor(t), t.kind === 'bed' ? 'the garden beds' : 'his plantings');
+        if (!(await pcWalkTo(pcStandFor(t), t.kind === 'bed' ? 'the garden beds' : 'his plantings'))) return false;
         state.speechBubble = "Its leaves are hanging down and going brown at the edges. It looks... tired? I don't know what it needs.";
         renderAllUI();
         await pcWait(3500);

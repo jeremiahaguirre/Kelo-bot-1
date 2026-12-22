@@ -59,6 +59,11 @@ the game gives them its own drawn finishes when they load (js/buildingmodels.js)
 | `models/buildings/chore-mower.glb` | Walk-behind battery mower (after an EGO 21 in) | CC0 1.0 (original work) |
 | `models/buildings/chore-snowblower.glb` | Battery snow blower (after an EGO SNT2110) | CC0 1.0 (original work) |
 | `models/buildings/chore-shelter.glb` | Yard-tool shelter with battery charger | CC0 1.0 (original work) |
+| `models/buildings/chore-book.glb` | Hardback book with a turning leaf | CC0 1.0 (original work) |
+| `models/buildings/chore-snowshovel.glb` | 18 in snow shovel | CC0 1.0 (original work) |
+| `models/buildings/chore-ladder.glb` | 20 ft aluminium extension ladder | CC0 1.0 (original work) |
+| `models/buildings/chore-brushpole.glb` | 7 ft water-fed brush pole | CC0 1.0 (original work) |
+| `models/buildings/chore-hosereel.glb` | Hose hanger with its hose, and the outdoor tap | CC0 1.0 (original work) |
 | `models/buildings/town-lamppost.glb` | Town lamppost (post-top acorn lamp, Main Street and the promenade) | CC0 1.0 (original work) |
 | `models/buildings/rail-bridge.glb` | Road bridge over the LA railway (deck, piers, parapets, abutments) | CC0 1.0 (original work) |
 | `models/buildings/pass-road-span.glb` | The rail bridge's west ramp span over Pass Road (deck on the ramp's grade, parapets, abutments) | CC0 1.0 (original work) |
@@ -115,6 +120,8 @@ Original work made for Kelo-1 in Blender 4.0 from the scripts in `tools/blender/
 | `workshop/haas-part.glb` | the Haas job at real size: a 150 x 75 x 75 mm billet with its cut stages (faced, pocket, two holes, chamfered edges), a deburring tool and 150 mm calipers (tools/blender/workshop/haas_part.py) |
 | `workshop/wood-board.glb` | the maple board he mills in the woodshop (rough 4/4 x 6 in x 36 in to a 3/4 x 3-1/2 x 24 in part: jointed, planed, ripped and crosscut stages as morph targets) and a 3/4 in plywood push stick |
 | `workshop/jointer.glb`, `workshop/planer.glb`, `workshop/table-saw.glb`, `workshop/mitre-saw.glb` | the woodshop's milling machines at real size (6 in jointer, 13 in planer on a stand, 10 in cabinet saw with rip fence, 12 in sliding mitre saw on a stand; no brand marks), tools/blender/workshop/wood_milling.py |
+| `workshop/soldering-iron.glb`, `workshop/flush-cutter.glb`, `workshop/precision-driver.glb`, `workshop/print-scraper.glb` | the electronics bench's and the printer bench's hand tools at real size (a pencil soldering iron, side cutters, a precision screwdriver, a print scraper; no brand marks), each with its grip and working end marked, tools/blender/workshop/bench_tools.py |
+| `workshop/laptop.glb`, `workshop/isp-programmer.glb`, `workshop/isp-clip.glb` | the electronics bench's design station and programmer at real size (an 11.6-inch class laptop with its lid on a hinge node, an in-system programmer box and its 2 x 5 plug; no brand marks), with the hand and screen marks, tools/blender/workshop/design_station.py |
 
 ## Workshop north building (`assets/models/workshop/`)
 
@@ -142,6 +149,7 @@ Original work made for Kelo-1 in Blender 4.0 from the scripts in `tools/blender/
 | `vehicles/roller.glb` | single-drum soil roller |
 | `vehicles/tandemroller.glb` | tandem asphalt roller |
 | `vehicles/paver.glb` | tracked asphalt paver (Cat AP555 size) |
+| `vehicles/dozer.glb` | crawler dozer (Cat D6 size, SU blade; sizes from the Cat D6/D6 XE technical specifications AEXQ2470) |
 | `vehicles/bike.glb` | bicycle |
 | `vehicles/snowmobile.glb` | snowmobile |
 | `vehicles/rowboat.glb` | 12 ft rowboat with its oars |
@@ -174,6 +182,7 @@ at real sizes, with plain PBR colours and no textures. Original work for this pr
 | `items/steel-columns-stair.glb` | 9 KB | `steel-columns-stair.py` | CC0 1.0 (original work) | footbridge steel columns and stair |
 | `items/steel-girders.glb` | 9 KB | `steel-girders.py` | CC0 1.0 (original work) | footbridge edge girders |
 | `items/fishing-net.glb` | 57 KB | `fishing-net.py` | CC0 1.0 (original work) | fishing net, landing net |
+| `items/baseball-glove.glb` | 80 KB | `baseball-glove.py` | CC0 1.0 (original work) | leather fielder's glove, 12 in pattern |
 | `items/brass-bell.glb` | 26 KB | `brass-bell.py` | CC0 1.0 (original work) | brass hand bell |
 | `items/plastic-crate.glb` | 23 KB | `plastic-crate.py` | CC0 1.0 (original work) | plastic stacking crate |
 | `items/hand-saw.glb` | 11 KB | `hand-saw.py` | CC0 1.0 (original work) | hand saw |

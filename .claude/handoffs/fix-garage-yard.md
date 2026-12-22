@@ -5,7 +5,7 @@ Branches: fix/workshop-work (done, see its status line in GEMINI.md 5), then fix
 Done (#11, fix/workshop-work)
 - ab03bed BUG-85/86: js/kelo-ik.js keloReachSides (points to the arm on their side), keloIkWeight, keloIkFollow; js/animations.js armSwL/R ease. tests/kelo-reach-sides.
 - ba18261 BUG-87 forklift sheet push held while walking; bay build end-or-front grip chosen by the way he faces. Live numbers in GEMINI.md 5.
-- 61d9d59 merge of main c980099. 
+- 61d9d59 merge of main c980099; 7407eb7 new reach easing only for plain reaches (it lifted the rake 17 cm with js/longtools.js). npm test 2161/2169, 0 fail.
 
 Next: fix/garage-yard
 0. Merge origin/fix/workshop-work into it first (it was cut at 03aa798).

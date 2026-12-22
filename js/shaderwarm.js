@@ -66,7 +66,9 @@ function shaderWarmWalk(now) {
         const o = S.stack.pop();
         const kids = o.children;
         for (let i = 0; i < kids.length; i++) S.stack.push(kids[i]);
-        if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite) || S.queued.has(o)) continue;
+        if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite)) continue;
+        if (o.isMesh && o.geometry && !o.layers.chunk) shaderWarmShapeNear(o);
+        if (S.queued.has(o)) continue;
         const m = o.material;
         const need = Array.isArray(m) ? m.some(shaderWarmNeedsBuild) : shaderWarmNeedsBuild(m);
         if (need) { S.queued.add(o); S.queue.push(o); S.found++; S.calm = false; }
@@ -139,6 +141,124 @@ function shaderWarmSend(ms) {
       }
     }
 
+// The shapes too: one goes to the graphics card when it is first drawn, and all of a place's in one frame when he comes to it
+// (the home station: 100 to 249 of them, up to 167 ms). They are sent ahead, a few a frame: drawn with none of their
+// triangles, into a picture of one point nobody sees. What a joined shape stands in for (js/picturebatch.js, js/twins.js) is
+// not sent, and nothing far away: only what is near the lens, or was asked for (the station he is walking to).
+const SHADER_WARM_SHAPES = { MS: 2, MOST: 16, BYTES: 1 << 20, NEAR: 64, BIG_NEAR: 90 };
+const shaderWarmShapes = { queue: [], queued: new WeakSet(), sent: 0, at: 0, scene: null, camera: null, target: null, material: null, ball: null };
+// (three.js listens for the end of every shape it has sent)
+const shaderWarmShapeSent = g => Boolean(g._listeners && g._listeners.dispose && g._listeners.dispose.length);
+const shaderWarmShapeBytes = g => { let n = g.index ? g.index.array.byteLength : 0; for (const k in g.attributes) { const a = g.attributes[k]; n += (a.array || (a.data && a.data.array) || { byteLength: 0 }).byteLength; } return n; };
+function shaderWarmShapeOf(o, loose = false) {
+      const S = shaderWarmShapes, g = o.geometry, L = o.layers;
+      if (!g || !g.isBufferGeometry || S.queued.has(g) || !g.attributes.position || !(g.attributes.position.count > 0) || shaderWarmShapeSent(g) || g.morphAttributes.position) return false;
+      if (L.twin || (L.picturePart && L.picturePart.on)) return false;
+      S.queued.add(g);
+      S.queue.push({ o, g, loose });
+      return true;
+    }
+// Send for at most `ms`, at most `most` of them; true when none are left. (`loose`: not in the scene yet, the train before it comes)
+function shaderWarmShapeSend(ms, most = SHADER_WARM_SHAPES.MOST, bytes = SHADER_WARM_SHAPES.BYTES) {
+      const S = shaderWarmShapes, t0 = performance.now();
+      if (!S.queue.length) return true;
+      if (!S.scene) {
+        S.scene = new THREE.Scene(); S.scene.matrixWorldAutoUpdate = false;
+        S.camera = new THREE.Camera(); S.target = new THREE.WebGLRenderTarget(1, 1);
+        S.material = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, depthTest: false });
+      }
+      const was = renderer.getRenderTarget(), info = renderer.info.autoReset;
+      try {
+        renderer.info.autoReset = false;   // (the counts of the real picture stay as they are)
+        renderer.setRenderTarget(S.target);
+        while (S.queue.length && most > 0 && bytes > 0 && performance.now() - t0 < ms) {
+          const kids = S.scene.children, ranges = [];
+          while (S.queue.length && kids.length < 8 && most > 0 && bytes > 0) {
+            const { o, g, loose } = S.queue.shift();
+            S.queued.delete(g);
+            if (o.geometry !== g || shaderWarmShapeSent(g) || !(loose || shaderWarmInScene(o))) continue;
+            const m = new THREE.Mesh(g, S.material), r = g.drawRange;
+            m.frustumCulled = false; m.matrixAutoUpdate = false;
+            ranges.push([r, r.count]); r.count = 0;
+            kids.push(m); most--; bytes -= shaderWarmShapeBytes(g);
+          }
+          try { if (kids.length) renderer.render(S.scene, S.camera); S.sent += kids.length; } finally { ranges.forEach(([r, n]) => { r.count = n; }); kids.length = 0; }
+        }
+      } catch (e) { S.queue.length = 0; S.queued = new WeakSet(); /* sent when they are first drawn, as before */ } finally {
+        renderer.info.autoReset = info;
+        renderer.setRenderTarget(was);
+      }
+      return !S.queue.length;
+    }
+const shaderWarmShown = o => { for (; o; o = o.parent) { if (!o.visible) return false; if (o === scene) return true; } return false; };
+// (what belongs to no chunk: the long and the big things, and whatever moves)
+function shaderWarmShapeNear(o) {
+      const g = o.geometry;
+      if (!g || shaderWarmShapeSent(g) || shaderWarmShapes.queued.has(g) || (o.layers.mask & camera.layers.mask) === 0 || !shaderWarmShown(o)) return;
+      if (!g.boundingSphere) { if (!g.attributes.position) return; g.computeBoundingSphere(); }
+      const ball = shaderWarmShapes.ball || (shaderWarmShapes.ball = new THREE.Sphere());
+      ball.copy(g.boundingSphere).applyMatrix4(o.matrixWorld);
+      if (ball.distanceToPoint(camera.position) < SHADER_WARM_SHAPES.BIG_NEAR) shaderWarmShapeOf(o);
+    }
+// Everything still that stands near a point (home's chunks, js/chunks.js)
+function shaderWarmShapesAt(p, near) {
+      if (typeof chunkMap === 'undefined') return;
+      chunkMap.forEach(c => { if (!c.box.isEmpty() && c.box.distanceToPoint(p) < near) shaderWarmShapesOfChunk(c); });
+    }
+function shaderWarmShapesOfChunk(c) {
+      c.shapesOf = c.gen;
+      const walk = o => { if (!o.visible) return; if (o.isMesh && (o.layers.mask & camera.layers.mask)) shaderWarmShapeOf(o); o.children.forEach(walk); };
+      c.entries.forEach(e => { if (shaderWarmShown(e.obj)) walk(e.obj); });
+    }
+// While he plays: one chunk he is coming near every tenth of a second, and a few shapes a frame
+function shaderWarmShapesFrame(now) {
+      const S = shaderWarmShapes;
+      if (!shaderWarmPlaying() || steadyLightsInTheDark()) return;
+      if (now - S.at > 100 && typeof chunkMap !== 'undefined') {
+        S.at = now;
+        let next = null;
+        for (const c of chunkMap.values()) if (c.shapesOf !== c.gen && c.dist < SHADER_WARM_SHAPES.NEAR && c.entries.length && (!next || c.dist < next.dist)) next = c;
+        if (next) shaderWarmShapesOfChunk(next);
+      }
+      // (a shape still to be fitted to its surface would be sent twice)
+      if (S.queue.length && !(typeof surfaceFitWaits === 'function' && surfaceFitWaits())) shaderWarmShapeSend(SHADER_WARM_SHAPES.MS);
+    }
+
+// The shadows' shaders: three.js draws shadows with materials of its own, one for each way a thing can cast one, and every
+// lamp count needs them anew. Nobody made those ahead (2 to 4 in one frame). Here they are asked for with the rest.
+const shaderWarmDepths = { materials: new Map(), made: new Set(), scene: null, of: null, target: null };
+const SHADER_WARM_SHADOW_SIDE = { [THREE.FrontSide]: THREE.BackSide, [THREE.BackSide]: THREE.FrontSide, [THREE.DoubleSide]: THREE.DoubleSide };
+function shaderWarmDepth(objects, cam) {
+      const D = shaderWarmDepths, S = steadyLights, group = new THREE.Group(), used = [], keys = [];
+      if (!renderer.shadowMap || !renderer.shadowMap.enabled) return;
+      const lamps = cam.layers.mask + ':' + S.want.point + ',' + S.want.spot + ':';
+      for (const o of objects) {
+        if (!o.castShadow || !(o.isMesh || o.isLine || o.isPoints) || o.customDepthMaterial || !o.geometry) continue;
+        for (const m of [].concat(o.material)) {
+          if (!m || !m.visible) continue;
+          const g = o.geometry, cut = m.alphaTest > 0 || m.alphaToCoverage === true, side = m.shadowSide !== null && m.shadowSide !== undefined ? m.shadowSide : SHADER_WARM_SHADOW_SIDE[m.side];
+          const kind = [side, cut ? 1 : 0, m.map ? 1 + (m.map.channel || 0) : 0, m.alphaMap ? 1 + (m.alphaMap.channel || 0) : 0, m.displacementMap ? 1 : 0, o.isInstancedMesh ? (o.instanceColor ? 2 : 1) : o.isBatchedMesh ? (o._colorsTexture ? 4 : 3) : o.isSkinnedMesh ? 5 : 0, o.isPoints ? 1 : 0,
+            g.attributes.normal ? 1 : 0, ...['position', 'normal', 'color'].map(k => (g.morphAttributes[k] ? g.morphAttributes[k].length : 0))].join();
+          if (D.made.has(lamps + kind)) continue;
+          D.made.add(lamps + kind); keys.push(lamps + kind);
+          let d = D.materials.get(kind);
+          if (!d) D.materials.set(kind, d = new THREE.MeshDepthMaterial());
+          Object.assign(d, { side, map: m.map || null, alphaMap: m.alphaMap || null, alphaTest: m.alphaToCoverage === true ? 0.5 : m.alphaTest, displacementMap: m.displacementMap || null });
+          used.push(d);
+          const p = shaderWarmProxy(o);
+          Object.defineProperty(p, 'material', { value: d, writable: true });
+          group.children.push(p);
+        }
+      }
+      if (!used.length) return;
+      // (as the shadows are drawn: into a target, without fog or surroundings)
+      const from = shaderWarmScene(), was = renderer.getRenderTarget();
+      if (D.of !== from) { D.of = from; D.scene = Object.create(from); D.scene.fog = null; D.scene.environment = null; }
+      if (!D.target) D.target = new THREE.WebGLRenderTarget(1, 1);
+      try { renderer.setRenderTarget(D.target); renderer.compile(group, cam, D.scene); } catch (e) { keys.forEach(k => D.made.delete(k)); /* made on the first draw, as before */ }
+      finally { renderer.setRenderTarget(was); used.forEach(d => { d.map = d.alphaMap = d.displacementMap = null; }); }
+    }
+
 // Things that are about to change so that they need another shader (a wall that turns see-through, ground that is cut open):
 // it is made here ahead of the change, as `turn` will set the material, and `back` puts it as it was, so they look the same
 // meanwhile. The material keeps the shader. Done when the driver has them all (or after about 40 frames).
@@ -155,6 +275,7 @@ function shaderWarmCompile(objects) {
       try {
         renderer.setRenderTarget(target);
         renderer.compile(group, camera, shaderWarmScene());
+        shaderWarmDepth(objects, camera);
       } catch (e) { /* made on the first draw, as before */ } finally { renderer.setRenderTarget(was); }
     }
 async function shaderWarmTurned(meshes, wants, turn, back) {
@@ -222,6 +343,7 @@ function shaderWarmForget(...roots) {
       Object.assign(shaderWarmPictures, { queue: [], queued: new WeakSet(), seen: new WeakMap() });
       S.queue = S.queue.filter(o => { const keep = shaderWarmInScene(o); if (!keep) S.queued.delete(o); return keep; });
       S.stack.length = 0;
+      shaderWarmShapes.queue = shaderWarmShapes.queue.filter(q => { const keep = !roots.some(r => { for (let o = q.o; o; o = o.parent) if (o === r) return true; return false; }); if (!keep) shaderWarmShapes.queued.delete(q.g); return keep; });
       // (nor is a lamp of it known any longer; other lamps out of the scene for now, a stowed machine's, stay known)
       const L = steadyLights, gone = l => { for (let o = l; o; o = o.parent) if (roots.includes(o)) return true; return false; };
       for (const k of ['known', 'others']) L[k] = L[k].filter(l => { if (!gone(l)) return true; L.seen.delete(l); return false; });
@@ -252,6 +374,7 @@ function shaderWarmBuild() {
         if (target !== was) renderer.setRenderTarget(target);
         S.building = true;
         renderer.compile(group, camera, shaderWarmScene());
+        shaderWarmDepth(group.children, camera);
         S.built += mats.size;
       } catch (e) {
         // A material that cannot be prepared here is simply built on its first draw, as before
@@ -578,7 +701,7 @@ function shaderWarmFrame(now) {
       shaderWarmSend(SHADER_WARM.TEXTURE_MS);
     }
 
-if (typeof keloEveryFrame === 'function') keloEveryFrame(shaderWarmFrame);
+if (typeof keloEveryFrame === 'function') { keloEveryFrame(shaderWarmFrame); keloEveryFrame(shaderWarmShapesFrame); }
 
 // The drawn surfaces (js/surfaces.js) and their relief are worked out on their first use, 10 to 30 ms each, and a new model may
 // need several in one frame. While he plays, those nobody needed yet are made one at a time, one a second.

@@ -22,7 +22,7 @@ function softRestPlace(name, root, meshes, thick, on) {
 function softRestBegin(P) {
       P.root.updateMatrixWorld(true); _srI.copy(P.root.matrixWorld).invert();
       const box = new THREE.Box3(), parts = P.meshes.filter(o => o.parent && o.geometry.attributes.position).map(o => {
-        const M = new THREE.Matrix4().multiplyMatrices(_srI, o.matrixWorld), g = o.geometry.clone(), p = g.attributes.position, n = g.attributes.normal, N3 = new THREE.Matrix3().getNormalMatrix(M);
+        const M = new THREE.Matrix4().multiplyMatrices(_srI, o.matrixWorld), k = Math.cbrt(Math.abs(M.determinant())) || 1, g = softTessellate(o.geometry, SOFT_REST.cell * 1.3 / k), p = /* (a coarse shape cut finely enough to dent) */ g.attributes.position, n = g.attributes.normal, N3 = new THREE.Matrix3().getNormalMatrix(M);
         const at = new Float32Array(p.count * 3), nn = new Float32Array(p.count * 3); let lo = 1e9, hi = -1e9;
         for (let i = 0; i < p.count; i++) { _srV.fromBufferAttribute(p, i).applyMatrix4(M); _srV.toArray(at, i * 3); box.expandByPoint(_srV); lo = Math.min(lo, _srV.y); hi = Math.max(hi, _srV.y); _srV.fromBufferAttribute(n, i).applyMatrix3(N3).normalize().toArray(nn, i * 3); }
         p.setUsage(THREE.DynamicDrawUsage); n.setUsage(THREE.DynamicDrawUsage); g.userData = {};
@@ -75,7 +75,7 @@ function softRestBody(P, L) {
 // How far down the cloth goes in every cell: at least to his underside, sloping back up from there
 function softRestWant(P, L) {
       const { nx, nz, top, low, want } = L, N = nx * nz, most = P.thick * SOFT_REST.sink, k = SOFT_REST.slope;
-      for (let i = 0; i < N; i++) { const d = top[i] - low[i] + SOFT_REST.skin; want[i] = top[i] < -1e8 || d <= 0 ? 0 : Math.min(most, d); }
+      for (let i = 0; i < N; i++) { const d = top[i] - low[i] + SOFT_REST.skin; want[i] = top[i] < -1e8 || d <= 0 || d > P.thick * 1.7 ? 0 : Math.min(most, d); } // (deeper than that: it is beside him, a backrest, not under him)
       const hard = L.hard || (L.hard = new Float32Array(N)); hard.set(want);
       for (let pass = 0; pass < 7; pass++) for (let j = 1; j < nz - 1; j++) for (let i0 = 1; i0 < nx - 1; i0++) {
         const i = pass & 1 ? (nz - 1 - j) * nx + nx - 1 - i0 : j * nx + i0;
@@ -107,10 +107,24 @@ function softRestEnd(P) {
       P.live = null;
     }
 
+// The seat of whatever he drives: its cushion gives under him the same way while he sits there (its Blender seat, by the
+// name of its material: js/vehiclesurfaces.js)
+const softRide = { id: null, place: null, tries: 0, at: 0 };
+function softRideSeat(now) {
+      const id = typeof state !== 'undefined' && state.riding || null, R = softRide;
+      if (id !== R.id) { if (R.place) { softRestEnd(R.place); softRests.splice(softRests.indexOf(R.place), 1); } R.id = id; R.place = null; R.tries = 0; R.at = 0; }
+      if (!id || R.place || R.tries > 20 || now < R.at) return;
+      R.at = now + 500; R.tries++; const m = typeof vehicleMeshes !== 'undefined' && vehicleMeshes[id], seats = []; if (!m) return;
+      m.traverse(o => { if (o.isMesh && o.userData.vglb && /^(seat|seat_cloth|saddle)$/.test(o.material && o.material.name || '')) seats.push(o); });
+      if (!seats.length) return;
+      R.place = softRestPlace('ride', m, seats, seats.some(o => o.material.name === 'saddle') ? 0.03 : 0.16, () => state.riding === id && Boolean(keloClip.cur) && keloClip.cur.phase !== 'out');
+      seats.forEach(o => { delete o.userData.gives; });
+    }
+
 // Every frame, after his pose is final (js/animations.js)
 function softRestFrame(dt) {
-      if (!softRests.length || !keloGroup) return;
-      const now = performance.now();
+      if (!keloGroup) return;
+      const now = performance.now(); softRideSeat(now); if (!softRests.length) return;
       for (const P of softRests) {
         const on = P.on();
         if (!on && !P.live) continue;

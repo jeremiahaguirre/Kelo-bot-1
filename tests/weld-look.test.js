@@ -73,3 +73,23 @@ test('BUG-230: a box on a post is welded where the two meet, not along the box e
     const b = new THREE.Box3().setFromObject(box), s = weldFootSeam(box, b, [post]), own = weldFootSeam(box, b), a = [0, 0.5, 1].map(u => s(u).toArray()); return JSON.stringify({ a, over: s.over, own: own(0.5).z, plain: own.over }); })()`));
   assert.ok(r.over); assert.ok(!r.plain); r.a.forEach(p => { assert.ok(Math.hypot(p[0], p[2]) < 0.07 && Math.hypot(p[0], p[2]) > 0.05, String(p)); }); assert.ok(r.own > 0.12);
 });
+
+test('BUG-230: torch, gun and tongs are real size, held round the handle, with their working end marked', () => {
+  const b = require('node:fs').readFileSync(require('node:path').join(__dirname, '../assets/models/workshop/weld-tools.glb')), j = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString()), at = {}, box = {};
+  const walk = (i, t, top) => { const N = j.nodes[i], p = t.map((v, k) => v + (N.translation || [0, 0, 0])[k]); at[N.name] = p; assert.ok(!N.rotation && !N.scale, N.name); if (N.mesh !== undefined) { const B = box[top] || (box[top] = { lo: [9, 9, 9], hi: [-9, -9, -9] }); j.meshes[N.mesh].primitives.forEach(q => { const a = j.accessors[q.attributes.POSITION]; for (let k = 0; k < 3; k++) { B.lo[k] = Math.min(B.lo[k], a.min[k] + p[k]); B.hi[k] = Math.max(B.hi[k], a.max[k] + p[k]); } }); } (N.children || []).forEach(c => walk(c, p, top)); };
+  j.scenes[0].nodes.forEach(n => walk(n, [0, 0, 0], j.nodes[n].name));
+  const len = n => box[n].hi.map((v, k) => v - box[n].lo[k]);
+  assert.ok(Math.abs(len('tig_torch')[0] - 0.025) < 0.003, 'the torch is as thick as a thumb'); assert.ok(len('tig_torch')[2] > 0.18 && len('tig_torch')[2] < 0.26);
+  assert.ok(Math.abs(len('mig_gun')[0] - 0.033) < 0.004); assert.ok(len('mig_gun')[2] > 0.28 && len('mig_gun')[2] < 0.36); assert.ok(Math.abs(len('filler_rod')[0] - 0.6) < 0.001); assert.ok(Math.abs(len('filler_rod')[1] - 0.0024) < 0.0003);
+  ['tig_torch', 'mig_gun', 'stick_holder'].forEach(n => {
+    ['tip', 'axis', 'back'].forEach(m => assert.ok(at[n + '_' + m], n + '_' + m)); const t = at[n + '_tip'], a = at[n + '_axis'], B = box[n];
+    assert.ok(t[1] - B.lo[1] < 0.003, n + ': nothing reaches below its tip'); assert.ok(Math.abs(Math.hypot(a[1] - t[1], a[2] - t[2]) - 0.1) < 0.002, n + ': the axis is 10 cm up the electrode');
+    assert.ok(B.lo[2] < -0.05 && B.hi[2] > 0.03 && B.lo[1] < 0 && B.hi[1] > 0, n + ': his fist, at the origin, is round the handle');
+  });
+});
+
+test('BUG-230: the bead does not run out on a piece of many parts, and a weld blob is no part to weld on', () => {
+  const ctx = setup();
+  const r = JSON.parse(runInCtx(ctx, `(() => { weldRig.seam = (u, out) => out.set(u * 0.36, 1.46, 0); const n = weldRippleCount(), g = new THREE.Group(); [0.1, 0.3, 0.2].forEach((y, i) => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1), new THREE.MeshStandardMaterial()); m.position.y = y; m.userData = i === 2 ? { weldBead: true } : {}; g.add(m); }); getAnalyticalGroundHeight = () => 0; weldPieceOnTable(g, 1); return JSON.stringify({ n, parts: g.userData.weldParts.length, left: g.children.length, max: WELD_BEAD.max, step: WELD_BEAD.step / 1.6 * 1000 }); })()`));
+  assert.ok(r.n * 8 < r.max, `${r.n} ripples a seam, room for ${r.max}`); assert.ok(r.step > 2 && r.step < 3.2, 'a dime every 2 to 3 mm'); assert.deepEqual([r.parts, r.left], [2, 2]);
+});

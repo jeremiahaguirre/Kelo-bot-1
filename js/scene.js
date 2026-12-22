@@ -2446,7 +2446,7 @@ function boxEdgeSpot(o, target, from) {
 
 // He has arrived when he is next to the target, or as close as a solid object allows
 function arrivalRadius(target) {
-      let r = 0.16;
+      let r = Math.max(0.16, typeof solidArrival === 'function' ? solidArrival(target) : 0);
       // A target inside a building counts as reached once he stands at its door or edge (walkGoalFor),
       // and not before, whichever side of the building he happens to be on
       const goal = walkGoalFor(target);

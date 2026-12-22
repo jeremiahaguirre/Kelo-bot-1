@@ -172,11 +172,14 @@ test('each registered workshop plan dispatches a timed main operation, including
         if(key===Symbol.toPrimitive)return ()=>1;
         return model;
       },
-      apply(){return model}
+      apply(){return model},
+      construct(){return model}
     });
+    THREE=new Proxy({},{get:()=>model});   // (some garage steps measure a part's box)
     liftTo=northJibClampCasting=async()=>true;
+    woodMountBlank=woodTurnedRound=async()=>{}; woodLatheGouge=()=>null;   // (his hands on the lathe, no model here)
     mmSetTower=mmSphere=wsPartOn=useWorkshopSupply=()=>model;
-    const ctx={model,reach(){},say(){},work(){},idle(){},face(){},world:()=>model,wait:async()=>{},animate:async()=>{}};
+    const ctx={model,walk:async()=>{},reach(){},say(){},work(){},idle(){},face(){},world:()=>model,wait:async()=>{},animate:async()=>{}};
     const failures=[], reached=Symbol('timed');
     for(const [key,def] of Object.entries(WORKSHOP_MACHINES)){
       if(!def.plan)continue;

@@ -14,9 +14,13 @@ Follow GEMINI.md section 3 Blender rules and 4.5 owners.
 - BUG-217, js/projects.js megaPalletLie, megaPalletDown (heavyLie of js/heavygoods.js): the pallet comes down level until its highest foot stands, then over onto the slope, the forks tilting with it (js/forklift.js flEntryTilt; nothing changes for a level load). One pallet live: every foot within 0.2 cm. Across a kerb one foot was still 8 cm up, so a place must be even as well (megaPalletDrop).
 - Places at the big sites (counted in the browser): lighthouse 41 (a stage there takes 48 pallets; the rest goes by pallet truck), observatory, bridge and boathouse 50 or more, ferry pier 2.
 
+## READY: game code 26efb05 (2026-12-22)
+- Clean checkout: npm test 3167 of 3168; the one failure is tests/plain-clock-moves.test.js, three movements of js/metalbench.js and js/trackservice.js that came with trial/fiftyfifth (Workshop #20's). Both builds, smoke 154 models and 0 errors, an old save from main's build unchanged.
+- Frame time against main and against trial/fiftyfifth (scripts/perf-forklift-ab.cjs, both orders), High and Low, hangar and road: no steady difference. High hangar standing still 3 to 4% either way, main against itself 3%. Low road: the scene settles in one of two pictures (about 235 or 310 draws, mostly Kelo in view or not) in either build, and the one with more draws is dearer; with equal draws 3% dearer in one run, 4% cheaper in another against the trial. Always run both orders and WHERE=1 before believing a difference there.
+- In tests only, not live: the card's words after three failed tries.
+
 ## Next
-1. Full gates on a clean checkout, frame time Low and High on the truck's way against main, then READY. Old save from main's build and smoke passed on ce709cc.
-2. js/forklift.js flRoadRoute: Electronics floor #8 changes it on fix/factory-line3 (agreed); keep off it here.
+- js/forklift.js flRoadRoute: Electronics floor #8 changes it on fix/factory-line3 (agreed); keep off it here.
 
 ## Commands (npm run build:site first; copy _site for each run)
 - node --test tests/empty-pallets.test.js tests/north-pallets.test.js tests/hangar-things.test.js tests/welding-pallet.test.js tests/north-lift-gate.test.js

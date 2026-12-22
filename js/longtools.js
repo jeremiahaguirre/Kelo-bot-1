@@ -40,9 +40,10 @@ const KELO_LONG_FIX = 4;           // rad/s: how fast the line of his palms may 
 const KELO_LONG_SEP = 0.24;       // between his fists on the handle
 const KELO_LONG_DOOR = 0.52;      // half of a 0.9 m doorway, less the sway of his walk
 
+const KELO_LONG_TOP = 3.0;         // how high above his feet the top of one held head up may be indoors (1.87 m)
 const KELO_LONG_WIDE = 0.25;      // half the width of a head that is turned along his way when carried, not across
 
-const keloLong = { obj: null, state: null, was: null, lie: null, fade: 1, R: new THREE.Vector3(), L: new THREE.Vector3(), q: new THREE.Quaternion(),
+const keloLong = { obj: null, state: null, was: null, inside: 0, lie: null, fade: 1, R: new THREE.Vector3(), L: new THREE.Vector3(), q: new THREE.Quaternion(),
   R0: new THREE.Vector3(), L0: new THREE.Vector3(), A: new THREE.Vector3(0, -1, 0), A0: new THREE.Vector3(), q0: new THREE.Quaternion(), d: 0, d0: 0, fadeS: 0.35, y0: 1e9, ground: 0, over: NaN, fresh: false, fix: new THREE.Quaternion(), fixOf: null,
   gm: new THREE.Matrix4(), hasGm: false, reach: { l: null, r: null, w: 0 } };
 const _klA = new THREE.Vector3(), _klN = new THREE.Vector3(), _klW = new THREE.Vector3(), _klP = new THREE.Vector3(), _klPl = new THREE.Vector3(),
@@ -281,6 +282,9 @@ function keloLongPose(obj, dt) {
         if (sideways && G.ground > 0.05) lean = Math.max(lean, Math.acos(Math.max(0.1, Math.cos(lean) - 1.1 * (G.ground - 0.05) / G.d)));
         _klA.set(-Math.sin(lean), -Math.cos(lean), headUp ? 0.2 : wide ? 0.36 : kind === 'axe' ? 0.3 : 0.12 - 0.4 * Math.max(0, Math.min(0.6, G.ground))).normalize();   // (held short, what sticks up leans away from his face)
         G.R.set(x, y, 0.6 * B);
+        // (indoors its top stays under the lamps and rails at 2 m, BUG-123: his hands come down a little, never to a jump)
+        G.inside = dampTo(G.obj === obj && !first ? G.inside : keloLongIndoors() ? 1 : 0, keloLongIndoors() ? 1 : 0, 5, dt);
+        if (headUp && G.inside > 0.001) G.R.y -= G.inside * Math.max(0, Math.min(G.R.y + _klA.y * G.d - G.ground - 0.04, G.R.y - _klA.y * (len - G.d) - KELO_LONG_TOP));
         if (headUp) { G.d = len - G.d; _klA.negate(); sep = -sep; _klN.set(-1, 0, 0); }   // (its width along his way, its teeth away from him)
         else if (wide) _klN.set(Math.cos(lean), -Math.sin(lean), -0.35 * Math.cos(lean));   // (a pickaxe: along his way too, the point behind turned out from his legs)
         else _klN.set(0, 0, 1);

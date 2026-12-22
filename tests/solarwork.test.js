@@ -77,7 +77,7 @@ test('the three lanes wash the whole panel, which stands clear of the roof and t
   const r = J(`solarLoad(); solarKit.dust = { geometry: { attributes: { color: { setW() {}, needsUpdate: false } } } };
     const S = choreState(); S.solar = { at: Date.now(), before: 0, bits: '' }; solarKit.bits.fill(0);
     const before = solarDirt(), uw = HOUSE_SOLAR.w / 2 - 0.13;
-    for (const v of SOLAR_LANES) for (let k = 0; k <= 40; k++) solarWash(-uw + 2 * uw * k / 40, v);
+    for (const v of SOLAR_LANES) for (let k = 1; k <= 5; k++) solarWash(-uw + 2 * uw * k / 5, v, -uw + 2 * uw * (k - 1) / 5);   // (five slow frames)
     const after = solarDirt(); solarStore(); const n = S.solar.bits.length; solarKit.bits = null; solarLoad(); const again = solarDirt();
     solarKit.dust = null;
     const P = HOUSE_SOLAR;

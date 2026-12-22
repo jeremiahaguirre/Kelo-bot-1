@@ -1,6 +1,6 @@
 // Washing the solar panel, live: node solar.cjs [wash|bring] [tag] [max s] [lanes]   SITE=_site folder
 (async()=>{const W=process.argv[2]||'wash',TAG=process.argv[3]||'sol',MAX=+(process.argv[4]||110),LN=+(process.argv[5]||3);
-const h=await require('./h.cjs')(process.env.SITE||'/home/user/Kelo-bot-1/_site',{wait:8000});const p=h.p;console.log(String(await h.season(+(process.env.DAY||150),+(process.env.HOUR||11))));await p.waitForTimeout(4000);console.log('dark',await p.evaluate(()=>skyDarkness()));
+const h=await require('./h.cjs')(process.env.SITE||'/home/user/Kelo-bot-1/_site',{wait:8000});const p=h.p;console.log(String(await h.season(+(process.env.DAY||150),+(process.env.HOUR||11))));for(let i=0;i<60&&await p.evaluate(()=>skyDarkness()>.3);i++)await p.waitForTimeout(500);console.log('dark',await p.evaluate(()=>skyDarkness()));
 await p.evaluate(async([W,LN])=>{for(let i=0;i<100&&!(keloIsFree()&&solarKit.ready);i++)await new Promise(r=>setTimeout(r,100));
  state.toolInventory.unshift('A roof washing kit');choreState().roofKit=W==='wash'?'wall':'post';solarSync();SOLAR_LANES.splice(LN);
  state.botPos=W==='wash'?{x:-1.5,z:-9.5}:{x:19,z:3};state.targetPos={...state.botPos};

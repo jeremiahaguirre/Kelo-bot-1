@@ -102,14 +102,16 @@ function solarDustPaint() {
       C.needsUpdate = true;
     }
 // Wash what is under the brush (its middle at u, v)
-function solarWash(u, v) {
+// (from where it was a frame ago, u0: in a slow frame it moves more than its own width)
+function solarWash(u, v, u0 = u) {
       const G = SOLAR_GRID;
       let any = false;
       for (let j = 0; j < G.nz; j++) {
         if (Math.abs((j / (G.nz - 1) - 0.5) * 1.3 - v) > 0.325) continue;
         for (let i = 0; i < G.nx; i++) {
           const c = j * G.nx + i;
-          if (Math.abs((i / (G.nx - 1) - 0.5) * 1.7 - u) > 0.09 || solarWashed(c)) continue;
+          const x = (i / (G.nx - 1) - 0.5) * 1.7;
+          if (x < Math.min(u, u0) - 0.09 || x > Math.max(u, u0) + 0.09 || solarWashed(c)) continue;
           solarKit.bits[c >> 3] |= 1 << (c & 7);
           solarKit.dust.geometry.attributes.color.setW(c, 0);
           any = true;
@@ -270,8 +272,10 @@ function solarHoseShape() {
       for (let i = 0; i <= H.n; i++) {
         const t = i / H.n * 6, s = Math.min(5, Math.floor(t)), k = t - s;
         const a = p[Math.max(0, s - 1)], b = p[s], c = p[s + 1], e = p[Math.min(6, s + 2)];
-        const f = (q, w, x, y) => 0.5 * (2 * w + (x - q) * k + (2 * q - 5 * w + 4 * x - y) * k * k + (3 * w - q - 3 * x + y) * k * k * k);
-        const dv = (q, w, x, y) => 0.5 * ((x - q) + 2 * (2 * q - 5 * w + 4 * x - y) * k + 3 * (3 * w - q - 3 * x + y) * k * k);
+        // (the bend at a point is held to the shorter side's length, or a long side throws a loop into the short one)
+        const L = b.distanceTo(c), m0 = Math.min(0.5, 1.1 * L / (a.distanceTo(c) || 1)), m1 = Math.min(0.5, 1.1 * L / (b.distanceTo(e) || 1)), k2 = k * k, k3 = k2 * k;
+        const f = (q, w, x, y) => (2 * k3 - 3 * k2 + 1) * w + (k3 - 2 * k2 + k) * (x - q) * m0 + (3 * k2 - 2 * k3) * x + (k3 - k2) * (y - w) * m1;
+        const dv = (q, w, x, y) => (6 * k2 - 6 * k) * w + (3 * k2 - 4 * k + 1) * (x - q) * m0 + (6 * k - 6 * k2) * x + (3 * k2 - 2 * k) * (y - w) * m1;
         solarV.set(f(a.x, b.x, c.x, e.x), f(a.y, b.y, c.y, e.y), f(a.z, b.z, c.z, e.z));
         if (s >= 1 && s <= 4) flo(solarV);
         solarY.set(dv(a.x, b.x, c.x, e.x), dv(a.y, b.y, c.y, e.y), dv(a.z, b.z, c.z, e.z)).normalize();
@@ -437,7 +441,7 @@ function solarReelHands() {
     }
 function solarTapHand() { solarOut.l = null; solarOut.r = solarKit.tap.localToWorld(solarHands.r.set(0, 0.90, 0.02)); return solarOut; }
 
-const solarClock = { t: 0 };
+const solarClock = { t: 0, u: 0, v: null };
 function solarFrame() {
       if (!solarKit.ready || !solarKit.ladder.g.visible) return;
       const now = performance.now(), dt = Math.min(0.1, (now - (solarClock.t || now)) / 1000);
@@ -448,7 +452,11 @@ function solarFrame() {
       solarHoseShape();
       solarWaterStep(dt);
       if (solarUp.on) { solarClimbPose(); solarPutFeet(dt); }
-      if (solarKit.water && solarKit.pole.mode === 'work' && solarKit.pole.k >= 1 && solarBrush.lift < 0.03) solarWash(solarBrush.u + solarBrush.osc * 0.22, solarBrush.v);
+      if (solarKit.water && solarKit.pole.mode === 'work' && solarKit.pole.k >= 1 && solarBrush.lift < 0.03) {
+        const u = solarBrush.u + solarBrush.osc * 0.22;
+        solarWash(u, solarBrush.v, solarClock.v === solarBrush.v ? solarClock.u : u);
+        solarClock.u = u; solarClock.v = solarBrush.v;
+      } else solarClock.v = null;
     }
 
 // --- The job -------------------------------------------------------------------------------------------------------------
@@ -581,13 +589,18 @@ async function solarFetchPole() {
       state.ridingSpeed = 1;
       return null;
     }
+// How far along a job of `ms` he is, 0..1; a frame that hangs counts for 0.1 s at the most, so he never skips a rung
+function solarSteps(ms) {
+      let last = performance.now(), done = 0;
+      return () => { const now = performance.now(); done += Math.min(100, now - last); last = now; return Math.min(1, done / ms); };
+    }
 async function solarClimb(up) {
       const U = solarUp, N = SOLAR_TOP + 1;
       if (up) { U.from.x = keloGroup.position.x; U.from.y = keloGroup.position.y; U.from.z = keloGroup.position.z; U.p = 0; U.yaw = 0; solarClimbPose(); U.on = true; }
       choreReach(solarClimbHands);
       await sleep(500);
-      const t0 = performance.now(), ms = N * 800;
-      for (let k = 0; k < 1;) { k = Math.min(1, (performance.now() - t0) / ms); U.p = up ? N * k : N * (1 - k); await sleep(16); }
+      const go = solarSteps(N * 800);
+      for (let k = 0; k < 1;) { k = go(); U.p = up ? N * k : N * (1 - k); await sleep(16); }
       if (!up) { U.on = false; U.feet = 0; choreReach(solarPoleHand); }
     }
 async function solarScrub() {
@@ -608,9 +621,9 @@ async function solarScrub() {
         const u0 = B.u, v0 = B.v, l0 = B.lift;
         await solarEase(700, (e, k) => { B.u = u0 + (-uw - u0) * e; B.v = v0 + (SOLAR_LANES[i] - v0) * e; B.lift = l0 * (1 - e) + (i ? 0.12 * Math.sin(Math.PI * k) : 0); });
         B.lift = 0;
-        const t0 = performance.now(), ms = 13000;
+        const ms = 13000, go = solarSteps(ms);
         for (let k = 0; k < 1 && !why;) {
-          k = Math.min(1, (performance.now() - t0) / ms);
+          k = go();
           B.u = -uw + 2 * uw * k;
           B.osc = Math.sin(k * ms / 1000 * 4.2) * Math.min(1, k * 8, (1 - k) * 8) * Math.min(1, (uw - Math.abs(B.u)) / 0.22 + 0.15);
           await sleep(16);

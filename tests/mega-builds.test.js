@@ -311,7 +311,7 @@ describe('mega builds: stages in order, progress only from a built stage', () =>
     const seen = await run(truck + `megaPalletPut = () => false; megaForkPallet = async () => { drives.push(1); return true; };`);
     assert.deepEqual([seen.drives, seen.walks, seen.hauled], [0, 46, '{"0":69,"1":"set"}']);
     const stuck = await run(truck + `megaPalletPut = () => true; megaForkPallet = async () => { drives.push(1); return false; };`);
-    assert.deepEqual([stuck.drives, stuck.walks, stuck.hauled], [1, 46, '{"0":69,"1":"set"}']);
+    assert.deepEqual([stuck.drives, stuck.walks, stuck.hauled], [6, 46, '{"0":69,"1":"set"}'], 'the forklift is tried again after every four loads');
   });
   it('hauling stops for the dark with what is out kept, and carries on from there', async () => {
     const ctx = setup();

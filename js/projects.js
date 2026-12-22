@@ -1834,20 +1834,39 @@ async function megaHaul(p, g, a, idx, work) {
 // while that place is in the picture
 const MEGA_PALLET = { x: 10, z: -35, ry: Math.PI / 2 };
 let megaPallet = null;   // { obj, what }
-function megaPalletPut(plain) {
-      if (megaPallet && megaPallet.obj.parent === scene && megaPallet.what === plain) return true;
+// (n of them really on it: bags and blocks at their own size, course on course, js/heavygoods.js HEAVY_STACKS)
+function megaPalletGoods(o, plain, n) {
+      const W = n > 0 && typeof heavyWeigh === 'function' ? heavyWeigh(`${n} ${plain}`) : null, T = W && W.stack;
+      if (!T || T.round || T.l > 1.2) return;
+      const L = FL_PALLET.l * FORKLIFT_SCALE / 1.6 + 0.04, D = FL_PALLET.w * FORKLIFT_SCALE / 1.6 + 0.04, fit = (a, b) => [Math.floor(L / a), Math.floor(D / b), a, b], [nx, nz, a, b] = [fit(T.l, T.w), fit(T.w, T.l)].sort((p, q) => q[0] * q[1] - p[0] * p[1])[0];
+      if (!(nx * nz)) return;
+      const k = 1.6 / FORKLIFT_SCALE, mat = new THREE.MeshStandardMaterial({ color: T.c, roughness: 0.88 }), mesh = new THREE.InstancedMesh(new THREE.BoxGeometry((a - 0.008) * k, (T.t - 0.003) * k, (b - 0.008) * k), mat, n), M = new THREE.Matrix4(), col = new THREE.Color();
+      if (typeof finishMaterial === 'function' && T.m === 'stone') try { finishMaterial(mat, T.m); } catch (e) {}
+      for (let i = 0; i < n; i++) {
+        const c = Math.floor(i / (nx * nz)), j = i % (nx * nz), off = ((i * 37) % 11 - 5) * 0.0015;
+        mesh.setMatrixAt(i, M.makeTranslation(((j % nx) - (nx - 1) / 2) * a * k + off, FL_PALLET_DECK + (c + 0.5) * T.t * k, (Math.floor(j / nx) - (nz - 1) / 2) * b * k - off));
+        mesh.setColorAt(i, col.setScalar(0.9 + ((i * 53) % 17) / 85));
+      }
+      mesh.castShadow = mesh.receiveShadow = true;
+      mesh.computeBoundingBox(); mesh.computeBoundingSphere();
+      o.children.slice(8).forEach(q => { o.remove(q); q.geometry.dispose(); });
+      o.add(mesh);
+    }
+function megaPalletPut(plain, n = 0) {
+      if (megaPallet && megaPallet.obj.parent === scene && megaPallet.what === plain && megaPallet.n === n) return true;
       if (typeof palletModel !== 'function' || typeof flSpotSeen !== 'function' || typeof scene === 'undefined' || !scene) return false;
       const y = getIslandGroundHeight(MEGA_PALLET.x, MEGA_PALLET.z);
       if (flSpotSeen({ x: MEGA_PALLET.x, y: y + 0.6, z: MEGA_PALLET.z })) return false;
       megaPalletTaken(true);
       const o = palletModel(plain), hx = FL_PALLET.w / 2 * FORKLIFT_SCALE, hz = FL_PALLET.l / 2 * FORKLIFT_SCALE;
+      megaPalletGoods(o, plain, n);
       o.scale.setScalar(FORKLIFT_SCALE);
       o.position.set(MEGA_PALLET.x, y, MEGA_PALLET.z);
       o.rotation.y = MEGA_PALLET.ry;
       scene.add(o);
       const box = obstacleBox(MEGA_PALLET.x, MEGA_PALLET.z, hx, hz, { flWhat: `the pallet of ${plain}` });
       addObstacle(box);
-      megaPallet = { obj: o, what: plain, box };
+      megaPallet = { obj: o, what: plain, n, box };
       return true;
     }
 // Off its place: on the forks, or (away) another material is wanted there now
@@ -1931,7 +1950,7 @@ async function megaHaulLoads(p, g, a, idx, work) {
         // (bags of 36 kg are not for his arms, nor for lifting into a barrow: a pallet of them at a time on his pallet truck)
         const heavy = typeof heavyKey === 'function' && a.item && heavyKey(a.item) ? heavyLoadOf(a.item) : 0;
         // (the forklift only when its pallet stands there: it is never put there while anybody looks)
-        const how = !forkOut && flReady() && megaPalletPut(plain) ? 'forklift' : heavy ? 'truck' : barrow && h.barrow ? 'barrow' : 'hand';
+        const how = !forkOut && flReady() && megaPalletPut(plain, Math.min(h.pallet, h.n - done)) ? 'forklift' : heavy ? 'truck' : barrow && h.barrow ? 'barrow' : 'hand';
         const per = how === 'forklift' ? h.pallet : how === 'truck' ? heavy : how === 'barrow' ? h.barrow : h.hand, load = Math.min(per, h.n - done);
         const trips = Math.ceil((h.n - done) / per), label = `${load} of the ${h.n.toLocaleString('en-US')} ${h.unit}`;
         if (done > 0 && megaWhyNotNow(p)) return 'stopped for now';

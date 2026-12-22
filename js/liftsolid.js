@@ -4,7 +4,7 @@
 //   lsInDrawn(own, floor)  -> (boxes) => { max, sum, at, by }: how deep a body is in what is drawn there, to the face
 //   lsGate(v, mesh, door)  a drive's gate (js/workshopbuilding.js wsDoorGatedAnimate): it stands where the next bit is not free
 //   lsLeg(from, to, loaded, floorY) -> hit(q): the same for the planner, from fine squares (LS_CELL) kept a tile at a time
-const LS_SLIP = 0.04, LS_THIN = 0.015, LS_FOOT = 0.14, LS_CELL = 0.0625, LS_TILE = 4, LS_N = LS_TILE / LS_CELL, LS_HIGH = [LS_FOOT, 0.5, 1.2, 2.1, 3.3], LS_ROOM = 0.09, LS_LOAD_H = 2.0;
+const LS_SLIP = 0.04, LS_THIN = 0.015, LS_FOOT = 0.14, LS_CELL = 0.0625, LS_TILE = 4, LS_N = LS_TILE / LS_CELL, LS_HIGH = [LS_FOOT, 0.5, 1.2, 2.1, 3.3], LS_ROOM = 0.09, LS_LOAD_H = 2.0, LS_MAST = 1.66;   // (LS_MAST: the mast's front in the truck's frame)
 const _lsA = new Float64Array(48), _lsB = new Float64Array(48);
 // The part of a triangle between two heights, seen from above, in a box's own frame and cut to the box: how deep it is in there
 function lsDepth(t, b, y0, y1, hl, hw) {
@@ -253,7 +253,9 @@ function lsLeg(from, to, loaded, floorY = null) {
           const M = LS_ROOM, h = only ? null : lsRect(w, f, sd, u0 - M, u1 + M, hw + M, bits, y);
           if (h) return `something drawn at (${(h.x - S.x).toFixed(1)}, ${(h.z - S.z).toFixed(1)})`;
           const u = (u0 + u1) / 2, box = { x: w.x + f.x * u, z: w.z + f.z * u, ux: f.x, uz: f.z, hl: (u1 - u0) / 2, hw };
-          for (const p of pal) if (p.y0 < y + hi && p.y1 > y + lo && vsInto(box, p, M) > 0) return `what stands on its pallet at (${(p.x - S.x).toFixed(1)}, ${(p.z - S.z).toFixed(1)})`;
+          // (one up on the racking's beam: up there only the mast reaches out, not the backrest and the forks)
+          const mast = u1 === FL_SIZE.bodyFront ? { ...box, x: w.x + f.x * (u0 + LS_MAST) / 2, z: w.z + f.z * (u0 + LS_MAST) / 2, hl: (LS_MAST - u0) / 2 } : box;
+          for (const p of pal) if (p.y0 < y + hi && p.y1 > y + lo && (p.y0 > y + 1.8 ? vsInto(mast, p, 0.03) : vsInto(box, p, M)) > 0) return `what stands on its pallet at (${(p.x - S.x).toFixed(1)}, ${(p.z - S.z).toFixed(1)})`;
         }
         return null;
       };

@@ -1697,10 +1697,10 @@ function flEaseFrom(poses, mesh) {
     }
 // The way in parted where its last straight begins (2 units or more from the end): [to there, from there]. With the load it
 // goes in to: as far as brings its middle where the forks carry it (never into the shanks)
-function flSplitIn(poses, load = null) {
+function flSplitIn(poses, load = null, least = 2) {
       const n = poses.length - 1, e = poses[n], f = flFwd(e.ry);
       let i = n, len = 0;
-      while (i > 0 && len < 2 - 1e-6) {
+      while (i > 0 && len < least - 1e-6) {
         const a = poses[i - 1], b = poses[i], u = (b.x - a.x) * f.x + (b.z - a.z) * f.z, w = Math.abs((b.x - a.x) * f.z - (b.z - a.z) * f.x);
         if (Math.abs(a.ry - e.ry) > 1e-6 || u <= 0 || w > 0.02) break;
         len += u; i--;
@@ -1761,7 +1761,7 @@ async function forkliftRunPlan(v, plan, p, what, say0) {
           // (into a pallet, or over a beam with one: it stops short, sets the forks to the height, and creeps in)
           const raised = next.kind === 'lower' && Number.isFinite(next.y) && next.y - home > 0.1;
           if (leg.kind === 'drive' && (next.kind === 'lift' || raised)) {
-            const [far, near] = flSplitIn(leg.poses, next.kind === 'lift' ? pallet : null);
+            const [far, near] = flSplitIn(leg.poses, next.kind === 'lift' ? pallet : null, raised ? 2.5 : 2);   // (raised: clear of what stands under the beam)
             if (far.length > 1) await drive(far, leg);
             if (raised) await flMastTo(v, () => { const t = flLevelTilt(v); return { h: flMastForPoint(v, pallet, FL_ORIGIN, next.y + 0.12, t), t }; });
             else await flMastTo(v, () => ({ h: flEntryH(v, pallet), t: flLevelTilt(v) }), 300);

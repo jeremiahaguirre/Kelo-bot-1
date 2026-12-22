@@ -34,22 +34,22 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [x] BUG-21 [live name check] His jump check skips obstacles, so he can hop into one: `obstacles` should be worldObstacles (motion.js:554).
 - [x] BUG-22 [live name check] A gamepad can't move the camera: exploreMode doesn't exist (nextgen-ui.js:691). Needs camera #4's camera state.
 - [x] BUG-23 [read] Mist and the other rain effects never react to rain: state.weather is never set, use isRaining() (nextgen-world.js:240, realism.js:1681).
-- [ ] BUG-24 [read] The Follow camera's painting/welding close-up only works at the paint spot: state.isPainting and isWelding are never set (followcam.js:86). Owner: camera #4.
-- [ ] BUG-25 [read] The "I need to recharge first" check never applies to projects: state.energy is never set (projects.js:239). Owner: Workshop #10.
+- [ ] BUG-24 [read] The Follow camera's painting/welding close-up only works at the paint spot: state.isPainting and isWelding are never set (followcam.js:86). Owner: camera #4. 2026-12-22: followcam.js on fix/ws-explore no longer has these flags (camera #4).
+- [ ] BUG-25 [read] The "I need to recharge first" check never applies to projects: state.energy is never set (projects.js:239). Owner: Workshop #10. 2026-12-22: already fixed on fix/workshop-work (projects.js:240).
 - [x] BUG-26 [read] Custom 3D-print orders are never offered: orders.js:328 looks for kind 'additive', the printers are 'printer'.
 - [x] BUG-27 [read] Declining a board order, or letting it expire, leaves its Workshop job queued.
 - [x] BUG-28 [read, one part script] A time capsule's message can be missed for good: shown once in a 3.4 s toast, even with the menu closed (longterm-ui.js:100). Fix: list opened capsules in the Life panel.
 - [x] BUG-29 [read] Daily bond, wishes and porch surprise renew only on a page load, not at midnight (polish.js:352). After several days open, the streak restarts at 1.
 - [x] BUG-30 [script] The research and blueprint lists grow without limit (longterm-data.js:277), which adds to BUG-04. Cap them, with a separate counter for the names.
 
-- [ ] BUG-48 [script for drinking; rest read] Drinking, eating and going to bed count even when he never got there: the result of waitForArrival(60000) is ignored (needs.js:117/151/184). He drank while standing at the west farm. Same pattern in mining.js digAt, some pastimes and farm.js farmWorkField (a field could be worked without the machine reaching it). Scale the wait to the distance.
-- [ ] BUG-49 [script] The busy watchdog can free him during a farm job, for example while he waits for the livestock hauler, so two jobs run at once (agent.js:1866). Already fixed on fix/job-times (agent.js:1918 has farmBusy): add a test there, tick when it is on main.
+- [ ] BUG-48 [script for drinking; rest read] Drinking, eating and going to bed count even when he never got there: the result of waitForArrival(60000) is ignored (needs.js:117/151/184). He drank while standing at the west farm. Same pattern in mining.js digAt, some pastimes and farm.js farmWorkField (a field could be worked without the machine reaching it). Scale the wait to the distance. FIXED on fix/audit-life: needs, digging, pastimes, hobbies, weather and stargazing now stop when he did not get there; farmWorkField already checks it (tests/audit-life.test.js); tick when on main.
+- [ ] BUG-49 [script] The busy watchdog can free him during a farm job, for example while he waits for the livestock hauler, so two jobs run at once (agent.js:1866). Already fixed on fix/job-times (agent.js:1918 has farmBusy): add a test there, tick when it is on main. FIXED on fix/audit-life: fixed by fix/job-times; test added (tests/audit-life.test.js); tick when on main.
 - [ ] BUG-50 [script] Friendly remarks start jobs: "Look, I love my garden", "take care, your garden is lovely", "get well soon, I miss your letters", "check out this workshop video" (conversation.js:182).
 - [ ] BUG-51 [script] "Print me a whistle" prints something of his own choice, the item asked for is never passed on (conversation.js:304).
-- [ ] BUG-52 [script] Sleeping in the farmhouse skips the wake-up: no memory consolidation, no morning diary, and his mood stays "Asleep in the farmhouse" (farm.js:640).
-- [ ] BUG-53 [script] "Go look there" (the beacon) overrides whatever he is doing: he then "drinks" at the beacon, and a drive loses its target (agent.js:3355). Asleep: read only. Fix: queue it until he is free.
+- [ ] BUG-52 [script] Sleeping in the farmhouse skips the wake-up: no memory consolidation, no morning diary, and his mood stays "Asleep in the farmhouse" (farm.js:640). FIXED on fix/audit-life (tests/audit-life.test.js); tick when on main.
+- [ ] BUG-53 [script] "Go look there" (the beacon) overrides whatever he is doing: he then "drinks" at the beacon, and a drive loses its target (agent.js:3355). Asleep: read only. Fix: queue it until he is free. FIXED on fix/audit-life (tests/audit-life.test.js); tick when on main.
 - [ ] BUG-54 [script] A chat question during a mail run cancels it, the parcel stays unopened until a later trip (conversation.js:104 doesn't check isCollectingMail).
-- [ ] BUG-55 [script; repeated glints read] One hidden treasure (quartz crystal cluster at -2.5, -8.8) lies in the town where digging is refused, so the collection stops at 13 of 14 and he keeps noticing it (mining.js:23/466). Move it out of town, same id.
+- [ ] BUG-55 [script; repeated glints read] One hidden treasure (quartz crystal cluster at -2.5, -8.8) lies in the town where digging is refused, so the collection stops at 13 of 14 and he keeps noticing it (mining.js:23/466). Move it out of town, same id. FIXED on fix/audit-life: five finds, not one, lay where digging is refused; all moved, same ids (tests/audit-life.test.js); tick when on main.
 
 - [ ] BUG-59 [live] He gets "Wading through snow again" in Los Angeles, on the walk to LA Station: inSnow (seasons.js:24) uses the home valley's ground heights at LA's coordinates. Fix: no snow while he is in LA. Owner: Driving #19, fix/snow-turnback.
 
@@ -74,9 +74,9 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 
 - [ ] BUG-46 [measured by welding #5 in the built game] Welded shop orders have single parts over 25 kg that he carries by hand (steel cabinet 62.1 kg, workbench 52.8, chair 50.9, bed frame 44.3, wheelbarrow 38.8, crate 32.7; 24 of 165 product names): makerWeldRun has no weight guard. Two of his own sculptures too (Dome 46.2, Mountain 29.2), AI designs up to at least 268.7. Owner: welding #5, a real-size shop crane at the weld station.
 
-- [ ] BUG-56 [read] Starting one dig site too many drops the oldest from the list but leaves its hole and dirt pile until a reload (mining.js:275).
-- [ ] BUG-57 [script] The second grain season can miss its fertilizer when the first starts and sells in the same world year (farm.js:1019). Related: farmListRequest returns an already fulfilled list (:298). Rare: months of play.
-- [ ] BUG-58 [script] A blocked farm chore repeats "has to wait" and "came through" in the diary, 5 entries in 20 minutes (farm2year.js:203/220, agenda.js:139).
+- [ ] BUG-56 [read] Starting one dig site too many drops the oldest from the list but leaves its hole and dirt pile until a reload (mining.js:275). FIXED on fix/audit-life: he fills the oldest hole in first (tests/audit-life.test.js); tick when on main.
+- [ ] BUG-57 [script] The second grain season can miss its fertilizer when the first starts and sells in the same world year (farm.js:1019). Related: farmListRequest returns an already fulfilled list (:298). Rare: months of play. FIXED on fix/audit-life (tests/audit-life.test.js); tick when on main.
+- [ ] BUG-58 [script] A blocked farm chore repeats "has to wait" and "came through" in the diary, 5 entries in 20 minutes (farm2year.js:203/220, agenda.js:139). FIXED on fix/audit-life (tests/audit-life.test.js); tick when on main.
 
 - [ ] BUG-65 [read] News from home held back while he is in LA is never shown (laToastHeld, latrip.js:57/1039). Fix: show it when he is home.
 
@@ -101,7 +101,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-81 [read] LA ice cream shop: the mint chip cup and the root beer float show a cone; the real cone models of fix/item-models are not used yet (lacoast.js). Owner: LA #1.
 - [ ] BUG-82 [read] Oil change (maintenance.js): the 9 real tool models of fix/item-models are not used yet, and he carries the 0.88 m drain pan on casters instead of rolling it. Owner: after fix/job-times, first free machine.
 
-- [ ] BUG-83 [live and read by Bug fixes saves+shop #2] The e-scooter goes into his belongings as bare text without a name (escooter.js, belongings.push(SCOOTER_NAME)), so putAwayItems (storehouse.js:1156) throws that entry out; the scooter itself stays in his vehicles. Owner: next saves+shop machine.
+- [ ] BUG-83 [live and read by Bug fixes saves+shop #2] The e-scooter goes into his belongings as bare text without a name (escooter.js, belongings.push(SCOOTER_NAME)), so putAwayItems (storehouse.js:1156) throws that entry out; the scooter itself stays in his vehicles. Owner: next saves+shop machine. FIXED on fix/audit-life (tests/audit-life.test.js); tick when on main.
 
 **On branches, not on main (fix before their merge)**
 - [ ] BUG-40 [read] fix/fuel-real-2: the fuel depot's levels are lost on reload, fuelDepot is not in the initial state (fueldepot.js:33). Sent to Driving #19.

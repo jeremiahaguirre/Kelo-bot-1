@@ -3572,7 +3572,7 @@ function dropLookBeacon(x, z) {
       lookSpot = { x: gx, z: gz };
       if (lookVisiting) { state.targetPos = { ...lookSpot }; return true; }   // (already on his way to look: the newest place)
       const away = typeof laTrip !== 'undefined' && (laTrip.busy || laTrip.inLA);
-      if (keloIsFree() && !away) { visitLookSpot(); return true; }
+      if (keloIsFree() && !away) { visitLookSpot().catch(e => console.warn('Look there', e)); return true; }
       // In the middle of something (a job, a drive, asleep): that goes on, and he looks once he is free
       doWhenFree(visitLookSpot, { key: 'look-beacon', delayMs: 1000 });
       if (typeof showToast === 'function') showToast(state.isSleeping ? '👀 Kelo-1 is asleep. He will go and look when he is up.' : '👀 Kelo-1 will go and look there when he is done with what he is doing.');
@@ -3597,7 +3597,8 @@ async function visitLookSpot() {
           ok = await walkThere(spot, 'where you pointed', () => spot === lookSpot);
         }
         if (!ok) return false;
-        state.speechBubble = 'Here I am. This is the spot you pointed at.';
+        // (a spot inside a building is reached at its edge)
+        state.speechBubble = Math.hypot(state.botPos.x - spot.x, state.botPos.z - spot.z) < 1.5 ? 'Here I am. This is the spot you pointed at.' : 'This is as close as I can get to where you pointed.';
         renderAllUI();
         await new Promise(r => setTimeout(r, 4000));
         return true;

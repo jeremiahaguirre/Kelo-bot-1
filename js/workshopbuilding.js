@@ -91,7 +91,7 @@ const WORKSHOP_HANGAR_BAYS = [
 ];
 // Layout step 2 (real sizes, 2026-12-08): the north building, across the forklift road from the hangar.
 // 16.6 x 25 m (26.5 x 40 units), three storeys: floor 1 additive (zone A) and the CNC routers (zone B),
-// floor 2 electronics (D; the garage (E) is in the north yard's garage hall), floor 3 glass (F) and wood (G). Not built by Kelo: it is
+// floor 2 electronics (D; the garage (E) is in the north yard's garage hall), floor 3 glass (F); wood is on the north building's floor 3. Not built by Kelo: it is
 // part of the world. Local coordinates: x east, z south (the south wall faces the road). Its south door is
 // straight across the road from the hangar's rear door, so the forklift crosses without turning; its dock
 // door on the east side opens onto the pass and the haul road; the freight lift (a 2.5 x 5.0 m cab) is in
@@ -158,7 +158,7 @@ function northBuildingPD() {
         const pre = d.floor === 1 ? 'A' : d.side === 'east' ? 'E' : ['P', 'W', 'R'][d.floor - 2];
         n[pre] = (n[pre] || 0) + 1;
         if (d.side === 'bay') out.push({ key: pre + n[pre], zone: d.zone, floor: 1, x: main.x, z: -B.d / 2 - 0.96 - 0.15, ry: Math.PI / 2, machine: d.key });
-        else out.push({ key: pre + n[pre], zone: d.zone, floor: d.floor || 1, x: d.side === 'west' ? west - half - 0.15 : east + half + 0.15, z: d.at.z, ry: d.side === 'west' ? Math.PI : 0, machine: d.key });
+        else out.push({ key: pre + n[pre], zone: d.zone, floor: d.floor || 1, x: d.side === 'west' ? west - half - 0.15 : east + half + 0.15, z: d.at.z + (d.pdOff || 0), ry: d.side === 'west' ? Math.PI : 0, machine: d.key });
       });
       // the dock (just inside its door) and the lift's landing (on the cab's floor)
       out.push({ key: 'dock', zone: 'dock', floor: 1, x: B.w / 2 - 2.2, z: B.doors.dock.z + 1.8, ry: 0 });
@@ -174,7 +174,7 @@ function northBuildingToWorld(lx, lz) { return { x: NORTH_BUILDING.x + lx, z: NO
 
 const WS_F1 = 0.12;                      // floor 1 top, above the pad
 const WS_F2 = 5.4;                       // floor 2 deck top
-const WS_F3 = 13.0;                      // floor 3 deck top (glass studio and woodshop)
+const WS_F3 = 13.0;                      // floor 3 deck top (glass studio)
 const WS_EAVE = 19.4;
 
 function wsFloorY(floor) {
@@ -2990,7 +2990,8 @@ function workshopSummaryForAI() {
         + 'North wing: the CNC hall with the Haas mills and pallet racking. '
         + 'Hangar & Assembly: two build bays and vehicle parking with a bridge crane. '
         + 'Floor 2 (freight elevator or stairs): the electronics line. '
-        + 'Floor 3: a glass blowing studio and a woodshop'
+        + 'Floor 3: a glass blowing studio. '
+        + 'North building, floor 3: the woodshop and the AltMill router'
         + liftNote;
     }
 

@@ -31,11 +31,11 @@ describe('north building machine rows (real sizes)', () => {
       return { key: d.key, side: d.side, noPD: d.noPD, minX: d.at.x - hx, maxX: d.at.x + hx, minZ: d.at.z - hz, maxZ: d.at.z + hz, size: s, ry: a, zone: d.zone, floor: d.floor, stand: machineStand(d) }; };
     return JSON.stringify({
       B: { w: B.w, d: B.d, h: B.h, aisles: B.aisles, wallT: 0.3, lift: B.lift, dock: B.doors.dock, stair: B.stair, deck: B.deck }, car: northLiftCar(),
-      row: northMachinesOn().map(box),
+      row: northMachinesOn().filter(d => d.kind !== 'wood').map(box),   // (the woodshop on floor 3: tests/north-woodshop.test.js)
       onWorkshop: northMachinesOn().filter(d => [1, 2, 3].some(f => workshopMachinesOn(f).includes(d))).map(d => d.key),
       floors: B.floors,
       cols: northBuildingColumns(), beams: northDeckBeams(), bay: { ...B.bay, door: B.doors.bay },
-      pd: northBuildingPD()
+      pd: northBuildingPD().filter(p => p.machine !== 'lumberrack')
     });
   })()`));
   const aisle = r.B.aisles.find(a => a.key === 'main');

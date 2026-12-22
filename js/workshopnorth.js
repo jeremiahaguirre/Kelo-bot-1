@@ -766,7 +766,7 @@ function northLiftCar() {
     }
 function buildNorthBuilding3D() {
       if (wnBuilt.north || !scene || typeof NORTH_BUILDING === 'undefined') return null;
-      try { northRowsMigrateSave(); } catch (e) { console.warn('north rows save', e); }
+      try { northRowsMigrateSave(); northWoodMigrateSave(); } catch (e) { console.warn('north rows save', e); }
       const B = NORTH_BUILDING, hx = B.w / 2, hz = B.d / 2, SD = B.doors.south, DK = B.doors.dock, L = B.lift;
       const s = wnShed({ w: B.w, d: B.d, h: B.h, rise: B.rise, front: [{ c: SD.x, w: SD.w, h: SD.h }], back: [{ c: B.doors.bay.x, w: B.doors.bay.w, h: B.doors.bay.h }], bollards: true, east: [{ c: DK.z, w: DK.w, h: DK.h }],
         bands: [2.4, ...B.floors.slice(1).map(y => y + 2.4)], doorW: SD.w, doorH: SD.h, sign: 'NORTH BUILDING  •  FABRICATION', signW: 9 });
@@ -903,6 +903,7 @@ function buildNorthBuilding3D() {
       if (glb) northApplyGlb(g, glb);
       // Its machines (js/machines.js defs with building: 'north'), built with it: they are part of the world
       northMachinesOn().forEach(def => {
+        if (def.kind === 'wood') return;   // (floor 3's woodshop: built when someone goes in, wnWoodshopView)
         northMachineModel(def.key);
         // (floor 1's stand in the world too, each by its real footprint: the walking circles bulge past a machine's front,
         // so the forklift's 0.5 margin could not be kept at the P/D before it; and as part of the shell they were dropped
@@ -1052,6 +1053,16 @@ const NORTH_PD_OLD = {
   2: { ...NORTH_PD_HEAVY_OLD, R1: [2, -9.385, 'altmill'], R2: [4, 15.45, 'laguna'], R3: [4, 7.627, 'shopsaber'], R4: [4, -0.387, 'avid60120'], R5: [4, -8.77, 'avid4896'] }
 };
 const NORTH_ROWS_VERSION = 3;
+// Old saves' half-done woodshop job: its sanding stop comes before the glue-up now (js/woodshop.js), so its place in the
+// plan (stopIdx) follows it
+function northWoodMigrateSave() {
+      const w = typeof state !== 'undefined' && state && state.workshop;
+      if (!w || typeof w !== 'object' || w.northWood) return 0;
+      w.northWood = 1;
+      let n = 0;
+      (Array.isArray(w.cycles) ? w.cycles : []).forEach(c => { if (c && c.key === 'woodshop' && c.stopKey === 'sanders' && c.stopIdx === 7) { c.stopIdx = 6; n++; } });
+      return n;
+    }
 function northRowsMigrateSave() {
       if (typeof state === 'undefined' || !state) return false;
       // (a new game: nothing laid out the old way, stamped now)
@@ -1530,7 +1541,9 @@ function northMachineModel(key) {
       try { m = def.model(); } catch (e) { console.warn('north machine model', key, e); return null; }
       if (typeof machineMergeStatic === 'function') { try { machineMergeStatic(m); } catch (e) { console.warn('machine merge', key, e); } }
       // scaled to its real size (its box, unturned, made to fill size w x h x d)
-      if (def.size) {
+      // (a real-size Blender model, userData.glb, is that size already and stands by its own origin, its marks' frame)
+      const real = Boolean(m.userData.glb);
+      if (def.size && !real) {
         m.updateMatrixWorld(true);
         const b = new THREE.Box3().setFromObject(m), sz = new THREE.Vector3();
         b.getSize(sz);
@@ -1538,7 +1551,7 @@ function northMachineModel(key) {
       }
       // (centred on its spot: the footprint drawn is the one its obstacles and stand are worked out from)
       m.updateMatrixWorld(true);
-      const c = new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3()), ry = def.at.ry || 0;
+      const c = real ? new THREE.Vector3() : new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3()), ry = def.at.ry || 0;
       m.position.set(def.at.x - (c.x * Math.cos(ry) + c.z * Math.sin(ry)), NORTH_BUILDING.floors[(def.floor || 1) - 1], def.at.z - (-c.x * Math.sin(ry) + c.z * Math.cos(ry)));
       m.rotation.y = ry;
       m.userData.machineKey = key;
@@ -1546,6 +1559,80 @@ function northMachineModel(key) {
       wnModels[key] = m;
       if (typeof def.onBuilt === 'function') def.onBuilt(m);
       return m;
+    }
+
+// A machine's Blender model came after its stand-in was built: built again from it (the caller sees that he is not at it)
+function northMachineReload(key) {
+      const old = wnModels[key], def = WORKSHOP_MACHINES[key];
+      if (!old || old.userData.glb || !def || def.building !== 'north') return;
+      if (old.parent) old.parent.remove(old);
+      old.traverse(o => { if (o.isMesh && o.geometry) o.geometry.dispose(); });
+      delete wnModels[key];
+      northMachineModel(key);
+    }
+
+// The woodshop on floor 3, sixteen machines and their ducts, is drawn only while he, the forklift or the visitor is in the
+// building: from outside its walls and floor 4's deck hide it. Built the first time, one machine a check (all at once for
+// someone already up there)
+const wnWood = { ducts: null, on: null };
+function wnWoodshopView() {
+      const g = wnBuilt.north;
+      if (!g || !g.userData.machines) return;
+      const q = typeof workshopTrip !== 'undefined' ? workshopTrip.forkliftPose : null, S = WORKSHOP_SITE;
+      const visitor = typeof shopVisit !== 'undefined' && shopVisit.on ? shopVisit : null;
+      const on = wnJobTrip.active || Boolean(q && inNorthBuilding(S.x + q.x, S.z + q.z)) || Boolean(visitor && inNorthBuilding(visitor.x, visitor.z)) || inNorthBuilding(state.botPos.x, state.botPos.z);
+      const defs = northMachinesOn(3).filter(d => d.kind === 'wood');
+      if (on) {
+        const missing = defs.filter(d => !wnModels[d.key]), all = (wnJobTrip.active && wnJobTrip.floor === 3) || (visitor && visitor.floor === SV_NB + 3);
+        (all ? missing : missing.slice(0, 1)).forEach(d => northMachineModel(d.key));
+        if (!wnWood.ducts) { wnWood.ducts = northWoodDucts(defs); g.userData.machines.add(wnWood.ducts); }
+      }
+      if (on === wnWood.on && !on) return;
+      wnWood.on = on;
+      defs.forEach(d => { if (wnModels[d.key]) wnModels[d.key].visible = on; });
+      if (wnWood.ducts) wnWood.ducts.visible = on;
+    }
+// The dust collector's pipes (metres in each machine's own frame: where its port is; drop: the pipe stands there): a 6 in
+// main under the deck, down the east side and across to the west, a 4 in branch with a blast gate to every machine that
+// makes chips. Also the booth's exhaust out through the south wall, and the floor's lines round the saws
+const NORTH_WOOD_PORTS = {
+  jointer: [0.15, 0.35, -0.32], planer: [0, 1.05, -0.36], tablesaw: [0.66, 0.35, -0.10], mitresaw: [0, 0.95, -0.42], woodbandsaw: [0.20, 0.55, -0.60],
+  routertable: [0, 0.97, -0.40], drillpress: [0.30, 0.95, -0.30], woodlathe: [0.45, 1.0, -0.46], sanders: [-0.50, 1.0, -0.46], altmill: [1.30, 0.60, -0.95]
+};
+const NORTH_WOOD_MAIN = { y: 5.5, x: 11.2, z: 1.2 };
+function northWoodDuctRuns() {
+      const M = NORTH_WOOD_MAIN, D = WORKSHOP_MACHINES.wooddust, U = 1.6, runs = [];
+      const put = (d, [x, y, z]) => { const a = d.at.ry || 0, X = x * U, Z = z * U; return [d.at.x + X * Math.cos(a) + Z * Math.sin(a), y * U, d.at.z - X * Math.sin(a) + Z * Math.cos(a)]; };
+      const inlet = put(D, [-0.22, 1.62, -0.42]);
+      const ports = Object.entries(NORTH_WOOD_PORTS).filter(([k]) => WORKSHOP_MACHINES[k] && WORKSHOP_MACHINES[k].floor === 3).map(([key, p]) => ({ key, at: put(WORKSHOP_MACHINES[key], p) }));
+      const east = ports.filter(p => p.at[0] > 7.45), west = ports.filter(p => p.at[0] <= 7.45);
+      runs.push({ r: 0.12, pts: [inlet, [inlet[0], M.y, inlet[2]], [M.x, M.y, inlet[2]], [M.x, M.y, Math.max(...east.map(p => p.at[2]))]] });
+      runs.push({ r: 0.12, pts: [[M.x, M.y, M.z], [Math.min(...west.map(p => p.at[0])), M.y, M.z]] });
+      ports.forEach(p => { const [x, y, z] = p.at; runs.push({ r: 0.08, key: p.key, pts: [x > 7.45 ? [M.x, M.y, z] : [x, M.y, M.z], [x, M.y, z], [x, y, z]] }); });
+      return runs;
+    }
+function northWoodDucts(defs) {
+      const g = new THREE.Group(), y0 = NORTH_BUILDING.floors[2];
+      g.position.y = y0; g.name = 'north_wood_ducts';
+      northWoodDuctRuns().forEach(({ r, pts, key }) => {
+        for (let i = 1; i < pts.length; i++) {
+          const a = pts[i - 1], b = pts[i];
+          if (Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) > 0.02) mmRod(g, a, b, r, 'alu');
+        }
+        if (key) { const e = pts[pts.length - 1]; mmBox(g, r * 2.6, 0.12, r * 2.6, 'yellow', e[0], Math.max(e[1] + 0.3, 2.5), e[2]); }   // (its blast gate, at hand height or over the port)
+      });
+      const S = WORKSHOP_MACHINES.spraybooth;
+      if (S) { const z = S.at.z + 0.72; mmRod(g, [S.at.x, S.size.h - 0.05, z], [S.at.x, 5.0, z], 0.2, 'alu'); mmRod(g, [S.at.x, 5.0, z], [S.at.x, 5.0, NORTH_BUILDING.d / 2 - 0.1], 0.2, 'alu'); }
+      // (yellow lines on the floor: nobody walks through the feed of the table saw while it runs, 2.4 m in front and behind)
+      const T = WORKSHOP_MACHINES.tablesaw;
+      if (T) {
+        const hw = 1.9, hd = 4.46, line = (x, z, w, d) => mmBox(g, w, 0.008, d, 'yellow', T.at.x + x, 0.005, T.at.z + z);
+        line(-hw, 0, 0.09, hd * 2); line(hw, 0, 0.09, hd * 2); line(0, -hd, hw * 2, 0.09); line(0, hd, hw * 2, 0.09);
+      }
+      const l = mmLabel(g, 'WOODSHOP', 3.4, 0.5, 0.1, 0.01, 11.6, { bg: '#b9bab5', fg: '#a16207' });
+      l.rotation.x = -Math.PI / 2;
+      wsMergeStatic(g, new Set(), []);
+      return g;
     }
 
 // Which building a stop is in, and a job's stops cut into runs, one building each (each stop keeps
@@ -1982,6 +2069,7 @@ const wnView = { at: 0, seen: true, ground: true, key: '' };
 function wnUpdateView(now) {
       if (now - wnView.at < 300) return;
       wnView.at = now;
+      try { wnWoodshopView(); } catch (e) { console.warn('north woodshop', e); }
       const v = wnTrip.active ? { buildings: true, ground: true } : wnInSight();
       wnView.seen = v.buildings;
       const show = (key, B) => {

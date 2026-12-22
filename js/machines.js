@@ -357,6 +357,7 @@ async function wsFetchSupplies(def, job = {}) {
 function wsHeavySupply(key) {
       const s = WORKSHOP_SUPPLIES[key];
       if (!s) return false;
+      if (Number.isFinite(s.kg)) return s.kg > 25;   // (its weight is known: by hand up to 25 kg)
       return (s.kind === 'stock' && /sheet|plate|blank|billet|casting/i.test(s.ask)) || /\b\d+ ?kg\b[^,]*(powder|flask)|powder[^,]*\b\d+ ?kg\b/i.test(s.ask);
     }
 function wsUpstairs() {
@@ -383,7 +384,7 @@ async function wsLiftHeavySupplies(key, def, job, fetched) {
       // (in his hands: each heavy thing not already in the Workshop, fetched off the shelves just now or owned
       // and never shelved; light: the rest of what he fetched)
       const inHand = names.filter(n => !keptInWorkshop(n)), light = fetched.filter(n => !low.includes(n.toLowerCase()));
-      const pd = typeof northBuildingPD === 'function' && northBuildingPD().find(q => q.machine === key);
+      const pd = wsHeavyPD(key);
       const what = names.length === 1 ? String(WORKSHOP_SUPPLIES[heavy[0].key].label || names[0]).replace(/^an? /i, '') : 'heavy stock';
       const setDown = () => { wsSetDownSupplies(inHand); if (light.length > 1 && typeof setCarriedObject === 'function' && typeof buildItemModel3D === 'function') setCarriedObject(buildItemModel3D('A tote of workshop supplies', { label: false })); };
       // (heavy stock on its own skid, in the skid bay by the crate pad or still on the pad: the forklift brings it from
@@ -425,6 +426,7 @@ function wsCarriedDown(def, job) {
       return wsEndsAtBench[def.key];
     }
 function wsHeavyMade(def, job = {}) {
+      if (def && typeof def.heavyMade === 'function') return Boolean(def.heavyMade(job));   // (it knows its pieces: a box or a side table goes down in his hands)
       return !wsCarriedDown(def, job) && Boolean(def && def.building === 'north' && ((def.floor || 1) >= 2 || wsSkidJob(def, job)) && jobNeeds(def, job).some(wsHeavySupply));
     }
 // A job whose stock travels on its own skid (the GM-2-5AX's 650 kg casting, WORKSHOP_SUPPLIES.bigCasting.skid): its
@@ -434,7 +436,9 @@ function wsSkidJob(def, job = {}) {
       return Boolean(def && jobNeeds(def, job).some(k => WORKSHOP_SUPPLIES[k] && WORKSHOP_SUPPLIES[k].skid));
     }
 function wsHeavyPD(key) {
-      return typeof northBuildingPD === 'function' ? northBuildingPD().find(q => q.machine === key) || null : null;
+      // (def.pdAt: a job of several machines whose stock goes to one of them, the woodshop's to the lumber rack)
+      const at = WORKSHOP_MACHINES[key] && WORKSHOP_MACHINES[key].pdAt || key;
+      return typeof northBuildingPD === 'function' ? northBuildingPD().find(q => q.machine === at) || null : null;
     }
 // The name of the part a job's finish just made (addMadeThing logs it), or the plan's own name for it
 function wsMadeSince(t0, fallback) {

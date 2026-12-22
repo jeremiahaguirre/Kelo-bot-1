@@ -1,7 +1,7 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
 
 # fix/ws-explore2 handoff (WS explore camera #6), on fix/ws-explore 643efde9
-main merged at 32c04630 (see git log for the last one). Files: js/followcam.js, js/explore.js (flight back), js/interiors.js (front, lamp),
+main merged at 4ec22265. Files: js/followcam.js, js/explore.js (flight back), js/interiors.js (front, lamp),
 js/workshopbuilding.js (wsFrontFrame), js/workshopnorth.js (wnUpdateFade). Tests: tests/follow-small-rooms.test.js (+ the follow-* ones).
 
 ## Done
@@ -17,9 +17,17 @@ js/workshopbuilding.js (wsFrontFrame), js/workshopnorth.js (wnUpdateFade). Tests
   Capped at the lens's top speed. That this was the one seen live is likely, not proven.
 
 ## Numbers (roomprobe.cjs, walks through each room; before = fix/ws-explore + main)
-NUMBERS
+Head over a third of the picture, share of frames (from 1.5 s after he comes in): house 27% -> 0.9-7% (several runs), cafe 49% -> 0-3%, NetNode 60% -> 0-2%,
+Post Office 12% -> 0-4%, Workshop 24% -> 0% (2 runs), north building 19% -> 0%, Storehouse 0 of 83, Museum 0 of 386. Head, chest and hips all in the
+picture: house 88% -> 99-100%, the others 98-100%. What is left is the moment he comes in or the view swings past a wall.
+Front wall open in the town rooms: every frame -> only until the lens is in. Flights back from 8 fixed views: no jump, at most 0.3-1.4 u a frame from
+near, a steady 2.2 u from 40 u off. Full walks: 0 cuts, 0 frames inside, at most 0.7 u a frame on foot. Lens code 0.7 ms a frame in the house, as before.
+Pictures: shots/day-house.jpg, day-cafe.jpg, night-netnode.jpg, night-storehouse.jpg.
+Gates on 87d61ba5: npm test 2702 pass, 0 fail, 0 skipped; syntax, duplicate names, both builds ok; smoke 148 models, 0 errors; old save from main 0 errors, progress kept.
 
 ## Open
+- An outdoor turn by the player can graze a street lamp post (7 frames in one of 4 orbit runs; that code is as on main).
+- Indoor draw time with the wider view was not compared with main (only the lens code and the number of lights were).
 - Walking into a room the front stays open until the lens is through the door (1-4 s).
 - The first fly-in still measures the roofs once (0.35-2 s, main's code); LA not walked on this branch.
 - The probe puts him at the shops' cleared door spots (winter: beside the path he can stand stuck in deep snow).

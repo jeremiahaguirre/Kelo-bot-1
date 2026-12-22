@@ -260,6 +260,24 @@ async function wshPut(obj) {
       if (!wshCanCarry() || typeof carriedObject === 'undefined' || !carriedObject) { obj.visible = true; return; }
       await garageSetDown(obj);
     }
+// Two points for his two hands, each to the hand on its side of him: given the wrong way round his arms crossed and
+// stopped 36 cm short of a glove box's ports (BUG-155)
+function wshPair(a, b) {
+      if (typeof keloGroup === 'undefined' || !keloGroup) return { l: a, r: b };
+      const y = keloGroup.rotation.y;
+      return (b.x - a.x) * Math.cos(y) - (b.z - a.z) * Math.sin(y) >= 0 ? { l: a, r: b } : { l: b, r: a };
+    }
+// Right up to a deep machine's front (from the usual spot in front of it his arms end 35 cm short of the middle of one
+// a metre deep, BUG-155). His next walk goes on from there
+const WSH_CLOSE = 0.34;   // (units from its front to his middle)
+async function wshStepIn(ctx, key) {
+      const def = WORKSHOP_MACHINES[key];
+      if (!def || !def.size || !ctx || !ctx.walk || def.building !== 'north' || typeof machineStand !== 'function') return;
+      const s = machineStand(def), dx = s.x - def.at.x, dz = s.z - def.at.z, L = Math.hypot(dx, dz) || 1, d = def.size.d / 2 + WSH_CLOSE;
+      if (d >= L) return;
+      await ctx.walk(def.at.x + dx / L * d, def.at.z + dz / L * d);
+      if (ctx.face) ctx.face(def.at.x, def.at.z);
+    }
 // Whether he has a piece of the job in his hands
 function wshHolding() {
       return typeof carriedObject !== 'undefined' && Boolean(carriedObject && carriedObject.userData && carriedObject.userData.wshPiece);
@@ -296,12 +314,13 @@ const AM_PORTS = {
 };
 function postStop(key, title, ms, anim, opts = {}) {
       return {
-        key, act: async ctx => {
+        key, opts, act: async ctx => {
           const m = ctx.model;
           const u = m ? m.userData : {};
           if (opts.consume) for (const [k, n] of Object.entries(opts.consume)) useWorkshopSupply(k, n, title);
           let part = null;
           const host = m && (m.userData.inner || m);
+          if (opts.part) await wshStepIn(ctx, key);
           if (host && opts.part) {
             part = amFindPart(host);
             if (!part) {
@@ -314,25 +333,30 @@ function postStop(key, title, ms, anim, opts = {}) {
               if (wshHolding()) await wshPut(part); else part.visible = true;
             }
           }
+          // (opts.clean: the station that takes the last powder or gel off it, or a hot one. The part is in: his gloves
+          // come off here, before he starts it, and he takes it out clean with bare hands)
+          if (opts.clean) await nitrileDone(ctx, key);
           // his hands on the part (or on the station) while it is worked; in a glove box, in its gloves at the ports,
           // working the part inside (the part itself is out of his reach behind the glass: 50-80 cm live)
           const P = new THREE.Vector3(), ports = m && AM_PORTS[key];
           let tt = 0;
           // (held: a waiting or checking clip no longer folds his arms away from it)
-          const free = ports ? wshHands(() => ({ l: wshWorld(m, ports[0][0] + Math.sin(tt * 2.1) * 0.015, ports[0][1], ports[0][2] - 0.02 - Math.abs(Math.sin(tt * 1.3)) * 0.02), r: wshWorld(m, ports[1][0] + Math.cos(tt * 1.7) * 0.015, ports[1][1], ports[1][2] - 0.02 - Math.abs(Math.cos(tt * 1.1)) * 0.02) }))
-            : part ? wshHands(() => { part.updateMatrixWorld(true); const c = new THREE.Box3().setFromObject(part).getCenter(P); return { l: c.clone().add(new THREE.Vector3(-0.06, 0.02, 0)), r: c.clone().add(new THREE.Vector3(0.06, 0.02, 0)) }; }) : () => {};
+          const free = ports ? wshHands(() => wshPair(wshWorld(m, ports[0][0] + Math.sin(tt * 2.1) * 0.015, ports[0][1], ports[0][2] - 0.02 - Math.abs(Math.sin(tt * 1.3)) * 0.02), wshWorld(m, ports[1][0] + Math.cos(tt * 1.7) * 0.015, ports[1][1], ports[1][2] - 0.02 - Math.abs(Math.cos(tt * 1.1)) * 0.02)))
+            : part ? wshHands(() => { part.updateMatrixWorld(true); const c = new THREE.Box3().setFromObject(part).getCenter(P); const y = typeof keloGroup !== 'undefined' && keloGroup ? keloGroup.rotation.y : Math.PI, ax = Math.cos(y) * 0.06, az = -Math.sin(y) * 0.06; return { l: c.clone().add(new THREE.Vector3(-ax, 0.02, -az)), r: c.clone().add(new THREE.Vector3(ax, 0.02, az)) }; }) : () => {};
           const cake = part && opts.decake ? part.getObjectByName('amCake') : null;
           try { await machineStep(ctx, title, ms, (k, t) => { tt = t; if (anim) anim(u, k, t, part); if (cake) { cake.visible = k < 0.95; cake.scale.set(1 - k * 0.5, Math.max(0.01, 1 - k), 1 - k * 0.5); } }, opts.speech); } finally { free(); }
           if (cake && cake.parent) cake.parent.remove(cake);
-          if (wshLeaving()) return true;   // (it runs by itself with the part inside: he comes back for it)
+          if (wshLeaving()) { await nitrileDone(ctx); return true; }   // (it runs by itself with the part inside: he comes back for it)
           // (cut off its build plate: the plate stays in the station, the part comes out alone)
           if (part && opts.offPlate) amOffPlate(part, host);
           // (the last station: the finished part stays where it is, shown)
           if (part && opts.keep) { part.userData.amPart = false; part.userData.amKept = true; if (opts.after) opts.after(u); machineSkill(key, 3); return true; }
+          if (part && part.parent && key === 'furnace') await gloveFor(ctx, 'heat', key, 'Still hot: the long gloves on.');
           if (part && part.parent) { if (!(await wshTake(part)) && part.parent) part.parent.remove(part); }
           if (part && part.parent && !part.visible) part.parent.remove(part);
           if (opts.after) opts.after(u);
           machineSkill(key, 3);
+          if (key === 'furnace') await amCoolDown(ctx);
           return true;
         }
       };
@@ -383,21 +407,53 @@ function amOffPlate(part, host) {
       host.attach(pl);
       pl.userData.amOldPlate = true;
     }
+const AM_TRAY_Z = 0.13;   // (the PolyJet prints it near the front edge of its tray, in his reach)
 // Where it comes out of the printer, in the printer's space
 function amOutAt(key, u) {
       const o = AM_OUT[key] || {};
       if (o.at === 'chamber' && u.chamber) return u.chamber.position.clone().add(new THREE.Vector3(0, -0.01, 0.04));
       if (o.at === 'unit' && u.unit) return u.unit.position.clone().add(new THREE.Vector3(0, 0.45, 0));
-      if (o.at === 'tray' && u.tray) return u.tray.position.clone().add(new THREE.Vector3(0, 0.012, 0));
+      if (o.at === 'tray' && u.tray) return u.tray.position.clone().add(new THREE.Vector3(0, 0.012, AM_TRAY_Z));
       const p = u.plate || { y: 0.5 };
       return new THREE.Vector3(p.x || 0, p.y || 0.5, p.z || 0);
+    }
+// What clings to a part as it comes out of the big printers: loose powder, or uncured resin and gel. He lifts it out in
+// nitrile gloves and keeps them on until it is in the station that cleans it (postStop opts.clean).
+const AM_DIRTY = {
+  sls: 'It is packed in loose nylon powder: gloves on.', mjf: 'It is packed in loose nylon powder: gloves on.',
+  dmls: 'Metal powder all over it: gloves on.', binder: 'Metal powder all over it: gloves on.', ebm: 'Titanium powder all over it: gloves on.',
+  polyjet: 'Sticky with gel and uncured resin: gloves on.'
+};
+// Out of the furnace, or the DED cell, in his heat gloves: onto the firebrick by the glove stand until bare hands can take it
+async function amCoolDown(ctx) {
+      if (typeof gloveTray !== 'function' || !workGloveWorn()) return;
+      if (!(await gloveTray(ctx, { title: 'Letting it cool on the firebrick', speech: 'A minute on the brick before I touch it with bare hands.', ms: 2500, hot: 0.45 })) && !wshHolding()) await gloveDone(ctx);
+    }
+// Collecting what a station did by itself (the wire EDM, the furnace), with the job's own part in it: in nitrile gloves out
+// of the wet tank, in heat gloves out of the furnace. (It was collected as out of the printer: a new part taken from 12 m away)
+async function amStationCollect(ctx, title, name, size) {
+      const key = ctx.def.key, m = ctx.model, host = m.userData.inner || m, hot = key === 'furnace', rec = wsCycleRun && wsCycleRun.rec, stop = rec && (wsCycleRun.plan && wsCycleRun.plan.stops || [])[rec.stopIdx || 0], opts = stop && stop.opts || {};
+      await gloveFor(ctx, hot ? 'heat' : 'nitrile', key, hot ? 'Still hot inside: the long gloves on.' : 'Wet from the tank, and the metal dust sticks: gloves on.');
+      ctx.say(hot ? 'Taking the part out of the furnace' : key === 'edm' ? 'Taking the part and the plate out of the tank' : title);
+      let part = amFindPart(host);
+      if (!part) { part = amMark(wsPartOn(host, name, opts.size || size), name); host.add(part); }   // (after a reload)
+      if (opts.offPlate) amOffPlate(part, host);
+      if (!hot) await wshStepIn(ctx, key);
+      if (hot && host.userData.door) await ctx.animate(700, k => { host.userData.door.rotation.y = -1.2 * k * k * (3 - 2 * k); });
+      await ctx.wait(300);
+      await wshTake(part); if (part.parent) part.parent.remove(part);
+      if (opts.after) opts.after(m.userData);
+      machineSkill(key, 3);
+      if (hot) await amCoolDown(ctx);
     }
 // Collecting a big printer's build (js/machines.js wsCollectCycle, plan.collect): the machine idled, the build unit
 // rolled out by its handle (MJF), then the piece lifted out into his hands. size: the part's size
 async function amBigCollect(ctx, title, key, name, size = 0.14) {
       const m = ctx.model;
       if (!m) return;
+      if (ctx.def && ctx.def.key !== key) return amStationCollect(ctx, title, name, size);
       const inner = m.userData.inner || m, u = inner.userData;
+      if (AM_DIRTY[key]) await nitrileFor(ctx, key, AM_DIRTY[key]);
       ctx.say(title);
       if (u.tower) mmSetTower(u.tower, 'idle');
       if (u.window) wsGlowSet(u.window, 0);
@@ -433,6 +489,7 @@ async function amBigCollect(ctx, title, key, name, size = 0.14) {
         inner.add(piece);
       }
       ctx.say(key === 'mjf' ? 'Digging the part out of the build unit' : key === 'polyjet' ? 'Taking the part off the tray' : 'Lifting it out');
+      if (key !== 'mjf') await wshStepIn(ctx, key);
       await ctx.wait(400);
       await wshTake(piece);
       if (piece.parent) piece.parent.remove(piece);
@@ -971,10 +1028,12 @@ async function amCollect(ctx, title, rec) {
       if (key === 'wash' || key === 'cure') {
         ctx.say(title);
         const part = amFindPart(m), u = (m.userData.inner || m).userData;
+        if (key === 'wash') await nitrileFor(ctx, key, 'It is still sticky with resin: gloves on.');
         if (u.basket) { const y0 = u.basket.position.y; await ctx.animate(800, k => { u.basket.position.y = y0 + (0.36 - y0) * k; if (part) part.position.y = u.basket.position.y + 0.04; }); }
         if (part) { await wshTake(part); if (part.parent) part.parent.remove(part); }
         return;
       }
+      if (AM_RESIN.includes(key)) await nitrileFor(ctx, key, 'Wet resin on it: gloves on first.');
       await amOffThePlate(ctx, m, title);
     }
 // A print that failed while he was away: off the bed in his hands and away (one stuck to the tank's film, out of
@@ -982,9 +1041,12 @@ async function amCollect(ctx, title, rec) {
 async function amClearFailed(ctx) {
       const part = amFindPart(ctx.model);
       if (!part) return;
+      const wet = part.visible && ctx.def && AM_RESIN.includes(ctx.def.key);
+      if (wet) await nitrileFor(ctx, ctx.def.key, 'Wet resin on it: gloves on first.');
       if (part.visible) await wshTake(part);
       if (part.parent) part.parent.remove(part);
       await wshLetGo();
+      if (wet) await nitrileDone(ctx);
     }
 // The print from wherever it is into his hands (he walks to it), when it is not there already
 async function amFetch(ctx) {
@@ -993,6 +1055,7 @@ async function amFetch(ctx) {
         const m = typeof wsModels !== 'undefined' && wsModels[key];
         const part = amFindPart(m);
         if (!part) continue;
+        if (key === 'wash' || AM_RESIN.includes(key)) await nitrileFor(ctx, key, 'Wet resin on it: gloves on first.');
         await wshToStand(ctx, key);
         if (key === 'wash' || key === 'cure') { const ok = await wshTake(part); if (part.parent) part.parent.remove(part); return ok; }
         return amOffThePlate(ctx, m, 'Taking the print off the plate');
@@ -1014,6 +1077,7 @@ function amBenchStop({ clip = false, size = 0.14 } = {}) {
           bench.add(piece);
           ctx.say('Setting it down on the bench');
           await wshPut(piece);
+          await nitrileDone(ctx, 'printbench');
           if (clip) {
             const cutter = bench.userData.wshTools && bench.userData.wshTools['flush-cutter'];
             const top = new THREE.Vector3();
@@ -1232,11 +1296,12 @@ function resinPlan(def, job, prefix, products, label) {
             key, act: async ctx => {
               const u = ctx.model.userData.inner.userData;
               useWorkshopSupply('gloves', 1, 'Resin printing');
+              await nitrileFor(ctx, key, 'Resin is nasty on skin: nitrile gloves first.');
               // the cover up, his hands at the tank while he fills it, the cover shut again
               const inner = ctx.model.userData.inner;
               await amCover(ctx, inner, true);
               const free = wshHands(() => ({ l: wshWorld(inner, -0.11, 0.24, 0.1), r: wshWorld(inner, 0.11, 0.24, 0.1) }), false);
-              try { await machineStep(ctx, 'Shaking the resin, filling the tank', 2000, () => {}, 'Nitrile gloves on. Shake the resin well, fill the tank to the line.'); } finally { free(); }
+              try { await machineStep(ctx, 'Shaking the resin, filling the tank', 2000, () => {}, 'Shake the resin well, fill the tank to the line.'); } finally { free(); }
               await amCover(ctx, inner, false);
               useWorkshopSupply('resin', 1, `${label} print`);
               const part = amMark(wsPartOn(ctx.model.userData.inner, name, 0.1, { y: -0.012 }), name);
@@ -1255,7 +1320,7 @@ function resinPlan(def, job, prefix, products, label) {
                 if (!ok && k > 0.5) part.visible = false; // it stayed stuck to the film in the vat
               });
               wsGlowSet(u.uv, 0);
-              if (wshLeaving()) return true;   // (it prints on by itself: the part grows on the platform until he comes back)
+              if (wshLeaving()) { await nitrileDone(ctx); return true; }   // (it prints on by itself: the part grows on the platform until he comes back)
               if (!ok) {
                 ctx.say(...PRINT_FAILS.resin);
                 await ctx.wait(1500);
@@ -1319,7 +1384,7 @@ registerWorkshopMachine({
   key: 'sls', name: 'EOS Formiga P 110 (SLS)', short: 'SLS printer', kind: 'printer', building: 'north', floor: 1, at: { x: -2.2, z: 3.4, ry: Math.PI / 2 }, size: { w: 2.11, h: 3.53, d: 1.71 }, color: 0xeef0f2,
   emoji: '🟫', skill: 'SLS printing', teaches: ['depowder', 'beadblast'], model: slsPrinterModel,
   wiki: ['Selective laser sintering'], learned: 'SLS spreads thin layers of nylon PA12 powder and a laser sinters each slice; the loose powder holds the part up, so it needs no supports. Afterwards it cools, is dug out and depowdered, then bead blasted smooth. Fine powder means a respirator.',
-  needs: ['pa12', 'respirator', 'blastMedia'], words: [/\bsls\b|selective laser sinter|formiga/i],
+  needs: ['pa12', 'respirator', 'blastMedia', 'gloves'], words: [/\bsls\b|selective laser sinter|formiga/i],
   products: ['An SLS-printed nylon hinge', 'An SLS-printed nylon drone arm', 'An SLS-printed nylon go-kart duct'], makes: [/hinge|duct|drone arm|clip/],
   plan(job) {
     const key = this.key, name = madeName('SLS-printed', 'nylon', job.make, wsPick(this.products));
@@ -1329,8 +1394,11 @@ registerWorkshopMachine({
         {
           key, act: async ctx => {
             const u = ctx.model.userData;
+            await nitrileFor(ctx, key, 'Fine powder: respirator and gloves on.');
             await machineStep(ctx, 'Loading PA12 powder (respirator on)', 2200, null, 'Fresh powder mixed with recycled, into the hopper.');
+            await nitrileDone(ctx, key);
             useWorkshopSupply('pa12', 1, 'SLS build');
+            useWorkshopSupply('gloves', 1, 'Nylon powder');
             mmSetTower(u.tower, 'run');
             await machineStep(ctx, 'Preheating the powder bed', 1600, k => wsGlowSet(u.window, k * 0.5));
             await machineStep(ctx, `Sintering ${wsWhat(name)} layer by layer`, 8000, (k, t) => powderBedFrame(u, k, t));
@@ -1341,7 +1409,7 @@ registerWorkshopMachine({
         },
         postStop('depowder', 'Digging out and depowdering the part', 3500, POST_ANIMS.depowder, { part: name, size: 0.14, decake: true }),
         // (finished in the bead blaster's cabinet, in the north building where it was made)
-        postStop('beadblast', 'Bead blasting it smooth', 3500, POST_ANIMS.blast, { part: name, size: 0.14, consume: { blastMedia: 1 }, keep: true })
+        postStop('beadblast', 'Bead blasting it smooth', 3500, POST_ANIMS.blast, { part: name, size: 0.14, consume: { blastMedia: 1 }, clean: true, keep: true })
       ],
       collect: (ctx, title) => amBigCollect(ctx, title, key, name, 0.14),
       cleanup: wshLetGo,
@@ -1365,7 +1433,7 @@ registerWorkshopMachine({
   emoji: '🔩', skill: 'Metal 3D printing (DMLS)', teaches: ['edm', 'bandsaw', 'furnace'], model: dmlsPrinterModel,
   stand: { x: -2.75, z: 4.8 },
   wiki: ['Selective laser melting', 'Electrical discharge machining'], learned: 'DMLS/SLM melts metal powder with a fibre laser in a chamber flooded with argon so it can\'t oxidise. The part is welded to a steel build plate: it comes off by wire EDM or bandsaw, then gets a stress-relief heat treatment. Metal powder needs a respirator and gloves.',
-  needs: ['steelPowder', 'argonHP', 'respirator', 'gloves', 'edmWire'], words: [/\bdmls\b|\bslm\b|metal (3d )?print|laser melt|m ?290/i],
+  needs: ['steelPowder', 'argonHP', 'respirator', 'gloves', 'heatGloves', 'edmWire'], words: [/\bdmls\b|\bslm\b|metal (3d )?print|laser melt|m ?290/i],
   products: ['A DMLS-printed stainless steel bracket', 'A DMLS-printed stainless rocket nozzle', 'A DMLS-printed stainless manifold'], makes: [/nozzle|manifold|metal bracket/],
   plan(job) {
     const key = this.key, name = madeName('DMLS-printed', 'stainless', job.make, wsPick(this.products));
@@ -1376,7 +1444,9 @@ registerWorkshopMachine({
           key, act: async ctx => {
             const u = ctx.model.userData;
             useWorkshopSupply('gloves', 1, 'Metal powder');
+            await nitrileFor(ctx, key, 'Metal powder: respirator and gloves on.');
             await machineStep(ctx, 'Loading 316L powder (respirator on)', 2200, null, 'The powder goes in through the glove ports.');
+            await nitrileDone(ctx, key);
             useWorkshopSupply('steelPowder', 1, 'DMLS build');
             useWorkshopSupply('argonHP', 1, 'Argon purge');
             mmSetTower(u.tower, 'wait');
@@ -1388,7 +1458,7 @@ registerWorkshopMachine({
           }
         },
         postStop('edm', 'Wire EDM cutting it off the build plate', 4000, POST_ANIMS.edm, { part: name, size: 0.16, consume: { edmWire: 1 }, offPlate: true, speech: 'A brass wire and a lot of tiny sparks, under water.' }),
-        postStop('furnace', 'Stress-relief heat treatment', 4000, POST_ANIMS.furnace, { part: name, size: 0.16, speech: 'Two hours at 650 degrees takes the stress out of the metal.' }),
+        postStop('furnace', 'Stress-relief heat treatment', 4000, POST_ANIMS.furnace, { part: name, size: 0.16, clean: true, speech: 'Two hours at 650 degrees takes the stress out of the metal.' }),
         amBenchStop({ size: 0.16 })
       ],
       collect: (ctx, title) => amBigCollect(ctx, title, key, name, 0.16),
@@ -1416,7 +1486,7 @@ registerWorkshopMachine({
   key: 'mjf', name: 'HP Jet Fusion 5200 (MJF)', short: 'MJF printer', kind: 'printer', floor: 1, at: { x: -3.0, z: 6.7, ry: Math.PI }, size: { w: 1.5, h: 1.5, d: 0.8 }, color: 0xeef0f2,
   emoji: '🟫', skill: 'MJF printing', teaches: ['mjfstation', 'beadblast'], model: mjfPrinterModel, stand: { x: -3.0, z: 5.6 },
   wiki: ['Multi Jet Fusion'], learned: 'Multi Jet Fusion spreads PA12 powder, jets a fusing agent where the part goes and a detailing agent round its edges, then an infrared lamp fuses the layer. The build unit cools for hours before unpacking at the processing station, then bead blasting.',
-  needs: ['pa12', 'fusingAgent', 'detailingAgent', 'respirator', 'blastMedia'], words: [/\bmjf\b|multi ?jet fusion|jet fusion|\bhp\b.*print/i],
+  needs: ['pa12', 'fusingAgent', 'detailingAgent', 'respirator', 'blastMedia', 'gloves'], words: [/\bmjf\b|multi ?jet fusion|jet fusion|\bhp\b.*print/i],
   products: ['An MJF-printed nylon go-kart pedal', 'An MJF-printed nylon gear set', 'An MJF-printed nylon lattice insole'], makes: [/pedal|gear set|insole|kart/],
   plan(job) {
     const key = this.key, name = madeName('MJF-printed', 'nylon', job.make, wsPick(this.products));
@@ -1427,8 +1497,11 @@ registerWorkshopMachine({
           key, act: async ctx => {
             const u = ctx.model.userData;
             await amUnitHome(ctx, ctx.model, u.unit);
+            await nitrileFor(ctx, key, 'Fine powder: gloves on.');
             await machineStep(ctx, 'Loading powder, checking the agents', 2000);
+            await nitrileDone(ctx, key);
             useWorkshopSupply('pa12', 1, 'MJF build');
+            useWorkshopSupply('gloves', 1, 'Nylon powder');
             useWorkshopSupply('fusingAgent', 1, 'MJF build');
             useWorkshopSupply('detailingAgent', 1, 'MJF build');
             mmSetTower(u.tower, 'run');
@@ -1449,7 +1522,7 @@ registerWorkshopMachine({
           }
         },
         postStop('mjfstation', 'Brushing and sieving the powder off at the processing station', 3500, POST_ANIMS.unpack, { part: name, size: 0.14 }),
-        postStop('beadblast', 'Bead blasting it clean', 3000, POST_ANIMS.blast, { part: name, size: 0.14, consume: { blastMedia: 1 } }),
+        postStop('beadblast', 'Bead blasting it clean', 3000, POST_ANIMS.blast, { part: name, size: 0.14, consume: { blastMedia: 1 }, clean: true }),
         amBenchStop({ size: 0.14 })
       ],
       collect: (ctx, title) => amBigCollect(ctx, title, key, name, 0.14),
@@ -1479,9 +1552,12 @@ registerWorkshopMachine({
           key, act: async ctx => {
             const u = ctx.model.userData;
             useWorkshopSupply('gloves', 1, 'PolyJet');
+            await nitrileFor(ctx, key, 'Uncured resin in the cartridges: gloves on.');
+            await machineStep(ctx, 'Changing the resin cartridges', 1800);
+            await nitrileDone(ctx, key);
             useWorkshopSupply('polyjetCart', 1, 'PolyJet build');
             useWorkshopSupply('supportCart', 1, 'PolyJet support');
-            const part = wsPartOn(ctx.model, name, 0.22, { y: 0.012 });
+            const part = wsPartOn(ctx.model, name, 0.22, { y: 0.012, z: AM_TRAY_Z });
             part.name = 'amTrayPart';
             u.tray.add(part);
             const full = part.scale.x;
@@ -1500,7 +1576,7 @@ registerWorkshopMachine({
             return true;
           }
         },
-        postStop('waterjet', 'Waterjetting the gel support away', 4000, POST_ANIMS.waterjet, { part: name, size: 0.16 }),
+        postStop('waterjet', 'Waterjetting the gel support away', 4000, POST_ANIMS.waterjet, { part: name, size: 0.16, clean: true }),
         amBenchStop({ size: 0.16 })
       ],
       collect: async (ctx, title) => {
@@ -1514,7 +1590,7 @@ registerWorkshopMachine({
   }
 });
 registerWorkshopMachine({
-  key: 'waterjet', name: 'Support-removal waterjet', short: 'waterjet', kind: 'post', floor: 1, at: { x: 3.35, z: 5.45, ry: Math.PI }, size: { w: 0.8, h: 1.4, d: 0.6 }, stand: { x: 3.35, z: 4.75 },
+  key: 'waterjet', name: 'Support-removal waterjet', short: 'waterjet', kind: 'post', floor: 1, at: { x: -1.45, z: 6.95, ry: Math.PI }, size: { w: 0.8, h: 1.4, d: 0.6 }, stand: { x: -1.45, z: 6.25 },
   learnAs: 'waterjet', skill: 'Support removal', model: waterjetBoothModel
 });
 
@@ -1523,7 +1599,7 @@ registerWorkshopMachine({
   key: 'binder', name: 'ExOne InnoventX (binder jetting)', short: 'binder jet printer', kind: 'printer', floor: 1, at: { x: 1.9, z: 5.45, ry: Math.PI }, size: { w: 1.1, h: 1.5, d: 0.85 }, color: 0xb8bec6,
   emoji: '⚙️', skill: 'Binder jetting', teaches: ['furnace', 'depowder'], model: binderJetModel, stand: { x: 1.9, z: 4.75 },
   wiki: ['Binder jetting', 'Sintering'], learned: 'Binder jetting glues metal powder layer by layer with a liquid binder from an inkjet head, no laser. The "green" part is cured, gently depowdered, then sintered in a furnace near melting point, where it shrinks about a fifth into solid metal.',
-  needs: ['bjPowder', 'binder', 'respirator'], words: [/binder.?jet|exone|innovent/i],
+  needs: ['bjPowder', 'binder', 'respirator', 'gloves', 'heatGloves'], words: [/binder.?jet|exone|innovent/i],
   products: ['A binder-jetted stainless impeller', 'A binder-jetted stainless gear'], makes: [/impeller|gear/],
   plan(job) {
     const key = this.key, name = madeName('binder-jetted', 'stainless', job.make, wsPick(this.products));
@@ -1533,6 +1609,10 @@ registerWorkshopMachine({
         {
           key, act: async ctx => {
             const u = ctx.model.userData;
+            await nitrileFor(ctx, key, 'Metal powder: gloves on.');
+            await machineStep(ctx, 'Filling the powder hopper (respirator on)', 2000, null, 'Steady, no dust in the air.');
+            await nitrileDone(ctx, key);
+            useWorkshopSupply('gloves', 1, 'Metal powder');
             useWorkshopSupply('bjPowder', 1, 'Binder jet build');
             useWorkshopSupply('binder', 1, 'Binder jet build');
             mmSetTower(u.tower, 'run');
@@ -1543,7 +1623,7 @@ registerWorkshopMachine({
           }
         },
         postStop('depowder', 'Carefully depowdering the fragile green part', 3000, POST_ANIMS.depowder, { part: name, size: 0.16, offPlate: true }),
-        postStop('furnace', 'Sintering it in the furnace (it shrinks about 20%)', 5000, POST_ANIMS.furnace, { part: name, size: 0.13 }),
+        postStop('furnace', 'Sintering it in the furnace (it shrinks about 20%)', 5000, POST_ANIMS.furnace, { part: name, size: 0.13, clean: true }),
         amBenchStop({ size: 0.13 })
       ],
       collect: (ctx, title) => amBigCollect(ctx, title, key, name, 0.16),
@@ -1558,26 +1638,47 @@ registerWorkshopMachine({
   key: 'ded', name: 'DED robot cell', short: 'DED cell', kind: 'printer', floor: 1, at: { x: 2.6, z: 0.15, ry: 0 }, size: { w: 1.95, h: 1.7, d: 1.95 }, color: 0xf4b400,
   emoji: '🤖', skill: 'Directed energy deposition', model: dedCellModel, stand: { x: 1.0, z: 0.3 },
   wiki: ['Directed energy deposition'], learned: 'Directed energy deposition feeds metal wire (or powder) into a melt pool made by an arc or laser on a robot arm, under shielding gas, building big near-net shapes bead by bead. The rough part is then machined to size.',
-  needs: ['dedWire', 'shieldGas', 'weldHelmet', 'gloves', 'endMills', 'coolant'], words: [/\bded\b|directed energy|robot arm|wire arc|waam/i],
+  needs: ['dedWire', 'shieldGas', 'weldHelmet', 'heatGloves', 'cutGloves', 'endMills', 'coolant'], words: [/\bded\b|directed energy|robot arm|wire arc|waam/i],
   products: ['A DED-built stainless turbine blade', 'A DED-built stainless flange'], makes: [/turbine|flange|blade/],
   plan(job) {
     const key = this.key, name = madeName('DED-built', 'stainless', job.make, wsPick(this.products));
+    // the part: a stainless flange blank, 125 mm across and 90 mm tall as deposited (about 8.5 kg: by hand), its bottom
+    // on the turntable's plate
+    const blank = model => {
+      const part = amMark(new THREE.Group(), name), p = model.userData.plate;
+      mmCyl(part, 0.1, 0.144, 'steel', 0, 0.072, 0);
+      part.position.set(p.x, p.y, p.z);
+      model.add(part);
+      return part;
+    };
+    const offTable = async (ctx, part) => {
+      const u = ctx.model.userData;
+      // the deposited part off the turntable into his hands, carried to the Haas: he steps into the cell
+      // through its light curtain (the robot parked) to the positioner's front, as it is too far to reach
+      // from outside (118 cm live from the cell's side)
+      await gloveFor(ctx, 'heat', null, 'The part is still hot from the arc: the long gloves on.');
+      const G = amGroup(ctx);
+      if (ctx.walk && G) {
+        const at = wshWorld(ctx.model, u.plate.x, 0, u.plate.z + 0.48), f = wshWorld(ctx.model, u.plate.x, 0, u.plate.z);
+        await ctx.walk(at.x - G.position.x, at.z - G.position.z);
+        if (ctx.face) ctx.face(f.x - G.position.x, f.z - G.position.z);
+      }
+      ctx.say('Lifting the part off the turntable');
+      await wshTake(part);
+      if (part.parent) part.parent.remove(part);
+      await amCoolDown(ctx);
+    };
     return {
       title: `Building ${wsWhat(name)} with the DED robot`, product: name, speech: 'Helmet down. That arc is bright.',
       stops: [
         {
           key, act: async ctx => {
             const u = ctx.model.userData;
-            useWorkshopSupply('gloves', 1, 'DED');
             useWorkshopSupply('dedWire', 1, 'DED build');
             useWorkshopSupply('shieldGas', 1, 'DED shielding gas');
-            // the part: a stainless flange blank, 125 mm across and 90 mm tall as deposited (about 8.5 kg: by hand),
-            // its bottom on the turntable's plate
-            const part = amMark(new THREE.Group(), name);
-            mmCyl(part, 0.1, 0.144, 'steel', 0, 0.072, 0);
-            part.position.set(u.plate.x, u.plate.y, u.plate.z);
+            const old = amFindPart(ctx.model); if (old && old.parent) old.parent.remove(old);
+            const part = blank(ctx.model);
             part.scale.y = 0.01;
-            ctx.model.add(part);
             mmSetTower(u.tower, 'run');
             await machineStep(ctx, `Depositing ${wsWhat(name)} bead by bead`, 9000, (k, t) => {
               const a = t * 2.4;
@@ -1591,21 +1692,11 @@ registerWorkshopMachine({
               u.tip.visible = Math.random() > 0.1;
               wsGlowSet(u.tip, 0.7 + Math.random() * 0.3);
             });
+            if (wshLeaving()) return true;   // (it goes on by itself: he comes back for the part, collect below)
             wsGlowSet(u.tip, 0);
             mmSetTower(u.tower, 'idle');
             part.rotation.y = 0;
-            // the deposited part off the turntable into his hands, carried to the Haas: he steps into the cell
-            // through its light curtain (the robot parked) to the positioner's front, as it is too far to reach
-            // from outside (118 cm live from the cell's side)
-            const G = amGroup(ctx);
-            if (ctx.walk && G) {
-              const at = wshWorld(ctx.model, u.plate.x, 0, u.plate.z + 0.48), f = wshWorld(ctx.model, u.plate.x, 0, u.plate.z);
-              await ctx.walk(at.x - G.position.x, at.z - G.position.z);
-              if (ctx.face) ctx.face(f.x - G.position.x, f.z - G.position.z);
-            }
-            ctx.say('Lifting the part off the turntable');
-            await wshTake(part);
-            if (part.parent) part.parent.remove(part);
+            await offTable(ctx, part);
             return true;
           }
         },
@@ -1623,6 +1714,7 @@ registerWorkshopMachine({
               part.position.set(0, 0.12, 0);
               u.vise.add(part);
               ctx.say('Clamping the part in the vise');
+              await wshStepIn(ctx, 'haasvs1');
               await wshPut(part);
               if (prev) prev.visible = false;
               u.vise.userData.stock = part;
@@ -1638,13 +1730,24 @@ registerWorkshopMachine({
             }
             machineSkill('haasvs1', 3);
             // and out of the vise into his hands, to the printer bench
-            if (part) { ctx.say('Taking the machined part out of the vise'); await wshTake(part); if (part.parent) part.parent.remove(part); }
+            if (part) {
+              await gloveFor(ctx, 'cut', 'haasvs1', 'Fresh off the end mill, every edge is sharp: cut gloves on.');
+              ctx.say('Taking the machined part out of the vise'); await wshStepIn(ctx, 'haasvs1'); await wshTake(part); if (part.parent) part.parent.remove(part);
+              if (workGloveWorn()) await gloveTray(ctx, { title: 'Breaking the sharp edges with a file', speech: 'A few strokes on every edge, then I can hold it bare-handed.', ms: 3500 });
+            }
             return true;
           }
         },
         amBenchStop({ size: 0.14 })
       ],
       cleanup: wshLetGo,
+      collect: async ctx => {
+        const u = ctx.model.userData;
+        const part = amFindPart(ctx.model) || blank(ctx.model);   // (made again after a reload)
+        part.scale.y = 1; part.rotation.y = 0;
+        wsGlowSet(u.tip, 0); u.tip.visible = false; mmSetTower(u.tower, 'idle');
+        await offTable(ctx, part);
+      },
       finish: printerFinish(key, name, 'DED cell')
     };
   }
@@ -1666,6 +1769,9 @@ registerWorkshopMachine({
           key, act: async ctx => {
             const u = ctx.model.userData;
             useWorkshopSupply('gloves', 1, 'Titanium powder');
+            await nitrileFor(ctx, key, 'Titanium powder: respirator and gloves on.');
+            await machineStep(ctx, 'Loading the titanium powder (respirator on)', 2000, null, 'It can catch fire as dust, so slowly.');
+            await nitrileDone(ctx, key);
             useWorkshopSupply('tiPowder', 1, 'EBM build');
             mmSetTower(u.tower, 'wait');
             await machineStep(ctx, 'Pumping the chamber down to a vacuum', 3000, k => { if (u.vac) u.vac.rotation.z = -k * 2.6; }, 'An electron beam only works in a vacuum.');
@@ -1677,7 +1783,7 @@ registerWorkshopMachine({
             return true;
           }
         },
-        postStop('depowder', 'Blasting the powder cake off and recovering the powder', 3500, POST_ANIMS.depowder, { part: name, size: 0.15, decake: true, offPlate: true }),
+        postStop('depowder', 'Blasting the powder cake off and recovering the powder', 3500, POST_ANIMS.depowder, { part: name, size: 0.15, decake: true, offPlate: true, clean: true }),
         amBenchStop({ size: 0.15 })
       ],
       collect: (ctx, title) => amBigCollect(ctx, title, key, name, 0.15),

@@ -60,6 +60,7 @@ const keloMotion = {
   desiredYaw: 0,       // which way his path wants him to go
   yawError: 0,         // desiredYaw - heading (for the head leading the body, js/humanize.js)
   pivot: false,        // turning on the spot
+  back: false,         // walking backwards (js/pushroute.js)
   lastCall: -1,
   frameT: null,        // the time of the last frame that finished (keloSmoothRoot)
   lastX: null, lastZ: null,
@@ -200,6 +201,10 @@ function keloLocomote(dist, dt, t) {
           return [moved > 1e-9 ? mx / moved : Math.sin(m.heading), moved > 1e-9 ? mz / moved : Math.cos(m.heading), moved];
         }
       }
+      // Pushing a barrow, compactor or roller: a way with room for the tool, backing out where he can't turn (js/pushroute.js)
+      m.back = false;
+      const pushed = typeof pushRouteStep === 'function' ? pushRouteStep(m, p, dt) : null;
+      if (pushed) return pushed;
       // Which way the path wants him to go: a point a little way along it, so corners are rounded
       const [dx, dz] = nextPathDirection(p.x, p.z, state.targetPos, dt);
       let wantX = dx, wantZ = dz;
@@ -247,6 +252,7 @@ function keloLocomote(dist, dt, t) {
 
       // Turn: the rate eases in and out (no instant snaps), and is capped
       let maxRate = gait ? gait.turnRate : (m.pivot ? KELO_GAIT.pivotRate : KELO_GAIT.turnRate);
+      if (!gait && typeof pushTurnCap === 'function' && pushTurnCap()) maxRate = Math.min(maxRate, pushTurnCap());   // (a barrow or roller in his hands, js/pushtools.js)
       if (drv && drv.rateCap !== undefined) maxRate = Math.min(maxRate, drv.rateCap);
       // (an articulated rig may steer away from the way it wants to go, to swing wide: drv.steerErr, js/driving.js)
       const steer = drv && drv.steerErr !== undefined ? drv.steerErr : err;
@@ -343,6 +349,10 @@ function keloLocomote(dist, dt, t) {
         // step: put outside at once it jumped 2.4 u in one frame, BUG-138. Never less than it moved in)
         if (state.riding) keloEaseOut(p, qx, qz, piece + KELO_EASE_OUT);
       }
+      // (he stood within something he was working on, and it is solid to him again now that he goes elsewhere: he walks
+      // out of it over a few steps, not in one frame)
+      const shoved = Math.hypot(p.x - x0, p.z - z0), most = step + 2.5 * dt;
+      if (!drv && !state.riding && shoved > most && shoved < 1.5) { p.x = x0 + (p.x - x0) * most / shoved; p.z = z0 + (p.z - z0) * most / shoved; }
       const mx = p.x - x0, mz = p.z - z0, moved = Math.hypot(mx, mz);
       if (moved > 1e-9) { sx = mx / moved; sz = mz / moved; }
       if (step > 0.02 && moved < step * 0.25) { m.speed *= 0.4; m.acc = Math.min(0, m.acc); }

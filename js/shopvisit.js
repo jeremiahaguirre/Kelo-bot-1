@@ -28,13 +28,13 @@ const SV_BLDS = {
 // registries each time it opens, svAreaNote)
 const SV_AREAS = [
   { key: 'hangar', bld: 'shop', icon: '✈️', name: 'Hangar & Assembly', short: 'Hangar', floor: 1, note: 'build bays, parking, bridge crane' },
-  { key: 'wing', bld: 'shop', icon: '🛠️', name: 'North wing', short: 'Wing', floor: 1, note: 'racking, forklift charger' },
+  { key: 'wing', bld: 'shop', icon: '🛠️', name: 'North wing', short: 'Wing', floor: 1, note: 'welding, plasma table, racking, forklift charger' },
   { key: 'f1', bld: 'shop', icon: '1', name: 'Floor 1 (printing and finishing)', short: 'Floor 1', floor: 1, note: '3D printers, post-processing, waterjet, weld bay' },
   { key: 'f2', bld: 'shop', icon: '2', name: 'Floor 2 (electronics)', short: 'Floor 2', floor: 2, note: 'PCB line, laser' },
-  { key: 'f3', bld: 'shop', icon: '3', name: 'Floor 3 (glass and wood)', short: 'Floor 3', floor: 3, note: 'glass studio, woodshop' },
+  { key: 'f3', bld: 'shop', icon: '3', name: 'Floor 3 (glass)', short: 'Floor 3', floor: 3, note: 'glass blowing studio' },
   { key: 'n1', bld: 'north', icon: '1', name: 'North building, floor 1 (large CNC mills)', short: 'Floor 1', floor: SV_NB + 1, note: 'Haas GM-2-5AX and VS-1, the VS-3 in its bay at the back, freight lift' },
   { key: 'n2', bld: 'north', icon: '2', name: 'North building, floor 2 (industrial 3D printing)', short: 'Floor 2', floor: SV_NB + 2, note: 'metal and powder printers, PolyJet, bead blaster, wire EDM, furnace' },
-  { key: 'n3', bld: 'north', icon: '3', name: 'North building, floor 3', short: 'Floor 3', floor: SV_NB + 3, note: 'the AltMill CNC router, stair and freight lift landing' },
+  { key: 'n3', bld: 'north', icon: '3', name: 'North building, floor 3 (woodshop)', short: 'Floor 3', floor: SV_NB + 3, note: 'woodworking machines with dust collection, bench, spray booth, the AltMill CNC router' },
   { key: 'n4', bld: 'north', icon: '4', name: 'North building, floor 4 (CNC routers)', short: 'Floor 4', floor: SV_NB + 4, note: 'CNC routers, dust collector, freight lift' },
   { key: 'hall', bld: 'hall', icon: '🔧', name: 'Garage hall (north yard)', short: 'Garage hall', floor: 1, note: 'car garage: two-post, four-post and column lifts, service pit, tire and brake machines, drive-through and wash bay' },
   { key: 'hangar2', bld: 'hangar2', icon: '🛩️', name: 'Big hangar (north yard)', short: 'Big hangar', floor: 1, note: '2 build bays, 3 parking bays, bridge crane' }
@@ -88,8 +88,8 @@ function svGeo() {
         { floor: 3, to: 2, r: L(-6.95, -6.15, 3.3, 6.6), arrive: P(-5.3, 6.95, Math.PI / 2) }
       ];
       // Stepping onto the freight elevator (its landing gate) offers a ride
-      const lift = { 1: L(3.9, 7.7, 4.4, 7.2), 2: L(2.85, 3.75, 4.9, 7.1), 3: L(2.85, 3.75, 4.9, 7.1) };
-      const liftSpot = f => f > SV_NB && geoN ? geoN.liftSpot : P(lx0 - 0.65, WS_LIFT_GATE, Math.PI);
+      const lift = { 1: L(3.9, 7.7, 4.4, 6.1), 2: L(2.85, 3.75, ...WS_LIFT_GAP[2]), 3: L(2.85, 3.75, ...WS_LIFT_GAP[3]) };
+      const liftSpot = f => f > SV_NB && geoN ? geoN.liftSpot : P(lx0 - 0.65, wsLiftGateZ(f), Math.PI);
       const toW = c => ({ x: S.x + c.x, z: S.z + c.z, r: c.r });
       // (the same obstacles his own indoor routes use: every machine in WORKSHOP_MACHINES, the
       // elevator's open edges, the deck columns; vehicles and Kelo-1 are added each frame instead)
@@ -175,7 +175,7 @@ function svGeoNorth() {
       for (let n = 2; n <= floors; n++) starts['n' + n] = { floor: SV_NB + n, ...liftSpot };
       // (floors 2 and 4: between the rows on the main aisle, looking down it past the machines)
       [2, 4].forEach(n => { if (floors >= n) starts['n' + n] = { floor: SV_NB + n, x: X + main.x, z: Z + lz1 + 2.5, yaw: 0 }; });
-      // (floor 3: the AltMill router at the west row's north end: on the main aisle 4 units south of it, facing it)
+      // (floor 3, the woodshop: on the main aisle 4 units south of the AltMill, at the west row's north end, facing it)
       const am = typeof WORKSHOP_MACHINES !== 'undefined' && WORKSHOP_MACHINES.altmill && WORKSHOP_MACHINES.altmill.floor === 3 && WORKSHOP_MACHINES.altmill.at;
       if (floors >= 3 && am) starts.n3 = { floor: SV_NB + 3, x: X + main.x, z: Z + am.z + 4, yaw: Math.atan2(am.x - main.x, -4) };
       return { area: N(-hx, hx, -hz, hz), bayArea: N(Y.x0, Y.x1, Y.z0, Y.z1), rects, bayRects, circles, zones, lift, liftSpot, starts, floors };
@@ -390,6 +390,7 @@ function svAreaNote(a) {
 // A machine's kind for the notes; the north building's CNC machines are routers (floor 4) and the
 // gantry mill (floor 1), named as such
 function svKindLabel(d) {
+      if (d.key === 'plasma') return 'plasma table';
       if (d.building === 'north' && d.kind === 'cnc') return d.mill ? 'CNC mills' : 'CNC routers';
       return SV_KIND[d.kind] || d.kind;
     }

@@ -590,10 +590,12 @@ function farmSinkOldGround() {
           o.getMatrixAt(i, mtx); p.setFromMatrixPosition(mtx);
           if (p.x > C.minX && p.x < C.maxX && p.z > C.minZ && p.z < C.maxZ) { o.setMatrixAt(i, zero); n++; }
         }
-        if (n) o.instanceMatrix.needsUpdate = true;
+        if (n) { o.instanceMatrix.needsUpdate = true; farmInstancedBounds(o); }
         farmSunk.add(o);
       });
     }
+// (js/perf.js; the farm's own tests build it without that file)
+function farmInstancedBounds(mesh) { if (typeof perfInstanceBounds === 'function') perfInstanceBounds(mesh); else mesh.computeBoundingSphere(); }
 function farmBuildGround() {
       const S = farmSite();
       if (!S || typeof groundGridMesh !== 'function' || !scene) return;
@@ -690,24 +692,8 @@ function farmRefreshWild() {
           mesh.setMatrixAt(i, m);
         });
         mesh.instanceMatrix.needsUpdate = true;
-        mesh.computeBoundingSphere ? mesh.computeBoundingSphere() : null;
         farmInstancedBounds(mesh);
       });
-    }
-// Instanced meshes: a bounding sphere/box over every copy, so frustum culling and js/chunks.js see them
-function farmInstancedBounds(mesh) {
-      const box = new THREE.Box3(), m = new THREE.Matrix4(), v = new THREE.Vector3();
-      mesh.geometry.computeBoundingSphere();
-      const r = mesh.geometry.boundingSphere.radius * 2;
-      for (let i = 0; i < mesh.count; i++) {
-        mesh.getMatrixAt(i, m); v.setFromMatrixPosition(m);
-        if (m.elements[0] === 0 && m.elements[5] === 0) continue;
-        box.expandByPoint(v);
-      }
-      if (box.isEmpty()) box.set(new THREE.Vector3(), new THREE.Vector3());
-      box.expandByScalar(r);
-      mesh.geometry.boundingBox = box;
-      mesh.geometry.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
     }
 
 // The lane's gravel and the farm roads (one mesh), drawn as built

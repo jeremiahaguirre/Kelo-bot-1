@@ -8,10 +8,11 @@ const root = path.join(__dirname, '..'), REF = process.argv[3] || 'origin/main',
 const now = f => fs.readFileSync(path.join(root, f), 'utf8'), was = f => execFileSync('git', ['show', `${REF}:${f}`], { cwd: root, encoding: 'utf8', maxBuffer: 1e8 });
 // (each in a scope of its own, without the hooks into the game's route planner and frame loop)
 const pack = src => `(() => { const findPath = null, keloEveryFrame = null, state0 = 0;\n${src}\nreturn { manDistMap, manPlan, manPlanJob, manLoop, manHardGrid, manRouteTarget }; })()`;
+const fn = (src, name) => src.match(new RegExp(`^function ${name}\\([\\s\\S]*?\\n    \\}`, 'm'))[0];
 (async () => {
   const srv = await serve(path.resolve(process.argv[2])), { browser, page, errors } = await boot(srv, { level: 'balanced', nodraw: true, width: 320, height: 200, settle: 1000 });
   const cdp = await page.context().newCDPSession(page);
-  const put = await cdp.send('Runtime.evaluate', { expression: `var __was = ${pack(was('js/manoeuvre.js'))}, __now = ${pack(now('js/manoeuvre.js'))}; 0` });
+  const put = await cdp.send('Runtime.evaluate', { expression: `var __was = ${pack(was('js/manoeuvre.js'))}, __now = ${pack(now('js/manoeuvre.js'))}; ${fn(was('js/scene.js'), 'pathBlockedGrid').replace('pathBlockedGrid(', '__wasGrid(')}\nvar __nowGrid = pathBlockedGrid; 0` });
   if (put.exceptionDetails) throw new Error(put.exceptionDetails.exception.description);
   const out = await page.evaluate(({ TURNS, SEED }) => {
     let s = SEED >>> 0; const rnd = () => { s = (s + 0x6D2B79F5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -39,11 +40,23 @@ const pack = src => `(() => { const findPath = null, keloEveryFrame = null, stat
       time('widen', () => drvDilate(hard, 1));
       R.maps++; for (let c = 0; c < m0.length; c++) if (m0[c] !== m1[c]) { R.mapWrong++; break; }
     }
+    // the walking grid: every obstacle as it stands, some moved, some turned, some taken away
+    R.grids = 0; R.gridWrong = 0; R.obstacles = worldObstacles.length; const riding = state.riding, all = worldObstacles; state.riding = null;
+    for (let i = 0; i < 120; i++) {
+      const p = () => ({ x: PATH_MIN_X + 2 + rnd() * (PATH_COLS * PATH_CELL - 4), z: PATH_MIN_Z + 2 + rnd() * (PATH_ROWS * PATH_CELL - 4) }), near = all[Math.floor(rnd() * all.length)];
+      const to = i % 3 ? p() : { x: near.x, z: near.z }, from = i % 4 ? p() : { x: near.x + near.r * 0.9, z: near.z }, o = all[Math.floor(rnd() * all.length)], was = { ...o };
+      if (i % 2) { o.x += rnd() * 4 - 2; if (o.hw !== undefined && i % 6 === 1) o.rot = rnd() * 3; if (i % 10 === 3) o.r *= 1.2; }
+      worldObstacles = i % 5 ? all : all.filter(() => rnd() > 0.1);
+      const g0 = time('was walking grid', () => __wasGrid(to, from)), g1 = time('new walking grid', () => __nowGrid(to, from));
+      R.grids++; for (let c = 0; c < g0.length; c++) if (g0[c] !== g1[c]) { R.gridWrong++; break; }
+      for (const k in o) if (!(k in was)) delete o[k]; Object.assign(o, was); worldObstacles = all;
+    }
+    state.riding = riding;
     state.vehicles = keep;
     const stat = l => { l.sort((x, y) => x - y); return { n: l.length, median: +l[l.length >> 1].toFixed(1), p95: +l[Math.floor(l.length * 0.95)].toFixed(1), worst: +l[l.length - 1].toFixed(1) }; };
     R.wrongPlans = R.wrong.length; R.wrong = R.wrong.slice(0, 3); R.slices = stat(R.slices); R.ms = Object.fromEntries(Object.entries(T).map(([k, l]) => [k, stat(l)]));
     return R;
   }, { TURNS, SEED });
   console.log(JSON.stringify(out, null, 1)); console.log('page errors', errors.length, errors.slice(0, 3).join(' | '));
-  await browser.close(); srv.close(); process.exit(out.wrongPlans || out.mapWrong || out.loopWrong || errors.length ? 1 : 0);
+  await browser.close(); srv.close(); process.exit(out.wrongPlans || out.gridWrong || out.mapWrong || out.loopWrong || errors.length ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

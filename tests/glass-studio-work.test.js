@@ -120,6 +120,7 @@ async function studio() {
         walk: async (x, z) => { keloGroup.position.set(x, 0, z); keloGroup.updateMatrixWorld(true); clock += 2000; sample('walk'); } };
     }
   `);
+  runInCtx(ctx, `function workGloveWorn() { return null; } async function workGloveOn() { return false; } async function gloveDone() {}`);   // (js/workgloves.js: its own test)
   runInCtx(ctx, fs.readFileSync(path.join(ROOT, 'js/glassstudio.js'), 'utf8'));
   return { ctx, THREE };
 }

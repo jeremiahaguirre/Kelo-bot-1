@@ -55,9 +55,16 @@ function laWallDetail(W, parent, o) {
       return g;
     }
 
+// What the shops, offices and stages stand on (js/floors.js). Boards run from the door inwards.
+const LA_SHOP_FLOORS = {
+  sunsetThreads: ['wideoak', { color: 0xa98560, turn: 90 }], brightByte: ['porcelain', { size: [0.8, 0.8], color: 0xc9ccce }], casaLuz: ['ceramic', { size: [0.33, 0.33], color: 0xa9603c, contrast: 0.6, tint: 0.12, rough: 0.5 }], starLane: ['terrazzo', {}],
+  arcade: ['carpettile', { color: 0x2b2550 }], pacificSurf: ['wideoak', { color: 0xb08d66, turn: 90 }], iceCream: ['ceramic', { color: 0xf0ece4, check: 0xd58a9b }], beachGear: ['oakfloor', { color: 0x9c8567, turn: 90 }], bikeRental: ['shopfloor', { color: 0xa9aaa6 }],
+  casting: ['carpettile', { color: 0x59616b }], costume: ['vinyl', { color: 0xc4bfb3 }], grip: ['shopfloor', {}], stage: ['shopfloor', { color: 0x5b5a5c, stains: 0.3 }], stage2: ['shopfloor', { color: 0x5b5a5c, stains: 0.3 }], officeTower: ['marble', { size: [1.2, 0.6], bond: 0.5 }]
+};
 function laShopShell(W, opts) {
       const M = laMaterials(), g = new THREE.Group();
-      const { Wd, D, H = 6.4, wall = M.stucco, floor = M.concrete, x, z, ry = 0, name } = opts;
+      const { Wd, D, H = 6.4, wall = M.stucco, x, z, ry = 0, name } = opts;
+      const [fk, fo] = LA_SHOP_FLOORS[opts.id] || ['shopfloor', {}], floor = laFloor(fk, { ...fo, turn: (fo.turn || 0) + Math.round(ry * 180 / Math.PI) }, x - Math.cos(ry) * Wd / 2, z + Math.sin(ry) * Wd / 2);
       g.position.set(x, 0, z);
       g.rotation.y = ry;
       g.name = 'la-shop-' + (opts.id || name);
@@ -97,7 +104,7 @@ function laShopShell(W, opts) {
       g.add(fp);
       W.group.add(g);
       W.roofs = W.roofs || [];
-      W.roofs.push({ roof, group: g, Wd, D, frontExtra: opts.frontExtra || null });
+      W.roofs.push({ roof, group: g, Wd, D, frontExtra: opts.frontExtra || null, shellH: H });
       return { g, roof, F, H, Wd, D };
     }
 let laShopLamp = null;
@@ -401,6 +408,18 @@ async function laAnimateDoor(shop, target, ms = 380) {
       }
     }
 
+// The door closes behind him, once the lens that follows him is out too (it was shut in, and cut across to him after a
+// while); at most a second and a half later
+async function laDoorAfterLens(shop) {
+      const t0 = performance.now(), d = shop.door;
+      while (laRoomFollows(shop) && fcamViewOn() && performance.now() - t0 < 1500) {
+        const p = fcamView.p, q = laShopToLocalInv(shop, { x: p.x - LA_ORIGIN.x, z: p.z - LA_ORIGIN.z });
+        if (q.z > d.z + 0.7 || q.z < d.z - 8) break;
+        await laWait(50);
+      }
+      await laAnimateDoor(shop, 0, 380);
+    }
+
 // --- Buying -------------------------------------------------------------------------------------------
 // What he might buy here: affordable, not already his (wearables and things), and not more than one
 // of each kind of vehicle he's allowed
@@ -435,7 +454,7 @@ function laTillSound() {
           g.gain.setValueAtTime(0.0001, from);
           g.gain.exponentialRampToValueAtTime(gain, from + 0.006);
           g.gain.exponentialRampToValueAtTime(0.0001, from + dur);
-          o.connect(g); g.connect(ctx.destination);
+          o.connect(g); g.connect(typeof keloAudioOut === 'function' ? keloAudioOut(ctx) : ctx.destination);
           o.start(from); o.stop(from + dur + 0.05);
           o.onended = () => g.disconnect();
         };
@@ -548,7 +567,7 @@ async function laShopLeave(shop, S, back, bought) {
       await laWalkLocal([...out.map(v => S(v.x, v.z)), S(shop.entryIn.x, shop.entryIn.z)]);
       await laAnimateDoor(shop, 1, 320);
       await laWalkLocal([S(shop.door.x, shop.door.z + 1.2, LA_CURB)]);
-      laAnimateDoor(shop, 0, 380).catch(() => {});   // (closes behind him; a trip aborted meanwhile just leaves it)
+      laDoorAfterLens(shop).catch(() => {});   // (closes behind him; a trip aborted meanwhile just leaves it)
       laShowRoomOf(shop, false);
       if (bought && bought.kind !== 'food' && typeof setCarriedObject === 'function' && carriedObject) setCarriedObject(null, 0, { stow: true });
       if (typeof renderAllUI === 'function') renderAllUI();
@@ -754,9 +773,35 @@ function laShowRoomOf(shop, inside) {
       if (r) { r.roof.visible = !inside; if (r.frontExtra) r.frontExtra.visible = !inside; }
       laWorld.inside = inside ? shop.id : null;
       // the follow view looks down into the room while he is in it, then hands back to the usual view
-      laTrip.room = inside ? shop : null;
+      laTrip.room = inside ? shop : null; shop.shellKept = false;
       if (!inside) { laTrip.camCur = null; if (typeof exploreSyncFromCamera === 'function' && typeof exploreCam !== 'undefined' && exploreCam.ready) try { exploreSyncFromCamera(); } catch (e) {} }
       if (typeof laInteriorLight === 'function') laInteriorLight(inside ? shop : null);
+    }
+
+// Following him over his shoulder, the roof and the front are on again as soon as the lens is in the room with him, and stay
+// on until the visit or the view ends; until then they are off as before, to look in at him
+let laShellAt = 0;
+function laRoomShellFrame() {
+      const now = performance.now(), dt = Math.min(0.1, (now - laShellAt) / 1000);
+      laShellAt = now;
+      const s = laTrip.room;
+      if (!s || !laRoomFollows(s)) return;
+      const g = s.g || s.frame, rs = (laWorld.roofs || []).filter(x => x.group === g);
+      if (!rs.length) return;
+      const b = s.camBox || (s.camBox = new THREE.Box3().setFromObject(g)), m = 0.3;
+      const kept = fcamLensInRoom(b.min.x + m, b.max.x - m, b.min.z + m, b.max.z - m, b.max.y, Boolean(s.shellKept));
+      // (one lamp stands for all the ceiling's panels, in the middle of the room: with it in front of him his back, which is
+      // what this view sees, was black. It is the panels over him and the lens that light that, so it is up there, eased)
+      const L = laWorld.roomLight;
+      if (kept && L && !s.ownLight && L.intensity > 0) {
+        const p = fcamView.p, k = indoorTrip.pos, e = 1 - Math.exp(-2 * dt);
+        const x = Math.max(b.min.x + 1, Math.min(b.max.x - 1, p.x + (p.x - k.x) * 0.3)) - LA_ORIGIN.x, z = Math.max(b.min.z + 1, Math.min(b.max.z - 1, p.z + (p.z - k.z) * 0.3)) - LA_ORIGIN.z;
+        L.position.x += (x - L.position.x) * e; L.position.z += (z - L.position.z) * e;
+      }
+      if (kept === Boolean(s.shellKept)) return;
+      s.shellKept = kept;
+      if (!kept) laInteriorLight(s);
+      rs.slice(0, 1).forEach(r => { r.roof.visible = kept; if (r.frontExtra) r.frontExtra.visible = kept; });
     }
 
 // A model of something he bought (for his hands and, at home, the Storehouse): the game's own item
@@ -1021,6 +1066,26 @@ function laInteriorLight(shop) {
       L.intensity = shop.lightPower !== undefined ? shop.lightPower : 90;
     }
 LA_BUILDERS.push(function laRoomLight(W) { W.roomLight = new THREE.PointLight(0xfff1dc, 0, 46, 1.1); W.group.add(W.roomLight); });
+// The station hall's fifteen ceiling lamps (js/lamap.js laHallInside) glow after dark, but nothing in the hall was lit by them
+// (BUG-149). LA's one room light stands for them too whenever no room has it: up at the hall's ceiling, coming up with the
+// dark, over him when he is in there, and down again with the distance, so it is never seen going on or off
+const LA_HALL_LAMP = { power: 50, near: 45, far: 80, under: 1.6 };
+let laHallLit = false;
+function laHallLightFrame(t, dt) {
+      const W = laWorld, L = W && W.roomLight, H = W && W.station && W.station.hall;
+      if (!L || !H) return;
+      const O = LA_ORIGIN, k = typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.pos || camera.position;
+      const away = p => Math.hypot(Math.max(H.x0 + O.x - p.x, 0, p.x - H.x1 - O.x), Math.max(H.z0 + O.z - p.z, 0, p.z - H.z1 - O.z)), d = Math.min(away(k), away(camera.position));
+      const free = !laTrip.room && !laTrip.shot && d < LA_HALL_LAMP.far;
+      // (a room took it, or it is far off: given back, dark unless the room has already set it)
+      if (!free) { if (laHallLit) { laHallLit = false; if (!laTrip.room && !laTrip.shot) L.intensity = 0; } return; }
+      const dark = typeof skyDarkness === 'function' ? skyDarkness() : 0, want = LA_HALL_LAMP.power * Math.max(0, Math.min(1, (dark - 0.1) / 0.4)) * Math.min(1, (LA_HALL_LAMP.far - d) / (LA_HALL_LAMP.far - LA_HALL_LAMP.near));
+      const in3 = (v, a, b) => Math.max(a + 4, Math.min(b - 4, v)), x = in3(k.x - O.x, H.x0, H.x1), z = in3(k.z - O.z, H.z0, H.z1), y = LA_PLATFORM_Y + H.h - LA_HALL_LAMP.under;
+      if (!laHallLit) { laHallLit = true; L.intensity = 0; L.position.set(x, y, z); }
+      const e = 1 - Math.exp(-2 * (dt || 1 / 60));
+      L.position.x += (x - L.position.x) * e; L.position.y = y; L.position.z += (z - L.position.z) * e;
+      L.intensity += (want - L.intensity) * e;
+    }
 
 // A building's inside (fixtures, stock): kept out of the building's own merge, merged by itself after
 // LA is built, and only drawn while the camera is near (or he is inside): far away it is just the shell
@@ -1041,6 +1106,8 @@ function* laFinishInteriors(W) {
       for (const g of W.interiors) { g.traverse(o => { if (o.isMesh) o.castShadow = false; }); try { laMergeStatic(g); } catch (e) {} g.userData.wp = g.getWorldPosition(new THREE.Vector3()); yield; }
       // each roof (slab, ceiling, light panels) folded into a few meshes; it still hides as one when he goes in
       for (const r of (W.roofs || [])) if (r.roof && !r.roof.userData.laMerged) { r.roof.userData.laMerged = true; try { laMergeStatic(r.roof); } catch (e) {} yield; }
+      W.ticks.push(laRoomShellFrame);
+      W.ticks.push(laHallLightFrame);
       let next = 0;
       W.ticks.push(t => {
         if (t < next) return;

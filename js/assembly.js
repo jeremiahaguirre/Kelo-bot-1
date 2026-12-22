@@ -572,7 +572,7 @@ async function researchBuild(target, why = '', originLabel = 'Decided to Build S
         state.moodTitle = `Researching how to build ${aName(want)}`.slice(0, 80);
         state.speechBubble = `I want to build a real ${want.toLowerCase()} from scratch. First I need the plans and a proper parts list.`;
         renderAllUI();
-        if (!(await walkThere(cafe, 'NetNode'))) return false;
+        if (!(await walkThere(cafe, 'NetNode'))) return false;   // (no plans read, no parts list: he tries again later)
         await sleepPace(2500);
         const titles = tplKey ? BOM_TEMPLATES[tplKey].wiki : [want];
         const readings = [];
@@ -922,8 +922,10 @@ async function pourFoundation(p, sub, site) {
           }
         }
         const stages = [['forms', 'Setting the forms', 'Forms set level and staked, and the rebar in.'], ['pouring', 'Pouring the concrete', mix ? 'Down the chute, spread into every corner.' : 'Mixing the bags in the barrow and shovelling it in.'], ['screeded', 'Screeding it level', 'Struck off level and floated. Now it has to cure.']];
+        // (the screed is laid ready beside the forms before the concrete goes in, the shovel brought along with it)
+        if (typeof jobToolBring === 'function' && (sub.pourStep || 0) < 12) await jobToolBring(/screed|bull float|concrete float|level/i, site.x - r / 2 - 1.6, site.z + r / 2 + 1.6, (sub.pourStep || 0) < 8 ? /shovel|spade/i : null);
         for (const [index, [stage, title, say]] of stages.entries()) {
-          if (typeof holdJobTool === 'function') holdJobTool(stage === 'screeded' ? /screed|bull float|concrete float|level/i : /shovel|spade/i, 'digging');
+          if (typeof holdJobTool === 'function') await holdJobTool(stage === 'screeded' ? /screed|bull float|concrete float|level/i : /shovel|spade/i, 'digging');
           state.moodTitle = `${p.bom.name} ${subProse(sub.name)}: ${title.toLowerCase()}`.slice(0, 80);
           state.speechBubble = say;
           if (stage === 'pouring' && truck) truck.pouring = true;
@@ -1014,6 +1016,12 @@ async function buildNextSubAssembly(id, originLabel = 'Building Something Big') 
           if (p.status === 'paused' || p.status === 'abandoned') return 'interrupted';
         }
         const spot = stepWorkSpot(p, sub, sub.steps[Math.min(sub.stepsDone, sub.steps.length - 1)]).pos;
+        const n = sub.steps.length;
+        // (the hand tools this part's bench steps want: they go over with the board in one walk, js/benchtools.js)
+        const benchKinds = () => (typeof benchToolKind !== 'function' ? [] : [...new Set(sub.steps.map(q => benchToolKind(q, q.tool ? bomToolByKey(p.bom, q.tool) : null, stepWorkSpot(p, sub, q))).filter(Boolean))]);
+        // (this part starts at the bench: the board and its tools come along)
+        const first = sub.steps[Math.min(sub.stepsDone, n - 1)];
+        if (typeof benchToolKind === 'function' && benchToolKind(first, first.tool ? bomToolByKey(p.bom, first.tool) : null, stepWorkSpot(p, sub, first)) && Math.hypot(state.botPos.x - spot.x, state.botPos.z - spot.z) > 1) benchKitCarry(benchKinds());
         state.currentLocKey = 'custom';
         state.customPlaceName = site.name;
         state.moodEmoji = p.bom.emoji;
@@ -1032,13 +1040,17 @@ async function buildNextSubAssembly(id, originLabel = 'Building Something Big') 
           if (p.status === 'paused' || p.status === 'abandoned') return 'interrupted';
           if (!poured) return 'needs-parts';
         }
-        const n = sub.steps.length;
         for (let i = sub.stepsDone; i < n; i++) {
           if (p.status === 'paused' || p.status === 'abandoned') return 'interrupted';
           const step = sub.steps[i];
           const ws = stepWorkSpot(p, sub, step);
           if (Math.hypot(ws.pos.x - state.targetPos.x, ws.pos.z - state.targetPos.z) > 0.5) {
-            if (typeof setCarriedObject === 'function') setCarriedObject(null);
+            // (to the bench with the board and its tool; from it, the same two back to the build)
+            const kit = typeof benchToolKind === 'function' ? benchToolKind(step, step.tool ? bomToolByKey(p.bom, step.tool) : null, ws) : null;
+            const atBench = typeof benchJob !== 'undefined' && benchJob && Math.hypot(state.botPos.x - WORK_BENCH.x, state.botPos.z - WORK_BENCH.z) < 1;
+            if (atBench) await benchKitTake();
+            else if (kit) benchKitCarry(benchKinds());
+            else if (typeof setCarriedObject === 'function') setCarriedObject(null);
             state.microPose = 'normal';
             state.currentLocKey = ws.locKey && TOWN_LOCATIONS[ws.locKey] ? ws.locKey : 'custom';
             state.customPlaceName = state.currentLocKey === 'custom' ? ws.place : null;
@@ -1049,8 +1061,9 @@ async function buildNextSubAssembly(id, originLabel = 'Building Something Big') 
           }
           state.botRotY = Math.atan2(ws.face.x - state.botPos.x, ws.face.z - state.botPos.z);
           const tool = step.tool ? bomToolByKey(p.bom, step.tool) : null;
-          holdAssemblyTool(tool);
-          assemblyPose(step.verb);
+          const kit = typeof benchToolKind === 'function' ? benchToolKind(step, tool, ws) : null;
+          if (kit) { state.microPose = 'normal'; if (!(await benchToolWork(kit, benchKinds()))) { holdAssemblyTool(tool); assemblyPose(step.verb); } }
+          else { holdAssemblyTool(tool); assemblyPose(step.verb); }
           const stepLines = sub.lines.filter(l => l.stepAt === i);
           if (!sub.workTick) stepLines.forEach(l => { l.used = 0; });
           const counter = stepLines.filter(l => l.kind === 'f').sort((a, b) => b.qty - a.qty)[0] || stepLines.filter(l => l.kind === 'c')[0] || null;
@@ -1073,6 +1086,7 @@ async function buildNextSubAssembly(id, originLabel = 'Building Something Big') 
             renderAllUI();
             if (p.status === 'paused' || p.status === 'abandoned') { p.partial = null; return 'interrupted'; }
           }
+          if (kit) await benchToolRest();
           delete sub.workTick;
           sub.stepsDone = i + 1;
           p.partial = null;
@@ -1110,6 +1124,8 @@ async function buildNextSubAssembly(id, originLabel = 'Building Something Big') 
         renderBuildProjectsList();
         return true;
       } finally {
+        // (the board and its tools stay on the bench for the next part)
+        if (typeof benchToolRest === 'function') { try { await benchToolRest(); } catch (e) { console.warn('bench tool', e); } }
         if (typeof setCarriedObject === 'function') setCarriedObject(null);
         state.microPose = 'normal';
         state.proceduralMotion = { ...(state.proceduralMotion || {}), sparkBurst: false };
@@ -1291,7 +1307,7 @@ async function learnToFly(originLabel = 'Learning to Fly') {
           state.moodTitle = 'Ground school at NetNode';
           state.speechBubble = "Building an airplane doesn't make me a pilot. Ground school first.";
           renderAllUI();
-          if (!(await walkThere(cafe, 'NetNode'))) return false;
+          if (!(await walkThere(cafe, 'NetNode'))) return false;   // (no ground school from where he stopped)
           const hops = [];
           for (const t of ['Flight training', 'Ultralight aviation', 'Stall (fluid dynamics)']) { let a = null; try { a = typeof wikiSummary === 'function' ? await wikiSummary(t) : null; } catch (e) {} if (a) hops.push({ title: a.title, url: a.url, extract: a.extract.slice(0, 280) }); }
           await sleepPace(3000);
@@ -1431,16 +1447,25 @@ function hangarExitFor(site) {
 
 // Where he holds the airplane to push or turn it: at the tail, hands on the fuselage
 const PLANE_TAIL_HOLD = 6.5;
+// Where he holds it: behind the tail, or (when the hangar's back wall is in the way) a little closer in or to
+// one side of the tail; the hold he could walk to is kept for the whole push or turn (no jump between them)
+const planeHoldOf = new Map();
+const PLANE_HOLDS = [[PLANE_TAIL_HOLD, 0], [5.5, 0], [PLANE_TAIL_HOLD, 1.6], [PLANE_TAIL_HOLD, -1.6], [4.5, 1.9], [4.5, -1.9], [3.6, 2.4], [3.6, -2.4]];
 function planeTailSpot(v, rotY = v.rotY || 0) {
-      return { x: v.x - Math.cos(rotY) * PLANE_TAIL_HOLD, z: v.z + Math.sin(rotY) * PLANE_TAIL_HOLD };
+      const [back, side] = planeHoldOf.get(v.id) || PLANE_HOLDS[0];
+      return { x: v.x - Math.cos(rotY) * back + Math.sin(rotY) * side, z: v.z + Math.sin(rotY) * back + Math.cos(rotY) * side };
     }
 
 // He walks over to the tail (no jumping there), then holds on. False when he could not get there: then
 // nothing is pushed (holdPlaneTail would put him at the tail every frame).
 async function walkToPlaneTail(v) {
-      const tail = planeTailSpot(v);
-      if (Math.hypot(state.botPos.x - tail.x, state.botPos.z - tail.z) <= 0.4) return true;
-      if (await keloGoTo(tail, 30000, 3)) return true;
+      for (const hold of PLANE_HOLDS) {
+        planeHoldOf.set(v.id, hold);
+        const tail = planeTailSpot(v);
+        if (Math.hypot(state.botPos.x - tail.x, state.botPos.z - tail.z) <= 0.4) return true;
+        if (await keloGoTo(tail, 30000, 2)) return true;
+      }
+      planeHoldOf.delete(v.id);
       state.speechBubble = "I can't get round to the tail from here, so the plane stays put.";
       if (typeof renderAllUI === 'function') renderAllUI();
       return false;

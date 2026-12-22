@@ -243,14 +243,16 @@ async function garageStep(ctx, point, title, ms, anim = null, speech = null) {
       ctx.face(p.x - G.x, p.z - G.z);
       const pose = () => { const q = point() || p; reachPose(q.y - pos.y, Math.hypot(q.x - pos.x, q.z - pos.z)); };
       const ran = keloClock(), l = new THREE.Vector3(), r = new THREE.Vector3();
+      // (something low or well out in front: he bends to it first, then his hands go out; sent at once they stopped 25-33 cm
+      // short while he was still going down, BUG-122)
+      indoorTrip.pose = pose;
+      if (indoorTrip.pos.y + KELO_SHOULDER.y * 0.55 > p.y || Math.hypot(p.x - pos.x, p.z - pos.z) > 0.7) await ctx.wait(600);
       const free = wshHands(() => {
         const q = point() || p, t = ran() / 1000, f = indoorTrip.rotY, sx = Math.cos(f) * 0.13, sz = -Math.sin(f) * 0.13;
         l.set(q.x - sx, q.y + 0.03 * Math.sin(t * 3), q.z - sz); r.set(q.x + sx, q.y + 0.04 * Math.sin(t * 4 + 1), q.z + sz);
         return { l, r };
       });
-      indoorTrip.pose = pose;
       try {
-        if (indoorTrip.pos.y + KELO_SHOULDER.y * 0.5 > p.y) await ctx.wait(500);
         await machineStep({ ...ctx, work: () => { indoorTrip.pose = pose; } }, title, ms, anim, speech);
       } finally { free(); indoorTrip.pose = null; indoorTrip.crouchTarget = 0; }
     }
@@ -532,7 +534,7 @@ function garageMigrateSave() {
       });
       return moved;
     }
-try { garageMigrateSave(); } catch (e) { console.warn('garage save', e); }
+// (called once the save is loaded: js/main.js)
 
 // Their Blender materials as the Workshop's finishes (js/machinemodels.js mmMat)
 if (typeof WOOD_GLB_MATS !== 'undefined') Object.assign(WOOD_GLB_MATS, { shop_blue: 'blue', shop_red: 'red', shop_grey: 'grey', shop_dark: 'dark', shop_yellow: 'yellow', chrome: 'chrome', rubber: 'tire', screen: 'screen' });

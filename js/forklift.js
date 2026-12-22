@@ -282,9 +282,10 @@ function buildForkliftCharger3D() {
       rack.position.set(r.x, y, r.z);
       rack.userData.isWorkshop = true;
       scene.add(rack);
-      [0.15, FORKLIFT_RACK_Y].forEach(yy => mmBox(rack, r.w, 0.12, 1.1, 'orange', 0, yy, 0));
+      // (one bay on a 2.9 m beam: its floor level is open for the welding's empty pallets, js/weldcrane.js WELD_SPARES)
+      mmBox(rack, r.w, 0.12, 1.1, 'orange', 0, FORKLIFT_RACK_Y, 0);
       const bays = Math.max(1, Math.floor(r.w / 2.0));
-      for (let i = 0; i <= bays; i++) mmBox(rack, 0.1, 3.9, 1.1, 'blue', -r.w / 2 + i * r.w / bays, 0, 0);
+      [-1, 1].forEach(s => mmBox(rack, 0.1, 3.9, 1.1, 'blue', s * r.w / 2, 0, 0));
       PALLET_GOODS.forEach((what, i) => { if (i < bays) { const p = palletModel(what); p.scale.setScalar(FORKLIFT_SCALE); p.position.set(-r.w / 2 + r.w / bays * (i + 0.5), FORKLIFT_RACK_Y + 0.06, 0); rack.add(p); } });
       mmLabel(rack, 'PALLET RACKING', 1.4, 0.25, 0, 3.6, 0.56, { bg: '#ea580c', fg: '#fff' });
       g.userData.rack = rack;
@@ -592,7 +593,7 @@ function forkliftOnMyOwn() {
       if (!v) return false;
       if (forkliftCharge(v) < 15 && !v.plugged) return forkliftToCharger(v);
       if (forkliftPoCrateWaiting()) return forkliftFetchPoCrate();
-      if (Math.random() < 0.35) return forkliftDeliverUpstairs(Math.random() < 0.5 ? 2 : 3, PALLET_GOODS[Math.floor(Math.random() * PALLET_GOODS.length)]);
+      if (Math.random() < 0.35) return forkliftDeliverUpstairs();
       return forkliftMovePallet();
     }
 
@@ -654,39 +655,16 @@ window.addEventListener('DOMContentLoaded', () => {
   }, 50);
 });
 
-// Take a pallet up to another floor of the Workshop: down the lane, onto the freight elevator, up, and back
-async function forkliftDeliverUpstairs(floor = 3, what = 'glass batch') {
+// Take a pallet that waits in the hangar up to the Workshop floor it is for (js/liftpallets.js). None does, or its floor
+// has no room: he moves one from the racking to the hangar instead.
+async function forkliftDeliverUpstairs() {
       const v = theForklift();
-      if (!v || forkliftBusy || typeof goIntoWorkshop !== 'function') return false;
-      if (state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
+      if (!v || forkliftBusy || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
+      const next = liftPalletNext();
+      if (!next) return forkliftMovePallet();
       if (typeof readyToOperate === 'function' && !readyToOperate(v.name, v)) return 'learning';
       if (forkliftCharge(v) < 25) { await forkliftToCharger(v, 'The forklift needs charging first'); return 'charging'; }
-      forkliftBusy = true;
-      // Busy for the whole trip, like forkliftMovePallet, so his life tick doesn't send him off mid-tour
-      state.isPracticing = true;
-      try {
-        v.plugged = false;
-        const m = vehicleMeshes[v.id];
-        const pallet = palletModel(what);
-        if (m && m.userData.load) m.userData.load.add(pallet);
-        forkliftMast(v, 0.15, 0.08);
-        state.moodEmoji = '🏗️';
-        state.moodTitle = `Taking a pallet of ${what} up to floor ${floor} on the forklift`.slice(0, 80);
-        renderAllUI();
-        const r = await goIntoWorkshop({ vehicle: v, vehicleTour: [floor, 1], stops: [] });
-        if (pallet.parent) pallet.parent.remove(pallet);
-        v.charge = Math.max(0, forkliftCharge(v) - 15);
-        state.speechBubble = `Pallet of ${what} delivered to floor ${floor}. Battery at ${Math.round(v.charge)}%.`;
-        if (typeof gainSkill === 'function') gainSkill('vehicle-forklift', 'Driving the forklift', 4);
-        // back to the hangar, and onto the charger if it's getting low
-        if (v.charge < 30) await forkliftToCharger(v);
-        savePersistentBrainState();
-        renderAllUI();
-        return Boolean(r);
-      } finally {
-        forkliftBusy = false;
-        state.isPracticing = false;
-      }
+      return liftPalletTrip(next);
     }
 
 // --- Carrying heavy build parts in the hangar ---------------------------------------------------------
@@ -1251,13 +1229,15 @@ async function forkliftRunPlan(v, plan, p, what, say0) {
             pallet.position.set(0, 0, 0);
             if (m && m.userData.load) m.userData.load.add(pallet);
           }
-          await forkliftAnim(high ? 2500 : 1400, k => forkliftMast(v, k * H, k * 0.08));
+          // (leg.h0: the forks are already up at a pallet that stands on another one; off it by leg.h1)
+          const h0 = leg.h0 || 0, h1 = Number.isFinite(leg.h1) ? leg.h1 : H;
+          await forkliftAnim(high ? 2500 : 1400, k => forkliftMast(v, h0 + k * (h1 - h0), k * 0.08));
           if (high) await forkliftAnim(2000, k => forkliftMast(v, H - k * (H - 0.25), 0.08));
         } else if (leg.kind === 'mast') {
           // (to a height: leg.h, or the one that puts the pallet's deck at leg.deckY; leg.tilt at the end)
           say(`Forklift: ${leg.say.toLowerCase()}`);
           const m = vehicleMeshes[v.id], car = m && m.userData.carriage;
-          const h1 = Number.isFinite(leg.h) ? leg.h : flMastForDeck(v, pallet, leg.deckY);
+          const h1 = Number.isFinite(leg.h) ? leg.h : flMastForDeck(v, pallet, leg.deckY, leg.tilt);
           if (car && Number.isFinite(h1)) {
             const h0 = car.position.y, t0 = m.userData.mast ? m.userData.mast.rotation.z : 0, t1 = Number.isFinite(leg.tilt) ? leg.tilt : t0;
             await forkliftAnim(Math.max(800, Math.abs(h1 - h0) * 2500), k => forkliftMast(v, h0 + (h1 - h0) * k, t0 + (t1 - t0) * k));
@@ -1796,12 +1776,17 @@ async function forkliftSheetBedPlan(site, v, pdKey, bedY, what, sheet) {
       diaryText: (pl, tv) => `Dear Diary, I loaded the ${what} onto the bed of ${bed.what} with the forklift: up in the 20 t freight lift to floor ${f}, the pallet off P/D ${pdKey}, raised level with the bed, and I slid the sheet across onto it by hand (${pl.driveS < 90 ? `${pl.driveS} seconds` : `${Math.round(pl.driveS / 60)} minutes`} of driving, ${pl.used}% of the battery). Battery at ${Math.round(tv.charge)}%.`,
       doneSay: (pl, tv) => [`Forklift: the ${what} ${flAre(what)} on the bed`, `The ${what} ${flAre(what)} on the bed of ${bed.what}; the empty pallet is back at P/D ${pdKey}. Forklift back on charge at ${Math.round(tv.charge)}%.`] };
     }
-// The forks' mast height that puts the pallet's deck at world height y (read off the model, as projectMastFor)
-function flMastForDeck(v, pallet, y) {
-      const m = vehicleMeshes[v.id], car = m && m.userData.carriage;
+// The forks' mast height that puts the pallet's deck at world height y (read off the model, as projectMastFor), with the
+// mast at the tilt it will have there: read while the forks were still tilted back to carry, the deck came out 10 cm
+// off the router's bed once the mast stood level, and the sheet lay in the air over it
+function flMastForDeck(v, pallet, y, tilt = null) {
+      const m = vehicleMeshes[v.id], car = m && m.userData.carriage, mast = m && m.userData.mast;
       if (!car || !pallet || !pallet.localToWorld) return null;
+      const t0 = mast ? mast.rotation.z : 0;
+      if (mast && Number.isFinite(tilt)) mast.rotation.z = tilt;
       const h0 = car.position.y, at = h => { car.position.y = h; m.updateMatrixWorld(true); return pallet.localToWorld(new THREE.Vector3(0, FL_PALLET_DECK, 0)).y; };
       const y0 = at(0), y1 = at(1);
+      if (mast) mast.rotation.z = t0;
       car.position.y = h0; m.updateMatrixWorld(true);
       return Math.abs(y1 - y0) < 1e-6 ? null : (y - y0) / (y1 - y0);
     }

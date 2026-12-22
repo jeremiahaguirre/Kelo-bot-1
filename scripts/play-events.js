@@ -1,4 +1,4 @@
-// Events of an ordinary day for scripts/perf-probe.cjs (PLAY_SCRIPT=scripts/play-events.js, PLAY_SET=sky|rooms|north|basement|jobs|paint|print|ui|trip|train):
+// Events of an ordinary day for scripts/perf-probe.cjs (PLAY_SCRIPT=scripts/play-events.js, PLAY_SET=sky|rooms|north|wood|wing|storm|night|basement|jobs|paint|print|ui|trip|train|lashops):
 // in the page, his own decisions off, each step kept with its times in window.__busy, so a long frame can be matched to what
 // began just before it. He is put down at the door of each place first (that jump is the script's, not the game's).
 (() => {
@@ -13,7 +13,9 @@
   };
   const free = async () => { for (let i = 0; i < 150 && !keloIsFree(); i++) await wait(200); };
   // free at this very moment (something he had begun may still be going when a step starts)
-  const now = async () => { for (let i = 0; i < 1200 && !keloIsFree(); i++) await wait(50); return keloIsFree(); };
+  // (keloIsFree does not know of an errand inside a building)
+  const idle = () => keloIsFree() && !indoorTrip.active && !state.riding;
+  const now = async () => { for (let i = 0; i < 2400 && !idle(); i++) await wait(50); return idle(); };
   const put = (x, z) => { if (state.riding) { state.riding = null; state.ridingSpeed = 1; state.ridingMode = null; } state.botPos = { x, z }; state.targetPos = { x, z }; keloGroup.position.x = x; keloGroup.position.z = z; };
   const hour = h => { const cal = ensureCalendar(), now = worldNow().hour; cal.epoch -= ((h - now + 24) % 24) / 24 * WORLD_DAY_MS; };
   const click = id => { const el = document.getElementById(id); if (!el) return 'no ' + id; el.click(); return 'clicked'; };
@@ -41,12 +43,39 @@
     north: async () => {
       await step('north building', async () => { if (!wnBuilt.north) buildNorthBuilding3D(); const s = northBuildingSite(), o = siteToWorld(s, s.outside.x, s.outside.z, 0); put(o.x, o.z); return runNorthBuildingVisit({ title: 'A look round', stops: at(true, 1).concat(at(true, 2)) }); }, 1e5);
     },
+    // the woodshop and AltMill floor of the north building, then the Workshop's north wing (welding, plasma)
+    wood: async () => {
+      await step('north floor 3', async () => { if (!wnBuilt.north) buildNorthBuilding3D(); const s = northBuildingSite(), o = siteToWorld(s, s.outside.x, s.outside.z, 0); put(o.x, o.z); return runNorthBuildingVisit({ title: 'A look round', stops: at(true, 3).concat(at(true, 4)) }); }, 13e4);
+    },
+    wing: async () => {
+      const stops = ['migtig', 'plasma'].map(k => WORKSHOP_MACHINES[k] || WORKSHOP_STATIONS[k]).filter(m => m && m.stand).map(m => ({ stand: m.stand, floor: 1, act: async () => { await wait(2500); return true; } }));
+      await step('welding wing', async () => { workshopDoor(); return stops.length + ' stops ' + await goIntoWorkshop({ title: 'A look round', stops }); }, 11e4);
+    },
+    // rain and a gale by day, then in the dark with every lamp of the town on, then winter
+    storm: async () => {
+      await step('storm', async () => { previewSeason = 'Spring'; rainOverride = true; trySetWind('gale'); }, 9e3, 14000);
+      await step('storm at dusk', async () => { hour(17.5); for (let i = 0; i < 40; i++) { ensureCalendar().epoch -= 0.1 / 24 * WORLD_DAY_MS; await wait(250); } return worldNow().hour; }, 2e4, 8000);
+      await step('storm ends', async () => { rainOverride = null; trySetWind('calm'); }, 9e3, 6000);
+      await step('winter night', async () => trySetSeason('Winter'), 9e3, 14000);
+      await step('winter day', async () => { hour(9); return worldNow().hour; }, 9e3, 9000);
+    },
+    // a night in town: past the lit houses, into two of them
+    night: async () => {
+      await step('night', async () => { hour(22); return worldNow().hour; }, 9e3, 8000);
+      for (const key of Object.keys(TOWN_LOCATIONS).slice(0, 10)) await step('at ' + key, async () => { const p = TOWN_LOCATIONS[key]; put(p.x, p.z); }, 9e3, 4000);
+    },
+    // straight to LA Station (js/latrip.js laTripTeleport), then every shop from its door
+    lashops: async () => {
+      laLife = async () => {}; await ensureLaLoaded(); laSetUnlocked(true, 'test'); await wait(6000);
+      await step('LA', async () => { for (let i = 0; i < 60 && !laTripTeleport(); i++) await wait(500); return laTrip.phase; }, 6e4, 15000);
+      for (const id of Object.keys(laWorld.shops)) await step('LA shop ' + id, async () => { const s = laWorld.shops[id], p = laShopToLocal(s, s.door.x, s.door.z + 1.6); state.botPos.x = p.x + LA_ORIGIN.x; state.botPos.z = p.z + LA_ORIGIN.z; await wait(1500); return laShopVisit(id); }, 45e3, 1500);
+    },
     basement: async () => {
       for (const key of ['storehouse', 'museum']) await step(key + ' basement', async () => { const s = basementSite(key), o = siteToWorld(s, s.outside.x, s.outside.z, 0); put(o.x, o.z); return goIndoors(key, [{ mode: 'look', level: 1, what: 'A look round' }]); }, 40e3, 1000);
     },
     jobs: async () => {
       readyToOperate = () => true;
-      for (const key of (window.__playJobs || 'migtig').split(',')) { const no = known(key); await step('job ' + key, async () => { if (no) return no; await now(); workshopDoor(); return runMachineJob(key, {}); }, 75e3); await free(); }
+      for (const key of (window.__playJobs || 'migtig').split(',')) { const no = known(key); await step('job ' + key, async () => { if (no) return no; await now(); workshopDoor(); return runMachineJob(key, {}); }, 2e5); await free(); }
     },
     paint: async () => {
       paintReady = () => true;
@@ -55,7 +84,7 @@
     print: async () => {
       readyToOperate = () => true;
       state.toolInventory.push('A 3D printer', 'A spool of PLA filament'); printerState().setUp = true;
-      await step('printing', async () => { await now(); put(PRINTER_STAND.x + 2, PRINTER_STAND.z + 2); return printSomething(); }, 75e3);
+      await step('printing', async () => { await now(); put(PRINTER_STAND.x + 2, PRINTER_STAND.z + 2); return printSomething(); }, 2e5);
     },
     ui: async () => {
       for (let i = 0; i < 2; i++) {

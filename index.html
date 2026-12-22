@@ -1183,8 +1183,10 @@
       </section>
       <section class="ui-dialog-section">
         <h4 class="ui-section-title">Audio &amp; comfort</h4>
-        <label class="ui-label flex items-center justify-between" for="worldVolumeRange"><span>World sound effects &amp; ambience</span><span id="worldVolumeVal" class="font-mono text-xs text-slate-300">100%</span></label>
+        <label class="ui-label flex items-center justify-between" for="worldVolumeRange"><span>World sounds, music &amp; ambience</span><span id="worldVolumeVal" class="font-mono text-xs text-slate-300">100%</span></label>
         <input id="worldVolumeRange" type="range" min="0" max="100" value="100" class="w-full accent-sky-400">
+        <label class="ui-label flex items-center justify-between mt-2" for="voiceVolumeRange"><span>Kelo's voice</span><span id="voiceVolumeVal" class="font-mono text-xs text-slate-300">100%</span></label>
+        <input id="voiceVolumeRange" type="range" min="0" max="100" value="100" class="w-full accent-sky-400">
         <label class="flex items-center justify-between gap-3 text-xs text-slate-300 mt-2"><span>Reduced motion (disables falling leaves/snow &amp; popups)</span><input id="reducedMotionToggle" type="checkbox" role="switch" class="ui-toggle"></label>
       </section>
       <section class="ui-dialog-section">
@@ -1269,6 +1271,7 @@
   <script src="./js/meadowlife.js"></script>
   <script src="./js/swreg.js"></script>
   <script src="./js/desktopupdate.js"></script>
+  <script src="./js/rayfast.js"></script>
   <script src="./js/scene.js"></script>
   <script src="./js/realism.js"></script>
   <script src="./js/look.js"></script>
@@ -1293,6 +1296,7 @@
   <script src="./js/everydaymodels.js"></script>
   <script src="./js/materials.js"></script>
   <script src="./js/surfaces.js"></script>
+  <script src="./js/floors.js"></script>
   <script src="./js/softness.js"></script>
   <script src="./js/softrest.js"></script>
   <script src="./js/itemmodels.js"></script>
@@ -1304,6 +1308,7 @@
   <script src="./js/shadowbatch.js"></script>
   <script src="./js/picturebatch.js"></script>
   <script src="./js/shaderwarm.js"></script>
+  <script src="./js/homeaway.js"></script>
   <script src="./js/storehouse.js"></script>
   <script src="./js/museum.js"></script>
   <script src="./js/basements.js"></script>
@@ -1351,17 +1356,26 @@
   <script src="./js/workshopbuilding.js"></script>
   <script src="./js/machines.js"></script>
   <script src="./js/additive.js"></script>
+  <script src="./js/nitrilegloves.js"></script>
+  <script src="./js/workgloves.js"></script>
   <script src="./js/cnc.js"></script>
   <script src="./js/electronics.js"></script>
   <script src="./js/garage.js"></script>
   <script src="./js/glassstudio.js"></script>
   <script src="./js/woodshop.js"></script>
+  <script src="./js/woodtools.js"></script>
+  <script src="./js/benchtools.js"></script>
   <script src="./js/forklift.js"></script>
+  <script src="./js/liftpallets.js"></script>
   <script src="./js/weldcrane.js"></script>
   <script src="./js/escooter.js"></script>
   <script src="./js/cratepad.js"></script>
   <script src="./js/loadingbays.js"></script>
   <script src="./js/chores.js"></script>
+  <script src="./js/pushtools.js"></script>
+  <script src="./js/pushroute.js"></script>
+  <script src="./js/heavygoods.js"></script>
+  <script src="./js/jobtools.js"></script>
   <script src="./js/reading.js"></script>
   <script src="./js/snowwork.js"></script>
   <script src="./js/solarwork.js"></script>
@@ -1429,6 +1443,7 @@
   <script src="./js/orders.js"></script>
   <script src="./js/hud.js"></script>
   <script src="./js/followcam.js"></script>
+  <script src="./js/roomsight.js"></script>
   <script src="./js/menuui.js"></script>
   <script src="./js/skinsui.js"></script>
   <script src="./js/laloader.js"></script>
@@ -1441,7 +1456,10 @@
   <script src="./js/nextgen-world.js"></script>
   <script src="./js/nextgen-ui.js"></script>
   <script src="./js/map-realism-30.js"></script>
+  <script src="./js/soundwork.js"></script>
+  <script src="./js/soundwatch.js"></script>
   <script src="./js/worldsfx.js"></script>
+  <script src="./js/groundmarks.js"></script>
   <script src="./js/matterstate.js"></script>
   <script src="./js/hangings.js"></script>
 </body>

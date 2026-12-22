@@ -13,7 +13,7 @@ const server = http.createServer((q, r) => { let p = decodeURIComponent(q.url.sp
 server.listen(PORT, async () => {
   const b = await chromium.launch(), p = await (await b.newContext({ viewport: { width: 240, height: 160 } })).newPage(), errs = [];
   p.on('pageerror', e => errs.push(e.message)); const T0 = Date.now(); p.on('console', m => { if (/^GL /.test(m.text())) console.error(((Date.now() - T0) / 1000).toFixed(0) + 's', m.text()); }); if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
-  await p.goto(`http://localhost:${PORT}/`, { waitUntil: 'domcontentloaded', timeout: 90000 });
+  await p.goto(`http://localhost:${PORT}/${process.env.Q || ""}`, { waitUntil: 'domcontentloaded', timeout: 90000 });
   await p.waitForFunction(() => { if (typeof decideNextAction !== 'function') return false; decideNextAction = async () => {}; return true; }, null, { timeout: 60000, polling: 20 });
   // (nothing is drawn while he waits: a frame of the whole hall takes a second in software)
   await p.waitForFunction(() => { if (typeof renderer === 'undefined' || !renderer) return false; renderer.shadowMap.enabled = false; window.__RR = renderer.render.bind(renderer); renderer.render = () => {}; setInterval(() => { if (typeof postComposer !== 'undefined' && postComposer) postComposer.render = () => {}; }, 50); return true; }, null, { timeout: 60000, polling: 50 });

@@ -201,6 +201,17 @@ async function researchSnowTravel(originLabel = 'Reading About Snow') {
       }
     }
 
+// The land past the town takes its snow from the ground's shader (js/realism.js keloSnow): it comes and goes over some
+// seconds, and lies at once when the game starts in winter
+const SEASON_SNOW_S = 8;
+let seasonSnowSeen = false;
+function seasonSnowStep(dt) {
+      if (typeof SEASON_SNOW === 'undefined') return;
+      const want = currentSeason() === 'Winter' ? 1 : 0, d = want - SEASON_SNOW.value;
+      if (!seasonSnowSeen) { seasonSnowSeen = true; SEASON_SNOW.value = want; return; }
+      if (d) SEASON_SNOW.value = Math.max(0, Math.min(1, SEASON_SNOW.value + Math.sign(d) * Math.min(Math.abs(d), dt / SEASON_SNOW_S)));
+    }
+
 // --- How the valley looks in each season ---------------------------------------------------------
 function applySeasonLook(season = currentSeason()) {
       if (!scene || !terrainGroundMesh) return;
@@ -291,7 +302,8 @@ window.addEventListener('DOMContentLoaded', () => {
   setTimeout(() => {
     buildSnowfall();
     applySeasonLook();
-    const frame = now => updateSnowfall(now / 1000);
+    let was = performance.now();
+    const frame = now => { updateSnowfall(now / 1000); seasonSnowStep(Math.max(0, Math.min(0.1, (now - was) / 1000))); was = now; };
     if (typeof keloEveryFrame === 'function') keloEveryFrame(frame);
     else (function loop(now) { frame(now); requestAnimationFrame(loop); })(performance.now());
     const seasonTick = () => {

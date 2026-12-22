@@ -46,7 +46,12 @@ function railCutAt(x, z, h) {
       const P = SITE.railCorridor.portal;
       if (z > P.z + 260 || Math.abs(x - P.x) > 80) return 0;
       let best = null, bd = Infinity;
-      for (let i = railProfile.length - 1; i >= 0 && railProfile[i].z < P.z + 270; i--) { const p = railProfile[i], d = Math.hypot(x - p.x, z - p.z); if (d < bd) { bd = d; best = p; } }
+      for (let i = railProfile.length - 1; i >= 0 && railProfile[i].z < P.z + 270; i--) {
+        // (a point further off along one axis than the best one cannot be nearer: laying the grass here asked this so often that a frame took 117 ms)
+        const p = railProfile[i], dx = x - p.x, dz = z - p.z;
+        if (dz >= bd || -dz >= bd || dx >= bd || -dx >= bd) continue;
+        const d = Math.hypot(dx, dz); if (d < bd) { bd = d; best = p; }
+      }
       if (!best) return 0;
       const bed = best.y - 0.5, half = 5;
       const allowed = bd <= half ? bed : bed + (bd - half) / 1.5;
@@ -153,7 +158,7 @@ function railBuild3D() {
       const pts = railBuildProfile(), PU = SITE.unitsPerMetre, R = SITE.railCorridor;
       railGroup = new THREE.Group(); railGroup.name = 'railway';
       const std = (color, rough = 0.8, metal = 0.1) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal });
-      const M = { ballast: std(0x77726a, 1), sleeper: std(0x5b5650, 0.9), rail: std(0x8e9196, 0.35, 0.85), concrete: std(0xb9b5ad, 0.9), dark: std(0x0b0c0e, 1),
+      const M = { ballast: floorMaterial('ballast', { color: 0x7f7a72 }), sleeper: std(0x5b5650, 0.9), rail: std(0x8e9196, 0.35, 0.85), concrete: floorMaterial('paving', { color: 0xb0aca3 }), dark: std(0x0b0c0e, 1),
         canopy: std(0x3f4d5c, 0.6, 0.4), yellow: std(0xf2c230, 0.6), red: new THREE.MeshStandardMaterial({ color: 0x400000, emissive: 0xff2020, emissiveIntensity: 0 }), white: std(0xf3f4f6, 0.5) };
       railLightMats = [M.red];
       // Ballast bed, sleepers and rails: instanced along the line with smooth slope pitch (no stair steps)
@@ -315,16 +320,17 @@ function railRefreshGround() {
       siteRefreshValley({ minX: P.x - 90, maxX: P.x + 90, minZ: P.z - 40, maxZ: P.z + 280 });
     }
 // On or off: follow the store's unlock (checked every couple of seconds; cheap)
-function railSync() {
+// overFrames: in play, the bridge's part a piece a frame (js/railbridge.js: 233 ms in one)
+function railSync(overFrames = false) {
       const on = laExpansionOn();
       if (on === railShown) return;
       if (on) { railBuildProfile(); railRefreshGround(); railBuild3D(); }
       else { railRemove3D(); railRefreshGround(); }
-      if (typeof railBridgeSync === 'function') railBridgeSync(on);
+      if (typeof railBridgeSync === 'function') railBridgeSync(on, overFrames === true);
     }
 window.addEventListener('DOMContentLoaded', () => setTimeout(() => {
       try { railSync(); } catch (e) { console.warn('railway', e); }
-      const railSyncTick = () => { try { railSync(); } catch (e) {} };
+      const railSyncTick = () => { try { railSync(true); } catch (e) {} };
       const railCrossings = () => { try { railCrossingsTick(); } catch (e) {} };
       if (typeof perfEvery === 'function') {
         perfEvery(2000, railSyncTick);

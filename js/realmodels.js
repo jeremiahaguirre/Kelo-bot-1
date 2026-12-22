@@ -133,6 +133,8 @@ const REAL_MODELS = [
   { re: /^(?!.*(jet|water|boots?|goggles|\bwax\b|lift|rack|helmet|jacket|pants|mask|suit|resort|binding)).*\bskis\b/, file: 'items/cross-country-skis.glb', metres: 1.97, whole: /skis and (ski )?poles/ },
   { re: /baseball glove|catcher'?s mitt|fielding glove|ball glove/, file: 'items/baseball-glove.glb', metres: 0.317 },
   { re: /weld(ing|er'?s) (gloves|gauntlets|mitts)/, file: 'items/welding-gloves.glb', metres: 0.298 },
+  { re: /(heat.?resistant|heat|kevlar) (heat )?gloves/, file: 'items/heat-gloves.glb', metres: 0.307 },
+  { re: /cut.?resistant gloves/, file: 'items/cut-gloves.glb', metres: 0.237 },
   { re: /^(?!.*\blead\b).*(\btig torch\b|tig welding torch)/, file: 'items/tig-torch.glb', metres: 0.202 },
   { re: /^(?!.*(sticks?|\bbags?\b|chocolate)).*\bpretzels?\b/, file: 'items/soft-pretzel.glb', metres: 0.155 },
   // the oil change (js/maintenance.js) and the boardwalk's ice cream (js/lacoast.js)
@@ -150,6 +152,7 @@ const REAL_MODELS = [
   { re: /\bmint\b.*(ice cream |chip )cups?\b|ice cream cups?\b.*\bmint\b/, file: 'items/ice-cream-cup-mint.glb', metres: 0.104 },
   { re: /root beer floats?\b/, file: 'items/root-beer-float.glb', metres: 0.193 },
   // long-handled tools (held at full length, js/longtools.js)
+  { re: /^(?!.*(toy|tractor|skid|hydraulic|mounted|parts|manual)).*\bpost ?(driver|pounder)\b/, file: 'items/post-driver.glb', metres: 0.749 },
   { re: /^(?!.*(hay|wheel|power|tractor|tow|leaf blower|handle)).*(asphalt|tarmac) rake\b|^(an? |the )?lute rake$/, file: 'items/asphalt-rake.glb', metres: 1.858 },
   { re: /^(?!.*(hay|wheel|power|tractor|tow|handle)).*(landscap(e|ing)|gravel|grading) rake\b/, file: 'items/landscape-rake.glb', metres: 1.695 },
   { re: /^(?!.*(hay|wheel|power|tractor|tow|handle|toy|sand|leaf)).*\brake\b/, file: 'items/garden-rake.glb', metres: 1.595 },
@@ -173,6 +176,8 @@ const REAL_MODELS = [
   // the pier stalls and the surf shop name these by a word (js/lacoast.js)
   { re: /^souvenir$/, file: 'items/pier-lure.glb', metres: 0.113 },
   { re: /^wax$/, file: 'items/surf-wax.glb', metres: 0.09 },
+  { re: /^(?!.*(soil|drum|trash|waste|garbage|hand tamper)).*(compactor|\btamper\b)/, file: 'buildings/push-compactor.glb', metres: 1.089 },
+  { re: /\b(road|walk.?behind|pedestrian) roller\b/, file: 'buildings/push-roller.glb', metres: 2.195 },
   { re: /wheel ?barrows?/, file: 'items/wheelbarrow.glb', metres: 1.46 }
 ];
 const REAL_MODEL_DIR = 'assets/models/';

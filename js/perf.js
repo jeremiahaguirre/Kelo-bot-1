@@ -371,50 +371,66 @@ function perfStandIns(spots, opts = {}) {
       const mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, spots.length));
       const m = perfMatrix, q = new THREE.Quaternion(), up = perfTmpVec.set(0, 1, 0);
       const c = perfTmpColor;
-      let minX = Infinity, minY = Infinity, minZ = Infinity, maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
       for (let i = 0; i < spots.length; i++) {
         const s = spots[i];
         q.setFromAxisAngle(up, s.rotY || 0);
         m.compose(perfTmpPos.set(s.x, s.y, s.z), q, perfTmpScale.set(s.w, s.h, s.d));
         mesh.setMatrixAt(i, m);
         mesh.setColorAt(i, c.set(s.color || 0x94a3b8));
-        minX = Math.min(minX, s.x); maxX = Math.max(maxX, s.x);
-        minY = Math.min(minY, s.y); maxY = Math.max(maxY, s.y + s.h);
-        minZ = Math.min(minZ, s.z); maxZ = Math.max(maxZ, s.z);
       }
       mesh.count = spots.length;
-      // The box geometry alone would give a sphere around one box; this one covers them all
-      if (spots.length) {
-        geo.boundingSphere = new THREE.Sphere(new THREE.Vector3((minX + maxX) / 2, (minY + maxY) / 2, (minZ + maxZ) / 2), Math.hypot(maxX - minX, maxY - minY, maxZ - minZ) / 2 + 1);
-      }
+      perfInstanceBounds(mesh);
       mesh.castShadow = Boolean(opts.castShadow);
       mesh.receiveShadow = true;
       mesh.userData.perfStandIn = true;
       return mesh;
     }
 
+// The ball and box round every copy of an InstancedMesh, for leaving it out of the picture and for filing it (js/chunks.js).
+// They belong on the mesh. three works them out from its geometry's own ball and box, moved by each copy's matrix: a
+// geometry whose ball already covers all the copies moves them twice (gravel heaps 700 u from their ball: BUG-148).
+// Call it again when copies move or the geometry is swapped.
+function perfInstanceBounds(mesh) {
+      const g = mesh.geometry, ball = mesh.boundingSphere || new THREE.Sphere(), box = mesh.boundingBox || new THREE.Box3();
+      const m = new THREE.Matrix4(), b = new THREE.Sphere(), c = new THREE.Box3(), e = m.elements;
+      if (!g.boundingSphere) g.computeBoundingSphere();
+      if (!g.boundingBox) g.computeBoundingBox();
+      ball.makeEmpty(); box.makeEmpty();
+      for (let i = 0; i < mesh.count; i++) {
+        mesh.getMatrixAt(i, m);
+        if (e[0] === 0 && e[5] === 0 && e[10] === 0 && e[1] === 0 && e[2] === 0) continue;   // (a copy put away: scaled to nothing)
+        ball.union(b.copy(g.boundingSphere).applyMatrix4(m));
+        box.union(c.copy(g.boundingBox).applyMatrix4(m));
+      }
+      mesh.boundingSphere = ball; mesh.boundingBox = box;
+      return mesh;
+    }
+// The ball a mesh is left out of the picture by, in its own space: an InstancedMesh has its own, round all its copies
+function perfBallOf(o) {
+      const h = o.isInstancedMesh ? o : o.geometry;
+      if (!h.boundingSphere) h.computeBoundingSphere();
+      return h.boundingSphere;
+    }
+// Points that drift about where they were put: their ball has to hold them wherever they go
+function perfDriftBall(pts, by) {
+      pts.geometry.computeBoundingSphere();
+      pts.geometry.boundingSphere.radius += by;
+      return pts;
+    }
+
 // Many copies of one small mesh drawn in one go. `places` are Object3Ds (only their position,
-// rotation and scale are read); colors, if given, tint each copy. The geometry is copied so the
-// bounding sphere can cover every copy (three.js culls an InstancedMesh by its geometry's sphere).
+// rotation and scale are read); colors, if given, tint each copy.
 function perfInstances(geo, mat, places, opts = {}) {
       const g = geo.clone();
       const mesh = new THREE.InstancedMesh(g, mat, Math.max(1, places.length));
-      const box = new THREE.Box3();
-      g.computeBoundingSphere();
-      const r = g.boundingSphere.radius;
       for (let i = 0; i < places.length; i++) {
         const p = places[i];
         p.updateMatrix();
         mesh.setMatrixAt(i, p.matrix);
-        const s = Math.max(p.scale.x, p.scale.y, p.scale.z);
-        box.expandByPoint(perfTmpVec.set(p.position.x - r * s, p.position.y - r * s, p.position.z - r * s));
-        box.expandByPoint(perfTmpVec.set(p.position.x + r * s, p.position.y + r * s, p.position.z + r * s));
         if (opts.colors) mesh.setColorAt(i, perfTmpColor.set(opts.colors[i]));
       }
       mesh.count = places.length;
-      // The box too: Box3.setFromObject (js/chunks.js files objects by it) reads the geometry's bounding box,
-      // which would otherwise cover only one copy at the origin and put the whole set in the wrong chunk
-      if (places.length) { g.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); g.boundingBox = box.clone(); }
+      perfInstanceBounds(mesh);
       mesh.castShadow = Boolean(opts.castShadow);
       mesh.receiveShadow = Boolean(opts.receiveShadow);
       return mesh;

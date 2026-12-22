@@ -842,11 +842,18 @@ registerWorkshopMachine({
       if (!lifted) await handsOn(ctx);
       R.items = R.items.filter(x => x !== down);
     };
+    // his Kevlar gloves off their stand by the pipe warmer, over his fingers, and back to the warmer (js/workgloves.js)
+    const kevlar = async ctx => {
+      if (workGloveWorn()) return;
+      indoorTrip.pose = null;
+      if (await workGloveOn(ctx, 'heat', 'Kevlar gloves: the furnace is at 2100 degrees.')) await ctx.walk(D('pipewarmer').stand.x, D('pipewarmer').stand.z);
+    };
     const turned = async ctx => { if (typeof woodTurnedRound === 'function') await woodTurnedRound(ctx); };
     // After a reload part way (the plan made again, nothing in his hands): the blowpipe lies in the pipe warmer with the
     // piece on its head, kept warm (glassResume). He takes it out and reheats it in the glory hole before going on.
     const fromWarmer = async (ctx, st) => {
       await begin();
+      await kevlar(ctx);
       pipe = tools('pipewarmer', 'blowpipe');
       if (!pipe) return;
       glass = glassResume(pipe, kind, st);
@@ -885,6 +892,7 @@ registerWorkshopMachine({
       stops: [
         // a blowpipe out of the pipe warmer, warm so the glass sticks
         step('pipewarmer', async ctx => {
+          await kevlar(ctx);
           ctx.face(warmerAt.x, warmerAt.z);
           await turned(ctx);
           pipe = tools('pipewarmer', 'blowpipe');
@@ -1071,6 +1079,8 @@ registerWorkshopMachine({
           ctx.face(warmerAt.x, warmerAt.z);
           await turned(ctx);
           await putDown(ctx, pipe, 'pipewarmer', 1100, 1.28);
+          indoorTrip.pose = null;
+          await gloveDone(ctx);
         }),
         // the anneal: hours, by itself (he leaves it and comes back in the morning); in a rush, none
         step('annealer', async (ctx, m) => {

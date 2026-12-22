@@ -276,7 +276,7 @@ function ambBuildPeople(n) {
         m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
         m.castShadow = true; m.receiveShadow = true;
         m.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(cx, 2, cz), rr);
-        if (m.isInstancedMesh) m.boundingSphere = m.geometry.boundingSphere.clone(); // (three r187 culls an InstancedMesh by its own sphere)
+        if (m.isInstancedMesh) { m.boundingSphere = m.geometry.boundingSphere.clone(); m.boundingBox = m.boundingSphere.getBoundingBox(new THREE.Box3()); } // (three r187 culls an InstancedMesh by its own sphere)
         if (typeof chunkDynamic !== 'undefined' && chunkDynamic.add) chunkDynamic.add(m);
         scene.add(m);
       });

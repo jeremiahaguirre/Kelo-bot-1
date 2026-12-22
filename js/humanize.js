@@ -173,24 +173,28 @@ function keloSoftSound(kind) {
         const now = Date.now();
         if (now - keloHuman.lastSound < 4000) return;
         keloHuman.lastSound = now;
+        // (from where he is: less with distance and through walls, js/soundwork.js)
+        const P = typeof keloGroup !== 'undefined' && keloGroup ? keloGroup.position : null;
+        const k = P && typeof sndFade === 'function' ? Math.min(1, 1.5 * sndFade(P.x, P.y + 1, P.z, 20, 70) * sndThrough(sndRoomAt(P.x, P.y + 0.5, P.z))) : 1;
+        if (k < 0.02) return;
         const ctx = pastimeAudio, at = ctx.currentTime + 0.02;
         const out = ctx.createGain();
-        out.connect(ctx.destination);
+        out.connect(keloAudioOut(ctx));
         out.gain.setValueAtTime(0.0001, at);
         const osc = ctx.createOscillator();
         osc.type = 'sine';
         if (kind === 'hum') {
           // three soft notes with a little vibrato
           [392, 440, 392].forEach((f, i) => osc.frequency.setValueAtTime(f, at + i * 0.32));
-          out.gain.exponentialRampToValueAtTime(0.03, at + 0.08);
-          out.gain.setValueAtTime(0.03, at + 0.85);
+          out.gain.exponentialRampToValueAtTime(0.03 * k, at + 0.08);
+          out.gain.setValueAtTime(0.03 * k, at + 0.85);
           out.gain.exponentialRampToValueAtTime(0.0001, at + 1.05);
         } else {
           // a breathy falling tone
           osc.type = 'triangle';
           osc.frequency.setValueAtTime(300, at);
           osc.frequency.exponentialRampToValueAtTime(150, at + 0.9);
-          out.gain.exponentialRampToValueAtTime(0.018, at + 0.15);
+          out.gain.exponentialRampToValueAtTime(0.018 * k, at + 0.15);
           out.gain.exponentialRampToValueAtTime(0.0001, at + 0.95);
         }
         osc.connect(out);

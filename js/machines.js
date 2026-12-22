@@ -212,8 +212,9 @@ const WS_CYCLES = {
   // DED robot cell, watched while it deposits: a small part about 3 h
   // (JOB_TIMES ded: unattended, Jeremiah 2026-12-21: he starts it and comes back to take the part off)
   ded: { step: /^Depositing /, hours: 3, alone: true, collect: 'Taking the part off the build plate' },
-  // Fabricating a trailer hitch: tacking and MIG welding it out, about 1.5 h
-  migtig: { step: /^Tacking and MIG welding/, hours: 1 },   // (JOB_TIMES hitchMig: 60 game min)
+  // Fabricating a trailer hitch: its parts cut on the plasma table (the welding is a job of its own at the welding table;
+  // the second step is an old save's, half way through it)
+  migtig: { steps: [[/out of the plate$/, 4 / 60], [/^Tacking and MIG welding/, 1]], hours: 1 },   // (JOB_TIMES plasma: 4 game min, hitchMig: 60)
   // CNC plasma: cutting a few brackets out of a sheet, about 15 min
   plasma: { step: /out of the plate$/, hours: 4 / 60 },   // (JOB_TIMES plasma: 4 game min)
   // Glass: shaping a small piece at the bench, about 30 min of the work
@@ -357,12 +358,18 @@ async function wsFetchSupplies(def, job = {}) {
 function wsHeavySupply(key) {
       const s = WORKSHOP_SUPPLIES[key];
       if (!s) return false;
+      if (Number.isFinite(s.kg)) return s.kg > 25;   // (its weight is known: by hand up to 25 kg)
       return (s.kind === 'stock' && /sheet|plate|blank|billet|casting/i.test(s.ask)) || /\b\d+ ?kg\b[^,]*(powder|flask)|powder[^,]*\b\d+ ?kg\b/i.test(s.ask);
     }
 function wsUpstairs() {
       const w = workshopState();
       if (!w.upstairs || typeof w.upstairs !== 'object') w.upstairs = {};
       return w.upstairs;
+    }
+// A router's sheet that counts as upstairs is on that router's bed or its P/D's pallet (js/cnc.js routerSheetHere); one
+// that is neither has to come up again (BUG-137)
+function wsSheetReallyUp(def, k) {
+      return !(def && def.kind === 'cnc' && (k === 'plywood' || k === 'mdf') && typeof routerSheetHere === 'function') || routerSheetHere(def.key, k === 'mdf');
     }
 // What this job's machine needs brought by the forklift to its P/D: [{ key, name }]. Every machine in the north
 // building has a P/D: on floor 1 (the GM-2-5AX's casting and plate, the heavy powder) the forklift sets the pallet
@@ -372,18 +379,23 @@ function wsHeavyForJob(def, job = {}) {
       if (!def || def.building !== 'north') return [];
       const up = wsUpstairs();
       return jobNeeds(def, job).filter(wsHeavySupply).map(k => ({ key: k, name: wsSupplyItemName(k) }))
-        .filter(n => n.name && !((Number(up[n.name.toLowerCase()]) || 0) > 0));
+        .filter(n => n.name && (!((Number(up[n.name.toLowerCase()]) || 0) > 0) || !wsSheetReallyUp(def, n.key)));
     }
 // Bring them up before the job starts. fetched: what he just took off the shelves (heavy ones are set down
 // on the pallet, the rest stay in his hands). { ok, light } (light: what he still carries)
 async function wsLiftHeavySupplies(key, def, job, fetched) {
+      // (a sheet counted as upstairs that is not at this router goes up again: the lost one off the count)
+      if (def) jobNeeds(def, job).filter(k => wsHeavySupply(k) && !wsSheetReallyUp(def, k)).forEach(k => {
+        const n = String(wsSupplyItemName(k) || '').toLowerCase(), up = wsUpstairs();
+        if (n && Number(up[n]) > 0) { if (up[n] > 1) up[n]--; else delete up[n]; }
+      });
       const heavy = wsHeavyForJob(def, job);
       if (!heavy.length) return { ok: true, light: fetched };
       const names = heavy.map(h => h.name), low = names.map(n => n.toLowerCase());
       // (in his hands: each heavy thing not already in the Workshop, fetched off the shelves just now or owned
       // and never shelved; light: the rest of what he fetched)
       const inHand = names.filter(n => !keptInWorkshop(n)), light = fetched.filter(n => !low.includes(n.toLowerCase()));
-      const pd = typeof northBuildingPD === 'function' && northBuildingPD().find(q => q.machine === key);
+      const pd = wsHeavyPD(key);
       const what = names.length === 1 ? String(WORKSHOP_SUPPLIES[heavy[0].key].label || names[0]).replace(/^an? /i, '') : 'heavy stock';
       const setDown = () => { wsSetDownSupplies(inHand); if (light.length > 1 && typeof setCarriedObject === 'function' && typeof buildItemModel3D === 'function') setCarriedObject(buildItemModel3D('A tote of workshop supplies', { label: false })); };
       // (heavy stock on its own skid, in the skid bay by the crate pad or still on the pad: the forklift brings it from
@@ -425,6 +437,7 @@ function wsCarriedDown(def, job) {
       return wsEndsAtBench[def.key];
     }
 function wsHeavyMade(def, job = {}) {
+      if (def && typeof def.heavyMade === 'function') return Boolean(def.heavyMade(job));   // (it knows its pieces: a box or a side table goes down in his hands)
       return !wsCarriedDown(def, job) && Boolean(def && def.building === 'north' && ((def.floor || 1) >= 2 || wsSkidJob(def, job)) && jobNeeds(def, job).some(wsHeavySupply));
     }
 // A job whose stock travels on its own skid (the GM-2-5AX's 650 kg casting, WORKSHOP_SUPPLIES.bigCasting.skid): its
@@ -434,7 +447,9 @@ function wsSkidJob(def, job = {}) {
       return Boolean(def && jobNeeds(def, job).some(k => WORKSHOP_SUPPLIES[k] && WORKSHOP_SUPPLIES[k].skid));
     }
 function wsHeavyPD(key) {
-      return typeof northBuildingPD === 'function' ? northBuildingPD().find(q => q.machine === key) || null : null;
+      // (def.pdAt: a job of several machines whose stock goes to one of them, the woodshop's to the lumber rack)
+      const at = WORKSHOP_MACHINES[key] && WORKSHOP_MACHINES[key].pdAt || key;
+      return typeof northBuildingPD === 'function' ? northBuildingPD().find(q => q.machine === at) || null : null;
     }
 // The name of the part a job's finish just made (addMadeThing logs it), or the plan's own name for it
 function wsMadeSince(t0, fallback) {
@@ -562,6 +577,8 @@ function workshopQueueJob(machine, job = {}, opts = {}) {
         batchCount: Math.max(1, Number(opts.batchCount) || 1),
         addedAt: Date.now()
       };
+      // (two jobs queued in the same millisecond could share an id: cancelling one then took the other)
+      while (w.queue.some(q => q && q.id === item.id)) item.id += 'x';
       w.queue.push(item);
       savePersistentBrainState();
       renderWorkshopBrain();
@@ -709,7 +726,7 @@ function requestSupplies(def, missing, context = 'Workshop') {
         asked.push(s.ask);
       });
       const names = missing.map(k => WORKSHOP_SUPPLIES[k] ? plainItem(WORKSHOP_SUPPLIES[k].ask).toLowerCase() : k);
-      state.speechBubble = `For the ${def.name} I still need ${names.join(', ')}.${asked.length ? ` I asked for ${asked.length === 1 ? 'it' : 'them'}.` : ' I\'m waiting for them to come.'}`.slice(0, 380);
+      state.speechBubble = clipSaid(`For the ${def.name} I still need ${names.join(', ')}.${asked.length ? ` I asked for ${asked.length === 1 ? 'it' : 'them'}.` : ' I\'m waiting for them to come.'}`, 380);
       if (asked.length) showToast(`🏭 Kelo-1 asked for what the ${def.name} needs`);
       savePersistentBrainState();
       renderAllUI();
@@ -776,7 +793,7 @@ async function researchMachine(key, originLabel = 'Reading Up on a Machine') {
         state.webHistory.unshift({ query: `How to use a ${def.name}`, time: 'Just now', verdict: def.learned, hops });
         if (state.webHistory.length > 12) state.webHistory.length = 12;
         state.moodTitle = `Learned how the ${def.name} works`.slice(0, 80);
-        state.speechBubble = `${def.learned} ${needs.length ? `It takes: ${needs.join(', ')}.` : ''}`.slice(0, 400);
+        state.speechBubble = clipSaid(`${def.learned} ${needs.length ? `It takes: ${needs.join(', ')}.` : ''}`, 400);
         state.changedLatelySummary = `Researched the ${def.name} at NetNode`;
         state.wonderLevel = Math.min(100, state.wonderLevel + 5);
         state.diaryEntries.unshift({
@@ -986,6 +1003,7 @@ async function machineStep(ctx, title, ms, anim = null, speech = null) {
         });
         chipPts = new THREE.Points(chipGeo, chipMat);
         chipPts.position.set(0, worktopY + 0.05, 0);
+        chipPts.frustumCulled = false;
         host.add(chipPts);
 
         if (typeof setKeloReach === 'function') {
@@ -1198,7 +1216,7 @@ async function wsCollectCycle(rec) {
         const product = rec.product || plan.product || '';
         const heavyPD = product && wsHeavyMade(def, rec.job || {}) ? wsHeavyPD(rec.key) : null;
         const stops = wsPalletAtEnd([collect, ...(plan.stops || []).map((st, i) => ({ ...st, origIdx: i })).slice((rec.stopIdx || 0) + 1)], heavyPD, product);
-        const results = await goIntoWorkshop({ vehicle: null, stops, leave: () => Boolean(wsCycleRun && wsCycleRun.leave) });
+        const results = await goIntoWorkshop({ vehicle: null, stops, stepCount: (plan.stops || []).length || stops.length, leave: () => Boolean(wsCycleRun && wsCycleRun.leave) });
         if (!results) return false;
         const next = wsCycleRun && wsCycleRun.leave && wsCycleRun.rec && wsCycleRun.rec !== rec ? wsCycleRun.rec : null;
         w.cycles = w.cycles.filter(c => c !== rec);

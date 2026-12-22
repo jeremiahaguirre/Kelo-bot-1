@@ -37,7 +37,7 @@ function initProbe(cfg) {
   window.__keloCalib();
   try { new PerformanceObserver(l => { for (const e of l.getEntries()) P.lt.push({ s: +e.startTime.toFixed(1), d: +e.duration.toFixed(1) }); }).observe({ type: 'longtask', buffered: true }); } catch (e) {}
   P.rc = { n: 0, ms: 0, frameN: 0, frameMs: 0, maxN: 0, maxMs: 0, by: {}, hist: {} };
-  P.steps = {};
+  P.steps = {}; P.lamps = [];
   P.renders = 0;
   // --- GL: draws become no-ops (SwiftShader can't draw a frame in under ~2 s); everything else runs; time the blocking calls
   P.nodraw = cfg.mode === 'nodraw';
@@ -98,6 +98,8 @@ function initProbe(cfg) {
   P.areaInfo = null;   // when set: per-frame deltas of renderer.info (autoReset off)
   const tick = ts => {
     let r = null; try { r = renderer.info; } catch (e) {}
+    // (every lamp more than the shaders are made for makes all of them anew, js/shaderwarm.js steadyLights: which lamps were on then)
+    try { const L = steadyLights, k = L.want.point + ',' + L.want.spot; if (P.lampKey !== undefined && P.lampKey !== k) P.lamps.push({ at: Math.round(ts), from: P.lampKey, to: k, on: L.known.filter(l => steadyLightsCounted(l, camera)).map(l => { const c = []; for (let q = l; q && q !== scene; q = q.parent) c.unshift(q.name || q.userData.kind || q.type); return c.join('>').slice(-60) + ' ' + l.intensity.toFixed(1); }) }); P.lampKey = k; } catch (e) {}
     const info = r ? { p: r.programs ? r.programs.length : 0, t: r.memory.textures, g: r.memory.geometries, c: r.render.calls, tr: r.render.triangles } : null;
     if (last !== null) {
       const dt = ts - last;
@@ -315,6 +317,7 @@ function analyseProfile(profile, calibPageT, longFrames, longTasks, agg) {
   const fin = await page.evaluate(() => { const P = window.__fp; const d = P.dts.slice().sort((a, b) => a - b); return { frames: P.frames, avgMs: P.sumDt / Math.max(1, P.frames), p50: d[Math.floor(d.length / 2)], p95: d[Math.floor(d.length * 0.95)], p99: d[Math.floor(d.length * 0.99)], over50: d.filter(x => x > 50).length, over100: d.filter(x => x > 100).length, over250: d.filter(x => x > 250).length, over500: d.filter(x => x > 500).length, over1000: d.filter(x => x > 1000).length, lsBytes: (() => { let n = 0; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); n += k.length + (localStorage.getItem(k) || '').length; } return n; })() }; });
   log('PLAY stats: ' + JSON.stringify(fin));
   if (process.env.PLAY_SCRIPT) log('did: ' + JSON.stringify(await page.evaluate(() => window.__busy || null)));
+  log('LAMPS (steady count grown): ' + JSON.stringify(await page.evaluate(() => window.__fp.lamps)));
   const man1 = await page.evaluate(() => typeof manStats !== 'undefined' ? { ...manStats } : null);
   log('manStats before ' + JSON.stringify(man0) + ' after ' + JSON.stringify(man1));
   const tmOut = await page.evaluate(() => ({ tm: Object.entries(window.__fp.tm), hist: window.__fp.tmHist, gl: window.__fp.gl, draws: window.__fp.drawsSkipped, frames: window.__fp.frames }));

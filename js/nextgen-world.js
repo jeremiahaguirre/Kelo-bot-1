@@ -89,11 +89,11 @@
     const bfPos = new Float32Array(bfCount * 3);
     for (let i = 0; i < bfCount; i++) {
       butterflyData.push({ bx: -14 + (i % 4) * 3.5, bz: -4 + Math.floor(i / 4) * 3, phase: i * 1.1 });
-      bfPos[i * 3] = -14; bfPos[i * 3 + 1] = 1; bfPos[i * 3 + 2] = -4;
+      bfPos[i * 3] = butterflyData[i].bx; bfPos[i * 3 + 1] = 0.9; bfPos[i * 3 + 2] = butterflyData[i].bz;
     }
     const bfGeo = new THREE.BufferGeometry();
     bfGeo.setAttribute('position', new THREE.BufferAttribute(bfPos, 3));
-    butterflies = new THREE.Points(bfGeo, new THREE.PointsMaterial({ color: 0xf472b6, size: 0.16, transparent: true, opacity: 0.85 }));
+    butterflies = perfDriftBall(new THREE.Points(bfGeo, new THREE.PointsMaterial({ color: 0xf472b6, size: 0.16, transparent: true, opacity: 0.85 })), 1.8);
     scene.add(butterflies);
 
     birds = new THREE.Group();
@@ -186,7 +186,7 @@
     if (!laRedCarpet && st2 && st2.g && typeof laShopToLocal === 'function') {
       // a 1.5 m x 4 m carpet from the stage door across the apron, with brass posts and velvet ropes
       laRedCarpet = new THREE.Group();
-      const carpet = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 6.4).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.85 }));
+      const carpet = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 6.4).rotateX(-Math.PI / 2), floorMaterial('carpet', { color: 0xa81c1c }));
       carpet.position.set(0, 0.02, 3.2);
       laRedCarpet.add(carpet);
       const brass = new THREE.MeshStandardMaterial({ color: 0xd4a537, metalness: 0.8, roughness: 0.3 });

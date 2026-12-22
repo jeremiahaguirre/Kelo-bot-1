@@ -59,12 +59,12 @@ describe('Visit the Workshop: the chooser matches what is built', () => {
       return JSON.stringify({ bad, n1: by('n1'), n4: by('n4'), n2: by('n2'), n3: by('n3'), f1: by('f1'), wing: by('wing'), nlift: t.some(o => o.type === 'nlift') });
     })()`));
     assert.deepEqual(r.bad, []);
-    assert.deepEqual(r.n1, ['haasvs1', 'haasvs3', 'taurus']);
+    assert.deepEqual(r.n1, ['glovesCutN', 'haasvs1', 'haasvs3', 'taurus']);
     assert.deepEqual(r.n4, ['avid4896', 'avid60120', 'dust', 'laguna', 'shopsaber']);
-    assert.deepEqual(r.n2, ['beadblast', 'binder', 'depowder', 'dmls', 'ebm', 'edm', 'furnace', 'mjf', 'mjfstation', 'polyjet', 'sls']);
-    assert.deepEqual(r.n3, ['altmill']);
+    assert.deepEqual(r.n2, ['beadblast', 'binder', 'depowder', 'dmls', 'ebm', 'edm', 'furnace', 'glovesHotN', 'glovesN', 'glovesN2', 'glovesN3', 'mjf', 'mjfstation', 'polyjet', 'sls']);
+    assert.deepEqual(r.n3, ['altmill', 'assemblytable', 'clamprack', 'drillpress', 'dryingrack', 'jointer', 'lumberrack', 'mitresaw', 'planer', 'routertable', 'sanders', 'spraybooth', 'tablesaw', 'woodbandsaw', 'woodbench', 'wooddust', 'woodlathe']);
     assert.ok(!r.f1.includes('taurus') && !r.f1.some(k => /avid|laguna|altmill|shopsaber/.test(k)), 'the gantry mill and the routers are not on Workshop floor 1');
-    assert.deepEqual(r.wing, []);
+    assert.deepEqual(r.wing, ['glovesCut1', 'plasma']);
     assert.ok(r.nlift, 'the freight lift has a status card');
   });
 

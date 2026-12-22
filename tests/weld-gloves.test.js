@@ -109,4 +109,9 @@ describe('the welding gloves', () => {
     const src = fs.readFileSync(path.join(ROOT, 'js/welding.js'), 'utf8');
     assert.deepEqual([...new Set([...src.matchAll(/glovesAt = '(\w+)'/g)].map(m => m[1]))].sort(), ['cart', 'hands']);
   });
+  it('inside a glove that is on, his own fingers are not drawn (the thumb came through in a tight fist), and are again once it is off', () => {
+    const r = JSON.parse(run(`(() => { const o = [], look = () => o.push(['left', 'right'].map(k => { const u = weldGloveHand(k).userData; return [u.thumb.visible, u.fingers.every(q => q.base.visible)]; }));
+      state.weldSetup = { ...(state.weldSetup || {}), glovesAt: 'hands' }; weldGlovesSettle('hands'); weldGlovesFrame(1 / 60); look(); state.weldSetup.glovesAt = 'cart'; weldGlovesSettle('cart'); weldGlovesFrame(1 / 60); look(); return JSON.stringify(o); })()`));
+    assert.deepEqual(r, [[[false, false], [false, false]], [[true, true], [true, true]]]);
+  });
 });

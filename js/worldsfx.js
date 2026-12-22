@@ -7,29 +7,13 @@
   const WSFX_POLL_MS = 100; // ~10 Hz state polling
   let wsfxNodes = null;
   let wsfxLastPoll = 0;
-  let wsfxLastBlastFx = null;
-  let wsfxLastRowPhase = -1;
   let wsfxBooted = false;
-  // The World volume slider's level (polish.js), saved as 'kelo_world_vol'. Every gain change on the
-  // master (the ducking while he speaks, below) is relative to it, so the slider's level sticks.
-  let wsfxUserVol = 1.0;
-  try { const rawV = localStorage.getItem('kelo_world_vol'); if (rawV !== null) wsfxUserVol = Math.max(0, Math.min(1, parseFloat(rawV) || 0)); } catch {}
-
-  function wsfxCreateNoiseBuffer(ctx) {
-    const len = Math.max(1, Math.floor(ctx.sampleRate * 2));
-    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-    const data = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) {
-      data[i] = Math.random() * 2 - 1;
-    }
-    return buf;
-  }
 
   function wsfxMakeNoiseLoop(ctx, buf) {
     const src = ctx.createBufferSource();
     src.buffer = buf;
     src.loop = true;
-    src.start();
+    src.start(0, Math.random() * 1.8);
     return src;
   }
 
@@ -40,110 +24,17 @@
     if (!ctx || ctx.state !== 'running') return null;
     if (wsfxNodes && wsfxNodes.ctx === ctx) return wsfxNodes;
 
+    // (the World volume, the duck under Kelo's voice and the hidden-tab silence are on the shared output,
+    // js/pastimes.js keloAudioOut)
     const master = ctx.createGain();
-    master.gain.value = wsfxUserVol;
-    master.connect(ctx.destination);
+    master.gain.value = 1;
+    master.connect(keloAudioOut(ctx));
 
-    const noiseBuf = wsfxCreateNoiseBuffer(ctx);
-    noiseBufRef = noiseBuf;
-
-    // 1. AS/RS Storehouse conveyor & lift hum
-    const convFilter = ctx.createBiquadFilter();
-    convFilter.type = 'lowpass';
-    convFilter.frequency.value = 340;
-    const convGain = ctx.createGain();
-    convGain.gain.value = 0;
-    convFilter.connect(convGain).connect(master);
-
-    const convOsc1 = ctx.createOscillator();
-    convOsc1.type = 'triangle';
-    convOsc1.frequency.value = 108;
-    convOsc1.connect(convFilter);
-    convOsc1.start();
-
-    const convOsc2 = ctx.createOscillator();
-    convOsc2.type = 'sine';
-    convOsc2.frequency.value = 216;
-    const convSub = ctx.createGain();
-    convSub.gain.value = 0.35;
-    convOsc2.connect(convSub).connect(convFilter);
-    convOsc2.start();
-
-    // 2. Quarry crusher drone
-    const crushFilter = ctx.createBiquadFilter();
-    crushFilter.type = 'lowpass';
-    crushFilter.frequency.value = 200;
-    const crushGain = ctx.createGain();
-    crushGain.gain.value = 0;
-    crushFilter.connect(crushGain).connect(master);
-
-    const crushOsc = ctx.createOscillator();
-    crushOsc.type = 'sawtooth';
-    crushOsc.frequency.value = 54;
-    crushOsc.connect(crushFilter);
-    crushOsc.start();
-
-    const crushNoise = wsfxMakeNoiseLoop(ctx, noiseBuf);
-    const crushNoiseGain = ctx.createGain();
-    crushNoiseGain.gain.value = 0.65;
-    crushNoise.connect(crushNoiseGain).connect(crushFilter);
-
-    const crushLfo = ctx.createOscillator();
-    crushLfo.type = 'sine';
-    crushLfo.frequency.value = 2.6;
-    const crushLfoGain = ctx.createGain();
-    crushLfoGain.gain.value = 65;
-    crushLfo.connect(crushLfoGain).connect(crushFilter.frequency);
-    crushLfo.start();
-
-    // 3. Blast boom (persistent nodes triggered via envelope automation)
-    const blastOsc = ctx.createOscillator();
-    blastOsc.type = 'sine';
-    blastOsc.frequency.value = 28;
-    const blastOscGain = ctx.createGain();
-    blastOscGain.gain.value = 0;
-    blastOsc.connect(blastOscGain).connect(master);
-    blastOsc.start();
-
-    const blastNoise = wsfxMakeNoiseLoop(ctx, noiseBuf);
-    const blastFilter = ctx.createBiquadFilter();
-    blastFilter.type = 'lowpass';
-    blastFilter.frequency.value = 160;
-    const blastNGain = ctx.createGain();
-    blastNGain.gain.value = 0;
-    blastNoise.connect(blastFilter).connect(blastNGain).connect(master);
-
-    // 4. Vehicle engine
-    const engFilter = ctx.createBiquadFilter();
-    engFilter.type = 'lowpass';
-    engFilter.frequency.value = 220;
-    const engGain = ctx.createGain();
-    engGain.gain.value = 0;
-    engFilter.connect(engGain).connect(master);
-
-    const engOsc1 = ctx.createOscillator();
-    engOsc1.type = 'sawtooth';
-    engOsc1.frequency.value = 46;
-    engOsc1.connect(engFilter);
-    engOsc1.start();
-
-    const engOsc2 = ctx.createOscillator();
-    engOsc2.type = 'triangle';
-    engOsc2.frequency.value = 92;
-    const engSub = ctx.createGain();
-    engSub.gain.value = 0.45;
-    engOsc2.connect(engSub).connect(engFilter);
-    engOsc2.start();
-
-    // 5. Rowboat oar splash (persistent noise + bandpass triggered per stroke)
-    const splashNoise = wsfxMakeNoiseLoop(ctx, noiseBuf);
-    const splashFilter = ctx.createBiquadFilter();
-    splashFilter.type = 'bandpass';
-    splashFilter.frequency.value = 600;
-    splashFilter.Q.value = 1.2;
-    const splashGain = ctx.createGain();
-    splashGain.gain.value = 0;
-    splashNoise.connect(splashFilter).connect(splashGain).connect(master);
+    const noiseBuf = sndNoise(ctx);
+    // The weather and the sea come in dull and quieter when the listener is in a building
+    const air = ctx.createBiquadFilter(); air.type = 'lowpass'; air.frequency.value = 18000; air.Q.value = 0.4;
+    const airGain = ctx.createGain(); airGain.gain.value = 1;
+    air.connect(airGain).connect(master);
 
     // 6. Rain ambience
     const rainNoise = wsfxMakeNoiseLoop(ctx, noiseBuf);
@@ -153,7 +44,7 @@
     rainFilter.Q.value = 0.45;
     const rainGain = ctx.createGain();
     rainGain.gain.value = 0;
-    rainNoise.connect(rainFilter).connect(rainGain).connect(master);
+    rainNoise.connect(rainFilter).connect(rainGain);
 
     // 7. Wind ambience
     const windNoise = wsfxMakeNoiseLoop(ctx, noiseBuf);
@@ -163,7 +54,7 @@
     windFilter.Q.value = 1.6;
     const windGain = ctx.createGain();
     windGain.gain.value = 0;
-    windNoise.connect(windFilter).connect(windGain).connect(master);
+    windNoise.connect(windFilter).connect(windGain);
 
     // 8. Ocean surf along Pacific Beach / Valley lakefront
     const surfNoise = wsfxMakeNoiseLoop(ctx, noiseBuf);
@@ -173,56 +64,31 @@
     surfFilter.Q.value = 0.65;
     const surfGain = ctx.createGain();
     surfGain.gain.value = 0;
-    surfNoise.connect(surfFilter).connect(surfGain).connect(master);
+    surfNoise.connect(surfFilter).connect(surfGain);
 
-    // 9. Workshop spindle hum & welding arc crackle
-    const wsNoise = wsfxMakeNoiseLoop(ctx, noiseBuf);
-    const wsFilter = ctx.createBiquadFilter();
-    wsFilter.type = 'bandpass';
-    wsFilter.frequency.value = 1400;
-    wsFilter.Q.value = 1.2;
-    const wsGain = ctx.createGain();
-    wsGain.gain.value = 0;
-    wsNoise.connect(wsFilter).connect(wsGain).connect(master);
-    const wsOsc = ctx.createOscillator();
-    wsOsc.type = 'sawtooth';
-    wsOsc.frequency.value = 115;
-    const wsOscGain = ctx.createGain();
-    wsOscGain.gain.value = 0;
-    wsOsc.connect(wsOscGain).connect(master);
-    wsOsc.start();
-
+    // (.gain here is the GainNode's AudioParam)
     wsfxNodes = {
-      ctx,
-      master,
-      conveyor: { gain: convGain },
-      crusher: { gain: crushGain },
-      blast: { osc: blastOsc, oscGain: blastOscGain, filter: blastFilter, nGain: blastNGain },
-      engine: { osc1: engOsc1, osc2: engOsc2, filter: engFilter, gain: engGain },
-      splash: { filter: splashFilter, gain: splashGain },
-      rain: { gain: rainGain, filter: rainFilter },
-      wind: { filter: windFilter, gain: windGain },
-      surf: { filter: surfFilter, gain: surfGain },
-      workshop: { filter: wsFilter, gain: wsGain, osc: wsOsc, oscGain: wsOscGain }
+      ctx, master, air: air.frequency, airGain: airGain.gain,
+      rain: { gain: rainGain.gain, filter: rainFilter, end: rainGain, air, on: false, idle: 0 },
+      wind: { gain: windGain.gain, filter: windFilter, end: windGain, air, on: false, idle: 0 },
+      surf: { gain: surfGain.gain, filter: surfFilter, end: surfGain, air, on: false, idle: 0 }
     };
     return wsfxNodes;
   }
 
+  // Weather or sea at this level; a bed that has been silent for 3 s is taken off the output, so it costs nothing
+  function wsfxBed(B, level, t, tc) {
+    if (level > 0) { B.idle = 0; if (!B.on) { B.end.connect(B.air); B.on = true; } } else if (B.on) {
+      if (!B.idle) B.idle = t + 3; else if (t > B.idle) { B.end.disconnect(); B.on = false; B.idle = 0; }
+    }
+    B.gain.setTargetAtTime(level, t, tc);
+  }
+
   function wsfxSilenceAll(fast) {
     if (!wsfxNodes || !wsfxNodes.ctx) return;
-    const t = wsfxNodes.ctx.currentTime;
-    const tc = fast ? 0.02 : 0.05;
-    wsfxNodes.conveyor.gain.setTargetAtTime(0, t, tc);
-    wsfxNodes.crusher.gain.setTargetAtTime(0, t, tc);
-    wsfxNodes.engine.gain.setTargetAtTime(0, t, tc);
-    wsfxNodes.rain.gain.setTargetAtTime(0, t, tc);
-    wsfxNodes.wind.gain.setTargetAtTime(0, t, tc);
-    wsfxNodes.surf.gain.setTargetAtTime(0, t, tc);
-    wsfxNodes.workshop.gain.setTargetAtTime(0, t, tc);
-    wsfxNodes.workshop.oscGain.setTargetAtTime(0, t, tc);
-    wsfxNodes.splash.gain.setTargetAtTime(0, t, tc);
-    wsfxNodes.blast.oscGain.setTargetAtTime(0, t, tc);
-    wsfxNodes.blast.nGain.setTargetAtTime(0, t, tc);
+    const t = wsfxNodes.ctx.currentTime, tc = fast ? 0.02 : 0.05;
+    for (const k of ['rain', 'wind', 'surf']) wsfxNodes[k].gain.setTargetAtTime(0, t, tc);
+    sndSilence(t, tc);
   }
 
   const wsfxSurfSpot = { x: 0, z: 0 };   // (the surf's place in LA, made once: js/lamap.js laSurfSoundSpot)
@@ -244,39 +110,6 @@
     return att * fade;
   }
 
-  function wsfxTriggerBlast(nodes, t, att) {
-    const b = nodes.blast;
-    b.osc.frequency.cancelScheduledValues(t);
-    b.osc.frequency.setValueAtTime(115, t);
-    b.osc.frequency.exponentialRampToValueAtTime(26, t + 0.85);
-
-    b.oscGain.gain.cancelScheduledValues(t);
-    b.oscGain.gain.setValueAtTime(0.0001, t);
-    b.oscGain.gain.linearRampToValueAtTime(att * 0.16, t + 0.015);
-    b.oscGain.gain.exponentialRampToValueAtTime(0.0001, t + 1.1);
-
-    b.filter.frequency.cancelScheduledValues(t);
-    b.filter.frequency.setValueAtTime(850, t);
-    b.filter.frequency.exponentialRampToValueAtTime(120, t + 1.3);
-
-    b.nGain.gain.cancelScheduledValues(t);
-    b.nGain.gain.setValueAtTime(0.0001, t);
-    b.nGain.gain.linearRampToValueAtTime(att * 0.14, t + 0.02);
-    b.nGain.gain.exponentialRampToValueAtTime(0.0001, t + 1.45);
-  }
-
-  function wsfxTriggerSplash(nodes, t, att) {
-    const s = nodes.splash;
-    s.filter.frequency.cancelScheduledValues(t);
-    s.filter.frequency.setValueAtTime(720, t);
-    s.filter.frequency.exponentialRampToValueAtTime(280, t + 0.22);
-
-    s.gain.gain.cancelScheduledValues(t);
-    s.gain.gain.setValueAtTime(0.0001, t);
-    s.gain.gain.linearRampToValueAtTime(att * 0.055, t + 0.02);
-    s.gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.26);
-  }
-
   function wsfxTick(now) {
     if (now - wsfxLastPoll < WSFX_POLL_MS) return;
     wsfxLastPoll = now;
@@ -292,94 +125,29 @@
     if (!nodes) return;
     const t = nodes.ctx.currentTime;
 
-    // Duck gently while js/voice.js TTS is speaking
-    const speaking = typeof keloVoice !== 'undefined' && Boolean(keloVoice.speaking);
-    nodes.master.gain.setTargetAtTime(wsfxUserVol * (speaking ? 0.35 : 1.0), t, 0.08);
+    // The World volume and the duck while js/voice.js TTS is speaking (js/pastimes.js keloAudioApply: only
+    // when the level changed; it multiplies the duck by the player's volume)
+    keloAudioApply();
 
-    // 1. AS/RS storehouse conveyor/lift hum while kiosk/conveyor is active
-    const asrsActive = typeof storehouseLedMeshes !== 'undefined' &&
-      storehouseLedMeshes.length > 0 &&
-      storehouseLedMeshes[0] &&
-      storehouseLedMeshes[0].material &&
-      storehouseLedMeshes[0].material.emissiveIntensity > 1.5;
-    let asrsAtt = 0;
-    if (asrsActive) {
-      const sx = typeof STOREHOUSE !== 'undefined' ? STOREHOUSE.x : (typeof MAP_LAYOUT !== 'undefined' && MAP_LAYOUT.storehouse ? MAP_LAYOUT.storehouse.x : 9.6);
-      const sz = typeof STOREHOUSE !== 'undefined' ? STOREHOUSE.z : (typeof MAP_LAYOUT !== 'undefined' && MAP_LAYOUT.storehouse ? MAP_LAYOUT.storehouse.z : -14.9);
-      asrsAtt = wsfxDistAtten(sx, 1.5, sz, 14, 70);
-    }
-    nodes.conveyor.gain.setTargetAtTime(asrsAtt * 0.045, t, 0.08);
-
-    // 2. Quarry crusher drone while crushing
-    const crushing = typeof quarryCrushing !== 'undefined' && Boolean(quarryCrushing);
-    let crushAtt = 0;
-    if (crushing) {
-      const cSpot = (typeof SITE !== 'undefined' && SITE.quarry && SITE.quarry.crusher) ? SITE.quarry.crusher : { x: -190, z: -205 };
-      const cy = (typeof getAnalyticalGroundHeight === 'function' ? getAnalyticalGroundHeight(cSpot.x, cSpot.z) : 0) + 2;
-      crushAtt = wsfxDistAtten(cSpot.x, cy, cSpot.z, 22, 110);
-    }
-    nodes.crusher.gain.setTargetAtTime(crushAtt * 0.065, t, 0.1);
-
-    // 3. Blast boom on blasting (js/blasting.js blastFx)
-    if (typeof blastFx !== 'undefined' && blastFx) {
-      if (blastFx !== wsfxLastBlastFx && blastFx.t < 0.6) {
-        wsfxLastBlastFx = blastFx;
-        const bp = blastFx.root && blastFx.root.position;
-        const bAtt = bp ? wsfxDistAtten(bp.x, bp.y, bp.z, 35, 220) : 0.4;
-        if (bAtt > 0.01) wsfxTriggerBlast(nodes, t, bAtt);
-      }
-    } else {
-      wsfxLastBlastFx = null;
-    }
-
-    // 4 & 5. Vehicle engine (pitch by speed) and rowboat oar splashes
-    const rid = typeof state !== 'undefined' ? state.riding : null;
-    const m = rid && typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[rid] : null;
-    const v = m && typeof state !== 'undefined' && state.vehicles ? state.vehicles.find(x => x.id === rid) : null;
-    const rs = m && typeof vehicleRideStates !== 'undefined' ? vehicleRideStates.get(m) : null;
-    const vType = v && typeof vehicleTypeFor === 'function' ? vehicleTypeFor(v.name) : null;
-    const mode = vType ? vType.mode : 'land';
-    const kind = vType ? vType.kind : '';
-
-    if (m && rs && mode !== 'water' && kind !== 'bike') {
-      const speedAbs = Math.abs(rs.speed || 0);
-      const rotor = rs.rotor || 0;
-      const norm = Math.min(1, Math.max(speedAbs / 3.0, rotor * 0.7));
-      const freq = 44 + norm * 52;
-      const filt = 170 + norm * 210;
-      const eAtt = wsfxDistAtten(m.position.x, m.position.y, m.position.z, 18, 85);
-      nodes.engine.osc1.frequency.setTargetAtTime(freq, t, 0.08);
-      nodes.engine.osc2.frequency.setTargetAtTime(freq * 2, t, 0.08);
-      nodes.engine.filter.frequency.setTargetAtTime(filt, t, 0.08);
-      nodes.engine.gain.setTargetAtTime(eAtt * (0.024 + norm * 0.028), t, 0.08);
-    } else {
-      nodes.engine.gain.setTargetAtTime(0, t, 0.08);
-    }
-
-    if (m && rs && mode === 'water' && (rs.oarAmp || 0) > 0.08) {
-      const phase = rs.rowPhase || 0;
-      if (wsfxLastRowPhase >= 0 && phase >= Math.PI * 0.6 && wsfxLastRowPhase < Math.PI * 0.6) {
-        const sAtt = wsfxDistAtten(m.position.x, m.position.y, m.position.z, 16, 75);
-        if (sAtt > 0.01) wsfxTriggerSplash(nodes, t, sAtt);
-      }
-      wsfxLastRowPhase = phase;
-    } else {
-      wsfxLastRowPhase = -1;
-    }
+    // Machines, tools, vehicles, his steps: js/soundwork.js (what is running: js/soundwatch.js)
+    sndTick(nodes.ctx, nodes.master, t, performance.now());
+    const inside = Boolean(sndS.ear.room);
+    nodes.air.setTargetAtTime(inside ? 900 : 18000, t, 0.25);
+    nodes.airGain.setTargetAtTime(inside ? 0.6 : 1, t, 0.25);
 
     // 6. Rain ambience (warmer/softer when sheltered indoors)
     const rainAmt = typeof rainShown === 'number'
       ? Math.max(0, Math.min(1, rainShown))
       : (typeof isRaining === 'function' && isRaining() ? 1 : 0);
     const sheltered = typeof RAIN_SHELTERS !== 'undefined' && typeof state !== 'undefined' && RAIN_SHELTERS.includes(state.currentLocKey);
-    if (nodes.rain.filter) nodes.rain.filter.frequency.setTargetAtTime(sheltered ? 520 : 1200, t, 0.3);
-    nodes.rain.gain.setTargetAtTime(rainAmt * (sheltered ? 0.028 : 0.042), t, 0.25);
+    nodes.rain.filter.frequency.setTargetAtTime(sheltered && !inside ? 520 : 1200, t, 0.3);
+    wsfxBed(nodes.rain, rainAmt * (sheltered && !inside ? 0.028 : 0.042), t, 0.25);
 
     // 7. Wind ambience scaled by wind strength
     const windAmt = typeof windNow === 'function' ? Math.max(0, Math.min(1, windNow().strength || 0)) : 0;
     const windGain = windAmt > 0.05 ? Math.pow(windAmt, 1.5) * 0.038 : 0;
     nodes.wind.filter.frequency.setTargetAtTime(220 + windAmt * 420, t, 0.25);
-    nodes.wind.gain.setTargetAtTime(windGain, t, 0.25);
+    wsfxBed(nodes.wind, windGain, t, 0.25);
 
     // 8. Ocean surf in LA coast / gentle lakefront lap in Home World
     const inLA = typeof laTrip !== 'undefined' && laTrip.inLA;
@@ -403,99 +171,60 @@
       fountAtt = wsfxDistAtten(LA_ORIGIN.x + f1.x, 1.5, LA_ORIGIN.z + f1.z, 10, 52);
     }
     nodes.surf.filter.frequency.setTargetAtTime(fountAtt > surfAtt ? 950 : 260 + waveSwell * 240, t, 0.2);
-    nodes.surf.gain.setTargetAtTime(Math.max(surfAtt * waveSwell * 0.036, fountAtt * 0.026), t, 0.2);
+    wsfxBed(nodes.surf, Math.max(surfAtt * waveSwell * 0.036, fountAtt * 0.026), t, 0.2);
 
     // 9. Occasional distant hawk call in Home World daytime & train horn near stations
     if (!inLA && typeof wildHawks !== 'undefined' && wildHawks.length && Math.random() < 0.0025) {
       const dark = typeof skyDarkness === 'function' ? skyDarkness() : 0;
       if (dark < 0.5) {
-        const osc = nodes.ctx.createOscillator(), g = nodes.ctx.createGain();
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(1920, t);
-        osc.frequency.exponentialRampToValueAtTime(1280, t + 0.42);
-        g.gain.setValueAtTime(0.0001, t);
-        g.gain.linearRampToValueAtTime(0.018, t + 0.04);
-        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
-        osc.connect(g).connect(nodes.master);
-        osc.start(t); osc.stop(t + 0.48);
+        keloSound('hawk', sndS.ear.x + (Math.random() - 0.5) * 60, 30, sndS.ear.z - 30);
       }
     }
     const trainLine = typeof laTrainOnLine === 'function' ? laTrainOnLine() : null;
     if (trainLine && Math.random() < 0.004) {
-      const tAtt = wsfxDistAtten(trainLine.x || 0, 2, trainLine.z || 0, 28, 180);
-      if (tAtt > 0.02) {
-        [277, 349].forEach(hz => {
-          const o = nodes.ctx.createOscillator(), g = nodes.ctx.createGain();
-          o.type = 'sawtooth'; o.frequency.setValueAtTime(hz, t);
-          g.gain.setValueAtTime(0.0001, t);
-          g.gain.linearRampToValueAtTime(tAtt * 0.016, t + 0.06);
-          g.gain.exponentialRampToValueAtTime(0.0001, t + 0.65);
-          o.connect(g).connect(nodes.master);
-          o.start(t); o.stop(t + 0.7);
-        });
-      }
+      keloSound('trainhorn', trainLine.x || 0, 2, trainLine.z || 0);
     }
-
-    // 10. Workshop spindle hum, dust/fume extractor airflow & welding arc crackle
-    const isWelding = typeof state !== 'undefined' && Boolean(state.isBuilding);
-    const isMachining = typeof workshopJobRunning !== 'undefined' && Boolean(workshopJobRunning);
-    if (!inLA && (isWelding || isMachining)) {
-      const ws = typeof WORKSHOP_SITE !== 'undefined' ? WORKSHOP_SITE : null;
-      const wx = isMachining && ws ? ws.x : (typeof MAP_LAYOUT !== 'undefined' && MAP_LAYOUT.weld ? MAP_LAYOUT.weld.x : 50.7);
-      const wz = isMachining && ws ? ws.z : (typeof MAP_LAYOUT !== 'undefined' && MAP_LAYOUT.weld ? MAP_LAYOUT.weld.z : -24.7);
-      const wAtt = wsfxDistAtten(wx, 1.8, wz, 16, 80);
-      nodes.workshop.filter.frequency.setTargetAtTime(isWelding ? 1850 + Math.sin(t * 37) * 450 : 720, t, 0.05);
-      nodes.workshop.gain.setTargetAtTime(wAtt * (isWelding ? 0.028 : 0.020), t, 0.06);
-      nodes.workshop.osc.frequency.setTargetAtTime(isMachining ? 132 : 96, t, 0.06);
-      nodes.workshop.oscGain.setTargetAtTime(wAtt * (isMachining ? 0.020 : 0.008), t, 0.06);
-    } else {
-      nodes.workshop.gain.setTargetAtTime(0, t, 0.08);
-      nodes.workshop.oscGain.setTargetAtTime(0, t, 0.08);
-    }
-
-    // 11. Subtle surface-aware footsteps when Kelo-1 is walking outdoors
-    const walking = typeof state !== 'undefined' && state.isWalking && !state.riding;
-    if (walking && (!wsfxLastStepAt || now - wsfxLastStepAt > 420)) {
-      wsfxLastStepAt = now;
-      let surf = 'grass';
-      if (inLA) {
-        const bx = state.botPos ? state.botPos.x : 0;
-        surf = (typeof LA_ORIGIN !== 'undefined' && typeof laSheet === 'function' && bx < LA_ORIGIN.x + laSheet(318, 0).x) ? 'sand' : 'concrete';
-      } else if (state.botPos) {
-        if (Math.hypot(state.botPos.x + 190, state.botPos.z + 205) < 40) surf = 'gravel';
-        else if (Math.abs(state.botPos.x) < 12 && Math.abs(state.botPos.z + 4) < 8) surf = 'wood';
-      }
-      const att = wsfxDistAtten(state.botPos ? state.botPos.x : 0, 0, state.botPos ? state.botPos.z : 0, 6, 36);
-      if (att > 0.05 && noiseBufRef) {
-        const src = nodes.ctx.createBufferSource();
-        src.buffer = noiseBufRef;
-        const flt = nodes.ctx.createBiquadFilter();
-        flt.type = 'bandpass';
-        flt.frequency.value = surf === 'sand' ? 950 : surf === 'wood' ? 520 : surf === 'gravel' ? 1450 : surf === 'concrete' ? 780 : 640;
-        flt.Q.value = 1.6;
-        const g = nodes.ctx.createGain();
-        g.gain.setValueAtTime(0.0001, t);
-        g.gain.exponentialRampToValueAtTime(att * 0.022, t + 0.015);
-        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.075);
-        src.connect(flt).connect(g).connect(nodes.master);
-        src.onended = () => { try { src.disconnect(); flt.disconnect(); g.disconnect(); } catch {} };
-        src.start(t);
-        src.stop(t + 0.085);
-      }
-    }
+    // (11. his steps: wsfxStep below, called as each foot comes down: js/groundmarks.js)
   }
 
-  let wsfxLastStepAt = 0;
-  let noiseBufRef = null;
+  // His steps by what is under his foot, made here from noise and tones like the rest. grains: how many short crunches,
+  // spread over `over` s; f, q: their pitch and how narrow; len: each one's length; attack: how soft it starts;
+  // thump: [Hz, length, level] of the weight coming down; ring: the tones a hard sheet rings with
+  const WSFX_STEPS = {
+    concrete: { grains: 1, f: 1500, q: 0.9, len: 0.05, thump: [105, 0.07, 0.5], vol: 1.2 },
+    stone:    { grains: 1, f: 2500, q: 1.3, len: 0.045, thump: [130, 0.05, 0.35], ring: [1850, 0.05, 0.05], vol: 1.5 },
+    vinyl:    { grains: 1, f: 900, q: 0.9, len: 0.05, thump: [100, 0.07, 0.5], vol: 1.1 },
+    wood:     { grains: 1, f: 620, q: 1.2, len: 0.06, thump: [165, 0.11, 0.9], vol: 1.05 },
+    metal:    { grains: 1, f: 2600, q: 1, len: 0.03, thump: [140, 0.08, 0.5], ring: [640, 0.16, 0.12], vol: 1 },
+    carpet:   { grains: 1, f: 320, q: 0.7, len: 0.08, attack: 0.02, thump: [85, 0.07, 0.4], vol: 0.9 },
+    grass:    { grains: 3, over: 0.09, f: 3000, q: 0.6, len: 0.07, attack: 0.025, thump: [80, 0.07, 0.35], vol: 1.1 },
+    soil:     { grains: 2, over: 0.05, f: 520, q: 0.8, len: 0.07, attack: 0.012, thump: [80, 0.08, 0.6], vol: 0.8 },
+    gravel:   { grains: 7, over: 0.14, f: 2700, q: 1.8, len: 0.028, thump: [95, 0.05, 0.3], vol: 2.1 },
+    sand:     { grains: 2, over: 0.07, f: 1250, q: 0.6, len: 0.12, attack: 0.045, vol: 2 },
+    snow:     { grains: 8, over: 0.2, f: 1350, q: 2.2, len: 0.045, attack: 0.01, vol: 3 }
+  };
+  function wsfxStep(kind, speed) {
+    if (typeof document !== 'undefined' && document.hidden) return;
+    const nodes = wsfxEnsureNodes(), S = WSFX_STEPS[kind] || WSFX_STEPS.concrete;
+    if (!nodes || typeof state === 'undefined' || !state.botPos) return;
+    if (sndS.ctx !== nodes.ctx) return;   // (made at the first tick)
+    const y = typeof keloGroup !== 'undefined' && keloGroup ? keloGroup.position.y + 0.2 : 0.2;
+    sndHitAt(S.hit || (S.hit = wsfxStepHit(S)), state.botPos.x, y, state.botPos.z, Math.min(1.7, 0.8 + 0.25 * (speed || 0)), 1, 0);
+  }
+  // A step as a blow for js/soundwork.js
+  function wsfxStepHit(S) {
+    return {
+      near: 6, far: 36, vol: 0.05 * S.vol, grains: S.grains, over: S.over || 0,
+      n: ['bandpass', S.f, S.q, 1.2 / Math.sqrt(S.grains), S.attack || 0.004, S.len],
+      o: S.thump ? ['sine', S.thump[0], S.thump[0] * 0.6, S.thump[2], S.thump[1]] : null, r: S.ring ? ['sine', S.ring[0], 0, S.ring[2], S.ring[1]] : null
+    };
+  }
+  window.keloStepSound = wsfxStep;
 
-  window.keloSetWorldVolume = function keloSetWorldVolume(v) {
-    const vol = Math.max(0, Math.min(1, Number(v) || 0));
-    wsfxUserVol = vol;
-    try { localStorage.setItem('kelo_world_vol', String(vol)); } catch {}
-    if (wsfxNodes && wsfxNodes.master && wsfxNodes.ctx) {
-      const speaking = typeof keloVoice !== 'undefined' && Boolean(keloVoice.speaking);
-      wsfxNodes.master.gain.setTargetAtTime(vol * (speaking ? 0.35 : 1.0), wsfxNodes.ctx.currentTime, 0.04);
-    }
+  // js/soundwork.js keloSound: null while muted, hidden or before the first click
+  window.keloSoundReady = function keloSoundReady() {
+    if (!wsfxNodes || sndS.ctx !== wsfxNodes.ctx || wsfxNodes.ctx.state !== 'running' || document.hidden || (typeof state !== 'undefined' && state.soundMuted)) return null;
+    return wsfxNodes.master;
   };
 
   function wsfxUnlock() {

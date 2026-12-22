@@ -2,7 +2,7 @@
 // Loaded after cnc.js. Floor 2 of his Workshop, the computer manufacturing and electronics room: a
 // working PCB line. He designs the board and writes its firmware at the ESD bench, mills the board
 // from copper-clad FR-4, prints solder paste through a stencil, the pick-and-place puts the parts
-// down from their reels, the reflow oven melts the paste, AOI inspects it, the wave solders the
+// down from their reels, the reflow oven melts the paste, AOI inspects it, the solder machine solders the
 // through-hole connectors, the laser cuts an acrylic front panel and the FDM or SLA printer makes
 // the enclosure. Then he puts it together, flashes it and tests it: a real gadget he can use (a
 // weather station, an FM radio, a controller for his robot friend, a game console).
@@ -16,31 +16,254 @@ function e2(def) {
     }
 
 // --- The ESD bench: its stock and its hand tools ----------------------------------------------------------
-// (bench space: the top at y 0.99, x along it, +z its front edge, where he stands.) Copper-clad blanks and acrylic
+// (bench space: the mat at EL_TOP, x along it, +z its front edge, where he stands.) Copper-clad blanks and acrylic
 // offcuts lie stacked at its left; the board, its front panel and the printed enclosure are laid out on the mat in
 // front of him; the soldering iron and the precision screwdriver lie at its right (Blender models, picked up and
-// put back). Spots are within his reach from the stand (the small Kelo, arm 0.44 m).
-const EL_TOP = 0.99;
-const EL_SPOT = { blanks: [-0.42, 0.2], acrylic: [-0.22, 0.2], board: [0, 0.24], panel: [0, 0.158], box: [0.2, 0.2], out: [0, 0.24] };
+// put back). Spots are within his reach from the stand.
+// The benches are 1500 x 750 mm and go up and down, 700 to 1100 mm (tools/blender/workshop/electronics_benches.py):
+// the mat is set 9 cm under his elbows, whichever his proportions.
+const EL_BENCH = { w: 2.4, d: 1.2, lo: 1.12, hi: 1.76 };
+const EL_TOP = Math.max(EL_BENCH.lo, Math.min(EL_BENCH.hi, (typeof KELO_SHOULDER !== 'undefined' ? KELO_SHOULDER.y - KELO_UPPER_ARM : 1.3) - 0.145));
+const EL_SPOT = { blanks: [-0.66, 0.43], acrylic: [-0.42, 0.43], board: [0, 0.47], panel: [0, 0.388], box: [0.2, 0.43], out: [0, 0.47] };
 // The design station and the programmer (real-size Blender models, tools/blender/workshop/design_station.py): the
 // laptop closed at the back middle of the mat (pulled to the front while he designs), the ISP programmer at the
-// back right with its plug lying in front of it. EL_STAND_Z: where he stands, 0.57 in front of the bench's middle.
-const EL_DESK = { laptop: [-0.06, -0.04], laptopUse: [-0.06, 0.17], prog: [0.3, -0.02], clip: [0.31, 0.09] };
-const EL_STAND_Z = 0.57;
+// back right with its plug lying in front of it. EL_STAND_Z: where he stands, in front of the bench's middle.
+const EL_DESK = { laptop: [-0.06, 0.19], laptopUse: [-0.06, 0.4], prog: [0.3, 0.21], clip: [0.31, 0.32] };
+const EL_STAND_Z = 0.8;
 // Game time (js/worldclock.js: 1 game min = 30 real s); n game minutes in real ms
 function elGameMin(n) { return typeof worldHoursMs === 'function' ? worldHoursMs(n / 60) : n * 30000; }
+// The bench itself: its feet on the floor, all above its legs' sliding tubes at EL_TOP. what: the instruments on it,
+// [name, x, height over the mat, z, turn], metres
+const EL_BENCH_MATS = {};
+function elBenchMat(m) { return EL_BENCH_MATS[m.name] || (EL_BENCH_MATS[m.name] = m); }
+function elBenchFrame(what, file = 'esd-bench', w = EL_BENCH.w, more = null) {
+      const g = new THREE.Group(), plain = mmGroup(g, 0, 0, 0);
+      mmBox(plain, w, 0.04, EL_BENCH.d, 'offWhite', 0, EL_TOP - 0.04, 0);
+      [-1, 1].forEach(s => mmBox(plain, 0.12, EL_TOP - 0.04, 0.12, 'lightGrey', s * (w / 2 - 0.144), 0, -0.1));
+      // (everything that stands still on it in one group, joined per material once its models are in: one draw a finish,
+      // not one a part. The models' finishes with one name are one finish: tools/blender/workshop/electronics_benches.py)
+      const still = new THREE.Group(); still.userData.wholeParts = true; g.add(still);
+      let waits = more ? 3 : 2;
+      const put = (file, add) => { const rec = wshGlb(file), got = sc => { if (sc) add(sc); if (!--waits) mmJoin(still, []); }; if (rec.scene || !rec.promise) got(rec.scene); else rec.promise.then(got); };
+      const dress = c => {
+        c.traverse(o => { delete o.userData.name; if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.material = elBenchMat(o.material); } });
+        still.add(c);
+        return c;
+      };
+      put(file, sc => {
+        g.remove(plain);
+        const c = sc.clone(true); c.scale.setScalar(WSH_U);
+        c.getObjectByName('deck').position.y = EL_TOP / WSH_U;
+        dress(c);
+      });
+      const lay = list => sc => list.forEach(([name, x, y, z, ry = 0]) => {
+        const c = sc.getObjectByName(name).clone(true);
+        c.scale.setScalar(WSH_U); c.position.set(x * WSH_U, EL_TOP + y * WSH_U, z * WSH_U); c.rotation.y = ry;
+        dress(c);
+      });
+      put('bench-instruments', lay(what)); if (more) put('test-instruments', lay(more));
+      g.userData.machineModel = 'esd';
+      g.userData.top = EL_TOP;
+      elStrapBuild(g);
+      return g;
+    }
 function elBenchModel() {
-      const g = esdBenchModel();
+      const g = elBenchFrame([['scope', -0.42, 0.468, -0.17], ['psu', -0.56, 0, -0.14], ['station', 0.42, 0, -0.18], ['holder', 0.54, 0, -0.16]]);
       const blanks = [], sheets = [];
       for (let i = 0; i < 4; i++) blanks.push(mmBox(g, 0.16, 0.006, 0.1, 'copper', EL_SPOT.blanks[0], EL_TOP + i * 0.006, EL_SPOT.blanks[1]));
       for (let i = 0; i < 3; i++) sheets.push(mmBox(g, 0.24, 0.004, 0.16, 'glass', EL_SPOT.acrylic[0], EL_TOP + i * 0.004, EL_SPOT.acrylic[1]));
       g.userData.blanks = blanks;
       g.userData.sheets = sheets;
-      wshBenchTool(g, 'soldering-iron', { tip: [0.42, EL_TOP + 0.013, 0.13], dir: [-1, 0, 0.1] });
-      wshBenchTool(g, 'precision-driver', { tip: [0.42, EL_TOP + 0.012, 0.3], dir: [-1, 0, 0] });
+      wshBenchTool(g, 'soldering-iron', { tip: [0.42, EL_TOP + 0.013, 0.36], dir: [-1, 0, 0.1] });
+      wshBenchTool(g, 'precision-driver', { tip: [0.42, EL_TOP + 0.012, 0.52], dir: [-1, 0, 0] });
       elBenchProp(g, 'laptop', EL_DESK.laptop);
       elBenchProp(g, 'isp-programmer', EL_DESK.prog);
       elBenchProp(g, 'isp-clip', EL_DESK.clip);
+      return g;
+    }
+// --- The wrist strap: an elastic band on a cord to the bench's earth stud. It hangs from the stud; he takes it in
+// one hand, pulls it over the other to the wrist, wears it while he handles the parts, and hangs it back
+// before he walks off. The cord hangs between the stud and the band wherever that is.
+const EL_STRAP = { stud: [0.15, -0.022, 0.403], hang: 0.05, links: 12, worn: null };
+const _elP = new THREE.Vector3(), _elQ = new THREE.Vector3(), _elS = new THREE.Vector3(), _elR = new THREE.Quaternion(), _elMx = new THREE.Matrix4();
+function elStrapBuild(bench) {
+      const at = new THREE.Vector3(EL_STRAP.stud[0] * WSH_U, EL_TOP + EL_STRAP.stud[1] * WSH_U, EL_STRAP.stud[2] * WSH_U);
+      const band = new THREE.Group();
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.011, 8, 24), mmMat('blue')), snap = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.012, 12), mmMat('steel'));
+      ring.rotation.x = Math.PI / 2; ring.scale.z = 1.6;
+      snap.rotation.x = Math.PI / 2; snap.position.z = 0.062;
+      band.add(ring, snap);
+      const cord = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.0035, 0.0035, 1, 6), mmMat('dark'), EL_STRAP.links);
+      cord.frustumCulled = false;
+      bench.add(band, cord);
+      const st = bench.userData.strap = { band, cord, at, rest: new THREE.Vector3(at.x, at.y - EL_STRAP.hang * WSH_U, at.z + 0.03), bench };
+      band.position.copy(st.rest); band.rotation.x = Math.PI / 2;
+      elStrapCord(st);
+      return st;
+    }
+function elStrapCord(st) {
+      st.bench.updateWorldMatrix(true, false); st.band.updateWorldMatrix(true, false);
+      const end = st.bench.worldToLocal(st.band.localToWorld(_elQ.set(0, 0, 0.068))), n = EL_STRAP.links, L = end.distanceTo(st.at);
+      const sag = Math.min(0.3, 0.45 * L) * Math.min(1, Math.hypot(end.x - st.at.x, end.z - st.at.z) / 0.3);
+      const pt = (k, v) => v.lerpVectors(st.at, end, k).setY(st.at.y + (end.y - st.at.y) * k - 4 * sag * k * (1 - k));
+      for (let i = 0; i < n; i++) {
+        pt(i / n, _elA); pt((i + 1) / n, _elB);
+        _elD.subVectors(_elB, _elA); const len = Math.max(1e-4, _elD.length());
+        _elR.setFromUnitVectors(_elY, _elD.normalize());
+        st.cord.setMatrixAt(i, _elMx.compose(_elP.addVectors(_elA, _elB).multiplyScalar(0.5), _elR, _elS.set(1, len, 1)));
+      }
+      st.cord.instanceMatrix.needsUpdate = true;
+    }
+function elStrapHang(st) {
+      st.bench.add(st.band); st.band.position.copy(st.rest); st.band.scale.setScalar(1); st.band.rotation.set(Math.PI / 2, 0, 0);
+      if (EL_STRAP.worn === st) EL_STRAP.worn = null;
+      elStrapCord(st);
+    }
+// Over one hand to the wrist (on), or off it and back on the stud: his other hand on the band all the way. (keloLeftHand is
+// the hand at the bench's +x when he faces it, the stud's side: js/kelo-ik.js keloReachSides)
+async function elStrap(ctx, on) {
+      const bench = ctx.model, st = bench && bench.userData.strap;
+      if (!st || typeof keloRightHand === 'undefined' || !keloRightHand || (on ? EL_STRAP.worn : EL_STRAP.worn !== st)) return;
+      const front = new THREE.Vector3(-0.16, EL_TOP + 0.24, 0.42), rest = bench.localToWorld(st.rest.clone()), W = new THREE.Vector3(), Q = new THREE.Quaternion(), q0 = new THREE.Quaternion();
+      const tips = () => keloRightHand.localToWorld(W.set(0, -0.2, 0)), wrist = () => keloRightHand.localToWorld(W.set(0, 0.015, 0));
+      const at = st.band.getWorldPosition(new THREE.Vector3());
+      // (where the band is, read between frames: on his own wrist, inside the arms' own sum, it is still where the arm hung)
+      // (his fingers on the band's near edge, his other hand turned a little out: with the points further across than 0.1 the
+      // arms' sum gives each to the other hand)
+      const side = new THREE.Vector3(0.07, 0, 0).applyQuaternion(bench.getWorldQuaternion(new THREE.Quaternion()));
+      const free = wshHands(() => ({ l: at.clone().add(side), r: bench.localToWorld(front.clone()) }));
+      const put = (p, turn) => { bench.worldToLocal(_elP.copy(p)); st.band.position.copy(_elP); keloRightHand.getWorldQuaternion(Q); bench.getWorldQuaternion(q0); st.band.quaternion.setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0)).slerp(q0.invert().multiply(Q), turn); at.copy(p); elStrapCord(st); };
+      const path = k => { const e = k * k * (3 - 2 * k); if (e < 0.6) put(rest.clone().lerp(tips(), e / 0.6), e / 0.6); else put(tips().clone().lerp(wrist(), (e - 0.6) / 0.4), 1); };
+      try {
+        ctx.say(on ? 'Clipping on the wrist strap' : 'Hanging the wrist strap back');
+        // (his right hand gets to the band first, however long a frame is)
+        const t0 = performance.now(), hand = new THREE.Vector3(), b = new THREE.Vector3();
+        while (performance.now() - t0 < 2500 && typeof keloLeftHand !== 'undefined' && keloLeftHand.getWorldPosition(hand).distanceTo(st.band.getWorldPosition(b)) > 0.13) { at.copy(b); await keloNextFrame(); }
+        if (!on) { bench.attach(st.band); st.band.scale.setScalar(1); EL_STRAP.worn = null; }
+        await ctx.animate(1700, k => path(on ? k : 1 - k));
+        if (on) { keloRightHand.attach(st.band); st.band.position.set(0, 0.015, 0); st.band.quaternion.identity(); EL_STRAP.worn = st; elStrapCord(st); } else elStrapHang(st);
+        await ctx.wait(200);
+      } finally { free(); if (!on || EL_STRAP.worn !== st) elStrapHang(st); }
+    }
+// The cord follows his wrist; out of the building with it on (a job cut short), it hangs on its stud again
+if (typeof keloEveryFrame === 'function') keloEveryFrame(() => {
+      const st = EL_STRAP.worn; if (!st) return;
+      if (typeof indoorTrip !== 'undefined' && !indoorTrip.active || !st.bench.parent) elStrapHang(st); else elStrapCord(st);
+    });
+// The second bench: a stereo microscope over the work, the soldering station and a fume absorber beside it. The board
+// lies under the lens (EL_SCOPE.work, bench space).
+const EL_SCOPE = { z: -0.16, work: [0, 0.27] };
+function elScopeBenchModel() {
+      const g = elBenchFrame([['microscope', 0, 0, EL_SCOPE.z], ['station', 0.42, 0, -0.18], ['holder', 0.54, 0, -0.16], ['fume', -0.28, 0, -0.1, 0.5]]);
+      wshBenchTool(g, 'soldering-iron', { tip: [0.42, EL_TOP + 0.013, 0.36], dir: [-1, 0, 0.1] });
+      g.userData.machineModel = 'scopebench';
+      return g;
+    }
+// The board he brings from the AOI, looked over under the microscope; a joint the AOI flagged is done again with the
+// iron. Then it is in his hands again. (Part of the AOI's stop: a saved job's stops keep their numbers.)
+async function elScopeCheck(ctx0, b, flagged) {
+      const model = typeof wsModels !== 'undefined' && wsModels.scopebench, def = WORKSHOP_MACHINES.scopebench;
+      if (!model || !def || !ctx0.walk) return false;
+      const ctx = { ...ctx0, def, model };
+      await elBackToStand(ctx);
+      model.attach(b); b.rotation.set(0, 0, 0);
+      b.position.set(EL_SCOPE.work[0], EL_TOP, EL_SCOPE.work[1]);
+      b.updateMatrixWorld(true);
+      ctx.say('Laying the board under the microscope');
+      await wshPut(b);
+      await elStrap(ctx, true);
+      const knob = s => wshWorld(model, s * 0.088, EL_TOP + 0.496, EL_SCOPE.z * WSH_U + 0.432);
+      const iron = model.userData.wshTools && model.userData.wshTools['soldering-iron'];
+      if (flagged) {
+        const r = b.userData.parts[1] || b.userData.parts[0];
+        await wshUseTool(ctx, iron, {
+          title: 'Reworking the tombstoned resistor', ms: elGameMin(1),
+          work: (k, t) => ({ ...elToolOver(model, b, r.position.x, 0.012, r.position.z, t * 9), dir: new THREE.Vector3(-0.75, -0.4, -0.5) }),
+          other: () => b.localToWorld(new THREE.Vector3(-0.07, 0.01, 0.04)),
+          speech: 'A dab of the iron on each end and it lies down flat.'
+        });
+      }
+      const free = wshHands(() => ({ l: knob(-1), r: knob(1) }));
+      try { await machineStep(ctx, 'Looking the joints over under the microscope', elGameMin(1), null, flagged ? 'Flat now, and shiny on both ends.' : 'Shiny little hills of solder, every one.'); } finally { free(); }
+      await elStrap(ctx, false);
+      ctx.say('Taking the board');
+      await wshTake(b);
+      return true;
+    }
+// The test bench: the same bench 1.2 m wide, with a supply, an oscilloscope, a bench multimeter and a padded cradle for the
+// finished gadget (EL_TEST, bench space). It is switched on there and looked at before it leaves the floor.
+const EL_TEST = { w: 1.92, seat: [0, 0.016 * WSH_U, 0.24 * WSH_U], knob: [-0.345 * WSH_U, 0.115 * WSH_U, 0.075 * WSH_U] };
+function elTestBenchModel() {
+      const g = elBenchFrame([['scope', -0.30, 0.468, -0.17], ['psu', -0.42, 0, -0.14]], 'test-bench', EL_TEST.w, [['dmm', 0.05, 0.468, -0.19], ['fixture', 0, 0, 0.24]]);
+      g.userData.machineModel = 'testbench';
+      return g;
+    }
+// The finished gadget from the assembly bench to the cradle: strap on, the supply turned up, watched while it runs. Part of
+// the assembly's stop, so a saved job's stops keep their numbers. False when there is no test bench to go to.
+async function elTestIt(ctx0, box, gadget) {
+      const model = typeof wsModels !== 'undefined' && wsModels.testbench, def = WORKSHOP_MACHINES.testbench;
+      if (!model || !def || !ctx0.walk || !box) return false;
+      const ctx = { ...ctx0, def, model };
+      ctx.say('Taking it to the test bench');
+      if (!(await wshTake(box))) return false;
+      await elBackToStand(ctx);
+      // (the last job's gadget went into his things when it was finished: this one takes its place)
+      model.children.filter(c => c.userData && c.userData.elBox && c !== box).forEach(c => model.remove(c));
+      model.attach(box); box.rotation.set(0, 0, 0);
+      box.position.set(EL_TEST.seat[0], EL_TOP + EL_TEST.seat[1], EL_TEST.seat[2]); box.updateMatrixWorld(true);
+      ctx.say('Setting it in the test cradle');
+      await wshPut(box);
+      await elStrap(ctx, true);
+      const free = wshHands(() => ({ l: box.localToWorld(new THREE.Vector3(EL_BOX.w / 2, EL_BOX.h * 0.6, 0)), r: wshWorld(model, EL_TEST.knob[0], EL_TOP + EL_TEST.knob[1], EL_TEST.knob[2]) }));
+      try { await machineStep(ctx, `Testing ${plainItem(gadget.name).toLowerCase()}`, elGameMin(2), null, `Power on, current steady. It works! ${gadget.emoji}`); } finally { free(); }
+      await elStrap(ctx, false);
+      return true;
+    }
+// The bench-top selective solder machine, key 'wave' (a saved job's name for this step): a small fountain of molten solder
+// goes from pin to pin under the board. 940 x 620 x 442 mm on its stand (tools/blender/workshop/electronics_test_solder.py).
+// Its lid stands open until he shuts it. userData: lid, pot (nodes), board (where the board lies, model space).
+const EL_SOLDER = { open: -1.0, board: [0, 1.05 * WSH_U, 0.06 * WSH_U], pins: [[-0.034, -0.016], [-0.017, -0.016], [0, -0.016], [0.017, -0.016], [0.034, -0.016], [0.034, 0.016], [0.017, 0.016], [0, 0.016], [-0.017, 0.016], [-0.034, 0.016]] };
+function selectiveSolderModel() {
+      const g = new THREE.Group(), plain = mmGroup(g, 0, 0, 0), rec = wshGlb('selective-solder');
+      mmBox(plain, 1.6, 1.25, 1.12, 'lightGrey', 0, 0, 0); mmBox(plain, 1.5, 0.36, 0.99, 'offWhite', 0, 1.25, 0);
+      const add = sc => {
+        if (!sc) return;
+        const c = sc.clone(true); c.scale.setScalar(WSH_U);
+        c.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+        g.remove(plain); g.add(c);
+        const lid = c.getObjectByName('lid'), pot = c.getObjectByName('pot');
+        lid.traverse(o => { if (o.isMesh && /smoke/.test(o.material.name)) { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = 0.45; o.material.depthWrite = false; } });
+        lid.rotation.x = EL_SOLDER.open; pot.userData.home = pot.position.clone();
+        Object.assign(g.userData, { lid, pot, handle: c.getObjectByName('mark_handle'), start: c.getObjectByName('mark_start') });
+      };
+      if (rec.scene) add(rec.scene); else if (rec.promise) rec.promise.then(add);
+      g.userData.machineModel = 'wave';
+      return g;
+    }
+// Its lid shut or opened by its grip
+async function elSolderLid(ctx, open) {
+      const u = ctx.model.userData; if (!u.lid) return;
+      const from = u.lid.rotation.x, to = open ? EL_SOLDER.open : 0, P = new THREE.Vector3();
+      const free = wshHands(() => { u.handle.updateWorldMatrix(true, false); return u.handle.getWorldPosition(P); });
+      try { await ctx.wait(450); await ctx.animate(1100, k => { u.lid.rotation.x = from + (to - from) * k * k * (3 - 2 * k); }); } finally { free(); }
+    }
+// The pot at part k of its round: along under the board to each pin, up to it, a moment there, down again
+function elSolderAt(u, k) {
+      if (!u.pot) return;
+      const P = EL_SOLDER.pins, f = Math.max(0, Math.min(P.length - 1e-6, k * P.length)), i = Math.floor(f), t = f - i, a = i ? P[i - 1] : [0, 0], b = P[i], m = Math.min(1, t / 0.3), e = m * m * (3 - 2 * m);
+      const up = t < 0.3 ? 0 : t < 0.42 ? (t - 0.3) / 0.12 : t < 0.88 ? 1 : (1 - t) / 0.12;
+      u.pot.position.set(u.pot.userData.home.x + a[0] + (b[0] - a[0]) * e, u.pot.userData.home.y + up * 0.0165, u.pot.userData.home.z + a[1] + (b[1] - a[1]) * e);
+    }
+function elStorageModel() {
+      const g = new THREE.Group(), plain = mmBox(g, 1.44, 2.88, 0.72, 'lightGrey', 0, 0, 0), rec = wshGlb('parts-storage');
+      const add = sc => {
+        if (!sc) return;
+        const c = sc.clone(true); c.scale.setScalar(WSH_U);
+        c.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+        g.remove(plain); g.add(c);
+      };
+      if (rec.scene) add(rec.scene); else if (rec.promise) rec.promise.then(add);
+      g.userData.machineModel = 'elparts';
       return g;
     }
 // A real-size prop off its model (assets/models/workshop/<file>.glb, metres, drawn at WSH_U units a metre), laid on
@@ -164,7 +387,7 @@ function elBoardStage(b, { milled = true, paste = false, parts = 0 } = {}) {
       b.userData.parts.forEach((p, i) => { p.visible = i < parts; });
     }
 // The board, wherever it is shown (a line machine, the mill, the bench)
-const EL_BOARD_PLACES = ['pcbmill', 'paste', 'pnp', 'reflow', 'aoi', 'wave', 'esd'];
+const EL_BOARD_PLACES = ['pcbmill', 'paste', 'pnp', 'reflow', 'aoi', 'scopebench', 'wave', 'esd', 'testbench'];
 function elFindBoard() {
       for (const key of EL_BOARD_PLACES) {
         const m = typeof wsModels !== 'undefined' && wsModels[key];
@@ -224,12 +447,17 @@ async function elRideOnto(ctx, b, model) {
     }
 
 // (the bench faces where he stands: its front, ESD mat and tools toward him, its pegboard behind)
-e2({ key: 'esd', name: 'ESD electronics bench', short: 'electronics bench', at: { x: -2.9, z: -2.75, ry: 0 }, size: { w: 1.6, h: 1.4, d: 0.7 }, learnAs: 'pcbline', model: elBenchModel, stand: { x: -2.9, z: -2.18 } });
+e2({ key: 'esd', name: 'ESD electronics bench', short: 'electronics bench', at: { x: 2.86, z: -1.0, ry: -Math.PI / 2 }, size: { w: EL_BENCH.w, h: 3.2, d: EL_BENCH.d }, learnAs: 'pcbline', model: elBenchModel, stand: { x: 2.86 - EL_STAND_Z, z: -1.0 } });
+e2({ key: 'scopebench', name: 'Microscope and soldering bench', short: 'microscope bench', at: { x: 2.86, z: 1.7, ry: -Math.PI / 2 }, size: { w: EL_BENCH.w, h: 3.2, d: EL_BENCH.d }, learnAs: 'pcbline', model: elScopeBenchModel, stand: { x: 2.86 - EL_STAND_Z, z: 1.7 } });
+// Reels, small parts and bins, by the lift
+e2({ key: 'elparts', name: 'Parts shelving', short: 'parts shelving', at: { x: 1.74, z: 6.96, ry: Math.PI }, size: { w: 1.44, h: 2.88, d: 0.72 }, learnAs: 'pcbline', model: elStorageModel, stand: { x: 1.74, z: 6.05 } });
 e2({ key: 'paste', name: 'DEK solder paste printer', short: 'solder paste printer', at: { x: -3.3, z: PCB_ROW, ry: 0 }, size: { w: 0.9, h: 1.4, d: 0.8 }, learnAs: 'pcbline', skill: 'Solder paste printing', model: pastePrinterModel, stand: { x: -3.3, z: -5.5 } });
 e2({ key: 'pnp', name: 'Juki pick-and-place machine', short: 'pick-and-place', at: { x: -2.05, z: PCB_ROW, ry: 0 }, size: { w: 1.2, h: 1.5, d: 1.0 }, learnAs: 'pcbline', skill: 'Pick and place', model: pickPlaceModel, stand: { x: -2.05, z: -5.5 } });
 e2({ key: 'reflow', name: 'Reflow oven', short: 'reflow oven', at: { x: -0.2, z: PCB_ROW, ry: 0 }, size: { w: 2.0, h: 1.3, d: 0.8 }, learnAs: 'pcbline', skill: 'Reflow soldering', model: reflowOvenModel, stand: { x: -0.2, z: -5.5 } });
 e2({ key: 'aoi', name: 'AOI inspection machine', short: 'AOI', at: { x: 1.65, z: PCB_ROW, ry: 0 }, size: { w: 0.9, h: 1.4, d: 0.8 }, learnAs: 'pcbline', skill: 'Optical inspection', model: aoiModel, stand: { x: 1.65, z: -5.5 } });
-e2({ key: 'wave', name: 'Wave soldering machine', short: 'wave solder', at: { x: -2.9, z: PCB_ROW2, ry: 0 }, size: { w: 1.7, h: 1.3, d: 0.8 }, learnAs: 'pcbline', skill: 'Wave soldering', model: waveSolderModel, stand: { x: -2.9, z: -3.4 } });
+// Along the south wall, from the stair to the lift: through-hole soldering, the test bench, the shelving
+e2({ key: 'wave', name: 'Selective solder machine', short: 'solder machine', at: { x: -1.9, z: 6.75, ry: Math.PI }, size: { w: 1.6, h: 1.96, d: 1.12 }, learnAs: 'pcbline', skill: 'Selective soldering', model: selectiveSolderModel, stand: { x: -1.9, z: 5.85 } });
+e2({ key: 'testbench', name: 'Test bench', short: 'test bench', at: { x: 0, z: 6.74, ry: Math.PI }, size: { w: EL_TEST.w, h: 3.2, d: EL_BENCH.d }, learnAs: 'pcbline', model: elTestBenchModel, stand: { x: 0, z: 6.74 - EL_STAND_Z } });
 e2({ key: 'encbench', name: 'Enclosure printer bench (FDM + SLA)', short: 'enclosure printers', at: { x: 2.0, z: PCB_ROW2, ry: 0 }, size: { w: 1.6, h: 1.3, d: 0.7 }, learnAs: 'pcbline', skill: 'Printing enclosures',
   stand: { x: 2.0, z: -3.72 },
   model: () => {
@@ -630,7 +858,7 @@ registerWorkshopMachine({
   key: 'pcbline', name: 'PCB line (paste, place, reflow, AOI)', short: 'electronics line', kind: 'electronics', floor: 2, emoji: '🔌', skill: 'Building electronics',
   teaches: ['esd', 'paste', 'pnp', 'reflow', 'aoi', 'wave', 'encbench'],
   wiki: ['Surface-mount technology', 'Reflow soldering', 'Wave soldering', 'Automated optical inspection'],
-  learned: 'An SMT line prints solder paste through a stencil onto the bare board, a pick-and-place machine sets each part from its reel, a reflow oven melts the paste with a careful temperature profile, and AOI cameras check every joint. Through-hole parts go over a wave of molten solder after flux. ESD straps protect the chips.',
+  learned: 'An SMT line prints solder paste through a stencil onto the bare board, a pick-and-place machine sets each part from its reel, a reflow oven melts the paste with a careful temperature profile, and AOI cameras check every joint. Through-hole parts are soldered from below, pin by pin, by a small fountain of molten solder after flux. ESD straps protect the chips.',
   needsFor: job => {
     const sla = /resin|sla|clear/i.test(job.make || '');
     return ['pcbs', 'millBits', 'solderPaste', 'stencil', 'reels', 'flux', 'solderBar', 'acrylic', ...(sla ? ['resin', 'ipa', 'gloves'] : ['filament']), 'esdStrap'];
@@ -651,7 +879,9 @@ registerWorkshopMachine({
         { floor: 2, key: 'esd', act: async ctx => {
           useWorkshopSupply('esdStrap', 0, 'ESD');
           const bench = ctx.model;
+          await elStrap(ctx, true);
           await elDesign(ctx, bench, gadget);
+          await elStrap(ctx, false);
           workshopState().programs.pcbline = { name: gadget.name, at: Date.now(), gcode: `// firmware for ${gadget.name}: ${gadget.firmware}` };
           await elBackToStand(ctx);
           await elTakeFromStack(ctx, 'blanks', 'Taking a copper-clad blank');
@@ -736,29 +966,28 @@ registerWorkshopMachine({
           await elWalkTo(ctx, m, u.w / 2 - 0.05, u.d / 2 + 0.42, u.w / 2 + 0.05, 0);
           ctx.say('Taking the board off the end of the line');
           await wshTake(b);
+          if (await elScopeCheck(ctx, b, aoiFound)) aoiFound = false;
           machineSkill('aoi', 2);
           return true;
         } },
         { floor: 2, key: 'wave', act: async ctx => {
           const m = ctx.model, u = m.userData;
-          useWorkshopSupply('flux', 1, 'Wave soldering');
-          useWorkshopSupply('solderBar', 1, 'Wave soldering');
+          useWorkshopSupply('flux', 1, 'Selective soldering');
+          useWorkshopSupply('solderBar', 1, 'Selective soldering');
           await elFetchBoard(ctx);
           const b = board();
           if (!b) return true;
-          await elWalkTo(ctx, m, -u.w / 2 + 0.05, u.d / 2 + 0.42, -u.w / 2 - 0.05, 0);
+          await elBackToStand(ctx);
+          if (u.lid && u.lid.rotation.x > EL_SOLDER.open + 0.01 && !wshHolding()) await elSolderLid(ctx, true);
           m.attach(b); b.rotation.set(0, 0, 0);
-          boardThrough(m, b, 0);
+          b.position.set(...EL_SOLDER.board); b.updateMatrixWorld(true);
+          ctx.say('Laying the board in the solder machine');
           await wshPut(b);
-          await machineStep(ctx, 'Over the solder wave', elGameMin(2), (k, t) => {   // (about 2 game min, fluxer to cooling)
-            boardThrough(m, b, k);
-            wsGlowSet(u.preheat, 0.6);
-            wsGlowSet(u.pot, 0.8);
-            u.wave.position.y = 0.89 + Math.sin(t * 12) * 0.008;
-          });
-          wsGlowSet(u.preheat, 0);
-          wsGlowSet(u.pot, 0);
-          await elWalkTo(ctx, m, u.w / 2 - 0.05, u.d / 2 + 0.42, u.w / 2 + 0.05, 0);
+          await elSolderLid(ctx, false);
+          try {
+            await machineStep(ctx, 'Soldering the pins from below', elGameMin(2), k => elSolderAt(u, k), 'A little fountain of solder, pin after pin.');   // (about 2 game min, fluxer to cooling)
+          } finally { if (u.pot) u.pot.position.copy(u.pot.userData.home); }
+          await elSolderLid(ctx, true);
           await wshTake(b);
           machineSkill('wave', 2);
           return true;
@@ -784,6 +1013,7 @@ registerWorkshopMachine({
           const W = (o, x, y, z) => wshWorld(o, x, y, z);
           if (sla) {
             useWorkshopSupply('gloves', 1, 'SLA enclosure');
+            await nitrileFor(ctx, 'encbench', 'Resin is nasty on skin: nitrile gloves first.');
             useWorkshopSupply('resin', 1, 'Enclosure');
             useWorkshopSupply('ipa', 1, 'Washing SLA enclosure');
           } else useWorkshopSupply('filament', 30, 'Enclosure');
@@ -804,6 +1034,7 @@ registerWorkshopMachine({
           // (it prints by itself: WS_CYCLES.pcbline, about 2 game h, JOB_TIMES 'additive.print.small'; he leaves it
           // and comes back to take it off; the ms here only if it is not a cycle)
           await machineStep(ctx, `Printing the enclosure on the ${sla ? 'SLA' : 'FDM'} printer`, elGameMin(120), (k, t) => elEncPrintAt(m, sla, box, k, t));
+          await nitrileDone(ctx, wshLeaving() ? null : 'encbench');
           if (wshLeaving()) return true;
           await elEncTakeOff(ctx, sla);
           machineSkill('encbench', 2);
@@ -815,6 +1046,7 @@ registerWorkshopMachine({
           const box = elEnclosure(sla ? 'greyResin' : 'orange');
           box.userData.elBox = true;
           await elSetOnBench(ctx, 'box', 'Setting the enclosure down', box);
+          await elStrap(ctx, true);
           const b = board(), panel = EL_ON_BENCH.panel;
           const iron = bench.userData.wshTools && bench.userData.wshTools['soldering-iron'];
           const driver = bench.userData.wshTools && bench.userData.wshTools['precision-driver'];
@@ -856,8 +1088,9 @@ registerWorkshopMachine({
           // flashing, 1 game min: the programmer's plug taken off the bench and pressed onto the gadget's header,
           // one hand holding the gadget; the programmer's LED blinks while it writes
           await elFlash(ctx, bench, box);
-          // testing, 2 game min: the gadget in both hands, turned to look at it working
-          {
+          await elStrap(ctx, false);
+          // testing, 2 game min: at the test bench; without one, the gadget in both hands, turned to look at it working
+          if (!(await elTestIt(ctx, box, gadget))) {
             const free = wshHands(() => ({ l: box.localToWorld(new THREE.Vector3(-EL_BOX.w / 2, EL_BOX.h * 0.6, 0)), r: box.localToWorld(new THREE.Vector3(EL_BOX.w / 2, EL_BOX.h * 0.6, 0)) }));
             try { await machineStep(ctx, `Testing ${plainItem(gadget.name).toLowerCase()}`, elGameMin(2), (k, t) => { box.rotation.y = Math.sin(t * 0.7) * 0.12; }, `It works! ${gadget.emoji}`); } finally { free(); box.rotation.y = 0; }
           }

@@ -77,3 +77,30 @@ describe('Small things picked up sit in his grip (globe, vase)', () => {
     assert.ok(r.worstDrop <= 3 && r.worstRise <= 3, `its middle below / above his palm's: ${r.worstDrop.toFixed(2)} / ${r.worstRise.toFixed(2)} cm`);
   });
 });
+
+describe('Two-handed things: clear of his chest, between his palms, not lifted by a wave', () => {
+  // [w, h, d in m, the middle's offset from the model's origin]
+  const hold = (w, h, d, ox, oz, emote) => JSON.parse(runInCtx(kelo(), `(() => {
+    const obj = new THREE.Group(), m = new THREE.Mesh(new THREE.BoxGeometry(${w} * PU, ${h} * PU, ${d} * PU), new THREE.MeshBasicMaterial());
+    m.position.set(${ox} * PU, ${h / 2} * PU, ${oz} * PU); obj.add(m); carriedObject = obj; keloGroup.add(obj);
+    const r = { back: 9, palms: 0, high: 0 }, b = new THREE.Box3(), v = new THREE.Vector3();
+    for (let i = 0; i < 300; i++) {
+      T += 1 / 60; if (i === 60 && ${Boolean(emote)}) playEmote('wave', 3000);
+      state.isWalking = false; state.riding = null; state.botPos = { x: 0, z: 0 }; keloGroup.position.set(0, 0, 0); keloGroup.rotation.set(0, 0, 0);
+      beginKeloPose(T); keloAnim.mode = 'idle'; finishKeloPose(T); keloGroup.updateMatrixWorld(true); if (i < 50) continue;
+      b.setFromObject(obj, true); r.back = Math.min(r.back, b.min.z); r.high = Math.max(r.high, b.max.y / PU);
+      for (const h of [keloLeftHand, keloRightHand]) r.palms = Math.max(r.palms, b.distanceToPoint(keloGroup.localToWorld(keloPalmLocal(h, v))) / PU * 100);
+    }
+    return JSON.stringify(r); })()`));
+  it('a lamp whose origin is behind it, a deep box, a bundle of stakes lengthwise', () => {
+    // Before: its origin went between his palms, and up to half of it was in his chest
+    for (const a of [[0.27, 0.36, 0.32, 0, -0.17], [0.5, 0.2, 0.5, 0, 0], [0.2, 0.16, 0.62, 0, 0]]) {
+      const r = hold(...a);
+      assert.ok(r.back > 0.27 && r.palms < 12, a + ': ' + JSON.stringify(r));
+    }
+  });
+  it('a wave does not take it up over his head', () => {
+    const still = hold(0.4, 0.4, 0.3, 0, 0), wave = hold(0.4, 0.4, 0.3, 0, 0, true);
+    assert.ok(wave.high < still.high + 0.05, `${wave.high} m against ${still.high} m`);
+  });
+});

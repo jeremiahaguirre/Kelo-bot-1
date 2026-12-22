@@ -131,7 +131,7 @@ function mmRefsOf(o) {
     }
 
 function mmPlainUserData(o) {
-      for (const k in o.userData) if (k !== 'sharedGeometry') return false;
+      for (const k in o.userData) if (k !== 'sharedGeometry' && k !== 'wholeParts') return false;
       return true;
     }
 
@@ -186,7 +186,7 @@ function mmJoin(root, keep, dropBase = false) {
         const g = o.geometry;
         if (!g || !g.attributes.position || o.matrixWorld.determinant() < 0 || o.morphTargetInfluences) return;
         const names = Object.keys(g.attributes).sort();
-        const tier = mmFineTierOf(g, m.multiplyMatrices(inv, o.matrixWorld));
+        const tier = root.userData.wholeParts ? 0 : mmFineTierOf(g, m.multiplyMatrices(inv, o.matrixWorld));   // (wholeParts: every part shows and casts its shadow at any distance, as the Blender models did)
         const key = `${o.material.uuid}|${o.castShadow}|${o.renderOrder}|${tier}|${names.map(n => n + g.attributes[n].itemSize).join(',')}`;
         if (!sets.has(key)) sets.set(key, Object.assign([], { tier }));
         sets.get(key).push(o);
@@ -210,7 +210,7 @@ function mmJoin(root, keep, dropBase = false) {
         mesh.receiveShadow = list[0].receiveShadow;
         mesh.renderOrder = list[0].renderOrder;
         mesh.matrixAutoUpdate = false;
-        mesh.userData.noShadow = !mesh.castShadow || list.tier > 0;
+        mesh.userData.noShadow = !root.userData.wholeParts && (!mesh.castShadow || list.tier > 0);   // (a Blender model's casters are picked later, js/realism.js)
         mesh.userData.joinedParts = list.length;
         if (list.tier) mmFineTier.set(mesh, list.tier);
         root.add(mesh);
@@ -1174,7 +1174,7 @@ function depowderStationModel() {
       // Extraction unit on the side and its duct
       mmRBox(g, 0.2, 0.5, 0.3, 'anthracite', 0.56, 0, -0.1, { r: 0.015 });
       mmCable(g, [[0.56, 0.5, -0.1], [0.56, 0.9, -0.15], [0.44, 1.2, -0.15]], 0.04, 'plasticGrey');
-      return mmFinish(g, 'depowder', { nozzle, plate: { y: 0.86 }, w: 0.9, d: 0.6 });
+      return mmFinish(g, 'depowder', { nozzle, plate: { y: 0.86, z: 0.12 }, w: 0.9, d: 0.6 });
     }
 
 function beadBlastModel() {
@@ -1197,7 +1197,7 @@ function beadBlastModel() {
       mmCable(g, [[0.3, 1.0, 0.2], [0.32, 0.6, 0.35], [0.25, 0.02, 0.45]], 0.01, 'yellow');
       const nozzle = mmGroup(g, 0, 1.05, 0);
       mmCyl(nozzle, 0.012, 0.15, 'steel', 0, 0, 0, { rz: 0.5 });
-      return mmFinish(g, 'beadblast', { nozzle, plate: { y: 0.82 }, w: 0.9, d: 0.6 });
+      return mmFinish(g, 'beadblast', { nozzle, plate: { y: 0.82, z: 0.12 }, w: 0.9, d: 0.6 });
     }
 
 // Wire EDM (cuts the part off the build plate) and a horizontal bandsaw
@@ -2172,7 +2172,7 @@ function airToolsModel() {
     }
 
 // CNC plasma table: a water table with slats, a gantry and the torch
-function plasmaTableModel() {
+function plasmaTableDrawnModel() {
       const g = new THREE.Group();
       mmRBox(g, 1.7, 0.55, 1.0, 'anthracite', 0, 0, 0, { r: 0.02 });
       mmBox(g, 1.6, 0.06, 0.92, 'steel', 0, 0.55, 0);

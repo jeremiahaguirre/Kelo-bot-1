@@ -39,7 +39,7 @@ async function setup() {
   const ctx = createGameContext(['js/machinemodels.js'], { THREE });
   const add = src('js/additive.js'), el = src('js/electronics.js'), gar = src('js/garage.js');
   runInCtx(ctx, `
-    var keloGroup = new THREE.Group(); keloGroup.position.set(0, 0, 0.58); keloGroup.rotation.y = Math.PI;
+    var keloGroup = new THREE.Group(); keloGroup.position.set(0, 0, 0.8); keloGroup.rotation.y = Math.PI;
     var carriedObject = null, __set = [], __reach = [], __said = [];
     function setCarriedObject(o, ms, opts) { __set.push({ o, opts }); carriedObject = o; if (!o && opts && opts.placed) opts.placed(null); }
     async function keloHandoffSettled() {}
@@ -116,7 +116,7 @@ describe('electronics and printing: his hands on the work', () => {
     assert.ok(r.n > 15 && r.held, 'both hands held on it every frame of both steps');
     assert.ok(r.lOnKeys < 0.012, `left hand on the keys (${r.lOnKeys})`);
     assert.ok(r.rOnPad < 0.06, `right hand on the touchpad, then on the keys (${r.rOnPad})`);
-    assert.ok(Math.abs(r.maxZ - 0.17) < 1e-6 && Math.abs(r.zEnd - r.z0) < 1e-9, 'pulled to the front of the mat, pushed back after');
+    assert.ok(Math.abs(r.maxZ - 0.4) < 1e-6 && Math.abs(r.zEnd - r.z0) < 1e-9, 'pulled to the front of the mat, pushed back after');
     assert.ok(r.maxLid < -1.8 && Math.abs(r.lidEnd) < 1e-9, 'opened, then shut');
     const lay = r.shown.filter(x => x[0] === 'layout').map(x => x[1]), code = r.shown.filter(x => x[0] === 'code').map(x => x[1]);
     assert.ok(lay[lay.length - 1] > lay[1] && code[code.length - 1] > code[1], 'the layout, then the code, grow on the screen');
@@ -215,7 +215,7 @@ describe('electronics and printing: his hands on the work', () => {
     assert.equal(await runInCtx(ctx, 'wshLetGo()'), true);
     assert.equal(runInCtx(ctx, 'carriedObject'), null);
     const to = runInCtx(ctx, '__set[__set.length - 1].opts.to');
-    assert.ok(Math.abs(to.z - (0.58 - 0.45)) < 1e-6, JSON.stringify(to));
+    assert.ok(Math.abs(to.z - (0.8 - 0.45)) < 1e-6, JSON.stringify(to));
     runInCtx(ctx, `carriedObject = new THREE.Group();`);
     assert.equal(await runInCtx(ctx, 'wshLetGo()'), false, 'something else in his hands is left alone');
   });

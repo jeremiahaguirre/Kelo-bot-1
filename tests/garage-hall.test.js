@@ -27,8 +27,9 @@ describe('the garage hall', () => {
   it('every machine is within 5% of its maker\'s size and stands on the floor', () => {
     const r = J(`garageHallMachineKeys().map(d => { const m = hallModels[d.key], b = new THREE.Box3(); m.updateMatrixWorld(true); m.traverse(o => { let hid = false; for (let q = o; q; q = q.parent) if (!q.visible) hid = true; if (o.isMesh && !hid) b.union(new THREE.Box3().setFromObject(o, true)); });
       return { key: d.key, s: d.size, y: b.min.y - (wnBuilt.hall.position.y + HALL_FLOOR_Y), glb: Boolean(m.userData.glb) }; })`);
-    assert.equal(r.length, 11);
+    assert.equal(r.length, 12);   // (the eleven machines and the glove box, js/nitrilegloves.js, measured by its own test)
     for (const m of r) {
+      if (m.key === 'glovesG') continue;
       assert.ok(m.glb, m.key + ' is the real model');
       assert.ok(Math.abs(m.y) < 0.02, `${m.key} base ${m.y} off the floor`);
       (SPEC[m.key] || []).forEach((v, i) => { if (v) { const got = [m.s.w, m.s.d, m.s.h][i] / 1.6; assert.ok(Math.abs(got - v) / v <= 0.05, `${m.key} ${'WDH'[i]} ${got} m, spec ${v}`); } });
@@ -54,8 +55,8 @@ describe('the garage hall', () => {
     assert.ok(r.W > 2.9 + 0.6, 'gap ' + r.W);
     assert.deepEqual(r.o, ['lift2', 'lift4', 'columns']);
   });
-  it('no garage machine is left on Workshop floor 2 but the welder and the plasma table', () => {
-    assert.deepEqual(J(`Object.values(WORKSHOP_MACHINES).filter(d => d.kind === 'garage' && !d.building).map(d => d.key).sort()`), ['migtig', 'plasma']);
+  it('no garage machine is left on Workshop floor 2 (the welder and the plasma table are in the wing)', () => {
+    assert.deepEqual(J(`Object.values(WORKSHOP_MACHINES).filter(d => d.kind === 'garage' && !d.building).map(d => d.key).sort()`), []);
   });
   it('old saves: a vehicle inside the Workshop comes out on the yard, a running job goes on in the hall, others stay', () => {
     const r = J(`(() => { const keep = [state.vehicles, state.workshop]; const S = WORKSHOP_SITE;
@@ -67,6 +68,14 @@ describe('the garage hall', () => {
     assert.deepEqual(r.v[2], [3, 4]);
     assert.ok(r.v[3][1] > r.h.z + r.h.d / 2 + 5, 'left inside the hall: on the yard ' + r.v[3]);
     assert.deepEqual(r.c, [['hallmig', 1, 77, 1], ['lift4', 1, 5, 1]]);
+  });
+  it('old saves: a plasma cut or hitch goes on in the wing, he and a bike come out from under the new table, all after the save is loaded', () => {
+    const r = J(`(() => { const keep = [state.vehicles, state.workshop, state.botPos, state.targetPos], S = WORKSHOP_SITE; state.vehicles = [{ id: 'a', kind: 'bike', x: S.x + 4.6, z: S.z - 14.2 }, { id: 'b', kind: 'bike', x: S.x - 6, z: S.z - 17 }];
+      state.botPos = { x: S.x + 4.2, z: S.z - 14.4 }; state.workshop = { cycles: [{ id: '1', key: 'plasma', floor: 2 }, { id: '2', key: 'migtig', floor: 2 }, { id: '3', key: 'lathe', floor: 2 }] };
+      plasmaMigrateSave(); const o = { f: state.workshop.cycles.map(c => c.floor), k: [state.botPos.x - S.x, state.botPos.z - S.z], v: state.vehicles.map(v => [v.x, v.z]), h: GARAGE_HALL.z + GARAGE_HALL.d / 2, s: [S.x, S.z] }; [state.vehicles, state.workshop, state.botPos, state.targetPos] = keep; return o; })()`);
+    assert.deepEqual(r.f, [1, 1, 2]); assert.ok(Math.abs(r.k[1] + 10.9) < 1e-6 && Math.abs(r.k[0] - 4.2) < 1e-6, 'he is in the aisle'); assert.ok(r.v[0][1] > r.h + 5, 'the bike is on the yard'); assert.deepEqual(r.v[1], [r.s[0] - 6, r.s[1] - 17]);
+    const main = require('node:fs').readFileSync(require('node:path').join(__dirname, '../js/main.js'), 'utf8');
+    assert.ok(main.indexOf('garageMigrateSave()') < 0 && main.indexOf('&& garageMigrateSave,') > main.indexOf('  loadPersistentBrainState();'), 'called after the load');
   });
   it('a part he takes off a machine keeps its size (it shrank by the machine group\'s 1.6)', async () => {
     const r = JSON.parse(await run(`(async () => { const keep = [garageCanCarry, setCarriedObject, keloHandoffSettled, wshHands, garageBendTo]; let got = null;

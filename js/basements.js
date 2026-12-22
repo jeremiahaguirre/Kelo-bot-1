@@ -62,7 +62,7 @@ function basementSite(key) {
           { x: 1.5, z: STOREHOUSE_BARRIER_Z, r: 0.35 }
         ],
         levels: () => storehouseBasementLevels(),
-        camDist: 7.5, cutFlat: 6, roomColor: 0x9a7b5a, floorColor: 0x6b4a2b
+        camDist: 7.5, cutFlat: 6, roomColor: 0x9a7b5a, floorColor: 0x7d5836, floorKind: 'wideoak'
       };
     }
 
@@ -158,7 +158,24 @@ function routeInsideOrNull(site, a, b) {
       return null;
     }
 
-function routeInsideWith(site, a, b, room) {
+// The search itself, in steps: it may be left after any spot it has settled (a first search over the Workshop's spots takes
+// 50-76 ms). routeInsideWith runs it in one go; with `steps` it hands the search over instead, for routeInsideOverFrames.
+function routeInsideWith(site, a, b, room, steps = false) {
+      const search = routeInsideSteps(site, a, b, room);
+      if (steps) return search;
+      let r;
+      do r = search.next(); while (!r.done);
+      return r.value;
+    }
+const INDOOR_ROUTE_MS = 5;   // of a frame spent on looking for the way
+async function routeInsideOverFrames(search) {
+      if (!search || typeof search.next !== 'function') return search;
+      for (let t0 = performance.now(), r = search.next(); ; r = search.next()) {
+        if (r.done) return r.value;
+        if (performance.now() - t0 >= INDOOR_ROUTE_MS) { await tripPause(16); t0 = performance.now(); }
+      }
+    }
+function* routeInsideSteps(site, a, b, room) {
       // (a spot he starts from or walks to inside the extra room only trims that circle back to it,
       // so the walk up to a machine still goes round the machine, not through it)
       const all = site.obstacles(), trimmed = new Uint8Array(all.length);
@@ -192,6 +209,7 @@ function routeInsideWith(site, a, b, room) {
         let u = -1, w = 0;
         for (let i = 0; i < openN; i++) { const o = open[i]; if (dist[o] < Infinity && (u < 0 || dist[o] < dist[u])) u = o; }
         if (u < 0 || u === 1) break;
+        yield;
         for (let i = 0; i < openN; i++) if (open[i] !== u) open[w++] = open[i];
         openN = w;
         const pu = pts[u], du = dist[u], ux = X[u], uz = Z[u], row = seen && at[u] >= 0 ? at[u] * N : -1;
@@ -232,6 +250,46 @@ const indoorTrip = {
   rideView: null, door: null
 };
 
+// How far he walks this frame. He walks where he faces, as outdoors (js/motion.js KELO_GAIT): he slows down before a
+// corner, turns, and speeds up again; a big change of direction he turns on the spot. (At full speed round a corner his
+// body was still turning while the ground went by under him: a planted foot was left up to 57 cm behind and his hips
+// sank up to 29 cm to reach it, live on the Workshop's floors, BUG-160.) Not where something else sets his pace or the
+// way he faces: the LA streets (laGait), a thing he pushes (faceFn), or a page that does not draw his body.
+const INDOOR_CORNER = { pivot: 1.2, resume: 0.35, creep: 0.1, longest: 4 };   // radians off his way: he stops above pivot until below resume (longest: s)
+function indoorCornerPace(angle) { const k = Math.max(0, Math.cos(angle)); return k * k; }
+function indoorPace(trip, dt, t) {
+      const full = trip.speed * dt;
+      if (trip.faceFn || !(dt > 0) || typeof keloAnim === 'undefined' || !Number.isFinite(keloAnim.yaw) || !(Math.abs(t - keloAnim.lastT) < 0.2) || (typeof laGait !== 'undefined' && laGait.on)) { trip.pace = trip.speed; return full; }
+      const G = typeof KELO_GAIT !== 'undefined' ? KELO_GAIT : { accel: 5, decel: 7 }, P = trip.path, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+      let i = 0, x = trip.pos.x, z = trip.pos.z, ang = null, d = 0, want = trip.speed;
+      // the way on, and the corners he will reach before he could slow down for them
+      for (; i < P.length; i++) {
+        const dx = P[i].x - x, dz = P[i].z - z, h = Math.hypot(dx, dz);
+        if (h > 0.001) {
+          const a = Math.atan2(dx, dz);
+          if (ang === null) {
+            const off = Math.abs(wrap(a - keloAnim.yaw));
+            trip.rotY = a;   // (the way he turns to, also while he stands and turns)
+            if (off < INDOOR_CORNER.resume) { trip.pivot = false; trip.pivotS = 0; } else if (off > INDOOR_CORNER.pivot) trip.pivot = true;
+            // (a turn that is not done after a few seconds never keeps him from walking)
+            if (trip.pivot) trip.pivotS = (trip.pivotS || 0) + dt;
+            want = trip.pivot && trip.pivotS < INDOOR_CORNER.longest ? 0 : Math.min(want, trip.speed * Math.max(INDOOR_CORNER.creep, indoorCornerPace(off)));
+          } else {
+            const c = trip.speed * indoorCornerPace(wrap(a - ang));
+            want = Math.min(want, Math.sqrt(c * c + 2 * G.decel * d));
+          }
+          ang = a; d += h;
+        }
+        if (d > trip.speed * trip.speed / (2 * G.decel) + 0.05) break;
+        x = P[i].x; z = P[i].z;
+      }
+      // (a walk that starts sets off from a stand; one that follows another in the same moment goes on at its pace)
+      const last = trip.paceT !== undefined && t - trip.paceT < Math.max(0.12, dt * 1.5) ? trip.pace || 0 : 0;
+      trip.pace = want > last ? Math.min(want, last + G.accel * dt) : Math.max(want, last - G.decel * dt);
+      trip.paceT = t;
+      return trip.pace * dt;
+    }
+
 // Called by scene.js every frame. Returns true while he is inside on a trip (scene.js then leaves
 // his position alone).
 function updateIndoorTrip(t) {
@@ -249,7 +307,7 @@ function updateIndoorTrip(t) {
         // (and at a shut door's leaf in his way: it opens for him, js/workshopbuilding.js wsDoorWalkBlocked)
         || (trip.path && typeof wsDoorWalkBlocked === 'function' && wsDoorWalkBlocked(trip, trip.speed * dt));
       if (trip.path && !hold) {
-        let move = trip.speed * dt;
+        let move = indoorPace(trip, dt, t);
         // A hidden tab can stall the frames: never leave a walk hanging for long
         if (Date.now() - trip.walkStarted > (trip.walkMaxMs || 90000)) move = Infinity;
         while (move > 0 && trip.path.length) {
@@ -416,7 +474,7 @@ function buildBasementRoom(site, level) {
       const fy = levelFloorY(site, level), top = level === 1 ? 0 : levelFloorY(site, level - 1) - 0.2;
       const hgt = top - fy;
       const wallMat = new THREE.MeshStandardMaterial({ color: site.roomColor, roughness: 0.85, emissive: 0x3a2c18, emissiveIntensity: 0.55 });
-      const floorMat = new THREE.MeshStandardMaterial({ color: site.floorColor, roughness: 0.8, emissive: 0x24180c, emissiveIntensity: 0.5 });
+      const floorMat = floorMaterial(site.floorKind || 'concrete', { color: site.floorColor, fit: [site.w, site.d], at: [site.group.position.x - site.w / 2, site.group.position.z - site.d / 2], extra: { emissive: 0x24180c, emissiveIntensity: 0.5 } });
       const { w, d } = site;
       const deeper = level < site.levels();
       const slab = new THREE.Mesh(deeper ? floorWithStairwell(w, d, 0.2, site.hatch) : new THREE.BoxGeometry(w, 0.2, d), floorMat);
@@ -520,7 +578,7 @@ function buildElevator(site, level) {
         shaft.add(rail);
       });
       const car = new THREE.Group();
-      const floor = new THREE.Mesh(new THREE.CylinderGeometry(ELEVATOR_CAR_R, ELEVATOR_CAR_R, 0.08, 28), new THREE.MeshStandardMaterial({ color: 0x9aa4b2, metalness: 0.8, roughness: 0.35 }));
+      const floor = new THREE.Mesh(new THREE.CylinderGeometry(ELEVATOR_CAR_R, ELEVATOR_CAR_R, 0.08, 28), surfaceMaterial('steel', 0x9aa4b2));
       floor.position.y = -0.04;
       const roof = new THREE.Mesh(new THREE.CylinderGeometry(ELEVATOR_CAR_R, ELEVATOR_CAR_R, 0.06, 28), steel);
       roof.position.y = 3.05;
@@ -679,8 +737,7 @@ function setEarthCut(site, level) {
       scene.traverse(m => {
         if (!m.isMesh || !m.visible || m === earthCut.trench) return;
         for (let a = m; a; a = a.parent) if (a === site.group || a === keloGroup) return;
-        if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
-        if (m.geometry.boundingSphere.radius > 4) return;
+        if (perfBallOf(m).radius > 4) return;
         m.getWorldPosition(p);
         if (p.x < minX || p.x > maxX || p.z < backZ || p.y < bottom - 1) return;
         if (lower(p.z) < getIslandGroundHeight(p.x, p.z) - 0.05) { m.visible = false; earthCut.hidden.push(m); }
@@ -1016,11 +1073,15 @@ function asrsTransitModel(site, builder) {
       if (!builder) return null;
       const obj = builder();
       if (typeof lifeSize === 'function') lifeSize(obj, 1.4);
+      // (a long tool stands on the belt the way he carries it: he faces it from the belt's end, js/longtools.js)
+      const stood = typeof keloLongUpright === 'function' && keloLongKind(obj) ? keloLongUpright(obj) : null;
+      if (stood) obj.quaternion.setFromEuler(new THREE.Euler(0, Math.PI, 0)).multiply(stood.q);
       obj.scale.divideScalar(siteScale(site));
       obj.updateMatrixWorld(true);
       const box = new THREE.Box3().setFromObject(obj);
       const holder = new THREE.Group();
       if (!box.isEmpty()) obj.position.y -= box.min.y;
+      if (stood) { obj.position.x += stood.x / siteScale(site); obj.position.z += stood.z / siteScale(site); }   // (its handle over the spot)
       holder.add(obj);
       const parent = typeof asrsTransitGroup !== 'undefined' && asrsTransitGroup ? asrsTransitGroup : site.group;
       parent.add(holder);
@@ -1072,34 +1133,36 @@ async function asrsTakeJob(site, job, cur) {
       indoorTrip.pose = null;
 
       // 2. Walk to pickupStand while stacker crane (level 0) or vault lift (level > 0) feeds the conveyor belt
-      const itemObj = asrsTransitModel(site, job.carried);
+      // (two in one order: each comes along the belt by itself, standing the way he then takes them both, js/jobtools.js jobBundle)
+      const only = second => () => { const o = job.carried(); o.children.forEach(c => { if (Boolean(c.userData.rider) !== second) c.visible = false; }); return o; };
+      const itemObj = asrsTransitModel(site, job.also ? only(false) : job.carried), itemObj2 = job.also ? asrsTransitModel(site, only(true)) : null;
       const deckTop = 0.025;
-      const useLift = (job.level || 0) > 0 || !job.slot;
       const shuttleZ = typeof STOREHOUSE_SHUTTLE_Z !== 'undefined' ? STOREHOUSE_SHUTTLE_Z : L.z - 0.34;
       const pickupW = siteToWorld(site, C.x, C.intakeZ, C.y + deckTop);
-      if (useLift) {
-        if (typeof storehouseLiftPlatform !== 'undefined' && storehouseLiftPlatform) storehouseLiftPlatform.position.y = -1.6;
-        if (itemObj) itemObj.position.set(L.x, -1.6 + deckTop, L.z);
-        setAsrsActiveOrder('take', itemLabel, bay, 'retrieving', siteToWorld(site, L.x, L.z, C.y));
-      } else {
-        if (typeof setStorehouseShuttlePose === 'function') setStorehouseShuttlePose(C.x, C.y);
-        if (itemObj) itemObj.position.set(job.slot.x, job.slot.y + 0.04, job.slot.z);
-        setAsrsActiveOrder('take', itemLabel, bay, 'retrieving', siteToWorld(site, job.slot.x, job.slot.z, job.slot.y));
-      }
-      tripMood(`Retrieving ${itemLabel}${bay ? ` from ${bay}` : ''}...`);
-
-      const walkPromise = tripWalk(routeInside(site, cur, pickupStand).map(atFloor));
-      const machinePromise = (async () => {
-        if (useLift) {
+      const lift = order => (order.level || 0) > 0 || !order.slot;
+      const ready = (order, obj, label) => {
+        if (lift(order)) {
+          if (typeof storehouseLiftPlatform !== 'undefined' && storehouseLiftPlatform) storehouseLiftPlatform.position.y = -1.6;
+          if (obj) obj.position.set(L.x, -1.6 + deckTop, L.z);
+          setAsrsActiveOrder('take', label, order.bayCode || '', 'retrieving', siteToWorld(site, L.x, L.z, C.y));
+        } else {
+          if (typeof setStorehouseShuttlePose === 'function') setStorehouseShuttlePose(C.x, C.y);
+          if (obj) obj.position.set(order.slot.x, order.slot.y + 0.04, order.slot.z);
+          setAsrsActiveOrder('take', label, order.bayCode || '', 'retrieving', siteToWorld(site, order.slot.x, order.slot.z, order.slot.y));
+        }
+        tripMood(`Retrieving ${label}${order.bayCode ? ` from ${order.bayCode}` : ''}...`);
+      };
+      const feed = async (order, obj, label) => {
+        if (lift(order)) {
           await asrsAnimate(1000, k => {
             const y = -1.6 + (C.y - -1.6) * k;
             if (typeof storehouseLiftPlatform !== 'undefined' && storehouseLiftPlatform) storehouseLiftPlatform.position.y = y;
-            if (itemObj) itemObj.position.set(L.x, y + deckTop, L.z);
+            if (obj) obj.position.set(L.x, y + deckTop, L.z);
             if (asrsActiveOrder) asrsActiveOrder.worldPos = siteToWorld(site, L.x, L.z, Math.max(0.2, y + deckTop));
           });
         } else {
           // Stacker crane glides from center to target bay (x, y), picks item, returns to conveyor feed
-          const sx = job.slot.x, sy = job.slot.y;
+          const sx = order.slot.x, sy = order.slot.y;
           await asrsAnimate(550, k => {
             const x = C.x + (sx - C.x) * k;
             const y = C.y + (sy - C.y) * k;
@@ -1109,28 +1172,41 @@ async function asrsTakeJob(site, job, cur) {
           await asrsAnimate(600, k => {
             const x = sx + (C.x - sx) * k;
             const y = sy + (C.y - sy) * k;
-            const z = job.slot.z + (shuttleZ - job.slot.z) * Math.min(1, k * 2.5);
+            const z = order.slot.z + (shuttleZ - order.slot.z) * Math.min(1, k * 2.5);
             if (typeof setStorehouseShuttlePose === 'function') setStorehouseShuttlePose(x, y);
-            if (itemObj) itemObj.position.set(x, y + deckTop, z);
+            if (obj) obj.position.set(x, y + deckTop, z);
             if (asrsActiveOrder) asrsActiveOrder.worldPos = siteToWorld(site, x, z, y + deckTop);
           });
           await asrsAnimate(240, k => {
             const z = shuttleZ + (L.z - shuttleZ) * k;
-            if (itemObj) itemObj.position.set(C.x, C.y + deckTop, z);
+            if (obj) obj.position.set(C.x, C.y + deckTop, z);
             if (asrsActiveOrder) asrsActiveOrder.worldPos = siteToWorld(site, C.x, z, C.y + deckTop);
           });
         }
         // Conveyor belt runs forward, passing item through the RFID scanner arch
-        setAsrsActiveOrder('take', itemLabel, bay, 'conveyor', siteToWorld(site, C.x, L.z, C.y + deckTop));
-        tripMood(`${itemLabel} arriving on conveyor belt${bay ? ` (${bay})` : ''}`);
+        setAsrsActiveOrder('take', label, order.bayCode || '', 'conveyor', siteToWorld(site, C.x, L.z, C.y + deckTop));
+        tripMood(`${label} arriving on conveyor belt${order.bayCode ? ` (${order.bayCode})` : ''}`);
         await asrsAnimate(850, k => {
           const z = L.z + (C.intakeZ - L.z) * k;
-          if (itemObj) itemObj.position.set(C.x, C.y + deckTop, z);
+          if (obj) obj.position.set(C.x, C.y + deckTop, z);
           if (asrsActiveOrder) asrsActiveOrder.worldPos = siteToWorld(site, C.x, z, C.y + deckTop);
           if (typeof animateStorehouseBelt === 'function') animateStorehouseBelt(1, 0.025);
           if (typeof setStorehouseScanLaser === 'function') setStorehouseScanLaser(Math.abs(z - (C.scanZ || 0.28)) < 0.22, 'lookup');
         });
         if (typeof setStorehouseScanLaser === 'function') setStorehouseScanLaser(false);
+      };
+      ready(job, itemObj, itemLabel);
+      if (itemObj2) { if (lift(job.also)) itemObj2.visible = false; else itemObj2.position.set(job.also.slot.x, job.also.slot.y + 0.04, job.also.slot.z); }
+
+      const walkPromise = tripWalk(routeInside(site, cur, pickupStand).map(atFloor));
+      const machinePromise = (async () => {
+        await feed(job, itemObj, itemLabel);
+        if (!itemObj2) return;
+        const label2 = job.also.itemName.replace(/^(an?|the)\s+/i, '');
+        if (lift(job.also) && lift(job)) await asrsAnimate(700, k => { if (typeof storehouseLiftPlatform !== 'undefined' && storehouseLiftPlatform) storehouseLiftPlatform.position.y = C.y + (-1.6 - C.y) * k; });
+        ready(job.also, itemObj2, label2);
+        itemObj2.visible = true;
+        await feed(job.also, itemObj2, label2);
       })();
       await Promise.all([walkPromise, machinePromise]);
       cur = pickupStand;
@@ -1144,12 +1220,19 @@ async function asrsTakeJob(site, job, cur) {
       if (typeof setKeloReach === 'function') setKeloReach(pickupReach);
       await tripPause(300);
       if (job.carried && typeof setCarriedObject === 'function') {
+        // (from here his hands go to the thing itself, js/kelo-handoff.js: held at the belt's middle too, they pulled a long handle askew, and it whipped straight when they let go)
+        if (typeof clearKeloReach === 'function') clearKeloReach(pickupReach);
         setCarriedObject(job.carried(), 0, { from: itemObj || pickupW });
+        if (itemObj2) itemObj2.visible = false;
         if (typeof keloHandoffSettled === 'function') await keloHandoffSettled();
       }
       if (itemObj) {
         if (itemObj.parent) itemObj.parent.remove(itemObj);
         disposeTree(itemObj);
+      }
+      if (itemObj2) {
+        if (itemObj2.parent) itemObj2.parent.remove(itemObj2);
+        disposeTree(itemObj2);
       }
       job.done = true;
       indoorTrip.pose = null;
@@ -1158,8 +1241,20 @@ async function asrsTakeJob(site, job, cur) {
       if (typeof setStorehouseKioskStatus === 'function') setStorehouseKioskStatus('AS/RS READY', 'idle');
       if (typeof setStorehouseConveyorLed === 'function') setStorehouseConveyorLed('idle');
       await tripPause(250);
+      // (a rake or a shovel, lifted clear of the belt, comes down again before he turns: a step to the side of the
+      // belt, still facing that way, or its top goes through the roof beam and the door's edge on his way out, BUG-123)
+      if (typeof carriedObject !== 'undefined' && carriedObject && typeof keloLongKind === 'function' && keloLongKind(carriedObject)) {
+        const ry = indoorTrip.rotY, off = { x: pickupStand.x - ASRS_STEP_ASIDE, z: pickupStand.z };
+        indoorTrip.faceFn = () => ry;
+        try {
+          await tripWalk([atFloor(off)]);
+          cur = off;
+          for (let i = 0; i < 30 && indoorTrip.active && keloLong.ground > 0.08; i++) await tripPause(50);
+        } finally { indoorTrip.faceFn = null; }
+      }
       return cur;
     }
+const ASRS_STEP_ASIDE = 0.95;      // units
 
 // AS/RS storage: check in at kiosk, place item on conveyor intake, scan through RFID arch,
 // carry along belt to stacker crane (level 0) or vault lift (level > 0), and slot into storage

@@ -302,6 +302,7 @@ describe('woodshop: the lathe in the game', () => {
 
   it('with no supplies set down beside him he takes a blank off the lumber rack, in reach, and it leaves the rack as he lifts it', async () => {
     const { ctx } = await handsOnShop();
+    ctx.__rack = (await glb('wood-lumberrack')).scene;
     const r = JSON.parse(JSON.stringify(await runInCtx(ctx, `(async () => {
       workshopState().lathe = null;
       // (the shop's shape helpers, js/machinemodels.js, stood in: boxes and cylinders of the same sizes)
@@ -309,7 +310,7 @@ describe('woodshop: the lathe in the game', () => {
       mmMat = () => mat;
       mmBox = mmRBox = (p, w, h, d, m, x = 0, y = 0, z = 0) => put(p, new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat), x, y, z);
       mmCyl = (p, r, h, m, x = 0, y = 0, z = 0, o = {}) => { const c = put(p, new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 16), mat), x, y, z); if (o.axis === 'x') c.rotation.z = Math.PI / 2; return c; };
-      const rd = WORKSHOP_MACHINES.lumberrack, rack = lumberRackModel();
+      const rd = WORKSHOP_MACHINES.lumberrack, rack = new THREE.Group(); { const m = this.__rack.clone(true); m.scale.setScalar(WOOD_U); rack.add(m); rack.userData = { glb: m, blanks: [0, 1, 2].map(i => m.getObjectByName('blank_' + i)) }; rack.rotation.y = rd.at.ry; }
       rack.position.set(rd.at.x, 0, rd.at.z); rack.updateMatrixWorld(true);
       workshopModel = k => k === 'lumberrack' ? rack : null;
       let from = null, at = null;

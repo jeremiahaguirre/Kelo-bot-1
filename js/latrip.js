@@ -410,7 +410,7 @@ function laCamFrame(dt) {
         camera.position.copy(laTrip.camCur.p); controls.target.copy(laTrip.camCur.t);
         return true;
       }
-      if (laTrip.room && state.cameraMode === 'follow') return laRoomCamFrame(dt);
+      if (laTrip.room && state.cameraMode === 'follow') return laRoomFollows(laTrip.room) ? false : laRoomCamFrame(dt);
       if (laTrip.kuber && state.cameraMode === 'follow') {
         const car = laTrip.kuber, yaw = car.rotation.y, fwdX = Math.cos(yaw), fwdZ = -Math.sin(yaw);
         const want = laCamTmp.p.set(car.position.x - fwdX * 11, car.position.y + 5.2, car.position.z - fwdZ * 11);
@@ -439,7 +439,10 @@ function laCamFrame(dt) {
       controls.target.copy(laTrip.camCur.t);
       return true;
     }
-// Inside a building in LA (follow view): from above its open roof and a little out in front, looking
+// In LA's rooms the lens follows him over his shoulder as everywhere else (js/followcam.js). A lift's cab is too small
+// for that and moves: it keeps the view below
+function laRoomFollows(r) { return Boolean(r) && !r.camSnap && typeof fcamFrame === 'function' && typeof fcamLensInRoom === 'function'; }
+// Inside a lift's cab in LA (follow view): from above its open roof and a little out in front, looking
 // down at him, so the room he is in is seen
 function laRoomCamFrame(dt) {
       const r = laTrip.room, g = r.g || r.frame, k = indoorTrip.pos;
@@ -641,14 +644,14 @@ function laPrepareShaders(objects, cam) {
       objects.forEach(o => { const p = Object.create(o); p.children = []; group.children.push(p); });
       try {
         if (target !== was) renderer.setRenderTarget(target);
-        renderer.compile(group, cam, scene);
+        renderer.compile(group, cam, typeof shaderWarmScene === 'function' ? shaderWarmScene() : scene);   // (only its lamps are looked for)
       } catch (e) { /* they are then built on their first draw, as ever */ }
       finally { if (renderer.getRenderTarget() !== was) renderer.setRenderTarget(was); }
     }
 // All of these things' shaders, a few a frame: asked for first (a driver that can compile in the background does),
 // then each taken into use when it is ready, so no draw has to wait for one. around(fn): what must be so while asking.
 async function laPrepareInFrames(objects, cam, slice = LA_SLICE_MS, around = fn => fn()) {
-      const kinds = laShaderKinds(objects);
+      const kinds = laShaderKinds(objects), calmUntil = performance.now() + 20000;   // (a slow machine: not for so long that the train is late)
       let n = 2;
       for (let i = 0; i < kinds.length;) {
         const t0 = performance.now(), had = renderer.info.programs.length;
@@ -657,6 +660,8 @@ async function laPrepareInFrames(objects, cam, slice = LA_SLICE_MS, around = fn 
         const ms = performance.now() - t0;
         n = ms > slice || renderer.info.programs.length - had > 6 ? Math.max(1, n >> 1) : Math.min(64, n * 2);
         await keloNextFrame();
+        // (while he is seen walking to the station: the next when the driver has these, or a picture waits for all of them)
+        if (slice === LA_SLICE_SEEN_MS && performance.now() < calmUntil && typeof shaderWarmLink === 'function') for (let j = 0; j < 60 && !laTrip.abort && !shaderWarmLink(slice); j++) await keloNextFrame();
         if (laTrip.abort) throw new Error('aborted');
       }
       // (every program not used yet, not just each material's own: a see-through one drawn in two passes has two)

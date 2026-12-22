@@ -99,7 +99,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [x] BUG-79 [read by Item models #1] Anything over 0.87 m is shrunk to that in his hands (shovel, fishing rod, skis: items3d.js). Real length, digging poses retuned. Also measured: standing still, shovel, rake and broom hover 10-30 cm from his palms. Owner: Item models #2 (fix/item-models2, handoff ready), next free slot.
 - [x] BUG-80 (on main 2026-12-22) (fixed on fix/la-realism, waits for its merge) [measured by Performance render #1, on main too] Each LA round trip keeps 15-30 MB of memory (4 trips: 45 to 137 MB). Owner: LA #1.
 - [x] BUG-81 (on main 2026-12-22) (done on fix/la-realism, waits for its merge) [read] LA ice cream shop: the mint chip cup and the root beer float show a cone; the real cone models of fix/item-models are not used yet (lacoast.js). Owner: LA #1.
-- [ ] BUG-82 [read] Oil change (maintenance.js): the 9 real tool models of fix/item-models are not used yet, and he carries the 0.88 m drain pan on casters instead of rolling it. Owner: after fix/job-times, first free machine.
+- [ ] BUG-82 [read] Oil change (maintenance.js): the 9 real tool models of fix/item-models are not used yet, and he carries the 0.88 m drain pan on casters instead of rolling it. Owner: after fix/job-times, first free machine. Now: Workshop #16, fix/woodshop-north2.
 
 - [ ] BUG-83 [live and read by Bug fixes saves+shop #2] The e-scooter goes into his belongings as bare text without a name (escooter.js, belongings.push(SCOOTER_NAME)), so putAwayItems (storehouse.js:1156) throws that entry out; the scooter itself stays in his vehicles. Owner: next saves+shop machine. FIXED on fix/audit-life (tests/audit-life.test.js); tick when on main.
 
@@ -152,7 +152,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-120 [seen by the coordinator in the floor audit picture 'workshop1', main 6451e74d, not checked in the code] A red cabinet on Workshop floor 1 floats above its four castors. Owner: next Workshop machine. Now: Welding #7, fix/ws-plasma. FIXED on fix/ws-plasma (with the swarf bin beside it), not on main. FIXED on fix/ws-plasma 8e1f7b7, in trial.
 
 - [ ] BUG-121 [live, Workshop #14, main too] The tow (maintTowIn) fails: the wrecker gives up on its way to the broken pickup, or stops about 110 units short of the garage hall. Owner: Driving #23, fix/tow.
-- [ ] BUG-122 [live, Workshop #14] "Forks under every tyre" is also said for the tracked excavator; brakes: rotor onto the lathe 27 cm off in its first frames; excavator hydraulics hands at most 33 and 25 cm. Owner: Workshop #15.
+- [ ] BUG-122 [live, Workshop #14] "Forks under every tyre" is also said for the tracked excavator; brakes: rotor onto the lathe 27 cm off in its first frames; excavator hydraulics hands at most 33 and 25 cm. Owner: Workshop #15. FIXED on fix/woodshop-north 7333f7ce, in trial (rotor 9 cm, hydraulics 6 cm, tracks named).
 
 - [ ] BUG-123 [live, Item models #5] Leaving the Storehouse, a 1.7 m rake's head goes through a steel roof beam (4 frames) and the door edge (1 frame). Owner: Item models #7, fix/item-models6.
 
@@ -175,6 +175,9 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-135 [live, Item models #6; main too: a shovel snapped 73 and 76 cm] From digging or raking to walking the tool flips for one frame and back. In the concrete job the shovel moves 70 to 73 cm and the bull float 62 to 92 cm within one 21 to 29 ms frame. Owner: Item models #7. FIXED on fix/item-models5 dfa94468, in trial (the pickaxe's fast strike left as it is).
 
 - [ ] BUG-136 [live, Item models #6] The push broom dips up to 47 cm into the ground as he sets off from sweeping (44 before the BUG-135 fix). Owner: Item models #7, fix/item-models6.
+
+- [ ] BUG-137 [Workshop #15, only in a state its own check made] An AltMill sheet upstairs with no pallet at its P/D spot starts about 2 m off. Owner: Workshop #16, fix/woodshop-north2.
+- [ ] BUG-138 [live, Workshop #15, 1 run of 2] The excavator jumped 1.78 u in one frame driving to the garage hall. Owner: Driving #23, fix/tow.
 
 **On branches, not on main (fix before their merge)**
 - [x] BUG-107 (on main 2026-12-22) [live, fix/garage-yard] The engine job refuses at once, "couldn't get into the Workshop just now" (last 2 of 2 runs, cause not found). Owner: Workshop #14. The live check's own fault, engine job runs to the end; fix/garage-yard bdb0ba4b.

@@ -20,3 +20,12 @@ Source of every size: web search summaries. All makers' pages were blocked when 
 Layout A, real production line (worked out on paper, not built): along the north wall DEK, 0.5 m conveyor, Juki, short link past the column at x 3.65, oven: 0.53 m left at the west end, 0.47 m at the oven's exit, 0.51 m behind the Juki, 0.90 m in front of it in the bay. South of it two rows 4.13 m long: west (rail side) mill, laser, AOI, enclosure printers = 3.63 m; east (lift side) ESD bench 1.5 m + wave 1.65 m + gloves 0.5 m = 3.65 m; aisle between 2.43 m. Storage 0.45 m deep on the south wall, 1.39 m aisle to the lift. The lift gate has to become 1.7 m wide.
 A leaves out: a separate test bench (with the floor-standing wave). With the bench-top selective machine instead, a second hand bench fits.
 Layout B, bench-top line: ProtoPrint, NeoDen4, ProtoFlow, ULTIMA TRZ, Mirtec, mill and laser on benches. All go through the gate as it is; room for separate soldering, microscope, test and storage. It drops the Juki and the DEK.
+
+## Layout A with plain boxes at real size (fix-electronics-layoutA-probe.js, live page, his own route planner)
+Decided by the coordinator: bench-top selective solder machine and a separate test bench, no full wave machine. A or B itself still waits for Jeremiah.
+- Nothing overlaps. From the lift he gets to all 13 work spots with the most room his route planner asks for (34 cm round him).
+- Walkways about 1.1 m or more; the narrowest is 0.91 m, in front of the oven behind the lift (front of the line to the lift rail). The aisle between the two rows is 2.59 m, so the 1.5 m wide Juki can be brought through it.
+- To fit all, the test bench is 1.2 m wide and the shelving moves to x 1.7 on the south wall. Positions are in the probe.
+- Not checked: turning a machine or a cart round, only the widths.
+Lift gate, planned, not built: opening z 4.1 to 6.8 (1.69 m) on every landing, his own step-on point stays at z 6, so routes and saves do not change. Found on the way: the platform's own side fence (js/workshopbuilding.js, 'fence') is shut along its whole west side, so he walks through it; it needs the same opening.
+Deck rating, planned: 7.5 kN/m2 (est.); Juki 1700 kg on 2.7 m2 is 6.1 kN/m2. Needs beams under the main deck and a sign.

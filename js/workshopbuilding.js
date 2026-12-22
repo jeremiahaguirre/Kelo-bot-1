@@ -2634,7 +2634,7 @@ async function runWorkshopVisit(plan) {
           state.targetPos = { x: outside.x, z: outside.z };
           await waitForArrival(Math.min(150000, 15000 + left * 1500));
         }
-        if (typeof snowGearOffFirst === 'function') await snowGearOffFirst();
+        if (Math.hypot(state.botPos.x - outside.x, state.botPos.z - outside.z) <= 3.5 && typeof snowGearOffFirst === 'function') await snowGearOffFirst();
         if (Math.hypot(state.botPos.x - outside.x, state.botPos.z - outside.z) > 3.5) return false;
       }
       const roofs = typeof cutawayRoofMeshes !== 'undefined' ? cutawayRoofMeshes.filter(r => r.parent === wsGroup && !wsDeckMeshes.includes(r) && !wsDeck3Meshes.includes(r)) : [];

@@ -386,7 +386,7 @@ async function snowGearOffFirst() {
       if (!has || state.riding || gearIndoors()) return false;
       await gearOff(has, 'stand', gearWallSpot(p));
       state.targetPos = p;
-      await waitForArrival(20000);
+      if ((await waitForArrival(20000)) === false) console.warn('snow gear: not back where he was');   // (whoever sent him looks where he stands)
       return true;
     }
 function gearIndoors() { return typeof indoorTrip !== 'undefined' && indoorTrip.active; }
@@ -496,7 +496,7 @@ async function gearBringHome() {
           Object.assign(g, { ...q, y: keloFloorAt(q.x, q.z), ry: ry + Math.PI, at: 'ground', still: false });
         } else if (Number.isFinite(p.x) && Math.hypot(p.x - state.botPos.x, p.z - state.botPos.z) > 6) {
           state.targetPos = { x: p.x + Math.sin(g.ry || 0) * 2, z: p.z + Math.cos(g.ry || 0) * 2 };
-          await waitForArrival(120000);
+          if ((await waitForArrival(120000)) === false) return;
         }
         if (g.at === 'stand' || g.at === 'ground' || g.at === 'veh') await gearDoing('Taking them home', async () => {
           if (!(await gearTake(kind))) return false;

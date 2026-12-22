@@ -175,7 +175,7 @@ function checkSnowStuck() {
     }
 
 // A walk he is on for a reason: any job, practice, build, errand or drive holding him (keloIsFree, js/agent.js),
-// browsing, a trip (tripGoTo) or an indoor walk. Only free wandering is turned back. (isPracticing was missing:
+// browsing, a trip (tripGoTo) or an indoor walk. Only on a free walk does he stop for a moment. (isPracticing was missing:
 // fuel walks, welding probes and the glass cross-build check were stopped and turned round every 90 s, and each
 // walk's retry walked him back into it; 40+ min wading near the glass shop, 2026-12-21)
 let walksAwaited = 0;   // walks something is waiting for right now (js/postoffice.js waitForArrival)
@@ -210,13 +210,13 @@ async function getStuckInSnow() {
       await new Promise(r => setTimeout(r, 3500));
       // (a job may have begun in these seconds and sent him somewhere: that walk is the job's. Turned back here, it
       // stopped in the snow and the job gave up, BUG-187)
-      const turnBack = Boolean(stopped) && !snowOnDeliberateWalk() && state.targetPos.x === stopped.x && state.targetPos.z === stopped.z;
+      const goOn = Boolean(stopped) && !snowOnDeliberateWalk() && state.targetPos.x === stopped.x && state.targetPos.z === stopped.z;
       const mine = state.speechBubble === said;
       // (and what he is doing gets its own title back)
-      if (!turnBack && state.moodTitle === title && was.moodTitle) { state.moodEmoji = was.moodEmoji; state.moodTitle = was.moodTitle; if (mine) state.speechBubble = was.speechBubble; }
+      if (state.moodTitle === title && was.moodTitle) { state.moodEmoji = was.moodEmoji; state.moodTitle = was.moodTitle; if (mine) state.speechBubble = was.speechBubble; }
       if (firstTime) {
         state.knowsSnow = true;
-        if (mine) state.speechBubble = (!turnBack ? "I'll wade on, slowly." : "I'll dig my way back out.") + " Snow is soft, so my feet push straight through it. I need something wider to stand on.";
+        if (mine) state.speechBubble = "I'll wade on, slowly. Snow is soft, so my feet push straight through it. I need something wider to stand on.";
         state.diaryEntries.unshift({
           time: 'Stuck in the Snow', location: currentPlaceLabel(), mood: '🥶 Stuck in deep snow',
           vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
@@ -228,8 +228,9 @@ async function getStuckInSnow() {
       } else {
         askForSnowGear();
       }
-      // Turn back the way he came, slowly
-      if (turnBack) state.targetPos = { x: state.botPos.x - (wasGoing.x - state.botPos.x) * 0.2, z: Math.min(7, state.botPos.z - (wasGoing.z - state.botPos.z) * 0.2) };
+      // A free walk goes on where it was going, by the way that is quickest through the snow (js/scene.js pathSnowCosts):
+      // he turned back every 90 s and never got there
+      if (goOn) state.targetPos = wasGoing;
       renderAllUI();
     }
 

@@ -44,6 +44,9 @@ const SURFACES = {
   galvanised: { tile: 0.16, relief: 0.05, rough: 0.46, metal: 0.8, drawn: 'spangle' },
   paint:      { tile: 0.05, relief: 0.1, rough: 0.42, drawn: 'peel', plain: true },                             // sprayed or powder-coated metal
   plastic:    { tile: 0.04, relief: 0.12, rough: 0.46, drawn: 'cast', plain: true },                            // moulded, fine texture
+  machined:   { tile: 0.14, relief: 0.1, rough: 0.4, metal: 0.8, drawn: 'brushed', grain: true, plain: true }, // bare or thinly coated metal of any colour
+  stone:      { tile: 0.5, relief: 0.9, rough: 0.95, drawn: 'cast', plain: true },                            // boulders, rough kerbs
+  masonry:    { tile: 1.25, relief: 1, rough: 0.95, drawn: 'cast', plain: true },                             // laid stone, marble slabs, beds of soil
   terracotta: { tile: 0.12, relief: 0.35, rough: 0.92, drawn: 'cast' },
   concrete:   { set: 'concrete_floor_worn_001', tile: 3, relief: 0.7, rough: 0.94, drawn: 'grit', mean: [0.336, 0.341, 0.329] },
   paintedwood: { tile: 0.4, relief: 0.3, rough: 0.6, drawn: 'wood', grain: true, plain: true },
@@ -349,9 +352,44 @@ function surfaceItem(model, itemName) {
 // surfaces gets its real-size layout as it is registered (js/chunks.js chunkConsider), a little in every frame. The
 // shape's points are shared with the old one, only the layout is new; alike parts share theirs.
 const surfaceFitQueue = [], surfaceFitted = new WeakMap(), _surfInst = new THREE.Matrix4();
-function surfaceFitTree(root) { surfaceFitQueue.push(root); }
-function surfaceFitMesh(o) {
-      const m = o.isMesh && !o.isSkinnedMesh && !Array.isArray(o.material) && o.material, key = m && m.userData && m.userData.surfaceKey;
+function surfaceFitTree(root, still = false) { surfaceFitQueue.push([root, still]); }
+
+// The valley's own things drawn in one flat colour (posts, rails, signs, benches, boulders, sheds): what they are made of,
+// from how the colour, the shine and the metal were set. Only their relief is added; colour and shine stay. Not glass,
+// lamps, screens, leaves, and not LA or the rooms of the Workshop and the north building (their machines have their own).
+const SURFACE_LOOK_OWN = /led|bulb|lamp|screen|glass|lens|light|glow|leaf|leaves|crown|foliage|grass|water|snow|sign|label/i;
+function surfaceOfFlat(m) {
+      if (!m.isMeshStandardMaterial || m.isMeshPhysicalMaterial || m.map || m.normalMap || m.bumpMap || m.roughnessMap || m.transparent || m.vertexColors || m.userData.surfaceKey || m.userData.keepLook) return null;
+      if (m.emissive && m.emissive.getHex() && m.emissiveIntensity > 0) return null;
+      if (m.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile || SURFACE_LOOK_OWN.test(m.name || '') || m.roughness < 0.2 || m.flatShading) return null;
+      const c = m.color, hi = Math.max(c.r, c.g, c.b), lo = Math.min(c.r, c.g, c.b), sat = hi ? (hi - lo) / hi : 0, l = (hi + lo) / 2;
+      if (c.g === hi && sat > 0.25) return null; // leaves, moss
+      if (m.metalness >= 0.5) return 'machined';
+      if (m.metalness > 0.1) return 'paint';
+      const hue = hi === lo ? -1 : c.r === hi ? 60 * (c.g - c.b) / (hi - lo) : 200;
+      if (m.roughness >= 0.5 && sat > 0.28 && sat < 0.75 && hue > 18 && hue < 42 && l < 0.75) return 'paintedwood';
+      if (m.roughness >= 0.84 && sat < 0.25 && l > 0.3) return 'stone';
+      return m.roughness > 0.8 && l < 0.2 ? 'rubber' : 'plastic';
+    }
+function surfaceFlatHere(o) {
+      if (typeof SITE === 'undefined' || !SITE.valley || (typeof LA_LAYER !== 'undefined' && o.layers.isEnabled(LA_LAYER))) return false;
+      const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); _surfP.copy(g.boundingSphere.center).applyMatrix4(o.matrixWorld);
+      const { x, z } = _surfP, V = SITE.valley, room = B => typeof B !== 'undefined' && Math.abs(x - B.x) < B.w / 2 - 0.3 && Math.abs(z - B.z) < B.d / 2 - 0.3;
+      if (x < V.minX || x > V.maxX || z < V.minZ || z > V.maxZ) return false;
+      return !(typeof WORKSHOP_SITE !== 'undefined' && room(WORKSHOP_SITE)) && !(typeof NORTH_BUILDING !== 'undefined' && room(NORTH_BUILDING));
+    }
+function surfaceFlatMesh(o) {
+      const m = o.isMesh && !o.isSkinnedMesh && !Array.isArray(o.material) && o.material;
+      if (!m || (o.userData && (o.userData.isLabel || o.userData.realModel)) || (typeof graphics === 'function' && !graphics().normalDetail)) return;
+      const key = surfaceOfFlat(m); if (!key || !surfaceFlatHere(o)) return;
+      const rough = m.roughness, metal = m.metalness, env = m.envMap, envI = m.envMapIntensity;
+      surfaceDress(m, key); m.roughness = rough; m.metalness = metal; m.envMap = env; m.envMapIntensity = envI;
+    }
+
+function surfaceFitMesh(o, still = false) {
+      const m = o.isMesh && !o.isSkinnedMesh && !Array.isArray(o.material) && o.material;
+      // (stone, marble and soil finishes were stretched over each face, 0.16 to 3 m a repeat: now 1.25 m, as the building models have)
+      const key = m && m.userData && (m.userData.surfaceKey || (still && /^(stone|riverstone|marble|soil)$/.test(m.userData.finish) && m.map && m.map.repeat.x === 1 && surfaceFlatHere(o) ? 'masonry' : null));
       if (!key || m.userData.ownUVs || !SURFACES[key] || (o.userData && (o.userData.joinedParts || o.userData.isLabel))) return false;
       const g = o.geometry; if (!g || !g.attributes.position || !g.attributes.uv || g.userData.surfaceUV) return false;
       o.matrixWorld.decompose(_surfP, _surfQ, _surfScale);
@@ -371,5 +409,5 @@ function surfaceFitMesh(o) {
 function surfaceFitFrame() {
       if (!surfaceFitQueue.length) return;
       const until = performance.now() + 1.5;
-      while (surfaceFitQueue.length && performance.now() < until) { const r = surfaceFitQueue.shift(); r.traverse(o => { surfaceFitMesh(o); }); }
+      while (surfaceFitQueue.length && performance.now() < until) { const [r, still] = surfaceFitQueue.shift(); r.traverse(o => { if (still) surfaceFlatMesh(o); surfaceFitMesh(o, still); }); }
     }

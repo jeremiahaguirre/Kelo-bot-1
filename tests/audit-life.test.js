@@ -268,7 +268,8 @@ const BUILD = `
   const plan = BUILD_PLANS.find(p => !p.inTree && !p.mega && !p.beach);
   const gather = () => { state.projects = [{ id: 'p1', key: plan.key, status: 'gathering' }]; state.belongings = plan.materials.map(m => ({ name: m.ask, category: 'material' })); state.toolInventory = plan.tools.map(t => BUILD_TOOLS[t].ask); };
   buildItemModel3D = () => ({}); setCarriedObject = () => {}; fetchFromStorehouse = async () => {}; keloHandoffSettled = async () => {};
-  const mesh = () => ({ position: { set() {}, x: 0, y: 0, z: 0 }, scale: { x: 1, setScalar() {} }, rotation: {} });
+  const mesh = () => ({ position: { set() {}, x: 0, y: 0, z: 0 }, scale: { x: 1, setScalar() {} }, rotation: {}, userData: {}, clone: () => mesh(), parent: null });
+  projectBenchWork = async () => true; wsGroup = null; BUILD_PLANS.forEach(q => { if (q === plan) delete q.heavyKg; });
   finishBuildModel = lifeSize = realSize = mesh; placeProjectMesh = p => placed.push([p.x, p.z]); const placed = [];
   plan.build = mesh;
   scene = { add() {}, remove() {} }; gather();

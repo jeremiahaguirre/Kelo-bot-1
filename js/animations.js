@@ -408,7 +408,10 @@ function finishKeloPose(t) {
         }
         // Arms swing as captured, but yield to carrying (forearms out holding it) and to a tool
         const holdingTool = (keloDrillToolGroup && keloDrillToolGroup.visible) || (keloWeldTorchGroup && keloWeldTorchGroup.visible);
-        const armL = holding ? 0.1 : 1, armR = holding ? 0.1 : holdingTool ? 0.3 : 1;
+        // (eased over: a thing out of his arms in mid walk swung them out 13-27 cm in one frame, BUG-86)
+        const wantL = holding ? 0.1 : 1, wantR = holding ? 0.1 : holdingTool ? 0.3 : 1;
+        const armL = a.armSwL = wasCyc > 0 && Number.isFinite(a.armSwL) ? dampTo(a.armSwL, wantL, 6, dt) : wantL;
+        const armR = a.armSwR = wasCyc > 0 && Number.isFinite(a.armSwR) ? dampTo(a.armSwR, wantR, 6, dt) : wantR;
         out.lArmX += P[I.lArmX] * armL; out.rArmX += P[I.rArmX] * armR;
         out.lArmZ += P[I.lArmZ] * armL; out.rArmZ += P[I.rArmZ] * armR;
         out.lElbowX += P[I.lElbowX] * armL; out.rElbowX += P[I.rElbowX] * armR;
@@ -543,6 +546,8 @@ function finishKeloPose(t) {
       if (holding) keloHoldInHands(riding || resting ? null : a.mode);
       // Things on their way into or out of his hands (js/kelo-handoff.js)
       if (typeof keloHandoffFrame === 'function') keloHandoffFrame(dt);
+      // Soft things bend over his hands (js/softness.js)
+      if (typeof softFrame === 'function') softFrame(dt);
       if (typeof keloClipEndFrame === 'function') keloClipEndFrame();
     }
 
@@ -574,6 +579,8 @@ function keloCarryCentre(obj) {
 
 function keloHoldInHands(mode) {
       const obj = carriedObject;
+      // A long tool at its real length: both hands on its handle, its head on the work (js/longtools.js)
+      if (typeof keloLongHold === 'function' && keloLongHold(mode === null)) return;
       const oneHand = typeof keloClip !== 'undefined' && keloClip.hand === 'r';
       if (oneHand) {
         // In his right hand (a paintbrush, a trowel), turned by the clip's tool channels

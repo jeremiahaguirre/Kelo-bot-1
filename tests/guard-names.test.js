@@ -16,13 +16,11 @@ const ROOT = path.resolve(__dirname, '..');
 // bug is fixed: the test also fails on an entry that is no longer needed.
 const KNOWN = {
   worldHour: 'BUG-20 (js/vehicles.js)',
-  playSfx: 'BUG-31 (js/lashops.js)',
-  scatterApplyLevel: 'BUG-37 (js/look.js)',
-  renderLaStore: 'BUG-37 (js/laloader.js)',
   // not bugs: these functions come with other branches
   addWalkSurface: 'js/workshopbuilding.js, js/workshopnorth.js',
   rowboatOarPose: 'js/vehicles.js',
-  mowTheLawn: 'fix/new-chores (js/conversation.js, the chat ask)'
+  amFloorExtras: 'js/workshopnorth.js (defined in js/additive.js on fix/ws-electronics)',
+  amSiteExtras: 'js/workshopnorth.js (defined in js/additive.js on fix/ws-electronics)'
 };
 
 // What the browser and the two scripts in <head> provide

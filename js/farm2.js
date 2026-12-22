@@ -73,7 +73,7 @@ async function farm2Locked(fn) {
       if (farmBusy) return false;
       farmBusy = 'mixed'; state.isPracticing = true;
       try { return await fn(); }
-      finally { farmBusy = null; state.isPracticing = false; state.microPose = 'normal'; if (typeof setCarriedObject === 'function') setCarriedObject(null); if (state.riding) farmUnboard(state.vehicles.find(x => x.id === state.riding)); }
+      finally { farmBusy = null; state.isPracticing = false; state.microPose = 'normal'; if (typeof setCarriedObject === 'function') setCarriedObject(null); if (state.riding) await farmUnboard(state.vehicles.find(x => x.id === state.riding)); }
     }
 
 // --- Parts lists (the same Post Office list card as stage 1: farm: true joblist requests) -----------------
@@ -276,7 +276,7 @@ async function farm2RunPlan(t) {
           return true;
         }
         return false;
-      } finally { farmBusy = null; state.isPracticing = false; state.microPose = 'normal'; if (typeof setCarriedObject === 'function') setCarriedObject(null); if (state.riding) farmUnboard(state.vehicles.find(x => x.id === state.riding)); }
+      } finally { farmBusy = null; state.isPracticing = false; state.microPose = 'normal'; if (typeof setCarriedObject === 'function') setCarriedObject(null); if (state.riding) await farmUnboard(state.vehicles.find(x => x.id === state.riding)); }
     }
 // Lay out: stakes at the orchard, plots and pasture corners; the four plots become fields of his; the north
 // field is marked for hay (it goes over once its grain is off)

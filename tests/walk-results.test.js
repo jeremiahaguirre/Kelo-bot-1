@@ -19,6 +19,7 @@ const KNOWN = {
   'assembly.js assemblyWalkTo': [1, 'Workshop'],
   'assembly.js learnToFly': [1, 'Workshop'],
   'assembly.js researchBuild': [1, 'Workshop'],
+  'projects.js projectSetForks': [2, 'Workshop'],
   'maintenance.js maintLiftTow': [4, 'Driving'],
   'maintenance.js maintTowIn': [2, 'Driving'],
   'earthworks.js (top)': [1, 'Driving'],

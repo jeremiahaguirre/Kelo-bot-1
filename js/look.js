@@ -69,11 +69,11 @@ LOOK.items = { wear: true, bump: 0.006 };
 // Photo-scanned finishes (Poly Haven, CC0; Medium/High): set, repeats per UV unit, relief strength,
 // metalness, the set's average sRGB colour (the material's own colour tints relative to it)
 LOOK.cc0 = {
-  brick: { set: 'red_brick_03', repeat: 0.6, normal: 1.0, mean: [0.416, 0.328, 0.294] },
-  plaster: { set: 'plastered_wall', repeat: 0.5, normal: 0.8, mean: [0.689, 0.661, 0.613] },
-  metalroof: { set: 'corrugated_iron', repeat: 0.7, normal: 1.0, metal: 0.55, mean: [0.666, 0.702, 0.684] },
-  shingles: { set: 'roof_slates_03', repeat: 0.6, normal: 1.0, mean: [0.442, 0.433, 0.407] },
-  concretefloor: { set: 'concrete_floor_worn_001', repeat: 0.4, normal: 0.7, mean: [0.336, 0.341, 0.329] }
+  brick: { set: 'red_brick_03', metres: 1, repeat: 0.6, normal: 1.0, mean: [0.416, 0.328, 0.294] },
+  plaster: { set: 'plastered_wall', metres: 2, repeat: 0.5, normal: 0.8, mean: [0.689, 0.661, 0.613] },
+  metalroof: { set: 'corrugated_iron', metres: 1.12, repeat: 0.7, normal: 1.0, metal: 0.55, mean: [0.666, 0.702, 0.684] },
+  shingles: { set: 'roof_slates_03', metres: 3, repeat: 0.6, normal: 1.0, mean: [0.442, 0.433, 0.407] },
+  concretefloor: { set: 'concrete_floor_worn_001', metres: 3, repeat: 0.4, normal: 0.7, mean: [0.336, 0.341, 0.329] }
 };
 // Clouds in the sky dome (three's Sky shader clouds; the game's own cloud puffs stay too)
 LOOK.skyClouds = { coverage: 0.34, overcast: 0.5, density: 0.45, scale: 0.00022, elevation: 0.55 };
@@ -172,6 +172,15 @@ const LOOK_FOG_OK = (function lookPatchFog() {
 	#endif
 	gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );
 #endif`;
+      return true;
+    })();
+// A bump-mapped face seen exactly edge-on (the 1 cm side of a painted road line) gives three.js's perturbNormalArb a
+// zero vector to normalise: the pixel is NaN, and the bloom spread it into a white glare over half the picture. Such a
+// pixel keeps its plain normal. (tests/bump-glare.test.js fails if a three.js update changes the line)
+const LOOK_BUMP_OK = (function lookPatchBump() {
+      const C = THREE.ShaderChunk, line = 'return normalize( abs( fDet ) * surf_norm - vGrad );';
+      if (!(C.bumpmap_pars_fragment || '').includes(line)) return false;
+      C.bumpmap_pars_fragment = C.bumpmap_pars_fragment.replace(line, 'vec3 keloN = abs( fDet ) * surf_norm - vGrad;\n\t\treturn dot( keloN, keloN ) > 0.0 ? normalize( keloN ) : surf_norm;');
       return true;
     })();
 let lookMistShown = 0;
@@ -346,7 +355,10 @@ let lookFinalPass = null, lookAOPass = null;
         }
         renderer.getDrawingBufferSize(postSize);
         // linear HDR, 4x MSAA (three r187: WebGL2 only, samples on the target)
-        const target = new THREE.WebGLRenderTarget(postSize.x, postSize.y, { type: THREE.HalfFloatType, samples: 4 });
+        // With N8AO the world is drawn into its own 4x target below, and these two buffers only ever get full-screen
+        // passes: no edges to smooth and no depth to test, so 4x samples and depth there cost fill for the same picture
+        const worldInComposer = !(q.ao && THREE.N8AOPass);
+        const target = new THREE.WebGLRenderTarget(postSize.x, postSize.y, { type: THREE.HalfFloatType, samples: worldInComposer ? 4 : 0, depthBuffer: worldInComposer });
         postComposer = new THREE.EffectComposer(renderer, target);
         lookAOPass = null;
         if (q.ao && THREE.N8AOPass) {
@@ -1077,7 +1089,6 @@ function lookApplyLevelExtras() {
         const m = terrainGroundMesh.material;
         if (m.defines.KELO_BLEND !== (q.groundBlend || 0)) { m.defines.KELO_BLEND = q.groundBlend || 0; m.needsUpdate = true; }
       }
-      if (typeof scatterApplyLevel === 'function') scatterApplyLevel();
       if (typeof ambApplyLevel === 'function') ambApplyLevel();
     }
 

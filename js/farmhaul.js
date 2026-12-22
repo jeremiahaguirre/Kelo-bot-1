@@ -559,11 +559,11 @@ async function farmHaulSupplies() {
       const what = keys.map(k => `${farmFmt(k, cargo[k])} of ${FARM_SUPPLIES[k].label}`);
       if (truck && !farmVehicleBlock(truck)) {
         if (!(await farmBoard(truck))) return { type: 'time', label: 'getting to the farm truck' };
-        if (!(await farmDrive(truck, po))) { farmUnboard(truck); return { type: 'time', label: 'getting to the Post Office' }; }
+        if (!(await farmDrive(truck, po))) { await farmUnboard(truck); return { type: 'time', label: 'getting to the Post Office' }; }
         farmSay('Loading farm supplies', '🚚', `At the Post Office: ${what.slice(0, 4).join(', ')}${what.length > 4 ? ` and ${what.length - 4} more` : ''} into the truck.`);
         await farmPause(jobMinutesMs(2 + keys.length));
         const back = await farmDrive(truck, { x: shed.x, z: shed.z + shed.hd + 3 * FARM_U });
-        farmUnboard(truck);
+        await farmUnboard(truck);
         // (still in the truck, wherever it got to: on the books once it is at the shed)
         if (!back) return { type: 'time', label: 'getting the supplies out to the farm' };
       } else {
@@ -592,7 +592,7 @@ function farmHaulSuppliesTick() {
       if (!farmToHaulKeys().length || farmBusy || typeof keloIsFree !== 'function' || !keloIsFree()) return;
       if (typeof farm2Started === 'function' && farm2Started()) return;   // (the mixed farm's chore list does it)
       farmBusy = 'supplies'; state.isPracticing = true;
-      farmHaulSupplies().catch(e => console.warn('farm supplies', e)).finally(() => { farmBusy = null; state.isPracticing = false; if (state.riding) farmUnboard(state.vehicles.find(x => x.id === state.riding)); });
+      farmHaulSupplies().catch(e => console.warn('farm supplies', e)).finally(async () => { farmBusy = null; state.isPracticing = false; if (state.riding) await farmUnboard(state.vehicles.find(x => x.id === state.riding)); });
     }
 
 // --- The dead: collected by the deadstock truck while that part of the farm is out of view -------------------------

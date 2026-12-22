@@ -8,11 +8,11 @@ const assert = require('node:assert/strict');
 const { loadBundle } = require('./bundle-sandbox');
 
 describe('stuck in snow on a trip', () => {
-  const probe = onTrip => {
+  const probe = (onTrip, flags = '') => {
     const { run } = loadBundle();
     return JSON.parse(run(`(() => {
       state.botPos = { x: 84.3, z: -74.8 }; state.targetPos = { x: 19.5, z: 5.1 }; state.isBusy = false; state.knowsSnow = true;
-      tripGoToDepth = ${onTrip ? 1 : 0}; askForSnowGear = () => {}; renderAllUI = () => {}; playEmote = () => {};
+      tripGoToDepth = ${onTrip ? 1 : 0}; ${flags} askForSnowGear = () => {}; renderAllUI = () => {}; playEmote = () => {};
       getStuckInSnow();
       return JSON.stringify({ t: state.targetPos, mood: state.moodTitle });
     })()`));
@@ -24,5 +24,66 @@ describe('stuck in snow on a trip', () => {
   });
   it('on his own he still stops dead in it', () => {
     assert.deepEqual(probe(false).t, { x: 84.3, z: -74.8 });
+  });
+  // (isPracticing was not counted: a fuel walk, a welding probe and the glass cross-build check were stopped and
+  // turned round, and each walk's retry took him back into the snow, 40+ min live, 2026-12-21)
+  for (const [what, flags] of [['a job (isPracticing: fuel walk, welding probe, glass check)', 'state.isPracticing = true;'],
+    ['a build (isBuilding)', 'state.isBuilding = true;'], ['a drive (walking up to a vehicle)', 'vehDriveRunning = 1;'],
+    ['an errand (mail)', 'state.isCollectingMail = true;']]) {
+    it(`${what} keeps going where it was going`, () => {
+      const r = probe(false, flags);
+      assert.deepEqual(r.t, { x: 19.5, z: 5.1 });
+      assert.equal(r.mood, 'Wading through snow again');
+    });
+  }
+});
+
+// Los Angeles has no snow (BUG-59, live on main): inSnow asked the home valley's ground height at LA's coordinates
+// (about x 11,721 z 0, the walk to LA Station) and he got "Wading through snow again" there. Fails on the old inSnow.
+describe('no snow in Los Angeles', () => {
+  it('in winter the walk to LA Station is not snow, and he never gets stuck there; the home valley still is', () => {
+    const { run } = loadBundle();
+    const r = JSON.parse(run(`(() => {
+      worldNow = () => ({ season: 'Winter' });
+      const la = [[11721, 0], [11650, -40], [11800, 60]].map(([x, z]) => inSnow({ x, z }));
+      const home = inSnow({ x: 20, z: -40 });
+      state.botPos = { x: 11721, z: 0 }; state.isWalking = true; state.riding = null; state.isSleeping = false; lastStuckAt = 0;
+      let stuck = 0; getStuckInSnow = async () => { stuck++; };
+      checkSnowStuck();
+      return JSON.stringify({ la, home, stuck, factor: snowWalkFactor({ x: 11721, z: 0 }), sink: snowSink({ x: 11721, z: 0 }) });
+    })()`));
+    assert.deepEqual(r.la, [false, false, false]);
+    assert.equal(r.home, true);
+    assert.equal(r.stuck, 0);
+    assert.equal(r.factor, 1); assert.equal(r.sink, 0);
+  });
+});
+
+// Inside the Workshop the "Wading through snow again" title overrode his step titles (seen on fix/workshop-work):
+// no snow lies under its roof, and on an indoor trip there is none to wade in
+describe('no snow indoors', () => {
+  it('the Workshop floor is not in snow, the ground outside it is', () => {
+    const { run } = loadBundle();
+    const r = JSON.parse(run(`(() => {
+      const S = WORKSHOP_SITE, inside = { x: S.x, z: S.z };
+      SNOW_LINE[currentSeason()] = -1e9;
+      return JSON.stringify({ inside: inSnow(inside), area: workshopAreaAt(inside.x, inside.z), outside: inSnow({ x: S.x, z: S.z - 60 }) });
+    })()`));
+    assert.ok(r.area, 'the probe point is in the Workshop');
+    assert.equal(r.inside, false);
+    assert.equal(r.outside, true);
+  });
+  it('walking on an indoor trip over snowy ground: no stuck-in-snow status', () => {
+    const { run } = loadBundle();
+    const r = JSON.parse(run(`(() => {
+      SNOW_LINE[currentSeason()] = -1e9; state.botPos = { x: 84.3, z: -74.8 }; state.isWalking = true; state.riding = null; state.isSleeping = false;
+      ownedItemNames = () => []; getStuckInSnow = () => { state.moodTitle = 'Wading through snow again'; };
+      state.moodTitle = 'Sawing the pieces to length'; indoorTrip.active = true;
+      checkSnowStuck();
+      const a = state.moodTitle; indoorTrip.active = false; checkSnowStuck();
+      return JSON.stringify({ indoor: a, outdoor: state.moodTitle });
+    })()`));
+    assert.equal(r.indoor, 'Sawing the pieces to length');
+    assert.equal(r.outdoor, 'Wading through snow again');
   });
 });

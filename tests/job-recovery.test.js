@@ -165,9 +165,12 @@ test('a blocked quarry truck retains its load through a retry without firing ano
     setTimeout=(fn,ms)=>{waits.push(ms);fn()};
     const first=await quarryShift(),before=[tr.load,consumed,tips,Q.shifts];
     Q.shiftWork=JSON.parse(JSON.stringify(Q.shiftWork));
+    // (the crusher runs on its own: he starts it, and is back when the load is through)
+    const started=await quarryShift(),again=await quarryShift();
+    Q.crush=JSON.parse(JSON.stringify(Q.crush));Q.crush.until=Date.now()-1;
     const ok=await quarryShift();
-    return JSON.stringify([first,before,ok,consumed,tips,Q.shifts,tr.load,!!Q.shiftWork]);
-  `),['machine out of reach',[3,1,0,0],true,1,1,1,0,false]);
+    return JSON.stringify([first,before,started,again,ok,consumed,tips,Q.shifts,tr.load,!!Q.shiftWork]);
+  `),['machine out of reach',[3,1,0,0],'crushing','crushing',true,1,1,1,0,false]);
 });
 
 test('batch plant resumes completed phases and issues one load after interruption',async()=>{

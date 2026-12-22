@@ -20,9 +20,20 @@ function currentSeason() {
       return typeof worldNow === 'function' ? worldNow().season : 'Summer';
     }
 
+// Off the home valley: in LA (js/latrip.js, loaded later: guarded) or anywhere past the home map's edges
+function snowOffHomeMap(p) {
+      if (typeof laTripPhase === 'function' && ['la', 'leaving-la'].includes(laTripPhase())) return true;
+      if (typeof WORLD_MIN_X === 'undefined') return false;
+      return p.x < WORLD_MIN_X - 60 || p.x > WORLD_MAX_X + 60 || p.z < WORLD_MIN_Z - 60;
+    }
 // Snow on the ground here? (not on the beach or in the lake)
 function inSnow(p) {
       if (!p || p.z > 7.8) return false;
+      // (no snow lies under the Workshop's roof: its shop, wing and hangar floors, js/workshopbuilding.js)
+      if (typeof workshopAreaAt === 'function' && workshopAreaAt(p.x, p.z)) return false;
+      // (not in Los Angeles: its streets lie far off the home map, about x 11,721, where the valley's ground height was
+      // asked and he waded through "snow" on the walk to LA Station, BUG-59)
+      if (snowOffHomeMap(p)) return false;
       return getAnalyticalGroundHeight(p.x, p.z) > SNOW_LINE[currentSeason()];
     }
 
@@ -51,9 +62,21 @@ function snowSink(p) {
 // --- Getting stuck, and working out what to do about it ------------------------------------------
 function checkSnowStuck() {
       if (!state.isWalking || state.riding || state.isSleeping || snowGear() || !inSnow(state.botPos)) return;
+      // (indoors, in any building he walks through on a trip: no snow to wade in, and his step titles stay)
+      if (typeof indoorTrip !== 'undefined' && indoorTrip && indoorTrip.active) return;
       if (Date.now() - lastStuckAt < 90000) return;
       lastStuckAt = Date.now();
       getStuckInSnow();
+    }
+
+// A walk he is on for a reason: any job, practice, build, errand or drive holding him (keloIsFree, js/agent.js),
+// browsing, a trip (tripGoTo) or an indoor walk. Only free wandering is turned back. (isPracticing was missing:
+// fuel walks, welding probes and the glass cross-build check were stopped and turned round every 90 s, and each
+// walk's retry walked him back into it; 40+ min wading near the glass shop, 2026-12-21)
+function snowOnDeliberateWalk() {
+      if (typeof keloIsFree === 'function' && !keloIsFree()) return true;
+      if (state.isBusy || state.isBuilding || state.isPracticing || state.isBrowsing || state.isCollectingMail) return true;
+      return (typeof tripGoToDepth !== 'undefined' && tripGoToDepth > 0) || (typeof indoorTrip !== 'undefined' && indoorTrip.active);
     }
 
 async function getStuckInSnow() {
@@ -62,7 +85,7 @@ async function getStuckInSnow() {
       // On a trip or a job (a walk to a vehicle, a visit) he wades on where he was going, slowly (snowWalkFactor): the
       // turn-back below took over the trip's walk and sent him off the other way (a Workshop visit from the north yard
       // went to (127, -70), then tripBoard put him on the scooter from there; found 2026-12-21)
-      const onTrip = state.isBusy || (typeof tripGoToDepth !== 'undefined' && tripGoToDepth > 0) || (typeof indoorTrip !== 'undefined' && indoorTrip.active);
+      const onTrip = snowOnDeliberateWalk();
       // He stops dead, up to his knees
       if (!onTrip) state.targetPos = { ...state.botPos };
       state.moodEmoji = '🥶';
@@ -76,7 +99,7 @@ async function getStuckInSnow() {
       await new Promise(r => setTimeout(r, 3500));
       if (firstTime) {
         state.knowsSnow = true;
-        state.speechBubble = "I'll dig my way back out. Snow is soft, so my feet push straight through it. I need something wider to stand on.";
+        state.speechBubble = (onTrip ? "I'll wade on, slowly." : "I'll dig my way back out.") + " Snow is soft, so my feet push straight through it. I need something wider to stand on.";
         state.diaryEntries.unshift({
           time: 'Stuck in the Snow', location: currentPlaceLabel(), mood: '🥶 Stuck in deep snow',
           vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',

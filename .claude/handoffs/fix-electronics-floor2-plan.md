@@ -29,3 +29,11 @@ Decided by the coordinator: bench-top selective solder machine and a separate te
 - Not checked: turning a machine or a cart round, only the widths.
 Lift gate, planned, not built: opening z 4.1 to 6.8 (1.69 m) on every landing, his own step-on point stays at z 6, so routes and saves do not change. Found on the way: the platform's own side fence (js/workshopbuilding.js, 'fence') is shut along its whole west side, so he walks through it; it needs the same opening.
 Deck rating, planned: 7.5 kN/m2 (est.); Juki 1700 kg on 2.7 m2 is 6.1 kN/m2. Needs beams under the main deck and a sign.
+
+## Layout A measured again with the real gate, solder machine and test bench (#3, 2026-12-22; numbers only, nothing of A is built)
+Probes: fix-electronics-layoutA-probe.js (live page), fix-electronics-moves.cjs (its output into node: each machine as its real rectangle on skates, any direction, turned on the spot).
+- Nothing overlaps. He reaches all 13 work spots with 34 cm round him, the oven with 26 cm. Narrowest strip 0.91 m: from the front of the line to the ESD bench's and the lift rail's north ends.
+- Way in from the lift: oven 12 m, 10 cm to spare all round, not turned; Juki 9.7 m, 5 cm, turned 90 degrees; DEK 10.2 m, 5 cm, not turned; AOI 10 cm, mill 5, laser 5, solder machine 10.
+- ORDER MATTERS: oven, then Juki, then DEK, then the side row. With the line in place the oven and the Juki cannot come out again; the DEK can.
+- Turning: a cart 0.6 m wide with him behind it needs a circle about 1.6 m across. The middle aisle (about 2.6 m) has it; the 0.91 m strip in front of the line does not: he backs out of there.
+- Load, on paper (est., the beams taken as IPE 200 steel every 1.09 m over 4.78 m): deck full at 7.5 kN/m2 gives about 121 MPa and 14 mm of sag; the Juki (1,700 kg) on its feet is 6.1 kN/m2, and standing on one beam while it is moved about 109 MPa. DEK 2.5 and oven 4.6 kN/m2. The lift's sign says 4,500 kg.

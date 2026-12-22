@@ -21,7 +21,7 @@ const ALLOWED = [
   ['forklift.js', '(now - t[i])', 'now is the time along the drive, from wsAnimate'],
   ['glassstudio.js', 'it.turnAt', 'a frame length, at most a tenth of a second'],
   ['scene.js', 'this.oldTime', 'the scene clock: his walk, the driving and his pose each limit what a frame counts for'],
-  ['followcam.js', 'W.at', 'the camera'"'"'s speed since its last look: a measurement'],
+  ['followcam.js', 'W.at', 'how fast the camera goes since its last look: a measurement'],
   ['farm2view.js', 't.doneAt', 'world days'],
   ['chores.js', 'WORLD_DAY_MS', 'world days'],
   ['solarwork.js', 'WORLD_DAY_MS', 'world days'],

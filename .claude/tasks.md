@@ -172,6 +172,8 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-133 [Item models #6] Watering plants takes the watering can out of nowhere (js/plantcare.js waterPlants). Owner: Item models #6.
 - [ ] BUG-134 [live, Item models #6] Far jobs walk three times for two tools (well foundation 529 s). Owner: Item models #6.
 
+- [ ] BUG-135 [live at 1.5x speed, Item models #6, fix/item-models5; whether main has it is not known] In the concrete job the shovel moves 70 to 73 cm and the bull float 62 to 92 cm within one 21 to 29 ms frame. HOLD fix/item-models5 until fixed. Owner: Item models #6.
+
 **On branches, not on main (fix before their merge)**
 - [x] BUG-107 (on main 2026-12-22) [live, fix/garage-yard] The engine job refuses at once, "couldn't get into the Workshop just now" (last 2 of 2 runs, cause not found). Owner: Workshop #14. The live check's own fault, engine job runs to the end; fix/garage-yard bdb0ba4b.
 - [x] BUG-108 (on main 2026-12-22) [live, fix/garage-yard] Hands 29 to 44 cm off when he lifts the drain pan from the floor. Owner: Workshop #14. FIXED on fix/garage-yard bdb0ba4b.

@@ -12,7 +12,7 @@
 // window.KELO_TWINS_OFF = true turns it off (for comparisons).
 
 const TWINS = { MIN: 3, SCAN_MS: 10000, SCAN_SOON_MS: 2000, SLICE_MS: 1.5, MAX_VERTS: 20000, BATCH_VERTS: 6000, BATCH_MIN: 4 };
-const twins = { root: null, world: null, sets: new Map(), shadowSets: new Map(), batches: new Map(), looks: new WeakMap(), shapes: new Map(), job: null, scanAt: 0, found: 0, pass: 0,
+const twins = { root: null, world: null, sets: new Map(), shadowSets: new Map(), batches: new Map(), looks: new WeakMap(), shapes: new Map(), job: null, scanAt: 0, found: 0, trash: [], pass: 0,
   frustum: new THREE.Frustum(), m: new THREE.Matrix4(), sphere: new THREE.Sphere(), at: new THREE.Vector3(), looking: false, colour: new THREE.Color() };
 
 // The copies of one kind: drawn in the picture, or in the shadows, never both
@@ -26,7 +26,8 @@ class KeloTwinRootLayers extends THREE.Layers {
   }
 }
 class KeloTwinLayers extends THREE.Layers {
-  constructor(set) { super(); this.twinSet = set; this.mask = 33; }
+  // (made behind the black: not on LA's layer until its shader is there, js/latrip.js laFirstDraw puts it on)
+  constructor(set) { super(); this.twinSet = set; this.mask = laTrip.warming ? 1 : 33; }
   // (behind the black, js/latrip.js laFirstDraw: with nothing in it, so that its shape is on the graphics card before it is needed)
   test(layers) { return layers === camera.layers && chunkShadowPhase === this.twinSet.shadow && (this.twinSet.shown > 0 || (laTrip.warming && (this.mask & 32) !== 0)); }
 }
@@ -317,13 +318,19 @@ function* twinScan(W) {
       yield;
       for (const b of by.values()) if (b.list.length >= TWINS.BATCH_MIN) yield* twinBatchAdd(b.list, b.look, b.names);
     }
+// LA is gone: none of them is drawn any more; what they hold on the graphics card is let go of a little a frame
 function twinDrop() {
       const T = twins;
-      T.sets.forEach(S => { if (S.mesh) { T.root.remove(S.mesh); S.mesh.dispose(); } S.material.dispose(); S.ready = false; });   // (shapes and pictures belong to the things)
-      T.shadowSets.forEach(S => { if (S.mesh) { T.root.remove(S.mesh); S.mesh.dispose(); } S.ready = false; });
-      T.batches.forEach(B => { if (B.mesh) { T.root.remove(B.mesh); B.mesh.dispose(); } B.material.dispose(); B.ready = false; });
-      T.batches.clear(); T.sets.clear(); T.shadowSets.clear(); T.shapes.clear();
-      Object.assign(T, { job: null, world: null, scanAt: 0, looks: new WeakMap() });
+      for (const map of [T.sets, T.shadowSets, T.batches]) {
+        map.forEach(S => { S.ready = false; if (S.mesh) { T.root.remove(S.mesh); T.trash.push(S.mesh); } if (map !== T.shadowSets) T.trash.push(S.material); });   // (shapes and pictures belong to the things)
+        map.clear();
+      }
+      T.shapes.clear();
+      Object.assign(T, { job: null, world: null, scanAt: 0, found: 0, looks: new WeakMap() });
+    }
+function twinSweep() {
+      const t0 = performance.now();
+      while (twins.trash.length && performance.now() - t0 < TWINS.SLICE_MS) twins.trash.pop().dispose();
     }
 function twinWork(ms) {
       const T = twins, until = performance.now() + ms;
@@ -359,6 +366,7 @@ function twinFrame(now) {
         scene.onBeforeRender = function (r, sc, cam, target) { twinLookOut(cam); return before.call(this, r, sc, cam, target); };
       }
       const W = twinsWorld();
+      if (twins.trash.length) twinSweep();
       if (!W || steadyLightsInTheDark()) return;
       const T = twins;
       T.sets.forEach(S => { if (!S.ready) S.ready = pictureBatchReady(S.material); });

@@ -27,7 +27,7 @@ server.listen(0, '127.0.0.1', async () => {
   const cdp = await p.context().newCDPSession(p); await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
   const errs = [], warns = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (/^LA /.test(m.text())) warns.push(m.text()); });
   // (--nodraw: the drawing itself is left out, as in scripts/perf-probe.cjs; what is left is the page's own work and the shaders)
-  if (opt('nodraw', false)) await p.addInitScript(() => { for (const m of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) WebGL2RenderingContext.prototype[m] = () => {}; });
+  if (opt('nodraw', false)) await p.addInitScript(() => { for (const m of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) WebGL2RenderingContext.prototype[m] = () => {}; const ge = WebGL2RenderingContext.prototype.getExtension; WebGL2RenderingContext.prototype.getExtension = function (n) { const x = ge.call(this, n); if (x && /multi_draw/i.test(n)) for (const m in x) if (/^multiDraw/.test(m)) x[m] = () => {}; return x; }; });
   await p.addInitScript(g => {
     try { localStorage.setItem('kelo-graphics', g); localStorage.setItem('kelo1_fps_cap', '0'); } catch (e) {}
     const P = window.__p = { tasks: [], gaps: [], last: 0 };

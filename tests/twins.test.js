@@ -94,6 +94,7 @@ describe('things that are alike', () => {
   it('behind the black each still draws itself; when LA is gone nothing of it is kept', () => {
     w.setDark(true); assert.equal(drawn(w).draws, 21); w.setDark(false);
     w.scene.remove(W.group); w.setWorld(null); w.twinFrame();
-    assert.deepEqual([w.twins.sets.size, w.twins.batches.size, w.twins.root.children.length], [0, 0, 0]);
+    for (let i = 0; i < 200; i++) w.twinFrame();
+    assert.deepEqual([w.twins.sets.size, w.twins.batches.size, w.twins.root.children.length, w.twins.trash.length], [0, 0, 0, 0]);
   });
 });

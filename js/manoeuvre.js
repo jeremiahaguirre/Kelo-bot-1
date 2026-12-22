@@ -443,7 +443,7 @@ function manConsider(from, route, to, force = false, noBay = false) {
       if (typeof maintTow !== 'undefined' && maintTow && maintTow.following && maintTow.tow && maintTow.tow.id === state.riding) return false;
       // (an articulated rig, the low-loader, is never backed and filled: its trailer would fold; it drives in
       // straight instead, js/lowloader.js)
-      if (me.kind === 'lowloader') return false;
+      if (me.kind === 'lowloader' || me.artic) return false;
       const h = state.botRotY || 0;
       // a parking bay: the last stretch is planned into the bay with the bay's heading
       const bay = noBay ? null : manParkingBays(me).find(([x, z]) => Math.hypot(x - to.x, z - to.z) < 1);

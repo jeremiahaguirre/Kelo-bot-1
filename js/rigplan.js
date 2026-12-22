@@ -45,8 +45,8 @@ function rigGround(me, from, goal, more = []) {
       return solid;
     }
 // How many points of the machine (and of its load) are on something at this pose. q: { x, z, h, l } with l the load's
-// heading (the way from its free end to the truck). load: { hinge, len, half } (units: where the truck holds it behind
-// the truck's middle, how long and half how wide it is)
+// heading (the way from its free end to the truck). load: { hinge, len, half, trail } (units: where the truck holds it behind
+// the truck's middle, how long and half how wide it is, and how far behind the hinge its wheels follow, if not at its end)
 function rigFit(me, load, solid, others, pad = 0) {
       const body = manFootprint({ len: me.len + 2 * pad, half: me.half + pad, cx: me.cx });
       const behind = load ? manFootprint({ len: load.len, half: load.half + pad, cx: -load.len / 2 }) : null;
@@ -67,8 +67,8 @@ function rigFit(me, load, solid, others, pad = 0) {
     }
 // The load's heading after the truck went from a to b (it is pulled along by its held end: js/maintenance.js maintLiftFrame)
 function rigLoadTurn(a, b, load) {
-      const cx = b.x - Math.sin(b.h) * load.hinge, cz = b.z - Math.cos(b.h) * load.hinge;
-      const ox = a.x - Math.sin(a.h) * load.hinge - Math.sin(a.l) * load.len, oz = a.z - Math.cos(a.h) * load.hinge - Math.cos(a.l) * load.len;
+      const t = load.trail || load.len, cx = b.x - Math.sin(b.h) * load.hinge, cz = b.z - Math.cos(b.h) * load.hinge;
+      const ox = a.x - Math.sin(a.h) * load.hinge - Math.sin(a.l) * t, oz = a.z - Math.cos(a.h) * load.hinge - Math.cos(a.l) * t;
       return Math.atan2(cx - ox, cz - oz);
     }
 // The curves from s to goal at turning circle R, forward or (rev) all of it backing, shortest first, each as poses with
@@ -185,7 +185,8 @@ function rigPlanJob(s, goal, me, opts = {}) {
 if (typeof manPlanJob === 'function') {
   const rigBasePlanJob = manPlanJob;
   manPlanJob = function (s, goal, me, opts = {}, share = null) {
-      if (typeof pathOffGrid !== 'function' || !(pathOffGrid(s) || pathOffGrid(goal)) || typeof dubinsWords !== 'function') return rigBasePlanJob(s, goal, me, opts, share);
+      // (a crawler turns on its tracks where it stands: nothing to plan for it out there)
+      if (me.tracked || typeof pathOffGrid !== 'function' || !(pathOffGrid(s) || pathOffGrid(goal)) || typeof dubinsWords !== 'function') return rigBasePlanJob(s, goal, me, opts, share);
       const others = drvOtherVehicles(me);
       // (a point on its route, not a stop: or further on along the route's way, if something is parked there or in the
       // turn to it. Live: home from the hall, the machine it had just set down stood there, and it turned round in eight
@@ -297,16 +298,17 @@ function rigJoins(from, route) {
       }
       return out;
     }
-// opts.rig of js/vehicles.js driveVehicle, once he is in the seat: { goals, load, join }. join: onto the route by a
+// opts.rig of js/vehicles.js driveVehicle, once he is in the seat: { goals, load, join, others }. others(): the machines in
+// the way, when not simply all of them. join: onto the route by a
 // forward curve first (a load on the hook: it never turns round on the spot). True when it stands on one of its goals
 async function rigDrive(v, target, rig) {
       const me = () => drvRiding(), pose = () => ({ x: state.botPos.x, z: state.botPos.z, h: state.botRotY, l: rig.heading ? rig.heading() : undefined });
       const stop = async () => { state.targetPos = { ...state.botPos }; if (typeof currentPathKey !== 'undefined') currentPathKey = ''; await new Promise(r => setTimeout(r, 400)); };
       const began = Date.now(), far = () => Math.min(...rig.goals.map(g => Math.hypot(g.x - state.botPos.x, g.z - state.botPos.z)));
-      const plan = opts => rigPlanTo(me(), pose(), rig.goals, Object.assign({ load: rig.load }, opts));
+      const plan = opts => rigPlanTo(me(), pose(), rig.goals, Object.assign({ load: rig.load, others: rig.others && rig.others() }, opts));
       // (on the move the curve must start where it is now: what fits in one slice is taken, a longer one is planned standing)
-      const quick = () => { const r = rigToJob(me(), pose(), rig.goals, { load: rig.load }).step(MAN_SLICE_MS); return r.done ? r.path : undefined; };
-      let path = far() < RIG_NEAR ? await plan({}) : null;
+      const quick = () => { const r = rigToJob(me(), pose(), rig.goals, { load: rig.load, others: rig.others && rig.others() }).step(MAN_SLICE_MS); return r.done ? r.path : undefined; };
+      let path = far() < RIG_NEAR ? (await plan({})) || (rig.join && far() < RIG_NEAR / 2 ? await plan({ deep: true, maxMs: 2500 }) : null) : null;
       if (!path && rig.join) {
         const route = rigRouteFrom(target), first = route && route.find(p => Math.hypot(p.x - state.botPos.x, p.z - state.botPos.z) >= 4);
         const off = first ? Math.abs(manWrap(Math.atan2(first.x - state.botPos.x, first.z - state.botPos.z) - state.botRotY)) : 0;
@@ -356,4 +358,53 @@ function rigRouteAs(v, from, to, before, after) {
         return rigRouteFrom(to);
       } catch (e) { console.warn('rig route', e); return null; }
       finally { Object.assign(state, S); for (const k of Object.keys(drvState)) if (!(k in D)) delete drvState[k]; Object.assign(drvState, D); if (after) after(); }
+    }
+
+// --- A trailer on the hitch (js/trips.js) ---------------------------------------------------------------------
+// Driven like the tow truck with its load: forward only, on a circle wide enough that the trailer does not fold against
+// the truck (at the pickup's own 4.6 it stood at 80 degrees to it; at RIG_TRAILER_R 52)
+const RIG_TRAILER_R = 8;
+function rigTrailerOn(v) {
+      const h = v && state.tripState && state.tripState.hitch;
+      if (!h || h.tow !== v.id || state.riding !== v.id) return null;
+      const t = (state.vehicles || []).find(o => o.id === h.trailer), m = t && vehicleMeshes[t.id];
+      return m ? { t, m, u: m.userData } : null;
+    }
+function rigTrailerLoad(v) {
+      const T = rigTrailerOn(v), tongue = (T && T.u.tongue) || 4, deck = (T && T.u.deckLen) || 5;
+      return { hinge: -tripHitchX(v), trail: tongue, len: tongue + deck / 2 + 0.3, half: ((T && T.u.width) || 2.4) / 2 };
+    }
+if (typeof drvSize === 'function') {
+  const rigBaseSize = drvSize;
+  let last = null;
+  drvSize = function (v, m) {
+      const d = rigBaseSize(v, m), T = d.artic ? null : rigTrailerOn(v);
+      if (!T) return d;
+      if (last && last.d === d && last.t === T.t.id) return last.out;
+      const load = rigTrailerLoad(v);
+      last = { d, t: T.t.id, out: Object.assign({}, d, { turnR: Math.max(d.turnR, RIG_TRAILER_R), artic: { turnR: Math.max(d.turnR, RIG_TRAILER_R), planWidth: Math.max(d.wid, load.half * 2) + 0.8,
+        corners: (o, p, h) => {
+          const s = Math.sin(h), c = Math.cos(h), out = [-1, 1].map(k => [p.x + s * (d.cx + d.len / 2) + c * k * d.half, p.z + c * (d.cx + d.len / 2) - s * k * d.half]);
+          const a = T.t.rotY || 0, fx = Math.cos(a), fz = -Math.sin(a), back = load.len - load.trail;
+          for (const x of [back, 0, -back]) for (const k of [-1, 1]) out.push([T.t.x + fx * x - fz * k * load.half, T.t.z + fz * x + fx * k * load.half]);
+          return out;
+        } } }) };
+      return last.out;
+    };
+}
+if (typeof drvOtherVehicles === 'function') {
+  const rigBaseOthers = drvOtherVehicles;
+  drvOtherVehicles = function (me) {
+      const list = rigBaseOthers(me), T = me && me.v ? rigTrailerOn(me.v) : null;
+      return T ? list.filter(b => !(b.v && b.v.id === T.t.id) && b.id !== T.t.id) : list;
+    };
+}
+// He tows it to one of the goals ({ x, z, h, run }); false if he could not
+async function rigTow(v, goals, label) {
+      if (!(await tripBoard(v, label))) return false;
+      const T = rigTrailerOn(v), from = { ...state.botPos };
+      const ok = await rigDrive(v, goals[0], { goals, load: T ? rigTrailerLoad(v) : null, join: Boolean(T), heading: () => (T ? (T.t.rotY || 0) + Math.PI / 2 : undefined) });
+      v.x = state.botPos.x; v.z = state.botPos.z; v.rotY = state.botRotY - Math.PI / 2;
+      if (typeof burnFuel === 'function') burnFuel(v, Math.hypot(v.x - from.x, v.z - from.z) * 1.4);
+      return ok;
     }

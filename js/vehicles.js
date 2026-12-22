@@ -1515,7 +1515,7 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       const lead = opts && opts.lineUp && Number.isFinite(opts.rotY) && type.mode === 'land' && !type.articulated
         ? { x: target.x - Math.cos(opts.rotY) * opts.lineUp, z: target.z + Math.sin(opts.rotY) * opts.lineUp } : null;
       const onBridge = p => typeof railBridgeRawSurfaceAt === 'function' && typeof laExpansionOn === 'function' && laExpansionOn() && railBridgeRawSurfaceAt(p.x, p.z) !== null;
-      for (const wp of (typeof plantLoopWaypoints === 'function' && !(opts && opts.rig && opts.rig.load) && !onBridge(target) && !onBridge(state.botPos) ? plantLoopWaypoints(v, type, state.botPos, lead || target) : [])) { state.targetPos = { x: wp.x, z: wp.z }; await waitForArrival(90000); }
+      for (const wp of (typeof plantLoopWaypoints === 'function' && !(opts && opts.rig && opts.rig.load) && !onBridge(target) && !onBridge(state.botPos) ? plantLoopWaypoints(v, type, state.botPos, lead || target) : [])) { state.targetPos = { x: wp.x, z: wp.z }; if ((await waitForArrival(90000)) === false && state.riding !== v.id) break; }
       // (opts.rig, js/rigplan.js: a planned stop on one of its poses, a tow truck to what it lifts or to the shop with it on)
       const rigged = opts && opts.rig && type.mode === 'land' && typeof rigDrive === 'function' ? await rigDrive(v, target, opts.rig) : null;
       // An articulated rig with a pose to reach drives a forward-only path at its turning circle (js/lowloader.js
@@ -1547,7 +1547,11 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       // turning circle onto the route (js/lowloader.js articLeadIn); the route planner on from there
       if (type.articulated && typeof articLeadIn === 'function' && typeof findPath === 'function') {
         const g = (opts && opts.via) || target;
-        if (Math.hypot(g.x - state.botPos.x, g.z - state.botPos.z) > 160) {
+        // (or a nearer one with no forward route straight into its pose. Live: loaded in front of the garage hall facing
+        // south, its way behind it, 105 u: it swung wide on the plain route and gave up, 'stuck')
+        const posed0 = opts && Number.isFinite(opts.rotY) && typeof articRoute === 'function';
+        if (Math.hypot(g.x - state.botPos.x, g.z - state.botPos.z) > 160
+          || (posed0 && !articRoute(v, artA, { x: state.botPos.x, z: state.botPos.z, h: state.botRotY }, { x: g.x, z: g.z, h: opts.rotY + Math.PI / 2 }).length)) {
           const from = { x: state.botPos.x, z: state.botPos.z, h: state.botRotY }, partial0 = currentPathPartial;
           if (typeof drvState !== 'undefined') drvState.noLeadIn = true;
           let route;

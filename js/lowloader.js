@@ -1191,12 +1191,15 @@ if (typeof registerVehicle === 'function') {
     return v;
   };
 }
-// Its parking place: too long for any Machine Park bay (15.4 m), it stands in the open yard north of the
-// workshop and garage hall, heading east, as a drive-through place: it comes in straight from the west and
-// leaves straight ahead to the east, with open ground on every side for its wide turns (measured clear by
-// obstacleClearAt over x 0-130, z -106 to -50). Between the bays (44, -161) it had to swing north past the
-// workshop block (x 60-108, z -110 to -146) and its corner ran into it.
-const LL_PARK = [[40, -86, 0]];
+// Its parking place: too long for any Machine Park bay (15.4 m), it stands on the open ground west of the Workshop's
+// north building, heading east, as a drive-through place: straight in from the west, and out ahead with room for its
+// wide turn north to the yard street. (At (40, -86) the bay for the Haas VS-3 was built over it: every route from there
+// began inside a wall and it never left.) A rig saved at the old place is set at the new one when the game is loaded.
+const LL_PARK = [[-5, -84, 0]], LL_PARK_OLD = [40, -86];
+function llLeaveOldPark() {
+      for (const v of state.vehicles || []) if (v.kind === 'lowloader' && !v.load && Math.hypot(v.x - LL_PARK_OLD[0], v.z - LL_PARK_OLD[1]) < 3) Object.assign(v, { x: LL_PARK[0][0], z: LL_PARK[0][1], rotY: LL_PARK[0][2] });
+    }
+window.addEventListener('DOMContentLoaded', () => setTimeout(llLeaveOldPark, 50));
 if (typeof parkingSlotsFor === 'function') {
   const llBaseSlots = parkingSlotsFor;
   parkingSlotsFor = function (type, name = '') { return type && type.kind === 'lowloader' ? LL_PARK : llBaseSlots(type, name); };

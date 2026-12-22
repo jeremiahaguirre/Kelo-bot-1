@@ -79,3 +79,17 @@ def dress(prof=CHEST, sx=1, sz=0.84, keep=(), lift=0.012, arms=(), back=False): 
         if V and (back or mid > -0.17) and max(math.hypot(v.x / sx, v.z / sz) - r_at(prof, v.y) for v in V) > lift: puts[i] = ('dress', slot, o, uv, ang); out.append(slot)
     if out: nodes['dress'] = ('body', Matrix())
     print('KELO_DRESS', len(out), 'parts go under a jacket:', ' '.join(sorted(set(out))))
+HX0, HZ0 = 1.1, 0.98
+def face0(rim='cream', skin='shell', phones=None):      # Classic's own head and face, for the skins that wear a hat over them
+    put('head', skin, lathe(SKULL, 40, HX0, HZ0)); put('head', rim, patch(SKULL, HX0, HZ0, 0.275, 0.215, 1.12, lift=0.006, narrow=0.25, n=18, m=14)); put('head', 'glass', patch(SKULL, HX0, HZ0, 0.275, 0.185, 0.99, lift=0.0095, narrow=0.25, n=18, m=14))
+def neck0(slot='joint'): put('head', 'rubber', lathe([(0, -0.09), (0.112, -0.082), (0.09, -0.05), (0.078, -0.03), (0.078, 0.03), (0, 0.035)], 22, sub=1)); put('body', 'rubber', lathe([(0, 0.555), (0.215, 0.57), (0.11, 0.61), (0.079, 0.64), (0.079, 0.77), (0, 0.772)], 24, sub=1)); put('body', slot, [torus(0.079, 0.012, 24, 6, M=T(0, y, 0)) for y in (0.665, 0.7)])
+def flared(prof, folds_, amp, seg=36, sx=1, sz=1, M=None, y0=None, y1=None):      # a turned shape whose lower edge waves: a bell sleeve, a hem
+    y0 = prof[0][1] if y0 is None else y0; y1 = prof[-1][1] if y1 is None else y1; o = lathe(prof, seg, sx, sz, 1)
+    for v in o.data.vertices:
+        k = (y1 - v.co.y) / (y1 - y0); a = math.atan2(v.co.x, v.co.z); f = 1 + amp * k * cos(a * folds_); v.co.x *= f; v.co.z *= f
+    return xf(o, M) if M is not None else o
+def skirt(name, slot, prof, sx=1, sz=0.86, gap=None, waves=9, amp=0.03, nu=30, nv=11, **k):      # a robe or a coat's tails: prof top to bottom [radius, y]; gap: half the angle left open in front
+    q = [(r, -y) for r, y in prof]; y0, y1 = q[0][1], q[-1][1]
+    def f(u, v):
+        y = y0 + (y1 - y0) * v; a = PI + u * 2 * PI if gap is None else gap + (2 * PI - 2 * gap) * u; r = r_at(q, y) * (1 + amp * v * cos(a * waves)); return (sin(a) * r * sx, -y, cos(a) * r * sz)
+    cloth(name, slot, nu, nv, f, closed=gap is None, **k)

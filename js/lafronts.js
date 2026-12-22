@@ -263,31 +263,31 @@ const LA_FR_ROOMS = {
   arcade: { a: 0xb48cff, b: 0x7fd8ff, power: 1.6, hours: [10, 24] }, pacificSurf: { a: 0xffdcb4, power: 2.4, hours: [9, 21] },
   iceCream: { a: 0xffe6d8, power: 2.4, hours: [10, 23] }, beachGear: { a: 0xffdcb4, power: 2.4, hours: [9, 21] }, bikeRental: { a: 0xe6eeff, power: 2.4, hours: [8, 20] }
 };
-const LA_FR_NIGHT = 0.5;   // the night light's strength beside the room's own
+const LA_FR_NIGHT = 0.42;   // the night light's strength beside the room's own
 function laFrHour() { return typeof SKY_STATE !== 'undefined' && Number.isFinite(SKY_STATE.hour) ? SKY_STATE.hour : typeof worldNow === 'function' ? worldNow().hour : 12; }
 function laFrOpen(id, hour = laFrHour()) { const R = LA_FR_ROOMS[id]; return !R || (hour >= R.hours[0] && hour < R.hours[1]); }
 const laFrRoomUs = new Map(), laFrRoomOf = new WeakMap();   // (kept from trip to trip: LA's floors are, js/floors.js floorShared)
 function laFrRoomU(id) {
       if (!laFrRoomUs.has(id)) {
         const R = LA_FR_ROOMS[id], c = h => new THREE.Color(h).multiplyScalar(R.power);
-        laFrRoomUs.set(id, { kRoomAt: { value: new THREE.Vector4() }, kRoomSize: { value: new THREE.Vector4() }, kRoomA: { value: c(R.a) }, kRoomB: { value: c(R.b === undefined ? R.a : R.b) }, kRoomOn: { value: new THREE.Vector2(1, 0) } });
+        laFrRoomUs.set(id, { kRoomAt: { value: new THREE.Vector4() }, kRoomSize: { value: new THREE.Vector4() }, kRoomA: { value: c(R.a) }, kRoomB: { value: c(R.b === undefined ? R.a : R.b) }, kRoomOn: { value: new THREE.Vector2(1, 0) }, kRoomBack: { value: new THREE.Vector2(1, 1) } });
       }
       return laFrRoomUs.get(id);
     }
-const LA_FR_ROOM_HEAD = `uniform vec4 kRoomAt; uniform vec4 kRoomSize; uniform vec3 kRoomA; uniform vec3 kRoomB; uniform vec2 kRoomOn;
+const LA_FR_ROOM_HEAD = `uniform vec4 kRoomAt; uniform vec4 kRoomSize; uniform vec3 kRoomA; uniform vec3 kRoomB; uniform vec2 kRoomOn; uniform vec2 kRoomBack;
 vec3 kRoomLight( vec3 toEye, vec3 nView ) {
-	vec3 w = cameraPosition - ( vec4( toEye, 0.0 ) * viewMatrix ).xyz, n = ( vec4( nView, 0.0 ) * viewMatrix ).xyz;
+	vec3 w = cameraPosition - ( vec4( toEye, 0.0 ) * viewMatrix ).xyz;
 	vec2 d = w.xz - kRoomAt.xy, p = vec2( d.x * kRoomAt.z - d.y * kRoomAt.w, d.x * kRoomAt.w + d.y * kRoomAt.z );
-	float wall = min( kRoomSize.x - abs( p.x ), kRoomSize.y + p.y ), h = ( w.y - kRoomSize.z ) / ( kRoomSize.w - kRoomSize.z );
+	float wall = min( kRoomSize.x - abs( p.x ), kRoomSize.y + p.y ), h = ( w.y - kRoomSize.z ) * kRoomSize.w, ny = dot( nView, viewMatrix[ 1 ].xyz );
 	if ( wall < 0.2 || p.y > 0.0 || h > 1.0 || h < -0.05 ) return vec3( 0.0 );
-	h = clamp( h, 0.0, 1.0 );
-	vec2 q = cos( 6.2832 * vec2( p.x + kRoomSize.x - 3.0, p.y + 2.5 ) / 4.5 ); // the panels stand 4.5 apart (js/lashops.js laShopShell)
-	float corner = smoothstep( 0.0, 4.0, wall ), pools = ( q.x + q.y ) * ( 0.04 + 0.12 * h );
-	float up = max( n.y, 0.0 ) * ( mix( 0.62, 0.95, corner ) + pools );
-	float side = ( 1.0 - abs( n.y ) ) * ( mix( 0.34, 0.74, smoothstep( 0.0, 0.65, h ) ) * ( 1.0 - 0.3 * smoothstep( 0.8, 1.0, h ) ) + pools * 0.6 );
-	float under = max( -n.y, 0.0 ) * mix( 0.16, 0.34, h );
-	vec2 back = ( p + vec2( 0.0, kRoomSize.y * 0.7 ) ) / vec2( 13.0, 9.0 );
-	return mix( kRoomA, kRoomB, 0.5 + 0.5 * sin( p.x * 0.19 ) ) * ( up + side + under ) * ( kRoomOn.x + kRoomOn.y * exp( - dot( back, back ) ) );
+	h = max( h, 0.0 );
+	vec2 q = abs( fract( ( p + vec2( kRoomSize.x - 3.0, 2.5 ) ) * 0.2222 ) - 0.5 ); // the panels stand 4.5 apart (js/lashops.js laShopShell): 0.5 under one, 0 between
+	q *= q * ( 6.0 - 8.0 * q ); // (round, no creases)
+	float pools = ( q.x + q.y - 0.5 ) * ( 0.16 + 0.48 * h );
+	float up = 0.62 + 0.33 * min( wall * 0.25, 1.0 ) + pools, side = 0.34 + 0.4 * min( h * 1.5, 1.0 ) - max( h - 0.8, 0.0 ) + pools * 0.6, under = 0.16 + 0.18 * h;
+	vec2 back = ( p + vec2( 0.0, kRoomSize.y * 0.75 ) ) * kRoomBack;
+	float night = max( 1.0 - 0.3 * dot( back, back ), 0.0 );
+	return mix( kRoomA, kRoomB, abs( fract( p.x * 0.03 ) * 2.0 - 1.0 ) ) * mix( side, ny > 0.0 ? up : under, abs( ny ) ) * ( kRoomOn.x + kRoomOn.y * night * night );
 }`;
 // Light a material by its room
 function laFrRoomLit(mat, U) {
@@ -316,7 +316,8 @@ function* laFrRooms(W) {
       for (const { r, id } of rooms) {
         const U = laFrRoomU(id), g = r.group, y0 = LA_CURB + 0.05, list = [];
         U.kRoomAt.value.set(g.position.x + LA_ORIGIN.x, g.position.z + LA_ORIGIN.z, Math.cos(g.rotation.y), Math.sin(g.rotation.y));
-        U.kRoomSize.value.set(r.Wd / 2, r.D, y0, r.shellH);
+        U.kRoomSize.value.set(r.Wd / 2, r.D, y0, 1 / (r.shellH - y0));   // (how far its night light reaches: not over all of a small shop)
+        U.kRoomBack.value.set(1 / Math.min(13, r.Wd * 0.28), 1 / Math.min(9, r.D * 0.35));
         const lamps = laShopLampMat().clone(); lamps.userData = { ...laShopLampMat().userData, finish: 'lamp' }; lamps.emissive.lerp(new THREE.Color(LA_FR_ROOMS[id].a), 0.5);
         g.children.forEach(o => {
           if (o === r.roof) o.traverse(m => {   // (the ceiling, not the roof over it)

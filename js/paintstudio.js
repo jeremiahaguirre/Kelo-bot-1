@@ -127,7 +127,10 @@ const PAINT_SUBJECTS = {
 const PAINT_XP = 8;            // experience per painting
 const PAINT_SELL_LEVEL = 2;    // his first clumsy attempts (below this level) are never sold
 const PAINT_FULL_KEEP = 30;    // full-size pictures kept; older ones keep only the thumbnail
-const PAINT_MINUTES = 24000;   // how long a painting takes at the easel, in ms
+// Active easel minutes for a small study, at most a painting session (js/jobtimes.js paint.canvas, 1 game h:
+// Jeremiah 2026-12-21, realistic but short). Travel and setup are separate.
+const PAINT_WORK_MIN = { oil: 60, acrylic: 45, watercolour: 30, gouache: 30, pastel: 20, ink: 15, charcoal: 15 };
+function paintWorkMs(medium) { return jobMinutesMs(PAINT_WORK_MIN[medium]); }
 
 let paintEaselGroup = null;
 let paintEaselTexture = null;
@@ -205,7 +208,7 @@ async function researchMedium(medium, originLabel = 'Learning to Paint') {
         state.moodTitle = `Reading up on ${m.title}`.slice(0, 80);
         state.speechBubble = `I want to paint a real ${m.title}. First I'll find out how it's really done.`;
         renderAllUI();
-        await waitForArrival(60000);
+        if (!(await walkThere(cafe, 'NetNode'))) return false;
         await new Promise(r => setTimeout(r, 2500));
         const hops = [];
         for (const title of m.wiki) {
@@ -693,7 +696,8 @@ async function paintPicture(medium, subject = null, { visitor = null, originLabe
         state.speechBubble = visitor ? `${/^[aeiou]/i.test(M.title) ? 'An' : 'A'} ${M.title} of ${S.label}, for ${visitor}. I'll set up my easel.` : `I'm going to paint ${S.label} in ${M.title.replace(/ (painting|drawing)$/, '')}.`;
         if (found) state.speechBubble = `I have my reference${found.refs.length > 1 ? 's' : ''}. Now to the easel: ${found.label.replace(/, (after|combined|a split).*$/, '')}, in ${M.title.replace(/ (painting|drawing)$/, '')}, my own way.`;
         renderAllUI();
-        await waitForArrival(60000);
+        if ((await waitForArrival(60000)) === false || !atJobSpot(spot)) return false;
+        const workMs = paintWorkMs(medium);
         state.botRotY = spot.face;
         placePaintEasel({ x: state.botPos.x, z: state.botPos.z, face: spot.face }, medium);
         const level = paintLevel(medium);
@@ -705,19 +709,30 @@ async function paintPicture(medium, subject = null, { visitor = null, originLabe
         if (typeof setCarriedObject === 'function') setCarriedObject(paintBrushModel(medium === 'ink' || medium === 'charcoal' ? 0x1a1a1a : 0xc2410c));
         attachPaintPalette(medium);
         paintProgressFrac = 0;
-        if (typeof setKeloReach === 'function') setKeloReach(paintBrushTarget, PAINT_MINUTES + 15000);
+        if (typeof setKeloReach === 'function') setKeloReach(paintBrushTarget, workMs + 15000);
         state.microPose = 'procedural_custom';
         state.proceduralMotion = { headPitch: 0.05, headYawSpeed: 0.8, headTiltAmp: 0.15, armWaveAmp: 0.45, armRaiseOffset: -0.9, bodyBounceAmp: 0.02, spinSpeed: 0, crouchOffset: 0, sparkBurst: false, clip: 'paint' };
         renderAllUI();
-        const t0 = Date.now();
+        // easel time already done on this painting before a reload (state.paintWork, saved) is not done again
+        const pw = state.paintWork && state.paintWork.medium === medium && state.paintWork.subject === subject ? state.paintWork : null;
+        const already = pw ? Math.max(0, Math.min(workMs, Number(pw.doneMs) || 0)) : 0;
+        state.paintWork = { medium, subject, for: visitor || null, doneMs: already };
+        const t0 = Date.now() - already;
+        let lastSave = Date.now();
         let canvas = await renderPaintingInMedium(spec, {
           progress: async (c, frac) => {
             paintProgressFrac = frac;
-            const wait = Math.max(16, t0 + frac * PAINT_MINUTES - Date.now());
+            if (state.paintWork) state.paintWork.doneMs = Math.min(workMs, Date.now() - t0);
+            if (Date.now() - lastSave > 30000) { lastSave = Date.now(); savePersistentBrainState(); }
+            const wait = Math.max(16, t0 + frac * workMs - Date.now());
             queueEaselCanvas(c, Math.min(wait, 1200));
             await new Promise(r => setTimeout(r, wait));
           }
         });
+        // Some renderers finish without a final progress callback.
+        const remaining = t0 + workMs - Date.now();
+        if (remaining > 0) await new Promise(r => setTimeout(r, remaining));
+        if (!atJobSpot(spot)) return false;
         showOnEasel(canvas);
         await new Promise(r => setTimeout(r, 1500));
         // From a photo: is it his own picture, or too close to the photo? (js/refpaint.js) Too close: he
@@ -770,6 +785,7 @@ async function paintPicture(medium, subject = null, { visitor = null, originLabe
         removePaintPalette();
         if (typeof setCarriedObject === 'function') setCarriedObject(null);
         state.microPose = 'normal';
+        state.paintWork = null;
         // Only the plan this painting was (a visitor's ask stays until their painting is done)
         const plan = state.paintPlan;
         if (plan && plan.medium === medium && (plan.for || null) === (visitor || null) && (!plan.subject || plan.subject === subject)) state.paintPlan = null;
@@ -954,3 +970,15 @@ window.addEventListener('DOMContentLoaded', () => {
     paintingImages();
   }, 0);
 });
+
+// After a reload part-way through a painting (state.paintWork), he goes back to the easel when he is free and
+// paints on for the rest of its time
+if (typeof window !== 'undefined' && window.addEventListener) {
+  window.addEventListener('DOMContentLoaded', () => setTimeout(() => {
+    try {
+      const pw = state.paintWork;
+      if (!pw || !PAINT_MEDIA[pw.medium] || typeof doWhenFree !== 'function') return;
+      doWhenFree(() => paintPicture(pw.medium, pw.subject, { visitor: pw.for || null, originLabel: 'Back to my painting' }), { key: 'paint-resume', delayMs: 8000 });
+    } catch (e) { console.warn('paint: resume', e); }
+  }, 0));
+}

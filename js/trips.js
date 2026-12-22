@@ -871,7 +871,7 @@ async function researchTransport(plan, originLabel = 'Planning a Trip') {
         state.moodTitle = `Looking up: ${query.toLowerCase()}`.slice(0, 80);
         state.speechBubble = plan.reasoning;
         renderAllUI();
-        await waitForArrival(60000);
+        if (!(await walkThere(TOWN_LOCATIONS.cyber, 'NetNode'))) return false;
         await new Promise(r => setTimeout(r, 2500));
         let article = null;
         try { article = typeof wikiSummary === 'function' ? await wikiSummary(key === 'boat' ? 'Boat trailer' : 'Trailer (vehicle)') : null; } catch (e) {}

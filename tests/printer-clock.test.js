@@ -51,4 +51,16 @@ describe('home printer on the world clock', () => {
     assert.equal(r.collects, 1);
     assert.equal(r.idea, 'A 3D-printed gear');
   });
+  it('unattended: his own time is only the set-up and the unload (jobSplit), the print runs on its own', async () => {
+    const { run } = loadBundle();
+    const r = JSON.parse(await run(`(async () => {
+      const waits = [], st = setTimeout; renderAllUI = () => {};
+      globalThis.setTimeout = (fn, ms) => { waits.push(ms); fn(); return 0; };
+      await printKeloTime('setup', 'x'); await printKeloTime('unload', 'y');
+      globalThis.setTimeout = st;
+      return JSON.stringify({ waits, split: jobSplit('additive.print.small') });
+    })()`));
+    assert.equal(r.split.mode, 'U');
+    assert.deepEqual(r.waits, [r.split.setupMin * 30000, r.split.unloadMin * 30000]);
+  });
 });

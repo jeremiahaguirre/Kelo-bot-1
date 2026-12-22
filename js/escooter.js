@@ -232,12 +232,18 @@ async function scooterToDock(v, label = 'Returning e-scooter to house dock') {
       return false;
     }
 
+function scooterBelonging(name = SCOOTER_NAME) { return { name, category: 'vehicle', emoji: '🛴', from: 'his dock' }; }
 function ensureKeloScooter() {
       if (typeof state === 'undefined' || !state) return null;
       let sc = findScooter();
+      // Saves from before: its entry was bare text without a name (and putAwayItems threw such an entry out)
+      if (sc && Array.isArray(state.belongings)) {
+        state.belongings = state.belongings.filter(b => b !== SCOOTER_NAME);
+        if (typeof ownedItemNames === 'function' && !ownedItemNames().includes(sc.name)) state.belongings.push(scooterBelonging(sc.name));
+      }
       if (!sc && typeof registerVehicle === 'function') {
         if (typeof ownedItemNames === 'function' && !ownedItemNames().some(n => /\b(e-?scooter|electric scooter|scooter)\b/i.test(n))) {
-          if (Array.isArray(state.belongings)) state.belongings.push(SCOOTER_NAME);
+          if (Array.isArray(state.belongings)) state.belongings.push(scooterBelonging());
         }
         sc = registerVehicle(SCOOTER_NAME);
       }

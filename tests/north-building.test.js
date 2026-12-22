@@ -13,7 +13,7 @@ describe('north building (layout step 2)', () => {
     const r = JSON.parse(run(`(() => {
       const B = NORTH_BUILDING, H = WORKSHOP_HANGAR, R = WORKSHOP_LAND.road;
       const pd = northBuildingPD();
-      const inside = p => Math.abs(p.x) < B.w / 2 - 1.2 && Math.abs(p.z) < B.d / 2 - 1.2;
+      const inside = p => p.key === 'A3' ? p.x > B.bay.x0 + 1.2 && p.x < B.bay.x1 - 1.2 && p.z - 0.96 > B.bay.z0 + 1.2 && p.z + 0.96 < B.bay.z1 : Math.abs(p.x) < B.w / 2 - 1.2 && Math.abs(p.z) < B.d / 2 - 1.2;
       const byAisle = p => p.key === 'lift' ? Math.abs(p.x - B.lift.x) < B.lift.w / 2 && Math.abs(p.z - B.lift.z) < B.lift.d / 2 : B.aisles.some(a => Math.abs(p.x - a.x) < a.w / 2 + 2.0 && Math.abs(p.z - a.z) < a.d / 2 + 2.0);
       return JSON.stringify({
         aisles: B.aisles.map(a => Math.min(a.w, a.d)),
@@ -26,7 +26,7 @@ describe('north building (layout step 2)', () => {
     r.aisles.forEach(w => assert.ok(w >= 5.6 - 1e-9, `aisle ${w} units`));
     assert.ok(Math.abs(r.doorLine[0] - r.doorLine[1]) < 1e-6, 'south door across from the rear door');
     assert.ok(r.southWall <= r.roadMinZ + 1e-9, 'the building stands north of the road');
-    assert.equal(r.pd, 17, 'one for each of 15 machines in the rows (floors 1 and 4), the dock and the lift');
+    assert.equal(r.pd, 20, 'one for each of 18 machines that take pallets, the dock and the lift');
     assert.ok(r.allInside && r.allByAisle);
     assert.ok(r.keys.includes('dock') && r.keys.includes('lift'));
     assert.ok(r.onLand, 'on levelled land, and the dock apron too');

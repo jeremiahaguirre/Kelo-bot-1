@@ -1746,6 +1746,8 @@ async function haulDirtRun(site) {
       // Both machines need know-how and fuel before they'll do anything
       if (typeof readyToOperate === 'function' && !(readyToOperate(truck.name, truck) && readyToOperate(excavator.name, excavator))) return 0;
       const pile = typeof pileOffset === 'function' ? pileOffset(site) : { x: site.x + 2.4, z: site.z };
+      // A blocked final trip already took this dirt from the pile.
+      if (truck.dirtFrom && truck.load > 0) return deliverDugLoad(truck, truck.load, truck.dirtFrom);
       // 1. Bring the excavator to the pile if it isn't there yet
       if (Math.hypot(excavator.x - pile.x, excavator.z - pile.z) > 4) {
         // (to where it can really stand beside the dig: js/driving.js drvOpenSpotNear)
@@ -1768,6 +1770,8 @@ async function haulDirtRun(site) {
       renderAllUI();
       const exMesh = vehicleMeshes[excavator.id];
       const amount = Math.min(site.dirt - 1, 4);
+      if (amount <= 0) return 0;
+      truck.dirtFrom = { x: site.x, z: site.z, depth: site.depth };
       for (let i = 0; i < 4; i++) {
         if (exMesh && exMesh.userData.house && typeof excavatorCycle === 'function') {
           // A whole bucketful: reach into the pile, curl, lift, swing over the truck's box, dump (js/earthworks.js)
@@ -1788,6 +1792,13 @@ async function haulDirtRun(site) {
         exMesh.userData.house.rotation.y = 0;
         exMesh.userData.boom.rotation.z = 0.75;
       } else if (exMesh) exMesh.rotation.y = excavator.rotY || 0;
+      return deliverDugLoad(truck, amount, site);
+    }
+async function deliverDugLoad(truck, amount, site) {
+      try { return await tipDugLoad(truck, amount, site); }
+      finally { if (!truck.load) delete truck.dirtFrom; }
+    }
+async function tipDugLoad(truck, amount, site) {
       // 4. Where does the dirt go? His plant's bins if they want aggregate (js/plants.js), into the lake if he is
       // making new land (js/landfill.js), otherwise the Disposal Pit
       if (typeof tipDugAggregateAtPlant === 'function' && await tipDugAggregateAtPlant(truck, amount, site)) return amount;

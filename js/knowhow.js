@@ -173,7 +173,7 @@ async function learnToUse(name, originLabel = 'Learning How Things Work') {
         state.moodTitle = `Looking up how to use ${rule.label}`;
         state.speechBubble = `Before I touch the ${plain}, I want to know how it's meant to work.`;
         renderAllUI();
-        await waitForArrival(60000);
+        if (!(await walkThere(cafe, 'NetNode'))) return false;
         await new Promise(r => setTimeout(r, 2500));
         let article = null;
         try { article = typeof wikiSummary === 'function' ? await wikiSummary(rule.wiki) : null; } catch (e) {}
@@ -357,7 +357,7 @@ async function stargaze(originLabel = 'Looking Up') {
         state.moodEmoji = '🔭';
         state.moodTitle = 'Setting up the telescope in the meadow';
         renderAllUI();
-        await waitForArrival(60000);
+        if (!(await walkThere(spot, 'the meadow'))) { if (typeof setCarriedObject === 'function') setCarriedObject(null); return false; }
         // Set it up on its tripod beside him and look through it
         if (typeof setCarriedObject === 'function') setCarriedObject(null);
         placed = lifeSize(buildItemModel3D(scope, { label: false }));

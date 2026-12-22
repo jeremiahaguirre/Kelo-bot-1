@@ -226,6 +226,13 @@ function laGaitStep(dt) {
       indoorTrip.speed = Math.max(LA_GAIT_MIN, laGait.v);
     }
 function laFace(yaw) { indoorTrip.rotY = yaw; }
+// Real ms still to spend on an LA job started at t0 (js/jobtimes.js), at the trip's time scale. Activities repeat
+// a visible working step while this is above zero, so the job takes its game time doing things, never idling.
+function laJobLeft(key, t0) { return typeof jobFillLeftMs === 'function' ? jobFillLeftMs(key, t0, LA_TIME_SCALE) : 0; }
+// Spend the rest of an LA job's time on a repeating visible step: await step(k, msLeft) until the time is used
+async function laJobFill(key, t0, step, maxSteps = 80) {
+      for (let k = 0; k < maxSteps && laJobLeft(key, t0) > 0; k++) await step(k, laJobLeft(key, t0));
+    }
 async function laWait(ms) {
       if (laTrip.abort) throw new Error('aborted');
       await new Promise(r => setTimeout(r, ms * LA_TIME_SCALE));
@@ -1020,7 +1027,14 @@ async function laTripReturn() {
         // (on his way home: a reload from here on leaves him at home, js/latrip.js resume below)
         laState().resume = null;
         if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
-        if (typeof laLifeStop === 'function') await laLifeStop();
+        if (typeof laLifeStop !== 'function' || !(await laLifeStop())) {
+          if (!laTrip.abort && laWorld && laTrip.phase === 'leaving-la') {
+            laSetPhase('la');
+            state.speechBubble = 'I couldn’t reach the station. I’ll try again later.';
+            if (typeof laLife === 'function') laLife(true);
+          }
+          return false;
+        }
         const W = laWorld, L = W.station;
         // (no train in the station yet: one is waiting on platform 1)
         if (!laTrip.train) {

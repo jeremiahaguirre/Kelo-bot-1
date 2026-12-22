@@ -51,6 +51,8 @@ describe('quarry: a shot blastRock refuses is no shot at all', () => {
       globalThis.quarryState = () => ({ log: [] });
       globalThis.quarryReach = () => 10;
       globalThis.quarryWorkAt = async () => true;
+      globalThis.jobMinutesMs = m => m * 30000;
+      globalThis.savePersistentBrainState = () => {};
       globalThis.renderAllUI = () => {};
       let used = 0, fx = 0;
       globalThis.quarryConsumeExplosive = () => { used++; };

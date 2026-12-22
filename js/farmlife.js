@@ -389,11 +389,12 @@ function farm2FeedBudget(d = farmDayNow()) {
         grainNeedKg: Math.round(grainNeed), grainHaveKg: Math.round(corn + wheat), grainShortKg: Math.max(0, Math.round(grainNeed - corn - wheat)),
         bunkDays: dem.tmr ? Math.round(X.bunk / dem.tmr * 10) / 10 : 99, feederDays: X.flock.n ? Math.round(X.feeder / (X.flock.n * FARM_ANIMALS.hen.feedKg) * 10) / 10 : 99 };
     }
-// Grain he keeps back in the bins for his own animals (not listed for sale): the budget's grain need
+// Grain held back from sales for feed and the current mill batch.
 function farm2GrainReserveT(crop) {
-      if (!farm2Started() || !farm2Cattle().length && !farm2State().flock.n) return 0;
+      const milling = crop === 'wheat' && typeof farmMillBatchT === 'function' ? farmMillBatchT(farmState()) : 0;
+      if (!farm2Started() || !farm2Cattle().length && !farm2State().flock.n) return milling;
       const b = farm2FeedBudget(), share = crop === 'corn' ? 0.7 : crop === 'wheat' ? 0.3 : 0;
-      return Math.round(b.grainNeedKg * share / 100) / 10;
+      return milling + Math.round(b.grainNeedKg * share / 100) / 10;
     }
 
 // A day he was away for: he fed as he does when he is here (js/farm2year.js farm2FeedCattle, farm2FeedHens), out of

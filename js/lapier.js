@@ -150,7 +150,9 @@ async function laVisitPierEnd(W) {
       laFacePier(-Math.PI / 2);
       state.moodTitle = 'Looking out to sea from the end of the pier';
       state.speechBubble = 'Nothing but ocean out there. And a sailboat!';
+      const t0 = Date.now();   // js/jobtimes.js la.viewpoint: a proper look out to sea
       await laWait(6000);
+      if (typeof laJobFill === 'function') await laJobFill('la.viewpoint', t0, async k => { state.speechBubble = ['Pelicans diving.', 'Catalina, way out there.', 'The swell rolling in.'][k % 3]; await laWait(5000 + Math.random() * 4000); });
       if (Array.isArray(state.diaryEntries)) state.diaryEntries.unshift({ time: 'In LA', location: 'the pier, Los Angeles', mood: '🌊 At the end of the pier', vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
         text: 'Dear Diary, I walked right out to the end of the pier, past the old carousel, and looked through the binoculars. Sailboats, a lot of ocean, and the whole beach behind me.' });
       state.moodTitle = 'Walking back along the pier';

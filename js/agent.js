@@ -337,6 +337,8 @@ const state = {
   "hydration": 80,
   "knownNeeds": { "food": false, "water": false, "sleep": false },
   "isSleeping": false,
+  // a sleep in progress (js/needs.js goToSleep): saved, so a reload carries the same night on
+  "sleepRec": null,
   "vehicles": [],
   "knowHow": { "scooter": true },
   "jobKnowledge": {},
@@ -344,6 +346,8 @@ const state = {
   "skills": {},
   "paintKnowledge": {},
   "paintPlan": null,
+  // a painting in progress (js/paintstudio.js): its medium, subject and easel time done, so a reload carries it on
+  "paintWork": null,
   "paintingImages": {},
   "photoFavourites": [],
   "paintingsSold": [],
@@ -1424,6 +1428,7 @@ Return JSON:
     }
 
 async function directKeloToActivity(locKey, customReason = '', originLabel = 'Suggested Whim') {
+    if (typeof haulDirtRunning !== 'undefined' && haulDirtRunning) return;
     if (state.isBusy || state.isBuilding || state.isPracticing) return;
     // (a dirt haul holds him from the first drive to the pit dump, js/vehicles.js, even if a flag was let go)
     if (typeof haulDirtRunning !== 'undefined' && haulDirtRunning) return;
@@ -1960,6 +1965,69 @@ function recordVisitorMemory(visitorName, actionSummary) {
       savePersistentBrainState();
     }
 
+// Job budgets are game minutes. Travel and setup use their own clocks.
+function jobMinutesMs(minutes) {
+      return Math.round(minutes * (typeof WORLD_DAY_MS === 'number' ? WORLD_DAY_MS : 43200000) / 1440);
+    }
+
+// waitForArrival can finish on timeout or after a blocked walk resets the
+// current target. Keep the requested work point independent of that target.
+function atJobSpot(spot) {
+      return Math.hypot(state.botPos.x - spot.x, state.botPos.z - spot.z) <= 1;
+    }
+async function walkToJobSpot(spot, ms) {
+      const goal = { x: spot.x, z: spot.z };
+      state.targetPos = { ...goal };
+      return (await waitForArrival(ms)) !== false && atJobSpot(goal);
+    }
+
+// Walk to where he will eat, drink, sleep, fish...: time enough for the distance, a blocked walk tried once
+// more (unless still() says he is off to somewhere else by now). True once he is there; false leaves him where his walk stopped, and what he went for does not happen.
+async function walkThere(spot, what, still = () => true) {
+      const goal = { x: spot.x, z: spot.z };
+      for (let i = 0; i < 2; i++) {
+        const far = Math.hypot(goal.x - state.botPos.x, goal.z - state.botPos.z);
+        state.targetPos = { ...goal };
+        if ((await waitForArrival(Math.max(60000, 30000 + far * 1000))) !== false) return true;
+        if (!still()) return false;
+      }
+      state.targetPos = { x: state.botPos.x, z: state.botPos.z };
+      state.microPose = 'normal';
+      state.moodEmoji = '🚧';
+      state.moodTitle = `Could not get to ${what}`;
+      state.speechBubble = `I can't get to ${what} from here, so I'll leave it for now.`;
+      renderAllUI();
+      return false;
+    }
+
+// Active hand work keeps the busy watchdog from releasing a stationary worker.
+// Recheck the original work point after each game minute, including fractions.
+let handWorkActive = 0;
+async function workAtPoint(spot, minutes, present = atJobSpot) {
+      handWorkActive++;
+      try {
+        if (!(minutes > 0) || !Number.isFinite(minutes) || !present(spot)) return false;
+        for (let left = minutes; left > 0; left -= 1) {
+          await new Promise(resolve => setTimeout(resolve, jobMinutesMs(Math.min(1, left))));
+          if (!present(spot)) return false;
+        }
+        return true;
+      } finally { handWorkActive--; }
+    }
+
+// A saved batch keeps completed intervals by phase. Time spent away from
+// the job never advances it. A new batch starts with a fresh record.
+async function jobPhase(work, phase, ms, wait, station = null) {
+      if (!Number.isFinite(work[phase])) work[phase] = 0;
+      while (work[phase] < ms) {
+        const interval = Math.min(30000, ms - work[phase]);
+        await wait(interval);
+        if (station && !atJobSpot(station)) return;
+        work[phase] += interval;
+        savePersistentBrainState();
+      }
+    }
+
 let _busyStuckSince = 0;
 
 function scheduleNextOrganicImpulse() {
@@ -1988,7 +2056,18 @@ function scheduleNextOrganicImpulse() {
           const onLATrip = typeof laTrip !== 'undefined' && (laTrip.busy || laTrip.inLA);
           // (a job that is really running keeps its flags however long it takes: a weld at the rig, a
           // Workshop machine job, or a walk through a building; only flags nothing is holding are stale)
-          const realJob = (typeof weldRigOwner !== 'undefined' && weldRigOwner)
+          const realJob = handWorkActive > 0 || (typeof farmBusy !== 'undefined' && farmBusy)
+            || (typeof paintSessionRunning !== 'undefined' && paintSessionRunning)
+            || (typeof vorderTripRunning !== 'undefined' && vorderTripRunning)
+            || (typeof firewoodWorkers !== 'undefined' && firewoodWorkers.size)
+            || (typeof haulDirtRunning !== 'undefined' && haulDirtRunning)
+            || (typeof rwJobRunning !== 'undefined' && rwJobRunning)
+            || (typeof concretePourActive !== 'undefined' && concretePourActive)
+            || (typeof plantBusy !== 'undefined' && plantBusy)
+            || (typeof quarryBusy !== 'undefined' && quarryBusy)
+            || (typeof assemblyJobRunning !== 'undefined' && assemblyJobRunning)
+            || (typeof digWorkActive !== 'undefined' && digWorkActive)
+            || (typeof weldRigOwner !== 'undefined' && weldRigOwner)
             || (typeof workshopJobRunning !== 'undefined' && workshopJobRunning)
             || (typeof indoorTrip !== 'undefined' && indoorTrip.active)
             || (typeof makerCastBusy !== 'undefined' && makerCastBusy)
@@ -3496,14 +3575,44 @@ function dropLookBeacon(x, z) {
         _lookBeaconMesh.visible = true;
         setTimeout(() => { if (_lookBeaconMesh) _lookBeaconMesh.visible = false; }, 14000);
       }
-      state.currentLocKey = 'custom';
-      state.customPlaceName = 'where you pointed';
-      state.targetPos = { x: gx, z: gz };
-      state.moodEmoji = '👀';
-      state.moodTitle = 'Checking out where you pointed';
-      state.speechBubble = 'On my way to check that spot out!';
-      if (typeof renderAllUI === 'function') renderAllUI();
+      lookSpot = { x: gx, z: gz };
+      if (lookVisiting) { state.targetPos = { ...lookSpot }; return true; }   // (already on his way to look: the newest place)
+      const away = typeof laTrip !== 'undefined' && (laTrip.busy || laTrip.inLA);
+      if (keloIsFree() && !away) { visitLookSpot().catch(e => console.warn('Look there', e)); return true; }
+      // In the middle of something (a job, a drive, asleep): that goes on, and he looks once he is free
+      doWhenFree(visitLookSpot, { key: 'look-beacon', delayMs: 1000 });
+      if (typeof showToast === 'function') showToast(state.isSleeping ? '👀 Kelo-1 is asleep. He will go and look when he is up.' : '👀 Kelo-1 will go and look there when he is done with what he is doing.');
       return true;
+    }
+let lookSpot = null, lookVisiting = false;
+async function visitLookSpot() {
+      if (!lookSpot || lookVisiting || !keloIsFree()) return false;
+      lookVisiting = true;
+      state.isPracticing = true;
+      try {
+        let spot = null, ok = false;
+        while (spot !== lookSpot) {   // (pointed somewhere else on the way: there instead)
+          spot = lookSpot;
+          state.currentLocKey = 'custom';
+          state.customPlaceName = 'where you pointed';
+          state.microPose = 'normal';
+          state.moodEmoji = '👀';
+          state.moodTitle = 'Checking out where you pointed';
+          state.speechBubble = 'On my way to check that spot out!';
+          renderAllUI();
+          ok = await walkThere(spot, 'where you pointed', () => spot === lookSpot);
+        }
+        if (!ok) return false;
+        // (a spot inside a building is reached at its edge)
+        state.speechBubble = Math.hypot(state.botPos.x - spot.x, state.botPos.z - spot.z) < 1.5 ? 'Here I am. This is the spot you pointed at.' : 'This is as close as I can get to where you pointed.';
+        renderAllUI();
+        await new Promise(r => setTimeout(r, 4000));
+        return true;
+      } finally {
+        lookVisiting = false;
+        lookSpot = null;
+        state.isPracticing = false;
+      }
     }
 
 // Unified activity lock helper: guarantees lock release and logs unexpected failures

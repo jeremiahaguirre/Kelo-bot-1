@@ -445,7 +445,7 @@ async function setUpPrinter(originLabel = 'Setting Up the 3D Printer') {
         state.moodTitle = 'Carrying his new 3D printer to a bench';
         state.speechBubble = 'A 3D printer! I\'ll give it its own bench next to the Welding Studio.';
         renderAllUI();
-        await waitForArrival(90000);
+        if (!(await walkThere(PRINTER_STAND, 'my 3D printer'))) return false;
         state.botRotY = Math.PI;
         await new Promise(r => setTimeout(r, 2500));
         if (typeof setCarriedObject === 'function') setCarriedObject(null);
@@ -625,8 +625,11 @@ async function printSomething(idea = null, originLabel = 'Printing Something') {
         state.moodTitle = `Printing ${idea.what.replace(/^A 3D-printed /, 'a ')}`.slice(0, 80);
         state.speechBubble = p.prints ? `Let's print ${idea.what.replace(/^A 3D-printed /, 'a ').toLowerCase()}.` : 'My very first print. I\'ve read how it works... let\'s see if I understood.';
         renderAllUI();
-        await waitForArrival(90000);
+        if (!(await walkThere(PRINTER_STAND, 'my 3D printer'))) return false;
         state.botRotY = Math.PI;
+        // His part is only the set-up (js/jobtimes.js jobSplit('additive.print.small'), unattended: about 3 game
+        // minutes to slice the file, level the bed and watch the first layer); then it prints by itself
+        await printKeloTime('setup', 'Slicing the file, levelling the bed, watching the first layer go down');
         // Will it fail, or run out of filament?
         const fail = Math.random() < failureChance() ? pickFailure() : null;
         const runsOutAt = spool.grams < grams ? spool.grams / grams : 1;
@@ -656,6 +659,16 @@ const PRINT_GRAMS_PER_HOUR = 12;
 const PRINT_GAME_HOURS = { min: 0.5, max: 12 };
 function printWorldHourMs() { return (typeof WORLD_DAY_MS === 'number' ? WORLD_DAY_MS : 12 * 3600000) / 24; }
 function printFmtHours(h) { const m = Math.round(h * 60); return m < 60 ? `${m} minutes` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min`; }
+
+// Kelo's own minutes at the printer: set-up before it runs and unload after (js/jobtimes.js jobSplit); the
+// printing itself is the machine's time, while he does other things
+async function printKeloTime(phase, title) {
+      const ms = typeof jobSetupMs === 'function' ? (phase === 'setup' ? jobSetupMs('additive.print.small') : jobUnloadMs('additive.print.small')) : 0;
+      if (!(ms > 0)) return;
+      state.moodTitle = title.slice(0, 80);
+      if (typeof renderAllUI === 'function') renderAllUI();
+      await new Promise(r => setTimeout(r, ms));
+    }
 
 // How far the running print is (0..stopAt), from the clock
 function runningPrintProgress(r) {
@@ -721,7 +734,7 @@ function printerTick() {
       showPrintProgress(prog);
       const head = printerGroup && printerGroup.userData.printer && printerGroup.userData.printer.userData.head;
       if (head && prog < r.stopAt) head.position.x = Math.sin(Date.now() / 140) * 0.07;
-      if (prog >= r.stopAt && !r.collecting && !(state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping)) {
+      if (prog >= r.stopAt && !r.collecting && !(Date.now() < (r.retryAt || 0)) && !(state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping)) {
         if (typeof doWhenFree === 'function') doWhenFree(() => collectPrint('Collecting a Print'), { key: 'print-collect' });
         else collectPrint('Collecting a Print');
       }
@@ -745,8 +758,10 @@ async function collectPrint(originLabel = 'Collecting a Print') {
         state.moodTitle = `Back at the printer for ${r.what.replace(/^A 3D-printed /, 'a ')}`.slice(0, 80);
         state.targetPos = { ...PRINTER_STAND };
         renderAllUI();
-        await waitForArrival(90000);
+        if (!(await walkThere(PRINTER_STAND, 'my 3D printer'))) { r.retryAt = Date.now() + 2 * 60000; return false; }
         state.botRotY = Math.PI;
+        // and the unload: about 2 game minutes to let the bed cool, pop the part off and clean the plate
+        await printKeloTime('unload', 'Letting the bed cool, popping the print off, cleaning the plate');
         const spool = p.spools.find(s => s.id === r.spoolId) || { id: r.spoolId, grams: 0, color: r.color, material: 'PLA' };
         const reached = r.stopAt;
         const used = Math.min(spool.grams, Math.round(grams * reached * 10) / 10);

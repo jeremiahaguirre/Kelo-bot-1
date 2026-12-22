@@ -17,9 +17,7 @@ const ROOT = path.resolve(__dirname, '..');
 const KNOWN = {
   worldHour: 'BUG-20 (js/vehicles.js)',
   // not bugs: these functions come with other branches
-  addWalkSurface: 'js/workshopbuilding.js, js/workshopnorth.js',
-  amFloorExtras: 'js/workshopnorth.js (defined in js/additive.js on fix/ws-electronics)',
-  amSiteExtras: 'js/workshopnorth.js (defined in js/additive.js on fix/ws-electronics)'
+  addWalkSurface: 'js/workshopbuilding.js, js/workshopnorth.js'
 };
 
 // What the browser and the two scripts in <head> provide

@@ -79,7 +79,7 @@ function discoverNeed(need, how) {
       const lessons = {
         food: { emoji: '🍑', title: 'Food clears the fog', concept: { name: 'Fuel Before Thought', definition: 'When I eat, the fog in my head lifts. Thinking needs food.' } },
         water: { emoji: '💧', title: 'Water stops the creaking', concept: { name: 'Water Is Oil', definition: 'Drinking water makes my joints move smoothly and the world come back into focus.' } },
-        sleep: { emoji: '😴', title: 'Sleep refills me', concept: { name: 'The Night Recharge', definition: 'Lying down in my bed through the night is what fills my energy back up.' } }
+        sleep: { emoji: '😴', title: 'Sleep refills me', concept: { name: 'The Quick Recharge', definition: 'A few minutes lying down in my bed fills my energy back up.' } }
       };
       const l = lessons[need];
       state.moodEmoji = l.emoji;
@@ -100,6 +100,10 @@ function needsVitalsText() {
       return `⚡ ${Math.round(state.health)}% • 🥕 ${Math.round(state.fullness)}% • 💧 ${Math.round(state.hydration)}% • ✨ ${Math.round(state.wonderLevel)}%`;
     }
 
+// A place he could not get to is not tried again at every check: he does something else for a while first
+const NEEDS_RETRY_MS = 2 * 60 * 1000;
+const needsRetryAt = { water: 0, food: 0, sleep: 0 };
+
 // --- Actions that fix needs (he may do these by accident before he understands them) -------
 async function drinkFromLake(originLabel = 'Thirsty') {
       if (state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
@@ -114,9 +118,9 @@ async function drinkFromLake(originLabel = 'Thirsty') {
         state.moodEmoji = '💧';
         state.moodTitle = knows('water') ? 'Getting a drink at the lake' : 'Something about the water is calling me';
         renderAllUI();
-        await waitForArrival(60000);
+        if (!(await walkThere(state.targetPos, 'the lake'))) { needsRetryAt.water = Date.now() + NEEDS_RETRY_MS; return false; }
         state.microPose = 'crouch_inspect';
-        await new Promise(r => setTimeout(r, 4000));
+        await new Promise(r => setTimeout(r, Math.max(4000, typeof jobMs === 'function' ? jobMs('home.drink') : 0)));   // js/jobtimes.js home.drink
         state.hydration = Math.min(100, state.hydration + 65);
         state.microPose = 'normal';
         state.speechBubble = knows('water') ? 'Ahh, much better.' : 'I scooped up some lake water... huh.';
@@ -148,9 +152,16 @@ async function eatSomething(originLabel = 'Hungry') {
         state.moodEmoji = atGarden ? '🍑' : '🥐';
         state.moodTitle = knows('food') ? `Eating ${food}` : `Curious about ${food}`;
         renderAllUI();
-        await waitForArrival(60000);
-        if (typeof setCarriedObject === 'function') setCarriedObject(buildItemModel3D(food, { label: false }), 5000);
-        await new Promise(r => setTimeout(r, 5000));
+        if (!(await walkThere(loc, atGarden ? 'the garden' : 'the cafe'))) { needsRetryAt.food = Date.now() + NEEDS_RETRY_MS; return false; }
+        // a meal is home.eat.meal of game time (js/jobtimes.js): bite after bite, the food in his hands
+        const mealMs = Math.max(5000, typeof jobMs === 'function' ? jobMs('home.eat.meal') : 0);
+        if (typeof setCarriedObject === 'function') setCarriedObject(buildItemModel3D(food, { label: false }), mealMs);
+        for (let t = 0, k = 0; t < mealMs; k++) {
+          const step = Math.min(15000, mealMs - t);
+          if (k % 3 === 1) state.speechBubble = ['Mm.', 'Another bite.', 'So good.'][k % 3];
+          await new Promise(r => setTimeout(r, step));
+          t += step;
+        }
         if (atGarden) state.gardenPlots.forEach(p => { if (p.name === food) p.growth = Math.max(5, p.growth - 35); });
         state.fullness = Math.min(100, state.fullness + 40);
         // What it really tastes like, remembered as a taste he likes or dislikes (js/materials.js)
@@ -166,13 +177,17 @@ async function eatSomething(originLabel = 'Hungry') {
       }
     }
 
-// Sleep in his bed until morning (or until rested)
-async function goToSleep(originLabel = 'Sleepy', where = 'bed') {
+// Sleep in his bed until rested. home: another bed that is his (js/farm.js, the farmhouse): { go, place, asleep, woke, says }
+async function goToSleep(originLabel = 'Sleepy', where = 'bed', home = null) {
       if (state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
       state.isSleeping = true;
       state.isPracticing = true; // nothing else happens while he sleeps
       try {
-        if (where === 'bed') {
+        if (where === 'bed' && home) {
+          if (!(await home.go())) { needsRetryAt.sleep = Date.now() + NEEDS_RETRY_MS; return false; }
+          state.currentLocKey = 'custom';
+          state.customPlaceName = home.place;
+        } else if (where === 'bed') {
           const bed = TOWN_LOCATIONS.bed;
           state.currentLocKey = 'custom';
           state.customPlaceName = 'his bed';
@@ -181,40 +196,54 @@ async function goToSleep(originLabel = 'Sleepy', where = 'bed') {
           state.moodEmoji = '🛏️';
           state.moodTitle = knows('sleep') ? 'Heading to bed' : 'So heavy... I need to lie down';
           renderAllUI();
-          await waitForArrival(60000);
+          if (!(await walkThere(bed, 'my bed'))) { needsRetryAt.sleep = Date.now() + NEEDS_RETRY_MS; return false; }
           state.currentLocKey = 'bed';
         } else {
           state.microPose = 'collapsed';
         }
         state.moodEmoji = '😴';
-        state.moodTitle = where === 'bed' ? 'Asleep' : 'Collapsed and dozing';
+        state.moodTitle = where === 'bed' ? (home ? home.asleep : 'Asleep') : 'Collapsed and dozing';
         state.speechBubble = 'Zzz...';
         const before = state.health;
         renderAllUI();
         if (where === 'bed' && typeof consolidateMemoriesOnSleep === 'function') {
           consolidateMemoriesOnSleep().catch(() => {});
         }
-        // Sleep is fast-forwarded a little so it doesn't take the whole real night
+        // A sleep is home.sleep of game time (js/jobtimes.js, about 5 min: he is a robot, Jeremiah 2026-12-21), a
+        // doze where he dropped home.doze (about 2). It is kept in the save (state.sleepRec): a reload part-way
+        // through puts him back to sleep for the rest of it (needsTick), never a fresh one. Health comes back over
+        // the whole sleep; afterwards the night goes on with other things.
+        const key = where === 'bed' ? 'home.sleep' : 'home.doze';
+        if (!state.sleepRec || state.sleepRec.key !== key) state.sleepRec = { where, ...jobWorkRec(key) };
+        const rec = state.sleepRec, goal = where === 'bed' ? 100 : 30;
+        const perMin = Math.max(0, goal - state.health) / Math.max(1, jobWorkTotalMin(rec) - (Number(rec.doneMin) || 0));
+        let last = Date.now();
         while (state.isSleeping) {
           await new Promise(r => setTimeout(r, 3000));
-          state.health = Math.min(100, state.health + (where === 'bed' ? 4 : 1.5));
-          const w = worldNow();
-          if ((state.health >= 98 && !w.isNight) || (where !== 'bed' && state.health >= 30) || state.health >= 100) break;
+          const now = Date.now(), dt = Math.min(60000, Math.max(0, now - last)); last = now;
+          const before = rec.doneMin;
+          jobWorkAdd(rec, dt);
+          state.health = Math.min(100, state.health + perMin * Math.max(0, rec.doneMin - before));
+          // slept the full time: up at once, day or night
+          if (jobWorkFrac(rec) >= 1) break;
         }
+        if (jobWorkFrac(rec) >= 1) state.health = Math.max(state.health, goal === 100 ? 98 : 30);
         state.currentLocKey = 'custom';
         state.microPose = 'normal';
         state.moodEmoji = '🌅';
-        state.moodTitle = where === 'bed' ? 'Woke up rested' : 'Woke up on the ground';
-        state.speechBubble = where === 'bed' ? 'I feel brand new.' : 'Ow. I must have fallen asleep right here.';
+        state.moodTitle = where === 'bed' ? (home ? home.woke : 'Woke up rested') : 'Woke up on the ground';
+        state.speechBubble = where === 'bed' ? (home ? home.says() : 'I feel brand new.') : 'Ow. I must have fallen asleep right here.';
         if (!knows('sleep') && before < 45 && where === 'bed') discoverNeed('sleep', 'I lay down in my bed and when I opened my eyes my legs were strong again.');
         state.diaryEntries.unshift({
-          time: 'Morning', location: where === 'bed' ? 'his bed' : currentPlaceLabel(), mood: `🌅 ${state.moodTitle}`,
+          time: typeof clockLabel === 'function' ? clockLabel(worldNow().hour) : 'After a rest', location: where === 'bed' ? (home ? home.place : 'his bed') : currentPlaceLabel(), mood: `🌅 ${state.moodTitle}`,
           vitals: needsVitalsText(), text: `Dear Diary, ${state.speechBubble}`
         });
         savePersistentBrainState();
         renderAllUI();
         return true;
       } finally {
+        // ended here (slept out, or woken): the record goes. Only a reload leaves it, to carry the sleep on.
+        state.sleepRec = null;
         state.isSleeping = false;
         state.isPracticing = false;
       }
@@ -233,6 +262,11 @@ function needsTick() {
       }
       if (state.isSleeping || state.isBusy || state.isBuilding || state.isPracticing || state.isCollectingMail) return;
 
+      // A sleep cut off by a reload goes on for the rest of its time (state.sleepRec, goToSleep)
+      if (state.sleepRec && typeof state.sleepRec === 'object') {
+        if (typeof jobWorkFrac === 'function' && jobWorkFrac(state.sleepRec) < 1) { goToSleep('Back to sleep', state.sleepRec.where === 'here' ? 'here' : 'bed'); return; }
+        state.sleepRec = null;
+      }
       // Total exhaustion: he collapses wherever he is
       if (state.health < COLLAPSE_BELOW) {
         goToSleep('Collapsed', 'here');
@@ -240,9 +274,9 @@ function needsTick() {
       }
       const w = worldNow();
       // Once he knows, he takes care of himself; before that, he sometimes tries things by accident
-      if (state.hydration < 35 && (knows('water') || Math.random() < 0.08)) { drinkFromLake(); return; }
-      if (state.fullness < 35 && (knows('food') || Math.random() < 0.08)) { eatSomething(); return; }
-      if ((state.health < 30 || (w.isNight && state.health < 65)) && (knows('sleep') || Math.random() < 0.06)) { goToSleep(); return; }
+      if (state.hydration < 35 && now >= needsRetryAt.water && (knows('water') || Math.random() < 0.08)) { drinkFromLake(); return; }
+      if (state.fullness < 35 && now >= needsRetryAt.food && (knows('food') || Math.random() < 0.08)) { eatSomething(); return; }
+      if ((state.health < 30 || (w.isNight && state.health < 65)) && now >= needsRetryAt.sleep && (knows('sleep') || Math.random() < 0.06)) { goToSleep(); return; }
     }
 
 // Called from the animation loop while he walks: tired legs give way now and then

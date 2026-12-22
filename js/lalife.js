@@ -53,7 +53,11 @@ async function laWalkLocal(pts, speed) {
           const title = state.moodTitle;
           state.moodTitle = 'Waiting for the walk signal';
           try {
-            for (let i = 0; i < 600 && !laWalkSignalOk(W, from.x, from.z, p.x, p.z); i++) { await laWait(100); check(); }
+            for (let i = 0; !laWalkSignalOk(W, from.x, from.z, p.x, p.z); i++) {
+              if (i >= 600) return false;
+              await laWait(100);
+              check();
+            }
           } finally { state.moodTitle = title; }
         }
         chunk.push(p);
@@ -63,10 +67,19 @@ async function laWalkLocal(pts, speed) {
       check();
     }
 
+// The bridge ends on the concourse. Check height as well as the map position
+// so a passenger still on the stairs cannot skip the station entrance.
+function laAtWalkPoint(point) {
+      if (!point) return false;
+      const here = laHere();
+      return Math.hypot(here.x - point.x, here.y - (point.y ?? LA_CURB), here.z - point.z) < 1;
+    }
+
 // Walk (or take a free Kuber) to a place's door the shortest way along the sidewalks and crossings
 async function laGoTo(id, W = laWorld, opts = null) {
       if (!W || !W.places || !W.places[id]) return false;
       const here = laHere();
+      laTrip.inHall = false;
       // to the station from the downtown side of Station Street: mostly over the footbridge, into the hall
       // (js/labridge.js), not across the street
       const SB = W.stationBridge;
@@ -74,11 +87,11 @@ async function laGoTo(id, W = laWorld, opts = null) {
         if (!await laGoTo('stationBridge', W, { walkOnly: true })) return false;
         state.moodTitle = 'Taking the footbridge to the station';
         await laWalkLocal(SB.up, 1.4);
+        if (!laAtWalkPoint(SB.plan.foot)) return false;
         laLifeNow.at = 'station';
         laTrip.inHall = true;
         return true;
       }
-      if (id === 'station') laTrip.inHall = false;
       const cached = laLifeNow.at && W.places[laLifeNow.at];
       const nearCached = cached && Math.hypot(cached.door.x - here.x, cached.door.z - here.z) < 6;
       const from = nearCached ? cached.node : laNavNearest(W, here.x, here.z);
@@ -94,6 +107,8 @@ async function laGoTo(id, W = laWorld, opts = null) {
       const wantKuber = (opts && opts.kuber) || (laTrip.phase === 'la' && !(opts && opts.walkOnly) && dist > 110 && Math.random() < 0.42);
       if (wantKuber && typeof laKuberRide === 'function') {
         const rode = await laKuberRide(id, W);
+        if (rode === null) return false;
+        if (rode && !laAtWalkPoint(W.places[id].door)) return false;
         if (rode) { laLifeNow.at = id; laLifeNow.arrivedInAct = true; return true; }
       }
       state.moodTitle = `Walking to ${W.places[id].name}`;
@@ -104,18 +119,21 @@ async function laGoTo(id, W = laWorld, opts = null) {
       try { await laWalkLocal(pts, LA_GAIT); } finally { laLifeNow.streetWalk = false; laLifeNow.goingTo = null; }
       // (there: a run he was asked for is done; a walk dropped for an errand keeps it for the errand's walk)
       if (typeof laGait !== 'undefined') laGait.hurry = false;
+      if (!laAtWalkPoint(W.places[id].door)) return false;
       laLifeNow.at = id;
       laLifeNow.arrivedInAct = true;
       return true;
     }
 
 // --- The day in LA ----------------------------------------------------------------------------------
-async function laLife() {
+async function laLife(resume = false) {
+      // A cancelled departure may still have a visit finishing. Keep that loop.
+      if (resume && laLifeNow.running) { laLifeNow.stop = false; return; }
       if (laLifeNow.running) return;
       laLifeNow.running = true;
       laLifeNow.stop = false;
       // (where he came out: the station's door, or over the footbridge at the foot of its tower across the street)
-      laLifeNow.at = laTrip.overBridge ? 'stationBridge' : 'station';
+      if (!resume) laLifeNow.at = laTrip.overBridge ? 'stationBridge' : 'station';
       laTrip.overBridge = false;
       const goHomeAfter = 6 + Math.floor(Math.random() * 4);
       let done = 0;
@@ -130,18 +148,23 @@ async function laLife() {
             setTimeout(() => { if (typeof laTripReturn === 'function') laTripReturn(); }, 0);
             return;
           }
-          done++;
           const act = laPickActivity(laWorld);
           if (!act) { await laWait(3000); continue; }
           if (typeof laState === 'function') {
             laState().resume = { at: Date.now(), wantActivity: act.key, place: laLifeNow.at };
             if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
           }
-          laLifeNow.did.unshift(act.key);
-          if (laLifeNow.did.length > 12) laLifeNow.did.length = 12;
           laLifeNow.arrivedInAct = false;
           laLifeNow.inAct = true;
-          try { await act.run(laWorld); } catch (e) {
+          try {
+            const outcome = await act.run(laWorld);
+            // Multi-stop activities can decline credit after reaching an intermediate stop.
+            if (laLifeNow.arrivedInAct && outcome !== false) {
+              done++;
+              laLifeNow.did.unshift(act.key);
+              if (laLifeNow.did.length > 12) laLifeNow.did.length = 12;
+            }
+          } catch (e) {
             if (e && e.laRedirect) laLifeNow.redirect = false;
             else console.warn('LA activity', act.key, e);
           } finally { laLifeNow.inAct = false; }
@@ -156,6 +179,11 @@ async function laLife() {
 const LA_STOP_WAIT_MS = 15 * 60000;
 async function laLifeStop() {
       laLifeNow.stop = true;
+      // Once departure takes over, an earlier city errand cannot redirect the trip.
+      if (laTrip.phase === 'leaving-la' && laLifeNow.errand && laLifeNow.errand.id !== 'station') {
+        laLifeNow.errand.resolve(false);
+        laLifeNow.errand = null;
+      }
       const t0 = Date.now();
       // (a Kuber ride under way runs to its drop-off, a few minutes at most: he never gets out in the road)
       // Nor does he leave a ride, a room or a shoot half way: it would go on moving him while he walks to the station.
@@ -163,13 +191,27 @@ async function laLifeStop() {
       if (laLifeNow.running && laLifeNow.streetWalk) { laLifeNow.redirect = true; laStopWalkNow(); }
       else if (laLifeNow.running && laLifeNow.inAct && laTrip.phase === 'leaving-la') state.speechBubble = 'Let me finish this first, then I\'m coming home.';
       while (laLifeNow.running && Date.now() - t0 < LA_STOP_WAIT_MS) await new Promise(r => setTimeout(r, 200));
-      // back to the station's door (a Kuber there if he is asked for one on the way)
-      if (laWorld && laTrip.phase === 'leaving-la' && laLifeNow.at !== 'station') {
+      if (laLifeNow.running || !laWorld || laTrip.phase !== 'leaving-la') return false;
+      // A cached place can outlive an interrupted walk. Check the street door
+      // itself, or the hall reached by crossing the footbridge.
+      const atStation = () => {
+        if (laLifeNow.at !== 'station') return false;
+        if (laTrip.inHall && laAtWalkPoint(laWorld?.stationBridge?.plan?.foot)) return true;
+        laTrip.inHall = false;
+        return laAtWalkPoint(laWorld?.places?.station?.door);
+      };
+      for (let attempt = 0; attempt < 2 && laTrip.phase === 'leaving-la' && !atStation(); attempt++) {
         laLifeNow.arrivedInAct = false;
         try { await laGoTo('station'); } catch (e) { if (!e || !e.laRedirect) throw e; laLifeNow.redirect = false; }
-        while (laLifeNow.errand && laTrip.phase === 'leaving-la') await laErrandRunOne();
-        if (laLifeNow.at !== 'station' && laTrip.phase === 'leaving-la') await laGoTo('station');
+        while (!atStation() && laLifeNow.errand && laTrip.phase === 'leaving-la') await laErrandRunOne();
       }
+      const ready = laTrip.phase === 'leaving-la' && atStation();
+      // The station walk itself can fulfill a request, including a zero-length walk.
+      if (ready && laLifeNow.errand?.id === 'station') {
+        laLifeNow.errand.resolve(true);
+        laLifeNow.errand = null;
+      }
+      return ready;
     }
 
 // Something he hasn't just done, by weight (places in LA are discovered by strolling past or visiting them)
@@ -210,7 +252,7 @@ LA_ACTIVITIES.push({
     const unseen = typeof keloHasDiscovered === 'function' ? ids.filter(id => !keloHasDiscovered('la', id)) : [];
     const pool = unseen.length ? unseen : ids;
     const id = pool[Math.floor(Math.random() * pool.length)];
-    await laGoTo(id, W);
+    if (!(await laGoTo(id, W))) return;
     laDiscoverHere(id, W);
     state.speechBubble = `${W.places[id].name}!`;
     await laWait(2500);
@@ -514,12 +556,17 @@ async function laKuberSeatClip(phase) {
 async function laKuberWalkTo(W, spot) {
       const here = laHere(), a = laNavNearest(W, here.x, here.z), b = laNavNearest(W, spot.x, spot.z);
       const way = a && b ? laNavPath(W, a, b) : null;
-      const pts = way && typeof laWalkWayAsync === 'function' && W.streets ? await laWalkWayAsync(W, here, way) : (way || []).map(n => ({ x: n.x, z: n.z, y: n.y }));
-      if (pts.length && Math.hypot(pts[0].x - here.x, pts[0].z - here.z) < 0.3) pts.shift();
+      if (!way) return false;
+      const pts = typeof laWalkWayAsync === 'function' && W.streets ? await laWalkWayAsync(W, here, way) : way.map(n => ({ x: n.x, z: n.z, y: n.y }));
+      if (!pts.length) return false;
+      if (Math.hypot(pts[0].x - here.x, pts[0].z - here.z) < 0.3) pts.shift();
       pts.push({ x: spot.x, z: spot.z, y: spot.y !== undefined ? spot.y : LA_CURB });
       await laWalkLocal(pts, LA_GAIT);
+      return laAtWalkPoint(spot);
     }
 
+// False means no ride was available and walking is still possible from the start.
+// Null means a required walk failed after dispatch. Discard the original route.
 async function laKuberRide(id, W = laWorld) {
       if (!W || !W.places || !W.places[id] || !laTrip.walkRoot || !W.streets) return false;
       const K = LA_KUBER, dest = W.places[id], here = laHere();
@@ -551,7 +598,8 @@ async function laKuberRide(id, W = laWorld) {
         state.speechBubble = `Calling a free Kuber to ${dest.name}!`;
         if (typeof laCaption === 'function') laCaption(`Kuber: free ride ($0.00) to ${dest.name}, the car is on its way`, 2400);
         // he walks to the kerb while it drives in
-        await Promise.all([laKuberGo(W, d, approach), laKuberWalkTo(W, wait)]);
+        const [, atCar] = await Promise.all([laKuberGo(W, d, approach), laKuberWalkTo(W, wait)]);
+        if (!atCar) return null;
         indoorTrip.pose = () => keloAction('greet');
         await laWait(600);
         indoorTrip.pose = null;
@@ -596,7 +644,8 @@ async function laKuberRide(id, W = laWorld) {
         const L = laState(); L.kubers = (L.kubers || 0) + 1;
         state.moodTitle = `Walking to ${dest.name}`;
         state.speechBubble = `Thanks, Kuber!`;
-        await Promise.all([laKuberGo(W, d, away), laKuberWalkTo(W, dest.door)]);
+        const [, atDoor] = await Promise.all([laKuberGo(W, d, away), laKuberWalkTo(W, dest.door)]);
+        if (!atDoor) return null;
         if (typeof laGait !== 'undefined') laGait.hurry = false;   // (at the door: a run he was asked for is done)
         return true;
       } finally {

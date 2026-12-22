@@ -261,6 +261,8 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-192 [same video; read in the code] Notching a tube is not acted out: no tube, no notcher, the hammer movement with nothing of the job on the bench (js/assembly.js assemblyPose, holdAssemblyTool); the card's place said build bay 1 while he stood at a wood bench. All step verbs to be checked. Owner: Workshop #19, fix/tool-in-hand.
 - [ ] BUG-193 [same video] That bench's tools and blocks are plain boxes, the arc is a flat blue disc, and soft white balls drift past indoors. Owner: Workshop #19.
 
+- [ ] BUG-194 Reload while the oil drains (oil change): afterwards he skips the filter and the fresh oil, drives home, and the job is booked as done. Found live by Workshop #18 on fix/workshop-oil 27b62885 (whether main does it too is not checked); cure pushed there (js/machines.js wsCollectCycle, js/garage.js), live proof still running.
+
 **On branches, not on main (fix before their merge)**
 - [x] BUG-107 (on main 2026-12-22) [live, fix/garage-yard] The engine job refuses at once, "couldn't get into the Workshop just now" (last 2 of 2 runs, cause not found). Owner: Workshop #14. The live check's own fault, engine job runs to the end; fix/garage-yard bdb0ba4b.
 - [x] BUG-108 (on main 2026-12-22) [live, fix/garage-yard] Hands 29 to 44 cm off when he lifts the drain pan from the floor. Owner: Workshop #14. FIXED on fix/garage-yard bdb0ba4b.

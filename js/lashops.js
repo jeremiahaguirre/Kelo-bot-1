@@ -104,7 +104,7 @@ function laShopShell(W, opts) {
       g.add(fp);
       W.group.add(g);
       W.roofs = W.roofs || [];
-      W.roofs.push({ roof, group: g, Wd, D, frontExtra: opts.frontExtra || null });
+      W.roofs.push({ roof, group: g, Wd, D, frontExtra: opts.frontExtra || null, shellH: H });
       return { g, roof, F, H, Wd, D };
     }
 let laShopLamp = null;
@@ -1069,12 +1069,12 @@ LA_BUILDERS.push(function laRoomLight(W) { W.roomLight = new THREE.PointLight(0x
 // The station hall's fifteen ceiling lamps (js/lamap.js laHallInside) glow after dark, but nothing in the hall was lit by them
 // (BUG-149). LA's one room light stands for them too whenever no room has it: up at the hall's ceiling, coming up with the
 // dark, over him when he is in there, and down again with the distance, so it is never seen going on or off
-const LA_HALL_LAMP = { power: 150, near: 45, far: 80, under: 1.6 };
+const LA_HALL_LAMP = { power: 50, near: 45, far: 80, under: 1.6 };
 let laHallLit = false;
 function laHallLightFrame(t, dt) {
       const W = laWorld, L = W && W.roomLight, H = W && W.station && W.station.hall;
       if (!L || !H) return;
-      const O = LA_ORIGIN, k = typeof indoorTrip !== 'undefined' && indoorTrip.active ? indoorTrip.pos : camera.position;
+      const O = LA_ORIGIN, k = typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.pos || camera.position;
       const away = p => Math.hypot(Math.max(H.x0 + O.x - p.x, 0, p.x - H.x1 - O.x), Math.max(H.z0 + O.z - p.z, 0, p.z - H.z1 - O.z)), d = Math.min(away(k), away(camera.position));
       const free = !laTrip.room && !laTrip.shot && d < LA_HALL_LAMP.far;
       // (a room took it, or it is far off: given back, dark unless the room has already set it)

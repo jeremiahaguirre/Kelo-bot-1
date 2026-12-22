@@ -480,6 +480,12 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
       const h = cast(P, ax, 0, keep);
       if (h < keep) { const m = keep - h; px -= ax.x * m; py -= ax.y * m; pz -= ax.z * m; }
     }
+    // (a lamp post beside it as the player swings the view round is thinner than the gaps between those six: all round)
+    if (!px && !pz && V.quick >= 5 && !V.inside) {
+      let near = keep, by = null;
+      for (const d of FCAM_ROUND) { const h = cast(P, d, 0, near); if (h < near) { near = h; by = d; } }
+      if (by) { px = -by.x * (keep - near); pz = -by.z * (keep - near); }
+    }
     const pl = Math.hypot(px, py, pz);
     if (pl < 1e-3) break;
     const m = again ? 1 : Math.min(pl, 8 * dt) / pl, d = { x: px / pl, y: py / pl, z: pz / pl }, h = cast(P, d, 0, pl * m + EXPLORE_ARM_HARD);
@@ -489,6 +495,10 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
   if (floorAt) { const f = floorAt(P.x, P.z) - 0.5; if (P.y < f) P.y = f; }
   return P;
 }
+
+// The directions round the lens between the four of EXPLORE_ARM_AXES
+const FCAM_ROUND = [];
+for (let i = 0; i < 16; i++) if (i % 4) FCAM_ROUND.push({ x: Math.sin(i * Math.PI / 8), y: 0, z: Math.cos(i * Math.PI / 8) });
 
 // How far the lens may stand from him that way before the wall of the room he is in: a thing in between only fades,
 // but the lens belongs in the room with him, not on the porch looking in. A wall is what is met by the line itself, by

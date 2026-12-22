@@ -227,4 +227,19 @@ describe('follow camera: no pumping while he stands', () => {
       return JSON.stringify({ turns, late }); })()`));
     assert.ok(r.late <= 8, JSON.stringify(r) + ' direction changes in a minute, the second half of it');
   });
+
+  it('swung round by the player outdoors, the lens keeps off a lamp post it passes, wherever the post stands', { skip: !has }, () => {
+    const r = JSON.parse(run(`(() => { ${SETUP}
+      const out = [];
+      for (let k = 0; k < 24; k++) {
+        // a round post, 0.08 thick, near the circle the lens goes on
+        const a0 = 1 + k * 0.1, R = 6 + (k % 5 - 2) * 0.12, post = { x: Math.sin(a0) * R, z: Math.cos(a0) * R, r: 0.08 };
+        const cast = (o, d, near, far) => { const x = o.x - post.x, z = o.z - post.z, a = d.x * d.x + d.z * d.z; if (a < 1e-9) return Infinity; const b = x * d.x + z * d.z, c = x * x + z * z - post.r * post.r, q = b * b - a * c; if (q < 0) return Infinity; const t = (-b - Math.sqrt(q)) / a; return t >= near && t <= far ? t : Infinity; };
+        const S = { x: 0, y: 2, z: 0 }, V = { p: { x: 0, y: 2, z: 6 }, s: { ...S }, trail: [], blockT: 0, clearT: 0, stuckT: 0, short: false, reach: 99, cuts: 0, quick: 5, inside: false };
+        let least = 9; for (let i = 0; i < 150; i++) { fcamLensStep(V, S, Math.min(4.2, i * 0.04), 0, 6, 1 / 30, cast, null); least = Math.min(least, Math.hypot(V.p.x - post.x, V.p.z - post.z) - post.r); }
+        out.push(+least.toFixed(2));
+      }
+      return JSON.stringify(out); })()`));
+    assert.ok(Math.min(...r) >= 0.25, 'nearest to the post: ' + r.join(' '));
+  });
 });

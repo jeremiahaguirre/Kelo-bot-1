@@ -29,6 +29,7 @@ const KELO_IK = {
 };
 
 const keloIK = {
+  elbowTurn: { '-1': null, 1: null },   // (keloIkPartWay)
   legW: 0, pedalW: 0, drop: 0, dropV: 0, reachW: 0, reachWL: 0, reachWR: 0,
   reachPosL: new THREE.Vector3(), reachPosR: new THREE.Vector3(),
   holdPosL: new THREE.Vector3(), holdPosR: new THREE.Vector3(), holdL: false, holdR: false,
@@ -520,15 +521,25 @@ function keloIkFollow(side, pos, target, rate, dt) {
 // Part of the way (W) from the pose's palm to the target T, the elbow's side with it: the palm goes there in a
 // straight line. Turned instead (a slerp of the shoulder), an arm more than half a turn from its target swung round
 // the other way from one frame to the next: 47 to 63 cm at the hand (BUG-162). T and pole are changed in place.
-const _ikPwElbow = new THREE.Vector3(), _ikPwPalm = new THREE.Vector3(), _ikPwAlong = new THREE.Vector3();
-function keloIkPartWay(sh, el, T, W, pole) {
-      const f = KELO_FOREARM + KELO_PALM, a = el.rotation.x;
+// The elbow turns about the line to his palm from the pose's side to the target's; which way round it goes is kept from
+// frame to frame (keloIK.elbowTurn), or it went over the other side where the two lie opposite (30 cm).
+const _ikPwElbow = new THREE.Vector3(), _ikPwPalm = new THREE.Vector3(), _ikPwAlong = new THREE.Vector3(), _ikPwD = new THREE.Vector3(), _ikPwC = new THREE.Vector3(), _ikPwQ = new THREE.Quaternion();
+function keloIkPartWay(sh, el, T, W, pole, s) {
+      const f = KELO_FOREARM + KELO_PALM, a = el.rotation.x, turn = keloIK.elbowTurn;
       const E = _ikPwElbow.set(0, -KELO_UPPER_ARM, 0).applyQuaternion(sh.quaternion);
       const P = _ikPwPalm.set(0, -Math.cos(a) * f, -Math.sin(a) * f).applyQuaternion(sh.quaternion).add(E);
-      const along = _ikPwAlong.copy(P).normalize();
-      E.addScaledVector(along, -E.dot(along));
-      if (E.lengthSq() > 1e-8) pole.normalize().multiplyScalar(W).addScaledVector(E.normalize(), 1 - W);
-      T.sub(sh.position).multiplyScalar(W).addScaledVector(P, 1 - W).add(sh.position);
+      T.sub(sh.position).multiplyScalar(W).addScaledVector(P, 1 - W);
+      const along = _ikPwAlong.copy(P).normalize(), D = _ikPwD.copy(T).normalize();
+      E.addScaledVector(along, -E.dot(along)).applyQuaternion(_ikPwQ.setFromUnitVectors(along, D));
+      pole.addScaledVector(D, -pole.dot(D));
+      if (E.lengthSq() > 1e-8 && pole.lengthSq() > 1e-8) {
+        E.normalize(); pole.normalize();
+        let th = Math.atan2(_ikPwC.crossVectors(E, pole).dot(D), E.dot(pole));
+        if (Number.isFinite(turn[s])) th += 2 * Math.PI * Math.round((turn[s] - th) / (2 * Math.PI));
+        turn[s] = th;
+        pole.copy(E).applyAxisAngle(D, th * W);
+      }
+      T.add(sh.position);
     }
 const _ikArmT = new THREE.Vector3(), _ikArmQ = new THREE.Quaternion(),
   _ikReachL = new THREE.Vector3(), _ikReachR = new THREE.Vector3();
@@ -615,7 +626,7 @@ function keloApplyReach(t, dt, ctx) {
       _ikFol.L.on = folL; _ikFol.R.on = folR;
       if (K.reachWL < 0.002) K.hasReachL = false;
       if (K.reachWR < 0.002) K.hasReachR = false;
-      if (K.reachWL < 0.002 && K.reachWR < 0.002) { K.rideLean = 0; keloApplyHeadAndTorsoIK(t, dt, ctx); return; }
+      if (K.reachWL < 0.002 && K.reachWR < 0.002) { K.rideLean = 0; K.elbowTurn[-1] = K.elbowTurn[1] = null; keloApplyHeadAndTorsoIK(t, dt, ctx); return; }
 
       // keloBody's world matrix, from keloGroup's (keloGroup hangs straight off the scene)
       keloGroup.updateMatrix(); keloBody.updateMatrix();
@@ -651,7 +662,7 @@ function keloApplyReach(t, dt, ctx) {
         [1, keloRightArm, keloRightElbow, typeof keloRightHand !== 'undefined' ? keloRightHand : null, K.reachWR, K.hasReachR ? K.reachPosR : null]
       ];
       for (const [s, sh, el, hand, W, p] of arms) {
-        if (W < 0.002 || !p) continue;
+        if (W < 0.002 || !p) { K.elbowTurn[s] = null; continue; }
         const T = _ikArmT.copy(p).applyMatrix4(_ikMi);
         // both hands on one point: each takes its own side of it
         if (isBoth) T.x += s * 0.09;
@@ -681,10 +692,11 @@ function keloApplyReach(t, dt, ctx) {
         // elbow out to the side and back
         _ikPole.set(s * 0.55, -0.35, -1);
         if (!ctx.riding && W < 0.999) {
-          keloIkPartWay(sh, el, T, W, _ikPole);
+          keloIkPartWay(sh, el, T, W, _ikPole, s);
           const elX = keloIkSolve(sh.position, T, KELO_UPPER_ARM, KELO_FOREARM + KELO_PALM, _ikPole, -1, sh.quaternion);
           el.rotation.set(elX, el.rotation.y * (1 - W), el.rotation.z * (1 - W));
         } else {
+          K.elbowTurn[s] = null;
           _ikArmQ.copy(sh.quaternion);
           const elX = keloIkSolve(sh.position, T, KELO_UPPER_ARM, KELO_FOREARM + KELO_PALM, _ikPole, -1, _ikQt);
           sh.quaternion.copy(_ikArmQ).slerp(_ikQt, W);

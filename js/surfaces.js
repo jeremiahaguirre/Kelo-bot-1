@@ -383,7 +383,8 @@ function surfaceFlatMesh(o) {
       if (!m || (o.userData && (o.userData.isLabel || o.userData.realModel)) || (typeof graphics === 'function' && !graphics().normalDetail)) return;
       const key = surfaceOfFlat(m); if (!key || !surfaceFlatHere(o)) return;
       const rough = m.roughness, metal = m.metalness, env = m.envMap, envI = m.envMapIntensity;
-      surfaceDress(m, key); m.roughness = rough; m.metalness = metal; m.envMap = env; m.envMapIntensity = envI;
+      // (shine and metal to the nearest tenth and fifth: nobody sees that, and what is alike then joins into one draw)
+      surfaceDress(m, key); m.roughness = Math.round(rough * 10) / 10; m.metalness = Math.round(metal * 5) / 5; m.envMap = env; m.envMapIntensity = envI;
     }
 
 function surfaceFitMesh(o, still = false) {

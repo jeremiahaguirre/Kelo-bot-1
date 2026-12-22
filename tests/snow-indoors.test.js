@@ -24,7 +24,8 @@ test('no snow on the floor of any building: normal pace, nothing to sink into', 
     return { bad, open };`);
   assert.deepEqual(r.bad, []);
   // (and outside, behind it, the snow lies as before)
-  assert.deepEqual(r.open.filter(k => !/^workshop/.test(k)), []);
+  // (not the ones with a road, a bay or an apron behind them)
+  assert.deepEqual(r.open.filter(k => !/^(workshop|north)/.test(k)), []);
 });
 
 test('his porch is dry, the street in front of it is not', () => {
@@ -47,4 +48,27 @@ test('js/matterstate.js, when it is there, is asked too; a snowmobile in a hall 
     matterUnderRoof = () => true; const b = inSnow(p); matterUnderRoof = had;
     return [a, b, snowLies({ x: GARAGE_HALL.x, z: GARAGE_HALL.z })];`);
   assert.deepEqual(r, [true, false, true]);
+});
+
+// BUG-187: he sank 28 to 33 cm into the VS-3 bay's floor and into every road, yard and apron: they are drawn bare in winter
+test('no snow to sink into in the bay behind the north building, nor on concrete, the yard and the roads outside the streets', () => {
+  const r = J(`const N = NORTH_BUILDING, Y = N.bay, D = N.doors.bay, bad = [], ask = (k, x, z) => { const p = { x, z }; if (inSnow(p) || snowSink(p) || snowWalkFactor(p) !== 1) bad.push([k, x, z]); };
+    for (let x = Y.x0 + 0.1; x < Y.x1; x += 0.7) for (let z = Y.z0 + 0.1; z < Y.z1; z += 0.7) ask('bay', N.x + x, N.z + z);
+    for (let z = Y.z1 - 1.5; z < Y.z1 + 1.5; z += 0.1) ask('bay door', N.x + D.x, N.z + z);       // (its threshold)
+    for (let z = N.z + N.d / 2 - 1; z < N.z + N.d / 2; z += 0.1) ask('south door', N.x + N.doors.south.x, z);
+    const A = N.dockApron, F = FUEL_DEPOT, V = VEHICLE_YARD, G = GARAGE_HALL, H = NORTH_HANGAR;
+    ask('dock apron', (A.minX + A.maxX) / 2, (A.minZ + A.maxZ) / 2); ask('depot', F.pumps.diesel.x, F.pumps.diesel.z - 2);
+    ask('yard', (V.minX + V.maxX) / 2, (V.minZ + V.maxZ) / 2); ask('helipad', SITE.helipad.x, SITE.helipad.z);
+    ask('hall apron', G.x, G.z + G.d / 2 + 3); ask('hangar apron', H.x, H.z - H.d / 2 - 3);
+    ask('crate pad', SITE.poCratePad.x, SITE.poCratePad.z); ask('storehouse door', STOREHOUSE.x, STOREHOUSE.z + STOREHOUSE.d / 2 + 0.7);
+    const L = WORKSHOP_LAND; ask('workshop apron', (L.apron.minX + L.apron.maxX) / 2, -3); ask('forklift road', 40, -30);
+    const was = roadSurfaceTopAt; roadSurfaceTopAt = (x, z) => (x === 5 && z === -60 ? 1 : null);
+    const road = [inSnow({ x: 5, z: -60 }), inSnow({ x: 6, z: -60 })]; roadSurfaceTopAt = was;
+    return { bad, road };`);
+  assert.deepEqual(r, { bad: [], road: [false, true] });
+});
+
+test('a street has 6 cm of snow on it: slower, but his feet are on the road and he is not stuck; the open ground is deep', () => {
+  const r = J(`const s = { x: 0, z: MAIN_STREET.z }, g = { x: 6, z: -60 }; return [snowOnStreet(s.x, s.z), snowSink(s), snowWalkFactor(s), inDeepSnow(s), snowSink(g), snowWalkFactor(g)];`);
+  assert.deepEqual(r, [true, 0, 0.8, false, 0.45, 0.28]);
 });

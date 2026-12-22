@@ -59,15 +59,19 @@ function mailOfficeVisit() {
 function waitForArrival(timeoutMs = 15000) {
       const goal = { x: state.targetPos.x, z: state.targetPos.z };
       return new Promise(resolve => {
-        const started = Date.now();
+        let last = Date.now(), spent = 0;
         const check = () => {
+          const now = Date.now();
+          // (through deep snow he is slower, and so is the clock: js/seasons.js)
+          spent += (now - last) * (typeof snowWalkClock === 'function' ? snowWalkClock() : 1);
+          last = now;
           const d = Math.hypot(state.targetPos.x - state.botPos.x, state.targetPos.z - state.botPos.z);
           // A target inside a building's footprint is reached at its edge (arrivalRadius in scene.js)
           // Hand off to the interior wait as soon as he enters the building (there: true).
           const entered = state.isCollectingMail && mailOfficeVisit() &&
             state.targetPos.x === TOWN_LOCATIONS.post_office.x && state.targetPos.z === TOWN_LOCATIONS.post_office.z;
           if (entered) resolve(true);
-          else if (d < arrivalNear(state.targetPos) || Date.now() - started > timeoutMs) resolve(keloArrivedAt(goal, 0.3));
+          else if (d < arrivalNear(state.targetPos) || spent > timeoutMs) resolve(keloArrivedAt(goal, 0.3));
           else setTimeout(check, 250);
         };
         check();

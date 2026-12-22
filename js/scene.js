@@ -3220,10 +3220,21 @@ function animateDiorama() {
           if (miningDebrisParticles) miningDebrisParticles.visible = false;
           forgeArcLight.intensity = 0;
         } else if (state.currentLocKey === 'bed') {
-          keloGroup.position.set(TOWN_LOCATIONS.bed.x, Math.max(groundY, (typeof HOUSE !== 'undefined' ? HOUSE.floorY : 0.02) + 0.93), TOWN_LOCATIONS.bed.z);   // on the mattress (js/house.js)
+          keloGroup.position.set(TOWN_LOCATIONS.bed.x, Math.max(groundY, (typeof HOUSE !== 'undefined' ? HOUSE.floorY : 0.02) + 0.84), TOWN_LOCATIONS.bed.z);   // sunk into the mattress (js/house.js, js/softrest.js)
           keloGroup.rotation.set(-Math.PI / 2, 0, 0);
           // sits on the edge, swings round and lies back; breathes; stretches and gets up (js/kelo-clips.js)
           keloAction('sleep');
+          weldingSparks.visible = false;
+          if (miningDebrisParticles) miningDebrisParticles.visible = false;
+          forgeArcLight.intensity = 0;
+        } else if (state.currentLocKey === 'couch' && !(typeof carriedObject !== 'undefined' && carriedObject) && typeof HOUSE !== 'undefined' && HOUSE.sofaSeat
+          && Math.hypot(state.botPos.x - TOWN_LOCATIONS.couch.x, state.botPos.z - TOWN_LOCATIONS.couch.z) < 0.5) {
+          // On his sofa, looking out the front windows: he lowers himself onto the cushion, which gives (js/softrest.js)
+          keloGroup.position.set(HOUSE.sofaSeat.x, HOUSE.sofaSeat.h - (KELO_LEG_Y - KELO_THIGH_R), HOUSE.sofaSeat.z);
+          keloGroup.rotation.set(0, 0, 0);
+          keloAction('sit');
+          if (keloDrillToolGroup) keloDrillToolGroup.visible = false; // (thinking of digging, he doesn't take the drill to the sofa)
+          if (keloWeldTorchGroup) keloWeldTorchGroup.visible = false;
           weldingSparks.visible = false;
           if (miningDebrisParticles) miningDebrisParticles.visible = false;
           forgeArcLight.intensity = 0;

@@ -545,6 +545,8 @@ function finishKeloPose(t) {
       if (typeof keloHandoffFrame === 'function') keloHandoffFrame(dt);
       // Soft things bend over his hands (js/softness.js)
       if (typeof softFrame === 'function') softFrame(dt);
+      // and what he lies or sits on gives under him (js/softrest.js)
+      if (typeof softRestFrame === 'function') softRestFrame(dt);
       if (typeof keloClipEndFrame === 'function') keloClipEndFrame();
     }
 

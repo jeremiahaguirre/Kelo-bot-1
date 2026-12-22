@@ -15,6 +15,7 @@
 const SURFACE_MEAN = 0.6;
 const SURFACES = {
   leather:    { set: 'brown_leather', tile: 0.4, relief: 0.9, rough: 0.62, roughMap: true, drawn: 'pebble', soft: 0.085 },
+  vinyl:      { tile: 0.08, relief: 0.2, rough: 0.6, drawn: 'pebble', plain: true, soft: 0.1 },          // seat covers
   suede:      { set: 'scuba_suede', px: 512, tile: 0.29, relief: 1, rough: 0.95, drawn: 'pebble', soft: 0.06 },
   denim:      { set: 'denim_fabric_04', px: 512, tile: 0.27, relief: 1.2, rough: 0.92, drawn: 'twill', soft: 0.05 },
   canvas:     { set: 'rough_linen', px: 512, tile: 0.27, relief: 1.3, rough: 0.92, drawn: 'cloth', soft: 0.07 },

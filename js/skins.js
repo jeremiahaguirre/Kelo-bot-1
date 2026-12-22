@@ -223,11 +223,11 @@ function skinSeated(R) { // on a seat, a saddle or his knees, or lying down
 // has now. R.hat is 1 while something is on his head: crests, horns and the like lie down under it
 function skinHatFit(R, g) {
       const S = KELO_SHAPE_CLASSIC, C = S.head, H = R.headProfile, wide = p => Math.max(...p.map(q => q[0])); if (!H || !C.profile) return false; let on = false;
-      const k = Math.max(0.75, Math.min(1.2, wide(H) * R.HSX / (wide(C.profile) * C.sx))), top = C.profile[C.profile.length - 1][1], eyes = R.S.eyes || S.eyes, box = new THREE.Box3(), part = new THREE.Box3(), M = new THREE.Matrix4();
+      const k = Math.max(0.75, Math.min(1.2, wide(H) * R.HSX / (wide(C.profile) * C.sx))), sits = (p, x) => { for (let i = p.length - 1; i > 0; i--) if (p[i - 1][0] * x >= 0.17 * k) { const [a, y] = p[i], [b, z] = p[i - 1]; return y + (z - y) * (0.17 * k / x - a) / (b - a || 1); } return p[p.length - 1][1]; }, top = sits(C.profile, C.sx), line = sits(H, R.HSX), eyes = R.S.eyes || S.eyes, box = new THREE.Box3(), part = new THREE.Box3(), M = new THREE.Matrix4();
       g.children.forEach(w => { // each thing is a group in his head's space
         w.position.set(0, 0, 0); w.scale.setScalar(1); w.updateMatrixWorld(true); const inv = w.matrixWorld.clone().invert(); box.makeEmpty();
         w.traverse(o => { if (!o.isMesh) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); box.union(part.copy(o.geometry.boundingBox).applyMatrix4(M.multiplyMatrices(inv, o.matrixWorld))); });
-        if (box.max.y > 0.55) { on = true; w.scale.setScalar(k); w.position.y = R.headTop - top * k - (box.min.y > 0.5 ? 0.1 * k : 0); } // a hat, headphones: from the top of his head
+        if (box.max.y > 0.55) { on = true; w.scale.setScalar(k); w.position.y = R.S.head.profile ? line - top * k - (box.min.y > 0.5 ? 0.1 * k : 0) : R.headTop - (C.profile[C.profile.length - 1][1] + 0.04) * k; } // a hat, headphones: from where his head is as wide as the hat
         else if (box.min.y > 0.2) { const y = eyes.y - S.eyes.y; w.position.set(0, y, keloProfileR(H, eyes.y) * R.HSZ - keloProfileR(C.profile, S.eyes.y) * C.sz); } // glasses, a star on his cheek: at his eyes
       });
       return on;
@@ -675,10 +675,10 @@ const KELO_SKINS = [
   },
   {
     id: 'spark', name: 'Lightning Bot', priceCents: 299, currency: 'USD', rarity: 'legendary',
-    blurb: 'A silver robot with a big black visor, glowing blue rings and a spike on each ear.',
+    blurb: 'A silver robot with two yellow bolts for wings and two coils that throw lightning over his head.',
     view: { yaw: 0.25, elev: 0.15 },
     palette: {
-      shell: { color: 0xd5dae2, metalness: 0.75, roughness: 0.18, clearcoat: 0.9, clearcoatRoughness: 0.06 },
+      shell: { color: 0xe6ebf2, metalness: 0.45, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.05 },
       cream: { color: 0xd5dae2, metalness: 0.75, roughness: 0.18, clearcoat: 0.9 },
       cover: { color: 0xc5cbd4, metalness: 0.75, roughness: 0.22 },
       joint: { color: 0x22262e, metalness: 0.5 },
@@ -696,7 +696,7 @@ const KELO_SKINS = [
     shape: {
       head: { kind: 'lathe', profile: skinBallHead(0.54, 0.14, 0.92), sx: 1.07, sz: 0.98 },
       face: { yc: 0.33, hy: 0.3, phi: 1.2 },
-      eyes: { y: 0.38, phi: 0.3, r: 0.1, mouthDy: 0.17, cheekDy: 0.1, cheek: 1.3 },
+      eyes: { y: 0.38, phi: 0.3, r: 0.1, mouthDy: 0.17, cheekDy: 0.1, cheek: 1.3, lift: 0.03 },
       ears: 'none', antenna: false, neck: false,
       torso: { kind: 'lathe', profile: [[0, 0.08], [0.16, 0.09], [0.2, 0.16], [0.22, 0.27], [0.245, 0.38], [0.25, 0.46], [0.22, 0.53], [0.14, 0.58], [0, 0.6]], sx: 1.02, sz: 0.85 },
       belly: { yc: 0.33, hy: 0.001, phi: 0.01 },
@@ -707,58 +707,23 @@ const KELO_SKINS = [
       leg: { kind: 'capsule', hip: 0.095, thigh: [0.104, 0.1], knee: 0.09, shin: [0.112, 0.108] },
       boot: { kind: 'dome', w: 0.15, h: 0.16, l: 0.21, toe: 0.04 }
     },
-    parts(M, R, add) {
-      const blue = skinGlow(0x5cc8ff, 1);
-      const soft = new THREE.MeshBasicMaterial({ color: 0x3f9cff, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending });
-      const H = R.headProfile;
-      // a black belly and a glowing blue core on his chest
-      add(R.body, keloMesh(keloPatchGeometry(R.torsoProfile, R.TSX, R.TSZ, { yc: 0.17, hy: 0.1, phi: 1.1 }, 0.004, 0.0), M.joint, { shadow: false }));
-      const core = skinOnShape(new THREE.Group(), R.torsoProfile, R.TSX, R.TSZ, 0.38, 0, 0.008);
-      core.add(keloMesh(new THREE.CylinderGeometry(0.075, 0.08, 0.03, 28).rotateX(Math.PI / 2), M.shell));
-      core.add(keloMesh(new THREE.TorusGeometry(0.06, 0.012, 6, 28), blue, { pos: [0, 0, 0.017], shadow: false }));
-      core.add(keloMesh(new THREE.CircleGeometry(0.04, 24), blue, { pos: [0, 0, 0.016], shadow: false }));
-      const halo = keloMesh(new THREE.RingGeometry(0.06, 0.13, 32), soft, { pos: [0, 0, 0.004], shadow: false });
-      halo.renderOrder = 1; core.add(halo);
-      add(R.body, core);
-      // the crown light: a silver cap with a glowing blue disc
-      add(R.head, keloMesh(new THREE.CylinderGeometry(0.13, 0.15, 0.04, 30), M.shell, { pos: [0, keloShapeTop(R.S.head) - 0.005, 0] }));
-      add(R.head, keloMesh(new THREE.CylinderGeometry(0.1, 0.1, 0.012, 28), blue, { pos: [0, keloShapeTop(R.S.head) + 0.018, 0], shadow: false }));
-      // ear cups with a glow ring, and a spike with a blue tip rising from each
-      [-1, 1].forEach(s => {
-        const x = s * R.earX;
-        add(R.head, keloMesh(new THREE.CylinderGeometry(0.16, 0.17, 0.1, 30).rotateZ(Math.PI / 2), M.shell, { pos: [x + s * 0.01, 0.34, -0.02] }));
-        add(R.head, keloMesh(new THREE.TorusGeometry(0.12, 0.018, 6, 28).rotateY(Math.PI / 2), blue, { pos: [x + s * 0.062, 0.34, -0.02] }));
-        add(R.head, keloMesh(new THREE.CylinderGeometry(0.07, 0.07, 0.02, 22).rotateZ(Math.PI / 2), M.joint, { pos: [x + s * 0.062, 0.34, -0.02], shadow: false }));
-        const spike = new THREE.Group();
-        spike.position.set(x + s * 0.0, 0.48, -0.03);
-        spike.rotation.z = -s * 0.22;
-        spike.add(keloMesh(new THREE.CylinderGeometry(0.035, 0.06, 0.2, 16), M.shell, { pos: [0, 0.1, 0] }));
-        spike.add(keloMesh(new THREE.ConeGeometry(0.036, 0.13, 16), blue, { pos: [0, 0.265, 0], shadow: false }));
-        add(R.head, spike);
-      });
-      // blush strokes on the visor
-      const stroke = keloRoundedBox(0.012, 0.04, 0.003, 0.005, 0.001);
-      const pink = skinGlow(0xff7fae, 1);
-      [-1, 1].forEach(s => [-0.05, 0, 0.05].forEach(d => {
-        const m = skinOnShape(keloMesh(stroke, pink, { shadow: false }), H, R.HSX, R.HSZ, 0.27, s * (0.55 + d), 0.03);
-        m.rotateZ(-s * 0.5);
-        add(R.head, m);
-      }));
-      // glow rings: shoulders, elbows, wrists, knees, ankles
-      ['lArm', 'rArm'].forEach(k => add(R[k], skinLimbRing(0.09, 0.013, -0.08, blue)));
-      ['lElbow', 'rElbow'].forEach(k => { add(R[k], skinLimbRing(0.084, 0.016, -0.03, blue)); add(R[k], skinLimbRing(0.094, 0.014, -0.27, blue)); });
-      ['lKnee', 'rKnee'].forEach(k => { add(R[k], skinLimbRing(0.112, 0.018, -0.02, blue)); add(R[k], skinLimbRing(0.118, 0.015, -0.36, blue)); });
-      // big silver shoulder caps
-      const cap = skinCapGeometry(0.12, 1.25).rotateX(-Math.PI / 2);
-      ['lArm', 'rArm'].forEach(k => add(R[k], keloMesh(cap, M.shell, { pos: [0, 0.01, 0] })));
+    model: true, hood: [1.36, 1.36, 1.5], under: ['core'], effects: ['arc0', 'arc1', 'arc2'],
+    stuff: () => ({ blue: skinGlow(0x5cc8ff, 1), bolt: skinGlow(0xdff4ff, 1), pink: skinGlow(0xff7fae, 1), copper: new THREE.MeshStandardMaterial({ color: 0xc8703a, metalness: 0.95, roughness: 0.28 }), volt: new THREE.MeshPhysicalMaterial({ color: 0xffcf14, metalness: 0.1, roughness: 0.25, clearcoat: 1, emissive: 0xff9a00, emissiveIntensity: 0.35 }) }),
+    // lightning jumps between the two coils, never the same twice; the reactor beats, the battery fills up and empties, the bolts on his back fold where there is little room
+    update(R) {
+      const t = skinNow(), P = R.parts; if (!P) return;
+      const n = Math.floor(t * 14), pick = Math.abs(Math.floor(Math.sin(n * 127.1) * 43758.5)) % 4, lit = R.hat < 0.5;   // (one time in four it rests)
+      for (const [k, s] of [['L', -1], ['R', 1]]) P['fin' + k].rotation.set(0, s * (0.3 + 0.06 * Math.sin(t * 1.8) + skinStride(R) * 0.25) * (1 - R.tight), -s * 1.35 * R.tight);
+      for (let i = 0; i < 3; i++) { const a = P['arc' + i]; a.visible = lit && pick === i; a.scale.z = n & 1 ? -1 : 1; }
+      P.core.scale.setScalar(1 + 0.05 * Math.sin(t * 5)); P.charge.scale.y = Math.max(0.05, t * 0.35 % 1);
     }
   },
   {
     id: 'ember', name: 'Dragon', priceCents: 399, currency: 'USD', rarity: 'legendary',
-    blurb: 'A green dragon with gold horns, bat wings and a swaying tail.',
+    blurb: 'A green dragon with gold horns, big red wings, a spiked tail and fire in his breath.',
     view: { yaw: 0.7, elev: 0.05 },
     palette: {
-      shell: { color: 0x1f7a5a, metalness: 0.35, roughness: 0.32, clearcoat: 0.8, clearcoatRoughness: 0.12 },
+      shell: { color: 0x36b684, metalness: 0.3, roughness: 0.32, clearcoat: 0.8, clearcoatRoughness: 0.12, surface: 'scales' },
       cream: { color: 0xe2b85a, metalness: 0.7, roughness: 0.3, clearcoat: 0.6 },
       cover: { color: 0x163a2e, metalness: 0.2, roughness: 0.5 },
       joint: { color: 0x1a2f28, metalness: 0.3, roughness: 0.45 },
@@ -784,77 +749,23 @@ const KELO_SKINS = [
       leg: { kind: 'capsule', hip: 0.1, thigh: [0.1, 0.095], knee: 0.088, shin: [0.096, 0.088] },
       boot: { kind: 'ball', w: 0.13, h: 0.11, l: 0.2, toe: 0.06 }
     },
-    parts(M, R, add) {
-      const H = R.headProfile, sx = R.HSX, sz = R.HSZ, gold = M.cream;
-      const ember = skinGlow(0xffa040, 1);
-      const memb = new THREE.MeshStandardMaterial({ color: 0x2f9a70, metalness: 0.1, roughness: 0.55, side: THREE.DoubleSide, emissive: 0x0a2a1a, emissiveIntensity: 0.4 });
-      // the snout, with nostrils, a jaw line and two small fangs
-      const snout = new THREE.Group(); snout.position.set(0, 0.22, 0.34);
-      snout.add(keloMesh(keloRoundedBox(0.3, 0.18, 0.26, 0.08, 0.02), M.shell));
-      [-1, 1].forEach(s => {
-        snout.add(keloMesh(new THREE.CircleGeometry(0.022, 12), M.glass, { pos: [s * 0.06, 0.04, 0.131], shadow: false }));
-        snout.add(keloMesh(new THREE.ConeGeometry(0.016, 0.05, 8).rotateX(Math.PI), M.frame, { pos: [s * 0.08, -0.105, 0.09], shadow: false }));
-      });
-      snout.add(keloMesh(keloRoundedBox(0.24, 0.012, 0.01, 0.005, 0.003), M.glass, { pos: [0, -0.05, 0.131], shadow: false }));
-      add(R.head, snout);
-      // dark slit pupils and heavy brows over the ember eyes
-      [R.lEye, R.rEye].forEach(eye => add(eye.userData.open, keloMesh(new THREE.PlaneGeometry(0.018, 0.1), M.glass, { pos: [0, 0, 0.004], shadow: false })));
-      [-1, 1].forEach(s => { const b = skinOnShape(keloMesh(keloRoundedBox(0.16, 0.04, 0.04, 0.015, 0.006), M.cover), H, sx, sz, 0.51, s * 0.42, 0.01); b.rotateZ(s * 0.35); add(R.head, b); });
-      // swept-back gold horns, and spines down the back of the head and the spine
-      [-1, 1].forEach(s => {
-        const c = new THREE.CatmullRomCurve3([[0.2, 0.62, -0.02], [0.27, 0.74, -0.12], [0.3, 0.83, -0.28], [0.27, 0.86, -0.44]].map(([x, y, z]) => new THREE.Vector3(s * x, y, z)));
-        add(R.head, keloMesh(skinTaperTube(c, 0.055, 0.008, 30, 10), gold));
-      });
-      const spine = new THREE.ConeGeometry(0.035, 0.1, 8);
-      [[0.74, -0.1], [0.66, -0.28], [0.5, -0.38], [0.32, -0.42]].forEach(([y, z]) => { const m = keloMesh(spine, gold, { pos: [0, y, z] }); m.rotation.x = -0.6; add(R.head, m); });
-      [[0.55, -0.2], [0.42, -0.24], [0.29, -0.25], [0.16, -0.24]].forEach(([y, z]) => { const m = keloMesh(spine, gold, { pos: [0, y, z] }); m.rotation.x = -1.2; add(R.body, m); });
-      // scale rows across the gold belly, and the furnace heart above it
-      [0.12, 0.2, 0.28, 0.36].forEach(y => add(R.body, keloSeamRing(R.torsoProfile, y, R.TSX, R.TSZ, M, 0.006)));
-      const heart = skinOnShape(new THREE.Group(), R.torsoProfile, R.TSX, R.TSZ, 0.46, 0, 0.008);
-      heart.add(keloMesh(new THREE.CircleGeometry(0.06, 24), M.amber, { shadow: false }));
-      heart.add(keloMesh(new THREE.TorusGeometry(0.065, 0.012, 6, 24), gold, { pos: [0, 0, 0.004] }));
-      const hglow = keloMesh(new THREE.CircleGeometry(0.12, 24), new THREE.MeshBasicMaterial({ color: 0xff6a10, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending }), { pos: [0, 0, -0.002], shadow: false });
-      hglow.renderOrder = 1; heart.add(hglow);
-      add(R.body, heart);
-      // bat wings from his shoulder blades: a gold bone along the top, a scalloped membrane
-      const ws = new THREE.Shape();
-      ws.moveTo(0, 0); ws.lineTo(0.12, 0.3); ws.lineTo(0.62, 0.5); ws.lineTo(0.7, 0.18);
-      ws.quadraticCurveTo(0.6, 0.12, 0.52, 0.0); ws.quadraticCurveTo(0.42, 0.06, 0.34, -0.06); ws.quadraticCurveTo(0.22, 0.0, 0.12, -0.1); ws.lineTo(0, 0);
-      const wGeo = new THREE.ShapeGeometry(ws, 8);
-      R.wings = [-1, 1].map(s => {
-        const pivot = new THREE.Group(); pivot.position.set(s * 0.1, 0.52, -0.2);
-        const w = new THREE.Group(); w.rotation.y = s > 0 ? 0.64 : 2.5;
-        const m = keloMesh(wGeo, memb); w.add(m);
-        const bone = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0.12, 0.3, 0), new THREE.Vector3(0.62, 0.5, 0), new THREE.Vector3(0.7, 0.18, 0)]);
-        w.add(keloMesh(skinTaperTube(bone, 0.03, 0.01, 24, 8), gold));
-        pivot.add(w); add(R.body, pivot);
-        pivot.userData.side = s;
-        return pivot;
-      });
-      // a tail of shrinking segments, curving down and back, with a spade tip
-      let parent = new THREE.Group(); parent.position.set(0, -0.06, -0.2); parent.rotation.x = -0.9;
-      add(R.body, parent);
-      R.tail = [parent];
-      for (let i = 0; i < 7; i++) {
-        const r = 0.09 - i * 0.008;
-        const seg = keloMesh(new THREE.SphereGeometry(r, 12, 8), M.shell, { pos: [0, 0, -0.045] });
-        seg.scale.set(1, 0.9, 1.35);
-        parent.add(seg);
-        if (i % 2 === 0) { const sp = keloMesh(spine, gold, { pos: [0, r * 0.9, -0.06] }); sp.scale.setScalar(0.6); parent.add(sp); }
-        const next = new THREE.Group(); next.position.set(0, 0, -0.085); next.rotation.x = 0.12;
-        parent.add(next); R.tail.push(next); parent = next;
-      }
-      const tip = new THREE.Shape(); tip.moveTo(0, 0); tip.lineTo(0.09, -0.08); tip.lineTo(0, -0.2); tip.lineTo(-0.09, -0.08); tip.lineTo(0, 0);
-      const spade = keloMesh(new THREE.ExtrudeGeometry(tip, { depth: 0.02, bevelEnabled: false }).rotateX(Math.PI / 2), gold, { pos: [0, 0, 0] });
-      parent.add(spade);
-      // claws on his feet
-      ['lFoot', 'rFoot'].forEach(k => [-1, 0, 1].forEach(t => { const c = keloMesh(new THREE.ConeGeometry(0.022, 0.07, 8), gold, { pos: [t * 0.06, -R.ankleY + 0.04, 0.27] }); c.rotation.x = Math.PI / 2; add(R[k], c); }));
-    },
+    model: true, hood: [1.2, 1.2, 1.66], under: ['cream', 'scale', 'heart'], effects: ['breath', 'pupilL', 'pupilR'],
+    stuff: M => ({ scale: Object.assign(M.shell.clone(), { map: null, bumpMap: null, normalMap: null, roughnessMap: null, roughness: 0.3, color: new THREE.Color(0x37c283), userData: {} }), web: new THREE.MeshStandardMaterial({ color: 0xb8432a, roughness: 0.55, metalness: 0.05, side: THREE.DoubleSide, emissive: 0x3a0c04, emissiveIntensity: 0.5 }),
+      ivory: new THREE.MeshStandardMaterial({ color: 0xfff4da, roughness: 0.35 }), mouth: new THREE.MeshStandardMaterial({ color: 0x8a1e22, roughness: 0.6 }), fire: skinGlow(0xffa040, 1), flame: skinLit(skinRamp('fire', [[0, '#7a0a04'], [0.25, '#e2330a'], [0.55, '#ff8a10'], [0.85, '#ffd84a'], [1, '#fff6c8']])) }),
+    // wings that beat (more as he runs) and fold where there is little room; a tail that sways, hangs down indoors and curls round him on a seat; now and then he breathes fire
     update(R) {
-      const t = skinNow();
-      const walk = R.lLeg ? Math.abs(R.lLeg.rotation.x - R.rLeg.rotation.x) : 0;
-      (R.wings || []).forEach(w => { w.rotation.z = w.userData.side * (0.12 + Math.sin(t * 2.2) * (0.1 + walk * 0.15)); w.rotation.x = -0.1; });
-      (R.tail || []).forEach((g, i) => { if (i) g.rotation.y = Math.sin(t * 1.6 - i * 0.6) * 0.14; });
+      const t = skinNow(), run = skinStride(R), P = R.parts; if (!P) return;
+      if (R.lEye && P.pupilL.parent === R.head) { [['pupilL', R.lEye], ['pupilR', R.rEye]].forEach(([n, e]) => { (e.userData.open || e).add(P[n]); P[n].position.set(0, 0, 0.004); }); }   // (they look and blink with his eyes)
+      const f = R.tight, q = R.seat, b = Math.sin(t * (1.7 + run * 2.5)) * (1 - f);
+      for (const [n, s] of [['L', -1], ['R', 1]]) {
+        P['wing' + n].rotation.set(0.05, s * (0.42 + 0.16 * b - 0.2 * f), s * (0.1 * b + 0.05 - 0.05 * f)); P['wing' + n].scale.x = 1 - 0.5 * f;
+        P['tip' + n].rotation.set(0, s * (0.16 * b + 0.12 * f), s * (0.07 * b - 1.0 * f));
+        P['frill' + n].rotation.y = s * 0.12 * Math.sin(t * 1.3);
+      }
+      const hang = f * (1 - q);
+      for (let i = 0; i < 5; i++) P['tail' + i].rotation.set(((i ? 0.17 : -0.75) * (1 - hang) + (i ? 0.03 : -1.42) * hang) * (1 - q) + (i ? 0 : -0.1) * q, (0.13 + 0.1 * run) * Math.sin(t * 1.6 - i * 0.6) * (1 - f) + 0.72 * q, 0);
+      const c = t % 11, fire = keloSmooth(8.4, 8.8, c) * (1 - keloSmooth(10, 10.6, c)) * (1 - R.tight) * (1 - R.hat);
+      P.jaw.rotation.x = 0.06 + 0.03 * Math.sin(t * 1.9) + 0.28 * fire; P.breath.visible = fire > 0.02; P.breath.scale.set(0.4 + 0.6 * fire, 0.4 + 0.6 * fire, fire * (0.85 + 0.15 * Math.sin(t * 23)) + 0.001); P.heart.scale.setScalar(1 + 0.08 * Math.sin(t * 2.6) + 0.25 * fire);
     }
   },
   {
@@ -1387,48 +1298,23 @@ const KELO_SKINS = [
           { kind: 'box', w: 0.092, h: 0.09, l: 0.17, toe: 0.04, sole: 0.016, lift: 0.052, toeH: 0.66, shaft: 0.13 },
           { ears: 'none', antenna: false, mouth: true, cheeks: true, face: { yc: 0.31, hy: 0.13, phi: 1.1 }, faceFrame: 'cream', eyes: { y: 0.33, phi: 0.33, r: 0.062, lift: 0.036, mouthDy: 0.1 }, belly: { yc: 0.22, w: 0.001, h: 0.001, hy: 0.001 }, pack: { w: 0.001, h: 0.001, d: 0.001 }, pelvisMat: 'cover' }),
         view: { yaw: 0.35, elev: 0.03 },
-        parts(M, R, add) {
-          const H = R.headProfile, chrome = new THREE.MeshStandardMaterial({ color: 0xe8e4f4, metalness: 1, roughness: 0.14 }), dark = M.rubber;
-          // the mirror ball: rows of little flat mirrors, turning round his head; his face is a visor that stays put
-          const rows = 15, tiles = [], cols = [0xffffff, 0xffc4ea, 0xbdf2ff, 0xe2ccff, 0xfff3c0].map(c => new THREE.Color(c)), pos = [], nor = [], col = [], v3 = (a, b, r) => [Math.cos(b) * Math.sin(a) * r, 0.31 + Math.sin(b) * r, Math.cos(b) * Math.cos(a) * r];
-          for (let j = 0; j < rows; j++) { const b0 = -Math.PI / 2 + Math.PI * j / rows, b1 = b0 + Math.PI / rows * 0.9, mid = (b0 + b1) / 2, n = Math.max(4, Math.round(Math.cos(mid) * 34)); for (let i = 0; i < n; i++) { const a0 = i / n * Math.PI * 2, a1 = a0 + Math.PI * 2 / n * 0.9, q = [v3(a0, b0, 0.317), v3(a1, b0, 0.317), v3(a1, b1, 0.317), v3(a0, b1, 0.317)], tl = 0.14 * Math.sin(i * 12.9 + j * 78.2), N0 = v3((a0 + a1) / 2 + tl, mid + tl * 0.7, 1); N0[1] -= 0.31; const c = cols[(i * 7 + j * 3) % 5]; [0, 1, 2, 0, 2, 3].forEach(k => { pos.push(...q[k]); nor.push(...N0); col.push(c.r, c.g, c.b); }); } }
-          const ball = new THREE.BufferGeometry(); ball.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); ball.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); ball.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-          R.ball = skinMoving(R.head, keloMesh(ball, new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 0.06, envMapIntensity: 1.8, emissive: 0x6a4a80, emissiveIntensity: 0.25 })), add);
-          // his face plate, off the ball, in a mint rim, and headphones over the top
-          add(R.head, keloMesh(keloPatchGeometry(H, 1, 1, { yc: 0.31, hy: 0.15, phi: 1.2 }, 0.018, 0.2), M.cream)); add(R.head, keloMesh(keloPatchGeometry(H, 1, 1, { yc: 0.31, hy: 0.122, phi: 1.08 }, 0.024, 0.2), M.glass, { shadow: false }));
-          [-1, 1].forEach(s => { add(R.head, keloMesh(new THREE.CylinderGeometry(0.115, 0.125, 0.075, 28).rotateZ(s * Math.PI / 2), M.shell, { pos: [s * 0.345, 0.31, 0] })); add(R.head, keloMesh(new THREE.TorusGeometry(0.08, 0.014, 8, 28).rotateY(Math.PI / 2), M.cream, { pos: [s * 0.385, 0.31, 0] })); });
-          add(R.head, keloMesh(new THREE.TorusGeometry(0.352, 0.026, 10, 34, Math.PI), M.shell, { pos: [0, 0.31, 0] }));
-          // the boombox: two speakers that thump, a tape deck, level lights, a tuner, a carrying handle behind his neck
-          const f = 0.14; R.cones = [];
-          [-1, 1].forEach(s => {
-            const x = s * 0.146; add(R.body, keloMesh(new THREE.TorusGeometry(0.092, 0.013, 8, 32), chrome, { pos: [x, 0.17, f] })); add(R.body, keloMesh(new THREE.CircleGeometry(0.09, 28), dark, { pos: [x, 0.17, f - 0.002], shadow: false }));
-            const c = keloMesh(new THREE.LatheGeometry([[0, 0.012], [0.03, 0.006], [0.034, -0.004], [0.072, 0.014], [0.086, 0.004]].map(v => new THREE.Vector2(...v)), 28).rotateX(Math.PI / 2), M.cover, { pos: [x, 0.17, f + 0.006] }); c.material = M.cover; R.cones.push(skinMoving(R.body, c, add));
-            add(R.body, keloMesh(new THREE.TorusGeometry(0.036, 0.008, 6, 22), chrome, { pos: [x, 0.33, f] })); add(R.body, keloMesh(new THREE.SphereGeometry(0.028, 14, 8).scale(1, 1, 0.4), M.amber, { pos: [x, 0.33, f] }));
-          });
-          add(R.body, keloMesh(keloRoundedBox(0.1, 0.075, 0.02, 0.012, 0.004), chrome, { pos: [0, 0.14, f - 0.002] })); add(R.body, keloMesh(keloRoundedBox(0.082, 0.052, 0.012, 0.008, 0.002), M.glass, { pos: [0, 0.142, f + 0.007], shadow: false }));
-          [-1, 1].forEach(s => { const w = keloMesh(skinGearGeometry(0.014, 6, 0.006, 0.45), M.amber, { pos: [s * 0.02, 0.142, f + 0.016], shadow: false }); (R.spools = R.spools || []).push(skinMoving(R.body, w, add)); });
-          [-2, -1, 0, 1, 2].forEach(i => add(R.body, keloMesh(keloRoundedBox(0.016, 0.014, 0.02, 0.004, 0.002), i ? M.cream : M.amber, { pos: [i * 0.02, 0.083, f + 0.002], shadow: false })));
-          add(R.body, keloMesh(keloRoundedBox(0.17, 0.1, 0.012, 0.012, 0.003), M.glass, { pos: [0, 0.32, f - 0.002], shadow: false }));
-          R.bars = [0x4affc8, 0x5ad8ff, 0x9a8aff, 0xff7ae0, 0xff9a6a, 0xffe45a, 0x7dff7a].map((c, i) => { const b = keloMesh(new THREE.BoxGeometry(0.014, 0.08, 0.006).translate(0, 0.04, 0), skinGlow(c, 1), { pos: [(i - 3) * 0.0215, 0.28, f + 0.007], shadow: false }); return skinMoving(R.body, b, add); });
-          // flared trousers: they swing out from the knee; a belt of stars
-          const flare = keloGrid(26, 6, (u, v) => { const a = u * Math.PI * 2, r = 0.074 + 0.058 * v * v + 0.006 * Math.sin(a * 5) * v; return [Math.sin(a) * r, -0.06 - 0.325 * v, Math.cos(a) * r * 1.05]; }, true), satin = new THREE.MeshPhysicalMaterial({ color: 0x8a5ae6, roughness: 0.4, sheen: 1, sheenColor: new THREE.Color(0xffa8f0), side: THREE.DoubleSide });
-          ['lKnee', 'rKnee'].forEach((k, i) => { add(R[k], keloMesh(flare, satin)); add(R[k], keloMesh(new THREE.TorusGeometry(0.133, 0.009, 6, 28).rotateX(Math.PI / 2), M.amber, { pos: [0, -0.383, 0] })); const s = i ? 1 : -1; [0.12, 0.2, 0.28].forEach(y => add(R[k], keloMesh(new THREE.OctahedronGeometry(0.018, 0), M.amber, { pos: [s * (0.08 + (y - 0.06) * (y - 0.06) * 0.55), -y, 0], shadow: false }))); });
-          // skates: four glowing wheels, trucks, a toe stop
-          const wheel = new THREE.LatheGeometry([[0.012, -0.018], [0.026, -0.018], [0.031, -0.01], [0.031, 0.01], [0.026, 0.018], [0.012, 0.018]].map(v => new THREE.Vector2(...v)), 18).rotateZ(Math.PI / 2), pair = skinMerge([[wheel, [-0.058, 0, 0]], [wheel, [0.058, 0, 0]]]), glows = [skinGlow(0xffe45a, 1), skinGlow(0x5affea, 1)]; R.rollers = [];
-          ['lFoot', 'rFoot'].forEach(k => { [-0.07, 0.13].forEach((z, j) => { { const w = keloMesh(pair, glows[j], { pos: [0, -R.ankleY + 0.031, z] }); R.rollers.push(skinMoving(R[k], w, add)); } add(R[k], keloMesh(new THREE.CylinderGeometry(0.009, 0.009, 0.12, 8).rotateZ(Math.PI / 2), chrome, { pos: [0, -R.ankleY + 0.031, z] })); add(R[k], keloMesh(keloRoundedBox(0.05, 0.03, 0.04, 0.008, 0.003), chrome, { pos: [0, -R.ankleY + 0.045, z] })); }); add(R[k], keloMesh(new THREE.CylinderGeometry(0.02, 0.024, 0.03, 14).rotateX(0.7), M.cover, { pos: [0, -R.ankleY + 0.045, 0.2] })); });
+        model: true, under: ['coneL', 'coneR', 'spoolL', 'spoolR', 'bar0', 'bar1', 'bar2'],
+        stuff() {
+          const lit = c => skinGlow(c, 1), mirror = (c, r) => new THREE.MeshStandardMaterial({ color: c, metalness: 1, roughness: r, emissive: 0x7a5a90, emissiveIntensity: 0.34 });
+          return { chrome: new THREE.MeshStandardMaterial({ color: 0xe8e4f4, metalness: 1, roughness: 0.14 }), satin: new THREE.MeshPhysicalMaterial({ color: 0x8a5ae6, roughness: 0.4, sheen: 1, sheenColor: new THREE.Color(0xffa8f0), side: THREE.DoubleSide }),
+            mirror0: mirror(0xffffff, 0.06), mirror1: mirror(0xffc4ea, 0.08), mirror2: mirror(0xbdf2ff, 0.05), glow: lit(0xff6ad8), bar0: lit(0x4affc8), bar1: lit(0xff7ae0), bar2: lit(0xffe45a), wheel0: lit(0xffe45a), wheel1: lit(0x5affea) };
         },
-        update(R, dt) {
-          const t = skinNow(), run = skinStride(R), beat = Math.pow(Math.max(0, Math.sin(t * Math.PI * 2)), 6); R.roll = (R.roll || 0) + (dt || 0.016) * run * 16;
-          if (R.ball) { R.ball.position.set(0, 0, 0); R.ball.rotation.y = t * 0.7; }
-          (R.cones || []).forEach(c => { c.position.z = 0.146 + 0.012 * beat; });
-          (R.bars || []).forEach((b, i) => { b.scale.y = 0.16 + 0.84 * Math.abs(Math.sin(t * (2.3 + i * 0.71) + i * 1.9)) * (0.55 + 0.45 * beat); });
-          (R.spools || []).forEach(w => { w.rotation.z = -t * 2; }); (R.rollers || []).forEach(w => { w.rotation.x = R.roll; });
+        // the ball turns, the speakers thump, the level lights dance, the tape winds, the skates roll with his step
+        update(R, dt = 1 / 60) {
+          const t = skinNow(), run = skinStride(R), P = R.parts, beat = Math.pow(Math.max(0, Math.sin(t * Math.PI * 2)), 6); if (!P) return; R.roll = (R.roll || 0) + dt * run * 16;
+          P.ball.rotation.y = t * 0.7; for (const s of ['L', 'R']) { P['cone' + s].position.z = P['cone' + s].userData.home.z + 0.012 * beat; P['spool' + s].rotation.z = -t * 2; for (const k of [0, 1]) P['wheels' + k + s].rotation.x = R.roll; }
+          for (let i = 0; i < 3; i++) P['bar' + i].scale.y = 0.16 + 0.84 * Math.abs(Math.sin(t * (2.3 + i * 0.71) + i * 1.9)) * (0.55 + 0.45 * beat);
         }
       },
       // 15. Taxi
       {
         id: 'kuber_vip', name: 'Taxi', category: 'la', priceCents: 599, currency: 'USD', rarity: 'legendary',
-        blurb: 'A yellow taxi on two legs, with headlights, wipers and a lit Kuber sign.',
+        blurb: 'A yellow taxi on two legs, with doors for wings, headlights and a lit Kuber sign.',
         palette: { shell: { color: 0xffc414, metalness: 0.15, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.05 }, cream: { color: 0x14161b, metalness: 0.4, roughness: 0.2, clearcoat: 1 }, cover: { color: 0x14161b, metalness: 0.4, roughness: 0.25 }, joint: { color: 0x202329, roughness: 0.6 }, rubber: { color: 0x121317 }, seam: { color: 0x7a5a08 }, amber: { color: 0xdfe5ec, metalness: 1, roughness: 0.15 }, glass: { color: 0x0a1420, roughness: 0.03 }, eye: { color: 0xc8f2ff }, eyeGlow: { color: 0x4fc8ff, opacity: 0.5 }, led: { color: 0xffb020 } },
         shape: _shape({ kind: 'box', w: 0.52, h: 0.34, d: 0.42, r: 0.1 }, { kind: 'box', w: 0.46, h: 0.5, d: 0.3, r: 0.08 },
           { kind: 'capsule', shoulder: 0.09, upper: [0.066, 0.056], upperMat: 'cover', elbow: 0.056, fore: [0.076, 0.062] },
@@ -1436,39 +1322,21 @@ const KELO_SKINS = [
           { kind: 'box', w: 0.104, h: 0.1, l: 0.19, toe: 0.05, sole: 0.026, toeH: 0.62, mat: 'cream' },
           { ears: 'none', antenna: false, mouth: true, cheeks: false, face: { yc: 0.185, w: 0.44, h: 0.23 }, faceFrame: 'amber', eyes: { y: 0.2, x: 0.1, r: 0.058, mouthDy: 0.085 }, belly: { yc: 0.22, w: 0.001, h: 0.001, hy: 0.001 }, pack: { w: 0.001, h: 0.001, d: 0.001 }, pelvisMat: 'cover' }),
         view: { yaw: 0.45, elev: 0.05 },
-        parts(M, R, add) {
-          const chrome = M.amber, z = 0.15, black = M.cover, lamp = new THREE.MeshBasicMaterial({ color: 0xfff4cf });
-          const check = skinTexture('chequer', 128, 32, g => { for (let y = 0; y < 2; y++) for (let x = 0; x < 8; x++) { g.fillStyle = (x + y) % 2 ? '#111318' : '#f6f7f9'; g.fillRect(x * 16, y * 16, 16, 16); } }), cm = new THREE.MeshStandardMaterial({ map: check, roughness: 0.3 });
-          // the grille with its upright bars, headlights, indicators, a bumper and a number plate
-          add(R.body, keloMesh(keloRoundedBox(0.2, 0.15, 0.03, 0.03, 0.008), chrome, { pos: [0, 0.24, z + 0.004] })); add(R.body, keloMesh(keloRoundedBox(0.17, 0.12, 0.02, 0.02, 0.004), black, { pos: [0, 0.24, z + 0.014], shadow: false }));
-          add(R.body, keloMesh(skinMerge(Array.from({ length: 7 }, (_, i) => [keloRoundedBox(0.009, 0.118, 0.014, 0.004, 0.002), [(i - 3) * 0.0235, 0.24, z + 0.024]])), chrome));
-          [-1, 1].forEach(s => { add(R.body, keloMesh(new THREE.LatheGeometry([[0, 0], [0.062, 0], [0.066, 0.02], [0.058, 0.04], [0.05, 0.034], [0.046, 0.02]].map(v => new THREE.Vector2(...v)), 28).rotateX(Math.PI / 2), chrome, { pos: [s * 0.162, 0.25, z] })); add(R.body, keloMesh(new THREE.SphereGeometry(0.049, 20, 10).scale(1, 1, 0.35), lamp, { pos: [s * 0.162, 0.25, z + 0.024], shadow: false })); });
-          R.turn = [-1, 1].map(s => skinMoving(R.body, keloMesh(keloRoundedBox(0.055, 0.02, 0.02, 0.008, 0.003), new THREE.MeshBasicMaterial({ color: 0xff8a10 }), { pos: [s * 0.162, 0.165, z + 0.006], shadow: false }), add));
-          add(R.body, keloMesh(keloGrid(14, 24, (u, v) => { const a = u * Math.PI * 2, q = v * 2 - 1, e = Math.pow(Math.max(0, 1 - Math.pow(Math.abs(q), 10)), 0.5); return [q * 0.245, 0.125 + Math.sin(a) * 0.026 * e, z + 0.015 - 0.05 * q * q + Math.cos(a) * 0.024 * e]; }, true), chrome));
-          const plate = (t, w, h, bg, fg) => { const T = skinTexture('plate' + t + bg, 256, 96, g => { g.fillStyle = bg; g.fillRect(0, 0, 256, 96); g.strokeStyle = fg; g.lineWidth = 6; g.strokeRect(6, 6, 244, 84); g.fillStyle = fg; g.font = 'bold 66px Arial, Helvetica, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, 128, 52, 226); }); return new THREE.PlaneGeometry(w, h).toNonIndexed && [new THREE.PlaneGeometry(w, h), T]; };
-          const [pg, pt] = plate('VIP 1', 0.12, 0.045, '#f4f6f8', '#14161b'); add(R.body, keloMesh(pg, new THREE.MeshStandardMaterial({ map: pt, roughness: 0.5 }), { pos: [0, 0.125, z + 0.042], shadow: false }));
-          // a bonnet over the grille with a chrome star, black tie; chequers down both doors, door handles; tail lamps
-          add(R.body, keloMesh(keloRoundedBox(0.4, 0.03, 0.09, 0.012, 0.008), M.shell, { pos: [0, 0.345, z + 0.012], rot: [0.25, 0, 0] })); add(R.body, keloMesh(new THREE.OctahedronGeometry(0.02, 0).scale(1, 1.6, 1), chrome, { pos: [0, 0.385, z + 0.02] }));
-          [-1, 1].forEach(s => { const b = keloMesh(new THREE.PlaneGeometry(0.22, 0.055), cm, { pos: [s * 0.2515, 0.2, 0], shadow: false }); b.rotation.y = s * Math.PI / 2; add(R.body, b); add(R.body, keloMesh(keloRoundedBox(0.012, 0.014, 0.05, 0.005, 0.002), chrome, { pos: [s * 0.253, 0.29, -0.03] })); add(R.body, keloMesh(keloRoundedBox(0.07, 0.045, 0.02, 0.012, 0.004), new THREE.MeshBasicMaterial({ color: 0xe0201a }), { pos: [s * 0.15, 0.25, -z - 0.008], shadow: false })); });
-          add(R.body, keloMesh(keloRoundedBox(0.24, 0.17, 0.09, 0.03, 0.01), black, { pos: [0, 0.33, -z - 0.04] })); add(R.body, keloMesh(keloRoundedBox(0.3, 0.02, 0.03, 0.008, 0.003), chrome, { pos: [0, 0.12, -z - 0.012] }));
-          // the cab: a black roof, wing mirrors, wipers that sweep, and the lit sign
-          add(R.head, keloMesh(keloRoundedBox(0.49, 0.045, 0.4, 0.02, 0.012), black, { pos: [0, 0.345, 0] }));
-          [-1, 1].forEach(s => { add(R.head, keloMesh(keloRoundedBox(0.09, 0.02, 0.02, 0.008, 0.003), black, { pos: [s * 0.29, 0.13, 0.13] })); add(R.head, keloMesh(keloRoundedBox(0.045, 0.1, 0.05, 0.02, 0.008), M.shell, { pos: [s * 0.345, 0.15, 0.13] })); add(R.head, keloMesh(new THREE.PlaneGeometry(0.03, 0.075), chrome, { pos: [s * 0.345, 0.15, 0.104], rot: [0, Math.PI, 0], shadow: false })); const win = keloMesh(keloRoundedBox(0.006, 0.16, 0.24, 0.03, 0.002), M.glass, { pos: [s * 0.262, 0.2, -0.03], shadow: false }); add(R.head, win); });
-          R.wipers = [-1, 1].map(s => { const w = new THREE.Group(); w.position.set(s * 0.09 - 0.05, 0.075, 0.24); w.add(keloMesh(keloRoundedBox(0.007, 0.15, 0.006, 0.002, 0.001).translate(0, 0.075, 0), M.rubber, { shadow: false })); return skinMoving(R.head, w, add); });
-          const [, st] = plate('KUBER', 1, 1, '#ffd95a', '#20180a'), sm = new THREE.MeshBasicMaterial({ map: st }), sign = new THREE.Group(); sign.position.set(0, 0.435, 0);
-          sign.add(keloMesh(keloRoundedBox(0.36, 0.13, 0.1, 0.03, 0.01), skinGlow(0xffc93a, 1), { shadow: false })); [0, Math.PI].forEach(a => { const p = keloMesh(new THREE.PlaneGeometry(0.33, 0.105), sm, { shadow: false }); p.rotation.y = a; p.position.z = a ? -0.0615 : 0.0615; sign.add(p); }); R.sign = skinMoving(R.head, sign, add); R.signM = [sm, sign.children[0].material];
-          // wheels at his heels, wheel-arch shoulders, headlight knees
-          const tyre = new THREE.LatheGeometry([[0.05, -0.024], [0.07, -0.024], [0.078, -0.016], [0.078, 0.016], [0.07, 0.024], [0.05, 0.024]].map(v => new THREE.Vector2(...v)), 26).rotateZ(Math.PI / 2), hub = skinMerge([[new THREE.CylinderGeometry(0.052, 0.052, 0.034, 20).rotateZ(Math.PI / 2)], ...[0, 1, 2, 3, 4].map(i => [new THREE.BoxGeometry(0.046, 0.014, 0.085), [0, 0, 0], [i * Math.PI / 5, 0, 0]])]);
-          R.wheels = ['lFoot', 'rFoot'].map((k, i) => { const g = new THREE.Group(); g.position.set((i ? 1 : -1) * 0.135, -R.ankleY + 0.08, -0.085); g.add(keloMesh(tyre, M.rubber), keloMesh(hub, chrome)); return skinMoving(R[k], g, add); });
-          ['lArm', 'rArm'].forEach((k, i) => { skinLean(R, k, 0.6, add).add(keloMesh(skinCapGeometry(0.118, 1.3).rotateX(-Math.PI / 2), M.shell, { pos: [0, 0.008, 0] })); });
-          ['lKnee', 'rKnee'].forEach(k => { add(R[k], keloMesh(new THREE.TorusGeometry(0.042, 0.011, 8, 22), chrome, { pos: [0, -0.02, 0.078] })); add(R[k], keloMesh(new THREE.SphereGeometry(0.038, 16, 8).scale(1, 1, 0.4), lamp, { pos: [0, -0.02, 0.078], shadow: false })); });
+        model: true, under: ['front'],
+        stuff() {
+          const lit = c => new THREE.MeshBasicMaterial({ color: c }), check = skinTexture('chequer', 128, 32, g => { for (let y = 0; y < 2; y++) for (let x = 0; x < 8; x++) { g.fillStyle = (x + y) % 2 ? '#111318' : '#f6f7f9'; g.fillRect(x * 16, y * 16, 16, 16); } });
+          const plate = (t, bg, fg) => skinTexture('plate' + t + bg, 256, 96, g => { g.fillStyle = bg; g.fillRect(0, 0, 256, 96); g.strokeStyle = fg; g.lineWidth = 6; g.strokeRect(6, 6, 244, 84); g.fillStyle = fg; g.font = 'bold 66px Arial, Helvetica, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, 128, 52, 226); });
+          return { lamp: lit(0xfff4cf), tail: lit(0xe0201a), turn: lit(0x6a3204), sign: lit(0xffc93a), kuber: new THREE.MeshBasicMaterial({ map: plate('KUBER', '#ffd95a', '#20180a') }), chequer: new THREE.MeshStandardMaterial({ map: check, roughness: 0.3 }), plate: new THREE.MeshStandardMaterial({ map: plate('VIP 1', '#f4f6f8', '#14161b'), roughness: 0.5 }) };
         },
-        update(R, dt) {
-          const t = skinNow(), run = skinStride(R), k = 0.86 + 0.14 * Math.sin(t * 2.4); R.roll = (R.roll || 0) + (dt || 0.016) * run * 9;
-          (R.signM || []).forEach((m, i) => m.color.setRGB(i ? k : 0.9 + 0.1 * k, i ? k * 0.7 : 0.9 + 0.1 * k, i ? k * 0.15 : 0.9 + 0.1 * k));
-          (R.turn || []).forEach((m, i) => m.material.color.setHex((t * 1.4 + (run > 0.1 ? 0 : 0)) % 1 < 0.5 && Math.floor(t / 6) % 2 === i ? 0xffa020 : 0x6a3204));
-          const w = t % 9 < 1.6 ? 0.5 - 0.5 * Math.cos(t % 9 / 1.6 * Math.PI * 4) : 0; (R.wipers || []).forEach(g => { g.rotation.z = 1.35 - 1.7 * w; });
-          (R.wheels || []).forEach(g => { g.rotation.x = R.roll; });
+        // the sign glows, an indicator blinks (left, then right), the wipers sweep now and then, his doors beat like wings and close where there is little room, his wheels roll with his step
+        update(R, dt = 1 / 60) {
+          const t = skinNow(), run = skinStride(R), k = 0.86 + 0.14 * Math.sin(t * 2.4), P = R.parts; if (!P) return; R.roll = (R.roll || 0) + dt * run * 9;
+          P.sign.children.forEach(m => { const s = m.material.userData.slot; if (s === 'sign') m.material.color.setRGB(k, k * 0.58, k * 0.05); else if (s === 'kuber') m.material.color.setScalar(0.9 + 0.1 * k); });
+          const on = t * 1.4 % 1 < 0.5, side = Math.floor(t / 6) % 2; P.turnL.scale.setScalar(on && !side ? 1.12 : 1); P.turnR.scale.setScalar(on && side ? 1.12 : 1);
+          ['turnL', 'turnR'].forEach((n, i) => { const m = P[n].children[0]; if (!R[n]) { R[n] = m.material = m.material.clone(); m.material.userData.slot = 'turn'; } m.material.color.setHex(on && side === i ? 0xffa020 : 0x6a3204); });
+          const w = t % 9 < 1.6 ? 0.5 - 0.5 * Math.cos(t % 9 / 1.6 * Math.PI * 4) : 0; P.wiperL.rotation.z = P.wiperR.rotation.z = 1.35 - 1.7 * w; P.wheelL.rotation.x = P.wheelR.rotation.x = R.roll;
+          for (const [n, s] of [['L', -1], ['R', 1]]) P['door' + n].rotation.set(0, s * (0.42 + 0.1 * Math.sin(t * (1.4 + run * 5)) * (1 - R.tight) + 1.02 * R.tight), s * (0.16 + run * 0.12) * (1 - R.tight));
+          P.sign.scale.y = 1 - 0.85 * R.hat; P.sign.position.y = P.sign.userData.home.y - 0.05 * R.hat;
         }
       },
       // 16. Northern Lights
@@ -1577,33 +1445,15 @@ const KELO_SKINS = [
           { kind: 'dome', w: 0.075, h: 0.09, l: 0.16, toe: 0.045, mat: 'shell' },
           { ears: 'none', antenna: false, mouth: false, cheeks: false, neck: false, waist: false, face: null, eyes: { y: 0.35, phi: 0, r: 0.07, one: true, sx: 1.5, sy: 0.62, lift: 0.022 }, belly: { yc: 0.45, hy: 0.001, phi: 0.01 }, pack: { w: 0.001, h: 0.001, d: 0.001 }, pelvis: { profile: [[0, -0.16], [0.05, -0.1], [0.13, 0.0], [0.14, 0.05], [0.07, 0.09], [0, 0.1]], sx: 1.05, sz: 0.8 }, pelvisMat: 'shell' }),
         view: { yaw: 0.4, elev: 0.02 },
-        parts(M, R, add) {
-          const glass = skinStuff('obsidian', 0x2a2536, { flatShading: true, clearcoat: 1, clearcoatRoughness: 0.02 }), gold = M.frame;
-          // a long shard with sharp faces: n sides, thick in the middle, a point at both ends
-          const shard = (l, w, n = 5) => keloGrid(n, 3, (u, v) => { const a = u * Math.PI * 2 + 0.4, j = Math.round(v * 3), r = [0, 1, 0.8, 0][j] * w; return [Math.sin(a) * r, (([0, 0.32, 0.66, 1][j]) - 0.5) * l, Math.cos(a) * r * 0.55]; }, true).toNonIndexed();
-          // light runs through him: a column from hips to chest, chest to head
-          add(R.body, keloMesh(new THREE.LatheGeometry([[0.05, 0.04], [0.03, 0.12], [0.026, 0.2], [0.05, 0.3]].map(v => new THREE.Vector2(...v)), 16), gold, { shadow: false })); add(R.body, keloMesh(new THREE.CylinderGeometry(0.02, 0.03, 0.2, 12), gold, { pos: [0, 0.68, 0], shadow: false }));
-          // shards round his waist, breathing in and out
-          R.ribs = Array.from({ length: 8 }, (_, i) => { const a = i / 8 * Math.PI * 2, m = keloMesh(shard(0.2 + (i % 2) * 0.06, 0.05), glass); m.userData.a = a; m.rotation.set(0, a, 0); return skinMoving(R.body, m, add); });
-          // plates on his arms and legs, standing off the light; blades on shoulders and hands
-          const plates = (k, r, y0, len, n, w) => add(R[k], keloMesh(skinMerge(Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2 + 0.5; return [shard(len * (0.85 + 0.25 * (i % 2)), w), [Math.sin(a) * r, y0 - len * 0.5, Math.cos(a) * r], [0, a, 0]]; })), glass));
-          ['lArm', 'rArm'].forEach(k => plates(k, 0.052, -0.05, 0.27, 4, 0.042)); ['lElbow', 'rElbow'].forEach(k => plates(k, 0.055, -0.035, 0.26, 5, 0.04)); ['lLeg', 'rLeg'].forEach(k => plates(k, 0.066, -0.05, 0.36, 5, 0.05)); ['lKnee', 'rKnee'].forEach(k => plates(k, 0.066, -0.05, 0.36, 5, 0.052));
-          ['lArm', 'rArm'].forEach((k, i) => { const s = i ? 1 : -1; skinLean(R, k, 0.9, add).add(keloMesh(skinMerge([[shard(0.36, 0.075), [s * 0.06, 0.1, 0], [0, 0, -s * 0.75]], [shard(0.25, 0.055), [s * 0.1, 0.03, 0.02], [0, 0, -s * 1.25]], [shard(0.2, 0.045), [s * 0.02, 0.12, -0.03], [0, 0, -s * 0.25]]]), glass)); });
-          // cracks of light over the black: head and chest
-          const crack = (bone, prof, sx, sz, pts) => add(bone, keloMesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(([y, a]) => keloOnSurface(keloProfileR(prof, y), y, a, sx, sz, 0.002).p), false, 'catmullrom', 0.05), 26, 0.0055, 5, false), gold, { shadow: false }));
-          [[[0.7, 0.2], [0.62, -0.25], [0.52, 0.12], [0.43, -0.1]], [[0.25, 0.1], [0.18, -0.4], [0.12, 0.1]], [[0.5, 0.9], [0.4, 1.3], [0.3, 1.0]], [[0.5, -1.0], [0.38, -1.4], [0.26, -1.0]], [[0.62, 2.6], [0.46, 3.3], [0.3, 2.8]]].forEach(p => crack(R.head, R.headProfile, R.HSX, R.HSZ, p));
-          [[[0.56, 0.1], [0.5, -0.12], [0.43, 0.16], [0.32, -0.05]], [[0.5, -0.12], [0.47, -0.7], [0.4, -0.95]], [[0.43, 0.16], [0.45, 0.7], [0.38, 1.1]], [[0.55, 3.0], [0.45, 3.4], [0.33, 3.0]]].forEach(p => crack(R.body, R.torsoProfile, R.TSX, R.TSZ, p));
-          // a crown of shards hanging over his head, and the ring of gold dust behind it
-          const crown = new THREE.Group(); crown.add(keloMesh(skinMerge(Array.from({ length: 9 }, (_, i) => { const a = i / 9 * Math.PI * 2; return [shard(0.17 + (i % 3) * 0.05, 0.03), [Math.sin(a) * 0.24, 0, Math.cos(a) * 0.24], [Math.cos(a) * 0.35, 0, -Math.sin(a) * 0.35]]; })), glass)); R.crown = skinMoving(R.head, crown, add);
-          const dust = skinTexture('golddust', 256, 64, (g, N, r) => { g.clearRect(0, 0, N, 64); for (let i = 0; i < 1500; i++) { const y = 32 + (r() + r() + r() - 1.5) * 38; g.fillStyle = `rgba(255,${170 + r() * 80 | 0},${40 + r() * 120 | 0},${0.35 + r() * 0.65})`; g.fillRect(r() * N, y, 1 + r() * 6, 1 + r() * 1.2); } });
-          const disc = keloMesh(keloGrid(72, 1, (u, v) => { const a = u * Math.PI * 2, r = 0.34 + 0.24 * v; return [Math.sin(a) * r, Math.cos(a) * r, 0]; }), new THREE.MeshBasicMaterial({ map: dust, transparent: true, depthWrite: false, side: THREE.DoubleSide }), { pos: [0, 0.36, -0.27], shadow: false }); disc.renderOrder = 2;
-          const uv = disc.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * 4); R.disc = skinMoving(R.head, disc, add);
-        },
+        model: true, hood: [1.05, 1.22, 1.2], under: ['whirl'], effects: ['dust', 'splinter', 'disc', 'halo', 'crown', 'whirl', 'ribs0', 'ribs1'],
+        stuff: () => ({ splinter: new THREE.MeshPhysicalMaterial({ color: 0x2a2536, metalness: 0.25, roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.02 }),
+          dust: new THREE.MeshBasicMaterial({ map: skinTexture('golddust', 256, 64, (g, N, r) => { g.clearRect(0, 0, N, 64); for (let i = 0; i < 1500; i++) { const y = 32 + (r() + r() + r() - 1.5) * 38; g.fillStyle = `rgba(255,${170 + r() * 80 | 0},${40 + r() * 120 | 0},${0.35 + r() * 0.65})`; g.fillRect(r() * N, y, 1 + r() * 6, 1 + r() * 1.2); } }), transparent: true, depthWrite: false, side: THREE.DoubleSide }) }),
+        // the ring behind his head turns, the hole in his chest draws light in, splinters circle his waist, a crown of them hangs over him
         update(R) {
-          const t = skinNow(), run = skinStride(R);
-          (R.ribs || []).forEach((m, i) => { const r = 0.135 + 0.022 * Math.sin(t * 1.3 + i * 0.8) + run * 0.02, a = m.userData.a; m.position.set(Math.sin(a) * r, 0.2 + 0.03 * Math.sin(t * 0.9 + i * 1.7), Math.cos(a) * r * 0.85); });
-          if (R.crown) { R.crown.position.y = 0.66 + 0.025 * Math.sin(t * 1.1); R.crown.rotation.y = -t * 0.45; }
-          if (R.disc) R.disc.rotation.z = t * 0.22;
+          const t = skinNow(), run = skinStride(R), P = R.parts; if (!P) return;
+          P.disc.rotation.z = t * 0.22; P.disc.scale.setScalar(1 - 0.2 * R.tight); P.disc.children.forEach(m => { m.renderOrder = 2; }); P.whirl.children[0].renderOrder = 2; P.whirl.rotation.z = -t * 1.6; P.whirl.scale.setScalar(0.96 + 0.06 * Math.sin(t * 2.2));
+          P.ribs0.rotation.y = t * 0.35; P.ribs1.rotation.y = -t * 0.5; P.ribs0.position.y = P.ribs0.userData.home.y + 0.02 * Math.sin(t * 0.9); P.ribs1.position.y = P.ribs1.userData.home.y + 0.02 * Math.sin(t * 1.1 + 2); P.ribs0.scale.setScalar(1 + run * 0.08);
+          P.crown.position.y = P.crown.userData.home.y + 0.025 * Math.sin(t * 1.1) - 0.2 * R.hat; P.crown.rotation.y = -t * 0.45; P.crown.scale.setScalar(1 - 0.6 * R.hat);
         }
       }
     ];

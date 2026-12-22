@@ -86,7 +86,15 @@ def tube(P, r, seg=8, sub=4, flat=1, M=None):      # through points; r: one radi
 def cyl(rt, rb, h, seg=24, bev=0.006, M=None): return lathe([(0, -h / 2), (rb - bev, -h / 2), (rb, -h / 2 + bev), (rt, h / 2 - bev), (rt - bev, h / 2), (0, h / 2)], seg, sub=1, M=M)
 def box(w, h, d, r=0.012, seg=2, M=None):
     v = [(x * w / 2, y * h / 2, z * d / 2) for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)]
-    return bevel(xf(weld(mesh(v, [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)])), M or Matrix()), r, seg)
+    return fine(bevel(xf(weld(mesh(v, [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)])), M or Matrix()), r, seg), 0.1)
+def fine(o, most):      # big flat faces cut up, so that the shade baked into their corners is not the whole face's
+    b = bmesh.new(); b.from_mesh(o.data)
+    for ax in range(3):
+        E = [e for e in b.edges if e.calc_length() > most and max(range(3), key=lambda i: abs((e.verts[0].co - e.verts[1].co)[i])) == ax]
+        if E: n = max(e.calc_length() for e in E); bmesh.ops.subdivide_edges(b, edges=E, cuts=max(1, round(n / most * 1.2) - 0), use_grid_fill=True)
+    b.to_mesh(o.data); b.free(); return o
+def sticker(w, h, M):
+    o = grid(3, 1, lambda u, v: (((0, 0.004, 0.996, 1)[round(u * 3)] - 0.5) * w, (v - 0.5) * h, 0.0012 if 0.1 < u < 0.9 else -0.006)); [setattr(l, 'uv', ((0, 0.004, 0.996, 1)[round(l.uv[0] * 3)], l.uv[1])) for l in o.data.uv_layers.active.data]; return xf(o, M)      # a printed strip on a flat side, its ends tucked in
 def plate(pts, d, r=0.004, seg=1, M=None):      # an outline (x, y) made d thick (z)
     n = len(pts); return bevel(xf(weld(mesh([(x, y, z) for z in (-d / 2, d / 2) for x, y in pts], [tuple(range(n))[::-1], tuple(range(n, 2 * n))] + [(i, (i + 1) % n, (i + 1) % n + n, i + n) for i in range(n)])), M or Matrix()), r, seg)
 def mod(o, kind, **k):
@@ -196,12 +204,12 @@ def bury(M, clear=(), rays=48):      # what can never be seen goes: a face from 
             while up[i] != i: i = up[i]
             return i
         for (p, q), L2 in cross.items():
-            if p in lives and q in lives and any(i not in dead and j not in dead for i, j in L2): up[root(p)] = root(q)
+            if p in lives and q in lives and sum(i not in dead and j not in dead for i, j in L2) >= min(4, len(L2)): up[root(p)] = root(q)      # (a graze is no joint)
         near = {}
         for i, f in enumerate(F):
             for v in f: near.setdefault(key(V[v]), []).append(i)
         for (p, q), L2 in sorted(cross.items(), key=lambda e: len(e[1])):
-            if p in lives and q in lives and root(p) != root(q): up[root(p)] = root(q); back = set(sum(map(list, L2), [])); dead -= back; dead -= bridge(back, dead, F, V, near)
+            if p in lives and q in lives and root(p) != root(q): up[root(p)] = root(q); back = set(sum(map(list, L2), [])); dead -= back; dead -= bridge({i for i in back if part[i] == p}, dead, F, V, near) | bridge({i for i in back if part[i] == q}, dead, F, V, near)
         at = 0
         for slot, o in L:
             me = o.data; k = len(me.polygons); D = [i - at for i in dead if at <= i < at + k]; at += k; gone += len(D)
@@ -242,7 +250,8 @@ def shade(M, far=0.22, rays=20):      # contact shading: how much of the sky eac
                 g = max(0.3, 1 - 1.05 * s / rays); a.data[v.index].color = (g, g, g, 1)
 
 def save(name, real=(), out=None, clear=()):      # clear: slots one sees through
-    M = {}
+    M, mine = {}, {p[2].name for p in puts}
+    for o in [x for x in COL.objects if x.name not in mine]: bpy.data.objects.remove(o)      # (shapes only measured on)
     for n, slot, o, uv, ang in puts:
         me = o.data; uv = uv or ('m' if slot in real else None)
         for p in me.polygons: p.use_smooth = True
@@ -305,6 +314,7 @@ def pack(path):
             A = p['attributes']; P, a, _ = read(A['POSITION']); c = a['count']
             lo = [min(P[k::3]) for k in range(3)]; hi = [max(P[k::3]) for k in range(3)]; mid = [(x + y) / 2 for x, y in zip(lo, hi)]; ext = max(max(y - x for x, y in zip(lo, hi)) / 2, 1e-6)
             q = [round((P[i] - mid[i % 3]) / ext * 32767) for i in range(len(P))]; q4 = [w for i in range(c) for w in (*q[i * 3:i * 3 + 3], 0)]
+            assert 'COLOR_0' in A, 'no shade on ' + me['name'] + ' of ' + str([nd['name'] for nd in host[mi]])
             N, _, _ = read(A['NORMAL']); C, ca, k = read(A['COLOR_0']); top = {5121: 255, 5123: 65535, 5126: 1}[ca['componentType']]      # (the baked shade rides in the byte a normal leaves free)
             byte = lambda x: x - 256 if x > 127 else x
             n4 = [w for i in range(c) for w in (*[max(-127, min(127, round(x * 127))) for x in N[i * 3:i * 3 + 3]], byte(round(C[i * k] / top * 255)))]
@@ -380,3 +390,11 @@ def rock(r, k=0, M=None, amp=0.12, seg=9, rings=6): o = noisy(ball(r, seg, rings
 def blade(L, w, kind='leaf', cup=0.2, curl=0.2, nu=4, nv=8, wave=0, M=None):      # a petal or a leaf growing up +y from its stalk, facing +z
     q = (lambda v: sin(PI * min(1, 0.08 + v * 0.92)) ** 0.7) if kind == 'petal' else (lambda v: sin(PI * min(1, 0.03 + v * 0.97) ** 0.72) ** 0.9)
     return grid(nu, nv, lambda u, v: ((u * 2 - 1) * w * q(v), L * v, cup * w * (u * 2 - 1) ** 2 * q(v) - curl * L * v * v + wave * sin(v * 9 + u * 3) * w), False, M)
+def ballhead(r, drop, squash, n=16): return [(0 if i in (0, n) else r * cos(-PI / 2 + PI * i / n), -drop + (sin(-PI / 2 + PI * i / n) + 1) * r * squash) for i in range(n + 1)]      # js/skins.js skinBallHead
+def zigzag(P, amp, n, seed, r=0.008):      # a lightning bolt along a curve
+    import random; q = random.Random(seed); C = [along(P, i / n) for i in range(n + 1)]; C = [c if i in (0, n) else c + Vector((q.uniform(-amp, amp), q.uniform(-amp, amp), q.uniform(-amp, amp))) for i, c in enumerate(C)]
+    return tube(C, lambda t: r * (0.55 + 0.9 * sin(PI * t)), 4, 1)
+def web(A, B, C, D, nu=6, nv=8, scallop=0.16, billow=-0.05):      # a wing skin between two fingers A-B and C-D (roots A, C; tips B, D), its edge hanging in a curve
+    A, B, C, D = map(Vector, (A, B, C, D))
+    def f(u, v): k = u * (1 - scallop * sin(PI * v) * u); p = A.lerp(B, k).lerp(C.lerp(D, k), v); return p + Vector((0, 0, billow * sin(PI * v) * u))
+    return grid(nu, nv, f)

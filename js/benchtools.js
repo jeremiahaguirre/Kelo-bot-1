@@ -314,8 +314,15 @@ async function benchStepTo(x, z) {
       await benchTurn(Math.atan2(x - state.botPos.x, z - state.botPos.z));
       state.targetPos = { x, z };
       const there = await waitForArrival(8000);
-      // (round to the machine over a moment, the piece going with him)
-      await benchTurn(WORK_BENCH.face);
+      // (round to the machine over a moment, the piece going with him, the last bit of the way too: his walk ends up to a
+      // third of a unit short, and from there his far hand was 20.8 cm off the piece as he laid it back, BUG-185)
+      const p0 = { ...state.botPos }, d = Math.hypot(x - p0.x, z - p0.z);
+      const turned = benchTurn(WORK_BENCH.face);
+      if (d > 0.02 && d < 0.35) {
+        const t0 = performance.now(), ms = 250 + d * 1200;
+        for (let k = 0; k < 1;) { k = Math.min(1, (performance.now() - t0) / ms); const e = k * k * (3 - 2 * k); state.botPos = { x: p0.x + (x - p0.x) * e, z: p0.z + (z - p0.z) * e }; state.targetPos = { ...state.botPos }; await keloNextFrame(); }
+      }
+      await turned;
       await benchWait(250);
       return there !== false || Math.hypot(state.botPos.x - x, state.botPos.z - z) < 0.3;
     }

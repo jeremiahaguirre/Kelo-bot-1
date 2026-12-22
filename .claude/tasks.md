@@ -330,7 +330,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-239 [measured, Driving #26; on main too] The gas cylinder cart stands at (19.6, -14.0) in the only truck lane past the town (x 14.1 to 20.8): 2 of 3 concrete trips got stuck at the yard corner with it there. The cart stands at (22.6, -14.0) on fix/driving-hands2 f01c5426 (same fence, other side). In the same lane, once he owns them, not tested: barrow (17, -19.4), compactor (16.5, -16.1), roller (16.6, -8.2), striper and sprayer (16.6, -22.4 / -25.2) (js/pushtools.js PUSH_HOME, PUSH_POST). A test keeps every home out of every lane. Owner: Driving #27.
 - [ ] BUG-240 [Item models #12] The empty resin tote appears on the trolley and vanishes from it. Owner: Item models #12, fix/item-models9.
 - [ ] BUG-241 [Item models #12] Goods too heavy for one trip of the pallet truck still appear in the pallet yard by themselves. Owner: Item models #12 with Forklift #4.
-- [ ] BUG-234 [seen, Skins B #1, on fix/skins and fix/skins-b only] skinlib bury() leaves a fully buried object in the file ("o.017"), and keloSkinPutOn then throws (js/kelo-model.js:348). Owner: Skins #4.
+- [ ] BUG-234 [seen, Skins B #1, on fix/skins and fix/skins-b only] skinlib bury() leaves a fully buried object in the file ("o.017"), and keloSkinPutOn then throws (js/kelo-model.js:348). Owner: Skins #5.
 
 **On branches, not on main (fix before their merge)**
 - [x] BUG-107 (on main 2026-12-22) [live, fix/garage-yard] The engine job refuses at once, "couldn't get into the Workshop just now" (last 2 of 2 runs, cause not found). Owner: Workshop #14. The live check's own fault, engine job runs to the end; fix/garage-yard bdb0ba4b.

@@ -138,6 +138,7 @@ function weldPieceOnTable(piece, scale = null, assembled = false, onPallet = fal
           o.userData.isLabel = false;
         }
       });
+      if (scale === null) weldCutParts(piece);
       const parts = piece.children.filter(o => !(o.userData && o.userData.isLabel));
       parts.forEach(o => { o.userData.home = { p: o.position.clone(), q: o.quaternion.clone() }; });
       parts.sort((a, b) => a.position.y - b.position.y);
@@ -146,6 +147,24 @@ function weldPieceOnTable(piece, scale = null, assembled = false, onPallet = fal
       if (assembled) { piece.userData.kgEach = weldKitKg(piece, parts); return piece; }
       piece.userData.kgEach = layWeldKit(piece, parts);
       return piece;
+    }
+
+// A shop product's model may be drawn from many small pieces (a bracket: 32, its bolt heads and edges among them). Only
+// its real sections are welded on, at most WELD_CUT_MAX and each a twentieth of the whole or more; a smaller piece
+// comes already on the section nearest to it.
+const WELD_CUT_MAX = 8;
+function weldCutParts(piece) {
+      const all = piece.children.filter(o => !(o.userData && o.userData.isLabel));
+      if (all.length < 3) return;
+      const kg = weldKitKg(piece, all), total = kg.reduce((a, k) => a + k, 0);
+      const order = all.map((o, i) => i).sort((a, b) => kg[b] - kg[a]);
+      const keep = order.filter((i, n) => n === 0 || (n < WELD_CUT_MAX && kg[i] >= total / 20));
+      const boxOf = o => new THREE.Box3().setFromObject(o), boxes = new Map(keep.map(i => [i, boxOf(all[i])])), c = new THREE.Vector3();
+      order.filter(i => !keep.includes(i)).forEach(i => {
+        boxOf(all[i]).getCenter(c);
+        const host = keep.reduce((a, k) => (boxes.get(k).distanceToPoint(c) < boxes.get(a).distanceToPoint(c) - 1e-9 ? k : a), keep[0]);
+        all[host].attach(all[i]);
+      });
     }
 
 // The cut parts laid flat in two stacks on the stock (studio-local x 0.5 / 0.78, z 0.3), the first part to

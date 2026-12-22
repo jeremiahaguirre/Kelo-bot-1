@@ -225,6 +225,23 @@ describe('a Welding Studio shop job (makerWeldRun): its real parts are welded to
   });
 });
 
+describe('a shop product drawn from many small pieces', () => {
+  it('is welded from its real sections, at most 8; the small ones come on them, and nothing moves or goes missing', () => {
+    const ctx = setup();
+    const r = JSON.parse(runInCtx(ctx, `
+      const mk = () => { const g = new THREE.Group(), add = (s, p) => { const m = new THREE.Mesh(new THREE.BoxGeometry(...s), new THREE.MeshStandardMaterial()); m.position.set(...p); g.add(m); };
+        add([0.4, 0.03, 0.2], [0, 0.015, 0]); add([0.03, 0.4, 0.2], [-0.18, 0.2, 0]);
+        for (let i = 0; i < 30; i++) add([0.02, 0.02, 0.02], i % 2 ? [-0.1 + i * 0.008, 0.04, 0.05] : [-0.15, 0.1 + i * 0.008, 0.05]);
+        return g; };
+      const spots = g => { g.updateWorldMatrix(true, true); const out = []; g.traverse(o => { if (o.isMesh) { const q = g.worldToLocal(o.getWorldPosition(new THREE.Vector3())); out.push(q.toArray().map(v => v.toFixed(4)).join()); } }); return out.sort(); };
+      const before = spots(mk()), p = weldPieceOnTable(mk(), null, true);
+      JSON.stringify({ n: p.userData.weldParts.length, same: JSON.stringify(before) === JSON.stringify(spots(p)), meshes: before.length })`));
+    assert.equal(r.n, 2);
+    assert.equal(r.meshes, 32);
+    assert.equal(r.same, true);
+  });
+});
+
 describe('a shop job is made of its real model', () => {
   it('a model still loading is waited for before the parts are laid out, so nothing is swapped under him', async () => {
     const ctx = setup(['js/items3d.js', 'js/machines.js', 'js/shopmaker.js', 'js/weldcrane.js']);

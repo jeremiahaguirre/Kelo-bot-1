@@ -20,7 +20,7 @@ it('every floor has a picture, a real size and real joints', () => {
 });
 
 it('one metre of floor is 1.6 units, and the joints divide a room evenly', () => {
-  const r = json(`(() => { const u = floorMaterial('shopfloor', { fit: [25.6, 24], at: [40, -20] }).userData.floorUniforms; return [u.floorPlace.value.x, u.floorPlace.value.y, u.floorPlace.value.z, u.floorPiece.value.x, u.floorPiece.value.y]; })()`);
+  const r = json(`(() => { const u = floorInner.get(floorMaterial('shopfloor', { fit: [25.6, 24], at: [40, -20] })).uniforms; return [u.floorPlace.value.x, u.floorPlace.value.y, u.floorPlace.value.z, u.floorPiece.value.x, u.floorPiece.value.y]; })()`);
   assert.deepEqual(r.slice(0, 3), [40, -20, 0.625]);
   assert.ok(Math.abs(16 / r[3] - Math.round(16 / r[3])) < 1e-9 && Math.abs(15 / r[4] - Math.round(15 / r[4])) < 1e-9 && r[3] > 3 && r[3] < 6, r.join());
 });
@@ -33,7 +33,7 @@ it('floors are shared, their copies stay floors, and no other finish goes on top
 
 it('the shader has every place it changes in this three.js', () => {
   const r = json(`(() => { const L = THREE.ShaderLib.standard, sh = { uniforms: {}, vertexShader: L.vertexShader, fragmentShader: L.fragmentShader }, m = floorMaterial('oakfloor'); m.onBeforeCompile(sh);
-    return ['vFloor = ', 'floorR = clamp', 'roughnessFactor = floorR', 'inversesqrt( fdet )', 'radiance *= floorWear.z'].map(t => (sh.vertexShader + sh.fragmentShader).includes(t)).concat(Object.keys(sh.uniforms).length === Object.keys(m.userData.floorUniforms).length); })()`);
+    return ['vFloor = ', 'floorR = clamp', 'roughnessFactor = floorR', 'inversesqrt( fdet )', 'radiance *= floorWear.z'].map(t => (sh.vertexShader + sh.fragmentShader).includes(t)).concat(Object.keys(sh.uniforms).length === Object.keys(floorInner.get(m).uniforms).length); })()`);
   assert.ok(r.every(Boolean), r.join());
 });
 
@@ -51,4 +51,11 @@ it('every LA shop, office and stage has its floor', () => {
   const ids = new Set(); fs.readdirSync(path.join(ROOT, 'js')).filter(f => f.startsWith('la')).forEach(f => { for (const m of fs.readFileSync(path.join(ROOT, 'js', f), 'utf8').matchAll(/laShopShell\(W, \{\s*id: '(\w+)'/g)) ids.add(m[1]); });
   const T = fs.readFileSync(path.join(ROOT, 'js/lashops.js'), 'utf8').match(/const LA_SHOP_FLOORS = \{([\s\S]*?)\n\};/)[1];
   assert.ok(ids.size >= 9); for (const id of [...ids, 'sunsetThreads', 'brightByte', 'casaLuz', 'starLane']) assert.match(T, new RegExp(`\\b${id}: \\['`), id);
+});
+it('BUG-150: a see-through copy of a floor (js/followcam.js) follows the graphics level and keeps its numbers', () => {
+  const r = json(`(() => { const own = floorMaterial('shopfloor'), c = fcamFadeCopy(own), was = graphics; const seen = [];
+    try { for (const on of [false, true, false]) { graphics = () => ({ ...was(), normalDetail: on }); floorAll.forEach(m => floorInner.get(m).level(on)); seen.push('KELO_FLOOR_RICH' in c.defines, 'KELO_FLOOR_RICH' in own.defines); } } finally { graphics = was; }
+    const sh = { uniforms: {}, vertexShader: '', fragmentShader: '' }; c.onBeforeCompile(sh);
+    return [seen, c.userData.fcamFade, floorAll.has(c), Object.keys(sh.uniforms).length === Object.keys(floorInner.get(c).uniforms).length]; })()`);
+  assert.deepEqual(r, [[false, false, true, true, false, false], true, true, true]);
 });

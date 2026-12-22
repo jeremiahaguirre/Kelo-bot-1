@@ -784,6 +784,7 @@ registerWorkshopMachine({
           const W = (o, x, y, z) => wshWorld(o, x, y, z);
           if (sla) {
             useWorkshopSupply('gloves', 1, 'SLA enclosure');
+            await nitrileFor(ctx, 'encbench', 'Resin is nasty on skin: nitrile gloves first.');
             useWorkshopSupply('resin', 1, 'Enclosure');
             useWorkshopSupply('ipa', 1, 'Washing SLA enclosure');
           } else useWorkshopSupply('filament', 30, 'Enclosure');
@@ -804,6 +805,7 @@ registerWorkshopMachine({
           // (it prints by itself: WS_CYCLES.pcbline, about 2 game h, JOB_TIMES 'additive.print.small'; he leaves it
           // and comes back to take it off; the ms here only if it is not a cycle)
           await machineStep(ctx, `Printing the enclosure on the ${sla ? 'SLA' : 'FDM'} printer`, elGameMin(120), (k, t) => elEncPrintAt(m, sla, box, k, t));
+          await nitrileDone(ctx, wshLeaving() ? null : 'encbench');
           if (wshLeaving()) return true;
           await elEncTakeOff(ctx, sla);
           machineSkill('encbench', 2);

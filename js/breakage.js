@@ -39,7 +39,7 @@ function brokenLook(model, name) {
         if (!o.userData.sharedGeometry && !o.userData.realModel) o.geometry.dispose();
         o.geometry = g; o.userData.sharedGeometry = false; o.userData.brokenLook = true;
       }
-      delete model.userData.carrySize;
+      delete model.userData.carrySize; delete model.userData.carryBand;
       return model;
     }
 // Bent about a line across it: straight, then an arc of length `arc`, then straight again; nothing stretches at its middle

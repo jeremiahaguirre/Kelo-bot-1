@@ -13,10 +13,48 @@ function jobToolName(re) {
     }
 const jobSameName = (a, b) => String(a || '').toLowerCase() === String(b || '').toLowerCase();
 function jobToolInHand() { return typeof carriedObject !== 'undefined' && carriedObject && carriedObject.userData.itemName || null; }
+// --- Two long tools in one go (BUG-134) ----------------------------------------------------------------------
+// A shovel and a float for the same job: he takes both out of the Storehouse in one visit and carries them together,
+// their handles crossing in his fists, their heads spread as wide as they are. The second one hangs on the first
+// (userData.rider); laid down on the job they lie crossed on the ground, each a tool of its own again.
+const JOB_BUNDLE_GRIP = 1.3;                // units above their low ends: where the handles cross
+function jobBundleFits(name) { const o = { userData: { itemName: name } }, k = keloLongKind(o); return Boolean(k && k !== 'jack' && k !== 'skis' && k !== 'rod'); }
+function jobBundle(main, rider) {
+      const A = keloLongShape(main), B = keloLongShape(rider);
+      if (!A || !B) return main;
+      const sa = main.scale.x, sb = rider.scale.x, la = A.len * sa, lb = B.len * sb, upA = keloLongHeadUp(main), upB = keloLongHeadUp(rider), h = Math.min(JOB_BUNDLE_GRIP, la * 0.8, lb * 0.8);
+      const wide = (S, k, head) => (head ? S.headW : S.thick) * k / 2, gap = 0.03;
+      const low = wide(A, sa, !upA) + wide(B, sb, !upB) + gap, top = wide(A, sa, upA) + wide(B, sb, upB) + gap;
+      const turn = Math.min(0.5, Math.max(Math.asin(Math.min(0.9, low / h)), Math.asin(Math.min(0.9, top / Math.max(0.35, Math.min(la, lb) - h)))));
+      // in the first one's own frame: its head along +y, its top facing +z; the second one's low end off to -x
+      const down = upA ? -1 : 1, dir = new THREE.Vector3(-Math.sin(turn), Math.cos(turn) * down, 0), head = upB ? dir.clone().negate() : dir.clone(), n = new THREE.Vector3(0, 0, 1);
+      const back = A.toFrame.clone().invert(), q = back.clone().multiply(keloLongTurn(head, n.clone(), B, new THREE.Quaternion()));
+      const hb = Math.min(lb * 0.9, h / Math.cos(turn) - 0.01), at = A.pt((upA ? la - h : h) / sa).clone().multiplyScalar(sa).add(n.set(0, 0, (A.thick * sa + B.thick * sb) / 2 + 0.008).applyQuaternion(back));
+      at.sub(B.pt((upB ? lb - hb : hb) / sb).clone().multiplyScalar(sb).applyQuaternion(q));
+      rider.userData.rider = true;
+      rider.position.copy(at).divideScalar(sa); rider.quaternion.copy(q); rider.scale.setScalar(sb / sa);
+      main.add(rider);
+      return main;
+    }
+function jobRiders(obj) { return obj ? obj.children.filter(c => c.userData.rider) : []; }
+// What he needs next is in the bundle in his hands: both down first, then the one he wants
+function jobBundleHas(re) { return typeof carriedObject !== 'undefined' && carriedObject && jobRiders(carriedObject).length > 0 && [carriedObject, ...jobRiders(carriedObject)].some(o => re.test(o.userData.itemName || '')); }
+// The one that lay on top comes to rest on the ground once the other is taken from under it
+function jobRiderSettle(l) {
+      const o = l.obj, box = new THREE.Box3().setFromObject(o, true), c = box.getCenter(new THREE.Vector3()), y0 = o.position.y, fall = keloFloorAt(c.x, c.z) - box.min.y;
+      l.on = null;
+      if (Math.abs(fall) < 0.3) keloTween(250, k => { if (o.parent === scene) o.position.y = y0 + fall * k; });
+    }
+
 // js/kelo-handoff.js: something was just set down. True: it is a job's tool and lies there now.
 function jobToolSetDown(obj) {
       if (!obj.userData.jobTool) return false;
       jobLaid.push({ name: obj.userData.itemName, obj });
+      for (const r of jobRiders(obj)) {
+        scene.attach(r);
+        Object.assign(r.userData, { rider: false, jobTool: true, hoYaw: obj.userData.hoYaw, hoStand: obj.userData.hoStand });
+        jobLaid.push({ name: r.userData.itemName, obj: r, on: obj });
+      }
       return true;
     }
 function jobLaidFind(name) { return jobLaid.find(l => l.obj.parent && jobSameName(l.name, name)) || null; }
@@ -43,11 +81,12 @@ async function jobToolPick(laid) {
       jobLaid.splice(jobLaid.indexOf(laid), 1);
       setCarriedObject(laid.obj, 0, { lies: true });
       await keloHandoffSettled();
+      jobLaid.filter(l => l.on === laid.obj).forEach(jobRiderSettle);
       return true;
     }
 // Out of the Storehouse and back to where he was. (One taken out before and not lying anywhere, after a reload say, or
 // one never shelved, is on its shelf as far as anyone can see: he takes it from there.)
-async function jobToolFetch(name) {
+async function jobToolFetch(name, also = null) {
       if (typeof fetchFromStorehouse !== 'function' || (typeof indoorTrip !== 'undefined' && indoorTrip.active)) return false;
       const was = { x: state.botPos.x, z: state.botPos.z }, said = {};
       for (const k of ['currentLocKey', 'customPlaceName', 'moodEmoji', 'moodTitle', 'speechBubble']) said[k] = state[k];
@@ -56,7 +95,7 @@ async function jobToolFetch(name) {
       if (loose && !storedItems().some(i => jobSameName(i.name, name))) storePlaceNewCopy(loose);
       const out = storeCopiesOut().find(c => jobSameName(c.name, name));
       if (out) { out.out = false; invalidateStoreCache(); }
-      const got = await fetchFromStorehouse(name);
+      const got = await fetchFromStorehouse(name, { also });
       Object.assign(state, said);
       renderAllUI();
       if (!got || !jobSameName(jobToolInHand(), name)) return false;
@@ -74,6 +113,7 @@ async function holdJobTool(re, pose = 'digging', opts = {}) {
         state.microPose = 'normal';
         return (await pushToolTake(key)) ? pushToolOwned(key) : null;
       }
+      if (jobBundleHas(re)) await jobToolDown();
       const held = jobToolInHand();
       if (held && re.test(held) && !opts.here) { carriedObject.userData.jobTool = true; state.microPose = pose; return held; }
       const name = jobToolName(re);
@@ -88,11 +128,14 @@ async function holdJobTool(re, pose = 'digging', opts = {}) {
       state.microPose = pose;
       return name;
     }
-// Bring a tool for later out to (x, z) and lay it down there (nothing to do if it lies about already)
-async function jobToolBring(re, x, z) {
-      const name = jobToolName(re);
-      if (!name || jobLaidFind(name) || (jobToolInHand() && re.test(jobToolInHand()))) return;
-      if (!(await jobToolFetch(name))) return;
+// Bring a tool for later out to (x, z) and lay it down there (nothing to do if it lies about already). `also`: another
+// one the same job wants; both come along in one go when they can be carried together.
+async function jobToolBring(re, x, z, also = null) {
+      const there = q => { const n = jobToolName(q); return !n || jobLaidFind(n) || (jobToolInHand() && q.test(jobToolInHand())) ? null : n; };
+      const a = there(re), b = also && there(also), name = a || b;
+      if (!name) return;
+      const both = a && b && !jobSameName(a, b) && jobBundleFits(a) && jobBundleFits(b);
+      if (!(await jobToolFetch(both ? b : name, both ? a : null))) return;
       const far = Math.hypot(x - state.botPos.x, z - state.botPos.z);
       await choreGo(x, z, 0.4, 60000 + far * 1000);
       await jobToolDown();

@@ -183,7 +183,7 @@ function laBuildBeach(W) {
       });
       // the beach promenade along the sand (L-102) and its angled paths up to the promenade at the top: 3 m concrete
       // on the sand, following its fall
-      const walkMat = new THREE.MeshStandardMaterial({ color: 0xd6cfc2, roughness: 0.9 });
+      const walkMat = laFloor('concrete', { size: null, color: 0xbdb5a5 });
       const seg = (a, b, w) => laWalkSlab(g, a, b, w, walkMat);
       BW.runs.forEach(r => { for (let i = 1; i < r.length; i++) seg(r[i - 1], r[i], BW.w); });
       BW.links.forEach(([a, b]) => seg(a, b, BW.lw));
@@ -423,7 +423,7 @@ function* laBuildPier(W) {
         gondolas.push(gd);
       }
       // the loading platform
-      laBox(g, 6.0, 0.15, 4.4, M.concrete, wc.x, Y + 0.02, wc.z + 0.0, { shadow: false });
+      laBox(g, 6.0, 0.15, 4.4, laFloor('concrete', { size: null, color: 0xb4afa4 }), wc.x, Y + 0.02, wc.z + 0.0, { shadow: false });
       const wl = laSignPlane('THE WHEEL', 4.6, 0.9, { bg: '#7c2d12', fg: '#fde68a' }); wl.position.set(wc.x + 5.2, Y + 3.6, wc.z + 3.2); g.add(wl);
       laBox(g, 0.14, 3.2, 0.14, M.steel, wc.x + 5.2, Y + 1.6, wc.z + 3.18);
       W.wheel = { group: wheel, gondolas, R, hubY, c: wc, angle: 0, phase: 'turn', t: 0, step: Math.PI * 2 / 16, rider: null, hang, base: 0 };

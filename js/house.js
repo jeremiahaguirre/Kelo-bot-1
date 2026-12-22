@@ -304,7 +304,7 @@ function buildKeloHouse3D() {
       // Three equal rises from the deck to the ground at the foot of the steps, two treads of 0.45 units
       // (0.28 m); the rise is about 0.28 units (0.175 m) on this ground
       const footY = getAnalyticalGroundHeight(wx(0), wz(d / 2 + porchD + 1.1)), rise = (floorY - footY) / 3, tread = 0.45;
-      const stepAt = k => { const top = floorY - k * rise, h = top - HOUSE_FOOT_Y, s = new THREE.Mesh(new THREE.BoxGeometry(1.8, h, tread), stoneMat); s.position.set(wx(0), HOUSE_FOOT_Y + h / 2, wz(d / 2 + porchD + (k - 0.5) * tread)); return s; };
+      const stepAt = k => { const top = floorY - k * rise, h = top - HOUSE_FOOT_Y, s = new THREE.Mesh(new THREE.BoxGeometry(1.8, h, tread), floorMaterial('concrete', { size: null, color: 0xa8a49b })); s.position.set(wx(0), HOUSE_FOOT_Y + h / 2, wz(d / 2 + porchD + (k - 0.5) * tread)); return s; };
       const step1 = stepAt(1), step2 = stepAt(2);
       HOUSE.steps = { rise, tread, footY };
       [step1, step2].forEach(s => { s.receiveShadow = true; s.castShadow = true; });
@@ -657,7 +657,7 @@ function buildKeloHouse3D() {
       }
 
       // --- Stepping-stone path from the porch steps down to the lane by the welding studio
-      const pathMat = new THREE.MeshStandardMaterial({ color: 0xc9bfae, roughness: 0.95 });
+      const pathMat = floorMaterial('flags', { size: null, color: 0xc9bfae });
       const pathPts = new THREE.CatmullRomCurve3([
         new THREE.Vector3(wx(0), 0, wz(d / 2 + porchD + 1.1)), new THREE.Vector3(wx(0.3), 0, wz(d / 2 + porchD + 2.6)),
         new THREE.Vector3(wx(2.0), 0, wz(d / 2 + porchD + 3.6)), new THREE.Vector3(wx(4.2), 0, wz(d / 2 + porchD + 4.1)),

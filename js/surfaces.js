@@ -56,6 +56,7 @@ const SURFACES = {
   marble:     { set: 'marble_slab', nor: false, tile: 2.4, relief: 0, rough: 0.18, drawn: 'fine', mean: [0.89, 0.888, 0.897], colour: 0xe9e6df },
   terrazzo:   { set: 'terrazzo_fine', nor: false, tile: 0.6, relief: 0, rough: 0.26, drawn: 'cast', mean: [0.798, 0.793, 0.783], colour: 0xc9c5bc },
   carpet:     { set: 'carpet_loop', px: 512, tile: 0.5, relief: 1, rough: 1, drawn: 'pebble', mean: [0.554, 0.554, 0.554], colour: 0x5b6470, soft: 0.05 },
+  sand:       { set: 'ground_sand', px: 512, nor: false, tile: 1.25, relief: 0, rough: 0.95, drawn: 'fine', mean: [0.804, 0.73, 0.601], colour: 0xd9c8a0 },
   gravel:     { set: 'gravel_floor', nor: '512', tile: 2.2, relief: 1, rough: 0.96, drawn: 'cast', mean: [0.651, 0.544, 0.418], colour: 0x8d867b },
   paintedwood: { tile: 0.4, relief: 0.3, rough: 0.6, drawn: 'wood', grain: true, plain: true },
   mdf:        { tile: 0.12, relief: 0.15, rough: 0.92, drawn: 'fibre' },
@@ -160,6 +161,8 @@ function surfaceDrawn(kind) {
       } else if (kind === 'wood') { // straight grain along x, a few darker late-wood lines and pores
         const w = []; for (let y = 0; y < N; y++) w.push(0.05 * Math.sin(y * T * 9 + 2 * Math.sin(y * T * 3)) + 0.03 * Math.sin(y * T * 31));
         each((x, y) => w[((y + 5 * Math.sin(x * T) + N) | 0) % N]); streaks(900, 0.14, 60);
+      } else if (kind === 'boards') { // planed floorboards: fine straight grain, no wide waves (those read as stripes on a whole floor)
+        each((x, y) => 0.012 * Math.sin(y * T * 5 + 0.5 * Math.sin(x * T))); streaks(2600, 0.13, 170); streaks(1200, -0.07, 24); noise(0.03);
       } else { blobs(700, 2, 5, 0.03); noise(0.04); } // 'fine'
       let sum = 0;
       for (let i = 0; i < N * N; i++) { const v = Math.max(0, Math.min(1, H[i])); sum += v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); const q = Math.round(v * 255); img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = q; img.data[i * 4 + 3] = 255; }

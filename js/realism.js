@@ -970,17 +970,19 @@ function updateRealisticWater(t) {
 // --- 11. The ground ----------------------------------------------------------------------------------
 // The terrain keeps its vertex colours (they say what each spot is: meadow, dug dirt, gravel, sand,
 // snow). The shader reads that colour, works out which real surface it is, and lays that surface's
-// photo texture over it, tinted to the colour. Steep slopes turn rocky. Bumps come from the textures.
+// photo texture over it, tinted to the colour. Steep slopes turn rocky. The relief comes from relief maps (js/look.js).
 const TERRAIN_TEXTURE_FILES = {
   grass: 'assets/textures/terrain/grass.jpg',
   dirt: 'assets/textures/terrain/dirt.jpg',
   rock: 'assets/textures/terrain/rock.jpg',
   sand: 'assets/textures/terrain/sand.jpg',
-  snow: 'assets/textures/terrain/snow.jpg'
+  snow: 'assets/textures/terrain/snow.jpg',
+  crushed: 'assets/textures/terrain/crushed.jpg', // broken stone: rock ground that lies flat (the quarry, scree)
+  litter: 'assets/textures/terrain/litter.jpg'    // needles and twigs: soil inside the forests
 };
 // Average colour of each texture (sRGB), so a texture only adds detail and keeps the ground's own colour
-const TERRAIN_TEXTURE_MEANS = { grass: [0.275, 0.344, 0.146], dirt: [0.477, 0.379, 0.28], rock: [0.45, 0.431, 0.396], sand: [0.778, 0.702, 0.546], snow: [0.912, 0.929, 0.953] };
-const TERRAIN_TEXTURES = { grass: null, dirt: null, rock: null, sand: null, snow: null };
+const TERRAIN_TEXTURE_MEANS = { grass: [0.275, 0.344, 0.146], dirt: [0.428, 0.336, 0.248], rock: [0.45, 0.431, 0.396], sand: [0.804, 0.73, 0.601], snow: [0.915, 0.927, 0.954], crushed: [0.508, 0.508, 0.492], litter: [0.333, 0.251, 0.171] }; // (scripts/ground-textures.py prints them)
+const TERRAIN_TEXTURES = { grass: null, dirt: null, rock: null, sand: null, snow: null, crushed: null, litter: null };
 
 function makeRealisticTerrainMaterial() {
       const loader = new THREE.TextureLoader();
@@ -993,6 +995,8 @@ function makeRealisticTerrainMaterial() {
         const m = TERRAIN_TEXTURE_MEANS[k];
         uniforms[k + 'Mean'] = { value: new THREE.Color(m[0], m[1], m[2]).convertSRGBToLinear() };
       });
+      const forests = typeof SITE !== 'undefined' && SITE.forests ? SITE.forests : [];
+      uniforms.keloForests = { value: [0, 1, 2, 3].map(i => forests[i] ? new THREE.Vector4(forests[i].minX, forests[i].minZ, forests[i].maxX, forests[i].maxZ) : new THREE.Vector4(1e6, 1e6, 1e6, 1e6)) };
       const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0 });
       mat.defines = { KELO_DETAIL: graphics().terrainDetail };
       if (KELO_GPU_DECODES_PICTURES) mat.defines.KELO_GPU_DECODES = '';
@@ -1007,8 +1011,8 @@ function makeRealisticTerrainMaterial() {
 varying vec3 vKeloW;
 varying vec3 vKeloN;
 varying vec3 vKeloRaw;
-uniform sampler2D grassMap; uniform sampler2D dirtMap; uniform sampler2D rockMap; uniform sampler2D sandMap; uniform sampler2D snowMap;
-uniform vec3 grassMean; uniform vec3 dirtMean; uniform vec3 rockMean; uniform vec3 sandMean; uniform vec3 snowMean;
+uniform sampler2D grassMap; uniform sampler2D dirtMap; uniform sampler2D rockMap; uniform sampler2D sandMap; uniform sampler2D snowMap; uniform sampler2D crushedMap; uniform sampler2D litterMap;
+uniform vec3 grassMean; uniform vec3 dirtMean; uniform vec3 rockMean; uniform vec3 sandMean; uniform vec3 snowMean; uniform vec3 crushedMean; uniform vec3 litterMean; uniform vec4 keloForests[ 4 ];
 vec3 keloTex( sampler2D m, vec2 uv ) {
 	#ifdef KELO_GPU_DECODES
 	return texture2D( m, uv ).rgb;
@@ -1016,22 +1020,24 @@ vec3 keloTex( sampler2D m, vec2 uv ) {
 	return keloTexToLinear( texture2D( m, uv ).rgb );
 	#endif
 }
-// A texture at two scales (turned against each other), so the repeat doesn't show
-vec3 keloTex2( sampler2D m, vec2 uv ) {
-	vec3 a = keloTex( m, uv );
+// (with the slopes of uv given, so a picture can be left out where its ground is not, without seams at the edge)
+vec3 keloTexG( sampler2D m, vec2 uv, vec2 dx, vec2 dy ) {
+	#ifdef KELO_GPU_DECODES
+	return textureGrad( m, uv, dx, dy ).rgb;
+	#else
+	return keloTexToLinear( textureGrad( m, uv, dx, dy ).rgb );
+	#endif
+}
+// A texture at two scales, k apart (turned against each other), so the repeat doesn't show
+vec3 keloTex2( sampler2D m, vec2 uv, vec2 dx, vec2 dy, float k ) {
+	vec3 a = keloTexG( m, uv, dx, dy );
 	#if KELO_DETAIL > 0
-	vec2 uv2 = mat2( 0.8, 0.6, -0.6, 0.8 ) * uv * 0.27 + 0.37;
-	a = mix( a, keloTex( m, uv2 ), 0.45 );
+	mat2 r = mat2( 0.8, 0.6, -0.6, 0.8 ) * k;
+	a = mix( a, keloTexG( m, r * uv + 0.37, r * dx, r * dy ), 0.45 );
 	#endif
 	return a;
 }
-vec3 keloBump( vec3 surfPos, vec3 surfNorm, vec2 dHdxy ) {
-	vec3 sx = dFdx( surfPos ), sy = dFdy( surfPos );
-	vec3 r1 = cross( sy, surfNorm ), r2 = cross( surfNorm, sx );
-	float det = dot( sx, r1 );
-	vec3 grad = sign( det ) * ( dHdxy.x * r1 + dHdxy.y * r2 );
-	return normalize( abs( det ) * surfNorm - grad );
-}`)
+`)
           .replace('#include <color_fragment>', `#include <color_fragment>
 	vec3 kRaw = vKeloRaw;
 	float kMax = max( kRaw.r, max( kRaw.g, kRaw.b ) ), kMin = min( kRaw.r, min( kRaw.g, kRaw.b ) );
@@ -1051,33 +1057,38 @@ vec3 keloBump( vec3 surfPos, vec3 surfNorm, vec2 dHdxy ) {
 	float kBare = smoothstep( 0.34, 0.52, kSlope ) * wSnow;
 	wSnow -= kBare; wRock += kBare;
 	float kSum = wSnow + wGrass + wSand + wDirt + wRock;
-	vec2 kUv = vKeloW.xz;
-	vec3 kDetail = vec3( 0.0 );
-	float kHeight = 0.0;
-	vec3 t;
-	// (every layer is always sampled: skipping some in branches makes seams between them)
-	kDetail += keloTex2( grassMap, kUv * 0.21 ) / grassMean * wGrass;
-	kDetail += keloTex2( dirtMap, kUv * 0.24 ) / dirtMean * wDirt;
-	kDetail += keloTex2( sandMap, kUv * 0.3 ) / sandMean * wSand;
-	kDetail += keloTex2( snowMap, kUv * 0.16 ) / snowMean * wSnow;
-	// Rock wraps cliffs from three sides so it never smears down a slope
-	vec3 bw = pow( abs( normalize( vKeloN ) ), vec3( 4.0 ) ); bw /= ( bw.x + bw.y + bw.z );
-	t = ( keloTex( rockMap, vKeloW.zy * 0.12 ) * bw.x + keloTex2( rockMap, vKeloW.xz * 0.12 ) * bw.y + keloTex( rockMap, vKeloW.xy * 0.12 ) * bw.z ) / rockMean;
-	kDetail += t * wRock;
+	vec2 kUv = vKeloW.xz, kDx = dFdx( kUv ), kDy = dFdy( kUv );
+	vec3 kDetail = vec3( 0.0 ), kNn = normalize( vKeloN );
+	float kLit = 0.0, kFlat = 0.0;
+	// (a layer is looked up only where its ground is; the slopes are handed on, so no seams between them)
+	if ( wGrass > 0.0 ) kDetail += keloTex2( grassMap, kUv * 0.21, kDx * 0.21, kDy * 0.21, 0.27 ) / grassMean * wGrass;
+	if ( wDirt > 0.0 ) {
+		// in the forests the soil lies under needles and twigs
+		for ( int i = 0; i < 4; i ++ ) { vec4 kB = keloForests[ i ]; vec2 kI = min( kUv - kB.xy, kB.zw - kUv ); kLit = max( kLit, smoothstep( 0.0, 7.0, min( kI.x, kI.y ) + 2.0 * sin( kUv.x * 0.31 ) * sin( kUv.y * 0.37 ) ) ); }
+		if ( kLit < 1.0 ) kDetail += keloTex2( dirtMap, kUv * 0.368, kDx * 0.368, kDy * 0.368, 0.63 ) / dirtMean * wDirt * ( 1.0 - kLit );
+		if ( kLit > 0.0 ) kDetail += keloTex2( litterMap, kUv * 0.417, kDx * 0.417, kDy * 0.417, 0.71 ) / litterMean * wDirt * kLit;
+	}
+	if ( wSand > 0.0 ) kDetail += keloTexG( sandMap, kUv * 0.5, kDx * 0.5, kDy * 0.5 ) / sandMean * wSand;
+	if ( wSnow > 0.0 ) kDetail += keloTexG( snowMap, kUv * 0.3125, kDx * 0.3125, kDy * 0.3125 ) / snowMean * wSnow;
+	if ( wRock > 0.0 ) {
+		kFlat = smoothstep( 0.93, 0.985, kNn.y );
+		if ( kFlat > 0.0 ) kDetail += keloTex2( crushedMap, kUv * 0.39, kDx * 0.39, kDy * 0.39, 0.67 ) / crushedMean * wRock * kFlat; // lying flat: broken stone
+		if ( kFlat < 1.0 ) { // Rock wraps cliffs from three sides so it never smears down a slope
+			vec3 bw = pow( abs( kNn ), vec3( 4.0 ) ), kRx = dFdx( vKeloW ) * 0.12, kRy = dFdy( vKeloW ) * 0.12, kRp = vKeloW * 0.12; bw /= ( bw.x + bw.y + bw.z );
+			kDetail += ( keloTexG( rockMap, kRp.zy, kRx.zy, kRy.zy ) * bw.x + keloTex2( rockMap, kRp.xz, kRx.xz, kRy.xz, 0.27 ) * bw.y + keloTexG( rockMap, kRp.xy, kRx.xy, kRy.xy ) * bw.z ) / rockMean * wRock * ( 1.0 - kFlat );
+		}
+	}
 	kDetail = clamp( kDetail / max( kSum, 0.001 ), 0.25, 2.2 );
 	// Cliffs take on the colour of rock
 	diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.16, 0.15, 0.135 ), min( 1.0, kCliff * 0.85 + kBare * 0.9 ) );
 	diffuseColor.rgb *= kDetail;
-	kHeight = dot( kDetail, vec3( 0.3, 0.59, 0.11 ) );
 	// Wide patches of lighter and darker ground, as real meadows have
+	// (sand and snow lie even: hardly any; under the trees moss takes the lighter ones)
 	float kMacro = keloTex( grassMap, kUv * 0.013 ).g / grassMean.g;
-	diffuseColor.rgb *= mix( 1.0, clamp( kMacro, 0.75, 1.25 ), 0.6 );
+	diffuseColor.rgb *= mix( 1.0, clamp( kMacro, 0.75, 1.25 ), 0.6 - 0.48 * ( wSand + wSnow ) / max( kSum, 0.001 ) );
+	diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.66, 1.0, 0.5 ), 0.8 * kLit * wDirt / max( kSum, 0.001 ) * smoothstep( 1.0, 1.35, kMacro ) );
 	float kRough = ( wGrass * 0.92 + wDirt * 0.96 + wSand * 0.88 + wSnow * 0.55 + wRock * 0.8 ) / max( kSum, 0.001 );`)
-          .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor = kRough;')
-          .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-	#if KELO_DETAIL > 1
-	normal = keloBump( - vViewPosition, normal, vec2( dFdx( kHeight ), dFdy( kHeight ) ) * ( 0.06 - 0.04 * wSnow ) );
-	#endif`);
+          .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor = kRough;');
       };
       return mat;
     }

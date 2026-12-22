@@ -31,6 +31,7 @@ function matterDryBoxes() {
         if (c) open(c, -1.89 * c.scale, 1.89 * c.scale, 1.1 * c.scale, 2.17 * c.scale, gy(c) + 1.78 * c.scale);
         if (p) open(p, -1.05 * p.scale, 1.05 * p.scale, 1.35 * p.scale, 2.39 * p.scale, gy(p) + 1.945 * p.scale);
       }
+      if (typeof CHORE_SHELTER !== 'undefined') open(CHORE_SHELTER, -1.52, 1.52, -1.6, 1.6, (typeof getAnalyticalGroundHeight === 'function' ? getAnalyticalGroundHeight(CHORE_SHELTER.x, CHORE_SHELTER.z) : 0) + 3.4); // (the yard shelter, tools/blender/buildings/chore_tools.py)
       return B.filter(b => b.every(Number.isFinite));
     }
 // Under the cafe's two parasols (tools/blender/buildings/cafe_patio_set.py: 2.74 m across, their edge 2.0 m up): [x, z, r, height]
@@ -169,8 +170,8 @@ if (typeof POST_ANIMS !== 'undefined' && POST_ANIMS.furnace) {
 
 // --- Hung -----------------------------------------------------------------------------------------------------
 // Cloth held along one edge: `edge` 'x' (a flag's pole, at x0, the cloth reaching `len` to +x) or 'y' (hung from y0, the
-// cloth reaching `len` down). How far it moves grows with the distance from there (`give`, units at its loose edge).
-function clothSway(mat, { edge = 'y', at = 0, len = 1, give = 0.05 } = {}) {
+// cloth reaching `len` down). How far it moves grows with the distance from there (`give`, units at its loose edge). It moves along its own faces, or all one way: `along` 'z'.
+function clothSway(mat, { edge = 'y', at = 0, len = 1, give = 0.05, along = null } = {}) {
       if (typeof FOLIAGE_WIND === 'undefined' || mat.userData.clothSway) return mat;
       mat.userData.clothSway = true; const n = v => Number(v).toFixed(4), flag = edge === 'x';
       mat.onBeforeCompile = sh => {
@@ -180,11 +181,11 @@ function clothSway(mat, { edge = 'y', at = 0, len = 1, give = 0.05 } = {}) {
 		float kS = clamp( ( ${flag ? `position.x - ${n(at)}` : `${n(at)} - position.y`} ) / ${n(len)}, 0.0, 1.0 ), kWind = clamp( 0.3 + keloWindLean * 2.5, 0.3, 1.0 );
 		float kPh = modelMatrix[ 3 ].x * 1.7 + modelMatrix[ 3 ].z * 2.3, kT = keloWindTime * ( 1.6 + keloWindSpeed );
 		float kWave = sin( kS * 6.0 - kT + kPh ) + 0.5 * sin( kS * 11.0 - kT * 1.7 + ${flag ? 'position.y' : 'position.x'} * 5.0 );
-		transformed${flag ? '.z' : ' += normal'} ${flag ? '+=' : '*'} kWave * ${n(give)} * kS * kWind;
+		transformed${flag || along ? '.z' : ' += normal'} ${flag || along ? '+=' : '*'} kWave * ${n(give)} * kS * kWind;
 		${flag ? `transformed.y -= kS * kS * ${n(len * 0.22)} * ( 1.0 - kWind );` : ''}
 	}`);
       };
-      mat.customProgramCacheKey = () => `clothSway${edge}${n(at)}${n(len)}${n(give)}`; mat.needsUpdate = true;
+      mat.customProgramCacheKey = () => `clothSway${edge}${n(at)}${n(len)}${n(give)}${along || ''}`; mat.needsUpdate = true;
       return mat;
     }
 

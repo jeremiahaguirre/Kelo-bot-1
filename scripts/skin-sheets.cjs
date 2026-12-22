@@ -46,7 +46,7 @@ const SPOT = (process.env.SPOT || '-2.75,27.65').split(',').map(Number), SIZE = 
         S.sky = S.sky || applySkyForHour; applySkyForHour = () => {}; S.sky(light === 'night' ? 23 : wet ? 15 : 11, 200); 
         // (the light of the sky's photos is loaded in the background: wait for it, or two runs differ)
         for (let i = 0; i < 100; i++) { if (typeof loadEnvPhotos === 'function') loadEnvPhotos(); if (envPhotosReady(SKY_STATE)) break; await new Promise(r => setTimeout(r, 200)); if (i === 99) throw new Error('the sky photos never came'); }
-        SKY_STATE.envKey = ''; updateEnvironment();
+        SKY_STATE.envKey = ''; S.env = S.env || updateEnvironment; S.env(); updateEnvironment = () => {};   // (made again by the game while drawing is off, it came out black)
         if (S.turn === undefined) S.turn = Math.atan2(SKY_STATE.sunDir.x, SKY_STATE.sunDir.z) - 0.45;   // (the sun over the camera's shoulder)
       }
       const at = S.at, gy = getIslandGroundHeight(at.x, at.z);

@@ -1,4 +1,4 @@
-// node scripts/skin-frames.cjs <siteDir> <low|high> [skin ids]: what he costs a frame, in turns with the drawn Classic and with nobody there (under a minute). The world is hidden, its lights stay
+// node scripts/skin-frames.cjs <siteDir> <fast|balanced|high> [skin ids]: what he costs a frame, in turns with the drawn Classic and with nobody there (under a minute). The world is hidden, its lights stay
 // Close by, so he fills the picture. cpu: the draw calls only counted; drawn: really drawn, to the last pixel (software GL here: only the
 // comparison counts). first: the first frame after a change of skin.
 const path = require('path'); const { serve, boot } = require('./perf-lib.cjs');

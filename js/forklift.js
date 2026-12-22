@@ -41,6 +41,10 @@ const FL_PALLET = { l: 1.28, w: 1.0667, board: 0.0235, block: 0.1333, under: 0.1
 const FL_PALLET_DECK = 0.1525;            // the pallet's deck top above its foot
 const FL_CARRY_H = 0.2;                   // the carriage's height loaded (forks 24 cm up), driving empty 0.1 (15 cm)
 const FL_EMPTY_H = 0.1;
+// The mast's two stages: the carriage's height at which it is at the inner stage's top (its plate's top 0.58 over it, the
+// rails' 2.35), and the most it goes up with the inner stage raised (the forks' top then 4.1 units, 2.6 m, over the floor)
+const FL_STAGE = 1.77, FL_MAST_MAX = 2.65;
+function flStageAt(h) { return Math.max(0, h - FL_STAGE); }
 const FL_LIFT_SPEED = 0.45;               // the forks' pace, units a second (est. 0.28 m/s laden)
 const PALLET_GOODS = ['glass batch', 'maple lumber', 'aluminium sheet stock', 'a truck engine', 'machine parts'];
 
@@ -102,16 +106,21 @@ function forkliftModel() {
       // the carriage with its backrest grille and forks rides up it
       const mast = group();
       mast.position.set(FL_TINE.mastX, FL_TINE.foot, 0);
-      [-0.38, 0.38].forEach(z => {
-        mast.add(at(mesh(new THREE.BoxGeometry(0.08, 2.4, 0.1), 0x6b7280, { metalness: 0.6 }), 0, 1.2, z));
-        mmBox(mast, 0.06, 2.3, 0.04, 'castIron', 0.02, 0.05, z - Math.sign(z) * 0.07);
-        mmBox(mast, 0.01, 2.0, 0.03, 'steel', 0.03, 0.3, z * 0.55);
+      // (two stages: the outer channels stay; the inner stage stands in them until the carriage is at its top, then
+      // rises with it, flStageAt. The outer cross members are behind the inner rails)
+      const inner = group();
+      [-1, 1].forEach(s => {
+        mmBox(mast, 0.08, 2.4, 0.1, 'castIron', 0, 0, s * 0.38);
+        mmCyl(mast, 0.035, 1.5, 'castIron', -0.075, 0.8, s * 0.27);
+        mmBox(inner, 0.06, 2.3, 0.04, 'castIron', 0.02, 0.05, s * 0.31);
+        mmBox(inner, 0.015, 1.4, 0.03, 'steel', -0.02, 0.4, s * 0.12);
+        mmCyl(inner, 0.022, 1.75, 'chrome', -0.075, 1.425, s * 0.27);
       });
-      mast.children.forEach(c => { if (c.material && !c.material.userData.shared) c.material = mmMat('castIron'); });
-      [0.05, 1.2, 2.38].forEach(y => mmBox(mast, 0.06, 0.06, 0.86, 'castIron', 0, y, 0));
-      mmCyl(mast, 0.05, 1.6, 'chrome', -0.06, 0.9, 0);
-      mmCyl(mast, 0.07, 0.9, 'castIron', -0.06, 0.45, 0);
-      mmCable(mast, [[-0.03, 1.8, 0.12], [0.0, 1.0, 0.18], [0.02, 0.4, 0.15]], 0.012, 'rubber');
+      [0.02, 1.17, 2.35].forEach(y => mmBox(mast, 0.05, 0.06, 0.86, 'castIron', -0.045, y, 0));
+      [0.12, 2.26].forEach(y => mmBox(inner, 0.05, 0.06, 0.6, 'castIron', 0, y, 0));
+      mmCyl(inner, 0.05, 1.5, 'castIron', -0.03, 0.93, 0);
+      mmCyl(inner, 0.03, 0.4, 'chrome', -0.03, 1.85, 0);
+      mast.add(inner);
       const carriage = group();
       mmBox(carriage, 0.06, 0.55, 0.9, 'anthracite', 0.07, 0.03, 0);
       for (let i = 0; i < 6; i++) mmBox(carriage, 0.03, 0.5, 0.03, 'black', 0.08, 0.58, -0.36 + i * 0.144);
@@ -137,9 +146,11 @@ function forkliftModel() {
       b.traverse(o => { if (o.isMesh) o.castShadow = true; });
       b.scale.setScalar(FORKLIFT_SCALE);
       // (matched to forklift.glb at rest, whatever they are doing when it has loaded: js/vehicleglb.js vglbPlan)
-      [mast, carriage].forEach(o => { o.userData.restPos = o.position.clone(); });
+      // (the inner stage goes by where the carriage is drawn, on every walk of the scene: js/vehicles.js eases the carriage)
+      inner.updateMatrix = function () { this.position.y = flStageAt(carriage.position.y); THREE.Object3D.prototype.updateMatrix.call(this); };
+      [mast, carriage, inner].forEach(o => { o.userData.restPos = o.position.clone(); });
       const F = FORKLIFT_SCALE;
-      const fl = miniature(b, { seat: { x: -0.3 * F, y: (1.0 * 1.6 / 1.5) * F - (typeof KELO_SIT_OFFSET === 'number' ? KELO_SIT_OFFSET : 0.3), z: 0 }, mast, carriage, load, beacon, rigid: true, forkL: carriage.userData.tines[0], forkR: carriage.userData.tines[1] });
+      const fl = miniature(b, { seat: { x: -0.3 * F, y: (1.0 * 1.6 / 1.5) * F - (typeof KELO_SIT_OFFSET === 'number' ? KELO_SIT_OFFSET : 0.3), z: 0 }, mast, mastInner: inner, carriage, load, beacon, rigid: true, forkL: carriage.userData.tines[0], forkR: carriage.userData.tines[1] });
       if (typeof machineMergeStatic === 'function') machineMergeStatic(fl);
       return fl;
     }
@@ -392,7 +403,7 @@ async function forkliftAnim(ms, fn) {
 function forkliftMast(v, h, tilt) {
       const m = vehicleMeshes[v.id];
       if (!m || !m.userData.carriage) return;
-      m.userData.carriage.position.y = h;
+      m.userData.carriage.position.y = Math.min(h, FL_MAST_MAX);
       m.userData.mast.rotation.z = tilt;
     }
 
@@ -1515,7 +1526,7 @@ function flSeen(obj) {
 // The last run's parts pallet, its parts long built in: away once nobody sees it (at once where the next one stands)
 const flRetiring = [];
 function flRetire(old, at = null) {
-      if (!old || !old.parent) return;
+      if (!old || !old.parent || old.userData.own) return;   // (one of the stack's own is never taken away: js/emptypallets.js)
       const S = WORKSHOP_SITE, there = at && old.parent === scene && Math.hypot(old.position.x - S.x - at.x, old.position.z - S.z - at.z) < 2;
       if (there || !flSeen(old)) old.parent.remove(old); else flRetiring.push(old);
     }
@@ -1533,10 +1544,20 @@ function flStagePallet(plan, what) {
         return old;
       }
       flRetire(old, plan.stage);
+      const y = plan.floorY !== undefined ? plan.floorY : wsGroup.position.y + WS_F1;
+      // (one of the stack's own stands there: that one, with what has been put on it)
+      const own = flSkidLoad(what) || typeof flOwnAt !== 'function' ? null : flOwnAt(WORKSHOP_SITE.x + plan.stage.x, WORKSHOP_SITE.z + plan.stage.z, y);
+      if (own) {
+        if (own.userData.rec.what !== what && !plan.sheet) flPalletGoods(own, what);
+        delete own.userData.waitingAt;
+        forkliftPartsPallet = own;
+        workshopTrip.forkliftPallet = own;
+        return own;
+      }
       const pallet = palletModel(what, plan.sheet ? { sheet: plan.sheet } : {});
       pallet.scale.setScalar(FORKLIFT_SCALE);
       pallet.userData.isPallet = true;
-      pallet.position.set(WORKSHOP_SITE.x + plan.stage.x, plan.floorY !== undefined ? plan.floorY : wsGroup.position.y + WS_F1, WORKSHOP_SITE.z + plan.stage.z);
+      pallet.position.set(WORKSHOP_SITE.x + plan.stage.x, y, WORKSHOP_SITE.z + plan.stage.z);
       pallet.rotation.y = Number.isFinite(plan.stageRy) ? plan.stageRy : plan.legs[0].poses[plan.legs[0].poses.length - 1].ry;
       scene.add(pallet);
       forkliftPartsPallet = pallet;
@@ -1553,7 +1574,9 @@ function flWaitingPallet(what, sheet = null) {
       const old = forkliftPartsPallet;
       if (old && old.parent === scene && old.userData.waitingAt && Math.hypot(old.userData.waitingAt.x - stage.x, old.userData.waitingAt.z - stage.z) < 0.01) {
         // (the sheet goes onto it now, as he loads it: setDown in flSupplyDeliveryRun)
+        if (old.userData.own && !sheet && old.userData.rec.what !== what) { flPalletGoods(old, what); flOwnStands(old, what); old.userData.waitingAt = { x: stage.x, z: stage.z }; }
         if (sheet) flPalletSheet(old, flSheetSpec(sheet));
+        if (sheet && old.userData.own) flOwnStands(old, what);
         return old;
       }
       flRetire(old, stage);
@@ -1626,7 +1649,7 @@ async function forkliftRunPlan(v, plan, p, what, say0) {
       let rec = null, high = false;
       v.plugged = false;
       forkliftChargerShow(v, plan.charger || forkliftChargerGroup);
-      say(`Forklift: fetching the ${what}`, `The ${what} ${flAre(what)} on a pallet in ${plan.from}. Beacon on, forks low.`);
+      say(`Forklift: fetching the ${what}`, plan.about || `The ${what} ${flAre(what)} on a pallet in ${plan.from}. Beacon on, forks low.`);
       for (const [li, leg] of plan.legs.entries()) {
         const next = plan.legs[li + 1] || {};
         if (leg.kind === 'drive' || leg.kind === 'back') {
@@ -1636,7 +1659,7 @@ async function forkliftRunPlan(v, plan, p, what, say0) {
           // (empty: the forks 15 cm up on the way, down again before they go in or as it parks)
           if (leg.kind === 'drive' && !leg.loaded && mesh.userData.carriage && mesh.userData.carriage.position.y < FL_EMPTY_H - 0.01) await mast(FL_EMPTY_H);
           // (into a pallet, or over a beam with one: it stops short, sets the forks to the height, and creeps in)
-          const raised = next.kind === 'lower' && Number.isFinite(next.y) && next.y - home > 0.3;
+          const raised = next.kind === 'lower' && Number.isFinite(next.y) && next.y - home > 0.1;
           if (leg.kind === 'drive' && (next.kind === 'lift' || raised)) {
             const [far, near] = flSplitIn(leg.poses, next.kind === 'lift' ? pallet : null);
             if (far.length > 1) await drive(far, leg);
@@ -1687,13 +1710,15 @@ async function forkliftRunPlan(v, plan, p, what, say0) {
         } else if (leg.kind === 'lower') {
           say(leg.say ? `Forklift: ${leg.say.toLowerCase()}` : `Forklift: setting the ${what} down ${plan.pd ? `at P/D ${plan.pd}` : 'by the build'}`);
           const y = Number.isFinite(leg.y) ? leg.y : home, at = await flSetDown(v, pallet, y);
-          high = y - home > 0.3;
+          high = y - home > 0.1;
           // (a sheet still on it is in the record, to be drawn there again after a reload: flRestoreSheetPallets)
           const shu = pallet.children && pallet.children[8] && pallet.children[8].userData && pallet.children[8].userData.sheet;
           const now = { what: leg.what || what, x: at.x, z: at.z, ry: at.ry, at: Date.now(), ...(leg.floor ? { floor: leg.floor } : {}), ...(shu ? { sheet: { ...shu } } : {}), ...(leg.rec || {}) };
           const list = (state.workshop.pallets = state.workshop.pallets || []), i = rec ? list.indexOf(rec) : -1;
           if (i >= 0) list.splice(i, 1);
           rec = null;
+          // (one of the stack's own keeps its own record, whatever it stands beside: js/emptypallets.js)
+          if (pallet.userData.own) flOwnStands(pallet, now.what, plan.down ? (/empty pallet/.test(now.what) ? {} : { part: true }) : plan.pd ? { pd: plan.pd } : p && p.bom && p.site ? { build: p.id } : {});
           if (leg.onDown) leg.onDown(now, pallet);
           if (!leg.unrecorded) list.unshift(now);
           flPalletsTrim(list);
@@ -2299,21 +2324,23 @@ async function forkliftSupplyDelivery(pdKey, what, setDown = null, opts = {}) {
       const sheet = opts && opts.sheet ? flSheetSpec(opts.sheet) : null, unSheet = flUseSheet(sheet);
       try { return await flSupplyDeliveryRun(pdKey, what, setDown, sheet); } finally { unSheet(); restore(); }
     }
-async function flSupplyDeliveryRun(pdKey, what, setDown, sheet = null) {
-      const S = WORKSHOP_SITE, park = typeof workshopHangarBays === 'function' && workshopHangarBays('parking')[0];
-      if (!park) return false;
+// The stop on foot before the run: the load goes onto the pallet in parking bay 1. (waited: without setDown it stood there already)
+function flLoadStop(what, sheet = null, setDown = null, waited = false) {
+      const S = WORKSHOP_SITE, park = workshopHangarBays('parking')[0];
       // (he stands on the bay's north side, where the forks come in, a pallet's half length and a step off it)
-      const stand = { x: park.x - S.x, z: park.z - S.z - (FL_SIZE.loadHalf.x + 0.7) };
-      const before = [{ stand, floor: 1, act: async ctx => {
-        // (the pallet is drawn in the bay under the load from this moment, and is the one the forklift lifts)
+      return { stand: { x: park.x - S.x, z: park.z - S.z - (FL_SIZE.loadHalf.x + 0.7) }, floor: 1, act: async ctx => {
+        // (the load is on the pallet from this moment, and that pallet is the one the forklift lifts)
         flWaitingPallet(what, sheet);
-        const carrier = flSkidLoad(what) ? 'skid' : 'pallet';
-        if (setDown) { ctx.say(`Loading the ${what} onto the ${carrier}`, `Putting the ${what} on the ${carrier} in parking bay 1 for the forklift.`); setDown(); }
-        else ctx.say(`The ${what} on the ${carrier}`, `The ${what} ${flAre(what) === 'are' ? 'have' : 'has'} been waiting in the hangar by parking bay 1. On the ${carrier} with it, and up it goes.`);
+        const carrier = flSkidLoad(what) ? 'skid' : 'pallet', are = flAre(what) === 'are';
+        if (setDown || !waited) { ctx.say(`Loading the ${what} onto the ${carrier}`, `Putting the ${what} on the ${carrier} in parking bay 1 for the forklift.`); if (setDown) setDown(); }
+        else ctx.say(`The ${what} on the ${carrier}`, `The ${what} ${are ? 'have' : 'has'} been waiting in the hangar by parking bay 1. On the ${carrier} with ${are ? 'them' : 'it'}, and up ${are ? 'they go' : 'it goes'}.`);
         if (typeof tripPause === 'function') await tripPause(1500);
         return true;
-      } }];
-      return forkliftNorthBuildingDelivery(pdKey, what, { what, before, sheet });
+      } };
+    }
+async function flSupplyDeliveryRun(pdKey, what, setDown, sheet = null) {
+      if (typeof workshopHangarBays !== 'function' || !workshopHangarBays('parking')[0]) return false;
+      return forkliftNorthBuildingDelivery(pdKey, what, { what, before: [flLoadStop(what, sheet, setDown, true)], sheet });
     }
 
 // --- Out along the haul road to the big hangar ---------------------------------------------------------

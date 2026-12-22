@@ -7,7 +7,7 @@
 // round the corners where they fit. It is searched a few milliseconds at a time (he stands holding the tool until
 // it is ready) and followed exactly. No way found: he walks as he used to.
 
-const PUSH_ROUTE = { slice: 3, step: 0.6, dirs: 24, cell: 0.4, off: 7, nodes: 14000, sweep: 0.08, room: 0.04, turnCost: 0.6, backCost: 2.2, backPace: 0.55, accel: 2.4, yawAccel: 4 };
+const PUSH_ROUTE = { slice: 3, step: 0.6, dirs: 24, cell: 0.4, off: 7, nodes: 14000, quick: 1500, first: 200, stopsFrom: 20, sweep: 0.08, room: 0.04, turnCost: 0.6, backCost: 2.2, backPace: 0.55, accel: 2.4, yawAccel: 4 };
 let pushRoute = null;                       // { x, z, plan (searching), pieces, i, s, v, w, none }
 let pushRouteFace = null;                   // { x, z, ry }: which way he has to face when he gets there (js/chores.js choreStand)
 
@@ -21,14 +21,15 @@ function pushRouteOn() {
 
 // Is there room for him and what he holds, standing at (x, z) facing h? The tool is a row of circles ahead of him.
 // What it already touches at the start may stay as near as it is, never nearer.
-function pushRouteRoom(T, from, target) {
+// (`without`: boxes that will not be there by then, the load's own)
+function pushRouteRoom(T, from, target, without = []) {
       const half = T.wide / 2 * PUSH_U, far = T.hold + T.long * PUSH_U, r = half * 1.06 + PUSH_ROUTE.room;
       const circles = [[0, KELO_RADIUS]];
       const first = T.hold + half * 0.6, last = far - half * 0.35, n = Math.max(1, Math.ceil((last - first) / (half * 0.9)));
       for (let k = 0; k <= n; k++) circles.push([first + (last - first) * k / n, r]);
       const S = 4, buckets = new Map(), lims = new Map(), sin0 = Math.sin(from.h), cos0 = Math.cos(from.h);
       for (const o of worldObstacles) {
-        if (typeof obstacleHoldsTarget === 'function' && obstacleHoldsTarget(o, target)) continue;
+        if (without.includes(o) || (typeof obstacleHoldsTarget === 'function' && obstacleHoldsTarget(o, target))) continue;
         const reach = (o.hw === undefined ? Math.max(0, o.r || 0) : Math.hypot(o.hw, o.hd || 0)) + 0.8;
         let deep = null;
         if (Math.hypot(o.x - from.x, o.z - from.z) < reach + far) circles.forEach(([d, q], k) => {
@@ -72,7 +73,7 @@ function pushRouteTurn(room, x, z, h, to) {
 
 // The search, over where he stands, which way he faces and how far along the plain path he is. Yields now and
 // then; gives the pieces [{ a: radians } | { d: units }], or null.
-function* pushRouteSearch(room, from, way, face) {
+function* pushRouteSearch(room, from, way, face, nodes = PUSH_ROUTE.nodes) {
       const C = PUSH_ROUTE, last = way.length - 1, rest = [];
       for (let i = last, s = 0; i >= 0; i--) { rest[i] = s; if (i) s += Math.hypot(way[i].x - way[i - 1].x, way[i].z - way[i - 1].z); }
       const heap = [], best = new Map(), goal = way[last];
@@ -93,27 +94,24 @@ function* pushRouteSearch(room, from, way, face) {
         best.set(key, g);
         push({ x, z, h, i, g, f: g + (done ? 0 : 1.2 * (Math.hypot(x - way[i].x, z - way[i].z) + rest[i])), key, from, by, done });
       };
-      // from n, turn to (x, z) and go there
-      const shot = (n, x, z) => {
+      // from n, turn to (x, z) and go there; or turn away from it and back straight to it (out of a lane he cannot turn round in)
+      const shot = (n, x, z, back) => {
         const d = Math.hypot(x - n.x, z - n.z);
-        if (d < 0.02) return { h: n.h, by: [] };
-        const h = Math.atan2(x - n.x, z - n.z), a = pushRouteTurn(room, n.x, n.z, n.h, h);
-        return a === null || !pushRouteGoOk(room, n.x, n.z, h, d) ? null : { h, by: [{ a }, { d }] };
+        if (d < 0.02) return back ? null : { h: n.h, by: [] };
+        const h = Math.atan2(x - n.x, z - n.z) + (back ? Math.PI : 0), a = pushRouteTurn(room, n.x, n.z, n.h, h), s = back ? -d : d;
+        return a === null || !pushRouteGoOk(room, n.x, n.z, h, s) ? null : { h, by: [{ a }, { d: s }] };
       };
+      const whole = n => { const out = []; for (let q = n; q; q = q.from) out.unshift(...q.by); return out; };
       add(null, from.x, from.z, from.h, 0, []);
-      for (let count = 0; heap.length && count < C.nodes; count++) {
+      for (let count = 0; heap.length && count < nodes; count++) {
         if (count % 8 === 7) yield;
         const n = pop();
         if (best.get(n.key) < n.g - 1e-6) continue;
-        if (n.done) {
-          const out = [];
-          for (let q = n; q; q = q.from) out.unshift(...q.by);
-          return out;
-        }
+        if (n.done) return whole(n);
         for (let i = n.i; i <= Math.min(last, n.i + 1); i++) {
           if (i > n.i && Math.hypot(n.x - way[n.i].x, n.z - way[n.i].z) > C.off) break;
-          if (i < last) { const s = shot(n, way[i].x, way[i].z); if (s) add(n, way[i].x, way[i].z, s.h, i + 1, s.by); continue; }
-          if (!face) { const s = shot(n, goal.x, goal.z); if (s) add(n, goal.x, goal.z, s.h, i, s.by, true); continue; }
+          if (i < last) { for (const back of [false, true]) { const s = shot(n, way[i].x, way[i].z, back); if (s) add(n, way[i].x, way[i].z, s.h, i + 1, s.by); } continue; }
+          if (!face) { for (const back of [false, true]) { const s = shot(n, goal.x, goal.z, back); if (s) add(n, goal.x, goal.z, s.h, i, s.by, true); } continue; }
           // there, facing as he has to: turned there, or lined up before it and straight in (ahead, or backing)
           for (const b of [0, 1.2, 2.4, 3.6, -1.2, -2.4, -3.6]) {
             const x = goal.x - Math.sin(face.ry) * b, z = goal.z - Math.cos(face.ry) * b;
@@ -129,7 +127,9 @@ function* pushRouteSearch(room, from, way, face) {
         const q = Math.PI * 2 / C.dirs;
         for (const a of [q, -q]) if (pushRouteTurnOk(room, n.x, n.z, n.h, a)) add(n, n.x, n.z, n.h + a, n.i, [{ a }]);
       }
-      return null;
+      // (out of patience: the best whole way it has come upon, though there may be a shorter one)
+      const have = heap.filter(n => n.done).sort((a, b) => a.g - b.g)[0];
+      return have ? whole(have) : null;
     }
 
 // Neighbouring pieces of the same kind made one, empty ones dropped
@@ -190,14 +190,74 @@ function* pushRouteSmooth(room, from, by, round) {
       }
       return by;
     }
-function* pushRoutePlan(T, from, target, face) {
-      const room = pushRouteRoom(T, from, target), partial0 = currentPathPartial;
-      const way = findPath(from, target), partial = currentPathPartial;
-      currentPathPartial = partial0;
-      if (partial || !way.length) return null;
-      yield;
-      const by = yield* pushRouteSearch(room, from, way, face);
+// Open ground a long load can be steered over on the way to somewhere far off (BUG-151): the lane north of the houses, the
+// strip between the Storehouse and the yard, the big hangar's south door, the road past the welding side,
+// the aisle through the welding wing
+const PUSH_STOPS = [{ x: -2, z: -30 }, { x: 18.2, z: -30 }, { x: 42, z: -28.5 }, { x: 42, z: -10 }, { x: 53.5, z: -18 }];
+// Straight there; else by one or two of those stops, the shortest way first; else the same from the other end; else once more with all the patience it takes
+// (`tryOut`: only looking, js/heavygoods.js tries several places: not that last one, and without these boxes)
+function* pushRoutePlan(T, from, target, face, tryOut = null) {
+      const room = pushRouteRoom(T, from, target, tryOut || []);
+      const leg = function* (a, b, face, nodes) {
+        if (typeof pathLegAhead === 'function') yield* pathLegAhead(a, b);
+        const partial0 = currentPathPartial, way = findPath(a, b), partial = currentPathPartial;
+        currentPathPartial = partial0;
+        yield;
+        return partial || !way.length ? null : yield* pushRouteSearch(room, a, way, face, nodes);
+      };
+      const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+      const find = function* (from, target, face, nodes) {
+        const straight = yield* leg(from, target, face, nodes);
+        if (straight || far(from, target) < PUSH_ROUTE.stopsFrom) return straight;
+        const seqs = PUSH_STOPS.flatMap(u => [[u], ...PUSH_STOPS.filter(v => v !== u).map(v => [u, v])]).map(q => ({ q, d: [...q, target].reduce((s, v, i, l) => s + far(i ? l[i - 1] : from, v), 0) })).sort((a, b) => a.d - b.d), known = new Map();
+        for (const { q } of seqs) {
+          let at = { p: from, by: [] };
+          for (let i = 0; at && i < q.length; i++) {
+            const key = q.slice(0, i + 1).map(v => PUSH_STOPS.indexOf(v)).join();
+            if (!known.has(key)) {
+              const m = yield* leg(at.p, q[i], null, nodes), end = m && pushRoutePoses(at.p, m).pop();
+              known.set(key, m && { p: { x: end.x, z: end.z, h: end.h }, by: [...at.by, ...m] });
+            }
+            at = known.get(key);
+          }
+          const last = at && (yield* leg(at.p, target, face, nodes));
+          if (last) return [...at.by, ...last];
+        }
+        return null;
+      };
+      // (a way there is, is mostly found at once: a little patience for all of them first, then more)
+      let by = null;
+      for (const nodes of [PUSH_ROUTE.first, PUSH_ROUTE.quick]) {
+        if (!by) by = yield* find(from, target, face, nodes);
+        // (out of a corner it was steered into: the way in, looked for from the other end and gone backwards)
+        if (!by && face && T.long > 2) {
+          const back = yield* find({ x: target.x, z: target.z, h: face.ry }, { x: from.x, z: from.z }, { x: from.x, z: from.z, ry: from.h }, nodes);
+          if (back) by = back.reverse().map(b => (b.a !== undefined ? { a: -b.a } : { d: -b.d }));
+        }
+      }
+      if (!by && !tryOut) by = yield* leg(from, target, face, PUSH_ROUTE.nodes);
       return by && pushRoutePoses(from, yield* pushRouteSmooth(room, from, by, T.round));
+    }
+
+// The way to P ({ x, z, ry }), looked for while he still stands busy with what he holds (the pallet being pumped up, js/heavygoods.js),
+// a few milliseconds a frame: he sets off sooner. Kept only while he stands as he does now and nothing round him changes.
+let pushRouteKept = null;
+async function pushRouteAhead(P) {
+      const held = pushRouteHeld(), p = state.botPos, h = keloMotion.heading, from = { x: p.x, z: p.z, h }, t = { x: P.x, z: P.z }, goal = typeof walkGoalFor === 'function' ? walkGoalFor(t, from) : t;
+      if (!held) return;
+      const plan = pushRoutePlan(held.tool, from, { x: goal.x, z: goal.z }, P);
+      let last = null;
+      const K = pushRouteKept = { x: P.x, z: P.z, held, from, signature: obstacleSignature(), plan: { next: () => (last && last.done ? last : (last = plan.next())) } };
+      while (pushRouteKept === K && !(last && last.done)) {
+        const t0 = performance.now();
+        while (!K.plan.next().done && performance.now() - t0 < PUSH_ROUTE.slice);
+        await keloNextFrame();
+      }
+    }
+function pushRouteTakeKept(t, held, from, signature) {
+      const K = pushRouteKept;
+      pushRouteKept = null;
+      return K && K.x === t.x && K.z === t.z && K.held === held && K.signature === signature && Math.hypot(K.from.x - from.x, K.from.z - from.z) < 1e-3 && Math.abs(keloMotionWrap(K.from.h - from.h)) < 1e-3 ? K.plan : null;
     }
 
 // js/motion.js keloLocomote: one step of pushing. Null: nothing of his to push, or no route; he walks as usual.
@@ -216,7 +276,7 @@ function pushRouteStep(m, p, dt) {
       if (!R || R.x !== t.x || R.z !== t.z || R.held !== held) {
         const goal = typeof walkGoalFor === 'function' ? walkGoalFor(t, { x: p.x, z: p.z }) : t, F = pushRouteFace;
         const face = F && F.x === t.x && F.z === t.z ? F : null, from = { x: p.x, z: p.z, h: m.heading };
-        R = pushRoute = { x: t.x, z: t.z, held, signature, i: 0, s: 0, v: m.speed, w: 0, pieces: [], plan: pushRoutePlan(T, from, { x: goal.x, z: goal.z }, face) };
+        R = pushRoute = { x: t.x, z: t.z, held, signature, i: 0, s: 0, v: m.speed, w: 0, pieces: [], plan: (face && pushRouteTakeKept(t, held, from, signature)) || pushRoutePlan(T, from, { x: goal.x, z: goal.z }, face) };
       }
       if (R.none) return null;
       if (R.plan) {

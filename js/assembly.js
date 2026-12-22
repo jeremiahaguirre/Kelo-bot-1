@@ -250,7 +250,7 @@ function stepWorkSpot(p, sub, step) {
         return { pos: b.stand, face: b.top, place: b.name, locKey: b.locKey, bench: true };
       }
       const stand = sub.stand || [0, 1.2];
-      return { pos: buildSiteToWorld(site, stand[0], stand[1]), face: buildSiteToWorld(site, 0, 0), place: site.name, locKey: null };
+      return { pos: buildStandAt(site, stand[0], stand[1], p.bom.r), face: buildSiteToWorld(site, 0, 0), place: site.name, locKey: null };
     }
 
 // The Workshop hangar's build bays (js/workshopbuilding.js): workshopAssemblyBay(1) is the big bay
@@ -416,11 +416,58 @@ function siteFor(p) {
         const t = buildSpot({ inTree: true, r: 2 });
         s = { x: t.x, z: t.z, rotY: 0, treeId: t.treeId || null, name: 'a big tree in the valley' };
       } else {
-        const o = typeof openGroundSpot === 'function' ? openGroundSpot(p.bom.r || 3.4, ASSEMBLY_SITES.airfield) : { x: -36, z: 4 };
+        const o = typeof openGroundSpot === 'function' ? buildGroundSpot(p.bom) : { x: -36, z: 4 };
         s = { x: o.x, z: o.z, rotY: 0, name: `the spot for the ${p.bom.name.toLowerCase()}` };
       }
       p.site = s;
       return s;
+    }
+
+// Where he stands to work on a build: its own place, or, where that is in the lake or something stands on it (a
+// greenhouse by the shore had it 2.8 m out over 3 units of water: BUG-196), the same place on the other side, else the
+// nearest dry open place round it. The build itself never moves.
+function buildStandOk(w) {
+      return waterDepthAt(w) < -0.02 && !pointBlocked(w.x, w.z, w);
+    }
+const buildStandKept = new Map();
+function buildStandAt(site, mx, mz, r = 0) {
+      const own = buildSiteToWorld(site, mx, mz);
+      if (site.inWorkshop || typeof waterDepthAt !== 'function' || typeof pointBlocked !== 'function') return own;
+      const key = [site.x, site.z, site.rotY || 0, mx, mz, (state.landFills || []).length, typeof obstacleVersion !== 'undefined' ? obstacleVersion : 0, worldObstacles.length].join();
+      const kept = buildStandKept.get(key);
+      if (kept) return { ...kept };
+      const pick = () => {
+        if (buildStandOk(own)) return own;
+        for (const [x, z] of [[mx, -mz], [-mx, mz], [-mx, -mz]]) { const w = buildSiteToWorld(site, x, z); if (buildStandOk(w)) return w; }
+        const from = Math.max(Math.hypot(own.x - site.x, own.z - site.z), r + KELO_RADIUS + 0.2), a0 = Math.atan2(own.z - site.z, own.x - site.x);
+        for (let out = 0; out < 3; out += 0.6) for (let i = 1; i <= 24; i++) {
+          const a = a0 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI / 12, w = { x: site.x + Math.cos(a) * (from + out), z: site.z + Math.sin(a) * (from + out) };
+          if (buildStandOk(w)) return w;
+        }
+        return own;
+      };
+      const w = pick();
+      if (buildStandKept.size > 60) buildStandKept.clear();
+      buildStandKept.set(key, w);
+      return { ...w };
+    }
+// Open ground for a build that stands outdoors: dry and clear under all of it, dry and clear where he works on it, and
+// with a way there from his front door
+function buildGroundSpot(bom) {
+      const r = bom.r || 3.4, stands = [...(bom.subs || []).map(q => q.stand || [0, 1.2]), [0.8, 1.8]];
+      let ways = 0, spare = null;
+      for (let i = 0; i < 40 && ways < 2; i++) {
+        const s = openGroundSpot(r, ASSEMBLY_SITES.airfield), at = { ...s, rotY: 0 };
+        if (!buildStandOk(s)) continue;
+        if (!obstacleClearAt(s.x, s.z, r)) continue;
+        let dry = true;
+        for (let k = 0; dry && k < 12; k++) dry = waterDepthAt({ x: s.x + Math.cos(k * Math.PI / 6) * r, z: s.z + Math.sin(k * Math.PI / 6) * r }) < -0.02;
+        if (!dry || !stands.every(q => buildStandOk(buildSiteToWorld(at, q[0], q[1])))) continue;
+        spare = s;
+        ways++;
+        if (typeof walkReaches !== 'function' || walkReaches(buildSiteToWorld(at, stands[0][0], stands[0][1]))) return s;
+      }
+      return (typeof openGroundNear === 'function' && openGroundNear(ASSEMBLY_SITES.airfield, r + 2, { offLimits: true })) || spare || openGroundSpot(r, ASSEMBLY_SITES.airfield);
     }
 
 // Model-space metres (x forward, z right) to the world at the site
@@ -511,7 +558,7 @@ function assemblyPose(verb) {
       state.microPose = 'procedural_custom';
       // (each kind of step has a hand-keyed clip: js/kelo-clips.js)
       const clip = { drill: 'drillBench', cut: 'saw', sand: 'sand', glue: 'sand', cover: 'sand', paint: 'paint', bolt: 'twist', swage: 'twist' }[verb] || 'hammer';
-      state.proceduralMotion = { armRaiseOffset: m[0], armWaveAmp: m[1], headPitch: m[2], headYawSpeed: 1.2, headTiltAmp: 0.12, bodyBounceAmp: 0.02, spinSpeed: 0, sparkBurst: verb === 'weld', clip };
+      state.proceduralMotion = { armRaiseOffset: m[0], armWaveAmp: m[1], headPitch: m[2], headYawSpeed: 1.2, headTiltAmp: 0.12, bodyBounceAmp: 0.02, spinSpeed: 0, sparkBurst: verb === 'weld', tool: verb === 'weld' ? 'torch' : null, clip };
     }
 
 const ASSEMBLY_VERB_SKILL = { weld: 'welding', rivet: 'riveting', drill: 'drilling and machining', cut: 'cutting and measuring', notch: 'fitting tube joints', bolt: 'bolting to torque',
@@ -999,6 +1046,11 @@ async function buildNextSubAssembly(id, originLabel = 'Building Something Big') 
         const site = siteFor(p);
         if (!p.cleared && p.bom.site === 'airfield' && !(await clearAirfield(p))) return 'clearing-site';
         const model = placeAssemblyMesh(p);
+        // (panes of glass or sheet metal in what is left of this part: his cut-resistant gloves first, js/leathergloves.js)
+        if (typeof gloveJob === 'function' && gloveJob(sub.lines.filter(l => l.stepAt < 0 || l.stepAt >= sub.stepsDone).map(l => l.name))) {
+          await gloveJobOn();
+          if (p.status === 'paused' || p.status === 'abandoned') return 'interrupted';
+        }
         // The parts for a heavy piece of a build in the Workshop's hangar (bays 1 and 2) come on a pallet: the
         // forklift brings them from parking bay 1 to the build (js/forklift.js). Without it (or with no clear
         // way) he carries them. For the big hangar's bays 3 and 4 it takes the haul road (forkliftHaulPlan).
@@ -1131,6 +1183,7 @@ async function buildNextSubAssembly(id, originLabel = 'Building Something Big') 
         state.proceduralMotion = { ...(state.proceduralMotion || {}), sparkBurst: false };
         // (done in the Workshop for now: out by a door with a clear way, not through the wall)
         if (typeof workshopWalkOut === 'function') { try { await workshopWalkOut(); } catch (e) { console.warn('walk out', e); } }
+        if (typeof gloveJobDone === 'function') gloveJobDone();
         state.isPracticing = false;
         assemblyJobRunning = false;
       }
@@ -1164,7 +1217,7 @@ async function runBuildTests(id, originLabel = 'Inspecting the Build') {
         placeAssemblyMesh(p);
         state.currentLocKey = 'custom';
         state.customPlaceName = site.name;
-        const inspectAt = Number.isFinite(site.standX) && p.bom.site === 'bench' && !site.inWorkshop ? { x: site.standX, z: site.standZ } : buildSiteToWorld(site, 0.8, 1.8);
+        const inspectAt = Number.isFinite(site.standX) && p.bom.site === 'bench' && !site.inWorkshop ? { x: site.standX, z: site.standZ } : buildStandAt(site, 0.8, 1.8, p.bom.r);
         state.moodEmoji = '🔍';
         state.moodTitle = `Inspecting the ${p.bom.name.toLowerCase()}`;
         renderAllUI();
@@ -1327,7 +1380,7 @@ async function learnToFly(originLabel = 'Learning to Fly') {
         state.moodEmoji = '🛫';
         state.moodTitle = 'Taxi practice on his strip';
         renderAllUI();
-        if (!(await assemblyWalkTo(buildSiteToWorld(site, -0.15, -1.6)))) return false;
+        if (!(await assemblyWalkTo(buildStandAt(site, -0.15, -1.6)))) return false;
         while (tr.taxiRuns < 3) {
           state.speechBubble = ['First taxi run: slow, stick back, feet busy on the rudder.', 'Faster now: tail up, then back down. Brakes gently.', 'A crow hop: wheels just off, then straight back down. I can feel it fly!'][tr.taxiRuns] || 'Another taxi run.';
           renderAllUI();
@@ -1471,6 +1524,51 @@ async function walkToPlaneTail(v) {
       return false;
     }
 
+// His hands on it while he pushes or turns it: for each hand the point of the airplane nearest to where that hand would
+// reach out to (he stood behind it with his palms up to 55 cm off it), found once as he takes hold and kept on it as it
+// rolls. Nothing within his reach there: that hand stays as it is.
+const PLANE_GRIP = { side: 0.2, up: 1.0, ahead: 0.42, most: 0.6 };   // metres
+function planeGrips(v) {
+      const m = vehicleMeshes[v.id], U = 1.6;
+      if (!m || !keloGroup) return null;
+      m.updateMatrixWorld(true);
+      const f = { x: Math.sin(state.botRotY), z: Math.cos(state.botRotY) }, y = getIslandGroundHeight(state.botPos.x, state.botPos.z);
+      const want = s => new THREE.Vector3(state.botPos.x + (f.x * PLANE_GRIP.ahead + f.z * s * PLANE_GRIP.side) * U, y + PLANE_GRIP.up * U, state.botPos.z + (f.z * PLANE_GRIP.ahead - f.x * s * PLANE_GRIP.side) * U);
+      const hands = { l: want(1), r: want(-1) }, best = { l: PLANE_GRIP.most * U, r: PLANE_GRIP.most * U }, out = {};
+      const tri = new THREE.Triangle(), q = new THREE.Vector3(), w = new THREE.Vector3(), box = new THREE.Box3();
+      m.traverse(o => {
+        if (!o.isMesh || !o.visible || !o.geometry || !o.geometry.attributes.position) return;
+        if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+        box.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
+        for (const h of ['l', 'r']) {
+          if (box.distanceToPoint(hands[h]) >= best[h]) continue;
+          const P = o.geometry.attributes.position, I = o.geometry.index, n = I ? I.count : P.count;
+          for (let i = 0; i + 2 < n; i += 3) {
+            const at = k => (I ? I.getX(i + k) : i + k);
+            tri.a.fromBufferAttribute(P, at(0)).applyMatrix4(o.matrixWorld); tri.b.fromBufferAttribute(P, at(1)).applyMatrix4(o.matrixWorld); tri.c.fromBufferAttribute(P, at(2)).applyMatrix4(o.matrixWorld);
+            tri.closestPointToPoint(hands[h], q);
+            const d = q.distanceTo(hands[h]);
+            if (d < best[h]) { best[h] = d; out[h] = m.worldToLocal(w.copy(q)).clone(); }
+          }
+        }
+      });
+      return out.l || out.r ? out : null;
+    }
+// Takes hold of it; the function returned lets go again
+function planeTakeHold(v) {
+      const g = typeof setKeloReach === 'function' ? planeGrips(v) : null;
+      if (!g) return () => {};
+      const at = {}, fn = () => {
+        const m = vehicleMeshes[v.id];
+        if (!m) return null;
+        m.updateMatrixWorld(true);
+        for (const h of ['l', 'r']) if (g[h]) at[h] = m.localToWorld((at[h] || new THREE.Vector3()).copy(g[h]));
+        return at;
+      };
+      setKeloReach(fn, 600000);
+      return () => clearKeloReach(fn);
+    }
+
 // Moving him along with the plane he is pushing: small steps only (anything bigger he walks)
 function holdPlaneTail(v) {
       const tail = planeTailSpot(v);
@@ -1488,6 +1586,9 @@ async function pushPlane(v, to, label) {
       state.speechBubble = /out/.test(label) ? 'Big door up. Slowly now: watch the wing tips past the door frame.' : /into/.test(label) ? 'Back into its bay, nice and slow.' : 'Rolling it back to the hangar door.';
       renderAllUI();
       if (!(await walkToPlaneTail(v))) return false;
+      holdPlaneTail(v);
+      const letGo = planeTakeHold(v);
+      await sleepPace(450);   // (his hands onto it)
       const dur = dist * 450, ran = keloClock();
       for (;;) {
         const k = Math.min(1, ran() / dur), e = k * k * (3 - 2 * k); // eased start and stop
@@ -1498,6 +1599,7 @@ async function pushPlane(v, to, label) {
         if (k >= 1) break;
         await keloNextFrame();
       }
+      letGo();
       v.x = to.x;
       v.z = to.z;
       if (typeof renderVehicles3D === 'function') renderVehicles3D();
@@ -1525,6 +1627,9 @@ async function turnPlaneTo(v, rotY, label) {
       state.speechBubble = Math.abs(d) > 2 ? 'Swinging the tail round by hand.' : 'Lining the nose up.';
       renderAllUI();
       if (!(await walkToPlaneTail(v))) return false;
+      holdPlaneTail(v);
+      const letGo = planeTakeHold(v);
+      await sleepPace(450);
       const from = v.rotY || 0, dur = Math.abs(d) * 2600, ran = keloClock();
       for (;;) {
         const k = Math.min(1, ran() / dur), e = k * k * (3 - 2 * k);
@@ -1534,6 +1639,7 @@ async function turnPlaneTo(v, rotY, label) {
         if (k >= 1) break;
         await keloNextFrame();
       }
+      letGo();
       v.rotY = Math.atan2(Math.sin(rotY), Math.cos(rotY));
       if (typeof renderVehicles3D === 'function') renderVehicles3D();
     }

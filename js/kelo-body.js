@@ -612,7 +612,7 @@ function buildKelo1Character3D(opts = {}) {
       keloRightEye = makeEye(1);
       if (E.one) keloRightEye.visible = false;   // (a skin with a single eye: eyes.phi 0)
       // A small smile under the eyes (flipped into a frown when he is sad)
-      keloMouth = new THREE.Mesh(new THREE.TorusGeometry(0.04, 0.009, 5, 14, Math.PI), M.eye);
+      keloMouth = new THREE.Mesh(new THREE.TorusGeometry(0.04 * (E.mouth || 1), 0.009 * (E.mouth || 1), 5, 14, Math.PI), M.eye);
       const mouthY = E.y - (E.mouthDy || 0.13);
       const mouthAt = Hd.kind === 'box' ? { p: new THREE.Vector3(0, mouthY, Hd.d / 2 + eyeLift), n: new THREE.Vector3(0, 0, 1) } : keloOnSurface(keloProfileR(Hd.profile, mouthY) + 0.008, mouthY, 0, HSX, HSZ, 0.011);
       keloStick(keloMouth, keloHead, mouthAt.p, mouthAt.n);

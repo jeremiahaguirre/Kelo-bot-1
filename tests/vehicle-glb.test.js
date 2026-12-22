@@ -148,7 +148,7 @@ const MODELS = {
     pivots: {
       wheel_FL: [0.55 * FK, 0.32 * FK, -0.47 * FK], wheel_FR: [0.55 * FK, 0.32 * FK, 0.47 * FK],
       wheel_RL: [-0.7 * FK, 0.26 * FK, -0.47 * FK], wheel_RR: [-0.7 * FK, 0.26 * FK, 0.47 * FK],
-      mast: [1.05 * FK, 0.05 * FK, 0], carriage: [1.05 * FK, 0.05 * FK, 0],
+      mast: [1.05 * FK, 0.05 * FK, 0], mastInner: [1.05 * FK, 0.05 * FK, 0], carriage: [1.05 * FK, 0.05 * FK, 0],
       forkL: [1.05 * FK, 0.05 * FK, -0.25 * FK], forkR: [1.05 * FK, 0.05 * FK, 0.25 * FK],
       seat: [-0.3 * FK, (1.0 * U - 0.3) / U, 0]
     },

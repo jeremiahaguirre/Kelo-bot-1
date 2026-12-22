@@ -14,6 +14,7 @@ function serve(SITE) {
 }
 // opts: browser (one already open), init (a function run in the page before the game), level, nodraw (GL draws only counted), width/height, seed (Math.random seeded)
 async function boot(srv, opts = {}) {
+  if (opts.level && !['fast', 'balanced', 'high'].includes(opts.level)) throw new Error(`no graphics level "${opts.level}": fast (Low in talk), balanced or high`);   // (the game falls back to Balanced without a word)
   const base = `http://127.0.0.1:${srv.address().port}`;
   const browser = opts.browser || await chromium.launch();
   const page = await (await browser.newContext({ viewport: { width: opts.width || 1280, height: opts.height || 720 } })).newPage();
@@ -27,6 +28,8 @@ async function boot(srv, opts = {}) {
     const pr = WebGL2RenderingContext.prototype;
     const count = { drawArrays: a => a[2], drawElements: a => a[1], drawArraysInstanced: a => a[2] * a[3], drawElementsInstanced: a => a[1] * a[4], drawRangeElements: a => a[3] };
     for (const m in count) { const f = pr[m]; pr[m] = function (...a) { if (window.__draw) window.__draw(a[0] === 4 ? count[m](a) / 3 : 0); if (window.__nodraw) return; return f.apply(this, a); }; }
+    // (a batch, THREE.BatchedMesh, is one draw call with a list)
+    const ge = pr.getExtension; pr.getExtension = function (n) { const x = ge.call(this, n); if (x && /multi_draw/i.test(n) && !x.kept) { x.kept = true; for (const m of ['multiDrawElementsWEBGL', 'multiDrawArraysWEBGL']) { const f = x[m].bind(x); x[m] = (...a) => { const c = m === 'multiDrawElementsWEBGL' ? [a[1], a[2], a[6]] : [a[3], a[4], a[5]]; let t = 0; for (let i = 0; i < c[2]; i++) t += c[0][c[1] + i]; if (window.__draw) window.__draw(t / 3); if (!window.__nodraw) f(...a); }; } } return x; };
   }, opts);
   if (opts.init) await page.addInitScript(opts.init);
   await page.goto(base + '/index.html', { timeout: 120000, waitUntil: 'load' });
@@ -43,13 +46,26 @@ async function holdArea(page, name) {
     else if (name === 'workshop') p = { x: WORKSHOP_SITE.x, z: WORKSHOP_SITE.z, dist: 7, pitch: 0.25 };
     else if (name === 'northyard') p = { ...C(SITE.northYard), dist: 40, pitch: 0.5 };
     else if (name === 'quarry') p = { ...C(SITE.quarry), dist: 40, pitch: 0.5 };
+    else if (name === 'sky') p = { ...C(SITE.town), dist: 30, pitch: 0.06, eye: [0, 30, 60], at: [0, 75, -300] };   // (over the town's roofs to the hills and the clouds)
+    else if (name === 'kelo') { decideNextAction = async () => {}; state.isBusy = true; p = { x: state.botPos.x, z: state.botPos.z, dist: 7, pitch: 0.04 }; }   // (him close by, the sky behind)
+    else if (name === 'farm') p = { ...C(SITE.farmSites[0]), dist: 40, pitch: 0.4 };
+    else if (name === 'station') { const s = laHomeStation(); p = { x: s.waitSpot.x, z: s.waitSpot.z, dist: 26, pitch: 0.35 }; }
     else if (name === 'la') { await ensureLaLoaded(); if (typeof laSetUnlocked === 'function') laSetUnlocked(true, 'test'); laSceneEnter(); p = { x: LA_ORIGIN.x, z: LA_ORIGIN.z, dist: 60, pitch: 0.6 }; }
+    // la:<shop id> in front of that shop, la:parking over the beach's car park, la:street down the street (js/lashops.js, js/laboulevard.js)
+    else if (name.startsWith('la:')) {
+      await ensureLaLoaded(); if (typeof laSetUnlocked === 'function') laSetUnlocked(true, 'test'); laSceneEnter();
+      const at = name.slice(3), s = laWorld.shops[at];
+      if (s) { const q = laShopToLocal(s, s.door.x, s.door.z + 2); p = { x: LA_ORIGIN.x + q.x, z: LA_ORIGIN.z + q.z, dist: 14, pitch: 0.22 }; }
+      else if (at === 'parking') { const P = laWorld.beachParking; p = { x: LA_ORIGIN.x + (P.a.x + P.b.x) / 2, z: LA_ORIGIN.z + (P.a.z + P.b.z) / 2, dist: 24, pitch: 0.4 }; }
+      else p = { x: LA_ORIGIN.x, z: LA_ORIGIN.z, dist: 30, pitch: 0.2 };
+    }
     window.__hold = { ...p, yaw: 0.7 };
     if (window.__holdInstalled) return p;
     window.__holdInstalled = true;
     const orig = window.exploreCameraUpdate;
     window.exploreCameraUpdate = function (...a) {
       const h = window.__hold;
+      if (h && h.eye) { camera.position.set(...h.eye); controls.target.set(...h.at); camera.lookAt(...h.at); camera.updateMatrixWorld(); return true; }
       if (h) {
         state.cameraMode = 'explore'; exploreCam.fly = null; exploreCam.lastInput = Date.now();
         const y = (typeof exploreGroundAt === 'function' ? exploreGroundAt(h.x, h.z) : 0) + 0.4;

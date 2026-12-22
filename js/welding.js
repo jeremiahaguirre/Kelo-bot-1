@@ -349,19 +349,20 @@ function buildWeldCylinderModel(name) {
       const body = /alumin|^(?!.*(co2|c25|mix|helium|tri)).*argon/i.test(name || '') ? 0x5f6b72 : 0x7d8a92;
       const shoulder = /tri-?mix|helium/i.test(name || '') ? 0x8a5a2b : /co2|c25|mix/i.test(name || '') ? 0x3f8a52 : 0x2e6b3a;
       const paint = weldMat(body, 0.45, 0.35);
-      weldMesh(new THREE.CylinderGeometry(0.11, 0.11, 1.12, 16), paint, g, 0, 0.56, 0);
-      weldMesh(new THREE.CylinderGeometry(0.05, 0.11, 0.12, 16), weldMat(shoulder, 0.45, 0.35), g, 0, 1.18, 0);
-      weldMesh(new THREE.CylinderGeometry(0.112, 0.112, 0.06, 16), weldMat(0xf1f1ee, 0.6), g, 0, 0.92, 0);   // the label band
+      // (units; a 125 cu ft steel cylinder: 178 mm across, 43 in to its neck, and the valve)
+      weldMesh(new THREE.CylinderGeometry(0.142, 0.142, 1.53, 24), paint, g, 0, 0.765, 0);
+      weldMesh(new THREE.CylinderGeometry(0.05, 0.142, 0.2, 24), weldMat(shoulder, 0.45, 0.35), g, 0, 1.63, 0);
+      weldMesh(new THREE.CylinderGeometry(0.1435, 0.1435, 0.16, 24), weldMat(0xf1f1ee, 0.6), g, 0, 1.3, 0);   // the label band
       const brass = weldMat(0xc8a24a, 0.3, 0.9);
-      weldMesh(new THREE.CylinderGeometry(0.024, 0.026, 0.09, 10), brass, g, 0, 1.285, 0);
-      weldMesh(new THREE.CylinderGeometry(0.012, 0.012, 0.05, 8), brass, g, 0.038, 1.29, 0, 0, 0, Math.PI / 2);
+      weldMesh(new THREE.CylinderGeometry(0.024, 0.026, 0.09, 10), brass, g, 0, 1.775, 0);
+      weldMesh(new THREE.CylinderGeometry(0.012, 0.012, 0.05, 8), brass, g, 0.038, 1.78, 0, 0, 0, Math.PI / 2);
       const wheel = new THREE.Group();
-      wheel.position.set(0, 1.345, 0);
+      wheel.position.set(0, 1.835, 0);
       weldMesh(new THREE.CylinderGeometry(0.04, 0.04, 0.014, 12), weldMat(0x1a1a1a, 0.5), wheel);
       weldMesh(new THREE.BoxGeometry(0.075, 0.016, 0.012), weldMat(0x1a1a1a, 0.5), wheel, 0, 0.01, 0);
       g.add(wheel);
       const out = new THREE.Object3D();
-      out.position.set(0.062, 1.29, 0);
+      out.position.set(0.062, 1.78, 0);
       out.name = 'valveOut';
       g.add(out);
       g.userData = { wheel };
@@ -717,16 +718,14 @@ function syncWeldRig() {
         P.cylinder.userData.name = s.cylinder;
         weldRig.group.add(P.cylinder);
         // and its chain round the rack
-        weldMesh(new THREE.TorusGeometry(0.118, 0.008, 4, 18), weldMat(0x2b2d30, 0.5, 0.7), P.cylinder, 0, 0.75, 0, Math.PI / 2, 0, 0);
+        weldMesh(new THREE.TorusGeometry(0.15, 0.008, 4, 24), weldMat(0x2b2d30, 0.5, 0.7), P.cylinder, 0, 0.75, 0, Math.PI / 2, 0, 0);
       }
       if (P.cylinder) {
         P.cylinder.visible = Boolean(s.cylinder);
         at(P.cylinder, 'bottle');
         P.cylinder.updateMatrixWorld(true);
       }
-      // Spare cylinders of the same gas wait chained to the back wall
-      const spares = s.cylinder && typeof copiesOwned === 'function' ? Math.max(0, copiesOwned(s.cylinder) - 1) : 0;
-      weldStudio.spareBottles.forEach((b, i) => { b.visible = i < spares; });
+      // (the others stand along the back wall, each a thing of its own: js/heavygoods.js)
       // Regulator: on the cylinder valve, or hanging on the cart handle
       const regOn = Boolean(s.regulator && s.cylinder && P.cylinder);
       if (weldRig.inHand !== P.regulator) {
@@ -878,7 +877,7 @@ async function weldBringGearAhead(creation) {
       const s = weldSetupState();
       const gear = weldGear(plan);
       const want = [];
-      if (plan.info.gas && gear.gas.name && s.cylinder !== gear.gas.name) want.push(gear.gas.name);
+      if (plan.info.gas && gear.gas.name && s.cylinder !== gear.gas.name && !(await weldGasReady(gear.gas.name))) return false;
       if (plan.process === 'mig' && gear.wire.name && s.wire !== gear.wire.name) want.push(gear.wire.name);
       if (s.hoodAt !== 'cart' && s.hoodAt !== 'head' && gear.hood.name) want.push(gear.hood.name);
       if (s.glovesAt !== 'cart' && s.glovesAt !== 'hands' && gear.gloves.name) want.push(gear.gloves.name);
@@ -905,6 +904,78 @@ async function weldBringGearAhead(creation) {
         if (!s.kept.includes(key)) s.kept.push(key);
         savePersistentBrainState();
       }
+      return true;
+    }
+
+// Gas cylinders (33 kg; BUG-175) are never in his arms: the cylinder cart brings one from the yard to the only place behind the
+// welder with room for the cart (weldGasAt), and he rolls it on its bottom edge from there onto the rack: straight on past
+// the welder, then in from behind.
+const WELD_ROLL_ARM = 0.6;                   // from him to the middle of the cylinder he rolls
+function weldGasAt() { const B = weldMark('bottle'); return { x: B.x + 1.19, z: B.z + 0.94, ry: Math.PI }; }
+function weldStanding(key, P, name) {
+      const at = q => Math.hypot(q.rec.x - P.x, q.rec.z - P.z), all = heavyThings.filter(q => q.key === key && q.group.parent && (!name || q.rec.name === name)).sort((a, b) => at(a) - at(b));
+      return { H: all[0] || null, there: Boolean(all[0] && at(all[0]) < 0.45) };
+    }
+// The one he needs stands at P, another that stood there back in its place in the yard. False when he could not
+async function weldHeavyReady(key, name, P, say) {
+      heavySync(true);
+      if (weldStanding(key, P, name).there) return true;
+      const other = weldStanding(key, P);
+      if (other.there && !(await heavyPlaceAt(other.H, heavyHomes(other.H.rec)[other.H.rec.home], 'home'))) return false;
+      const { H } = weldStanding(key, P, name);
+      if (!H) return false;
+      state.moodTitle = say[0]; state.speechBubble = say[1];
+      renderAllUI();
+      return (await heavyPlaceAt(H, P, 'studio')) && weldStanding(key, P, name).there;
+    }
+async function weldGasReady(name) {
+      if (!weldRig.built || weldSetupState().cylinder === name) return true;
+      if (weldSetupState().cylinder && !(await weldGoToTable(() => weldRollCylinder(null, false)))) return false;
+      return weldHeavyReady('cylinder', name, weldGasAt(), ['Bringing the gas cylinder to the welder', 'About 33 kg, and it must never fall over. Chained to the cylinder cart it goes.']);
+    }
+// Rolled on its edge from a to b (x, z), he a step behind it, both hands at its shoulder; `lift`: up onto the rack (1) or down off it (-1)
+async function weldRollLeg(H, a, b, lift, back = false) {
+      const g = H.group, d = Math.hypot(b.x - a.x, b.z - a.z) || 1, s = back ? -1 : 1, ux = (b.x - a.x) / d * s, uz = (b.z - a.z) / d * s, y0 = g.position.y, y1 = lift > 0 ? weldMark('bottle').y : lift < 0 ? pushGround(b.x, b.z) : y0;
+      await weldWalkTo({ x: a.x - WELD_STUDIO.x - ux * WELD_ROLL_ARM, z: a.z - WELD_STUDIO.z - uz * WELD_ROLL_ARM, face: Math.atan2(ux, uz), key: 'roll' });
+      // (the side of it toward him, a hand each side of that)
+      const grip = e => v => v.set(g.position.x - ux * 0.1 + uz * e, g.position.y + 1.4, g.position.z - uz * 0.1 - ux * e);
+      await weldReach(grip(0.1), 1000, { left: grip(-0.1), keep: true });
+      const trip = indoorTrip.active, me = trip ? indoorTrip.pos : state.botPos, x0 = me.x, z0 = me.z, spin = g.children[0], r0 = spin.rotation.y;
+      await keloTween(Math.max(1400, d / 0.4 * 1000), k => {
+        const roll = smoothstep(lift > 0 ? Math.min(1, k / 0.8) : lift < 0 ? Math.max(0, (k - 0.2) / 0.8) : k), up = lift > 0 ? Math.max(0, (k - 0.75) / 0.25) : lift < 0 ? Math.min(1, k / 0.25) : 0, tip = Math.sin(Math.PI * k) * 0.09;
+        const x = a.x + (b.x - a.x) * roll, z = a.z + (b.z - a.z) * roll;
+        g.position.set(x, y0 + (y1 - y0) * smoothstep(up) + 0.142 * Math.sin(tip), z);
+        g.rotation.set(uz * tip, 0, -ux * tip);
+        spin.rotation.y = r0 + d * roll / 0.142;
+        const p = { x: x0 + x - a.x, z: z0 + z - a.z };
+        if (trip) { indoorTrip.pos.x = p.x; indoorTrip.pos.z = p.z; } else { state.botPos = p; state.targetPos = { ...p }; }
+      });
+      weldRig.at = null; weldRig.pose = null;
+      Object.assign(H.rec, { x: b.x, z: b.z });
+    }
+async function weldRollCylinder(name, on) {
+      const s = weldSetupState(), B = weldMark('bottle'), G = weldGasAt(), mid = { x: G.x, z: B.z };
+      let H = on ? weldStanding('cylinder', G, name) : null;
+      if (on) { if (!H.there) return false; H = H.H; } else {
+        // (the rig's own gives way to one that stands by itself, in the same place)
+        const rec = { name: s.cylinder, at: 'studio', x: B.x, z: B.z, ry: G.ry };
+        s.cylinder = null; s.regulator = false; s.valveOpen = false; s.hoses.gas = false;
+        heavyState().push(rec); heavySync(true);
+        H = heavyThings.find(q => q.rec === rec);
+        if (H) H.group.position.y = B.y;
+        syncWeldRig();
+      }
+      if (!H) return false;
+      heavyObstacle(H, false);
+      weldSay(on ? 'Rolling the gas cylinder onto the welder' : 'Rolling the gas cylinder off the welder', on ? 'Tipped a little and rolled on its edge. Nobody lifts one of these.' : 'This one makes room for another gas.');
+      if (on) { await weldRollLeg(H, H.rec, mid, 0); await weldRollLeg(H, mid, B, 1); } else { await weldRollLeg(H, B, mid, -1, true); await weldRollLeg(H, mid, G, 0, true); }
+      if (on) {
+        s.cylinder = H.rec.name; s.flow = 0;
+        syncWeldRig();
+        const g = heavyGiveUp(H);
+        if (g.parent) g.parent.remove(g);
+      } else { H.rec.ry = G.ry; heavyStand(H); heavyObstacle(H, true); }
+      savePersistentBrainState();
       return true;
     }
 
@@ -1057,7 +1128,7 @@ function weldWaitingSync() {
       const s = weldSetupState();
       const placed = n => n === String(s.cylinder || '').toLowerCase() || n === String(s.wire || '').toLowerCase()
         || (weldGearRole(n) === 'hood' && (s.hoodAt === 'cart' || s.hoodAt === 'head')) || (weldGearRole(n) === 'gloves' && (s.glovesAt === 'cart' || s.glovesAt === 'hands'));
-      s.kept.forEach(n => { if (WELD_GEAR_FLOOR[weldGearRole(n)] && !placed(n) && hasItem(new RegExp('^' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$', 'i'))) weldWaitingShow(n); });
+      s.kept.forEach(n => { if (weldGearRole(n) !== 'gas' && WELD_GEAR_FLOOR[weldGearRole(n)] && !placed(n) && hasItem(new RegExp('^' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$', 'i'))) weldWaitingShow(n); });
     }
 
 // Set what he carries down at a world point; then() at the moment it is down (the rig's own model takes over
@@ -1130,22 +1201,12 @@ async function prepareWeldingStation(plan) {
       const info = plan.info;
       weldRig.active = true;
       state.moodEmoji = '🧰';
-      // A different gas than the one on the cart (aluminium after steel...): swap the cylinder
-      if (info.gas && s.cylinder && gear.gas.name && s.cylinder !== gear.gas.name) {
+      // 1. The cylinder onto the cart, chained to the rack (weldGasReady stood it behind the welder before he came in)
+      if (info.gas && s.cylinder !== gear.gas.name) {
+        if (!gear.gas.name || s.cylinder || !(await weldRollCylinder(gear.gas.name, true))) return false;
         await weldWalkTo('side');
-        weldSay('Swapping the gas cylinder', `This job needs ${plainItem(gear.gas.ask).toLowerCase()}, so the ${plainItem(s.cylinder).toLowerCase()} comes off.`);
-        s.valveOpen = false; s.regulator = false; s.hoses.gas = false;
-        s.cylinder = null;
-        syncWeldRig();
-        await weldWait(900);
-      }
-      // 1. The cylinder onto the cart, chained to the rack
-      if (info.gas && !s.cylinder && gear.gas.name) {
-        await weldFetch(gear.gas.name, 'side');
         weldSay(`Chaining the gas cylinder onto the welder cart`, `${plainItem(gear.gas.name)}. Cylinders always stand chained up so they can't fall over.`);
-        await weldPutCarried(weldMark('bottle'), obj => { weldTakeOver(obj); s.cylinder = gear.gas.name; syncWeldRig(); });
-        await weldReach(v => P.cylinder.localToWorld(v.set(0.1, 0.75, 0)), 1800);
-        s.flow = 0;
+        await weldReach(v => P.cylinder.localToWorld(v.set(0.15, 0.75, 0)), 1800);
         savePersistentBrainState();
       }
       // 2. Regulator onto the cylinder valve
@@ -1745,6 +1806,9 @@ function weldHandStep(side, want, endFn, kind = 'palm') {
       if (!h || h.userData !== kind) {
         h = weldRig.hand[side] = new THREE.Vector3();
         h.userData = kind;
+        // (it sets off from his arm as it was drawn last, not from the resting arm this frame's pose began with:
+        // live his hand jumped 30 to 60 cm at the start of every step, BUG-181)
+        weldArmFromDrawn(side); weldFresh[side] = true;
         keloGroup.updateMatrixWorld(true);
         endFn(h);
       }
@@ -1753,12 +1817,19 @@ function weldHandStep(side, want, endFn, kind = 'palm') {
       if (len > max) h.addScaledVector(d, max / len); else h.copy(want);
       return h;
     }
+// A reach that begins this frame: its point is where his palm is once his body is drawn (weldArmsAsDrawn)
+const weldFresh = { right: false, left: false };
+// His arm put as it was drawn last frame, and the search for the next point starts there
+function weldArmFromDrawn(side) {
+      const dp = weldRig.drawnPalm, q = dp && dp.bent && performance.now() - dp.t < 500 && dp.bent[side];
+      if (!q) return;
+      weldRig.ik[side] = q.slice(0, 4);
+      (side === 'right' ? keloRightArm : keloLeftArm).rotation.set(q[0], q[3], q[1]);
+      (side === 'right' ? keloRightElbow : keloLeftElbow).rotation.set(q[2], 0, 0);
+    }
 // Reach one hand towards want (eased); the error left, units
 function weldMoveHand(side, want, endFn, kind = 'palm') {
       const h = weldHandStep(side, want, endFn, kind), err = weldSolveArm(side, h, endFn);
-      // (the point he is reaching along never runs on ahead of his arm: bending down to a piece on the floor pallet,
-      // the hand waits for his body, instead of the point going out of reach, live up to 38 cm)
-      if (err > 0.3) endFn(h);
       return err;
     }
 function weldHandArrived(side, want) {
@@ -1889,7 +1960,7 @@ function poseKeloForWelding(t) {
             // in his feet's frame the start point was left 15-20 cm behind his shoulder, live)
             keloGroup.updateMatrixWorld(true);
             const loc = dp.local && dp.local[side], frame = typeof keloBody !== 'undefined' && keloBody ? keloBody : keloGroup;
-            weldRig.hand[side].copy(loc ? frame.localToWorld(_weldD.copy(loc)) : drawn);
+            weldRig.hand[side].copy(loc ? frame.localToWorld(_weldD.copy(loc)) : drawn); weldFresh[side] = true;
           }
         }
         const hand = side === 'left' ? keloLeftHand : keloRightHand;
@@ -1957,12 +2028,29 @@ function poseKeloForWelding(t) {
       }
     }
 
+// An arm the rig led until the last frame goes over into what the rest of the game has it do (standing, walking) from
+// where it was, no joint faster than his arm carries things, a little faster the longer it takes so it always gets
+// there (BUG-181: it was there in one frame, 30 to 46 cm).
+const weldLetGoOf = { right: { on: false, t: 0 }, left: { on: false, t: 0 } };
+function weldArmLetGo(side, dt) {
+      const L = weldLetGoOf[side], dp = weldRig.drawnPalm, q = dp.bent && dp.bent[side];
+      if (!L.on) return;
+      if (!q || performance.now() - dp.t > 500) { L.on = false; return; }
+      const A = (side === 'right' ? keloRightArm : keloLeftArm).rotation, E = (side === 'right' ? keloRightElbow : keloLeftElbow).rotation;
+      L.t += dt; const most = (WELD_CARRY_RATE + 4 * L.t * L.t) * dt; let off = 0;
+      const go = (was, to) => { const d = to - was; off = Math.max(off, Math.abs(d)); return was + Math.max(-most, Math.min(most, d)); };
+      A.set(go(q[0], A.x), go(q[3], A.y), go(q[1], A.z)); E.set(go(q[2], E.x), go(q[4], E.y), go(q[5], E.z));
+      if (off <= most) L.on = false;
+    }
+const weldLettingGo = () => weldLetGoOf.right.on || weldLetGoOf.left.on;
+
 // His arms as drawn: the frame's pose is eased by finishKeloPose (js/animations.js: a spring toward what was
 // written, plus a relaxed bend at the elbows), and his body's lean with it, so the angles solved in
 // poseKeloForWelding put his drawn hand off where it was going (live: up to 49 cm while reaching, parts taken
 // 14-26 cm from his palm). Each arm with a hand target this frame is solved again on the body as drawn, and the
 // spring is told where the arm now is, so it carries on from there and does not pull it back.
-function weldArmsAsDrawn() {
+// (solve false: he walks with empty hands, or the rig has just let go of him: only the easing over)
+function weldArmsAsDrawn(dt = 1 / 60, solve = true) {
       const a = typeof keloAnim !== 'undefined' ? keloAnim : null;
       keloGroup.updateMatrixWorld(true);
       const dp = weldRig.drawnPalm || (weldRig.drawnPalm = { right: new THREE.Vector3(), left: new THREE.Vector3() });
@@ -1975,14 +2063,22 @@ function weldArmsAsDrawn() {
           const loc = dp.local || (dp.local = { right: new THREE.Vector3(), left: new THREE.Vector3() });
           (typeof keloBody !== 'undefined' && keloBody ? keloBody : keloGroup).worldToLocal(loc[side].copy(dp[side]));
           const A = side === 'right' ? keloRightArm : keloLeftArm, E = side === 'right' ? keloRightElbow : keloLeftElbow;
-          (dp.bent || (dp.bent = {}))[side] = [A.rotation.x, A.rotation.z, E.rotation.x, A.rotation.y];
+          (dp.bent || (dp.bent = {}))[side] = [A.rotation.x, A.rotation.z, E.rotation.x, A.rotation.y, E.rotation.y, E.rotation.z];
         };
         const h = weldRig.hand[side];
-        if (!h || !weldRig.ik[side]) { recordPalm(); continue; }
+        if (!solve || !h || !weldRig.ik[side]) { weldArmLetGo(side, dt); recordPalm(); continue; }
+        weldLetGoOf[side].on = true; weldLetGoOf[side].t = 0;
         const endFn = h.userData === 'tip' && typeof keloWeldTipGlow !== 'undefined' && keloWeldTipGlow ? v => keloWeldTipGlow.getWorldPosition(v) : side === 'left' ? weldLeftPalm : weldRightPalm;
+        if (weldFresh[side]) { // (its first frame: the hand stays where it was on him; his body as posed stood upright already while the drawn one still squatted, live 35 cm)
+          weldFresh[side] = false;
+          if (h.userData === 'palm' && dp.local && performance.now() - dp.t < 500) (typeof keloBody !== 'undefined' && keloBody ? keloBody : keloGroup).localToWorld(h.copy(dp.local[side]));
+          else if (h.userData === 'tip') { weldArmFromDrawn(side); keloGroup.updateMatrixWorld(true); endFn(h); }
+        }
         // (an arm carrying something keeps its joint angles; one reaching is solved to its point)
         if (weldRig.carrying && weldRig.carrying[side]) weldCarryDraw(side, endFn);
-        else weldSolveArm(side, h, endFn);
+        else if (weldSolveArm(side, h, endFn) > 0.3) endFn(h);
+        // (the point he is reaching along never runs on ahead of his arm: bending down to a piece on the floor pallet, or
+        // up again, the hand waits for his body as it is drawn, instead of the point going out of reach, live up to 38 cm)
         recordPalm();
         if (!a || !a.base) continue;
         const k = side === 'right' ? 'r' : 'l';
@@ -2000,15 +2096,16 @@ function updateWeldingRigAfterPose(t) {
       weldLastT = t;
       weldRig.clock += dt;
       const P = weldRig.parts;
+      // (also while he walks with a part in his right hand: the walk clip and the spring move that arm after it was
+      // posed, and the set-down started from a palm recorded before the walk, behind his body, up to 25 cm off live)
+      if (weldRig.active) weldArmsAsDrawn(dt, !state.isWalking || weldRig.held.length > 0);
+      else if (weldLettingGo()) weldArmsAsDrawn(dt, false);
       // Something in his hand follows his palm
       if (weldRig.inHand && keloRightHand) {
         keloGroup.updateMatrixWorld(true);
         weldPalmWorld(weldRig.inHand.position, keloRightHand);
         if (weldRig.inHand === P.hoodOnHook || weldRig.inHand === P.regulator) weldRig.inHand.rotation.set(0, keloGroup.rotation.y, 0);
       }
-      // (also while he walks with a part in his right hand: the walk clip and the spring move that arm after it was
-      // posed, and the set-down started from a palm recorded before the walk, behind his body, up to 25 cm off live)
-      if (weldRig.active && (!state.isWalking || weldRig.held.length)) weldArmsAsDrawn();
       if (weldRig.held.length) { keloGroup.updateMatrixWorld(true); weldHeldFollow(); }
       weldGlovesFrame(dt);
       Object.values(weldRig.cables).forEach(c => { try { updateWeldCable(c); } catch (e) { c.a = c.b = null; c.mesh.visible = false; } });

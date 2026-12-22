@@ -5,7 +5,7 @@ const path = require('path'); const { serve } = require('./perf-lib.cjs'); const
   for (let r = 0; r < (Number(process.argv[4]) || 4); r++) for (const way of r & 1 ? ['drawn', 'file'] : ['file', 'drawn']) {
     const page = await (await browser.newContext({ viewport: { width: 320, height: 240 } })).newPage();
     await page.route('**/*', q => (!q.request().url().startsWith(base) || way === 'drawn' && /kelo\/skins\//.test(q.request().url()) ? q.fulfill({ status: 404, body: '' }) : q.continue()));
-    await page.addInitScript(() => { try { localStorage.setItem('kelo-graphics', 'low'); } catch (e) {} });
+    await page.addInitScript(() => { try { localStorage.setItem('kelo-graphics', 'fast'); } catch (e) {} });
     await page.goto(base + '/index.html', { waitUntil: 'commit' });
     const t = await page.evaluate(() => new Promise(ok => { const look = () => { try { if (shaderWarmFirst.t0 && !shaderWarmFirst.hold) return ok({ t: performance.now(), hold: shaderWarmFirst.t0, skin: window.__skinAt, warm: window.__warmAt, file: performance.getEntriesByType('resource').filter(e => /kelo\/skins\//.test(e.name)).map(e => [e.startTime, e.responseEnd]) }); } catch (e) {} try { if (!window.__skinAt && shaderWarmFirst.t0 && !keloSkinWait.id) window.__skinAt = performance.now(); if (!window.__warmAt && shaderWarmFirst.frames < 0) window.__warmAt = performance.now(); } catch (e) {} setTimeout(look, 10); }; look(); }));
     T[way].push(Math.round(t.t)); console.log(way, ['hold', 'skin', 'warm', 't'].map(k => k + ' ' + Math.round(t[k])).join(', '), 'waited', Math.round(t.t - t.hold)); if (way === 'file') asked.push(t.file.map(x => x.map(Math.round).join('-')).join()); await page.context().close();

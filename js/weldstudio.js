@@ -205,20 +205,6 @@ function buildWeldingStudio3D() {
       cart.position.set(WELD_CART_AT.x, 0, WELD_CART_AT.z);
       g.add(cart);
 
-      // --- Spare gas cylinders chained to the back wall (shown when he has a spare one)
-      const spareBottles = [-1.55, -1.25].map(x => {
-        const b = new THREE.Group();
-        const paint = finish(std(0x5c6b73, 0.45, 0.4), 'painted');
-        cyl(0.115, 0.115, 1.35, paint, 0, 0.72, 0, 12, 0, 0, 0, b);
-        cyl(0.07, 0.11, 0.12, finish(std(0x2e6b3a, 0.45, 0.4), 'painted'), 0, 1.45, 0, 12, 0, 0, 0, b);
-        cyl(0.025, 0.03, 0.12, std(0xb08d3c, 0.35, 0.9), 0, 1.56, 0, 8, 0, 0, 0, b);
-        add(new THREE.TorusGeometry(0.125, 0.01, 4, 16), blackSteel, 0, 1.1, 0, Math.PI / 2, 0, 0, b);
-        b.position.set(x, 0, -1.88);
-        b.visible = false;
-        g.add(b);
-        return b;
-      });
-
       // --- Pegboard with tools (his hood and gloves live on the welder cart once he has them)
       const peg = new THREE.MeshStandardMaterial({ map: pegboardTexture(), roughness: 0.85 });
       box(1.6, 0.9, 0.025, peg, 0.25, 1.75, -2.06);
@@ -296,7 +282,7 @@ function buildWeldingStudio3D() {
       g.add(flare);
 
       scene.add(g);
-      weldStudio = { group: g, shopLight, glow, flare, cart, door, knobs, spareBottles, gy };
+      weldStudio = { group: g, shopLight, glow, flare, cart, door, knobs, gy };
       // His hoses, cables, regulator, hood and the arc itself (js/welding.js), and the work bench next door (js/workbench.js)
       if (typeof buildWeldingRig3D === 'function') buildWeldingRig3D();
       if (typeof buildWorkBench3D === 'function') buildWorkBench3D();

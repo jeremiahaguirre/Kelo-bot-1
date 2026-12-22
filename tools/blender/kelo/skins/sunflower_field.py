@@ -19,12 +19,12 @@ seeds = []
 for i in range(250):
     q = math.sqrt((i + 40) / 290); a = i * 2.39996; x, y = sin(a) * 0.318 * q, 0.305 + cos(a) * 0.3 * q; r = r_at(H, y); z2 = r * r - x * x
     if z2 < 0.004: continue
-    front = q > 0.86 or (y > 0.05 and False); z = math.sqrt(z2) * HZ
+    front = q > 0.8; z = math.sqrt(z2) * HZ
     if front: seeds.append(xf(ball(0.0125, 6, 4, 1, 1.5, 0.7), T(x, y, z + 0.003) @ RZ(-a)))
     if i % 2 == 0 and q < 0.97: seeds.append(xf(ball(0.019, 6, 4, 1, 1.4, 0.6), T(x, y, -z - 0.001) @ RZ(-a)))
 for o in seeds: o['ang'] = 100
 put('head', 'rubber', seeds)
-put('head', 'glass', patch(H, HX, HZ, 0.3, 0.205, 0.92, 0.012, 0.0075, 0.1, 18, 12)); put('head', 'soil', patch(H, HX, HZ, 0.3, 0.225, 1.0, 0.012, 0.004, 0.1, 18, 12))
+put('head', 'face', patch(H, HX, HZ, 0.302, 0.252, 1.0, 0.02, 0.016, 0.04, 26, 20))      # a soft, light cushion of a face; the seeds frame it
 put('head', 'cover', torus(0.076, 0.016, 20, 6, M=T(0, 0.0, 0)))
 def ring(name, slot, n, L, w, z, off, cup, curl, lean, k0=1.0):
     node(name, 'head', (0, 0.305, 0))

@@ -21,7 +21,8 @@
 // window.KELO_SHADER_WARM_OFF = true turns both off (for comparisons).
 
 const SHADER_WARM = {
-  NODES_PER_FRAME: 4000,   // scene nodes looked at per frame (the walk restarts when it is done)
+  NODES_PER_FRAME: 4000,   // scene nodes looked at per frame (the walk restarts when it is done), fewer when the last walk found nothing
+  NODES_CALM: 1200,
   PER_FRAME: 3,            // materials prepared per frame, more (up to PER_FRAME_MAX) while that stays quick
   PER_FRAME_MAX: 48,
   MODEL_MS: 6,             // spent a frame on asking for the shaders of something that is about to be shown
@@ -33,7 +34,8 @@ const SHADER_WARM = {
   KEEP_MS: 60000,          // a new shader is kept at least this long
   REWALK_MS: 500           // a finished walk starts again after this long
 };
-const shaderWarm = { building: false, stack: [], queue: [], queued: new WeakSet(), failed: new WeakSet(), walkDoneAt: -1e9, built: 0, walks: 0, started: false, perFrame: 3 };
+const shaderWarm = { building: false, stack: [], queue: [], queued: new WeakSet(), failed: new WeakSet(), walkDoneAt: -1e9, built: 0, walks: 0, started: false, perFrame: 3, found: 1, calm: false,
+  away: 0 };   // (the trip prepares everything itself behind the black, js/latrip.js laPrepareInFrames);
 const shaderWarmLinked = new WeakSet();   // programs whose link has been waited for
 
 // A stand-in for an object: everything is read through to the real one (geometry, instancing,
@@ -57,8 +59,9 @@ function shaderWarmWalk(now) {
         if (now - S.walkDoneAt < SHADER_WARM.REWALK_MS) return;
         S.stack.push(scene);
         S.walks++;
+        S.calm = !S.found; S.found = 0;
       }
-      let n = SHADER_WARM.NODES_PER_FRAME;
+      let n = S.calm ? SHADER_WARM.NODES_CALM : SHADER_WARM.NODES_PER_FRAME;
       while (n-- > 0 && S.stack.length) {
         const o = S.stack.pop();
         const kids = o.children;
@@ -66,7 +69,7 @@ function shaderWarmWalk(now) {
         if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite) || S.queued.has(o)) continue;
         const m = o.material;
         const need = Array.isArray(m) ? m.some(shaderWarmNeedsBuild) : shaderWarmNeedsBuild(m);
-        if (need) { S.queued.add(o); S.queue.push(o); }
+        if (need) { S.queued.add(o); S.queue.push(o); S.found++; S.calm = false; }
         if (Array.isArray(m)) m.forEach(shaderWarmTexturesOf); else shaderWarmTexturesOf(m);
       }
       if (!S.stack.length) S.walkDoneAt = now;
@@ -568,6 +571,7 @@ function shaderWarmFrame(now) {
       }
       if (typeof document !== 'undefined' && document.hidden) return;
       if (shaderWarmFirst.hold) return shaderWarmHoldFrame(performance.now());
+      if (shaderWarm.away) return;
       shaderWarmWalk(typeof now === 'number' ? now : performance.now());
       shaderWarmBuild();
       shaderWarmLink(SHADER_WARM.LINK_MS);

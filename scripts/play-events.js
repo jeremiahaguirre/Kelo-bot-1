@@ -1,9 +1,18 @@
-// Events of an ordinary day for scripts/perf-probe.cjs (PLAY_SCRIPT=scripts/play-events.js, PLAY_SET=sky|rooms|north|wood|wing|storm|night|basement|jobs|paint|print|ui|trip|train|lashops):
+// Events of an ordinary day for scripts/perf-probe.cjs (PLAY_SCRIPT=scripts/play-events.js, PLAY_SET=sky|rooms|north|wood|wing|storm|night|basement|jobs|paint|print|ui|trip|train|lashops|lafree):
 // in the page, his own decisions off, each step kept with its times in window.__busy, so a long frame can be matched to what
 // began just before it. He is put down at the door of each place first (that jump is the script's, not the game's).
 (() => {
   const B = window.__busy = [], wait = ms => new Promise(r => setTimeout(r, ms)), set = window.__playSet || 'sky';
   decideNextAction = async () => {};
+  const toLA = () => step('LA', async () => {
+    await ensureLaLoaded(); laSetUnlocked(true, 'test'); await wait(6000); await now();
+    const walk = tripWalk, run = laRun, go = laWalkTo, k = LA_TIME_SCALE;
+    tripWalk = async pts => { const q = pts[pts.length - 1]; if (indoorTrip.pos) Object.assign(indoorTrip.pos, { x: q.x, y: q.y, z: q.z }); };
+    laWalkTo = async () => true; laRun = async (...a) => { LA_TIME_SCALE = 0.05; try { return await run(...a); } finally { LA_TIME_SCALE = k; } };
+    const e = laHomeStation().entrance; put(e.x + 3, e.z + 3);
+    try { await laTripStart('probe'); } finally { tripWalk = walk; laRun = run; laWalkTo = go; }
+    return laTrip.phase;
+  }, 3e5, 10000);
   const step = async (what, f, max = 20000, after = 1500) => {
     const e = { what, from: Math.round(performance.now()) }; B.push(e);
     try { e.end = String(await Promise.race([f(), wait(max).then(() => 'time up')])).slice(0, 80); } catch (x) { e.end = 'error ' + (x && x.message); }
@@ -64,12 +73,14 @@
       await step('night', async () => { hour(22); return worldNow().hour; }, 9e3, 8000);
       for (const key of Object.keys(TOWN_LOCATIONS).slice(0, 10)) await step('at ' + key, async () => { const p = TOWN_LOCATIONS[key]; put(p.x, p.z); }, 9e3, 4000);
     },
-    // straight to LA Station (js/latrip.js laTripTeleport), then every shop from its door
+    // LA by the real train and tunnel (only the walks to it are skipped, the rides shortened), then every shop as his own LA life
+    // does it: the way there, the visit to its real end. PLAY_JOBS=ids for some of them
     lashops: async () => {
-      laLife = async () => {}; await ensureLaLoaded(); laSetUnlocked(true, 'test'); await wait(6000);
-      await step('LA', async () => { for (let i = 0; i < 60 && !laTripTeleport(); i++) await wait(500); return laTrip.phase; }, 6e4, 15000);
-      for (const id of Object.keys(laWorld.shops)) await step('LA shop ' + id, async () => { const s = laWorld.shops[id], p = laShopToLocal(s, s.door.x, s.door.z + 1.6); state.botPos.x = p.x + LA_ORIGIN.x; state.botPos.z = p.z + LA_ORIGIN.z; await wait(1500); return laShopVisit(id); }, 45e3, 1500);
+      await ensureLaLoaded(); const life = laLife; laLife = async () => {}; await toLA(); laLife = life; walletEarn(20000, 'test', 'test');
+      for (const id of Object.keys(laWorld.shops).filter(k => !window.__playJobs || window.__playJobs.split(',').includes(k))) await step('LA shop ' + id, async () => { const a = LA_ACTIVITIES.find(q => q.key === 'shop:' + id) || LA_ACTIVITIES.find(q => q.place === id); if (!a) return 'no activity'; laLifeNow.stop = false; await a.run(laWorld); return state.speechBubble; }, 4e5, 1500);
     },
+    // ten minutes of his own will in LA
+    lafree: async () => { await toLA(); await step('his own will in LA', async () => { const t = performance.now(); while (performance.now() - t < 6e5) await wait(1000); return laTrip.phase + ', did ' + JSON.stringify(laLifeNow.did.slice(-12)); }, 7e5, 500); },
     basement: async () => {
       for (const key of ['storehouse', 'museum']) await step(key + ' basement', async () => { const s = basementSite(key), o = siteToWorld(s, s.outside.x, s.outside.z, 0); put(o.x, o.z); return goIndoors(key, [{ mode: 'look', level: 1, what: 'A look round' }]); }, 40e3, 1000);
     },

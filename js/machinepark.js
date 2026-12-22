@@ -163,7 +163,7 @@ function parkPoseKey(m) {
         const p = u[k];
         if (!p || !p.isObject3D) return '';
         return k === 'carriage' ? p.position.y.toFixed(1) : k === 'house' ? p.rotation.y.toFixed(1) : p.rotation.z.toFixed(1);
-      }).join(',');
+      }).join(',') + (u.ramps && u.ramps.isObject3D && typeof LL_RAMP !== 'undefined' && Math.abs(u.ramps.rotation.z - LL_RAMP.down) < 0.05 ? ',ramps' : '');   // (the low-loader's ramps on the ground are part of what he walks round: he walked at them on his way to the far side, and stuck there)
     }
 // A heavy machine that is not standing parked: the one he drives, the one on the tow, and a machine on a
 // low-loader's deck or going up or down its ramps (it moves with the rig; rebuilding it as a parked obstacle every

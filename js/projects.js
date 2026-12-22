@@ -986,9 +986,10 @@ async function buildProject(id, originLabel = 'Building Something Real') {
         const material = (alloc.find(a => a.fromLogs) || alloc[0]).item;
         // (a heavy piece already built and waiting in the bay for the forklift: no new stack)
         const waiting = plan.heavyKg && projectWaitingOut[p.id] && projectWaitingOut[p.id].parent ? projectWaitingOut[p.id] : null;
-        if (!waiting && typeof fetchFromStorehouse === 'function' && material) await fetchFromStorehouse(material);
-        if (p.status === 'paused' || p.status === 'abandoned') return 'interrupted';
         const bench = typeof projectBenchFor === 'function' ? projectBenchFor(plan) : TOWN_LOCATIONS.weld;
+        if (!waiting && material && typeof heavyKey === 'function' && heavyKey(material)) await heavyBring(material, bench.x, bench.z);
+        else if (!waiting && typeof fetchFromStorehouse === 'function' && material) await fetchFromStorehouse(material);
+        if (p.status === 'paused' || p.status === 'abandoned') return 'interrupted';
         state.currentLocKey = bench.locKey || 'weld';
         state.customPlaceName = null;
         state.targetPos = { x: bench.x, z: bench.z };
@@ -1831,9 +1832,11 @@ async function megaHaulLoads(p, g, a, idx, work) {
       if (typeof setCarriedObject === 'function') setCarriedObject(null);
       while ((Number(W.hauled[idx]) || 0) < h.n) {
         const done = Number(W.hauled[idx]) || 0;
-        const how = flReady() ? 'forklift' : barrow ? 'barrow' : 'hand';
-        const per = how === 'forklift' ? h.pallet : how === 'barrow' ? h.barrow : h.hand, load = Math.min(per, h.n - done);
-        const trips = megaHaulTrips({ ...h, n: h.n - done }, how), label = `${load} of the ${h.n.toLocaleString('en-US')} ${h.unit}`;
+        // (bags of 36 kg are not for his arms, nor for lifting into a barrow: a pallet of them at a time on his pallet truck)
+        const heavy = typeof heavyKey === 'function' && a.item && heavyKey(a.item) ? heavyLoadOf(a.item) : 0;
+        const how = flReady() ? 'forklift' : heavy ? 'truck' : barrow && h.barrow ? 'barrow' : 'hand';
+        const per = how === 'forklift' ? h.pallet : how === 'truck' ? heavy : how === 'barrow' ? h.barrow : h.hand, load = Math.min(per, h.n - done);
+        const trips = Math.ceil((h.n - done) / per), label = `${load} of the ${h.n.toLocaleString('en-US')} ${h.unit}`;
         if (done > 0 && megaWhyNotNow(p)) return 'stopped for now';
         if (how === 'forklift') {
           state.moodTitle = `Fetching a pallet of ${h.unit} with the forklift (${trips} pallet${trips === 1 ? '' : 's'} to go)`.slice(0, 80);
@@ -1854,6 +1857,11 @@ async function megaHaulLoads(p, g, a, idx, work) {
             scene.add(pal); megaSetDown.push(pal);
           }
           if (typeof forkliftCharge === 'function') fl.charge = Math.max(0, forkliftCharge(fl) - 2);
+        } else if (how === 'truck') {
+          const H = await heavyBring(a.item, work.x, work.z);
+          if (p.status !== 'gathering') return 'interrupted';
+          if (!H) { state.speechBubble = `I couldn't get the ${h.unit} out to the ${g.title} site, so nothing was built today.`; return 'interrupted'; }
+          megaSetDown.push(heavyLeavePallet(H));
         } else {
           if (done > 0) {
             state.moodTitle = `Back to the Storehouse for more ${h.unit} (${trips} trip${trips === 1 ? '' : 's'} to go)`.slice(0, 80);
@@ -1902,6 +1910,7 @@ function megaShowSetDown(alloc, work) {
       if (megaSetDown.length || typeof buildItemModel3D !== 'function' || typeof scene === 'undefined' || !scene) return;
       alloc.forEach((a, i) => {
         if (!a.item) return;
+        if (typeof heavyKey === 'function' && heavyKey(a.item) && !a.m.haul) return;   // (it stands there itself, js/heavygoods.js)
         let m = null;
         try { m = buildItemModel3D(a.item, { label: false }); } catch (e) { m = null; }
         if (!m) return;
@@ -1913,6 +1922,7 @@ function megaShowSetDown(alloc, work) {
     }
 function megaClearSetDown() {
       megaSetDown.splice(0).forEach(o => {
+        if (o.userData.obstacles) { worldObstacles = worldObstacles.filter(q => !o.userData.obstacles.includes(q)); obstacleVersion++; }
         if (o.parent) o.parent.remove(o);
         o.traverse(m => { if (m.geometry) m.geometry.dispose(); (Array.isArray(m.material) ? m.material : m.material ? [m.material] : []).forEach(x => { if (x.map) x.map.dispose(); x.dispose(); }); });
       });
@@ -1990,6 +2000,27 @@ async function buildMegaStage(p, plan, originLabel) {
             // (already out at the site before he stopped last time)
             const idx = alloc.indexOf(a);
             if (W.hauled[idx] === 'set' || (a.m.haul && W.hauled[idx] >= a.m.haul.n)) continue;
+            // (over 25 kg in all: the whole stack on his pallet truck in one trip, or it was set down out there with a crane, js/heavygoods.js)
+            if (typeof heavyKey === 'function' && heavyKey(a.item) && (heavyMoves({ name: a.item }) || heavyLongOne(a.item))) {
+              state.currentLocKey = 'custom';
+              state.customPlaceName = `the ${g.title} site`;
+              const there = heavyLongOne(a.item) ? heavyOutThere(a.item, work) : await heavyBring(a.item, work.x, work.z);
+              if (p.status !== 'gathering') return 'interrupted';
+              // (no way through for the long truck: from the pile load by load, no load over 25 kg)
+              if (!there) {
+                const h = a.m.haul || heavyArmfuls(a.item);
+                const r = h ? await megaHaul(p, g, { ...a, m: { ...a.m, haul: h } }, idx, work) : 'interrupted';
+                if (r !== true) {
+                  if (r === 'stopped for now') W.restUntil = megaNow() + MEGA_BREAK_H * MEGA_HOUR_MS;
+                  else state.speechBubble = `I couldn't get the ${megaAskName(a.item)} out to the ${g.title} site, so nothing was built today.`;
+                  return r;
+                }
+                heavyCarriedOut(a.item, work);
+              }
+              W.hauled[idx] = 'set';
+              savePersistentBrainState();
+              continue;
+            }
             // (a pallet or a stack of boards never comes out in his arms: the forklift or the barrow gets it, below)
             if (a.m.haul && typeof storeTakeOut === 'function') storeTakeOut(a.item);
             else if (typeof fetchFromStorehouse === 'function') await fetchFromStorehouse(a.item);

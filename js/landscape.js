@@ -607,8 +607,10 @@ async function plantSeeds(x, z, why = '', originLabel = 'Shaping the Valley') {
         state.moodTitle = `Planting ${seeds.replace(/^(an?|the|some)\s+/i, '')}`.slice(0, 80);
         renderAllUI();
         // Dig the hole with the trowel or shovel, set the seed in, then water it in
-        if (typeof holdJobTool === 'function') await holdJobTool(/trowel|shovel|spade/i, 'normal');
+        if (typeof holdJobTool === 'function') await holdJobTool(/trowel|shovel|spade/i, 'normal', { also: /watering can/i });
         if (!(await walkToJobSpot(spot, 60000))) return false;
+        // (the can came along with it: both down, and the shovel up again)
+        if (typeof jobBundleHas === 'function' && jobBundleHas(/watering can/i)) { await jobToolDown(); await holdJobTool(/trowel|shovel|spade/i, 'normal'); if (!(await walkToJobSpot(spot, 60000))) return false; }
         state.microPose = 'digging';
         state.speechBubble = 'A hole about twice as wide as the roots...';
         renderAllUI();

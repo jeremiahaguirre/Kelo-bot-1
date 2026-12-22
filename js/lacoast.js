@@ -249,6 +249,8 @@ function laStringLights(W, pts, h = 4.6, sag = 0.7) {
         const a = pts[i - 1], b = pts[i], n = Math.max(4, Math.round(Math.hypot(b.x - a.x, b.z - a.z) / 1.1));
         for (let k = 0; k <= n; k++) { const t = k / n; bulbs.push([a.x + (b.x - a.x) * t, (a.y || 0) + h - Math.sin(Math.PI * t) * sag, a.z + (b.z - a.z) * t]); }
       }
+      const pools = W.poolSpots = W.poolSpots || [];
+      for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], n = Math.max(1, Math.round(Math.hypot(b.x - a.x, b.z - a.z) / 6)); for (let k = 0; k < n; k++) { const t = (k + 0.5) / n; pools.push({ x: a.x + (b.x - a.x) * t, y: Math.max(LA_CURB, a.y || 0), z: a.z + (b.z - a.z) * t, size: 12, k: 0.75 }); } }
       const mat = new THREE.MeshStandardMaterial({ color: 0xfff1c2, emissive: 0xffd27a, emissiveIntensity: 1.2 });
       W.nightMats = W.nightMats || [];
       W.nightMats.push({ mat, on: 3.2, day: 0.6 });
@@ -374,6 +376,7 @@ function* laBuildPier(W) {
       pArch.position.set(archX + 0.3, Y + 5.8, archZ); pArch.rotation.y = Math.PI / 2; g.add(pArch);
       // food and retail stalls along the walkway (north side), benches (south side)
       const stallCols = [0xef4444, 0x3b82f6, 0x22c55e, 0xfacc15];
+      const stallLamp = laPolNightMat(W, { color: 0xfff3d6, emissive: 0xffe2b0, on: 1.8, day: 0.05 });
       const stallNames = ['PRETZELS', 'TACKLE & BAIT', 'LEMONADE'];
       W.pierStalls = {};
       const RP = laPierRidesPlan(PL);
@@ -384,7 +387,10 @@ function* laBuildPier(W) {
         laBox(g, 6.4, 1.0, 0.55, col, x, Y + 0.5, z + 2.45);
         laBox(g, 6.6, 0.08, 0.72, M.white, x, Y + 1.02, z + 2.5);
         for (let k = 0; k < 8; k++) laBox(g, 1.0, 0.06, 1.8, k % 2 ? M.white : col, x - 3.5 + k, Y + 4.2, z + 3.0, { rx: 0.45, shadow: false });
-        const stSg = laSignPlane(stallNames[i], 5.2, 0.65, { bg: '#ffffff', fg: '#1e293b' }); stSg.position.set(x, Y + 4.75, z + 2.35); g.add(stSg);
+        // a lamp strip under the awning lights the counter, the sign is lit
+        laBox(g, 6.0, 0.08, 0.16, stallLamp, x, Y + 4.05, z + 2.42, { shadow: false });
+        { const q = laPierPt({ x, y: Y, z: z + 4.4 }); (W.poolSpots = W.poolSpots || []).push({ x: q.x, y: Y, z: q.z, size: 10, k: 1 }); }
+        const stSg = laPolSignNight(W, stallNames[i], 5.2, 0.65, { bg: '#ffffff', fg: '#1e293b', on: 0.9, day: 0 }); stSg.position.set(x, Y + 4.75, z + 2.35); g.add(stSg);
         W.pierStalls[st.id] = { id: st.id, title: st.title, label: stallNames[i], x, z: st.z, stallZ: z, y: Y };
       });
       for (let i = 0; i < 3; i++) laBox(g, 2.8, 0.72, 0.75, deck, walk.a.x + 6 + i * 10, Y + 0.36, walk.b.z - 1.2);
@@ -938,7 +944,7 @@ function laBuildAmusements(W) {
         laBox(g, 10.6, 0.25, 6.2, c, x, 5.1, sz + 0.5);
         laBox(g, 8.0, 1.1, 0.65, c, x, 0.55, sz + 2.8);
         laBox(g, 8.2, 0.08, 0.85, M.white, x, 1.12, sz + 2.9);
-        const sg = laSignPlane(label, 7, 0.9, { bg: '#ffffff', fg: '#' + col.toString(16).padStart(6, '0'), family: 'Arial Black, Arial, sans-serif' }); sg.position.set(x, 4.1, sz + 2.55); g.add(sg);
+        const sg = laPolSignNight(W, label, 7, 0.9, { bg: '#ffffff', fg: '#' + ((col >> 1) & 0x7f7f7f).toString(16).padStart(6, '0'), family: 'Arial Black, Arial, sans-serif', on: 0.9, day: 0 }); sg.position.set(x, 4.1, sz + 2.55); g.add(sg);
         W.stalls.push({ x, z: sz + 4.1, label, food, price });
       });
       W.tables = [];
@@ -953,8 +959,8 @@ function laBuildAmusements(W) {
       }
       laMergeStatic(g);
       W.group.add(g);
-      // string lights over the plaza
-      const pts = []; for (let x = lot.x0 + 1; x <= lot.x1 - 1; x += 8) pts.push({ x, y: 0, z: sz + 7.5 });
+      // string lights over the plaza (its posts either side of the arcade's door)
+      const pts = []; for (let x = doorX - 4 - 8 * Math.floor((doorX - 5 - lot.x0) / 8); x <= lot.x1 - 1; x += 8) pts.push({ x, y: 0, z: sz + 7.5 });
       laStringLights(W, pts, 5.8, 0.9);
       W.done.pierShops = true;
       // places on the walking network
@@ -1262,7 +1268,7 @@ function laBeachIceCream(W, fx, z, Wd, D) {
         W.group.add(tg);
         tables.push(tp);
       });
-      return { id: 'iceCream', name: 'Boardwalk Ice Cream', g, custom: true, door: { x: 0, z: 1.0 }, entryIn: { x: 0, z: 1.0 }, tables,
+      return { id: 'iceCream', name: 'Boardwalk Ice Cream', lightAt: { x: 0, z: -7, y: 5.4 }, g, custom: true, door: { x: 0, z: 1.0 }, entryIn: { x: 0, z: 1.0 }, tables,
         catalog: [
           { id: 'bi-cone', name: 'strawberry waffle cone', price: 6.5, kind: 'food', fill: 14 },
           { id: 'bi-mint', name: 'mint chip cup', price: 5.5, kind: 'food', fill: 12 },

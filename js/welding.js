@@ -193,6 +193,7 @@ function weldMark(name, out = new THREE.Vector3()) {
 const WELD_SPOTS = {
   front: { x: 1.65, z: 1.08, face: Math.PI },        // the welder's front panel, sockets, hooks
   side: { x: 2.42, z: 0.12, face: -Math.PI / 2 },    // the cylinder, regulator, gas inlet, wire door
+  gloves: { x: 1.65, z: 0.92, face: Math.PI },       // a step closer: his gloves lie on top of the welder
   weld: { x: 0.0, z: 1.25, face: Math.PI }           // at the table, a step in from his usual spot
 };
 // The joint he welds (studio-local), at the front of the table where he can reach it
@@ -1235,7 +1236,7 @@ async function prepareWeldingStation(plan) {
       if (s.glovesAt === 'cart') {
         weldSay('Pulling my gloves on', 'Leather gloves on, one finger at a time. Spatter is hot.');
         s.glovesAt = 'hands';
-        if (weldGloves.left) await weldGlovesOn(); else await weldReach(v => P.gloves.getWorldPosition(v), 900);
+        if (weldGloves.left) { await weldWalkTo('gloves'); await weldGlovesOn(); } else await weldReach(v => P.gloves.getWorldPosition(v), 900);
         syncWeldRig();
       }
       if (s.hoodAt === 'cart') {
@@ -1568,7 +1569,7 @@ async function finishWeldingSession(plan) {
         if (s.glovesAt === 'hands') {
           // (pulled off by the fingertips, one after the other, and laid on top of the welder)
           weldSay('Taking my gloves off', 'Gloves off, back on top of the welder.');
-          if (weldGloves.left) await weldGlovesOff(); else await weldReach(v => weldMark('glovesRest', v), 700);
+          if (weldGloves.left) { await weldWalkTo('gloves'); await weldGlovesOff(); } else await weldReach(v => weldMark('glovesRest', v), 700);
           s.glovesAt = 'cart';
           syncWeldRig();
         }
@@ -1637,8 +1638,10 @@ function weldSolveArm(side, target, endFn) {
       const elbow = side === 'right' ? keloRightElbow : keloLeftElbow;
       const lo = [-3.0, side === 'right' ? -0.5 : -1.3, -2.5], hi = [0.7, side === 'right' ? 1.3 : 0.5, 0];
       let p = weldRig.ik[side] ? weldRig.ik[side].slice() : [-1.1, side === 'right' ? 0.1 : -0.1, -0.5];
-      // (a turn left in the shoulder from holding his hand out for a glove runs out over a few frames)
-      const turn = p.length > 3 && Math.abs(p[3]) > 0.004 ? p[3] * 0.93 : 0; p.length = 3;
+      // (the arm turned in its shoulder, his forearm across in front of him: only for the gloves, js/weldgloves.js, eased
+      // in and out over a few frames)
+      const turnTo = weldRig.turnWant && weldRig.turnWant[side] || 0; let turn = turnTo + ((p[3] || 0) - turnTo) * 0.9; p.length = 3;
+      if (!turnTo && Math.abs(turn) < 0.004) turn = 0;
       keloGroup.updateMatrixWorld(true);
       // (the angles found are the angles set: the search and the arm use the same joints)
       const err = q => {
@@ -1764,6 +1767,7 @@ function weldSeamAt(u, out = new THREE.Vector3()) {
 
 function poseKeloForWelding(t) {
       if (typeof poseKeloAtWorkBench === 'function') poseKeloAtWorkBench(t);
+      weldRig.turnWant = null;
       if (!weldRig.active || !keloBody) return;
       // Nothing else is welding while he sets up: no stray arc, sparks or torch from the old routine
       if (typeof weldingSparks !== 'undefined' && weldingSparks) weldingSparks.visible = false;

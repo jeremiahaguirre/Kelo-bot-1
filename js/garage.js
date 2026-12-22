@@ -742,9 +742,9 @@ function plasmaStack(m) {
       for (let i = 0; i < 3; i++) { const sh = plasmaSheet(); sh.position.y = i * (PLASMA_SHEET.t + 0.001); st.add(sh); }
       m.add(st);
       u.plateStack = st;
+      u.plateStacked = placeStack('steelPlate', WORKSHOP_SUPPLIES.steelPlate.re, st.children.slice());   // (js/realplaces.js)
       return st;
     }
-const PLASMA_STACK_TOP = 3 * (PLASMA_SHEET.t + 0.001);
 // Where he stands in front of a point on the table's x (the floor's own space)
 function plasmaStandAt(def, lx) {
       return { x: def.at.x + lx * Math.cos(def.at.ry || 0), z: def.stand.z };
@@ -753,7 +753,7 @@ async function plasmaCut(ctx, name) {
       const m = ctx.model, u = m.userData, def = WORKSHOP_MACHINES.plasma;
       const pts = strokePoints(PART_STROKES, 0.4, 0.3);
       await writeCam(ctx, def, name, pts);
-      const stack = plasmaStack(m);
+      plasmaStack(m);
       const walk = async lx => {
         if (!ctx.walk) return;
         const p = plasmaStandAt(def, lx);
@@ -766,11 +766,7 @@ async function plasmaCut(ctx, name) {
       await gloveFor(ctx, 'cut', null, 'Sheared plate has edges like knives: cut gloves on.');
       await walk(PLASMA_STACK_X);
       ctx.say('Taking a sheet of plate off the stack');
-      const top = plasmaSheet();
-      top.position.set(PLASMA_STACK_X, PLASMA_ON_SLATS + PLASMA_STACK_TOP, PLASMA_Z);
-      m.add(top);
-      await wshTake(top);
-      m.remove(top);
+      await wshTake(await placeStackReady(ctx, u.plateStacked, 'New plate onto the stack', () => walk(PLASMA_STACK_X)));
       // laid on the slats at the cutting end
       await walk(PLASMA_CUT_X);
       const sheet = plasmaSheet();
@@ -847,7 +843,7 @@ async function plasmaCut(ctx, name) {
       laid.rotation.y = Math.PI / 2;
       laid.position.set(PLASMA_PART_X, PLASMA_ON_SLATS, PLASMA_Z);
       m.add(laid);
-      u.plasmaPart = laid;
+      u.plasmaPart = placeProduct(laid);
       ctx.say(`Setting ${wsWhat(name)} down`);
       if (wshHolding()) await wshPut(laid); else laid.visible = true;
       // the skeleton off the slats onto the scrap pile by the table's end

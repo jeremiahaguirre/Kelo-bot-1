@@ -1163,6 +1163,7 @@ function amBenchStop({ clip = false, size = 0.14 } = {}) {
           const piece = amMark(amPieceLike(carriedObject, bench), name);
           piece.position.set(0.12, 0.98, 0.2);
           bench.add(piece);
+          placeProduct(piece);
           ctx.say('Setting it down on the bench');
           await wshPut(piece);
           await nitrileDone(ctx, 'printbench');
@@ -1930,6 +1931,7 @@ registerWorkshopMachine({
               piece = amMark(amPieceLike(carriedObject, bench), name);
               piece.position.set(0.12, 0.98, 0.2);
               bench.add(piece);
+              placeProduct(piece);
               ctx.say('Setting the block down on the bench');
               await wshPut(piece);
             }

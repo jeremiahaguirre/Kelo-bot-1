@@ -356,7 +356,7 @@ function woodLatheGouge(model) {
 // The turning, as a turner does it (the woodturning job's stop at the lathe): the blank out of the supplies he set
 // down and into the chuck, the gouge off the bed and onto the rest, the blank trued round, the outside shaped and the
 // inside hollowed (the hands-on cycle, js/machines.js: its saved progress is the bowl's stage), the gouge back on
-// the bed, sanded and oiled while it spins, then the bowl lifted off the chuck and set down on the bed. A bowl left
+// the bed, sanded and oiled while it spins, then the bowl lifted off the chuck to go home with him. A bowl left
 // half done (a reload) is carried on, not started again from a new blank.
 const _wgC = new THREE.Vector3(), _wgS = new THREE.Vector3();
 async function woodTurnBowl(ctx, product) {
@@ -421,15 +421,13 @@ async function woodTurnBowl(ctx, product) {
         const s = Object.assign({}, ctx, { work: () => { indoorTrip.pose = sanding; } });
         await machineStep(s, 'Sanding and oiling it while it spins', 2400, (k, t) => { spin(t, 20); st.stage = Math.max(st.stage, 3 + Math.max(0, Math.min(1, k))); show(); });
         clearKeloReach(onBowl);
-        // the spindle stopped, he lifts the bowl out of the jaws and sets it down on the bed to dry
+        // the spindle stopped, he lifts the bowl out of the jaws and takes it with him
         ctx.say('Taking the bowl off the chuck');
         indoorTrip.pose = null;
         if (u.bowl && u.bowl.morphTargetInfluences && typeof setCarriedObject === 'function') {
           setCarriedObject(woodBowlToCarry(u.bowl, product), 0, { from: u.bowl });
+          carriedObject.userData.jobPiece = true;   // (it goes home in his hands, js/realplaces.js)
           await ctx.wait(1800);
-          const down = u.glb.localToWorld(new THREE.Vector3(-0.08, 0.905, -0.04));   // (the bed's back half: the gouge lies on the front way)
-          setCarriedObject(null, 0, { to: { x: down.x, y: down.y, z: down.z } });
-          await ctx.wait(1600);
         }
         workshopState().lathe = null;
         return true;
@@ -554,21 +552,14 @@ async function woodMountBlank(ctx, u, st, stepTo) {
       indoorTrip.pose = null;
       if (typeof setCarriedObject !== 'function' || typeof keloHandoffSettled !== 'function') { st.mounted = true; return; }
       await keloHandoffSettled();
-      const tote = keloHand.ghosts.length ? keloHand.ghosts[keloHand.ghosts.length - 1].obj : null;
-      let from = null;
-      if (tote && tote.parent) {
-        const b = new THREE.Box3().setFromObject(tote);
-        if (!b.isEmpty() && Math.hypot((b.min.x + b.max.x) / 2 - keloGroup.position.x, (b.min.z + b.max.z) / 2 - keloGroup.position.z) < 2.5) from = { x: (b.min.x + b.max.x) / 2, y: b.max.y, z: (b.min.z + b.max.z) / 2 };
-      }
-      // (no supplies set down beside him, they were already in the Workshop: one off the lumber rack, where it stood
-      // on edge; it is the one he lifts, so it leaves the rack as his hands take it and nothing appears on the floor)
-      if (!from) from = await woodBlankOffRack(ctx);
+      // (the one he brought, out of the tote he set down; else one off the lumber rack, where it stood on edge)
+      const mine = await placeTakeBrought(ctx, /bowl blank/i), from = mine ? null : await woodBlankOffRack(ctx);
       const inf = u.bowl.morphTargetInfluences;
       const keep = inf ? inf.slice() : null;
       if (inf) inf.fill(0);
-      const blank = woodBowlToCarry(u.bowl, 'A cherry bowl blank', false);
+      const blank = mine || !from ? null : woodBowlToCarry(u.bowl, 'A cherry bowl blank', false);
       if (inf && keep) keep.forEach((v, i) => { inf[i] = v; });
-      setCarriedObject(blank, 0, from ? { from } : null);
+      if (blank) setCarriedObject(blank, 0, { from });
       await keloHandoffSettled();
       await stepTo(WOOD_CHUCK_SPOT);
       u.glb.updateMatrixWorld(true);
@@ -1450,6 +1441,7 @@ async function woodPieceUp(piece, ctx = null) {
       if (ctx && typeof garageStepTo === 'function') await garageStepTo(ctx, piece);
       const b = new THREE.Box3().setFromObject(piece);
       scene.attach(piece);
+      piece.userData.jobPiece = true;
       await woodBend(piece, null, () => setCarriedObject(piece, 0, { from: { x: (b.min.x + b.max.x) / 2, y: b.min.y, z: (b.min.z + b.max.z) / 2 } }));
     }
 async function woodPieceDown(ctx, piece, on = null) {

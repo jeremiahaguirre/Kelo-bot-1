@@ -1161,6 +1161,11 @@ async function putAwayItems() {
         let items = state.unstoredItems.slice(), returns = storeCopiesToPutBack().slice();
         // (a tool that lies where he used it he fetches from there, two together when he can carry them so, js/jobtools.js)
         let pair = null;
+        // (what he made, straight from the machine: that one, and nothing out of the air for the others, js/realplaces.js)
+        const made = items.find(n => typeof placeInHands === 'function' && placeInHands(n));
+        if (made) { items = [made]; returns = []; }
+        const left = !made && typeof jobLaidFind === 'function' ? items.find(n => jobLaidFind(n)) : null;
+        if (left && !jobToolInHand()) { if (await jobToolPick(jobLaidFind(left))) { items = [left]; returns = []; } else items = items.filter(n => n !== left); if (!items.length && !returns.length) { doWhenFree(putAwayItems, { key: 'putaway', delayMs: 60000 }); return false; } }
         const laid = typeof jobLaidFind === 'function' && returns.find(c => jobLaidFind(c.name));
         if (laid && (typeof jobToolInHand !== 'function' || !jobToolInHand())) {
           state.moodTitle = `Fetching the ${laid.name.replace(/^(an?|the)\s+/i, '')} back in`.slice(0, 80);
@@ -1218,6 +1223,7 @@ async function putAwayItems() {
         if (typeof goIndoors === 'function') await goIndoors('storehouse', jobs);
         placed.forEach(p => shelve(p)());
         if (typeof setCarriedObject === 'function') setCarriedObject(null);
+        if ((made || left) && storehouseHasPutAway()) doWhenFree(putAwayItems, { key: 'putaway', delayMs: 3000 });
         renderStorehouseShelves3D();
         if (items.length) {
           const listText = items.length > 3 ? `${items.slice(0, 3).join(', ')} and ${items.length - 3} more` : items.join(', ');

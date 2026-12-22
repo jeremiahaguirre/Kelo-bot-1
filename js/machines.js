@@ -878,6 +878,7 @@ async function runMachineJob(key, job = {}, originLabel = 'In the Workshop') {
       }
       workshopJobRunning = { key, at: Date.now(), title: plan.title || '', product: plan.product || '' };
       state.isPracticing = true;
+      let home = null;   // (what he made, still in his hands when the job is booked)
       try {
         // First the supplies: off the Storehouse shelves and into his hands (they come with him)
         const sup = await wsFetchSupplies(def, job);
@@ -921,7 +922,7 @@ async function runMachineJob(key, job = {}, originLabel = 'In the Workshop') {
         let stops = (plan.stops || []).map((st, i) => (i === 0 && sup.fetched.length ? { ...st, act: async ctx => { await wsSetDownLow(ctx, sup.fetched, st); return st.act(ctx); } } : st));
         // A heavy part made upstairs: at the end of the last stop he puts it on the pallet at the machine's P/D
         const heavyPD = plan.product && wsHeavyMade(def, job) ? wsHeavyPD(key) : null;
-        stops = wsPalletAtEnd(stops, heavyPD, plan.product);
+        stops = placeTakeAlong(wsPalletAtEnd(stops, heavyPD, plan.product), plan.product, Boolean(heavyPD) || placeStays(plan.product));   // (js/realplaces.js)
         // (a plan with its own visit, like the garage hall's, goes there instead of into the Workshop)
         wsCycleRun = { key, job, plan, rec: null, leave: false };
         const results = plan.visit ? await plan.visit() : await goIntoWorkshop({ vehicle: job.vehicle || null, stops, leave: () => Boolean(wsCycleRun && wsCycleRun.leave) });
@@ -953,6 +954,7 @@ async function runMachineJob(key, job = {}, originLabel = 'In the Workshop') {
         if (w.log.length > 30) w.log.length = 30;
         const t0 = Date.now();
         if (ok && plan.finish) plan.finish();
+        if (ok && !heavyPD) home = wsMadeSince(t0, plan.product);
         // (a heavy part made upstairs: down by the forklift to the hangar, under the name it was made as)
         if (ok && heavyPD) await wsBringHeavyDown(key, def, job, wsMadeSince(t0, plan.product));
         else if (!ok && plan.failed) plan.failed();
@@ -965,6 +967,7 @@ async function runMachineJob(key, job = {}, originLabel = 'In the Workshop') {
         // (a plan's own clean-up: what a job stopped part way left in his hands is set down, js/garage.js)
         await cleanup();
         state.isPracticing = false;
+        if (home) await placeProductHome(plan.product, home);
       }
     }
 
@@ -1214,6 +1217,7 @@ async function wsCollectCycle(rec) {
       workshopJobRunning = { key: rec.key, at: Date.now(), title: plan.title || '', product: rec.product || plan.product || '' };
       state.isPracticing = true;
       wsCycleLive.add(rec.id);
+      let home = null;
       wsCycleRun = { key: rec.key, job: rec.job, plan, rec, leave: false };
       try {
         state.currentLocKey = 'workshop';
@@ -1252,7 +1256,8 @@ async function wsCollectCycle(rec) {
         // the machine's P/D at the end, and down by the forklift once collected, as a hands-on job's does)
         const product = rec.product || plan.product || '';
         const heavyPD = product && wsHeavyMade(def, rec.job || {}) ? wsHeavyPD(rec.key) : null;
-        const stops = wsPalletAtEnd([collect, ...(plan.stops || []).map((st, i) => ({ ...st, origIdx: i })).slice((rec.stopIdx || 0) + 1)], heavyPD, product);
+        let stops = wsPalletAtEnd([collect, ...(plan.stops || []).map((st, i) => ({ ...st, origIdx: i })).slice((rec.stopIdx || 0) + 1)], heavyPD, product);
+        stops = placeTakeAlong(stops, product, Boolean(heavyPD) || placeStays(product));
         // (every step of it done before a reload: only driven out, or only booked)
         const over = plan.over ? plan.over() : '';
         if (over) stops.splice(0, stops.length, { key: rec.key, floor: rec.floor || 1, origIdx: (plan.stops || []).length - 1, act: async () => true });
@@ -1278,6 +1283,7 @@ async function wsCollectCycle(rec) {
         if (w.log.length > 30) w.log.length = 30;
         const t0 = Date.now();
         if (ok) wsFinishAs(plan, rec.product);
+        if (ok && !heavyPD) home = wsMadeSince(t0, product);
         else { if (plan.failed) plan.failed(); wsQueueAgain(rec); }
         if (ok && heavyPD) await wsBringHeavyDown(rec.key, def, rec.job || {}, wsMadeSince(t0, product));
         savePersistentBrainState();
@@ -1290,6 +1296,7 @@ async function wsCollectCycle(rec) {
         // (the plan's own clean-up, as at the end of a job's first visit: once per visit)
         if (plan.cleanup) { try { await plan.cleanup(); } catch (e) { console.warn('job clean-up', e); } }
         state.isPracticing = false;
+        if (home) await placeProductHome(rec.product || plan.product, home);
       }
     }
 

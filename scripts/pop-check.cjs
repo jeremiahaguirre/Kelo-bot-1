@@ -31,7 +31,8 @@ const SITE = path.resolve(process.env.SITE || path.join(__dirname, '..', '_site'
   for (const r of out) for (const h of r.hits) { const k = h.kind + '|' + h.what.replace(/\d+/g, '#'), e = by.get(k); if (e) { e.n += h.n; e.m = Math.min(e.m, h.m); e.steps.add(h.step); } else by.set(k, { ...h, steps: new Set([h.step]) }); }
   const list = [...by.values()].sort((a, b) => b.n - a.n), kinds = {};
   list.forEach(h => { kinds[h.kind] = (kinds[h.kind] || 0) + h.n; });
-  console.log('TOTAL ' + JSON.stringify(kinds));
+  const known = {}; for (const r of out) for (const k in r.known || {}) known[k] = (known[k] || 0) + r.known[k];
+  console.log('TOTAL ' + list.reduce((a, h) => a + h.n, 0) + ' ' + JSON.stringify(kinds) + '; known and harmless ' + JSON.stringify(known));
   list.slice(0, +process.env.TOP || 60).forEach(h => console.log(`${h.n}x ${h.kind} ${h.extra} ${h.what} | ${h.size.join('x')} m, ${h.m} m off${h.inside ? ', inside' : ''} at ${h.at} | ${[...h.steps].slice(0, 2).join('; ')} | ${String(h.title).slice(0, 50)}`));
   if (process.argv[3]) fs.writeFileSync(process.argv[3], JSON.stringify(out));
   srv.close();

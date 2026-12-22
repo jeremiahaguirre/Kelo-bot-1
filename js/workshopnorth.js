@@ -818,12 +818,12 @@ function buildNorthBuilding3D() {
       B.floors.slice(1).forEach(y => northDeckBeams().forEach(b => mmBox(struct, b.w, b.t, b.z1 - b.z0, navy, b.x, y - 0.3 - b.t, (b.z0 + b.z1) / 2)));
       // The freight lift (20 t, NORTH_BUILDING.lift): shaft walls north and south, a guide rail on each at the
       // car's middle, the drive on top of the shaft, the counterweight against the west wall, and the car: its
-      // platform, its posts and roof 2.4 m up (at 3.0 its roof went into the drive at floor 4), open to the east (the cab group moves; its parts are named)
+      // platform, its posts and roof 2.5 m up (at 3.0 its roof went into the drive at floor 4), open to the east (the cab group moves; its parts are named)
       const shaftH = B.floors[B.floors.length - 1] + 4.0, car = northLiftCar();
       const wallN = mmBox(struct, L.w + 0.3, shaftH, 0.2, 'steel', L.x - 0.15, 0.12, lz0 - 0.1), wallS = mmBox(struct, L.w + 0.3, shaftH, 0.2, 'steel', L.x - 0.15, 0.12, lz1 + 0.1);
       wallN.name = 'lift_shaft_wall_n'; wallS.name = 'lift_shaft_wall_s';
       [[lz0 + 0.07, 'n'], [lz1 - 0.07, 's']].forEach(([z, k]) => { mmBox(struct, 0.2, shaftH, 0.14, 'dark', car.cx, 0.12, z).name = 'lift_rail_' + k; });
-      const drive = mmGroup(struct, lx0 + 1.2, shaftH + 0.12, L.z);
+      const drive = mmGroup(struct, lx0 + 1.2, shaftH + 0.32, L.z);
       drive.name = 'lift_drive';
       mmBox(drive, 1.6, 1.1, 2.0, 'navy', 0, 0, 0); mmCyl(drive, 0.45, 0.5, 'steel', 0, 1.25, 0, { rx: Math.PI / 2 });
       mmBox(struct, L.cw - 0.1, 1.6 * 1.6, 1.4, 'dark', lx0 + L.cw / 2, B.floors[B.floors.length - 1] + 0.6, L.z).name = 'lift_counterweight';
@@ -834,7 +834,7 @@ function buildNorthBuilding3D() {
       if (typeof addWalkSurface === 'function') addWalkSurface(cab, car.w, car.d, 0.08 - WN_LIFT_SINK);
       [-1, 1].forEach(sz => mmBox(cab, car.w, 0.012, 0.12, mmMat('hazard'), 0, 0.085 - WN_LIFT_SINK, sz * (car.d / 2 - 0.25)));
       [-1, 1].forEach(sx => [-1, 1].forEach(sz => mmBox(cab, 0.14, car.h, 0.14, 'yellow', sx * (car.w / 2 - 0.07), 0.08 - WN_LIFT_SINK, sz * (car.d / 2 - 0.07))));
-      mmBox(cab, car.w, 0.16, car.d, 'steel', 0, 0.08 - WN_LIFT_SINK + car.h, 0).name = 'lift_car_roof';
+      mmBox(cab, car.w, 0.08, car.d, 'steel', 0, 0.08 - WN_LIFT_SINK + car.h, 0).name = 'lift_car_roof';
       mmBox(struct, 0.3, 0.6, L.d + 0.3, navy, lx1 + 0.15, B.floors[0] + 5.0, L.z);
       mmLabel(g, `FREIGHT LIFT  ${(car.d / 1.6).toFixed(1)} x ${(car.w / 1.6).toFixed(2)} m  •  ${L.kg.toLocaleString('en-US')} kg`, 3.4, 0.32, lx1 + 0.32, B.floors[0] + 5.0 + 0.15, L.z, { bg: '#facc15', fg: '#111827', ry: Math.PI / 2 });
       g.userData.liftCab = cab;

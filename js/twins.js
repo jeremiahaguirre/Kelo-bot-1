@@ -8,12 +8,15 @@
 // moved or taken away: clicks, colliders and all other code still use the real things.
 // What is left and shares only its material (walls, posts, boxes in every colour and shape) goes into one batch for each
 // material (THREE.BatchedMesh): one call to the graphics card, with a list of who is in view.
+// (Kelo-1 himself was tried too: 51 draws fewer at home, no time saved, so he is drawn as he is.)
 // Sums are done from a point near by, so nothing trembles 12,000 units from the middle of the map.
 // window.KELO_TWINS_OFF = true turns it off (for comparisons).
 
 const TWINS = { MIN: 3, SCAN_MS: 10000, SCAN_SOON_MS: 2000, SLICE_MS: 1.5, MAX_VERTS: 20000, BATCH_VERTS: 6000, BATCH_MIN: 4 };
 const twins = { root: null, world: null, sets: new Map(), shadowSets: new Map(), batches: new Map(), looks: new WeakMap(), shapes: new Map(), job: null, scanAt: 0, found: 0, trash: [], pass: 0,
   frustum: new THREE.Frustum(), m: new THREE.Matrix4(), sphere: new THREE.Sphere(), at: new THREE.Vector3(), looking: false, colour: new THREE.Color() };
+
+const twinWarming = () => typeof laTrip !== 'undefined' && laTrip.warming;
 
 // The copies of one kind: drawn in the picture, or in the shadows, never both
 class KeloTwinRootLayers extends THREE.Layers {
@@ -27,9 +30,9 @@ class KeloTwinRootLayers extends THREE.Layers {
 }
 class KeloTwinLayers extends THREE.Layers {
   // (made behind the black: not on LA's layer until its shader is there, js/latrip.js laFirstDraw puts it on)
-  constructor(set) { super(); this.twinSet = set; this.mask = laTrip.warming ? 1 : 33; }
+  constructor(set) { super(); this.twinSet = set; this.mask = twinWarming() ? 1 : 33; }
   // (behind the black, js/latrip.js laFirstDraw: with nothing in it, so that its shape is on the graphics card before it is needed)
-  test(layers) { return layers === camera.layers && chunkShadowPhase === this.twinSet.shadow && (this.twinSet.shown > 0 || (laTrip.warming && (this.mask & 32) !== 0)); }
+  test(layers) { return layers === camera.layers && chunkShadowPhase === this.twinSet.shadow && (this.twinSet.shown > 0 || (twinWarming() && (this.mask & 32) !== 0)); }
 }
 function twinSettle(S) {
       S.shown = S.n; S.n = 0; S.mesh.count = S.shown;
@@ -142,7 +145,7 @@ function twinPut(S, o, colour) {
     }
 function twinHolds(r, shadow) {
       const T = twins, o = r.mesh, m = r.mat;
-      if (r.batch !== null && !shadow) return twinBatchHolds(r);
+      if (r.batch !== null) return !shadow && twinBatchHolds(r, r.batch, r.id);
       if (!T.looking || o.material !== m || o.geometry !== r.geo || r.pos.version !== r.version || o.renderOrder !== 0) return false;
       const S = shadow ? r.shadow : r.set;
       if (!S || !S.ready) return false;
@@ -208,10 +211,10 @@ function twinBatchRoom(B, things, verts, index) {
       if (B.seen.length < n) { B.seen = grow(B.seen, n); B.on = grow(B.on, n); B.where = grow(B.where, n * 19); }
     }
 // The new ones of a material: their shapes go in once, then each is a copy of one
-function* twinBatchAdd(list, look, names) {
-      const T = twins, m0 = list[0][0].material, receive = list[0][0].receiveShadow, key = look.key + '|' + receive;
+function* twinBatchAdd(list, key, names) {
+      const T = twins, m0 = list[0][0].material, receive = list[0][0].receiveShadow;
       let B = T.batches.get(key);
-      const fresh = list.filter(([o]) => !(o.layers.twin && o.layers.twin.batch === B && o.layers.twin.geo === o.geometry && o.layers.twin.mat === o.material)).map(([o, L]) => ({ o, L, geo: o.geometry, mat: o.material, s: null }));   // (as they are now: either may be swapped before its turn comes, and is then found again)
+      const fresh = list.filter(([o]) => !(B && o.layers.twin && o.layers.twin.batch === B && o.layers.twin.geo === o.geometry && o.layers.twin.mat === o.material)).map(([o, L]) => ({ o, L, geo: o.geometry, mat: o.material, s: null }));   // (as they are now: either may be swapped before its turn comes, and is then found again)
       if (!fresh.length) return;
       T.found += fresh.length;
       if (!B) {
@@ -238,21 +241,22 @@ function* twinBatchAdd(list, look, names) {
     }
 // (the shaders turn a colour into light before they sum it up, js/lighting.js; a batch's colours go in as light already)
 function twinLight(c) { return c < 0.04045 ? c * 0.0773993808 : Math.pow(c * 0.9478672986 + 0.0521327014, 2.4); }
-function twinBatchHolds(r) {
-      const T = twins, o = r.mesh, m = r.mat, B = r.batch, L = r.look;
-      if (!T.looking || !B.ready || o.material !== m || o.geometry !== r.geo || r.pos.version !== r.version || o.renderOrder !== 0 || o.receiveShadow !== B.receive) return false;
+function twinBatchHolds(r, B, id) {
+      const T = twins, o = r.mesh, m = r.mat, L = r.look;
+      if (!T.looking || !B.ready || o.material !== m || o.geometry !== r.geo || r.pos.version !== r.version || o.renderOrder !== 0) return false;
+      if (o.receiveShadow !== B.receive) return false;
       const e = o.matrixWorld.elements;
       if (e[0] * (e[5] * e[10] - e[9] * e[6]) - e[4] * (e[1] * e[10] - e[9] * e[2]) + e[8] * (e[1] * e[6] - e[5] * e[2]) <= 0) return false;
       if (L.pass === T.pass ? !L.same : !twinLookSame(m, L)) return false;
       T.sphere.copy(r.geo.boundingSphere).applyMatrix4(o.matrixWorld);
       if (!T.frustum.intersectsSphere(T.sphere)) return true;
-      const w = B.where, k = r.id * 19, A = B.anchor, c = m.color;
+      const w = B.where, k = id * 19, A = B.anchor, c = m.color;
       let d = false;
       for (let i = 0; i < 16; i++) { const v = Math.fround(i === 12 ? e[12] - A.x : i === 13 ? e[13] - A.y : i === 14 ? e[14] - A.z : e[i]); if (w[k + i] !== v) { w[k + i] = v; d = true; } }
-      if (d) B.mesh.setMatrixAt(r.id, T.m.fromArray(w, k));
+      if (d) B.mesh.setMatrixAt(id, T.m.fromArray(w, k));
       const R = Math.fround(c.r), G = Math.fround(c.g), H = Math.fround(c.b);
-      if (w[k + 16] !== R || w[k + 17] !== G || w[k + 18] !== H) { w[k + 16] = R; w[k + 17] = G; w[k + 18] = H; B.mesh.setColorAt(r.id, T.colour.setRGB(twinLight(c.r), twinLight(c.g), twinLight(c.b))); }
-      B.seen[r.id] = T.pass; B.n++;
+      if (w[k + 16] !== R || w[k + 17] !== G || w[k + 18] !== H) { w[k + 16] = R; w[k + 17] = G; w[k + 18] = H; B.mesh.setColorAt(id, T.colour.setRGB(twinLight(c.r), twinLight(c.g), twinLight(c.b))); }
+      B.seen[id] = T.pass; B.n++;
       return true;
     }
 function twinBatchSettle(B) {
@@ -264,7 +268,7 @@ function twinBatchSettle(B) {
 function* twinScan(W) {
       const T = twins, found = new Map(), alone = new Map(), all = [];
       const walk = o => { if (o.isMesh) all.push(o); for (const c of o.children) walk(c); };
-      for (const c of W.group.children) { walk(c); yield; }
+      for (const c of W.group.children.slice()) { walk(c); yield; }
       for (let i = 0; i < all.length; i++) {
         if (i % 25 === 24) yield;
         const o = all[i], L = o.layers;
@@ -316,7 +320,7 @@ function* twinScan(W) {
         b.list.push([o, look]);
       }
       yield;
-      for (const b of by.values()) if (b.list.length >= TWINS.BATCH_MIN) yield* twinBatchAdd(b.list, b.look, b.names);
+      for (const b of by.values()) if (b.list.length >= TWINS.BATCH_MIN) yield* twinBatchAdd(b.list, b.look.key + '|' + b.list[0][0].receiveShadow, b.names);
     }
 // LA is gone: none of them is drawn any more; what they hold on the graphics card is let go of a little a frame
 function twinDrop() {

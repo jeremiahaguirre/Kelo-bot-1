@@ -44,6 +44,10 @@ async function holdArea(page, name) {
     else if (name === 'workshop') p = { x: WORKSHOP_SITE.x, z: WORKSHOP_SITE.z, dist: 7, pitch: 0.25 };
     else if (name === 'northyard') p = { ...C(SITE.northYard), dist: 40, pitch: 0.5 };
     else if (name === 'quarry') p = { ...C(SITE.quarry), dist: 40, pitch: 0.5 };
+    else if (name === 'sky') p = { ...C(SITE.town), dist: 30, pitch: 0.06, eye: [0, 30, 60], at: [0, 75, -300] };   // (over the town's roofs to the hills and the clouds)
+    else if (name === 'kelo') { decideNextAction = async () => {}; state.isBusy = true; p = { x: state.botPos.x, z: state.botPos.z, dist: 7, pitch: 0.04 }; }   // (him close by, the sky behind)
+    else if (name === 'farm') p = { ...C(SITE.farmSites[0]), dist: 40, pitch: 0.4 };
+    else if (name === 'station') { const s = laHomeStation(); p = { x: s.waitSpot.x, z: s.waitSpot.z, dist: 26, pitch: 0.35 }; }
     else if (name === 'la') { await ensureLaLoaded(); if (typeof laSetUnlocked === 'function') laSetUnlocked(true, 'test'); laSceneEnter(); p = { x: LA_ORIGIN.x, z: LA_ORIGIN.z, dist: 60, pitch: 0.6 }; }
     // la:<shop id> in front of that shop, la:parking over the beach's car park, la:street down the street (js/lashops.js, js/laboulevard.js)
     else if (name.startsWith('la:')) {
@@ -59,6 +63,7 @@ async function holdArea(page, name) {
     const orig = window.exploreCameraUpdate;
     window.exploreCameraUpdate = function (...a) {
       const h = window.__hold;
+      if (h && h.eye) { camera.position.set(...h.eye); controls.target.set(...h.at); camera.lookAt(...h.at); camera.updateMatrixWorld(); return true; }
       if (h) {
         state.cameraMode = 'explore'; exploreCam.fly = null; exploreCam.lastInput = Date.now();
         const y = (typeof exploreGroundAt === 'function' ? exploreGroundAt(h.x, h.z) : 0) + 0.4;

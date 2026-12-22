@@ -380,14 +380,19 @@ registerWorkshopMachine({
     const liftKey = lift === 'columns' ? 'garage' : lift, up = lift === 'lift4' ? Math.max(1.7, KELO_SHOULDER.y + 0.14) : 1.9;   // (four-post: the drain plug just over his shoulders, whatever his height)
     const stops = [];
     const at = (key, stand, act) => stops.push({ floor: 1, key, stand, act });
+    // (oil, brake dust, battery acid, tyre lube: nitrile gloves from the box between the bays, before the first dirty step,
+    // or again when he comes back to a job left half done; off when it is done)
+    const oily = !['body', 'brakes'].includes(service);
+    const nitrile = async (ctx, spot = null, why = 'Hands clean, and nothing soaks in: gloves on.') => { if (nitrileWorn() || wshHolding() || carriedObject) return; if (await nitrileOn(ctx, why) && spot) await ctx.walk(spot.x, spot.z); };
     // Up it goes
     at(liftKey, side, async ctx => {
       useWorkshopSupply('gloves', 1, 'Garage work');
       await garageStep(ctx, low, ...(lift === 'lift2' ? ['Lift arms under the jacking points', 1800, null, 'Pads under the pinch welds, all four.'] : lift === 'lift4' ? ['Chocks behind the wheels', 1800, null, 'On the runways, brake on, chocked front and back.'] : typeof MAINT_TRACKED !== 'undefined' && MAINT_TRACKED.has(v.kind) ? ['Rolling the column lifts to the tracks', 2200, null, 'Under the track frames at all four corners, the columns paired to the console.'] : ['Rolling the column lifts to the wheels', 2200, null, 'Forks under every tyre, all four columns paired to the console.']));
-      if (service === 'battery') { machineSkill(liftKey, 2); return true; }   // (its hood is at his height on the floor)
+      if (service === 'battery') { machineSkill(liftKey, 2); await nitrile(ctx); return true; }   // (its hood is at his height on the floor)
       await machineStep(ctx, `Raising the ${vname}`, 100);
       await liftTo(ctx, service === 'oil' || service === 'engine' || service === 'hydraulics' ? up : 1.2, 2800);
       machineSkill(liftKey, 2);
+      if (oily) await nitrile(ctx);
       return true;
     });
     if (service === 'tires' || service === 'brakes') {
@@ -412,6 +417,7 @@ registerWorkshopMachine({
       at('tirechanger', null, async ctx => {
         const u = ctx.model.userData;
         useWorkshopSupply('tires', 1, 'Tire change');
+        await nitrile(ctx, machineStand(ctx.def));
         // 1. The wheel stood against the rubber pad, the bead breaker blade pushes the bead off the rim
         // (the wheel he carried over stood against the pad)
         if (u.sideWheel) await garageSetDown(u.sideWheel, ctx);
@@ -474,12 +480,14 @@ registerWorkshopMachine({
         useWorkshopSupply('brakePads', 1, 'Brakes');
         // (the rotor he carried back goes on the hub first)
         if (typeof carriedObject !== 'undefined' && carriedObject) { const p = garageCarSide(); if (p) await garageSetDown(p, ctx); }
+        await nitrile(ctx, side, 'Brake dust and brake cleaner: gloves on.');
         await garageStep(ctx, hub, 'Calipers cleaned, new pads in', 3500, null, 'Brake cleaner, new pads, a dab of grease on the slides.');
         return true;
       });
     }
     if (service === 'oil') {
       at(liftKey, under, async ctx => {
+        await nitrile(ctx, under);
         const host = ctx.site.group, pan = new THREE.Group();
         mmCyl(pan, 0.3, 0.12, 'yellow', 0, 0.06, 0);
         mmCyl(pan, 0.25, 0.02, 'oil', 0, 0.11, 0);
@@ -507,6 +515,7 @@ registerWorkshopMachine({
     if (service === 'engine') {
       at('hoist', nose, async ctx => {
         const u = hallMachineModel('hoist').userData;
+        await nitrile(ctx, nose);
         await liftTo(ctx, 0.3, 2000);
         await hallHoodTo(ctx, 1);
         await garageStep(ctx, hood, 'Disconnecting hoses, wiring, mounts', 2500);
@@ -579,6 +588,7 @@ registerWorkshopMachine({
     }
     if (service === 'hydraulics') {
       at(liftKey, under, async ctx => {
+        await nitrile(ctx, under);
         await garageStep(ctx, plug(), 'Draining the hydraulic tank', 3500, null, 'Cylinders all retracted first, then the tank drain open. The old fluid goes into the caddy.');
         await garageStep(ctx, plug(0.12), 'New seals on the leaking line, new return filter', 4000, null, 'The weeping fitting gets new O-rings. A fresh return filter while the tank is empty.');
         ctx.idle();
@@ -592,6 +602,7 @@ registerWorkshopMachine({
     }
     if (service === 'battery') {
       at(liftKey, nose, async ctx => {
+        await nitrile(ctx, nose);
         await hallHoodTo(ctx, 1);
         await garageStep(ctx, hood, 'Old battery out, negative first', 2500, null, 'Negative clamp off first, then positive, then the hold-down. Lift with the legs.');
         await garageStep(ctx, hood, 'Terminals cleaned, new battery in', 3000, null, 'Wire brush on the clamps. New battery in, positive on first, then negative. Hold-down tight.');
@@ -612,6 +623,7 @@ registerWorkshopMachine({
     at(liftKey, side, async ctx => {
       if (service !== 'oil' && service !== 'engine' && service !== 'hydraulics') await liftTo(ctx, 0, 2200);
       await garageStep(ctx, low, lift === 'lift2' ? 'Swinging the arms out' : lift === 'lift4' ? 'Taking the chocks away' : 'Rolling the columns back', 900);
+      await nitrileOff(ctx);
       return true;
     });
     return {
@@ -650,7 +662,7 @@ registerWorkshopMachine({
   key: 'plasma', name: 'CNC plasma table', short: 'plasma table', kind: 'cnc', floor: 1, at: PLASMA_AT, size: { w: 3.008, h: 2.56, d: 2.723 }, ring: true, emoji: '⚡', skill: 'CNC plasma cutting',
   model: plasmaTableModel, stand: { x: PLASMA_AT.x, z: PLASMA_AT.z + PLASMA_STAND },
   wiki: ['Plasma cutting'], learned: 'A plasma cutter blows an electric arc through a jet of compressed air hot enough to melt steel plate. On a CNC table the torch follows the G-code; the electrode and nozzle wear and must be replaced, and the bright arc needs eye protection.',
-  needs: ['steelPlate', 'plasmaKit', 'weldHelmet', 'gloves'], words: [/plasma/i],
+  needs: ['steelPlate', 'plasmaKit', 'weldHelmet', 'cutGloves'], words: [/plasma/i],
   products: ['A plasma-cut steel bracket', 'A plasma-cut steel go-kart frame gusset'], makes: [/gusset|steel bracket|plate bracket/],
   plan(job) {
     const key = this.key;
@@ -747,6 +759,7 @@ async function plasmaCut(ctx, name) {
       // (the last part made, still across the slats: it went into his things when it was made)
       if (u.plasmaPart && u.plasmaPart.parent) u.plasmaPart.parent.remove(u.plasmaPart);
       // the top sheet off the stack, into his hands
+      await gloveFor(ctx, 'cut', null, 'Sheared plate has edges like knives: cut gloves on.');
       await walk(PLASMA_STACK_X);
       ctx.say('Taking a sheet of plate off the stack');
       const top = plasmaSheet();
@@ -847,6 +860,7 @@ async function plasmaCut(ctx, name) {
       u.plasmaScrap = scrap;
       ctx.say('Onto the scrap pile with the skeleton');
       if (wshHolding()) await wshPut(scrap); else scrap.visible = true;
+      await gloveDone(ctx);
       return true;
     }
 

@@ -1,0 +1,96 @@
+'use strict';
+// His heat gloves and cut-resistant gloves (js/workgloves.js, bent by js/weldgloves.js; items/heat-gloves.glb and
+// cut-gloves.glb, workshop/glove-stand*.glb): the models and the game's numbers agree; worn they go round every finger and
+// his palm in every grip; hung, pulled over and off, nothing jumps; the stands fit and hold a part beside the gloves; the
+// hot, sharp and dirty jobs put the right pair on and take it off, and no spinning machine gets a glove near it.
+const { describe, it, before } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs'), path = require('node:path');
+const { createGameContext, runInCtx } = require('./harness');
+const ROOT = path.join(__dirname, '..'), src = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
+let ctx, THREE, stands; const run = s => runInCtx(ctx, s);
+
+before(async () => {
+  THREE = await import('three');
+  const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');
+  const load = f => { const b = fs.readFileSync(path.join(ROOT, f)); return new Promise((res, rej) => new GLTFLoader().parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), '', g => res(g.scene), rej)); };
+  const HEAT = await load('assets/models/items/heat-gloves.glb'), CUT = await load('assets/models/items/cut-gloves.glb');
+  stands = Object.fromEntries(await Promise.all(['', '-hot', '-sharp'].map(async k => [k, await load(`assets/models/workshop/glove-stand${k}.glb`)])));
+  const body = src('js/kelo-body.js'), cut = (a, b) => body.slice(body.indexOf(a), body.indexOf(b, body.indexOf(a)));
+  ctx = createGameContext([], { THREE, HEAT, CUT, performance });
+  run(`var KELO_ADULT = false, KELO_PROPS = { hand: 1 }, KELO_REST_GRIP = 0.3, KELO_PALM = 0.055, ITEM_LIFE_SCALE = 1.6, keloPartTags = new WeakMap(), keloAnim = { dt: 1 / 60 };
+    function keloMesh(geo, mat, o = {}) { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial()); if (o.pos) m.position.set(...o.pos); return m; }`);
+  run(cut('function keloCapsuleProfile', '\n    }') + '\n    }'); run(cut('function keloRoundedBox', '\n    }') + '\n    }'); run(cut('let _keloHandParts', '// The middle of a palm'));
+  run(src('js/weldgloves.js'));
+  run(`var state = { weldSetup: {} }, weldRig = { group: new THREE.Group() }, scene = new THREE.Group(), keloGroup = new THREE.Group(), WORKSHOP_SUPPLIES = {}, REG = [], WORK_GLOVE_STAND = 0.62;
+    function registerWorkshopMachine(d) { REG.push(d); }
+    function weldMat() { return new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }); }
+    function weldPalmWorld(out, hand) { return hand.localToWorld(out.set(-hand.userData.side * 0.024, -KELO_PALM - 0.02, 0)); }
+    var arms = [-1, 1].map(s => { const e = new THREE.Group(), h = new THREE.Group(); e.position.set(s * 0.33, 1.5, 0.1); e.rotation.x = -1.4; h.position.y = -0.32; e.add(h); buildKeloHand(h, s, {});
+      e.add(new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.05, 0.27, 16).translate(0, -0.16, 0))); return h; }), keloLeftHand = arms[0], keloRightHand = arms[1];`);
+  run(src('js/workgloves.js'));
+  run(`weldGlovesFrom(HEAT, workGloves.heat, HEAT_GLOVE, scene); weldGlovesFrom(CUT, workGloves.cut, CUT_GLOVE, scene);
+    var bendW = g => { arms.forEach(h => h.parent.updateMatrixWorld(true)); weldGloveShape(g, 1 / 60); scene.updateMatrixWorld(true); },
+      ptsW = g => g.parts.flatMap(q => { const a = q.mesh.geometry.attributes.position, o = []; for (let i = 0; i < a.count; i += 3) o.push(new THREE.Vector3().fromBufferAttribute(a, i).applyMatrix4(q.mesh.matrixWorld)); return o; });`);
+});
+
+for (const [kind, W, root, thick] of [['heat', 'HEAT_GLOVE', 'HEAT', 0.02], ['cut', 'CUT_GLOVE', 'CUT', 0.0125]]) describe(`the ${kind} gloves`, () => {
+  it('the model is as long and as thick as the game says, on both hands', () => {
+    const b = new THREE.Box3().setFromObject(run(root)), s = b.getSize(new THREE.Vector3());
+    assert.ok(Math.abs(s.z * 1.6 - run(`${W}.mouth - ${W}.tip`)) < 0.006, `length ${s.z * 1.6} against ${run(`${W}.mouth - ${W}.tip`)}`);
+    assert.ok(Math.abs(b.max.z * 1.6 - run(`${W}.mouth`)) < 0.004, `mouth at ${b.max.z * 1.6}`); assert.ok(b.min.y > -0.003, `under the table ${b.min.y}`);
+    assert.equal(run(`workGloves.${kind}.left.parts.length`), run(`workGloves.${kind}.right.parts.length`));
+  });
+  it('worn, it goes round every finger and round his palm, open hand to fist', () => {
+    const r = run(`(() => { let least = 9, most = 0, where = '', palm = 9, pw = '';
+      for (const k of ['left', 'right']) { const g = workGloves.${kind}[k]; Object.assign(g, { at: 'on', grab: 'cuff', sl: 0, lie: 0, d: 0, by: null, hold: 0 });
+        for (const grip of [0, 0.3, 0.6, 0.87, 1]) { const hand = weldGloveHand(k), u = hand.userData; setKeloGrip(hand, grip); bendW(g); const P = g.parts.filter(q => /hide|knit|coat/.test(q.mesh.name));
+          P.forEach(q => { q.mesh.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 2); q.mesh.geometry.boundingBox = null; });
+          [...u.fingers.map(f => [f.tip, 0.032, 0.0145]), [u.thumbTip, 0.028, 0.015]].forEach(([b, lb, rad], i) => { for (const l of [lb * 0.4, lb - 0.0135]) { const c = b.localToWorld(new THREE.Vector3(0, -l, 0));
+            for (let q = 0; q < 8; q++) { const d = new THREE.Vector3(Math.cos(q * Math.PI / 4), 0, Math.sin(q * Math.PI / 4)).transformDirection(b.matrixWorld), ray = new THREE.Raycaster(c, d, 0, 0.07);
+              const all = P.flatMap(p => ray.intersectObject(p.mesh).map(x => ({ d: x.distance, own: p.fin[x.face.a] === i }))).sort((a, b) => a.d - b.d), own = all.filter(x => x.own), room = all.length ? all[all.length - 1].d - rad * 0.92 : -1;
+              if (room < least) { least = room; where = [k, i, grip, q, l].join(); } if (own.length) most = Math.max(most, own[own.length - 1].d - rad * 0.92); } } });
+          const inv = hand.matrixWorld.clone().invert(); g.parts.forEach(p => { const a = p.mesh.geometry.attributes.position, v = new THREE.Vector3(); for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i).applyMatrix4(p.mesh.matrixWorld).applyMatrix4(inv);
+            if (v.y > -0.07 && v.y < -0.01 && p.fin[i] < 0) { const o = Math.max(Math.abs(v.x) - 0.026, Math.abs(v.z) - 0.036); if (o < palm) { palm = o; pw = [k, grip, v.x.toFixed(3), v.y.toFixed(3), v.z.toFixed(3)].join(); } } } }); } }
+      return { least, most, where, palm, pw }; })()`);
+    assert.ok(r.least > 0, `a finger shows by ${r.least} at ${r.where}`); assert.ok(r.most < thick, `loose by ${r.most}`); assert.ok(r.palm > -0.002, `his palm shows by ${r.palm} at ${r.pw}`);
+  });
+  it('from lying to hanging to pulled over his hand and off again: no point of it jumps, and at the end it is all off', () => {
+    const r = run(`(() => { const g = workGloves.${kind}.right, h = keloRightHand; setKeloGrip(h, 0.05); setKeloGrip(keloLeftHand, 0.87); g.rest = { o: new THREE.Vector3(0, 0.96, 0.75), yaw: Math.PI }; let worst = 0, was = null, at = '';
+      const go = (n, fn, tag) => { for (let i = 0; i <= n; i++) { fn(wgStep(i / n)); bendW(g); const p = ptsW(g); if (was) p.forEach((v, j) => { const d = v.distanceTo(was[j]); if (d > worst) { worst = d; at = tag + ' ' + i; } }); was = p; } };
+      Object.assign(g, { at: 'held', by: 'left', grab: 'cuff', lie: 1, sl: 0, d: g.W.over, hold: 0, tail: null, seq: (g.seq || 0) + 1 });
+      go(14, k => { g.hold = k; }, 'grip'); go(60, k => { g.lie = 1 - k; }, 'up'); go(40, k => { g.sl = k; }, 'to the hand'); go(90, k => { g.d = g.W.over * (1 - k); }, 'over');
+      g.at = 'on'; const on = g.d; Object.assign(g, { at: 'held', grab: 'tips', sl: 1, hold: 0, seq: g.seq + 1 }); was = null; go(90, k => { g.d = g.W.over * k; }, 'off');
+      let inside = 0; ptsW(g).forEach(v => { const y = h.worldToLocal(v.clone()).y; if (y > -0.13) { inside++; at += ' ' + y.toFixed(3); } });
+      return { worst, at, inside, on, nan: was.some(v => !Number.isFinite(v.x)) }; })()`);
+    assert.equal(r.nan, false); assert.ok(r.worst / 1.6 < 0.07, `a point moved ${(r.worst / 1.6 * 100).toFixed(1)} cm in a frame, ${r.at}`); assert.equal(r.inside, 0, r.at);
+  });
+});
+
+describe('their stands and their jobs', () => {
+  it('the stands: as big as their footprint, on the floor, the gloves on top, the tray within his reach beside them', () => {
+    for (const d of run('REG')) {
+      const m = stands[d.tray ? '-' + d.tray : ''], b = new THREE.Box3().setFromObject(m), s = b.getSize(new THREE.Vector3());
+      assert.ok(Math.abs(b.min.y) < 0.002); assert.ok(Math.abs(s.x * 1.6 - d.size.w) < 0.03, `${d.key} ${s.x * 1.6} wide against ${d.size.w}`); assert.ok(Math.abs(s.z * 1.6 - d.size.d) < 0.03, `${d.key} ${s.z * 1.6} deep`);
+      const at = n => { const o = m.getObjectByName(n); return o && o.getWorldPosition(new THREE.Vector3()); }, g = at('gloves');
+      assert.ok(g.y > 0.65 && g.y < 0.8); assert.equal(Boolean(at('tray')), Boolean(d.tray));
+      assert.ok(Math.hypot(d.stand.x - d.at.x, d.stand.z - d.at.z) < 0.7);
+    }
+    assert.deepEqual([...new Set(run('REG').map(d => d.supply))].sort(), ['cutGloves', 'heatGloves', 'kevlarGloves']);
+  });
+  it('hot, sharp and dirty jobs put the right pair on and take it off', () => {
+    const add = src('js/additive.js'), gar = src('js/garage.js'), glass = src('js/glassstudio.js'), maker = src('js/shopmaker.js'), part = (s, a, b) => s.slice(s.indexOf(a), s.indexOf(b, s.indexOf(a) + 10));
+    assert.match(part(add, 'async function amStationCollect', '\nasync function amBigCollect'), /gloveFor\(ctx, hot \? 'heat' : 'nitrile'[\s\S]*wshTake\(part\)[\s\S]*amCoolDown/);
+    const ded = part(add, "key: 'ded'", "key: 'ebm'"); assert.match(ded, /gloveFor\(ctx, 'heat'[\s\S]*off the turntable[\s\S]*amCoolDown[\s\S]*haasCycle[\s\S]*gloveFor\(ctx, 'cut'[\s\S]*gloveTray/);
+    assert.match(part(gar, 'async function plasmaCut', "key: 'migtig'"), /gloveFor\(ctx, 'cut'[\s\S]*off the stack[\s\S]*skeleton[\s\S]*gloveDone/);
+    assert.match(glass, /await kevlar\(ctx\);[\s\S]*blowpipe[\s\S]*await gloveDone\(ctx\)/);
+    assert.match(maker, /nitrileFor\(ctx, key[\s\S]*collect: ctx => edmCollect[\s\S]*nitrileDone/);
+    for (const s of ['tires', 'oil', 'engine', 'hydraulics', 'battery', 'brakes']) assert.match(part(gar, `if (service === '${s}') {\n`, '\n    }\n'), /await nitrile\(ctx/, s);
+    assert.match(gar, /await nitrileOff\(ctx\);\n/);
+  });
+  it('no gloves at a turning spindle, router, drill press or lathe', () => {
+    for (const f of ['js/woodshop.js', 'js/cnc.js']) assert.doesNotMatch(src(f), /gloveFor|nitrileFor|workGloveOn|nitrileOn/, f);
+    const gar = src('js/garage.js'), a = gar.indexOf("at('brakelathe'"); assert.doesNotMatch(gar.slice(a, gar.indexOf('return true', a)), /nitrile\(/);
+    const add = src('js/additive.js'), b = add.indexOf('Clamping the part in the vise'); assert.doesNotMatch(add.slice(b, add.indexOf('await haasCycle', b)), /gloveFor/);
+  });
+});

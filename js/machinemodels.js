@@ -1174,7 +1174,7 @@ function depowderStationModel() {
       // Extraction unit on the side and its duct
       mmRBox(g, 0.2, 0.5, 0.3, 'anthracite', 0.56, 0, -0.1, { r: 0.015 });
       mmCable(g, [[0.56, 0.5, -0.1], [0.56, 0.9, -0.15], [0.44, 1.2, -0.15]], 0.04, 'plasticGrey');
-      return mmFinish(g, 'depowder', { nozzle, plate: { y: 0.86 }, w: 0.9, d: 0.6 });
+      return mmFinish(g, 'depowder', { nozzle, plate: { y: 0.86, z: 0.12 }, w: 0.9, d: 0.6 });
     }
 
 function beadBlastModel() {
@@ -1197,7 +1197,7 @@ function beadBlastModel() {
       mmCable(g, [[0.3, 1.0, 0.2], [0.32, 0.6, 0.35], [0.25, 0.02, 0.45]], 0.01, 'yellow');
       const nozzle = mmGroup(g, 0, 1.05, 0);
       mmCyl(nozzle, 0.012, 0.15, 'steel', 0, 0, 0, { rz: 0.5 });
-      return mmFinish(g, 'beadblast', { nozzle, plate: { y: 0.82 }, w: 0.9, d: 0.6 });
+      return mmFinish(g, 'beadblast', { nozzle, plate: { y: 0.82, z: 0.12 }, w: 0.9, d: 0.6 });
     }
 
 // Wire EDM (cuts the part off the build plate) and a horizontal bandsaw

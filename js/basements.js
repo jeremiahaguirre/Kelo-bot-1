@@ -178,7 +178,7 @@ async function routeInsideOverFrames(search) {
 function* routeInsideSteps(site, a, b, room) {
       // (a spot he starts from or walks to inside the extra room only trims that circle back to it,
       // so the walk up to a machine still goes round the machine, not through it)
-      const all = site.obstacles(), trimmed = new Uint8Array(all.length);
+      const own = site.obstacles(), all = typeof solidExtras === 'function' ? own.concat(solidExtras(site, own)) : own, trimmed = new Uint8Array(all.length);
       const circles = all.map((c, i) => {
         const near = Math.min(Math.hypot(a.x - c.x, a.z - c.z), Math.hypot(b.x - c.x, b.z - c.z));
         const r = near > c.r ? Math.min(c.r + room, near - 0.02) : 0;
@@ -308,8 +308,8 @@ function updateIndoorTrip(t) {
         || (trip.path && typeof wsDoorWalkBlocked === 'function' && wsDoorWalkBlocked(trip, trip.speed * dt));
       if (trip.path && !hold) {
         let move = indoorPace(trip, dt, t);
-        // A hidden tab can stall the frames: never leave a walk hanging for long
-        if (Date.now() - trip.walkStarted > (trip.walkMaxMs || 90000)) move = Infinity;
+        // A hidden tab can stall the frames: never leave a walk hanging for long (seen, he walks every step of it)
+        if (typeof document !== 'undefined' && document.hidden && Date.now() - trip.walkStarted > (trip.walkMaxMs || 90000)) move = Infinity;
         while (move > 0 && trip.path.length) {
           const p = trip.path[0];
           const dx = p.x - pos.x, dz = p.z - pos.z, h = Math.hypot(dx, dz);
@@ -326,7 +326,7 @@ function updateIndoorTrip(t) {
         if (!trip.path.length) {
           trip.path = null;
           const done = trip.resolve;
-          trip.resolve = null;
+          trip.resolve = trip.reject = null;
           if (done) done();
         }
       }
@@ -354,8 +354,9 @@ function updateIndoorTrip(t) {
     }
 
 function tripWalk(points, speed = INDOOR_WALK_SPEED) {
-      return new Promise(resolve => {
+      return new Promise((resolve, reject) => {
         if (!points.length) return resolve();
+        indoorTrip.seated = false;
         indoorTrip.pose = null;
         indoorTrip.crouchTarget = 0;
         indoorTrip.speed = speed;
@@ -365,6 +366,7 @@ function tripWalk(points, speed = INDOOR_WALK_SPEED) {
         indoorTrip.walkMaxMs = Math.max(90000, (dist / Math.max(0.5, speed || INDOOR_WALK_SPEED)) * 3000 + 60000);
         indoorTrip.path = points.map(p => ({ ...p }));
         indoorTrip.resolve = resolve;
+        indoorTrip.reject = reject;   // (something solid in the way and no way round it: js/solid.js solidTripWatch)
       });
     }
 

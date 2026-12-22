@@ -57,6 +57,7 @@ function shaderWarmWalk(now) {
       const S = shaderWarm;
       if (!S.stack.length) {
         if (now - S.walkDoneAt < SHADER_WARM.REWALK_MS) return;
+        steadyLightsForget();
         S.stack.push(scene);
         S.walks++;
         S.calm = !S.found; S.found = 0;
@@ -340,14 +341,26 @@ function shaderWarmInScene(o) {
 function shaderWarmForget(...roots) {
       const S = shaderWarm;
       if (typeof surfaceFitForget === 'function') surfaceFitForget(...roots);
+      if (typeof fcamForget === 'function') fcamForget(...roots);
+      if (typeof sightForget === 'function') sightForget(...roots);
+      if (typeof exploreRoofForget === 'function') exploreRoofForget(...roots);
       // (its pictures too: sent after they were let go of, they would never be freed. What is still in the scene is found again)
       Object.assign(shaderWarmPictures, { queue: [], queued: new WeakSet(), seen: new WeakMap() });
       S.queue = S.queue.filter(o => { const keep = shaderWarmInScene(o); if (!keep) S.queued.delete(o); return keep; });
       S.stack.length = 0;
       shaderWarmShapes.queue = shaderWarmShapes.queue.filter(q => { const keep = !roots.some(r => { for (let o = q.o; o; o = o.parent) if (o === r) return true; return false; }); if (!keep) shaderWarmShapes.queued.delete(q.g); return keep; });
       // (nor is a lamp of it known any longer; other lamps out of the scene for now, a stowed machine's, stay known)
-      const L = steadyLights, gone = l => { for (let o = l; o; o = o.parent) if (roots.includes(o)) return true; return false; };
-      for (const k of ['known', 'others']) L[k] = L[k].filter(l => { if (!gone(l)) return true; L.seen.delete(l); L.lit.delete(l); steadyLightsHold(l, false); return false; });
+      roots.forEach(r => shaderWarmGone.add(r));
+      steadyLightsForget();
+      // (three.js keeps the lamps it last counted for each scene it was asked about, and with a lamp its whole city)
+      for (const sc of [shaderWarmLamps.scene, shaderWarmDepths.scene]) if (sc && camera) try { renderer.compile(new THREE.Group(), camera, sc); } catch (e) { /* counted anew when next asked */ }
+    }
+// (a model or a person that came too late puts its lamp into the city after it was thrown away: looked for again at the start of
+// every walk of the scene, for it kept the whole city in memory)
+const shaderWarmGone = new WeakSet();
+function steadyLightsForget() {
+      const L = steadyLights, gone = l => { for (let o = l; o; o = o.parent) if (shaderWarmGone.has(o)) return true; return false; };
+      for (const k of ['known', 'others']) if (L[k].some(gone)) L[k] = L[k].filter(l => { if (!gone(l)) return true; L.seen.delete(l); L.lit.delete(l); steadyLightsHold(l, false); return false; });
     }
 
 // Prepare a few queued materials, the way the next real frame would draw them

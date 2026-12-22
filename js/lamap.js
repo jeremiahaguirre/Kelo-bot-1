@@ -486,6 +486,7 @@ function* laWorldDisposeSteps(W) {
         // and a copy dressed in its own colours has its own material, which goes too: js/lacrowd.js laDressCopy)
         if (o.userData && o.userData.laShared) { o.traverse(c => { if (c.isSkinnedMesh && c.skeleton) c.skeleton.dispose(); if (c.userData.laOwnMaterial) c.material.dispose(); }); return; }
         if (o.geometry) o.geometry.dispose();
+        if (o.isInstancedMesh || o.isBatchedMesh) o.dispose();   // (where its copies stand: a buffer of its own on the graphics card)
         const mats = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
         mats.forEach(m => { if (!shared.has(m) && !(m.userData.surfaceKey && m.userData.keepLook)) { if (m.map) m.map.dispose(); if (m.emissiveMap) m.emissiveMap.dispose(); m.dispose(); } });
         o.children.forEach(drop);

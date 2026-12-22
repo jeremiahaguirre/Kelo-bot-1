@@ -95,6 +95,18 @@ describe('BUG-221: a world thrown away is let go of', () => {
       scene.remove(W); shaderWarmForget(W);`);
     assert.deepEqual([run('steadyLights.lit.size'), run('steadyLights.lit.has(own)'), run('steadyLights.held.size')], [1, true, 0]);
     assert.deepEqual([run('surfaceFitQueue.length === 1 && surfaceFitQueue[0][0] === home'), run('surfaceFitList.length === 1 && surfaceFitList[0][0] === b')], [true, true]);
+    run('var late = new THREE.PointLight(); W.add(late); var knew = steadyLights.known.includes(late); shaderWarmWalk(1e6);');
+    assert.deepEqual([run('knew'), run('steadyLights.known.includes(late)')], [true, false], 'one that comes too late neither');
     assert.ok(!run('steadyLights.known.includes(lamp)') && run('steadyLights.known.includes(own)'));
+  });
+  it('nor by the lens: what it last met there, and the rooms it looked into', () => {
+    const read = f => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'js', f), 'utf8'), { createGameContext: make, runInCtx: go } = require('./harness');
+    const ctx = make([]);
+    go(ctx, `function fcamCast() {} var fcamOpened = new Map(), sight = {}; ${read('followcam.js').match(/function fcamForget\(\.\.\.roots\) \{[\s\S]*?\n\}/)[0]} ${read('roomsight.js').match(/function sightForget\(\.\.\.groups\) \{[\s\S]*?\n\}/)[0]}
+      var city = {}, wall = { parent: city }, own = { parent: {} }, home = {};
+      fcamCast.hit = own; fcamOpened.set(own, 1); fcamOpened.set(wall, 1); fcamForget(city); var kept = fcamCast.hit === own; fcamCast.hit = wall; fcamForget(city);
+      Object.assign(sight, { la: { group: city }, rooms: [1], open: [1], on: true }); sightForget(home); var still = sight.rooms !== null; sightForget(city);`);
+    assert.deepEqual([go(ctx, 'kept'), go(ctx, 'fcamCast.hit'), go(ctx, 'fcamOpened.size'), go(ctx, 'fcamOpened.has(own)')], [true, null, 1, true]);
+    assert.deepEqual([go(ctx, 'still'), go(ctx, 'sight.la'), go(ctx, 'sight.rooms'), go(ctx, 'sight.open.length'), go(ctx, 'sight.on')], [true, null, null, 0, false]);
   });
 });

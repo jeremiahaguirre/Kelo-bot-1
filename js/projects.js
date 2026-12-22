@@ -1830,7 +1830,141 @@ function megaHoursText(h) {
 // sleep, a meal) he carries on from there. True once it is all at the site; 'stopped for now' or 'interrupted'.
 function megaHaulTrips(h, how) { return Math.ceil(h.n / Math.max(1, how === 'forklift' ? h.pallet : how === 'barrow' ? h.barrow : h.hand)); }
 async function megaHaul(p, g, a, idx, work) {
-      try { return await megaHaulLoads(p, g, a, idx, work); } finally { if (typeof pushToolLetGo === 'function') pushToolLetGo(); }
+      try { return await megaHaulLoads(p, g, a, idx, work); } finally { megaPalletWant = null; if (typeof pushToolLetGo === 'function') pushToolLetGo(); }
+    }
+// The pallet of it that the forklift fetches: it stands in the meadow by the lane behind the Storehouse, north of the town's
+// no-vehicle zone, before he comes for it (BUG-216: it was made up in front of the forks). True when one stands there; false
+// while that place is in the picture
+const MEGA_PALLET = { x: 10, z: -35, ry: Math.PI / 2 };
+let megaPallet = null;   // { obj, what }
+// (while a haul is on, the next one is put there the first moment nobody looks, whatever he is carrying just then)
+let megaPalletWant = null;
+if (typeof perfEvery === 'function') perfEvery(1000, () => { if (megaPalletWant && !(typeof forkliftBusy !== 'undefined' && forkliftBusy) && !megaPalletMoving) megaPalletPut(megaPalletWant.plain, megaPalletWant.n); });
+let megaPalletMoving = false;   // (he is at it with the truck)
+// (n of them really on it: bags and blocks at their own size, course on course, js/heavygoods.js HEAVY_STACKS)
+function megaPalletGoods(o, plain, n) {
+      const W = n > 0 && typeof heavyWeigh === 'function' ? heavyWeigh(`${n} ${plain}`) : null, T = W && W.stack;
+      if (!T || T.round || T.l > 1.2) return;
+      const L = FL_PALLET.l * FORKLIFT_SCALE / 1.6 + 0.04, D = FL_PALLET.w * FORKLIFT_SCALE / 1.6 + 0.04, fit = (a, b) => [Math.floor(L / a), Math.floor(D / b), a, b], [nx, nz, a, b] = [fit(T.l, T.w), fit(T.w, T.l)].sort((p, q) => q[0] * q[1] - p[0] * p[1])[0];
+      if (!(nx * nz)) return;
+      const k = 1.6 / FORKLIFT_SCALE, mat = new THREE.MeshStandardMaterial({ color: T.c, roughness: 0.88 }), mesh = new THREE.InstancedMesh(new THREE.BoxGeometry((a - 0.008) * k, (T.t - 0.003) * k, (b - 0.008) * k), mat, n), M = new THREE.Matrix4(), col = new THREE.Color();
+      if (typeof finishMaterial === 'function' && T.m === 'stone') try { finishMaterial(mat, T.m); } catch (e) {}
+      for (let i = 0; i < n; i++) {
+        const c = Math.floor(i / (nx * nz)), j = i % (nx * nz), off = ((i * 37) % 11 - 5) * 0.0015;
+        mesh.setMatrixAt(i, M.makeTranslation(((j % nx) - (nx - 1) / 2) * a * k + off, FL_PALLET_DECK + (c + 0.5) * T.t * k, (Math.floor(j / nx) - (nz - 1) / 2) * b * k - off));
+        mesh.setColorAt(i, col.setScalar(0.9 + ((i * 53) % 17) / 85));
+      }
+      mesh.castShadow = mesh.receiveShadow = true;
+      mesh.computeBoundingBox(); mesh.computeBoundingSphere();
+      o.children.slice(8).forEach(q => { o.remove(q); q.geometry.dispose(); });
+      o.add(mesh);
+    }
+function megaPalletPut(plain, n = 0) {
+      if (megaPallet && megaPallet.obj.parent === scene && megaPallet.what === plain && megaPallet.n === n) return true;
+      if (typeof palletModel !== 'function' || typeof flSpotSeen !== 'function' || typeof scene === 'undefined' || !scene) return false;
+      const y = getIslandGroundHeight(MEGA_PALLET.x, MEGA_PALLET.z);
+      // (one with more on it than is left to fetch will do while it is in the picture)
+      if (flSpotSeen({ x: MEGA_PALLET.x, y: y + 0.6, z: MEGA_PALLET.z })) return Boolean(megaPallet && megaPallet.obj.parent === scene && megaPallet.what === plain && megaPallet.n >= n);
+      megaPalletTaken(true);
+      const o = palletModel(plain), hx = FL_PALLET.w / 2 * FORKLIFT_SCALE, hz = FL_PALLET.l / 2 * FORKLIFT_SCALE;
+      megaPalletGoods(o, plain, n);
+      o.scale.setScalar(FORKLIFT_SCALE);
+      const lie = megaPalletLie(MEGA_PALLET.x, MEGA_PALLET.z, MEGA_PALLET.ry);
+      o.position.copy(lie.p);
+      o.quaternion.copy(lie.q);
+      scene.add(o);
+      const box = obstacleBox(MEGA_PALLET.x, MEGA_PALLET.z, hx, hz, { flWhat: `the pallet of ${plain}` });
+      addObstacle(box);
+      megaPallet = { obj: o, what: plain, n, box };
+      return true;
+    }
+// Off its place: on the forks, or (away) another material is wanted there now
+function megaPalletTaken(away = false) {
+      const P = megaPallet;
+      if (!P) return;
+      worldObstacles = worldObstacles.filter(o => o !== P.box);
+      if (typeof obstacleVersion !== 'undefined') obstacleVersion++;
+      if (away && P.obj.parent === scene) scene.remove(P.obj);
+      megaPallet = null;
+    }
+// Where the next one is set down at the site: clear, level, a truck's width from what stands there, and not on his work
+// spot; the forks pointing the way he comes (ry). { x, z, ry } of the pallet, or null
+async function megaPalletDrop(work, from) {
+      const come = Math.atan2(-(work.z - from.z), work.x - from.x), h = (x, z) => pushGround(x, z), down = megaSetDown.filter(o => o.parent).map(o => o.position);
+      const near = worldObstacles.filter(o => Math.hypot(o.x - work.x, o.z - work.z) < 50 + (o.r || 0));
+      let best = null;
+      for (let r = 3.6; r <= 40 && !(best && best.cost < r); r += 1.2) {
+        for (let k = 0; k < 20; k++) {
+          if (typeof flSliceAt === 'number' && performance.now() - flSliceAt > FL_SLICE_MS) await flBreath();   // (a few ms a frame)
+          const a = k * Math.PI / 10, x = work.x + Math.cos(a) * r, z = work.z + Math.sin(a) * r;
+          if (down.some(p => Math.hypot(p.x - x, p.z - z) < 2.6) || offLimits(x, z, 1.2) || inTownNoVehicles(x, z, 2)) continue;
+          for (const t of [0, Math.PI / 4, -Math.PI / 4, Math.PI / 2, -Math.PI / 2]) {
+            const ry = come + t, f = flFwd(ry), sd = flSide(ry), at = (u, w) => [x + f.x * u + sd.x * w, z + f.z * u + sd.z * w];
+            // (even too, no kerb or bump under it: how far the ground is off one plane, over the whole pallet)
+            const g = [-1, 0, 1].flatMap(u => [-0.85, 0, 0.85].map(w => [u, w / 0.85, h(...at(u, w))])), ys = g.map(q => q[2]), tilt = Math.max(...ys) - Math.min(...ys), mean = ys.reduce((n, y) => n + y, 0) / 9, gu = g.reduce((n, q) => n + q[0] * q[2], 0) / 6, gw = g.reduce((n, q) => n + q[1] * q[2], 0) / 6;
+            const bump = Math.max(...g.map(q => Math.abs(q[2] - mean - gu * q[0] - gw * q[1]))), cost = r + tilt * 60 + bump * 200 + Math.abs(t);
+            if (tilt > 0.3 || bump > 0.03 || (best && cost >= best.cost)) continue;
+            // (room for it, for the truck behind it and for its way in)
+            let ok = true;
+            for (let u = -7; ok && u <= 1.2; u += 0.8) for (const w of [-1.3, 0, 1.3]) { const [qx, qz] = at(u, w); if (near.some(o => obstacleProbe(o, qx, qz).d < 0.3) || down.some(p => Math.hypot(p.x - qx, p.z - qz) < 1.1)) { ok = false; break; } }
+            if (ok) best = { x, z, ry, cost };
+          }
+        }
+      }
+      return best;
+    }
+// How it lies on the ground there: its long side along the slope as js/heavygoods.js heavyLie lays a pallet (BUG-217); q for ours,
+// which is long along its own x
+function megaPalletLie(x, z, ry) {
+      const L = heavyLie({ by: 'pallettruck', w: FL_PALLET.w * FORKLIFT_SCALE / 1.6, d: FL_PALLET.l * FORKLIFT_SCALE / 1.6 }, x, z, ry + Math.PI / 2);
+      return { p: L.p, q: L.q.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.PI / 2)) };
+    }
+// Down level until its highest foot stands, then over onto the slope, the forks going with it
+async function megaPalletDown(fl, pal) {
+      const w = pal.getWorldPosition(new THREE.Vector3()), ax = new THREE.Vector3(1, 0, 0).applyQuaternion(pal.getWorldQuaternion(new THREE.Quaternion())), L = megaPalletLie(w.x, w.z, Math.atan2(-ax.z, ax.x));
+      const hx = FL_PALLET.l / 2 * FORKLIFT_SCALE, hz = FL_PALLET.w / 2 * FORKLIFT_SCALE, c = new THREE.Vector3();
+      const high = Math.max(...[[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, b]) => c.set(a * hx, 0, b * hz).applyQuaternion(L.q).y));
+      await flSetDown(fl, pal, L.p.y + high);
+      const y0 = pal.position.y, q0 = pal.quaternion.clone(), level = flFollow(fl, pal);
+      try { await forkliftAnim(500, k => { const e = k * k * (3 - 2 * k); pal.position.y = y0 + (L.p.y - y0) * e; pal.quaternion.slerpQuaternions(q0, L.q, e); }); } finally { level(); }
+    }
+// One pallet of it from the lane to the site: in under it from the lane, off with it, down at a clear place, and back out
+// from under it. True when it stands at the site; false when the truck did not get through (what is on the forks is set down)
+async function megaForkPallet(p, fl, plain, work, words) {
+      const F = f => ({ x: MEGA_PALLET.x - f.x * FL_SIZE.load, z: MEGA_PALLET.z - f.z * FL_SIZE.load }), f = flFwd(MEGA_PALLET.ry), pick = F(f);
+      const m = vehicleMeshes[fl.id], pal = megaPallet && megaPallet.obj;
+      // (where it goes first: with no place for it there it is not fetched)
+      const to = m && pal ? await megaPalletDrop(work, MEGA_PALLET) : null, g = to && flFwd(to.ry);
+      if (!to) return false;
+      megaPalletMoving = true;
+      const on = () => m.userData.load.children.includes(pal), down = async () => { await megaPalletDown(fl, pal); megaSetDown.push(pal); };
+      const back = async d => { const g = flFwd(m.rotation.y); state.ridingSpeed = 0.5; const level = flFollow(fl, pal); try { await tripReverse(fl, { x: state.botPos.x - g.x * d, z: state.botPos.z - g.z * d }, 1.2); } finally { level(); } };
+      try {
+        const line = { x: pick.x - f.x * FL_PAD_LINE_UP, z: pick.z - f.z * FL_PAD_LINE_UP };
+        if ((await driveVehicle(fl, line, 'Driving the forklift to the pallet by the lane', { rotY: MEGA_PALLET.ry, stayIn: true })) === false || p.status !== 'gathering') return false;
+        state.moodTitle = 'Forks low, straight in under the pallet';
+        renderAllUI();
+        await flMastTo(fl, () => ({ h: flEntryH(fl, pal), t: flEntryTilt(fl, pal) }), 300);
+        const level = flFollow(fl, pal);
+        try { await forkliftCreepTo(fl, { ...pick, ry: MEGA_PALLET.ry }); } finally { level(); }
+        const turn = Math.abs(Math.atan2(Math.sin((fl.rotY || 0) - MEGA_PALLET.ry), Math.cos((fl.rotY || 0) - MEGA_PALLET.ry)));
+        if (Math.hypot(fl.x - pick.x, fl.z - pick.z) > 0.3 || turn > 0.1) { console.warn('pallet by the lane: the forklift stands', (fl.x - pick.x).toFixed(2), (fl.z - pick.z).toFixed(2), turn.toFixed(2)); return false; }
+        await flTake(fl, pal, () => megaPalletTaken());
+        state.moodTitle = words;
+        renderAllUI();
+        await driveVehicle(fl, { x: to.x - g.x * FL_SIZE.load, z: to.z - g.z * FL_SIZE.load }, words, { rotY: to.ry, stayIn: true, seated: true });
+        // (what counts is where it stands: a truck that stopped a little short has it at the site all the same)
+        const at = pal.getWorldPosition(new THREE.Vector3()), there = Math.hypot(at.x - to.x, at.z - to.z) < 4;
+        if (!there) console.warn('pallet to the site: no way for the forklift', `to ${to.x.toFixed(1)}, ${to.z.toFixed(1)}`, 'from', state.botPos.x.toFixed(1), state.botPos.z.toFixed(1));
+        await down();
+        await back(2.4);
+        return there;
+      } finally {
+        megaPalletMoving = false;
+        if (on()) await down();
+        await flMastTo(fl, () => ({ h: FL_EMPTY_H, t: 0.03 }), 300);
+        await forkliftGetOff(fl);
+      }
     }
 async function megaHaulLoads(p, g, a, idx, work) {
       const h = a.m.haul, W = megaWork(p), plain = megaAskName(a.m.ask).replace(/^[\d,]+\s+/, ''), pile = typeof heavyPile === 'function' ? heavyPile(a.item) : null, store = pile || TOWN_LOCATIONS.storehouse || { x: 6.4, z: -4.0 };
@@ -1840,38 +1974,23 @@ async function megaHaulLoads(p, g, a, idx, work) {
         && (typeof readyToOperate !== 'function' || readyToOperate(fl.name, fl) === true) && typeof driveVehicle === 'function';
       let barrow = typeof pushToolOwned === 'function' ? Boolean(pushToolOwned('barrow')) : ownedItemNames().some(n => /wheelbarrow/i.test(n));
       if (typeof setCarriedObject === 'function') setCarriedObject(null);
+      let forkOut = 0;
       while ((Number(W.hauled[idx]) || 0) < h.n) {
         const done = Number(W.hauled[idx]) || 0;
         // (bags of 36 kg are not for his arms, nor for lifting into a barrow: a pallet of them at a time on his pallet truck)
         const heavy = typeof heavyKey === 'function' && a.item && heavyKey(a.item) ? heavyLoadOf(a.item) : 0;
-        const how = flReady() ? 'forklift' : heavy ? 'truck' : barrow && h.barrow ? 'barrow' : 'hand';
+        // (the forklift only when its pallet stands there: it is never put there while anybody looks)
+        megaPalletWant = flReady() ? { plain, n: Math.min(h.pallet, h.n - done) } : null;
+        const how = !forkOut && flReady() && megaPalletPut(plain, Math.min(h.pallet, h.n - done)) ? 'forklift' : heavy ? 'truck' : barrow && h.barrow ? 'barrow' : 'hand';
         const per = how === 'forklift' ? h.pallet : how === 'truck' ? heavy : how === 'barrow' ? h.barrow : h.hand, load = Math.min(per, h.n - done);
         const trips = Math.ceil((h.n - done) / per), label = `${load} of the ${h.n.toLocaleString('en-US')} ${h.unit}`;
         if (done > 0 && megaWhyNotNow(p)) return 'stopped for now';
         if (how === 'forklift') {
           state.moodTitle = `Fetching a pallet of ${h.unit} with the forklift (${trips} pallet${trips === 1 ? '' : 's'} to go)`.slice(0, 80);
           renderAllUI();
-          await driveVehicle(fl, { x: store.x, z: store.z + 2.5 }, 'Driving the forklift to the Storehouse');
+          const got = await megaForkPallet(p, fl, plain, work, `Carrying ${label} to the ${g.title} site on the forklift`.slice(0, 80));
           if (p.status !== 'gathering') return 'interrupted';
-          const m = typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[fl.id] : null;
-          const pal = typeof palletModel === 'function' ? palletModel(plain) : null;
-          // (the pallet of it stands before the forks; taken up to carry)
-          if (m && pal && typeof flTake === 'function') {
-            const f = flFwd(m.rotation.y);
-            pal.scale.setScalar(FORKLIFT_SCALE); pal.rotation.y = m.rotation.y;
-            pal.position.set(m.position.x + f.x * FL_SIZE.load, m.position.y, m.position.z + f.z * FL_SIZE.load);
-            scene.add(pal);
-            await flTake(fl, pal);
-          }
-          state.moodTitle = `Carrying ${label} to the ${g.title} site on the forklift`.slice(0, 80);
-          renderAllUI();
-          await driveVehicle(fl, { x: work.x + 2.5, z: work.z }, `Carrying ${label} on the forklift`);
-          if (p.status !== 'gathering') return 'interrupted';
-          if (pal && pal.parent) {
-            const wp = pal.getWorldPosition(new THREE.Vector3());
-            await flSetDown(fl, pal, getIslandGroundHeight(wp.x, wp.z));
-            megaSetDown.push(pal);
-          }
+          if (!got) { forkOut = 4; continue; }   // (a few loads the way he has without it, then it is tried again)
           if (typeof forkliftCharge === 'function') fl.charge = Math.max(0, forkliftCharge(fl) - 2);
         } else if (how === 'truck') {
           const H = await heavyBring(a.item, work.x, work.z);
@@ -1902,6 +2021,7 @@ async function megaHaulLoads(p, g, a, idx, work) {
           } else if (typeof setCarriedObject === 'function') setCarriedObject(null, 0, done + load >= h.n ? { placed: o => megaSetDown.push(o) } : undefined);
           await new Promise(r => setTimeout(r, 800));
         }
+        if (how !== 'forklift' && forkOut) forkOut--;
         W.hauled[idx] = done + load;
         if (pile && how !== 'truck') heavyTaken(a.item, done + load, work);
         if (typeof savePersistentBrainState === 'function') savePersistentBrainState();

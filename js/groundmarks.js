@@ -125,6 +125,7 @@ function printFrame(dt) {
 function keloFootDown(x, y, z, yaw, speed) {
       const kind = groundUnderKelo(x, y, z);
       if (typeof keloStepSound === 'function') keloStepSound(kind, speed);
+      if (kind === 'snow' && typeof gearWorn === 'function' && gearWorn()) return;   // (his boots do not touch it: js/snowgear.js)
       if (PRINTS[kind]) {
         // (at the water's edge the next wave takes it)
         const wave = kind === 'sand' && typeof LA_SEA_Y !== 'undefined' && typeof laTrip !== 'undefined' && laTrip.inLA && y < LA_SEA_Y + 0.14;

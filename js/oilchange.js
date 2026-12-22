@@ -128,36 +128,44 @@ const _oilA = new THREE.Vector3(), _oilB = new THREE.Vector3();
 // While no job runs none of it moves: it is drawn as one still picture of itself, one piece a material (some 15 draws instead of
 // 60, twice with their shadows). Taken away the moment a visit to the hall begins (js/garagehall.js), made again after it
 let oilStill = null;   // { g, key }
-// Plain painted or metal things that differ in colour alone (roughness and metal within a step no eye tells apart) share a material
+// Plain painted or metal things are one piece: each point keeps its own colour, roughness and metal (rm)
 function oilStillPlain(m) {
-      if (!m.isMeshStandardMaterial || m.transparent || m.map || m.bumpMap || m.roughnessMap || m.metalnessMap || m.aoMap || m.emissiveMap || m.alphaTest || m.wireframe || m.emissive.getHex() || Object.prototype.hasOwnProperty.call(m, 'onBeforeCompile')) return null;
-      return `plain|${Math.round(m.roughness * (m.metalness > 0.7 ? 20 : 7))}|${Math.round(m.metalness * 4)}|${m.side}|${m.type}|${m.normalMap ? m.normalMap.uuid + m.normalScale.x.toFixed(1) : ''}`;
+      if (m.type !== 'MeshStandardMaterial' || m.transparent || m.map || m.bumpMap || m.roughnessMap || m.metalnessMap || m.aoMap || m.emissiveMap || m.alphaTest || m.wireframe || m.flatShading || m.emissive.getHex() || Object.prototype.hasOwnProperty.call(m, 'onBeforeCompile')) return null;
+      return `plain|${m.envMapIntensity}|${m.normalMap ? [m.normalMap.uuid, m.normalScale.x, m.normalScale.y, m.normalMapType].join() : ''}`;   // (with the same fine grain)
     }
+function oilStillShader(sh) {
+      sh.vertexShader = 'attribute vec2 rm;\nvarying vec2 vOilRm;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvOilRm = rm;');
+      sh.fragmentShader = 'varying vec2 vOilRm;\n' + sh.fragmentShader.replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vOilRm.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vOilRm.y;');
+    }
+// How its materials look now: another graphics level gives them other textures, and the still copy is made anew
+function oilStillLook() { let k = ''; const seen = new Set(); oilKit.root.traverse(o => { const m = o.isMesh && o.material; if (!m || Array.isArray(m) || seen.has(m)) return; seen.add(m); k += [m.uuid, m.version, m.roughness, m.metalness, m.envMapIntensity, m.color && m.color.getHex(), m.map && m.map.uuid, m.normalMap && m.normalMap.uuid, m.normalScale && m.normalScale.x, m.roughnessMap && m.roughnessMap.uuid].join() + ';'; }); return k; }
 function oilStillKey() {
       let k = '';
       oilKit.root.traverseVisible(o => { if (o.isMesh) { const e = o.matrixWorld.elements; k += `${o.id}:${e[0].toFixed(2)},${e[2].toFixed(2)},${e[12].toFixed(2)},${e[13].toFixed(2)},${e[14].toFixed(2)};`; } });
       return k;
     }
-function oilStillOff() { if (oilStill && oilStill.g.visible) { oilStill.g.visible = false; oilKit.root.visible = true; } }
+function oilStillOff() { if (oilStill && oilStill.g.visible) { oilStill.g.visible = false; oilKit.root.visible = true; oilKit.root.matrixWorldAutoUpdate = true; } }
 function oilStillOn() {
       const root = oilKit && oilKit.root;
-      if (!root || !root.parent || oilJob || (typeof trackJob !== 'undefined' && trackJob) || wnTrip.active || (oilStill && oilStill.g.visible)) return;
-      root.visible = true; root.updateMatrixWorld(true);
+      if (!root || !root.parent || oilJob || (typeof trackJob !== 'undefined' && trackJob) || wnTrip.active) return;
+      const look = oilStillLook();
+      if (oilStill && oilStill.g.visible) { if (oilStill.look === look) return; oilStillOff(); }
+      root.visible = true; root.matrixWorldAutoUpdate = true; root.updateMatrixWorld(true);
       const key = oilStillKey();
-      if (oilStill && (oilStill.key !== key || oilStill.g.parent !== root.parent)) { oilStill.g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.userData.ownMat) o.material.dispose(); }); if (oilStill.g.parent) oilStill.g.parent.remove(oilStill.g); oilStill = null; }
+      if (oilStill && (oilStill.key !== key || oilStill.look !== look || oilStill.g.parent !== root.parent)) { oilStill.g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.userData.ownMat) o.material.dispose(); }); if (oilStill.g.parent) oilStill.g.parent.remove(oilStill.g); oilStill = null; }
       if (!oilStill) {
         const g = new THREE.Group(), sets = new Map(), inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), m = new THREE.Matrix4(), nm = new THREE.Matrix3(), v = new THREE.Vector3();
         let odd = false;
         const tint = new THREE.Color(), cast = [], put = (k, o) => { if (!sets.has(k)) sets.set(k, []); sets.get(k).push(o); };
         root.traverseVisible(o => { if (!o.isMesh) return; if (Array.isArray(o.material) || o.morphTargetInfluences || o.isSkinnedMesh || o.isInstancedMesh || o.geometry.attributes.color) { odd = true; return; } put(oilStillPlain(o.material) || o.material.uuid, o); if (o.castShadow) cast.push(o); });
-        if (odd) { oilStill = { g, key }; g.visible = false; return; }   // (something it can not join: drawn as it is)
+        if (odd) { oilStill = { g, key, look, ready: false }; g.visible = false; return; }   // (something it can not join: drawn as it is)
         // (one shadow for all of it: a piece that is not drawn itself)
         if (cast.length) sets.set('shadow', cast);
         sets.forEach((list, k) => {
           const plain = k.startsWith('plain'), shade = k === 'shadow';
           let n = 0, ni = 0;
           list.forEach(o => { const q = o.geometry; n += q.attributes.position.count; ni += q.index ? q.index.count : q.attributes.position.count; });
-          const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2), col = plain ? new Float32Array(n * 3) : null, idx = new Uint32Array(ni);
+          const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2), col = plain ? new Float32Array(n * 3) : null, rm = plain ? new Float32Array(n * 2) : null, idx = new Uint32Array(ni);
           let a = 0, b = 0;
           list.forEach(o => {
             const q = o.geometry, P = q.attributes.position, N = q.attributes.normal, T = q.attributes.uv, a0 = a, flip = o.matrixWorld.determinant() < 0;
@@ -166,7 +174,7 @@ function oilStillOn() {
             for (let i = 0; i < P.count; i++, a++) {
               v.fromBufferAttribute(P, i).applyMatrix4(m).toArray(pos, a * 3);
               if (N) v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize().toArray(nor, a * 3);
-              if (col) { col[a * 3] = tint.r; col[a * 3 + 1] = tint.g; col[a * 3 + 2] = tint.b; }
+              if (col) { col[a * 3] = tint.r; col[a * 3 + 1] = tint.g; col[a * 3 + 2] = tint.b; rm[a * 2] = o.material.roughness; rm[a * 2 + 1] = o.material.metalness; }
               if (T) { uv[a * 2] = T.getX(i); uv[a * 2 + 1] = T.getY(i); }
             }
             const c = q.index ? q.index.count : P.count;
@@ -175,14 +183,21 @@ function oilStillOn() {
           const geo = new THREE.BufferGeometry();
           geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setIndex(new THREE.BufferAttribute(idx, 1));
           let mat = list[0].material;
-          if (col) { geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); mat = mat.clone(); mat.color.setRGB(1, 1, 1); mat.vertexColors = true; mat.name = ''; }
+          if (col) { geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setAttribute('rm', new THREE.BufferAttribute(rm, 2)); mat = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, envMapIntensity: mat.envMapIntensity, normalMap: mat.normalMap, normalScale: mat.normalScale.clone(), normalMapType: mat.normalMapType }); mat.onBeforeCompile = oilStillShader; mat.customProgramCacheKey = () => 'oilStill'; }
+          // (its own: three.js mixes up one material shared by things that take shadows and things that do not)
+          else if (!shade && !mat.isMeshBasicMaterial) { const own = mat.clone(); if (mat.defines) own.defines = { ...mat.defines }; if (Object.prototype.hasOwnProperty.call(mat, 'onBeforeCompile')) { own.onBeforeCompile = mat.onBeforeCompile; own.customProgramCacheKey = mat.customProgramCacheKey; } mat = own; }
           if (shade) mat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
-          const q = new THREE.Mesh(geo, mat); q.castShadow = shade; q.receiveShadow = !shade && list.some(o => o.receiveShadow); q.userData.ownMat = Boolean(col || shade); q.userData.castLocked = true; g.add(q);
+          const q = new THREE.Mesh(geo, mat); q.castShadow = shade; q.receiveShadow = !shade && list.some(o => o.receiveShadow); q.userData.ownMat = mat !== list[0].material; q.userData.castLocked = true; g.add(q);
         });
         g.position.copy(root.position); g.quaternion.copy(root.quaternion); g.scale.copy(root.scale); g.name = 'oilStill';
-        root.parent.add(g); oilStill = { g, key };
+        root.parent.add(g); oilStill = { g, key, look, ready: false };
+        // (its shader made ready first, the real things to be seen till then)
+        const S = oilStill, seen = () => { S.ready = true; };
+        g.visible = false;
+        if (typeof renderer !== 'undefined' && renderer && renderer.compileAsync) { g.visible = true; let w; const was = renderer.getRenderTarget(), to = typeof postComposer !== 'undefined' && postComposer ? postComposer.readBuffer : null; try { if (to !== was) renderer.setRenderTarget(to); w = renderer.compileAsync(g, camera, scene); } catch (e) { w = null; } finally { if (renderer.getRenderTarget() !== was) renderer.setRenderTarget(was); } g.visible = false; if (w && w.then) w.then(seen, seen); else seen(); } else seen();
       }
-      oilStill.g.visible = true; root.visible = false;
+      if (!oilStill.ready) return;
+      oilStill.g.visible = true; root.visible = false; root.matrixWorldAutoUpdate = false;
     }
 if (typeof perfEvery === 'function') perfEvery(2000, oilStillOn);
 // A drum on casters with a lever pump, its hose and nozzle
@@ -624,7 +639,7 @@ async function oilEmpty(ctx) {
       const D = OIL_HOME.drums[1], stand = { x: D.x + 1.1, z: D.z + 0.12 }, byPipe = { x: D.x + 1.18, z: D.z + 1.0 };
       await ctx.walk(byPipe.x, byPipe.z);
       if (lv > 0.01) {
-        const pull = async (to, title) => { await ctx.walk(byPipe.x, byPipe.z); ctx.say(title); await garageTurnTo(pipe()); const free = await oilReach(pipe); try { await oilHandsThere(null, pipe); await wsAnimate(900, k => oilPipe(to ? k : 1 - k)); } finally { free(); } };
+        const pull = async (to, title) => { await ctx.walk(byPipe.x, byPipe.z); ctx.say(title); await ctx.wait(300); await garageTurnTo(pipe()); const free = await oilReach(pipe); try { await oilHandsThere(null, pipe); await wsAnimate(900, k => oilPipe(to ? k : 1 - k)); } finally { free(); } };
         await pull(1, 'The pump\'s pipe down into the pan');
         await ctx.walk(stand.x, stand.z); await garageTurnTo(lever());
         const free = await oilReach(lever);
@@ -718,6 +733,9 @@ async function oilJugFill(ctx, bay, stand) {
       try { await oilHandsThere(null, grip); await oilEase(fu, () => oilFunnelRest(jug), 1100, 0.04); jug.attach(fu); } finally { free(); }
       oilMark(v, 'filled');
       J.jugBack = async () => {
+        // (a step back first: he stood against it, his folded arms 25 cm off the jug)
+        const j = jug.getWorldPosition(new THREE.Vector3()), k = indoorTrip.pos, d = Math.hypot(k.x - j.x, k.z - j.z);
+        if (d > 0.05 && d < 0.55) { indoorTrip.back = true; try { await tripWalk([{ x: j.x + (k.x - j.x) / d * 0.6, y: k.y, z: j.z + (k.z - j.z) / d * 0.6 }], 1.4); } finally { indoorTrip.back = false; } }
         if (!(await garageTake(jug, jug, ctx))) return;
         K.root.attach(jug); jug.position.copy(home.p); jug.quaternion.copy(home.q); jug.scale.setScalar(OIL_U); oilFunnelOnJug();
         await ctx.walk(sh.x + 0.85, sh.z + 0.12); await garageSetDown(jug, ctx);

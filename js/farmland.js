@@ -621,6 +621,10 @@ function farmRefreshGround() {
         farmGroundColour(c, x, y, z);
         col.setXYZ(i, c.r, c.g, c.b);
       }
+      if (typeof roadsCutGround === 'function') {   // (the roads over it lie on the ground as it is now, the drawn ground under them: js/roads.js)
+        const C = farmCoverage(); let W = 1; while (W < pos.count && pos.getZ(W) === pos.getZ(0)) W++;
+        roadsGroundMoved(C); roadsCutGround(pos.array, W, pos.count / W);
+      }
       pos.needsUpdate = true; col.needsUpdate = true;
       g.computeVertexNormals(); g.computeBoundingSphere();
       if (typeof farmAfterGroundChange === 'function') farmAfterGroundChange();

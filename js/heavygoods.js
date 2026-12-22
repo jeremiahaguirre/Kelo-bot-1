@@ -123,6 +123,7 @@ function heavyMatch(fresh) {
       }
       for (const r of S) {
         const homes = heavyHomes(r), by = heavyBy(r);
+        if (r.gone) { const w = heavyWeigh(r.name); Object.assign(r, { at: 'home', ox: r.x, oz: r.z, ory: 0, out: w && w.n || 0 }); delete r.gone; if (!r.out || ![r.ox, r.oz].every(Number.isFinite)) ['out', 'ox', 'oz', 'ory'].forEach(k => delete r[k]); }   // (a save from before)
         if (!Number.isInteger(r.home) || !homes[r.home] || S.some(q => q !== r && q.home === r.home && S.indexOf(q) < S.indexOf(r) && heavyBy(q) === by)) { delete r.home; r.home = heavyFree(homes, 'home', by); if (r.home < 0) { delete r.home; continue; } }
         if (r.at === 'post' && by === 'pallettruck') r.at = 'home';
         if (r.at === 'post' && !HEAVY_POST[r.post]) { r.post = heavyFree(HEAVY_POST, 'post'); if (r.post < 0) { delete r.post; r.at = 'home'; } }
@@ -131,7 +132,7 @@ function heavyMatch(fresh) {
         if (P) Object.assign(r, { x: P.x, z: P.z, ry: P.ry });
       }
     }
-function heavyShown(r) { return !r.gone && Number.isInteger(r.home) && (r.at !== 'post' || Number.isInteger(r.post)); }
+function heavyShown(r) { return Number.isInteger(r.home) && (r.at !== 'post' || Number.isInteger(r.post)); }
 function heavyObstacle(H, on) {
       if (H.obstacles.length) {
         worldObstacles = worldObstacles.filter(o => !H.obstacles.includes(o));
@@ -147,7 +148,7 @@ function heavyStand(H) { const r = H.rec; H.group.position.set(r.x, pushGround(r
 // A stack of real-size pieces: boards side by side and course on course, sheets flat, bags and blocks in rows. One mesh for all.
 function heavyStackModel(W) {
       const T = W.stack, U = PUSH_U, n = Math.max(1, W.n), flat = T.w >= 0.75, gap = flat ? 0.002 : 0.006;
-      const wide = flat ? 1 : Math.max(1, Math.min(n, Math.floor(0.9 / (T.w + gap)))), deep = T.l < 0.75 ? Math.max(1, Math.floor(1.2 / (T.l + gap))) : 1;
+      const wide = flat ? 1 : Math.max(1, Math.min(n, W.across || 99, Math.floor(0.9 / (T.w + gap)))), deep = T.l < 0.75 ? Math.max(1, Math.floor(1.2 / (T.l + gap))) : 1;
       // (no taller than 1.3 m: what a full pallet more would hold stands there as one full stack)
       const most = Math.max(1, Math.floor(1.3 / (T.t + 0.0005))) * wide * deep, m = Math.min(n, most);
       const geo = T.round ? new THREE.CylinderGeometry(T.w / 2 * U, T.w / 2 * U, T.l * U, 14).rotateX(Math.PI / 2) : new THREE.BoxGeometry(T.w * U, T.t * U, T.l * U);
@@ -162,13 +163,14 @@ function heavyStackModel(W) {
       }
       mesh.castShadow = mesh.receiveShadow = true;
       mesh.computeBoundingBox(); mesh.computeBoundingSphere();
+      mesh.userData.all = m;
       const g = new THREE.Group();
       g.add(mesh);
       return g;
     }
 // Wooden pallets under a load w x d metres: as many 1.2 m ones in a row as it is long, their openings to the forks
 function heavyPallet(w, d) {
-      const n = Math.max(1, Math.ceil((d - 0.5) / 1.2)), wide = w > 0.95 ? 1.2 : 0.8, L = Math.max(n * 1.2 + (n - 1) * 0.05, Math.min(d - 0.1, 3.6)), boxes = [], g = new THREE.Group();
+      const n = Math.max(1, Math.round((d - 0.1) / 1.2)), wide = w > 0.95 ? 1.2 : 0.8, L = Math.max(n * 1.2 + (n - 1) * 0.02, Math.min(d - 0.1, 3.6)), boxes = [], g = new THREE.Group();
       for (let i = 0; i < n; i++) {
         const z0 = n === 1 ? 0 : -L / 2 + 0.6 + i * (L - 1.2) / (n - 1);
         for (let k = 0; k < 7; k++) boxes.push([wide, 0.022, 0.12, 0, 0.133, z0 - 0.54 + k * 0.18]);
@@ -200,6 +202,7 @@ async function heavyBuild(rec) {
       item.position.x -= (box.min.x + box.max.x) / 2; item.position.z -= (box.min.z + box.max.z) / 2; item.position.y -= box.min.y;
       H.w = s.x / PUSH_U; H.d = s.z / PUSH_U;
       H.group.add(item);
+      if (W && W.stack) H.stack = item.children[0];
       if (H.by === 'pallettruck') {
         const pal = heavyPallet(H.w, H.d);
         item.position.y += 0.144 * PUSH_U;
@@ -213,6 +216,7 @@ async function heavyBuild(rec) {
       scene.add(H.group);
       heavyStand(H);
       heavyObstacle(H, true);
+      if (rec.out) heavyShowLeft(H);
     }
 function heavySync(fresh = true) {
       if (typeof pushTools === 'undefined' || !pushTools.handtruck || !pushTools.pallettruck) return;
@@ -226,6 +230,7 @@ function heavySync(fresh = true) {
         const twin = S.find(r => r.name === H.rec.name && r.at === H.rec.at && !heavyThings.some(q => q.rec === r));
         if (twin) { H.rec = twin; continue; }
         heavyObstacle(H, false);
+        if (H.far) scene.remove(H.far);
         for (const k of HEAVY_TRUCKS) if (pushTools[k].goods === H) heavyUnload(pushTools[k]);
         if (H.group.parent) H.group.parent.remove(H.group);
         heavyThings.splice(i, 1);
@@ -234,14 +239,17 @@ function heavySync(fresh = true) {
       // (taken out to a job that is over, or never got done: it stands there until he fetches it home)
       if (keloIsFree() && !state.isBusy && !state.isPracticing) {
         const wanted = typeof megaItemsAtSite === 'function' ? megaItemsAtSite() : [];
-        for (const r of S) if (r.at === 'site' && !wanted.includes(r.name)) { r.at = 'yard'; delete r.gone; }
+        for (const r of S) if (!wanted.includes(r.name)) {
+          if (r.at === 'site') r.at = 'yard';
+          if (r.out && !r.back) { r.back = true; const H = heavyThings.find(q => q.rec === r); if (H) heavyShowLeft(H); }
+        }
       }
       if (S.some(r => heavyAway(r))) heavySoon();
     }
 
 const HEAVY_TRUCKS = ['handtruck', 'pallettruck'];
 // One he has to fetch home. (What is too heavy or too long for the pallet truck stays where it was set down.)
-function heavyAway(r) { return r.at !== 'home' && r.at !== 'site' && heavyShown(r) && heavyMoves(r); }
+function heavyAway(r) { return Boolean(r.back && r.out) || r.at !== 'home' && r.at !== 'site' && heavyShown(r) && heavyMoves(r); }
 function heavyMoves(r) { const w = heavyWeigh(r.name); return !w || (w.kg <= HEAVY_TRUCK_MAX && !(w.stack && w.stack.l > HEAVY_LONG_MAX)); }
 
 // --- On the truck ---------------------------------------------------------------------------------------------
@@ -249,12 +257,17 @@ function heavyMoves(r) { const w = heavyWeigh(r.name); return !w || (w.kg <= HEA
 function heavyFront(H) { return H.by === 'pallettruck' ? HEAVY_FORK : HEAVY_BACK; }
 function heavyGap(H) { return H.by === 'pallettruck' ? 2.4 * PUSH_U : HEAVY_GAP; }       // units: the forks all the way out, and clear of it
 function heavySeat(M, H) { const T = PUSH_TOOLS[H.by]; return new THREE.Vector3(0, (H.by === 'pallettruck' ? HEAVY_LIFT - HEAVY_ENTRY : HEAVY_PLATE) - T.axle[0], heavyFront(H) + H.d / 2 - T.axle[1]); }
+// The truck with it on: as wide and as long as the two are together
+function heavyTool(H) {
+      const T = PUSH_TOOLS[H.by], load = heavyFront(H) + H.d - T.axle[1], s = Math.sin(-(T.tilt || 0)), c = Math.cos(T.tilt || 0);
+      return { ...T, wide: Math.max(T.wide, H.w), long: Math.max(T.long, (T.grip[1] - T.axle[0]) * s + T.axle[1] * c + load * c + T.axle[0] * s), turn: H.by === 'pallettruck' ? 1.0 : 1.4, pace: H.by === 'pallettruck' ? 0.4 : 0.5 };
+    }
 function heavyLoad(M, H, ease = true) {
       M.tilt.updateWorldMatrix(true, false);
       heavyObstacle(H, false);
       M.goods = H; H.rec.at = 'truck';
-      const T = PUSH_TOOLS[H.by], seat = heavySeat(M, H), load = heavyFront(H) + H.d - T.axle[1], s = Math.sin(-(T.tilt || 0)), c = Math.cos(T.tilt || 0);
-      M.tool = { ...T, wide: Math.max(T.wide, H.w), long: Math.max(T.long, (T.grip[1] - T.axle[0]) * s + T.axle[1] * c + load * c + T.axle[0] * s), turn: H.by === 'pallettruck' ? 1.0 : 1.4, pace: H.by === 'pallettruck' ? 0.4 : 0.5 };
+      const seat = heavySeat(M, H);
+      M.tool = heavyTool(H);
       if (ease && H.group.parent) M.tilt.attach(H.group);
       else { M.tilt.add(H.group); H.group.scale.setScalar(1 / PUSH_U); H.group.position.copy(seat); H.group.quaternion.identity(); heavyForks(M, 1); pushObstacle(M, true); }
       return seat;
@@ -322,35 +335,58 @@ async function heavySetDown(P, at = 'home') {
       return out && pushHeld === M && pushLean(false);
     }
 
-// A place near (x, z) to set it down, with room behind it for him and the truck: the nearest that is free, the way he comes
-function heavySpotNear(H, x, z) {
-      const len = (heavyFront(H) + H.d) * PUSH_U + heavyGap(H) + 1.2, half = Math.max(H.w, 0.6) / 2 * PUSH_U + 0.25, p = state.botPos, come = Math.atan2(x - p.x, z - p.z);
-      for (const r of [0, 1.5, 3, 4.5, 6, 8]) for (let a = 0; a < (r ? 8 : 1); a++) for (const t of [0, 0.79, -0.79, 1.57, -1.57]) {
+// Places near (x, z) to set it down, with room behind each for him and the truck: the nearest first, the way he comes from `p`
+function heavySpotNear(H, x, z) { return heavySpotsNear(H, x, z, 1)[0] || null; }
+const HEAVY_NEAR = 14.5;                             // units: as far from the work as it may stand
+function heavySpotsNear(H, x, z, most, p = state.botPos) {
+      const out = [], len = (heavyFront(H) + H.d) * PUSH_U + heavyGap(H) + 1.2, half = Math.max(H.w, 0.6) / 2 * PUSH_U + 0.25, come = Math.atan2(x - p.x, z - p.z);
+      for (const r of [0, 1.5, 3, 4.5, 6, 8, 11, 14]) for (let a = 0; a < (r ? 8 : 1); a++) { let here = 0; for (const t of [0, 0.79, -0.79, 1.57, -1.57]) {
         const P = { x: x + Math.sin(a * 0.785) * r, z: z + Math.cos(a * 0.785) * r, ry: come + t };
+        if (most > 1 && here >= 2) break;                  // (no more than two ways to face in one place)
         let ok = true;
         for (let d = -len; ok && d <= H.d / 2 * PUSH_U + 0.2; d += 0.6) for (const e of [-half, 0, half]) {
           const qx = P.x + Math.sin(P.ry) * d + Math.cos(P.ry) * e, qz = P.z + Math.cos(P.ry) * d - Math.sin(P.ry) * e;
-          if (pointBlocked(qx, qz, { x: 999, z: 999 }) || Math.abs(pushGround(qx, qz) - pushGround(P.x, P.z)) > 0.5) { ok = false; break; }
+          // (nothing is left standing in the forklift's way to the crate pad)
+          if (pointBlocked(qx, qz, { x: 999, z: 999 }) || pushGround(qx, qz) < WATER_LEVEL + 0.1 || (d > -H.d / 2 * PUSH_U && onCratePadWay(qx, qz, 0.3)) || Math.abs(pushGround(qx, qz) - pushGround(P.x, P.z)) > 0.5) { ok = false; break; }
         }
-        if (ok) return P;
+        if (ok && ++here && out.push(P) >= most) return out;
+      } }
+      return out;
+    }
+// The first of them he can really get to with it on his truck, from where it stands now; null when there is none.
+// Looked for a few milliseconds at a time, while he fetches the truck.
+async function heavyPlaceNear(H, x, z) {
+      const from = pushTools[H.by].goods === H ? { ...state.botPos, ry: keloGroup.rotation.y } : heavyBehind(heavyDock(H, H.rec), PUSH_TOOLS[H.by].hold), T = heavyTool(H), gone = [...H.obstacles, ...pushTools[H.by].obstacles];
+      let left = 3500;                                    // (milliseconds of thinking)
+      for (const P of heavySpotsNear(H, x, z, 24, from)) {
+        const D = heavyBehind(heavyDock(H, P), T.hold), plan = pushRoutePlan(T, { x: from.x, z: from.z, h: from.ry }, { x: D.x, z: D.z }, D, gone);
+        for (let q = null; !q || !q.done;) {
+          const t0 = performance.now();
+          do q = plan.next(); while (!q.done && performance.now() - t0 < PUSH_ROUTE.slice);
+          left -= performance.now() - t0;
+          if (q.done && q.value) return P;
+          if (left < 0) return null;
+          await keloNextFrame();
+        }
       }
       return null;
     }
 // Out to a job with it (from inside another activity): takes the truck, fetches it from where it stands, wheels it to
 // (x, z) and sets it down there. Its thing when it stands there; null when he could not (it is never in his arms).
 async function heavyBring(name, x, z) {
-      const low = String(name).toLowerCase(), same = heavyThings.filter(q => q.rec.name.toLowerCase() === low && q.group.parent), H = same.find(q => Math.hypot(q.rec.x - x, q.rec.z - z) < 9 && q.rec.at === 'site') || same[0];
-      if (!H || !(heavyMoves(H.rec) || heavyLoadOf(H.rec.name))) return null;
-      if (H.rec.at === 'site' && Math.hypot(H.rec.x - x, H.rec.z - z) < 9) return H;
+      const low = String(name).toLowerCase(), same = heavyThings.filter(q => q.rec.name.toLowerCase() === low && q.group.parent), H = same.find(q => Math.hypot(q.rec.x - x, q.rec.z - z) < HEAVY_NEAR && q.rec.at === 'site') || same[0];
+      if (!H || H.rec.out || !(heavyMoves(H.rec) || heavyLoadOf(H.rec.name))) return null;
+      if (H.rec.at === 'site' && Math.hypot(H.rec.x - x, H.rec.z - z) < HEAVY_NEAR) return H;
       const M = pushTools[H.by], plain = H.rec.name.replace(/^(an?|the|some)\s+/i, ''), w = heavyWeigh(H.rec.name), part = heavyLoadOf(H.rec.name);
       if (M.goods && M.goods !== H) return null;
       try {
         state.moodTitle = `Taking the ${plain} out on the ${H.by === 'pallettruck' ? 'pallet truck' : 'hand truck'}`.slice(0, 80);
         state.speechBubble = `About ${Math.round(part ? part * w.kg / w.n : w.kg)} kg. That goes on the ${H.by === 'pallettruck' ? 'pallet truck' : 'hand truck'}.`;
         renderAllUI();
-        if (!(await pushToolTake(H.by)) || (M.goods !== H && !(await heavyPick(H)))) return null;
-        const P = heavySpotNear(H, x, z);
-        if (!P || !(await heavySetDown(P, 'site'))) return null;
+        const place = heavyPlaceNear(H, x, z);
+        if (!(await pushToolTake(H.by))) return null;
+        const P = await place;
+        if (!P || (M.goods !== H && !(await heavyPick(H))) || !(await heavySetDown(P, 'site'))) return null;
         savePersistentBrainState();
         return H;
       } finally { pushToolLetGo(); }
@@ -384,13 +420,60 @@ function heavyArmfuls(name) {
       const w = heavyWeigh(name), hand = w && w.n ? Math.floor(HEAVY_LIMIT / (w.kg / w.n)) : 0;
       return hand > 0 ? { n: w.n, unit: 'pieces', pallet: w.n, barrow: 0, hand } : null;
     }
-// He has carried the last of it out: nothing stands in the yard any more (at the site lies what he set down,
-// js/projects.js megaSetDown). Not used after all, the stack stays there until the truck can get to it.
-function heavyCarriedOut(name, work) {
-      const r = heavyState().find(q => q.name === name), i = heavyThings.findIndex(q => q.rec === r);
-      if (!r) return;
-      if (i >= 0) { const H = heavyThings[i]; heavyObstacle(H, false); if (H.group.parent) H.group.parent.remove(H.group); heavyThings.splice(i, 1); }
-      Object.assign(r, { at: 'site', x: work.x + 2.5, z: work.z + 2, ry: 0, gone: true });
+// Where he stands to take from a stack of his in the pallet yard, or null: it is not one
+function heavyPile(name) { const H = name && heavyWeigh(name) && heavyWeigh(name).n ? heavyThings.find(q => q.rec.name === name && q.rec.at === 'home') : null; return H ? heavyBehind(H.rec, H.d / 2 * PUSH_U + 0.9) : null; }
+// Taken out by the armful: the stack in the yard grows less by as much, its pallet stays where it is. r.out: pieces out
+// there, lying at (ox, oz). Not used after all, he brings them back the same way (heavyHomeLoad).
+function heavyTaken(name, out, work = null) {
+      const r = heavyState().find(q => q.name === name), w = r && heavyWeigh(name), H = r && heavyThings.find(q => q.rec === r);
+      if (!r || !w.n) return;
+      r.out = Math.max(0, Math.min(w.n, out));
+      if (work && !Number.isFinite(r.ox)) { const P = heavySpotNear(H || { by: 'pallettruck', w: w.stack.w, d: w.stack.l }, work.x, work.z) || { x: work.x + 2.5, z: work.z + 2 }; r.ox = P.x; r.oz = P.z; r.ory = P.ry || 0; }
+      if (!r.out) { delete r.out; delete r.ox; delete r.oz; delete r.ory; delete r.back; }
+      if (H) heavyShowLeft(H);
+    }
+function heavyCarriedOut(name, work) { const w = heavyWeigh(name); if (w && w.n) heavyTaken(name, w.n, work); }
+// How much of a stack is drawn: what is left on its pallet, and out there what waits for him to fetch it back
+function heavyShowLeft(H, inHand = 0) {
+      const r = H.rec, w = heavyWeigh(r.name), out = r.out || 0, S = H.stack;
+      if (!S || !w || !w.n) return;
+      const show = (m, k) => { m.count = Math.round(m.userData.all * Math.max(0, k) / w.n); m.visible = m.count > 0; };
+      show(S, w.n - out);
+      if (r.back && out && !H.far) {
+        H.far = heavyStackModel(w);
+        H.far.position.set(r.ox, pushGround(r.ox, r.oz), r.oz); H.far.rotation.y = r.ory || 0;
+        if (H.d > H.w && w.stack.l < w.stack.w) H.far.rotation.y += Math.PI / 2;
+        if (typeof chunkDynamic !== 'undefined' && chunkDynamic.add) chunkDynamic.add(H.far);
+        scene.add(H.far);
+      }
+      if (H.far) { if (out) show(H.far.children[0], out - inHand); else { scene.remove(H.far); H.far = null; } }
+    }
+// One armful of it back onto its pallet in the yard; the next one another time
+async function heavyHomeLoad(H) {
+      const r = H.rec, w = heavyWeigh(r.name), h = heavyArmfuls(r.name), P = heavyHomes(r)[r.home], plain = r.name.replace(/^\s*\d[\d,]*\s+/, '').toLowerCase();
+      if (!h || !H.stack) return false;
+      const n = Math.min(h.hand, r.out), top = (g, k) => new THREE.Vector3(g.x, g.y + (Math.ceil(k / Math.max(1, Math.floor(0.9 / (w.stack.w + 0.006)))) * w.stack.t) * PUSH_U, g.z);
+      state.moodTitle = `Bringing the ${plain} back, ${n} of ${r.out}`.slice(0, 80);
+      state.speechBubble = `These ${plain} were left over. Back to the yard with them, ${n} at a time.`;
+      renderAllUI();
+      heavyShowLeft(H);
+      const near = (x, z, ry, side) => ({ x: x + Math.cos(ry) * side, z: z - Math.sin(ry) * side }), side = (H.w / 2) * PUSH_U + 0.75;
+      const go = async (x, z, ry) => { for (const e of [side, -side]) { const q = near(x, z, ry, e); if (!pointBlocked(q.x, q.z, q) && await choreStand(q.x, q.z, Math.atan2(x - q.x, z - q.z), 0.3)) return true; } return false; };
+      if (!(await go(r.ox, r.oz, r.ory || 0))) return false;
+      // (drawn in metres, as his real-size models are: long pieces lie over both fists, js/longtools.js)
+      const load = new THREE.Group(), pieces = heavyStackModel({ stack: w.stack, n, across: 2 });
+      pieces.scale.setScalar(1 / PUSH_U); load.add(pieces); Object.assign(load.userData, { realSize: true, itemName: plain });
+      heavyShowLeft(H, n);
+      setCarriedObject(load, 0, { from: top(H.far.position, r.out) });
+      await keloHandoffSettled();
+      if (carriedObject !== load || !(await go(P.x, P.z, P.ry))) { setCarriedObject(null); await keloHandoffSettled(); heavyShowLeft(H); return false; }
+      const to = top({ x: P.x, y: pushGround(P.x, P.z) + 0.144 * PUSH_U, z: P.z }, w.n - r.out + n);
+      let set = false;
+      setCarriedObject(null, 0, { to, placed: o => { set = true; if (o && o.parent) o.parent.remove(o); heavyTaken(r.name, r.out - n); } });
+      await keloHandoffSettled();
+      if (!set) { setCarriedObject(null); heavyTaken(r.name, r.out - n); }
+      savePersistentBrainState();
+      return true;
     }
 // One pallet of many stays at the site; the next of them stands in the yard
 function heavyLeavePallet(H) {
@@ -422,6 +505,7 @@ async function heavyHome() {
         state.moodTitle = `Fetching the ${plain} with the ${truck}`.slice(0, 80);
         state.speechBubble = `The ${plain} weighs about ${kg} kg. That goes on the ${truck}.`;
         renderAllUI();
+        if (!M.goods && H.rec.out) return (done = await heavyHomeLoad(H));
         if (!(await pushToolTake(H.by))) return false;
         if (!M.goods) {
           if (fromPost && !(await choreGo(23.4, -4.8, 0.35, 240000))) return false;

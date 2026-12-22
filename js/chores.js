@@ -209,7 +209,8 @@ async function choreGo(x, z, tol = 0.3, ms = 90000) {
     }
 async function choreStand(x, z, face, tol) {
       if (typeof pushRouteAim === 'function') pushRouteAim(x, z, face);
-      if (!(await choreGo(x, z, tol))) return false;
+      // (time for a long way behind a slow load, in snow too)
+      if (!(await choreGo(x, z, tol, 90000 + Math.hypot(x - state.botPos.x, z - state.botPos.z) * 6000))) return false;
       state.targetPos = { x: state.botPos.x, z: state.botPos.z };
       state.botRotY = face;
       if (typeof keloMotion !== 'undefined' && keloMotion) keloMotion.heading = face;

@@ -634,6 +634,7 @@ registerWorkshopMachine({
       over: () => (v.hallDone === service ? (v.hallStay ? 'drive' : 'book') : ''),
       finish: () => {
         delete v.hallDone;
+        if (typeof maintPartsUsed === 'function') maintPartsUsed(v, service);
         if (service === 'oil') delete v.oilDone;
         if (service === 'hydraulics') delete v.hydDone;
         if (v.hallWork) delete v.hallWork[service];

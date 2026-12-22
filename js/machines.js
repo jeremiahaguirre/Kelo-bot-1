@@ -296,6 +296,7 @@ const wsCycleLive = new Set();
 // with (seed), so the same plan comes out again. After a reload he goes back to that stop and does it again from its start:
 // what it had used up already is not taken a second time, and the job is booked once. A long step's own record takes used
 // and at over, for the stops after it.
+let wsGoingNextAt = 0;   // (not saved: loaded again, he tries at once)
 let wsGoingLive = null;   // (the one being worked in this session)
 function wsPlanOf(def, job, seed) {
       if (!Number.isFinite(seed)) return def.plan(job);
@@ -374,7 +375,9 @@ async function wsGoOn(rec) {
       const def = WORKSHOP_MACHINES[rec.key];
       if (!def || !def.plan) { wsGoingEnd(rec); wsQueueSettle(rec.job, false); savePersistentBrainState(); return false; }
       if (workshopJobRunning || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping || !wsHandsFree()) return false;
+      if (Date.now() < wsGoingNextAt) return false;
       rec.tries = (rec.tries || 0) + 1;
+      wsGoingNextAt = Date.now() + rec.tries * 60000;   // (whatever is in the way has time to go)
       const r = await runMachineJob(rec.key, { ...rec.job }, rec.origin || 'In the Workshop', rec);
       if (w.going === rec && rec.tries < 5) { savePersistentBrainState(); return false; }
       wsGoingEnd(rec);
@@ -1446,7 +1449,7 @@ function wsQueueAgain(rec) {
 // (not while his hands are full: it waits, queued, until they are free)
 function wsCycleTick() {
       const w = state.workshop, cut = wsGoingWaits();
-      if (cut && typeof doWhenFree === 'function' && wsHandsFree()) { doWhenFree(() => wsGoOn(cut), { key: 'ws-go-on:' + cut.id }); return; }
+      if (cut && Date.now() >= wsGoingNextAt && typeof doWhenFree === 'function' && wsHandsFree()) { doWhenFree(() => wsGoOn(cut), { key: 'ws-go-on:' + cut.id }); return; }
       if (!w || !Array.isArray(w.cycles) || !w.cycles.length) return;
       const rec = w.cycles.find(c => !wsCycleLive.has(c.id) && !c.collecting && (c.alone ? wsCycleLeft(c) <= 0 : true));
       if (!rec || typeof doWhenFree !== 'function' || !wsHandsFree()) return;

@@ -40,7 +40,7 @@ function setup(saved = null, { stopAt = null, alone = false } = {}) {
   `);
   return { ctx, state: getState(ctx), run: code => runInCtx(ctx, code) };
 }
-const cutAt = (g, start) => new Promise(done => { g.ctx.hit = () => done(JSON.stringify({ ...g.state, isPracticing: false, isBusy: false })); start(); });
+const cutAt = (g, start) => new Promise((done, fail) => { g.ctx.hit = () => { g.cut = true; done(JSON.stringify({ ...g.state, isPracticing: false, isBusy: false })); }; Promise.resolve(start()).catch(fail); });
 const count = q => LOG.filter(x => x === q).length;
 async function toTheEnd(g) {
   for (let i = 0; i < 6; i++) { g.run('(state.workshop.cycles || []).forEach(c => { c.startAt -= c.durMs + 1; }); wsCycleTick()'); await g.run('runQueued()'); }
@@ -55,6 +55,8 @@ function once(g, where, queued) {
   assert.equal(w.going, undefined, where); assert.equal(w.cycles.length, 0, where);
   if (queued) assert.equal(w.queue.length, 0, `${where}: the queued job is off the queue`);
 }
+// (at most two seconds: a place never come to is a failure, not a wait without an end)
+const goesTo = async g => { for (let i = 0; !g.cut; i++) { if (i > 200) throw new Error('never came to ' + g.ctx.STOP); await new Promise(r => setTimeout(r, 5)); await Promise.race([toTheEnd(g), new Promise(r => setTimeout(r, 100))]); } };
 const PLACES = ['on his way', ...[0, 1, 2, 3].flatMap(i => [`${i} begins`, `${i} used`, `${i} ends`])];
 
 describe('a machine job cut off by a reload (BUG-249)', () => {
@@ -64,7 +66,7 @@ describe('a machine job cut off by a reload (BUG-249)', () => {
         LOG.length = 0;
         let g = setup(null, { stopAt: where, alone });
         // (what comes after a machine that runs by itself: cut in the visit in which he collects it)
-        const saved = await cutAt(g, async () => { g.run('void runMachineJob("testmill", { make: "x" })'); await new Promise(r => setTimeout(r, 15)); await toTheEnd(g); });
+        const saved = await cutAt(g, async () => { g.run('void runMachineJob("testmill", { make: "x" })'); await goesTo(g); });
         g = setup(saved, { alone });
         await toTheEnd(g);
         once(g, where);
@@ -76,7 +78,7 @@ describe('a machine job cut off by a reload (BUG-249)', () => {
     let saved = null, first = true;
     for (const where of ['0 used', '0 ends', '1 used', '2 used', '3 ends']) {
       const g = setup(saved, { stopAt: where }), begin = first; first = false;
-      saved = await cutAt(g, () => { if (begin) g.run('void runMachineJob("testmill", {})'); else void toTheEnd(g); });
+      saved = await cutAt(g, () => { if (begin) g.run('void runMachineJob("testmill", {})'); else return goesTo(g); });
     }
     const g = setup(saved);
     await toTheEnd(g);
@@ -117,6 +119,8 @@ describe('a machine job cut off by a reload (BUG-249)', () => {
     const g = setup(saved);
     g.run('goIntoWorkshop = async () => false');
     await toTheEnd(g);
+    assert.equal(g.state.workshop.going.tries, 1, 'not again at once');
+    for (let i = 0; i < 4; i++) { g.run('wsGoingNextAt = 0'); await toTheEnd(g); }
     assert.equal(g.state.workshop.going, undefined);
     assert.equal(g.state.workshop.queue[0].status, 'queued');
     assert.equal(g.state.workshop.log.length, 0);
@@ -157,5 +161,9 @@ describe('where each job goes on', () => {
       for (let i = -1; i <= n; i++) { const l = wsStopsFrom(p, i, d.key).map(s => s.origIdx); if (i >= n ? l.length : !l.length || l[l.length - 1] !== n - 1 || l.some((q, k) => k && q <= l[k - 1]) || (l[0] > Math.max(0, i) && !(d.key === 'glassstudio' && i === 5 && l[0] === 6))) bad.push(d.key + ' ' + i + ': ' + l); }
     }); __bad = bad; } __bad`);
     assert.deepEqual(Array.from(bad), []);
+  });
+  it('whoever wraps runMachineJob hands the record on (js/maintenance.js did not: no garage job was ever gone on with, live)', () => {
+    const fs = require('fs'), path = require('path'), dir = path.join(__dirname, '..', 'js');
+    for (const f of fs.readdirSync(dir).filter(f => f.endsWith('.js'))) for (const m of fs.readFileSync(path.join(dir, f), 'utf8').matchAll(/runMachineJob = async function \((.*)\) \{/g)) assert.match(m[1], /again/, f);
   });
 });

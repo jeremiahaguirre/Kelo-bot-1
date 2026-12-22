@@ -2293,6 +2293,7 @@ function garageHallPlan(job, v, service) {
         speech: `Taking the ${vname} over the pass to the garage hall for ${svc.title}.`,
         visit: () => garageHallVisit(v, service, bay, job),
         finish: () => {
+          if (typeof maintPartsUsed === 'function') maintPartsUsed(v, service);
           const s = vehicleService(v);
           // (hydraulics and the battery are not in GARAGE_PARTS: js/maintenance.js keeps their wear)
           if (GARAGE_PARTS[service]) s[service] = 0;

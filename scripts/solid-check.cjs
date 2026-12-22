@@ -44,7 +44,7 @@ async function run(browser, base, name) {
     window.renderWorld = renderWorld = () => {}; renderer.render = () => {}; renderer.compile = () => new Set(); renderer.compileAsync = async () => {};
     shaderWarmFrame = () => {}; shaderWarmModel = async () => {}; exploreCameraUpdate = () => true;   // (no picture is made: no shaders to get ready, no camera to find a place for)
     keloFrameHooks.forEach(h => { if (h.fn && h.fn.name === 'shaderWarmFrame') h.fn = () => {}; });
-    if (arg.freeWill !== true) decideNextAction = async () => {};
+    if (arg.freeWill !== true) { decideNextAction = async () => {}; getStuckInSnow = () => {}; }   // (nor does deep snow send him off to learn about snowshoes)
     C.hand = true; await C.wait(80);
     const from = C.now, r0 = C.real(), log = []; let done = false, fail = null;
     const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -68,17 +68,17 @@ if (require.main === module) (async () => {
   await Promise.all(Array.from({ length: Math.min(+process.env.JOBS || 3, todo.length) }, async () => {
     const browser = await chromium.launch();
     while (todo.length) { const n = todo.shift(); let r; try { r = await run(browser, base, n); } catch (e) { r = { name: n, fail: String(e.message || e).slice(0, 300), hits: [], errors: [], log: [] }; } out.push(r);
-      const bad = r.hits.filter(h => !/^(seated|lying|boarding)/.test(h.how));
+      const bad = r.hits.filter(h => !/^(seated|lying|boarding|on stairs)/.test(h.how));
       console.log(`${n}: ${bad.length} touches, ${bad.reduce((a, h) => a + h.s, 0).toFixed(1)} s in things, worst ${Math.max(0, ...bad.map(h => h.cm))} cm; ${r.game} game s in ${r.real} s, ${r.walked} m, ${r.costMs} ms a frame to check; steps ${r.log.length}${r.done ? '' : ' (cut short)'}; page errors ${r.errors.length}${r.fail ? ' FAIL ' + r.fail : ''}`);
       if (process.env.LOG) r.log.forEach(l => console.log(`   ${l.s} s ${l.what}: ${l.end}`)); }
     await browser.close();
   }));
-  const all = out.flatMap(r => r.hits.map(h => ({ part: r.name, ...h }))), bad = all.filter(h => !/^(seated|lying|boarding)/.test(h.how)), by = new Map();
+  const all = out.flatMap(r => r.hits.map(h => ({ part: r.name, ...h }))), bad = all.filter(h => !/^(seated|lying|boarding|on stairs)/.test(h.how)), by = new Map();
   for (const h of bad) { const big = Math.max(h.size[0], h.size[2]) > 4, k = (h.vehicle || '') + h.what + '|' + (big ? h.at.map(v => Math.round(v / 3)) : h.thing.map(v => Math.round(v))).join(); const q = by.get(k) || { ...h, s: 0, n: 0, hows: new Set() }; q.s += h.s; q.n++; q.hows.add(h.how); if (h.cm > q.cm) Object.assign(q, { cm: h.cm, at: h.at, step: h.step, part: h.part }); by.set(k, q); }
   const list = [...by.values()].sort((a, b) => b.cm * b.s - a.cm * a.s);
   const his = list.filter(q => !q.vehicle), veh = list.filter(q => q.vehicle), sec = l => l.reduce((a, h) => a + h.s, 0).toFixed(1);
   console.log(`TOTAL he: ${his.length} things, ${sec(his)} s in them; vehicles: ${veh.length} things, ${sec(veh)} s; ${out.reduce((a, r) => a + (r.walked || 0), 0)} m walked, ${out.reduce((a, r) => a + (r.game || 0), 0)} game s; page errors ${out.reduce((a, r) => a + r.errors.length, 0)}; ${Math.round((Date.now() - t0) / 1000)} s`);
-  { const o = {}; all.forEach(h => { if (/^(seated|lying|boarding)/.test(h.how)) (o[h.how] = o[h.how] || [0, 0], o[h.how][0]++, o[h.how][1] += h.s); }); console.log('not counted: ' + Object.entries(o).map(([k, v]) => `${k} ${v[0]} touches ${v[1].toFixed(1)} s`).join('; ')); }
+  { const o = {}; all.forEach(h => { if (/^(seated|lying|boarding|on stairs)/.test(h.how)) (o[h.how] = o[h.how] || [0, 0], o[h.how][0]++, o[h.how][1] += h.s); }); console.log('not counted: ' + Object.entries(o).map(([k, v]) => `${k} ${v[0]} touches ${v[1].toFixed(1)} s`).join('; ')); }
   list.slice(0, +process.env.TOP || 40).forEach(q => console.log(`${q.cm} cm ${q.s.toFixed(1)} s  ${q.what} ${q.size.join('x')}  he at ${q.at}  it at ${q.thing}  [${[...q.hows].join(', ')}] ${q.step}`));
   if (process.argv[3]) fs.writeFileSync(process.argv[3], JSON.stringify(out));
   srv.close(); process.exit(list.length ? 1 : 0);

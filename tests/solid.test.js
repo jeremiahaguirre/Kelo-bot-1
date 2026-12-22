@@ -84,3 +84,10 @@ test('no way at all: he stays on his side, says so, and the walk fails instead o
   await walk(w, 150);
   assert.strictEqual(there, false); assert.ok(w.ctx.indoorTrip.pos.z < -0.35); assert.match(w.ctx.state.speechBubble, /in the way/);
 });
+
+test('his scooter left in the line of a walk: a step aside and past it', async () => {
+  const w = world(); w.add(0.4, 1.4, 1.2, 0.1, 0); w.look(); w.ctx.solid.frames = 1000; hall(w); w.ctx.indoorTrip.site = null;
+  let there = null; w.ctx.tripWalk([{ x: 0, y: 0.1, z: 3 }]).then(() => { there = true; }, () => { there = false; });
+  await walk(w, 8);
+  assert.strictEqual(there, true);
+});

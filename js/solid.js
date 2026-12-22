@@ -18,7 +18,7 @@ const SOLID_PASS = [
   [/^(outerLands|farLands|choreGround|terrain|siteGround|northPatch|footprints|tracks?|road|streets?|paths?)\b/i, 'the ground itself'],
   [/curtain|strip ?door|welding ?screen/i, 'a curtain gives way']
 ];
-const solid = { recs: new Map(), grid: new Map(), scan: null, pass: 0, at: null, body: null, hit: null, plans: new Map(), planJob: null, frames: 0, held: 0 };
+const solid = { recs: new Map(), grid: new Map(), scan: null, pass: 0, at: null, body: null, hit: null, plans: new Map(), planJob: null, frames: 0, held: 0, foot: 0.36 };
 
 // --- The index -----------------------------------------------------------------------------------
 function solidThing(o) {
@@ -156,7 +156,7 @@ function solidOwn() {   // (what is his: in his hands, under him, or the thing h
     }
 function solidIsOwn(o, own) { while (o) { if (own.includes(o)) return true; o = o.parent; } return false; }
 function solidAround(x, z, y, reach) {   // the things that may touch a body at (x, z) with its soles at y
-      const out = [], C = SOLID.CELL, own = solidOwn(), seen = new Set(), y0 = y + SOLID.FOOT, y1 = y + SOLID.TOP;
+      const out = [], C = SOLID.CELL, own = solidOwn(), seen = new Set(), y0 = y + solid.foot, y1 = y + SOLID.TOP;
       for (let i = Math.floor((x - reach) / C); i <= Math.floor((x + reach) / C); i++) for (let j = Math.floor((z - reach) / C); j <= Math.floor((z + reach) / C); j++) {
         const s = solid.grid.get(i * 100003 + j);
         if (s) for (const r of s) {
@@ -173,7 +173,7 @@ function solidAround(x, z, y, reach) {   // the things that may touch a body at 
 function solidVehicle(o) { if (typeof vehicleMeshes === 'undefined') return false; while (o) { if (o.userData && o.userData.vehicleId !== undefined) return true; for (const id in vehicleMeshes) if (vehicleMeshes[id] === o) return true; o = o.parent; } return false; }
 // The room a body at (x, z) has among those things: how far the nearest face is from its middle, up to `most`
 function solidRoom(list, x, z, y, most) {
-      const y0 = y + SOLID.FOOT, y1 = y + SOLID.TOP, H = { d: most, x: 0, z: 0, r: null };
+      const y0 = y + solid.foot, y1 = y + SOLID.TOP, H = { d: most, x: 0, z: 0, r: null };
       for (const r of list) {
         if (r.b[0] > x + H.d || r.b[3] < x - H.d || r.b[2] > z + H.d || r.b[5] < z - H.d || r.b[1] > y1 || r.b[4] < y0) continue;
         solidTriangles(r, x - H.d, y0, z - H.d, x + H.d, y1, z + H.d, t => { const N = solidNearest(t, x, z, y0, y1); if (N && N.d < H.d) { H.d = N.d; H.x = N.x; H.z = N.z; H.r = r; } });
@@ -252,7 +252,10 @@ function solidFrame() {
       if (solidFree()) { solid.at = { x: p.x, z: p.z, y: p.y }; return; }
       if (d > 1.5 || Math.abs(p.y - L.y) > 1.2) { solid.at = { x: p.x, z: p.z, y: p.y }; solidScanFrame(4); return; }   // (put somewhere else: a trip's start, a train)
       if (d < 1e-5) return;
-      const trip = indoorTrip.active && indoorTrip.pos ? indoorTrip : null, y = trip ? trip.pos.y : keloFloorAt(p.x, p.z), q = solidMove(L, p, y);
+      const trip = indoorTrip.active && indoorTrip.pos ? indoorTrip : null, y = trip ? trip.pos.y : keloFloorAt(p.x, p.z);
+      // (on stairs the treads ahead are higher than one step: they are what he walks on)
+      solid.foot = trip && trip.path && trip.path.length && Math.abs(trip.path[0].y - y) > 0.03 ? 0.75 : SOLID.FOOT;
+      const q = solidMove(L, p, y);
       solidLetOut(L, p, q, y);
       if (q.hit) {
         solid.hit = q.hit; solid.held++;
@@ -278,6 +281,12 @@ function solidTripWatch(trip, hit) {
       if (left < 0.45) { trip.path.length = 0; solidTripEnd(trip, true); return; }
       const wp = trip.path[0];
       if (trip.path.length > 1 && Math.hypot(wp.x - trip.pos.x, wp.z - trip.pos.z) < 0.3) { trip.path.shift(); W.since = now; W.best = Infinity; return; }
+      // (a small thing in the line of it, his scooter left before the door: a step aside and past it)
+      if (!W.aside || W.aside.n < 3 && Math.hypot(W.aside.x - trip.pos.x, W.aside.z - trip.pos.z) > 0.8) {
+        const s = solidAside(trip.pos, wp);
+        W.aside = { x: trip.pos.x, z: trip.pos.z, n: W.aside ? W.aside.n + 1 : 1 };
+        if (s) { trip.path.unshift({ x: s.x, y: trip.pos.y, z: s.z }); W.since = now; W.best = Infinity; return; }
+      }
       if (now - W.since < 600 + W.tries * 1500) return;
       const site = trip.site, end = W.goal;
       if (site && W.tries < 3 && Math.abs(end.y - trip.pos.y) < 0.05) {
@@ -292,6 +301,15 @@ function solidTripWatch(trip, hit) {
       state.speechBubble = "Something is in the way and I can't get through to it. I'll come back when the way is clear.";
       if (typeof renderAllUI === 'function') renderAllUI();
       solidTripEnd(trip, false);
+    }
+// The nearest spot beside him that he can walk to, and from there on to q
+function solidAside(p, q) {
+      const goes = (a, b) => { const m = solidMove(a, b, p.y); return Math.hypot(m.x - b.x, m.z - b.z) < 0.05; }, to = Math.atan2(q.z - p.z, q.x - p.x);
+      for (let r = 0.5; r <= 2.6; r += 0.35) for (const a of [0.5, -0.5, 0.9, -0.9, 1.3, -1.3, 1.7, -1.7, 2.1, -2.1]) {
+        const s = { x: p.x + Math.cos(to + a) * r, z: p.z + Math.sin(to + a) * r };
+        if (goes(p, s) && goes(s, q)) return s;
+      }
+      return null;
     }
 function solidTripEnd(trip, there) {
       const done = trip.resolve, no = trip.reject;

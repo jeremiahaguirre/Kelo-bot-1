@@ -1,13 +1,23 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
-# Handoff: Driving #24 (2026-12-22), branch fix/driving-hands
-Commit as jeremiahaguirre, no AI lines, no force-push, never main/tags/PR. Coordinator: "@parent". Holds fix/tow 4bea3b54, fix/smooth-moves b71552d2, main 6244b490.
-## Done (causes, all measured)
-- BUG-127: (1) from or to a place past the route grid (x 88: plants, farm) the way was made by the footpath planner: no roads, no town. Now drvEdgeRoute (js/driving.js): East Road to the grid's edge, the rest by drvFindPath. (2) A corner was steered at only once reached: manCorner (js/manoeuvre.js) drives one curve begun before it, or plans the shunt from there; ground closely looked at (rigplan.js RIG_FINE: 0.2 u round walls; the walking grid's 0.73 left no way). (3) The way to a turning spot was one straight line (along a wall): now over the open cells.
-- BUG-128: ground within half the machine's width of the town costs 30 (drvTownRim); trucks with over 7.5 u behind their turning point (mixer, wrecker) go home behind the Workshop, not through the yard's mouth (DRV_TAIL_MOUTHS): the tail would swing 3 u into the town.
-- BUG-142 (js/kelo-cab.js, on main too): he reached for one point of the bar, with the hand on the far side, from any distance. KELO_GRAB_BARS, keloCabGrabWay. Up to 45 cm (dozer 70) -> at most 17 while he holds it (tests/kelo-cab.test.js, all cabs). The excavator's bar is behind him going down: not held there.
-- BUG-143: lowloaderRest: it tipped 20 degrees in one frame at the foot and top of the ramps. Wheel-lift: he stands 6 cm nearer.
-- BUG-144: articRouteJob / articLeadInJob in slices of 6 ms, same route (test).
-## Commands
-- Fast drives, no drawing (tuning only): cat fix-driving-hands-probes/fast.js.inc <your lines> > x.page, then ROOT=<_site> node .claude/handoffs/fix-driving-next2-live.cjs x.page. fast(v, {x,z,h}, {x,z,rotY}) -> { ok, gave, town, deep, n: notes }: about 0.2 s a drive.
-- Whole pours live: ROOT=<_site> SECS=570 OUT=<dir> .claude/handoffs/fix-driving-hands-probes/par.sh .claude/handoffs/fix-driving-hands-probes/pour-from.page '[x,z,rotY,parked,seed]' ... (3 side by side)
-- climb.page (names), excavator-hall.page, mixer-drive.page the same way.
+# Handoff: Driving #24 (2026-12-22), branch fix/driving-hands: NOT READY, full gates not run
+Code head 9703a003. Holds fix/tow 4bea3b54, fix/smooth-moves b71552d2, main 76d9a65a. Commit as jeremiahaguirre, no AI lines, no force-push, never main/tags/PR. Coordinator: "@parent".
+## Done (live = real time in the browser)
+- BUG-127: whole pours live 12 of 12 at c87768f4, 6 of 6 at 777f8e98 (the last live build): 0 stuck, 0 give-ups, 0 jumps. Off the route grid the footpath planner made the way: now drvEdgeRoute (js/driving.js), by East Road, or straight over the edge within 25 u of it. Corners: manCorner (js/manoeuvre.js), rigCornerJob and RIG_FINE (js/rigplan.js). Mixer and wrecker go home behind the Workshop (DRV_TAIL_MOUTHS).
+- BUG-138: found: a vehicle inside something solid was put outside in one step (2.35 u): now a little a step (js/motion.js keloEaseOut, test only, after the last live build). Not proven to be Workshop #15's case: at 9.9 u/s one slow frame (10 steps) also moves it about 1.8 u. Excavator to the hall live 2 of 2, 0 jumps.
+- BUG-142 (on main too: js/kelo-cab.js was the same): bars and nearest hand (KELO_GRAB_BARS, keloCabGrabWay). Test rig (adult body): 45 to 70 cm before, under 20 while he holds. Live (classic body, shorter arms), all 14 that ran: while held at most 15 cm; wheel at most 4.
+- Tow job from the pass live: true, 0 jumps, hands at the wheel-lift at most 15.5 cm (was 20.8).
+## Next
+1. BUG-128, coordinator: no body corner in the town. Middle: 0 frames in all 18 pours. Body, 777f8e98: 0.96 u at (17.7, -8.1) from start [36,4.8,3.14,0,5] (9 rig-plan-none, 3 stop-building), 0.18 and 0.21 at (14.3, -29.8), 0.03, 0, 0; c87768f4 up to 1.33. Only with an empty yard. When every plan fails, plain steering drives on through the corner. Look at: hold and plan again from further back instead; why it fails live but not in the fast probe (52 of 52, at most 0.1).
+2. BUG-143, excavator on the ramps: NOT fixed, live p99 still 78.6 cm (median 0.4). lowloaderRest took away the 20 degree tip in one frame, so that was not the cause. Log which frames: run.sh ll below, hook H in fix-tow-probes/ll.tpl.
+3. BUG-144: sliced (articRouteJob, drvArticLead), same route by test. Live effect NOT measured: ll.tpl cuts its SLOW list at 900 characters, all before 7 s. Raise that and rerun.
+4. BUG-142 rest: excavator never holds its bar live; mixer 0 frames held going up in one run, pickup and combine 0 going down. Tow truck's climb not measured.
+5. Merge origin/trial/thirtysixth (d73e1783, coordinator's order). Conflicts: GEMINI.md, js/assembly, explore, garagehall, projects, weldgloves .js, tests/walk-results.test.js (from smooth-moves). fix/woodshop-north3 845af2f0 changes vehicleRideFrame. Then full gates once, one sha.
+## Open findings (not numbered)
+- Excavator to the garage hall stands 90 degrees or more off the heading asked for, on fix/tow too (off the grid no turn is planned for tracked machines).
+- Pickup, (20,-140) to the hall: 1 fast drive gave up at (72.7, -111.8), the same drive passed again.
+- Mixer facing south beside the Workshop's wall (65.7, -20.7), trucks parked: gives up in the fast probe.
+## Commands (probes in .claude/handoffs/fix-driving-hands-probes/)
+- Pours: ROOT=<_site> SECS=570 OUT=<dir> par.sh pour-from.page '[x,z,rotY,parked,seed]' ... (3 at once); climbs: climb.page "['A dump truck']"; excavator-hall.page.
+- Fast, tuning only: "const SHOW=0;" + fast.js.inc + your lines (mixer-random.inc needs PARK, LIM, TR, SD; other-vehicles.inc LIM, NAMES) in one page, run by fix-driving-next2-live.cjs. Compare with an older build before trusting a change: it showed the garage hall broken by mine.
+- ROOT=<_site> .claude/handoffs/fix-tow-probes/run.sh ll quarry '{"x":-150,"z":-100,"from":[104.7,-110.2,-1.53]}' 560
+- Tests: long-truck-corners, lowloader-ramps-smooth, kelo-cab, rig-plan (all pass; other tests not run since the merge of main).

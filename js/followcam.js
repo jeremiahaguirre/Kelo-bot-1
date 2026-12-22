@@ -506,12 +506,18 @@ function fcamWallAt(cast, S, yaw, pitch, dist) {
 // His house, the cafe, NetNode, the Post Office, the Storehouse (in front of its racks) and the Museum are one room each, of a known size: the room's box in the world
 // (the walls' insides and the ceiling) when he is in it, else null. The rays above take a window or the open door for
 // no wall at all, and in a room this small the view hangs on it
-const FCAM_ROOMS = ['house', 'cafe', 'cyber', 'post_office', 'storehouse', 'museum'], fcamRooms = {};
+const FCAM_ROOMS = ['house', 'cafe', 'cyber', 'post_office', 'storehouse', 'museum', 'workshop'], fcamRooms = {};
 function fcamRoomBox(key) {
   if (key === 'house') {
     if (typeof HOUSE === 'undefined') return null;
     const w = HOUSE.w / 2 - 0.2, d = HOUSE.d / 2 - 0.2;
     return { x0: HOUSE.x - w, x1: HOUSE.x + w, z0: HOUSE.z - d, z1: HOUSE.z + d, y0: HOUSE.floorY, y1: HOUSE.floorY + HOUSE.wallH };
+  }
+  // (the Workshop's floor 1: the lens was drawn in to 1.2 u behind him for a second as he came in by its door)
+  if (key === 'workshop') {
+    if (typeof WORKSHOP_SITE === 'undefined') return null;
+    const B = WORKSHOP_SITE, w = B.w / 2 - 0.2, d = B.d / 2 - 0.2;
+    return { x0: B.x - w, x1: B.x + w, z0: B.z - d, z1: B.z + d, y0: WORKSHOP_PAD_Y + WS_F1, y1: WORKSHOP_PAD_Y + WS_F2 - 0.4 };
   }
   if (key === 'storehouse' || key === 'museum') {
     const s = typeof basementSite === 'function' ? basementSite(key) : null;

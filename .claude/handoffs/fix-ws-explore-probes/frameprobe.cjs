@@ -93,6 +93,8 @@ const med = a => { const b = [...a].sort((x, y) => x - y); return b[b.length >> 
 (async () => {
   const t0 = Date.now();
   const G = await Promise.all([start(process.env.A, LEVEL), start(process.env.B, LEVEL)]);
+  // SAME=1 (A and B the same build): the first draws as main does, 45 degrees wide and everything behind the walls too, from the same seats
+  if (process.env.SAME) await G[0].p.evaluate(() => { window.KELO_SIGHT_OFF = true; const f = fcamFovStep; fcamFovStep = dt => { const V = fcamView, i = V.inside; V.inside = false; try { f(dt); } finally { V.inside = i; } }; });
   console.log(LEVEL, 'started', ((Date.now() - t0) / 1000).toFixed(0) + ' s'); const all = [];
   for (const leg of ROOMS) {
     await Promise.all(G.map(g => g.p.evaluate(l => { window.__done = null; window.__at = 0; state.isBusy = true; __legs[l]().then(() => { __done = 'ok'; }, e => { __done = 'ERR ' + e.message; }); }, leg)));
@@ -106,7 +108,6 @@ const med = a => { const b = [...a].sort((x, y) => x - y); return b[b.length >> 
       const v = R.map(r => ({ on: med(r.on), off: med(r.off), m: med(r.m), s: mean(r.s), t: mean(r.t) })); all.push({ leg, v });
       const c = (k, d = 0) => `${v[0][k].toFixed(d)} -> ${v[1][k].toFixed(d)} (${((v[1][k] / v[0][k] - 1) * 100).toFixed(1)}%)`;
       console.log(`${leg} ${k}: ${TIME.includes(k) ? `ms ${c('on', 1)}` : 'not timed'} | scripts ${c('off', 1)} | draws ${c('m')} shadow ${v.map(x => x.s.toFixed(0)).join(' -> ')} | ktris ${v.map(x => (x.t / 1000).toFixed(0)).join(' -> ')} |`, w.map(x => `${x.at} h${x.h} d${x.d} ${x.fov}deg look${x.look} ${x.sight}`).join(' / '));
-      if (process.env.VARY) { for (const f of [45, 56]) { const q = await G[1].p.evaluate(f => { const F = fcamFovStep; window.__ff = window.__ff || F; fcamFovStep = () => { camera.fov = f; camera.updateProjectionMatrix(); }; }, f); const a = await frames(G[1], 10, false), z = await frames(G[1], N, false); console.log(`   branch at ${f} deg: ms ${med(z.ms).toFixed(1)} draws ${med(z.m)} shadow ${mean(z.s).toFixed(0)}`); } await G[1].p.evaluate(() => { fcamFovStep = __ff; }); }
       await Promise.all(G.map(g => g.p.evaluate(() => { __at = 0; __clock.stop = false; })));
     }
   }

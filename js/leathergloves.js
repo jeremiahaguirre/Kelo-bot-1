@@ -8,7 +8,7 @@
 // saved: loaded again in the middle of a job his hands are bare and the gloves lie on their stand.
 // Not for a tool that turns or a job that needs his fingers (a survey, picking fruit, planting seed).
 const LEATHER_TOOLS = /shovel|spade|pick ?axe|\baxe\b|\bmaul\b|sledge|mattock|\bhoe\b|chain ?saw|bow saw|hand saw|post driver|post ?hole|\brake\b|\blute\b|crow ?bar|pry ?bar|pitch ?fork|hay ?fork|tamper|screed|bull float|concrete float|loppers|\brebar\b|rock drill|jackhammer|fence (pliers|wire)|barbed wire/i;
-const LEATHER_CUT = /\bglass panels?\b|\bpanes?\b|glazing panels?|sheet (metal|steel)|(steel|tin|aluminum|aluminium|metal|copper) (sheets?|roofing|flashing)|corrugated/i;
+const LEATHER_CUT = /\bglass panels?\b|\bpanes?\b|glazing panels?|sheet (metal|steel)|(steel|tin|aluminum|aluminium|metal|copper) (sheets?|roofing|flashing)|corrugated|galvalume|metal roof|gauge (steel )?floor pan|enclosure panels/i;
 const LEATHER_NEVER = /\btoy\b|picture|model\b|gift|\blathe\b|router|drill press|table saw|band ?saw/i;
 function leatherKindFor(name) {
       const n = String(name || '');
@@ -63,8 +63,8 @@ function gloveHome(set) { return set && GLOVE_PLACES[set.key] || null; }   // (n
 // In the Storehouse (js/basements.js goIndoors): on before he takes the tool, off when it is back. Returns where he stands
 async function gloveInStore(site, jobs, cur, leaving) {
       try {
-        const takes = jobs.filter(j => j.mode === 'asrs-take'), kinds = takes.flatMap(j => [j.itemName, j.also && j.also.itemName]).map(leatherKindFor).filter(Boolean);
-        const set = workGloveWorn(), home = gloveHome(set), want = leaving ? null : kinds.includes('cut') ? 'cut' : kinds[0] || null;
+        const takes = jobs.filter(j => j.mode === 'asrs-take'), wear = gloveJobKind, kinds = takes.flatMap(j => [j.itemName, j.also && j.also.itemName]).map(leatherKindFor).filter(Boolean);
+        const set = workGloveWorn(), home = gloveHome(set), want = leaving ? null : kinds.includes('cut') || wear === 'cut' ? 'cut' : kinds[0] || wear;
         if (gloveHandsFull() || (set && !home)) return cur;
         glovePlacesBuild();
         let at = cur;
@@ -72,7 +72,7 @@ async function gloveInStore(site, jobs, cur, leaving) {
           const q = site.group.worldToLocal(new THREE.Vector3(x, 0, z)), to = { x: q.x, z: q.z };
           await tripWalk(routeInside(site, at, to).map(p => siteToWorld(site, p.x, p.z, levelFloorY(site, 0)))); at = to;
         };
-        const off = home && home.inside && (leaving ? !takes.length : takes.length && set.kind !== want);
+        const off = home && home.inside && (leaving ? !takes.length && !wear : (takes.length || wear) && set.kind !== want);
         if (off) await workGloveOff(glovePlaceCtx(home, walk));
         if (want && workGloveWorn() !== workGloves[want]) {
           const p = want === 'cut' ? GLOVE_PLACES.storeCut : GLOVE_PLACES.store;
@@ -81,6 +81,22 @@ async function gloveInStore(site, jobs, cur, leaving) {
         return at;
       } catch (e) { console.warn('gloves in the Storehouse', e); return cur; }
     }
+// A job with panes of glass or sheet metal in it, wherever that lies (a greenhouse, a dome, a steel roof; BUG-182): the
+// cut-resistant pair from the Storehouse on his hands for as long as the job lasts, on before he takes the first of it.
+// names: what goes into the part he is at now. Not saved: taken up again after a reload, he fetches them again.
+let gloveJobKind = null;
+function gloveJob(names) { return gloveJobKind = [].concat(names || []).some(n => leatherKindFor(n) === 'cut') ? 'cut' : null; }
+async function gloveJobOn() {
+      const kind = gloveJobKind, p = kind === 'cut' ? GLOVE_PLACES.storeCut : null;
+      if (!p || workGloveWorn() === workGloves[kind] || gloveHandsFull() || state.riding || (typeof indoorTrip !== 'undefined' && indoorTrip.active)) return;
+      try {
+        if (!supplyOwned(p.supply)) { requestSupplies({ key: 'outdoor', name: 'glass and sheet metal' }, [p.supply]); return; }   // (he asks for them and goes on as he did)
+        state.moodTitle = 'Getting the cut-resistant gloves'; state.currentLocKey = 'custom'; state.customPlaceName = 'his Storehouse';
+        await goIndoors('storehouse', [{ mode: 'gloves' }]);
+      } catch (e) { console.warn('gloves for the job', e); }
+    }
+// The job is over or put off: they stay on until he is free, then he lays them back (below)
+function gloveJobDone() { gloveJobKind = null; }
 // Outdoors, by a stand he is at anyway: on, or off again
 async function gloveAtPlace(key, on) {
       const p = GLOVE_PLACES[key], set = workGloveWorn();

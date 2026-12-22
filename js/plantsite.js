@@ -308,7 +308,7 @@ buildAggregatePlantGround = function () {
       k.box(M.cabin, 5, 2.6 * PU, 3.6, W.x, y + 1.3 * PU, W.z - 8.8, 'Scale house');
       k.box(M.dark, 5.4, 0.2, 4, W.x, y + 2.6 * PU + 0.1, W.z - 8.8, 'Scale house roof');
       k.box(M.glass, 3, 1.2 * PU, 0.08, W.x, y + 1.6 * PU, W.z - 6.96, 'Scale house window (over the weighbridge)');
-      const readout = makeSignMesh('00.0 t', { bg: '#111827', fg: '#f87171', width: 3.0, height: 1.0 });
+      const readout = makeSignMesh('00.0 t', { bg: '#111827', fg: '#f87171', width: 3.0, height: 1.0, thick: 0.05, posts: 2.75 });
       readout.position.set(W.x + W.l / 2 + 2, y + 3.2, W.z - 6.4); readout.userData.plantLabel = 'Weighbridge display';
       g.add(readout);
       // The washout bay: a sloped concrete pad, a settling pit and a water tank with a hose stand
@@ -362,8 +362,8 @@ buildAggregatePlantGround = function () {
       const sign = (text, x, z, ry, bg = '#1d4ed8') => {
         const sy = gy(x, z);
         g.add(plantPart(new THREE.CylinderGeometry(0.12, 0.12, 4, 8), M.galv, 'Sign post', x, sy + 2, z));
-        const s = makeSignMesh(text, { bg, fg: '#ffffff', width: 6, height: 1.1 });
-        s.position.set(x, sy + 3.8, z); s.rotation.y = ry; s.userData.plantLabel = text;
+        const s = makeSignMesh(text, { bg, fg: '#ffffff', width: 6, height: 1.1, thick: 0.05 });   // (its board on the post's front face)
+        s.position.set(x + Math.sin(ry) * 0.17, sy + 3.8, z + Math.cos(ry) * 0.17); s.rotation.y = ry; s.userData.plantLabel = text;
         g.add(s);
       };
       sign('KELO-1 CONCRETE & ASPHALT', P.gate.x - 3, P.gate.z + 9, 0);

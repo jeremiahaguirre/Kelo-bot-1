@@ -222,9 +222,11 @@ describe('Pacific Motors: showroom cutaway, lighting, turntable & E-Mobility sta
       const ceilingLeftOnG = recordedBoxes.some(b => b.parent === shop.g && b.y >= shop.H - 0.5 && b.x >= 30 && b.x <= 62 && b.w >= 25 && b.d >= 20);
 
       laShowRoomOf(shop, true);
+      const ease = () => { for (let i = 0; i < 240; i++) laRoomLightEase(W.roomLight, 1 / 60); };   // (it comes and goes over a second or two)
+      ease();
       const hiddenWhenInside = roofEntry.roof.visible === false;
       const lightInside = { x: W.roomLight.position.x, y: W.roomLight.position.y, z: W.roomLight.position.z, intensity: W.roomLight.intensity };
-      laShowRoomOf(shop, false);
+      laShowRoomOf(shop, false); ease();
       const restoredWhenOut = roofEntry.roof.visible === true && W.roomLight.intensity === 0;
       return {
         Fr, H: shop.H, camOut: shop.camOut, camH: shop.camH,

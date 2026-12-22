@@ -70,12 +70,12 @@ function fuelDepotCheck() {
 let fuelDepotGroup = null, fuelDepotBowser = null;
 const fuelDepotDials = {};
 function fuelDepotLabel(text, sub, color) {
-      const c = document.createElement('canvas'); c.width = 256; c.height = 128;
-      const x = c.getContext('2d');
+      const c = document.createElement('canvas'); c.width = 512; c.height = 256;
+      const x = c.getContext('2d'); x.scale(2, 2);   // (drawn in 256 x 128, twice as fine)
       x.fillStyle = '#0b1220'; x.fillRect(0, 0, 256, 128);
       x.fillStyle = color; x.font = 'bold 34px sans-serif'; x.textAlign = 'center'; x.fillText(text, 128, 50);
       x.fillStyle = '#e2e8f0'; x.font = '28px monospace'; x.fillText(sub, 128, 100);
-      const t = new THREE.CanvasTexture(c);
+      const t = new THREE.CanvasTexture(c); t.anisotropy = 8;
       return { canvas: c, tex: t };
     }
 function fuelDepotShow() {
@@ -165,14 +165,15 @@ function buildFuelDepot3D() {
         box(0.6 * U, 0.25 * U, 0.6 * U, dark, tx, cy + r + 0.1 * U, tz + len * 0.2);
         box(0.08 * U, 1.2 * U, 0.08 * U, dark, tx + 0.4 * U, cy + r + 0.6 * U, tz - len * 0.25);
         const lbl = fuelDepotLabel(T.label, '30,000 L', '#' + T.color.toString(16).padStart(6, '0'));
-        const plate = new THREE.Mesh(new THREE.PlaneGeometry(1.6 * U, 0.8 * U), new THREE.MeshBasicMaterial({ map: lbl.tex }));
-        plate.position.set(tx, cy, tz - len / 2 - r * 0.25); plate.rotation.y = Math.PI; g.add(plate);
+        // (a plate on the tank's end, its box as deep as the end is round; a screen in its frame on the pump)
+        const plate = new THREE.Mesh(new THREE.BoxGeometry(1.6 * U, 0.8 * U, r * 0.25), [dark, dark, dark, dark, new THREE.MeshStandardMaterial({ map: lbl.tex, roughness: 0.5 }), dark]);
+        plate.position.set(tx, cy, tz - len / 2 - r * 0.125); plate.rotation.y = Math.PI; g.add(plate);
         // the dispenser on the apron: cabinet, meter (the tank's level), hose reel and nozzle, the pipe over the wall
         const px = P.x - F.x, pz = P.z - F.z, cab = box(0.9 * U, 1.9 * U, 0.5 * U, new THREE.MeshStandardMaterial({ color: T.color, roughness: 0.55 }), px, 0.95 * U, pz);
         const dial = fuelDepotLabel(T.label, '', '#ffffff');
         fuelDepotDials[fuel] = dial;
-        const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.7 * U, 0.35 * U), new THREE.MeshBasicMaterial({ map: dial.tex }));
-        screen.position.set(px, 1.45 * U, pz - 0.26 * U); screen.rotation.y = Math.PI; g.add(screen);
+        const screen = new THREE.Mesh(new THREE.BoxGeometry(0.7 * U, 0.35 * U, 0.03 * U), [dark, dark, dark, dark, new THREE.MeshBasicMaterial({ map: dial.tex }), dark]);
+        screen.position.set(px, 1.45 * U, pz - 0.25 * U); screen.rotation.y = Math.PI; g.add(screen);
         const reel = new THREE.Mesh(new THREE.TorusGeometry(0.3 * U, 0.07 * U, 8, 20), hoseM);
         reel.position.set(px + 0.5 * U, 1.0 * U, pz); reel.rotation.y = Math.PI / 2; drawn.add(reel);
         box(0.06 * U, 0.06 * U, 0.3 * U, dark, px + 0.55 * U, 0.7 * U, pz - 0.3 * U);
@@ -207,7 +208,7 @@ function buildFuelBowser3D() {
       scr.position.set(-1.235 * U, 1.1 * U, 0); scr.rotation.y = -Math.PI / 2; b.add(scr);
       b.userData.dial = dial;
       const P = FUEL_DEPOT.bowserPark;
-      b.position.set(P.x, getIslandGroundHeight(P.x, P.z), P.z);
+      b.position.set(P.x, (typeof wheelFloorAt === 'function' ? wheelFloorAt : getIslandGroundHeight)(P.x, P.z), P.z);
       scene.add(b);
       fuelDepotBowser = b;
       fuelDepotUseModel(b, drawn, FUEL_BOWSER_FILE, ['bowser', 'jockey']);
@@ -233,7 +234,7 @@ function fuelBowserFollow() {
       const [hx, hz] = fuelTowHitch(t, m), b = fuelDepotBowser.position, L = FUEL_BOWSER.hitchM * 1.6;
       let dx = hx - b.x, dz = hz - b.z; const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d;
       const x = hx - dx * L, z = hz - dz * L;
-      fuelDepotBowser.position.set(x, getIslandGroundHeight(x, z), z);
+      fuelDepotBowser.position.set(x, (typeof wheelFloorAt === 'function' ? wheelFloorAt : getIslandGroundHeight)(x, z), z);
       fuelDepotBowser.rotation.y = Math.atan2(-dz, dx);
     }
 // Where the bowser's coupling is now, [x, z]
@@ -300,7 +301,7 @@ async function fuelHitchUp(tow) {
           const ran = keloClock();   // (rolled by hand onto the hitch, 1.2 u at the most: the truck itself is what it meets)
           for (;;) {
             const k = Math.min(1, ran() / ms), x = sx + dx * k, z = sz + dz * k;
-            b.position.set(x, getIslandGroundHeight(x, z), z);
+            b.position.set(x, (typeof wheelFloorAt === 'function' ? wheelFloorAt : getIslandGroundHeight)(x, z), z);
             if (k >= 1) break;
             await fuelPause(16);
           }

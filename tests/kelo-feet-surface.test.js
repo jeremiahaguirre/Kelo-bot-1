@@ -68,15 +68,21 @@ describe('Kelo\'s soles on the drawn surface', () => {
       buildRoadSurfaces3D();
       const m = roadSurfaceMesh; m.updateMatrixWorld(true);
       const ray = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0), from = new THREE.Vector3();
-      const rayTop = (x, z) => { ray.set(from.set(x, 200, z), down); const h = ray.intersectObject(m, false)[0]; return h ? h.point.y : -Infinity; };
+      // (the mesh's own faces, sorted into 8-unit squares so each ray meets a few hundred of them, not all)
+      const squares = new Map(), G = m.geometry, I = G.index.array, P = G.attributes.position;
+      for (let i = 0; i < I.length; i += 3) { const X = [0, 1, 2].map(k => P.getX(I[i + k])), Z = [0, 1, 2].map(k => P.getZ(I[i + k])); for (let q = Math.floor(Math.min(...X) / 8); q <= Math.floor(Math.max(...X) / 8); q++) for (let r = Math.floor(Math.min(...Z) / 8); r <= Math.floor(Math.max(...Z) / 8); r++) { const k = q + ',' + r; if (!squares.has(k)) squares.set(k, []); squares.get(k).push(I[i], I[i + 1], I[i + 2]); } }
+      squares.forEach((l, k) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', P); g.setIndex(l); squares.set(k, new THREE.Mesh(g, new THREE.MeshBasicMaterial())); });
+      const rayTop = (x, z) => { const s = squares.get(Math.floor(x / 8) + ',' + Math.floor(z / 8)); if (!s) return -Infinity; ray.set(from.set(x, 200, z), down); const h = ray.intersectObject(s, false)[0]; return h ? h.point.y : -Infinity; };
       // (the drawn top at the point and 1 mm round it: a point on a strip's very edge may count either way)
       // (only asked where the floor and the drawn top at the point disagree)
-      const around = (x, z) => { const v = [[0, 0], [1e-3, 0], [-1e-3, 0], [0, 1e-3], [0, -1e-3]].map(([a, b]) => Math.max(rayTop(x + a, z + b), getIslandGroundHeight(x + a, z + b))); return [Math.min(...v), Math.max(...v)]; };
+      const around = (x, z) => { const v = [[0, 0], [1e-3, 0], [-1e-3, 0], [0, 1e-3], [0, -1e-3]].map(([a, b]) => topAt(x + a, z + b)); return [Math.min(...v), Math.max(...v)]; };
+      // (on a road the drawn ground lies under it at every point, tests/roads-ground.test.js: the road's own top is what is seen)
+      const topAt = (x, z) => { const t = rayTop(x, z), g = getIslandGroundHeight(x, z); return t > g - 0.05 ? t : g; };
       const S = { bare: { n: 0, worst: 0, sum: 0 }, root: { n: 0, worst: 0, sum: 0 }, foot: { n: 0, worst: 0, sum: 0 } };
       const add = (s, y, top, x, z) => { let gap = 0; if (Math.abs(y - top) > 1e-4) { const R = around(x, z); gap = y < R[0] ? y - R[0] : y > R[1] ? y - R[1] : 0; } s.n++; s.sum += Math.abs(gap); if (Math.abs(gap) > Math.abs(s.worst)) { s.worst = gap; s.at = [x, z]; } };
       for (const r of KELO_ROADS) roadSamples(r, 3.1).forEach(p => {
         for (let o = -r.w / 2 - 1.0; o <= r.w / 2 + 1.0; o += 0.41) {
-          const x = p.x + p.nx * o, z = p.z + p.nz * o, R = Math.max(rayTop(x, z), getIslandGroundHeight(x, z));
+          const x = p.x + p.nx * o, z = p.z + p.nz * o, R = topAt(x, z);
           const bare = getIslandGroundHeight(x, z) - R; S.bare.n++; S.bare.sum += Math.abs(bare); if (bare < -0.01) S.bare.under = (S.bare.under || 0) + 1; if (bare < S.bare.worst) S.bare.worst = bare;
           add(S.root, keloFloorAt(x, z), R, x, z);
           add(S.foot, keloIkGroundAt(x, z, 0), R, x, z);
@@ -90,7 +96,8 @@ describe('Kelo\'s soles on the drawn surface', () => {
     // at a third of the points at least, 15 cm at the worst. (Measured 2026-12-15: before fix/station-roads 63 % of
     // 20681 points, mean 0.045 u; with its 8 m lanes and bridge roads on main 49 % of 25232, mean 0.034 u, worst
     // -0.324 u both times: the wider lanes add points where the road lies flush, so the mean alone fell under the old 0.04)
-    assert.ok((r.bare.under || 0) > r.bare.n / 3 && r.bare.mean > 0.025 && r.bare.worst < -0.15,
+    // (2026-12-22, fix/signs-roads: a road is one surface now, its lanes lower and its edges flush: 47 %, mean 0.020 u)
+    assert.ok((r.bare.under || 0) > r.bare.n / 3 && r.bare.mean > 0.015 && r.bare.worst < -0.15,
       `bare ground below the roads: ${r.bare.under || 0} of ${r.bare.n} points over 1 cm under, mean ${r.bare.mean.toFixed(4)}, worst ${r.bare.worst.toFixed(3)}`);
     for (const k of ['root', 'foot']) {
       assert.ok(Math.abs(r[k].worst) <= 0.001, `${k}: worst gap ${(r[k].worst / 1.6 * 100).toFixed(2)} cm at ${JSON.stringify(r[k].at)}`);

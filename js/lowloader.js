@@ -651,7 +651,7 @@ function lowloaderRampPath(ll, cargo) {
       const loc = (x, y) => { llV.set((x - LL_KINGPIN) * HV_U, y * HV_U, 0); u.trailer.localToWorld(llV); return { x: llV.x, y: llV.y, z: llV.z }; };
       const box = typeof tripCargoBox === 'function' ? tripCargoBox(cargo) : { bottom: 0 };
       const foot = llDeckRear(ll) - Math.cos(LL_RAMP.down) * LL_RAMP_LEN, lift = -box.bottom;
-      const g = (x, z) => getIslandGroundHeight(x, z);
+      const g = (x, z) => (typeof wheelFloorAt === 'function' ? wheelFloorAt : getIslandGroundHeight)(x, z);
       const pRamp = loc(foot, 0), pTop = loc(llDeckRear(ll), LL_DECK_Y), deck = lowloaderDeckSpot(cargo, cm, ll);
       llV.set(deck.x, LL_DECK_Y * HV_U, 0); u.trailer.localToWorld(llV);
       const pDeck = { x: llV.x, y: llV.y, z: llV.z };
@@ -664,7 +664,7 @@ function lowloaderGroundEnd(ll, cargo, path) {
       const cm = vehicleMeshes[cargo.id], vb = parkBody(cargo, cm);
       const r = path[0], t = path[1], dx = r.x - t.x, dz = r.z - t.z, L = Math.hypot(dx, dz) || 1, d = vb.len / 2 + 0.8 * HV_U;
       const x = r.x + dx / L * d, z = r.z + dz / L * d;
-      return { x, z, y: getIslandGroundHeight(x, z) };   // (as js/vehicles.js draws it standing: no step at the end)
+      return { x, z, y: (typeof wheelFloorAt === 'function' ? wheelFloorAt : getIslandGroundHeight)(x, z) };   // (as js/vehicles.js draws it standing: no step at the end)
     }
 // Recover a broken-down tracked machine to the garage hall on the low-loader. Returns 'towed' when it is there.
 // He walks to a spot to work there; true only if he really got to it (waitForArrival gives up silently)

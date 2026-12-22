@@ -143,7 +143,9 @@ function keloFloorAt(x, z) {
       if (dock !== null && dock > y) y = dock;
       const hall = typeof hallFloorAt === 'function' ? hallFloorAt(x, z) : null;
       if (hall !== null && hall > y) y = hall;
-      return road !== null && road > y ? road : y;
+      // (the drawn ground stays under a road, js/roads.js; a hair of the bare ground between the road's own corners is not
+      // stood on, but a heap on the road, or the bridge over it, is)
+      return road !== null && road > y - 0.05 ? road : y;
     }
 // The floor inside the north yard's halls and the north building with its bay (js/workshopnorth.js wnShed: its top 0.12
 // over the pad), or null: on an ordinary walk he stood on the ground under it, 8 cm down in the floor (BUG-209)
@@ -192,6 +194,7 @@ function initDiorama3D() {
       controls.maxDistance = 160;
 
       clock = keloMakeClock();
+      if (typeof signsRestTick === 'function') { if (typeof perfEvery === 'function') perfEvery(1000, signsRestTick); else setInterval(signsRestTick, 1000); }   // (signs hang on what is there: js/signs.js)
 
       hemiLight = new THREE.HemisphereLight(AMBIANCE_PRESETS[0].hemiSky, AMBIANCE_PRESETS[0].hemiGround, 0.8);
       scene.add(hemiLight);
@@ -369,6 +372,7 @@ function buildAlpineTerrainAndMountains3D() {
       const colors = [];
 
       for (let i = 0; i < pos.count; i++) pos.setY(i, getAnalyticalGroundHeight(pos.getX(i), pos.getZ(i)));
+      if (typeof roadsCutGround === 'function') roadsCutGround(pos.array, groundGeo.parameters.widthSegments + 1, groundGeo.parameters.heightSegments + 1);   // (the ground stays under the roads: js/roads.js)
       groundGeo.computeVertexNormals();
       const nrm = groundGeo.attributes.normal;
       const rockA = new THREE.Color(), rockB = new THREE.Color(0x5e5b55), snowC = new THREE.Color(0xeef1f5);
@@ -609,6 +613,12 @@ function refreshTerrainAround(cx, cz, radius) {
           if (typeof mottleGround === 'function') mottleGround(c, vx, vz, 0.1);
           col.setXYZ(i, c.r, c.g, c.b);
         }
+      }
+      // (the roads there lie on the ground as it is now, and the drawn ground stays under them: js/roads.js)
+      if (typeof roadsCutGround === 'function') {
+        const box = { minX: cx - radius - 1.5, maxX: cx + radius + 1.5, minZ: cz - radius - 1.5, maxZ: cz + radius + 1.5 };
+        roadsGroundMoved(box);
+        roadsCutGround(pos.array, geo.parameters.widthSegments + 1, geo.parameters.heightSegments + 1, box);
       }
       pos.needsUpdate = true;
       col.needsUpdate = true;
@@ -895,6 +905,7 @@ function* siteValleyTileSteps(x0, x1, z0, z1, step, heightAt, coarseBorder = fal
         uv[i * 2] = x / 20; uv[i * 2 + 1] = z / 20;
         i++;
       } yield; }
+      if (typeof roadsCutSteps === 'function') yield* roadsCutSteps(pos, W, H);   // (under the roads, at this level's own cells: js/roads.js)
       // (deep enough to close any crack to a neighbour of another level: more on hilly edges)
       let eLo = Infinity, eHi = -Infinity;
       border.forEach(k => { const y = pos[k * 3 + 1]; if (y < eLo) eLo = y; if (y > eHi) eHi = y; });
@@ -1126,6 +1137,7 @@ function groundGridMesh(xs, zs, heightAt, colourAt, material) {
         col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
         i++;
       }
+      if (typeof roadsCutGround === 'function') roadsCutGround(pos, xs.length, zs.length);   // (js/roads.js)
       const idx = [], W = xs.length;
       for (let r = 0; r < zs.length - 1; r++) for (let q = 0; q < W - 1; q++) {
         const a = r * W + q, b = a + W;
@@ -1359,24 +1371,6 @@ function buildValleyScenery3D() {
       }
     }
 
-// A flat sign with text drawn on a canvas, readable from the front
-function makeSignMesh(text, { bg = '#1e293b', fg = '#f8fafc', width = 2.4, height = 0.5 } = {}) {
-      const canvas = document.createElement('canvas');
-      canvas.width = 512;
-      canvas.height = Math.round(512 * (height / width));
-      const ctx = canvas.getContext('2d');
-      ctx.fillStyle = bg;
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.fillStyle = fg;
-      ctx.font = `bold ${Math.round(canvas.height * 0.58)}px Inter, Arial, sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(text, canvas.width / 2, canvas.height / 2 + 2, canvas.width - 24);
-      const texture = new THREE.CanvasTexture(canvas);
-      texture.anisotropy = 4;
-      return new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshBasicMaterial({ map: texture }));
-    }
-
 // --- Garden crops: each looks like what it is ---------------------------------
 function buildPeachTree3D() {
       const g = new THREE.Group();
@@ -1489,7 +1483,7 @@ function buildCafe3D() {
       const windowMat = K ? K.litGlass : new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 0.35 });
       const shopWindow = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.9, 0.06), windowMat);
       shopWindow.position.set(-0.7, 1.05, 1.42);
-      const sign = makeSignMesh('BEAN & BYTE CAFE', { bg: '#7c2d12', fg: '#fde68a', width: 2.8, height: 0.42 });
+      const sign = makeSignMesh('BEAN & BYTE CAFE', { scale: 2.4, bg: '#7c2d12', fg: '#fde68a', width: 2.8, height: 0.42 });
       sign.position.set(0, 2.2, 1.43);
       // Giant coffee cup on the roof so it reads from far away
       const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.32, 0.6, 16), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.28 }));
@@ -1665,7 +1659,7 @@ function buildNetNode3D() {
         const led = new THREE.Mesh(new THREE.BoxGeometry(0.05, 2.56, 0.06), cyanTrim);
         led.position.set(bx, 1.34, 1.71); led.userData.interiorPart = 'front'; net.add(led);
       });
-      const sign = makeSignMesh('NETNODE // CYBER', { bg: '#090d16', fg: '#22d3ee', width: 3.4, height: 0.42 });
+      const sign = makeSignMesh('NETNODE // CYBER', { scale: 2.4, bg: '#090d16', fg: '#22d3ee', width: 3.4, height: 0.42 });
       sign.position.set(0, 2.34, 1.62);
       // Cantilevered razor-thin tech canopy with cyan edge strip
       const canopy = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.09, 0.85), slatePanel);
@@ -1815,7 +1809,7 @@ function buildPostOffice3D() {
         po.add(win);
         return win;
       });
-      const sign = makeSignMesh('POST OFFICE · HUB', { bg: '#0f172a', fg: '#f8fafc', width: 2.8, height: 0.42 });
+      const sign = makeSignMesh('POST OFFICE · HUB', { scale: 2.4, bg: '#0f172a', fg: '#f8fafc', width: 2.8, height: 0.42 });
       sign.position.set(0, 2.34, 1.66);
 
       // Sleek brushed-steel flagpole and modern red/blue parcel drop kiosks

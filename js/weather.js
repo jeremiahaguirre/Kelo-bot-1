@@ -130,7 +130,8 @@ function buildPuddles() {
         puddle.rotation.x = -Math.PI / 2;
         puddle.scale.set(1, 0.55 + rng() * 0.45, 1);
         puddle.rotation.z = rng() * Math.PI;
-        puddle.position.set(x, h + 0.025, z);
+        const road = typeof roadSurfaceTopAt === 'function' ? roadSurfaceTopAt(x, z) : null;   // (on a road's top, not under it: js/roads.js)
+        puddle.position.set(x, Math.max(h, road === null || road > h + 0.12 ? h : road) + 0.025, z);
         puddle.receiveShadow = true;
         puddleGroup.add(puddle);
         placed++;

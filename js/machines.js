@@ -873,7 +873,8 @@ async function runMachineJob(key, job = {}, originLabel = 'In the Workshop') {
         // First the supplies: off the Storehouse shelves and into his hands (they come with him)
         const sup = await wsFetchSupplies(def, job);
         if (!sup.ok) {
-          state.speechBubble = `I couldn't get what the ${def.name} needs out of the Storehouse just now. I'll try later.`;
+          const pal = typeof flFetchText === 'function' ? flFetchText('shop') : null;
+          state.speechBubble = pal ? `The job on the ${def.name} waits for ${pal}.` : `I couldn't get what the ${def.name} needs out of the Storehouse just now. I'll try later.`;
           if (sup.fetched.length && typeof setCarriedObject === 'function') setCarriedObject(null);
           return false;
         }
@@ -1713,7 +1714,9 @@ function renderWorkshopBrain() {
       const cyc = wsCyclesSummary();
       const cyclesHtml = cyc.length ? `<div class="text-2xs uppercase tracking-wide text-slate-500 mt-1">⏱️ Running (game time)</div>` + cyc.map(c => `
           <div class="ui-row text-2xs flex items-center gap-2"><span class="flex-1 truncate">${escapeHtml(c.machine)}: ${escapeHtml(c.product || '')}</span><span class="${c.alone ? 'text-sky-300' : 'text-amber-300'}">${escapeHtml(c.text)}</span></div>`).join('') : '';
-      const queueHtml = floorHudHtml + cyclesHtml + (w.queue.length ? `<div class="text-2xs uppercase tracking-wide text-slate-500 mt-1">Workshop Queue (${w.queue.reduce((s, q) => s + (q.batchCount || 1), 0)})</div>`
+      const palWait = typeof flFetchText === 'function' ? flFetchText() : null;   // (js/emptypallets.js)
+      const palHtml = palWait ? `<div class="ui-row text-2xs text-amber-300">Waiting for ${escapeHtml(palWait)}</div>` : '';
+      const queueHtml = floorHudHtml + palHtml + cyclesHtml + (w.queue.length ? `<div class="text-2xs uppercase tracking-wide text-slate-500 mt-1">Workshop Queue (${w.queue.reduce((s, q) => s + (q.batchCount || 1), 0)})</div>`
         + w.queue.map((q, idx) => {
           const def = WORKSHOP_MACHINES[q.machine];
           const label = def ? (def.short || def.name) : (typeof makerShopName === 'function' ? makerShopName(q.machine) : q.machine);

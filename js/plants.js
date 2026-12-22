@@ -972,7 +972,7 @@ async function pourConcrete(kind = 'path', x = null, z = null, toX = null, toZ =
         ];
         const steps = 4;
         // (the screed is laid ready beside the forms before the concrete goes in)
-        if (typeof jobToolBring === 'function') await jobToolBring(stages[2].tool, p.x - (p.toZ - p.z) / (len || 1) * (w / 2 + 1.3), p.z + (p.toX - p.x) / (len || 1) * (w / 2 + 1.3));
+        if (typeof jobToolBring === 'function') await jobToolBring(stages[2].tool, p.x - (p.toZ - p.z) / (len || 1) * (w / 2 + 1.3), p.z + (p.toX - p.x) / (len || 1) * (w / 2 + 1.3), stages[1].tool);
         for (const st of stages) {
           if (typeof holdJobTool === 'function') await holdJobTool(st.tool, st.pose);
           state.moodTitle = `Concrete ${kind}: ${st.title.toLowerCase()}`;

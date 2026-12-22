@@ -570,8 +570,8 @@ async function farmPourFoundation(key) {
       const stages = [['forms', 'Setting the forms and rebar', `Forms staked to the string lines, ${B.concrete} m³ of footing and slab to fill. Rebar chaired up 75 mm.`],
         ['pouring', 'Pouring the concrete', 'The ready-mix comes down the chute; I rake it into the corners and vibrate it.'],
         ['screeded', 'Screeding and floating', 'Struck off to the forms, bull-floated, edged and jointed. Now it has to cure.']];
-      // (the screed is laid ready beside the forms before the concrete goes in)
-      if (typeof jobToolBring === 'function' && (b.pourStep || 0) < 12) await jobToolBring(/screed|float|level/i, rects[0].x - rects[0].w / 2 - 2, rects[0].z + rects[0].d / 2 + 2);
+      // (the screed and the shovel come along in one go, laid ready beside the forms before the concrete goes in, BUG-134)
+      if (typeof jobToolBring === 'function' && (b.pourStep || 0) < 12) await jobToolBring(/screed|float|level/i, rects[0].x - rects[0].w / 2 - 2, rects[0].z + rects[0].d / 2 + 2, (b.pourStep || 0) < 8 ? /shovel|spade|rake/i : null);
       for (const [index, [stage, title, say]] of stages.entries()) {
         farmSay(`${B.label}: ${title.toLowerCase()}`, '🧱', say);
         if (typeof holdJobTool === 'function') await holdJobTool(stage === 'screeded' ? /screed|float|level/i : /shovel|spade|rake/i, 'digging');

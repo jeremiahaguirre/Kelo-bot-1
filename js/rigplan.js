@@ -163,7 +163,7 @@ function rigPlanJob(s, goal, me, opts = {}) {
       const moves = [];
       for (const rev of opts.forward ? [false] : [false, true]) for (const st of [-1, 0, 1]) moves.push([rev, st]);
       const tolP = opts.tol || 1, tolH = opts.tolH || 0.3, msCap = opts.maxMs || MAN_MAX_MS, maxExp = opts.maxExp || MAN_MAX_EXP, t0 = performance.now();
-      const len = Math.max(RIG_STEP, R * 0.095), near = PATH_CELL;
+      const len = Math.max(RIG_STEP, R * 0.095) * (opts.pace || 1), near = PATH_CELL * (opts.near || 1);
       let spent = 0, exp = 0, begun = false, result = null;
       const done = (i, rest) => {
         manStats.plans++; manStats.lastExp = exp; manStats.ms += spent;
@@ -214,18 +214,19 @@ function rigPlanJob(s, goal, me, opts = {}) {
       };
       return { step };
     }
-// A corner (js/manoeuvre.js manCorner) can be left at many places along the way on: a short look at each of `aims` first,
-// the nearest to begin with, then a long search to the first. Live corners: found within 500 steps at one of them, or
-// not within 40000 at another two units on. Slice by slice like the other jobs
-const RIG_AIM_EXP = 600;
+// A corner (js/manoeuvre.js manCorner) can be left at many places along the way on: a short look at each of `aims`, the
+// nearest first, with one length of move and size of cell and then another, and a long search to the first only after
+// that. A way is found within 1500 steps or not at all: which places a move of one fixed length can reach decides it. From
+// 11 places round the yard's corner: 1.3 and 0.7 found one from all 11 (0.3 s together), 1 and 1 from 10, 0.75 and 0.7 from 8
+const RIG_AIM_EXP = 1500, RIG_AIM_TRIES = [{ pace: 1.3, near: 0.7 }, { pace: 1, near: 0.6 }], RIG_AIMS = 6;
 function rigCornerJob(s, aims, me, opts) {
-      const run = (g, more) => manPlanJob(s, g, me, Object.assign({}, opts, more));
+      const A = aims.slice(0, RIG_AIMS), looks = RIG_AIM_TRIES.flatMap(t => A.map(g => [g, Object.assign({ maxExp: RIG_AIM_EXP, quiet: true }, t)]));
       let i = 0, job = null, spent = 0;
       return { step: sliceMs => {
         const until = performance.now() + sliceMs;
         for (;;) {
-          const long = i >= aims.length, t0 = performance.now();
-          if (!job) job = run(aims[long ? 0 : i], long ? { maxMs: Math.max(300, MAN_MAX_MS - spent) } : { maxExp: RIG_AIM_EXP, quiet: true });
+          const long = i >= looks.length, t0 = performance.now(), [g, how] = long ? [aims[0], { maxMs: Math.max(300, MAN_MAX_MS - spent) }] : looks[i];
+          if (!job) job = manPlanJob(s, g, me, Object.assign({}, opts, how));
           const r = job.step(until - t0);
           spent += performance.now() - t0;
           if (r.done && (r.traj || long)) return Object.assign(r, { quick: false });

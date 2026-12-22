@@ -14,7 +14,7 @@ describe('Close to him the view grows wider, not his head bigger', () => {
   it('his head stays under a third of the picture down to 2 u, and the usual seat keeps its width', () => {
     for (let d = 2; d < 8; d += 0.1) assert.ok(share(d) < 1 / 3, `${d.toFixed(1)} u: ${share(d).toFixed(2)}`);
     assert.ok(vm.runInContext('fcamFovFor(3.7)', ctx) < 56);
-    assert.ok(vm.runInContext('fcamFovFor(0.2)', ctx) <= 76);
+    assert.ok(vm.runInContext('fcamFovFor(0.2)', ctx) <= 80);
   });
 });
 

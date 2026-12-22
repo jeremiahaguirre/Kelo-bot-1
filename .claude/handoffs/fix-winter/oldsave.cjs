@@ -23,9 +23,12 @@ const { serve } = require('../../../scripts/perf-lib.cjs');
   const facts = p => p.evaluate(() => ({ season: currentSeason(), gear: snowGear(), snow100: snowBits[100], stuck: state.moodTitle, sinkHere: snowSink({ ...state.botPos }), wallet: state.wallet && (state.wallet.balance ?? state.wallet), la: typeof laUnlocked === 'function' ? laUnlocked() : null, projects: (state.projects || []).length, vehicles: (state.vehicles || []).map(v => v.id || v.type).sort().join(), edits: (state.worldEdits || []).length, memories: (state.memories || state.diary || []).length, keys: Object.keys(state).length }));
   const p1 = await open(a);
   await p1.evaluate(summer => { ensureCalendar(); if (summer) state.calendar.startDayOfYear = 200; else { state.knowsSnow = true; state.toolInventory.push('A pair of snowshoes', 'A snow shovel'); snowBits[100] = 255; snowStore(); } state.unlockedFeatures = { ...(state.unlockedFeatures || {}), laExpansion: { at: Date.now(), via: 'test' } }; (state.worldEdits = state.worldEdits || []).push({ id: 'old-save-plant', type: 'plant', x: 20, z: 2 }); savePersistentBrainStateNow(); }, process.env.SUMMER);
+  // (GEAR=feet|back|hands|ground: he has them there as the page is loaded again; both sites this branch's)
+  if (process.env.GEAR) await p1.evaluate(at => { decideNextAction = async () => {}; state.botPos = { x: 6, z: -40 }; state.targetPos = { ...state.botPos }; state.snowGear = { snowshoes: { at, x: 6.5, y: keloFloorAt(6.5, -40), z: -40, ry: 0 } }; savePersistentBrainStateNow(); }, process.env.GEAR);
   const f1 = await facts(p1), store = await p1.evaluate(() => ({ ...localStorage }));
   console.log('old', JSON.stringify(f1), 'keys saved', Object.keys(store).length, 'fresh-start stamp', Boolean(store.kelo1_fresh_start_2026_12_14));
   const p2 = await open(b, store), f2 = await facts(p2);
+  console.log('snowshoes after', await p2.evaluate(() => JSON.stringify(state.snowGear) + ' drawn ' + (typeof gearParts !== 'undefined' && gearParts.snowshoes ? gearParts.snowshoes.map(o => o.visible + '@' + o.position.toArray().map(v => v.toFixed(1))).join(' ') : 'none') + ' he is at ' + state.botPos.x.toFixed(1) + ',' + state.botPos.z.toFixed(1)));
   const kept = await p2.evaluate(() => (state.worldEdits || []).some(e => e.id === 'old-save-plant'));
   console.log('new', JSON.stringify(f2), 'planted edit kept', kept); console.log('page errors', errs.length, errs.slice(0, 3).join(' | '));
   await browser.close(); a.close(); b.close();

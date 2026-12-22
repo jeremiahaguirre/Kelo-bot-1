@@ -932,6 +932,7 @@ async function laTripStart(reason = 'Off to LA') {
           laTrip.train.group.traverse(o => { if (o.isMesh) shaderWarmShapeOf(o, true); });
         }
         const reached = await walking;
+        if (reached && typeof snowGearOffFirst === 'function') await snowGearOffFirst();   // (his snowshoes stay by the station: js/snowgear.js)
         if (laTrip.abort) throw new Error('aborted');
         if (!reached) throw new Error('could not reach the station');
         // From the entrance the trip walks him (up the ramp, along the platform)

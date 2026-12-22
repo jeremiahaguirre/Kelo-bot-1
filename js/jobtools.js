@@ -223,6 +223,7 @@ if (typeof perfEvery === 'function') perfEvery(5000, () => {
 // first, js/storehouse.js putAwayItems). It was nowhere until he set off with it, and then it was suddenly there.
 function jobHeldAtLoad() {
       if (carriedObject || state.riding || state.isSleeping || (typeof pushHeld !== 'undefined' && pushHeld) || (typeof indoorTrip !== 'undefined' && indoorTrip.active)) return false;
+      if (typeof trolleyToteAtLoad === 'function' && trolleyToteAtLoad()) return true;
       const c = storeCopiesToPutBack().slice().sort((a, b) => a.slot - b.slot)[0];
       if (!c) return false;
       setCarriedObject(buildItemModel3D(c.name, { label: false }), 0, { inHand: true });

@@ -27,12 +27,25 @@ const [,, ROOT, LEVEL = 'high', OUT, HOURS = '12,22', SHOPS = 'all', VIEWS = 'fr
     await page.waitForFunction(() => typeof laWorld !== 'undefined' && laWorld && laWorld.shops && laWorld.shops.starLane && !(typeof laModelGate !== 'undefined' && laModelGate.shut), null, { timeout: 60000 });
     await page.waitForTimeout(4000);
   }
+  // nothing LA is joined from may lie outside the city (parts of Sunset Threads once stood 12000 units off: its front was missing)
+  const off = await page.evaluate(() => {
+    const B = laWorld.bounds, m = 1500, c = new THREE.Vector3(), out = []; let n = 0; laWorld.group.updateMatrixWorld(true);
+    laWorld.group.traverse(o => {
+      if (!o.isMesh || !o.geometry || !o.geometry.attributes.position) return;
+      if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+      c.copy(o.geometry.boundingSphere.center).applyMatrix4(o.matrixWorld); n++;
+      if (!(c.x > B.minX - m && c.x < B.maxX + m && c.z > B.minZ - m && c.z < B.maxZ + m)) { let p = o; while (p && !p.name) p = p.parent; out.push(`${p ? p.name : '?'} at ${c.x.toFixed(0)}, ${c.z.toFixed(0)}`); }
+    });
+    return { n, out, size: [B.maxX - B.minX, B.maxZ - B.minZ].map(Math.round) };
+  });
+  console.log(`${off.n} pieces, ${off.out.length} outside the city (${off.size.join(' x ')}) ${off.out.slice(0, 5).join(' | ')}`);
+  if (off.out.length) errors.push('pieces outside the city');
   for (const h of HOURS.split(',').map(Number)) {
     await page.evaluate(h => { window.__hour = h; window.__sky(); }, h); await page.waitForTimeout(2500);
     for (const id of SHOPS === 'all' ? ['sunsetThreads', 'brightByte', 'casaLuz', 'starLane'] : SHOPS.split(',')) for (const v of VIEWS.split(',')) {
       const r = await page.evaluate(async ([id, v, n, scale]) => {
         const s = laWorld.shops[id], o = LA_ORIGIN, P = (dx, y, dz) => { const a = laShopToLocal(s, s.door.x + dx, s.door.z + dz); return [a.x + o.x, y, a.z + o.z]; };
-        const V = { front: [P(6, 6, 34), P(0, 6, 0)], near: [P(4, 4, 15), P(-1, 8, 0)], left: [P(-26, 3.2, 18), P(-20, 7, 0)], right: [P(26, 3.2, 18), P(20, 7, 0)], street: [P(-46, 3.2, 20), P(10, 6, 0)] }[v];
+        const V = { front: [P(6, 6, 34), P(0, 6, 0)], near: [P(4, 4, 15), P(-1, 8, 0)], left: [P(-26, 3.2, 18), P(-20, 7, 0)], right: [P(26, 3.2, 18), P(20, 7, 0)], street: [P(-46, 3.2, 20), P(10, 6, 0)], glass: [P(-13, 3.4, 13), P(-5, 2.4, -6)], door: [P(3, 3.2, 9), P(-1, 2.6, -8)] }[v];
         exploreCameraUpdate = () => { camera.position.set(...V[0]); controls.target.set(...V[1]); camera.lookAt(...V[1]); return true; };
         await new Promise(r => setTimeout(r, 700));
         const gl = renderer.getContext(), px = new Uint8Array(4), ts = []; let d = 0, tri = 0;

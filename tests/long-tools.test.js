@@ -49,6 +49,10 @@ function kelo() {
         r.l = Math.max(r.l, gap(keloLeftHand)); r.r = Math.max(r.r, gap(keloRightHand));
         const box = new THREE.Box3().setFromObject(o, true), low = box.min.y / U * 100;
         r.lo = Math.min(r.lo, low); r.hi = Math.max(r.hi, low); r.hw = Math.max(r.hw, box.max.x / U, -box.min.x / U); r.len = a.distanceTo(b) / U;
+        // how far the handle and head of the tool stay from his head (a ball as wide as his helmet), cm
+        const hb = new THREE.Box3(); keloHead.traverse(m => { if (m.isMesh && m.visible) hb.expandByObject(m); });
+        const hc = keloHead.localToWorld(new THREE.Vector3(0, 0.36, 0)), hd = new THREE.Line3(a, b).closestPointToPoint(hc, true, new THREE.Vector3()).distanceTo(hc);
+        r.head = Math.min(r.head ?? 99, (hd - 0.46) / U * 100);
         const X = keloArmsCrossed(); r.crossed = (r.crossed || 0) + X.crossed; r.swap = Math.max(r.swap ?? -9, X.swap); r.gap = Math.min(r.gap ?? 9, X.gap);
       }
       return r;
@@ -87,7 +91,9 @@ describe('Long tools at their real length, both hands on the handle', () => {
     assert.ok(r.lo > -12 && r.hi < 15, at);
   });
   it('his arms never cross while he works (BUG-85), and the check does see crossed arms', () => {
-    for (const spec of [SHOVEL, RAKE, BROOM, PICK, AXE]) { const r = run(spec, 'work'); assert.equal(r.crossed, 0, `${spec[0]}: ${JSON.stringify(r)}`); }
+    for (const spec of [SHOVEL, RAKE, BROOM, PICK, AXE]) { const r = run(spec, 'work'); assert.equal(r.crossed, 0, `${spec[0]}: ${JSON.stringify(r)}`);
+      // (the ball is up to 8 cm wider than his helmet in front; with the axe's handle through his head this read -11)
+      assert.ok(r.head > -9 && r.l < 4, `${spec[0]} clear of his head, both hands on it: ${JSON.stringify(r)}`); }
     assert.ok(run.swapped(SHOVEL) > 100, 'grips handed to the wrong arms are caught');
   });
   it('a pickaxe reaches the ground with both hands on it', () => {

@@ -170,14 +170,23 @@ function keloLongPose(obj, dt) {
         const cv = keloClipValue;
         _klQ.setFromEuler(_klE.set(-0.2 + cv('tool'), cv('toolY'), cv('toolZ')));
         _klA.set(0, 1, 0).applyQuaternion(_klQ);
-        G.d = len * 0.85; sep = -Math.min(0.2, len * 0.12);
+        G.d = len - 0.25; sep = -0.24;
         keloPalmLocal(keloRightHand, G.R); G.R.x = -0.06 * B;   // (in front of him, where both his hands reach it)
+        // (a pickaxe bites a few centimetres into the ground, a little further from his belly)
+        if (keloClip.cur.A.name === 'pick') { const low = smoothstep((-_klA.y - 0.25) / 0.3); G.R.y -= 0.1 * B * low; G.R.z += 0.08 * B * low; }
         // (raised, it goes up in front of his face, not back through his head)
         const up = smoothstep((G.R.y / B - 1.25) / 0.45);
-        G.R.z += Math.max(0, 0.6 * B - G.R.z) * up;
-        if (_klA.z < 0.05) { _klW.copy(_klA); _klW.z += (0.05 - _klA.z) * up; _klW.y = Math.max(_klW.y, 0.25 * up); _klW.normalize(); _klQ.premultiply(_klQ2.setFromUnitVectors(_klA, _klW)); _klA.copy(_klW); }
+        const raise = smoothstep((_klA.y + 0.1) / 0.4);   // (only while its head is up: the strike goes through level)
+        // (and no higher or further than both his short arms go: past that they pull it back into his face)
+        const shZ = keloGroup.worldToLocal(keloRightArm.getWorldPosition(_klT)).z;   // (his shoulder goes back as he winds up)
+        G.R.z += (Math.min(0.63 * B, shZ + 0.6 * B) - G.R.z) * up; G.R.x += 0.08 * B * up; G.R.y = Math.min(G.R.y, 1.88 * B);
+        if (up > 0) {
+          _klW.copy(_klA);
+          _klW.z += Math.max(0, 0.3 - _klA.z) * up; _klW.y += Math.max(0, 0.8 - _klA.y) * up * raise; _klW.x -= Math.max(0, _klA.x - 0.35) * up;
+          _klW.normalize(); _klQ.premultiply(_klQ2.setFromUnitVectors(_klA, _klW)); _klA.copy(_klW);
+        }
         // (its head never swings past his middle to the other side: his other hand, lower down, would cross under this one)
-        if (_klA.x < 0.02) { _klW.copy(_klA); _klW.x = 0.02; _klW.normalize(); _klQ.premultiply(_klQ2.setFromUnitVectors(_klA, _klW)); _klA.copy(_klW); }
+        if (_klA.x < 0.02 + 0.25 * up) { _klW.copy(_klA); _klW.x = 0.02 + 0.25 * up; _klW.normalize(); _klQ.premultiply(_klQ2.setFromUnitVectors(_klA, _klW)); _klA.copy(_klW); }
         G.q.copy(_klQ).multiply(S.toFrame);
       } else if (st === 'jack') {
         const jit = keloClipValue('tool') * 0.05;

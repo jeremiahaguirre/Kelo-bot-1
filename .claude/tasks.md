@@ -131,6 +131,13 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 
 - [ ] BUG-101 [read in the code; Jeremiah 2026-12-22: "make sure the window version doesn't download from a browser instead running its own connection"] The portable Windows app sends him to the browser for a new app version (shell-updater.js autoDownload off, "Open download page"), and so does 'needs-app-update'. Game updates and the installed app already download over the app's own connection. Owner: Windows app #1, fix/windows-own-updates. Needs a new Windows release at the end (Jeremiah's yes).
 
+- [ ] BUG-102 [seen by Item models #3] A 1.7 m rake passes through the Storehouse belt frame for about 15 frames when he picks it up. Owner: next Item models machine.
+- [ ] BUG-103 [seen by Item models #3] The wheelbarrow and the plate compactor are carried in his arms on road jobs; he should push the one and guide the other by their handles. Owner: next Item models machine.
+- [ ] BUG-104 [read by Item models #3] The shop trolley moves without his hands on it (nothing calls it yet). Owner: next Item models machine.
+- [ ] BUG-105 [seen by Item models #3] The new leather baseball glove looks blotchy. Fixed on fix/materials3 4713364c ('fineleather'), not on main.
+
+- [ ] BUG-106 [CORRECTED by Materials #3] The 1.1 to 1.3 s frame is not the rain: it comes without rain too and falls before the world is shown. Left while playing (High, headless, fix/materials3): single frames of 101 to 117 ms as rain starts, 5 to 7 of 101 to 234 ms in the first 1.5 s after the world is shown; snow, dusk and long play not measured. Owner: Performance #3, fix/play-freeze.
+
 **On branches, not on main (fix before their merge)**
 - [ ] BUG-40 [read] fix/fuel-real-2: the fuel depot's levels are lost on reload, fuelDepot is not in the initial state (fueldepot.js:33). Sent to Driving #19.
 - [x] BUG-41 [read] fix/std-vehicles3: quarrymachines.js:81/90 set state.botAction, which nothing on main reads, so the working pose probably never shows. Sent to Driving #19.

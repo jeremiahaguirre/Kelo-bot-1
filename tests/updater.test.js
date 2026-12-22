@@ -444,7 +444,7 @@ describe('js/desktopupdate.js: combined status text formatting', () => {
     );
     assert.match(
       textFor({ appVersion: '1.1.0', shell: { state: 'available-portable', version: '1.2.0' }, content: {} }).status,
-      /too old to fetch it: download Kelo-1-World-Portable-1\.2\.0\.exe by hand this one time/
+      /too old to fetch it: download Kelo-1-World-Portable\.exe by hand this one time/
     );
     assert.equal(
       textFor({ appVersion: '1.1.5', shell: { state: 'ready', version: '1.2.0', portable: true, moved: true, file: 'C:\\Users\\me\\app\\K.exe' }, content: {} }).status,
@@ -510,7 +510,7 @@ describe('js/desktopupdate.js: update popup', () => {
     assert.equal(port.key, 'portable-ready:1.2.0');
     assert.equal(port.action, 'restart');
     assert.equal(port.primary, 'Restart now');
-    assert.match(port.note, /The new file is Kelo-1-World-Portable-1\.2\.0\.exe, next to this one/);
+    assert.match(port.note, /takes the place of this file: same name, same shortcuts/);
     const moved = popupFor(ctx, { ...PORTABLE, shell: { ...PORTABLE.shell, moved: true } });
     assert.match(moved.note, /saved as E:\\Games\\Kelo-1-World-Portable-1\.2\.0\.exe/);
   });
@@ -522,7 +522,7 @@ describe('js/desktopupdate.js: update popup', () => {
     assert.equal(old.action, 'close');
     assert.equal(old.link, true);
     assert.match(old.text, /too old to fetch it/);
-    assert.match(old.note, /download Kelo-1-World-Portable-1\.2\.0\.exe/);
+    assert.match(old.note, /download Kelo-1-World-Portable\.exe/);
     assert.match(old.note, /From then on the app downloads its updates itself/);
     const src = fs.readFileSync(path.resolve(__dirname, '..', 'js', 'desktopupdate.js'), 'utf8');
     assert.doesNotMatch(src, /openReleasesPage|window\.open/);

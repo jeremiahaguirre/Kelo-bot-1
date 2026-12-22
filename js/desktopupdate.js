@@ -21,8 +21,6 @@ function desktopUpdateFailed(info) {
       const c = (info && info.content) || {}, s = (info && info.shell) || {};
       return c.state === 'error' || c.state === 'offline' || s.state === 'error';
     }
-// "C:\Games\Kelo.exe" -> "Kelo.exe"
-function desktopUpdateFileName(file) { return String(file || '').split(/[\\/]/).pop(); }
 function desktopUpdateText(info) {
       if (!info) return { line: '', status: '' };
       const c = info.content || {}, s = info.shell || {};
@@ -31,7 +29,7 @@ function desktopUpdateText(info) {
       const again = 'This version keeps running, and it tries again later.';
       if (s.state === 'ready') status = s.portable ? `App ${s.version || ''} is downloaded: restart to open it.${s.moved ? ` It is saved as ${s.file}.` : ''}`
         : `App ${s.version || ''} is downloaded: restart to install it.`;
-      else if (s.state === 'available-portable') status = `App ${s.version || ''} is out. This portable copy is too old to fetch it: download Kelo-1-World-Portable-${s.version || ''}.exe by hand this one time, close this copy and open the new one. After that it updates itself.`;
+      else if (s.state === 'available-portable') status = `App ${s.version || ''} is out. This portable copy is too old to fetch it: download Kelo-1-World-Portable.exe by hand this one time, close this copy and open the new one. After that it updates itself.`;
       else if (c.state === 'ready') status = 'A game update is downloaded: restart to use it.';
       else if (c.state === 'downloading' || s.state === 'downloading') status = `Downloading an update… ${Math.round(100 * Math.max(c.progress || 0, s.progress || 0))}%`;
       else if (c.state === 'checking' || s.state === 'checking') status = 'Checking…';
@@ -69,8 +67,8 @@ function desktopUpdatePopupFor(info) {
         title: 'Update ready', primary: 'Restart now',
         text: `${name(s.version)} is downloaded.`,
         note: `Restart now saves Kelo-1's progress, closes this copy and opens the new one. ${s.moved
-          ? `This copy's folder couldn't take the new file, so it is saved as ${s.file}. Open it from there from now on.`
-          : `The new file is ${desktopUpdateFileName(s.file)}, next to this one. Open that one from now on.`} ${later}`
+          ? `The new version can't replace this file (a locked folder, or no room), so it is saved as ${s.file}. Open it from there from now on.`
+          : 'The new version then takes the place of this file: same name, same shortcuts.'} ${later}`
       };
       if (s.state === 'ready') return {
         key: `app:${s.version || '?'}`, kind: 'app', action: 'restart',
@@ -88,7 +86,7 @@ function desktopUpdatePopupFor(info) {
         key: `portable:${s.version || '?'}`, kind: 'portable', action: 'close', link: true,
         title: 'New version: one time by hand', primary: 'OK',
         text: `${name(s.version)} is out. This portable copy is too old to fetch it.`,
-        note: `Do this once: download Kelo-1-World-Portable-${s.version || ''}.exe from the address below, close this copy and open the new file. Kelo-1's memory and your settings carry over. From then on the app downloads its updates itself. These steps stay in Settings.`
+        note: `Do this once: download Kelo-1-World-Portable.exe from the address below, close this copy and open the new file. Kelo-1's memory and your settings carry over. From then on the app downloads its updates itself. These steps stay in Settings.`
       };
       return null;
     }

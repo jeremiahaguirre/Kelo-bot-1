@@ -1,7 +1,7 @@
 'use strict';
 
 // Layout step 4 (real sizes): door 4, between the shop and the wing, is 4.2 m (6.72 units) wide, with a
-// clear 5.6 x 5.6-unit turning box on each side. The drive-through still runs on the car elevator's line
+// clear 5.6 x 5.6-unit turning box on each side. The drive-through still runs on the freight elevator's line
 // inside the opening. Measured against the forklift's own obstacle list (wsObstacles, floor 1).
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
@@ -29,7 +29,7 @@ describe('door 4 and its turning boxes', () => {
     assert.ok(Math.abs(r.door.w / 1.6 - 4.2) < 1e-9, `${r.door.w} units`);
     assert.ok(r.door.x + r.door.w / 2 <= r.inX + 1e-9, 'the opening ends at the shop\'s east wall');
     // the drive-through's widest vehicle (the elevator platform, 4.0) fits inside the opening on its line
-    assert.ok(r.lane - 2.0 >= r.door.x - r.door.w / 2 && r.lane + 2.0 <= r.door.x + r.door.w / 2, 'the car elevator\'s line runs through the door');
+    assert.ok(r.lane - 2.0 >= r.door.x - r.door.w / 2 && r.lane + 2.0 <= r.door.x + r.door.w / 2, 'the freight elevator\'s line runs through the door');
   });
 
   it('has a 5.6 x 5.6 turning box each side, centred on the door', () => {

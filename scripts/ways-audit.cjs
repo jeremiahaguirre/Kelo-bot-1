@@ -68,11 +68,11 @@ async function audit({ literals, builds, dry }) {
     // (the shortest there is, over a fine grid round the same things with the same room: is it the way or the floor's layout?)
     let best = null;
     if (route && len > straight * 2.5) {
-      const C = 0.12, m = 8, x0 = Math.min(from.x, to.x) - m, z0 = Math.min(from.z, to.z) - m, W = Math.ceil((Math.abs(from.x - to.x) + 2 * m) / C), H = Math.ceil((Math.abs(from.z - to.z) + 2 * m) / C);
-      const r0 = rooms[rooms.findIndex(r => r1(r * k * 10) / 10 === room)], cs = site.obstacles().map(c => { const n = Math.min(Math.hypot(from.x - c.x, from.z - c.z), Math.hypot(to.x - c.x, to.z - c.z)); return { x: c.x, z: c.z, r: n > c.r ? Math.min(c.r + r0, n - 0.02) : 0 }; });
+      const C = 0.06, m = 6 + straight, x0 = Math.min(from.x, to.x) - m, z0 = Math.min(from.z, to.z) - m, W = Math.ceil((Math.abs(from.x - to.x) + 2 * m) / C), H = Math.ceil((Math.abs(from.z - to.z) + 2 * m) / C);
+      const r0 = rooms[rooms.findIndex(r => r1(r * k * 10) / 10 === room)], cs = site.obstacles().map(c => { const n = Math.min(Math.hypot(from.x - c.x, from.z - c.z), Math.hypot(to.x - c.x, to.z - c.z)); return { x: c.x, z: c.z, r: n > c.r ? Math.min(c.r + r0, n - 0.02) - 0.06 : 0 }; });
       const at = (x, z) => Math.round((z - z0) / C) * W + Math.round((x - x0) / C), g = new Float32Array(W * H).fill(Infinity), shut = new Uint8Array(W * H), q = [[]];
       for (const c of cs) for (let z = Math.max(0, Math.floor((c.z - c.r - z0) / C)); z < Math.min(H, (c.z + c.r - z0) / C + 1); z++) for (let x = Math.max(0, Math.floor((c.x - c.r - x0) / C)); x < Math.min(W, (c.x + c.r - x0) / C + 1); x++) if (Math.hypot(x0 + x * C - c.x, z0 + z * C - c.z) < c.r) shut[z * W + x] = 1;
-      const a = at(from.x, from.z), b = at(to.x, to.z); g[a] = 0; q[0].push(a);   // (buckets of 0.12 u)
+      const a = at(from.x, from.z), b = at(to.x, to.z); g[a] = 0; q[0].push(a);   // (buckets of a cell)
       for (let i = 0; i < q.length && g[b] === Infinity; i++) for (const u of q[i] || []) { if (g[u] < i * C - 1e-4) continue; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) { const x = u % W + dx, z = (u / W | 0) + dz, v = z * W + x; if (x < 0 || z < 0 || x >= W || z >= H || shut[v]) continue; const d = g[u] + C * Math.hypot(dx, dz); if (d < g[v] - 1e-4) { g[v] = d; const n = Math.max(i, Math.floor(d / C)); (q[n] = q[n] || []).push(v); } } }
       best = r1(g[b]);
     }

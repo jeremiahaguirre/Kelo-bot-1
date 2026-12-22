@@ -475,6 +475,38 @@ function interiorBuildInside(key) {
       return g;
     }
 
+// --- The room's light: on while he is in it --------------------------------------------------
+// One lamp for the three rooms (he is in one at a time), shown only during a visit: it takes the place of one of
+// the stand-ins js/shaderwarm.js keeps, so the number of lights, and with it every shader, stays as it was.
+// It comes up and goes down over about half a second.
+const INTERIOR_LAMP = { cafe: 0xffd9a8, cyber: 0xdfeaff, post_office: 0xfff0d8, up: 0.5, down: 0.35 };
+let interiorLamp = null;
+function interiorLampFrame(now) {
+      const v = interiorVisitNow, room = v && interiorRooms[v.key], on = Boolean(room && room.inside && room.inside.visible);
+      if (!interiorLamp) {
+        if (!on || typeof KELO_LIGHTING === 'undefined') return;
+        interiorLamp = new THREE.PointLight(0xffffff, 0, 11, KELO_LIGHTING.lamps.townRoom.decay);
+        interiorLamp.visible = false;
+        interiorLamp.userData.k = 0;
+        scene.add(interiorLamp);
+      }
+      const L = interiorLamp, U = L.userData, dt = Math.min(0.1, Math.max(0, (now - (U.at || now)) / 1000));
+      U.at = now;
+      if (!on && !L.visible) return;
+      if (on && U.key !== v.key) {
+        const S = INTERIOR_SPECS[v.key], k = interiorScale(v.key), p = interiorPoint(v.key, { x: 0, z: 0, y: S.H - 0.45 });
+        U.key = v.key; U.k = 0;
+        L.position.set(p.x, p.y, p.z);
+        L.distance = Math.hypot(S.w, S.d) * k * 0.9;
+        L.color.setHex(INTERIOR_LAMP[v.key] || 0xffffff);
+      }
+      U.k = Math.max(0, Math.min(1, U.k + (on ? dt / INTERIOR_LAMP.up : -dt / INTERIOR_LAMP.down)));
+      L.intensity = KELO_LIGHTING.lamps.townRoom.intensity * U.k * U.k * (3 - 2 * U.k);
+      L.visible = on || U.k > 0;
+      if (!L.visible) U.key = null;
+    }
+if (typeof keloEveryFrame === 'function') keloEveryFrame(interiorLampFrame);
+
 // Show the inside (front wall and roof hidden) or the closed building
 function interiorShow(key, open) {
       const room = interiorRooms[key];
@@ -892,15 +924,34 @@ async function interiorAtMailbox(v, S, room) {
 // --- Hooks into the existing trips ---------------------------------------------------------------
 // Arriving at one of these doors means going in: the wait ends once he is seated (or at his box),
 // so whatever the trip does next happens inside
+// (he is there already: the answer comes at once, but after a few such answers one right behind the other each waits
+// a moment. A trip waiting for him to come its way asks until he does, js/workshopnorth.js wnWaitWhileWalking; with
+// another trip having seated him at NetNode it asked without a pause, and the page stood still for 15 s)
+let interiorQuickAt = -1e9, interiorQuickN = 0;
+async function interiorWaitBreath(asked) {
+      if (Date.now() - asked > 20) { interiorQuickN = 0; return; }
+      interiorQuickN = asked - interiorQuickAt < 100 ? interiorQuickN + 1 : 0;
+      if (interiorQuickN > 8) await tripPause(50);
+      interiorQuickAt = Date.now();
+    }
 const interiorBaseWait = typeof waitForArrival === 'function' ? waitForArrival : null;
 if (interiorBaseWait) {
   waitForArrival = async function (timeoutMs = 15000) {
     const key = interiorKeyForTarget(state.targetPos);
-    if (!key) return interiorBaseWait(timeoutMs);
+    if (!key) {
+      const asked = Date.now(), there = await interiorBaseWait(timeoutMs);
+      await interiorWaitBreath(asked);
+      return there;
+    }
     interiorLastExit = null;
     try {
       let v = interiorVisitNow;
-      if (v && v.key === key && !v.leaving) { await interiorAwaitReady(v); return true; }
+      if (v && v.key === key && !v.leaving) {
+        const asked = Date.now();
+        await interiorAwaitReady(v);
+        await interiorWaitBreath(asked);
+        return true;
+      }
       if (v && v.leaving) await Promise.race([v.done, tripPause(20000)]);
       // (his mail run used to give up after 15 s on the way; he finishes the walk and goes in)
       const ms = key === 'post_office' ? Math.max(timeoutMs, 45000) : timeoutMs, until = Date.now() + ms;

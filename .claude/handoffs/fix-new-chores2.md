@@ -16,7 +16,7 @@ Chat hooks (js names; Bug fixes world+chat owns the words), each returns { ok, r
 Next:
 1. Solar panel: house.js `solar1`, 1.8 x 1.4 u at house-local (2.3, -1.2), on the flat roof. Plan (not built): a 20 ft extension ladder (3.05 m shut) at the east wall, foot about 1.4 u out from the roof edge at local x 4.85 (free lawn there), he climbs, stands on a rung and scrubs with a 1.7 m brush pole (41 cm brush) in both hands. Models go in tools/blender/buildings/chore_handtools.py; hang both on the yard shelter's outside. No climbing act exists in kelo-clips.js (searched "climb", "ladder"). Post Office request through choreAskForTool. Dirt on the panel that wears off as he scrubs. Not in rain, snow or dark. Clone the CHORE_TOOLS pattern only for pushed machines.
 2. Run both snow parts in one go ("both" in snow.cjs), and reading for its full 10 leaves.
-3. Full gates once: npm test, build:site, build:web, smoke, old save from main.
+3. (Affected tests at 8140717: one failure, building-footprints did not know the two hand tools; list extended, that file passes since.) Full gates once: npm test, build:site, build:web, smoke, old save from main.
 
 Open findings, unverified:
 - readABook laying the book down when his way back is blocked, a reload half way through any chore, adult-size Kelo (?keloadult=1): written, never run live.

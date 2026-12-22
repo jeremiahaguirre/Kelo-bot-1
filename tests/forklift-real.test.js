@@ -65,6 +65,25 @@ describe('The forklift, its forks and its loads (BUG-169 to 171)', () => {
     });
   }
 
+  it('on the yard\'s slope the forks stay level and in the openings all the way in and out', () => {
+    const r = J(`(() => { __see = null; const out = []; for (const make of [() => palletModel('machine parts'), () => palletModel('big casting for the gantry mill'), poCrateModel]) {
+        const o = make(); if (!o.userData.poCrate) o.scale.setScalar(FORKLIFT_SCALE); const back = flUseLoad(o.userData.skid ? 'casting' : 'parts'), load = FL_SIZE.load; back();
+        o.position.set(3 + load, 0.3, 5); scene.add(o); FM.rotation.order = 'YXZ'; let worst = 0;
+        // (the ground falls away from the load at up to 4 degrees as it rolls in: the yard at the crate pad)
+        for (let i = 0; i <= 20; i++) { const back = 2 * (1 - i / 20), pitch = 0.07 * (0.4 + 0.6 * i / 20); FM.position.set(3 - back, 0.3 - 0.07 * (1.3 + back * 0.5), 5); FM.rotation.set(0, 0, pitch); FM.updateMatrixWorld(true);
+          forkliftMast(FV, flEntryH(FV, o), flLevelTilt(FV)); worst = Math.max(worst, into(o)); }
+        scene.remove(o); out.push(worst); } FM.rotation.set(0, 0, 0); return out; })()`);
+    r.forEach(w => assert.ok(w < 0.2, `forks ${w} cm into it`));
+  });
+
+  it('a casting on its skid can be fetched off the Post Office\'s pad and out of the bay to the gantry mill, every pose clear', async () => {
+    const r = JSON.parse(await run(`(async () => { const C = FORKLIFT_CHARGER.park, S = WORKSHOP_SITE, what = 'big casting for the gantry mill', site = workshopSite(), out = {}; FM.position.set(C.x, 0.17, C.z); FM.rotation.set(0, C.rotY, 0); workshopTrip.vehicle = FV;
+      const back = flUseLoad(what), pd = northBuildingPD().find(q => q.key === 'A1'), a = flPDSpot(pd);
+      for (const [w, to, dest] of [['pad', 'bay', wsSkidSpot('bay')], ['bay', 'A1', { x: S.x + a.x, z: S.z + a.z, ry: pd.ry, y: 0 }]]) { const p = await wsSkidPlan(site, FV, { where: w, key: 'bigCasting', name: 'x' }, wsSkidSpot(w), dest, what, w, to, to); out[w] = p.fail || p.legs.map(l => l.kind).join(' '); }
+      back(); workshopTrip.vehicle = null; return JSON.stringify(out); })()`));
+    assert.deepEqual(r, { pad: 'drive lift back drive lower back drive', bay: 'drive lift back drive lower back drive' });
+  });
+
   it('one pallet is one thing: off the racking, into the free place in the hangar, back, and never two on one spot', async () => {
     const r = JSON.parse(await run(`(async () => {
       state.workshop.pallets = []; delete state.workshop.rack; flRackPallets.fill(null); forkliftPlacedPallets.length = 0; flRackDraw(); flRackDraw();

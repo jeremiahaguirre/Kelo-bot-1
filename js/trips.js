@@ -949,15 +949,14 @@ function tripSetRiding(v, slow = 1) {
 
 async function tripBoard(v, label) {
       if (state.riding !== v.id) {
-        if (state.riding) tripExitVehicle(state.vehicles.find(o => o.id === state.riding));
+        if (state.riding) await tripExitVehicle(state.vehicles.find(o => o.id === state.riding));
         state.moodTitle = `Walking to the ${tripPlain(v.name).toLowerCase()}`;
         renderAllUI();
         await tripGoTo(boardingSpot(v), 60000);
         if (!keloAtVehicle(v) && !(await keloWalkUpTo(v))) return keloCantReach(v);
         tripSetRiding(v, state.tripState && state.tripState.hitch && state.tripState.hitch.tow === v.id ? 0.8 : 1);
-        state.botPos = { x: v.x, z: v.z };
-        state.targetPos = { ...state.botPos };
         state.botRotY = (v.rotY || 0) + Math.PI / 2;
+        await vehClimbIn(v);   // (along the climb-in, js/vehicles.js, not set into the seat at once)
       }
       if (label) { state.moodTitle = label.slice(0, 80); renderAllUI(); }
       return true;
@@ -978,7 +977,7 @@ async function tripDrive(v, pts, label) {
       return driven;
     }
 
-function tripExitVehicle(v) {
+async function tripExitVehicle(v) {
       if (!v) return;
       if (state.riding === v.id) {
         v.x = Math.round(state.botPos.x * 10) / 10;
@@ -990,7 +989,7 @@ function tripExitVehicle(v) {
       state.ridingMode = null;
       renderVehicles3D();
       const type = vehicleTypeFor(v.name);
-      if (!type || type.mode !== 'water') state.botPos = boardingSpot(v);
+      if (!type || type.mode !== 'water') await vehClimbOut(v);   // (out beside the door along the climb, js/vehicles.js)
       state.targetPos = { ...state.botPos };
     }
 
@@ -1097,7 +1096,7 @@ async function tripLoad(cargo, trailer, label) {
       const side = { x: trailer.x + Math.sin(b) * 2.2, z: trailer.z + Math.cos(b) * 2.2 };
       // (off the deck beside the trailer: a step down from the seat, or a walk round from the winch)
       const fromSeat = vehicleKindKey(cargo.name) !== 'boat';
-      if (fromSeat && Math.hypot(state.botPos.x - side.x, state.botPos.z - side.z) <= KELO_MOUNT_REACH) { state.botPos = side; state.targetPos = { ...side }; }
+      if (fromSeat && Math.hypot(state.botPos.x - side.x, state.botPos.z - side.z) <= KELO_MOUNT_REACH) { vehClimbStart(cargo, 'out', state.botPos, side); await vehWaitClimb(); state.targetPos = { ...state.botPos }; }
       else await keloGoTo(side);
       renderAllUI();
       await tripSleep(600);
@@ -1122,9 +1121,10 @@ async function tripUnload(cargo, trailer, waterAt = null) {
       if (!keloAtVehicle(cargo) && !(await keloWalkUpTo(cargo))) return keloCantReach(cargo);
       delete ts.loads[trailer.id];
       tripRampDown(trailer, true);
-      state.botPos = { x: deck.x, z: deck.z };
       tripSetRiding(cargo, 0.3);
       state.botRotY = b + Math.PI / 2;
+      vehClimbStart(cargo, 'in', state.botPos, deck);
+      await vehWaitClimb();
       state.moodTitle = `Backing the ${plain} down the ramp`;
       state.speechBubble = 'Easy... easy... and down.';
       renderAllUI();
@@ -1197,7 +1197,7 @@ async function tripBogDown(v, originLabel) {
         state.speechBubble = `The track's just spinning and grinding on the gravel. It barely moved. A ${plain} is made for snow: on dry ground it bogs down and wrecks its track.`;
         renderAllUI();
         await tripSleep(6000);
-        tripExitVehicle(v);
+        await tripExitVehicle(v);
         ts.bogged.snowmobile = Date.now();
         state.diaryEntries.unshift({
           time: originLabel, location: currentPlaceLabel(), mood: `😣 The ${plain} bogged down`.slice(0, 80),
@@ -1206,7 +1206,7 @@ async function tripBogDown(v, originLabel) {
         });
         savePersistentBrainState();
       } finally {
-        if (state.riding === v.id) tripExitVehicle(v);
+        if (state.riding === v.id) await tripExitVehicle(v);
         state.isPracticing = false;
       }
     }
@@ -1298,7 +1298,7 @@ async function takeTrip(name, to = null, why = '', originLabel = 'Taking a Trip'
         renderAllUI();
         return true;
       } finally {
-        if (state.riding) tripExitVehicle(state.vehicles.find(o => o.id === state.riding));
+        if (state.riding) await tripExitVehicle(state.vehicles.find(o => o.id === state.riding));
         tripRig.ramp = null; tripRig.slide = null;
         state.isPracticing = false;
         state.microPose = 'normal';
@@ -1307,8 +1307,8 @@ async function takeTrip(name, to = null, why = '', originLabel = 'Taking a Trip'
 
 // A step of a trip he could not do (he could not get to the vehicle): out of whatever he is in, and the trip
 // stops there. False, for takeTrip's turned-back path.
-function tripStop(why) {
-      if (state.riding) tripExitVehicle(state.vehicles.find(o => o.id === state.riding));
+async function tripStop(why) {
+      if (state.riding) await tripExitVehicle(state.vehicles.find(o => o.id === state.riding));
       state.speechBubble = why;
       renderAllUI();
       return false;
@@ -1330,7 +1330,7 @@ async function runDirectTrip(plan) {
         await tripStrap(trailer, true);
       } else {
         await tripDrive(v, [...back.slice(1), home], `Bringing the ${plain} home`);
-        tripExitVehicle(v);
+        await tripExitVehicle(v);
       }
     }
 
@@ -1351,7 +1351,7 @@ async function runHaulTrip(plan) {
       await tripSleep(2500);
       // 1. Hitch up and load
       if (await tripHitchUp(tow, trailer) === false) {
-        tripExitVehicle(tow);
+        await tripExitVehicle(tow);
         state.speechBubble = `I couldn't get the ${tp} lined up with the ${trp}. Something's in the way, so the trip will have to wait.`;
         return false;
       }
@@ -1367,7 +1367,7 @@ async function runHaulTrip(plan) {
         renderAllUI();
         await tripTurnTo(Math.PI / 2);
         await tripReverse(tow, { x: L.x, z: L.backZ }, 1.0);
-        tripExitVehicle(tow);
+        await tripExitVehicle(tow);
         await tripStrap(trailer, false);
         const rear = tripDeckPoints(cargo, trailer);
         if ((await tripUnload(cargo, trailer, { x: rear.foot.x, z: Math.max(L.waterZ, rear.foot.z + 1) })) === false) return tripStop(`I couldn't float the ${cp} off.`);
@@ -1394,7 +1394,7 @@ async function runHaulTrip(plan) {
         } else {
           state.speechBubble = key === 'snowmobile' ? "This is as far as the truck should go. The snow starts right here." : 'Here we are.';
           renderAllUI();
-          tripExitVehicle(tow);
+          await tripExitVehicle(tow);
           await tripSleep(1200);
           await tripStrap(trailer, false);
           if ((await tripUnload(cargo, trailer)) === false) return tripStop(`I couldn't get up to the ${cp} on the ${trp}.`);
@@ -1428,13 +1428,13 @@ async function runHaulTrip(plan) {
       tripAssumeChains = false;
       const back = tripSimplify(tripPathTo(cells, flood, there) || []);
       if ((await tripDrive(tow, [...back, hitchHome], `Towing the ${cp} home`)) === false) return tripStop(`I can't get over to the ${tp} from here, so the trip stops here.`);
-      tripExitVehicle(tow);
+      await tripExitVehicle(tow);
       tripUnhitch();
       state.speechBubble = `Unhitched. The ${cp} stays strapped on its ${trp} for next time.`;
       renderAllUI();
       await tripSleep(1200);
       if ((await tripDrive(tow, [{ x: towHome.x, z: towHome.z }], `Parking the ${tp}`)) === false) return tripStop(`I can't get over to the ${tp} from here, so the trip stops here.`);
-      tripExitVehicle(tow);
+      await tripExitVehicle(tow);
       tow.x = towHome.x; tow.z = towHome.z; tow.rotY = towHome.rotY;
       renderVehicles3D();
       return !plan.turnedBack;

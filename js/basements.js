@@ -1240,6 +1240,10 @@ async function runIndoorTrip(siteKey, jobs) {
         await tripWalk([...back, ...site.walkIn.slice().reverse().map(p => siteToWorld(site, p.x, p.z, p.y)), outside]);
         return true;
       } finally {
+        // (cut short part way on the ground floor: he still walks out by the door, never put outside at once)
+        if (indoorTrip.active && indoorTrip.pos && level === 0 && Math.hypot(indoorTrip.pos.x - outside.x, indoorTrip.pos.z - outside.z) > 0.3) {
+          try { await tripWalk([...routeInside(site, cur, hub).map(p => atFloor(p, 0)), ...site.walkIn.slice().reverse().map(p => siteToWorld(site, p.x, p.z, p.y)), outside]); } catch (e) { console.warn('basement trip walk out', e); }
+        }
         // However the trip ended, he is back up at the door and nothing underground is left showing
         finishSkippedJobs(jobs);
         if (typeof clearKeloReach === 'function') clearKeloReach();
@@ -1273,6 +1277,7 @@ async function runIndoorTrip(siteKey, jobs) {
         indoorTrip.crouch = 0;
         state.basementDepth = 0;
         state.botPos = { x: outside.x, z: outside.z };
+        if (Number.isFinite(indoorTrip.rotY)) state.botRotY = indoorTrip.rotY;   // (facing the way he came out)
         setEarthCut(null);
         clearBasements();
         temps.forEach(t => { if (t.parent) t.parent.remove(t); disposeTree(t); });

@@ -1998,7 +1998,9 @@ async function forkliftNorthCarry(p, sub) {
           const b2 = boardingSpot(v);
           Object.assign(workshopTrip, { active: false, vehicle: null, vehPose: null, forkliftLeg: null });
           indoorTrip.active = false; indoorTrip.site = null; indoorTrip.pose = null;
-          state.botPos = { x: b2.x, z: b2.z }; state.targetPos = { ...state.botPos };
+          state.botPos = { x: v.x, z: v.z };
+          vehClimbStart(v, 'out', state.botPos, b2); await vehWaitClimb();
+          state.targetPos = { ...state.botPos };
         }
         if (typeof renderVehicles3D === 'function') renderVehicles3D();
         if (typeof savePersistentBrainState === 'function') savePersistentBrainState();

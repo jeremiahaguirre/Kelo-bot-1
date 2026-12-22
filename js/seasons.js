@@ -141,7 +141,9 @@ const SNOW_SLOPE_S = 0.35;              // about how long he takes from the top 
 const snowStep = { v: 0, on: false };
 function snowStepFrame(dt) {
       const S = snowStep, p = state.botPos;
-      let want = state.isWalking ? snowDepthFor(p) : 0;
+      // (a scripted walk, js/basements.js indoorTrip, puts him on the ground itself: he goes in after it, not all at once)
+      const wading = state.isWalking && !(typeof indoorTrip !== 'undefined' && indoorTrip.active);
+      let want = wading ? snowDepthFor(p) : 0;
       if (want && typeof keloMotion !== 'undefined') {
         const far = Math.max(0.5, (keloMotion.speed || 0) * SNOW_SLOPE_S), h = keloMotion.heading || 0;
         snowAhead.x = p.x + Math.sin(h) * far; snowAhead.z = p.z + Math.cos(h) * far;
@@ -149,7 +151,7 @@ function snowStepFrame(dt) {
       }
       const most = SNOW_SINK / SNOW_SLOPE_S * dt;
       S.v += Math.max(-most, Math.min(most, want - S.v));
-      if (!state.isWalking) S.v = 0;                                              // (standing, he is on top of it: js/scene.js)
+      if (!wading) S.v = 0;                                              // (standing, he is on top of it: js/scene.js)
       S.on = true;
     }
 const snowAhead = { x: 0, z: 0 };

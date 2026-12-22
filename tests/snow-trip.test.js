@@ -141,7 +141,10 @@ describe('the edge of the deep snow', () => {
       roadSurfaceTopAt = (x, z) => (x > 10 ? 0 : null); keloMotion.speed = 2.35; keloMotion.heading = Math.PI / 2;
       let step = 0, onRoad = 0, deepest = 0, last = 0; state.botPos = { x: 4, z: -60 };
       for (let i = 0; i < 260; i++) { state.botPos.x += 2.35 / 60; snowStepFrame(1 / 60); const v = snowSink(state.botPos); step = Math.max(step, Math.abs(v - last)); deepest = Math.max(deepest, v); if (state.botPos.x > 10) onRoad = Math.max(onRoad, v); last = v; }
-      return JSON.stringify({ step, onRoad, deepest }); })()`));
+      state.botPos = { x: 4, z: -60 }; indoorTrip.active = true; for (let i = 0; i < 60; i++) snowStepFrame(1 / 60); const trip = snowSink(state.botPos); indoorTrip.active = false;
+      snowStepFrame(1 / 60); const after = snowSink(state.botPos);
+      return JSON.stringify({ step, onRoad, deepest, trip, after }); })()`));
+    assert.ok(r.trip === 0 && r.after < 0.03, JSON.stringify(r));
     assert.ok(r.step < 0.03 && r.onRoad < 0.03 && Math.abs(r.deepest - 0.45) < 1e-9, JSON.stringify(r));
   });
 });

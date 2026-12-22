@@ -142,7 +142,7 @@ function floorJoins(m) { return m.onBeforeCompile === floorShader && !('KELO_FLO
 // laid from. turn: degrees the pieces are turned. size, joint, check: other than the table's. still: false for a floor that
 // moves (a lift, a railway car): laid on the thing itself. own: a material nobody shares (its opacity changes).
 // fit: [w, d] world units of the room: big slabs get the size that divides it evenly. extra: other material settings.
-const floorShared = new Map(), floorAll = new Set();
+const floorShared = new Map(), floorAll = new Map();
 function floorMaterial(key, opts = {}) {
       const F = { ...FLOORS[key], ...opts }, id = key + JSON.stringify(opts);
       if (!FLOORS[key]) throw new Error('no such floor: ' + key);
@@ -163,14 +163,15 @@ function floorMaterial(key, opts = {}) {
       // (no other look on top: wall finishes, grime and scuffs keep off what is marked here)
       Object.assign(mat.userData, { floor: key, finish: 'floor', lookWear: true, lookWeather: 'none (a floor)', keepLook: true, laTile: 3 });
       Object.defineProperty(mat.userData, 'floorUniforms', { value: U, enumerable: false });
-      Object.defineProperty(mat.userData, 'floorLevel', { value: now => { // the graphics level now: relief and photo, or the drawn picture
+      const level = now => { // the graphics level now: relief and photo, or the drawn picture
         if (now === 'KELO_FLOOR_RICH' in mat.defines && now) return;
         mat.needsUpdate = true;
         if (!now) { delete mat.defines.KELO_FLOOR_RICH; U.floorMap.value = D.map; U.floorMean.value.setScalar(D.mean); U.floorLook.value.y = Math.min(1, F.contrast); return; } // (the drawn pictures are strong already)
         U.floorLook.value.y = F.contrast; mat.defines.KELO_FLOOR_RICH = ''; if (typeof surfNormalFor === 'function') U.floorNor.value = surfNormalFor(D.map);
         const P = surfacePhoto(F.surface, photo); if (P) photo(P);
-      }, enumerable: false });
-      mat.userData.floorLevel(rich); floorAll.add(mat); mat.addEventListener('dispose', () => { if (opts.own) floorAll.delete(mat); }); // (a shared one is handed out again after LA is taken down: it goes on following the graphics level)
+      };
+      level(rich); floorAll.set(mat, level);   // (kept here, not on the material: a copy's userData may be written over)
+      mat.addEventListener('dispose', () => { if (opts.own) floorAll.delete(mat); }); // (a shared one is handed out again after LA is taken down: it goes on following the graphics level)
       mat.onBeforeCompile = floorShader; mat.customProgramCacheKey = () => 'keloFloor';
       mat.clone = () => { const m = floorMaterial(key, { ...opts, own: true }); ['transparent', 'opacity', 'depthWrite', 'side', 'roughness', 'visible'].forEach(k => { m[k] = mat[k]; }); m.color.copy(mat.color); return m; };
       if (!opts.own) floorShared.set(id, mat);
@@ -178,5 +179,5 @@ function floorMaterial(key, opts = {}) {
     }
 if (typeof lookApplyLevelExtras === 'function') {
   const floorBaseLevelExtras = lookApplyLevelExtras;
-  lookApplyLevelExtras = function () { floorBaseLevelExtras.apply(this, arguments); const rich = graphics().normalDetail !== false; floorAll.forEach(m => m.userData.floorLevel(rich)); };
+  lookApplyLevelExtras = function () { floorBaseLevelExtras.apply(this, arguments); const rich = graphics().normalDetail !== false; floorAll.forEach(level => level(rich)); };
 }

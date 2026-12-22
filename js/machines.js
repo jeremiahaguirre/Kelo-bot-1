@@ -1003,6 +1003,7 @@ async function machineStep(ctx, title, ms, anim = null, speech = null) {
         });
         chipPts = new THREE.Points(chipGeo, chipMat);
         chipPts.position.set(0, worktopY + 0.05, 0);
+        chipPts.frustumCulled = false;
         host.add(chipPts);
 
         if (typeof setKeloReach === 'function') {

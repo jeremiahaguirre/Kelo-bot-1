@@ -388,7 +388,7 @@ function surfaceOfFlat(m) {
     }
 function surfaceFlatHere(o) {
       if (typeof SITE === 'undefined' || !SITE.valley || (typeof LA_LAYER !== 'undefined' && o.layers.isEnabled(LA_LAYER))) return false;
-      const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); _surfP.copy(g.boundingSphere.center).applyMatrix4(o.matrixWorld);
+      _surfP.copy(perfBallOf(o).center).applyMatrix4(o.matrixWorld);
       const { x, z } = _surfP, V = SITE.valley, room = B => typeof B !== 'undefined' && Math.abs(x - B.x) < B.w / 2 - 0.3 && Math.abs(z - B.z) < B.d / 2 - 0.3;
       if (x < V.minX || x > V.maxX || z < V.minZ || z > V.maxZ) return false;
       return !(typeof WORKSHOP_SITE !== 'undefined' && room(WORKSHOP_SITE)) && !(typeof NORTH_BUILDING !== 'undefined' && room(NORTH_BUILDING));

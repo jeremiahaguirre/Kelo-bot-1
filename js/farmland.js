@@ -590,7 +590,7 @@ function farmSinkOldGround() {
           o.getMatrixAt(i, mtx); p.setFromMatrixPosition(mtx);
           if (p.x > C.minX && p.x < C.maxX && p.z > C.minZ && p.z < C.maxZ) { o.setMatrixAt(i, zero); n++; }
         }
-        if (n) o.instanceMatrix.needsUpdate = true;
+        if (n) { o.instanceMatrix.needsUpdate = true; perfInstanceBounds(o); }
         farmSunk.add(o);
       });
     }
@@ -690,24 +690,8 @@ function farmRefreshWild() {
           mesh.setMatrixAt(i, m);
         });
         mesh.instanceMatrix.needsUpdate = true;
-        mesh.computeBoundingSphere ? mesh.computeBoundingSphere() : null;
-        farmInstancedBounds(mesh);
+        perfInstanceBounds(mesh);
       });
-    }
-// Instanced meshes: a bounding sphere/box over every copy, so frustum culling and js/chunks.js see them
-function farmInstancedBounds(mesh) {
-      const box = new THREE.Box3(), m = new THREE.Matrix4(), v = new THREE.Vector3();
-      mesh.geometry.computeBoundingSphere();
-      const r = mesh.geometry.boundingSphere.radius * 2;
-      for (let i = 0; i < mesh.count; i++) {
-        mesh.getMatrixAt(i, m); v.setFromMatrixPosition(m);
-        if (m.elements[0] === 0 && m.elements[5] === 0) continue;
-        box.expandByPoint(v);
-      }
-      if (box.isEmpty()) box.set(new THREE.Vector3(), new THREE.Vector3());
-      box.expandByScalar(r);
-      mesh.geometry.boundingBox = box;
-      mesh.geometry.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
     }
 
 // The lane's gravel and the farm roads (one mesh), drawn as built
@@ -840,7 +824,7 @@ function farmBuildFence() {
       posts.forEach(([x, y, z], i) => { m.makeTranslation(x, y - 0.1, z); pm.setMatrixAt(i, m); });
       pm.count = posts.length;
       pm.castShadow = true;
-      farmInstancedBounds(pm);
+      perfInstanceBounds(pm);
       farmFenceGroup.add(pm);
       // the woven wire: a thin see-through band between posts (a wire texture would be one more texture
       // to load; lines of strands read the same from a few metres away)
@@ -940,7 +924,7 @@ function farmBuildStakes() {
       const mesh = new THREE.InstancedMesh(merged, new THREE.MeshStandardMaterial({ color: 0xff6a1a, roughness: 0.7 }), spots.length);
       const m = new THREE.Matrix4();
       spots.forEach(([x, z], i) => { m.makeTranslation(x, getAnalyticalGroundHeight(x, z), z); mesh.setMatrixAt(i, m); });
-      farmInstancedBounds(mesh);
+      perfInstanceBounds(mesh);
       mesh.name = 'farmStakes';
       farmStakeMesh = mesh;
       farmGroup.add(mesh);

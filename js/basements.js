@@ -679,8 +679,7 @@ function setEarthCut(site, level) {
       scene.traverse(m => {
         if (!m.isMesh || !m.visible || m === earthCut.trench) return;
         for (let a = m; a; a = a.parent) if (a === site.group || a === keloGroup) return;
-        if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
-        if (m.geometry.boundingSphere.radius > 4) return;
+        if (perfBallOf(m).radius > 4) return;
         m.getWorldPosition(p);
         if (p.x < minX || p.x > maxX || p.z < backZ || p.y < bottom - 1) return;
         if (lower(p.z) < getIslandGroundHeight(p.x, p.z) - 0.05) { m.visible = false; earthCut.hidden.push(m); }

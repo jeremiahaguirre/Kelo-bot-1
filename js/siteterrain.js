@@ -196,5 +196,5 @@ function siteMeadowTreesLaSync(on) {
       on = Boolean(on);
       if (!T || T.la === on) return;
       T.la = on;
-      [T.crowns, T.trunks].forEach(m => { m.count = on ? T.keep : T.n; m.computeBoundingSphere(); });
+      [T.crowns, T.trunks].forEach(m => { m.count = on ? T.keep : T.n; perfInstanceBounds(m); });
     }

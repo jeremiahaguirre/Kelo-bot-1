@@ -173,11 +173,11 @@ function updateShadowCasters() {
         if (!m || m.isMeshBasicMaterial || m.isShaderMaterial || (m.transparent && m.opacity < 0.9) || o.userData.noShadow) return;
         if (o === terrainGroundMesh || (o.geometry && o.geometry.parameters && o.geometry.parameters.width >= 300)) return;
         o.receiveShadow = true;
-        if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
-        const s = o.geometry.boundingSphere ? o.geometry.boundingSphere.radius * Math.max(o.scale.x, o.scale.y, o.scale.z) : 0;
+        const ball = perfBallOf(o);
+        const s = ball ? ball.radius * Math.max(o.scale.x, o.scale.y, o.scale.z) : 0;
         if (s >= min) o.castShadow = true;
         // Small casters (cups, tools, fingers, flowers...) only matter where the camera is looking
-        if (o.castShadow && o.geometry.boundingSphere && o.geometry.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis() < SMALL_CASTER_SIZE) smallCasters.add(o);
+        if (o.castShadow && ball && ball.radius * o.matrixWorld.getMaxScaleOnAxis() < SMALL_CASTER_SIZE) smallCasters.add(o);
       });
     }
 
@@ -1612,7 +1612,7 @@ function updateGrassTufts() {
     const ffGeo = new THREE.BufferGeometry();
     ffGeo.setAttribute('position', new THREE.BufferAttribute(ffPos, 3));
     const ffMat = new THREE.PointsMaterial({ color: 0xfef08a, size: 0.16, transparent: true, opacity: 0, depthWrite: false });
-    fireflies = new THREE.Points(ffGeo, ffMat);
+    fireflies = perfDriftBall(new THREE.Points(ffGeo, ffMat), 1.4);
     scene.add(fireflies);
 
     // 5. Rain puddles along Main Street (open street, clear of every building; js/weather.js scatters the rest)
@@ -1654,7 +1654,7 @@ function updateGrassTufts() {
     const sGeo = new THREE.BufferGeometry();
     sGeo.setAttribute('position', new THREE.BufferAttribute(sPos, 3));
     const sMat = new THREE.PointsMaterial({ color: 0xf59e0b, size: 0.2, transparent: true, opacity: 0.72, depthWrite: false });
-    seasonPts = new THREE.Points(sGeo, sMat);
+    seasonPts = perfDriftBall(new THREE.Points(sGeo, sMat), 6.3);
     seasonPts.visible = false;
     scene.add(seasonPts);
 

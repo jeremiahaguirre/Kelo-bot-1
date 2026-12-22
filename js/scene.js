@@ -503,6 +503,7 @@ function buildHomesteadAndBuildings3D() {
       sparkGeo.setAttribute('position', new THREE.BufferAttribute(sparkPos, 3));
       // Hot orange-white sparks that glow on their own
       weldingSparks = new THREE.Points(sparkGeo, new THREE.PointsMaterial({ color: 0xffc070, size: 0.07, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+      weldingSparks.frustumCulled = false;   // (they go where he works, long after a ball was taken; only shown while he does)
       weldingSparks.userData.vels = sparkVels;
       weldingSparks.visible = false;
       scene.add(weldingSparks);
@@ -525,6 +526,7 @@ function buildHomesteadAndBuildings3D() {
       }
       debrisGeo.setAttribute('position', new THREE.BufferAttribute(debrisPos, 3));
       miningDebrisParticles = new THREE.Points(debrisGeo, new THREE.PointsMaterial({ color: 0xfacc15, size: 0.24 }));
+      miningDebrisParticles.frustumCulled = false;
       miningDebrisParticles.userData.vels = debrisVels;
       miningDebrisParticles.visible = false;
       scene.add(miningDebrisParticles);

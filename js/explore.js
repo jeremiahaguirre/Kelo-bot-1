@@ -1015,8 +1015,7 @@ function exploreArmMeshes(T, reach) {
         // (hidden ones too: a deck that comes on as he passes a floor counts from that frame, see exploreArmShownSolid)
         top.traverse(o => {
           if (!exploreArmSolid(o)) return;
-          if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
-          exploreArmSphere.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld);
+          exploreArmSphere.copy(perfBallOf(o)).applyMatrix4(o.matrixWorld);
           if (exploreArmSphere.radius > 60 || exploreArmSphere.center.distanceTo(T) > exploreArmSphere.radius + R) return;
           L.list.push(o);
         });

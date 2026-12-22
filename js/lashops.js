@@ -1066,6 +1066,26 @@ function laInteriorLight(shop) {
       L.intensity = shop.lightPower !== undefined ? shop.lightPower : 90;
     }
 LA_BUILDERS.push(function laRoomLight(W) { W.roomLight = new THREE.PointLight(0xfff1dc, 0, 46, 1.1); W.group.add(W.roomLight); });
+// The station hall's fifteen ceiling lamps (js/lamap.js laHallInside) glow after dark, but nothing in the hall was lit by them
+// (BUG-149). LA's one room light stands for them too whenever no room has it: up at the hall's ceiling, coming up with the
+// dark, over him when he is in there, and down again with the distance, so it is never seen going on or off
+const LA_HALL_LAMP = { power: 150, near: 45, far: 80, under: 1.6 };
+let laHallLit = false;
+function laHallLightFrame(t, dt) {
+      const W = laWorld, L = W && W.roomLight, H = W && W.station && W.station.hall;
+      if (!L || !H) return;
+      const O = LA_ORIGIN, k = typeof indoorTrip !== 'undefined' && indoorTrip.active ? indoorTrip.pos : camera.position;
+      const away = p => Math.hypot(Math.max(H.x0 + O.x - p.x, 0, p.x - H.x1 - O.x), Math.max(H.z0 + O.z - p.z, 0, p.z - H.z1 - O.z)), d = Math.min(away(k), away(camera.position));
+      const free = !laTrip.room && !laTrip.shot && d < LA_HALL_LAMP.far;
+      // (a room took it, or it is far off: given back, dark unless the room has already set it)
+      if (!free) { if (laHallLit) { laHallLit = false; if (!laTrip.room && !laTrip.shot) L.intensity = 0; } return; }
+      const dark = typeof skyDarkness === 'function' ? skyDarkness() : 0, want = LA_HALL_LAMP.power * Math.max(0, Math.min(1, (dark - 0.1) / 0.4)) * Math.min(1, (LA_HALL_LAMP.far - d) / (LA_HALL_LAMP.far - LA_HALL_LAMP.near));
+      const in3 = (v, a, b) => Math.max(a + 4, Math.min(b - 4, v)), x = in3(k.x - O.x, H.x0, H.x1), z = in3(k.z - O.z, H.z0, H.z1), y = LA_PLATFORM_Y + H.h - LA_HALL_LAMP.under;
+      if (!laHallLit) { laHallLit = true; L.intensity = 0; L.position.set(x, y, z); }
+      const e = 1 - Math.exp(-2 * (dt || 1 / 60));
+      L.position.x += (x - L.position.x) * e; L.position.y = y; L.position.z += (z - L.position.z) * e;
+      L.intensity += (want - L.intensity) * e;
+    }
 
 // A building's inside (fixtures, stock): kept out of the building's own merge, merged by itself after
 // LA is built, and only drawn while the camera is near (or he is inside): far away it is just the shell
@@ -1087,6 +1107,7 @@ function* laFinishInteriors(W) {
       // each roof (slab, ceiling, light panels) folded into a few meshes; it still hides as one when he goes in
       for (const r of (W.roofs || [])) if (r.roof && !r.roof.userData.laMerged) { r.roof.userData.laMerged = true; try { laMergeStatic(r.roof); } catch (e) {} yield; }
       W.ticks.push(laRoomShellFrame);
+      W.ticks.push(laHallLightFrame);
       let next = 0;
       W.ticks.push(t => {
         if (t < next) return;

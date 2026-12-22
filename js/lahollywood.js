@@ -567,7 +567,6 @@ function laBuildSunsetThreads(W, lot) {
       const fs = laSignPlane('FITTING ROOMS', laM(3), laM(0.4), { bg: '#4a1220', fg: '#c9a14a' }); fs.position.set(fr + laM(5.4), laM(3.0), -D + laM(4.3)); inner.add(fs);
       laBox(inner, laM(12), laM(3.0), laM(0.15), maroonDark, -Wd / 2 + laM(7), laM(1.5), -D + laM(4.5));
       const st = laSignPlane('STOCK', laM(1.6), laM(0.4), { bg: '#4a1220', fg: '#c9a14a' }); st.position.set(-Wd / 2 + laM(7), laM(2.6), -D + laM(4.6)); inner.add(st);
-      laMergeStatic(g);
       return {
         id: 'sunsetThreads', name: 'Sunset Threads', g, doorCtrl, door: { x: 0, z: laM(0.5) }, entryIn: { x: 0, z: -laM(2.4) },
         counter: { x: -laM(4.2), z: -laM(14.4), faceY: Math.PI, via: [{ x: 0, z: cross }, { x: -laM(4.2), z: cross }] },
@@ -682,7 +681,6 @@ function laBuildBrightByte(W, lot) {
       const scr = [0x38bdf8, 0x22d3ee, 0xa78bfa, 0x60a5fa].map(c => new THREE.MeshStandardMaterial({ color: 0x0b1220, emissive: c, emissiveIntensity: 1.1, roughness: 0.3 }));
       [-1, 1].forEach(sd => { for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) { const x = sd * (laM(8.2) + i * laM(2.3)); if (Math.abs(x) > Wd / 2 - laM(2.2)) continue; laBox(inner, laM(2.1), laM(1.2), laM(0.08), M.dark, x, laM(2.0 + j * 1.35), -D + laM(0.5)); laBox(inner, laM(1.95), laM(1.08), laM(0.02), scr[(i + j) % 4], x, laM(2.0 + j * 1.35), -D + laM(0.55), { shadow: false }); } });
       [-1, 1].forEach(sd => { laBox(inner, laM(2.6), laM(1.5), laM(0.08), M.dark, sd * laM(3.6), laM(2.2), -D + laM(4.55)); laBox(inner, laM(2.45), laM(1.38), laM(0.02), scr[sd > 0 ? 1 : 2], sd * laM(3.6), laM(2.2), -D + laM(4.6), { shadow: false }); });
-      laMergeStatic(g);
       return {
         id: 'brightByte', name: 'Bright Byte', g, doorCtrl, stock, door: { x: 0, z: laM(0.5) }, entryIn: { x: 0, z: -laM(2.4) },
         counter: { x: laM(5.5), z: -laM(13.4), faceY: Math.PI, via: [{ x: 0, z: cross }, { x: laM(5.5), z: cross }] },
@@ -828,7 +826,6 @@ function laBuildCasaLuz(W, lot) {
       laCounterM(inner, laM(9), -laM(16.2), 4.0, 0.9, wood, terra);
       laBox(inner, Wd - laM(1), laM(3.2), laM(0.15), stucco, 0, laM(1.6), -D + laM(4.0));
       const rs = laSignPlane('REAR STORAGE · LOADING', laM(4), laM(0.4), { bg: '#7a4a26', fg: '#f6efe2' }); rs.position.set(-laM(10), laM(2.6), -D + laM(4.1)); inner.add(rs);
-      laMergeStatic(g);
       return {
         id: 'casaLuz', name: 'Casa Luz', g, doorCtrl, stock, door: { x: 0, z: laM(0.5) }, entryIn: { x: 0, z: -laM(2.4) },
         counter: { x: laM(9), z: -laM(15.0), faceY: Math.PI, via: [{ x: 0, z: cross }, { x: laM(9), z: cross }] },
@@ -945,7 +942,6 @@ function laBuildStarLane(W, lot) {
       for (let k = -1; k <= 1; k++) laCounterM(inner, k * laM(3.0), rear, 2.2, 0.8, white, navy);
       laBox(inner, Wd - laM(1), laM(3.2), laM(0.15), navy, 0, laM(1.6), -D + laM(4.0));
       const sr = laSignPlane('STOCK · STAFF', laM(3), laM(0.4), { bg: '#23306b', fg: '#ffffff' }); sr.position.set(laM(12), laM(2.6), -D + laM(4.1)); inner.add(sr);
-      laMergeStatic(g);
       return {
         id: 'starLane', name: 'Star Lane Souvenirs', g, doorCtrl, stock, door: { x: 0, z: laM(0.5) }, entryIn: { x: 0, z: -laM(2.4) },
         counter: { x: 0, z: rear + laM(1.2), faceY: Math.PI },
@@ -1000,6 +996,8 @@ LA_BUILDERS.push(function* laHollywoodShops(W) {
         const lot = laLot(key);
         try {
           const shop = fn(W, lot);
+          yield;
+          yield* laMergeStaticSteps(shop.g);   // (joined in steps of its own: the whole shop in one was the longest piece of the build)
           W.done[key] = true;
           W.shops[shop.id] = shop;
           const door = laShopToLocal(shop, shop.door.x, shop.door.z + 2.2);

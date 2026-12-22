@@ -136,8 +136,10 @@ function forkliftModel() {
       b.add(mast);
       b.traverse(o => { if (o.isMesh) o.castShadow = true; });
       b.scale.setScalar(FORKLIFT_SCALE);
+      // (matched to forklift.glb at rest, whatever they are doing when it has loaded: js/vehicleglb.js vglbPlan)
+      [mast, carriage].forEach(o => { o.userData.restPos = o.position.clone(); });
       const F = FORKLIFT_SCALE;
-      const fl = miniature(b, { seat: { x: -0.3 * F, y: (1.0 * 1.6 / 1.5) * F - (typeof KELO_SIT_OFFSET === 'number' ? KELO_SIT_OFFSET : 0.3), z: 0 }, mast, carriage, load, beacon, forkL: carriage.userData.tines[0], forkR: carriage.userData.tines[1] });
+      const fl = miniature(b, { seat: { x: -0.3 * F, y: (1.0 * 1.6 / 1.5) * F - (typeof KELO_SIT_OFFSET === 'number' ? KELO_SIT_OFFSET : 0.3), z: 0 }, mast, carriage, load, beacon, rigid: true, forkL: carriage.userData.tines[0], forkR: carriage.userData.tines[1] });
       if (typeof machineMergeStatic === 'function') machineMergeStatic(fl);
       return fl;
     }
@@ -601,7 +603,7 @@ async function flStorePlan(site, v, from, to, pallet, what) {
         { kind: 'lift', say: `Picking up the pallet of ${what}`, ...(from.dy ? {} : { take: { floor: 1 } }) },
         { kind: 'back', poses: out1, loaded: true, say: 'Backing out with the pallet' },
         { kind: 'drive', poses: [...toPre.poses, ...inn], loaded: true, say: `Carrying the pallet of ${what} to ${place(to)}` },
-        { kind: 'lower', y: to.y, say: `Setting the pallet of ${what} down in ${place(to)}` },
+        { kind: 'lower', y: to.y, what, say: `Setting the pallet of ${what} down in ${place(to)}` },
         { kind: 'back', poses: out2, loaded: false, say: 'Backing away from the pallet' },
         { kind: 'drive', poses: home.poses, loaded: false, say: 'Back to the charger' }
       ],
@@ -626,9 +628,9 @@ function flStoreNext(what = null) {
       return { what: rec.what, i, rec, from: { ...flHangarPlace(), x: rec.x - S.x, z: rec.z - S.z, ry: flHeading(Number.isFinite(rec.ry) ? rec.ry : Math.PI) * Math.PI / 2 }, to: flRackPlace(i), obj, crate: rec.crate };
     }
 // The oldest pallet's goods used up: away, to make room for a delivery; only one that nobody has in view. True when one went
-function flUsedUp() {
+function flUsedUp(hangarOnly = false) {
       const rack = flRackState(), rec = flHangarRecord(), hourMs = (typeof WORLD_DAY_MS === 'number' ? WORLD_DAY_MS : 12 * 3600000) / 24;
-      const all = rack.map((r, i) => r && { r, i, obj: flRackPallets[i] }).filter(Boolean);
+      const all = hangarOnly ? [] : rack.map((r, i) => r && { r, i, obj: flRackPallets[i] }).filter(Boolean);
       if (rec) all.push({ r: rec, i: -1, obj: forkliftPlacedPallets.find(o => o && o.parent === scene && Math.hypot(o.position.x - rec.x, o.position.z - rec.z) < 0.5) });
       const old = all.filter(a => Date.now() - (a.r.at || 0) > hourMs && !flSeen(a.obj)).sort((a, b) => (a.r.at || 0) - (b.r.at || 0))[0];
       if (!old) return false;
@@ -742,8 +744,12 @@ async function forkliftFetchPoCrate(originLabel = 'Fetching a crate from the Pos
       const C = SITE.poCratePad;
       // (its place in the hangar first: the pallet there onto the racking, or the oldest one's goods are used up by now)
       if (!flHangarFree()) {
-        if (!v.flCrate && flRackState().includes(null)) return (await forkliftMovePallet()) === true ? 'made room' : false;
-        if (!flUsedUp() || (!flHangarFree() && !v.flCrate)) { state.speechBubble = 'There is no free place in the hangar for the crate yet. It waits on the pad.'; return 'no room'; }
+        // (with the crate on its forks already it can move nothing else: only the hangar's own pallet can make room then)
+        const away = async () => (await forkliftMovePallet()) === true ? 'made room' : false, room = () => !v.flCrate && flRackState().includes(null);
+        if (room()) return away();
+        flUsedUp(Boolean(v.flCrate));
+        if (room()) return away();
+        if (!flHangarFree()) { state.speechBubble = 'There is no free place in the hangar for the crate yet. It waits on the pad.'; return 'no room'; }
       }
       forkliftBusy = true;
       state.isPracticing = true;

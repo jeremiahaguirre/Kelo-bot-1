@@ -178,6 +178,7 @@ async function liftPalletHome(site, v) {
       await forkliftDrivePoses(v, [here, ...road.poses], true);
       tripMood('Forklift: in at the hangar door and back to its charger');
       await forkliftDrivePoses(v, [road.poses[road.poses.length - 1], ...leg.poses], true);
+      await flMastTo(v, () => ({ h: 0, t: flLevelTilt(v) }), 300);
       v.plugged = true;
       forkliftChargerShow(v);
       return true;

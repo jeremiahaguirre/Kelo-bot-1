@@ -887,11 +887,13 @@ async function projectForkliftCarryTo(v, load, to, name, stopped = () => false) 
         const m = vehicleMeshes[v.id], car = m.userData.carriage, h0 = car.position.y;
         const b = new THREE.Box3().setFromObject(wip), g = getIslandGroundHeight((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2);
         // (the forks lowered by the height of its underside over the ground: it stands on its feet)
-        const hTouch = Math.max(0, projectMastFor(v, projectForkY(v, h0) - (b.min.y - g)));
-        await forkliftAnim(Math.max(400, (h0 - hTouch) * 2500), k => forkliftMast(v, h0 + (hTouch - h0) * k, 0.08 * (1 - k)));
+        // (level first, then down: until the mast is there, js/forklift.js flMastTo, so it does not drop the last of it)
+        const rest = () => new THREE.Box3().setFromObject(wip).min.y - g;
+        await flMastTo(v, () => ({ h: h0, t: flLevelTilt(v) }), 500);
+        for (let i = 0; i < 2; i++) { const h1 = Math.max(-0.03, m.userData.carriage.position.y - rest() / FORKLIFT_SCALE); await flMastTo(v, () => ({ h: h1, t: flLevelTilt(v) }), 400); }
         scene.attach(wip);
         wip.position.y += g - new THREE.Box3().setFromObject(wip).min.y;
-        await forkliftAnim(900, k => forkliftMast(v, hTouch * (1 - k), 0));
+        await flMastTo(v, () => ({ h: 0, t: flLevelTilt(v) }), 600);
         const back = { x: v.x - f2.x * 2.5, z: v.z - f2.z * 2.5 };
         await tripReverse(v, back, 0.6);
       } finally {
@@ -936,14 +938,16 @@ async function projectForkliftOut(p, plan, wip, to) {
         try {
           // 2. forks up to the gap under it, in, lift it a few centimetres, back out with it
           say(`Forks under the ${name}`);
-          await forkliftAnim(1500, k => forkliftMast(v, k * hIn, 0));
+          await flMastTo(v, () => ({ h: hIn, t: flLevelTilt(v) }), 900);
           await tripReverse(v, at, 0.6);
           // (to the member above the tines, then on up 0.15: it is carried with its underside that far off the floor)
           const hUp = projectMastFor(v, fit.y + fit.gap + 0.15);
           const m = vehicleMeshes[v.id];
-          await forkliftAnim(Math.max(300, (hUp - hIn) * 2500), k => forkliftMast(v, hIn + (hUp - hIn) * k, 0));
+          // (taken where the forks reach the member above them, then on up with it)
+          const hOn = projectMastFor(v, fit.y + fit.gap);
+          await flMastTo(v, () => ({ h: hOn, t: flLevelTilt(v) }), 300);
           if (m.userData.load) m.userData.load.attach(wip);
-          await forkliftAnim(900, k => forkliftMast(v, hUp, 0.08 * k));
+          await flMastTo(v, () => ({ h: hUp, t: 0.08 }), 900);
           say(`Backing out with the ${name}`);
           await tripReverse(v, near, 0.6);
         } finally {
@@ -1845,16 +1849,22 @@ async function megaHaulLoads(p, g, a, idx, work) {
           if (p.status !== 'gathering') return 'interrupted';
           const m = typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[fl.id] : null;
           const pal = typeof palletModel === 'function' ? palletModel(plain) : null;
-          if (pal) flOnForks(fl, pal);
+          // (the pallet of it stands before the forks; taken up to carry)
+          if (m && pal && typeof flTake === 'function') {
+            const f = flFwd(m.rotation.y);
+            pal.scale.setScalar(FORKLIFT_SCALE); pal.rotation.y = m.rotation.y;
+            pal.position.set(m.position.x + f.x * FL_SIZE.load, m.position.y, m.position.z + f.z * FL_SIZE.load);
+            scene.add(pal);
+            await flTake(fl, pal);
+          }
           state.moodTitle = `Carrying ${label} to the ${g.title} site on the forklift`.slice(0, 80);
           renderAllUI();
           await driveVehicle(fl, { x: work.x + 2.5, z: work.z }, `Carrying ${label} on the forklift`);
           if (p.status !== 'gathering') return 'interrupted';
           if (pal && pal.parent) {
             const wp = pal.getWorldPosition(new THREE.Vector3());
-            pal.parent.remove(pal); pal.position.copy(wp);
-            if (typeof FORKLIFT_SCALE === 'number') pal.scale.setScalar(FORKLIFT_SCALE);
-            scene.add(pal); megaSetDown.push(pal);
+            await flSetDown(fl, pal, getIslandGroundHeight(wp.x, wp.z));
+            megaSetDown.push(pal);
           }
           if (typeof forkliftCharge === 'function') fl.charge = Math.max(0, forkliftCharge(fl) - 2);
         } else {

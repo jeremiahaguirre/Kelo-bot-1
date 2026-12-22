@@ -86,7 +86,7 @@ describe('The forklift, its forks and its loads (BUG-169 to 171)', () => {
     r.log.forEach((l, i) => {
       assert.equal(l.ok, true, JSON.stringify(l)); assert.equal(l.n, 2, 'never a third'); assert.equal(l.forks, 0);
       assert.equal(l.rack.filter(Boolean).length + l.floor.length, 2, JSON.stringify(l));
-      assert.equal(l.floor.length, i % 2 ? 0 : 1);
+      assert.equal(l.floor.length, i % 2 ? 0 : 1); assert.ok([...l.rack, ...l.floor].every(w => !w || r.rack0.includes(w)), 'by its own name');
       if (l.floor.length) assert.ok(Math.abs(l.y) < 1e-6, `on the floor: ${l.y}`);
     });
   });
@@ -100,6 +100,21 @@ describe('The forklift, its forks and its loads (BUG-169 to 171)', () => {
         north: at.slice(1).every(a => Math.abs(a[0] - NORTH_HANGAR.x) < NORTH_HANGAR.w / 2 - 1 && Math.abs(a[1] - NORTH_HANGAR.z) < NORTH_HANGAR.d / 2 - 1) }; })()`);
     assert.deepEqual([r.n, r.again, r.len, r.drawn], [6, 0, 6, 6]);
     assert.ok(r.near > 1.9, `apart ${r.near}`); assert.ok(r.park > 2.5, 'off the parts\' place'); assert.ok(r.first < 1e-6, 'the newest in the hangar'); assert.ok(r.north);
+  });
+
+  it('a crate waits for a free place: the hangar\'s pallet goes up on the racking first, else the oldest whose goods are used up goes, never one in view', async () => {
+    const r = JSON.parse(await run(`(async () => { const S = WORKSHOP_SITE, P = flHangarPlace(), out = [], move = forkliftMovePallet; let moved = 0; forkliftMovePallet = async () => { moved++; return true; };
+      const set = (rack, at) => { forkliftPlacedPallets.splice(0).forEach(o => o.parent && o.parent.remove(o)); state.workshop.pallets = [{ what: 'machine parts', x: S.x + P.x, z: S.z + P.z, ry: P.ry, at, store: true }]; state.workshop.rack = rack; liftPalletsRestore(); flRackDraw(); };
+      const FVv = state.vehicles[0]; FVv.charge = 90; state.isBusy = state.isBuilding = state.isPracticing = state.isSleeping = forkliftBusy = false; driveVehicle = async () => false; forkliftGetOff = async () => {};
+      const go = async () => { state.poCrate = { what: 'PA12 powder', at: 1 }; const r = await forkliftFetchPoCrate(); return [r, moved, state.workshop.rack.map(q => q && q.what), state.workshop.pallets.length]; };
+      const now = Date.now(), old = now - 5 * WORLD_DAY_MS;
+      set([null, { what: 'maple lumber', at: now }], now); out.push(await go());
+      set([{ what: 'glass batch', at: now }, { what: 'maple lumber', at: now }], now); out.push(await go());
+      set([{ what: 'glass batch', at: old }, { what: 'maple lumber', at: now }], now); out.push(await go());
+      const seen = flSeen; flSeen = () => true; set([{ what: 'glass batch', at: old }, { what: 'maple lumber', at: now }], now); out.push(await go()); flSeen = seen;
+      forkliftMovePallet = move; return JSON.stringify(out); })()`));
+    assert.equal(r[0][1], 1, 'moved onto the racking'); assert.deepEqual(r[1], [false, 1, ['glass batch', 'maple lumber'], 1], 'all full and new: it waits on the pad');
+    assert.deepEqual(r[2], [false, 2, [null, 'maple lumber'], 1], 'the old one used up, the other moved up'); assert.deepEqual(r[3], [false, 2, ['glass batch', 'maple lumber'], 1], 'not one that is in view');
   });
 
   it('a second\'s stall moves a leg on by a tenth of a second at most', () => {

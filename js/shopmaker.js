@@ -384,14 +384,41 @@ if (typeof WORKSHOP_MACHINES !== 'undefined' && WORKSHOP_MACHINES.edm && !WORKSH
       return {
         title: `Wire EDM cutting ${wsWhat(name)}`, product: name, speech: 'Plate clamped in the tank, wire threaded, and the water rises.',
         stops: [
-          { key, act: async ctx => { await machineStep(ctx, 'Clamping the plate and threading the wire', 2200, null, 'Brass wire threaded top to bottom, the start hole drilled.'); useWorkshopSupply(stock, 1, 'EDM'); useWorkshopSupply('gloves', 1, 'EDM'); return true; } },
+          { key, act: async ctx => { useWorkshopSupply('gloves', 1, 'EDM'); await nitrileFor(ctx, key, 'The tank is wet and full of fine metal dust: gloves on.'); await wshStepIn(ctx, key); await machineStep(ctx, 'Clamping the plate and threading the wire', 2200, null, 'Brass wire threaded top to bottom, the start hole drilled.'); useWorkshopSupply(stock, 1, 'EDM'); return true; } },
           postStop('edm', `Cutting ${wsWhat(name)} out of the plate`, 7000, POST_ANIMS.edm, { part: name, size: 0.14, consume: { edmWire: 1 }, speech: `Thousands of sparks a second, each one taking a speck of ${metal}.` })
         ],
+        collect: ctx => edmCollect(ctx, name),
+        cleanup: typeof wshLetGo === 'function' ? wshLetGo : null,
         finish: () => { addMadeThing(name, 'wire EDM', { emoji: '⚡' }); machineSkill(key, 6); }
       };
     }
   });
 }
+// Its part out of the tank in nitrile gloves, wiped dry and laid on the machine's top beside the tank; the gloves off
+async function edmCollect(ctx, name) {
+      await amStationCollect(ctx, 'Taking the part out of the tank', name, 0.14);
+      const m = ctx.model;
+      if (m && wshHolding() && ctx.walk) {
+        const top = m.userData.edmTop || (m.userData.edmTop = (() => {   // (beside the tank, a hand's breadth in from the front edge)
+          m.updateWorldMatrix(true, true);
+          const d = WORKSHOP_MACHINES.edm.size.d / 2, dn = new THREE.Vector3(0, -1, 0);
+          for (const x of [0.8, 0.95, -0.95, 1.1, -1.1]) for (const z of [d - 0.3, d - 0.4, d - 0.55]) {
+            const hit = new THREE.Raycaster(m.localToWorld(new THREE.Vector3(x, 1.9, z)), dn, 0, 1.4).intersectObject(m, true).find(h => h.object.visible);
+            if (hit && hit.face) return m.worldToLocal(hit.point.clone());
+          }
+          return null;
+        })());
+        if (top) {
+          const def = WORKSHOP_MACHINES.edm, ry = def.at.ry || 0, z = def.size.d / 2 + 0.36, to = (x, zz) => [def.at.x + Math.cos(ry) * x + Math.sin(ry) * zz, def.at.z - Math.sin(ry) * x + Math.cos(ry) * zz];
+          await ctx.walk(...to(top.x, z)); ctx.face(...to(top.x, 0));
+          ctx.say('Wiping it dry', 'Off the plate, wiped dry, on the machine\'s top.');
+          m.children.filter(c => c.userData && c.userData.amKept).forEach(c => m.remove(c));
+          const laid = amPieceLike(carriedObject, m); laid.position.copy(top); laid.visible = false; laid.userData = { amKept: true }; m.add(laid);
+          await ctx.wait(700); await wshPut(laid); laid.visible = true;
+        }
+      }
+      await nitrileDone(ctx);
+    }
 // Vehicle fabrication: the parts are cut on the plasma table, then welded together at the welding table. For an order the
 // welding is its next shop (kept with the order, so a reload between the two loses nothing; one from an old save gets that
 // shop here); one he does without an order is welded as soon as he is free
@@ -404,7 +431,7 @@ if (typeof WORKSHOP_MACHINES !== 'undefined' && WORKSHOP_MACHINES.migtig && !WOR
   Object.assign(WORKSHOP_MACHINES.migtig, {
     emoji: '🔥', noSolo: true, learnAs: 'migtig', skill: 'MIG and TIG welding', wiki: ['Gas metal arc welding', 'Plasma cutting'],
     learned: 'Vehicle fabrication: cut the steel on the plasma table, grind the edges, tack it square, then MIG weld it out, bolt it on and paint it.',
-    needs: ['steelPlate', 'plasmaKit', 'migWire', 'shieldGas', 'weldHelmet', 'gloves'],
+    needs: ['steelPlate', 'plasmaKit', 'migWire', 'shieldGas', 'weldHelmet', 'cutGloves'],
     plan(job) {
       const name = job.product || `A garage-fabricated steel ${String(job.make || 'trailer hitch').replace(/^(an?|the)\s+/i, '')}`;
       return {

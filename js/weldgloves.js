@@ -29,9 +29,11 @@ const NITRILE_GLOVE = Object.assign({}, WELD_GLOVE, {
  
   half: [[-0.165, 0.044, 0.0029], [-0.094, 0.044, 0.0029], [-0.083, 0.051, 0.0029], [-0.06, 0.053, 0.0029], [-0.03, 0.051, 0.0029], [0, 0.049, 0.0029], [0.03, 0.053, 0.0029], [0.066, 0.06, 0.0029]],
   round: [[-0.165, 0.046, 0.024], [-0.094, 0.048, 0.026], [-0.083, 0.05, 0.0275], [-0.06, 0.05, 0.029], [-0.03, 0.05, 0.0295], [0, 0.05, 0.036], [0.02, 0.05, 0.05], [0.066, 0.05, 0.05]],
-  grab: 0.052, peelAt: 0.058, over: 0.24, openFrom: 0.02, openOver: 0.03, wrinkle: 0.35, fing: { w: 0.97, h: 5.6, tw: 1, th: 5.8 }, fore: 0.0022, thumbIn: 0.012
+  grab: 0.052, peelAt: 0.058, over: 0.24, openFrom: 0.02, openOver: 0.03, wrinkle: 0.35, fing: { w: 0.97, h: 5.6, tw: 1, th: 5.8 }, fore: 0.0042, thumbIn: 0.012
 });
 const nitrileGloves = { left: null, right: null, asked: false, nitrile: true };
+const wgMore = [];   // his other pairs (js/workgloves.js), each { left, right, busy }: bent and shown as these two are
+const WG_PACE = 0.6;   // a change of gloves takes a few seconds: every move of it in this share of the time written beside it
 const _wglA = new THREE.Vector3(), _wglB = new THREE.Vector3(), _wglC = new THREE.Vector3(), _wglQ = new THREE.Quaternion(), _wglQ2 = new THREE.Quaternion(), _wglM = new THREE.Matrix4(), _wglP = new THREE.Matrix4(), _wglE = new THREE.Euler();
 const wgLerp = (a, b, k) => a + (b - a) * k, wgStep = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
 function wgHalf(table, y) {
@@ -55,12 +57,12 @@ function weldGlovesFrom(root, set = weldGloves, W = WELD_GLOVE, home = weldRig.g
       for (const side of ['left', 'right']) {
         const s = weldGloveSide(side), g = { W, lo: W.tip, hi: W.mouth, side, s, group: new THREE.Group(), parts: [], at: 'cart', by: null, grab: 'cuff', lie: 1, sl: 0, d: 0, hold: 0, fit: 0, rest: null, P: [], Q: [], fill: [], tail: null, key: '' };
         for (let i = 0; i < W.knots; i++) { g.P.push(new THREE.Vector3()); g.Q.push(new THREE.Quaternion()); g.fill.push(0); }
-        g.group.name = (set.nitrile ? 'nitrileGlove ' : 'weldGlove ') + side;
+        g.group.name = (set.nitrile ? 'nitrileGlove ' : set.kind ? set.kind + 'Glove ' : 'weldGlove ') + side;
         meshes.forEach(m => { const p = weldGlovePart(m, s, W); if (p) { g.parts.push(p); g.group.add(p.mesh); } });
         home.add(g.group);
         set[side] = g;
       }
-      if (!set.nitrile) weldGlovesSettle(weldSetupState().glovesAt);   // (loaded late, he may have them on already)
+      if (set === weldGloves) weldGlovesSettle(weldSetupState().glovesAt);   // (loaded late, he may have them on already)
     }
 function weldGlovePart(m, s, W = WELD_GLOVE) {
       const G = m.geometry, P = G.attributes.position, uv = G.attributes.uv, ix = G.index, U = typeof ITEM_LIFE_SCALE === 'number' ? ITEM_LIFE_SCALE : 1.6;
@@ -79,7 +81,7 @@ function weldGlovePart(m, s, W = WELD_GLOVE) {
         if (!spots.has(id)) spots.set(id, q); same[q] = spots.get(id);
         const h = Y * U - W.H, z = s * X * U - W.apart, y = Z * U;
         L[q * 3] = h; L[q * 3 + 1] = y; L[q * 3 + 2] = z;
-        if (!/hide|nitrile/.test(name)) return;
+        if (!/hide|nitrile|knit|coat/.test(name)) return;
         // (the thumb first: its root lies beside the palm, clear of the fingers)
         let best = -1, bw = 9, bl = 0, bk = 0;
         for (const k of [3, 0, 1, 2]) {
@@ -98,7 +100,7 @@ function weldGlovePart(m, s, W = WELD_GLOVE) {
       geo.userData.surfaceUV = 'glove';   // (laid out already: js/surfaces.js would swap the shape for a copy of its own)
       geo.setIndex(idx); geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 0.6);
       const thin = /nitrile/.test(name), color = thin ? 0x2257b8 : /hide/.test(name) ? 0x802b1a : /cuff/.test(name) ? 0x2b2421 : 0xd9ad52;
-      const mat = thin ? weldMat(color, 0.42, 0, { side: THREE.DoubleSide }) : /welt/.test(name) || typeof surfaceMaterial !== 'function' ? weldMat(color, 0.8, 0, { side: THREE.DoubleSide }) : surfaceMaterial('leather', color, { side: THREE.DoubleSide });
+      const mat = W.look ? workGloveMat(W, name) : thin ? weldMat(color, 0.42, 0, { side: THREE.DoubleSide }) : /welt/.test(name) || typeof surfaceMaterial !== 'function' ? weldMat(color, 0.8, 0, { side: THREE.DoubleSide }) : surfaceMaterial('leather', color, { side: THREE.DoubleSide });
       const mesh = new THREE.Mesh(geo, mat); mesh.name = name; mesh.castShadow = true; mesh.receiveShadow = true; mesh.userData.realModel = true;
       const half = new Float32Array(c * 2); for (let q = 0; q < c; q++) { const a = wgHalf(W.half, L[q * 3 + 1]); half[q * 2] = a[0]; half[q * 2 + 1] = a[1]; }
       return { mesh, tuck: name === 'hide', L, fin, F, half, same, idx, n: c };
@@ -332,9 +334,9 @@ function weldGloveNormals(part) {
       G.attributes.position.needsUpdate = G.attributes.normal.needsUpdate = true;
     }
 // How thick his forearm is where the cuff goes over it, measured on what is drawn (every skin has its own)
-const weldGloveForeOf = new WeakMap(), nitrileForeOf = new WeakMap();
+const weldGloveForeOf = new Map();   // (for each kind of glove, each hand)
 function weldGloveFore(hand, W = WELD_GLOVE) {
-      const memo = W === WELD_GLOVE ? weldGloveForeOf : nitrileForeOf; let r = memo.get(hand); if (r !== undefined) return r;
+      let memo = weldGloveForeOf.get(W); if (!memo) weldGloveForeOf.set(W, memo = new WeakMap()); let r = memo.get(hand); if (r !== undefined) return r;
       r = 0; const elbow = hand.parent, v = new THREE.Vector3(), M = new THREE.Matrix4(), K = W.size; elbow.updateWorldMatrix(true, true); const inv = elbow.matrixWorld.clone().invert();
       const scan = o => {
         if (o === hand || !o.visible) return; const P = o.isMesh && o.geometry && o.geometry.attributes.position;
@@ -365,33 +367,39 @@ function weldGlovesCarried(dt) {
       setKeloGrip(keloRightHand, wgLerp(keloRightHand.userData.grip, 0.88, w));
     }
 
+// One leather, heat or cut glove, bent to where it is now, unless nothing in it moved: true when it was bent again
+function weldGloveFollow(g, hand, dt) {
+      if (g.at === 'on' || (g.sl > 0 && g.at === 'held')) { // (in the glove his fingers stand a little apart, and go in straight)
+        const k = g.at === 'on' ? 1 : wgStep(1 - g.d / 0.06), u = hand.userData;
+        u.fingers.forEach((f, i) => { f.base.rotation.x = wgLerp(f.base.rotation.x, -(1 - i) * 0.17, k); });
+      }
+      if (g.at === 'cart') { const R = weldGloveRest(g), key = 'cart' + R.o.toArray().map(v => v.toFixed(4)) + R.yaw.toFixed(4); if (key === g.key) return false; g.key = key; }
+      else {
+        // (bent again only when something in it moved)
+        hand.updateWorldMatrix(true, true); const e = hand.matrixWorld.elements, u = hand.userData; let key = g.at + g.by + [g.lie, g.sl, g.d, g.hold].map(v => v.toFixed(4));
+        for (const i of [0, 1, 2, 4, 5, 6, 12, 13, 14]) key += (e[i] * 5000 | 0) + ',';
+        key += (u.fingers[1].base.rotation.z * 500 | 0) + ',' + (hand.parent.rotation.x * 500 | 0);
+        if (g.by) { const b = weldGloveHand(g.by); b.updateWorldMatrix(true, false); for (const i of [0, 5, 10, 12, 13, 14]) key += ',' + (b.matrixWorld.elements[i] * 5000 | 0); if (g.sl < 1) key += performance.now(); }
+        if (key === g.key) return false; g.key = key;
+      }
+      weldGloveShape(g, dt); return true;
+    }
+const WG_NONE = { at: 'none', group: {} };   // (his leather pair is not loaded: the others still hide his fingers inside them)
 // Every frame, after his pose is final (js/welding.js updateWeldingRigAfterPose)
 function weldGlovesFrame(dt) {
       const t0 = performance.now(); let did = false; weldGlovesCarried(dt);
       const thin = nitrileGloves.left;
       for (const side of ['left', 'right']) if (thin && nitrileGloves[side].at !== 'box') did = nitrileGloveFrame(nitrileGloves[side], dt) || did;
+      for (const q of wgMore) if (q.left && q.st) for (const side of ['left', 'right']) if (q.st) did = workGloveFrame(q, q[side], dt) || did;
       for (const side of ['left', 'right']) {
-        const g = weldGloves[side]; if (!g) continue;
-        const shown = g.at === 'carried' || state.weldSetup && (state.weldSetup.glovesAt === 'cart' || state.weldSetup.glovesAt === 'hands');
+        const g = weldGloves[side] || WG_NONE;
+        const shown = g !== WG_NONE && (g.at === 'carried' || state.weldSetup && (state.weldSetup.glovesAt === 'cart' || state.weldSetup.glovesAt === 'hands'));
         g.group.visible = Boolean(shown);
-        const hand = weldGloveHand(side), bare = !(shown && g.at === 'on') && !(thin && nitrileGloves[side].at === 'on');
+        const hand = weldGloveHand(side), bare = !(shown && g.at === 'on') && !(thin && nitrileGloves[side].at === 'on') && !wgMore.some(q => q[side] && q[side].at === 'on');
         // (inside a glove that is on, his own fingers are not drawn: in a tight fist the thumb came through the leather)
         if (hand && hand.userData.thumb) { hand.userData.thumb.visible = bare; hand.userData.fingers.forEach(q => { q.base.visible = bare; }); (hand.userData.palmSkin || (hand.userData.palmSkin = hand.children.filter(c => c.isMesh))).forEach(c => { c.visible = bare; }); }   // (nor his palm: its square corner showed by the first knuckle)
         if (!shown || !hand) continue;
-        if (g.at === 'on' || (g.sl > 0 && g.at === 'held')) { // (in the glove his fingers stand a little apart, and go in straight)
-          const k = g.at === 'on' ? 1 : wgStep(1 - g.d / 0.06), u = hand.userData;
-          u.fingers.forEach((f, i) => { f.base.rotation.x = wgLerp(f.base.rotation.x, -(1 - i) * 0.17, k); });
-        }
-        if (g.at === 'cart') { const R = weldGloveRest(g), key = 'cart' + R.o.toArray().map(v => v.toFixed(4)) + R.yaw.toFixed(4); if (key === g.key) continue; g.key = key; }
-        else {
-          // (bent again only when something in it moved)
-          hand.updateWorldMatrix(true, true); const e = hand.matrixWorld.elements, u = hand.userData; let key = g.at + g.by + [g.lie, g.sl, g.d, g.hold].map(v => v.toFixed(4));
-          for (const i of [0, 1, 2, 4, 5, 6, 12, 13, 14]) key += (e[i] * 5000 | 0) + ',';
-          key += (u.fingers[1].base.rotation.z * 500 | 0) + ',' + (hand.parent.rotation.x * 500 | 0);
-          if (g.by) { const b = weldGloveHand(g.by); b.updateWorldMatrix(true, false); for (const i of [0, 5, 10, 12, 13, 14]) key += ',' + (b.matrixWorld.elements[i] * 5000 | 0); if (g.sl < 1) key += performance.now(); }
-          if (key === g.key) continue; g.key = key;
-        }
-        weldGloveShape(g, dt); did = true;
+        did = weldGloveFollow(g, hand, dt) || did;
       }
       if (did) weldGloves.ms = performance.now() - t0;
     }
@@ -420,19 +428,19 @@ function weldGlovePose(pose, dt, gy) {
     }
 // k from 0 to 1 over ms, once a frame
 async function weldGloveTween(ms, fn) {
-      const t0 = performance.now();
+      const t0 = performance.now(); ms *= WG_PACE;
       for (;;) { const k = Math.min(1, (performance.now() - t0) / ms); fn(k); if (k >= 1) return; await keloNextFrame(); }
     }
 // Up from v to want, at most as fast as leather falls into place (a slow frame never makes it jump)
 const wgToward = (v, want) => Math.max(v, Math.min(want, v + 2.6 * Math.min(0.05, typeof keloAnim !== 'undefined' && keloAnim.dt > 0 ? keloAnim.dt : 1 / 60)));
 async function weldGloveWait(pose, ms) { const t0 = Date.now(); while (!pose.there && Date.now() - t0 < ms) await keloNextFrame(); }
 
-async function weldGloveOn(side) {
-      const g = weldGloves[side], h = side === 'left' ? 'right' : 'left';
+async function weldGloveOn(side, set = weldGloves) {
+      const g = set[side], h = side === 'left' ? 'right' : 'left';
       if (!g || g.at === 'on') return;
-      Object.assign(g, { seq: (g.seq || 0) + 1, grab: 'cuff', by: null, sl: 0, lie: 1, d: WELD_GLOVE.over, hold: 0 });
+      Object.assign(g, { seq: (g.seq || 0) + 1, grab: 'cuff', by: null, sl: 0, lie: 1, d: g.W.over, hold: 0 });
       // by the cuff, off the welder
-      const pick = await weldReach(v => weldGloveLyingAt(g, WELD_GLOVE.grab, v), 450, { side: h, grip: 0.12, keep: true });
+      const pick = await weldReach(v => weldGloveLyingAt(g, g.W.grab, v), 250, { side: h, grip: 0.12, keep: true });
       g.at = 'held'; g.by = h; g.tail = null;
       await weldGloveTween(220, k => { pick.grip = 0.12 + 0.75 * k; g.hold = wgStep(k); });
       await weldGloveOver(g, h, side === 'right');
@@ -456,36 +464,36 @@ async function weldGloveOver(g, h, last) {
       await weldGloveTween(240, k => { pose.gripWorn = 0.95 - 0.65 * k; });
       if (weldRig.pose === pose && last) { weldRig.pose = null; await weldWait(200); }   // (after the left one he goes straight on to the other)
     }
-async function weldGloveOff(side) {
-      const g = weldGloves[side], h = side === 'left' ? 'right' : 'left';
+async function weldGloveOff(side, set = weldGloves) {
+      const g = set[side], h = side === 'left' ? 'right' : 'left';
       if (!g || g.at !== 'on') return;
       Object.assign(g, { seq: (g.seq || 0) + 1, grab: 'tips', by: null, sl: 1, lie: 0, d: 0, hold: 0 });
       const pose = weldRig.pose = { kind: 'glove', worn: side, hold: h, arm: 'off', target: v => weldGloveHoldAt(g, g.d, v), gripWorn: 0.05, gripHold: 0.15, there: false };
       await weldWait(200); await weldGloveWait(pose, 4000);
       // by the fingertips, and off over his hand
       g.by = h; g.at = 'held'; g.tail = null;
-      await weldGloveTween(1500, k => { const q = Math.min(1, k / 0.13); g.hold = wgStep(q); pose.gripHold = 0.15 + 0.72 * q; g.d = WELD_GLOVE.over * wgStep(k); });
+      await weldGloveTween(1500, k => { const q = Math.min(1, k / 0.13); g.hold = wgStep(q); pose.gripHold = 0.15 + 0.72 * q; g.d = g.W.over * wgStep(k); });
       await weldGloveWait(pose, 1500);
       await weldGloveTween(700, k => { g.sl = 1 - wgStep(k); });
       // laid back on the welder: the cuff comes down first, then he lets the fingers go
-      const lay = weldReach(v => weldGloveLyingAt(g, WELD_GLOVE.pull, v).add(_wglB.set(0, 0.012, 0)), 500, { side: h, grip: 0.87, keep: true });
+      const lay = weldReach(v => weldGloveLyingAt(g, g.W.pull, v).add(_wglB.set(0, 0.012, 0)), 300, { side: h, grip: 0.87, keep: true });
       const down = weldRig.pose, t0 = Date.now();
-      while (down && !down.there && Date.now() - t0 < 5000) { const at = weldRig.hand[h]; if (at) g.lie = wgToward(g.lie, wgStep(1 - at.distanceTo(weldGloveLyingAt(g, WELD_GLOVE.pull)) / 0.38)); await keloNextFrame(); }
+      while (down && !down.there && Date.now() - t0 < 5000) { const at = weldRig.hand[h]; if (at) g.lie = wgToward(g.lie, wgStep(1 - at.distanceTo(weldGloveLyingAt(g, g.W.pull)) / 0.38)); await keloNextFrame(); }
       await lay; { const l0 = g.lie; if (l0 < 1) await weldGloveTween(100 + 500 * (1 - l0), k => { g.lie = wgLerp(l0, 1, wgStep(k)); }); }
       await weldGloveTween(240, k => { g.hold = 1 - wgStep(k); if (down) down.grip = 0.87 - 0.7 * k; });
       g.at = 'cart'; g.by = null; g.key = '';
       if (weldRig.pose === down && side === 'left') { weldRig.pose = null; await weldWait(150); }
     }
 // Both, one after the other: the second with the hand that already has its glove
-async function weldGlovesOn() {
-      weldGloves.busy = true;
-      try { await weldGloveOn('left'); await weldGloveOn('right'); } finally { weldGloves.busy = false; }
+async function weldGlovesOn(set = weldGloves) {
+      set.busy = true;
+      try { await weldGloveOn('left', set); await weldGloveOn('right', set); } finally { set.busy = false; }
     }
-async function weldGlovesOff() {
-      weldGloves.busy = true;
-      try { await weldGloveOff('right'); await weldGloveOff('left'); } finally { weldGloves.busy = false; }
+async function weldGlovesOff(set = weldGloves) {
+      set.busy = true;
+      try { await weldGloveOff('right', set); await weldGloveOff('left', set); } finally { set.busy = false; }
     }
 // Each glove where the saved setup says it is (a job cut short, a reload): both lie on the welder, or both are on him
-function weldGlovesSettle(where) {
-      ['left', 'right'].forEach(k => { const g = weldGloves[k]; if (g) Object.assign(g, { at: where === 'hands' ? 'on' : 'cart', by: null, sl: 0, lie: where === 'hands' ? 0 : 1, d: 0, hold: 0, key: '' }); });
+function weldGlovesSettle(where, set = weldGloves) {
+      ['left', 'right'].forEach(k => { const g = set[k]; if (g) Object.assign(g, { at: where === 'hands' ? 'on' : 'cart', by: null, sl: 0, lie: where === 'hands' ? 0 : 1, d: 0, hold: 0, key: '' }); });
     }

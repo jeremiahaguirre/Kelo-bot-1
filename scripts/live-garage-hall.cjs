@@ -1,0 +1,55 @@
+// Live check, a garage job in the north yard's garage hall (js/garagehall.js) in the built game (_site/): the vehicle
+// driven in through the bay door, lifted, worked on with his hands on the parts, backed out. Every rendered frame:
+// his and the vehicle's jump since the last frame, hands to what they reach for.
+//   npm run build:site && node scripts/live-garage-hall.cjs [service=tires] [vehicle name=A pickup truck] [shots dir]
+// Setup (said in every report): free will paused, supplies said to be had, the vehicle given and put in front of the
+// hall with him beside it, job times shortened (WS_CYCLES garage hours / 600).
+const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
+const ROOT = path.resolve(process.env.SITE || path.join(__dirname, '..', '_site')), PORT = +(process.env.PORT || 8961), [, , SVC = 'tires', NAME = 'A pickup truck', SHOTS = ''] = process.argv;
+const T = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.wasm': 'application/wasm', '.svg': 'image/svg+xml' };
+const server = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html'; const f = path.join(ROOT, p);
+  if (!f.startsWith(ROOT) || !fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'Content-Type': T[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); });
+server.listen(PORT, async () => {
+  const b = await chromium.launch(), p = await (await b.newContext({ viewport: { width: 480, height: 320 } })).newPage(), errs = [], warns = [];
+  p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'warning' && /garage|hall|walk/i.test(m.text())) warns.push(m.text().slice(0, 200)); });
+  await p.goto(`http://localhost:${PORT}/`, { waitUntil: 'load' });
+  await p.evaluate(() => { decideNextAction = async () => {}; });
+  await p.evaluate(q => { window.__quick = q; }, process.env.QUICK === '1');   // (QUICK=1: nothing drawn, a game's frame rate)
+  await p.waitForTimeout(12000);
+  for (let i = 0; i < 180 && !(await p.evaluate(() => keloIsFree() && !state.isWalking && !state.isBusy && !state.isPracticing && !vehDriveRunning && !state.riding)); i++) await p.waitForTimeout(1000);
+  if (!(await p.evaluate(() => keloIsFree() && !state.isPracticing && !vehDriveRunning && !state.riding))) { console.log('he never came free: no run', await p.evaluate(() => state.moodTitle)); process.exit(1); }
+  console.log('start', JSON.stringify(await p.evaluate(([svc, name]) => {
+    state.isBusy = state.isPracticing = state.isBuilding = false;
+    WS_CYCLES.garage.steps.forEach(s => { s[1] /= 600; });
+    state.belongings.push({ name, category: 'vehicle' });
+    const v = registerVehicle(name); v.charge = 90; v.fuel = 90; window.__v = v.id;
+    const f = garageHallBays().find(q => q.key === 'g4').front;
+    Object.assign(v, { x: f.x + 2, z: f.z + 6, rotY: Math.PI / 2 }); renderVehicles3D();
+    const s = boardingSpot(v); state.botPos = { ...s }; state.targetPos = { ...s }; keloGroup.position.x = s.x; keloGroup.position.z = s.z;
+    missingFor = () => ({ materials: [], tools: [] }); machineReady = () => true; maintPartsMissing = () => [];
+    window.__j = []; window.__h = {}; window.__res = null; window.__lift = 0; window.__f = 0; window.__t0 = performance.now();
+    const R = renderer.render.bind(renderer), W = o => o.getWorldPosition(new THREE.Vector3()); let lk, lv, lt = 0;
+    renderer.render = (sc, cam) => {
+      if (sc === scene) { window.__f++; const k = keloGroup.position.clone(), m = vehicleMeshes[v.id], q = m && m.position.clone(), dt = Math.max(0.016, (performance.now() - lt) / 1000); lt = performance.now();
+        if (lk && k.distanceTo(lk) > Math.max(0.5, 9 * dt)) window.__j.push(['kelo', +k.distanceTo(lk).toFixed(2), +dt.toFixed(2), state.moodTitle]);
+        if (lv && q && q.distanceTo(lv) > Math.max(0.4, 14 * dt)) window.__j.push(['vehicle', +q.distanceTo(lv).toFixed(2), +dt.toFixed(2), state.moodTitle]);
+        lk = k; lv = q; window.__lift = Math.max(window.__lift, wnTrip.liftH || 0); if (wnTrip.lift && wnTrip.active && m && state.riding !== v.id) window.__off = Math.max(window.__off || 0, Math.abs(m.position.y - (WORKSHOP_PAD_Y + HALL_FLOOR_Y + (wnTrip.liftH || 0))));
+        if (keloReach.fn && hallTrip.active && keloReach.w !== 0) { const t = keloReachTargets(); if (t && t.l) { const cm = Math.max(t.l.distanceTo(W(keloLeftHand)), t.r.distanceTo(W(keloRightHand))) / 1.6 * 100, key = (Math.min(keloIK.reachWL, keloIK.reachWR) < 0.95 ? 'on their way or letting go: ' : '') + (carriedObject ? 'carrying: ' : '') + (state.isWalking || (indoorTrip.path && indoorTrip.path.length) ? 'walking: ' : '') + state.moodTitle.replace(/\[Step[^\]]*\] | ·.*/g, ''); (window.__h[key] = window.__h[key] || []).push(cm); } } }
+      if (window.__quick && sc === scene) { sc.updateMatrixWorld(); return; } return R(sc, cam); };
+    runMachineJob('garage', { vehicle: v, service: svc, supplied: true }).then(r => { window.__res = r === undefined ? 'undefined' : r; }, e => { window.__res = 'error ' + e.message; });
+    return { v: v.name, size: vehicleSizeOf(v), lift: garageLiftFor(v, svc) };
+  }, [SVC, NAME])));
+  let last = '', n = 0;
+  for (let t = 0; t < +(process.env.MAX_S || 420); t++) {
+    const s = await p.evaluate(() => { const v = state.vehicles.find(x => x.id === __v), m = vehicleMeshes[__v]; return { step: state.moodTitle, say: (state.speechBubble || '').slice(0, 60), k: keloGroup.position.toArray().map(x => +x.toFixed(1)), v: m.position.toArray().map(x => +x.toFixed(1)), lift: +(wnTrip.liftH || 0).toFixed(1), carry: Boolean(carriedObject), res: __res }; });
+    if (s.step !== last) { console.log(`${t}s`, JSON.stringify(s)); last = s.step;
+      if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); const url = await p.evaluate(() => { const k = keloGroup.position, r = camera.clone(); r.near = 0.1; r.position.set(k.x - 5, k.y + 4.5, k.z + 6); r.lookAt(k.x + 1, k.y + 1, k.z - 1); r.updateMatrixWorld(); renderer.render(scene, r); return renderer.domElement.toDataURL('image/jpeg', 0.85); }); fs.writeFileSync(path.join(SHOTS, `${String(++n).padStart(2, '0')}-${s.step.replace(/[^a-z]+/gi, '-').slice(0, 40)}.jpg`), Buffer.from(url.split(',')[1], 'base64')); } }
+    if (s.res !== null) break;
+    await p.waitForTimeout(700);
+  }
+  const o = await p.evaluate(() => ({ h: __h, j: __j, lift: __lift, off: window.__off, res: __res, v: state.vehicles.find(x => x.id === __v), fps: __f / (performance.now() - __t0) * 1000, cyc: workshopState().cycles.map(c => [c.key, c.stopKey, c.title]) }));
+  for (const [k, a] of Object.entries(o.h)) { a.sort((x, y) => x - y); console.log(`hands cm | ${k} | frames ${a.length} | median ${a[a.length >> 1].toFixed(1)} | p95 ${a[Math.floor(a.length * 0.95)].toFixed(1)} | max ${a[a.length - 1].toFixed(1)}`); }
+  console.log('fps', o.fps.toFixed(1), 'jumps', o.j.length, JSON.stringify(o.j.slice(0, 8)), '| highest lift', o.lift.toFixed(2), 'vehicle off its lift at most', (o.off || 0).toFixed(3), '| vehicle', o.v.x, o.v.z, 'stay', JSON.stringify(o.v.hallStay || null), 'cycles', JSON.stringify(o.cyc));
+  console.log('result', o.res, '| page errors', errs.length, errs.slice(0, 3).join(' | '), '| warnings', warns.slice(0, 5).join(' || '));
+  await b.close(); server.close();
+});

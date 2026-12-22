@@ -6,7 +6,7 @@
 //     Waldrich Coburg Taurus in its own double-height bay, his work bench, a weld bay and a
 //     hangar/assembly bay with its own big door.
 //   - Floor 2, reached by a FREIGHT ELEVATOR (a platform lift a truck fits on): the electronics line and
-//     the garage. Floor 2's machines are built only while he is up there.
+//     (the car garage is in the north yard's hall, js/garagehall.js). Floor 2's machines are built only while he is up there.
 // The machines themselves come from js/additive.js, js/cnc.js, js/electronics.js and js/garage.js
 // (registerWorkshopMachine); what he does with them is js/machines.js. Floor 1's machines are
 // built in full only while the camera is near (js/perf.js); far away they are plain boxes.
@@ -682,7 +682,7 @@ function buildWorkshop3D() {
       sign.position.set(0, WS_EAVE - 2.6, hz + 0.1);
       wsGroup.add(sign);
       wsFrontFade.push(sign);
-      const sub = makeSignMesh('FABRICATION  •  ELECTRONICS  •  GARAGE', { bg: '#0f172a', fg: '#facc15', width: 6.2, height: 0.42 });
+      const sub = makeSignMesh('FABRICATION  •  ELECTRONICS  •  WOOD AND GLASS', { bg: '#0f172a', fg: '#facc15', width: 6.2, height: 0.42 });
       sub.position.set(0, WS_EAVE - 3.35, hz + 0.1);
       wsGroup.add(sub);
       wsFrontFade.push(sub);
@@ -2357,9 +2357,9 @@ if (typeof perfEvery === 'function') perfEvery(60000, () => {
   workshopWalkOut('Trying the way out of the Workshop again').catch(e => console.warn('workshop walk out', e));
 });
 
-// (a machine job in an animation step in the north building: js/workshopnorth.js)
+// (a machine job in an animation step in the north building, js/workshopnorth.js, or the garage hall, js/garagehall.js)
 function wsOtherBuildingTrip() {
-      return typeof wnJobTrip !== 'undefined' && wnJobTrip.active;
+      return (typeof wnJobTrip !== 'undefined' && wnJobTrip.active) || (typeof hallTrip !== 'undefined' && hallTrip.active);
     }
 
 // A job whose stops are partly in another building (js/workshopnorth.js, building: 'north') walks each

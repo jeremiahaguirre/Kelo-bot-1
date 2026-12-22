@@ -123,7 +123,7 @@ def tirechanger():
     b(-W/2, -.30, .55, .60, -.2, .3, 'shop_dark')
     t((-.2, 1.15, -.40), (-.2, 1.15, -.36), .06, 'shop_dark'); b(-.21, -.05, 1.13, 1.17, -.47, -.42, 'shop_grey')
     g = e('gauge', -.2, 1.15, -.355); b(-.203, -.197, 1.15, 1.195, -.358, -.353, 'shop_red', g, 0)
-    e('mark_stand', 0, 0, D/2+.30)
+    e('mark_stand', 0, 0, .74)
 
 def balancer():
     W, D, H = 1.448, 1.397, 1.905
@@ -144,9 +144,11 @@ def balancer():
         m = box(nm(), 0, 0, 0, .40, .012, math.hypot(y1-y0, z1-z0)+.01, M('shop_blue'), None, .003)
         m.rotation_euler = (math.atan2(y1-y0, -(z1-z0)), 0, 0); m.location = B(-.48, (y0+y1)/2, (z0+z1)/2); set_parent(m, hd)
     b(-.50, -.46, 1.10, 1.18, -.56, -.46, 'steel', hd); b(-.50, -.28, .7, 1.15, -.53, -.47, 'shop_grey')
+    for o in list(bpy.context.scene.objects):
+        if o.parent is None: o.location.y -= .28   # (all but the base bars: the wheel in his reach, room behind for the open hood)
     b(-W/2, -W/2+.03, 0, .04, -D/2, .35, 'shop_dark'); b(-W/2, W/2, 0, .04, -D/2, -D/2+.05, 'shop_dark')
     b(W/2-.03, W/2, 0, .04, -D/2, .35, 'shop_dark'); b(-.05, .05, 0, .04, .2, D/2, 'shop_dark')
-    e('mark_stand', -.48, 0, D/2+.05)
+    e('mark_stand', -.48, 0, .88)
 
 def brakelathe():
     W, D = 1.219, .876

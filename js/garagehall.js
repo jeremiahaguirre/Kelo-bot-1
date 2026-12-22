@@ -9,6 +9,25 @@ const HALL_FLOOR_Y = 0.12;                       // the hall's floor over its gr
 const hallModels = {};                           // key -> built model
 const hallTrip = { active: false, floor: 1 };    // he is at work in the hall (on foot, js/basements.js indoorTrip)
 
+// The hall's floor is a 7.5 cm slab on the yard: what stands or drives in the hall is on the slab, up a short steel ramp
+// in each doorway (HALL_RAMP long, drawn below). (Vehicles stood with their wheels in the slab.)
+const HALL_RAMP = 1.1;
+function hallFloorRise(x, z) {
+      const dx = Math.abs(x - GARAGE_HALL.x) - GARAGE_HALL.w / 2, dz = Math.abs(z - GARAGE_HALL.z) - GARAGE_HALL.d / 2;
+      return dx > 0 || dz >= HALL_RAMP ? 0 : HALL_FLOOR_Y * (dz <= 0 ? 1 : 1 - dz / HALL_RAMP);
+    }
+if (typeof getIslandGroundHeight === 'function') {
+  const hallBaseGround = getIslandGroundHeight;
+  getIslandGroundHeight = function (x, z) { const rise = hallFloorRise(x, z), y = hallBaseGround(x, z); return rise > 0 ? Math.max(y, WORKSHOP_PAD_Y + rise) : y; };
+}
+function hallRampsDraw() {
+      const g = wnBuilt.hall, G = GARAGE_HALL, a = Math.atan2(HALL_FLOOR_Y, HALL_RAMP);
+      if (!g || g.userData.ramps) return;
+      g.userData.ramps = mmGroup(g, 0, 0, 0);
+      const ramp = (x, s) => { const r = mmBox(g.userData.ramps, G.door.w - 0.2, 0.02, HALL_RAMP / Math.cos(a), 'steel', x, 0, 0); r.position.set(x, HALL_FLOOR_Y / 2 - 0.01, s * (G.d / 2 + HALL_RAMP / 2)); r.rotation.x = s * a; };
+      GARAGE_HALL_BAYS.forEach(b => { ramp(b.x, 1); if (b.back) ramp(b.x, -1); });
+    }
+
 // Models for the machines: Blender, metres, tools/blender/workshop/garage.py. Moving parts are named nodes.
 function garageGlb(file) { return typeof woodGlb === 'function' ? woodGlb(file) : { scene: null, failed: true, promise: Promise.resolve(null) }; }
 function garageHallMachineKeys() { return Object.values(WORKSHOP_MACHINES).filter(d => d.building === 'hall' && d.at); }
@@ -44,7 +63,7 @@ function hallModelLoaded(key) {
       delete hallModels[key];
       hallMachineModel(key);
     }
-function hallMachinesBuild() { garageHallMachineKeys().forEach(d => hallMachineModel(d.key)); }
+function hallMachinesBuild() { hallRampsDraw(); garageHallMachineKeys().forEach(d => hallMachineModel(d.key)); }
 
 // What stands in the hall, as walk circles (hall-local): the machines' own footprints. A lift is its posts, the
 // floor between them is where the vehicle and he go.
@@ -110,7 +129,7 @@ function hallContext(site, def, model, stop) {
 const HALL_HEAVY_KINDS = new Set(['excavator', 'dozer', 'grader', 'mixer', 'paver', 'soilroller', 'tandemroller', 'combine', 'graintruck', 'wrecker']);
 function garageLiftFor(v, service) {
       const s = vehicleSizeOf(v);
-      if (HALL_HEAVY_KINDS.has(v.kind) || (s && (Math.min(s.x, s.z) > 3.9 || Math.max(s.x, s.z) > 9.2))) return 'columns';
+      if (HALL_HEAVY_KINDS.has(v.kind) || (s && (Math.min(s.x, s.z) > 3.9 || Math.max(s.x, s.z) > 10))) return 'columns';
       return /^(tires|brakes|engine)$/.test(service) ? 'lift2' : 'lift4';
     }
 // Where the vehicle stands for it (hall-local), and the bay's door it comes in by
@@ -120,7 +139,7 @@ function hallLiftSpot(lift) {
     }
 // Raise the lift he uses (and the vehicle on it) to h over the floor
 async function hallLiftTo(ctx, h, ms = 2500) {
-      const v = wnTrip.vehicle, mesh = v && vehicleMeshes[v.id], from = wnTrip.liftH || 0;
+      const v = wnTrip.vehicle, from = wnTrip.liftH || 0;
       if (Math.abs(from - h) < 0.01) return;
       const m = wnTrip.lift === 'columns' ? null : hallMachineModel(wnTrip.lift);
       const parts = m ? m.userData.carriages || m.userData.runways : wnBuilt.hall.userData.parts.columns;
@@ -128,6 +147,8 @@ async function hallLiftTo(ctx, h, ms = 2500) {
         const y = from + (h - from) * k * k * (3 - 2 * k);
         (Array.isArray(parts) ? parts : [parts]).forEach(p => garageMove(p, 'y', y / (m && m.userData.unit || 1)));
         wnTrip.liftH = y;
+        // (looked up each frame: the vehicles are drawn anew now and then, js/vehicles.js renderVehicles3D)
+        const mesh = v && vehicleMeshes[v.id];
         if (mesh) hallHoldVehicle(mesh, y);
       });
       wnTrip.liftH = h;

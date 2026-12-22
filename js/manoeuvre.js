@@ -137,7 +137,7 @@ function manDistJob(goal, blocked, cost) {
       const d = new Float32Array(PATH_COLS * PATH_ROWS).fill(Infinity), g = drvCell(goal.x, goal.z);
       if (g < 0) return { d, step: () => true };
       d[g] = 0;
-      const S = { d, blocked, cost, hf: new Float64Array(4096), hi: new Int32Array(4096), len: 1, left: d.length * 3 };
+      const S = { d, blocked, cost, hf: new Float64Array(4096), hi: new Int32Array(4096), len: 1, left: MAN_DIST_CELLS };
       S.hi[0] = g;
       const step = until => {
         while (manDistCells(S, 128)) if (performance.now() >= until) return false;
@@ -146,13 +146,16 @@ function manDistJob(goal, blocked, cost) {
       return { d, step };
     }
 // The next `n` cells of it; false when there are none left.
-// (Known: the distances are kept in 32 bits, so one rounded up lets the same cell in again and again, and `left` is spent
-// after some 3200 cells, 25 u from the goal, not 90. Every plan rests on that, so it is kept as it was here.)
+// (The distances are kept and compared in 32 bits. Compared with the 64-bit value, one rounded up let the same cell in
+// again and again, 16 ms of it, and the map ended by that some 3000 cells from the goal: BUG-124. It ends there still, on
+// purpose: over 528 turns the whole 90 u lost 5 that worked and took 34 % more search, because round corners it drew the
+// search into places the machine cannot turn in; ended here none was lost in 616)
+const MAN_DIST_CELLS = 3000;
 function manDistCells(S, n) {
       let F = S.hf, I = S.hi, len = S.len;
       const D = S.d, B = S.blocked, K = S.cost, C = PATH_COLS, R = PATH_ROWS, straight = PATH_CELL, across = 1.414 * PATH_CELL;
       for (; n > 0; n--) {
-        if (!len || S.left-- <= 0) return false;
+        if (!len) return false;
         const cur = I[0], f = F[0], lf = F[--len], li = I[len];
         if (len) {
           let q = 0;
@@ -167,7 +170,7 @@ function manDistCells(S, n) {
           F[q] = lf; I[q] = li;
         }
         if (f > D[cur] + 1e-6) continue;
-        if (f > 90) return false;
+        if (f > 90 || S.left-- <= 0) return false;
         const c0 = cur % C, r0 = (cur / C) | 0;
         for (let dr = -1; dr <= 1; dr++) {
           const nr = r0 + dr;
@@ -178,7 +181,7 @@ function manDistCells(S, n) {
             if (nc < 0 || nc >= C) continue;
             const m = nr * C + nc;
             if (B[m]) continue;
-            const nd = f + (dr && dc ? across : straight) * (K ? Math.min(K[m], 3) : 1);
+            const nd = Math.fround(f + (dr && dc ? across : straight) * (K ? Math.min(K[m], 3) : 1));
             if (!(nd < D[m])) continue;
             D[m] = nd;
             if (len === F.length) { const f2 = new Float64Array(len * 2), i2 = new Int32Array(len * 2); f2.set(F); i2.set(I); S.hf = F = f2; S.hi = I = i2; }

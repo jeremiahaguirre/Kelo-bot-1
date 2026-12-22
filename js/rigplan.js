@@ -11,6 +11,9 @@
 //   place behind the truck is worked out along the way and kept clear as well.
 const RIG_PAD = 0.3;          // margin round truck and load on a planned curve (units)
 const RIG_STEP = 1.1;         // one move of the search
+// Headings told apart, 5 degrees. A move must turn by more than that: with 10, a truck that turns 6 degrees a move came
+// to each place first with a heading of the same 10, was dropped there as nothing new, and never got round at all
+const RIG_HEADINGS = 72;
 const RIG_NEAR = 60;          // from this near the end of a tow its last curve is looked for
 const RIG_ROOM = 35;          // the search stays this far round both its ends
 
@@ -127,6 +130,7 @@ function rigPlanJob(s, goal, me, opts = {}) {
       const moves = [];
       for (const rev of opts.forward ? [false] : [false, true]) for (const st of [-1, 0, 1]) moves.push([rev, st]);
       const tolP = opts.tol || 1, tolH = opts.tolH || 0.3, msCap = opts.maxMs || MAN_MAX_MS, maxExp = opts.maxExp || MAN_MAX_EXP, t0 = performance.now();
+      const len = Math.max(RIG_STEP, R * 0.095);
       let spent = 0, exp = 0, begun = false, result = null;
       const done = (i, rest) => {
         manStats.plans++; manStats.lastExp = exp; manStats.ms += spent;
@@ -160,14 +164,14 @@ function rigPlanJob(s, goal, me, opts = {}) {
             const d = rev ? -1 : 1;
             let q = n, good = true;
             for (let sub = 1; sub <= 3 && good; sub++) {
-              const l = RIG_STEP / 3, h = q.h + d * st * l / R, w = { x: q.x + Math.sin(h) * l * d, z: q.z + Math.cos(h) * l * d, h };
+              const l = len / 3, h = q.h + d * st * l / R, w = { x: q.x + Math.sin(h) * l * d, z: q.z + Math.cos(h) * l * d, h };
               w.l = load ? rigLoadTurn(q, w, load) : h;
               if (sub > 1) good = ok(w);
               q = w;
             }
             if (!good) continue;
-            const key = Math.floor(q.x / PATH_CELL) * 4194304 + Math.floor(q.z / PATH_CELL) * 64 + ((Math.round(manWrap(q.h) / (Math.PI * 2) * MAN_HEADINGS) + MAN_HEADINGS) % MAN_HEADINGS);
-            const g = n.g + RIG_STEP * (rev ? 2 : 1) + (rev !== n.rev && n.p >= 0 ? 3.5 : 0) + (st !== n.st ? 0.25 : 0) + (st ? 0.08 : 0);
+            const key = Math.floor(q.x / PATH_CELL) * 4194304 + Math.floor(q.z / PATH_CELL) * 128 + ((Math.round(manWrap(q.h) / (Math.PI * 2) * RIG_HEADINGS) + RIG_HEADINGS) % RIG_HEADINGS);
+            const g = n.g + len * (rev ? 2 : 1) + (rev !== n.rev && n.p >= 0 ? 3.5 : 0) + (st !== n.st ? 0.25 : 0) + (st ? 0.08 : 0);
             if (g >= (best.has(key) ? best.get(key) : Infinity)) continue;
             best.set(key, g);
             nodes.push({ x: q.x, z: q.z, h: q.h, l: q.l, g, p: ni, rev, st });
@@ -183,26 +187,39 @@ if (typeof manPlanJob === 'function') {
   manPlanJob = function (s, goal, me, opts = {}, share = null) {
       if (typeof pathOffGrid !== 'function' || !(pathOffGrid(s) || pathOffGrid(goal)) || typeof dubinsWords !== 'function') return rigBasePlanJob(s, goal, me, opts, share);
       const others = drvOtherVehicles(me);
-      let solid = rigGround(me, s, goal);
-      // (a point on its route, not a stop, with something parked on it: a little further on along the route's way. Live:
-      // home from the hall, the machine it had just set down stood there, and it turned round in eight legs instead)
-      if (opts.tol >= 1.5 && Number.isFinite(goal.h) && rigFit(me, null, solid, others)(goal)) {
-        for (let d = 3; d <= 30; d += 3) {
-          const g = { x: goal.x + Math.sin(goal.h) * d, z: goal.z + Math.cos(goal.h) * d, h: goal.h }, S2 = rigGround(me, s, g);
-          if (!rigFit(me, null, S2, others)(g)) { goal = g; solid = S2; break; }
-        }
+      // (a point on its route, not a stop: or further on along the route's way, if something is parked there or in the
+      // turn to it. Live: home from the hall, the machine it had just set down stood there, and it turned round in eight
+      // legs in an open yard)
+      const aims = [];
+      for (const d of opts.tol >= 1.5 && Number.isFinite(goal.h) ? [0, 8, 16, 26, 36] : [0]) {
+        const g = d ? { x: goal.x + Math.sin(goal.h) * d, z: goal.z + Math.cos(goal.h) * d, h: goal.h } : goal, solid = rigGround(me, s, g);
+        if (!d || !rigFit(me, null, solid, others)(g)) aims.push({ g, d, solid });
       }
       if (!me.tracked && goal.h !== null && goal.h !== undefined) {
-        const fit = rigFit(me, null, solid, others, RIG_PAD), h0 = fit(s);
-        for (const c of rigCurves(s, goal, me.turnR, null)) {
+        const tries = [];
+        for (const A of aims) {
+          const fit = rigFit(me, null, A.solid, others, RIG_PAD), h0 = fit(s);
+          const ok = q => { const n = fit(q); return n === 0 || (n <= h0 && Math.hypot(q.x - s.x, q.z - s.z) < 3); };
+          if (ok(A.g)) for (const c of rigCurves(s, A.g, me.turnR, null)) tries.push({ c, ok, len: c.len - A.d * 0.8 });
+        }
+        for (const { c, ok } of tries.sort((a, b) => a.len - b.len)) {
           const path = c.path();
-          if (!path.every(q => { const n = fit(q); return n === 0 || (n <= h0 && Math.hypot(q.x - s.x, q.z - s.z) < 3); })) continue;
+          if (!path.every(ok)) continue;
           path.loop = true;
           drvNote('rig-loop', { len: +c.len.toFixed(1) });
           return { step: () => ({ done: true, traj: path, failed: false }) };
         }
       }
-      return rigPlanJob(s, goal, me, Object.assign({}, opts, { solid, others }));
+      const aim = aims.find(A => A.d >= 8 && rigFit(me, null, aims[0].solid, others)(goal)) || aims[0], solid = aim.solid;
+      goal = aim.g;
+      // (and from each place the search gets to, a forward curve on to the goal: round what was in the way of the first one)
+      const bare = rigFit(me, null, solid, others);
+      const shot = me.tracked || !Number.isFinite(goal.h) ? null : n => {
+        if (Math.hypot(n.x - goal.x, n.z - goal.z) < (opts.tol || 1) && Math.abs(manWrap(n.h - goal.h)) < (opts.tolH || 0.3)) return [];
+        for (const c of rigCurves(n, goal, me.turnR, null)) { const p = c.path(); if (p.every(q => bare(q) === 0)) return p.slice(1); }
+        return null;
+      };
+      return rigPlanJob(s, goal, me, Object.assign({}, opts, { solid, others, shot }));
     };
 }
 

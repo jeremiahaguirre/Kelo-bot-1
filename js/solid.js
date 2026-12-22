@@ -273,14 +273,15 @@ function solidMove(a, b, y) {
       }
       return { x, z, hit };
     }
-// Put inside something (an old save, a thing set down on him): the way out of it leads past its face first. Held there for half a
-// second, he walks on until he stands clear. Nothing brings him in there but being put: the check keeps him SOLID.R away.
+// Something was set down on him, or grew round him: held in it for half a second, he is let out of it, and of nothing else
+// (solidPutIn). Nothing brings him in there but that and being put: the check keeps him SOLID.R away.
 function solidLetOut(a, want, q, y) {
-      const list = solidAround(q.x, q.z, y, SOLID.R + 0.1), room = q.hit || solid.loose ? solidRoom(list, q.x, q.z, y, SOLID.R).d : SOLID.R, now = performance.now();
-      if (room >= SOLID.R - 0.05 && !(solid.loose && solidWithin(list, q.x, q.z, y))) { solid.loose = false; solid.inSince = 0; return; }
-      if (!solid.loose && Math.hypot(q.x - a.x, q.z - a.z) > 0.3 * Math.hypot(want.x - a.x, want.z - a.z)) { solid.inSince = 0; return; }
-      if (!solid.loose) { if (!solid.inSince) solid.inSince = now; if (now - solid.inSince < 500) return; solid.loose = true; }
-      q.x = want.x; q.z = want.z; q.hit = null;
+      const now = performance.now();
+      if (solid.inOf || !q.hit || Math.hypot(q.x - a.x, q.z - a.z) > 0.3 * Math.hypot(want.x - a.x, want.z - a.z)) { solid.inSince = 0; return; }
+      const list = solidAround(q.x, q.z, y, SOLID.R + 0.1);
+      if (solidRoom(list, q.x, q.z, y, SOLID.R).d >= SOLID.R - 0.05 && !solidWithin(list, q.x, q.z, y)) { solid.inSince = 0; return; }
+      if (!solid.inSince) solid.inSince = now;
+      if (now - solid.inSince >= 500) { solid.inSince = 0; solidPutIn(q.x, q.z, y); }
     }
 // He stands somewhere he did not walk to (the first frame, an old save, a script that set him down): what he stands in there, if
 // anything, is no wall to him until he is clear of it. Everything else is, as ever.

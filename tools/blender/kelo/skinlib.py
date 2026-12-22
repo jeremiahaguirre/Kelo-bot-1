@@ -120,6 +120,12 @@ def flame(L, w, wave=0, curl=0.3, t=0.35, nv=9, M=None):      # a solid tongue o
 def put(on, slot, o, uv=None, ang=None):
     for x in (o if isinstance(o, list) else [o]): puts.append((on, slot, x, uv, ang or x.get('ang', 40)))
 def both(on, slot, o, uv=None, ang=None): put('r' + on, slot, o, uv, ang)      # on 'Arm', 'Leg'...: the left one is the same shape, mirrored (in save)
+cloths = {}
+def cloth(name, slot, nu, nv, f, closed=False, **o):      # an apron, a cape, a skirt: f(u across, v down) in his body's space, its top row sewn on. The game lets it hang on his legs
+    G = [Vector(f(i / nu, 0.5)) for i in range(w)] if (w := nu + 1) else 0; H = [Vector(f(0.5, j / nv)) for j in range(nv + 1)]; size = [round(sum((b - a).length for a, b in zip(L, L[1:])) * U, 3) for L in (G, H)]
+    node(name, 'body'); cloths[name] = dict(size=size, nu=nu, nv=nv, closed=closed, **o)      # (o: gap, legs, swing; js/skins.js skinCloth)
+    put(name, slot, mesh([f(0 if closed and i == nu else i / nu, j / nv) for j in range(nv + 1) for i in range(w)], [(j * w + i, j * w + i + 1, (j + 1) * w + i + 1, (j + 1) * w + i) for j in range(nv) for i in range(nu)],
+        [(i / nu, j / nv) for j in range(nv + 1) for i in range(w)]), 'keep', 180)
 def world(n):
     if n in nodes: p, M = nodes[n]; return world(p) @ M
     p, at = JOINTS[n]; return (world(p) if p else Matrix()) @ T(*at)
@@ -152,7 +158,8 @@ def pieces(polys):      # which faces hang together: a number for each
     return [root(f[0]) for f in polys]
 def bury(M, clear=(), rays=48):      # what can never be seen goes: a face from which every way out ends on the inside of another part of the same rigid piece.
     by, gone, was = {}, 0, 0      # Where two parts go into each other, one ring of faces stays (tests/skin-attach.js looks for it)
-    for (n, slot), o in M.items(): by.setdefault(n, []).append((slot, o))
+    for (n, slot), o in M.items():
+        if n not in cloths: by.setdefault(n, []).append((slot, o))
     ring = [((i + .5) / rays, i * 2.39996) for i in range(rays)]; ring = [Vector((cos(a) * math.sqrt(1 - z * z), sin(a) * math.sqrt(1 - z * z), z)) for z, a in ring]
     for n, L in by.items():
         V, F, own = [], [], []
@@ -261,6 +268,7 @@ def save(name, real=(), out=None, clear=()):      # clear: slots one sees throug
         par, at = (nodes[n][0], nodes[n][1].to_translation()) if n in nodes else JOINTS[n]
         e = objs[n] = bpy.data.objects.new(n, None); COL.objects.link(e); e.location = (conv @ Vector(at)) * U
         if n in nodes: e['kelo_move'] = 1
+        if n in cloths: e['kelo_cloth'] = json.dumps(cloths[n])
         if par: e.parent = empty(par)
         return e
     for j in list(JOINTS) + list(nodes): empty(j)
@@ -276,7 +284,7 @@ def save(name, real=(), out=None, clear=()):      # clear: slots one sees throug
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', export_extras=True, export_yup=True, export_texcoords=True, export_normals=True, export_colors=True, export_animations=False)
     pack(path); print('KELO', name, 'triangles', tris, 'meshes', len(M), 'bytes', os.path.getsize(path))
 
-# --- packing: the exporter writes 48 bytes a corner; this writes 20 (KHR_mesh_quantization, read by three.js as it is) ----
+# --- packing: the exporter writes 48 bytes a corner; this writes 12 to 16 (KHR_mesh_quantization, read by three.js as it is) ----
 def pack(path):
     d = open(path, 'rb').read(); n = struct.unpack_from('<I', d, 12)[0]; J = json.loads(d[20:20 + n]); B = d[28 + n:]
     size, code = {5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4}, {5120: 'b', 5121: 'B', 5122: 'h', 5123: 'H', 5125: 'I', 5126: 'f'}
@@ -297,13 +305,12 @@ def pack(path):
             A = p['attributes']; P, a, _ = read(A['POSITION']); c = a['count']
             lo = [min(P[k::3]) for k in range(3)]; hi = [max(P[k::3]) for k in range(3)]; mid = [(x + y) / 2 for x, y in zip(lo, hi)]; ext = max(max(y - x for x, y in zip(lo, hi)) / 2, 1e-6)
             q = [round((P[i] - mid[i % 3]) / ext * 32767) for i in range(len(P))]; q4 = [w for i in range(c) for w in (*q[i * 3:i * 3 + 3], 0)]
-            N, _, _ = read(A['NORMAL']); n4 = [w for i in range(c) for w in (*[max(-127, min(127, round(x * 127))) for x in N[i * 3:i * 3 + 3]], 0)]
+            N, _, _ = read(A['NORMAL']); C, ca, k = read(A['COLOR_0']); top = {5121: 255, 5123: 65535, 5126: 1}[ca['componentType']]      # (the baked shade rides in the byte a normal leaves free)
+            byte = lambda x: x - 256 if x > 127 else x
+            n4 = [w for i in range(c) for w in (*[max(-127, min(127, round(x * 127))) for x in N[i * 3:i * 3 + 3]], byte(round(C[i * k] / top * 255)))]
             new = {'POSITION': write('h', q4, 5122, 'VEC3', c, 34962, {'normalized': True, 'min': [min(q[k::3]) for k in range(3)], 'max': [max(q[k::3]) for k in range(3)]}, 8),
                    'NORMAL': write('b', n4, 5120, 'VEC3', c, 34962, {'normalized': True}, 4)}
             if 'TEXCOORD_0' in A: uv, _, _ = read(A['TEXCOORD_0']); new['TEXCOORD_0'] = write('h', [max(-32767, min(32767, round(x / 4 * 32767))) for x in uv], 5122, 'VEC2', c, 34962, {'normalized': True})      # (a quarter of its size: up to 4)
-            if 'COLOR_0' in A:
-                C, ca, k = read(A['COLOR_0']); top = {5121: 255, 5123: 65535, 5126: 1}[ca['componentType']]
-                new['COLOR_0'] = write('B', [round(C[i * k + j] / top * 255) if j < 3 else 255 for i in range(c) for j in range(4)], 5121, 'VEC4', c, 34962, {'normalized': True})
             I, _, _ = read(p['indices']); p['attributes'] = new; p['indices'] = write('H' if c < 65536 else 'I', I, 5123 if c < 65536 else 5125, 'SCALAR', len(I), 34963)
             assert len(me['primitives']) == 1
             for nd in host[mi]: m = -1 if 'scale' in nd else 1; nd.pop('rotation', None); assert 'translation' not in nd; nd['translation'] = [m * mid[0], mid[1], mid[2]]; nd['scale'] = [m * ext, ext, ext]
@@ -354,3 +361,13 @@ def patch(prof, sx, sz, yc, hy, phi, d=0.012, lift=0.006, narrow=0.2, n=18, m=14
     def f(u, v):
         a, b = u * 2 - 1, v * 2 - 1; x, y = a * math.sqrt(1 - b * b / 2), b * math.sqrt(1 - a * a / 2); k = max(abs(a), abs(b)); p, q = on(prof, sx, sz, yc + y * hy, x * phi * (1 - narrow + narrow * y), lift if k < 0.999 else lift - d); return p
     return weld(grid(n, m, f))
+# --- small things several skins wear --------
+def rivets(prof, sx, sz, y, n, r=0.013, a0=0, a1=2 * PI, k=8):      # a row of round heads on a turned shape
+    out = []
+    for i in range(n): p, q = on(prof, sx, sz, y, a0 + (a1 - a0) * (i + 0.5) / n, 0); out.append(lathe([(r, -r * 0.5), (r * 0.8, r * 0.4), (0, r * 0.62)], k, sub=1, M=facing(p, q) @ RX(PI / 2))); out[-1]['ang'] = 100
+    return out
+def hoop(prof, sx, sz, y, t, lift=0.002, seg=44, sides=6): return torus(r_at(prof, y) + lift, t, seg, sides, sx, sz, T(0, y, 0))
+def disc(r, seg=28, M=None): o = mesh([(0, 0, 0)] + [(r * cos(i / seg * 2 * PI), r * sin(i / seg * 2 * PI), 0) for i in range(seg)], [(0, i + 1, (i + 1) % seg + 1) for i in range(seg)], [(0.5, 0.5)] + [(0.5 + 0.5 * cos(i / seg * 2 * PI), 0.5 + 0.5 * sin(i / seg * 2 * PI)) for i in range(seg)]); return xf(o, M) if M is not None else o      # facing +z, a picture across it
+def dome(r, th=1.35, t=0.012, seg=26, n=8, M=None):      # a cap with a rolled rim, over +y; th: how far down it comes
+    p = [(0, r * cos(th))] + [(r * sin(th * i / n), r * cos(th * i / n)) for i in range(n + 1)][::-1]; o = lathe(p, seg, sub=1, M=M)
+    return join([o, torus(r * sin(th), t, seg, 6, M=(M or Matrix()) @ T(0, r * cos(th), 0))]) if t else o

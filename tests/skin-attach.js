@@ -14,9 +14,10 @@ function readGlb(file) {
   const b = fs.readFileSync(file), n = b.readUInt32LE(12), J = JSON.parse(b.slice(20, 20 + n).toString()), bin = b.slice(28 + n);
   const T = { 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }, K = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
   const acc = i => { const a = J.accessors[i], v = J.bufferViews[a.bufferView], A = T[a.componentType], k = K[a.type], st = (v.byteStride || k * A.BYTES_PER_ELEMENT) / A.BYTES_PER_ELEMENT, off = bin.byteOffset + (v.byteOffset || 0) + (a.byteOffset || 0), src = new A(bin.buffer.slice(off, off + v.byteLength)), out = new A(a.count * k);
+    if (T[a.componentType] === Int8Array && v.byteStride === 4) return new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(src, 4), 3, 0, true);
     for (let i = 0; i < a.count; i++) for (let c = 0; c < k; c++) out[i * k + c] = src[i * st + c]; return new THREE.BufferAttribute(out, k, a.normalized === true); };
   const objs = J.nodes.map(d => { let o = new THREE.Group(); if (d.mesh !== undefined) { const p = J.meshes[d.mesh].primitives[0], g = new THREE.BufferGeometry(); for (const [k, a] of Object.entries({ POSITION: 'position', NORMAL: 'normal', TEXCOORD_0: 'uv', COLOR_0: 'color' })) if (p.attributes[k] !== undefined) g.setAttribute(a, acc(p.attributes[k])); g.setIndex(acc(p.indices)); o = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ name: J.materials[p.material].name })); }
-    o.name = d.name; if (d.translation) o.position.fromArray(d.translation); if (d.scale) o.scale.fromArray(d.scale); return o; });
+    o.name = d.name; Object.assign(o.userData, d.extras); if (d.translation) o.position.fromArray(d.translation); if (d.scale) o.scale.fromArray(d.scale); return o; });
   J.nodes.forEach((d, i) => (d.children || []).forEach(c => objs[i].add(objs[c])));
   const root = new THREE.Group(); J.scenes[J.scene || 0].nodes.forEach(i => root.add(objs[i])); return root;
 }

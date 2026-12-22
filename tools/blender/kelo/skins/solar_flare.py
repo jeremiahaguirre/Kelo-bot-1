@@ -25,9 +25,10 @@ for k in range(6):
         back = cos(a) < -0.3
         if (y > 0.47 and abs(sin(a)) > 0.8) or (back and 0.42 < y < 0.5 and abs(sin(a)) < 0.6): continue      # (his arms and wings grow there)
         put('body', 'plume', lay(TR, y, a, feather(0.15, 0.062, -0.35, -0.08, 2, 5, tip=3), 0.2), 'keep')
+node('sun', 'body')
 sun = facing(TR(0.42, 0, 0.034)[0], (0, 0.08, 1))
-put('body', 'gold', [xf(flame(0.075 if i % 2 else 0.115, 0.022, 0.012, 0, 0.5, 5), sun @ RZ(-i * PI / 6) @ T(0, 0.055, 0)) for i in range(12)] + [torus(0.064, 0.012, 32, 6, M=sun @ RX(PI / 2))])
-put('body', 'star', ball(0.06, 20, 10, 1, 1, 0.5, sun)); put('body', 'gold', lathe([(0, -0.09), (0.06, -0.09), (0.066, 0), (0, 0.008)], 24, sub=1, M=sun @ RX(PI / 2)))
+put('sun', 'gold', [xf(flame(0.075 if i % 2 else 0.115, 0.022, 0.012, 0, 0.5, 5), sun @ RZ(-i * PI / 6) @ T(0, 0.055, 0)) for i in range(12)] + [torus(0.064, 0.012, 32, 6, M=sun @ RX(PI / 2))])
+put('sun', 'star', ball(0.06, 20, 10, 1, 1, 0.5, sun)); put('sun', 'gold', lathe([(0, -0.09), (0.06, -0.09), (0.066, 0), (0, 0.008)], 24, sub=1, M=sun @ RX(PI / 2)))
 # --- head: brow ridges over the eyes, a hooked beak with nostrils, a feathered crown and nape
 skull = sculpt([lathe(HEAD, 36, HX, HZ), *[tube([(s * 0.055, 0.425, 0.27), (s * 0.15, 0.465, 0.21), (s * 0.24, 0.42, 0.11)], lambda t: 0.02 + 0.012 * sin(t * PI), 8) for s in (1, -1)], ball(0.1, 16, 10, 1, 0.9, 0.9, T(0, 0.2, 0.25))], 0.012, 1150, 3)
 put('head', 'shell', skull); SK = cling(skull)

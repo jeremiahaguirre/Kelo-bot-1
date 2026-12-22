@@ -791,7 +791,7 @@ function buildKelo1Character3D(opts = {}) {
       buildKeloHandTools(M);
       buildKeloSkateBoots(LL.ankle, RL.ankle, B, ankleY, M);
       const skinDef = typeof keloSkinDef === 'function' ? keloSkinDef(skinId) : null;
-      keloSkinBuilt = { skin: skinId, M, update: skinDef && (skinDef.update || keloSkinRig.leans || keloSkinRig.cloths) ? skinFrame.bind(null, skinDef, keloSkinRig) : null };
+      keloSkinBuilt = { skin: skinId, M, update: skinDef && typeof skinFrame === 'function' ? skinFrame.bind(null, skinDef, keloSkinRig) : null };
       keloGroup.traverse(o => keloBuiltParts.add(o));
       if (opts.detached) return;
 

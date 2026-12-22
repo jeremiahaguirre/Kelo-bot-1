@@ -8,29 +8,31 @@ trunk(C, 1.02, 0.86, slot='shell', hips='cover', belt='amber', seams=(0.13,)); s
 arms(0.07, (0.05, 0.046), 0.052, (0.074, 0.056), ('joint', 'joint', 'shell')); legs(0.075, (0.074, 0.064), 0.066, (0.072, 0.09), ('joint', 'shell'), 'cream')
 boots(0.1, 0.09, 0.2, 0.06, 0.15, 0.092, 'cream', trim='amber')
 def foil(span, chord, th, camber, M): return grid(20, 1, lambda u, v: ((v - 0.5) * span, sin(u * 2 * PI) * th * (0.55 + 0.45 * cos(u * 2 * PI)) + camber * cos(u * 2 * PI) ** 2, cos(u * 2 * PI) * chord / 2), True, M)
-def wing(slot, span, chord, th, camber, M): o = foil(span, chord, th, camber, M); mod(o, 'SOLIDIFY', thickness=0.003, offset=0); put('body', slot, o)
+def wing(slot, span, chord, th, camber, M, on='body'): o = foil(span, chord, th, camber, M); mod(o, 'SOLIDIFY', thickness=0.003, offset=0); put(on, slot, o)
 # the nose, white-tipped, with a two-piece front wing, end plates and a number disc
 def nose(z0, z1, end):
     def f(u, v):
         a, q = u * 2 * PI, z0 + (z1 - z0) * v; k = (1 - q) ** 0.62; r = 0 if end and v > 0.999 else 1
         return (e(sin(a)) * 0.17 * (0.3 + 0.7 * k) * r, 0.36 - 0.13 * q + e(cos(a)) * 0.13 * (0.22 + 0.78 * k) * r, 0.08 + 0.36 * q)
     return grid(26, 9, f, True)
-put('body', 'shell', nose(0, 0.72, False)); put('body', 'cream', nose(0.715, 1, True)); put('body', 'seam', tube([(e(sin(a)) * 0.0985, 0.265 + e(cos(a)) * 0.0745, 0.339) for a in [i / 20 * 2 * PI for i in range(21)]], 0.0035, 5, 1))
-wing('cover', 0.38, 0.09, 0.009, 0.01, T(0, 0.2, 0.41)); wing('amber', 0.37, 0.05, 0.006, 0.008, T(0, 0.226, 0.375) @ RX(0.4))
-put('body', 'amber', [plate([(-0.055, -0.03), (0.06, -0.03), (0.06, 0.005), (0.02, 0.035), (-0.05, 0.03)], 0.01, 0.003, 1, T(s * 0.188, 0.215, 0.4) @ RY(-PI / 2)) for s in (1, -1)]); put('body', 'cover', [box(0.014, 0.05, 0.04, 0.004, 1, T(s * 0.045, 0.215, 0.39)) for s in (1, -1)])
+node('nose', 'body')
+put('nose', 'shell', nose(0, 0.72, False)); put('nose', 'cream', nose(0.715, 1, True)); put('nose', 'seam', tube([(e(sin(a)) * 0.0985, 0.265 + e(cos(a)) * 0.0745, 0.339) for a in [i / 20 * 2 * PI for i in range(21)]], 0.0035, 5, 1))
+wing('cover', 0.38, 0.09, 0.009, 0.01, T(0, 0.2, 0.41), 'nose'); wing('amber', 0.37, 0.05, 0.006, 0.008, T(0, 0.226, 0.375) @ RX(0.4), 'nose')
+put('nose', 'amber', [plate([(-0.055, -0.03), (0.06, -0.03), (0.06, 0.005), (0.02, 0.035), (-0.05, 0.03)], 0.01, 0.003, 1, T(s * 0.188, 0.215, 0.4) @ RY(-PI / 2)) for s in (1, -1)]); put('nose', 'cover', [box(0.014, 0.05, 0.04, 0.004, 1, T(s * 0.045, 0.215, 0.39)) for s in (1, -1)])
 D = T(0, 0.485, 0.24) @ RX(-0.5 + PI / 2)      # the jet fan in its duct, behind it the dark throat
-put('body', 'chrome', torus(0.085, 0.018, 32, 10, M=D)); put('body', 'joint', lathe([(0, -0.09), (0.082, -0.09), (0.09, 0), (0.078, 0.004), (0.074, -0.03), (0, -0.034)], 28, sub=1, M=D))
+put('nose', 'chrome', torus(0.085, 0.018, 32, 10, M=D)); put('nose', 'joint', lathe([(0, -0.09), (0.082, -0.09), (0.09, 0), (0.078, 0.004), (0.074, -0.03), (0, -0.034)], 28, sub=1, M=D))
 node('fan', 'body', tuple(D @ Vector((0, 0, 0)))); FR = RX(-0.5 + PI / 2); put('fan', 'chrome', [lathe([(0, -0.04), (0.02, -0.036), (0.022, 0), (0.012, 0.02), (0, 0.028)], 16, M=FR)])
 for i in range(11): put('fan', 'amber', thick(grid(2, 3, lambda u, v: ((0.012 + 0.064 * v) * sin((u - 0.5) * (0.9 - 0.4 * v)), (u - 0.5) * 0.026, (0.012 + 0.064 * v) * cos((u - 0.5) * (0.9 - 0.4 * v))), False, FR @ RY(i * 2 * PI / 11)), 0.002))
+node('spoiler', 'body')      # his rear wing: it draws in
 # side pods with intakes and exhausts, louvres on the engine cover, a driver's belt and a jack point
 for s in (1, -1):
-    put('body', 'shell', soft(box(0.09, 0.15, 0.2, 0.02, 1, T(s * 0.2, 0.28, 0.0) @ RY(-s * 0.12)))); put('body', 'joint', box(0.055, 0.1, 0.02, 0.012, 2, T(s * 0.212, 0.285, 0.092) @ RY(-s * 0.12)))
-    put('body', 'chrome', tube([(s * 0.17, 0.2, 0.06), (s * 0.235, 0.15, 0.0), (s * 0.215, 0.15, -0.14), (s * 0.165, 0.2, -0.29)], lambda t: 0.024 + 0.006 * smooth(0.85, 1, t), 14)); put('body', 'joint', ball(0.024, 14, 8, 1, 0.3, 1, T(s * 0.165, 0.2, -0.29) @ RX(-1.2)))
-    node('jet' + 'LR'[s > 0], 'body', (s * 0.163, 0.202, -0.292)); put('jet' + 'LR'[s > 0], 'jet', weld(grid(12, 7, lambda u, v: (sin(u * 2 * PI) * 0.022 * math.sqrt(1 - v) * (1 + v), v * 0.17, cos(u * 2 * PI) * 0.022 * math.sqrt(1 - v) * (1 + v)), True, RZ(s * 0.3) @ RX(-1.2))), 'keep')
-    put('body', 'cover', tube([(s * 0.09, 0.36, -0.15), (s * 0.1, 0.5, -0.36), (s * 0.11, 0.8, -0.44), (s * 0.11, 0.785, -0.5)], lambda t: 0.019 - 0.004 * t, 10, 5, 0.7))      # swan necks
-    put('body', 'amber', plate([(-0.17, -0.11), (0.1, -0.11), (0.15, -0.02), (0.15, 0.09), (-0.15, 0.09), (-0.17, 0.05)], 0.014, 0.004, 2, T(s * 0.435, 0.8, -0.53) @ RY(-PI / 2 if s < 0 else -PI / 2)))
-    for k in range(3): put('body', 'cover', box(0.004, 0.012, 0.12, 0.0015, 1, T(s * 0.443, 0.75 + k * 0.03, -0.55)))
-wing('cover', 0.87, 0.2, 0.018, 0.025, T(0, 0.78, -0.5) @ RX(0.16)); wing('shell', 0.87, 0.09, 0.01, 0.016, T(0, 0.85, -0.6) @ RX(0.55))
+    put('nose', 'shell', soft(box(0.09, 0.15, 0.2, 0.02, 1, T(s * 0.2, 0.28, 0.0) @ RY(-s * 0.12)))); put('nose', 'joint', box(0.055, 0.1, 0.02, 0.012, 2, T(s * 0.212, 0.285, 0.092) @ RY(-s * 0.12)))
+    put('nose', 'chrome', tube([(s * 0.17, 0.2, 0.06), (s * 0.235, 0.15, 0.0), (s * 0.215, 0.15, -0.14), (s * 0.165, 0.2, -0.29)], lambda t: 0.024 + 0.006 * smooth(0.85, 1, t), 14)); put('nose', 'joint', ball(0.024, 14, 8, 1, 0.3, 1, T(s * 0.165, 0.2, -0.29) @ RX(-1.2)))
+    node('jet' + 'LR'[s > 0], 'nose', (s * 0.163, 0.202, -0.292)); put('jet' + 'LR'[s > 0], 'jet', weld(grid(12, 7, lambda u, v: (sin(u * 2 * PI) * 0.022 * math.sqrt(1 - v) * (1 + v), v * 0.17, cos(u * 2 * PI) * 0.022 * math.sqrt(1 - v) * (1 + v)), True, RZ(s * 0.3) @ RX(-1.2))), 'keep')
+    put('spoiler', 'cover', tube([(s * 0.09, 0.36, -0.15), (s * 0.1, 0.5, -0.36), (s * 0.11, 0.8, -0.44), (s * 0.11, 0.785, -0.5)], lambda t: 0.019 - 0.004 * t, 10, 5, 0.7))      # swan necks
+    put('spoiler', 'amber', plate([(-0.17, -0.11), (0.1, -0.11), (0.15, -0.02), (0.15, 0.09), (-0.15, 0.09), (-0.17, 0.05)], 0.014, 0.004, 2, T(s * 0.435, 0.8, -0.53) @ RY(-PI / 2 if s < 0 else -PI / 2)))
+    for k in range(3): put('spoiler', 'cover', box(0.004, 0.012, 0.12, 0.0015, 1, T(s * 0.443, 0.75 + k * 0.03, -0.55)))
+wing('cover', 0.87, 0.2, 0.018, 0.025, T(0, 0.78, -0.5) @ RX(0.16), 'spoiler'); wing('shell', 0.87, 0.09, 0.01, 0.016, T(0, 0.85, -0.6) @ RX(0.55), 'spoiler')
 for k in range(4): put('body', 'seam', box(0.13, 0.008, 0.02, 0.002, 1, T(0, 0.3 + k * 0.04, -0.178 - 0.012 * k)))
 put('body', 'cover', box(0.075, 0.12, 0.05, 0.01, 2, T(0, 0.2, -0.165))); node('rain', 'body', (0, 0.2, -0.187)); put('rain', 'rain', box(0.05, 0.09, 0.02, 0.006, 1))
 # slicks: tread shoulders, a yellow band, a five-spoke rim with a wheel nut, a disc behind it

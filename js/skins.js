@@ -204,8 +204,48 @@ function skinMoving(bone, obj, add) { obj.userData.moving = obj.userData.moving 
 function skinLean(R, arm, k, add) {
       const g = new THREE.Group(); g.userData.moving = 'lean'; add(R[arm], g); (R.leans = R.leans || []).push([g, arm, k]); return g;
     }
+// Little room round him: 1 when he sits, pedals, kneels or lies, is in a vehicle, indoors or at a door, 0 in the open. Wings, tails and the
+// like fold by R.tight, which follows it smoothly; R.seat is the sitting, riding and lying part of it alone
+const skinRoom = { at: 0, in: false };
+function skinIndoors() { // looked at five times a second
+      const now = performance.now(); if (now - skinRoom.at < 200) return skinRoom.in; skinRoom.at = now;
+      const la = typeof laTrip !== 'undefined' && laTrip && laTrip.inLA, w = typeof laWorld !== 'undefined' && laWorld;
+      if (la) return skinRoom.in = Boolean(w && w.inside || laTrip.room || laTrip.inHall);
+      if (typeof indoorTrip !== 'undefined' && indoorTrip.active) return skinRoom.in = true;
+      return skinRoom.in = typeof FCAM_ROOMS !== 'undefined' && typeof fcamRoomKnown === 'function' && FCAM_ROOMS.some(k => { const b = fcamRoomKnown(k); return b && fcamInBox(b, keloGroup.position, 1.6); });   // (1 m out from its walls: the doorway too)
+    }
+function skinSeated(R) { // on a seat, a saddle or his knees, or lying down
+      const a = -R.lLeg.rotation.x, b = -R.rLeg.rotation.x, low = Math.min(a, b);
+      if (R.group === keloGroup && (Math.abs(keloGroup.rotation.x) > 0.5 || Math.abs(keloGroup.rotation.z) > 0.5 || state.riding)) return 1;
+      return Math.max(keloSmooth(0.5, 1.1, low), keloSmooth(0.1, 0.35, low) * keloSmooth(0.5, 0.85, Math.max(a, b)));
+    }
+// What he puts on was made for Classic's head: his welding hood grows by the skin's `hood` [across, up, deep], a hat sits on the top his head
+// has now. R.hat is 1 while something is on his head: crests, horns and the like lie down under it
+function skinHatFit(R, g) {
+      const S = KELO_SHAPE_CLASSIC, C = S.head, H = R.headProfile, wide = p => Math.max(...p.map(q => q[0])); if (!H || !C.profile) return false; let on = false;
+      const k = Math.max(0.75, Math.min(1.2, wide(H) * R.HSX / (wide(C.profile) * C.sx))), top = C.profile[C.profile.length - 1][1], eyes = R.S.eyes || S.eyes, box = new THREE.Box3(), part = new THREE.Box3(), M = new THREE.Matrix4();
+      g.children.forEach(w => { // each thing is a group in his head's space
+        w.position.set(0, 0, 0); w.scale.setScalar(1); w.updateMatrixWorld(true); const inv = w.matrixWorld.clone().invert(); box.makeEmpty();
+        w.traverse(o => { if (!o.isMesh) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); box.union(part.copy(o.geometry.boundingBox).applyMatrix4(M.multiplyMatrices(inv, o.matrixWorld))); });
+        if (box.max.y > 0.55) { on = true; w.scale.setScalar(k); w.position.y = R.headTop - top * k - (box.min.y > 0.5 ? 0.1 * k : 0); } // a hat, headphones: from the top of his head
+        else if (box.min.y > 0.2) { const y = eyes.y - S.eyes.y; w.position.set(0, y, keloProfileR(H, eyes.y) * R.HSZ - keloProfileR(C.profile, S.eyes.y) * C.sz); } // glasses, a star on his cheek: at his eyes
+      });
+      return on;
+    }
+// Under a tee or a jacket (cut to his plain chest, js/lashops.js laTopMeshes) what stands out from his chest is not there: `under`, moving parts and slots by name
+function skinUnder(skin, R, worn) {
+      if (!skin.under) return; const top = Boolean(worn) && R.body.children.some(c => c.name === 'la-top');
+      skin.under.forEach(n => { if (R.parts && R.parts[n]) R.parts[n].visible = !top; else R.body.children.forEach(c => { if (c.isMesh && c.material.userData.slot === n) c.visible = !top; }); });
+    }
+function skinHeadwear(skin, R) {
+      const hood = typeof weldRig !== 'undefined' && weldRig.hood; if (hood && R.hoodFor !== hood) { R.hoodFor = hood; hood.scale.set(...(skin.hood || [1, 1, 1])); }
+      const worn = typeof laDressed !== 'undefined' && laDressed.group; if (worn !== R.hatFor) { R.hatFor = worn; R.hatOn = Boolean(worn) && skinHatFit(R, worn); skinUnder(skin, R, worn); }
+      return Number(Boolean(hood && hood.visible || R.hatOn));
+    }
 // Every frame, for the skin he wears: what leans, what hangs, then the skin's own moving parts
 function skinFrame(skin, R, dt = 1 / 60) {
+      const live = R.group === keloGroup, near = (k, to) => { R[k] = R[k] === undefined ? to : R[k] + (to - R[k]) * (1 - Math.exp(-dt * 6)); };
+      if (R.lLeg) { const seat = skinSeated(R); near('seat', seat); near('tight', live && skinIndoors() ? 1 : seat); } near('hat', live ? skinHeadwear(skin, R) : 0);
       if (R.leans) for (const [g, arm, k] of R.leans) { g.quaternion.copy(R[arm].quaternion).invert(); if (k < 1) { const q = g.quaternion; q.set(q.x * k, q.y * k, q.z * k, q.w * k + (1 - k) * (q.w < 0 ? -1 : 1)).normalize(); } }
       if (R.cloths) for (const m of R.cloths) skinClothFrame(R, m, dt);
       if (skin.update) skin.update(R, dt);
@@ -237,9 +277,14 @@ function skinClothFrame(R, mesh, dt = 1 / 60) {
       for (let i = 0; i < 9; i++) S[18 + i] = (S[i] + S[9 + i]) / 2;
       const g = o.gap === undefined ? 0.02 : o.gap, L = R.S.leg, rT = Math.max(L.thigh[0], L.hip) + g, rS = Math.max(L.shin[0], L.shin[1], L.knee) + g + (o.legs || 0);
       const step = Math.min(1, Math.abs(R.lLeg.rotation.x - R.rLeg.rotation.x)), swing = (o.swing === undefined ? 0.12 : o.swing) * step, base = o.base, A = P.array, floor = Math.min(S[7], S[16]) - R.ankleY + 0.02;
-      for (let i = 0; i <= nu; i++) {
-        let px = base[i * 3], py = base[i * 3 + 1], pz = base[i * 3 + 2]; A[i * 3] = px; A[i * 3 + 1] = py; A[i * 3 + 2] = pz;
-        for (let j = 1; j <= nv; j++) {
+      const row = o.row || (o.row = new Float32Array(w * 3)), tie = (i, k) => { // no further from its neighbour than the cloth is wide there
+        const a = i * 3, b = k * 3, c = (o.j * w + i) * 3, d = (o.j * w + k) * 3, far = 1.12 * Math.hypot(base[c] - base[d], base[c + 1] - base[d + 1], base[c + 2] - base[d + 2]), x = row[a] - row[b], y = row[a + 1] - row[b + 1], z = row[a + 2] - row[b + 2], l = Math.hypot(x, y, z);
+        if (l > far) { const q = far / l; row[a] = row[b] + x * q; row[a + 1] = row[b + 1] + y * q; row[a + 2] = row[b + 2] + z * q; }
+      };
+      for (let i = 0; i < w * 3; i++) A[i] = base[i];
+      for (let j = 1; j <= nv; j++) {
+        for (let i = 0; i <= nu; i++) {
+          const pi = ((j - 1) * w + i) * 3, px = A[pi], py = A[pi + 1], pz = A[pi + 2];
           const a = (j * w + i) * 3, b = a - w * 3; let dx = base[a] - base[b], dy = base[a + 1] - base[b + 1], dz = base[a + 2] - base[b + 2] - swing * j / nv * 0.12; const len = Math.hypot(base[a] - base[b], base[a + 1] - base[b + 1], base[a + 2] - base[b + 2]);
           let x = px + dx, y = py + dy, z = pz + dz;
           for (let it = 0; it < 3; it++) {
@@ -256,9 +301,17 @@ function skinClothFrame(R, mesh, dt = 1 / 60) {
             const ux = x - px, uy = y - py, uz = z - pz, ul = Math.hypot(ux, uy, uz) || 1; x = px + ux / ul * len; y = py + uy / ul * len; z = pz + uz / ul * len;
           }
           if (y < floor) y = floor;
-          if (blend < 1) { x = A[a] + (x - A[a]) * blend; y = A[a + 1] + (y - A[a + 1]) * blend; z = A[a + 2] + (z - A[a + 2]) * blend; }
-          A[a] = px = x; A[a + 1] = py = y; A[a + 2] = pz = z;
+          row[i * 3] = x; row[i * 3 + 1] = y; row[i * 3 + 2] = z;
         }
+        // the columns hold each other: smoothed along the row, then the edges are kept by the middle
+        const mid = nu >> 1, end = nu * 3; o.j = j;
+        for (let k = 0; k < 3; k++) {
+          let was = row[o.closed ? end - 3 + k : k];
+          for (let i = 0; i < nu; i++) { const at = i * 3 + k, me = row[at]; if (i || o.closed) row[at] = me * 0.5 + (was + row[at + 3]) * 0.25; was = me; }
+          if (o.closed) row[end + k] = row[k];
+        }
+        if (!o.closed) { for (let i = mid + 1; i <= nu; i++) tie(i, i - 1); for (let i = mid - 1; i >= 0; i--) tie(i, i + 1); }
+        for (let i = 0; i < w * 3; i++) { const a = j * w * 3 + i; A[a] += (row[i] - A[a]) * blend; }
       }
       const wrap = o.closed, N = Nn.array;
       for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
@@ -1127,7 +1180,7 @@ const KELO_SKINS = [
           { kind: 'box', w: 0.1, h: 0.085, l: 0.2, toe: 0.06, sole: 0.022, toeH: 0.42, mat: 'shell', shaftMat: 'cream' },
           { ears: 'none', antenna: false, mouth: false, cheeks: false, faceFrame: 'cream', face: { yc: 0.225, hy: 0.115, phi: 1.2 }, eyes: { y: 0.225, phi: 0.42, r: 0.062, tilt: -0.35, sy: 0.75, lift: 0.014 }, belly: { yc: 0.3, hy: 0.001, phi: 0.01 }, pack: { w: 0.001, h: 0.001, d: 0.001 }, waistMat: 'joint', pelvisMat: 'cover' }),
         view: { yaw: 0.55, elev: 0.06 },
-        model: true,
+        model: true, under: ['nose', 'fan'],
         stuff: () => ({ chrome: new THREE.MeshStandardMaterial({ color: 0xd4d9e0, metalness: 1, roughness: 0.16 }), tyre: skinStuff('rubber', 0x17181b), rain: new THREE.MeshBasicMaterial({ color: 0xff2a1a }),
           jet: skinLit(skinRamp('jet', [[0, '#d8f4ff'], [0.3, '#58b8ff'], [0.65, '#ff8a2a'], [1, '#ff3a0a']])) }),
         // tyres that roll with his step, a spinning fan, exhaust flames that jump as he runs, a rain light that blinks
@@ -1135,6 +1188,7 @@ const KELO_SKINS = [
           const t = skinNow(), run = skinStride(R), P = R.parts; if (!P) return;
           R.roll = (R.roll || 0) + dt * (0.4 + run * 9);
           for (const k of ['L', 'R']) { P['tyre' + k].rotation.x = R.roll; P['roll' + k].rotation.x = R.roll * 2.3; P['jet' + k].scale.setScalar((0.5 + run * 0.9) * (0.88 + 0.18 * Math.sin(t * 31 + (k === 'L' ? 0 : 2)))); }
+          P.spoiler.position.set(0, -0.34 * R.tight, 0.17 * R.tight);   // (his rear wing draws in where there is little room)
           P.fan.quaternion.setFromAxisAngle(R.fanAxis || (R.fanAxis = new THREE.Vector3(0, Math.sin(0.5), Math.cos(0.5))), -t * 9);
           P.rain.children[0].material.color.setHex(Math.sin(t * 9) > 0 ? 0xff2a1a : 0x5a0a06);
         }
@@ -1149,52 +1203,24 @@ const KELO_SKINS = [
           { kind: 'hose', shoulder: 0.1, upper: [0.062, 0.058], upperMat: 'joint', elbow: 0.066, fore: [0.1, 0.092] },
           { kind: 'capsule', hip: 0.085, thigh: [0.08, 0.075], thighMat: 'cover', knee: 0.08, shin: [0.095, 0.105], shinMat: 'shell' },
           { kind: 'box', w: 0.118, h: 0.11, l: 0.2, toe: 0.045, sole: 0.035, toeH: 0.8, mat: 'cover' },
-          { ears: 'none', antenna: false, mouth: false, cheeks: false, faceFrame: 'cream', face: { yc: 0.17, hy: 0.085, phi: 1.05 }, eyes: { y: 0.17, phi: 0.4, r: 0.05, lift: 0.014 }, belly: { yc: 0.3, hy: 0.001, phi: 0.01 }, pack: { w: 0.001, h: 0.001, d: 0.001 }, pelvisMat: 'cover' }),
+          { ears: 'none', antenna: false, mouth: false, cheeks: false, faceFrame: 'cream', face: { yc: 0.17, hy: 0.085, phi: 1.05 }, eyes: { y: 0.17, phi: 0.4, r: 0.05, lift: 0.02 }, belly: { yc: 0.3, hy: 0.001, phi: 0.01 }, pack: { w: 0.001, h: 0.001, d: 0.001 }, pelvisMat: 'cover' }),
         view: { yaw: 0.4, elev: 0.05 },
-        parts(M, R, add) {
-          const iron = M.cover, brass = M.cream, T = R.torsoProfile, rivet = new THREE.SphereGeometry(0.014, 8, 6);
-          const rivets = (bone, prof, sx, sz, y, n) => add(bone, keloMesh(skinMerge(Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2, r = keloProfileR(prof, y); return [rivet, [Math.sin(a) * r * sx, y, Math.cos(a) * r * sz]]; })), brass, { shadow: false }));
-          const band = (y, tube) => { const m = keloMesh(new THREE.TorusGeometry(keloProfileR(T, y) + 0.002, tube, 8, 44).rotateX(Math.PI / 2), brass, { pos: [0, y, 0] }); m.scale.set(R.TSX, 1, R.TSZ); add(R.body, m); };
-          band(-0.03, 0.016); band(0.42, 0.016); rivets(R.body, T, R.TSX, R.TSZ, 0.0, 22); rivets(R.body, T, R.TSX, R.TSZ, 0.45, 18); rivets(R.head, R.headProfile, R.HSX, R.HSZ, 0.035, 14);
-          // the fire door: coals glowing behind thick bars, a hinge, a latch
+        model: true, under: ['door', 'fire', 'needle'],
+        stuff(M) {
           const coals = skinTexture('coals', 128, 128, (g, N, r) => { g.fillStyle = '#5a0e02'; g.fillRect(0, 0, N, N); for (let i = 0; i < 120; i++) { const x = r() * N, y = r() * N, q = 5 + r() * 12, G = g.createRadialGradient(x, y, 0, x, y, q); G.addColorStop(0, ['#fff0a0', '#ffb030', '#ff6a10'][i % 3]); G.addColorStop(0.7, '#e03a06'); G.addColorStop(1, 'rgba(90,14,2,0)'); g.fillStyle = G; g.fillRect(x - q, y - q, q * 2, q * 2); } });
-          const at = skinOnShape(new THREE.Group(), T, R.TSX, R.TSZ, 0.17, 0, 0.0);
-          const fire = keloMesh(new THREE.CircleGeometry(0.15, 32), skinLit(coals), { pos: [0, 0, 0.012], shadow: false }); fire.userData.moving = 'fire'; at.add(fire);
-          at.add(keloMesh(new THREE.TorusGeometry(0.155, 0.032, 10, 36), iron, { pos: [0, 0, 0.012] }));
-          [-0.09, -0.03, 0.03, 0.09].forEach(x => at.add(keloMesh(new THREE.CylinderGeometry(0.012, 0.012, 2 * Math.sqrt(0.0235 - x * x), 8), iron, { pos: [x, 0, 0.035] })));
-          at.add(keloMesh(new THREE.CylinderGeometry(0.012, 0.012, 0.29, 8).rotateZ(Math.PI / 2), iron, { pos: [0, 0, 0.044] }));
-          [-0.07, 0.07].forEach(y => at.add(keloMesh(keloRoundedBox(0.07, 0.034, 0.03, 0.01, 0.004), brass, { pos: [-0.175, y, 0.004] })));
-          at.add(keloMesh(new THREE.TorusGeometry(0.03, 0.009, 6, 16), brass, { pos: [0.185, 0, 0.03] }));
-          add(R.body, at); R.fire = fire;
-          // a pressure gauge, a pipe round his side
-          const dial = skinOnShape(new THREE.Group(), T, R.TSX, R.TSZ, 0.47, 0.55, 0.012); dial.add(keloMesh(new THREE.CylinderGeometry(0.052, 0.052, 0.03, 22).rotateX(Math.PI / 2), brass)); dial.add(keloMesh(new THREE.CircleGeometry(0.043, 22), new THREE.MeshStandardMaterial({ color: 0xf6efdc, roughness: 0.6 }), { pos: [0, 0, 0.0165], shadow: false }));
-          const needle = keloMesh(new THREE.BoxGeometry(0.006, 0.036, 0.003).translate(0, 0.014, 0), new THREE.MeshStandardMaterial({ color: 0xb01c10 }), { pos: [0, 0, 0.019], shadow: false }); needle.userData.moving = 'needle'; dial.add(needle); add(R.body, dial); R.needle = needle;
-          // the chimneys, from the back of the stove, with brass caps; smoke in puffs
-          const puff = new THREE.IcosahedronGeometry(0.075, 2); R.puffs = [];
-          [-1, 1].forEach(s => {
-            const top = [s * 0.235, s > 0 ? 1.0 : 0.88, -0.44];
-            add(R.body, skinPipe([[s * 0.13, 0.12, -0.28], [s * 0.17, 0.2, -0.42], [s * 0.21, 0.42, -0.44], top], 0.062, M.shell, 26, 16));
-            add(R.body, keloMesh(new THREE.LatheGeometry([[0.045, 0.02], [0.066, -0.03], [0.08, 0], [0.084, 0.05], [0.066, 0.055], [0.055, 0.03]].map(v => new THREE.Vector2(...v)), 20), brass, { pos: top }));
-            add(R.body, keloMesh(new THREE.TorusGeometry(0.067, 0.012, 8, 20).rotateX(Math.PI / 2), brass, { pos: [s * 0.212, 0.45, -0.44] }));
-            add(R.body, keloMesh(new THREE.CircleGeometry(0.056, 18).rotateX(-Math.PI / 2), skinGlow(0xff7a1a, 1), { pos: [top[0], top[1] + 0.032, top[2]], shadow: false }));
-            for (let i = 0; i < 3; i++) { const p = keloMesh(puff, new THREE.MeshStandardMaterial({ color: 0xb8b2aa, roughness: 1, transparent: true, opacity: 0.5, depthWrite: false }), { pos: top, shadow: false }); p.userData.puff = { top, at: i / 3 + (s > 0 ? 0 : 0.17) }; R.puffs.push(skinMoving(R.body, p, add)); }
-          });
-          // his lid: a brass knob; a grille under the visor
-          add(R.head, keloMesh(new THREE.SphereGeometry(0.035, 14, 10), brass, { pos: [0, 0.435, 0] }));
-          add(R.head, keloMesh(new THREE.TorusGeometry(0.21, 0.014, 8, 32).rotateX(Math.PI / 2), brass, { pos: [0, 0.285, 0] }));
-          // blacksmith's fists: iron-banded copper gauntlets
-          ['lElbow', 'rElbow'].forEach(k => { add(R[k], skinLimbRing(0.098, 0.018, -0.06, iron)); add(R[k], skinLimbRing(0.096, 0.018, -0.25, brass)); });
-          ['lArm', 'rArm'].forEach(k => add(R[k], keloMesh(skinCapGeometry(0.118, 1.35).rotateX(-Math.PI / 2), M.shell, { pos: [0, 0.0, 0] })));
-          ['lKnee', 'rKnee'].forEach(k => add(R[k], skinLimbRing(0.106, 0.014, -0.36, brass)));
-          // a leather apron: it folds over his knees
-          const r = keloProfileR(T, -0.04);
-          skinHang(R, add, 16, 9, (u, v) => { const a = (u * 2 - 1) * 0.95; return [Math.sin(a) * (r * R.TSX + 0.012 + 0.03 * v), -0.045 - 0.42 * v, Math.cos(a) * (r * R.TSZ + 0.012 + 0.02 * v)]; }, skinStuff('fineleather', 0x5a3219, { side: THREE.DoubleSide }), { gap: 0.02 });
+          const plain = (color, roughness) => new THREE.MeshStandardMaterial({ color, roughness });
+          return { coals: new THREE.MeshBasicMaterial({ map: coals }), glow: new THREE.MeshBasicMaterial({ color: 0xff7a1a }), smoke: new THREE.MeshStandardMaterial({ color: 0xb8b2aa, roughness: 1, transparent: true, opacity: 0.38, depthWrite: false }),
+            iron: Object.assign(plain(0x34302e, 0.55), { metalness: 0.6 }), paper: plain(0xf6efdc, 0.6), red: plain(0xb01c10, 0.35), strap: plain(0x40220f, 0.7), wood: skinStuff('oak', 0x7a4a26), leather: skinStuff('fineleather', 0x6a3a1c, { side: THREE.DoubleSide }) };
         },
-        update(R, dt) {
-          const t = skinNow();
-          if (R.fire) { const k = 0.8 + 0.2 * Math.sin(t * 3.1) + 0.08 * Math.sin(t * 11); R.fire.material.color.setRGB(k * 1.1, k, k); }
-          if (R.needle) R.needle.rotation.z = -0.6 + 0.25 * Math.sin(t * 1.7) + 0.05 * Math.sin(t * 13);
-          (R.puffs || []).forEach(p => { const u = (t * 0.3 + p.userData.puff.at) % 1, o = p.userData.puff.top; p.position.set(o[0] + 0.05 * Math.sin(u * 6), o[1] + 0.05 + u * 0.5, o[2] - u * 0.18); p.scale.setScalar(0.35 + u * 1.1); p.material.opacity = 0.55 * (1 - u); });
+        effects: ['smoke'],
+        // coals that flicker, a bellows that pumps (faster as he runs), smoke with each stroke, a lid that rattles, a needle that trembles
+        update(R, dt = 1 / 60) {
+          const t = skinNow(), run = skinStride(R), P = R.parts; if (!P) return;
+          R.pump = (R.pump || 0) + dt * (1.5 + run * 4); const b = 0.5 + 0.5 * Math.sin(R.pump), k = 0.72 + 0.2 * b + 0.08 * Math.sin(t * 11);
+          P.fire.children[0].material.color.setRGB(k * 1.15, k, k); P.bellows.scale.z = 1 - 0.45 * b;
+          P.needle.quaternion.setFromAxisAngle(R.dial || (R.dial = P.needle.position.clone().setY(0).normalize()), -0.6 - 0.9 * b - 0.05 * Math.sin(t * 13));
+          const j = Math.max(0, Math.sin(t * 2.1)) ** 8; P.lid.rotation.set(0.05 * j * Math.sin(t * 40), 0, 0.05 * j * Math.sin(t * 33)); P.lid.position.y = P.lid.userData.home.y + 0.008 * j;
+          for (const s of ['L', 'R']) for (let i = 0; i < 2; i++) { const p = P['puff' + s + i], h = p.userData.home, u = (t * 0.32 + i / 2 + (s === 'L' ? 0.2 : 0)) % 1; p.position.set(h.x + 0.05 * Math.sin(u * 6 + i), h.y + u * 0.55, h.z - u * 0.2); p.scale.setScalar(0.25 + 1.2 * Math.sin(Math.min(1, u * 1.05) * Math.PI) * (0.5 + u * 0.5)); }
         }
       },
       // 6. Park Ranger
@@ -1557,7 +1583,7 @@ const KELO_SKINS = [
           { kind: 'ball', w: 0.07, h: 0.075, l: 0.1, toe: 0.02, mat: 'cream' },
           { ears: 'none', antenna: false, mouth: false, cheeks: false, face: null, eyes: { y: 0.33, phi: 0.52, r: 0.075, tilt: -0.25, sy: 1.1, lift: 0.014 }, belly: { yc: 0.3, hy: 0.001, phi: 0.01 }, pack: { w: 0.001, h: 0.001, d: 0.001 } }),
         view: { yaw: 0.45, elev: 0.02 },
-        model: true,
+        model: true, hood: [1.02, 1.05, 1.3], under: ['plume', 'sun'],
         stuff(M) {
           const run = skinRamp('fire', [[0, '#7a0a04'], [0.25, '#e2330a'], [0.55, '#ff8a10'], [0.85, '#ffd84a'], [1, '#fff6c8']]);
           return { gold: M.cream, fire: skinLit(run), star: skinGlow(0xffe27a, 1),
@@ -1566,14 +1592,13 @@ const KELO_SKINS = [
         // wings that beat slowly, open as he runs and fold on his back when he sits, kneels or works low; the crest and tail move with them
         update(R, dt = 1 / 60) {
           const t = skinNow(), run = skinStride(R), P = R.parts; if (!P) return;
-          const low = keloSmooth(0.5, 1.2, Math.min(-R.lLeg.rotation.x, -R.rLeg.rotation.x)); R.fold = R.fold === undefined ? low : R.fold + (low - R.fold) * (1 - Math.exp(-dt * 6));
-          const f = R.fold, b = Math.sin(t * (1.6 + run * 2)) * (1 - f);
+          const f = R.tight, b = Math.sin(t * (1.6 + run * 2)) * (1 - f);
           for (const [n, s] of [['L', -1], ['R', 1]]) {
-            P['wing' + n].rotation.set(0.05, s * (0.5 + 0.14 * b + 0.5 * f), s * (0.08 * b + 0.04 + 0.3 * f));
-            P['tip' + n].rotation.set(0, s * 0.12 * b, s * (0.06 * b - 1.15 * f));
+            P['wing' + n].rotation.set(0.05 - 0.05 * f, s * (0.5 + 0.14 * b - 0.36 * f), s * (0.08 * b + 0.04 - 0.1 * f)); P['wing' + n].scale.x = 1 - 0.5 * f;
+            P['tip' + n].rotation.set(0, s * (0.12 * b + 0.1 * f), s * (0.06 * b - 1.35 * f));
           }
-          for (let i = 0; i < 3; i++) { const g = P['crest' + i]; g.scale.y = 1 + 0.07 * Math.sin(t * 7 + i * 2.1); g.rotation.z = 0.05 * Math.sin(t * 4.3 + i); }
-          P.tail.rotation.set(0.28 - 0.3 * run - 0.9 * f + 0.04 * Math.sin(t * 1.4), 0, 0.06 * Math.sin(t * 1.1));
+          for (let i = 0; i < 3; i++) { const g = P['crest' + i]; const q = 1 - R.hat * 0.72; g.scale.set(1, (1 + 0.07 * Math.sin(t * 7 + i * 2.1)) * q, q); g.rotation.set(-0.7 * R.hat, 0, 0.05 * Math.sin(t * 4.3 + i)); }
+          const q = R.seat; P.tail.scale.setScalar(1 - 0.35 * q); P.tail.rotation.set((0.28 - 0.3 * run - 0.9 * f) * (1 - q) + 2.15 * q + 0.04 * Math.sin(t * 1.4), 0, 0.06 * Math.sin(t * 1.1));
         }
       },
       // 18. Boombox
@@ -1821,6 +1846,7 @@ function equipKeloSkinLook(id, now = false) {
         m.dispose();
       });
       void oldEyes;
+      if (typeof weldGloveForeOf !== 'undefined') weldGloveForeOf.clear();   // (his cuffs measure the new forearms)
       keloGroup.updateMatrixWorld(true);
       if (eyesOn) eyeCamHideBody(true);
       if (typeof keloFace !== 'undefined') keloFace.blinkStart = -1;

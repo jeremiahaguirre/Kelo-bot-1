@@ -227,7 +227,8 @@ function keloSkinGeometry(src, M) {
       g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(O, 3));
       const uv = src.attributes.uv;
       if (uv) { const T = new Float32Array(n * 2); for (let i = 0; i < n; i++) { T[i * 2] = uv.getX(i) * 4; T[i * 2 + 1] = 1 - uv.getY(i) * 4; } g.setAttribute('uv', new THREE.BufferAttribute(T, 2)); }   // (written at a quarter of their size, and upside down as glTF has it)
-      if (src.attributes.color) g.setAttribute('color', src.attributes.color);
+      const bytes = src.attributes.normal.data;   // (his baked shade rides in the byte each normal leaves free, skinlib.py pack)
+      if (bytes && bytes.stride === 4) { const C = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { C[i * 4] = C[i * 4 + 1] = C[i * 4 + 2] = bytes.array[i * 4 + 3] & 255; C[i * 4 + 3] = 255; } g.setAttribute('color', new THREE.BufferAttribute(C, 4, true)); }
       const I = src.index.array.slice(); if (flip) for (let i = 0; i < I.length; i += 3) { const t = I[i]; I[i] = I[i + 1]; I[i + 1] = t; }
       g.setIndex(new THREE.BufferAttribute(I, 1));
       g.computeBoundingSphere();
@@ -241,7 +242,7 @@ function keloSkinReadFile(root) {
         if (c.isMesh) return;
         const list = [];
         if (KELO_MODEL_JOINTS.includes(c.name)) parts[c.name] = list;
-        else moves.push({ name: c.name, on, at: c.position.clone().multiplyScalar(KELO_MODEL_UNITS), parts: list });
+        else moves.push({ name: c.name, on, cloth: c.userData.kelo_cloth ? JSON.parse(c.userData.kelo_cloth) : null, at: c.position.clone().multiplyScalar(KELO_MODEL_UNITS), parts: list });
         own(c, list); walk(c, c.name);
       });
       walk(root, null);
@@ -270,7 +271,7 @@ function keloSkinJoin(file, skin, own) {
         if (!m.isMeshPhysicalMaterial) return 'plain';
         return m.sheen > 0 || m.transmission > 0 || m.iridescence > 0 || m.anisotropy > 0 ? null : 'paint';
       };
-      const lists = [...Object.values(file.parts), ...file.moves.map(m => m.parts)];
+      const lists = [...Object.values(file.parts), ...file.moves.filter(m => !m.cloth).map(m => m.parts)];
       lists.forEach(l => l.forEach(({ slot }) => { const k = kind(slot); if (k && !slots[k].includes(slot)) slots[k].push(slot); }));
       lists.forEach(l => ['plain', 'paint'].forEach(k => {
         const set = l.filter(p => slots[k].includes(p.slot)); if (!set.length) return;
@@ -279,7 +280,7 @@ function keloSkinJoin(file, skin, own) {
         set.forEach(({ slot, geometry: g }) => {
           const c = own[slot].color, shade = g.attributes.color, u = (slots[k].indexOf(slot) + 0.5) / slots[k].length, q = g.attributes.position.count, J = g.index.array;
           P.set(g.attributes.position.array, v * 3); N.set(g.attributes.normal.array, v * 3);
-          for (let a = 0; a < q; a++) { const w = shade ? shade.getX(a) : 1, o = (v + a) * 4; C[o] = Math.round(c.r * w * 65535); C[o + 1] = Math.round(c.g * w * 65535); C[o + 2] = Math.round(c.b * w * 65535); T[(v + a) * 2] = u; T[(v + a) * 2 + 1] = 0.5; }
+          for (let a = 0; a < q; a++) { const w = shade ? shade.array[a * 4] / 255 : 1, o = (v + a) * 4; C[o] = Math.round(c.r * w * 65535); C[o + 1] = Math.round(c.g * w * 65535); C[o + 2] = Math.round(c.b * w * 65535); T[(v + a) * 2] = u; T[(v + a) * 2 + 1] = 0.5; }
           for (let a = 0; a < J.length; a++) I[i++] = J[a] + v;
           v += q; g.dispose();
         });
@@ -302,6 +303,17 @@ function keloSkinJoin(file, skin, own) {
         if (glow > 0) { S.emissive = 0xffffff; S.emissiveIntensity = glow; S.emissiveMap = strip(list, m => [m.emissive.r, m.emissive.g, m.emissive.b].map(x => x * m.emissiveIntensity / glow).concat(1)); }
         if (k === 'paint') { S.clearcoat = 1; S.clearcoatRoughness = 1; S.clearcoatMap = S.clearcoatRoughnessMap = strip(list, m => [m.clearcoat, m.clearcoatRoughness, 0, 1]); }
       });
+    }
+// A cloth from the file: its corners put back in rows (its picture places say which is which), as js/skins.js skinClothFrame moves them. A figure has its own
+function keloSkinCloth(src, { nu, nv, size }, m) {
+      const g = new THREE.BufferGeometry(), w = nu + 1, n = w * (nv + 1), uv = src.attributes.uv, idx = [];
+      const at = Array(n).fill(-1); for (let i = 0; i < uv.count; i++) at[Math.round(uv.getY(i) * nv) * w + Math.round(uv.getX(i) * nu)] = i;
+      if (at.includes(-1)) throw new Error('a cloth has holes in its grid');
+      for (const k of ['position', 'normal', 'uv', 'color']) { const a = src.attributes[k]; if (!a) continue; const m = a.itemSize, out = new a.array.constructor(n * m); at.forEach((i, o) => { for (let c = 0; c < m; c++) out[o * m + c] = a.array[i * m + c]; }); g.setAttribute(k, new THREE.BufferAttribute(out, m, a.normalized)); }
+      for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * w + i; idx.push(a, a + 1, a + w + 1, a, a + w + 1, a + w); }
+      const key = m.userData.skinSurface, S = key && typeof SURFACES === 'object' && SURFACES[SKIN_DRAWN[key] ? SKIN_DRAWN[key].uv : key];
+      if (S) { const t = g.attributes.uv.array; for (let i = 0; i < t.length; i += 2) { t[i] *= size[0] / S.tile; t[i + 1] *= size[1] / S.tile; } }   // (its weave at real size)
+      g.setIndex(idx); return g;
     }
 // Hang a skin's file on his joints (js/kelo-body.js). R.parts: its moving groups, by name
 function keloSkinPutOn(file, skin, M, joints, R) {
@@ -329,7 +341,8 @@ function keloSkinPutOn(file, skin, M, joints, R) {
       });
       Object.keys(joints).forEach(k => hang(file.parts[k] || [], joints[k]));
       R.parts = {};
-      file.moves.forEach(({ name, on, at, parts }) => {
+      file.moves.forEach(({ name, on, at, parts, cloth }) => {
+        if (cloth) { const p = parts[0], cm = stuff(p.slot, p.geometry), m = skinCloth(keloMesh(keloSkinCloth(p.geometry, cloth, cm), cm), { ...cloth }); m.userData.keloSkin = skin.id; joints.body.add(m); (R.cloths = R.cloths || []).push(m); R.parts[name] = m; return; }
         if (name === 'antenna') { keloAntenna.position.copy(at); return hang(parts, keloAntenna); }   // (it bounces by itself, js/kelo-body.js)
         const g = new THREE.Group(); g.name = 'keloSkin'; g.position.copy(at); g.userData = { keloSkin: skin.id, moving: name, home: at };
         hang(parts, g); (R.parts[on] || joints[on]).add(g); R.parts[name] = g;

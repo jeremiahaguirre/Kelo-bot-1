@@ -1121,35 +1121,41 @@ const KELO_SKINS = [
       // 1. Jet Pilot
       {
         id: 'titanium_pro', name: 'Jet Pilot', category: 'tech', priceCents: 299, currency: 'USD', rarity: 'rare',
-        blurb: 'A silver robot with a blue visor and two jet engines on his back.',
-        palette: { shell: { color: 0xcbd5e1, metalness: 0.82, roughness: 0.2 }, cream: { color: 0xf8fafc, roughness: 0.3 }, cover: { color: 0x334155, metalness: 0.65 }, eye: { color: 0x38bdf8 }, eyeGlow: { color: 0x38bdf8 }, led: { color: 0x38bdf8 } },
-        shape: _shape({ kind: 'lathe', profile: skinBallHead(0.32, 0.04, 0.92), sx: 1.08, sz: 0.95 }, { kind: 'lathe', profile: [[0, 0.16], [0.22, 0.2], [0.28, 0.44], [0.24, 0.6], [0, 0.63]], sx: 1.12, sz: 0.88 }, { kind: 'capsule', shoulder: 0.075, upper: [0.05, 0.048], elbow: 0.055, fore: [0.09, 0.08] }, { kind: 'capsule', hip: 0.075, thigh: [0.068, 0.06], knee: 0.065, shin: [0.095, 0.085] }, { kind: 'box', w: 0.14, h: 0.09, l: 0.24, toe: 0.05, sole: 0.025 }, { ears: 'none', antenna: false }),
-        parts(M, R, add) {
-          const glow = skinGlow(0x38bdf8, 0.95);
-          add(R.head, keloMesh(keloRoundedBox(0.42, 0.1, 0.06, 0.02, 0.01), M.glass, { pos: [0, 0.28, 0.28], shadow: false }));
-          add(R.head, keloMesh(keloRoundedBox(0.36, 0.04, 0.02, 0.01, 0.005), glow, { pos: [0, 0.28, 0.31], shadow: false }));
-          add(R.head, keloMesh(keloRoundedBox(0.08, 0.16, 0.34, 0.02, 0.01), M.cover, { pos: [0, 0.56, -0.02] }));
-          [-1, 1].forEach(s => {
-            add(R.body, keloMesh(keloRoundedBox(0.14, 0.1, 0.18, 0.02, 0.01), M.cover, { pos: [s * 0.33, 0.53, 0] }));
-            add(R.body, keloMesh(new THREE.CylinderGeometry(0.055, 0.075, 0.24, 12), M.cover, { pos: [s * 0.12, 0.38, -0.26], rot: [0.22, 0, s * 0.15] }));
-            add(R.body, keloMesh(new THREE.CircleGeometry(0.05, 12).rotateX(Math.PI / 2), glow, { pos: [s * 0.14, 0.26, -0.29], shadow: false }));
-          });
+        blurb: 'A jet pilot in a flight suit, with a blue visor, an oxygen mask and two jet engines on his back.',
+        palette: { shell: { color: 0xd3dae2, metalness: 0.85, roughness: 0.24, clearcoat: 0.6 }, cream: { color: 0xf8fafc, roughness: 0.3 }, cover: { color: 0x2b323c, metalness: 0.3, roughness: 0.55 }, joint: { color: 0x23272e, roughness: 0.6 }, rubber: { color: 0x15181c }, amber: { color: 0xffc83a, metalness: 0.1, roughness: 0.4, emissive: 0x3a2600, emissiveIntensity: 0.3 }, frame: { color: 0xb9c0c8, metalness: 0.9, roughness: 0.3 }, eye: { color: 0xd8f4ff }, eyeGlow: { color: 0x7fd4ff, opacity: 0.45 }, led: { color: 0x59e0a0 } },
+        shape: _shape({ ...KELO_SHAPE_CLASSIC.head, sx: 1.06, sz: 1.0 }, KELO_SHAPE_CLASSIC.torso, { kind: 'capsule', shoulder: 0.094, upper: [0.082, 0.074], elbow: 0.07, fore: [0.074, 0.066] }, { kind: 'capsule', hip: 0.103, thigh: [0.108, 0.092], knee: 0.088, shin: [0.093, 0.084] }, { kind: 'box', w: 0.104, h: 0.12, l: 0.185, toe: 0.05, sole: 0.03 }, { ears: 'none', antenna: false, mouth: false, cheeks: false, eyes: { y: 0.315, phi: 0.36, r: 0.058, lift: 0.02 } }),
+        view: { yaw: 0.45, elev: 0.06 },
+        model: true, under: ['patch', 'harness'],
+        stuff() {
+          const patch = skinTexture('patch-jets', 128, 128, (g, N) => { g.fillStyle = '#17346e'; g.fillRect(0, 0, N, N); g.fillStyle = '#ffb52e'; g.beginPath(); g.arc(N / 2, N * 0.62, N * 0.24, 0, 7); g.fill(); g.fillStyle = '#d8321e'; for (let i = 0; i < 4; i++) g.fillRect(0, N * (0.62 + i * 0.09), N, N * 0.04); g.fillStyle = '#ffffff'; g.beginPath(); [[0.5, 0.1], [0.56, 0.36], [0.86, 0.56], [0.86, 0.63], [0.56, 0.56], [0.54, 0.72], [0.64, 0.8], [0.64, 0.85], [0.5, 0.8], [0.36, 0.85], [0.36, 0.8], [0.46, 0.72], [0.44, 0.56], [0.14, 0.63], [0.14, 0.56], [0.44, 0.36]].forEach(([x, y]) => g.lineTo(x * N, y * N)); g.fill(); });
+          const plain = (color, roughness, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
+          return { suit: skinStuff('canvas', 0x7d8a5e), harness: plain(0x3b3f33, 0.8), boot: plain(0x14161a, 0.38), blue: plain(0x1f5fd0, 0.3), red: plain(0xd0281c, 0.35), patch: new THREE.MeshStandardMaterial({ map: patch, roughness: 0.8 }),
+            visorblue: new THREE.MeshPhysicalMaterial({ color: 0x1a55c8, metalness: 0.75, roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.03 }), jet: skinLit(skinRamp('jet', [[0, '#d8f4ff'], [0.3, '#58b8ff'], [0.65, '#ff8a2a'], [1, '#ff3a0a']])) };
+        },
+        // fans that turn and flames that grow with his step
+        update(R, dt = 1 / 60) {
+          const t = skinNow(), run = skinStride(R), P = R.parts; if (!P) return;
+          R.spin = (R.spin || 0) + dt * (5 + run * 16);
+          for (const s of ['L', 'R']) { P['fan' + s].quaternion.setFromAxisAngle(R['ax' + s] || (R['ax' + s] = new THREE.Vector3(s === 'R' ? 0.06 : -0.06, 1, -0.08).normalize()), R.spin); const k = (0.55 + run * 0.75) * (0.9 + 0.14 * Math.sin(t * 33 + (s === 'L' ? 0 : 2))); P['jet' + s].scale.set(1, k, 1); }
         }
       },
       // 2. Spy
       {
         id: 'carbon_stealth', name: 'Spy', category: 'tech', priceCents: 399, currency: 'USD', rarity: 'epic',
-        blurb: 'A black robot with red night-vision goggles.',
-        palette: { shell: { color: 0x18181b, metalness: 0.45, roughness: 0.42 }, cream: { color: 0x27272a, roughness: 0.5 }, cover: { color: 0x09090b, metalness: 0.7 }, eye: { color: 0xf43f5e }, eyeGlow: { color: 0xf43f5e }, led: { color: 0xf43f5e } },
-        shape: _shape({ kind: 'lathe', profile: [[0, -0.04], [0.26, 0.04], [0.3, 0.28], [0.24, 0.52], [0, 0.56]], sx: 1.0, sz: 1.08 }, { kind: 'lathe', profile: [[0, 0.16], [0.18, 0.22], [0.25, 0.46], [0.21, 0.6], [0, 0.63]], sx: 1.05, sz: 0.82 }, KELO_SHAPE_CLASSIC.arm, KELO_SHAPE_CLASSIC.leg, KELO_SHAPE_CLASSIC.boot, { ears: 'none', antenna: false, mouth: false }),
-        parts(M, R, add) {
-          const red = skinGlow(0xf43f5e, 1);
-          [-1, 1].forEach(s => {
-            add(R.head, keloMesh(new THREE.CylinderGeometry(0.065, 0.065, 0.12, 12).rotateX(Math.PI / 2), M.cover, { pos: [s * 0.11, 0.27, 0.29] }));
-            add(R.head, keloMesh(new THREE.CircleGeometry(0.048, 12), red, { pos: [s * 0.11, 0.27, 0.352], shadow: false }));
-            add(R.body, keloMesh(new THREE.ConeGeometry(0.05, 0.38, 4), M.cover, { pos: [s * 0.13, 0.56, -0.22], rot: [-0.55, 0, s * -0.25] }));
-            add(R[s < 0 ? 'lElbow' : 'rElbow'], keloMesh(keloRoundedBox(0.03, 0.26, 0.09, 0.01, 0.005), red, { pos: [s * 0.07, -0.14, -0.02], shadow: false }));
-          });
+        blurb: 'A spy in a black dinner suit and a red bow tie, with red night-vision goggles and a locked briefcase on his back.',
+        palette: { shell: { color: 0x1b1c21, metalness: 0.35, roughness: 0.28 }, cream: { color: 0xf4f4f2, roughness: 0.6, clearcoat: 0 }, cover: { color: 0x23252b, metalness: 0.35, roughness: 0.42 }, joint: { color: 0x0f1013, roughness: 0.55 }, rubber: { color: 0x0b0b0d }, seam: { color: 0x050506 }, frame: { color: 0xc4cad0, metalness: 0.9, roughness: 0.25 }, amber: { color: 0xd01c2a }, glass: { color: 0x060607 }, eye: { color: 0xff4a55 }, eyeGlow: { color: 0xff1f33, opacity: 0.6 }, led: { color: 0xff2a3a } },
+        shape: _shape({ kind: 'lathe', profile: [[0, 0.0], [0.13, 0.01], [0.205, 0.05], [0.255, 0.12], [0.28, 0.21], [0.29, 0.31], [0.283, 0.4], [0.255, 0.48], [0.2, 0.55], [0.115, 0.6], [0, 0.615]], sx: 1.06, sz: 1.06 }, KELO_SHAPE_CLASSIC.torso, { kind: 'capsule', shoulder: 0.093, upper: [0.082, 0.075], elbow: 0.07, fore: [0.074, 0.062] }, { kind: 'capsule', hip: 0.1, thigh: [0.104, 0.09], knee: 0.083, shin: [0.089, 0.088] }, { kind: 'box', w: 0.096, h: 0.098, l: 0.195, toe: 0.06, sole: 0.03 }, { ears: 'none', antenna: false, mouth: false, cheeks: false, eyes: { y: 0.29, phi: 0.37, r: 0.05, lift: 0.08 } }),
+        view: { yaw: 0.45, elev: 0.06 },
+        model: true, hood: [1.02, 1.0, 1.35], under: ['satin', 'red', 'white'],
+        stuff() {
+          const stamp = skinTexture('spy-stamp', 256, 80, (g, W, r) => { g.clearRect(0, 0, W, 80); g.strokeStyle = g.fillStyle = '#e02a2a'; g.lineWidth = 6; g.strokeRect(6, 6, W - 12, 68); g.font = 'bold 36px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('TOP SECRET', W / 2, 42, W - 34); g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 160; i++) { g.beginPath(); g.arc(r() * W, r() * 80, r() * 1.8, 0, 7); g.fill(); } });
+          const plain = (color, roughness, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
+          return { cloth: skinStuff('wool', 0x33353d), carbon: skinStuff('carbon', 0x565b66, { clearcoat: 1, clearcoatRoughness: 0.08 }), satin: plain(0x0c0d11, 0.24, 0.1), white: plain(0xf3f3f0, 0.65), red: plain(0xc4182a, 0.42), leather: plain(0x2a1a14, 0.45), polish: new THREE.MeshPhysicalMaterial({ color: 0x08080a, roughness: 0.12, clearcoat: 1 }), lens: new THREE.MeshBasicMaterial({ color: 0xff2236 }), stamp: new THREE.MeshStandardMaterial({ map: stamp, transparent: true, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2 }) };
+        },
+        // the outer lenses breathe, as if they were searching
+        update(R) {
+          const t = skinNow(), L = R.lens || (R.lens = (() => { let m = null; R.head.traverse(o => { if (o.isMesh && o.material.userData.slot === 'lens') m = o.material; }); return m; })());
+          if (L) { const k = 0.72 + 0.28 * Math.sin(t * 2.4); L.color.setRGB(k, 0.02 * k, 0.05 * k); }
         }
       },
       // 3. Snow Rescue
@@ -1241,16 +1247,24 @@ const KELO_SKINS = [
       // 7. Maple Leaf
       {
         id: 'autumn_maple', name: 'Maple Leaf', category: 'nature', priceCents: 249, currency: 'USD', rarity: 'rare',
-        blurb: 'A red robot in autumn colours with gold points on his head and shoulders.',
-        palette: { shell: { color: 0xdc2626, roughness: 0.48 }, cream: { color: 0xf59e0b, roughness: 0.52 }, cover: { color: 0x451a03 }, eye: { color: 0xfef08a }, eyeGlow: { color: 0xfacc15 }, led: { color: 0xf97316 } },
-        shape: _shape(KELO_SHAPE_CLASSIC.head, { kind: 'lathe', profile: [[0, 0.16], [0.24, 0.22], [0.25, 0.45], [0.19, 0.61], [0, 0.64]], sx: 1.04, sz: 0.88 }, KELO_SHAPE_CLASSIC.arm, KELO_SHAPE_CLASSIC.leg, KELO_SHAPE_CLASSIC.boot, { antenna: false }),
-        parts(M, R, add) {
-          [-0.6, 0, 0.6].forEach((rz, i) => {
-            add(R.head, keloMesh(new THREE.ConeGeometry(0.08, 0.26 + (i === 1 ? 0.08 : 0), 4), M.cream, { pos: [Math.sin(rz) * 0.14, 0.64, 0], rot: [0, 0, -rz] }));
-          });
-          [-1, 1].forEach(s => {
-            add(R.body, keloMesh(new THREE.ConeGeometry(0.16, 0.28, 5), M.cream, { pos: [s * 0.26, 0.48, -0.04], rot: [0, 0, s * -0.45] }));
-          });
+        blurb: 'A robot of maple wood and bark, with a big red maple leaf on his head and a cape of autumn leaves.',
+        palette: { shell: { color: 0xc98a52, roughness: 0.5 }, cream: { color: 0xe9c48d, roughness: 0.6, clearcoat: 0 }, cover: { color: 0x4a2814, metalness: 0, roughness: 0.75 }, joint: { color: 0x2e1a10, roughness: 0.8 }, rubber: { color: 0x2a190f }, seam: { color: 0x5a3216 }, amber: { color: 0xffa21a, emissive: 0xff7a00, emissiveIntensity: 0.9 }, glass: { color: 0x1c0d06 }, eye: { color: 0xffe27a }, eyeGlow: { color: 0xffa81a, opacity: 0.5 }, led: { color: 0xf97316 } },
+        shape: _shape({ ...KELO_SHAPE_CLASSIC.head, sx: 1.05 }, KELO_SHAPE_CLASSIC.torso, KELO_SHAPE_CLASSIC.arm, KELO_SHAPE_CLASSIC.leg, { kind: 'box', w: 0.106, h: 0.12, l: 0.185, toe: 0.05, sole: 0.03 }, { ears: 'none', antenna: false, cheeks: false, face: { yc: 0.265, hy: 0.205, phi: 1.1 }, eyes: { y: 0.285, phi: 0.36, r: 0.056 } }),
+        view: { yaw: 0.4, elev: 0.08 },
+        model: true, hood: [1.1, 1.05, 1.15], under: ['syrup'],
+        stuff() {
+          // four leaves in one picture: scarlet, orange, gold, wine red, each with its veins and a paler edge
+          const leaves = skinTexture('maple-leaves', 512, 512, (g, N, r) => { [['#d3200f', '#ff5a1e'], ['#e8601a', '#ffa02a'], ['#eda21c', '#ffd84a'], ['#9c1420', '#d8381e']].forEach(([a, b], k) => { const q = N / 2, x0 = (k % 2) * q, y0 = N - (k >> 1) * q, cx = x0 + q / 2, cy = y0 - q * (0.09 + 0.23 * 0.84); g.save(); g.beginPath(); g.rect(x0, y0 - q, q, q); g.clip(); const G = g.createRadialGradient(cx, cy, 6, cx, cy, q * 0.62); G.addColorStop(0, b); G.addColorStop(0.55, a); G.addColorStop(1, b); g.fillStyle = G; g.fillRect(x0, y0 - q, q, q); for (let i = 0; i < 260; i++) { g.fillStyle = i % 2 ? 'rgba(255,220,120,0.10)' : 'rgba(60,10,0,0.10)'; g.beginPath(); g.arc(x0 + r() * q, y0 - r() * q, 2 + r() * 7, 0, 7); g.fill(); } g.strokeStyle = 'rgba(255,226,150,0.85)'; [[0, 1], [0.62, 0.46], [-0.62, 0.46], [0.4, -0.22], [-0.4, -0.22]].forEach(([x, y]) => { const ex = cx + x * q * 0.66, ey = cy - y * q * 0.7; g.lineWidth = 3.6; g.beginPath(); g.moveTo(cx, cy); g.lineTo(ex, ey); g.stroke(); g.lineWidth = 1.5; for (let i = 1; i < 6; i++) { const f = i / 6.5, px = cx + (ex - cx) * f, py = cy + (ey - cy) * f, l = q * 0.15 * (1 - f * 0.5), A = Math.atan2(ey - cy, ex - cx); for (const s of [0.75, -0.75]) { g.beginPath(); g.moveTo(px, py); g.lineTo(px + Math.cos(A + s) * l, py + Math.sin(A + s) * l); g.stroke(); } } }); g.restore(); }); });
+          const plain = (color, roughness, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness }), leaf = () => new THREE.MeshStandardMaterial({ map: leaves, roughness: 0.62, side: THREE.DoubleSide });
+          return { leaf: leaf(), falling: leaf(), wood: skinStuff('oak', 0xe0a468), bark: plain(0x6b4527, 0.95), gold: plain(0xe3b04a, 0.55), syrup: new THREE.MeshPhysicalMaterial({ color: 0xc05a0c, roughness: 0.08, clearcoat: 1, emissive: 0x6a2600, emissiveIntensity: 0.5 }) };
+        },
+        effects: ['falling'],
+        // the crest nods with his step and lies down under a hood or a low door, the seeds whirl, two leaves drift down round him
+        update(R, dt = 1 / 60) {
+          const t = skinNow(), run = skinStride(R), P = R.parts; if (!P) return;
+          const low = Math.max(R.tight * 0.75, R.hat); P.crest.rotation.set(-0.06 - 1.75 * low + 0.05 * Math.sin(t * 1.7) + 0.06 * run * Math.sin(t * 9), 0, 0.05 * Math.sin(t * 1.1));
+          R.whirl = (R.whirl || 0) + dt * (1.2 + run * 14); P.seedR.rotation.x = R.whirl; P.seedL.rotation.x = R.whirl;
+          for (let i = 0; i < 2; i++) { const p = P['fall' + i], u = (t * 0.13 + i * 0.5) % 1, a = i * 2.6 + t * 0.35; p.position.set(0.52 * Math.cos(a) + 0.07 * Math.sin(u * 20), 0.95 - 1.75 * u, 0.5 * Math.sin(a)); p.rotation.set(1.1 + 0.7 * Math.sin(u * 20), a, 0.8 * Math.cos(u * 17)); p.scale.setScalar(Math.max(0.001, Math.min(1, u * 8, (1 - u) * 8) * (1 - R.tight))); }
         }
       },
       // 8. Ice King
@@ -1298,16 +1312,21 @@ const KELO_SKINS = [
       // 9. Diver
       {
         id: 'lake_emerald', name: 'Diver', category: 'nature', priceCents: 249, currency: 'USD', rarity: 'rare',
-        blurb: 'A teal diver with brass rings on his helmet and two air tanks.',
-        palette: { shell: { color: 0x0d9488, metalness: 0.45, roughness: 0.2 }, cream: { color: 0xd97706, metalness: 0.75, roughness: 0.28 }, cover: { color: 0x134e4a }, eye: { color: 0x5eead4 }, eyeGlow: { color: 0x2dd4bf }, led: { color: 0x2dd4bf } },
-        shape: _shape({ kind: 'lathe', profile: skinBallHead(0.34, 0.05, 1.0), sx: 1.02, sz: 1.02 }, KELO_SHAPE_CLASSIC.torso, KELO_SHAPE_CLASSIC.arm, KELO_SHAPE_CLASSIC.leg, { kind: 'box', w: 0.18, h: 0.06, l: 0.34, toe: 0.09, sole: 0.02 }, { ears: 'none', antenna: false, mouth: false }),
-        parts(M, R, add) {
-          add(R.head, keloMesh(new THREE.TorusGeometry(0.16, 0.03, 10, 24), M.cream, { pos: [0, 0.28, 0.28] }));
-          add(R.head, keloMesh(new THREE.TorusGeometry(0.24, 0.026, 8, 24).rotateX(Math.PI / 2), M.cream, { pos: [0, 0.02, 0] }));
-          [-1, 1].forEach(s => {
-            add(R.body, keloMesh(new THREE.CylinderGeometry(0.065, 0.065, 0.38, 12), M.cream, { pos: [s * 0.09, 0.38, -0.24] }));
-            add(R.head, keloMesh(new THREE.TorusGeometry(0.06, 0.015, 6, 12).rotateY(Math.PI / 2), M.cream, { pos: [s * 0.33, 0.28, 0] }));
-          });
+        blurb: 'A deep-sea diver in a copper helmet with barred windows, a canvas suit and lead boots, with two air tanks.',
+        palette: { shell: { color: 0x0f8f82, metalness: 0.1, roughness: 0.35 }, cream: { color: 0xf4ecd6, roughness: 0.6, clearcoat: 0.3 }, cover: { color: 0x3a2a1e, metalness: 0, roughness: 0.65 }, joint: { color: 0x243b3c }, rubber: { color: 0x20262a, roughness: 0.6 }, seam: { color: 0x1a1a1a }, amber: { color: 0xe0962e }, glass: { color: 0x06201f, roughness: 0.05 }, eye: { color: 0x9ffcec }, eyeGlow: { color: 0x2dd4bf, opacity: 0.5 }, led: { color: 0x2dd4bf } },
+        shape: _shape({ kind: 'lathe', profile: [[0, -0.03], [0.2, -0.03], [0.215, -0.01], [0.215, 0.05], [0.26, 0.09], [0.315, 0.18], [0.335, 0.28], [0.325, 0.38], [0.285, 0.47], [0.21, 0.545], [0.11, 0.59], [0, 0.6]], sx: 1.02, sz: 1.0 }, KELO_SHAPE_CLASSIC.torso, { kind: 'capsule', shoulder: 0.1, upper: [0.09, 0.084], elbow: 0.08, fore: [0.084, 0.07] }, { kind: 'capsule', hip: 0.108, thigh: [0.116, 0.104], knee: 0.094, shin: [0.1, 0.096] }, { kind: 'box', w: 0.112, h: 0.125, l: 0.19, toe: 0.05, sole: 0.03 }, { ears: 'none', antenna: false, mouth: false, cheeks: false, eyes: { y: 0.27, phi: 0.22, r: 0.048, lift: 0.012 } }),
+        view: { yaw: 0.45, elev: 0.06 },
+        model: true, under: ['cream', 'copper', 'brass'],
+        stuff() {
+          const plain = (color, roughness, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
+          return { suit: skinStuff('canvas', 0x17877b), copper: skinStuff('copper', 0xd0784a), brass: plain(0xd9ad4c, 0.26, 0.85), leather: plain(0x6a4022, 0.6), lead: plain(0x5b6066, 0.55, 0.5), tank: plain(0xf0b429, 0.32, 0.15), orange: plain(0xe8662a, 0.6),
+            bubble: new THREE.MeshStandardMaterial({ color: 0xd8fbff, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.45, depthWrite: false }) };
+        },
+        effects: ['bubble'],
+        // air bubbles from the valve at his chin
+        update(R) {
+          const t = skinNow(), P = R.parts; if (!P) return;
+          for (let i = 0; i < 3; i++) { const p = P['bub' + i], h = p.userData.home, u = (t * 0.38 + i * 0.37) % 1; p.position.set(h.x - 0.05 * u + 0.02 * Math.sin(u * 14 + i * 2), h.y + 0.62 * u, h.z + 0.05 * u); p.scale.setScalar(Math.min(1, u * 6) * (0.6 + 0.6 * u) * (u > 0.93 ? (1 - u) / 0.07 : 1) + 0.001); }
         }
       },
       // 10. Sunflower
@@ -1420,15 +1439,23 @@ const KELO_SKINS = [
       // 13. Surfer
       {
         id: 'pacific_surfer', name: 'Surfer', category: 'la', priceCents: 299, currency: 'USD', rarity: 'rare',
-        blurb: 'A blue robot in dark sunglasses with a pink surfboard on his back.',
-        palette: { shell: { color: 0x06b6d4, roughness: 0.26 }, cream: { color: 0xf472b6, roughness: 0.32 }, cover: { color: 0x164e63 }, eye: { color: 0xfef08a }, eyeGlow: { color: 0xfde047 }, led: { color: 0x22d3ee } },
-        shape: _shape(KELO_SHAPE_CLASSIC.head, KELO_SHAPE_CLASSIC.torso, KELO_SHAPE_CLASSIC.arm, KELO_SHAPE_CLASSIC.leg, { kind: 'box', w: 0.14, h: 0.05, l: 0.25, toe: 0.04, sole: 0.02 }, { antenna: false }),
-        parts(M, R, add) {
-          add(R.head, keloMesh(keloRoundedBox(0.42, 0.1, 0.06, 0.02, 0.01), M.cover, { pos: [0, 0.28, 0.28] }));
-          const board = new THREE.Group(); board.position.set(0, 0.42, -0.26); board.rotation.z = 0.38;
-          board.add(keloMesh(new THREE.CylinderGeometry(0.14, 0.14, 0.95, 16).scale(1, 1, 0.25), M.cream));
-          board.add(keloMesh(keloRoundedBox(0.05, 0.85, 0.08, 0.01, 0.005), M.shell, { shadow: false }));
-          add(R.body, board);
+        blurb: 'A surfer with sun-bleached hair, flowered shorts and sandals, and a surfboard on his back.',
+        palette: { shell: { color: 0x17b6cf, roughness: 0.3 }, cream: { color: 0xf6ead0, roughness: 0.5, clearcoat: 0.2 }, cover: { color: 0x1c4560, metalness: 0.05, roughness: 0.6 }, joint: { color: 0x26343f }, rubber: { color: 0x20262c }, seam: { color: 0x0d4e5c }, frame: { color: 0xc9d2d8, metalness: 0.7, roughness: 0.35 }, glass: { color: 0x07141c }, eye: { color: 0xfef0a0 }, eyeGlow: { color: 0xfde047 }, led: { color: 0x22d3ee } },
+        shape: _shape({ ...KELO_SHAPE_CLASSIC.head, sx: 1.08 }, KELO_SHAPE_CLASSIC.torso, { kind: 'capsule', shoulder: 0.09, upper: [0.082, 0.07], elbow: 0.056, fore: [0.064, 0.05] }, { kind: 'capsule', hip: 0.112, thigh: [0.125, 0.14], knee: 0.076, shin: [0.084, 0.07] }, { kind: 'box', w: 0.09, h: 0.09, l: 0.17, toe: 0.04, sole: 0.03 }, { ears: 'none', antenna: false, face: { yc: 0.265, hy: 0.2, phi: 1.1 }, eyes: { y: 0.285, phi: 0.36, r: 0.056 } }),
+        view: { yaw: 0.5, elev: 0.05 },
+        model: true, under: ['string', 'shellwhite'],
+        stuff() {
+          const flower = (g, x, y, q, c, turn = 0) => { g.save(); g.translate(x, y); g.rotate(turn); g.fillStyle = c; for (let i = 0; i < 5; i++) { g.rotate(Math.PI * 0.4); g.beginPath(); g.ellipse(0, -q * 0.62, q * 0.36, q * 0.52, 0, 0, 7); g.fill(); } g.fillStyle = '#ffd23a'; g.beginPath(); g.arc(0, 0, q * 0.17, 0, 7); g.fill(); g.strokeStyle = '#ffd23a'; g.lineWidth = q * 0.09; g.beginPath(); g.moveTo(0, 0); g.lineTo(q * 0.3, -q * 0.5); g.stroke(); g.restore(); };
+          const shorts = skinTexture('surf-shorts', 256, 256, (g, N, r) => { g.fillStyle = '#f0563f'; g.fillRect(0, 0, N, N); for (let i = 0; i < 7; i++) { const x = [40, 170, 105, 230, 30, 150, 215][i], y = [40, 30, 115, 120, 165, 200, 215][i]; for (const [ox, oy] of [[0, 0], [N, 0], [-N, 0], [0, N], [0, -N]]) { g.fillStyle = '#b83224'; g.beginPath(); g.ellipse(x + ox + 26, y + oy + 18, 24, 8, 0.6, 0, 7); g.ellipse(x + ox - 26, y + oy + 16, 24, 8, -0.6, 0, 7); g.fill(); flower(g, x + ox, y + oy, 30, i % 3 ? '#fff3df' : '#ffc06a', i); } } });
+          const board = skinTexture('surf-board', 256, 1024, (g, W, r) => { const G = g.createLinearGradient(0, 0, 0, 1024); [[0, '#ff4f8a'], [0.32, '#ff7a4a'], [0.55, '#ffc24a'], [0.72, '#ffe9b0'], [1, '#fff6e0']].forEach(([a, c]) => G.addColorStop(a, c)); g.fillStyle = G; g.fillRect(0, 0, W, 1024); for (let i = 0; i < 5; i++) { g.strokeStyle = ['#0e7d95', '#17b6cf', '#7fe0ea', '#17b6cf', '#0e7d95'][i]; g.lineWidth = 15; g.beginPath(); for (let x = -10; x <= W + 10; x += 8) g.lineTo(x, 800 + i * 20 + Math.sin(x / 26) * 14 - x * 0.25); g.stroke(); } flower(g, 88, 300, 62, '#ffffff', 0.3); flower(g, 172, 420, 48, '#fff0f4', 1); flower(g, 90, 520, 36, '#ffffff', 2); g.fillStyle = '#8a5a34'; g.fillRect(W / 2 - 3, 0, 6, 1024); });
+          const plain = (color, roughness, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
+          return { vest: plain(0x1376b8, 0.55), coral: plain(0xf0563f, 0.5), sun: plain(0xffcf3a, 0.45), string: plain(0xfaf3e2, 0.8), shellwhite: plain(0xfffaf0, 0.3), hair: plain(0xf2cf73, 0.62), mirror: new THREE.MeshPhysicalMaterial({ color: 0xff8a3a, metalness: 0.8, roughness: 0.08, clearcoat: 1 }),
+            shorts: Object.assign(skinStuff('cotton', 0xffffff), { map: shorts }), boardart: new THREE.MeshPhysicalMaterial({ map: board, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.05, side: THREE.DoubleSide }) };
+        },
+        // his board swings a little with his step, and slides up out of the way of a seat
+        update(R) {
+          const P = R.parts; if (!P) return; const b = P.board, h = b.userData.home, run = R.lLeg ? R.lLeg.rotation.x - R.rLeg.rotation.x : 0;
+          b.rotation.z = 0.05 * run; b.position.y = h.y + 0.26 * R.seat;
         }
       },
       // 14. Roller Disco

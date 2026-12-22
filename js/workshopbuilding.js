@@ -2939,8 +2939,8 @@ async function wsChangeFloor(site, cur, floor, via = null) {
 
 // Which decks show: the floor he is on and those below; the ones above him are hidden so you can see in
 function wsSetDecksFor(floor) {
-      wsSetDeck(floor >= 2 ? 0.98 : 0.1);
-      wsDeck3Meshes.forEach(m => { m.material.opacity = 0.98; m.visible = floor >= 3; });
+      wsSetDeck(floor >= 2 ? 1 : 0.1);
+      wsDeck3Meshes.forEach(m => { m.material.opacity = 1; m.visible = floor >= 3; });
       // The machines on the floors above have no deck under them now: they aren't shown either
       wsViewFloor = floor;
       if (wsFloor2) wsFloor2.visible = floor >= 2;

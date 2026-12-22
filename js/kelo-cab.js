@@ -23,7 +23,7 @@
 // sits that way (the rowboat's L marks are on +z, his left facing the stern).
 
 const KELO_CAB = { inDur: 3.0, outDur: 2.8, perStep: 0.3, rail: 0.15 * 1.6, soft: 0.01,
-  foam: 0.03 * 1.6, perch: 0.08 * 1.6, shift: 0.05 * 1.6 };   // (foam: how far a cushion gives; perch: the least of it ahead of his hip joints; shift: how much nearer its edge he moves)
+  foam: 0.03 * 1.6, perch: 0.08 * 1.6, shift: 0.04 * 1.6 };   // (foam: how far a cushion gives; perch: the least of it ahead of his hip joints; shift: how much nearer its edge he moves)
 // A standing basket (the hot-air balloon, tools/blender/vehicles/balloon.py): no seat, a floor mark he stands on
 // (mark_stand), the blast valve's and the vent line's grips (mark_blast_grip, mark_vent_grip), a toe hole in the long
 // wall (mark_step_1) and a rope handle on the rim over it (mark_grab_1). He stands with his soles on the floor mark,

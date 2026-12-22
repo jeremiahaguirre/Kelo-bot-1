@@ -1323,7 +1323,11 @@ function haasDef(spec) {
               key, act: async ctx => {
                 const m = ctx.model, u = m.userData, t0 = Date.now();
                 if (!u.part) haasBuilt(m, key);
-                await writeCam(ctx, this, name, strokePoints(PART_STROKES, 0.26, 0.12));
+                // at the pendant beside the doors, both hands on its keys
+                await inFront(ctx, u.startBtn, 0.18);
+                const keys = u.startBtn.parent && u.startBtn.parent.isGroup && u.startBtn.parent !== m ? u.startBtn.parent : u.startBtn;
+                hands(() => { const t = performance.now() / 1000; return { l: keys.localToWorld(W().set(-0.12, -0.1 + Math.sin(t * 5) * 0.012, 0.08)), r: keys.localToWorld(W().set(0.12, -0.1 + Math.sin(t * 5 + 2) * 0.012, 0.08)) }; });
+                try { await writeCam(C(ctx), this, name, strokePoints(PART_STROKES, 0.26, 0.12)); } finally { free(); }
                 // the saw-cut billet (2.3 kg in aluminium, 6.6 kg in steel) off the rack beside the machine, in his hands
                 const billet = haasRackBillet(m, steel);
                 if (billet) billet.visible = true;

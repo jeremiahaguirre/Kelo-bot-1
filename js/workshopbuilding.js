@@ -2264,6 +2264,8 @@ function workshopSite() {
       const hl = wsHangarLocal(), hd = WS_WING.doors.hangar;
       for (let x = hl.x0 + 0.9; x <= hl.x1 - 0.6; x += 1.5) for (let z = hl.z0 + 0.9; z <= hl.z1 - 0.6; z += 1.5) nodes.push({ x, z, wing: true, hangar: true });
       [-0.8, 0, 0.8].forEach(k => [hl.x1 - 0.7, (hl.x1 + wb.x0) / 2, wb.x0 + 0.7].forEach(x => nodes.push({ x, z: hd.z + k, wing: true })));
+      // (off the stairs' landing on floor 2, past the column to the open deck)
+      [[-3.3, 6.85], [-3, 6.2], [-2.6, 5.5], [-2.4, 4.6]].forEach(([x, z]) => nodes.push({ x, z }));
       return {
         key: 'workshop', name: 'Workshop', group: wsGroup, w: WORKSHOP_SITE.w, d: WORKSHOP_SITE.d, floorY: WS_F1,
         hatch: { x: WS_LIFT.x, z: WS_LIFT.z }, entryAngle: Math.PI / 2,

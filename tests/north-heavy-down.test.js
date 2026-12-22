@@ -70,4 +70,11 @@ describe('north building: heavy finished parts come down by the forklift', () =>
     const j = src.indexOf('if (ok && heavyPD) await wsBringHeavyDown(key, def, job, wsMadeSince(t0, plan.product));');
     assert.ok(j > src.indexOf('if (ok && plan.finish) plan.finish();'), 'down after the part is made');
   });
+
+  it('a print he carries down to the Workshop bench himself is not fetched again by the forklift; one that stays upstairs is', () => {
+    const { run } = loadBundle();
+    const r = JSON.parse(run(`JSON.stringify(['mjf', 'dmls', 'binder', 'ebm', 'sls', 'avid4896', 'altmill', 'edm', 'taurus'].map(k => [k, wsHeavyMade(WORKSHOP_MACHINES[k], {}), wsStopBuilding(WORKSHOP_MACHINES[k].plan({}).stops.slice(-1)[0])]))`));
+    r.forEach(([k2, heavy, last]) => assert.equal(heavy, last === 'north', `${k2}: ends ${last || 'in the Workshop'}`));
+    assert.ok(r.some(q => q[1]) && r.some(q => !q[1]));
+  });
 });

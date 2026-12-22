@@ -138,7 +138,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 
 - [ ] BUG-106 (goes on as BUG-113) [CORRECTED by Materials #3] The 1.1 to 1.3 s frame is not the rain: it comes without rain too and falls before the world is shown. Left while playing (High, headless, fix/materials3): single frames of 101 to 117 ms as rain starts, 5 to 7 of 101 to 234 ms in the first 1.5 s after the world is shown; snow, dusk and long play not measured. Owner: Performance #3, fix/play-freeze.
 
-- [ ] BUG-113 [measured by Performance #3, High, headless, main and its branch] Freezes while playing: a painting step 1.1 s (oil) and 1.3 s (gouache), the first trip to a basement 1.1 s, the World tab's skin pictures up to 333 ms, walking out of the Workshop 283 ms. Owner: Performance #3, fix/play-freeze (the last two fixed there).
+- [ ] BUG-113 [measured by Performance #3, High, headless, main and its branch] Freezes while playing: the first trip to a basement 1.1 s, a painting step up to 0.13 s (CORRECTED: the first figures, 1.1 and 1.3 s, had counted the game's own loading; 0.17 s seen once in play), the World tab's skin pictures up to 333 ms, walking out of the Workshop 283 ms. Owner: Performance #3, fix/play-freeze (the last two fixed there).
 
 **On branches, not on main (fix before their merge)**
 - [ ] BUG-107 [live, fix/garage-yard] The engine job refuses at once, "couldn't get into the Workshop just now" (last 2 of 2 runs, cause not found). Owner: Workshop #14.

@@ -641,7 +641,7 @@ function laPrepareShaders(objects, cam) {
       objects.forEach(o => { const p = Object.create(o); p.children = []; group.children.push(p); });
       try {
         if (target !== was) renderer.setRenderTarget(target);
-        renderer.compile(group, cam, scene);
+        renderer.compile(group, cam, typeof shaderWarmScene === 'function' ? shaderWarmScene() : scene);   // (only its lamps are looked for)
       } catch (e) { /* they are then built on their first draw, as ever */ }
       finally { if (renderer.getRenderTarget() !== was) renderer.setRenderTarget(was); }
     }
@@ -657,6 +657,8 @@ async function laPrepareInFrames(objects, cam, slice = LA_SLICE_MS, around = fn 
         const ms = performance.now() - t0;
         n = ms > slice || renderer.info.programs.length - had > 6 ? Math.max(1, n >> 1) : Math.min(64, n * 2);
         await keloNextFrame();
+        // (while he is seen walking to the station: the next when the driver has these, or a picture waits for all of them)
+        if (slice === LA_SLICE_SEEN_MS && typeof shaderWarmLink === 'function') for (let j = 0; j < 60 && !laTrip.abort && !shaderWarmLink(slice); j++) await keloNextFrame();
         if (laTrip.abort) throw new Error('aborted');
       }
       // (every program not used yet, not just each material's own: a see-through one drawn in two passes has two)

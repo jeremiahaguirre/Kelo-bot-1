@@ -323,7 +323,7 @@ function shaderWarmStart() {
 // --- Steady light count ------------------------------------------------------------------------
 const STEADY_LIGHTS_ROOM = 1;    // stand-ins kept beyond the most real lights seen on at once
 const steadyLights = { known: [], seen: new WeakSet(), group: null, pools: { point: [], spot: [] }, want: { point: 0, spot: 0 }, grown: 0,
-  others: [], held: new Set(), lit: new Set(), goal: null, sum: 0, made: null };
+  others: [], held: new Set(), lit: new Set(), goal: null, sum: 0, made: null, worlds: new Map(), world: null };
 
 // Every light registers itself when it is put into something (Light.prototype only; other objects are
 // untouched), so a light added mid-frame is counted from that frame on
@@ -376,6 +376,7 @@ function steadyLightsStandIn(kind) {
       l.userData.keloStandIn = true;
       l.castShadow = false;
       l.position.set(0, -10000, 0);
+      l.layers.enableAll();   // (home's camera and Los Angeles' see it: on home's layer alone, LA's count was never held)
       l.visible = false;
       steadyLights.group.add(l);
       steadyLights.pools[kind].push(l);
@@ -401,6 +402,18 @@ function steadyLightsFill(point, spot) {
       fill('point', point);
       fill('spot', spot);
     }
+// Home and Los Angeles (told apart by the layer the camera draws) each have a count of their own: neither pays for the
+// other's lamps. S.want, S.made and S.goal are the ones of the world drawn now. True the first time one is asked for.
+function steadyLightsWorld(cam) {
+      const S = steadyLights, key = cam.layers.mask;
+      if (S.world && S.world.key === key) return false;
+      if (S.world) Object.assign(S.world, { made: S.made, goal: S.goal });
+      let W = S.worlds.get(key);
+      const first = !W;
+      if (first) S.worlds.set(key, W = { key, want: S.world ? { point: 0, spot: 0 } : S.want, made: null, goal: null });
+      Object.assign(S, { world: W, want: W.want, made: W.made, goal: W.goal, sum: 0 });
+      return first;
+    }
 // LA is built and drawn for the first time behind the black of the tunnel (js/latrip.js): there the count grows at once, so
 // that everything is drawn, and made, for the lamps it will be seen with
 function steadyLightsInTheDark() { return typeof laTrip !== 'undefined' && Boolean(laTrip.building || laTrip.warming); }
@@ -414,7 +427,7 @@ function steadyLightsFrame(cam, inPlay = false) {
         scene.traverse(o => { if (o.isLight && !o.userData.keloStandIn) steadyLightsKnow(o); });
       }
       if (S.group.parent !== scene) scene.add(S.group);
-      const wait = inPlay && shaderWarmPlaying() && !steadyLightsInTheDark(), count = { point: 0, spot: 0 }, lit = { point: 0, spot: 0 };
+      const first = steadyLightsWorld(cam), wait = inPlay && !first && shaderWarmPlaying() && !steadyLightsInTheDark(), count = { point: 0, spot: 0 }, lit = { point: 0, spot: 0 };
       let sum = S.want.point * 31 + S.want.spot * 7;
       for (let i = 0; i < S.known.length; i++) {
         const l = S.known[i];
@@ -449,6 +462,8 @@ function steadyLightsFrame(cam, inPlay = false) {
         on.map((l, i) => [rank(l), i, l]).sort((p, q) => p[0] - q[0] || p[1] - q[1]).forEach(([, , l], i) => steadyLightsHold(l, i >= S.want[kind]));
         real[kind] = S.want[kind];
       }
+      // (seen for the first time without any preparing: what this picture does not show is made after it)
+      if (first) S.made = inPlay && shaderWarmPlaying() && !steadyLightsInTheDark() ? { point: -1, spot: 0 } : { ...S.want };
       for (let i = 0; i < S.known.length; i++) { const l = S.known[i]; if (l.intensity > 0 && !S.held.has(l) && steadyLightsCounted(l, cam)) S.lit.add(l); else S.lit.delete(l); }
       steadyLightsFill(real.point, real.spot);
     }
@@ -459,18 +474,21 @@ function steadyLightsGrow(kind, n) {
       const S = steadyLights;
       if (S.goal) { S.goal[kind] = Math.max(S.goal[kind], n); return; }
       S.goal = { ...S.want, [kind]: n };
-      steadyLightsPrepare().catch(e => console.warn('steady lights', e)).then(() => {
+      const W = S.world;
+      steadyLightsPrepare(W).catch(e => console.warn('steady lights', e)).then(() => {
+        if (S.world !== W) { W.goal = null; return; }   // (the camera is in the other world now: asked again when it is back)
         for (const k in S.want) S.want[k] = Math.max(S.want[k], S.goal[k]);
         S.made = { ...S.want };
         S.goal = null;
         S.grown++;
       });
     }
-async function steadyLightsPrepare() {
+async function steadyLightsPrepare(W) {
       const S = steadyLights;
       await shaderWarmPause();   // (this picture first: which lamps wait is only settled after this)
       let seen = new Set(), goal = null;
       for (let round = 0; round < 8; round++) {
+        if (S.world !== W) return;
         if (goal && (goal.point !== S.goal.point || goal.spot !== S.goal.spot)) seen = new Set();   // (more still: all of it again)
         const todo = [];
         goal = { ...S.goal };
@@ -482,6 +500,7 @@ async function steadyLightsPrepare() {
         if (!todo.length) return;
         let n = 2;
         for (let i = 0; i < todo.length;) {
+          if (S.world !== W) return;
           const t0 = performance.now(), programs = renderer.info.programs.length, want = { ...S.want }, real = {};
           for (const k in want) real[k] = want[k] - S.pools[k].reduce((a, l) => a + (l.visible ? 1 : 0), 0);
           // (the count is the larger one only while the shaders are asked for; nothing is drawn meanwhile)

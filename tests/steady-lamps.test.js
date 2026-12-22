@@ -63,4 +63,14 @@ describe('steady lamps while playing', () => {
     la.run('lamp(1); steadyLightsFrame(camera); var laTrip = { building: false, warming: true }; var in_ = [lamp(1), lamp(1), lamp(1)]; steadyLightsFrame(camera, true);');
     assert.deepEqual([la.run('steadyLights.want.point'), la.run('alight(in_)')], [5, 3]);
   });
+  it('home and Los Angeles each have their own count, and the stand-ins fill both', () => {
+    const g = game();
+    g.run('var a = [lamp(1), lamp(1), lamp(1)]; steadyLightsFrame(camera); var laCam = new THREE.PerspectiveCamera(); laCam.layers.set(5);');
+    g.run('var b = lamp(1); b.layers.set(5); steadyLightsFrame(laCam);');
+    const seen = c => g.run('{ let n = 0; scene.traverseVisible(o => { if (o.isPointLight && o.layers.test(' + c + '.layers)) n++; }); n; }');
+    assert.equal(seen('laCam'), 2, 'one and a spare');
+    g.run('b.visible = false; steadyLightsFrame(laCam, true);'); assert.equal(seen('laCam'), 2, 'its lamp off: still two');
+    g.run('steadyLightsFrame(camera, true);'); assert.equal(seen('camera'), 4);
+    assert.equal(g.run('steadyLights.goal'), null);
+  });
 });

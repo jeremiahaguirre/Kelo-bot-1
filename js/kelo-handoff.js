@@ -128,11 +128,12 @@ function keloHandoffUp(obj, opts) {
       } else {
         // (in the world where it lies, turned the way he faces, its bottom on the spot)
         scene.add(obj);
-        obj.rotation.set(0, keloGroup.rotation.y, 0);
+        if (typeof keloCarrySize === 'function' && !obj.userData.realModelPending) keloCarrySize(obj);
+        obj.rotation.set(0, keloGroup.rotation.y + (obj.userData.carryTurn || 0), 0);
         obj.position.set(at.x, at.y - u.hoBottom * obj.scale.y, at.z);
         // (a long tool the way he carries it, js/longtools.js)
-        stood = opts.from && typeof keloLongUpright === 'function' && keloLongKind(obj) ? keloLongUpright(obj) : null;
-        if (stood) { const yaw = keloGroup.rotation.y, c = Math.cos(yaw), s = Math.sin(yaw); obj.quaternion.multiply(stood.q); obj.position.set(at.x - stood.x * c - stood.z * s, at.y - stood.bottom, at.z + stood.x * s - stood.z * c); }
+        stood = typeof keloLongUpright === 'function' && keloLongKind(obj) ? keloLongUpright(obj) : null;
+        if (stood) { obj.rotation.set(0, keloGroup.rotation.y, 0); const yaw = keloGroup.rotation.y, c = Math.cos(yaw), s = Math.sin(yaw); obj.quaternion.multiply(stood.q); obj.position.set(at.x - stood.x * c - stood.z * s, at.y - stood.bottom, at.z + stood.x * s - stood.z * c); }
       }
       if (hide) hide.visible = false;
       const long = lies && typeof keloLongLies === 'function' && keloLongKind(obj) ? keloLongLies(obj) : stood ? keloLongStands(obj) : null;   // (by its handle, js/longtools.js)

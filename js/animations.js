@@ -227,6 +227,7 @@ function playEmote(name, durationMs) {
 const _keloHandL = new THREE.Vector3(), _keloHandR = new THREE.Vector3(), _keloGrip = new THREE.Vector3(),
   _keloCarryBox = new THREE.Box3(), _keloCarryRot = new THREE.Euler();
 
+const KELO_CHEST = 0.3;            // how far his chest comes out in front of his middle
 // How big a carried thing is, measured once in its own upright position (keloGroup's turn aside)
 function keloCarrySize(obj) {
       if (obj.userData.carrySize) return obj.userData.carrySize;
@@ -237,6 +238,9 @@ function keloCarrySize(obj) {
       keloGroup.rotation.copy(_keloCarryRot);
       keloGroup.updateMatrixWorld(true);
       const size = _keloCarryBox.isEmpty() ? new THREE.Vector3(0.4, 0.4, 0.4) : _keloCarryBox.getSize(new THREE.Vector3());
+      // (much longer front to back than side to side: he turns it across in front of him, else its end is in his chest)
+      obj.userData.carryTurn = size.z > 0.7 && size.z > size.x * 1.25 ? Math.PI / 2 : 0;
+      if (obj.userData.carryTurn) { const x = size.x; size.x = size.z; size.z = x; }
       obj.userData.carrySize = size;
       return size;
     }
@@ -514,8 +518,11 @@ function finishKeloPose(t) {
         } else {
           const pose = KELO_EMOTES[em.name].pose(Math.min(e, em.dur), Math.max(0, r));
           const upperOnly = walking || riding;
+          // (the arms that hold something stay with it: a wave took a hen up over his head)
+          const busyArms = !holding ? null : Math.max(keloCarrySize(carriedObject).x, keloCarrySize(carriedObject).z) < 0.5 ? /^r(Arm|Elbow|Hand|Grip)/ : /^[lr](Arm|Elbow|Hand|Grip)/;
           for (const ch in pose) {
             if (upperOnly && !KELO_UPPER_CHANNELS.test(ch)) continue;
+            if (busyArms && busyArms.test(ch)) continue;
             out[ch] = (out[ch] || 0) + (pose[ch] - (out[ch] || 0)) * em.w;
           }
         }
@@ -643,7 +650,10 @@ function keloHoldInHands(mode) {
           obj.position.copy(_keloHandR).addScaledVector(_keloGrip, half).sub(c);
           return;
         }
-        obj.position.set(_keloHandL.x, _keloHandL.y - Math.min(h * 0.45, h > 0.9 ? h * 0.33 : 0.3), _keloHandL.z);
+        // (its own middle between his palms, wherever the model's origin is, and its back clear of his chest)
+        const c = keloCarryCentre(obj), turn = obj.userData.carryTurn || 0, cx = turn ? c.z : c.x, cz = turn ? -c.x : c.z;
+        obj.rotation.y = turn;
+        obj.position.set(_keloHandL.x - cx, _keloHandL.y - Math.min(h * 0.45, h > 0.9 ? h * 0.33 : 0.3) - (c.y - h / 2), Math.max(_keloHandL.z, KELO_CHEST + size.z / 2) - cz);
       }
     }
 

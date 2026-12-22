@@ -19,7 +19,7 @@ function jobToolInHand() { return typeof carriedObject !== 'undefined' && carrie
 // their handles crossing in his fists, their heads spread as wide as they are. The second one hangs on the first
 // (userData.rider); laid down on the job they lie crossed on the ground, each a tool of its own again.
 const JOB_BUNDLE_GRIP = 1.3;                // units above their low ends: where the handles cross
-function jobBundleFits(name) { const o = { userData: { itemName: name } }, k = keloLongKind(o); return Boolean(k && k !== 'jack' && k !== 'skis' && k !== 'rod'); }
+function jobBundleFits(name) { const o = { userData: { itemName: name } }, k = keloLongKind(o); return Boolean(k && k !== 'jack' && k !== 'skis' && k !== 'rod' && k !== 'bar'); }
 // A long tool and the watering can go together too: the can hangs from the fist that holds the handle (BUG-153)
 const JOB_CAN_RE = /\bwatering can\b/i;
 function jobPair(a, b) {

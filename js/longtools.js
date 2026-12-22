@@ -35,7 +35,7 @@ const KELO_LONG_WORK = {
     [1.25, 0, 0.03, 1.62, 0.44, -0.12, 0, 0], [1.52, 0.1, 0.02, 1.45, 0.54, -0.2, 0, 0], [1.8, 0, 0.0, 1.32, 0.62, -0.42, 0, 0],
     [2.5, 0, 0.05, 1.62, 0.44, 0.1, 0, 0], [2.8, 0, 0.05, 1.56, 0.44, -0.12, 0, 0]]
 };
-const KELO_LONG_LIFT = 6;          // units/s: how fast it is lifted over something
+const KELO_LONG_LIFT = 4;          // units/s: how fast it is lifted over something
 const KELO_LONG_FIX = 4;           // rad/s: how fast the line of his palms may turn it off its planned way
 const KELO_LONG_SEP = 0.24;       // between his fists on the handle
 const KELO_LONG_DOOR = 0.52;      // half of a 0.9 m doorway, less the sway of his walk
@@ -57,7 +57,22 @@ function keloLongKind(obj) {
       const n = String(u.itemName || '').toLowerCase(), pair = /skis and (ski )?poles/.test(n);
       let k = null;
       if (n && !KELO_LONG_NOT.test(n) && (pair || !/,|&|\band\b/.test(n))) k = KELO_LONG_KINDS.find(e => e.re.test(n)) || null;
-      return (u.longKind = k ? k.kind : null);
+      if (!k && u.realModelPending) return null;                       // (its shape is not known yet)
+      return (u.longKind = k ? k.kind : keloLongBar(obj) ? 'bar' : null);
+    }
+// A plank, a pipe, a pole: at its real size longer than he can hold between his palms, and slim. (metres)
+const KELO_BAR = { long: 1.25, slim: 0.42 };
+function keloLongBar(obj) {
+      const m = obj.userData.realSize ? 1 : typeof itemRealLong === 'function' ? itemRealLong(obj) / ITEM_LIFE_SCALE : 0;   // (metres to one of its units)
+      if (!m || !obj.userData.realSize && m * ITEM_LIFE_SCALE === 1 || obj.userData.ownSize || !obj.children.length) return false;
+      const parent = obj.parent, p = obj.position.clone(), q = obj.quaternion.clone(), sc = obj.scale.x || 1;
+      if (parent) parent.remove(obj);
+      obj.position.set(0, 0, 0); obj.quaternion.identity(); obj.updateMatrixWorld(true);
+      const s = new THREE.Box3().setFromObject(obj, true).getSize(new THREE.Vector3()).multiplyScalar(m / sc).toArray().sort((a, b) => b - a);
+      obj.position.copy(p); obj.quaternion.copy(q);
+      if (parent) parent.add(obj);
+      obj.updateMatrixWorld(true);
+      return s[0] > KELO_BAR.long && s[1] < KELO_BAR.slim;
     }
 
 // The tool's own shape, in its model's units: its long axis toward the head, two points on the middle of the
@@ -108,7 +123,7 @@ function keloLongShape(obj) {
       // the handle: the two slimmest cuts well apart, away from the head
       const slim = (a, b) => cuts.filter(c => fromHead(c) >= a && fromHead(c) < b).sort((x, y) => x.w + x.h - y.w - y.h)[0];
       let c1 = slim(0.35, 0.6), c2 = slim(0.6, 0.98);
-      if (kind === 'skis' || !c1 || !c2) { const m = { up: (lo[up] + hi[up]) / 2, side: (lo[side] + hi[side]) / 2, w: size[side], h: size[up] }; c1 = { ...m, f: 0.25 }; c2 = { ...m, f: 0.75 }; }
+      if (kind === 'skis' || kind === 'bar' || !c1 || !c2) { const m = { up: (lo[up] + hi[up]) / 2, side: (lo[side] + hi[side]) / 2, w: size[side], h: size[up] }; c1 = { ...m, f: 0.25 }; c2 = { ...m, f: 0.75 }; }
       // (the middle of the handle at a distance d from the head's end)
       const pt = d => {
         const f = head ? 1 - d / len : d / len, k = (f - c1.f) / (c2.f - c1.f), v = [0, 0, 0];
@@ -116,10 +131,10 @@ function keloLongShape(obj) {
         return new THREE.Vector3(v[0], v[1], v[2]);
       };
       const toward = new THREE.Vector3().setComponent(ax, head ? 1 : -1), top = new THREE.Vector3().setComponent(up, 1);
-      const headW = Math.max(0, ...cuts.filter(c => fromHead(c) < 0.25).map(c => c.w), 0);
+      const headW = kind === 'bar' ? 0 : Math.max(0, ...cuts.filter(c => fromHead(c) < 0.25).map(c => c.w), 0);   // (a bar has no head)
       // how far its head hangs below the line of the handle (a rake's teeth)
       let under = 0;
-      if (kind !== 'skis' && kind !== 'rod') for (let i = 0; i < tris.length; i += 3) {
+      if (kind !== 'skis' && kind !== 'rod' && kind !== 'bar') for (let i = 0; i < tris.length; i += 3) {
         const d = head ? hi[ax] - tris[i + ax] : tris[i + ax] - lo[ax];
         if (d < len * 0.12) under = Math.max(under, pt(d).getComponent(up) - tris[i + up]);
       }
@@ -269,6 +284,15 @@ function keloLongPose(obj, dt) {
         _klA.set(0, -1, 0.62 + Math.max(0, G.ground)).normalize();
         G.d = len * 0.95; G.R.set(0, 1.62 * B, 0.56 * B);
         keloLongTurn(_klA, _klN.set(0, 0, -1), S, G.q);
+      } else if (kind === 'bar') {
+        // two fists on it in front of him, its low end by his leg, its top leaning out ahead: as slim as he is, and as far
+        // over as it takes to go under a door's head
+        const c = Math.max(0.3, Math.min(0.96, (KELO_LONG_TOP - Math.max(0, G.ground)) / len)), side = 0.22;
+        _klA.set(-side, -c, -Math.sqrt(Math.max(0, 1 - c * c - side * side))).normalize();
+        sep = 0.3;
+        G.R.set(-0.09 * B, 1.55 * B, 0.51 * B);
+        G.d = Math.max(0.35, Math.min(len * 0.7, (G.R.y - 0.12 - Math.max(0, G.ground)) / -_klA.y));
+        keloLongTurn(_klA, _klN.set(1, 0, 0), S, G.q);   // (a plank on edge: its flat side along his leg)
       } else {
         // slanted across his front, low on his left: narrow enough for a doorway. A shovel's or an axe's head is down; a
         // rake's or another wide one, and a rod, is up, clear of the snow and his shins

@@ -420,8 +420,14 @@ function itemModelSize(model) {
     }
 
 // Show an item at its real size next to Kelo-1, shrunk only if it won't fit in `maxSize`
+// (drawn at a display size: how long the real thing is, metres; one not listed keeps the size it was drawn at)
+const ITEM_REAL_LONG = [[/crow ?bar|pry ?bar|wrecking bar/, 0.76], [/paint ?rollers?\b/, 0.4], [/burlap (sack|bag)|gunny ?sack/, 0.75], [/garden trowel|hand trowel|^(an? )?trowel/, 0.3], [/suitcase/, 0.66]];
+function itemRealLong(model) {
+      const n = String(model.userData.itemName || '').toLowerCase(), e = ITEM_REAL_LONG.find(q => q[0].test(n));
+      return e && !model.userData.realSize ? e[1] * ITEM_LIFE_SCALE / itemModelSize(model) : 1;
+    }
 function lifeSize(model, maxSize = Infinity) {
-      const life = model.userData.realSize ? ITEM_LIFE_SCALE : 1;
+      const life = model.userData.realSize ? ITEM_LIFE_SCALE : itemRealLong(model);
       model.scale.setScalar(Math.min(life, maxSize / itemModelSize(model)));
       return model;
     }
@@ -883,11 +889,11 @@ function setCarriedObject(object3d, holdMs = 0, opts = null) {
       }
       const old = carriedObject;
       carriedObject = object3d || null;
-      // Anything not already sized is held at life size, up to an armful
-      // (a long tool he grips by its handle is held at its full real length, js/longtools.js)
-      const long = carriedObject && carriedObject.userData.realSize && typeof keloLongKind === 'function' && keloLongKind(carriedObject);
+      // Anything not already sized is held at its real size (BUG-172); one drawn at a display size, up to an armful
+      // (a long one by its handle, or at two points along it: js/longtools.js)
+      const long = carriedObject && (carriedObject.userData.realSize || itemRealLong(carriedObject) !== 1) && typeof keloLongKind === 'function' && keloLongKind(carriedObject);
       if (long) lifeSize(carriedObject);
-      else if (carriedObject && carriedObject.scale.x === 1 && !carriedObject.userData.ownSize) lifeSize(carriedObject, /boogie ?board|body ?board|skim ?board/i.test(String(carriedObject.userData.itemName || '')) ? 2.1 : 1.4);   // (a light board is no armful: at its real 1.2 m)
+      else if (carriedObject && carriedObject.scale.x === 1 && !carriedObject.userData.ownSize) lifeSize(carriedObject, carriedObject.userData.realSize || itemRealLong(carriedObject) !== 1 ? Infinity : 1.4);
       carriedUntil = holdMs > 0 ? Date.now() + holdMs : 0;
       if (carriedObject) carriedObject.traverse(o => { if (o.userData && o.userData.isLabel) o.visible = false; });
       // He reaches for it and sets the old one down for real (js/kelo-handoff.js)

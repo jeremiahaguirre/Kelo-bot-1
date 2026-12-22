@@ -1272,9 +1272,12 @@ async function asrsPlaceJob(site, job, cur, checkedIn) {
         cur = kioskStand;
         const kioskW = siteToWorld(site, K.x, K.z + 0.06, K.screenY);
         tripFace(kioskW);
-        indoorTrip.pose = () => reachPose(kioskW.y - indoorTrip.pos.y, 0.42);
         const kioskReach = () => kioskW;
-        if (typeof setKeloReach === 'function') setKeloReach(kioskReach);
+        // (with something in his hands the terminal reads its tag: letting go of a long tool to tap swung it 22 cm in a frame)
+        if (!carriedObject) {
+          indoorTrip.pose = () => reachPose(kioskW.y - indoorTrip.pos.y, 0.42);
+          if (typeof setKeloReach === 'function') setKeloReach(kioskReach);
+        }
         if (typeof setStorehouseKioskStatus === 'function') setStorehouseKioskStatus(itemLabel, 'place', bay);
         if (typeof setStorehouseConveyorLed === 'function') setStorehouseConveyorLed('place');
         setAsrsActiveOrder('place', itemLabel, bay, 'checkin', kioskW);
@@ -1305,7 +1308,8 @@ async function asrsPlaceJob(site, job, cur, checkedIn) {
       if (!onBelt) {
       indoorTrip.pose = () => reachPose(intakeW.y - indoorTrip.pos.y, 0.45);
       const intakeReach = () => intakeW;
-      if (typeof setKeloReach === 'function') setKeloReach(intakeReach);
+      // (what he holds between his hands goes down with them, js/kelo-handoff.js: they do not leave it for the belt ahead of it)
+      if (typeof setKeloReach === 'function' && !carriedObject) setKeloReach(intakeReach);
       await tripPause(450);
 
       const only = second => () => { const o = job.also(); o.children.forEach(c => { if (Boolean(c.userData.rider) !== second) c.visible = false; }); return o; };

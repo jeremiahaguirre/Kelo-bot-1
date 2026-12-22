@@ -947,7 +947,7 @@ async function maintTowEnds(v, tow, to, lift) {
 // What hangs behind the tow machine, for js/rigplan.js: how far behind its middle it is held, its length and half its width
 function maintTowLoad(T) {
       const vm = vehicleMeshes[T.v.id], vb = parkBody(T.v, vm);
-      return { hinge: -T.hitchOff + (T.lift ? MAINT_LIFT_GAP : MAINT_CHAIN), len: vb.len, half: drvSize(T.v, vm).half };
+      return { hinge: -T.hitchOff + (T.lift ? MAINT_LIFT_GAP : MAINT_CHAIN), len: vb.len, half: drvSize(T.v, vm).half, swing: T.lift ? MAINT_LIFT_SWING : 0 };
     }
 // The drive to the shop with it on: forward all the way, ending with the towed one on its spot, the tow machine past it
 function maintTowRig(T, to) {

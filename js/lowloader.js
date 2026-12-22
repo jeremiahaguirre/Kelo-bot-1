@@ -915,8 +915,8 @@ async function llCarryRun(v, ll, K) {
         state.riding = v.id; state.ridingMode = 'land'; state.ridingSpeed = 0.3;
         state.botRotY = (v.rotY || 0) + Math.PI / 2;
         // (it stays up on the deck while he climbs in: it was drawn on the ground until it set off)
-        const p0 = cm.position.clone(), r0 = cm.rotation.clone();
-        llAnim[ll.id] = () => { cm.position.copy(p0); cm.rotation.copy(r0); };
+        const { x: px, y: py, z: pz } = cm.position, { x: rx, y: ry, z: rz } = cm.rotation;
+        llAnim[ll.id] = () => { cm.position.set(px, py, pz); cm.rotation.set(rx, ry, rz); };
         await vehClimbIn(v);
       }
       try { await lowloaderMove(ll, v, path, crawl && (rideDown || !K.ride) ? LL_CRAWL_MS : LL_WINCH_MS, rotY, !(crawl && (rideDown || !K.ride))); } finally {

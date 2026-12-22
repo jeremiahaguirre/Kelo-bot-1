@@ -45,7 +45,7 @@ function rigGround(me, from, goal, more = []) {
       return solid;
     }
 // How many points of the machine (and of its load) are on something at this pose. q: { x, z, h, l } with l the load's
-// heading (the way from its free end to the truck). load: { hinge, len, half, trail } (units: where the truck holds it behind
+// heading (the way from its free end to the truck). load: { hinge, len, half, trail, swing } (units: where the truck holds it behind
 // the truck's middle, how long and half how wide it is, and how far behind the hinge its wheels follow, if not at its end)
 function rigFit(me, load, solid, others, pad = 0) {
       const body = manFootprint({ len: me.len + 2 * pad, half: me.half + pad, cx: me.cx });
@@ -69,7 +69,9 @@ function rigFit(me, load, solid, others, pad = 0) {
 function rigLoadTurn(a, b, load) {
       const t = load.trail || load.len, cx = b.x - Math.sin(b.h) * load.hinge, cz = b.z - Math.cos(b.h) * load.hinge;
       const ox = a.x - Math.sin(a.h) * load.hinge - Math.sin(a.l) * t, oz = a.z - Math.cos(a.h) * load.hinge - Math.cos(a.l) * t;
-      return Math.atan2(cx - ox, cz - oz);
+      const l = Math.atan2(cx - ox, cz - oz), off = manWrap(l - b.h);
+      // (load.swing: held to that much off the truck's line, as js/maintenance.js maintLiftFrame holds it)
+      return load.swing && Math.abs(off) > load.swing ? b.h + Math.sign(off) * load.swing : l;
     }
 // The curves from s to goal at turning circle R, forward or (rev) all of it backing, shortest first, each as poses with
 // the load's heading

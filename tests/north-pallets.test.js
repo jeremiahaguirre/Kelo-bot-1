@@ -76,4 +76,9 @@ describe("the big hangar's own stack of empty pallets (BUG-180)", () => {
     r.out.forEach(([gap, turn]) => { assert.ok(gap < 0.005, `a foot ${gap} u off the ground`); assert.ok(turn < 0.02, `turned ${turn}`); });
     assert.ok(Math.abs(r.tilt - Math.atan(0.06)) < 0.003, `forks ${r.tilt}`); assert.ok(Math.abs(r.flat) < 1e-9);
   });
+
+  it('never set down across a kerb: the place is even as well as level (BUG-217)', async () => {
+    const r = await J(`const real = pushGround, kerb = -70; pushGround = (x, z) => (z > kerb ? 0.12 : 0) + 0.02 * x; megaSetDown.length = 0; const out = []; for (let i = 0; i < 6; i++) { const d = megaPalletDrop({ x: 20, z: kerb }, { x: 10, z: -35 }); if (!d) break; out.push(Math.abs(d.z - kerb) - Math.abs(Math.sin(d.ry)) * 0.96 - Math.abs(Math.cos(d.ry)) * 0.8); megaSetDown.push({ parent: scene, position: new THREE.Vector3(d.x, 0, d.z) }); } megaSetDown.length = 0; pushGround = real; return JSON.stringify(out);`);
+    assert.equal(r.length, 6); r.forEach(d => assert.ok(d > 0, `the kerb runs under it (${d})`));
+  });
 });

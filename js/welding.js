@@ -223,6 +223,7 @@ const WELD_PALLET_HALF = { x: 0.8, z: 0.96 };
 const WELD_PALLET_PIECE = { x: 3.3, z: 3.02 };
 // (read when needed: forklift.js, which declares FORKLIFT_SCALE, comes later in the bundle)
 function weldPalletTop() { return 0.1525 * (typeof FORKLIFT_SCALE === 'number' ? FORKLIFT_SCALE : 1.5); }
+WELD_SPOTS.valve = { x: 2.36, z: -0.49, face: -Math.PI / 2 - 0.35 };   // (the cylinder's valve and the regulator's knob before his right hand)
 WELD_SPOTS.pallet = { x: 3.52, z: 3.6, face: Math.PI };
 // Where he stands at the pallet for a point at studio x: in front of it, so both his hands reach it (from one spot for
 // all, a part at the pallet's corner was up to 48 cm beyond his left hand)
@@ -1308,7 +1309,7 @@ async function prepareWeldingStation(plan) {
       }
       // 7. Open the cylinder valve slowly, then set the flow on the regulator
       if (info.gas && !s.valveOpen) {
-        await weldWalkTo('side');
+        await weldWalkTo('valve');
         weldSay('Opening the cylinder valve', 'Stand to the side of the regulator and open the cylinder valve slowly... the gauge comes up to full pressure.');
         weldRig.valveTurning = 1;
         await weldReach(v => P.cylinder.userData.wheel.getWorldPosition(v), 1800);

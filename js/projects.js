@@ -1885,7 +1885,7 @@ function megaPalletTaken(away = false) {
 // Where the next one is set down at the site: clear, level, a truck's width from what stands there, and not on his work
 // spot; the forks pointing the way he comes (ry). { x, z, ry } of the pallet, or null
 function megaPalletDrop(work, from) {
-      const come = Math.atan2(-(work.z - from.z), work.x - from.x), h = (x, z) => getIslandGroundHeight(x, z), down = megaSetDown.filter(o => o.parent).map(o => o.position);
+      const come = Math.atan2(-(work.z - from.z), work.x - from.x), h = (x, z) => pushGround(x, z), down = megaSetDown.filter(o => o.parent).map(o => o.position);
       const near = worldObstacles.filter(o => Math.hypot(o.x - work.x, o.z - work.z) < 34 + (o.r || 0));
       let best = null;
       for (let r = 3.6; r <= 22 && !(best && best.cost < r); r += 1.2) {
@@ -1894,8 +1894,10 @@ function megaPalletDrop(work, from) {
           if (down.some(p => Math.hypot(p.x - x, p.z - z) < 2.9) || offLimits(x, z, 1.2) || inTownNoVehicles(x, z, 2)) continue;
           for (const t of [0, Math.PI / 4, -Math.PI / 4, Math.PI / 2, -Math.PI / 2]) {
             const ry = come + t, f = flFwd(ry), sd = flSide(ry), at = (u, w) => [x + f.x * u + sd.x * w, z + f.z * u + sd.z * w];
-            const ys = [[1, 0.8], [1, -0.8], [-1, 0.8], [-1, -0.8]].map(([u, w]) => h(...at(u, w))), tilt = Math.max(...ys) - Math.min(...ys), cost = r + tilt * 60 + Math.abs(t);
-            if (tilt > 0.3 || (best && cost >= best.cost)) continue;
+            // (even too, no kerb or bump under it: how far the ground is off one plane, over the whole pallet)
+            const g = [-1, 0, 1].flatMap(u => [-0.85, 0, 0.85].map(w => [u, w / 0.85, h(...at(u, w))])), ys = g.map(q => q[2]), tilt = Math.max(...ys) - Math.min(...ys), mean = ys.reduce((n, y) => n + y, 0) / 9, gu = g.reduce((n, q) => n + q[0] * q[2], 0) / 6, gw = g.reduce((n, q) => n + q[1] * q[2], 0) / 6;
+            const bump = Math.max(...g.map(q => Math.abs(q[2] - mean - gu * q[0] - gw * q[1]))), cost = r + tilt * 60 + bump * 200 + Math.abs(t);
+            if (tilt > 0.3 || bump > 0.03 || (best && cost >= best.cost)) continue;
             // (room for it, for the truck behind it and for its way in)
             let ok = true;
             for (let u = -7; ok && u <= 1.2; u += 0.8) for (const w of [-1.3, 0, 1.3]) { const [qx, qz] = at(u, w); if (near.some(o => obstacleProbe(o, qx, qz).d < 0.3) || down.some(p => Math.hypot(p.x - qx, p.z - qz) < 1.1)) { ok = false; break; } }

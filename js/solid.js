@@ -17,10 +17,10 @@ const SOLID_COPIES = new Set(['chunkProxies', 'pictureBatches', 'shadowBatches',
 const SOLID_AIR = /sky|cloud|water|sea|surf|snow|rain|gull|fog|stars|moon|smoke|steam|spark|glow|beam|halo|shadow|flame|dust|debris/i;
 const SOLID_PASS = [
   [/grass|tuft|meadow|flower|fern|reed|wheat|barley|canola|crop|underbrush|clover/i, 'soft plants bend aside'],
-  [/^(outerLands|farLands|choreGround|terrain|siteGround|northPatch|footprints|tracks?|road|streets?|paths?)\b/i, 'the ground itself'],
+  [/^(outerLands|farLands|farmGround|choreGround|terrain|siteGround|northPatch|footprints|tracks?|road|streets?|paths?)\b/i, 'the ground itself'],
   [/curtain|strip ?door|welding ?screen/i, 'a curtain gives way']
 ];
-const solid = { recs: new Map(), grid: new Map(), scan: null, pass: 0, at: null, body: null, hit: null, plans: new Map(), planJob: null, frames: 0, held: 0, foot: 0.36, onPut: null, onOut: null, living: [], way: null };
+const solid = { recs: new Map(), grid: new Map(), scan: null, pass: 0, at: null, body: null, hit: null, plans: new Map(), planJob: null, frames: 0, held: 0, foot: 0.36, onPut: null, onOut: null, living: [], way: null, put: true, inOf: null };
 
 // --- The index -----------------------------------------------------------------------------------
 // (asked of every thing in every round: the answer is kept while its material, name and shape stay the same)
@@ -229,7 +229,7 @@ function solidNear(x0, y0, z0, x1, y1, z1, own = []) {
     }
 function solidAround(x, z, y, reach) {   // the things that may touch a body at (x, z) with its soles at y
       // (what moves by itself is brought along by somebody, mostly by him: a tool, a glove, a cart. A vehicle and a door are solid)
-      const out = solidNear(x - reach, y + solid.foot, z - reach, x + reach, y + SOLID.TOP, z + reach, solidOwn()).filter(r => (solid.frames - r.moved >= 40 && solid.frames - r.hand >= 1200) || solidDoor(r.o) || solidVehicle(r.o));
+      const out = solidNear(x - reach, y + solid.foot, z - reach, x + reach, y + SOLID.TOP, z + reach, solidOwn()).filter(r => (solid.frames - r.moved >= 40 && solid.frames - r.hand >= 1200) || solidDoor(r.o) || solidVehicle(r.o)).filter(r => !(solid.inOf && solid.inOf.has(solidModel(r.o))));
       for (const give of solid.living) give(x, z, reach, (o, bx, bz, r, y0, y1) => { if (Math.abs(bx - x) < reach + r && Math.abs(bz - z) < reach + r && y0 < y + SOLID.TOP && y1 > y + solid.foot) out.push({ o, i: -1, round: r, x: bx, z: bz, b: [bx - r, y0, bz - r, bx + r, y1, bz + r], moved: -1e9 }); });
       return out;
     }
@@ -282,6 +282,18 @@ function solidLetOut(a, want, q, y) {
       if (!solid.loose) { if (!solid.inSince) solid.inSince = now; if (now - solid.inSince < 500) return; solid.loose = true; }
       q.x = want.x; q.z = want.z; q.hit = null;
     }
+// He stands somewhere he did not walk to (the first frame, an old save, a script that set him down): what he stands in there, if
+// anything, is no wall to him until he is clear of it. Everything else is, as ever.
+function solidPutIn(x, z, y) {
+      const own = solidOwn(), here = solidNear(x - SOLID.R, y + solid.foot, z - SOLID.R, x + SOLID.R, y + SOLID.TOP, z + SOLID.R, own).filter(r => solidRoom([r], x, z, y, SOLID.R).d < SOLID.R - 0.05 || solidWithin([r], x, z, y));
+      solid.inOf = here.length ? new Set(here.map(r => solidModel(r.o))) : null;
+    }
+// The model a mesh belongs to: its vehicle, or the group it was made in (not the collection of many that group stands in)
+function solidModel(o) {
+      if (typeof vehicleMeshes !== 'undefined') for (let q = o; q; q = q.parent) for (const id in vehicleMeshes) if (vehicleMeshes[id] === q) return q;
+      for (let i = 0; i < 3 && o.parent && o.parent !== scene && o.parent.children.length <= 12 && !/^(farm|farm2|la-world)$/.test(o.parent.name); i++) o = o.parent;
+      return o;
+    }
 // Is his middle inside something closed? (faces on every side of him, close by)
 function solidWithin(list, x, z, y) {
       const h = y + (SOLID.FOOT + SOLID.TOP) / 2;
@@ -321,11 +333,13 @@ function solidFrame() {
       const p = keloGroup.position, L = solid.at, d = L ? Math.hypot(p.x - L.x, p.z - L.z) : Infinity;
       if (!L || d > 1e-5 || state.riding || solid.frames % 30 === 0) solidScanFrame();
       if (solidFree()) { solid.at = { x: p.x, z: p.z, y: p.y }; return; }
-      if (d > 1.5 || Math.abs(p.y - L.y) > 1.2) { solid.at = { x: p.x, z: p.z, y: p.y }; solidScanFrame(4); return; }   // (put somewhere else: a trip's start, a train)
+      if (d > 1.5 || Math.abs(p.y - L.y) > 1.2) { solid.at = { x: p.x, z: p.z, y: p.y }; solid.put = true; solidScanFrame(4); return; }   // (put somewhere else: a trip's start, a train)
       if (d < 1e-5) return;
       const trip = indoorTrip.active && indoorTrip.pos ? indoorTrip : null, y = trip ? trip.pos.y : keloFloorAt(p.x, p.z);
       // (on stairs the treads ahead are higher than one step: they are what he walks on)
       solid.foot = trip && trip.path && trip.path.length && Math.abs(trip.path[0].y - y) > 0.03 ? 0.75 : SOLID.FOOT;
+      if (solid.inOf) { const was = solid.inOf; solidPutIn(L.x, L.z, y); if (solid.inOf) for (const o of solid.inOf) if (!was.has(o)) solid.inOf.delete(o); if (solid.inOf && !solid.inOf.size) solid.inOf = null; }
+      else if (solid.put && solid.pass > 1) { solid.put = false; solidPutIn(L.x, L.z, y); }
       const q = solidMove(L, p, y);
       solidLetOut(L, p, q, y);
       if (q.hit) {
@@ -606,7 +620,7 @@ function solidYardClear() {
     }
 function* solidYardSteps(p) {
       const T = SOLID_YARD.TILE, Y = solidYard, own = solidOwn();
-      if (typeof vehicleMeshes !== 'undefined') Object.values(vehicleMeshes).forEach(m => { if (m) own.push(m); });   // (parked vehicles have boxes of their own)
+      if (typeof vehicleMeshes !== 'undefined') { const boxed = new Set(worldObstacles.map(o => o.parkedMachine)); for (const id in vehicleMeshes) if (vehicleMeshes[id] && boxed.has(id)) own.push(vehicleMeshes[id]); }   // (parked heavy machines have boxes of their own, js/machinepark.js; a farm tractor, a car or a bicycle has none and is drawn in here)
       let changed = false; const next = new Map();
       for (const [k, t] of Y.tiles) { if (Math.hypot((t.i + 0.5) * T - p.x, (t.j + 0.5) * T - p.z) < SOLID_YARD.FAR) next.set(k, t); else if (t.list.length) changed = true; }
       for (let i = Math.floor((p.x - SOLID_YARD.NEAR) / T); i <= Math.floor((p.x + SOLID_YARD.NEAR) / T); i++) for (let j = Math.floor((p.z - SOLID_YARD.NEAR) / T); j <= Math.floor((p.z + SOLID_YARD.NEAR) / T); j++) {

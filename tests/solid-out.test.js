@@ -62,3 +62,12 @@ test('LA cars hold for somebody walking into their line; people do not step into
   const car = { pos: { x: 10, z: 0 }, len: 7.68, car: { rotation: { y: Math.PI / 2 } } }, W = { traffic: { cars: [car], others: [] } };
   assert.strictEqual(ctx.carAt(W, 11.5, 3), car); assert.strictEqual(ctx.carAt(W, 13, 0), null); assert.strictEqual(ctx.carAt(W, 10, 5), null);
 });
+test('set down between the posts and rails of something (an old save), he walks out of it, and it is solid again after', () => {
+  const w = world(), g = new w.ctx.THREE.Group(); w.ctx.scene.add(g);
+  g.add(w.add(6, 0.5, 4, 0, 0)); for (const z of [-2, 2]) g.add(w.add(6, 1.4, 0.1, 0, z));  w.add(6, 3, 0.2, 0, 4); w.look();
+  w.ctx.trip.active = false; const put = (x, z) => { w.ctx.state.botPos = { x, z }; w.ctx.keloGroup.position.set(x, 0, z); w.ctx.solidFrame(); return w.ctx.keloGroup.position; };
+  put(0, 40); put(0, 0); let p; for (let i = 0; i < 90; i++) p = put(0, w.ctx.keloGroup.position.z + 0.05);
+  assert.ok(p.z > 2.3, `held at ${p.z}`); assert.ok(p.z <= 3.9 - w.ctx.SOLID.R + 0.002, 'the wall behind it is as solid as ever');
+  for (let i = 0; i < 90; i++) p = put(0, w.ctx.keloGroup.position.z - 0.05);
+  assert.ok(p.z >= 2.05 + w.ctx.SOLID.R - 0.002, `went back in, ${p.z}`);
+});

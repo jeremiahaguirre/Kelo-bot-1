@@ -96,7 +96,7 @@
   // Drawn, and meant to be walked through, each with its reason
   const PASS = [
     [/grass|tuft|meadow|flower|fern|reed|wheat|barley|canola|hay ?field|crop|farm2?plants?|underbrush|clover/i, 'soft plants bend aside'],
-    [/^(outerLands|farLands|choreGround|terrain|siteGround|northPatch|footprints|tracks?|road|streets?|paths?)\b/i, 'the ground itself: he walks on it, and wades where snow lies on it'],
+    [/^(outerLands|farLands|farmGround|choreGround|terrain|siteGround|northPatch|footprints|tracks?|road|streets?|paths?)\b/i, 'the ground itself: he walks on it, and wades where snow lies on it'],
     [/curtain|strip ?door|welding ?screen/i, 'a curtain gives way'],
   ];
   const path = o => { const p = []; let q = o; while (q && q !== scene && p.length < 5) { const n = q.name || (q.userData && (q.userData.itemName || q.userData.key || q.userData.heldTool)); if (n) p.push(String(n).slice(0, 40)); q = q.parent; } return p.join(' < '); };

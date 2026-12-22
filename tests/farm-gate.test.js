@@ -180,3 +180,33 @@ describe('the gate is built from the fence sizes (both sites)', () => {
     });
   }
 });
+
+describe('ways on the farm go round what stands there', () => {
+  const run = body => {
+    const ctx = setup(0); stop(ctx);
+    runInCtx(ctx, sceneSrc.slice(sceneSrc.indexOf('const obstacleProbeOut'), sceneSrc.indexOf('// Is (x, z) at least `pad` clear')).replace('const obstacleProbeOut', 'var obstacleProbeOut'));
+    return JSON.parse(runInCtx(ctx, `(() => { globalThis.obstacleSignature = () => String(worldObstacles.length); const near = (P, a) => { let d = Infinity; [a, ...P].forEach((p, i, L) => { if (!i) return; const q = L[i - 1]; for (let k = 0; k <= 20; k++) for (const o of worldObstacles) d = Math.min(d, obstacleProbe(o, q.x + (p.x - q.x) * k / 20, q.z + (p.z - q.z) * k / 20).d); }); return d; };
+      globalThis.segmentClear = (ax, az, bx, bz) => { const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.3); for (let i = 1; i <= n; i++) for (const o of worldObstacles) if (obstacleProbe(o, ax + (bx - ax) * i / n, az + (bz - az) * i / n).d < 0.55) return false; return true; };
+      const c = farmWorld(40, 25), box = (x, z, hw, hd) => ({ x: c.x + x, z: c.z + z, hw, hd, farm: true }); ${body} })()`));
+  };
+  it('a building box without a radius is solid over its whole ground', () => {
+    const r = run(`worldObstacles = [box(0, 0, 8, 6)]; const a = { x: c.x - 11, z: c.z }, P = farmGridPath(a, { x: c.x + 11, z: c.z }); return JSON.stringify({ n: P.length, d: near(P, a) });`);
+    assert.ok(r.n > 1 && r.d > 0.5, JSON.stringify(r));
+  });
+  it('a 2.4 m opening in a fence is a way through', () => {
+    const r = run(`worldObstacles = [box(-11.92, 0, 10, 0.1), box(11.92, 0, 10, 0.1)]; const a = { x: c.x - 6, z: c.z + 5 }, P = farmGridPath(a, { x: c.x - 6, z: c.z - 5 }); return JSON.stringify({ d: near(P, a), wide: Math.max(...P.map(p => Math.abs(p.x - c.x))) });`);
+    assert.ok(r.d > 0.5 && r.wide < 9, JSON.stringify(r));
+  });
+  it('standing at the edge of something solid (an old save) he finds his way out of it and on', () => {
+    const r = run(`worldObstacles = [box(0, 0, 8, 6)]; const a = { x: c.x, z: c.z + 5.6 }, P = farmGridPath(a, { x: c.x, z: c.z - 9 }), end = P[P.length - 1]; return JSON.stringify({ n: P.length, first: P[0].z - c.z, dz: end.z - c.z });`);
+    assert.ok(r.n > 2 && r.first > 5.5, JSON.stringify(r)); assert.equal(Math.round(r.dz), -9);
+  });
+});
+
+it('in the metre between a wall and a fence he finds the way out again', () => {
+  const ctx = setup(0); stop(ctx);
+  runInCtx(ctx, sceneSrc.slice(sceneSrc.indexOf('const obstacleProbeOut'), sceneSrc.indexOf('// Is (x, z) at least `pad` clear')).replace('const obstacleProbeOut', 'var obstacleProbeOut'));
+  const r = JSON.parse(runInCtx(ctx, `(() => { globalThis.obstacleSignature = () => 'lane'; const G = farmPathBlocked(), q = farmWorld(40, 25), c = { x: G.x0 + (Math.floor((q.x - G.x0) / G.cell) + 0.5) * G.cell - 4.8, z: q.z }, B = (x, z, hw, hd) => ({ x: c.x + x, z: c.z + z, hw, hd, farm: true });   // (the lane on a column of the grid's squares, as the farm's own is)
+    globalThis.obstacleSignature = () => 'made'; worldObstacles = [B(0, 0, 4, 10), B(5.7, 0, 0.1, 10), B(4.9, 10, 0.9, 0.1)]; const P = farmGridPath({ x: c.x + 4.8, z: c.z + 6 }, { x: c.x - 9, z: c.z }), end = P[P.length - 1]; return JSON.stringify({ n: P.length, far: Math.min(...P.map(p => p.z - c.z)), x: end.x - c.x }); })()`));
+  assert.ok(r.n > 3 && r.far < -9, JSON.stringify(r));
+});

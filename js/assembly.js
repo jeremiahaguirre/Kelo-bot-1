@@ -1016,6 +1016,12 @@ async function buildNextSubAssembly(id, originLabel = 'Building Something Big') 
           if (p.status === 'paused' || p.status === 'abandoned') return 'interrupted';
         }
         const spot = stepWorkSpot(p, sub, sub.steps[Math.min(sub.stepsDone, sub.steps.length - 1)]).pos;
+        const n = sub.steps.length;
+        // (the hand tools this part's bench steps want: they go over with the board in one walk, js/benchtools.js)
+        const benchKinds = () => (typeof benchToolKind !== 'function' ? [] : [...new Set(sub.steps.map(q => benchToolKind(q, q.tool ? bomToolByKey(p.bom, q.tool) : null, stepWorkSpot(p, sub, q))).filter(Boolean))]);
+        // (this part starts at the bench: the board and its tools come along)
+        const first = sub.steps[Math.min(sub.stepsDone, n - 1)];
+        if (typeof benchToolKind === 'function' && benchToolKind(first, first.tool ? bomToolByKey(p.bom, first.tool) : null, stepWorkSpot(p, sub, first)) && Math.hypot(state.botPos.x - spot.x, state.botPos.z - spot.z) > 1) benchKitCarry(benchKinds());
         state.currentLocKey = 'custom';
         state.customPlaceName = site.name;
         state.moodEmoji = p.bom.emoji;
@@ -1034,13 +1040,17 @@ async function buildNextSubAssembly(id, originLabel = 'Building Something Big') 
           if (p.status === 'paused' || p.status === 'abandoned') return 'interrupted';
           if (!poured) return 'needs-parts';
         }
-        const n = sub.steps.length;
         for (let i = sub.stepsDone; i < n; i++) {
           if (p.status === 'paused' || p.status === 'abandoned') return 'interrupted';
           const step = sub.steps[i];
           const ws = stepWorkSpot(p, sub, step);
           if (Math.hypot(ws.pos.x - state.targetPos.x, ws.pos.z - state.targetPos.z) > 0.5) {
-            if (typeof setCarriedObject === 'function') setCarriedObject(null);
+            // (to the bench with the board and its tool; from it, the same two back to the build)
+            const kit = typeof benchToolKind === 'function' ? benchToolKind(step, step.tool ? bomToolByKey(p.bom, step.tool) : null, ws) : null;
+            const atBench = typeof benchJob !== 'undefined' && benchJob && Math.hypot(state.botPos.x - WORK_BENCH.x, state.botPos.z - WORK_BENCH.z) < 1;
+            if (atBench) await benchKitTake();
+            else if (kit) benchKitCarry(benchKinds());
+            else if (typeof setCarriedObject === 'function') setCarriedObject(null);
             state.microPose = 'normal';
             state.currentLocKey = ws.locKey && TOWN_LOCATIONS[ws.locKey] ? ws.locKey : 'custom';
             state.customPlaceName = state.currentLocKey === 'custom' ? ws.place : null;
@@ -1051,8 +1061,9 @@ async function buildNextSubAssembly(id, originLabel = 'Building Something Big') 
           }
           state.botRotY = Math.atan2(ws.face.x - state.botPos.x, ws.face.z - state.botPos.z);
           const tool = step.tool ? bomToolByKey(p.bom, step.tool) : null;
-          holdAssemblyTool(tool);
-          assemblyPose(step.verb);
+          const kit = typeof benchToolKind === 'function' ? benchToolKind(step, tool, ws) : null;
+          if (kit) { state.microPose = 'normal'; if (!(await benchToolWork(kit, benchKinds()))) { holdAssemblyTool(tool); assemblyPose(step.verb); } }
+          else { holdAssemblyTool(tool); assemblyPose(step.verb); }
           const stepLines = sub.lines.filter(l => l.stepAt === i);
           if (!sub.workTick) stepLines.forEach(l => { l.used = 0; });
           const counter = stepLines.filter(l => l.kind === 'f').sort((a, b) => b.qty - a.qty)[0] || stepLines.filter(l => l.kind === 'c')[0] || null;
@@ -1075,6 +1086,7 @@ async function buildNextSubAssembly(id, originLabel = 'Building Something Big') 
             renderAllUI();
             if (p.status === 'paused' || p.status === 'abandoned') { p.partial = null; return 'interrupted'; }
           }
+          if (kit) await benchToolRest();
           delete sub.workTick;
           sub.stepsDone = i + 1;
           p.partial = null;
@@ -1112,6 +1124,8 @@ async function buildNextSubAssembly(id, originLabel = 'Building Something Big') 
         renderBuildProjectsList();
         return true;
       } finally {
+        // (the board and its tools stay on the bench for the next part)
+        if (typeof benchToolRest === 'function') { try { await benchToolRest(); } catch (e) { console.warn('bench tool', e); } }
         if (typeof setCarriedObject === 'function') setCarriedObject(null);
         state.microPose = 'normal';
         state.proceduralMotion = { ...(state.proceduralMotion || {}), sparkBurst: false };

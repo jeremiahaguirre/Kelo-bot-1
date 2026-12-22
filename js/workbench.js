@@ -160,6 +160,8 @@ function poseKeloAtWorkBench(t) {
       keloAnim.mode = 'other';
       state.botRotY = WORK_BENCH.face;
       keloGroup.rotation.set(0, WORK_BENCH.face, 0);
+      // (a board and its own tool on the bench: js/benchtools.js has his hands and his back)
+      if (typeof benchToolPose === 'function' && benchToolPose()) { if (workBenchTool) workBenchTool.visible = false; return; }
       const step = String(state.moodTitle || '');
       const kind = /saw/i.test(step) ? 'saw' : /drill/i.test(step) ? 'drill' : /bolt|screw|wrench|tighten/i.test(step) ? 'twist' : /together|assembl|fix/i.test(step) ? 'hammer' : 'sand';
       ensureWorkBenchTool(kind);

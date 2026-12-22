@@ -110,6 +110,9 @@ describe('fuel depot colliders on the walk grid', () => {
       var obstacleProbeOut = { d: 0, nx: 1, nz: 0 };
       ${fn('obstacleProbe')}
       ${fn('obstacleHoldsTarget')}
+      var pathCellsKept = { of: new WeakMap(), probe: null };
+      ${fn('pathByTheBridge')}
+      ${fn('pathCellsOf')}
       ${fn('pathBlockedGrid')}
       var worldObstacles = fuelDepotObstacles();
       const g = pathBlockedGrid({ x: 999, z: 999 }), F = FUEL_DEPOT, cell = (x, z) => g[Math.floor((z - PATH_MIN_Z) / PATH_CELL) * PATH_COLS + Math.floor((x - PATH_MIN_X) / PATH_CELL)];

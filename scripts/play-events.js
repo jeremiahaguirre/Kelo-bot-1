@@ -1,4 +1,4 @@
-// Events of an ordinary day for scripts/perf-probe.cjs (PLAY_SCRIPT=scripts/play-events.js, PLAY_SET=sky|rooms|north|basement|jobs|paint|print|ui|trip):
+// Events of an ordinary day for scripts/perf-probe.cjs (PLAY_SCRIPT=scripts/play-events.js, PLAY_SET=sky|rooms|north|basement|jobs|paint|print|ui|trip|train):
 // in the page, his own decisions off, each step kept with its times in window.__busy, so a long frame can be matched to what
 // began just before it. He is put down at the door of each place first (that jump is the script's, not the game's).
 (() => {
@@ -13,7 +13,9 @@
   };
   const free = async () => { for (let i = 0; i < 150 && !keloIsFree(); i++) await wait(200); };
   // free at this very moment (something he had begun may still be going when a step starts)
-  const now = async () => { for (let i = 0; i < 1200 && !keloIsFree(); i++) await wait(50); return keloIsFree(); };
+  // (keloIsFree does not know of an errand inside a building)
+  const idle = () => keloIsFree() && !indoorTrip.active && !state.riding;
+  const now = async () => { for (let i = 0; i < 2400 && !idle(); i++) await wait(50); return idle(); };
   const put = (x, z) => { if (state.riding) { state.riding = null; state.ridingSpeed = 1; state.ridingMode = null; } state.botPos = { x, z }; state.targetPos = { x, z }; keloGroup.position.x = x; keloGroup.position.z = z; };
   const hour = h => { const cal = ensureCalendar(), now = worldNow().hour; cal.epoch -= ((h - now + 24) % 24) / 24 * WORLD_DAY_MS; };
   const click = id => { const el = document.getElementById(id); if (!el) return 'no ' + id; el.click(); return 'clicked'; };
@@ -46,7 +48,7 @@
     },
     jobs: async () => {
       readyToOperate = () => true;
-      for (const key of (window.__playJobs || 'migtig').split(',')) { const no = known(key); await step('job ' + key, async () => { if (no) return no; await now(); workshopDoor(); return runMachineJob(key, {}); }, 75e3); await free(); }
+      for (const key of (window.__playJobs || 'migtig').split(',')) { const no = known(key); await step('job ' + key, async () => { if (no) return no; await now(); workshopDoor(); return runMachineJob(key, {}); }, 2e5); await free(); }
     },
     paint: async () => {
       paintReady = () => true;
@@ -55,7 +57,7 @@
     print: async () => {
       readyToOperate = () => true;
       state.toolInventory.push('A 3D printer', 'A spool of PLA filament'); printerState().setUp = true;
-      await step('printing', async () => { await now(); put(PRINTER_STAND.x + 2, PRINTER_STAND.z + 2); return printSomething(); }, 75e3);
+      await step('printing', async () => { await now(); put(PRINTER_STAND.x + 2, PRINTER_STAND.z + 2); return printSomething(); }, 2e5);
     },
     ui: async () => {
       for (let i = 0; i < 2; i++) {
@@ -76,6 +78,13 @@
       v.fuel = 100;
       await step('trip starts', async () => { await now(); put(v.x + 4, v.z + 4); const r = await takeTrip(v); return r === true ? r : r + ', so a drive: ' + await driveVehicle(v, { x: v.x > 0 ? v.x - 60 : v.x + 60, z: v.z }, 'a drive'); }, 9e4);
     }
+  };
+  // the first train to LA, the whole ride as it is played: from the station's door until he has stood in LA for a while
+  SETS.train = async () => {
+    await step('LA is loaded', async () => { await ensureLaLoaded(); laSetUnlocked(true, 'test'); return laUnlocked(); }, 3e4, 3000);
+    const phases = []; let was = null; const watch = setInterval(() => { if (laTrip.phase !== was) { was = laTrip.phase; B.push({ what: 'train: ' + was, from: Math.round(performance.now()) }); phases.push(was); } }, 20);
+    await step('train to LA', async () => { await now(); const e = laHomeStation().entrance; put(e.x + 3, e.z + 3); return await laTripStart('probe') + ' ' + laTrip.phase; }, 24e4, 12000);
+    clearInterval(watch);
   };
   (async () => { await free(); await wait(1000); await SETS[set](); B.push({ what: 'end', from: Math.round(performance.now()) }); window.__playDone = true; })();
   return set;

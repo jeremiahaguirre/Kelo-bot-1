@@ -2438,6 +2438,32 @@ function segmentClear(ax, az, bx, bz, target) {
 // so he can always step away from it. 0.18: the narrowest gap a path takes is 2 x (0.55 + 0.18) =
 // 1.46 units (0.9 m), so he never threads the 0.89 m alley between the NetNode and the Post Office.
 const PATH_MARGIN = 0.18;
+// The cells an obstacle keeps him out of, worked out once and kept with it for as long as it stands where it is (every
+// search on foot or in a vehicle asked the distance to each of them again: half of a route search). None are kept for what
+// the rail bridge has a say in: that depends on where he is (js/railbridge.js).
+const pathCellsKept = { of: new WeakMap(), probe: null };
+function pathByTheBridge(o, reach) {
+      if (o.overhead || o.under || o.railBridge) return true;
+      if (typeof railBridgeGroup === 'undefined' || !railBridgeGroup) return false;
+      const B = RAIL_BRIDGE, L = railBridgeOpenings();
+      return Math.abs(o.z - B.z) < B.w / 2 + reach + 2 && o.x > Math.min(...L.map(l => l[0])) - reach - 2 && o.x < Math.max(...L.map(l => l[1])) + reach + 2;
+    }
+function pathCellsOf(o, R) {
+      const K = pathCellsKept;
+      if (K.probe !== obstacleProbe) { K.probe = obstacleProbe; K.of = new WeakMap(); }
+      let e = K.of.get(o);
+      if (e && e.x === o.x && e.z === o.z && e.r === o.r && e.hw === o.hw && e.hd === o.hd && e.rot === o.rot) return e.cells;
+      const reach = (o.r || 0) + R + PATH_CELL, cells = [];
+      const c0 = Math.max(0, Math.floor((o.x - reach - PATH_MIN_X) / PATH_CELL)), c1 = Math.min(PATH_COLS - 1, Math.floor((o.x + reach - PATH_MIN_X) / PATH_CELL));
+      const r0 = Math.max(0, Math.floor((o.z - reach - PATH_MIN_Z) / PATH_CELL)), r1 = Math.min(PATH_ROWS - 1, Math.floor((o.z + reach - PATH_MIN_Z) / PATH_CELL));
+      for (let r = r0; r <= r1; r++) {
+        const z = PATH_MIN_Z + (r + 0.5) * PATH_CELL;
+        for (let c = c0; c <= c1; c++) if (obstacleProbe(o, PATH_MIN_X + (c + 0.5) * PATH_CELL, z).d < R) cells.push(r * PATH_COLS + c);
+      }
+      e = { x: o.x, z: o.z, r: o.r, hw: o.hw, hd: o.hd, rot: o.rot, cells: Int32Array.from(cells) };
+      K.of.set(o, e);
+      return e.cells;
+    }
 function pathBlockedGrid(to, from = null) {
       const blocked = new Uint8Array(PATH_COLS * PATH_ROWS);
       const R = KELO_RADIUS + PATH_MARGIN;
@@ -2446,6 +2472,7 @@ function pathBlockedGrid(to, from = null) {
       for (const o of worldObstacles) {
         if (obstacleHoldsTarget(o, to) || touching.has(o)) continue;
         const reach = (o.r || 0) + R + PATH_CELL;
+        if (!pathByTheBridge(o, reach)) { const L = pathCellsOf(o, R); for (let i = 0; i < L.length; i++) blocked[L[i]] = 1; continue; }
         const c0 = Math.max(0, Math.floor((o.x - reach - PATH_MIN_X) / PATH_CELL)), c1 = Math.min(PATH_COLS - 1, Math.floor((o.x + reach - PATH_MIN_X) / PATH_CELL));
         const r0 = Math.max(0, Math.floor((o.z - reach - PATH_MIN_Z) / PATH_CELL)), r1 = Math.min(PATH_ROWS - 1, Math.floor((o.z + reach - PATH_MIN_Z) / PATH_CELL));
         for (let r = r0; r <= r1; r++) {

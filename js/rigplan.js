@@ -134,7 +134,7 @@ function rigPlanJob(s, goal, me, opts = {}) {
         for (let k = i; k >= 0; k = nodes[k].p) out.push({ x: nodes[k].x, z: nodes[k].z, h: nodes[k].h, l: nodes[k].l, rev: nodes[k].rev });
         out.reverse();
         if (rest) out.push(...rest);
-        if (i < 0 || out.length < 2) { if (i < 0) drvNote('rig-plan-none', { exp, ms: Math.round(spent), to: [+goal.x.toFixed(1), +goal.z.toFixed(1)] }); return { done: true, traj: null, failed: i < 0 }; }
+        if (i < 0 || out.length < 2) { if (i < 0) drvNote('rig-plan-none', { exp, ms: Math.round(spent), to: [+goal.x.toFixed(1), +goal.z.toFixed(1)] }); return { done: true, traj: null, failed: i < 0, quick: spent <= MAN_SLICE_MS }; }
         out[0].rev = out[1].rev;
         manStats.ok++;
         drvNote('rig-plan', { poses: out.length, exp, ms: Math.round(spent), wall: Math.round(performance.now() - t0) });
@@ -180,8 +180,8 @@ function rigPlanJob(s, goal, me, opts = {}) {
 // Off the grid every manoeuvre is planned here (js/manoeuvre.js manStart asks): one forward curve if it fits, else the search
 if (typeof manPlanJob === 'function') {
   const rigBasePlanJob = manPlanJob;
-  manPlanJob = function (s, goal, me, opts = {}) {
-      if (typeof pathOffGrid !== 'function' || !(pathOffGrid(s) || pathOffGrid(goal)) || typeof dubinsWords !== 'function') return rigBasePlanJob(s, goal, me, opts);
+  manPlanJob = function (s, goal, me, opts = {}, share = null) {
+      if (typeof pathOffGrid !== 'function' || !(pathOffGrid(s) || pathOffGrid(goal)) || typeof dubinsWords !== 'function') return rigBasePlanJob(s, goal, me, opts, share);
       const others = drvOtherVehicles(me);
       let solid = rigGround(me, s, goal);
       // (a point on its route, not a stop, with something parked on it: a little further on along the route's way. Live:

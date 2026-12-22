@@ -67,3 +67,4 @@ module.exports = {
   jobs1: { play: job, arg: { jobs: ['woodturning', 'laser'] } }, jobs2: { play: job, arg: { jobs: ['pcbmill', 'glassstudio'] } }, jobs3: { play: job, arg: { jobs: ['sls', 'printbench'] } }
 };
 Object.assign(module.exports, require('./solid-parts-vehicles.cjs'));
+Object.assign(module.exports, require('./solid-parts-moves.cjs'));

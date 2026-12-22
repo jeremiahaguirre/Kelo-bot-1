@@ -2216,7 +2216,11 @@ async function wnDriveAlong(v, pts, ms, reverse = false) {
         const want = Math.atan2(p.x - from.x, p.z - from.z) + (reverse ? Math.PI : 0);
         const r0 = state.botRotY;
         let dr = ((want - r0 + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
-        if (Math.abs(dr) > 0.05) await wnAnimate(600 + Math.abs(dr) * 500, k => { state.botRotY = r0 + dr * k * k * (3 - 2 * k); if (mesh && wnTrip.trailer) wsTowTrailer(mesh); });
+        // (js/scriptmoves.js: its whole drawn body has to be free on the way; what does not go away ends the drive there)
+        const solid = mesh && typeof smGate === 'function' ? smGate(v) : null, go = () => !(solid && solid.over());
+        const run = (t, fn, gate) => (gate ? wsDoorGatedAnimate(t, fn, gate, go) : wnAnimate(t, fn));
+        if (Math.abs(dr) > 0.05) await run(600 + Math.abs(dr) * 500, k => { state.botRotY = r0 + dr * k * k * (3 - 2 * k); if (mesh && wnTrip.trailer) wsTowTrailer(mesh); }, solid);
+        if (!go()) { solid.say(); return false; }
         const a = { ...from };
         const leg = k => {
           const e = k * k * (3 - 2 * k);
@@ -2226,8 +2230,8 @@ async function wnDriveAlong(v, pts, ms, reverse = false) {
         };
         // (it waits at a shut door: js/workshopbuilding.js wsDoorDriveGate)
         const gate = mesh && typeof wsDoorDriveGate === 'function' ? wsDoorDriveGate(mesh, true) : null;
-        if (gate) await wsDoorGatedAnimate(ms * len / total, leg, gate);
-        else await wnAnimate(ms * len / total, leg);
+        await run(ms * len / total, leg, typeof smBoth === 'function' ? smBoth(gate, solid) : gate);
+        if (!go()) { solid.say(); return false; }
         from = { x: p.x, z: p.z };
       }
       } finally { if (route) wsDoorRouteEnd(route); }

@@ -1,0 +1,25 @@
+Follow GEMINI.md section 3 Blender rules and 4.5 owners.
+# Handoff: Solid moves #1 (2026-12-22), branch fix/solid-moves. NOT ready: part 1 mostly written, parts 2 and 3 not begun, no full gates
+From fix/solid-vehicles 69bcd537 + fix/signs-roads 782c3868 (merge b2b9776). NOT in it: fix/solid-vehicles after 69bcd537 (12cf1b7 now), origin/main. Commit as jeremiahaguirre, no AI lines, no force-push, only this branch.
+Owners: vehiclesolid, rigplan, lowloader, driving, machinepark, towtruck: Driving #29 (session_014qc4kHyD31ym6uuAJmUjeK), ask in one line first. js/farmhaul.js, how the livestock rig moves: OURS (agreed with Solid LA and farm #1). js/roads.js: ours. The airplane (js/assembly.js): NOT ours any more, a machine of its own (PLANE-1); my change for it is fix-solid-moves-airplane.patch, not applied.
+## Done
+- js/scriptmoves.js, one gate for moves a script plays: smFree (the whole way looked at before it starts), smClock (waits; over() after 15 s), smGate (drives along points), smLetGo. tests/script-moves.test.js, 4 tests.
+- On it now: the dozer at trees (js/blasting.js: arrives facing the trunk, tries the other side when there is no room, then the axe; ends where it really got to), the fuel trailer rolled onto the hitch (fueldepot.js), boat into its berth (vehicles.js boatTieUp; a boat's heading no longer snaps when rowed ashore), garage hall and Workshop north in and out (workshopnorth.js wnDriveAlong, garagehall.js hallTurnOut), the e-scooter's last metre onto its dock (escooter.js).
+- scripts/solid-parts-moves.cjs: m1 trees, m2 airplane, m3 boat, for scripts/solid-check.cjs.
+## Numbers (one run each, same checker file on both; main 54cfb98c)
+- m3: main 14.1 s in things (12 touches, another boat 1.18 m deep), branch 0. With a boat in its berth it stays where it lies.
+- m1 (five trees): main 4.2 s in things for vehicles, branch 1.0 s, all of it the tree it is pushing over. Branch: 2 pushed over, 2 "held" (another trunk 0.17 u; "something moving" 0.35 u, not looked at), 1 time up at 120 s; main: 4 pushed over, 1 false. Main's run was with the part before its last change (wait 9 s, now 20 s): run main again.
+- v10 garage hall, before the last changes: false for the pickup on both, he does not get to the hall by driving; the dump truck false here, not reached on main (cut at 100 s). So the hall's own way in and out is NOT proven.
+- Not measured: hitch (v9), e-scooter dock, wnDriveAlong with a trailer, frame times.
+## Next
+1. m1 again on both; why "time up" (his walk to the dozer?) and what the "something moving" is (a tree's box counts as a mover for 240 frames after it was drawn). v9 and v10 on both; an own part for the hall that starts at the bay's front, not across the yard.
+2. js/farmhaul.js farmHaulDrive: place by time only, looks at nothing. Before each step smFree-like test of truck and trailer (use vsBoxes('haul-truck', mesh), vsPlace, vsTouches, vsInDrawn); wait 3 u short; a vehicle that is parked in its way: Kelo moves it before the rig is let in, or it waits outside. The rig also has to be solid to others: wrap vsVehiclesNear and drvOtherVehicles, userData.vsVehicle = true so that its axis-aligned box is not counted too; userData.solidMover = true makes it solid to Kelo (fix/solid-la). Its way on the east site runs through the plant loop and load lane (146,-57 to 292,-57), where a truck may stand loading.
+3. Two at one place. At home he drives one vehicle; the only others that move by themselves, as far as I read: this rig and the LA train. Idea, not begun: a list of narrow places (plant loop, load lane, plant gate, truck lane, garage doors, farm gate); the rig asks before it enters; Kelo's vehicle is slowed to a stand before the entrance by a cap in manApproach like vsAheadCap (no invisible box: that sets off drvStuckAt); one that holds a place too long gives it back. Look at js/driving.js:1245 DRV_STUCK_MS 60000 so that waiting is not "stuck". Test: never both waiting.
+4. Train: js/latrip.js laTrainPlace (286, 916, 1016, 1135) looks at nothing. A vehicle left on the crossing (116, -12): moved home before he boards, else the train waits. Crossing arms (js/railway.js:~300 pivot) want userData.opensForVehicles = true, else a lowered arm that stands still becomes a wall for the planners.
+5. js/lowloader.js:750 (telescope pull-out, clock without a check) and js/earthworks.js:193 excavatorCycle (the boom swings through whatever stands there): tell Driving #29 / cure with vsBoxes on the swung pose.
+6. Roads: Park Lane 2.4 u from the hangar wall at z -144, plant legs 4.1 u from the loop's middle: ARG='{}' node .claude/handoffs/fix-solid-vehicles-probes/probe.cjs <site> .claude/handoffs/fix-solid-vehicles-probes/roads.play 90. Not begun.
+7. Then: all v and m parts on main and branch, full gates on a clean checkout, old save, frame time in turns with main, READY.
+## Found, not mine
+- His walk to the airplane's tail took 168 s on main and 191 s here in the same scene (other runs 2 to 13 s).
+## Commands
+npm run build:site; copy _site to a NEW folder; SITE=<it> LOG=1 JOBS=2 node scripts/solid-check.cjs m1,m3 out.json

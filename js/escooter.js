@@ -168,12 +168,15 @@ async function scooterPushHome(sc) {
         const m = typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[sc.id] : null;
         const from = { x: sc.x, z: sc.z, r: Number.isFinite(sc.rotY) ? sc.rotY : SCOOTER_DOCK.rotY };
         const turn = ((SCOOTER_DOCK.rotY - from.r + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
-        const tween = typeof keloTween === 'function' ? keloTween : async (ms, fn) => fn(1);
-        await tween(900, k => {
-          const e = k * k * (3 - 2 * k);
-          sc.x = from.x + (SCOOTER_DOCK.x - from.x) * e; sc.z = from.z + (SCOOTER_DOCK.z - from.z) * e; sc.rotY = from.r + turn * e;
+        const at = t => { const k = Math.min(1, t / 900), e = k * k * (3 - 2 * k); return { x: from.x + (SCOOTER_DOCK.x - from.x) * e, z: from.z + (SCOOTER_DOCK.z - from.z) * e, rotY: from.r + turn * e }; };
+        const ran = typeof smClock === 'function' ? smClock(sc, at, ['kelo']) : keloClock();
+        for (;;) {
+          if (ran.over && ran.over()) return false;
+          const t = ran(); Object.assign(sc, at(t));
           if (m) { m.position.set(sc.x, typeof vehicleGroundY === 'function' ? vehicleGroundY(sc) : m.position.y, sc.z); m.rotation.y = sc.rotY; }
-        });
+          if (t >= 900) break;
+          await keloNextFrame();
+        }
         sc.x = SCOOTER_DOCK.x; sc.z = SCOOTER_DOCK.z; sc.rotY = SCOOTER_DOCK.rotY;
       } finally {
         scooterPushing = null;

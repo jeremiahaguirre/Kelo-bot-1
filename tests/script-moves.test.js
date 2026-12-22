@@ -1,0 +1,60 @@
+'use strict';
+// js/scriptmoves.js: a move a script plays passes the last check (js/vehiclesolid.js) all along its way: what is in the way stops
+// it, the one who pushes it does not, it goes on when the way is free, and it never waits for ever.
+const { it } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs'), path = require('path'), vm = require('vm'), THREE = require('three');
+
+function world() {
+  const ctx = vm.createContext({ THREE, Math, Map, Set, console, performance: { now: () => ctx.t }, t: 0, window: { KELO_SOLID_OFF: true }, state: { vehicles: [], riding: null, botPos: { x: 0, z: 0 }, botRotY: 0 }, vehicleMeshes: {},
+    keloGroup: { position: { x: 500, z: 500, y: 0 } }, getIslandGroundHeight: () => 0, drvNote() {}, renderAllUI() {}, keloClock: () => { const t0 = ctx.t; return () => ctx.t - t0; } });
+  for (const f of ['vehiclesolid', 'scriptmoves']) vm.runInContext(fs.readFileSync(path.join(__dirname, `../js/${f}.js`), 'utf8'), ctx);
+  ctx.car = (id, x, z, rotY = 0) => {
+    const g = new THREE.Group(), m = new THREE.Mesh(new THREE.BoxGeometry(7, 2, 2.6), new THREE.MeshBasicMaterial());
+    m.position.y = 1.5; g.add(m); g.position.set(x, 0, z); g.rotation.y = rotY; ctx.vehicleMeshes[id] = g; new THREE.Scene().add(g);
+    const v = { id, name: 'A ' + id, kind: 'pickup', x, z, rotY }; ctx.state.vehicles.push(v); return v;
+  };
+  ctx.put = (id, x, z) => { ctx.vehicleMeshes[id].position.set(x, 0, z); };
+  ctx.ask = (code, o) => { Object.assign(ctx, o); return vm.runInContext(code, ctx); };
+  return ctx;
+}
+
+it('sees what is in the way on any leg of the move, not only the first', () => {
+  const w = world(), v = w.car('a', 0, 0);
+  w.car('b', 10, 10);
+  assert.equal(w.ask('smFree(v, [{ x: 10, z: 0, rotY: 0 }])', { v }), null);
+  assert.equal(w.ask('smFree(v, [{ x: 10, z: 0, rotY: 0 }, { x: 10, z: 9, rotY: 0 }])', { v }).id, 'b');
+  assert.equal(w.ask('smFree(v, [{ x: 0, z: 10, rotY: 0 }])', { v }), null, 'beside it');
+  assert.equal(w.ask('smFree(v, [{ x: 0, z: 10, rotY: 0 }, { x: 0, z: 10, rotY: 1.4 }, { x: 5, z: 10, rotY: 1.4 }])', { v }).id, 'b', 'turned first, then on');
+});
+
+it('the clock stands still while the way is shut, goes on when it is free, and gives up in the end', () => {
+  const w = world(), v = w.car('a', 0, 0); w.car('b', 10, 0);
+  const ran = w.ask('smClock(v, t => ({ x: t / 1000, z: 0, rotY: 0 }))', { v });
+  let x = 0; const run = ms => { for (let i = 0; i < ms / 100; i++) { w.t += 100; x = ran() / 1000; w.put('a', x, 0); } };
+  run(8000);
+  assert.ok(x > 2.5 && x <= 3, `short of it: ${x}`);
+  assert.equal(ran.over(), false);
+  w.put('b', 40, 0); run(2000);
+  assert.ok(x > 4.5, `on again: ${x}`);
+  w.put('b', x + 7.2, 0); run(16000);
+  assert.equal(ran.over(), true);
+  assert.match(w.state.speechBubble, /in the way/);
+});
+
+it('he who pushes it is not in its way, someone else on foot is', () => {
+  const w = world(), v = w.car('a', 0, 0);
+  Object.assign(w.keloGroup.position, { x: 4.5, z: 0 });
+  assert.equal(w.ask("smFree(v, [{ x: 3, z: 0, rotY: 0 }], ['kelo'])", { v }), null);
+  assert.equal(w.ask('smFree(v, [{ x: 3, z: 0, rotY: 0 }])', { v }).id, 'kelo');
+});
+
+it('the gate for a drive along points: shut at another vehicle, open away from it, over after a while', () => {
+  const w = world(), v = w.car('a', 0, 0); w.car('b', 8, 0);
+  w.state.riding = 'a'; w.state.botRotY = Math.PI / 2;
+  const g = w.ask('smGate(v)', { v }), go = x => { g.before(); const was = w.state.botPos; w.state.botPos = { x, z: 0 }; const b = g.blocked(); if (b) w.state.botPos = was; else w.put('a', x, 0); return b; };
+  assert.equal(go(0.5), false);
+  assert.equal(go(1.5), true);
+  w.t += 16000; assert.equal(go(1.5), true); assert.equal(g.over(), true);
+  assert.equal(go(0), false); assert.equal(g.over(), false);
+});

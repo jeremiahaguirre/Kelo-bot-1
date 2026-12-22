@@ -419,6 +419,16 @@ if (typeof rwRouteOk === 'function') {
     };
 }
 let blastLastCheck = null;
+// A tree the dozer can't push over: felled with the axe
+async function blastByHand(tr) {
+      if (typeof chopTree !== 'function') return false;
+      const busy = state.isPracticing;
+      state.isPracticing = false;
+      let r;
+      try { r = await chopTree(tr.x, tr.z, 'It stood on the line of the new road, where the dozer could not reach it.', 'Building a road'); }
+      finally { state.isPracticing = busy; }
+      return r === true && Boolean(tr.removed);
+    }
 // He climbs into the dozer's cab, it leans into the trunk and the tree goes over away from it (along the road
 // line, dx/dz); then with the blade down it grubs out the roots and shoves the fallen tree off the side of the
 // cut (sx/sz: towards the nearer edge, `off` units), where it settles into the brush pile before it is gone.
@@ -426,13 +436,32 @@ let blastLastCheck = null;
 async function blastFellTree(tr, dozer, dx, dz, sx = 0, sz = 0, off = 0) {
       const g = tr.group, m = vehicleMeshes[dozer.id];
       const x0 = dozer.x, z0 = dozer.z, push = 0.7, shove = 1.2;
-      const tween = typeof keloTween === 'function' ? keloTween : async (ms, fn) => fn(1);
       const inCab = !state.riding;
       // (into the cab from beside it only: he walks up first, or the tree waits)
       if (inCab && typeof keloWalkUpTo === 'function' && !(await keloWalkUpTo(dozer))) return keloCantReach(dozer);
       // it turns on its tracks to face the trunk first (the model's nose is +x: rotation.y = atan2(-dz, dx))
       const rFrom = Number.isFinite(dozer.rotY) ? dozer.rotY : 0, rTo = Math.atan2(-dz, dx);
       const rTurn = ((rTo - rFrom + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
+      // (js/scriptmoves.js: the tree is what it pushes, everything else is in its way. Held by what stands there before it has touched
+      // the trunk, he gets down again and takes the axe to it)
+      const pose = (k, p) => ({ x: x0 + dx * p, z: z0 + dz * p, rotY: rFrom + rTurn * Math.min(1, k * 3) });
+      if (g && typeof smLetGo === 'function') { g.userData.vsVehicle = true; smLetGo(tr.x, tr.z, 3); }
+      const held = typeof smFree === 'function' ? smFree(dozer, [pose(1, 0), pose(1, push + shove)], ['kelo']) : null;
+      if (held) { drvNote('tree-held', { tree: [+tr.x.toFixed(1), +tr.z.toFixed(1)], by: held.name, at: held.at && held.at.map(n => +n.toFixed(1)), deep: +held.depth.toFixed(2) }); if (g) { delete g.userData.vsVehicle; smLetGo(tr.x, tr.z, 3); } return 'held'; }
+      let gone = 0, far = 0;   // gone: it has turned to the trunk; far: how far it has pushed
+      // the script's clock waits for what is in the way; one that never goes leaves the dozer where it is, the tree falls all the same
+      const drive = async (ms, p, fn) => {
+        const ran = typeof smClock === 'function' ? smClock(dozer, t => pose(gone ? 1 : Math.min(1, t / ms), p(Math.min(1, t / ms)))) : typeof keloClock === 'function' ? keloClock() : (t0 => () => Date.now() - t0)(Date.now());
+        let still = false, k0 = 0, t0 = 0;
+        for (;;) {
+          if (!still && ran.over && ran.over()) { still = true; t0 = performance.now(); }
+          const k = still ? Math.min(1, k0 + (performance.now() - t0) / ms) : Math.min(1, ran() / ms);
+          if (!still) k0 = k;
+          fn(k, still ? k0 : k);
+          if (k >= 1) return !still;
+          if (typeof keloNextFrame === 'function') await keloNextFrame(); else await new Promise(r => setTimeout(r, 16));
+        }
+      };
       const face = k => {
         const r = rFrom + rTurn * Math.min(1, k * 3);
         if (inCab) state.botRotY = r + Math.PI / 2; else if (m) m.rotation.y = r;
@@ -450,23 +479,27 @@ async function blastFellTree(tr, dozer, dx, dz, sx = 0, sz = 0, off = 0) {
         else if (m) { m.position.x = x; m.position.z = z; }
       };
       try {
-        await tween(2400, k => {
-          const p = Math.max(0, Math.min(1, (k - 0.33) * 2.2)) * push, a = Math.max(0, (k - 0.33) / 0.67) ** 2 * Math.PI / 2;
-          face(k);
-          at(x0 + dx * p, z0 + dz * p);
+        const lean = k => Math.max(0, Math.min(1, (k - 0.33) * 2.2)) * push;
+        const free = await drive(2400, lean, (k, own) => {
+          const a = Math.max(0, (k - 0.33) / 0.67) ** 2 * Math.PI / 2;
+          face(own); gone = 0;
+          at(x0 + dx * lean(own), z0 + dz * lean(own)); far = lean(own);
           if (g) { g.rotation.z = -a * dx; g.rotation.x = a * dz; }
         });
         state.speechBubble = 'Timber! Blade down, roots out, and off to the side with it.';
         const gx = g && g.position ? g.position.x : 0, gz = g && g.position ? g.position.z : 0, gy = g && g.position ? g.position.y : 0;
-        await tween(1500, k => {
-          const e = k * k * (3 - 2 * k);
-          at(x0 + dx * (push + shove * e), z0 + dz * (push + shove * e));
+        const ease = k => k * k * (3 - 2 * k);
+        gone = 1;
+        await drive(1500, k => (free ? push + shove * ease(k) : far), (k, own) => {
+          const e = ease(k);
+          if (free) { far = push + shove * ease(own); at(x0 + dx * far, z0 + dz * far); }
           if (g && g.position) { g.position.x = gx + sx * off * e; g.position.z = gz + sz * off * e; g.position.y = gy - 1.5 * Math.max(0, k - 0.5) * 2; }
         });
         await new Promise(r => setTimeout(r, 400));
       } finally {
-        const x = Math.round((x0 + dx * (push + shove)) * 100) / 100, z = Math.round((z0 + dz * (push + shove)) * 100) / 100;
+        const x = Math.round((x0 + dx * far) * 100) / 100, z = Math.round((z0 + dz * far) * 100) / 100;
         dozer.x = x; dozer.z = z; dozer.rotY = Math.round((rFrom + rTurn) * 1000) / 1000;
+        if (g && g.userData) delete g.userData.vsVehicle;
         if (inCab) {
           state.riding = null; state.ridingSpeed = 1; state.ridingMode = null;
           if (typeof renderVehicles3D === 'function') renderVehicles3D();
@@ -530,31 +563,30 @@ if (typeof RW_STEP_RUN !== 'undefined' && RW_STEP_RUN.clear) {
           const m = vehicleMeshes[dozer.id], b = m && typeof parkBody === 'function' ? parkBody(dozer, m) : null;
           const back = b ? b.len / 2 + b.cx + 0.9 : 4.0;   // its blade just short of the trunk
           // from the road's start side (it falls along the line), or else from the far side (it falls back)
-          let dir = 0;
+          // (it arrives facing the trunk; no room to push from there: the other side)
+          rwSay(t, `${t.title}: felling a tree on the line`, 'Blade up high against the trunk, push... and over it goes. Then blade down to rip the roots out.');
+          // shoved off the cut towards the nearer edge, just clear of it
+          const o = across(tr), side = o >= 0 ? 1 : -1;
+          let dir = 0, held = false;
           for (const d of [1, -1]) {
             const at = { x: tr.x - dx * d * back, z: tr.z - dz * d * back };
-            await driveVehicle(dozer, at, 'Bringing the dozer up to a tree on the road line');
-            if (Math.hypot(dozer.x - at.x, dozer.z - at.z) <= 3) { dir = d; break; }
+            await driveVehicle(dozer, at, 'Bringing the dozer up to a tree on the road line', { rotY: Math.atan2(-dz * d, dx * d) });
+            if (Math.hypot(dozer.x - at.x, dozer.z - at.z) <= 3) {
+              const felled = await blastFellTree(tr, dozer, dx * d, dz * d, dz * side, -dx * side, Math.max(0, half + 1.5 - Math.abs(o)));
+              // (he could not get into the dozer: the tree stays standing and the step tries again later)
+              if (felled === false) return 'unreachable';
+              if (felled !== 'held') { dir = d; break; }
+              held = true;
+            }
             if (dozer.broken) break;
           }
           if (!dir) {
             // the dozer can't get to it (blocked, too steep, or it broke down on the way): felled by hand with
             // the axe instead, so the road does not wait on one tree; without an axe he asks for one
-            state.speechBubble = `I can't get the ${dozerName} up to the tree at ${tr.x.toFixed(0)}, ${tr.z.toFixed(0)} on the road line. I'll take it down by hand.`;
-            if (typeof chopTree !== 'function') return false;
-            const busy = state.isPracticing;
-            state.isPracticing = false;
-            let r;
-            try { r = await chopTree(tr.x, tr.z, 'It stood on the line of the new road, where the dozer could not reach it.', 'Building a road'); }
-            finally { state.isPracticing = busy; }
-            if (r !== true || !tr.removed) return false;
+            state.speechBubble = held ? `There's no room for the ${dozerName} to push that tree over. I'll take it down by hand.` : `I can't get the ${dozerName} up to the tree at ${tr.x.toFixed(0)}, ${tr.z.toFixed(0)} on the road line. I'll take it down by hand.`;
+            if (!(await blastByHand(tr))) return false;
             continue;
           }
-          rwSay(t, `${t.title}: felling a tree on the line`, 'Blade up high against the trunk, push... and over it goes. Then blade down to rip the roots out.');
-          // shoved off the cut towards the nearer edge, just clear of it
-          const o = across(tr), side = o >= 0 ? 1 : -1;
-          // (he could not get into the dozer: the tree stays standing and the step tries again later)
-          if ((await blastFellTree(tr, dozer, dx * dir, dz * dir, dz * side, -dx * side, Math.max(0, half + 1.5 - Math.abs(o)))) === false) return 'unreachable';
           removeValleyTree(tr.id, tr.x, tr.z);
           const chop = { id: typeof newEditId === 'function' ? newEditId('chop') : 'chop-' + Date.now(), type: 'chop', treeId: tr.id, x: tr.x, z: tr.z, at: Date.now(), why: 'pushed over and grubbed out by the dozer for the new road' };
           state.worldEdits.push(chop);

@@ -481,16 +481,16 @@ const HALL_TURN_R = 7;
 async function hallTurnOut(v, home) {
       const a = { ...state.botPos }, d = Math.hypot(home.x - a.x, home.z - a.z);
       if (!(home.z - a.z > Math.abs(home.x - a.x)) || d > 40 || d < 3) return false;
-      const others = (state.vehicles || []).filter(o => o !== v && o.id !== v.id && Math.hypot(o.x - a.x, o.z - a.z) < 40);
       const at = (t, q) => ({ x: a.x + t * HALL_TURN_R * (1 - Math.cos(q)), z: a.z + HALL_TURN_R * Math.sin(q) });
-      const s = Math.sign(home.x - a.x) || 1, clear = t => [0.5, 1, Math.PI / 2].every(q => { const p = at(t, q); return !others.some(o => Math.hypot(o.x - p.x - t * 2, o.z - p.z) < 7); });
+      const s = Math.sign(home.x - a.x) || 1, clear = t => !(typeof smFree === 'function' && smFree(v, [0.2, 0.4, 0.6, 0.8, 1].map(k => ({ ...at(t, k * Math.PI / 2), rotY: Math.PI / 2 + t * k * Math.PI / 2 }))));
       const t = [-s, s].find(clear);
       if (!t) return false;
-      await wnAnimate(5000, k => {
+      const gate = typeof smGate === 'function' ? smGate(v) : null, turn = k => {
         const q = Math.PI / 2 * k * k * (3 - 2 * k);
         state.botPos = at(t, q); state.targetPos = { ...state.botPos };
         state.botRotY = Math.PI + t * q;
-      });
+      };
+      if (gate) await wsDoorGatedAnimate(5000, turn, gate, () => !gate.over()); else await wnAnimate(5000, turn);
       return true;
     }
 async function hallWalkOut(site) {

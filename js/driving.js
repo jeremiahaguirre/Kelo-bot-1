@@ -194,8 +194,9 @@ function drvTerrain() {
     }
 // The first build is done ahead, a slice a frame, so his first drive does not wait for it
 function drvGroundFrame() {
-      if (drvTerrainGrid || typeof state === 'undefined' || !state) return;
-      if (drvGroundBuild(DRV_GROUND_SLICE_MS)) drvTerrain();
+      if (typeof state === 'undefined' || !state) return;
+      if (!drvTerrainGrid) { if (drvGroundBuild(DRV_GROUND_SLICE_MS)) drvTerrain(); return; }
+      if (!drvRoadGrid && typeof tripOnRoad === 'function') drvRoadsBuild(DRV_GROUND_SLICE_MS);
     }
 if (typeof keloEveryFrame === 'function') keloEveryFrame(drvGroundFrame);
 // A grid widened by k cells (a machine's half width)
@@ -242,18 +243,22 @@ function drvTerrainWide(k) {
     }
 // Roads: the town's roads and streets, the parking yards, the roads he has built
 let drvRoadGrid = null, drvRoadKey = '';
-function drvRoads() {
+const drvRoadPart = { key: null, next: 0, g: null };   // one being built, a few rows a frame, before his first drive
+function drvRoadsBuild(ms) {
       const roads = (state.worldEdits || []).filter(e => e.type === 'road');
       const key = roads.map(e => e.id + (e.stage || '')).join();
       if (drvRoadGrid && key === drvRoadKey) return drvRoadGrid;
-      const g = new Uint8Array(PATH_COLS * PATH_ROWS);
-      for (let r = 0; r < PATH_ROWS; r++) {
-        const z = PATH_MIN_Z + (r + 0.5) * PATH_CELL;
-        for (let c = 0; c < PATH_COLS; c++) if (tripOnRoad(PATH_MIN_X + (c + 0.5) * PATH_CELL, z)) g[r * PATH_COLS + c] = 1;
+      if (drvRoadPart.key !== key) Object.assign(drvRoadPart, { key, next: 0, g: new Uint8Array(PATH_COLS * PATH_ROWS) });
+      const P = drvRoadPart, t0 = performance.now();
+      while (P.next < PATH_ROWS) {
+        const r = P.next++, z = PATH_MIN_Z + (r + 0.5) * PATH_CELL;
+        for (let c = 0; c < PATH_COLS; c++) if (tripOnRoad(PATH_MIN_X + (c + 0.5) * PATH_CELL, z)) P.g[r * PATH_COLS + c] = 1;
+        if (performance.now() - t0 >= ms && P.next < PATH_ROWS) return null;
       }
-      drvRoadGrid = g; drvRoadKey = key;
-      return g;
+      drvRoadGrid = P.g; drvRoadKey = key; P.key = null; P.g = null;
+      return drvRoadGrid;
     }
+function drvRoads() { return drvRoadsBuild(Infinity); }
 // No vehicles in the home town (Jeremiah's rule, GEMINI.md 3): the town's box (js/sitedata.js SITE.town) is
 // solid ground for every land machine but a bike or an e-scooter (they keep to its footpaths). A machine that
 // already stands inside it (an old save) may drive out. Null when the town is open to this machine.

@@ -17,6 +17,7 @@ const HOUSE = { x: MAP_LAYOUT.house.x, z: MAP_LAYOUT.house.z, w: 8.4, d: 6.3, wa
 const HOUSE_SOLAR = { x: 2.7, z: -1.2, up: 0.47, w: 1.8, d: 1.4, tilt: 0.22 };
 const HOUSE_FOOT_Y = -0.2;   // the plinth, deck, steps and chimney go down to here (below the ground all round)
 let houseLights = null;
+let houseFrontWall = null;   // { root, mat }: for js/roomsight.js
 
 // A straight wall along local x, with rectangular holes cut for windows and doors.
 // openings: [{ x, w, y0, y1 }] measured from the wall's centre and its foot.
@@ -145,6 +146,14 @@ function buildKeloHouse3D() {
       east.rotation.y = Math.PI / 2;
       east.position.set(w / 2 - t / 2, floorY, 0);
       house.add(front, back, west, east);
+      if (typeof sightWall === 'function') {   // (js/roomsight.js; the side walls are turned: the west one's x is the house's z, the east one's the other way)
+        const holes = (list, s) => list.map(o => ({ c: s * o.x, w: o.w, y0: o.y0, h: o.y1 - o.y0 })), at = { isGroup: true, position: { x: 0, y: floorY, z: 0 }, parent: house };
+        sightWall(at, 'x', d / 2 - t / 2, -w / 2, w / 2, wallH, holes(frontOpenings, 1));
+        sightWall(at, 'x', -d / 2 + t / 2, -w / 2, w / 2, wallH, holes(backOpenings, 1));
+        sightWall(at, 'z', -w / 2 + t / 2, -d / 2, d / 2, wallH, holes(sideOpenings.west, 1));
+        sightWall(at, 'z', w / 2 - t / 2, -d / 2, d / 2, wallH, holes(sideOpenings.east, -1));
+        houseFrontWall = { root: house, mat: frontWallMat };
+      }
       // Warm cedar accent cladding panels flanking the front entrance & modern charcoal steel corner frames
       [-1.35, 1.35].forEach(cx => box(0.75, wallH, 0.05, lightWood, cx, floorY + wallH / 2, d / 2 + 0.025));
       box(w - 2 * t, 0.1, 0.02, trimMat, 0, floorY + 0.05, -d / 2 + t + 0.01);

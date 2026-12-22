@@ -474,6 +474,7 @@ function wsWallWithOpenings(parent, axis, fixed, a, b, h, thick, mat, openings, 
       // Openings may overlap along the wall (a door under a long window band): the wall is cut into strips
       // at every opening edge, and each strip is solid only where no opening covers it, so a window's
       // below-sill panel never closes a door under it
+      if (typeof sightWall === 'function') sightWall(parent, axis, fixed, a, b, h, openings);
       const cuts = [a, b];
       openings.forEach(o => { cuts.push(Math.max(a, Math.min(b, o.c - o.w / 2)), Math.max(a, Math.min(b, o.c + o.w / 2))); });
       const xs = [...new Set(cuts)].sort((p, q) => p - q);

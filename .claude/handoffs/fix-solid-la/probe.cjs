@@ -1,0 +1,7 @@
+const { chromium } = require('playwright'), fs = require('fs'), R=require('path').join(__dirname, '../../../scripts/');
+const { CLOCK } = require(R+'solid-check.cjs'), { serve } = require(R+'perf-lib.cjs');
+module.exports = async (site, fn, arg) => { const srv = await serve(site), base = `http://127.0.0.1:${srv.address().port}`, b = await chromium.launch(), c = await b.newContext({ viewport: { width: 320, height: 180 }, serviceWorkers: 'block' }), p = await c.newPage(); const errors=[]; p.on('pageerror', e => errors.push(String(e.message).slice(0,200)));
+  await p.route('**/*', r => (r.request().url().startsWith(base) ? r.continue() : r.fulfill({ status: 404, body: '' }))); await p.addInitScript(CLOCK, 7);
+  await p.addInitScript(() => { const pr = WebGL2RenderingContext.prototype; for (const m of ['drawArrays','drawElements','drawArraysInstanced','drawElementsInstanced','drawRangeElements','texSubImage2D','texImage2D','generateMipmap']) pr[m] = function () {}; });
+  await p.goto(base + '/index.html', { waitUntil: 'load' }); await p.waitForFunction(() => typeof renderer !== 'undefined' && renderer && renderer.info.render.frame > 5 && realModelQueue.length === 0 && realModelLoading === 0, null, { timeout: 120000, polling: 200 });
+  const r = await p.evaluate(fn, arg); console.log(typeof r === 'string' ? r : JSON.stringify(r, null, 1)); console.log('errors', errors); await b.close(); srv.close(); };

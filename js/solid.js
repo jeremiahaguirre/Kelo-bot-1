@@ -389,6 +389,7 @@ function solidTripWatch(trip, hit) {
       if (now - W.since < 9000) return;   // (a door, somebody at work: he waits)
       state.speechBubble = "Something is in the way and I can't get through to it. I'll come back when the way is clear.";
       if (typeof renderAllUI === 'function') renderAllUI();
+      const g = trip.path[trip.path.length - 1]; solid.gave = { x: +g.x.toFixed(1), z: +g.z.toFixed(1), by: solid.hit && solid.hit.o.name };   // (for whoever looks into it)
       solidTripEnd(trip, false);
     }
 // Where there is no floor plan (the streets, shops and pier of LA): the next steps of his walk are looked at in the index, four

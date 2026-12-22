@@ -216,8 +216,16 @@ function laCarAtStep(W, nx, nz) {
     }
 // (vx, vz: their own walk, units/s: one who will be in its line two seconds on counts too. Going round a corner it looks along
 // its curve, not straight ahead)
+// Is a spot of the town on a carriageway? (the map says so: who walks over a crossing keeps the kerbs' height and counted as on the
+// sidewalk, and cars drove through them)
+function laOnRoad(x, z) {
+      const S = typeof laWorld !== 'undefined' && laWorld && laWorld.streets; if (!S) return false;
+      for (const s of S.hs) if (Math.abs(z - s.z) < LA_ROAD_HALF && x > s.a && x < s.b) return true;
+      for (const s of S.vs) if (Math.abs(x - s.x) < LA_ROAD_HALF && z > s.a && z < s.b) return true;
+      return false;
+    }
 function laDrivePerson(d, x, z, p, ax, az, y = 0, vx = 0, vz = 0) {
-      if (y > LA_CURB - 0.04) return;
+      if (Math.abs(x - p.x) > 20 || Math.abs(z - p.z) > 20 || (y > LA_CURB - 0.04 && !(y < LA_CURB + 0.3 && laOnRoad(x, z)))) return;
       const dx = x - p.x, dz = z - p.z, along = dx * ax + dz * az, near = d.len / 2 + 9;
       if (Math.abs(dx) > near + 3 || Math.abs(dz) > near + 3) return;
       if (along > 0 && along < near && laDriveInWay(dx * az - dz * ax, vx * az - vz * ax, 2.0, 2)) { laDriveLimit(d, d.v, along - d.len / 2 - 1.5, 0, 'person'); return; }

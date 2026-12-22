@@ -442,7 +442,7 @@ function farmGridPath(from, to) {
       if (inIt || atIt) for (const o of worldObstacles) {
         const nearA = inIt && Math.hypot(o.x - from.x, o.z - from.z) < 40, nearB = atIt && Math.hypot(o.x - to.x, o.z - to.z) < 40; if (!nearA && !nearB) continue;
         const da = nearA ? obstacleProbe(o, from.x, from.z).d : 9, db = nearB ? obstacleProbe(o, to.x, to.z).d : 9;
-        if (da >= own(o)) about.push({ o, least: Math.min(o.drawn ? 0.5 : 0.32, da - 0.02), at: db < own(o), end: Math.min(o.drawn ? 0.5 : 0.32, db - 0.02) });
+        if (da >= own(o)) about.push({ o, least: Math.min(o.drawn ? 0.43 : 0.32, da - 0.02), at: db < own(o), end: Math.min(o.drawn ? 0.43 : 0.32, db - 0.02) });
       }
       const fits = (x, z) => { const last = atIt && Math.hypot(x - to.x, z - to.z) < 1.8; for (const q of about) { if (last && q.at) continue; if (obstacleProbe(q.o, x, z).d < (last ? Math.min(q.least, q.end) : q.least)) return false; } return true; };
       const shut = (j, i) => {

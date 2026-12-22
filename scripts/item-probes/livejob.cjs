@@ -1,5 +1,5 @@
 // One whole job with hand tools or the barrow, from the Storehouse to the last tool put back: does it finish, where it hangs, jumps of him and of what he holds, palms to the thing, page errors.
-// NODE_PATH=$(npm root -g) node scripts/item-probes/livejob.cjs _site 8980 farm|fence|pour|plant|dig|fill|haul [warp] ["item to leave out", or for fence how much of it stands already: 0.98]   (standing work 15 times shorter, rendering off, free will paused)
+// NODE_PATH=$(npm root -g) node scripts/item-probes/livejob.cjs _site 8980 farm|fence|pour|plant|dig|fill|haul|store|store1|bar [warp] ["item to leave out", or for fence how much of it stands already: 0.98]   (standing work 15 times shorter, rendering off, free will paused; store: a shovel and a float out of the Storehouse in one visit and back, store1: a hammer and then a crowbar, bar: long boards)
 const { boot } = require('./boot.cjs');
 const [, , ROOT, PORT, JOB, WARP = '3', WITHOUT = ''] = process.argv;
 (async () => {
@@ -23,7 +23,7 @@ const [, , ROOT, PORT, JOB, WARP = '3', WITHOUT = ''] = process.argv;
     const megaPlan = MEGA_BUILD_PLANS.find(p => p.materials.some(m => m.haul && m.haul.barrow === 6 && m.haul.n === 40));
     const mega = megaPlan && megaPlan.materials.find(m => m.haul && m.haul.n === 40);
     give(...{ farm: ['A sturdy shovel', 'A bull float'], fence: ['A post driver', 'A total station survey kit'], pour: ['A sturdy shovel', 'A bull float', 'A load of ready-mix concrete', 'A concrete mixer truck'],
-      plant: ['A sturdy shovel', 'A watering can', 'A packet of tree seeds'], dig: ['A sturdy shovel'], fill: ['A sturdy shovel'], haul: ['A wheelbarrow', 'A hammer', ...megaPlan.materials.map(m => m.ask)] }[JOB]);
+      plant: ['A sturdy shovel', 'A watering can', 'A packet of tree seeds'], dig: ['A sturdy shovel'], fill: ['A sturdy shovel'], store: ['A sturdy shovel', 'A bull float'], store1: ['A hammer', 'A crowbar'], bar: ['Cedar boards'], haul: ['A wheelbarrow', 'A hammer', ...megaPlan.materials.map(m => m.ask)] }[JOB]);
     state.isBusy = true;
     for (let k = 0; k < 20; k++) { state.botPos = { x: 19, z: -4 }; state.targetPos = { ...state.botPos }; await sleep(4000); if (!indoorTrip.active && Math.hypot(state.botPos.x - 19, state.botPos.z + 4) < 0.1 && !carriedObject) break; }
     state.isBusy = false; state.currentLocKey = 'custom'; __warp(+WARP);
@@ -34,7 +34,10 @@ const [, , ROOT, PORT, JOB, WARP = '3', WITHOUT = ''] = process.argv;
       farm: async () => { const key = Object.keys(FARM_BUILDINGS).filter(k => FARM_BUILDINGS[k].concrete).sort((a, b) => FARM_BUILDINGS[a].concrete - FARM_BUILDINGS[b].concrete)[0]; what.key = key; farmBuildingState(key).stage = 'foundation'; state.isPracticing = true; farmBusy = true; try { return await farmPourFoundation(key); } finally { farmBusy = false; }   /* (as its caller holds it, js/farm.js: else the busy watchdog frees him in mid-job) */ },
       // (the last tenth of the farm's fence: where he got to is kept, so the job goes on from there to its end)
       fence: async () => { const F = farmState(); if (!F.site) F.site = { ...FARM_SITE_CANDIDATES[0] }; F.surveyed = true; Object.assign(F.land, { cleared: 1, graded: 1, drained: 1, fenced: WITHOUT ? +WITHOUT : 0.9 }); for (const k of ['posts', 'wire', 'gates']) farmAdd(k, 20); state.isPracticing = true; farmBuildLand3D(); farmBuildFence(); farmBusy = true; let ok; try { ok = await farmLandStep('fence'); } finally { farmBusy = false; } what.fenced = F.land.fenced; return ok; },
-      pour: () => { const a = now(); what.path = pickConcretePathSpot('path'); what.pickMs = Math.round((now() - a) / WARP); what.pad = pickConcretePathSpot('pad'); return pourConcrete('path'); }, plant: () => plantSeeds(spot.x, spot.z), dig: () => digAt(spot.x, spot.z),
+      pour: () => { const a = now(); what.path = pickConcretePathSpot('path'); what.pickMs = Math.round((now() - a) / WARP); what.pad = pickConcretePathSpot('pad'); return pourConcrete('path'); }, plant: () => plantSeeds(spot.x, spot.z),
+      store: async () => { state.isPracticing = true; return [await holdJobTool(/shovel/i, 'normal', { also: /bull float/i }), jobRiders(carriedObject).map(r => r.userData.itemName)]; },
+      bar: async () => { state.isPracticing = true; return holdJobTool(/cedar boards/i, 'normal'); },
+      store1: async () => { state.isPracticing = true; const a = await holdJobTool(/^a hammer$/i, 'normal'); await jobToolDown(); return [a, await holdJobTool(/crowbar/i, 'normal')]; }, dig: () => digAt(spot.x, spot.z),
       fill: async () => { const site = { id: 'dig-1', x: spot.x, z: spot.z, depth: 1, dirt: 1.6, finds: [], startedAt: 1 }; state.digSites.unshift(site); refreshTerrainAround(site.x, site.z, 2); state.isPracticing = true; return fillDigSite(site); },
       haul: async () => {
         mega.haul = { ...mega.haul, n: 12 };
@@ -102,9 +105,9 @@ const [, , ROOT, PORT, JOB, WARP = '3', WITHOUT = ''] = process.argv;
       if (name !== held) { log.push(sec() + ' s ' + (name ? 'has ' + name + (keloHand.up && carriedObject ? (keloHand.up.lies ? ' (where it lay)' : indoorTrip.active ? ' (indoors)' : ' (OUT OF NOWHERE)') : '') : 'empty hands')); held = name; }
       if (carriedObject) {
         const c = carriedObject; c.updateMatrixWorld(true);
-        if (fr % 5 === 0 && !(keloHand.up && !keloHand.up.attached) && !(keloHand.down && keloHand.down.obj !== c) && c.parent) {
+        if ((fr % 5 === 0 || indoorTrip.active) && !(keloHand.up && !keloHand.up.attached) && !(keloHand.down && keloHand.down.obj !== c) && c.parent) {
           keloGroup.updateMatrixWorld(true);
-          const d = [keloLeftHand, keloRightHand].map(h => near(c, keloGroup.localToWorld(keloPalmLocal(h, new THREE.Vector3())))).sort((a, b) => a - b), k = name + ' ' + state.microPose + (state.isWalking ? ' walking' : ' standing') + (keloHand.up ? ' (taking)' : '') + (indoorTrip.active ? ' indoors' : ''), Q = H[k] = H[k] || [0, 0, 0, 0];
+          const d = [keloLeftHand, keloRightHand].map(h => near(c, keloGroup.localToWorld(keloPalmLocal(h, new THREE.Vector3())))).sort((a, b) => a - b), k = name + ' ' + state.microPose + (state.isWalking ? ' walking' : ' standing') + (keloHand.up ? ' (taking)' : '') + (keloHand.down ? ' (setting down ' + keloHand.down.t.toFixed(1)[0] + ')' : '') + (indoorTrip.active ? ' indoors' + (indoorTrip.pose ? ' reaching' : '') : ''), Q = H[k] = H[k] || [0, 0, 0, 0];
           Q[0]++; Q[1] = Math.max(Q[1], d[0]); Q[2] = Math.max(Q[2], d[1]); if (d[1] > 20 && Q[3]++ < 3) log.push(sec() + ' s HANDS ' + d.map(x => x.toFixed(0)).join('/') + ' cm off ' + k + ' dt ' + (dt * 1000).toFixed(0) + (typeof pcHeld !== 'undefined' && pcHeld ? ' pouring' : ''));
         }
       } else { if (pushHeld) { const G = pushGrips(pushHeld); keloGroup.updateMatrixWorld(true); const a = keloGroup.localToWorld(keloPalmLocal(keloLeftHand, new THREE.Vector3())).distanceTo(G.l) / 1.6 * 100, b = keloGroup.localToWorld(keloPalmLocal(keloRightHand, new THREE.Vector3())).distanceTo(G.r) / 1.6 * 100, k = name + (pushHeld.tip ? ' tipping' : ''), Q = H[k] = H[k] || [0, 0, 0, 0]; Q[0]++; Q[1] = Math.max(Q[1], Math.min(a, b)); Q[2] = Math.max(Q[2], a, b); if (Math.max(a, b) > 20) { Q[3]++; if (Q[3] < 8) log.push(sec() + ' s HANDS off the grips ' + a.toFixed(0) + '/' + b.toFixed(0) + ' cm, speed ' + keloMotion.speed.toFixed(1) + ' turn ' + keloMotion.yawRate.toFixed(1) + (keloMotion.back ? ' backing' : '') + (pushHeld.ease ? ' easing' : '') + ' dt ' + (dt * 1000).toFixed(0)); } } }

@@ -2,6 +2,7 @@
 // far his hands are from what they work on, how far the board moves in a frame, and what he has made. His free will is paused
 // and the waits are shortened (CYCLE_MS, ELMIN a game minute); the walks and hand movements are the game's own.
 //   node scripts/live-smt-line.cjs [job]      env: SITE, MAX_S (110), CYCLE_MS (6000), ELMIN (900), STORE (a saved localStorage as JSON),
+//   RELOAD=a regex of the step to load the game again at (once), DELAY=ms after it is seen; what was measured before and after counts together;
 //   FROM a job left half way, its cycle done: [stop, "machine", "title"], e.g. '[3,"pnp","Placing the components from their reels"]'
 const path = require('path'), fs = require('fs'), { chromium } = require('playwright'), { serve } = require('./perf-lib.cjs');
 const setup = ({ CYCLE_MS, ELMIN, job, fresh, from }) => {
@@ -42,13 +43,26 @@ if (require.main === module) (async () => {
   const store = process.env.STORE ? JSON.parse(fs.readFileSync(process.env.STORE)) : null;
   await p.addInitScript(s => { if (s && !sessionStorage.getItem('put')) { for (const k in s) localStorage.setItem(k, s[k]); sessionStorage.setItem('put', '1'); }
     const pr = WebGL2RenderingContext.prototype; for (const m of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) pr[m] = () => {}; }, store);
+  const args = { CYCLE_MS: +(process.env.CYCLE_MS || 6000), ELMIN: +(process.env.ELMIN || 900), job, from: process.env.FROM ? JSON.parse(process.env.FROM) : null };
+  const ready = async fresh => {
+    await p.waitForFunction(() => { if (typeof decideNextAction !== 'function') return false; decideNextAction = async () => {}; return true; }, null, { polling: 20 });
+    await p.waitForFunction(() => typeof keloGroup !== 'undefined' && keloGroup && typeof wsGroup !== 'undefined' && document.readyState === 'complete', null, { timeout: 60000 });
+    await p.waitForTimeout(1500); await p.evaluate(setup, { ...args, fresh });
+  };
+  const start = j => p.evaluate(j => { window.__r = 'run'; if (j) runMachineJob(j, {}).then(r => { window.__r = String(r); }, e => { window.__r = 'ERR ' + e.message; }); else { state.isBusy = state.isPracticing = false; window.__r = 'saved'; const c = workshopState().cycles[0]; if (c && c.id === 'cyc-probe') wsCollectCycle(c); } }, j);
   await p.goto(`http://127.0.0.1:${srv.address().port}/`, { waitUntil: 'domcontentloaded', timeout: 60000 });
-  await p.waitForFunction(() => { if (typeof decideNextAction !== 'function') return false; decideNextAction = async () => {}; return true; }, null, { polling: 20 });
-  await p.waitForFunction(() => typeof keloGroup !== 'undefined' && keloGroup && typeof wsGroup !== 'undefined' && document.readyState === 'complete', null, { timeout: 60000 });
-  await p.waitForTimeout(1500); await p.evaluate(setup, { CYCLE_MS: +(process.env.CYCLE_MS || 6000), ELMIN: +(process.env.ELMIN || 900), job, fresh: !store, from: process.env.FROM ? JSON.parse(process.env.FROM) : null });
-  const t0 = Date.now(); let prev = ''; await p.evaluate(j => { window.__r = 'run'; if (j) runMachineJob(j, {}).then(r => { window.__r = String(r); }, e => { window.__r = 'ERR ' + e.message; }); else { state.isBusy = state.isPracticing = false; window.__r = 'saved'; const c = workshopState().cycles[0]; if (c && c.id === 'cyc-probe') wsCollectCycle(c); } }, store || process.env.FROM ? null : job);
+  await ready(!store);
+  const t0 = Date.now(); let prev = '', re = process.env.RELOAD ? new RegExp(process.env.RELOAD) : null, before = null; await start(store || process.env.FROM ? null : job);
   while (Date.now() - t0 < MAX) { const s = await p.evaluate(() => ({ say: state.moodTitle, r: __r, n: workshopState().cycles.length, busy: Boolean(workshopJobRunning) }));
-    const k = `${s.say} | ${s.r} ${s.n}`; if (k !== prev) { prev = k; console.log(((Date.now() - t0) / 1000).toFixed(0) + 's', k); } if (s.r !== 'run' && !s.n && !s.busy) break; await p.waitForTimeout(250); }
+    const k = `${s.say} | ${s.r} ${s.n}`; if (k !== prev) { prev = k; console.log(((Date.now() - t0) / 1000).toFixed(0) + 's', k); }
+    if (re && re.test(s.say)) {
+      re = null; await p.waitForTimeout(+(process.env.DELAY || 1500));
+      before = await p.evaluate(() => { savePersistentBrainStateNow(); return { g: __g, j: __j, b: __b, c: workshopState().cycles.map(c => [c.title, c.stopKey]) }; });
+      await p.reload({ waitUntil: 'domcontentloaded' }); await ready(false); console.log('RELOADED', JSON.stringify(before.c), '->', JSON.stringify(await p.evaluate(() => workshopState().cycles.map(c => [c.title, c.stopKey])))); await start(null);
+      await p.evaluate(q => { for (const k in q.g) __g[k] = q.g[k].concat(__g[k] || []); __j.n += q.j.n; __j.list.unshift(...q.j.list); if (q.j.max > __j.max) Object.assign(__j, { max: q.j.max, at: q.j.at }); __b.list.unshift(...q.b.list); if (q.b.max > __b.max) Object.assign(__b, { max: q.b.max, at: q.b.at, ms: q.b.ms }); }, before);
+      continue;
+    }
+    if (s.r !== 'run' && !s.n && !s.busy) break; await p.waitForTimeout(250); }
   console.log(await p.evaluate(() => { const o = Object.entries(__g).map(([k, a]) => { a.sort((x, y) => x - y); return [k.slice(0, 44), a.length, +a[a.length >> 1].toFixed(0), +a[Math.floor(a.length * 0.95)].toFixed(0), +a[a.length - 1].toFixed(0)]; }).filter(x => x[1] > 4);
     return 'hands to target, cm [step, frames, median, 95%, most] over 8:\n' + o.filter(x => x[2] > 8 || x[4] > 20).map(x => x.join(' | ')).join('\n') + `\nsteps measured ${o.length}; board at most ${__b.max} m/s (${__b.at}, a frame of ${__b.ms} ms) ${JSON.stringify(__b.list.slice(0, 8))}\njumps ${__j.n}, he moved at most ${__j.max} m/s (${__j.at}) ${JSON.stringify(__j.list.slice(0, 6))}\nmade ${JSON.stringify((workshopState().made || []).slice(0, 2).map(m => m.name))}`; }));
   console.log('page errors', errs.length, errs.slice(0, 3).join(' | ')); await br.close(); srv.close();

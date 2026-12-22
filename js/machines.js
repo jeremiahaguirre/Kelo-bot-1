@@ -45,8 +45,8 @@ const WORKSHOP_SUPPLIES = {
   vbit: { ask: 'A 60-degree V-bit', re: /v-?bit/i, kind: 'tooling', per: 8, unit: 'jobs', label: 'a V-bit for carving and signs', uses: ['machine'] },
   compBit: { ask: 'A 1/4 inch compression bit', re: /compression bit/i, kind: 'tooling', per: 8, unit: 'jobs', label: 'a compression bit for clean sheet edges', uses: ['machine'] },
   faceMill: { ask: 'A 3 inch face mill with carbide inserts', re: /face ?mill/i, kind: 'tooling', per: 6, unit: 'jobs', label: 'a face mill', uses: ['machine'] },
-  plywood: { ask: 'A 4x8 sheet of Baltic birch plywood', re: /plywood/i, kind: 'stock', label: 'plywood sheet stock', uses: ['machine', 'build'] },
-  mdf: { ask: 'A 4x8 sheet of MDF', re: /\bMDF\b(?!.*spoilboard)/i, kind: 'stock', per: 1, unit: 'job', label: 'MDF sheet stock', uses: ['machine', 'build'] },
+  plywood: { ask: 'A 4x8 sheet of Baltic birch plywood', re: /plywood/i, kind: 'stock', label: 'plywood sheet stock', uses: ['machine', 'build'], sheet: { w: 2.44, d: 1.22, t: 0.018, material: 'plywood', across: true } },
+  mdf: { ask: 'A 4x8 sheet of MDF', re: /\bMDF\b(?!.*spoilboard)/i, kind: 'stock', per: 1, unit: 'job', label: 'MDF sheet stock', uses: ['machine', 'build'], sheet: { w: 2.44, d: 1.22, t: 0.018, material: 'mdf', across: true } },
   aluStock: { ask: 'A block of 6061 aluminium', re: /6061|block of [^,]*alumin|alumin(i)?um (block|bar|billet)/i, kind: 'stock', per: 1, unit: 'job', label: 'aluminium bar stock', uses: ['machine', 'build'] },
   steelStock: { ask: 'A block of 1018 steel', re: /1018|block of [^,]*\bsteel\b|steel (block|billet|bar stock)/i, kind: 'stock', per: 1, unit: 'job', label: 'steel bar stock', uses: ['machine', 'build'] },
   tiStock: { ask: 'A plate of Grade 5 titanium', re: /titanium (plate|bar|block|stock)|plate of [^,]*titanium|Ti-?6Al-?4V.*plate/i, kind: 'stock', per: 1, unit: 'job', label: 'titanium plate stock', uses: ['machine', 'cut', 'build'] },
@@ -194,41 +194,48 @@ const WS_CYCLES = {
   haasvs1: { step: /^Cutting with flood coolant/, hours: 0.5, alone: true, collect: 'Opening the doors, blowing the chips off' },
   haasvs3: { step: /^Cutting with flood coolant/, hours: 0.5, alone: true, collect: 'Opening the doors, blowing the chips off' },
   // Waldrich Coburg Taurus: roughing and finishing a big casting, about 6 h
-  taurus: { step: /^Milling /, hours: 6, alone: true, collect: 'Stopping the gantry and checking the part' },
+  // (JOB_TIMES taurus: 30 game min, unattended; Jeremiah's short times, 2026-12-21)
+  taurus: { step: /^Milling /, hours: 0.5, alone: true, collect: 'Stopping the gantry and checking the part' },
   // LPKF ProtoMat: milling the traces of a small two-layer board, about 45 min
   pcbmill: { step: /^Milling the traces/, hours: 0.75, alone: true, collect: 'Taking the board off the mill' },
   // PCB line: pick-and-place of a small board runs by itself, about 15 min
   pcbline: { step: /^Placing the components/, hours: 0.25, alone: true, collect: 'Taking the board off the placer' },
-  // Hands-on (he stays): a CNC router job is watched (fire risk), about 45 min for a sign or a part
-  avid4896: { step: /^Routing /, hours: 0.75 }, avid60120: { step: /^Routing /, hours: 0.75 }, altmill: { step: /^Routing /, hours: 0.75 },
-  shopsaber: { step: /^Routing /, hours: 0.75 }, laguna: { step: /^Routing /, hours: 0.75 },
+  // CNC routers run unattended (Jeremiah, 2026-12-21: he starts it, leaves, comes back to unload): about 45 min for a
+  // sign or a part (the hours are set from js/cnc.js by its owner; plan.collect there does the unloading)
+  avid4896: { step: /^Routing /, hours: 0.75, alone: true, collect: 'Vacuuming the chips and lifting the part off the spoilboard' },
+  avid60120: { step: /^Routing /, hours: 0.75, alone: true, collect: 'Vacuuming the chips and lifting the part off the spoilboard' },
+  altmill: { step: /^Routing /, hours: 0.75, alone: true, collect: 'Vacuuming the chips and lifting the part off the spoilboard' },
+  shopsaber: { step: /^Routing /, hours: 0.75, alone: true, collect: 'Vacuuming the chips and lifting the part off the spoilboard' },
+  laguna: { step: /^Routing /, hours: 0.75, alone: true, collect: 'Vacuuming the chips and lifting the part off the spoilboard' },
   // A laser cutter is never left alone: cutting an acrylic enclosure, about 15 min
-  laser: { step: /^Laser cutting /, hours: 0.25 },
+  laser: { step: /^Laser cutting /, hours: 4 / 60 },   // (JOB_TIMES laser: 4 game min)
   // DED robot cell, watched while it deposits: a small part about 3 h
-  ded: { step: /^Depositing /, hours: 3 },
+  // (JOB_TIMES ded: unattended, Jeremiah 2026-12-21: he starts it and comes back to take the part off)
+  ded: { step: /^Depositing /, hours: 3, alone: true, collect: 'Taking the part off the build plate' },
   // Fabricating a trailer hitch: tacking and MIG welding it out, about 1.5 h
-  migtig: { step: /^Tacking and MIG welding/, hours: 1.5 },
+  migtig: { step: /^Tacking and MIG welding/, hours: 1 },   // (JOB_TIMES hitchMig: 60 game min)
   // CNC plasma: cutting a few brackets out of a sheet, about 15 min
-  plasma: { step: /out of the plate$/, hours: 0.25 },
+  plasma: { step: /out of the plate$/, hours: 4 / 60 },   // (JOB_TIMES plasma: 4 game min)
   // Glass: shaping a small piece at the bench, about 30 min of the work
   glassstudio: { step: /^Shaping at the bench/, hours: 0.5 },
   // Woodshop: sanding a small piece of furniture through four grits by hand, about 45 min
-  woodshop: { step: /^Sanding through/, hours: 0.75 },
+  woodshop: { step: /^Sanding through/, hours: 5 / 60 },   // (JOB_TIMES sanding: 5 game min)
   // Five game minutes on either lathe. Setup and finishing are separate.
   woodturning: { step: /^Turning the bowl/, hours: 5 / 60 },
   // Garage services, hands-on, each its usual shop time (flat-rate manual figures for a car or light truck)
   garage: { steps: [
     [/^Demounting the old tire/, 0.75],          // four tires off, new ones on and balanced: about 1 h in all
     [/^Turning the brake rotors/, 5 / 60],         // rotors turned on the brake lathe
-    [/^Calipers cleaned, new pads in/, 0.5],     // pads and hardware, both axles
+    [/^Calipers cleaned, new pads in/, 0.25],    // pads and hardware, both axles (JOB_TIMES calipers: 15 game min)
     [/^Pulling the drain plug/, 0.25],           // an oil and filter change: about 30 min in all
-    [/^Pulling the engine with the hoist/, 1.5], // engine out
-    [/^Pressing new bearings in/, 3],            // bottom-end rebuild work
-    [/^New gaskets, engine back in/, 2],         // engine in, gaskets, everything reconnected
-    [/^MIG welding the cracked frame/, 1],       // a frame crack ground out and welded
-    [/^New seals on the leaking line/, 1],       // hydraulic line and seals
+    // (JOB_TIMES engine: the three engine steps 3 game h in all, was 6.5 h, each cut in the same proportion)
+    [/^Pulling the engine with the hoist/, 0.7], // engine out
+    [/^Pressing new bearings in/, 1.4],          // bottom-end rebuild work
+    [/^New gaskets, engine back in/, 0.9],       // engine in, gaskets, everything reconnected
+    [/^MIG welding the cracked frame/, 0.25],    // a frame crack ground out and welded (JOB_TIMES frameWeld: 15 game min)
+    [/^New seals on the leaking line/, 0.5],     // hydraulic line and seals (JOB_TIMES hydraulics: 30 game min)
     [/^Refilling and bleeding the cylinders/, 0.5],
-    [/^Terminals cleaned, new battery in/, 0.25]
+    [/^Terminals cleaned, new battery in/, 10 / 60]   // (JOB_TIMES battery: 10 game min)
   ] }
 };
 // Post-processing stations (by the station a stop is at), as above: alone ones run while he does other
@@ -385,7 +392,9 @@ async function wsLiftHeavySupplies(key, def, job, fetched) {
         if (!done) return { ok: false, light, what };
         return { ok: true, light };
       }
-      const ok = pd && typeof forkliftSupplyDelivery === 'function' ? await forkliftSupplyDelivery(pd.key, what, inHand.length ? setDown : null) : false;
+      // (one sheet of stock, WORKSHOP_SUPPLIES[k].sheet: it goes up real size, drawn on the pallet from the moment it is loaded)
+      const sheet = heavy.length === 1 && WORKSHOP_SUPPLIES[heavy[0].key] && WORKSHOP_SUPPLIES[heavy[0].key].sheet || null;
+      const ok = pd && typeof forkliftSupplyDelivery === 'function' ? await forkliftSupplyDelivery(pd.key, what, inHand.length ? setDown : null, sheet ? { sheet } : {}) : false;
       // (whatever happened, nothing heavy is left in his hands: on the pallet in the hangar, or set down there)
       if (inHand.some(n => !keptInWorkshop(n))) setDown();
       if (!ok) return { ok: false, light, what };
@@ -787,6 +796,25 @@ async function runMachineJob(key, job = {}, originLabel = 'In the Workshop') {
       if (!machineReady(key, job, { context: originLabel })) return 'not-ready';
       const plan = def.plan(job);
       if (!plan) return false;
+      // (the plan's clean-up runs once, however the job ends: refused before it starts, or after the visit)
+      let cleaned = false;
+      const cleanup = async () => {
+        if (cleaned || !plan.cleanup) return;
+        cleaned = true;
+        try { await plan.cleanup(); } catch (e) { console.warn('job clean-up', e); }
+      };
+      // plan.before(ctx): work done (and awaited) before the job takes the busy state, e.g. the forklift
+      // loading a sheet onto the router bed (js/cnc.js): a forklift trip started from inside the job would wait
+      // for the job, and the job for the trip. false: the job does not start
+      if (typeof plan.before === 'function') {
+        let pre;
+        try { pre = await plan.before({ key, def, job, origin: originLabel, plan }); }
+        catch (e) { console.warn('job before', e); pre = false; }
+        if (pre === false || workshopJobRunning || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) {
+          await cleanup();
+          return false;
+        }
+      }
       workshopJobRunning = { key, at: Date.now(), title: plan.title || '', product: plan.product || '' };
       state.isPracticing = true;
       try {
@@ -807,6 +835,16 @@ async function runMachineJob(key, job = {}, originLabel = 'In the Workshop') {
           return 'waiting';
         }
         sup.fetched = lift.light;
+        // plan.afterLift(ctx): work once the heavy stock is upstairs (the supply delivery's forklift run has ended),
+        // before the visit, e.g. the sheet off its pallet onto the router bed (js/cnc.js forkliftSheetToBed). The job
+        // holds the busy state here, as the delivery did. false or a throw: what he carries is set down, the job does
+        // not start (the plan's clean-up still runs once, below)
+        if (typeof plan.afterLift === 'function') {
+          let post;
+          try { post = await plan.afterLift({ key, def, job, origin: originLabel, plan, fetched: sup.fetched.slice() }); }
+          catch (e) { console.warn('job afterLift', e); post = false; }
+          if (post === false) { wsSetDownSupplies(sup.fetched); return false; }
+        }
         state.currentLocKey = 'workshop';
         state.customPlaceName = "his Workshop";
         state.moodEmoji = def.emoji || '🏭';
@@ -860,6 +898,8 @@ async function runMachineJob(key, job = {}, originLabel = 'In the Workshop') {
       } finally {
         wsCycleRun = null;
         workshopJobRunning = null;
+        // (a plan's own clean-up: what a job stopped part way left in his hands is set down, js/garage.js)
+        await cleanup();
         state.isPracticing = false;
       }
     }
@@ -886,6 +926,9 @@ async function machineStep(ctx, title, ms, anim = null, speech = null) {
       // Machine-specific live workpiece + moving toolhead + chips/sparks/shavings + hand reach IK
       let liveWp = null, toolHead = null, wpMat = null, chipPts = null, chipGeo = null, chipMat = null, reachFn = null;
       const prevReachFn = typeof keloReach !== 'undefined' ? keloReach.fn : null;
+      // (put back as it was: a tool in his hands stays held, or after the step his hands eased after the lathe gouge
+      // and let go of it while he walked, 43 cm live)
+      const prevReach = prevReachFn ? { until: keloReach.until, held: keloReach.held } : null;
       const host = ctx && (ctx.model || ctx.group || (ctx.station && ctx.station.group));
       const mKey = String((ctx && ((ctx.def && ctx.def.key) || (ctx.stop && ctx.stop.key) || ctx.key)) || (workshopJobRunning && workshopJobRunning.key) || title || '').toLowerCase();
       const isLathe = /lathe/.test(mKey);
@@ -996,7 +1039,7 @@ async function machineStep(ctx, title, ms, anim = null, speech = null) {
         else await ctx.wait(ms);
       } finally {
         if (reachFn && typeof clearKeloReach === 'function') clearKeloReach(reachFn);
-        if (prevReachFn && typeof setKeloReach === 'function') setKeloReach(prevReachFn);
+        if (prevReachFn && typeof setKeloReach === 'function') setKeloReach(prevReachFn, Math.max(1000, prevReach.until - Date.now()), { held: prevReach.held });
         if (toolHead && toolHead.parent) toolHead.parent.remove(toolHead);
         if (toolHead && toolHead.geometry) toolHead.geometry.dispose();
         if (toolHead && toolHead.material) toolHead.material.dispose();
@@ -1091,10 +1134,15 @@ function wsFinishAs(plan, product) {
 // like washing and curing), or a hands-on one a reload interrupted (he finishes the work, then collects)
 async function wsCollectCycle(rec) {
       const w = workshopState();
+      // (a stale rec: a queued doWhenFree collect that fires after this cycle was already collected. Live on
+      // pcbline the board was collected twice, the second take pulled it off the pick-and-place)
+      if (!rec || !(w.cycles || []).includes(rec)) return false;
       const def = WORKSHOP_MACHINES[rec.key];
       if (!def || !def.plan) { w.cycles = w.cycles.filter(c => c !== rec); savePersistentBrainState(); return false; }
       if (workshopJobRunning || wsCycleLive.has(rec.id) || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
       if (rec.alone && wsCycleLeft(rec) > 0) return false;
+      // (his hands first: nothing carried or held. It stays in w.cycles, so wsCycleTick queues it again)
+      if (!wsHandsFree()) return false;
       const plan = wsCyclePlans.get(rec.id) || def.plan({ ...(rec.job || {}) });
       if (!plan) return false;
       const collectTitle = rec.collect || (WS_CYCLES[rec.key] && WS_CYCLES[rec.key].collect) || `Taking it off the ${def.short || def.name}`;
@@ -1111,10 +1159,15 @@ async function wsCollectCycle(rec) {
         renderAllUI();
         const collect = {
           key: rec.stopKey || rec.key, floor: rec.floor || 1, origIdx: rec.stopIdx || 0, act: async ctx => {
+            // a hands-on job whose stop shows the work itself (the tool in his hands, the workpiece's progress:
+            // js/woodshop.js's lathe) is carried on by that stop again; its step picks up the saved cycle
+            const own = !rec.alone && plan.stops ? plan.stops[rec.stopIdx || 0] : null;
+            if (own && own.resumable && wsCycleLeft(rec) > 0) return own.act(ctx);
             if (!rec.alone && wsCycleLeft(rec) > 0) await machineStep(ctx, rec.title, 0);
             // (the collecting itself is never a new cycle)
             wsCycleRun.collecting = true;
-            try { await machineStep(ctx, collectTitle, 2500, null, rec.alone && !rec.fail ? 'Done, and it came out right.' : null); } finally { wsCycleRun.collecting = false; }
+            // (a plan may collect in its own way: plan.collect(ctx, title, rec), e.g. js/electronics.js)
+            try { if (typeof plan.collect === 'function') await plan.collect(ctx, collectTitle, rec); else await machineStep(ctx, collectTitle, 2500, null, rec.alone && !rec.fail ? 'Done, and it came out right.' : null); } finally { wsCycleRun.collecting = false; }
             if (rec.fail) { ctx.say(rec.fail.title, rec.fail.speech); await ctx.wait(1800); return false; }
             return true;
           }
@@ -1157,10 +1210,20 @@ async function wsCollectCycle(rec) {
         wsCycleLive.delete(rec.id);
         wsCycleRun = null;
         workshopJobRunning = null;
+        // (the plan's own clean-up, as at the end of a job's first visit: once per visit)
+        if (plan.cleanup) { try { await plan.cleanup(); } catch (e) { console.warn('job clean-up', e); } }
         state.isPracticing = false;
       }
     }
 
+// Are his hands free for a collect visit? Nothing carried (setCarriedObject: a gift from the Post Office, a tote)
+// and nothing held (a tool or part his hands are kept on, setKeloReach with held). WS electronics saw a collect
+// start while he carried the Post Office gift 3D printer (2026-12-21).
+function wsHandsFree() {
+      if (typeof carriedObject !== 'undefined' && carriedObject) return false;
+      if (typeof keloReach !== 'undefined' && keloReach && keloReach.fn && keloReach.held && Date.now() <= keloReach.until) return false;
+      return true;
+    }
 // A queued job left the queue when its machine was started (workshopOnMyOwn). It didn't come out: back in the queue
 // under its own number, so an order from the board still knows it. Not when that order is gone (filled, declined or
 // out of time): the board pays when an order is filled, so there is nothing to give back.
@@ -1174,11 +1237,12 @@ function wsQueueAgain(rec) {
     }
 
 // Every few seconds: a cycle that is done, or a hands-on job left half done (a reload), gets him back
+// (not while his hands are full: it waits, queued, until they are free)
 function wsCycleTick() {
       const w = state.workshop;
       if (!w || !Array.isArray(w.cycles) || !w.cycles.length) return;
       const rec = w.cycles.find(c => !wsCycleLive.has(c.id) && !c.collecting && (c.alone ? wsCycleLeft(c) <= 0 : true));
-      if (!rec || typeof doWhenFree !== 'function') return;
+      if (!rec || typeof doWhenFree !== 'function' || !wsHandsFree()) return;
       doWhenFree(() => wsCollectCycle(rec), { key: 'ws-collect:' + rec.id });
     }
 

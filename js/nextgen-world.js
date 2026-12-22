@@ -289,7 +289,7 @@
       }
     }
 
-    if (inLA) buildLaProps();
+    if (inLA || (laPropsFor && typeof laWorld !== 'undefined' && !laWorld)) buildLaProps();   // (LA thrown away: so is the note of that world)
     if (laRedCarpet) laRedCarpet.visible = Boolean(inLA && ng && ng.premiereAttended);
     if (laConvertible) laConvertible.visible = Boolean(inLA && ng && ng.convertibleUnlocked);
     const ltApi = globalThis.keloLongTermApi;

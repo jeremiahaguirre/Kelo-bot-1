@@ -177,4 +177,29 @@ describe('stopped at a slope edge: no endless back-off loop', () => {
     assert.ok(r.after >= 1.6 - 0.75, 'now it keeps off it: ' + r.after);
     assert.ok(Math.hypot(r.end.x, r.end.z + 80) < 1, 'and still gets there');
   });
+
+  // BUG-94: rounding the Workshop's corner a pickup could turn neither way (the corner beside it) and gave up with an
+  // empty road ahead. It drives straight on past the corner, then the way is planned again.
+  it('blocked beside it but clear ahead: straight on past it, not given up; blocked ahead too: given up', () => {
+    const run = walls => {
+      const ctx = load(walls);
+      return JSON.parse(runInCtx(ctx, `(() => {
+        const at = { x: 0, z: -50, h: 0 }; let on = 0;
+        drvBuf.room = pathBlockedGrid(); currentPathKey = 'x';
+        for (let i = 0; i < 400 && !GIVE_UPS.length; i++) {
+          __t += 33; const was = drvState.pullOn;
+          const r = drvStep({ heading: at.h, speed: 0.5 }, -1.3, { x: at.x, z: at.z }, 30, 0.033);
+          if (was && !drvState.pullOn) break;
+          if (drvState.pullOn && !r.hold) { at.z += r.creep * 0.033; on = at.z + 50; }
+        }
+        return JSON.stringify({ on, gives: GIVE_UPS, replan: currentPathKey === '', log: drvLog.map(e => e.what).join(' ') });
+      })()`));
+    };
+    const side = [[-8, -60, -2.05, -43], [2.05, -60, 8, -43]];     // a wall along each flank, open road past its end
+    const a = run(side);
+    assert.deepEqual(a.gives, []);
+    assert.ok(a.on > 3 && a.on < 4.5, `drove on ${a.on.toFixed(1)} u: ${a.log}`);
+    assert.ok(a.replan, 'the way is planned again from there');
+    assert.deepEqual(run(side.concat([[-8, -42.5, 8, -38]])).gives, ['no-room-to-turn']);
+  });
 });

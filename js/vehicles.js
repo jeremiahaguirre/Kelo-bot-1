@@ -1515,7 +1515,9 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       const lead = opts && opts.lineUp && Number.isFinite(opts.rotY) && type.mode === 'land' && !type.articulated
         ? { x: target.x - Math.cos(opts.rotY) * opts.lineUp, z: target.z + Math.sin(opts.rotY) * opts.lineUp } : null;
       const onBridge = p => typeof railBridgeRawSurfaceAt === 'function' && typeof laExpansionOn === 'function' && laExpansionOn() && railBridgeRawSurfaceAt(p.x, p.z) !== null;
-      for (const wp of (typeof plantLoopWaypoints === 'function' && !onBridge(target) && !onBridge(state.botPos) ? plantLoopWaypoints(v, type, state.botPos, lead || target) : [])) { state.targetPos = { x: wp.x, z: wp.z }; await waitForArrival(90000); }
+      for (const wp of (typeof plantLoopWaypoints === 'function' && !(opts && opts.rig && opts.rig.load) && !onBridge(target) && !onBridge(state.botPos) ? plantLoopWaypoints(v, type, state.botPos, lead || target) : [])) { state.targetPos = { x: wp.x, z: wp.z }; await waitForArrival(90000); }
+      // (opts.rig, js/rigplan.js: a planned stop on one of its poses, a tow truck to what it lifts or to the shop with it on)
+      const rigged = opts && opts.rig && type.mode === 'land' && typeof rigDrive === 'function' ? await rigDrive(v, target, opts.rig) : null;
       // An articulated rig with a pose to reach drives a forward-only path at its turning circle (js/lowloader.js
       // articRoute), point by point, taking the next point once it is within 8 units (no stopping at each)
       // (point by point along a planned forward route, taking the next point once within 8 units (the last within
@@ -1615,7 +1617,7 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       const posed = !runIn && !linedUp && opts && Number.isFinite(opts.rotY) && !towArtic && type.mode === 'land' && typeof manSetPoseGoal === 'function';
       if (posed && opts.via) { state.targetPos = { x: opts.via.x, z: opts.via.z }; await waitForDriveArrival(); }
       if (posed) manSetPoseGoal({ x: target.x, z: target.z, rotY: opts.rotY });
-      try {
+      if (rigged === null) try {
         state.targetPos = vehicleDestination(v, type, target, posed);
         // a stop with a heading: once it is near, the route is planned again from there, which plans the
         // manoeuvre into the pose (js/manoeuvre.js manConsider)
@@ -1641,7 +1643,7 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       // tolerance alone counted a 4WD that gave up turning ('no-room-to-turn', 9 frames of riding) as there.)
       const short = Math.hypot(state.botPos.x - arriveAt.x, state.botPos.z - arriveAt.z);
       const gaveUp = state.walkBlocked && state.walkBlocked.at >= driveStartedAt;
-      const reached = short <= (gaveUp ? DRIVE_GAVE_UP_TOLERANCE : DRIVE_ARRIVE_TOLERANCE);
+      const reached = rigged !== null ? rigged : short <= (gaveUp ? DRIVE_GAVE_UP_TOLERANCE : DRIVE_ARRIVE_TOLERANCE);
       if (air && mesh) {
         // A gentle descent onto the spot
         mesh.userData.landing = true;

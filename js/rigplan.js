@@ -1,0 +1,303 @@
+// Kelo-bot-1 — js/rigplan.js
+// Loaded after js/manoeuvre.js. Manoeuvres where js/manoeuvre.js cannot plan them, and for a truck with a machine on
+// its tow (js/maintenance.js).
+// - The route grid (js/scene.js PATH_*) ends at x 88: the garage hall's yard, the plants, the farm and the quarry lie
+//   past it, and every pose there counted as blocked, so nothing could be lined up or turned round there but by
+//   forward and back legs (BUG-121: the wrecker stood in front of the broken pickup facing it). Here the same kind of
+//   search runs on the ground itself: steep ground, water, the town, solid things and other machines, looked at as
+//   they are asked for. On the grid js/manoeuvre.js plans as before, unchanged.
+// - A truck with a load on its wheel-lift or chain only ever goes forward: first a curve from where it was hooked up
+//   onto the route, then the route, then a curve and a straight that end with the load on its mark. The load's own
+//   place behind the truck is worked out along the way and kept clear as well.
+const RIG_PAD = 0.3;          // margin round truck and load on a planned curve (units)
+const RIG_STEP = 1.1;         // one move of the search
+const RIG_NEAR = 60;          // from this near the end of a tow its last curve is looked for
+const RIG_ROOM = 35;          // the search stays this far round both its ends
+
+// Is (x, z) solid for this machine? Looked up once per cell. `goal`, `from` as for js/manoeuvre.js manHardGrid
+function rigGround(me, from, goal) {
+      const seen = new Map(), grid = manHardGrid(goal, from, me), small = me.kind === 'scooter' || me.kind === 'bike';
+      const x0 = Math.min(from.x, goal.x) - RIG_ROOM, x1 = Math.max(from.x, goal.x) + RIG_ROOM;
+      const z0 = Math.min(from.z, goal.z) - RIG_ROOM, z1 = Math.max(from.z, goal.z) + RIG_ROOM;
+      // (parked machines are looked at as they stand: drvOtherVehicles)
+      const near = (typeof worldObstacles !== 'undefined' ? worldObstacles : []).filter(o => {
+        if (o.parkedMachine) return false;
+        const r = o.hw !== undefined ? Math.hypot(o.hw, o.hd) : o.r || 0;
+        return o.x + r > x0 && o.x - r < x1 && o.z + r > z0 && o.z - r < z1;
+      });
+      const solid = (x, z) => {
+        const cx = Math.floor(x / PATH_CELL), cz = Math.floor(z / PATH_CELL), key = cx * 65536 + cz;
+        let r = seen.get(key);
+        if (r === undefined) {
+          const X = (cx + 0.5) * PATH_CELL, Z = (cz + 0.5) * PATH_CELL, i = drvCell(X, Z);
+          r = X < x0 || X > x1 || Z < z0 || Z > z1 || (i >= 0 ? grid[i] !== 0
+            : drvOffGridGrade(X, Z) || (typeof drvInTown === 'function' && drvInTown(X, Z, small)) || near.some(o => obstacleProbe(o, X, Z).d < 0.5));
+          seen.set(key, r);
+        }
+        return r;
+      };
+      solid.box = { x0, x1, z0, z1 };
+      return solid;
+    }
+// How many points of the machine (and of its load) are on something at this pose. q: { x, z, h, l } with l the load's
+// heading (the way from its free end to the truck). load: { hinge, len, half } (units: where the truck holds it behind
+// the truck's middle, how long and half how wide it is)
+function rigFit(me, load, solid, others, pad = 0) {
+      const body = manFootprint({ len: me.len + 2 * pad, half: me.half + pad, cx: me.cx });
+      const behind = load ? manFootprint({ len: load.len, half: load.half + pad, cx: -load.len / 2 }) : null;
+      const count = (fp, x, z, h) => {
+        const fx = Math.sin(h), fz = Math.cos(h);
+        let n = 0;
+        for (const [a, b] of fp) {
+          const X = x + fx * a + fz * b, Z = z + fz * a - fx * b;
+          if (solid(X, Z)) n++; else if (others.some(o => drvInBox(o, X, Z, 0.25))) n += MAN_VEH_HIT;
+        }
+        return n;
+      };
+      return q => {
+        let n = count(body, q.x, q.z, q.h);
+        if (load) n += count(behind, q.x - Math.sin(q.h) * load.hinge, q.z - Math.cos(q.h) * load.hinge, q.l);
+        return n;
+      };
+    }
+// The load's heading after the truck went from a to b (it is pulled along by its held end: js/maintenance.js maintLiftFrame)
+function rigLoadTurn(a, b, load) {
+      const cx = b.x - Math.sin(b.h) * load.hinge, cz = b.z - Math.cos(b.h) * load.hinge;
+      const ox = a.x - Math.sin(a.h) * load.hinge - Math.sin(a.l) * load.len, oz = a.z - Math.cos(a.h) * load.hinge - Math.cos(a.l) * load.len;
+      return Math.atan2(cx - ox, cz - oz);
+    }
+// The forward curves from s to goal at turning circle R, shortest first, each as poses with the load's heading
+function rigCurves(s, goal, R, load) {
+      const D = Math.hypot(goal.x - s.x, goal.z - s.z);
+      return dubinsWords(s, goal, R).concat(manDubinsCCC(s, goal, R)).filter(w => w.len <= 3 * D + (2 * Math.PI + 4) * R)
+        .sort((a, b) => a.len - b.len).map(w => ({ len: w.len, path: () => {
+          const out = [{ x: s.x, z: s.z, h: s.h, l: s.l === undefined ? s.h : s.l, rev: false }];
+          for (const p of dubinsSample(s, w, R, 0.55)) { const q = { x: p.x, z: p.z, h: p.h, rev: false }; q.l = load ? rigLoadTurn(out[out.length - 1], q, load) : q.h; out.push(q); }
+          return out;
+        } }));
+    }
+// A straight run of `d` units on from pose e (backwards when d < 0), its load coming into line
+function rigStraight(e, d, load) {
+      const n = Math.max(1, Math.ceil(Math.abs(d) / 0.4)), out = [];
+      let a = e;
+      for (let i = 1; i <= n; i++) {
+        const q = { x: e.x + Math.sin(e.h) * d * i / n, z: e.z + Math.cos(e.h) * d * i / n, h: e.h, rev: d < 0 };
+        q.l = load ? rigLoadTurn(a, q, load) : q.h;
+        out.push(q); a = q;
+      }
+      return out;
+    }
+// The search, a slice at a time like js/manoeuvre.js manPlanJob (same moves, same costs). opts: tol, tolH, maxExp,
+// maxMs, load, forward (never backs), shot(pose) -> the rest of the way from there, or null
+function rigPlanJob(s, goal, me, opts = {}) {
+      const load = opts.load || null, solid = opts.solid || rigGround(me, s, goal), others = opts.others || drvOtherVehicles(me);
+      const fit = rigFit(me, load, solid, others), R = me.tracked ? Math.max(1.6, me.len * 0.32) : me.turnR;
+      const start = { x: s.x, z: s.z, h: s.h, l: s.l === undefined ? s.h : s.l, g: 0, p: -1, rev: false, st: 0 }, h0 = fit(start);
+      const ok = q => { const n = fit(q); return n === 0 || (n <= h0 && Math.hypot(q.x - s.x, q.z - s.z) < 3); };
+      const nodes = [start], heap = [], best = new Map(), B = solid.box;
+      // how far it is to the goal from every cell, round what is in the way
+      const C = 1.5, cols = Math.ceil((B.x1 - B.x0) / C), rows = Math.ceil((B.z1 - B.z0) / C), far = new Float32Array(cols * rows).fill(Infinity);
+      const cell = (x, z) => { const c = Math.floor((x - B.x0) / C), r = Math.floor((z - B.z0) / C); return c < 0 || r < 0 || c >= cols || r >= rows ? -1 : r * cols + c; };
+      const put = (H, f, i) => { let q = H.length; H.push([f, i]); while (q > 0) { const p = (q - 1) >> 1; if (H[p][0] <= f) break; H[q] = H[p]; q = p; } H[q] = [f, i]; };
+      const take = H => { const top = H[0], last = H.pop(), n = H.length; if (n) { let q = 0; for (;;) { const a = 2 * q + 1, b = a + 1; let m = q, mf = last[0]; if (a < n && H[a][0] < mf) { m = a; mf = H[a][0]; } if (b < n && H[b][0] < mf) { m = b; mf = H[b][0]; } if (m === q) break; H[q] = H[m]; q = m; } H[q] = last; } return top; };
+      const gi = cell(goal.x, goal.z), flood = [];
+      if (gi >= 0) { far[gi] = 0; put(flood, 0, gi); }
+      const floodStep = () => {
+        const [d, i] = take(flood);
+        if (d > far[i] + 1e-6) return;
+        const c = i % cols, r = (i / cols) | 0;
+        for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+          if ((!dr && !dc) || c + dc < 0 || r + dr < 0 || c + dc >= cols || r + dr >= rows) continue;
+          const j = (r + dr) * cols + c + dc, e = d + C * Math.hypot(dr, dc);
+          if (e >= far[j] - 1e-6 || solid(B.x0 + (c + dc + 0.5) * C, B.z0 + (r + dr + 0.5) * C)) continue;
+          far[j] = e; put(flood, e, j);
+        }
+      };
+      const guess = q => {
+        const i = cell(q.x, q.z), e = Math.hypot(goal.x - q.x, goal.z - q.z), d = i >= 0 ? far[i] : Infinity;
+        return (Number.isFinite(d) ? Math.max(d, e) : e * 2.5) + (goal.h !== null && goal.h !== undefined && e < R * 2 ? Math.abs(manWrap(goal.h - q.h)) * R * 0.5 : 0);
+      };
+      const moves = [];
+      for (const rev of opts.forward ? [false] : [false, true]) for (const st of [-1, 0, 1]) moves.push([rev, st]);
+      const tolP = opts.tol || 1, tolH = opts.tolH || 0.3, msCap = opts.maxMs || MAN_MAX_MS, maxExp = opts.maxExp || MAN_MAX_EXP, t0 = performance.now();
+      let spent = 0, exp = 0, begun = false, result = null;
+      const done = (i, rest) => {
+        manStats.plans++; manStats.lastExp = exp; manStats.ms += spent;
+        const out = [];
+        for (let k = i; k >= 0; k = nodes[k].p) out.push({ x: nodes[k].x, z: nodes[k].z, h: nodes[k].h, l: nodes[k].l, rev: nodes[k].rev });
+        out.reverse();
+        if (rest) out.push(...rest);
+        if (i < 0 || out.length < 2) { if (i < 0) drvNote('rig-plan-none', { exp, ms: Math.round(spent), to: [+goal.x.toFixed(1), +goal.z.toFixed(1)] }); return { done: true, traj: null, failed: i < 0 }; }
+        out[0].rev = out[1].rev;
+        manStats.ok++;
+        drvNote('rig-plan', { poses: out.length, exp, ms: Math.round(spent), wall: Math.round(performance.now() - t0) });
+        return { done: true, traj: out, failed: false };
+      };
+      const step = sliceMs => {
+        if (result) return result;
+        const at = performance.now(), over = () => performance.now() - at > sliceMs;
+        while (flood.length) { for (let k = 0; k < 64 && flood.length; k++) floodStep(); if (over()) { spent += performance.now() - at; return { done: false }; } }
+        if (!begun) { begun = true; put(heap, guess(start), 0); }
+        for (;;) {
+          if (!heap.length || exp >= maxExp) return (result = done(-1));
+          if ((exp & 15) === 15) {
+            if (spent + performance.now() - at > msCap) return (result = done(-1));
+            if (over()) { spent += performance.now() - at; exp++; return { done: false }; }
+          }
+          const ni = take(heap)[1], n = nodes[ni];
+          exp++;
+          if (opts.shot) {
+            if (exp === 1 || (exp % 24 === 0) || Math.hypot(n.x - goal.x, n.z - goal.z) < 3) { const rest = opts.shot(n); if (rest) return (result = done(ni, rest)); }
+          } else if (Math.hypot(n.x - goal.x, n.z - goal.z) < tolP && (goal.h === null || goal.h === undefined || Math.abs(manWrap(n.h - goal.h)) < tolH)) return (result = done(ni));
+          for (const [rev, st] of moves) {
+            const d = rev ? -1 : 1;
+            let q = n, good = true;
+            for (let sub = 1; sub <= 3 && good; sub++) {
+              const l = RIG_STEP / 3, h = q.h + d * st * l / R, w = { x: q.x + Math.sin(h) * l * d, z: q.z + Math.cos(h) * l * d, h };
+              w.l = load ? rigLoadTurn(q, w, load) : h;
+              if (sub > 1) good = ok(w);
+              q = w;
+            }
+            if (!good) continue;
+            const key = Math.floor(q.x / PATH_CELL) * 4194304 + Math.floor(q.z / PATH_CELL) * 64 + ((Math.round(manWrap(q.h) / (Math.PI * 2) * MAN_HEADINGS) + MAN_HEADINGS) % MAN_HEADINGS);
+            const g = n.g + RIG_STEP * (rev ? 2 : 1) + (rev !== n.rev && n.p >= 0 ? 3.5 : 0) + (st !== n.st ? 0.25 : 0) + (st ? 0.08 : 0);
+            if (g >= (best.has(key) ? best.get(key) : Infinity)) continue;
+            best.set(key, g);
+            nodes.push({ x: q.x, z: q.z, h: q.h, l: q.l, g, p: ni, rev, st });
+            put(heap, g + guess(q) * 1.15, nodes.length - 1);
+          }
+        }
+      };
+      return { step };
+    }
+// Off the grid every manoeuvre is planned here (js/manoeuvre.js manStart asks): one forward curve if it fits, else the search
+if (typeof manPlanJob === 'function') {
+  const rigBasePlanJob = manPlanJob;
+  manPlanJob = function (s, goal, me, opts = {}) {
+      if (typeof pathOffGrid !== 'function' || !(pathOffGrid(s) || pathOffGrid(goal)) || typeof dubinsWords !== 'function') return rigBasePlanJob(s, goal, me, opts);
+      const solid = rigGround(me, s, goal), others = drvOtherVehicles(me);
+      if (!me.tracked && goal.h !== null && goal.h !== undefined) {
+        const fit = rigFit(me, null, solid, others, RIG_PAD), h0 = fit(s);
+        for (const c of rigCurves(s, goal, me.turnR, null)) {
+          const path = c.path();
+          if (!path.every(q => { const n = fit(q); return n === 0 || (n <= h0 && Math.hypot(q.x - s.x, q.z - s.z) < 3); })) continue;
+          path.loop = true;
+          drvNote('rig-loop', { len: +c.len.toFixed(1) });
+          return { step: () => ({ done: true, traj: path, failed: false }) };
+        }
+      }
+      return rigPlanJob(s, goal, me, Object.assign({}, opts, { solid, others }));
+    };
+}
+
+// --- Driving a planned tow ---------------------------------------------------------------------------------
+// From pose s to the goals [{ x, z, h, run, back }]: a goal is reached by a straight run of `run` units forward into
+// it, or `back` units backing into it (a tow truck to the machine it will lift). The shortest curve that fits, else
+// (deep) the search, a slice a frame. Poses for manState.traj, or null
+async function rigPlanTo(me, s, goals, opts = {}) {
+      const load = opts.load || null, others = drvOtherVehicles(me), R = me.turnR, tries = [];
+      let deep = 0;
+      for (const g of goals) {
+        const d = g.back ? g.back : -(g.run || 0), a = { x: g.x + Math.sin(g.h) * d, z: g.z + Math.cos(g.h) * d, h: g.h };
+        const solid = rigGround(me, s, a), fit = rigFit(me, load, solid, others, opts.pad === undefined ? RIG_PAD : opts.pad), bare = rigFit(me, load, solid, others), h0 = fit(s);
+        const ok = q => { const n = fit(q); return n === 0 || (n <= h0 && Math.hypot(q.x - s.x, q.z - s.z) < 4); };
+        // (the last stretch, close to the machine it backs up to or the wall it stops at: its bare body)
+        const end = e => { const r = Math.abs(d) > 1e-6 ? rigStraight(e, -d, load) : []; return r.every(q => bare(q) === 0) ? r : null; };
+        const at = Object.assign({ l: a.h }, a);
+        if (bare(at) || !end(at)) { tries.push({ why: 'blocked' }); continue; }
+        const shot = n => { for (const c of rigCurves(n, a, R, load)) { const p = c.path(); if (!p.every(ok)) continue; const r = end(p[p.length - 1]); if (r) return p.slice(1).concat(r); } return null; };
+        for (const c of rigCurves(s, a, R, load)) tries.push({ c, len: c.len + (g.cost || 0), ok, end });
+        if (opts.deep) tries.push({ deep: () => rigPlanJob(s, a, me, { load, solid, others, forward: Boolean(load), shot, maxMs: opts.maxMs }), len: 1e6 + Math.hypot(a.x - s.x, a.z - s.z) + (g.cost || 0) });
+      }
+      for (const t of tries.filter(q => q.len !== undefined).sort((p, q) => p.len - q.len)) {
+        if (t.c) {
+          const p = t.c.path();
+          if (!p.every(t.ok)) continue;
+          const r = t.end(p[p.length - 1]);
+          if (r) { const out = p.concat(r); out.loop = !out.some(q => q.rev); return out; }
+          continue;
+        }
+        if (deep++ >= 4) break;
+        const job = t.deep();
+        for (;;) {
+          const r = job.step(MAN_SLICE_MS);
+          if (r.done) { if (r.traj) return r.traj; break; }
+          await new Promise(res => setTimeout(res, 16));
+        }
+      }
+      return null;
+    }
+// Follow planned poses exactly (js/manoeuvre.js manPose), to the end of them. False if the ride ended first
+async function rigFollow(v, path) {
+      const e = path[path.length - 1];
+      path.exact = true;
+      Object.assign(manState, { traj: path, i: 0, s: 0, v: 0, pause: 0, goal: { x: e.x, z: e.z }, rider: v.id });
+      state.targetPos = { x: e.x, z: e.z };
+      while (state.riding === v.id && manState.traj === path) await new Promise(r => setTimeout(r, 50));
+      return state.riding === v.id && Math.hypot(state.botPos.x - e.x, state.botPos.z - e.z) < 1;
+    }
+// The poses on a route (points) to join it at: every 12 units from 15 to 150 along it, facing along it
+function rigJoins(from, route) {
+      const pts = [{ x: from.x, z: from.z }, ...route], out = [];
+      let acc = 0, want = 15;
+      for (let i = 1; i < pts.length && want <= 150; i++) {
+        const a = pts[i - 1], b = pts[i], L = Math.hypot(b.x - a.x, b.z - a.z);
+        while (L > 0.5 && acc + L >= want && want <= 150) { const k = (want - acc) / L; out.push({ x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k, h: Math.atan2(b.x - a.x, b.z - a.z), cost: want * -0.9 }); want += 12; }
+        acc += L;
+      }
+      return out;
+    }
+// opts.rig of js/vehicles.js driveVehicle, once he is in the seat: { goals, load, join }. join: onto the route by a
+// forward curve first (a load on the hook: it never turns round on the spot). True when it stands on one of its goals
+async function rigDrive(v, target, rig) {
+      const me = () => drvRiding(), pose = () => ({ x: state.botPos.x, z: state.botPos.z, h: state.botRotY, l: rig.heading ? rig.heading() : undefined });
+      const stop = async () => { state.targetPos = { ...state.botPos }; if (typeof currentPathKey !== 'undefined') currentPathKey = ''; await new Promise(r => setTimeout(r, 400)); };
+      const began = Date.now(), far = () => Math.min(...rig.goals.map(g => Math.hypot(g.x - state.botPos.x, g.z - state.botPos.z)));
+      const plan = opts => rigPlanTo(me(), pose(), rig.goals, Object.assign({ load: rig.load }, opts));
+      let path = far() < RIG_NEAR ? await plan({}) : null;
+      if (!path && rig.join) {
+        const route = rigRouteFrom(target), first = route && route.find(p => Math.hypot(p.x - state.botPos.x, p.z - state.botPos.z) >= 4);
+        const off = first ? Math.abs(manWrap(Math.atan2(first.x - state.botPos.x, first.z - state.botPos.z) - state.botRotY)) : 0;
+        if (off > 0.35) {
+          const joins = rigJoins(state.botPos, route), on = (await rigPlanTo(me(), pose(), joins, { load: rig.load })) || (await rigPlanTo(me(), pose(), joins.slice(1, 6), { load: rig.load, deep: true }));
+          drvNote('rig-join', { off: +off.toFixed(2), ok: Boolean(on) });
+          if (!on || !(await rigFollow(v, on))) return false;
+        }
+      }
+      // the way there by the roads; from RIG_NEAR on, the last curve is looked for every 5 units
+      let tried = Infinity, low = Infinity, lowAt = driveGameMs();
+      state.targetPos = { x: target.x, z: target.z };
+      while (!path) {
+        if (state.riding !== v.id) return false;
+        const d = far(), t = Math.hypot(target.x - state.botPos.x, target.z - state.botPos.z), now = driveGameMs();
+        const gaveUp = state.walkBlocked && state.walkBlocked.at >= began;
+        if (d < RIG_NEAR && tried - d >= 5 && !manState.traj) { tried = d; path = await plan({}); if (path) break; }
+        if (t < low - 0.4 || manState.traj) { low = Math.min(low, t); lowAt = now; }
+        // (as near as the roads take it, or stopped: it stands still while a longer search looks for the way in)
+        if (t < 14 || gaveUp || now - lowAt > 20000) { if (d > RIG_NEAR * 1.5) return false; await stop(); path = await plan({ deep: true, maxMs: 6000 }); if (!path) { drvNote('rig-no-way-in', { d: +d.toFixed(1) }); return false; } break; }
+        await new Promise(r => setTimeout(r, 100));
+      }
+      return rigFollow(v, path);
+    }
+// The route from where he sits to a point, without starting a manoeuvre for it (js/manoeuvre.js manConsider)
+function rigRouteFrom(to) {
+      const partial = currentPathPartial, no = drvState.noLeadIn;
+      let r = null;
+      const tried = manState.traj;
+      drvState.noLeadIn = true;
+      manState.traj = tried || [];   // (js/manoeuvre.js manConsider starts none while one is under way)
+      try { r = findPath({ x: state.botPos.x, z: state.botPos.z }, { x: to.x, z: to.z }); if (currentPathPartial) r = null; } finally { manState.traj = tried; drvState.noLeadIn = no; currentPathPartial = partial; currentPathKey = ''; }
+      return r && r.length ? r : null;
+    }
+// The same for a machine nobody sits in yet, from a pose it would stand at (js/maintenance.js maintTowEnds). Nothing
+// of the drive under way, or of what he says, is changed by asking
+function rigRouteAs(v, from, to, before, after) {
+      const S = { riding: state.riding, ridingMode: state.ridingMode, botPos: state.botPos, botRotY: state.botRotY, speechBubble: state.speechBubble }, D = Object.assign({}, drvState);
+      try {
+        if (before) before();
+        Object.assign(state, { riding: v.id, ridingMode: 'land', botPos: { x: from.x, z: from.z }, botRotY: from.h });
+        drvState.blockedFor = null;
+        return rigRouteFrom(to);
+      } catch (e) { console.warn('rig route', e); return null; }
+      finally { Object.assign(state, S); for (const k of Object.keys(drvState)) if (!(k in D)) delete drvState[k]; Object.assign(drvState, D); if (after) after(); }
+    }

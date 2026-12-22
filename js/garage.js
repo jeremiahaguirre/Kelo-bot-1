@@ -62,11 +62,11 @@ gh({ key: 'lift4', name: 'Four-post lift', short: 'four-post lift', at: { ...LIF
 gh({ key: 'tirechanger', name: 'Tire changer', short: 'tire changer', at: { x: 1.1, z: -11.4, ry: 0 }, size: { w: 1.42, h: 2.84, d: 1.79 }, skill: 'Changing tires', model: tireChangerModel });
 gh({ key: 'balancer', name: 'Wheel balancer', short: 'wheel balancer', at: { x: 3.25, z: -11.4, ry: 0 }, size: { w: 1.8, h: 2.1, d: 1.3 }, skill: 'Balancing wheels', model: wheelBalancerModel });
 gh({ key: 'brakelathe', name: 'Brake lathe', short: 'brake lathe', at: { x: 5.6, z: -11.7, ry: 0 }, size: { w: 1.6, h: 2.1, d: 1 }, skill: 'Turning brake rotors', model: brakeLatheModel });
-gh({ key: 'hoist', name: 'Engine hoist (cherry picker)', short: 'engine hoist', at: { x: -6.6, z: -8.4, ry: 0 }, size: { w: 1.6, h: 2.6, d: 2.6 }, skill: 'Pulling engines', model: engineHoistModel });
+gh({ key: 'hoist', name: 'Engine hoist (cherry picker)', short: 'engine hoist', at: { x: 8.1, z: 10.2, ry: Math.PI }, size: { w: 1.6, h: 2.6, d: 2.6 }, skill: 'Pulling engines', model: engineHoistModel });
 gh({ key: 'press', name: 'Hydraulic shop press (20 t)', short: 'shop press', at: { x: 7.7, z: -11.8, ry: 0 }, size: { w: 1.2, h: 2.9, d: 1.1 }, skill: 'Pressing bearings', model: shopPressModel });
 gh({ key: 'partswasher', name: 'Spray-cabinet parts washer', short: 'parts washer', at: { x: 14.0, z: -11.4, ry: 0 }, size: { w: 1.6, h: 2.4, d: 1.5 }, skill: 'Cleaning parts', model: partsWasherModel });
 gh({ key: 'compressor', name: '80-gallon air compressor', short: 'air compressor', at: { x: -14.6, z: -7.5, ry: Math.PI / 2 }, size: { w: 3, h: 2, d: 1 }, skill: 'Running the air system', model: compressorModel });
-gh({ key: 'airtools', name: 'Air tools: impact wrench, air jack, sandblaster', short: 'air tools', at: { x: 8.1, z: 2.2, ry: Math.PI / 2 }, size: { w: 1.4, h: 1.7, d: 0.8 }, skill: 'Using air tools', model: airToolsModel });
+gh({ key: 'airtools', name: 'Air tools: impact wrench, air jack, sandblaster', short: 'air tools', at: { x: 14.95, z: 10.9, ry: -Math.PI / 2 }, size: { w: 1.4, h: 1.7, d: 0.8 }, skill: 'Using air tools', model: airToolsModel });
 gh({ key: 'hallmig', name: 'MIG welder on its cart', short: 'MIG welder', at: { x: 8.1, z: -7.4, ry: Math.PI / 2 }, size: { w: 0.8, h: 1.6, d: 1.6 }, skill: 'MIG and TIG welding', model: migTigModel });
 // (still on Workshop floor 2, for his own parts; it goes to the welding wing)
 g2({ key: 'migtig', name: 'MIG/TIG welder', short: 'MIG/TIG welder', at: { x: 3.3, z: 0.9, ry: Math.PI }, size: { w: 0.5, h: 1.2, d: 0.8 }, skill: 'MIG and TIG welding', model: migTigModel, stand: { x: 3.3, z: -0.4 } });
@@ -156,13 +156,39 @@ function liftTo(ctx, h, ms = 2500) { return hallLiftTo(ctx, h, ms); }
 // hidden on each machine while he stood there with nothing.) Without the hand-off code the parts show as before.
 function garageCanCarry() { return typeof setCarriedObject === 'function' && typeof keloHandoffSettled === 'function' && typeof keloHandoffDispose === 'function'; }
 function garageTripVehicle() { return (typeof wnTrip !== 'undefined' && wnTrip.vehicle) || workshopTrip.vehicle; }
+// The drain plug of the vehicle up on its lift: over his head where he stands under it (dz: the filter, behind it)
+function garageOilPlug(dz = 0) {
+      const spot = hallLiftSpot(wnTrip.lift), p = hallToWorld(spot.x, spot.z - 1.75 + dz);
+      return { x: p.x, y: wnBuilt.hall.position.y + HALL_FLOOR_Y + (wnTrip.liftH || 0) + 0.3, z: p.z };
+    }
+// The caddy of old oil carried to the waste drums by the front wall, tipped in, and left beside them
+async function garageOldOil(ctx) {
+      const c = typeof maintOilJob !== 'undefined' && maintOilJob && maintOilJob.caddy;
+      if (!c || !c.parent) return;
+      const spot = hallLiftSpot(wnTrip.lift), at = { x: -13.2, z: 8.9 };
+      await ctx.walk(spot.x - 2.6, spot.z - 1.75);   // (it stands under the vehicle: he pulls it out by its rim from beside it)
+      const from = c.position.clone(), out = hallToWorld(spot.x - 2.0, spot.z - 1.75);
+      await garageStep(ctx, () => ({ x: c.position.x - 0.5, y: c.position.y + 0.2, z: c.position.z }), 'Pulling the caddy out', 1400, k => { c.position.x = from.x + (out.x - from.x) * k; c.position.z = from.z + (out.z - from.z) * k; });
+      if (!(await garageTake(c, c, ctx))) return;
+      await ctx.walk(at.x, at.z);
+      const drum = hallToWorld(-14.3, 8.9);
+      await machineStep({ ...ctx, work: () => { indoorTrip.pose = null; } }, 'Old oil and filter into the waste drum', 2400, null, 'Old oil into the waste drum, old filter in the bin beside it: both go to recycling.');
+      const put = hallToWorld(-14.2, 10.6);
+      await ctx.walk(-13.5, 10.6);
+      c.position.set(put.x, WORKSHOP_PAD_Y + HALL_FLOOR_Y + 0.18, put.z); if (carriedObject) c.userData.oil && (c.userData.oil.visible = false);
+      await garageSetDown(c, ctx);
+    }
 // The side of the car on the lift nearest him, at wheel height (where a wheel or rotor comes off and goes back on)
-function garageCarSide() {
+// (dy over its lowest point; the body itself, not its box: the mirrors stand out 20 cm past the wheels)
+function garageCarSide(dy = 0.55) {
       const v = garageTripVehicle(), mesh = v && typeof vehicleMeshes !== 'undefined' && vehicleMeshes[v.id];
       if (!mesh || typeof keloGroup === 'undefined') return null;
       const b = new THREE.Box3().setFromObject(mesh);
       if (b.isEmpty()) return null;
-      const p = b.clampPoint(new THREE.Vector3(keloGroup.position.x, b.min.y + 0.55, keloGroup.position.z), new THREE.Vector3());
+      const p = b.clampPoint(new THREE.Vector3(keloGroup.position.x, b.min.y + dy, keloGroup.position.z), new THREE.Vector3());
+      const o = new THREE.Vector3(keloGroup.position.x, p.y, keloGroup.position.z), to = new THREE.Vector3(mesh.position.x, p.y, THREE.MathUtils.clamp(o.z, b.min.z + 0.5, b.max.z - 0.5));
+      const hit = new THREE.Raycaster(o, to.sub(o).normalize(), 0, 4).intersectObject(mesh, true).find(h => h.object.visible);
+      if (hit) p.set(hit.point.x, hit.point.y, hit.point.z);
       return { x: p.x, y: p.y, z: p.z };
     }
 // Into his hands: a copy of model (a machine's wheel or rotor), from an object shown at a machine (hidden as his
@@ -207,20 +233,22 @@ const GARAGE_REACH_STEP = 0.4;
 // A part low down (the wheel stood against the bead-breaker pad, on the floor): he squats and leans in to it before
 // his hands take it or let it go (reachPose: a squat below half his shoulder height, a lean when it is out in front),
 // and stands up after. Live, standing, his hands stopped 25.6 cm off the wheel at the pad. Returns the stand-up.
-async function garageBendTo(at) {
+async function garageBendTo(at, size = null) {
       if (typeof indoorTrip === 'undefined' || !indoorTrip.active || !indoorTrip.pos || typeof reachPose !== 'function' || typeof KELO_SHOULDER === 'undefined' || !at) return null;
       let top = null, c = null;
       if (at.isObject3D) {
         at.updateMatrixWorld(true);
         const b = new THREE.Box3().setFromObject(at);
         if (b.isEmpty()) return null;
-        top = b.max.y; c = b.getCenter(new THREE.Vector3());
-      } else if (Number.isFinite(at.y)) { top = at.y; c = at; }
+        top = b.min.y + 0.45 * (b.max.y - b.min.y); c = b.getCenter(new THREE.Vector3());
+      } else if (Number.isFinite(at.y)) {
+        const b = size && size.isObject3D ? new THREE.Box3().setFromObject(size) : null;
+        top = at.y + (b && !b.isEmpty() ? 0.45 * (b.max.y - b.min.y) : 0); c = at;
+      }
       if (top === null) return null;
-      // (his hands go to its upper part: a little under its top)
-      const h = top - 0.08 - indoorTrip.pos.y;
-      if (!(h < KELO_SHOULDER.y * 0.5)) return null;
-      const out = Math.hypot(c.x - indoorTrip.pos.x, c.z - indoorTrip.pos.z);
+      // (his hands go to its sides, a little under its middle: js/kelo-handoff.js keloHandoffSides)
+      const h = top - indoorTrip.pos.y, out = Math.hypot(c.x - indoorTrip.pos.x, c.z - indoorTrip.pos.z);
+      if (!(h < KELO_SHOULDER.y * 0.5) && out < 0.7) return null;
       indoorTrip.pose = () => reachPose(h, out);
       if (typeof tripPause === 'function') await tripPause(600);
       return async () => {
@@ -236,7 +264,7 @@ async function garageTake(model, from, ctx = null) {
       c.userData = { ...c.userData, garagePart: true };
       c.visible = true; c.position.set(0, 0, 0); c.rotation.set(0, 0, 0);
       c.traverse(o => { o.visible = true; });
-      const up = await garageBendTo(from);
+      const up = await garageBendTo(from, model);
       try {
         setCarriedObject(c, 0, { from });
         await keloHandoffSettled();
@@ -254,7 +282,7 @@ async function garageSetDown(part, ctx = null) {
         const b = new THREE.Box3().setFromObject(part), c = b.getCenter(new THREE.Vector3());
         to = { x: c.x, y: b.min.y, z: c.z };
       }
-      const up = await garageBendTo(part && part.isObject3D ? part : to);
+      const up = await garageBendTo(part && part.isObject3D ? part : to, carriedObject);
       try {
         setCarriedObject(null, 0, { to, placed: obj => { if (obj) keloHandoffDispose(obj); if (part && part.isObject3D) part.visible = true; shown = true; } });
         await keloHandoffSettled();
@@ -286,11 +314,6 @@ function garageJaws(u, c) {
         j.position.x = j.userData.rest.x * (1 - 0.2 * c); j.position.z = j.userData.rest.z * (1 - 0.2 * c);
       });
     }
-// The hoist's boom, 0 down to 1 up; the hook hangs plumb from it
-function garageHoistPose(u, k) {
-      u.boom.rotation.x = -0.2 * k;
-      if (u.unit) u.hook.rotation.x = 0.2 * k; else u.hook.position.y = 0.5 * k;
-    }
 function garageLocal(model, p) { model.updateMatrixWorld(true); return p ? model.worldToLocal(new THREE.Vector3(p.x, p.y, p.z)) : new THREE.Vector3(0.38, 0.62, 0.2); }
 
 // Which service a job is: its own, else the one its words name, else an oil change (readiness and the plan agree)
@@ -319,7 +342,11 @@ registerWorkshopMachine({
     const vname = plainItem(v.name).toLowerCase();
     // The lift for it, where he stands beside the vehicle on it, and under it
     const lift = garageLiftFor(v, service), spot = hallLiftSpot(lift), size = vehicleSizeOf(v);
-    const side = { x: spot.x - (size ? Math.min(size.x, size.z) / 2 : 1.4) - 0.75, z: spot.z + (lift === 'lift2' ? 1.5 : 0.9) };
+    const side = { x: spot.x - (size ? Math.min(size.x, size.z) / 2 : 1.4) - 0.75, z: spot.z + (/^(tires|brakes)$/.test(service) ? 2.4 : lift === 'lift2' ? 1.5 : 0.9) };
+    const nose = { x: spot.x - (size ? Math.min(size.x, size.z) / 2 : 1.4) - 0.75, z: spot.z - 2.2 };
+    const low = () => garageCarSide(0.75), hub = () => garageCarSide(0.62), hood = () => garageCarSide(1.6);
+    // (under it, on its lift: the drain plug, over his head)
+    const plug = (dz = 0) => () => garageOilPlug(dz);
     const under = { x: spot.x, z: spot.z - 1.2 };
     // (the column lifts are the hall's own, not a machine of the list: the garage job itself is at them)
     const liftKey = lift === 'columns' ? 'garage' : lift, up = lift === 'lift4' ? 2.6 : 1.9;
@@ -328,7 +355,8 @@ registerWorkshopMachine({
     // Up it goes
     at(liftKey, side, async ctx => {
       useWorkshopSupply('gloves', 1, 'Garage work');
-      await machineStep(ctx, ...(lift === 'lift2' ? ['Lift arms under the jacking points', 1800, null, 'Pads under the pinch welds, all four.'] : lift === 'lift4' ? ['Chocks behind the wheels', 1800, null, 'On the runways, brake on, chocked front and back.'] : ['Rolling the column lifts to the wheels', 2200, null, 'Forks under every tyre, all four columns paired to the console.']));
+      await garageStep(ctx, low, ...(lift === 'lift2' ? ['Lift arms under the jacking points', 1800, null, 'Pads under the pinch welds, all four.'] : lift === 'lift4' ? ['Chocks behind the wheels', 1800, null, 'On the runways, brake on, chocked front and back.'] : ['Rolling the column lifts to the wheels', 2200, null, 'Forks under every tyre, all four columns paired to the console.']));
+      if (service === 'battery') { machineSkill(liftKey, 2); return true; }   // (its hood is at his height on the floor)
       await machineStep(ctx, `Raising the ${vname}`, 100);
       await liftTo(ctx, service === 'oil' || service === 'engine' || service === 'hydraulics' ? up : 1.2, 2800);
       machineSkill(liftKey, 2);
@@ -338,18 +366,17 @@ registerWorkshopMachine({
       at('compressor', null, async ctx => {
         const u = ctx.model.userData;
         useWorkshopSupply('airToolOil', 1, 'Air tools');
-        await machineStep(ctx, 'Starting the compressor', 2200, (k, t) => { u.fan.rotation.y = t * 30; if (u.gauge) u.gauge.rotation.z = -k * 2; }, 'Tank up to 175 psi. A few drops of air tool oil in the wrench.');
+        await garageStep(ctx, () => garageNear(ctx.model), 'Starting the compressor', 2200, (k, t) => { u.fan.rotation.y = t * 30; if (u.gauge) u.gauge.rotation.z = -k * 2; }, 'Tank up to 175 psi. A few drops of air tool oil in the wrench.');
         machineSkill('compressor', 2);
         return true;
       });
-      at('airtools', side, async ctx => {
-        ctx.face(spot.x, spot.z + 1.5);
-        await machineStep(ctx, 'Lug nuts off with the impact wrench', 2400, null, 'Brrrrt! Brrrrt! Four wheels off.');
+      at('airtools', null, async ctx => {
+        await garageWithTool(ctx, ctx.model.userData.impact, side, { x: spot.x, z: side.z }, 'Lug nuts off with the impact wrench', 2400, 'Brrrrt! Brrrrt! Four wheels off.');
         machineSkill('airtools', 2);
         // (a wheel off the hub into his hands, to the tire changer; a rotor for the brake lathe)
         const tc = hallMachineModel(service === 'tires' ? 'tirechanger' : 'brakelathe'), tu = tc && tc.userData;
         const part = tu && (service === 'tires' ? tu.sideWheel || tu.wheel : tu.rotor);
-        if (part) { ctx.say(service === 'tires' ? 'Lifting the wheel off the hub' : 'Taking the rotor off the hub'); await garageTake(part, garageCarSide(), ctx); }
+        if (part) { ctx.say(service === 'tires' ? 'Lifting the wheel off the hub' : 'Taking the rotor off the hub'); const w = service === 'tires' ? hallWheelNear() : null; await garageTake(part, w || garageCarSide(), ctx); if (w && carriedObject) { wnTrip.wheelOff = w.name; hallVehicleParts(vehicleMeshes[v.id]); } }
         return true;
       });
     }
@@ -417,7 +444,9 @@ registerWorkshopMachine({
       at(liftKey, side, async ctx => {
         useWorkshopSupply('brakeCleaner', 1, 'Brakes');
         useWorkshopSupply('brakePads', 1, 'Brakes');
-        await machineStep(ctx, 'Calipers cleaned, new pads in', 3500, null, 'Brake cleaner, new pads, a dab of grease on the slides.');
+        // (the rotor he carried back goes on the hub first)
+        if (typeof carriedObject !== 'undefined' && carriedObject) { const p = garageCarSide(); if (p) await garageSetDown(p, ctx); }
+        await garageStep(ctx, hub, 'Calipers cleaned, new pads in', 3500, null, 'Brake cleaner, new pads, a dab of grease on the slides.');
         return true;
       });
     }
@@ -429,33 +458,49 @@ registerWorkshopMachine({
         const stream = mmCyl(pan, 0.025, 1, 'oil', 0, 0.6, 0);
         stream.visible = false;
         pan.position.set(spot.x, HALL_FLOOR_Y, spot.z - 1.75);
-        host.add(pan);
-        ctx.reach(up + 0.35);
-        await machineStep(ctx, 'Pulling the drain plug', 4000, (k, t) => { stream.visible = k < 0.85; stream.scale.y = 1.6 * (1 - k * 0.3); stream.position.y = 0.11 + stream.scale.y / 2; }, 'Dark and thin. It was overdue.');
+        if (typeof maintOilJob === 'undefined' || !maintOilJob) host.add(pan);   // (else the caddy of js/maintenance.js's own sequence)
+        await garageStep(ctx, plug(), 'Pulling the drain plug', 4000, (k, t) => { stream.visible = k < 0.85; stream.scale.y = 1.6 * (1 - k * 0.3); stream.position.y = 0.11 + stream.scale.y / 2; }, 'Dark and thin. It was overdue.');
         useWorkshopSupply('oilFilter', 1, 'Oil change');
-        await machineStep(ctx, 'Changing the oil filter', 2500, null, 'A smear of fresh oil on the gasket, hand tight plus a quarter.');
+        await garageStep(ctx, plug(0.35), 'Changing the oil filter', 2500, null, 'A smear of fresh oil on the gasket, hand tight plus a quarter.');
         host.remove(pan);
         ctx.idle();
+        // (out from under it before it comes down)
+        await ctx.walk(nose.x, nose.z);
         await liftTo(ctx, 0, 2200);
+        await hallHoodTo(ctx, 1);
         useWorkshopSupply('engineOil', 1, 'Oil change');
-        await machineStep(ctx, 'Filling with fresh 5W-30', 3000, null, 'Right on the full mark.');
+        await garageStep(ctx, hood, 'Filling with fresh 5W-30', 3000, null, 'Right on the full mark.');
+        await hallHoodTo(ctx, 0);
+        await garageOldOil(ctx);
         return true;
       });
     }
     if (service === 'engine') {
-      at('hoist', null, async ctx => {
-        const u = ctx.model.userData;
-        await machineStep(ctx, 'Disconnecting hoses, wiring, mounts', 2500);
-        await liftTo(ctx, 0, 2000);
+      at('hoist', nose, async ctx => {
+        const u = hallMachineModel('hoist').userData;
+        await liftTo(ctx, 0.3, 2000);
+        await hallHoodTo(ctx, 1);
+        await garageStep(ctx, hood, 'Disconnecting hoses, wiring, mounts', 2500);
+        // Rolled up to the nose with its boom over the fender, down onto the engine, up and out with it
+        ctx.say('Rolling the engine hoist to the truck');
+        await hallHoistGo(ctx, 2);
+        await hallHoistBoom(ctx, HOIST_BOOM.up, 'Pumping the boom up', 1800);
+        if (!(await hallHoistGo(ctx, 3))) return false;
+        await hallHoistBoom(ctx, HOIST_BOOM.bay, 'Hook down onto the engine', 1800, 'Chain on both heads, hook in the middle.');
         u.engine.visible = true;
-        await machineStep(ctx, 'Pulling the engine with the hoist', 4500, k => garageHoistPose(u, k));
+        v.engineOut = true;
+        await hallHoistBoom(ctx, HOIST_BOOM.up, 'Pulling the engine with the hoist', 4500);
+        ctx.say('Rolling the engine out');
+        await hallHoistGo(ctx, 2);
+        await hallHoistBoom(ctx, HOIST_BOOM.bay, 'Letting the engine down low', 1500);
+        await hallHoistGo(ctx, 0);
         machineSkill('hoist', 4);
         return true;
       });
       at('partswasher', null, async ctx => {
         const u = ctx.model.userData;
         useWorkshopSupply('solvent', 1, 'Parts washer');
-        if (u.door) await machineStep(ctx, 'Loading the spray cabinet', 2200, k => { u.door.rotation.y = -1.9 * Math.sin(Math.min(1, k * 1.15) * Math.PI); });
+        if (u.door) await garageStep(ctx, () => garageNear(ctx.model), 'Loading the spray cabinet', 2200, k => { u.door.rotation.y = -1.9 * Math.sin(Math.min(1, k * 1.15) * Math.PI); });
         await machineStep(ctx, 'Washing the parts in the spray cabinet', 3500, (k, t) => { if (u.basket) u.basket.rotation.y = t * 0.6; else if (u.brush) u.brush.rotation.z = 0.8 + Math.sin(t * 9) * 0.3; }, 'Hot wash on the timer.');
         machineSkill('partswasher', 3);
         return true;
@@ -463,15 +508,28 @@ registerWorkshopMachine({
       at('press', null, async ctx => {
         const u = ctx.model.userData;
         useWorkshopSupply('gasketSet', 1, 'Engine rebuild');
-        await machineStep(ctx, 'Pressing new bearings in', 3000, k => { garageMove(u.ram, 'y', -Math.sin(k * Math.PI) * 0.15 / (u.unit || 1) * (u.unit ? 1.6 : 3)); });
+        await garageStep(ctx, () => garageNear(ctx.model, 1.9), 'Pressing new bearings in', 3000, k => { garageMove(u.ram, 'y', -Math.sin(k * Math.PI) * 0.15 / (u.unit || 1) * (u.unit ? 1.6 : 3)); });
         machineSkill('press', 3);
         return true;
       });
       at('hoist', null, async ctx => {
         const u = ctx.model.userData;
         useWorkshopSupply('engineOil', 1, 'Engine rebuild');
-        await machineStep(ctx, 'New gaskets, engine back in', 4000, (k) => garageHoistPose(u, 1 - k));
+        await liftTo(ctx, 0.3, 1200);
+        ctx.say('Rolling the engine back to the truck');
+        await hallHoistGo(ctx, 2);
+        await hallHoistBoom(ctx, HOIST_BOOM.up, 'Pumping the engine up', 2000);
+        if (!(await hallHoistGo(ctx, 3))) return false;
+        await hallHoistBoom(ctx, HOIST_BOOM.bay, 'New gaskets, engine back in', 4000);
         u.engine.visible = false;
+        delete v.engineOut;
+        await hallHoistBoom(ctx, HOIST_BOOM.up, 'Boom up, clear of the hood', 1500);
+        await hallHoistGo(ctx, 2);
+        await hallHoistBoom(ctx, HOIST_BOOM.down, 'Boom down', 1200);
+        await hallHoistGo(ctx, 0);
+        await ctx.walk(nose.x, nose.z);
+        await hallHoodTo(ctx, 0);
+        await liftTo(ctx, 0, 1200);
         return true;
       });
     }
@@ -480,8 +538,7 @@ registerWorkshopMachine({
         const u = ctx.model.userData;
         useWorkshopSupply('migWire', 1, 'Frame repair');
         useWorkshopSupply('shieldGas', 1, 'Frame repair');
-        ctx.face(spot.x, spot.z);
-        await machineStep(ctx, 'MIG welding the cracked frame', 4500, (k, t) => {
+        await garageStep(ctx, low, 'MIG welding the cracked frame', 4500, (k, t) => {
           if (u.tip) wsGlowSet(u.tip, Math.random());
           if (typeof wsSpray === 'function') wsSpray(ctx.model, garageLocal(ctx.model, garageCarSide()), { color: 0xffb74d, rate: 3, speed: 1.2, up: 0.9, size: 0.012, floor: 0.02, life: 0.45, max: 36 });
         }, 'Helmet down. A nice stack of dimes.');
@@ -493,35 +550,37 @@ registerWorkshopMachine({
     }
     if (service === 'hydraulics') {
       at(liftKey, under, async ctx => {
-        ctx.reach(up + 0.35);
-        await machineStep(ctx, 'Draining the hydraulic tank', 3500, null, 'Cylinders all retracted first, then the tank drain open. The old fluid goes into the caddy.');
-        await machineStep(ctx, 'New seals on the leaking line, new return filter', 4000, null, 'The weeping fitting gets new O-rings. A fresh return filter while the tank is empty.');
+        await garageStep(ctx, plug(), 'Draining the hydraulic tank', 3500, null, 'Cylinders all retracted first, then the tank drain open. The old fluid goes into the caddy.');
+        await garageStep(ctx, plug(0.35), 'New seals on the leaking line, new return filter', 4000, null, 'The weeping fitting gets new O-rings. A fresh return filter while the tank is empty.');
         ctx.idle();
+        await ctx.walk(side.x, side.z);
         await liftTo(ctx, 0, 2200);
-        await machineStep(ctx, 'Refilling and bleeding the cylinders', 4000, null, 'Filled to the sight glass, every cylinder run end to end to push the air out, then topped up again.');
+        await garageStep(ctx, hood, 'Refilling and bleeding the cylinders', 4000, null, 'Filled to the sight glass, every cylinder run end to end to push the air out, then topped up again.');
         return true;
       });
     }
     if (service === 'battery') {
-      at(liftKey, side, async ctx => {
-        await machineStep(ctx, 'Old battery out, negative first', 2500, null, 'Negative clamp off first, then positive, then the hold-down. Lift with the legs.');
-        await machineStep(ctx, 'Terminals cleaned, new battery in', 3000, null, 'Wire brush on the clamps. New battery in, positive on first, then negative. Hold-down tight.');
-        await machineStep(ctx, 'Starting it, checking the charge', 2000, null, 'It turns over first time, and the voltmeter shows the alternator charging it.');
+      at(liftKey, nose, async ctx => {
+        await hallHoodTo(ctx, 1);
+        await garageStep(ctx, hood, 'Old battery out, negative first', 2500, null, 'Negative clamp off first, then positive, then the hold-down. Lift with the legs.');
+        await garageStep(ctx, hood, 'Terminals cleaned, new battery in', 3000, null, 'Wire brush on the clamps. New battery in, positive on first, then negative. Hold-down tight.');
+        await garageStep(ctx, hood, 'Starting it, checking the charge', 2000, null, 'It turns over first time, and the voltmeter shows the alternator charging it.');
+        await hallHoodTo(ctx, 0);
         return true;
       });
     }
     if (service === 'tires' || service === 'brakes') {
       at('airtools', side, async ctx => {
         // (what he carried back goes on the hub)
-        if (typeof carriedObject !== 'undefined' && carriedObject) { const at = garageCarSide(); if (at) await garageSetDown(at, ctx); }
-        await machineStep(ctx, 'Wheels on, torqued in a star pattern', 2500, null, 'Impact wrench to snug, then the torque wrench: 140 ft-lb.');
+        if (typeof carriedObject !== 'undefined' && carriedObject) { const at = garageCarSide(); if (at) await garageSetDown(at, ctx); wnTrip.wheelOff = null; hallVehicleParts(vehicleMeshes[v.id]); }
+        await garageWithTool(ctx, ctx.model.userData.impact, side, { x: spot.x, z: side.z }, 'Wheels on, torqued in a star pattern', 2500, 'Impact wrench to snug, then the torque wrench: 140 ft-lb.');
         return true;
       });
     }
     // Down it comes (unless it already is)
     at(liftKey, side, async ctx => {
       if (service !== 'oil' && service !== 'engine' && service !== 'hydraulics') await liftTo(ctx, 0, 2200);
-      await machineStep(ctx, lift === 'lift2' ? 'Swinging the arms out' : lift === 'lift4' ? 'Taking the chocks away' : 'Rolling the columns back', 900);
+      await garageStep(ctx, low, lift === 'lift2' ? 'Swinging the arms out' : lift === 'lift4' ? 'Taking the chocks away' : 'Rolling the columns back', 900);
       return true;
     });
     return {

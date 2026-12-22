@@ -2,7 +2,7 @@
 // driven in through the bay door, lifted, worked on with his hands on the parts, backed out. Every rendered frame:
 // his and the vehicle's jump since the last frame, hands to what they reach for.
 //   npm run build:site && node scripts/live-garage-hall.cjs [service=tires] [vehicle name=A pickup truck] [shots dir]
-// Setup (said in every report): free will paused, supplies said to be had, the vehicle given and put in front of the
+// Setup (said in every report): free will paused, noon, supplies said to be had, the vehicle given and put in front of the
 // hall with him beside it, job times shortened (WS_CYCLES garage hours / 600).
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = path.resolve(process.env.SITE || path.join(__dirname, '..', '_site')), PORT = +(process.env.PORT || 8961), [, , SVC = 'tires', NAME = 'A pickup truck', SHOTS = ''] = process.argv;
@@ -20,6 +20,7 @@ server.listen(PORT, async () => {
   if (!(await p.evaluate(() => keloIsFree() && !state.isPracticing && !vehDriveRunning && !state.riding))) { console.log('he never came free: no run', await p.evaluate(() => state.moodTitle)); process.exit(1); }
   console.log('start', JSON.stringify(await p.evaluate(([svc, name]) => {
     state.isBusy = state.isPracticing = state.isBuilding = false;
+    { const cal = ensureCalendar(); cal.epoch -= ((12 - worldNow().hour + 24) % 24) / 24 * WORLD_DAY_MS; applyTimeOfDay(); }
     WS_CYCLES.garage.steps.forEach(s => { s[1] /= 600; });
     state.belongings.push({ name, category: 'vehicle' });
     const v = registerVehicle(name); v.charge = 90; v.fuel = 90; window.__v = v.id;
@@ -34,7 +35,14 @@ server.listen(PORT, async () => {
         if (lk && k.distanceTo(lk) > Math.max(0.5, 9 * dt)) window.__j.push(['kelo', +k.distanceTo(lk).toFixed(2), +dt.toFixed(2), state.moodTitle]);
         if (lv && q && q.distanceTo(lv) > Math.max(0.4, 14 * dt)) window.__j.push(['vehicle', +q.distanceTo(lv).toFixed(2), +dt.toFixed(2), state.moodTitle]);
         lk = k; lv = q; window.__lift = Math.max(window.__lift, wnTrip.liftH || 0); if (wnTrip.lift && wnTrip.active && m && state.riding !== v.id) window.__off = Math.max(window.__off || 0, Math.abs(m.position.y - (WORKSHOP_PAD_Y + HALL_FLOOR_Y + (wnTrip.liftH || 0))));
-        if (keloReach.fn && hallTrip.active && keloReach.w !== 0) { const t = keloReachTargets(); if (t && t.l) { const cm = Math.max(t.l.distanceTo(W(keloLeftHand)), t.r.distanceTo(W(keloRightHand))) / 1.6 * 100, key = (Math.min(keloIK.reachWL, keloIK.reachWR) < 0.95 ? 'on their way or letting go: ' : '') + (carriedObject ? 'carrying: ' : '') + (state.isWalking || (indoorTrip.path && indoorTrip.path.length) ? 'walking: ' : '') + state.moodTitle.replace(/\[Step[^\]]*\] | ·.*/g, ''); (window.__h[key] = window.__h[key] || []).push(cm); } } }
+        // (hands to what they go for: the hand-off's points while he takes or sets down a thing, else the thing he holds, else
+        // the points his hands are held on)
+        if (hallTrip.active) { const H = [W(keloLeftHand), W(keloRightHand)], ho = keloHandoffReach(), t = keloReachTargets(); let cm = null, how = '';
+          if (ho && ho.w > 0.95) { how = 'hand-off: '; cm = Math.max(ho.l ? ho.l.distanceTo(H[0]) : 0, ho.r ? ho.r.distanceTo(H[1]) : 0); }
+          else if (t && keloIK.reachW > 0.95 && !(ho && ho.w > 0.05)) { cm = 0; const l = t.l || t.both, r = t.r || t.both; if (l) cm = Math.max(cm, l.distanceTo(H[0])); if (r) cm = Math.max(cm, r.distanceTo(H[1])); how = (keloReach.held ? 'held: ' : 'control: '); }
+          else if (carriedObject && !ho) { const bx = new THREE.Box3().setFromObject(carriedObject); how = 'carrying: '; cm = Math.max(bx.distanceToPoint(H[0]), bx.distanceToPoint(H[1])); }
+          const key = how + (state.isWalking ? 'walking: ' : '') + state.moodTitle.replace(/\[Step[^\]]*\] | ·.*/g, '');
+          if (cm !== null) (window.__h[key] = window.__h[key] || []).push(cm / 1.6 * 100); else window.__none = (window.__none || 0) + 1; } }
       if (window.__quick && sc === scene) { sc.updateMatrixWorld(); return; } return R(sc, cam); };
     runMachineJob('garage', { vehicle: v, service: svc, supplied: true }).then(r => { window.__res = r === undefined ? 'undefined' : r; }, e => { window.__res = 'error ' + e.message; });
     return { v: v.name, size: vehicleSizeOf(v), lift: garageLiftFor(v, svc) };
@@ -43,7 +51,7 @@ server.listen(PORT, async () => {
   for (let t = 0; t < +(process.env.MAX_S || 420); t++) {
     const s = await p.evaluate(() => { const v = state.vehicles.find(x => x.id === __v), m = vehicleMeshes[__v]; return { step: state.moodTitle, say: (state.speechBubble || '').slice(0, 60), k: keloGroup.position.toArray().map(x => +x.toFixed(1)), v: m.position.toArray().map(x => +x.toFixed(1)), lift: +(wnTrip.liftH || 0).toFixed(1), carry: Boolean(carriedObject), res: __res }; });
     if (s.step !== last) { console.log(`${t}s`, JSON.stringify(s)); last = s.step;
-      if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); const url = await p.evaluate(() => { const k = keloGroup.position, r = camera.clone(); r.near = 0.1; r.position.set(k.x - 5, k.y + 4.5, k.z + 6); r.lookAt(k.x + 1, k.y + 1, k.z - 1); r.updateMatrixWorld(); renderer.render(scene, r); return renderer.domElement.toDataURL('image/jpeg', 0.85); }); fs.writeFileSync(path.join(SHOTS, `${String(++n).padStart(2, '0')}-${s.step.replace(/[^a-z]+/gi, '-').slice(0, 40)}.jpg`), Buffer.from(url.split(',')[1], 'base64')); } }
+      if (SHOTS) { await p.waitForTimeout(500); fs.mkdirSync(SHOTS, { recursive: true }); const url = await p.evaluate(() => { const k = keloGroup.position, r = camera.clone(); r.near = 0.1; const f = keloGroup.rotation.y, a = f + 2.2; r.position.set(k.x + Math.sin(a) * 4.2, k.y + 3.1, k.z + Math.cos(a) * 4.2); r.lookAt(k.x + Math.sin(f) * 0.8, k.y + 1.3, k.z + Math.cos(f) * 0.8); r.updateMatrixWorld(); const q0 = window.__quick; window.__quick = false; renderer.render(scene, r); window.__quick = q0; return renderer.domElement.toDataURL('image/jpeg', 0.85); }); fs.writeFileSync(path.join(SHOTS, `${String(++n).padStart(2, '0')}-${s.step.replace(/[^a-z]+/gi, '-').slice(0, 40)}.jpg`), Buffer.from(url.split(',')[1], 'base64')); } }
     if (s.res !== null) break;
     await p.waitForTimeout(700);
   }

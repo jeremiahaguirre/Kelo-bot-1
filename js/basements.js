@@ -274,6 +274,9 @@ function updateIndoorTrip(t) {
       }
       const walking = Boolean(trip.path) && !hold;
       state.isWalking = walking;
+      // (rolling something on its wheels he keeps facing it, and pulling it he walks backward: js/garagehall.js hoist)
+      if (trip.faceFn) trip.rotY = trip.faceFn();
+      keloAnim.back = Boolean(walking && trip.faceFn && trip.back);
       keloAnim.mode = walking ? 'walk' : trip.pose ? 'other' : 'idle';
       if (!walking && trip.pose) trip.pose(t);
       trip.crouch = dampTo(trip.crouch, walking ? 0 : trip.crouchTarget, 6, dt || 1 / 60);

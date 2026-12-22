@@ -232,14 +232,14 @@ function keloMcPose(a, dt, v, cycW, turnW, walking, yawRate) {
       a.mcStride = a.mcStride ? dampTo(a.mcStride, want, 4, dt) : want;
       const stride = a.mcStride;
       f = Math.max(0.15, Math.min(3.8, v / stride));
-      a.phase += Math.PI * 2 * f * dt;
+      a.phase += Math.PI * 2 * f * dt * (a.back ? -1 : 1);   // (backward: the same steps the other way round)
       let u = ((a.phase / (Math.PI * 2)) % 1 + 1) % 1;
 
       // Setting off: the start clip, by the distance covered (before his first foot lifts it may run
       // ahead on the clock: that is only his weight shifting)
       const S = C.start;
       let M = a.mcStart;
-      if (M && (!walking || (turnW > 0.3 && a.turn && !a.turn.end))) M = a.mcStart = null;
+      if (M && (!walking || a.back || (turnW > 0.3 && a.turn && !a.turn.end))) M = a.mcStart = null;
       let startW = 0;
       if (M) {
         M.d += v * dt / L;

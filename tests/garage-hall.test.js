@@ -75,4 +75,26 @@ describe('the garage hall', () => {
     assert.deepEqual(r.oil, ['lift4', 'lift4', 'lift4']);
     assert.deepEqual(r.body, ['lift4', 'hallmig', 'lift4']);
   });
+  it('the engine hoist\'s way from its parking spot to the truck: its legs and he keep clear, its hook over the engine bay', () => {
+    const r = J(`(() => { const out = [], spot = hallLiftSpot('lift2'), others = [...garageHallMachineKeys().filter(d => d.key !== 'hoist').flatMap(hallMachineCircles), ...hallFixedCircles()], home = { ...WORKSHOP_MACHINES.hoist.at };
+      const S = WORKSHOP_MACHINES.hoist.size, P = HOIST_WAY.flatMap((a, i) => { const b = HOIST_WAY[i + 1] || a; return Array.from({ length: 20 }, (_, k) => ({ x: a.x + (b.x - a.x) * k / 20, z: a.z + (b.z - a.z) * k / 20, ry: a.ry + (b.ry - a.ry) * k / 20 })); });
+      let hoist = 9, him = 9;
+      P.forEach(p => { hallHoistSet(p.x, p.z, p.ry); const s = WORKSHOP_MACHINES.hoist.stand;
+        others.forEach(c => { const dx = c.x - p.x, dz = c.z - p.z, a = Math.abs(dx * Math.cos(p.ry) - dz * Math.sin(p.ry)) - S.w / 2, b = Math.abs(dx * Math.sin(p.ry) + dz * Math.cos(p.ry)) - S.d / 2; hoist = Math.min(hoist, Math.hypot(Math.max(0, a), Math.max(0, b)) - c.r + 0.2); him = Math.min(him, Math.hypot(c.x - s.x, c.z - s.z) - c.r); }); });
+      const m = hallModels.hoist, L = HOIST_WAY[3]; hallHoistSet(L.x, L.z, L.ry); hallHoistPose(m.userData, HOIST_BOOM.bay); m.updateMatrixWorld(true); const h = new THREE.Box3().setFromObject(m.userData.hook, true).getCenter(new THREE.Vector3());
+      m.userData.engine.visible = true; hallHoistPose(m.userData, HOIST_BOOM.up); m.updateMatrixWorld(true); const low = new THREE.Box3().setFromObject(m.userData.engine, true).min.y - (wnBuilt.hall.position.y + HALL_FLOOR_Y);
+      m.userData.engine.visible = false; hallHoistPose(m.userData, 0); hallHoistSet(home.x, home.z, home.ry);
+      return { hoist, him, hook: [h.x - GARAGE_HALL.x - spot.x, h.z - GARAGE_HALL.z - spot.z], low, home, at: WORKSHOP_MACHINES.hoist.at }; })()`);
+    assert.ok(r.hoist > 0.05, 'hoist clearance ' + r.hoist);
+    assert.ok(r.him > 0.1, 'his clearance ' + r.him);
+    assert.ok(Math.abs(r.hook[0]) < 0.4 && r.hook[1] < -2 && r.hook[1] > -3.3, 'hook over the engine bay ' + r.hook);
+    assert.ok(r.low > 1.65 + 0.3, 'the engine clears the hood and fenders: ' + r.low);
+    assert.deepEqual(r.at, r.home);
+  });
+  it('a wheel low at the pad: he squats to its middle, and an engine out of its truck hangs on the hoist after a reload', async () => {
+    const r = J(`(() => { const keep = state.vehicles, old = hallModels.hoist; state.vehicles = [{ id: 'e', name: 'A pickup', x: 0, z: 0, engineOut: true, hallStay: { x: 1, z: 1 } }]; old.parent.remove(old); delete hallModels.hoist;
+      const m = hallMachineModel('hoist'), o = { vis: m.userData.engine.visible, a: m.userData.boomA }; m.userData.engine.visible = false; hallHoistPose(m.userData, 0); state.vehicles = keep; return o; })()`);
+    assert.equal(r.vis, true);
+    assert.equal(r.a, 0.126);
+  });
 });

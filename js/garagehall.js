@@ -52,6 +52,8 @@ function hallMachineModel(key) {
       m.userData.machineKey = key;
       room.add(m);
       hallModels[key] = m;
+      // (an engine out of its truck in an unfinished job hangs on the hoist, a reloaded game too)
+      if (key === 'hoist' && m.userData.engine && (state.vehicles || []).some(v => v.engineOut)) { m.userData.engine.visible = true; hallHoistPose(m.userData, HOIST_BOOM.bay); }
       return m;
     }
 // (the real model came after the stand-in was built: rebuilt, unless he is at it)
@@ -161,8 +163,181 @@ if (typeof renderVehicles3D === 'function') {
     hallBaseRenderVehicles();
     const v = wnTrip.active && wnTrip.lift && wnTrip.vehicle, mesh = v && vehicleMeshes[v.id];
     if (mesh && state.riding !== v.id) hallHoldVehicle(mesh, wnTrip.liftH || 0);
+    if (mesh) hallVehicleParts(mesh);
   };
 }
+
+// --- The vehicle's own parts during a job --------------------------------------------------------------
+// wnTrip.wheelOff: the wheel he took off (its node's name, not drawn while it is at the tire changer); wnTrip.hoodK: the
+// hood 0 shut .. 1 open. Kept on the trip, so a vehicle drawn anew in mid job looks the same.
+function hallVehicleParts(mesh) {
+      mesh.traverse(o => { if (/^vglb:wheel_/.test(o.name)) o.visible = o.name !== wnTrip.wheelOff; });
+      if (wnTrip.hoodK > 0) hallHood(mesh, wnTrip.hoodK);
+    }
+function hallWheelNear() {
+      const mesh = wnTrip.vehicle && vehicleMeshes[wnTrip.vehicle.id], p = new THREE.Vector3();
+      let best = null, bd = 2.2;
+      if (mesh) mesh.traverse(o => { if (!/^vglb:wheel_/.test(o.name)) return; const d = new THREE.Box3().setFromObject(o).getCenter(p).setY(keloGroup.position.y).distanceTo(keloGroup.position); if (d < bd) { bd = d; best = o; } });
+      return best;
+    }
+// The hood of a truck, opened: the body is one piece, so its flat hood gets a panel in the body's own paint, hinged at the
+// windshield, and the dark engine bay it uncovers. Measured on the model (in the mesh's own space, its nose toward -x or +x)
+function hallHoodSpec(mesh) {
+      if (mesh.userData.hoodSpec !== undefined) return mesh.userData.hoodSpec;
+      let paint = null, body = null;
+      mesh.traverse(o => { if (!paint && o.isMesh && /^body_paint/.test(o.name)) { paint = o.material; body = o; } });
+      if (!body) return null;   // (not loaded yet, or no body of one paint: no hood drawn open)
+      mesh.updateMatrixWorld(true);
+      const ray = new THREE.Raycaster(), F = new THREE.Vector3(0, 0, -1), q = mesh.getWorldQuaternion(new THREE.Quaternion()).invert(), nose = F.applyQuaternion(q).x >= 0 ? 1 : -1;
+      const top = x => { const o = mesh.localToWorld(new THREE.Vector3(x, 6, 0.3)); ray.set(o, new THREE.Vector3(0, -1, 0)); const h = ray.intersectObject(body, false)[0]; return h ? mesh.worldToLocal(h.point.clone()).y : null; };
+      // (from the nose back: the flat stretch before the windshield; it slopes a little)
+      let x0 = null, x1 = null, y0 = 0, y1 = 0;
+      for (let d = 5; d > 0; d -= 0.05) {
+        const h = top(nose * d), n = top(nose * (d - 0.05));
+        if (h !== null && h > 1.2 && n !== null && Math.abs(n - h) < 0.02) { if (x0 === null) { x0 = d; y0 = h; } x1 = d - 0.05; y1 = n; } else if (x0 !== null) { if (x0 - x1 > 0.8) break; x0 = null; }
+      }
+      return (mesh.userData.hoodSpec = x0 !== null && x0 - x1 > 0.8 ? { nose, x0, x1, y0, y: y1, a: Math.atan2(y1 - y0, x0 - x1), w: 2.3, paint } : null);
+    }
+function hallHood(mesh, k) {
+      const S = hallHoodSpec(mesh);
+      if (!S) return;
+      let h = mesh.userData.hood;
+      if (!h) {
+        const L = S.x0 - S.x1, g = new THREE.Group(), lid = new THREE.Group();
+        const bay = mmBox(g, L, 0.004, S.w, 'black', S.nose * (S.x0 + S.x1) / 2, (S.y + S.y0) / 2 + 0.004, 0);
+        bay.rotation.z = -S.nose * S.a;
+        lid.position.set(S.nose * S.x1, S.y + 0.012, 0);
+        const panel = mmBox(lid, L, 0.03, S.w, 'steel', S.nose * L / 2, 0, 0);
+        panel.material = S.paint;
+        g.add(lid); mesh.add(g);
+        h = mesh.userData.hood = { g, lid, bay, nose: S.nose, a: S.a };
+      }
+      h.g.visible = k > 0.001;
+      h.lid.rotation.z = h.nose * (1.15 * k - h.a);
+    }
+async function hallHoodTo(ctx, k1) {
+      const mesh = () => vehicleMeshes[wnTrip.vehicle.id], k0 = wnTrip.hoodK || 0;
+      if (!mesh() || !hallHoodSpec(mesh()) || Math.abs(k1 - k0) < 0.01) return;
+      const S = hallHoodSpec(mesh());
+      // (by its front edge, from beside the nose)
+      const edge = () => { const h = mesh().userData.hood, L = S.x0 - S.x1; if (!h) return mesh().localToWorld(new THREE.Vector3(S.nose * S.x0, S.y, 0)); h.lid.updateMatrixWorld(true); return h.lid.localToWorld(new THREE.Vector3(S.nose * L * 0.96, 0, -S.nose * 1.0)); };
+      await garageStep(ctx, () => { const p = edge(), top = indoorTrip.pos.y + 3.1; if (p.y > top) p.y = top; return p; }, k1 ? 'Opening the hood' : 'Shutting the hood', 1600, k => { wnTrip.hoodK = Math.max(0.0011, k0 + (k1 - k0) * k * k * (3 - 2 * k)); hallHood(mesh(), wnTrip.hoodK); });
+      wnTrip.hoodK = k1; hallHood(mesh(), k1);
+    }
+
+// --- His hands on the work ------------------------------------------------------------------------------
+// One step of a job with both hands on a point (point() in the world, read every frame): he steps up to it, squats or
+// leans to it, and his hands work round it. Without a point: the step as it is.
+async function garageStep(ctx, point, title, ms, anim = null, speech = null) {
+      const p = typeof point === 'function' ? point() : null;
+      if (!p || typeof wshHands !== 'function' || !indoorTrip.active) return machineStep(ctx, title, ms, anim, speech);
+      await garageStepTo(ctx, p);
+      const G = ctx.site.group.position, pos = indoorTrip.pos;
+      ctx.face(p.x - G.x, p.z - G.z);
+      const pose = () => { const q = point() || p; reachPose(q.y - pos.y, Math.hypot(q.x - pos.x, q.z - pos.z)); };
+      const t0 = performance.now(), l = new THREE.Vector3(), r = new THREE.Vector3();
+      const free = wshHands(() => {
+        const q = point() || p, t = (performance.now() - t0) / 1000, f = indoorTrip.rotY, sx = Math.cos(f) * 0.13, sz = -Math.sin(f) * 0.13;
+        l.set(q.x - sx, q.y + 0.03 * Math.sin(t * 3), q.z - sz); r.set(q.x + sx, q.y + 0.04 * Math.sin(t * 4 + 1), q.z + sz);
+        return { l, r };
+      });
+      indoorTrip.pose = pose;
+      try {
+        if (indoorTrip.pos.y + KELO_SHOULDER.y * 0.5 > p.y) await ctx.wait(500);
+        await machineStep({ ...ctx, work: () => { indoorTrip.pose = pose; } }, title, ms, anim, speech);
+      } finally { free(); indoorTrip.pose = null; indoorTrip.crouchTarget = 0; }
+    }
+// The near face of a machine at a height over the floor (units)
+function garageNear(model, h = 1.7) {
+      const b = new THREE.Box3().setFromObject(model), k = keloGroup.position;
+      return b.clampPoint(new THREE.Vector3(k.x, wnBuilt.hall.position.y + HALL_FLOOR_Y + h, k.z), new THREE.Vector3());
+    }
+// A tool off its cart, carried to the vehicle, used there, and hung back
+async function garageWithTool(ctx, node, stand, face, title, ms, speech) {
+      const st = machineStand(ctx.def), k = hallHere(ctx.site);
+      if (Math.hypot(k.x - st.x, k.z - st.z) > 0.6) await ctx.walk(st.x, st.z);
+      ctx.face(ctx.def.at.x, ctx.def.at.z);
+      const got = node && await garageTake(node, node, ctx);
+      // (both hands on the tool while he has it)
+      const bx = new THREE.Box3(), l = new THREE.Vector3(), r = new THREE.Vector3();
+      const free = got ? wshHands(() => {
+        if (!carriedObject) return null;
+        bx.setFromObject(carriedObject).getCenter(l);
+        const f = keloGroup.rotation.y; r.copy(l).x += Math.cos(f) * 0.07; r.z -= Math.sin(f) * 0.07; l.x -= Math.cos(f) * 0.07; l.z += Math.sin(f) * 0.07;
+        return { l, r };
+      }) : null;
+      await ctx.walk(stand.x, stand.z);
+      const p = garageCarSide();
+      if (p) await garageStepTo(ctx, p);
+      ctx.face(face.x, face.z);
+      await machineStep({ ...ctx, work: () => { indoorTrip.pose = null; } }, title, ms, null, speech);
+      if (got) { await ctx.walk(st.x, st.z); ctx.face(ctx.def.at.x, ctx.def.at.z); free(); await garageSetDown(node, ctx); }
+      await ctx.walk(stand.x, stand.z);
+      ctx.face(face.x, face.z);
+    }
+
+// --- The engine hoist, rolled to the truck ---------------------------------------------------------------
+// Parked by the front wall between bays 3 and 4; pushed down the gap between them, turned, and on toward the nose from the
+// side, its legs under the bumper and its hook over the engine bay. He holds its mast; it goes as far as he walks.
+const HOIST_GAP = 1.82;
+const HOIST_WAY = [{ x: 8.1, z: 10.2, ry: Math.PI }, { x: 8.1, z: 1, ry: Math.PI }, { x: 8.1, z: 1, ry: 1.159 }, { x: 11.34, z: 2.41, ry: 1.159 }];
+const HOIST_BOOM = { down: 0, bay: 0.126, up: 0.95 };   // the boom's angle: level, the engine resting in its bay, over the fenders
+let hallHoistAt = 0;
+function hallHoistSet(x, z, ry) {
+      const d = WORKSHOP_MACHINES.hoist, m = hallMachineModel('hoist');
+      Object.assign(d.at, { x, z, ry });
+      d.stand = { x: x - Math.sin(ry) * HOIST_GAP, z: z - Math.cos(ry) * HOIST_GAP };
+      if (m) { m.position.x = x; m.position.z = z; m.rotation.y = ry; }
+    }
+function hallHoistHands(m, pump = 0) {
+      const t0 = performance.now();
+      return wshHands(() => ({ l: wshWorld(m, -0.08, 1.75, -1.03), r: wshWorld(m, 0.08, 1.5 + pump * 0.12 * Math.sin((performance.now() - t0) / 1000 * 7), -1.03) }));
+    }
+async function hallHoistGo(ctx, to) {
+      const d = WORKSHOP_MACHINES.hoist, m = hallMachineModel('hoist');
+      if (!m || !indoorTrip.active) return false;
+      if (Math.hypot(hallHere(ctx.site).x - d.stand.x, hallHere(ctx.site).z - d.stand.z) > 0.05) { await ctx.walk(d.stand.x, d.stand.z); await tripWalk([ctx.world(d.stand.x, d.stand.z)]); }
+      ctx.face(d.at.x, d.at.z);
+      let follow = null;
+      const grips = hallHoistHands(m), kept = keloReach.fn;
+      const fn = () => { if (follow) follow(); return kept(); };
+      setKeloReach(fn, 30 * 60000, { held: true });
+      const iv = setInterval(() => { if (follow) follow(); }, 16);
+      indoorTrip.faceFn = () => Math.atan2(d.at.x + ctx.site.group.position.x - indoorTrip.pos.x, d.at.z + ctx.site.group.position.z - indoorTrip.pos.z);
+      try {
+        await ctx.wait(500);
+        while (hallHoistAt !== to && indoorTrip.active) {
+          const next = hallHoistAt + Math.sign(to - hallHoistAt), W = HOIST_WAY[next], pts = [];
+          if (Math.hypot(W.x - d.at.x, W.z - d.at.z) > 0.02) {
+            const ry = d.at.ry, fx = Math.sin(ry), fz = Math.cos(ry);
+            indoorTrip.back = (W.x - d.at.x) * fx + (W.z - d.at.z) * fz < 0;
+            follow = () => { const k = hallHere(ctx.site); hallHoistSet(k.x + fx * HOIST_GAP, k.z + fz * HOIST_GAP, ry); };
+            pts.push({ x: W.x - fx * HOIST_GAP, z: W.z - fz * HOIST_GAP });
+          } else {
+            const c = { x: d.at.x, z: d.at.z }, r0 = d.at.ry, da = Math.atan2(Math.sin(W.ry - r0), Math.cos(W.ry - r0)), n = Math.ceil(Math.abs(da) / 0.1);
+            indoorTrip.back = false;
+            follow = () => { const k = hallHere(ctx.site); hallHoistSet(c.x, c.z, Math.atan2(c.x - k.x, c.z - k.z)); };
+            for (let i = 1; i <= n; i++) { const f = r0 + da * i / n; pts.push({ x: c.x - Math.sin(f) * HOIST_GAP, z: c.z - Math.cos(f) * HOIST_GAP }); }
+          }
+          await tripWalk(pts.map(p => ctx.world(p.x, p.z)), 1.8);
+          if (!indoorTrip.active) return false;
+          follow(); follow = null;
+          hallHoistSet(W.x, W.z, W.ry);
+          hallHoistAt = next;
+        }
+      } finally { clearInterval(iv); clearKeloReach(fn); grips(); indoorTrip.faceFn = null; indoorTrip.back = false; }
+      return true;
+    }
+// The boom pumped up, or let down on its valve, his hands at the jack
+async function hallHoistBoom(ctx, a1, title, ms, speech = null) {
+      const m = hallMachineModel('hoist'), u = m.userData, a0 = u.boomA || 0;
+      const free = hallHoistHands(m, a1 > a0 ? 1 : 0);
+      try {
+        await machineStep({ ...ctx, work: () => { indoorTrip.pose = null; } }, title, ms, k => hallHoistPose(u, a0 + (a1 - a0) * k * k * (3 - 2 * k)), speech);
+      } finally { free(); }
+      hallHoistPose(u, a1);
+    }
+function hallHoistPose(u, a) { u.boomA = a; u.boom.rotation.x = -a; if (u.unit) u.hook.rotation.x = a; else u.hook.position.y = 1.6 * Math.sin(a); }
 
 // --- The visit ----------------------------------------------------------------------------------------
 // plan.vehicle: driven in, worked on, driven out and home. A machine left running (plan.leave) leaves the vehicle on
@@ -269,7 +444,8 @@ async function runGarageHallVisit(plan) {
             } else { v.hallStay = home; keloCantReach(v); }
           } catch (e) { console.warn('garage hall drive out', e); }
         }
-        Object.assign(wnTrip, { active: false, vehicle: null, trailer: null, lift: null, liftH: 0, size: null });
+        if (v && vehicleMeshes[v.id]) { wnTrip.wheelOff = null; hallVehicleParts(vehicleMeshes[v.id]); }
+        Object.assign(wnTrip, { active: false, vehicle: null, trailer: null, lift: null, liftH: 0, size: null, hoodK: left ? wnTrip.hoodK : 0, wheelOff: null });
         wnShowInsides(false);
       }
       if (v && inHall && !left && !v.hallStay && Math.hypot(v.x - home.x, v.z - home.z) > 3) {
@@ -314,6 +490,7 @@ function garageMigrateSave() {
       (state.vehicles || []).forEach(v => {
         if (!Number.isFinite(v.x) || !Number.isFinite(v.z)) return;
         const job = cycles.some(c => c.key === 'garage' && c.job && c.job.vehicle && c.job.vehicle.id === v.id);
+        if (!job && v.engineOut) delete v.engineOut;
         if (v.hallStay && !job) { delete v.hallStay; yard(v); }
         else if (Math.abs(v.x - S.x) < S.w / 2 && Math.abs(v.z - S.z) < S.d / 2) yard(v);
       });

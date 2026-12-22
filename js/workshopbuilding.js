@@ -2374,9 +2374,9 @@ async function wsShortestWayOut(site, here, exits, len) {
       for (const e of near) {
         if (best && crow(e) >= best.n) break;
         // (the same rooms to spare as routeInsideOrNull, most first)
-        for (const room of site.bodyRoom || INDOOR_BODY_ROOM.map(r => r / k)) {
+        for (const [room, bare] of [false, true].flatMap(q => (site.bodyRoom || INDOOR_BODY_ROOM.map(r => r / k)).map(r => [r, q]))) {
           await tripPause(16);
-          const route = await routeInsideOverFrames(routeInsideWith(site, here, e.hub, room, true));
+          const route = await routeInsideOverFrames(routeInsideWith(site, here, e.hub, room, true, bare));
           if (!route) continue;
           const n = len(here, route);
           if (!best || n < best.n) best = { e, route, n };
@@ -2454,9 +2454,9 @@ function wsObstacles(floor) {
 // routeInsideOrNull over frames: a few ms of one, and a frame between its searches (one for each amount of room to spare: 92 ms when the first three fail)
 async function wsRouteInside(site, a, b) {
       const k = siteScale(site) || 1, rooms = site.bodyRoom || INDOOR_BODY_ROOM.map(r => r / k);
-      for (let i = 0; i < rooms.length; i++) {
+      for (let i = 0; i < rooms.length * 2; i++) {   // (the second round: js/basements.js routeInsideOrNull)
         if (i) await tripPause(16);
-        const route = await routeInsideOverFrames(routeInsideWith(site, a, b, rooms[i], true));
+        const route = await routeInsideOverFrames(routeInsideWith(site, a, b, rooms[i % rooms.length], true, i >= rooms.length));
         if (route) return route;
       }
       return null;

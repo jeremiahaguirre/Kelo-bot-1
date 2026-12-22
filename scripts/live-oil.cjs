@@ -2,6 +2,7 @@
 // the last step. Every frame: his jump, the things' jumps (pan, dolly, wrenches, filters, jug), what shows up or goes away, hands to
 // what they go for.   node scripts/live-oil.cjs [vehicle=A pickup truck] [shots dir]
 //   TO=<step pattern> (stops there: stages run side by side), SITE, FAST=8 (job minutes / 8), DONE='{"drained":1}' or PIT=1 (an old save's v.hallWork.oil step), MAX_S=240, DRAW=1 (drawn)
+//   SERVICE=hydraulics|tires (another job than the oil change, js/trackservice.js), DRIVE=1: driven in from the yard and out again, not standing in its bay
 //   SKIP=1|2: only a stage of it, for working on it (see below); no proof of the whole
 //   PICS=<step pattern>: pictures at those steps only (a software-drawn picture takes several seconds)
 // Setup (said in every report): free will paused, noon in July, supplies said to be had, the vehicle put on its spot in the hall as left there
@@ -38,23 +39,23 @@ const [, , NAME = 'A pickup truck', SHOTS = ''] = process.argv, FAST = +(process
   await p.goto(`http://127.0.0.1:${srv.address().port}/`, { waitUntil: 'load', timeout: 120000 });
   await p.waitForFunction(() => typeof keloGroup !== 'undefined' && keloGroup && renderer.info.render.frame > 10, null, { timeout: 120000 });
   await p.waitForTimeout(500);
-  const start = await p.evaluate(async ([name, fast, done, pit, draw, skip, shots, old]) => {
+  const start = await p.evaluate(async ([name, fast, done, pit, draw, skip, shots, old, service, drive]) => {
     const cal = ensureCalendar(); cal.epoch -= ((12 - worldNow().hour + 24) % 24) / 24 * WORLD_DAY_MS; cal.epoch -= ((190 - worldNow().dayOfYear + 365) % 365) * WORLD_DAY_MS; applyTimeOfDay();
     const R = renderer.render.bind(renderer); window.__R = R; window.__quick = !draw; window.__draw = draw || shots;
     state.isBusy = state.isPracticing = state.isBuilding = false; missingFor = () => ({ materials: [], tools: [] }); machineReady = () => true; maintPartsMissing = () => [];
     const J0 = jobMinutesMs; jobMinutesMs = m => J0(m) / fast;
     if (!old) state.belongings.push({ name, category: 'vehicle' }); const v = old ? state.vehicles.find(q => q.name === name && q.hallWork) : registerVehicle(name); v.charge = v.fuel = 90; window.__v = v.id; renderVehicles3D(); const loaded = old ? { at: [v.x, v.z], work: { ...v.hallWork }, oil: v.maint && v.maint.oilLevel } : null;
     await new Promise(r => setTimeout(r, 4000)); renderVehicles3D();
-    if (done) v.oilDone = JSON.parse(done); if (pit) v.hallWork = { oil: +pit };
-    const lift = garageLiftFor(v, 'oil'), sp = hallLiftSpot(lift), at = hallToWorld(sp.x, sp.z); if (!old) Object.assign(v, { x: at.x, z: at.z, rotY: Math.PI / 2, hallStay: { x: 104, z: -80, rotY: Math.PI / 2 } }); renderVehicles3D();
+    if (done) v[service === 'oil' ? 'oilDone' : service === 'tires' ? 'trackDone' : 'hydDone'] = JSON.parse(done); if (pit) v.hallWork = { oil: +pit };
+    const lift = garageLiftFor(v, service), sp = hallLiftSpot(lift), at = hallToWorld(sp.x, sp.z); if (!old) Object.assign(v, { x: at.x, z: at.z, rotY: Math.PI / 2, hallStay: { x: 104, z: -80, rotY: Math.PI / 2 } }); if (drive) { const f = garageHallBays().find(z => z.key === 'g2').front; Object.assign(v, { x: f.x, z: f.z + 8, rotY: Math.PI / 2 }); delete v.hallStay; readyToOperate = () => true; } renderVehicles3D();
     buildGarageHall3D(); await oilKitBuild();
-    const o = old ? { ...boardingSpot(v) } : { x: GARAGE_HALL.x + GARAGE_HALL_BAYS[3].x, z: GARAGE_HALL.z + GARAGE_HALL.d / 2 + 2.5 }; state.botPos = { ...o }; state.targetPos = { ...o }; keloGroup.position.set(o.x, getIslandGroundHeight(o.x, o.z), o.z); keloSimSnap();
+    const o = old || drive ? { ...boardingSpot(v) } : { x: GARAGE_HALL.x + GARAGE_HALL_BAYS[3].x, z: GARAGE_HALL.z + GARAGE_HALL.d / 2 + 2.5 }; state.botPos = { ...o }; state.targetPos = { ...o }; keloGroup.position.set(o.x, getIslandGroundHeight(o.x, o.z), o.z); keloSimSnap();
     Object.assign(window, { __j: [], __h: {}, __far: [], __res: null, __f: 0, __t0: performance.now(), __pop: [] });
     const W = q => q.getWorldPosition(new THREE.Vector3()); let last = {}, seen = {}, lt = performance.now();
     const palm = h => h.localToWorld(new THREE.Vector3(0, -KELO_PALM, 0));
     renderer.render = (sc, cam) => {
       if (sc === scene) { __f++; const now = performance.now(), dt = Math.max(0.016, (now - lt) / 1000); lt = now; const T = { kelo: keloGroup }, K = oilKit, J = oilJob;
-        if (K) Object.assign(T, { pan: K.pan.g, dolly: K.dolly.g, wrench: K.tools.wrench.g, filterWrench: K.tools.filterWrench.g, nozzle: K.nozzle, jug: K.jug, funnel: K.funnel }); if (J && J.can) T.can = J.can; if (J && J.plug) T.plug = J.plug;
+        if (K) Object.assign(T, { pan: K.pan.g, dolly: K.dolly.g, wrench: K.tools.wrench.g, filterWrench: K.tools.filterWrench.g, nozzle: K.nozzle, jug: K.jug, funnel: K.funnel }); if (K && K.hyd) Object.assign(T, { hyd: K.hyd.g, hydNozzle: K.hyd.nozzle.g }); if (typeof trackKit !== 'undefined' && trackKit) T.gun = trackKit.gun; { const m = vehicleMeshes[v.id], u = m && m.userData; if (m && wnTrip.active) { if (u.boom) T.stick = u.stick; if (u.blade) T.blade = u.blade; } } if (J && J.can) T.can = J.can; if (J && J.plug) T.plug = J.plug;
         for (const [n, o] of Object.entries(T)) { let vis = true; for (let q = o; q; q = q.parent) { if (!q.visible) vis = false; if (!q.parent && q !== scene) vis = false; } const c = W(o), d = last[n] && vis && seen[n] ? c.distanceTo(last[n]) : 0; if (d > Math.max(n === 'kelo' && state.riding ? 0.5 : 0.25, 6 * dt)) __j.push([n, +d.toFixed(2), +dt.toFixed(3), state.moodTitle.slice(0, 44), Math.round((now - __t0) / 100) / 10, state.riding ? 'riding' : 'on foot', +c.x.toFixed(1), +c.z.toFixed(1)]); last[n] = c; seen[n] = vis; }
         // (parts that change hands: how many there are to see, on the grate, the shelf, the machine, in his hands)
         if (K) { const n = [K.filterNew, K.filterOld, K.airNew, K.airOld, K.shelfFilter, K.shelfAir, K.jug].map(q => +q.visible).join('') + (J && J.can && J.can.parent ? +J.can.visible : '-') + (carriedObject ? 'C' : '.') + (keloHand.down ? 'd' : '') + (keloHand.up ? 'u' : ''); if (n !== window.__n) { __pop.push([Math.round((now - __t0) / 100) / 10, n, state.moodTitle.slice(0, 40)]); window.__n = n; } }
@@ -68,9 +69,9 @@ const [, , NAME = 'A pickup truck', SHOTS = ''] = process.argv, FAST = +(process
       if (skip === '1') oilBringPan = async () => { const K = oilKit, s = oilJob.S.heavy ? [1, 1, 1] : [0.68, 0.42, 0.68]; [K.filterNew, K.filterOld].forEach(f => f.scale.set(...s)); K.filterNew.visible = K.airNew.visible = true; K.shelfFilter.visible = K.shelfAir.visible = false; oilPut(K.pan, oilJob.S.pan); return true; };
     }
     window.__warp = true;
-    runMachineJob('garage', { vehicle: v, service: 'oil', supplied: true }).then(r => { __res = JSON.stringify(r) || 'undefined'; }, e => { __res = 'error ' + e.message; });
+    runMachineJob('garage', { vehicle: v, service, supplied: true }).then(r => { __res = JSON.stringify(r) || 'undefined'; }, e => { __res = 'error ' + e.message; });
     return { v: v.kind, lift, loaded };
-  }, [NAME, FAST, process.env.DONE || '', process.env.PIT || '', process.env.DRAW === '1', process.env.SKIP || '', Boolean(SHOTS), Boolean(process.env.OLD)]);
+  }, [NAME, FAST, process.env.DONE || '', process.env.PIT || '', process.env.DRAW === '1', process.env.SKIP || '', Boolean(SHOTS), Boolean(process.env.OLD), process.env.SERVICE || 'oil', process.env.DRIVE === '1']);
   console.log('start', JSON.stringify(start));
   let last = '', n = 0; const t0 = Date.now();
   while ((Date.now() - t0) / 1000 < MAX) {

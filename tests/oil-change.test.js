@@ -27,7 +27,7 @@ describe('the oil change', () => {
     assert.equal(r.pickup, 'lift4');
     for (const k of ['truck', 'mixer', 'wrecker', 'graintruck', 'grader', 'combine']) assert.equal(r[k], 'columns', k);
     for (const k of ['dozer', 'excavator', 'paver', 'soilroller', 'tandemroller']) assert.equal(r[k], 'floor', k);
-    assert.equal(r.tires, 'columns');
+    assert.equal(r.tires, 'floor', 'no lift for a machine without wheels, whatever the job (BUG-186)');
     assert.equal(run(`garageHallWanted({ kind: 'dozer' }, { service: 'oil' })`), false);
   });
   it('the pan is its real size on the floor, and the wrenches and filters lie on it, clear of each other', () => {
@@ -53,7 +53,7 @@ describe('the oil change', () => {
     assert.ok(Math.abs(r.end.x - 8.3) < 1e-6 && Math.abs(r.end.z + 6.4) < 1e-6);
   });
   it('its place by the drums and the way out of it are clear of the drums, the shelf, the dolly and the walls', () => {
-    const r = J(`(() => { const R = OIL_ROLL.pan, out = [], others = [...OIL_HOME.drums.map(d => ({ ...d, r: 0.467 })), { ...OIL_HOME.dolly, r: 0.36 }]; let near = 9, wall = 9, himNear = 9;
+    const r = J(`(() => { const R = OIL_ROLL.pan, out = [], others = [...OIL_HOME.drums.map(d => ({ ...d, r: 0.467 })), { ...OIL_HOME.dolly, r: 0.36 }, { ...OIL_HOME.hyd, r: 0.36 }]; let near = 9, wall = 9, himNear = 9;
       for (const p of [...oilEasePoses(OIL_HOME.pan, { x: OIL_HOME.pan.x + 3.1, z: 10.9, h: -Math.PI / 2 }), ...oilEasePoses({ x: OIL_HOME.pan.x + 3.1, z: 10.9, h: Math.PI / 2 }, OIL_HOME.pan)]) { const c = Math.sin(p.h), s = Math.cos(p.h), h = oilHimAt(R, p);
         others.forEach(o => { const dx = o.x - p.x, dz = o.z - p.z, a = Math.max(0, Math.abs(dx * c + dz * s) - 0.7), b = Math.max(0, Math.abs(dx * s - dz * c) - 0.42); near = Math.min(near, Math.hypot(a, b) - o.r); himNear = Math.min(himNear, Math.hypot(h.x - o.x, h.z - o.z) - o.r - 0.3); });
         [[0.7, 0.42], [0.7, -0.42], [-0.7, 0.42], [-0.7, -0.42]].forEach(([u, v]) => { const x = p.x + c * u + s * v, z = p.z + s * u - c * v; wall = Math.min(wall, 16 - Math.abs(x), 13 - Math.abs(z)); }); wall = Math.min(wall, 13 - Math.abs(h.z) - 0.3, 16 - Math.abs(h.x) - 0.3); }

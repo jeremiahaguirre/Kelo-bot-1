@@ -51,9 +51,9 @@ describe('the garage hall', () => {
   });
   it('the pickup fits between the two-post lift\'s posts, and each service has its lift', () => {
     const r = J(`(() => { const p = WORKSHOP_MACHINES.lift2.posts, W = p[1].x - p[0].x - p[0].r * 2 + 0.4;
-      const f = vehicleSizeOf; vehicleSizeOf = v => v.s; const o = [['truck', { x: 7.5, y: 2.6, z: 2.9 }, 'tires'], ['truck', { x: 7.5, y: 2.6, z: 2.9 }, 'oil'], ['excavator', { x: 8, y: 4, z: 4 }, 'tires']].map(([kind, s, svc]) => garageLiftFor({ kind, s }, svc)); vehicleSizeOf = f; return { W, o }; })()`);
+      const f = vehicleSizeOf; vehicleSizeOf = v => v.s; const o = [['truck', { x: 7.5, y: 2.6, z: 2.9 }, 'tires'], ['truck', { x: 7.5, y: 2.6, z: 2.9 }, 'oil'], ['excavator', { x: 8, y: 4, z: 4 }, 'tires'], ['mixer', { x: 14, y: 5, z: 4 }, 'tires']].map(([kind, s, svc]) => garageLiftFor({ kind, s }, svc)); vehicleSizeOf = f; return { W, o }; })()`);
     assert.ok(r.W > 2.9 + 0.6, 'gap ' + r.W);
-    assert.deepEqual(r.o, ['lift2', 'lift4', 'columns']);
+    assert.deepEqual(r.o, ['lift2', 'lift4', 'floor', 'columns']);
   });
   it('no garage machine is left on Workshop floor 2 (the welder and the plasma table are in the wing)', () => {
     assert.deepEqual(J(`Object.values(WORKSHOP_MACHINES).filter(d => d.kind === 'garage' && !d.building).map(d => d.key).sort()`), []);

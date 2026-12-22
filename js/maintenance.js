@@ -21,8 +21,8 @@
 const MAINT_PARTS_DEFAULT = { oil: 'A 5 L jug of 5W-30 engine oil', oilLitres: 5, oilFilter: 'An oil filter', airFilter: 'An engine air filter', hydraulics: null, battery: 'A 12 V car battery', tires: 'A set of replacement tyres', tracks: null, brakes: 'A set of brake pads and rotors', body: 'Sheet steel patch panels and body filler' };
 const MAINT_PARTS = {
   truck: { oil: 'A 40 L drum of 15W-40 heavy-duty diesel oil', oilLitres: 38, oilFilter: 'A KT12 dump truck oil filter (spin-on, diesel)', airFilter: 'A KT12 dump truck air filter element', hydraulics: 'A 20 L pail of ISO 46 hydraulic oil', battery: 'Two 12 V heavy-duty truck batteries', tires: 'Heavy-duty 12.00R24 dump truck tyres', brakes: 'Heavy-duty air brake shoes and drums', body: 'Hardox dump-bed liner plate' },
-  excavator: { oil: 'A 20 L pail of 15W-40 diesel engine oil', oilLitres: 14, oilFilter: 'A KX308 excavator engine oil filter', airFilter: 'A KX308 excavator air filter element', hydraulics: 'A 20 L pail of ISO 46 hydraulic oil', battery: 'A 12 V heavy-duty battery', tires: null, tracks: 'KX308 track pads and master pin kit', brakes: 'Slew and travel brake seals', body: 'Heavy steel counterweight and boom guard plate' },
-  dozer: { oil: 'A 20 L pail of 15W-40 diesel engine oil', oilLitres: 18, oilFilter: 'A KD5 dozer engine oil filter', airFilter: 'A KD5 dozer air filter element', hydraulics: 'A 20 L pail of ISO 46 hydraulic oil', battery: 'A 12 V heavy-duty battery', tires: null, tracks: 'KD5 grouser shoes and track link pins', brakes: 'Steering clutch and brake band kit', body: 'Hardened blade cutting edge and end bits' },
+  excavator: { oil: 'A 20 L pail of 15W-40 diesel engine oil', oilLitres: 14, oilFilter: 'A KX308 excavator engine oil filter', airFilter: 'A KX308 excavator air filter element', hydraulics: 'A 20 L pail of ISO 46 hydraulic oil', hydFilter: 'A KX308 hydraulic return filter', battery: 'A 12 V heavy-duty battery', tires: null, tracks: 'KX308 track pads and master pin kit', brakes: 'Slew and travel brake seals', body: 'Heavy steel counterweight and boom guard plate' },
+  dozer: { oil: 'A 20 L pail of 15W-40 diesel engine oil', oilLitres: 18, oilFilter: 'A KD5 dozer engine oil filter', airFilter: 'A KD5 dozer air filter element', hydraulics: 'A 20 L pail of ISO 46 hydraulic oil', hydFilter: 'A KD5 dozer hydraulic return filter', battery: 'A 12 V heavy-duty battery', tires: null, tracks: 'KD5 grouser shoes and track link pins', brakes: 'Steering clutch and brake band kit', body: 'Hardened blade cutting edge and end bits' },
   wrecker: { oil: 'A 40 L drum of 15W-40 heavy-duty diesel oil', oilLitres: 36, oilFilter: 'A heavy tow truck engine oil filter (spin-on, diesel)', airFilter: 'A heavy tow truck air filter element', hydraulics: 'A 20 L pail of ISO 46 hydraulic oil', battery: 'Two 12 V heavy-duty truck batteries', tires: 'Heavy-duty 11R22.5 truck tyres', brakes: 'Heavy-duty air brake shoes and drums', body: 'Wrecker body and boom repair plate' },
   grader: { oil: 'A 20 L pail of 15W-40 diesel engine oil', oilLitres: 20, oilFilter: 'A KG140 grader engine oil filter', airFilter: 'A KG140 grader air filter element', hydraulics: 'A 20 L pail of ISO 46 hydraulic oil', battery: 'A 12 V heavy-duty battery', tires: '14.00R24 motor grader traction tyres', brakes: 'Wet-disc axle brake pads', body: 'KG140 moldboard cutting edge' },
   pickup: { oil: 'A 6 L jug of 5W-30 engine oil', oilLitres: 6, oilFilter: 'A pickup truck oil filter', airFilter: 'A pickup truck engine air filter', hydraulics: null, battery: 'A 12 V truck battery', tires: 'All-terrain LT265/70R17 pickup tyres', brakes: 'Pickup ceramic brake pads and rotors', body: 'Pickup bed and fender repair panel' },
@@ -297,7 +297,7 @@ if (typeof garageServiceDue === 'function') {
       let best = null;
       for (const v of garageVehicles().filter(maintCovered)) {
         if (v.broken) {
-          const svc = maintBrokenService(v), says = `My ${plain(v)} has broken down (${v.broken.why}): it needs ${GARAGE_SERVICES[svc].title}.`;
+          const svc = maintBrokenService(v), says = `My ${plain(v)} has broken down (${v.broken.why}): it needs ${garageServiceTitle(v, svc)}.`;
           if (waiting(v, svc)) continue;
           if (maintAtShop(v, svc)) return due(v, svc, says);
           // (a tracked machine away from the shop is not towed: picked once so he says why, then it waits)
@@ -321,7 +321,7 @@ if (typeof garageServiceDue === 'function') {
           const svc = MAINT_FAULT_SERVICE[f.part], rank = f.level === 'limp' ? 2 : 1;
           if (!(f.part in MAINT_WEAR) || !svc || waiting(v, svc)) continue;
           if (best && (best.rank > rank || (best.rank === rank && best.wear >= f.wear))) continue;
-          best = { rank, wear: f.wear, d: due(v, svc, `My ${plain(v)} has ${f.name}: it needs ${GARAGE_SERVICES[svc].title}.`) };
+          best = { rank, wear: f.wear, d: due(v, svc, `My ${plain(v)} has ${f.name}: it needs ${garageServiceTitle(v, svc)}.`) };
         }
       }
       if (best && best.rank >= 2) return best.d;
@@ -340,7 +340,7 @@ const MAINT_SERVICE_PARTS = {
   tires: v => MAINT_TRACKED.has(v.kind) ? [['tracks', 1]] : [['tires', 1]],
   brakes: v => [['brakes', 1]],
   body: v => [['body', 1]],
-  hydraulics: v => [['hydraulics', 1]],
+  hydraulics: v => [['hydraulics', 1], ['hydFilter', 1]],
   battery: v => [['battery', 1]]
 };
 function maintPartsLedger() {
@@ -410,7 +410,7 @@ function maintSendList(v, service) {
       if (!need.length) return null;
       const plain = typeof plainItem === 'function' ? plainItem(v.name).toLowerCase() : v.name;
       req = { id: 'req-svc-' + v.id + '-' + service + '-' + Date.now().toString(36), category: 'joblist', service: true, svcVehicle: v.id, svcKind: service, icon: '🔧', urgency: 'Parts list',
-        title: `Parts for the ${plain} (${service})`.slice(0, 80), question: `The ${plain} needs ${GARAGE_SERVICES[service] ? GARAGE_SERVICES[service].title : service}. Could you send these parts?`,
+        title: `Parts for the ${plain} (${service})`.slice(0, 80), question: `The ${plain} needs ${GARAGE_SERVICES[service] ? garageServiceTitle(v, service) : service}. Could you send these parts?`,
         jobTask: null, lines: need, listRev: Date.now(), fulfilled: false, declined: false, userAnswer: '' };
       state.requestsToUser.unshift(req);
       if (typeof showToast === 'function') showToast(`🔧 Kelo-1 sent you a parts list for the ${plain}`);
@@ -544,9 +544,9 @@ if (typeof sendRoadworkList === 'function') {
 // --- Into the garage hall: transport pose (measured against the hall door 5.8 x 6.2) -----------------------
 // At rest the excavator's boom stands 6.95 high and the grader's moldboard is 6.44 wide: through the hall door
 // (5.8 wide, 6.2 high) they go the way an operator takes them in, the excavator with its boom down and bucket
-// curled (5.51 high), the grader with its moldboard swung round (4.21 wide); back to work pose afterwards
+// curled (5.76 high), the grader with its moldboard swung round (4.21 wide); back to work pose afterwards
 const MAINT_TRANSPORT_POSE = {
-  excavator: { boom: 0.35, stick: -2.5, bucket: 1.7 },
+  excavator: { boom: 0.5, stick: -2.3, bucket: 0.35 },   // (js/trackservice.js TRACK_POSE travel; curled further the bucket went 0.4 into the ground)
   grader: { bladeYaw: 1.0 }
 };
 function maintTransportPose(v, on) {

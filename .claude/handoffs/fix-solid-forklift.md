@@ -20,6 +20,8 @@
 5. The freight lift's car on floor 4 meets part of north_building_glb 1.6 x 1.1 x 2 at y 24.2 for 17 to 19 s (l5): look whether it is the lift's own head, then name it as its own.
 6. The crate from the Post Office (l6), up3 (l2) and the observatory (l13): driven outdoors through a lamp (39, 1.6), the fence or hedge pieces at (35.6, -6.2) and the hangar's corner (44.5, -8). These are steps he drives: js/vehiclesolid.js on fix/solid-vehicles (Driving #28) should catch them; its forkliftAnim uses vsClock. forkliftDrivePoses does not pass any last check yet.
 
+- Tests run on this state: the files that name boardingSpot, kelo-cab or scripts/solid (456 pass, 0 fail), empty-pallets and welding-pallet (21 pass). Not run: the rest of the affected tests, full gates.
+
 ## Next
 - Give forkliftDrivePoses, the carts (js/pushtools.js pushFollow) and the cranes the last check against js/solid.js solidNear with the load as part of the body; planned as a small new file js/liftsolid.js, not begun.
 - Not begun: the lighthouse stage (48 pallets, 41 places) live to its end; the card after three failed tries live; frame time; an old save; full gates; the newest trial (trial/sixtieth) merged.

@@ -692,7 +692,7 @@ if (typeof boardingSpot === 'function') {
       const dx = s.x - v.x, dz = s.z - v.z, along = Math.cos(a) * dx - Math.sin(a) * dz, z2 = seat.z - sz;
       return { x: v.x + Math.cos(a) * along + Math.sin(a) * z2, z: v.z - Math.sin(a) * along + Math.cos(a) * z2 };
     };
-  boardingSpot = function (v) { const p = keloCabSpot(v); return p && v && typeof vehicleMeshes !== 'undefined' ? boardingSpotClear(v, p) : p; };
+  boardingSpot = function (v) { const p = keloCabSpot(v); return p && v && typeof vehicleMeshes !== 'undefined' && typeof boardingSpotClear === 'function' ? boardingSpotClear(v, p) : p; };
 }
 
 // The cab with anchors he is riding now, if any

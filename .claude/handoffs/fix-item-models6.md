@@ -1,5 +1,5 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
-# fix/item-models6 (Item models #6; on top of fix/item-models5 ad494f3b)
+# fix/item-models6 (Item models #6; on top of fix/item-models5 dfa94468)
 ## Done here (full gates NOT run on this branch; npm run test:affected not run either, only the tests named below)
 - BUG-123: with a long tool he steps 0.95 u aside from the Storehouse belt, still facing it, before he turns (js/basements.js asrsTakeJob, ASRS_STEP_ASIDE). longtrip.cjs, 1.7 m rake: roof beam 0 frames (was 4), door edge still 1 frame. A step straight back is worse: it puts the head into the beam.
 - BUG-126, part: keloCarryBand (js/animations.js): a thing much narrower at his palms' height is gripped there. House plant 17 and 19 cm standing (was 21), 9 and 12 walking; the lamp 13 to 14, hen 4 to 5. tests/kelo-hold-band.test.js.

@@ -122,3 +122,15 @@ describe('his outdoor gloves (js/leathergloves.js)', () => {
     assert.match(src('js/machines.js'), /async function runMachineJob[\s\S]{0,700}gloveHomeFirst/); assert.match(src('js/latrip.js'), /async function laTripStart[\s\S]{0,1200}gloveHomeFirst/);
   });
 });
+
+describe('a worn glove goes along with his hand', () => {
+  it('as it would be bent anew, to 1.5 mm, and it is bent again as soon as a finger or his wrist moves', () => {
+    const r = run(`(() => { const out = []; for (const kind of ['leather', 'cut', 'heat']) { const g = workGloves[kind].left, h = keloLeftHand, e = h.parent; let n = 0; const shape = weldGloveShape; weldGloveShape = (a, b) => { n++; shape(a, b); };
+      Object.assign(g, { at: 'on', grab: 'cuff', sl: 0, lie: 0, d: 0, by: null, hold: 0, key: '', rides: null }); setKeloGrip(h, 0.6); h.rotation.set(0, 0, 0);
+      const pts = () => { scene.updateMatrixWorld(true); return ptsW(g); };
+      e.updateMatrixWorld(true); weldGloveFollow(g, h, 1 / 60); const first = n; e.position.set(-0.9, 1.1, 0.4); e.rotation.set(-0.7, 0.9, 0.4); e.updateMatrixWorld(true); weldGloveFollow(g, h, 1 / 60); const rode = n - first, a = pts();
+      g.rides = null; g.key = ''; weldGloveFollow(g, h, 1 / 60); const b = pts(); let worst = 0; a.forEach((v, i) => { worst = Math.max(worst, v.distanceTo(b[i])); });
+      const was = n; h.rotation.x = 0.2; h.updateMatrixWorld(true); weldGloveFollow(g, h, 1 / 60); const wrist = n - was; setKeloGrip(h, 0.1); weldGloveFollow(g, h, 1 / 60); out.push({ kind, first, rode, worst: worst / 1.6 * 1000, wrist, grip: n - was - wrist }); weldGloveShape = shape; h.rotation.x = 0; e.rotation.set(-1.4, 0, 0); } return out; })()`);
+    for (const q of r) { assert.deepEqual([q.first, q.rode, q.wrist, q.grip], [1, 0, 1, 1], JSON.stringify(q)); assert.ok(q.worst < 1.5, JSON.stringify(q)); }
+  });
+});

@@ -61,6 +61,7 @@ function nitrileGloveFrame(g, dt) {
         return false;
       }
       if (g.at === 'on') hand.userData.fingers.forEach((f, i) => { f.base.rotation.x = -(1 - i) * 0.1; });
+      if (wgRides(g, hand)) return false;
       hand.updateWorldMatrix(true, true);
       const e = hand.matrixWorld.elements, u = hand.userData; let key = g.at;
       for (const i of [0, 1, 2, 4, 5, 6, 12, 13, 14]) key += (e[i] * 5000 | 0) + ',';

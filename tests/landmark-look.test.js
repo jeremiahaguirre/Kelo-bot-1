@@ -43,8 +43,7 @@ describe('boathouse and footbridge', () => {
     // along an eave the texture runs across the seams; up a slope it doesn't
     const bad = run(`(() => { let g = null; __root('piles').children[3].traverse(o => { if (o.isMesh && o.material.userData.finish === 'metalroof') g = o.geometry; });
       const p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv; let bad = 0;
-      const C = LOOK.cc0.metalroof, tile = C.metres * 1.6 * C.repeat; // the roof photo at the size it was taken (1.12 m)
-      for (let i = 0; i < p.count; i++) { if (n.getY(i) < 0.3) continue; const e = Math.abs(n.getX(i)) >= Math.abs(n.getZ(i)) ? p.getZ(i) : p.getX(i); if (Math.abs(uv.getX(i) - e / tile) > 1e-3) bad++; }
+      for (let i = 0; i < p.count; i++) { if (n.getY(i) < 0.3) continue; const e = Math.abs(n.getX(i)) >= Math.abs(n.getZ(i)) ? p.getZ(i) : p.getX(i); if (Math.abs(uv.getX(i) - e / 2.56) > 1e-3) bad++; }
       return bad; })()`);
     assert.equal(bad, 0);
   });

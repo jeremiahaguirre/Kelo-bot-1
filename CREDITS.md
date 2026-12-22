@@ -61,7 +61,7 @@ For what things are made of (`js/surfaces.js`), added 2026-12-21, colour and nor
 brown_leather (leather), scuba_suede (suede), denim_fabric_04 (denim), rough_linen (canvas), hessian_230 (burlap),
 cotton_jersey (cotton), knitted_fleece (knit), poly_wool_herringbone (wool), terry_cloth (towels), plywood,
 oak_veneer_02 (oak) and white_maple_veneer (pine). Their colour maps were made neutral (divided by their own average),
-so each thing keeps its own colour. All from polyhaven.com, CC0.
+so each thing keeps its own colour; the cloths and the maple are kept at 512 pixels. All from polyhaven.com, CC0.
 
 ## Kenney Mini Characters (CC0)
 

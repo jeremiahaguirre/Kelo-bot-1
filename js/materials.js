@@ -1095,7 +1095,7 @@ function worldScaleUVs(geo, tile = 1) {
 // own colour), and every mesh using it gets real-size texture coordinates.
 function dressBuilding(root, pairs) {
       if (!root) return root;
-      const looks = new Map(pairs.map(([m, key, tile]) => [m, { key, tile: tile || 1 }]));
+      const looks = new Map(pairs.map(([m, key, tile]) => [m, { key, tile: tile || 1, asked: tile || 1 }]));
       looks.forEach((look, m) => {
         if (!m || !m.isMeshStandardMaterial) return;
         const keepOpacity = m.opacity, keepTransparent = m.transparent;
@@ -1111,7 +1111,8 @@ function dressBuilding(root, pairs) {
       root.traverse(o => {
         if (!o.isMesh) return;
         const look = looks.get(o.material);
-        if (look && look.key !== 'windowglass') worldScaleUVs(o.geometry, look.tile / grow);
+        if (look && look.key !== 'windowglass' && !(o.geometry.userData.worldUVs === look.asked && look.tile !== look.asked)) worldScaleUVs( // (a shape laid out by hand keeps its own seams)
+          o.geometry, look.tile / grow);
       });
       return root;
     }

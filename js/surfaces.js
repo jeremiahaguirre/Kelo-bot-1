@@ -7,6 +7,7 @@
 // made of it is built, and show the drawn one until it is there. Pictures are shared by everything; materials too
 // (surfaceMaterial), so things of one material and colour join into one draw (js/picturebatch.js).
 
+// px: a set that covers only a hand's breadth is kept at 512 pixels (about half a millimetre each), the others at 1k.
 // tile: metres of the real thing in one repeat (the photo sets' own published sizes). grain: the pattern runs along
 // the thing's length (wood, brushed metal). wrap: one repeat goes once round a rope or cable.
 // plain: one even colour in the real world too (paint, plastic, rubber): only its relief is drawn.
@@ -14,14 +15,14 @@
 const SURFACE_MEAN = 0.6;
 const SURFACES = {
   leather:    { set: 'brown_leather', tile: 0.4, relief: 0.9, rough: 0.62, roughMap: true, drawn: 'pebble', soft: 0.085 },
-  suede:      { set: 'scuba_suede', tile: 0.29, relief: 1, rough: 0.95, drawn: 'pebble', soft: 0.06 },
-  denim:      { set: 'denim_fabric_04', tile: 0.27, relief: 1.2, rough: 0.92, drawn: 'twill', soft: 0.05 },
-  canvas:     { set: 'rough_linen', tile: 0.27, relief: 1.3, rough: 0.92, drawn: 'cloth', soft: 0.07 },
-  burlap:     { set: 'hessian_230', tile: 0.27, relief: 1.1, rough: 0.96, drawn: 'cloth', soft: 0.06 },
-  cotton:     { set: 'cotton_jersey', tile: 0.26, relief: 1.5, rough: 0.92, drawn: 'cloth', soft: 0.035 },
-  knit:       { set: 'knitted_fleece', tile: 0.27, relief: 1.4, rough: 0.97, drawn: 'knit', soft: 0.035 },
-  wool:       { set: 'poly_wool_herringbone', tile: 0.27, relief: 1.2, rough: 0.97, drawn: 'twill', soft: 0.045 },
-  terry:      { set: 'terry_cloth', tile: 0.37, relief: 1.6, rough: 1, drawn: 'pebble', soft: 0.04 },
+  suede:      { set: 'scuba_suede', px: 512, tile: 0.29, relief: 1, rough: 0.95, drawn: 'pebble', soft: 0.06 },
+  denim:      { set: 'denim_fabric_04', px: 512, tile: 0.27, relief: 1.2, rough: 0.92, drawn: 'twill', soft: 0.05 },
+  canvas:     { set: 'rough_linen', px: 512, tile: 0.27, relief: 1.3, rough: 0.92, drawn: 'cloth', soft: 0.07 },
+  burlap:     { set: 'hessian_230', px: 512, tile: 0.27, relief: 1.1, rough: 0.96, drawn: 'cloth', soft: 0.06 },
+  cotton:     { set: 'cotton_jersey', px: 512, tile: 0.26, relief: 1.5, rough: 0.92, drawn: 'cloth', soft: 0.035 },
+  knit:       { set: 'knitted_fleece', px: 512, tile: 0.27, relief: 1.4, rough: 0.97, drawn: 'knit', soft: 0.035 },
+  wool:       { set: 'poly_wool_herringbone', px: 512, tile: 0.27, relief: 1.2, rough: 0.97, drawn: 'twill', soft: 0.045 },
+  terry:      { set: 'terry_cloth', px: 512, tile: 0.37, relief: 1.6, rough: 1, drawn: 'pebble', soft: 0.04 },
   nylon:      { tile: 0.02, relief: 0.35, rough: 0.55, drawn: 'cloth', soft: 0.05 },            // tents, bags, shells
   rope:       { tile: 1, wrap: 3.2, relief: 1.2, rough: 0.9, drawn: 'twist', soft: 0.055 },
   cable:      { tile: 0.1, relief: 0.12, rough: 0.5, drawn: 'fine', soft: 0.14, plain: true },
@@ -31,7 +32,7 @@ const SURFACES = {
   kraft:      { tile: 0.12, relief: 0.35, rough: 0.94, drawn: 'fibre', soft: 0.14 },               // paper sacks
   cardboard:  { tile: 0.1, relief: 0.35, rough: 0.93, drawn: 'flute', grain: true },
   plywood:    { set: 'plywood', tile: 0.5, relief: 1, rough: 0.78, drawn: 'wood', grain: true },
-  pine:       { set: 'white_maple_veneer', tile: 1, relief: 1.4, rough: 0.74, drawn: 'wood', grain: true, gain: 0.9 },
+  pine:       { set: 'white_maple_veneer', px: 512, tile: 1, relief: 1.4, rough: 0.74, drawn: 'wood', grain: true, gain: 0.9 },
   oak:        { set: 'oak_veneer_02', tile: 1, relief: 1.8, rough: 0.66, drawn: 'wood', grain: true },
   darkwood:   { set: 'plywood', tile: 0.5, relief: 0.7, rough: 0.5, drawn: 'wood', grain: true },  // walnut, mahogany, stained
   steel:      { tile: 0.14, relief: 0.1, rough: 0.34, metal: 0.92, drawn: 'brushed', grain: true },
@@ -169,7 +170,7 @@ function surfacePhoto(key, then) {
         let left = files.length;
         const one = ok => { if (!ok) P.failed = true; if (--left) return; if (P.failed) { P.waits = []; return; } P.ready = true; const w = P.waits; P.waits = []; w.forEach(f => f(P)); };
         try { files.forEach(([slot, name]) => {
-          const t = P[slot] = L.load(`assets/textures/cc0/${S.set}_${name}_1k.webp`, () => one(true), undefined, () => one(false));
+          const t = P[slot] = L.load(`assets/textures/cc0/${S.set}_${name}_${S.px || '1k'}.webp`, () => one(true), undefined, () => one(false));
           t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
           if (slot === 'map') keloPictureTexture(t); else t.colorSpace = THREE.NoColorSpace;
         }); } catch (e) { P.failed = true; P.waits = []; } // (no pictures here: the drawn ones stay)

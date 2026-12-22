@@ -2,7 +2,7 @@ Follow GEMINI.md section 3 Blender rules and 4.5 owners.
 
 # fix/ws-explore handoff (WS explore camera #5)
 Files: js/followcam.js (the whole view), js/explore.js (exploreCameraUpdate hands Follow to fcamFrame), js/basements.js (basementCamClaims),
-js/look.js (lookRoofKeep: Roofs Auto), js/interiors.js + js/lighting.js (room lamp), js/interiors.js (waitForArrival: a pause in every answer).
+js/look.js (lookRoofKeep: Roofs Auto), js/interiors.js + js/lighting.js (room lamp), js/interiors.js (waitForArrival, interiorWaitBreath).
 Tests: follow-camera, follow-camera-rays, follow-roof-auto, arrival-wait-yields.
 
 ## MERGE ORDER: this branch still carries an older state of fix/workshop-work (merged by #2: woodshop.js, garage.js, projects.js, kelo-ik.js

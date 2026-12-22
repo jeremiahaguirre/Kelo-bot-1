@@ -104,6 +104,9 @@ function clock(FPS) {
       // basement, the player's own hand on the view, Los Angeles
       floor3: async () => { const d = workshopMachinesOn(3)[0], st = d.stand || d.local; window.__res = await goIntoWorkshop({ title: 'Upstairs', stops: [{ stand: { x: st.x, z: st.z }, floor: 3, act: async () => { await tripPause(4000); return true; } }] }); },
       north3: async () => { const k = Object.keys(WORKSHOP_MACHINES).find(k => WORKSHOP_MACHINES[k].building === 'north' && WORKSHOP_MACHINES[k].floor >= 2); window.__res = await goIntoWorkshop({ title: 'North upstairs', stops: [{ key: k, act: async () => { await tripPause(4000); return true; } }] }); },
+      // (the first two machines of the north building one floor apart: between those he takes the stair)
+      stairs: async () => { const on = f => Object.keys(WORKSHOP_MACHINES).find(k => WORKSHOP_MACHINES[k].building === 'north' && (WORKSHOP_MACHINES[k].floor || 1) === f); const lo = [1, 2, 3].find(f => on(f) && on(f + 1)); window.__res = lo ? [lo, lo + 1] : 'no two floors';
+        if (lo) await goIntoWorkshop({ title: 'North by the stair', stops: [on(lo), on(lo + 1)].map(key => ({ key, act: async () => { await tripPause(3000); return true; } })) }); },
       orbit: async () => { const o = siteToWorld(workshopSite(), workshopSite().outside.x, workshopSite().outside.z, 0); go(o.x - 25, o.z + 6); for (let i = 0; i < 6; i++) { await new Promise(r => setTimeout(r, 4500)); for (let k = 0; k < 30; k++) { exploreTakeOver('turn'); exploreCam.goal.yaw += 0.06; exploreCam.goal.dist *= i % 2 ? 0.99 : 1.01; await new Promise(r => setTimeout(r, 33)); } } },
       explore: async () => { exploreSetMode('explore'); await new Promise(r => setTimeout(r, 3000)); exploreFlyToKelo(); await new Promise(r => setTimeout(r, 4000)); },
       drive: async () => { const v = state.vehicles.find(v => /car|truck|pickup|suv|land/i.test(v.kind || '') || (v.kind !== 'boat' && v.kind !== 'air')); window.__res = v && v.kind; if (!v) return; const P = TOWN_LOCATIONS.post_office; await driveVehicle(v, { x: v.x > 0 ? -30 : 40, z: 14 }, 'Driving'); await driveVehicle(v, { x: 50, z: 10 }, 'Driving'); },
@@ -129,7 +132,7 @@ function clock(FPS) {
     for (;;) {
       await p.waitForTimeout(400);
       const s = await p.evaluate(() => ({ d: __done, k: [keloGroup.position.x, keloGroup.position.z].map(v => Math.round(v)), v: Math.round(__clock.v / 1000), mood: state.moodTitle, res: JSON.stringify(window.__res) }));
-      if (SHOTS && (s.d || Date.now() - t0 > (n + 1) * +(process.env.SHOT_MS || 12000)) && n < +(process.env.SHOT_MAX || 8)) {
+      if (SHOTS && (!process.env.SHOT_MOOD || new RegExp(process.env.SHOT_MOOD).test(s.mood)) && (s.d || Date.now() - t0 > (n + 1) * +(process.env.SHOT_MS || 12000)) && n < +(process.env.SHOT_MAX || 8)) {
         const url = await p.evaluate(() => { __clock.stop = true; window.__shoot = true; renderWorld(); renderWorld(); window.__shoot = false; const u = renderer.domElement.toDataURL('image/jpeg', 0.88); __clock.stop = false; return u; });
         fs.mkdirSync(SHOTS, { recursive: true }); fs.writeFileSync(path.join(SHOTS, `${leg}-${++n}.jpg`), Buffer.from(url.split(',')[1], 'base64')); console.log('shot', leg, n, JSON.stringify(s));
       }

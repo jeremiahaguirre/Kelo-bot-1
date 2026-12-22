@@ -1518,6 +1518,51 @@ async function walkToPlaneTail(v) {
       return false;
     }
 
+// His hands on it while he pushes or turns it: for each hand the point of the airplane nearest to where that hand would
+// reach out to (he stood behind it with his palms up to 55 cm off it), found once as he takes hold and kept on it as it
+// rolls. Nothing within his reach there: that hand stays as it is.
+const PLANE_GRIP = { side: 0.2, up: 1.0, ahead: 0.42, most: 0.6 };   // metres
+function planeGrips(v) {
+      const m = vehicleMeshes[v.id], U = 1.6;
+      if (!m || !keloGroup) return null;
+      m.updateMatrixWorld(true);
+      const f = { x: Math.sin(state.botRotY), z: Math.cos(state.botRotY) }, y = getIslandGroundHeight(state.botPos.x, state.botPos.z);
+      const want = s => new THREE.Vector3(state.botPos.x + (f.x * PLANE_GRIP.ahead + f.z * s * PLANE_GRIP.side) * U, y + PLANE_GRIP.up * U, state.botPos.z + (f.z * PLANE_GRIP.ahead - f.x * s * PLANE_GRIP.side) * U);
+      const hands = { l: want(1), r: want(-1) }, best = { l: PLANE_GRIP.most * U, r: PLANE_GRIP.most * U }, out = {};
+      const tri = new THREE.Triangle(), q = new THREE.Vector3(), w = new THREE.Vector3(), box = new THREE.Box3();
+      m.traverse(o => {
+        if (!o.isMesh || !o.visible || !o.geometry || !o.geometry.attributes.position) return;
+        if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+        box.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
+        for (const h of ['l', 'r']) {
+          if (box.distanceToPoint(hands[h]) >= best[h]) continue;
+          const P = o.geometry.attributes.position, I = o.geometry.index, n = I ? I.count : P.count;
+          for (let i = 0; i + 2 < n; i += 3) {
+            const at = k => (I ? I.getX(i + k) : i + k);
+            tri.a.fromBufferAttribute(P, at(0)).applyMatrix4(o.matrixWorld); tri.b.fromBufferAttribute(P, at(1)).applyMatrix4(o.matrixWorld); tri.c.fromBufferAttribute(P, at(2)).applyMatrix4(o.matrixWorld);
+            tri.closestPointToPoint(hands[h], q);
+            const d = q.distanceTo(hands[h]);
+            if (d < best[h]) { best[h] = d; out[h] = m.worldToLocal(w.copy(q)).clone(); }
+          }
+        }
+      });
+      return out.l || out.r ? out : null;
+    }
+// Takes hold of it; the function returned lets go again
+function planeTakeHold(v) {
+      const g = typeof setKeloReach === 'function' ? planeGrips(v) : null;
+      if (!g) return () => {};
+      const at = {}, fn = () => {
+        const m = vehicleMeshes[v.id];
+        if (!m) return null;
+        m.updateMatrixWorld(true);
+        for (const h of ['l', 'r']) if (g[h]) at[h] = m.localToWorld((at[h] || new THREE.Vector3()).copy(g[h]));
+        return at;
+      };
+      setKeloReach(fn, 600000);
+      return () => clearKeloReach(fn);
+    }
+
 // Moving him along with the plane he is pushing: small steps only (anything bigger he walks)
 function holdPlaneTail(v) {
       const tail = planeTailSpot(v);
@@ -1535,6 +1580,9 @@ async function pushPlane(v, to, label) {
       state.speechBubble = /out/.test(label) ? 'Big door up. Slowly now: watch the wing tips past the door frame.' : /into/.test(label) ? 'Back into its bay, nice and slow.' : 'Rolling it back to the hangar door.';
       renderAllUI();
       if (!(await walkToPlaneTail(v))) return false;
+      holdPlaneTail(v);
+      const letGo = planeTakeHold(v);
+      await sleepPace(450);   // (his hands onto it)
       const dur = dist * 450, ran = keloClock();
       for (;;) {
         const k = Math.min(1, ran() / dur), e = k * k * (3 - 2 * k); // eased start and stop
@@ -1545,6 +1593,7 @@ async function pushPlane(v, to, label) {
         if (k >= 1) break;
         await keloNextFrame();
       }
+      letGo();
       v.x = to.x;
       v.z = to.z;
       if (typeof renderVehicles3D === 'function') renderVehicles3D();
@@ -1572,6 +1621,9 @@ async function turnPlaneTo(v, rotY, label) {
       state.speechBubble = Math.abs(d) > 2 ? 'Swinging the tail round by hand.' : 'Lining the nose up.';
       renderAllUI();
       if (!(await walkToPlaneTail(v))) return false;
+      holdPlaneTail(v);
+      const letGo = planeTakeHold(v);
+      await sleepPace(450);
       const from = v.rotY || 0, dur = Math.abs(d) * 2600, ran = keloClock();
       for (;;) {
         const k = Math.min(1, ran() / dur), e = k * k * (3 - 2 * k);
@@ -1581,6 +1633,7 @@ async function turnPlaneTo(v, rotY, label) {
         if (k >= 1) break;
         await keloNextFrame();
       }
+      letGo();
       v.rotY = Math.atan2(Math.sin(rotY), Math.cos(rotY));
       if (typeof renderVehicles3D === 'function') renderVehicles3D();
     }

@@ -17,7 +17,11 @@ Rays: same hits, order and numbers as three.js (tests/ray-fast.test.js) for stil
 | Woodshop floors 3-4 (time limit reached), night in town, storm and winter, print | 0 |
 | Trip | 2 (133), before the trip began |
 | Basements | 2 (100) |
-RUNS4
+| Free will, 10 min | 1 of 29361 (117, a drive's route) |
+| LA unlocked | was 1 (233), now 3 (133) |
+| Walk to the LA station | was 7 (200), now 7 (150) |
+| Ride out | was 10 (117), now 1 (100) |
+| Tunnel, behind the black | was 12 (333), now 12 (283) |
 Cause and cure: photos that arrive late were all sent in the next frame (22 at loading, 357 ms; the rail bridge's 8, 147 ms): sent first, a few ms a frame, then put on. The showing had a 6 s limit of its own next to the 6 s the shaders may hold the first picture. The way inside a building (54-76 ms) is looked for over frames. The rail bridge comes a piece a frame. The cutting's ground (47 ms of 117) with fewer steps.
 Tried and dropped: keeping matrices of still objects (no gain: the visiting costs, not the sums).
 ## Open

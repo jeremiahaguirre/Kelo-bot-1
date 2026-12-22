@@ -1,10 +1,10 @@
 {
   "format": "kelo1-growth",
   "version": 1,
-  "updatedAt": "2026-12-21T15:47:34.881Z",
-  "runs": 88,
+  "updatedAt": "2026-12-22T00:48:32.618Z",
+  "runs": 89,
   "curiosities": [
-    "Analytical Methods (journal)"
+    "Analytical chemistry"
   ],
   "entries": [
     {
@@ -3088,6 +3088,43 @@
         "text": "I remember a quiet night dreaming about Carbohydrate. A carbohydrate is a sugar (saccharide), a polysaccharide such as starch, or a derivative of these compounds. I keep coming back to it.",
         "emoji": "🌙"
       }
+    },
+    {
+      "id": "dream-1797900512618",
+      "at": 1797900512618,
+      "brain": "procedural",
+      "topic": "Analytical Methods (journal)",
+      "title": "Dreaming of Charles Rees Award",
+      "text": "Dear Diary, while nobody was around I looked up \"Analytical Methods (journal)\" and drifted from Analytical Methods (journal) to Analytical Abstracts to Charles Rees Award. The Charles Rees Award is granted by the Royal Society of Chemistry to \"reward excellence in the field of heterocyclic chemistry\". I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "Analytical Methods (journal)",
+          "url": "https://en.wikipedia.org/wiki/Analytical_Methods_(journal)",
+          "extract": "Analytical Methods is a monthly peer-reviewed scientific journal covering research on the development of analytical techniques. It is published by the Royal Society of Chemistry and the editor-in-chief is Scott Martin."
+        },
+        {
+          "title": "Analytical Abstracts",
+          "url": "https://en.wikipedia.org/wiki/Analytical_Abstracts",
+          "extract": "Analytical Abstracts is a current awareness and information retrieval service for analytical chemistry, published by the Royal Society of Chemistry in Cambridge, United Kingdom. It was first published in the mid-1950s by the Society for Analytical Chemistry, which merged with oth"
+        },
+        {
+          "title": "Charles Rees Award",
+          "url": "https://en.wikipedia.org/wiki/Charles_Rees_Award",
+          "extract": "The Charles Rees Award is granted by the Royal Society of Chemistry to \"reward excellence in the field of heterocyclic chemistry\". It was established in 2008 and is awarded biennially. The winner receives £2000, a medal and a certificate, and delivers a lecture at the Lakeland Sy"
+        }
+      ],
+      "concept": {
+        "name": "Analytical Charles Loop",
+        "emoji": "🔮",
+        "definition": "The idea that analytical methods (journal) and charles rees award share a hidden pattern.",
+        "builtFrom": [
+          "Analytical Methods (journal)",
+          "Charles Rees Award"
+        ]
+      },
+      "shapeFrom": "Charles Rees Award",
+      "nextCuriosity": "Analytical chemistry",
+      "coreMemory": null
     }
   ]
 }

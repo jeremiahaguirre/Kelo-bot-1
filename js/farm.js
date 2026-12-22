@@ -121,23 +121,27 @@ async function farmGo(target, ms = 240000) {
 // Into the seat of a machine (walking to it first) and out again
 async function farmBoard(v) {
       if (state.riding === v.id) return true;
-      if (state.riding) farmUnboard(state.vehicles.find(x => x.id === state.riding));
+      if (state.riding) await farmUnboard(state.vehicles.find(x => x.id === state.riding));
       // (he climbs in only once he is beside it: no jumping into a seat from wherever he got stuck)
       if (!(await farmGo(boardingSpot(v), 300000))) return false;
       if (typeof keloAtVehicle === 'function' && !keloAtVehicle(v)) return false;
       const type = vehicleTypeFor(v.name);
       state.riding = v.id; state.ridingSpeed = type.speed; state.ridingMode = type.mode;
-      state.botPos = { x: v.x, z: v.z }; state.targetPos = { ...state.botPos };
       state.botRotY = (v.rotY || 0) + Math.PI / 2;
+      // (climbs in from beside the door, js/vehicles.js vehClimbIn: not set into the seat at once)
+      if (typeof vehClimbIn === 'function') await vehClimbIn(v); else state.botPos = { x: v.x, z: v.z };
+      state.targetPos = { ...state.botPos };
       if (typeof keloMotion !== 'undefined' && keloMotion) keloMotion.heading = state.botRotY;
       return true;
     }
-function farmUnboard(v) {
+async function farmUnboard(v) {
       if (!v || state.riding !== v.id) return;
       v.x = Math.round(state.botPos.x * 10) / 10; v.z = Math.round(state.botPos.z * 10) / 10; v.rotY = state.botRotY - Math.PI / 2;
       state.riding = null; state.ridingSpeed = 1; state.ridingMode = null;
       if (typeof renderVehicles3D === 'function') renderVehicles3D();
-      state.botPos = boardingSpot(v); state.targetPos = { ...state.botPos };
+      // (climbs out beside the door along the climb, js/vehicles.js vehClimbOut: not set there at once)
+      if (typeof vehClimbOut === 'function') await vehClimbOut(v); else state.botPos = boardingSpot(v);
+      state.targetPos = { ...state.botPos };
     }
 async function farmDrive(v, target, speedK = 1, ms = 300000) {
       if (!(await farmBoard(v))) return false;
@@ -156,7 +160,7 @@ async function farmPark(v) {
       const slots = parkingSlotsFor(vehicleTypeFor(v.name), v.name), i = Math.max(0, state.vehicles.filter(x => FARM_VEHICLE_KINDS.has((vehicleTypeFor(x.name) || {}).kind)).indexOf(v));
       const s = slots[i % slots.length];
       await farmDrive(v, { x: s[0], z: s[1] });
-      farmUnboard(v);
+      await farmUnboard(v);
     }
 // Ready to go: know-how, and diesel (filled at the farm's own tank when it is there)
 async function farmFuelUp(v) {
@@ -794,7 +798,7 @@ async function farmCartToDryer() {
       const dr = farmBuildingRect('dryer'), hop = { x: dr.x + 1.2 * FARM_U, z: dr.z + dr.hd + 3.5 * FARM_U };
       const tractor = farmMachineOf('tractor');
       if (tractor && F.owned.cart && F.buildings.dryer && F.buildings.dryer.stage === 'done') {
-        if (state.riding) farmUnboard(state.vehicles.find(x => x.id === state.riding));
+        if (state.riding) await farmUnboard(state.vehicles.find(x => x.id === state.riding));
         await farmHitch(tractor, 'cart');
         await farmDrive(tractor, { x: hop.x + 5, z: hop.z + 2 });
         farmSay('Unloading the cart into the dryer pit', '🌾', 'Cart auger out over the hopper; the leg lifts it to the wet tank.');
@@ -1127,7 +1131,7 @@ async function farmRunSeason(t) {
           return true;
         }
         return false;
-      } finally { farmBusy = null; state.isPracticing = false; state.microPose = 'normal'; if (state.riding) farmUnboard(state.vehicles.find(x => x.id === state.riding)); }
+      } finally { farmBusy = null; state.isPracticing = false; state.microPose = 'normal'; if (state.riding) await farmUnboard(state.vehicles.find(x => x.id === state.riding)); }
     }
 function farmSpringCheck() { const F = state.farm; const doy = farmDayInfo(farmDayNow()).doy; const first = Math.min(...F.fields.map(f => FARM_CROPS[f.planned || f.crop || 'wheat'].window[0])); return doy >= first - 15 && doy <= 300; }
 function farmWindowCheck() {
@@ -1235,7 +1239,7 @@ async function farmHaulSale(crop, t) {
         F.truckT = 0;
         await farmPark(truck);
         farmDiary('Delivered a load of grain', '🚚', `I hauled ${t} t of ${crop} down the lane in the grain truck to the buyer who bought it on my website. My first grain cheque. The farm has earned ${typeof formatCAD === 'function' ? formatCAD(F.earnings) : '$' + F.earnings} so far.`);
-      } finally { farmBusy = null; state.isPracticing = false; if (state.riding) farmUnboard(state.vehicles.find(x => x.id === state.riding)); }
+      } finally { farmBusy = null; state.isPracticing = false; if (state.riding) await farmUnboard(state.vehicles.find(x => x.id === state.riding)); }
     }
 // The farm stand: a few customers a day while it is open and stocked
 function farmStandTick() {
@@ -1356,7 +1360,7 @@ async function farmRunPlan(t) {
           return true;
         }
         return false;
-      } finally { farmBusy = null; state.isPracticing = false; state.microPose = 'normal'; if (typeof setCarriedObject === 'function') setCarriedObject(null); if (state.riding) farmUnboard(state.vehicles.find(x => x.id === state.riding)); }
+      } finally { farmBusy = null; state.isPracticing = false; state.microPose = 'normal'; if (typeof setCarriedObject === 'function') setCarriedObject(null); if (state.riding) await farmUnboard(state.vehicles.find(x => x.id === state.riding)); }
     }
 function farmPlanCheck() { return true; }
 function farmSiteText() { const S = farmSite(); if (!S) return 'not chosen yet'; return `${S.name}, ${Math.round(farmHa(S.maxX - S.minX, S.maxZ - S.minZ) * 10) / 10} ha (${Math.round((S.maxX - S.minX) / FARM_U)} × ${Math.round((S.maxZ - S.minZ) / FARM_U)} m)`; }

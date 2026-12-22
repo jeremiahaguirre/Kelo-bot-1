@@ -977,6 +977,15 @@ async function amCollect(ctx, title, rec) {
       }
       await amOffThePlate(ctx, m, title);
     }
+// A print that failed while he was away: off the bed in his hands and away (one stuck to the tank's film, out of
+// sight in the vat, goes out with the resin he filters)
+async function amClearFailed(ctx) {
+      const part = amFindPart(ctx.model);
+      if (!part) return;
+      if (part.visible) await wshTake(part);
+      if (part.parent) part.parent.remove(part);
+      await wshLetGo();
+    }
 // The print from wherever it is into his hands (he walks to it), when it is not there already
 async function amFetch(ctx) {
       if (wshHolding()) return true;
@@ -1034,7 +1043,8 @@ function amCycleShow() {
         const m = wsModels[at];
         if (!m || (typeof wsCycleLive !== 'undefined' && wsCycleLive.has(rec.id) && wsCycleRun && !wsCycleRun.leave)) continue;
         const inner = m.userData.inner || m, u = inner.userData, name = rec.product || '';
-        const k = rec.durMs ? Math.max(0, Math.min(1, 1 - wsCycleLeft(rec) / rec.durMs)) : 1;
+        // (a print that goes wrong while he is away stops growing where it did)
+        const k = Math.min(rec.fail ? 0.45 : 1, rec.durMs ? Math.max(0, Math.min(1, 1 - wsCycleLeft(rec) / rec.durMs)) : 1);
         let part = amFindPart(m);
         if (!part && name) {
           if (u.bed) { part = amMark(wsPartOn(inner, name, 0.14, { y: 0.012 }), name); u.bed.add(part); }
@@ -1101,6 +1111,18 @@ function printerFinish(key, name, fromLabel) {
 function printFailChance(key) {
       return Math.max(0.03, 0.22 - machineLevel(key) * 0.03);
     }
+// Does this print fail? He leaves it running, so a failure goes on its cycle's record (js/machines.js) with what
+// he will find, and he finds it when he comes back for it.
+function printFails(key, title, speech) {
+      const fail = Math.random() < printFailChance(key);
+      if (fail && wsCycleRun) wsCycleRun.fail = { title, speech };
+      return fail;
+    }
+function printLeft() { return Boolean(wsCycleRun && wsCycleRun.leave); }
+const PRINT_FAILS = {
+  fdm: ['The print came off the bed!', 'It lifted at the corner and knocked loose. Glue stick and a cleaner bed next time.'],
+  resin: ['The print stuck to the tank film', 'It peeled off the platform and stayed in the vat. I\'ll filter the resin and check the platform level.']
+};
 
 // --- The printers ------------------------------------------------------------------------------------
 // Positions are local to the Workshop (x across, z toward the front doors), floor 1.
@@ -1167,7 +1189,7 @@ deskPrinterDef('fdm', 'Prusa FDM printer', 'FDM printer', fdmPrinterModel, 0, {
           part.userData.full = part.scale.y;
           part.scale.y *= 0.01;
           const full = part.userData.full;
-          fail = Math.random() < printFailChance(key);
+          fail = printFails(key, ...PRINT_FAILS.fdm);
           await machineStep(ctx, `Printing ${wsWhat(name)}`, 7000, (k, t) => {
             const kk = fail ? Math.min(k, 0.45) : k;
             u.head.position.x = Math.sin(t * 7) * u.travel.x;
@@ -1177,9 +1199,8 @@ deskPrinterDef('fdm', 'Prusa FDM printer', 'FDM printer', fdmPrinterModel, 0, {
             part.scale.y = Math.max(0.01, kk) * full;
             if (fail && k > 0.45) part.rotation.z = (k - 0.45) * 1.2;
           });
-          if (fail) {
-            ctx.say('The print came off the bed!', 'It lifted at the corner and knocked loose. Glue stick and a cleaner bed next time.');
-            if (typeof printerState === 'function') printerState().lessons.adhesion = true;
+          if (fail && !printLeft()) {
+            ctx.say(...PRINT_FAILS.fdm);
             await ctx.wait(1800);
             // (the failed print lifted off and taken off the bed)
             if (!wshLeaving()) { await wshTake(part); if (part.parent) part.parent.remove(part); await wshLetGo(); }
@@ -1193,7 +1214,7 @@ deskPrinterDef('fdm', 'Prusa FDM printer', 'FDM printer', fdmPrinterModel, 0, {
       collect: (ctx, title, rec) => amCollect(ctx, title, rec),
       cleanup: wshLetGo,
       finish: printerFinish(key, name, 'FDM printer'),
-      failed: () => { machineSkill(key, 3); state.speechBubble = 'The FDM print failed. I learned something about bed adhesion.'; }
+      failed: () => { machineSkill(key, 3); if (typeof printerState === 'function') printerState().lessons.adhesion = true; state.speechBubble = 'The FDM print failed. I learned something about bed adhesion.'; }
     };
   }
 });
@@ -1224,7 +1245,7 @@ function resinPlan(def, job, prefix, products, label) {
               const full = part.scale.x;
               part.userData.full = full;
               part.scale.y = 0.01;
-              ok = Math.random() >= printFailChance(key);
+              ok = !printFails(key, ...PRINT_FAILS.resin);
               await machineStep(ctx, `Printing ${wsWhat(name)} layer by layer`, 8000, (k, t) => {
                 const layers = 26, f = k * layers, lk = f - Math.floor(f);
                 const reach = ok ? k : Math.min(k, 0.5);
@@ -1234,9 +1255,9 @@ function resinPlan(def, job, prefix, products, label) {
                 if (!ok && k > 0.5) part.visible = false; // it stayed stuck to the film in the vat
               });
               wsGlowSet(u.uv, 0);
-              if (ok && wshLeaving()) return true;   // (it prints on by itself: the part grows on the platform until he comes back)
+              if (wshLeaving()) return true;   // (it prints on by itself: the part grows on the platform until he comes back)
               if (!ok) {
-                ctx.say('The print stuck to the tank film', 'It peeled off the platform and stayed in the vat. I\'ll filter the resin and check the platform level.');
+                ctx.say(...PRINT_FAILS.resin);
                 await ctx.wait(1500);
                 u.platform.remove(part);
                 return false;

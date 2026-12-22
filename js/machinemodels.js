@@ -111,6 +111,10 @@ const MM_FINISH = {
 };
 Object.keys(MM_FINISH).forEach(k => { if (!MM_FINISH[k][0]) delete MM_FINISH[k]; });
 
+// ...and what it is really made of (js/surfaces.js): the same surfaces his own things have, at their real size on the machine
+const MM_SURFACE = { steel: 'steel', alu: 'aluminium', plateAlu: 'aluminium', blackAnod: 'aluminium', copper: 'copper', brass: 'brass', gold: 'brass', castIron: 'castiron', rubber: 'rubber', tire: 'rubber', black: 'plastic',
+  wood: 'pine', ply: 'plywood', mdf: 'mdf', bench: 'oak', concrete: 'concrete', firebrick: 'firebrick', powder: 'powder', metalPowder: 'powder', tiPowder: 'powder', paper: 'paper', greyResin: 'plastic', pei: 'plastic', stripe: 'paint', hazard: 'paint' };
+['white', 'grey', 'haas', 'haasRed', 'dark', 'yellow', 'orange', 'red', 'blue', 'navy', 'green', 'sienci', 'teal', 'wcGrey', 'argon', 'oxygen'].forEach(k => { MM_SURFACE[k] = 'paint'; });
 // After a machine is built: join its static parts per material, so a detailed machine still costs a
 // handful of draw calls. Its moving parts (whatever its userData points at, one level into objects and
 // arrays) stay separate, and each moving part's own static pieces are joined inside it the same way
@@ -155,6 +159,20 @@ function mmFineTierOf(g, mat) {
       return rad < MM_FINE_R[0] || mid < MM_FINE_THIN[0] ? 1 : rad < MM_FINE_R[1] || mid < MM_FINE_THIN[1] ? 2 : 0;
     }
 
+// A part cut to the machine's own space gets its surface at real size (1.6 units a metre; js/surfaces.js)
+function mmSurfaceUVs(geo, mat, root, seed) {
+      const key = mat.userData && mat.userData.surfaceKey; if (!key || typeof surfaceUVs !== 'function' || !geo.attributes.uv) return geo;
+      const k = Math.abs(root.scale.x || 1) / 1.6; geo.userData = {}; return surfaceUVs(geo, key, { x: k, y: k, z: k }, seed);
+    }
+// Parts that stay on their own (they move) share one unit box: they get their own copy, laid out at their own size
+function mmSurfaceLoose(root) {
+      if (typeof surfaceUVs !== 'function') return; const s = new THREE.Vector3(); let n = 0; root.updateMatrixWorld(true);
+      root.traverse(o => {
+        const key = o.isMesh && !o.isInstancedMesh && !Array.isArray(o.material) && o.userData.sharedGeometry && !o.userData.joinedParts && o.material.userData && o.material.userData.surfaceKey;
+        if (!key) return; const g = surfaceUVs(o.geometry, key, o.getWorldScale(s).divideScalar(1.6), ++n); if (g !== o.geometry) { o.geometry = g; o.userData.sharedGeometry = false; }
+      });
+    }
+
 // Join root's static meshes per material (subtrees in `keep` stay whole); returns parts joined away
 function mmJoin(root, keep, dropBase = false) {
       const kept = new Set();
@@ -176,7 +194,7 @@ function mmJoin(root, keep, dropBase = false) {
       let joined = 0;
       sets.forEach(list => {
         if (list.length < 2) { if (list.tier && list[0]) mmFineTier.set(list[0], list.tier); return; }
-        const parts = list.map(o => (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(m.multiplyMatrices(inv, o.matrixWorld)));
+        const parts = list.map((o, i) => mmSurfaceUVs((o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(m.multiplyMatrices(inv, o.matrixWorld)), o.material, root, i));
         const out = new THREE.BufferGeometry();
         Object.keys(parts[0].attributes).forEach(n => {
           const a0 = parts[0].attributes[n], size = a0.itemSize;
@@ -238,7 +256,9 @@ function machineMergeStatic(root, depth = 0) {
         if (o.userData && o.userData.machineModel) { n += machineMergeStatic(o, depth + 1); return; }
         n += mmJoin(o, objs.filter(x => x !== o && !mmIsAncestor(x, o)).concat(mmRefsOf(o).map(r => r[1])));
       });
-      return n + mmJoin(root, objs, true);
+      n += mmJoin(root, objs, true);
+      if (!depth) mmSurfaceLoose(root);
+      return n;
     }
 
 // Near-identical small-part finishes share one material, so they join into the same mesh
@@ -249,8 +269,9 @@ function mmMat(key) {
       const def = MM_MAT_DEFS[key] || MM_MAT_DEFS.grey;
       const m = new THREE.MeshStandardMaterial({ roughness: 0.5, metalness: 0.2, ...def });
       // Real surfaces (js/materials.js): powder-coated paint, brushed steel, wood grain, cast concrete...
-      const finish = MM_FINISH[key];
-      if (finish && typeof finishMaterial === 'function' && !m.transparent) {
+      const finish = MM_FINISH[key], surface = typeof surfaceDress === 'function' && !m.transparent && MM_SURFACE[key];
+      if (surface) { const metal = m.metalness, rough = m.roughness; surfaceDress(m, surface); m.metalness = metal; if (SURFACES[surface].plain || SURFACES[surface].metal) m.roughness = rough; }
+      else if (finish && typeof finishMaterial === 'function' && !m.transparent) {
         const keep = m.color.getHex();
         finishMaterial(m, finish[0], finish[1] || {});
         m.color.setHex(keep);

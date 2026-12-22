@@ -192,7 +192,7 @@ function laMakeRunningFountain(W, g, x, z, radius = 7.5, opts = {}) {
       });
     }
 
-function laBuildDowntown(W) {
+function* laBuildDowntown(W) {
       const M = laMaterials(), g = new THREE.Group();
       g.name = 'la-downtown';
       const S = laSheet, pave = new THREE.MeshStandardMaterial({ color: 0xc9a98a, roughness: 0.9 }), hedge = new THREE.MeshStandardMaterial({ color: 0x4d7c3a, roughness: 1 });
@@ -200,6 +200,7 @@ function laBuildDowntown(W) {
       const N = laLot('studioNorth') && { x0: S(1250, 0).x, x1: S(1590, 0).x, z0: S(0, 445).z, z1: S(0, 820).z };
       laBox(g, N.x1 - N.x0, 0.12, N.z1 - N.z0, pave, (N.x0 + N.x1) / 2, 0.06, (N.z0 + N.z1) / 2, { shadow: false });
       [['towerA', 64, 0x8fb0c8], ['towerB', 56, 0x86a3bb], ['towerC', 44, 0x9db8cc], ['towerD', 40, 0x8eaac0]].forEach(([k, h, c]) => { const L = laLot(k); laTower(g, W, L.x0, L.x1, L.z0, L.z1, h, c, { lobby: k === 'towerA' || k === 'towerB', penthouse: k === 'towerB', skyLounge: k === 'towerA' }); W.done[k] = true; });
+      yield;
       const fc = S(1430, 632);
       laMakeRunningFountain(W, g, fc.x, fc.z, 7.5, { tier: true });
       // planters with organic multi-cluster trees and benches round the plaza + night-lit plaza bollards
@@ -219,6 +220,7 @@ function laBuildDowntown(W) {
         laCyl(g, 0.14, 0.16, 1.1, M.steel, bx, 0.65, bz, 8);
         laCyl(g, 0.14, 0.14, 0.22, bollardGlow, bx, 1.25, bz, 8, { shadow: false });
       }
+      yield;
       // sky bridges between the towers (C-102: the long bridge from tower B down to tower D and across)
       const tb = laLot('towerB'), td = laLot('towerD'), tc = laLot('towerC');
       laBox(g, 4.2, 4.0, td.z0 - tb.z1, M.glass, tb.cx, 26, (tb.z1 + td.z0) / 2, { shadow: false });
@@ -234,11 +236,15 @@ function laBuildDowntown(W) {
       const sc = S(1430, 1040);
       laCyl(g, 7.5, 7.5, 0.5, hedge, sc.x, 0.25, sc.z, 24);
       const ta = laLot('towerA');
+      yield;
       laBuildSkyLounge(g, W, ta, 64);
+      yield;
       laBuildPenthouse(g, W, laLot('towerB'), 56);
-      laMergeStatic(g);
+      yield;
+      laMergeStatic(g);   // (by this name: js/naturemodels.js adds its planters to 'la-downtown' as it is merged)
       W.group.add(g);
       W.bank = bankB;
+      yield;
       laBuildCafe(W);
       laBuildStationSurrounds(W);
       laPlace(W, 'plaza', 'the downtown plaza', { x: fc.x - 26, z: fc.z + 20, y: 0.12 });
@@ -1347,8 +1353,9 @@ async function laOfficeShift(W) {
       }
     }
 
-LA_BUILDERS.push(function laDowntown(W) {
-      laBuildDowntown(W);
+LA_BUILDERS.push(function* laDowntown(W) {
+      yield* laBuildDowntown(W);
+      yield;
       laBuildPark(W);
       [['cafe', 0.9, laCoffee], ['bank', 0.3, laAtm], ['park', 0.8, laParkVisit], ['officeTower', 1.1, laOfficeShift]].forEach(([place, w, fn]) => {
         if (!LA_ACTIVITIES.some(a => a.key === 'city:' + place)) LA_ACTIVITIES.push({ key: 'city:' + place, place, weight: () => w, run: fn });

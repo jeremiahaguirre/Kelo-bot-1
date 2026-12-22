@@ -212,7 +212,7 @@ async function elTestIt(ctx0, box, gadget) {
 // The bench-top selective solder machine, key 'wave' (a saved job's name for this step): a small fountain of molten solder
 // goes from pin to pin under the board. 940 x 620 x 442 mm on its stand (tools/blender/workshop/electronics_test_solder.py).
 // Its lid stands open until he shuts it. userData: lid, pot (nodes), board (where the board lies, model space).
-const EL_SOLDER = { open: -1.35, board: [0, 1.05 * WSH_U, 0.06 * WSH_U], pins: [[-0.034, -0.016], [-0.017, -0.016], [0, -0.016], [0.017, -0.016], [0.034, -0.016], [0.034, 0.016], [0.017, 0.016], [0, 0.016], [-0.017, 0.016], [-0.034, 0.016]] };
+const EL_SOLDER = { open: -1.0, board: [0, 1.05 * WSH_U, 0.06 * WSH_U], pins: [[-0.034, -0.016], [-0.017, -0.016], [0, -0.016], [0.017, -0.016], [0.034, -0.016], [0.034, 0.016], [0.017, 0.016], [0, 0.016], [-0.017, 0.016], [-0.034, 0.016]] };
 function selectiveSolderModel() {
       const g = new THREE.Group(), plain = mmGroup(g, 0, 0, 0), rec = wshGlb('selective-solder');
       mmBox(plain, 1.6, 1.25, 1.12, 'lightGrey', 0, 0, 0); mmBox(plain, 1.5, 0.36, 0.99, 'offWhite', 0, 1.25, 0);

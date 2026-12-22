@@ -22,7 +22,7 @@ server.listen(PORT, async () => {
   // (free will off at once, before he starts a look-up that takes minutes)
   await p.evaluate(() => { decideNextAction = async () => {}; }); await p.waitForTimeout(15000);
   // (free will off, then whatever he was doing finishes; he is put at the bench and stands there a moment)
-  for (let i = 0; i < 180; i++) { if (await p.evaluate(() => keloIsFree() && !state.isWalking && !state.isBusy && !state.isPracticing && !state.isBuilding && !vehDriveRunning && !state.riding)) break; await p.waitForTimeout(1000); }
+  for (let i = 0; i < (process.env.QUICK === '1' ? 10 : 180); i++) { if (await p.evaluate(() => keloIsFree() && !state.isWalking && !state.isBusy && !state.isPracticing && !state.isBuilding && !vehDriveRunning && !state.riding)) break; await p.waitForTimeout(1000); }
   // (still busy after 3 minutes, a look-up that does not end: said in the log, and set aside)
   console.log('busy before start', await p.evaluate(() => { const b = state.isBusy || vehDriveRunning || state.riding ? [state.moodTitle, vehDriveRunning, state.riding] : null; state.isBusy = false; state.isPracticing = false; state.isBuilding = false; return b; }));
   await p.evaluate(KEY => { const bench = projectBenchFor(planFor(KEY)); state.botPos = { x: bench.x, z: bench.z }; state.targetPos = { x: bench.x, z: bench.z }; keloGroup.position.x = bench.x; keloGroup.position.z = bench.z; }, KEY);

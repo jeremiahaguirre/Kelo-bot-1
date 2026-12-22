@@ -23,7 +23,7 @@ describe('Bench tools of a big build', () => {
         let low = 9, wide = 0, step = 0;
         for (let i = 0; i < 1500; i++) {
           benchToolStroke(J, i / 60); tool.updateWorldMatrix(true, false);
-          p.set(T.tip || 0, T.foot || 0, 0).applyMatrix4(tool.matrixWorld);
+          p.set(T.tip || 0, T.axis || T.foot || 0, 0).applyMatrix4(tool.matrixWorld);
           low = Math.min(low, (p.y - 2) / 1.6); wide = Math.max(wide, Math.abs(p.z + 7) / 1.6, Math.abs(p.x - 5) / 1.6);
           if (i) step = Math.max(step, p.distanceTo(was) / 1.6); was.copy(p);
         }
@@ -33,7 +33,7 @@ describe('Bench tools of a big build', () => {
     for (const [k, q] of Object.entries(r)) {
       assert.ok(Math.abs(q.size - 1.6) < 1e-9, `${k} at its real size`);
       assert.ok(k === 'drill' ? q.low < -0.015 && q.low > -0.025 : Math.abs(q.low) < 1e-9, `${k}: lowest ${q.low} m from the board's top`);
-      assert.ok(q.wide < 0.15, `${k}: ${q.wide} m from the board's middle`);
+      assert.ok(q.wide < 0.135, `${k}: ${q.wide} m from the board's middle`);
       assert.ok(q.step < 0.02, `${k}: ${q.step} m in one frame`);
     }
   });

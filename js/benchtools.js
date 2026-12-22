@@ -4,12 +4,12 @@
 // works on the board with it, lays it back and takes board and tool to the build again. Before, any tool hung in his fist by
 // the general carry, a second drawn one was in his other hand, and he cut thin air.
 // Metres in a tool's own frame: its front (blade, bit) toward +x, standing on y = 0. Moved by js/woodtools.js woodToolAt.
-const BENCH_BOARD = { l: 1.1, w: 0.24, t: 0.019, block: 0.07, z: 0.17 };   // (z: in front of the bench top's middle, units)
+const BENCH_BOARD = { l: 1.1, w: 0.24, t: 0.019, block: 0.07, z: 0.27 };   // (z: in front of the bench top's middle, units)
 const BENCH_TOOLS = {
   circ: { re: /circular saw/i, item: 'Circular saw', grips: [[-0.04, 0.18, -0.05], [0.07, 0.15, -0.05]] },
   jig: { re: /jig ?saw/i, item: 'Jigsaw', foot: 0.058, grips: [[-0.02, 0.21, 0]] },
   router: { re: /^(?!.*(table|cnc|bits?)).*\brouter\b/i, item: 'Router', grips: [[-0.085, 0.09, 0], [0.085, 0.09, 0]] },
-  drill: { re: /^(?!.*(press|bits?)).*\bdrill\b/i, item: 'Cordless drill', drawn: true, tip: 0.23, grips: [[-0.025, 0.12, 0]] }
+  drill: { re: /^(?!.*(press|bits?)).*\bdrill\b/i, item: 'Cordless drill', drawn: true, tip: 0.23, axis: 0.215, grips: [[-0.025, 0.12, 0]] }
 };
 let benchJob = null;   // { kit, tool, kind, O, f, t0, hands, off, working } while the board is on the bench
 // Which of these tools a step at the bench is worked with (null: a big machine, a soldering iron, welding...)
@@ -78,6 +78,9 @@ async function benchToolWork(kind, kinds = [kind]) {
           benchJob = { kit, root: kit };
         }
       }
+      // (a step in, his toes under the bench's edge: from where he set the board down his hands stopped 20-40 cm short, live)
+      const near = { x: WORK_BENCH.x, z: WORK_BENCH.z - 0.5 };
+      if (Math.hypot(state.botPos.x - near.x, state.botPos.z - near.z) > 0.08) { state.targetPos = near; await waitForArrival(4000); state.botRotY = WORK_BENCH.face; }
       const J = benchJob, u = J.kit.userData, T = BENCH_TOOLS[kind], b = new THREE.Box3();
       J.kind = kind; J.tool = u.tools[kind].node; J.rest = u.tools[kind]; J.f = WORK_BENCH.face;
       b.setFromObject(u.board);
@@ -99,7 +102,7 @@ async function benchToolWork(kind, kinds = [kind]) {
       // up off the board and to where the work starts
       const p0 = J.tool.getWorldPosition(new THREE.Vector3()), q0 = J.tool.getWorldQuaternion(new THREE.Quaternion());
       J.t0 = performance.now(); J.held = true;
-      await benchToolGo(J, p0, q0, () => benchToolStroke(J, 0), 800);
+      await benchToolGo(J, p0, q0, () => benchToolStroke(J, 0), 1100);
       J.t0 = performance.now();
       J.pose = () => benchToolStroke(J, (performance.now() - J.t0) / 1000);
       J.stop = woodEachFrame(() => { if (J.pose) J.pose(); });
@@ -113,8 +116,8 @@ function benchToolStroke(J, t) {
         const p = (t / 4) % 1, n = Math.floor(t / 4) % 3, m = (n + 1) % 3, X = q => -0.10 + 0.10 * q;
         const down = p < 0.55 ? Math.sin(Math.PI * p / 0.55) : 0, go = p < 0.6 ? 0 : ease((p - 0.6) / 0.4);
         const y = BENCH_TOOLS.drill.tip + 0.012 - 0.03 * down + 0.02 * Math.sin(Math.PI * go);
-        // (upright, the bit down, its grip toward him; the bit runs 3.5 cm off the grip's own line)
-        woodToolAt(J.tool, at(X(n) + (X(m) - X(n)) * go, y, -0.035), J.f - Math.PI / 2, -Math.PI / 2);
+        // (upright, the bit down over the board's middle line, its grip toward him)
+        woodToolAt(J.tool, at(X(n) + (X(m) - X(n)) * go, y, -BENCH_TOOLS.drill.axis), J.f - Math.PI / 2, -Math.PI / 2);
         return;
       }
       if (kind === 'router') {
@@ -156,7 +159,7 @@ async function benchToolRest() {
       if (!J || !J.held) return;
       if (J.stop) J.stop();
       const p0 = J.tool.getWorldPosition(new THREE.Vector3()), q0 = J.tool.getWorldQuaternion(new THREE.Quaternion()), rest = J.rest;
-      await benchToolGo(J, p0, q0, () => { J.tool.position.copy(rest.p); J.tool.quaternion.copy(rest.q); J.tool.scale.setScalar(1); }, 800);
+      await benchToolGo(J, p0, q0, () => { J.tool.position.copy(rest.p); J.tool.quaternion.copy(rest.q); J.tool.scale.setScalar(1); }, 1100);
       J.pose = null; J.held = false; J.lean = false;
       J.tool.position.copy(rest.p); J.tool.quaternion.copy(rest.q); J.tool.scale.setScalar(1);
       clearKeloReach(J.hands);

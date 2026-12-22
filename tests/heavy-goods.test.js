@@ -96,3 +96,15 @@ test('no way through for the pallet truck: the stack goes by the armful, none ov
   }
   assert.equal(run(`heavyArmfuls('6 bags of concrete mix (80 lb)')`), null);
 });
+
+test('a pallet lies on the slope: no corner in the ground, no wide gap under it (BUG-174)', () => {
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../js/heavygoods.js'), 'utf8'), a = src.indexOf('function heavyLie('), THREE = require('three');
+  const lie = f => new Function('THREE', 'PUSH_U', 'pushGround', src.slice(a, src.indexOf('\n    }\n', a) + 6) + '; return heavyLie;')(THREE, U, f);
+  for (const [n, f, most] of [['slope', (x, z) => 0.12 * x - 0.08 * z, 1], ['bump', (x, z) => 0.1 * Math.sin(x * 0.9) + 0.06 * Math.cos(z * 0.8), 14], ['level', () => 0.3, 0.1]]) {
+    const H = { by: 'pallettruck', w: 0.87, d: 3 }, L = lie(f)(H, 3, -4, 0.7), ahead = new THREE.Vector3(0, 0, 1).applyQuaternion(L.q);
+    let deep = -9, gap = -9;
+    for (let i = -4; i <= 4; i++) for (let k = -8; k <= 8; k++) { const v = new THREE.Vector3(i / 8 * H.w * U, 0, k / 16 * H.d * U).applyQuaternion(L.q).add(L.p), d = (f(v.x, v.z) - v.y) / U * 100; deep = Math.max(deep, d); gap = Math.max(gap, -d); }
+    assert.ok(deep < 0.6, `${n}: ${deep} cm in the ground`); assert.ok(gap < most, `${n}: ${gap} cm of air`);
+    assert.ok(Math.abs(Math.atan2(ahead.x, ahead.z) - 0.7) < 0.02, `${n}: facing ${Math.atan2(ahead.x, ahead.z)}`);
+  }
+});

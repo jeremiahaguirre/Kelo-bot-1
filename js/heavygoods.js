@@ -144,7 +144,19 @@ function heavyObstacle(H, on) {
       H.obstacles = [obstacleBox(p.x, p.z, H.w / 2 * PUSH_U, H.d / 2 * PUSH_U, { rot: H.rec.ry, heavy: H.key })];
       addObstacle(H.obstacles);
     }
-function heavyStand(H) { const r = H.rec; H.group.position.set(r.x, pushGround(r.x, r.z), r.z); H.group.rotation.set(0, r.ry, 0); }
+function heavyStand(H) { const r = H.rec, L = heavyLie(H, r.x, r.z, r.ry); H.group.position.copy(L.p); H.group.quaternion.copy(L.q); }
+// How it lies at (x, z) facing ry: flat things on the slope there, borne by the highest ground under them, so that no corner
+// is in the ground (BUG-174); what stands on its end stays upright. { p, q }
+function heavyLie(H, x, z, ry) {
+      const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ry), s = Math.sin(ry), c = Math.cos(ry), flat = H.by === 'pallettruck', at = [];
+      for (let i = -2; i <= 2; i++) for (let k = -4; k <= 4; k++) { const u = i / 4 * H.w * PUSH_U, v = k / 8 * H.d * PUSH_U; at.push([u, v, pushGround(x + c * u + s * v, z - s * u + c * v)]); }
+      // (the plane through them: its middle, its rise to the side and its rise ahead)
+      const mean = at.reduce((n, p) => n + p[2], 0) / at.length, rise = j => (flat ? at.reduce((n, p) => n + p[j] * p[2], 0) / at.reduce((n, p) => n + p[j] * p[j], 0) : 0), b = rise(0), a = rise(1);
+      const Z = new THREE.Vector3(s, a, c).normalize(), X = new THREE.Vector3(c, b, -s), Y = Z.clone().cross(X).normalize();
+      if (flat) q.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X.copy(Y).cross(Z), Y, Z));
+      const up = flat ? Math.max(...at.map(p => p[2] - mean - b * p[0] - a * p[1])) : pushGround(x, z) - mean;
+      return { p: new THREE.Vector3(x, mean + up, z), q };
+    }
 // A stack of real-size pieces: boards side by side and course on course, sheets flat, bags and blocks in rows. One mesh for all.
 function heavyStackModel(W) {
       const T = W.stack, U = PUSH_U, n = Math.max(1, W.n), flat = T.w >= 0.75, gap = flat ? 0.002 : 0.006;
@@ -328,7 +340,8 @@ async function heavySetDown(P, at = 'home') {
       const p = H.group.position, yaw = M.ry;
       Object.assign(H.rec, { at: Math.hypot(p.x - P.x, p.z - P.z) < 0.4 || at === 'site' ? at : 'yard', x: p.x, z: p.z, ry: yaw });
       heavyUnload(M);
-      await heavyEase(H.group, new THREE.Vector3(p.x, pushGround(p.x, p.z), p.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw), 350);
+      const L = heavyLie(H, p.x, p.z, yaw);
+      await heavyEase(H.group, L.p, L.q, 350);
       // the plate drawn out from under it, then back on its wheels
       const out = await pushStraight(-heavyGap(H));
       heavyObstacle(H, true);
@@ -336,10 +349,12 @@ async function heavySetDown(P, at = 'home') {
     }
 
 // Places near (x, z) to set it down, with room behind each for him and the truck: the nearest first, the way he comes from `p`
-function heavySpotNear(H, x, z) { return heavySpotsNear(H, x, z, 1)[0] || null; }
+function heavySpotNear(H, x, z) { for (const P of heavySpotsNear(H, x, z, 1)) if (P) return P; return null; }
 const HEAVY_NEAR = 14.5;                             // units: as far from the work as it may stand
-function heavySpotsNear(H, x, z, most, p = state.botPos) {
-      const out = [], len = (heavyFront(H) + H.d) * PUSH_U + heavyGap(H) + 1.2, half = Math.max(H.w, 0.6) / 2 * PUSH_U + 0.25, come = Math.atan2(x - p.x, z - p.z);
+// (one after the other: null between them, so that nobody has to wait for all of them in one frame)
+function* heavySpotsNear(H, x, z, most, p = state.botPos) {
+      const len = (heavyFront(H) + H.d) * PUSH_U + heavyGap(H) + 1.2, half = Math.max(H.w, 0.6) / 2 * PUSH_U + 0.25, come = Math.atan2(x - p.x, z - p.z);
+      let found = 0;
       for (const r of [0, 1.5, 3, 4.5, 6, 8, 11, 14]) for (let a = 0; a < (r ? 8 : 1); a++) { let here = 0; for (const t of [0, 0.79, -0.79, 1.57, -1.57]) {
         const P = { x: x + Math.sin(a * 0.785) * r, z: z + Math.cos(a * 0.785) * r, ry: come + t };
         if (most > 1 && here >= 2) break;                  // (no more than two ways to face in one place)
@@ -349,16 +364,17 @@ function heavySpotsNear(H, x, z, most, p = state.botPos) {
           // (nothing is left standing in the forklift's way to the crate pad)
           if (pointBlocked(qx, qz, { x: 999, z: 999 }) || pushGround(qx, qz) < WATER_LEVEL + 0.1 || (d > -H.d / 2 * PUSH_U && onCratePadWay(qx, qz, 0.3)) || Math.abs(pushGround(qx, qz) - pushGround(P.x, P.z)) > 0.5) { ok = false; break; }
         }
-        if (ok && ++here && out.push(P) >= most) return out;
+        if (ok) { here++; yield P; if (++found >= most) return; } else yield null;
       } }
-      return out;
     }
 // The first of them he can really get to with it on his truck, from where it stands now; null when there is none.
 // Looked for a few milliseconds at a time, while he fetches the truck.
 async function heavyPlaceNear(H, x, z) {
       const from = pushTools[H.by].goods === H ? { ...state.botPos, ry: keloGroup.rotation.y } : heavyBehind(heavyDock(H, H.rec), PUSH_TOOLS[H.by].hold), T = heavyTool(H), gone = [...H.obstacles, ...pushTools[H.by].obstacles];
       let left = 3500;                                    // (milliseconds of thinking)
+      let t1 = performance.now();
       for (const P of heavySpotsNear(H, x, z, 24, from)) {
+        if (!P) { if (performance.now() - t1 > PUSH_ROUTE.slice) { await keloNextFrame(); t1 = performance.now(); } continue; }
         const D = heavyBehind(heavyDock(H, P), T.hold), plan = pushRoutePlan(T, { x: from.x, z: from.z, h: from.ry }, { x: D.x, z: D.z }, D, gone);
         for (let q = null; !q || !q.done;) {
           const t0 = performance.now();
@@ -368,6 +384,7 @@ async function heavyPlaceNear(H, x, z) {
           if (left < 0) return null;
           await keloNextFrame();
         }
+        t1 = performance.now();
       }
       return null;
     }
@@ -441,8 +458,8 @@ function heavyShowLeft(H, inHand = 0) {
       show(S, w.n - out);
       if (r.back && out && !H.far) {
         H.far = heavyStackModel(w);
-        H.far.position.set(r.ox, pushGround(r.ox, r.oz), r.oz); H.far.rotation.y = r.ory || 0;
-        if (H.d > H.w && w.stack.l < w.stack.w) H.far.rotation.y += Math.PI / 2;
+        const L = heavyLie({ by: H.by, w: Math.min(H.w, 0.9), d: w.stack.l }, r.ox, r.oz, r.ory || 0);
+        H.far.position.copy(L.p); H.far.quaternion.copy(L.q);
         if (typeof chunkDynamic !== 'undefined' && chunkDynamic.add) chunkDynamic.add(H.far);
         scene.add(H.far);
       }

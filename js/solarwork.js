@@ -538,7 +538,7 @@ async function solarSetLadder() {
       await sleep(700);
       await solarTo('ladder', 'hands', 700);
       state.ridingSpeed = CHORE_PACE;
-      if (!(await solarGo(solarFootX + 1.0, W.ladder)) || !(await solarGo(solarFootX + 1.0, SOLAR_LZ, 0.25)) || !(await solarStandAt(solarFootX + 0.14, SOLAR_LZ))) return 'way blocked';
+      if (!(await solarGo(solarFootX + 1.0, W.ladder)) || !(await solarGo(solarFootX + 1.0, SOLAR_LZ, 0.25)) || !(await solarStandAt(solarFootX + 0.14, SOLAR_LZ, 0.18))) return 'way blocked';
       state.ridingSpeed = 1;
       await solarTo('ladder', 'foot', 700);
       choreSay('Up with the top half, and three rungs higher.', 'Setting up the ladder', '🪜');
@@ -577,7 +577,7 @@ async function solarFetchPole() {
       await sleep(700);
       await solarTo('pole', 'hand', 800);
       state.ridingSpeed = CHORE_PACE;
-      if (!(await solarGo(solarFootX + 0.8, -2.8)) || !(await solarStandAt(solarFootX + 0.14, SOLAR_LZ))) return 'way blocked';
+      if (!(await solarGo(solarFootX + 0.8, -2.8)) || !(await solarStandAt(solarFootX + 0.14, SOLAR_LZ, 0.18))) return 'way blocked';
       state.ridingSpeed = 1;
       return null;
     }
@@ -647,7 +647,7 @@ async function solarPutAway() {
       }
       if (L.mode === 'wall') return true;
       if (L.mode === 'lean') {
-        if (!(await solarGo(solarFootX + 0.8, -2.8)) || !(await solarStandAt(solarFootX + 0.14, SOLAR_LZ))) return false;
+        if (!(await solarGo(solarFootX + 0.8, -2.8)) || !(await solarStandAt(solarFootX + 0.14, SOLAR_LZ, 0.18))) return false;
         choreSay('The ladder comes down and goes home.', 'Putting the ladder away', '🪜');
         solarRailAt = 1.3;
         choreReach(solarRails);

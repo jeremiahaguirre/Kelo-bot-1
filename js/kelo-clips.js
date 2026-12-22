@@ -793,7 +793,10 @@ function keloClipHolds() {
     }
 // Play a one-shot clip on top of whatever he is doing (picking up, putting down)
 function keloClipShot(name) {
-      if (KELO_CLIPS[name]) keloClip.shot = { clip: KELO_CLIPS[name], t: 0 };
+      if (!KELO_CLIPS[name]) return;
+      const S = keloClip.shot;
+      if (S && S.w > 0.02) keloClip.shotWas = { clip: S.clip, t: S.t, w: S.w, k: 1 };
+      keloClip.shot = { clip: KELO_CLIPS[name], t: 0 };
     }
 function keloClipActive() { return Boolean(keloClip.cur) || keloClip.w > 0.05; }
 // A special channel's value this frame (tool, lit, reach, rod), or `def`
@@ -939,6 +942,14 @@ function keloClipOneShots(out, t, dt, ctx) {
       const carried = typeof carriedObject !== 'undefined' ? carriedObject : null;
       // (picking up and putting down are started by the hand-off, js/kelo-handoff.js: keloClipShot)
       const vals = C.vals, mask = C.mask;
+      // (the one before, cut short by this one, comes out of its pose over a moment: dropped, his back rose 13 cm and his
+      // hands 32 cm in a frame)
+      const P = C.shotWas;
+      if (P) {
+        P.k -= dt / 0.4;
+        if (P.k <= 0 || ctx.riding || ctx.resting) C.shotWas = null;
+        else { mask.fill(0); keloClipSample(P.clip, P.t, false, vals, mask); keloClipApply(out, vals, mask, P.w * smoothstep(P.k), ctx, null); }
+      }
       if (C.shot) {
         const S = C.shot;
         S.t += dt;
@@ -946,8 +957,8 @@ function keloClipOneShots(out, t, dt, ctx) {
         else {
           mask.fill(0);
           keloClipSample(S.clip, S.t, false, vals, mask);
-          const w = Math.min(1, S.t / 0.12, (S.clip.d - S.t) / 0.15);
-          keloClipApply(out, vals, mask, smoothstep(w), ctx, null);
+          S.w = smoothstep(Math.min(1, S.t / 0.12, (S.clip.d - S.t) / 0.15));
+          keloClipApply(out, vals, mask, S.w, ctx, null);
         }
       }
       // Carrying

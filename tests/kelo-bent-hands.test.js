@@ -76,3 +76,21 @@ describe('His hands as he talks', () => {
     assert.ok(r.far > 10, 'he talks with his hands'); assert.ok(r.worst < 10, r.worst + ' cm');
   });
 });
+
+describe('One thing down, the next one up', () => {
+  it('a pick-up that cuts a set-down short: his back and hands go over to it, they do not jump', () => {
+    const ctx = createGameContext(['js/sitedata.js', 'js/agent.js'], { THREE, location: { protocol: 'https:', href: 'https://localhost/', hostname: 'localhost', pathname: '/', search: '' } });
+    runInCtx(ctx, CANVAS);
+    ['js/kelo-body.js', 'js/skins.js', 'js/animations.js', 'js/kelo-mocap-data.js', 'js/kelo-mocap.js', 'js/kelo-clips.js', 'js/motion.js', 'js/kelo-ik.js'].forEach(f => loadScript(ctx, f));
+    const worst = runInCtx(ctx, `(() => {
+      buildKelo1Character3D({ skin: 'classic', detached: true }); scene = new THREE.Scene(); scene.add(keloGroup); keloFloorAt = () => 0; Math.random = () => 0.4;
+      state.isWalking = false; state.botPos = { x: 0, z: 0 }; state.botRotY = 0; state.botAltitudeY = 0;
+      const palm = h => h.localToWorld(new THREE.Vector3(0, -KELO_PALM, 0)); let T = 0, last = null, worst = 0, bx = 0;
+      for (let i = 0; i < 160; i++) { T += 1 / 30; if (i === 60) keloClipShot('putLow'); if (i === 87) keloClipShot('pickUp');
+        beginKeloPose(T); keloAnim.mode = 'idle'; keloGroup.position.set(0, 0, 0); keloGroup.rotation.set(0, 0, 0); finishKeloPose(T); keloGroup.updateMatrixWorld(true);
+        const p = palm(keloLeftHand); if (i > 86 && i < 95) worst = Math.max(worst, p.distanceTo(last) / 1.6 * 100, Math.abs(keloBody.rotation.x - bx) * 100); last = p; bx = keloBody.rotation.x; }
+      return worst; })()`);
+    console.log('# SHOTS worst ' + worst.toFixed(1) + ' (cm at his hand, or hundredths of a radian at his back) a frame');
+    assert.ok(worst < 25, String(worst));
+  });
+});

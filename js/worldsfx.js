@@ -183,17 +183,17 @@
   // spread over `over` s; f, q: their pitch and how narrow; len: each one's length; attack: how soft it starts;
   // thump: [Hz, length, level] of the weight coming down; ring: the tones a hard sheet rings with
   const WSFX_STEPS = {
-    concrete: { grains: 1, f: 1500, q: 0.9, len: 0.05, thump: [105, 0.07, 0.5], vol: 1 },
-    stone:    { grains: 1, f: 2500, q: 1.3, len: 0.045, thump: [130, 0.05, 0.35], ring: [1850, 0.05, 0.05], vol: 1 },
-    vinyl:    { grains: 1, f: 900, q: 0.9, len: 0.05, thump: [100, 0.07, 0.5], vol: 0.8 },
+    concrete: { grains: 1, f: 1500, q: 0.9, len: 0.05, thump: [105, 0.07, 0.5], vol: 1.2 },
+    stone:    { grains: 1, f: 2500, q: 1.3, len: 0.045, thump: [130, 0.05, 0.35], ring: [1850, 0.05, 0.05], vol: 1.5 },
+    vinyl:    { grains: 1, f: 900, q: 0.9, len: 0.05, thump: [100, 0.07, 0.5], vol: 1.1 },
     wood:     { grains: 1, f: 620, q: 1.2, len: 0.06, thump: [165, 0.11, 0.9], vol: 1.05 },
     metal:    { grains: 1, f: 2600, q: 1, len: 0.03, thump: [140, 0.08, 0.5], ring: [640, 0.16, 0.12], vol: 1 },
-    carpet:   { grains: 1, f: 320, q: 0.7, len: 0.08, attack: 0.02, thump: [85, 0.07, 0.4], vol: 0.6 },
-    grass:    { grains: 3, over: 0.09, f: 3000, q: 0.6, len: 0.07, attack: 0.025, thump: [80, 0.07, 0.35], vol: 0.55 },
+    carpet:   { grains: 1, f: 320, q: 0.7, len: 0.08, attack: 0.02, thump: [85, 0.07, 0.4], vol: 0.9 },
+    grass:    { grains: 3, over: 0.09, f: 3000, q: 0.6, len: 0.07, attack: 0.025, thump: [80, 0.07, 0.35], vol: 1.1 },
     soil:     { grains: 2, over: 0.05, f: 520, q: 0.8, len: 0.07, attack: 0.012, thump: [80, 0.08, 0.6], vol: 0.8 },
-    gravel:   { grains: 7, over: 0.14, f: 2700, q: 1.8, len: 0.028, thump: [95, 0.05, 0.3], vol: 1.15 },
-    sand:     { grains: 2, over: 0.07, f: 1250, q: 0.6, len: 0.12, attack: 0.045, vol: 0.8 },
-    snow:     { grains: 8, over: 0.2, f: 1350, q: 2.2, len: 0.045, attack: 0.01, vol: 1 }
+    gravel:   { grains: 7, over: 0.14, f: 2700, q: 1.8, len: 0.028, thump: [95, 0.05, 0.3], vol: 2.1 },
+    sand:     { grains: 2, over: 0.07, f: 1250, q: 0.6, len: 0.12, attack: 0.045, vol: 2 },
+    snow:     { grains: 8, over: 0.2, f: 1350, q: 2.2, len: 0.045, attack: 0.01, vol: 3 }
   };
   function wsfxStep(kind, speed) {
     if (typeof document !== 'undefined' && document.hidden) return;

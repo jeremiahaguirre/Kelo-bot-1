@@ -65,6 +65,21 @@ describe('Long tools at their real length, both hands on the handle', () => {
     // (its point goes in, straight ahead of him: flat across, as it was, half its 0.69 m head swung 0.65 m out to his side, 4 cm up)
     assert.ok(r.lo < -2 && r.lo > -15 && r.hw < 0.45, at);
   });
+  it('a surfboard and a rolled rug (BUG-172): a palm on either side of it, clear of his chest and the ground, narrow enough for a door', () => {
+    for (const spec of [['A surfboard', 2.74, 0.57, 'slab', 0.08], ['A rolled rug', 1.6, 0.18, 'slab', 0.18]]) for (const act of ['stand', 'walk']) {
+      const r = run(spec, act), at = `${spec[0]}, ${act}: ${JSON.stringify(r)}`;
+      if (process.env.SHOW) console.log(at);
+      assert.ok(Math.abs(r.len - spec[1]) < 0.02, at);
+      assert.ok(r.skin < 5, `his palms on its two faces: ${at}`);
+      assert.ok(r.chest < 2, `not in his chest: ${at}`);
+      // (the board upright outdoors; indoors, below, it goes under a door's head)
+      assert.ok(r.hw < 0.445 && (r.top < 2.13 || spec[0] === 'A surfboard') && r.lo > 1 && !r.crossed, at);
+    }
+    const r = run(['A surfboard', 2.74, 0.57, 'slab', 0.08], 'walk', true), at = `indoors: ${JSON.stringify(r)}`;
+    if (process.env.SHOW) console.log(at);
+    // (this board has square corners, a real one's tail is round: 3 cm narrower on either side a hand's width from its end)
+    assert.ok(r.top < 2.13 && r.hw < 0.445 && r.skin < 5 && r.chest < 6 && r.lo > 1 && !r.crossed, at);
+  });
 });
 
 describe('Which things are held that way', () => {

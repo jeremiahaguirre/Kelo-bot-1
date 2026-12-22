@@ -20,11 +20,13 @@ function kelo() {
     Math.random = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
     // [name, length m, head width m, long axis, head at the far end]
     function tool(name, L, w, ax, far) {
-      const g = new THREE.Group(), add = (sx, sy, sz, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), new THREE.MeshBasicMaterial()); m.position.set(x, y, z); g.add(m); };
+      const g = new THREE.Group(); if (ax === 'slab') far = Number(far); const add = (sx, sy, sz, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), new THREE.MeshBasicMaterial()); m.position.set(x, y, z); g.add(m); };
       if (ax === 'y') { add(0.03, L, 0.03, 0.1, L / 2, 0); add(w, 0.12, 0.03, 0.1, far ? L - 0.06 : 0.06, 0); }
+      else if (ax === 'slab') { g.userData.realSize = true; add(L, far, w, 0, far / 2, 0); }   // (one flat or thick piece: far: its thickness)
       else { add(L, 0.03, 0.03, 0, 0.04, -0.1); add(0.12, 0.03, w, far ? L / 2 - 0.06 : -L / 2 + 0.06, 0.04, -0.1); }
       g.userData.itemName = name; g.scale.setScalar(U); return g;
     }
+    if (typeof indoorTrip === 'undefined') globalThis.indoorTrip = { active: false, site: null };
     function run(spec, act) {
       if (carriedObject) keloGroup.remove(carriedObject);
       const o = carriedObject = tool(...spec), L = spec[1]; keloGroup.add(o);
@@ -47,6 +49,9 @@ function kelo() {
         r.l = Math.max(r.l, gap(keloLeftHand)); r.r = Math.max(r.r, gap(keloRightHand));
         const box = new THREE.Box3().setFromObject(o, true), low = box.min.y / U * 100;
         r.top = Math.max(r.top || 0, box.max.y / U);
+        // (how deep it comes into his chest: the part of it in front of his middle, half his chest wide, between hip and shoulder, cm)
+        if (spec[3] === 'slab') { const inv = o.matrixWorld.clone().invert(); r.chest = r.chest || 0; for (let y = 1.1; y <= 1.7; y += 0.1) for (const x of [-0.2, -0.1, 0, 0.1, 0.2]) for (let q = 0.02; q < 0.3; q += 0.02) { const c = keloGroup.localToWorld(v.set(x, y, q)).applyMatrix4(inv); if (Math.abs(c.x) < L / 2 && Math.abs(c.z) < spec[2] / 2 && c.y > 0 && c.y < spec[4]) r.chest = Math.max(r.chest, (0.3 - q) / U * 100); }
+          r.skin = Math.max(r.skin || 0, ...[keloLeftHand, keloRightHand].map(h => { const c = o.worldToLocal(keloGroup.localToWorld(keloPalmLocal(h, v))); return Math.max(Math.abs(Math.abs(c.y - spec[4] / 2) - spec[4] / 2), Math.abs(c.z) - spec[2] / 2, 0) * 100; })); }
         const hp = keloGroup.worldToLocal(a.clone()); if (r.was) r.step = Math.max(r.step || 0, hp.distanceTo(r.was) / U * 100); Object.defineProperty(r, 'was', { value: hp, configurable: true });
         r.lo = Math.min(r.lo, low); r.hi = Math.max(r.hi, low); r.hw = Math.max(r.hw, box.max.x / U, -box.min.x / U); r.len = a.distanceTo(b) / U;
         // how far the handle and head of the tool stay from his head (a ball as wide as his helmet), cm
@@ -58,7 +63,7 @@ function kelo() {
       return r;
     }`);
   runInCtx(ctx, ARMS_CROSSED);
-  const go = (spec, act) => JSON.parse(runInCtx(ctx, `JSON.stringify(run(${JSON.stringify(spec)}, '${act}'))`));
+  const go = (spec, act, indoors = false) => JSON.parse(runInCtx(ctx, `(() => { const was = keloLongIndoors; if (${indoors}) keloLongIndoors = () => true; try { return JSON.stringify(run(${JSON.stringify(spec)}, '${act}')); } finally { keloLongIndoors = was; } })()`));
   // the shovel at work with a fault put in: each arm is sent to a grip on the other side of him
   go.swapped = spec => JSON.parse(runInCtx(ctx, `(() => { const was = keloLongReach; keloLongReach = () => { const g = was(); if (g) { const p = new THREE.Vector3(0.25, 1.3, 0.45), q = new THREE.Vector3(-0.25, 1.3, 0.45); g.l = keloGroup.localToWorld(p); g.r = keloGroup.localToWorld(q); } return g; };
     try { return JSON.stringify(run(${JSON.stringify(spec)}, 'work').crossed); } finally { keloLongReach = was; } })()`));

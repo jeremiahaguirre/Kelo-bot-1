@@ -210,6 +210,7 @@ function storeCopiesOut() {
 // way (js/projects.js megaItemsAtSite: it stays there until it is built in)
 function storeCopiesToPutBack() {
       const keep = typeof megaItemsAtSite === 'function' ? megaItemsAtSite().map(n => n.toLowerCase()) : [];
+      if (typeof trolleyToteNames === 'function') keep.push(...trolleyToteNames());   // (in the tote on the trolley: he takes them out of it there, js/loadingbays.js)
       return storeCopiesOut().filter(c => { const i = keep.indexOf(String(c.name).toLowerCase()); if (i < 0) return true; keep.splice(i, 1); return false; });
     }
 
@@ -1266,7 +1267,9 @@ function storeTakeOut(name) {
 async function fetchFromStorehouse(matchName, opts = {}) {
       const matches = n => (matchName instanceof RegExp ? matchName.test(n) : n.toLowerCase() === String(matchName).toLowerCase());
       // He still has one out from last time (not put back yet): he uses that, not a second copy
-      const already = storeCopiesOut().find(c => matches(c.name));
+      // (one that lies in the tote on the trolley is not at hand)
+      const inTote = typeof trolleyToteNames === 'function' ? trolleyToteNames().slice() : [];
+      const already = storeCopiesOut().filter(c => { const i = inTote.indexOf(String(c.name).toLowerCase()); if (i >= 0) inTote.splice(i, 1); return i < 0; }).find(c => matches(c.name));
       if (already) {
         if (typeof setCarriedObject === 'function' && (typeof carriedObject === 'undefined' || !carriedObject)) setCarriedObject(buildItemModel3D(already.name, { label: false }));
         return { name: already.name, kind: storeCopyKinds.get(already.name.toLowerCase()) || 'thing', id: already.id, slot: already.slot };

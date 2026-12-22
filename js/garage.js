@@ -852,10 +852,19 @@ async function plasmaCut(ctx, name) {
 // a multi-process machine, so vehicle fabrication is cut on the plasma table and welded there (js/shopmaker.js)
 registerWorkshopMachine({ key: 'migtig', name: 'MIG/TIG welder', short: 'MIG/TIG welder', kind: 'cnc', floor: 1, stand: { x: -1.15, z: -16.52 }, skill: 'MIG and TIG welding' });
 
-// Old saves: a plasma cut or a hitch under way on Workshop floor 2, where both machines stood, goes on in the wing
+// Old saves (called once the save is loaded, js/main.js): a plasma cut or a hitch under way on Workshop floor 2, where both
+// machines stood, goes on in the wing. He, or a vehicle, left where the table now stands: he is in the aisle in front of
+// it, the vehicle on the north yard by the garage hall. Returns how many it moved
 function plasmaMigrateSave() {
-      const w = typeof workshopState === 'function' ? workshopState() : null, list = w && Array.isArray(w.cycles) ? w.cycles.filter(c => c && /^(plasma|migtig)$/.test(c.key) && c.floor !== 1) : [];
+      const w = typeof workshopState === 'function' ? workshopState() : null, S = WORKSHOP_SITE, D = WORKSHOP_MACHINES.plasma;
+      const list = w && Array.isArray(w.cycles) ? w.cycles.filter(c => c && /^(plasma|migtig)$/.test(c.key) && c.floor !== 1) : [];
       list.forEach(c => { c.floor = 1; });
-      return list.length;
+      const under = (p, room) => Boolean(p) && Math.abs(p.x - S.x - D.at.x) < D.size.w / 2 + room && Math.abs(p.z - S.z - D.at.z) < D.size.d / 2 + room;
+      let n = list.length;
+      if (under(state.botPos, 0.35)) { state.botPos = { ...state.botPos, z: S.z + WS_WING.aisleZ }; state.targetPos = { x: state.botPos.x, z: state.botPos.z }; n++; }
+      (state.vehicles || []).filter(v => Number.isFinite(v.x) && under(v, 0.6)).forEach(v => {
+        const slots = [0, 1, 2, 3, 4, 5, 6, 7].map(i => ({ x: GARAGE_HALL.x + GARAGE_HALL_BAYS[3 - i % 4].x, z: GARAGE_HALL.z + GARAGE_HALL.d / 2 + 9 + 10 * Math.floor(i / 4) }));
+        Object.assign(v, slots.find(p => !state.vehicles.some(o => o !== v && Math.hypot(o.x - p.x, o.z - p.z) < 5)) || slots[0], { rotY: Math.PI / 2 }); n++;
+      });
+      return n;
     }
-try { plasmaMigrateSave(); } catch (e) { console.warn('plasma save', e); }

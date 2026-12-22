@@ -12,7 +12,7 @@ test('no step of more than a hand\'s width on to the seat or off it', async () =
     fetchFromStorehouse = async () => {}; buildCampfire3D = () => {}; pastimeFire = {}; obstacleClearAt = () => true; getAnalyticalGroundHeight = getIslandGroundHeight = () => 0.2;
     buildItemModel3D = () => ({ position: { set() {} }, rotation: { y: 0 }, parent: null }); lifeSize = o => o; setCarriedObject = () => {}; renderAllUI = savePersistentBrainState = () => {}; doWhenFree = () => {};
     waitForArrival = async () => { state.botPos = { ...state.targetPos }; state.botRotY = 0; return true; };
-    THREE.Box3 = class { setFromObject() { this.max = { y: 0.9 }; this.min = { y: 0.2 }; return this; } };
+THREE = { Vector3: class {}, Box3: class { setFromObject() { this.max = { y: 0.9 }; this.min = { y: 0.2 }; return this; } } };
     scene = { add() {}, remove() {} };
     keloTween = async (ms, fn) => { const n = Math.ceil(ms / 33); for (let i = 0; i <= n; i++) { fn(i / n); at.push([state.botPos.x, state.botPos.z, state.botRotY, makerSeat ? makerSeat.k : null]); } };
     setTimeout = (fn, ms) => { if (ms === 15000) seatedAt = [state.botPos.x, state.botPos.z, makerSeat.k]; fn(); return 0; };

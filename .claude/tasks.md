@@ -191,6 +191,8 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 
 - [ ] BUG-146 [read, Sounds #1] The quarry blast's flash light is added and removed per blast, so the shaders are remade each time. Owner: Sounds #2, fix/sounds2.
 
+- [ ] BUG-147 [run; on main too, about 1 in 1000] Two Workshop jobs queued in the same millisecond could get the same id: cancelling one took the other, and tests/order-board-jobs.test.js failed now and then. FIXED on fix/unique-job-ids a7ea3660, in the next trial. Other lists make ids the same way (requests, mail, listings): not seen to clash.
+
 **On branches, not on main (fix before their merge)**
 - [x] BUG-107 (on main 2026-12-22) [live, fix/garage-yard] The engine job refuses at once, "couldn't get into the Workshop just now" (last 2 of 2 runs, cause not found). Owner: Workshop #14. The live check's own fault, engine job runs to the end; fix/garage-yard bdb0ba4b.
 - [x] BUG-108 (on main 2026-12-22) [live, fix/garage-yard] Hands 29 to 44 cm off when he lifts the drain pan from the floor. Owner: Workshop #14. FIXED on fix/garage-yard bdb0ba4b.

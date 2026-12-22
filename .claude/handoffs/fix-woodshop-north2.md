@@ -5,7 +5,8 @@ Branch fix/woodshop-north2 (Workshop work #16), from fix/woodshop-north 7333f7ce
 Done
 - 1 Frame time, north floor 3: Blender wood models joined per material (js/woodshop.js woodGlbClone, js/machinemodels.js mmJoin wholeParts), machines
   wholly under a solid deck not drawn (js/workshopnorth.js wnDeckCull), the shop built one machine a frame on the visitor's glide (wnWoodshopStep).
-  scripts/perf-floor-ab.cjs, 4 seats, against "as before the woodshop" in the same page: High -10.2/-8.3/-5.6/+1.6 %, Low -13.6/0/-6.9/+1.6 % (Low with SETTLE=30000).
+  scripts/perf-floor-ab.cjs, 4 seats, against "as before the woodshop" in the same page: Low -13.6/0/-6.9/+1.6 % (SETTLE=30000). High before the hand tools
+  -10.2/-8.3/-5.6/+1.6 %, High on the final build d608992 -4.3/+13.1/-9.1/-7.9 % (3 rounds, SETTLE=20000): SEAT 2 IS OPEN, see Next 0.
   JS ms only, GPU time not measured. Page against page (scripts/perf-floors.cjs) is noisy by up to 40 %: do not judge 3 % with it.
   js/shadowbatch.js already joins these machines' shadows: do not add a shadow shape (tried, it was drawn white on the bench, taken out).
 - 3 (woodshop part) js/woodtools.js + wood-hand-tools.glb: plane by tote and knob, saw, chisel, sanding block, rule lie on the bench, two clamps stand at
@@ -16,6 +17,8 @@ Done
 - 2 (mitre saw part) as the board swung to the fence one end was out of his reach: that hand waits (woodHandsNear). Live: 33.9 -> 5.8 cm, 0 frames over 20 (KINDS=mitre).
 
 Next, in order
+0. High, seat 2 (from the back, looking south down the whole floor): 27.1 vs 25.1 ms, draws 1528 vs 1224 on d608992; an earlier run had it 8.3 % faster.
+   Run it again with more rounds (ROUNDS=6 SETTLE=30000, high); if it stays over 3 %, find the 300 draws (which machines are not in js/picturebatch.js's joined pictures).
 1. AltMill parts onto the pallet, 22 cm for 1 frame each: js/cnc.js liftOff -> js/garage.js garageSetDown (no ctx passed, so garageStepTo does not step him in).
 2. js/assembly.js wood steps: holdAssemblyTool / assemblyPose (about line 499) still hold any tool by the general carry. Use js/woodtools.js: woodToolAt,
    woodToolStroke and woodToolHands work in world units from a point O and a facing f, so they fit his other benches (assemblyBench gives stand, top, y).

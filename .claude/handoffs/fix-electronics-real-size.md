@@ -1,0 +1,34 @@
+Follow GEMINI.md section 3 Blender rules and 4.5 owners.
+Branch fix/electronics-real-size from fix/ws-plasma 8e1f7b7 (origin/main NOT merged since). Owner: Electronics and gloves #1 -> #2. No PR, no AI attribution.
+Owns js/electronics*.js, js/additive.js, js/nitrilegloves.js, js/weld*.js, Workshop floor 2.
+
+## Done (58e0036)
+- Nitrile gloves: js/nitrilegloves.js (stations gloves1, gloves2, glovesN; nitrileFor / nitrileDone around a job step), bent by js/weldgloves.js (NITRILE_GLOVE; every glove has its own numbers g.W; grab 'peel' + g.fold turns it inside out). Models: items/nitrile-gloves.glb, workshop/glove-station.glb.
+- Used in SLA/DLP/MSLA (fill, collect, wash), SLS, DMLS, MJF, binder, EBM, PolyJet, the SLA enclosure. SLS, MJF and binder now need 'gloves' too.
+- Live at gloves1 and glovesN (30 frames a second of game clock): on and off true, at most 7.2 cm a frame, dropped 0 cm off the bin's middle, held within 5.8 cm (measured before the last small changes), 0 page errors. On 13 s, off about 12 s.
+- Leather glove looked at: the thumb no longer shows; his palm's corner did at the first knuckle. Fixed (his palm is hidden inside a worn glove), looked at again.
+- Tests: nitrile-gloves 5/5, weld-gloves 7/7. The 39 affected files: 7 failures, all the missing new file in two tests' set-up; fixed; the set again with the new test's file: 531 pass, 0 fail. Smoke 148 models, 0 errors.
+
+- LIVE SLA job to the end (random print failures switched off; in the run before, one came up): gloves on, fill, print started, gloves off, he leaves; on, print off and washed, off; on, into the cure, off; bare hands for the cured part, supports clipped, logged true, 3 collects. Page errors, hand gaps and jumps were not read in that run. Not run live: the powder jobs, PolyJet, the SLA enclosure.
+
+## Next
+1. gloves2 (floor 2, beside the enclosure printers) not run live; it moves with the new layout.
+2. Floor 2 at real size (NOTHING built yet). Free floor: x -4.4 (open edge) to 3.85 (lift), z -7.35 to 7.35 = 5.1 x 9.2 m. Everything stands at z < -2: the front half is empty. Drawn now, mm W x H x D: esd 1000x1206x437, paste 688x1018x616, pnp 875x1081x662, reflow 1375x1031x616, aoi 688x1049x530, wave 1187x1187x616, encbench 1000x1206x437, pcbmill 545x1043x427, laser 688x1001x692. Far too small for the industrial machines they are named after.
+   Idea: a real bench-top prototyping line. Keep the machine KEYS (old saves), change name and size. Sizes from web search summaries, no maker's PDF opened by us:
+   - PCB mill LPKF ProtoMat S104: 680 x 560 x 800 mm, 95 kg, sheet says W x H x D (lpkfusa datasheet)
+   - Reflow LPKF ProtoFlow S4: 555 W x 480 D x 300 H mm, 38 kg (LPKF datasheet)
+   - Laser Trotec Speedy 100: about 1000 x 800 x 800 mm, 100 kg (used listings only, NOT the maker)
+   - AOI Mirtec MV-3L desktop: 975 W x 1200 D x 595 or 655 H mm, about 160 kg (sellers disagree on height)
+   - Wave: Manncorp 16.350 is 1650 x 1150 x 1650 mm, 780 kg; table-top selective ULTIMA TR2 needs 914 x 787 mm of table
+   - Still to find: stencil printer, pick and place (ProtoPrint S4 / ProtoPlace S4: nothing found), benches, microscope, soldering station, test instruments
+   Order from the lift: incoming parts, PCB mill, paste, place, reflow, AOI/microscope, soldering, assembly, test, storage. 90 cm walkways, mat + wrist strap at every hand bench. Machines over 25 kg stay put.
+   Places to change: e2({...}) defs js/electronics.js:227-268, EL_* spots at the top, WORKSHOP_STATIONS.electronics, models in js/machinemodels.js, js/shopvisit.js:33, gloves2.
+3. One whole job live per machine, then an old save with an electronics job (pcbline, pcbmill, laser) half done.
+4. Merge origin/main, full gates once, send the sha. This clone is shallow: test:affected found "no merge base", so fetch more history first.
+
+## Commands (npm run build:site first)
+- MODE=gloves1|gloves2|glovesN node .claude/handoffs/fix-ws-plasma-probes/look.cjs .claude/handoffs/fix-electronics-gloves-probe.js <shots>   (under a minute; EVERY=1e6 inside it: no pictures, set 450 for them)
+- same look.cjs with fix-electronics-plan-probe.js: floor 2's machines, sizes and a top view
+- ROOT=<site> W=200 H=134 CYCLE_MS=8000 ELMIN=1500 node scripts/live-ws-electronics.cjs sla|pcbline|pcbmill|laser
+- Models: PYTHONPATH=<numpy<2 for Python 3.12> blender --python-use-system-env -b --python <script>
+- fix-ws-plasma-probes/look.cjs serves _site; run two at once with their own PORT.

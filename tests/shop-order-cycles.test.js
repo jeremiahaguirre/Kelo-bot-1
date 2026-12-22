@@ -168,6 +168,55 @@ describe('a hands-on order cut off by a reload', () => {
   });
 });
 
+describe('a job with several machines that run by themselves, one after another (BUG-238)', () => {
+  // (the board's line has its steps by title, js/electronics.js: here a cycle at each of its three machines)
+  const line = `['pcbmill', 'pnp', 'encbench'].forEach(k => { WS_STATION_CYCLES[k] = { hours: 0.01, alone: true }; }); wsWorldHourMs = () => 200; museumCarryLater = () => {}; var saves = []; savePersistentBrainState = () => saves.push(JSON.stringify(state));`;
+  const open = saved => { const g = setup(saved); g.run(line); return g; };
+  const chains = [...open().run(`Object.keys(WORKSHOP_MACHINES).filter(k => { const d = WORKSHOP_MACHINES[k]; if (!d.plan) return false; let p; try { p = d.plan({}); } catch (e) { return false; }
+    const main = Math.max(0, p.stops.findIndex(st => st.key === k));
+    return p.stops.filter((st, i) => ((i === main ? WS_CYCLES[k] : st.key !== k && WS_STATION_CYCLES[st.key]) || {}).alone).length > 1; })`)];
+  // He does the whole job; with cut the page loads again from the very save in which each next machine was started
+  const whole = async (key, cut, spoil = null) => {
+    let g = open(), product = null; const started = [], seen = new Set();
+    await g.run(`runMachineJob('${key}', {})`);
+    for (let n = 0; n < 12; n++) {
+      const all = [...g.run('saves')].map(q => JSON.parse(q)), first = all.find(q => (q.workshop.cycles || []).some(c => !seen.has(c.id)));
+      if (!first) break;
+      const was = started.length ? started[started.length - 1].rec : null, rec = first.workshop.cycles.find(c => !seen.has(c.id));
+      seen.add(rec.id); started.push({ i: rec.stopIdx, n: first.workshop.cycles.length, rec }); product = rec.product;
+      if (cut) {
+        if (spoil && was && was.alone) spoil(first.workshop.cycles, was);
+        Object.assign(first, { isPracticing: false, isBusy: false, isBuilding: false }); g = open(JSON.stringify(first));
+      } else g.run('saves.length = 0');
+      if (g.run('state.workshop.cycles.length')) { g.run('finishCycles(); wsCycleTick()'); await g.run('runQueued(/^ws-collect:/)'); }
+    }
+    return { started, left: g.state.workshop.cycles.length, made: g.run(`madeCount(${JSON.stringify(product)})`) };
+  };
+  it('there are such jobs: the board, 3D prints that are washed and cured or go in the furnace', () => {
+    for (const k of ['pcbline', 'sla', 'dmls', 'binder']) assert.ok(chains.some(c => c.startsWith(k)), `${k} is not among ${chains}`);
+  });
+  for (const key of chains) it(`${key}: a reload as each next machine starts, no step done again, one thing made`, async () => {
+    for (const cut of [false, true]) {
+      const r = await whole(key, cut);
+      assert.ok(r.started.length > 1 && r.started.every((s, i) => s.n === 1 && (!i || s.i > r.started[i - 1].i)), JSON.stringify(r.started.map(s => [s.i, s.n])));
+      assert.equal(`${r.left} left, ${r.made} made`, '0 left, 1 made');
+    }
+  });
+  it('a save that holds the collected one as well: it goes, nothing is made twice', async () => {
+    for (const key of chains) {
+      const r = await whole(key, true, (cycles, was) => { cycles.unshift({ ...was, startAt: cycles[0].startAt - was.durMs - 5000 }); });
+      assert.ok(r.started.every((s, i) => !i || s.i > r.started[i - 1].i), key + JSON.stringify(r.started.map(s => s.i)));
+      assert.equal(`${key}: ${r.left} left, ${r.made} made`, `${key}: 0 left, 1 made`);
+    }
+  });
+  it('two orders alike keep a cycle each', () => {
+    const g = open(), c = (id, i, at) => ({ id, key: 'sla', job: { a: 1 }, product: 'x', alone: true, startAt: at, durMs: 10, stopIdx: i });
+    g.state.workshop = { cycles: [c('a', 1, 100), c('b', 1, 200)] };
+    assert.equal(g.run('wsCyclesTidy(workshopState())'), 0);
+    assert.equal(g.state.workshop.cycles.length, 2);
+  });
+});
+
 describe('a part for a build', () => {
   const build = `state.buildProjects = [{ id: 'b1', status: 'gathering', bom: { name: 'Lamp', item: 'A home-built lamp', subs: [{ name: 's', steps: [], lines: [
     { id: 'l1', name: 'Shade', qty: 1, got: 0, unit: '', make: 'fdm', product: 'A test shade' }] }] } }];`;

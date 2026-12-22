@@ -1119,6 +1119,9 @@ async function wsCycleStep(ctx, cyc, title, anim) {
           stopIdx, stopKey: stop.key || run.key, floor: planStop && planStop.floor || 1, collect: cyc.collect || null
         };
         if (cyc.alone && run.fail) rec.fail = run.fail;   // (it goes wrong while he is away: he finds it when he collects)
+        // (the unattended one he has just collected is finished with as the next one starts, in one save: left in the list until
+        // he was out of the building, a reload on the way sent him back to it and the thing was made twice, BUG-238)
+        if (run.prevRec && run.prevRec.alone) w.cycles = w.cycles.filter(c => c !== run.prevRec);
         w.cycles.push(rec);
         wsCycleLive.add(rec.id);
         if (run.plan) wsCyclePlans.set(rec.id, run.plan);
@@ -1282,11 +1285,25 @@ function wsQueueAgain(rec) {
       return true;
     }
 
+// A save from before BUG-238 may hold two cycles of one job: the one he had collected and the one he started after it. The
+// first goes. (Of two jobs alike the one that is done first is always collected first, so a done one before a later step of
+// the same job is that job's own.)
+function wsCyclesTidy(w) {
+      const list = w.cycles.filter(c => c && c.id), job = c => JSON.stringify({ ...(c.job || {}), product: 0 });   // (its plan, made again after a reload, may name the product anew)
+      const gone = list.filter((a, i) => a.alone && !wsCycleLive.has(a.id) && wsCycleLeft(a) <= 0 && list.slice(i + 1).some(b => b.key === a.key && (b.stopIdx || 0) > (a.stopIdx || 0)
+        && b.startAt >= a.startAt + a.durMs && job(a) === job(b)));
+      if (!gone.length) return 0;
+      w.cycles = w.cycles.filter(c => !gone.includes(c));
+      savePersistentBrainState();
+      return gone.length;
+    }
+
 // Every few seconds: a cycle that is done, or a hands-on job left half done (a reload), gets him back
 // (not while his hands are full: it waits, queued, until they are free)
 function wsCycleTick() {
       const w = state.workshop;
       if (!w || !Array.isArray(w.cycles) || !w.cycles.length) return;
+      wsCyclesTidy(w);
       const rec = w.cycles.find(c => !wsCycleLive.has(c.id) && !c.collecting && (c.alone ? wsCycleLeft(c) <= 0 : true));
       if (!rec || typeof doWhenFree !== 'function' || !wsHandsFree()) return;
       doWhenFree(() => wsCollectCycle(rec), { key: 'ws-collect:' + rec.id });

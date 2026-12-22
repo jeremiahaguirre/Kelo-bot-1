@@ -122,6 +122,25 @@ describe('a heavy welded piece is built on a floor pallet', () => {
     assert.match(r.why, /could not take it/);
   });
 
+  it('pallets he was sent are used up once: they stand in the hall and are gone from everything he owns', async () => {
+    const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../js/weldcrane.js'), 'utf8');
+    const cut = n => { const a = src.search(new RegExp('^(async )?(function|const) ' + n + '\\b', 'm')), b = src.indexOf('\n    }', a); return src.slice(a, src[src.indexOf(n, a) + n.length] === ' ' ? src.indexOf(';\n', a) + 1 : b + 6); };
+    const ctx = setup();
+    const r = await runInCtx(ctx, `(async () => {
+      ${['WELD_SPARES', 'WELD_PALLET_ITEM', 'weldPalletReady', 'weldPalletBlocked'].map(cut).join('\n')}
+      globalThis.state = globalThis.state || {}; let spares = [], asked = 0;
+      var weldPalletFree = () => false, weldPalletRoom = () => true, weldSpareRoom = () => true, weldSparesNow = () => spares, theForklift = () => ({}), addItemRequest = () => { asked++; };
+      var hasItem = re => [...state.toolInventory, ...state.belongings.map(b => b.name)].find(n => re.test(n)) || null, forkliftCarryBuildParts = async () => false;
+      var weldPalletsDraw = () => { spares = [new THREE.Group()]; };
+      weldRig.built = true; weldRig.pallet = null; Object.assign(state, { toolInventory: [], unstoredItems: [], belongings: [], requestsToUser: [], weldSetup: { pallets: 0, palletGone: true, hoses: {}, kept: [] } });
+      const first = await weldPalletReady();
+      state.belongings.push({ name: WELD_PALLET_ITEM.ask, category: 'material' }); state.unstoredItems.push(WELD_PALLET_ITEM.ask);
+      await weldPalletReady(); const left = state.belongings.length + state.unstoredItems.length, pallets = state.weldSetup.pallets; spares = [];
+      return { first, asked, left, pallets, again: weldPalletBlocked() };
+    })()`);
+    assert.deepEqual({ ...r }, { first: 'I have no empty pallet left', asked: 1, left: 0, pallets: 2, again: 'I have no empty pallet left' });
+  });
+
   it('forklifted out, it is drawn on its pallet at the size and turn it had (not a full-size copy)', () => {
     const ctx = setup();
     const r = JSON.parse(runInCtx(ctx, `

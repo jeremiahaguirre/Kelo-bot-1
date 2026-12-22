@@ -401,6 +401,8 @@ async function weldPalletReady() {
         }
         // (his now: they stand at their spots in the hall, put there while he is away from it, as his welding gear is)
         ['toolInventory', 'unstoredItems'].forEach(k => { const i = (state[k] || []).findIndex(n => WELD_PALLET_ITEM.re.test(String(n))); if (i >= 0) state[k].splice(i, 1); });
+        // (sent as material they are among his belongings: left there, he had pallets for ever)
+        { const i = (state.belongings || []).findIndex(b => b && WELD_PALLET_ITEM.re.test(String(b.name))); if (i >= 0) state.belongings.splice(i, 1); }
         s.pallets = WELD_SPARES.length;
         weldPalletsDraw();
       }

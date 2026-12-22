@@ -1232,7 +1232,7 @@ async function storehouseDoorReached() {
       const door = siteToWorld(site, site.outside.x, site.outside.z, 0), off = () => Math.hypot(state.botPos.x - door.x, state.botPos.z - door.z);
       for (let i = 0; i < 3 && off() > 1; i++) {
         state.targetPos = { x: door.x, z: door.z };
-        await waitForArrival(60000 + off() * 2500);
+        if ((await waitForArrival(60000 + off() * 2500)) !== false && off() <= 1.6) return true;
       }
       return off() <= 1.6;
     }

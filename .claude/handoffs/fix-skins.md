@@ -14,6 +14,12 @@ Branch fix/skins, code 45c765a, from trial/fortyfourth 9743b9a; origin/main NOT 
 3. In js/skins.js replace `parts` by `model: true`, `stuff`, and an `update` on R.parts. Keep `shape` (eyes, gloves and LA shops read its sizes). Floating effects: `effects: [slot or part names]`. A shoulder thing that must not turn with his arm: hang it on 'body' at the shoulder point (Racer's tyres).
 4. `blender -b --python tools/blender/kelo/skins/<id>.py` (python3-numpy must be installed: apt-get), `node tests/skin-attach.js <id>` (0.3 s), then pictures.
 
+## Newer orders (coordinator, 2026-12-22; they come before "Next")
+- Jeremiah has seen Phoenix: "Yes, go on like this" (passed on by the coordinator; a yes to the look, not to going live). Phoenix is the measure for the other legendaries. No yes per skin any more; a sheet after every five.
+- FIRST, before more skins: frame time Low and High; gloves, hood, helmet and tools on Phoenix; his wings in doorways, a cab, on the bike, in bed and with something on his back. They fold only when his thighs are raised (`update` of solar_flare): NOT for doors, bed or a load yet.
+- Size: 400 KB or less on average, same look. Positions (16 bit) and normals (8 bit) are packed already and left limbs are mirrored; still open: one feather repeated instead of baked copies, fewer triangles where the outline does not need them, a lighter version for far away.
+- The start may not get longer: ask for his skin's file as early as the game knows the skin (today only when his body is built), and measure the time to the first picture, new against old. Not measured yet.
+
 ## Next
 1. The other eight rebuilt legendaries: aurora_borealis, copper_foundry, sunflower_field, glacial_frost, sunset_studio, venice_pastel, kuber_vip, obsidian_star. Cloth (Furnace apron, Movie Camera cape) uses `skinHang` in code: needs a cloth part from the file (grid with nu, nv) in keloSkinPutOn; not built yet.
 2. spark, ember, aegis, nebula, clockwork (Jeremiah approved the idea: keep it, much bolder); then the other 14, simpler. Aim under 500 KB and under 35k triangles: fewer lathe segments, `sub=1`.

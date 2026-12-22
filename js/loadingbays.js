@@ -538,7 +538,7 @@ async function toteAtShelf(fn) {
       if (!(await choreStand(...out(1.02), 0.12))) return false;
       const own = worldObstacles.filter(o => o.toteShelf);
       worldObstacles = worldObstacles.filter(o => !own.includes(o)); obstacleVersion++;
-      try { return (await trolleyStand(...out(0.72), 0.06)) && await fn(); } finally {
+      try { return (await trolleyStand(...out(0.82), 0.1)) && await fn(); } finally {
         const back = out(1.02);
         await choreGo(back[0], back[1], 0.1, 8000);
         if (own.length) addObstacle(own);

@@ -320,11 +320,31 @@ const MODELS = {
   'rowboat.glb': {
     builder: 'rowboatModel',
     // js/gearmodels.js rowboatModel at ROWBOAT_SCALE (0.8 m a drawn unit): the oars turn on the oarlocks
-    // (ROWBOAT_LOCK_X -0.09, y 0.52, z +-0.9 drawn), Kelo's seat on the rowing thwart (x -0.9, y 0.13 drawn)
-    pivots: { oarL: [-0.09 * 0.8, 0.52 * 0.8, 0.9 * 0.8], oarR: [-0.09 * 0.8, 0.52 * 0.8, -0.9 * 0.8], seat: [-0.9 * 0.8, 0.13 * 0.8 - 0.3 / U, 0] },
-    // Lowe V1260: 3.68 m long (+ the gunwale caps); 0.96 m from the keel to the oar grips; 4.66 m across the oars at
-    // rest (the hull itself 1.52 m: checked below); the keel 0.32 m under the boat's origin (it floats: js/vehicles.js)
-    size: { len: [3.68, 3.76], height: [0.9, 1.0], width: [4.58, 4.74] }, minY: -0.33
+    // (ROWBOAT_LOCK_X -1.47, y 0.52, z +-ROWBOAT_LOCK_Z 0.8 drawn: on the gunwales aft of the rowing thwart), Kelo's seat on the rowing thwart (x -0.9, y 0.13 drawn)
+    pivots: { oarL: [-1.47 * 0.8, 0.52 * 0.8, 0.8 * 0.8], oarR: [-1.47 * 0.8, 0.52 * 0.8, -0.8 * 0.8], seat: [-0.9 * 0.8, (0.13 + 0.1775) * 0.8 - 0.3 / U, 0] },   // on the rowing thwart's top (ROWBOAT_THWART_TOP over the floorboards)
+    // Lowe V1260: 3.68 m long (+ the gunwale caps); 0.96 m from the keel to the oar grips; 4.6 m across the oars at
+    // the oarlocks (the hull itself 1.52 m: checked below); the keel 0.32 m under the boat's origin (it floats: js/vehicles.js)
+    size: { len: [3.68, 3.76], height: [0.9, 1.0], width: [4.5, 4.7] }, minY: -0.33
+  },
+  'canoe.glb': {
+    builder: 'canoeBoatModel',
+    // js/gearmodels.js CANOE_DIM (metres x 1.6): the paddle's pivot is its T-grip in his hands (seatX + 0.3, keel + seatY
+    // + 0.6, -0.1), Kelo's seat on the stern seat (seatX, keel + seatY, less KELO_SIT_OFFSET)
+    pivots: { paddle: [-1.32, 0.85, -0.1], seat: [-1.62, 0.25 - 0.3 / U, 0] },
+    // its rest rotation turns the shaft (its own x) to the stroke (js/gearmodels.js paddleCanoeAxes)
+    rotations: { paddle: (() => { const d = [0.2, -1, -0.6], n = Math.hypot(...d), x = d.map(v => v / n), w = [0, x[2], -x[1]], wn = Math.hypot(...w), z = w.map(v => v / wn), y = [z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]];
+      const m = [[x[0], y[0], z[0]], [x[1], y[1], z[1]], [x[2], y[2], z[2]]], qw = Math.sqrt(1 + m[0][0] + m[1][1] + m[2][2]) / 2;
+      return [(m[2][1] - m[1][2]) / (4 * qw), (m[0][2] - m[2][0]) / (4 * qw), (m[1][0] - m[0][1]) / (4 * qw), qw]; })() },
+    // Old Town Discovery 158: 4.775 m (+ the gunwales' round); 0.55 m bow height over the keel plus the paddle held up
+    // and its blade in the water (the keel 0.02 m under the origin, the blade 0.43 m); 1.39 m across with the paddle
+    size: { len: [4.775, 4.82], height: [1.25, 1.4], width: [1.3, 1.45] }, minY: -0.45
+  },
+  'kayak.glb': {
+    builder: 'kayakBoatModel',
+    // js/gearmodels.js KAYAK_DIM: the paddle's pivot is the shaft's middle in front of his chest, the seat on the seat pad
+    pivots: { paddle: [-0.08, 0.51, 0], seat: [-0.5, 0.09 - 0.3 / U, 0] },
+    // Wilderness Systems Pungo 120: 3.71 m long; 2.3 m across the paddle (est. 230 cm); the paddle 0.42 m over the seat
+    size: { len: [3.7, 3.73], height: [0.55, 0.65], width: [2.28, 2.32] }, minY: -0.03
   },
   'helicopter.glb': {
     builder: 'helicopterModel',
@@ -851,14 +871,22 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
     assert.ok(Math.abs(len - 3.68) < 0.02, `length ${len.toFixed(2)} m (Lowe V1260: 3.68 m)`);
     assert.ok(Math.abs(beam - 1.52) <= 1.52 * 0.05, `beam ${beam.toFixed(2)} m (Lowe V1260: 60 in., 1.52 m)`);
     assert.ok(depth > 0.5 && depth < 0.7, `depth ${depth.toFixed(2)} m`);
-    // the oar grips (gripOffset x -0.32 from the oarlock) stay where his hands reach from the rowing thwart
-    // (x -0.9): 0.63 units in front of his seat, as on the 2.875 m boat (measured live: shoulder to grip
-    // 0.54 u there, past his 0.735 u arm when the oarlocks scaled with the hull)
+    // he rows facing the stern (Jeremiah, 2026-12-15: "Face the back like a real rower"): the oarlocks 13 in (0.33 m)
+    // aft of the rowing thwart's aft edge (Small Craft Advisor, 'Fixed Seat Rowing Geometry'; builders 12-14 in), and
+    // the grips (gripOffset from the oarlock) in front of his chest, between him and the oarlocks, 0.2 m from the middle
     const lockX = Number(src.match(/const ROWBOAT_LOCK_X = (-?[\d.]+);/)[1]);
     const seatX = Number(src.match(/\{ seat: \{ x: (-?[\d.]+) \* k/)[1]);
     assert.ok(src.includes('at(group(), lockX,'), 'the oars hang on the oarlocks');
-    const ahead = (lockX - 0.32 - seatX) * k;
-    assert.ok(Math.abs(ahead - 0.63) < 0.03, `grips ${ahead.toFixed(2)} u in front of the seat`);
+    const aft = (seatX - 0.16 - lockX) * k / U;
+    assert.ok(aft > 0.30 && aft < 0.36, `oarlocks ${aft.toFixed(3)} m aft of the rowing thwart's aft edge`);
+    const O = Function('return ' + src.match(/const ROWBOAT_OAR = ([^;]*);/)[1])();
+    const lockZ = Number(src.match(/const ROWBOAT_LOCK_Z = ([\d.]+);/)[1]);
+    const gz = (lockZ + O.grip[2]) * k / U, ahead = (seatX - lockX - O.grip[0]) * k / U;
+    assert.ok(Math.abs(gz - 0.2) < 0.005, `grips ${gz.toFixed(3)} m from the middle`);
+    assert.ok(ahead > 0.35 && ahead < 0.45, `grips ${ahead.toFixed(3)} m in front of (sternward of) his seat`);
+    // the oar: 7.5 ft (2.29 m) from the handle's end to the blade's tip
+    const oarLen = (O.inEnd + O.outEnd + 0.625 - 0.05) * k / U;
+    assert.ok(Math.abs(oarLen - 2.29) < 0.01, `oar ${oarLen.toFixed(3)} m`);
   });
 
   it('rowboat.glb: the hull is the drawn one, the grips are the drawn oars\' grips, Kelo sits on the rowing thwart', async () => {
@@ -874,16 +902,16 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
     assert.ok(hs.x > 3.68 && hs.x < 3.76, `hull ${hs.x.toFixed(3)} m long`);
     assert.ok(hs.z > 1.52 && hs.z < 1.63, `hull ${hs.z.toFixed(3)} m across (beam 1.52 m + gunwales)`);
     assert.ok(Math.abs(hull.min.y + 0.32) < 0.01, `keel ${hull.min.y.toFixed(3)} m`);
-    // the grips: the drawn oar's userData.gripOffset (-0.32, 0.19, -+0.58 drawn units) in the oar's frame, so with
-    // the oarlocks on the 1.52 m beam's gunwales (z +-0.9 drawn) they stay 0.32 drawn (0.256 m) out, where his hands are
+    // the grips: the drawn oar's userData.gripOffset (ROWBOAT_OAR.grip, z mirrored per side, drawn units) in the oar's frame
     const src = fs.readFileSync(path.join(ROOT, 'js/gearmodels.js'), 'utf8');
-    assert.match(src, /oar\.userData\.gripOffset = new THREE\.Vector3\(-0\.32, 0\.19, -s \* 0\.58\)/);
+    assert.match(src, /oar\.userData\.gripOffset = G\.clone\(\)/);
+    const OG = Function('return ' + src.match(/const ROWBOAT_OAR = ([^;]*);/)[1])().grip;
     [['L', 1], ['R', -1]].forEach(([n, s]) => {
       const g = root.getObjectByName('mark_grip_' + n);
       assert.equal(g.parent.name, 'oar' + n, `mark_grip_${n} rides on oar${n}`);
-      const d = g.position.distanceTo(new THREE.Vector3(-0.32 * 0.8, 0.19 * 0.8, -s * 0.58 * 0.8));
+      const d = g.position.distanceTo(new THREE.Vector3(OG[0] * 0.8, OG[1] * 0.8, s * OG[2] * 0.8));
       assert.ok(d < 0.002, `mark_grip_${n} ${d.toFixed(4)} m from the drawn grip`);
-      assert.ok(Math.abs(g.getWorldPosition(new THREE.Vector3()).z - s * 0.32 * 0.8) < 0.002, `mark_grip_${n} 0.256 m out at rest`);
+      assert.ok(Math.abs(g.getWorldPosition(new THREE.Vector3()).z - s * 0.25 * 0.8) < 0.002, `mark_grip_${n} 0.2 m out at rest`);
       // the blade continues the shaft (its centre on the shaft's line, past the oarlock)
       const blade = new THREE.Box3().setFromObject(root.getObjectByName('oar' + n).children.find(c => /oar_wood/.test(c.name)));
       assert.ok((s > 0 ? blade.max.z : -blade.min.z) > 2.1, 'blade out past the hull');
@@ -895,12 +923,155 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
     assert.ok(Math.abs(H.x - seat.x) < 0.01 && Math.abs(H.z) < 0.01, 'H-point over the seat');
     assert.ok(H.y > thwart.max.y + 0.05 && H.y < thwart.max.y + 0.15, `H-point ${(H.y - thwart.max.y).toFixed(2)} m over the thwart`);
     assert.ok(Math.abs(E.y - H.y - 0.72) < 0.01, 'eyes 0.72 m over the H-point');
-    ['mark_foot_L', 'mark_foot_R', 'mark_step_1'].forEach(n => { const f = P(n); assert.ok(Math.abs(f.y - 0.13 * 0.8) < 0.01 && f.x > H.x && f.x < 0.4 - 0.13, `${n} on the floor between the thwarts`); });
+    // a real rowing thwart (Jeremiah, 2026-12-15; the Kelo machine measured its top 1 cm over the floorboards, so he
+    // sat on the floor with his legs out): fixed-seat rowing puts the seat 5.5-8 in (0.14-0.20 m) over the bilge
+    // (Angus Rowboats) and the oarlocks 8-11 in (0.20-0.28 m) over the seat (John Welsford)
+    const floorTop = 0.13 * 0.8, lock = P('mark_oarlock_L');
+    assert.ok(thwart.max.y - floorTop > 0.14 && thwart.max.y - floorTop < 0.20, `thwart ${(thwart.max.y - floorTop).toFixed(3)} m over the floorboards`);
+    assert.ok(lock.y - thwart.max.y > 0.20 && lock.y - thwart.max.y < 0.28, `oarlocks ${(lock.y - thwart.max.y).toFixed(3)} m over the thwart`);
+    assert.ok(Math.abs(seat.y + 0.3 / U - thwart.max.y) < 0.005, 'the seat node on the thwart\'s top');
+    // each thwart spans the hull (its ends within 5 cm of the inside of the hull, never through it)
+    root.getObjectByName('body').traverse(o => { if (o.isMesh && /thwart/.test(o.name)) {
+      const t = new THREE.Box3().setFromObject(o), c = t.getCenter(new THREE.Vector3());
+      const side = new THREE.Raycaster(new THREE.Vector3(c.x, t.min.y + 0.002, 0), new THREE.Vector3(0, 0, 1)).intersectObject(root.getObjectByName('body'), true).filter(h => /hull/.test(h.object.name))[0];
+      assert.ok(side && side.point.z - t.max.z > 0 && side.point.z - t.max.z < 0.05, `thwart end ${side ? (side.point.z - t.max.z).toFixed(3) : '?'} m from the hull side`);
+    } });
+    { const f = P('mark_step_1'); assert.ok(Math.abs(f.y - 0.13 * 0.8) < 0.01 && f.x > H.x && f.x < 0.4 - 0.13, 'mark_step_1 on the floor between the thwarts'); }
     // the dock: boats park 3.2 units apart across their beam (js/vehicles.js DOCK_SLOTS, BOAT_ROT_Y): the hulls clear
     const veh = fs.readFileSync(path.join(ROOT, 'js/vehicles.js'), 'utf8');
     const xs = JSON.parse(veh.match(/const DOCK_SLOTS = (\[[^;]*\]);/)[1]).map(s => s[0]).sort((a, b) => a - b);
     for (let i = 1; i < xs.length; i++) assert.ok(xs[i] - xs[i - 1] > hs.z * U + 0.3, `dock slots ${(xs[i] - xs[i - 1]).toFixed(1)} u apart, hull ${(hs.z * U).toFixed(2)} u`);
   });
+
+  // Jeremiah, 2026-12-15: "Face the back like a real rower". He sits on the rowing thwart facing the stern, his back to
+  // the bow, and the boat goes bow first: the oarlocks aft of him (13 in from the thwart's aft edge, Small Craft Advisor),
+  // the grips in front of his chest, his feet against a foot brace toward the stern, every L mark on his left (+z as he
+  // faces the stern). On the drive (js/vehicles.js: the sweep turns the left oar from +0.42 to -0.42 about up, blade in
+  // the water) the handles come toward his chest and the blades go sternward. (The old layout had him facing the bow:
+  // oarlocks 0.65 m in front of him, feet toward the bow, the H-point unturned; every check below failed on it.)
+  it('rowboat.glb: Kelo-1 rows facing the stern, as a real rower', async () => {
+    const THREE = await import('three');
+    const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+    const buf = fs.readFileSync(path.join(DIR, 'rowboat.glb'));
+    const root = await new Promise((ok, no) => new GLTFLoader().parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength), '', g => ok(g.scene), no));
+    root.updateMatrixWorld(true);
+    const P = n => root.getObjectByName(n).getWorldPosition(new THREE.Vector3());
+    const yaw = n => new THREE.Euler().setFromQuaternion(root.getObjectByName(n).getWorldQuaternion(new THREE.Quaternion()), 'YXZ').y;
+    const H = P('mark_hpoint');
+    for (const n of ['mark_hpoint', 'mark_eye']) assert.ok(Math.abs(Math.abs(yaw(n)) - Math.PI) < 1e-3, `${n} faces the stern (yaw ${yaw(n).toFixed(3)})`);
+    assert.ok(P('mark_eye').x < H.x, 'his eyes over his hips, a little toward the stern');
+    // the rowing thwart (the one aft of the middle)
+    const th = new THREE.Box3();
+    root.getObjectByName('body').traverse(o => { if (o.isMesh && /thwart/.test(o.name)) { o.geometry.computeBoundingBox(); const p = o.geometry.attributes.position, v = new THREE.Vector3();
+      for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); if (v.x < 0) th.expandByPoint(v); } } });
+    for (const [n, s] of [['L', 1], ['R', -1]]) {
+      const lock = P('mark_oarlock_' + n), grip = P('mark_grip_' + n), foot = P('mark_foot_' + n);
+      const aft = th.min.x - lock.x;
+      assert.ok(aft > 0.30 && aft < 0.36, `oarlock ${n} ${aft.toFixed(3)} m aft of the rowing thwart (13 in = 0.33 m)`);
+      assert.ok(grip.x < H.x - 0.35 && grip.x > lock.x, `grip ${n} in front of his chest (${(H.x - grip.x).toFixed(3)} m sternward of his hips), short of the oarlock`);
+      assert.ok(s * grip.z > 0.15 && s * grip.z < 0.25, `grip ${n} on his ${n === 'L' ? 'left' : 'right'} (z ${grip.z.toFixed(3)})`);
+      assert.ok(foot.x < H.x - 0.5 && s * foot.z > 0.1 && Math.abs(foot.y - 0.13 * 0.8) < 0.01, `foot ${n} on the floor toward the stern, on his ${n === 'L' ? 'left' : 'right'}`);
+    }
+    // the foot brace just aft of his feet, across the floor
+    const brace = new THREE.Box3();
+    root.getObjectByName('body').traverse(o => { if (o.isMesh) { const p = o.geometry.attributes.position, v = new THREE.Vector3();
+      for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); if (Math.abs(v.x - (P('mark_foot_L').x - 0.07)) < 0.025 && v.y > 0.105 && v.y < 0.2 && Math.abs(v.z) < 0.26) brace.expandByPoint(v); } } });
+    assert.ok(!brace.isEmpty() && brace.max.y - 0.13 * 0.8 > 0.06 && brace.max.z - brace.min.z > 0.45, 'a foot brace across the floor aft of his feet');
+    // the stroke: catch (sweep +0.42) to finish (-0.42), as js/vehicles.js turns the left oar
+    const oar = root.getObjectByName('oarL'), g = root.getObjectByName('mark_grip_L');
+    const tip = new THREE.Box3().setFromObject(oar), tipLocal = oar.worldToLocal(new THREE.Vector3(tip.min.x, 0, tip.max.z));
+    const at = th2 => { oar.rotation.set(0, th2, 0); root.updateMatrixWorld(true); return { grip: g.getWorldPosition(new THREE.Vector3()), tip: oar.localToWorld(tipLocal.clone()) }; };
+    const catchP = at(0.42), finish = at(-0.42);
+    oar.rotation.set(0, 0, 0); root.updateMatrixWorld(true);
+    assert.ok(finish.grip.x - catchP.grip.x > 0.3, `on the drive the handle comes ${(finish.grip.x - catchP.grip.x).toFixed(3)} m toward his chest (the bow)`);
+    assert.ok(catchP.tip.x - finish.tip.x > 0.8, `and the blade goes ${(catchP.tip.x - finish.tip.x).toFixed(3)} m toward the stern`);
+    assert.ok(H.x - finish.grip.x > 0.15, `at the finish the grip is still in front of him (${(H.x - finish.grip.x).toFixed(3)} m)`);
+  });
+
+  // Jeremiah, 2026-12-15: the canoe and the kayak are their own real boats (every boat kind drew the rowboat before)
+  const BOATS = {
+    'canoe.glb': { dim: 'CANOE_DIM', len: 4.775, beam: 0.90, top: 0.34, ref: 'Old Town Discovery 158' },
+    'kayak.glb': { dim: 'KAYAK_DIM', len: 3.71, beam: 0.74, top: 0.33, ref: 'Wilderness Systems Pungo 120' }
+  };
+  for (const [file, B] of Object.entries(BOATS)) {
+    it(`${file} is a real-size ${B.ref}: hull, seat, paddle in his hands, anchors where he sits`, async () => {
+      const src = fs.readFileSync(path.join(ROOT, 'js/gearmodels.js'), 'utf8');
+      const D = Function('return ' + src.match(new RegExp(`const ${B.dim} = (\\{[^}]*\\})`))[1])();
+      assert.equal(D.len, B.len, `${B.ref} length`);
+      assert.equal(D.beam, B.beam, `${B.ref} beam`);
+      const THREE = await import('three');
+      const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+      const buf = fs.readFileSync(path.join(DIR, file));
+      const root = await new Promise((ok, no) => new GLTFLoader().parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength), '', g => ok(g.scene), no));
+      root.updateMatrixWorld(true);
+      const P = n => { const o = root.getObjectByName(n); assert.ok(o, n); return o.getWorldPosition(new THREE.Vector3()); };
+      // the hull (the body: no paddle): the reference length and beam (+ the gunwales' or coaming's round), keel at D.keel
+      const hull = new THREE.Box3().setFromObject(root.getObjectByName('body')), hs = hull.getSize(new THREE.Vector3());
+      assert.ok(hs.x >= B.len - 0.005 && hs.x < B.len + 0.045, `hull ${hs.x.toFixed(3)} m long (${B.ref}: ${B.len})`);
+      assert.ok(hs.z >= B.beam - 0.005 && hs.z < B.beam + 0.045, `hull ${hs.z.toFixed(3)} m across (${B.ref}: ${B.beam})`);
+      assert.ok(Math.abs(hull.min.y - D.keel) < 0.005, `keel ${hull.min.y.toFixed(3)} m`);
+      // centre depth (canoe: the gunwale amidships) / deck height (kayak: the deck's crown just forward of the cockpit)
+      const mid = new THREE.Box3();
+      root.getObjectByName('body').traverse(o => { if (o.isMesh && (file === 'canoe.glb' ? /gunwale/ : /deck_orange/).test(o.name)) mid.expandByObject(o); });
+      if (file === 'canoe.glb') {
+        // the gunwale tube's lowest point amidships is the sheer (0.34 m), its top at the bow 0.55 m (+ the tube)
+        assert.ok(Math.abs(mid.max.y - D.keel - D.bowH - 0.018) < 0.01, `bow height ${(mid.max.y - D.keel).toFixed(3)} m`);
+        const raycaster = new THREE.Raycaster(new THREE.Vector3(0, 2, mid.max.z - 0.018), new THREE.Vector3(0, -1, 0));
+        const hits = raycaster.intersectObject(root.getObjectByName('body'), true).filter(h => /gunwale/.test(h.object.name));
+        assert.ok(hits.length && Math.abs(hits[0].point.y - D.keel - D.depth - 0.018) < 0.01, `centre depth ${hits.length ? (hits[0].point.y - D.keel).toFixed(3) : '?'} m (34 cm)`);
+      } else {
+        assert.ok(Math.abs(mid.max.y - D.keel - B.top) < 0.01, `deck height ${(mid.max.y - D.keel).toFixed(3)} m (13 in)`);
+        // the cockpit: 1.47 x 0.56 m open (no deck over the middle of it)
+        const down = (x, z) => new THREE.Raycaster(new THREE.Vector3(x, 2, z), new THREE.Vector3(0, -1, 0)).intersectObject(root.getObjectByName('body'), true).filter(h => /deck/.test(h.object.name)).length;
+        assert.equal(down(D.cockX, 0), 0, 'open over the seat');
+        assert.equal(down(D.cockX + D.cockLen / 2 - 0.08, 0), 0, 'open at the cockpit front');
+        assert.ok(down(D.cockX + D.cockLen / 2 + 0.08, 0) > 0, 'decked ahead of the cockpit');
+      }
+      // the floor is over the water line and its bob (0.05 units over the origin, +-0.04 units), so the lake does not show inside
+      assert.ok(D.floorY > (0.05 + 0.04) / U + 0.005, `floor ${D.floorY} m over the origin`);
+      // seated: the H-point 0.1 m over the seat, eyes 0.72 m higher, feet on the floor, the seat node is the drawn seat
+      // the cushion: the seat's top under his H-point (the seat material also holds the yoke, handles and backrest)
+      const cushion = new THREE.Raycaster(new THREE.Vector3(D.seatX, D.keel + D.seatY + 0.05, 0), new THREE.Vector3(0, -1, 0)).intersectObject(root.getObjectByName('body'), true).filter(h => /seat_(web|pad)/.test(h.object.name))[0];
+      assert.ok(cushion && Math.abs(cushion.point.y - D.keel - D.seatY) < 0.005, `cushion ${cushion ? (cushion.point.y - D.keel).toFixed(3) : '?'} m over the keel`);
+      const H = P('mark_hpoint'), E = P('mark_eye'), seat = P('seat');
+      assert.ok(Math.abs(H.x - D.seatX) < 0.005 && Math.abs(seat.x - D.seatX) < 0.005 && Math.abs(H.z) < 0.005, 'H-point over the seat');
+      assert.ok(Math.abs(H.y - (D.keel + D.seatY) - 0.1) < 0.005, `H-point ${(H.y - D.keel - D.seatY).toFixed(2)} m over the cushion`);
+      assert.ok(Math.abs(E.y - H.y - 0.72) < 0.005, 'eyes 0.72 m over the H-point');
+      ['mark_foot_L', 'mark_foot_R', 'mark_step_1'].forEach(n => {
+        const f = P(n), floor = new THREE.Raycaster(new THREE.Vector3(f.x, 2, f.z), new THREE.Vector3(0, -1, 0)).intersectObject(root.getObjectByName('body'), true).filter(h => /floor/.test(h.object.name))[0];
+        assert.ok(floor && Math.abs(f.y - floor.point.y) < 0.012, `${n} on the floor (${floor ? (f.y - floor.point.y).toFixed(3) : '?'} m)`);
+        assert.ok(f.x > H.x, `${n} in front of him`);
+      });
+      // the paddle: its grips ride on it, within his reach (0.75 m from the shoulder, 0.55 m over the H-point)
+      const paddle = root.getObjectByName('paddle');
+      ['L', 'R'].forEach(n => {
+        assert.equal(root.getObjectByName('mark_grip_' + n).parent.name, 'paddle', `mark_grip_${n} rides on the paddle`);
+        const g = P('mark_grip_' + n);
+        assert.ok(Math.hypot(g.x - H.x, g.y - H.y - 0.55, g.z - H.z) < 0.75, `grip ${n} within reach`);
+      });
+      // sides as every cab (js/kelo-cab.js: anchors named for the driver, who faces +x): his left hand and foot on -z
+      // (mirrored, his legs crossed and his hands swapped: measured live with the kelo-cab test, fix/std-blender-kelo 0f4db31)
+      assert.ok(P('mark_grip_L').z < P('mark_grip_R').z, `grip_L ${P('mark_grip_L').z.toFixed(2)} left of grip_R ${P('mark_grip_R').z.toFixed(2)}`);
+      assert.ok(P('mark_foot_L').z < 0 && P('mark_foot_R').z > 0, `foot_L ${P('mark_foot_L').z.toFixed(2)} on his left, foot_R on his right`);
+      // each grip within its own arm's real reach: Kelo seated (adult; measured with the kelo-cab test's pose code on
+      // fix/std-blender-kelo 81c482c): shoulders 0.47-0.50 m over the H-point, 0.01-0.18 m ahead of it, 0.20-0.22 m
+      // either side; arm (KELO_UPPER_ARM + KELO_FOREARM + KELO_PALM) x 0.965 = 0.6845 m
+      [['L', -1], ['R', 1]].forEach(([n, s]) => [0.01, 0.18].forEach(ax => {
+        const g = P('mark_grip_' + n), r = Math.hypot(g.x - H.x - ax, g.y - H.y - 0.485, g.z - s * 0.21);
+        assert.ok(r < 0.684, `grip ${n} ${r.toFixed(3)} m from his ${n === 'L' ? 'left' : 'right'} shoulder (arm 0.6845 m)`);
+      }));
+      const pb = new THREE.Box3().setFromObject(paddle), water = 0.05 / U;
+      if (file === 'canoe.glb') {
+        // the blade's tip in the water, the shaft outside the gunwale where it crosses it
+        assert.ok(pb.min.y < water - 0.3, `blade tip ${(pb.min.y - water).toFixed(2)} m under the water`);
+        assert.ok(Math.abs(P('mark_grip_R').distanceTo(new THREE.Vector3(pb.min.x, pb.min.y, pb.min.z)) - D.paddle) < 0.25, 'paddle about 1.45 m (from the T-grip, his right hand)');
+        assert.ok(pb.min.z < -hs.z / 2, 'the blade is out past the hull side');
+      } else {
+        assert.ok(Math.abs(pb.max.z - pb.min.z - D.paddle) < 0.01, `paddle ${(pb.max.z - pb.min.z).toFixed(3)} m (230 cm)`);
+        assert.ok(pb.min.y > hull.max.y - 0.2, 'held above the coaming');
+      }
+    });
+  }
 
   it('assets/LICENSES.md records the vehicle models as original CC0 work', () => {
     const lic = fs.readFileSync(path.join(ROOT, 'assets/LICENSES.md'), 'utf8');

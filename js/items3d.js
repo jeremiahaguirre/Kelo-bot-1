@@ -316,7 +316,9 @@ const ITEM_MODEL_RULES = [
   [/knife/, () => realSize(knifeModel())],
   [/\bsaw\b|handsaw/, () => realSize(handSawModel())],
   [/multitool|iron|tool/, () => realSize(toolboxModel())],
-  [/canoe|kayak|boat|\braft\b|paddle ?board/, () => rowboatModel()],
+  [/kayak/, () => typeof kayakBoatModel === 'function' ? kayakBoatModel() : rowboatModel()],
+  [/canoe/, () => typeof canoeBoatModel === 'function' ? canoeBoatModel() : rowboatModel()],
+  [/boat|\braft\b|paddle ?board/, () => rowboatModel()],
   [/electric scooter|\be-?scooter\b|\bscooter\b/, () => electricScooterModel()],
   [/bike|bicycle|scooter/, () => bicycleModel()],
   [/submarine/, () => {

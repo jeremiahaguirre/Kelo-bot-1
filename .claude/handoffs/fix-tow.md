@@ -14,6 +14,7 @@ Commit as jeremiahaguirre, no AI lines, no force-push, never main/tags/PR change
 1. BUG-127: mixer 'stuck-at-edge' at (18.4, -5.7) and (18.7, -7.7), vehicle yard to Town bypass; 2 of 3 pours fail. Merge origin/fix/smooth-moves (b71552d2) first, its handoff has the runs. Not looked at yet; BUG-124's fix and manRouteOpen are in, so repeat it first.
 2. BUG-128: mixer's body in the no-vehicle town on the bypass. Suspected, not proven: drvFindPath (js/driving.js) does not widen the town grid by the truck's half width.
    Proof for both: 3 of 3 whole pours live, 0 frames in the town.
+3. BUG-138: the excavator jumped 1.78 u in one frame driving to the garage hall (1 run of 2, Workshop #15 on fix/woodshop-north 7333f7ce, not on this branch). Not looked at. Here it was drawn 1-2.7 u off its height when he rode it on or off the low-loader; fixed, may be the same: repeat it on this branch first.
 ## Open findings (not numbered yet)
 - Climbing in and out, hands to the grab handle: dump truck up to 65 cm off, pickup 31 cm. Not compared with main.
 - articRoute (low-loader) still plans in one go: frames of 100-200 ms each, a few in a row.

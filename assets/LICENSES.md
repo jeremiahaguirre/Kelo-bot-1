@@ -64,6 +64,8 @@ the game gives them its own drawn finishes when they load (js/buildingmodels.js)
 | `models/buildings/push-roller.glb` | Walk-behind road roller (after a BOMAG BW 65 H) | CC0 1.0 (original work) |
 | `models/buildings/push-striper.glb` | Walk-behind line striper (after a Graco LineLazer 3400) | CC0 1.0 (original work) |
 | `models/buildings/push-sprayer.glb` | Emulsion sprayer cart with a 205 L drum | CC0 1.0 (original work) |
+| `models/buildings/push-bin.glb` | 240 L wheelie bin | CC0 1.0 (original work) |
+| `models/buildings/push-handtruck.glb` | Dual-handle hand truck (after a Harper 50T60) | CC0 1.0 (original work) |
 | `models/buildings/chore-book.glb` | Hardback book with a turning leaf | CC0 1.0 (original work) |
 | `models/buildings/chore-snowshovel.glb` | 18 in snow shovel | CC0 1.0 (original work) |
 | `models/buildings/chore-ladder.glb` | 20 ft aluminium extension ladder | CC0 1.0 (original work) |
@@ -183,6 +185,7 @@ at real sizes, with plain PBR colours and no textures. Original work for this pr
 | `items/hanger-wetsuit.glb` | 12 KB | `hanger-wetsuit.py` (+ `garment_lib.py`) | CC0 1.0 (original work) | LA Pacific Surf Co.: a youth fullsuit on a 14 in hanger |
 | `items/shovel.glb` | 8 KB | `shovel.py` | CC0 1.0 (original work) | shovel, spade |
 | `items/landscape-rake.glb` | 13 KB | `landscape-rake.py` | CC0 1.0 (original work) | landscape rake, 0.61 m head |
+| `items/post-driver.glb` | 47 KB | `post-driver.py` | CC0 1.0 (original work) | gas-powered fence post driver |
 | `items/asphalt-rake.glb` | 11 KB | `asphalt-rake.py` | CC0 1.0 (original work) | asphalt rake |
 | `items/garden-rake.glb` | 16 KB | `garden-rake.py` | CC0 1.0 (original work) | garden rake |
 | `items/garden-hoe.glb` | 6 KB | `garden-hoe.py` | CC0 1.0 (original work) | hoe |

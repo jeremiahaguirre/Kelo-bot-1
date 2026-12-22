@@ -81,7 +81,7 @@ const REAL_DIMENSIONS = {
   'street-lantern.glb': [4.0, 2.42, 0.72],
   'items/claw-hammer.glb': [0.33, 0.14, 0.035],
   'items/shovel.glb': [1.3, 0.23, 0.042],
-  'items/landscape-rake.glb': [0.61, 1.695, 0.112], 'items/asphalt-rake.glb': [0.61, 1.858, 0.135], 'items/garden-rake.glb': [0.4, 1.595, 0.086],
+  'items/post-driver.glb': [0.461, 0.749, 0.207], 'items/landscape-rake.glb': [0.61, 1.695, 0.112], 'items/asphalt-rake.glb': [0.61, 1.858, 0.135], 'items/garden-rake.glb': [0.4, 1.595, 0.086],
   'items/fishing-net.glb': [0.681, 0.271, 0.347], 'items/brass-bell.glb': [0.171, 0.091, 0.091], 'items/plastic-crate.glb': [0.6, 0.3, 0.4],
   'items/hen.glb': [0.49, 0.48, 0.272], 'items/net-wrap.glb': [1.242, 0.281, 0.281], 'items/steel-columns-stair.glb': [4.01, 0.28, 1.744], 'items/steel-girders.glb': [16, 0.51, 0.9],
   'items/garden-hoe.glb': [0.16, 1.492, 0.142], 'items/pitchfork.glb': [0.209, 1.4, 0.052],
@@ -319,6 +319,7 @@ describe('real models: names', () => {
       no: ['A jackhammer', 'A sledgehammer', 'A hammer drill', 'A toy hammer', 'A rubber mallet', 'A hammock']
     },
     'items/landscape-rake.glb': { yes: ['A landscape rake', 'A gravel rake'], no: ['An asphalt rake', 'A hay rake'] },
+    'items/post-driver.glb': { yes: ['A gas-powered fence post driver', 'A post driver', 'A post pounder'], no: ['A tractor-mounted post driver', 'A toy post driver', 'A fence post', 'An impact driver'] },
     'items/asphalt-rake.glb': { yes: ['An asphalt rake'], no: ['A landscape rake', 'A load of hot-mix asphalt'] },
     'items/garden-rake.glb': { yes: ['A garden rake', 'A rake'], no: ['A hay rake', 'Brake pads', 'A landscape rake'] },
     'items/fishing-net.glb': { yes: ['A fishing net', 'A landing net'], no: ['A fishing rod', 'Round-bale net wrap (roll, about 350 bales)'] },

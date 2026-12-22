@@ -23,7 +23,12 @@ const spots=await p.evaluate(()=>{const W=laWorld,o=LA_ORIGIN;const out=[];
  const B=W.bikePath;if(B){V('l-bikepath',B.mid+3.5,3.4,(B.z0+B.z1)/2+9,B.mid,0.2,(B.z0+B.z1)/2);V('l-palms',B.mid+14,4,(B.z0+B.z1)/2+34,B.mid+4,7,(B.z0+B.z1)/2-10);}
  const bx=(id,ob,k=1)=>{if(!ob)return;const b=new THREE.Box3().setFromObject(ob),c=b.getCenter(new THREE.Vector3()),z=b.getSize(new THREE.Vector3());[['n',0,-1],['s',0,1],['e',1,0],['w',-1,0]].forEach(([q,x,y])=>{const d=Math.max(16,z.y*1.5)*k;out.push({id:`l-${id}-${q}`,cam:[c.x+x*(z.x/2+d)+(y?z.x*.2:0),b.min.y+4,c.z+y*(z.z/2+d)+(x?z.z*.2:0)],look:[c.x+x*z.x/2,b.min.y+z.y*.42,c.z+y*z.z/2]});});};
  bx('stage',W.studio&&W.studio.stage&&W.studio.stage.g);bx('bank',W.bank&&(W.bank.g||W.bank.group||W.bank.frame));['sunsetThreads','brightByte','casaLuz','starLane'].forEach(i=>bx(i,W.shops[i]&&(W.shops[i].g||W.shops[i].frame)));
- const S0=W.station;if(S0&&S0.street){const q=S0.street,tm=S0.ticketMachine;out.push({id:'l-hall',cam:[q.x,3.4,q.z+0.5],look:[tm?tm.x||q.x+8:q.x+8,2.5,tm?tm.z||q.z:q.z]});out.push({id:'l-hall-out',cam:[q.x-14,4,q.z+10],look:[q.x+4,3,q.z]});}}
+ {const L=laLot('towerB');if(L)V('l-lobby',L.cx+6,3.4,L.z1-1,L.cx-3,1.4,L.z1-9);}
+ {const p=W.promenade;if(p)V('l-boards',p.x0+3,3,(p.z0+p.z1)/2+40,p.x0+1.5,0,(p.z0+p.z1)/2+33);}
+ if(W.pier)V('l-pier',W.wheel.c.x+14,8,W.wheel.c.z+16,W.wheel.c.x+2,4.5,W.wheel.c.z+4);
+ {const L=laLot('bankSouth');if(L){V('l-bankback',L.x1+20,4,L.cz+6,L.x1,4,L.cz);}const c=laLot('cafe');if(c)V('l-cafeback',c.x1+16,4,c.cz+5,c.x1,3,c.cz);}
+ const S0=W.station;if(S0&&S0.street){const q=S0.street,tm=S0.ticketMachine;out.push({id:'l-hall',cam:[q.x,3.4,q.z+0.5],look:[tm?tm.x||q.x+8:q.x+8,2.5,tm?tm.z||q.z:q.z]});const H=S0.hall,mx=(H.x0+H.x1)/2,mz=(H.z0+H.z1)/2;V('l-hall-in',H.x0+2,3.2,mz-2,mx+4,2,H.z1-3);V('l-hall-north',H.x1-2,3.2,H.z1-3,H.x0+6,3,H.z0+8);
+ out.push({id:'l-hall-out',cam:[q.x-14,4,q.z+10],look:[q.x+4,3,q.z]});}}
  window.__cut=s=>{exploreCameraUpdate=()=>{camera.position.set(...s.cam);controls.target.set(...s.look);camera.lookAt(...s.look);return true;};};return out;});
 const want=WHICH==='all'?spots:spots.filter(s=>WHICH.split(',').some(w=>s.id===w||(w.endsWith('*')&&s.id.startsWith(w.slice(0,-1)))));
 for(const s of want){await p.evaluate(s=>window.__cut(s),s);await new Promise(r=>setTimeout(r,900));

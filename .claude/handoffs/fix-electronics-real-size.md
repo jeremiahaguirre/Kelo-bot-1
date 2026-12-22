@@ -9,7 +9,7 @@ Owns js/electronics*.js, js/additive.js, js/nitrilegloves.js, js/weld*.js, Works
 - Leather glove looked at: the thumb no longer shows; his palm's corner did at the first knuckle. Fixed (his palm is hidden inside a worn glove), looked at again.
 - Tests: nitrile-gloves 5/5, weld-gloves 7/7. The 39 affected files: 7 failures, all the missing new file in two tests' set-up; fixed; the set again with the new test's file: 531 pass, 0 fail. Smoke 148 models, 0 errors.
 
-- LIVE SLA job to the end (random print failures switched off; in the run before, one came up): gloves on, fill, print started, gloves off, he leaves; on, print off and washed, off; on, into the cure, off; bare hands for the cured part, supports clipped, logged true, 3 collects. Page errors, hand gaps and jumps were not read in that run. Not run live: the powder jobs, PolyJet, the SLA enclosure.
+- LIVE SLA job to the end (random print failures switched off; in the run before, one came up): gloves on, fill, print started, gloves off, he leaves; on, print off and washed, off; on, into the cure, off; bare hands for the cured part, supports clipped, logged true, 3 collects. 0 page errors, no new hand target over 20 cm from his hands; its frames took 0.1 s or more, so jumps cannot be judged there (hand speed at most 3.3 m/s). Not run live: the powder jobs, PolyJet, the SLA enclosure.
 
 ## Next
 1. gloves2 (floor 2, beside the enclosure printers) not run live; it moves with the new layout.

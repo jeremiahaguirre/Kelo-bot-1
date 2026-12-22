@@ -141,7 +141,21 @@ function keloFloorAt(x, z) {
       const road = typeof roadSurfaceTopAt === 'function' ? roadSurfaceTopAt(x, z) : null;
       const dock = typeof dockDeckTopAt === 'function' ? dockDeckTopAt(x, z) : null;
       if (dock !== null && dock > y) y = dock;
+      const hall = typeof hallFloorAt === 'function' ? hallFloorAt(x, z) : null;
+      if (hall !== null && hall > y) y = hall;
       return road !== null && road > y ? road : y;
+    }
+// The floor inside the north yard's halls and the north building with its bay (js/workshopnorth.js wnShed: its top 0.12
+// over the pad), or null: on an ordinary walk he stood on the ground under it, 8 cm down in the floor (BUG-209)
+let hallFloorList = null;
+function hallFloorAt(x, z) {
+      if (typeof NORTH_BUILDING === 'undefined') return null;   // (no north yard loaded: js/workshopnorth.js)
+      if (!hallFloorList) {
+        const N = NORTH_BUILDING, Y = N.bay, r = b => [b.x - b.w / 2 + 0.1, b.x + b.w / 2 - 0.1, b.z - b.d / 2 + 0.1, b.z + b.d / 2 - 0.1];
+        hallFloorList = [r(NORTH_HANGAR), r(GARAGE_HALL), r(N), [N.x + Y.x0 + 0.1, N.x + Y.x1 - 0.1, N.z + Y.z0 + 0.1, N.z + Y.z1 + 0.1]];
+      }
+      for (const b of hallFloorList) if (x > b[0] && x < b[1] && z > b[2] && z < b[3]) return WORKSHOP_PAD_Y + 0.12;
+      return null;
     }
 
 function initDiorama3D() {

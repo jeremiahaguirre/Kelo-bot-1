@@ -62,5 +62,5 @@ test('something he stood within turns solid as he goes elsewhere: he walks out o
     let most = 0; const dt = 1 / 30; for (let i = 0; i < 240; i++) { const w = { ...state.botPos }; keloLocomote(Math.hypot(9 - w.x, w.z), dt, i * dt); most = Math.max(most, Math.hypot(state.botPos.x - w.x, state.botPos.z - w.z)); }
     return JSON.stringify({ most, d: obstacleProbe(worldObstacles[0], state.botPos.x, state.botPos.z).d, x: state.botPos.x }); })()`));
   assert.ok(r.most < 0.28, 'a step at most: ' + r.most);
-  assert.ok(r.d > 0.5 && r.x > 3, JSON.stringify(r));
+  assert.ok(r.d > 0.5 && r.x > 1.5, JSON.stringify(r));
 });

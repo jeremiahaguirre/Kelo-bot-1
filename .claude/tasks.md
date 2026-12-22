@@ -198,9 +198,9 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 
 - [x] BUG-150 (on main 2026-12-22) [live, Electronics #3; only on fix/floors and everything built on it, not on main] When the graphics level changed after the follow camera had faded a floor, the level change stopped on an error (userData.floorLevel is not a function): js/followcam.js gives its see-through copies a new userData, and the floor kept its switch there. FIXED on fix/floor-levels e50e792d (test and browser run: error before, none after).
 
-- [ ] BUG-151 [live, Item models #7] 40 cedar decking boards (3 m), far over 25 kg, go back in his arms. Owner: Item models #8, fix/item-models7.
-- [ ] BUG-152 [live, Item models #7] After a job each tool goes back in a walk of its own: far jobs walk twice. Owner: Item models #8.
-- [ ] BUG-153 [live, Item models #7] Planting with shovel and can takes two Storehouse visits. Owner: Item models #8.
+- [ ] BUG-151 [live, Item models #7] 40 cedar decking boards (3 m), far over 25 kg, go back in his arms. Owner: Item models #8, fix/item-models7. PARTLY on fix/item-models7 276d7311, in trial: over 25 kg by hand truck or pallet truck, never in his arms; no way for a pallet between the Storehouse and the hangar yet. Now: Item models #9, fix/item-models8.
+- [ ] BUG-152 [live, Item models #7] After a job each tool goes back in a walk of its own: far jobs walk twice. Owner: Item models #8. FIXED on fix/item-models7 276d7311, in trial.
+- [ ] BUG-153 [live, Item models #7] Planting with shovel and can takes two Storehouse visits. Owner: Item models #8. FIXED on fix/item-models7 276d7311, in trial.
 
 - [ ] BUG-154 [read, Electronics #3; on main too] Still bare-handed: hot (furnace, DED part, glass studio), sharp (plasma part and skeleton, DED part out of the Haas vise), wet and oily (wire EDM, garage oil, brake, engine, hydraulic, battery and tyre jobs). Owner: Gloves #4, fix/gloves2. FIXED on fix/gloves2 952b6da, in trial, for hot, sharp, wet and oily jobs; MJF, binder, tyres, engine, hydraulics not seen live.
 - [ ] BUG-155 [live, Electronics #3, on fix/gloves] Taking the finished part, a hand target lay 38 to 44 cm (SLS) and 140 cm (PolyJet, walking to the Workshop) from his hands. Owner: Gloves #4. FIXED on fix/gloves2 952b6da, in trial.
@@ -228,6 +228,11 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-169 [measured, Electronics #4] The forklift's forks rest 33 cm over the floor at their lowest and go through the goods. Owner: Forklift #1, fix/forklift-real.
 - [ ] BUG-170 [read, Electronics #4] forkliftMovePallet adds a pallet while the racking's own stay drawn, and always sets it down on the same spot. Owner: Forklift #1.
 - [ ] BUG-171 [seen once, Electronics #4, tests running beside it] After a long stall a forklift leg caught up 8.5 m in one frame. Owner: Forklift #1.
+
+- [ ] BUG-172 [seen, Item models #8] Held things at the wrong size: boards 0.88 m for 2.44, pipes, kite, guitar, crowbar, paint roller and burlap sack too small; backpack and sack stiff. Owner: Item models #9, fix/item-models8.
+- [ ] BUG-173 [measured, Item models #8] Watering can: the far hand up to 37 cm off for a moment while walking; post driver 23 cm as it leaves the ground. Owner: Item models #9.
+- [ ] BUG-174 [measured, Item models #8] A pallet's corner goes up to 8 cm into uneven ground. Owner: Item models #9.
+- [ ] BUG-175 [read, Item models #8] Gas cylinders and bundles of metal stock (js/welding.js) have no weight in their name and are carried by hand. Owner: Item models #9.
 
 **On branches, not on main (fix before their merge)**
 - [x] BUG-107 (on main 2026-12-22) [live, fix/garage-yard] The engine job refuses at once, "couldn't get into the Workshop just now" (last 2 of 2 runs, cause not found). Owner: Workshop #14. The live check's own fault, engine job runs to the end; fix/garage-yard bdb0ba4b.

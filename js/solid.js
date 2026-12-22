@@ -47,14 +47,14 @@ function solidCells(r, fn) {
     }
 // (solid.onPut(rec), solid.onOut(rec): told of every thing that came to stand somewhere, or is gone from there. js/vehiclesolid.js)
 function solidOut(r) { if (solid.onOut) solid.onOut(r); solidCells(r, k => { const s = solid.grid.get(k); if (s) { s.delete(r); if (!s.size) solid.grid.delete(k); } }); }
-function solidPut(o, i, m, moved) {   // (one thing, or one copy of an instanced shape, where it stands now)
+function solidPut(o, i, m, moved, hand = -1e9) {   // (one thing, or one copy of an instanced shape, where it stands now)
       const g = o.geometry;
       if (!g.boundingBox) g.computeBoundingBox();
       const b = _solidBox.copy(g.boundingBox).applyMatrix4(m), e = [b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z];
       // (what is nowhere, wider than any building, a big sheet laid flat, or lower than he steps is not in his way)
       if (!e.every(Number.isFinite) || e[3] - e[0] > SOLID.WIDE || e[5] - e[2] > SOLID.WIDE) return null;
       if (/Plane|Circle|Shape/.test(g.type) && e[3] - e[0] > 12 && e[5] - e[2] > 6) return null;
-      const r = { o, i, b: e, m: Array.from(m.elements), geo: g, moved, cells: null };
+      const r = { o, i, b: e, m: Array.from(m.elements), geo: g, moved, hand, cells: null };
       solidCells(r, k => { let s = solid.grid.get(k); if (!s) solid.grid.set(k, s = new Set()); s.add(r); });
       if (solid.onPut) solid.onPut(r);
       return r;
@@ -65,13 +65,15 @@ function* solidLook(o) {
       if (K && K.geo === o.geometry && K.v === v && solidSame(K.m, e)) { K.pass = solid.pass; return; }
       const fresh = !K;
       if (K) K.list.forEach(solidOut);
-      K = { m: Array.from(e), geo: o.geometry, v, pass: solid.pass, list: [], moved: fresh ? -1e9 : solid.frames };
+      // (moved right by him: in his hands, for as long as he keeps it there without moving, too)
+      const by = m => Math.hypot(m[12] - keloGroup.position.x, m[14] - keloGroup.position.z) < 1.8, near = !fresh && !many && by(e) && by(K.m), hand = near ? solid.frames : fresh ? -1e9 : K.hand;
+      K = { m: Array.from(e), geo: o.geometry, v, pass: solid.pass, list: [], moved: fresh ? -1e9 : solid.frames, hand: hand };
       solid.recs.set(o, K);
-      if (!many) { const r = solidPut(o, -1, o.matrixWorld, K.moved); if (r) K.list.push(r); return; }
+      if (!many) { const r = solidPut(o, -1, o.matrixWorld, K.moved, K.hand); if (r) K.list.push(r); return; }
       if (o.count > SOLID.COPIES) return;
       for (let i = 0; i < o.count; i++) {
         o.getMatrixAt(i, _solidM);
-        const r = solidPut(o, i, _solidM.premultiply(o.matrixWorld), K.moved);
+        const r = solidPut(o, i, _solidM.premultiply(o.matrixWorld), K.moved, K.hand);
         if (r) K.list.push(r);
         if (i % 16 === 15) yield;
       }
@@ -224,7 +226,7 @@ function solidNear(x0, y0, z0, x1, y1, z1, own = []) {
     }
 function solidAround(x, z, y, reach) {   // the things that may touch a body at (x, z) with its soles at y
       // (what moves by itself is brought along by somebody, mostly by him: a tool, a glove, a cart. A vehicle and a door are solid)
-      return solidNear(x - reach, y + solid.foot, z - reach, x + reach, y + SOLID.TOP, z + reach, solidOwn()).filter(r => solid.frames - r.moved >= 40 || solidDoor(r.o) || solidVehicle(r.o));
+      return solidNear(x - reach, y + solid.foot, z - reach, x + reach, y + SOLID.TOP, z + reach, solidOwn()).filter(r => (solid.frames - r.moved >= 40 && solid.frames - r.hand >= 1200) || solidDoor(r.o) || solidVehicle(r.o));
     }
 function solidVehicle(o) { if (typeof vehicleMeshes === 'undefined') return false; while (o) { if (o.userData && o.userData.vehicleId !== undefined) return true; for (const id in vehicleMeshes) if (vehicleMeshes[id] === o) return true; o = o.parent; } return false; }
 // The room a body at (x, z) has among those things: how far the nearest face is from its middle, up to `most`
@@ -290,14 +292,18 @@ function solidFree() {
       const trip = typeof indoorTrip !== 'undefined' && indoorTrip.active ? indoorTrip : null;
       return Boolean(trip && (trip.ride || trip.rideTail > 0 || (trip.pose && !trip.path && trip.seated)));
     }
-// Outdoors: what he walks up to is itself the solid thing (his bed, a wall): as near as it lets him is there. How near, for js/scene.js
-// arrivalRadius; without it he walked on the spot against it
-function solidArrival(target) { const N = solid.near; return N && Math.abs(N.x - target.x) < 0.01 && Math.abs(N.z - target.z) < 0.01 ? N.r : 0; }
-function solidWalkWatch(p, q) {
-      const T = state.targetPos, d = Math.hypot(T.x - q.x, T.z - q.z), W = solid.walk || (solid.walk = {}), now = performance.now();
-      if (W.x !== T.x || W.z !== T.z) { Object.assign(W, { x: T.x, z: T.z, best: d, since: now }); return; }
-      if (d < W.best - 0.05) { W.best = d; W.since = now; return; }
-      if (q.hit && now - W.since > 350 && d < 1.7 && solidRoom(solidAround(T.x, T.z, p.y, SOLID.R), T.x, T.z, p.y, SOLID.R).d < SOLID.R - 0.02) solid.near = { x: T.x, z: T.z, r: d + 0.08 };
+// Outdoors: what he walks up to is itself a solid thing (his bed, a wall, a machine): beside it is there. How near counts, for
+// js/scene.js arrivalRadius: the nearest spot he can stand on, and an arm's length (the planner's squares are 0.75 wide)
+function solidArrival(target) {
+      const N = solid.near, now = performance.now();
+      if (N && N.x === target.x && N.z === target.z && now - N.at < 2000) return N.r;
+      let r = 0;
+      if (solid.pass > 1 && !window.KELO_SOLID_OFF && !(indoorTrip.active && indoorTrip.pos) && !state.riding && Math.hypot(target.x - state.botPos.x, target.z - state.botPos.z) < 8) {
+        const y = keloFloorAt(target.x, target.z), list = solidAround(target.x, target.z, y, 2.4), free = (x, z) => solidRoom(list, x, z, y, SOLID.R).d >= SOLID.R && !solidWithin(list, x, z, y);
+        if (!free(target.x, target.z)) for (let d = 0.2; d <= 2 && !r; d += 0.2) for (let k = 0; k < 12 && !r; k++) if (free(target.x + Math.cos(k * Math.PI / 6) * d, target.z + Math.sin(k * Math.PI / 6) * d)) r = d + 0.7;
+      }
+      solid.near = { x: target.x, z: target.z, at: now, r };
+      return r;
     }
 // Once a frame, js/scene.js: keloGroup stands where this frame wants him. Moves him (and his place in the state) to where he may stand.
 function solidFrame() {
@@ -321,7 +327,6 @@ function solidFrame() {
       }
       solid.at = { x: p.x, z: p.z, y: p.y };
       if (trip && trip.path) solidTripWatch(trip, q.hit);
-      else if (!trip && keloSim.walking) solidWalkWatch(p, q);
     }
 
 // --- Something in his way indoors ------------------------------------------------------------------

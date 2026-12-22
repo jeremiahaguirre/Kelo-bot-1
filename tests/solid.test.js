@@ -66,6 +66,11 @@ async function walk(w, secs) {
   let t = 0;
   for (let i = 0; i < secs * 60; i++) { t += 1 / 60; w.tick(1000 / 60); w.ctx.updateIndoorTrip(t); w.ctx.solidFrame(); w.ctx.solidPlanFrame(); await null; }
 }
+test('his bed: beside it is there, an open spot is not reached from afar', () => {
+  const w = world('this.solidArrival = solidArrival;'); w.add(2, 1, 2, 0, 3); w.look(); w.tick(3000);
+  const r = w.ctx.solidArrival({ x: 0, z: 2.6 }); assert.ok(r > 0.9 && r < 1.8, String(r));
+  assert.strictEqual(w.ctx.solidArrival({ x: 0, z: 1 }), 0);
+});
 test('indoors his way goes round a drawn thing nobody listed', async () => {
   const w = world(); w.add(3, 1.5, 0.6, 0, 0); w.look(); w.ctx.solid.frames = 1000; const site = hall(w);
   await walk(w, 1);

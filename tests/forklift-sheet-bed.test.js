@@ -122,6 +122,22 @@ function real() {
 }
 
 describe('Forklift: the real-size sheet on the pallet (opts.sheet)', () => {
+  it('the deck comes out level with the bed once the mast stands upright, however the forks were tilted when it was worked out', () => {
+    const r = JSON.parse(real().run(`(() => {
+      const m = new THREE.Group(), mast = new THREE.Group(), car = new THREE.Group(), pal = new THREE.Group(), was = vehicleMeshes.flT;
+      m.add(mast); mast.add(car); car.add(pal); pal.position.x = FL_SIZE.load; pal.scale.setScalar(FORKLIFT_SCALE); m.position.y = 13.65;
+      m.userData = { mast, carriage: car }; vehicleMeshes.flT = m;
+      const v = { id: 'flT' }, y = 13.65 + 0.88 * 1.6; forkliftMast(v, 0.25, 0.08);
+      const h = flMastForDeck(v, pal, y, 0), left = [car.position.y, mast.rotation.z];
+      forkliftMast(v, h, 0); m.updateMatrixWorld(true);
+      const deck = pal.localToWorld(new THREE.Vector3(0, FL_PALLET_DECK, 0)).y;
+      if (was) vehicleMeshes.flT = was; else delete vehicleMeshes.flT;
+      return JSON.stringify({ off: deck - y, left });
+    })()`));
+    assert.ok(Math.abs(r.off) < 1e-6, `the deck is ${r.off} units off the bed`);
+    assert.deepEqual(r.left, [0.25, 0.08], 'working it out moves nothing');
+  });
+
   it('the sheet is real size (plywood 2440 x 1220 x 18 mm at 1.6 u/m by default, its length across the forks, option A), drawn on the pallet from the start, his hands on its edges', () => {
     const r = JSON.parse(real().run(`(() => {
       const spec = flSheetSpec(), k = FORKLIFT_SCALE;

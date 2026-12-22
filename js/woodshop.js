@@ -306,7 +306,10 @@ function woodLatheModel() {
       m.add(cut);
       const st = woodLatheState();
       if (bowl) woodBowlShow(bowl, st ? st.stage : 0);
-      return mmFinish(g, 'woodlathe', { glb: m, work: spindle, spindle, bowl, rest, part: cut, cut, plate: { y: 1.032 * WOOD_U }, w: 1.765 * WOOD_U, d: 0.62 * WOOD_U });
+      const made = mmFinish(g, 'woodlathe', { glb: m, work: spindle, spindle, bowl, rest, part: cut, cut, plate: { y: 1.032 * WOOD_U }, w: 1.765 * WOOD_U, d: 0.62 * WOOD_U });
+      // (its gouge lies on the bed from the first moment, not only when he goes for it)
+      const gouge = woodGlb('bowl-gouge.glb'); if (gouge.promise) gouge.promise.then(() => woodLatheGouge(made)).catch(() => {}); woodLatheGouge(made);
+      return made;
     }
 
 // The gouge in his hands: it lies on the bed when he isn't using it; he picks it up (his hands go to its
@@ -425,8 +428,9 @@ async function woodTurnBowl(ctx, product) {
         ctx.say('Taking the bowl off the chuck');
         indoorTrip.pose = null;
         if (u.bowl && u.bowl.morphTargetInfluences && typeof setCarriedObject === 'function') {
-          setCarriedObject(woodBowlToCarry(u.bowl, product), 0, { from: u.bowl });
-          carriedObject.userData.jobPiece = true;   // (it goes home in his hands, js/realplaces.js)
+          const done = woodBowlToCarry(u.bowl, product);
+          done.userData.jobPiece = true;   // (it goes home in his hands, js/realplaces.js)
+          setCarriedObject(done, 0, { from: u.bowl });
           await ctx.wait(1800);
         }
         workshopState().lathe = null;
@@ -557,9 +561,9 @@ async function woodMountBlank(ctx, u, st, stepTo) {
       const inf = u.bowl.morphTargetInfluences;
       const keep = inf ? inf.slice() : null;
       if (inf) inf.fill(0);
-      const blank = mine || !from ? null : woodBowlToCarry(u.bowl, 'A cherry bowl blank', false);
+      const blank = mine ? null : woodBowlToCarry(u.bowl, 'A cherry bowl blank', false);
       if (inf && keep) keep.forEach((v, i) => { inf[i] = v; });
-      if (blank) setCarriedObject(blank, 0, { from });
+      if (blank) setCarriedObject(blank, 0, from ? { from } : null);
       await keloHandoffSettled();
       await stepTo(WOOD_CHUCK_SPOT);
       u.glb.updateMatrixWorld(true);

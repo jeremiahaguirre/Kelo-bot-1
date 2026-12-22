@@ -74,13 +74,13 @@ function placeStack(key, re, list) {
       return S;
     }
 function placeStackTop(S) { return S.list.filter(o => o.visible).pop() || null; }
-const _plV = new THREE.Vector3();
+let _plV = null;
 if (typeof perfEvery === 'function') perfEvery(1500, () => {
   if (typeof indoorTrip !== 'undefined' && indoorTrip.active) return;
   for (let i = placeStacks.length - 1; i >= 0; i--) {
     let top = placeStacks[i].list[0];
     if (!top) { placeStacks.splice(i, 1); continue; }
-    top.getWorldPosition(_plV);
+    top.getWorldPosition(_plV || (_plV = new THREE.Vector3()));
     while (top.parent) top = top.parent;
     if (top !== scene) { placeStacks.splice(i, 1); continue; }   // (its machine was built again)
     if (typeof camera === 'undefined' || !camera || camera.position.distanceTo(_plV) > 12) placeStackShow(placeStacks[i]);

@@ -27,11 +27,11 @@
   const was = (o, p) => { const q = o.parent; if (q === p) return where(o); if (q) return null; o.parent = p; try { return where(o); } finally { o.parent = q; o.updateMatrixWorld(true); } };
   const name = o => { const r = []; for (let q = o; q && q !== scene && r.length < 3; q = q.parent) { const s = q.userData && (q.userData.itemName || q.userData.buildingModel || q.userData.what) || q.name; if (s) r.push(String(s).slice(0, 40)); } return r.join(' < ') || (o.isMesh ? `mesh ${o.geometry.type} ${o.material && o.material.name || ''} ${o.material && o.material.color ? '#' + o.material.color.getHexString() : ''}` : `group of ${o.children.length}`); };
   const dist = (P, q) => { const dx = Math.max(0, Math.abs(P.x - q.x) - q.w / 2), dz = Math.max(0, Math.abs(P.z - q.z) - q.d / 2), dy = Math.max(0, Math.abs(P.y + 1 - q.y) - q.h / 2 - 1); return dy > 2.6 || Math.max(q.w, q.d) > 16 ? 1e9 : Math.hypot(dx, dy, dz); };   // (another floor; a whole chunk of the land drawn as one)
-  const known = {};
+  const known = {}, T0 = performance.now(), LOADING = 10000;
   // (known by name, userData.popOk: why it may come and go; counted apart)
   const ok = o => { for (let q = o; q && q !== scene; q = q.parent) if (q.userData && q.userData.popOk) return q.userData.popOk; return null; };
   function note(kind, o, w, d, extra = '') {
-    const why = ok(o); if (why) { known[why] = (known[why] || 0) + 1; return; }
+    const why = performance.now() - T0 < LOADING ? 'models in for their stand-ins, the first seconds' : ok(o); if (why) { known[why] = (known[why] || 0) + 1; return; }
     const s = [w.w, w.h, w.d].map(v => +(v / U).toFixed(2)), k = kind + '|' + name(o).replace(/\d+/g, '#') + '|' + S.step, e = log.get(k) || { kind, what: name(o), size: s, m: 99, n: 0, step: S.step, title: state.moodTitle, first: +(performance.now() / 1000).toFixed(1), at: [w.x, w.y, w.z].map(v => +v.toFixed(1)), extra, inside: typeof indoorTrip !== 'undefined' && indoorTrip.active };
     e.n++; e.m = Math.min(e.m, +(d / U).toFixed(1)); log.set(k, e);
   }

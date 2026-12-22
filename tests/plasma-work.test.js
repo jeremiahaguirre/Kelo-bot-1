@@ -32,7 +32,7 @@ async function setup() {
     var keloReach = { fn: null };
     function setKeloReach(fn) { keloReach.fn = fn; }
     function clearKeloReach(fn) { if (!fn || keloReach.fn === fn) keloReach.fn = null; }
-    var wsCycleRun = null, workshopTrip = { vehicle: null };
+    var wsCycleRun = null, workshopTrip = { vehicle: null }, WORKSHOP_SUPPLIES = { steelPlate: { re: /steel plate/i } };
     function perfEvery() {}   // (the screen ticks on the game's timer, not a test's)
     function useWorkshopSupply(k) { __supply.push(k); }
     function machineSkill() {}
@@ -45,6 +45,7 @@ async function setup() {
   `);
   runInCtx(ctx, slice(gar, 'function garageCanCarry', '// The side of the car on the lift'));
   runInCtx(ctx, slice(gar, 'async function garageTake', '\n// A job stopped part way (he was called away'));
+  runInCtx(ctx, src('js/realplaces.js'));
   runInCtx(ctx, slice(src('js/additive.js'), '// A point in a model\'s own space', '// Which side of a model'));
   runInCtx(ctx, slice(src('js/additive.js'), '// His hands on points', '// A hand tool picked up'));
   runInCtx(ctx, slice(src('js/additive.js'), '// A piece into his hands from where it is shown', '// Whether this visit is over'));

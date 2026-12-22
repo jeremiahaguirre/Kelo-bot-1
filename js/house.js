@@ -264,6 +264,7 @@ function buildKeloHouse3D() {
       box(0.24, 0.28, 0.24, trimMat, chimX, ridgeY + 1.48, chimZ);
       const hsChimEnd = house.children.length;
       const smokeGroup = new THREE.Group();
+      smokeGroup.userData.popOk = 'chimney smoke';   // (scripts/pop-page.js)
       smokeGroup.position.set(chimX, ridgeY + 1.66, chimZ);
       const smokeGeo = new THREE.SphereGeometry(0.16, 7, 6);
       const smokePuffs = [0, 1, 2, 3].map(i => {

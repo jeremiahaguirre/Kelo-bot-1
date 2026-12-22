@@ -52,7 +52,7 @@ const FLOOR_FRAG_HEAD = `varying vec2 vFloor;
 uniform sampler2D floorMap; uniform sampler2D floorNor; uniform vec3 floorMean; uniform vec4 floorPiece; uniform vec4 floorJoint; uniform vec4 floorLook; uniform vec4 floorWear; uniform vec4 floorMore; uniform vec4 floorCheck;
 float floorR; vec2 floorT;
 float floorHash( vec2 p ) { p = fract( p * vec2( 0.1031, 0.1130 ) + 0.07 ); p += dot( p, p.yx + 33.33 ); return fract( ( p.x + p.y ) * p.x * 7.31 ); }
-float floorNoise( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( floorHash( i ), floorHash( i + vec2( 1.0, 0.0 ) ), f.x ), mix( floorHash( i + vec2( 0.0, 1.0 ) ), floorHash( i + vec2( 1.0, 1.0 ) ), f.x ), f.y ); }
+uniform sampler2D floorSpots;
 `;
 // In place of the material's own picture
 const FLOOR_FRAG_MAP = `{
@@ -72,27 +72,32 @@ const FLOOR_FRAG_MAP = `{
 		if ( floorMore.z > 0.0 ) { vec2 fb = clamp( 1.0 - ( fe - floorPiece.z * 0.5 ) / max( vec2( floorMore.z ), fw ), 0.0, 1.0 ); floorT = sign( fd ) * fb * min( vec2( 1.0 ), floorMore.z / fw ) * 0.55; }
 	}
 	#endif
-	vec3 fTex = keloTexToLinear( textureGrad( floorMap, fuv, fgx, fgy ).rgb );
-	float fWide = floorNoise( fp * 0.23 ) * 0.6 + floorNoise( fp * 0.71 + 9.0 ) * 0.4; // (metres wide: wear, damp, the pour)
+	vec4 fSpot = texture2D( floorSpots, fp * 0.0144 ); float fWide = fSpot.r; // (metres wide, comes round after 69 m: r wear and the pour, g stains, b patches)
+	vec3 fTex = vec3( 0.0 );
 	#if defined( KELO_FLOOR_RICH ) && ! defined( KELO_FLOOR_OWN )
-	{ // the same picture turned and shifted, by patches: no repeat to be seen from above
-		vec2 fr = vec2( 0.8, 0.6 ) * 0.93; mat2 fR = mat2( fr.x, fr.y, - fr.y, fr.x );
-		fTex = mix( fTex, keloTexToLinear( textureGrad( floorMap, fR * fuv + 0.37, fR * fgx, fR * fgy ).rgb ), smoothstep( 0.42, 0.58, floorNoise( fp * 0.55 + 31.0 ) ) );
+	{ // the same picture turned and shifted, by patches: no repeat to be seen from above (looked up twice only where two patches meet)
+		vec2 fr = vec2( 0.8, 0.6 ) * 0.93; mat2 fR = mat2( fr.x, fr.y, - fr.y, fr.x ); float fb = smoothstep( 0.42, 0.58, fSpot.b );
+		if ( fb < 1.0 ) fTex = keloTexToLinear( textureGrad( floorMap, fuv, fgx, fgy ).rgb ) * ( 1.0 - fb );
+		if ( fb > 0.0 ) fTex += keloTexToLinear( textureGrad( floorMap, fR * fuv + 0.37, fR * fgx, fR * fgy ).rgb ) * fb;
 	}
+	#else
+	fTex = keloTexToLinear( textureGrad( floorMap, fuv, fgx, fgy ).rgb );
 	#endif
 	vec3 fRel = max( vec3( 0.0 ), 1.0 + ( fTex / floorMean - 1.0 ) * floorLook.y );
 	float fLum = dot( fRel, vec3( 0.3, 0.59, 0.11 ) );
 	diffuseColor.rgb = mix( diffuseColor.rgb, floorCheck.rgb, floorCheck.a * fSecond );
 	diffuseColor.rgb *= fRel * ( 1.0 + fTint ) * ( 1.0 + ( fWide - 0.5 ) * 0.42 * floorWear.x );
-	float fStain = smoothstep( 0.66, 0.86, floorNoise( fp * 0.9 + 57.0 ) * 0.7 + floorNoise( fp * 3.1 + 5.0 ) * 0.3 ) * floorWear.y;
+	float fStain = smoothstep( 0.66, 0.86, fSpot.g ) * floorWear.y;
 	diffuseColor.rgb *= 1.0 - 0.34 * fStain;
 	diffuseColor.rgb = mix( diffuseColor.rgb, floorJoint.rgb, fJoint );
 	float fSeal = 0.0;
+	#ifdef KELO_FLOOR_RICH
 	if ( floorWear.w > 0.0 ) { // a crack sealed with tar: a band some 6 cm wide, here and there
-		vec2 fcp = fp * vec2( 0.17, 0.035 ) + 0.09 * vec2( floorNoise( fp * 0.9 ), floorNoise( fp * 0.9 + 23.0 ) ); float fcn = floorNoise( fcp ) - 0.5, fcw = max( fwidth( fcn ), 1e-5 );
-		fSeal = clamp( ( 0.006 + fcw * 0.5 - abs( fcn ) ) / fcw, 0.0, min( 1.0, 0.012 / fcw ) ) * smoothstep( 0.52, 0.62, floorNoise( fp * 0.07 + 71.0 ) ) * floorWear.w;
+		vec2 fcp = fp * vec2( 0.17, 0.035 ) / 16.0 + 0.006 * ( texture2D( floorSpots, fp * 0.056 ).ra - 0.5 ); float fcn = texture2D( floorSpots, fcp ).a - 0.5, fcw = max( fwidth( fcn ), 1e-5 );
+		fSeal = clamp( ( 0.006 + fcw * 0.5 - abs( fcn ) ) / fcw, 0.0, min( 1.0, 0.012 / fcw ) ) * smoothstep( 0.52, 0.62, texture2D( floorSpots, fp * 0.0044 + 0.4 ).a ) * floorWear.w;
 		diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.012 ), fSeal );
 	}
+	#endif
 	floorR = clamp( roughness + ( fWide - 0.5 ) * floorLook.w + ( 1.0 - min( fLum, 2.0 ) ) * floorLook.w * 0.6 - fStain * 0.12, 0.05, 1.0 );
 	floorR = mix( mix( floorR, 0.92, fJoint ), 0.5, fSeal );
 	#ifdef KELO_FLOOR_RICH
@@ -113,8 +118,20 @@ function floorShader(sh) {
       sh.vertexShader = FLOOR_VERT_HEAD + sh.vertexShader.replace('#include <project_vertex>', FLOOR_VERT);
       sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', FLOOR_FRAG_MAP).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor = floorR;')
         .replace('#include <normal_fragment_maps>', FLOOR_FRAG_NORMAL).replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n\tradiance *= floorWear.z;\n\tiblIrradiance = mix( vec3( dot( iblIrradiance, vec3( 0.3, 0.59, 0.11 ) ) ), iblIrradiance, floorWear.z );')
-        .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n\treflectedLight.directSpecular *= floorWear.z * floorWear.z;') // (a room's one lamp stands for a whole ceiling of panels: no burnt spot under it)
+        .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n\treflectedLight.directSpecular *= floorWear.z < 1.0 ? 0.3 * floorWear.z * floorWear.z : 1.0;') // (a room's one lamp stands for a whole ceiling of panels: no burnt spot under it)
         .replace('#include <common>', '#include <common>\n' + FLOOR_FRAG_HEAD);
+    }
+
+// The wide spots every floor shares: smooth noise that tiles, worked out once (128 px, 16 cells across; made here, not in the shader)
+let floorSpotsTex = null;
+function floorSpots() {
+      if (floorSpotsTex) return floorSpotsTex;
+      const N = 128, d = new Uint8Array(N * N * 4); let seed = 4711; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      const layer = cells => { const g = Array.from({ length: cells * cells }, r), k = cells / N; return (x, y) => { x *= k; y *= k; const i = x | 0, j = y | 0, f = t => t * t * (3 - 2 * t), u = f(x - i), v = f(y - j), G = (a, b) => g[(b % cells) * cells + a % cells]; return (G(i, j) * (1 - u) + G(i + 1, j) * u) * (1 - v) + (G(i, j + 1) * (1 - u) + G(i + 1, j + 1) * u) * v; }; };
+      const L = [[16, 0.6, 48, 0.4], [32, 0.65, 64, 0.35], [32, 0.8, 64, 0.2], [16, 1, 16, 0]].map(([a, p, b, q]) => { const A = layer(a), B = layer(b); return (x, y) => A(x, y) * p + B(x, y) * q; });
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) for (let c = 0; c < 4; c++) d[(y * N + x) * 4 + c] = L[c](x, y) * 255;
+      const t = floorSpotsTex = new THREE.DataTexture(d, N, N, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
+      return t;
     }
 
 // Laid in the world's own metres, so shapes of one floor may be joined (js/chunks.js, js/picturebatch.js): the same picture
@@ -134,7 +151,7 @@ function floorMaterial(key, opts = {}) {
       const D = surfaceDrawn(S.drawn), at = F.at || [0, 0], a = (F.turn || 0) * Math.PI / 180, size = F.size && F.fit ? F.size.map((s, i) => F.fit[i] / 1.6 / Math.max(1, Math.round(F.fit[i] / 1.6 / s))) : F.size || [1, 1], jc = lin(F.jointColour || 0), ck = F.check !== undefined ? lin(F.check) : new THREE.Color(0);
       const bond = F.bond === 'random' ? -1 : F.bond || 0, V = (x, y, z, w) => ({ value: new THREE.Vector4(x, y, z, w) });
       const U = {
-        floorMap: { value: D.map }, floorNor: { value: D.map }, floorMean: { value: new THREE.Vector3(D.mean, D.mean, D.mean) },
+        floorMap: { value: D.map }, floorSpots: { value: floorSpots() }, floorNor: { value: D.map }, floorMean: { value: new THREE.Vector3(D.mean, D.mean, D.mean) },
         floorPlace: V(at[0], at[1], 1 / 1.6, 0), floorTurn: { value: new THREE.Vector2(Math.cos(a), Math.sin(a)) },
         floorPiece: V(size[0], size[1], F.joint || 0, bond), floorJoint: V(jc.r, jc.g, jc.b, 1), floorLook: V(1 / (S.tile * (F.scale || 1)), F.contrast, F.rough, F.shine || 0),
         floorWear: V(F.wear || 0, F.stains || 0, F.air === undefined ? 1 : F.air, F.cracks || 0), floorMore: V(F.tint || 0, F.own ? 1 : 0, F.bevel || 0, F.relief || 0), floorCheck: V(ck.r, ck.g, ck.b, F.check !== undefined ? 1 : 0)

@@ -38,18 +38,18 @@ Checklist:
    - `Kelo-1-World-Setup-<version>.exe` (the installer);
    - `Kelo-1-World-Setup-<version>.exe.blockmap` (lets apps download only the changed parts);
    - `latest.yml` (what installed apps read to find the new version);
-   - `Kelo-1-World-Portable-<version>.exe`;
+   - `Kelo-1-World-Portable.exe` (no version in the name, so an update can keep the player's file and shortcuts);
    - `latest-portable.json` (what portable apps read: version, file name, size and SHA-512 of the portable .exe; `scripts/portable-manifest.mjs` writes it from the built file).
 6. Check the release page lists all five files. Without `latest.yml` the installed apps can't see the release, without `latest-portable.json` the portable ones can't.
 7. Installed apps (1.1.0 and later) check 20 seconds after start and every 4 hours. They download in the background, then show **Restart to update**. Portable apps from 1.1.5 on do the same with their own downloader.
 
 ### The portable app (`desktop/portable-updater.js`, from the first release after 1.1.4)
 
-1. It reads `latest-portable.json` from the newest release, then downloads the new .exe to `<name>.part` next to the running one. Only GitHub's release addresses over https are allowed, also after a redirect, and never more bytes than the list says.
+1. It reads `latest-portable.json` from the newest release, then downloads the new .exe to `%APPDATA%\Kelo-1 World\app\Kelo-1-World-Portable-<version>.exe`, first as `.part`. Only GitHub's release addresses over https are allowed, also after a redirect, and never more bytes than the list says.
 2. The file gets its real name only when its size and SHA-512 are right. A wrong hash or a cut connection throws it away; the running version stays.
-3. If its folder can't be written to (locked USB stick, Program Files) or has no room, the file goes to `%APPDATA%\Kelo-1 World\app\`, and the popup and Settings say so.
-4. **Restart now:** the file is checked again, the game saves, the old app closes, then the new .exe starts. If Windows refuses to start it, the old one opens again.
-5. When the new version's game runs, it deletes the old .exe, but only one in the same folder, with the release's file name, and byte for byte the file that handed over. A renamed .exe stays. **A shortcut to the old .exe stops working then; it has to be made again.**
+3. **Restart now:** the file is checked again, the game saves, the old app closes, then the new .exe starts from that folder. If Windows refuses to start it, the old one opens again.
+4. When the new version's game runs, it takes the old .exe's place: same folder, same name, so shortcuts, pins and a renamed copy keep working. A checked copy is written beside it and replaces it in one rename, so there is a whole .exe at that path at every moment. Only a file that is byte for byte the one that handed over is replaced. The copy in `app\` goes at the next start.
+5. If that folder can't be written to (locked USB stick, Program Files) or has no room, the old .exe stays and still starts; the new version runs from `app\`, the popup and Settings say where, and the swap is tried again at every start of the new version.
 6. Every start unpacks to a new temporary folder (`portable.unpackDirName: true` in `package.json`; in electron-builder 26.17.0 `false` still means one fixed folder per build). With the fixed folder, a restart of the same .exe could delete the files it was starting from. A normal close removes the folder (the app ends Electron's helper processes first, because they would lock files in it); what a crash leaves behind goes at a later start, once it is 10 minutes old and nothing runs from it.
 
 Why a file of our own and not GitHub's asset digest: it comes the same way as `latest.yml`, needs no API (which has an hourly limit per address), and the test feed can serve it. It protects against damaged downloads; the trust is still GitHub Releases over https.
@@ -63,7 +63,7 @@ Settings says why in plain words, **Check for updates** becomes **Try again**, a
 When an update is ready, the game shows a popup (`js/desktopupdate.js`, `#desktopUpdateModal` in `index.html`):
 - **App update downloaded:** "Kelo-1 World X is downloaded." **Restart now** saves, installs and reopens; **Later** keeps playing.
 - **Game update downloaded:** "A new version of the game is downloaded." **Restart now** saves and reopens on the new game; **Later** keeps playing.
-- **Portable app, new version downloaded:** the same, and it names the new file and where it is. It comes once per start, because an old .exe that is opened again is still the old version.
+- **Portable app, new version downloaded:** the same, and it says that the new version takes the place of this file, or where it is when it can't. It comes once per start, because an old .exe that is opened again is still the old version.
 - **Portable copy from 1.1.0 to 1.1.4, new version out:** "This portable copy is too old to fetch it", what to do by hand that one time, and the address as a link. The button is **OK**; nothing opens unless the player clicks the link.
 
 Rules:
@@ -113,8 +113,8 @@ To go back to the installed game by hand, quit the app and delete `content\`. Hi
 
 **Portable app, on a Windows Actions runner (22 Dec 2026, `scripts/validate-windows-portable.cjs`, real packaged .exe files, feed on 127.0.0.1), all passed:**
 - a wrong hash and a cut connection are thrown away, the running version stays;
-- download, popup, **Restart now**, the new .exe runs, the old one is deleted, no web browser started, the save carries over;
-- a folder without write rights: saved to and started from `%APPDATA%\Kelo-1 World\app\`, the old .exe stays;
+- a renamed copy opened by a Windows shortcut: download, popup, **Restart now**, the new version takes the old one's place and name, no web browser started, the same shortcut opens the new version, the save carries over;
+- a folder without write rights: started from `%APPDATA%\Kelo-1 World\app\`, the old .exe unchanged and still starting, replaced once the folder is open;
 - a game update restarts the same .exe with all its files;
 - a normal close leaves nothing in the temp folder; a crash's leftovers go at a later start; a folder in use is kept;
 - the published 1.1.4 portable app runs this game and shows the steps by hand.

@@ -19,8 +19,12 @@ const OUT = process.env.KELO_VALIDATION_OUT || path.join(process.cwd(), 'validat
 const USER_DATA = path.join(process.env.APPDATA || '', 'Kelo-1 World');
 const TEMP = os.tmpdir();
 const PORT = 9333;
-const NEW_NAME = path.basename(NEW || ''), OLD_NAME = path.basename(OLD || '');
-const versionOf = file => /(\d+\.\d+\.\d+)\.exe$/.exec(file)[1];
+const NAME = 'Kelo-1-World-Portable.exe';
+const versionOf = file => path.basename(path.dirname(file));   // (…/9.0.1/Kelo-1-World-Portable.exe)
+const APP_DIR = path.join(USER_DATA, 'app');
+const SAVED = path.join(APP_DIR, `Kelo-1-World-Portable-${NEW ? versionOf(NEW) : ''}.exe`);
+const same = (a, b) => fs.statSync(a).size === fs.statSync(b).size && fs.readFileSync(a).equals(fs.readFileSync(b));
+const inAppDir = () => (fs.existsSync(APP_DIR) ? fs.readdirSync(APP_DIR) : []);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const results = [], closes = [];
 
@@ -38,7 +42,7 @@ const q = s => `'${String(s).replace(/'/g, "''")}'`;
 // Paths of the running programs with this process name
 const running = name => ps(`Get-Process -Name ${q(name)} -ErrorAction SilentlyContinue | ForEach-Object { $_.Path }`).split(/\r?\n/).filter(Boolean);
 const appFolders = () => [...new Set(running('Kelo-1 World').map(p => path.dirname(p)))];
-const stubs = () => ps("Get-Process | Where-Object { $_.Path -like '*Kelo-1-World-Portable-*' } | ForEach-Object { $_.Path }").split(/\r?\n/).filter(Boolean);
+const stubs = () => ps("Get-Process | Where-Object { $_.Path -like '*Kelo-1-World-Portable*' -or $_.Path -like '*\\My Kelo.exe' } | ForEach-Object { $_.Path }").split(/\r?\n/).filter(Boolean);
 const browsers = () => ['msedge', 'chrome', 'firefox', 'iexplore'].flatMap(running).length;
 // Every unpacked copy in the temp folder
 function unpacked() {
@@ -55,13 +59,13 @@ async function poll(read, ok, ms, label) {
 }
 const gone = (label) => poll(() => [...stubs(), ...running('Kelo-1 World')], l => !l.length, 90000, label);
 function killAll() {
-  ps("Get-Process | Where-Object { $_.Path -like '*Kelo-1-World-Portable-*' -or $_.Name -eq 'Kelo-1 World' } | Stop-Process -Force");
+  ps("Get-Process | Where-Object { $_.Path -like '*Kelo-1-World-Portable*' -or $_.Path -like '*\\My Kelo.exe' -or $_.Name -eq 'Kelo-1 World' } | Stop-Process -Force");
 }
 // Asks its window to close, as the X button does; says which process ended when, and what stayed in the temp folder
 async function closeApp() {
   const log = ps(`$t=Get-Date; Get-Process -Name 'Kelo-1 World' -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | ForEach-Object { [void]$_.CloseMainWindow() }
     $was=''; while (((Get-Date)-$t).TotalSeconds -lt 40) {
-      $now=(Get-Process | Where-Object { $_.Name -eq 'Kelo-1 World' -or $_.Name -like 'Kelo-1-World-Portable-*' } | ForEach-Object { if ($_.Name -eq 'Kelo-1 World') { "app$($_.Id)" } else { 'stub' } }) -join ' '
+      $now=(Get-Process | Where-Object { $_.Name -eq 'Kelo-1 World' -or $_.Name -like 'Kelo-1-World-Portable*' -or $_.Name -eq 'My Kelo' } | ForEach-Object { if ($_.Name -eq 'Kelo-1 World') { "app$($_.Id)" } else { 'stub' } }) -join ' '
       if ($now -ne $was) { "$([int]((Get-Date)-$t).TotalMilliseconds) ms: $now"; $was=$now }
       if (-not $now) { break }
       Start-Sleep -Milliseconds 50 }`).split(/\r?\n/);
@@ -92,9 +96,15 @@ function serve(root, over = {}) {
 }
 
 // The page over the DevTools protocol: the portable .exe passes its arguments on to the app
+function makeShortcut(lnk, target) {
+  ps(`$s=(New-Object -ComObject WScript.Shell).CreateShortcut(${q(lnk)}); $s.TargetPath=${q(target)}; $s.Arguments='--remote-debugging-port=${PORT}'; $s.Save()`);
+  assert(fs.existsSync(lnk), 'no shortcut was made');
+}
 async function openApp(exe, env) {
   const from = Date.now();
-  spawn(exe, [`--remote-debugging-port=${PORT}`], { detached: true, stdio: 'ignore', cwd: path.dirname(exe), env: { ...process.env, ...env } }).unref();
+  // (a shortcut holds the argument itself, and Windows opens it as a double click does)
+  const [program, args] = /\.lnk$/.test(exe) ? ['powershell.exe', ['-NoProfile', '-Command', `Start-Process -FilePath ${q(exe)}`]] : [exe, [`--remote-debugging-port=${PORT}`]];
+  spawn(program, args, { detached: true, stdio: 'ignore', cwd: path.dirname(exe), env: { ...process.env, ...env } }).unref();
   const page = await poll(async () => (await (await fetch(`http://127.0.0.1:${PORT}/json`)).json()).find(t => t.type === 'page' && /index\.html/.test(t.url)), Boolean, 180000, `${path.basename(exe)} to open`);
   const openMs = Date.now() - from;
   const ws = new WebSocket(page.webSocketDebuggerUrl);
@@ -121,11 +131,11 @@ async function openApp(exe, env) {
   };
 }
 
-function folderWith(exe, name) {
+function folderWith(exe, name, as = path.basename(exe)) {
   const dir = path.join(TEMP, 'kelo-portable-test', name);
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(dir, { recursive: true });
-  const file = path.join(dir, path.basename(exe));
+  const file = path.join(dir, as);
   fs.copyFileSync(exe, file);
   return { dir, file };
 }
@@ -155,17 +165,17 @@ let failures = 0;
     const bad = fs.readFileSync(NEW); bad[bad.length >> 1] ^= 1;
     const { dir, file } = folderWith(OLD, 'bad');
     let answer = res => { res.writeHead(200, { 'Content-Length': bad.length }); res.end(bad); };
-    const feed = await serve(FEED, { [NEW_NAME]: res => answer(res) });
+    const feed = await serve(FEED, { [NAME]: res => answer(res) });
     const page = await openApp(file, env(feed));
     await page.run("window.keloDesktop.memory.setItem('kelo1_validation_marker', 'written by the old version')");
     record('first start', { openMs: page.openMs, unpackedTo: appFolders() });
     let r = await page.check();
     assert(r.shell.state === 'error' && /checksum/.test(r.shell.error), `wrong hash: ${JSON.stringify(r.shell)}`);
-    assert(fs.readdirSync(dir).join() === OLD_NAME, `left behind: ${fs.readdirSync(dir)}`);
+    assert(fs.readdirSync(dir).join() === NAME && same(file, OLD) && !inAppDir().length, `left behind: ${fs.readdirSync(dir)} ${inAppDir()}`);
     answer = res => { res.writeHead(200, { 'Content-Length': bad.length }); res.write(bad.subarray(0, 20e6), () => setTimeout(() => res.socket.destroy(), 300)); };
     r = await page.check();
     assert(r.shell.state === 'error', `cut connection: ${JSON.stringify(r.shell)}`);
-    assert(fs.readdirSync(dir).join() === OLD_NAME, `left behind: ${fs.readdirSync(dir)}`);
+    assert(fs.readdirSync(dir).join() === NAME && same(file, OLD) && !inAppDir().length, `left behind: ${fs.readdirSync(dir)} ${inAppDir()}`);
     record('wrong hash and cut connection thrown away', { cut: r.shell.error });
     await closeApp();
     assert(!unpacked().length, `a normal close left ${unpacked()}`);
@@ -175,35 +185,41 @@ let failures = 0;
 
   // 2. The good download, Restart now, the hand-over and the clean-up
   await part('update', async () => {
-    const { dir, file } = folderWith(OLD, 'good');
+    const { dir, file } = folderWith(OLD, 'good', 'My Kelo.exe');       // a renamed copy, opened by a shortcut
+    const lnk = path.join(TEMP, 'kelo-portable-test', 'Kelo.lnk');
+    makeShortcut(lnk, file);
     const before = browsers();
-    const page = await openApp(file, env(good));
+    const page = await openApp(lnk, env(good));
     const [oldFolder] = appFolders();
     const from = Date.now();
     const r = await page.check();
     assert(r.shell.state === 'ready' && !r.shell.moved, `download: ${JSON.stringify(r.shell)}`);
-    assert(fs.readFileSync(path.join(dir, NEW_NAME)).equals(fs.readFileSync(NEW)), 'the downloaded .exe differs from the published one');
+    assert(r.shell.file === SAVED && same(SAVED, NEW), 'the downloaded .exe differs from the published one');
+    assert(same(file, OLD), 'the player\'s own .exe changed before the restart');
     const popup = await poll(page.popup, Boolean, 60000, 'the popup');
-    assert(popup.primary === 'Restart now' && !popup.link && popup.note.includes(NEW_NAME), JSON.stringify(popup));
+    assert(popup.primary === 'Restart now' && !popup.link && /same name, same shortcuts/.test(popup.note), JSON.stringify(popup));
     await page.shot('portable-1-ready.png');
     record('downloaded inside the app', { ms: Date.now() - from, popup });
     const restarted = Date.now();
     await page.restartNow();
-    await poll(() => fs.existsSync(file), there => !there, 300000, 'the new version to run and remove the old .exe');
+    await poll(() => { assert(fs.existsSync(file), 'there is no .exe at the old path'); return fs.statSync(file).size === fs.statSync(NEW).size && same(file, NEW); }, Boolean, 300000, 'the new version to run and take the old one\'s place');
     const [newFolder] = appFolders();
     assert(newFolder && newFolder !== oldFolder, `runs from ${newFolder}, before ${oldFolder}`);
     assert(!fs.existsSync(oldFolder), `the old unpacked folder is still there: ${oldFolder}`);
     assert(browsers() === before, 'a web browser was started');
-    assert(stubs().every(p => path.basename(p) === NEW_NAME), `still running: ${stubs()}`);
+    assert(stubs().every(p => p.toLowerCase() === SAVED.toLowerCase()), `still running: ${stubs()}`);
+    assert(fs.readdirSync(dir).join() === 'My Kelo.exe', `beside it: ${fs.readdirSync(dir)}`);
     desktopShot('portable-2-new-version.png');
-    record('handed over to the new .exe, old one removed', { ms: Date.now() - restarted, files: fs.readdirSync(dir), oldFolder, newFolder });
+    record('handed over; the new version took the old one\'s place and name', { ms: Date.now() - restarted, files: fs.readdirSync(dir), oldFolder, newFolder });
     await closeApp();
-    const next = await openApp(path.join(dir, NEW_NAME), env(good));
+    const next = await openApp(lnk, env(good));
     const info = await next.info();
     assert(info.appVersion === versionOf(NEW), `version ${info.appVersion}`);
     assert(await next.run("window.keloDesktop.memory.getItem('kelo1_validation_marker')") === 'written by the old version', 'the save did not carry over');
     assert((await next.check()).shell.state === 'up-to-date', 'the new version still wants an update');
-    record('new version keeps the save and is up to date', { appVersion: info.appVersion });
+    assert(stubs().every(p => p.toLowerCase().endsWith('my kelo.exe')), `runs from ${stubs()}`);
+    await poll(inAppDir, l => !l.length, 60000, 'the spare copy to go');
+    record('the same shortcut opens the new version, save kept, up to date', { appVersion: info.appVersion });
     await closeApp();
   });
 
@@ -217,18 +233,26 @@ let failures = 0;
     assert(locked, 'the test folder is not locked');
     const page = await openApp(file, env(good));
     const r = await page.check();
-    const want = path.join(USER_DATA, 'app', NEW_NAME);
+    const want = SAVED;
     assert(r.shell.state === 'ready' && r.shell.moved && r.shell.file === want, `locked folder: ${JSON.stringify(r.shell)}`);
     const popup = await poll(page.popup, Boolean, 60000, 'the popup');
     assert(popup.note.includes(want), JSON.stringify(popup));
     await page.shot('portable-3-locked-folder.png');
     await page.restartNow();
     await poll(stubs, l => l.length > 0 && l.every(p => p.toLowerCase() === want.toLowerCase()), 180000, 'the new version to start from the app\'s own folder');
-    await poll(() => fs.existsSync(path.join(USER_DATA, 'portable-update.json')), there => !there, 240000, 'the new version\'s game to run');
-    assert(fs.existsSync(file), 'the .exe in the locked folder is gone');
+    await poll(() => fs.existsSync(path.join(USER_DATA, 'portable-closed.json')), there => !there, 240000, 'the new version\'s game to run');
+    await sleep(5000);
+    assert(same(file, OLD), 'the .exe in the locked folder changed');
     record('locked folder: saved to and started from the app\'s own folder', { want });
     await closeApp();
+    let again = await openApp(file, env(good));
+    assert((await again.info()).appVersion === versionOf(OLD), 'the old .exe does not start any more');
+    await closeApp();
     ps(`icacls ${q(dir)} /remove:d ${q(user)}`);
+    again = await openApp(want, env(good));       // the folder is open now: the swap is made up for
+    await poll(() => fs.statSync(file).size === fs.statSync(NEW).size && same(file, NEW), Boolean, 120000, 'the late swap');
+    record('locked folder: the old .exe still starts, and is replaced once the folder is open');
+    await closeApp();
     fs.rmSync(path.join(USER_DATA, 'app'), { recursive: true, force: true });
   });
 
@@ -311,7 +335,7 @@ let failures = 0;
     assert(r.content.source === 'downloaded', `1.1.4 does not run this game: ${JSON.stringify(r.content)}`);
     assert(r.shell.state === 'available-portable', `1.1.4: ${JSON.stringify(r.shell)}`);
     const popup = await poll(page.popup, p => p && p.link, 60000, 'the popup in 1.1.4');
-    assert(popup.note.includes(NEW_NAME), JSON.stringify(popup));
+    assert(popup.note.includes(NAME), JSON.stringify(popup));
     await page.shot('portable-5-old-1.1.4.png');
     await page.restartNow();                     // (here the button is OK and only closes the popup)
     await sleep(3000);

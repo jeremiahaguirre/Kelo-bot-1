@@ -850,6 +850,7 @@ function elLineBelt(b, from, to, k) {
 function elLineAt(b, k, t = 0) {
       const P = wsModels.paste, J = wsModels.pnp, O = wsModels.reflow, L = EL_LINE;
       if (!P || !J || !O || !b) return;
+      b.userData.lineK = k;
       const on = m => { if (b.parent !== m) { m.add(b); } b.rotation.set(0, 0, 0); };
       const n = b.userData.parts.length, idle = m => { if (m.userData.tower) mmSetTower(m.userData.tower, 'idle'); }, run = m => { if (m.userData.tower && m.userData.tower.userData.mode !== 'run') mmSetTower(m.userData.tower, 'run'); };
       if (k < L.print) { on(P); run(P); elBoardStage(b, { milled: true }); elPrintAt(P, b, k / L.print); }
@@ -1234,13 +1235,22 @@ function elCycleShow() {
         }
         if ((!line && b.parent !== host) || (!fresh && typeof wsCycleLive !== 'undefined' && wsCycleLive.has(rec.id) && wsCycleRun && !wsCycleRun.leave)) continue;
         const k = rec.durMs ? Math.max(0, Math.min(1, 1 - wsCycleLeft(rec) / rec.durMs)) : 1;
-        if (line) elLineAt(b, k, Date.now() / 1000);
+        // (what he watched ran a little ahead of the clock: the board waits there for it, it never goes back)
+        if (line) elLineAt(b, fresh ? k : Math.max(k, b.userData.lineK || 0), Date.now() / 1000);
         else if (at === 'pcbmill') elBoardStage(b, { milled: k > 0.5 });
         else if (at === 'reflow') { elBoardStage(b, { paste: true, parts: b.userData.parts.length }); elReflowAt(m, b, k); if (k >= 1) m.userData.zones.forEach(z => wsGlowSet(z, 0)); }
         else elBoardStage(b, { paste: true, parts: Math.floor(k * b.userData.parts.length) });
       }
     }
-if (typeof setInterval === 'function') { const t = setInterval(() => { try { elCycleShow(); } catch (e) {} }, 1000); if (t && typeof t.unref === 'function') t.unref(); }
+// (the board on the running line goes with every frame while floor 2 shows: once a second it went in steps of some 7 cm)
+let elLineRaf = 0;
+function elLineFrame() {
+      elLineRaf = 0;
+      if (typeof wsFloor2 === 'undefined' || !wsFloor2 || !wsFloor2.visible || !(workshopState().cycles || []).some(r => r.key === 'pcbline' && /^The line runs/.test(r.title || '') && wsCycleLeft(r) > 0)) return;
+      try { elCycleShow(); } catch (e) {}
+      elLineRaf = requestAnimationFrame(elLineFrame);
+    }
+if (typeof setInterval === 'function') { const t = setInterval(() => { try { elCycleShow(); if (!elLineRaf) elLineFrame(); } catch (e) {} }, 1000); if (t && typeof t.unref === 'function') t.unref(); }
 
 // --- Using what he built ---------------------------------------------------------------------------------
 function ownedGadgets() {

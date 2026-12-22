@@ -1868,6 +1868,16 @@ function wsBuildQueued(n) {
       if (!wsQueue.length && wsStandIns && wsFloor1Wanted) wsStandIns.visible = false;
     }
 
+// Floor 1 made ready as he stands at the door, one machine a frame (all of them in the frame he went in held the game up
+// for about 50 ms, and then their new shaders came on top)
+async function wsBuildFloor1Ahead() {
+      if (!wsFloor1Wanted) wsShowFloor1(true);
+      while (wsFloor1Wanted && wsQueue.length) {
+        wsBuildQueued(1);
+        await tripPause(16);
+      }
+    }
+
 function wsBuildModel(def) {
       if (!def || !def.model || wsModels[def.key]) return wsModels[def.key] || null;
       let m;
@@ -2446,6 +2456,7 @@ async function runWorkshopVisit(plan) {
         if (Math.hypot(state.botPos.x - outside.x, state.botPos.z - outside.z) > 3.5) return false;
       }
       const roofs = typeof cutawayRoofMeshes !== 'undefined' ? cutawayRoofMeshes.filter(r => r.parent === wsGroup && !wsDeckMeshes.includes(r) && !wsDeck3Meshes.includes(r)) : [];
+      await wsBuildFloor1Ahead();
       const results = [];
       let cur = null, leftAt = null, tried = false;
       try {

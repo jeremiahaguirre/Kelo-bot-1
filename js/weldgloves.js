@@ -244,7 +244,8 @@ function weldGloveBend(g, hand, wear, lie) {
       }
       const S = 1 / (W.mouth - W.tip) * (N - 1), p = _wglA, q = _wglQ, v = _wglB, centre = _wglC.copy(g.P[N >> 1]);
       g.group.position.copy(centre); g.group.updateMatrixWorld(true);
-      const cx = centre.x, cy = centre.y, cz = centre.z, wrist = 2 * Math.acos(Math.min(1, Math.abs(hand.quaternion.w))) * wear;
+      // (the ball of his thumb fills the palm side as it closes)
+      const ball = inF * 0.95 * Math.max(0, Math.min(1, u.grip)); const cx = centre.x, cy = centre.y, cz = centre.z, wrist = 2 * Math.acos(Math.min(1, Math.abs(hand.quaternion.w))) * wear;
       for (const part of g.parts) {
         const pos = part.mesh.geometry.attributes.position.array, L = part.L, F = part.F;
         for (let i = 0; i < part.n; i++) {
@@ -255,7 +256,7 @@ function weldGloveBend(g, hand, wear, lie) {
             // folds round the wrist and up the loose cuff, deeper as the wrist bends
             const fold = 1 + (y > -0.02 ? (0.035 * slack + 0.03 * wear + 0.1 * wrist * Math.exp(-Math.pow((y - 0.01) / 0.03, 2))) * Math.sin(y * 150 + 2.4 * Math.sin(z * 24 + s) + (h > 0 ? 0.016 : 0.004)) : 0);
             p.copy(g.P[a]).lerp(g.P[a + 1], t); q.copy(g.Q[a]).slerp(g.Q[a + 1], t);
-            v.set(s * h * wgLerp(high[a], high[a + 1], t) * fold, 0, z * wgLerp(wide[a], wide[a + 1], t) * fold).multiplyScalar(W.size).applyQuaternion(q).add(p);
+            v.set(s * h * wgLerp(high[a], high[a + 1], t) * fold * (h < 0 && z > 0 && y < 0 ? 1 + ball * Math.min(1, z / 0.03) * Math.exp(-Math.pow((y + 0.055) / 0.024, 2)) : 1), 0, z * wgLerp(wide[a], wide[a + 1], t) * fold).multiplyScalar(W.size).applyQuaternion(q).add(p);
             x0 = v.x; y1 = v.y; z0 = v.z;
           }
           if (kw > 0) {
@@ -370,7 +371,7 @@ async function weldGloveOn(side) {
       await weldGloveTween(220, k => { pick.grip = 0.12 + 0.75 * k; g.hold = wgStep(k); });
       // up in front of him, hanging from his fist, and its cuff brought to his fingertips
       const pose = weldRig.pose = { kind: 'glove', worn: side, hold: h, arm: 'on', target: v => weldGloveHoldAt(g, g.d, v), gripWorn: 0.05, gripHold: 0.87, there: false };
-      const lifted = weldGloveTween(700, k => { g.lie = 1 - wgStep(k); });
+      const lifted = weldGloveTween(1000, k => { g.lie = 1 - wgStep(k); });
       const t0 = Date.now();
       while (!pose.there && Date.now() - t0 < 5000) { g.sl = wgToward(g.sl, (1 - g.lie) * wgStep(1 - (pose.gap ?? 9) / 0.3)); await keloNextFrame(); }
       await lifted; { const s0 = g.sl; if (s0 < 1) await weldGloveTween(120 + 330 * (1 - s0), k => { g.sl = wgLerp(s0, 1, wgStep(k)); }); }

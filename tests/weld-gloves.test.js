@@ -58,10 +58,10 @@ describe('the welding gloves', () => {
           { const palm = weldGloveHand(k).children.find(o => o.isMesh), P = palm.geometry.attributes.position; for (let i = 0; i < P.count; i += 3) { const v = new THREE.Vector3().fromBufferAttribute(P, i); if (v.y > 0.034) continue; const from = palm.localToWorld(new THREE.Vector3(0, Math.max(-0.02, v.y), 0)), to = palm.localToWorld(v.clone()), far = from.distanceTo(to);
             const hits = new THREE.Raycaster(from, to.clone().sub(from).normalize(), 0, 0.15).intersectObject(hide), room = hits.length ? hits[hits.length - 1].distance - far : -1; if (room < least) { least = room; where = [k, 'palm', grip, v.x, v.y, v.z].join(); } } }
           [...u.fingers.map(f => [f.base, f.tip, 0.032, 0.0145]), [u.thumb, u.thumbTip, 0.028, 0.015]].forEach(([a, b, lb, rad], i) => {
-            [[b, lb * 0.4], [b, lb - 0.0135]].forEach(([o, l]) => { const c = o.localToWorld(new THREE.Vector3(0, -l, 0));
+            [...(i === 3 ? [[a, 0.012], [a, 0.0225]] : []), [b, lb * 0.4], [b, lb - 0.0135]].forEach(([o, l]) => { const c = o.localToWorld(new THREE.Vector3(0, -l, 0));
               for (let q = 0; q < 8; q++) { const d = new THREE.Vector3(Math.cos(q * Math.PI / 4), 0, Math.sin(q * Math.PI / 4)).transformDirection(o.matrixWorld);
                 // (at the tip its own glove finger's leather, not its neighbour's; nearer the hand the skins join)
-                const hits = new THREE.Raycaster(c, d, 0, l < lb * 0.5 ? 0.13 : 0.06).intersectObject(hide).filter(x => l < lb * 0.5 || part.fin[x.face.a] === i), room = hits.length ? hits[hits.length - 1].distance - rad * 0.92 : -1;
+                const hits = new THREE.Raycaster(c, d, 0, o === a || l < lb * 0.5 ? 0.13 : 0.06).intersectObject(hide).filter(x => o === a || l < lb * 0.5 || part.fin[x.face.a] === i), room = hits.length ? hits[hits.length - 1].distance - rad * 0.92 : -1;
                 if (room < least) { least = room; where = [k, i, grip, q, l].join(); } } }); }); } }
       return { least, where }; })()`);
     assert.ok(r.least > 0, `a finger shows by ${r.least} at ${r.where}`);

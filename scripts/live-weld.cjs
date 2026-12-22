@@ -74,6 +74,8 @@ server.listen(PORT, async () => {
       try {
         if (weldRig.active) {
           const pose = weldRig.pose, step = state.moodTitle;
+          // (the gloves: every state they were in, in order, and in which steps they were on his hands)
+          { const G = window.__gl = window.__gl || [], g = ['left', 'right'].map(k => weldGloves[k] ? weldGloves[k].at : '-').join('/') + ' ' + state.weldSetup.glovesAt; if (!G.length || G[G.length - 1][0] !== g) G.push([g, step.slice(0, 40)]); }
           if (pose && pose.kind === 'reach' && Number.isFinite(pose.err)) {
             // (a reach with something already in the right hand is a set-down; without, a pickup)
             const kind = weldRig.held.some(h => h.side === 'right') ? 'reach holding' : 'reach';
@@ -204,6 +206,7 @@ server.listen(PORT, async () => {
     return JSON.stringify({ placed: Boolean(c), at: c && [c.x, c.z], pallet: c && c.pallet, kg: (c || (pend && pend.creation) || {}).palletKg, waiting: pend ? { onPallet: pend.creation.onPallet, say: state.speechBubble } : null,
       drawnVsLastPallet: g && lp ? +(Math.hypot(g.position.x - lp.x, g.position.z - lp.z) / 1.6 * 100).toFixed(1) : null, liftedSeated: window.__palOn || null, drove: Boolean(window.__drove),
       forklift: (() => { const v = theForklift(); return v ? { plugged: v.plugged, charge: Math.round(v.charge) } : null; })() }); }));
+  console.log('gloves', await p.evaluate(() => JSON.stringify({ saved: state.weldSetup.glovesAt, now: ['left', 'right'].map(k => weldGloves[k] && weldGloves[k].at), steps: window.__gl })));
   console.log('page errors', errs.length, errs.slice(0, 3).join(' | '));
   await b.close(); server.close();
 });

@@ -515,6 +515,14 @@ function wsPalletAtEnd(stops, pd, product) {
       } }];
     }
 
+// Set down on the floor at the machine: he goes down to it first (standing, his hands stopped 21 cm off the box, BUG-166)
+async function wsSetDownLow(ctx, fetched) {
+      const o = typeof carriedObject !== 'undefined' ? carriedObject : null, trip = typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.pos;
+      if (!o || !trip || typeof garageBendTo !== 'function' || typeof keloHandoffSettled !== 'function') { wsSetDownSupplies(fetched); return; }
+      await keloHandoffSettled();
+      const f = indoorTrip.rotY, up = await garageBendTo({ x: trip.x + Math.sin(f) * 0.55, y: trip.y, z: trip.z + Math.cos(f) * 0.55 }, o);
+      try { wsSetDownSupplies(fetched); await keloHandoffSettled(); } finally { if (up) await up(); }
+    }
 function wsSetDownSupplies(fetched) {
       if (!fetched || !fetched.length) return;
       const kept = workshopState().kept;
@@ -883,7 +891,7 @@ async function runMachineJob(key, job = {}, originLabel = 'In the Workshop') {
           : plan.speech || `Off to the Workshop to use the ${def.name}.`;
         renderAllUI();
         // He sets them down at the machine, at the first stop, before he starts
-        let stops = (plan.stops || []).map((st, i) => (i === 0 && sup.fetched.length ? { ...st, act: async ctx => { wsSetDownSupplies(sup.fetched); return st.act(ctx); } } : st));
+        let stops = (plan.stops || []).map((st, i) => (i === 0 && sup.fetched.length ? { ...st, act: async ctx => { await wsSetDownLow(ctx, sup.fetched); return st.act(ctx); } } : st));
         // A heavy part made upstairs: at the end of the last stop he puts it on the pallet at the machine's P/D
         const heavyPD = plan.product && wsHeavyMade(def, job) ? wsHeavyPD(key) : null;
         stops = wsPalletAtEnd(stops, heavyPD, plan.product);

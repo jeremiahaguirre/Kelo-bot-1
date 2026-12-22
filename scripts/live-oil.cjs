@@ -84,6 +84,6 @@ const [, , NAME = 'A pickup truck', SHOTS = ''] = process.argv, FAST = +(process
   let worst = 0; for (const [k, a] of Object.entries(o.h)) { a.sort((x, y) => x - y); worst = Math.max(worst, a[a.length - 1]); console.log(`hands cm | ${k} | ${a.length} | median ${a[a.length >> 1].toFixed(1)} | max ${a[a.length - 1].toFixed(1)}`); }
   console.log('worst hand', worst.toFixed(1), '| over 20 [step, cm, height, out, crouch]', JSON.stringify(o.far.filter((x, i) => i % Math.ceil(o.far.length / 14 || 1) === 0)));
   console.log('seen [s, new filter old filter new air old air shelf filter shelf air jug | on machine | in hands]', JSON.stringify(o.pop));
-  delete o.h; delete o.far; delete o.pop; o.jumps = o.j.length; o.j = o.j.slice(0, 12); console.log(JSON.stringify(o)); console.log('page errors', errs.length, errs.slice(0, 3).join(' | '), '| warnings', warns.slice(0, 5).join(' || '));
+  delete o.h; delete o.far; delete o.pop; o.jumps = o.j.length; const every = Math.ceil(o.j.length / 24) || 1; o.j = o.j.filter((x, i) => i % every === 0 || i === o.jumps - 1); console.log(JSON.stringify(o)); console.log('page errors', errs.length, errs.slice(0, 3).join(' | '), '| warnings', warns.slice(0, 5).join(' || '));
   await b.close(); srv.close(); process.exit(errs.length || o.res === null && !process.env.TO ? 1 : 0);
 })();

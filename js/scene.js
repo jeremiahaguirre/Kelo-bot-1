@@ -141,7 +141,7 @@ function keloFloorAt(x, z) {
       const road = typeof roadSurfaceTopAt === 'function' ? roadSurfaceTopAt(x, z) : null;
       const dock = typeof dockDeckTopAt === 'function' ? dockDeckTopAt(x, z) : null;
       if (dock !== null && dock > y) y = dock;
-      const hall = hallFloorAt(x, z);
+      const hall = typeof hallFloorAt === 'function' ? hallFloorAt(x, z) : null;
       if (hall !== null && hall > y) y = hall;
       return road !== null && road > y ? road : y;
     }

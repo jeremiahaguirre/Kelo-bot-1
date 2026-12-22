@@ -16,9 +16,7 @@ Done
 Next, in order
 0. When fix/gloves3 (23ad6d8) meets this branch in js/workshopnorth.js garageHallVisit / garageGloveCtx: the plain bay wins; its glove box by the pit goes to the oil change's place at the
    column lifts (bay 3, stand by js/garagehall.js hallLiftSpot('columns')); its fix of the half-way stop was for the pit's own walk (bay.kind 'pit'), which no longer exists: keep garageGloveCtx(bay), check the oil change on a dump truck still passes.
-1. (Workshop #19) Contact sheets (task 4): scripts/floor-views.cjs has spots for all floors now (workshop1b ... north4b, weldwing, garagehallb), but it draws floors 2 and 3 without
-   decks and machines (the game shows them only for the floor he or a visitor is on), so its day sheet is no base for suggestions. Use js/shopvisit.js areas (as scripts/perf-floor-ab.cjs SEAT does), day 12.5 and night 22.
-2. Then the short list of suggestions to the coordinator; build nothing from it.
+1. Contact sheets, the drill press hand (BUG-185, 19.0 to 20.8 cm in one frame as he lifts the bar away, still leaning: js/benchtools.js benchMachineBack) and the tracked machines' other jobs (BUG-186): Workshop #19, fix/workshop-next. scripts/floor-views.cjs draws floors 2 and 3 without decks and machines: go by js/shopvisit.js areas instead.
 Open
 - Climbing down from the bulldozer after backing out he moves up to 0.29 u a frame at 30 fps (about 9 u/s) for some frames (vehClimbOut, js/vehicles.js, Driving's).
 - Tires and hydraulics of tracked machines still go on the column lifts ("under the track frames"); only the oil change was changed.

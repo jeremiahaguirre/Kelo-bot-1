@@ -146,6 +146,12 @@ const REAL_MODELS = [
   { re: /wheel chocks?/, file: 'items/wheel-chock.glb', metres: 0.254 },
   { re: /^(?=.*\bmint\b).*(ice cream|waffle|sugar) cones?\b/, file: 'items/ice-cream-cone-mint.glb', metres: 0.166 },
   { re: /^(?!.*(maker|holder|box)).*(ice cream|waffle|sugar) cones?\b/, file: 'items/ice-cream-cone-strawberry.glb', metres: 0.166 },
+  // long-handled tools (held at full length, js/longtools.js)
+  { re: /^(?!.*(hay|wheel|power|tractor|tow|leaf blower|handle)).*(asphalt|tarmac) rake\b|^(an? |the )?lute rake$/, file: 'items/asphalt-rake.glb', metres: 1.858 },
+  { re: /^(?!.*(hay|wheel|power|tractor|tow|handle)).*(landscap(e|ing)|gravel|grading) rake\b/, file: 'items/landscape-rake.glb', metres: 1.695 },
+  { re: /^(?!.*(hay|wheel|power|tractor|tow|handle|toy|sand|leaf)).*\brake\b/, file: 'items/garden-rake.glb', metres: 1.595 },
+  { re: /^(?!.*(back|track|toy|handle|power|tractor)).*\bhoe\b/, file: 'items/garden-hoe.glb', metres: 1.492 },
+  { re: /pitch ?fork|(hay|manure|stable) fork/, file: 'items/pitchfork.glb', metres: 1.4 },
   // building sites and the farm
   { re: /(railing|guard ?rail) sections?|steel railings?/, file: 'items/steel-railing.glb', metres: 1.5 },
   { re: /\bpilings?\b/, file: 'items/timber-piling.glb', metres: 3.0 },

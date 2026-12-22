@@ -81,6 +81,8 @@ const REAL_DIMENSIONS = {
   'street-lantern.glb': [4.0, 2.42, 0.72],
   'items/claw-hammer.glb': [0.33, 0.14, 0.035],
   'items/shovel.glb': [1.3, 0.23, 0.042],
+  'items/landscape-rake.glb': [0.61, 1.695, 0.112], 'items/asphalt-rake.glb': [0.61, 1.858, 0.135], 'items/garden-rake.glb': [0.4, 1.595, 0.086],
+  'items/garden-hoe.glb': [0.16, 1.492, 0.142], 'items/pitchfork.glb': [0.209, 1.4, 0.052],
   'items/hand-saw.glb': [0.66, 0.18, 0.03],
   'items/cordless-drill.glb': [0.26, 0.23, 0.075],
   'items/axe.glb': [0.76, 0.19, 0.035],
@@ -308,6 +310,11 @@ describe('real models: names', () => {
       yes: ['A claw hammer', 'hammer', 'A framing hammer'],
       no: ['A jackhammer', 'A sledgehammer', 'A hammer drill', 'A toy hammer', 'A rubber mallet', 'A hammock']
     },
+    'items/landscape-rake.glb': { yes: ['A landscape rake', 'A gravel rake'], no: ['An asphalt rake', 'A hay rake'] },
+    'items/asphalt-rake.glb': { yes: ['An asphalt rake'], no: ['A landscape rake', 'A load of hot-mix asphalt'] },
+    'items/garden-rake.glb': { yes: ['A garden rake', 'A rake'], no: ['A hay rake', 'Brake pads', 'A landscape rake'] },
+    'items/garden-hoe.glb': { yes: ['A garden hoe'], no: ['A backhoe', 'A pair of shoes'] },
+    'items/pitchfork.glb': { yes: ['A pitchfork', 'A manure fork'], no: ['Knives and forks', 'A bike fork'] },
     'items/shovel.glb': {
       yes: ['A sturdy shovel', 'A garden spade', 'shovel'],
       no: ['A snow shovel', 'Sand bucket and spade', 'A pail and shovel', 'A power shovel', 'Shovelnose sturgeon']

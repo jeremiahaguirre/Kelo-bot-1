@@ -871,7 +871,10 @@ function setCarriedObject(object3d, holdMs = 0, opts = null) {
       const old = carriedObject;
       carriedObject = object3d || null;
       // Anything not already sized is held at life size, up to an armful
-      if (carriedObject && carriedObject.scale.x === 1) lifeSize(carriedObject, 1.4);
+      // (a long tool he grips by its handle is held at its full real length, js/longtools.js)
+      const long = carriedObject && carriedObject.userData.realSize && typeof keloLongKind === 'function' && keloLongKind(carriedObject);
+      if (long) lifeSize(carriedObject);
+      else if (carriedObject && carriedObject.scale.x === 1) lifeSize(carriedObject, 1.4);
       carriedUntil = holdMs > 0 ? Date.now() + holdMs : 0;
       if (carriedObject) carriedObject.traverse(o => { if (o.userData && o.userData.isLabel) o.visible = false; });
       // He reaches for it and sets the old one down for real (js/kelo-handoff.js)

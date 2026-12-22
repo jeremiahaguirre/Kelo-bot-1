@@ -998,15 +998,64 @@ function exploreArmSolid(o) {
       for (let p = o; p; p = p.parent) if (p === keloGroup) return false;
       return true;
     }
+// A top-level group as big as a town (Los Angeles is one, with some ten thousand things in it): walking all of it twice a second
+// took 15 to 47 ms each time (BUG-165). Its solid meshes are kept in a list instead, looked through where they stand now;
+// what came and what went is found by a walk of a millisecond a frame that goes on all the time. The first walk is
+// done where the world comes in, behind the black (js/latrip.js laShowLayers), or else at the first look
+const EXPLORE_ARM_BIG = 3000, EXPLORE_ARM_STEP_MS = 1, EXPLORE_ARM_AGAIN_MS = 400;
+let exploreArmKept = null;   // { top, items, walk: { stack, out }, next }
+function exploreArmWalk(K, ms) {
+      const now = performance.now();
+      if (!K.walk) { if (now < K.next) return; K.walk = { stack: [K.top], out: [] }; }
+      const { stack, out } = K.walk;
+      for (let n = 1; stack.length; n++) {
+        const o = stack.pop(), kids = o.children;
+        if (o === keloGroup) continue;
+        if (o.isMesh && exploreArmSolid(o)) out.push(o);
+        for (let i = 0; i < kids.length; i++) stack.push(kids[i]);
+        if (n % 32 === 0 && performance.now() - now > ms) return;
+      }
+      K.items = out; K.walk = null; K.next = performance.now() + EXPLORE_ARM_AGAIN_MS;
+    }
+// Is this group kept so? (counted once; the kept one is let go of when it leaves the scene)
+const exploreArmCounts = new WeakMap();
+function exploreArmKeep(top) {
+      if (exploreArmKept && exploreArmKept.top === top) return exploreArmKept;
+      if (!top.isGroup) return null;
+      let n = exploreArmCounts.get(top);
+      if (n === undefined) { n = 0; const st = [top]; while (st.length && n < EXPLORE_ARM_BIG) { const o = st.pop(); n++; for (const k of o.children) st.push(k); } exploreArmCounts.set(top, n); }
+      if (n < EXPLORE_ARM_BIG) return null;
+      const K = exploreArmKept = { top, items: [], walk: null, next: 0 };
+      exploreArmWalk(K, Infinity);
+      return K;
+    }
 function exploreArmMeshes(T, reach) {
       const L = exploreArmList, now = performance.now();
+      if (exploreArmKept) { if (exploreArmKept.top.parent !== scene) exploreArmKept = null; else exploreArmWalk(exploreArmKept, EXPLORE_ARM_STEP_MS); }
       if (now - L.at < 500 && Math.hypot(T.x - L.x, T.y - L.y, T.z - L.z) < 2 && reach <= L.reach) return L.list;
       L.at = now; L.x = T.x; L.y = T.y; L.z = T.z; L.reach = reach + 2; L.list = [];
       const R = reach + 2;
       for (const top of scene.children) {
         if (!top.visible || top === keloGroup || EXPLORE_ARM_JOINED.has(top.name)) continue;
+        const K = exploreArmKeep(top);
+        if (K) {
+          const e = exploreArmSphere.center;
+          for (let i = 0; i < K.items.length; i++) {
+            const o = K.items[i], b = perfBallOf(o), w = o.matrixWorld.elements;
+            e.copy(b.center).applyMatrix4(o.matrixWorld);
+            // (its size in the world, by the longest of its axes)
+            const r = b.radius * Math.sqrt(Math.max(w[0] * w[0] + w[1] * w[1] + w[2] * w[2], w[4] * w[4] + w[5] * w[5] + w[6] * w[6], w[8] * w[8] + w[9] * w[9] + w[10] * w[10]));
+            if (r > 60 || e.distanceToSquared(T) > (r + R) * (r + R)) continue;
+            // (still in this world, and not picked up by him since the walk)
+            let p = o; while (p && p !== top && p !== keloGroup) p = p.parent;
+            if (p === top) L.list.push(o);
+          }
+          continue;
+        }
         let c = exploreArmTops.get(top);
-        if (!c || now - c.at > 10000) {
+        // (looked at again every ten seconds, a millisecond's worth of them at a time: all at once they took 20 to 90 ms)
+        if (!c || (now - c.at > 10000 && performance.now() - now < 1)) {
+          exploreArmBox.makeEmpty();
           exploreArmBox.setFromObject(top);
           c = { at: now, s: exploreArmBox.isEmpty() ? null : exploreArmBox.getBoundingSphere(new THREE.Sphere()) };
           exploreArmTops.set(top, c);

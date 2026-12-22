@@ -932,6 +932,7 @@ function asrsTransitModel(site, builder) {
       const box = new THREE.Box3().setFromObject(obj);
       const holder = new THREE.Group();
       if (!box.isEmpty()) obj.position.y -= box.min.y;
+      if (stood) { obj.position.x += stood.x / siteScale(site); obj.position.z += stood.z / siteScale(site); }   // (its handle over the spot)
       holder.add(obj);
       const parent = typeof asrsTransitGroup !== 'undefined' && asrsTransitGroup ? asrsTransitGroup : site.group;
       parent.add(holder);

@@ -304,7 +304,7 @@ function keloLongPose(obj, dt) {
         G.d = G.d0 + (G.d - G.d0) * k;
         if (st === 'lie' || Number.isFinite(G.over)) {
           // (neither end goes into the ground on the way down, or into the belt it stood on as he lifts it off)
-          const floor = st !== 'lie' ? G.over + 0.12 * Math.min(1, k * 5) : _klT.set(0, G.lie.y, 0).applyMatrix4(_klM.copy(keloGroup.matrixWorld).invert().multiply(G.lie.M)).y, grip = keloLongPoint(obj, G.d, _klPl).applyQuaternion(G.q).y;
+          const floor = st !== 'lie' ? G.over + 0.1 * Math.min(1, k * 6) - 1.5 * smoothstep((k - 0.4) / 0.6) : _klT.set(0, G.lie.y, 0).applyMatrix4(_klM.copy(keloGroup.matrixWorld).invert().multiply(G.lie.M)).y, grip = keloLongPoint(obj, G.d, _klPl).applyQuaternion(G.q).y;
           // (its head as wide and as deep as it is, whichever way it is turned)
           const turn = _klM.makeRotationFromQuaternion(_klQ.copy(S.toFrame).invert().premultiply(G.q)).elements, head = Math.abs(turn[1]) * S.headW * sc / 2 + Math.max(0, turn[9]) * S.under * sc;
           const low = Math.min(keloLongPoint(obj, 0, _klP).applyQuaternion(G.q).y - head, keloLongPoint(obj, len, _klP).applyQuaternion(G.q).y) - grip + G.R.y - S.thick * sc / 2 - floor;
@@ -359,7 +359,8 @@ function keloLongLies(obj) {
       return { A, d, sep: -side * 0.3, R: at(d), q: keloGroup.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(obj.getWorldQuaternion(new THREE.Quaternion())) };
     }
 // Stood upright the way he carries it (a rake's head up, a shovel's down), so it is not turned end over end as he takes
-// it off a belt or puts it on one: its turn in his own frame, and how far its lowest point is under its origin.
+// it off a belt or puts it on one: its turn in his own frame, how far its lowest
+// point is under its origin, and how far to the side of its origin its handle runs (x, z).
 function keloLongUpright(obj) {
       const S = keloLongShape(obj), kind = keloLongKind(obj);
       if (!S || kind === 'skis' || kind === 'jack') return null;
@@ -371,10 +372,10 @@ function keloLongStood(obj, S, up) {
       const p0 = obj.position.clone(), q0 = obj.quaternion.clone(), parent = obj.parent;
       if (parent) parent.remove(obj);
       obj.position.set(0, 0, 0); obj.quaternion.copy(q); obj.updateMatrixWorld(true);
-      const bottom = new THREE.Box3().setFromObject(obj, true).min.y;
+      const bottom = new THREE.Box3().setFromObject(obj, true).min.y, mid = S.pt(S.len / 2).clone().multiplyScalar(obj.scale.x).applyQuaternion(q);
       obj.position.copy(p0); obj.quaternion.copy(q0);
       if (parent) parent.add(obj);
-      return { q, bottom };
+      return { q, bottom, x: mid.x, z: mid.z };
     }
 // Where he takes one that stands there: his right hand at chest height on its handle, his left a little lower
 function keloLongStands(obj) {
@@ -458,7 +459,7 @@ function keloLongHold(riding) {
           if (h > 0.05) { const s = Math.sqrt(1 - c * c); _klW.set(_klA.x / h * s, -c, _klA.z / h * s); obj.quaternion.premultiply(_klQ.setFromUnitVectors(_klA, _klW)); _klA.copy(_klW); }
         }
         // (carried with its far end up over him, a few centimetres at his fists would swing that end about: his left hand gives)
-        const off = _klA.angleTo(_klN), free = Math.asin(Math.min(1, (G.state === 'lie' || G.state === 'up' || G.state === 'swing' && Number.isFinite(G.tipY) ? 0.09 : 0.032) / Math.abs(G.sep)));
+        const off = _klA.angleTo(_klN), free = Math.asin(Math.min(1, (Number.isFinite(G.over) ? 0.2 : G.state === 'lie' || G.state === 'up' || G.state === 'swing' && Number.isFinite(G.tipY) ? 0.09 : 0.032) / Math.abs(G.sep)));
         if (off > free) {
           _klQ.setFromUnitVectors(_klA, _klN);
           obj.quaternion.premultiply(_klQ2.identity().slerp(_klQ, (1 - free / off) * smoothstep((w - 0.5) * 2)));

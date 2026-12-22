@@ -132,7 +132,7 @@ function keloHandoffUp(obj, opts) {
         obj.position.set(at.x, at.y - u.hoBottom * obj.scale.y, at.z);
         // (a long tool the way he carries it, js/longtools.js)
         stood = opts.from && typeof keloLongUpright === 'function' && keloLongKind(obj) ? keloLongUpright(obj) : null;
-        if (stood) { obj.quaternion.multiply(stood.q); obj.position.y = at.y - stood.bottom; }
+        if (stood) { const yaw = keloGroup.rotation.y, c = Math.cos(yaw), s = Math.sin(yaw); obj.quaternion.multiply(stood.q); obj.position.set(at.x - stood.x * c - stood.z * s, at.y - stood.bottom, at.z + stood.x * s - stood.z * c); }
       }
       if (hide) hide.visible = false;
       const long = lies && typeof keloLongLies === 'function' && keloLongKind(obj) ? keloLongLies(obj) : stood ? keloLongStands(obj) : null;   // (by its handle, js/longtools.js)
@@ -339,6 +339,7 @@ function keloHandoffDownFrame(D, dt) {
       }
       else _hoW.set(D.to.x, D.to.y - (D.stood ? D.stood.bottom : u.hoBottom * obj.scale.y), D.to.z);
       keloGroup.worldToLocal(_hoW);
+      if (D.stood) { _hoW.x -= D.stood.x; _hoW.z -= D.stood.z; }
       obj.position.lerpVectors(_hoV, _hoW, a);
       obj.quaternion.copy(D.q).slerp(D.qEnd, a);
       // hands to its sides at the spot (one laid on its side: along it, either side of its middle)

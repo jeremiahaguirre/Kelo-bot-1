@@ -796,7 +796,7 @@ function keloClipShot(name) {
       if (!KELO_CLIPS[name]) return;
       const S = keloClip.shot;
       if (S && S.w > 0.02) keloClip.shotWas = { clip: S.clip, t: S.t, w: S.w, k: 1 };
-      keloClip.shot = { clip: KELO_CLIPS[name], t: 0 };
+      keloClip.shot = { clip: KELO_CLIPS[name], t: 0, over: Boolean(S && S.w > 0.02) };   // (over: it takes over from another, more slowly)
     }
 function keloClipActive() { return Boolean(keloClip.cur) || keloClip.w > 0.05; }
 // A special channel's value this frame (tool, lit, reach, rod), or `def`
@@ -957,7 +957,7 @@ function keloClipOneShots(out, t, dt, ctx) {
         else {
           mask.fill(0);
           keloClipSample(S.clip, S.t, false, vals, mask);
-          S.w = smoothstep(Math.min(1, S.t / 0.12, (S.clip.d - S.t) / 0.15));
+          S.w = smoothstep(Math.min(1, S.t / (S.over ? 0.3 : 0.12), (S.clip.d - S.t) / 0.15));
           keloClipApply(out, vals, mask, S.w, ctx, null);
         }
       }

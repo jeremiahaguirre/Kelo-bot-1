@@ -16,7 +16,8 @@ From trial/thirtysixth d73e178f + origin/main. No PR, no AI attribution.
 - Frame (frames.js, script ms mean, bare / leather): High 1.49 / 1.50, Fast 1.26 / 1.44 (draw 10.0 / 8.2). Before wgRides: 1.3 / 2.6 (median).
 
 ## Not done, not verified
-- Quarry: the stand and both calls are in and tested as code; no quarry shift run live.
+- Quarry: gloves on, drilling, crusher started, gloves off run live (called one after the other); no whole shift with blast and hauling.
+- After fix/item-models7 merges, one live run each (asked by Item models #8): the pallet truck's grips, and two tools at once at the Storehouse belt.
 - Greenhouse and dome glazing on the build pad: no Storehouse visit there, so still bare-handed. Hay is moved by tractor: nothing by hand is shown.
 - Hands jump 30 to 60 cm in one frame between steps at the welding table (weldRig switching on and off); the same on d73e178f. New bug, for the welding owner.
 - An excavator cannot get to the hall without a low-loader (not run); the hall was run with the dump truck.

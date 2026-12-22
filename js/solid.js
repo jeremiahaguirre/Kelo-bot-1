@@ -163,11 +163,14 @@ function solidAround(x, z, y, reach) {   // the things that may touch a body at 
           const b = r.b;
           if (seen.has(r) || b[0] > x + reach || b[3] < x - reach || b[2] > z + reach || b[5] < z - reach || b[1] > y1 || b[4] < y0) continue;
           seen.add(r);
+          // (what moves by itself is brought along by somebody, mostly by him: a tool, a glove, a cart. A vehicle and a door are solid)
+          if (solid.frames - r.moved < 40 && !solidDoor(r.o) && !solidVehicle(r.o)) continue;
           if (solidShown(r.o) && !solidIsOwn(r.o, own)) out.push(r);
         }
       }
       return out;
     }
+function solidVehicle(o) { if (typeof vehicleMeshes === 'undefined') return false; while (o) { if (o.userData && o.userData.vehicleId !== undefined) return true; for (const id in vehicleMeshes) if (vehicleMeshes[id] === o) return true; o = o.parent; } return false; }
 // The room a body at (x, z) has among those things: how far the nearest face is from its middle, up to `most`
 function solidRoom(list, x, z, y, most) {
       const y0 = y + SOLID.FOOT, y1 = y + SOLID.TOP, H = { d: most, x: 0, z: 0, r: null };
@@ -204,13 +207,41 @@ function solidMove(a, b, y) {
       }
       return { x, z, hit };
     }
+// Put inside something (an old save, a thing set down on him): the way out of it leads past its face first. Held there for half a
+// second, he walks on until he stands clear. Nothing brings him in there but being put: the check keeps him SOLID.R away.
+function solidLetOut(a, want, q, y) {
+      const list = solidAround(q.x, q.z, y, SOLID.R + 0.1), room = q.hit || solid.loose ? solidRoom(list, q.x, q.z, y, SOLID.R).d : SOLID.R, now = performance.now();
+      if (room >= SOLID.R - 0.05 && !(solid.loose && solidWithin(list, q.x, q.z, y))) { solid.loose = false; solid.inSince = 0; return; }
+      if (!solid.loose && Math.hypot(q.x - a.x, q.z - a.z) > 0.3 * Math.hypot(want.x - a.x, want.z - a.z)) { solid.inSince = 0; return; }
+      if (!solid.loose) { if (!solid.inSince) solid.inSince = now; if (now - solid.inSince < 500) return; solid.loose = true; }
+      q.x = want.x; q.z = want.z; q.hit = null;
+    }
+// Is his middle inside something closed? (faces on every side of him, close by)
+function solidWithin(list, x, z, y) {
+      const h = y + (SOLID.FOOT + SOLID.TOP) / 2;
+      return list.some(r => { let n = 0; if (r.b[0] > x || r.b[3] < x || r.b[2] > z || r.b[5] < z) return false; solidTriangles(r, x, h, z, r.b[3] + 0.1, h, z, t => { if (solidRayX(t, x, h, z)) n++; }); return n % 2 === 1; });
+    }
+function solidRayX(t, x, y, z) {   // (does the line from there toward +x go through the triangle?)
+      const s = (a, b) => (t[b + 1] - t[a + 1]) * (z - t[a + 2]) - (t[b + 2] - t[a + 2]) * (y - t[a + 1]), a = s(0, 3), b = s(3, 6), c = s(6, 0);
+      if (!((a >= 0 && b >= 0 && c >= 0) || (a <= 0 && b <= 0 && c <= 0)) || a + b + c === 0) return false;
+      return (t[6] * a + t[0] * b + t[3] * c) / (a + b + c) > x;
+    }
 // Sitting, lying, climbing, riding, flying: his body is where that puts it, and is not kept out of what holds him
 function solidFree() {
-      if (state.riding || state.isSleeping || (typeof vehClimb !== 'undefined' && vehClimb) || (typeof keloClipHolds === 'function' && keloClipHolds())) return true;
+      if (state.riding || (state.isSleeping && !keloSim.walking) || (typeof vehClimb !== 'undefined' && vehClimb) || (typeof keloClipHolds === 'function' && keloClipHolds())) return true;
       if (state.currentLocKey === 'bed' && !keloSim.walking || (typeof readingSeat === 'function' && readingSeat()) || (typeof solarStand === 'function' && solarStand())) return true;
       if (typeof keloCarriedBy !== 'undefined' && keloCarriedBy) return true;
       const trip = typeof indoorTrip !== 'undefined' && indoorTrip.active ? indoorTrip : null;
       return Boolean(trip && (trip.ride || trip.rideTail > 0 || (trip.pose && !trip.path && trip.seated)));
+    }
+// Outdoors: what he walks up to is itself the solid thing (his bed, a wall): as near as it lets him is there. How near, for js/scene.js
+// arrivalRadius; without it he walked on the spot against it
+function solidArrival(target) { const N = solid.near; return N && Math.abs(N.x - target.x) < 0.01 && Math.abs(N.z - target.z) < 0.01 ? N.r : 0; }
+function solidWalkWatch(p, q) {
+      const T = state.targetPos, d = Math.hypot(T.x - q.x, T.z - q.z), W = solid.walk || (solid.walk = {}), now = performance.now();
+      if (W.x !== T.x || W.z !== T.z) { Object.assign(W, { x: T.x, z: T.z, best: d, since: now }); return; }
+      if (d < W.best - 0.05) { W.best = d; W.since = now; return; }
+      if (q.hit && now - W.since > 350 && d < 1.7 && solidRoom(solidAround(T.x, T.z, p.y, SOLID.R), T.x, T.z, p.y, SOLID.R).d < SOLID.R - 0.02) solid.near = { x: T.x, z: T.z, r: d + 0.08 };
     }
 // Once a frame, js/scene.js: keloGroup stands where this frame wants him. Moves him (and his place in the state) to where he may stand.
 function solidFrame() {
@@ -222,6 +253,7 @@ function solidFrame() {
       if (d > 1.5 || Math.abs(p.y - L.y) > 1.2) { solid.at = { x: p.x, z: p.z, y: p.y }; solidScanFrame(4); return; }   // (put somewhere else: a trip's start, a train)
       if (d < 1e-5) return;
       const trip = indoorTrip.active && indoorTrip.pos ? indoorTrip : null, y = trip ? trip.pos.y : keloFloorAt(p.x, p.z), q = solidMove(L, p, y);
+      solidLetOut(L, p, q, y);
       if (q.hit) {
         solid.hit = q.hit; solid.held++;
         p.x = q.x; p.z = q.z;
@@ -230,6 +262,7 @@ function solidFrame() {
       }
       solid.at = { x: p.x, z: p.z, y: p.y };
       if (trip && trip.path) solidTripWatch(trip, q.hit);
+      else if (!trip && keloSim.walking) solidWalkWatch(p, q);
     }
 
 // --- Something in his way indoors ------------------------------------------------------------------

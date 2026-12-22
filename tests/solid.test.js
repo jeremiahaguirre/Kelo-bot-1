@@ -1,0 +1,86 @@
+// js/solid.js: what is drawn is solid. The real three.js shapes, the game's own file, one frame after another: whoever
+// moves him, he never comes nearer to a drawn face than his body is thick, and his way indoors goes round what is drawn.
+const test = require('node:test'), assert = require('node:assert'), fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
+const THREE = require('three');
+const JS = f => fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8');
+function world(extra = '') {
+  let now = 0;
+  const ctx = vm.createContext({ THREE: { ...THREE }, console, Math, performance: { now: () => now }, document: { hidden: false }, setTimeout, clearTimeout, Date: class extends Date { static now() { return now; } } });
+  ctx.window = ctx;
+  vm.runInContext(`var scene = new THREE.Scene(), keloGroup = new THREE.Group(), state = { botPos: { x: 0, z: 0 }, targetPos: { x: 0, z: 0 }, speechBubble: '' }, worldObstacles = [], obstacleVersion = 0, keloSim = { walking: true };
+    scene.add(keloGroup); function keloFloorAt() { return 0; } function keloEveryFrame() {} function obstacleProbe(o, x, z) { return { d: Math.hypot(x - o.x, z - o.z) - o.r }; }
+    var MUSEUM_HATCH_LOCAL = { x: 0, z: 0 }, keloAnim = { yaw: NaN }, dampTo = a => a, keloDrillToolGroup = null, keloWeldTorchGroup = null;`, ctx);
+  vm.runInContext(JS('rayfast.js') + '\n' + JS('basements.js') + '\n' + JS('solid.js') + '\n' + extra + '\nthis.solid = solid; this.SOLID = SOLID; this.solidFrame = solidFrame; this.solidScanFrame = solidScanFrame; this.indoorTrip = indoorTrip; this.tripWalk = tripWalk; this.updateIndoorTrip = updateIndoorTrip; this.solidYardFrame = solidYardFrame; this.solidPlanFrame = solidPlanFrame; this.routeInsideOrNull = routeInsideOrNull;', ctx);
+  const add = (w, h, d, x, z, y = h / 2) => { const m = new ctx.THREE.Mesh(new ctx.THREE.BoxGeometry(w, h, d), new ctx.THREE.MeshStandardMaterial()); m.position.set(x, y, z); ctx.scene.add(m); return m; };
+  const look = () => { ctx.scene.updateMatrixWorld(true); for (let i = 0; i < 2; i++) while (!ctx.solidScanFrame(1e9)); };
+  // a script that puts him at (x, z) this frame, as so many do
+  const put = (x, z) => { now += 16; ctx.state.botPos = { x, z }; ctx.keloGroup.position.set(x, 0, z); ctx.solidFrame(); return { x: ctx.keloGroup.position.x, z: ctx.keloGroup.position.z }; };
+  return { ctx, add, look, put, tick: ms => { now += ms; } };
+}
+const gap = (p, x0, x1, z0, z1) => Math.hypot(Math.max(x0 - p.x, 0, p.x - x1), Math.max(z0 - p.z, 0, p.z - z1));
+
+test('a scripted move into a wall stops at it, and goes along it', () => {
+  const w = world(); w.add(4, 3, 0.1, 0, 2); w.look(); w.put(-1, 0);
+  let p, least = 9;
+  for (let i = 1; i <= 60; i++) { p = w.put(w.ctx.state.botPos.x + 0.02, w.ctx.state.botPos.z + 0.06); least = Math.min(least, gap(p, -2, 2, 1.95, 2.05)); }
+  assert.ok(least >= w.ctx.SOLID.R - 0.002, `came to ${least}`);
+  assert.ok(p.x > 0, 'he slid along it, not stood');
+  assert.deepStrictEqual({ x: w.ctx.state.botPos.x, z: w.ctx.state.botPos.z }, p, 'his place in the state is where he is drawn');
+});
+test('one long frame does not carry him through a thin wall', () => {
+  const w = world(); w.add(4, 3, 0.05, 0, 0.7); w.look(); w.put(0, 0);
+  assert.ok(w.put(0, 1.4).z < 0.7 - 0.2);
+});
+test('what is low, high over him, soft or marked as passed does not stop him', () => {
+  const w = world(); w.add(2, 0.3, 0.4, 0, 0.6); w.add(2, 0.3, 0.4, 0, 0.6, 2.4); w.add(2, 1, 0.4, 0, 0.6).name = 'tall grass'; w.add(2, 1, 0.4, 0, 0.6).material.userData.solidPass = 'reeds bend aside';
+  w.look(); w.put(0, 0); for (let i = 1; i <= 20; i++) w.put(0, i * 0.06);
+  assert.ok(Math.abs(w.ctx.keloGroup.position.z - 1.2) < 1e-6);
+});
+test('an old save in which he stands inside something: he walks out, not deeper in', () => {
+  const w = world(); w.add(1, 2, 1, 0, 0); w.look(); w.put(0.4, 0);
+  const at = w.ctx.keloGroup.position.x; w.put(at - 0.06, 0); assert.ok(w.ctx.keloGroup.position.x >= at - 0.061);
+  for (let i = 0; i < 70; i++) w.put(w.ctx.state.botPos.x + 0.06, 0);
+  assert.ok(w.ctx.keloGroup.position.x > 0.5 + w.ctx.SOLID.R);
+  // (out again, it is solid to him)
+  for (let i = 0; i < 70; i++) w.put(w.ctx.state.botPos.x - 0.06, 0); assert.ok(w.ctx.keloGroup.position.x >= 0.5 + w.ctx.SOLID.R - 0.002);
+});
+test('a thing that was moved is solid where it stands now', () => {
+  const w = world(), m = w.add(1, 2, 1, 5, 5); w.look(); m.position.set(0, 1, 1.2); w.ctx.scene.updateMatrixWorld(true); w.look();
+  w.ctx.solid.frames += 100; w.put(0, 0); for (let i = 1; i <= 30; i++) w.put(0, Math.min(1.2, w.ctx.state.botPos.z + 0.06));
+  assert.ok(w.ctx.keloGroup.position.z <= 0.7 - w.ctx.SOLID.R + 0.002);
+});
+test('outdoors what is drawn and in no list goes into the list his way is planned by', () => {
+  const w = world(); w.add(0.4, 1.4, 2, 3, 0); w.look(); w.ctx.solid.frames = 1000; w.ctx.keloGroup.position.set(0, 0, 0);
+  w.ctx.performance.now = () => Date.now(); w.tick(5000);
+  for (let i = 0; i < 400; i++) w.ctx.solidYardFrame();
+  const l = w.ctx.worldObstacles; assert.ok(l.length > 4); assert.ok(l.every(o => o.drawn && Math.abs(o.x - 3) < 0.4 && Math.abs(o.z) < 1.2));
+});
+function hall(w) {   // a room 8 by 8 with spots a unit apart and nothing known to stand in it
+  const nodes = []; for (let x = -3.5; x <= 3.5; x++) for (let z = -3.5; z <= 3.5; z++) nodes.push({ x, z });
+  const g = new w.ctx.THREE.Group(); w.ctx.scene.add(g);
+  const site = { key: 'hall', group: g, nodes, obstacles: () => [] };
+  Object.assign(w.ctx.indoorTrip, { active: true, site, pos: { x: 0, y: 0, z: -3 }, lastT: 0, path: null }); w.ctx.keloGroup.position.set(0, 0, -3); w.ctx.state.botPos = { x: 0, z: -3 };
+  return site;
+}
+async function walk(w, secs) {
+  let t = 0;
+  for (let i = 0; i < secs * 60; i++) { t += 1 / 60; w.tick(1000 / 60); w.ctx.updateIndoorTrip(t); w.ctx.solidFrame(); w.ctx.solidPlanFrame(); await null; }
+}
+test('indoors his way goes round a drawn thing nobody listed', async () => {
+  const w = world(); w.add(3, 1.5, 0.6, 0, 0); w.look(); w.ctx.solid.frames = 1000; const site = hall(w);
+  await walk(w, 1);
+  const way = w.ctx.routeInsideOrNull(site, { x: 0, z: -3 }, { x: 0, z: 3 });
+  assert.ok(way.length > 1 && way.some(p => Math.abs(p.x) > 1.6), JSON.stringify(way));
+});
+test('a straight walk meets a thing: he finds the way round it and arrives', async () => {
+  const w = world(); w.add(3, 1.5, 0.6, 0, 0); w.look(); w.ctx.solid.frames = 1000; hall(w);
+  let there = null; w.ctx.tripWalk([{ x: 0, y: 0, z: 3 }]).then(() => { there = true; }, () => { there = false; });
+  await walk(w, 20);
+  assert.strictEqual(there, true); assert.ok(Math.hypot(w.ctx.indoorTrip.pos.x, w.ctx.indoorTrip.pos.z - 3) < 0.05);
+});
+test('no way at all: he stays on his side, says so, and the walk fails instead of ending there', async () => {
+  const w = world(); w.add(12, 3, 0.2, 0, 0); w.look(); w.ctx.solid.frames = 1000; hall(w);
+  let there = null; w.ctx.tripWalk([{ x: 0, y: 0, z: 3 }]).then(() => { there = true; }, () => { there = false; });
+  await walk(w, 150);
+  assert.strictEqual(there, false); assert.ok(w.ctx.indoorTrip.pos.z < -0.35); assert.match(w.ctx.state.speechBubble, /in the way/);
+});

@@ -42,12 +42,21 @@ const drives = async ({ step, arg, wait, free }) => {
     state.botPos = boardingSpot(v); state.targetPos = { ...state.botPos };
     for (const [x, z] of stops) { await free(); await step(name + ' to ' + x + ',' + z, () => { v.fuel = 100; return driveVehicle(v, { x, z }, 'a drive'); }, 200000); } }
 };
+// Bed, sofa, stove, fishing: what he does at home, by the game's own routines
+const life = async ({ step, wait, free }) => {
+  const at = async (key, ms) => { state.isBusy = true; const p = TOWN_LOCATIONS[key]; state.currentLocKey = 'custom'; state.targetPos = { x: p.x, z: p.z }; const ok = await waitForArrival(90000); state.currentLocKey = key; await wait(ms); state.currentLocKey = 'custom'; state.isBusy = false; return ok; };
+  await free(); await step('sleep', () => { setTimeout(() => { state.isSleeping = false; }, 60000); return goToSleep('Sleepy'); }, 400000);
+  await step('sofa', () => at('couch', 8000), 200000); await free(); await step('fishing', () => goFishing(), 200000); await free(); await step('sleep again', () => { setTimeout(() => { state.isSleeping = false; }, 70000); return goToSleep('Sleepy'); }, 400000);
+};
+// His own free will: whatever he thinks of
+const day = async ({ step, wait }) => { await step('free will', async () => { for (;;) await wait(5000); }, 1e9); };
 module.exports = {
+  life: { play: life }, day: { play: day, arg: { freeWill: true }, max: 60 }, day2: { play: day, arg: { freeWill: true }, max: 60, seed: 11, extra: true },
   drive1: { play: drives, arg: { trips: [['Pickup truck', [[60, -20], [72, -100], [30, -8]]], ['Dump truck', [[60, -20], [72, -60]]]] } }, drive2: { play: drives, arg: { trips: [['Excavator', [[60, -20], [72, -60]]], ['Concrete mixer truck', [[60, -20], [30, -8]]], ['Mountain bike', [[10, 6], [-20, 6]]]] } },
   town1: { play: walks, arg: { box: [-40, 0, -48, 48] } }, town2: { play: walks, arg: { box: [0, 62, -48, 48] } },
   farm: { play: walks, arg: { box: [62, 400, -400, 400], from: { x: 66, z: 0 } } }, west: { play: walks, arg: { box: [-400, -40, -400, 400], from: { x: -42, z: 0 } } }, north: { play: walks, arg: { box: [-40, 90, -400, -20], from: { x: 20, z: -38 }, rects: 'northYard' } }, quarry: { play: walks, arg: { box: [-400, 400, -700, -20], from: { x: 60, z: -60 }, rects: 'quarry' } },
   shop1: { play: floors, arg: { building: 'shop', floors: [1] } }, shop1mix: { play: floors, arg: { building: 'shop', floors: [1], mix: true } }, shop23: { play: floors, arg: { building: 'shop', floors: [2, 3], mix: true } },
   north12: { play: floors, arg: { building: 'north', floors: [1, 2], mix: true } }, north34: { play: floors, arg: { building: 'north', floors: [3, 4], mix: true } }, hall: { play: floors, arg: { building: 'hall', floors: [1], mix: true } },
   indoors: { play: indoors },
-  jobs1: { play: job, arg: { jobs: ['woodturning', 'lathe', 'welding'] } }, jobs2: { play: job, arg: { jobs: ['mill', 'printer', 'glass'] } }
+  jobs1: { play: job, arg: { jobs: ['woodturning', 'printbench', 'sls'] } }, jobs2: { play: job, arg: { jobs: ['taurus', 'laser', 'glassstudio'] } }
 };

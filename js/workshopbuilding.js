@@ -2273,6 +2273,8 @@ function workshopSite() {
       const hl = wsHangarLocal(), hd = WS_WING.doors.hangar;
       for (let x = hl.x0 + 0.9; x <= hl.x1 - 0.6; x += 1.5) for (let z = hl.z0 + 0.9; z <= hl.z1 - 0.6; z += 1.5) nodes.push({ x, z, wing: true, hangar: true });
       [-0.8, 0, 0.8].forEach(k => [hl.x1 - 0.7, (hl.x1 + wb.x0) / 2, wb.x0 + 0.7].forEach(x => nodes.push({ x, z: hd.z + k, wing: true })));
+      // (off the stairs' landing on floor 2, past the column to the open deck)
+      [[-3.3, 5.9], [-3, 5.2], [-2.6, 4.6]].forEach(([x, z]) => nodes.push({ x, z }));
       return {
         key: 'workshop', name: 'Workshop', group: wsGroup, w: WORKSHOP_SITE.w, d: WORKSHOP_SITE.d, floorY: WS_F1,
         hatch: { x: WS_LIFT.x, z: WS_LIFT.z }, entryAngle: Math.PI / 2,
@@ -2383,9 +2385,9 @@ async function wsShortestWayOut(site, here, exits, len) {
       for (const e of near) {
         if (best && crow(e) >= best.n) break;
         // (the same rooms to spare as routeInsideOrNull, most first)
-        for (const room of site.bodyRoom || INDOOR_BODY_ROOM.map(r => r / k)) {
+        for (const [room, bare] of [false, true].flatMap(q => (site.bodyRoom || INDOOR_BODY_ROOM.map(r => r / k)).map(r => [r, q]))) {
           await tripPause(16);
-          const route = await routeInsideOverFrames(routeInsideWith(site, here, e.hub, room, true));
+          const route = await routeInsideOverFrames(routeInsideWith(site, here, e.hub, room, true, bare));
           if (!route) continue;
           const n = len(here, route);
           if (!best || n < best.n) best = { e, route, n };
@@ -2463,9 +2465,9 @@ function wsObstacles(floor) {
 // routeInsideOrNull over frames: a few ms of one, and a frame between its searches (one for each amount of room to spare: 92 ms when the first three fail)
 async function wsRouteInside(site, a, b) {
       const k = siteScale(site) || 1, rooms = site.bodyRoom || INDOOR_BODY_ROOM.map(r => r / k);
-      for (let i = 0; i < rooms.length; i++) {
+      for (let i = 0; i < rooms.length * 2; i++) {   // (the second round: js/basements.js routeInsideOrNull)
         if (i) await tripPause(16);
-        const route = await routeInsideOverFrames(routeInsideWith(site, a, b, rooms[i], true));
+        const route = await routeInsideOverFrames(routeInsideWith(site, a, b, rooms[i % rooms.length], true, i >= rooms.length));
         if (route) return route;
       }
       return null;
@@ -2818,7 +2820,7 @@ const WS_STAIR_Z1 = 3.0;
 const WS_STAIR_HEAD = 7.1;   // his line along the head of the stairs, midway between the rails' ends and the front wall
 
 function wsStairEntry(floor) {
-      if (floor === 2) return { x: -3.3, z: 6.85 };
+      if (floor === 2) return { x: -3.43, z: 6.85 };
       if (floor === 3) return { x: -5.4, z: WS_STAIR_HEAD };
       return { x: WS_STAIR_X1, z: WS_STAIR_HEAD };
     }
@@ -2843,7 +2845,7 @@ function wsStairWaypoints(fromFloor, toFloor) {
           push(WS_STAIR_X2, WS_STAIR_HEAD, yb, f + 1);
           if (f + 1 === 2) {
             push(-4.35, 6.95, yb, 2);
-            push(-3.3, 6.85, yb, 2);
+            push(-3.43, 6.85, yb, 2);
           } else if (f + 1 === 3) {
             push(-5.4, WS_STAIR_HEAD, yb, 3);
           }
@@ -2866,7 +2868,7 @@ function wsStairWaypoints(fromFloor, toFloor) {
           if (f - 1 === 2) {
             push(WS_STAIR_X2, WS_STAIR_HEAD, ya, 2);
             push(-4.35, 6.95, ya, 2);
-            push(-3.3, 6.85, ya, 2);
+            push(-3.43, 6.85, ya, 2);
           }
         }
       }

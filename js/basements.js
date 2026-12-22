@@ -151,17 +151,19 @@ function routeInside(site, a, b) {
 // straight through what is in the way)
 function routeInsideOrNull(site, a, b) {
       const k = siteScale(site) || 1;
-      for (const room of site.bodyRoom || INDOOR_BODY_ROOM.map(r => r / k)) {
-        const route = routeInsideWith(site, a, b, room);
+      for (const bare of [false, true]) for (const room of site.bodyRoom || INDOOR_BODY_ROOM.map(r => r / k)) {
+        const route = routeInsideWith(site, a, b, room, false, bare);
         if (route) return route;
       }
       return null;
     }
+// (bare: only round the circles the building gives itself, when what else is drawn there, js/solid.js, leaves no way by its
+// squares: between a bench and a chair he turns sideways. The last check still keeps him out of all of it)
 
 // The search itself, in steps: it may be left after any spot it has settled (a first search over the Workshop's spots takes
 // 50-76 ms). routeInsideWith runs it in one go; with `steps` it hands the search over instead, for routeInsideOverFrames.
-function routeInsideWith(site, a, b, room, steps = false) {
-      const search = routeInsideSteps(site, a, b, room);
+function routeInsideWith(site, a, b, room, steps = false, bare = false) {
+      const search = routeInsideSteps(site, a, b, room, bare);
       if (steps) return search;
       let r;
       do r = search.next(); while (!r.done);
@@ -175,10 +177,10 @@ async function routeInsideOverFrames(search) {
         if (performance.now() - t0 >= INDOOR_ROUTE_MS) { await tripPause(16); t0 = performance.now(); }
       }
     }
-function* routeInsideSteps(site, a, b, room) {
+function* routeInsideSteps(site, a, b, room, bare = false) {
       // (a spot he starts from or walks to inside the extra room only trims that circle back to it,
       // so the walk up to a machine still goes round the machine, not through it)
-      const own = site.obstacles(), all = typeof solidExtras === 'function' ? own.concat(solidExtras(site, own)) : own, trimmed = new Uint8Array(all.length);
+      const own = site.obstacles(), all = !bare && typeof solidExtras === 'function' ? own.concat(solidExtras(site, own)) : own, trimmed = new Uint8Array(all.length);
       const circles = all.map((c, i) => {
         const near = Math.min(Math.hypot(a.x - c.x, a.z - c.z), Math.hypot(b.x - c.x, b.z - c.z));
         const r = near > c.r ? Math.min(c.r + room, near - 0.02) : 0;
@@ -1519,6 +1521,10 @@ async function runIndoorTrip(siteKey, jobs) {
         const back = routeInside(site, cur, hub).map(p => atFloor(p, 0));
         await tripWalk([...back, ...site.walkIn.slice().reverse().map(p => siteToWorld(site, p.x, p.z, p.y)), outside]);
         return true;
+      } catch (e) {   // (something solid in the way and no way round: js/solid.js. He walks out below, and what he did not do is said so)
+        if (!e || !e.solid) throw e;
+        console.warn('indoor trip', e.message);
+        return false;
       } finally {
         // (cut short part way on the ground floor: he still walks out by the door, never put outside at once)
         if (indoorTrip.active && indoorTrip.pos && level === 0 && Math.hypot(indoorTrip.pos.x - outside.x, indoorTrip.pos.z - outside.z) > 0.3) {

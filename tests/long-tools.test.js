@@ -5,75 +5,9 @@
 // on the handle, the head off the ground while carried and on it while he works, narrow enough for a 0.9 m doorway.
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
-const { createGameContext, runInCtx, loadScript } = require('./harness');
+const { kelo, THREE, SHOVEL, RAKE, BROOM, ROD, PICK, AXE, SNOW, SKIS } = require('./long-tools-kelo');
 const { loadReal } = require('./north-real');
-const { ARMS_CROSSED } = require('./arms-crossed');
-const THREE = require('../node_modules/three');
-
-const CANVAS = `(() => { const ce = document.createElement.bind(document);
-  document.createElement = t => { const e = ce(t); if (t === 'canvas') e.getContext = () => { const p = new Proxy({}, { get: (t, k) => k === 'data' ? new Uint8ClampedArray(4) : () => p, set: () => true }); return p; }; return e; }; })()`;
-
-
-function kelo() {
-  const ctx = createGameContext(['js/sitedata.js', 'js/agent.js'], { THREE, location: { protocol: 'https:', href: 'https://localhost/', hostname: 'localhost', pathname: '/', search: '' } });
-  runInCtx(ctx, CANVAS);
-  ['js/kelo-body.js', 'js/skins.js', 'js/animations.js', 'js/kelo-mocap-data.js', 'js/kelo-mocap.js', 'js/kelo-clips.js',
-    'js/motion.js', 'js/kelo-ik.js', 'js/kelo-handoff.js', 'js/longtools.js'].forEach(f => loadScript(ctx, f));
-  runInCtx(ctx, `buildKelo1Character3D({ skin: 'classic', detached: true });
-    scene = new THREE.Scene(); scene.add(keloGroup);
-    keloFloorAt = () => 0;
-    var carriedObject = null, T = 0, U = 1.6;
-    Math.random = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
-    // [name, length m, head width m, long axis, head at the far end]
-    function tool(name, L, w, ax, far) {
-      const g = new THREE.Group(), add = (sx, sy, sz, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), new THREE.MeshBasicMaterial()); m.position.set(x, y, z); g.add(m); };
-      if (ax === 'y') { add(0.03, L, 0.03, 0.1, L / 2, 0); add(w, 0.12, 0.03, 0.1, far ? L - 0.06 : 0.06, 0); }
-      else { add(L, 0.03, 0.03, 0, 0.04, -0.1); add(0.12, 0.03, w, far ? L / 2 - 0.06 : -L / 2 + 0.06, 0.04, -0.1); }
-      g.userData.itemName = name; g.scale.setScalar(U); return g;
-    }
-    function run(spec, act) {
-      if (carriedObject) keloGroup.remove(carriedObject);
-      const o = carriedObject = tool(...spec), L = spec[1]; keloGroup.add(o);
-      let z = 0; const r = { l: 0, r: 0, lo: 99, hi: -99, hw: 0, bite: 99 }, a = new THREE.Vector3(), b = new THREE.Vector3(), v = new THREE.Vector3();
-      for (let i = 0; i < 420; i++) {
-        T += 1 / 60; if (act === 'walk') z += 2.2 / 60;
-        state.isWalking = act === 'walk'; state.riding = null; state.botPos = { x: 0, z };
-        keloGroup.position.set(0, 0, z); keloGroup.rotation.set(0, 0, 0);
-        beginKeloPose(T); keloAnim.mode = act === 'walk' ? 'walk' : 'idle';
-        if (act === 'work' || (act === 'turns' && i % 210 < 120)) keloAction(keloDigActFor(o));
-        finishKeloPose(T);
-        if (i < 60) continue;
-        keloGroup.updateMatrixWorld(true);
-        const S = keloLongShape(o); o.localToWorld(a.copy(S.pt(0))); o.localToWorld(b.copy(S.pt(L)));
-        const gap = h => { keloGroup.localToWorld(keloPalmLocal(h, v)); return new THREE.Line3(a, b).closestPointToPoint(v, true, new THREE.Vector3()).distanceTo(v) / U * 100; };
-        r.l = Math.max(r.l, gap(keloLeftHand)); r.r = Math.max(r.r, gap(keloRightHand));
-        const box = new THREE.Box3().setFromObject(o, true), low = box.min.y / U * 100;
-        r.top = Math.max(r.top || 0, box.max.y / U);
-        const hp = keloGroup.worldToLocal(a.clone()); if (r.was) r.step = Math.max(r.step || 0, hp.distanceTo(r.was) / U * 100); Object.defineProperty(r, 'was', { value: hp, configurable: true });
-        r.lo = Math.min(r.lo, low); r.hi = Math.max(r.hi, low); r.hw = Math.max(r.hw, box.max.x / U, -box.min.x / U); r.len = a.distanceTo(b) / U;
-        // how far the handle and head of the tool stay from his head (a ball as wide as his helmet), cm
-        const hb = new THREE.Box3(); keloHead.traverse(m => { if (m.isMesh && m.visible) hb.expandByObject(m); });
-        const hc = keloHead.localToWorld(new THREE.Vector3(0, 0.36, 0)), hd = new THREE.Line3(a, b).closestPointToPoint(hc, true, new THREE.Vector3()).distanceTo(hc);
-        r.head = Math.min(r.head ?? 99, (hd - 0.46) / U * 100);
-        const X = keloArmsCrossed(); r.crossed = (r.crossed || 0) + X.crossed; r.swap = Math.max(r.swap ?? -9, X.swap); r.gap = Math.min(r.gap ?? 9, X.gap);
-      }
-      return r;
-    }`);
-  runInCtx(ctx, ARMS_CROSSED);
-  const go = (spec, act) => JSON.parse(runInCtx(ctx, `JSON.stringify(run(${JSON.stringify(spec)}, '${act}'))`));
-  // the shovel at work with a fault put in: each arm is sent to a grip on the other side of him
-  go.swapped = spec => JSON.parse(runInCtx(ctx, `(() => { const was = keloLongReach; keloLongReach = () => { const g = was(); if (g) { const p = new THREE.Vector3(0.25, 1.3, 0.45), q = new THREE.Vector3(-0.25, 1.3, 0.45); g.l = keloGroup.localToWorld(p); g.r = keloGroup.localToWorld(q); } return g; };
-    try { return JSON.stringify(run(${JSON.stringify(spec)}, 'work').crossed); } finally { keloLongReach = was; } })()`));
-  go.ride = spec => JSON.parse(runInCtx(ctx, `(() => { const r = { jump: 0 }; run(${JSON.stringify(spec)}, 'stand'); const o = carriedObject; let was = o.scale.x;
-    for (let i = 0; i < 240; i++) { T += 1 / 60; state.riding = i < 120 ? 'v' : null; state.isWalking = false; beginKeloPose(T); keloAnim.mode = i < 120 ? 'ride' : 'idle'; finishKeloPose(T);
-      if (i === 100) r.on = o.visible; r.jump = Math.max(r.jump, Math.abs(o.scale.x - was) / 1.6); was = o.scale.x; }
-    r.off = o.scale.x; r.vis = o.visible; return JSON.stringify(r); })()`));
-  return go;
-}
-const SHOVEL = ['A sturdy shovel', 1.3, 0.23, 'y', false], RAKE = ['A landscape rake', 1.695, 0.61, 'y', false],
-  BROOM = ['A broom', 1.53, 0.26, 'x', true], ROD = ['A fishing rod', 2.1, 0.12, 'x', false],
-  PICK = ['A pickaxe', 0.92, 0.69, 'y', true], AXE = ['An axe', 0.76, 0.19, 'y', true],
-  SNOW = ['A snow shovel', 1.64, 0.46, 'y', false], SKIS = ['A pair of cross-country skis', 1.97, 0.12, 'y', false];
+const { createGameContext, runInCtx, loadScript } = require('./harness');
 
 describe('Long tools at their real length, both hands on the handle', () => {
   const run = kelo();
@@ -101,6 +35,10 @@ describe('Long tools at their real length, both hands on the handle', () => {
     // (his left hand lets go and takes it again as it goes over; the ball is up to 8 cm wider than his helmet)
     assert.ok(r.head > -9 && r.lo > -12 && r.l < 16 && r.r < 3 && !r.crossed, at);
     assert.ok(r.step < 40, `its head moves on frame by frame, no jump, cm a frame: ${at}`);
+  });
+  it('setting off from his work and stopping again, at any moment of the stroke, it never whips about', () => {
+    // (it was lined up on his two palms while they were still close together: 73 cm in one frame, seen live 2026-12-22)
+    for (const spec of [SHOVEL, SNOW, RAKE, BROOM, AXE]) { const r = run(spec, 'stops'); if (process.env.SHOW) console.log('stops', spec[0], JSON.stringify(r)); assert.ok(r.step < 32 && r.l < 20 && r.r < 20, `${spec[0]}: ${JSON.stringify(r)}`); }
   });
   it('riding he has put it away, and it is back at its full length once he is off', () => {
     const r = run.ride(SHOVEL);

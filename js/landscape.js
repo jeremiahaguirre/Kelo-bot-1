@@ -606,14 +606,15 @@ async function plantSeeds(x, z, why = '', originLabel = 'Shaping the Valley') {
         state.moodEmoji = '🌱';
         state.moodTitle = `Planting ${seeds.replace(/^(an?|the|some)\s+/i, '')}`.slice(0, 80);
         renderAllUI();
-        if (!(await walkToJobSpot(spot, 60000))) return false;
         // Dig the hole with the trowel or shovel, set the seed in, then water it in
-        if (typeof holdJobTool === 'function') holdJobTool(/trowel|shovel|spade/i, 'digging'); else state.microPose = 'digging';
+        if (typeof holdJobTool === 'function') await holdJobTool(/trowel|shovel|spade/i, 'normal');
+        if (!(await walkToJobSpot(spot, 60000))) return false;
+        state.microPose = 'digging';
         state.speechBubble = 'A hole about twice as wide as the roots...';
         renderAllUI();
         if (!(await workAtPoint(spot, 3))) return false;
         if (typeof holdJobTool === 'function' && hasItem(/watering can|garden hose|\bhose\b/i)) {
-          holdJobTool(/watering can|garden hose|\bhose\b/i, 'normal');
+          await holdJobTool(/watering can|garden hose|\bhose\b/i, 'normal');
           state.speechBubble = 'And a good long drink to settle it in.';
           renderAllUI();
           if (typeof waterInPlanting === 'function' && (await waterInPlanting(x, z)) === false) return false;
@@ -684,21 +685,28 @@ async function buildRoad(fromX, fromZ, toX, toZ, why = '', originLabel = 'Shapin
         ];
         const steps = 4;
         for (const st of stages) {
-          if (typeof holdJobTool === 'function') holdJobTool(st.tool, st.pose); else state.microPose = 'digging';
+          await jobToolAside(e, st.tool);
+          await holdJobTool(st.tool, st.pose);
+          const barrow = pushHeld === pushTools.barrow && pushHeld;
+          if (barrow) pushHeap('gravel', 1);
           state.moodTitle = `Building a road: ${st.say.replace(/^(First|Now|And) /, '').replace(/\.$/, '')}`.slice(0, 80);
           state.speechBubble = st.say;
           renderAllUI();
-          if (!(await walkToJobSpot(e, 30000))) return false;
+          if (!(await pushWalk(e.x, e.z))) return false;
+          if (!barrow) pushWork(true);
           const minutes = st.minutes * Math.hypot(e.toX - e.x, e.toZ - e.z) / (6 * steps);
           for (let i = 1; i <= steps; i++) {
             const part = { ...e, id: e.id + '-wip', stage: st.stage, toX: e.x + (e.toX - e.x) * i / steps, toZ: e.z + (e.toZ - e.z) * i / steps };
             const done = { ...e, id: e.id + '-wip0', stage: stages[stages.indexOf(st) - 1] ? stages[stages.indexOf(st) - 1].stage : 'none' };
             const point = { x: part.toX, z: part.toZ };
-            if (!(await walkToJobSpot(point, 30000)) || !(await workAtPoint(point, minutes))) return false;
+            if (!(await pushWalk(point.x, point.z))) return false;
+            if (barrow) await pushTip(1 - i / steps);
+            if (!(await workAtPoint(point, minutes))) return false;
             removeEditMesh(part.id);
             renderEdit(part);
             if (i === 1) { removeEditMesh(done.id); if (done.stage !== 'none') renderEdit(done); }
           }
+          if (barrow) await pushAside(e);
           removeEditMesh(e.id + '-wip0');
           removeEditMesh(e.id + '-wip');
           if (st.stage) renderEdit({ ...e, id: e.id + '-wip0', stage: st.stage });
@@ -748,9 +756,13 @@ async function raiseHill(x, z, why = '', originLabel = 'Shaping the Valley', low
         state.worldEdits.push(e);
         for (let i = 1; i <= 5; i++) {
           // Dig a load, then wheel it to (or away from) the spot
-          if (typeof holdJobTool === 'function') holdJobTool(i % 2 ? /shovel|spade/i : /wheelbarrow/i, i % 2 ? 'digging' : 'normal');
+          if (typeof holdJobTool === 'function') await holdJobTool(i % 2 ? /shovel|spade/i : /wheelbarrow/i, i % 2 ? 'digging' : 'normal');
+          const barrow = pushHeld === pushTools.barrow && pushHeld;
+          if (barrow) pushHeap('soil', 1);
           const point = i % 2 ? spot : { x: spot.x - 1, z: spot.z + 1 };
-          if ((i > 1 && !(await walkToJobSpot(point, 30000))) || !(await workAtPoint(point, 6))) {
+          const there = i === 1 || await pushWalk(point.x, point.z);
+          if (there && barrow) await pushTip(0);
+          if (!there || !(await workAtPoint(point, 6))) {
             // Keep earth already moved, but never leave a zero-height edit behind.
             if (!e.h) state.worldEdits = state.worldEdits.filter(w => w !== e);
             return false;

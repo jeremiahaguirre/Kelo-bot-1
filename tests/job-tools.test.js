@@ -1,0 +1,54 @@
+'use strict';
+// The hand tools of his outdoor jobs (js/jobtools.js, BUG-111): never out of bare ground. What he lays down lies there
+// until he takes it again; the rest comes out of the Storehouse. (How his hands lay it down and take it up: tests/long-tools.test.js.)
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+const { createGameContext, runInCtx, loadScript } = require('./harness');
+const THREE = require('../node_modules/three');
+const ctx = createGameContext(['js/sitedata.js', 'js/agent.js'], { THREE, setTimeout, location: { protocol: 'https:', href: 'https://localhost/', hostname: 'localhost', pathname: '/', search: '' } });
+const run = c => runInCtx(ctx, c);
+run(`var log = [], carriedObject = null, scene = new THREE.Scene(), perfEvery = () => {}, sleep = async () => {};
+  var PUSH = /wheelbarrow/i, pushToolKey = n => PUSH.test(n) ? 'barrow' : null, keptOnItsWheels = n => PUSH.test(n), pushToolOwned = () => 'A wheelbarrow', vehicleTypeFor = () => null;`);
+loadScript(ctx, 'js/jobtools.js');
+const json = s => JSON.parse(run(`JSON.stringify(${s})`));
+const JS = path.join(__dirname, '..', 'js');
+
+test('every job waits for its tool', () => {
+  for (const f of fs.readdirSync(JS).filter(n => n.endsWith('.js'))) {
+    const bad = fs.readFileSync(path.join(JS, f), 'utf8').split('\n').filter(l => /\bholdJobTool\(/.test(l) && !/await holdJobTool\(|function holdJobTool\(|\/\/ /.test(l));
+    assert.deepEqual(bad, [], f);
+  }
+});
+
+run(`ownedItemNames = () => state.belongings.map(b => b.name); buildItemModel3D = n => model(n); invalidateStoreCache = () => {};
+  fetchFromStorehouse = async n => { log.push('storehouse ' + n); state.botPos = { x: 6, z: -12 }; carriedObject = model(n); return { name: n }; };
+  choreGo = async (x, z) => { log.push('walk ' + x.toFixed(1) + ',' + z.toFixed(1)); state.botPos = { x, z }; return true; };
+  choreStand = async (x, z) => { log.push('stand ' + x.toFixed(1) + ',' + z.toFixed(1)); state.botPos = { x, z }; return true; };
+  keloHandoffSettled = async () => {}; renderAllUI = () => {}; storedItems = () => state.belongings; storeCopiesOut = () => []; state.isWalking = false;
+  function model(n) { const o = new THREE.Group(); o.userData.itemName = n; return o; }
+  setCarriedObject = (o, ms, opts) => {
+    const was = carriedObject; carriedObject = o || null;
+    if (was) { was.userData.hoStand = { ...state.botPos }; was.userData.hoYaw = 0; scene.add(was); if (!jobToolSetDown(was)) scene.remove(was); }
+    if (o) log.push(opts && opts.lies ? 'takes it up' : opts && opts.from ? 'from there' : 'OUT OF NOWHERE');
+  };
+  pushToolTake = async k => { log.push('wheels ' + k); return true; };
+  state.belongings = ['A sturdy shovel', 'A landscape rake', 'A wheelbarrow'].map(name => ({ name })); state.toolInventory = []; state.toys = []; state.unstoredItems = [];`);
+
+test('out of the Storehouse and back; laid down for the barrow; taken up again where it lies', async () => {
+  run(`state.botPos = { x: 30, z: -50 }; carriedObject = null; jobLaid.length = 0; log = [];`);
+  await run(`(async () => { await holdJobTool(/shovel/i); await holdJobTool(/shovel/i); await holdJobTool(/wheelbarrow/i, 'normal'); state.botPos = { x: 33, z: -50 }; await holdJobTool(/shovel/i); await holdJobTool(/rake/i); await holdJobTool(/shovel/i); })()`);
+  const log = json('log');
+  assert.ok(!log.includes('OUT OF NOWHERE'), log.join(' | '));
+  assert.deepEqual(log.filter(l => /^storehouse/.test(l)), ['storehouse A sturdy shovel', 'storehouse A landscape rake'], 'each fetched once: ' + log.join(' | '));
+  assert.equal(log.filter(l => l === 'takes it up').length, 2);
+  assert.ok(log.indexOf('walk 30.0,-50.0') === 1, 'back to his work with it: ' + log.join(' | '));
+  assert.deepEqual(json('jobLaid.map(l => l.name)'), ['A landscape rake']);
+});
+
+test('goods that are right there come from there', async () => {
+  run(`carriedObject = null; log = []; state.belongings.push({ name: 'A wooden crate' });`);
+  await run(`holdJobTool(/crate/i, 'normal', { here: true, from: { x: 1, y: 1, z: 1 } })`);
+  assert.deepEqual(json('log'), ['from there']);
+});

@@ -772,21 +772,25 @@ async function rwWalkWith(t, gearKey, stage, say, pose = 'normal') {
       if (!e) return false;
       // Fetch it from his shelves (never longer than 90 s: a tool not on a shelf yet is taken from where it is)
       if (typeof fetchFromStorehouse === 'function') await Promise.race([fetchFromStorehouse(rwGearOwned(gearKey)), new Promise(r => setTimeout(r, 90000))]);
-      holdJobTool(RW_GEAR[gearKey].re, pose);
+      const inHand = await holdJobTool(RW_GEAR[gearKey].re, pose);
+      // (the striper and the sprayer cart are wheeled there and pushed along the road, js/pushtools.js)
+      const pushed = typeof pushHeld !== 'undefined' && Boolean(pushHeld);
+      if (!inHand && typeof pushToolKey === 'function' && pushToolKey(rwGearOwned(gearKey))) return false;
       state.speechBubble = say;
       const [f0, f1] = rwSecRange(t);
       const start = rwAlong(e, f0, RW_LANE_UNITS * 0.25), end = rwAlong(e, f1, RW_LANE_UNITS * 0.25);
       let stop, reached = false;
       try {
         state.targetPos = { ...start };
-        await waitForArrival(60000);
+        if (pushed) await pushWalk(start.x, start.z); else await waitForArrival(60000);
         if (Math.hypot(state.botPos.x - start.x, state.botPos.z - start.z) > 1) return false;
         stop = rwWatch(e, stage, f0, f1);
-        const started = Date.now();
+        const started = Date.now(), minutes = rwSectionMinutes(e, f0, f1, gearKey === 'survey' ? 6 : 12);
         state.targetPos = { ...end };
-        await waitForArrival(90000);
+        // (pushed at the pace the work takes, the engine running)
+        if (pushed) { pushWork(true, Math.hypot(end.x - start.x, end.z - start.z) / (jobMinutesMs(minutes) * rwTimeScale / 1000)); await pushWalk(end.x, end.z, 600000); pushWork(false); } else await waitForArrival(90000);
         if (Math.hypot(state.botPos.x - end.x, state.botPos.z - end.z) > 1) return false;
-        await rwWorkMinutes(rwSectionMinutes(e, f0, f1, gearKey === 'survey' ? 6 : 12), started);
+        await rwWorkMinutes(minutes, started);
         reached = true;
       } finally {
         if (stop) stop(reached);

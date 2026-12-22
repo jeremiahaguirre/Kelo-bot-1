@@ -924,8 +924,10 @@ async function pourFoundation(p, sub, site) {
           }
         }
         const stages = [['forms', 'Setting the forms', 'Forms set level and staked, and the rebar in.'], ['pouring', 'Pouring the concrete', mix ? 'Down the chute, spread into every corner.' : 'Mixing the bags in the barrow and shovelling it in.'], ['screeded', 'Screeding it level', 'Struck off level and floated. Now it has to cure.']];
+        // (the screed is laid ready beside the forms before the concrete goes in)
+        if (typeof jobToolBring === 'function' && (sub.pourStep || 0) < 12) await jobToolBring(/screed|bull float|concrete float|level/i, site.x - r / 2 - 1.6, site.z + r / 2 + 1.6);
         for (const [index, [stage, title, say]] of stages.entries()) {
-          if (typeof holdJobTool === 'function') holdJobTool(stage === 'screeded' ? /screed|bull float|concrete float|level/i : /shovel|spade/i, 'digging');
+          if (typeof holdJobTool === 'function') await holdJobTool(stage === 'screeded' ? /screed|bull float|concrete float|level/i : /shovel|spade/i, 'digging');
           state.moodTitle = `${p.bom.name} ${subProse(sub.name)}: ${title.toLowerCase()}`.slice(0, 80);
           state.speechBubble = say;
           if (stage === 'pouring' && truck) truck.pouring = true;

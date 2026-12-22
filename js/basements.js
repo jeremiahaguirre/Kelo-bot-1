@@ -977,11 +977,15 @@ function asrsTransitModel(site, builder) {
       if (!builder) return null;
       const obj = builder();
       if (typeof lifeSize === 'function') lifeSize(obj, 1.4);
+      // (a long tool stands on the belt the way he carries it: he faces it from the belt's end, js/longtools.js)
+      const stood = typeof keloLongUpright === 'function' && keloLongKind(obj) ? keloLongUpright(obj) : null;
+      if (stood) obj.quaternion.setFromEuler(new THREE.Euler(0, Math.PI, 0)).multiply(stood.q);
       obj.scale.divideScalar(siteScale(site));
       obj.updateMatrixWorld(true);
       const box = new THREE.Box3().setFromObject(obj);
       const holder = new THREE.Group();
       if (!box.isEmpty()) obj.position.y -= box.min.y;
+      if (stood) { obj.position.x += stood.x / siteScale(site); obj.position.z += stood.z / siteScale(site); }   // (its handle over the spot)
       holder.add(obj);
       const parent = typeof asrsTransitGroup !== 'undefined' && asrsTransitGroup ? asrsTransitGroup : site.group;
       parent.add(holder);
@@ -1105,6 +1109,8 @@ async function asrsTakeJob(site, job, cur) {
       if (typeof setKeloReach === 'function') setKeloReach(pickupReach);
       await tripPause(300);
       if (job.carried && typeof setCarriedObject === 'function') {
+        // (from here his hands go to the thing itself, js/kelo-handoff.js: held at the belt's middle too, they pulled a long handle askew, and it whipped straight when they let go)
+        if (typeof clearKeloReach === 'function') clearKeloReach(pickupReach);
         setCarriedObject(job.carried(), 0, { from: itemObj || pickupW });
         if (typeof keloHandoffSettled === 'function') await keloHandoffSettled();
       }

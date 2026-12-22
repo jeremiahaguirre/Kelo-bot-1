@@ -173,13 +173,7 @@ async function researchJob(key, originLabel = 'Researching the Right Way') {
       }
     }
 
-// Put this tool in his hands for the next step. `dig` grips it like a shovel; anything else he pushes or carries.
-function holdJobTool(re, pose = 'digging') {
-      const name = hasItem(re);
-      if (typeof setCarriedObject === 'function') setCarriedObject(name && typeof buildItemModel3D === 'function' ? buildItemModel3D(name, { label: false }) : null);
-      state.microPose = pose;
-      return name;
-    }
+// (holdJobTool: js/jobtools.js)
 
 // Pave one of his gravel roads with asphalt: wheel the hot asphalt in, rake it smooth, roll it flat
 async function paveRoad(id = 'any', why = '', originLabel = 'Paving a Road') {
@@ -194,7 +188,7 @@ async function paveRoad(id = 'any', why = '', originLabel = 'Paving a Road') {
       const asphalt = hasItem(/^(?!.*(rake|lute|roller)).*(asphalt|blacktop|tarmac)/i);
       if (!startJob(e.x, e.z)) return false;
       try {
-        if (typeof fetchFromStorehouse === 'function') await fetchFromStorehouse(hasItem(/wheelbarrow/i));
+        if (typeof fetchFromStorehouse === 'function') { await holdJobTool(/asphalt rake|lute|\brake\b/i, 'normal'); await jobToolAside(e); }
         state.currentLocKey = 'custom';
         state.customPlaceName = 'his road';
         state.moodEmoji = '🛣️';
@@ -207,18 +201,25 @@ async function paveRoad(id = 'any', why = '', originLabel = 'Paving a Road') {
         ];
         const steps = 4;
         for (const st of stages) {
-          holdJobTool(st.tool, st.pose);
+          await jobToolAside(e, st.tool);
+          await holdJobTool(st.tool, st.pose);
+          const barrow = pushHeld === pushTools.barrow && pushHeld;
+          if (barrow) pushHeap('asphalt', 1);
           state.speechBubble = st.say;
           renderAllUI();
-          if (!(await walkToJobSpot(e, 30000))) return false;
+          if (!(await pushWalk(e.x, e.z))) return false;
+          if (!barrow) pushWork(true);
           const minutes = st.minutes * Math.hypot(e.toX - e.x, e.toZ - e.z) / (6 * steps);
           for (let i = 1; i <= steps; i++) {
             const part = { ...e, id: e.id + '-pave', surface: 'asphalt', stage: st.stage, toX: e.x + (e.toX - e.x) * i / steps, toZ: e.z + (e.toZ - e.z) * i / steps };
             const point = { x: part.toX, z: part.toZ };
-            if (!(await walkToJobSpot(point, 30000)) || !(await workAtPoint(point, minutes))) return false;
+            if (!(await pushWalk(point.x, point.z))) return false;
+            if (barrow) await pushTip(1 - i / steps);
+            if (!(await workAtPoint(point, minutes))) return false;
             removeEditMesh(part.id);
             renderEdit(part);
           }
+          if (barrow) await pushAside(e);
         }
         if (!asphalt || !useUpItem(asphalt, 1, { why: 'paving a road' }).used) return false;
         removeEditMesh(e.id + '-pave');

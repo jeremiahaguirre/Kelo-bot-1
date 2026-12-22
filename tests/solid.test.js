@@ -78,6 +78,12 @@ test('a straight walk meets a thing: he finds the way round it and arrives', asy
   await walk(w, 20);
   assert.strictEqual(there, true); assert.ok(Math.hypot(w.ctx.indoorTrip.pos.x, w.ctx.indoorTrip.pos.z - 3) < 0.05);
 });
+test('between a bench and a bin: he backs out and goes round', async () => {
+  const w = world(); w.add(3.2, 1.4, 0.8, 1.95, 0); w.add(0.8, 1.6, 0.8, -0.75, 0); w.look(); w.ctx.solid.frames = 1000; hall(w); w.ctx.indoorTrip.site = null;
+  let there = null; w.ctx.tripWalk([{ x: 0, y: 0, z: 9 }]).then(() => { there = true; }, () => { there = false; });
+  await walk(w, 14);
+  assert.strictEqual(there, true);
+});
 test('no way at all: he stays on his side, says so, and the walk fails instead of ending there', async () => {
   const w = world(); w.add(12, 3, 0.2, 0, 0); w.look(); w.ctx.solid.frames = 1000; hall(w);
   let there = null; w.ctx.tripWalk([{ x: 0, y: 0, z: 3 }]).then(() => { there = true; }, () => { there = false; });
@@ -90,4 +96,16 @@ test('his scooter left in the line of a walk: a step aside and past it', async (
   let there = null; w.ctx.tripWalk([{ x: 0, y: 0.1, z: 3 }]).then(() => { there = true; }, () => { there = false; });
   await walk(w, 8);
   assert.strictEqual(there, true);
+});
+
+// Files that put him somewhere themselves (state.botPos = ...). All of them go through the one check in the frame loop. A new
+// one: does it have to? Walk him there (state.targetPos, tripWalk) instead. If it must, add it here with its reason.
+const WRITERS = { 'assembly.js': 2, 'basements.js': 3, 'benchtools.js': 1, 'blasting.js': 1, 'farm.js': 2, 'farmland.js': 1, 'forklift.js': 3, 'garage.js': 1, 'garagehall.js': 2, 'grading.js': 1, 'interiors.js': 2, 'latrip.js': 3, 'lowloader.js': 2, 'motion.js': 2, 'projects.js': 1, 'scene.js': 8, 'shopmaker.js': 1, 'sitemigrate.js': 1, 'town.js': 2, 'trips.js': 1, 'vehicles.js': 5, 'welding.js': 3, 'workshopbuilding.js': 4, 'workshopnorth.js': 7 };
+test('no new file moves him by itself', () => {
+  const now = {};
+  for (const f of fs.readdirSync(path.join(__dirname, '..', 'js')).filter(n => n.endsWith('.js') && n !== 'solid.js')) { const n = (JS(f).match(/state\.botPos(\.[xz])? [-+]?= /g) || []).length; if (n) now[f] = n; }
+  for (const f in now) assert.ok(now[f] <= (WRITERS[f] || 0), `${f} writes his place ${now[f]} times, ${WRITERS[f] || 0} known`);
+});
+test('the check runs once a frame, after his place is known and before he is drawn', () => {
+  const s = JS('scene.js'), at = s.indexOf('solidFrame()'); assert.ok(at > s.indexOf('updateIndoorTrip(t)') && at < s.indexOf('finishKeloPose(t)'));
 });

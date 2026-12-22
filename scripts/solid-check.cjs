@@ -11,7 +11,8 @@ const CLOCK = seed => {
   try { localStorage.setItem('kelo-graphics', 'fast'); localStorage.setItem('kelo1_fps_cap', '0'); } catch (e) {}
   const RD = Date, real = performance.now.bind(performance), st = window.setTimeout.bind(window), D0 = RD.now(); let now = 0, last = real(), id = 1; const timers = new Map(); let frames = [];
   const C = window.__clock = { hand: false, get now() { return now; }, real, wait: ms => new Promise(r => st(r, ms)) };
-  performance.now = () => now;
+  // (within a frame it goes on by 8 thousandths of a millisecond a look: work that may only take so long of a frame stops as it does live)
+  let looks = 0; performance.now = () => now + Math.min(12, looks++ * 0.008);
   window.Date = class extends RD { constructor(...a) { if (a.length) super(...a); else super(D0 + now); } static now() { return Math.floor(D0 + now); } };
   window.setTimeout = (f, d, ...a) => { timers.set(id, { at: now + Math.max(1, +d || 0), f, a }); return id++; };
   window.setInterval = (f, d, ...a) => { const e = Math.max(4, +d || 0); timers.set(id, { at: now + e, f, a, e }); return id++; };
@@ -22,7 +23,7 @@ const CLOCK = seed => {
   C.go = async ms => {   // on by ms: the timers that are due, in their order, then the frame
     const to = now + ms;
     for (let n = 0; n < 400; n++) { let k = null, b = null; for (const [i, t] of timers) if (t.at <= to && (!b || t.at < b.at)) { k = i; b = t; } if (!b) break; now = Math.max(now, b.at); if (b.e) b.at = now + b.e; else timers.delete(k); call(b.f, b.a); await null; }
-    now = to; const fr = frames; frames = []; for (const [, f] of fr) call(f, [now]);
+    now = to; looks = 0; const fr = frames; frames = []; for (const [, f] of fr) call(f, [now]);
     await breathe();
   };
   (async function pump() { for (;;) { if (!C.hand) { const r = real(); await C.go(Math.min(50, Math.max(4, r - last))); last = r; } await C.wait(C.hand ? 50 : 8); } })();
@@ -42,7 +43,7 @@ async function run(browser, base, name) {
   const r = await page.evaluate(async ({ STEP, realMax, arg }) => {
     const S = window.__solid, C = window.__clock; S.real = C.real; window.alert = () => {};
     window.renderWorld = renderWorld = () => {}; renderer.render = () => {}; renderer.compile = () => new Set(); renderer.compileAsync = async () => {};
-    shaderWarmFrame = () => {}; shaderWarmModel = async () => {}; exploreCameraUpdate = () => true;   // (no picture is made: no shaders to get ready, no camera to find a place for)
+    shaderWarmFrame = () => {}; shaderWarmModel = async () => {}; exploreCameraUpdate = () => { const p = keloGroup.position; camera.position.set(p.x + 6, p.y + 7, p.z + 9); controls.target.set(p.x, p.y + 1, p.z); camera.lookAt(p.x, p.y + 1, p.z); return true; };   // (no picture is made: no shaders to get ready, no camera to find a place for)
     keloFrameHooks.forEach(h => { if (h.fn && h.fn.name === 'shaderWarmFrame') h.fn = () => {}; });
     if (arg.freeWill !== true) { decideNextAction = async () => {}; getStuckInSnow = () => {}; }   // (nor does deep snow send him off to learn about snowshoes)
     C.hand = true; await C.wait(80);
@@ -61,9 +62,12 @@ async function run(browser, base, name) {
   await ctx.close();
   return { name, boot: Math.round(boot / 1000), errors, ...r };
 }
-module.exports = { CLOCK, run };
+// The same measure on both sides: totals of different versions or parts are never compared
+const version = () => { const h = require('crypto').createHash('sha256'); ['solid-check.cjs', 'solid-page.js', 'solid-parts.cjs'].forEach(f => h.update(fs.readFileSync(path.join(__dirname, f)))); return h.digest('hex').slice(0, 10); };
+module.exports = { CLOCK, run, version };
 if (require.main === module) (async () => {
   const ask = process.argv[2] || 'all', names = ask === 'all' ? Object.keys(PARTS).filter(n => !PARTS[n].extra) : ask.split(',').flatMap(a => (PARTS[a] ? [a] : Object.keys(PARTS).filter(n => n.startsWith(a))));
+  console.log(`checker ${version()}, parts ${names.join(',')}, ${process.env.MAX || 'each its own'} s a part, site ${SITE}`);
   const srv = await serve(SITE), base = `http://127.0.0.1:${srv.address().port}`, out = [], todo = names.slice(), t0 = Date.now();
   await Promise.all(Array.from({ length: Math.min(+process.env.JOBS || 3, todo.length) }, async () => {
     const browser = await chromium.launch();
@@ -78,8 +82,10 @@ if (require.main === module) (async () => {
   const list = [...by.values()].sort((a, b) => b.cm * b.s - a.cm * a.s);
   const his = list.filter(q => !q.vehicle), veh = list.filter(q => q.vehicle), sec = l => l.reduce((a, h) => a + h.s, 0).toFixed(1);
   console.log(`TOTAL he: ${his.length} things, ${sec(his)} s in them; vehicles: ${veh.length} things, ${sec(veh)} s; ${out.reduce((a, r) => a + (r.walked || 0), 0)} m walked, ${out.reduce((a, r) => a + (r.game || 0), 0)} game s; page errors ${out.reduce((a, r) => a + r.errors.length, 0)}; ${Math.round((Date.now() - t0) / 1000)} s`);
+  const lost = out.flatMap(r => (r.fail ? [`${r.name}: ${r.fail}`] : []).concat(r.log.filter(l => /NOT REACHED|time up|^error|^false/.test(l.end || '')).map(l => `${r.name}: ${l.what}: ${l.end}`)));
+  console.log(`${lost.length} steps not done${lost.length ? ':' : ''}`); lost.slice(0, 40).forEach(l => console.log('   ' + l)); console.log('cut short by the clock: ' + (out.filter(r => !r.done).map(r => r.name).join(', ') || 'none'));
   { const o = {}; all.forEach(h => { if (/^(seated|lying|boarding|on stairs)/.test(h.how)) (o[h.how] = o[h.how] || [0, 0], o[h.how][0]++, o[h.how][1] += h.s); }); console.log('not counted: ' + Object.entries(o).map(([k, v]) => `${k} ${v[0]} touches ${v[1].toFixed(1)} s`).join('; ')); }
   list.slice(0, +process.env.TOP || 40).forEach(q => console.log(`${q.cm} cm ${q.s.toFixed(1)} s  ${q.what} ${q.size.join('x')}  he at ${q.at}  it at ${q.thing}  [${[...q.hows].join(', ')}] ${q.step}`));
   if (process.argv[3]) fs.writeFileSync(process.argv[3], JSON.stringify(out));
-  srv.close(); process.exit(list.length ? 1 : 0);
+  srv.close(); process.exit(list.length || lost.length ? 1 : 0);
 })();

@@ -278,16 +278,19 @@ function analyseProfile(profile, calibPageT, longFrames, longTasks, agg) {
   const man0 = await page.evaluate(() => typeof manStats !== 'undefined' ? { ...manStats } : null);
   const leak = [];
   // (PLAY_SCRIPT=file: run in the page as play starts, e.g. scripts/perf-busy-session.js; through the debugger, the CSP allows no script tag)
+  if (process.env.PLAY_SET) await page.evaluate(([s, j]) => { window.__playSet = s; window.__playJobs = j; }, [process.env.PLAY_SET, process.env.PLAY_JOBS || '']);
   if (process.env.PLAY_SCRIPT) { const r = await cdp.send('Runtime.evaluate', { expression: fs.readFileSync(process.env.PLAY_SCRIPT, 'utf8') }); log('play script: ' + (r.exceptionDetails ? 'FAILED ' + r.exceptionDetails.exception.description : r.result.value)); }
   const playStart = Date.now();
   const heap = []; const acts = [];
   const allLong = []; const allEv = []; const allLt = [];
   let chunk = 0;
-  while (Date.now() - playStart < PLAY_MS) {
+  let over = false;
+  while (Date.now() - playStart < PLAY_MS && !over) {
     await cdp.send('Profiler.start');
     const cal = await page.evaluate(() => { window.__keloCalib(); return window.__fp.calib[window.__fp.calib.length - 1]; });
     const cEnd = Date.now() + Math.min(CHUNK_MS, PLAY_MS - (Date.now() - playStart));
-    while (Date.now() < cEnd) {
+    while (Date.now() < cEnd && !over) {
+      over = await page.evaluate(() => Boolean(window.__playDone));
       await new Promise(r => setTimeout(r, 5000));
       try { const h = await cdp.send('Runtime.getHeapUsage'); const a = await page.evaluate(() => ({ t: performance.now(), a: window.__fp.snap(), fps: window.__fp.frames })); heap.push({ t: +a.t.toFixed(0), mb: +(h.usedSize / 1e6).toFixed(1), tot: +(h.totalSize / 1e6).toFixed(1) }); acts.push({ t: +a.t.toFixed(0), ...a.a, frames: a.fps }); } catch (e) { log('heap err ' + e.message); }
     }
@@ -299,6 +302,7 @@ function analyseProfile(profile, calibPageT, longFrames, longTasks, agg) {
     // frames that straddle chunk boundary might be partially uncovered; fine
     const r = analyseProfile(prof, cal, got.long, got.lt, agg);
     got.long.forEach(f => { f.chunk = chunk; });
+    if (process.env.PLAY_SCRIPT) { const did = await page.evaluate(() => window.__busy || []); got.long.forEach(f => { const e = did.filter(x => x.from < f.to).pop(); if (e) { f.step = e.what; f.after = Math.round(f.from - e.from); } }); }
     allLong.push(...got.long); allEv.push(...got.ev); allLt.push(...got.lt);
     log(`chunk ${chunk}: +${((Date.now() - playStart) / 1000).toFixed(0)} s, long frames ${got.long.length} (worst ${Math.max(0, ...got.long.map(f => f.dt)).toFixed(0)} ms), long tasks ${got.lt.length}, events ${got.ev.length}, calib ${r.ok} off ${r.off && r.off.toFixed(1)}, covered ${r.covered}, heap ${heap.length ? heap[heap.length - 1].mb : '?'} MB, act ${JSON.stringify(acts[acts.length - 1] || {})}`);
     chunk++;

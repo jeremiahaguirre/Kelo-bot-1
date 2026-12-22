@@ -1,0 +1,63 @@
+// Events of an ordinary day for scripts/perf-probe.cjs (PLAY_SCRIPT=scripts/play-events.js, PLAY_SET=sky|rooms|jobs|ui|trip):
+// in the page, his own decisions off, each step kept with its times in window.__busy, so a long frame can be matched to what
+// began just before it. He is put down at the door of each place first (that jump is the script's, not the game's).
+(() => {
+  const B = window.__busy = [], wait = ms => new Promise(r => setTimeout(r, ms)), set = window.__playSet || 'sky';
+  decideNextAction = async () => {};
+  const step = async (what, f, max = 20000, after = 1500) => {
+    const e = { what, from: Math.round(performance.now()) }; B.push(e);
+    try { e.end = String(await Promise.race([f(), wait(max).then(() => 'time up')])).slice(0, 80); } catch (x) { e.end = 'error ' + (x && x.message); }
+    await wait(after);
+    e.to = Math.round(performance.now());
+  };
+  const free = async () => { for (let i = 0; i < 150 && !keloIsFree(); i++) await wait(200); };
+  const put = (x, z) => { state.botPos = { x, z }; state.targetPos = { x, z }; keloGroup.position.x = x; keloGroup.position.z = z; };
+  const hour = h => { const cal = ensureCalendar(), now = worldNow().hour; cal.epoch -= ((h - now + 24) % 24) / 24 * WORLD_DAY_MS; };
+  const click = id => { const el = document.getElementById(id); if (!el) return 'no ' + id; el.click(); return 'clicked'; };
+  const known = key => { const def = WORKSHOP_MACHINES[key], w = workshopState(); if (!def) return 'no job ' + key; w.known[def.learnAs || key] = w.known[key] = { at: Date.now(), from: [] }; w.kept = w.kept || {}; for (const k of jobNeeds(def, {})) { const s = WORKSHOP_SUPPLIES[k]; if (s && !supplyOwned(k)) { state.toolInventory.push(s.ask); w.kept[s.ask.toLowerCase()] = 1; } } return null; };
+  const workshopDoor = () => { buildWorkshop3D(); const s = workshopSite(), o = siteToWorld(s, s.outside.x, s.outside.z, 0); put(o.x, o.z); };
+  const SETS = {
+    // rain starts and stops, snow falls, the lamps come on (the clock run through the evening), the seasons turn
+    sky: async () => {
+      await step('spring', async () => trySetSeason('Spring'), 9e3, 4000);
+      await step('rain starts', async () => { rainOverride = true; }, 9e3, 9000);
+      await step('rain stops', async () => { rainOverride = false; }, 9e3, 5000);
+      await step('dusk', async () => { hour(17.5); for (let i = 0; i < 40; i++) { ensureCalendar().epoch -= 0.1 / 24 * WORLD_DAY_MS; await wait(250); } return worldNow().hour; }, 2e4, 3000);
+      await step('dawn', async () => { hour(5); for (let i = 0; i < 24; i++) { ensureCalendar().epoch -= 0.1 / 24 * WORLD_DAY_MS; await wait(250); } return worldNow().hour; }, 2e4, 2000);
+      await step('winter', async () => trySetSeason('Winter'), 9e3, 12000);
+    },
+    rooms: async () => {
+      await step('NetNode', async () => { const p = TOWN_LOCATIONS.cyber; put(p.x, p.z); await wait(300); return Boolean(interiorEnsureVisit('cyber')); }, 9e3, 8000);
+      await step('cafe', async () => { const v = interiorVisitNow; const p = TOWN_LOCATIONS.cafe; state.targetPos = { x: p.x, z: p.z }; if (v) await v.done; put(p.x, p.z); await wait(300); return Boolean(interiorEnsureVisit('cafe')); }, 2e4, 8000);
+      await step('house', async () => { const v = interiorVisitNow; const p = TOWN_LOCATIONS.bed; state.targetPos = { x: p.x, z: p.z }; if (v) await v.done; put(p.x, p.z); }, 2e4, 4000);
+      const at = (n, f) => Object.keys(WORKSHOP_STATIONS).filter(k => { const s = WORKSHOP_STATIONS[k]; return s.local && (n ? s.building === 'north' : !s.building) && s.floor === f; }).slice(0, 1).map(k => ({ stand: workshopStationStandLocal(k), floor: f, building: n ? 'north' : undefined, act: async () => { await wait(800); return true; } }));
+      await step('Workshop', async () => { workshopDoor(); return goIntoWorkshop({ title: 'A look round', stops: at(false, 1).concat(at(false, 2)) }); }, 45e3);
+      await step('north building', async () => { if (!wnBuilt.north) buildNorthBuilding3D(); const s = northBuildingSite(), o = siteToWorld(s, s.outside.x, s.outside.z, 0); put(o.x, o.z); return runNorthBuildingVisit({ title: 'A look round', stops: at(true, 1) }); }, 45e3);
+    },
+    jobs: async () => {
+      readyToOperate = () => true;
+      for (const key of (window.__playJobs || 'migtig,desktopfdm').split(',')) { const no = known(key); await step('job ' + key, async () => { if (no) return no; workshopDoor(); return runMachineJob(key, {}); }, 55e3); await free(); }
+      await step('painting', async () => { paintReady = () => true; const p = TOWN_LOCATIONS.bed; put(p.x, p.z); return paintPicture('watercolour', null, {}); }, 5e4);
+    },
+    ui: async () => {
+      for (let i = 0; i < 2; i++) {
+        await step('menu opens', async () => click('btnToggleMenu'), 9e3, 1500);
+        for (const t of [...new Set([...document.querySelectorAll('[data-tab]')].map(x => x.dataset.tab))]) await step('tab ' + t, async () => { document.querySelector(`[data-tab="${t}"]`).click(); return 'clicked'; }, 9e3, 900);
+        await step('menu closes', async () => click('btnCloseMenu'), 9e3, 700);
+        await step('shop visit', async () => { shopVisitStart('f1'); return shopVisitActive(); }, 9e3, 5000);
+        await step('shop visit ends', async () => { shopVisitExit(); }, 9e3, 1500);
+        await step('places', async () => click('btnPlaces'), 9e3, 1000);
+        await step('places close', async () => click('btnClosePlaces'), 9e3, 500);
+        await step('save', async () => { state.diaryEntries.unshift({ time: 'now', location: 'here', mood: 'ok', vitals: '', text: 'x' }); savePersistentBrainStateNow(); }, 9e3, 1000);
+      }
+    },
+    trip: async () => {
+      const v = registerVehicle('A pickup truck') || state.vehicles[0];
+      readyToOperate = () => true; for (let i = 0; i < 50 && !vehicleMeshes[v.id]; i++) await wait(100);
+      v.fuel = 100;
+      await step('trip starts', async () => { put(v.x + 4, v.z + 4); return takeTrip(v); }, 5e4);
+    }
+  };
+  (async () => { await free(); await wait(1000); await SETS[set](); B.push({ what: 'end', from: Math.round(performance.now()) }); window.__playDone = true; })();
+  return set;
+})();

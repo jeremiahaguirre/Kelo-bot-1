@@ -8,7 +8,7 @@
 const VEHICLE_SURFACES = [
   [/^tyre/, 'rubber'], [/^(belt|track_rubber|bedliner|grip_black|oar_grip)$/, 'rubber'], [/^seat_cloth$/, 'canvas'], [/^(seat|seat_passenger|saddle)$/, 'vinyl'], [/^leather_rim$/, 'leather'],
   [/^tarp$/, 'canvas'], [/^(fabric_\w+|load_tape)$/, 'nylon'], [/^cable$/, 'steel'], [/^(floor_slats|floorboards|gunwale_wood|thwart|oar_wood)$/, 'oak'],
-  [/^(alu|rim|hub)$/, 'aluminium'], [/^(steel|exhaust_steel|track|wear_steel|auger_steel|drum_steel|oarlock_steel|chain|screen_mesh)$/, 'steel'], [/^(iron|cast_iron|chassis_dark|frame_dark)$/, 'castiron'],
+  [/^(alu|rim|hub)$/, 'aluminium'], [/^(steel|exhaust_steel|track|wear_steel|auger_steel|drum_steel|oarlock_steel|chain|screen_mesh|deck_tread)$/, 'steel'], [/^(iron|cast_iron|chassis_dark|frame_dark)$/, 'castiron'],
   [/^(paint_\w+|frame_teal|hull_\w+|stripe\w*|rim_cream|rim_grey|anthracite|water_tank|console_grey|knob_\w+|lever_\w+|plate|hazard_black|shock_yellow)$/, 'paint'], [/^(black|trim_black|door_trim|boot|dark|button)$/, 'plastic']
 ];
 function vehicleSurfaceOf(name) {

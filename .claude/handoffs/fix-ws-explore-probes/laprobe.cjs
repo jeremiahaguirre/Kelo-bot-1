@@ -101,7 +101,8 @@ function clock(FPS) {
     window.__legs = {
       street: async () => { const h = laHere(); const near = Object.keys(laWorld.places).filter(id => id !== 'stationBridge').map(id => ({ id, d: Math.hypot(laWorld.places[id].door.x - h.x, laWorld.places[id].door.z - h.z) })).filter(o => o.d > 40).sort((a, b) => a.d - b.d).slice(0, 2); setTimeout(stand, 14000); for (const n of near) { await laGoTo(n.id, laWorld, { walkOnly: true }); await wait(1500); } },
       hall: async () => { const T = laWorld.station, y = T.hallDoorEast.y, H = T.hall, L = LA_ORIGIN, x = (H.x0 + H.x1) / 2 + L.x, m = (H.z0 + H.z1) / 2 + L.z, P = z => ({ x, z, y }); laPut({ x: T.hallDoorEast.x - L.x, z: T.hallDoorEast.z - L.z, y }); await wait(1500); setTimeout(stand, 6000); await laWalk([P(m), P(H.z0 + L.z + 3), P(H.z1 + L.z - 3), P(m)]); await wait(1500); },
-      shops: () => shops((window.__shops || Object.keys(laWorld.shops)).slice(0, 2)),
+      shops: () => shops((window.__shops || ['brightByte', 'casaLuz'])),
+      cab: async () => { laPut(laWorld.places.penthouse.door); await wait(2000); setTimeout(stand, 17000); await laPenthouseUp(laWorld.penthouse); },
       tower: async () => { laPut(laWorld.places.skyLounge.door); await wait(2000); const f = laSitFor; laSitFor = async (s, ms, k) => { setTimeout(stand, 5000); return f(s, 8000, k); }; try { await laVisitSkyLounge(laWorld); } finally { laSitFor = f; } },
       penthouse: async () => { laPut(laWorld.places.penthouse.door); await wait(2000); const f = laSitFor; laSitFor = async (s, ms, k) => { setTimeout(stand, 5000); return f(s, 8000, k); }; try { await laPenthouseUp(laWorld.penthouse); setTimeout(stand, 1500); const S = laWorld.penthouse.spots; for (const k of Object.keys(S).slice(0, 5)) { const p = [].concat(S[k])[0]; if (p && p.x !== undefined && p.z !== undefined) await laWalkLocal([laPhAt(laWorld.penthouse, p)], 1.2); await wait(1200); } await laPenthouseDown(laWorld.penthouse); } finally { laSitFor = f; } } };
     if (hour !== null) { const cal = ensureCalendar(); cal.epoch -= ((hour - worldNow().hour + 24) % 24) / 24 * WORLD_DAY_MS; }
@@ -117,7 +118,7 @@ function clock(FPS) {
     for (;;) { await p.waitForTimeout(200); s = await p.evaluate(() => ({ d: __done, st: __stood, n: (__m.legs[__m.leg] || { n: 0 }).n }));
       if (SHOTS && s.st && !stood) { stood = true; await shoot(TAG + leg); }
       if (SHOTS && !s.st && s.n > n * +(process.env.SHOT_FRAMES || 250) + 60 && n < +(process.env.SHOT_MAX || 0)) await shoot(TAG + leg + '-' + ++n);
-      if (s.d || Date.now() - t0 > +(process.env.LEG_MS || 150000)) break; }
+      if (s.d || Date.now() - t0 > +(process.env.LEG_MS || 100000)) break; }
     console.log(leg, s.d || 'TIMEOUT', ((Date.now() - t0) / 1000).toFixed(0) + ' s');
     for (const r of await p.evaluate(([l, big]) => Object.keys(__m.legs).filter(k => k.split('/')[0] === l).map(k => { const L = __m.legs[k], a = [...L.share].sort((x, y) => x - y), d = [...L.D].sort((x, y) => x - y), Q = (x, u) => x.length ? +x[Math.min(x.length - 1, Math.floor(x.length * u))].toFixed(2) : null, pc = v => (100 * v / (L.n || 1)).toFixed(0) + '%';
       return `   ${k.padEnd(26)} ${String(L.n).padStart(5)} frames | head ${Q(a, 0.5)} max ${Q(a, 1)}, over 1/3 ${pc(a.filter(x => x > 1 / 3 + 0.005).length)} | head in ${pc(L.headIn)}, upper ${pc(L.upper)}, hidden ${pc(L.hid)} | lens ${Q(d, 0)}..${Q(d, 0.5)}..${Q(d, 1)} | move ${L.moveIn.toFixed(2)} (any ${L.move.toFixed(2)} at ${L.moveAt}) | in-out ${L.rev} | roof off ${pc(L.open)}` + (big && L.over.length ? '\n      ' + L.over.filter((_, i) => i % Math.ceil(L.over.length / 8) === 0).map(o => o.join(' ')).join('\n      ') : ''); }), [leg, Boolean(process.env.OVER)])) console.log(r);

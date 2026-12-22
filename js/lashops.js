@@ -401,6 +401,18 @@ async function laAnimateDoor(shop, target, ms = 380) {
       }
     }
 
+// The door closes behind him, once the lens that follows him is out too (it was shut in, and cut across to him after a
+// while); at most a second and a half later
+async function laDoorAfterLens(shop) {
+      const t0 = performance.now(), d = shop.door;
+      while (laRoomFollows(shop) && fcamViewOn() && performance.now() - t0 < 1500) {
+        const p = fcamView.p, q = laShopToLocalInv(shop, { x: p.x - LA_ORIGIN.x, z: p.z - LA_ORIGIN.z });
+        if (q.z > d.z + 0.7 || q.z < d.z - 8) break;
+        await laWait(50);
+      }
+      await laAnimateDoor(shop, 0, 380);
+    }
+
 // --- Buying -------------------------------------------------------------------------------------------
 // What he might buy here: affordable, not already his (wearables and things), and not more than one
 // of each kind of vehicle he's allowed
@@ -548,7 +560,7 @@ async function laShopLeave(shop, S, back, bought) {
       await laWalkLocal([...out.map(v => S(v.x, v.z)), S(shop.entryIn.x, shop.entryIn.z)]);
       await laAnimateDoor(shop, 1, 320);
       await laWalkLocal([S(shop.door.x, shop.door.z + 1.2, LA_CURB)]);
-      laAnimateDoor(shop, 0, 380).catch(() => {});   // (closes behind him; a trip aborted meanwhile just leaves it)
+      laDoorAfterLens(shop).catch(() => {});   // (closes behind him; a trip aborted meanwhile just leaves it)
       laShowRoomOf(shop, false);
       if (bought && bought.kind !== 'food' && typeof setCarriedObject === 'function' && carriedObject) setCarriedObject(null, 0, { stow: true });
       if (typeof renderAllUI === 'function') renderAllUI();

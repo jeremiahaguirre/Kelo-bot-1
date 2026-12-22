@@ -928,24 +928,32 @@ async function interiorAtMailbox(v, S, room) {
 // --- Hooks into the existing trips ---------------------------------------------------------------
 // Arriving at one of these doors means going in: the wait ends once he is seated (or at his box),
 // so whatever the trip does next happens inside
+// (he is there already: the answer comes at once, but after a few such answers one right behind the other each waits
+// a moment. A trip waiting for him to come its way asks until he does, js/workshopnorth.js wnWaitWhileWalking; with
+// another trip having seated him at NetNode it asked without a pause, and the page stood still for 15 s)
+let interiorQuickAt = -1e9, interiorQuickN = 0;
+async function interiorWaitBreath(asked) {
+      if (Date.now() - asked > 20) { interiorQuickN = 0; return; }
+      interiorQuickN = asked - interiorQuickAt < 100 ? interiorQuickN + 1 : 0;
+      if (interiorQuickN > 8) await tripPause(50);
+      interiorQuickAt = Date.now();
+    }
 const interiorBaseWait = typeof waitForArrival === 'function' ? waitForArrival : null;
 if (interiorBaseWait) {
   waitForArrival = async function (timeoutMs = 15000) {
     const key = interiorKeyForTarget(state.targetPos);
     if (!key) {
-      // (the answer always takes a turn of the clock, also when he is there already: a caller that asks again and
-      // again until something else changes would otherwise never let the page do anything else)
-      const there = await interiorBaseWait(timeoutMs);
-      await tripPause(0);
+      const asked = Date.now(), there = await interiorBaseWait(timeoutMs);
+      await interiorWaitBreath(asked);
       return there;
     }
     interiorLastExit = null;
     try {
       let v = interiorVisitNow;
       if (v && v.key === key && !v.leaving) {
-        // (seated already: the answer still takes a moment. Another trip waiting for him to come its way asks again
-        // at once, js/workshopnorth.js wnWaitWhileWalking, and without a pause here that froze the page for 15 s)
-        if (v.readyAt) await tripPause(250); else await interiorAwaitReady(v);
+        const asked = Date.now();
+        await interiorAwaitReady(v);
+        await interiorWaitBreath(asked);
         return true;
       }
       if (v && v.leaving) await Promise.race([v.done, tripPause(20000)]);

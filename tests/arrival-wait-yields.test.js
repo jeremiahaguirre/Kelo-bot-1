@@ -12,7 +12,7 @@ const cut = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); assert.o
 const north = read('js/workshopnorth.js'), inside = read('js/interiors.js'), post = read('js/postoffice.js');
 const CODE = cut(post, 'function waitForArrival(', '// Commit alongside') +
   cut(inside, 'function interiorAwaitReady(', 'function interiorShouldLeave(') +
-  cut(inside, 'const interiorBaseWait', '// While he sits at the cafe table') +
+  cut(inside, 'let interiorQuickAt', '// While he sits at the cafe table') +
   cut(north, 'async function wnWaitWhileWalking(', '// The visit: walk to its south door');
 
 // The turns of the clock (timers) the page gets in 5 s of game time; the clock
@@ -44,7 +44,7 @@ test('he sits inside on another trip: the page goes on meanwhile', async () => {
   const visit = { key: 'cyber', leaving: false, readyAt: 1, ready: Promise.resolve(true), done: new Promise(() => {}) };
   const r = await waited(visit, { x: -7, z: 3 }, { x: -7, z: 3 });
   assert.equal(r.done, false, 'it did not run its whole 15 s in one go');
-  assert.ok(r.turns >= 15 && r.turns < 100, `a pause between two looks (${r.turns} in 5 s)`);
+  assert.ok(r.turns >= 15 && r.turns < 200, `a pause between two looks (${r.turns} in 5 s)`);
 });
 
 test('he stands at the end of another walk: the page goes on meanwhile', async () => {

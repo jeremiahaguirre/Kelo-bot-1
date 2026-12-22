@@ -115,6 +115,21 @@ describe('his outdoor gloves (js/leathergloves.js)', () => {
     assert.equal(await go(place, false), ''); runInCtx(c, 'carriedObject = {}'); assert.equal(await go(place, true), ''); runInCtx(c, 'carriedObject = null');
     assert.equal(await go(place, true), 'off cut storeCut'); assert.equal(await go(take('A watering can'), false), '');
   });
+  it('BUG-182: a job with glass or sheet metal keeps the cut pair on from its first Storehouse visit to its end', async () => {
+    const c = load();
+    runInCtx(c, `var carriedObject = null, worn = null, owned = true, state = {}, workGloves = { leather: { kind: 'leather' }, cut: { kind: 'cut' } }, workGloveWorn = () => worn, supplyOwned = () => owned, requestSupplies = (d, l) => LOG.push('asks ' + l), goIndoors = async (k, jobs) => { await gloveInStore({}, jobs, {}, false); await gloveInStore({}, jobs, {}, true); };
+      glovePlacesBuild = () => { for (const p of Object.values(GLOVE_PLACES)) p.model = {}; };
+      var workGloveOn = async (x, kind) => { LOG.push('on ' + kind + ' ' + x.place.key); worn = workGloves[kind]; worn.key = x.place.key; return true; }, workGloveOff = async x => { LOG.push('off ' + worn.kind + ' ' + x.place.key); worn = null; return true; };`);
+    const run = code => runInCtx(c, `(async () => { ${code} })().then(() => { const l = LOG.join(', '); LOG.length = 0; return l; })`);
+    const trip = n => `for (const l of [false, true]) await gloveInStore({}, [{ mode: 'asrs-take', itemName: '${n}' }], {}, l);`;
+    for (const n of ['Tempered glass glazing panels 24 × 48 in.', '14 aluminium sheet panels', 'Corrugated metal roof panels, 8 ft', 'Galvalume roof sheet 29-ga × 8.5 m']) assert.equal(runInCtx(c, `gloveJob(['Roofing screws', ${JSON.stringify(n)}])`), 'cut', n);
+    assert.equal(await run('await gloveJobOn();'), 'on cut storeCut'); assert.equal(await run('await gloveJobOn();'), '');
+    assert.equal(await run(trip('A cordless drill') + trip('A steel shovel')), '', 'on through every other trip of the job');
+    assert.equal(await run("gloveJobDone(); await goIndoors('storehouse', [{ mode: 'gloves' }]);"), 'off cut storeCut');
+    assert.equal(runInCtx(c, "gloveJob(['Cedar boards', 'A box of nails'])"), null); assert.equal(await run('await gloveJobOn();'), '');
+    assert.equal(await run("owned = false; gloveJob('8 tempered glass panels'); await gloveJobOn(); gloveJobDone();"), 'asks cutGloves');
+    for (const [f, n] of [['assembly', 1], ['projects', 1], ['farm', 1]]) { const src = fs.readFileSync(path.join(ROOT, 'js', f + '.js'), 'utf8'); assert.equal(src.split('await gloveJobOn()').length - 1, n, f); assert.ok(src.includes('gloveJobDone()'), f); }
+  });
   it('the hooks are where he passes: the Storehouse trip, the snow shovel, the quarry shift; off before a machine job or LA', () => {
     const b = src('js/basements.js'); assert.match(b, /gloveInStore\(site, walked, cur, false\)[\s\S]*asrsTakeJob\(site, job, cur\)[\s\S]*gloveInStore\(site, walked, cur, true\)/);
     assert.match(src('js/snowwork.js'), /gloveAtPlace\('snow', true\)[\s\S]*snowShovelTake\(true\)[\s\S]*snowShovelTake\(false\)[\s\S]*gloveAtPlace\('snow', false\)/);

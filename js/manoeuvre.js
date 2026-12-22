@@ -93,10 +93,10 @@ function manDistMap(goal, blocked, cost) {
       d[g] = 0;
       const hf = [0], hi = [g];
       const push = (f, i) => { let q = hf.length; hf.push(f); hi.push(i); while (q > 0) { const p = (q - 1) >> 1; if (hf[p] <= f) break; hf[q] = hf[p]; hi[q] = hi[p]; q = p; } hf[q] = f; hi[q] = i; };
-      const pop = () => { const top = hi[0], tf = hf[0], lf = hf.pop(), li = hi.pop(), n = hf.length; if (n) { let q = 0; for (;;) { const a = 2 * q + 1, b = a + 1; let m = q, mf = lf; if (a < n && hf[a] < mf) { m = a; mf = hf[a]; } if (b < n && hf[b] < mf) { m = b; mf = hf[b]; } if (m === q) break; hf[q] = hf[m]; hi[q] = hi[m]; q = m; } hf[q] = lf; hi[q] = li; } return [top, tf]; };
-      let it = 0;
+      const pop = () => { const top = hi[0], tf = hf[0], lf = hf.pop(), li = hi.pop(), n = hf.length; if (n) { let q = 0; for (;;) { const a = 2 * q + 1, b = a + 1; let m = q, mf = lf; if (a < n && hf[a] < mf) { m = a; mf = hf[a]; } if (b < n && hf[b] < mf) { m = b; mf = hf[b]; } if (m === q) break; hf[q] = hf[m]; hi[q] = hi[m]; q = m; } hf[q] = lf; hi[q] = li; } popF = tf; return top; };
+      let it = 0, popF = 0;
       while (hf.length && it++ < N * 3) {
-        const [cur, f] = pop();
+        const cur = pop(), f = popF;
         if (f > d[cur] + 1e-6) continue;
         if (f > 90) break;
         const c0 = cur % C, r0 = (cur / C) | 0;
@@ -379,6 +379,11 @@ function manPose(dt) {
       // (still being planned: a slice of the search each frame, standing still; none found: on with the driving,
       // which re-plans its route and falls back to its turn legs)
       if (T.pending) {
+        // (one slice a frame: a slow frame owes several steps, and a slice in each made the next frame slow as well, so
+        // a plan of a second held the screen at 7 frames a second)
+        const frame = typeof keloSim !== 'undefined' ? keloSim.lastT : null;
+        if (frame !== null && T.pending.frame === frame) return { x: T[0].x, z: T[0].z, h: T[0].h, v: 0, rev: false };
+        T.pending.frame = frame;
         const r = T.pending.step(MAN_SLICE_MS);
         if (r.done && r.traj) Object.assign(M, { traj: r.traj, i: 0, s: 0, v: 0, pause: 0 });
         else if (r.done) { if (r.failed) manRememberFailed(T.from, T.goal); M.traj = null; if (typeof currentPathKey !== 'undefined') currentPathKey = ''; return null; }

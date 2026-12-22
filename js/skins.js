@@ -709,10 +709,10 @@ const KELO_SKINS = [
       tab.add(keloMesh(keloRoundedBox(0.26, 0.02, 0.016, 0.006, 0.003), gold, { pos: [0, -0.41, 0.002] }));
       add(R.body, tab); R.tabard = tab;
       const cape = new THREE.Group(); cape.position.set(0, 0.57, -0.19);
-      const cg = new THREE.PlaneGeometry(0.62, 1.0, 1, 8); cg.translate(0, -0.5, 0);
+      const cg = new THREE.PlaneGeometry(0.62, 1.0, 6, 10); cg.translate(0, -0.5, 0);
       const pos = cg.attributes.position; for (let i = 0; i < pos.count; i++) { const y = pos.getY(i); pos.setX(i, pos.getX(i) * (1 + -y * 0.35)); pos.setZ(i, -Math.abs(pos.getX(i)) * 0.15); }
       cg.computeVertexNormals();
-      cape.add(keloMesh(cg, cloth));
+      cape.add(keloMesh(cg, typeof clothSway === 'function' ? clothSway(cloth.clone(), { edge: 'y', at: 0, len: 1, give: 0.035 }) : cloth)); // (hangs loose: js/matterstate.js)
       [-1, 1].forEach(s => cape.add(keloMesh(new THREE.CylinderGeometry(0.04, 0.04, 0.02, 16).rotateX(Math.PI / 2), gold, { pos: [s * 0.24, 0, 0.01] })));
       add(R.body, cape); R.cape = cape;
     },

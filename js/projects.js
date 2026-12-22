@@ -934,8 +934,7 @@ async function projectForkliftOut(p, plan, wip, to) {
           say(`Couldn't line the forklift up`, `I couldn't line the forklift up with the ${name}. It waits in the bay for now.`); return false;
         }
         // (the forks set to the load's width by hand, at the fork tips, if they are not already)
-        if (!(await projectSetForks(v, fit.side, ry0))) return false;
-        if (stopped()) return false;
+        if (!(await projectSetForks(v, fit.side, ry0)) || stopped()) return false;
         await projectSeat(v);
         const hIn = projectMastFor(v, fit.y);
         try {

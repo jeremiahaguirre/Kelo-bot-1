@@ -85,32 +85,31 @@ function findVehicle(kind) {
       return state.vehicles.find(v => v.kind === kind) || null;
     }
 
+// How much room each kind takes where it stands, as drawn (units: length, width, how far its middle is ahead of its point), for one
+// whose model is not in yet (measured in the game, 2026-12-22)
+const PARK_ROOM = { truck: [12.85, 5.05, 0.34], pickup: [7.75, 3.4, -0.2], excavator: [11.3, 4.4, 3.17], mixer: [15.3, 5.25, -1.9], dozer: [8.7, 5.3, 0.2], grader: [16.2, 5.55, -1], soilroller: [6.6, 3.7, -0.2], tandemroller: [4.05, 2.35, 0],
+  paver: [9.45, 5, -0.3], wrecker: [16.4, 5.15, 0], farmtractor: [7.9, 4.05, 0.25], farmbigtractor: [13.5, 7.15, 0.2], combine: [14.4, 6.5, -0.8], graintruck: [13, 5.1, 0], boat: [6, 2.6, 0], trailer: [7.1, 2.7, 0.65], snowmobile: [4.7, 2.35, 0],
+  bike: [3.75, 2.35, 0], scooter: [2, 1.1, 0], forklift: [6, 2.4, 0], kart: [3, 2.2, 0], lowloader: [25.8, 5.2, -6.25] };
+const PARK_GAP = 0.2;   // (what is kept between two of them: the yard's two pickup bays are 0.25 u apart)
+function parkRoomOf(kind, v) {
+      const m = v && typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[v.id] : null, E = m && typeof vsExtent === 'function' ? vsExtent(v.id, m) : null;
+      if (E) return [E.x1 - E.x0, E.half * 2, (E.x0 + E.x1) / 2];
+      return PARK_ROOM[kind] || [7.5, 3, 0];
+    }
+function parkRoomBox(room, x, z, rot) {
+      const c = Math.cos(rot || 0), s = Math.sin(rot || 0);
+      return { x: x + c * room[2], z: z - s * room[2], ux: c, uz: -s, hl: room[0] / 2, hw: room[1] / 2 };
+    }
+// Would a vehicle of this type stand in another one at (x, z, rotY)? By the room each really takes. (By distances between their
+// middles a snowmobile's place lay inside the pickup's bay, and the pickup could not get out, BUG-233)
 function parkingSlotOccupied(x, z, type, others, rotY) {
-      const heavyIn = typeof PARK_HEAVY !== 'undefined' && type && PARK_HEAVY.has(type.kind);
-      const minDist = type && type.mode === 'air' ? PAD_RADIUS : (heavyIn ? 3.5 : 2.2);
-      let inHalfLen = 0, inHalfWid = 2.0, inCx = 0;
-      if (heavyIn) {
-        const sample = typeof drvSize === 'function' ? (state.vehicles || []).find(v => v.kind === type.kind && vehicleMeshes[v.id]) : null;
-        if (sample) {
-          const d = drvSize(sample, vehicleMeshes[sample.id]);
-          inHalfLen = d.len / 2; inHalfWid = d.half; inCx = d.cx;
-        } else {
-          inHalfLen = (typeof PARK_KIND_LEN !== 'undefined' && PARK_KIND_LEN[type.kind] ? PARK_KIND_LEN[type.kind] : 9) / 2;
-        }
-      }
+      const minDist = type && type.mode === 'air' ? PAD_RADIUS : 1.2, kind = type && type.kind;
+      const same = (state.vehicles || []).find(v => v.kind === kind && typeof vehicleMeshes !== 'undefined' && vehicleMeshes[v.id]);
+      const mine = type ? parkRoomBox(parkRoomOf(kind, same), x, z, rotY) : null;
       return others.some(o => {
+        if (!o || !Number.isFinite(o.x)) return false;
         if (Math.hypot(o.x - x, o.z - z) < minDist) return true;
-        if (typeof parkCovers === 'function' && typeof PARK_HEAVY !== 'undefined' && PARK_HEAVY.has(o.kind) && parkCovers(o, x, z, 1.0)) return true;
-        if (heavyIn) {
-          if (rotY !== undefined && rotY !== null) {
-            const dx = o.x - x, dz = o.z - z;
-            const lx = dx * Math.cos(rotY) - dz * Math.sin(rotY), lz = dx * Math.sin(rotY) + dz * Math.cos(rotY);
-            if (Math.abs(lx - inCx) < inHalfLen + 1.0 && Math.abs(lz) < inHalfWid + 1.0) return true;
-          } else if (Math.hypot(o.x - x, o.z - z) < inHalfLen + 1.0) {
-            return true;
-          }
-        }
-        return false;
+        return Boolean(mine && typeof vsInto === 'function' && vsInto(mine, parkRoomBox(parkRoomOf(o.kind, o), o.x, o.z, o.rotY), PARK_GAP) > 0);
       });
     }
 
@@ -137,7 +136,7 @@ function overflowParkingSlot(slots, type, others) {
         }
       }
       const spacing = type && type.mode === 'air' ? PAD_RADIUS * 2.2 : (typeof PARK_HEAVY !== 'undefined' && type && PARK_HEAVY.has(type.kind) ? 6.4 : 3.6);
-      const land = type && type.mode === 'land' && !(typeof PARK_HEAVY !== 'undefined' && PARK_HEAVY.has(type.kind));
+      const land = type && (type.mode === 'land' || type.mode === 'snow') && !(typeof PARK_HEAVY !== 'undefined' && PARK_HEAVY.has(type.kind));
       for (let ring = 1; ring <= 12; ring++) {
         for (let dx = -ring; dx <= ring; dx++) {
           for (let dz = -ring; dz <= ring; dz++) {
@@ -717,16 +716,51 @@ function boatOarFrame(v, u, rs, riding, moving, speedAbs, dt) {
         if (u.oarR) u.oarR.rotation.set(0, 0, 0);
       }
     }
+// The headlight's light on the ground ahead of a ridden vehicle at night: a soft beam, 5 m long, laid on what is drawn
+// there, point by point. (A flat disc over the bare ground lay under the road; over the road's middle, its crown and
+// slope cut it to a hard-edged sickle: BUG-20.)
+const VEH_BEAM = { len: 5 * 1.6, near: 0.35, w0: 0.5, w1: 2.4, nu: 8, nv: 6, up: 0.04 };
+let vehBeamTex = null;
+function vehHeadPoolMake() {
+      if (!vehBeamTex) {
+        const n = 64, d = new Uint8Array(n * n * 4);
+        for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+          // (u along the beam, v across it: up quickly from the wheel, away slowly ahead, soft to nothing at every edge)
+          const u = (i + 0.5) / n, v = Math.abs((j + 0.5) / n * 2 - 1), a = Math.min(1, u / 0.22), b = Math.max(0, 1 - Math.max(0, u - 0.22) / 0.78), c = Math.cos(v * Math.PI / 2);
+          d.fill(Math.round(255 * a * a * (3 - 2 * a) * b * b * c * c), (j * n + i) * 4, (j * n + i) * 4 + 4);
+        }
+        vehBeamTex = new THREE.DataTexture(d, n, n, THREE.RGBAFormat);
+        vehBeamTex.magFilter = vehBeamTex.minFilter = THREE.LinearFilter; vehBeamTex.needsUpdate = true;
+      }
+      const B = VEH_BEAM, g = new THREE.PlaneGeometry(1, 1, B.nu, B.nv);
+      g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), B.len);   // (its points move every frame, never further than this)
+      const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xfef3c7, map: vehBeamTex, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+        polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }));   // (the road surfaces are drawn with -2 to -3 of it, in front of what lies close over them)
+      m.raycast = () => {};   // (light: nothing to bump into, click or keep a camera off)
+      return m;
+    }
+// x, z: where the lamp is; fx, fz: ahead
+function vehHeadPoolPlace(pool, x, z, fx, fz) {
+      const B = VEH_BEAM, at = pool.geometry.attributes.position, cx = x + fx * B.len / 2, cz = z + fz * B.len / 2, y0 = keloFloorAt(cx, cz);
+      pool.position.set(cx, y0 + B.up, cz);
+      for (let j = 0, k = 0; j <= B.nv; j++) for (let i = 0; i <= B.nu; i++, k++) {
+        const u = i / B.nu, s = (j / B.nv * 2 - 1) * (B.w0 + (B.w1 - B.w0) * u) , f = B.near + (B.len - B.near) * u;
+        const px = x + fx * f - fz * s, pz = z + fz * f + fx * s;
+        at.setXYZ(k, px - cx, keloFloorAt(px, pz) - y0, pz - cz);
+      }
+      at.needsUpdate = true;
+    }
 // The boat he rides has its oars posed before his pose each frame (js/scene.js calls finishKeloPose, which reads
 // the grips through js/kelo-clips.js keloClipRideReach, before the frame hooks run vehicleRideFrame): posed
 // after it, his hands trailed the oars by a frame (about 4.5 cm, fix/std-blender-kelo)
 let boatOarLastNow = 0;
+function vehWheelTurn(s, turn) { s.o.rotation.z = s.base - turn; s.o.userData.turned = turn; }
 function boatOarsBeforePose() {
       const now = performance.now(), raw = boatOarLastNow ? (now - boatOarLastNow) / 1000 : 1 / 60;
       boatOarLastNow = now;
       const v = state.riding && (state.vehicles || []).find(x => x.id === state.riding), m = v && vehicleMeshes[v.id];
       const rs = m && vehicleRideStates.get(m), n = rs && rs.oarNext;
-      if (rs && rs.steerNext === v) rs.steering.forEach(s => { s.o.rotation.z = s.base - rs.steer * 5; });
+      if (rs && rs.steerNext === v) rs.steering.forEach(s => vehWheelTurn(s, rs.steer * 5));
       if (!n || n.v !== v || raw <= 0 || raw > 0.5) return;
       boatOarFrame(v, n.u, rs, true, n.moving, n.speedAbs, Math.min(0.05, Math.max(1 / 120, raw)));
     }
@@ -759,7 +793,7 @@ function vehicleRideFrame(now) {
       const dt = Math.min(0.05, Math.max(1 / 120, rawDt));
       _vehTickDust(dt);
       const t = now / 1000;
-      const isDark = typeof worldHour === 'number' && (worldHour < 6.5 || worldHour > 18.5);
+      const hourNow = typeof worldNow === 'function' ? worldNow().hour : 12, isDark = hourNow < 6.5 || hourNow > 18.5;
       for (const v of state.vehicles) {
         const m = vehicleMeshes[v.id];
         if (!m || !m.parent) continue;
@@ -786,7 +820,7 @@ function vehicleRideFrame(now) {
         rs.front.forEach(w => { w.rotation.y = rs.steer; });
         // (the wheel he holds is turned before his pose, boatOarsBeforePose: turned here, after it, his hands trailed its grips a frame)
         if (riding && rs.steering.length && typeof vehicleKeloPoseBase === 'function') rs.steerNext = v;
-        else rs.steering.forEach(s => { s.o.rotation.z = s.base - rs.steer * 5; });
+        else rs.steering.forEach(s => vehWheelTurn(s, rs.steer * 5));
         // Stand-up e-scooter steered T-bar, kickstand, headlight/taillight & deck LEDs
         if (m.userData.standRide) {
           if (m.userData.steerPivot) m.userData.steerPivot.rotation.y = rs.steer * 0.65;
@@ -860,17 +894,8 @@ function vehicleRideFrame(now) {
           }
           if (typeof scene !== 'undefined' && scene) {
             if (riding && isDark && moving) {
-              if (!rs.headPool) {
-                rs.headPool = new THREE.Mesh(
-                  new THREE.CircleGeometry(1.8, 16),
-                  new THREE.MeshBasicMaterial({ color: 0xfef3c7, transparent: true, opacity: 0.18, depthWrite: false })
-                );
-                rs.headPool.rotation.x = -Math.PI / 2;
-                scene.add(rs.headPool);
-              }
-              const hx = m.position.x + fx * (rs.halfBase + 2.1);
-              const hz = m.position.z + fz * (rs.halfBase + 2.1);
-              rs.headPool.position.set(hx, getIslandGroundHeight(hx, hz) + 0.06, hz);
+              if (!rs.headPool) { rs.headPool = vehHeadPoolMake(); scene.add(rs.headPool); }
+              vehHeadPoolPlace(rs.headPool, m.position.x + fx * rs.halfBase, m.position.z + fz * rs.halfBase, fx, fz);
               rs.headPool.visible = true;
             } else if (rs.headPool) {
               rs.headPool.visible = false;
@@ -1159,6 +1184,10 @@ const ARTIC_NEAR = 150;   // units: within this of a posed stop, an articulated 
 function waitForDriveArrival(maxMs = 600000, stallMs = 40000, onCheck = null) {
       return new Promise(resolve => {
         const t0 = driveGameMs();
+        // (the scooter to its own dock: its turn is driven to the end. Near enough was up to 3.4 u out in the yard's road by the
+        // corner, where the mixer then could not get round: 0 of 3, and 60 of 60 with it at its dock. The stop beside it is 1.2 u off, vehicleDestination)
+        const small = (state.vehicles || []).find(o => o.id === state.riding && o.kind === 'scooter'), dock = small && typeof homeBayFor === 'function' ? homeBayFor(small) : null;
+        const docking = Boolean(dock && Math.hypot(state.targetPos.x - dock.x, state.targetPos.z - dock.z) < 2);
         let best = Infinity, lastAt = t0, last = { x: state.botPos.x, z: state.botPos.z };
         const check = () => {
           const tp = state.targetPos, p = state.botPos, now = driveGameMs();
@@ -1171,7 +1200,7 @@ function waitForDriveArrival(maxMs = 600000, stallMs = 40000, onCheck = null) {
           // facing away, drove off to turn round 10 u away, came back, and again, then gave up: 94 s)
           const posedNow = typeof manPoseGoal !== 'undefined' && manPoseGoal;
           const detour = manoeuvring || (state.riding && typeof drvState !== 'undefined' && drvState.turnSpot);
-          if (detour && !posedNow && !(manoeuvring && manState.traj.exact) && state.ridingMode === 'land' && d < DRIVE_NEAR_UNPOSED) {
+          if (detour && !posedNow && !docking && !(manoeuvring && manState.traj.exact) && state.ridingMode === 'land' && d < DRIVE_NEAR_UNPOSED) {
             state.targetPos = { x: p.x, z: p.z };
             if (typeof drvState !== 'undefined') drvState.turnSpot = null;
             if (typeof drvNote === 'function') drvNote('near-enough', { d: +d.toFixed(2) });
@@ -1441,7 +1470,7 @@ function vehFramesRunning() {
       if (typeof document !== 'undefined' && document.hidden) return false;
       return vehFrameSeen > 0 && Date.now() - vehFrameSeen < VEH_NO_FRAMES_MS;
     }
-async function vehWaitClimb(maxMs = 6000) {
+async function vehWaitClimb(maxMs = 12000) {
       const t0 = driveGameMs();
       while (vehClimb && driveGameMs() - t0 < maxMs && vehFramesRunning()) await new Promise(r => setTimeout(r, 50));
       // (held past the limit: the rest of the way at once, as before)
@@ -1468,19 +1497,19 @@ function balloonPropaneUnits(v, gameMs) {
       const pct = worldS / (BALLOON_TANK_HOURS * 3600) * 100;
       return pct / (typeof fuelPerUnit === 'function' ? fuelPerUnit(v) : 0.9);
     }
-// Until he is in the seat (his climb-in clip, js/kelo-cab.js keloCabBoarding): at most 6 s of game time
-async function vehWaitBoarded(maxMs = 6000) {
+// Until he is in the seat (his climb-in clip, js/kelo-cab.js keloCabBoarding): at most 12 s of game time
+async function vehWaitBoarded(maxMs = 12000) {
       const t0 = driveGameMs();
       while (typeof keloCabBoarding === 'function' && keloCabBoarding() && driveGameMs() - t0 < maxMs) await new Promise(r => setTimeout(r, 50));
     }
-// Until he has climbed out of the last cab (the 'drive' clip's 'out' phase, js/kelo-clips.js): at most 6 s of
+// Until he has climbed out of the last cab (the 'drive' clip's 'out' phase, js/kelo-clips.js): at most 12 s of
 // game time. A drive right after a drive (flyBalloon's way home 1.5 s after the way out, a practice session's
 // laps) put him back on mid climb-out, and a wind crash then moved him 41-58 cm a frame (Kelo #13).
 function keloClimbingOut() {
       const c = typeof keloClip !== 'undefined' && keloClip ? keloClip.cur : null;
       return Boolean(c && c.A && c.A.name === 'drive' && c.phase === 'out');
     }
-async function vehWaitClimbedOut(maxMs = 6000) {
+async function vehWaitClimbedOut(maxMs = 12000) {
       const t0 = driveGameMs();
       while (keloClimbingOut() && driveGameMs() - t0 < maxMs) await new Promise(r => setTimeout(r, 50));
     }
@@ -1488,6 +1517,50 @@ async function driveVehicle(v, target, label, opts = {}) {
       if (vehDriveRunning) return false;
       vehDriveRunning = v && v.id || true;
       try { return await driveVehicleRun(v, target, label, opts); } finally { vehDriveRunning = null; }
+    }
+// Driven past a point on the way, not stopped on it: on to the next once it is near enough for its turning circle (the
+// last one closer), or past it. Waited for to the metre, the mixer circled the point: every curve planned to it ends
+// further along, so it turned round again, 38 to 68 u each time, for 90 s a point (BUG-183, live at (132, -22)).
+const DRIVE_PAST_STALL_MS = 30000;
+async function drivePassing(v, wp, last = false) {
+      const mesh = vehicleMeshes[v.id], me = typeof drvSize === 'function' && mesh ? drvSize(v, mesh) : null, wide = Math.max(8, ((me && me.turnR) || 0) + 1);
+      state.targetPos = { x: wp.x, z: wp.z };
+      let best = Infinity, bestAt = driveGameMs();
+      while (state.riding === v.id && vehFramesRunning()) {
+        const d = Math.hypot(wp.x - state.botPos.x, wp.z - state.botPos.z), now = driveGameMs();
+        if (d < (last ? Math.max(2, arrivalNear(state.targetPos)) : wide) || (best < wide && d > best + 3)) return true;
+        if (d < best - 0.4) { best = d; bestAt = now; }
+        if (now - bestAt > DRIVE_PAST_STALL_MS) return false;
+        await new Promise(r => setTimeout(r, 50));
+      }
+      return false;
+    }
+// A crawler turned on the spot to face h (js/manoeuvre.js manSpinTo); nothing for any other vehicle, or with no room
+async function driveManoeuvre(v, ms = 40000) {
+      const t0 = driveGameMs();
+      while (manState.traj && state.riding === v.id && vehFramesRunning() && driveGameMs() - t0 < ms) await new Promise(r => setTimeout(r, 50));
+    }
+async function driveSpin(v, h) {
+      const mesh = vehicleMeshes[v.id], me = state.riding === v.id && mesh && typeof manSpinTo === 'function' && typeof drvSize === 'function' ? drvSize(v, mesh) : null;
+      if (!me || !me.tracked || Math.abs(manWrap(state.botRotY - h)) < 0.05 || !manSpinTo(state.botPos, state.botRotY, h, me)) return false;
+      await driveManoeuvre(v);
+      return true;
+    }
+// Where it has no room to turn on its spot (the garage hall's yard) it turns a few units out and goes in straight (BUG-213)
+async function driveSpinFirst(v, target, h) {
+      const mesh = vehicleMeshes[v.id], me = mesh && typeof manSpinPlace === 'function' && typeof drvSize === 'function' ? drvSize(v, mesh) : null;
+      const at = me && me.tracked ? manSpinPlace(state.botPos, target, h, me) : null;
+      if (!at) return;
+      state.targetPos = { x: at.x, z: at.z };
+      await waitForDriveArrival();
+      if (state.riding !== v.id || Math.hypot(state.botPos.x - at.x, state.botPos.z - at.z) > 1.5) return;
+      const line = Math.atan2(target.x - state.botPos.x, target.z - state.botPos.z) + (at.d > 0 ? Math.PI : 0);
+      state.targetPos = { ...state.botPos };
+      await driveSpin(v, line);
+      if (state.riding !== v.id || Math.abs(manWrap(state.botRotY - line)) > 0.1) return;
+      state.targetPos = { x: target.x, z: target.z };
+      manSpinRun(state.botPos, target, at.d);
+      await driveManoeuvre(v);
     }
 async function driveVehicleRun(v, target, label, opts = {}) {
       const driveStartedAt = Date.now();
@@ -1550,7 +1623,8 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       const lead = opts && opts.lineUp && Number.isFinite(opts.rotY) && type.mode === 'land' && !type.articulated
         ? { x: target.x - Math.cos(opts.rotY) * opts.lineUp, z: target.z + Math.sin(opts.rotY) * opts.lineUp } : null;
       const onBridge = p => typeof railBridgeRawSurfaceAt === 'function' && typeof laExpansionOn === 'function' && laExpansionOn() && railBridgeRawSurfaceAt(p.x, p.z) !== null;
-      for (const wp of (typeof plantLoopWaypoints === 'function' && !(opts && opts.rig && opts.rig.load) && !onBridge(target) && !onBridge(state.botPos) ? plantLoopWaypoints(v, type, state.botPos, lead || target) : [])) { state.targetPos = { x: wp.x, z: wp.z }; if ((await waitForArrival(90000)) === false && state.riding !== v.id) break; }
+      const loopWay = typeof plantLoopWaypoints === 'function' && !(opts && opts.rig && opts.rig.load) && !onBridge(target) && !onBridge(state.botPos) ? plantLoopWaypoints(v, type, state.botPos, lead || target) : [];
+      for (let i = 0; i < loopWay.length && state.riding === v.id; i++) await drivePassing(v, loopWay[i], i === loopWay.length - 1);
       // (opts.rig, js/rigplan.js: a planned stop on one of its poses, a tow truck to what it lifts or to the shop with it on)
       const rigged = opts && opts.rig && type.mode === 'land' && typeof rigDrive === 'function' ? await rigDrive(v, target, opts.rig) : null;
       // An articulated rig with a pose to reach drives a forward-only path at its turning circle (js/lowloader.js
@@ -1586,7 +1660,7 @@ async function driveVehicleRun(v, target, label, opts = {}) {
         // south, its way behind it, 105 u: it swung wide on the plain route and gave up, 'stuck')
         const posed0 = opts && Number.isFinite(opts.rotY) && typeof articRoute === 'function';
         if (Math.hypot(g.x - state.botPos.x, g.z - state.botPos.z) > 160
-          || (posed0 && !articRoute(v, artA, { x: state.botPos.x, z: state.botPos.z, h: state.botRotY }, { x: g.x, z: g.z, h: opts.rotY + Math.PI / 2 }).length)) {
+          || (posed0 && !(await articRouteSlow(v, artA, { x: state.botPos.x, z: state.botPos.z, h: state.botRotY }, { x: g.x, z: g.z, h: opts.rotY + Math.PI / 2 })).length)) {
           const from = { x: state.botPos.x, z: state.botPos.z, h: state.botRotY }, partial0 = currentPathPartial;
           if (typeof drvState !== 'undefined') drvState.noLeadIn = true;
           let route;
@@ -1597,7 +1671,7 @@ async function driveVehicleRun(v, target, label, opts = {}) {
           // in. Live: the screen plant loaded in a 12 u lane, the plain route turned west at its end and the trailer's
           // middle ran onto the corner, 'no-room-for-the-rig')
           const ext = typeof llExt === 'function' && v.kind === 'lowloader' ? llExt(v) : 0;
-          const lead = ok ? (ext > 0 ? articLeadIn(v, artA, from, route, 0) : articLeadIn(v, artA, from, route)) : [];
+          const lead = ok ? await (ext > 0 ? articLeadInSlow(v, artA, from, route, 0) : articLeadInSlow(v, artA, from, route)) : [];
           if (lead.length) { await articFollowPts(lead); state.targetPos = { ...state.botPos }; currentPathKey = ''; }
         }
       }
@@ -1615,7 +1689,8 @@ async function driveVehicleRun(v, target, label, opts = {}) {
             if (state.riding !== v.id || (state.walkBlocked && state.walkBlocked.at >= driveStartedAt)) break;
             if (d <= ARTIC_NEAR && tried - d >= 10) {
               tried = d;
-              const pts = articRoute(v, artA, { x: state.botPos.x, z: state.botPos.z, h: state.botRotY }, { x: g.x, z: g.z, h });
+              // (planned while it rolls on, a few units at most: the points are 8 u apart and taken from 8 u off)
+              const pts = await articRouteSlow(v, artA, { x: state.botPos.x, z: state.botPos.z, h: state.botRotY }, { x: g.x, z: g.z, h });
               if (pts.length) { near = pts; break; }
             }
             if (d < 8) break;
@@ -1628,7 +1703,7 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       let runIn = false;
       if (artA && opts && Number.isFinite(opts.rotY) && typeof articRoute === 'function') {
         const g = opts.via || target, h = opts.rotY + Math.PI / 2;
-        const pts = near || articRoute(v, artA, { x: state.botPos.x, z: state.botPos.z, h: state.botRotY }, { x: g.x, z: g.z, h });
+        const pts = near || await articRouteSlow(v, artA, { x: state.botPos.x, z: state.botPos.z, h: state.botRotY }, { x: g.x, z: g.z, h });
         // (a straight run-in from the via to the stop, dead ahead on the pose's heading: driven on along the same
         // line, point by point, the last within 1.5 units. Planned afresh from the via, a stop off the route grid
         // stalled it: live, the loaded-for-the-road rig at the via 36 units short, 'stuck')
@@ -1655,6 +1730,7 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       }
       const posed = !runIn && !linedUp && opts && Number.isFinite(opts.rotY) && !towArtic && type.mode === 'land' && typeof manSetPoseGoal === 'function';
       if (posed && opts.via) { state.targetPos = { x: opts.via.x, z: opts.via.z }; await waitForDriveArrival(); }
+      if (posed && rigged === null) await driveSpinFirst(v, target, opts.rotY + Math.PI / 2);
       if (posed) manSetPoseGoal({ x: target.x, z: target.z, rotY: opts.rotY });
       if (rigged === null) try {
         state.targetPos = vehicleDestination(v, type, target, posed);
@@ -1673,6 +1749,8 @@ async function driveVehicleRun(v, target, label, opts = {}) {
             await waitForDriveArrival(300000, 40000);
           }
         }
+        // (a crawler still not facing its way: round on the spot)
+        if (posed && Math.hypot(state.botPos.x - target.x, state.botPos.z - target.z) < 3) await driveSpin(v, opts.rotY + Math.PI / 2);
       } finally {
         if (posed) manSetPoseGoal(null);
       }

@@ -994,7 +994,8 @@ function maintLiftPlace(tow, v, rear, what, i) {
       m.updateMatrixWorld(true);
       const U = 1.6, l = new THREE.Vector3(), r = new THREE.Vector3(), a = m.rotation.y, sx = Math.sin(a), sz = Math.cos(a);   // (its own sideways)
       if (lever) {
-        const q = i * WRECKER_LEVERS.z * U, out = i * (WRECKER_LEVERS.z + 0.43) * U, p = m.localToWorld(new THREE.Vector3(WRECKER_LEVERS.x * U, 0, out));
+        const q = i * WRECKER_LEVERS.z * U, out = i * (WRECKER_LEVERS.z + 0.37) * U,   // (within his reach also when he stands a hand's breadth off the spot: 0.43 left 20.8 cm, BUG-143)
+          p = m.localToWorld(new THREE.Vector3(WRECKER_LEVERS.x * U, 0, out));
         // (one hand on a lever each: the left and the right one, js/kelo-ik.js keloReachSides sorts out which is whose)
         return { x: p.x, z: p.z, face: Math.atan2(-i * sx, -i * sz), hands: () => {
           m.localToWorld(l.set((WRECKER_LEVERS.x - 0.06) * U, WRECKER_LEVERS.y * U, q)); m.localToWorld(r.set((WRECKER_LEVERS.x + 0.06) * U, WRECKER_LEVERS.y * U, q)); return { l, r };
@@ -1005,7 +1006,7 @@ function maintLiftPlace(tow, v, rear, what, i) {
       if (W.length < 2) return null;
       const ax = (rear ? Math.min : Math.max)(...W.map(w => w.x)), w = W.filter(q => Math.abs(q.x - ax) < 0.3 && Math.sign(q.z) === (i ? 1 : -1)).sort((p, q) => Math.abs(q.z) - Math.abs(p.z))[0];
       if (!w) return null;
-      const s = Math.sign(w.z), face = w.z + s * 0.12 * U, p = m.localToWorld(new THREE.Vector3(w.x, 0, face + s * 0.46 * U));
+      const s = Math.sign(w.z), face = w.z + s * 0.12 * U, p = m.localToWorld(new THREE.Vector3(w.x, 0, face + s * 0.4 * U));
       return { x: p.x, z: p.z, face: Math.atan2(-s * sx, -s * sz), low: true, hands: () => { m.localToWorld(l.set(w.x - 0.16, w.y + w.r * 0.75, face)); m.localToWorld(r.set(w.x + 0.16, w.y + w.r * 0.75, face)); return { l, r }; } };
     }
 // He walks there, turns to it, kneels for a low thing, and takes hold. False if he could not get there

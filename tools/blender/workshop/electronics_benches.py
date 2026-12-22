@@ -67,9 +67,9 @@ def bench():
         box('front', 0.40, -0.082 - i * 0.078, 0.272, 0.35, 0.072, 0.006, lam, d)
         box('pull', 0.40, -0.066 - i * 0.078, 0.281, 0.12, 0.008, 0.014, dark, d)
     # the earth point: a stud on the front edge for the wrist strap's cord
-    box('stud_box', -0.62, -0.022, D / 2 + 0.010, 0.07, 0.03, 0.022, dark, d, bevel=0.002)
-    for s in (-1, 1): tube('stud', (-0.62 + s * 0.018, -0.022, D / 2 + 0.020), (-0.62 + s * 0.018, -0.022, D / 2 + 0.028), 0.005, m=steel, parent=d, seg=12)
-    empty('ground', -0.602, -0.022, D / 2 + 0.028, d)
+    box('stud_box', 0.132, -0.022, D / 2 + 0.010, 0.07, 0.03, 0.022, dark, d, bevel=0.002)
+    for s in (-1, 1): tube('stud', (0.132 + s * 0.018, -0.022, D / 2 + 0.020), (0.132 + s * 0.018, -0.022, D / 2 + 0.028), 0.005, m=steel, parent=d, seg=12)
+    empty('ground', 0.150, -0.022, D / 2 + 0.028, d)
     join_by_material(b); join_by_material(d)
     export('esd-bench')
 

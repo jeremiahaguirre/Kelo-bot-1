@@ -11,6 +11,14 @@ Owns js/electronics*.js, js/additive.js, js/nitrilegloves.js, js/weld*.js, Works
 
 - LIVE SLA job to the end (random print failures switched off; in the run before, one came up): gloves on, fill, print started, gloves off, he leaves; on, print off and washed, off; on, into the cure, off; bare hands for the cured part, supports clipped, logged true, 3 collects. 0 page errors, no new hand target over 20 cm from his hands; its frames took 0.1 s or more, so jumps cannot be judged there (hand speed at most 3.3 m/s). Not run live: the powder jobs, PolyJet, the SLA enclosure.
 
+## Done by #2 (from f4f97ba on; f4f97ba itself = gloves + ws-plasma only, reported to the coordinator)
+- Floor 2 decision sent: fix-electronics-floor2-plan.md (A real line, recommended with the bench-top selective solder machine; B bench-top line). Jeremiah chooses; the machines themselves are untouched and still too small.
+- Built for both: esd bench (x 2.86, z -0.6) and scopebench (x 2.86, z 2.2), backs to the lift rail, elparts shelving on the south wall; tools/blender/workshop/electronics_benches.py; mat 9 cm under his elbows (EL_TOP). A saved job keeps its stop numbers: the microscope check is inside the AOI's stop (elScopeCheck).
+- Wrist strap (elStrap): on for the design, the microscope and the assembly, hung back before he walks. Live: his hand within 7 cm of the band on and off. keloLeftHand is the hand at the bench's +x; never read his own wrist inside a reach function (it gives the arm before it is bent).
+- LIVE pcbline (FDM) to the end before the strap was added: 0 page errors, 4 visits, no new hand target over 20 cm at the work. Its frames took 0.15 to 0.4 s, so jumps cannot be judged there. The last run with the strap in the whole job: not done.
+- Old save from main with the mill and the SLA enclosure half done (scripts/live-electronics-oldsave.cjs <old _site> <new _site>): loads, 0 page errors, the board collected, the gadget being screwed shut when the 240 s ran out.
+- Probe: look.cjs with fix-electronics-strap-probe.js.
+
 ## Next
 1. gloves2 (floor 2, beside the enclosure printers) not run live; it moves with the new layout.
 2. Floor 2 at real size (NOTHING built yet). Free floor: x -4.4 (open edge) to 3.85 (lift), z -7.35 to 7.35 = 5.1 x 9.2 m. Everything stands at z < -2: the front half is empty. Drawn now, mm W x H x D: esd 1000x1206x437, paste 688x1018x616, pnp 875x1081x662, reflow 1375x1031x616, aoi 688x1049x530, wave 1187x1187x616, encbench 1000x1206x437, pcbmill 545x1043x427, laser 688x1001x692. Far too small for the industrial machines they are named after.

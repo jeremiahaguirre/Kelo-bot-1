@@ -53,6 +53,7 @@ function elBenchFrame(what) {
       }));
       g.userData.machineModel = 'esd';
       g.userData.top = EL_TOP;
+      elStrapBuild(g);
       return g;
     }
 function elBenchModel() {
@@ -69,6 +70,75 @@ function elBenchModel() {
       elBenchProp(g, 'isp-clip', EL_DESK.clip);
       return g;
     }
+// --- The wrist strap: an elastic band on a cord to the bench's earth stud. It hangs from the stud; he takes it in
+// one hand, pulls it over the other to the wrist, wears it while he handles the parts, and hangs it back
+// before he walks off. The cord hangs between the stud and the band wherever that is.
+const EL_STRAP = { stud: [0.15, -0.022, 0.403], hang: 0.05, links: 12, worn: null };
+const _elP = new THREE.Vector3(), _elQ = new THREE.Vector3(), _elS = new THREE.Vector3(), _elR = new THREE.Quaternion(), _elMx = new THREE.Matrix4();
+function elStrapBuild(bench) {
+      const at = new THREE.Vector3(EL_STRAP.stud[0] * WSH_U, EL_TOP + EL_STRAP.stud[1] * WSH_U, EL_STRAP.stud[2] * WSH_U);
+      const band = new THREE.Group();
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.011, 8, 24), mmMat('blue')), snap = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.012, 12), mmMat('steel'));
+      ring.rotation.x = Math.PI / 2; ring.scale.z = 1.6;
+      snap.rotation.x = Math.PI / 2; snap.position.z = 0.062;
+      band.add(ring, snap);
+      const cord = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.0035, 0.0035, 1, 6), mmMat('dark'), EL_STRAP.links);
+      cord.frustumCulled = false;
+      bench.add(band, cord);
+      const st = bench.userData.strap = { band, cord, at, rest: new THREE.Vector3(at.x, at.y - EL_STRAP.hang * WSH_U, at.z + 0.03), bench };
+      band.position.copy(st.rest); band.rotation.x = Math.PI / 2;
+      elStrapCord(st);
+      return st;
+    }
+function elStrapCord(st) {
+      st.bench.updateWorldMatrix(true, false); st.band.updateWorldMatrix(true, false);
+      const end = st.bench.worldToLocal(st.band.localToWorld(_elQ.set(0, 0, 0.068))), n = EL_STRAP.links, L = end.distanceTo(st.at);
+      const sag = Math.min(0.3, 0.45 * L) * Math.min(1, Math.hypot(end.x - st.at.x, end.z - st.at.z) / 0.3);
+      const pt = (k, v) => v.lerpVectors(st.at, end, k).setY(st.at.y + (end.y - st.at.y) * k - 4 * sag * k * (1 - k));
+      for (let i = 0; i < n; i++) {
+        pt(i / n, _elA); pt((i + 1) / n, _elB);
+        _elD.subVectors(_elB, _elA); const len = Math.max(1e-4, _elD.length());
+        _elR.setFromUnitVectors(_elY, _elD.normalize());
+        st.cord.setMatrixAt(i, _elMx.compose(_elP.addVectors(_elA, _elB).multiplyScalar(0.5), _elR, _elS.set(1, len, 1)));
+      }
+      st.cord.instanceMatrix.needsUpdate = true;
+    }
+function elStrapHang(st) {
+      st.bench.add(st.band); st.band.position.copy(st.rest); st.band.scale.setScalar(1); st.band.rotation.set(Math.PI / 2, 0, 0);
+      if (EL_STRAP.worn === st) EL_STRAP.worn = null;
+      elStrapCord(st);
+    }
+// Over one hand to the wrist (on), or off it and back on the stud: his other hand on the band all the way. (keloLeftHand is
+// the hand at the bench's +x when he faces it, the stud's side: js/kelo-ik.js keloReachSides)
+async function elStrap(ctx, on) {
+      const bench = ctx.model, st = bench && bench.userData.strap;
+      if (!st || typeof keloRightHand === 'undefined' || !keloRightHand || (on ? EL_STRAP.worn : EL_STRAP.worn !== st)) return;
+      const front = new THREE.Vector3(-0.16, EL_TOP + 0.24, 0.42), rest = bench.localToWorld(st.rest.clone()), W = new THREE.Vector3(), Q = new THREE.Quaternion(), q0 = new THREE.Quaternion();
+      const tips = () => keloRightHand.localToWorld(W.set(0, -0.2, 0)), wrist = () => keloRightHand.localToWorld(W.set(0, 0.015, 0));
+      const at = st.band.getWorldPosition(new THREE.Vector3());
+      // (where the band is, read between frames: on his own wrist, inside the arms' own sum, it is still where the arm hung)
+      // (his fingers on the band's near edge, his other hand turned a little out: with the points further across than 0.1 the
+      // arms' sum gives each to the other hand)
+      const side = new THREE.Vector3(0.07, 0, 0).applyQuaternion(bench.getWorldQuaternion(new THREE.Quaternion()));
+      const free = wshHands(() => ({ l: at.clone().add(side), r: bench.localToWorld(front.clone()) }));
+      const put = (p, turn) => { bench.worldToLocal(_elP.copy(p)); st.band.position.copy(_elP); keloRightHand.getWorldQuaternion(Q); bench.getWorldQuaternion(q0); st.band.quaternion.setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0)).slerp(q0.invert().multiply(Q), turn); at.copy(p); elStrapCord(st); };
+      const path = k => { const e = k * k * (3 - 2 * k); if (e < 0.6) put(rest.clone().lerp(tips(), e / 0.6), e / 0.6); else put(tips().clone().lerp(wrist(), (e - 0.6) / 0.4), 1); };
+      try {
+        ctx.say(on ? 'Clipping on the wrist strap' : 'Hanging the wrist strap back');
+        // (his right hand gets to the band first, however long a frame is)
+        const t0 = performance.now(), hand = new THREE.Vector3(), b = new THREE.Vector3();
+        while (performance.now() - t0 < 2500 && typeof keloLeftHand !== 'undefined' && keloLeftHand.getWorldPosition(hand).distanceTo(st.band.getWorldPosition(b)) > 0.13) { at.copy(b); await keloNextFrame(); }
+        if (!on) { bench.attach(st.band); st.band.scale.setScalar(1); EL_STRAP.worn = null; }
+        await ctx.animate(1700, k => path(on ? k : 1 - k));
+        if (on) { keloRightHand.attach(st.band); st.band.position.set(0, 0.015, 0); st.band.quaternion.identity(); EL_STRAP.worn = st; elStrapCord(st); } else elStrapHang(st);
+        await ctx.wait(200);
+      } finally { free(); if (!on || EL_STRAP.worn !== st) elStrapHang(st); }
+    }
+// The cord follows his wrist; out of the building with it on (a job cut short), it hangs on its stud again
+if (typeof keloEveryFrame === 'function') keloEveryFrame(() => {
+      const st = EL_STRAP.worn; if (!st) return;
+      if (typeof indoorTrip !== 'undefined' && !indoorTrip.active || !st.bench.parent) elStrapHang(st); else elStrapCord(st);
+    });
 // The second bench: a stereo microscope over the work, the soldering station and a fume absorber beside it. The board
 // lies under the lens (EL_SCOPE.work, bench space).
 const EL_SCOPE = { z: -0.16, work: [0, 0.27] };
@@ -90,6 +160,7 @@ async function elScopeCheck(ctx0, b, flagged) {
       b.updateMatrixWorld(true);
       ctx.say('Laying the board under the microscope');
       await wshPut(b);
+      await elStrap(ctx, true);
       const knob = s => wshWorld(model, s * 0.088, EL_TOP + 0.496, EL_SCOPE.z * WSH_U + 0.432);
       const iron = model.userData.wshTools && model.userData.wshTools['soldering-iron'];
       if (flagged) {
@@ -103,6 +174,7 @@ async function elScopeCheck(ctx0, b, flagged) {
       }
       const free = wshHands(() => ({ l: knob(-1), r: knob(1) }));
       try { await machineStep(ctx, 'Looking the joints over under the microscope', elGameMin(1), null, flagged ? 'Flat now, and shiny on both ends.' : 'Shiny little hills of solder, every one.'); } finally { free(); }
+      await elStrap(ctx, false);
       ctx.say('Taking the board');
       await wshTake(b);
       return true;
@@ -730,7 +802,9 @@ registerWorkshopMachine({
         { floor: 2, key: 'esd', act: async ctx => {
           useWorkshopSupply('esdStrap', 0, 'ESD');
           const bench = ctx.model;
+          await elStrap(ctx, true);
           await elDesign(ctx, bench, gadget);
+          await elStrap(ctx, false);
           workshopState().programs.pcbline = { name: gadget.name, at: Date.now(), gcode: `// firmware for ${gadget.name}: ${gadget.firmware}` };
           await elBackToStand(ctx);
           await elTakeFromStack(ctx, 'blanks', 'Taking a copper-clad blank');
@@ -897,6 +971,7 @@ registerWorkshopMachine({
           const box = elEnclosure(sla ? 'greyResin' : 'orange');
           box.userData.elBox = true;
           await elSetOnBench(ctx, 'box', 'Setting the enclosure down', box);
+          await elStrap(ctx, true);
           const b = board(), panel = EL_ON_BENCH.panel;
           const iron = bench.userData.wshTools && bench.userData.wshTools['soldering-iron'];
           const driver = bench.userData.wshTools && bench.userData.wshTools['precision-driver'];
@@ -943,6 +1018,7 @@ registerWorkshopMachine({
             const free = wshHands(() => ({ l: box.localToWorld(new THREE.Vector3(-EL_BOX.w / 2, EL_BOX.h * 0.6, 0)), r: box.localToWorld(new THREE.Vector3(EL_BOX.w / 2, EL_BOX.h * 0.6, 0)) }));
             try { await machineStep(ctx, `Testing ${plainItem(gadget.name).toLowerCase()}`, elGameMin(2), (k, t) => { box.rotation.y = Math.sin(t * 0.7) * 0.12; }, `It works! ${gadget.emoji}`); } finally { free(); box.rotation.y = 0; }
           }
+          await elStrap(ctx, false);
           if (b) b.userData.elBoard = false;   // (finished: part of the gadget now, not the next job's board)
           return true;
         } }

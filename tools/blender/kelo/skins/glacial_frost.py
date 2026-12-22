@@ -1,6 +1,18 @@
 # Ice King: a giant broken out of a glacier: faceted ice, snow settled on his shoulders, a crown, an icicle beard, a cold heart.
 import os, sys; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 from skinlib import *
+plain_put, plain_both = put, both
+def ice(f):      # broken faces are ice with its own depth, turned ones the dark wet ice under them
+    def g(on_, slot, o, uv=None, ang=None):
+        for x in (o if isinstance(o, list) else [o]):
+            if slot not in ('shell', 'crystal'): f(on_, slot, x, uv, ang)
+            elif x.get('ang') == 1:
+                n = len(x.data.polygons)
+                if n > 40: x = mod(xf(noisy(x, 0.006, n), Matrix()), 'DECIMATE', ratio=max(26, n * 0.42) * (0.6 if n < 80 else 1) / (2 * n))      # broken, not cut: few, big, uneven faces
+                f(on_, 'ice', iced(x), 'keep', 12)
+            else: f(on_, 'deep', x, None, ang)
+    return g
+put, both = ice(plain_put), ice(plain_both); import skinlib; skinlib.put, skinlib.both = put, both
 H = [(0, 0), (0.12, 0.0), (0.19, 0.06), (0.215, 0.16), (0.205, 0.27), (0.15, 0.36), (0, 0.39)]; HX, HZ = 1.05, 1.0
 B = [(0, -0.03), (0.15, -0.02), (0.18, 0.08), (0.24, 0.24), (0.3, 0.4), (0.315, 0.5), (0.28, 0.6), (0.18, 0.68), (0, 0.71)]; BX, BZ = 0.95, 0.95
 snow = lambda L, vox=0.017, n=300: noisy(sculpt(L, vox, n, 4), 0.004, 3)
@@ -44,5 +56,5 @@ def flake(M, k):
     return P
 for j in range(3):
     node('flakes%d' % j, 'body', (0, 0.3, 0))
-    for i in range(4): a = i / 4 * 2 * PI + j; put('flakes%d' % j, 'flake', flake(T(sin(a) * (0.66 + 0.05 * j), (i * 0.29 + j * 0.13) % 0.9 - 0.4, cos(a) * (0.66 + 0.05 * j)) @ RY(a + 0.5 * i) @ RX(0.4 * i), 0.8 + 0.3 * ((i + j) % 3)))
-save('glacial_frost', real=('shell',))
+    for i in range(3): a = i / 3 * 2 * PI + j; put('flakes%d' % j, 'flake', flake(T(sin(a) * (0.66 + 0.05 * j), (i * 0.29 + j * 0.13) % 0.9 - 0.4, cos(a) * (0.66 + 0.05 * j)) @ RY(a + 0.5 * i) @ RX(0.4 * i), 0.8 + 0.3 * ((i + j) % 3)))
+skinlib.put, skinlib.both = plain_put, plain_both; save('glacial_frost')

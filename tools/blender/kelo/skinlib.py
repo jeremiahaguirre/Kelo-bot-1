@@ -398,3 +398,9 @@ def web(A, B, C, D, nu=6, nv=8, scallop=0.16, billow=-0.05):      # a wing skin 
     A, B, C, D = map(Vector, (A, B, C, D))
     def f(u, v): k = u * (1 - scallop * sin(PI * v) * u); p = A.lerp(B, k).lerp(C.lerp(D, k), v); return p + Vector((0, 0, billow * sin(PI * v) * u))
     return grid(nu, nv, f)
+def iced(o, seed=0, coarse=0):      # every flat face with a depth of its own: its picture runs from the middle (v 0) to the rim (v 1), a stretch of cracks across (u)
+    b = bmesh.new(); b.from_mesh(o.data); quads = [f for f in b.faces if len(f.verts) >= 3]; uv = b.loops.layers.uv.verify(); mids = set(bmesh.ops.poke(b, faces=quads)['verts'])
+    for i, f in enumerate(b.faces):
+        c = f.calc_center_median(); k = (sin(c.x * 91 + c.y * 57 + seed) + sin(c.z * 83 + c.y * 31)) * 0.5
+        for l in f.loops: p = l.vert.co; l[uv].uv = (k + (p.x + p.z) * 1.6 + p.y * 0.7, 0.02 if l.vert in mids else 0.98)
+    b.to_mesh(o.data); b.free(); o['ang'] = 12; return o

@@ -1177,7 +1177,14 @@ const KELO_SKINS = [
           { ears: 'none', antenna: false, mouth: false, cheeks: false, neck: false, face: null, eyes: { y: 0.18, phi: 0.36, r: 0.042, tilt: -0.3, sx: 1.25, sy: 0.7, lift: 0.012 }, belly: { yc: 0.3, hy: 0.001, phi: 0.01 }, pack: { w: 0.001, h: 0.001, d: 0.001 }, pelvisMat: 'shell' }),
         view: { yaw: 0.4, elev: 0 },
         model: true, under: ['heart', 'halo', 'ring'], effects: ['heart', 'halo', 'flakes0', 'flakes1', 'flakes2'],
-        stuff: () => ({ crystal: new THREE.MeshPhysicalMaterial({ color: 0xcdf0ff, roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.03, emissive: 0x2a86c0, emissiveIntensity: 0.25 }), snow: new THREE.MeshStandardMaterial({ color: 0xf6fbff, roughness: 0.92 }),
+        stuff: () => ({ ice: (() => {
+            // one face of broken ice, from its middle (below) to its rim (above): deep blue and wet inside, paler outwards, cracks, frost on the broken edge. Its light is also how rough it is
+            const t = skinTexture('iceface', 256, 128, (g, N, r) => { const G = g.createLinearGradient(0, 128, 0, 0); [[0, '#0d4d78'], [0.45, '#1f78a8'], [0.75, '#4fabd2'], [0.9, '#8ccfe8'], [0.955, '#d2f1fc'], [1, '#ffffff']].forEach(([p, c]) => G.addColorStop(p, c)); g.fillStyle = G; g.fillRect(0, 0, N, 128);
+              for (let i = 0; i < 34; i++) { let x = r() * N, y = r() * 96; g.strokeStyle = `rgba(${i % 3 ? '205,240,255' : '4,34,60'},${0.25 + r() * 0.45})`; g.lineWidth = 0.6 + r() * 1.8; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 4; k++) g.lineTo(x += (r() - 0.5) * 34, y += r() * 24); g.stroke(); }
+              for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(225,248,255,${0.2 + r() * 0.4})`; g.beginPath(); g.arc(r() * N, 30 + r() * 90, 0.6 + r() * 1.6, 0, 7); g.fill(); }
+              for (let i = 0; i < 900; i++) { const y = r() * r() * 18; g.fillStyle = `rgba(255,255,255,${0.35 + r() * 0.5})`; g.fillRect(r() * N, y, 1 + r() * 2, 1 + r() * 1.5); } });
+            return new THREE.MeshPhysicalMaterial({ map: t, roughnessMap: t, roughness: 0.62, clearcoat: 1, clearcoatRoughness: 0.04, emissive: 0x0b5c94, emissiveIntensity: 0.18 }); })(),
+          deep: new THREE.MeshPhysicalMaterial({ color: 0x1c6f9e, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.04, emissive: 0x0b5c94, emissiveIntensity: 0.18 }), snow: new THREE.MeshStandardMaterial({ color: 0xf6fbff, roughness: 0.92 }),
           cold: new THREE.MeshBasicMaterial({ color: 0x9fecff }), flake: new THREE.MeshBasicMaterial({ color: 0xe6f8ff }),
           halo: new THREE.MeshBasicMaterial({ map: skinTexture('softdisc', 64, 64, g => { const G = g.createRadialGradient(32, 32, 0, 32, 32, 32); G.addColorStop(0, 'rgba(255,255,255,1)'); G.addColorStop(0.4, 'rgba(255,255,255,0.45)'); G.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = G; g.fillRect(0, 0, 64, 64); }), color: 0x5fdcff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }) }),
         // a heart that beats, three rings of snowflakes that sink and turn round him (closer in where there is little room), spikes that stand up beside him in a doorway, a crown that lies down under a hat

@@ -818,7 +818,7 @@ function buildNorthBuilding3D() {
       B.floors.slice(1).forEach(y => northDeckBeams().forEach(b => mmBox(struct, b.w, b.t, b.z1 - b.z0, navy, b.x, y - 0.3 - b.t, (b.z0 + b.z1) / 2)));
       // The freight lift (20 t, NORTH_BUILDING.lift): shaft walls north and south, a guide rail on each at the
       // car's middle, the drive on top of the shaft, the counterweight against the west wall, and the car: its
-      // platform, its posts and roof 3.0 m up, open to the east (the cab group moves; its parts are named)
+      // platform, its posts and roof 2.4 m up (at 3.0 its roof went into the drive at floor 4), open to the east (the cab group moves; its parts are named)
       const shaftH = B.floors[B.floors.length - 1] + 4.0, car = northLiftCar();
       const wallN = mmBox(struct, L.w + 0.3, shaftH, 0.2, 'steel', L.x - 0.15, 0.12, lz0 - 0.1), wallS = mmBox(struct, L.w + 0.3, shaftH, 0.2, 'steel', L.x - 0.15, 0.12, lz1 + 0.1);
       wallN.name = 'lift_shaft_wall_n'; wallS.name = 'lift_shaft_wall_s';
@@ -1356,7 +1356,7 @@ async function northJibClampCasting(ctx, u, model) {
       const R = rig.remote, casting = at.casting, U = 1.6, C = GM_CASTING;
       const local = w => ({ x: w.x - g.position.x, z: w.z - g.position.z });
       // the gantry parked at the back of its rails first (it stands over the table otherwise)
-      const home = -u.len / 2 + 1.2;
+      const home = -u.len / 2 + 0.7;   // (right at the back: 1.2 left its head in the way of the hook)
       if (u.gantry && Math.abs(u.gantry.position.z - home) > 1e-3) {
         const z0 = u.gantry.position.z;
         await machineStep(ctx, 'Parking the gantry at the back', 2000, k => { u.gantry.position.z = z0 + (home - z0) * k; });
@@ -1455,7 +1455,7 @@ async function northJibUnloadPart(ctx, u, model, part) {
       const R = rig.remote, U = 1.6, C = GM_CASTING, Y = new THREE.Vector3(0, 1, 0);
       const local = q => ({ x: q.x - g.position.x, z: q.z - g.position.z });
       const yawOf = o => new THREE.Euler().setFromQuaternion(o.getWorldQuaternion(new THREE.Quaternion()), 'YXZ').y;
-      const home = -u.len / 2 + 1.2;
+      const home = -u.len / 2 + 0.7;
       if (u.gantry && Math.abs(u.gantry.position.z - home) > 1e-3) {
         const z0 = u.gantry.position.z;
         await machineStep(ctx, 'Parking the gantry at the back', 2000, k => { u.gantry.position.z = z0 + (home - z0) * k; });

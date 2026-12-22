@@ -1545,7 +1545,8 @@ registerWorkshopMachine({
           useWorkshopSupply('bigCasting', 1, 'Taurus job');
           useWorkshopSupply('faceMill', 1, 'Taurus job');
           useWorkshopSupply('coolant', 1, 'Taurus job');
-          await machineStep(ctx, 'Homing the gantry, probing the casting', 2000, k => { u.gantry.position.z = -u.len / 2 + 1.2 + Math.sin(k * Math.PI) * 1.0; });
+          const gz = u.gantry.position.z;   // (from where it stands parked)
+          await machineStep(ctx, 'Homing the gantry, probing the casting', 2000, k => { u.gantry.position.z = gz + (-u.len / 2 + 1.2 - gz) * Math.min(1, k * 2) + Math.sin(k * Math.PI) * 1.0; });
           mmSetTower(u.tower, 'run');
           const work = u.work;
           await machineStep(ctx, `Milling ${wsWhat(name)}`, 10000, (k, t) => {

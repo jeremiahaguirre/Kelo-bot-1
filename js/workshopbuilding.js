@@ -124,7 +124,7 @@ const NORTH_BUILDING = {
   // and south walls; the drive (an assumption: a traction machine on top of the shaft, its counterweight
   // between the car and the west wall) is not from a Lödige sheet. The shaft keeps 0.3 units clear of the
   // floor-4 routers' row (which starts at the lift aisle's south edge) and of the stair.
-  lift: { x: -9.5, z: -15.9, w: 6.6, d: 7.4, kg: 20000, mps: 0.4, carH: 3.0, cw: 0.5 },
+  lift: { x: -9.5, z: -15.9, w: 6.6, d: 7.4, kg: 20000, mps: 0.4, carH: 2.4, cw: 0.5 },
   // Decks for floors 2 to 4: an assumed design to EN 1991-1-1 forklift class FL3 (net weight to 44 kN, a 25 kN
   // hoisting load, static axle load Qk 63 kN; from a secondary copy of Tables 6.5-6.6, not the standard)
   deck: { flClass: 'FL3', axleKN: 63, assumed: true },

@@ -236,7 +236,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 
 - [ ] BUG-176 [live, Item models #9, trial/thirtyninth; main not checked] With one tool in his hand and another lying where he worked, putting back takes both: the lying one appears in his hands at the belt, is booked as shelved, and its model stays outside (js/storehouse.js putAwayItems). Owner: Item models #9, fix/item-models8. Main has it too (read). FIXED on fix/item-models8 2a80158, seen live there; comes with fix/item-models9 (Item models #10).
 
-- [ ] BUG-177 [test, Electronics #5, only on fix/factory-line] The new oven stands on floor 2's pallet place: pallets of machine parts no longer go up. Owner: Electronics floor #6, fix/factory-line2. FIXED on fix/factory-line2 d9d985f (a shelf 2.1 m up), unit test only; live by Electronics floor #7.
+- [ ] BUG-177 [test, Electronics #5, only on fix/factory-line] The new oven stands on floor 2's pallet place: pallets of machine parts no longer go up. Owner: Electronics floor #6, fix/factory-line2. FIXED on fix/factory-line2 d9d985f (a shelf 2.1 m up), unit test only; live by Electronics floor #7. SEEN LIVE on fix/factory-line3 (trip, reload on the way, parts fetched from it; 0 jumps).
 - [ ] BUG-178 [seen, LA looks #9; before its work too] In LA a shop's room light comes on at once as he enters. Owner: Performance #6 (LA files).
 
 **On branches, not on main (fix before their merge)**

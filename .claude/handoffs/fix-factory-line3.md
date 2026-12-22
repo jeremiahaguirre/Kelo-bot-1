@@ -1,0 +1,17 @@
+Follow GEMINI.md section 3 Blender rules and 4.5 owners.
+Branch fix/factory-line3 (from fix/factory-line2 ef648fc, origin/main 8866b6bf merged). Electronics floor #7. No PR, no AI attribution.
+
+## Part A, done
+- The pallet shelf live (scripts/live-lift-pallet.cjs): up with the forklift, 0 jumps, 0 page errors. Found and fixed: a reload on the way lost the pallet from sight (its record left the hangar at pick-up); the record now stays until the pallet stands upstairs.
+- Parts from the shelf: liftPartsTrip (js/liftpallets.js), chosen by liftPalletNext when no pallet waits and the parts shelving has room. A pallet of machine parts is 8 cartons (record `left`), two stand on the shelving's fourth shelf (state.workshop.partsStock), a board uses half of one. Reload while carrying: carton back on the pallet, none lost or doubled. Hands: 3 to 8 cm taking, at most 16 cm setting down.
+- parts-storage.glb: the small bins moved to the top, the fourth shelf free (his hands stop 50 cm short of the top).
+- Save from main (half-done board job in the old line, pallet on the old spot, glass on floor 3): result in the report to @parent.
+- Frame times, floor 2, JS ms, main against branch, taking turns in one page, both ways round (scripts/perf-two-builds.cjs). Low, 4 seats: -0.4% and +1.2% to main, so no slower. High before the fix below: +4%. Cause: the printer bench took no shadows, so its parts were joined with nobody's; now 63 joined shapes against main's about 72. High after it, by seat: seat 1 even; seat 4 +4 to +12% in the shared page (6 of 6), but alone in a page (profiler, 300 frames, twice) 17.90/16.89 against 17.72/17.62. main against itself: up to 9% a seat, 2.6% over all. So High is NOT proven beyond doubt in the shared page.
+
+## Conflicts to expect
+- fix/forklift-real in js/liftpallets.js: as in fix-factory-line2.md. New here: palletModel is wrapped (cartons, empty pallet), liftPalletSetDown takes `own` (the record it replaces), liftForksTo and liftPartsTake lift by the load group's height: check with its new fork heights. Both keep the record in the hangar on the way: keep one.
+
+## Bug for the coordinator to number (main too, js/look.js lookRoofApply)
+- A visitor on the Workshop's floor 2 with roofs on Auto and Kelo outside sees no deck under the machines: the deck is in cutawayRoofMeshes and is hidden every frame because the camera is in the building.
+
+## Next: part B, the delivery for new games: step 4 of fix-factory-line2.md, with the Juki's way as the coordinator decided (skid inside the hangar door, skates, toe jacks, tugger, lift).

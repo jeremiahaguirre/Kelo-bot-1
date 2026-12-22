@@ -259,6 +259,20 @@ const MODELS = {
     // opened out here: 3.1 m over them)
     size: { len: [5.85, 5.95], height: [3.15, 3.25], width: [2.55, 3.35] }
   },
+  'dozer.glb': {
+    builder: 'rwDozerModel',
+    // js/heavymodels.js hvDozerModel scaled by D6_DIM.k (1.15): the blade on its trunnions, the sprockets, the door
+    pivots: {
+      blade: [0.15 * 1.15, 0.4 * 1.15, 0], wheel_SL: [-0.82 * 1.15, 1.08 * 1.15, -1.04], wheel_SR: [-0.82 * 1.15, 1.08 * 1.15, 1.04],
+      door: [-1.37 * 1.15, 0, -0.71 * 1.15], seat: [-0.8 * 1.15, 1.88 - 0.3 / U, 0]
+    },
+    minY: -0.1, // the grousers bite 0.09 m into the ground, as in the drawn model
+    // Cat D6/D6 XE technical specifications (AEXQ2470): 5.44 m long with the SU blade and drawbar, 3.19 m to the cab
+    // top (the beacon stands over it), SU blade 3.31 m wide (2.69 m over the tracks)
+    size: { len: [5.4, 5.48], height: [3.15, 3.45], width: [3.27, 3.33] },
+    meshTop: { name: 'body_paint_yellow_cap', range: [3.15, 3.22] },
+    headroom: { cushion: 1.88, cabTop: 2.99 }
+  },
   'bike.glb': {
     builder: 'bicycleModel',
     pivots: { wheel_F: [0.85 / U, 0.346, 0], wheel_R: [-0.85 / U, 0.346, 0], seat: [-0.35 / U, 1.2 / U, 0] },
@@ -275,11 +289,11 @@ const MODELS = {
   'rowboat.glb': {
     builder: 'rowboatModel',
     // js/gearmodels.js rowboatModel at ROWBOAT_SCALE (0.8 m a drawn unit): the oars turn on the oarlocks
-    // (ROWBOAT_LOCK_X -0.09, y 0.52, z +-0.8 drawn), Kelo's seat on the rowing thwart (x -0.9, y 0.13 drawn)
-    pivots: { oarL: [-0.09 * 0.8, 0.52 * 0.8, 0.8 * 0.8], oarR: [-0.09 * 0.8, 0.52 * 0.8, -0.8 * 0.8], seat: [-0.9 * 0.8, 0.13 * 0.8 - 0.3 / U, 0] },
-    // Lowe V1260: 3.68 m long (+ the gunwale caps); 0.96 m from the keel to the oar grips; 4.49 m across the oars at
-    // rest (the hull itself 1.36 m: checked below); the keel 0.32 m under the boat's origin (it floats: js/vehicles.js)
-    size: { len: [3.68, 3.76], height: [0.9, 1.0], width: [4.4, 4.6] }, minY: -0.33
+    // (ROWBOAT_LOCK_X -0.09, y 0.52, z +-0.9 drawn), Kelo's seat on the rowing thwart (x -0.9, y 0.13 drawn)
+    pivots: { oarL: [-0.09 * 0.8, 0.52 * 0.8, 0.9 * 0.8], oarR: [-0.09 * 0.8, 0.52 * 0.8, -0.9 * 0.8], seat: [-0.9 * 0.8, 0.13 * 0.8 - 0.3 / U, 0] },
+    // Lowe V1260: 3.68 m long (+ the gunwale caps); 0.96 m from the keel to the oar grips; 4.66 m across the oars at
+    // rest (the hull itself 1.52 m: checked below); the keel 0.32 m under the boat's origin (it floats: js/vehicles.js)
+    size: { len: [3.68, 3.76], height: [0.9, 1.0], width: [4.58, 4.74] }, minY: -0.33
   },
   'helicopter.glb': {
     builder: 'helicopterModel',
@@ -552,6 +566,10 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
     // dial; no pedals
     'paver.glb': { floor: 1.55, cushion: 2.0, roof: 3.1, cabX: [-1.95, -0.75], cabZ: -0.75, halfW: 1.275, belt: 2.45, hFloor: [0.5, 0.6], wheelR: [0.17, 0.19],
       pedals: [], hands: ['propel_grip', 'screed_grip'] },
+    // Cat D6 (est. from pictures): the seat between two armrest consoles, the steering/direction joystick on the left,
+    // the blade joystick on the right, decelerator and brake pedals; a dozer's seat sits low over its floor
+    'dozer.glb': { floor: 1.5525, cushion: 1.88, roof: 2.99, cabX: [-1.633, -0.184], halfW: 0.805, belt: 1.6, hFloor: [0.4, 0.55],
+      pedals: ['decel', 'brake'], hands: ['steer_grip', 'blade_grip'] },
     'tandemroller.glb': { floor: 1.23, cushion: 2.61 / U, roof: 2.72, cabX: [-0.25, 0.85], halfW: 0.55, belt: 1.665, hFloor: [0.45, 0.6], wheelR: [0.18, 0.2], pedals: [], hands: ['propel_grip'] }
   };
   for (const [file, C] of Object.entries(CABS)) {
@@ -600,6 +618,25 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
       });
     });
   }
+
+  // Jeremiah, 2026-12-15: with no grip marks his hands had nothing to hold in the dozer (a hand dropped 15.6 cm in one
+  // frame as he sat down: kelo-cab test, fix/std-blender-kelo 0f4db31). js/kelo-cab.js holds mark_grip_L/R.
+  it('dozer.glb: his hands hold the joysticks (mark_grip_L on the steering joystick, mark_grip_R on the blade joystick)', () => {
+    const { json } = readGlb(path.join(DIR, 'dozer.glb'));
+    const sc = sceneOf(json), N = json.nodes;
+    const at = n => { assert.ok(sc.byName[n], `node ${n}`); const m = sc.byName[n].m; return [m[12], m[13], m[14]]; };
+    const parent = n => { const i = N.findIndex(x => x.name === n); const p = N.find(x => (x.children || []).includes(i)); return p && p.name; };
+    assert.equal(parent('mark_grip_L'), 'ctl_steer', 'grip_L rides on the steering joystick');
+    assert.equal(parent('mark_grip_R'), 'ctl_blade', 'grip_R rides on the blade joystick');
+    const H = at('mark_hpoint');
+    [['L', 'steer', -1], ['R', 'blade', 1]].forEach(([n, j, s]) => {
+      const g = at('mark_grip_' + n), knob = at(`mark_${j}_grip`);
+      assert.ok(Math.hypot(g[0] - knob[0], g[1] - knob[1], g[2] - knob[2]) < 0.005, `grip_${n} on the ${j} joystick's knob`);
+      assert.ok(s * (g[2] - H[2]) > 0.2, `grip_${n} on his ${n === 'L' ? 'left' : 'right'} (z ${g[2].toFixed(2)})`);
+      // within his arm's real reach (shoulders as in the boats' test: 0.485 m over the H-point, 0.01-0.18 m ahead, 0.21 m out)
+      [0.01, 0.18].forEach(ax => { const r = Math.hypot(g[0] - H[0] - ax, g[1] - H[1] - 0.485, g[2] - H[2] - s * 0.21); assert.ok(r < 0.684, `grip_${n} ${r.toFixed(3)} m from his shoulder`); });
+    });
+  });
 
   it('bike.glb is a Trek FX 2 Disc M, with its handlebar, brake levers, cranks and pedals where the rider reaches them', () => {
     const { json } = readGlb(path.join(DIR, 'bike.glb'));
@@ -775,7 +812,7 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
     const m = src.match(/function rowboatModel\(\) \{\s*const len = ([\d.]+), beam = ([\d.]+), depth = ([\d.]+)/);
     const [len, beam, depth] = m.slice(1).map(Number).map(v => v * k / U);
     assert.ok(Math.abs(len - 3.68) < 0.02, `length ${len.toFixed(2)} m (Lowe V1260: 3.68 m)`);
-    assert.ok(beam > 1.3 && beam < 1.55, `beam ${beam.toFixed(2)} m (12 ft boats: 1.37-1.52 m)`);
+    assert.ok(Math.abs(beam - 1.52) <= 1.52 * 0.05, `beam ${beam.toFixed(2)} m (Lowe V1260: 60 in., 1.52 m)`);
     assert.ok(depth > 0.5 && depth < 0.7, `depth ${depth.toFixed(2)} m`);
     // the oar grips (gripOffset x -0.32 from the oarlock) stay where his hands reach from the rowing thwart
     // (x -0.9): 0.63 units in front of his seat, as on the 2.875 m boat (measured live: shoulder to grip
@@ -794,20 +831,22 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
     const root = await new Promise((ok, no) => new GLTFLoader().parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength), '', g => ok(g.scene), no));
     root.updateMatrixWorld(true);
     const P = n => root.getObjectByName(n).getWorldPosition(new THREE.Vector3());
-    // the hull (the body, without the oars): 3.68 m x 1.36 m (+ the gunwales' round), 0.6 m deep amidships
+    // the hull (the body, without the oars): 3.68 m x 1.52 m (+ the gunwales' round), 0.6 m deep amidships
     const hull = new THREE.Box3().setFromObject(root.getObjectByName('body'));
     const hs = hull.getSize(new THREE.Vector3());
     assert.ok(hs.x > 3.68 && hs.x < 3.76, `hull ${hs.x.toFixed(3)} m long`);
-    assert.ok(hs.z > 1.36 && hs.z < 1.47, `hull ${hs.z.toFixed(3)} m across (drawn beam 1.36 m + gunwales)`);
+    assert.ok(hs.z > 1.52 && hs.z < 1.63, `hull ${hs.z.toFixed(3)} m across (beam 1.52 m + gunwales)`);
     assert.ok(Math.abs(hull.min.y + 0.32) < 0.01, `keel ${hull.min.y.toFixed(3)} m`);
-    // the grips: the drawn oar's userData.gripOffset (-0.32, 0.19, -+0.48 drawn units) in the oar's frame
+    // the grips: the drawn oar's userData.gripOffset (-0.32, 0.19, -+0.58 drawn units) in the oar's frame, so with
+    // the oarlocks on the 1.52 m beam's gunwales (z +-0.9 drawn) they stay 0.32 drawn (0.256 m) out, where his hands are
     const src = fs.readFileSync(path.join(ROOT, 'js/gearmodels.js'), 'utf8');
-    assert.match(src, /oar\.userData\.gripOffset = new THREE\.Vector3\(-0\.32, 0\.19, -s \* 0\.48\)/);
+    assert.match(src, /oar\.userData\.gripOffset = new THREE\.Vector3\(-0\.32, 0\.19, -s \* 0\.58\)/);
     [['L', 1], ['R', -1]].forEach(([n, s]) => {
       const g = root.getObjectByName('mark_grip_' + n);
       assert.equal(g.parent.name, 'oar' + n, `mark_grip_${n} rides on oar${n}`);
-      const d = g.position.distanceTo(new THREE.Vector3(-0.32 * 0.8, 0.19 * 0.8, -s * 0.48 * 0.8));
+      const d = g.position.distanceTo(new THREE.Vector3(-0.32 * 0.8, 0.19 * 0.8, -s * 0.58 * 0.8));
       assert.ok(d < 0.002, `mark_grip_${n} ${d.toFixed(4)} m from the drawn grip`);
+      assert.ok(Math.abs(g.getWorldPosition(new THREE.Vector3()).z - s * 0.32 * 0.8) < 0.002, `mark_grip_${n} 0.256 m out at rest`);
       // the blade continues the shaft (its centre on the shaft's line, past the oarlock)
       const blade = new THREE.Box3().setFromObject(root.getObjectByName('oar' + n).children.find(c => /oar_wood/.test(c.name)));
       assert.ok((s > 0 ? blade.max.z : -blade.min.z) > 2.1, 'blade out past the hull');

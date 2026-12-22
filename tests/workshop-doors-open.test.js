@@ -70,7 +70,7 @@ describe('workshop doors open and close (sensor roll-up doors, man-doors at the 
     for (const n of want) assert.ok(doors.some(d => d.name === n), n + ' is registered');
     assert.equal(doors.filter(d => /^GARAGE HALL/.test(d.name)).length, 5, 'garage hall: 4 front doors and bay 1\'s back door');
     assert.equal(doors.filter(d => /^HANGAR 2/.test(d.name)).length, 3, 'big hangar: front, back roll-up and back man-door');
-    assert.equal(doors.filter(d => /^NORTH BUILDING/.test(d.name)).length, 2, 'north building: south and dock doors');
+    assert.equal(doors.filter(d => /^NORTH BUILDING/.test(d.name)).length, 4, 'north building: south and dock doors, the bay\'s two');
     const r = JSON.parse(run(`JSON.stringify(WS_DOOR_LIST.map(d => {
       let inScene = false; for (let o = d.part; o; o = o.parent) if (o === scene) inScene = true;
       return { name: d.name, inScene, clear: +wsDoorClearHeight(d).toFixed(3), rot: d.kind === 'man' ? +d.part.rotation.y.toFixed(3) : 0, lenses: d.lenses.length };

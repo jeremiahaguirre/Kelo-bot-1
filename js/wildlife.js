@@ -1434,6 +1434,14 @@ async function studyWildlife(originLabel = 'Studying Wildlife') {
         if (al > stop + 0.5) {
           state.targetPos = { x: p.x + (ax / al) * stop, z: p.z + (az / al) * stop };
           await waitForArrival(60000);
+          // (stopped on the way: too far off to watch or take notes)
+          const q = wildSubjectPos(subject), still = subject.kind === 'deer' ? subject.d.mode !== 'flee' : subject.f.mode === 'down';
+          if (still && Math.hypot(q.x - state.botPos.x, q.z - state.botPos.z) > stop * 2 + 4) {
+            state.moodTitle = 'Could not get close enough to watch';
+            state.speechBubble = "I can't get any closer from here. Another time.";
+            renderAllUI();
+            return false;
+          }
         }
         state.ridingSpeed = 1;
         // Did they stay?

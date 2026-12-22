@@ -403,9 +403,9 @@ async function blastFellTree(tr, dozer, dx, dz, sx = 0, sz = 0, off = 0) {
       if (inCab) {
         state.riding = dozer.id;
         state.ridingMode = 'land';
-        state.botPos = { x: x0, z: z0 };
-        state.targetPos = { x: x0, z: z0 };
         state.botRotY = rFrom + Math.PI / 2;
+        await vehClimbIn(dozer);   // (along the climb-in, js/vehicles.js)
+        state.targetPos = { x: x0, z: z0 };
       }
       // (riding, the dozer goes where he is: js/vehicles.js updateVehicles)
       const at = (x, z) => {
@@ -433,7 +433,7 @@ async function blastFellTree(tr, dozer, dx, dz, sx = 0, sz = 0, off = 0) {
         if (inCab) {
           state.riding = null; state.ridingSpeed = 1; state.ridingMode = null;
           if (typeof renderVehicles3D === 'function') renderVehicles3D();
-          state.botPos = typeof boardingSpot === 'function' ? boardingSpot(dozer) : { x: x - dz * 2, z: z + dx * 2 };
+          await vehClimbOut(dozer);
           state.targetPos = { ...state.botPos };
         }
       }

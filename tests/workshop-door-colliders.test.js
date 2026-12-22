@@ -95,7 +95,7 @@ describe('workshop door colliders (a door blocks its opening until it is fully o
   const doors = JSON.parse(run(`JSON.stringify(WS_DOOR_LIST.map(d => ({ name: d.name, kind: d.kind, w: d.w, h: d.h })))`));
 
   it('every door has a collider from its leaf while closed or partly open, across its opening, and none once fully open', () => {
-    assert.equal(doors.length, 18, '18 doors');
+    assert.equal(doors.length, 20, '20 doors');
     const r = JSON.parse(run(`JSON.stringify(WS_DOOR_LIST.map(d => {
       const out = { name: d.name };
       for (const o of [0, 0.5, 0.99, 1]) {

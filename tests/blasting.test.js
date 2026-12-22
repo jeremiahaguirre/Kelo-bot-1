@@ -27,6 +27,8 @@ function setup() {
     function rwSay() {}
     async function keloTween(ms, fn) { fn(1); }
     async function driveVehicle(v, to) { log.push('drive ' + to.x.toFixed(1)); v.x = to.x; v.z = to.z; return true; }
+    async function vehClimbIn(v) { state.botPos = { x: v.x, z: v.z }; }
+    async function vehClimbOut(v) { state.botPos = { x: v.x, z: v.z + 2 }; }
     function removeValleyTree(id) { log.push('fell ' + id); valleyTrees.find(t => t.id === id).removed = true; }
     function renderEdit() {}
     function savePersistentBrainState() {}

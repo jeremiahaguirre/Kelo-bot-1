@@ -1,0 +1,4 @@
+module.exports=async({p,log})=>{await p.waitForFunction(()=>keloIsFree(),null,{timeout:240000});
+ log(await p.evaluate(async()=>{projectStepMs=()=>0;fetchFromStorehouse=async()=>{};const plan=BUILD_PLANS.find(q=>q.key==='birdhouse');state.projects=[{id:'p1',key:plan.key,status:'gathering'}];plan.materials.forEach(m=>state.belongings.push({name:m.ask,category:'material'}));plan.tools.forEach(t=>state.toolInventory.push(BUILD_TOOLS[t].ask));
+  let n=0;const iv=setInterval(()=>{if(state.isWalking&&!indoorTrip.active){n++;walkGiveUp('test');}},800);const r=await buildProject('p1');clearInterval(iv);
+  return {r,giveUps:n,status:state.projects[0].status,missing:missingFor(plan).materials.length,drawn:!!projectMeshes.p1,free:keloIsFree(),inside:indoorTrip.active,mood:state.moodTitle,says:state.speechBubble};}));};

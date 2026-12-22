@@ -32,12 +32,35 @@ describe('north rows: old saves', () => {
   it("moves an old P/D pallet to its router's P/D now, maps waiting parts' keys, once", () => {
     assert.equal(r.moved, 2);
     const [a, b, c] = r.pallets;
-    assert.ok(Math.abs(a.x - r.want.altmill.x) < 1e-6 && Math.abs(a.z - r.want.altmill.z) < 1e-6 && a.floor === 2, JSON.stringify(a));
+    assert.ok(Math.abs(a.x - r.want.altmill.x) < 1e-6 && Math.abs(a.z - r.want.altmill.z) < 1e-6 && a.floor === 3, JSON.stringify(a));
     assert.ok(Math.abs(b.x - r.want.avid4896.x) < 1e-6 && Math.abs(b.z - r.want.avid4896.z) < 1e-6 && b.floor === 4, JSON.stringify(b));
     assert.deepEqual([c.x, c.z], [1, 2]);
     // old R1 was the Laguna (southmost), old R3 the AltMill; the east row's keys are unchanged
     assert.deepEqual(r.wait, [r.want.laguna, r.want.altmillKey, 'E1']);
     assert.equal(r.again, false);
-    assert.deepEqual(r.fresh, { northRows: 2 });
+    assert.deepEqual(r.fresh, { northRows: 3 });
+  });
+
+  // (a save of the routers' second layout, northRows 2: the AltMill's P/D was R1 on floor 2; and in either, floor 1's
+  // heavy printers and floor 4's east row, all on floor 2 now)
+  it('a pallet and a waiting part at every old P/D of both older layouts go to that machine, on its floor now', () => {
+    const q = JSON.parse(run(`(() => {
+      const B = NORTH_BUILDING, A = B.aisles[0], bad = []; let n = 0;
+      for (const ver of [1, 2]) {
+        const old = Object.entries(NORTH_PD_OLD[ver]);
+        const x = k => k[0] === 'E' ? A.x + A.w / 2 + 0.95 : A.x - A.w / 2 - 0.95;
+        state.workshop = { pallets: old.map(([k, [f, z, m]]) => ({ what: m, floor: f === 1 ? undefined : f, ...northBuildingToWorld(x(k), z) })), downWait: old.map(([k, v]) => ({ name: v[2], pd: k })), cycles: [{ key: 'sls', alone: true }, { key: 'altmill', alone: true }, { key: 'haasvs1', alone: true }] };
+        if (ver === 2) state.workshop.northRows = 2;
+        northRowsMigrateSave();
+        const now = northBuildingPD(), w = state.workshop;
+        w.pallets.forEach(r => { n++; const p = now.find(o => o.machine === r.what), at = northBuildingToWorld(p.x, p.z);
+          if (Math.hypot(r.x - at.x, r.z - at.z) > 1e-6 || (r.floor || 1) !== p.floor) bad.push(ver + ' ' + r.what + ' ' + JSON.stringify(r)); });
+        w.downWait.forEach(d => { const p = now.find(o => o.key === d.pd); if (!p || p.machine !== d.name) bad.push(ver + ' waiting ' + d.name + ' at ' + d.pd); });
+        if (w.cycles.length !== 3) bad.push('cycles');
+      }
+      return JSON.stringify({ bad, n });
+    })()`));
+    assert.deepEqual(q.bad, []);
+    assert.equal(q.n, 30);
   });
 });

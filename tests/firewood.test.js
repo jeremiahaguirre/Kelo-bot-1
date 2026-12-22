@@ -17,10 +17,10 @@ vm.runInContext(SRC.match(/const CHOP_FELL_REAL_MIN[^\n]*\n/)[0] + SRC.match(/fu
   ';this.ms = chopWorkMs; this.F = CHOP_FELL_REAL_MIN; this.S = CHOP_SPLIT_REAL_MIN_PER_LOAD;', ctxT);
 
 describe('firewood from a felled tree', () => {
-  it('the work takes a tenth of its real time on the world clock (a world minute is 30 real seconds)', () => {
-    assert.equal(ctxT.ms(60), 6 * 30000, 'an hour of real hand work is 6 world minutes');
-    assert.equal(ctxT.ms(ctxT.F), 2 * 30000, 'felling (20 real minutes) is 2 world minutes');
-    assert.equal(ctxT.ms(ctxT.S), 2.5 * 30000, 'splitting a load (25 real minutes) is 2.5 world minutes');
+  it('the work takes its real time on the world clock (job times: a world minute is 30 real seconds)', () => {
+    assert.equal(ctxT.ms(60), 60 * 30000, 'an hour of real hand work is a world hour');
+    assert.equal(ctxT.ms(ctxT.F), 20 * 30000, 'felling is 20 world minutes');
+    assert.equal(ctxT.ms(ctxT.S), 25 * 30000, 'splitting a load is 25 world minutes');
     assert.equal(ctxT.ms(-5), 0);
     const chop = SRC.match(/async function chopTree[\s\S]*?\n    \}\n/)[0];
     assert.match(chop, /chopWorkFor\(chopWorkMs\(CHOP_FELL_REAL_MIN\), 'digging'/, 'he swings the axe for the whole felling time');

@@ -11,7 +11,7 @@ function load() {
   const ctx = createGameContext([]);
   const src = fs.readFileSync(path.join(ROOT, 'js/quarry.js'), 'utf8');
   const fn = name => src.match(new RegExp(`(async )?function ${name}\\b[\\s\\S]*?\\n    }\\n`))[0];
-  runInCtx(ctx, 'var WORLD_DAY_MS = 12 * 60 * 60 * 1000; function worldHoursMs(h) { return h * WORLD_DAY_MS / 24; }');
+  runInCtx(ctx, 'var WORLD_DAY_MS = 12 * 60 * 60 * 1000; function worldHoursMs(h) { return h * WORLD_DAY_MS / 24; } function jobMinutesMs(m) { return m * WORLD_DAY_MS / 1440; } async function jobPhase() {}');
   runInCtx(ctx, src.match(/^const QUARRY_CRUSH_GAME_H.*$/m)[0].replace(/^const/, 'var'));
   runInCtx(ctx, 'var quarryBusy = null, quarryJobActive = false, quarryNoBlastDiaryKey = null;');
   ['quarryShift', 'quarryCrushRunning', 'quarryCrushStart', 'quarryCrushResume', 'quarryRunShift'].forEach(n => runInCtx(ctx, fn(n)));
@@ -27,7 +27,10 @@ function load() {
     globalThis.hasItem = () => true;
     globalThis.quarryState = () => Q;
     globalThis.quarryReach = () => 10;
-    globalThis.quarryMachine = () => null;
+    // (his excavator and dump truck: a shift needs both)
+    const digger = { id: 'digger', name: 'An excavator' }, truck = { id: 'truck', name: 'A dump truck', load: 0 };
+    globalThis.quarryMachine = re => (re === QUARRY_EXCAVATOR_RE ? digger : truck);
+    globalThis.driveVehicle = async () => true; globalThis.truckTip = async () => {}; globalThis.renderVehicles3D = () => {};
     globalThis.work = [];
     globalThis.quarryWorkAt = async (spot, ms, pose, mood) => { work.push({ ms, mood }); return true; };
     globalThis.blastRock = async () => ({ ok: true });

@@ -464,6 +464,11 @@ function farmGridPath(from, to) {
       return out;
     }
 function farmPathInside(from, to) {
+      // Both headlands are outside the crop. Only the tractor assigned this
+      // working pass may cross the field directly between them.
+      const strip = typeof farmImplState !== 'undefined' && farmImplState.strip;
+      if (strip && state.riding === strip.vehicle && strip.end.x === to.x && strip.end.z === to.z &&
+          !farmCrossesFence(from, to) && segmentClear(from.x, from.z, to.x, to.z, to)) return [{ x: to.x, z: to.z }];
       if (segmentClear(from.x, from.z, to.x, to.z, to) && !farmCrossesFence(from, to) && !farmOverFields(from, to)) return [{ x: to.x, z: to.z }];
       return farmGridPath(from, to);
     }

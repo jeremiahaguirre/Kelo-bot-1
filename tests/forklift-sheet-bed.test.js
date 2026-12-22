@@ -23,7 +23,7 @@ describe('Forklift: a sheet onto a CNC router bed', () => {
       const out = [];
       // (the sheet across the forks, the default since option A, at a P/D facing the bed's long side (glass+CNC's
       // layout); lengthwise at one facing the bed's end (the older layout): the test runs on either)
-      for (const pd of northBuildingPD().filter(q => /^R/.test(q.key))) {
+      for (const pd of northBuildingPD().filter(q => /^[RW]/.test(q.key))) {
         const md = WORKSHOP_MACHINES[pd.machine], turned = Math.abs(Math.sin(md.at.ry || 0)) > 0.7;
         const alongForks = turned ? md.size.d : md.size.w, longSide = alongForks <= Math.min(md.size.w, md.size.d) + 1e-9;
         const sheet = longSide ? {} : { across: false };
@@ -54,7 +54,7 @@ describe('Forklift: a sheet onto a CNC router bed', () => {
     })()`);
     const out = JSON.parse(ctx.__sheet);
     console.log('# SHEET TO BED', JSON.stringify(out.map(o => ({ key: o.key, fail: o.fail, gap: o.gap && +o.gap.toFixed(3), reach: o.reachM && o.reachM.map(v => +v.toFixed(2)), toTruck: o.toTruck && +o.toTruck.toFixed(2) }))));
-    assert.equal(out.length, 5, 'R1-R5');
+    assert.equal(out.length, 5, 'W1, R1-R4');
     out.forEach(o => {
       assert.ok(!o.fail, `P/D ${o.key}: ${o.fail}`);
       assert.deepEqual(o.kinds, ['ride', 'drive', 'ride', 'drive', 'lift', 'mast', 'drive+', 'slide', 'back+', 'mast', 'lower', 'back', 'drive', 'ride', 'drive'], o.key);
@@ -191,8 +191,8 @@ describe('Forklift: the real-size sheet on the pallet (opts.sheet)', () => {
   it('after a reload a P/D pallet with its sheet is drawn again at load (an old save\'s record without .sheet gets the real one); empty pallets are not', () => {
     const r = JSON.parse(real().run(`(() => {
       scene = new THREE.Scene();
-      const B = NORTH_BUILDING, pd = northBuildingPD().find(q => q.key === 'R5'), pw = northBuildingToWorld(pd.x, pd.z);
-      const pd2 = northBuildingPD().find(q => q.key === 'R4'), pw2 = northBuildingToWorld(pd2.x, pd2.z);
+      const B = NORTH_BUILDING, pd = northBuildingPD().find(q => q.key === 'R4'), pw = northBuildingToWorld(pd.x, pd.z);
+      const pd2 = northBuildingPD().find(q => q.key === 'R3'), pw2 = northBuildingToWorld(pd2.x, pd2.z);
       state.workshop = state.workshop || {};
       state.workshop.pallets = [
         { what: 'plywood sheet stock', x: pw.x, z: pw.z, ry: Math.PI, at: 1, floor: 4 },

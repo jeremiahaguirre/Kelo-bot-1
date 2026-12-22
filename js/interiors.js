@@ -705,6 +705,10 @@ async function interiorRunVisit(v) {
         await interiorWalk(key, [...back, hub, ...S.walkIn.slice(0, -1).reverse()]);
         await tripWalk([outside]);
       } finally {
+        // (a visit cut short part way, a step that failed: he still walks out by the door, never put outside at once)
+        if (indoorTrip.active && indoorTrip.pos && Math.hypot(indoorTrip.pos.x - outside.x, indoorTrip.pos.z - outside.z) > 0.3) {
+          try { await interiorWalk(key, [hub, ...S.walkIn.slice(0, -1).reverse()]); await tripWalk([outside]); } catch (e) { console.warn('interior walk out', e); }
+        }
         v.leaving = true;
         v.setReady(false);
         try { if (v.cleanup) v.cleanup(); } catch (e) { console.warn('interior cleanup', e); }
@@ -721,6 +725,7 @@ async function interiorRunVisit(v) {
         indoorTrip.crouch = 0;
         state.basementDepth = 0;
         state.botPos = { x: outside.x, z: outside.z };
+        if (Number.isFinite(indoorTrip.rotY)) state.botRotY = indoorTrip.rotY;   // (facing the way he came out)
         interiorShow(key, false);
         interiorLastExit = { x: state.targetPos.x, z: state.targetPos.z };
         interiorVisitNow = null;

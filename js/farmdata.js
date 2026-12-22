@@ -256,10 +256,10 @@ function farmDayInfo(d) {
 // Can field work happen today? (no ploughing frozen ground, no combining in the rain)
 function farmFieldWorkable(op, d = farmDayNow()) {
       const w = farmDayInfo(d);
-      if (w.frozen && op !== 'harvest') return { ok: false, why: 'the ground is frozen' };
+      if (w.frozen && op !== 'harvest' && op !== 'dig') return { ok: false, why: 'the ground is frozen' };
       if (op === 'harvest' && w.season === 'Winter') return { ok: false, why: 'it is winter' };
       const now = typeof isRaining === 'function' && isRaining();
-      if (now && (op === 'harvest' || op === 'spray' || op === 'seed')) return { ok: false, why: 'it is raining' };
+      if (now && ['harvest', 'spray', 'seed', 'mow', 'ted', 'rake', 'bale', 'balesq', 'plant', 'orchardspray'].includes(op)) return { ok: false, why: 'it is raining' };
       return { ok: true };
     }
 function farmInWindow(crop, d = farmDayNow()) {
@@ -371,35 +371,44 @@ function farmBinCapacity() {
       return F.buildings.bins && F.buildings.bins.stage === 'done' ? B.capT * B.count : 0;
     }
 function farmBinTotal() { return Object.values(farmState().bins).reduce((s, b) => s + (b.t || 0), 0); }
+// Keep fractional loads through transfer and drying. Round only numerical
+// noise at a milligram per tonne unit, leaving display rounding to the UI.
+function farmTonnes(t) { return Math.round(t * 1e9) / 1e9; }
 function farmStoreGrain(crop, t, moisture) {
       const F = farmState(), c = FARM_CROPS[crop];
       const target = c && moisture > c.storeMoisture + 0.2 ? F.wet : F.bins;
       const b = target[crop] || (target[crop] = { t: 0, m: moisture });
-      b.m = (b.m * b.t + moisture * t) / Math.max(0.001, b.t + t);
-      b.t = Math.round((b.t + t) * 100) / 100;
+      b.m = (b.m * b.t + moisture * t) / Math.max(Number.EPSILON, b.t + t);
+      b.t = farmTonnes(b.t + t);
       return target === F.wet ? 'wet' : 'bin';
     }
 // Dry `t` tonnes: each point of moisture off a tonne takes about 1.6 L of propane; the shrink is real
-function farmDry(crop, t) {
+function farmDryerLitres(crop, grain) {
+      return grain.t * Math.max(0, grain.m - FARM_CROPS[crop].storeMoisture) * 1.6;
+    }
+function farmDry(crop, t, moisture) {
       const F = farmState(), c = FARM_CROPS[crop], w = F.wet[crop];
       if (!c || !w || w.t <= 0) return 0;
-      const amt = Math.min(t, w.t), points = Math.max(0, w.m - c.storeMoisture);
-      const needL = amt * points * 1.6;
+      const amt = Math.min(t, w.t), m = moisture ?? w.m;
+      const needL = farmDryerLitres(crop, { t: amt, m });
       if (farmStock('propane') < needL) return -1;
       farmUse('propane', needL);
-      const dryT = amt * (100 - w.m) / (100 - c.storeMoisture);
-      w.t = Math.round((w.t - amt) * 100) / 100;
-      if (w.t <= 0.01) delete F.wet[crop];
+      const dryT = amt * (100 - m) / (100 - c.storeMoisture);
+      // Incoming grain was blended into the wet-bin average while this batch ran.
+      const remainingMoisture = w.m * w.t - m * amt;
+      w.t = farmTonnes(w.t - amt);
+      if (w.t <= 0) delete F.wet[crop];
+      else w.m = remainingMoisture / w.t;
       const b = F.bins[crop] || (F.bins[crop] = { t: 0, m: c.storeMoisture });
-      b.m = (b.m * b.t + c.storeMoisture * dryT) / Math.max(0.001, b.t + dryT);
-      b.t = Math.round((b.t + dryT) * 100) / 100;
+      b.m = (b.m * b.t + c.storeMoisture * dryT) / Math.max(Number.EPSILON, b.t + dryT);
+      b.t = farmTonnes(b.t + dryT);
       return dryT;
     }
 function farmTakeGrain(crop, t) {
       const b = farmState().bins[crop];
       if (!b) return 0;
       const got = Math.min(b.t, t);
-      b.t = Math.round((b.t - got) * 1000) / 1000;
+      b.t = farmTonnes(b.t - got);
       return got;
     }
 

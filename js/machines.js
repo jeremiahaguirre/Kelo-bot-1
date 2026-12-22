@@ -220,12 +220,12 @@ const WS_CYCLES = {
   glassstudio: { step: /^Shaping at the bench/, hours: 0.5 },
   // Woodshop: sanding a small piece of furniture through four grits by hand, about 45 min
   woodshop: { step: /^Sanding through/, hours: 5 / 60 },   // (JOB_TIMES sanding: 5 game min)
-  // Wood lathe: turning a bowl from a blank, about 1.5 h
-  woodturning: { step: /^Turning the bowl/, hours: 1.5 },
+  // Five game minutes on either lathe. Setup and finishing are separate.
+  woodturning: { step: /^Turning the bowl/, hours: 5 / 60 },
   // Garage services, hands-on, each its usual shop time (flat-rate manual figures for a car or light truck)
   garage: { steps: [
     [/^Demounting the old tire/, 0.75],          // four tires off, new ones on and balanced: about 1 h in all
-    [/^Turning the brake rotors/, 0.5],         // rotors turned on the brake lathe
+    [/^Turning the brake rotors/, 5 / 60],         // rotors turned on the brake lathe
     [/^Calipers cleaned, new pads in/, 0.25],    // pads and hardware, both axles (JOB_TIMES calipers: 15 game min)
     [/^Pulling the drain plug/, 0.25],           // an oil and filter change: about 30 min in all
     // (JOB_TIMES engine: the three engine steps 3 game h in all, was 6.5 h, each cut in the same proportion)
@@ -412,8 +412,18 @@ async function wsLiftHeavySupplies(key, def, job, fetched) {
 // next part from that P/D. Such a part is never carried by hand, not even to the Storehouse: it is kept where
 // it is (workshopState().kept, which the Storehouse leaves off its shelves; .upstairs while it is still on
 // the pallet up there) and stays on its pallet in the hangar once down.
+// (not one whose job ends back in the Workshop, the metal and MJF prints on north floor 2: he has carried it down to
+// the printer bench himself by then, and the forklift would go up for a part that is no longer there)
+const wsEndsAtBench = {};
+function wsCarriedDown(def, job) {
+      if (!def || typeof def.plan !== 'function' || typeof wsStopBuilding !== 'function') return false;
+      if (wsEndsAtBench[def.key] === undefined) {
+        try { const st = def.plan(job || {}).stops || []; wsEndsAtBench[def.key] = st.length > 1 && !wsStopBuilding(st[st.length - 1]); } catch (e) { return false; }
+      }
+      return wsEndsAtBench[def.key];
+    }
 function wsHeavyMade(def, job = {}) {
-      return Boolean(def && def.building === 'north' && ((def.floor || 1) >= 2 || wsSkidJob(def, job)) && jobNeeds(def, job).some(wsHeavySupply));
+      return !wsCarriedDown(def, job) && Boolean(def && def.building === 'north' && ((def.floor || 1) >= 2 || wsSkidJob(def, job)) && jobNeeds(def, job).some(wsHeavySupply));
     }
 // A job whose stock travels on its own skid (the GM-2-5AX's 650 kg casting, WORKSHOP_SUPPLIES.bigCasting.skid): its
 // finished part is as heavy to carry. The jib takes it off the table onto that skid at the P/D and the forklift
@@ -747,14 +757,14 @@ async function researchMachine(key, originLabel = 'Reading Up on a Machine') {
         state.moodTitle = `Researching the ${def.name}`.slice(0, 80);
         state.speechBubble = `Before I run the ${def.name} I want to know how it's really done, and what it needs.`;
         renderAllUI();
-        await waitForArrival(60000);
-        await new Promise(r => setTimeout(r, 2500));
+        if ((await waitForArrival(60000)) === false || !(await workAtPoint(cafe, 5, atResearchDesk))) return false;
         const hops = [];
         for (const title of def.wiki || []) {
           let article = null;
           try { article = typeof wikiSummary === 'function' ? await wikiSummary(title) : null; } catch (e) {}
           if (article) hops.push({ title: article.title, url: article.url, extract: String(article.extract || '').slice(0, 280) });
         }
+        if (!atResearchDesk(cafe)) return false;
         const w = workshopState();
         const learnKey = def.learnAs || key;
         const needs = jobNeeds(def).map(k => WORKSHOP_SUPPLIES[k] ? plainItem(WORKSHOP_SUPPLIES[k].ask).toLowerCase() : k);
@@ -1166,9 +1176,16 @@ async function wsCollectCycle(rec) {
             if (!rec.alone && wsCycleLeft(rec) > 0) await machineStep(ctx, rec.title, 0);
             // (the collecting itself is never a new cycle)
             wsCycleRun.collecting = true;
+            // (it went wrong while he was away: he finds it, and clears the bed)
+            if (rec.fail) {
+              wsCycleRun.collecting = false;
+              ctx.say(rec.fail.title, rec.fail.speech);
+              await ctx.wait(1800);
+              if (typeof amClearFailed === 'function') await amClearFailed(ctx);
+              return false;
+            }
             // (a plan may collect in its own way: plan.collect(ctx, title, rec), e.g. js/electronics.js)
-            try { if (typeof plan.collect === 'function') await plan.collect(ctx, collectTitle, rec); else await machineStep(ctx, collectTitle, 2500, null, rec.alone && !rec.fail ? 'Done, and it came out right.' : null); } finally { wsCycleRun.collecting = false; }
-            if (rec.fail) { ctx.say(rec.fail.title, rec.fail.speech); await ctx.wait(1800); return false; }
+            try { if (typeof plan.collect === 'function') await plan.collect(ctx, collectTitle, rec); else await machineStep(ctx, collectTitle, 2500, null, rec.alone ? 'Done, and it came out right.' : null); } finally { wsCycleRun.collecting = false; }
             return true;
           }
         };

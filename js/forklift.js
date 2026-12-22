@@ -1090,7 +1090,7 @@ async function forkliftDrivePoses(v, poses, outside = false, floorY = null) {
           const inNorth = H && Math.abs(wx - H.x) < H.w / 2 && Math.abs(wz - H.z) < H.d / 2;
           // (a leg that starts or ends inside the Workshop, through the hangar's rear door: on its floor there)
           // (on the apron, its threshold and the forklift road: on the slab's top, which stands above the ground)
-          const slab = typeof NORTH_BUILDING !== 'undefined' && Math.abs(wx - NORTH_BUILDING.x) < NORTH_BUILDING.w / 2 && Math.abs(wz - NORTH_BUILDING.z) < NORTH_BUILDING.d / 2 ? WORKSHOP_PAD_Y + NORTH_BUILDING.floors[0]
+          const slab = typeof inNorthBuilding === 'function' && inNorthBuilding(wx, wz) ? WORKSHOP_PAD_Y + NORTH_BUILDING.floors[0]
             : typeof workshopSlabTopAt === 'function' ? workshopSlabTopAt(wx, wz) : null;
           mesh.position.y = inNorth ? WORKSHOP_PAD_Y + 0.12 : typeof workshopAreaAt === 'function' && workshopAreaAt(wx, wz) ? wsGroup.position.y + WS_F1
             : slab !== null ? Math.max(slab, getIslandGroundHeight(wx, wz)) : getIslandGroundHeight(wx, wz);
@@ -2408,7 +2408,9 @@ async function forkliftNorthCarry(p, sub) {
           const b2 = boardingSpot(v);
           Object.assign(workshopTrip, { active: false, vehicle: null, vehPose: null, forkliftLeg: null });
           indoorTrip.active = false; indoorTrip.site = null; indoorTrip.pose = null;
-          state.botPos = { x: b2.x, z: b2.z }; state.targetPos = { ...state.botPos };
+          state.botPos = { x: v.x, z: v.z };
+          vehClimbStart(v, 'out', state.botPos, b2); await vehWaitClimb();
+          state.targetPos = { ...state.botPos };
         }
         if (typeof renderVehicles3D === 'function') renderVehicles3D();
         if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
@@ -2430,7 +2432,7 @@ function flRestoreSheetPallets(g) {
         const words = String(r.what || '').toLowerCase();
         const sheet = r.sheet || (/(plywood|\bmdf\b).*sheet|sheet stock/.test(words) && !/empty/.test(words) ? { ...FL_SHEET_DEFAULT, material: /mdf/.test(words) ? 'mdf' : 'plywood' } : null);
         if (!sheet) return;
-        if (Math.abs(r.x - B.x) > B.w / 2 || Math.abs(r.z - B.z) > B.d / 2) return;
+        if (!inNorthBuilding(r.x, r.z)) return;
         if (scene.children.some(o => o && o.userData && o.userData.isPallet && Math.hypot(o.position.x - r.x, o.position.z - r.z) < 0.3)) return;
         const f = r.floor || 1, pal = palletModel(words, { sheet });
         pal.scale.setScalar(FORKLIFT_SCALE);

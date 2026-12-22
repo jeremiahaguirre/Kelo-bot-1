@@ -1,0 +1,3 @@
+(async()=>{const h=await require('./h.cjs')('/home/user/Kelo-bot-1/_site',{wait:7000});const p=h.p;
+console.log(JSON.stringify(await p.evaluate(()=>{const near=(x,z)=>{let d=9,o=null;for(const q of worldObstacles){const P=obstacleProbe(q,x,z).d;if(P<d){d=P;o=q;}}return [z,+d.toFixed(2),o&&[+o.x.toFixed(1),+o.z.toFixed(1),+(o.r||0).toFixed(2)].join()]};const best=[];for(let z=-5.5;z<=6;z+=0.8){let b=null;for(let x=-14.6;x<=-12;x+=0.2){const n=near(x,z);if(!b||n[1]>b[1])b=[+x.toFixed(1),n[1],n[2]];}best.push([+z.toFixed(1),near(-13.4,z)[1],...b].join(' '));}
+const fl=[];for(let z=-12;z<=-8;z+=0.25)fl.push([z,+keloFloorAt(-9.5,z).toFixed(2)].join(':'));return {best,fl,pad:KELO_RADIUS+PATH_MARGIN};}),null,0));await h.close();process.exit(0)})()

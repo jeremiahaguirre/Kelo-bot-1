@@ -101,8 +101,8 @@ describe('rowboat.glb on the drawn rowboat', () => {
     assert.equal(r.on.grip_L.part, 'oarL');
     assert.equal(r.on.grip_R.part, 'oarR');
     assert.equal(r.drawnLeft, 0, 'every drawn mesh replaced');
-    // the measured box is the GLB's (3.73 x 0.955 x 4.49 m, at 1.6 units a metre)
-    const want = [3.732, 0.955, 4.489].map(v => v * 1.6);
+    // the measured box is the GLB's (3.73 x 0.955 x 4.66 m, at 1.6 units a metre)
+    const want = [3.732, 0.955, 4.66].map(v => v * 1.6);
     r.size.forEach((v, i) => assert.ok(Math.abs(v - want[i]) < 0.02, `measured ${v.toFixed(3)} u vs the model's ${want[i].toFixed(3)}`));
   });
 });

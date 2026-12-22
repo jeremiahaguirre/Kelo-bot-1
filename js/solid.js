@@ -10,7 +10,7 @@
 //   - floor plans made of the same faces (solidPlanFrame), which the way finder indoors goes round (routeInsideSteps).
 // Meant to be passed are only the things in SOLID_PASS, each with its reason, and what has userData.solidPass (a reason), it or its material.
 // window.KELO_SOLID_OFF = true turns it off (for comparisons).
-const SOLID = { R: 0.3, FOOT: 0.36, TOP: 1.62, PIECE: 0.09, SCAN_MS: 0.35, CELL: 4, WIDE: 160, COPIES: 6000, PLAN_CELL: 0.2, PLAN_MS: 1.5, PLAN_AGAIN_MS: 2500 };
+const SOLID = { R: 0.3, FOOT: 0.36, TOP: 1.62, PIECE: 0.09, SCAN_MS: 0.18, CELL: 4, WIDE: 160, COPIES: 6000, PLAN_CELL: 0.2, PLAN_MS: 1.5, PLAN_AGAIN_MS: 2500 };
 const SOLID_COPIES = new Set(['chunkProxies', 'pictureBatches', 'shadowBatches', 'twins']);   // (the same things once more, for the graphics card)
 const SOLID_AIR = /sky|cloud|water|sea|surf|snow|rain|gull|fog|stars|moon|smoke|steam|spark|glow|beam|halo|shadow|flame|dust|debris/i;
 const SOLID_PASS = [

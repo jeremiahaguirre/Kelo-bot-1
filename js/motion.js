@@ -306,7 +306,8 @@ function keloLocomote(dist, dt, t) {
       // Swept: a fast vehicle moves in pieces no longer than KELO_SUBSTEP, each checked against the
       // obstacles, so nothing slips through a thin wall between one step and the next
       const x0 = p.x, z0 = p.z, pieces = Math.max(1, Math.ceil(step / KELO_SUBSTEP)), piece = step / pieces;
-      const obstacles = typeof worldObstacles !== 'undefined' ? worldObstacles : [];
+      // (only what this step can come to: every piece of it asked all 505 of them, three times over)
+      const reach = step + 1.6, obstacles = (typeof worldObstacles !== 'undefined' ? worldObstacles : []).filter(o => { const r = reach + (o.hw !== undefined ? Math.hypot(o.hw, o.hd) : Math.max(0, o.r || 0)); return Math.abs(o.x - x0) < r && Math.abs(o.z - z0) < r; });
       // (flying: buildings, trees and walls are below him, js/flight.js keeps the height over them)
       const aloft = typeof flyAloft === 'function' && flyAloft();
       for (let k = 0; k < pieces; k++) {
@@ -322,7 +323,7 @@ function keloLocomote(dist, dt, t) {
         if (drv && drvBlockedMove(p, p.x + sx * piece, p.z + sz * piece, sx, sz)) { m.speed *= 0.25; m.acc = Math.min(0, m.acc); break; }
         p.x += sx * piece;
         p.z += sz * piece;
-        if (!aloft) pushOutOfObstacles(p, state.targetPos);
+        if (!aloft) pushOutOfObstacles(p, state.targetPos, obstacles);
       }
       // (he stood within something he was working on, and it is solid to him again now that he goes elsewhere: he walks
       // out of it over a few steps, not in one frame)

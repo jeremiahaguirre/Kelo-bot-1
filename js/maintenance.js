@@ -1013,12 +1013,12 @@ async function maintTowFuel(tow, v, to) {
 function maintLiftArm(tow, to, ms) {
       const m = vehicleMeshes[tow.id], u = m && m.userData;
       if (!u || !u.lift || typeof WRECKER_LIFT === 'undefined') return Promise.resolve();
-      const from = -u.lift.rotation.z, goal = WRECKER_LIFT[to], t0 = Date.now();
+      const from = -u.lift.rotation.z, goal = WRECKER_LIFT[to], ran = keloClock();
       // (the inner arm slides out as it leaves the stowed position, and back in to stow)
       const r0 = u.liftReach ? u.liftReach.position.x : 0, r1 = typeof WRECKER_REACH !== 'undefined' ? (to === 'stowed' ? WRECKER_REACH.in : WRECKER_REACH.out) : r0;
       return new Promise(res => {
         const stepArm = () => {
-          const k = Math.min(1, (Date.now() - t0) / ms), e = k * k * (3 - 2 * k);
+          const k = Math.min(1, ran() / ms), e = k * k * (3 - 2 * k);
           u.lift.rotation.z = -(from + (goal - from) * e);
           if (u.liftReach) u.liftReach.position.x = r0 + (r1 - r0) * e;
           if (k < 1) setTimeout(stepArm, 33); else res();

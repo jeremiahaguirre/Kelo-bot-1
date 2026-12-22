@@ -1320,13 +1320,13 @@ async function learnToFly(originLabel = 'Learning to Fly') {
           if (m) {
             const start = m.position.clone(), dir = new THREE.Vector3(Math.cos(site.rotY), 0, -Math.sin(site.rotY));
             // Time-based, so a slow computer takes the same few seconds per run
-            const dur = 5000 * ASSEMBLY_PACE, t0 = Date.now();
+            const dur = 5000 * ASSEMBLY_PACE, ran = keloClock();
             for (;;) {
-              const k = Math.min(1, (Date.now() - t0) / dur), f = k <= 0.5 ? k * 2 : 2 - k * 2;
+              const k = Math.min(1, ran() / dur), f = k <= 0.5 ? k * 2 : 2 - k * 2;
               m.position.copy(start).addScaledVector(dir, f * 4.5);
               m.position.y = start.y + (tr.taxiRuns === 2 && k > 0.3 && k < 0.55 ? 0.35 : 0);
               const prop = m.userData.inner.userData.prop;
-              if (prop) prop.rotation.x = (Date.now() - t0) / 1000 * 15;
+              if (prop) prop.rotation.x = ran() / 1000 * 15;
               if (k >= 1) break;
               await keloNextFrame();
             }
@@ -1465,9 +1465,9 @@ async function pushPlane(v, to, label) {
       state.speechBubble = /out/.test(label) ? 'Big door up. Slowly now: watch the wing tips past the door frame.' : /into/.test(label) ? 'Back into its bay, nice and slow.' : 'Rolling it back to the hangar door.';
       renderAllUI();
       if (!(await walkToPlaneTail(v))) return false;
-      const dur = dist * 450, t0 = Date.now();
+      const dur = dist * 450, ran = keloClock();
       for (;;) {
-        const k = Math.min(1, (Date.now() - t0) / dur), e = k * k * (3 - 2 * k); // eased start and stop
+        const k = Math.min(1, ran() / dur), e = k * k * (3 - 2 * k); // eased start and stop
         v.x = from.x + (to.x - from.x) * e;
         v.z = from.z + (to.z - from.z) * e;
         if (typeof renderVehicles3D === 'function') renderVehicles3D();
@@ -1502,9 +1502,9 @@ async function turnPlaneTo(v, rotY, label) {
       state.speechBubble = Math.abs(d) > 2 ? 'Swinging the tail round by hand.' : 'Lining the nose up.';
       renderAllUI();
       if (!(await walkToPlaneTail(v))) return false;
-      const from = v.rotY || 0, dur = Math.abs(d) * 2600, t0 = Date.now();
+      const from = v.rotY || 0, dur = Math.abs(d) * 2600, ran = keloClock();
       for (;;) {
-        const k = Math.min(1, (Date.now() - t0) / dur), e = k * k * (3 - 2 * k);
+        const k = Math.min(1, ran() / dur), e = k * k * (3 - 2 * k);
         v.rotY = from + d * e;
         if (typeof renderVehicles3D === 'function') renderVehicles3D();
         holdPlaneTail(v);

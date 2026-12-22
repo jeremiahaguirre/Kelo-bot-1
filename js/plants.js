@@ -866,6 +866,25 @@ function pickConcretePathSpot(kind = 'path') {
       return null;
     }
 
+// Where the mixer truck stands for a pour: beside the path and along it, far enough off that he can walk between them
+// (at 2.4 u, right for the small truck of before, the real one stood on the edge he works from and the pour stopped).
+// On either side, up or down the path, wherever the whole truck has open, dry ground.
+function plantPourStop(truck, p) {
+      const L = Math.hypot(p.toX - p.x, p.toZ - p.z) || 1, dx = (p.toX - p.x) / L, dz = (p.toZ - p.z) / L;
+      const m = vehicleMeshes[truck.id], d = m && typeof drvSize === 'function' ? drvSize(truck, m) : { len: 15.3, half: 2, cx: 0 };
+      const off = d.half + (p.w || 1.2) / 2 + 2 * KELO_RADIUS + 0.5, mid = { x: (p.x + p.toX) / 2, z: (p.z + p.toZ) / 2 };
+      for (const o of [off, off + 2]) for (const shift of [0, 4, -4, 8, -8]) for (const side of [1, -1]) for (const way of [1, -1]) {
+        const at = { x: mid.x + dx * shift - dz * side * o, z: mid.z + dz * shift + dx * side * o };
+        // (its middle that far along, its body from the tail to the nose)
+        const ok = [-0.5, -0.25, 0, 0.25, 0.5].every(k => {
+          const s = way * ((d.cx || 0) + d.len * k), x = at.x + dx * s, z = at.z + dz * s;
+          return plantDryAt(x, z) && obstacleClearAt(x, z, d.half + 0.3) && !offLimits(x, z, d.half);
+        });
+        if (ok) return { x: at.x, z: at.z, rotY: Math.atan2(-dz * way, dx * way) };
+      }
+      return plantDrySpot({ x: mid.x + dz * (off + 3), z: mid.z - dx * (off + 3) });
+    }
+
 function concretePourAge(p) {
       return p.pouredAt ? (Date.now() - p.pouredAt) / WORLD_DAY_MS : 0;
     }
@@ -926,9 +945,9 @@ async function pourConcrete(kind = 'path', x = null, z = null, toX = null, toZ =
         // 1. Truck the concrete over (it keeps turning), then set out the forms
         if (truck) {
           if (!readyToOperate(truck.name, truck, { quiet: true })) return false;
-          const side = plantDrySpot({ x: p.x - Math.sin(Math.atan2(p.toX - p.x, p.toZ - p.z)) * 4.5 + 1.5, z: p.z - 2.4 });
+          const side = plantPourStop(truck, p);
           // (he could not get to the mixer truck: no pour; the forms come up again in the finally below)
-          if ((await driveVehicle(truck, side, 'Driving the mixer truck to the pour')) === false) {
+          if ((await driveVehicle(truck, side, 'Driving the mixer truck to the pour', Number.isFinite(side.rotY) ? { rotY: side.rotY } : undefined)) === false) {
             state.speechBubble = 'I couldn\'t get to the mixer truck, so the pour waits for now.';
             renderAllUI();
             return false;

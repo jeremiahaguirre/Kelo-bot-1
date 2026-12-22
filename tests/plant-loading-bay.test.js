@@ -46,3 +46,23 @@ test('a mixer saved at the old stop goes up to the bay once', () => {
   })()`));
   assert.deepEqual(r[0], [[r[1][0], r[1][1], 0], [120, -57.45, 1]]);
 });
+
+test('at a pour the truck stands beside the path with room to walk between, never on it', () => {
+  const { run } = loadBundle();
+  const r = JSON.parse(run(`(() => {
+    const truck = { id: 'm', name: 'A concrete mixer truck', kind: 'mixer' }, half = 2, out = [];
+    offLimits = () => null; plantDryAt = () => true; worldObstacles = [];
+    for (let k = 0; k < 8; k++) for (const wall of [false, true]) {
+      const a = k * Math.PI / 4, p = { x: 76, z: -38, toX: 76 + 8 * Math.cos(a), toZ: -38 + 8 * Math.sin(a), w: 1.2 };
+      worldObstacles = [];
+      const first = plantPourStop(truck, p);
+      if (wall) worldObstacles = [{ x: first.x, z: first.z, r: 1 }];
+      const s = plantPourStop(truck, p);
+      let gap = Infinity;
+      for (let u = -7.65; u <= 7.65; u += 0.15) gap = Math.min(gap, segDist(s.x + Math.cos(s.rotY) * u, s.z - Math.sin(s.rotY) * u, p) - half - p.w / 2);
+      out.push([gap, !wall || Math.hypot(s.x - first.x, s.z - first.z) > 1, Number.isFinite(s.rotY)]);
+    }
+    return JSON.stringify(out);
+  })()`));
+  r.forEach(([gap, moved, posed]) => { assert.ok(gap >= 1.1, `room to walk: ${gap}`); assert.ok(moved && posed); });
+});

@@ -997,9 +997,9 @@ async function tripExitVehicle(v) {
 async function tripReverse(v, to, speed = 1.3) {
       const rot = state.botRotY, from = { ...state.botPos };
       // Timed by the clock, not by steps, so a slow computer doesn't make it crawl
-      const len = Math.hypot(to.x - from.x, to.z - from.z), ms = Math.max(300, len / Math.abs(speed) * 1000), t0 = performance.now();
+      const len = Math.hypot(to.x - from.x, to.z - from.z), ms = Math.max(300, len / Math.abs(speed) * 1000), ran = keloClock();
       for (;;) {
-        const p = Math.min(1, (performance.now() - t0) / ms);
+        const p = Math.min(1, ran() / ms);
         state.botPos = { x: from.x + (to.x - from.x) * p, z: from.z + (to.z - from.z) * p };
         state.targetPos = { ...state.botPos };
         state.botRotY = rot;
@@ -1013,9 +1013,9 @@ async function tripReverse(v, to, speed = 1.3) {
 async function tripTurnTo(b) {
       const want = b + Math.PI / 2;
       let d = ((want - state.botRotY) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI;
-      const start = state.botRotY, ms = Math.max(200, Math.abs(d) * 600), t0 = performance.now();
+      const start = state.botRotY, ms = Math.max(200, Math.abs(d) * 600), ran = keloClock();
       for (;;) {
-        const p = Math.min(1, (performance.now() - t0) / ms);
+        const p = Math.min(1, ran() / ms);
         state.botRotY = start + d * p;
         state.targetPos = { ...state.botPos };
         if (p >= 1) break;
@@ -1139,9 +1139,9 @@ async function tripUnload(cargo, trailer, waterAt = null) {
 
 async function tripSlide(cargo, from, to, b, ms) {
       tripRig.slide = { cargoId: cargo.id, from, to, b, p: 0 };
-      const t0 = performance.now();
+      const ran = keloClock();
       for (;;) {
-        tripRig.slide.p = Math.min(1, (performance.now() - t0) / ms);
+        tripRig.slide.p = Math.min(1, ran() / ms);
         if (tripRig.slide.p >= 1) break;
         await keloNextFrame();
       }

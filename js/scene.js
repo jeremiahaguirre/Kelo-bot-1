@@ -3029,14 +3029,28 @@ function keloNextFrame() {
         if (!keloFrameWaitTimer) keloFrameWaitTimer = setTimeout(keloFlushFrameWaiters, 250);
       });
     }
-// Runs fn(k, dt) once a frame for `ms` (k from 0 to 1 by the clock, dt in seconds since the last call);
+// The clock of a movement made frame by frame: a function giving the milliseconds it has run. One slow frame counts for
+// no more than KELO_CLOCK_MAX, so the movement carries on from where it was; by the plain clock, a second's hitch while
+// he pushed his airplane out put it and him 4 units on in the next frame. (With the tab hidden there are no frames to
+// see: the plain clock.)
+const KELO_CLOCK_MAX = 100;
+function keloClock() {
+      let last = performance.now(), run = 0;
+      return () => {
+        const now = performance.now();
+        run += typeof document !== 'undefined' && document.hidden ? now - last : Math.min(KELO_CLOCK_MAX, now - last);
+        last = now;
+        return run;
+      };
+    }
+// Runs fn(k, dt) once a frame for `ms` (k from 0 to 1 by that clock, dt in seconds since the last call);
 // resolves after the call with k = 1
 async function keloTween(ms, fn) {
-      const t0 = performance.now();
-      let last = t0;
+      const ran = keloClock();
+      let last = 0;
       for (;;) {
-        const now = performance.now(), k = ms > 0 ? Math.min(1, (now - t0) / ms) : 1;
-        fn(k, Math.min(0.25, (now - last) / 1000));
+        const now = ran(), k = ms > 0 ? Math.min(1, now / ms) : 1;
+        fn(k, (now - last) / 1000);
         last = now;
         if (k >= 1) return;
         await keloNextFrame();

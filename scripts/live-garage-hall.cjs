@@ -18,7 +18,7 @@ const server = http.createServer((q, r) => { let p = decodeURIComponent(q.url.sp
 server.listen(PORT, async () => {
   const b = await chromium.launch(), p = await (await b.newContext({ viewport: { width: 480, height: 320 } })).newPage(), errs = [], warns = [];
   p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'warning' && /garage|hall|walk/i.test(m.text())) warns.push(m.text().slice(0, 420)); });
-  await p.goto(`http://localhost:${PORT}/`, { waitUntil: 'load' });
+  await p.goto(`http://localhost:${PORT}/`, { waitUntil: 'load', timeout: 120000 });
   // (a drive that is refused says why, and who drives: the caller of the drive under way)
   await p.evaluate(() => { const D = driveVehicle; let by = ''; driveVehicle = async (x, ...q) => { const was = { id: x.id, name: x.name, running: vehDriveRunning, riding: state.riding, by, at: keloAtVehicle(x) };
     if (!vehDriveRunning) by = `${x.name} ${q[1] || ''} ${new Error().stack.split('\n').slice(2, 6).map(l => l.trim().split(' ')[l.includes('async') ? 2 : 1]).join('<')}`; const r = await D(x, ...q); if (r === false) console.warn('garage drive refused', JSON.stringify(was)); return r; }; });

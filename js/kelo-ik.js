@@ -567,13 +567,16 @@ function keloApplyReach(t, dt, ctx) {
       // (a ride target is on the vehicle, which carries him: eased in his own frame, so only its moves on the vehicle
       // are smoothed; eased in the world it trailed behind by speed / posRate, 15-25 cm at a truck's speed)
       let folL = false, folR = false;
+      // (climbing out of a cab his hand's way starts on the hand and is timed by the climb already, js/kelo-cab.js: held to
+      // KELO_HAND_MAX beside a body going down steps it fell behind, then caught up 12.3 cm in a frame, the dozer)
+      const timed = typeof keloCabGrabOut === 'function' && keloReach.fn === keloCabGrabOut;
       const ride = mode === 'ride' || (mode === 'world' && keloReach.walk), gmi = ride ? _ikMgi.copy(gm).invert() : null;
       if (rawL && Number.isFinite(rawL.x)) {
         _ikReachL.copy(rawL); K.holdL = false;
         if (!K.hasReachL) { K.reachPosL.copy(_ikReachL); K.hasReachL = true; }
         else if (ride) keloIkEaseOwn(K, 'L', _ikReachL, gm, gmi, 1 - Math.exp(-posRate * dt), dt, rideTg && rideTg.ol);
         else if (mode === 'world' && keloReach.held && K.reachWL > 0.98) K.reachPosL.copy(_ikReachL);
-        else if (mode !== 'world') K.reachPosL.lerp(_ikReachL, 1 - Math.exp(-posRate * dt));   // (timed by their clips; js/longtools.js carries a long tool's grips with him)
+        else if (mode !== 'world' || timed) K.reachPosL.lerp(_ikReachL, 1 - Math.exp(-posRate * dt));   // (timed by their clips; js/longtools.js carries a long tool's grips with him)
         else { keloIkFollow('L', K.reachPosL, _ikReachL, posRate, dt); folL = true; }
         if (!ride) K.rideOwnL = false;
       } else if (K.hasReachL) {
@@ -586,7 +589,7 @@ function keloApplyReach(t, dt, ctx) {
         if (!K.hasReachR) { K.reachPosR.copy(_ikReachR); K.hasReachR = true; }
         else if (ride) keloIkEaseOwn(K, 'R', _ikReachR, gm, gmi, 1 - Math.exp(-posRate * dt), dt, rideTg && rideTg.or);
         else if (mode === 'world' && keloReach.held && K.reachWR > 0.98) K.reachPosR.copy(_ikReachR);
-        else if (mode !== 'world') K.reachPosR.lerp(_ikReachR, 1 - Math.exp(-posRate * dt));   // (timed by their clips; js/longtools.js carries a long tool's grips with him)
+        else if (mode !== 'world' || timed) K.reachPosR.lerp(_ikReachR, 1 - Math.exp(-posRate * dt));   // (timed by their clips; js/longtools.js carries a long tool's grips with him)
         else { keloIkFollow('R', K.reachPosR, _ikReachR, posRate, dt); folR = true; }
         if (!ride) K.rideOwnR = false;
       } else if (K.hasReachR) {

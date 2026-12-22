@@ -24,3 +24,5 @@ Wet surface, software drawing, one full-screen surface: 33 to 40 ms before (39.7
 ## Gates (code of the main merge; only papers after it)
 npm test 2257 (2249 pass, 0 fail, 8 skipped), syntax, no duplicate names, build:site, build:web, smoke 145 models / 0 errors / 0 4xx, old save from main b042c680 loads.
 Frames in the first 20 s, High, headless, rain forced on after 8 s, two runs each: over 100 ms 7 and 7 (main 7 and 11), worst 1166 and 1304 ms (main 1088 and 1147). That one frame of over a second is on main too; its cause was not looked for.
+
+BUG-105: `fineleather` (js/surfaces.js) is the same photo at 0.13 m a repeat, for the baseball glove, mitts and wallets; looked at on Low and High on a trial merge with fix/item-models3 73208c07. After the full gates only this changed.

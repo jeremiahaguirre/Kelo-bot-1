@@ -104,7 +104,8 @@
       "artifactName": "Kelo-1-World-Setup-${version}.${ext}"
     },
     "portable": {
-      "artifactName": "Kelo-1-World-Portable-${version}.${ext}"
+      "artifactName": "Kelo-1-World-Portable-${version}.${ext}",
+      "unpackDirName": true
     }
   },
   "dependencies": {

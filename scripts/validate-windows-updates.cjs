@@ -201,6 +201,9 @@ function writeResults(file) {
   const marker = 'kelo1_validation_upgrade';
   const markerValue = 'written-by-1.0.0-' + Date.now();
   await launched.win.evaluate(({ key, value }) => window.keloDesktop.memory.setItem(key, value), { key: marker, value: markerValue });
+  // (the game's one-time fresh start of 2026-12-14 wipes older saves by design, js/agent.js; this test is about the
+  // installer and the updater, so its save counts as already started over)
+  await launched.win.evaluate(() => window.keloDesktop.memory.setItem('kelo1_fresh_start_2026_12_14', '1'));
   assert(await launched.win.evaluate(key => window.keloDesktop.memory.getItem(key), marker) === markerValue,
     'Version 1.0.0 could not read its own memory marker');
   await saveScreenshot(launched.win, outputDir, '01-installed-1.0.0.png');
@@ -215,7 +218,7 @@ function writeResults(file) {
   record('memory-file-after-1.1.0-install-before-launch', afterInstallDisk);
   const currentExe = path.join(installDir, 'Kelo-1 World.exe');
   assert(exeProductVersion(currentExe).startsWith('1.1.0'), 'The in-place installer did not replace 1.0.0 with 1.1.0');
-  launched = await launchPackaged(currentExe);
+  launched = await launchPackaged(currentExe, { KELO_SHELL_UPDATE_TEST: '1' });   // (no feed: left alone, 1.1.0 fetches the real newest release and installs it on closing)
   const newUserData = await launched.app.evaluate(({ app }) => app.getPath('userData'));
   const memoryAccess = await launched.win.evaluate(key => ({
     value: window.keloDesktop.memory.getItem(key),

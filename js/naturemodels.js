@@ -30,7 +30,9 @@ const NATURE_MODELS = {
   // meadow shrubs (1.56 m) and lakeside reeds (cattails to 1.7 m)
   plants: { file: 'plants.glb', shapes: [''], metres: 1.56, custom: true },
   // LA's Mexican fan palms (trunk section and crown; each palm keeps its own 15-22 m height)
-  palm: { file: 'palm.glb', shapes: [''], metres: 1, custom: true }
+  palm: { file: 'palm.glb', shapes: [''], metres: 1, custom: true },
+  // the potted fiddle-leaf fig of LA's lobbies, lounge and penthouse (js/latowerrooms.js ltrPlant)
+  fig: { file: 'fig.glb', shapes: [''], metres: 1.8, custom: true }
 };
 // The drawn trees' own heights in their model units (js/realism.js): a broadleaf is about 3.2 tall before
 // js/scatter.js varies it; a fir is as tall as its builder was asked (2nd argument).
@@ -433,17 +435,23 @@ function naturePalmGeometries(parts) {
       [trunk, crown].forEach(g => { g.computeBoundingSphere(); g.userData.natureShared = true; });
       return { trunk, crown };
     }
+// Every planting laPalms (js/lacity.js) made: the streets', and the ones other builders asked for (js/lalook.js
+// laLookExtraPalms: the beach shops' plaza, the display lot). Each is a trunk mesh with its crown right after it.
 function natureLaPalms() {
       if (typeof laWorld === 'undefined' || !laWorld || !laWorld.group || laWorld.natureDone) return;
-      const kids = laWorld.group.children, ci = kids.findIndex(o => o.isInstancedMesh && o.userData && o.userData.fx === 'palm fronds (GPU sway)');
-      if (ci < 1 || !kids[ci - 1].isInstancedMesh) return;
+      const kids = laWorld.group.children, pairs = [];
+      kids.forEach((o, i) => {
+        if (i && o.isInstancedMesh && o.userData && o.userData.fx === 'palm fronds (GPU sway)' && kids[i - 1].isInstancedMesh) pairs.push([kids[i - 1], o]);
+      });
+      if (!pairs.length) return;
       laWorld.natureDone = true;
-      const crowns = kids[ci], trunks = kids[ci - 1];
       natureWhenLoaded('palm', parts => {
         const G = naturePalmGeometries(parts);
         if (!G) return;
-        trunks.geometry = G.trunk; crowns.geometry = G.crown;
-        [trunks, crowns].forEach(m => { m.userData.natureModel = 'palm'; m.computeBoundingSphere(); });
+        pairs.forEach(([trunks, crowns]) => {
+          trunks.geometry = G.trunk; crowns.geometry = G.crown;
+          [trunks, crowns].forEach(m => { m.userData.natureModel = 'palm'; m.computeBoundingSphere(); });
+        });
       });
     }
 // LA's hillside chaparral (js/lacity.js: 900 instanced bushes, vertex-coloured, flat-shaded): the Blender shrub,

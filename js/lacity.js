@@ -189,7 +189,7 @@ function* laBuildStreets(W) {
       laPavingDetail(W, g, hs, vs, hb);
       // the beach promenade (a boardwalk along the top of the sand) and the street back from the beach
       const pr = laPromenadePlan();
-      laBox(g, pr.x1 - pr.x0, 0.2, pr.z1 - pr.z0, M.boardwalk, (pr.x0 + pr.x1) / 2, laGroundLocal(pr.x1, 0) + 0.1, (pr.z0 + pr.z1) / 2);
+      laBox(g, pr.x1 - pr.x0, 0.2, pr.z1 - pr.z0, M.deck, (pr.x0 + pr.x1) / 2, laGroundLocal(pr.x1, 0) + 0.1, (pr.z0 + pr.z1) / 2);
       W.promenade = pr;
       yield;
       yield* laMergeStaticSteps(g);
@@ -390,13 +390,13 @@ function laStreetLamps(W, spots) {
 // the Walk of Fame's paver grid, and on the asphalt darker tyre-worn bands in each lane and repair patches
 function laPavingDetail(W, g, hs, vs, hb) {
       const H = LA_ROAD_HALF, SW = LA_WALK_W, C = LA_CURB, J = [], P = [], B = [];
-      const jointMat = new THREE.MeshStandardMaterial({ color: 0x6f6a62, roughness: 1 }), wearMat = new THREE.MeshStandardMaterial({ color: 0x2b2e33, roughness: 0.9 }), patchMat = new THREE.MeshStandardMaterial({ color: 0x34373c, roughness: 0.95 });
+      const jointMat = new THREE.MeshStandardMaterial({ color: 0x6f6a62, roughness: 1 }), wearMat = new THREE.MeshStandardMaterial({ color: 0x101214, roughness: 0.9, transparent: true, opacity: 0.16, depthWrite: false }), patchMat = new THREE.MeshStandardMaterial({ color: 0x55575a, roughness: 0.95 });
       const slab = laM(1.5);
       hs.forEach(s => [-1, 1].forEach(sd => { const z = s.z + sd * (H + SW / 2); for (let x = s.a; x < s.b; x += slab) J.push({ x, z, sx: laM(0.04), sz: SW }); J.push({ x: (s.a + s.b) / 2, z: s.z + sd * (H + laM(0.3)), sx: s.b - s.a, sz: laM(0.05) }); }));
       vs.forEach(s => [-1, 1].forEach(sd => { const x = s.x + sd * (H + SW / 2); for (let z = s.a; z < s.b; z += slab) J.push({ x, z, sx: SW, sz: laM(0.04) }); J.push({ x: s.x + sd * (H + laM(0.3)), z: (s.a + s.b) / 2, sx: laM(0.05), sz: s.b - s.a }); }));
       for (let x = hb.a.x; x < hb.b.x; x += laM(2.0)) J.push({ x, z: (hb.a.z + hb.b.z) / 2, sx: laM(0.04), sz: hb.b.z - hb.a.z });
       for (let z = hb.a.z; z < hb.b.z; z += laM(2.0)) J.push({ x: (hb.a.x + hb.b.x) / 2, z, sx: hb.b.x - hb.a.x, sz: laM(0.04) });
-      // tyre wear: two darker bands per lane (lanes centred at +/-H/4 and +/-3H/4)
+      // tyre wear: two slightly darker bands per lane, the asphalt showing through (lanes centred at +/-H/4 and +/-3H/4)
       hs.forEach(s => [-3, -1, 1, 3].forEach(k => [-1, 1].forEach(w => B.push({ x: (s.a + s.b) / 2, z: s.z + k * H / 4 + w * laM(0.85), sx: s.b - s.a, sz: laM(0.5) }))));
       vs.forEach(s => [-3, -1, 1, 3].forEach(k => [-1, 1].forEach(w => B.push({ x: s.x + k * H / 4 + w * laM(0.85), z: (s.a + s.b) / 2, sx: laM(0.5), sz: s.b - s.a }))));
       // patches: rectangles of newer asphalt here and there
@@ -410,6 +410,18 @@ function laPavingDetail(W, g, hs, vs, hb) {
         m.receiveShadow = true; m.userData.laKeep = true; g.add(m);
       };
       put(J, jointMat, C + 0.004); put(B, wearMat, 0.062); put(P, patchMat, 0.063);
+    }
+
+// The joints of a paved area (x0..x1, z0..z1, its top at y): long thin strips both ways, step apart, one draw call
+function laSlabJoints(g, x0, x1, z0, z1, y, step) {
+      const list = [], w = laM(0.02);
+      for (let x = x0 + step; x < x1; x += step) list.push([x, (z0 + z1) / 2, w, z1 - z0]);
+      for (let z = z0 + step; z < z1; z += step) list.push([(x0 + x1) / 2, z, x1 - x0, w]);
+      const mat = new THREE.MeshStandardMaterial({ color: 0x6f6a62, roughness: 1 });
+      const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mat, list.length), m4 = new THREE.Matrix4();
+      list.forEach(([x, z, sx, sz], i) => m.setMatrixAt(i, m4.makeScale(sx, 1, sz).setPosition(x, y + 0.004, z)));
+      m.receiveShadow = true; m.userData.laKeep = true; m.name = 'la-slab-joints'; g.add(m);
+      return m;
     }
 
 // Several geometries into one (position, normal, colour; indices expanded)

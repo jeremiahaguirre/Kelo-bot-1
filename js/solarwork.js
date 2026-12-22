@@ -190,6 +190,7 @@ function solarPlace(key, now) {
       if (M.k < 1) {
         M.k = Math.min(1, (now - M.t0) / M.ms);
         const e = M.k * M.k * (3 - 2 * M.k);
+        if (key === 'ladder' && (M.mode === 'shoulder' || M.was === 'shoulder')) { solarSwing(M, M.mode === 'shoulder' ? e : 1 - e); return; }
         if (key === 'pole' && (M.mode === 'work' || M.was === 'work')) {
           // between his side and the glass the pole swings about his hand, which slides along it as it comes round
           const g1 = M.mode === 'work' ? solarKit.gripAt : SOLAR_POLE.grip;
@@ -405,13 +406,27 @@ function solarFlyHands() {
       solarOut.l = solarHands.l; solarOut.r = solarHands.r;
       return solarOut;
     }
-// The ladder up on to his shoulder, or down off it: his hands slide along its rails as it turns
+// The ladder up on to his shoulder, or down off it: it turns about his right hand, which slides from the middle of a
+// rung (k = 0, upright in front of him) to the upper rail (k = 1, on his shoulder)
+const solarSwingAt = new THREE.Vector3(0, 1.3, 0), solarP0 = new THREE.Vector3(), solarQ0 = new THREE.Quaternion(), solarP1 = new THREE.Vector3(), solarQ1 = new THREE.Quaternion();
+function solarSwingPoint(k) { return solarSwingAt.set(0.215 * k, (1.3 + (2.56 - 1.3) * k) / CHORE_U, 0); }
+function solarSwing(M, k) {
+      solarPoses.ladder.hands(solarP0, solarQ0); solarPoses.ladder.shoulder(solarP1, solarQ1);
+      const h0 = solarV.copy(solarSwingPoint(0)).multiplyScalar(CHORE_U).applyQuaternion(solarQ0).add(solarP0);
+      const h1 = solarV2.copy(solarSwingPoint(1)).multiplyScalar(CHORE_U).applyQuaternion(solarQ1).add(solarP1);
+      M.g.quaternion.copy(solarQ0).slerp(solarQ1, k);
+      M.g.position.copy(solarSwingPoint(k)).multiplyScalar(-CHORE_U).applyQuaternion(M.g.quaternion).add(h0.lerp(h1, k));
+      M.g.updateMatrixWorld(true);
+    }
+function solarSwingHand() { solarOut.l = null; solarOut.r = solarKit.ladder.g.localToWorld(solarHands.r.copy(solarSwingAt)); return solarOut; }
 async function solarShoulder(up) {
-      const t = solarTo('ladder', up ? 'shoulder' : 'hands', 1600);
-      await sleep(800);
+      solarSwingPoint(up ? 0 : 1);
+      choreReach(solarSwingHand);
+      await sleep(450);
+      await solarTo('ladder', up ? 'shoulder' : 'hands', 1800);
       solarRailAt = 1.3;
       choreReach(up ? solarShoulderHand : solarRails);
-      await t;
+      await sleep(400);
     }
 function solarShoulderHand() { solarOut.l = null; solarOut.r = solarKit.ladder.g.localToWorld(solarHands.r.set(0.215, (2.2 + 0.36) / CHORE_U, 0)); return solarOut; }
 function solarReelHands() {

@@ -417,7 +417,7 @@ async function laShopVisit(shopId, wantId = null) {
       laAnimateDoor(shop, 0, 380).catch(() => {});   // (closes behind him; a trip aborted meanwhile just leaves it)
       // look at a display or two
       const picks = laShopChoices(shop);
-      let item = wantId ? shop.catalog.find(c => c.id === wantId && walletCanAfford(c.price)) : null;
+      let item = wantId ? shop.catalog.find(c => c.id === wantId && walletCanAfford(c.price) && (c.kind !== 'vehicle' || picks.includes(c))) : null;
       if (!item && picks.length) item = picks[Math.floor(Math.random() * picks.length)];
       // a top at a store with fitting rooms: off the rack, tried on, then bought (worn out) or hung back
       if (item && item.wear && item.wear.slot === 'top' && shop.stock && shop.fitting) {

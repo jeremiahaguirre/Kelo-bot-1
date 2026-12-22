@@ -174,9 +174,9 @@ test('each registered workshop plan dispatches a timed main operation, including
       },
       apply(){return model}
     });
-    liftTo=northJibClampCasting=async()=>true;garageCanCarry=()=>false;
+    liftTo=northJibClampCasting=async()=>true;garageCanCarry=()=>false;woodBowlToCarry=()=>model;woodLatheGouge=()=>null;woodMountBlank=woodTurnedRound=async()=>{};
     mmSetTower=mmSphere=wsPartOn=useWorkshopSupply=()=>model;
-    const ctx={model,reach(){},say(){},work(){},idle(){},face(){},world:()=>model,wait:async()=>{},animate:async()=>{}};
+    const ctx={model,walk:async()=>true,reach(){},say(){},work(){},idle(){},face(){},world:()=>model,wait:async()=>{},animate:async()=>{}};
     const failures=[], reached=Symbol('timed');
     for(const [key,def] of Object.entries(WORKSHOP_MACHINES)){
       if(!def.plan)continue;

@@ -28,7 +28,9 @@ srv.listen(0, '127.0.0.1', async () => {
     });
   };
   const toLa = async want => {
-    await p.evaluate(w => { window._laWantActivity = w; const pick = window._pick || (window._pick = laPickActivity); laPickActivity = W => window._laWantActivity ? pick(W) : LA_ACTIVITIES.find(a => a.key === 'stroll'); }, want);
+    await p.evaluate(w => { window._laWantActivity = w; const pick = window._pick || (window._pick = laPickActivity); window._inLaAt = 0; const held = !/stroll/.test(w); window._wantHeld = held ? 1 : undefined;
+      // (an activity waits 20 s for LA's own models, the bikes on the rack for one, to be in)
+      laPickActivity = W => { window._inLaAt = window._inLaAt || Date.now(); if (window._wantHeld && Date.now() - window._inLaAt < 20000) return null; window._wantHeld = undefined; return window._laWantActivity ? pick(W) : LA_ACTIVITIES.find(a => a.key === 'stroll'); }; }, want);
     return until(() => { state.isBusy = false; return laTripTeleport(); }, 30000);
   };
   // put at a place's door, as if he had just walked there
@@ -54,22 +56,25 @@ srv.listen(0, '127.0.0.1', async () => {
     } else if (c === 'pickup') {
       out.there = Boolean(await toLa('stroll'));
       await near('motors');
-      out.r = await p.evaluate(async () => {
+      await p.evaluate(FAST); say('to the showroom'); out.r = await p.evaluate(async () => {
         const buy = LA_ACTIVITIES.filter(a => /motors/.test(a.key)).map(a => a.key), shop = laWorld.shops.motors, cat = shop.catalog.map(i => [i.id, i.name, i.price]);
         return { buy, cat };
       });
       Object.assign(out, await p.evaluate(async () => {
-        const pick = laWorld.shops.motors.catalog.find(i => /pickup/i.test(i.name)); laLifeNow.stop = true; LA_TIME_SCALE = 0.02;
+        const pick = laWorld.shops.motors.catalog.find(i => /pickup/i.test(i.name)); laLifeNow.stop = true; LA_TIME_SCALE = 0.01;
         while (laLifeNow.running) await new Promise(r => setTimeout(r, 200));
         const owned = () => state.vehicles.filter(v => /pickup/i.test(v.name)).length + laState().bag.filter(i => /pickup/i.test(i.name)).length;
         const log = [[owned(), walletBalance()]];
-        for (let i = 0; i < 2; i++) { await laGoTo('motors'); await laShopVisit('motors', pick.id); log.push([owned(), walletBalance(), state.speechBubble]); }
+        // (asked for by name, then twice left to choose with only the pickup on sale)
+        laWorld.shops.motors.catalog = [pick];
+        for (let i = 0; i < 3; i++) { await laGoTo('motors'); await laShopVisit('motors', i === 1 ? pick.id : null); log.push([owned(), walletBalance(), state.speechBubble]); }
         return { pick: pick.name, price: pick.price, log };
       }));
     } else {
       const place = await p.evaluate(async k => { await ensureLaLoaded(); return (LA_ACTIVITIES.find(a => a.key === k) || {}).place; }, c) || c.replace(/^.*:/, '');
       await near(place);
       out.there = Boolean(await toLa(c));
+      await until(() => window._wantHeld === undefined, 45000);
       const delay = Number(process.env.DELAY || 20) * 1000;
       out.inAct = Boolean(await until(() => laLifeNow.inAct && laLifeNow.arrivedInAct, 60000)); await sleep(delay);
       out.at = await phase();

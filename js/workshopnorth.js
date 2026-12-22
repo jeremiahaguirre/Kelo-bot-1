@@ -82,7 +82,9 @@ function wnShed(o) {
       const door = v => typeof v === 'number' ? { c: v, w: o.doorW, h: o.doorH } : v;
       const fronts = o.front.map(door), backs = (o.back || []).map(door);
       // Front and back (along x) with their doors; the sides with a band of high windows
-      wsWallWithOpenings(g, 'x', hz, -hx, hx, wallH, t, mats.front.clad, fronts, 1.28);
+      // (noFront: built against another building's wall, which is its front)
+      const lone = !o.noFront;
+      if (lone) wsWallWithOpenings(g, 'x', hz, -hx, hx, wallH, t, mats.front.clad, fronts, 1.28);
       wsWallWithOpenings(g, 'x', -hz, -hx, hx, wallH, t, mats.back.clad, [...backs, ...(o.backWindows ? [{ c: o.backWindows.c, w: o.backWindows.w, ...win }] : [])], 1.28);
       // (side doors, c along local z, for a building entered from its sides as well; and more window bands
       // for a building of several storeys)
@@ -91,7 +93,7 @@ function wnShed(o) {
       wsWallWithOpenings(g, 'z', hx, -hz, hz, wallH, t, mats.east.clad, [...easts, { c: 0, w: o.d - 4, ...win }, ...bands], 1.28);
       // The dark band under the eaves carries a glazed strip all round, as on the Workshop
       const top = mmGroup(g, 0, wallH, 0), strip = { h: 0.9, y0: 0.3 };
-      wsWallWithOpenings(top, 'x', hz, -hx, hx, 1.5, t, mats.front.band, [{ c: 0, w: o.w - 1.2, ...strip }], 1.28);
+      if (lone) wsWallWithOpenings(top, 'x', hz, -hx, hx, 1.5, t, mats.front.band, [{ c: 0, w: o.w - 1.2, ...strip }], 1.28);
       wsWallWithOpenings(top, 'x', -hz, -hx, hx, 1.5, t, mats.back.band, [{ c: 0, w: o.w - 1.2, ...strip }], 1.28);
       wsWallWithOpenings(top, 'z', -hx, -hz, hz, 1.5, t, mats.west.band, [{ c: 0, w: o.d - 1.2, ...strip }], 1.28);
       wsWallWithOpenings(top, 'z', hx, -hz, hz, 1.5, t, mats.east.band, [{ c: 0, w: o.d - 1.2, ...strip }], 1.28);
@@ -115,12 +117,12 @@ function wnShed(o) {
       };
       [[-hx, wests], [hx, easts]].forEach(([x, ds]) => { glazeAround(x, ds, 0, o.d - 4, win.y0, win.h); bands.forEach(b => glazeAround(x, ds, 0, b.w, b.y0, b.h)); });
       if (o.backWindows) glaze('x', -hz, o.backWindows.c, o.backWindows.w, win.y0, win.h);
-      glaze('x', hz, 0, o.w - 1.2, wallH + strip.y0, strip.h);
+      if (lone) glaze('x', hz, 0, o.w - 1.2, wallH + strip.y0, strip.h);
       glaze('x', -hz, 0, o.w - 1.2, wallH + strip.y0, strip.h);
       [-hx, hx].forEach(x => glaze('z', x, 0, o.d - 1.2, wallH + strip.y0, strip.h));
       // A concrete plinth course round the foot of the walls (open at the doors)
       const pt = t + 0.06, foot = list => list.map(d => ({ c: d.c, w: d.w, h: 0.9 }));
-      wsWallWithOpenings(g, 'x', hz, -hx, hx, 0.9, pt, plinth, foot(fronts), 2.4);
+      if (lone) wsWallWithOpenings(g, 'x', hz, -hx, hx, 0.9, pt, plinth, foot(fronts), 2.4);
       wsWallWithOpenings(g, 'x', -hz, -hx, hx, 0.9, pt, plinth, foot(backs), 2.4);
       wsWallWithOpenings(g, 'z', -hx, -hz, hz, 0.9, pt, plinth, foot(wests), 2.4);
       wsWallWithOpenings(g, 'z', hx, -hz, hz, 0.9, pt, plinth, foot(easts), 2.4);
@@ -175,9 +177,11 @@ function wnShed(o) {
       });
       sideRow(-hx, wests);
       sideRow(hx, easts);
-      const sign = makeSignMesh(o.sign, { bg: '#1e3a5f', fg: '#f8fafc', width: o.signW || 6.4, height: 0.8 });
-      sign.position.set(o.signX || 0, o.h - 0.75, hz + 0.1);
-      g.add(sign);
+      if (lone) {
+        const sign = makeSignMesh(o.sign, { bg: '#1e3a5f', fg: '#f8fafc', width: o.signW || 6.4, height: 0.8 });
+        sign.position.set(o.signX || 0, o.h - 0.75, hz + 0.1);
+        g.add(sign);
+      }
       // the back wall's own sign (the side that faces the town or the field), on the cladding below the band
       if (o.backSign) {
         const bs = makeSignMesh(o.backSign, { bg: '#1e3a5f', fg: '#f8fafc', width: o.backSignW || 10, height: o.backSignH || 1.1 });
@@ -194,19 +198,21 @@ function wnShed(o) {
       wsExteriorDetail(g, { W: o.w, D: o.d, eave: o.h, rise: o.rise, trim: navy,
         walls: [{ side: 'west', a: -hz, b: hz, y0: 0.35, flash: true, skip: wests.map(d => [d.c - d.w / 2, d.c + d.w / 2]) }, { side: 'east', a: -hz, b: hz, y0: 0.35, flash: true, skip: easts.map(d => [d.c - d.w / 2, d.c + d.w / 2]) },
           { side: 'back', a: -hx, b: hx, y0: 0.35, flash: true, skip: backs.map(d => [d.c - d.w / 2, d.c + d.w / 2]) },
-          { side: 'front', a: -hx, b: hx, y0: 0.35, flash: true, skip: fronts.map(d => [d.c - d.w / 2, d.c + d.w / 2]) }],
-        spouts: [[-hx, hz - 0.45, -1, 0], [hx, hz - 0.45, 1, 0], [-hx, -hz + 0.45, -1, 0], [hx, -hz + 0.45, 1, 0]],
+          ...(lone ? [{ side: 'front', a: -hx, b: hx, y0: 0.35, flash: true, skip: fronts.map(d => [d.c - d.w / 2, d.c + d.w / 2]) }] : [])],
+        spouts: [...(lone ? [[-hx, hz - 0.45, -1, 0], [hx, hz - 0.45, 1, 0]] : []), [-hx, -hz + 0.45, -1, 0], [hx, -hz + 0.45, 1, 0]],
         lamps: [['west', -o.d / 4, 5], ['west', o.d / 4, 5], ['east', -o.d / 4, 5], ['east', o.d / 4, 5],
           // and over each door, either side (wall packs that light the aprons after dusk)
           ...fronts.flatMap(d => [-1, 1].map(s => ['front', d.c + s * (d.w / 2 + 0.7), Math.min(wallH - 0.6, d.h + 0.9)])),
           ...backs.flatMap(d => [-1, 1].map(s => ['back', d.c + s * (d.w / 2 + 0.7), Math.min(wallH - 0.6, d.h + 0.9)]))] });
       // The roof (see-through with the cutaway switch), trusses and columns
       const roofMat = new THREE.MeshStandardMaterial({ color: 0x8b98a6, roughness: 0.55, metalness: 0.5, transparent: true, opacity: state.roofCutaway ? 0.18 : 0.95, side: THREE.DoubleSide });
-      const pitch = Math.atan2(o.rise, hz);
+      const pitch = Math.atan2(o.rise, lone ? hz : o.d);
       const roofs = [];
-      [-1, 1].forEach(s => {
-        const roof = new THREE.Mesh(wsUV(new THREE.BoxGeometry(o.w + 0.8, 0.08, Math.hypot(hz + 0.5, o.rise)), 1.0), roofMat);
-        roof.position.set(0, o.h + o.rise / 2, s * (hz + 0.5) / 2);
+      // (against another building: one slope, falling away from its wall)
+      const run = lone ? hz : o.d;
+      (lone ? [-1, 1] : [-1]).forEach(s => {
+        const roof = new THREE.Mesh(wsUV(new THREE.BoxGeometry(o.w + 0.8, 0.08, Math.hypot(run + 0.5, o.rise)), 1.0), roofMat);
+        roof.position.set(0, o.h + o.rise / 2, s * (run + 0.5) / 2 + (lone ? 0 : hz));
         roof.rotation.x = s * pitch;
         g.add(roof);
         roofs.push(roof);
@@ -214,20 +220,20 @@ function wnShed(o) {
         const sky = new THREE.MeshStandardMaterial({ color: 0x95a3af, roughness: 0.25, metalness: 0.1, transparent: true, opacity: state.roofCutaway ? 0.18 : 0.95, side: THREE.DoubleSide });
         const n = Math.max(2, Math.round(o.w / 9));
         for (let k = 0; k < n; k++) {
-          const p = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.04, Math.hypot(hz, o.rise) * 0.62), sky);
+          const p = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.04, Math.hypot(run, o.rise) * 0.62), sky);
           p.position.set(-o.w / 2 + (k + 0.5) * o.w / n, 0.06, 0.04 * s);
           roof.add(p);
           roofs.push(p);
         }
       });
       const ridge = new THREE.Mesh(new THREE.BoxGeometry(o.w + 0.9, 0.16, 0.7), roofMat);
-      ridge.position.set(0, o.h + o.rise + 0.02, 0);
+      ridge.position.set(0, o.h + o.rise + 0.02, lone ? 0 : hz - 0.4);
       g.add(ridge);
       roofs.push(ridge);
       const bays = Math.max(4, Math.round(o.w / 8));
       for (let k = 0; k <= bays; k++) {
         const x = -hx + 0.3 + k * (o.w - 0.6) / bays;
-        [-hz + 0.2, hz - 0.2].forEach(z => { if (!(z > 0 ? fronts : backs).some(d => Math.abs(x - d.c) < d.w / 2 + 0.2)) mmBox(g, 0.28, o.h - 0.1, 0.28, navy, x, 0, z); });
+        [-hz + 0.2, ...(lone ? [hz - 0.2] : [])].forEach(z => { if (!(z > 0 ? fronts : backs).some(d => Math.abs(x - d.c) < d.w / 2 + 0.2)) mmBox(g, 0.28, o.h - 0.1, 0.28, navy, x, 0, z); });
         mmBox(g, 0.18, 0.6, o.d - 0.4, navy, x, o.h - 0.65, 0);
       }
       // High-bay lights under the trusses (one shared lens material, lit by wsUpdateLighting)
@@ -511,9 +517,19 @@ function northWallSpec() {
       const strip = n => ({ c: 0, w: n - 1.2, y0: wallH + 0.3, h: 0.9 });
       return { t: 0.16, h: B.h, wallH, rise: B.rise, sides: {
         front: { axis: 'x', fixed: hz, a: -hx, b: hx, open: [{ c: SD.x, w: SD.w, y0: 0, h: SD.h }, strip(B.w)] },
-        back: { axis: 'x', fixed: -hz, a: -hx, b: hx, open: [strip(B.w)] },
+        back: { axis: 'x', fixed: -hz, a: -hx, b: hx, open: [{ c: B.doors.bay.x, w: B.doors.bay.w, y0: 0, h: B.doors.bay.h }, strip(B.w)] },
         west: { axis: 'z', fixed: -hx, a: -hz, b: hz, open: [win, ...bands, strip(B.d)] },
         east: { axis: 'z', fixed: hx, a: -hz, b: hz, open: [{ c: DK.z, w: DK.w, y0: 0, h: DK.h }, win, ...bands, strip(B.d)] }
+      } };
+    }
+// The bay's walls at the back (NORTH_BUILDING.bay), the same way: its shed's side windows, eaves strip and east door
+function northBayWallSpec() {
+      const Y = NORTH_BUILDING.bay, w = Y.x1 - Y.x0, d = Y.z1 - Y.z0, cx = (Y.x0 + Y.x1) / 2, cz = (Y.z0 + Y.z1) / 2, wallH = Y.h - 1.5, K = Y.dock;
+      const win = { c: cz, w: d - 4, y0: wallH - 2.4, h: 1.4 }, strip = (c, n) => ({ c, w: n - 1.2, y0: wallH + 0.3, h: 0.9 });
+      return { t: 0.16, h: Y.h, wallH, rise: Y.rise, sides: {
+        bay_back: { axis: 'x', fixed: Y.z0, a: Y.x0, b: Y.x1, open: [strip(cx, w)] },
+        bay_west: { axis: 'z', fixed: Y.x0, a: Y.z0, b: Y.z1, open: [win, strip(cz, d)] },
+        bay_east: { axis: 'z', fixed: Y.x1, a: Y.z0, b: Y.z1, open: [{ c: K.z, w: K.w, y0: 0, h: K.h }, win, strip(cz, d)] }
       } };
     }
 // The NW stair (NORTH_BUILDING.stair, local units). Each storey: the floor landing is the stair's south strip
@@ -705,7 +721,7 @@ function northApplyGlb(g, sc) {
       sc.updateMatrixWorld(true);
       sc.children.forEach(node => {
         if (node === car) return;
-        const m = /^(?:walls_(front|back|west|east)|deck(\d)|frame|lift|stair)__/.exec(node.name);
+        const m = /^(?:walls_(front|back|west|east|bay_back|bay_west|bay_east)|deck(\d)|frame|lift|stair)__/.exec(node.name);
         if (!m) return;
         node.traverse(o => {
           if (!o.isMesh) return;
@@ -729,7 +745,9 @@ function northApplyGlb(g, sc) {
         });
       }
       U.struct.visible = false;
-      g.traverse(o => { if (o.isMesh && o.parent === g && U.wallMats.has(o.material)) o.visible = false; });
+      // (not the doors' curtains: they have their wall side's fading material too, and are not in the model)
+      const curtains = new Set((typeof WS_DOOR_LIST !== 'undefined' ? WS_DOOR_LIST : []).map(d => d.part));
+      g.traverse(o => { if (o.isMesh && (o.parent === g || o.parent === U.bay) && U.wallMats.has(o.material) && !curtains.has(o)) o.visible = false; });
       g.add(model);
       U.glb = model;
       // the colliders: the drawn building's out, the model's in (walls at least 0.6 thick, as the game's are)
@@ -752,7 +770,7 @@ function buildNorthBuilding3D() {
       if (wnBuilt.north || !scene || typeof NORTH_BUILDING === 'undefined') return null;
       try { northRowsMigrateSave(); } catch (e) { console.warn('north rows save', e); }
       const B = NORTH_BUILDING, hx = B.w / 2, hz = B.d / 2, SD = B.doors.south, DK = B.doors.dock, L = B.lift;
-      const s = wnShed({ w: B.w, d: B.d, h: B.h, rise: B.rise, front: [{ c: SD.x, w: SD.w, h: SD.h }], back: [], east: [{ c: DK.z, w: DK.w, h: DK.h }],
+      const s = wnShed({ w: B.w, d: B.d, h: B.h, rise: B.rise, front: [{ c: SD.x, w: SD.w, h: SD.h }], back: [{ c: B.doors.bay.x, w: B.doors.bay.w, h: B.doors.bay.h }], bollards: true, east: [{ c: DK.z, w: DK.w, h: DK.h }],
         bands: [2.4, ...B.floors.slice(1).map(y => y + 2.4)], doorW: SD.w, doorH: SD.h, sign: 'NORTH BUILDING  •  FABRICATION', signW: 9 });
       const g = s.g;
       g.position.set(B.x, WORKSHOP_PAD_Y, B.z);
@@ -778,9 +796,19 @@ function buildNorthBuilding3D() {
         mmBox(g, L.w, 0.06, 0.06, yellow, L.x, y + 1.05, lz0 - 0.05);
         mmBox(g, L.w, 0.06, 0.06, yellow, L.x, y + 1.05, lz1 + 0.05);
       });
+      // The VS-3's bay at the back (NORTH_BUILDING.bay): a shed of the same cladding against the back wall, open to the
+      // building by the back wall's door, its own roll door on the east side; its walls fade with the building's sides
+      const Y = B.bay, bayS = wnShed({ w: Y.x1 - Y.x0, d: Y.z1 - Y.z0, h: Y.h, rise: Y.rise, noFront: true, front: [], back: [], east: [{ c: Y.dock.z - (Y.z0 + Y.z1) / 2, w: Y.dock.w, h: Y.dock.h }],
+        doorW: Y.dock.w, doorH: Y.dock.h, sign: 'NORTH BUILDING BAY' });
+      const bayG = bayS.g;
+      bayG.name = 'north_bay';
+      bayG.position.set((Y.x0 + Y.x1) / 2, 0, (Y.z0 + Y.z1) / 2);
+      g.add(bayG);
+      ['back', 'west', 'east'].forEach(sd => s.sides[sd].push(...bayS.sides[sd]));
       // Columns under the decks: a row down zone A and one along zone B's east side (outside the aisles)
       const cols = northBuildingColumns();
       cols.forEach(([x, z]) => mmBox(struct, 0.36, B.floors[B.floors.length - 1] - 0.3, 0.36, navy, x, 0.12, z));
+      B.floors.slice(1).forEach(y => northDeckBeams().forEach(b => mmBox(struct, b.w, b.t, b.z1 - b.z0, navy, b.x, y - 0.3 - b.t, (b.z0 + b.z1) / 2)));
       // The freight lift (20 t, NORTH_BUILDING.lift): shaft walls north and south, a guide rail on each at the
       // car's middle, the drive on top of the shaft, the counterweight against the west wall, and the car: its
       // platform, its posts and roof 3.0 m up, open to the east (the cab group moves; its parts are named)
@@ -806,13 +834,13 @@ function buildNorthBuilding3D() {
       buildNorthStair(struct);
       // Floor 1: aisle edges (yellow), the P/D spots (white outlines, with their names), the zones
       const line = (x, z, w, d, m = yellow, y = 0.125) => mmBox(inside, w, 0.008, d, m, x, y, z);
-      // (floor 4: the main aisle and the lift aisle again, the same lines; no dock up there)
+      // (floors 2 to 4: the main aisle and the lift aisle again, the same lines; no dock up there)
       // (each line kept on the floor: the dock aisle's east edge would run past the floor's end, 0.1 inside the wall)
       const onFloorX = x => Math.max(-B.w / 2 + 0.2, Math.min(B.w / 2 - 0.2, x));
       B.aisles.forEach(a => {
         const xw = onFloorX(a.x - a.w / 2), xe = onFloorX(a.x + a.w / 2);
         line(xw, a.z, 0.12, a.d); line(xe, a.z, 0.12, a.d);
-        if (a.key !== 'dock') { const y4 = B.floors[3] + 0.005; line(xw, a.z, 0.12, a.d, yellow, y4); line(xe, a.z, 0.12, a.d, yellow, y4); }
+        if (a.key !== 'dock') B.floors.slice(1).forEach(f => { line(xw, a.z, 0.12, a.d, yellow, f + 0.005); line(xe, a.z, 0.12, a.d, yellow, f + 0.005); });
       });
       northBuildingPD().forEach(p => {
         const along = Math.abs(Math.cos(p.ry)) > 0.5, w = along ? 1.92 : 1.6, d = along ? 1.6 : 1.92, y = B.floors[(p.floor || 1) - 1] + 0.005;
@@ -831,7 +859,7 @@ function buildNorthBuilding3D() {
       if (!wnLightMat) { wnLightMat = mmGlow('window'); wnLightMat.emissive.setHex(0xf1f5ff); wnLightMat.emissiveIntensity = 1.2; if (typeof wsLights !== 'undefined') wsLights.push({ mesh: { material: wnLightMat } }); }
       const fixGeo = new THREE.PlaneGeometry(0.7, 0.4);
       fixGeo.rotateX(Math.PI / 2);
-      B.floors.slice(1).forEach(y => [-7, 4.65, 10.3].forEach(x => [-14, -6, 2, 10, 17].forEach(z => {
+      B.floors.slice(1).forEach(y => [-5.6, 4.65, 10.3].forEach(x => [-14, -6, 2, 10, 17].forEach(z => {
         if (x < lx1 + 0.4 && z > lz0 - 0.4 && z < lz1 + 0.4) return;
         const m = new THREE.Mesh(fixGeo, wnLightMat); m.position.set(x, y - 0.32, z); inside.add(m);
       })));
@@ -849,17 +877,22 @@ function buildNorthBuilding3D() {
       const machines = mmGroup(g, 0, 0, 0);
       g.userData.machines = machines;
       wsMergeStatic(struct, new Set(), []);
-      wsMergeStatic(g, new Set(s.roofs), [inside, cab, machines, struct]);
+      wsMergeStatic(bayG, new Set(bayS.roofs), []);
+      wsMergeStatic(g, new Set(s.roofs), [inside, cab, machines, struct, bayG]);
       g.userData.struct = struct;
-      g.userData.shellMats = { front: s.sides.front[0], back: s.sides.back[0], west: s.sides.west[0], east: s.sides.east[0] };
+      g.userData.shellMats = { front: s.sides.front[0], back: s.sides.back[0], west: s.sides.west[0], east: s.sides.east[0], bay_back: bayS.sides.back[0], bay_west: bayS.sides.west[0], bay_east: bayS.sides.east[0] };
+      g.userData.bay = bayG;
       g.userData.wallMats = new Set(Object.values(s.sides).flat());
       scene.add(g);
-      s.roofs.forEach(r => { wnRoofs.push(r); if (typeof cutawayRoofMeshes !== 'undefined') cutawayRoofMeshes.push(r); });
+      [...s.roofs, ...bayS.roofs].forEach(r => { wnRoofs.push(r); if (typeof cutawayRoofMeshes !== 'undefined') cutawayRoofMeshes.push(r); });
       // Walls (south door and east dock door open), the lift shaft's two walls, the columns
       const tag = { workshop: true, north: true, northBuilding: true, northShell: true }, X = B.x, Z = B.z;
       addObstacle(
         obstacleWall(X - hx, Z + hz, X + hx, Z + hz, 0.6, [[hx + SD.x - SD.w / 2 - 0.2, hx + SD.x + SD.w / 2 + 0.2]], tag),
-        obstacleWall(X - hx, Z - hz, X + hx, Z - hz, 0.6, [], tag),
+        obstacleWall(X - hx, Z - hz, X + hx, Z - hz, 0.6, [[hx + B.doors.bay.x - B.doors.bay.w / 2 - 0.2, hx + B.doors.bay.x + B.doors.bay.w / 2 + 0.2]], tag),
+        obstacleWall(X + Y.x0, Z + Y.z0, X + Y.x1, Z + Y.z0, 0.6, [], tag),
+        obstacleWall(X + Y.x0, Z + Y.z0, X + Y.x0, Z + Y.z1, 0.6, [], tag),
+        obstacleWall(X + Y.x1, Z + Y.z0, X + Y.x1, Z + Y.z1, 0.6, [[Y.dock.z - Y.z0 - Y.dock.w / 2 - 0.2, Y.dock.z - Y.z0 + Y.dock.w / 2 + 0.2]], tag),
         obstacleWall(X - hx, Z - hz, X - hx, Z + hz, 0.6, [], tag),
         obstacleWall(X + hx, Z - hz, X + hx, Z + hz, 0.6, [[hz + DK.z - DK.w / 2 - 0.2, hz + DK.z + DK.w / 2 + 0.2]], tag),
         obstacleWall(X - hx, Z + lz0 - 0.1, X + lx1 + 0.1, Z + lz0 - 0.1, 0.3, [], tag),
@@ -873,7 +906,14 @@ function buildNorthBuilding3D() {
       // Its machines (js/machines.js defs with building: 'north'), built with it: they are part of the world
       northMachinesOn().forEach(def => {
         northMachineModel(def.key);
-        if ((def.floor || 1) === 1) addObstacle(...machineCircles(def).map(c => ({ x: X + c.x, z: Z + c.z, r: c.r, ...tag, flWhat: `the ${def.short || def.name}` })));
+        // (floor 1's stand in the world too, each by its real footprint: the walking circles bulge past a machine's front,
+        // so the forklift's 0.5 margin could not be kept at the P/D before it; and as part of the shell they were dropped
+        // once the Blender model replaced it, so the truck then planned as if no machine stood there)
+        if ((def.floor || 1) === 1) {
+          const across = Math.abs(Math.sin(def.at.ry || 0)) > 0.7, sz = def.size;
+          const { northShell, ...mt } = tag;   // (not part of the shell the model replaces)
+          addObstacle(obstacleBox(X + def.at.x, Z + def.at.z, (across ? sz.d : sz.w) / 2, (across ? sz.w : sz.d) / 2, { ...mt, flWhat: `the ${def.short || def.name}` }));
+        }
       });
       // The GM-2-5AX's pillar jib crane, parked, with its pillar in the world's obstacles
       buildNorthJib(g);
@@ -881,16 +921,30 @@ function buildNorthBuilding3D() {
     }
 
 // The columns under the decks (local; floors 1 to 3, floor 4 spans wall to wall under the roof): a row
-// down zone A (x -7.2, behind the GM-2-5AX) and one along the east side, outside the aisles
+// down zone A (x -7.2, behind the GM-2-5AX) and one along the east side, outside the aisles. The west row's two middle
+// ones stand clear of the Haas VS-1's footprint, either end of it (z -2.4 and 9.72, were 0 and 8), on every floor they
+// carry; the 12.12 units (7.6 m) between them are spanned by a beam (northDeckBeams).
+const NORTH_COLUMN_Z = { west: [-16, -8, -2.4, 9.72, 16], east: [-16, -8, 0, 8, 16] };
 function northBuildingColumns() {
       const B = NORTH_BUILDING, DK = B.doors.dock, cols = [];
-      [-7.2, B.w / 2 - 0.9].forEach(x => [-16, -8, 0, 8, 16].forEach(z => {
+      [-7.2, B.w / 2 - 0.9].forEach(x => NORTH_COLUMN_Z[x < 0 ? 'west' : 'east'].forEach(z => {
         if (B.aisles.some(a => Math.abs(x - a.x) < a.w / 2 + 0.4 && Math.abs(z - a.z) < a.d / 2 + 0.4)) return;
         if (Math.abs(z - DK.z) < DK.w / 2 + 0.6 && x > 0) return;
         if (Math.abs(x - B.lift.x) < B.lift.w / 2 + 0.4 && Math.abs(z - B.lift.z) < B.lift.d / 2 + 0.4) return;
         cols.push([x, z]);
       }));
       return cols;
+    }
+// The beams on the column rows under floors 2 to 4 (est., "assumed" as the decks): slim-floor beams within the deck's
+// depth, each a wide bottom plate that shows 0.08 units (5 cm) under it, so the VS-1 keeps 0.30 m above it. From the
+// first column of a row to the last, and one run from the west row's last to the wall. { x, z0, z1, w, t }
+function northDeckBeams() {
+      const cols = northBuildingColumns(), out = [];
+      [...new Set(cols.map(c => c[0]))].forEach(x => {
+        const zs = cols.filter(c => c[0] === x).map(c => c[1]).sort((a, b) => a - b);
+        for (let i = 1; i < zs.length; i++) out.push({ x, z0: zs[i - 1], z1: zs[i], w: zs[i] - zs[i - 1] > 9 ? 0.6 : 0.4, t: 0.08 });
+      });
+      return out;
     }
 
 // --- Machine jobs in the north building -------------------------------------------------------------
@@ -905,45 +959,56 @@ const wnModels = {};
 // along the row, D back from the aisle. Each row faces the main aisle with a P/D spot in front of each
 // machine (northBuildingPD), the pallet's length (1.92 units) plus 0.55 off the aisle edge, so a pallet
 // set down there stays 0.5 units off every machine; at least 0.5 units between machines.
-// Floor 1, west of the aisle (zone A): the Haas GM-2-5AX (10 t, rolled in at the dock door) by the
-// south wall, then the heavy additive machines. Floor 4 (Jeremiah, "Adding storeys"): the CNC routers
-// (zone B) west of the aisle, their long side across it (P/D at the loading end), and east of it the
-// machines moved up off floor 1 to free the GM-2-5AX's spot.
+// Jeremiah's floor plan (2026-12-21, "Yes optimize workshop and workshop north"): floor 1 the large mills, the Haas
+// GM-2-5AX (10 t, rolled in at the dock door) by the south wall and the VS-1 beside it, the VS-3 in its own bay at the
+// back (NORTH_BUILDING.bay); floor 2 all industrial 3D printing with its finishing; floor 3 the woodshop's (the
+// AltMill stands at the north end of its west row); floor 4 the CNC routers.
 const NORTH_ROWS = [
-  { floor: 1, side: 'west', zone: 'A', from: 'south', rows: [
+  // (gap: 1 unit from the GM-2-5AX to the VS-1; the VS-1's far end is 0.89 off the stair)
+  { floor: 1, side: 'west', zone: 'A', from: 'south', gap: 1.0, rows: [
     ['taurus', 5.74, 3.63, 3.48],       // Haas GM-2-5AX, its domestic shipping size (no installed footprint found)
+    ['haasvs1', 6.706, 6.731, 3.886]    // Haas VS-1: est. (its brochure's largest operating size, second hand)
+  ] },
+  // Floor 2, west: the wire EDM in the open south end (at 2.5 m it is too deep for the east side), then the heavy
+  // printers where they stood on floor 1 (their gaps are what the MJF build unit is parked in, js/additive.js)
+  { floor: 2, side: 'west', zone: 'A', from: 'south', inset: 3.3, rows: [
+    ['edm', 2.115, 2.5, 2.23]           // Sodick ALC400G (sodick.com: 2,115 x 2,500 x 2,230 mm, 3,400 kg)
+  ] },
+  { floor: 2, side: 'west', zone: 'A', from: 'south', inset: 10.014, rows: [
     ['mjfstation', 2.99, 0.934, 2.40],  // HP Jet Fusion 5200 Processing Station
     ['mjf', 2.21, 1.268, 1.804],        // HP Jet Fusion 5200
     ['binder', 1.208, 0.935, 1.434],    // ExOne InnoventX
     ['dmls', 2.50, 1.30, 2.19],         // EOS M 290
     ['ebm', 2.06, 1.066, 2.608]         // Arcam Q10plus
   ] },
+  // (starting 1.7 units further from the south wall than the span: the forklift squares up to the row by
+  // turning on the spot in front of the first machine's P/D, and its swing reaches 2.66 units round the drive
+  // axle with a pallet on, js/forklift.js; from the span's end it could not turn there)
+  { floor: 2, side: 'east', zone: 'A', from: 'south', inset: 1.7, rows: [
+    ['beadblast', 1.42, 1.02, 2.12],    // Clemco Zero BNP 220P
+    ['depowder', 1.015, 0.61, 1.545],   // Formlabs Fuse Sift
+    ['sls', 1.32, 1.067, 2.204],        // EOS Formiga P 110 Velocis
+    ['polyjet', 1.40, 1.26, 1.10],      // Stratasys J850 Prime
+    ['furnace', 0.89, 1.18, 1.47, 'noPD']   // Nabertherm LH 120/12 (nabertherm.com: 890 x 1,180 x 1,470 mm, 410 kg)
+  ] },
+  // Floor 3, the woodshop's: the Sienci AltMill 4x8 (~181 kg) at the north end of the west row, where floor 4's first
+  // router stands, so the forklift's run from the lift is the same
+  { floor: 3, side: 'west', zone: 'B', from: 'north', gap: 0, back: 0.3, rows: [
+    ['altmill', 2.896, 1.676, 0.975]
+  ] },
   // (coordinator, 2026-12-21: each router's long side faces the aisle, so the forklift brings the sheet across its
   // forks square to the bed and he slides it 1.22 m on; W is the machine's length now. The four fill the row with
-  // the walk-round gaps between them even, 2.01 units, and 1 (0.6 m) from the last to the south wall (tail); five did not fit,
-  // so the AltMill is on floor 2, below. back: the rows stand that much further from the aisle than the pallet needs, for
-  // the sheet overhanging the pallet's front when it is set down at the P/D, so the truck keeps its 0.5 off the machine)
+  // the walk-round gaps between them even, 2.01 units, and 1 (0.6 m) from the last to the south wall (tail). back: the
+  // rows stand that much further from the aisle than the pallet needs, for the sheet overhanging the pallet's front
+  // when it is set down at the P/D, so the truck keeps its 0.5 off the machine)
   { floor: 4, side: 'west', zone: 'B', from: 'north', tail: 0.5, back: 0.3, rows: [
     ['avid4896', 3.66, 2.03, 2.03],     // Avid PRO4896 (279-283 kg, avidcnc.com)
     ['avid60120', 4.3, 2.4, 2.03],      // Avid PRO60120: est (not found; the PRO4896's height)
     ['shopsaber', 3.2, 2.2, 1.8],       // ShopSabre IS 510: est (table ~1.65 x 3.18 m)
     ['laguna', 4.06, 2.29, 2.03]        // Laguna SmartShop II 4x8 (1,590-2,040 kg); height est
   ] },
-  // (starting 1.7 units further from the south wall than the span: the forklift squares up to the row by
-  // turning on the spot in front of the first machine's P/D, and its swing reaches 2.66 units round the drive
-  // axle with a pallet on, js/forklift.js; from the span's end it could not turn there)
-  { floor: 4, side: 'east', zone: 'A', from: 'south', inset: 1.7, rows: [
-    ['beadblast', 1.42, 1.02, 2.12],    // Clemco Zero BNP 220P
-    ['depowder', 1.015, 0.61, 1.545],   // Formlabs Fuse Sift
-    ['sls', 1.32, 1.067, 2.204],        // EOS Formiga P 110 Velocis
-    ['polyjet', 1.40, 1.26, 1.10],      // Stratasys J850 Prime
+  { floor: 4, side: 'east', zone: 'B', from: 'north', gap: 0, rows: [
     ['dust', 1.07, 0.64, 1.73, 'noPD']  // Laguna P|Flux 1 dust collector (no pallet deliveries)
-  ] },
-  // Floor 2, west of the aisle: the Sienci AltMill 4x8 (~181 kg), moved off floor 4 so the routers there have their
-  // long sides to the aisle with room to walk round each (coordinator, 2026-12-21); it stands where floor 4's first
-  // router does, so the forklift's run from the lift is the same, with room all round it (the deck's columns at x -7.2)
-  { floor: 2, side: 'west', zone: 'B', from: 'north', gap: 0, back: 0.3, rows: [
-    ['altmill', 2.896, 1.676, 0.975]
   ] }
 ];
 // A row's front line (local x), each side of the main aisle
@@ -974,40 +1039,46 @@ function northRowSpan() {
           z += (R.from === 'south' ? -1 : 1) * (size.w + gap);
         });
       });
+      // The VS-3 in its bay, facing the building: 10.19 x 6.78 x 4.24 m, est. as the VS-1's
+      const v3 = WORKSHOP_MACHINES.haasvs3, M = NORTH_BUILDING.bay.mill;
+      if (v3) { Object.assign(v3, { building: 'north', floor: 1, zone: 'C', side: 'bay', noPD: false, at: { ...M } }); delete v3.stand; }
     })();
-// Old saves (before the routers turned their long sides to the aisle, 2026-12-21): floor 4's west row ran from
-// the north, 0.8 units apart, each router's end to the aisle (W x D below), and the P/Ds were numbered R1 (south)
-// to R5. A pallet left at one of those P/Ds goes to its router's P/D now (the AltMill's to floor 2), and a part
-// waiting at one (workshopState().downWait) keeps its router: the key is mapped to the new one. Once per save.
-const NORTH_ROUTERS_OLD = [['avid4896', 2.03], ['avid60120', 2.4], ['altmill', 1.676], ['shopsaber', 2.2], ['laguna', 2.29]];
+// Old saves: where each P/D was before the rows moved (building-local z; x is the same line each side), by the save's
+// layout (workshopState().northRows): none, the floor plan until 2026-12-21; 2, the routers turned (their long sides to
+// the aisle). Now 3 (Jeremiah's floor plan). A pallet left at a machine's P/D goes to that machine's P/D now, on its new
+// floor, and a part waiting at one (downWait) keeps its machine: the key is mapped to the new one. Once per save.
+const NORTH_PD_HEAVY_OLD = { A1: [1, 14.61, 'taurus'], A2: [1, 6.796, 'mjfstation'], A3: [1, 1.802, 'mjf'], A4: [1, -1.767, 'binder'], A5: [1, -5.566, 'dmls'], A6: [1, -10.05, 'ebm'],
+  E1: [4, 16.365, 'beadblast'], E2: [4, 9.607, 'depowder'], E3: [4, 2.93, 'sls'], E4: [4, -4.057, 'polyjet'] };
+const NORTH_PD_OLD = {
+  1: { ...NORTH_PD_HEAVY_OLD, R1: [4, 6.62, 'laguna'], R2: [4, 2.23, 'shopsaber'], R3: [4, -1.67, 'altmill'], R4: [4, -5.73, 'avid60120'], R5: [4, -10.075, 'avid4896'] },
+  2: { ...NORTH_PD_HEAVY_OLD, R1: [2, -9.385, 'altmill'], R2: [4, 15.45, 'laguna'], R3: [4, 7.627, 'shopsaber'], R4: [4, -0.387, 'avid60120'], R5: [4, -8.77, 'avid4896'] }
+};
+const NORTH_ROWS_VERSION = 3;
 function northRowsMigrateSave() {
       if (typeof state === 'undefined' || !state) return false;
       // (a new game: nothing laid out the old way, stamped now)
-      if (!state.workshop || typeof state.workshop !== 'object') { state.workshop = { northRows: 2 }; return false; }
+      if (!state.workshop || typeof state.workshop !== 'object') { state.workshop = { northRows: NORTH_ROWS_VERSION }; return false; }
       const w = state.workshop;
-      if (w.northRows >= 2) return false;
-      w.northRows = 2;
-      const B = NORTH_BUILDING, A = B.aisles[0], span = northRowSpan(), r2 = v => Math.round(v * 1.6 * 100) / 100;
-      const pdx = A.x - A.w / 2 - 0.8 - 0.15, now = northBuildingPD();
-      let z = span.north;
-      const old = NORTH_ROUTERS_OLD.map(([key, wM]) => { const cz = z + r2(wM) / 2; z += r2(wM) + 0.8; return { key, z: cz }; });
-      // (R1 is the southmost: the old keys by machine)
-      [...old].sort((a, b) => b.z - a.z).forEach((o, i) => { o.pd = 'R' + (i + 1); });
-      const keyNow = machine => (now.find(q => q.machine === machine) || {}).key;
+      if (w.northRows >= NORTH_ROWS_VERSION) return false;
+      const old = Object.entries(NORTH_PD_OLD[w.northRows === 2 ? 2 : 1]).map(([pd, [floor, z, key]]) => ({ pd, floor, z, key }));
+      w.northRows = NORTH_ROWS_VERSION;
+      const B = NORTH_BUILDING, A = B.aisles[0], now = northBuildingPD();
+      const west = A.x - A.w / 2 - 0.95, east = A.x + A.w / 2 + 0.95;
+      const spot = machine => now.find(q => q.machine === machine);
       let moved = 0;
       (Array.isArray(w.pallets) ? w.pallets : []).forEach(r => {
-        if (!r || (r.floor || 1) !== 4) return;
-        const x = r.x - B.x, zz = r.z - B.z;
-        const o = old.find(q => Math.abs(x - pdx) < 1.2 && Math.abs(zz - q.z) < 1.2);
-        const q = o && now.find(p => p.machine === o.key);
+        if (!r) return;
+        const x = r.x - B.x, zz = r.z - B.z, o = old.find(q => q.floor === (r.floor || 1) && Math.abs(x - (q.pd[0] === 'E' ? east : west)) < 1.2 && Math.abs(zz - q.z) < 1.2);
+        const q = o && spot(o.key);
         if (!q) return;
         const at = northBuildingToWorld(q.x, q.z);
-        r.x = at.x; r.z = at.z; r.floor = q.floor;
+        r.x = at.x; r.z = at.z;
+        if (q.floor > 1 || r.floor) r.floor = q.floor;
         moved++;
       });
       (Array.isArray(w.downWait) ? w.downWait : []).forEach(d => {
-        const o = d && old.find(q => q.pd === d.pd);
-        if (o && keyNow(o.key)) d.pd = keyNow(o.key);
+        const o = d && old.find(q => q.pd === d.pd), q = o && spot(o.key);
+        if (q) d.pd = q.key;
       });
       return moved;
     }
@@ -1050,7 +1121,9 @@ const NORTH_JIB = { x: 0.3, z: 10.4, floor: 1, ratedKg: 3200, file: 'assets/mode
 // electric pillar jib crane, est.: slew 0.7 rpm, trolley 20 m/min, hoist 8 m/min (two-speed, fast step).
 // (the slew stops short of the column at (-7.2, 8) behind the GM-2-5AX: its arm would meet it between 159 and 166
 // degrees, measured along the arm with 0.15 to spare; a slewing limit switch holds it to -192..157 degrees)
-const NORTH_JIB_LIM = { a: [-192 * Math.PI / 180, 157 * Math.PI / 180], r: [0.75, 4.75], d: [0.25, 2.77] };
+// (the slew stops short of the Haas VS-1, whose front line is beside the pillar and which is taller than the arm, and of the
+// column behind it: from just past west over the GM-2-5AX, south, east, to north along the VS-1's front)
+const NORTH_JIB_LIM = { a: [-175 * Math.PI / 180, 88 * Math.PI / 180], r: [0.75, 4.75], d: [0.25, 2.77] };
 const NORTH_JIB_PARK = { a: -Math.PI / 2, r: 0.75, d: 0.25 };
 const NORTH_JIB_SPEED = { a: 0.7 * 2 * Math.PI / 60, r: 20 / 60, d: 8 / 60 };
 const northJibGlb = { scene: null, failed: false, promise: null };
@@ -1525,6 +1598,12 @@ function northBuildingSite() {
         if (x < SG.x1 + 0.4 && z > SG.z0 - 0.4 && z < SG.landZ + 0.3) continue;
         nodes.push({ x, z });
       }
+      // (the bay at the back, floor 1 only: its floor, and the way through its door)
+      const Y = B.bay, BD = B.doors.bay, bayWall = [];
+      for (let x = Y.x0 + 0.8; x <= Y.x1 - 0.7; x += 1.6) for (const z of [Y.z1 - 0.8, Y.z1 - 1.7, Y.z1 - 2.6, Y.z0 + 0.7]) nodes.push({ x, z, bay: true });
+      for (let z = Y.z0 + 0.7; z <= Y.z1 - 0.7; z += 1.6) nodes.push({ x: Y.x0 + 0.7, z, bay: true }, { x: Y.x1 - 0.7, z, bay: true });
+      [-1.6, 0, 1.6].forEach(k => nodes.push({ x: BD.x + k, z: Y.z1, bay: true }));
+      for (let x = -hx; x <= hx; x += 0.4) if (Math.abs(x - BD.x) > BD.w / 2 + 0.1) bayWall.push({ x, z: -hz, r: 0.2 });
       [-1.2, 0, 1.2].forEach(k => nodes.push({ x: lx1 + 0.9, z: L.z + k }));
       nodes.push({ ...SG.door });
       const shaft = [];
@@ -1534,8 +1613,9 @@ function northBuildingSite() {
         key: 'north-building', name: 'North building', group: g, w: B.w, d: B.d, floorY: B.floors[0],
         outside: { x: SD.x, z: hz + 1.6 },
         walkIn: [{ x: SD.x, z: hz + 0.6, y: 0 }, { x: SD.x, z: hz - 0.4, y: B.floors[0] }, { x: SD.x, z: hz - 1.6, y: B.floors[0] }],
-        nodes,
+        get nodes() { return wnJobTrip.floor === 1 ? nodes : nodes.filter(n => !n.bay); },
         obstacles: () => [
+          ...(wnJobTrip.floor === 1 ? bayWall : []),
           ...northMachinesOn(wnJobTrip.floor).flatMap(d => machineCircles(d)),
           ...(wnJobTrip.floor < NORTH_BUILDING.floors.length ? northBuildingColumns().map(([x, z]) => ({ x, z, r: 0.32 })) : []),
           ...shaft,
@@ -1555,6 +1635,12 @@ function wnSetDecksFor(floor) {
     }
 
 // The building's light over the floor he is on, above a local spot (null: off)
+// Where the light hangs for someone at a local spot: over it, 2 units in from the walls (floor 1: the bay's too)
+function wnLampSpot(lx, lz, floor) {
+      const B = NORTH_BUILDING, Y = B.bay, c = (v, a, b) => Math.max(a + 2, Math.min(b - 2, v));
+      if (floor === 1 && lz < Y.z1) return { x: c(lx, Y.x0, Y.x1), z: c(lz, Y.z0, Y.z1 + 2) };
+      return { x: c(lx, -B.w / 2, B.w / 2), z: c(lz, -B.d / 2, B.d / 2) };
+    }
 function wnLampAt(floor, at) {
       const g = wnBuilt.north, lamp = g && g.userData.lamp;
       if (!lamp) return;
@@ -1577,7 +1663,7 @@ function wnForkliftLampTick() {
         const leg = workshopTrip.forkliftLeg, y = leg && Number.isFinite(leg.y) ? leg.y - WORKSHOP_PAD_Y : 0;
         let floor = 1;
         B.floors.forEach((f, i) => { if (y >= f - 0.1) floor = i + 1; });
-        wnLampAt(floor, { x: Math.max(-B.w / 2 + 2, Math.min(B.w / 2 - 2, lx)), z: Math.max(-B.d / 2 + 2, Math.min(B.d / 2 - 2, lz)) });
+        wnLampAt(floor, wnLampSpot(lx, lz, floor));
         wnForkliftLit = true;
       } else if (wnForkliftLit) { wnLampAt(null); wnForkliftLit = false; }
     }
@@ -1729,7 +1815,8 @@ async function runNorthBuildingVisit(plan) {
           workshopTrip.stop = { key: stop.key || null, i: idx, origIdx: stop.origIdx, n, t0: performance.now() };
           if (floor !== wnJobTrip.floor) cur = await wnChangeFloor(site, cur, floor);
           const stand = stop.stand || (def ? machineStand(def) : null);
-          wnLampAt(floor, def && def.at ? def.at : stand);
+          // (a big mill: over where he stands at its doors; over its middle the light hung inside its enclosure)
+          wnLampAt(floor, def && def.at && !(def.size && def.size.d > 4) ? def.at : stand);
           if (stand) {
             try { await wnWalkInside(site, cur, stand); } catch (e) { console.warn('north building walk', e.message); results.push(false); break; }
             cur = stand;
@@ -1922,8 +2009,8 @@ function wnShowInsides(on) {
 
 // --- Cutaway: roofs with the switch; while he is inside, the roof and the wall nearest the camera fade --
 function wnInside(p) {
-      const G = GARAGE_HALL, H = NORTH_HANGAR, NB = NORTH_BUILDING;
-      if (Math.abs(p.x - NB.x) < NB.w / 2 && Math.abs(p.z - NB.z) < NB.d / 2) return 'north';
+      const G = GARAGE_HALL, H = NORTH_HANGAR;
+      if (inNorthBuilding(p.x, p.z)) return 'north';
       if (Math.abs(p.x - G.x) < G.w / 2 && Math.abs(p.z - G.z) < G.d / 2) return 'hall';
       if (Math.abs(p.x - H.x) < H.w / 2 && Math.abs(p.z - H.z) < H.d / 2) return 'hangar';
       return null;
@@ -1935,7 +2022,9 @@ function wnUpdateFade() {
       let key = where || '';
       let side = null;
       if (where && camera) {
-        const B = where === 'hall' ? GARAGE_HALL : where === 'north' ? NORTH_BUILDING : NORTH_HANGAR, rot = where === 'hangar';
+        // (in the bay at the north building's back: the bay's own middle and size)
+        const N = NORTH_BUILDING, Y = N.bay, inBay = where === 'north' && state.botPos.z < N.z + Y.z1;
+        const B = where === 'hall' ? GARAGE_HALL : inBay ? { x: N.x + (Y.x0 + Y.x1) / 2, z: N.z + (Y.z0 + Y.z1) / 2, w: Y.x1 - Y.x0, d: Y.z1 - Y.z0 } : where === 'north' ? N : NORTH_HANGAR, rot = where === 'hangar';
         const dx = camera.position.x - B.x, dz = camera.position.z - B.z;
         // the wall facing the camera, in the building's own terms (the hangar is turned round)
         const lx = rot ? -dx : dx, lz = rot ? -dz : dz;

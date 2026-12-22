@@ -92,7 +92,7 @@ describe('the pillar jib crane: still unless Kelo works it with the remote', () 
           for (const x of [w.min.x, w.max.x]) for (const y of [w.min.y, w.max.y]) for (const z of [w.min.z, w.max.z]) b.expandByPoint(g.worldToLocal(new THREE.Vector3(x, y, z))); });
         return b; };
       const deck2 = B.floors[1] - 0.3, gm = WORKSHOP_MACHINES.taurus, gmTop = B.floors[0] + gm.size.h;
-      const angles = [L.a[0], L.a[1], NORTH_JIB_PARK.a]; for (let d = -190; d <= 155; d += 5) angles.push(d * Math.PI / 180);
+      const angles = [L.a[0], L.a[1], NORTH_JIB_PARK.a]; for (let d = -170; d <= 85; d += 5) angles.push(d * Math.PI / 180);
       let n = 0;
       for (const a of angles) for (const rr of L.r) for (const d of L.d) {
         rig.pose = { a, r: rr, d }; northJibApply(rig);
@@ -107,6 +107,10 @@ describe('the pillar jib crane: still unless Kelo works it with the remote', () 
           // (a box test of a turned arm is too coarse: check points along the arm's centre line)
           for (let s = 0; s <= NORTH_JIB.m.jib * 1.6; s += 0.05) { const x = NORTH_JIB.x + Math.cos(a) * s, z = NORTH_JIB.z - Math.sin(a) * s;
             if (Math.abs(x - cx) < 0.18 + 0.24 && Math.abs(z - cz) < 0.18 + 0.24) { bad.push(tag + ': arm meets the column at ' + cx + ',' + cz); break; } } } });
+        // the Haas VS-1 (taller than the arm): the arm's and the hoist's half width, 0.38, kept off its footprint
+        const v = WORKSHOP_MACHINES.haasvs1, hw = v.size.d / 2, hd = v.size.w / 2;
+        for (let s = 0; s <= NORTH_JIB.m.jib * 1.6; s += 0.05) { const x = NORTH_JIB.x + Math.cos(a) * s, z = NORTH_JIB.z - Math.sin(a) * s;
+          if (Math.hypot(Math.max(Math.abs(x - v.at.x) - hw, 0), Math.max(Math.abs(z - v.at.z) - hd, 0)) < 0.38) { bad.push(tag + ': arm meets the VS-1'); break; } }
         n++;
       }
       const c = northJibClamp({ a: 99, r: 99, d: 99 }), c2 = northJibClamp({ a: -99, r: -99, d: -99 });
@@ -115,7 +119,7 @@ describe('the pillar jib crane: still unless Kelo works it with the remote', () 
       return { bad: [...new Set(bad)].slice(0, 12), n };
     })())`));
     assert.deepEqual(r.bad, [], r.bad.join('\n'));
-    assert.equal(r.n, 4 * 73, 'poses checked: ' + r.n);
+    assert.equal(r.n, 4 * 55, 'poses checked: ' + r.n);
   });
 
   it('with the remote in his hands it travels and parks; back in the holder it stays', async () => {

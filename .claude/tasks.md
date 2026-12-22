@@ -301,7 +301,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [x] BUG-219 (on main 2026-12-22) [seen once, Forklift #3, not looked into] Walking to the e-scooter he moved 53 to 68 cm in one frame, four times (frames of 51 to 74 ms). Owner: Ways on foot #1. His running pace on slow frames, not a jump; at most 44 cm a frame on fix/ways 5030c691.
 
 - [x] BUG-220 (on main 2026-12-22) [seen, Performance #6; on main too, not checked when it began] In Explore, changing between home and LA left the lens at the old map's edge, so home looked empty. FIXED on fix/play-freeze4 2c02b6db.
-- [ ] BUG-221 [measured, Performance #6; on main too] Each LA round trip keeps about 50 MB of buffers and 17 MB of heap (scripts/la-memory-probe.cjs). Owner: Performance #6. Now Performance #7.
+- [ ] BUG-221 [measured, Performance #6; on main too] Each LA round trip keeps about 50 MB of buffers and 17 MB of heap (scripts/la-memory-probe.cjs). Owner: Performance #6. Now Performance #7. CURED on fix/play-freeze4 e336834 (six trips: buffers 52 to 57 MB instead of 441, heap 83 instead of 182), gates to come.
 
 - [ ] BUG-222 [read, Item models #11] While a pallet waits at the Post Office, a second one still appears out of nothing in the pallet yard. Owner: Item models #11, fix/item-models9. Now Item models #12. READY on fix/item-models9 c24dc4e.
 - [ ] BUG-223 [read, Item models #11] Four hand truck places at the Post Office (HEAVY_POST) lie in or at the edge of the forklift's crate aisle. Owner: Item models #11. Now Item models #12. READY on fix/item-models9 c24dc4e.
@@ -330,6 +330,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-239 [measured, Driving #26; on main too] The gas cylinder cart stands at (19.6, -14.0) in the only truck lane past the town (x 14.1 to 20.8): 2 of 3 concrete trips got stuck at the yard corner with it there. The cart stands at (22.6, -14.0) on fix/driving-hands2 f01c5426 (same fence, other side). In the same lane, once he owns them, not tested: barrow (17, -19.4), compactor (16.5, -16.1), roller (16.6, -8.2), striper and sprayer (16.6, -22.4 / -25.2) (js/pushtools.js PUSH_HOME, PUSH_POST). A test keeps every home out of every lane. Owner: Driving #27.
 - [ ] BUG-240 [Item models #12] The empty resin tote appears on the trolley and vanishes from it. Owner: Item models #13, fix/item-models10.
 - [ ] BUG-241 [Item models #12] Goods too heavy for one trip of the pallet truck still appear in the pallet yard by themselves. Owner: Item models #13 with Forklift #4.
+- [ ] BUG-242 [seen, Performance #7, High; on main too] The rock of the home railway cutting by the LA tunnel is smeared into long stripes. Owner: Performance #7, fix/play-freeze4.
 - [ ] BUG-234 [seen, Skins B #1, on fix/skins and fix/skins-b only] skinlib bury() leaves a fully buried object in the file ("o.017"), and keloSkinPutOn then throws (js/kelo-model.js:348). Owner: Skins #5.
 
 **On branches, not on main (fix before their merge)**

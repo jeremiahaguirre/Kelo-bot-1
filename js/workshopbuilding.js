@@ -5,8 +5,8 @@
 //   - Floor 1, the fabrication shop: every kind of 3D printer, the CNC routers, two Haas mills, the
 //     Waldrich Coburg Taurus in its own double-height bay, his work bench, a weld bay and a
 //     hangar/assembly bay with its own big door.
-//   - Floor 2, reached by a CAR ELEVATOR (a platform lift a truck fits on): the electronics line and
-//     the garage. Floor 2's machines are built only while he is up there.
+//   - Floor 2, reached by a FREIGHT ELEVATOR (a platform lift a truck fits on): the electronics line and
+//     (the car garage is in the north yard's hall, js/garagehall.js). Floor 2's machines are built only while he is up there.
 // The machines themselves come from js/additive.js, js/cnc.js, js/electronics.js and js/garage.js
 // (registerWorkshopMachine); what he does with them is js/machines.js. Floor 1's machines are
 // built in full only while the camera is near (js/perf.js); far away they are plain boxes.
@@ -22,7 +22,7 @@ const WORKSHOP_PAD_Y = 0.05;            // the levelled ground it stands on (lev
 // hall behind the main building, level with the hangar's back wall. The Haas mills, the pallet racking
 // and the forklift charger are in it, and an east-west forklift aisle runs its length. That aisle is
 // also the drive-through: hangar door -> hangar lane -> wing (door from the hangar) -> through the
-// shop's back wall -> the floor-1 east aisle over the car elevator -> out of door 1 onto the lane.
+// shop's back wall -> the floor-1 east aisle over the freight elevator -> out of door 1 onto the lane.
 // (7b, once the map grows: the wing can lengthen west or grow a storey; its contents are listed in
 // WS_WING.spots and the machine defs, not baked into the walls.)
 const WS_WING = {
@@ -30,7 +30,7 @@ const WS_WING = {
   aisleZ: -10.9, aisleW: 4.2,                                  // the forklift aisle / drive-through lane
   // Door 4 (layout step 4, real sizes): 4.2 m (6.72 units) wide, with a clear 3.5 m (5.6-unit) turning box
   // each side of it (wsDoor4Boxes); its centre moved west so its east edge is the shop's east wall, and the
-  // drive-through still runs straight on the car elevator's line (x 5.85), inside the opening
+  // drive-through still runs straight on the freight elevator's line (x 5.85), inside the opening
   doors: { shop: { x: 4.49, w: 6.72, h: 4.9, turn: 5.6 }, hangar: { z: -10.9, w: 4.4, h: 4.9 } },
   spots: {
     rack: { x: -5.3, z: -14.7, w: 4.6 },                       // pallet racking
@@ -91,7 +91,7 @@ const WORKSHOP_HANGAR_BAYS = [
 ];
 // Layout step 2 (real sizes, 2026-12-08): the north building, across the forklift road from the hangar.
 // 16.6 x 25 m (26.5 x 40 units), three storeys: floor 1 additive (zone A) and the CNC routers (zone B),
-// floor 2 electronics (D) and the garage (E), floor 3 glass (F) and wood (G). Not built by Kelo: it is
+// floor 2 electronics (D; the garage (E) is in the north yard's garage hall), floor 3 glass (F) and wood (G). Not built by Kelo: it is
 // part of the world. Local coordinates: x east, z south (the south wall faces the road). Its south door is
 // straight across the road from the hangar's rear door, so the forklift crosses without turning; its dock
 // door on the east side opens onto the pass and the haul road; the freight lift (a 2.5 x 5.0 m cab) is in
@@ -181,7 +181,7 @@ function wsFloorY(floor) {
       return floor === 3 ? WS_F3 : floor === 2 ? WS_F2 : WS_F1;
     }
 const WS_IN = { x: WORKSHOP_SITE.w / 2 - 0.15, z: WORKSHOP_SITE.d / 2 - 0.15 };
-// The car elevator platform (local coordinates): a truck drives straight in through the east door
+// The freight elevator platform (local coordinates): a truck drives straight in through the east door
 const WS_LIFT = { x: 5.85, z: 2.65, w: 4.0, d: 9.3 };
 const WS_LIFT_GATE = 6.0;                // where he steps on and off the platform (z)
 const WS_DOORS = {
@@ -209,7 +209,6 @@ const WORKSHOP_STATIONS = {
   assembly2: { local: { x: -5.9, z: 4.6 }, floor: 1, rotY: 0, size: { w: 7.0, d: 3.6 }, label: 'Hangar build bay 2', world: { x: 33.1 - 7.6, z: -16.5 + 6.5 } },
   smallAssembly: { local: { x: -5.9, z: 4.6 }, floor: 1, rotY: 0, size: { w: 3.4, d: 4.6 }, label: 'Small-parts assembly bay' },
   electronics: { local: { x: -2.9, z: -2.75 }, floor: 2, rotY: 0, size: { w: 1.6, d: 0.7 }, label: 'Electronics bench' },
-  garage: { local: { x: 5.85, z: -2.0 }, floor: 2, rotY: 0, size: { w: 3.8, d: 8.4 }, label: 'Garage lift bay' }
 };
 
 // --- Levelling the ground ------------------------------------------------------------------------------
@@ -389,7 +388,7 @@ let wsDeckMeshes = [];
 let wsDeck3Meshes = [];
 let wsFloor3 = null;           // floor 3 machines (only during a trip up there)
 let wsFrontFade = [];          // the front wall panels that fade so the camera can see in during a trip
-let wsLift = null;             // the car elevator platform group
+let wsLift = null;             // the freight elevator platform group
 let wsLights = [];
 let wsWindowGlass = [];
 const wsModels = {};           // machine key -> its built model
@@ -624,7 +623,7 @@ function buildWorkshop3D() {
       const frontBand = mmGroup(wsGroup, 0, WS_EAVE - 2.0, 0);
       wsWallWithOpenings(frontBand, 'x', hz, -hx, hx, 2.0, wallT, cladFrontDark, [{ c: 0, w: W - 1.2, h: 1.1, y0: 0.45 }], 1.28, wsFrontFade);
       // Back (north)
-      // (door 4 through to the north wing, on the line of door 1 and the car elevator)
+      // (door 4 through to the north wing, on the line of door 1 and the freight elevator)
       const backDoor = WS_WING.doors.shop;
       // (the floor-1 window band ends 0.5 units short of door 4: it ran over the door's opening, its glass and
       // mullions 3.1 to 4.4 units up in a 4.9-unit door)
@@ -703,7 +702,7 @@ function buildWorkshop3D() {
           mmCyl(g, 0.12, 1.0, yellow, s * (d.w / 2 + 0.45), 0.5, 1.0);
           mmCyl(g, 0.13, 0.06, mmMat('dark'), s * (d.w / 2 + 0.45), 0.86, 1.0);
         });
-        mmLabel(g, k === 'vehicle' ? 'DOOR 1  VEHICLES / CAR LIFT' : 'DOOR 3  HANGAR', 2.2, 0.2, 0, d.h + 0.42, 0.11, { bg: '#facc15', fg: '#111827' });
+        mmLabel(g, k === 'vehicle' ? 'DOOR 1  FREIGHT ELEVATOR' : 'DOOR 3  HANGAR', 2.2, 0.2, 0, d.h + 0.42, 0.11, { bg: '#facc15', fg: '#111827' });
         // the motion sensors: on the coil box's face outside and inside, clear of the sign
         const lenses = [1, -1].map(side => wsDoorSensor(g, d.w / 2 - 0.45, d.h + 0.05, side > 0 ? 0.1 : -0.4, 'x', side));
         doors[k] = curtain;
@@ -724,7 +723,7 @@ function buildWorkshop3D() {
       sign.position.set(0, WS_EAVE - 2.6, hz + 0.1);
       wsGroup.add(sign);
       wsFrontFade.push(sign);
-      const sub = makeSignMesh('FABRICATION  •  ELECTRONICS  •  GARAGE', { bg: '#0f172a', fg: '#facc15', width: 6.2, height: 0.42 });
+      const sub = makeSignMesh('FABRICATION  •  ELECTRONICS  •  WOOD AND GLASS', { bg: '#0f172a', fg: '#facc15', width: 6.2, height: 0.42 });
       sub.position.set(0, WS_EAVE - 3.35, hz + 0.1);
       wsGroup.add(sub);
       wsFrontFade.push(sub);
@@ -882,9 +881,9 @@ function buildWorkshop3D() {
       // Its beams and the columns holding it up
       mmBox(wsGroup, 0.3, 0.45, D - 0.3, mmMat('navy'), deckX0 + 0.15, WS_F2 - 0.75, 0);
       for (let z = -hz + 1.6; z < hz - 0.5; z += 3.5) mmBox(wsGroup, 0.22, WS_F2 - 0.4, 0.22, mmMat('navy'), deckX0 + 0.15, WS_F1, z);
-      // (the deck's corner by the car elevator: two posts stood here, at z -6 and -2, inside door 4's shop-side
+      // (the deck's corner by the freight elevator: two posts stood here, at z -6 and -2, inside door 4's shop-side
       // turning box, 0.9 m in front of the door and in no obstacle list. Now a beam under the deck's edge carries it
-      // from door 4's header (bottom at its head, 4.95) to the car elevator's north mast)
+      // from door 4's header (bottom at its head, 4.95) to the freight elevator's north mast)
       { const z0 = -hz + 0.31, z1 = WS_LIFT.z - (WS_LIFT.d / 2 - 0.2) - 0.16; const y0 = WS_WING.doors.shop.h + 0.05; mmBox(wsGroup, 0.22, WS_F2 - y0, z1 - z0, mmMat('navy'), liftX0 - 0.1, y0, (z0 + z1) / 2); }
       // Safety railings along the open edges of the deck
       const rail = (x0, z0, x1, z1) => {
@@ -955,7 +954,7 @@ function buildWorkshop3D() {
         mmCyl(call, 0.035, 0.03, amberLampMat, -0.06, 1.35, 0, { axis: 'x' });
         mmLabel(call, String(i + 1), 0.22, 0.22, -0.06, 1.75, 0, { bg: '#111827', fg: '#facc15', ry: -Math.PI / 2 });
         // a big floor sign over the landing gate, facing the landing
-        mmLabel(wsGroup, `FLOOR ${i + 1}  •  CAR ELEVATOR`, 1.6, 0.34, gx - 0.12, y + 2.55, WS_LIFT_GATE, { bg: '#facc15', fg: '#111827', ry: -Math.PI / 2 });
+        mmLabel(wsGroup, `FLOOR ${i + 1}  •  FREIGHT ELEVATOR`, 1.6, 0.34, gx - 0.12, y + 2.55, WS_LIFT_GATE, { bg: '#facc15', fg: '#111827', ry: -Math.PI / 2 });
         // the landing gate: folds open on the floor where the lift is parked, slides shut when away
         const gate = mmGroup(wsGroup, gx + 0.1, y, WS_LIFT_GATE - 0.95);
         const leaves = [];
@@ -964,7 +963,7 @@ function buildWorkshop3D() {
         wsLiftLandings.push({ floor: i + 1, gate, leaves, greenLampMat, amberLampMat });
       });
       wsGroup.userData.liftLandings = wsLiftLandings;
-      // The car elevator: four tall yellow masts, a diamond-plate platform with hazard edges,
+      // The freight elevator: four tall yellow masts, a diamond-plate platform with hazard edges,
       // a hydraulic ram under it, gates and the call box
       const L = WS_LIFT;
       // (the south pair stands 1 unit back from door 1's wall: 0.2 in, they stood in the door's opening, whose
@@ -975,7 +974,7 @@ function buildWorkshop3D() {
         mmBox(wsGroup, 0.08, WS_F3 + 2.5, 0.1, steel, L.x + sx * (L.w / 2 - 0.02), WS_F1, mastZ(sz));
       });
       [-1, 1].forEach(sz => mmBox(wsGroup, L.w + 0.64, 0.4, 0.4, yellow, L.x, WS_F3 + 2.6, mastZ(sz)));
-      mmLabel(wsGroup, 'CAR ELEVATOR  4,500 KG  •  FLOORS 1-2-3', 3.2, 0.3, L.x, WS_F3 + 2.8, L.z + L.d / 2, { bg: '#facc15', fg: '#111827' });
+      mmLabel(wsGroup, 'FREIGHT ELEVATOR  4,500 KG  •  FLOORS 1-2-3', 3.2, 0.3, L.x, WS_F3 + 2.8, L.z + L.d / 2, { bg: '#facc15', fg: '#111827' });
       wsLift = mmGroup(wsGroup, L.x, WS_F1, L.z);
       const plate = new THREE.Mesh(wsUV(new THREE.BoxGeometry(L.w, 0.14, L.d), 0.8), new THREE.MeshStandardMaterial({ color: 0x9aa3ad, roughness: 0.35, metalness: 0.85, map: wsConcreteTexture() }));
       plate.position.y = -0.07;
@@ -1010,7 +1009,7 @@ function buildWorkshop3D() {
       for (let i = 0; i < 7; i++) line(L.x, L.z + L.d / 2 + 0.25, L.w, 0.08, i % 2 ? mmMat('hazard') : yellow).position.z = L.z + L.d / 2 + 0.06 + i * 0.03;
       mmLabel(wsGroup, 'ASSEMBLY BAY', 2.0, 0.4, hb.local.x, WS_F1 + 0.01, hb.local.z + 1.6, { bg: '#b9bab5', fg: '#a16207' }).rotation.x = -Math.PI / 2;
       mmLabel(wsGroup, 'KEEP CLEAR', 1.6, 0.35, L.x, WS_F1 + 0.01, L.z + L.d / 2 + 0.55, { bg: '#b9bab5', fg: '#b91c1c' }).rotation.x = -Math.PI / 2;
-      // The east aisle from door 4 (the wing) down to the car elevator: the drive-through and forklift way
+      // The east aisle from door 4 (the wing) down to the freight elevator: the drive-through and forklift way
       const sdw = { x: WS_LIFT.x, w: 4.15 }, aisleZ1 = L.z - L.d / 2;
       [-1, 1].forEach(sx => line(sdw.x + sx * (sdw.w / 2 - 0.05), (-hz + aisleZ1) / 2, 0.08, aisleZ1 + hz));
       const ea = mmLabel(wsGroup, 'DRIVE-THROUGH', 1.8, 0.35, sdw.x, WS_F1 + 0.01, -hz + 1.4, { bg: '#b9bab5', fg: '#a16207' });
@@ -1022,7 +1021,6 @@ function buildWorkshop3D() {
       hang('CNC MACHINING', 2.5, 4.95, -3.1);
       hang('PPE REQUIRED BEYOND THIS POINT', 0.3, 3.6, hz - 0.25, Math.PI, '#facc15', '#111827');
       hang('ELECTRONICS', -0.6, WS_F2 + 3.4, -1.6);
-      hang('GARAGE', 4.9, WS_F2 + 3.4, -1.6);
 
       // Lights: LED high-bay fixtures under the roof and under the deck (they glow), plus two real
       // point lights that are only bright while the camera is near
@@ -1397,7 +1395,7 @@ function wsWingBounds() {
       return { x0: Wg.x - Wg.w / 2, x1: Wg.x + Wg.w / 2, z0: Wg.z - Wg.d / 2, z1: Wg.z + Wg.d / 2 };
     }
 
-// Door 4's clear width on the drive-through's line (the car elevator's, x 5.85): the opening is wider
+// Door 4's clear width on the drive-through's line (the freight elevator's, x 5.85): the opening is wider
 // than that but not centred on it
 // The longest vehicle that can take the drive-through's turn into door 5: it has to be straight when its nose
 // reaches the door, and the hangar lane's west edge is only this far from the wing's wall (6.2 units; the
@@ -1832,7 +1830,7 @@ function workshopParkingSpots() {
         { key: 'wing', kind: 'parking', label: 'Wing aisle (drive-through)', x: S.x + (WS_WING.x - WS_WING.w / 2 + WS_WING.doors.shop.x + WS_WING.doors.shop.w / 2) / 2, y: WORKSHOP_PAD_Y + 0.12, z: S.z + WS_WING.aisleZ, w: WS_WING.doors.shop.x + WS_WING.doors.shop.w / 2 - (WS_WING.x - WS_WING.w / 2), d: WS_WING.aisleW, rotY: 0, lane: true }];
     }
 
-// Does something of this size (units, {x, y, z}) fit: through which doors, on the car elevator, in
+// Does something of this size (units, {x, y, z}) fit: through which doors, on the freight elevator, in
 // which bays. Given a list of sizes (or { name, size } items) it also packs them: each item gets a bay
 // of its own (biggest first, build bays for builds, parking for vehicles) and the answer says where
 // each one goes and what is left over. workshopFits([plane, pickupAndTrailer, dumpTruck]).
@@ -1850,8 +1848,7 @@ function wsFitsOne(size) {
         wingDoor: W < WS_WING.doors.hangar.w - 0.3 && Hh < WS_WING.doors.hangar.h - 0.2,
         wingAisle: L < wingLen && W < WS_WING.aisleW - 0.2 && Hh < WS_WING.h - 0.6,
         driveThrough: L < wsDriveThroughMaxLen() && W < Math.min(WS_WING.doors.hangar.w, wsDoor4OnLane(), WS_DOORS.vehicle.w, WS_LIFT.w + 0.2) - 0.3 && Hh < Math.min(WS_WING.doors.hangar.h, WS_WING.doors.shop.h, WS_DOORS.vehicle.h, WS_F2 - 0.3) - 0.2,
-        carElevator: L < WS_LIFT.d - 0.2 && W < WS_LIFT.w - 0.1 && Hh < WS_F2 - 0.3 - WS_F1,
-        garageLift: W < 3.6 && Hh + 1.9 < WS_F3 - 0.3 - WS_F2
+        freightElevator: L < WS_LIFT.d - 0.2 && W < WS_LIFT.w - 0.1 && Hh < WS_F2 - 0.3 - WS_F1
       };
     }
 
@@ -2017,6 +2014,7 @@ function wsViewCull() {
 // The model of a machine, built now if it isn't (during a trip, or a visitor's request)
 function workshopModel(key) {
       const def = WORKSHOP_MACHINES[key];
+      if (def && def.building === 'hall') return typeof hallMachineModel === 'function' ? hallMachineModel(key) : null;
       if (def && def.building) return typeof northMachineModel === 'function' ? northMachineModel(key) : null;
       if (!def || !wsGroup) return null;
       return wsModels[key] || wsBuildModel(def);
@@ -2297,7 +2295,7 @@ async function wsWalkOut(site, cur) {
 function wsObstacles(floor) {
       const out = [];
       workshopMachinesOn(floor).forEach(def => out.push(...machineCircles(def)));
-      // The car elevator's open west side and north end (masts, rails, the shaft when the platform
+      // The freight elevator's open west side and north end (masts, rails, the shaft when the platform
       // is on another floor): he steps on and off only through the landing gate, never along its edge
       const lx0 = WS_LIFT.x - WS_LIFT.w / 2, lz0 = WS_LIFT.z - WS_LIFT.d / 2, lz1 = WS_LIFT.z + WS_LIFT.d / 2;
       for (let z = lz0; z <= lz1 + 1e-6; z += 0.4) if (Math.abs(z - WS_LIFT_GATE) > 0.8) out.push({ x: lx0, z, r: 0.12, lift: true });
@@ -2362,7 +2360,7 @@ function wsOnLift(p) {
       return Math.abs(p.x - WS_LIFT.x) < WS_LIFT.w / 2 && Math.abs(p.z - WS_LIFT.z) < WS_LIFT.d / 2;
     }
 
-// Ride the car elevator between floors. Whatever stands on the platform (him, a vehicle) rides with
+// Ride the freight elevator between floors. Whatever stands on the platform (him, a vehicle) rides with
 // it: riders(y) puts them on the platform top y in the same frame the platform moves (tripRide, js/basements.js),
 // eased in and out. The decks change as he passes them (the one above stays see-through until his
 // feet are past it, so he never vanishes under a deck that turned solid before he got there).
@@ -2374,8 +2372,8 @@ async function wsRideLift(toFloor, riders = []) {
       // (window.__wsHold = 'elevator' stops the ride half way, for a screenshot; see js/machines.js)
       const holdIf = t => {
         const want = Boolean(window.__wsHold && /elevator/i.test(window.__wsHold) && workshopTrip.active);
-        if (!held && want && t > 0.5) { held = true; window.__wsHeld = 'car elevator'; }
-        if (held && !want && window.__wsHeld === 'car elevator') window.__wsHeld = null;
+        if (!held && want && t > 0.5) { held = true; window.__wsHeld = 'freight elevator'; }
+        if (held && !want && window.__wsHeld === 'freight elevator') window.__wsHeld = null;
         return held && want;
       };
       await tripRide(ms, e => {
@@ -2452,15 +2450,15 @@ if (typeof perfEvery === 'function') perfEvery(60000, () => {
   workshopWalkOut('Trying the way out of the Workshop again').catch(e => console.warn('workshop walk out', e));
 });
 
-// (a machine job in an animation step in the north building: js/workshopnorth.js)
+// (a machine job in an animation step in the north building, js/workshopnorth.js, or the garage hall, js/garagehall.js)
 function wsOtherBuildingTrip() {
-      return typeof wnJobTrip !== 'undefined' && wnJobTrip.active;
+      return (typeof wnJobTrip !== 'undefined' && wnJobTrip.active) || (typeof hallTrip !== 'undefined' && hallTrip.active);
     }
 
 // A job whose stops are partly in another building (js/workshopnorth.js, building: 'north') walks each
 // run of them in its own building in turn, in one go
 function goIntoWorkshop(plan) {
-      const segs = !plan.vehicle && typeof wsStopSegments === 'function' ? wsStopSegments(plan.stops) : null;
+      const segs = typeof wsStopSegments === 'function' ? wsStopSegments(plan.stops) : null;
       const across = Boolean(segs && segs.some(sg => sg.building));
       const run = (typeof indoorQueue !== 'undefined' ? indoorQueue : Promise.resolve()).then(() => (across ? runVisitsAcross(plan, segs) : runWorkshopVisit(plan)));
       if (typeof indoorQueue !== 'undefined') indoorQueue = run.catch(() => {});
@@ -2543,9 +2541,6 @@ async function runWorkshopVisit(plan) {
         } else if (veh && plan.vehicleTour) {
           await wsVehicleTour(site, veh, plan.vehicleTour);
           cur = null;
-        } else if (veh) {
-          await wsDriveIn(site, veh);
-          cur = { x: WS_LIFT.x - WS_LIFT.w / 2 - 0.45, z: WORKSHOP_STATIONS.garage.local.z + 0.8 };
         } else if (startArea) {
           cur = { x: state.botPos.x - WORKSHOP_SITE.x, z: state.botPos.z - WORKSHOP_SITE.z };
         } else {
@@ -2599,8 +2594,6 @@ async function runWorkshopVisit(plan) {
         workshopTrip.stop = null;
         if (veh && (plan.vehicleTour || plan.driveThrough)) {
           // (the tour drove back out already)
-        } else if (veh) {
-          await wsDriveOut(site, veh);
         } else if (plan.endInside && workshopTrip.floor === 1 && /^(wing|hangar)$/.test(workshopAreaAt(WORKSHOP_SITE.x + cur.x, WORKSHOP_SITE.z + cur.z) || '')) {
           // (a walk to a spot in the wing or the hangar: he stays there, the build work goes on where he stands)
           leftAt = { x: indoorTrip.pos.x, z: indoorTrip.pos.z };
@@ -2782,7 +2775,7 @@ async function wsChangeFloor(site, cur, floor, via = null) {
       tripFace(siteToWorld(site, onLift.x, onLift.z + 2, 0));
       if (floor > 1) await wsBuildUpperAhead(floor);
       if (floor > 1) workshopShowFloor(floor, true);
-      tripMood(`Taking the car elevator to floor ${floor}`, floor > from ? `Up to floor ${floor}!` : null);
+      tripMood(`Taking the freight elevator to floor ${floor}`, floor > from ? `Up to floor ${floor}!` : null);
       await tripPause(400);
       // (the engine hoist parks over the shaft on floor 2: it's only there while the platform is up there)
       if (wsModels.hoist) wsModels.hoist.visible = false;
@@ -2905,7 +2898,7 @@ async function wsDriveThrough(site, v, opts = {}) {
       const S = WORKSHOP_SITE, H = WORKSHOP_HANGAR;
       const lane = WORKSHOP_HANGAR_BAYS.find(b => b.key === 'lane');
       const lx = H.x + lane.x - S.x, doorZ = H.z + H.d / 2 - S.z;
-      // (the drive-through's line through door 4: the car elevator's, x 5.85)
+      // (the drive-through's line through door 4: the freight elevator's, x 5.85)
       const az = WS_WING.aisleZ, wx0 = WS_WING.x - WS_WING.w / 2, sd = { ...WS_WING.doors.shop, x: WS_LIFT.x };
       const N = Math.PI / 2, E = 0, Sth = -Math.PI / 2;
       const nm = String(v.name).replace(/^(an?|the)\s+/i, '');
@@ -2927,7 +2920,7 @@ async function wsDriveThrough(site, v, opts = {}) {
           pts: [{ x: lx + 0.5, z: az + 0.6, ry: N * 0.5 }, { x: wx0 + 1.5, z: az, ry: E }] },
         { mood: `Drive-through: the ${nm} along the CNC hall aisle`, say: 'Forklift aisle. Haas mills on the left.', ms: 6000, name: 'aisle',
           pts: [{ x: sd.x - 2.6, z: az, ry: E }] },
-        { mood: `Drive-through: the ${nm} through door 4 into the shop`, say: 'Into the shop and over the car elevator.', ms: 6500, name: 'shop',
+        { mood: `Drive-through: the ${nm} through door 4 into the shop`, say: 'Into the shop and over the freight elevator.', ms: 6500, name: 'shop',
           pts: [{ x: sd.x - 0.9, z: az + 1.2, ry: -N * 0.5 }, { x: sd.x, z: -S.d / 2 + 1.5, ry: Sth }, { x: sd.x, z: WS_LIFT.z, ry: Sth }] },
         { mood: `Drive-through: the ${nm} out of door 1`, say: 'Out onto the lane. Straight through, no reversing.', ms: 5500, name: 'out',
           pts: [{ x: WS_DOORS.vehicle.x, z: S.d / 2 + 1.5, ry: Sth }, { x: WS_DOORS.vehicle.x, z: S.d / 2 + 4.2, ry: Sth }] }
@@ -2965,62 +2958,6 @@ if (typeof renderVehicles3D === 'function') {
   };
 }
 
-// Drive in through door 1 off the east lane, onto the car elevator, ride up and on forwards onto the
-// two-post lift behind the shaft
-async function wsDriveIn(site, v) {
-      const mesh = vehicleMeshes[v.id];
-      if (!mesh) return;
-      if (!workshopTrip.vehicleHome) workshopTrip.vehicleHome = { x: v.x, z: v.z, rotY: v.rotY || 0 };
-      const nm = String(v.name).replace(/^(an?|the)\s+/i, '');
-      const ry = Math.PI / 2; // nose north, into the building
-      tripMood(`Driving the ${nm} onto the car elevator`, 'In through door 1, nice and slow.');
-      const ax = WS_DOORS.vehicle.x, az = WORKSHOP_SITE.d / 2 + 4.2;
-      await wsDriveAlong(site, v, [{ x: ax, z: az, ry }], 2500);
-      await wsDriveAlong(site, v, [{ x: WS_DOORS.vehicle.x, z: WORKSHOP_SITE.d / 2 + 1.5, ry }, { x: WS_LIFT.x, z: WS_LIFT.z, ry }], 4200);
-      workshopShowUpstairs(true);
-      if (wsModels.hoist) wsModels.hoist.visible = false;
-      tripMood('Taking the car elevator up', `Going up with the ${nm}. This is the best part.`);
-      await wsRideLift(2, [y => { mesh.position.y = y; wsHoldVehicle(mesh); wsSeatKelo(mesh); }]);
-      workshopTrip.floor = 2;
-      if (wsModels.hoist) wsModels.hoist.visible = true;
-      const car = WORKSHOP_STATIONS.garage.local;
-      tripMood(`Driving the ${nm} onto the lift`);
-      await wsDriveAlong(site, v, [{ x: car.x, z: car.z, ry }], 3500);
-      workshopTrip.vehicleAt = { x: car.x, z: car.z };
-      // He climbs out on the driver's side
-      indoorTrip.pose = null;
-      const side = siteToWorld(site, car.x - 2.05, car.z - 0.8, WS_F2);
-      indoorTrip.pos = { x: side.x, y: side.y, z: side.z };
-      await tripPause(400);
-    }
-
-async function wsDriveOut(site, v) {
-      const mesh = vehicleMeshes[v.id];
-      const car = WORKSHOP_STATIONS.garage.local;
-      const ry = Math.PI / 2;
-      if (!mesh) return;
-      // Back in the driver's seat, reversing onto the platform
-      await wsWalkTo(site, { x: indoorTrip.pos.x - wsGroup.position.x, z: indoorTrip.pos.z - wsGroup.position.z }, { x: car.x - 2.05, z: car.z - 0.8 });
-      await wsDriveAlong(site, v, [{ x: WS_LIFT.x, z: WS_LIFT.z, ry }], 3500);
-      if (wsModels.hoist) wsModels.hoist.visible = false;
-      tripMood('Riding the car elevator down');
-      await wsRideLift(1, [y => { mesh.position.y = y; wsHoldVehicle(mesh); wsSeatKelo(mesh); }]);
-      workshopTrip.floor = 1;
-      wsSetDecksFor(1);
-      if (!(typeof shopVisitActive === 'function' && shopVisitActive())) workshopShowUpstairs(false);
-      // Reverse out of door 1 into the lane, then home to where it was parked
-      const lane = { x: WS_DOORS.vehicle.x, z: WORKSHOP_SITE.d / 2 + 4.2 };
-      await wsDriveAlong(site, v, [{ x: WS_DOORS.vehicle.x, z: WORKSHOP_SITE.d / 2 + 1.0, ry }, { x: lane.x, z: lane.z, ry }], 4200);
-      const home = workshopTrip.vehicleHome || { x: wsGroup.position.x + lane.x, z: wsGroup.position.z + lane.z, rotY: ry };
-      v.x = home.x;
-      v.z = home.z;
-      v.rotY = home.rotY;
-      const out = typeof boardingSpot === 'function' ? boardingSpot(v) : { x: v.x - 2, z: v.z };
-      workshopTrip.vehicleOut = out;
-      indoorTrip.pose = null;
-      indoorTrip.pos = { x: out.x, y: getIslandGroundHeight(out.x, out.z), z: out.z };
-    }
-
 // A ride with a vehicle aboard between any floors (e.g. [3, 2, 1]): on at floor 1, stop at each
 // landing, and off again at floor 1. (window.__wsHold = 'landing' holds each stop for a picture.)
 async function wsVehicleTour(site, v, floors) {
@@ -3028,16 +2965,16 @@ async function wsVehicleTour(site, v, floors) {
       if (!mesh) return;
       const nm = String(v.name).replace(/^(an?|the)\s+/i, '');
       const ry = Math.PI / 2;
-      tripMood(`Driving the ${nm} onto the car elevator`);
+      tripMood(`Driving the ${nm} onto the freight elevator`);
       await wsDriveAlong(site, v, [{ x: WS_DOORS.vehicle.x, z: WORKSHOP_SITE.d / 2 + 4.2, ry }], 2000);
       await wsDriveAlong(site, v, [{ x: WS_DOORS.vehicle.x, z: WORKSHOP_SITE.d / 2 + 1.5, ry }, { x: WS_LIFT.x, z: WS_LIFT.z, ry }], 3800);
       for (const f of floors) {
         if (f > 1) await wsBuildUpperAhead(f);
         if (f > 1) workshopShowFloor(f, true);
-        tripMood(`Car elevator: riding to floor ${f} with the ${nm}`);
+        tripMood(`Freight elevator: riding to floor ${f} with the ${nm}`);
         await wsRideLift(f, [y => { mesh.position.y = y; wsHoldVehicle(mesh); wsSeatKelo(mesh); }]);
         workshopTrip.floor = f;
-        tripMood(`Car elevator: at the floor ${f} landing`, `Floor ${f}. Doors open.`);
+        tripMood(`Freight elevator: at the floor ${f} landing`, `Floor ${f}. Doors open.`);
         if (window.__wsHold && /landing/i.test(window.__wsHold)) {
           window.__wsHeld = `landing ${f}`;
           const t0 = Date.now();
@@ -3120,7 +3057,7 @@ function workshopSummaryForAI() {
         + 'Floor 1: 3D printers of every type, CNC routers and mills, welding and a work bench. '
         + 'North wing: the CNC hall with the Haas mills and pallet racking. '
         + 'Hangar & Assembly: two build bays and vehicle parking with a bridge crane. '
-        + 'Floor 2 (car elevator or stairs): the electronics line and the garage. '
+        + 'Floor 2 (freight elevator or stairs): the electronics line. '
         + 'Floor 3: a glass blowing studio and a woodshop'
         + liftNote;
     }

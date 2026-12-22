@@ -274,6 +274,9 @@ function updateIndoorTrip(t) {
       }
       const walking = Boolean(trip.path) && !hold;
       state.isWalking = walking;
+      // (rolling something on its wheels he keeps facing it, and pulling it he walks backward: js/garagehall.js hoist)
+      if (trip.faceFn) trip.rotY = trip.faceFn();
+      keloAnim.back = Boolean(walking && trip.faceFn && trip.back);
       keloAnim.mode = walking ? 'walk' : trip.pose ? 'other' : 'idle';
       if (!walking && trip.pose) trip.pose(t);
       trip.crouch = dampTo(trip.crouch, walking ? 0 : trip.crouchTarget, 6, dt || 1 / 60);
@@ -367,8 +370,10 @@ function tripFace(p) {
 // what his arms reach upright, and aims his arms at it.
 function reachPose(h, out) {
       // (a low shelf: squat down, at most about half his leg length)
-      const low = KELO_SHOULDER.y * 0.5;
-      const crouch = h < low ? Math.min(0.45 * (KELO_THIGH + KELO_SHIN), low - h) : 0;
+      // (something on the floor, 0.8 down to 0.3 above his feet: a deeper squat, and he folds further over it until his
+      // arms reach. His hands stopped 29-44 cm over a drain pan, BUG-108)
+      const low = KELO_SHOULDER.y * 0.5, deep = Math.max(0, Math.min(1, (0.8 - h) / 0.5));
+      const crouch = h < low ? Math.min((0.45 + 0.11 * deep) * (KELO_THIGH + KELO_SHIN), low - h + 0.2 * deep) : 0;
       indoorTrip.crouchTarget = crouch;
       const reach = KELO_UPPER_ARM + KELO_FOREARM + KELO_PALM;
       const down = KELO_SHOULDER.y - crouch - (h + 0.12);
@@ -377,6 +382,8 @@ function reachPose(h, out) {
         const torso = KELO_SHOULDER.y - KELO_HIP_Y, ok = reach * 0.95;
         const flat = Math.sqrt(Math.max(0, ok * ok - down * down));
         lean = Math.asin(Math.max(0, Math.min(0.45, (out - flat) / torso)));
+        const far = a => Math.hypot(out - torso * Math.sin(a), down - torso * (1 - Math.cos(a)));
+        while (deep && lean < 0.45 + 0.6 * deep && far(lean) > ok) lean += 0.02;
         const fwd = out - torso * Math.sin(lean), dn = down - torso * (1 - Math.cos(lean));
         arm = -(Math.atan2(fwd, dn) + lean);
       }

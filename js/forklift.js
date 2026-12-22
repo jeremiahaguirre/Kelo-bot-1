@@ -8,7 +8,7 @@
 //   - Its battery (vehicle.charge, 0-100) drains as it works; he drives it to the charger, plugs the
 //     cable in, and it charges over time (the charger's bar shows it).
 //   - Jobs: pick a pallet off the racking in the hangar (mast up, tilt back), carry it where it is
-//     needed and set it down. It can ride the car elevator between floors like any vehicle.
+//     needed and set it down. It can ride the freight elevator between floors like any vehicle.
 
 const FORKLIFT_RE = /fork ?lift|lift truck/i;
 // The big hangar's own forklift (step b): bought from his wallet and kept at its own charger there
@@ -654,7 +654,7 @@ window.addEventListener('DOMContentLoaded', () => {
   }, 50);
 });
 
-// Take a pallet up to another floor of the Workshop: down the lane, onto the car elevator, up, and back
+// Take a pallet up to another floor of the Workshop: down the lane, onto the freight elevator, up, and back
 async function forkliftDeliverUpstairs(floor = 3, what = 'glass batch') {
       const v = theForklift();
       if (!v || forkliftBusy || typeof goIntoWorkshop !== 'function') return false;
@@ -744,7 +744,7 @@ function flOnFloor(p) {
           // wing's floor, and a planned run went through the wall, BUG-66)
           ...(WORKSHOP_LAND.road ? [[WORKSHOP_LAND.road.minX - S.x, Math.min(WORKSHOP_LAND.road.maxX - S.x, h.x1), WORKSHOP_LAND.road.minZ - S.z, h.z0 - 0.5],
             ...(WORKSHOP_LAND.road.maxX - S.x > h.x1 ? [[h.x1, WORKSHOP_LAND.road.maxX - S.x, WORKSHOP_LAND.road.minZ - S.z, Math.min(h.z0, b.z0) - FL_MARGIN]] : [])] : []),
-          // door 1 (the vehicle door at the front, onto the car elevator) and the lane just outside it
+          // door 1 (the vehicle door at the front, onto the freight elevator) and the lane just outside it
           [WS_DOORS.vehicle.x - WS_DOORS.vehicle.w / 2 + 0.1, WS_DOORS.vehicle.x + WS_DOORS.vehicle.w / 2 - 0.1, S.d / 2 - 0.6, S.d / 2 + 8.0]];
       }
       return flFloorRects.some(r => p.x > r[0] && p.x < r[1] && p.z > r[2] && p.z < r[3]);
@@ -2100,7 +2100,7 @@ async function forkliftHaulPlan(site, v, p) {
       const here = { x: mesh.position.x - S.x, z: mesh.position.z - S.z, ry: mesh.rotation.y };
       const start = flSnap(here, flHeading(here.ry) * Math.PI / 2);
       wsContentsCache.t = -1e9;
-      // (the car elevator's edges only matter when its platform is away from floor 1)
+      // (the freight elevator's edges only matter when its platform is away from floor 1)
       const base = wsObstacles(1).filter(c => !(c.lift && !(workshopTrip.liftY > 0.05)));
       const world = flWorldPrep(flWorldObstacles(v));
       const outHit = loaded => q => forkliftWorldHit(q, world, loaded);

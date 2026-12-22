@@ -229,7 +229,7 @@ async function garageStepTo(ctx, at, size = null) {
       const ux = Math.abs(dx / d), uz = Math.abs(dz / d), r = Math.min(ux > 1e-6 ? hx / ux : Infinity, uz > 1e-6 ? hz / uz : Infinity);
       const G = ctx.site.group.position;
       // (near enough: turned to it. He took the drain pan up beside him, his hands 37 cm off)
-      if (d - r <= GARAGE_REACH_STEP) { if (d > 0.2) { await garageTurnTo(c); await garageTurned(ctx); } return; }
+      if (d - r <= GARAGE_REACH_STEP) { if (d > 0.2) await garageTurnTo(c); return; }
       const cur = { x: k.x - G.x, z: k.z - G.z };
       for (const gap of [GARAGE_REACH_STEP * 0.75, GARAGE_REACH_STEP, GARAGE_REACH_STEP * 1.4]) {
         const p = { x: c.x + dx / d * (r + gap) - G.x, z: c.z + dz / d * (r + gap) - G.z };
@@ -238,14 +238,10 @@ async function garageStepTo(ctx, at, size = null) {
         if (!ok) continue;
         try { await ctx.walk(p.x, p.z); } catch (e) { return; }
         if (typeof ctx.face === 'function') ctx.face(c.x - G.x, c.z - G.z);
-        await garageTurned(ctx);
         return;
       }
     }
 const GARAGE_REACH_STEP = 0.4;
-// (his body steps round after his heading: his hands go out once he faces the thing, or they reached for the rotor from
-// the side as he swung round, 27 cm off it, BUG-122)
-async function garageTurned(ctx) { if (ctx && typeof ctx.wait === 'function' && typeof woodTurnedRound === 'function') await woodTurnedRound(ctx, 2500); }
 // He turns to a point in the world where he stands, over a moment
 async function garageTurnTo(p) {
       if (typeof indoorTrip === 'undefined' || !indoorTrip.active || !indoorTrip.pos || typeof wsAnimate !== 'function') return;

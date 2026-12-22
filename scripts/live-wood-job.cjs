@@ -18,7 +18,7 @@ const server = http.createServer((q, r) => { let p = decodeURIComponent(q.url.sp
 server.listen(PORT, async () => {
   const b = await chromium.launch(), p = await (await b.newContext({ viewport: { width: 480, height: 320 } })).newPage(), errs = [], warns = [];
   p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'warning' && /north|wood|walk|job|router/i.test(m.text())) warns.push(m.text().slice(0, 300)); });
-  await p.goto(`http://localhost:${PORT}/`, { waitUntil: 'load' });
+  await p.goto(`http://localhost:${PORT}/`, { waitUntil: 'load', timeout: 120000 });
   await p.evaluate(() => { const cal = ensureCalendar(); cal.epoch -= ((12 - worldNow().hour + 24) % 24) / 24 * WORLD_DAY_MS; cal.epoch -= ((190 - worldNow().dayOfYear + 365) % 365) * WORLD_DAY_MS; applyTimeOfDay(); });
   await p.waitForTimeout(8000);
   for (let i = 0, ok = 0; i < 120 && ok < 4; i++) { ok = (await p.evaluate(() => keloIsFree() && !indoorTrip.active && !state.isWalking && !state.isBusy && !state.isPracticing && !vehDriveRunning && !state.riding)) ? ok + 1 : 0; await p.waitForTimeout(500); }

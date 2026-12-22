@@ -8,11 +8,11 @@ Done
   Things in the hall: oilKitMake (pan, wrenches, shelf, drums with pump, dolly with hose). Rolling: oilPushPoses / oilEasePoses / oilRoll. What is done is saved in v.oilDone;
   an old save's v.hallWork.oil (steps of the old pit) becomes that (oilDone).
   Live, complete, even clock: pickup result true, 0 jumps (its funnel moved beside the jug after that run, that stage again: worst hand 14.7 cm); dump truck true, 0 jumps, 17.8 cm;
-  bulldozer true, 22.8 cm at the filter, mounted higher since (see Results below). A save made in the old build's pit after the drain step: goes on at the filter, true, 17.8 cm. 0 page errors in all.
+  bulldozer true, 0 jumps, 22.8 cm at the filter; cured since, that stage again 10.2 cm. A save made in the old build's pit after the drain step: goes on at the filter, true, 17.8 cm. 0 page errors in all.
 - 2 BUG-166: dining table live to its end: result true, worst hand 18.0 cm, nothing left in his hands, 0 page errors. The 0.89 u step: he rides the e-scooter there at 17-18 u/s, one slow frame; no jump.
   js/machines.js wsSetDownLow (bends down with the supplies), js/woodshop.js woodPieceUp(piece, ctx), woodBend, hands slide along the board at the sander.
 - 3 js/benchtools.js: soldering (iron from its holder, reel in the left hand), drill press and band saw on a bench of their own right of the sawhorses (BENCH_MACH).
-  Live so far: iron 8.8 cm, press 5.9 cm, 0 jumps; the band saw not to its end when this was written (see Results below).
+  Live to the end: result true, 0 jumps, 0 page errors; iron 8.8 cm, saw 18.0 cm, press 20.5 cm in one frame (the feed handle's rest moved since, that frame not run again).
 Next, in order
 1. Contact sheets (task 4): scripts/floor-views.cjs has spots for all floors now (workshop1b ... north4b, weldwing, garagehallb), but it draws floors 2 and 3 without
    decks and machines (the game shows them only for the floor he or a visitor is on), so its day sheet is no base for suggestions. Use js/shopvisit.js areas (as scripts/perf-floor-ab.cjs SEAT does), day 12.5 and night 22.

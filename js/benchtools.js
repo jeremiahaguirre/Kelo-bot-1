@@ -271,6 +271,7 @@ function benchReelRest(J) { const R = J.reel; R.node.position.copy(R.p); R.node.
 // --- The drill press and the band saw, on a steel bench of their own to the right of the sawhorses ---------------------------------
 // (benchtop machines at real size, metres; x from the bench's middle in units; their front toward him)
 const BENCH_MACH = { x: 3.55, top: 0.95, w: 1.75, d: 0.85, press: { x: -0.5, table: 0.2, z: 0.04, stand: -0.42 }, saw: { x: 0.36, table: 0.32, z: 0.02, stand: 0.36 } };
+const BENCH_FEED = 0.35;   // the feed handle's rest, in his reach
 let benchMach = null;
 function benchMachinesBuild(parent) {
       const B = BENCH_MACH, g = new THREE.Group(), Q = Math.PI / 2, iron = benchMat(0x4b5563, 0.45, 0.6), steel = benchMat(0xb6bcc2, 0.3, 0.85), dark = benchMat(0x1f2937, 0.6), green = benchMat(0x2f6b4f, 0.5, 0.2), blue = benchMat(0x1e4e8c, 0.5, 0.2);
@@ -285,7 +286,7 @@ function benchMachinesBuild(parent) {
       box(p, 0.15, 0.13, 0.3, green, 0, 0.555, -0.01); box(p, 0.15, 0.05, 0.3, dark, 0, 0.645, -0.01);
       const quill = new THREE.Group(); quill.position.set(0, 0.49, z); p.add(quill); cyl(quill, 0.022, 0.09, steel, 0, -0.03, 0);
       const bit = new THREE.Group(); quill.add(bit); cyl(bit, 0.02, 0.05, dark, 0, -0.095, 0); cyl(bit, 0.004, 0.085, steel, 0, -0.16, 0); box(bit, 0.044, 0.008, 0.008, steel, 0, -0.095, 0);
-      const feed = new THREE.Group(); feed.position.set(0.1, 0.52, z); p.add(feed); cyl(feed, 0.018, 0.05, steel, 0, 0, 0, 0, Q);
+      const feed = new THREE.Group(); feed.position.set(0.1, 0.52, z); feed.rotation.x = BENCH_FEED; p.add(feed); cyl(feed, 0.018, 0.05, steel, 0, 0, 0, 0, Q);
       const knob = new THREE.Group();
       [0, 1, 2].forEach(i => { const a = i * Math.PI * 2 / 3, s = new THREE.Group(); s.rotation.x = a; feed.add(s); cyl(s, 0.005, 0.13, steel, 0.02, 0.065, 0); benchPart(s, new THREE.SphereGeometry(0.015, 12, 10), dark, 0.02, 0.135, 0); if (!i) { knob.position.set(0.02, 0.135, 0); s.add(knob); } });
       // the band saw: 0.8 m high, its blade running down through the table
@@ -340,7 +341,7 @@ function benchMachStroke(J, t) {
       if (J.kind === 'press') {
         const D = BENCH_MACH.press, p = (t / 4.2) % 1, n = Math.floor(t / 4.2) % 3, X = q => -0.08 + 0.08 * q, down = p < 0.62 ? Math.sin(Math.PI * p / 0.62) : 0, go = p < 0.66 ? 0 : ease((p - 0.66) / 0.34);
         woodToolAt(J.tool, M.m.localToWorld(benchTip.set(-(X(n) + (X((n + 1) % 3) - X(n)) * go), D.table, D.z)).clone(), 0);
-        M.quill.position.y = 0.49 - 0.075 * down; M.bit.rotation.y = t * 40; M.feed.rotation.x = 0.35 + 1.15 * down;
+        M.quill.position.y = 0.49 - 0.075 * down; M.bit.rotation.y = t * 40; M.feed.rotation.x = BENCH_FEED + 1.15 * down;
         return;
       }
       const D = BENCH_MACH.saw, T = 5.5, p = (t / T) % 1, n = Math.floor(t / T) % 3, e = p < 0.7 ? p / 0.7 : 1 - ease((p - 0.7) / 0.3), X = [0.0, 0.03, 0.055], x = X[n] + (X[(n + 1) % 3] - X[n]) * (p < 0.88 ? 0 : ease((p - 0.88) / 0.12));
@@ -351,7 +352,7 @@ function benchMachStroke(J, t) {
 async function benchMachineBack(J) {
       const v = new THREE.Vector3(), at = () => { J.tool.getWorldPosition(v); return [v.clone(), J.tool.getWorldQuaternion(new THREE.Quaternion())]; };
       if (J.stop) J.stop();
-      if (J.mach && J.mach.feed) { const q = J.mach.quill.position.y, f = J.mach.feed.rotation.x, t0 = performance.now(), hold = at(); J.pose = null; for (let k = 0; k < 1;) { k = Math.min(1, (performance.now() - t0) / 350); J.mach.quill.position.y = q + (0.49 - q) * k; J.mach.feed.rotation.x = f * (1 - k); await keloNextFrame(); } }
+      if (J.mach && J.mach.feed) { const q = J.mach.quill.position.y, f = J.mach.feed.rotation.x, t0 = performance.now(), hold = at(); J.pose = null; for (let k = 0; k < 1;) { k = Math.min(1, (performance.now() - t0) / 350); J.mach.quill.position.y = q + (0.49 - q) * k; J.mach.feed.rotation.x = f + (BENCH_FEED - f) * k; await keloNextFrame(); } }
       if (J.lever) { J.change(() => { J.lever = J.near = null; }); await benchWait(500); }
       if (J.atMach) await benchHandsOn(J, 1200);
       await benchToolGo(J, ...at(), () => benchPieceCarry(J), 800);

@@ -1,4 +1,4 @@
-// Events of an ordinary day for scripts/perf-probe.cjs (PLAY_SCRIPT=scripts/play-events.js, PLAY_SET=sky|rooms|north|basement|jobs|paint|print|ui|trip):
+// Events of an ordinary day for scripts/perf-probe.cjs (PLAY_SCRIPT=scripts/play-events.js, PLAY_SET=sky|rooms|north|basement|jobs|paint|print|ui|trip|train):
 // in the page, his own decisions off, each step kept with its times in window.__busy, so a long frame can be matched to what
 // began just before it. He is put down at the door of each place first (that jump is the script's, not the game's).
 (() => {
@@ -76,6 +76,13 @@
       v.fuel = 100;
       await step('trip starts', async () => { await now(); put(v.x + 4, v.z + 4); const r = await takeTrip(v); return r === true ? r : r + ', so a drive: ' + await driveVehicle(v, { x: v.x > 0 ? v.x - 60 : v.x + 60, z: v.z }, 'a drive'); }, 9e4);
     }
+  };
+  // the first train to LA, the whole ride as it is played: from the station's door until he has stood in LA for a while
+  SETS.train = async () => {
+    await step('LA is loaded', async () => { await ensureLaLoaded(); laSetUnlocked(true, 'test'); return laUnlocked(); }, 3e4, 3000);
+    const phases = []; let was = null; const watch = setInterval(() => { if (laTrip.phase !== was) { was = laTrip.phase; B.push({ what: 'train: ' + was, from: Math.round(performance.now()) }); phases.push(was); } }, 20);
+    await step('train to LA', async () => { await now(); const e = laHomeStation().entrance; put(e.x + 3, e.z + 3); return await laTripStart('probe') + ' ' + laTrip.phase; }, 24e4, 12000);
+    clearInterval(watch);
   };
   (async () => { await free(); await wait(1000); await SETS[set](); B.push({ what: 'end', from: Math.round(performance.now()) }); window.__playDone = true; })();
   return set;

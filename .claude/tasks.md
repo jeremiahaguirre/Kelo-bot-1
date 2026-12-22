@@ -264,13 +264,16 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-194 Reload while the oil drains (oil change): afterwards he skips the filter and the fresh oil, drives home, and the job is booked as done. Found live by Workshop #18 on fix/workshop-oil 27b62885 (whether main does it too is not checked); cure pushed there (js/machines.js wsCollectCycle, js/garage.js), live proof still running.
 
 - [ ] BUG-195 [measured, Gloves #6; the same on trial/fortythird] Climbing out of a machine his left hand jumps 38 to 40 cm in one frame, 31 cm in the low-loader's cab (js/kelo-cab.js). Owner: Driving #26, fix/driving-hands2.
-- [ ] BUG-196 [seen once each on main and fix/gloves4, Gloves #6] "Could not get to the build": a greenhouse whose spot falls near (-38.9, 8.1). Owner: Ways on foot #1, fix/ways, with a check of every place he walks to.
+- [ ] BUG-196 [seen once each on main and fix/gloves4, Gloves #6] "Could not get to the build": a greenhouse whose spot falls near (-38.9, 8.1). Owner: Ways on foot #1, fix/ways, with a check of every place he walks to. Cause, seen live: only the middle of a build spot is checked; his working place for it lies in the lake (30 of 60 sampled greenhouse, shed and cabin spots, up to 3.6 u deep; the ultralight and dock kits too).
 - [ ] BUG-197 [read, and seen in the hand's speed, Gloves #6] Fitting glass he swings the cordless drill like a hammer: assemblyPose goes by the verb, not the tool. Owner: Workshop #19, fix/tool-in-hand.
 
 - [ ] BUG-198 [read, Skins #1] weldGloveFore (js/weldgloves.js:340) keeps the forearm size by hand joint: after a skin change a glove's cuff keeps the old skin's size. Owner: Skins #2, fix/skins.
 - [ ] BUG-199 [seen in the game and measured, Skins #1, all 30 skins] 8 skins stand on one flat slab instead of two boots, 5 have a gap at the waist, most of the later 20 are Classic in another colour with plain shapes stuck on, pads and wings go up to 19 cm into the head. Table per skin: .claude/handoffs/fix-skins.md on fix/skins. Owner: Skins #2.
 
 - [ ] BUG-200 [read, Item models #10] His way to the welder with the gas cylinder cart crosses the empty weld pallet on the floor (WELD_PALLET, js/weldcrane.js); there is no other way in. Owner: Forklift #3, fix/forklift-real2.
+
+- [ ] BUG-201 [measured, Ways on foot #1] The walk planner knows nothing of water or ice: from NetNode to the west shore the way cuts over the lake and he gives up at (-11.6, 8.5). Owner: Ways on foot #1, fix/ways.
+- [ ] BUG-202 [measured, Ways on foot #1] Long ways round: house to garden 40 u for 13 straight, cafe 38 for 16; indoors Workshop 1 printers 9 to 11 for 3 to 4, north floor 2 MJF 29 for 10, binder printer 25 for 9. Cause being looked for. Owner: Ways on foot #1.
 
 **On branches, not on main (fix before their merge)**
 - [x] BUG-107 (on main 2026-12-22) [live, fix/garage-yard] The engine job refuses at once, "couldn't get into the Workshop just now" (last 2 of 2 runs, cause not found). Owner: Workshop #14. The live check's own fault, engine job runs to the end; fix/garage-yard bdb0ba4b.

@@ -143,7 +143,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [x] BUG-114 (on main 2026-12-22) [read by Windows app #1, main too] The game loads the Anthropic SDK from cdn.jsdelivr.net while playing (js/agent.js); ship it in the repo. Owner: Windows app #1. FIXED on fix/windows-own-updates 3194e0da.
 
 - [x] BUG-115 (on main 2026-12-22) [measured by Driving #21, on main] Grader: his shin is 14.8 cm in the steering pedestal; in some cabs his belly is 2 to 3 cm in the wheel rim. Owner: Driving #22. FIXED on fix/driving-next2 fd9a9ea5.
-- [ ] BUG-116 [seen by camera #5, on fix/ws-explore] In Follow view the front wall of the cafe, NetNode and Post Office, and one wall of the Workshop or north building, still open up while he is inside, so the outside shows; the flight back from Explore moves up to 1.57 u a frame. Owner: next camera machine. FIXED on fix/ws-explore2 b197724f, in trial.
+- [ ] BUG-116 [seen by camera #5, on fix/ws-explore] In Follow view the front wall of the cafe, NetNode and Post Office, and one wall of the Workshop or north building, still open up while he is inside, so the outside shows; the flight back from Explore moves up to 1.57 u a frame. Owner: next camera machine. FIXED on fix/ws-explore2 b197724f, in trial. Now fix/ws-explore3 a62d59fc, in trial: indoor frame time within 3% of main's way of drawing.
 
 - [ ] BUG-117 [live, Driving #22] All 7 CONCRETE_PATH_SEEDS (js/plants.js) are blocked by newer buildings: he never pours a concrete path on his own. Owner: Smooth moves #1. On fix/smooth-moves b71552d2 (not on main): he picks 4 paths and 1 pad himself, whole pour live 1 of 3, the other two failed on the drive (BUG-127).
 - [ ] BUG-118 [read by Driving #22] solarwork, snowwork, woodshop, lacoast, lashops, pastimes and projects time their movements by the plain clock and can skip after a slow frame (use keloClock, js/scene.js). Owner: Smooth moves #1. FIXED on fix/smooth-moves b71552d2 (not on main), waits for BUG-127.
@@ -163,7 +163,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 
 - [ ] BUG-127 [live, Smooth moves #1] The cement mixer gives up at the corner from the vehicle yard to the Town bypass by the Disposal Pit, (18.4, -5.7) and (18.7, -7.7): 2 of 3 pours. Owner: Driving #23, fix/tow.
 - [ ] BUG-128 [live, Smooth moves #1; cause likely, not proven] On the bypass the mixer swings into the no-vehicle town (middle at z -22.4, zone from -24). Owner: Driving #23, fix/tow.
-- [ ] BUG-129 [seen by the coordinator in pictures of fix/ws-explore2] Thin dark vertical hairlines on inside walls (house, cafe, NetNode). Owner: camera #7, fix/ws-explore3.
+- [ ] BUG-129 [seen by the coordinator in pictures of fix/ws-explore2] Thin dark vertical hairlines on inside walls (house, cafe, NetNode). Owner: camera #7, fix/ws-explore3. FIXED on fix/ws-explore3 a62d59fc, in trial (hairline pixels cafe 155 -> 4, house 96 -> 4).
 
 - [ ] BUG-130 [read and tested by Welding #8, on main since the garage merge] garageMigrateSave runs before the save is loaded, so a vehicle left in the old garage on Workshop floor 2 is not moved out to the yard. FIXED on fix/ws-plasma 8e1f7b7 (called from js/main.js after loading), in trial.
 - [ ] BUG-131 [live, Welding #8, main too] Stainless could never be TIG welded (the rods matched the MIG wire). FIXED on fix/ws-plasma 8e1f7b7, in trial.
@@ -180,8 +180,8 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-138 [live, Workshop #15, 1 run of 2] The excavator jumped 1.78 u in one frame driving to the garage hall. Owner: Driving #24, fix/driving-hands.
 
 - [ ] BUG-139 [read and seen live, Floors #2; on main too] js/worldsfx.js:198 stores the GainNode as conveyor.gain, :311 calls setTargetAtTime on it: the world-sound update throws there every time, so crusher, blast, engines, splash and the rest after it are silent. Owner: Sounds #1, fix/sounds. FIXED on fix/sounds 1573bc3, in trial (the same mistake was on all 8 running parts and in the mute).
-- [ ] BUG-140 [live, Floors #2] In forced winter the meadow outside town stays green. Not checked: a real game winter. Owner: next floors machine.
-- [ ] BUG-141 [live, Floors #2] The sound stage floor in LA stays dim with its lights on. Owner: next floors machine.
+- [ ] BUG-140 [live, Floors #2] In forced winter the meadow outside town stays green. Not checked: a real game winter. Owner: Camera and LA rooms #8, fix/la-rooms.
+- [ ] BUG-141 [live, Floors #2] The sound stage floor in LA stays dim with its lights on. Owner: Camera and LA rooms #8, fix/la-rooms.
 
 - [ ] BUG-142 [live, Driving #23; not compared with main] Climbing in, his hand is far from the grab handle: dump truck up to 65 cm, pickup 31. Owner: Driving #24, fix/driving-hands.
 - [ ] BUG-143 [live, Driving #23] Excavator on the low-loader's ramps: median 2 cm, at least 1 % of frames up to 78 cm; wheel-lift hands 20.8 cm at most in one run. Owner: Driving #24.
@@ -192,6 +192,9 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-146 [read, Sounds #1] The quarry blast's flash light is added and removed per blast, so the shaders are remade each time. Owner: Sounds #2, fix/sounds2.
 
 - [ ] BUG-147 [run; on main too, about 1 in 1000] Two Workshop jobs queued in the same millisecond could get the same id: cancelling one took the other, and tests/order-board-jobs.test.js failed now and then. FIXED on fix/unique-job-ids a7ea3660, in the next trial. Other lists make ids the same way (requests, mail, listings): not seen to clash.
+
+- [ ] BUG-148 [read and run, camera #7; on main too] The aggregate plant's gravel heaps have bounding balls about 700 u away from them, so they can vanish while in view. Owner: Camera and LA rooms #8, fix/la-rooms.
+- [ ] BUG-149 [seen, camera #7] The LA station hall is very dark at 19:00. Owner: Camera and LA rooms #8.
 
 **On branches, not on main (fix before their merge)**
 - [x] BUG-107 (on main 2026-12-22) [live, fix/garage-yard] The engine job refuses at once, "couldn't get into the Workshop just now" (last 2 of 2 runs, cause not found). Owner: Workshop #14. The live check's own fault, engine job runs to the end; fix/garage-yard bdb0ba4b.

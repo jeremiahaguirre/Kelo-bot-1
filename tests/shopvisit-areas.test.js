@@ -163,6 +163,6 @@ describe('Visit the Workshop: the chooser matches what is built', () => {
     assert.deepEqual(r.shop[1].to, [2]);
     assert.deepEqual(r.shop[2].to.sort(), [1, 3]);
     assert.deepEqual(r.shop[3].to, [2]);
-    for (const f of [1, 2, 3]) assert.ok(r.shop[f].lift, `Workshop floor ${f}: the car elevator landing is reachable`);
+    for (const f of [1, 2, 3]) assert.ok(r.shop[f].lift, `Workshop floor ${f}: the freight elevator landing is reachable`);
   });
 });

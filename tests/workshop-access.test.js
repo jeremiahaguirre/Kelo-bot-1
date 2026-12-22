@@ -1,7 +1,7 @@
 'use strict';
 
 // Jeremiah (2026-12-07): Kelo reaches every Workshop machine and station through the doors and aisles,
-// never through a machine. Every route he walks inside (from the staff door and from the car elevator's
+// never through a machine. Every route he walks inside (from the staff door and from the freight elevator's
 // gate to each machine's and station's stand, and back) is checked against every footprint on that floor.
 // (about a minute and a half: the route finder is run 232 times over the whole main bundle)
 const { describe, it } = require('node:test');

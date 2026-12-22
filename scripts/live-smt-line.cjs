@@ -33,7 +33,8 @@ const setup = ({ CYCLE_MS, ELMIN, job, fresh, from }) => {
       else if (t.l && t.r) { if (Math.min(K.reachWL, K.reachWR) > 0.97) d.push(Math.min(Math.max(near(keloLeftHand, t.l), near(keloRightHand, t.r)), Math.max(near(keloLeftHand, t.r), near(keloRightHand, t.l)))); }
       else if (t.l || t.r) { if (Math.max(K.reachWL, K.reachWR) > 0.97) d.push(Math.min(near(keloLeftHand, t.l || t.r), near(keloRightHand, t.l || t.r))); }
       if (d.length) (__g[say] = __g[say] || []).push(Math.max(...d) / 1.6 * 100); }
-    const b = elFindBoard(); if (b && b.visible && wsFloor2.visible) { b.getWorldPosition(P); if (last && last.b === b && dt < 400) { const m = P.distanceTo(last.p) / 1.6 / dt * 1000; if (m > __b.max) Object.assign(__b, { max: +m.toFixed(2), at: say, ms: Math.round(dt) }); if (m > 3) __b.list.push([say.slice(0, 30), +(P.distanceTo(last.p) / 1.6).toFixed(2), workshopTrip.floor, (workshopState().cycles[0] || {}).title || '']); } last = { b, p: P.clone() }; } else last = null; };
+    const b = elFindBoard(); let shown = Boolean(b); for (let o = b; o; o = o.parent) if (!o.visible) shown = false;   // (in his hands it is a copy; the thing itself is hidden, also with what it is in)
+    if (shown) { b.getWorldPosition(P); if (last && last.b === b && dt < 400) { const m = P.distanceTo(last.p) / 1.6 / dt * 1000; if (m > __b.max) Object.assign(__b, { max: +m.toFixed(2), at: say, ms: Math.round(dt) }); if (m > 3) __b.list.push([say.slice(0, 30), +(P.distanceTo(last.p) / 1.6).toFixed(2), workshopTrip.floor, (workshopState().cycles[0] || {}).title || '']); } last = { b, p: P.clone() }; } else last = null; };
   loop();
 };
 module.exports = { setup };

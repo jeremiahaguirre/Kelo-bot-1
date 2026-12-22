@@ -710,6 +710,22 @@ async function elSetOnBench(ctx, spot, title, obj = null) {
       EL_ON_BENCH[spot] = piece;
       return piece;
     }
+function elPanelPiece() {
+      const p = new THREE.Group();
+      mmBox(p, EL_BOX.w - 0.004, 0.0042, EL_BOX.h - 0.004, 'glass', 0, 0, 0);
+      p.userData.elPanel = true;
+      return p;
+    }
+// While the enclosure prints, the finished board and the front panel lie on the ESD bench. Floor 2 is taken down when he leaves
+// and built again when he comes back (or after a reload): they are laid on the new bench again, once, before he is there
+function elBenchLaid(rec) {
+      const bench = wsModels.esd;
+      if (!bench || bench.userData.elLaid === rec.id) return;
+      bench.userData.elLaid = rec.id;
+      const lay = (o, spot) => { bench.add(o); o.position.set(EL_SPOT[spot][0], EL_TOP, EL_SPOT[spot][1]); EL_ON_BENCH[spot] = o; };
+      if (!elFindBoard()) { const b = elNewBoard(); elBoardStage(b, { milled: true, parts: b.userData.parts.length }); lay(b, 'board'); }
+      if (!EL_ON_BENCH.panel || EL_ON_BENCH.panel.parent !== bench) lay(elPanelPiece(), 'panel');
+    }
 // A copper blank or an acrylic offcut he brought, as the machine's own piece where he lays it (hidden: it shows as
 // he lets go). The stack's piece is the one he took.
 function elStockPiece(kind, w, d) {
@@ -1103,10 +1119,7 @@ registerWorkshopMachine({
         } },
         { floor: 2, key: 'laser', act: async ctx => { await laserStep(ctx, 'front panel', { w: EL_BOX.w, d: EL_BOX.h }); return true; } },
         { floor: 2, key: 'esd', act: async ctx => {
-          const p = new THREE.Group();
-          mmBox(p, EL_BOX.w - 0.004, 0.0042, EL_BOX.h - 0.004, 'glass', 0, 0, 0);
-          p.userData.elPanel = true;
-          await elSetOnBench(ctx, 'panel', 'Laying the front panel on the bench', p);
+          await elSetOnBench(ctx, 'panel', 'Laying the front panel on the bench', elPanelPiece());
           return true;
         } },
         { floor: 2, key: 'encbench', act: async ctx => {
@@ -1215,6 +1228,7 @@ function elCycleShow() {
       const w = workshopState();
       for (const rec of (w.cycles || [])) {
         const at = rec.key === 'pcbmill' ? 'pcbmill' : rec.key === 'pcbline' ? rec.stopKey : null;
+        if (at === 'encbench') elBenchLaid(rec);
         if (at === 'encbench' && wsModels.encbench) {
           // (the enclosure printing by itself, as far as it has got)
           const sla = /resin|sla|clear/i.test((rec.job && rec.job.make) || '');

@@ -1,5 +1,5 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
-# Handoff: fix/forklift-real2 (Forklift #4, 2026-12-22). Main's docs up to 530f4a2 are in; no trial merged since trial/fortyfourth
+# Handoff: fix/forklift-real2 (Forklift #4, 2026-12-22). trial/fiftyfifth 519e64d and main 54cfb98 are in
 
 ## Done by Forklift #4 (after part 2, 506c4cd, which is in trial/fiftieth and later)
 - Live, every frame, 0 pallet or truck jumps, 0 page errors (live4.js, MODE plane|crate|trigger|gates): a plane part's run on an empty pallet; the standing crate itself off the racking to P6; the once-a-minute errand by itself (after 55 s); the north lift's gate 4.6 u up each time he walks through on floor 3.
@@ -7,14 +7,16 @@ Follow GEMINI.md section 3 Blender rules and 4.5 owners.
 - Three failed tries (js/emptypallets.js flFetch): he rests 5 minutes, the Workshop card and the build's card say so (flFetchText), then tries again; a build waits twice, then its parts go by hand. No pallet is made up. In tests only, not live.
 - The planner in the big hangar: the same ways in 2 s instead of 35 s in node (flNorthFloor has clear cells and a flat slab now, and only 16 u of yard).
 - BUG-216, js/projects.js megaPalletPut, megaPalletDrop, megaForkPallet: the pallet stands by the lane at (10, -35) before he comes, never put there in the picture; if it cannot be, or the truck finds no way, four loads go the other way and it is tried again. Bags and blocks drawn at their real size. Each pallet has its own clear place at the site. Live: 2 of 2 pallets (megahaul.js).
-- BUG-200: WELD_PALLET (3.3, 2.45), its short side to the aisle, 1.22 m between it and the racking; the stack of empties lies the same way now, so nothing is turned on the forks. An old save's pallet is drawn at the new spot on loading; pieces that went out before keep their pallet (creation.pallet.along). The crane slews to 276 degrees. Live (weld-heavy.js): a pallet brought, a heavy piece welded; hands within 15.5 cm at the piece, 22.9 cm once at the regulator.
+- BUG-200: WELD_PALLET (3.3, 2.45), its short side to the aisle, 1.22 m between it and the racking; the stack of empties lies the same way now, so nothing is turned on the forks. An old save's pallet is drawn at the new spot on loading; pieces that went out before keep their pallet (creation.pallet.along). The crane slews to 276 degrees. Live (weld-heavy.js): a pallet brought, a heavy piece welded; hands within 15.5 cm at the piece. The piece out again on its pallet by the forklift, live too (MODE=out). At the gas valve and the regulator's knob 10 to 12 cm with a real cylinder (the 22.9 first measured was a probe with no cylinder on the cart): he has his own spot there now, WELD_SPOTS.valve, 0.1 and 0.2 cm live.
 - BUG-208: the north lift's car hangs 0.076 u lower (WN_LIFT_SINK), plate flush with the floor. His lowest point is about 3.6 cm under the floor everywhere in the north building, 3.8 in the lift: that is his body indoors, not the lift; told the coordinator.
 - BUG-215: js/workshopbuilding.js wsHangarThings, js/forklift.js flHangarThings; the ways to 7 of the north P/Ds and into both bays plan, about 4 s longer.
 
+- BUG-217, js/projects.js megaPalletLie, megaPalletDown (heavyLie of js/heavygoods.js): the pallet comes down level until its highest foot stands, then over onto the slope, the forks tilting with it (js/forklift.js flEntryTilt; nothing changes for a level load). One pallet live: every foot within 0.2 cm. Across a kerb one foot was still 8 cm up, so a place must be even as well (megaPalletDrop).
+- Places at the big sites (counted in the browser): lighthouse 41 (a stage there takes 48 pallets; the rest goes by pallet truck), observatory, bridge and boathouse 50 or more, ferry pier 2.
+
 ## Next
-1. The coordinator names the trial to merge (asked; trial/fiftyfourth 4f77e4d has part 2 and heavyLie). Expect conflicts in js/welding.js, js/weldcrane.js, js/heavygoods.js.
-2. BUG-217: megaForkPallet's set-down on a slope with heavyLie (js/heavygoods.js, by: 'pallettruck', w and d of the pallet in metres).
-3. Full gates on a clean checkout, an old save, frame time Low and High on the truck's way, then READY.
+1. Full gates on a clean checkout, frame time Low and High on the truck's way against main, then READY. Old save from main's build and smoke passed on ce709cc.
+2. js/forklift.js flRoadRoute: Electronics floor #8 changes it on fix/factory-line3 (agreed); keep off it here.
 
 ## Commands (npm run build:site first; copy _site for each run)
 - node --test tests/empty-pallets.test.js tests/north-pallets.test.js tests/hangar-things.test.js tests/welding-pallet.test.js tests/north-lift-gate.test.js

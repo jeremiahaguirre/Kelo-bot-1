@@ -36,7 +36,7 @@ const SV_AREAS = [
   { key: 'n2', bld: 'north', icon: '2', name: 'North building, floor 2 (industrial 3D printing)', short: 'Floor 2', floor: SV_NB + 2, note: 'metal and powder printers, PolyJet, bead blaster, wire EDM, furnace' },
   { key: 'n3', bld: 'north', icon: '3', name: 'North building, floor 3 (woodshop)', short: 'Floor 3', floor: SV_NB + 3, note: 'woodworking machines with dust collection, bench, spray booth, the AltMill CNC router' },
   { key: 'n4', bld: 'north', icon: '4', name: 'North building, floor 4 (CNC routers)', short: 'Floor 4', floor: SV_NB + 4, note: 'CNC routers, dust collector, freight lift' },
-  { key: 'hall', bld: 'hall', icon: '🔧', name: 'Garage hall (north yard)', short: 'Garage hall', floor: 1, note: 'car garage: two-post, four-post and column lifts, service pit, tire and brake machines, drive-through and wash bay' },
+  { key: 'hall', bld: 'hall', icon: '🔧', name: 'Garage hall (north yard)', short: 'Garage hall', floor: 1, note: 'car garage: two-post, four-post and column lifts, a plain bay, tire and brake machines, drive-through and wash bay' },
   { key: 'hangar2', bld: 'hangar2', icon: '🛩️', name: 'Big hangar (north yard)', short: 'Big hangar', floor: 1, note: '2 build bays, 3 parking bays, bridge crane' }
 ];
 const SV_KIND = { printer: '3D printing', post: 'Post-processing', cnc: 'CNC', electronics: 'Electronics', garage: 'Garage', glass: 'Glass studio', wood: 'Woodshop' };
@@ -371,7 +371,7 @@ function svAreaNote(a) {
       // (an empty storey of the north building: what you can do there is take the stair or the lift)
       if (a.bld === 'north' && !bits.length) { add('empty storey'); add('stair'); add('20 t freight lift'); }
       if (a.key === 'hall' && typeof GARAGE_HALL_BAYS !== 'undefined') {
-        const kind = { through: 'drive-through bay', pit: 'service pit', lift: 'heavy lift', wash: 'wash bay' };
+        const kind = { through: 'drive-through bay', bay: 'garage bay', lift: 'heavy lift', wash: 'wash bay' };
         GARAGE_HALL_BAYS.forEach(bay => add(kind[bay.kind] || bay.kind));
       }
       if (a.key === 'hangar2' && typeof NORTH_HANGAR_BAYS !== 'undefined') {

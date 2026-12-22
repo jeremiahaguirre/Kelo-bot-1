@@ -394,7 +394,7 @@ function* solidWayLook(a, goals, y, C, most) {
       const E = ends[ends.length - 1], cost = new Map([[0, 0]]), from = new Map(), heap = [[Math.hypot(E.i, E.j), 0, 0]], h = (i, j) => Math.hypot(E.i - i, E.j - j);
       const push = q => { let i = heap.push(q) - 1; while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
       const pop = () => { const t = heap[0], l = heap.pop(); if (heap.length) { heap[0] = l; let i = 0; for (;;) { let c = i * 2 + 1; if (c >= heap.length) break; if (c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++; if (heap[i][0] <= heap[c][0]) break; [heap[c], heap[i]] = [heap[i], heap[c]]; i = c; } } return t; };
-      const done = new Set(); let end = -1;
+      const done = new Set(); let end = null;
       for (let n = 0; heap.length && n < most; n++) {
         const [, i, j] = pop(), k = i * 100003 + j; if (done.has(k)) continue; done.add(k);
         if (Math.abs(i - E.i) <= 1 && Math.abs(j - E.j) <= 1) { end = k; break; }
@@ -408,7 +408,7 @@ function* solidWayLook(a, goals, y, C, most) {
         }
         if (n % 6 === 5) yield;
       }
-      if (end < 0) return null;
+      if (end === null) return null;
       const cells = []; for (let k = end; k !== undefined; k = from.get(k)) { const v = ((k % 100003) + 100003 + 50001) % 100003 - 50001; cells.push({ x: a.x + Math.round((k - v) / 100003) * C, z: a.z + v * C }); }
       cells.reverse(); cells.push({ x: E.x, z: E.z });
       // (pulled straight)

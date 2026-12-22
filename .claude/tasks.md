@@ -198,7 +198,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 
 - [x] BUG-150 (on main 2026-12-22) [live, Electronics #3; only on fix/floors and everything built on it, not on main] When the graphics level changed after the follow camera had faded a floor, the level change stopped on an error (userData.floorLevel is not a function): js/followcam.js gives its see-through copies a new userData, and the floor kept its switch there. FIXED on fix/floor-levels e50e792d (test and browser run: error before, none after).
 
-- [ ] BUG-151 [live, Item models #7] 40 cedar decking boards (3 m), far over 25 kg, go back in his arms. Owner: Item models #8, fix/item-models7. PARTLY on fix/item-models7 276d7311, in trial: over 25 kg by hand truck or pallet truck, never in his arms; no way for a pallet between the Storehouse and the hangar yet. Now: Item models #9, fix/item-models8. On fix/item-models9 bf811126: yard to the Workshop and home live with 40 boards, no snow; the Post Office trip there and back, also in snow: Item models #11.
+- [ ] BUG-151 [live, Item models #7] 40 cedar decking boards (3 m), far over 25 kg, go back in his arms. Owner: Item models #8, fix/item-models7. PARTLY on fix/item-models7 276d7311, in trial: over 25 kg by hand truck or pallet truck, never in his arms; no way for a pallet between the Storehouse and the hangar yet. Now: Item models #9, fix/item-models8. On fix/item-models9 bf811126: yard to the Workshop and home live with 40 boards, no snow; the Post Office trip there and back, also in snow: Item models #11. DONE on fix/item-models9 f09192a: 40 boards by hand truck from the Post Office, live 95 s without snow, 283 s in deep snow, hands 6.8 cm at most, 0 jumps; in trial/fiftysecond.
 - [x] BUG-152 (on main 2026-12-22) [live, Item models #7] After a job each tool goes back in a walk of its own: far jobs walk twice. Owner: Item models #8. FIXED on fix/item-models7 276d7311, in trial.
 - [x] BUG-153 (on main 2026-12-22) [live, Item models #7] Planting with shovel and can takes two Storehouse visits. Owner: Item models #8. FIXED on fix/item-models7 276d7311, in trial.
 
@@ -282,10 +282,10 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 
 - [ ] BUG-206 [read, Workshop #19] An engine pull on a machine at the column lifts or on the floor rolls the hoist to the two-post lift's spot (js/garagehall.js HOIST_WAY). Owner: Workshop #20, fix/workshop-next.
 
-- [ ] BUG-207 [read, Winter #1] It snows into the north building's VS-3 bay: the bay is not in matterDryBoxes (js/matterstate.js). Owner: Winter #1, fix/winter. FIXED on fix/winter 66f24b3c (by test, not seen live yet).
+- [ ] BUG-207 [read, Winter #1] It snows into the north building's VS-3 bay: the bay is not in matterDryBoxes (js/matterstate.js). Owner: Winter #1, fix/winter. FIXED on fix/winter 66f24b3c (by test, not seen live yet). 72c1ff55 in trial/fiftysecond.
 - [ ] BUG-208 [measured, Winter #1] North freight lift: his feet stand over 3 cm inside the car's plate. Owner: Forklift #3.
-- [ ] BUG-209 [measured, Winter #1] North hangar: 8 cm into the floor when he walks in the ordinary way, summer too. Owner: Winter #1. FIXED on fix/winter 66f24b3c (live: 210 of 448 foot samples under the floor before, 3 of 452 after, at the threshold).
-- [ ] BUG-210 [read, Winter #1] Snowshoes and skis work by owning them; he never puts them on. Owner: Winter #1. Now Winter #2. Decided: on and off at the door by hand; at other doors they stand by the wall; in a vehicle they ride along.
+- [ ] BUG-209 [measured, Winter #1] North hangar: 8 cm into the floor when he walks in the ordinary way, summer too. Owner: Winter #1. FIXED on fix/winter 66f24b3c (live: 210 of 448 foot samples under the floor before, 3 of 452 after, at the threshold). 72c1ff55 in trial/fiftysecond.
+- [ ] BUG-210 [read, Winter #1] Snowshoes and skis work by owning them; he never puts them on. Owner: Winter #1. Now Winter #2. Decided: on and off at the door by hand; at other doors they stand by the wall; in a vehicle they ride along. Begun by Winter #2 (js/snowgear.js): door to feet, over the snow and off again live; hands up to 57 cm off, one 92.6 cm step, skis never put on. Winter #3.
 - [ ] BUG-211 [read, Winter #1] His route does not prefer bare roads over deep snow. Owner: Ways on foot #1.
 - [ ] BUG-212 [seen, Driving #26; main not checked] A long truck that plans a turn at the corner stops dead from about 16 u/s. Owner: Driving #26. Fixed in code on fix/driving-hands2, live runs going.
 - [ ] BUG-213 [seen, Driving #24 and #26] The excavator stands about 90 degrees off the asked heading at the garage hall. Owner: Driving #26. FIXED on fix/driving-hands2 (live).
@@ -302,6 +302,9 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 
 - [ ] BUG-220 [seen, Performance #6; on main too, not checked when it began] In Explore, changing between home and LA left the lens at the old map's edge, so home looked empty. FIXED on fix/play-freeze4 2c02b6db.
 - [ ] BUG-221 [measured, Performance #6; on main too] Each LA round trip keeps about 50 MB of buffers and 17 MB of heap (scripts/la-memory-probe.cjs). Owner: Performance #6.
+
+- [ ] BUG-222 [read, Item models #11] While a pallet waits at the Post Office, a second one still appears out of nothing in the pallet yard. Owner: Item models #11, fix/item-models9.
+- [ ] BUG-223 [read, Item models #11] Four hand truck places at the Post Office (HEAVY_POST) lie in or at the edge of the forklift's crate aisle. Owner: Item models #11.
 
 **On branches, not on main (fix before their merge)**
 - [x] BUG-107 (on main 2026-12-22) [live, fix/garage-yard] The engine job refuses at once, "couldn't get into the Workshop just now" (last 2 of 2 runs, cause not found). Owner: Workshop #14. The live check's own fault, engine job runs to the end; fix/garage-yard bdb0ba4b.

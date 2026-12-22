@@ -14,7 +14,11 @@ const play = async ({ step, arg, wait, free }) => {
   // metres driven by everything there is, said after every step (1.6 u a metre; what is set down somewhere else is no drive)
   let driven = 0; const was = {};
   keloFrameHooks.push({ fn: () => { for (const id in vehicleMeshes) { const m = vehicleMeshes[id]; if (!m || !m.position) continue; const p = m.position, w = was[id]; if (w) { const d = Math.hypot(p.x - w[0], p.z - w[1]); if (d < 1.5 && d > 1e-4) driven += d / 1.6; } was[id] = [p.x, p.z]; } } });
-  const plain = step; step = async (what, f, max) => { const a = driven; await plain(what, async () => { const r = await f(); return `${typeof r === 'object' ? JSON.stringify(r) : r} {${Math.round(driven - a)} m}`; }, max); };
+  const NOTES = []; if (typeof drvNote === 'function') { const dn = drvNote; drvNote = function (w, e) { NOTES.push({ w, at: [+state.botPos.x.toFixed(1), +state.botPos.z.toFixed(1), +(state.botRotY || 0).toFixed(2)], ...e }); return dn.apply(this, arguments); }; }
+  const plain = step; step = async (what, f, max) => { const a = driven; await plain(what, async () => { const n0 = NOTES.length, r = await f();
+    // (a trip that failed says what the driving wrote down on the way: the last of it)
+    const why = r === true ? '' : ' << ' + NOTES.slice(n0).slice(-14).map(e => JSON.stringify(e).replace(/"/g, '')).join(' ') + ' >>';
+    return `${typeof r === 'object' ? JSON.stringify(r) : r} {${Math.round(driven - a)} m}${why}`; }, max); };
   const put = (v, at) => { Object.assign(v, { x: at[0], z: at[1], rotY: at[2] }); renderVehicles3D(); };
   for (const [n, ...at] of arg.put || []) put(await REG(n), at);
   const at = v => { state.botPos = { ...boardingSpot(v) }; state.targetPos = { ...state.botPos }; };

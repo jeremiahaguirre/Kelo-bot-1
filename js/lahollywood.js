@@ -86,9 +86,12 @@ function laBays(Wd, doorW, winW, pier, endPier) {
       return out.sort((a, b) => a.c - b.c);
     }
 // The shell of a flagship on its lot, with its interior group; the front faces the boulevard (+z)
+// (its street front has the shop's colours; the sides and the back are plain render or concrete, as such buildings are)
 function laFlagshipShell(W, id, name, lot, H, wall, inner, floor, roof) {
       const Wd = lot.w - laM(0.5), D = lot.d - laM(0.5);
-      const sh = laShopShell(W, { id, name, Wd, D, H, x: lot.cx, z: lot.z1, wall, inner, floor, roof });
+      // (light render, one for them all; LA's stucco photo is nearly black in the shade these walls stand in)
+      const render = W.plainRender || (W.plainRender = new THREE.MeshStandardMaterial({ color: 0xdcd3c2, roughness: 0.88 }));
+      const sh = laShopShell(W, { id, name, Wd, D, H, x: lot.cx, z: lot.z1, wall, plain: id === 'casaLuz' ? wall : render, inner, floor, roof });
       return { ...sh, Wd, D, inner: laInteriorGroup(sh.g, sh.F) };
     }
 // The interior plan shared by the four (A-102's zones laid across the wide floor): a centre aisle from the door to a
@@ -106,15 +109,17 @@ function laAisleSpot(x, z, faceY, reach, items, cross) { return { x, z, faceY, r
 const LA_GARMENT_FILES = { tee: 'hanger-tee.glb', jacket: 'hanger-jacket.glb', folded: 't-shirt.glb', wetsuit: 'hanger-wetsuit.glb', surfboard: 'surfboard.glb', boogie: 'boogie-board.glb', wax: 'surf-wax.glb', skate: 'skateboard.glb', helmet: 'bike-helmet.glb', cruiser: 'beach-cruiser.glb',
   drone: 'camera-drone.glb', phones: 'headphones.glb', watch: 'smartwatch.glb', console: 'game-console.glb', speaker: 'bluetooth-speaker.glb',
   vase: 'ceramic-vase.glb', lantern: 'lantern.glb', planter: 'terracotta-planter.glb', throw: 'throw-blanket.glb', rug: 'rug.glb',
-  globe: 'snow-globe.glb', magnet: 'star-magnet.glb', mug: 'mug.glb', clapper: 'clapperboard.glb', postcards: 'postcards.glb' };
+  globe: 'snow-globe.glb', magnet: 'star-magnet.glb', mug: 'mug.glb', clapper: 'clapperboard.glb', postcards: 'postcards.glb',
+  seat: 'waiting-chair.glb', bin: 'trash-can.glb', cabinet: 'arcade-cabinet.glb' };
 const LA_GARMENT_SIZE = { tee: { w: 0.6, h: 0.666 }, jacket: { w: 0.583, h: 0.766 }, folded: { w: 0.23, h: 0.03, d: 0.3 }, wetsuit: { w: 0.52, h: 1.384 }, surfboard: { w: 0.56, h: 0.23, d: 2.74 }, boogie: { w: 0.55, h: 0.055, d: 1.23 }, wax: { w: 0.09, h: 0.026, d: 0.09 }, skate: { w: 0.203, h: 0.142, d: 0.80 }, helmet: { w: 0.21, h: 0.15, d: 0.29 }, cruiser: { w: 0.671, h: 0.996, d: 1.67 },
   drone: { w: 0.192, h: 0.057, d: 0.212 }, phones: { w: 0.067, h: 0.194, d: 0.188 }, watch: { w: 0.244, h: 0.012, d: 0.042 }, console: { w: 0.072, h: 0.03, d: 0.16 }, speaker: { w: 0.072, h: 0.076, d: 0.2 },
   vase: { w: 0.164, h: 0.26, d: 0.16 }, lantern: { w: 0.15, h: 0.302, d: 0.15 }, planter: { w: 0.2, h: 0.194, d: 0.2 }, throw: { w: 0.45, h: 0.1, d: 0.32 }, rug: { w: 1.58, h: 0.012, d: 0.9 },
-  globe: { w: 0.096, h: 0.108, d: 0.096 }, magnet: { w: 0.06, h: 0.007, d: 0.06 }, mug: { w: 0.122, h: 0.095, d: 0.082 }, clapper: { w: 0.206, h: 0.022, d: 0.179 }, postcards: { w: 0.194, h: 0.005, d: 0.156 } };   // metres, as exported
+  globe: { w: 0.096, h: 0.108, d: 0.096 }, magnet: { w: 0.06, h: 0.007, d: 0.06 }, mug: { w: 0.122, h: 0.095, d: 0.082 }, clapper: { w: 0.206, h: 0.022, d: 0.179 }, postcards: { w: 0.194, h: 0.005, d: 0.156 },
+  seat: { w: 0.532, h: 0.802, d: 0.53 }, bin: { w: 0.362, h: 0.65, d: 0.304 }, cabinet: { w: 0.7, h: 1.8, d: 0.86 } };   // metres, as exported
 // (the kinds that sit on what holds them, origin at their base: not hung from a hook)
-const LA_STOCK_SITS = new Set(['folded', 'wax', 'skate', 'helmet', 'cruiser', 'drone', 'phones', 'watch', 'console', 'speaker', 'vase', 'lantern', 'planter', 'throw', 'rug', 'globe', 'magnet', 'mug', 'clapper', 'postcards']);
+const LA_STOCK_SITS = new Set(['folded', 'wax', 'skate', 'helmet', 'cruiser', 'drone', 'phones', 'watch', 'console', 'speaker', 'vase', 'lantern', 'planter', 'throw', 'rug', 'globe', 'magnet', 'mug', 'clapper', 'postcards', 'seat', 'bin', 'cabinet']);
 // (the shop decor and souvenirs: their sizes are w across x, d along z)
-const LA_DECOR_KINDS = new Set(['vase', 'lantern', 'planter', 'throw', 'rug', 'globe', 'magnet', 'mug', 'clapper', 'postcards']);
+const LA_DECOR_KINDS = new Set(['vase', 'lantern', 'planter', 'throw', 'rug', 'globe', 'magnet', 'mug', 'clapper', 'postcards', 'seat', 'bin', 'cabinet']);
 const laGarmentGlbCache = new Map();
 let laGarmentLoader = null;
 function laGarmentGlb(kind) { const p = laFetchGarmentGlb(kind); return typeof laAfterBuild === 'function' ? laAfterBuild(p) : p; }
@@ -132,7 +137,7 @@ function laFetchGarmentGlb(kind) {
     }
 // the parts of a loaded model as [{ geo (in its frame, game units), mat, part: 'Hanger'|'Garment'|'', node, pivot }]
 // (a moving part, a wheel, crank or steering, keeps its node's name and pivot: its origin, game units)
-const LA_MOVING_NODE = /^(FrontWheel|RearWheel|Crank|Steer|SeatPost)/;
+const LA_MOVING_NODE = /^(FrontWheel|RearWheel|Crank|Steer|SeatPost|Stick)/;
 function laGarmentParts(root) {
       const out = [], inv = new THREE.Matrix4();
       root.updateMatrixWorld(true); inv.copy(root.matrixWorld).invert();
@@ -194,7 +199,7 @@ function laGarmentStock(inner, slots) {
           const colored = !root || /^(cloth|cotton|rib|hem|board|deck|shell|paint)/.test(p.mat.name || '');
           const mat = root ? laGarmentMat(p.mat, 0xffffff) : p.mat;
           const im = new THREE.InstancedMesh(p.geo, mat, mine.length);
-          im.castShadow = false; im.receiveShadow = true; im.userData.laKeep = true;
+          im.castShadow = false; im.receiveShadow = true; im.userData.laKeep = true; im.userData.node = p.node; im.userData.pivot = p.pivot;
           if (typeof LA_LAYER !== 'undefined') im.layers.enable(LA_LAYER);
           const c = new THREE.Color();
           mine.forEach((s, k) => { if (colored) { c.setHex(s.color); if (/^(rib|hem)/.test(p.mat.name || '')) c.multiplyScalar(0.8); im.setColorAt(k, c); } });

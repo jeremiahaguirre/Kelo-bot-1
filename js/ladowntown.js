@@ -243,7 +243,7 @@ function laMakeRunningFountain(W, g, x, z, radius = 7.5, opts = {}) {
 function* laBuildDowntown(W) {
       const M = laMaterials(), g = new THREE.Group();
       g.name = 'la-downtown';
-      const S = laSheet, pave = new THREE.MeshStandardMaterial({ color: 0xc9a98a, roughness: 0.9 }), hedge = new THREE.MeshStandardMaterial({ color: 0x4d7c3a, roughness: 1 });
+      const S = laSheet, pave = M.promenade, hedge = new THREE.MeshStandardMaterial({ color: 0x4d7c3a, roughness: 1 });
       // north block: the plaza paving, four towers, the fountain, planters, sky bridges
       const N = laLot('studioNorth') && { x0: S(1250, 0).x, x1: S(1590, 0).x, z0: S(0, 445).z, z1: S(0, 820).z };
       laBox(g, N.x1 - N.x0, 0.12, N.z1 - N.z0, pave, (N.x0 + N.x1) / 2, 0.06, (N.z0 + N.z1) / 2, { shadow: false });
@@ -278,6 +278,8 @@ function* laBuildDowntown(W) {
       // south block: plaza, office/retail tower, the banks, the cafe with its patio
       const Sb = { x0: S(1250, 0).x, x1: S(1590, 0).x, z0: S(0, 880).z, z1: S(0, 1170).z };
       laBox(g, Sb.x1 - Sb.x0, 0.12, Sb.z1 - Sb.z0, pave, (Sb.x0 + Sb.x1) / 2, 0.06, (Sb.z0 + Sb.z1) / 2, { shadow: false });
+      // (both plazas in 1.2 m paving slabs)
+      laSlabJoints(g, N.x0, N.x1, N.z0, N.z1, 0.12, 1.2 * LA_U); laSlabJoints(g, Sb.x0, Sb.x1, Sb.z0, Sb.z1, 0.12, 1.2 * LA_U);
       laBuildOfficeTower(W); W.done.officeTower = true;
       const bankA = laBuildBank(g, W, laLot('bankNorth'), true), bankB = laBuildBank(g, W, laLot('bankSouth'), false);
       W.done.bankNorth = W.done.bankSouth = true;
@@ -984,6 +986,7 @@ function laBuildBank(g, W, L, front) {
       const atmZ = z + 5.5, ax = fx - 4.4;
       laBox(g, 0.6, 2.0, 1.1, M.steel, ax, 1.0, atmZ);
       laBox(g, 0.05, 0.5, 0.6, new THREE.MeshStandardMaterial({ color: 0x0b1220, emissive: 0x22c55e, emissiveIntensity: 0.8 }), ax - 0.31, 1.55, atmZ, { shadow: false });
+      laWallDetail(W, g, { x: x + 1.5 + (L.w - 4) / 2, z, ry: Math.PI / 2, len: L.d - 1, h, service: true });
       return { door: { x: ax - 2.4, z: atmZ }, atm: { x: ax - 0.31, y: 1.5, z: atmZ } };
     }
 
@@ -994,6 +997,7 @@ function laBuildCafe(W) {
       const wood = new THREE.MeshStandardMaterial({ color: 0x8a5a3c, roughness: 0.7 }), cream = new THREE.MeshStandardMaterial({ color: 0xf3e3c3, roughness: 0.8 });
       const h = 6.2;
       laBox(g, L.w - 6, h, L.d - 2, cream, L.cx + 3, h / 2, L.cz);
+      laWallDetail(W, g, { x: L.cx + 3 + (L.w - 6) / 2, z: L.cz, ry: Math.PI / 2, len: L.d - 2, h, service: true });
       laBox(g, 0.12, h - 1.6, L.d - 4, M.glass, L.x0 + 5.9, (h - 1.6) / 2 + 0.3, L.cz, { shadow: false });
       laBox(g, L.w - 5, 0.4, L.d - 1, wood, L.cx + 3, h + 0.2, L.cz);
       laPolRooftopUnits(g, L.w - 7, L.d - 3, h + 0.4, { cx: L.cx + 3, cz: L.cz, count: 1 });

@@ -189,7 +189,7 @@ function* laBuildStreets(W) {
       laPavingDetail(W, g, hs, vs, hb);
       // the beach promenade (a boardwalk along the top of the sand) and the street back from the beach
       const pr = laPromenadePlan();
-      laBox(g, pr.x1 - pr.x0, 0.2, pr.z1 - pr.z0, M.boardwalk, (pr.x0 + pr.x1) / 2, laGroundLocal(pr.x1, 0) + 0.1, (pr.z0 + pr.z1) / 2);
+      laBox(g, pr.x1 - pr.x0, 0.2, pr.z1 - pr.z0, M.deck, (pr.x0 + pr.x1) / 2, laGroundLocal(pr.x1, 0) + 0.1, (pr.z0 + pr.z1) / 2);
       W.promenade = pr;
       yield;
       yield* laMergeStaticSteps(g);
@@ -410,6 +410,18 @@ function laPavingDetail(W, g, hs, vs, hb) {
         m.receiveShadow = true; m.userData.laKeep = true; g.add(m);
       };
       put(J, jointMat, C + 0.004); put(B, wearMat, 0.062); put(P, patchMat, 0.063);
+    }
+
+// The joints of a paved area (x0..x1, z0..z1, its top at y): long thin strips both ways, step apart, one draw call
+function laSlabJoints(g, x0, x1, z0, z1, y, step) {
+      const list = [], w = laM(0.02);
+      for (let x = x0 + step; x < x1; x += step) list.push([x, (z0 + z1) / 2, w, z1 - z0]);
+      for (let z = z0 + step; z < z1; z += step) list.push([(x0 + x1) / 2, z, x1 - x0, w]);
+      const mat = new THREE.MeshStandardMaterial({ color: 0x6f6a62, roughness: 1 });
+      const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mat, list.length), m4 = new THREE.Matrix4();
+      list.forEach(([x, z, sx, sz], i) => m.setMatrixAt(i, m4.makeScale(sx, 1, sz).setPosition(x, y + 0.004, z)));
+      m.receiveShadow = true; m.userData.laKeep = true; m.name = 'la-slab-joints'; g.add(m);
+      return m;
     }
 
 // Several geometries into one (position, normal, colour; indices expanded)

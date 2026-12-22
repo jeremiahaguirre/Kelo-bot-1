@@ -306,6 +306,7 @@ function laPierRamp(W, mat, proxy) {
       geo.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
       geo.setIndex([0, 1, 2, 0, 2, 3]);   // (head north, head south, foot south, foot north: facing up)
       geo.computeVertexNormals();
+      if (mat && mat.userData && mat.userData.laTile) laTileUVs(geo, geo.attributes.position, geo.attributes.normal, mat.userData.laTile);
       const top = new THREE.Mesh(geo, mat); top.receiveShadow = true; top.castShadow = true;
       W.group.add(top);
       const fl = new THREE.Mesh(geo, proxy); W.floors.add(fl);
@@ -334,7 +335,7 @@ function* laBuildPier(W) {
       const M = laMaterials(), g = new THREE.Group();
       g.name = 'la-pier';
       const S = laSheet, Y = LA_PIER_Y, PF = laPierGroup(W.floors, 'la-pier-floors');
-      const deck = new THREE.MeshStandardMaterial({ color: 0x8b6b4a, roughness: 0.85 }), pile = new THREE.MeshStandardMaterial({ color: 0x4a3b2c, roughness: 0.9 });
+      const deck = M.deckPier, pile = new THREE.MeshStandardMaterial({ color: 0x4a3b2c, roughness: 0.9 });
       // (the deck ends on the sand west of the promenade; a ramp runs up to it from the promenade)
       const PL = laPierPlan(), walk = PL.walk, sq = PL.sq;
       const plank = (a, b) => {
@@ -909,20 +910,20 @@ function laBuildAmusements(W) {
       laPolRooftopUnits(sh.roof, aw, sh.D, H + 0.35, { count: 2, hatch: true });
       // game cabinets in rows, screens glowing
       const inner = laInteriorGroup(sh.g, sh.F);
-      const cab = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.5 }), scr = [0x22d3ee, 0xf472b6, 0xa3e635, 0xfacc15].map(c => new THREE.MeshStandardMaterial({ color: 0x0b1220, emissive: c, emissiveIntensity: 1.1 }));
+      const scr = [0x22d3ee, 0xf472b6, 0xa3e635, 0xfacc15].map(c => new THREE.MeshStandardMaterial({ color: 0x0b1220, emissive: c, emissiveIntensity: 1.1 }));
       const machines = [];
       for (let r = 0; r < 3; r++) for (let i = 0; i < 7; i++) {
         const x = -aw / 2 + 4 + i * ((aw - 8) / 6), z = -7 - r * 7.5;
         if (Math.abs(x) < 2.2) continue;
-        laBox(inner, 1.2, 2.9, 1.1, cab, x, 1.45, z);
-        laBox(inner, 1.0, 0.9, 0.06, scr[(i + r) % 4], x, 2.1, z + 0.54, { rx: -0.15, shadow: false });
-        laBox(inner, 1.2, 0.12, 0.55, cab, x, 1.45, z + 0.78);
-        machines.push({ x, z });
+        // (the cabinet: a Blender one at real size, tools/blender/items/models/arcade-cabinet.py; its screen glows here)
+        laBox(inner, 1.0, 0.9, 0.06, scr[(i + r) % 4], x, 2.1, z + 0.3, { rx: -0.15, shadow: false });
+        machines.push({ x, z, slot: { kind: 'cabinet', color: [0x2563eb, 0xdc2626, 0x7c3aed, 0x0d9488, 0xd97706][(i * 2 + r) % 5], x, y: 0, z, ry: 0 } });
       }
+      const cabStock = laGarmentStock(inner, machines.map(m => m.slot));
       // prize counter at the back
       laCounter(inner, 0, -sh.D + 2.6, 10, 1.06, 0, new THREE.MeshStandardMaterial({ color: 0xdb2777, roughness: 0.5 }), M.white);
       laMergeStatic(sh.g);
-      const arcade = { id: 'arcade', name: 'Arcade Hall', g: sh.g, machines, door: { x: 0, z: 0.8 }, entryIn: { x: 0, z: -2.5 } };
+      const arcade = { id: 'arcade', name: 'Arcade Hall', g: sh.g, machines, cabStock, F: sh.F, door: { x: 0, z: 0.8 }, entryIn: { x: 0, z: -2.5 } };
       W.arcade = arcade;
       // the food stalls (corn dogs, funnel cake, seafood) in a row with their counters facing south, and
       // outdoor seating (tables with umbrellas and chairs) on the plaza in front
@@ -963,6 +964,9 @@ function laBuildAmusements(W) {
     }
 
 // Play a game in the arcade: in, to a free machine, coin in, both hands on the controls, a few rounds
+// The arcade cabinet's controls, metres in its own frame (tools/blender/items/models/arcade-cabinet.py): the stick's pivot,
+// its ball over that, the first of the front row of buttons; and how far from the cabinet's middle he stands
+const LA_ARCADE = { stick: [-0.17, 0.97, 0.42], ball: 0.07, button: [0.08, 0.977, 0.45], stand: 0.86 };
 async function laPlayArcade(W) {
       const t0 = Date.now();   // js/jobtimes.js la.arcade
       const a = W.arcade;
@@ -979,11 +983,30 @@ async function laPlayArcade(W) {
         laShowRoomOf(a, false);
         return;
       }
-      const pl = laShopToLocal(a, m.x - 0.28, m.z + 0.8), pr = laShopToLocal(a, m.x + 0.28, m.z + 0.8);
-      const y = LA_CURB + 0.05 + 1.45;
-      const L = new THREE.Vector3(pl.x + LA_ORIGIN.x, y, pl.z + LA_ORIGIN.z), R = new THREE.Vector3(pr.x + LA_ORIGIN.x, y, pr.z + LA_ORIGIN.z);
-      const reach = () => { const t = performance.now() / 1000; return { l: L.clone().add(new THREE.Vector3(Math.sin(t * 9) * 0.05, 0, Math.cos(t * 7) * 0.04)), r: R.clone().add(new THREE.Vector3(0, Math.max(0, Math.sin(t * 13)) * 0.04, 0)) }; };
-      const scrP = laShopToLocal(a, m.x, m.z + 0.55), scr = new THREE.Vector3(scrP.x + LA_ORIGIN.x, LA_CURB + 2.1, scrP.z + LA_ORIGIN.z);
+      // he steps up to the panel; the left hand holds the stick's ball and the stick tilts with it, the right one goes from
+      // button to button (metres in the cabinet's frame, as modelled: arcade-cabinet.py)
+      await laWalkLocal([S(m.x, m.z + LA_ARCADE.stand * LA_U)]);
+      laFace(laShopYaw(a, Math.PI));
+      const U = LA_U, Fy = (a.F || LA_CURB + 0.05), sticks = ((a.cabStock && a.cabStock.meshes.cabinet) || []).filter(im => im.userData.node === 'Stick');
+      const at = (x, y, z, v) => { const p = laShopToLocal(a, m.x + x * U, m.z + z * U); return v.set(p.x + LA_ORIGIN.x, Fy + y * U, p.z + LA_ORIGIN.z); };
+      const tilt = { x: 0, z: 0, tx: 0, tz: 0, next: 0, b: 0, last: performance.now() }, L = new THREE.Vector3(), R = new THREE.Vector3(), out = { l: L, r: R };
+      const m0 = new THREE.Matrix4(), m1 = new THREE.Matrix4(), eul = new THREE.Euler();
+      const setStick = () => sticks.forEach(im => {
+        const pv = im.userData.pivot;
+        m0.makeRotationFromEuler(eul.set(tilt.x, 0, tilt.z)).setPosition(m.x + pv.x, pv.y, m.z + pv.z).multiply(m1.makeTranslation(-pv.x, -pv.y, -pv.z));
+        im.setMatrixAt(m.slot.k, m0); im.instanceMatrix.needsUpdate = true;
+      });
+      const reach = () => {
+        const t = performance.now(), dt = Math.min(0.1, (t - tilt.last) / 1000), e = 1 - Math.exp(-dt * 16); tilt.last = t;
+        if (t > tilt.next) { tilt.next = t + 220 + Math.random() * 500; const d = Math.floor(Math.random() * 5); tilt.tx = d === 1 ? 0.2 : d === 2 ? -0.2 : 0; tilt.tz = d === 3 ? 0.2 : d === 4 ? -0.2 : 0; tilt.b = Math.floor(Math.random() * 3); }
+        tilt.x += (tilt.tx - tilt.x) * e; tilt.z += (tilt.tz - tilt.z) * e;
+        setStick();
+        const A = LA_ARCADE;
+        at(A.stick[0] - Math.sin(tilt.z) * A.ball, A.stick[1] + A.ball, A.stick[2] + Math.sin(tilt.x) * A.ball, L);
+        at(A.button[0] + tilt.b * 0.065, A.button[1] + Math.max(0, Math.sin(t * 0.013)) * 0.02, A.button[2], R);
+        return out;
+      };
+      const scrP = laShopToLocal(a, m.x, m.z + 0.3), scr = new THREE.Vector3(scrP.x + LA_ORIGIN.x, LA_CURB + 2.1, scrP.z + LA_ORIGIN.z);
       if (typeof setKeloFocus === 'function') setKeloFocus(() => scr);
       if (typeof setKeloReach === 'function') setKeloReach(reach);
       state.moodTitle = 'Playing an arcade game';
@@ -992,6 +1015,7 @@ async function laPlayArcade(W) {
       if (typeof laJobFill === 'function') await laJobFill('la.arcade', t0, async k => { state.speechBubble = ['Another round!', 'High score…', 'One more go.'][k % 3]; await laWait(4000 + Math.random() * 4000); });
       if (typeof clearKeloReach === 'function') clearKeloReach(reach);
       if (typeof clearKeloFocus === 'function') clearKeloFocus();
+      tilt.x = tilt.z = 0; setStick();   // (let go, the stick springs upright)
       state.happiness = Math.min(100, (state.happiness || 0) + 6);
       state.speechBubble = ['High score!', 'So close. One more time next visit.', 'I beat level three!'][Math.floor(Math.random() * 3)];
       await laWalkLocal([S(0, m.z + 2.0), S(0, -2.5), S(0, 1.8, LA_CURB)]);

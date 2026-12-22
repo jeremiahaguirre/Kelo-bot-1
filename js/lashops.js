@@ -17,6 +17,44 @@
 // A shop shell: floor, side and back walls, a roof (hidden while he is inside), the front left to the
 // shop's own facade code. Frame: origin at the middle of the front wall on the ground, the shop runs
 // back to z = -D, x from -Wd/2 to Wd/2.
+// What a plain outside wall really carries, so no side or back is a blank sheet: control joints about every 6 m, a
+// rainwater pipe with its hopper and brackets, a louvred vent; and where the staff go in (service) a steel door 0.915 x
+// 2.135 m in its frame with a lamp over it, the meter box and its conduit. o: { x, z the wall's middle at its outside face,
+// ry the way it faces (0 is +z), len, h, y its foot, service }. Nothing stands out more than 0.2 units (12 cm), so it fits the gap
+// between neighbours, and it is joined into the building's own mesh (the shared materials, and no shadows: next to no draw calls of its own)
+function laWallDetail(W, parent, o) {
+      const M = laMaterials(), U = LA_U, g = new THREE.Group(), H = o.h, L = o.len, y = o.y || 0;
+      g.position.set(o.x, y, o.z); g.rotation.y = o.ry || 0; parent.add(g);
+      const at = f => (f - 0.5) * L, n = Math.max(1, Math.round(L / (6 * U)));
+      for (let k = 1; k < n; k++) laBox(g, 0.04, H - 0.6, 0.02, M.concreteDark, at(k / n), H / 2 + 0.25, 0.006, { shadow: false });
+      if (H > 3 * U) laBox(g, L - 0.5, 0.04, 0.02, M.concreteDark, 0, 2.7 * U, 0.006, { shadow: false });
+      const pipes = L > 24 * U ? [0.08, 0.92] : [0.92];
+      pipes.forEach(f => {
+        const x = at(f);
+        laCyl(g, 0.05 * U, 0.05 * U, H - 0.75, M.steel, x, (H - 0.75) / 2 + 0.1, 0.1, 8, { shadow: false });
+        laBox(g, 0.24 * U, 0.22 * U, 0.18, M.steel, x, H - 0.6, 0.1, { shadow: false });
+        for (let b = 0.8 * U; b < H - 1; b += 1.8 * U) laBox(g, 0.15 * U, 0.04 * U, 0.1, M.steel, x, b, 0.06, { shadow: false });
+      });
+      const vent = (x, vy) => {
+        laBox(g, 0.9 * U, 0.6 * U, 0.05, M.steel, x, vy, 0.03, { shadow: false }); laBox(g, 0.8 * U, 0.5 * U, 0.02, M.steel, x, vy, 0.056, { shadow: false });
+        for (let k = 0; k < 5; k++) laBox(g, 0.8 * U, 0.05 * U, 0.03, M.steel, x, vy + (k - 2) * 0.1 * U, 0.075, { rx: 0.6, shadow: false });
+      };
+      vent(at(0.3), Math.min(H - 1.6, 3.2 * U)); if (L > 24 * U) vent(at(0.7), Math.min(H - 1.6, 3.2 * U));
+      if (!o.service) return g;
+      const dx = at(0.42), dw = 0.915 * U, dh = 2.135 * U, sill = LA_CURB;
+      laBox(g, dw + 0.1 * U, dh + 0.05 * U, 0.06, M.steel, dx, sill + (dh + 0.05 * U) / 2, 0.03, { shadow: false });
+      let leaf = W.backDoorMat;
+      if (!leaf) { leaf = W.backDoorMat = new THREE.MeshStandardMaterial({ color: 0x6b747c, roughness: 0.55, metalness: 0.15 }); if (typeof finishMaterial === 'function') finishMaterial(leaf, 'painted'); }
+      laBox(g, dw, dh, 0.04, leaf, dx, sill + dh / 2, 0.065, { shadow: false });
+      laBox(g, 0.13 * U, 0.03 * U, 0.06, M.steel, dx + dw * 0.38, sill + 1.0 * U, 0.12, { shadow: false });
+      laBox(g, dw + 0.4 * U, sill, 0.2, M.concreteDark, dx, sill / 2, 0.1, { shadow: false });
+      const lamp = W.wallPackMat || (W.wallPackMat = laPolNightMat(W, { color: 0xfff3da, emissive: 0xffd9a0, on: 1.8, day: 0.05 }));
+      laBox(g, 0.3 * U, 0.2 * U, 0.16, M.steel, dx, sill + 2.45 * U, 0.08, { shadow: false }); laBox(g, 0.24 * U, 0.05 * U, 0.12, lamp, dx, sill + 2.33 * U, 0.09, { shadow: false });
+      const mx = dx + 1.6 * U;
+      laBox(g, 0.5 * U, 0.7 * U, 0.18, M.steel, mx, 1.3 * U, 0.09, { shadow: false }); laCyl(g, 0.025 * U, 0.025 * U, H - 1.65 * U - 0.4, M.steel, mx, 1.65 * U + (H - 1.65 * U - 0.4) / 2, 0.06, 6, { shadow: false });
+      return g;
+    }
+
 function laShopShell(W, opts) {
       const M = laMaterials(), g = new THREE.Group();
       const { Wd, D, H = 6.4, wall = M.stucco, floor = M.concrete, x, z, ry = 0, name } = opts;
@@ -25,15 +63,17 @@ function laShopShell(W, opts) {
       g.name = 'la-shop-' + (opts.id || name);
       const F = LA_CURB + 0.05;
       laBox(g, Wd, F, D, floor, 0, F / 2, -D / 2, { shadow: false });
-      const inMat = opts.inner || M.white;
+      const inMat = opts.inner || M.white, plain = opts.plain || wall;   // plain: the side and back walls outside
       // side and back walls (outside colour outside, a lighter lining in) + architectural base plinth & corner pilasters
       const trimMat = opts.trim || M.concreteDark;
       [-1, 1].forEach(sd => {
-        laBox(g, 0.3, H, D, wall, sd * (Wd / 2 - 0.15), H / 2, -D / 2);
+        laBox(g, 0.3, H, D, plain, sd * (Wd / 2 - 0.15), H / 2, -D / 2);
+        laWallDetail(W, g, { x: sd * Wd / 2, z: -D / 2, ry: sd * Math.PI / 2, len: D, h: H });
         laBox(g, 0.08, 0.55, D + 0.06, trimMat, sd * (Wd / 2 + 0.01), 0.275, -D / 2, { shadow: false });
         laBox(g, 0.02, H - 0.4, D - 0.4, inMat, sd * (Wd / 2 - 0.31), H / 2, -D / 2, { shadow: false });
       });
-      laBox(g, Wd, H, 0.3, wall, 0, H / 2, -D + 0.15);
+      laBox(g, Wd, H, 0.3, plain, 0, H / 2, -D + 0.15);
+      laWallDetail(W, g, { x: 0, z: -D, ry: Math.PI, len: Wd, h: H, service: true });
       laBox(g, Wd + 0.06, 0.55, 0.08, trimMat, 0, 0.275, -D - 0.01, { shadow: false });
       laBox(g, Wd - 0.6, H - 0.4, 0.02, inMat, 0, H / 2, -D + 0.31, { shadow: false });
       [[-1, 0], [1, 0], [-1, -D], [1, -D]].forEach(([sx, sz]) => {

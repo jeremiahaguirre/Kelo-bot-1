@@ -3,7 +3,7 @@ inSnow = () => false; for (let i = 0; i < 150 && !keloIsFree(); i++) await wait(
 if (!theForklift()) { state.belongings.push({ name: 'An electric forklift', category: 'vehicle' }); registerVehicle('An electric forklift'); }
 const v = theForklift(); v.charge = 95; renderVehicles3D(); await wait(2500); const m = vehicleMeshes[v.id], R = { says: [], jumps: [], seen: [], max: {} };
 const st = TOWN_LOCATIONS.storehouse; let work = null; for (let r = 8; r < 40 && !work; r += 3) for (let k = 0; k < 16 && !work; k++) { const x = st.x + Math.cos(k * 0.39) * r, z = st.z + Math.sin(k * 0.39) * r; if (!inTown(x, z) && !offLimits(x, z, 3) && typeof flPaved === 'function' && flPaved(x + 2.5, z) && !worldObstacles.some(o => obstacleProbe(o, x + 2.5, z).d < 3)) work = { x, z }; }
-R.work = work; if (!work) return R;
+if (window.MODE) work = megaWorkSpot(MEGA_BUILDS.find(b => b.id === window.MODE)); R.work = work; if (!work) return R;
 { const cw = console.warn; console.warn = (...a) => { cw('GL W', ...(String(a[0]).startsWith('GL') ? [String(a[0]).slice(3)] : a.map(String))); }; }
 let stop = false, mood = '', lt = null, lp = null, ft = 0; const T0 = performance.now(), pals = () => scene.children.concat(m.userData.load.children).filter(o => o.children && o.children.length >= 8 && o.children[0] && o.children[0].geometry === flPalletGeos().board && !(o.userData && o.userData.isPallet));
 const mon = (async () => { while (!stop) { await keloNextFrame(); const now = performance.now(), dt = now - ft; ft = now; if (state.moodTitle !== mood) { mood = state.moodTitle; R.says.push(Math.round((now - T0) / 1000) + 's ' + mood); log(R.says[R.says.length - 1]); }

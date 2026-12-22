@@ -1884,14 +1884,15 @@ function megaPalletTaken(away = false) {
     }
 // Where the next one is set down at the site: clear, level, a truck's width from what stands there, and not on his work
 // spot; the forks pointing the way he comes (ry). { x, z, ry } of the pallet, or null
-function megaPalletDrop(work, from) {
+async function megaPalletDrop(work, from) {
       const come = Math.atan2(-(work.z - from.z), work.x - from.x), h = (x, z) => pushGround(x, z), down = megaSetDown.filter(o => o.parent).map(o => o.position);
-      const near = worldObstacles.filter(o => Math.hypot(o.x - work.x, o.z - work.z) < 34 + (o.r || 0));
+      const near = worldObstacles.filter(o => Math.hypot(o.x - work.x, o.z - work.z) < 50 + (o.r || 0));
       let best = null;
-      for (let r = 3.6; r <= 22 && !(best && best.cost < r); r += 1.2) {
+      for (let r = 3.6; r <= 40 && !(best && best.cost < r); r += 1.2) {
         for (let k = 0; k < 20; k++) {
+          if (typeof flSliceAt === 'number' && performance.now() - flSliceAt > FL_SLICE_MS) await flBreath();   // (a few ms a frame)
           const a = k * Math.PI / 10, x = work.x + Math.cos(a) * r, z = work.z + Math.sin(a) * r;
-          if (down.some(p => Math.hypot(p.x - x, p.z - z) < 2.9) || offLimits(x, z, 1.2) || inTownNoVehicles(x, z, 2)) continue;
+          if (down.some(p => Math.hypot(p.x - x, p.z - z) < 2.6) || offLimits(x, z, 1.2) || inTownNoVehicles(x, z, 2)) continue;
           for (const t of [0, Math.PI / 4, -Math.PI / 4, Math.PI / 2, -Math.PI / 2]) {
             const ry = come + t, f = flFwd(ry), sd = flSide(ry), at = (u, w) => [x + f.x * u + sd.x * w, z + f.z * u + sd.z * w];
             // (even too, no kerb or bump under it: how far the ground is off one plane, over the whole pallet)
@@ -1927,7 +1928,9 @@ async function megaPalletDown(fl, pal) {
 async function megaForkPallet(p, fl, plain, work, words) {
       const F = f => ({ x: MEGA_PALLET.x - f.x * FL_SIZE.load, z: MEGA_PALLET.z - f.z * FL_SIZE.load }), f = flFwd(MEGA_PALLET.ry), pick = F(f);
       const m = vehicleMeshes[fl.id], pal = megaPallet && megaPallet.obj;
-      if (!m || !pal) return false;
+      // (where it goes first: with no place for it there it is not fetched)
+      const to = m && pal ? await megaPalletDrop(work, MEGA_PALLET) : null, g = to && flFwd(to.ry);
+      if (!to) return false;
       const on = () => m.userData.load.children.includes(pal), down = async () => { await megaPalletDown(fl, pal); megaSetDown.push(pal); };
       const back = async d => { const g = flFwd(m.rotation.y); state.ridingSpeed = 0.5; const level = flFollow(fl, pal); try { await tripReverse(fl, { x: state.botPos.x - g.x * d, z: state.botPos.z - g.z * d }, 1.2); } finally { level(); } };
       try {
@@ -1943,11 +1946,10 @@ async function megaForkPallet(p, fl, plain, work, words) {
         await flTake(fl, pal, () => megaPalletTaken());
         state.moodTitle = words;
         renderAllUI();
-        const to = megaPalletDrop(work, state.botPos), g = to && flFwd(to.ry);
-        if (to) await driveVehicle(fl, { x: to.x - g.x * FL_SIZE.load, z: to.z - g.z * FL_SIZE.load }, words, { rotY: to.ry, stayIn: true, seated: true });
+        await driveVehicle(fl, { x: to.x - g.x * FL_SIZE.load, z: to.z - g.z * FL_SIZE.load }, words, { rotY: to.ry, stayIn: true, seated: true });
         // (what counts is where it stands: a truck that stopped a little short has it at the site all the same)
-        const at = pal.getWorldPosition(new THREE.Vector3()), there = Boolean(to) && Math.hypot(at.x - to.x, at.z - to.z) < 4;
-        if (!there) console.warn('pallet to the site: no way for the forklift', to ? `to ${to.x.toFixed(1)}, ${to.z.toFixed(1)}` : 'no clear place there', 'from', state.botPos.x.toFixed(1), state.botPos.z.toFixed(1));
+        const at = pal.getWorldPosition(new THREE.Vector3()), there = Math.hypot(at.x - to.x, at.z - to.z) < 4;
+        if (!there) console.warn('pallet to the site: no way for the forklift', `to ${to.x.toFixed(1)}, ${to.z.toFixed(1)}`, 'from', state.botPos.x.toFixed(1), state.botPos.z.toFixed(1));
         await down();
         await back(2.4);
         return there;

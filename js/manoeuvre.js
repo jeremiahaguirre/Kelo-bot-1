@@ -787,12 +787,41 @@ function manConsider(from, route, to, force = false, noBay = false) {
 const MAN_SPIN = 0.5;   // rad/s
 function manSpinTo(p, from, h, me) {
       if (!me || !me.tracked || manState.traj || typeof rigGround !== 'function') return false;
-      const s = { x: p.x, z: p.z, h: from }, clear = rigClear(me, rigGround(me, s, s), drvOtherVehicles(me)), off = manWrap(h - from);
-      for (let k = 0.1; k < Math.abs(off) + 0.1; k += 0.1) if (!clear({ x: p.x, z: p.z, h: from + Math.sign(off) * Math.min(k, Math.abs(off)) })) return false;
+      const s = { x: p.x, z: p.z, h: from }, clear = rigClear(me, rigGround(me, s, s), drvOtherVehicles(me));
+      if (!manSpinClear(p.x, p.z, from, h, clear)) return false;
       const T = [{ x: p.x, z: p.z, h: from, rev: false }];
       T.spin = h; T.turned = 0;
       Object.assign(manState, { traj: T, i: 0, s: 0, v: 0, pause: 0, goal: { ...state.targetPos }, rider: state.riding });
       return true;
+    }
+// Is there room for a crawler to turn at (x, z) from one heading to the other, the short way round?
+function manSpinClear(x, z, from, to, clear) {
+      const off = manWrap(to - from);
+      for (let k = 0; k < Math.abs(off) + 0.1; k += 0.1) if (!clear({ x, z, h: from + Math.sign(off) * Math.min(k, Math.abs(off)) })) return false;
+      return true;
+    }
+// Where a crawler turns to face h before a spot it has no room to turn on: straight ahead of the spot, from where it backs in,
+// or behind it. Null when it has the room on the spot itself, or nowhere near. (The garage hall's: the excavator's boom,
+// 9 u ahead of its middle, would swing into the hall's posts, BUG-213)
+const MAN_SPIN_OUT = [3, 4, 5, 6, 8, 10, 12, -4, -6, -8, -10];
+function manSpinPlace(from, to, h, me) {
+      if (!me || !me.tracked || typeof rigGround !== 'function' || Math.hypot(to.x - from.x, to.z - from.z) < 15) return null;
+      const solid = rigGround(me, { x: to.x, z: to.z, h }, { x: to.x, z: to.z, h }), clear = rigClear(me, solid, drvOtherVehicles(me));
+      const way = (x, z) => Math.atan2(x - from.x, z - from.z);
+      if (manSpinClear(to.x, to.z, way(to.x, to.z), h, clear)) return null;
+      for (const d of MAN_SPIN_OUT) {
+        const x = to.x + Math.sin(h) * d, z = to.z + Math.cos(h) * d;
+        let ok = manSpinClear(x, z, way(x, z), h, clear);
+        for (let k = 0; ok && k <= Math.abs(d); k += 0.5) ok = clear({ x: to.x + Math.sin(h) * Math.sign(d) * k, z: to.z + Math.cos(h) * Math.sign(d) * k, h });
+        if (ok) return { x, z, d };
+      }
+      return null;
+    }
+// From there onto the spot, straight, once it faces along the line to it
+function manSpinRun(p, to, d) {
+      const L = Math.hypot(to.x - p.x, to.z - p.z), a = Math.atan2(to.x - p.x, to.z - p.z), rev = d > 0, h = rev ? a + Math.PI : a, n = Math.max(1, Math.ceil(L / 0.4));
+      const T = Array.from({ length: n + 1 }, (_, i) => ({ x: p.x + (to.x - p.x) * i / n, z: p.z + (to.z - p.z) * i / n, h, rev }));
+      Object.assign(manState, { traj: T, i: 0, s: 0, v: 0, pause: 0, goal: { ...state.targetPos }, rider: state.riding });
     }
 // Each movement step while a manoeuvre runs: the next pose along it (null when none)
 function manPose(dt) {

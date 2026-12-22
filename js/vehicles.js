@@ -1506,6 +1506,33 @@ async function drivePassing(v, wp, last = false) {
       }
       return false;
     }
+// A crawler turned on the spot to face h (js/manoeuvre.js manSpinTo); nothing for any other vehicle, or with no room
+async function driveManoeuvre(v, ms = 40000) {
+      const t0 = driveGameMs();
+      while (manState.traj && state.riding === v.id && vehFramesRunning() && driveGameMs() - t0 < ms) await new Promise(r => setTimeout(r, 50));
+    }
+async function driveSpin(v, h) {
+      const mesh = vehicleMeshes[v.id], me = state.riding === v.id && mesh && typeof manSpinTo === 'function' && typeof drvSize === 'function' ? drvSize(v, mesh) : null;
+      if (!me || !me.tracked || Math.abs(manWrap(state.botRotY - h)) < 0.05 || !manSpinTo(state.botPos, state.botRotY, h, me)) return false;
+      await driveManoeuvre(v);
+      return true;
+    }
+// Where it has no room to turn on its spot (the garage hall's yard) it turns a few units out and goes in straight (BUG-213)
+async function driveSpinFirst(v, target, h) {
+      const mesh = vehicleMeshes[v.id], me = mesh && typeof manSpinPlace === 'function' && typeof drvSize === 'function' ? drvSize(v, mesh) : null;
+      const at = me && me.tracked ? manSpinPlace(state.botPos, target, h, me) : null;
+      if (!at) return;
+      state.targetPos = { x: at.x, z: at.z };
+      await waitForDriveArrival();
+      if (state.riding !== v.id || Math.hypot(state.botPos.x - at.x, state.botPos.z - at.z) > 1.5) return;
+      const line = Math.atan2(target.x - state.botPos.x, target.z - state.botPos.z) + (at.d > 0 ? Math.PI : 0);
+      state.targetPos = { ...state.botPos };
+      await driveSpin(v, line);
+      if (state.riding !== v.id || Math.abs(manWrap(state.botRotY - line)) > 0.1) return;
+      state.targetPos = { x: target.x, z: target.z };
+      manSpinRun(state.botPos, target, at.d);
+      await driveManoeuvre(v);
+    }
 async function driveVehicleRun(v, target, label, opts = {}) {
       const driveStartedAt = Date.now();
       const type = vehicleTypeFor(v.name);
@@ -1674,6 +1701,7 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       }
       const posed = !runIn && !linedUp && opts && Number.isFinite(opts.rotY) && !towArtic && type.mode === 'land' && typeof manSetPoseGoal === 'function';
       if (posed && opts.via) { state.targetPos = { x: opts.via.x, z: opts.via.z }; await waitForDriveArrival(); }
+      if (posed && rigged === null) await driveSpinFirst(v, target, opts.rotY + Math.PI / 2);
       if (posed) manSetPoseGoal({ x: target.x, z: target.z, rotY: opts.rotY });
       if (rigged === null) try {
         state.targetPos = vehicleDestination(v, type, target, posed);
@@ -1693,11 +1721,7 @@ async function driveVehicleRun(v, target, label, opts = {}) {
           }
         }
         // (a crawler still not facing its way: round on the spot)
-        if (posed && state.riding === v.id && mesh && typeof manSpinTo === 'function' && Math.hypot(state.botPos.x - target.x, state.botPos.z - target.z) < 3) {
-          const want2 = opts.rotY + Math.PI / 2, me = drvSize(v, mesh);
-          const t0 = driveGameMs(), spin = me.tracked && Math.abs(manWrap(state.botRotY - want2)) > 0.05 && manSpinTo(state.botPos, state.botRotY, want2, me);
-          while (spin && manState.traj && state.riding === v.id && vehFramesRunning() && driveGameMs() - t0 < 20000) await new Promise(r => setTimeout(r, 50));
-        }
+        if (posed && Math.hypot(state.botPos.x - target.x, state.botPos.z - target.z) < 3) await driveSpin(v, opts.rotY + Math.PI / 2);
       } finally {
         if (posed) manSetPoseGoal(null);
       }

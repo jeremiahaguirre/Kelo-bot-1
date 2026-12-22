@@ -147,4 +147,14 @@ describe('beside the grid, and inside something', () => {
     assert.ok(r[0] > r[1] && r[1] > r[2] && r[2] < 4.6 && r[0] > 12, JSON.stringify(r));
     assert.ok(r[3] && r[4]);
   });
+  it('with no room to turn on its spot it turns a few units out and backs straight in (BUG-213, the garage hall\'s posts)', () => {
+    const r = get(`const ex = { ...me, tracked: true, len: 11.3, half: 2, cx: 3.2, kind: 'excavator' }, to = { x: 104.7, z: -110.2 }, h = 0.04; drvRiding = () => ex; drvOtherVehicles = () => []; state.targetPos = { ...to };
+      worldObstacles = [{ x: 98, z: -114, hw: 1.1, hd: 0.3 }, { x: 105.6, z: -114, hw: 0.7, hd: 0.3 }];
+      const at = manSpinPlace({ x: 63.5, z: -44 }, to, h, ex); worldObstacles = []; const free = manSpinPlace({ x: 63.5, z: -44 }, to, h, ex);
+      manState.traj = null; manState.rider = state.riding; const T = at && (manSpinRun(at, to, at.d), manState.traj), e = T && T[T.length - 1];
+      return JSON.stringify({ at, free, rev: T && T.every(q => q.rev === at.d > 0), end: e && [e.x, e.z], off: e && Math.abs(manWrap(e.h - h)) });`);
+    assert.ok(r.at && Math.hypot(r.at.x - 104.7, r.at.z + 110.2) > 2.9, JSON.stringify(r));
+    assert.equal(r.free, null);
+    assert.ok(r.rev && r.end[0] === 104.7 && r.end[1] === -110.2 && r.off < 0.01, JSON.stringify(r));
+  });
 });

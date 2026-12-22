@@ -49,6 +49,8 @@ the game gives them its own drawn finishes when they load (js/buildingmodels.js)
 |---|---|---|
 | `models/buildings/post-office.glb` | Post Office | CC0 1.0 (original work) |
 | `models/buildings/po-crate-pad.glb` | Post Office crate staging pad | CC0 1.0 (original work) |
+| `models/buildings/fuel-depot.glb` | North Yard fuel depot (bund, two 30,000 L tanks, dispensers; tools/blender/buildings/fuel_depot.py) | CC0 1.0 (original work) |
+| `models/buildings/fuel-bowser.glb` | 1,000 L towed fuel bowser (tools/blender/buildings/fuel_bowser.py) | CC0 1.0 (original work) |
 | `models/buildings/shipping-crate.glb` | Shipping crate on a pallet | CC0 1.0 (original work) |
 | `models/buildings/casting-skid.glb` | Hardwood skid for the GM-2-5AX casting | CC0 1.0 (original work) |
 | `models/buildings/skid-bay.glb` | Skid bay slab by the crate pad | CC0 1.0 (original work) |

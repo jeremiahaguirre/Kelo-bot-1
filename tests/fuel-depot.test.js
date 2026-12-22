@@ -1,0 +1,228 @@
+'use strict';
+
+// The North Yard fuel depot (js/fueldepot.js): two 30,000 L tanks, refuelling from them, tanker requests
+const { describe, it, after } = require('node:test');
+const assert = require('node:assert/strict');
+const { createGameContext, runInCtx } = require('./harness');
+
+after(() => { setTimeout(() => process.exit(process.exitCode || 0), 200).unref(); });
+function ctx() {
+  const c = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/postoffice.js', 'js/vehicles.js', 'js/knowhow.js', 'js/fueldepot.js'], { agendaRegisterKind: () => {} });
+  runInCtx(c, `
+    Object.assign(globalThis, { renderAllUI() {}, renderVehicles3D() {}, savePersistentBrainState() {}, showToast() {}, setCarriedObject() {}, getIslandGroundHeight: () => 0.5 });
+    state.vehicles = []; state.requestsToUser = []; state.mailbox = []; state.diaryEntries = []; state.speechBubble = '';
+    state.riding = null; state.botPos = { x: 0, z: 0 }; state.targetPos = { x: 0, z: 0 };
+    state.isBusy = state.isBuilding = state.isPracticing = state.isSleeping = state.isCollectingMail = false;
+    fuelDepotGroup = {};                                   // (built: the world model is not needed here)
+    fuelPause = () => Promise.resolve();
+    // walking: he gets where he is sent
+    waitForArrival = async () => { state.botPos = { x: state.targetPos.x, z: state.targetPos.z }; return true; };
+    var drives = [];
+    driveVehicle = async (v, p, label) => { drives.push({ v: v.name, to: [p.x, p.z] }); v.x = p.x; v.z = p.z; state.botPos = boardingSpot(v); return true; };
+  `);
+  return c;
+}
+const run = async (c, code) => JSON.parse(await runInCtx(c, `(async () => JSON.stringify(await (async () => { ${code} })()))()`));
+
+describe('fuel depot', () => {
+  it('a draw never takes more than the tank holds; a fill never goes past 30,000 L', async () => {
+    const r = await run(ctx(), `
+      fuelDepotState().diesel = 100;
+      const got = fuelDepotDraw('diesel', 250), left = fuelDepotLevel('diesel');
+      fuelDepotState().gasoline = 29000;
+      const put = fuelDepotFill('gasoline', 25000);
+      return { got, left, put, gas: fuelDepotLevel('gasoline'), none: fuelDepotDraw('jet fuel', 10) };
+    `);
+    assert.deepEqual(r, { got: 100, left: 0, put: 1000, gas: 30000, none: 0 });
+  });
+
+  it('a low tank (20 %) asks for one tanker load through the Post Office; above it, nothing', async () => {
+    const r = await run(ctx(), `
+      fuelDepotState().gasoline = 6500; fuelDepotCheck();
+      const before = state.requestsToUser.length;
+      fuelDepotState().diesel = 6000; fuelDepotCheck(); fuelDepotCheck();
+      return { before, asks: state.requestsToUser.map(q => [q.requestedGear, q.category]) };
+    `);
+    assert.equal(r.before, 0);
+    assert.deepEqual(r.asks, [['A tanker load of diesel (25,000 L)', 'fuel']]);
+  });
+
+  it('the tanker delivery fills the tank (and is not left as an item)', async () => {
+    const r = await run(ctx(), `
+      let forgot = null; forgetItem = n => { forgot = n; };
+      fuelDepotState().diesel = 4000;
+      receiveFuel('A tanker load of diesel (25,000 L)');
+      return { level: fuelDepotLevel('diesel'), forgot };
+    `);
+    assert.deepEqual(r, { level: 29000, forgot: 'A tanker load of diesel (25,000 L)' });
+  });
+
+  it('a road vehicle is driven to its pump and filled from the tank, litre for litre', async () => {
+    const r = await run(ctx(), `
+      const t = { id: 't', name: 'Dump truck', x: 30, z: 0, rotY: 0, fuel: 20 }; state.vehicles.push(t);
+      const ok = await fuelDepotRefuel(t);
+      const P = FUEL_DEPOT.pumps.diesel;
+      return { ok, pct: Math.round(fuelLeft(t)), tank: fuelDepotLevel('diesel'), drove: drives.map(d => d.v), atBay: Math.hypot(t.x - P.x, t.z - (P.z - 4.5)) < 0.1 };
+    `);
+    // (a 350 L dump truck tank, js/vehicles.js VEHICLE_FUEL.truck: 80 % of it is 280 L)
+    assert.deepEqual(r, { ok: true, pct: 100, tank: 30000 - 280, drove: ['Dump truck'], atBay: true });
+  });
+
+  it('a tracked machine is never driven to the depot: with a truck the trailer comes to it, without one jerry cans', async () => {
+    const r = await run(ctx(), `
+      const ex = { id: 'e', name: 'Excavator', x: 40, z: -150, rotY: 0, fuel: 30 }, tr = { id: 't', name: 'Dump truck', x: 0, z: -150, rotY: 0, fuel: 90 };
+      state.vehicles.push(ex, tr);
+      // (the bowser and the truck's model: the drive stub puts the truck where it was sent, at the heading asked
+      // for, and the frame's follow runs after it, as it does every frame in the game)
+      const pos = (x, z) => ({ x, y: 0, z, set(a, b, c) { this.x = a; this.y = b; this.z = c; } });
+      fuelDepotBowser = { position: pos(FUEL_DEPOT.bowserPark.x, FUEL_DEPOT.bowserPark.z), rotation: { y: 0 }, userData: {} };
+      vehicleMeshes.t = { position: pos(0, -150), rotation: { y: 0 }, userData: {} };
+      const drive0 = driveVehicle;
+      driveVehicle = async (v, p, label, opts) => { const r = await drive0(v, p, label); const m = vehicleMeshes[v.id]; if (m) { m.position.x = v.x; m.position.z = v.z; m.rotation.y = opts && Number.isFinite(opts.rotY) ? opts.rotY : m.rotation.y; } fuelBowserFollow(); return r; };
+      const ok1 = await fuelDepotRefuel(ex);
+      const r1 = { ok: ok1, pct: Math.round(fuelLeft(ex)), drove: [...new Set(drives.map(d => d.v))], exAt: [ex.x, ex.z], bowser: fuelDepotState().bowserL };
+      state.vehicles = [ex]; drives.length = 0; ex.fuel = 50;
+      const ok2 = await fuelDepotRefuel(ex);
+      return { r1, cans: { ok: ok2, pct: Math.round(fuelLeft(ex)), drove: drives.length }, tank: fuelDepotLevel('diesel') };
+    `);
+    assert.equal(r.r1.ok, true); assert.equal(r.r1.pct, 100);
+    assert.deepEqual(r.r1.drove, ['Dump truck']);            // only the tow vehicle moved
+    assert.deepEqual(r.r1.exAt, [40, -150]);
+    assert.ok(r.r1.bowser >= 0 && r.r1.bowser <= 20.5, 'bowser left ' + r.r1.bowser);
+    assert.deepEqual(r.cans, { ok: true, pct: 100, drove: 0 });
+    // litres out of the tank (a 400 L excavator tank, VEHICLE_FUEL.excavator): 70 % is 280 L + up to 20 L kept in
+    // the trailer, then 50 % is 200 L by cans (ten 20 L trips)
+    assert.ok(r.tank <= 30000 - 280 - 200 && r.tank >= 30000 - 280 - 20 - 200 - 0.5, 'tank ' + r.tank);
+  });
+});
+
+// The walk grid (js/scene.js pathBlockedGrid, the real function) marks the bund's walls and the dispensers, not
+// only a patch at the bund's middle (fails on the first collider, a bund box without r: the walls left open)
+describe('fuel depot colliders on the walk grid', () => {
+  const fs = require('node:fs'), path = require('node:path');
+  const SRC = fs.readFileSync(path.join(__dirname, '..', 'js/scene.js'), 'utf8');
+  const fn = name => { const a = SRC.indexOf('function ' + name + '('); assert.ok(a >= 0, name); const b = SRC.indexOf('\n    }\n', a); return SRC.slice(a, b + 7); };
+  it("the bund's four walls and both dispensers are blocked; the apron 3 u north of the wall is not", () => {
+    const c = ctx();
+    runInCtx(c, fs.readFileSync(path.join(__dirname, '..', 'js/buildingfootprints.js'), 'utf8'));
+    const r = runInCtx(c, `
+      var KELO_RADIUS = 0.55, PATH_MARGIN = 0.18, PATH_CELL = 0.75, PATH_MIN_X = -40, PATH_MIN_Z = -170, PATH_COLS = 80, PATH_ROWS = 80;
+      var obstacleProbeOut = { d: 0, nx: 1, nz: 0 };
+      ${fn('obstacleProbe')}
+      ${fn('obstacleHoldsTarget')}
+      ${fn('pathBlockedGrid')}
+      var worldObstacles = fuelDepotObstacles();
+      const g = pathBlockedGrid({ x: 999, z: 999 }), F = FUEL_DEPOT, cell = (x, z) => g[Math.floor((z - PATH_MIN_Z) / PATH_CELL) * PATH_COLS + Math.floor((x - PATH_MIN_X) / PATH_CELL)];
+      let wallCells = 0, open = 0;
+      for (let x = F.x - F.bund.hw + 0.2; x < F.x + F.bund.hw; x += 0.75) for (const z of [F.z - F.bund.hd + 0.2, F.z + F.bund.hd - 0.2]) { wallCells++; if (!cell(x, z)) open++; }
+      for (let z = F.z - F.bund.hd + 0.2; z < F.z + F.bund.hd; z += 0.75) for (const x of [F.x - F.bund.hw + 0.2, F.x + F.bund.hw - 0.2]) { wallCells++; if (!cell(x, z)) open++; }
+      JSON.stringify({ wallCells, open, pumps: FUEL_DEPOT_FUELS.map(f => cell(F.pumps[f].x, F.pumps[f].z)), north: cell(F.x, F.z + F.bund.hd + 3) });
+    `);
+    const o = JSON.parse(r);
+    assert.ok(o.wallCells > 60, 'cells checked ' + o.wallCells);
+    assert.equal(o.open, 0, 'wall cells left open: ' + o.open);
+    assert.deepEqual(o.pumps, [1, 1]);
+    assert.equal(o.north, 0);
+  });
+});
+
+// Hitching up (js/fueldepot.js fuelHitchUp): the truck backed up in line (posed as the live drive left it: hitch
+// 0.3 u short of the coupling, heading within 0.02 rad); the spot he walks to by the drawbar must be clear of the
+// truck's own parked box (js/machinepark.js parkObstaclesFrame: obstacleBox at the body's middle, rot = its heading)
+// by more than his radius, or the walk's goal becomes the box's edge where he stands and the walk "arrives" at once
+// (live 2026-12-21: 8.5 u away, hitch given up twice in 1 s). Fails on the old spot (1.4 u to the side of the coupling,
+// 0.3 u from the truck's back, inside the box).
+describe('hitching the fuel bowser', () => {
+  const fs = require('node:fs'), path = require('node:path');
+  const SRC = fs.readFileSync(path.join(__dirname, '..', 'js/scene.js'), 'utf8');
+  const fn = name => { const a = SRC.indexOf('function ' + name + '('); assert.ok(a >= 0, name); const b = SRC.indexOf('\n    }\n', a); return SRC.slice(a, b + 7); };
+  for (const rot of [0, 0.8, -2.2]) it(`he walks to a spot by the drawbar clear of the truck's box and the bowser (bowser heading ${rot})`, async () => {
+    const c = ctx();
+    runInCtx(c, `var KELO_RADIUS = 0.55; var obstacleProbeOut = { d: 0, nx: 1, nz: 0 }; ${fn('obstacleProbe')} var worldObstacles = [];`);
+    const r = await run(c, `
+      const pos = (x, z) => ({ x, y: 0, z, set(a, b, c) { this.x = a; this.y = b; this.z = c; } });
+      fuelDepotBowser = { position: pos(-15.5, -149.5), rotation: { y: ${rot} }, userData: {} };
+      const tr = { id: 't', name: 'Dump truck', x: 0, z: -150, rotY: 0, fuel: 90 }; state.vehicles.push(tr);
+      vehicleMeshes.t = { position: pos(0, -150), rotation: { y: 0 }, userData: {} };
+      const PB = { cx: 0, len: 12.18, half: 1.9 }; parkBody = () => PB;   // (the live dump truck: back -6.09 u)
+      driveVehicle = async (v, p, label, o) => {
+        const m = vehicleMeshes[v.id]; v.x = m.position.x = p.x; v.z = m.position.z = p.z; v.rotY = m.rotation.y = o.rotY + 0.02;
+        worldObstacles = [obstacleBox(v.x + Math.cos(v.rotY) * PB.cx, v.z - Math.sin(v.rotY) * PB.cx, PB.len / 2, PB.half, { rot: v.rotY, parkedMachine: v.id })];
+        state.botPos = boardingSpot(v); return true; };
+      const walks = []; fuelWalkTo = async p => { walks.push(p); state.botPos = { x: p.x, z: p.z }; return true; };
+      function obstacleBox(x, z, hw, hd, extra = {}) { return { x, z, hw, hd, rot: 0, r: Math.hypot(hw, hd), ...extra }; }
+      const [cx, cz] = fuelBowserCoupling();
+      const ok = await fuelHitchUp(tr);
+      const w = walks[0], b = fuelDepotBowser, U = 1.6, ux = Math.cos(${rot}), uz = -Math.sin(${rot});
+      const bx = cx - ux * FUEL_BOWSER.hitchM * U, bz = cz - uz * FUEL_BOWSER.hitchM * U, dx = w.x - bx, dz = w.z - bz;
+      const along = Math.max(0, Math.abs(dx * ux + dz * uz) - FUEL_BOWSER.lenM * U / 2), across = Math.max(0, Math.abs(dx * -uz + dz * ux) - FUEL_BOWSER.wM * U / 2);
+      return { ok, towed: fuelBowserTow, truckGap: obstacleProbe(worldObstacles[0], w.x, w.z).d, bowserGap: Math.hypot(along, across), reach: Math.hypot(w.x - cx, w.z - cz) };
+    `);
+    assert.equal(r.ok, true); assert.equal(r.towed, 't');
+    assert.ok(r.truckGap >= 0.55, 'inside the truck box: ' + r.truckGap.toFixed(2));
+    assert.ok(r.bowserGap >= 0.55, 'inside the bowser: ' + r.bowserGap.toFixed(2));
+    assert.ok(r.reach <= 2.4, 'out of reach of the coupling: ' + r.reach.toFixed(2));
+  });
+});
+
+// Towing out to the machine: the bowser trails the truck's hitch (fuelBowserFollow every frame), so where the truck
+// stops decides where the bowser ends. Here the truck drives each leg in a straight line in 0.3 u steps, heading
+// the way it moves, with the real follow after each step. The bowser must end within its hose (6 m) of where he
+// stands to fuel the machine (live 2026-12-21: 13.2 u off, "The fuel trailer's hose doesn't reach"). Fails on the
+// old single stop 9 u from the spot, which left the bowser trailing back the way the truck came.
+describe('towing the fuel bowser out', () => {
+  for (const [ex, ez, er] of [[40, -150, 0], [54.2, -161, 1.2], [54.2, -161, -Math.PI / 2], [20, -110, -2.0]]) it(`the bowser ends within hose reach of the machine at (${ex}, ${ez})`, async () => {
+    const r = await run(ctx(), `
+      const pos = (x, z) => ({ x, y: 0, z, set(a, b, c) { this.x = a; this.y = b; this.z = c; } });
+      const exv = { id: 'e', name: 'Excavator', x: ${ex}, z: ${ez}, rotY: ${er}, fuel: 30 }, tr = { id: 't', name: 'Dump truck', x: -3.5, z: -149.5, rotY: Math.PI, fuel: 90 };
+      state.vehicles.push(exv, tr);
+      fuelDepotBowser = { position: pos(FUEL_DEPOT.bowserPark.x, FUEL_DEPOT.bowserPark.z), rotation: { y: 0 }, userData: {} };
+      vehicleMeshes.t = { position: pos(tr.x, tr.z), rotation: { y: tr.rotY }, userData: {} };
+      fuelDepotState().bowserL = 1000;
+      let hose = null; const outside = [];
+      driveVehicle = async (v, p, label, o) => {
+        const m = vehicleMeshes[v.id];
+        if (!(p.x > WORLD_MIN_X + 3 && p.x < WORLD_MAX_X - 3 && p.z > WORLD_MIN_Z + 3 && p.z < WORLD_MAX_Z - 3)) outside.push([p.x, p.z]);
+        const straight = q => { for (;;) {
+          const dx = q.x - v.x, dz = q.z - v.z, d = Math.hypot(dx, dz);
+          if (d < 0.05) break;
+          const k = Math.min(0.3, d) / d; v.x += dx * k; v.z += dz * k; m.position.x = v.x; m.position.z = v.z;
+          v.rotY = m.rotation.y = Math.atan2(-dz, dx);
+          if (fuelBowserTow) fuelBowserFollow();
+        } };
+        // (the hitch's posed back-up: put there; a forward route through a pose (towArtic, via): straight to the
+        // pose's point, then on)
+        if (o && Number.isFinite(o.rotY) && !o.towArtic) { v.x = m.position.x = p.x; v.z = m.position.z = p.z; v.rotY = m.rotation.y = o.rotY; }
+        else { if (o && o.via) straight(o.via); straight(p); }
+        state.botPos = boardingSpot(v); return true; };
+      fuelWalkTo = async p => { state.botPos = { x: p.x, z: p.z };
+        if (fuelBowserTow) { const b = fuelDepotBowser.position, s = boardingSpot(exv); if (Math.hypot(p.x - s.x, p.z - s.z) < 0.01) hose = Math.hypot(b.x - s.x, b.z - s.z); }
+        return true; };
+      const ok = await fuelDepotRefuel(exv);
+      return { ok, hose, outside, pct: Math.round(fuelLeft(exv)), exAt: [exv.x, exv.z] };
+    `);
+    assert.deepEqual(r.outside, [], 'driven past the world edge (z -172; the live excavator at (54.2,-161) facing south)');
+    assert.ok(r.hose !== null && r.hose <= 6 * 1.6, 'bowser to the fuelling spot ' + r.hose);
+    assert.equal(r.ok, true); assert.equal(r.pct, 100);
+    assert.deepEqual(r.exAt, [ex, ez]);
+  });
+});
+
+// The depot's litres are saved and come back on a reload (BUG-40): loadPersistentBrainState (js/agent.js) restores only
+// fields the initial state has, and state.fuelDepot is made on first use, so without "fuelDepot: null" there a
+// half-empty depot was full again after every reload. Fails on the old initial state.
+describe('fuel depot levels across a reload', () => {
+  it('a saved half-empty depot loads with the same litres', () => {
+    const c = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/fueldepot.js'], { agendaRegisterKind: () => {} });
+    const r = runInCtx(c, `
+      const fresh = Object.prototype.hasOwnProperty.call(state, 'fuelDepot') ? state.fuelDepot : 'absent';   // (as the page starts)
+      fuelDepotDraw('diesel', 14000); fuelDepotState().bowserL = 300;
+      savePersistentBrainStateNow();
+      const saved = keloStore.getItem(BRAIN_KEY);
+      if (fresh === 'absent') delete state.fuelDepot; else state.fuelDepot = fresh;   // (a fresh page, as it starts)
+      keloStore.setItem(BRAIN_KEY, saved); loadPersistentBrainState();
+      JSON.stringify({ diesel: fuelDepotLevel('diesel'), gasoline: fuelDepotLevel('gasoline'), bowserL: fuelDepotState().bowserL });
+    `);
+    assert.deepEqual(JSON.parse(r), { diesel: 16000, gasoline: 30000, bowserL: 300 });
+  });
+});

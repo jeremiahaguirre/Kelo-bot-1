@@ -1184,6 +1184,8 @@ function drvLegBodyBlocked(p, heading, me, rev, err, others) {
       const h1 = heading + Math.sign(err) * DRV_LEG_LOOK / me.turnR, hm = (heading + h1) / 2;
       const now = manPoseHits(p.x, p.z, heading, me, S.legHard, list, S.legFp);
       const nx = p.x + Math.sin(hm) * d, nz = p.z + Math.cos(hm) * d, next = manPoseHits(nx, nz, h1, me, S.legHard, list, S.legFp);
+      // (a long machine's side: no further over the town's edge than it is, BUG-128)
+      if (me.len >= MAN_CORNER_LEN && typeof TOWN_NO_VEHICLES !== 'undefined' && manTownDepth(nx, nz, h1, me, S.legFpRaw) > manTownDepth(p.x, p.z, heading, me, S.legFpRaw) + 0.005) return true;
       // (already inside the margin: never on into contact with the bare body)
       return next > 0 && (now === 0 || next > now || manPoseHits(nx, nz, h1, me, S.legHard, list, S.legFpRaw) > 0);
     }

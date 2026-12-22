@@ -72,7 +72,19 @@ function manHardGrid(to, from, me) {
       const T = drvTerrain(), B = pathBlockedGrid(to, from), N = T.length, g = new Uint8Array(N);
       const town = me && typeof drvTownKeepOut === 'function' ? drvTownKeepOut(me, from) : null;
       for (let i = 0; i < N; i++) g[i] = T[i] | B[i] | (town ? town[i] : 0);
+      // (a long machine: every cell the town reaches into, not only those with their middle in it; its side lay up to 0.2 u
+      // over the edge on a planned turn, BUG-128)
+      if (town && me.len >= MAN_CORNER_LEN && typeof inTownNoVehicles === 'function') { const R = manTownRim || (manTownRim = manTownRimCells()); for (const i of R) g[i] = 1; }
       return g;
+    }
+let manTownRim = null;
+function manTownRimCells() {
+      const out = [];
+      for (let r = 0; r < PATH_ROWS; r++) for (let c = 0; c < PATH_COLS; c++) {
+        const x = PATH_MIN_X + (c + 0.5) * PATH_CELL, z = PATH_MIN_Z + (r + 0.5) * PATH_CELL;
+        if (inTownNoVehicles(x, z, PATH_CELL / 2) && !inTownNoVehicles(x, z, 0)) out.push(r * PATH_COLS + c);
+      }
+      return out;
     }
 // Footprint points of a pose (len along the heading, wid across), in a reusable array
 function manFootprint(me) {

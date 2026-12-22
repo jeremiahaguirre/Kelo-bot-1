@@ -1,7 +1,7 @@
 // Live check, a garage job in the north yard's garage hall (js/garagehall.js) in the built game (_site/): the vehicle
 // driven in through the bay door, lifted, worked on with his hands on the parts, backed out. Every rendered frame:
 // his and the vehicle's jump since the last frame, hands to what they reach for.
-// RETURN=1, RELOAD=<step>, TOW=1 (it stands broken down 45 out on the yard with a tow truck by the hall): see below.
+// RETURN=1, RELOAD=<step>, TOW=1 (it stands broken down where a tow sets it down before the hall): see below.
 //   npm run build:site && node scripts/live-garage-hall.cjs [service=tires] [vehicle name=A pickup truck] [shots dir]
 // Setup (said in every report): free will paused, noon in July, supplies said to be had, the vehicle given and put in front of the
 // hall with him beside it, job times shortened (WS_CYCLES garage hours / 600).
@@ -34,9 +34,8 @@ server.listen(PORT, async () => {
     const v = registerVehicle(name); v.charge = 90; v.fuel = 90; window.__v = v.id;
     const f = garageHallBays().find(q => q.key === 'g4').front;
     Object.assign(v, { x: f.x + 2, z: f.z + 25, rotY: Math.PI / 2 }); renderVehicles3D();
-    if (tow) {   // (broken down away from the hall, a tow truck by the hall: towed in first, js/maintenance.js maintTowIn)
-      const t = registerVehicle('A heavy wrecker tow truck'); t.charge = t.fuel = 90; Object.assign(t, { x: f.x - 12, z: f.z + 14, rotY: Math.PI / 2 }); readyToOperate = () => true;
-      const at = f.z + 45; Object.assign(v, { z: at, broken: { at: Date.now(), why: 'test', part: svc === 'hydraulics' ? 'hydraulics' : svc, x: v.x, z: at } }); renderVehicles3D();
+    if (tow) {   // (broken down, standing where a tow sets it down in front of the hall: js/maintenance.js maintTowSpot)
+      const T = maintTowSpot(v, null, svc); Object.assign(v, { x: T.x, z: T.z, rotY: Math.PI / 2, broken: { at: Date.now(), why: 'test', part: svc, towed: true, towedTo: { x: T.x, z: T.z }, x: T.x, z: T.z } }); renderVehicles3D();
     }
     const s = boardingSpot(v); state.botPos = { ...s }; state.targetPos = { ...s }; keloGroup.position.x = s.x; keloGroup.position.z = s.z;
     missingFor = () => ({ materials: [], tools: [] }); machineReady = () => true; maintPartsMissing = () => [];

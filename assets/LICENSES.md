@@ -133,7 +133,7 @@ Original work made for Kelo-1 in Blender 4.0 from `tools/blender/workshop/north_
 | `workshop/pillar_jib.glb` | the pillar jib crane by the GM-2-5AX (3.2 t, 5 m jib: pillar, slewing arm, trolley and hoist, hook block) |
 | `workshop/weld_jib.glb` | the Welding Studio's pillar jib crane, from `tools/blender/workshop/weld_jib.py` (500 kg, 2 m jib: pillar, slewing arm, trolley and chain hoist, hook, radio remote) |
 | `workshop/garage-*.glb` | the garage hall's machines (`tools/blender/workshop/garage.py`, `blender -b -P`): two-post and four-post lift, tire changer, wheel balancer, brake lathe, engine hoist, shop press, spray-cabinet parts washer, air compressor, air tools, MIG welder. Own work, CC0; real sizes in the script's head |
-| `workshop/wood-*.glb` (bandsaw, drillpress, routertable, sanders, bench, dust, lumberrack, clamprack, spraybooth, dryingrack) | the woodshop on north floor 3 (`tools/blender/workshop/wood_shop.py`, `blender -b -P`). Own work, CC0; real sizes and their sources in the script (racks and booth: est.) |
+| `workshop/wood-*.glb` (bandsaw, drillpress, routertable, sanders, bench, dust, lumberrack, clamprack, spraybooth, dryingrack, assemblytable) | the woodshop on north floor 3 (`tools/blender/workshop/wood_shop.py`, `blender -b -P`). Own work, CC0; real sizes and their sources in the script (racks and booth: est.) |
 
 ## Vehicles and machinery (`assets/models/vehicles/`)
 

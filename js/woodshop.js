@@ -623,6 +623,7 @@ const WOOD_MILL = {
 // The rest of the shop's models (tools/blender/workshop/wood_shop.py), with the parts the jobs move or take by name
 const WOOD_FIT = {
   woodbench: { file: 'wood-bench.glb', parts: { workMark: 'mark_work' } },
+  assemblytable: { file: 'wood-assemblytable.glb', parts: { workMark: 'mark_work' } },
   clamprack: { file: 'wood-clamprack.glb', parts: {} },
   lumberrack: { file: 'wood-lumberrack.glb', parts: { meter: 'meter' }, lists: { roughBoards: 'rough_board_', blanks: 'blank_', bundles: 'bundle_' } },
   spraybooth: { file: 'wood-spraybooth.glb', parts: { stand: 'stand', workMark: 'mark_work', gun: 'gun' } },
@@ -784,9 +785,8 @@ async function woodUnloadLumber(ctx) {
         // (the layers left on the pallet go down as he takes them: the last bundle takes what is left)
         const take = P.layers.slice(Math.ceil(n * (2 - i) / 3)).filter(o => o.visible);
         const top = take.length ? take[take.length - 1] : P.layers[0], b = new THREE.Box3().setFromObject(top);
-        setCarriedObject(g, 0, { from: { x: P.obj.position.x + 0.35, y: b.min.y, z: b.min.z + 0.12 } });
-        take.forEach(o => { o.visible = false; });
-        await keloHandoffSettled();
+        const from = { x: P.obj.position.x + 0.35, y: b.min.y, z: b.min.z + 0.12 };
+        await woodBend(from, null, () => { setCarriedObject(g, 0, { from }); take.forEach(o => { o.visible = false; }); });
         await woodToRack(ctx, rack, def, u.bundles[i]);
         const to = u.bundles[i].getWorldPosition(new THREE.Vector3());
         setCarriedObject(null, 0, { to: { x: to.x, y: to.y, z: to.z }, placed: o => { if (typeof keloHandoffDispose === 'function') keloHandoffDispose(o); else if (o.parent) o.parent.remove(o); u.bundles[i].visible = true; } });
@@ -991,9 +991,16 @@ async function woodMillPass(ctx, key, title, ms, speech) {
       // (his hands where the board is nearest each shoulder: as it turned, held out by its middle, one end swung away)
       const mid = woodBoardHands(B, st.stage);
       mid.regrip();
-      setKeloReach(mid, 20000, { held: true });
+      // (a hand whose place is out of his arm's reach stays off it until the board has come round: 34 cm short behind the saw)
+      const far = woodArmReach() * 1.12, midNear = () => {
+        const p = mid();
+        if (!p) return null;
+        const o = { l: p.l.distanceTo(woodShoulder(-1, _wrA)) > far ? null : p.l, r: p.r.distanceTo(woodShoulder(1, _wrB)) > far ? null : p.r };
+        return o.l || o.r ? o : null;
+      };
+      setKeloReach(midNear, 20000, { held: true });
       await ctx.animate(700, k => { const e = k * k * (3 - 2 * k); B.board.quaternion.slerpQuaternions(qa, qb, e); B.board.position.lerpVectors(pa, pb, e); });
-      clearKeloReach(mid);
+      clearKeloReach(midNear);
       clearKeloReach(hands);
       B.board.updateMatrixWorld(true);
       const bb = new THREE.Box3().setFromObject(B.board);
@@ -1241,6 +1248,7 @@ const WOOD_FLOOR = {
   woodlathe: { at: [10.2, -3.6, 0], size: [2.824, 1.822, 0.992], st: [-0.48, 0.70] },
   sanders: { at: [11.9, 2.6, -Math.PI / 2], size: [2.065, 1.788, 1.123], st: [0, 0.45] },
   woodbench: { at: [-2.8, 14.6, 0], size: [3.049, 1.441, 1.138], st: [0.10, 0.45] },
+  assemblytable: { at: [-7.2, 12.9, 0], size: [1.92, 0.56, 0.8], st: [0, 0.45] },
   clamprack: { at: [-2.8, 19.4, Math.PI], size: [2.56, 2.08, 0.352], st: [0, 0.45] },
   spraybooth: { at: [-10.6, 18.4, Math.PI], size: [3.84, 3.84, 2.4], st: [0, 0.90] },
   dryingrack: { at: [-6.6, 19.0, Math.PI], size: [1.44, 2.56, 0.88], st: [0, 0.45] },
@@ -1297,6 +1305,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
 }
 w3({ key: 'sanders', name: 'Oscillating edge sander', short: 'edge sander', skill: 'Sanding', model: woodMillModel('sanders', sandersModel) });
 w3({ key: 'woodbench', name: 'Woodworking bench with vises', short: 'woodworking bench', skill: 'Joinery and glue-ups', model: woodFitModel('woodbench', woodBenchModel) });
+w3({ key: 'assemblytable', name: 'Low assembly table', short: 'assembly table', model: woodFitModel('assemblytable', () => { const g = new THREE.Group(); mmBox(g, 1.2, 0.35, 0.5, 'mdf', 0, 0, 0); return mmFinish(g, 'assemblytable', { w: 1.2, d: 0.5 }); }) });
 w3({ key: 'clamprack', name: 'Clamp rack', short: 'clamp rack', model: woodFitModel('clamprack', clampRackModel) });
 w3({ key: 'spraybooth', name: 'Finishing spray booth', short: 'spray booth', skill: 'Finishing', model: woodFitModel('spraybooth', sprayBoothModel) });
 w3({ key: 'dryingrack', name: 'Drying rack', short: 'drying rack', model: woodFitModel('dryingrack', dryingRackModel) });
@@ -1401,23 +1410,26 @@ async function woodGlueUp(ctx, shared, name, ms) {
       if (board) { board.parent.remove(board); board.traverse(o => { if (o.geometry) o.geometry.dispose(); }); shared.B = null; }
       return piece;
     }
+// He bends to what is low before his hands go to it or let it go (js/garage.js garageBendTo), and stands up after
+async function woodBend(at, size, fn) {
+      const up = typeof garageBendTo === 'function' ? await garageBendTo(at, size) : null;
+      try { await fn(); await keloHandoffSettled(); } finally { if (up) await up(); }
+    }
 // Up into his hands from where it stands, and down onto a machine's work mark (its parent there: on(o))
 async function woodPieceUp(piece) {
       if (!piece || typeof setCarriedObject !== 'function') return;
       const b = new THREE.Box3().setFromObject(piece);
       scene.attach(piece);
-      setCarriedObject(piece, 0, { from: { x: (b.min.x + b.max.x) / 2, y: b.min.y, z: (b.min.z + b.max.z) / 2 } });
-      await keloHandoffSettled();
+      await woodBend(piece, null, () => setCarriedObject(piece, 0, { from: { x: (b.min.x + b.max.x) / 2, y: b.min.y, z: (b.min.z + b.max.z) / 2 } }));
     }
 async function woodPieceDown(ctx, piece, on = null) {
       const at = ctx.model.userData.workMark && ctx.model.userData.workMark.getWorldPosition(new THREE.Vector3());
       if (!piece || !at || typeof carriedObject === 'undefined' || carriedObject !== piece) return false;
-      setCarriedObject(null, 0, { to: { x: at.x, y: at.y, z: at.z }, placed: o => { if (on) on.attach(o); } });
-      await keloHandoffSettled();
+      await woodBend({ x: at.x, y: at.y, z: at.z }, piece, () => setCarriedObject(null, 0, { to: { x: at.x, y: at.y, z: at.z }, placed: o => { if (on) on.attach(o); } }));
       return true;
     }
-// Three coats in the booth: the gun off its hook in his right hand, to and fro over the piece as its table turns, his
-// left hand on the table's edge, then the gun back on the hook
+// Three coats in the booth: the gun off its hook in his right hand, to and fro over the piece as its table turns, then
+// the gun back on the hook
 async function woodSpray(ctx, title, ms, speech) {
       const u = ctx.model.userData, gun = u.gun, def = WORKSHOP_MACHINES.spraybooth;
       if (!gun || !u.glb || !u.stand) { await machineStep(ctx, title, ms, (k, t) => { if (u.stand) u.stand.rotation.y = t; }, speech); return; }
@@ -1440,13 +1452,10 @@ async function woodSpray(ctx, title, ms, speech) {
         holding = true;
         await ease(side, 600);
         await walkWith(stand.x, stand.z, def.at.x, def.at.z);
-        const pose = t => { gun.position.set(0.13 + 0.13 * Math.sin(t * 1.7), 1.04 + 0.10 * Math.sin(t * 0.45), 0.72); return gun.position; };
-        const hands = () => { gun.getWorldPosition(r); u.glb.localToWorld(l.set(-0.17, 0.835, 0.67)); return { l, r }; };
+        const pose = t => { gun.position.set(0.13 + 0.13 * Math.sin(t * 1.7), 0.92 + 0.12 * Math.sin(t * 0.45), 0.74); return gun.position; };
         const p0 = pose(0).clone(); gun.position.copy(side());
         await ease(() => p0, 500);
-        setKeloReach(hands, 600000, { held: true });
         await machineStep(Object.assign({}, ctx, { work: () => { indoorTrip.pose = null; } }), title, ms, (k, t) => { pose(t); u.stand.rotation.y = t * 0.9; if (typeof wsSpray === 'function' && k < 0.96) wsSpray(ctx.model, new THREE.Vector3(gun.position.x, gun.position.y + 0.03, 0.60).multiplyScalar(WOOD_U), { color: 0xf3ead8, rate: 2, speed: 0.4, up: 0, size: 0.01, gravity: 0.4, floor: 0.02, life: 0.5, max: 30 }); }, speech);
-        setKeloReach(grip, 600000, { held: true });
         await ease(side, 500);
         await walkWith(hook.x, hook.z, aim.x, aim.z);
         await ease(() => home, 600);
@@ -1482,8 +1491,8 @@ async function woodPieceToPallet(ctx, shared, piece) {
         await woodPieceUp(g);
         await ctx.walk(spot.x, spot.z); ctx.face(spot.x, pd.z); await woodTurnedRound(ctx);
         const b = new THREE.Box3().setFromObject(g);
-        setCarriedObject(null, 0, { to: { x: G.x + pd.x, y: y + h, z: G.z + pd.z } });
-        await keloHandoffSettled();
+        const to = { x: G.x + pd.x, y: y + h, z: G.z + pd.z };
+        await woodBend(to, g, () => setCarriedObject(null, 0, { to }));
         h += b.max.y - b.min.y;
         (shared.onPallet = shared.onPallet || []).push(g);
       }
@@ -1553,6 +1562,13 @@ registerWorkshopMachine({
           woodBoardLayDown(shared, ctx);
           const left = woodGameMs(woodFurnitureMin(pr.name)) - woodGameMs(WS_CYCLES.woodshop.hours * 60) - (Date.now() - (shared.t0 || Date.now())) * woodFillSpeed - 2800;
           await woodWorkFill(ctx, left, woodBenchTarget(shared, ctx));
+          // (the cut parts over to the low assembly table)
+          if (shared.B && shared.B.board.parent && carriedObject !== shared.B.board) await woodPieceUp(shared.B.board);
+          machineSkill('woodbench', 2);
+          return true;
+        } },
+        { floor: 3, key: 'assemblytable', act: async ctx => {
+          if (shared.B && carriedObject === shared.B.board) await woodPieceDown(ctx, shared.B.board);
           useOnce('woodGlue', 1, 'Glue-up');
           shared.piece = await woodGlueUp(ctx, shared, pr.name, 6000);
           if (!shared.piece) await machineStep(ctx, 'Glue-up: glue on, clamps on, square checked', 3000, null, 'Even squeeze-out all along the joint. Clamps on, check it square.');

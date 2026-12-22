@@ -1571,7 +1571,7 @@ function northMachineReload(key) {
       northMachineModel(key);
     }
 
-// The woodshop on floor 3, sixteen machines and their ducts, is drawn only while he, the forklift or the visitor is in the
+// The woodshop on floor 3, its machines and their ducts, is drawn only while he, the forklift or the visitor is in the
 // building: from outside its walls and floor 4's deck hide it. Built the first time, one machine a check (all at once for
 // someone already up there)
 const wnWood = { ducts: null, on: null };

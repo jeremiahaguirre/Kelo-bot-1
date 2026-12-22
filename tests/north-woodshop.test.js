@@ -36,8 +36,8 @@ describe('the woodshop on north floor 3', () => {
   })()`));
   const by = k => r.m.find(q => q.key === k), wood = r.m.filter(q => q.kind === 'wood');
 
-  it('all sixteen stand here, and only glass is left on the Workshop floor 3', () => {
-    assert.equal(wood.length, 15);
+  it('all seventeen stand here, and only glass is left on the Workshop floor 3', () => {
+    assert.equal(wood.length, 16);
     assert.ok(by('altmill'));
     assert.deepEqual([...new Set(r.left)], ['glass']);
     assert.deepEqual(r.jobs, ['north', 'north']);

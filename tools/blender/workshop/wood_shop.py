@@ -9,7 +9,7 @@
 #   bench        a cabinetmaker's bench, 1945 x 740 x 900 mm (Sjöbergs Elite 2000, sautershop.com)
 #   dust         a cyclone dust collector, 47 x 30 x 87 in (Oneida V-1500, leevalley.com)
 #   lumberrack 2.40 x 0.75 x 2.20 m, clamprack 1.60 x 0.22 x 1.85, spraybooth 2.40 x 1.50 x 2.40, dryingrack
-#   0.90 x 0.55 x 1.60 m: est., no sheet found
+#   0.90 x 0.55 x 1.60 m, assemblytable 1.20 x 0.50 x 0.35: est., no sheet found
 # Three.js axes, metres, he stands at +z. Marks as in wood_milling.py (mark_feed_a / mark_feed_b, mark_stand).
 import os, sys, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -165,6 +165,17 @@ empty('mark_work', 0.10, T, 0.02)
 empty('mark_stand', 0.10, 0, 0.45)
 export('wood-bench')
 
+# --- Low assembly table: furniture is glued up on it, its top within his reach (on the bench a table's top is over it) ---
+reset(); M = mats()
+box('top', 0, 0.33, 0, 1.20, 0.04, 0.50, M['mdf'], bevel=0.004)
+for i, (x, z) in enumerate(((-0.54, -0.19), (0.54, -0.19), (-0.54, 0.19), (0.54, 0.19))):
+    box('leg_%d' % i, x, 0.155, z, 0.07, 0.31, 0.07, M['wood'])
+for i, z in enumerate((-0.19, 0.19)):
+    box('rail_%d' % i, 0, 0.27, z, 1.08, 0.08, 0.03, M['wood'])
+empty('mark_work', 0, 0.35, 0)
+empty('mark_stand', 0, 0, 0.45)
+export('wood-assemblytable')
+
 # --- Lumber rack: three posts, arms at four levels, long rough boards; what he takes is at waist height ---
 reset(); M = mats()
 for i, x in enumerate((-1.12, 0.0, 1.12)):
@@ -225,16 +236,16 @@ for s in (-1, 1):
     box('lamp_%d' % (s + 1), s * 0.62, 2.09, 0.05, 0.90, 0.025, 0.16, M['lamp'])
 box('fan_box', 0, 2.27, -0.45, 0.60, 0.26, 0.55, M['duct'])
 tube('table_foot', (0, 0, 0.50), (0, 0.03, 0.50), 0.22, m=M['black'])
-tube('table_post', (0, 0.03, 0.50), (0, 0.80, 0.50), 0.025, m=M['black'])
-st = empty('stand', 0, 0.80, 0.50)
-tube('turntable', (0, 0.80, 0.50), (0, 0.83, 0.50), 0.24, m=M['wood'], parent=st, seg=32)
+tube('table_post', (0, 0.03, 0.50), (0, 0.35, 0.50), 0.025, m=M['black'])
+st = empty('stand', 0, 0.35, 0.50)      # (low: furniture up to a table's height within his reach)
+tube('turntable', (0, 0.35, 0.50), (0, 0.38, 0.50), 0.24, m=M['wood'], parent=st, seg=32)
 box('gun_hook', 1.07, 1.225, 0.70, 0.18, 0.012, 0.03, M['black'])
 gn = empty('gun', 0.98, 1.17, 0.70)      # (its grip: he takes it here; the nozzle toward -z)
 tube('gun_grip', (0.98, 1.11, 0.715), (0.98, 1.19, 0.70), 0.014, m=M['black'], parent=gn)
 tube('gun_body', (0.98, 1.20, 0.72), (0.98, 1.20, 0.60), 0.016, m=M['steel'], parent=gn)
 tube('gun_cup', (0.98, 1.215, 0.63), (0.98, 1.30, 0.63), 0.032, m=M['steel'], parent=gn)
 tube('hose', (1.14, 1.05, 0.70), (1.14, 0.10, 0.60), 0.006, m=M['black'])
-empty('mark_work', 0, 0.83, 0.50)
+empty('mark_work', 0, 0.38, 0.50)
 empty('mark_stand', 0, 0, 0.90)
 export('wood-spraybooth')
 
@@ -243,12 +254,12 @@ reset(); M = mats()
 for i, x in enumerate((-0.43, 0.43)):
     for j, z in enumerate((-0.25, 0.25)):
         box('post_%d%d' % (i, j), x, 0.80, z, 0.04, 1.60, 0.05, M['wood'])
-    for k, y in enumerate((0.30, 0.82, 1.56)):
+    for k, y in enumerate((0.36, 1.10, 1.56)):
         box('side_%d%d' % (i, k), x, y, 0, 0.03, 0.04, 0.46, M['wood'])
-for k, y in enumerate((0.30, 0.82, 1.56)):
+for k, y in enumerate((0.36, 1.10, 1.56)):
     for j in range(6):
         tube('dowel_%d%d' % (k, j), (-0.42, y + 0.02, -0.20 + j * 0.08), (0.42, y + 0.02, -0.20 + j * 0.08), 0.009, m=M['wood'], seg=8)
-empty('mark_work', 0, 0.849, 0.02)
+empty('mark_work', 0, 0.389, 0.02)
 empty('mark_stand', 0, 0, 0.45)
 export('wood-dryingrack')
 

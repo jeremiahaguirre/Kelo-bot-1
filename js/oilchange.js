@@ -629,7 +629,9 @@ async function oilJugFill(ctx, bay, stand) {
       try { await oilHandsThere(null, grip); await oilEase(fu, () => oilFunnelRest(jug), 1100, 0.04); jug.attach(fu); } finally { free(); }
       oilMark(v, 'filled');
       J.jugBack = async () => {
-        await ctx.wait(300);   // (his hands down from the step before first: 21 cm off the jug as he took it)
+        // (a step back first: he stood against it, his folded arms 25 cm off the jug)
+        const j = jug.getWorldPosition(new THREE.Vector3()), k = indoorTrip.pos, d = Math.hypot(k.x - j.x, k.z - j.z);
+        if (d > 0.05 && d < 0.55) { indoorTrip.back = true; try { await tripWalk([{ x: j.x + (k.x - j.x) / d * 0.6, y: k.y, z: j.z + (k.z - j.z) / d * 0.6 }], 1.4); } finally { indoorTrip.back = false; } }
         if (!(await garageTake(jug, jug, ctx))) return;
         K.root.attach(jug); jug.position.copy(home.p); jug.quaternion.copy(home.q); jug.scale.setScalar(OIL_U); oilFunnelOnJug();
         await ctx.walk(sh.x + 0.85, sh.z + 0.12); await garageSetDown(jug, ctx);

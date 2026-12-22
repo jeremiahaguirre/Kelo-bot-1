@@ -41,9 +41,9 @@ server.listen(PORT, async () => {
     window.__fl = []; for (const n of ['forkliftSupplyDelivery', 'forkliftSheetToBed']) { const f = window[n]; window[n] = (...a) => { window.__fl.push(n); return f(...a); }; }
     window.__stock = () => { const m = typeof workshopModel === 'function' && workshopModel(JOB), q = m && m.userData.sheet; return { sheets: ownedItemNames().filter(n => /4x8 sheet/i.test(n)).length, wallet: state.wallet && (state.wallet.balance ?? state.wallet), forklift: window.__fl.slice(), noted: (workshopState().bedSheets || {})[JOB] || null, up: { ...wsUpstairs() }, drawnAt: q ? q.getWorldPosition(new THREE.Vector3()).toArray().map(v => +v.toFixed(3)) : null }; };
     window.__j = []; window.__h = {}; window.__far = []; window.__res = null; window.__f = 0; window.__t0 = performance.now();
-    const R = renderer.render.bind(renderer), W = q => q.getWorldPosition(new THREE.Vector3()); let lk, lt = 0, lc = null, lco = null;
+    const R = renderer.render.bind(renderer), W = q => q.getWorldPosition(new THREE.Vector3()); let lk, lt = 0, d0 = 0, lc = null, lco = null;
     renderer.render = (sc, cam) => {
-      if (sc === scene) { window.__f++; const k = keloGroup.position.clone(), dt = Math.max(0.016, (performance.now() - lt) / 1000); lt = performance.now();
+      if (sc === scene) { window.__f++; const k = keloGroup.position.clone(), d1 = Math.max(0.016, (performance.now() - lt) / 1000), dt = Math.max(d1, d0); d0 = d1; lt = performance.now();   // (the longer of two frames: he moves by the frame before's time, and a steady 9 units/s run read as jumps at 12 fps)
         const drv = Boolean(state.riding || workshopTrip.forkliftPose);
         if (lk && k.distanceTo(lk) > Math.max(0.5, (drv ? 14 : 9) * dt)) window.__j.push(['kelo', +k.distanceTo(lk).toFixed(2), +dt.toFixed(2), state.moodTitle]);
         lk = k;

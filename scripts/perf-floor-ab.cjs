@@ -15,10 +15,11 @@ const SEATS = [[4, 18, Math.PI], [4, -17, 0], [4, 5, -Math.PI / 2], [4, 1, Math.
     const wait = ms => new Promise(q => setTimeout(q, ms));
     shopVisitStart('f1'); await wait(1200); svTravel({ floor: 13, x: NORTH_BUILDING.x + 4, z: NORTH_BUILDING.z + 18, yaw: Math.PI }, 1500); await wait(5000);
     const view = wnWoodshopView, cull = wnDeckCull, wood = northMachinesOn(3).filter(d => d.kind === 'wood').map(d => wnModels[d.key]).filter(Boolean).concat(wnWood.ducts || []);
-    const homes = wood.map(m => m.parent);
     const set = A => {
-      if (A) { wood.forEach((m, i) => homes[i].add(m)); wnDeckCull = cull; wnWoodshopView = view; wnDeckView.at = 0; }
-      else { wnDeckCull = () => {}; wnWoodshopView = () => {}; wnDeckView.hidden.forEach(m => wsSetModelLayer(m, false)); wnDeckView.hidden.clear(); wood.forEach(m => m.removeFromParent()); }
+      // (hidden and skipped, not taken out of the scene: taken out and put back, js/chunks.js no longer knows their parts and
+      // js/picturebatch.js never joins them again, which cost the A blocks about 200-300 draws the game itself does not have)
+      if (A) { wood.forEach((m, i) => { m.visible = true; delete m.updateMatrixWorld; }); wnDeckCull = cull; wnWoodshopView = view; wnDeckView.at = 0; }
+      else { wnDeckCull = () => {}; wnWoodshopView = () => {}; wnDeckView.hidden.forEach(m => wsSetModelLayer(m, false)); wnDeckView.hidden.clear(); wood.forEach(m => { m.visible = false; m.updateMatrixWorld = () => {}; }); }
     };
     const med = v => { v = v.slice().sort((a, b) => a - b); return v[v.length >> 1]; }, T = SEATS.map(() => ({ A: [], B: [], dA: [], dB: [] }));
     for (let i = 0; i < ROUNDS; i++) for (const k of i % 2 ? ['A', 'B'] : ['B', 'A']) {

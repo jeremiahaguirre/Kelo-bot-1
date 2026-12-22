@@ -1526,7 +1526,7 @@ function flSeen(obj) {
 // The last run's parts pallet, its parts long built in: away once nobody sees it (at once where the next one stands)
 const flRetiring = [];
 function flRetire(old, at = null) {
-      if (!old || !old.parent) return;
+      if (!old || !old.parent || old.userData.own) return;   // (one of the stack's own is never taken away: js/emptypallets.js)
       const S = WORKSHOP_SITE, there = at && old.parent === scene && Math.hypot(old.position.x - S.x - at.x, old.position.z - S.z - at.z) < 2;
       if (there || !flSeen(old)) old.parent.remove(old); else flRetiring.push(old);
     }
@@ -1544,10 +1544,20 @@ function flStagePallet(plan, what) {
         return old;
       }
       flRetire(old, plan.stage);
+      const y = plan.floorY !== undefined ? plan.floorY : wsGroup.position.y + WS_F1;
+      // (one of the stack's own stands there: that one, with what has been put on it)
+      const own = flSkidLoad(what) || typeof flOwnAt !== 'function' ? null : flOwnAt(WORKSHOP_SITE.x + plan.stage.x, WORKSHOP_SITE.z + plan.stage.z, y);
+      if (own) {
+        if (own.userData.rec.what !== what && !plan.sheet) flPalletGoods(own, what);
+        delete own.userData.waitingAt;
+        forkliftPartsPallet = own;
+        workshopTrip.forkliftPallet = own;
+        return own;
+      }
       const pallet = palletModel(what, plan.sheet ? { sheet: plan.sheet } : {});
       pallet.scale.setScalar(FORKLIFT_SCALE);
       pallet.userData.isPallet = true;
-      pallet.position.set(WORKSHOP_SITE.x + plan.stage.x, plan.floorY !== undefined ? plan.floorY : wsGroup.position.y + WS_F1, WORKSHOP_SITE.z + plan.stage.z);
+      pallet.position.set(WORKSHOP_SITE.x + plan.stage.x, y, WORKSHOP_SITE.z + plan.stage.z);
       pallet.rotation.y = Number.isFinite(plan.stageRy) ? plan.stageRy : plan.legs[0].poses[plan.legs[0].poses.length - 1].ry;
       scene.add(pallet);
       forkliftPartsPallet = pallet;
@@ -1564,7 +1574,9 @@ function flWaitingPallet(what, sheet = null) {
       const old = forkliftPartsPallet;
       if (old && old.parent === scene && old.userData.waitingAt && Math.hypot(old.userData.waitingAt.x - stage.x, old.userData.waitingAt.z - stage.z) < 0.01) {
         // (the sheet goes onto it now, as he loads it: setDown in flSupplyDeliveryRun)
+        if (old.userData.own && !sheet && old.userData.rec.what !== what) { flPalletGoods(old, what); flOwnStands(old, what); old.userData.waitingAt = { x: stage.x, z: stage.z }; }
         if (sheet) flPalletSheet(old, flSheetSpec(sheet));
+        if (sheet && old.userData.own) flOwnStands(old, what);
         return old;
       }
       flRetire(old, stage);
@@ -1647,7 +1659,7 @@ async function forkliftRunPlan(v, plan, p, what, say0) {
           // (empty: the forks 15 cm up on the way, down again before they go in or as it parks)
           if (leg.kind === 'drive' && !leg.loaded && mesh.userData.carriage && mesh.userData.carriage.position.y < FL_EMPTY_H - 0.01) await mast(FL_EMPTY_H);
           // (into a pallet, or over a beam with one: it stops short, sets the forks to the height, and creeps in)
-          const raised = next.kind === 'lower' && Number.isFinite(next.y) && next.y - home > 0.3;
+          const raised = next.kind === 'lower' && Number.isFinite(next.y) && next.y - home > 0.1;
           if (leg.kind === 'drive' && (next.kind === 'lift' || raised)) {
             const [far, near] = flSplitIn(leg.poses, next.kind === 'lift' ? pallet : null);
             if (far.length > 1) await drive(far, leg);
@@ -1698,13 +1710,15 @@ async function forkliftRunPlan(v, plan, p, what, say0) {
         } else if (leg.kind === 'lower') {
           say(leg.say ? `Forklift: ${leg.say.toLowerCase()}` : `Forklift: setting the ${what} down ${plan.pd ? `at P/D ${plan.pd}` : 'by the build'}`);
           const y = Number.isFinite(leg.y) ? leg.y : home, at = await flSetDown(v, pallet, y);
-          high = y - home > 0.3;
+          high = y - home > 0.1;
           // (a sheet still on it is in the record, to be drawn there again after a reload: flRestoreSheetPallets)
           const shu = pallet.children && pallet.children[8] && pallet.children[8].userData && pallet.children[8].userData.sheet;
           const now = { what: leg.what || what, x: at.x, z: at.z, ry: at.ry, at: Date.now(), ...(leg.floor ? { floor: leg.floor } : {}), ...(shu ? { sheet: { ...shu } } : {}), ...(leg.rec || {}) };
           const list = (state.workshop.pallets = state.workshop.pallets || []), i = rec ? list.indexOf(rec) : -1;
           if (i >= 0) list.splice(i, 1);
           rec = null;
+          // (one of the stack's own keeps its own record, whatever it stands beside: js/emptypallets.js)
+          if (pallet.userData.own) flOwnStands(pallet, now.what, plan.down ? (/empty pallet/.test(now.what) ? {} : { part: true }) : plan.pd ? { pd: plan.pd } : p && p.bom && p.site ? { build: p.id } : {});
           if (leg.onDown) leg.onDown(now, pallet);
           if (!leg.unrecorded) list.unshift(now);
           flPalletsTrim(list);
@@ -2310,21 +2324,23 @@ async function forkliftSupplyDelivery(pdKey, what, setDown = null, opts = {}) {
       const sheet = opts && opts.sheet ? flSheetSpec(opts.sheet) : null, unSheet = flUseSheet(sheet);
       try { return await flSupplyDeliveryRun(pdKey, what, setDown, sheet); } finally { unSheet(); restore(); }
     }
-async function flSupplyDeliveryRun(pdKey, what, setDown, sheet = null) {
-      const S = WORKSHOP_SITE, park = typeof workshopHangarBays === 'function' && workshopHangarBays('parking')[0];
-      if (!park) return false;
+// The stop on foot before the run: the load goes onto the pallet in parking bay 1. (waited: without setDown it stood there already)
+function flLoadStop(what, sheet = null, setDown = null, waited = false) {
+      const S = WORKSHOP_SITE, park = workshopHangarBays('parking')[0];
       // (he stands on the bay's north side, where the forks come in, a pallet's half length and a step off it)
-      const stand = { x: park.x - S.x, z: park.z - S.z - (FL_SIZE.loadHalf.x + 0.7) };
-      const before = [{ stand, floor: 1, act: async ctx => {
-        // (the pallet is drawn in the bay under the load from this moment, and is the one the forklift lifts)
+      return { stand: { x: park.x - S.x, z: park.z - S.z - (FL_SIZE.loadHalf.x + 0.7) }, floor: 1, act: async ctx => {
+        // (the load is on the pallet from this moment, and that pallet is the one the forklift lifts)
         flWaitingPallet(what, sheet);
-        const carrier = flSkidLoad(what) ? 'skid' : 'pallet';
-        if (setDown) { ctx.say(`Loading the ${what} onto the ${carrier}`, `Putting the ${what} on the ${carrier} in parking bay 1 for the forklift.`); setDown(); }
-        else ctx.say(`The ${what} on the ${carrier}`, `The ${what} ${flAre(what) === 'are' ? 'have' : 'has'} been waiting in the hangar by parking bay 1. On the ${carrier} with it, and up it goes.`);
+        const carrier = flSkidLoad(what) ? 'skid' : 'pallet', are = flAre(what) === 'are';
+        if (setDown || !waited) { ctx.say(`Loading the ${what} onto the ${carrier}`, `Putting the ${what} on the ${carrier} in parking bay 1 for the forklift.`); if (setDown) setDown(); }
+        else ctx.say(`The ${what} on the ${carrier}`, `The ${what} ${are ? 'have' : 'has'} been waiting in the hangar by parking bay 1. On the ${carrier} with ${are ? 'them' : 'it'}, and up ${are ? 'they go' : 'it goes'}.`);
         if (typeof tripPause === 'function') await tripPause(1500);
         return true;
-      } }];
-      return forkliftNorthBuildingDelivery(pdKey, what, { what, before, sheet });
+      } };
+    }
+async function flSupplyDeliveryRun(pdKey, what, setDown, sheet = null) {
+      if (typeof workshopHangarBays !== 'function' || !workshopHangarBays('parking')[0]) return false;
+      return forkliftNorthBuildingDelivery(pdKey, what, { what, before: [flLoadStop(what, sheet, setDown, true)], sheet });
     }
 
 // --- Out along the haul road to the big hangar ---------------------------------------------------------

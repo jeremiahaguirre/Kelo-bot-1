@@ -61,7 +61,7 @@ function keloLongKind(obj) {
       return (u.longKind = k ? k.kind : keloLongBar(obj) ? 'bar' : null);
     }
 // A plank, a pipe, a pole: at its real size longer than he can hold between his palms, and slim. (metres)
-const KELO_BAR = { long: 1.25, slim: 0.42 };
+const KELO_BAR = { long: 1.25, slim: 0.42, board: 0.62 };   // (board: a surfboard, stood on its tail and leaned ahead of him too: across him it goes through no door)
 function keloLongBar(obj) {
       const m = obj.userData.realSize ? 1 : typeof itemRealLong === 'function' ? itemRealLong(obj) / ITEM_LIFE_SCALE : 0;   // (metres to one of its units)
       if (!m || !obj.userData.realSize && m * ITEM_LIFE_SCALE === 1 || obj.userData.ownSize || !obj.children.length) return false;
@@ -72,7 +72,7 @@ function keloLongBar(obj) {
       obj.position.copy(p); obj.quaternion.copy(q);
       if (parent) parent.add(obj);
       obj.updateMatrixWorld(true);
-      return s[0] > KELO_BAR.long && s[1] < KELO_BAR.slim;
+      return s[0] > KELO_BAR.long && s[1] < (/surf ?board|long ?board|paddle ?board/i.test(obj.userData.itemName || '') ? KELO_BAR.board : KELO_BAR.slim);
     }
 
 // The tool's own shape, in its model's units: its long axis toward the head, two points on the middle of the

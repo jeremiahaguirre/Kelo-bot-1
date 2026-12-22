@@ -737,6 +737,8 @@ function tripCamClaimsNow() {
         tripCam.watching = mode === 'follow' || Math.hypot(controls.target.x - o.x, controls.target.z - o.z) < 40;
       }
       const own = trip.active || tripCam.on || Date.now() < tripCam.releaseUntil;
+      // (following him on a floor above ground: over his shoulder like anywhere else, js/followcam.js)
+      if (mode === 'follow' && typeof fcamViewOn === 'function' && fcamViewOn() && !(trip.active && trip.cutLevel > 0)) return false;
       if (mode === 'follow') return own;
       if (mode === 'eyes' || mode === 'visit' || mode === 'bird' || CAMERA_PRESET_VIEWS[mode]) return false;
       if (!tripCam.watching || tripCam.userAt >= tripCam.tripAt) return false;
@@ -750,6 +752,14 @@ function tripCamSettled() {
     }
 
 function basementCameraUpdate() {
+      const own = basementCameraOwn();
+      // (handing the view back: Explore/Follow carries on from where the camera is, not from where it left it,
+      // which jumped the view up to 15 u)
+      if (tripCam.owned && !own && typeof exploreCam !== 'undefined') exploreCam.driving = false;
+      tripCam.owned = own;
+      return own;
+    }
+function basementCameraOwn() {
       if (!keloGroup || !basementCamClaims()) { tripCam.on = false; tripCam.lastF = null; return false; }
       // Eased by time, so it moves at the same pace however fast the frames come
       const now = performance.now();
@@ -759,6 +769,13 @@ function basementCameraUpdate() {
       const trip = indoorTrip;
       if (trip.active && trip.site) {
         if (!tripCam.on) { tripCam.on = true; tripCam.offset = camera.position.clone().sub(controls.target); }
+        // In the Workshop the view is on him (his hands and the work), with the spring arm (js/explore.js
+        // exploreArm) keeping the lens in front of the walls, decks, machines and pillars between: the eased
+        // lens is kept apart (tripCam.want) and the arm draws the shown one in from it
+        const arm = !trip.cutLevel && trip.site.key === 'workshop' && typeof exploreArm === 'function';
+        if (arm && !tripCam.want) { tripCam.want = camera.position.clone(); tripCam.arm = {}; }
+        if (!arm) tripCam.want = null;
+        const W = arm ? tripCam.want : camera.position;
         const o = trip.site.group.position, k = keloGroup.position;
         // The height the view goes by: his feet, except on an elevator ride, where it trails behind
         // the car (worked out from the ride itself, so it is smooth at any frame rate) and he is seen
@@ -783,7 +800,9 @@ function basementCameraUpdate() {
         } else {
           const dist = trip.site.camDist * (trip.site.key === 'storehouse' ? siteScale(trip.site) * 0.8 : 1);
           const ao = trip.site.key === 'storehouse' && typeof asrsActiveOrder !== 'undefined' && asrsActiveOrder && asrsActiveOrder.worldPos ? asrsActiveOrder.worldPos : null;
-          if (ao) {
+          if (arm) {
+            target = new THREE.Vector3(k.x, aim + 1.2, k.z);
+          } else if (ao) {
             target = new THREE.Vector3(k.x * 0.55 + o.x * 0.20 + ao.x * 0.25, aim + 1.1, k.z * 0.55 + o.z * 0.20 + ao.z * 0.25);
           } else {
             target = new THREE.Vector3(k.x * 0.6 + o.x * 0.4, aim + 1.2, k.z * 0.6 + o.z * 0.4);
@@ -793,14 +812,15 @@ function basementCameraUpdate() {
         // Riding an elevator: the view's height moves with f in the same frame (no swing that
         // catches up after); only the rest is eased
         if ((trip.ride || trip.rideTail > 0) && tripCam.lastF !== null) {
-          camera.position.y += f - tripCam.lastF;
+          W.y += f - tripCam.lastF;
           controls.target.y += aim - tripCam.lastAim;
         }
         tripCam.lastF = f;
         tripCam.lastAim = aim;
         controls.target.lerp(target, ease(4));
-        camera.position.lerp(pos, ease(2.2));
-        tripCam.err = camera.position.distanceTo(pos);
+        W.lerp(pos, ease(2.2));
+        tripCam.err = W.distanceTo(pos);
+        if (arm) { tripCam.arm = tripCam.arm || {}; tripCam.arm.held = Boolean(trip.ride || trip.rideTail > 0); tripCamArm(W, dt); }
         return true;
       }
       tripCam.lastF = null;
@@ -808,11 +828,26 @@ function basementCameraUpdate() {
       if (tripCam.on) { tripCam.on = false; tripCam.releaseUntil = Date.now() + 2500; }
       if (Date.now() < tripCam.releaseUntil && tripCam.offset) {
         const target = new THREE.Vector3(keloGroup.position.x, keloGroup.position.y + KELO_CHEST_Y, keloGroup.position.z);
+        // (going back out through the Workshop's door: still in front of its walls)
+        // (and until its lens is back where it would be without it: no jump as it is let go of)
+        const arm = typeof exploreArmHere === 'function' && (exploreArmHere(target.x, target.z) || Boolean(tripCam.want && tripCam.arm && !tripCam.arm.settled));
+        if (arm && !tripCam.want) { tripCam.want = camera.position.clone(); tripCam.arm = {}; }
+        const W = arm ? tripCam.want : camera.position;
         controls.target.lerp(target, ease(4));
-        camera.position.lerp(target.clone().add(tripCam.offset), ease(2.5));
+        W.lerp(target.clone().add(tripCam.offset), ease(2.5));
+        if (arm) { if (tripCam.arm) tripCam.arm.held = false; tripCamArm(W, dt); }
         return true;
       }
+      tripCam.want = null;
       return false;
+    }
+
+// The trip camera's lens drawn in by the spring arm from where it eases to (W), and the orbit controls'
+// least distance following it (they would push it straight back out, into the wall)
+function tripCamArm(W, dt) {
+      exploreArm(tripCam.arm || (tripCam.arm = {}), controls.target, W, dt, camera.position);
+      const least = typeof exploreCam !== 'undefined' && exploreCam.orbitMin !== undefined ? exploreCam.orbitMin : 4;
+      controls.minDistance = Math.min(least, camera.position.distanceTo(controls.target) * 0.98);
     }
 
 // Where he is saved while on a trip into the Storehouse or the Museum: at its door (the trip itself

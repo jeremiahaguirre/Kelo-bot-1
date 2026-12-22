@@ -135,8 +135,8 @@ function shaderWarmSeeThrough(meshes) {
       return shaderWarmTurned(meshes, m => !m.transparent, m => { m.transparent = true; }, m => { m.transparent = false; });
     }
 
-// Everything under `root` that has no shader yet, ready before it is shown: at most two new shaders a frame, then the
-// driver's work and the pictures. `dress(material, mesh)` gives the material it will really be drawn with (a loaded model's
+// Everything under `root` that has no shader yet, ready before it is shown: one new shader at a time, the next when the
+// driver has that one, then the pictures. `dress(material, mesh)` gives the material it will really be drawn with (a loaded model's
 // copies each get their own). The dressed ones come back: whoever keeps them keeps the shaders for every later copy.
 async function shaderWarmModel(root, dress = null) {
       const kept = [];
@@ -146,7 +146,7 @@ async function shaderWarmModel(root, dress = null) {
       try {
         while (todo.length) {
           const n = renderer.info.programs.length;
-          while (todo.length && renderer.info.programs.length < n + 2) {
+          while (todo.length && renderer.info.programs.length === n) {
             const o = todo.pop(), p = shaderWarmProxy(o);
             if (dress) {
               const own = m => { if (!done.has(m)) { const d = dress(m, o); done.set(m, d); kept.push(d); } return done.get(m); };
@@ -155,6 +155,7 @@ async function shaderWarmModel(root, dress = null) {
             if ([].concat(p.material).some(shaderWarmNeedsBuild)) shaderWarmCompile([p]);
           }
           await shaderWarmPause();
+          for (let i = 0; i < 40 && !shaderWarmLink(SHADER_WARM.LINK_MS); i++) await shaderWarmPause();
         }
         const mats = dress ? kept : [];
         for (let i = 0; i < 60; i++) {

@@ -51,7 +51,7 @@ describe('the pictures of his skins never hold up the game', () => {
     const by = {}; for (const w of g('work')) (by[w.frame] ||= new Set()).add(w.what);
     for (const [f, s] of Object.entries(by)) assert.equal(s.size, 1, 'frame ' + f + ': ' + [...s]);
     const n = {}; for (const w of g('work')) if (w.what === 'shader') n[w.frame] = (n[w.frame] || 0) + 1;
-    assert.ok(Math.max(...Object.values(n)) <= 2, 'at most two new shaders a frame');
+    assert.equal(Math.max(...Object.values(n)), 1, 'one new shader a frame');
   });
   it('stops with the menu closed and goes on where it was', () => {
     const g = make(); g('queueSkinThumbs(); run(9); open = false; run(100)');

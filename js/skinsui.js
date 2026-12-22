@@ -95,7 +95,7 @@ function skinFrameFigure(fig, yaw, canvas, ss, view) {
       S.cam.updateProjectionMatrix();
       return S;
     }
-// (at most two new shaders a frame; the first skin needs about seven)
+// (one new shader at a time, the next when the driver has that one; the first skin needs about seven)
 function* skinPrepareFigure(fig, yaw, canvas, ss = 2) {
       const S = skinFrameFigure(fig, yaw, canvas, ss, {}), todo = [], count = () => (renderer.info && renderer.info.programs ? renderer.info.programs.length : 0);
       fig.group.traverse(o => { if (o.isMesh && o.material) todo.push(o); });
@@ -103,7 +103,7 @@ function* skinPrepareFigure(fig, yaw, canvas, ss = 2) {
         const n = count(), was = renderer.getRenderTarget();
         try {
           renderer.setRenderTarget(S.rt);
-          while (todo.length && count() < n + 2) {
+          while (todo.length && count() === n) {
             const o = todo.pop();
             if (![].concat(o.material).some(m => renderer.properties.get(m).currentProgram === undefined)) continue;
             const one = Object.create(o), g = new THREE.Group();
@@ -113,6 +113,7 @@ function* skinPrepareFigure(fig, yaw, canvas, ss = 2) {
           }
         } finally { renderer.setRenderTarget(was); }
         yield 'shaders';
+        if (typeof shaderWarmLink === 'function') for (let i = 0; i < SKIN_SHADER_FRAMES && !shaderWarmLink(SHADER_WARM.LINK_MS); i++) yield 'link';
       }
     }
 function drawKeloFigure(fig, yaw, canvas, ss = 2, view = {}) {
@@ -165,7 +166,6 @@ function* skinThumbSteps(id) {
         fig = buildKeloFigure(id);
         yield 'build';
         yield* skinPrepareFigure(fig, 0.42, c);
-        if (typeof shaderWarmLink === 'function') for (let i = 0; i < SKIN_SHADER_FRAMES && !shaderWarmLink(SHADER_WARM.LINK_MS); i++) yield 'link';
         if (!drawKeloFigure(fig, 0.42, c)) return;
         yield 'draw';
         skinUI.thumbs.set(id, c.toDataURL('image/png'));

@@ -96,7 +96,7 @@ describe('shaders are ready before the first picture', () => {
       shaderWarmSeeThrough([{ material: wall }, { material: [wall, glass] }, { material: glass }, null]);`);
     assert.deepEqual([...g.run('made')], ['walltrue']); assert.equal(g.run('wall.transparent'), false); assert.equal(g.run('glass.needsUpdate'), undefined);
   });
-  it('a loaded model has its shaders and pictures before it is swapped in: two new shaders a frame, and they are kept', async () => {
+  it('a loaded model has its shaders and pictures before it is swapped in: one new shader a frame, and they are kept', async () => {
     const g = make();
     g.run(`keloShaderWarmup.frame = 4; var P = new Map(), of = o => { if (!P.has(o)) P.set(o, {}); return P.get(o); }, per = [], now = 0, target = [];
       programs.length = 0; renderer.properties.get = of; renderer.initTexture = x => { of(x).__version = x.version; };
@@ -108,7 +108,7 @@ describe('shaders are ready before the first picture', () => {
     for (let i = 0; i < 40 && !g.run('result'); i++) await settle();
     assert.equal(g.run('result.length'), 9);
     assert.deepEqual([...g.run('programs.map(p => p.key).sort()')], ['own0', 'own1', 'own2', 'own3', 'own4']);
-    assert.ok(Math.max(...g.run('per')) <= 2, 'new shaders a frame: ' + g.run('per'));
+    assert.ok(Math.max(...g.run('per')) <= 1, 'new shaders a frame: ' + g.run('per'));
     assert.ok(g.run('target.every(t => t === "post")'), 'for the picture the world is drawn into'); assert.equal(g.run('renderer.target'), null);
     assert.ok(g.run('result.every(m => P.get(m.map).__version === 1)'), 'pictures sent');
     // before the first picture, or with it switched off, it holds nothing up

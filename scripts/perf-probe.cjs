@@ -1,5 +1,6 @@
 // Freeze probe: load timings + long frames during free-will play, matched to CPU-profile samples.
 //   Usage: npm run build:site, then node scripts/perf-probe.cjs _site <outDir> [playMs] [graphics|-] [chunkMs]. MODE=nodraw (default) skips GL draws (headless draws on the CPU); TINY=0 keeps the real drawing buffer. JS ms are a lower bound; GPU time is not measured.
+// PLAY_SCRIPT=file runs it in the page as play starts (scripts/perf-busy-session.js; scripts/play-events.js with PLAY_SET); SETTLE_MS caps the wait after loading.
 //   node freeze-probe.cjs <siteDir> <outDir> [playMs] [graphics|-] [chunkMs]
 const path = require('path'), fs = require('fs'), http = require('http');
 const { createRequire } = require('module');
@@ -251,7 +252,7 @@ function analyseProfile(profile, calibPageT, longFrames, longTasks, agg) {
   await page.waitForFunction(() => { return typeof renderer !== 'undefined' && renderer && renderer.domElement.style.opacity === '1'; }, null, { timeout: 300000, polling: 200 }).catch(() => {});
   const visibleMs = Date.now() - tNav;
   // settled: model queue empty and no long task for 5 s
-  await page.waitForFunction(() => { const P = window.__fp; const lastLt = P.lt.length ? P.lt[P.lt.length - 1].s + P.lt[P.lt.length - 1].d : 0; return (typeof realModelQueue === 'undefined' || (realModelQueue.length === 0 && realModelLoading === 0)) && performance.now() - lastLt > 5000; }, null, { timeout: 90000, polling: 500 }).catch(() => log('settle wait timed out (90 s cap)'));
+  await page.waitForFunction(() => { const P = window.__fp; const lastLt = P.lt.length ? P.lt[P.lt.length - 1].s + P.lt[P.lt.length - 1].d : 0; return (typeof realModelQueue === 'undefined' || (realModelQueue.length === 0 && realModelLoading === 0)) && performance.now() - lastLt > 5000; }, null, { timeout: Number(process.env.SETTLE_MS) || 90000, polling: 500 }).catch(() => log('settle wait timed out'));
   const settledMs = Date.now() - tNav;
   if (ONLY === 'load') await page.waitForTimeout(Math.max(0, visibleMs + (Number(process.env.LOAD_MS) || 45000) - settledMs));   // the first 45 s after the world appears
   const loadInfo = await page.evaluate(() => ({ warmupMs: typeof keloShaderWarmup !== 'undefined' ? keloShaderWarmup.ms : null, warmT0: typeof keloShaderWarmup !== 'undefined' ? keloShaderWarmup.t0 : null, parallel: typeof keloShaderWarmup !== 'undefined' ? keloShaderWarmup.parallel : null, firstRaf: window.__fp.firstRaf, lt: window.__fp.lt.slice(), long: window.__fp.long.slice(), graphics: typeof graphicsLevel !== 'undefined' ? graphicsLevel : '?', level: typeof perfActiveLevel === 'function' ? perfActiveLevel() : '?', gl: (() => { try { const g = renderer.getContext(); const d = g.getExtension('WEBGL_debug_renderer_info'); return d ? g.getParameter(d.UNMASKED_RENDERER_WEBGL) : '?'; } catch (e) { return '?'; } })(), progs: renderer.info.programs.length, tex: renderer.info.memory.textures, geo: renderer.info.memory.geometries, nowMs: performance.now(), lsBytes: (() => { let n = 0; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); n += k.length + (localStorage.getItem(k) || '').length; } return n; })() }));

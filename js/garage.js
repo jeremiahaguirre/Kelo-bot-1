@@ -149,13 +149,13 @@ function garageConditionHtml() {
 // --- The lift and the vehicle on it -------------------------------------------------------------------
 // Raise the lift his vehicle is on (js/garagehall.js) to height h above the floor
 function liftTo(ctx, h, ms = 2500) { return hallLiftTo(ctx, h, ms); }
-function garageTripVehicle() { return (typeof wnTrip !== 'undefined' && wnTrip.vehicle) || workshopTrip.vehicle; }
 
 // --- A wheel or rotor in his hands ---------------------------------------------------------------------
 // Taken off the car (or out of a machine) and carried to the next machine, where the machine's own copy shows from
 // the frame his hands let go of it (js/kelo-handoff.js). (Jeremiah: "his hands are empty"; the wheel was shown and
 // hidden on each machine while he stood there with nothing.) Without the hand-off code the parts show as before.
 function garageCanCarry() { return typeof setCarriedObject === 'function' && typeof keloHandoffSettled === 'function' && typeof keloHandoffDispose === 'function'; }
+function garageTripVehicle() { return (typeof wnTrip !== 'undefined' && wnTrip.vehicle) || workshopTrip.vehicle; }
 // The side of the car on the lift nearest him, at wheel height (where a wheel or rotor comes off and goes back on)
 function garageCarSide() {
       const v = garageTripVehicle(), mesh = v && typeof vehicleMeshes !== 'undefined' && vehicleMeshes[v.id];

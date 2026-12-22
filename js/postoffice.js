@@ -66,11 +66,8 @@ function waitForArrival(timeoutMs = 15000) {
           // Hand off to the interior wait as soon as he enters the building (there: true).
           const entered = state.isCollectingMail && mailOfficeVisit() &&
             state.targetPos.x === TOWN_LOCATIONS.post_office.x && state.targetPos.z === TOWN_LOCATIONS.post_office.z;
-          // (the answer always takes a turn of the clock, also when he is there already: a caller that asks again
-          // and again until something else changes would otherwise never let the page do anything else)
-          const answer = v => setTimeout(() => resolve(v), 0);
-          if (entered) answer(true);
-          else if (d < arrivalNear(state.targetPos) || Date.now() - started > timeoutMs) answer(keloArrivedAt(goal, 0.3));
+          if (entered) resolve(true);
+          else if (d < arrivalNear(state.targetPos) || Date.now() - started > timeoutMs) resolve(keloArrivedAt(goal, 0.3));
           else setTimeout(check, 250);
         };
         check();

@@ -932,7 +932,13 @@ const interiorBaseWait = typeof waitForArrival === 'function' ? waitForArrival :
 if (interiorBaseWait) {
   waitForArrival = async function (timeoutMs = 15000) {
     const key = interiorKeyForTarget(state.targetPos);
-    if (!key) return interiorBaseWait(timeoutMs);
+    if (!key) {
+      // (the answer always takes a turn of the clock, also when he is there already: a caller that asks again and
+      // again until something else changes would otherwise never let the page do anything else)
+      const there = await interiorBaseWait(timeoutMs);
+      await tripPause(0);
+      return there;
+    }
     interiorLastExit = null;
     try {
       let v = interiorVisitNow;

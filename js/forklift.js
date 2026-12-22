@@ -2473,12 +2473,17 @@ function flPosesAlong(start, points, endRy, hit) {
 // The game's own route for the forklift between two world points (as if he were driving it)
 function flRoadRoute(v, from, to) {
       if (typeof drvFindPath !== 'function') return null;
-      const was = { riding: state.riding, mode: state.ridingMode };
+      const was = { riding: state.riding, mode: state.ridingMode, ry: state.botRotY, spot: drvState.turnSpot };
+      const there = p => Boolean(p && p.length && Math.hypot(p[p.length - 1].x - to.x, p[p.length - 1].z - to.z) < 1);
       state.riding = v.id; state.ridingMode = 'land';
       let path = null;
-      try { path = drvFindPath(from, to); } catch (e) { path = null; }
-      state.riding = was.riding; state.ridingMode = was.mode;
-      return path && path.length && Math.hypot(path[path.length - 1].x - to.x, path[path.length - 1].z - to.z) < 1 ? path : null;
+      try {
+        path = drvFindPath(from, to);
+        // (facing away from the way, a vehicle that cannot turn where it stands is sent to a spot where it can, and the
+        // way ends there; these poses turn on the spot, so it is asked again facing another way)
+        for (let i = 0; i < 4 && !there(path) && drvLastRoute && drvLastRoute.turnSpot; i++) { state.botRotY = i * Math.PI / 2; path = drvFindPath(from, to); }
+      } catch (e) { path = null; } finally { state.riding = was.riding; state.ridingMode = was.mode; state.botRotY = was.ry; drvState.turnSpot = was.spot; }
+      return there(path) ? path : null;
     }
 
 // The game's route between two world points made into checked poses. Where a pose touches something

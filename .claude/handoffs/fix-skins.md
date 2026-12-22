@@ -1,33 +1,39 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
-Branch fix/skins (Skins #5 -> #6), work at 3191a43. origin/main merged at 54cfb98c only; fix/skins-b eee6315 is merged in. Jeremiah's words: CLAUDE.md, the Skins line.
+Branch fix/skins (Skins #6 -> #7), work at 3eb50efa plus this note. trial/sixtythird is merged in. Jeremiah's words: CLAUDE.md, the Skins line.
 
-## Jeremiah
-- The look of all 15 legendary skins is approved (Sunflower and sheet 2 "All seven are good", sheet 3 "All three are good"). They must keep looking the same. Going live is a separate yes.
-- The 14 others: only better made, not new bodies; the approved ones stay recognisable. He has not seen after/blender-others-1.jpg and -2.jpg yet; he gets one sheet when all 14 stand. Boombox's chest is now the boombox itself: ask the coordinator if that is too much of a new body.
-- Coordinator: Phoenix 1.17 and Dragon 1.21 on Low are fine if the whole frame costs at most 3 % more than with Classic; Balanced and High must come down the same way. The missing sky-light rim (js/look.js) stays as it is.
+## Jeremiah (through the coordinator)
+- The look of all 30 is approved, Boombox included: "and the skins look good, just make sure they are perfect". No new designs, only flaws out. Going live is a separate yes.
 
-## Done (26 of 30 are files: Classic, the 15 legendary, 10 others)
-- Cost. js/kelo-model.js: keloSkinJoin joins lacquer too, keloSkinFar draws a lighter list of triangles under 150 px a unit, keloSkinOnePicture reads one picture once. tools/blender/kelo/far.py (run by save()) trims each file and makes that list: every corner left out stays within 2.8 mm and 6 degrees (14 where matt: MATT, LIT there). Limits on distance alone smoothed ribs away: do not go back to that.
-- Low, times the drawn Classic: classic 0.7, obsidian 0.5, racer, taxi, roller, aurora, spark 0.9, frost 1.05, copper 1.1, phoenix 1.17, ember 1.21, aegis 1.22, nebula 0.86, clockwork 1.00, pilot 0.91, surfer 1.00, diver 0.87, maple 1.13, spy 0.86, wizard 1.02, detective 0.87, boombox 1.00, ranger 0.83, rescue 0.88 (spread +-0.15, software GL).
-- Before/after at the switching size: at most 1.1 % of pixels off, all edges (after/cost-before-after.jpg).
-- BUG-234 (skinlib bury, keloSkinReadFile), tested. Lightning Bot folds to 0.36 m a side; seen live through his door and in bed.
-- One room for all skins folded: 0.38 m side, 0.36 behind, 0.43 in front, 1.85 high (tests/skin-attach.test.js ROOM; scripts/skin-size.cjs prints it). Skins with `wide: true` also fold beside something solid outside, through solidRoom/solidAround of js/solid.js once that is there (skinBeside, js/skins.js): not seen live, solid.js is not on this branch.
-- tools/blender/kelo/clothes.py: shared cloth helpers; dress() puts what stands proud of the chest on the group 'dress', hidden under an LA jacket (`under: ['dress']`; `shape.torso` is what the jacket is cut to).
-- tests/skin-attach.test.js 160 of 160 at 3191a43. test:affected 46 files passed before Knight, not run since.
+## Done
+- All 30 are files. BUG-248: LA tops closed at both shoulders, 30 skins, 16 poses (js/lashops.js laTopMeshes, js/skins.js skinUnder; tests/la-jacket-fit.test.js 31 of 31). clothes.py dress(also=...) names small parts that go under a jacket with what they hang on.
+- Cloth stays on its own side of his legs (skinClothLegs, skinClothOff); in node a third of the old time.
+- Whole frame, most of any skin over Classic: Low 2.8 %, Medium 2.9 %, High 2.4 % (Dragon), software GL, before the glove and cab changes. Trimmed against untrimmed close up: no loss seen in the six that differed most (after/trim-close-before-after.jpg).
+- Hood on all 30 with fix/weld-look 9ce75aa4 merged in a throwaway tree: fits. Gloves refit when the sleeve changes (js/weldgloves.js, Workshop's file; BUG-198); parts `cuffL`, `cuffR` (Wizard, Ice King, Lightning Bot) are not drawn under gloves.
+- Lightning Bot in the pickup, seen live: nothing through the roof. The folded room is in docs/COLLISION.md.
 
 ## Next
-1. The last four: twirl (Dancer), explorer (Astronaut), kitbot (Space Cat), marshmallow. Approved: keep them recognisable, heads about 0.38 u half wide (now 0.55: arms go into them), slimmer pads. Read their `shape` and `parts` in js/skins.js; examples of dressed ones: skins/okanagan_pine.py, hollywood_noir.py. `node` for what moves, and a hat or horns that lie down with R.hat.
-2. One sheet for Jeremiah of all 14 (command below; "one pose at work" was asked for: view reach).
-3. Whole frame in ms, Classic against each legendary skin, normal camera, Low, Balanced, High, in turns: skin-frames.cjs hides the world, so it needs a mode that does not. Then Balanced and High down (last measured before the final trims: Phoenix 1.5, Dragon 1.3 to 1.6).
-4. Merge trial/sixtyfirst; write the ROOM numbers into docs/COLLISION.md (it comes with the trial). Welding hood from fix/weld-look (BUG-237): skin-wear.cjs with SHOTS=hood,torch on all.
-5. Full gates on a clean checkout, an old save with three skins, a skin change at home and in LA, never without a body, both builds, phone size. READY with the sha. Update GEMINI.md section 5.
+1. Coordinator's nine flaws from the sheet (check each close up, some may be the light); pictures of each before and after:
+   1. Wizard: stars on the FRONT of the hat half sunk; the hat band breaks when he sits.
+   2. Detective: white mouth drawn across the moustache; red and white specks where tie and shirt end above the belt; dark splinters at the collar; the coat's lower edge at the back crooked.
+   3. Boombox: a crease in the shading of the flat back panel.
+   4. Space Cat: pink rim of the visor jagged. Park Ranger: rough edge round the face; the brown chest strap ends in the air above the belt.
+   5. Snow Rescue: the fur round the hood looks like thorns, make it soft; dark flecks on the pack.
+   6. Marshmallow: badge and pocket stand off the sweater walking and sitting; he has no mouth: a small friendly one like the others.
+   7. Diver: the single bubble beside the helmet looks like a fault: a few clear small ones now and then, or none.
+   8. Surfer: the board's back flickers in dots from the side. Astronaut, Dancer: from the side the eyes stand off the head as discs.
+   9. Blush on Surfer, Ranger, Detective, Wizard, Snow Rescue lies half over the rim: wholly on the face.
+2. The same close look at all 30: 8 sides, near; standing, walking, sitting, arm up, waving, in the cab, tool in hand, welding hood; day and night; Low and High. Sunk or floating parts, jagged edges, flicker, holes, shading creases, cloth through the body, open joints. What can be measured (parts off the body, two faces at one depth, normals) goes into a test over all 30. Send the coordinator a list per skin "found, cured".
+3. Merge trial/sixtyfifth (4770c749) or newer; frame cost again on all three levels; an old save with a worn skin; a skin change at home and in LA; phone size; full gates on a clean checkout; both builds; GEMINI.md; READY with the sha.
 
 ## Open findings
-- Unverified: a real graphics card, close-up before/after since far.py trims the full models too (compared at play size only), a cab with Lightning Bot, phone and Windows, a skin change in LA.
-- LA jacket (js/lashops.js, not ours): the shoulder tops stay bare on every skin, Classic too: its sleeves are open tubes.
-- Pictures: run skin-sheets with nothing beside it, both builds at once, or the light differs.
+- `npm run test:affected` at 3eb50efa: one failure, "no typeof guard names something that exists nowhere": solidRoom, solidAround (js/skins.js:225). js/solid.js, which has both, is in trial/sixtyfifth: the merge should cure it. Not proven.
+- With solid.js there, `wide` skins fold beside solid things (skinBeside): never seen live.
+- Lead for 8 and 9: eyes, mouth and cheeks are made in js/kelo-body.js 583-630 from `shape` (eyes.lift, phi, cheekDy); flat discs on a round head.
+- With a tee the shoulder parts of Knight, Galaxy, Phoenix show over the short sleeve: left so on purpose.
+- Not seen: a real graphics card, phone, Windows, a skin change in LA, full gates since the merge of the trial.
 
 ## Commands
-- Needs `npm ci`, `apt-get install -y blender python3-numpy`. Build: `scripts/skin-build.sh <ids>` (also says what floats). Then `npm run build:site`.
-- Cost: `ROUNDS=9 node scripts/skin-frames.cjs _site fast|balanced|high <ids>`. Same picture: `PNG=1 SIZE=370 COLS=7 VIEWS=angle,back node scripts/skin-sheets.cjs <site> <dir> high <ids>` for both builds, then `scripts/skin-same.py`.
-- Sheet: `SIZE=400 COLS=5 VIEWS=angle,side,back,walk,sit,shoulderup node scripts/skin-sheets.cjs _site <dir> high <ids>`, then `scripts/skin-sheet.py <dir> <out.jpg> "<Names>"`. Worn things: `SHOTS=hood,torch,hat,seat node scripts/skin-wear.cjs _site <out.jpg> <ids>`.
+- `npm ci`, `apt-get install -y blender python3-numpy python3-pil`. `scripts/skin-build.sh <ids>` (also says what floats), then `npm run build:site`.
+- Pictures: `FLOOR=1 SIZE=640 COLS=6 VIEWS=face,shoulder,feet,hands,sitfront,walkfront,back LIGHTS=day,night node scripts/skin-sheets.cjs _site <dir> high <ids>`; same picture of two builds: PNG=1, then `scripts/skin-same.py a.png b.png out.jpg 640 6`. Jeremiah's sheet: `CROP=0.7 python3 scripts/skin-sheet.py`.
+- Worn things: `SHOTS=hood,torch,glove,jacket,jacketup,jacketglove,tee node scripts/skin-wear.cjs _site <out.jpg> <ids>`. Cab: `MS=200000 node scripts/skin-live.cjs _site <out.jpg> cab spark`. Cost: `MS=45000 node scripts/skin-wholeframe.cjs _site fast|balanced|high`.
+- A `#` comment in the middle of a skin script's line swallows the parts after it.

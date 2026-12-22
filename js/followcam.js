@@ -498,15 +498,21 @@ function fcamWallAt(cast, S, yaw, pitch, dist) {
   return Math.max(at(0, FCAM_WALL_UP), w) - EXPLORE_ARM_KEEP - 0.1;
 }
 
-// His house, the cafe, NetNode and the Post Office are one room each, of a known size: the room's box in the world
+// His house, the cafe, NetNode, the Post Office, the Storehouse (in front of its racks) and the Museum are one room each, of a known size: the room's box in the world
 // (the walls' insides and the ceiling) when he is in it, else null. The rays above take a window or the open door for
 // no wall at all, and in a room this small the view hangs on it
-const FCAM_ROOMS = ['house', 'cafe', 'cyber', 'post_office'], fcamRooms = {};
+const FCAM_ROOMS = ['house', 'cafe', 'cyber', 'post_office', 'storehouse', 'museum'], fcamRooms = {};
 function fcamRoomBox(key) {
   if (key === 'house') {
     if (typeof HOUSE === 'undefined') return null;
     const w = HOUSE.w / 2 - 0.2, d = HOUSE.d / 2 - 0.2;
     return { x0: HOUSE.x - w, x1: HOUSE.x + w, z0: HOUSE.z - d, z1: HOUSE.z + d, y0: HOUSE.floorY, y1: HOUSE.floorY + HOUSE.wallH };
+  }
+  if (key === 'storehouse' || key === 'museum') {
+    const s = typeof basementSite === 'function' ? basementSite(key) : null;
+    if (!s) return null;
+    const o = s.group.position, k = siteScale(s), w = (s.w / 2 - 0.15) * k, d = (s.d / 2 - 0.15) * k, store = key === 'storehouse';
+    return { x0: o.x - w, x1: o.x + w, z0: store ? o.z + (STOREHOUSE_RACK_Z + 0.3) * k : o.z - d, z1: o.z + d, y0: o.y + s.floorY * k, y1: o.y + (store ? STOREHOUSE_MODEL.wallH : 0.5 + MUSEUM.wallH) * k };
   }
   const room = typeof interiorRooms !== 'undefined' ? interiorRooms[key] : null;
   if (!room) return null;

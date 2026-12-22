@@ -485,13 +485,22 @@ function interiorBuildInside(key) {
     }
 
 // --- The room's light: on while he is in it --------------------------------------------------
-// One lamp for the three rooms (he is in one at a time), shown only during a visit: it takes the place of one of
+// One lamp for the three rooms, the Storehouse and the Museum's ground floor (he is in one at a time), shown only during a visit: it takes the place of one of
 // the stand-ins js/shaderwarm.js keeps, so the number of lights, and with it every shader, stays as it was.
 // It comes up and goes down over about half a second.
-const INTERIOR_LAMP = { cafe: 0xffd9a8, cyber: 0xdfeaff, post_office: 0xfff0d8, up: 0.5, down: 0.35 };
+const INTERIOR_LAMP = { cafe: 0xffd9a8, cyber: 0xdfeaff, post_office: 0xfff0d8, storehouse: 0xf1f5ff, museum: 0xfff3e0, up: 0.5, down: 0.35, power: { cyber: 2.6, storehouse: 2.4, museum: 0.9 } };   // power: NetNode's walls, floor and desks are near black, the same lamp left the room in the dark
 let interiorLamp = null;
+function interiorLampKey() {
+      const v = interiorVisitNow, room = v && interiorRooms[v.key];
+      if (room && room.inside && room.inside.visible) return v.key;
+      const t = typeof indoorTrip !== 'undefined' && indoorTrip.active && !indoorTrip.cutLevel && indoorTrip.site;
+      if (!t || !(t.key === 'storehouse' || t.key === 'museum') || !indoorTrip.pos) return null;
+      // (once he is in: it shines out through the open bay)
+      const b = fcamRoomBox(t.key), p = indoorTrip.pos;
+      return b && p.x > b.x0 && p.x < b.x1 && p.z < b.z1 && p.z > b.z0 - 3 ? t.key : null;
+    }
 function interiorLampFrame(now) {
-      const v = interiorVisitNow, room = v && interiorRooms[v.key], on = Boolean(room && room.inside && room.inside.visible);
+      const key = interiorLampKey(), on = Boolean(key);
       if (!interiorLamp) {
         if (!on || typeof KELO_LIGHTING === 'undefined') return;
         interiorLamp = new THREE.PointLight(0xffffff, 0, 11, KELO_LIGHTING.lamps.townRoom.decay);
@@ -502,15 +511,16 @@ function interiorLampFrame(now) {
       const L = interiorLamp, U = L.userData, dt = Math.min(0.1, Math.max(0, (now - (U.at || now)) / 1000));
       U.at = now;
       if (!on && !L.visible) return;
-      if (on && U.key !== v.key) {
-        const S = INTERIOR_SPECS[v.key], k = interiorScale(v.key), p = interiorPoint(v.key, { x: 0, z: 0, y: S.H - 0.45 });
-        U.key = v.key; U.k = 0;
-        L.position.set(p.x, p.y, p.z);
-        L.distance = Math.hypot(S.w, S.d) * k * 0.9;
-        L.color.setHex(INTERIOR_LAMP[v.key] || 0xffffff);
+      if (on && U.key !== key) {
+        const b = fcamRoomBox(key), w = b.x1 - b.x0, d = b.z1 - b.z0;
+        U.key = key; U.k = 0;
+        L.position.set((b.x0 + b.x1) / 2, b.y1 - 0.5 * (key in INTERIOR_SPECS ? interiorScale(key) : 1), (b.z0 + b.z1) / 2);
+        L.distance = Math.hypot(w, d) * 1.1;
+        L.color.setHex(INTERIOR_LAMP[key] || 0xffffff);
+        U.power = INTERIOR_LAMP.power[key] || 1;
       }
       U.k = Math.max(0, Math.min(1, U.k + (on ? dt / INTERIOR_LAMP.up : -dt / INTERIOR_LAMP.down)));
-      L.intensity = KELO_LIGHTING.lamps.townRoom.intensity * U.k * U.k * (3 - 2 * U.k);
+      L.intensity = KELO_LIGHTING.lamps.townRoom.intensity * (U.power || 1) * U.k * U.k * (3 - 2 * U.k);
       L.visible = on || U.k > 0;
       if (!L.visible) U.key = null;
     }

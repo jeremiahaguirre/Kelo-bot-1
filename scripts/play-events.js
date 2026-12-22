@@ -13,7 +13,9 @@
   };
   const free = async () => { for (let i = 0; i < 150 && !keloIsFree(); i++) await wait(200); };
   // free at this very moment (something he had begun may still be going when a step starts)
-  const now = async () => { for (let i = 0; i < 1200 && !keloIsFree(); i++) await wait(50); return keloIsFree(); };
+  // (keloIsFree does not know of an errand inside a building)
+  const idle = () => keloIsFree() && !indoorTrip.active && !state.riding;
+  const now = async () => { for (let i = 0; i < 2400 && !idle(); i++) await wait(50); return idle(); };
   const put = (x, z) => { if (state.riding) { state.riding = null; state.ridingSpeed = 1; state.ridingMode = null; } state.botPos = { x, z }; state.targetPos = { x, z }; keloGroup.position.x = x; keloGroup.position.z = z; };
   const hour = h => { const cal = ensureCalendar(), now = worldNow().hour; cal.epoch -= ((h - now + 24) % 24) / 24 * WORLD_DAY_MS; };
   const click = id => { const el = document.getElementById(id); if (!el) return 'no ' + id; el.click(); return 'clicked'; };
@@ -46,7 +48,7 @@
     },
     jobs: async () => {
       readyToOperate = () => true;
-      for (const key of (window.__playJobs || 'migtig').split(',')) { const no = known(key); await step('job ' + key, async () => { if (no) return no; await now(); workshopDoor(); return runMachineJob(key, {}); }, 75e3); await free(); }
+      for (const key of (window.__playJobs || 'migtig').split(',')) { const no = known(key); await step('job ' + key, async () => { if (no) return no; await now(); workshopDoor(); return runMachineJob(key, {}); }, 2e5); await free(); }
     },
     paint: async () => {
       paintReady = () => true;
@@ -55,7 +57,7 @@
     print: async () => {
       readyToOperate = () => true;
       state.toolInventory.push('A 3D printer', 'A spool of PLA filament'); printerState().setUp = true;
-      await step('printing', async () => { await now(); put(PRINTER_STAND.x + 2, PRINTER_STAND.z + 2); return printSomething(); }, 75e3);
+      await step('printing', async () => { await now(); put(PRINTER_STAND.x + 2, PRINTER_STAND.z + 2); return printSomething(); }, 2e5);
     },
     ui: async () => {
       for (let i = 0; i < 2; i++) {

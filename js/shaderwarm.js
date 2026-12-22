@@ -15,16 +15,21 @@
 // to the lake (measured). Here the count the renderer sees is held steady: switched-off stand-in lights
 // at zero strength fill the gap left by real lights that are off, so the count only changes when more
 // real lights are on than ever before (then it grows once, with room to spare). This does not change
-// how any lamp is switched; the stand-ins give no light at all.
+// how any lamp is switched; the stand-ins give no light at all. While playing it grows over frames: every shader is
+// prepared for the larger count first, and the lamps that are one too many come on when they are all there (in one
+// frame that was 1.3 s, his first print). A lamp switched to zero takes no place.
 // window.KELO_SHADER_WARM_OFF = true turns both off (for comparisons).
 
 const SHADER_WARM = {
   NODES_PER_FRAME: 4000,   // scene nodes looked at per frame (the walk restarts when it is done)
   PER_FRAME: 3,            // materials prepared per frame, more (up to PER_FRAME_MAX) while that stays quick
   PER_FRAME_MAX: 48,
+  MODEL_MS: 6,             // spent a frame on asking for the shaders of something that is about to be shown
+  LAMPS_MS: 6,             // spent a frame on every shader anew, for more lamps
   LINK_MS: 4,              // spent a frame on finishing prepared shaders before they are drawn
   TEXTURE_MS: 3,           // spent a frame on sending pictures to the graphics card before they are drawn (at least one)
   START_MS: 12,            // the same before the first picture, in slices so the page stays alive
+  KEEP_MS: 60000,          // a new shader is kept at least this long
   REWALK_MS: 500           // a finished walk starts again after this long
 };
 const shaderWarm = { building: false, stack: [], queue: [], queued: new WeakSet(), failed: new WeakSet(), walkDoneAt: -1e9, built: 0, walks: 0, started: false, perFrame: 3 };
@@ -114,7 +119,7 @@ function shaderWarmCompile(objects) {
       objects.forEach(o => group.children.push(o));
       try {
         renderer.setRenderTarget(target);
-        renderer.compile(group, camera, scene);
+        renderer.compile(group, camera, shaderWarmScene());
       } catch (e) { /* made on the first draw, as before */ } finally { renderer.setRenderTarget(was); }
     }
 async function shaderWarmTurned(meshes, wants, turn, back) {
@@ -145,8 +150,9 @@ async function shaderWarmModel(root, dress = null) {
       root.traverse(o => { if (o.isMesh && o.material) todo.push(o); });
       try {
         while (todo.length) {
-          const n = renderer.info.programs.length;
-          while (todo.length && renderer.info.programs.length === n) {
+          const n = renderer.info.programs.length, t0 = performance.now();
+          // (each one asked for walks the whole scene for its lamps: as many as fit in the slice)
+          while (todo.length && renderer.info.programs.length === n && performance.now() - t0 < SHADER_WARM.MODEL_MS) {
             const o = todo.pop(), p = shaderWarmProxy(o);
             if (dress) {
               const own = m => { if (!done.has(m)) { const d = dress(m, o); done.set(m, d); kept.push(d); } return done.get(m); };
@@ -183,7 +189,7 @@ function shaderWarmForget(...roots) {
       S.stack.length = 0;
       // (nor is a lamp of it known any longer; other lamps out of the scene for now, a stowed machine's, stay known)
       const L = steadyLights, gone = l => { for (let o = l; o; o = o.parent) if (roots.includes(o)) return true; return false; };
-      L.known = L.known.filter(l => { if (!gone(l)) return true; L.seen.delete(l); return false; });
+      for (const k of ['known', 'others']) L[k] = L[k].filter(l => { if (!gone(l)) return true; L.seen.delete(l); return false; });
     }
 
 // Prepare a few queued materials, the way the next real frame would draw them
@@ -210,7 +216,7 @@ function shaderWarmBuild() {
       try {
         if (target !== was) renderer.setRenderTarget(target);
         S.building = true;
-        renderer.compile(group, camera, scene);
+        renderer.compile(group, camera, shaderWarmScene());
         S.built += mats.size;
       } catch (e) {
         // A material that cannot be prepared here is simply built on its first draw, as before
@@ -242,6 +248,17 @@ function shaderWarmReady(p) {
       return f.done || !f.sync;
     }
 
+// A new shader is not thrown away for a while, though what it was made for may be (a batch of pictures made again): the
+// driver first finishes everything it still has to do for all the new ones, 0.7 to 5.7 s in one frame (measured, software
+// drawing) after a lamp count grew. One nobody else wants when its time is up stays, for the next thing that needs it.
+const shaderWarmKept = [];
+function shaderWarmKeep(p, now) {
+      if (typeof p.usedTimes === 'number') { p.usedTimes++; shaderWarmKept.push([p, now + SHADER_WARM.KEEP_MS]); }
+    }
+function shaderWarmLetGo(now) {
+      while (shaderWarmKept.length && shaderWarmKept[0][1] <= now) { const p = shaderWarmKept.shift()[0]; if (p.usedTimes > 1) p.usedTimes--; }
+    }
+
 // A prepared shader is only waited for when it is first used, and that wait lands in the frame that first draws it.
 // Here the ones the driver has finished are taken up ahead of that, for at most `ms`; true when none are left.
 function shaderWarmLink(ms) {
@@ -253,6 +270,7 @@ function shaderWarmLink(ms) {
         if (shaderWarmLinked.has(p)) continue;
         if (!shaderWarmReady(p) || performance.now() - t0 >= ms) { left = true; continue; }
         shaderWarmLinked.add(p);
+        shaderWarmKeep(p, performance.now());
         try { p.getUniforms(); } catch (e) { /* its first draw says so, as before */ }
       }
       return !left;
@@ -304,7 +322,8 @@ function shaderWarmStart() {
 
 // --- Steady light count ------------------------------------------------------------------------
 const STEADY_LIGHTS_ROOM = 1;    // stand-ins kept beyond the most real lights seen on at once
-const steadyLights = { known: [], seen: new WeakSet(), group: null, pools: { point: [], spot: [] }, want: { point: 0, spot: 0 }, grown: 0 };
+const steadyLights = { known: [], seen: new WeakSet(), group: null, pools: { point: [], spot: [] }, want: { point: 0, spot: 0 }, grown: 0,
+  others: [], held: new Set(), lit: new Set(), goal: null, sum: 0 };
 
 // Every light registers itself when it is put into something (Light.prototype only; other objects are
 // untouched), so a light added mid-frame is counted from that frame on
@@ -322,14 +341,29 @@ function steadyLightsKind(l) {
     }
 
 function steadyLightsKnow(l) {
-      if (steadyLights.seen.has(l) || !steadyLightsKind(l)) return;
+      if (steadyLights.seen.has(l)) return;
       steadyLights.seen.add(l);
-      steadyLights.known.push(l);
+      (steadyLightsKind(l) ? steadyLights.known : steadyLights.others).push(l);
+    }
+
+// The scene as renderer.compile asks for it: it only looks for the lamps in it, and walked every thing there is each time
+// (some 5 ms a call). Here it is given the lamps alone; all the rest (sky, fog) is read through to the real scene.
+const shaderWarmLamps = { of: null, scene: null };
+function shaderWarmScene() {
+      const S = steadyLights, L = shaderWarmLamps;
+      if (!S.group || S.group.parent !== scene) return scene;
+      if (L.of !== scene) {
+        L.of = scene;
+        L.scene = Object.create(scene);
+        const shown = l => { for (let o = l; o; o = o.parent) { if (!o.visible) return false; if (o === scene) return true; } return false; };
+        L.scene.traverseVisible = f => { for (const list of [S.others, S.known, S.pools.point, S.pools.spot]) for (const l of list) if (shown(l)) f(l); };
+      }
+      return L.scene;
     }
 
 // Counted by the renderer: in the scene, every parent shown, and on the camera's layers
 function steadyLightsCounted(l, cam) {
-      if (!l.layers.test(cam.layers)) return false;
+      if ((l.layers.mask & cam.layers.mask) === 0) return false;   // (the mask itself: a lamp held back answers no)
       for (let o = l; o; o = o.parent) {
         if (!o.visible) return false;
         if (o === scene) return true;
@@ -350,7 +384,24 @@ function steadyLightsStandIn(kind) {
 
 // Runs at the start of every draw of the scene (after everything else has switched its lights for
 // the frame), just before the renderer gathers the lights
-function steadyLightsFrame(cam) {
+// inPlay: a picture that is about to be drawn; else the count is asked for behind the black (js/latrip.js) or at the start
+const steadyLightsNo = () => false;
+function steadyLightsHold(l, on) {
+      const S = steadyLights;
+      if (S.held.has(l) === on) return;
+      if (on) { S.held.add(l); l.layers.test = steadyLightsNo; } else { S.held.delete(l); delete l.layers.test; }
+    }
+function steadyLightsFill(point, spot) {
+      const S = steadyLights;
+      const fill = (kind, real) => {
+        const pool = S.pools[kind], need = S.want[kind] - real;
+        while (pool.length < need) steadyLightsStandIn(kind);
+        for (let i = 0; i < pool.length; i++) pool[i].visible = i < need;
+      };
+      fill('point', point);
+      fill('spot', spot);
+    }
+function steadyLightsFrame(cam, inPlay = false) {
       const S = steadyLights;
       if (window.KELO_SHADER_WARM_OFF || !cam || !cam.layers) return;
       if (!S.group) {
@@ -360,22 +411,80 @@ function steadyLightsFrame(cam) {
         scene.traverse(o => { if (o.isLight && !o.userData.keloStandIn) steadyLightsKnow(o); });
       }
       if (S.group.parent !== scene) scene.add(S.group);
-      let point = 0, spot = 0;
+      const wait = inPlay && shaderWarmPlaying(), count = { point: 0, spot: 0 }, lit = { point: 0, spot: 0 };
+      let sum = S.want.point * 31 + S.want.spot * 7;
       for (let i = 0; i < S.known.length; i++) {
         const l = S.known[i];
-        if (!steadyLightsCounted(l, cam)) continue;
-        if (l.isPointLight) point++; else spot++;
+        if (!steadyLightsCounted(l, cam)) { S.lit.delete(l); steadyLightsHold(l, false); continue; }
+        const kind = steadyLightsKind(l);
+        count[kind]++;
+        if (l.intensity > 0) lit[kind]++;
+        sum = Math.imul(sum, 31) + i * 2 + (l.intensity > 0 ? 1 : 0) | 0;
       }
-      // The steady count grows (once) when more real lights are on than it allows
-      if (point > S.want.point) { S.want.point = point + STEADY_LIGHTS_ROOM; S.grown++; }
-      if (spot > 0 && spot > S.want.spot) { S.want.spot = spot + STEADY_LIGHTS_ROOM; S.grown++; }
-      const fill = (kind, real) => {
-        const pool = S.pools[kind], need = S.want[kind] - real;
-        while (pool.length < need) steadyLightsStandIn(kind);
-        for (let i = 0; i < pool.length; i++) pool[i].visible = i < need;
-      };
-      fill('point', point);
-      fill('spot', spot);
+      // (the same lamps as in the last picture, and some of them waiting: nothing to work out again)
+      if (wait && S.held.size && sum === S.sum) return;
+      S.sum = sum;
+      const real = { point: 0, spot: 0 };
+      for (const kind in count) {
+        // The steady count grows (once) when more real lights are on than it allows
+        if (!wait && count[kind] > S.want[kind]) { S.want[kind] = count[kind] + STEADY_LIGHTS_ROOM; S.grown++; }
+        if (count[kind] <= S.want[kind]) {
+          if (S.held.size) S.held.forEach(l => { if (steadyLightsKind(l) === kind) steadyLightsHold(l, false); });
+          real[kind] = count[kind];
+          continue;
+        }
+        // (more than there is room for: those at zero wait first, then the ones that came on last)
+        if (lit[kind] > S.want[kind]) steadyLightsGrow(kind, lit[kind] + STEADY_LIGHTS_ROOM);
+        const on = S.known.filter(l => steadyLightsKind(l) === kind && steadyLightsCounted(l, cam));
+        const rank = l => (l.intensity > 0 ? (S.lit.has(l) ? 0 : 1) : 2);
+        on.map((l, i) => [rank(l), i, l]).sort((p, q) => p[0] - q[0] || p[1] - q[1]).forEach(([, , l], i) => steadyLightsHold(l, i >= S.want[kind]));
+        real[kind] = S.want[kind];
+      }
+      for (let i = 0; i < S.known.length; i++) { const l = S.known[i]; if (l.intensity > 0 && !S.held.has(l) && steadyLightsCounted(l, cam)) S.lit.add(l); else S.lit.delete(l); }
+      steadyLightsFill(real.point, real.spot);
+    }
+
+// Every shader prepared for a larger count, a few ms a frame, then the count is raised. After the first round another looks
+// at what came into the scene meanwhile (made for the count as it was).
+function steadyLightsGrow(kind, n) {
+      const S = steadyLights;
+      if (S.goal) { S.goal[kind] = Math.max(S.goal[kind], n); return; }
+      S.goal = { ...S.want, [kind]: n };
+      steadyLightsPrepare().catch(e => console.warn('steady lights', e)).then(() => {
+        for (const k in S.want) S.want[k] = Math.max(S.want[k], S.goal[k]);
+        S.goal = null;
+        S.grown++;
+      });
+    }
+async function steadyLightsPrepare() {
+      const S = steadyLights;
+      await shaderWarmPause();   // (this picture first: which lamps wait is only settled after this)
+      let seen = new Set(), goal = null;
+      for (let round = 0; round < 8; round++) {
+        if (goal && (goal.point !== S.goal.point || goal.spot !== S.goal.spot)) seen = new Set();   // (more still: all of it again)
+        const todo = [];
+        goal = { ...S.goal };
+        scene.traverseVisible(o => {
+          if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite) || !o.material) return;
+          const key = [].concat(o.material).map(m => m.uuid).join() + (o.isInstancedMesh ? (o.instanceColor ? 'c' : 'i') : '') + (o.isSkinnedMesh ? 's' : '') + (o.receiveShadow ? 'r' : '');
+          if (!seen.has(key)) { seen.add(key); todo.push(o); }
+        });
+        if (!todo.length) return;
+        let n = 2;
+        for (let i = 0; i < todo.length;) {
+          const t0 = performance.now(), programs = renderer.info.programs.length, want = { ...S.want }, real = {};
+          for (const k in want) real[k] = want[k] - S.pools[k].reduce((a, l) => a + (l.visible ? 1 : 0), 0);
+          // (the count is the larger one only while the shaders are asked for; nothing is drawn meanwhile)
+          Object.assign(S.want, goal);
+          try { steadyLightsFill(real.point, real.spot); shaderWarmCompile(todo.slice(i, i + n).map(shaderWarmProxy)); } finally { Object.assign(S.want, want); steadyLightsFill(real.point, real.spot); }
+          i += n;
+          const ms = performance.now() - t0;
+          n = ms > SHADER_WARM.LAMPS_MS || renderer.info.programs.length - programs > 6 ? Math.max(1, n >> 1) : Math.min(64, n * 2);
+          await shaderWarmPause();
+          // (the next ones when the driver has these: taking one up waits for everything asked for after it as well, 80 ms)
+          for (let j = 0; j < 60 && !shaderWarmLink(SHADER_WARM.LINK_MS); j++) await shaderWarmPause();
+        }
+      }
     }
 
 function shaderWarmFrame(now) {
@@ -384,7 +493,7 @@ function shaderWarmFrame(now) {
         scene.userData.keloSteadyLights = true;
         const before = scene.onBeforeRender;
         scene.onBeforeRender = function (r, sc, cam, target) {
-          try { steadyLightsFrame(cam); } catch (e) { /* the count is then simply not held this frame */ }
+          try { steadyLightsFrame(cam, true); } catch (e) { /* the count is then simply not held this frame */ }
           return before.call(this, r, sc, cam, target);
         };
       }
@@ -393,6 +502,7 @@ function shaderWarmFrame(now) {
       shaderWarmWalk(typeof now === 'number' ? now : performance.now());
       shaderWarmBuild();
       shaderWarmLink(SHADER_WARM.LINK_MS);
+      shaderWarmLetGo(performance.now());
       shaderWarmSend(SHADER_WARM.TEXTURE_MS);
     }
 

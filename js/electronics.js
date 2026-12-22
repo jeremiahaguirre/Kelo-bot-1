@@ -1224,6 +1224,7 @@ function elCycleShow() {
         const m = wsModels[at];
         if (!m) continue;
         const host = m, line = /^The line runs/.test(rec.title || '');
+        if (line && !(wsModels.paste && wsModels.reflow)) continue;   // (the floor is still being built, a machine a frame)
         let b = elFindBoard();
         const fresh = !b;   // (just drawn again, the floor was built anew: shown where it has got to at once, also while he comes for it)
         if (!b) {

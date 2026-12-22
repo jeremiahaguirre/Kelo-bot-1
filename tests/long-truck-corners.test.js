@@ -78,6 +78,16 @@ describe('a long truck on the way to a pour', () => {
       return JSON.stringify(out);`);
     assert.deepEqual(r, r.map(() => [true, true]));
   });
+  it('from within the margins round things by the corner it has a way back, in one go, and never further into the town (BUG-128: "no way back", and on it drove)', () => {
+    const r = get(`worldObstacles = walls; const fp = manFootprint(me), out = [];
+      for (const [x, z, h] of [[20.2, -5.3, -2.26], [20.1, -5.4, -2.26], [19.9, -6, -2.38]]) {
+        const p = { x, z }, solid = rigGround(me, { x, z, h }, { x, z, h }, [], RIG_FINE), room = manBackRoom(p, h, me, 5, solid), d0 = manTownDepth(x, z, h, me, fp); let deep = 0;
+        for (let k = 0; k <= room; k += 0.25) deep = Math.max(deep, manTownDepth(x - Math.sin(h) * k, z - Math.cos(h) * k, h, me, fp));
+        out.push({ hits: rigFit(me, null, solid, [])({ x, z, h }), room, more: deep - d0 }); }
+      return JSON.stringify(out);`);
+    for (const q of r) assert.ok(q.room >= 1 && q.more < 0.02, JSON.stringify(r));
+    assert.ok(r.some(q => q.hits > 0), 'one of them starts within the margins: ' + JSON.stringify(r));
+  });
   it('steered into the town it stops short of it, backs up and plans again; with no plan ever found it still never enters', () => {
     const r = get(`worldObstacles = []; state.targetPos = { x: 17, z: -60 }; manStart = () => false; const plans0 = drvLog.filter(q => q.what === 'town-plan').length;
       currentPath = [{ x: 14.6, z: -8 }, { x: 14.6, z: -60 }]; manState.traj = null; let p = { x: 40, z: 9 }, h = -2, v = 6, deep = 0, back = 0, at = Infinity;

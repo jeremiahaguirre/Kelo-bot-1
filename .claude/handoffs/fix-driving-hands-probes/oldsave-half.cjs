@@ -17,22 +17,22 @@ const { chromium } = require('playwright'), path = require('path'), { serve } = 
   const o = await open(a);
   const saved = await o.p.evaluate(`(async () => {
     const sleep = ms => new Promise(r => setTimeout(r, ms)), REG = n => { if (!state.vehicles.some(v => v.name === n)) { state.toolInventory.push(n); registerVehicle(n); } const v = state.vehicles.find(v => v.name === n), r = knowHowRule(n); if (r) (state.knowHow = state.knowHow || {})[r.key] = { at: 1 }; v.fuel = 100; return v; };
-    decideNextAction = async () => {}; for (let i = 0; i < 600 && !keloIsFree(); i++) await sleep(50); readyToOperate = () => true; state.placesNoticed = { workshop: 1, plant: 1 };
+    decideNextAction = async () => {}; for (let i = 0; i < 1200 && !(keloIsFree() && !vehDriveRunning && !state.riding); i++) await sleep(50); state.isPracticing = true; scheduleReturnHome = () => {}; readyToOperate = () => true; state.placesNoticed = { workshop: 1, plant: 1 };
     let stage = '';
     if ('${KIND}' === 'pour') {
       const v = REG('A concrete mixer truck'); await sleep(2500); plantReadyForService = async () => true; plantPreflight = () => true; groundworkReady = () => true; ensureAggregatePlantState();
       Object.assign(state.batchPlant.stock, { cement: 50, sand: 50, stone: 50, water: 8000, admix: 100 }); state.batchPlant.stage = 'done'; jobMinutesMs = m => m * 100;
       Object.assign(v, { x: 118, z: -16, rotY: Math.PI }); renderVehicles3D(); await sleep(400); state.botPos = { ...boardingSpot(v) }; state.targetPos = { ...state.botPos };
-      pourConcrete('path', ...CONCRETE_PATH_SEEDS[0]).catch(e => console.warn(e));
+      state.isPracticing = false; pourConcrete('path', ...CONCRETE_PATH_SEEDS[0]).catch(e => console.warn(e));
       let was = false; for (let i = 0; i < 2400; i++) { await sleep(100); const L = state.concretePours[0]; stage = (L ? L.stage : '-') + ' / ' + state.moodTitle; if (state.riding === v.id && v.x < 100) { was = true; break; } }
       stage += was ? ' (on the road)' : ' (never on the road)';
     } else {
       const t = REG('A heavy wrecker tow truck'), v = REG('A pickup truck with a tow hitch'); await sleep(2500);
       Object.assign(v, { x: 63.5, z: -44, rotY: 1.776, broken: { at: Date.now(), why: 'test', part: 'battery', x: 63.5, z: -44 } }); renderVehicles3D(); await sleep(500); state.botPos = { ...boardingSpot(t) }; state.targetPos = { ...state.botPos };
       missingFor = () => ({ materials: [], tools: [] }); machineReady = () => true; maintPartsMissing = () => [];
-      runMachineJob('garage', { vehicle: v, service: 'battery', supplied: true }).catch(e => console.warn(e));
-      let was = false; for (let i = 0; i < 2400; i++) { await sleep(100); stage = state.moodTitle; if (typeof maintTow !== 'undefined' && maintTow && Math.hypot(v.x - 63.5, v.z + 44) > 6 || maintTow && Math.hypot(vehicleMeshes[v.id].position.x - 63.5, vehicleMeshes[v.id].position.z + 44) > 6) { was = true; break; } }
-      stage += was ? ' (under tow)' : ' (never towed)';
+      state.isPracticing = false; runMachineJob('garage', { vehicle: v, service: 'battery', supplied: true }).then(r => { window.__jr = r; }).catch(e => { window.__jr = String(e); });
+      let was = false; for (let i = 0; i < 2400; i++) { await sleep(100); stage = state.moodTitle; if (window.__jr !== undefined) break; if (typeof maintTow !== 'undefined' && maintTow && Math.hypot(v.x - 63.5, v.z + 44) > 6 || maintTow && Math.hypot(vehicleMeshes[v.id].position.x - 63.5, vehicleMeshes[v.id].position.z + 44) > 6) { was = true; break; } }
+      stage += was ? ' (under tow)' : ' (never towed, job: ' + JSON.stringify(window.__jr) + ')';
     }
     (typeof savePersistentBrainStateNow === 'function' ? savePersistentBrainStateNow : savePersistentBrainState)(); await sleep(1200);
     const ls = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); ls[k] = localStorage.getItem(k); }

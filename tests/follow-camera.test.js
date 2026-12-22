@@ -184,3 +184,18 @@ describe('follow camera: third person over his shoulder', () => {
     assert.ok(r.zoom > 1.3 && Math.abs(r.end - r.base * r.zoom) < 0.15, `zoom ${r.zoom.toFixed(2)} kept: ${r.end.toFixed(2)}`);
   });
 });
+
+describe('follow camera: driving', () => {
+  it('into a vehicle that faces the other way: the view goes round at a limited pace', () => {
+    const r = JSON.parse(run(`(() => { ${SETUP}
+      const k0 = keloGroup, sv = { cameraMode: state.cameraMode, riding: state.riding, vehicles: state.vehicles, botRotY: state.botRotY }, D0 = Date.now, gl = exploreCam.goal, fl = exploreCam.fly;
+      keloGroup = { position: { x: 0, y: 0, z: 0 }, rotation: { y: 0 } }; exploreCam.fly = null; exploreCam.goal = { yaw: 0, pitch: 0.3, dist: 6, target: { x: 0, y: 2, z: 0 } };
+      Object.assign(state, { cameraMode: 'follow', riding: 'v1', vehicles: [{ id: 'v1', kind: 'car' }], botRotY: 0.2 }); fcamState.lastUserOrbitAt = 0;
+      const y0 = fcamIsYielded; fcamIsYielded = () => false; let most = 0;   // (the sandbox's document finds every element, an open viewer too)
+      for (let i = 0; i < 240; i++) { const y = exploreCam.goal.yaw; fcamChaseUpdate(1 / 30); most = Math.max(most, Math.abs(exploreCam.goal.yaw - y) * 30); }
+      const left = Math.abs(fcamWrapAngle(exploreCam.goal.yaw - 0.2 - Math.PI));
+      fcamIsYielded = y0; keloGroup = k0; Object.assign(state, sv); exploreCam.goal = gl; exploreCam.fly = fl; Date.now = D0;
+      return JSON.stringify({ most, left }); })()`));
+    assert.ok(r.most <= 1.41, `${r.most.toFixed(2)} radians a second`); assert.ok(r.left < 0.05, 'and ends up behind it');
+  });
+});

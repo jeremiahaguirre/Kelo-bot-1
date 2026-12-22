@@ -125,7 +125,10 @@ function fcamChaseUpdate(dt) {
   // Align camera behind vehicle unless the user recently orbited manually
   if (Date.now() - fcamState.lastUserOrbitAt > 3500) {
     const dy = fcamWrapAngle(wantYaw - g.yaw);
-    g.yaw += dy * fcamDamp(preset.yawRate, dt);
+    // (at most FCAM_TURN_RIDE: getting into a vehicle that faces the other way swung the view round at 3 radians a
+    // second, the lens 12 units out)
+    const most = FCAM_TURN_RIDE * Math.min(dt || 1 / 60, 0.1);
+    g.yaw += Math.max(-most, Math.min(most, dy * fcamDamp(preset.yawRate, dt)));
   }
 
   // Gently apply chase distance & pitch preset on boarding until settled or user adjusts
@@ -161,6 +164,7 @@ const FCAM_MIN = 1.2;                       // never drawn in closer than this
 const FCAM_LENS_SPEED = 5;                  // the lens catches up with where it belongs at this much a second...
 const FCAM_LENS_TOP = 11;                   // ...faster from further off, up to this
 const FCAM_TURN = 1.7;                      // radians a second at most, going behind him
+const FCAM_TURN_RIDE = 1.4;                 // ...and behind a vehicle he drives, further off
 const FCAM_ROOF = 14;                       // something solid this close over his head: he is indoors
 const FCAM_FADE_TO = 0.16, FCAM_FADE_OUT_S = 0.16, FCAM_FADE_BACK_S = 0.45, FCAM_FADE_HOLD_S = 0.4;
 

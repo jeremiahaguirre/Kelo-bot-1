@@ -149,10 +149,14 @@ Original work made for Kelo-1 in Blender 4.0 from the scripts in `tools/blender/
 | `vehicles/roller.glb` | single-drum soil roller |
 | `vehicles/tandemroller.glb` | tandem asphalt roller |
 | `vehicles/paver.glb` | tracked asphalt paver (Cat AP555 size) |
+| `vehicles/mixer.glb` | concrete mixer truck (Mack Granite GU813 cab and 236 in wheelbase, McNeilus 10 yd drum: drum, tandem spread and chute est.) |
+| `vehicles/grader.glb` | motor grader (Cat 140 size, lever steer; sizes from the Cat 140 / 140 AWD technical specifications) |
 | `vehicles/dozer.glb` | crawler dozer (Cat D6 size, SU blade; sizes from the Cat D6/D6 XE technical specifications AEXQ2470) |
 | `vehicles/bike.glb` | bicycle |
 | `vehicles/snowmobile.glb` | snowmobile |
 | `vehicles/rowboat.glb` | 12 ft rowboat with its oars |
+| `vehicles/canoe.glb` | 15 ft 8 in canoe (Old Town Discovery 158 size) with its paddle |
+| `vehicles/kayak.glb` | 12 ft recreational kayak (Wilderness Systems Pungo 120 size) with its paddle |
 | `vehicles/helicopter.glb` | helicopter |
 | `vehicles/balloon.glb` | hot-air balloon |
 | `vehicles/crusher.glb` | the quarry's tracked jaw crusher |

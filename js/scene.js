@@ -2498,9 +2498,26 @@ function pathPassRoute(from, to) {
       // (map 2026: the valley is open now; only trips between the campus and the north yard keep to Pass Road)
       const corridor = p => p.x > 14 && p.x < 112;
       if (!corridor(from) || !corridor(to)) return null;
-      if (valley(from) && north(to)) return route;
-      if (north(from) && valley(to)) return route.reverse();
+      if (valley(from) && north(to)) return pathPassTrim(route, from, to);
+      if (north(from) && valley(to)) return pathPassTrim(route.reverse(), from, to);
       return null;
+    }
+// Standing on the way already, or going to a place on it: only the points still ahead, and none beyond the goal.
+// (A route planned again from inside the cut went back to its mouth first: a pickup from the quarry road turned round
+// for (62, -102) after every loop and circled there for good, BUG-94.)
+const PATH_PASS_ON = 8;   // this close to the way's line is on it
+function pathPassTrim(route, from, to) {
+      const on = p => {
+        let at = -1, best = PATH_PASS_ON;
+        for (let i = 0; i + 1 < route.length; i++) {
+          const a = route[i], b = route[i + 1], dx = b.x - a.x, dz = b.z - a.z, t = ((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz);
+          const d = t < 0 || t > 1 ? Infinity : Math.hypot(p.x - a.x - dx * t, p.z - a.z - dz * t);
+          if (d < best) { best = d; at = i; }
+        }
+        return at;
+      };
+      const i = on(from), j = on(to), out = route.slice(i < 0 ? 0 : i + 1, j < 0 ? route.length : j + 1);
+      return out.length ? out : null;
     }
 // A walk whose path is much longer than the straight line is written down (window.keloPathDetours, the last 12:
 // from, to, the length against the straight line, the path nodes and what stands on the straight line), so a

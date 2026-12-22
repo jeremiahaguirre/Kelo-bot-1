@@ -57,10 +57,18 @@ const gone = (label) => poll(() => [...stubs(), ...running('Kelo-1 World')], l =
 function killAll() {
   ps("Get-Process | Where-Object { $_.Path -like '*Kelo-1-World-Portable-*' -or $_.Name -eq 'Kelo-1 World' } | Stop-Process -Force");
 }
-// Asks its window to close, as the X button does
+// Asks its window to close, as the X button does; says which process ended when, and what stayed in the temp folder
 async function closeApp() {
-  ps("Get-Process -Name 'Kelo-1 World' -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | ForEach-Object { $_.CloseMainWindow() }");
+  const log = ps(`$t=Get-Date; Get-Process -Name 'Kelo-1 World' -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | ForEach-Object { [void]$_.CloseMainWindow() }
+    $was=''; while (((Get-Date)-$t).TotalSeconds -lt 40) {
+      $now=(Get-Process | Where-Object { $_.Name -eq 'Kelo-1 World' -or $_.Name -like 'Kelo-1-World-Portable-*' } | ForEach-Object { if ($_.Name -eq 'Kelo-1 World') { "app$($_.Id)" } else { 'stub' } }) -join ' '
+      if ($now -ne $was) { "$([int]((Get-Date)-$t).TotalMilliseconds) ms: $now"; $was=$now }
+      if (-not $now) { break }
+      Start-Sleep -Milliseconds 50 }`).split(/\r?\n/);
   await gone('the app to close');
+  const left = unpacked().map(d => ({ dir: d, files: fs.readdirSync(d, { recursive: true }).slice(0, 15) }));
+  if (left.length) record('closed, but files stayed', { log, left });
+  return log;
 }
 function desktopShot(name) {
   ps(`Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $b=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i=New-Object System.Drawing.Bitmap $b.Width,$b.Height; $g=[System.Drawing.Graphics]::FromImage($i); $g.CopyFromScreen(0,0,0,0,$i.Size); $i.Save(${q(path.join(OUT, name))})`);
@@ -120,6 +128,18 @@ function folderWith(exe, name) {
 }
 const markerFile = path.join(USER_DATA, 'kelo-memory', 'kelo1_validation_marker.json');
 
+async function part(name, body) {
+  try { await body(); } catch (e) {
+    failures++;
+    record('failed', { part: name, error: e.stack || String(e), running: [...stubs(), ...running('Kelo-1 World')], unpacked: unpacked() });
+    try { desktopShot(`portable-failed-${failures}.png`); } catch (err) {}
+  }
+  killAll();
+  await sleep(3000);
+  for (const dir of unpacked()) fs.rmSync(dir, { recursive: true, force: true });   // the next part starts clean
+}
+let failures = 0;
+
 (async () => {
   for (const [k, v] of Object.entries({ OLD, NEW, V114, FEED, SITE })) assert(v && fs.existsSync(v), `${k} is missing: ${v}`);
   fs.mkdirSync(OUT, { recursive: true });
@@ -128,7 +148,7 @@ const markerFile = path.join(USER_DATA, 'kelo-memory', 'kelo1_validation_marker.
   const good = await serve(FEED);
 
   // 1. A wrong hash and a cut connection: thrown away, the running version stays
-  {
+  await part('bad download', async () => {
     const bad = fs.readFileSync(NEW); bad[bad.length >> 1] ^= 1;
     const { dir, file } = folderWith(OLD, 'bad');
     let answer = res => { res.writeHead(200, { 'Content-Length': bad.length }); res.end(bad); };
@@ -148,10 +168,10 @@ const markerFile = path.join(USER_DATA, 'kelo-memory', 'kelo1_validation_marker.
     assert(!unpacked().length, `a normal close left ${unpacked()}`);
     record('a normal close removes the unpacked folder');
     feed.close();
-  }
+  });
 
   // 2. The good download, Restart now, the hand-over and the clean-up
-  {
+  await part('update', async () => {
     const { dir, file } = folderWith(OLD, 'good');
     const before = browsers();
     const page = await openApp(file, env(good));
@@ -182,10 +202,10 @@ const markerFile = path.join(USER_DATA, 'kelo-memory', 'kelo1_validation_marker.
     assert((await next.check()).shell.state === 'up-to-date', 'the new version still wants an update');
     record('new version keeps the save and is up to date', { appVersion: info.appVersion });
     await closeApp();
-  }
+  });
 
   // 3. A folder it may not write to: the app's own folder, and it says where
-  {
+  await part('locked folder', async () => {
     const { dir, file } = folderWith(OLD, 'locked');
     const user = ps('whoami');
     ps(`icacls ${q(dir)} /deny ${q(`${user}:(WD,AD,DC)`)}`);
@@ -207,10 +227,10 @@ const markerFile = path.join(USER_DATA, 'kelo-memory', 'kelo1_validation_marker.
     await closeApp();
     ps(`icacls ${q(dir)} /remove:d ${q(user)}`);
     fs.rmSync(path.join(USER_DATA, 'app'), { recursive: true, force: true });
-  }
+  });
 
   // 4. A game update restarts the same .exe: the closing copy must not delete the files of the new one
-  {
+  await part('game update', async () => {
     const { file } = folderWith(NEW, 'game');
     const manifest = JSON.parse(fs.readFileSync(path.join(SITE, 'content-manifest.json'), 'utf8'));
     const html = Buffer.concat([fs.readFileSync(path.join(SITE, 'index.html')), Buffer.from('\n<!-- validation -->\n')]);
@@ -241,10 +261,10 @@ const markerFile = path.join(USER_DATA, 'kelo-memory', 'kelo1_validation_marker.
     await closeApp();
     content.close();
     fs.rmSync(path.join(USER_DATA, 'content'), { recursive: true, force: true });
-  }
+  });
 
   // 4b. What a crash leaves in the temp folder goes at the next start; a folder in use stays whole
-  {
+  await part('crash leftovers', async () => {
     const { file } = folderWith(NEW, 'crash');
     await openApp(file, env(good));
     const [left] = appFolders();
@@ -269,10 +289,10 @@ const markerFile = path.join(USER_DATA, 'kelo-memory', 'kelo1_validation_marker.
     await sleep(1000);
     fs.rmSync(path.dirname(used), { recursive: true, force: true });
     assert(!unpacked().length, `left in temp: ${unpacked()}`);
-  }
+  });
 
   // 5. The published 1.1.4 portable app with this game: says what to do by hand, opens nothing
-  {
+  await part('1.1.4', async () => {
     const { file } = folderWith(V114, 'v114');
     const list = JSON.parse(fs.readFileSync(path.join(FEED, 'latest-portable.json'), 'utf8'));
     const yml = `version: ${list.version}\nfiles:\n  - url: setup.exe\n    sha512: AAAA\n    size: 1\npath: setup.exe\nsha512: AAAA\nreleaseDate: '2026-12-22T00:00:00.000Z'\n`;
@@ -295,8 +315,9 @@ const markerFile = path.join(USER_DATA, 'kelo-memory', 'kelo1_validation_marker.
     record('1.1.4 with this game', { popup });
     await closeApp();
     feed.close();
-  }
+  });
   assert(fs.readFileSync(markerFile, 'utf8') === 'written by the old version', 'the save changed');
+  assert(!failures, `${failures} parts failed`);
   record('all-checks-passed', { count: results.length });
 })().catch(e => {
   record('failed', { error: e.stack || String(e), running: [...stubs(), ...running('Kelo-1 World')], unpacked: unpacked() });

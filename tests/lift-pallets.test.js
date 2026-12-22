@@ -34,7 +34,7 @@ describe('Pallets upstairs in the Workshop (BUG-159)', () => {
       forkliftMast(v, 0.25, 0.08); m.position.y = wsGroup.position.y + WS_F3; m.rotation.order = 'YXZ'; m.rotation.z = 0.04;   // (leaning from braking)
       let lo = 9, gateAtCross = [], low = 9; const deck = wsGroup.position.y + WS_F3;
       const see = () => { m.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(pal); low = Math.min(low, b.min.y - deck); if (b.min.z - WORKSHOP_SITE.z < LIFT_NORTH_GATE.z && b.max.z - WORKSHOP_SITE.z > LIFT_NORTH_GATE.z) gateAtCross.push(liftNorthGates[3].k); };
-      const steps = async (n, fn) => { for (let i = 1; i <= n; i++) { fn(i / n); see(); } };
+      const steps = async (n, fn) => { for (let i = 1; i <= n; i++) { m.rotation.z *= 0.97; fn(i / n); see(); } };   // (coming level while the forks move)
       wsAnimate = (ms, fn) => steps(20, fn); forkliftAnim = (ms, fn) => steps(20, fn); setTimeout = f => Promise.resolve().then(f);
       let wheels = 9; wsDriveAlong = async (site, vv, pts) => { const z0 = m.position.z, z1 = WORKSHOP_SITE.z + pts[0].z; await steps(20, k => { m.position.z = z0 + (z1 - z0) * k; wheels = Math.min(wheels, m.position.z - WORKSHOP_SITE.z - FL_SIZE.axle); }); };
       state.workshop.pallets = Array.from({ length: 6 }, (_, i) => ({ what: 'maple lumber', x: 0, z: i, at: i }));

@@ -131,17 +131,22 @@ async function liftPalletSetDown(site, v, floor, pallet, what) {
       // (the mast to where the pallet is level, whatever tilt it was picked up at and however the truck leans from braking)
       const up = new THREE.Vector3(), fwd = new THREE.Vector3(), q4 = new THREE.Quaternion();
       const pitch = t => {
-        forkliftMast(v, h0, t); mesh.updateMatrixWorld(true);
+        forkliftMast(v, mesh.userData.carriage ? mesh.userData.carriage.position.y : 0, t); mesh.updateMatrixWorld(true);
         up.set(0, 1, 0).applyQuaternion(pallet.getWorldQuaternion(q4)); fwd.set(1, 0, 0).applyQuaternion(mesh.getWorldQuaternion(q4)).setY(0).normalize();
         return Math.asin(Math.max(-1, Math.min(1, up.dot(fwd))));
       };
-      const p0 = pitch(t0), t1 = t0 - p0 / ((pitch(t0 + 0.02) - p0) / 0.02);
-      forkliftMast(v, h0, t0);
-      await forkliftAnim(1000, k => forkliftMast(v, h0, t0 + (t1 - t0) * k));
-      const py = h => { forkliftMast(v, h, t1); mesh.updateMatrixWorld(true); return pallet.getWorldPosition(new THREE.Vector3()).y; };
-      const y0 = py(h0), h1 = h0 - (y0 - fy) / (py(h0 + 1) - y0);
-      py(h0);
-      await forkliftAnim(1600, k => forkliftMast(v, h0 + (h1 - h0) * k, t1));
+      // (worked out again each frame: a truck that has just stopped is still coming level while the forks go down)
+      const levelTilt = () => { const t = mesh.userData.mast ? mesh.userData.mast.rotation.z : 0, p = pitch(t), d = (pitch(t + 0.02) - p) / 0.02; return Math.abs(d) < 1e-6 ? t : t - p / d; };
+      const py = (h, t) => { forkliftMast(v, h, t); mesh.updateMatrixWorld(true); return pallet.getWorldPosition(new THREE.Vector3()).y; };
+      let hNow = h0, tNow = t0;
+      await forkliftAnim(1000, k => { const t1 = levelTilt(); tNow = t0 + (t1 - t0) * k; forkliftMast(v, h0, tNow); });
+      const yTop = py(h0, tNow);
+      await forkliftAnim(1600, k => {
+        forkliftMast(v, h0, tNow); tNow = levelTilt();
+        const y0 = py(h0, tNow);
+        hNow = h0 + (yTop + (fy - yTop) * k - y0) / (py(h0 + 1, tNow) - y0);
+        forkliftMast(v, hNow, tNow);
+      });
       mesh.updateMatrixWorld(true);
       fg.attach(pallet);
       const wp = pallet.getWorldPosition(new THREE.Vector3());
@@ -155,7 +160,7 @@ async function liftPalletSetDown(site, v, floor, pallet, what) {
       savePersistentBrainState();
       await tripPause(400);
       await wsDriveAlong(site, v, [{ x, z: WS_LIFT.z, ry }], ms);
-      await forkliftAnim(600, k => forkliftMast(v, h1 + (0.1 - h1) * k, t1 + (0.08 - t1) * k));
+      await forkliftAnim(600, k => forkliftMast(v, hNow + (0.1 - hNow) * k, tNow + (0.08 - tNow) * k));
       await liftNorthGateSlide(floor, 0);
       return true;
     }
@@ -220,17 +225,3 @@ async function liftPalletTrip(next = liftPalletNext()) {
         state.isPracticing = false;
       }
     }
-
-// What he does of his own accord (js/forklift.js forkliftOnMyOwn calls it with a floor and goods picked at random): the
-// pallet that really waits in the hangar for a floor with room. None does: he moves one from the racking to the hangar.
-if (typeof forkliftDeliverUpstairs === 'function') {
-  forkliftDeliverUpstairs = async function () {
-    const v = theForklift();
-    if (!v || forkliftBusy || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
-    const next = liftPalletNext();
-    if (!next) return forkliftMovePallet();
-    if (typeof readyToOperate === 'function' && !readyToOperate(v.name, v)) return 'learning';
-    if (forkliftCharge(v) < 25) { await forkliftToCharger(v, 'The forklift needs charging first'); return 'charging'; }
-    return liftPalletTrip(next);
-  };
-}

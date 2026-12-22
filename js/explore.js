@@ -971,6 +971,9 @@ function exploreArmStep(arm, T, want, dt, cast, out) {
 // The solid meshes near what the camera looks at (refreshed twice a second, or when it moves 2 units):
 // drawn, not faded see-through, not part of him, not the huge ones (the ground, the sky, the water)
 const exploreArmList = { at: -1e9, x: 0, y: 0, z: 0, reach: 0, list: [] };
+// (shapes joined from things that stand in the scene themselves, js/chunks.js, picturebatch.js, shadowbatch.js: the
+// things are looked at, not the joined copy, which would stay solid when a door in it opens and fade as one block)
+const EXPLORE_ARM_JOINED = new Set(['chunkProxies', 'pictureBatches', 'shadowBatches']);
 const exploreArmTops = new WeakMap();   // a top-level group -> { at, s: its bounding sphere }
 const exploreArmBox = new THREE.Box3(), exploreArmSphere = new THREE.Sphere();
 function exploreArmSolid(o) {
@@ -987,7 +990,7 @@ function exploreArmMeshes(T, reach) {
       L.at = now; L.x = T.x; L.y = T.y; L.z = T.z; L.reach = reach + 2; L.list = [];
       const R = reach + 2;
       for (const top of scene.children) {
-        if (!top.visible || top === keloGroup) continue;
+        if (!top.visible || top === keloGroup || EXPLORE_ARM_JOINED.has(top.name)) continue;
         let c = exploreArmTops.get(top);
         if (!c || now - c.at > 10000) {
           exploreArmBox.setFromObject(top);

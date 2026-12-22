@@ -4,7 +4,7 @@ Freezes WHILE PLAYING, second set. Headless, software drawing, High, 1280x720, d
 ## Game frames over 100 ms, count (worst); frames the probe itself causes left out
 | | before (play-freeze + driving-next2) | after |
 |---|---|---|
-| 10 min of free will | 3 (150) | 0 of 29603 frames (measured before the last three LA/lamp commits) |
+| 10 min of free will | 3 (150) | 0 of 32698 frames, on the final build |
 | First weld (MIG) | 0, but the job was cut off early | 0, seen as far as "Tacking and MIG welding"; not to the end of the job |
 | First 3D print | 10 (1267) | 0, whole job |
 | Vehicle trip | 2 (117) | 0 |
@@ -26,6 +26,8 @@ LA there and back on Low (la-entry-probe): longest block arriving 850 -> 331 ms.
 3. js/scene.js pathCellsOf: an obstacle's blocked cells kept while it stands still, 5.3 -> 0.3 ms a search; 120 grids, 0 differ.
 4. js/shaderwarm.js: every lit shader counts the lamps. More lamps than ever: shaders first, over frames, then the lamps (held lamps answer no to layers.test; at most 12 s). Home and LA each hold their own count (home's stand-ins were never seen by LA's camera). New shaders are kept 60 s: deleting one made the driver finish all others, 0.7 to 5.7 s. Pictures: 0 values differ with the clock stopped.
 5. js/roads.js roadWithin: roads laid anew without measuring far ones (324 -> 76 ms). js/latrip.js: the train's shaders asked for as the driver keeps up (at most 20 s).
+## Gates
+npm test on 4572ab32: 2802, 2801 pass, 1 fail: tests/fuel-depot.test.js copies single functions out of js/scene.js and lacked two new helpers; only that test changed, passes 14/14, the whole suite not run again. Syntax, no duplicate names, both builds, smoke 148 models / 0 errors, a save from main loads with 0 errors. Weld, print, trip, basement and train runs were made on builds up to five commits earlier.
 ## Open
 - The extra lamps come on late, after about 4 s here with software shaders; not measured on a graphics card.
 - LA unlocked: six bridge pictures sent in one frame, 136 ms (software). Walk to the station still up to 217 ms.

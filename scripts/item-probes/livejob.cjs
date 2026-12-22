@@ -56,12 +56,14 @@ const [, , ROOT, PORT, JOB, WARP = '3', WITHOUT = ''] = process.argv;
     const near = (o, p) => { const L = o.worldToLocal(p.clone()), s = o.getWorldScale(new THREE.Vector3()).x; let b = 1e9; for (const t of tris(o)) { tri.set(...t); tri.closestPointToPoint(L, q); b = Math.min(b, q.distanceToSquared(L)); } return Math.sqrt(b) * s / 1.6 * 100; };
     // Jumps against the game's own clock (the dt beginKeloPose hands out), sampled at the end of the game's own frame: a
     // frame of the probe is not a frame of the game (long and short ones swap places on a slow computer).
-    let gameDt = 0; const begin = beginKeloPose, guard = keloJumpGuard, trk = new Map(), top = { him: 0, tool: 0 }, ctr = new THREE.Vector3();
+    let gameDt = 0, wallWas = now(); const begin = beginKeloPose, guard = keloJumpGuard, trk = new Map(), top = { him: 0, tool: 0 }, ctr = new THREE.Vector3();
     window.beginKeloPose = t => (gameDt = begin(t));
     const ownWas = []; let him = null, yawWas = 0, spWas = 0, tripWas = false, gameFrames = 0, gameSecs = 0;
     window.keloJumpGuard = () => {
       guard(); gameFrames++; gameSecs += gameDt;
-      const p = keloGroup.position, dt = Math.max(gameDt, 0.001), sp = Math.max(1.5, keloMotion.speed || 0, spWas), trip = Boolean(indoorTrip.active), turn = Math.abs(Math.atan2(Math.sin(keloGroup.rotation.y - yawWas), Math.cos(keloGroup.rotation.y - yawWas)));
+      const tw = now(), wall = (tw - wallWas) / 1000; wallWas = tw;
+      // (indoors he walks by the plain clock, outdoors in the steps this frame owed him, js/scene.js keloSimAdvance)
+      const p = keloGroup.position, dt = Math.max(indoorTrip.active ? wall : gameDt, (keloSim.steps + 1) * KELO_SIM_H), sp = Math.max(1.5, keloMotion.speed || 0, spWas), trip = Boolean(indoorTrip.active), turn = Math.abs(Math.atan2(Math.sin(keloGroup.rotation.y - yawWas), Math.cos(keloGroup.rotation.y - yawWas)));
       const say = (what, d, rest) => jumps.push(((now() - t0) / 1000).toFixed(1) + ' s ' + what + ' ' + (d / 1.6 * 100).toFixed(0) + ' cm in ' + (dt * 1000).toFixed(0) + ' ms of game time, speed ' + sp.toFixed(1) + rest + (trip ? ' indoors' : '') + ' [' + state.moodTitle + ']');
       let own = 0;
       if (him && trip === tripWas) {
@@ -103,7 +105,7 @@ const [, , ROOT, PORT, JOB, WARP = '3', WITHOUT = ''] = process.argv;
         if (fr % 5 === 0 && !(keloHand.up && !keloHand.up.attached) && !(keloHand.down && keloHand.down.obj !== c) && c.parent) {
           keloGroup.updateMatrixWorld(true);
           const d = [keloLeftHand, keloRightHand].map(h => near(c, keloGroup.localToWorld(keloPalmLocal(h, new THREE.Vector3())))).sort((a, b) => a - b), k = name + ' ' + state.microPose + (state.isWalking ? ' walking' : ' standing') + (keloHand.up ? ' (taking)' : '') + (indoorTrip.active ? ' indoors' : ''), Q = H[k] = H[k] || [0, 0, 0, 0];
-          Q[0]++; Q[1] = Math.max(Q[1], d[0]); Q[2] = Math.max(Q[2], d[1]); if (d[1] > 20) Q[3]++;
+          Q[0]++; Q[1] = Math.max(Q[1], d[0]); Q[2] = Math.max(Q[2], d[1]); if (d[1] > 20 && Q[3]++ < 3) log.push(sec() + ' s HANDS ' + d.map(x => x.toFixed(0)).join('/') + ' cm off ' + k + ' dt ' + (dt * 1000).toFixed(0) + (typeof pcHeld !== 'undefined' && pcHeld ? ' pouring' : ''));
         }
       } else { if (pushHeld) { const G = pushGrips(pushHeld); keloGroup.updateMatrixWorld(true); const a = keloGroup.localToWorld(keloPalmLocal(keloLeftHand, new THREE.Vector3())).distanceTo(G.l) / 1.6 * 100, b = keloGroup.localToWorld(keloPalmLocal(keloRightHand, new THREE.Vector3())).distanceTo(G.r) / 1.6 * 100, k = name + (pushHeld.tip ? ' tipping' : ''), Q = H[k] = H[k] || [0, 0, 0, 0]; Q[0]++; Q[1] = Math.max(Q[1], Math.min(a, b)); Q[2] = Math.max(Q[2], a, b); if (Math.max(a, b) > 20) { Q[3]++; if (Q[3] < 8) log.push(sec() + ' s HANDS off the grips ' + a.toFixed(0) + '/' + b.toFixed(0) + ' cm, speed ' + keloMotion.speed.toFixed(1) + ' turn ' + keloMotion.yawRate.toFixed(1) + (keloMotion.back ? ' backing' : '') + (pushHeld.ease ? ' easing' : '') + ' dt ' + (dt * 1000).toFixed(0)); } } }
     }

@@ -42,7 +42,7 @@ const PUSH_NOT_BIN = /\b(toy|parts|kit|spare|cover|liners?|bags?|model)\b/i;
 const PUSH_HOME = { barrow: { x: 17.0, z: -19.4, ry: -Math.PI / 2 }, compactor: { x: 16.5, z: -16.1, ry: -Math.PI / 2 }, roller: { x: 16.6, z: -8.2, ry: Math.PI },
   striper: { x: 16.6, z: -22.4, ry: -Math.PI / 2 }, sprayer: { x: 16.6, z: -25.2, ry: -Math.PI / 2 },
   bin: { x: 11.0, z: -25.0, ry: 0 }, handtruck: { x: 12.6, z: -25.0, ry: 0 },
-  pallettruck: { x: -4.0, z: -37.6, ry: Math.PI } };   // (beside the lane behind the Storehouse, with js/heavygoods.js HEAVY_HOME)
+  pallettruck: { x: -3.4, z: -42.5, ry: Math.PI } };   // (beside the lane behind the Storehouse, with js/heavygoods.js HEAVY_HOME)
 // (side by side on the pavement east of the Post Office, the lake at z 8.6 and x 29; the barrow on the promenade)
 const PUSH_POST = { barrow: { x: 21.4, z: 7.5, ry: Math.PI / 2 }, striper: { x: 24.4, z: 4.6, ry: 0 }, compactor: { x: 25.55, z: 4.9, ry: 0 }, roller: { x: 26.85, z: 4.0, ry: 0 }, sprayer: { x: 28.25, z: 4.4, ry: 0 },
   bin: { x: 22.9, z: 4.6, ry: 0 }, handtruck: { x: 18.4, z: 3.4, ry: 0 }, pallettruck: { x: 19.9, z: 3.4, ry: 0 } };

@@ -68,8 +68,8 @@ const HEAVY_PLATE = 0.006;      // metres: the front of the truck's frame, how t
 const HEAVY_GAP = 1.0;                              // units: he stands the truck up this far short of it
 // (in a row beside the lane behind the Storehouse: he comes up to them from the lane, facing south)
 const HEAVY_HOME = Array.from({ length: 21 }, (_, i) => 9.4 - i * 1.6).map(x => ({ x, z: -24.2, ry: 0 }));
-// (the pallet yard: three rows in the meadow north of the lane, he comes up to them from the lane)
-const HEAVY_PALLETS = Array.from({ length: 21 }, (_, i) => ({ x: -6.4 - (i % 7) * 2.6, z: -39.5 - Math.floor(i / 7) * 11, ry: Math.PI }));
+// (the pallet yard: three rows in the meadow north of the lane, with room in front of each for him and the long truck)
+const HEAVY_PALLETS = Array.from({ length: 21 }, (_, i) => ({ x: -6.4 - (i % 7) * 2.6, z: -45 - Math.floor(i / 7) * 13, ry: Math.PI }));
 // (on the pavement east of the Post Office)
 const HEAVY_POST = [18.4, 20.0, 21.6, 23.2].map(x => ({ x, z: 1.5, ry: 0 }));
 const heavyThings = [];                             // { rec, key, group, w, d (metres), obstacles }
@@ -247,7 +247,7 @@ function heavyMoves(r) { const w = heavyWeigh(r.name); return !w || (w.kg <= HEA
 // --- On the truck ---------------------------------------------------------------------------------------------
 // Where it stands on the plate, leaning on the frame, in the truck's own tilting frame (metres)
 function heavyFront(H) { return H.by === 'pallettruck' ? HEAVY_FORK : HEAVY_BACK; }
-function heavyGap(H) { return H.by === 'pallettruck' ? 2.15 * PUSH_U : HEAVY_GAP; }       // units: the forks all the way out
+function heavyGap(H) { return H.by === 'pallettruck' ? 2.4 * PUSH_U : HEAVY_GAP; }       // units: the forks all the way out, and clear of it
 function heavySeat(M, H) { const T = PUSH_TOOLS[H.by]; return new THREE.Vector3(0, (H.by === 'pallettruck' ? HEAVY_LIFT - HEAVY_ENTRY : HEAVY_PLATE) - T.axle[0], heavyFront(H) + H.d / 2 - T.axle[1]); }
 function heavyLoad(M, H, ease = true) {
       M.tilt.updateWorldMatrix(true, false);

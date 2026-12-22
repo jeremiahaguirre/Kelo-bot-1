@@ -174,6 +174,15 @@ const LOOK_FOG_OK = (function lookPatchFog() {
 #endif`;
       return true;
     })();
+// A bump-mapped face seen exactly edge-on (the 1 cm side of a painted road line) gives three.js's perturbNormalArb a
+// zero vector to normalise: the pixel is NaN, and the bloom spread it into a white glare over half the picture. Such a
+// pixel keeps its plain normal. (tests/bump-glare.test.js fails if a three.js update changes the line)
+const LOOK_BUMP_OK = (function lookPatchBump() {
+      const C = THREE.ShaderChunk, line = 'return normalize( abs( fDet ) * surf_norm - vGrad );';
+      if (!(C.bumpmap_pars_fragment || '').includes(line)) return false;
+      C.bumpmap_pars_fragment = C.bumpmap_pars_fragment.replace(line, 'vec3 keloN = abs( fDet ) * surf_norm - vGrad;\n\t\treturn dot( keloN, keloN ) > 0.0 ? normalize( keloN ) : surf_norm;');
+      return true;
+    })();
 let lookMistShown = 0;
 function lookSyncFog(dt) {
       const f = scene && scene.fog;

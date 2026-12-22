@@ -263,7 +263,7 @@ at real sizes, with plain PBR colours and no textures. Original work for this pr
 | `items/soup-bowl.glb` | 41 KB | `soup-bowl.py` | CC0 1.0 (original work) | bowl of soup |
 | `items/pie-slice.glb` | 34 KB | `pie-slice.py` | CC0 1.0 (original work) | slice of pie |
 | `items/cross-country-skis.glb` | 44 KB | `cross-country-skis.py` | CC0 1.0 (original work) | cross-country skis and poles |
-| `items/welding-gloves.glb` | 45 KB | `welding-gloves.py` | CC0 1.0 (original work) | leather welding gloves |
+| `items/welding-gloves.glb` | 160 KB | `welding-gloves.py` | CC0 1.0 (original work) | leather welding gloves |
 | `items/tig-torch.glb` | 40 KB | `tig-torch.py` | CC0 1.0 (original work) | TIG torch |
 | `items/soft-pretzel.glb` | 42 KB | `soft-pretzel.py` | CC0 1.0 (original work) | soft pretzel |
 | `items/steel-railing.glb` | 15 KB | `steel-railing.py` | CC0 1.0 (original work) | steel railing section |

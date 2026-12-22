@@ -167,7 +167,7 @@ const weldRig = {
   arc: false, arcAt: new THREE.Vector3(), arcStarted: 0, hoodDown: false, hoodAngle: -1.75, nodAt: -10,
   doorOpen: 0, valveSpin: 0, flowShown: 0, gaugeShown: 0,
   joint: null, bead: null, sparks: null, spatter: null, fumes: null,
-  hood: null, gauntlets: [], clock: 0,
+  hood: null, clock: 0,
   // where each hand is going now (eased towards its target), the things in his hands ({ obj, side, off }),
   // the seam being welded (u 0..1 -> world point; WELD_JOINT's when null), where the left hand holds, grinding
   hand: { right: null, left: null }, held: [], seam: null, leftAt: null, grinding: false, work: null
@@ -754,14 +754,14 @@ function syncWeldRig() {
         P.hoodOnHook.rotation.set(0.25, -Math.PI / 2, 0);
       }
       if (weldRig.inHand !== P.gloves) {
-        P.gloves.visible = s.glovesAt === 'cart';
+        P.gloves.visible = s.glovesAt === 'cart' && !weldGloves.left;   // (a plain pair only until the real ones are loaded)
         at(P.gloves, 'glovesRest');
         P.gloves.rotation.set(0, 0.4, 0);
       }
       ensureWeldHood();
       if (weldRig.hood) weldRig.hood.visible = s.hoodAt === 'head';
-      ensureWeldGauntlets();
-      weldRig.gauntlets.forEach(gl => { gl.visible = s.glovesAt === 'hands'; });
+      if (s.glovesAt === 'cart' || s.glovesAt === 'hands') weldGlovesLoad();
+      if (!weldGloves.busy && weldGloves.left && (weldGloves.left.at === 'on') !== (s.glovesAt === 'hands')) weldGlovesSettle(s.glovesAt);
       Object.values(C).forEach(c => { c.key = ''; });
     }
 
@@ -775,20 +775,6 @@ function ensureWeldHood() {
       pivot.visible = false;
       keloHead.add(pivot);
       weldRig.hood = pivot;
-    }
-
-// Leather gauntlets over his wrists
-function ensureWeldGauntlets() {
-      if (weldRig.gauntlets.length || typeof keloRightHand === 'undefined' || !keloRightHand) return;
-      const leather = weldMat(0x9b7448, 0.9);
-      weldRig.gauntlets = [keloLeftHand, keloRightHand].map(hand => {
-        const g = new THREE.Group();
-        weldMesh(new THREE.CylinderGeometry(0.068, 0.085, 0.13, 14, 1, true), new THREE.MeshStandardMaterial({ color: 0x9b7448, roughness: 0.9, side: THREE.DoubleSide }), g, 0, 0.035, 0);
-        weldMesh(new THREE.TorusGeometry(0.084, 0.008, 6, 16), leather, g, 0, -0.03, 0, Math.PI / 2, 0, 0);
-        g.visible = false;
-        hand.add(g);
-        return g;
-      });
     }
 
 // --- Moving him through the steps ---------------------------------------------------------------------
@@ -1244,12 +1230,12 @@ async function prepareWeldingStation(plan) {
       }
       if (s.glovesAt !== 'cart' && s.glovesAt !== 'hands' && gear.gloves.name) {
         await weldFetch(gear.gloves.name, 'front');
-        await weldPutCarried(weldMark('glovesRest'), obj => { weldTakeOver(obj); s.glovesAt = 'cart'; syncWeldRig(); });
+        await weldPutCarried(weldMark('glovesRest'), obj => { weldGlovesLaid(obj); weldTakeOver(obj); s.glovesAt = 'cart'; syncWeldRig(); });
       }
       if (s.glovesAt === 'cart') {
-        weldSay('Gloves on', 'Leather gloves on. Spatter is hot.');
-        await weldReach(v => P.gloves.getWorldPosition(v), 900);
+        weldSay('Pulling my gloves on', 'Leather gloves on, one finger at a time. Spatter is hot.');
         s.glovesAt = 'hands';
+        if (weldGloves.left) await weldGlovesOn(); else await weldReach(v => P.gloves.getWorldPosition(v), 900);
         syncWeldRig();
       }
       if (s.hoodAt === 'cart') {
@@ -1580,13 +1566,15 @@ async function finishWeldingSession(plan) {
           weldHold(null);
         }
         if (s.glovesAt === 'hands') {
-          // (off his hands where they go, on top of the welder)
-          await weldReach(v => weldMark('glovesRest', v), 700);
+          // (pulled off by the fingertips, one after the other, and laid on top of the welder)
+          weldSay('Taking my gloves off', 'Gloves off, back on top of the welder.');
+          if (weldGloves.left) await weldGlovesOff(); else await weldReach(v => weldMark('glovesRest', v), 700);
           s.glovesAt = 'cart';
           syncWeldRig();
         }
         syncWeldRig();
       } finally {
+        if (s.glovesAt === 'hands') s.glovesAt = 'cart';   // (cut short: never left on him)
         useWeldSupplies(plan);
         s.welds = (s.welds || 0) + 1;
         weldRig.pose = null;
@@ -1649,10 +1637,12 @@ function weldSolveArm(side, target, endFn) {
       const elbow = side === 'right' ? keloRightElbow : keloLeftElbow;
       const lo = [-3.0, side === 'right' ? -0.5 : -1.3, -2.5], hi = [0.7, side === 'right' ? 1.3 : 0.5, 0];
       let p = weldRig.ik[side] ? weldRig.ik[side].slice() : [-1.1, side === 'right' ? 0.1 : -0.1, -0.5];
+      // (a turn left in the shoulder from holding his hand out for a glove runs out over a few frames)
+      const turn = p.length > 3 && Math.abs(p[3]) > 0.004 ? p[3] * 0.93 : 0; p.length = 3;
       keloGroup.updateMatrixWorld(true);
       // (the angles found are the angles set: the search and the arm use the same joints)
       const err = q => {
-        arm.rotation.set(q[0], 0, q[1]);
+        arm.rotation.set(q[0], turn, q[1]);
         elbow.rotation.set(q[2], 0, 0);
         arm.updateMatrixWorld(true);
         endFn(_weldV);
@@ -1685,8 +1675,8 @@ function weldSolveArm(side, target, endFn) {
       }
       const best = r.best;
       p = r.p;
-      weldRig.ik[side] = p;
-      arm.rotation.set(p[0], 0, p[1]);
+      weldRig.ik[side] = turn ? [p[0], p[1], p[2], turn] : p;
+      arm.rotation.set(p[0], turn, p[1]);
       elbow.rotation.set(p[2], 0, 0);
       arm.updateMatrixWorld(true);
       return Math.sqrt(best);
@@ -1728,20 +1718,22 @@ const weldRightPalm = v => weldPalmWorld(v, keloRightHand), weldLeftPalm = v => 
 // it joint by joint, so every pose on the way is one his arm can hold. (Solved toward a point instead, the arm went
 // over his head or behind his shoulder when he turned to walk, and the set-down started 21-25 cm off, live.)
 const WELD_CARRY = [-0.41, -0.19, -0.89], WELD_CARRY_RATE = 2.2;   // (radians a second: about WELD_HAND_SPEED at the palm)
-function weldCarryArm(side, dt) {
+function weldCarryArm(side, dt, to = null) {
       const s = side === 'left' ? -1 : 1, palm = side === 'left' ? weldLeftPalm : weldRightPalm;
       const arm = side === 'left' ? keloLeftArm : keloRightArm, elbow = side === 'left' ? keloLeftElbow : keloRightElbow;
       const q = weldRig.ik[side] || (weldRig.ik[side] = [arm.rotation.x, arm.rotation.z, elbow.rotation.x]);
-      const d = [WELD_CARRY[0] - q[0], WELD_CARRY[1] * s - q[1], WELD_CARRY[2] - q[2]];
-      const k = Math.min(1, WELD_CARRY_RATE * dt / Math.max(1e-6, Math.abs(d[0]), Math.abs(d[1]), Math.abs(d[2])));
-      for (let i = 0; i < 3; i++) q[i] += d[i] * k;
+      if (!to) to = [WELD_CARRY[0], WELD_CARRY[1] * s, WELD_CARRY[2], 0];
+      if (q.length < 4) q[3] = 0;   // (the arm turned in its shoulder: his forearm across in front of him, js/weldgloves.js)
+      const d = to.map((v, i) => v - q[i]);
+      const k = Math.min(1, WELD_CARRY_RATE * dt / Math.max(1e-6, ...d.map(Math.abs)));
+      for (let i = 0; i < 4; i++) q[i] += d[i] * k;
       weldCarryDraw(side, palm);
       (weldRig.carrying || (weldRig.carrying = {}))[side] = true;
     }
 // The carrying arm put at its joint angles on the body as it stands, and his palm's place kept as where the hand is
 function weldCarryDraw(side, palm) {
       const q = weldRig.ik[side], arm = side === 'left' ? keloLeftArm : keloRightArm, elbow = side === 'left' ? keloLeftElbow : keloRightElbow;
-      arm.rotation.set(q[0], 0, q[1]);
+      arm.rotation.set(q[0], q[3] || 0, q[1]);
       elbow.rotation.set(q[2], 0, 0);
       keloGroup.updateMatrixWorld(true);
       const h = weldRig.hand[side] || (weldRig.hand[side] = new THREE.Vector3());
@@ -1757,9 +1749,9 @@ function weldArmEase(side, dt) {
       weldRig.hand[side] = null;
       if (!q) return;
       const k = Math.exp(-5 * dt);
-      q[0] *= k; q[1] *= k; q[2] *= k;
+      q[0] *= k; q[1] *= k; q[2] *= k; if (q.length > 3) q[3] *= k;
       if (Math.abs(q[0]) + Math.abs(q[1]) + Math.abs(q[2]) < 0.02) { weldRig.ik[side] = null; return; }
-      (side === 'right' ? keloRightArm : keloLeftArm).rotation.set(q[0], 0, q[1]);
+      (side === 'right' ? keloRightArm : keloLeftArm).rotation.set(q[0], q[3] || 0, q[1]);
       (side === 'right' ? keloRightElbow : keloLeftElbow).rotation.set(q[2], 0, 0);
     }
 
@@ -1852,6 +1844,7 @@ function poseKeloForWelding(t) {
         keloHead.rotation.x = Math.max(-0.3, Math.min(0.55, Math.atan2(gy + 2.0 - drop - target.y, horiz) * 0.7));
         return;
       }
+      if (pose.kind === 'glove') { weldGlovePose(pose, dt, gy); return; }
       if (pose.kind === 'crane') {
         // Working the crane's remote in his left hand, his eyes on what hangs on it
         weldArmEase('right', dt); weldArmEase('left', dt);
@@ -1954,6 +1947,7 @@ function updateWeldingRigAfterPose(t) {
       // posed, and the set-down started from a palm recorded before the walk, behind his body, up to 25 cm off live)
       if (weldRig.active && (!state.isWalking || weldRig.held.length)) weldArmsAsDrawn();
       if (weldRig.held.length) { keloGroup.updateMatrixWorld(true); weldHeldFollow(); }
+      weldGlovesFrame(dt);
       Object.values(weldRig.cables).forEach(c => { try { updateWeldCable(c); } catch (e) { c.a = c.b = null; c.mesh.visible = false; } });
       // The hood flips: up, or down for the arc
       if (weldRig.hood) {

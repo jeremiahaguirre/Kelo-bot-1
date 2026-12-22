@@ -592,7 +592,7 @@ vec3 keloTex( sampler2D m, vec2 uv )`)
 			kP += vec3( ng.x, 0.0, ng.y ) * kGd * ${f(L.groundNStrength)} * ( 1.0 - smoothstep( 20.0, 60.0, length( vViewPosition ) ) );
 		}
 		if ( kSd > 0.01 ) { // the soft dents of loose, walked sand (3.2 m a picture); snow has them shallower
-			vec2 ns = textureGrad( keloSandN, vKeloW.xz * 0.195, kDx * 0.195, kDy * 0.195 ).xy * 2.0 - 1.0;
+			vec2 ns = texture2D( keloSandN, vKeloW.xz * 0.195 ).xy * 2.0 - 1.0;
 			kP += vec3( ns.x, 0.0, ns.y ) * kSd * ( 1.0 - kWet * 0.85 ) * 0.62 * ( 1.0 - smoothstep( 30.0, 110.0, length( vViewPosition ) ) );
 		}
 		normal = normalize( normal + mat3( viewMatrix ) * kP );

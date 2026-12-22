@@ -57,6 +57,7 @@ const SURFACES = {
   terrazzo:   { set: 'terrazzo_fine', nor: false, tile: 0.6, relief: 0, rough: 0.26, drawn: 'cast', mean: [0.798, 0.793, 0.783], colour: 0xc9c5bc },
   carpet:     { set: 'carpet_loop', px: 512, tile: 0.5, relief: 1, rough: 1, drawn: 'pebble', mean: [0.554, 0.554, 0.554], colour: 0x5b6470, soft: 0.05 },
   sand:       { set: 'ground_sand', px: 512, nor: false, tile: 1.25, relief: 0, rough: 0.95, drawn: 'fine', mean: [0.804, 0.73, 0.601], colour: 0xd9c8a0 },
+  treadplate: { tile: 0.16, relief: 1, rough: 0.5, drawn: 'tread', colour: 0x7b8086 },                                 // steel checker plate, lozenges 40 mm apart
   gravel:     { set: 'gravel_floor', nor: '512', tile: 2.2, relief: 1, rough: 0.96, drawn: 'cast', mean: [0.651, 0.544, 0.418], colour: 0x8d867b },
   paintedwood: { tile: 0.4, relief: 0.3, rough: 0.6, drawn: 'wood', grain: true, plain: true },
   mdf:        { tile: 0.12, relief: 0.15, rough: 0.92, drawn: 'fibre' },
@@ -161,6 +162,8 @@ function surfaceDrawn(kind) {
       } else if (kind === 'wood') { // straight grain along x, a few darker late-wood lines and pores
         const w = []; for (let y = 0; y < N; y++) w.push(0.05 * Math.sin(y * T * 9 + 2 * Math.sin(y * T * 3)) + 0.03 * Math.sin(y * T * 31));
         each((x, y) => w[((y + 5 * Math.sin(x * T) + N) | 0) % N]); streaks(900, 0.14, 60);
+      } else if (kind === 'tread') { // raised lozenges, every other one turned
+        each((x, y) => { const c = 64, i = x / c | 0, j = y / c | 0, dx = x % c - c / 2, dy = y % c - c / 2, s = (i + j) % 2 ? 1 : -1, u = (dx + s * dy) / 1.414, v = (dx - s * dy) / 1.414; return 0.16 * Math.max(0, Math.min(1, (1 - (u * u / 720 + v * v / 62)) * 3)) - 0.06; }); streaks(500, 0.05, 40); noise(0.03);
       } else if (kind === 'boards') { // planed floorboards: fine straight grain, no wide waves (those read as stripes on a whole floor)
         each((x, y) => 0.012 * Math.sin(y * T * 5 + 0.5 * Math.sin(x * T))); streaks(2600, 0.13, 170); streaks(1200, -0.07, 24); noise(0.03);
       } else { blobs(700, 2, 5, 0.03); noise(0.04); } // 'fine'

@@ -40,6 +40,8 @@ it('grime never takes a floor its boards (hvGrime), and a shared floor outlives 
 });
 
 it('the ground shader has every place it changes, home and LA', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'js/laloader.js'), 'utf8'), list = [...src.slice(src.indexOf('LA_FILES = ['), src.indexOf('];', src.indexOf('LA_FILES = ['))).matchAll(/'\.\/(js\/\w+\.js)'/g)].map(m => m[1]);
+  run(list.map(f => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n;\n')); // (LA's own bundle)
   const r = json(`(() => { THREE.TextureLoader.prototype.load = () => new THREE.Texture(); const L = THREE.ShaderLib.standard, go = m => { const sh = { uniforms: {}, vertexShader: L.vertexShader, fragmentShader: L.fragmentShader }; m.onBeforeCompile(sh); return sh; };
     const h = go(makeRealisticTerrainMaterial()), la = go(laLookTerrainMaterial(null)), all = ['wGrass > 0.0', 'litterMap, kUv', 'crushedMap, kUv', 'keloSandN, vKeloW', '* kLake * ( 1.0 - wSnow )', 'roughnessFactor = kRough', '1.0 - kFlat ); // (none'];
     return [all.filter(t => !h.fragmentShader.includes(t)), all.filter(t => !la.fragmentShader.includes(t)), /float kLake = smoothstep/.test(h.fragmentShader), la.fragmentShader.includes('float kLake = 1.0;'), ['crushedMap', 'litterMap', 'keloForests', 'keloSandN'].filter(u => !h.uniforms[u])]; })()`);

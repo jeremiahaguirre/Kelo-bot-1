@@ -1020,20 +1020,11 @@ vec3 keloTex( sampler2D m, vec2 uv ) {
 	return keloTexToLinear( texture2D( m, uv ).rgb );
 	#endif
 }
-// (with the slopes of uv given, so a picture can be left out where its ground is not, without seams at the edge)
-vec3 keloTexG( sampler2D m, vec2 uv, vec2 dx, vec2 dy ) {
-	#ifdef KELO_GPU_DECODES
-	return textureGrad( m, uv, dx, dy ).rgb;
-	#else
-	return keloTexToLinear( textureGrad( m, uv, dx, dy ).rgb );
-	#endif
-}
 // A texture at two scales, k apart (turned against each other), so the repeat doesn't show
-vec3 keloTex2( sampler2D m, vec2 uv, vec2 dx, vec2 dy, float k ) {
-	vec3 a = keloTexG( m, uv, dx, dy );
+vec3 keloTex2( sampler2D m, vec2 uv, float k ) {
+	vec3 a = keloTex( m, uv );
 	#if KELO_DETAIL > 0
-	mat2 r = mat2( 0.8, 0.6, -0.6, 0.8 ) * k;
-	a = mix( a, keloTexG( m, r * uv + 0.37, r * dx, r * dy ), 0.45 );
+	a = mix( a, keloTex( m, mat2( 0.8, 0.6, -0.6, 0.8 ) * k * uv + 0.37 ), 0.45 );
 	#endif
 	return a;
 }
@@ -1057,25 +1048,26 @@ vec3 keloTex2( sampler2D m, vec2 uv, vec2 dx, vec2 dy, float k ) {
 	float kBare = smoothstep( 0.34, 0.52, kSlope ) * wSnow;
 	wSnow -= kBare; wRock += kBare;
 	float kSum = wSnow + wGrass + wSand + wDirt + wRock;
-	vec2 kUv = vKeloW.xz, kDx = dFdx( kUv ), kDy = dFdy( kUv );
+	vec2 kUv = vKeloW.xz;
 	vec3 kDetail = vec3( 0.0 ), kNn = normalize( vKeloN );
 	float kLit = 0.0, kFlat = 0.0;
-	// (a layer is looked up only where its ground is; the slopes are handed on, so no seams between them)
-	if ( wGrass > 0.0 ) kDetail += keloTex2( grassMap, kUv * 0.21, kDx * 0.21, kDy * 0.21, 0.27 ) / grassMean * wGrass;
+	// (a layer is looked up only where its ground is. Its weight is nothing at that edge, so no seam shows there)
+	if ( wGrass > 0.0 ) kDetail += keloTex2( grassMap, kUv * 0.21, 0.27 ) / grassMean * wGrass;
 	if ( wDirt > 0.0 ) {
 		// in the forests the soil lies under needles and twigs
-		for ( int i = 0; i < 4; i ++ ) { vec4 kB = keloForests[ i ]; vec2 kI = min( kUv - kB.xy, kB.zw - kUv ); kLit = max( kLit, smoothstep( 0.0, 7.0, min( kI.x, kI.y ) + 2.0 * sin( kUv.x * 0.31 ) * sin( kUv.y * 0.37 ) ) ); }
-		if ( kLit < 1.0 ) kDetail += keloTex2( dirtMap, kUv * 0.368, kDx * 0.368, kDy * 0.368, 0.63 ) / dirtMean * wDirt * ( 1.0 - kLit );
-		if ( kLit > 0.0 ) kDetail += keloTex2( litterMap, kUv * 0.417, kDx * 0.417, kDy * 0.417, 0.71 ) / litterMean * wDirt * kLit;
+		for ( int i = 0; i < 4; i ++ ) { vec4 kB = keloForests[ i ]; vec2 kI = min( kUv - kB.xy, kB.zw - kUv ); kLit = max( kLit, min( kI.x, kI.y ) + 2.0 ); }
+		if ( kLit > 0.0 ) kLit = smoothstep( 0.0, 7.0, kLit - 2.0 + 2.0 * sin( kUv.x * 0.31 ) * sin( kUv.y * 0.37 ) );
+		if ( kLit < 1.0 ) kDetail += keloTex2( dirtMap, kUv * 0.368, 0.63 ) / dirtMean * wDirt * ( 1.0 - kLit );
+		if ( kLit > 0.0 ) kDetail += keloTex2( litterMap, kUv * 0.417, 0.71 ) / litterMean * wDirt * kLit;
 	}
-	if ( wSand > 0.0 ) kDetail += keloTexG( sandMap, kUv * 0.5, kDx * 0.5, kDy * 0.5 ) / sandMean * wSand;
-	if ( wSnow > 0.0 ) kDetail += keloTexG( snowMap, kUv * 0.3125, kDx * 0.3125, kDy * 0.3125 ) / snowMean * wSnow;
+	if ( wSand > 0.0 ) kDetail += keloTex( sandMap, kUv * 0.5 ) / sandMean * wSand;
+	if ( wSnow > 0.0 ) kDetail += keloTex( snowMap, kUv * 0.3125 ) / snowMean * wSnow;
 	if ( wRock > 0.0 ) {
 		kFlat = smoothstep( 0.93, 0.985, kNn.y );
-		if ( kFlat > 0.0 ) kDetail += keloTex2( crushedMap, kUv * 0.39, kDx * 0.39, kDy * 0.39, 0.67 ) / crushedMean * wRock * kFlat; // lying flat: broken stone
+		if ( kFlat > 0.0 ) kDetail += keloTex2( crushedMap, kUv * 0.39, 0.67 ) / crushedMean * wRock * kFlat; // lying flat: broken stone
 		if ( kFlat < 1.0 ) { // Rock wraps cliffs from three sides so it never smears down a slope
-			vec3 bw = pow( abs( kNn ), vec3( 4.0 ) ), kRx = dFdx( vKeloW ) * 0.12, kRy = dFdy( vKeloW ) * 0.12, kRp = vKeloW * 0.12; bw /= ( bw.x + bw.y + bw.z );
-			kDetail += ( keloTexG( rockMap, kRp.zy, kRx.zy, kRy.zy ) * bw.x + keloTex2( rockMap, kRp.xz, kRx.xz, kRy.xz, 0.27 ) * bw.y + keloTexG( rockMap, kRp.xy, kRx.xy, kRy.xy ) * bw.z ) / rockMean * wRock * ( 1.0 - kFlat );
+			vec3 bw = pow( abs( kNn ), vec3( 4.0 ) ), kRp = vKeloW * 0.12; bw /= ( bw.x + bw.y + bw.z );
+			kDetail += ( keloTex( rockMap, kRp.zy ) * bw.x + keloTex2( rockMap, kRp.xz, 0.27 ) * bw.y + keloTex( rockMap, kRp.xy ) * bw.z ) / rockMean * wRock * ( 1.0 - kFlat );
 		}
 	}
 	kDetail = clamp( kDetail / max( kSum, 0.001 ), 0.25, 2.2 );

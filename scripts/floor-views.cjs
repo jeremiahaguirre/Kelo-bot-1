@@ -16,12 +16,12 @@ const VALLEY = {
   eastroad: [86, -40, 84, -56, 'g'], roadlong: [120, -57, 146, -57.5, 'g'], roadabove: [100, -60, 112, -70, 'g', 14], groundabove: [-6, 12, -6, -4, 'g', 22], runway: [10, -180, 10, -200, 'g'], plantyard: [180, -40, 196, -30, 'g'], fueldepot: [2, -130, -6, -140, 0.4],
   meadow: [-60, -60, -70, -72, 'g'], forest: [-120, -90, -130, -100, 'g'], quarry: [-215, -190, -230, -205, 'g'], lakeshore: [-24, 8.6, -34, 9.6, 'g'], forestfloor: [-216.5, -62, -230, -66, 'g'], forestedge: [-206, -60, -222, -66, 'g'], quarryfloor: [-215, -215, -230, -228, 'g'], dug: [-40, -4, -44, -1, 'g'], garden: [-7, 5, -11.5, 1, 'g'], campfire: [-29, -9, -34, -13, 'g'], farm: [-150, -40, -160, -52, 'g'],
   dock: [10.5, 9, 10.5, 15, 0.6, 1.68, 'built'], boathouse: [-59.6, 15.8, -60, 9, 0.35, 1.68, 'built'], boatsteps: [-62, 3.6, -62, 8, 'g', 1.68, 'built'], footbridge: [0, 0, 6, 0, 0, 1.68, 'footbridge'], footstair: [0, 0, 0, 0, 0, 1.68, 'footstair'],
-  base_museum: [-20, -11.6, -23, -16.4, 0, 1.68, 'base:museum'], base_store: [11, -13.2, 9, -16.6, 0, 1.68, 'base:storehouse'], housesteps: [-9.5, -5.6, -9.5, -9.6, 'g'], northlift: [28, -67, 28, -72, 0.2], northstair: [26, -56, 26, -61, 0.17],
+  base_museum: [-20, -11.6, -23, -16.4, 0, 1.68, 'base:museum'], base_store: [11, -13.2, 9, -16.6, 0, 1.68, 'base:storehouse'], housesteps: [-9.5, -5.6, -9.5, -9.6, 'g'], northlift: [28, -66.6, 28, -70, 0.2], northstair: [26, -56, 26, -61, 0.17],
   railbridge: [0, 0, 0, 0, 0, 1.68, 'railbridge'], valleystation: [0, 0, 0, 0, 0, 1.68, 'station'], railtrack: [0, 0, 0, 0, 0, 1.68, 'track'], railstation: [104, -80, 104, -94, 'g'], minepit: [-40, -4, -48, 1, 'g'], hills: [-100, -200, -120, -220, 'g']
 };
 const LA = {
   street: [73, 40, 73, 20, 0.05], crossing: [70, 62, 84, 74, 0.05], pavement: [100, -186, 112, -190, 0.12], boulevard: [40, -176, 60, -180, 0.05], hollywood: [-88, -186, -78, -192, 0.12], walkabove: [40, -170, 60, -186, 0.05, 14],
-  downtown: [165, 10, 172, -4, 0.12], plaza: [150, -24, 160, -34, 0.12], bankpave: [110, 166, 104, 158, 0.12], parklawn: [-40, 215, -54, 230, 0.05], parkpath: [-54, 214, -54, 232, 0.05], parkdirt: [-110, 232, -118, 226, 0.05], studiolot: [-41, -30, -34, -44, 0.05], studiosouth: [-60, 90, -50, 98, 0.05], stage: [-39, 126, -36, 142, 0.05], backlot: [-90, -51, -100, -58, 0.05],
+  downtown: [165, 10, 172, -4, 0.12], plaza: [150, -24, 160, -34, 0.12], bankpave: [110, 166, 104, 158, 0.12], parklawn: [-40, 215, -54, 230, 0.05], parkpath: [-54, 214, -54, 232, 0.05], parkdirt: [-110, 232, -118, 226, 0.05], studiolot: [-41, -30, -34, -44, 0.05], studiosouth: [-60, 90, -50, 98, 0.05], stage: [-38, 128, -44, 138, 0.05], backlot: [-90, -51, -100, -58, 0.05],
   carlot: [170, 262, 180, 272, 0.05], beachparking: [-230, 240, -226, 256, 0.05], promenade: [-255, 100, -258, 122, 0.12], boards: [-278, 60, -278, 80, 0.1], bikepath: [-274, 60, -276, 76, 0.05], beach: [-300, 90, -314, 100, 0.05], shore: [-352, 100, -366, 108, 'g'], pier: [-330, -26, -345, -24, 1.7], pierend: [-410, -82, -425, -84, 1.7], groin: [-390, 306, -404, 306, 1.7],
   hallfloor: [290, 128, 300, 134, 0.5], platform: [340, 160, 344, 176, 0.9], tracks: [346, 150, 348, 170, 0], stationfront: [276, 120, 284, 128, 0.12],
   sunsetthreads: [-88, -202, -90, -214, 0.15], brightbyte: [3, -202, 1, -214, 0.15], casaluz: [94, -202, 92, -214, 0.15], starlane: [191, -202, 189, -214, 0.15], motors: [185, 218, 190, 228, 0.15], motorsback: [174, 244, 180, 252, 0.15],
@@ -48,7 +48,7 @@ const SHOW = () => {
       return { p: at(g, 13.6, b + eye, -0.4), l: at(g, 15, b - 3, 7) };
     }
     if (kind.startsWith('base:')) { const st = basementSite(kind.slice(5)); buildBasements(st, 1); const y = st.group.position.y + levelFloorY(st, 1) * st.group.scale.y; st.group.updateMatrixWorld(true); const f = at(st.group, st.w * 0.3, levelFloorY(st, 1), st.d * 0.42), l = at(st.group, -st.w * 0.1, levelFloorY(st, 1), -st.d * 0.2); return { p: [f[0], f[1] + eye, f[2]], l }; }
-    if (kind === 'railbridge') { const B = RAIL_BRIDGE; return { p: [B.deck.x0 + 6, B.top + eye, B.z + 1], l: [B.deck.x0 + 16, B.top, B.z - 1] }; }
+    if (kind === 'railbridge') { const B = RAIL_BRIDGE; railBridgeBuild3D(); railBridgeGroup.visible = true; return { p: [B.deck.x0 + 6, B.top + eye, B.z + 1], l: [B.deck.x0 + 16, B.top, B.z - 1] }; }
     if (kind === 'station' || kind === 'track') { if (!railGroup) railBuild3D(); railGroup.visible = true; railGroup.updateMatrixWorld(true); const o = railGroup.children.find(c => /platform$/.test(c.userData.plantLabel || '')), b = box(o), x = (b.min.x + b.max.x) / 2, z = (b.min.z + b.max.z) / 2; return kind === 'station' ? { p: [x - 1, b.max.y + eye, z + 6], l: [x, b.max.y, z - 3] } : { p: [b.min.x - 2, b.max.y + 1, z + 30], l: [b.min.x - 2.5, b.max.y - 1.8, z + 22] }; }
     if (kind === 'labridge' || kind === 'labridgestair') { const B = laBridgePlan(laWorld.station.hall, LA_PLATFORM_Y), T = B.T, O = LA_ORIGIN, P = kind === 'labridge' ? [[B.deck.x0 + 2, B.Yd, B.zb], [B.deck.x0 + 9, B.Yd, B.zb]] : [[T.l1, B.y0, T.zA0 + 2], [T.l1, B.y0 + 1.2, T.zA0 - 4]]; return { p: [P[0][0] + O.x, P[0][1] + eye, P[0][2] + O.z], l: [P[1][0] + O.x, P[1][1], P[1][2] + O.z] }; }
     if (kind === 'train') { if (!window.__car) { const c = window.__car = laBuildCar(0, 'A').group; scene.add(c); c.position.set(LA_ORIGIN.x + 100, 60, LA_ORIGIN.z); c.traverse(o => { o.layers.enable(LA_LAYER); if (o.isMesh) o.visible = true; }); c.updateMatrixWorld(true); } return { p: at(window.__car, 6, LA_CAR.floor + eye, 0), l: at(window.__car, 0, LA_CAR.floor, 0.2) }; }
@@ -76,10 +76,11 @@ const SHOW = () => {
       }
       // (inside: the room as it is while he is in it)
       if (la) { const id = Object.keys(laWorld.shops).find(k => k.toLowerCase() === name), S = laWorld.studio || {};
-        laInteriorLight(id ? laWorld.shops[id] : { arcade: laWorld.arcade, casting: S.offices, costume: S.costume, stage: S.stage, skylounge: laWorld.skyLounge, penthouse: laWorld.penthouse, cafe: laWorld.cafe, bank: laWorld.bank }[name] || null); }
+        laInteriorLight(id ? laWorld.shops[id] : { arcade: laWorld.arcade, casting: S.offices, costume: S.costume, stage: S.stage, skylounge: laWorld.skyLounge, penthouse: laWorld.penthouse, cafe: laWorld.cafe, bank: laWorld.bank }[name] || null);
+        if (name === 'stage') { S.stage.lightMat.emissiveIntensity = 2.6; S.stage.spotLights.forEach(q => { q.intensity = 52; }); laWorld.roomLight.intensity = 16; } }
       else if (name.startsWith('in_')) { interiorShow(name.slice(3), true); interiorRooms[name.slice(3)].root.updateMatrixWorld(true); }
       if (wet) { matterWetFrame = () => { matterWet[0] = 1; }; matterWet[0] = 1; }
-      const H = v[6] ? __show(v[6]) : null;
+      const H = v[6] ? __show(v[6]) : null; if (v[6] === 'railbridge') { await buildingModelFile(RAIL_BRIDGE.model.file); await new Promise(r => setTimeout(r, 1500)); }
       const put = () => { if (H) { camera.position.set(...H.p); camera.lookAt(...H.l); camera.updateMatrixWorld(true); return; } camera.position.set(v[0] + O.x, y + up, v[1] + O.z); camera.lookAt(v[2] + O.x, ly + 0.2, v[3] + O.z); camera.updateMatrixWorld(true); if (typeof controls !== 'undefined' && controls) controls.target.set(v[2] + O.x, ly, v[3] + O.z); };
       exploreCameraUpdate = () => { put(); return true; }; put();
       if (first) for (let k = 0; k < 40 && (k < 6 || (typeof surfacePhotos !== 'undefined' && Object.values(surfacePhotos).some(p => !p.ready && !p.failed))); k++) await new Promise(r => setTimeout(r, 150));

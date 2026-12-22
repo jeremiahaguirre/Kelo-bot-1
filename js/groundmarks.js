@@ -4,7 +4,7 @@
 // from dry gravel. And what a place is made of (groundKindAt), for the dust behind his vehicles (js/vehicles.js).
 
 // What a floor of js/floors.js is to a foot
-const GROUND_OF_FLOOR = { shopfloor: 'concrete', concrete: 'concrete', paving: 'concrete', flags: 'concrete', marble: 'stone', terrazzo: 'stone', porcelain: 'stone', ceramic: 'stone', vinyl: 'vinyl', oakfloor: 'wood', wideoak: 'wood', deckboards: 'wood', carpet: 'carpet', carpettile: 'carpet', asphalt: 'concrete', gravel: 'gravel', ballast: 'gravel', sand: 'sand' };
+const GROUND_OF_FLOOR = { shopfloor: 'concrete', concrete: 'concrete', paving: 'concrete', flags: 'concrete', marble: 'stone', terrazzo: 'stone', porcelain: 'stone', ceramic: 'stone', vinyl: 'vinyl', oakfloor: 'wood', wideoak: 'wood', deckboards: 'wood', carpet: 'carpet', carpettile: 'carpet', asphalt: 'concrete', gravel: 'gravel', ballast: 'gravel', sand: 'sand', treadplate: 'metal' };
 const GROUND_OF_ROAD = { gravel: 'gravel', path: 'gravel', paved: 'concrete' };
 const _groundC = new THREE.Color();
 // The ground's own colour read as the terrain's shader reads it (js/realism.js: which surface this colour means)

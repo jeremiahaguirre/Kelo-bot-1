@@ -28,6 +28,7 @@ const FLOORS = {
   carpettile: { surface: 'carpet', size: [0.5, 0.5], joint: 0.001, jointColour: 0x101010, own: true, tint: 0.06, contrast: 1, rough: 1, shine: 0, relief: 1, wear: 0.2, stains: 0.05, air: 0.3 },
   asphalt:    { color: 0x5a5a58, surface: 'asphalt', contrast: 1, rough: 0.92, shine: 0.1, relief: 0.8, wear: 0.5, stains: 0.45, cracks: 0.7, air: 1 },
   gravel:     { surface: 'gravel', contrast: 0.9, rough: 0.96, shine: 0, relief: 1.2, wear: 0.4, stains: 0.2, air: 1 },
+  treadplate: { surface: 'treadplate', contrast: 0.8, rough: 0.5, shine: 0.25, relief: 0.9, wear: 0.5, stains: 0.35, air: 0.6 }, // lifts, ramps
   sand:       { surface: 'sand', contrast: 1, rough: 0.95, shine: 0, relief: 0, wear: 0.15, stains: 0, air: 1 },
   ballast:    { surface: 'gravel', scale: 3.6, contrast: 1, rough: 0.96, shine: 0, relief: 1.6, wear: 0.4, stains: 0.35, air: 1 }, // crushed stone of 30 to 60 mm
 };

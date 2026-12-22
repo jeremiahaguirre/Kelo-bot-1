@@ -1127,43 +1127,16 @@ const KELO_SKINS = [
           { kind: 'box', w: 0.1, h: 0.085, l: 0.2, toe: 0.06, sole: 0.022, toeH: 0.42, mat: 'shell', shaftMat: 'cream' },
           { ears: 'none', antenna: false, mouth: false, cheeks: false, faceFrame: 'cream', face: { yc: 0.225, hy: 0.115, phi: 1.2 }, eyes: { y: 0.225, phi: 0.42, r: 0.062, tilt: -0.35, sy: 0.75, lift: 0.014 }, belly: { yc: 0.3, hy: 0.001, phi: 0.01 }, pack: { w: 0.001, h: 0.001, d: 0.001 }, waistMat: 'joint', pelvisMat: 'cover' }),
         view: { yaw: 0.55, elev: 0.06 },
-        parts(M, R, add) {
-          const carbon = M.cover, white = M.cream, H = R.headProfile, chrome = new THREE.MeshStandardMaterial({ color: 0xd4d9e0, metalness: 1, roughness: 0.16 });
-          // the chest is a racing car's nose: a wedge running forward and down, white-tipped, with a front wing
-          const nose = (z0, z1) => keloGrid(22, 10, (u, v) => { const a = u * Math.PI * 2, q = z0 + (z1 - z0) * v, k = Math.pow(1 - q, 0.62), e = x => Math.sign(x) * Math.pow(Math.abs(x), 0.75); return [e(Math.sin(a)) * 0.17 * (0.3 + 0.7 * k) * (q > 0.995 ? 0 : 1), 0.36 - 0.13 * q + e(Math.cos(a)) * 0.13 * (0.22 + 0.78 * k) * (q > 0.995 ? 0 : 1), 0.08 + 0.36 * q]; }, true);
-          add(R.body, keloMesh(nose(0, 0.72), M.shell)); add(R.body, keloMesh(nose(0.72, 1), white));
-          const foil = (span, chord, th, camber) => keloGrid(24, 1, (u, v) => { const a = u * Math.PI * 2, z = Math.cos(a) * chord / 2; return [(v - 0.5) * span, Math.sin(a) * th * (0.55 + 0.45 * Math.cos(a)) + camber * z * z / (chord * chord) * 4, z]; }, true);
-          add(R.body, keloMesh(foil(0.36, 0.09, 0.009, 0.012), carbon, { pos: [0, 0.2, 0.4] })); [-1, 1].forEach(s => add(R.body, keloMesh(keloRoundedBox(0.01, 0.055, 0.11, 0.004, 0.002), M.amber, { pos: [s * 0.18, 0.215, 0.4] })));
-          // the jet fan on top of the nose, behind the cockpit lip
-          const duct = new THREE.Group(); duct.position.set(0, 0.49, 0.19); duct.rotation.x = -0.5; duct.add(keloMesh(new THREE.TorusGeometry(0.085, 0.018, 10, 30), chrome)); duct.add(keloMesh(new THREE.CircleGeometry(0.08, 24), M.joint, { pos: [0, 0, -0.018], shadow: false })); add(R.body, duct);
-          const fan = keloMesh(skinMerge(Array.from({ length: 9 }, (_, i) => [keloGrid(2, 3, (u, v) => { const q = (u - 0.5) * (0.9 - 0.4 * v); return [Math.sin(q) * (0.012 + 0.062 * v), Math.cos(q) * (0.012 + 0.062 * v), q * 0.028]; }), [0, 0, 0], [0, 0, i * Math.PI * 2 / 9]])), new THREE.MeshStandardMaterial({ color: 0xffd21a, metalness: 0.7, roughness: 0.25, side: THREE.DoubleSide }), { pos: [0, 0, 0.0] }); fan.userData.moving = 'fan'; duct.add(fan); R.fan = fan;
-          // slicks: fat tyres with a yellow band and a five-spoke rim
-          const tyreP = (r, w) => [[r * 0.62, -w], [r * 0.93, -w], [r, -w * 0.72], [r, w * 0.72], [r * 0.93, w], [r * 0.62, w]].map(v => new THREE.Vector2(...v));
-          const wheel = (r, w) => { const g = new THREE.Group(); g.add(keloMesh(new THREE.LatheGeometry(tyreP(r, w), 30).rotateZ(-Math.PI / 2), skinRubber)); [-1, 1].forEach(s => { g.add(keloMesh(new THREE.TorusGeometry(r * 0.84, r * 0.035, 6, 30).rotateY(Math.PI / 2), M.amber, { pos: [s * w * 1.0, 0, 0], shadow: false })); }); g.add(keloMesh(new THREE.CylinderGeometry(r * 0.64, r * 0.64, w * 1.2, 24).rotateZ(Math.PI / 2), M.joint)); g.add(keloMesh(skinMerge([-1, 1].flatMap(s => Array.from({ length: 5 }, (_, i) => { const a = i * Math.PI * 0.4; return [keloRoundedBox(0.014, r * 0.56, r * 0.17, 0.005, 0.002), [s * w * 0.66, Math.cos(a) * r * 0.32, Math.sin(a) * r * 0.32], [a, 0, 0]]; })).concat([[new THREE.CylinderGeometry(r * 0.15, r * 0.15, w * 1.7, 12).rotateZ(Math.PI / 2)]].map(([q]) => [q.toNonIndexed()]))), chrome)); keloJoinRigid(g, new Set()); return g; };
-          const skinRubber = skinStuff('rubber', 0x17181b);
-          R.wheels = [];
-          ['lArm', 'rArm'].forEach((k, i) => { const s = i ? 1 : -1, w = wheel(0.145, 0.05); w.position.set(s * 0.105, 0.0, 0); w.userData.r = 0.145; skinLean(R, k, 1, add).add(w); w.userData.moving = 'own'; R.wheels.push(w); });
-          ['lFoot', 'rFoot'].forEach((k, i) => { const s = i ? 1 : -1, w = wheel(0.062, 0.022); w.position.set(s * 0.115, -R.ankleY + 0.066, -0.09); w.userData.r = 0.062; R.wheels.push(skinMoving(R[k], w, add)); });
-          // the rear wing on two swan necks, end plates, a rain light; an air intake over his head
-          add(R.body, keloMesh(foil(0.86, 0.2, 0.018, 0.03), carbon, { pos: [0, 0.78, -0.5], rot: [0.16, 0, 0] })); add(R.body, keloMesh(foil(0.84, 0.09, 0.01, 0.02), M.shell, { pos: [0, 0.85, -0.6], rot: [0.55, 0, 0] }));
-          [-1, 1].forEach(s => { add(R.body, keloMesh(keloRoundedBox(0.014, 0.2, 0.3, 0.02, 0.003), M.amber, { pos: [s * 0.435, 0.79, -0.53] })); add(R.body, skinPipe([[s * 0.09, 0.34, -0.17], [s * 0.1, 0.5, -0.36], [s * 0.11, 0.8, -0.44], [s * 0.11, 0.82, -0.49]], 0.016, carbon, 18, 8));
-            // side pipes: chrome exhausts sweeping back, with a flame that jumps as he runs
-            add(R.body, skinPipe([[s * 0.13, 0.2, 0.1], [s * 0.225, 0.13, 0.0], [s * 0.21, 0.14, -0.16], [s * 0.16, 0.2, -0.3]], 0.026, chrome, 24, 12)); });
-          const blaze = skinLit(skinRamp('jet', [[0, '#d8f4ff'], [0.3, '#58b8ff'], [0.65, '#ff8a2a'], [1, '#ff3a0a']])), cone = keloGrid(10, 6, (u, v) => { const a = u * Math.PI * 2, r = 0.022 * Math.sqrt(1 - v) * (1 + v); return [Math.sin(a) * r, v * 0.17, Math.cos(a) * r]; }, true);
-          R.jets = [-1, 1].map(s => skinMoving(R.body, keloMesh(cone, blaze, { pos: [s * 0.16, 0.2, -0.3], rot: [-1.2, 0, s * 0.3], shadow: false }), add));
-          const rain = keloMesh(keloRoundedBox(0.05, 0.09, 0.02, 0.01, 0.004), new THREE.MeshBasicMaterial({ color: 0xff2a1a }), { pos: [0, 0.2, -0.19], shadow: false }); R.rain = skinMoving(R.body, rain, add);
-          // the helmet: a white stripe over the top, a spoiler at the back, a chin vent
-          add(R.head, keloMesh(keloGrid(4, 20, (u, v) => { const a = 0.55 + v * 2.2, y = 0.25 + Math.sin(a) * 0.252, r = keloProfileR(H, y), z = Math.cos(a) >= 0 ? 1 : -1, w = (u - 0.5) * 0.11; return [w, y, z * Math.sqrt(Math.max(0, r * r - w * w / (R.HSX * R.HSX))) * R.HSZ * 1.004]; }), new THREE.MeshPhysicalMaterial({ color: 0xf6f8fb, roughness: 0.25, clearcoat: 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4 }), { shadow: false }));
-          add(R.head, keloMesh(foil(0.3, 0.12, 0.012, 0.02), carbon, { pos: [0, 0.41, -0.3], rot: [0.35, 0, 0] }));
-          add(R.head, skinOnShape(keloMesh(keloRoundedBox(0.13, 0.035, 0.03, 0.015, 0.005), carbon), H, R.HSX, R.HSZ, 0.06, 0, 0.0));
-        },
-        update(R, dt) {
-          const t = skinNow(), run = skinStride(R);
-          R.roll = (R.roll || 0) + (dt || 0.016) * (0.4 + run * 9);
-          (R.wheels || []).forEach(w => { w.rotation.x = R.roll * 0.145 / w.userData.r; });
-          if (R.fan) R.fan.rotation.z = -t * 9;
-          (R.jets || []).forEach((j, i) => { j.scale.set(1, (0.45 + run * 1.1) * (0.85 + 0.2 * Math.sin(t * 31 + i * 2)), 1); });
-          if (R.rain) R.rain.material.color.setHex(Math.sin(t * 9) > 0 ? 0xff2a1a : 0x5a0a06);
+        model: true,
+        stuff: () => ({ chrome: new THREE.MeshStandardMaterial({ color: 0xd4d9e0, metalness: 1, roughness: 0.16 }), tyre: skinStuff('rubber', 0x17181b), rain: new THREE.MeshBasicMaterial({ color: 0xff2a1a }),
+          jet: skinLit(skinRamp('jet', [[0, '#d8f4ff'], [0.3, '#58b8ff'], [0.65, '#ff8a2a'], [1, '#ff3a0a']])) }),
+        // tyres that roll with his step, a spinning fan, exhaust flames that jump as he runs, a rain light that blinks
+        update(R, dt = 1 / 60) {
+          const t = skinNow(), run = skinStride(R), P = R.parts; if (!P) return;
+          R.roll = (R.roll || 0) + dt * (0.4 + run * 9);
+          for (const k of ['L', 'R']) { P['tyre' + k].rotation.x = R.roll; P['roll' + k].rotation.x = R.roll * 2.3; P['jet' + k].scale.setScalar((0.5 + run * 0.9) * (0.88 + 0.18 * Math.sin(t * 31 + (k === 'L' ? 0 : 2)))); }
+          P.fan.quaternion.setFromAxisAngle(R.fanAxis || (R.fanAxis = new THREE.Vector3(0, Math.sin(0.5), Math.cos(0.5))), -t * 9);
+          P.rain.children[0].material.color.setHex(Math.sin(t * 9) > 0 ? 0xff2a1a : 0x5a0a06);
         }
       },
       // 5. Furnace

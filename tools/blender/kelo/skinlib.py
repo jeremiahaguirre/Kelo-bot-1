@@ -255,7 +255,7 @@ def arms(ball_r=0.088, upper=(0.07, 0.058), elbow=0.056, fore=(0.064, 0.05), slo
 def legs(hip=0.095, thigh=(0.1, 0.082), knee=0.075, shin=(0.085, 0.07), slots=('shell', 'shell'), cap='cover', limbs=True):
     both('Leg', 'joint', ball(hip, 20, 12)); both('Knee', 'joint', [ball(knee, 20, 12)] + ribs(knee * 0.95, (0.034, 0, -0.034)))
     if limbs:
-        both('Leg', slots[0], capsule(*thigh, THIGH - 0.01, -0.01)); both('Leg', 'seam', torus(thigh[0] * 0.965, 0.0036, 28, 4, M=T(0, -0.2, 0))); both('Knee', slots[1], capsule(*shin, SHIN - 0.03, -0.03)); both('Knee', 'seam', torus(shin[1] + (shin[0] - shin[1]) * 0.45 + 0.0075, 0.0036, 28, 4, M=T(0, -0.23, 0)))
+        both('Leg', slots[0], capsule(*thigh, THIGH - 0.01, -0.01)); both('Leg', 'seam', torus(thigh[1] + (thigh[0] - thigh[1]) * 0.55 + 0.0072, 0.0036, 28, 4, M=T(0, -0.2, 0))); both('Knee', slots[1], capsule(*shin, SHIN - 0.03, -0.03)); both('Knee', 'seam', torus(shin[1] + (shin[0] - shin[1]) * 0.45 + 0.0075, 0.0036, 28, 4, M=T(0, -0.23, 0)))
     if cap: both('Knee', cap, ball(0.05, 20, 10, 1, 1.15, 0.5, T(0, 0.002, knee * 0.92)))
     both('Foot', 'joint', ball(0.055, 18, 10))
 def boots(w=0.105, h=0.12, l=0.18, toe=0.05, shaft=0.17, r=0.078, slot='shell', sole='rubber', trim='seam', out=None, tread=True):      # upper, shaft, toe seam, a treaded sole with a heel; soles at 0

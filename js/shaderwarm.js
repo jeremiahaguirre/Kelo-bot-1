@@ -31,6 +31,7 @@ const SHADER_WARM = {
   LINK_MS: 4,              // spent a frame on finishing prepared shaders before they are drawn
   TEXTURE_MS: 3,           // spent a frame on sending pictures to the graphics card before they are drawn (at least one)
   START_MS: 40,            // the same before the first picture, in slices so the page stays alive (12 left it waiting: the queue was done 2 s before)
+  MODELS_MS: 3500,         // the first picture waits this long at most, from when the world stands, for the models on their way
   KEEP_MS: 60000,          // a new shader is kept at least this long
   REWALK_MS: 500           // a finished walk starts again after this long
 };
@@ -485,6 +486,7 @@ const shaderWarmFirst = { hold: false, frames: 0, last: 0, t0: 0, sync: null };
 function shaderWarmHold() {
       if (window.KELO_SHADER_WARM_OFF || typeof renderer.compileAsync !== 'function') return shaderWarmRelease();
       Object.assign(shaderWarmFirst, { hold: true, frames: 0, last: 0, t0: performance.now() });
+      if (typeof buildingModelCheck === 'function') buildingModelCheck();   // (the town's own models first of all)
       shaderWarmPasses();
       shaderWarmAsk();
       setTimeout(shaderWarmRelease, 6000);
@@ -589,6 +591,9 @@ function shaderWarmRest() {
 // Those in slices, then the pictures that came meanwhile, in slices too: the first picture sent 59 of them in one go, 606 ms
 async function shaderWarmStart() {
       const inSlices = one => new Promise(done => { const slice = () => (one() ? done() : setTimeout(slice, 0)); slice(); }), over = () => !shaderWarmFirst.hold;
+      // (the models asked for by now come in first: the house changed before his eyes. A slow line is not waited for longer than this)
+      const F = shaderWarmFirst, coming = () => [typeof buildingModelQueue !== 'undefined' ? buildingModelQueue.length + buildingModelLoading : 0, typeof realModelQueue !== 'undefined' ? realModelQueue.length + realModelLoading : 0].some(Boolean);
+      await inSlices(() => over() || !coming() || performance.now() - F.t0 > SHADER_WARM.MODELS_MS);
       try { shaderWarmRest(); } catch (e) { /* made on the first draw, as before */ }
       await inSlices(() => over() || shaderWarmLink(SHADER_WARM.START_MS));
       try { shaderWarmLookAt(); } catch (e) { /* sent when they are first drawn, as before */ }

@@ -47,9 +47,7 @@ function inPage(o) {
     let f; try { f = pr[m]; } catch (e) { continue; } if (typeof f !== 'function' || m === 'constructor') continue;
     pr[m] = function (...a) { const t = now(), r = f.apply(this, a), d = now() - t; if (d > 100) { Error.stackTraceLimit = 40; S.gl.push([m, d, t, new Error().stack.split('\n').slice(2).map(x => (x.match(/at (?:Object\.|async |new )?([\w$.]+)/) || [])[1]).filter(x => x && x.length > 3 && !/^http|^\$|^WebGLRenderer\.<|^renderObject/.test(x)).slice(0, 12).join('<')]); } return r; };
   }
-  const css = Object.getOwnPropertyDescriptor(CSSStyleDeclaration.prototype, 'opacity');
   const shownNow = () => { S.shown = now(); try { S.models = [realModelQueue.length, realModelLoading]; S.programs = renderer.info.programs.length; } catch (e) { /* not made yet */ } };
-  if (css && css.set) Object.defineProperty(CSSStyleDeclaration.prototype, 'opacity', { ...css, set(v) { css.set.call(this, v); try { if (!S.shown && v === '1' && this === renderer.domElement.style) shownNow(); } catch (e) { /* no world yet */ } } });
   let last = now(), even = 0;
   const tick = () => {
     const t = now(), d = t - last; if (d > 50) S.frames.push([last, d]);

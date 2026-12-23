@@ -6,7 +6,7 @@ const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '.
 const { createGameContext, runInCtx } = require('../tests/harness'), THREE = require('../node_modules/three');
 const src = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const FN = { edm: 'wireEdmModel', mjfstation: 'mjfStationModel', mjf: 'mjfPrinterModel', binder: 'binderJetModel', dmls: 'dmlsPrinterModel', ebm: 'ebmPrinterModel',
-  beadblast: 'beadBlastModel', depowder: 'depowderStationModel', sls: 'slsPrinterModel', polyjet: 'polyjetPrinterModel', furnace: 'heatFurnaceModel', haasvs1: "haasVsModel('haasvs1')", haasvs3: "haasVsModel('haasvs3')", taurus: 'taurusModel' };
+  beadblast: 'beadBlastModel', depowder: 'depowderStationModel', sls: 'slsPrinterModel', polyjet: 'polyjetPrinterModel', furnace: 'heatFurnaceModel', haasvs1: "haasVsModel('haasvs1')", haasvs3: "haasVsModel('haasvs3')", taurus: 'taurusModel', dust: 'dustCollectorModel' };
 // (the CNC routers, built for their size by js/cnc.js routerModelReal: their height is the drawn one)
 const ROUTERS = ['avid4896', 'avid60120', 'altmill', 'shopsaber', 'laguna'];
 ROUTERS.forEach(k => { FN[k] = `WORKSHOP_MACHINES.${k}.model()`; });

@@ -1550,6 +1550,7 @@ function northMachineModel(key) {
       g.userData.machines.add(m);
       if (typeof machineLook === 'function') { try { machineLook(m, key, def); } catch (e) { console.warn('machine look', key, e); } }   // (js/machinelooks.js)
       wnModels[key] = m;
+      if (m.userData.gantry && typeof routerHoseStand === 'function') { try { routerHoseStand(m, def); } catch (e) { console.warn('router hose', key, e); } }   // (js/routerhose.js)
       if (typeof def.onBuilt === 'function') def.onBuilt(m);
       return m;
     }
@@ -1567,7 +1568,7 @@ function northMachineReload(key) {
 // The woodshop on floor 3, its machines and their ducts, is drawn only while he, the forklift or the visitor is in the
 // building: from outside its walls and floor 4's deck hide it. Built the first time, one machine a check (all at once for
 // someone already up there)
-const wnWood = { ducts: null, on: null };
+const wnWood = { ducts: null, routers: null, on: null };
 function wnWoodshopView() {
       const g = wnBuilt.north;
       if (!g || !g.userData.machines) return;
@@ -1581,8 +1582,10 @@ function wnWoodshopView() {
         (all ? missing : missing.slice(0, 1)).forEach(d => northMachineModel(d.key));
         if (!wnWood.ducts && (all || !missing.length)) { wnWood.ducts = northWoodDucts(defs); g.userData.machines.add(wnWood.ducts); }
       }
+      if (on && !wnWood.routers && WORKSHOP_MACHINES.dust && WORKSHOP_MACHINES.dust.building === 'north') { wnWood.routers = routerDucts(); g.userData.machines.add(wnWood.routers); }   // (floor 4's: js/routerhose.js)
       if (on === wnWood.on && !on) return;
       wnWood.on = on;
+      if (wnWood.routers) wnWood.routers.visible = on;
       defs.forEach(d => { if (wnModels[d.key]) wnModels[d.key].visible = on; });
       if (wnWood.ducts) wnWood.ducts.visible = on;
     }
@@ -1620,7 +1623,7 @@ function wnDeckCull(now) {
 // makes chips. Also the booth's exhaust out through the south wall, and the floor's lines round the saws
 const NORTH_WOOD_PORTS = {
   jointer: [0.15, 0.35, -0.32], planer: [0, 1.05, -0.36], tablesaw: [0.66, 0.35, -0.10], mitresaw: [0, 0.95, -0.42], woodbandsaw: [0.20, 0.55, -0.60],
-  routertable: [0, 0.97, -0.40], drillpress: [0.30, 0.95, -0.30], woodlathe: [0.45, 1.0, -0.46], sanders: [-0.50, 1.0, -0.46], altmill: [1.30, 2.05, -0.95]   // (its hose hangs on the gantry's boom: the drop ends at its gate over the gantry, not in the air at his knees)
+  routertable: [0, 0.97, -0.40], drillpress: [0.30, 0.95, -0.30], woodlathe: [0.45, 1.0, -0.46], sanders: [-0.50, 1.0, -0.46], altmill: [ROUTER_PORT.x, ROUTER_PORT.top, 0]   // (the port over its table: js/routerhose.js)
 };
 const NORTH_WOOD_MAIN = { y: 5.5, x: 11.2, z: 1.2 };
 function northWoodDuctRuns() {
@@ -1642,7 +1645,7 @@ function northWoodDucts(defs) {
           const a = pts[i - 1], b = pts[i];
           if (Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) > 0.02) mmRod(g, a, b, r, 'duct');
         }
-        if (key) { const e = pts[pts.length - 1]; mmBox(g, r * 2.6, 0.12, r * 2.6, 'yellow', e[0], Math.max(e[1] + 0.3, 2.5), e[2]); }   // (its blast gate, at hand height or over the port)
+        if (key && key !== 'altmill') { const e = pts[pts.length - 1]; mmBox(g, r * 2.6, 0.12, r * 2.6, 'yellow', e[0], Math.max(e[1] + 0.3, 2.5), e[2]); }   // (its blast gate, at hand height or over the port)
       });
       const S = WORKSHOP_MACHINES.spraybooth;
       if (S) { const z = S.at.z + 0.72; mmRod(g, [S.at.x, S.size.h - 0.05, z], [S.at.x, 5.0, z], 0.2, 'duct'); mmRod(g, [S.at.x, 5.0, z], [S.at.x, 5.0, NORTH_BUILDING.d / 2 - 0.1], 0.2, 'duct'); }

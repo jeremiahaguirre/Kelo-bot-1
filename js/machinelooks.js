@@ -5,7 +5,7 @@
 // The file is in metres round the machine's spot on the floor, its meshes named <part>__<material>__<0|1 small>: a part of userData (a door, the
 // recoater...) or 'body'. Each is laid into its part's own space where the part rests, so a machine stretched to its size shows it unstretched.
 const ML_DIR = 'assets/models/workshop/machines/';
-const ML_KEYS = new Set(['dmls', 'sls', 'ebm', 'mjf', 'mjfstation', 'binder', 'polyjet', 'depowder', 'beadblast', 'furnace', 'edm', 'haasvs1', 'haasvs3', 'taurus', 'avid4896', 'avid60120', 'altmill', 'shopsaber', 'laguna']);
+const ML_KEYS = new Set(['dmls', 'sls', 'ebm', 'mjf', 'mjfstation', 'binder', 'polyjet', 'depowder', 'beadblast', 'furnace', 'edm', 'haasvs1', 'haasvs3', 'taurus', 'avid4896', 'avid60120', 'altmill', 'shopsaber', 'laguna', 'dust']);
 const ML_TURNS = ['gauge'];      // (small parts that turn in place: they get a frame of their own that is not stretched)
 const ML_SEE = new Set(['dmls', 'sls', 'ebm', 'mjf', 'binder']);   // (a window onto a modelled chamber)
 const ML_FILES = {};             // key -> { scene, failed, promise }
@@ -117,7 +117,8 @@ function machineLook(m, key, def) {
       const rest = {}, inv = new THREE.Matrix4();
       Object.entries(P).forEach(([k, o]) => { const M = new THREE.Matrix4(); for (let a = o; a && a !== m; a = a.parent) { a.updateMatrix(); M.premultiply(a.matrix); } rest[k] = inv.copy(M).invert().multiply(toM).clone(); });
       rest.body = toM;
-      const job = { m, key, rest, P }, rec = mlFile(key);
+      const drawn = new Set(); m.traverse(o => { if (o.isMesh) drawn.add(o); });   // (what is put on it while the file is on its way is not its body: his tools on their hooks, the sheet on the bed)
+      const job = { m, key, rest, P, drawn }, rec = mlFile(key);
       if (rec.scene) return mlApply(job, rec.scene);
       if (!rec.failed) ML_WAITING.push(job);
       return false;
@@ -129,7 +130,7 @@ function mlApply(job, src) {
       // what was drawn goes: the body, and each part the file has (a light keeps its own mesh and material, its shape is exchanged)
       let casts = false;
       m.traverse(o => {
-        if (!o.isMesh || o.userData.mlLook) return;
+        if (!o.isMesh || o.userData.mlLook || (job.drawn && !job.drawn.has(o))) return;
         let a = o; while (a && a !== m && !parts.has(a)) a = a.parent;
         const name = a === m || !a ? 'body' : Object.keys(P).find(k => P[k] === a);
         casts = casts || o.castShadow;
@@ -209,6 +210,6 @@ function mlTick() {
       }
     }
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {
-  ML_KEYS.forEach(mlFile);
+  ML_KEYS.forEach(mlFile); mlFile('routerkit');
   if (typeof perfEvery === 'function') perfEvery(200, mlTick); else setInterval(mlTick, 200);
 }

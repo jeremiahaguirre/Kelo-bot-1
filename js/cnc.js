@@ -154,6 +154,7 @@ function routerHead(u, x, z, plunge = 0) {
       u.gantry.position.x = Math.max(-u.travel.x, Math.min(u.travel.x, x));
       u.carriage.position.z = Math.max(-u.travel.z, Math.min(u.travel.z, z));
       u.zSlide.position.y = (u.zBase || 0) - plunge;
+      if (u.hose) routerHoseBend(u);   // (the dust hose up to its port: js/routerhose.js)
     }
 
 // The router job, by his hands (coordinator, 2026-12-21). Two stops: the set-up and the cut, then the unload.
@@ -438,12 +439,14 @@ async function routerHandsOn(ctx, reach, ms = 2600) {
 // leans in over the bed
 function routerParkX(u) { return -Math.min(u.travel.x, u.w / 2 - 0.18); }
 function routerPark(u) { routerHead(u, routerParkX(u), 0, 0); }
-// What hangs on the frame's loading end for the unload: the shop vacuum's wand (a 95 cm tube) and a sanding block
+// What hangs on the frame's loading end for the unload: the cordless vacuum (a 95 cm tube) and a sanding block
 const ROUTER_WAND = 0.95;
 // (the frame's outer end at the loading side, frame metres: across its middle, |z| < 0.4 m, from knee to chest
 // height: the end rail, not the pendant on its corner)
 function routerFaceX(m) {
       const u = m.userData, F = u.frame || m;
+      // (a router at its real size: its shelf's outer edge. By its shapes' bounds the AltMill's screen counted, and its tools hung 17 cm off it)
+      if (u.faceX === undefined && u.realU) u.faceX = routerBed(m).side * u.w / 2;
       if (u.faceX === undefined) {
         F.updateWorldMatrix(true, true);
         const inv = new THREE.Matrix4().copy(F.matrixWorld).invert(), s = routerBed(m).side;
@@ -471,13 +474,15 @@ function routerTools(m) {
       const w = new THREE.Group();
       mmCyl(w, 0.019, ROUTER_WAND, 'plasticDark', 0, 0, ROUTER_WAND / 2, { axis: 'z' });
       mmBox(w, 0.11, 0.018, 0.035, 'plasticDark', 0, -0.012, ROUTER_WAND);
-      // (on hooks along the outside of the end rail, clear of the sheet and what is lifted off it)
-      u.wand = hang(w, 'vacuum wand', face + s * 0.025, u.bedTop - 0.02, -ROUTER_WAND / 2);
+      // (on two hooks under the shelf at the frame's loading end, tools/blender/workshop/machines/routerlib.py tool_shelf; clear of the sheet and what
+      // is lifted off it)
+      u.wand = hang(w, 'vacuum wand', face + s * 0.055, u.bedTop - 0.02, -ROUTER_WAND / 2);
+      if (typeof routerWandDress === 'function') routerWandDress(u);   // (js/routerhose.js: the cordless one, its motor and bin behind his hand)
       const b = new THREE.Group();
       mmBox(b, 0.07, 0.028, 0.12, 'wood', 0, 0, 0);
       mmBox(b, 0.071, 0.003, 0.121, 'copper', 0, -0.0015, 0);   // (the abrasive paper round its face)
-      // (on the end rail, between the parked clamps)
-      u.sander = hang(b, 'sanding block', face - s * 0.05, u.bedTop + 0.05, 0);
+      // (on the shelf, between the parked clamps)
+      u.sander = hang(b, 'sanding block', face - s * 0.05, u.bedTop + 0.0415, 0);
       return u;
     }
 
@@ -627,7 +632,7 @@ function routerPlan(def, job) {
         u.sheet.position.set(x1, u.sheet.position.y, 0);
         free(); still();
       };
-      // the shop vacuum's wand (the dust collector's hose end): hung on the frame's loading end (routerTools)
+      // the shop vacuum's wand (cordless): hung on the frame's loading end (routerTools)
       const wandOf = m => routerTools(m).wand;
       const wandPark = (m, w) => { const F = m.userData.frame || m, p = w.userData.park; F.attach(w); w.position.set(p.x, p.y, p.z); w.rotation.set(0, 0, 0); };
       // The wand held for its nozzle at n (frame), he facing the bed across it (side: the side he stands on): keloRightHand
@@ -660,7 +665,7 @@ function routerPlan(def, job) {
         };
         await hook();
         if (typeof keloRightHand !== 'undefined' && keloRightHand) keloRightHand.attach(w);
-        ctx.say('Vacuuming the chips', 'Dust collector hose off the shoe, wand on: every chip off the sheet before anything is lifted.');
+        ctx.say('Vacuuming the chips', 'The cordless vacuum off its hooks: every chip off the sheet before anything is lifted.');
         for (const side of [1, -1]) {
           for (const xi of [-0.8, 0, 0.8]) {
             await beside(ctx, m, sx + xi, side);

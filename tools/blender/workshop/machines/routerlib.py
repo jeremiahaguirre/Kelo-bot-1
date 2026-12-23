@@ -48,17 +48,18 @@ class Router:
             cyl((x, y-.036, z), (x, y+.000, z), r-.004, 'black', r-.010, 36, fine=False)
             cyl((x, y+.008, z), (x, y+.075, z), .052, 'plasticDark', seg=24); tube([(x+.055, y+.012, z), (x+.105, y+.06, z), (x+.115, y+.20, z), (x+.115, s.cy+.10, z)], .034, 'plasticGrey', 14, .03, .020, False)
             for q in (y+.22, s.sy1-.05): box(x+.02, x+.09, q, q+.02, z-.03, z+.03, 'steel', .003)
-        # (it slides in the collar on the carriage as the head goes up and down; from there back over the beam)
+        # (it slides in the collar on the carriage as the head goes up and down; from there a stiff pipe stands up past the beam to the cuff the
+        # ribbed hose is pushed into: routerkit.py, js/routerhose.js, which bends it up to the duct over the table)
         with part('carriage'):
             t = s.cy+.05; cyl((x+.115, t-.03, z), (x+.115, t+.05, z), .044, 'plasticDark', seg=22, fine=False); box(s.cx+.0, x+.08, t-.012, t+.012, z+.050, z+.075, 'steel', .003); box(x+.06, x+.10, t-.012, t+.012, z+.02, z+.075, 'steel', .003)
-            h = s.gt-.038; tube([(x+.115, t+.04, z), (x+.115, h-.04, z), (x+.05, h, z), (s.cx-.02, h, z)], .036, 'plasticGrey', 14, .03, .020, False)
+            cyl((x+.115, t+.03, z), (x+.115, s.gt-.05, z), .036, 'plasticGrey', seg=20, fine=False); cyl((x+.115, s.gt-.10, z), (x+.115, s.gt, z), .043, 'plasticDark', seg=22, bev=.003, fine=False); cyl((x+.115, s.gt-.030, z), (x+.115, s.gt-.018, z), .0455, 'steel', seg=22, fine=False)
     def bit(s):
         x, y, z = s.M['bit']['at']; b = s.M['bit']['box']
         with part('bit'): cyl((x, b[2], z), (x, b[3]+.03, z), .0045, 'chrome', seg=10, fine=False)
     def stand_foot(s, x, z, h=.05): cyl((x, 0, z), (x, .012, z), .042, 'rubber', .036, 18, fine=False); cyl((x, .010, z), (x, h, z), .010, 'steel', seg=10, fine=False)
     def pendant(s, tall=True, screen_w=.24, mat='anthracite', keys=True):
         """The screen on its post at the right end, looking along +x to where he stands to load."""
-        P = s.M['pendant']; x, z = P['at'][0], P['at'][2]
+        P = s.M['pendant']; x, z = P['at'][0], P['at'][2]; s.tool_shelf(mat)
         with part('pendant'):
             box(s.X1-.10, x+.02, .60, .66, z-.05, z+.05, mat, .006); box(s.X1-.10, s.X1-.05, .605, .655, z, s.Z1-.035, mat, .004); box(x-.020, x+.020, .58, 1.02, z-.020, z+.020, mat, .004)
             with at(x+.045, 1.09, z, ry=90, rx=0):
@@ -66,6 +67,13 @@ class Router:
                 if keys: box(-.10, .10, -.165, -.150, -.03, .055, mat, .003); [box(-.085+c*.018, -.071+c*.018, -.151, -.146, -.008+r*.018, .006+r*.018, 'plasticGrey', .001, fine=True) for c in range(10) for r in range(3)]
             with at(x+.022, .80, z, ry=90): estop(0, 0, 0, .017)
             box(x-.025, x+.030, .99, 1.12, z-.03, z+.03, mat, .004)
+    def tool_shelf(s, mat):
+        """The shelf across the loading end where the clamps and the sanding block lie, and the two hooks his vacuum hangs on (js/cnc.js
+        routerClampPark, routerTools: its top 0.92 m up, its edge at the drawn frame's end)."""
+        a, b, y, c = s.bx1+.004, s.M['pendant']['at'][0]-.0210, .92, s.z0
+        box(a, b, y-.014, y, c-.50, c+.50, mat, .003, fine=False); box(b-.004, b, y-.030, y, c-.50, c+.50, mat, .001, fine=False)
+        for z in (c-.42, c+.42): prism([(a+.002, y-.012), (b-.012, y-.012), (a+.020, .785), (s.X1-.125, .785), (s.X1-.125, .815), (a+.002, .815)], z-.004, z+.004, mat, 'z', .001, 1, False)
+        for z in (c-.25, c+.25): box(b-.006, b, .836, y-.010, z-.012, z+.012, 'steel', .001, fine=False); box(b-.006, b+.083, .8345, .8405, z-.012, z+.012, 'steel', .001, fine=False); box(b+.077, b+.083, .8365, .866, z-.012, z+.012, 'steel', .001, fine=False)
     def rack(s, n, mat):
         """The tool changer: holders standing in forks along the table's far end, under the beam's way."""
         a, b = s.X0+.004, s.bx0-.006; x = (a+b)/2; y = s.by-.045; L = s.bz1-s.bz0-.16

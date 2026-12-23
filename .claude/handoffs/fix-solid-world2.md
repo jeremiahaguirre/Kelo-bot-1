@@ -1,16 +1,25 @@
-# fix/solid-world2 (Solid world #3; BUG-231, 232, 256), base trial/sixtyeighth 0d5b6863 (merged in at 1d4e658)
-Checker (scripts/solid-check.cjs, one for all; LA's and the farm's parts in solid-parts-out.cjs): its own clock and dice; `--compare a.json b.json`; never compare different checker versions. A whole round of 28 parts takes about 45 min with JOBS=2.
-Frame time: `node scripts/perf-same.cjs <siteA> <siteB> <high|balanced|fast> [town,workshop,north]` (checker's clock, frame against frame, 3 browsers of each build in rotation, nothing else running, about 3.5 min for three places; keep that order of places: the visitor's view stays on after north). PROF=1: which functions; INA/INB, PREA/PREB: switch something off. One run is good to about 2 %: a build against itself read +0.4, +0.1 and (north) +2.0 %.
-- main 25f374e against 7776ee2a: High town +0.5, Workshop -1.5, north -2.1 %; Low -1.2, -3.6, -3.2 %. Before (4e05705): High +7.2, +1.6, +6.6; Low +2.8, +0.8, +7.7. Medium not measured, the graphics card neither (18 to 43 % more triangles than main: shadow batches, road surfaces).
-- js/solid.js: 0.3 s rest between two rounds over everything (REST_MS), what moves near him is looked at every frame (solidStirFrame), doors and things at his body too (solidAround). The planner's circles no longer raise obstacleVersion (all the grass was laid anew).
-- js/matrixfast.js: three.js's world matrices only for what moved; hidden things that hang on something still are passed by, 9 frames at most. KELO_MATRIX_PLAIN = true turns it off. Whoever writes to o.matrix of an object with matrixAutoUpdate on, or to o.matrixWorld, is not noticed (nobody does today).
-BUG-256 (on main too, not from the trials): hips and back leapt in one frame as he slowed; js/animations.js KELO_STEP_LEAP. scripts/arm-jumps.cjs <site>: 96 jumps, worst 18.4 cm, now 25 and 10.6. A foot goes up to 35 cm in one frame, before and after: cause not looked for, reported.
-Clip for Jeremiah: `WIDTH=960 node scripts/solid-film.cjs <site> <out> shop1|parked "clear 4" 100 <from> <to>`, then ffmpeg.
-Touch checker, 1d4e658 (before the 0.3 s rest) against 7776ee2a (after), 21 parts without farm seasons and jobs: 219 / 207 touches, 494.0 / 493.5 s (424 s of it LA's la1/la2, 11 s north34's laser block), the same number of steps played (which of them were FINISHED: only --compare says, needs the json). Two parts rose a little (drive1 +0.5 s, town2 +0.1 s). farmsummer differs (8.5 / 1.6 s, 32 / 27 steps in 556 / 700 s): not explained. The vehicle fix (seventieth) is not in either build.
-BUG-259: he stands beside his bed (HOUSE.bedSide, js/scene.js walkGoalFor) and sits on the sofa again (he had stopped 0.55 u off, limit 0.5; solidFree lets him onto the seat). scripts/seat-jumps.cjs <site>. Chairs, tub, benches and pictures: not done.
-LA long frames: solidAsideSteps and solidPlanSteps run SOLID.PLAN_MS a frame (solidTripWatch W.look). NOT measured in LA: `COST=1 JOBS=1 node scripts/solid-check.cjs la1,la2` on a quiet machine gives the longest frames and js/solid.js's share; Performance #9's own run: PLAY_SCRIPT=scripts/play-events.js PLAY_SET=lafree ONLY=play node scripts/perf-probe.cjs _site OUT 900000 high. Limit: no frame of 100 ms from it.
-matrixfast since 070c8924: a hidden thing that is moved is up to date every frame with all its parts; only parts that move inside something hidden and still wait up to 9 frames (222 of 134 000 looks in north, 0 in town). Frame time not measured again since.
-BUG-268 (foot, on main too: 26 cm a frame walking, 21 at a stop; mine 35 and 22): another cause than BUG-256. The biggest: while he turns on the spot at almost no speed (keloAnim.turn, w 1: foot from one side to the other in one frame, 20 to 35 cm), and where a settle ends in one frame because he sets off or turns (settleFade, 19 to 22 cm). At 1.8 u/s an ordinary swing reads about 15.
-Left, in this order: the checker's --compare on trial/seventyfifth or later with all parts; LA long frames; full gates; BUG-259 in pictures, chairs/tub/bench; BUG-268; stairs of Workshop floors 2 and 3; hands at the annealer after stepping back 11 cm (limit 20 cm); two equal runs of the whole checker; farm seasons with Solid LA and farm #3 (ask first).
-Clips: fix-solid-world2/workshop-walk.mp4, outside-parked-truck.mp4 (7776ee2a + BUG-256).
-Machine: 4 cores, never more than 4 pages at once; perf runs alone.
+Follow GEMINI.md section 3 Blender rules and 4.5 owners.
+# fix/solid-world2 (Solid world #4). Base trial/eightyfirst 45f18ccf. READY for the update: d5568863 (affected 406 files). After it, in commits of their own: BUG-280, 281, the matrixfast trap.
+Orders of the coordinator (2026-12-23): report only READY, a blocker, a break of the live game or a handoff, 5 lines; affected tests only (the full gates are the coordinator's); repeat nobody's measurement.
+
+Done, measured
+- Broom (BUG-256's easing began twice as he stops): long-tools 24 of 24, broom 31.6 cm of 32.5: thin, bring it to 30 if BUG-268 allows.
+- LA long frames: longest solidFrame in what he does in LA 202 to 449 ms before, 36 ms now. la1, la2: no frame over 8 ms.
+- BUG-259: he gets onto every seat (SOLID_SEATS in js/solid.js); scripts/seat-held.cjs: 8 seats held off before, 0 now. The bed: he stands 1.5 u up from its foot.
+- matrixfast: what looks after its own matrix only when that is another; numbers in rows; updateMatrix from outside is forgotten again. scripts/matrix-check.cjs: every shown thing in every frame, 0 wrong.
+- BUG-278: built3 10 walks of 10; the Workshop's open door leaf is known to his planner while it holds him (solidYardKnow, doors), and out of his own grid square he steps only where he can (js/scene.js findPath, shut). The farm's two walks need 379e084a (fix/farm-meadow). shoreline: the lake is frozen, by design.
+- The laser's cut line stood 62 cm high (js/electronics.js): jobs1 246.9 to 0 s.
+- Driving: solidScanFrame 0.14 to 0.09 ms a frame (drive1). Workshop on High with Performance #9's c1e9b1f9 against main 54cfb98c: +2.4 %, the other way round +0.6 %.
+- BUG-280: arms fold beside something close (solidArmRoom in js/solid.js, KELO_FOLD in js/animations.js). Frames with a hand in a thing: Workshop floor 1 497 to 77 of 3785, north floors 1 and 2 86 to 5, town2 105 to 77, LA pier walk 2 to 0. No cost in frame time (+0.1 %). arm-jumps 5 stops: 45 over 6 cm, worst 8.4 (before the arms 24 and 9.2).
+- BUG-281: js/kelo-clips.js lieDown, wakeBed; hips 0.79 to 0.92 u all the way, shins 0.9 cm at the frame, nothing at the footboard. Pictures: fix-solid-world2/seat-bed.jpg, seat-couch.jpg.
+
+Next, in order
+1. BUG-280's rest: as he sets off from a bench he faces (fold comes 0.2 s late), the Workshop's door leaf (town2). The arms as a number of their own in scripts/solid-check.cjs (ask before changing its version).
+2. The checker: the "swim" ripples (RingGeometry round him) are water, leave them out by what they are; allowed since the count of trial 80 is through, name the new version.
+3. BUG-268: a foot up to 35 to 40 cm in one frame while he turns on the spot (keloAnim.turn, w 1) and where a settle ends as he sets off (settleFade). main 26. Skins #9 has hips in the same function (fix/skins d042a075, keloHipsAt).
+4. Stairs of Workshop floors 2 and 3; hands at the annealer after stepping back 11 cm (limit 20); two equal runs of the whole checker.
+
+Unverified: whether the arms' fold looks right on the other skins and with the third person camera; the full gates; an old save.
+Commands: arm-gap.cjs <site> [part] [path has] [cm] (FROM, TO, COPIES=1, EASE); seat-held.cjs, seat-jumps.cjs <site> <places|all> "<seats he made>"; solid-film.cjs <site> <out> seat:bed "2.6,2,2.2" 300 0 4; perf-same.cjs alone on the machine, both orders.
+Traps: exit code 1 of solid-check.cjs only means touches; a build in _site under a running checker breaks it, copy the site first.
+Machine: 4 cores, never more than 4 pages at once.

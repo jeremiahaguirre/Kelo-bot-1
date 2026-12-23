@@ -968,7 +968,7 @@ async function forkliftFetchPoCrate(originLabel = 'Fetching a crate from the Pos
         savePersistentBrainState();
         // (back out from under it, and home: it does not stay standing in the lane)
         state.ridingSpeed = 0.5;
-        try { await tripReverse(v, { x: v.x - f.x * 2.4, z: v.z - f.z * 2.4 }, 1.2); } catch (e) { await forkliftGetOff(v); throw e; }
+        try { await tripReverse(v, { x: v.x - f.x * 2.4, z: v.z - f.z * 2.4 }, 1.2, [load]); } catch (e) { await forkliftGetOff(v); throw e; }
         if (!(await forkliftHomeInside(v))) { await forkliftGetOff(v); await mastTo(FL_EMPTY_H); await forkliftToCharger(v); }
         renderAllUI();
         return true;
@@ -2647,7 +2647,8 @@ function flRoadPoses(v, startPose, fromW, toW, endAxleLocal, endRy, hit, prep) {
 // Everything the forklift must keep clear of outside and in the big hangar: the world's obstacles, the
 // vehicles parked (not itself) and the builds in the big hangar, as world circles and boxes
 function flWorldObstacles(v) {
-      const out = (typeof worldObstacles !== 'undefined' ? worldObstacles : []).slice();
+      // (not the small circles js/solid.js lays round drawn things for his own walk, parked vehicles among them: for the truck js/vehiclesolid.js looks at what is drawn while it drives)
+      const out = (typeof worldObstacles !== 'undefined' ? worldObstacles : []).filter(o => !o.drawn);
       const box = (obj, what) => {
         if (!obj || typeof THREE === 'undefined' || !THREE.Box3) return;
         // (what is solid of it: not a headlight's hidden beam cone, workshopbuilding.js wsSolidBox)

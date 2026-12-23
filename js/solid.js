@@ -20,7 +20,7 @@ const SOLID_PASS = [
   [/^(outerLands|farLands|farmGround|choreGround|terrain|siteGround|northPatch|footprints|tracks?|road|streets?|paths?)\b/i, 'the ground itself'],
   [/curtain|strip ?door|welding ?screen/i, 'a curtain gives way']
 ];
-const solid = { recs: new Map(), grid: new Map(), scan: null, pass: 0, at: null, body: null, hit: null, plans: new Map(), planJob: null, frames: 0, held: 0, foot: 0.36, onPut: null, onOut: null, living: [], way: null, put: true, inOf: null };
+const solid = { recs: new Map(), grid: new Map(), scan: null, pass: 0, at: null, body: null, hit: null, plans: new Map(), planJob: null, frames: 0, held: 0, foot: 0.36, onPut: null, onOut: null, living: [], way: null, put: true, inOf: null, rode: null };
 
 // --- The index -----------------------------------------------------------------------------------
 // (asked of every thing in every round: the answer is kept while its material, name and shape stay the same)
@@ -102,19 +102,27 @@ function* solidScan() {
 // Between two rounds over everything it rests (REST_MS): then only what moved lately and stands near him is looked at, every frame
 const solidStirs = new Set();
 function solidLookAll(o) { for (const s = solidLook(o); !s.next().done;); }
+// What he rides, as a list of one: with all its parts it moves in every frame and is never in his way, so it is brought up to date when he gets out
+function solidUnder() { const m = state.riding && typeof vehicleMeshes !== 'undefined' && vehicleMeshes[state.riding]; return m ? [m] : null; }
+function solidRideFrame() {
+      if (solid.rode === state.riding) return;
+      const m = solid.rode && typeof vehicleMeshes !== 'undefined' && vehicleMeshes[solid.rode];
+      if (m) m.traverse(o => { if (solid.recs.has(o) && !o.isInstancedMesh) solidLookAll(o); });
+      solid.rode = state.riding; solid.restTill = 0;
+    }
 function solidStirFrame() {
-      const p = keloGroup.position;
+      const p = keloGroup.position, under = solidUnder();
       for (const o of solidStirs) {
         const K = solid.recs.get(o), e = o.matrixWorld.elements;
         if (!K || solid.frames - K.moved > 60) { solidStirs.delete(o); continue; }
-        if (!o.isInstancedMesh && Math.abs(e[12] - p.x) < SOLID.REST_R && Math.abs(e[14] - p.z) < SOLID.REST_R && !solidSame(K.m, e)) solidLookAll(o);
+        if (!o.isInstancedMesh && Math.abs(e[12] - p.x) < SOLID.REST_R && Math.abs(e[14] - p.z) < SOLID.REST_R && !solidSame(K.m, e) && !(under && solidIsOwn(o, under))) solidLookAll(o);
       }
     }
 function solidScanFrame(ms = 0) {
       const t0 = performance.now();
       if (!ms) { if (solid.pass > 2 && t0 < solid.restTill) { solidStirFrame(); return true; } ms = SOLID.SCAN_MS; }
       if (!solid.scan) solid.scan = solidScan();
-      for (let n = 1; ; n++) { if (solid.scan.next().value === true) { solid.restTill = t0 + SOLID.REST_MS; return true; } if (n % 8 === 0 && performance.now() - t0 >= ms) return false; }
+      for (let n = 1; ; n++) { if (solid.scan.next().value === true) { solid.restTill = t0 + SOLID.REST_MS * (state.riding ? 4 : 1); return true; } if (n % 8 === 0 && performance.now() - t0 >= ms) return false; }
     }
 
 // --- Faces near him ------------------------------------------------------------------------------
@@ -268,7 +276,8 @@ function solidRoom(list, x, z, y, most) {
     }
 
 // A door's leaf (userData.solidDoor): solid to his body while it is shut, no reason to plan another way
-function solidDoor(o) { while (o) { if (o.userData && o.userData.solidDoor) return true; o = o.parent; } return false; }
+function solidDoorOf(o) { while (o) { if (o.userData && o.userData.solidDoor) return o; o = o.parent; } return null; }   // (the door it is a part of)
+function solidDoor(o) { return solidDoorOf(o) !== null; }
 
 // --- The last check ------------------------------------------------------------------------------
 // From a to b, a hand's breadth at a time: { x, z, hit } where he may stand. Near a face he goes along it.
@@ -373,6 +382,7 @@ function solidFrame() {
       solid.frames++; solid.hit = null;
       if (window.KELO_SOLID_OFF || !keloGroup || typeof rayFastBuild !== 'function') { solid.at = null; return; }
       const p = keloGroup.position, L = solid.at, d = L ? Math.hypot(p.x - L.x, p.z - L.z) : Infinity;
+      solidRideFrame();
       if (!L || d > 1e-5 || state.riding || solid.frames % 30 === 0) solidScanFrame();
       if (solidFree()) { solid.at = { x: p.x, z: p.z, y: p.y }; return; }
       if (d > 1.5 || Math.abs(p.y - L.y) > 1.2) { solid.at = { x: p.x, z: p.z, y: p.y }; solid.put = true; solidScanFrame(4); return; }   // (put somewhere else: a trip's start, a train)
@@ -641,12 +651,16 @@ function solidExtras(site, circles) {
 // (R: the walkers' rules keep KELO_RADIUS, 0.55, and a margin from a circle; so much less than that is what his body needs from the
 // middle of a square, SOLID.R and half the square. With more, his own front door, 1.75 between the posts, was no way for the planner)
 const SOLID_YARD = { R: -0.25, TILE: 8, NEAR: 18, FAR: 34, AGAIN_MS: 4000, STILL: 240 };
-const solidYard = { tiles: new Map(), job: null, at: 0, put: 0, known: new WeakSet() };
+const solidYard = { tiles: new Map(), job: null, at: 0, put: 0, known: new WeakSet(), doors: new Map() };
+function solidDoorLets(r) {   // (one that is no obstacle to his planner: true)
+      const door = solidDoorOf(r.o), D = door && solidYard.doors.get(door);
+      return Boolean(door) && !(D && D.on && solid.frames - r.moved >= 30 && performance.now() - D.at < 6000);
+    }
 function solidTileWhat(i, j, own) {   // the still things over a tile
       const T = SOLID_YARD.TILE, C = SOLID.CELL, out = new Set();
       for (let a = Math.floor(i * T / C); a < (i + 1) * T / C; a++) for (let b = Math.floor(j * T / C); b < (j + 1) * T / C; b++) {
         const s = solid.grid.get(a * 100003 + b);
-        if (s) for (const r of s) if (!out.has(r) && (solid.frames - r.moved > SOLID_YARD.STILL || solidYard.known.has(r) || (solid.frames - r.moved > 8 && solidVehicle(r.o))) && !solidDoor(r.o) && solidShown(r.o) && !solidIsOwn(r.o, own)) out.add(r);
+        if (s) for (const r of s) if (!out.has(r) && (solid.frames - r.moved > SOLID_YARD.STILL || solidYard.known.has(r) || solidYard.doors.size && solidDoor(r.o) || (solid.frames - r.moved > 8 && solidVehicle(r.o))) && !solidDoorLets(r) && solidShown(r.o) && !solidIsOwn(r.o, own)) out.add(r);
       }
       return out;
     }
@@ -681,7 +695,17 @@ function* solidTileSteps(i, j, what) {
 // What the last check stops him at outdoors his planner must know too, whatever it is and however lately it came to stand there
 function solidYardKnow(r) {
       const Y = solidYard;
-      if (Y.known.has(r) || r.i === undefined || r.round || solidDoor(r.o)) return;   // (somebody he meets is no still thing)
+      if (Y.known.has(r) || r.i === undefined || r.round) return;   // (somebody he meets is no still thing)
+      const door = solidDoorOf(r.o);
+      if (door) {
+        // (a door opens for him, so it is no wall to his planner. But one that stands open across his way and holds him, half a second and
+        // more, is one where it stands, until 6 s after he last ran against it: he stood before the Workshop's own door leaf and gave up)
+        const now = performance.now(), D = Y.doors.get(door);
+        if (solid.frames - r.moved < 30) return;
+        if (!D || now - D.at > 1000 && !D.on) { Y.doors.set(door, { from: now, at: now, on: false }); return; }
+        D.at = now; if (D.on || now - D.from < 500) return;
+        D.on = true; Y.from = null; Y.job = null; return;
+      }
       Y.known.add(r); Y.from = null; Y.job = null;
     }
 function solidYardClear() {

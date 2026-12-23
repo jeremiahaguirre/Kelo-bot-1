@@ -2826,7 +2826,7 @@ function* pathLegAhead(from, to) {
 // cells beside it open, so going straight only finds the same cells. Returns null when the goal is among them, else the cell
 // among them nearest to the goal (as he always stopped there).
 const pathArea = { seen: null, list: null };
-function pathNearestReached(blocked, cols, rows, start, goal, outOf, h) {
+function pathNearestReached(blocked, cols, rows, start, goal, outOf, h, shut = null) {   // (shut: open cells beside the start he can't step straight to)
       const N = cols * rows, A = pathArea;
       if (!A.seen || A.seen.length < N) { A.seen = new Uint8Array(N); A.list = new Int32Array(N); }
       const seen = A.seen.fill(0, 0, N), list = A.list;
@@ -2836,6 +2836,7 @@ function pathNearestReached(blocked, cols, rows, start, goal, outOf, h) {
       for (let k = 0; k < n; k++) {
         const i = list[k], c = i % cols;
         if (i === goal) return null;
+        if (k === 0 && shut) { for (const q of [c > 0 ? i - 1 : -1, c < cols - 1 ? i + 1 : -1, i - cols, i + cols]) if (q >= 0 && q < N && !seen[q] && !blocked[q] && !shut.includes(q)) { seen[q] = 1; list[n++] = q; } continue; }
         if (c > 0 && !seen[i - 1] && !blocked[i - 1]) { seen[i - 1] = 1; list[n++] = i - 1; }
         if (c < cols - 1 && !seen[i + 1] && !blocked[i + 1]) { seen[i + 1] = 1; list[n++] = i + 1; }
         if (i >= cols && !seen[i - cols] && !blocked[i - cols]) { seen[i - cols] = 1; list[n++] = i - cols; }
@@ -3092,14 +3093,17 @@ function findPath(from, to) {
       // extra margin or the corner rule keeps: by the dock he stood 0.57 u clear (his radius 0.55) with every
       // cell round him closer than that and the one open diagonal cut off, and every walk gave up at once
       // for about 10 real minutes (soak SEED 42)
-      const outOf = [];
+      // (and the other way round: into an open cell beside his own he can't step straight to, he doesn't step while there is another he can:
+      // his own cell was the one the Workshop's open door stood in, and every way led straight through the leaf, BUG-278)
+      const outOf = [], shut = []; let steps = 0;
       for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
         const c = start % PATH_COLS + dc, r = ((start / PATH_COLS) | 0) + dr, n = r * PATH_COLS + c;
         if ((!dr && !dc) || c < 0 || r < 0 || c >= PATH_COLS || r >= PATH_ROWS) continue;
         const corner = dr && dc && (blocked[(r - dr) * PATH_COLS + c] || blocked[r * PATH_COLS + c - dc]);
         if ((blocked[n] || corner) && segmentClear(from.x, from.z, cx(c), cz(r), to)) outOf.push(n);
+        else if (!blocked[n] && !corner && !state.riding) { if (segmentClear(from.x, from.z, cx(c), cz(r), to)) steps++; else shut.push(n); }
       }
-      const reached = pathNearestReached(blocked, PATH_COLS, PATH_ROWS, start, goal, outOf, i => Math.hypot(cx(i % PATH_COLS) - to.x, cz((i / PATH_COLS) | 0) - to.z));
+      const reached = pathNearestReached(blocked, PATH_COLS, PATH_ROWS, start, goal, outOf, i => Math.hypot(cx(i % PATH_COLS) - to.x, cz((i / PATH_COLS) | 0) - to.z), steps + outOf.length && shut.length ? shut : (shut.length = 0, null));
       const found = reached === null, end = found ? goal : reached;
       if (!found) {
         // (no way on this grid: a finer look first, and only then the way to the nearest cell he can get to)
@@ -3161,7 +3165,7 @@ function findPath(from, to) {
             if (closed[n]) continue;
             const corner = dr && dc && (blocked[cr * PATH_COLS + nc] || blocked[nr * PATH_COLS + cc]);
             const stepOut = cur === start && outOf.includes(n);
-            if (blocked[n] && !stepOut) continue;
+            if (blocked[n] && !stepOut || cur === start && shut.includes(n)) continue;
             // No cutting corners between two blocked cells
             if (corner && !stepOut) continue;
             const cost = g[cur] + (dr && dc ? 1.414 : 1) * PATH_CELL * (snow ? snow[pathSnow.kind[n]] : roadMask[n] ? PATH_ROAD_COST : 1);   // (in snow the road's gain is the bare ground)

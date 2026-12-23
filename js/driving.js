@@ -520,10 +520,11 @@ function* drvFindPathSteps(from, to) {
       }
       if (gi >= 0 && blocked[gi]) {
         // the nearest spot it can reach from the destination (it never parks on the slope or in a car)
+        // (of those as near as each other one on a road: the mixer went round a parked pickup over the grass, the road beside it free, BUG-287)
         let best = null;
-        for (let rad = 1; rad < 12 && !best; rad++) for (let a = 0; a < 16 && !best; a++) {
+        for (let rad = 1; rad < 12 && !best; rad++) for (let a = 0; a < 16 && !(best && best.road); a++) {
           const x = goal.x + Math.cos(a / 16 * Math.PI * 2) * rad * PATH_CELL, z = goal.z + Math.sin(a / 16 * Math.PI * 2) * rad * PATH_CELL, i = drvCell(x, z);
-          if (i >= 0 && !blocked[i]) best = { x: cx(i % C), z: cz((i / C) | 0) };
+          if (i >= 0 && !blocked[i] && (!best || roads[i])) best = { x: cx(i % C), z: cz((i / C) | 0), road: roads[i] };
         }
         if (best) { drvNote('goal-moved', { from: [goal.x, goal.z].map(n => +n.toFixed(1)), to: [best.x, best.z].map(n => +n.toFixed(1)) }); goal = best; }
       }

@@ -1195,7 +1195,7 @@ function drvBeside(p, me) {
     }
 function drvStep(m, err, p, dist, dt) {
       const me = drvRiding();
-      if (!me) { drvState.rev = false; return null; }
+      if (!me) { drvState.rev = false; return state.riding && state.ridingMode === 'water' && typeof boatBackStep === 'function' ? boatBackStep(p) : null; }
       if (me.artic) return drvArticStep(m, err, p, dist, dt, me);
       drvPassCorner(p, me);
       const S = drvState, now = performance.now();

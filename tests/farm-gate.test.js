@@ -108,6 +108,58 @@ for (const site of [0, 1]) {
   });
 }
 
+// (BUG-325: "Shutting the gate" stayed on the card all the way from the farm to the station)
+describe('the card after a short act on the way', () => {
+  for (const riding of [false, true]) it(`${riding ? 'driving' : 'on foot'}: the gate is on the card only while he is at it, then what it said before`, { timeout: 120000 }, async () => {
+    const ctx = setup(0);
+    const r = JSON.parse(await runInCtx(ctx, `(async () => {
+      const lane = farmLanePoints(), valley = { x: lane[0][0] - 4, z: lane[0][1] + 4 }, shed = farmBuildingRect('shed'), yard = { x: shed.x, z: shed.z + shed.hd + 4 }, g = farmGatePoint();
+      const v = { id: 'tr1', name: 'Tractor', x: yard.x, z: yard.z, rotY: 0 }; state.vehicles.push(v);
+      state.botPos = { x: yard.x + 1.6, z: yard.z }; state.targetPos = { ...state.botPos };
+      Object.assign(state, { currentLocKey: 'station', customPlaceName: 'the station', moodEmoji: 'T', moodTitle: 'Off to the train', speechBubble: 'To the station.' });
+      const seen = new Set(); let far = 0;
+      const t = setInterval(() => { seen.add(state.moodTitle); if (/gate/.test(state.moodTitle)) far = Math.max(far, Math.hypot(state.botPos.x - g.x, state.botPos.z - g.z)); }, 5);
+      const ok = ${riding} ? await farmDrive(v, valley) : await farmGo(valley, 120000);
+      clearInterval(t);
+      return JSON.stringify({ ok, seen: [...seen], far, after: [state.currentLocKey, state.customPlaceName, state.moodEmoji, state.moodTitle, state.speechBubble], reach: farmGateStop('out', true, true) && 14 * FARM_U });
+    })()`));
+    stop(ctx);
+    assert.equal(r.ok, true, JSON.stringify(r));
+    assert.ok(r.seen.includes('Opening the gate') && r.seen.includes('Shutting the gate'), JSON.stringify(r.seen));
+    assert.ok(r.far <= r.reach + 3, `the gate on the card ${r.far.toFixed(1)} from it`);
+    assert.deepEqual(r.after, ['station', 'the station', 'T', 'Off to the train', 'To the station.']);
+  });
+  it('what came on the card in the meantime stays', () => {
+    const ctx = setup(0);
+    const r = JSON.parse(runInCtx(ctx, `(() => {
+      state.moodTitle = 'Off to the train'; const back = farmSay('Shutting the gate', 'G', 'To.'); state.moodTitle = 'A ring at the door'; back(); const a = state.moodTitle;
+      state.moodTitle = 'Off to the train'; const outer = farmSay('Driving to the tank', 'D'), inner = farmSay('Fuelling', 'F'); inner(); const b = state.moodTitle; outer();
+      return JSON.stringify([a, b, state.moodTitle]);
+    })()`));
+    stop(ctx);
+    assert.deepEqual(r, ['A ring at the door', 'Driving to the tank', 'Off to the train']);
+  });
+  it('hitched, put back and fuelled: he does not drive off under it', async () => {
+    const ctx = setup(0);
+    const r = JSON.parse(await runInCtx(ctx, `(async () => {
+      const v = { id: 'tr1', name: 'Row-crop tractor', x: 0, z: 0, rotY: 0, fuel: 90 }, at = [], real = farmDrive; state.vehicles.push(v);
+      farmAtCoupling = async () => { at.push(state.moodTitle); return true; }; farmClearOf = async () => {}; farmRenderImplements = () => {}; farmPause = async () => { at.push(state.moodTitle); };
+      state.moodTitle = 'Getting feed for the cows';
+      await farmHitch(v, 'disc'); at.push(state.moodTitle); await farmUnhitch(); at.push(state.moodTitle);
+      knowHowRule = () => null; farmDrive = async () => { at.push(state.moodTitle); return true; };
+      state.farm.buildings.fueltank = { stage: 'done' }; farmStock = () => 900; farmUse = (k, n) => n; let fuel = 10; fuelLeft = () => fuel; fuelReaches = () => true;
+      await farmFuelUp(v); at.push(state.moodTitle);
+      farmDrive = real;
+      return JSON.stringify(at);
+    })()`));
+    stop(ctx);
+    const own = 'Getting feed for the cows';
+    assert.deepEqual([r[0], r[2], r[4], r[r.length - 1]], [own, own, own, own], JSON.stringify(r));
+    assert.match(r[1], /^Hitching the /); assert.match(r[3], /^Putting the .* back$/);
+    assert.match(r[5], /diesel tank$/); assert.match(r[6], /^Fuelling/);
+  });
+});
+
 for (const site of [0, 1]) {
   describe(`farm gate and the livestock hauler (${site ? 'west' : 'east'} site)`, () => {
     it('the rig stops short of the shut gate; Kelo opens it, it goes through, he shuts it behind it, in and out', { timeout: 240000 }, async () => {

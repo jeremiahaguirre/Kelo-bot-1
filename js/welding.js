@@ -405,8 +405,8 @@ function weldLeadWay(A, B) {
       if (side < -0.1) way.push(at(side * 0.7 - 0.12, top, -0.26));
       // (up to his hand, over the clamp at the edge; with his hand down beside him it comes over the table's front edge to it, not through the table and him)
       const low = wgStep((WELD_TOP + 0.12 - y) / 0.3), mix = (a, b) => a + (b - a) * low;
-      way.push(at(mix(side - 0.02, Math.min(0.9, x) - 0.03), mix((top + B.y) / 2, top), mix(Math.max(-0.45, back - 0.12), Math.min(0.56, z - 0.1))));
-      if (low > 0.02) way.push(at(mix(side - 0.01, Math.min(0.95, x) - 0.02), mix((top + 2 * B.y) / 3, top - 0.06), mix(back, Math.min(0.76, z - 0.04))));
+      way.push(at(mix(side - 0.02, Math.min(0.9, x) - 0.15), mix((top + B.y) / 2, top), mix(Math.max(-0.45, back - 0.12), Math.min(0.56, z - 0.1))));
+      if (low > 0.02) way.push(at(mix(side - 0.01, Math.min(0.95, x) - 0.15), mix((top + 2 * B.y) / 3, top - 0.06), mix(back, Math.min(0.76, z - 0.04))));
       return way;
     }
 // A lead lies where it lies: from one way to another it slides over, in about half a second, its two ends always where they are plugged in and held

@@ -85,10 +85,18 @@ function eyeCamHideBody(hide) {
 
 // Anything of his own (a forearm, a hand, what he carries) that comes right up to the lens would fill the picture
 // (Jeremiah, 2026-12-15: "his own head and shoulder parts fill the bottom of the view"): nearer than this it is
-// left out for that frame, as a first-person camera does. Measured from the part's bounding sphere.
+// left out for that frame, as a first-person camera does. Measured from the part's bounding sphere, his forearms from their box.
 const EYECAM_OWN_NEAR = 0.4;   // units (25 cm)
 const eyeCamNearHidden = new Set();
-const _eyeSph = new THREE.Sphere();
+const _eyeSph = new THREE.Sphere(), _eyeOwnInv = new THREE.Matrix4(), _eyeOwnP = new THREE.Vector3();
+// A forearm is long and thin, and the ball round it (with a cuff, a sleeve, a bracer) reaches far beyond it: at the wheel of the pickup his hand held on with
+// no arm behind it. So what hangs on his elbow is measured from the box it fills, along the arm
+function eyeCamOwnFar(o, pos) {
+      let j = o.parent; while (j && j !== keloLeftElbow && j !== keloRightElbow && j !== keloGroup) j = j.parent;
+      if (!j || j === keloGroup) return false;
+      const g = o.geometry; if (!g.boundingBox) g.computeBoundingBox();
+      return g.boundingBox.distanceToPoint(_eyeOwnP.copy(pos).applyMatrix4(_eyeOwnInv.copy(o.matrixWorld).invert())) * o.matrixWorld.getMaxScaleOnAxis() >= EYECAM_OWN_NEAR;
+    }
 function eyeCamHideNear(pos) {
       eyeCamNearHidden.forEach(o => { o.visible = true; });
       eyeCamNearHidden.clear();
@@ -98,7 +106,7 @@ function eyeCamHideNear(pos) {
         const g = o.geometry;
         if (!g.boundingSphere) g.computeBoundingSphere();
         _eyeSph.copy(g.boundingSphere).applyMatrix4(o.matrixWorld);
-        if (_eyeSph.center.distanceTo(pos) - _eyeSph.radius < EYECAM_OWN_NEAR) { o.visible = false; eyeCamNearHidden.add(o); }
+        if (_eyeSph.center.distanceTo(pos) - _eyeSph.radius < EYECAM_OWN_NEAR && !eyeCamOwnFar(o, pos)) { o.visible = false; eyeCamNearHidden.add(o); }
       });
     }
 function eyeCamShowNear() {

@@ -187,6 +187,8 @@ async function scooterRollOut(sc) {
       // (beside the bar, on the side he boards it from)
       const P = { x: sc.x - bx * 0.5 - Math.sin(D.rotY) * 0.62, z: sc.z - bz * 0.5 - Math.cos(D.rotY) * 0.62 };
       if (!(await choreStand(P.x, P.z, Math.atan2(-bx, -bz), 0.35))) return true;
+      // (his walk stops up to 30 cm off it: a last small step, so that the bar is within his reach as he turns, 23 cm off before)
+      if (typeof keloTween === 'function') { const b = { ...state.botPos }; await keloTween(450, q => { state.botPos.x = b.x + (P.x - b.x) * q; state.botPos.z = b.z + (P.z - b.z) * q; state.targetPos = { ...state.botPos }; }); }
       const from = { x: sc.x, z: sc.z }, k = { ...state.botPos }, grips = [m.userData.gripL, m.userData.gripR].filter(Boolean), v = new THREE.Vector3(), w = new THREE.Vector3();
       const hold = () => { const h = keloGroup.position, p = grips.map(g => g.getWorldPosition(new THREE.Vector3())).sort((a, b) => v.copy(a).distanceTo(h) - w.copy(b).distanceTo(h))[0]; return p ? { l: null, r: p } : null; };
       if (grips.length) { choreReach(hold); await new Promise(r => setTimeout(r, 800)); }

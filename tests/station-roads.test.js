@@ -98,7 +98,7 @@ test('LA on: no road where Helipad Lane ran (drawn ground, road surface, minimap
   const end = J(`const r = SITE.roads.find(r => r.id === 'helipad_link'), p = r.pts[r.pts.length - 1], H = SITE.helipad; return Math.hypot(p[0] - H.x, p[1] - H.z) - H.clear;`);
   assert.ok(end < 0, 'the Helipad link ends in the helipad\'s clear zone');
   // the minimap draws only the roads there now
-  const drawn = J(`${LA(true)} const seen = []; const ctx = { save() {}, restore() {}, beginPath() {}, lineTo() {}, stroke() {}, moveTo: (x, z) => seen.push([x, z]) };
+  const drawn = J(`${LA(true)} const seen = []; const ctx = { save() {}, restore() {}, beginPath() {}, closePath() {}, fill() {}, lineTo() {}, stroke() {}, moveTo: (x, z) => seen.push([x, z]) };
     minimapRoads(ctx, x => x, z => z, 1, 1); return seen;`);
   assert.ok(!drawn.some(([x, z]) => x === 106 && z === -106), 'Helipad Lane not on the minimap');
   assert.ok(drawn.some(([x, z]) => x === -73 && z === -94), 'the bridge on the minimap');
@@ -108,7 +108,7 @@ test('LA off: as before, Helipad Lane from Yard Street to the helipad and no bri
   const off = network(false);
   assert.ok(off.ids.includes('helipad_lane') && !off.ids.some(id => /bridge|helipad_link/.test(id)), off.ids.join(', '));
   assert.ok(off.reach.includes('helipad_lane') && off.reach.includes('plant_loop'));
-  const drawn = J(`${LA(false)} const seen = []; const ctx = { save() {}, restore() {}, beginPath() {}, lineTo() {}, stroke() {}, moveTo: (x, z) => seen.push([x, z]) };
+  const drawn = J(`${LA(false)} const seen = []; const ctx = { save() {}, restore() {}, beginPath() {}, closePath() {}, fill() {}, lineTo() {}, stroke() {}, moveTo: (x, z) => seen.push([x, z]) };
     minimapRoads(ctx, x => x, z => z, 1, 1); return seen;`);
   assert.ok(drawn.some(([x, z]) => x === 106 && z === -106) && !drawn.some(([x, z]) => x === -73 && z === -94));
 });

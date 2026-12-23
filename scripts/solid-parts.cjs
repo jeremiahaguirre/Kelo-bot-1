@@ -90,7 +90,64 @@ const la = async ({ step, arg, own }) => {
   await ensureLaLoaded(); laSetUnlocked(true, 'test'); laLife = async () => {}; if ((await own(async () => laTripTeleport())) === false || !laWorld) throw new Error('no way into LA'); const ids = Object.keys(laWorld.places).filter((k, i) => i % 2 === arg.half);
   for (const id of ids) await step('LA, to ' + id, () => laGoTo(id, laWorld, { walkOnly: true }), 400000);
 };
+// The new land south of the Workshop: across it and along its beach on foot (the pickup: shoredrive)
+const shore = async ({ step, free }) => {
+  state.botPos = { x: 40, z: 5.2 }; state.targetPos = { ...state.botPos };
+  const lows = [], watch = setInterval(() => { const p = state.botPos, y = terrainMeshHeightAt(p.x, p.z); lows.push([p.x, p.z, Math.max(getAnalyticalGroundHeight(p.x, p.z), y === null ? -9 : y)]); }, 200);
+  for (const [x, z] of [[49, 25], [20, 16], [3, 10.5], [30, 23], [56, 27.5], [70, 28], [84, 24], [85, 12], [44, 24.5], [24, 20], [12, 13], [60, 14]]) { await free(); await step('on foot to ' + x + ',' + z, async () => {
+    state.isBusy = true; state.currentLocKey = 'custom'; state.customPlaceName = 'a walk'; state.targetPos = { x, z }; const ok = await waitForArrival(90000), left = Math.hypot(state.botPos.x - x, state.botPos.z - z); state.isBusy = false; return left < 1.2 ? 'there' : 'NOT REACHED: ' + ok + ', ' + left.toFixed(1) + ' short'; }, 120000); }
+  clearInterval(watch);
+  await step('lowest ground he walked on ' + JSON.stringify(lows.sort((p, q) => p[2] - q[2])[0].map(v => +v.toFixed(2))), async () => true, 1000);
+};
+// The pickup with a stand-in as long as the airplane's trailer (hitch to axles 9.3, its end 13.76 behind the hitch) once round on
+// the turning ground: in from the east on Workshop Road, out the way it came. Prints how far it swept.
+const rigturn = async ({ step, wait, arg }) => {
+  const have = n => state.vehicles.find(q => q.name === n) || (state.belongings.push({ name: n, category: 'vehicle' }), registerVehicle(n));
+  const v = have('Pickup truck'), t = have('Lowboy trailer'); renderVehicles3D(); for (let i = 0; i < 80 && !(vehicleMeshes[v.id] && vehicleMeshes[t.id]); i++) await wait(100);
+  Object.assign(vehicleMeshes[t.id].userData, { tongue: 9.3, deckLen: 8.3, width: 4.1 }); v.fuel = 100;
+  const [x, z] = arg.at, hx = tripHitchX(v);
+  Object.assign(v, { x, z, rotY: Math.PI }); Object.assign(t, { x: x - hx + 9.3, z, rotY: Math.PI });
+  tripStateNow().hitch = { tow: v.id, trailer: t.id, home: { x, z, rotY: Math.PI } }; state.botPos = boardingSpot(v); state.targetPos = { ...state.botPos };
+  const box = [1e9, -1e9, 1e9, -1e9], on = [], watch = setInterval(() => { const me = drvRiding(); if (!me || !me.artic) return; const c = me.artic.corners({}, state.botPos, state.botRotY); for (const [a, b] of c) { box[0] = Math.min(box[0], a); box[1] = Math.max(box[1], a); box[2] = Math.min(box[2], b); box[3] = Math.max(box[3], b); } on.push([state.botPos.x, state.botPos.z, state.botRotY].map(q => +q.toFixed(1))); }, 100);
+  for (const [gx, gz, h] of arg.goals) await step('rig to ' + gx + ',' + gz, async () => { const ok = await rigTow(v, [{ x: gx, z: gz, h, run: 3 }], 'Round with the trailer'); return (ok ? 'there' : 'NOT REACHED') + ' at ' + state.botPos.x.toFixed(1) + ',' + state.botPos.z.toFixed(1) + ', heading ' + (((state.botRotY * 57.296) % 360 + 360) % 360).toFixed(0); }, 200000);
+  clearInterval(watch); await step('swept x ' + box.slice(0, 2).map(q => q.toFixed(1)) + ', z ' + box.slice(2).map(q => q.toFixed(1)) + '; way ' + JSON.stringify(on.filter((q, i) => i % 20 === 0)), async () => true, 1000);
+};
+// A boat on its trailer: down the launch lane, into the water, out on the lake and home again
+// The south shore's other uses: a swim (lesson and all), a look at the ice in winter, a walk out on it
+const swim = async ({ step, wait, free, own }) => {
+  state.unlockedFeatures.swimming = state.unlockedFeatures.swimming || { lessons: false };
+  state.knowsLakeDanger = true; const zs = [], said = [], w = setInterval(() => { const q = String(state.speechBubble).slice(0, 50) + ' [' + state.targetPos.x.toFixed(1) + ',' + state.targetPos.z.toFixed(1) + ']'; if (said.at(-1) !== q) said.push(q); zs.push([+state.botPos.x.toFixed(1), +state.botPos.z.toFixed(1), +(state.botPos.z - (typeof siteShoreZ === 'function' ? siteShoreZ(state.botPos.x) : 7.5)).toFixed(1)]); }, 500);
+  await free(); await step('a swim', async () => { state.calendar = { epoch: Date.now(), startDayOfYear: 195, startHour: 11 }; await wait(500); return String(await own(() => goSwimming('a swim'))) + ' ' + String(state.speechBubble).slice(0, 80); }, 900000);
+  await step('he said ' + said.slice(-12).join(' | ') + '; furthest out ' + JSON.stringify(zs.sort((a, b) => b[2] - a[2])[0]), async () => true, 1000); clearInterval(w);
+};
+const onice = async ({ step, wait, own, free, arg }) => {
+  await free(); state.botPos = { x: arg.x, z: 6.6 }; state.targetPos = { ...state.botPos };
+  state.calendar = { epoch: Date.now(), startDayOfYear: 30, startHour: 11 }; state.knowsLakeDanger = true; state.knowsIceRule = true; state.knowsIceSafe = true; state.iceTestedWinter = null; await wait(6000);
+  const zs = [], said = [], w = setInterval(() => { const q = String(state.speechBubble).slice(0, 50) + ' [' + state.targetPos.x.toFixed(1) + ',' + state.targetPos.z.toFixed(1) + ']'; if (said.at(-1) !== q) said.push(q); zs.push([+state.botPos.x.toFixed(1), +state.botPos.z.toFixed(1), +(state.botPos.z - (typeof siteShoreZ === 'function' ? siteShoreZ(state.botPos.x) : 7.5)).toFixed(1)]); }, 500);
+  await free(); await step('ice ' + iceThicknessCm() + ' cm, he tests it', async () => String(await own(() => iceOuting('the lake'))) + ' ' + String(state.speechBubble).slice(0, 80), 600000);
+  await free(); await step('he walks on it', async () => String(await own(() => iceOuting('the lake'))) + ' ' + String(state.speechBubble).slice(0, 80), 600000);
+  await step('he said ' + said.slice(-12).join(' | ') + '; furthest out ' + JSON.stringify(zs.sort((a, b) => b[2] - a[2])[0]), async () => true, 1000); clearInterval(w);
+};
+// His airplane off the hangar's apron, over the new land and the lake, round and down again: never into the ground or a thing
+const flight = async ({ step, wait, own }) => {
+  const n = 'Home-built ultralight airplane'; state.belongings.push({ name: n, category: 'vehicle' }); const v = registerVehicle(n) || state.vehicles.find(q => q.name === n); renderVehicles3D(); for (let i = 0; i < 80 && !vehicleMeshes[v.id]; i++) await wait(100);
+  const start = { x: 34, z: -4 }, u = { x: 0, z: 1 }; Object.assign(v, { ...start, rotY: -Math.PI / 2, fuel: 100 }); renderVehicles3D(); state.botPos = boardingSpot(v); state.targetPos = { ...state.botPos };
+  const way = [], w = setInterval(() => { if (state.riding === v.id) way.push([state.botPos.x, state.botPos.z, vehicleMeshes[v.id].userData.alt || 0]); }, 100);
+  await step('the flight', () => own(async () => { state.isPracticing = true; try { return await flyPlaneCircuit(v, start, u); } finally { state.isPracticing = false; } }), 600000); clearInterval(w);
+  const up = way.find(q => q[2] > 0.3), end = way.at(-1); await step('off the ground at ' + (up && up.map(q => q.toFixed(1))) + ', highest ' + Math.max(...way.map(q => q[2])).toFixed(1) + ', down at ' + (end && end.map(q => q.toFixed(1))), async () => true, 1000);
+};
+const boattrip = async ({ step, wait, free }) => {
+  const have = n => state.vehicles.find(q => q.name === n) || (state.belongings.push({ name: n, category: 'vehicle' }), registerVehicle(n));
+  const v = have('Pickup truck'), t = have('Boat trailer'), b = have('Rowboat'); renderVehicles3D(); for (let i = 0; i < 80 && ![v, t, b].every(q => vehicleMeshes[q.id]); i++) await wait(100);
+  v.fuel = 100; state.knowsLakeDanger = true; const lie = q => [q.name, +q.x.toFixed(1), +q.z.toFixed(1)].join(' ');
+  await step('they stand at ' + [v, t, b].map(lie), async () => true, 1000);
+  await free(); await step('the boat trip', async () => { state.calendar = { epoch: Date.now(), startDayOfYear: 195, startHour: 10 }; await wait(500); const p = planTrip(b, 'lake'); state.isBusy = true; let ok = false; const said = [], w = setInterval(() => { const q = String(state.speechBubble).slice(0, 60); if (said.at(-1) !== q) said.push(q); }, 100); window.__said = () => said; try { ok = await runHaulTrip(p, 'a row'); } finally { state.isBusy = false; clearInterval(w); } return (ok === true ? 'done' : 'NOT REACHED: ' + ok + ' ' + state.speechBubble).slice(0, 60) + '; ' + [v, t, b].map(lie); }, 1500000);
+  await step('he said: ' + window.__said().slice(-9).join(' | ') + ' ... he is at ' + state.botPos.x.toFixed(1) + ',' + state.botPos.z.toFixed(1), async () => true, 1000);
+};
 module.exports = {
+  flight: { play: flight, arg: {}, game: 900 }, boattrip: { play: boattrip, arg: {}, game: 1500 }, swim: { play: swim, arg: {}, game: 1200 }, onice: { play: onice, arg: { x: 22 }, game: 1500 }, onice2: { play: onice, arg: { x: 2.5 }, game: 1500 },
+  rigturn: { play: rigturn, arg: { at: [66, 5.2], goals: [[70, 5.2, Math.PI / 2]] } },
+  shore: { play: shore, arg: {} }, shoredrive: { play: drives, arg: { trips: [['Pickup truck', [[53, 23], [42, 14], [70, 20], [24, 17], [72, -20]]]] } },
   la1: { play: la, arg: { half: 0 } }, la2: { play: la, arg: { half: 1 } },
   life: { play: life }, day: { play: day, arg: { freeWill: true }, game: 900 }, day2: { play: day, arg: { freeWill: true }, game: 900, seed: 11, extra: true },
   drive1: { play: drives, arg: { trips: [['Pickup truck', [[60, -20], [72, -100], [30, -8]]], ['Dump truck', [[60, -20], [72, -60]]]] } }, drive2: { play: drives, arg: { trips: [['Excavator', [[60, -20], [72, -60]]], ['Concrete mixer truck', [[60, -20], [30, -8]]], ['Mountain bike', [[10, 6], [-20, 6]]]] } },

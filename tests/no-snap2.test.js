@@ -72,7 +72,7 @@ describe('in and out along the climb, never set there', () => {
   it('the dock: his feet on its boards, from its shore edge to the boat, not in them', () => {
     const { run } = loadBundle();
     const r = JSON.parse(run(`(() => { getIslandGroundHeight = () => -0.15; siteTileHeightAt = () => null; iceFloorAt = () => -Infinity; roadSurfaceTopAt = () => null;
-      const none = keloFloorAt(2.2, 8.6); dockGroup = {}; const on = keloFloorAt(2.2, 8.6), edge = keloFloorAt(2.2, 9.9), off = keloFloorAt(2.2, 10.2), side = keloFloorAt(7, 8.6);
+      const D = DOCK_DECK, z = D.z0 + 0.6, none = keloFloorAt(2.2, z); dockGroup = {}; const on = keloFloorAt(2.2, z), edge = keloFloorAt(2.2, D.z1 - 0.02), off = keloFloorAt(2.2, D.z1 + 0.28), side = keloFloorAt(7, z);
       return JSON.stringify({ none, on, edge, off, side }); })()`));
     assert.deepEqual(r, { none: -0.15, on: 0.225, edge: 0.225, off: -0.15, side: -0.15 });
   });

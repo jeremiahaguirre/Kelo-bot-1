@@ -2119,14 +2119,26 @@ function megaClearSetDown() {
       });
     }
 // Walk there, waiting as long as he is still getting closer (a long walk is not cut off at a fixed time)
-async function megaWalkTo(spot) {
+// (what he brought may stand right on it, steel or a bundle of bars: then to the nearest free place beside it, near enough to work there)
+function megaFreeSpot(at) {
+      const shut = (x, z) => pointBlocked(x, z, { x: 999, z: 999 });
+      if (typeof pointBlocked !== 'function' || !shut(at.x, at.z)) return at;
+      const p = state.botPos;
+      for (let r = 0.5; r <= MEGA_AT_SITE - 0.5; r += 0.5) {
+        const free = Array.from({ length: 16 }, (_, k) => ({ x: at.x + Math.cos(k * Math.PI / 8) * r, z: at.z + Math.sin(k * Math.PI / 8) * r })).filter(q => !shut(q.x, q.z));
+        if (free.length) return free.sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
+      }
+      return at;
+    }
+async function megaWalkTo(at) {
+      const spot = megaFreeSpot(at), near = spot === at ? MEGA_AT_SITE * 0.5 : 0.4;
       state.targetPos = { x: spot.x, z: spot.z };
       let best = Infinity, gain = Date.now();
       const t0 = Date.now();
       while (Date.now() - t0 < 10 * 60000) {
         await waitForArrival(4000);
         const d = Math.hypot(spot.x - state.botPos.x, spot.z - state.botPos.z);
-        if (d <= MEGA_AT_SITE * 0.5) return true;
+        if (d <= near) return true;
         if (d < best - 0.3) { best = d; gain = Date.now(); } else if (Date.now() - gain > 30000) return false;
         if (state.targetPos.x !== spot.x || state.targetPos.z !== spot.z) state.targetPos = { x: spot.x, z: spot.z };
       }

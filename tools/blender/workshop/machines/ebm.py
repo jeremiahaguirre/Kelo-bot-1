@@ -54,7 +54,10 @@ for k in range(3): cyl((cx, 2.06+k*.115, -.05), (cx, 2.125+k*.115, -.05), .176, 
 for k in range(8): A = k*math.pi/4; cyl((cx+.215*math.cos(A), 1.97, -.05+.215*math.sin(A)), (cx+.215*math.cos(A), 1.988, -.05+.215*math.sin(A)), .012, 'steel', seg=6)
 cyl((cx, 2.565, -.05), (cx, 2.608, -.05), .05, 'black', .042, 16); label('volt', cx, 2.50, .0815, .075, .075)
 tube([(cx+.10, 2.53, -.05), (cx+.22, 2.56, -.08), (cx+.36, 2.44, -.18), (cx+.44, 2.15, -.28), (cx+.46, 1.94, -.30)], .022, 'rubber', 10, fine=False); cyl((cx+.46, 1.93, -.30), (cx+.46, 1.975, -.30), .036, 'steel', seg=14)
-for z in (-.12, .02): tube([(cx-.15, 2.10, z), (cx-.26, 2.10, z), (cx-.34, 2.04, z), (cx-.36, 1.94, z)], .010, 'blue' if z > 0 else 'red', fine=False)
+for z in (-.12, .02):   # (the coils' cooling water: a brass elbow on the column, a gland where it goes into the head)
+    tube([(cx-.20, 2.10, z), (cx-.27, 2.10, z), (cx-.34, 2.04, z), (cx-.36, 1.96, z)], .010, 'blue' if z > 0 else 'red', fine=False)
+    cyl((cx-.10, 2.10, z), (cx-.205, 2.10, z), .013, 'brass', seg=12, fine=False); cyl((cx-.188, 2.10, z), (cx-.212, 2.10, z), .019, 'brass', seg=6, fine=False)
+    cyl((cx-.36, 1.945, z), (cx-.36, 1.957, z), .028, 'steel', seg=16, fine=False); cyl((cx-.36, 1.955, z), (cx-.36, 1.982, z), .019, 'brass', seg=6, fine=False)
 # the control cabinet: white, the screen and keyboard on it, a drawer, the pumps in their bay below
 Y0 = .74
 box(.43, 1.02, Y0, 1.92, B, F-.03, 'dark', 0); box(.426, 1.03, Y0, 1.30, F-.04, F-.01, 'white', .010, 2); box(.426, 1.03, 1.306, 1.92, F-.04, F-.01, 'dark', .010, 2); box(.42, 1.03, 1.92, 1.945, B, F-.01, 'white', .008, 2); box(1.015, 1.03, Y0+.004, 1.916, B+.004, F-.044, 'white', .002)

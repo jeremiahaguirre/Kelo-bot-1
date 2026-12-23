@@ -160,7 +160,7 @@ async function farmBoard(v) {
     }
 async function farmUnboard(v) {
       if (!v || state.riding !== v.id) return;
-      v.x = Math.round(state.botPos.x * 10) / 10; v.z = Math.round(state.botPos.z * 10) / 10; v.rotY = state.botRotY - Math.PI / 2;
+      v.x = Math.round(state.botPos.x * 100) / 100; v.z = Math.round(state.botPos.z * 100) / 100; v.rotY = state.botRotY - Math.PI / 2;   // (to the centimetre: to 10 it moved by itself as he got out)
       state.riding = null; state.ridingSpeed = 1; state.ridingMode = null;
       if (typeof renderVehicles3D === 'function') renderVehicles3D();
       // (climbs out beside the door along the climb, js/vehicles.js vehClimbOut: not set there at once)
@@ -304,7 +304,7 @@ function farmImplParked() {
     }
 // Each frame: the hitched implement follows the tractor (the header rides on the combine), and its
 // parts move while it works
-const farmImplState = { coupling: null, working: null, strip: null, lastPos: null, yaw: 0 };
+const farmImplState = { coupling: null, working: null, strip: null, lastPos: null, yaw: 0, rode: null };
 function farmImplFrame(now) {
       const F = state.farm;
       if (!F || !farmGroup) return;
@@ -316,7 +316,10 @@ function farmImplFrame(now) {
         const q = farmImplMeshes[C.key], car = state.vehicles.find(o => o.id === C.vid), vm = car && vehicleMeshes[car.id], b = q && vm && parkRoomBox(parkRoomOf(car.kind, car), vm.position.x, vm.position.z, vm.rotation.y), t = b && farmImplParked().find(o => o.key === C.key);
         if (!t || vsInto(b, t, 0.3) <= 0) farmImplState.coupling = null;
       }
-      for (const key in farmImplMeshes) farmImplMeshes[key].userData.vsVehicle = Boolean((F.hitch && F.hitch.impl === key && state.riding === F.hitch.vid) || (key === 'header' && F.headerOn && state.riding === (farmMachineOf('combine') || {}).id) || (farmImplState.coupling && farmImplState.coupling.key === key && (farmImplState.coupling.near || farmImplState.coupling.left)));   // (.coupling: the one he is backing up to, on the last lined-up way, or has just set down, till he is clear of it)
+      // (and for the moment after he has got out: in that one frame its own drill counted as 95 cm in the tractor)
+      if (F.hitch && state.riding === F.hitch.vid) farmImplState.rode = { vid: F.hitch.vid, at: Date.now() };
+      const rode = farmImplState.rode, drives = vid => state.riding === vid || Boolean(rode && rode.vid === vid && Date.now() - rode.at < 500);
+      for (const key in farmImplMeshes) farmImplMeshes[key].userData.vsVehicle = Boolean((F.hitch && F.hitch.impl === key && drives(F.hitch.vid)) || (key === 'header' && F.headerOn && state.riding === (farmMachineOf('combine') || {}).id) || (farmImplState.coupling && farmImplState.coupling.key === key && (farmImplState.coupling.near || farmImplState.coupling.left)));   // (.coupling: the one he is backing up to, on the last lined-up way, or has just set down, till he is clear of it)
       const place = (key, vid, anchorKey) => {
         const m = farmImplMeshes[key], vm = typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[vid] : null;
         if (!m || !vm) return;
@@ -962,30 +965,52 @@ function farmPens(from) {
       return L.map(farm2RectWorld).filter(q => !(from.x > q.x0 && from.x < q.x1 && from.z > q.z0 && from.z < q.z1)).map(q => ({ x: (q.x0 + q.x1) / 2, z: (q.z0 + q.z1) / 2, a: 0, hl: (q.x1 - q.x0) / 2, hw: (q.z1 - q.z0) / 2 }));
     }
 // Is a path of poses clear for the machine and the raised tool behind it, all the way?
-function farmPathClear(me, path) {
-      const tied = farmImplState.coupling, others = drvOtherVehicles(me).concat(typeof THREE !== 'undefined' && THREE.Box3 ? farmImplParked().filter(o => !tied || o.key !== tied.key) : [], farmPens(path[0])), footprint = manFootprint(me);
-      const tool = farmTurnTool(me);
-      if (tool === false) return false;
+// (what stands round him is gathered once for all the paths looked at in one go; then every 16th pose of a path first, then those between:
+// a way that is shut is nearly always shut at one of those. A search that found nothing held the page for up to 10 s, 2026-12-23)
+const FARM_CLEAR_FAR = 160, FARM_CLEAR_STEPS = [[0, 16], [8, 16], [4, 8], [2, 4], [1, 2]];
+let farmClearCtx = null;
+// Too steep there? The ground of the farm stays as it is while its land is not worked on: each half unit of it is looked at once a
+// quarter of an hour (this was 96 of 100 ms of a search)
+const farmSteep = { at: 0, m: new Map() };
+function farmTooSteep(x, z) {
+      const S = farmSite(), L = state.farm.land;
+      if (!S || x < S.minX || x > S.maxX || z < S.minZ || z > S.maxZ) return drvOffGridGrade(x, z);
+      const i = Math.floor((x - S.minX) * 2), j = Math.floor((z - S.minZ) * 2), k = i * 4096 + j, G = farmSteep;
+      if (G.graded !== L.graded || G.drained !== L.drained || G.lane !== L.lane || G.id !== S.id || G.y !== S.y || Date.now() - G.at > 900000) { G.m.clear(); Object.assign(G, { graded: L.graded, drained: L.drained, lane: L.lane, id: S.id, y: S.y, at: Date.now() }); }
+      let q = G.m.get(k);
+      if (q === undefined) G.m.set(k, q = Boolean(drvOffGridGrade(S.minX + (i + 0.5) / 2, S.minZ + (j + 0.5) / 2)));
+      return q;
+    }
+function farmClearAround(me) {
+      const tied = farmImplState.coupling, F = state.farm, key = [me.v && me.v.id, state.botPos.x, state.botPos.z, state.botRotY, F && F.hitch && F.hitch.impl, F && F.headerOn, tied && tied.key, me.len, worldObstacles.length].join(), t = Date.now(), C = farmClearCtx;
+      if (C && C.key === key && C.me === me && C.list === worldObstacles && t - C.at < 100) return C;
+      const tool = farmTurnTool(me), footprint = manFootprint(me);
       if (tool) for (const [a, b] of manFootprint(tool)) footprint.push([a, b - tool.side]);
-      const extent = footprint.reduce((r, [a, b]) => Math.max(r, Math.hypot(a, b)), 0);
+      const drawn = typeof vsPoseHits === 'function' && me.v && typeof THREE !== 'undefined' && vehicleMeshes[me.v.id], known = drawn ? vsKnown(me.v) : null;
+      return (farmClearCtx = { key, me, list: worldObstacles, at: t, tool, footprint, extent: footprint.reduce((r, [a, b]) => Math.max(r, Math.hypot(a, b)), 0),
+        others: drvOtherVehicles(me).concat(typeof THREE !== 'undefined' && THREE.Box3 ? farmImplParked().filter(o => !tied || o.key !== tied.key) : []), known, tiedAt: tied && farmImplParkSpot(tied.key),
+        x: state.botPos.x, z: state.botPos.z, near: worldObstacles.filter(o => obstacleProbe(o, state.botPos.x, state.botPos.z).d < FARM_CLEAR_FAR),
+        now: drawn ? vsPoseHits(me.v, state.botPos.x, state.botPos.z, state.botRotY || 0, me, 0, known) : 0 });
+    }
+function farmPathClear(me, path) {
+      const C = farmClearAround(me), { tool, footprint, extent, known, now, tiedAt: at } = C, others = C.others.concat(farmPens(path[0]));
+      if (tool === false) return false;
       const p = path[0], reach = path.reduce((r, q) => Math.max(r, Math.hypot(q.x - p.x, q.z - p.z)), 0) + extent + 0.25;
-      const nearby = worldObstacles.filter(o => obstacleProbe(o, p.x, p.z).d < reach);
-      for (let i = 0; i < path.length; i++) {
+      const nearby = (Math.hypot(p.x - C.x, p.z - C.z) + reach < FARM_CLEAR_FAR ? C.near : worldObstacles).filter(o => obstacleProbe(o, p.x, p.z).d < reach);
+      const shut = i => {
         const pose = path[i], next = path[i + 1];
         if (next && (farmTurnBlocked(pose, next, me, nearby, others) ||
-            (tool && farmTurnBlocked(pose, next, tool, nearby, others)))) return false;
+            (tool && farmTurnBlocked(pose, next, tool, nearby, others)))) return true;
         const c = Math.cos(pose.h), s = Math.sin(pose.h);
         for (const [a, b] of footprint) {
           const x = pose.x + s * a + c * b, z = pose.z + c * a - s * b;
-          if (drvOffGridGrade(x, z)) return false;
+          if (farmTooSteep(x, z)) return true;
         }
-      }
-      // (and clear of what is drawn, as the last check before a move sees it, but by the implement he is coupling: the farmhouse's porch
-      // stands out of its box. No worse than where he stands now)
-      if (typeof vsPoseHits === 'function' && me.v && typeof THREE !== 'undefined' && vehicleMeshes[me.v.id]) {
-        const known = vsKnown(me.v), at = tied && farmImplParkSpot(tied.key), now = vsPoseHits(me.v, state.botPos.x, state.botPos.z, state.botRotY || 0, me, 0, known);
-        for (let i = 0; i < path.length; i += 2) if (!(at && Math.hypot(path[i].x - at.x, path[i].z - at.z) < me.len / 2 + 4) && vsPoseHits(me.v, path[i].x, path[i].z, path[i].h, me, 0, known) > now) return false;
-      }
+        // (and clear of what is drawn, as the last check before a move sees it, but by the implement he is coupling: the farmhouse's porch
+        // stands out of its box. No worse than where he stands now)
+        return Boolean(known) && i % 2 === 0 && !(at && Math.hypot(pose.x - at.x, pose.z - at.z) < me.len / 2 + 4) && vsPoseHits(me.v, pose.x, pose.z, pose.h, me, 0, known) > now;
+      };
+      for (const [from, by] of FARM_CLEAR_STEPS) for (let i = from; i < path.length; i += by) if (shut(i)) return false;
       return true;
     }
 // Lining up with a strip: the curve (js/manoeuvre.js drvLineUpPath) from where it stands to `goal`, facing along the

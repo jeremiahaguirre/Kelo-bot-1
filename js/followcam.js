@@ -164,6 +164,7 @@ const FCAM_ORBIT_MS = 3000;
 const FCAM_ZOOM = [0.6, 2.4];               // the player's zoom, as a share of the usual distance
 const FCAM_BLOCK_S = 0.3, FCAM_CLEAR_S = 1.4;
 const FCAM_IN_SPEED = 5, FCAM_OUT_SPEED = 1.8;   // units a second, drawing in and letting out (faster out of a very close view)
+const FCAM_CORNER_S = 0.35;                 // so long before a house of LA comes between them it follows him round
 const FCAM_MIN = 1.2;                       // never drawn in closer than this
 const FCAM_LENS_SPEED = 5;                  // the lens catches up with where it belongs at this much a second...
 const FCAM_LENS_TOP = 11;                   // ...faster from further off, up to this
@@ -193,9 +194,13 @@ function fcamViewOn() {
 // Is the lens in the room with him? His visits take a front wall off, or thin it out, to look in from outside; from
 // in here that wall is a wall again, or the outside shows through it (BUG-116). The box is the building's, top its
 // eaves. was: it has been in since the visit began, and the wall stays on until the visit or this view ends
+// Through his eyes the lens is always in there with him: Workshop North's walls and roof were off and he looked out over the
+// meadow (BUG-313).
+function fcamEyesOn() { return typeof state !== 'undefined' && state.cameraMode === 'eyes' && typeof camera !== 'undefined' && !(typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.cutLevel > 0); }
 function fcamLensInRoom(x0, x1, z0, z1, top, was) {
-  if (!fcamViewOn() || !fcamView.on) return false;
-  const p = fcamView.p;
+  const eyes = fcamEyesOn();
+  if (!eyes && (!fcamViewOn() || !fcamView.on)) return false;
+  const p = eyes ? camera.position : fcamView.p;
   return Boolean(was) || (p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1 && p.y < top);
 }
 
@@ -400,6 +405,13 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
   V.stepYaw = yaw;
   const rx = P.x - V.s.x, ry = P.y - V.s.y, rz = P.z - V.s.z;
   const Q = { x: S.x + rx * c + rz * n, y: S.y + ry, z: S.z - rx * n + rz * c };
+  // (a whole house of LA never fades: he goes round its corner, and for a second the view was nothing but its wall. Along his
+  // steps as soon as it will be between them in a moment, and at his own pace, BUG-312)
+  let hid = false;
+  if (fcamBoxes.length && dt > 0 && V.still < 0.4) {
+    const A = { x: S.x + (S.x - V.s.x) / dt * FCAM_CORNER_S, y: S.y, z: S.z + (S.z - V.s.z) / dt * FCAM_CORNER_S };
+    hid = !fcamClear(fcamBoxCast, P, S) || (!fcamClear(fcamBoxCast, P, A) && fcamClear(fcamBoxCast, S, A));
+  }
   V.s.x = S.x; V.s.y = S.y; V.s.z = S.z;
   // Can it get to where it belongs, at the full distance?
   const full = at(dist), free = fcamClear(cast, P, full) && exploreArmLensClear(cast, full.x, full.y, full.z);
@@ -432,9 +444,9 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
   if (G.y < floor) G.y = floor;
   // The way there shut (a corner, a door he came through): along his own steps to him, then from there
   let round = false;
-  if (!fcamClear(cast, P, G)) {
+  if (hid || !fcamClear(cast, P, G)) {
     V.stuckT += dt;
-    if (V.stuckT > FCAM_BLOCK_S) {
+    if (V.stuckT > FCAM_BLOCK_S || hid) {
       for (let i = V.trail.length - 1; i >= 0; i--) {
         const q = V.trail[i], w = { x: q.x, y: q.y + FCAM_UP, z: q.z };
         if (Math.hypot(w.x - S.x, w.y - S.y, w.z - S.z) < FCAM_MIN + 0.2) continue;   // (not on to him himself)
@@ -465,7 +477,7 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
   if (round) { Q.x = P.x; Q.y = P.y; Q.z = P.z; }
   const ex = G.x - Q.x, ey = G.y - Q.y, ez = G.z - Q.z, e = Math.hypot(ex, ey, ez);
   const behind = Math.hypot(P.x - S.x, P.y - S.y, P.z - S.z);
-  const quick = V.boxed && behind < FCAM_NEED ? Math.max(1.6, V.quick || 1) : V.quick || 1;   // (too near him in a room: off at a brisker pace)
+  const quick = hid ? Math.max(3, V.quick || 1) : V.boxed && behind < FCAM_NEED ? Math.max(1.6, V.quick || 1) : V.quick || 1;   // (too near him in a room: off at a brisker pace)
   const most = Math.max(FCAM_LENS_SPEED * quick, Math.min(FCAM_LENS_TOP * Math.max(1, (V.quick || 1) / 2), round ? behind * 1.8 : e * 1.2)) * dt;
   const k = e > 1e-6 ? Math.min(1, Math.min(most, round ? e : e * (1 - Math.exp(-7 * dt))) / e) : 0;
   const x0 = P.x, y0 = P.y, z0 = P.z;
@@ -816,6 +828,9 @@ function fcamFadeable(o) {
 }
 function fcamFadeCopy(m) {
   const c = m.clone();
+  // (three's clone leaves the defines behind: without them a loaded model's colours turned darker as it faded, and the table under his welding arc
+  // lost what keeps that light soft and flared up white, js/weldlook.js KELO_ARC)
+  if (m.defines) c.defines = { ...m.defines };
   c.onBeforeCompile = m.onBeforeCompile;
   if (Object.prototype.hasOwnProperty.call(m, 'customProgramCacheKey')) c.customProgramCacheKey = m.customProgramCacheKey;
   c.transparent = true; Object.assign(c.userData, m.userData, { fcamFade: true });

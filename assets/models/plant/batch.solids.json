@@ -28,6 +28,7 @@
   "front_deck": "Mixer frame (the chassis' raised front end)",
   "mixer": "Twin-shaft mixer (2.0 m\u00b3, 2 x 37 kW)",
   "mixer_platform": "Mixer platform",
+  "panel_solid": "Batching panel (weigh hoppers, mixer, discharge gate)",
   "portal": "Mixer support portal",
   "portal_leg1_solid": "Mixer support leg (north side of the load lane)",
   "portal_leg2_solid": "Mixer support leg (north side of the load lane)",
@@ -80,10 +81,10 @@
    "z": -0.0
   },
   "control": {
-   "what": "work: the batch control room door",
-   "x": 3.38,
+   "what": "work: at the operator's panel, facing it",
+   "x": 3.15,
    "y": 0.0,
-   "z": -16.6
+   "z": -14.62
   },
   "ladder_bin_foot": {
    "what": "climb: the aggregate bin walkway",
@@ -126,6 +127,12 @@
    "x": 1.1,
    "y": 6.97,
    "z": 0.6
+  },
+  "panel": {
+   "what": "hands: the buttons of the operator's panel",
+   "x": 3.15,
+   "y": 1.1,
+   "z": -14.135
   },
   "plume_mix": {
    "what": "fx: dust and vapour from the mixer",
@@ -253,6 +260,17 @@
    "y0": 0.0,
    "y1": 3.325,
    "z": -14.6
+  },
+  {
+   "d": 0.363,
+   "label": "Batching panel (weigh hoppers, mixer, discharge gate)",
+   "piece": "panel_solid",
+   "round": false,
+   "w": 0.62,
+   "x": 3.15,
+   "y0": 0.0,
+   "y1": 1.402,
+   "z": -13.999
   },
   {
    "d": 0.8,

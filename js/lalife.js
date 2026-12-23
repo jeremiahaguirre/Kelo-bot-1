@@ -119,6 +119,7 @@ async function laGoTo(id, W = laWorld, opts = null) {
           // (called home on the way to it: he gets out there, but doesn't start)
           if (!laLifeNow.arrivedInAct && id !== 'station' && typeof laCalledHome === 'function' && laCalledHome()) return false;
           laLifeNow.arrivedInAct = true;
+          laHereTitle(W, id);
           return true;
         }
       }
@@ -133,8 +134,12 @@ async function laGoTo(id, W = laWorld, opts = null) {
       if (!laAtWalkPoint(W.places[id].door)) return false;
       laLifeNow.at = id;
       laLifeNow.arrivedInAct = true;
+      laHereTitle(W, id);
       return true;
     }
+// He is there: the card says so, until what he does there says more (it went on saying "Walking to the bank" for the
+// minute he stood at its machine, and all through his coffee and the park)
+function laHereTitle(W, id) { if (/^(Walking to |(Calling|In) a Kuber to |Getting out of the Kuber at )/.test(state.moodTitle || '')) state.moodTitle = `At ${W.places[id].name}`; }
 
 // --- The day in LA ----------------------------------------------------------------------------------
 async function laLife(resume = false) {
@@ -535,7 +540,7 @@ function laKuberGo(W, d, route) {
       laDrivePose(d);
       return new Promise((res, rej) => {
         const timer = setInterval(() => {
-          if (laTrip.abort) { clearInterval(timer); rej(new Error('aborted')); return; }
+          if (laTrip.abort || (d.leaves && laTrip.walkRoot !== d.leaves)) { clearInterval(timer); rej(new Error('aborted')); return; }
           // no frames for half a second (a hidden tab): LA's per-frame updates (the lights, the traffic, this
           // car, the crowd) run from here on the clock, a tenth of a second at a time
           const now = performance.now();
@@ -605,6 +610,14 @@ async function laKuberRide(id, W = laWorld) {
       const sideOff = LA_ROAD_HALF + 1.3, behind = K.door.x0 - 0.9, kerbEdge = LA_ROAD_HALF + 0.35 - K.kerbOff;
       const wait = { x: P.x + P.dx * behind + (-P.dz) * sideOff, z: P.z + P.dz * behind + P.dx * sideOff };
       laLifeNow.kuberRiding = true;
+      const carGone = () => {
+        d.rider = false;
+        const di = W.kuberDrives ? W.kuberDrives.indexOf(d) : -1;
+        if (di >= 0) W.kuberDrives.splice(di, 1);
+        if (W.traffic && W.traffic.others) { const i = W.traffic.others.indexOf(d); if (i >= 0) W.traffic.others.splice(i, 1); }
+        if (W.kuberSpot && W.kuberSpot.car === car) laKuberSpotPark(W);
+        laKuberDispose(car);
+      };
       try {
         state.moodTitle = `Calling a Kuber to ${dest.name}`;
         state.speechBubble = `Calling a free Kuber to ${dest.name}!`;
@@ -658,8 +671,10 @@ async function laKuberRide(id, W = laWorld) {
         const L = laState(); L.kubers = (L.kubers || 0) + 1;
         state.moodTitle = `Walking to ${dest.name}`;
         state.speechBubble = `Thanks, Kuber!`;
-        const [, atDoor] = await Promise.all([laKuberGo(W, d, away), laKuberWalkTo(W, dest.door)]);
-        if (!atDoor) return null;
+        // (the car drives off by itself: he stood at the door until it was out of town, 51 s at the bank, BUG-326)
+        d.leaves = laTrip.walkRoot;
+        laKuberGo(W, d, away).catch(() => {}).then(carGone);
+        if (!await laKuberWalkTo(W, dest.door)) return null;
         if (typeof laGait !== 'undefined') laGait.hurry = false;   // (at the door: a run he was asked for is done)
         return true;
       } finally {
@@ -669,12 +684,7 @@ async function laKuberRide(id, W = laWorld) {
         laTrip.kuber = null;
         laTrip.kuberRoute = null;
         indoorTrip.pose = null; indoorTrip.into = null;
-        d.rider = false;
-        const di = W.kuberDrives ? W.kuberDrives.indexOf(d) : -1;
-        if (di >= 0) W.kuberDrives.splice(di, 1);
-        if (W.traffic && W.traffic.others) { const i = W.traffic.others.indexOf(d); if (i >= 0) W.traffic.others.splice(i, 1); }
-        if (W.kuberSpot && W.kuberSpot.car === car) laKuberSpotPark(W);
-        laKuberDispose(car);
+        if (!d.leaves) carGone();
       }
     }
 // The Kuber's headlamps light the road like the town's cars (a real SpotLight, no solid beam). The light is made

@@ -413,6 +413,15 @@ function vsAround(pieces, x, z, more) {
       vsVehiclesNear(x, z, r, own, vehicles); vsMoversNear(x, z, r, vehicles); vsPeopleNear(x, z, r, vehicles);
       return { vehicles };
     }
+// The same for the one he drives, kept for a few steps with a unit more round it: nothing gets that near in so short a time. With something
+// that moves there it is looked for anew at every step
+const vsNearNow = { id: null, x: 0, z: 0, n: 0, W: null };
+function vsAroundDrive(v, pieces, x, z) {
+      const K = vsNearNow;
+      if (K.W && K.id === v.id && ++K.n < 5 && Math.hypot(x - K.x, z - K.z) < 0.8 && !K.W.vehicles.some(w => w.moving)) return K.W;
+      Object.assign(K, { id: v.id, x, z, n: 0, W: vsAround(pieces, x, z, 2.5) });
+      return K.W;
+    }
 // What stops the move, or null: { name, id, moving, depth }. (Swept: in steps no part of it moves further than 0.4 u in)
 const VS_SWEEP = 0.4, VS_SLIP = 0.1;
 const vsDeep = {};   // vehicle id -> how deep it is in what is drawn there: it may come out of it, and not get deeper (by more than VS_SLIP, the squares' grain)
@@ -458,7 +467,7 @@ if (typeof keloLocomote === 'function') {
       const keep = M && M.traj ? { traj: M.traj, i: M.i, s: M.s, v: M.v, pause: M.pause, gone: M.traj.roll ? M.traj.roll.gone : 0, turned: M.traj.turned, h: M.traj[0] && M.traj[0].h } : null;
       const out = vsBase(dist, dt, t), q = state.botPos, from = { x: x0, z: z0, h: h0 }, to = { x: q.x, z: q.z, h: state.botRotY || 0 };
       if (Math.abs(to.x - from.x) < 1e-7 && Math.abs(to.z - from.z) < 1e-7 && Math.abs(to.h - from.h) < 1e-7) return out;
-      const pieces = vsPieces(v, from), around = vsAround(pieces, x0, z0, 1.5), O = { pieces, around, slack: keep ? VS_PLANNED : 0 };
+      const pieces = vsPieces(v, from), around = vsAroundDrive(v, pieces, x0, z0), O = { pieces, around, slack: keep ? VS_PLANNED : 0 };
       let hit = vsTry(v, from, to, O), nose = false;
       // (plain driving, and another vehicle stands before its nose: it stops with air between them, as a driver does, not at 3 cm)
       if (!hit && !keep && around.vehicles.length && !drvState.rev && !drvState.backoff && (to.x - from.x) * Math.sin(to.h) + (to.z - from.z) * Math.cos(to.h) > 0) {
@@ -539,7 +548,7 @@ function vsStopped(v, hit, traj) {
       if (H.by !== who) { H.by = who; H.since = now; }
       H.n++;
       if (now - H.noted > 1500) { H.noted = now; drvNote('held', { by: hit.name, at: hit.at && hit.at.map(n => +n.toFixed(1)), moving: hit.moving, deep: +hit.depth.toFixed(2), man: Boolean(traj) }); }
-      const long = now - H.since, me0 = drvRiding(), there = Math.max(VS_THERE, me0 ? me0.len / 2 + (me0.cx || 0) : 0);   // (the mixer's nose is 5.8 u ahead of its middle: that at the place is there)
+      const long = now - H.since, me0 = drvRiding(), there = Math.max(VS_THERE, me0 ? me0.len / 2 + (me0.cx || 0) : 0) + VS_NOSE;   // (the mixer's nose is 5.8 u ahead of its middle: that at the place is there)
       if (hit.moving && long < VS_WAIT_MS) return;
       // (right by where it was going, and no pose to stand in there: it stops here, that is there. It backed off and came back till it gave up)
       if (!traj && !manPoseGoal && !S.articFollow && !S.turnSpot && currentPath.length <= 1 && Math.hypot(state.targetPos.x - state.botPos.x, state.targetPos.z - state.botPos.z) < there) {

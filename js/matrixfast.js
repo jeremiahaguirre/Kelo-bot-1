@@ -70,6 +70,7 @@
   P.updateMatrixWorld = function (force) {
     if (plain()) return wholeWorld.call(this, force);
     const K = know(this), was = whole; hang(K, this.parent === null ? null : know(this.parent));
+    K.children = this.children;   // (in Los Angeles the scene is given a shorter list while it is drawn, js/homeaway.js: with the first one kept, all of home was gone through for nothing)
     whole = force === true || this.parent !== null || this.isScene !== true || ++turn % 10 === 0;
     try { below(K, place(K, force === true) || force === true); } finally { whole = was; }
   };

@@ -43,6 +43,22 @@ test('what is painted on a surface is not a thing: a soft shadow, a mark, a pool
   w.look(); w.put(0, -2); let p; for (let i = 1; i <= 60; i++) p = w.put(0, -2 + i * 0.05);
   assert.ok(Math.abs(p.z - 1) < 1e-6, `held at ${p.z}`);
 });
+// (on Medium and High only: they were a wall at the water's edge, and a ball in the way at a running plant)
+test('the foam at the shore, the morning mist and the dust over a plant are nothing to walk into', () => {
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'js', 'realism.js'), 'utf8');
+  assert.match(src, /foamA\.userData\.solidPass = foamB\.userData\.solidPass = '/); assert.match(src, /m\.userData\.solidPass = 'morning mist'/); assert.match(src, /hazeGroup\.userData = \{[^}]*solidPass: '/);
+  const w = world(), T = w.ctx.THREE, g = new T.Group(); g.userData.solidPass = 'dust in the air'; const ball = new T.Mesh(new T.SphereGeometry(2.8, 8, 6), new T.MeshBasicMaterial({ transparent: true, depthWrite: false })); ball.position.set(0, 3, 3); g.add(ball); w.ctx.scene.add(g);
+  w.look(); w.put(0, -2); let p; for (let i = 1; i <= 100; i++) p = w.put(0, -2 + i * 0.05);
+  assert.ok(Math.abs(p.z - 3) < 1e-6, `held at ${p.z}`);
+});
+test('mist, smoke and dust are walked through by what they are made of, a pane of glass is not', () => {
+  const walk = (geo, mat) => { const w = world(), T = w.ctx.THREE, o = new T.Mesh(geo(T), mat(T)); o.position.set(0, 1, 1); w.ctx.scene.add(o); w.look(); w.put(0, -2); let p; for (let i = 1; i <= 60; i++) p = w.put(0, -2 + i * 0.05); return p; }, held = p => Math.abs(p.z - 1) > 0.2 || Math.abs(p.x) > 0.2;   // (asked to stand where it is)
+  const air = { transparent: true, opacity: 0.4, depthWrite: false };
+  assert.ok(!held(walk(T => new T.BoxGeometry(3, 2, 0.1), T => new T.MeshBasicMaterial(air))), 'an unlit veil');
+  assert.ok(!held(walk(T => new T.SphereGeometry(0.8, 8, 6), T => new T.MeshStandardMaterial(air))), 'a ball of dust');
+  assert.ok(held(walk(T => new T.BoxGeometry(3, 2, 0.1), T => new T.MeshStandardMaterial(air))), 'glass holds him');
+  assert.ok(held(walk(T => new T.SphereGeometry(0.8, 8, 6), T => new T.MeshStandardMaterial({}))), 'a solid ball turns him');
+});
 test('a spot to work at that its thing keeps him off moves straight back from it, and no further than 0.6', () => {
   const w = world(`this.spot = solidStandSpot;`); w.add(3, 2, 1, 0, 1); w.look();   // (its front at z 0.5)
   assert.deepStrictEqual({ ...w.ctx.spot(0, 0, 0) }, { x: 0, z: 0 }, 'a free spot stays');

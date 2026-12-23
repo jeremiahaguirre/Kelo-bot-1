@@ -11,7 +11,7 @@ Done
 
 - LA measured, one checker version, 50 parts, main / branch (build before the people's passing side and the latch spot): steps done 99 / 99 of 101, he 172.6 / 5.2 s in things, people standing 3253 / 0 s, 0 page errors.
 
-- Farm, yard, quarry, built places, boarding, winter, one checker version, 52 parts, main / branch (the branch's code as it is now): steps done 572 of 590 / 590 of 608 (yard walks main does not finish), he 139.8 / 9.5 s in things, vehicles at home 0.6 / 1.0 s (the e-scooter leaving its place, 21.4,4.4), 0 page errors, none cut short. No walk that main finishes is missing here. Not finished on either: stalls south, stalls north-east, workshop north-east (inside or against buildings, four seasons), the plant's office.
+- Farm, yard, quarry, built places, boarding, winter, one checker version, 52 parts, main / branch (the branch's code as it is now): steps done 572 of 590 / 590 of 608 (18 not done on each; the branch has 18 more steps, most of them yard spots, which the checker leaves out on main for want of room there), he 139.8 / 9.5 s in things, vehicles at home 0.6 / 1.0 s (the e-scooter leaving its place, 21.4,4.4), 0 page errors, none cut short. No walk that main finishes is missing here. Not finished on either: stalls south, stalls north-east, workshop north-east (inside or against buildings, four seasons), the plant's office.
 - Winter lift, soles: main -6.3 to -5 cm, here -1.8 to -0.2.
 
 Next, in order (coordinator)

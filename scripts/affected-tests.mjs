@@ -8,6 +8,7 @@
 //   - the test file itself changed;
 //   - it names a changed source file (e.g. 'look.js' or path.join(..., 'look.js'));
 //   - it uses a top-level name (function/const/let/class) that a changed js/ game script declares (they share one global scope);
+//   - it reads through the whole js folder (a guard over all scripts) and any js/ script changed;
 //   - it is tests/bundle-load.test.js and any script in index.html changed (the whole bundle must still load);
 //   - tests/harness.js, tests/bundle-sandbox.js, package.json or package-lock.json changed (then every test runs).
 // The full suite (`npm test`) still runs once before anything merges to main.
@@ -47,6 +48,7 @@ function declaredNames(file) {
 const srcChanged = [...changed].filter(f => /\.(js|mjs|cjs)$/.test(f) && !f.startsWith('tests/'));
 // Only js/ game scripts share one global scope, so only their names can reach a test without the test naming the file.
 const namesByFile = new Map(srcChanged.filter(f => f.startsWith('js/')).map(f => [f, declaredNames(f)]));
+const anyJsChange = srcChanged.some(f => f.startsWith('js/'));
 const anyBundleChange = srcChanged.some(f => bundleScripts.has(f)) || changed.has('index.html');
 
 const picked = new Map();
@@ -55,6 +57,7 @@ for (const t of tests) {
   if (changed.has(t)) { picked.set(t, 'test changed'); continue; }
   if (t === 'tests/bundle-load.test.js' && anyBundleChange) { picked.set(t, 'bundle changed'); continue; }
   const text = fs.readFileSync(path.join(ROOT, t), 'utf8');
+  if (anyJsChange && /readdirSync\(/.test(text) && /['"`]js['"`]/.test(text)) { picked.set(t, 'reads all of js/'); continue; }
   const ids = new Set(text.match(/[A-Za-z_$][\w$]*/g) || []);
   for (const f of changed) {
     const baseName = path.basename(f), dir = path.dirname(f);

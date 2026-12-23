@@ -275,11 +275,13 @@ function vsAskTiles() {
       for (let k = 0; k < 40; k++, M.at = (M.at + 1) % (nx * nz)) add(PATH_MIN_X + ((M.at % nx) + 0.5) * VS_TILE, PATH_MIN_Z + (Math.floor(M.at / nx) + 0.5) * VS_TILE, 0);
     }
 if (typeof keloEveryFrame === 'function') keloEveryFrame(vsMapFrame);
+// (a roll-up door's curtain hangs only as far down as it is let down now, js/workshopbuilding.js wsDoorDrop; its box is the shut one)
+function vsLowEdge(r) { const D = r.o.userData && r.o.userData.wsDrop; return D === undefined ? r.b[1] : Math.max(r.b[1], r.b[4] - D * (r.m[5] || 1)); }
 // Drawn things that moved a moment ago (a gate, a barrier, a door), as boxes: near (x, z), within r
 function vsMoversNear(x, z, r, out) {
       if (!vsReady()) return;
       const g = getIslandGroundHeight(x, z);
-      for (const q of vsRecsOver(x - r, z - r, x + r, z + r, g)) if ((!vsStill(q) || vsDoorway(q)) && q.o !== keloGroup) { const b = q.b; out.push({ id: null, name: q.o.name || 'something moving', moving: true, boxes: [{ x: (b[0] + b[3]) / 2, z: (b[2] + b[5]) / 2, ux: 1, uz: 0, hl: (b[3] - b[0]) / 2, hw: (b[5] - b[2]) / 2, y0: b[1], y1: b[4] }] }); }
+      for (const q of vsRecsOver(x - r, z - r, x + r, z + r, g)) if ((!vsStill(q) || vsDoorway(q)) && q.o !== keloGroup) { const b = q.b; out.push({ id: null, name: q.o.name || 'something moving', moving: true, boxes: [{ x: (b[0] + b[3]) / 2, z: (b[2] + b[5]) / 2, ux: 1, uz: 0, hl: (b[3] - b[0]) / 2, hw: (b[5] - b[2]) / 2, y0: vsLowEdge(q), y1: b[4] }] }); }
     }
 // Kelo on his feet, and the town's car: it stops for them
 function vsPeopleNear(x, z, r, out) {

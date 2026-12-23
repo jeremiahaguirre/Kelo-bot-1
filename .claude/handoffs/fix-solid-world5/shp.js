@@ -1,0 +1,7 @@
+await wait(5000);const sh=TOWN_LOCATIONS.shoreline;say('pin',sh.z,'groundY',sh.groundY.toFixed(2),'water',WATER_LEVEL);const p=()=>{const f=[];keloGroup.updateMatrixWorld(true);const v=new THREE.Vector3();keloGroup.traverse(o=>{if(/foot|hand/i.test(o.name||'')&&f.length<8){o.getWorldPosition(v);f.push(o.name+':'+v.y.toFixed(2)+','+v.z.toFixed(2))}});return [state.botPos.x.toFixed(2),state.botPos.z.toFixed(2),'root',keloGroup.position.y.toFixed(2),'water over floor',(WATER_LEVEL-keloFloorAt(state.botPos.x,state.botPos.z)).toFixed(2),'rotY',keloGroup.rotation.y.toFixed(2),f.join(' ')].join(' ')};
+state.botPos={x:4,z:4};state.targetPos={...state.botPos};await wait(800);
+await own(async()=>{state.currentLocKey='shoreline';state.targetPos={x:sh.x,z:sh.z};state.microPose='sit_shore';state.isBusy=true;say('arrive',await waitForArrival(60000));await wait(7000);say('sitting',p())});
+state.botPos={x:4,z:4};state.targetPos={...state.botPos};state.currentLocKey='custom';await wait(1500);state.hydration=10;
+await own(async()=>{const k=drinkFromLake();await wait(9000);say('drinking',state.moodTitle,p());say('drank',await k,state.hydration)});
+state.botPos={x:4,z:4};state.targetPos={...state.botPos};await wait(1500);
+await own(async()=>{if(typeof goFishing!=='function')return say('no goFishing');const k=goFishing();for(let i=0;i<6;i++){await wait(9000);say('fishing',state.moodTitle,String(state.speechBubble).slice(0,60),p())}await Promise.race([k,wait(1000)])});

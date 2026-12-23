@@ -1,0 +1,74 @@
+diff --git a/js/kelo-ik.js b/js/kelo-ik.js
+index 9dc8c97..09f354c 100644
+--- a/js/kelo-ik.js
++++ b/js/kelo-ik.js
+@@ -142,6 +142,33 @@ function keloIkProbeFoot(x, z, yaw, refY, sink) {
+       return P;
+     }
+ 
++// Is he on a flight of stairs now (or at the point before one)? As keloIkGroundAt has it: his way is not level
++function keloOnStairs() {
++      const T = typeof indoorTrip !== 'undefined' && indoorTrip.active ? indoorTrip : null, Q = T && T.path;
++      return Boolean(Q && Q.length && T.pos && (Math.abs(Q[0].y - T.pos.y) >= 0.02 || (Q[1] && Math.abs(Q[1].y - Q[0].y) >= 0.02 && Math.hypot(Q[0].x - T.pos.x, Q[0].z - T.pos.z) < 0.7)));
++    }
++// How far on (or back) from (x, z) a foot coming down there at height y has its place on the tread, or null (no tread there): the ankle a heel's length behind
++// the nosing going up, a shin's room from the riser ahead of it, and off the riser behind it going down. It came down wherever his
++// stride ended, toe and shin in the next step. The treads are read off the drawn faces (js/solid.js), once a step.
++function keloTreadShift(x, z, yaw, y) {
++      if (typeof solidNear !== 'function' || !keloOnStairs()) return null;
++      const fx = Math.sin(yaw), fz = Math.cos(yaw), R = 0.6;
++      let a0 = Infinity, a1 = -Infinity, up = Infinity, back = -Infinity;
++      for (const r of solidNear(x - R, y - 0.1, z - R, x + R, y + 0.6, z + R, solidOwn())) {
++        solidTriangles(r, x - R, y - 0.1, z - R, x + R, y + 0.6, z + R, t => {
++          if (Math.abs(t[1] - t[4]) > 0.01 || Math.abs(t[1] - t[7]) > 0.01 || t[1] < y - 0.05) return;   // (a level face, his tread's or one over it)
++          let s0 = Infinity, s1 = -Infinity, w0 = Infinity, w1 = -Infinity;
++          for (let i = 0; i < 9; i += 3) { const dx = t[i] - x, dz = t[i + 2] - z, s = dx * fx + dz * fz, w = dx * fz - dz * fx; s0 = Math.min(s0, s); s1 = Math.max(s1, s); w0 = Math.min(w0, w); w1 = Math.max(w1, w); }
++          if (w0 > 0.02 || w1 < -0.02 || s1 - s0 < 0.1) return;   // (beside his foot, or a sliver)
++          if (t[1] < y + 0.05) { if (s0 < 0.12 && s1 > -0.12) { a0 = Math.min(a0, s0); a1 = Math.max(a1, s1); } }
++          else if (s0 > -0.1) up = Math.min(up, s0); else if (s1 < 0.15) back = Math.max(back, s1);
++        });
++      }
++      if (a1 - a0 < 0.2 || a1 - a0 > 1.2) return null;   // (no tread there: a landing, a floor)
++      const lo = Math.max(a0, back) + 0.1, hi = up < Infinity ? Math.max(lo, up - 0.25) : a1 - 0.05, d = Math.max(lo, Math.min(hi, 0));
++      return Math.abs(d) < 0.3 ? d : null;
++    }
++
+ // --- Two-bone solve -------------------------------------------------------------------------------
+ // From joint S to target T (both in the chain's parent space) with bone lengths L1, L2. pole is the
+ // way the middle joint points (knee forward, elbow back). bend is +1 for a knee (bends about +x)
+@@ -283,7 +310,8 @@ function keloApplyIK(t, dt, ctx) {
+             if (F.planted && lockXZ) K.stats.relocks++;
+             // (cut short in the air, a turn running into a walk: it comes down where it is, at most 0.3 u from where the step has it, BUG-268)
+             let px = A.x, pz = A.z;
+-            if (!F.planted && lockXZ && F.src && F.rel < 1) { const ox = F.tx - A.x, oz = F.tz - A.z, d = Math.hypot(ox, oz), k = d > 0.3 ? 0.3 / d : 1; px += ox * k; pz += oz * k; }
++            if (!F.planted && lockXZ && F.src && F.go) { px = F.tx; pz = F.tz; }   // (its place on the tread)
++            else if (!F.planted && lockXZ && F.src && F.rel < 1) { const ox = F.tx - A.x, oz = F.tz - A.z, d = Math.hypot(ox, oz), k = d > 0.3 ? 0.3 / d : 1; px += ox * k; pz += oz * k; }
+             const g = probe(px, pz);
+             F.lx = px; F.lz = pz; F.ly = g.y; F.pitch = g.pitch; F.roll = g.roll;
+             F.probeX = px; F.probeZ = pz;
+@@ -314,7 +342,7 @@ function keloApplyIK(t, dt, ctx) {
+             // lifting off: remember where from, and look where it will land
+             F.planted = false;
+             F.liftX = F.lx; F.liftY = F.ly; F.liftZ = F.lz;
+-            F.landProbed = 0; F.rel = 0;
++            F.landProbed = 0; F.rel = 0; F.go = null;
+             // (a late lift-off, e.g. the start clip handing over to the walk cycle with this foot already
+             // mid-swing, lets go over the rest of the swing instead of leaping to the animated foot)
+             F.liftP = S.prog;
+@@ -337,6 +365,7 @@ function keloApplyIK(t, dt, ctx) {
+               lx = P.x + hp.x * cy + sy * ahead; lz = P.z - hp.x * sy + cy * ahead;
+             }
+             F.landY = probe(lx, lz).y;
++            if (lockXZ && !S.settle && !platform) { const d = keloTreadShift(lx, lz, yaw, F.landY + sink); F.go = d === null ? null : { x: lx + sy * d, z: lz + cy * d }; } else F.go = null;
+             F.landPitch = _ikProbe.pitch;
+             F.landProbed++;
+           }
+@@ -352,6 +381,8 @@ function keloApplyIK(t, dt, ctx) {
+           // foot 22 cm on, BUG-268. At a walk the step itself is as quick as that and has its own time)
+           rel = F.rel = Math.min(rel, (F.rel || 0) + dt * (14 + 46 * smoothstep(((a.speed || 0) - 0.5) / 0.8)));
+           T.set(F.liftX + (A.x - F.liftX) * rel, g + KELO_IK.ankle + clear, F.liftZ + (A.z - F.liftZ) * rel);
++          // (on stairs to its place on the tread, keloTreadShift, over the second half of the swing)
++          if (F.go) { const w = smoothstep((p - 0.4) / 0.5); T.x += (F.go.x - T.x) * w; T.z += (F.go.z - T.z) * w; }
+           if (!lockXZ) T.set(A.x, g + KELO_IK.ankle + clear, A.z);
+           F.pitch = F.pitch * (1 - k) + (F.landPitch || 0) * k;
+           F.w = 0;

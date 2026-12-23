@@ -18,6 +18,7 @@ Next, in order
    d. Round parts are ten-sided: make them round. Show the finished bead (ripples, heat colours). The dashed ring at the foot is meant to be part 1's finished bead with its heat tint (scripts/weld-look.cjs lays it).
    e. The blue ball is part 4 of the test piece, lying on the stock plates; the blue block is the bench vise as far as I know (js/weldstudio.js, not checked again). Decide: real stock look, or away from the arc.
 0b. Skins #9: join on fix/skins e97e3030 sets WELD_HOOD.ear and weldRig.hood.position.y per skin and reads weldHoodMove.s and weldRig.hood.visible: keep these names, never copy WELD_HOOD.ear at load.
+0c. Hood on and off with big heads (js/weldhood.js, measured by Skins #9 on d6187d9e + fix/skins): Taxi fine; Lightning Bot (fit 1.46, 1.48, 1.69) hand 24 cm off, up to 29 cm inside his head at steps 1.9 to 2.4. WELD_HOOD.turn (side, ahead), step 2 of weldHoodKey and WELD_HOOD_SPOT must grow with userData.fit; his arm reaches only 0.48 m. Then Surfer, Dancer, Dragon, Explorer (not run). To wear one: state.skins = { owned: [id], equipped: id, purchases: [] }; await keloWearSoon(id).
 1. (Whole jobs for all three are run, see above.) Run them again only after the next merge; TRACE=1 prints FAR lines with u, arm and stand where the torch is over 3 cm off.
 2. The cable: run scripts/solid-check.cjs on the welding parts, main against here.
 3. Frame cost, in turns with main on High and Low: PERF=1, SITE=<main's _site>. Not measured yet.

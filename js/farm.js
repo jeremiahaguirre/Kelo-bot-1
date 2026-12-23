@@ -301,6 +301,11 @@ function farmImplFrame(now) {
       // (what hangs on a machine is part of it for the last check before a vehicle moves, js/vehiclesolid.js: its own plough behind it
       // counted as something in its way, and a tractor with an implement on stood still for good, 2026-12-23. Only while he drives it: for
       // the tractor with the grain cart the combine's header is a thing like any other, it drove through it)
+      const C = farmImplState.coupling;
+      if (C && C.left) {
+        const q = farmImplMeshes[C.key], car = state.vehicles.find(o => o.id === C.vid), vm = car && vehicleMeshes[car.id], b = q && vm && parkRoomBox(parkRoomOf(car.kind, car), vm.position.x, vm.position.z, vm.rotation.y), t = b && farmImplParked().find(o => o.key === C.key);
+        if (!t || vsInto(b, t, 0.3) <= 0) farmImplState.coupling = null;
+      }
       for (const key in farmImplMeshes) farmImplMeshes[key].userData.vsVehicle = Boolean((F.hitch && F.hitch.impl === key && state.riding === F.hitch.vid) || (key === 'header' && F.headerOn && state.riding === (farmMachineOf('combine') || {}).id) || (farmImplState.coupling && farmImplState.coupling.key === key));   // (.coupling: the one he is backing up to, or has just set down, till he is clear of it)
       const place = (key, vid, anchorKey) => {
         const m = farmImplMeshes[key], vm = typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[vid] : null;
@@ -353,6 +358,16 @@ async function farmAtCoupling(v, key) {
       const nose = key === 'header', p = farmCouplingPoint(key, v), short = farmCouplingPoint(key), here = () => state.riding === v.id && Math.hypot(state.botPos.x - p.x, state.botPos.z - p.z) < (nose ? 4.5 : 2.2);
       if (!(await farmBoard(v))) return false;
       farmImplState.coupling = { key, vid: v.id };
+      // (the grain cart and the spreader are drawn into their place from the lane, nose north, and he drives on out by the shed: with one
+      // behind him there is no turning between the farmhouse and the ditch)
+      if ((key === 'cart' || key === 'spreader') && farmState().hitch) {
+        const at = farmLocalOf(p.x, p.z);
+        for (const x of [9, 14]) {
+          if (!(await farmDrive(v, farmWorld(at.xm + x, FARM_GATE_DM + 1))) || state.riding !== v.id) continue;
+          const pull = farmRoundPath(drvRiding(), p, farmImplFacing(key), 'nose');
+          if (pull && (await farmFollow(v, p, pull)) !== false && here()) return true;
+        }
+      }
       if (!(await farmDrive(v, short)) && !here() && !(state.riding === v.id && Math.hypot(state.botPos.x - short.x, state.botPos.z - short.z) < 2.2)) { farmImplState.coupling = null; return false; }
       const h = farmImplFacing(key), way = () => { const me = typeof drvRiding === 'function' && drvRiding(); return me && farmRoundPath(me, p, h, nose ? 'nose' : 'back'); };
       let path = way();
@@ -369,7 +384,7 @@ async function farmClearOf(v, key) {
       const me = typeof drvRiding === 'function' && drvRiding(), path = [{ ...state.botPos, h, rev }];
       for (let i = 1; i <= n; i++) path.push({ x: path[0].x + Math.sin(h) * d * k * i / n, z: path[0].z + Math.cos(h) * d * k * i / n, h, rev });
       if (me && n && farmPathClear(me, path)) await farmFollow(v, path[n], path);
-      farmImplState.coupling = null;
+      if (farmImplState.coupling) farmImplState.coupling.left = true;   // (farmImplFrame lets go of it once he is clear: set down at a slant he may stand over it still, and was held there for good)
     }
 async function farmHitch(v, key) {
       const F = farmState();
@@ -395,7 +410,7 @@ async function farmUnhitch() {
         farmImplState.working = null;
         farmRenderImplements();
         await farmClearOf(v, key);
-      } finally { farmImplState.coupling = null; }
+      } finally { if (farmImplState.coupling && !farmImplState.coupling.left) farmImplState.coupling = null; }
     }
 
 // --- Parts lists through the Post Office (the roadworks list card) ----------------------------------

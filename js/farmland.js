@@ -881,6 +881,8 @@ function farmGravelSegs() {
     }
 // On the gravel (within margin m units of its edge)
 function farmGravelAt(x, z, m) {
+      // (the farmyard is gravel as far as it is graded: wild grass stood round the gas tank and before the barn, BUG-285)
+      if (farmSite() && state.farm.land.graded > 0.5 && farmInSite(x, z)) { const l = farmLocalOf(x, z); if (l.xm < FARM_STEAD.x1 && l.dm < FARM_STEAD.d1) return true; }
       const segs = farmGravelSegs();
       for (let i = 0; i < segs.length; i++) {
         const [ax, az, bx, bz, w] = segs[i], dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1;

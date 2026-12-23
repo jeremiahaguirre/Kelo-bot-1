@@ -174,7 +174,7 @@ function keloCabOf(m) {
       }
       C.door = !g ? null : C.basket ? (C.side * C.basket.right.z > 0 ? 'l' : 'r') : C.side > 0 ? 'l' : 'r';
       // the hip joints' half-spread (his frame x)
-      C.hipX = typeof keloLeftLeg !== 'undefined' && keloLeftLeg ? Math.abs(keloLeftLeg.position.x) : 0.13;
+      C.hipX = typeof keloLeftLeg !== 'undefined' && keloLeftLeg ? Math.abs(keloLeftLeg.position.x - keloRightLeg.position.x) / 2 : 0.13;   // (at rest: his hips may be aside, js/animations.js keloHipsAt)
       // astride (a snowmobile): a foot mark out on each side of the seat, both more than 25 cm from its middle
       const fz = n => A[n] ? A[n].z - C.H.z : 0;
       C.straddle = Boolean(A.foot_L && A.foot_R) && fz('foot_L') * fz('foot_R') < 0 && Math.min(Math.abs(fz('foot_L')), Math.abs(fz('foot_R'))) > 0.25 * 1.6;

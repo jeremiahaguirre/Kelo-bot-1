@@ -22,7 +22,7 @@ function skinRig() {
     }
     // his poses, sampled once on Classic: [name, joint rotations, hips]
     function takePoses() {
-      const out = [], take = n => out.push([n, KELO_JOINTS.map(([, g]) => g().rotation.toArray().slice(0, 3)), keloBody.position.toArray(), keloGroup.position.y, [keloLeftHand.userData.grip, keloRightHand.userData.grip], Math.abs(keloLeftLeg.rotation.x - keloRightLeg.rotation.x), Math.min(...[keloLeftHand, keloRightHand].map(h => { h.updateWorldMatrix(true, false); return h.matrixWorld.elements[13]; }))]);
+      const out = [], take = n => out.push([n, KELO_JOINTS.map(([, g]) => g().rotation.toArray().slice(0, 3)), keloBody.position.toArray(), keloGroup.position.y, [keloLeftHand.userData.grip, keloRightHand.userData.grip], Math.abs(keloLeftLeg.rotation.x - keloRightLeg.rotation.x), Math.min(...[keloLeftHand, keloRightHand].map(h => { h.updateWorldMatrix(true, false); return h.matrixWorld.elements[13]; })), keloLeftLeg.position.x - (keloLeftLeg.userData.hipX === undefined ? keloLeftLeg.position.x : keloLeftLeg.userData.hipX)]);
       wear('classic'); let z = 0;
       const rest = () => { for (let i = 0; i < 150; i++) frame(z, 'idle'); };
       rest(); take('stand');
@@ -46,8 +46,8 @@ function skinRig() {
       const own = new Map(Object.entries(bones).map(([k, b]) => [b, k])), mine = [], stock = new Set();
       wearStock(R, stock); keloGroup.traverse(o => { if (!o.isMesh || !o.geometry.attributes.position) return; let b = o.parent, skin = false; for (; b && !own.has(b); b = b.parent) if (b.userData.keloSkin) skin = true; if (b && (skin || o.userData.moving || (o.parent !== b && stock.has(o)))) mine.push([o, own.get(b)]); });
       const worst = new Map(), v = new THREE.Vector3(), M = new THREE.Matrix4();
-      for (const [name, j, hips] of poses) {
-        KELO_JOINTS.forEach(([, g], k) => g().rotation.set(...j[k])); keloBody.position.set(...hips); now += 137;
+      for (const [name, j, hips, , , , , aside] of poses) {
+        KELO_JOINTS.forEach(([, g], k) => g().rotation.set(...j[k])); keloBody.position.set(...hips); keloHipsAt(keloLeftLeg, keloRightLeg, aside); now += 137;
         if (keloSkinBuilt.update) keloSkinBuilt.update(); keloGroup.updateMatrixWorld(true);
         for (const [part, joint, L] of his) for (const [o, on] of mine) {
           if (bones[on] === joint) continue;
@@ -67,7 +67,7 @@ if (require.main === module) {
   const R = skinRig(); R.run('var POSES = takePoses()');
   if (process.argv[2] === '--poses') {   // one of each for the picture script (scripts/skin-sheets.cjs): the longest step, the highest hands, else the last
     const P = JSON.parse(R.run('JSON.stringify(POSES)')), out = {};
-    for (const n of new Set(P.map(p => p[0]))) { const L = P.filter(p => p[0] === n), by = n === 'walk' || n === 'run' ? 5 : n === 'up' || n === 'reach' ? 6 : 0, b = by ? L.reduce((a, c) => c[by] > a[by] ? c : a) : L[L.length - 1]; out[n] = { j: b[1], body: b[2], dy: b[3], grip: b[4] }; }
+    for (const n of new Set(P.map(p => p[0]))) { const L = P.filter(p => p[0] === n), by = n === 'walk' || n === 'run' ? 5 : n === 'up' || n === 'reach' ? 6 : 0, b = by ? L.reduce((a, c) => c[by] > a[by] ? c : a) : L[L.length - 1]; out[n] = { j: b[1], body: b[2], dy: b[3], grip: b[4], hips: b[7] }; }
     require('node:fs').writeFileSync(require('node:path').join(__dirname, '..', 'scripts', 'skin-poses.json'), JSON.stringify(out, (k, v) => typeof v === 'number' ? +v.toFixed(4) : v) + '\n'); process.exit(0);
   }
   for (const id of process.argv[2] ? process.argv[2].split(',') : R.run('KELO_SKINS.map(s => s.id)')) console.log(id.padEnd(16), JSON.parse(R.run(`JSON.stringify(clipOf('${id}', POSES))`)).filter(c => c.cm >= 1).slice(0, 5).map(c => `${c.what} ${c.cm} (${c.pose})`).join(', ') || 'clear');

@@ -81,7 +81,7 @@ S.turn = Math.atan2(sunLight.position.x - sunLight.target.position.x, sunLight.p
         const turn = S.turn + (FLOOR && Math.abs(yaw) > 2 ? Math.PI : 0);   // (seen from behind: he turns, the sun and the camera stay)
         const f = S.figs[id] || (S.figs[id] = S.build(id));
         const dy = FLOOR && pose === 'sit' ? -0.41 : P.dy; f.group.position.set(at.x, gy + dy, at.z); f.group.rotation.set(0, turn, 0);
-        const R = f.rig; KELO_JOINTS.forEach(([n], k) => R[n].rotation.copy(P.j[k])); R.body.position.copy(P.body); setKeloGrip(R.lHand, P.grip[0]); setKeloGrip(R.rHand, P.grip[1]);
+        const R = f.rig; KELO_JOINTS.forEach(([n], k) => R[n].rotation.copy(P.j[k])); R.body.position.copy(P.body); if (typeof keloHipsAt === 'function') keloHipsAt(R.lLeg, R.rLeg, P.hips || 0); setKeloGrip(R.lHand, P.grip[0]); setKeloGrip(R.rHand, P.grip[1]);
         scene.add(f.group); f.group.visible = true; S.now = 100000 + S.later + (P.at || 0); try { if (f.update) f.update(P.at ? 0.125 : 5); } catch (e) { errs.push(id + ' ' + e.message); }
         f.group.updateMatrixWorld(true);
         if (FLOOR) { S.block.visible = pose === 'sit'; const h = dy + 0.93; S.block.scale.y = h; S.block.rotation.y = turn; S.block.position.set(at.x - Math.sin(turn) * 0.12, gy + h / 2, at.z - Math.cos(turn) * 0.12); }

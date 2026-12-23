@@ -39,6 +39,8 @@ let keloEmote = null;
 // Shoulders, hips, head and upper body, then the joints further down each limb (js/kelo-body.js).
 // Elbows and knees bend about x (an elbow forward with a negative angle, a knee back with a positive
 // one); hands and feet turn at the wrist and ankle. Feet level themselves unless a pose says otherwise.
+// His hip joints, so far aside of where they are at rest (js/kelo-body.js)
+function keloHipsAt(l, r, x) { for (const g of [l, r]) { if (g.userData.hipX === undefined) g.userData.hipX = g.position.x; g.position.x = g.userData.hipX + x; } }
 const KELO_JOINTS = [
   ['lArm', () => keloLeftArm], ['rArm', () => keloRightArm],
   ['lLeg', () => keloLeftLeg], ['rLeg', () => keloRightLeg],
@@ -603,6 +605,12 @@ function finishKeloPose(t) {
         }
       }
 
+      // --- His hips take his legs along: as he shifts his weight the sockets go with them, and both legs lean back to where his feet stand (not on a
+      // seat or in a cab, whose own code places his hips)
+      a.hipW = dampTo(a.hipW === undefined ? 1 : a.hipW, riding || resting || (typeof keloCabOwnsRoot === 'function' && keloCabOwnsRoot()) ? 0 : 1, 10, dt);
+      const hips = out.bodyShift * a.hipW, leanBack = Math.asin(Math.max(-0.5, Math.min(0.5, hips / (KELO_THIGH + KELO_SHIN))));
+      out.lLegZ -= leanBack; out.rLegZ -= leanBack; if (resting) { out.lFootZ += leanBack; out.rFootZ += leanBack; }
+
       // --- Feet stay level with the ground under him (on top of any heel-and-toe roll)
       if (!resting) {
         out.lFootX -= out.lLegX + out.lKneeX;
@@ -618,6 +626,7 @@ function finishKeloPose(t) {
       // Blinking, his mood on his face, and the bounce of his antenna (js/kelo-body.js)
       if (typeof updateKeloFace === 'function') updateKeloFace(t, dt, resting);
       keloBody.position.set(out.bodyShift, KELO_HIP_Y + out.bodyLift, 0);
+      keloHipsAt(keloLeftLeg, keloRightLeg, hips);
       // (climbing in or out of a Blender cab his height is the climb path's and his feet are on the treads,
       // js/kelo-cab.js: the clip's own lift would bob him off them)
       keloGroup.position.y += typeof keloCabOwnsRoot === 'function' && keloCabOwnsRoot() ? 0 : out.lift;

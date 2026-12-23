@@ -5,13 +5,14 @@ Branch fix/skins (Skins #9). trial/sixtyeighth 0d5b6863 is merged in. Draft PR 1
 - "and the skins look good, just make sure they are perfect". No new designs, only flaws out. Going live is a separate yes.
 
 ## Done by #9 (the close look before: close-look-before-after.jpg)
-- Frame cost against Classic, all 29, whole frame, software GL: High at most 2.6 % (Dragon), Low 2.5 % (Movie Star), 13 and 14 rounds. The steadier measure of Solid world #3 was not there; this one sets each skin between two Classics.
+- Frame cost against Classic, all 29, whole frame, software GL: High at most 2.6 % (Dragon), Low 2.5 % (Movie Camera), 13 and 14 rounds. The steadier measure of Solid world #3 was not there; this one sets each skin between two Classics.
 - Old saves: made on main fd5f2029 in each of the 30 skins, at home and in LA: 30 and 30 load in their skin, 0 page errors.
 - Change: all 30 at home, 6 in LA: never without a body; longest frame 96 ms, but for one of 125 ms in the first second after the start (323 ms just before it, without a change). Nothing drawn, so without the graphics card's share.
 - Phone size (412 x 839, Low): the Skins list fits, 0 page errors. The big preview was not seen there.
 - All 30 waving, the Diver's bubbles: seen. By a wall (0.29 m from his middle): wings, capes, tails fold, but horns, hats, cuffs go up to 10 cm in, a hand up to 25.
 - Flaw found and cured: capes, robe, coat, apron bunched up in play (js/surfaces.js surfaceFitMesh sorted their corners anew; now userData.ownUVs in js/kelo-model.js; test in tests/skin-clean.test.js).
 - Flaw found and cured: hats, horns, plumes, coils came through the roof of a cab: they fold, and what is still too high is away until he gets out (skinUnderRoof). Pickup and row-crop tractor, all 30 measured: 0 above the roof.
+- The coordinator's two (hips-and-stone-before-after.jpg): standing with his weight on one leg his hips went up to 4 cm aside while both legs stayed (live and on main too, Classic too): now the hip joints go with them and the legs lean back to his feet (js/animations.js keloHipsAt, tests/hips-carry.test.js; skin-poses.json taken anew). Black Hole: splinters and feet are chipped, heel and toe closed (the white heel was the flat sole seen through an open heel).
 - Welding hood of fix/weld-look d6187d9e, tried on a local merge: SKIN_WELD_HOOD [across, up, deep, height of the knobs] fits it to every head, SKIN_UNDER_HOOD hides what stands up. The Dragon's horns are a part of their own now, the Taxi's aerial hangs on its sign. weld-hood.jpg. It sets WELD_HOOD.ear. Workshop #25 knows.
 
 ## Next

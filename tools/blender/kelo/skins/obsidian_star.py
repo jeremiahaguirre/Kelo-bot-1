@@ -3,7 +3,10 @@ import os, sys; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(
 from skinlib import *
 H = [(0, 0.03), (0.06, 0.08), (0.17, 0.27), (0.19, 0.36), (0.13, 0.55), (0, 0.78)]; HX, HZ = 1.0, 0.85
 B = [(0, 0.24), (0.06, 0.26), (0.17, 0.38), (0.24, 0.49), (0.23, 0.55), (0.11, 0.6), (0, 0.61)]; BX, BZ = 1.05, 0.78
-def shard(L, w, M=None, n=5, flat=0.55): return facet(lathe([(0, -L / 2), (w, -0.18 * L), (0.8 * w, 0.16 * L), (0, L / 2)], n, 1, flat, 1, M))
+chips = [0]      # (each splinter chipped its own way: black glass breaks in many small faces, and a large flat one mirrors the sun as a white plate)
+def shard(L, w, M=None, n=7, flat=0.55):
+    chips[0] += 1; o = noisy(lathe([(0, -L / 2), (0.55 * w, -0.35 * L), (w, -0.18 * L), (0.96 * w, -0.05 * L), (0.88 * w, 0.06 * L), (0.8 * w, 0.16 * L), (0.42 * w, 0.33 * L), (0, L / 2)], n, 1, flat, 1), w * 0.13, chips[0], 3)
+    return facet(xf(o, M) if M is not None else o)
 G = lambda P, r=0.0055: tube(P, r, 5, 3)
 # --- chest: a cut stone, cracked with light; a black hole in it: a dark ball in a bright ring
 chest = facet(lathe([(0, 0.2), (0.07, 0.25), (0.18, 0.37), (0.25, 0.49), (0.235, 0.56), (0.12, 0.615), (0, 0.625)], 11, BX, BZ, 1), 0.006, 2); put('body', 'shell', chest); CB = cling(chest)
@@ -32,5 +35,6 @@ def limb(on_, r0, L, plates, w, R):
 both('Arm', 'frame', ball(0.05, 16, 10)); limb('Arm', 0.028, UPPER, 5, 0.04, 0.052); both('Elbow', 'frame', ball(0.036, 14, 9)); limb('Elbow', 0.028, FORE, 5, 0.04, 0.05); both('Elbow', 'shell', shard(0.24, 0.032, T(0.066, -0.03, -0.02) @ RZ(-0.35) @ RX(-0.4)))
 both('Hand', 'frame', ball(0.036, 14, 9)); both('Hand', 'shell', facet(lathe([(0, -0.03), (0.03, -0.02), (0.036, 0.015), (0, 0.03)], 7, sub=1)))
 both('Leg', 'frame', ball(0.05, 16, 10)); limb('Leg', 0.034, THIGH, 6, 0.05, 0.068); both('Knee', 'frame', ball(0.042, 14, 9)); limb('Knee', 0.032, SHIN, 6, 0.05, 0.064); both('Knee', 'shell', shard(0.22, 0.05, T(0, 0.02, 0.075) @ RX(0.12)))
-both('Foot', 'frame', ball(0.045, 14, 9)); foot = facet(weld(grid(9, 6, lambda u, v: (math.copysign(abs(cos(PI * u)) ** 0.8, cos(PI * u)) * 0.076 * (0.75 + 0.5 * v - 0.75 * v ** 4), sin(PI * u) * (0.165 - 0.135 * v), -0.11 + 0.31 * v)))); both('Foot', 'shell', [xf(foot, T(0, -ANKLE + 0.001, 0)), shard(0.17, 0.035, T(0, -0.02, -0.09) @ RX(-0.6)), facet(box(0.13, 0.02, 0.26, 0.006, 1, T(0, -ANKLE + 0.01, 0.02)))])
+both('Foot', 'frame', ball(0.045, 14, 9)); heel = lambda v: min(1, 0.02 + 1.75 * v ** 0.62, 0.02 + 2.1 * (1 - v) ** 0.55)      # (closed and round at heel and toe, not cut off)
+foot = facet(noisy(weld(grid(13, 12, lambda u, v: (math.copysign(abs(cos(PI * u)) ** 0.8, cos(PI * u)) * 0.076 * heel(v) * (0.75 + 0.5 * v - 0.75 * v ** 4), sin(PI * u) * (0.165 - 0.135 * v) * heel(v), -0.135 + 0.335 * v))), 0.0065, 3, 2)); both('Foot', 'shell', [xf(foot, T(0, -ANKLE + 0.001, 0)), shard(0.17, 0.035, T(0, -0.02, -0.09) @ RX(-0.6)), facet(lathe([(0, 0), (0.056, 0), (0.066, 0.009), (0.05, 0.02), (0, 0.024)], 13, 1, 2.05, 1, T(0, -ANKLE + 0.0005, 0.03)))])
 save('obsidian_star')

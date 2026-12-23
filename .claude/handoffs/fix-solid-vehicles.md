@@ -15,7 +15,7 @@ Holds main 54cfb98c, trial/sixtyfifth, fix/solid-world2 d3618eb (with trial/sixt
 - Old saves: js/machinepark.js parkMoveOld, machineParkV 5. Start of a drive: vsReadyFrame, vsNearGrid in bits, plan begins a frame later.
 - Tests new: machine-park, vehicle-solid-plan, drive-back-off. The updateMatrixWorld failures were cured in 12cf1b7.
 ## Next, in this order, then READY
-1. Full gates on a clean checkout: result of npm test is in the last line of this file if it was there in time; else run it. Then build:site, build:web, smoke, syntax, duplicate names.
+1. Gates on a clean checkout of bf7ea659 (only notes and probes came after it): npm test 3409 of 3409; syntax, duplicate names, build:site, build:web and smoke run too, their result is in the report to the coordinator. Run them again only if code changes.
 2. Frame time in turns with main on Low and High, nothing else running: the start of a drive (start.play) and driving. Last good measure (loaded machine, one run): pickup 56 to 41 ms, dump truck 55 to 34 ms, main 35 ms for the dump truck. After manHalfway NOT measured; a plan now asks about a third more poses.
 3. Old save in the browser: a save made on main with heavy machines at x 54.2 to 79.8, z -161, loaded here: each clear, 0 page errors, nothing moves after the picture is there. Only the unit test ran.
 4. Pictures: node .claude/handoffs/fix-solid-vehicles-probes/pics.cjs <site> <outdir> pump barrier barrierUp batch mast weigh park; the depot view stands inside a building, move its camera. None looked at. Not beside other browsers (the container restarted with five).

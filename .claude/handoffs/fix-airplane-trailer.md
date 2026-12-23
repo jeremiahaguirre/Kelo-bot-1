@@ -1,5 +1,5 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
-Branch fix/airplane-trailer (Airplane #7), origin/trial/eightieth 190e282d merged. Job: PLANE-1 (.claude/tasks.md). Measures: fix-airplane-north-plan.md. Pictures: fix-airplane-trailer/.
+Branch fix/airplane-trailer (Airplane #8). Job: PLANE-1 (.claude/tasks.md). Measures: fix-airplane-north-plan.md. Pictures: fix-airplane-trailer/.
 
 ## Done (live = played in the built game, see Commands)
 - BUG-274: js/garagehall.js hangarStandAt under getIslandGroundHeight (so wheels, trailers, the forklift outside, his grips all get it; js/vehicles.js not touched): both hangars' floor 0.17, slopes in the doorways
@@ -18,19 +18,29 @@ Branch fix/airplane-trailer (Airplane #7), origin/trial/eightieth 190e282d merge
 Loaded: 2.62 wide, 2.98 high, trailer 8.9 long. Under the bridge 2.89 over it, 1.32 to the abutment. Workshop's south-east corner 0.84. Hangar doorway 1.89 over it. In the north bay 0.23 to something at (46, 0.8, -126.9), not looked at.
 Tail to the raised ramp: 10.9 cm (worked out from the models, not measured live).
 
+## Airplane #8 (origin/trial/eightythird 7df93c6a merged)
+- The clock: haul.cjs now runs on a player's clock (clock.js: every frame is 1/60 s of game time; REAL=1 turns it off). Steps took as long at 60 frames as on the slow machine (wings off 285 s, unload 302 s), so 33 minutes was the player's time too.
+- Propeller: level up and down the ramp (upright its tip is 14 cm over the wheels' ground, lower than the ramp before it), stood up on the deck 15 degrees off upright (clear of the winch rope and the wings), hand 0.17 to 0.18 m from it live. planeProp, t.propA.
+- Shorter (js/planetrip.js, js/planehaul.js): planeWingTrack (a wing goes only as high as it must, all axes at the crane's real speeds), planeCraneSend (the hook travels while he works, his other hand on the remote), planeDeckRound (one climb for propeller, wheels, hook), one climb for a wing's straps and slings, the stool straight to the next wing, yard at 4.5 km/h (2.5 before), a third leg into the north yard (the planner made a loop of 90 s).
+- New: slings hang from the hook and go on and off by hand (they appeared and vanished before).
+- Cause of hands up to 0.98 m off and of him standing straight at the straps: state.currentLocKey was still his last place ('cyber'), js/scene.js then draws him at his computer. planeHaul sets 'custom' at each step. Probably also "feet off the floor" in picture 02 and "hook home" 0.40 m: NOT looked at again.
+- Seconds, game time (before -> now): @@
+- Rail bridge (bridge.cjs, LA=1, a pickup; ok = arrived, right level, nothing touched): Pass Road north and south ok here, on trial/eightythird it does not leave the start at all; Bridge Lane east and west ok on both, on the deck. "To the helipad" and back to (205, -170) fail on BOTH builds (left 117 and 174 u there, 115 and 176 here): pre-existing or a goal no road reaches, not looked at.
+
 ## Open
-Whole trip Workshop to north, flight and landing in ONE run (strip-draft.jpg, 15 pictures, LA expansion off): every step finished, 1,978 s from the wings coming off to them being on again. My time limit cut the run before it printed its touches and clearances, so for this run they are not known (the pieces had none). Affected tests 329 of 410 picked, all passed.
-0. FIRST, seen in the strip: the propeller lies LEVEL on the trailer beside the wings (pictures 06, 08, 10) and stands upright at home (16): planeProp turns it the wrong way round (its blade seems to rest upright in the game), and his hand is 0.85 m from it. Look at it alone, turn it round (planeHaulFrame, planeProp, grip), check blade against wings and ground.
-1. Hands in that run: all printed ones 0.015 to 0.087 m but the propeller (0.85); the pins inside the wing steps are not printed there (spots.js has them).
-2. The strip for Jeremiah: STRIP=1 takes 16 pictures in one run (about 40 minutes). Not ready to show: 01 has a wall in front, 04 a wing, 05 (hook) was not taken, 10 and 11 are looked at from in front of the cab and 11 has no bridge (needs LA=1), 14 and 16 are dark. In 02 his feet look off the floor: check. MAX=3000 or it is cut.
-3. The way over takes 33 minutes on this machine (both wings off 5.3, into the racks 4.2, road 2.7, out of the racks 5, both on 5.9): longer than "short job times"; what to shorten is not decided (the crane runs at its real speeds).
-4. Not run live: a real reload in the middle (states were set by script, not saved and loaded), the trailer arriving from the Post Office, a visitor's ask, planeParkAfterFlight going home, half-built saves, frame times at both hangars, old saves.
-5. Winter: the gravel's edge to the snow is a hard, dark line (seen, winter pictures of 2026-12-23); the thin line from its west corner over the ice; ice on Low at most +3 %. foamA/foamB (js/realism.js): not looked at live; by the numbers they lie under the land there.
-6. Then READY: full gates by the coordinator on the join.
+1. PLAY AGAIN after the pose cure: the whole way in one run (FROM=ws TO=north LA=1 MEASURE=1 MAX=2400) and back (FROM=north TO=ws): touches 0, hands within 0.20, jumps. The wing tracks are lower now: look at a wing passing the cabin roof, the stands and the rack posts (PICS=1; touches are not counted while a wing hangs).
+2. Time: aim 15 minutes. Costs most now: the wings on and off (about 200 s each), crane work at the racks (about 150 s each), winch 2 x 45 s. Ideas left: he walks to the next place while the crane carries (he waits at a set place now), hook-on 27 s and hook-home 32 s (walks round the ramp).
+3. Bridge: a dump truck, without the expansion (LA unset), and a reachable helipad goal; the first car's "Pass Road south" touch of 1.4 m is only the start place (61.9, -113), choose another.
+4. The 0.23 m in the north bay at (46, 0.8, -126.9): not looked at.
+5. The strip (STRIP=1; its places and moments must follow the new steps: hook on/off is in 'deck-tie' and 'deck-free'), 12 to 16 pictures in daylight.
+6. Real save and reload in three places, half-built and old saves, trailer by the Post Office, visitor's ask, planeParkAfterFlight going home, choice of hangar.
+7. Winter: hard dark line at the gravel's edge. Frame time at both hangars against the trial (Low, High), at most +3 %.
+8. Affected tests after this work: only planehaul, planetrip, solid, rail-bridge run (52 pass before the time work, 11 of the first two after). Then READY.
 
 ## Commands
 - export NODE_PATH=$(npm root -g); npm run build:site
 - D=.claude/handoffs/fix-airplane-trailer; OUT=<dir> FROM=ws TO=north [SET='<js>'] [UNTIL=<step>] [PICS=1] [STRIP=1] [MEASURE=1] [LA=1] [FLY=1] [MAX=<s>] node $D/haul.cjs 8981 (background; two at a time; each step printed with its seconds, hands, jumps, touches)
+- TALK=1 prints what he says with its second, DBG=<file> runs your lines in the page before the trip, LA=1 MAX=1500 [CARS=..] [SITE=..] node $D/bridge.cjs <port>
 - SET to begin in the middle: $D/start.txt (line, bay, park; in either hangar)
 - Pins only (1 to 2 minutes): $D/spots.js with 'HALL' and 'SIDE' replaced, through fix-airplane-north/live.cjs. A wing off and on: wings-live.js the same way.
-- node --test tests/planehaul.test.js tests/planetrip.test.js tests/rail-bridge*.test.js; node scripts/affected-tests.mjs origin/trial/eightieth (origin/main has no merge base in a shallow clone: it picks 0 tests and says so)
+- node --test tests/planehaul.test.js tests/planetrip.test.js tests/rail-bridge*.test.js; node scripts/affected-tests.mjs origin/trial/eightythird (origin/main has no merge base in a shallow clone: it picks 0 tests and says so)

@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 05:33 UTC: for the next join: fix/solid-vehicles 587be7ff (after 66ad7b75): an old save's heavy machines go to their new places right behind the loading; before, on a busy start, they stood on the old places for 8 s and then jumped up to 84 u in sight (only in the joins, never live). One old save from main loaded with it: 0 u moved in sight, nothing lost, 0 page errors, a new test.
+
 - 2026-12-23 05:32 UTC: speed while driving the dump truck, trial/eightieth + 28f6d4ae against main, same start, two copies, both orders: Low +9.9 and +6.2 %, High +1.4 and +3.8 % (limit 3): STILL A BLOCKER. The earlier -0.6 % was a mean of three vehicles with different starts, not valid. Next: 66ad7b75 (in trial/eightyfirst) and Performance #9's cheaper check of joined pictures (about 1 ms a frame), taken into the update without the roads in view.
 
 - 2026-12-23 05:31 UTC: BUG-276 still open: played as a job (l2, glass to floor 3) the forklift does not come home even with b88832cf; a second cause is being looked for. The checker's "finished" did not look where the truck is: from now on a forklift job counts as finished only with the truck on its charger. l14 (lighthouse) runs out of time in the join without Forklift #8's cure; the other nine jobs finish.

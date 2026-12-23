@@ -143,6 +143,7 @@ Kelo = Kelo's own minutes. Machine = minutes the machine (or nature) runs: the s
 | home.eat.snack | 5 min | - | A |
 | home.warm.fire | 10 min | - | A |
 | hobby.practice | 30 min | - | A |
+| pastime.look | 2 min | - | A |
 | pastime.fishing | 30 min | - | A |
 | pastime.music | 20 min | - | A |
 | pastime.swim | 20 min | - | A |

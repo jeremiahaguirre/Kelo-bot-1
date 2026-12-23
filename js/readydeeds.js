@@ -1,0 +1,119 @@
+// Kelo-bot-1 — js/readydeeds.js
+// Loaded after js/goaltemplates.js. WHAT HE DOES OF HIS OWN ACCORD WITHOUT AN AI KEY (BUG-360): a closed list. Each deed names
+// a real place on the map and a movement that shows it; the card says he is on his way until he is there, then what he is
+// doing, and the diary is written when he has done it. The list used to pair any verb with any subject at any spot of the old
+// map ("Sketch lake ripples" at the Disposal Pit, "Western Cliff Overlook" at the cafe's planters). What nothing in the game
+// can show is not on it. tests/ready-deeds.test.js holds every line of it to this.
+//
+// act: a clip of js/kelo-clips.js by name; 'look': he stands and looks round; 'drill': the drill in his own fist
+// face: what he turns to. when(now): only then (season, night, ice). about: what it is about, in words for his ideas
+const READY_DEEDS = [
+  { key: 'shore-sit', title: 'Sitting by the lake', emoji: '🌊', place: 'the lakeshore', spot: () => TOWN_LOCATIONS.shoreline, face: s => ({ x: s.x, z: s.z + 10 }), act: 'sitGround',
+    about: 'the lake', wonder: 'If the lake reflects the sky, does the sky ever feel like it is looking in a mirror?', say: 'I just want to sit by the water for a while.',
+    diary: 'I sat down on the flat stones by the lake and watched the water. Not every walk needs a reason.' },
+  { key: 'shore-ripples', title: 'Watching the lake ripples', emoji: '🌊', place: 'the edge of the lake', spot: () => ({ x: 1, z: siteShoreZ(1) - 1.1 }), face: s => ({ x: s.x, z: s.z + 10 }), act: 'look',
+    when: () => !lakeFrozen(), about: 'lake ripples', wonder: 'Where does a ripple go when it reaches the shore?', say: 'The water never does the same thing twice.',
+    diary: 'I stood at the edge of the lake and watched the ripples come in until I lost count.' },
+  { key: 'shore-ice', title: 'Looking at the ice on the lake', emoji: '🧊', place: 'the edge of the lake', spot: () => ({ x: 1, z: siteShoreZ(1) - 1.1 }), face: s => ({ x: s.x, z: s.z + 10 }), act: 'inspect',
+    when: () => lakeFrozen(), about: 'the frozen lake', wonder: 'How does water decide where to start freezing?', say: 'Look at that. The whole lake has gone hard.',
+    diary: 'I crouched at the edge of the lake and had a close look at the ice.' },
+  { key: 'flowers', title: 'Looking closely at the wildflowers', emoji: '🌼', place: 'the wildflowers west of the cafe', spot: () => ({ x: -28.9, z: 3.3 }), face: () => ({ x: -27.9, z: 3.3 }), act: 'inspect',
+    when: now => now.season === 'Spring' || now.season === 'Summer', about: 'wildflowers', wonder: 'How does a flower know which way is up?', say: 'Hold on, look at these. So much care in something so small.',
+    diary: 'I crouched down by the wildflowers west of the cafe and looked at them one at a time.' },
+  { key: 'garden', title: 'Looking over the garden', emoji: '🌱', place: 'the garden', spot: () => TOWN_LOCATIONS.garden, face: () => ({ x: MAP_LAYOUT.garden.x, z: MAP_LAYOUT.garden.z }), act: 'look',
+    about: 'his garden soil', wonder: 'Do the plants know I come by to look at them?', say: 'Let me see how everything here is coming along.',
+    diary: 'I went to the garden and looked the planters over, one after the other.' },
+  { key: 'pit', title: 'Looking down into the Disposal Pit', emoji: '🕳️', place: 'the edge of the Disposal Pit', spot: () => PIT_EDGE, face: () => DISPOSAL_PIT, act: 'look',
+    about: 'things he let go of', wonder: 'Is a thing still mine once I have thrown it away?', say: 'It is deeper than I remember.',
+    diary: 'I stood at the edge of the Disposal Pit and looked down for a while.' },
+  { key: 'wind-sock', title: 'Watching the wind sock', emoji: '🎏', place: 'the wind sock', spot: () => ({ x: WIND_SOCK_SPOT.x + 2.6, z: WIND_SOCK_SPOT.z + 1 }), face: () => WIND_SOCK_SPOT, act: 'look',
+    about: 'the wind', wonder: 'The wind is invisible, so why do I always want to look at it?', say: 'You can see the wind here, if you look at the sock.',
+    diary: 'I stood by the wind sock and watched what the wind was doing.' },
+  { key: 'stars', title: 'Sitting out under the night sky', emoji: '🌌', place: 'the lakeshore', spot: () => TOWN_LOCATIONS.shoreline, face: s => ({ x: s.x, z: s.z + 10 }), act: 'sitGround',
+    when: now => now.isNight && !isRaining(), about: 'the night sky', wonder: 'Which of those lights was the first?', say: 'It is so quiet out here at night.',
+    diary: 'I sat out by the lake in the dark, with the whole sky above me.' },
+  { key: 'overlook', title: 'Looking out over the valley', emoji: '🏔️', place: 'the mountain overlook', spot: () => TOWN_LOCATIONS.east_cliff, face: s => ({ x: s.x - 40, z: s.z + 100 }), act: 'look',
+    about: 'the view from the slopes', wonder: 'Why does everything look tidier from far away?', say: 'You can see right down to the yards from up here.',
+    diary: 'I walked up the slopes north of the valley and looked back down at everything I know.' },
+  { key: 'vein', title: 'Drilling a test hole at the gold vein', emoji: '⛏️', place: 'the gold vein in the north-west foothills', spot: () => TOWN_LOCATIONS.mountain_peak, act: 'drill',
+    about: 'gold', wonder: 'Why do people value gold because it is scarce, when I like it because it never corrodes?', say: 'One small test hole, just to see what the rock is like.',
+    diary: 'I went all the way up to the gold vein and drilled a test hole. Mostly dust, but good dust.' },
+  // (a visit: the door, the counter and the seat are the cafe's own, js/interiors.js)
+  { key: 'cafe', title: 'A visit to Bean & Byte', emoji: '☕', place: 'the cafe', visit: 'cafe', spot: () => TOWN_LOCATIONS.cafe,
+    about: 'the sound of the cafe', wonder: 'Why does an espresso machine sound like rain far out at sea?', say: 'I missed the hiss of the steam wand.' }
+];
+
+// What he welds when he feels like it: made at the welding table and carried to his Museum (js/workshop.js), and the card says so
+const READY_WELDS = [
+  { piece: 'Geodesic Arch', emoji: '⚡', archetype: 'custom_weld', colorHex: '#a855f7', topic: 'On Shapes', stance: 'Anything I Can Picture Can Be Welded',
+    wonder: 'Can triangles alone hold up an arch?', reasoning: 'A thought only becomes a thing once somebody joins the pieces.' },
+  { piece: 'Little Gold Drill Rig', emoji: '⛏️', archetype: 'gold_drill_rig', colorHex: '#facc15', topic: 'On Models', stance: 'Small Things Teach Big Ones',
+    wonder: 'If I weld a small drill rig, will I understand the big one better?', reasoning: 'Making a machine small shows which parts of it matter.' },
+  { piece: 'Mushroom Dome', emoji: '🍄', archetype: 'mycelium_dome', colorHex: '#f59e0b', topic: 'On Borrowing From Nature', stance: 'Mushrooms Got There First',
+    wonder: 'Could a roof be grown instead of built?', reasoning: 'Nature has been testing domes for much longer than I have.' },
+  { piece: 'Piece of Railway Track', emoji: '🚂', archetype: 'rail_track', colorHex: '#38bdf8', topic: 'On Trains', stance: 'Build Trains Because Trains Are Joyful',
+    wonder: 'How short can a railway be and still be a railway?', reasoning: 'A track does not have to go anywhere to make me happy.' }
+];
+
+function readyNow() { return typeof worldNow === 'function' ? worldNow() : { season: 'Summer', isNight: false, hour: 12 }; }
+// The deeds that go now
+function readyDeedsNow() {
+      const now = readyNow();
+      return READY_DEEDS.filter(d => !d.when || d.when(now));
+    }
+function readyDeed(key) { return READY_DEEDS.find(d => d.key === key) || null; }
+// "Sitting by the lake" inside a sentence
+function readyDoing(deed) { return deed.title[0].toLowerCase() + deed.title.slice(1); }
+// Thinking something over, where he stands: the one deed for what cannot be seen (an idea, a plan, a topic, a thing he was given)
+function readyThought(about, emoji = '💭') {
+      const what = String(about || 'things').slice(0, 60);
+      return { key: 'think', title: `Thinking about ${what}`, emoji, act: 'think', about: what, say: `I want to think about ${what} for a bit.`, diary: `I stood still for a while and thought about ${what}.` };
+    }
+
+// Do one: he walks there, turns to it, does it, and it is written down once it is done. what: the diary's words (js/procbrain.js)
+async function doReadyDeed(deed, originLabel = 'Own Whim', what = '') {
+      if (!deed || !keloIsFree()) return false;
+      if (deed.visit) { directKeloToActivity(deed.visit, deed.say, originLabel); return true; }
+      state.isBusy = true;
+      try {
+        const at = deed.spot ? deed.spot() : null, spot = at && { x: at.x, z: at.z };
+        state.autonomyTag = originLabel;
+        state.moodEmoji = deed.emoji;
+        state.microPose = 'normal';
+        if (deed.wonder) state.currentObsession = `"${deed.wonder}"`;
+        if (spot) {
+          state.currentLocKey = 'custom';
+          state.customPlaceName = `on the way to ${deed.place}`;
+          state.moodTitle = `Walking to ${deed.place}`.slice(0, 80);
+          state.speechBubble = `I'm off to ${deed.place}.`;
+          renderAllUI();
+          if (!(await walkThere(spot, deed.place))) return false;
+          state.customPlaceName = deed.place;
+          const to = deed.face && deed.face(spot);
+          if (to) state.botRotY = Math.atan2(to.x - state.botPos.x, to.z - state.botPos.z);
+        }
+        if (deed.act !== 'look') {
+          state.microPose = 'procedural_custom';
+          state.proceduralMotion = deed.act === 'drill' ? { tool: 'drill' } : { clip: deed.act };
+        }
+        state.moodTitle = deed.title.slice(0, 80);
+        state.speechBubble = deed.say;
+        renderAllUI();
+        if (!(await keloStay(Math.max(8000, typeof jobMs === 'function' ? jobMs('pastime.look') : 0)))) return false;
+        state.happiness = Math.min(100, state.happiness + 4);
+        state.wonderLevel = Math.min(100, state.wonderLevel + 5);
+        state.calmLevel = Math.min(100, state.calmLevel + 4);
+        state.changedLatelySummary = `${deed.title}${spot ? ` at ${deed.place}` : ''}`.slice(0, 160);
+        state.diaryEntries.unshift({
+          time: originLabel, location: currentPlaceLabel(), mood: `${deed.emoji} ${deed.title}`.slice(0, 80),
+          vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
+          text: (what || `Dear Diary, ${deed.diary}`).slice(0, 800)
+        });
+        savePersistentBrainState();
+        renderAllUI();
+        return true;
+      } finally {
+        state.isBusy = false;
+        state.microPose = 'normal';
+      }
+    }

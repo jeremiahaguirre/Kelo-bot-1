@@ -150,9 +150,13 @@ async function eatSomething(originLabel = 'Hungry') {
         state.targetPos = { x: loc.x, z: loc.z };
         state.microPose = 'normal';
         state.moodEmoji = atGarden ? '🍑' : '🥐';
-        state.moodTitle = knows('food') ? `Eating ${food}` : `Curious about ${food}`;
+        state.moodTitle = `Off to ${atGarden ? 'the garden' : 'the cafe'} for something to eat`;
+        state.speechBubble = knows('food') ? `I feel like ${food}.` : `Something about ${food} makes me curious.`;
         renderAllUI();
         if (!(await walkThere(loc, atGarden ? 'the garden' : 'the cafe'))) { needsRetryAt.food = Date.now() + NEEDS_RETRY_MS; return false; }
+        state.moodTitle = knows('food') ? `Eating ${food}` : `Trying ${food}`;
+        state.speechBubble = knows('food') ? `${food[0].toUpperCase()}${food.slice(1)}. Just what I wanted.` : 'So this is what it is like up close.';   // (what he said last, about something else, stood over his meal: BUG-360)
+        renderAllUI();
         // a meal is home.eat.meal of game time (js/jobtimes.js): bite after bite, the food in his hands
         const mealMs = Math.max(5000, typeof jobMs === 'function' ? jobMs('home.eat.meal') : 0);
         if (typeof setCarriedObject === 'function') setCarriedObject(buildItemModel3D(food, { label: false }), mealMs);

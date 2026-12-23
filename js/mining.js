@@ -263,7 +263,7 @@ async function digAt(x, z, originLabel = 'Digging') {
       z = Math.round(clampNumber(z, WORLD_VALLEY_MIN_Z + 1, 7, -20) * 10) / 10;
       // Town isn't his to dig up
       if (typeof inTown === 'function' && inTown(x, z)) {
-        state.speechBubble = "That's in town. I'll dig out on the mountain instead.";
+        state.speechBubble = "That's in town. I'll dig somewhere open instead.";
         renderAllUI();
         return 'town';
       }
@@ -317,7 +317,7 @@ async function digAt(x, z, originLabel = 'Digging') {
           site = { id: 'dig-' + Date.now(), x, z, depth: 0, dirt: 0, finds: [], startedAt: Date.now(), pile: pileSideFor(x, z) || undefined };
           state.digSites.unshift(site);
         }
-        const placeLabel = site.z < -14 ? `the mountain dig (${site.x}, ${site.z})` : `the dig site (${site.x}, ${site.z})`;
+        const placeLabel = `the dig site (${site.x}, ${site.z})`;
         state.currentLocKey = 'custom';
         state.customPlaceName = placeLabel;
         state.targetPos = { x: site.x - 0.9, z: site.z };
@@ -334,7 +334,7 @@ async function digAt(x, z, originLabel = 'Digging') {
         // Dig: the tool he brought in hand, debris flying, hole deepening in steps
         if (typeof holdJobTool === 'function') await holdJobTool(site.depth >= ROCK_DEPTH && hasEquipment('rock') ? TOOL_NEEDS.rock.re : TOOL_NEEDS.dig.re, 'digging');
         state.botRotY = Math.atan2(site.x - state.botPos.x, site.z - state.botPos.z);
-        state.moodTitle = site.depth >= ROCK_DEPTH ? 'Jackhammering through rock' : 'Digging into the mountain';
+        state.moodTitle = site.depth >= ROCK_DEPTH ? 'Jackhammering through rock' : 'Digging';
         state.microPose = 'digging';
         renderAllUI();
 
@@ -372,7 +372,7 @@ async function digAt(x, z, originLabel = 'Digging') {
           && Math.hypot(f.x - site.x, f.z - site.z) < 3.2 && site.depth >= f.depth);
         found.forEach(f => {
           state.foundItems.unshift({ id: f.id, name: f.name, emoji: f.emoji, at: Date.now(), siteId: site.id, depth: site.depth });
-          state.belongings.unshift({ name: f.name, category: 'find', emoji: f.emoji, from: 'the mountain' });
+          state.belongings.unshift({ name: f.name, category: 'find', emoji: f.emoji, from: 'a hole he dug' });
           state.unstoredItems.push(f.name);
           site.finds.push(f.id);
         });
@@ -556,7 +556,7 @@ function renderMiningUI() {
       const el = document.getElementById('digSitesContainer');
       if (!el) return;
       if (!state.knowsDigging) {
-        el.innerHTML = '<p class="text-2xs text-slate-500 italic">He hasn\'t discovered that things are buried here yet. Exploring the mountain, reading at NetNode, or a shovel might teach him.</p>';
+        el.innerHTML = '<p class="text-2xs text-slate-500 italic">He hasn\'t discovered that things are buried here yet. Walking about, reading at NetNode, or a shovel might teach him.</p>';
         return;
       }
       const sites = state.digSites.map(s => {
@@ -577,7 +577,7 @@ function renderMiningUI() {
         <div class="flex flex-wrap gap-1">${gear}</div>
         ${sites || '<p class="text-2xs text-slate-500 italic">No digs yet.</p>'}
         <div class="text-2xs font-bold text-amber-300 pt-1">Finds (${state.foundItems.length} of ${HIDDEN_FINDS.length} hidden treasures)</div>
-        <div class="flex flex-wrap gap-1">${finds || '<span class="text-2xs text-slate-500 italic">Nothing found yet. Things are buried all over the mountain.</span>'}</div>`;
+        <div class="flex flex-wrap gap-1">${finds || '<span class="text-2xs text-slate-500 italic">Nothing found yet. Things are buried all over the valley.</span>'}</div>`;
     }
 
 window.addEventListener('DOMContentLoaded', () => {

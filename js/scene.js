@@ -307,14 +307,7 @@ function initDiorama3D() {
             }
             // A click on the ground offers Fly here / Send Kelo-1 here / What's this? (js/explore.js)
             if (typeof showExploreSpotMenu === 'function') return showExploreSpotMenu(e, pt);
-            const isMountain = rz < -13 || pt.y > 2.2;
-            synthesizeUnboundedExperience(
-              isMountain
-                ? `Hike up to mountain coordinate (${rx}, ${rz}) at +${pt.y.toFixed(1)}m altitude and core-drill for gold & minerals`
-                : `Explore valley coordinate (${rx}, ${rz}) and weld an experimental 3D landmark`,
-              isMountain ? 'Mountain Expedition' : 'Terrain Click',
-              { x: rx, z: rz }
-            );
+            dropLookBeacon(pt.x, pt.z);
           }
         }
       });

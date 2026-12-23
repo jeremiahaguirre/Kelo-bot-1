@@ -133,6 +133,7 @@ const JOB_TIMES = Object.freeze({
   'home.eat.snack': 3,
   'home.warm.fire': 5,
   'hobby.practice': 6,
+  'pastime.look': 2,                  // sitting by the lake, a look at the flowers (js/readydeeds.js)
   'pastime.fishing': 6,
   'pastime.music': 20,
   'pastime.swim': 5,

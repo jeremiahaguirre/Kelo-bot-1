@@ -123,6 +123,8 @@ const SITE = {
   },
   // The gold vein he drills for: up the north-west foothills, just north of the quarry
   goldVein: { x: -240, z: -345 },
+  // Where he looks out over the valley: up the north slopes, east of the runway field, the yards and the plants below him
+  overlook: { x: 160, z: -300 },
   // The balloon field: the open west meadow by the forest
   balloonField: { x: -100, z: -62, r: 30 },
   // The farm's candidate sites (each 200 m x 219 m, chosen and surveyed by him: js/farmland.js).

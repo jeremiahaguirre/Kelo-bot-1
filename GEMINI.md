@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 10:36 UTC: airplane: take-off clip SHOWN TO JEREMIAH (fix/airplane-trailer2, not live): grass strip 800 x 150 m by the north yard, tail up first, 50 m of roll, real 58 km/h, lands on the same strip; from the Workshop along the shore, 38 m of roll. Still to come: a propeller that blurs, whole trips' times on the merged trial (needs BUG-330's cure), READY.
+
 - 2026-12-23 10:34 UTC: the first welding clips (fix/weld-look, .claude/handoffs/fix-weld-look/) looked at picture by picture and NOT yet shown to Jeremiah: gloves, hood and its swing are good; BUG-332 (black pictures in Follow, blocks the update) and BUG-333 (weak arc, he looks at it too late, open hand, dark bay by day) first.
 
 - 2026-12-23 10:32 UTC: items READY at fix/item-models13 e724466c (Items and hands #2 done; own yes after the update; full gates and frame time not run since the merge): the pop-check over all plays, 7316 finds, the worst cured (LA's surfboard went through his face, things in LA's shops flew to him over a metre and more, ticket machine 46 cm, saddle 33 cm); left: BUG-331. Its slot goes to Skins #10 (fix/skins2): joins the 30 skins with the update, all 30 with the new welding hood, folded arms, seats and stairs, so that they can go live right after it.

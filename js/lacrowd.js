@@ -315,7 +315,7 @@ function laCrowdTick(W, dt) {
           // (keep to the right of the sidewalk's middle line, so two passing never meet head on)
           // (and clear of what stands there: laWalkSide)
           const keep = p.path.length ? laWalkSide(p) : p.keep === undefined ? -0.6 : p.keep; p.keep = keep;
-          const side = p.passT > 0 && Math.abs(keep) === 0.6 ? -keep : keep;
+          const side = p.passT > 0 && Math.abs(keep) === 0.6 && laWalkSideFree(p, -keep) ? -keep : keep;
           p.sideNow = (p.sideNow === undefined ? side : p.sideNow + (side - p.sideNow) * Math.min(1, dt * 3));
           // (a person turns at a walking pace, about 4 rad/s, never in one step: at a corner the body and the
           // keep-right offset swing round together, so nobody jumps sideways)
@@ -406,6 +406,16 @@ function laWalkSide(p) {
       }
       laWalkSides.set(key, -0.6);
       return -0.6;
+    }
+// Is the other side of this stretch free as well? (He steps out round somebody who stands there: not through the bus shelter)
+function laWalkSideFree(p, s) {
+      const a = p.legFrom, b = p.path[0];
+      if (!a || !b || a === b || typeof solidStill !== 'function' || window.KELO_SOLID_OFF || !laWorld || solid.pass < (laWorld.solidFrom || Infinity) + 2) return true;
+      const key = [a.x.toFixed(1), a.z.toFixed(1), b.x.toFixed(1), b.z.toFixed(1), s].join(), K = laWalkSides.get(key);
+      if (K !== undefined) return K;
+      const L = Math.hypot(b.x - a.x, b.z - a.z) || 1, ux = (b.x - a.x) / L, uz = (b.z - a.z) / L, free = laPersonClear({ x: a.x + uz * s, z: a.z - ux * s }, { x: b.x + uz * s, z: b.z - ux * s }, Math.max(a.y || 0, b.y || 0));
+      laWalkSides.set(key, free);
+      return free;
     }
 // LA's people, as bodies in his way (js/solid.js)
 function laPeopleSolid(x, z, reach, put) {

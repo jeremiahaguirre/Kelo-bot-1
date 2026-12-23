@@ -340,9 +340,10 @@ function farmGateOut(m) {
       }
       return farmGatePoint(-m);
     }
-// Where he stands at the latch (the south post), on his side; where he stops short of the gate and where he
+// Where he stands at the latch (the south post), on his side (inside, where it swings, 0.3 m beyond the leaf's end: at 1.5 m in it
+// brushed him); where he stops short of the gate and where he
 // stops once through it (farther driving, so the machine is clear of it)
-function farmGateLatch(side) { const along = -(FARM_GATE_HALF_W / FARM_U - 0.3); return side === 'in' ? farmGateSpot(1.5, along) : farmGateSpot(-1.5, along); }
+function farmGateLatch(side) { const along = -(FARM_GATE_HALF_W / FARM_U - 0.3); return side === 'in' ? farmGateSpot(1.8, along) : farmGateSpot(-1.5, along); }
 function farmGateStop(side, riding, through) {
       const m = through ? (riding ? 14 : 3) : (riding ? 9 : 2.5);
       return side === 'in' ? farmGateSpot(m) : farmGateOut(m);

@@ -157,8 +157,8 @@ function planeSlingsFrame() {
 // Round the wing (on) or off it and back up to the hook, by hand
 async function planeSling(n, on, spot, at) {
       planeCrane.sling = { n, k: on ? 0 : 1 }; planeCrane.hand = 'r';
-      const ok = await planeWorkAt(spot, at, 1700, on ? 'Two wide slings round it, up to the hook. Snug, no more.' : 'Slings off, up on the hook again.', false, k => { planeCrane.sling.k = on ? k : 1 - k; });
-      planeCrane.sling = on ? { n, k: 1 } : null; return ok;
+      const ok = await planeWorkAt(spot, at, 1700, on ? 'Two wide slings round it, up to the hook. Snug, no more.' : 'Slings off, up on the hook again.', at.lean ? 'lean' : false, k => { planeCrane.sling.k = on ? k : 1 - k; });
+      planeCrane.sling = on ? { n, k: 1 } : null; if (typeof planeHaulGaps !== 'undefined') planeHaulGaps.push(['slings', planeCrane.gap && +planeCrane.gap.toFixed(3)]); return ok;
     }
 // So far, so fast: under way with a soft start and stop (0.8 s each). { T, at(t), when(x): the time it has gone x }
 function planeGlide(L, v) {
@@ -202,13 +202,13 @@ async function planeWorkAt(spot, at, ms, say, low = false, during = null) {
       if (!(await planeStepTo(spot))) return false;
       const p = at(), ry = Math.atan2(p.x - spot.x, p.z - spot.z), r0 = state.botRotY, d = Math.atan2(Math.sin(ry - r0), Math.cos(ry - r0));
       await keloTween(Math.max(150, Math.abs(d) * 350), k => { state.botRotY = r0 + d * k; });
-      if (low === 'duck') planeDuck.on = true; else if (low) state.microPose = 'strap_low';
+      if (low === 'duck') planeDuck.on = true; else if (low === 'lean') planeDuck.lean = true; else if (low) state.microPose = 'strap_low';
       // (a job that ended just before, or a passing thought, may let go of his hands, turn him or stand him up: every frame he is as his work has him)
-      const fn = () => { const o = planeCrane.sent && planeRemoteHands(); return planeCrane.hand === 'l' ? { l: at(), r: o ? o.r : null } : { l: o ? o.l : null, r: at() }; }, face = () => { if (keloReach.fn !== fn) setKeloReach(fn, ms + 12000); if (low && low !== 'duck') state.microPose = 'strap_low'; state.currentLocKey = 'custom'; planeStay(spot); const e = Math.atan2(Math.sin(ry - state.botRotY), Math.cos(ry - state.botRotY)); if (Math.abs(e) > 0.05) { (planeCrane.turned = planeCrane.turned || []).push([say, +e.toFixed(2)]); state.botRotY = ry; } }; setKeloReach(fn, ms + 12000);
+      const fn = () => { const o = planeCrane.sent && planeRemoteHands(); return planeCrane.hand === 'l' ? { l: at(), r: o ? o.r : null } : { l: o ? o.l : null, r: at() }; }, face = () => { if (keloReach.fn !== fn) setKeloReach(fn, ms + 12000); if (low === true) state.microPose = 'strap_low'; state.currentLocKey = 'custom'; planeStay(spot); const e = Math.atan2(Math.sin(ry - state.botRotY), Math.cos(ry - state.botRotY)); if (Math.abs(e) > 0.05) { (planeCrane.turned = planeCrane.turned || []).push([say, +e.toFixed(2)]); state.botRotY = ry; } }; setKeloReach(fn, ms + 12000);
       await planeHandThere(at, face);
       await keloTween(ms, k => { face(); if (during) during(k); });
       planeCrane.gap = planeHandGap(at());
-      clearKeloReach(fn); if (low === 'duck') planeDuck.on = false; else if (low) state.microPose = 'normal';
+      clearKeloReach(fn); if (low === 'duck') planeDuck.on = false; else if (low === 'lean') planeDuck.lean = false; else if (low) state.microPose = 'normal';
       return true;
     }
 // He stays where he works (the end of a walk may still take him along: 0.59 m off at the first job, live), in small steps
@@ -225,13 +225,15 @@ async function planeHandThere(at, each = null) {
         was = now; if (now - t0 > 300 && (g < 0.05 || still > 300)) return;
       }
     }
-// Under the wing he stands with his knees bent: the top of him stays 5 cm under it
-const planeDuck = { on: false, k: 0, down: 0.115 * 1.6 };
+// Under the wing he stands with his knees bent: the top of him stays 5 cm under it. To a wing on its stand he leans in from the hips, over the stand's low frame
+const planeDuck = { on: false, k: 0, down: 0.115 * 1.6, lean: false, l: 0, far: 0.5 };
 if (typeof keloApplyIK === 'function') {
   const keloApplyIKBeforePlane = keloApplyIK;
   keloApplyIK = function (...args) {
     planeDuck.k += ((planeDuck.on ? 1 : 0) - planeDuck.k) * 0.12; if (planeDuck.k < 0.004 && !planeDuck.on) planeDuck.k = 0;
     if (planeDuck.k && keloGroup) { const d = planeDuck.down * planeDuck.k; const a = keloSquat(d); keloLeftFoot.rotation.x = keloRightFoot.rotation.x = -a; keloGroup.position.y -= d; }   // (soles flat: his toes went into the floor)
+    planeDuck.l += ((planeDuck.lean ? 1 : 0) - planeDuck.l) * 0.1; if (planeDuck.l < 0.004 && !planeDuck.lean) planeDuck.l = 0;
+    if (planeDuck.l && keloBody) keloBody.rotation.x += planeDuck.far * planeDuck.l;
     return keloApplyIKBeforePlane.apply(this, args);
   };
 }
@@ -441,8 +443,8 @@ async function planePins(root, n, home, H = 'ws', lines0 = false) {   // (lines0
 // Where he takes the slings to a wing: on the airplane behind it, at its stand beside it
 function planeSlingSpot(H, n, on) {
       const root = planeRoot(planeTripV()), s = n === 'L' ? -1 : 1;
-      if (on) return [planeSpot(root, -1.35, s * 2.4), () => planePoint(root, -0.86, 1.60, s * 2.4)];
-      const g = planeStand(H, n), p = g.localToWorld(new THREE.Vector3(0, 0, s * 0.95 * 1.6)); return [{ x: p.x, z: p.z }, () => g.localToWorld(new THREE.Vector3(0, 1.3 * 1.6, s * 0.10 * 1.6))];
+      if (on) return [planeSpot(root, -1.22, s * 2.4), () => planePoint(root, -0.98, 1.42, s * 2.4)];
+      const g = planeStand(H, n), p = g.localToWorld(new THREE.Vector3(0, 0, s * 0.80 * 1.6)); return [{ x: p.x, z: p.z }, Object.assign(() => g.localToWorld(new THREE.Vector3(0, 1.22 * 1.6, s * 0.30 * 1.6)), { lean: true })];
     }
 // The hook on its way to where a wing hangs or stands now, while he does something else
 function planeHookSend(rig, n) { planeCrane.over = n; const w = planeRoot(planeTripV()).userData.wings[n]; w.updateWorldMatrix(true, false); const p = planeWingMiddle(n, { p: w.getWorldPosition(new THREE.Vector3()), q: w.getWorldQuaternion(new THREE.Quaternion()) }); return planeCraneSend(() => planeHookTo(rig, p)); }

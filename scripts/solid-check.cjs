@@ -14,8 +14,8 @@ const CLOCK = seed => {
   // (always the same day and hour: the season, the light and what he feels like doing hang on them)
   const RD = Date, real = performance.now.bind(performance), st = window.setTimeout.bind(window), D0 = RD.UTC(2026, 11, 22, 17, 0); let now = 0, id = 1; const timers = new Map(); let frames = [];
   const C = window.__clock = { get now() { return now; }, get drawn() { return drawn; }, real, late: [], trace: [], get asked() { return asked; }, wait: ms => new Promise(r => st(r, ms)) };
-  // (within a frame it goes on by 8 thousandths of a millisecond a look: work that may only take so long of a frame stops as it does live)
-  let looks = 0; performance.now = () => now + Math.min(12, looks++ * 0.008);
+  // (within a frame it goes on by 8 thousandths of a millisecond a look: work that may only take so long of a frame stops as it does live. Up to 40 ms: with 12, the length of one slice of a turn's search, "more than 12" never came and the whole search ran in one frame, 2026-12-23)
+  let looks = 0; performance.now = () => now + Math.min(40, looks++ * 0.008);
   window.Date = class extends RD { constructor(...a) { if (a.length) super(...a); else super(D0 + now); } static now() { return Math.floor(D0 + now); } };
   window.setTimeout = (f, d, ...a) => { timers.set(id, { at: now + Math.max(1, +d || 0), f, a }); return id++; };
   window.setInterval = (f, d, ...a) => { const e = Math.max(4, +d || 0); timers.set(id, { at: now + e, f, a, e }); return id++; };

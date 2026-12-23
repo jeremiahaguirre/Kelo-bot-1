@@ -239,7 +239,7 @@ async function garageBendTo(at, size = null) {
       if (top === null) return null;
       // (his hands go to its sides, a little under its middle: js/kelo-handoff.js keloHandoffSides)
       const h = top - indoorTrip.pos.y, out = Math.min(0.95, Math.hypot(c.x - indoorTrip.pos.x, c.z - indoorTrip.pos.z));   // (a long thing by its near part)
-      if (!(h < KELO_SHOULDER.y * 0.5) && out < 0.6) return null;   // (0.7: a helmet 0.68 out at the back of its shelf was 24 cm off his palms)
+      if (!(h < KELO_SHOULDER.y * 0.5) && out < 0.7) return null;
       indoorTrip.pose = () => reachPose(h, out);
       if (typeof tripPause === 'function') await tripPause(600);
       return async () => {

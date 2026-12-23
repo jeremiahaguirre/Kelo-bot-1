@@ -822,6 +822,19 @@ function planTrip(v, to) {
           return plan;
         }
       }
+      // An excavator goes on the low-loader, as every machine on tracks does (js/lowloader.js driveVehicle): 11.3 u long and 3.9 u wide, it never
+      // fitted the 7.6 x 2.6 u deck of a lowboy trailer behind the dump truck. (One an old save has on that trailer comes off it as before)
+      if (key === 'excavator' && !tripLoadOf(v) && typeof lowloaderFor === 'function') {
+        const site = goalOf(tripFlood(cells, key, [start])), far = site ? Math.hypot(site.x - v.x, site.z - v.z) : 0, ll = lowloaderFor(v);
+        if (!site || far < 4) return { ...plan, ok: false, why: `I want to take the ${plain} ${dest.label}, but there's no ground it could stand on there.` };
+        plan.mode = 'lowload'; plan.site = { x: site.x, z: site.z }; plan.length = far;
+        const own = far <= LL_TRANSPORT_MIN;
+        if (!own && !ll) plan.missing.push({ item: LOWLOADER_ASK, category: 'tool', why: `The ${plain.toLowerCase()} goes up its ramps on its own tracks and is chained down on the deck.` });
+        if (!own && ll) { learnFor(ll); fuelFor(ll, far * 1.5); }
+        fuelFor(v, own ? far : 20);
+        plan.reasoning = own ? '' : `I want to ${TRIP_VERBS[key] || 'go'} ${dest.label}, but it's too far to crawl an excavator on its tracks. It goes on a low-loader: up the ramps, chained down, and down again there.`;
+        return plan;
+      }
       // 2. Not by itself. Can it be hauled there?
       const tows = TOW_KINDS[key];
       const why0 = key === 'snowmobile' ? (start.snow ? `the snow doesn't reach all the way there` : `there's no snow between here and there, and a snowmobile just bogs down on dry ground`)
@@ -1435,7 +1448,7 @@ async function takeTrip(name, to = null, why = '', originLabel = 'Taking a Trip'
           renderAllUI();
           return 'turned-back';
         }
-        if ((plan.mode === 'fly' ? await runFlyTrip(plan) : plan.mode !== 'haul' ? await runDirectTrip(plan) : true) === false) {
+        if ((plan.mode === 'fly' ? await runFlyTrip(plan) : plan.mode === 'lowload' ? await runLowloadTrip(plan) : plan.mode !== 'haul' ? await runDirectTrip(plan) : true) === false) {
           if (typeof coolDownActivity === 'function') coolDownActivity(`trip:${plan.key}`);
           renderAllUI();
           return 'turned-back';
@@ -1448,6 +1461,7 @@ async function takeTrip(name, to = null, why = '', originLabel = 'Taking a Trip'
           vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
           text: plan.mode === 'haul'
             ? `Dear Diary, ${plan.reasoning} So I did: hitched up the ${tripPlain(plan.trailer.name).toLowerCase()}, loaded the ${plain}, strapped it down, towed it with the ${tripPlain(plan.tow.name).toLowerCase()}, unloaded it ${plan.key === 'snowmobile' ? 'at the snow line and rode it on the snow' : plan.key === 'boat' ? 'into the water and rowed out' : 'and put it to work'}, then loaded it up and came home.${why ? ' ' + why : ''}`
+            : plan.mode === 'lowload' && plan.reasoning ? `Dear Diary, ${plan.reasoning} So I did, there and back.${why ? ' ' + why : ''}`
             : `Dear Diary, I took the ${plain} ${plan.dest.label}. It could get there on its own ground the whole way.${why ? ' ' + why : ''}`
         });
         ts.trips = (ts.trips || 0) + 1;
@@ -1489,6 +1503,17 @@ async function runDirectTrip(plan) {
         await tripDrive(v, [...back.slice(1), home], `Bringing the ${plain} home`);
         await tripExitVehicle(v);
       }
+    }
+
+// The excavator out and home again: driveVehicle takes it on the low-loader where it is far
+async function runLowloadTrip(plan) {
+      const v = plan.vehicle, plain = tripPlain(v.name).toLowerCase(), home = { x: v.x, z: v.z, rotY: v.rotY || 0 };
+      if ((await driveVehicle(v, plan.site, `Taking the ${plain} ${plan.dest.label}`)) === false) return false;
+      state.speechBubble = 'Down the ramps and on its own tracks again.';
+      renderAllUI();
+      await tripSleep(2500);
+      if (state.riding) await tripExitVehicle(state.vehicles.find(o => o.id === state.riding));
+      return (await driveVehicle(v, home, `Bringing the ${plain} home`, { rotY: home.rotY })) !== false;
     }
 
 async function runFlyTrip(plan) {

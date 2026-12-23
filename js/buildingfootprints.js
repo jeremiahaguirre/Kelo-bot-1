@@ -513,6 +513,15 @@ const BUILDING_FOOTPRINTS = {
     [-0.023, 0.475, 0.023, 0.495],
     [0.334, -0.49, 0.366, 0.49]
   ],
+  'sign-bar.glb': [
+
+  ],
+  'sign-flood.glb': [
+
+  ],
+  'sign-gooseneck.glb': [
+
+  ],
   'skid-bay.glb': [
 
   ],

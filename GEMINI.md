@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 01:32 UTC: Jeremiah approved the look of the first seven machines (sheet 1, fix/machine-looks 2e67d8c): "Yes", the level for all others. Not merged, not proven in a job yet. Way: js/machinelooks.js lays a Blender model at real size over the code machine, whose working parts stay.
+
 - 2026-12-23 01:27 UTC: trial/sixtyeighth = trial/sixtyseventh + fix/play-freeze6 (LA unlocking while he plays: worst frame 163 to 191 -> 75 to 87 ms, High, three pairs; its own gates 3261/0/0). Not gated as a join yet. Performance #9 goes on with fix/play-freeze7 (BUG-258 first).
 
 - 2026-12-23 01:15 UTC: Solid world #3 goes on with fix/solid-world2. Open: frame time (a build against itself read +4.6 %, so the old measure cannot decide a 3 % limit; a steadier one, frame against frame on the checker's clock, comes first). Until then fix/solid-world2 and trial/sixtyseventh stay off live. Forklift #7: every job finishes, machines in things 58.1 -> 0.5 s, he 166 -> 18.5 s (17.3 s welding, the MIG cable); not READY.

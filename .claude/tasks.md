@@ -403,7 +403,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-306 (Vehicle looks #5) On his way to the helicopter and in the pre-flight round other errands overwrite his walking target (js/seasons.js snow look-up, learning the scooter, found places): 2 of 5 runs unfinished after 400 s. How often in real play, and whether on main: not measured. Play check #2.
 - [ ] BUG-307 (Airplane #9, live too, LA unlocked) A goal on the ground just off the walk grid beside the rail bridge, e.g. Yard Street (90, -106), gets a route over the bridge's deck 12 u away: the pickup goes through the parapet and its height jumps 6.6 u. From the code: drvChainNearest in js/driving.js takes an elevated road as the nearest. Driving #32.
 - [ ] BUG-308 (Solid LA and farm #6) Plough, disc and drill still snap into their row when he sets them back (no room to turn on the apron); drill, header and sprayer are backed up to exactly. After the update. Solid LA and farm #6.
-- [ ] BUG-309 (Electronics floor #10, old models too) At the laser cutter his hands are up to 109 cm from their target for a few frames (median 3 cm). Electronics floor #10.
+- [ ] BUG-309 (CURED on fix/factory-line4 61b002eb, not live; Electronics floor #10, old models too) At the laser cutter his hands are up to 109 cm from their target for a few frames (median 3 cm). Electronics floor #10.
 - [ ] BUG-310 (Solid world #5, main 4.0 s, trial 1.7 s) At the boat's launch the trailer stands turned to the pickup, so the boat slides through pickup and trailer. Driving #32, after the update.
 - [ ] BUG-311 (Play check #2, live too) At the beach the rowboat glides 4 to 5 u over the sand onto its trailer by itself, he only stands there: winch, crank and rope wanted. Driving #32 with BUG-310.
 - [ ] BUG-312 (Play check #2, main not checked) LA, corner at (12112.7, 20): for a moment the camera sees only a house wall. Play check #2.
@@ -414,6 +414,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-317 (Driving #32, live too) With LA unlocked these find no end on either build: hauling the excavator from (104.7,-110) (no room to load beside the bridge), towing in, mixer to (20,-30), grader to (20,-140). Driving #32, after the update.
 - [ ] BUG-318 (trial 83 only, BLOCKS the update) On foot with LA unlocked, from the rail bridge's east ramp (200,-96) over the deck to (90,-94): main 17 s, trial 11b092ad 57 s and not reached. Solid world #6.
 - [ ] BUG-319 Follow view at the weld table: a rack post stands before his arms and is not faded; the parked jib crane's hook brushes him at studio x 3.44, z 0.35 (WELD_CRANE_PARK). Workshop work #27, after the clip.
+- [ ] BUG-320 (Electronics floor #10, fix/factory-line3 and 4 only) The board moves 2.5 m in one frame as he leaves the line. Electronics floor #10.
 - [ ] BUG-234 [seen, Skins B #1, on fix/skins and fix/skins-b only] skinlib bury() leaves a fully buried object in the file ("o.017"), and keloSkinPutOn then throws (js/kelo-model.js:348). Owner: Skins #5. CURED on fix/skins with a test (Skins #5).
 
 **On branches, not on main (fix before their merge)**

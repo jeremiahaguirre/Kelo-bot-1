@@ -355,6 +355,7 @@ function* roadSurfaceSteps() {
       for (const r of all) {
         yield;
         const L = (!laSame ? null : roadLaid.get(r)) || roadLayout(r), smp = roadSamples(r, 1), { cols, n, m } = L, rows = L.smp, h = r.w / 2, near = meets(r, all), over = near.filter(o => roadOver(o, r)), nearPaved = meets(r, paved), nearJunction = meets(r, junctionRoads);
+        yield;
         const inAnyJunction = (x, z, pad) => nearJunction.some(o => roadWithin(o, x, z, o.w / 2 + pad));
         // the ground's own slope at each crossing (the surface is lit as the ground it lies on, no facets between strips)
         const normal = q => {
@@ -366,13 +367,16 @@ function* roadSurfaceSteps() {
         // a crossing under another road's surface (hidden) / where another road's lane or verge already is (no edge there)
         const hidden = new Uint8Array(n * m), lane = new Uint8Array(n * m), clear = new Uint8Array(n);
         for (let q = 0; q < n * m; q++) {
+          if (q % 256 === 255) yield;
           if (over.length && over.some(o => roadCovers(o, L.x[q], L.z[q]))) hidden[q] = 1;
           if (near.length && near.some(o => ROAD_RANK[o.kind] >= ROAD_RANK[r.kind] && roadCovers(o, L.x[q], L.z[q]))) lane[q] = 1;
         }
+        yield;
         for (let i = 0; i < n; i++) clear[i] = nearPaved.some(o => roadWithin(o, rows[i].x, rows[i].z, o.w / 2 + 0.4)) ? 0 : 1;
         const isClear = (i, sd) => clear[i] && !nearPaved.some(o => roadWithin(o, rows[i].x + rows[i].nx * sd * h, rows[i].z + rows[i].nz * sd * h, o.w / 2 + 0.4));
         const cellGone = (i, j) => { const a = (i - 1) * m + j, b = i * m + j, F = /^(shoulder|verge|rim|border)$/.test(cols[j].k) ? lane : hidden; return F[a] && F[a + 1] && F[b] && F[b + 1]; };
-        cols.forEach((C, j) => {
+        for (const [j, C] of cols.entries()) {
+          yield;
           const sd = C.a + C.b < 0 ? -1 : 1, [part, base] = ROAD_STRIP_LOOK[C.k], idx = parts[part];
           let prev = -1, was = null;
           for (let i = 1; i < n; i++) {
@@ -388,8 +392,9 @@ function* roadSurfaceSteps() {
             const X = k => pos[k * 3], Z = k => pos[k * 3 + 2];
             for (const [A, B, C] of [[prev, prev + 1, b], [prev + 1, b + 1, b]]) if ((Z(B) - Z(A)) * (X(C) - X(A)) - (X(B) - X(A)) * (Z(C) - Z(A)) >= 0) idx.push(A, B, C); else idx.push(A, C, B);
             prev = b; was = hex;
+            if (i % 128 === 0) yield;
           }
-        });
+        }
         // The skirt: down into the ground along both sides and across the ends, so nothing of it hangs in the air
         const skirt = (q0, q1, hex, part) => {
           const dx = L.x[q1] - L.x[q0], dz = L.z[q1] - L.z[q0], l = Math.hypot(dx, dz) || 1, N = [-dz / l * 0.3, 0.95, dx / l * 0.3];
@@ -578,26 +583,38 @@ function roadsCutDrawn(box) {
 // The ground itself moved in this box (a dig, a fill, the Workshop's pad, the railway's cut): the roads there lie on it again,
 // at once with the corners they have, and a moment later laid anew over some frames, with rows as close as the new ground needs
 let roadRelay = null;
-function roadsGroundMoved(box) {
-      if (!roadUnder) return false;
+function roadsGroundMoved(box) { const steps = roadsGroundMovedSteps(box); let r; do r = steps.next(); while (!r.done); return r.value ? r.value() : false; }
+// (in small steps, js/quarry.js siteRefreshValleySteps: gives back what lays the drawn roads on it, or null)
+function* roadsGroundMovedSteps(box) {
+      if (!roadUnder) return null;
       const U = roadUnder, inBox = (x, z) => x >= box.minX && x <= box.maxX && z >= box.minZ && z <= box.maxZ;
       const c0 = Math.floor(box.minX / ROAD_UNDER_CELL), c1 = Math.floor(box.maxX / ROAD_UNDER_CELL), r0 = Math.floor(box.minZ / ROAD_UNDER_CELL), r1 = Math.floor(box.maxZ / ROAD_UNDER_CELL), roads = new Set();
-      const G = roadSurfaceMesh && roadSurfaceMesh.geometry, L = G && G.userData.roadLift;
-      for (let q = c0; q <= c1; q++) for (let r = r0; r <= r1; r++) for (const i of U.cells.get(q * 10007 + r) || []) {
+      let n = 0;
+      for (let q = c0; q <= c1; q++) for (let r = r0; r <= r1; r++) for (const i of [...(U.cells.get(q * 10007 + r) || [])]) {
         if (U.y[i] > 1e8 || !inBox(U.x[i], U.z[i]) || roads.has(U.own[i])) continue;
         const y = getAnalyticalGroundHeight(U.x[i], U.z[i]) + U.lift[i];
         // (a road's points lie on its own faces, up to 1 cm off the bare ground between its corners)
         if (Math.abs(y - U.y[i]) > (U.own[i] ? 0.03 : 1e-3)) { if (U.own[i]) roads.add(U.own[i]); else U.y[i] = y; }
+        if (++n % 64 === 0) yield;
       }
-      if (!roads.size) return false;
-      for (let i = 0; i < U.y.length; i++) if (roads.has(U.own[i])) U.y[i] = 1e9;   // (no longer asked)
-      roads.forEach(r => roadUnderRoad(U, r));
-      if (!L) return true;
-      const p = G.attributes.position, a = p.array;
-      for (let i = 0; i < L.length; i++) if (inBox(a[i * 3], a[i * 3 + 2])) a[i * 3 + 1] = getAnalyticalGroundHeight(a[i * 3], a[i * 3 + 2]) + L[i];
-      p.needsUpdate = true;
-      roadsRelayLater();
-      return true;
+      if (!roads.size) return null;
+      for (const r of roads) {
+        for (let i = 0; i < U.y.length; i++) if (U.own[i] === r) U.y[i] = 1e9;   // (no longer asked)
+        roadUnderRoad(U, r);
+        yield;
+      }
+      // (the drawn roads: their new heights are worked out here, and put in when the ground is)
+      const mesh = roadSurfaceMesh, G = mesh && mesh.geometry, L = G && G.userData.roadLift, ys = [];
+      if (L) { const a = G.attributes.position.array; for (let i = 0; i < L.length; i++) if (inBox(a[i * 3], a[i * 3 + 2])) { ys.push(i, getAnalyticalGroundHeight(a[i * 3], a[i * 3 + 2]) + L[i]); if (ys.length % 128 === 0) yield; } }
+      return () => {
+        if (!L) return true;
+        const now = roadSurfaceMesh && roadSurfaceMesh.geometry;
+        if (now !== G) return true;   // (laid anew meanwhile, on the ground as it is)
+        const p = G.attributes.position; for (let i = 0; i < ys.length; i += 2) p.array[ys[i] * 3 + 1] = ys[i + 1];
+        p.needsUpdate = true;
+        roadsRelayLater();
+        return true;
+      };
     }
 function roadsRelayLater() {
       if (roadRelay) clearTimeout(roadRelay.timer);

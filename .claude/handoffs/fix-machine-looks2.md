@@ -8,6 +8,8 @@ Read with .claude/handoffs/fix-machine-looks.md (#1 to #5: how it works, the fil
 - North 3's ducts dull zinc (material duct): 0 marks at jointer, mitre saw, table saw. The LA lift's lamp 28 -> 13, flatter: NOT looked at after the change. Tall machines upstairs: work lamp further back (wnMachineLamp), NOT looked at.
 - Routers, whole jobs in the game (look-live.cjs whole <key>, now with the sheet by forklift): AltMill and IS 510 (shopsaber) at 14 h, SmartShop (laguna) at 22 h, High: all three run to the end, 0 page errors. AltMill: hands on its touch screen (js/cnc.js atPendant), its dust drop ends over the gantry (north-woodshop test measures it to the gantry's 1.88 m now, not the table's 1.5).
 
+- 354 affected test files pass at b682673 (base 2d048f7). Smoke, old save and full npm test not run on this branch.
+
 ## Light: what is left, and why
 - Real light: bulbs, molten glass, the sun on the fuel tanks, his own small glints.
 - north 3 dust collector (6 x white, 0.05 %: the lamp close to it; perhaps cured by the lamp further back). North 1 VS-1 on Low, 3.6 x, 0.2 %. North 2 bead blaster (sun through a window), EBM door 4.6 x. Floor 1 bandsaw post, plasma lens. NetNode's front glass 3.3 x once. LA penthouse lift: its steel wall 5 x, 1.9 %, as he leaves (room lamp).

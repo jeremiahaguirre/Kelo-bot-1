@@ -1,7 +1,7 @@
 // Which of two built sites takes longer for a frame, to about 1 %: both on the checker's clock (scripts/solid-check.cjs CLOCK), he does the same walk, the camera
 // stands still, frame k of one against frame k of the other, several browsers of each, 2 frames in turn, one working at a time (nothing else may run). Give it a build against itself first.
 // PROF=1: which functions take more of a frame in B than in A, with all they call and by themselves, ms a frame (copies 1 is enough)
-//   node scripts/perf-same.cjs <siteA> <siteB> [high|balanced|fast] [town,workshop,north] [frames=300] [copies=3]      (LOG=1: each copy by itself; INA='js', INB='js': run in the page of A or B first, to switch something off; PREA, PREB: before the game loads)
+//   node scripts/perf-same.cjs <siteA> <siteB> [high|balanced|fast] [town,yard,workshop,north] [frames=300] [copies=3]      (LOG=1: each copy by itself; INA='js', INB='js': run in the page of A or B first, to switch something off; PREA, PREB: before the game loads)
 const path = require('path'), { chromium } = require('playwright'), { serve, glCounts, holdArea } = require('./perf-lib.cjs'), { CLOCK } = require('./solid-check.cjs');
 const [A, B, LEVEL = 'high', AREAS = 'town,workshop,north', FRAMES = '300', COPIES = '3'] = process.argv.slice(2), TURN = +(process.env.TURN || 2), STEP = 1000 / 60;
 const med = v => { v = v.slice().sort((a, b) => a - b); return v[v.length >> 1]; }, mid = v => { v = v.slice().sort((a, b) => a - b); return mean(v.slice(v.length >> 2, v.length - (v.length >> 2))); }, mean = v => v.reduce((a, q) => a + q, 0) / v.length, pc = q => ((q - 1) * 100).toFixed(1) + ' %';
@@ -33,6 +33,15 @@ async function open(site, first) {
 // He walks: in the town to and fro between two spots, in a building from machine to machine; the camera is a visitor's there
 async function begin(page, area) {
   if (area === 'town') { await holdArea(page, 'town'); return page.evaluate(() => { const E = [{ x: -14, z: 4 }, { x: 17, z: 5 }]; let i = 0; state.isBusy = true; state.currentLocKey = 'custom'; state.botPos = { ...E[1] }; state.targetPos = { ...E[0] }; window.__iv = setInterval(() => { if (Math.hypot(state.targetPos.x - state.botPos.x, state.targetPos.z - state.botPos.z) < 1.5) { i = 1 - i; state.targetPos = { ...E[i] }; } }, 200); }); }
+  if (area === 'yard') {   // (his parked vehicles in the picture: HIS, names by `;`)
+    await holdArea(page, 'town');
+    return page.evaluate(async names => {
+      const got = []; for (const n of names) { state.belongings.push({ name: n, category: 'vehicle' }); const v = registerVehicle(n); if (v) got.push(v.id); } renderVehicles3D();
+      for (let i = 0; i < 40 && (i < 12 || vglbPending.length); i++) await __frames(10, 50);
+      const P = got.map(id => vehicleMeshes[id]).filter(Boolean).map(m => m.position), c = P[0]; Object.assign(window.__hold, { x: c.x, z: c.z, dist: 20, pitch: .35 }); state.isBusy = true; state.targetPos = { ...state.botPos };
+      return P.length + ' vehicles, waiting ' + vglbPending.length + ', in the picture ' + P.filter(q => Math.hypot(q.x - c.x, q.z - c.z) < 20).length;
+    }, (process.env.HIS || 'A pickup truck;A dump truck;A combine harvester;A row-crop tractor;An excavator;A grain truck;A soil compactor;A concrete mixer truck;A snowmobile;A helicopter').split(';'));
+  }
   return page.evaluate(north => {
     window.__hold = null; clearInterval(window.__iv); buildWorkshop3D(); shopVisitStart('f1');
     if (north) setTimeout(() => svTravel({ floor: 11, x: NORTH_BUILDING.x + 4, z: NORTH_BUILDING.z + 18, yaw: Math.PI }, 300), 1200);

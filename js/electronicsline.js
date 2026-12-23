@@ -170,6 +170,7 @@ function smtMark(model, name, dx = 0, dy = 0, dz = 0) {
     }
 // The belts that belong to a machine: [node, middle x in the machine's space (units)]
 function smtBelts(g, list) {
+      if (smtBareNext) return g;   // (the conveyors stand by themselves between the machines, they do not travel with one)
       list.forEach(([node, x]) => smtLoad(g, 'smt-conveyor', c => { c.position.set(x, 0, g.userData.railZ); g.add(c); }, node));
       return g;
     }

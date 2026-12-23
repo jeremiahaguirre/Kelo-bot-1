@@ -37,6 +37,13 @@ const play = async ({ step, arg, wait, free, own: byHim, S: S0 }) => {
           const a = keloLeftHand, b = keloRightHand, g = Math.min(Math.max(d(a, T.l), d(b, T.r)), Math.max(d(a, T.r), d(b, T.l))); if (g > (far[state.moodTitle] || 0)) far[state.moodTitle] = g; }); }
       const hands = () => { const L = Object.entries(far).filter(q => q[1] > 0.2).map(q => `${q[0]} ${q[1].toFixed(2)} m`); return L.length ? 'HANDS OFF: ' + L.join('; ') : true; };
       for (let n = 0; n < 4; n++) { await lineBringIn(); if (lineStep(key) === 'placed' && lineTruckAt().at === 'park') return hands(); await idle(); } return `NOT REACHED: ${lineStep(key)}, the truck ${JSON.stringify(lineTruckAt())}, held by ${by}`; },
+    // a heavy machine on its skates and off again (js/electronicsheavy.js). STAGED: it and the kit are put there, the trip is not written yet
+    skates: async key => { const far = {}, seen = {}; let step = '', held = 0, was = null, end = null; const Q = new THREE.Vector3(), P = new THREE.Vector3();
+      keloEveryFrame(() => { const fn = keloReach.fn; const T = fn && fn(), W = T ? Math.min(T.l ? keloIK.reachWL : 1, T.r ? keloIK.reachWR : 1) : 0; if (!T || fn !== was || W < 0.98) { was = fn; held = 0; return; } if (++held < 15) return; seen[step] = (seen[step] || 0) + 1;
+        const d = (h, q) => { h.updateWorldMatrix(true, false); return h.localToWorld(Q.set(0, -0.1, 0)).distanceTo(q) / 1.6; }, g = Math.max(T.l ? d(keloLeftHand, T.l) : 0, T.r ? d(keloRightHand, T.r) : 0); if (g > (far[step] || 0)) far[step] = g; });
+      put(WORKSHOP_SITE.x + 0.3, WORKSHOP_SITE.z + 9.3); await wshGlb('machine-mover').promise;
+      await goIntoWorkshop({ title: 'Skates', stops: [{ floor: 1, stand: null, act: async ctx => { const rig = hvyRig(key, { ...HVY_DOWN }, { l: 'feet', r: 'feet' }); try { for (const [s, into] of [['l', true], ['r', true], ['r', false], ['l', false]]) { step = s + (into ? ' in' : ' out'); await hvySide(ctx, rig, s, into); } end = rig.on; } finally { hvyRigDrop(rig); } return true; } }] });
+      const all = Object.entries(far).map(q => `${q[0]} ${(q[1] * 100).toFixed(0)} cm`).join(', '); return end && end.l === 'feet' && Object.values(far).every(g => g <= 0.2) && Object.values(seen).filter(n => n > 200).length === 4 ? true : `NOT GOOD at ${step}, hands ${all}, frames held ${JSON.stringify(seen)}`; },
     job: key => { const w = workshopState(), def = WORKSHOP_MACHINES[key]; w.kept = w.kept || {}; w.known[def.learnAs || key] = w.known[key] = { at: Date.now(), from: [] }; for (const k of jobNeeds(def, {})) { const q = WORKSHOP_SUPPLIES[k]; if (q && !supplyOwned(k)) { state.toolInventory.push(q.ask); w.kept[q.ask.toLowerCase()] = 1; } } return runMachineJob(key, {}); },
   };
   if (!indoorTrip.active) seat(v);
@@ -59,6 +66,7 @@ const play = async ({ step, arg, wait, free, own: byHim, S: S0 }) => {
 const HYD = 'A cast iron fire hydrant', GAS = 'A cylinder of argon gas', STOCK = 'A bundle of steel bar stock', WRAP = 'A roll of bale net wrap';
 const P = {
   l1: [['store'], ['store']], l2: [['up3']], l3: [['pd', 'E3'], ['down', 'E3']], l4: [['casting'], ['gone'], ['job', 'taurus']], l5: [['sheet'], ['bed']], l6: [['crate']], l7: [['haul']], l8: [['north']], l9: [['bay']],
+  l21: [['skates', 'reflow']], l22: [['skates', 'pnp']], l23: [['skates', 'paste']],
   l18: [['line', 'pcbmill']], l19: [['line', 'aoi']], l20: [['line', 'laser']],
   l10: [['weldpallet'], ['weld']], l16: [['weld']], l17: [['job', 'taurus']], l11: [['home', HYD], ['bring', HYD, 34, 2], ['home', WRAP]], l12: [['home', GAS], ['bring', GAS, 6, -14], ['home', STOCK]], l13: [['mega', 'observatory']], l14: [['mega', 'lighthouse']], l15: [['pd', 'A1'], ['pd', 'R1']]
 };

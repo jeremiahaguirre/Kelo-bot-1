@@ -4,7 +4,8 @@
 // pumps it from in front of the corner, and the skates, two on a tie bar, roll in and out from the front between the feet. First the left side, then the right.
 // The machines stand 90 mm off the floor on feet at their corners, a skate's pad is 110 mm high: on skates a machine is 20 mm higher and its feet are clear.
 // Models: assets/models/workshop/machine-mover.glb (tools/blender/workshop/machine_mover.py: toejack, skatepair), metres.
-// NOT SWITCHED ON, and nothing calls hvySide yet: the trip round it (from the carrier's set-down to the elevator and to its place) is not written.
+// NOT SWITCHED ON, and only the checks call hvySide (scripts/solid-parts-lifts.cjs, l21 to l23): the trip round it, from the carrier's set-down
+// (HVY_DOWN) to the elevator and to its place, is not written.
 //
 // Metres, in the machine's own frame (x to its right, z to its front): foot, its feet's middles from the middle; under, how far in the pairs run; jack, how
 // far forward of the side's middle the toe goes, so that its lever ends at the front; reach, how far the tie bar is drawn out, so that the rod's hinge is 2 cm before
@@ -15,10 +16,14 @@ const HVY = {
   paste: { foot: 0.91, under: 0.58, jack: 0.15, reach: 0.195 }
 };
 // feet: how high they hold its underside; pad: a skate; up: how high the toe lifts the edge; low: the toe at its lowest; far: the pair's middle, rolled out, from
-// its place; rod and tip: the pull rod's length, and how it stands (radians) with him at it: upright, 1.0 m high, before the front while the machine rides
-const HV = { feet: 0.090, pad: 0.110, up: 0.125, low: 0.027, far: 0.80, rod: 0.93, tip: 1.1, face: 0.055, pull: 0.90, strokes: 7, pace: 0.8 };
+// its place; swing: how far outside the toe's middle the lever turns, aside, how far in from it he stands (a wall 0.47 m
+// beside the oven), and low0, how far up it is held at rest; rod and tip: the pull rod's length, and how it stands (radians) with him at it: upright, 1.0 m high, before the front while the machine rides
+const HV = { feet: 0.090, pad: 0.110, up: 0.125, low: 0.027, far: 0.80, rod: 0.93, tip: 1.1, face: 0.055, swing: 0.125, aside: 0.22, low0: 0.30, pull: 0.90, strokes: 7, pace: 0.8 };
 function hvySite(at, x, z) { const c = Math.cos(at.ry), s = Math.sin(at.ry), u = WSH_U; return { x: at.x + (x * c + z * s) * u, z: at.z + (z * c - x * s) * u }; }
 
+// Where the carrier sets it down: between door 4 and the elevator, its front to the elevator, one floor level all the way onto the platform; the tug has
+// its room behind it through door 4 (local, wsGroup's space)
+const HVY_DOWN = { x: 5.6, z: -5.6, ry: 0 };
 // How a machine sits on what holds it: each side { x, y }, the underside's height there. Its middle's height over standing on its feet, and its roll
 function hvySits(l, r) { const k = (r.y - l.y) / (r.x - l.x); return { y: l.y - k * l.x - HV.feet, roll: Math.atan(k) }; }
 // What holds a side: 'feet', 'pads', or a number, the toe's height under its edge
@@ -47,9 +52,11 @@ function hvyRig(key, at, on, floor = 1) {
       ['l', 'r'].forEach(s => { rig.pairs[s].visible = on[s] === 'pads'; hvyPairSet(rig, s, 0); hvyRodSet(rig, s, 0); });
       rig.jack.visible = false;
       hvySet(rig);
+      hvyOn = rig; rig.floor = floor;
       return rig;
     }
-function hvyRigDrop(rig) { [rig.machine, rig.jack, rig.pairs.l, rig.pairs.r].forEach(o => o.parent && o.parent.remove(o)); }
+let hvyOn = null;
+function hvyRigDrop(rig) { if (hvyOn === rig) hvyOn = null; [rig.machine, rig.jack, rig.pairs.l, rig.pairs.r].forEach(o => o.parent && o.parent.remove(o)); }
 function hvySet(rig) {
       const p = hvyPose(rig);
       rig.machine.position.set(rig.at.x, rig.y + p.y * WSH_U, rig.at.z);
@@ -60,7 +67,7 @@ function hvySet(rig) {
 // The jack at a side: out, how far forward of its place it still is (m). The toe looks at the machine, the lever is swung round to the front
 function hvyJackSet(rig, s, out) {
       const k = s === 'l' ? -1 : 1, w = smtSize(rig.key).w / 2 / WSH_U, p = hvySite(rig.at, k * (w + HV.face), HVY[rig.key].jack + out), L = rig.jack.userData.parts.jack_lever;
-      rig.jack.visible = true;
+      rig.jack.visible = true; rig.jackSide = s;
       rig.jack.position.set(p.x, rig.y, p.z); rig.jack.rotation.y = rig.at.ry + k * Math.PI / 2;
       if (L) { L.rotation.order = 'YXZ'; L.rotation.y = -k * Math.PI / 2; }
     }
@@ -81,13 +88,14 @@ function hvyRodHands(o) {
     }
 function hvyLeverHands(rig) {
       const v = new THREE.Vector3(), M = rig.jack.userData.marks;
-      return () => { if (!M.lever_grip) return null; rig.jack.updateMatrixWorld(true); return M.lever_grip.getWorldPosition(v); };
+      // (the hand on its side of him: across his body the other one stopped 27 cm short)
+      return () => { if (!M.lever_grip) return null; rig.jack.updateMatrixWorld(true); M.lever_grip.getWorldPosition(v); return rig.jackSide === 'r' ? { l: v, r: null } : { l: null, r: v }; };
     }
 function hvyLever(rig, a) { const L = rig.jack.userData.parts.jack_lever; if (L) L.rotation.x = -a; }
 
 // Where he stands (m, the machine's frame): at the lever, and at the rod's end with the pair `out`
 const HVY_HE = {
-  lever: (key, s, out) => { const w = smtSize(key).w / 2 / WSH_U; return { x: (s === 'l' ? -1 : 1) * (w + HV.face), z: HVY[key].jack + out + 1.10 }; },
+  lever: (key, s, out) => { const w = smtSize(key).w / 2 / WSH_U; return { x: (s === 'l' ? -1 : 1) * (w + HV.face + HV.swing - HV.aside), z: HVY[key].jack + out + 0.93 }; },
   rod: (key, s, out) => ({ x: (s === 'l' ? -1 : 1) * HVY[key].under, z: out + 0.575 + HVY[key].reach + HV.rod * Math.cos(HV.tip) + 0.26 })
 };
 // He walks straight from a to b (m, the machine's frame) looking at its back, `fn(u)` moves what he has in his hands with his feet
@@ -106,13 +114,13 @@ const hvyEase = k => k * k * (3 - 2 * k);
 // One side of it: up on the jack, the pair in under it (or out), down again, the jack drawn out. The jack stands before the side's gap, HV.far forward
 async function hvySide(ctx, rig, s, into) {
       const H = HVY_HE, o = rig.pairs[s];
-      hvyLever(rig, 0.15); hvyJackSet(rig, s, HV.far);
+      hvyLever(rig, HV.low0); hvyJackSet(rig, s, HV.far);
       await hvyStand(ctx, rig, H.lever(rig.key, s, HV.far));
       let free = wshHands(hvyLeverHands(rig));
       await tripPause(700);
       await hvyGo(ctx, rig, H.lever(rig.key, s, HV.far), H.lever(rig.key, s, 0), u => hvyJackSet(rig, s, HV.far * (1 - u)));
       rig.jackAt = s;
-      const pump = (to, ms) => { const from = rig.toe; return ctx.animate(ms, k => { const n = HV.strokes, i = Math.min(n - 1, Math.floor(k * n)), u = k * n - i; hvyLever(rig, 0.15 + 0.22 * Math.sin(u * Math.PI)); rig.toe = from + (to - from) * (i + Math.max(0, u * 2 - 1)) / n; hvySet(rig); }); };
+      const pump = (to, ms) => { const from = rig.toe; return ctx.animate(ms, k => { const n = HV.strokes, i = Math.min(n - 1, Math.floor(k * n)), u = k * n - i; hvyLever(rig, HV.low0 + 0.22 * Math.sin(u * Math.PI)); rig.toe = from + (to - from) * (i + Math.max(0, u * 2 - 1)) / n; hvySet(rig); }); };
       const down = (to, ms) => { const from = rig.toe; return ctx.animate(ms, k => { rig.toe = from + (to - from) * hvyEase(k); hvySet(rig); }); };
       await pump(HV.up, 7000);
       free();
@@ -130,3 +138,14 @@ async function hvySide(ctx, rig, s, into) {
       free();
       return true;
     }
+// He walks round it while it is worked on
+if (typeof wsObstacles === 'function') {
+  const baseObstaclesHvy = wsObstacles;
+  wsObstacles = function (floor) {
+    const out = baseObstaclesHvy(floor);
+    if (!hvyOn || hvyOn.floor !== floor) return out;
+    const s = smtSize(hvyOn.key), u = WSH_U, w = s.w / 2 / u - 0.2, d = s.d / 2 / u - 0.2;
+    for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { const p = hvySite(hvyOn.at, w * i / 2, d * j / 2); out.push({ x: p.x, z: p.z, r: 0.2 * u, contents: true, what: `the ${lineName(hvyOn.key)}` }); }
+    return out;
+  };
+}

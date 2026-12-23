@@ -73,6 +73,10 @@ function shadowBatchSame(r) {
         a[4] === b[4] && a[5] === b[5] && a[6] === b[6] && a[8] === b[8] && a[9] === b[9] && a[10] === b[10];
     }
 
+// The shape of a part as it was counted for a joined shape, and: is it that one still, when it is its turn? (Frames go by between
+// the two while models arrive, BUG-262)
+function batchCounted(o) { const g = o.geometry; return { g, corners: g.attributes.position.count, index: g.index, n: g.index ? g.index.count : 0 }; }
+function batchStill(o, w) { const g = o.geometry; return g === w.g && g.attributes.position.count === w.corners && g.index === w.index && (!g.index || g.index.count === w.n); }
 // Only from the first part that is on to the last one is drawn: what is left out for now stands at the end of the shape (a
 // floor he is not on, small things too far off), and its empty triangles went to the graphics card in every picture
 // (js/picturebatch.js does the same)
@@ -170,14 +174,16 @@ function* shadowBatchSteps(c, now) {
       yield false;
       // Positions are kept relative to the chunk's middle: far from the world's origin (Los Angeles) a float32 is coarse
       const mid = c.box.getCenter(new THREE.Vector3()), set = [];
-      for (const [side, list] of sides) {
+      for (const [side, all] of sides) {
+        const list = all.filter(o => (shadowBatchCan(o, c, now) && shadowBatchSide(o.material) === side) || (o.layers.shadowLone = 0)), counted = list.map(batchCounted);   // (as they are now)
         if (list.length < SHADOW_BATCH.MIN_PARTS) continue;
         let vn = 0, inn = 0;
         list.forEach(o => { const g = o.geometry; vn += g.attributes.position.count; inn += g.index ? g.index.count : g.attributes.position.count; });
         const pos = new Float32Array(vn * 3), indices = new Uint32Array(inn);
         const b = { chunk: c, set, side, parts: [], shown: 0, stale: 0, indices, mesh: null };
         let vo = 0, io = 0;
-        for (const o of list) {
+        for (const [i, o] of list.entries()) {
+          if (!batchStill(o, counted[i]) || shadowBatchSide(o.material) !== side) { o.layers.shadowLone = 0; continue; }   // (it casts by itself, and waits to be joined with the next)
           const g = o.geometry, p = g.attributes.position, src = p.array, cnt = p.count, e = o.matrixWorld.elements, start = io;
           const tx = e[12] - mid.x, ty = e[13] - mid.y, tz = e[14] - mid.z;
           for (let i = 0; i < cnt; i++) {
@@ -194,6 +200,7 @@ function* shadowBatchSteps(c, now) {
           vo += cnt;
           yield false;
         }
+        if (!b.parts.length) continue;
         const geo = new THREE.BufferGeometry();
         geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
         const drawn = indices.slice();

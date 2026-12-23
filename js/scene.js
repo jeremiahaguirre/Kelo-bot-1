@@ -2975,7 +2975,7 @@ function pathSnowLook() {
       const now = performance.now(), season = currentSeason();
       if (S.season !== season) { S.season = season; S.at = 0; S.doneAt = -Infinity; }
       if (!S.at && now - S.doneAt < PATH_SNOW_AGAIN) return;
-      const most = S.doneAt > -Infinity ? PATH_SNOW_MS_LATER : PATH_SNOW_MS;
+      const most = S.doneAt > -Infinity && !(typeof state !== 'undefined' && state.riding) ? PATH_SNOW_MS_LATER : PATH_SNOW_MS;   // (while he rides only every eighth frame looks, at the full pace)
       const N = PATH_COLS * PATH_ROWS, p = { x: 0, z: 0 };
       if (!S.kind) S.kind = new Uint8Array(N);
       for (; S.at < N; S.at++) {

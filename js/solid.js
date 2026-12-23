@@ -316,12 +316,16 @@ function solidRayX(t, x, y, z) {   // (does the line from there toward +x go thr
       return (t[6] * a + t[0] * b + t[3] * c) / (a + b + c) > x;
     }
 // Sitting, lying, climbing, riding, flying: his body is where that puts it, and is not kept out of what holds him
+const SOLID_SEATS = new Set(['sit', 'read', 'type', 'eat', 'sitGround', 'sleep', 'doze']);   // (js/kelo-clips.js: what he does down on a thing)
 function solidFree() {
       if (state.riding || (state.isSleeping && !keloSim.walking) || (typeof vehClimb !== 'undefined' && vehClimb) || (typeof keloClipHolds === 'function' && keloClipHolds())) return true;
       if (!keloSim.walking && (state.currentLocKey === 'bed' || (state.currentLocKey === 'couch' && typeof HOUSE !== 'undefined' && HOUSE.sofaSeat && Math.hypot(keloGroup.position.x - HOUSE.sofaSeat.x, keloGroup.position.z - HOUSE.sofaSeat.z) < 0.05)) || (typeof readingSeat === 'function' && readingSeat()) || (typeof solarStand === 'function' && solarStand())) return true;
       if (typeof keloCarriedBy !== 'undefined' && keloCarriedBy) return true;
       const trip = typeof indoorTrip !== 'undefined' && indoorTrip.active ? indoorTrip : null;
-      return Boolean(trip && (trip.ride || trip.rideTail > 0 || (trip.pose && !trip.path && trip.seated)));
+      if (typeof makerSeat !== 'undefined' && makerSeat) return true;   // (a seat he made and carried out: he backs onto it)
+      // (down on any seat inside or in Los Angeles: held off it by the seat itself he sat in the air 40 cm beside a table's chair, BUG-259)
+      const sits = typeof keloClip !== 'undefined' && SOLID_SEATS.has(keloClip.req);
+      return Boolean(trip && (trip.ride || trip.rideTail > 0 || (trip.pose && !trip.path && (trip.seated || sits))));
     }
 // Outdoors: what he walks up to is itself a solid thing (his bed, a wall, a machine): beside it is there. How near counts, for
 // js/scene.js arrivalRadius: the nearest spot he can stand on, and an arm's length (the planner's squares are 0.75 wide)

@@ -397,6 +397,9 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-300 (Electronics floor #9, live too) After the observatory and lighthouse crate jobs (l13, l14) the forklift stays 70 to 108 u away at the site instead of coming home. Electronics floor #10.
 - [ ] BUG-301 (from BUG-298, live too: he wades through the ballast) A real raised floor over ballast and rails at the platform crossing and the level crossings, feet on it. Solid world #5; may come after the update.
 - [ ] BUG-302 (Play check #2) Filling an empty vehicle from a can he stands with his back to it and makes no pouring movement. Items and hands #1.
+- [ ] BUG-303 (Items and hands #1, fix/item-models11 too; main not looked at) The pickup's oil change stops part way, no fresh oil: the pan finds no way through the hall (js/oilchange.js oilWay). Items and hands #2.
+- [ ] BUG-304 (same) A hand up to 40 cm off the oil jug as it tips. Items and hands #2.
+- [ ] BUG-305 (same, read in the code, not played) At the farmhouse he sleeps standing outside its door. Items and hands #2.
 - [ ] BUG-234 [seen, Skins B #1, on fix/skins and fix/skins-b only] skinlib bury() leaves a fully buried object in the file ("o.017"), and keloSkinPutOn then throws (js/kelo-model.js:348). Owner: Skins #5. CURED on fix/skins with a test (Skins #5).
 
 **On branches, not on main (fix before their merge)**

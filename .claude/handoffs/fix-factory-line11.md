@@ -20,6 +20,7 @@ Branch fix/factory-line11, Electronics floor #17 (after #16, fix-factory-line10.
 - Workshop North's gates: only read in the code.
 
 ## Next
+0. Solid world #10 (its message, not tried here): the checker on fix/solid-world8, commit "whatever he pushes counts", measures what he pushes once it is marked. Set userData.solidPushed = 'the tug' (its name) on the tug, each skate pair, the machine and the pallet truck, each with the others in userData.solidWith (hvyShow sets solidWith already; lineRig only the truck's). Then thru.js is not needed any more; compare the two once.
 1. The placer (HVY_TRIP.pnp). Set down and pushed on at way[0] (5.86, 3.93, 0), leg 0, by hand: run fix-factory-line6/line-push.cjs with only 'he' for `by`. At its place only 0.9 m lie before it and the ESD bench stands at x 2.26 to 3.46: the left pair comes straight out, the right one (its side on the jack, the left already down on its feet) has to slide under it to the left pair's line (0.74 m) and out there. Its jack's gap to the oven is 0.28 m: the lever has to be upright when the jack is drawn out (0.7 m forward, he at 1.4 m from its middle), low only when it is in: let hvySide and HVY_HE.lever take the lever's angle from how far out it is.
 2. The DEK (HVY_TRIP.paste): left side open, 0.5 m to the placer, room before it: the standard way may do.
 3. Forklift trips past a machine at HVY_DOWN. 4. BUG-386 weather station; BUG-358 (ask Workshop work #28 first). 5. Laser pictures, frame time, old saves, full gates, READY.

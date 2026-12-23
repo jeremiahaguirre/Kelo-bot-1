@@ -65,7 +65,7 @@ function keptInChoreShelter(name) { return Boolean(choreToolOf(name)) || ROOF_KI
 function choreFloor(x, z) { return typeof keloFloorAt === 'function' ? keloFloorAt(x, z) : getIslandGroundHeight(x, z); }
 function choreBayPose(key) { return { x: CHORE_BAY[key], z: CHORE_BAR_Z, ry: Math.PI }; }
 // A new one waits on the promenade east of the Post Office's door, its handle toward him as he comes out
-function chorePostPose(key) { return { x: key === 'mower' ? 12.8 : 16.4, z: 7.4, ry: Math.PI / 2 }; }
+function chorePostPose(key) { return { x: key === 'mower' ? 12.4 : 17.5, z: 8.3, ry: Math.PI / 2 }; }   // (room for him between the two, behind the blower: 1.1 u nearer he had to stand in the mower; and 0.9 further from the pickup table, where he fits the battery)
 
 function choreMachinePlace(M, x, z, ry) {
       const fx = Math.sin(ry), fz = Math.cos(ry), T = M.tool, [a, b] = T.axleZ;
@@ -192,13 +192,23 @@ async function choreBatteryMove(to, ms = 1100) {
 
 // --- Walking and pushing ---------------------------------------------------------------------------------
 // Walk to (x, z), really there: false if the walk gives up, or something else takes his walk over
-async function choreGo(x, z, tol = 0.3, ms = 90000) {
-      const t0 = Date.now();
+// (where the thing he goes to keeps his body off the very spot, to the nearest one he may stand on: js/solid.js solidStandSpot)
+async function choreGo(x, z, tol = 0.3, ms = 90000, face = null) {
+      const t0 = Date.now(), aim = { x, z };
+      let looked = Infinity;
       let still = 0, last = null;
       state.targetPos = { x, z };
       while (Date.now() - t0 < ms) {
-        if (typeof snowGearBusy === 'function' && snowGearBusy()) { still = 0; await sleep(100); continue; }   // (js/snowgear.js)
-        const d = Math.hypot(state.botPos.x - x, state.botPos.z - z);
+        if (typeof keloSeeingTo === 'function' && keloSeeingTo()) { still = 0; await sleep(100); continue; }   // (js/snowgear.js)
+        let d = Math.hypot(state.botPos.x - x, state.botPos.z - z);
+        // (seen as he comes near, and once more at the spot: what is about there may have been moved, or only just looked over)
+        if (typeof solidStandSpot === 'function' && !choreRolls() && d < looked && d < 3) {
+          looked = d > 0.8 ? 0.8 : 0;
+          const s = solidStandSpot(aim.x, aim.z, face);
+          // (and off a building's edge as far as he keeps from it on foot: js/scene.js walkGoalFor)
+          const w = walkGoalFor(s || aim), off = Math.hypot(w.x - aim.x, w.z - aim.z), to = s && Math.hypot(w.x - s.x, w.z - s.z) > tol && off <= 0.6 ? w : s;
+          if (to && (to.x !== x || to.z !== z)) { x = to.x; z = to.z; d = Math.hypot(state.botPos.x - x, state.botPos.z - z); }
+        }
         if (d < tol && !(typeof pushRouteOn === 'function' && pushRouteOn())) return true;   // (a pushed tool is still being turned there)
         if (state.targetPos.x !== x || state.targetPos.z !== z) state.targetPos = { x, z };
         still = last && !(typeof pushRoute !== 'undefined' && pushRoute && pushRoute.plan) && Math.hypot(last.x - state.botPos.x, last.z - state.botPos.z) < 0.005 ? still + 1 : 0;
@@ -208,10 +218,12 @@ async function choreGo(x, z, tol = 0.3, ms = 90000) {
       }
       return false;
     }
+// (a thing on wheels before him goes where it is pushed: its spot is the one asked for)
+function choreRolls() { return (typeof pushHeld !== 'undefined' && Boolean(pushHeld)) || Object.values(choreMachines).some(M => M && M.held); }
 async function choreStand(x, z, face, tol) {
       if (typeof pushRouteAim === 'function') pushRouteAim(x, z, face);
       // (time for a long way behind a slow load, in snow too)
-      if (!(await choreGo(x, z, tol, 90000 + Math.hypot(x - state.botPos.x, z - state.botPos.z) * 6000))) return false;
+      if (!(await choreGo(x, z, tol, 90000 + Math.hypot(x - state.botPos.x, z - state.botPos.z) * 6000, face))) return false;
       state.targetPos = { x: state.botPos.x, z: state.botPos.z };
       state.botRotY = face;
       if (typeof keloMotion !== 'undefined' && keloMotion) keloMotion.heading = face;

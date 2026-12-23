@@ -641,6 +641,36 @@ function plantPreflight(kind, use) {
       return true;
     }
 
+// At the plant's own panel: he turns to it, one hand rests on it and the other goes from button to button. Returns the
+// release. (He stood with his arms down before a plain wall for as long as the card said weighing, mixing, loading.)
+const PLANT_BUTTONS = [[0.24, -0.1], [0.35, -0.1], [0.24, -0.22], [0.1, 0.12], [0.35, -0.22]];   // units across the face and up it: four buttons and the screen
+async function plantAtPanel(kind) {
+      const c = plantSpot(kind, 'control'), p = plantSpot(kind, 'panel');
+      if (!Number.isFinite(p.y)) return () => {};
+      const yaw = Math.atan2(p.x - c.x, p.z - c.z), fx = Math.sin(yaw), fz = Math.cos(yaw);
+      // (his walk ends up to a third of a unit short, and its last small step would turn him away again: he steps right up
+      // to it, turning, or his hands stopped 24 cm short of the buttons)
+      state.targetPos = { x: state.botPos.x, z: state.botPos.z };
+      const p0 = { ...state.targetPos }, r0 = state.botRotY || 0, da = Math.atan2(Math.sin(yaw - r0), Math.cos(yaw - r0)), d = Math.hypot(c.x - p0.x, c.z - p0.z);
+      if (typeof keloTween === 'function' && d > 0.02 && d < 0.4) await keloTween(250 + Math.max(d * 1200, Math.abs(da) * 350), k => {
+        const e = k * k * (3 - 2 * k);
+        state.botPos = { x: p0.x + (c.x - p0.x) * e, z: p0.z + (c.z - p0.z) * e }; state.targetPos = { ...state.botPos };
+        state.botRotY = r0 + da * e;
+      });
+      state.botRotY = yaw;
+      if (typeof wshHands !== 'function' || typeof THREE === 'undefined') return () => {};
+      const L = new THREE.Vector3(), R = new THREE.Vector3(), t0 = Date.now();
+      // (the face slopes 22 degrees away from him; off: how far the hand is from it)
+      const on = (v, u, h, off) => v.set(p.x - fz * u + fx * (h * 0.4 - off), p.y + h, p.z + fx * u + fz * (h * 0.4 - off));
+      const fn = () => {
+        const t = (Date.now() - t0) / 1000, n = Math.floor(t / 2.6), k = t / 2.6 - n, m = PLANT_BUTTONS.length;
+        const a = PLANT_BUTTONS[n % m], b = PLANT_BUTTONS[(n + 1) % m], e = k < 0.6 ? 0 : (k - 0.6) / 0.4, s = e * e * (3 - 2 * e);
+        const press = k < 0.25 ? Math.sin(k / 0.25 * Math.PI) : 0;
+        return { l: on(L, -0.36, -0.1, 0.05), r: on(R, a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s, 0.1 - 0.07 * press) };
+      };
+      return wshHands(fn, false);
+    }
+
 // Make 2 m³ of ready-mix and load it into the mixer truck
 async function runBatchPlant(use = 'path', why = '', originLabel = 'Running the Concrete Plant') {
       if (!plantFree() || plantBusy) return false;
@@ -657,6 +687,7 @@ async function runBatchPlant(use = 'path', why = '', originLabel = 'Running the 
       const work = bp.work;
       state.isPracticing = true;
       plantBusy = 'batch';
+      let letGo = () => {};
       try {
         state.currentLocKey = 'aggregate_plant';
         state.customPlaceName = null;
@@ -665,9 +696,9 @@ async function runBatchPlant(use = 'path', why = '', originLabel = 'Running the 
         if ((await plantBringTruck(truck, plantSpot('batch', 'bay'), 'Backing the mixer truck under the chute')) === false) return 'truck-out-of-reach';
         const ctl = plantSpot('batch', 'control');
         state.targetPos = { x: ctl.x, z: ctl.z };
-        await waitForArrival(60000);
+        await waitForArrival(180000);   // (from the far end of town it is 50 s and more)
         if (Math.hypot(state.botPos.x - ctl.x, state.botPos.z - ctl.z) > 1) return 'controls-out-of-reach';
-        state.botRotY = Math.PI / 2;
+        letGo = await plantAtPanel('batch');
         // Water from the lake if the tank is low
         if (bp.stock.water < n.addWater + 200) {
           V.pump = true;
@@ -722,6 +753,7 @@ async function runBatchPlant(use = 'path', why = '', originLabel = 'Running the 
           `I ran my own batch plant: ${ticket.cement} kg of cement, ${ticket.sand} kg of sand, ${ticket.stone} kg of stone and ${ticket.water} L of water${n.admix ? ` with ${n.admixL} L of water reducer` : ''} (${n.mix.ratio.join(':')}, water-cement ratio ${n.wc}). The sand was ${n.moist}% wet, so I held back ${Math.round(n.freeWater)} L of water: too much water makes weak concrete. It should reach about ${n.strength} MPa. ${why}`, originLabel);
         return true;
       } finally {
+        letGo();
         Object.keys(V).forEach(k => { V[k] = false; });
         if (truck) truck.charging = false;
         plantBusy = null;
@@ -746,16 +778,17 @@ async function runAsphaltPlant(why = '', originLabel = 'Running the Asphalt Plan
       const work = ap.work;
       state.isPracticing = true;
       plantBusy = 'asphalt';
+      let letGo = () => {};
       try {
         state.currentLocKey = 'aggregate_plant';
         state.customPlaceName = null;
         state.moodEmoji = '🛢️';
         const ctl = plantSpot('asphalt', 'control');
-        plantSay('asphalt', 'Starting up the asphalt plant', `Into the control house. ${why}`.trim());
+        plantSay('asphalt', 'Starting up the asphalt plant', `To the panel by the control house. ${why}`.trim());
         state.targetPos = { x: ctl.x, z: ctl.z };
-        await waitForArrival(60000);
+        await waitForArrival(180000);   // (from the far end of town it is 50 s and more)
         if (Math.hypot(state.botPos.x - ctl.x, state.botPos.z - ctl.z) > 1) return 'controls-out-of-reach';
-        state.botRotY = Math.PI / 2;
+        letGo = await plantAtPanel('asphalt');
         // The binder has to be runny: heat the tank with the hot-oil heater if it has cooled
         let fuelUsed = work.heaterFuel || 0;
         const temp0 = bitumenTankTemp();
@@ -787,11 +820,13 @@ async function runAsphaltPlant(why = '', originLabel = 'Running the Asphalt Plan
         await jobPhase(work, 'mix', jobMinutesMs(0.5), plantWait);
         V.pugmill = false; V.slat = false; V.drum = false; V.fan = false;
         // The dump truck under the silo
+        letGo();
         plantSay('asphalt', 'Bringing the dump truck under the silo', 'Truck under the silo gate...');
         if ((await plantBringTruck(truck, plantSpot('asphalt', 'bay'), 'Driving the dump truck under the silo')) === false) return 'truck-out-of-reach';
         state.targetPos = { x: ctl.x, z: ctl.z };
-        await waitForArrival(60000);
+        await waitForArrival(180000);   // (from the far end of town it is 50 s and more)
         if (Math.hypot(state.botPos.x - ctl.x, state.botPos.z - ctl.z) > 1) return 'controls-out-of-reach';
+        letGo = await plantAtPanel('asphalt');
         V.gate = true; V.steam = true;
         truck.charging = true;
         plantSay('asphalt', 'Loading hot asphalt', 'Clam gate open: five tonnes of black, steaming asphalt drop into the truck bed.');
@@ -821,6 +856,7 @@ async function runAsphaltPlant(why = '', originLabel = 'Running the Asphalt Plan
           `I ran my own asphalt plant: ${fmtT(n.coarse)} of crushed stone and ${fmtT(n.fine)} of sand dried and heated in the drum, coated with ${Math.round(n.binder * 1000)} kg of bitumen (${ticket.binderPct}%), burner on ${ticket.fuel}. It came out at ${temp} °C. Hot mix can't wait: below about 110 °C it won't compact any more. ${why}`, originLabel);
         return true;
       } finally {
+        letGo();
         Object.keys(V).forEach(k => { V[k] = false; });
         if (truck) truck.charging = false;
         plantBusy = null;
@@ -1479,7 +1515,7 @@ async function noticeNewPlaces() {
       // (nor while he drives or rides anything: it set his target and turned a drive round, 2026-12-15)
       if (!todo.length || state.isBusy || state.isBuilding || state.isCollectingMail || state.isPracticing || state.isSleeping || state.riding) return false;
       // (nor on his way on foot to a vehicle he was sent for: he went to the Workshop instead and the drive gave up)
-      if (typeof vehDriveRunning !== 'undefined' && vehDriveRunning) return false;
+      if ((typeof vehDriveRunning !== 'undefined' && vehDriveRunning) || (typeof keloDrivesUnderWay !== 'undefined' && keloDrivesUnderWay)) return false;
       if (typeof hasQueuedFreeJob === 'function' && hasQueuedFreeJob()) return false;
       state.isBusy = true;
       try {

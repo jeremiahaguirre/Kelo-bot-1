@@ -170,6 +170,8 @@ function updateShadowCasters() {
         // (castLocked: the builder already chose its shadows, e.g. ground and far trees that cast on High only)
         if (o.userData.castLocked) return;
         const m = Array.isArray(o.material) ? o.material[0] : o.material;
+        // (a pane throws no shadow, but stands in one: the moon shone through the roof and as a star in the windows' inside)
+        if (m && m.isMeshStandardMaterial && m.transparent && m.roughness < 0.2 && m.opacity > 0.1 && m.opacity < 0.9 && !o.userData.noShadow) o.receiveShadow = true;
         if (!m || m.isMeshBasicMaterial || m.isShaderMaterial || (m.transparent && m.opacity < 0.9) || o.userData.noShadow) return;
         if (o === terrainGroundMesh || (o.geometry && o.geometry.parameters && o.geometry.parameters.width >= 300)) return;
         o.receiveShadow = true;
@@ -1626,6 +1628,7 @@ function fireflyPlace(i) {
     const mistMat = new THREE.MeshBasicMaterial({ color: 0xf1f5f9, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
     for (let i = 0; i < 4; i++) {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(24 + i * 4, 5.5).rotateX(-Math.PI / 2), mistMat);
+      m.userData.solidPass = 'morning mist';   // (it lay across the lake as solid as a wall: the rowboat stood behind it for good)
       m.position.set(-18 + i * 12, wl + 0.45 + i * 0.12, Math.max(...[-1, 0, 1].map(k => siteShoreZ(-18 + i * 12 + k * (12 + i * 2)))) + 6.5 + (i % 2) * 5);
       mistGroup.add(m);
     }

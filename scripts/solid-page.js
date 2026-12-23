@@ -4,6 +4,7 @@
 //           places his joints are drawn this frame. From 0.35 u over his soles up: what is lower he steps over. Not his
 //           head, feet, nor what he carries.
 //   arms    forearms and hands while he walks, a number of their own (S.arms), never in the seconds of his body.
+//   (not what is painted on a surface: soft shadows, marks, pools of light)
 //   things  every mesh drawn and every copy of an instanced one, by its own triangles (a tree of boxes per shape).
 // window.__solid: { hits, frames, ... }; __solid.frame(ms) once after every frame.
 (() => {
@@ -114,7 +115,7 @@
       if (!o.visible || COPIES.has(o.name) || own.has(o) || homeKids.has(o)) return;
       if (o.isMesh && o.geometry && o.geometry.attributes.position && !o.isSkinnedMesh && !o.isBatchedMesh) {
         const mt = Array.isArray(o.material) ? o.material[0] : o.material;
-        const air = !mt || mt.visible === false || mt.blending === THREE.AdditiveBlending || mt.side === THREE.BackSide || (mt.opacity < 0.05) || AIR.test(o.name || '');
+        const air = !mt || mt.visible === false || mt.blending === THREE.AdditiveBlending || mt.blending === THREE.MultiplyBlending || (mt.transparent && mt.depthWrite === false && mt.polygonOffset) || mt.side === THREE.BackSide || (mt.opacity < 0.05) || AIR.test(o.name || '');
         if (!air) {
           let k = same2(o); if (!k) { k = { m: o.matrixWorld.clone(), box: o.isInstancedMesh ? null : boxOf(o.geometry, o.matrixWorld), geo: o.geometry }; keep.set(o, k); }
           // (all its copies far off: one look at the box round them. A moved copy has a new version)
@@ -168,7 +169,7 @@
   { let bp = state.botPos; Object.defineProperty(state, 'botPos', { configurable: true, enumerable: true, get: () => bp, set: v => { bp = v; writer = new Error(); } }); }
   const who = () => { const l = String(writer && writer.stack || '').split('\n').slice(2).map(s => (s.match(/at (?:async )?(?:Object\.)?([\w$.]+)/) || [])[1]).filter(n => n && !/^(http|new|Promise|run|step)/.test(n)); return l.slice(0, 2).join('<'); };
   const V = () => new THREE.Vector3(), J = { hip: V(), top: V(), lh: V(), lk: V(), lf: V(), rh: V(), rk: V(), rf: V(), a: V(), b: V(), up: V() };
-  const last = { x: null, z: null, y: null };   // (y: his height a frame ago. Going up or down stairs his shins pass close over the treads: told apart)
+  const last = { x: null, z: null, y: null };
   // Cut a limb at the height below which he steps over things
   function cut(a, b, y) { if (a.y <= y && b.y <= y) return false; const lo = a.y < b.y ? a : b, hi = lo === a ? b : a; if (lo.y < y) lo.lerp(hi, (y - lo.y) / (hi.y - lo.y)); return true; }
   S.body = () => {   // the capsules of his drawn body now: [[name, from, to, radius]]
@@ -210,11 +211,11 @@
       if (ride && under(it.o, ride)) continue;
       { let q = it.o, held = false; while (q && !held) { held = Boolean(q.userData && (q.userData.heldTool || q.userData.grips || q.userData.grip)) || /^(heatGlove|glass_tool_|glove)/.test(q.name || ''); q = q.parent; } if (held && Math.hypot(it.box.getCenter(new THREE.Vector3()).x - px, it.box.getCenter(new THREE.Vector3()).z - pz) < 2) continue; }   // (worn, or in his hands)
       if ((typeof carriedObject !== 'undefined' && carriedObject && under(it.o, carriedObject)) || under(it.o, keloGroup)) continue;
-      const trip = typeof indoorTrip !== 'undefined' && indoorTrip.active, how = ride ? 'riding' : trip && indoorTrip.seated ? 'seated' : trip && part === 'shin' && Math.abs(keloGroup.position.y - (last.y ?? keloGroup.position.y)) > 0.004 ? 'on stairs' : (typeof vehClimb !== 'undefined' && vehClimb && under(it.o, vehicleMeshes[vehClimb.id])) || (trip && indoorTrip.into && under(it.o, indoorTrip.into)) || offTruck(it.o) ? 'boarding' : lying ? 'lying' : bent && (moved < 0.01 || (trip && !indoorTrip.path)) ? 'seated' : moved < 0.002 ? 'standing' : trip && indoorTrip.path ? 'indoor walk' : keloSim.walking && !trip ? 'outdoor walk' : trip ? 'indoor script' : 'script ' + who();
+      const trip = typeof indoorTrip !== 'undefined' && indoorTrip.active, how = ride ? 'riding' : trip && indoorTrip.seated ? 'seated' : (typeof vehClimb !== 'undefined' && vehClimb && under(it.o, vehicleMeshes[vehClimb.id])) || (trip && indoorTrip.into && under(it.o, indoorTrip.into)) || offTruck(it.o) ? 'boarding' : lying ? 'lying' : bent && (moved < 0.01 || (trip && !indoorTrip.path)) ? 'seated' : moved < 0.002 ? 'standing' : trip && indoorTrip.path ? 'indoor walk' : keloSim.walking && !trip ? 'outdoor walk' : trip ? 'indoor script' : 'script ' + who();
       const site = trip && indoorTrip.site ? indoorTrip.site.key || indoorTrip.site.name : '', nm = it.name || 'unnamed ' + it.geo.type + ' in ' + (path(it.o.parent) || 'the scene');
       const c = it.box.getCenter(new THREE.Vector3()), key = [nm, it.geo.uuid, it.i, how, Math.round(px / 2), Math.round(pz / 2)].join('|');
       let h = S.hits.get(key); if (!h) S.hits.set(key, h = { what: nm + (it.name ? '' : nearBy(c)), kind: it.geo.type, mat: ((Array.isArray(it.o.material) ? it.o.material[0] : it.o.material).name || ''), size: it.box.getSize(new THREE.Vector3()).toArray().map(v => +v.toFixed(2)), copy: it.i, chain: (() => { const c = []; let q = it.o; while (q && q !== scene && c.length < 6) { c.push((q.name || q.type) + Object.keys(q.userData).slice(0, 6).join('+')); q = q.parent; } const m = Array.isArray(it.o.material) ? it.o.material[0] : it.o.material; return c.join('<') + ' #' + (m.color ? m.color.getHexString() : '') + ' op' + m.opacity + ' ' + m.type; })(), how, part, at: [px, keloGroup.position.y, pz].map(v => +v.toFixed(2)), thing: [c.x, c.y, c.z].map(v => +v.toFixed(2)), deep: 0, ms: 0, doing: '', step: S.step, floor: site });
-      if (!/^(seated|lying|boarding|on stairs)/.test(how)) event('he', px, pz, deep, ms, S.step);
+      if (!/^(seated|lying|boarding)/.test(how)) event('he', px, pz, deep, ms, S.step);
       h.ms += ms; if (deep > h.deep) { h.deep = deep; h.part = part; h.at = [px, keloGroup.position.y, pz].map(v => +v.toFixed(2)); h.doing = String(state.moodTitle || '').slice(0, 60); }
     }
     arms(ms);

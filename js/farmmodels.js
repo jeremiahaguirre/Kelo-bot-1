@@ -365,7 +365,10 @@ function farmImplementModel(key) {
         parts.len = 0.6 * U;
       }
       g.userData.key = key;
-      return g;
+      // (what never moves joined per material, and so is each wheel, boom, gang, reel and auger in itself: the sprayer alone was drawn in 105 pieces)
+      const moving = []; g.traverse(o => { if (o !== g && o.isGroup && Object.keys(o.userData).length) moving.push(o); });
+      moving.forEach(farmJoin);
+      return farmJoin(g);
     }
 
 // --- Buildings ---------------------------------------------------------------------------------------

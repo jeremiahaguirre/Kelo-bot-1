@@ -388,6 +388,12 @@ function machineCircles(def) {
 // --- Materials ------------------------------------------------------------------------------------------
 let wsGroup = null;            // the whole building (at the pad, centred)
 let wsFloor1 = null;           // floor 1 machines (full models while near)
+// The stair tower's two flights and where they start and end. (It stood 0.3 further forward: at its head there was 0.77 between
+// the rails' ends and the front glass, and he turned with a thigh and his hands in the wall)
+const WS_STAIR_X1 = -7.35, WS_STAIR_X2 = -6.55, WS_STAIR_Z0 = 6.6, WS_STAIR_Z1 = 2.7;
+const WS_STAIR_TURN = 2.32;   // his line across the landing half way (1.9 to 2.7)
+const WS_STAIR_RAIL = 0.4;    // (so much short of the floor the rails end where he comes past them)
+const WS_STAIR_HEAD = 6.8;    // his line along the head of the stairs, midway between the rails' ends (6.2) and the front glass (7.42)
 let wsFloor2 = null;           // floor 2 machines (only during a trip upstairs)
 let wsStandIns = null;
 let wsDeckMeshes = [];
@@ -907,7 +913,7 @@ function buildWorkshop3D() {
         for (let i = 0; i <= n; i++) mmBox(wsGroup, 0.05, 1.12, 0.05, yellow, x0 + (x1 - x0) * i / n, WS_F2, z0 + (z1 - z0) * i / n);
         mmBox(wsGroup, 0.02, 0.12, len, yellow, (x0 + x1) / 2, WS_F2, (z0 + z1) / 2, { ry });
       };
-      rail(deckX0 + 0.05, -hz + 0.3, deckX0 + 0.05, 6.5);   // (open where the walkway from the stairs comes on: it ran across it to the front wall)
+      rail(deckX0 + 0.05, -hz + 0.3, deckX0 + 0.05, 6.2);   // (open where the walkway from the stairs comes on: it ran across it to the front wall)
       // (open over the pallet place north of the platform: a sliding gate, js/liftpallets.js)
       const NG = LIFT_NORTH_GATE;
       rail(liftX0, liftZ0 - 0.05, NG.x0, liftZ0 - 0.05);
@@ -937,7 +943,7 @@ function buildWorkshop3D() {
       liftNorthGateBuild(3, WS_F3, yellow);
       rail3(liftX0 - 0.05, liftZ0, liftX0 - 0.05, WS_LIFT_GAP[3][0]);
       rail3(liftX0 - 0.05, WS_LIFT_GAP[3][1], liftX0 - 0.05, WS_IN.z - 0.1);
-      rail3(stairX1 + 0.05, stairZ0, stairX1 + 0.05, 6.5);   // (open at the head of the stairs: it ran on to the wall, across his way off them)
+      rail3(stairX1 + 0.05, stairZ0, stairX1 + 0.05, 6.2);   // (open at the head of the stairs: it ran on to the wall, across his way off them)
       // The stair tower: switchback steel flights from floor 1 to 2 and 2 to 3, a walkway bridge to the floor-2 deck
       const flight = (x, z0, z1, y0, y1) => {
         const n = Math.round((y1 - y0) / 0.2), dz = (z1 - z0) / n, dy = (y1 - y0) / n;
@@ -947,12 +953,12 @@ function buildWorkshop3D() {
           const st = mmBox(wsGroup, 0.05, 0.22, len, yellow, x + ox, (y0 + y1) / 2, (z0 + z1) / 2, { centre: true });
           st.rotation.x = -ang;
           // (the rails end a little short at the floors where he comes past them, from one flight to the other or off the stairs)
-          const cut = x > -6.95 || ox > 0 ? 0.25 : 0, zs = z0 > z1 ? -1 : 1, atFloor = z0 > z1 ? z0 : z1, k = cut / Math.abs(z1 - z0);
+          const cut = x > -6.95 || ox > 0 ? WS_STAIR_RAIL : 0, zs = z0 > z1 ? -1 : 1, atFloor = z0 > z1 ? z0 : z1, k = cut / Math.abs(z1 - z0);
           const hr = mmBox(wsGroup, 0.04, 0.04, len * (1 - k), yellow, x + ox, (y0 + y1) / 2 + 1.0 + (atFloor === z0 ? 1 : -1) * (y1 - y0) * k / 2, (z0 + z1) / 2 + (atFloor === z0 ? zs : -zs) * cut / 2, { centre: true });
           hr.rotation.x = -ang;
         });
       };
-      const sx1 = -7.35, sx2 = -6.55, sz0 = 6.9, sz1 = 3.0;
+      const sx1 = WS_STAIR_X1, sx2 = WS_STAIR_X2, sz0 = WS_STAIR_Z0, sz1 = WS_STAIR_Z1;
       [[WS_F1, WS_F2], [WS_F2, WS_F3]].forEach(([ya, yb]) => {
         const mid = (ya + yb) / 2;
         flight(sx1, sz0, sz1, ya, mid);
@@ -960,7 +966,7 @@ function buildWorkshop3D() {
         flight(sx2, sz1, sz0, mid, yb);
         mmBox(wsGroup, 1.6, 0.08, 0.8, 'steel', (sx1 + sx2) / 2, yb - 0.08, sz0 + 0.4);
       });
-      mmBox(wsGroup, -3.95 - sx2 + 0.4, 0.08, 0.9, 'steel', (sx2 - 0.4 - 3.95) / 2, WS_F2 - 0.08, sz0 + 0.3);
+      mmBox(wsGroup, -3.95 - sx2 + 0.4, 0.08, 1.2, 'steel', (sx2 - 0.4 - 3.95) / 2, WS_F2 - 0.08, 7.05);
       // (the inner rail ends where the deck begins: beyond it stands a column, and he comes off the walkway between the two)
       { const a = sx2 + 0.45, b = -4.75; mmBox(wsGroup, b - a, 0.05, 0.05, yellow, (a + b) / 2, WS_F2 + 1.0, sz0 - 0.15); }
       mmLabel(wsGroup, 'STAIRS  1 • 2 • 3', 1.2, 0.25, (sx1 + sx2) / 2, 2.6, 7.51, { bg: '#facc15', fg: '#111827', ry: Math.PI });
@@ -2815,14 +2821,9 @@ function wsSetDeck(opacity) {
       }
     }
 
-const WS_STAIR_X1 = -7.35;
-const WS_STAIR_X2 = -6.55;
-const WS_STAIR_Z0 = 6.9;
-const WS_STAIR_Z1 = 3.0;
-const WS_STAIR_HEAD = 7.02;   // his line along the head of the stairs, midway between the rails' ends (6.65) and the front glass (7.42)
 
 function wsStairEntry(floor) {
-      if (floor === 2) return { x: -3.43, z: 6.85 };
+      if (floor === 2) return { x: -3.43, z: 6.75 };
       if (floor === 3) return { x: -5.4, z: WS_STAIR_HEAD };
       return { x: WS_STAIR_X1, z: WS_STAIR_HEAD };
     }
@@ -2831,23 +2832,25 @@ function wsStairEntry(floor) {
 function wsStairWaypoints(fromFloor, toFloor) {
       const pts = [];
       if (fromFloor === toFloor) return pts;
+      const h = 0.1;   // (half a tread: he climbs along the line through the treads' middles)
       const push = (x, z, y, floor) => pts.push({ x, z, y, floor });
       if (toFloor > fromFloor) {
         for (let f = fromFloor; f < toFloor; f++) {
           const ya = wsFloorY(f), yb = wsFloorY(f + 1), mid = (ya + yb) / 2;
           if (f === 2) {
-            push(-4.35, 6.95, ya, 2);
+            push(-4.35, 6.8, ya, 2);
             push(WS_STAIR_X2, WS_STAIR_HEAD, ya, 2);
           }
-          push(WS_STAIR_X1, WS_STAIR_Z0, ya, f);
-          push(WS_STAIR_X1, WS_STAIR_Z1, mid, f);
-          push(WS_STAIR_X2, WS_STAIR_Z1 - 0.35, mid, f);
-          push(WS_STAIR_X2, WS_STAIR_Z1, mid, f);
-          push(WS_STAIR_X2, WS_STAIR_Z0, yb, f + 1);
+          push(WS_STAIR_X1, WS_STAIR_Z0 + h, ya, f);
+          push(WS_STAIR_X1, WS_STAIR_Z1 + h, mid, f);
+          push(WS_STAIR_X1, WS_STAIR_TURN, mid, f);   // (across the landing clear of the rails' ends)
+          push(WS_STAIR_X2, WS_STAIR_TURN, mid, f);
+          push(WS_STAIR_X2, WS_STAIR_Z1 - h, mid, f);
+          push(WS_STAIR_X2, WS_STAIR_Z0 - h, yb, f + 1);
           push(WS_STAIR_X2, WS_STAIR_HEAD, yb, f + 1);
           if (f + 1 === 2) {
-            push(-4.35, 6.95, yb, 2);
-            push(-3.43, 6.85, yb, 2);
+            push(-4.35, 6.8, yb, 2);
+            push(-3.43, 6.75, yb, 2);
           } else if (f + 1 === 3) {
             push(-5.4, WS_STAIR_HEAD, yb, 3);
           }
@@ -2856,21 +2859,22 @@ function wsStairWaypoints(fromFloor, toFloor) {
         for (let f = fromFloor; f > toFloor; f--) {
           const yb = wsFloorY(f), ya = wsFloorY(f - 1), mid = (ya + yb) / 2;
           if (f === 2) {
-            push(-4.35, 6.95, yb, 2);
+            push(-4.35, 6.8, yb, 2);
             push(WS_STAIR_X2, WS_STAIR_HEAD, yb, 2);
           } else if (f === 3) {
             push(WS_STAIR_X2, WS_STAIR_HEAD, yb, 3);
           }
-          push(WS_STAIR_X2, WS_STAIR_Z0, yb, f);
-          push(WS_STAIR_X2, WS_STAIR_Z1, mid, f);
-          push(WS_STAIR_X1, WS_STAIR_Z1 - 0.35, mid, f);
-          push(WS_STAIR_X1, WS_STAIR_Z1, mid, f);
-          push(WS_STAIR_X1, WS_STAIR_Z0, ya, f - 1);
+          push(WS_STAIR_X2, WS_STAIR_Z0 - h, yb, f);
+          push(WS_STAIR_X2, WS_STAIR_Z1 - h, mid, f);
+          push(WS_STAIR_X2, WS_STAIR_TURN, mid, f);
+          push(WS_STAIR_X1, WS_STAIR_TURN, mid, f);
+          push(WS_STAIR_X1, WS_STAIR_Z1 + h, mid, f);
+          push(WS_STAIR_X1, WS_STAIR_Z0 + h, ya, f - 1);
           push(WS_STAIR_X1, WS_STAIR_HEAD, ya, f - 1);
           if (f - 1 === 2) {
             push(WS_STAIR_X2, WS_STAIR_HEAD, ya, 2);
-            push(-4.35, 6.95, ya, 2);
-            push(-3.43, 6.85, ya, 2);
+            push(-4.35, 6.8, ya, 2);
+            push(-3.43, 6.75, ya, 2);
           }
         }
       }
@@ -2901,14 +2905,18 @@ async function wsChangeFloor(site, cur, floor, via = null) {
         if (floor > 1) workshopShowFloor(floor, true);
         tripMood(`Taking the stairs to floor ${floor}`, floor > from ? `Taking the steps up to floor ${floor}!` : `Heading down the steps to floor ${floor}.`);
         const pts = wsStairWaypoints(from, floor);
-        for (const p of pts) {
+        for (let i = 0; i < pts.length; i++) {
+          const p = pts[i];
           if (p.floor !== workshopTrip.floor) {
             workshopTrip.floor = p.floor;
             if (p.floor > 1) await wsBuildUpperAhead(p.floor);
             if (p.floor > 1) workshopShowFloor(p.floor, true);
             if (typeof wsSetDecksFor === 'function') wsSetDecksFor(p.floor);
           }
-          await tripWalk([siteToWorld(site, p.x, p.z, p.y)]);
+          // (as far as this floor's points go in one walk: he sees the turn, and the next flight, coming)
+          const on = [p];
+          while (i + 1 < pts.length && pts[i + 1].floor === p.floor) on.push(pts[++i]);
+          await tripWalk(on.map(q => siteToWorld(site, q.x, q.z, q.y)));
         }
         workshopTrip.floor = floor;
         if (typeof wsSetDecksFor === 'function') wsSetDecksFor(floor);

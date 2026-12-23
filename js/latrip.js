@@ -1115,6 +1115,8 @@ async function laArriveLA(W) {
       await laWait(500);
       await laDoors(side, true);
       laTrip.cam = null;
+      // (the card still said "On the train to LA" all the way through the station and over the footbridge)
+      state.moodTitle = 'Arriving in Los Angeles'; state.moodEmoji = '🌴';
       await laAlight(L.platformY, side);
       await laDoors(side, false);
       // the train stays in the station (its doors shut) until he goes home. Out to the street, or (half the

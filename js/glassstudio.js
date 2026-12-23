@@ -885,7 +885,7 @@ registerWorkshopMachine({
     const sF = stand('glassfurnace', T_FURNACE), sM = stand('marver', T_MARVER, [0.6, 0.8]), sG = stand('gloryhole', T_GLORY), sA = stand('annealer', T_ANNEAL);
     const benchAt = D('glassbench').at, warmerAt = D('pipewarmer').at;
     // in front of the bucket on the tool rack's right (the rack's frame x 0.3 m, its front z 0.26 m)
-    const bucketStand = (() => { const r = D('glasstools'), x = r.at.x + 0.3 * GLASS_ST_U, z = r.at.z + 0.05 * GLASS_ST_U; return { x: x + 0.3, z: z + 0.5, fx: x + 0.3, fz: z }; })();
+    const bucketStand = (() => { const r = D('glasstools'), x = r.at.x + 0.3 * GLASS_ST_U, z = r.at.z + 0.05 * GLASS_ST_U; return { x: x + 0.3, z: z + 0.62, fx: x + 0.3, fz: z }; })();
     const laidStand = { x: benchAt.x + GLASS_SPOTS.laid.butt[0] * GLASS_ST_U - GLASS_HOLD.rt, z: benchAt.z + GLASS_SPOTS.laid.butt[2] * GLASS_ST_U - 0.1 };
     const plan = {
       // (after a reload, js/machines.js wsStopsFrom: a gather not blown yet has gone cold, he takes a new one; a blown bubble is in

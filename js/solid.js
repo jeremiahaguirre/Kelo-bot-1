@@ -15,6 +15,9 @@
 const SOLID = { R: 0.3, EASE: 0.38, FOOT: 0.36, TOP: 1.62, PIECE: 0.09, SCAN_MS: 0.18, REST_MS: 300, REST_R: 12, CELL: 4, WIDE: 160, COPIES: 6000, PLAN_CELL: 0.2, PLAN_MS: 1.5, PLAN_AGAIN_MS: 2500 };
 const SOLID_COPIES = new Set(['chunkProxies', 'pictureBatches', 'shadowBatches', 'twins']);   // (the same things once more, for the graphics card)
 const SOLID_AIR = /sky|cloud|water|sea|surf|snow|rain|gull|fog|stars|moon|smoke|steam|spark|glow|beam|halo|shadow|flame|dust|debris/i;
+// Painted on a surface, not a thing: a soft shadow under a house or a tree, a mark, a pool of light. (The dark patch round his house lies flat
+// 0.67 over the ground beside it: it kept him off his own wall, and he could not reach the brush for the solar panel, BUG-334)
+function solidPaint(m) { return m.blending === THREE.MultiplyBlending || Boolean(m.transparent && m.depthWrite === false && m.polygonOffset); }
 const SOLID_PASS = [
   [/grass|tuft|meadow|flower|fern|reed|wheat|barley|canola|crop|underbrush|clover/i, 'soft plants bend aside'],
   [/^(outerLands|farLands|farmGround|choreGround|terrain|siteGround|northPatch|footprints|tracks?|road|streets?|paths?)\b/i, 'the ground itself'],
@@ -35,7 +38,7 @@ function solidThing(o) {
 function solidThingLook(o) {
       if (!o.isMesh || o.isSkinnedMesh || o.isBatchedMesh || !o.geometry || !o.geometry.attributes || !o.geometry.attributes.position) return false;
       const m = Array.isArray(o.material) ? o.material[0] : o.material;
-      if (!m || m.visible === false || m.blending === THREE.AdditiveBlending || m.side === THREE.BackSide || SOLID_AIR.test(o.name || '')) return false;
+      if (!m || m.visible === false || m.blending === THREE.AdditiveBlending || solidPaint(m) || m.side === THREE.BackSide || SOLID_AIR.test(o.name || '')) return false;
       if (m.userData && (m.userData.seasonal || m.userData.solidPass)) return false;   // (a tree's crown: twigs and needles give way, its trunk does not)
       if (o.userData.gravity !== undefined && o.userData.life !== undefined) return false;   // (drops and splinters in the air)
       if (/^(grass|flowers)$/.test(o.userData.fx || '')) return false;   // (the tufts and wild flowers round the camera have no name: they bent for nobody, and he went round them)
@@ -56,7 +59,7 @@ function solidPut(o, i, m, moved, hand = -1e9) {   // (one thing, or one copy of
       if (!g.boundingBox) g.computeBoundingBox();
       const b = _solidBox.copy(g.boundingBox).applyMatrix4(m), e = [b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z];
       // (what is nowhere, wider than any building, a big sheet laid flat, or lower than he steps is not in his way)
-      if (!e.every(Number.isFinite) || e[3] - e[0] > SOLID.WIDE || e[5] - e[2] > SOLID.WIDE) return null;
+      if (!e.every(Number.isFinite) || ((e[3] - e[0] > SOLID.WIDE || e[5] - e[2] > SOLID.WIDE) && !(o.userData && o.userData.solidWide))) return null;
       if (/Plane|Circle|Shape/.test(g.type) && e[3] - e[0] > 12 && e[5] - e[2] > 6) return null;
       const r = { o, i, b: e, m: Array.from(m.elements), geo: g, moved, hand, cells: null };
       solidCells(r, k => { let s = solid.grid.get(k); if (!s) solid.grid.set(k, s = new Set()); s.add(r); });
@@ -335,15 +338,23 @@ function solidModel(o) {
       for (let i = 0; i < 3 && o.parent && o.parent !== scene && o.parent.children.length <= 12 && !/^(farm|farm2|la-world)$/.test(o.parent.name); i++) o = o.parent;
       return o;
     }
-// Is his middle inside something closed? (faces on every side of him, close by)
+// Is his middle inside something closed? An odd number of faces whichever way he looks: to all four sides and up. (Toward +x alone the
+// ramps' coping of the rail bridge, one open mesh 359 u long, had him inside it on open ground all over the north yard: he stopped 2.1 u
+// short of the pickup's door, "I can't get over to the pickup", and its walls were none to him)
+const SOLID_WAYS = [[0, 1], [0, -1], [2, 1], [2, -1], [1, 1]];   // (axis, direction)
 function solidWithin(list, x, z, y) {
-      const h = y + (SOLID.FOOT + SOLID.TOP) / 2;
-      return list.some(r => { let n = 0; if (r.round || r.b[0] > x || r.b[3] < x || r.b[2] > z || r.b[5] < z) return false; solidTriangles(r, x, h, z, r.b[3] + 0.1, h, z, t => { if (solidRayX(t, x, h, z)) n++; }); return n % 2 === 1; });
+      const p = [x + 1.3e-4, y + (SOLID.FOOT + SOLID.TOP) / 2 + 2.1e-4, z + 1.7e-4];   // (a hair off: straight at the edge between two triangles both count)
+      return list.some(r => !r.round && r.b[0] <= x && r.b[3] >= x && r.b[2] <= z && r.b[5] >= z && SOLID_WAYS.every(([a, s]) => {
+        const lo = [...p], hi = [...p], u = (a + 1) % 3, v = (a + 2) % 3;
+        if (s > 0) hi[a] = r.b[a + 3] + 0.1; else lo[a] = r.b[a] - 0.1;
+        let n = 0; solidTriangles(r, lo[0], lo[1], lo[2], hi[0], hi[1], hi[2], t => { if (solidRayHits(t, p, a, u, v, s)) n++; });
+        return n % 2 === 1;
+      }));
     }
-function solidRayX(t, x, y, z) {   // (does the line from there toward +x go through the triangle?)
-      const s = (a, b) => (t[b + 1] - t[a + 1]) * (z - t[a + 2]) - (t[b + 2] - t[a + 2]) * (y - t[a + 1]), a = s(0, 3), b = s(3, 6), c = s(6, 0);
-      if (!((a >= 0 && b >= 0 && c >= 0) || (a <= 0 && b <= 0 && c <= 0)) || a + b + c === 0) return false;
-      return (t[6] * a + t[0] * b + t[3] * c) / (a + b + c) > x;
+function solidRayHits(t, p, a, u, v, s) {   // (does the line from p along axis a, u and v the other two, toward s go through the triangle?)
+      const e = (i, j) => (t[j + u] - t[i + u]) * (p[v] - t[i + v]) - (t[j + v] - t[i + v]) * (p[u] - t[i + u]), A = e(0, 3), B = e(3, 6), C = e(6, 0), D = A + B + C;
+      if (!((A >= 0 && B >= 0 && C >= 0) || (A <= 0 && B <= 0 && C <= 0)) || D === 0) return false;
+      return ((B * t[a] + C * t[a + 3] + A * t[a + 6]) / D - p[a]) * s > 0;
     }
 // Sitting, lying, climbing, riding, flying: his body is where that puts it, and is not kept out of what holds him
 const SOLID_SEATS = new Set(['sit', 'read', 'type', 'eat', 'sitGround', 'sleep', 'doze']);   // (js/kelo-clips.js: what he does down on a thing)
@@ -357,6 +368,18 @@ function solidFree() {
       // (down on any seat inside or in Los Angeles: held off it by the seat itself he sat in the air 40 cm beside a table's chair, BUG-259)
       const sits = typeof keloClip !== 'undefined' && SOLID_SEATS.has(keloClip.req);
       return Boolean(trip && (trip.ride || trip.rideTail > 0 || (trip.pose && !trip.path && (trip.seated || sits))));
+    }
+// Where he can stand for work at (x, z), facing face: there, or where the thing itself keeps him off it the nearest spot he may stand on,
+// straight back from it before any other (so that his hands still come to it). At most 0.6 u away; null: nowhere near
+function solidStandSpot(x, z, face = null) {
+      if (solid.pass < 2 || window.KELO_SOLID_OFF || (indoorTrip.active && indoorTrip.pos)) return { x, z };
+      const y = keloFloorAt(x, z), list = solidAround(x, z, y, 1.4), free = (a, b) => solidRoom(list, a, b, y, SOLID.R + 0.02).d >= SOLID.R + 0.02 && !solidWithin(list, a, b, y);
+      if (free(x, z)) return { x, z };
+      for (let d = 0.1; d <= 0.61; d += 0.1) {
+        const k0 = face === null ? 0 : face + Math.PI;
+        for (let i = 0; i < 12; i++) { const a = k0 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI / 6, p = { x: x + Math.sin(a) * d, z: z + Math.cos(a) * d }; if (free(p.x, p.z)) return p; }
+      }
+      return null;
     }
 // Outdoors: what he walks up to is itself a solid thing (his bed, a wall, a machine): beside it is there. How near counts, for
 // js/scene.js arrivalRadius: the nearest spot he can stand on, and an arm's length (the planner's squares are 0.75 wide)
@@ -685,7 +708,7 @@ function solidTileWhat(i, j, own) {   // the still things over a tile
       const T = SOLID_YARD.TILE, C = SOLID.CELL, out = new Set();
       for (let a = Math.floor(i * T / C); a < (i + 1) * T / C; a++) for (let b = Math.floor(j * T / C); b < (j + 1) * T / C; b++) {
         const s = solid.grid.get(a * 100003 + b);
-        if (s) for (const r of s) if (!out.has(r) && (solid.frames - r.moved > SOLID_YARD.STILL || solidYard.known.has(r) || solidYard.doors.size && solidDoor(r.o) || (solid.frames - r.moved > 8 && solidVehicle(r.o))) && !solidDoorLets(r) && solidShown(r.o) && !solidIsOwn(r.o, own)) out.add(r);
+        if (s) for (const r of s) if (!out.has(r) && (solid.frames - r.moved > SOLID_YARD.STILL || solidYard.known.has(r) || solidYard.doors.size && solidDoor(r.o) || (solid.frames - r.moved > 8 && solidVehicle(r.o))) && !solidDoorLets(r) && solidShown(r.o) && !solidIsOwn(r.o, own) && !(solid.inOf && solid.inOf.has(solidModel(r.o)))) out.add(r);   // (what he stands in: as in solidAround)
       }
       return out;
     }
@@ -695,15 +718,17 @@ function* solidTileSteps(i, j, what) {
       const known = worldObstacles.filter(o => !o.drawn && Math.hypot(o.x - mx, o.z - mz) < (o.r || 0) + T);
       yield;
       for (let x0 = i * T; x0 < (i + 1) * T; x0 += W) for (let z0 = j * T; z0 < (j + 1) * T; z0 += W) {
-        const g = keloFloorAt(x0 + W / 2, z0 + W / 2), y0 = g + SOLID.FOOT, y1 = g + SOLID.TOP;
+        const g = keloFloorAt(x0 + W / 2, z0 + W / 2), y0 = g + SOLID.FOOT, y1 = Math.max(g, keloFloorAt(x0 + 0.2, z0 + 0.2), keloFloorAt(x0 + W - 0.2, z0 + 0.2), keloFloorAt(x0 + 0.2, z0 + W - 0.2), keloFloorAt(x0 + W - 0.2, z0 + W - 0.2)) + SOLID.TOP;
         for (const r of what) {
           if (r.b[0] > x0 + W || r.b[3] < x0 || r.b[2] > z0 + W || r.b[5] < z0 || r.b[1] > y1 || r.b[4] < y0) continue;
           solidTriangles(r, x0, y0, z0, x0 + W, y1, z0 + W, t => {
             const u1 = Math.floor(Math.min(x0 + W - 1e-6, Math.max(t[0], t[3], t[6])) / C), v0 = Math.floor(Math.max(z0, Math.min(t[2], t[5], t[8])) / C), v1 = Math.floor(Math.min(z0 + W - 1e-6, Math.max(t[2], t[5], t[8])) / C);
             for (let u = Math.floor(Math.max(x0, Math.min(t[0], t[3], t[6])) / C); u <= u1; u++) for (let v = v0; v <= v1; v++) {
               const k = u * 100003 + v; if (full.has(k)) continue;
-              const q = solidNearest(t, (u + 0.5) * C, (v + 0.5) * C, y0, y1); if (!q) return;
-              if (q.d < C * 0.6) full.add(k);
+              const x = (u + 0.5) * C, z = (v + 0.5) * C; let q = solidNearest(t, x, z, y0, g + SOLID.TOP); const near = q && q.d < C * 0.6; if (!near && y1 <= g + SOLID.TOP + 0.1) continue;
+              // (a floor that is higher here than in the square's middle, the dock's deck over the water, is what he stands on, no wall)
+              const f = keloFloorAt(x, z); if (f > g + 0.1) { q = solidNearest(t, x, z, f + SOLID.FOOT, f + SOLID.TOP); if (!q || q.d >= C * 0.6) continue; } else if (!near) continue;
+              full.add(k);
             }
           });
           yield;
@@ -739,7 +764,7 @@ function solidYardClear() {
       if (solidYard.put) { worldObstacles = worldObstacles.filter(o => !o.drawn); solidYard.put = 0; }
     }
 function* solidYardSteps(p) {
-      const T = SOLID_YARD.TILE, Y = solidYard, own = solidOwn().concat(solid.inOf ? [...solid.inOf] : []);
+      const T = SOLID_YARD.TILE, Y = solidYard, own = solidOwn();
       if (typeof vehicleMeshes !== 'undefined') { const boxed = new Set(worldObstacles.map(o => o.parkedMachine)); for (const id in vehicleMeshes) if (vehicleMeshes[id] && boxed.has(id)) own.push(vehicleMeshes[id]); }   // (parked heavy machines have boxes of their own, js/machinepark.js; a farm tractor, a car or a bicycle has none and is drawn in here)
       let changed = false; const next = new Map();
       for (const [k, t] of Y.tiles) { if (Math.hypot((t.i + 0.5) * T - p.x, (t.j + 0.5) * T - p.z) < SOLID_YARD.FAR) next.set(k, t); else if (t.list.length) changed = true; }

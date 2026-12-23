@@ -31,6 +31,29 @@ describe('the oil change things at rest', () => {
       oilStillOn(); o.push(oilStill.g === a); oilKit.root.children[0].material.normalMap = new THREE.Texture(); oilStillOn(); o.push(oilStill.g === a, oilStill.g.visible, oilStill.g.children.length); return o`);
     assert.deepEqual(r, [2, 0.5, 0.9, 0.1, true, true, false, true, 3]);
   });
+  it('a shape laid out anew (its surface at real size, js/surfaces.js surfaceFitMesh) makes it anew; one-sided things stay one-sided', () => {
+    const r = J(`stillKit(); oilStillOn(); const a = oilStill.g; const b = oilKit.root.children[0], q = b.geometry.clone(); q.attributes.uv.setXY(0, 7, 9); b.geometry = q; oilStillOn(); const o = [oilStill.g === a, oilStill.g.children[0].geometry.attributes.uv.getX(0)];
+      oilKit.root.children[1].material.side = THREE.DoubleSide; oilStillOn(); o.push(oilStill.g.children.filter(m => !m.castShadow).map(m => [m.material.side, m.geometry.index.count / 3])); return o`);
+    assert.deepEqual(r, [false, 7, [[0, 120], [2, 12]]]);
+  });
+});
+
+describe('the oil change things made while he plays', () => {
+  it('first drawn joined: hidden till then, and shown as they are at once when a visit or a job begins', async () => {
+    const r = JSON.parse(await run(`(async () => { const keep = { renderer, oilKitMake, oilPanAsLeft }; let ready = null;
+      const rest = async n => { for (let i = 0; i < n; i++) await Promise.resolve(); }, out = [];
+      const fresh = () => { stillKit(); const k = oilKit; oilKit = null; oilKitLoading = null; oilUnseen = false; oilStillBusy = null; oilKitMake = async () => k; oilPanAsLeft = () => {}; return k; };
+      renderer = { getRenderTarget: () => null, setRenderTarget() {}, compileAsync: () => new Promise(q => { ready = q; }) };
+      try {
+        let k = fresh(); const p = oilKitBuild(); await rest(8); await p; await rest(40);
+        out.push(['joined, its shader not ready', k.root.visible, Boolean(oilStill && oilStill.g.visible)]); ready(); await rest(20);
+        out.push(['ready', k.root.visible, oilStill.g.visible, oilUnseen, oilStill.g.children.map(q => q.geometry.index.count / 3)]); oilStillOff(); out.push(['a visit', k.root.visible, oilStill.g.visible]);
+        k = fresh(); await oilKitBuild(); await rest(40); oilStillOff(); out.push(['needed before it is ready', k.root.visible, oilStill.g.visible]); wnTrip.active = true; ready(); await rest(20); out.push(['and its shader comes during the visit', k.root.visible, oilStill.g.visible]); wnTrip.active = false;
+        k = fresh(); wnTrip.active = true; await oilKitBuild(); await rest(40); out.push(['made during a visit', k.root.visible, Boolean(oilStill)]); wnTrip.active = false;
+      } finally { renderer = keep.renderer; oilKitMake = keep.oilKitMake; oilPanAsLeft = keep.oilPanAsLeft; oilKitLoading = null; oilUnseen = false; }
+      return JSON.stringify(out); })()`));
+    assert.deepEqual(r, [['joined, its shader not ready', false, false], ['ready', false, true, false, [132, 132]], ['a visit', true, false], ['needed before it is ready', true, false], ['and its shader comes during the visit', true, false], ['made during a visit', true, false]]);
+  });
 });
 
 describe('the oil change things made while he plays', () => {

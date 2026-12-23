@@ -353,8 +353,8 @@ registerGoalTemplate('hobby-mastery', {
 registerGoalTemplate('deep-dive', {
   emoji: '📚', base: 0.3,
   keywords: /\b(read\w*|learn\w*|history|how|why|science|theory|wikipedia|article)\b/i,
-  title: p => `Become an expert on ${String(p.topic).toLowerCase()}`,
-  why: p => `I read about ${String(p.topic).toLowerCase()} and one article was not enough`,
+  title: p => `Become an expert on ${typeof keloTopicName === 'function' ? keloTopicName(String(p.topic).toLowerCase()) : String(p.topic).toLowerCase()}`,
+  why: p => `I read about ${typeof keloTopicName === 'function' ? keloTopicName(String(p.topic).toLowerCase()) : String(p.topic).toLowerCase()} and one article was not enough`,
   params: ({ signals }) => {
     const topic = ((state.webHistory || []).map(w => w.query).find(q => q && q.length > 3 && q.length < 50) || (state.curiosityQueue || [])[0] || '').trim();
     if (!topic) return null;

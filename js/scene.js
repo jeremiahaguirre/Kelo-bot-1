@@ -2535,6 +2535,7 @@ const footLake = { key: '', depth: null, cols: 0, rows: 0 };
 let footLakeOff = false;   // (looking again without the rule, when it leaves no way at all)
 function footLakeDepth(x, z) {
       if (z <= FOOT_LAKE_Z || x < PATH_MIN_X || x > PATH_MAX_X) return -1;   // (past the grid's sides: no rule)
+      if (footOnDock({ x, z })) return -1;
       const L = footLake, fills = (typeof state !== 'undefined' && state.landFills) || [];
       let key = fills.length;
       for (const f of fills) key += (f.volume || 0) * 1.37 + (f.done ? 0.5 : 0);
@@ -2548,12 +2549,14 @@ function footLakeDepth(x, z) {
       const c = u | 0, r = v | 0, fu = u - c, fv = v - r, i = r * L.cols + c, D = L.depth;
       return (D[i] * (1 - fu) + D[i + 1] * fu) * (1 - fv) + (D[i + L.cols] * (1 - fu) + D[i + L.cols + 1] * fu) * fv;
     }
+function footOnDock(p) { return typeof dockDeckTopAt === 'function' && dockDeckTopAt(p.x, p.z) !== null; }
 // How deep he may go on this walk (Infinity: no rule)
 function footWetLimit(from, to) {
       if (footLakeOff || (from.z <= FOOT_LAKE_Z && to.z <= FOOT_LAKE_Z) || (typeof state !== 'undefined' && state.riding) || (typeof laIsAway === 'function' && laIsAway())) return Infinity;
       const iced = typeof lakeFrozen === 'function' && lakeFrozen();
       if (iced && typeof iceKnownSafeNow === 'function' && iceKnownSafeNow()) return Infinity;
-      const lim = iced ? FOOT_ICE : FOOT_WET, at = footLakeDepth(from.x, from.z);
+      // (onto the dock and off it by its boards from the beach, never up or down its side out of the water)
+      const lim = iced ? FOOT_ICE : (footOnDock(to) || footOnDock(from)) && footLakeDepth(to.x, to.z) < 0 ? 0.12 : FOOT_WET, at = footLakeDepth(from.x, from.z);
       // (to a place on the ice he goes along the shore too, and out only close to it: footNearGoal)
       if (footLakeDepth(to.x, to.z) >= lim && !(iced && footLakeDepth(to.x, to.z) < FOOT_WET)) return Infinity;
       if (at < lim) return lim;
@@ -2672,9 +2675,11 @@ function pathOffGrid(p) {
 function pathGridEdge(p) {
       const e = { x: Math.max(PATH_MIN_X + 0.6, Math.min(PATH_MAX_X - 0.6, p.x)), z: Math.max(PATH_MIN_Z + 0.6, Math.min(PATH_MAX_Z - 0.6, p.z)) };
       // (in a fence there: along the edge to the nearest open spot. Level with the north yard's fence every walk to beyond it gave up)
-      if (pointBlocked(e.x, e.z, p)) for (let d = PATH_CELL; d < 9; d += PATH_CELL) for (const s of [-1, 1]) {
+      // (and from the ground not to a spot up on the rail bridge's ramp)
+      const high = q => typeof railBridgePlan !== 'undefined' && !railBridgePlan && !railBridgeUp(p) && railBridgeUp(q);
+      if (pointBlocked(e.x, e.z, p) || high(e)) for (let d = PATH_CELL; d < 9; d += PATH_CELL) for (const s of [-1, 1]) {
         const q = e.x !== p.x ? { x: e.x, z: e.z + s * d } : { x: e.x + s * d, z: e.z };
-        if (!pathOffGrid(q) && !pointBlocked(q.x, q.z, p)) return q;
+        if (!pathOffGrid(q) && !pointBlocked(q.x, q.z, p) && !high(q)) return q;
       }
       return e;
     }
@@ -2818,7 +2823,7 @@ function pathOffGridLeg(from, to) {
 // The same leg looked for a little at a time (60 to 90 ms when there is no way), kept for the findPath that needs it next: for a
 // planner that has the time (js/pushroute.js)
 let pathLegsKept = [];
-function pathLegKey(from, to) { return `${from.x},${from.z},${to.x},${to.z},${footWetLimit(from, to)},${obstacleSignature()}`; }
+function pathLegKey(from, to) { return `${from.x},${from.z},${to.x},${to.z},${footWetLimit(from, to)},${typeof railBridgePlan !== 'undefined' && railBridgePlan},${obstacleSignature()}`; }
 function* pathLegAhead(from, to) {
       const a = pathOffGrid(from), b = pathOffGrid(to);
       for (const [p, q] of a && b ? [[from, to]] : a ? [[from, pathGridEdge(from)]] : b ? [[pathGridEdge(to), to]] : []) {
@@ -3050,6 +3055,8 @@ function walkReaches(to, from = null) {
     }
 function findPath(from, to) {
       currentPathPartial = false;
+      const over = typeof railBridgeWay === 'function' ? railBridgeWay(from, to) : null;   // (up on the rail bridge, js/railbridge.js)
+      if (over) return over;
       const pass = pathPassRoute(from, to);
       if (pass) {
         const first = findPath(from, pass[0]);
@@ -3061,6 +3068,8 @@ function findPath(from, to) {
       // (straight there, unless a good deal of it is snow: then the search weighs it against the roads)
       if (segmentClear(from.x, from.z, to.x, to.z, to) && !(snow && pathSnowLine(from.x, from.z, to.x, to.z, snow) > straight + 6)) return [{ x: to.x, z: to.z }];
       if (pathOffGrid(from) && pathOffGrid(to)) {
+        // (round something small close by: a step aside. Against his parked bicycle only the widest of the turns below was clear, 22 u out and back)
+        if (straight < 24 && !(typeof state !== 'undefined' && state.riding)) { const near = pathLegSearch(from, to, 8, PATH_FINE, true); if (!near.partial) return near.path; }
         const mx = (from.x + to.x) / 2, mz = (from.z + to.z) / 2;
         const dx = to.x - from.x, dz = to.z - from.z, len = Math.hypot(dx, dz) || 1;
         const px = -dz / len, pz = dx / len;
@@ -3269,9 +3278,12 @@ function pathSqueezeOut(from, to) {
       const near = worldObstacles.filter(o => !obstacleHoldsTarget(o, to) && obstacleProbe(o, from.x, from.z).d < SQUEEZE_REACH + 1)
         .map(o => ({ o, d0: obstacleProbe(o, from.x, from.z).d }));
       const M = Math.ceil(SQUEEZE_REACH / SQUEEZE_CELL), W = 2 * M + 1, at = i => ({ x: from.x + (i % W - M) * SQUEEZE_CELL, z: from.z + (((i / W) | 0) - M) * SQUEEZE_CELL });
-      const clear = (p, R) => near.every(n => obstacleProbe(n.o, p.x, p.z).d >= Math.min(R, n.d0 - 0.02));
+      // (what js/solid.js lists as drawn is as near as his body really comes: no thinner past that. He was sent between a stack's legs, and stood)
+      const clear = (p, R) => near.every(n => obstacleProbe(n.o, p.x, p.z).d >= Math.min(n.o.drawn ? KELO_RADIUS : R, n.d0 - 0.02));
+      // (with all of his room, but for the first step: close by a wall he had it all along that wall, and stood there, BUG-322)
+      const whole = (p, R) => near.every(n => { const d = obstacleProbe(n.o, p.x, p.z).d; return d >= R || (d >= n.d0 - 0.02 && Math.hypot(p.x - from.x, p.z - from.z) < 0.6); });
       // every spot he can get to from here with this much room, nearest first
-      const flood = R => {
+      const flood = (R, clear) => {
         const came = new Int32Array(W * W).fill(-2), start = M * W + M, list = [start];
         came[start] = -1;
         for (let k = 0; k < list.length; k++) {
@@ -3284,8 +3296,8 @@ function pathSqueezeOut(from, to) {
         }
         return { came, list };
       };
-      if (flood(KELO_RADIUS).list.some(i => { const p = at(i); return Math.hypot(p.x - from.x, p.z - from.z) > 2.5; })) return null;
-      const { came, list } = flood(SQUEEZE_RADIUS), tried = [];
+      if (flood(KELO_RADIUS, whole).list.some(i => { const p = at(i); return Math.hypot(p.x - from.x, p.z - from.z) > 2.5; })) return null;
+      const { came, list } = flood(SQUEEZE_RADIUS, clear), tried = [];
       for (const i of list) {
         const p = at(i);
         if (near.some(n => obstacleProbe(n.o, p.x, p.z).d < KELO_RADIUS + PATH_MARGIN) || tried.some(t => Math.hypot(t.x - p.x, t.z - p.z) < 1)) continue;
@@ -3295,7 +3307,11 @@ function pathSqueezeOut(from, to) {
           const steps = [];
           for (let k = i; k !== -1; k = came[k]) steps.unshift(at(k));
           walkSqueezeTo = p;
-          return [...steps.filter((s, k) => k && (k % 2 === 0 || k === steps.length - 1)), ...on];
+          // (straight from corner to corner: step by step on the grid he turned at every hand's breadth, 7 s for 3.4 u)
+          const line = (a, b) => { const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.07); for (let q = 1; q <= n; q++) if (!clear({ x: a.x + (b.x - a.x) * q / n, z: a.z + (b.z - a.z) * q / n }, SQUEEZE_RADIUS)) return false; return true; };
+          const way = [];
+          for (let k = 0; k < steps.length - 1;) { let e = steps.length - 1; while (e > k + 1 && !line(steps[k], steps[e])) e--; way.push(steps[e]); k = e; }
+          return [...way, ...on];
         }
         if (tried.length >= 4) break;
       }
@@ -3305,14 +3321,16 @@ function pathSqueezeOut(from, to) {
 
 // Direction toward the next waypoint, recomputing the path when the target or the world changes
 function nextPathDirection(px, pz, target, dt = 0) {
-      // Boats and aircraft go straight; there is nothing to walk around out there
+      // Aircraft go straight, and boats but for what floats in their way
       if (state.riding && (state.ridingMode === 'water' || state.ridingMode === 'air')) {
-        const dx = target.x - px, dz = target.z - pz, len = Math.hypot(dx, dz) || 1;
+        const to = state.ridingMode === 'water' && typeof boatNextPoint === 'function' ? boatNextPoint(px, pz, target) : target;   // (round what floats there, js/vehicles.js)
+        const dx = to.x - px, dz = to.z - pz, len = Math.hypot(dx, dz) || 1;
         return [dx / len, dz / len];
       }
       pathTripTrack(px, pz, target);
       const goal = walkGoalFor(target, { x: px, z: pz });
-      const key = `${goal.x.toFixed(2)},${goal.z.toFixed(2)},${obstacleSignature()}`;
+      // (off the rail bridge, or onto it: what is in his way is another)
+      const key = `${goal.x.toFixed(2)},${goal.z.toFixed(2)},${obstacleSignature()}${typeof railBridgeUp === 'function' && railBridgeUp({ x: px, z: pz }) ? ',up' : ''}`;
       // ...and when he was put somewhere else since the last step (a scripted move, a vehicle ride)
       const moved = !pathLastPos || Math.hypot(px - pathLastPos.x, pz - pathLastPos.z) > 1.5;
       pathLastPos = { x: px, z: pz };

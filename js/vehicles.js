@@ -234,7 +234,10 @@ function registerVehicle(name) {
       const rotY = slot[2] !== undefined ? slot[2] : (type.mode === 'water' ? BOAT_ROT_Y : 0);
       // New vehicles arrive with a little fuel, enough to get to the pump, as from a dealer (BUG-297; aircraft and the
       // balloon empty: js/knowhow.js); electric scooters arrive charged at the dock
-      const v = { id: 'veh-' + Date.now() + '-' + Math.floor(Math.random() * 1000), name, kind: type.kind, x, z, rotY, load: 0, fuel: type.mode === 'air' ? 0 : VEHICLE_FUEL_NEW, wear: 0 };
+      // (two vehicles that came in the same millisecond could draw the same number: each was taken for the other when it was parked)
+      let n = Math.floor(Math.random() * 1000), id;
+      do id = 'veh-' + Date.now() + '-' + n++; while (state.vehicles.some(o => o.id === id));
+      const v = { id, name, kind: type.kind, x, z, rotY, load: 0, fuel: type.mode === 'air' ? 0 : VEHICLE_FUEL_NEW, wear: 0 };
       if (type.kind === 'scooter') { v.charge = 100; v.plugged = true; }
       state.vehicles.push(v);
       state.unstoredItems = state.unstoredItems.filter(n => n !== name);
@@ -516,8 +519,13 @@ function reparkOldVehicles() {
 
 // The dock's boards: he walks on them (js/scene.js keloFloorAt); his feet were 0.38 u down in them, on the beach below
 const DOCK_DECK = { x: 2.1, len: 8.5, z0: 13.0, z1: 14.92, top: 0.225 };
+// The boards from the beach out to it, as wide as the dock: moved out with the shore it stood 2.5 u off the beach, he waded to it
+// and could not get up (0.84 u over his feet), so he never rowed out
+// (its foot lies on the dry gravel, 4 cm of board, and it rises 3 degrees to the deck)
+const DOCK_WAY = { half: 0.96, z0: 9.3, y0: 0.07 };
 function dockDeckTopAt(x, z) {
-      return dockGroup && Math.abs(x - DOCK_DECK.x) <= DOCK_DECK.len / 2 && z >= DOCK_DECK.z0 && z <= DOCK_DECK.z1 ? DOCK_DECK.top : null;
+      if (!dockGroup || z > DOCK_DECK.z1 || z < DOCK_WAY.z0 || Math.abs(x - DOCK_DECK.x) > (z >= DOCK_DECK.z0 ? DOCK_DECK.len / 2 : DOCK_WAY.half)) return null;
+      return z >= DOCK_DECK.z0 ? DOCK_DECK.top : DOCK_WAY.y0 + (DOCK_DECK.top - DOCK_WAY.y0) * (z - DOCK_WAY.z0) / (DOCK_DECK.z0 - DOCK_WAY.z0);
     }
 function buildDock3D() {
       dockGroup = new THREE.Group();
@@ -532,6 +540,17 @@ function buildDock3D() {
         const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.0, 8), wood);
         post.position.set(-1.9 + i * 1.6, -0.2, pz);
         dockGroup.add(post);
+      });
+      // (single boards across, with a finger's gap, on two bearers that lie on the beach and on posts in the water)
+      const G = DOCK_WAY, run = DOCK_DECK.z0 - G.z0, tilt = Math.atan2(DOCK_DECK.top - G.y0, run), n = Math.round(run / 0.24), step = run / n, long = run / Math.cos(tilt);
+      for (let i = 0; i < n; i++) {
+        const z = G.z0 + (i + 0.5) * step, board = new THREE.Mesh(new THREE.BoxGeometry(G.half * 2, 0.06, step - 0.02), wood);
+        board.position.set(DOCK_DECK.x, dockDeckTopAt(DOCK_DECK.x, z) - 0.03, z); board.rotation.x = -tilt; dockGroup.add(board);
+      }
+      [-1, 1].forEach(s => {
+        const x = DOCK_DECK.x + s * (G.half - 0.12), bearer = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.14, long), wood);
+        bearer.position.set(x, (G.y0 + DOCK_DECK.top) / 2 - 0.13, G.z0 + run / 2); bearer.rotation.x = -tilt; dockGroup.add(bearer);
+        [10.6, 11.9].forEach(z => { const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.0, 8), wood); post.position.set(x, -0.42, z); dockGroup.add(post); });
       });
       scene.add(dockGroup);
     }
@@ -2069,6 +2088,84 @@ function boatPierStanding() {
         return Boolean(lt && ((lt.megaProgress && lt.megaProgress.ferry_pier > 0) || (lt.megaCompleted || []).includes('ferry_pier')));
       } catch (e) { return false; }
     }
+// Where Ogopogo swims to and fro, js/scene.js: 6 u each way about (6, 27), itself 5.7 u to each side. All of it is in the way, wherever it
+// is just now: it swam into the boat's side
+const BOAT_OGOPOGO = { x0: -5.7, x1: 17.7, z0: 26, z1: 28 };
+// Round what floats or stands in the water ahead (Ogopogo, a moored boat, a buoy, a pile): boats go straight, and rowed up to it, stopped
+// and never came on. The next point to row for: the target itself, or the first corner of the shortest way round it
+const BOAT_AHEAD = 16, BOAT_BY = { near: 3.3, round: [3.7, 6] }, boatSteer = { at: -1e9, id: null, key: '', p: null, back: null, things: null };
+function boatThings(x, z, r) {   // (what one model draws is one thing: { x0, x1, z0, z1 })
+      if (typeof vsReady !== 'function' || !vsReady()) return [];
+      const own = [vehicleMeshes[state.riding], keloGroup], by = new Map();
+      for (const q of vsRecsOver(x - r, z - r, x + r, z + r, WATER_LEVEL)) {
+        const b = q.b; if (b[4] < WATER_LEVEL + 0.05 || b[1] > WATER_LEVEL + 2 || b[3] - b[0] > 30 || b[5] - b[2] > 30) continue;
+        let top = q.o, mine = false; for (let o = q.o; o && o !== scene; o = o.parent) { if (own.includes(o)) mine = true; if (o.parent && o.parent !== scene && !o.parent.isScene) top = o.parent; }
+        if (mine) continue;
+        if (typeof ogopogoGroup !== 'undefined' && top === ogopogoGroup) { by.set('ogopogo', { top, ...BOAT_OGOPOGO }); continue; }
+        const near = [...by.values()].find(t => t.top === top && b[0] < t.x1 + 4 && b[3] > t.x0 - 4 && b[2] < t.z1 + 4 && b[5] > t.z0 - 4);
+        if (near) { near.x0 = Math.min(near.x0, b[0]); near.x1 = Math.max(near.x1, b[3]); near.z0 = Math.min(near.z0, b[2]); near.z1 = Math.max(near.z1, b[5]); }
+        else by.set(q, { top, x0: b[0], x1: b[3], z0: b[2], z1: b[5] });
+      }
+      for (const v of state.vehicles) {   // (his other boats)
+        const m = v.id !== state.riding && (vehicleTypeFor(v.name) || {}).mode === 'water' && vehicleMeshes[v.id]; if (!m || Math.hypot(m.position.x - x, m.position.z - z) > r + 4) continue;
+        const c = Math.abs(Math.cos(m.rotation.y)), s = Math.abs(Math.sin(m.rotation.y)), hx = 3.2 * c + 1.1 * s, hz = 3.2 * s + 1.1 * c; by.set(v.id, { x0: m.position.x - hx, x1: m.position.x + hx, z0: m.position.z - hz, z1: m.position.z + hz });
+      }
+      return [...by.values()];
+    }
+// How far along a to b (0 to 1) it comes into the box t with m round it; Infinity: it does not
+function boatInto(a, b, t, m) {
+      let k0 = 0, k1 = 1;
+      for (const [p, d, lo, hi] of [[a.x, b.x - a.x, t.x0 - m, t.x1 + m], [a.z, b.z - a.z, t.z0 - m, t.z1 + m]]) {
+        if (Math.abs(d) < 1e-9) { if (p <= lo || p >= hi) return Infinity; continue; }
+        k0 = Math.max(k0, Math.min((lo - p) / d, (hi - p) / d)); k1 = Math.min(k1, Math.max((lo - p) / d, (hi - p) / d));
+      }
+      return k0 < k1 ? k0 : Infinity;
+    }
+function boatInBox(p, t, m) { return p.x > t.x0 - m && p.x < t.x1 + m && p.z > t.z0 - m && p.z < t.z1 + m; }
+function boatRoundPoint(from, to, things, wet) {
+      const N = BOAT_BY.near, off = (p, t) => Math.max(t.x0 - p.x, p.x - t.x1, t.z0 - p.z, p.z - t.z1);
+      // (half its length to spare, for its ends swing out as it turns; nearer than that already, or bound for a place beside it as his berth
+      // by the dock is: no nearer than there)
+      const list = things.map(t => ({ ...t, m: Math.min(N, off(from, t) - 0.05, off(to, t) - 0.05) })).filter(t => t.m > 0), clear = (a, b) => !list.some(t => boatInto(a, b, t, t.m) < Infinity);
+      if (clear(from, to)) return to;
+      // The shortest way over the corners of what stands there, close by and with more room
+      const P = [{ ...from, d: 0 }, { ...to, d: Infinity }];
+      for (const t of list) for (const R of BOAT_BY.round) for (const x of [t.x0 - R, t.x1 + R]) for (const z of [t.z0 - R, t.z1 + R]) if (wet(x, z) && !list.some(q => boatInBox({ x, z }, q, q.m))) P.push({ x, z, d: Infinity });
+      for (;;) {
+        let c = null; for (const q of P) if (!q.done && q.d < Infinity && (!c || q.d < c.d)) c = q;
+        if (!c) return to;
+        if (c === P[1]) { while (c.by !== P[0]) c = c.by; return { x: c.x, z: c.z }; }
+        c.done = true;
+        for (const q of P) { if (q.done) continue; const d = c.d + Math.hypot(q.x - c.x, q.z - c.z) + 0.5; if (d < q.d && (c !== P[0] || Math.hypot(q.x - c.x, q.z - c.z) > 0.3) && clear(c, q)) { q.d = d; q.by = c; } }
+      }
+    }
+// Held, its bow at something: after two seconds he backs water, half its length, and rows on round it from there
+const BOAT_BACK = { MS: 2000, FAR: 3 };
+function boatHeld(ms) {
+      const B = boatSteer; if (B.back) { B.back = null; return true; }   // (something astern too: ahead again)
+      if (ms < BOAT_BACK.MS) return false;
+      B.back = { id: state.riding, x: state.botPos.x, z: state.botPos.z }; return true;
+    }
+function boatBackStep(p) {
+      const B = boatSteer, b = B.back; if (!b) return null;
+      if (b.id !== state.riding || Math.hypot(p.x - b.x, p.z - b.z) >= BOAT_BACK.FAR) { B.back = null; B.at = -1e9; return null; }
+      return { rev: true, rateCap: 0.05, creep: 0.8, hold: false };
+    }
+// Water under the whole of a boat that turns there (its corner by Ogopogo's east end lay over the rocks of the shore)
+function boatAfloatAt(x, z) { return [[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]].every(([a, b]) => getAnalyticalGroundHeight(x + a, z + b) < WATER_LEVEL - 0.45); }
+// How fast he rows with something near: easy beside it, for at speed the boat turns too wide to follow its way round
+function boatCap(p) {
+      const B = boatSteer; if (B.id !== state.riding || !B.things) return Infinity;
+      let d = Infinity; for (const t of B.things) d = Math.min(d, Math.hypot(Math.max(t.x0 - p.x, 0, p.x - t.x1), Math.max(t.z0 - p.z, 0, p.z - t.z1)));
+      return Math.max(1.2, 1.2 + (d - BOAT_BY.near) * 0.6);
+    }
+function boatNextPoint(x, z, target) {
+      const B = boatSteer, now = performance.now(), key = target.x.toFixed(1) + ',' + target.z.toFixed(1);
+      if (B.id === state.riding && B.key === key && now - B.at < 250 && now >= B.at) return B.p || target;
+      const things = boatThings(x, z, BOAT_AHEAD), p = boatRoundPoint({ x, z }, target, things, boatAfloatAt);
+      Object.assign(B, { at: now, id: state.riding, key, p: p === target ? null : p, things });
+      return p;
+    }
 async function goBoating(originLabel = 'Out on the Lake') {
       const boat = findVehicle('boat');
       if (!boat || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
@@ -2087,7 +2184,8 @@ async function goBoating(originLabel = 'Out on the Lake') {
         const pier = typeof window !== 'undefined' && window.keloFerryPierBox && boatPierStanding() ? window.keloFerryPierBox : null;
         const maxX = pier ? Math.min(20, pier.x0 - 1) : 20;
         // (as far out from the shore as ever, the new one too)
-        const spots = Array.from({ length: 3 }, () => { const x = randRange(-20, maxX); return { x, z: Math.min(36, siteLakeZ(x, randRange(14, 32))) }; });
+        // (none where Ogopogo swims to and fro, js/scene.js, or right beside something: he would wait there, or run up to it)
+        const spots = Array.from({ length: 3 }, () => { let p; for (let i = 0; i < 40; i++) { const x = randRange(-20, maxX); p = { x, z: Math.min(36, siteLakeZ(x, randRange(14, 32))) }; if (!boatInBox(p, BOAT_OGOPOGO, 3) && !boatThings(p.x, p.z, 4).length) break; } return p; });
         if ((await driveVehicle(boat, spots[0], `Rowing the ${boat.name.replace(/^(an?|the)\s+/i, '')} out onto the lake`, { afloatOk: true })) === false) return false;
         for (const s of spots.slice(1)) {
           state.riding = boat.id;

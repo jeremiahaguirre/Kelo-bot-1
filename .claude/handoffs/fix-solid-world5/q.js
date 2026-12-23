@@ -1,0 +1,5 @@
+state.unlockedFeatures={...(state.unlockedFeatures||{}),laExpansion:{at:Date.now(),via:'test'}};await wait(6000);await ensureLaLoaded();laSetUnlocked(true,'test');await wait(4000);
+say('grid',PATH_MIN_X,PATH_MAX_X,PATH_MIN_Z,PATH_MAX_Z,'feet',railBridgeRamps().map(r=>[r.id,r.footY,r.L]));
+const pl=(a,b)=>{const t=window.__clock.real();const p=findPath({x:a[0],z:a[1]},{x:b[0],z:b[1]});say(a.join(),'>',b.join(),'partial',currentPathPartial,(window.__clock.real()-t).toFixed(0)+' ms',p.slice(0,16).map(q=>q.x.toFixed(0)+','+q.z.toFixed(0)).join(' '))};
+for(const [a,b] of [[[0,-60],[40,-94]],[[40,-94],[0,-60]],[[40,-94],[-70,-94]],[[-80,-94],[-60,-94]],[[87,-101],[90,-94]],[[87,-101],[87,-94]],[[126,-103],[90,-94]],[[126,-103],[150,-94]],[[20,-50],[200,-96]],[[200,-96],[20,-50]],[[200,-96],[126,-60]],[[126,-60],[200,-96]],[[12,-14],[60,-128]],[[126,-98],[90,-94]],[[200,-96],[60,-128]],[[60,-128],[200,-96]],[[270,-120],[40,-94]]]){state.botPos={x:a[0],z:a[1]};state.targetPos={...state.botPos};currentPath=[];await wait(700);pl(a,b)}
+

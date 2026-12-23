@@ -1,0 +1,5 @@
+state.unlockedFeatures={...(state.unlockedFeatures||{}),laExpansion:{at:Date.now(),via:'test'}}; await wait(4000); const put=(x,z)=>{state.botPos={x,z};state.targetPos={x,z}};
+const h=TOWN_LOCATIONS.bed; put(h.x+3,h.z+7); await wait(1500);
+await ensureLaLoaded(); laSetUnlocked(true,'test'); laLife=async()=>{}; state.isPracticing=false; state.isBusy=false;
+const till=async p=>{for(let i=0;i<3000&&laTrip.phase!==p;i++)await wait(200);await wait(1500);return laTrip.phase}; const t0=Date.now(); let r='';setInterval(()=>{const p=keloGroup.position;if(state.botPos)say(laTrip.phase,p.x.toFixed(1),p.y.toFixed(2),p.z.toFixed(1),state.walkBlocked?'BLOCKED':'',String(state.moodTitle).slice(0,40))},5000);await own(async()=>{laTripStart('a day out');r=await till('la')}); const t1=Date.now(); let q='';await own(async()=>{laTripReturn();q=await till('home')});
+say('out '+r+' '+((t1-t0)/1000).toFixed(0)+' s; back '+q+' '+((Date.now()-t1)/1000).toFixed(0)+' s; at '+state.botPos.x.toFixed(0)+','+state.botPos.z.toFixed(0));

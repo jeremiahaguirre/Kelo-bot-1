@@ -64,11 +64,16 @@ Jeremiah 2026-12-23: "I want the same attention to detail you are giving the ski
 - Palms to the bars, at most: mower 10 cm, blower 9, scooter 11 (middle 0.2); soles on the deck 1.6; its stand folds up 66 degrees; its bars did not turn in the ride seen (it went nearly straight). LA traffic: wheels 0.0 cm off their axles, rolling true, indicators and brake lamps seen. Kuber: door opened, he sat, rode (the arrival not waited for). Page errors "reading 'catch'" only in LA, as in the old build.
 ## Live (scripts/live-cabs.cjs, new build, one run each, 0 page errors; it now pauses his other errands and picks a goal he can drive to), at most: grader hands 1.3 cm, hip 1.2; dozer 1.0, 1.1; articulated tractor to its goal 1.7, 1.5; feet 0.0. Bike hands 6.5 cm, the old build 6.2: not new. Combine: boards and sits (0.0), 29 frames, the drive itself came back false. Rowboat: he cannot walk to where the script puts it (2, 18), the old build the same.
 - Tests: the 17 files affected against 1d46f27 and chores: no failure (549 pass); after the last LA build its 11 files again: 229 pass. Smoke 0 page errors. Full gates not run.
+## Kuber's cabin, HIRED, the excavator, the trial (#7, 12:30 UTC)
+- coupe.py: the driver's seat back leans 22 degrees; Kelo's own stays at 36 (more upright his antenna meets the roof); headrests on the backs, a rear bench in two halves, a shelf with two speakers, the loose belt rods gone. Sign_FREE and Sign_HIRED are two parts: js/lalife.js laKuberRide turns the sign as his door opens and once he is out and it is shut (agreed with Play check #4). Seen live: HIRED in the ride. FREE after it: by the test only.
+- Excavator: scripts/vehicle-budget.mjs SHEEN (painted panels: how a face is turned counts four times). Dots off by more than 48, Low, 24 and 30 m: about half of before; +700 triangles; the near shape is the same.
+- trial/eightythird 849c785 merged. js/roads.js, js/scene.js as in the trial (roads in stretches went out with their test: slower on Low).
+- "reading 'catch'": js/plants.js called noticeNewPlaces().catch, which gives nothing back while he is away in LA (js/latrip.js pauses it). Cured in the trial (Promise.resolve), not in it: 0 errors there.
+- The white and yellow star by the mower: js/mining.js showGlint, the glint over something buried, 6 s.
 ## Next
-1. Jeremiah's word on sheets 4a to 4c and 5 (js/ and models stay as they are until then); the 11 vehicles' letters.
-2. E: when the big update is live, merge it (js/roads.js, js/vehiclesolid.js, js/driving.js: the update's; tests/machine-attach.js: this branch's), outlines against js/vehiclesolid.js (his scooter is 1.00 m long and 0.45 wide, was 0.97 and 0.42), everything proven once more, one sha.
-3. Not cured: the excavator's first plainer list (blotchy cover a little past 20 m on Low). Not seen: the scooter's bars in a bend, a Kuber's arrival, a drive of the combine (he boards, hands 0.1 cm; then "turn-gave-up, stuck" at the place the script puts it) or the rowboat (he cannot walk to it, as before). Page error "reading 'catch'" in LA with the check scripts, old build too, cause not looked into.
-4. Forklift and ultralight belong to others.
+1. Jeremiah's word on sheets 4a to 4c and 5 (shapes stay as they are until then); the 11 vehicles' letters.
+2. Not seen: the scooter's bars in a sharp bend, a Kuber's arrival, a drive of the combine (he boards, hands 0.1 cm; then "turn-gave-up, stuck" where the script puts it) or the rowboat (he cannot walk to it, as before).
+3. Forklift and ultralight belong to others.
 ## Working notes
 - DRAFT=1 blender -b --python <script>: 2 seconds, no budget; look and test with that, then the whole build (one to two minutes each, at most three at once). Never commit a draft: tests/vehicle-budget.test.js fails on it.
 - Triangles printed by a draft: about 93 % remain; aim at 20,000 printed at most. A bevel under 8 mm on a small part costs 32 triangles nobody sees: b=0.

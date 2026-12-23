@@ -4,8 +4,9 @@
 const { serve, boot } = require('./perf-lib.cjs'), path = require('path'), fs = require('fs'); const [LEVEL, ...SITES] = process.argv.slice(2);
 const setUp = async () => {
   const wait = ms => new Promise(r => setTimeout(r, ms)); decideNextAction = async () => {}; isBrainPaused = true; await ensureLaLoaded(); laLife = async () => {}; laSetUnlocked(true, 'test');
+  noticeNewPlaces = async () => {}; if (typeof practiseSkill === 'function') practiseSkill = async () => false;   // (an errand at home keeps him from going)
   const cal = ensureCalendar(); cal.epoch -= ((12 - worldNow().hour + 24) % 24) / 24 * WORLD_DAY_MS; applyTimeOfDay();
-  let ok = false; for (let i = 0; i < 240 && !ok; i++) { ok = laTripTeleport(); if (!ok) await wait(250); } await wait(9000);
+  let ok = false; for (let i = 0; i < 720 && !ok; i++) { ok = laTripTeleport(); if (!ok) await wait(250); } await wait(9000);
   const all = [], P = {}, at = o => o.getWorldPosition(new THREE.Vector3()); scene.updateMatrixWorld(true);
   laWorld.group.traverse(o => { const f = o.userData.blenderModel; if (f && /^(sedan|pickup|city-bus|food-truck|car-carrier|ebike|escooter|parked-sedan)\.glb$/.test(f) && !all.some(a => { let q = o; while ((q = q.parent)) if (q === a.o) return true; return false; })) all.push({ f, o }); });
   const rows = new Set(all.filter(a => a.o.isInstancedMesh).map(a => a.o.parent)); rows.forEach(g => g.children.forEach(c => { if (c.isInstancedMesh && c.userData.laKeep && !all.some(a => a.o === c)) all.push({ f: 'wheels', o: c }); }));

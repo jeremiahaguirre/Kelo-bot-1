@@ -40,7 +40,7 @@ const scooter = async () => {
   if (!L.length) return { err: 'never rode', glb, why }; return { glb, why, frames: L.length, handsCmMid: [mid(L), mid(R)], handsCmMost: [most(L), most(R)], solesCmMost: most(F), steerDeg: +(steer * 57.3).toFixed(1), turnedDeg: +(turnedBy * 57.3).toFixed(0), rateMost: +rate.toFixed(2), standDeg: +(stand * 57.3).toFixed(0), pics };
 };
 const toLA = async () => {
-  await ensureLaLoaded(); laLife = async () => {}; laSetUnlocked(true, 'test'); const cal = ensureCalendar(); cal.epoch -= ((12 - worldNow().hour + 24) % 24) / 24 * WORLD_DAY_MS; applyTimeOfDay(); let ok = false; for (let i = 0; i < 240 && !ok; i++) { ok = laTripTeleport(); if (!ok) await wait(250); } await wait(6000); return ok;
+  await ensureLaLoaded(); laLife = async () => {}; laSetUnlocked(true, 'test'); const cal = ensureCalendar(); cal.epoch -= ((12 - worldNow().hour + 24) % 24) / 24 * WORLD_DAY_MS; applyTimeOfDay(); let ok = false; for (let i = 0; i < 720 && !ok; i++) { ok = laTripTeleport(); if (!ok) await wait(250); } await wait(6000); return ok;
 };
 const traffic = async () => {
   const cars = laWorld.traffic.cars, pics = [], off = [], slip = []; let blinks = 0, brakes = 0, dark = 0, frames = 0, stop = false; const M = new THREE.Matrix4(), last = new Map();

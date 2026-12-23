@@ -3384,11 +3384,19 @@ function wsDoorClearHeight(d) {
       return d.kind === 'roll' ? d.top - (d.part.userData.wsDrop || 0) : (d.open > 0.95 ? d.h : 0);
     }
 
+// (while the sensors look, every body at every door, no building moves: each one's way from the world to itself is worked out once a
+// round. It was done for every pair, several hundred times, a quarter of a millisecond of every frame)
+const wsDoorRound = { on: false, n: 0, hosts: new WeakMap() };
 // Where something is relative to a door: its host-frame position into o (along: from the door's centre along
 // the wall; across: from the wall's line, positive outside; y: above the sill)
 function wsDoorLocal(d, world, o) {
       _wsdC.copy(world);
-      d.host.worldToLocal(_wsdC);
+      if (wsDoorRound.on) {
+        let H = wsDoorRound.hosts.get(d.host);
+        if (!H) wsDoorRound.hosts.set(d.host, H = { inv: new THREE.Matrix4(), n: -1 });
+        if (H.n !== wsDoorRound.n) { H.n = wsDoorRound.n; d.host.updateWorldMatrix(true, false); H.inv.copy(d.host.matrixWorld).invert(); }
+        _wsdC.applyMatrix4(H.inv);
+      } else d.host.worldToLocal(_wsdC);
       const a = d.along === 'x' ? _wsdC.x : _wsdC.z, n = d.along === 'x' ? _wsdC.z : _wsdC.x;
       o.along = a - d.c;
       o.across = (n - d.p) * d.out;
@@ -3801,12 +3809,15 @@ function wsDoorTick(now) {
       if (now - wsDoorClock.scanAt >= WS_DOOR.senseMs || now < wsDoorClock.scanAt) {
         wsDoorClock.scanAt = now;
         const k = typeof keloGroup !== 'undefined' ? keloGroup : null;
+        wsDoorRound.on = true; wsDoorRound.n++;
+        try {
         if (k) wsDoorSee(k, 0.4, true, now, null);
         if (typeof vehicleMeshes !== 'undefined') for (const id in vehicleMeshes) {
           const m = vehicleMeshes[id];
           if (m && m.parent) { m.updateWorldMatrix(true, false); wsDoorSee(m, 0, false, now, wsDoorBodyBox(m)); }
         }
         wsDoorLookAhead(k, now);
+        } finally { wsDoorRound.on = false; }
         for (let i = 0; i < WS_DOOR_LIST.length; i++) {
           const d = WS_DOOR_LIST[i];
           if (d.seenAt > now) d.seenAt = now;   // (a clock set back never holds a door open until it catches up)

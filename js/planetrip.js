@@ -229,10 +229,10 @@ async function planeHandThere(at, each = null) {
 const planeDuck = { on: false, k: 0, down: 0.115 * 1.6 };
 if (typeof keloApplyIK === 'function') {
   const keloApplyIKBeforePlane = keloApplyIK;
-  keloApplyIK = function (...a) {
+  keloApplyIK = function (...args) {
     planeDuck.k += ((planeDuck.on ? 1 : 0) - planeDuck.k) * 0.12; if (planeDuck.k < 0.004 && !planeDuck.on) planeDuck.k = 0;
-    if (planeDuck.k && keloGroup) { const d = planeDuck.down * planeDuck.k; keloSquat(d); keloGroup.position.y -= d; }
-    return keloApplyIKBeforePlane.apply(this, a);
+    if (planeDuck.k && keloGroup) { const d = planeDuck.down * planeDuck.k; const a = keloSquat(d); keloLeftFoot.rotation.x = keloRightFoot.rotation.x = -a; keloGroup.position.y -= d; }   // (soles flat: his toes went into the floor)
+    return keloApplyIKBeforePlane.apply(this, args);
   };
 }
 function planeHandGap(p) {   // (metres from the nearer hand to where it works: the live check reads it)

@@ -37,4 +37,12 @@ describe('the trips\' mountain is the real one (BUG-356)', () => {
     const h = plan('A helicopter', false, 'safeToFly = () => true;');
     assert.ok(h.ok && Math.hypot(h.land.x - up.x, h.land.z - up.z) < 14, h.why);
   });
+  it('stopped on the way, the trip does not count as one', async () => {
+    const r = await run(`(async () => { const dv = driveVehicle, ts = tripStop, rl = renderAllUI, calls = []; renderAllUI = () => {}; tripStop = async w => { calls.push(w); return false; };
+      const v = { id: 'v', name: 'A snowmobile', x: 24, z: -5, rotY: 0 }; driveVehicle = async (q, to, label) => { calls.push(label); if (/up the/.test(label)) { q.x = 14; q.z = -10; return false; } return true; };
+      const ok = await runDirectTrip({ vehicle: v, key: 'snowmobile', dest: { ...TRIP_PLACES.mountain }, route: [{ x: SITE.overlook.x, z: SITE.overlook.z }], onTheMountain: true });
+      driveVehicle = dv; tripStop = ts; renderAllUI = rl; return JSON.stringify([ok, calls]); })()`);
+    const [ok, calls] = JSON.parse(r);
+    assert.equal(ok, false); assert.equal(calls.length, 3); assert.match(calls[2], /stuck on the way/);
+  });
 });

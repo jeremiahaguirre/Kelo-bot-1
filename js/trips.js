@@ -791,12 +791,12 @@ function tripUpTheMountain(plan, plain) {
         // (up through deep snow only with something on his feet: else as far as the road goes, and the card says that)
         if (lies(up) && !(typeof snowWorn === 'function' && snowWorn())) plan.dest = { x: end.x, z: end.z, label: 'to the foot of the mountain' };
         else plan.walkTo = { x: up.x, z: up.z };
-        return { ...plan, route: [{ x: end.x, z: end.z }], length: Math.hypot(end.x - v.x, end.z - v.z) * TRIP_ROAD_BENDS };
+        return { ...plan, onTheMountain: true, route: [{ x: end.x, z: end.z }], length: Math.hypot(end.x - v.x, end.z - v.z) * TRIP_ROAD_BENDS };
       }
       if (key === 'snowmobile') {
         // (it may stand a few steps off the snow, on the beach or in a hall: 12 u are rolled over anything)
         const snowBy = [0, 6, 12].some(r => [0, 1, 2, 3, 4, 5, 6, 7].some(k => lies({ x: v.x + Math.sin(k * Math.PI / 4) * r, z: v.z + Math.cos(k * Math.PI / 4) * r })));
-        if (!tripLoadOf(v) && snowBy && lies(end) && lies(up)) return { ...plan, route: [{ x: up.x, z: up.z }], length: Math.hypot(up.x - v.x, up.z - v.z) * TRIP_ROAD_BENDS };
+        if (!tripLoadOf(v) && snowBy && lies(end) && lies(up)) return { ...plan, onTheMountain: true, route: [{ x: up.x, z: up.z }], length: Math.hypot(up.x - v.x, up.z - v.z) * TRIP_ROAD_BENDS };
         plan.dest = { ...plan.dest, label: 'out on the snow', mountain: false };
       }
       return null;
@@ -1629,6 +1629,11 @@ async function runDirectTrip(plan) {
         // (false is also: stopped a little short, at the town's edge for one; then he has been there all the same and drives home)
         if ((await driveVehicle(v, to, `${/^(bike|scooter|snowmobile)$/.test(plan.key) ? 'Riding' : 'Driving'} the ${plain} ${plan.walkTo ? 'to the foot of the mountain' : plan.dest.label}`.slice(0, 80), { stayIn: !plan.walkTo })) === false && Math.hypot(v.x - home.x, v.z - home.z) < 3) return tripStop(`I can't get over to the ${plain} from here, so the trip waits.`);
         const there = Math.hypot(v.x - to.x, v.z - to.z) < 10;
+        // (stopped on the way to the mountain: he was not up there, so the trip does not count and the diary does not say so)
+        if (!there && plan.onTheMountain) {
+          await driveVehicle(v, home, `Bringing the ${plain} home`, { rotY, seated: state.riding === v.id });
+          return tripStop(`I got stuck on the way to the mountain with the ${plain}, so I turned back.`);
+        }
         state.customPlaceName = plan.walkTo ? 'the foot of the mountain' : plan.dest.label;
         if (plan.walkTo && there) await tripWalkUp(plan.walkTo, plain);
         else state.speechBubble = plan.key === 'snowmobile' && there ? 'Woohoo! This is what it was made for.' : there ? `Made it, all on the right ground for the ${plain}.` : `This is as near as the ${plain} goes. Good enough for a look round.`;

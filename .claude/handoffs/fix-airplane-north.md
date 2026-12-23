@@ -15,11 +15,12 @@ Branch fix/airplane-north, trial/sixtyeighth 0d5b6863 merged. Job: PLANE-1 (.cla
 ## Numbers (final build, against main)
 - Boat trip home 5 of 5 (seeds 1, 2, 3, 4, 7); walks 12 of 12, 0 touches; rig round 0 touches; swim, ice outing from two places, one flight: done, 0 page errors.
 - Drawing the picture (software GL): shore High -6 %, Low 0 %; ice High -9 %, Low +11 % (62 against 57 ms, before the roads were drawn first); town High -7 %. Script time of a frame -6 to +16 % (at most 1.2 ms).
-- Smoke 161 models, 0 errors; old save from main: boats, trailer, fill on fitting places, 0 errors. build:site, build:web ok. Full tests: see the last commit's message.
+- Smoke 161 models, 0 errors; old save from main: boats, trailer, fill on fitting places, 0 errors. build:site, build:web ok. Full tests 3301 of 3302 on 8126a50a; the one (wading, old shore at z 8.3) mended in 2c33f38f, 24 of 24.
 - Open: pickup touches at (62, 2) and (32, 3.8), on trial/sixtyfifth too (Driving #29). No graphics card measured.
 
 ## Next: the airplane, new branch fix/airplane-trailer from here
 A. Out of the bay by hand: js/scriptmoves.js and fix-solid-moves-airplane.patch on origin/fix/solid-moves; it needs js/vehiclesolid.js (fix/solid-vehicles).
+   2026-12-23: fix/solid-moves 3fed2a2b says ready. Start by merging the newest trial that holds it, then apply the patch, then prove it live out of bay 1.
 B. Trailer in Blender (7.0 m deck, 1.6 m tongue, 2.55 m wide; winch, ramp, straps, chocks, padded wing racks), colliders, measuring test. Jeremiah 2026-12-23: the same
    attention to detail as the skins: real parts and proportions, wing roots and struts joined, a test that every part touches the next, close-up pictures before it goes live.
 C. Wings that come off the one model: split covering, electrical, instruments at the root (tools/blender/vehicles/ultralight.py, js/buildmodels.js).

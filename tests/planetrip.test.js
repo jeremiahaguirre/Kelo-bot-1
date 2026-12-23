@@ -73,3 +73,10 @@ it('the propeller, however a flight left it, is set upright from the side its bl
     const up = Math.cos(prop.rotation.x) > 0 ? 1 : -1; assert.ok(Math.abs(Math.sin(prop.rotation.x) * up * side - Math.sin(get('PLANE_HAUL.lean'))) < 1e-6, 'it leans to his side');
   }
 });
+
+it('the half-done trip he is offered to finish is not begun anew when it is over by the time he comes to it', () => {
+  const r = get(`(() => { const K = [planeApart, builtAirplane, planeGear, planeMove], calls = []; let apart = true; state.planeTrip = { to: 'ws' };
+    planeApart = () => apart; builtAirplane = () => ({}); planeGear = () => true; planeMove = to => { calls.push(to); return true; };
+    try { const now = assemblyWork(), late = assemblyWork(); now(); apart = false; delete state.planeTrip.to; const back = late(); return [calls, back]; } finally { [planeApart, builtAirplane, planeGear, planeMove] = K; delete state.planeTrip; } })()`);
+  assert.deepEqual(r, [['ws'], false]);
+});

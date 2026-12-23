@@ -2484,7 +2484,7 @@ function answerBuildRequest(ask, visitor) {
 // What he can do on the build right now, if anything; returns true when he started something
 function assemblyWork() {
       // (his airplane half way over the pass, or with a wing off: that is finished first, js/planehaul.js)
-      if (typeof planeApart === 'function' && planeApart() && builtAirplane() && planeGear()) return () => planeMove(state.planeTrip.to || 'north');
+      if (typeof planeApart === 'function' && planeApart() && builtAirplane() && planeGear()) return () => (planeApart() ? planeMove(state.planeTrip.to || 'north') : false);   // (asked again when he comes to it: the trip may be over by then, and he took it all apart anew)
       const p = activeBuild();
       if (!p) {
         const plane = (state.buildProjects || []).find(x => x.bom && x.bom.vehicle === 'plane' && x.status === 'complete');

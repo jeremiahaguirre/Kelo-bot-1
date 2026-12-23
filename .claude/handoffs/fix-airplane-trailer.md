@@ -18,7 +18,7 @@ Branch fix/airplane-trailer (Airplane #8). Job: PLANE-1 (.claude/tasks.md). Meas
 Loaded: 2.62 wide, 2.98 high, trailer 8.9 long. Under the bridge 2.89 over it, 1.32 to the abutment. Workshop's south-east corner 0.84. Hangar doorway 1.89 over it. In the north bay 0.23 to something at (46, 0.8, -126.9), not looked at.
 Tail to the raised ramp: 10.9 cm (worked out from the models, not measured live).
 
-## Airplane #9 (origin/trial/eightythird dbf6873 merged)
+## Airplane #9 (origin/trial/eightythird merged up to 7359f03, its BUG-299)
 - BUG-299: 61ee42c, one commit on the trial. bridge.cjs (goals on Yard Street, start held, TRACE=1): pickup and dump truck, LA on: main and trial fail Pass Road both ways, with the cure 4 of 4 routes each, 0 touches. LA off: all three builds get through (one main run, pickup Bridge Lane east, did not; not looked at).
   Found, not cured, on main too: a goal beside the bridge just off the walk grid, Yard Street (90, -106), is planned over the bridge deck and the pickup goes through the parapet (drvChainNearest, js/driving.js; Driving's).
 - Reload: state.planeTrip had no default in js/agent.js, so every reload lost the whole trip; the loader also set the pickup back into its bay (planeOnItsWay in reparkOldVehicles); the propeller's drawn blades were hung on a turned one and stood level in his way (vglbApplyStaged). RELOAD= in haul.cjs reloads the page in the middle; the game goes on by itself.
@@ -28,15 +28,15 @@ Tail to the raised ramp: 10.9 cm (worked out from the models, not measured live)
 - A trailer at the Post Office side: planeRoad(H, true) brings it to where it can back onto the lane. A visitor's wish is kept in planeTrip.ask (nothing ever set state.planeParkAsk). He says he asked for the trailer only when the request went out.
 - Winter: siteSnowHolds thins the snow out toward the shore's gravel. cases.js: choice of hangar, visitor, home after a flight, half-built.
 
-- Final runs on 8a07856 (haul.cjs MEASURE=1 LA=1, each one run): Workshop to north 1183 s = 19.7 minutes, north to Workshop 1234 s = 20.6 minutes; touches none, hands 0.015 to 0.183 m, slings 0.02 to 0.08; tightest while loaded: 0.72 m on the east road, 0.76 the big hangar's corner, 0.83 going there, 2.87 under the bridge.
+- Final runs on the merged build 3e9f759 (haul.cjs MEASURE=1 LA=1, each one run; the same on 8a07856): Workshop to north 1184 s = 19.7 minutes, north to Workshop 1236 s = 20.6 minutes; affected tests there: 390 files, 0 failures; touches none, hands 0.015 to 0.183 m, slings 0.02 to 0.08; tightest while loaded: 0.70 m at the big hangar's corner and 0.75 on the east road going home, 0.88 going there, 2.87 under the bridge.
 - What costs most of the 20 minutes: wings off 175 s, wings on about 195, wings into the racks 134, out of them 131, winch 2 x 49, deck straps 2 x 41, yard driving about 165, road 60 (home 109). All real hand, crane, winch or driving time: 15 is not reached.
 - The strip: fix-airplane-trailer/strip/, 16 pictures.
 
 ## Open
+0. Not repeated on the merged build: the reload runs (played on the builds before), the old save from main, cases.js. Full gates are the coordinator's.
 Frame time against the trial dbf6873 (scripts/perf-same.cjs, processor only): High Workshop -1.2 %, north -2.1; Low -1.4, +0.7.
 1. The road home takes 109 s against 60 (three planned bends, slow on the shore's loop).
 2. haul.cjs prints 'him' 0.26 u in one frame at hook-home: a step down, seen as one, not looked at further.
-3. Winter picture after the last narrowing of the snow's edge (1.4 instead of 1.9) not looked at again.
 
 ## Commands
 - export NODE_PATH=$(npm root -g); npm run build:site

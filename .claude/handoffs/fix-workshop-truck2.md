@@ -11,7 +11,9 @@ Done
   The rod has a stand at the lake edge (buildRodStand3D): taken out and put back, hand to rod 17.7 cm at most, rod 2.3 cm a frame. The left hand is up to 23 cm from it (only the right one holds it). Sheet bug-252-fishing.jpg.
 - 5 BUG-249: js/machines.js workshop.going (wsGoingStart, wsNotedStops, wsGoOn), used per stop and given back (wsPaidTake), same plan by a saved seed (wsPlanOf), goFrom in the plans or WS_GO_FROM, queue settled (wsQueueSettle).
   The machine's own parts leave the ledger in the garage plans' finish (maintPartsUsed): a job collected after a reload kept them before. tests/job-goes-on.test.js (every place, by hand and by itself, five cuts in a row).
-  Live after a reload, booked once, each supply once, 0 page errors: oil (2 stages), tyres (4), engine on the dump truck (2), glass (stops 0, 1), laser, Haas VS-1, PCB mill (2), FDM. Wood and glass stops 5, 9: running. Full gates: not run yet.
+  Live after a reload, booked once, each supply once, 0 page errors: oil (2 stages), tyres (4), engine on the dump truck (2), glass (stops 0, 1, 5, 9), woodshop (2, 4, 8, 9), laser, Haas VS-1, PCB mill (2), FDM. Not run live: the routers (their sheet on the bed again: plan.goOn, read only), brakes, frame weld, battery,
+  hydraulics before the oil runs, the pcbline, the other printers, DED, Taurus.
+- READY: 289b1569, clean checkout: 3286 pass, 0 fail, 0 skipped; syntax, duplicate names, build:site, build:web, smoke 161 real models / 0 page errors; old save from main eb0244d0 loads, 0 page errors.
 Joining with fix/factory-line3: js/machines.js conflicts in runMachineJob and wsCollectCycle. Take their placeTakeAlong(wsPalletAtEnd(...)) line, then my two `over` lines after it; my finish line, then their `home =` line; both `let home`
   and my wsCycleRun with ledger, paid, slot. tests/solid.test.js: workshopbuilding.js 5. scripts/live-reload-inside.cjs: theirs.
 Open

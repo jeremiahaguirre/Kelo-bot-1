@@ -42,6 +42,8 @@ function flNorthStackFirst(unseen = false) {
     }
 if (typeof perfEvery === 'function') perfEvery(5000, () => flNorthStackFirst());
 
+// Where it drives home to: its place at the charger, also when this run began where it had waited (v.waits, in the save)
+function flAwayFrom(v, start) { return v.waits && Number.isFinite(v.waits.x) ? { ...v.waits } : start; }
 // The two ends it can be taken from, the one nearer to where the truck comes from first (a way that is not there takes long to rule out)
 function flEnds(o, from) {
       const S = WORKSHOP_SITE, at = { x: o.position.x - S.x, z: o.position.z - S.z }, d = p => Math.hypot(p.x - from.x, p.z - from.z);
@@ -71,16 +73,17 @@ async function flNorthMovePlan(v, o, to, words) {
         if (bad) { why = why || `in to ${words.place}: ${bad}`; continue; }
         const away = forkliftBackOut(drop, 2.0 + FL_MARGIN + 0.25, [], false, hit(there, false));
         if (away.fail) { why = why || `backing off it: ${away.fail}`; continue; }
-        const home = await forkliftLeg(null, last(away), start, [], false, hit(to.stack ? all : [...all, { x: S.x + to.x, z: S.z + to.z, r: FL_SIZE.loadHalf.x, flWhat: 'the pallet' }], false));
+        const home = await forkliftLeg(null, last(away), flAwayFrom(v, start), [], false, hit(to.stack ? all : [...all, { x: S.x + to.x, z: S.z + to.z, r: FL_SIZE.loadHalf.x, flWhat: 'the pallet' }], false));
         if (home.fail) { why = why || `back to the charger: ${home.fail}`; continue; }
-        return { start, here, stage: from, from: words.from, drop: { x: to.x, z: to.z }, pallet: o, floorY: flNorthY(), charger: forkliftNorthChargerGroup, place: 'his big hangar', about: words.about, legs: [
+        // (it is loaded next, from beside it, and taken on from there: the truck waits behind it, not at its charger 20 m away)
+        return { start, waits: to.stack ? null : flAwayFrom(v, start), here, stage: from, from: words.from, drop: { x: to.x, z: to.z }, pallet: o, floorY: flNorthY(), charger: forkliftNorthChargerGroup, place: 'his big hangar', about: words.about, legs: [
           { kind: 'drive', poses: [here, ...toPick.poses], loaded: false, say: `To the empty pallet ${words.from}`, outside: true },
           { kind: 'lift', say: 'Picking up the empty pallet' },
           { kind: 'back', poses: out.poses, loaded: true, say: 'Backing out with the empty pallet', outside: true },
           { kind: 'drive', poses: [...toPre.poses, ...inn], loaded: true, say: `To ${words.place} with the empty pallet`, outside: true },
           { kind: 'lower', y: to.y, what: FL_EMPTY, unrecorded: true, onDown: () => { if (to.stack) { o.userData.rec.stack = 'north'; flStoreWorldSync(); } }, say: `Setting the empty pallet down ${to.stack ? 'on the stack' : `in ${words.place}`}` },
           { kind: 'back', poses: away.poses, loaded: false, say: 'Backing away from the pallet', outside: true },
-          { kind: 'drive', poses: home.poses, loaded: false, say: 'Back to the charger', outside: true }
+          ...(to.stack ? [{ kind: 'drive', poses: home.poses, loaded: false, say: 'Back to the charger', outside: true }] : [])
         ],
         diaryText: (pl, tv) => `Dear Diary, I drove an empty pallet to ${words.place} with the big hangar's forklift. Battery at ${Math.round(tv.charge)}%.`,
         doneSay: () => [`Forklift: the empty pallet is ${to.stack ? 'on' : 'in'} ${words.place}`.slice(0, 80), words.done] };
@@ -108,7 +111,7 @@ async function flNorthReady() {
       const o = flNorthUsed()[0] || flNorthStack().pop();
       if (!o) { flAskPallets(); return flFetchDone('north', false, 'there is none in the big hangar'); }
       const ok = (await flNorthMove(o, false)) && Boolean(there());
-      return flFetchDone('north', ok, forkliftNorthCarry.why || (workshopTrip.forkliftPlan && workshopTrip.forkliftPlan.fail));
+      return flFetchDone('north', ok, forkliftNorthCarry.why || (workshopTrip.forkliftPlan && workshopTrip.forkliftPlan.fail) || flStopped);
     }
 // The goods onto it by hand, from its side
 async function flNorthLoad(what) {

@@ -67,12 +67,15 @@ function rigGround(me, from, goal, more = [], fine = null) {
 function rigFit(me, load, solid, others, pad = 0) {
       const body = manFootprint({ len: me.len + 2 * pad, half: me.half + pad, cx: me.cx });
       const behind = load ? manFootprint({ len: load.len, half: load.half + pad, cx: -load.len / 2 }) : null;
+      // (only the machines within reach of this pose: every point of it asked all of them, 20 ms of one frame)
+      for (const fp of [body, behind]) if (fp) fp.r = fp.reduce((m, [a, b]) => Math.max(m, Math.hypot(a, b)), 0);
+      const list = others.map(o => ({ o, r: Math.hypot(o.hl, o.hw) + 0.36 }));   // (0.36: the 0.25 round it, at its corner)
       const count = (fp, x, z, h) => {
-        const fx = Math.sin(h), fz = Math.cos(h);
+        const fx = Math.sin(h), fz = Math.cos(h), near = list.filter(({ o, r }) => Math.hypot(o.x - x, o.z - z) < r + fp.r);
         let n = 0;
         for (const [a, b] of fp) {
           const X = x + fx * a + fz * b, Z = z + fz * a - fx * b;
-          if (solid(X, Z)) n++; else if (others.some(o => drvInBox(o, X, Z, 0.25))) n += MAN_VEH_HIT;
+          if (solid(X, Z)) n++; else if (near.length && near.some(({ o }) => drvInBox(o, X, Z, 0.25))) n += MAN_VEH_HIT;
         }
         return n;
       };

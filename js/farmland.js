@@ -1,7 +1,7 @@
 // Kelo-bot-1 — js/farmland.js
 // Loaded after farmdata.js. The farm's land: where it is (chosen and surveyed by him, never in town,
 // never in water, never on the runway field or the north yard, checked with the shared offLimits
-// helper), the ground (graded flat in a sweep, drained by ditches, a lane cut down from Yard Street),
+// helper), the ground (graded flat in a sweep, drained by ditches, a lane up from the valley's roads),
 // its 3D ground mesh with the old meshes sunk under it, the wild trees and stones he clears, the
 // fence and gates, the farm roads, and how he walks and drives there (paths on the farm).
 //
@@ -14,6 +14,8 @@
 const FARM_SITE_CANDIDATES = SITE.farmSites.map(f => ({ ...f }));
 const FARM_Y = 0.3;          // the lowest level he would grade to (map 2026: the east meadows run down to the lake, so just above the water) (each site's own level is chosen by the survey: farmSiteY)
 const FARM_BLEND = 30;       // the cut and fill banks round it
+const FARM_CLIMB = 1 / 8;    // the steepest a lane may be for a loaded truck
+const FARM_RAMP_ROUND = 6;   // the ramp from the plants' level pad up to the farm: rounded over this much at its foot and at its top
 const FARM_GATE_DM = 10;     // the gate and the farm lane: 10 m in from the south fence
 const FARM_FIELD_ROAD_XM = 74;
 const FARM_HEADLAND_DM = 3;  // the south headland track (between the south fence and the South field, which starts 6 m in)
@@ -45,7 +47,12 @@ function farmGateM() {
 function farmGatePoint(inside = 0) { const g = farmGateM(); return farmWorld(g.xm + g.in * inside, g.dm); }
 
 // The level a site is graded to: its own (cut balanced against fill), from the survey
-function farmSiteY() { const S = farmSite(); return S && Number.isFinite(S.y) ? S.y : FARM_Y; }
+// (never higher than its lane can climb: farms on the meadows from before 2026-12-23 were saved at 2.9, over a 1 m step at the plants' edge)
+function farmSiteY() { const S = farmSite(); return S && Number.isFinite(S.y) ? Math.min(S.y, farmTopLevel(S)) : FARM_Y; }
+// The room between the plants' level pad and the fence, where the lane climbs (units); null for a site that is not beside the plants
+function farmRampRoom(S) { const P = SITE.plants, d = S.minX - P.maxX; return d > 0 && d < FARM_BLEND && S.minZ < P.maxZ && S.maxZ > P.minZ ? d : null; }
+// The highest level that ramp reaches at 1 in 8
+function farmTopLevel(S) { const d = farmRampRoom(S); return d === null ? Infinity : Math.floor((SITE.plants.y + FARM_CLIMB * (d - FARM_RAMP_ROUND)) * 10) / 10; }
 function farmSite() { return (typeof state !== 'undefined' && state.farm && state.farm.site) || null; }
 function farmWorld(xm, dm) {
       const S = farmSite() || FARM_SITE_CANDIDATES[0];
@@ -55,6 +62,16 @@ function farmWorld(xm, dm) {
 function farmLocalOf(x, z) {
       const S = farmSite() || FARM_SITE_CANDIDATES[0];
       return { xm: (S.id === 'west' ? S.maxX - x : x - S.minX) / FARM_U, dm: (S.maxZ - z) / FARM_U };
+    }
+// A spot on the west site (the mountain) and the same place on the east one (the meadows): the west site is a mirror, its x runs the
+// other way, so what was 40 m in from the yard's fence is 40 m in from it again. { x, z, rotY?, face? }: rotY is a vehicle's or an
+// animal's heading (nose along cos, -sin), face is his own (sin, cos). Nothing calls it yet (BUG-265: whether old west farms move is open).
+function farmWestToEast(p) {
+      const W = FARM_SITE_CANDIDATES.find(s => s.id === 'west'), E = FARM_SITE_CANDIDATES.find(s => s.id === 'east'), turn = a => Math.atan2(Math.sin(a), Math.cos(a));
+      const q = { x: E.minX + W.maxX - p.x, z: p.z + E.maxZ - W.maxZ };
+      if (Number.isFinite(p.rotY)) q.rotY = turn(Math.PI - p.rotY);
+      if (Number.isFinite(p.face)) q.face = turn(-p.face);
+      return q;
     }
 // A building's world rectangle (centre, half sizes in units)
 function farmBuildingRect(key) {
@@ -126,10 +143,28 @@ function farmGradeWeight(S, x, z, graded) {
       const front = S.maxZ + FARM_BLEND + 12 - (depth + 24) * graded;
       return farmSmooth((z - front) / 24 + 0.5);
     }
-// The bank weight: 1 inside the site, easing to 0 over FARM_BLEND outside it
-function farmEdgeWeight(S, x, z) {
-      const dx = Math.max(0, S.minX - x, x - S.maxX), dz = Math.max(0, S.minZ - z, z - S.maxZ);
-      return 1 - farmSmooth(Math.hypot(dx, dz) / FARM_BLEND);
+// The bank weight: 1 inside the site, easing to 0 over FARM_BLEND outside it (sooner beside the plants)
+function farmBankWeight(S, x, z) {
+      const dx = Math.max(0, S.minX - x, x - S.maxX), dz = Math.max(0, S.minZ - z, z - S.maxZ), w = 1 - farmSmooth(Math.hypot(dx, dz) / FARM_BLEND);
+      // (down to the water it ends where the shore begins: the lake keeps its edge)
+      const shore = SITE.lake.shoreZ - S.maxZ;
+      return z > S.maxZ && shore < FARM_BLEND ? Math.min(w, 1 - farmSmooth((z - S.maxZ) / shore)) : w;
+    }
+function farmEdgeWeight(S, x, z) { return Math.min(farmBankWeight(S, x, z), farmRampWeight(S, x, z)); }
+// Beside the plants, whose pad stays level: an even ramp from the pad's edge to the fence (1 away from there)
+function farmRampWeight(S, x, z) {
+      const room = farmRampRoom(S), P = SITE.plants;
+      if (room === null) return 1;
+      const q = Math.hypot(Math.max(0, P.minX - x, x - P.maxX), Math.max(0, P.minZ - z, z - P.maxZ));
+      return q >= room ? 1 : farmRampAt(q, room);
+    }
+// How far up the ramp is, 0 to 1, `q` units from its foot: straight, rounded at both ends
+function farmRampAt(q, room) {
+      const c = FARM_RAMP_ROUND, g = 1 / (room - c);
+      if (q <= 0) return 0;
+      if (q < c) return g * q * q / (2 * c);
+      if (q > room - c) return 1 - g * (room - q) ** 2 / (2 * c);
+      return g * (q - c / 2);
     }
 // The drainage ditches: 3 m in from the fence on all four sides (the culvert carries the lane over the
 // west one at the gate), 0.6 m deep at the middle when finished
@@ -139,9 +174,10 @@ function farmDitchDepth(S, x, z, drained) {
       const c = 3 * FARM_U, half = 1.2 * FARM_U;
       const k = 1 - Math.min(1, Math.abs(e - c) / half);
       if (k <= 0) return 0;
-      // (no ditch under the lane where it crosses at the gate: the culvert)
+      // (no ditch under the lane where it crosses at the gate: the culvert, as long as the gate is wide and on past where he stands
+      // at its latch: 6 units off he stepped down into the ditch's end to open it)
       const gate = farmGatePoint();
-      if (Math.hypot(x - gate.x, z - gate.z) < 6) return 0;
+      if (Math.hypot(x - gate.x, z - gate.z) < 9) return 0;
       // (nor under the west site's headland track, which runs where the south ditch would: piped there)
       if (S.id === 'west' && z > S.maxZ - 6 * FARM_U && x < S.maxX - (FARM_FIELD_ROAD_XM - 3) * FARM_U) return 0;
       return 0.6 * FARM_U * k * k * (3 - 2 * k) * Math.min(1, drained * 1.05);
@@ -166,10 +202,12 @@ function farmLandAt(x, z, base) {
         }
       }
       if (x < S.minX - FARM_BLEND || x > S.maxX + FARM_BLEND || z < S.minZ - FARM_BLEND || z > S.maxZ + FARM_BLEND) return h;
-      const w = farmGradeWeight(S, x, z, F.graded) * farmEdgeWeight(S, x, z);
-      if (w > 0) {
-        const swell = 0.18 * Math.sin(x * 0.019 + 1.1) * Math.cos(z * 0.017);
-        h = h + (farmSiteY() + swell - h) * w;
+      const k = farmGradeWeight(S, x, z, F.graded), bank = farmBankWeight(S, x, z), ramp = farmRampWeight(S, x, z), w = Math.min(bank, ramp);
+      if (k > 0 && w > 0) {
+        // (dead level inside the fence, but for the ditches: Jeremiah, 2026-12-23, "flat meadow"; the ramp is built up from the
+        // plants' level pad, not from the rise under it, which would make it steeper)
+        const y0 = SITE.plants.y, under = y0 + (h - y0) * Math.min(1, Math.max(0, 1 - (bank - ramp) / 0.1));
+        h += (under + (farmSiteY() - under) * w - h) * k;
       }
       return h - farmDitchDepth(S, x, z, F.drained);
     }
@@ -204,17 +242,18 @@ function farmSurveySite(R) {
         ys.push(y); mn = Math.min(mn, y); mx = Math.max(mx, y);
         steep = Math.max(steep, Math.abs(getAnalyticalGroundHeight(x + 4, z) - y) / 4);
       }
-      // The level that balances the cut against the fill (the mean), never below FARM_Y
-      const level = Math.max(FARM_Y, Math.round(ys.reduce((s, y) => s + y, 0) / ys.length * 10) / 10);
+      // The level that balances the cut against the fill (the mean), never below FARM_Y nor higher than its lane can climb
+      const level = Math.min(farmTopLevel(R), Math.max(FARM_Y, Math.round(ys.reduce((s, y) => s + y, 0) / ys.length * 10) / 10));
       let cut = 0, fill = 0;
       const a = (cell / FARM_U) ** 2;
       ys.forEach(y => { const dy = (y - level) / FARM_U; if (dy > 0) cut += dy * a; else fill -= dy * a; });
       const lane = R.id === 'west' ? Math.hypot(R.minX - 182, R.maxZ - 16 + 170) : Math.hypot(R.minX - 312, -24 - (R.maxZ - 16));   // (from where its lane leaves the valley's roads)
       const problems = farmSiteProblems(R);
       const ha = farmHa(R.maxX - R.minX, R.maxZ - R.minZ);
-      // the lane has to climb from the yard (y 0.05) to the farm's level: steeper than 1 in 8 is no good for a loaded truck
-      const climb = (level - 0.05) / Math.max(1, lane);
-      if (climb > 0.3) problems.push('too steep a climb for the lane');
+      // the lane has to climb from the valley's roads (y 0.05) to the farm's level: beside the plants on the farm's own bank, from the
+      // edge of their pad to the fence; else over its own length
+      const room = farmRampRoom(R), climb = room === null ? (level - 0.05) / Math.max(1, lane) : (level - SITE.plants.y) / (room - FARM_RAMP_ROUND);
+      if (climb > FARM_CLIMB + 1e-9) problems.push('too steep a climb for the lane');
       return { id: R.id, name: R.name, y: level, ha: Math.round(ha * 10) / 10, cutM3: Math.round(cut), fillM3: Math.round(fill), reliefM: Math.round((mx - mn) / FARM_U), steep: Math.round(steep * 100) / 100,
         laneM: Math.round(lane / FARM_U), climb: Math.round(climb * 100) / 100, problems, score: problems.length ? -1 : 1e7 / (cut + fill + 1) - lane / FARM_U * 2 };
     }
@@ -246,24 +285,34 @@ if (typeof EXPLORE_BOUNDS !== 'undefined') { EXPLORE_BOUNDS.maxX = Math.max(EXPL
 // --- Paths on the farm ----------------------------------------------------------------------------
 // The valley's A* grid ends at the north yard; past it js/scene.js findPath walks straight legs from
 // the grid's edge. To and from the farm he goes by the lane, and on the farm by its own small grid
-// (2-unit cells) round the buildings, bins and parked machines.
-const farmPathGrid = { sig: '', cols: 0, rows: 0, x0: 0, z0: 0, cell: 2, blocked: null };
+// (1.25-unit cells: a 2.4 m opening in a fence stays open) round the buildings, bins and parked machines.
+const farmPathGrid = { sig: '', cols: 0, rows: 0, x0: 0, z0: 0, cell: 1.25, blocked: null };
 function farmPathBlocked() {
-      const S = farmSite(), G = farmPathGrid;
-      const sig = `${S.id}|${farmCropsLaid()}|${farmGateOpen()}|${typeof obstacleSignature === 'function' ? obstacleSignature() : worldObstacles.length}`;
+      const S = farmSite(), G = farmPathGrid, pad = KELO_RADIUS + 0.3;
+      const base = `${S.id}|${farmCropsLaid()}|${farmGateOpen()}|${state.farm.land.fenced > 0.99}`, sig = `${base}|${typeof obstacleSignature === 'function' ? obstacleSignature() : worldObstacles.length}`;
       if (G.sig === sig && G.blocked) return G;
-      G.x0 = S.minX - 6; G.z0 = S.minZ - 6; G.cols = Math.ceil((S.maxX - S.minX + 12) / G.cell); G.rows = Math.ceil((S.maxZ - S.minZ + 12) / G.cell);
-      G.blocked = new Uint8Array(G.cols * G.rows); G.field = new Int8Array(G.cols * G.rows).fill(-1);
-      const obs = worldObstacles.filter(o => farmInSite(o.x, o.z, 40));
-      for (let r = 0; r < G.rows; r++) for (let c = 0; c < G.cols; c++) {
-        const x = G.x0 + (c + 0.5) * G.cell, z = G.z0 + (r + 0.5) * G.cell;
-        // the crop fields: travel keeps to the field road and the headlands round them (1 unit off the crop)
-        const fi = farmFieldIndexAt(x, z, 1);
-        if (fi >= 0) G.field[r * G.cols + c] = fi;
-        // the fence: only the gate is open (once the fence is up)
-        if (!farmInSite(x, z, -0.5) && state.farm.land.fenced > 0.99 && !(farmGateOpen() && farmNearGate(x, z))) { G.blocked[r * G.cols + c] = 1; continue; }
-        for (const o of obs) if (obstacleProbe(o, x, z).d < KELO_RADIUS + 0.3) { G.blocked[r * G.cols + c] = 1; break; }
-        if (!G.blocked[r * G.cols + c] && fi >= 0) G.blocked[r * G.cols + c] = 2;
+      // (the crop fields and the fence stay as they are while he walks about: worked out only when they change)
+      if (G.baseSig !== base) {
+        G.x0 = S.minX - 6; G.z0 = S.minZ - 6; G.cols = Math.ceil((S.maxX - S.minX + 12) / G.cell); G.rows = Math.ceil((S.maxZ - S.minZ + 12) / G.cell);
+        G.base = new Uint8Array(G.cols * G.rows); G.field = new Int8Array(G.cols * G.rows).fill(-1);
+        for (let r = 0; r < G.rows; r++) for (let c = 0; c < G.cols; c++) {
+          const x = G.x0 + (c + 0.5) * G.cell, z = G.z0 + (r + 0.5) * G.cell;
+          // the crop fields: travel keeps to the field road and the headlands round them (1 unit off the crop)
+          const fi = farmFieldIndexAt(x, z, 1);
+          if (fi >= 0) { G.field[r * G.cols + c] = fi; G.base[r * G.cols + c] = 2; }
+          // the fence: only the gate is open (once the fence is up)
+          if (!farmInSite(x, z, -0.5) && state.farm.land.fenced > 0.99 && !(farmGateOpen() && farmNearGate(x, z))) G.base[r * G.cols + c] = 1;
+        }
+        G.baseSig = base;
+      }
+      G.blocked = G.base.slice();
+      // each solid thing marks the squares it covers (every square used to ask every thing)
+      for (const o of worldObstacles) {
+        if (!farmInSite(o.x, o.z, 40)) continue;
+        const R = (o.hw === undefined ? o.r || 0 : Math.hypot(o.hw, o.hd)) + pad, c1 = Math.min(G.cols - 1, Math.floor((o.x + R - G.x0) / G.cell)), r1 = Math.min(G.rows - 1, Math.floor((o.z + R - G.z0) / G.cell));
+        for (let r = Math.max(0, Math.floor((o.z - R - G.z0) / G.cell)); r <= r1; r++) for (let c = Math.max(0, Math.floor((o.x - R - G.x0) / G.cell)); c <= c1; c++) {
+          if (G.blocked[r * G.cols + c] !== 1 && obstacleProbe(o, G.x0 + (c + 0.5) * G.cell, G.z0 + (r + 0.5) * G.cell).d < pad) G.blocked[r * G.cols + c] = 1;
+        }
       }
       G.sig = sig;
       return G;
@@ -277,7 +326,8 @@ function farmNearGate(x, z) { const g = farmGatePoint(); return Math.hypot(x - g
 // in and drives on. The livestock hauler stops short of a shut gate; Kelo, there to receive it, opens it for
 // the rig and shuts it once the trailer is through (js/farmhaul.js). Whoever holds it open is in `holders`:
 // the last one through shuts it. Not saved: it is shut when the game loads.
-const FARM_GATE_SWING = Math.PI / 2 - 0.15;
+// (past square, clear of the opening: 9 degrees short of it the leaf left 4.1 m, off the middle, and the 4.05 m combine could not get in)
+const FARM_GATE_SWING = Math.PI / 2 + 0.1;
 // The fence and gate sizes (units, FARM_U to the metre); the fence, the gate and the gate's hinge and latch
 // spots are all built from these. A real field fence: woven wire to 1.2 m on posts standing 1.31 m; a 1.2 m
 // tube gate on two big posts 5 m apart, its top bar level with the top wire
@@ -330,9 +380,10 @@ function farmGateOut(m) {
       }
       return farmGatePoint(-m);
     }
-// Where he stands at the latch (the south post), on his side; where he stops short of the gate and where he
+// Where he stands at the latch (the south post), on his side (inside, where it swings, 0.3 m beyond the leaf's end: at 1.5 m in it
+// brushed him); where he stops short of the gate and where he
 // stops once through it (farther driving, so the machine is clear of it)
-function farmGateLatch(side) { const along = -(FARM_GATE_HALF_W / FARM_U - 0.3); return side === 'in' ? farmGateSpot(1.5, along) : farmGateSpot(-1.5, along); }
+function farmGateLatch(side) { const along = -(FARM_GATE_HALF_W / FARM_U - 0.3); return side === 'in' ? farmGateSpot(1.8, along) : farmGateSpot(-1.5, along); }
 function farmGateStop(side, riding, through) {
       const m = through ? (riding ? 14 : 3) : (riding ? 9 : 2.5);
       return side === 'in' ? farmGateSpot(m) : farmGateOut(m);
@@ -358,12 +409,16 @@ function farmGateTick() {
 async function farmGateWalk(p, ms = 180000) {
       state.targetPos = { x: p.x, z: p.z };
       const t0 = Date.now();
-      let last = { ...state.botPos }, still = Date.now();
+      let last = { ...state.botPos }, still = Date.now(), near = { x: Infinity, z: Infinity };
       while (Date.now() - t0 < ms) {
         // (his own for these few seconds: nothing else sends him off in the middle of it)
         if (state.targetPos.x !== p.x || state.targetPos.z !== p.z) state.targetPos = { x: p.x, z: p.z };
         const d = Math.hypot(p.x - state.botPos.x, p.z - state.botPos.z);
-        if (d < Math.max(0.7, typeof arrivalRadius === 'function' ? arrivalRadius(p) + 0.2 : 0.7)) return true;
+        if (d < Math.max(0.7, typeof arrivalRadius === 'function' ? arrivalRadius(p) + 0.2 : 0.7)) {
+          // (on foot he takes the last steps and stands before he swings it: still walking up to the latch, he had the leaf in his side)
+          if (state.riding || d < 0.15 || Math.hypot(state.botPos.x - near.x, state.botPos.z - near.z) < 0.02) return true;
+          near = { ...state.botPos };
+        }
         if (Math.hypot(state.botPos.x - last.x, state.botPos.z - last.z) > 0.5) { last = { ...state.botPos }; still = Date.now(); }
         else if (Date.now() - still > 25000) return false;
         await new Promise(r => setTimeout(r, 150));
@@ -415,7 +470,7 @@ async function farmGateCross(dir) {
       return ok;
     }
 if (typeof setInterval === 'function') { const t = setInterval(() => { try { farmGateTick(); } catch (e) {} }, 200); if (t && typeof t.unref === 'function') t.unref(); }
-function farmGridPath(from, to) {
+function farmGridPath(from, to, tight = false) {
       const G = farmPathBlocked(), C = G.cols, R = G.rows;
       const col = x => Math.max(0, Math.min(C - 1, Math.floor((x - G.x0) / G.cell))), row = z => Math.max(0, Math.min(R - 1, Math.floor((z - G.z0) / G.cell)));
       const cx = c => G.x0 + (c + 0.5) * G.cell, cz = r => G.z0 + (r + 0.5) * G.cell;
@@ -424,6 +479,32 @@ function farmGridPath(from, to) {
       // (a field he starts or ends in is open to him: that is where he works)
       const fa = farmFieldIndexAt(from.x, from.z, 1), fb = farmFieldIndexAt(to.x, to.z, 1);
       if (fa >= 0 || fb >= 0) for (let i = 0; i < blocked.length; i++) { if (G.blocked[i] === 2 && (G.field[i] === fa || G.field[i] === fb)) blocked[i] = 0; }
+      // (standing against or in something, in an old save or put there, or in a gap narrower than he likes, the metre between the
+      // barn and the pen, or on his way to such a spot: narrow squares near it are a way too, at a price, and each step over them
+      // is looked at. What he stands in is no wall to him, and what the spot itself is in none on the last steps; nothing else)
+      const inIt = tight || blocked[start] === 1, atIt = tight || blocked[goal] === 1, away = (i, k) => Math.hypot(i % C - k % C, ((i / C) | 0) - ((k / C) | 0)) * G.cell;
+      const about = [], own = o => (o.drawn ? 0.35 : 0.02);
+      // (the spot is under the tail of a parked truck: all of the truck that is round it, not only the piece nearest to it. He goes
+      // as near as it lets him, js/solid.js solidArrival)
+      const under = atIt && worldObstacles.some(o => o.drawn && Math.abs(o.x - to.x) < 0.7 && Math.abs(o.z - to.z) < 0.7 && obstacleProbe(o, to.x, to.z).d < 0.43);
+      if (inIt || atIt) for (const o of worldObstacles) {
+        const nearA = inIt && Math.hypot(o.x - from.x, o.z - from.z) < 40, nearB = atIt && Math.hypot(o.x - to.x, o.z - to.z) < 40; if (!nearA && !nearB) continue;
+        const da = nearA ? obstacleProbe(o, from.x, from.z).d : 9, db = nearB ? obstacleProbe(o, to.x, to.z).d : 9;
+        if (da >= own(o)) about.push({ o, least: Math.min(o.drawn ? 0.43 : 0.32, da - 0.02), at: db < own(o) || (under && o.drawn && db < 2.05), end: Math.min(o.drawn ? 0.43 : 0.32, db - 0.02) });
+      }
+      const fits = (x, z) => { const last = atIt && Math.hypot(x - to.x, z - to.z) < 1.8; for (const q of about) { if (last && q.at) continue; if (obstacleProbe(q.o, x, z).d < (last ? Math.min(q.least, q.end) : q.least)) return false; } return true; };
+      const shut = (j, i) => {
+        // (a step off a narrow square, and the one on to the spot he goes to, is looked at whatever the next square is)
+        const edge = (i !== undefined && G.blocked[i] === 1) || (atIt && j === goal);
+        if (!blocked[j] && !edge) return false;
+        if (blocked[j]) {
+          if (blocked[j] !== 1 || !(inIt || atIt) || i === undefined || !farmInSite(cx(j % C), cz((j / C) | 0), -0.5)) return true;
+          if (!((inIt && away(j, start) < 34) || (atIt && away(j, goal) < 34))) return true;
+        }
+        const x0 = i === start ? from.x : cx(i % C), z0 = i === start ? from.z : cz((i / C) | 0), x1 = j === goal ? to.x : cx(j % C), z1 = j === goal ? to.z : cz((j / C) | 0);   // (the spot itself: the middle of its square may lie in the truck he is to stand beside)
+        for (let k = 1; k <= 4; k++) if (!fits(x0 + (x1 - x0) * k / 4, z0 + (z1 - z0) * k / 4)) return true;
+        return false;
+      };
       blocked[start] = 0; blocked[goal] = 0;
       const N = C * R, g = new Float32Array(N).fill(Infinity), came = new Int32Array(N).fill(-1), closed = new Uint8Array(N);
       const hF = [], hI = [];
@@ -432,7 +513,7 @@ function farmGridPath(from, to) {
       const h = i => Math.hypot(cx(i % C) - to.x, cz((i / C) | 0) - to.z);
       g[start] = 0; push(h(start), start);
       let found = false, it = 0;
-      while (hF.length && it++ < 60000) {
+      while (hF.length && it++ < 160000) {
         const i = pop();
         if (closed[i]) continue;
         closed[i] = 1;
@@ -443,25 +524,26 @@ function farmGridPath(from, to) {
           const nc = c + dc, nr = r + dr;
           if (nc < 0 || nr < 0 || nc >= C || nr >= R) continue;
           const j = nr * C + nc;
-          if (blocked[j] || closed[j]) continue;
-          if (dr && dc && (blocked[r * C + nc] || blocked[nr * C + c])) continue;
-          const ng = g[i] + (dr && dc ? 1.414 : 1) * G.cell;
+          if (closed[j] || shut(j, i)) continue;
+          if (dr && dc && (shut(r * C + nc) || shut(nr * C + c))) continue;
+          const ng = g[i] + (dr && dc ? 1.414 : 1) * G.cell * (blocked[j] ? 6 : 1);
           if (ng < g[j]) { g[j] = ng; came[j] = i; push(ng + h(j), j); }
         }
       }
-      if (!found) return [{ x: to.x, z: to.z }];
+      // (his own square free and all those round it narrow, between the front wheels of a tractor: once more, those squares too)
+      if (!found) return tight ? [{ x: to.x, z: to.z }] : farmGridPath(from, to, true);
       const cells = [];
       for (let i = goal; i >= 0 && i !== start; i = came[i]) cells.push({ x: cx(i % C), z: cz((i / C) | 0) });
-      cells.reverse();
+      cells.reverse(); if (cells.length) Object.assign(cells[cells.length - 1], { x: to.x, z: to.z });
       // String-pull: keep only the corners he can't see past
-      const out = [];
+      const way = [];
       let a = from;
       for (let k = 0; k < cells.length; k++) {
         const nxt = cells[k + 1] || to;
-        if (!segmentClear(a.x, a.z, nxt.x, nxt.z, to) || farmOverFields(a, nxt)) { out.push(cells[k]); a = cells[k]; }
+        if (!segmentClear(a.x, a.z, nxt.x, nxt.z, to) || farmOverFields(a, nxt)) { way.push(cells[k]); a = cells[k]; }
       }
-      out.push({ x: to.x, z: to.z });
-      return out;
+      way.push({ x: to.x, z: to.z });
+      return way;
     }
 function farmPathInside(from, to) {
       // Both headlands are outside the crop. Only the tractor assigned this
@@ -490,6 +572,9 @@ if (typeof findPath === 'function') {
       if (!farmSite()) return farmOrigFindPath(from, to);
       const a = farmPathRegion(from), b = farmPathRegion(to);
       if (!a && !b) return farmOrigFindPath(from, to);
+      // (with the gate shut the fence says which side he is on: a step outside it, at the latch, counted as in, and his way home went back
+      // through the shut gate)
+      const side = state.farm.land.fenced >= 1 && !farmGateOpen() ? 0 : 2;
       const lane = farmLanePoints().map(([x, z]) => ({ x, z }));
       const gate = farmGatePoint(1.5), inGate = farmGatePoint(5);
       const laneOut = [...lane.slice(1, -1), { x: lane[lane.length - 1].x, z: lane[lane.length - 1].z }];
@@ -500,7 +585,7 @@ if (typeof findPath === 'function') {
       const shut = !farmGateOpen() && state.farm.land.fenced >= 1, end = lane[lane.length - 1];
       const shortOf = (pts, dir) => { const at = farmGateHeld(from, dir), m = Math.hypot(at.x - end.x, at.z - end.z); return [...pts.filter(p => Math.hypot(p.x - end.x, p.z - end.z) > m + 0.5), at]; };
       if (a && b) {
-        const ina = farmInSite(from.x, from.z, 2), inb = farmInSite(to.x, to.z, 2);
+        const ina = farmInSite(from.x, from.z, side), inb = farmInSite(to.x, to.z, side);
         if (ina && inb) { currentPathPartial = false; return farmPathInside(from, to); }
         if (!ina && !inb) return [{ x: to.x, z: to.z }];
         if (inb) { const i = fromLane(from); if (shut) return shortOf(lane.slice(i + 1).map(p => ({ ...p })), 'in'); return [...lane.slice(i + 1).map(p => ({ ...p })), gate, ...farmPathInside(inGate, to)]; }
@@ -509,15 +594,15 @@ if (typeof findPath === 'function') {
         return [...farmPathInside(from, inGate), gate, ...lane.slice(i).reverse().map(p => ({ ...p })), { x: to.x, z: to.z }];
       }
       if (b) {
-        // valley -> farm: to the end of Yard Street on the valley's grid, then the lane and the gate
+        // valley -> farm: to the lane's start on the valley's grid, then the lane and the gate
         const first = farmOrigFindPath(from, lane[0]);
-        if (shut && farmInSite(to.x, to.z, 2)) return shortOf([...first, ...laneOut], 'in');
-        const tail = farmInSite(to.x, to.z, 2) ? [gate, ...farmPathInside(inGate, to)] : [{ x: to.x, z: to.z }];
+        if (shut && farmInSite(to.x, to.z, side)) return shortOf([...first, ...laneOut], 'in');
+        const tail = farmInSite(to.x, to.z, side) ? [gate, ...farmPathInside(inGate, to)] : [{ x: to.x, z: to.z }];
         return [...first, ...laneOut, ...tail];
       }
       // farm -> valley
-      if (shut && farmInSite(from.x, from.z, 2)) return farmPathInside(from, farmGateHeld(from, 'out'));
-      const head = farmInSite(from.x, from.z, 2) ? [...farmPathInside(from, inGate), gate] : [];
+      if (shut && farmInSite(from.x, from.z, side)) return farmPathInside(from, farmGateHeld(from, 'out'));
+      const head = farmInSite(from.x, from.z, side) ? [...farmPathInside(from, inGate), gate] : [];
       const rest = farmOrigFindPath(lane[0], to);
       return [...head, ...laneOut.slice().reverse(), lane[0], ...rest];
     };
@@ -767,16 +852,20 @@ function farmBuildLane() {
       if (farmLaneMesh) { farmGroup.remove(farmLaneMesh); farmLaneMesh.geometry.dispose(); farmLaneMesh = null; }
       const F = state.farm.land;
       if (F.lane <= 0) return;
-      const segs = farmGravelSegs();
+      const segs = farmGravelSegs(), ramp = farmRampRoom(S) !== null, laneSegs = farmLanePoints().length - 1;
       const pos = [], idx = [];
-      segs.forEach(([ax, az, bx, bz, w]) => {
+      segs.forEach(([ax, az, bx, bz, w], at) => {
+        // (up the ramp in small strips side by side, so that the ground does not come through where it bends; inside the fence the
+        // graded ground is level: no need to look for it)
+        const fine = ramp && at < laneSegs, ACROSS = fine ? 8 : 1, flat = at >= laneSegs && F.graded >= 1, Y = flat ? getAnalyticalGroundHeight : farmShownGroundY;
         const len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / (len || 1), uz = (bz - az) / (len || 1), nx = -uz * w / 2, nz = ux * w / 2;
-        const n = Math.max(1, Math.ceil(len / 1.5)), base = pos.length / 3;
+        const n = Math.max(1, Math.ceil(len / (fine ? 0.25 : 1.5))), base = pos.length / 3;
         for (let k = 0; k <= n; k++) {
           const x = ax + (bx - ax) * k / n, z = az + (bz - az) * k / n;
-          pos.push(x + nx, farmShownGroundY(x + nx, z + nz) + 0.04, z + nz, x - nx, farmShownGroundY(x - nx, z - nz) + 0.04, z - nz);
+          // (as good as on the ground, drawn over it by the material's offset: 0.04 up the wheels went into it)
+          for (let q = 0; q <= ACROSS; q++) { const u = 1 - 2 * q / ACROSS, px = x + nx * u, pz = z + nz * u; pos.push(px, Y(px, pz) + 0.015, pz); }
           // (wound to face up: the other way round the faces were culled from above and the lane never showed)
-          if (k) { const a0 = base + (k - 1) * 2; idx.push(a0, a0 + 2, a0 + 1, a0 + 1, a0 + 2, a0 + 3); }
+          if (k) for (let q = 0; q < ACROSS; q++) { const a0 = base + (k - 1) * (ACROSS + 1) + q, b0 = a0 + ACROSS + 1; idx.push(a0, b0, a0 + 1, a0 + 1, b0, b0 + 1); }
         }
       });
       const g = new THREE.BufferGeometry();

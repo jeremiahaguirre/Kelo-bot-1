@@ -39,6 +39,14 @@ describe("the big hangar's own stack of empty pallets (BUG-180)", () => {
     assert.deepEqual(r.counts, [3]); assert.equal(r.recs, 3);
   });
 
+  it('the truck waits beside the pallet while he loads it, and is back at its charger at the end; also when it was held up between', async () => {
+    const r = await J(`fresh(); flNorthStackFirst(); const at = () => +Math.hypot(M.position.x - C.x, M.position.z - C.z).toFixed(2), load0 = flNorthLoad, out = { h: [] }; let ok = true;
+      flNorthLoad = async w => { const T = flNorthStage(); out.h.push([+Math.hypot(M.position.x - S.x - T.x, M.position.z - S.z - T.z).toFixed(2), Boolean(V.plugged), Math.hypot(V.waits.x + S.x - C.x, V.waits.z + S.z - C.z) < 0.3]); return ok ? load0(w) : false; };
+      try { const p = build(); state.buildProjects = [p]; ok = false; out.no = await forkliftNorthCarry(p, { name: 'Engine' }); out.mid = [at(), Boolean(V.waits)]; ok = true; Object.assign(V, { waits: JSON.parse(JSON.stringify(V.waits)) }); out.yes = await forkliftNorthCarry(p, { name: 'Engine' }); out.end = [at(), V.waits === undefined, V.plugged]; } finally { flNorthLoad = load0; } return JSON.stringify(out);`);
+    assert.deepEqual([r.no, r.yes], [false, true], JSON.stringify(r)); assert.ok(r.h.every(q => q[0] < 6 && !q[1] && q[2]), JSON.stringify(r)); assert.ok(r.mid[0] > 8 && r.mid[1], JSON.stringify(r));
+    assert.ok(r.end[0] < 0.3 && r.end[1] && r.end[2], JSON.stringify(r));
+  });
+
   it('one left by an earlier build is taken before the stack; after a reload all stand where they stood', async () => {
     const r = await J(`fresh(); flNorthStackFirst(); const p = build(); state.buildProjects = [p]; await forkliftNorthCarry(p, { name: 'Engine' }); p.bom.subs[0].stepsDone = 1; const o = flNorthUsed()[0]; const ok = await forkliftNorthCarry(p, { name: 'Wing' }), again = o.userData.rec.what;
       const pos = () => flOwnPallets().map(q => [q.position.x, q.position.y, q.position.z, q.userData.rec.what, q.userData.rec.stack || '']).sort().join('|'), a = pos(); const saved = JSON.parse(JSON.stringify(state.workshop.ownPallets)); all().forEach(q => scene.remove(q)); flOwnDrawn.clear(); state.workshop.ownPallets = saved; flOwnRestore(); const more = flNorthStackFirst(true);
@@ -61,12 +69,12 @@ describe("the big hangar's own stack of empty pallets (BUG-180)", () => {
 
   it('building goods for the forklift stand by the lane out of town, never put there in the picture; dropped apart and level (BUG-216)', async () => {
     const r = await J(`fresh(); megaPallet = null; looked = true; const seen = megaPalletPut('bags of concrete mix'); looked = false; const put = megaPalletPut('bags of concrete mix'), o = megaPallet.obj, again = megaPalletPut('bags of concrete mix') && megaPallet.obj === o, solid = worldObstacles.includes(megaPallet.box), other = megaPalletPut('concrete blocks', 90), goods = (g => { g.parent.rotation.set(0, Math.PI / 2, 0); g.parent.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(g), d = new THREE.Box3().setFromObject(g.parent); return [g.count, (b.max.y - b.min.y) / 1.6, (b.min.y - d.min.y) / 1.6, b.max.x - b.min.x <= FL_PALLET.w * FORKLIFT_SCALE + 0.08]; })(megaPallet.obj.children[8]), one = o.parent === null && megaPallet.obj.parent === scene;
-      const box = megaPallet.box; megaPalletTaken(); const free = !worldObstacles.includes(box), P = MEGA_PALLET, line = P.z + FL_SIZE.load + FL_PAD_LINE_UP; const work = { x: 20, z: -70 }, spots = [], drop = []; megaSetDown.length = 0; for (let i = 0; i < 6; i++) { const d = await megaPalletDrop(work, { x: 10, z: -35 }); if (!d) break; drop.push([d.x, d.z]); megaSetDown.push({ parent: scene, position: new THREE.Vector3(d.x, 0, d.z) }); } megaSetDown.length = 0;
-      return JSON.stringify({ goods, seen, put, again, solid, other, one, free, town: [inTownNoVehicles(P.x, P.z, 1), inTownNoVehicles(P.x, line, 1)], drop, work });`);
+      const box = megaPallet.box; megaPalletTaken(); const free = !worldObstacles.includes(box), P = MEGA_PALLET, line = P.z + FL_SIZE.load + FL_PAD_LINE_UP; const work = { x: 20, z: -70 }, spots = [], drop = []; let into = 0; const lies = d => ({ x: d.x, z: d.z, ux: Math.cos(d.ry), uz: -Math.sin(d.ry), hl: FL_SIZE.loadHalf.x, hw: FL_SIZE.loadHalf.z }); megaSetDown.length = 0; for (let i = 0; i < 12; i++) { const d = await megaPalletDrop(work, { x: 10, z: -35 }); if (!d) break; into += spots.filter(q => vsInto(lies(q), lies(d), 0.1) > 0).length; spots.push(d); drop.push([d.x, d.z]); const o = new THREE.Object3D(); o.userData.flPallet = true; o.position.set(d.x, 0, d.z); o.rotation.y = d.ry; o.updateMatrixWorld(true); o.parent = scene; megaSetDown.push(o); } megaSetDown.length = 0;
+      return JSON.stringify({ goods, seen, put, again, solid, other, one, free, town: [inTownNoVehicles(P.x, P.z, 1), inTownNoVehicles(P.x, line, 1)], drop, work, into });`);
     assert.deepEqual([r.seen, r.put, r.again, r.solid, r.other, r.one, r.free], [false, true, true, true, true, true, true], JSON.stringify(r)); assert.deepEqual(r.town, [false, false]);
     assert.equal(r.goods[0], 90, 'every block of the load is there'); assert.ok(Math.abs(r.goods[1] - 6 * 0.19) < 0.01 && Math.abs(r.goods[2] - 0.143) < 0.01 && r.goods[3], String(r.goods));
-    assert.equal(r.drop.length, 6, JSON.stringify(r.drop));
-    r.drop.forEach((a, i) => { assert.ok(Math.hypot(a[0] - r.work.x, a[1] - r.work.z) > 3.5, 'off his work spot'); r.drop.slice(0, i).forEach(b => assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) >= 2.55, 'apart')); });
+    assert.equal(r.drop.length, 12, JSON.stringify(r.drop)); assert.equal(r.into, 0, 'no pallet nearer than 10 cm to another');
+    r.drop.forEach((a, i) => { assert.ok(Math.hypot(a[0] - r.work.x, a[1] - r.work.z) > 3.5, 'off his work spot'); r.drop.slice(0, i).forEach(b => assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) >= 1.7, 'apart')); });
   });
 
   it('on a slope it lies along the ground, every foot on it, whichever way it is turned; the forks tilt with it (BUG-217)', async () => {

@@ -821,7 +821,8 @@ function drvChainRoute(from, to, me) {
       const onGrid = !off(from);
       // (from one of these roads out there to a place on the grid that none of them passes: along them to where they meet the grid, and on
       // from there by the grid's planner. Straight for it, the pickup left the bridge through its parapet, BUG-307)
-      const inward = !exit && !onGrid && !off(to);
+      // (and from the bridge itself to any place beside it, off the grid too)
+      const inward = !exit && !onGrid && (!off(to) || (typeof railBridgeRawSurfaceAt === 'function' && drvChainOnBridge(from)));
       if (!exit && !inward) return null;
       const N = g.nodes.length, S = N, T = N + 1, adj = g.adj.map(a => a.slice());
       adj.push([], []);
@@ -852,7 +853,7 @@ function drvChainRoute(from, to, me) {
       let out = [...head, ...pts];
       if (inward) {
         currentPathPartial = false;
-        const tail = drvFindPath(out[out.length - 1], to);
+        const gate = out[out.length - 1], tail = off(to) ? drvEdgeRoute(gate, to, me) : drvFindPath(gate, to);
         if (!tail || currentPathPartial) { currentPathPartial = false; return null; }
         out.push(...tail);
       } else {

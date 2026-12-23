@@ -52,11 +52,12 @@ describe('road chain off the grid', () => {
   });
   it('from the bridge to a place on the grid: along the roads to the grid first, not straight off the bridge (BUG-307)', () => {
     const { run } = loadBundle();
-    const r = JSON.parse(run(`(() => { globalThis.laExpansionOn = () => true; railBridgeBot = null; const asked = []; drvFindPath = (a, b) => { asked.push([a.x, a.z, pathOffGrid(a)]); currentPathPartial = false; return [{ x: b.x, z: b.z }]; };
-      const go = (x, z) => { railBridgeNoteBot(9); const way = drvChainRoute({ x, z }, { x: 62, z: -120 }, { half: 1.4 }); return way && way.map(p => [Math.round(p.x), Math.round(p.z)]); };
-      return JSON.stringify({ deck: go(150, -94), pad: go(255, -196), yard: go(96, -106), asked }); })()`));
+    const r = JSON.parse(run(`(() => { globalThis.laExpansionOn = () => true; railBridgeBot = null; const asked = []; drvEdgeRoute = (a, b) => { asked.push([a.x, a.z, pathOffGrid(a)]); return [{ x: b.x, z: b.z }]; }; drvFindPath = (a, b) => { asked.push([a.x, a.z, pathOffGrid(a)]); currentPathPartial = false; return [{ x: b.x, z: b.z }]; };
+      const go = (x, z, tx = 62, tz = -120) => { const way = drvChainRoute({ x, z }, { x: tx, z: tz }, { half: 1.4 }); return way && way.map(p => [Math.round(p.x), Math.round(p.z)]); };
+      return JSON.stringify({ deck: go(150, -94), pad: go(255, -196), yard: go(96, -106), deckToYard: go(150, -94, 90, -106), asked }); })()`));
     for (const w of [r.deck, r.pad]) { assert.ok(w.some(p => p[0] === -73 && p[1] === -94) || w.some(p => p[0] < -70), JSON.stringify(w)); assert.deepEqual(w[w.length - 1], [62, -120]); }
-    assert.ok(r.asked.length === 2 && r.asked.every(a => a[2] === false), JSON.stringify(r.asked));
+    assert.ok(r.deckToYard.some(p => p[0] < -70), JSON.stringify(r.deckToYard)); assert.deepEqual(r.deckToYard[r.deckToYard.length - 1], [90, -106]);
+    assert.ok(r.asked.length === 3 && r.asked.every(a => a[2] === false), JSON.stringify(r.asked));
     assert.equal(r.yard, null);
   });
   it('with LA off (the roads are not there) and for a goal far from every road: none', () => {

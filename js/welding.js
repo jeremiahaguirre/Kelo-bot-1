@@ -1656,7 +1656,7 @@ async function weldPieceParts(plan, work, beadMs, onProgress, say) {
 function weldFootSeam(m, box, under = []) {
       const near = (o, y) => weldFootFront(o, v => Math.abs(v - y) < 0.035), deep = (a, b) => b.front((b.x0 + b.x1) / 2) - a.front((a.x0 + a.x1) / 2);
       let y = box.min.y, own = weldFootFront(m, v => v < y + 0.03); const meets = f => f && own && f.x0 < own.x1 && f.x1 > own.x0;
-      let bed = under.map(o => near(o, y)).filter(meets).sort(deep)[0];
+      let bed = under.filter(o => _weldBox.setFromObject(o).min.y < y - 0.02).map(o => near(o, y)).filter(meets).sort(deep)[0];   // (one that begins lower: what stands on the table as it does carries nothing)
       // (it stands beside the others, not on one: along the edge of the one it touches, never along the table)
       if (!bed) for (const o of under) {
         const b = _weldBox.setFromObject(o); if (b.max.y < box.min.y + 0.03 || b.min.y > box.max.y || b.max.x < box.min.x - 0.01 || b.min.x > box.max.x + 0.01 || b.max.z < box.min.z - 0.01 || b.min.z > box.max.z + 0.01) continue;
@@ -2159,6 +2159,23 @@ function weldArmsAsDrawn(dt = 1 / 60, solve = true) {
       }
     }
 
+// A heavy flat part waiting on the floor for the crane lies where he stands at the cylinder and at the hood (the crane reaches no other place): he steps
+// up onto it, as one does onto a plate 7 cm thick, he does not stand with his feet in it (BUG-293). Higher than a step (js/solid.js) it keeps him out anyway
+const weldStep = { h: 0, want: 0, x: 1e9, z: 1e9, t: 0, y: null }, WELD_STEP_MOST = 0.36;
+function weldUnderfoot(x, z, floor) {
+      const parts = typeof benchWorkpiece !== 'undefined' && benchWorkpiece && benchWorkpiece.userData.onPallet && benchWorkpiece.userData.weldParts; let h = 0; if (!parts) return 0;
+      for (const m of parts) { if (!m.visible) continue; const b = _weldBox.setFromObject(m), r = 0.12; if (b.min.y - floor < 0.12 + h && x > b.min.x - r && x < b.max.x + r && z > b.min.z - r && z < b.max.z + r) h = Math.max(h, b.max.y - floor); }
+      return h > WELD_STEP_MOST ? 0 : h;
+    }
+function weldStepUp(dt) {
+      if (typeof keloGroup === 'undefined' || !keloGroup || !weldStudio) return; const S = weldStep, p = keloGroup.position;
+      if (Math.abs(p.x - WELD_STUDIO.x) > 6 || Math.abs(p.z - WELD_STUDIO.z) > 6) { S.h = S.want = 0; S.y = null; return; }
+      S.t -= dt; if (S.t <= 0) { S.t = 0.15; S.want = p.y - S.h - weldStudio.gy > 1 || p.y - weldStudio.gy < -0.5 ? 0 : weldUnderfoot(p.x, p.z, weldStudio.gy); }
+      const was = S.h, by = S.want - was, most = 0.9 * dt; S.h = Math.abs(by) <= most ? S.want : was + Math.sign(by) * most;
+      if (S.y !== null && Math.abs(p.y - S.y) < 1e-6) p.y += S.h - was; else p.y += S.h;   // (his height is written anew every frame; if once it was not, only what changed)
+      S.y = p.y; if (S.h > 0) keloGroup.updateMatrixWorld(true);
+    }
+
 // --- Every frame, after his pose is final (from updateWeldingStudio): hand-held things, cables, the arc ---
 let weldLastT = null;
 function updateWeldingRigAfterPose(t) {
@@ -2166,6 +2183,7 @@ function updateWeldingRigAfterPose(t) {
       const dt = weldLastT === null ? 1 / 60 : Math.max(0, Math.min(0.1, t - weldLastT));
       weldLastT = t;
       weldRig.clock += dt;
+      weldStepUp(dt);
       const P = weldRig.parts;
       // (also while he walks with a part in his right hand: the walk clip and the spring move that arm after it was
       // posed, and the set-down started from a palm recorded before the walk, behind his body, up to 25 cm off live)

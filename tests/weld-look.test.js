@@ -140,3 +140,43 @@ test("the torch's lead: its ends where they are plugged in and held, round and w
     for (let i = 0; i <= 40; i++) for (let j = 0; j < 9; j++) out.thick = Math.max(out.thick, Math.abs(V().fromBufferAttribute(P, i * 9 + j).distanceTo(c.pts[i]) - 0.016)); out.there = Math.max(...c.pts.map(p => p.z)); out.moving = c.moving; out.same = c.mesh.geometry === g; return JSON.stringify(out); })()`));
   assert.ok(r.most < 0.12, `${r.most} in a frame`); assert.ok(r.ends < 1e-6); assert.ok(r.thick < 1e-6); assert.ok(r.there > 0.95); assert.ok(!r.moving); assert.ok(r.same);
 });
+
+test('a bead lies between two parts, never on the table: also for one that stands beside the others', () => {
+  const ctx = setup(), r = JSON.parse(runInCtx(ctx, `JSON.stringify((() => {
+    const box = (w, h, d, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial()); m.position.set(x, y + h / 2, z); m.updateMatrixWorld(true); return m; };
+    const a = box(0.5, 0.2, 0.5, 0, 1.44, 0), on = box(0.2, 0.3, 0.2, 0, 1.64, 0), beside = box(0.3, 0.5, 0.3, 0.38, 1.44, 0), y = m => [0, 0.5, 1].map(u => weldFootSeam(m, new THREE.Box3().setFromObject(m), [a])(u).toArray());
+    return { on: y(on), beside: y(beside) };
+  })())`));
+  for (const p of r.on) { assert.ok(Math.abs(p[1] - 1.64) < 1e-6); assert.ok(p[2] > 0.09 && p[2] < 0.12, 'at the foot of the upper one'); }
+  for (const p of r.beside) { assert.ok(Math.abs(p[1] - 1.64) < 1e-6, 'along the edge of the one it touches, not the table'); assert.ok(p[0] > 0.2 && p[0] < 0.28, 'where the two meet: ' + p[0]); }
+  assert.match(require('fs').readFileSync(require('path').join(__dirname, '../js/welding.js'), 'utf8'), /if \(i === 0 && n > 1\) \{[^}]*continue; \}/, 'the first part gets no bead: it only stands on the table');
+});
+test('his free hand lies palm down, fingers away from him, thumb toward the work', () => {
+  const ctx = setup(), r = JSON.parse(runInCtx(ctx, `JSON.stringify((() => { const q = weldHandFlat(new THREE.Quaternion()), v = (x, y, z) => new THREE.Vector3(x, y, z).applyQuaternion(q).toArray(); return { back: v(-1, 0, 0), fingers: v(0, -1, 0), thumb: v(0, 0, 1) }; })())`));
+  assert.ok(r.back[1] > 0.99); assert.ok(r.fingers[2] < -0.9 && Math.abs(r.fingers[1]) < 1e-6); assert.ok(r.thumb[0] < -0.9);
+});
+test('the shadow of his body in the arc light: what is worked out for each bar says where a direction meets it', () => {
+  const ctx = setup(), r = JSON.parse(runInCtx(ctx, `JSON.stringify((() => {
+    // the same sums as the shader's, against the nearest two points of ray and bar found by trying them all
+    const q = new THREE.Vector3(1, 1.5, -2); weldArcU.set([q.x, q.y, q.z, 1]); let seed = 5, worst = 0, hit = 0; const R = () => (seed = seed * 16807 % 2147483647) / 2147483647, V = k => new THREE.Vector3(R() - 0.5, R() - 0.5, R() - 0.5).multiplyScalar(k), U = o => new THREE.Vector3(weldArcU[o * 4], weldArcU[o * 4 + 1], weldArcU[o * 4 + 2]);
+    for (let n = 0; n < 60; n++) {
+      const mid = V(1).setLength(0.8 + R()), v = V(1).setLength(0.5), a = mid.clone().sub(v).add(q), b = mid.clone().add(v).add(q), i = n % WELD_BARS; weldArcBar(i, a, b, 0.1);
+      const d = mid.clone().addScaledVector(v, 2 * R() - 1).add(V(0.25)).normalize(), far = 4, x = d.dot(U(5 + i * 4)), y = d.dot(U(6 + i * 4)), c = U(3 + i * 4).addScaledVector(U(4 + i * 4), Math.max(0, Math.min(1, y / Math.max(x + y, 1e-4)))); c.addScaledVector(d, -Math.max(0, Math.min(far, c.dot(d))));
+      let best = 9; for (let k = 0; k <= 400; k++) { const p = a.clone().sub(q).lerp(b.clone().sub(q), k / 400), t = Math.max(0, Math.min(far, p.dot(d))); best = Math.min(best, p.addScaledVector(d, -t).length()); }
+      worst = Math.max(worst, Math.abs(c.length() - best)); if (best < 0.1) hit++;
+    }
+    return { n: WELD_ARC_N, len: weldArcU.length, bars: WELD_BARS, worst, hit, thick: weldArcU[(3) * 4 + 3] };
+  })())`));
+  assert.ok(r.hit > 15 && r.hit < 60, String(r.hit)); assert.ok(r.worst < 0.03, 'off by ' + r.worst); assert.ok(Math.abs(r.thick - 100) < 1e-3);
+  assert.equal(r.len, r.n * 4); assert.equal(r.n, 3 + r.bars * 4);
+});
+test('one coarse shadow in place of the rounded parts, and plain parts joined into one with their own colours', () => {
+  const ctx = setup(), r = JSON.parse(runInCtx(ctx, `JSON.stringify((() => {
+    const g = new THREE.Group(), add = (c, rough, metal, y) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.1, 32, 24).translate(0, y, 0), new THREE.MeshStandardMaterial({ roughness: rough, metalness: metal })); m.material.color.setRGB((c >> 16) / 255, (c >> 8 & 255) / 255, (c & 255) / 255); m.castShadow = true; g.add(m); return m; };
+    const list = [add(0x204060, 0.4, 0, 0), add(0xc0a020, 0.7, 0.9, 0.2)], tris = list.reduce((a, m) => a + m.geometry.index.count / 3, 0), j = weldJoinPlain(g, 'test'); weldShadowOf(g, 'test', 0.03);
+    const s = g.children.find(o => o.name === 'weldShadow'), uv = j.geometry.attributes.uv, at = i => Math.floor(uv.getX(i) * weldPalette.n), C = weldPalette.map.image.data, R = weldPalette.rm.image.data, last = uv.count - 1, px = (A, i) => [...A.slice(i * 4, i * 4 + 3)];
+    return { tris, joined: j.geometry.index.count / 3, shadow: s.geometry.index.count / 3, kids: g.children.length, casts: [j.castShadow, s.castShadow, j.userData.noShadow], a: [px(C, at(0)), px(R, at(0))], b: [px(C, at(last)), px(R, at(last))] };
+  })())`));
+  assert.equal(r.joined, r.tris); assert.ok(r.shadow < r.tris / 4 && r.shadow > 40, String(r.shadow)); assert.equal(r.kids, 2); assert.deepEqual(r.casts, [false, true, true]);
+  assert.deepEqual(r.a, [[0x20, 0x40, 0x60], [255, 102, 0]]); assert.deepEqual(r.b, [[0xc0, 0xa0, 0x20], [255, 179, 230]]);
+});

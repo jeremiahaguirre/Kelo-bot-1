@@ -68,15 +68,16 @@ float keloArcLit( vec3 P ) {
       return true;
     })();
 const _wlA = new THREE.Vector3(), _wlB = new THREE.Vector3(), _wlC = new THREE.Vector3(), _wlD = new THREE.Vector3(), _wlQ = new THREE.Quaternion(), _wlQ2 = new THREE.Quaternion(), _wlM = new THREE.Matrix4(), _wlM2 = new THREE.Matrix4(), _wlS = new THREE.Vector3();
+// Bar i from a to b, r thick: from the arc's own place; X and Y so that a direction d meets the bar's line at y / (x + y) of its length
+function weldArcBar(i, a, b, r) {
+      const U = weldArcU, o = (3 + i * 4) * 4, ax = a.x - U[0], ay = a.y - U[1], az = a.z - U[2]; let bx = b.x - U[0], by = b.y - U[1], bz = b.z - U[2];
+      let nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx; if (nx * nx + ny * ny + nz * nz < 1e-8) { bx += 1e-3; bz += 1e-3; nx = ay * bz - az * by; ny = az * bx - ax * bz; nz = ax * by - ay * bx; }
+      const xx = by * nz - bz * ny, xy = bz * nx - bx * nz, xz = bx * ny - by * nx, yx = ny * az - nz * ay, yy = nz * ax - nx * az, yz = nx * ay - ny * ax, xs = 1 / (ax * xx + ay * xy + az * xz || 1e-9), ys = 1 / (bx * yx + by * yy + bz * yz || 1e-9);
+      U[o] = ax; U[o + 1] = ay; U[o + 2] = az; U[o + 3] = 1 / (r * r); U[o + 4] = bx - ax; U[o + 5] = by - ay; U[o + 6] = bz - az; U[o + 8] = xx * xs; U[o + 9] = xy * xs; U[o + 10] = xz * xs; U[o + 12] = yx * ys; U[o + 13] = yy * ys; U[o + 14] = yz * ys;
+    }
 // His body for its shadow: head, chest, two arms in two bars each (his legs stand in the shadow of the table)
 function weldArcBody() {
-      // (bar i from a to b, r thick: from the arc's own place q; X and Y so that a direction d meets the bar's line at y / (x + y) of its length)
-      const U = weldArcU, put = (i, a, b, r) => {
-        const o = (3 + i * 4) * 4, ax = a.x - U[0], ay = a.y - U[1], az = a.z - U[2]; let bx = b.x - U[0], by = b.y - U[1], bz = b.z - U[2];
-        let nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx; if (nx * nx + ny * ny + nz * nz < 1e-8) { bx += 1e-3; bz += 1e-3; nx = ay * bz - az * by; ny = az * bx - ax * bz; nz = ax * by - ay * bx; }
-        const xx = by * nz - bz * ny, xy = bz * nx - bx * nz, xz = bx * ny - by * nx, yx = ny * az - nz * ay, yy = nz * ax - nx * az, yz = nx * ay - ny * ax, xs = 1 / (ax * xx + ay * xy + az * xz || 1e-9), ys = 1 / (bx * yx + by * yy + bz * yz || 1e-9);
-        U[o] = ax; U[o + 1] = ay; U[o + 2] = az; U[o + 3] = 1 / (r * r); U[o + 4] = bx - ax; U[o + 5] = by - ay; U[o + 6] = bz - az; U[o + 8] = xx * xs; U[o + 9] = xy * xs; U[o + 10] = xz * xs; U[o + 12] = yx * ys; U[o + 13] = yy * ys; U[o + 14] = yz * ys;
-      };
+      const put = weldArcBar;
       const near = typeof keloGroup !== 'undefined' && keloGroup && keloHead && keloGroup.position.distanceTo(_wlD.fromArray(weldArcU)) < 5;
       if (!near) { for (let i = 0; i < WELD_BARS; i++) weldArcU[(3 + i * 4) * 4 + 3] = 1e9; return; }
       keloHead.localToWorld(_wlA.set(0, 0.16, 0)); keloHead.localToWorld(_wlB.set(0, 0.34, 0)); put(0, _wlA, _wlB, 0.30);

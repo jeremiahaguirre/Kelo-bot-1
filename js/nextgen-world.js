@@ -6,6 +6,25 @@
 // (His campfire is js/pastimes.js, the orchard is the farm's own (js/farm2view.js) and the garage
 // lift is the Workshop's, so none of them are drawn again here.)
 
+// Where the butterflies fly, each within 1.2 units of its place: the garden, the lawns round his house and the grass behind it. In
+// the open, not under a roof (four of the twelve flew in the NetNode, through its walls)
+const BUTTERFLY_HOMES = [[-10.5, 3], [-10.5, -1], [-4, -10], [-1, -13], [-1, -10], [2, -13], [-13, -22], [-10, -25], [-7, -22], [17, -13], [17, -16], [5, -25]];
+// One seen from above, wings open (they were bare pink squares)
+function butterflyPicture() {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const x = c.getContext('2d');
+  for (const s of [-1, 1]) {
+    x.save(); x.translate(32, 32); x.scale(s, 1);
+    for (const [ex, ey, rx, ry, a] of [[15, -9, 16, 10, -0.6], [11, 11, 11, 8, 0.7]]) {
+      x.beginPath(); x.ellipse(ex, ey, rx, ry, a, 0, Math.PI * 2); x.fillStyle = '#3a2c20'; x.fill();
+      x.beginPath(); x.ellipse(ex - 1, ey, rx - 3, ry - 3, a, 0, Math.PI * 2); x.fillStyle = '#ffffff'; x.fill();
+    }
+    x.restore();
+  }
+  x.fillStyle = '#2a2019'; x.beginPath(); x.ellipse(32, 33, 2.6, 14, 0, 0, Math.PI * 2); x.fill();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
 (function initKeloNextGenWorld() {
   if (typeof window === 'undefined' || typeof keloEveryFrame !== 'function') return;
 
@@ -85,15 +104,17 @@
     scene.add(isletBuoy);
 
     // 8. Butterflies (#34) & Migrating Birds (#34)
-    const bfCount = 12;
+    const bfCount = BUTTERFLY_HOMES.length, bfCol = new Float32Array(bfCount * 3), bfC = new THREE.Color();
     const bfPos = new Float32Array(bfCount * 3);
     for (let i = 0; i < bfCount; i++) {
-      butterflyData.push({ bx: -14 + (i % 4) * 3.5, bz: -4 + Math.floor(i / 4) * 3, phase: i * 1.1 });
+      butterflyData.push({ bx: BUTTERFLY_HOMES[i][0], bz: BUTTERFLY_HOMES[i][1], phase: i * 1.1 });
+      bfC.set([0xf59e0b, 0xfdf6d8, 0x7cb7e8, 0xf08a5d][i % 4]).toArray(bfCol, i * 3);
       bfPos[i * 3] = butterflyData[i].bx; bfPos[i * 3 + 1] = 0.9; bfPos[i * 3 + 2] = butterflyData[i].bz;
     }
     const bfGeo = new THREE.BufferGeometry();
     bfGeo.setAttribute('position', new THREE.BufferAttribute(bfPos, 3));
-    butterflies = perfDriftBall(new THREE.Points(bfGeo, new THREE.PointsMaterial({ color: 0xf472b6, size: 0.16, transparent: true, opacity: 0.85 })), 1.8);
+    bfGeo.setAttribute('color', new THREE.BufferAttribute(bfCol, 3));
+    butterflies = perfDriftBall(new THREE.Points(bfGeo, new THREE.PointsMaterial({ vertexColors: true, map: butterflyPicture(), alphaTest: 0.35, size: 0.17 })), 1.8);
     scene.add(butterflies);
 
     birds = new THREE.Group();

@@ -51,11 +51,30 @@ describe('the board line at real size', () => {
       const body = V(size(scene.getObjectByName(stand && key !== 'aoi' ? 'machine_lightGrey' : 'machine_offWhite'))), all = size(scene);
       near(body.x, w, key + ' width'); near(body.z, d, key + ' depth');
       // (the top of the case, without the light tower and the screen on their arms)
-      let top = 0; scene.traverse(o => { if (o.isMesh && !/^(lamp_|tower)/.test(o.parent.name) && !/screen|plasticDark/.test(o.material.name)) top = Math.max(top, size(o).max.y); });
+      let top = 0; scene.traverse(o => { if (o.isMesh && !/^(lamp_|tower|exhaust)/.test(o.parent.name) && !/^label|plasticDark|rubber/.test(o.material.name)) top = Math.max(top, size(o).max.y); });
       near(top - stand, h, key + ' height');
       assert.ok(Math.abs(all.min.y) < 1e-3, key + ' on the floor');
       parts.forEach(p => assert.ok(scene.getObjectByName(p), `${key}: ${p}`));
     }
+  });
+  it('every part holds on to the next: no hose, screen, rail or lamp in the air', () => {
+    const { read, shapes, loose } = require('./machine-attach.js');
+    for (const f of ['smt-conveyor', ...Object.values(SPEC).map(s => s[0])]) assert.deepEqual(loose(shapes(read(path.join(ROOT, 'assets/models/workshop', f + '.glb')))), [], f);
+  });
+  it('the PCB mill\'s hood and the oven\'s lid shut without a slit; the oven\'s exhaust goes out through the wall, over the windows', async () => {
+    const V = o => { const b = new THREE.Box3().setFromObject(o); return b; }, { scene: oven, THREE } = await glb('smt-oven'), { scene: mill } = await glb('smt-mill');
+    const lid = V(oven.getObjectByName('hood_offWhite')), seal = V(oven.getObjectByName('machine_rubber')), hood = V(mill.getObjectByName('hood_lightGrey')), foot = V(mill.getObjectByName('machine_rubber'));
+    assert.ok(lid.min.y - seal.max.y < 0.002, `oven: ${lid.min.y - seal.max.y}`);
+    assert.ok(hood.min.y - foot.max.y < 0.002 && hood.min.z < -0.40 + 0.20 - 0.02, 'mill: its sides reach the seal and go past the case behind');
+    // (the wall's inside face is 7.35 units north of the floor's middle, the oven's middle 4.77; the window band ends 3.8 over the floor)
+    const ex = V(oven.getObjectByName('exhaust')), wall = (-7.35 - (-3.65 - 1.40 * 1.6 / 2)) / 1.6;
+    assert.ok(ex.min.z < wall - 0.15, 'through the wall'); assert.ok((2.56 - 0.155) * 1.6 > 3.8, 'over the windows');
+  });
+  it('every label and screen has its place in the one picture, none over another', () => {
+    const js = src('js/electronicsline.js'), P = JSON.parse(js.match(/SMT_PICS = (\{[\s\S]*?\});/)[1]), L = Object.entries(P);
+    L.forEach(([k, a], i) => { assert.ok(a[0] + a[2] <= 1024 && a[1] + a[3] <= 512, k); L.slice(i + 1).forEach(([n, b]) => assert.ok(a[0] + a[2] <= b[0] || b[0] + b[2] <= a[0] || a[1] + a[3] <= b[1] || b[1] + b[3] <= a[1], `${k} on ${n}`)); });
+    const used = [...src('tools/blender/workshop/smt_line.py').matchAll(/'((?:scr|[npw])-[a-z]+|dial|air)'/g)].map(m => m[1]);
+    assert.ok(used.length > 30); used.forEach(k => assert.ok(P[k], k));
   });
   it('the game\'s own sizes and places are the models\': nothing overlaps, walkways 0.91 m, the fronts in one line', async () => {
     const { ctx } = await game();

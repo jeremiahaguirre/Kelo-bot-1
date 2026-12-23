@@ -13,10 +13,10 @@ function world() {
   ctx.window = { addEventListener() {} };
   // (chunks.js replaces Object3D.prototype.remove; put the original back afterwards so each world starts clean)
   const remove = THREE.Object3D.prototype.remove;
-  vm.runInContext(`const keloEveryFrame = () => {}; let scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(), renderer = { shadowMap: { enabled: true, render() {} } };\n` +
-    read('chunks.js') + '\n' + read('shadowbatch.js') + `\nthis.api = { scene, camera, chunkMap, chunkInit, chunkFrame, shadowBatchFrame, shadowBatchBuild, shadowBatch, pass(fn) { chunkShadowPhase = true; try { fn(); } finally { chunkShadowPhase = false; } } };`, ctx);
+  vm.runInContext(`const keloEveryFrame = () => {}; const smallCasters = new Set(); let scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(), renderer = { shadowMap: { enabled: true, render() {} } };\n` +
+    read('chunks.js') + '\n' + read('shadowbatch.js') + `\nthis.api = { smallCasters, scene, camera, chunkMap, chunkInit, chunkFrame, shadowBatchFrame, shadowBatchBuild, shadowBatch, pass(fn) { chunkShadowPhase = true; try { fn(); } finally { chunkShadowPhase = false; } } };`, ctx);
   const w = ctx.api;
-  w.window = ctx.window; w.tick = ms => { clock += ms; }; w.done = () => { THREE.Object3D.prototype.remove = remove; };
+  w.window = ctx.window; w.tick = ms => { clock += ms; }; w.now = () => clock; w.done = () => { THREE.Object3D.prototype.remove = remove; };
   w.camera.position.set(0, 10, 30); w.camera.lookAt(0, 0, 0); w.camera.updateMatrixWorld();
   return w;
 }
@@ -102,6 +102,22 @@ describe('joined shadows', () => {
     w.tick(2000); same(w, 'back');
     assert.equal(same(w).joined, base);
   });
+  // BUG-167: a floor he is not on, and the small things whose shadow comes on when he is near, are joined before they are seen
+  const floor = (off, on) => {
+    const g = new THREE.Group(), box = new THREE.BoxGeometry(1, 1, 1);
+    for (let i = 0; i < 30; i++) { const m = new THREE.Mesh(box, new THREE.MeshStandardMaterial()); m.castShadow = true; m.position.set(3 + i % 6, 4, 6 + i / 6); g.add(m); }
+    group.add(g); off(g);
+    const run = n => { for (let i = 0; i < n; i++) { w.tick(100); w.scene.updateMatrixWorld(); w.chunkFrame(w.now()); w.shadowBatchFrame(w.now()); } };
+    w.tick(100000); run(400);
+    const away = same(w, 'off').joined;
+    on(g);
+    const at = same(w, 'on, the very first picture');
+    assert.ok(at.alone >= 50, `${at.alone} alone`); assert.ok(at.joined <= away + 2, `${at.joined} draws, ${away} before`);
+    off(g); same(w, 'off again'); run(20); on(g); w.tick(2000); same(w, 'back'); assert.ok(same(w, 'again').joined <= away + 2);
+    g.children[3].position.x += 1; same(w, 'one of them moved');
+  };
+  it('what is hidden with its group is joined before it shows', () => floor(g => { g.visible = false; }, g => { g.visible = true; }));
+  it('small things are joined before their shadow comes on', () => floor(g => g.children.forEach(m => { w.smallCasters.add(m); m.castShadow = false; }), g => g.children.forEach(m => { m.castShadow = true; })));
   it('something added after the joined shapes in the scene still casts', () => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), new THREE.MeshStandardMaterial()); m.castShadow = true; w.scene.add(m); same(w, 'new object');
   });

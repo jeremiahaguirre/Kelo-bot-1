@@ -17,7 +17,7 @@ function world() {
   vm.runInContext(`const keloEveryFrame = () => {}; let scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(), renderer = { shadowMap: { enabled: true, render() {} } };\n` +
     read('chunks.js') + '\n' + read('shadowbatch.js') + '\n' + read('picturebatch.js') + `\nthis.api = { scene, camera, chunkMap, chunkInit, chunkFrame, pictureBatchFrame, shadowBatch: pictureBatch, shadowOnly: shadowBatch };`, ctx);
   const w = ctx.api;
-  w.window = ctx.window; w.tick = ms => { clock += ms; }; w.drift = ms => { drift = ms; }; w.done = () => { THREE.Object3D.prototype.remove = remove; };
+  w.window = ctx.window; w.tick = ms => { clock += ms; }; w.now = () => clock; w.drift = ms => { drift = ms; }; w.done = () => { THREE.Object3D.prototype.remove = remove; };
   w.camera.position.set(0, 10, 30); w.camera.lookAt(0, 0, 0); w.camera.updateMatrixWorld();
   return w;
 }
@@ -139,6 +139,22 @@ describe('joined pictures', () => {
     w.tick(2000); same(w, 'back');
     assert.equal(same(w).joined, base);
   });
+  // BUG-167: a floor he is not on is hidden; its machines are joined all the same, so it costs few draws from the first picture
+  const floor = (hide, show) => {
+    const g = new THREE.Group(), box = new THREE.BoxGeometry(1, 1, 1);
+    for (let i = 0; i < 30; i++) { const m = new THREE.Mesh(box, new THREE.MeshStandardMaterial({ color: 0x102030 + i * 0x030201 })); m.position.set(3 + i % 6, 4, 6 + i / 6); g.add(m); }
+    group.add(g); hide(g);
+    const run = n => { for (let i = 0; i < n; i++) { w.tick(100); w.scene.updateMatrixWorld(); w.chunkFrame(w.now()); w.pictureBatchFrame(w.now()); } };
+    w.tick(100000); run(400);
+    const away = same(w, 'hidden').joined;
+    show(g);
+    const at = same(w, 'he comes in, the very first picture');
+    assert.ok(at.alone >= 50, `${at.alone} alone`); assert.ok(at.joined <= away + 2, `${at.joined} draws, ${away} before`);
+    hide(g); same(w, 'he leaves'); run(20); show(g); w.tick(2000); same(w, 'back'); assert.ok(same(w, 'again').joined <= away + 2);
+    g.children[3].position.x += 1; same(w, 'one of them moved');
+  };
+  it('what is hidden with its group is joined before it shows', () => floor(g => { g.visible = false; }, g => { g.visible = true; }));
+  it('what is on the layer nothing draws is joined before it shows', () => floor(g => g.traverse(o => o.layers.set(1)), g => g.traverse(o => o.layers.set(0))));
   it('something added after the joined shapes in the scene still casts', () => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), new THREE.MeshStandardMaterial()); m.castShadow = true; w.scene.add(m); same(w, 'new object');
   });

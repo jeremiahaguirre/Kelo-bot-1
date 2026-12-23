@@ -787,10 +787,18 @@ function forkliftCreepPoses(from, to) {
       }
       return out;
     }
+// Too far off the line's heading to steer in: first it turns about its front axle, as it does indoors, then in. The road's turning
+// planner looks at full lock in fixed steps and often had no plan that ends on the line, so it stood beside its pallet, across
+function flTurnIn(from, to) {
+      const d = Math.atan2(Math.sin(to.ry - from.ry), Math.cos(to.ry - from.ry)), n = Math.ceil(Math.abs(d) / 0.05), ax = flAxle(from);
+      if (!n) return null;
+      const turn = Array.from({ length: n + 1 }, (_, i) => flFromAxle(ax, from.ry + d * i / n)), last = turn[n], inn = forkliftCreepPoses({ ...last, ry: to.ry }, to);
+      return inn ? [...turn, ...inn.slice(1).map(p => ({ ...p, ry: p.ry + (last.ry - to.ry) }))] : null;
+    }
 // Drive it in at a walking pace with him in the seat. False, and it stays where it is, when it stands too far off
 // the line to steer in or another vehicle is in the way.
 async function forkliftCreepTo(v, to, speed = 1.1, own = []) {   // (own: the pallet it goes in under)
-      const poses = forkliftCreepPoses({ x: state.botPos.x, z: state.botPos.z, ry: state.botRotY - Math.PI / 2 }, to);
+      const here = { x: state.botPos.x, z: state.botPos.z, ry: state.botRotY - Math.PI / 2 }, poses = forkliftCreepPoses(here, to) || flTurnIn(here, to);
       if (!poses || state.riding !== v.id) return false;
       const m = vehicleMeshes[v.id];
       if (m && typeof drvSize === 'function') {
@@ -799,7 +807,7 @@ async function forkliftCreepTo(v, to, speed = 1.1, own = []) {   // (own: the pa
         if (poses.some(p => pts.some(([a, b]) => { const h = p.ry + Math.PI / 2, x = p.x + Math.sin(h) * a + Math.cos(h) * b, z = p.z + Math.cos(h) * a - Math.sin(h) * b; return others.some(o => drvInBox(o, x, z, 0.15)); }))) return false;
       }
       const cum = [0];
-      for (let i = 1; i < poses.length; i++) cum.push(cum[i - 1] + Math.hypot(poses[i].x - poses[i - 1].x, poses[i].z - poses[i - 1].z));
+      for (let i = 1; i < poses.length; i++) cum.push(cum[i - 1] + Math.max(Math.hypot(poses[i].x - poses[i - 1].x, poses[i].z - poses[i - 1].z), Math.abs(poses[i].ry - poses[i - 1].ry) / FL_TURN_SPEED * speed));
       const len = cum[cum.length - 1], r0 = state.botRotY - Math.PI / 2;
       let i = 0;
       const at = k => {

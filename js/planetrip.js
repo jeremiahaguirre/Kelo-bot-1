@@ -288,7 +288,12 @@ function planeStoolHeldPose() {
       return { p: p.clone().sub(o), q };
     }
 function planeStoolFrame() {
-      for (const k in planeStools) { const s = planeStools[k]; if (s.held && keloGroup && keloRightHand) { const P = planeStoolHeldPose(); s.g.position.copy(P.p); s.g.quaternion.copy(P.q); } }
+      for (const k in planeStools) {
+        const s = planeStools[k], held = Boolean(s.held);
+        // (in his hand it stands nowhere, not on the map of what is in a vehicle's way: caught there once, it stood on it for ten seconds beside the airplane after he had carried it off)
+        if (Boolean(s.g.userData.vsVehicle) !== held) { s.g.userData.vsVehicle = held; planeMapAgain(s.g); }
+        if (s.held && keloGroup && keloRightHand) { const P = planeStoolHeldPose(); s.g.position.copy(P.p); s.g.quaternion.copy(P.q); }
+      }
     }
 function planeStoolGrip(s) { s.g.updateMatrixWorld(true); return s.g.localToWorld(new THREE.Vector3(PLANE_STOOL.hole[0], PLANE_STOOL.hole[1], 0)); }
 // Down onto the floor at p, turned r (he stands beside it), or up from there (back: true)

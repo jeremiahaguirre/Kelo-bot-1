@@ -1268,6 +1268,7 @@ async function wsCraneTakeRemote(rig) {
       if (typeof carriedObject !== 'undefined' && carriedObject && typeof setCarriedObject === 'function') setCarriedObject(null);
       const inHand = wsCraneRemoteMesh();
       inHand.name = `craneRemoteInHand:${rig.id}`;
+      inHand.userData.vsVehicle = true;   // (he carries it: never on the map of what stands in a vehicle's way, js/vehiclesolid.js. Worn while he fitted a wing it stayed on it for ten seconds after he had gone)
       if (typeof setCarriedObject === 'function') setCarriedObject(inHand, 0, { from: R.parked });
       R.parked.visible = false;
       R.inHand = inHand;

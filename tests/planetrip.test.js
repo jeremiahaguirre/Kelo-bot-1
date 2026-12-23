@@ -32,3 +32,11 @@ it('BUG-274: what stands in either hangar stands on its floor, and rolls over th
   for (const y of r.in) assert.ok(Math.abs(y - 0.17) < 1e-9, String(y));
   for (const k of ['ws', 'rear', 'north', 'back']) assert.ok(r[k] < 0.13, `${k}: slope ${r[k]}`);
 });
+require('node:test').test('the step stool in his hand is not on the map of what stands in a vehicle\'s way; set down it is', () => {
+  const { run } = require('./bundle-sandbox').loadBundle();
+  const r = JSON.parse(run(`(() => { const g = new THREE.Group(), s = { g, held: false }, keep = planeMapAgain; let n = 0; planeMapAgain = () => { n++; }; const K = [planeStoolHeldPose]; planeStoolHeldPose = () => ({ p: new THREE.Vector3(), q: new THREE.Quaternion() }); planeStools.test = s; const out = []; try { for (const h of [false, true, true, false]) { s.held = h; planeStoolFrame(); out.push([Boolean(g.userData.vsVehicle), n]); } } finally { delete planeStools.test; planeMapAgain = keep; [planeStoolHeldPose] = K; } return JSON.stringify(out); })()`));
+  require('node:assert/strict').deepEqual(r, [[false, 0], [true, 1], [true, 1], [false, 2]]);
+});
+require('node:test').test('the crane remote he carries is marked as nothing that stands in a vehicle\'s way', () => {
+  assert.match(require('fs').readFileSync(require('path').join(__dirname, '../js/workshopbuilding.js'), 'utf8'), /const inHand = wsCraneRemoteMesh\(\);[^]{0,120}inHand\.userData\.vsVehicle = true/);
+});

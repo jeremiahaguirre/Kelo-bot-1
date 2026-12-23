@@ -1,5 +1,5 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
-# fix/solid-world2 (Solid world #4). Base trial/eightyfirst 45f18ccf. READY for the update: d5568863 (affected 406 files). After it, in commits of their own: BUG-280, 281, the matrixfast trap.
+# fix/solid-world2 (Solid world #4). trial/eightythird merged in. READY for the update: d5568863 (affected 406 files). After it, in commits of their own: BUG-280, 281, the matrixfast trap.
 Orders of the coordinator (2026-12-23): report only READY, a blocker, a break of the live game or a handoff, 5 lines; affected tests only (the full gates are the coordinator's); repeat nobody's measurement.
 
 Done, measured

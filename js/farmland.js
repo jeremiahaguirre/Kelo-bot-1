@@ -425,7 +425,7 @@ async function farmGateCross(dir) {
       return ok;
     }
 if (typeof setInterval === 'function') { const t = setInterval(() => { try { farmGateTick(); } catch (e) {} }, 200); if (t && typeof t.unref === 'function') t.unref(); }
-function farmGridPath(from, to) {
+function farmGridPath(from, to, tight = false) {
       const G = farmPathBlocked(), C = G.cols, R = G.rows;
       const col = x => Math.max(0, Math.min(C - 1, Math.floor((x - G.x0) / G.cell))), row = z => Math.max(0, Math.min(R - 1, Math.floor((z - G.z0) / G.cell)));
       const cx = c => G.x0 + (c + 0.5) * G.cell, cz = r => G.z0 + (r + 0.5) * G.cell;
@@ -437,7 +437,7 @@ function farmGridPath(from, to) {
       // (standing against or in something, in an old save or put there, or in a gap narrower than he likes, the metre between the
       // barn and the pen, or on his way to such a spot: narrow squares near it are a way too, at a price, and each step over them
       // is looked at. What he stands in is no wall to him, and what the spot itself is in none on the last steps; nothing else)
-      const inIt = blocked[start] === 1, atIt = blocked[goal] === 1, away = (i, k) => Math.hypot(i % C - k % C, ((i / C) | 0) - ((k / C) | 0)) * G.cell;
+      const inIt = tight || blocked[start] === 1, atIt = tight || blocked[goal] === 1, away = (i, k) => Math.hypot(i % C - k % C, ((i / C) | 0) - ((k / C) | 0)) * G.cell;
       const about = [], own = o => (o.drawn ? 0.35 : 0.02);
       if (inIt || atIt) for (const o of worldObstacles) {
         const nearA = inIt && Math.hypot(o.x - from.x, o.z - from.z) < 40, nearB = atIt && Math.hypot(o.x - to.x, o.z - to.z) < 40; if (!nearA && !nearB) continue;
@@ -482,7 +482,8 @@ function farmGridPath(from, to) {
           if (ng < g[j]) { g[j] = ng; came[j] = i; push(ng + h(j), j); }
         }
       }
-      if (!found) return [{ x: to.x, z: to.z }];
+      // (his own square free and all those round it narrow, between the front wheels of a tractor: once more, those squares too)
+      if (!found) return tight ? [{ x: to.x, z: to.z }] : farmGridPath(from, to, true);
       const cells = [];
       for (let i = goal; i >= 0 && i !== start; i = came[i]) cells.push({ x: cx(i % C), z: cz((i / C) | 0) });
       cells.reverse();

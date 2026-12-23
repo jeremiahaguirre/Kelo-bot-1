@@ -182,11 +182,25 @@ function farm2BuildFences() {
         g.add(farm2RunGateModel(p));
       }
       farm2Dyn(g);
+      farm2FenceBoxes.length = 0;
+      for (const o of g.children) for (const [ax, az, bx, bz] of o.userData.lines || []) farm2FenceBoxes.push({ x: (ax + bx) / 2, z: (az + bz) / 2, hw: Math.abs(bx - ax) / 2 + 0.05, hd: Math.abs(bz - az) / 2 + 0.05, farmFence: true });
     }
+// The wire is in the list of what his walks are planned round, all of it: he only knows the drawn things about 30 units round him
+// (js/solid.js), and along the pasture's hundred metres he forgot one end on his way to the other and walked up and down for ever.
+// On foot only, as with those
+const farm2FenceBoxes = [];
+function farm2FenceSolidFrame() {
+      const want = farm2FenceBoxes.length && farm2V.fences && farm2V.fences.parent && !state.riding && !(typeof laIsAway === 'function' && laIsAway()), first = worldObstacles.find(o => o.farmFence);
+      if (want ? first === farm2FenceBoxes[0] : !first) return;
+      worldObstacles = worldObstacles.filter(o => !o.farmFence); if (want) worldObstacles.push(...farm2FenceBoxes);
+      obstacleVersion++;
+    }
+if (typeof keloEveryFrame === 'function') keloEveryFrame(farm2FenceSolidFrame);
 
 // The hen run's gate, one bay of its south-east side (2.1 m, wide enough for the barrow): a pipe frame with wire on it, hung on
-// the bay's left post. He pushes it open on his way through and it falls shut behind him; the hens keep to their run
-const FARM2_RUN_GATE = { bay: 2.5, open: 1.45, near: 2.6 };
+// the bay's left post. He pushes it open on his way through, right back against the fence (half open it stood across the way he takes behind it), and it
+// falls shut behind him, once he is out of its swing; the hens keep to their run
+const FARM2_RUN_GATE = { bay: 2.5, open: 3.04, near: 2.6, reach: 0.55 };
 const farm2RunGate = { leaf: null, at: null, a: 0, way: 1, hand: null };
 function farm2RunGateAt() {   // (the fence's own bays: farm2FenceMesh, posts 2 m apart)
       const R = FARM2_LAYOUT.run, n = Math.max(1, Math.round((R.x1 - R.x0) / 2)), w = (R.x1 - R.x0) / n, k = Math.floor(FARM2_RUN_GATE.bay), mid = farmWorld(R.x0 + (k + 0.5) * w, R.d0), a = farmWorld(R.x0 + k * w, R.d0);
@@ -207,10 +221,10 @@ let farm2RunGateT = 0;
 function farm2RunGateFrame() {
       const R = farm2RunGate, now = performance.now(), dt = Math.min(0.1, (now - farm2RunGateT) / 1000); farm2RunGateT = now;
       if (!R.leaf || !R.leaf.parent || !state.botPos) return;
-      const k = state.botPos, dx = k.x - R.at.x, dz = k.z - R.at.z, near = Math.abs(dx) < R.at.len / 2 + 0.6 && Math.abs(dz) < FARM2_RUN_GATE.near;
+      const k = state.botPos, dx = k.x - R.at.x, dz = k.z - R.at.z, near = (Math.abs(dx) < R.at.len / 2 + 0.6 && Math.abs(dz) < FARM2_RUN_GATE.near) || (Math.abs(R.a) >= 0.02 && dz * R.way < 0.4 && Math.hypot(k.x - R.leaf.position.x, dz) < R.at.len + FARM2_RUN_GATE.reach);
       // (away from the side he comes from; it stays with that side until it is shut again)
       if (Math.abs(R.a) < 0.02) { if (!near || !keloSim.walking || state.riding) { if (R.a) { R.a = 0; R.leaf.rotation.y = 0; } return; } R.way = dz > 0 ? 1 : -1; }
-      const want = near && !state.riding ? FARM2_RUN_GATE.open * R.way : 0, step = (want ? 3 : 1.6) * dt, was = R.a;
+      const want = near && !state.riding ? FARM2_RUN_GATE.open * R.way : 0, step = (want ? 5 : 2.2) * dt, was = R.a;
       R.a += Math.max(-step, Math.min(step, want - R.a)); R.leaf.rotation.y = R.a;
       const push = Boolean(want) && R.a !== was && Math.hypot(dx, dz) < 2;
       if (push && !R.hand && typeof setKeloReach === 'function') { const v = new THREE.Vector3(); setKeloReach(R.hand = () => ({ l: null, r: v.set(R.leaf.position.x + Math.cos(R.a) * R.at.len * 0.6, R.leaf.position.y + 1.05 * FARM_U, R.leaf.position.z - Math.sin(R.a) * R.at.len * 0.6) }), 1500); }

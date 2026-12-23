@@ -145,7 +145,7 @@ function blastFxKit() {
       if (blastKit && blastKit.low === low) return blastKit;
       blastFxEnd();
       if (blastKit) blastKit.root.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
-      const root = new THREE.Group(); root.userData.fx = 'blast';
+      const root = new THREE.Group(); root.userData.fx = 'blast'; root.userData.solidPass = 'dust and splinters in the air';
       // the flash
       const light = new THREE.PointLight(0xffb347, 60, 40, 2); light.position.y = 1.5; root.add(light);
       const fire = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), new THREE.MeshBasicMaterial({ color: 0xffd18a, transparent: true, opacity: 0.9, depthWrite: false }));

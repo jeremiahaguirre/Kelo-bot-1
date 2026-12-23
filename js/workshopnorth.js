@@ -246,7 +246,7 @@ function wnShed(o) {
       }
       const fixGeo = new THREE.PlaneGeometry(1, 1);
       fixGeo.rotateX(Math.PI / 2);
-      for (let k = 0; k < bays; k++) {
+      for (let k = 0; k < bays && !o.ownLamps; k++) {
         const x = -hx + 0.3 + (k + 0.5) * (o.w - 0.6) / bays;
         [-o.d / 4, o.d / 4].forEach(z => { const m = new THREE.Mesh(fixGeo, wnLightMat); m.scale.set(0.7, 1, 0.4); m.position.set(x, o.h - 0.67, z); g.add(m); });
       }
@@ -286,7 +286,7 @@ function buildGarageHall3D() {
       if (wnBuilt.hall || !scene) return;
       const G = GARAGE_HALL, hz = G.d / 2;
       const fronts = GARAGE_HALL_BAYS.map(b => b.x), backs = GARAGE_HALL_BAYS.filter(b => b.back).map(b => b.x);
-      const s = wnShed({ x: G.x, z: G.z, w: G.w, d: G.d, h: G.h, rise: G.rise, front: fronts, back: backs, doorW: G.door.w, doorH: G.door.h,
+      const s = wnShed({ x: G.x, z: G.z, w: G.w, d: G.d, h: G.h, rise: G.rise, front: fronts, back: backs, doorW: G.door.w, doorH: G.door.h, ownLamps: true,
         sign: 'GARAGE HALL', signW: 5.6, signX: 0, backWindows: { c: 4, w: 18 }, backSign: 'GARAGE HALL  •  BAY 1', backSignW: 3.8, backSignH: 0.58, backSignX: -12, backSignY: G.door.h + 0.38 });
       const g = s.g;
       g.position.set(G.x, WORKSHOP_PAD_Y, G.z);
@@ -361,6 +361,7 @@ function buildGarageHall3D() {
       mmBox(tyres, 0.1, 1.2, 1.9, 'steel', 0.6, 0, -0.55);
       g.userData.parts = parts;
       g.userData.inside = inside;
+      if (typeof hallLampsBuild === 'function') hallLampsBuild(g);
       // the equipment joins per material on its own (the lift carriages move), then the shell
       parts.stands.forEach((c, i) => wsMergeStatic(c, new Set(), [parts.columns[i]]));
       wsMergeStatic(inside, new Set(), parts.stands);

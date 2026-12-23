@@ -709,10 +709,11 @@ function farmGroundColour(c, x, y, z) {
       return c;
     }
 function farmSinkOldGround() {
-      const C = farmCoverage(), m = 4;
+      const C = farmCoverage();
       const meshes = [typeof farLandsMesh !== 'undefined' ? farLandsMesh : null, typeof northPatchMesh !== 'undefined' ? northPatchMesh : null, typeof shorePatchMesh !== 'undefined' ? shorePatchMesh : null, ...(typeof siteValleyMeshes === 'function' ? siteValleyMeshes() : [scene.getObjectByName('outerLands')])].filter(m => m && m.geometry);
       meshes.forEach(mesh => {
         if (farmSunk.has(mesh)) return;
+        const far = typeof farLandsMesh !== 'undefined' && mesh === farLandsMesh, m = far ? 0 : 4;   // (the far land goes down right behind its edge: farmGroundHeight meets it there)
         const pos = mesh.geometry.attributes.position;
         let n = 0;
         for (let i = 0; i < pos.count; i++) {
@@ -722,7 +723,7 @@ function farmSinkOldGround() {
           const edge = Math.min(x - C.minX, C.maxX - x, z - C.minZ, C.maxZ - z);
           pos.setY(i, pos.getY(i) - (edge > m ? 80 : 0.5 * edge / m + 0.05)); n++;
         }
-        if (n) { pos.needsUpdate = true; mesh.geometry.computeVertexNormals(); mesh.geometry.computeBoundingSphere(); }
+        if (n) { pos.needsUpdate = true; mesh.geometry.computeBoundingSphere(); }   // (its slopes stay the real ground's: worked out again, the edge was a cliff and dark, BUG-275)
         farmSunk.add(mesh);
       });
       // The distant firs inside it (js/realism.js buildDistantForest): the farm draws its own wild trees
@@ -740,6 +741,22 @@ function farmSinkOldGround() {
     }
 // (js/perf.js; the farm's own tests build it without that file)
 function farmInstancedBounds(mesh) { if (typeof perfInstanceBounds === 'function') perfInstanceBounds(mesh); else mesh.computeBoundingSphere(); }
+// Past the valley's edge its ground meets the far land's coarse one, which runs straight between points up to 60 units apart: there the
+// farm's edge runs with it (it lay up to 2 units lower and left dark slits under the hills, BUG-275)
+let farmFarEdge = null;
+function farmGroundHeight(x, z) {
+      const y = getAnalyticalGroundHeight(x, z), C = farmCoverage(), V = SITE.valley;
+      if (x !== C.maxX && z !== C.minZ || x < V.maxX && z > V.minZ || typeof farLandsMesh === 'undefined' || !farLandsMesh) return y;
+      if (!farmFarEdge || farmFarEdge.x !== C.maxX || farmFarEdge.z !== C.minZ) {
+        const P = farLandsMesh.geometry.attributes.position, E = farmFarEdge = { x: C.maxX, z: C.minZ, east: new Map(), north: new Map() };
+        for (let i = 0; i < P.count; i++) { const px = P.getX(i), pz = P.getZ(i), py = P.getY(i); if (px === C.maxX) E.east.set(pz, Math.max(py, E.east.has(pz) ? E.east.get(pz) : -1e9)); if (pz === C.minZ) E.north.set(px, Math.max(py, E.north.has(px) ? E.north.get(px) : -1e9)); }
+        E.east = [...E.east].sort((a, b) => a[0] - b[0]); E.north = [...E.north].sort((a, b) => a[0] - b[0]);
+      }
+      const L = x === C.maxX ? farmFarEdge.east : farmFarEdge.north, t = x === C.maxX ? z : x, i = L.findIndex(q => q[0] >= t);
+      if (i < 0 || i === 0 && L[0][0] !== t) return y;
+      const a = L[Math.max(0, i - 1)], b = L[i];
+      return b[0] === a[0] ? b[1] : a[1] + (b[1] - a[1]) * (t - a[0]) / (b[0] - a[0]);
+    }
 function farmBuildGround() {
       const S = farmSite();
       if (!S || typeof groundGridMesh !== 'function' || !scene) return;
@@ -747,7 +764,7 @@ function farmBuildGround() {
       const xs = farmGroundLines(C.minX, C.maxX, Math.min(S.minX, S.id === 'west' ? S.minX : 100) - FARM_BLEND - 4, Math.max(S.maxX, S.id === 'west' ? -100 : 0) + FARM_BLEND + 4);
       const zs = farmGroundLines(C.minZ, C.maxZ, S.minZ - FARM_BLEND - 4, C.maxZ);
       const mat = (typeof siteValleyMaterial !== 'undefined' && siteValleyMaterial) || (scene.getObjectByName('outerLands') || {}).material || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
-      const mesh = groundGridMesh(xs, zs, (x, z) => getAnalyticalGroundHeight(x, z), farmGroundColour, mat);
+      const mesh = groundGridMesh(xs, zs, farmGroundHeight, farmGroundColour, mat);
       mesh.name = 'farmGround';
       mesh.userData.farm = true;
       if (farmGroundMesh) { farmGroup.remove(farmGroundMesh); farmGroundMesh.geometry.dispose(); }
@@ -760,7 +777,7 @@ function farmRefreshGround() {
       if (!farmGroundMesh) return farmBuildGround();
       const g = farmGroundMesh.geometry, pos = g.attributes.position, col = g.attributes.color, c = new THREE.Color();
       for (let i = 0; i < pos.count; i++) {
-        const x = pos.getX(i), z = pos.getZ(i), y = getAnalyticalGroundHeight(x, z);
+        const x = pos.getX(i), z = pos.getZ(i), y = farmGroundHeight(x, z);
         pos.setY(i, y);
         farmGroundColour(c, x, y, z);
         col.setXYZ(i, c.r, c.g, c.b);

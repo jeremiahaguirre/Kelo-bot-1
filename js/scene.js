@@ -1217,6 +1217,28 @@ function buildNorthPatch3D(material) {
 // Everything else past the island, cheap: a coarse grid whose lines crowd only where the field's
 // edges blend into the hills (so the field stays flat where it is drawn flat). Under the island,
 // the outer lands and the north patch it sinks out of sight.
+// The coarse grid's edge runs straight over up to 60 units where the valley's own edge follows the ground every 24: it lay up to 2 units
+// higher, and one looked under it into the dark (BUG-275). A skirt hangs from it along the valley's sides, as from the valley's tiles.
+const FAR_LANDS_SKIRT = 6;
+function farLandsSkirt(geo, xs, zs, V, hidden) {
+      const P = geo.attributes.position, W = xs.length, X = v => xs.indexOf(v), Z = v => zs.indexOf(v), runs = [];
+      [V.minX, V.maxX].forEach(x => { const q = X(x); if (q >= 0) runs.push(zs.map((z, r) => z >= V.minZ && z <= V.maxZ ? r * W + q : -1).filter(k => k >= 0)); });
+      { const r = Z(V.minZ); if (r >= 0) runs.push(xs.map((x, q) => x >= V.minX && x <= V.maxX ? r * W + q : -1).filter(k => k >= 0)); }
+      const verts = [], idx = Array.from(geo.index.array), n = P.count;
+      runs.forEach(R => { for (let i = 1; i < R.length; i++) {
+        const a = R[i - 1], b = R[i];
+        if (hidden(P.getX(a), P.getZ(a)) || hidden(P.getX(b), P.getZ(b))) continue;
+        const a2 = n + verts.length, b2 = a2 + 1; verts.push(a, b);
+        idx.push(a, a2, b, b, a2, b2, a, b, a2, b, b2, a2);
+      } });
+      Object.entries(geo.attributes).forEach(([k, A]) => {
+        const s = A.itemSize, out = new Float32Array((n + verts.length) * s); out.set(A.array);
+        verts.forEach((v, j) => { for (let q = 0; q < s; q++) out[(n + j) * s + q] = A.array[v * s + q] - (k === 'position' && q === 1 ? FAR_LANDS_SKIRT : 0); });
+        geo.setAttribute(k, new THREE.BufferAttribute(out, s));
+      });
+      geo.setIndex(n + verts.length > 65535 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1));
+      geo.computeBoundingSphere();
+    }
 let farLandsMesh = null;
 function buildFarLands3D(material) {
       const F = FAR_LANDS, R = RUNWAY_FIELD, b = R.blend;
@@ -1236,6 +1258,7 @@ function buildFarLands3D(material) {
       // (sunk after its slopes are known: the flat ground at the seam took the hidden drop beside it for a cliff, and rock was
       // smeared over it in long stripes, by the LA tunnel for one, BUG-242)
       farLandsMesh = groundGridMesh(xs, zs, outerTerrainHeight, outerLandColour, material, (x, z) => (under(x, z) ? FAR_LANDS_SINK : 0));
+      farLandsSkirt(farLandsMesh.geometry, xs, zs, SITE.valley, under);
       farLandsMesh.name = 'farLands';
       siteGroundShadows(farLandsMesh);
       scene.add(farLandsMesh);

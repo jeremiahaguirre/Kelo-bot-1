@@ -476,8 +476,13 @@ if (typeof keloLocomote === 'function') {
       const v = vsRidden();
       if (!v) { vsHeld.by = null; return vsBase(dist, dt, t); }
       const p = state.botPos, m = keloMotion, x0 = p.x, z0 = p.z, h0 = state.botRotY || 0, M = typeof manState !== 'undefined' ? manState : null;
-      const keep = M && M.traj ? { traj: M.traj, i: M.i, s: M.s, v: M.v, pause: M.pause, gone: M.traj.roll ? M.traj.roll.gone : 0, turned: M.traj.turned, h: M.traj[0] && M.traj[0].h } : null;
-      const out = vsBase(dist, dt, t), q = state.botPos, from = { x: x0, z: z0, h: h0 }, to = { x: q.x, z: q.z, h: state.botRotY || 0 };
+      const kept = M && M.traj ? { traj: M.traj, i: M.i, s: M.s, v: M.v, pause: M.pause, gone: M.traj.roll ? M.traj.roll.gone : 0, turned: M.traj.turned, h: M.traj[0] && M.traj[0].h } : null;
+      const out = vsBase(dist, dt, t);
+      // (his way was only being looked for, and in this step it was found: this is plain driving. Taken for a step along the stand-in for the
+      // way, a step back from what held him was refused as soon as its turn swung out, the stand-in was put back and the way looked for again,
+      // for good, till he gave up)
+      const keep = kept && kept.traj.pending && M.traj !== kept.traj ? null : kept;
+      const q = state.botPos, from = { x: x0, z: z0, h: h0 }, to = { x: q.x, z: q.z, h: state.botRotY || 0 };
       if (Math.abs(to.x - from.x) < 1e-7 && Math.abs(to.z - from.z) < 1e-7 && Math.abs(to.h - from.h) < 1e-7) return out;
       const pieces = vsPieces(v, from), around = vsAroundDrive(v, pieces, x0, z0), O = { pieces, around, slack: keep ? VS_PLANNED : 0 };
       // (alone, on the ground, and nothing drawn anywhere near by the grid of distances: the squares need no closer look at this step)

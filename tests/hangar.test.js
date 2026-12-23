@@ -130,4 +130,17 @@ describe('hangar: one forklift, parked at its charger, never in a wall', () => {
     assert.ok(r.length >= 1);
     r.forEach(x => assert.equal(x.inside, false, JSON.stringify(x)));
   });
+
+  it('a full yard never overflows into Workshop North, and what an older save left in there comes out', () => {
+    const { run } = loadBundle();
+    const r = JSON.parse(run(`(() => {
+      worldObstacles.length = 0; state.vehicles = []; state.belongings = [];
+      const N = NORTH_BUILDING, inside = v => Math.abs(v.x - N.x) < N.w / 2 + 0.5 && Math.abs(v.z - N.z) < N.d / 2 + 0.5, names = [];
+      for (let i = 0; i < 14; i++) { state.belongings.push({ name: 'A pickup truck', category: 'vehicle' }); registerVehicle('A pickup truck'); }
+      const n = state.vehicles.length, wrong = state.vehicles.filter(inside).length, v = state.vehicles[0];
+      Object.assign(v, { x: 32, z: -37 }); reparkOldVehicles();
+      return JSON.stringify({ n, wrong, left: inside(v), at: [v.x, v.z] });
+    })()`));
+    assert.equal(r.n, 14); assert.equal(r.wrong, 0); assert.equal(r.left, false, JSON.stringify(r.at));
+  });
 });

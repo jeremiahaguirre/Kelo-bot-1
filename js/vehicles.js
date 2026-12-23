@@ -235,7 +235,8 @@ function registerVehicle(name) {
       // New vehicles arrive with a little fuel, enough to get to the pump, as from a dealer (BUG-297; aircraft and the
       // balloon empty: js/knowhow.js); electric scooters arrive charged at the dock
       // (two vehicles that came in the same millisecond could draw the same number: each was taken for the other when it was parked)
-      let id; do id = 'veh-' + Date.now() + '-' + Math.floor(Math.random() * 1000); while (state.vehicles.some(o => o.id === id));
+      let n = Math.floor(Math.random() * 1000), id;
+      do id = 'veh-' + Date.now() + '-' + n++; while (state.vehicles.some(o => o.id === id));
       const v = { id, name, kind: type.kind, x, z, rotY, load: 0, fuel: type.mode === 'air' ? 0 : VEHICLE_FUEL_NEW, wear: 0 };
       if (type.kind === 'scooter') { v.charge = 100; v.plugged = true; }
       state.vehicles.push(v);

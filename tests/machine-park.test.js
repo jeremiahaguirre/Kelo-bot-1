@@ -30,7 +30,7 @@ describe('the Machine Park', () => {
   });
   it('gives every vehicle an id of its own, however fast they come', () => {
     const ctx = park();
-    runInCtx(ctx, `{ const n = Date.now(); Date.now = () => n; const L = [0.5, 0.5, 0.5, 0.7]; Math.random = () => (L.length ? L.shift() : 0.9); }`);
+    runInCtx(ctx, `{ const n = Date.now(); Date.now = () => n; Math.random = () => 0.5; }`);
     runInCtx(ctx, `registerVehicle(${JSON.stringify(NAMES[0])}); registerVehicle(${JSON.stringify(NAMES[1])});`);
     assert.equal(new Set(J(ctx, 'state.vehicles.map(v => v.id)')).size, 2);
   });

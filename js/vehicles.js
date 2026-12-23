@@ -2096,8 +2096,8 @@ function boatPierStanding() {
 // and never came on. The next point to row for: the target itself, or the first corner of the shortest way round it
 const BOAT_AHEAD = 16, BOAT_BY = { near: 3.3, round: [3.7, 6] }, boatSteer = { at: -1e9, id: null, key: '', p: null, back: null };
 function boatThings(x, z, r) {   // (what one model draws is one thing: { x0, x1, z0, z1 })
-      const own = [typeof vehicleMeshes !== 'undefined' && vehicleMeshes[state.riding], keloGroup], by = new Map();
       if (typeof vsReady !== 'function' || !vsReady()) return [];
+      const own = [vehicleMeshes[state.riding], keloGroup], by = new Map();
       for (const q of vsRecsOver(x - r, z - r, x + r, z + r, WATER_LEVEL)) {
         const b = q.b; if (b[4] < WATER_LEVEL + 0.05 || b[1] > WATER_LEVEL + 2 || b[3] - b[0] > 30 || b[5] - b[2] > 30) continue;
         let top = q.o, mine = false; for (let o = q.o; o && o !== scene; o = o.parent) { if (own.includes(o)) mine = true; if (o.parent && o.parent !== scene && !o.parent.isScene) top = o.parent; }

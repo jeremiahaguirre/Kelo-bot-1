@@ -139,6 +139,6 @@ function vehicleBudgetDress(node, holder) {
       const m = new THREE.Mesh(S.geometry, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, colorWrite: false, depthWrite: false, side: THREE.DoubleSide }));
       m.name = 'shadow'; m.keloShadow = S; m.castShadow = true; m.receiveShadow = false; m.raycast = () => {};
       m.layers = new KeloVehicleShadowLayers(m); m.onBeforeShadow = vehicleShadowBefore; m.onAfterShadow = vehicleShadowAfter;
-      Object.assign(m.userData, { vglb: true, vehicleShadow: true, castLocked: true, realModel: true, sharedGeometry: true });
+      Object.assign(m.userData, { vglb: true, vehicleShadow: true, castLocked: true, realModel: true, sharedGeometry: true, solidPass: true });
       holder.add(m);
     }

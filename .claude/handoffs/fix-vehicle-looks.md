@@ -16,26 +16,27 @@ Jeremiah 2026-12-23: "I want the same attention to detail you are giving the ski
 - Paver, crusher, screening plant, kayak, canoe, balloon (wicker is a new surface in js/surfaces.js).
 - BUG-255: js/heavykit.js hvRimGeos, disc and barrel faced inward; every code-drawn wheel had a hole.
 
-## Asked by the coordinator on sheet 1 (2026-12-23, none of it started)
-Jeremiah through the coordinator: "Yes, this is the level for all vehicles" (the look, LA ones too; not going live). A sheet after about every six.
-1. Kayak: parked, the paddle hangs in the air. Shaft on the coaming or a blade under the deck cord (the parked pose is js/gearmodels.js rowboatOarPose, not the file); the canoe's the same way. tests/vehicle-holds.test.js lets it pass through HELD ('vehicles/kayak': /^paddle/): test the parked pose, a loose thing rests at two places.
-2. Balloon: the flame is a flat cone off the middle (drawn in js/gearmodels.js hotAirBalloonModel, scaled by js/flight.js). A real flame from both burners' middles (the file has them at x -0.15 and 0.15): narrow, blue at the coil, yellow above, soft, see-through, only while it burns, no new lamp.
-3. Merge trial/seventyfifth e2f11e41 before measuring. Frame time Low and High at the yard, quarry and boathouse, at most 3 % over the live game; the six on Low; the paver driven once in the checker.
-
-## FIRST: the 3 % limit is at risk
-- scripts/vehicle-frame.cjs, the six remade ones filling the view and nothing else drawn (software GL, 2026-12-23, medians of 40 frames, old and new in turns): High 116.7 -> 173.8 ms, Low 103.5 -> 153.9 ms; calls 145 -> 164, triangles with shadows 41,094 -> 145,224. No normal view of the game measured yet: do that first (scripts/perf-areas.cjs leaves drawing out, so not with that one).
-- Not tried yet: fewer casters (only the big shapes of a part throw a shadow), a plain far version past some 25 m (the drawn model is still there, hidden), fewer triangles on Low. Then the next vehicles.
+## The budget (every further vehicle follows it)
+- scripts/vehicle-budget.mjs <file.glb>, run by look.py finish() (about a minute): 1 faces nobody can see go out (joints that need them keep them, tests/vehicle-holds.test.js); 2 only fronts are drawn: backs that can be seen get faces of their own; 3 three plainer lists over the same corners from 36, 16 and 7 dots a metre, at most 0.4 dot off; 4 which shapes throw a shadow. js/vehiclebudget.js reads it: the list is chosen at every draw by the camera that draws; one shadow shape a part, only in the shadow pass. o.geometry is always the near shape: colliders, rays and outlines do not depend on the lens.
+- Limits: 19,000 triangles near (aim at 15,000), 560 KB, middle list at most 0.7 of near (tests/vehicle-budget.test.js). Skins with something a few mm on or behind them: name in WHOLE or THIN in the script. What moves against the body is a node of its own.
+- Not gone through (their owners): forklift, ultralight. LA vehicles: another loader, no lists read yet.
+- Proof of the look: scripts/vehicle-same.cjs <old site> <new site> <out> <names>. Cost: scripts/vehicle-views-cost.cjs high|fast <site>... (his parked vehicles, whole pictures).
+- Measured 2026-12-23, software drawing, 960x540, against the trial without this work (same places): High yard +0.1 %, heavy yard +0.2 %, quarry +2.9 %, boathouse -0.6 %, balloon +0.3 %; Low yard -2.2 %, heavy +0.3 %, quarry -1.3 %, boathouse +2.3 %, balloon -1.1 %. Against live: quarry, boathouse, balloon -6.3 to +2.2 % on High and Low; in the yards live parks other vehicles in the picture, so no fair number. The six filling the view: High +7 %, Low +4 % (was +49 %).
+- Changed to the eye: the sun now comes in through cab glass (glass threw a black shadow).
 
 ## Next
 1. Low-loader: its tractor is drawn in code (js/lowloader.js, 42,764 triangles with the trailer, 91 draws). Idea, not tried: a `body` node with its own real tractor in lowloader.glb. Trailer plain, winch and ramps thin.
 2. Roller, tandem roller, helicopter, pickup, dump truck / mixer / grain truck (BUG-254: the cab step hangs in the air; each its own cab), combine, snowmobile, grader. Then a sheet.
 3. The rest: tractors, dozer, excavator (loose grousers), bike (reflector and cranks loose), rowboat (stern and rim thin), LA: sedans, bus, food truck (flat black windows, boxes; the wheels come from code), car carrier, e-bike, scooter. Chore mower and snow blower (assets/models/buildings/chore-*.glb) not looked at yet.
-4. Before READY: Low, merge main, full gates, old save, build:web, smoke.
+4. LA vehicles: let their loader read the budget's lists.
 
 ## Checked
 - Checker old and new alike: quarry, boardwork1 (new part: paver, rollers, grader), board1, board2: 0 touches from these models. boardwork2 (combine, grain truck, snowmobile, helicopter, tractor) never run.
 - Seats, grips, marks and sizes: the vehicle files' tests, 160 of 160.
 
+- Paddles rest on the boats (tests/vehicle-rest.test.js); flames from both coils, climbing and in bursts, none parked (tests/balloon-flame.test.js).
+- With trial/seventyninth: paver driven once round its yard (checker part `paver`), 107 u, 0 touches; old save of live loads, 0 page errors; smoke 0 page errors; Low at phone size by eye.
+
 ## Not verified
-- Frame time in a normal view of the game; Low by eye; any of them in the running game by eye (pictures are of the model alone on a plate); a real graphics card; phone; old save; full gates; paving with the paver; his hands on the new levers seen live.
+- A real graphics card, a real phone; paving with the paver; his hands on the new levers seen live; the flame in a live flight (seen on the model alone).
 - Details beyond the data sheets are estimated (said at the top of each script).

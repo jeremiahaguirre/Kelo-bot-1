@@ -54,6 +54,8 @@ const P = {
   v3: { trips: [['A crawler bulldozer with a six-way blade', [72, -140], 'home'], ['A motor grader with a 14 ft moldboard', [72, -100], [20, -140], 'home'], ['A single-drum vibratory soil compactor', [40, -106], 'home']] },
   v4: { trips: [['A tandem vibratory asphalt roller', [72, -140], 'home'], ['A tracked asphalt paver with a heated screed', [72, -140], 'home'], ['A 180 hp row-crop tractor with 3-point hitch and PTO', [60, -20], 'home'], ['A mountain bike', [30, -4], [-10, 6], 'home']] },
   // others left where he drives: on the bypass, in the yard's mouth, nose to nose in the lane
+  // (crawlers cross the land on the low-loader: the paver by itself only round its own yard)
+  paver: { trips: [['A tracked asphalt paver with a heated screed', [24, -152], [-8, -152], 'home']] },
   v5: { put: [['A dump truck', 68.5, -20, 1.57], ['A motor grader with a 14 ft moldboard', 66, -60, 1.57], ['A tandem vibratory asphalt roller', 36, 1, 0]], trips: [['A pickup truck', [72, -100], [21, 0], [60, -34]], ['A concrete mixer truck', [72, -100], [30, -8]]] },
   v6: { fleet: ['A pickup truck', 'A heavy wrecker tow truck'], job: 'tow', from: [63.5, -44, 1.776] },
   v7: { ll: LL, fleet: all([LL]), job: 'haul', from: [104.7, -110.2, -1.53], to: [-150, -100] },

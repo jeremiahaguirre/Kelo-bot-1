@@ -1,7 +1,7 @@
 // Which of two built sites takes longer for a frame, to about 1 %: both on the checker's clock (scripts/solid-check.cjs CLOCK), he does the same walk, the camera
 // stands still, frame k of one against frame k of the other, several browsers of each, 2 frames in turn, one working at a time (nothing else may run). Give it a build against itself first.
 // PROF=1: which functions take more of a frame in B than in A, with all they call and by themselves, ms a frame (copies 1 is enough)
-//   node scripts/perf-same.cjs <siteA> <siteB> [high|balanced|fast] [town,workshop,north] [frames=300] [copies=3]      (LOG=1: each copy by itself; INA='js', INB='js': run in the page of A or B first, to switch something off; PREA, PREB: before the game loads)
+//   node scripts/perf-same.cjs <siteA> <siteB> [high|balanced|fast] [town,workshop,north,seat1,seat2,seat3,seat4] [frames=300] [copies=3]      (LOG=1: each copy by itself; INA='js', INB='js': run in the page of A or B first, to switch something off; PREA, PREB: before the game loads)
 const path = require('path'), { chromium } = require('playwright'), { serve, glCounts, holdArea } = require('./perf-lib.cjs'), { CLOCK } = require('./solid-check.cjs');
 const [A, B, LEVEL = 'high', AREAS = 'town,workshop,north', FRAMES = '300', COPIES = '3'] = process.argv.slice(2), TURN = +(process.env.TURN || 2), STEP = 1000 / 60;
 const med = v => { v = v.slice().sort((a, b) => a - b); return v[v.length >> 1]; }, mid = v => { v = v.slice().sort((a, b) => a - b); return mean(v.slice(v.length >> 2, v.length - (v.length >> 2))); }, mean = v => v.reduce((a, q) => a + q, 0) / v.length, pc = q => ((q - 1) * 100).toFixed(1) + ' %';
@@ -32,6 +32,12 @@ async function open(site, first) {
 }
 // He walks: in the town to and fro between two spots, in a building from machine to machine; the camera is a visitor's there
 async function begin(page, area) {
+  // (Workshop floor 2 from its four seats, seat1 to seat4: the camera stands still, he stays where he is)
+  if (/^seat[1-4]$/.test(area)) return page.evaluate(([X, Z, yaw]) => {
+    window.__hold = null; clearInterval(window.__iv); const W = WORKSHOP_SITE, on = shopVisit.on && shopVisit.floor === 2, put = () => Object.assign(shopVisit, { x: W.x + X, z: W.z + Z, yaw, pitch: 0.12, trans: null });
+    if (on) { put(); return 'floor 2'; }
+    buildWorkshop3D(); shopVisitStart('f1'); setTimeout(() => svTravel({ floor: 2, x: W.x + X, z: W.z + Z, yaw }, 300), 1200); setTimeout(put, 6000); return 'floor 2';
+  }, [[0, 8, Math.PI], [0, -8, 0], [0, 0, -Math.PI / 2], [0, 0, Math.PI / 2]][area[4] - 1]);
   if (area === 'town') { await holdArea(page, 'town'); return page.evaluate(() => { const E = [{ x: -14, z: 4 }, { x: 17, z: 5 }]; let i = 0; state.isBusy = true; state.currentLocKey = 'custom'; state.botPos = { ...E[1] }; state.targetPos = { ...E[0] }; window.__iv = setInterval(() => { if (Math.hypot(state.targetPos.x - state.botPos.x, state.targetPos.z - state.botPos.z) < 1.5) { i = 1 - i; state.targetPos = { ...E[i] }; } }, 200); }); }
   return page.evaluate(north => {
     window.__hold = null; clearInterval(window.__iv); buildWorkshop3D(); shopVisitStart('f1');
@@ -62,7 +68,7 @@ function profile(L, frames) {
   const S = await Promise.all(Array.from({ length: N * 2 }, (_, i) => open(i % 2 ? B : A, i % 2 ? process.env.PREB : process.env.PREA).then(async s => { const js = i % 2 ? process.env.INB : process.env.INA; if (js) await s.page.evaluate(js + '; 0'); return s; })));
   for (const area of AREAS.split(',')) {
     const said = await Promise.all(S.map(s => begin(s.page, area)));
-    await Promise.all(S.map(s => s.page.evaluate(([n, st]) => (async () => { __pictures(false); await __frames(n, st); __pictures(true); await __frames(100, st); })(), [area === 'town' ? 100 : 500, STEP])));   // (he sets off; then the first pictures of a place, its shaders and shadows)
+    await Promise.all(S.map(s => s.page.evaluate(([n, st, m]) => (async () => { __pictures(false); await __frames(n, st); __pictures(true); await __frames(m, st); })(), [area === 'town' ? 100 : 500, STEP, /^seat/.test(area) ? +(process.env.SETTLE || 2500) : 100])));   // (he sets off; then the first pictures of a place, its shaders and shadows)
     pin(); if (process.env.LOG) console.log(area, String(said[0]), 'ready', at(), 's');
     const P = process.env.PROF ? await Promise.all(S.map(async s => { const c = await s.page.context().newCDPSession(s.page); await c.send('Profiler.enable'); await c.send('Profiler.setSamplingInterval', { interval: 200 }); await c.send('Profiler.start'); return c; })) : [];
     const got = S.map(() => []);

@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 09:05 UTC: speed, Performance #9 (not joined yet): dump truck on Low +3.0 % ±0.8 at the same places (whole trip +3.8 ±1.9) before the door cure 58f5cde (wsDoorTick 0.24 to 0.13 ms) and aee27a5 (shadowBatchSame 0.39 to 0.34 ms); the deciding series runs. Do NOT scan less while he rides: the vehicles know moving gates and barriers from that scan (vsMoversNear). Ten minutes of play: longest frame High 150 ms, Low 300 ms, but the average 25 to 30 % slower than the run before, cause unknown: main is played beside it now.
+
 - 2026-12-23 09:04 UTC: trial/eightythird bc29ddea: THE WELDING JOINED (fix/weld-look 579392a, Workshop work #27): Follow, High, 1 p.m., MIG: white picture cells 269 to 35 of 5184 (the 35 are hall lamps in the window, there without the arc too); real hood, gloves, bench, extractor, tools as Blender models; BUG-293: he steps up onto the plate and works there (no other floor the crane reaches is free); the free hand lies 0.2 cm off the table. 416 affected files pass. Open: High's cost, old save, full gates on the join, clip for Jeremiah, BUG-319 (rack post, parked hook).
 
 - 2026-12-23 09:01 UTC: Driving #32 (fix/solid-vehicles2, not joined yet): BUG-307's bridge trips all through, 0.0 s in things (js/solid.js left out everything wider than 160 u: the ramps' walls, 359 u, now marked solidWide); mixer home and heavy wrecker arrive on the merged trial, so with LA no vehicle trip is worse than main any more (one run each). NEW BUG-318: he cannot walk over the bridge's deck with LA on, main can. Solid world #6.

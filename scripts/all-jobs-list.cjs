@@ -56,7 +56,7 @@ async function prepare(prep, wait, put, opts) {
     GEAR_KNOWHOW.map(r => r.key).concat('truck', 'pickup', 'mixer', 'forklift').forEach(k => { state.knowHow[k] = state.knowHow[k] || { at: Date.now(), from: 'x', how: '' }; }); groundworkReady = () => true; jobKnown = () => true; missingForJob = () => [];
   }
   state.toolInventory.push('An electric lawn mower', 'A roof washing kit', 'A 3D printer', 'A spool of PLA filament', 'A loaf of bread', 'A frying pan', 'A telescope', 'A kite', 'A harmonica', 'A fishing rod', 'A brass compass', 'A broken umbrella', 'A glass vase', 'Bent steel bar', 'A watering can', 'A bag of all-purpose fertilizer', 'A jerry can of diesel',
-    'A set of acrylic paints', 'An easel', 'A set of paint brushes', 'A stretched canvas', 'A snow shovel', 'Snowshoes', 'A winter coat', 'A shovel', 'An axe', 'A handmade oak bench', 'A dovetailed walnut box', 'A tennis ball'); printerState().setUp = true;
+    'A set of acrylic paints', 'An easel', 'A set of paint brushes', 'A stretched canvas', 'A snow shovel', 'Snowshoes', 'A winter coat', 'A shovel', 'An axe', 'A handmade oak bench', 'A dovetailed walnut box', 'A tennis ball', 'A pair of pruning shears and loppers', 'A tripod ladder and picking bags'); printerState().setUp = true;
   if (prep === 'farm' || prep === 'farmbare') {
     const F = farmState(), site = FARM_SITE_CANDIDATES.find(s => s.id === 'east'); for (const k in FARM_MACHINES) own(FARM_MACHINES[k].ask);
     Object.keys(FARM_SUPPLIES).forEach(k => { F.stock[k] = 1e6; }); Object.keys(FARM_IMPLEMENTS).forEach(k => { F.owned[k] = true; });

@@ -38,7 +38,7 @@ if (!A.out) { console.error('--out <dir> is missing'); process.exit(2); }
     // Only the pictures are drawn. The light of the sky is a picture of its own (PMREM) and is always made: without it every shade was black.
     // Shaders are got ready on the first draw, not ahead of it.
     const RW = renderWorld; renderWorld = () => {
-      if (!window.__pic) { renderer.info.render.frame++; return; } if (!cam) return RW();
+      if (!window.__pic) { renderer.info.render.frame++; scene.updateMatrixWorld(); return; } if (!cam) return RW();
       const p = camera.position.clone(), r = camera.quaternion.clone(), q = cam.length > 3 ? { x: 0, y: 0, z: 0 } : keloGroup.position, t = cam.length > 3 ? cam.slice(3) : [0, 1, 0];
       camera.position.set(q.x + cam[0], q.y + cam[1], q.z + cam[2]); camera.lookAt(q.x + t[0], q.y + t[1], q.z + t[2]); camera.updateMatrixWorld(true); RW(); camera.position.copy(p); camera.quaternion.copy(r); camera.updateMatrixWorld(true);
     };

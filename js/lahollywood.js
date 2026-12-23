@@ -162,6 +162,7 @@ function laGarmentMat(mat, color) {
 function laGarmentModel(kind, color) {
       return laGarmentGlb(kind).then(root => {
         const g = new THREE.Group(); g.name = 'la-garment-' + kind;
+        if (kind === 'surfboard') Object.assign(g.userData, { itemName: 'A surfboard', longKind: 'bar' });   // (upright, a palm on each face, as his own: js/longtools.js. It went across through his face)
         const parts = { Hanger: new THREE.Group(), Garment: new THREE.Group() };
         parts.Hanger.name = 'Hanger'; parts.Garment.name = 'Garment'; g.add(parts.Hanger, parts.Garment);
         if (root) laGarmentParts(root).forEach(p => { const me = new THREE.Mesh(p.geo, laGarmentMat(p.mat, color)); me.castShadow = true;
@@ -228,9 +229,7 @@ async function laStockTake(st, slot) {
       obj.matrix.copy(mw); obj.matrix.decompose(obj.position, obj.quaternion, obj.scale); if (obj.scale.x === 1) obj.scale.x = 1.0001; obj.updateMatrixWorld(true);
       const box = new THREE.Box3().setFromObject(obj), from = new THREE.Vector3((box.min.x + box.max.x) / 2, box.min.y, (box.min.z + box.max.z) / 2);
       const p = obj.position.clone(), q = obj.quaternion.clone();
-      laGarmentSlotShow(st, slot, false);
-      if (typeof setCarriedObject === 'function') setCarriedObject(obj, 0, { from });
-      if (obj.parent === scene) { obj.position.copy(p); obj.quaternion.copy(q); }
+      await laTake(obj, from, { back: true, put: () => { laGarmentSlotShow(st, slot, false); obj.userData.popOk = 'the very one off its display'; if (obj.parent === scene) { obj.position.copy(p); obj.quaternion.copy(q); } } });
       return obj;
     }
 // Put what he holds back on its slot: set down where the slot is, and the slot takes it as it was left (no jump)

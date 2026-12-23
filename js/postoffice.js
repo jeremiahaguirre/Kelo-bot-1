@@ -196,6 +196,8 @@ function mailThing(parcel) {
 async function mailTakeAtTable(T) {
       const thing = T.thing, by = thing.parent;
       if (!T.table || !by || by !== parcelDisplayGroup || typeof keloHandoffSettled !== 'function') return false;
+      // (its name tag off: counted with it, he held a small thing 27 cm beside where it is)
+      thing.children.filter(o => o.userData.isLabel).forEach(o => { thing.remove(o); o.traverse(q => { if (q.geometry) q.geometry.dispose(); }); });
       const p = thing.getWorldPosition(new THREE.Vector3()), size = new THREE.Box3().setFromObject(thing), mid = (size.min.x + size.max.x) / 2, spot = { x: mid, z: PICKUP_TABLE.z + 1.5 };
       if (keloHand.placeholder) keloHand.placeholderAt = Date.now() + 120000;
       if (!(await walkThere(spot, 'the pick-up table')) || thing.parent !== by) return false;

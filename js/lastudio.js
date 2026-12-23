@@ -1670,11 +1670,12 @@ async function laMakeupTouch(to, onTouch) {
       await laHandsReady();
       await laCostumeWait(fin => setCarriedObject(null, 0, { to, placed: o => { left = o; if (onTouch) onTouch(); fin(); } }), 3000);
       if (!left) return false;
-      const again = left.clone(true);
-      if (again.scale.x === 1) again.scale.x = 1.0001;
-      setCarriedObject(again, 0, { from: left });
+      // (the same one, up again from where it is: a copy of it was seen beside it)
+      if (left.parent !== scene) scene.attach(left);
+      if (left.scale.x === 1) left.scale.x = 1.0001;
+      const p = left.getWorldPosition(new THREE.Vector3());
+      setCarriedObject(left, 0, { from: { x: p.x, y: p.y, z: p.z }, lies: true });
       await laWait(1100);
-      if (left.parent) left.parent.remove(left);
       return true;
     }
 // he takes a thing off the counter (a copy goes into his hands from where it lies)
@@ -1745,6 +1746,7 @@ async function laMakeupOff(W) {
         const copy = p.holder.clone(true); copy.visible = true; copy.scale.set(1.0001, 1, 1);
         const at = laMakeupHeadPoint(p.local);
         drop(p.key);
+        copy.userData.popOk = 'off his face, the very one';
         setCarriedObject(copy, 0, { from: at });
         await laWait(1300);
         await laMakeupPut(laMakeupWorld(cs, p.x, p.y, p.z), o => { if (o.parent) o.parent.remove(o); p.holder.visible = true; });

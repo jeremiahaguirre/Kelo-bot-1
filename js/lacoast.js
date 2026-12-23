@@ -1083,7 +1083,7 @@ async function laSnack(W) {
         await laWalkLocal([{ x: st.x, z: st.z + 2.8 }]);
         return;
       }
-      if (typeof setCarriedObject === 'function') setCarriedObject(laItemModel({ name: st.food, model: st.food, color: 0xd97706 }), 0, { from: new THREE.Vector3(st.x + LA_ORIGIN.x, 1.2, st.z - 1.2 + LA_ORIGIN.z) });
+      await laTake(laItemModel({ name: st.food, model: st.food, color: 0xd97706 }), new THREE.Vector3(st.x + LA_ORIGIN.x, 1.2, st.z - 1.2 + LA_ORIGIN.z), { served: true });
       const tb = W.tables[Math.floor(Math.random() * W.tables.length)];
       // (along the stalls' row, then straight down beside the table column: clear of the chairs)
       await laWalkLocal([{ x: tb.x - 2.3, z: st.z }, { x: tb.x - 2.3, z: tb.z + 0.8 }, { x: tb.x - 2.2, z: tb.z }]);
@@ -1116,7 +1116,7 @@ async function laPierPretzels(W) {
       await laWait(1200);
       const paid = walletCanAfford(4) && walletSpend(4, 'Salted pretzel (pier stand)', 'la-food');
       if (!paid) state.speechBubble = 'A free sample bite of warm pretzel—thank you!';
-      if (typeof setCarriedObject === 'function') setCarriedObject(laItemModel({ name: 'Salted pretzel', model: 'Pretzel', color: 0xd97706 }), 0, { from: laPierV3(st.x, LA_PIER_Y + 1.2, st.stallZ + 2.2) });
+      await laTake(laItemModel({ name: 'Salted pretzel', model: 'Pretzel', color: 0xd97706 }), laPierV3(st.x, LA_PIER_Y + 1.2, st.stallZ + 2.2), { served: true });
       await laWalkPier([{ x: st.x, z: W.pier.walk.b.z - 2.6, y: LA_PIER_Y }]);
       laFacePier(0);
       await laWait(1800);
@@ -1140,7 +1140,7 @@ async function laPierLemonade(W) {
       await laWait(1100);
       const paid = walletCanAfford(3.5) && walletSpend(3.5, 'Fresh lemonade (pier stand)', 'la-food');
       if (!paid) state.speechBubble = 'Ooh, a tiny tasting cup of lemonade—thanks!';
-      if (typeof setCarriedObject === 'function') setCarriedObject(laItemModel({ name: 'Fresh lemonade', model: 'Cup', color: 0xfacc15 }), 0, { from: laPierV3(st.x, LA_PIER_Y + 1.2, st.stallZ + 2.2) });
+      await laTake(laItemModel({ name: 'Fresh lemonade', model: 'Cup', color: 0xfacc15 }), laPierV3(st.x, LA_PIER_Y + 1.2, st.stallZ + 2.2), { served: true });
       await laWait(1800);
       if (typeof setCarriedObject === 'function') setCarriedObject(null, 0, { stow: true });
       state.hydration = Math.min(100, (state.hydration || 0) + (paid ? 28 : 12));
@@ -1163,7 +1163,7 @@ async function laPierTackle(W) {
       if (typeof laJobFill === 'function') await laJobFill('la.shop.tackle', t0, async k => { state.speechBubble = ['Look at this reel.', 'Squid jigs…', 'Pier rods.'][k % 3]; await laWait(4000 + Math.random() * 4000); });
       if (walletCanAfford(6) && walletSpend(6, 'Brass pier lure souvenir (Tackle & Bait)', 'la-shop')) {
         laTillSound();
-        if (typeof setCarriedObject === 'function') setCarriedObject(laItemModel({ name: 'Pier lure souvenir', model: 'Souvenir', color: 0x38bdf8 }), 0, { from: laPierV3(st.x, LA_PIER_Y + 1.2, st.stallZ + 2.2) });
+        await laTake(laItemModel({ name: 'Pier lure souvenir', model: 'Souvenir', color: 0x38bdf8 }), laPierV3(st.x, LA_PIER_Y + 1.2, st.stallZ + 2.2), { served: true });
         state.speechBubble = 'Got a shiny brass pier lure for my collection!';
         await laWait(2000);
         if (typeof setCarriedObject === 'function') setCarriedObject(null, 0, { stow: true });
@@ -1336,7 +1336,7 @@ async function laEatIceCream(W) {
       // (the thing itself at its real size: a strawberry cone, a paper cup of mint chip, a root beer float in its mug)
       const treat = laItemModel(it);
       const win = P(-3.6, 0.3, 1.1);
-      if (typeof setCarriedObject === 'function') setCarriedObject(treat, 0, { from: new THREE.Vector3(win.x + LA_ORIGIN.x, 1.1, win.z + LA_ORIGIN.z) });
+      await laTake(treat, new THREE.Vector3(win.x + LA_ORIGIN.x, 1.1, win.z + LA_ORIGIN.z), { served: true });
       const tb = s.tables[Math.floor(Math.random() * s.tables.length)];
       // to the chair on the north side of the table (it faces the table, +z), then sit
       const seat = { x: tb.x, z: tb.z - 1.3 }, before = { x: tb.x - 1.25, z: tb.z - 1.3 };
@@ -1537,8 +1537,11 @@ async function laCruiseAdjust(bike, top, ms = 1400) {
       if (Math.abs(to - from) < 0.002) return;
       const hand = () => ({ r: laCruiseSaddle(bike, new THREE.Vector3()) });
       if (typeof setKeloReach === 'function') setKeloReach(hand, ms + 2000);
-      const title = state.moodTitle;
+      const title = state.moodTitle, S0 = laCruiseSaddle(bike, new THREE.Vector3());
       state.moodTitle = 'Setting the saddle to my height';
+      // (up to it and leaning over it: from where he had parked it his hand stayed 33 cm short of the saddle)
+      if (S0 && !state.riding) { await laStepNear(S0, 0.45); const out = Math.hypot(S0.x - indoorTrip.pos.x, S0.z - indoorTrip.pos.z), h = S0.y - indoorTrip.pos.y; indoorTrip.pose = () => reachPose(h, out); }
+      const posed = indoorTrip.pose;
       try {
         await laWait(500);   // (his hand onto it)
         const ran = keloClock();
@@ -1551,6 +1554,7 @@ async function laCruiseAdjust(bike, top, ms = 1400) {
         await laWait(300);
       } finally {
         if (typeof clearKeloReach === 'function') clearKeloReach(hand);
+        if (posed && indoorTrip.pose === posed) { indoorTrip.pose = null; indoorTrip.crouchTarget = 0; }
         state.moodTitle = title;
       }
     }

@@ -1114,12 +1114,12 @@ function updatePastimes(t) {
       if (typeof keloGroup !== 'undefined' && keloGroup && swim.active) {
         if (!pastimeRipple) {
           pastimeRipple = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.62, 24), new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false }));
-          pastimeRipple.rotation.x = -Math.PI / 2;
+          pastimeRipple.rotation.x = -Math.PI / 2; pastimeRipple.userData.popOk = 'a ring round him in the water, drawn faint to nothing at both ends';
           scene.add(pastimeRipple);
         }
         if (!pastimeWake) {
           pastimeWake = new THREE.Mesh(new THREE.RingGeometry(0.32, 0.44, 20), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false }));
-          pastimeWake.rotation.x = -Math.PI / 2;
+          pastimeWake.rotation.x = -Math.PI / 2; pastimeWake.userData.popOk = pastimeRipple.userData.popOk;
           scene.add(pastimeWake);
         }
         const rate = state.isWalking ? 1.25 : 0.7;
@@ -1128,11 +1128,11 @@ function updatePastimes(t) {
         pastimeRipple.visible = true;
         pastimeRipple.position.set(state.botPos.x, WATER_LEVEL + 0.02, state.botPos.z);
         pastimeRipple.scale.setScalar(1 + k1 * (state.isWalking ? 1.3 : 0.85));
-        pastimeRipple.material.opacity = (0.42 * swim.k) * (1 - k1);
+        pastimeRipple.material.opacity = (0.42 * swim.k) * Math.min(1, k1 * 6) * (1 - k1);
         pastimeWake.visible = true;
         pastimeWake.position.set(state.botPos.x, WATER_LEVEL + 0.02, state.botPos.z);
         pastimeWake.scale.setScalar(1 + k2 * (state.isWalking ? 1.2 : 0.75));
-        pastimeWake.material.opacity = (0.32 * swim.k) * (1 - k2);
+        pastimeWake.material.opacity = (0.32 * swim.k) * Math.min(1, k2 * 6) * (1 - k2);
       } else {
         if (pastimeRipple) pastimeRipple.visible = false;
         if (pastimeWake) pastimeWake.visible = false;

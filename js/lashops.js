@@ -559,7 +559,7 @@ async function laShopVisit(shopId, wantId = null) {
           // the thing comes off the display into his hands: the very one on show where the shop has real stock
           const sl = shop.stock && shop.stock.ready && typeof laGarmentSlotFor === 'function' ? laGarmentSlotFor(shop.stock, item.id, b.reach) : null;
           if (sl) await laStockTake(shop.stock, sl);
-          else if (typeof setCarriedObject === 'function') setCarriedObject(laItemModel(item), 0, { from: reach.clone() });
+          else await laTake(laItemModel(item), reach, { back: true });
           state.speechBubble = `${item.name}. ${walletMoney(item.price)}… I can afford that.`;
           inHand = true;
           await laWait(900);

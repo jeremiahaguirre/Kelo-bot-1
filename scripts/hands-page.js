@@ -5,7 +5,7 @@
   let was = null, frames = 0;
   S.gap = (k, d) => { const r = S.row(k); r.n = (r.n || 0) + 1; r.max = Math.max(r.max || 0, d); if (d > 20) { r.over = (r.over || 0) + 1; const s = +(window.__clock.now / 1000 - 60).toFixed(1); if (!r.spans) r.spans = []; const q = r.spans[r.spans.length - 1]; if (q && s - q[1] < 0.3) { q[1] = s; q[2] = Math.max(q[2], Math.round(d)); } else if (r.spans.length < 8) r.spans.push([s, s, Math.round(d)]); } };
   S.row = k => rows[S.step + ' | ' + k] || (rows[S.step + ' | ' + k] = {});
-  const most = (k, d, at) => { const r = S.row(k); if (d > 20) r.over20 = (r.over20 || 0) + 1; if (!(d <= r.max)) { r.max = d; r.at = at; } };
+  const most = (k, d, at) => { const r = S.row(k); if (d > 20) r.over20 = (r.over20 || 0) + 1; if (!(d <= r.max)) { r.max = d; r.at = at + ' at ' + (window.__clock.now / 1000 - 60).toFixed(1) + ' s, ' + String(state.moodTitle).slice(0, 40); } };
   S.frame = () => {
     frames++; keloGroup.updateWorldMatrix(true, true);
     const cur = keloClip.cur, drive = cur && cur.A.name === 'drive' ? cur : null, ph = drive ? drive.phase : state.riding ? 'riding' : 'afoot';
@@ -27,7 +27,7 @@
       }
     }
     // in the seat: each hand on what it holds (wheel, stick, oar)
-    if (ph === 'loop' && state.riding && drive.t > 0) { const C = keloCabOf(vehicleMeshes[state.riding] || {}); if (C) for (const s of ['l', 'r']) if (C.hand[s]) S.gap('on the grip ' + s + (typeof boatClose !== 'undefined' && boatClose ? ' close' : ''), cm(now[s].distanceTo(W(C.hand[s])))); }
+    if (ph === 'loop' && state.riding && drive.t > 0) { const C = keloCabOf(vehicleMeshes[state.riding] || {}); if (C) for (const s of ['l', 'r']) if (C.hand[s]) { const g = W(C.hand[s]), L = v => keloGroup.worldToLocal(v.clone()).toArray().map(q => +q.toFixed(2)).join(','), d = cm(now[s].distanceTo(g)); if (window.__far && d > 30 && !(S.said > 6)) { S.said = (S.said || 0) + 1; const R = keloReachTargets(); S.row('far ' + S.said + ' ' + s + ' grip ' + L(g) + ' palm ' + L(now[s]) + ' shoulder ' + L(W(s === 'l' ? keloLeftArm : keloRightArm)) + ' reach ' + (R ? Object.entries(R).map(([k, v]) => k + ' ' + (v && v.x !== undefined ? L(v) : v)) : R) + ' ride ' + JSON.stringify(Object.entries(keloClipRideReach() || {}).map(([k, v]) => k + ' ' + (v ? L(v) : v))) + ' rot ' + [keloGroup.rotation.x, keloGroup.rotation.z].map(q => q.toFixed(2)) + ' fn ' + (keloReach.fn ? keloReach.fn.name || 'anon' : '')).max = 99; } S.gap('on the grip ' + s + (typeof boatClose !== 'undefined' && boatClose ? ' close' : ''), d); } }
     // the fuel nozzle and the cap: his palm on them, how far they go in a frame, and the spout in the filler while it runs
     const H = typeof fuelHand !== 'undefined' && fuelHand.rig;
     if (H) {

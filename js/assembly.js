@@ -1695,6 +1695,13 @@ function holdPlaneTail(v) {
       state.botRotY = Math.atan2(v.x - tail.x, v.z - tail.z);
     }
 
+// The last step to it: he stopped up to 25 cm short of it and was put there, and turned to it, in one frame (BUG-411)
+async function planeStepIn(v) {
+      const to = planeTailSpot(v), a = { ...state.botPos }, r0 = state.botRotY || 0, want = Math.atan2(v.x - to.x, v.z - to.z), turn = Math.atan2(Math.sin(want - r0), Math.cos(want - r0));
+      const d = Math.hypot(to.x - a.x, to.z - a.z); if (typeof keloTween !== 'function' || (d < 0.03 && Math.abs(turn) < 0.05)) return;
+      await keloTween(200 + d * 700 + Math.abs(turn) * 250, k => { const e = k * k * (3 - 2 * k); state.botPos = { x: a.x + (to.x - a.x) * e, z: a.z + (to.z - a.z) * e }; state.targetPos = { ...state.botPos }; state.botRotY = r0 + turn * e; });
+    }
+
 // An ultralight is light enough to push by hand: he walks it in or out, the plane rolling ahead of him
 async function pushPlane(v, to, label) {
       const from = { x: v.x, z: v.z }, dist = Math.hypot(to.x - from.x, to.z - from.z);
@@ -1704,7 +1711,7 @@ async function pushPlane(v, to, label) {
       state.speechBubble = /out/.test(label) ? 'Big door up. Slowly now: watch the wing tips past the door frame.' : /into/.test(label) ? 'Back into its bay, nice and slow.' : 'Rolling it back to the hangar door.';
       renderAllUI();
       if (!(await walkToPlaneTail(v))) return false;
-      holdPlaneTail(v);
+      await planeStepIn(v); holdPlaneTail(v);
       const letGo = planeTakeHold(v);
       await sleepPace(450);   // (his hands onto it)
       const dur = dist * 450, at = t => { const k = Math.min(1, t / dur), e = k * k * (3 - 2 * k); return { x: from.x + (to.x - from.x) * e, z: from.z + (to.z - from.z) * e }; };
@@ -1748,7 +1755,7 @@ async function turnPlaneTo(v, rotY, label) {
       state.speechBubble = Math.abs(d) > 2 ? 'Swinging the tail round by hand.' : 'Lining the nose up.';
       renderAllUI();
       if (!(await walkToPlaneTail(v))) return false;
-      holdPlaneTail(v);
+      await planeStepIn(v); holdPlaneTail(v);
       const letGo = planeTakeHold(v);
       await sleepPace(450);
       const from = v.rotY || 0, dur = Math.abs(d) * 2600, ran = keloClock();

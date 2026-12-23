@@ -229,8 +229,8 @@ function buildFuelBowser3D() {
     }
 // The towed bowser's size, metres (1,000 L twin-axle site/road-tow bowser; a dealer listing's figures for one,
 // 3,175 x 1,760 x 1,568 mm, approximate: not from a manufacturer's sheet). Its origin is between its axles, on the
-// ground; the coupling at the drawbar's tip is hitchM ahead of it.
-const FUEL_BOWSER = { lenM: 3.175, wM: 1.76, hM: 1.568, hitchM: 1.975, hoseM: 6 };
+// ground; the coupling at the drawbar's tip is hitchM ahead of it. hoseM: how far from it its hose reaches (at 6 m it was too short by a metre for the jaw crusher).
+const FUEL_BOWSER = { lenM: 3.175, wM: 1.76, hM: 1.568, hitchM: 1.975, hoseM: 8 };
 // The tow vehicle's hitch: the back of its body (js/machinepark.js parkBody), as [x, z]; its forward is (cos r, -sin r)
 function fuelTowHitch(t, m) {
       const pb = typeof parkBody === 'function' ? parkBody(t, m) : null, back = pb ? pb.cx - pb.len / 2 : -3.0;
@@ -564,14 +564,15 @@ async function fuelBringToMachine(v, fuel, trips) {
         { const line = fuelTowLineBeside(v, tow), lbl = `Towing the fuel trailer out to the ${fuelPlain(v)}`;
           // (forward only, js/lowloader.js articRoute: round to the run's start already facing along it, then straight on;
           // the trailer would be pushed by a backing manoeuvre)
+          let there = false;
           if (line) {
             const m = vehicleMeshes[tow.id], me = m && typeof drvSize === 'function' ? drvSize(tow, m) : null;
             const A = { turnR: me ? me.turnR : 8, planWidth: me ? me.wid + 0.8 : 4.8 };
-            if ((await driveVehicle(tow, line.goal, lbl, { rotY: line.rotY, via: line.via, towArtic: A })) === false
-              && Math.hypot(tow.x - line.goal.x, tow.z - line.goal.z) > 4) return false;
-            if (Math.hypot(tow.x - line.goal.x, tow.z - line.goal.z) > 4 && !(await fuelDriveTo(tow, line.goal, lbl))) return false;
+            await driveVehicle(tow, line.goal, lbl, { rotY: line.rotY, via: line.via, towArtic: A });
+            there = Math.hypot(tow.x - line.goal.x, tow.z - line.goal.z) <= 4 || await fuelDriveTo(tow, line.goal, lbl);
           }
-          else if (!(await fuelDriveTo(tow, fuelTowStopBeside(v), lbl))) return false; }
+          // (none, or it did not get to the end of it: to a stop beside the machine)
+          if (!there && !(await fuelDriveTo(tow, fuelTowStopBeside(v), lbl))) return false; }
         if (!(await fuelWalkTo(boardingSpot(v), 1.5))) return false;
         // (the hose reaches from the bowser to where he stands)
         { const bp = fuelDepotBowser.position, s = boardingSpot(v); if (Math.hypot(bp.x - s.x, bp.z - s.z) > FUEL_BOWSER.hoseM * 1.6 + 2) { fuelSay(null, `The fuel trailer's hose doesn't reach the ${fuelPlain(v)} from there.`); return false; } }

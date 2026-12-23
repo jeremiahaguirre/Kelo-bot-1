@@ -587,7 +587,9 @@ function keloApplyReach(t, dt, ctx) {
       }
 
       const riseRate = ctx.riding ? 10 : (mode === 'handoff' || mode === 'tool') ? 12 : keloReach.held ? 5.5 : 4.6;
-      const fallRate = ctx.riding ? 10 : 6.5;
+      // (let go of: his hands come down at a person's pace, 2 m/s at most from as far as he reaches. At 6.5 the glove went 0.4 m in a tenth of a
+      // second as he left the plasma table's stop button and walked off, BUG-247)
+      const fallRate = ctx.riding ? 10 : keloReach.fn ? 6.5 : 4.4;
       if (mode === 'world' && !ctx.riding) {
         keloIkWeight(K, 'L', wantWL, wantWL > K.reachWL ? riseRate : fallRate, dt);
         keloIkWeight(K, 'R', wantWR, wantWR > K.reachWR ? riseRate : fallRate, dt);

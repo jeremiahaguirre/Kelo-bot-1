@@ -33,6 +33,7 @@ async function setup() {
     var wsCycleRun = null, workshopTrip = { vehicle: null }, wsModels = {};
     async function nitrileFor() {} async function nitrileDone() {} async function gloveFor() {} async function gloveDone() {} function workGloveWorn() { return null; } var WORKSHOP_MACHINES = {};   // (js/nitrilegloves.js: its own test)
     function perfEvery() {}
+    function placeProduct(o) { return o; }   // (js/realplaces.js: its own test)
     function useWorkshopSupply() {}
     function machineSkill() {}
     function wsWhat(n) { return 'the ' + n; }

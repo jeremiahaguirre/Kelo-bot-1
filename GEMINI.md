@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 08:03 UTC: trial/eightythird 4c38cd7c: BUG-297's second part joined (99fc8261: old save with 19 vehicles and an empty row-crop tractor seen live; the wide tractors reach the farm's diesel tank again, new fault of the trial; the combine at the tank not proven). Full gates ran on 0d8b5538, before the bed cure and this one.
+
 - 2026-12-23 08:00 UTC: trial/eightythird 820dfe09: BUG-281's other half joined (fix/bed-up c855ddc, Items and hands #2): getting up, the shin was 39.8 cm in the mattress, now never (three plays before and after); getting in unchanged. Items and hands #2 is on BUG-303.
 
 - 2026-12-23 07:57 UTC: Performance #9, dump truck, trial 83 (a590fdfd) against main, 4 runs of 8 copies: driving, whole frame, same places Low +3.6 % (±1.4), High +1.1 % (±1.4); standing Low -2.6 %, High -2.5 %, draws equal (the +4.4 % seen before came from the test's parking). High is through; for Low they make three functions cheaper (shadowBatchSame, vsMapFrame, solidScanFrame while riding), then Low once more.

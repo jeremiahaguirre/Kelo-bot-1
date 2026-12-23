@@ -268,7 +268,7 @@ function drvRoadsBuild(ms) {
 function drvRoads() { return drvRoadsBuild(Infinity); }
 // The strip of road along its edge, where a machine with its middle on the road has its wheels on the verge: dearer than the road, so
 // the way keeps in from the corners where the road has the width for it, and a straight line is not drawn over them (BUG-277)
-const DRV_VERGE_COST = 1.5, drvVerge = { of: null, k: 0, g: null };
+const DRV_VERGE_COST = 1.25, drvVerge = { of: null, k: 0, g: null };
 function drvRoadVerge(roads, me) {
       const k = Math.round(me.half / PATH_CELL);
       if (drvVerge.of !== roads || drvVerge.k !== k) {

@@ -1,7 +1,7 @@
 'use strict';
 
 // Worked crop fields and vegetable beds are bare soil: no grass tufts or meadow flowers there (js/realism.js
-// grassBlockedAt, used by the grass ring and js/scatter.js). Sod, stubble, the orchard and trees keep grass.
+// grassBlockedAt, used by the grass ring and js/scatter.js). Sod, the orchard and trees keep grass; stubble does not (BUG-285: wild flowers stood in the harvested field).
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path');
@@ -35,10 +35,10 @@ describe('bare soil under crops, grass elsewhere', () => {
     assert.equal(runInCtx(c, 'grassBlockedAt(125, 25)'), true, 'ploughed field');
     assert.equal(runInCtx(c, 'grassBlockedAt(410, 25)'), true, 'vegetable plot (mixed farm)');
   });
-  it('leaves grass on sod, stubble, and outside the fields (orchard soil stays sod)', () => {
+  it('leaves grass on sod and outside the fields, none in stubble (orchard soil stays sod)', () => {
     const c = ctx();
     assert.equal(runInCtx(c, 'grassBlockedAt(225, 25)'), false, 'sod');
-    assert.equal(runInCtx(c, 'grassBlockedAt(325, 25)'), false, 'stubble');
+    assert.equal(runInCtx(c, 'grassBlockedAt(325, 25)'), true, 'stubble');
     assert.equal(runInCtx(c, 'grassBlockedAt(75, 25)'), false, 'between fields');
     runInCtx(c, "state.farm.mixed.plots.push(Object.assign(farmNewField('orch', 'Orchard', { x0: 500, x1: 560, z0: 0, z1: 50 }), { use: 'orchard', soil: 'sod' }));");
     assert.equal(runInCtx(c, 'grassBlockedAt(530, 25)'), false, 'orchard under the trees');

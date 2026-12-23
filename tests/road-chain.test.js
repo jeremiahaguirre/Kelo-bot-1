@@ -57,7 +57,7 @@ describe('road chain off the grid', () => {
       return JSON.stringify({ deck: go(150, -94), pad: go(255, -196), yard: go(96, -106), deckToYard: go(150, -94, 90, -106), deckOnGrid: go(79, -95, 90, -106), asked }); })()`));
     for (const w of [r.deck, r.pad]) { assert.ok(w.some(p => p[0] === -73 && p[1] === -94) || w.some(p => p[0] < -70), JSON.stringify(w)); assert.deepEqual(w[w.length - 1], [62, -120]); }
     assert.ok(r.deckToYard.some(p => p[0] < -70), JSON.stringify(r.deckToYard)); assert.deepEqual(r.deckToYard[r.deckToYard.length - 1], [90, -106]);
-    for (const p of r.deckOnGrid) assert.ok(Math.abs(p[1] + 94) < 1.5 || p[0] < -70 || p[0] === 90 || p[1] === -106, JSON.stringify(r.deckOnGrid));
+    assert.ok(r.deckOnGrid[0][1] === -94 && r.deckOnGrid[1][1] === -94 && r.deckOnGrid[1][0] < -70, 'down the whole ramp first: ' + JSON.stringify(r.deckOnGrid));
     assert.ok(r.asked.length === 4 && r.asked.every(a => a[2] === false), JSON.stringify(r.asked));
     assert.equal(r.yard, null);
   });

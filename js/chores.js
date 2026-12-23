@@ -64,8 +64,10 @@ function keptInChoreShelter(name) { return Boolean(choreToolOf(name)) || ROOF_KI
 // --- The machines -------------------------------------------------------------------------------------
 function choreFloor(x, z) { return typeof keloFloorAt === 'function' ? keloFloorAt(x, z) : getIslandGroundHeight(x, z); }
 function choreBayPose(key) { return { x: CHORE_BAY[key], z: CHORE_BAR_Z, ry: Math.PI }; }
-// A new one waits on the promenade east of the Post Office's door, its handle toward him as he comes out
-function chorePostPose(key) { return { x: key === 'mower' ? 12.4 : 17.5, z: 8.3, ry: Math.PI / 2 }; }   // (room for him between the two, behind the blower: 1.1 u nearer he had to stand in the mower; and 0.9 further from the pickup table, where he fits the battery)
+// A new one waits behind the Post Office, at the east end of Main Street, facing home. (On the shore before its door it stood in the farm truck's place, BUG-440,
+// and, with the ferry pier built, in the pier's deck: he waded round the pier's end and never got to its bar, BUG-429.) Off every road, clear of the
+// Storehouse's door, and room behind each bar
+function chorePostPose(key) { return { x: 13.6, z: key === 'mower' ? -9.1 : -10.7, ry: -Math.PI / 2 }; }
 
 function choreMachinePlace(M, x, z, ry) {
       const fx = Math.sin(ry), fz = Math.cos(ry), T = M.tool, [a, b] = T.axleZ;
@@ -98,8 +100,10 @@ function choreMachineSync(key) {
       if (!own) { delete T[key]; choreMachineObstacle(M, false); return; }
       const saved = T[key];
       const ok = saved && [saved.x, saved.z, saved.ry].every(Number.isFinite);
-      const P = saved && saved.at === 'shelter' ? choreBayPose(key) : ok ? saved : chorePostPose(key);
-      if (!saved) T[key] = { at: 'post', ...P };
+      // (never fetched yet, or on the shore side, where they were delivered before: an old save's stands where a new one does)
+      const post = !saved || saved.at !== 'shelter' && (!ok || saved.at === 'post' || saved.z > 5);
+      const P = post ? chorePostPose(key) : saved.at === 'shelter' ? choreBayPose(key) : saved;
+      if (post) T[key] = { at: 'post', ...P };
       choreMachinePlace(M, P.x, P.z, P.ry);
       choreMachineObstacle(M, true);
     }
@@ -626,7 +630,7 @@ function choreTidyUp(M) {
 async function choreBringHome(key) {
       const M = choreMachines[key], T = choreState().tools;
       if (!M || !choreOwns(key) || !T[key] || T[key].at === 'shelter') return { ok: false, reason: 'nothing to bring' };
-      if (choreRunning || !keloIsFree() || state.isBusy || state.isPracticing || state.isSleeping) return { ok: false, reason: 'busy' };
+      if (choreRunning || !keloIsFree() || state.isBusy || state.isPracticing || state.isSleeping) { choreBringLater(key, 60000); return { ok: false, reason: 'busy' }; }
       choreRunning = 'bring';
       state.isBusy = true;
       state.currentLocKey = 'custom';
@@ -635,16 +639,20 @@ async function choreBringHome(key) {
       try {
         choreSay(`The ${plain} is here! I'll wheel it home.`, `Bringing the ${plain} home`, '📦');
         if (!(await choreGrab(M))) return { ok: false, reason: 'cannot reach it' };
-        // round the Post Office's east side (NetNode Lane is too narrow to turn a mower into), along Main Street and in
-        // at the shelter's south end
-        const way = M.z > 5 ? [[23.4, 7.9], [23.4, -4.8], [8, -7.4], [CHORE_BAY[key], -8.2]] : [[CHORE_BAY[key], -8.2]];
-        for (const [x, z] of way) if (!(await choreGo(x, z, 0.4))) return { ok: false, reason: 'way blocked' };
-        if (!(await chorePark(M))) return { ok: false, reason: 'way blocked' };
+        // along Main Street and in at the shelter's south end. No way there: back to where it stood, and later again (BUG-434)
+        const fresh = T[key].at === 'post';
+        if (!(await choreGo(CHORE_BAY[key], -8.2, 0.4)) || !(await chorePark(M))) {
+          choreSay(`I can't get the ${plain} through just now. I'll try again later.`);
+          const h = choreHoldSpot(chorePostPose(key));
+          if (fresh && await choreGo(h.x, h.z, 0.5)) choreRelease(M, 'post');
+          return { ok: false, reason: 'way blocked' };
+        }
         choreSay(`There. The ${plain} has its own place now.`, `Put the ${plain} in the shelter`, '🏡');
         savePersistentBrainState();
         return { ok: true, reason: '' };
-      } finally { choreTidyUp(M); }
+      } finally { choreTidyUp(M); if (T[key] && T[key].at !== 'shelter') choreBringLater(key, 600000); }
     }
+function choreBringLater(key, delayMs) { doWhenFree(() => choreBringHome(key), { key: 'chore-home:' + key, delayMs }); }
 // js/agent.js receiveItem: a yard machine doesn't go on a Storehouse shelf
 function receiveChoreTool(name) {
       receiveRoofKit(name);
@@ -705,7 +713,7 @@ function buildChores3D() {
       Object.keys(CHORE_TOOLS).forEach(buildChoreMachine);
       buildChoreGround();
       if (!state.riding && state.ridingSpeed === CHORE_PACE) state.ridingSpeed = 1;   // (a reload in the middle of a chore)
-      Object.keys(CHORE_TOOLS).forEach(k => { const t = C.tools[k]; if (t && t.at === 'post') doWhenFree(() => choreBringHome(k), { key: 'chore-home:' + k, delayMs: 20000 }); });
+      Object.keys(CHORE_TOOLS).forEach(k => { const t = C.tools[k]; if (t && t.at !== 'shelter') choreBringLater(k, 20000); });   // (still at the Post Office, or set down on the way)
       keloEveryFrame(choreFrame);
       let season = currentSeason();
       perfEvery(60000, () => { if (!choreRunning) choreGroundRefresh(); });

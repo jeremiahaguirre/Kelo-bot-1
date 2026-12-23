@@ -306,6 +306,32 @@ function skinHeadwear(skin, R) {
       if (on !== Boolean(R.hooded)) { R.hooded = on; if (R.parts) for (const n of SKIN_UNDER_HOOD[skin.id] || []) if (R.parts[n]) R.parts[n].visible = !on; if (R.antenna) R.antenna.visible = !on && R.S.antenna !== false; }
       return Number(on || R.hatOn);
     }
+// How he sits where his head would touch the windscreen, a headrest or the wheel: by the vehicle's file and the skin [ahead, aside, turn, size]: leaned from the hips
+// (radians, ahead over 0, to his left over 0), how much of his look into the mirrors he does, the size of his head. Worked out from the models by FIT=1 node tests/skin-cab.js,
+// for each vehicle as it is and as it is remade (fix/vehicle-looks3); who is not named sits as he always did
+const SKIN_SEAT = {
+  'balloon.glb': { spark: [0, 0, 1, 0.94], ember: [0, 0, 0.6] },
+  'excavator.glb': { classic: [0.1, 0, 1], twirl: [0.15, 0, 1], marshmallow: [0.15, 0, 1], ember: [0.25, 0, 1, 0.88], nebula: [0.15, 0, 1], titanium_pro: [0.1, 0, 1], arctic_rescue: [0.15, 0, 1], copper_foundry: [0, 0, 0.6], autumn_maple: [0.15, 0, 1], lake_emerald: [0.2, 0, 1], sunset_studio: [0.05, 0, 0.6], pacific_surfer: [0.2, 0, 1], kuber_vip: [0.05, 0, 1], solar_flare: [0.15, 0, 1], nebula_violet: [0.1, 0, 1], explorer: [0.15, 0, 0.6], kitbot: [0.2, 0, 1], spark: [0.25, 0, 1, 0.88], aegis: [0.1, 0, 1], clockwork: [0, 0, 0.6], carbon_stealth: [0.1, 0, 1], cobalt_racer: [0.1, 0, 1], okanagan_pine: [0.1, 0, 1], sunflower_field: [0.2, 0, 1, 0.88], hollywood_noir: [0.1, 0, 1], venice_pastel: [0.1, 0, 1], cyber_synth: [0.1, 0, 0.6], obsidian_star: [0.15, 0, 1] },
+  'forklift.glb': { sunset_studio: [-0.05, 0, 1] },
+  'grader.glb': { ember: [-0.05, 0, 1], sunset_studio: [-0.1, 0, 1], solar_flare: [-0.05, 0, 1], nebula_violet: [-0.05, 0, 1] },
+  'graintruck.glb': { spark: [0.05, 0, 0.6], sunset_studio: [0, 0, 0.6] },
+  'helicopter.glb': { classic: [0, 0.05, 1], twirl: [0, 0.05, 0.6], marshmallow: [0, 0.1, 1], ember: [0, 0.2, 1], nebula: [0, 0.05, 1], arctic_rescue: [-0.05, 0.05, 1], autumn_maple: [0, 0.1, 0.6], sunset_studio: [0, 0, 0.6], pacific_surfer: [0, 0.1, 1], solar_flare: [0, 0.05, 1], nebula_violet: [0, 0.1, 1], explorer: [0, 0.15, 1], kitbot: [0, 0.1, 1], spark: [0, 0.2, 1, 0.88], aegis: [0, 0.05, 1], carbon_stealth: [0, 0, 0.6], cobalt_racer: [0, 0, 0.6], okanagan_pine: [0, 0.05, 1], sunflower_field: [0, 0.1, 1], hollywood_noir: [0, 0.05, 1], venice_pastel: [0, 0.05, 1], aurora_borealis: [0, 0.15, 1], cyber_synth: [0, 0.05, 1], obsidian_star: [0, 0.05, 0.6] },
+  'paver.glb': { spark: [0, 0, 1, 0.94], sunset_studio: [-0.05, 0, 1] },
+  'pickup.glb': { ember: [-0.05, 0, 1], lake_emerald: [0.05, 0, 1, 0.94], sunset_studio: [-0.05, 0, 1], spark: [0.07, 0, 0.15, 0.86] },
+  'roller.glb': { spark: [-0.05, 0, 1], sunset_studio: [-0.05, 0, 1] },
+  'tractor.glb': { spark: [-0.05, 0, 1, 0.94], ember: [-0.15, 0, 1], arctic_rescue: [0, 0, 0.6], sunset_studio: [-0.05, 0, 1], nebula_violet: [-0.05, 0, 1] },
+  'tractor4wd.glb': { spark: [-0.05, 0, 1] },
+  'ultralight.glb': { spark: [0.1, 0, 1] }
+};
+const skinSits = { ahead: 0, aside: 0, turn: 1, size: 1 }, SKIN_SITS_UP = [0, 0, 1, 1];
+// Every frame before his hands are put on the wheel (js/kelo-ik.js keloApplyReach): his hips, hands and feet stay where they are, his eyes on the road
+function skinSit(dt) {
+      let to = SKIN_SITS_UP; if (state.riding && keloSkinBuilt && typeof keloCabRiding === 'function') { const C = keloCabRiding(); if (C && (C.climbU === undefined || C.climbU > 0.75)) { const f = C.model.userData.glbModel; to = f && SKIN_SEAT[f] && SKIN_SEAT[f][keloSkinBuilt.skin] || to; } }
+      const S = skinSits, k = 1 - Math.exp(-4 * dt), go = (n, v) => { S[n] += (v - S[n]) * k; if (Math.abs(S[n] - v) < 1e-4) S[n] = v; }; go('ahead', to[0]); go('aside', to[1]); go('turn', to[2]); go('size', to[3] || 1);
+      if (S.turn < 1) keloHead.rotation.y *= S.turn;
+      if (S.ahead) { keloBody.rotation.x += S.ahead; keloHead.rotation.x -= S.ahead; } if (S.aside) { keloBody.rotation.z -= S.aside; keloHead.rotation.z += S.aside; }
+      const U = keloHead.userData; if (S.size < 1 || U.size) { const s = keloHead.scale, k = S.size / (U.size || 1); s.x *= k; s.y *= k; s.z *= k; if (U.tall) U.tall *= k; U.size = S.size < 1 ? S.size : 0; }   // (kept with his head, which stays as he changes his skin)
+    }
 // Under the roof of a cab: how far it is over his head's joint (the vehicle's own model, looked at once), 9 with none
 function skinRoofOver() {
       const m = state.riding && typeof vehicleMeshes !== 'undefined' && vehicleMeshes[state.riding], C = m && typeof keloCabOf === 'function' && keloCabOf(m); if (!C || C.basket || !C.hp) return 9;
@@ -340,7 +366,7 @@ function skinUnderRoof(skin, R, dt = 1 / 60) {
 function skinFrame(skin, R, dt = 1 / 60) {
       const live = R.group === keloGroup, near = (k, to) => { R[k] = R[k] === undefined ? to : R[k] + (to - R[k]) * (1 - Math.exp(-dt * 6)); };
       if (R.lLeg) { // (held for a moment after, so that they do not go open and shut as he shifts)
-        let seat = skinSeated(R); const now = performance.now(); if (seat > 0.6) R.satAt = now; else if (live && now - R.satAt < 1500) seat = 1; near('seat', seat); near('tight', live && (skinIndoors() || skinBeside()) ? 1 : seat); } const low = live ? Number(skinLowOver(skin)) : 0; near('hat', live ? Math.max(skinHeadwear(skin, R), Number(skinUnderRoof(skin, R, dt)), low) : 0); near('low', low); if (live) skinGloves(R);
+        let seat = skinSeated(R); const now = performance.now(); if (seat > 0.6) R.satAt = now; else if (live && now - R.satAt < 1500) seat = 1; near('seat', seat); near('tight', live && (skinIndoors() || skinBeside()) ? 1 : seat); } const low = live ? Number(skinLowOver(skin)) : 0; const cab = live ? Number(skinUnderRoof(skin, R, dt)) : 0; near('cab', cab); near('hat', live ? Math.max(skinHeadwear(skin, R), cab, low) : 0); near('low', low); if (live) skinGloves(R);
       if (R.leans) for (const [g, arm, k] of R.leans) { g.quaternion.copy(R[arm].quaternion).invert(); if (k < 1) { const q = g.quaternion; q.set(q.x * k, q.y * k, q.z * k, q.w * k + (1 - k) * (q.w < 0 ? -1 : 1)).normalize(); } }
       if (R.cloths) for (const m of R.cloths) skinClothFrame(R, m, dt);
       if (skin.update) skin.update(R, dt);
@@ -678,13 +704,13 @@ const KELO_SKINS = [
       for (const [n, s] of [['L', -1], ['R', 1]]) {
         P['wing' + n].rotation.set(0.05, s * (0.42 + 0.16 * b - 0.2 * f), s * (0.1 * b + 0.05 - 0.05 * f)); P['wing' + n].scale.x = 1 - 0.5 * f;
         P['tip' + n].rotation.set(0, s * (0.16 * b + 0.12 * f), s * (0.07 * b - 1.0 * f));
-        P['frill' + n].rotation.y = s * (0.12 * Math.sin(t * 1.3) * (1 - f) + 0.4 * f);
+        P['frill' + n].rotation.y = s * (0.12 * Math.sin(t * 1.3) * (1 - f) + 0.4 * f); P['frill' + n].scale.setScalar(1 - 0.55 * (R.cab || 0));   // (folded in a cab)
       }
       P.horns.scale.set(1, 1 - 0.64 * (R.low || 0), 1 - 0.42 * f);   // (they do not reach so far behind him by a wall, nor so high under a low beam)
       const hang = f * (1 - q);
       for (let i = 0; i < 5; i++) P['tail' + i].rotation.set(((i ? 0.17 : -0.75) * (1 - hang) + (i ? 0.03 : -1.42) * hang) * (1 - q) + (i ? 0 : -0.1) * q, (0.13 + 0.1 * run) * Math.sin(t * 1.6 - i * 0.6) * (1 - f) + 0.72 * q, 0);
       const c = t % 11, fire = keloSmooth(8.4, 8.8, c) * (1 - keloSmooth(10, 10.6, c)) * (1 - R.tight) * (1 - R.hat);
-      P.jaw.rotation.x = 0.06 + 0.03 * Math.sin(t * 1.9) + 0.28 * fire; P.breath.visible = fire > 0.02; P.breath.scale.set(0.4 + 0.6 * fire, 0.4 + 0.6 * fire, fire * (0.85 + 0.15 * Math.sin(t * 23)) + 0.001); P.heart.scale.setScalar(1 + 0.08 * Math.sin(t * 2.6) + 0.25 * fire);
+      P.jaw.rotation.x = (0.06 + 0.03 * Math.sin(t * 1.9)) * (1 - (R.cab || 0)) + 0.28 * fire; P.breath.visible = fire > 0.02; P.breath.scale.set(0.4 + 0.6 * fire, 0.4 + 0.6 * fire, fire * (0.85 + 0.15 * Math.sin(t * 23)) + 0.001); P.heart.scale.setScalar(1 + 0.08 * Math.sin(t * 2.6) + 0.25 * fire);
     }
   },
   {
@@ -1038,7 +1064,7 @@ const KELO_SKINS = [
         update(R) {
           const t = skinNow(), P = R.parts; if (!P) return;
           // (three small ones every six seconds, one after the other, and then none: a single one hanging there looked like a fault)
-          for (let i = 0; i < 3; i++) { const p = P['bub' + i], h = p.userData.home, u = (t % 6 - i * 0.28) / 1.9; p.visible = u > 0 && u < 1; if (!p.visible) continue; p.position.set(h.x - 0.05 * u + 0.018 * Math.sin(u * 14 + i * 2), h.y + 0.62 * u, h.z + 0.05 * u); p.scale.setScalar(Math.min(1, u * 8) * (0.75 + 0.35 * u) * (u > 0.93 ? (1 - u) / 0.07 : 1) + 0.001); }
+          for (let i = 0; i < 3; i++) { const p = P['bub' + i], h = p.userData.home, u = (t % 6 - i * 0.28) / 1.9; p.visible = u > 0 && u < 1 && !(R.cab > 0.5); if (!p.visible) continue; p.position.set(h.x - 0.05 * u + 0.018 * Math.sin(u * 14 + i * 2), h.y + 0.62 * u, h.z + 0.05 * u); p.scale.setScalar(Math.min(1, u * 8) * (0.75 + 0.35 * u) * (u > 0.93 ? (1 - u) / 0.07 : 1) + 0.001); }
         }
       },
       // 10. Sunflower
@@ -1065,7 +1091,7 @@ const KELO_SKINS = [
         // petals that breathe, and close where there is little room or a hat goes on; a bee that circles him
         update(R) {
           const t = skinNow(), run = skinStride(R), P = R.parts; if (!P) return;
-          const shut = 1 - 0.28 * R.tight * (1 - R.hat) - 0.32 * R.hat;
+          const shut = 1 - 0.28 * R.tight * (1 - R.hat) - 0.32 * R.hat - 0.2 * (R.cab || 0);
           for (let i = 0; i < 3; i++) { const p = P['petals' + i], k = (1 + 0.025 * Math.sin(t * 1.3 + i)) * shut; p.scale.set(k, k, 1 + 0.6 * R.tight); p.rotation.z = 0.02 * Math.sin(t * 0.8 + i * 1.7) * (1 + run); }
           const a = t * 1.5; P.bee.position.set(Math.cos(a) * (0.72 + 0.1 * Math.sin(t * 2.3)), 1.32 + 0.12 * Math.sin(t * 1.9), Math.sin(a) * 0.72); P.bee.rotation.set(0, -a, 0.2 * Math.sin(t * 5)); P.beewingL.rotation.z = -0.7 * Math.sin(t * 60); P.beewingR.rotation.z = 0.7 * Math.sin(t * 60);
         }
@@ -1276,10 +1302,10 @@ const KELO_SKINS = [
         model: true, wide: true, hood: [1.02, 1, 1.08], under: ['dress'],
         stuff() { const plain = (c, r = 0.6, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
           return { robe: plain(0x4a1f9e, 0.72), robecloth: skinStuff('wool', 0x4a1f9e, { side: THREE.DoubleSide }), purple: plain(0x2e1065, 0.6), gold: plain(0xe8b84a, 0.28, 0.85), white: plain(0xf4f1ea, 0.85), wood: plain(0x5b3a20, 0.8), led: skinGlow(0xfde58a, 1), pink: skinGlow(0xff6ad0, 1), green: skinGlow(0x5ef08a, 1) }; },
-        // the beard sways with his step, the hat lies down under a hood, the staff stands straight up where there is little room
+        // the beard sways with his step and hangs down on his chest behind a steering wheel, the hat lies down under a hood, the staff stands straight up where there is little room
         update(R) {
           const t = skinNow(), run = skinStride(R), P = R.parts, f = R.tight, h = R.hat; if (!P) return;
-          P.beard.rotation.set(-0.5 * h - 0.12 * run + 0.03 * Math.sin(t * 1.6), 0, 0.05 * Math.sin(t * 1.1) * (1 + run)); P.beard.scale.y = 1 - 0.35 * h;
+          P.beard.rotation.set(-0.5 * h * (1 - (R.cab || 0)) - 0.12 * run + 0.03 * Math.sin(t * 1.6), 0, 0.05 * Math.sin(t * 1.1) * (1 + run)); P.beard.scale.y = 1 - 0.35 * h - 0.25 * (R.cab || 0);
           P.hat.rotation.set(0.02 * Math.sin(t * 1.2), 0, 0.03 * Math.sin(t * 0.9) * (1 + run)); P.hat.scale.set(1 - 0.18 * h - 0.12 * f * (1 - h), 1 - 0.2 * f - 0.72 * h, 1 - 0.18 * h - 0.12 * f * (1 - h));
           P.staff.rotation.z = -0.4 * f; P.staff.position.y = P.staff.userData.home.y + 0.3 * R.seat; P.staff.scale.setScalar(1 - 0.12 * f - 0.2 * R.seat);
         }
@@ -1299,10 +1325,10 @@ const KELO_SKINS = [
         model: true, hood: [1.05, 1.22, 1.2], under: ['whirl', 'ribs0', 'ribs1'], effects: ['dust', 'splinter', 'disc', 'halo', 'crown', 'whirl', 'ribs0', 'ribs1'],
         stuff: () => ({ splinter: new THREE.MeshPhysicalMaterial({ color: 0x2a2536, metalness: 0.25, roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.02 }),
           dust: new THREE.MeshBasicMaterial({ map: skinTexture('golddust', 256, 64, (g, N, r) => { g.clearRect(0, 0, N, 64); for (let i = 0; i < 1500; i++) { const y = 32 + (r() + r() + r() - 1.5) * 38; g.fillStyle = `rgba(255,${170 + r() * 80 | 0},${40 + r() * 120 | 0},${0.35 + r() * 0.65})`; g.fillRect(r() * N, y, 1 + r() * 6, 1 + r() * 1.2); } }), transparent: true, depthWrite: false, side: THREE.DoubleSide }) }),
-        // the ring behind his head turns, the hole in his chest draws light in, splinters circle his waist, a crown of them hangs over him
+        // the ring behind his head turns (small in a cab), the hole in his chest draws light in, splinters circle his waist, a crown of them hangs over him
         update(R) {
           const t = skinNow(), run = skinStride(R), P = R.parts; if (!P) return;
-          P.disc.rotation.z = t * 0.22; P.disc.scale.setScalar(1 - 0.2 * R.tight); P.disc.children.forEach(m => { m.renderOrder = 2; }); P.whirl.children[0].renderOrder = 2; P.whirl.rotation.z = -t * 1.6; P.whirl.scale.setScalar(0.96 + 0.06 * Math.sin(t * 2.2));
+          P.disc.rotation.z = t * 0.22; P.disc.scale.setScalar((1 - 0.2 * R.tight) * (1 - 0.45 * (R.cab || 0))); P.disc.children.forEach(m => { m.renderOrder = 2; }); P.whirl.children[0].renderOrder = 2; P.whirl.rotation.z = -t * 1.6; P.whirl.scale.setScalar(0.96 + 0.06 * Math.sin(t * 2.2));
           P.ribs0.rotation.y = t * 0.35; P.ribs1.rotation.y = -t * 0.5; P.ribs0.position.y = P.ribs0.userData.home.y + 0.02 * Math.sin(t * 0.9); P.ribs1.position.y = P.ribs1.userData.home.y + 0.02 * Math.sin(t * 1.1 + 2); P.ribs0.scale.setScalar(1 + run * 0.08);
           P.crown.position.y = P.crown.userData.home.y + 0.025 * Math.sin(t * 1.1) - 0.2 * R.hat; P.crown.rotation.y = -t * 0.45; P.crown.scale.setScalar(1 - 0.6 * R.hat);
         }

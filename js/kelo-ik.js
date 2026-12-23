@@ -742,6 +742,7 @@ function keloApplyReach(t, dt, ctx) {
       _ikFol.L.on = folL; _ikFol.R.on = folR;
       if (K.reachWL < 0.002) K.hasReachL = false;
       if (K.reachWR < 0.002) K.hasReachR = false;
+      if (typeof skinSit === 'function') skinSit(dt);   // (a big head in a small cab, js/skins.js)
       if (K.reachWL < 0.002 && K.reachWR < 0.002) { K.rideLean = 0; K.elbowTurn[-1] = K.elbowTurn[1] = null; keloApplyHeadAndTorsoIK(t, dt, ctx); return; }
 
       // keloBody's world matrix, from keloGroup's (keloGroup hangs straight off the scene)

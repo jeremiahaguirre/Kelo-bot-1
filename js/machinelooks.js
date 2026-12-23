@@ -5,7 +5,9 @@
 // The file is in metres round the machine's spot on the floor, its meshes named <part>__<material>__<0|1 small>: a part of userData (a door, the
 // recoater...) or 'body'. Each is laid into its part's own space where the part rests, so a machine stretched to its size shows it unstretched.
 const ML_DIR = 'assets/models/workshop/machines/';
-const ML_KEYS = new Set(['dmls', 'sls', 'ebm', 'mjf', 'mjfstation', 'binder', 'polyjet', 'depowder', 'beadblast', 'furnace', 'edm', 'haasvs1', 'haasvs3', 'taurus', 'avid4896', 'avid60120', 'altmill', 'shopsaber', 'laguna', 'dust']);
+const ML_KEYS = new Set(['dmls', 'sls', 'ebm', 'mjf', 'mjfstation', 'binder', 'polyjet', 'depowder', 'beadblast', 'furnace', 'edm', 'haasvs1', 'haasvs3', 'taurus', 'avid4896', 'avid60120', 'altmill', 'shopsaber', 'laguna', 'dust', 'printbench', 'fdm', 'sla', 'dlp', 'msla', 'wash', 'cure']);
+// (the desktop machines are drawn a unit to the metre, there is no room on the floor for a longer bench: their files are in metres too and stand on the bench's top)
+const ML_FIT = {}; ['fdm', 'sla', 'dlp', 'msla', 'wash', 'cure'].forEach(k => { ML_FIT[k] = { s: 1, y: 0.98 }; });
 const ML_TURNS = ['gauge'];      // (small parts that turn in place: they get a frame of their own that is not stretched)
 const ML_SEE = new Set(['dmls', 'sls', 'ebm', 'mjf', 'binder']);   // (a window onto a modelled chamber)
 const ML_FILES = {};             // key -> { scene, failed, promise }
@@ -109,15 +111,15 @@ function mlJoined(list) {
 // Called as the machine is stood (js/workshopnorth.js northMachineModel): where its parts rest, and its look now or when the file is here
 function machineLook(m, key, def) {
       if (!m || !ML_KEYS.has(key)) return false;
-      const u = (m.userData.inner || m).userData, P = mlParts(u), ry = def.at.ry || 0, y0 = m.position.y;
+      const u = (m.userData.inner || m).userData, P = mlParts(u), ry = def.at.ry || 0, fit = ML_FIT[key] || { s: 1.6, y: 0 }, y0 = m.position.y + fit.y;
       const px = def.at.x - m.position.x, pz = def.at.z - m.position.z;
       // (the spot's frame, metres, to the machine's own space)
       m.updateMatrix();
-      const toM = new THREE.Matrix4().copy(m.matrix).invert().multiply(new THREE.Matrix4().makeRotationY(ry).setPosition(m.position.x + px, y0, m.position.z + pz)).multiply(new THREE.Matrix4().makeScale(1.6, 1.6, 1.6));
+      const toM = new THREE.Matrix4().copy(m.matrix).invert().multiply(new THREE.Matrix4().makeRotationY(ry).setPosition(m.position.x + px, y0, m.position.z + pz)).multiply(new THREE.Matrix4().makeScale(fit.s, fit.s, fit.s));
       const rest = {}, inv = new THREE.Matrix4();
       Object.entries(P).forEach(([k, o]) => { const M = new THREE.Matrix4(); for (let a = o; a && a !== m; a = a.parent) { a.updateMatrix(); M.premultiply(a.matrix); } rest[k] = inv.copy(M).invert().multiply(toM).clone(); });
       rest.body = toM;
-      const drawn = new Set(); m.traverse(o => { if (o.isMesh) drawn.add(o); });   // (what is put on it while the file is on its way is not its body: his tools on their hooks, the sheet on the bed)
+      const drawn = new Set(); m.traverse(o => { if (o.isMesh) drawn.add(o); }); Object.values(m.userData.wshTools || {}).forEach(t => { if (t && t.isObject3D) t.traverse(o => drawn.delete(o)); });   // (what is put on it while the file is on its way is not its body: his tools on their hooks, the sheet on the bed)
       const job = { m, key, rest, P, drawn }, rec = mlFile(key);
       if (rec.scene) return mlApply(job, rec.scene);
       if (!rec.failed) ML_WAITING.push(job);

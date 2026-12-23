@@ -8,7 +8,9 @@ const ROOT = path.join(__dirname, '..'), DIR = path.join(ROOT, 'assets/models/wo
 const file = k => path.join(DIR, 'machines', k + '.glb');
 const ctx = machineContext(); ctx.console = console;
 loadScript(ctx, 'js/machinelooks.js');
-const KEYS = JSON.parse(runInCtx(ctx, 'JSON.stringify([...ML_KEYS])'));
+// (the Workshop's own floors: they stand where the drawn ones do, js/machinemodels.js; the model and its place on the bench or floor)
+const SHOP = { printbench: 'workBenchModel(3.0, 0.8)', fdm: 'fdmPrinterModel()', sla: 'slaPrinterModel()', dlp: 'dlpPrinterModel()', msla: 'msslaPrinterModel()', wash: 'washStationModel()', cure: 'cureStationModel()' };
+const KEYS = JSON.parse(runInCtx(ctx, 'JSON.stringify([...ML_KEYS])')).filter(k => !SHOP[k]);
 
 describe('the big machines\' looks', () => {
   it('the marks the Blender scripts build to are those of the machines in the code', () => {
@@ -61,6 +63,29 @@ describe('the big machines\' looks', () => {
       const paints = []; m.traverse(o => { if (o.isMesh && o.geometry.attributes.color) paints.push(o); });
       assert.ok(paints.length && new Set(paints.map(o => o.material)).size <= 2, k + ': the paints share two materials');
     }
+  });
+});
+
+describe('the Workshop floors\' looks', () => {
+  const FIT = JSON.parse(runInCtx(ctx, 'JSON.stringify(ML_FIT)'));
+  for (const k of Object.keys(SHOP)) it(k + ': held together, over the drawn machine and no wider, its working parts the machine\'s own', () => {
+    const R = read(file(k)); assert.deepEqual(loose(shapes(R)), []);
+    const inner = runInCtx(ctx, SHOP[k]), m = new THREE.Group(), f = FIT[k] || { s: 1.6, y: 0 }, box = o => new THREE.Box3().setFromObject(o, true), old = box(inner), scene = new THREE.Group();
+    inner.position.y = f.y; m.add(inner); m.userData = { ...inner.userData, inner }; m.updateMatrixWorld(true);
+    const tool = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.01, 0.01)); m.add(tool); m.userData.wshTools = { tool };
+    R.traverse(o => (o.prims || []).forEach(q => { const [p, n] = o.name.split('__'); assert.ok(p === 'body' || (inner.userData[p] && inner.userData[p].isObject3D), o.name); assert.ok(n === 'glow' || n === 'hmi' || q.mat.startsWith('label:') || runInCtx(ctx, `Boolean(MM_MAT_DEFS['${n}'])`), 'no material ' + n);
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(q.P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(q.P.length), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(q.P.length / 3 * 2), 2)); g.setIndex(new THREE.BufferAttribute(q.I, 1));
+      const x = new THREE.Mesh(g, new THREE.MeshBasicMaterial()); x.name = o.name; x.material.name = q.mat; o.updateMatrixWorld(true); g.applyMatrix4(o.matrixWorld); scene.add(x); }));
+    Object.assign(ctx, { __m: m, __s: scene }); assert.equal(runInCtx(ctx, `mlMat = () => new THREE.MeshBasicMaterial(); ML_FILES['${k}'] = { scene: __s }; machineLook(__m, '${k}', { at: { x: 0, z: 0, ry: 0 } })`), true);
+    assert.equal(tool.parent, m, 'the tools that lie on it stay'); m.remove(tool); m.updateMatrixWorld(true);
+    const A = box(m), B = box(scene);
+    ['x', 'y', 'z'].forEach(q => ['min', 'max'].forEach(e => assert.ok(Math.abs(A[e][q] - (B[e][q] * f.s + (q === 'y' ? f.y : 0))) < 0.004, `${k} ${e} ${q} ${A[e][q]} ${B[e][q]}`)));
+    ['x', 'z'].forEach(q => assert.ok(A.max[q] < old.max[q] + 0.05 && A.min[q] > old.min[q] - 0.05, `${k} ${q} ${A.min[q]}..${A.max[q]}, drawn ${old.min[q]}..${old.max[q]}`));
+  });
+  it('the filament printer: the nozzle is on the print as it grows, the print on its sheet', () => {
+    const S = shapes(read(file('fdm'))), top = Math.max(...S.filter(s => s.name.startsWith('bed__bronzeCast')).map(s => s.hi[1])), tip = Math.min(...S.filter(s => s.name.startsWith('head__brass')).map(s => s.lo[1]));
+    const add = fs.readFileSync(path.join(ROOT, 'js/additive.js'), 'utf8'), rest = Number(/const AM_NOZZLE = ([\d.]+)/.exec(add)[1]);
+    assert.ok(Math.abs(tip + rest - 0.32 - top) < 0.002, `nozzle ${tip + rest - 0.32}, sheet ${top}`); assert.equal((add.match(/amOnSheet\(wsPartOn\(inner, name, 0.14, \{ y: 0.0072 \}\)\)/g) || []).length, 2); assert.ok(Math.abs(0.09 + 0.0072 - top) < 0.001);
   });
 });
 

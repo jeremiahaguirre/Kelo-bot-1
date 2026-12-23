@@ -690,7 +690,7 @@ function workBenchModel(w = 2.4, d = 0.8, top = 'bench') {
       mmCable(g, [[-w * 0.43, 1.015, -d / 2 + 0.06], [-w / 2 + 0.03, 0.9, -d / 2 + 0.08], [-w / 2 + 0.05, 0.3, -d / 2 + 0.06], [-w / 2 + 0.1, 0.01, -d / 2 + 0.05]], 0.006);
       for (let i = 0; i < 6; i++) {
         const x = -w / 2 + 0.3 + i * (w - 0.6) / 5;
-        mmBox(g, 0.008, 0.008, 0.04, 'steel', x, 1.47, -d / 2 + 0.05);
+        mmBox(g, 0.008, 0.012, 0.04, 'steel', x, 1.435, -d / 2 + 0.045);
         if (i % 2) mmRBox(g, 0.05, 0.2, 0.025, 'red', x, 1.24, -d / 2 + 0.05, { r: 0.008 });
         else { mmBox(g, 0.012, 0.18, 0.012, 'steel', x, 1.27, -d / 2 + 0.05); mmRBox(g, 0.03, 0.09, 0.03, 'plasticDark', x, 1.36, -d / 2 + 0.05, { r: 0.008 }); }
       }
@@ -823,11 +823,11 @@ function cureStationModel() {
       const glow = mmBox(g, 0.28, 0.3, 0.28, mmGlow('uv'), 0, 0.06, 0);
       glow.material.transparent = true;
       glow.material.opacity = 0.35;
-      mmRBox(g, 0.32, 0.34, 0.32, 'amberGlass', 0, 0.06, 0, { r: 0.03 });
-      mmRBox(g, 0.12, 0.02, 0.04, 'plasticDark', 0, 0.4, 0, { r: 0.008 });
+      const lid = mmRBox(g, 0.32, 0.34, 0.32, 'amberGlass', 0, 0.06, 0, { r: 0.03 });
+      lid.userData.grip = [0.158, 0.12, 0.06];
       mmScreen(g, 0.06, 0.03, 0.08, 0.03, 0.162);
       mmCyl(g, 0.012, 0.012, 'plasticDark', -0.08, 0.03, 0.162, { axis: 'z' });
-      return mmFinish(g, 'cure', { table, glow, plate: { y: 0.08 } });
+      return mmFinish(g, 'cure', { table, glow, lid, plate: { y: 0.08 } });
     }
 
 // A rounded body with a real opening in its front (x0..x1, y0..y1 in the parent's space) and a room behind it, depth deep,

@@ -34,6 +34,10 @@ function wsPartOn(model, name, size = 0.16, at = null) {
       return part;
     }
 
+// The filament printer: where its gantry stands with the nozzle on the sheet; the print stands on the sheet, its height known (the nozzle
+// went 9 cm through the bed, and the print stood over it)
+const AM_NOZZLE = 0.194;
+function amOnSheet(part) { part.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(part); part.userData.tall = b.max.y - b.min.y; part.position.y += part.position.y - b.min.y; return part; }
 function wsGlowSet(mesh, k) {
       if (!mesh || !mesh.material) return;
       mesh.material.emissiveIntensity = (mesh.material.userData.glowMax || 2) * Math.max(0, Math.min(1, k));
@@ -324,6 +328,8 @@ function postStop(key, title, ms, anim, opts = {}) {
           const oven = key === 'furnace' && host && host.userData.doorTurn ? host.userData : null;
           if (oven && opts.part) { ctx.say('Opening the furnace'); await amDoor(ctx, oven, true); }
           if (opts.part) await wshStepIn(ctx, key);
+          const hood = key === 'cure' && host && host.userData.lid ? host : null;   // (the cure's hood: off, the part on the turntable, on again)
+          if (hood && opts.part) await amCover(ctx, hood, true);
           if (host && opts.part) {
             part = amFindPart(host);
             if (!part) {
@@ -339,6 +345,7 @@ function postStop(key, title, ms, anim, opts = {}) {
           // (opts.clean: the station that takes the last powder or gel off it, or a hot one. The part is in: his gloves
           // come off here, before he starts it, and he takes it out clean with bare hands)
           if (oven && amDoorIsOpen(oven)) { ctx.say('Shutting the furnace'); await amDoor(ctx, oven, false); await wshStepIn(ctx, key); }
+          if (hood) await amCover(ctx, hood, false);
           if (opts.clean) await nitrileDone(ctx, key);
           // his hands on the part (or on the station) while it is worked; in a glove box, in its gloves at the ports,
           // working the part inside (the part itself is out of his reach behind the glass: 50-80 cm live)
@@ -357,7 +364,9 @@ function postStop(key, title, ms, anim, opts = {}) {
           if (part && opts.keep) { part.userData.amPart = false; part.userData.amKept = true; if (opts.after) opts.after(u); machineSkill(key, 3); return true; }
           if (part && part.parent && key === 'furnace') await gloveFor(ctx, 'heat', key, 'Still hot: the long gloves on.');
           if (oven && part && part.parent) { await amDoor(ctx, oven, true); await wshStepIn(ctx, key); }
+          if (hood && part && part.parent) await amCover(ctx, hood, true);
           if (part && part.parent) { if (!(await wshTake(part)) && part.parent) part.parent.remove(part); }
+          if (hood) await amCover(ctx, hood, false);
           if (oven && amDoorIsOpen(oven)) await amDoor(ctx, oven, false);
           if (part && part.parent && !part.visible) part.parent.remove(part);
           if (opts.after) opts.after(u);
@@ -1152,7 +1161,8 @@ async function amCover(ctx, inner, up) {
       lid.userData.y0 = lid.userData.y0 === undefined ? lid.position.y : lid.userData.y0;
       const from = lid.position.y, to = lid.userData.y0 + (up ? 0.32 : 0);
       if (Math.abs(from - to) < 1e-4) return;
-      const free = wshHands(() => ({ l: wshWorld(lid, -0.19, 0.2, 0.1), r: wshWorld(lid, 0.19, 0.2, 0.1) }));
+      const G = lid.userData.grip || [0.19, 0.2, 0.1];
+      const free = wshHands(() => ({ l: wshWorld(lid, -G[0], G[1], G[2]), r: wshWorld(lid, G[0], G[1], G[2]) }));
       try { await ctx.wait(350); await ctx.animate(900, k => { lid.position.y = from + (to - from) * k * k * (3 - 2 * k); }); } finally { free(); }
     }
 // The print off its plate into his hands: the FDM part scraped off the steel sheet with the scraper from the
@@ -1163,6 +1173,7 @@ async function amOffThePlate(ctx, model, title) {
       if (!part) return false;
       ctx.say(title);
       if (u.bed) {
+        if (u.gantry && u.head) { const y0 = u.gantry.position.y, x0 = u.head.position.x, z0 = u.bed.position.z; await ctx.animate(700, k => { u.gantry.position.y = y0 + (Math.max(y0, 0.32) - y0) * k; u.head.position.x = x0 + (0.12 - x0) * k; u.bed.position.z = z0 * (1 - k); }); }   // (the head up and aside, the bed in the middle)
         const bench = typeof wsModels !== 'undefined' && wsModels.printbench;
         const scraper = bench && bench.userData.wshTools && bench.userData.wshTools['print-scraper'];
         const front = new THREE.Vector3();
@@ -1196,8 +1207,10 @@ async function amCollect(ctx, title, rec) {
         ctx.say(title);
         const part = amFindPart(m), u = (m.userData.inner || m).userData;
         if (key === 'wash') await nitrileFor(ctx, key, 'It is still sticky with resin: gloves on.');
-        if (u.basket) { const y0 = u.basket.position.y; await ctx.animate(800, k => { u.basket.position.y = y0 + (0.36 - y0) * k; if (part) part.position.y = u.basket.position.y + 0.04; }); }
+        if (u.basket) { const y0 = u.basket.position.y; await ctx.animate(800, k => { u.basket.position.y = y0 + (0.36 - y0) * k; if (part) part.position.y = u.basket.position.y + 0.01; }); }
+        if (key === 'cure') await amCover(ctx, m.userData.inner || m, true);
         if (part) { await wshTake(part); if (part.parent) part.parent.remove(part); }
+        if (key === 'cure') await amCover(ctx, m.userData.inner || m, false);
         return;
       }
       if (AM_RESIN.includes(key)) await nitrileFor(ctx, key, 'Wet resin on it: gloves on first.');
@@ -1224,7 +1237,7 @@ async function amFetch(ctx) {
         if (!part) continue;
         if (key === 'wash' || AM_RESIN.includes(key)) await nitrileFor(ctx, key, 'Wet resin on it: gloves on first.');
         await wshToStand(ctx, key);
-        if (key === 'wash' || key === 'cure') { const ok = await wshTake(part); if (part.parent) part.parent.remove(part); return ok; }
+        if (key === 'wash' || key === 'cure') { const I = m.userData.inner || m; if (key === 'cure') await amCover(ctx, I, true); const ok = await wshTake(part); if (part.parent) part.parent.remove(part); if (key === 'cure') await amCover(ctx, I, false); return ok; }
         return amOffThePlate(ctx, m, 'Taking the print off the plate');
       }
       return false;
@@ -1278,7 +1291,7 @@ function amCycleShow() {
         const k = Math.min(rec.fail ? 0.45 : 1, rec.durMs ? Math.max(0, Math.min(1, 1 - wsCycleLeft(rec) / rec.durMs)) : 1);
         let part = amFindPart(m);
         if (!part && name) {
-          if (u.bed) { part = amMark(wsPartOn(inner, name, 0.14, { y: 0.012 }), name); u.bed.add(part); }
+          if (u.bed) { part = amMark(amOnSheet(wsPartOn(inner, name, 0.14, { y: 0.0072 })), name); u.bed.add(part); }
           else if (u.platform) { part = amMark(wsPartOn(inner, name, 0.1, { y: -0.012 }), name); part.rotation.x = Math.PI; u.platform.add(part); }
           else { part = amMark(wsPartOn(inner, name, 0.09), name); inner.add(part); }
           part.userData.full = part.scale.y;
@@ -1286,13 +1299,14 @@ function amCycleShow() {
         if (!part || !part.userData.full || at === 'wash' || at === 'cure') continue;
         part.scale.y = Math.max(0.01, k) * part.userData.full;
         if (u.platform) u.platform.position.y = 0.215 + k * 0.16;
+        if (u.bed && u.gantry) u.gantry.position.y = AM_NOZZLE + Math.max(k > 0.99 ? 0.1 : 0, k * (part.userData.tall || 0.1));
       }
     }
 if (typeof setInterval === 'function') { const t = setInterval(() => { try { amCycleShow(); } catch (e) {} }, 1000); if (t && typeof t.unref === 'function') t.unref(); }
 
 // The common post-processing anims
 const POST_ANIMS = {
-  wash: (u, k, t, part) => { if (u.basket) { u.basket.position.y = 0.2 + Math.abs(Math.sin(t * 2)) * 0.16 * (1 - k) + (k > 0.9 ? 0.16 : 0); u.basket.rotation.y = t * 3; } if (part) { part.position.y = u.basket ? u.basket.position.y + 0.04 : 0.3; part.rotation.y = t * 3; } },
+  wash: (u, k, t, part) => { if (u.basket) { u.basket.position.y = 0.2 + Math.abs(Math.sin(t * 2)) * 0.16 * (1 - k) + (k > 0.9 ? 0.16 : 0); } if (part) part.position.y = u.basket ? u.basket.position.y + 0.01 : 0.3; },
   cure: (u, k, t, part) => { if (u.table) u.table.rotation.y = t * 1.5; if (part) part.rotation.y = t * 1.5; wsGlowSet(u.glow, k < 0.97 ? 0.8 + Math.sin(t * 20) * 0.1 : 0); },
   depowder: (u, k, t, part) => { if (u.nozzle) { u.nozzle.rotation.y = Math.sin(t * 4) * 0.8; u.nozzle.position.x = Math.sin(t * 2.3) * 0.15; } wsPuff(u, 0xeeeeee, t); },
   blast: (u, k, t, part) => { if (u.nozzle) { u.nozzle.rotation.y = Math.sin(t * 5) * 0.9; u.nozzle.position.x = Math.sin(t * 2.7) * 0.18; } if (part) part.rotation.y = t; wsPuff(u, 0xd6d3d1, t); },
@@ -1414,7 +1428,7 @@ deskPrinterDef('fdm', 'Prusa FDM printer', 'FDM printer', fdmPrinterModel, 0, {
           // the filament fed off the spool into the extruder by hand
           free = wshHands(() => ({ l: W(inner, 0.02, 0.44, 0.02), r: W(u.head, 0, 0.03, 0.035) }), false);
           try { await machineStep(ctx, 'Loading the filament', 1600, (k) => { if (u.spool) u.spool.rotation.x = -k * 1.5; }, 'Feed it in until it comes out of the nozzle.'); } finally { free(); }
-          const part = amMark(wsPartOn(inner, name, 0.14, { y: 0.012 }), name);
+          const part = amMark(amOnSheet(wsPartOn(inner, name, 0.14, { y: 0.0072 })), name);
           part.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.color.set(fil.color || '#f97316'); } });
           u.bed.add(part);
           part.userData.full = part.scale.y;
@@ -1425,7 +1439,7 @@ deskPrinterDef('fdm', 'Prusa FDM printer', 'FDM printer', fdmPrinterModel, 0, {
             const kk = fail ? Math.min(k, 0.45) : k;
             u.head.position.x = Math.sin(t * 7) * u.travel.x;
             u.bed.position.z = Math.sin(t * 5.3) * u.travel.z;
-            u.gantry.position.y = 0.12 + kk * 0.12;
+            { const y = AM_NOZZLE + kk * (part.userData.tall || 0.1), d = Math.min(1, k * 25); u.gantry.position.y += (y - u.gantry.position.y) * d; }
             if (u.spool) u.spool.rotation.x = t * 1.5;
             part.scale.y = Math.max(0.01, kk) * full;
             if (fail && k > 0.45) part.rotation.z = (k - 0.45) * 1.2;

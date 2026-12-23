@@ -2038,6 +2038,7 @@ function wsBuildModel(def) {
       m.userData.machineKey = def.key;
       (def.floor === 3 ? wsFloor3 : def.floor === 2 ? wsFloor2 : wsFloor1).add(m);
       wsModels[def.key] = m;
+      if (typeof machineLook === 'function') { try { machineLook(m, def.key, def); } catch (e) { console.warn('machine look', def.key, e); } }   // (js/machinelooks.js)
       wsNoteModelView(m, def.floor);
       if (typeof def.onBuilt === 'function') def.onBuilt(m);
       return m;

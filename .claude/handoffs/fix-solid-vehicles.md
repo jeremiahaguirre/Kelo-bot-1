@@ -1,30 +1,26 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
-# Handoff: Driving #28 (2026-12-22), branch fix/solid-vehicles. Part 1 (BUG-233) NOT ready: no full gates, five kinds of trips left
-Holds trial/fiftysixth 12c92f65 and fix/solid-world 3fb201ec (merged, one checker). NOT in it: origin/main after e5e634b7. Commit as jeremiahaguirre, no AI lines, no force-push, only this branch.
-## Done
-- The common cause: the planners knew drawn things only by cells of 0.75 u (thin posts missed, gaps shut), the last check by the centimetre. Now both ask the same squares: js/vehiclesolid.js vsNearGrid (distance to what is drawn, for each route cell), vsPlanBoxes and vsPoseHits (the whole drawn body); used by drvFindPath, manHardGrid/manPoseHits, rigFit/rigClear. Heights in 8 bands (VS_HIGH), so a truck passes under a chute.
-- Slowing down in time: vsAheadCap (manApproach, manPose), the last bit at 0.9 u/s. Stopped within 3.9 u of an unposed goal counts as there. A goal that can't be reached: the nearest reachable spot within 9 u.
-- Machine Park (js/machinepark.js): excavator, dozer, grader, dump truck, compactor each their own place in the east row, 2.5 u apart (PARK_WALK), the rest west, 8.5 u apart. Before, he could not walk out from between excavator and dump truck. The tandem roller now lives west (x 8): 45 m instead of 14 to the same place.
-- Drawn faults cured: plant barrier opens (plantBarrierFrame), a long brace across the mixer's bay (batch.py, rebuilt in Blender), mast, weighbridge deck and display, two yard posts in the roads, the depot's apron laid on the ground (it hung 0.4 u up).
-- A truck's outline on foot is its body, not its mirrors (drvSize foot, parkBody). A manoeuvre that ends within 1.05 u of its goal stays there (MAN_ENDS). returnVehicleHome no longer turns it straight on the spot.
-## Numbers (steps finished; vehicle seconds in things; metres; one run each)
-- main: 24 of 43, 280 s, 3,825 m. This branch (build of 8f, before the last commit): 30 of 43, 13.6 s, 3,357 m, 12.4 s of them in the unfinished haul v7. Vehicle in vehicle main 70 s, here 0.5 s (v10, not looked at). main's v1 to v7 were counted with the checker before the merge of fix/solid-world, so measure both again with one version.
-- After the last commit, one run by probe, not by the checker: v9 finished, 196 s and 294 m (main 206 s, 300 m).
-- Tests: npm run test:affected on 69bcd53: 35 failed lines in 5 files, all one cause (drvSize measured stand-ins without a model again), cured after it; those 5 files and 3 more then pass 48 of 48. The whole affected set was not run again.
-## Next
-1. Trips still worse than main:
-   - v7 haul: the excavator, off the route grid (x > 88), drives at its place (92.7, -110.2) and its boom, 9 u ahead of it, meets the hall's corner (87.1, -113.9). manPlanJob in js/rigplan.js plans nothing for a crawler off the grid; give it manSpinPlace's way in, or a load place further from the hall (js/lowloader.js, lowloader-load-place).
-   - v6 tow: hooked up and lifted, then no plan with the load (rigToJob, load), and it falls back to a turn in 4 legs that would push the pickup. main gets there. Look at rigFit's load part and the towWork boxes (maintLiftGround).
-   - v4d bike: stops against the tractor at (29, -1), cannot turn away; main finishes that one trip.
-   - v3b grader to (20, -140) is inside the hangar: false on main too, but it takes 139 s here; it should say so sooner.
-   - v1b's second trip is 13 percent longer (141 against 124 m), v8 boat trip turned back on both, v10 the dump truck does not get out of the hall (both), paver "false in 0 s": 67 u is more than a crawler drives itself without a low-loader (llTransportWanted), "home false in 0 s": not looked at.
-2. Reservations for the truck lane, gates, garage doors: not written. Scripted moves not on the check: js/blasting.js 445, turnPlaneTo, js/farmhaul.js, roll onto the hitch, trains. js/forklift.js forkliftDrivePoses with Forklift (js/liftsolid.js; scripts/solid-page.js on fix/solid-forklift is the version to take).
-3. Things in roads, whole list: probe roads.play. Left: Park Lane runs 2.4 u from the hangar wall at z -144 (js/roads.js, Signs and roads #1), plant legs 4.1 u from the loop's middle.
-4. Tests to write: vsNearGrid against vsPoseHits, park places clear of each other, barrier, vsAheadCap; frame time in turns with main on Low and High (vsNearGrid, vsAheadCap, vsLookAt and 8 bands not measured; Performance #8, fix/play-freeze5, was asked to profile 69bcd53); old save with machines on the old park places.
-5. Then BUG-128, 195, 212, 213, 20, BUG-239; full gates on a clean checkout.
-## Unverified
-- How it looks: no picture taken of the depot slab, pump feet, barrier, braces, moved posts and mast. Old saves. Frame times.
-- /site-b2 in this machine's root: a stray copy of _site from a script of mine, not deleted (needs a person's yes); it goes with the machine.
+# Handoff: Driving #29 (2026-12-23), branch fix/solid-vehicles. BUG-233 trips cured; NOT READY yet: see Next
+Holds main 54cfb98c, trial/sixtyfifth, fix/solid-world2 d3618eb (with trial/sixtysixth), af6da38 (solidArrival, agreed with Solid world #2). Code measured below: bf7ea659. No AI lines, no force-push, only this branch.
+## Numbers (checker 3479c71ac8, same version and parts, one run each, table: .claude/handoffs/fix-solid-vehicles-numbers.txt)
+- main 54cfb98c: 29 of 54 steps finished (v10's second visit not reached in 900 game s), vehicles 349.6 s in things, he 27.4 s. This branch: 42 of 54, 4.1 s, he 0.6 s. No step that main finishes is unfinished here.
+- The 4.1 s: 2.0 s the grader sent into the hangar (20, -140; main fails it too), the rest thin slabs on the ground (0.06 to 0.14 high) and v10 0.9 s; not all looked at.
+- Longer than main by more than 10 percent: bike to (-10, 6) 110 m against 74, mixer to (20, -30) 130 against 102, mixer v5b 331 against 296, pickup v5a to (21, 0) 123 against 107, tow 223 against 189 (quicker: 138 s against 152), tandem roller (its new place, confirmed), grader home 42 against 10. Main touches things on most of these. Dump truck by the pass 97 against 125.
+- Unfinished on both: excavator over 67 u without a low-loader, paver, bike in drive2, wrecker to (30, -8), mixer v5b to (30, -8) (finishes in drive2, seeds 1, 2, 3, 7), boat trip, "home" of pickup, dump truck, bike.
+- v10 returns [true] here and [true,true,true] on main: the oil job's steps moved to js/oilchange.js with fix/workshop-oil; the visit itself drives in and out.
+## Done (causes)
+- Kelo on foot: outline of truck and pickup stays till he is seated (maintTowRig seated); low-loader ramps are part of its outline; grass and flowers are not solid.
+- Crawler near its place off the grid: js/manoeuvre.js manCrawl. Bike or crawler that backs off finishes that first (js/driving.js drvStep). Turning place only where it stands (drvFindPath `here`).
+- Plans ask what the last check asks: other vehicles by 2 cm (MAN_VEH_FINE), each third and half way (manHalfway), near the start by depth (vsDeeper). A long vehicle is there when its nose is (vsStopped).
+- Roll-up doors: vsLowEdge and opensForVehicles, opts.drawn in vsTry (as Forklift #7 and Solid moves #2 asked; both have the same change on their branches).
+- Old saves: js/machinepark.js parkMoveOld, machineParkV 5. Start of a drive: vsReadyFrame, vsNearGrid in bits, plan begins a frame later.
+- Tests new: machine-park, vehicle-solid-plan, drive-back-off. The updateMatrixWorld failures were cured in 12cf1b7.
+## Next, in this order, then READY
+1. Full gates on a clean checkout: result of npm test is in the last line of this file if it was there in time; else run it. Then build:site, build:web, smoke, syntax, duplicate names.
+2. Frame time in turns with main on Low and High, nothing else running: the start of a drive (start.play) and driving. Last good measure (loaded machine, one run): pickup 56 to 41 ms, dump truck 55 to 34 ms, main 35 ms for the dump truck. After manHalfway NOT measured; a plan now asks about a third more poses.
+3. Old save in the browser: a save made on main with heavy machines at x 54.2 to 79.8, z -161, loaded here: each clear, 0 page errors, nothing moves after the picture is there. Only the unit test ran.
+4. Pictures: node .claude/handoffs/fix-solid-vehicles-probes/pics.cjs <site> <outdir> pump barrier barrierUp batch mast weigh park; the depot view stands inside a building, move its camera. None looked at. Not beside other browsers (the container restarted with five).
+5. Coordinator asked: the pickup at the Workshop's corner (62, 2) and something at (32, 3.8) from Airplane #2's replay: not checked with that replay.
+6. After READY, fix/driving-next3: BUG-128, 195, 212, 213, 20, 239, 251 (he moves 0.26 to 0.29 u in a frame climbing out of tow truck and dozer). New finding, on main too: canDriveThere (js/trips.js) judges the straight line home, so many vehicles are never driven home and stay in the road.
 ## Commands
-- npm run build:site, copy _site to a NEW folder; SITE=<it> LOG=1 JOBS=1 MAX=600 node scripts/solid-check.cjs v7 out.json. Parts also one vehicle at a time: v1a, v1b, v2a... A failed trip prints what the driving wrote down.
-- One question in 15 to 60 s: ARG='{...}' node .claude/handoffs/fix-solid-vehicles-probes/probe.cjs <site> <file>.play 90 : map (route map with the reason of each shut cell), what (what is drawn at a place), fine, trace (a drive second by second), haul, tow, v9b, roads.
+- npm run build:site, copy _site; LOG=1 JOBS=1 MAX=600 GAME=900 SITE=<it> node scripts/solid-check.cjs v7 out.json (SEED=n for another run). At most three at a time. Two builds: sum.cjs (paths inside).
+- ARG="$(node probes/arg.cjs v2b '{"name":"...","pose":[x,z,rotY],"trips":[[x,z]],"secs":60}')" node probes/probe.cjs <site> probes/poses.play 200: the planned poses, the plan's and the check's answer at each. Also tow, haul, bike, board, clear, start.

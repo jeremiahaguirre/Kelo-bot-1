@@ -31,7 +31,7 @@ function northRows() {
 async function measure() {
   const THREE = await import('three');
   const rows = northRows();
-  const ctx = createGameContext(['js/machinemodels.js'], { THREE });
+  const ctx = createGameContext(['js/signs.js', 'js/machinemodels.js'], { THREE });
   // (perfEvery: the pendants' screens tick with it; without one they would set an interval that keeps the test alive)
   runInCtx(ctx, `var WORKSHOP_MACHINES = {}, WORKSHOP_SUPPLIES = {}; function perfEvery() {}
     function registerWorkshopMachine(def) { WORKSHOP_MACHINES[def.key] = { floor: 1, ...def }; return WORKSHOP_MACHINES[def.key]; }`);

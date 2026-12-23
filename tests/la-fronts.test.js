@@ -118,3 +118,38 @@ describe('what the fronts are made of and lit by (js/lafronts.js)', () => {
     const [a, b] = r; assert.ok(Math.abs((b.x - a.x) / U - 0.3) < 0.015, `shade ${(b.x - a.x) / U} m`); assert.ok(b.z / U < 0.75 && a.y / U > 4.9 && a.z >= -0.03);
   });
 });
+
+describe('the shops lit from inside (js/lafronts.js laFrRooms, BUG-218)', () => {
+  const make = hour => JSON.parse(runInCtx(ctx, `JSON.stringify((() => {
+    globalThis.LA_ORIGIN = { x: 1000, z: 50 }; globalThis.LA_CURB = 0.15; globalThis.SKY_STATE = { hour: ${hour} }; globalThis.laTrip = { room: null };
+    const lampM = new THREE.MeshStandardMaterial({ emissive: 0xffffff }); globalThis.laShopLampMat = () => lampM;
+    const g = new THREE.Group(), roof = new THREE.Group(), inner = new THREE.Group(), W = { group: new THREE.Group(), ticks: [] }; g.name = 'la-shop-sunsetThreads'; inner.userData.laInterior = true;
+    const shared = new THREE.MeshStandardMaterial(), own = new THREE.MeshStandardMaterial(), glass = new THREE.MeshStandardMaterial({ transparent: true, opacity: 0.3 }), box = (p, m, y) => { const o = new THREE.Mesh(new THREE.BoxGeometry(1, 0.1, 1), m); o.position.y = y; p.add(o); return o; };
+    const out = box(g, shared, 1), a = box(inner, shared, 1), b = box(inner, own, 1), c = box(inner, glass, 1), top = box(roof, shared, 9), ceil = box(roof, shared, 7.9), lamp = box(roof, lampM, 7.9);
+    g.add(inner, roof); W.group.add(g); W.roofs = [{ roof, group: g, Wd: 80, D: 40, shellH: 8, lining: [] }]; W.group.updateMatrixWorld(true);
+    laFrPool(g, { kind: 'floor', room: 'sunsetThreads', x: 0, y: 0.2, z: 0, w: 4, d: 5, power: 1 }); const pool = laFrPoolsDone(W, g);
+    laRunAll(laFrRooms(W));
+    const lit = o => laFrRoomOf.has(o.material), col = () => pool.geometry.attributes.color.array[0], U = laFrRoomU('sunsetThreads'), r0 = { on: U.kRoomOn.value.x, night: U.kRoomOn.value.y, col: col(), lamp: lamp.material.emissiveIntensity };
+    const sh = { uniforms: {}, fragmentShader: '#include <common>\\n#include <lights_fragment_maps>' }; own.onBeforeCompile(sh);
+    shared.roughness = 0.31; shared.needsUpdate = true;
+    SKY_STATE.hour = 23; const steps = []; for (let i = 1; i <= 60; i++) { W.ticks.forEach(f => f(i / 10)); steps.push(U.kRoomOn.value.x); }
+    laTrip.room = { id: 'sunsetThreads' }; for (let i = 61; i <= 120; i++) W.ticks.forEach(f => f(i / 10));
+    const flat = Array.from(pool.geometry.attributes.position.array).filter((v, i) => i % 3 === 1);
+    return { r0, lit: [out, a, b, c, top, ceil].map(lit), sameOut: out.material === shared, copyFollows: a.material.roughness, sh: sh.fragmentShader.includes('irradiance += kRoomLight') && Boolean(sh.uniforms.kRoomAt), most: Math.max(...steps.map((v, i) => Math.abs(v - (i ? steps[i - 1] : r0.on)))), shut: steps[59], served: U.kRoomOn.value.x, flat };
+  })())`));
+  it('open: the things in the room and its ceiling are lit; the street side, the roof and the glass are not', () => {
+    const r = make(21);
+    assert.deepEqual(r.lit, [false, true, true, false, false, true]);
+    assert.ok(r.sameOut && r.sh); assert.equal(r.copyFollows, 0.31);
+    assert.equal(r.r0.on, 1); assert.ok(r.r0.col > 0.05); assert.ok(new Set(r.flat).size === 1);
+  });
+  it('shut: a dim night light, no light on the pavement; it changes over seconds; whoever goes in is served by light', () => {
+    const r = make(3), o = make(21);
+    assert.equal(r.r0.on, 0); assert.ok(r.r0.night > 0 && r.r0.night < 1); assert.equal(r.r0.col, 0); assert.ok(r.r0.lamp < 0.1);
+    assert.ok(o.most <= 0.11, `a step of ${o.most}`); assert.equal(o.shut, 0); assert.equal(o.served, 1);
+  });
+  it('every shop with hours opens and shuts once a day', () => {
+    const n = JSON.parse(runInCtx(ctx, `JSON.stringify(Object.keys(LA_FR_ROOMS).map(id => { let c = 0; for (let h = 0; h < 24; h++) if (laFrOpen(id, h) !== laFrOpen(id, (h + 23) % 24)) c++; return c; }))`));
+    assert.ok(n.length >= 9); n.forEach(c => assert.equal(c, 2));
+  });
+});

@@ -49,9 +49,9 @@ describe('a heavy welded piece is built on a floor pallet', () => {
       const b = new THREE.Box3().setFromObject(weldRig.pallet), s = b.getSize(new THREE.Vector3());
       JSON.stringify({ n: weldRig.pallet.children[0].children.length, x: (b.min.x + b.max.x) / 2 - 10, z: (b.min.z + b.max.z) / 2 - 5, bottom: b.min.y, top: b.max.y, w: s.x, d: s.z, free: weldPalletFree() })`));
     assert.equal(r.n, 8, 'deck boards and runners only, no load');
-    assert.ok(Math.abs(r.x - 2.55) < 1e-6 && Math.abs(r.z - 2.45) < 1e-6, `at ${r.x}, ${r.z}`);
+    assert.ok(Math.abs(r.x - 3.3) < 1e-6 && Math.abs(r.z - 2.45) < 1e-6, `at ${r.x}, ${r.z}`);
     assert.ok(Math.abs(r.bottom) < 1e-6, `on the floor: ${r.bottom}`);
-    assert.ok(Math.abs(r.w - 1.8) < 1e-6 && Math.abs(r.d - 1.56) < 1e-6, `${r.w} x ${r.d}`);
+    assert.ok(Math.abs(r.w - 1.56) < 1e-6 && Math.abs(r.d - 1.8) < 1e-6, `${r.w} x ${r.d}`);
     assert.ok(Math.abs(r.top - runInCtx(ctx, 'weldPalletTop()')) < 1e-6, `deck top ${r.top}`);
     assert.equal(r.free, true);
   });
@@ -77,8 +77,8 @@ describe('a heavy welded piece is built on a floor pallet', () => {
     const top = runInCtx(ctx, 'weldPalletTop()');
     assert.ok(Math.abs(Math.min(...r.homes.map(h => h.bottom)) - top) < 1e-3, `stands on the deck: ${r.homes.map(h => h.bottom)}`);
     r.homes.forEach(h => {
-      assert.ok(h.maxZ <= 2.45 + 0.75 - 0.1 + 1e-6 && h.minZ >= 2.45 - 0.75 - 1e-6, `on the deck front to back: ${h.minZ}..${h.maxZ}`);
-      assert.ok(h.minX >= 2.55 - 0.9 - 1e-6 && h.maxX <= 2.55 + 0.9 + 1e-6, `on the deck side to side: ${h.minX}..${h.maxX}`);
+      assert.ok(h.maxZ <= 2.45 + 0.93 - 0.1 + 1e-6 && h.minZ >= 2.45 - 0.93 - 1e-6, `on the deck front to back: ${h.minZ}..${h.maxZ}`);
+      assert.ok(h.minX >= 3.3 - 0.8 - 1e-6 && h.maxX <= 3.3 + 0.8 + 1e-6, `on the deck side to side: ${h.minX}..${h.maxX}`);
     });
   });
 
@@ -100,7 +100,7 @@ describe('a heavy welded piece is built on a floor pallet', () => {
       const w = benchWorkpiece.getWorldPosition(new THREE.Vector3());
       JSON.stringify({ spot: WELD_SPOTS.pallet, piece: { x: w.x - 10, z: w.z - 5 } })`));
     // (his spot is in front of the deck's front edge, not on it, and the piece is before his right shoulder)
-    assert.ok(r.spot.z > 2.45 + 0.75, `stands off the pallet: z ${r.spot.z}`);
+    assert.ok(r.spot.z > 2.45 + 0.96, `stands off the pallet: z ${r.spot.z}`);
     assert.ok(Math.abs(r.spot.x - r.piece.x - 0.22) < 0.05, `piece before his right shoulder: ${r.spot.x} vs ${r.piece.x}`);
     assert.ok(r.spot.z - r.piece.z < 0.75, `piece ${(r.spot.z - r.piece.z).toFixed(2)} u in front of him`);
   });
@@ -184,9 +184,9 @@ describe('the forklift can take the pallet out, and bring the next one', () => {
     const { run } = loadBundle();
     const r = JSON.parse(await run(`(async () => { ${start}
       const spot = loc(WELD_PALLET);
-      const plan = await forkliftPalletPickPlan(site, state.vehicles[0], spot, { ry: [Math.PI / 2] });
+      const plan = await forkliftPalletPickPlan(site, state.vehicles[0], spot, { ry: [Math.PI / 2], obstacles: weldForkTight });
       if (plan.fail) return JSON.stringify({ fail: plan.fail });
-      const base = wsObstacles(1).filter(c => Math.hypot(c.x - spot.x, c.z - spot.z) > FL_SIZE.loadHalf.x * 0.9 || c.wall);
+      const base = weldForkTight(wsObstacles(1)).filter(c => Math.hypot(c.x - spot.x, c.z - spot.z) > FL_SIZE.loadHalf.x * 0.9 || c.wall);
       return JSON.stringify({ kinds: plan.legs.map(l => l.kind + (l.loaded ? '+' : '')), hits: hitsOf(plan, base), stage: [plan.stage.x - spot.x, plan.stage.z - spot.z],
         inside: spot.z - 0.78 > wb.z0, pillar: base.some(c => Math.hypot(c.x - loc(WELD_CRANE).x, c.z - loc(WELD_CRANE).z) < 0.3) });
     })()`));
@@ -197,6 +197,16 @@ describe('the forklift can take the pallet out, and bring the next one', () => {
     assert.equal(r.pillar, true, "the crane's pillar is one of its obstacles");
     assert.ok(r.stage.every(v => Math.abs(v) < 0.05), `forks under the pallet: off by ${r.stage}`);
   });
+  it('1.2 m stay clear beside it to the welder, and the crane reaches wherever a heavy part stands on it (BUG-200)', () => {
+    const { run } = loadBundle();
+    const r = JSON.parse(run(`(() => { ${start}
+      const R = WS_WING.spots.rack, P = loc(WELD_PALLET), H = WELD_PALLET_HALF, st = loc({ x: 0, z: 0 });
+      const plasma = wsObstacles(1).filter(c => c.x > P.x && Math.abs(c.z - P.z) < H.z + c.r && !c.wall && c.x < P.x + 4).map(c => c.x - c.r), reach = [];
+      for (const x of [-0.55, 0, 0.55]) for (const z of [-0.6, 0, 0.6]) reach.push(Boolean(weldCranePoseAt(weldLocal(WELD_PALLET.x + x, 1.2, WELD_PALLET.z + z), 0.5)));
+      return JSON.stringify({ way: (P.x - H.x - (R.x + R.w / 2)) / 1.6, other: Math.min(...plasma) - P.x - H.x, reach, model: [H.x * 2 / FORKLIFT_SCALE - FL_PALLET.w, H.z * 2 / FORKLIFT_SCALE - FL_PALLET.l] }); })()`));
+    assert.ok(r.way >= 1.2, `${r.way.toFixed(2)} m`); assert.ok(r.other > 0.45, `${r.other} u to the plasma table's side`);
+    assert.ok(r.reach.every(Boolean), `crane reach ${r.reach}`); assert.ok(r.model.every(v => Math.abs(v) < 0.001), String(r.model));
+  });
   for (const k of [0, 1]) it(`brings spare pallet ${k + 1} from its spot in the hall to exactly the build spot and goes home, all clear`, async () => {
     const { run } = loadBundle();
     const r = JSON.parse(await run(`(async () => { ${start}
@@ -205,7 +215,7 @@ describe('the forklift can take the pallet out, and bring the next one', () => {
       const plan = await weldPalletBringPlan(site, state.vehicles[0], weldRig.spares[${k}]);
       if (plan.fail) return JSON.stringify({ fail: plan.fail });
       const at = loc(WELD_PALLET), src = loc(WELD_SPARES[${k}]);
-      return JSON.stringify({ kinds: plan.legs.map(l => l.kind + (l.loaded ? '+' : '')), hits: hitsOf(plan, weldForkObstacles()), drop: [plan.drop.x - at.x, plan.drop.z - at.z], stage: [plan.stage.x - src.x, plan.stage.z - src.z], ry: plan.legs.find(l => /^To the Welding/.test(l.say || '')).poses.at(-1).ry });
+      return JSON.stringify({ kinds: plan.legs.map(l => l.kind + (l.loaded ? '+' : '')), hits: hitsOf(plan, weldForkTight(weldForkObstacles())), drop: [plan.drop.x - at.x, plan.drop.z - at.z], stage: [plan.stage.x - src.x, plan.stage.z - src.z], ry: plan.legs.find(l => /^To the Welding/.test(l.say || '')).poses.at(-1).ry });
     })()`));
     assert.ok(!r.fail, r.fail);
     assert.deepEqual(r.kinds, ['drive', 'lift', 'back+', 'drive+', 'lower', 'back', 'drive']);

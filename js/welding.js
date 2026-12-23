@@ -215,35 +215,37 @@ WELD_SPOTS.pile = { x: 0.66, z: 0.94, face: Math.PI };   // in front of the stoc
 WELD_SPOTS.fit = { x: -0.03, z: 1.06, face: Math.PI };    // in front of the piece, the seams before his right shoulder (0.33 to his right)
 // A piece over WELD_HAND_KG (js/workshop.js) is built on a wooden pallet on the floor in front of the table's right
 // end, where the Haas VS-1 stood (weldPalletRoom, js/weldcrane.js: no pallet while it is still there). The forklift
-// comes in from the aisle and gets its forks under it along the runners (forkliftPalletPickPlan, heading 90 degrees);
+// comes in from the aisle and gets its forks under its short side (forkliftPalletPickPlan, heading 90 degrees);
 // behind the table there is no way in but through the back wall. The pallet's middle (studio-local, on the truck's
 // grid, so one it sets down stands exactly there), the piece on it (toward the side he works at), and where he works
-// from (the seams before his right shoulder, as at the table). Deck top: palletModel's 0.1525 at the forklift's scale.
-const WELD_PALLET = { x: 2.55, z: 2.45 };
-const WELD_PALLET_PIECE = { x: 2.55, z: 2.85 };
+// from (the seams before his right shoulder, as at the table). It lies to the plasma table's side, its short side to the
+// aisle: 1.2 m stay clear between it and the pallet racking for him with the gas cylinder cart (BUG-200). Deck top: palletModel's 0.1525 at the forklift's scale.
+const WELD_PALLET = { x: 3.3, z: 2.45 };
+const WELD_PALLET_HALF = { x: 0.8, z: 0.96 };
+const WELD_PALLET_PIECE = { x: 3.3, z: 3.02 };
 // (read when needed: forklift.js, which declares FORKLIFT_SCALE, comes later in the bundle)
 function weldPalletTop() { return 0.1525 * (typeof FORKLIFT_SCALE === 'number' ? FORKLIFT_SCALE : 1.5); }
-WELD_SPOTS.pallet = { x: 2.77, z: 3.4, face: Math.PI };
+WELD_SPOTS.valve = { x: 2.36, z: -0.49, face: -Math.PI / 2 - 0.35 };   // (the cylinder's valve and the regulator's knob before his right hand)
+WELD_SPOTS.pallet = { x: 3.52, z: 3.6, face: Math.PI };
 // Where he stands at the pallet for a point at studio x: in front of it, so both his hands reach it (from one spot for
 // all, a part at the pallet's corner was up to 48 cm beyond his left hand)
 function weldPalletSpot(x) {
-      return { x: Math.max(WELD_PALLET.x - 0.9, Math.min(WELD_PALLET.x + 0.95, x + 0.17)), z: WELD_SPOTS.pallet.z, face: Math.PI, key: 'pallet' };
+      return { x: Math.max(WELD_PALLET.x - 0.8, Math.min(WELD_PALLET.x + 0.85, x + 0.17)), z: WELD_SPOTS.pallet.z, face: Math.PI, key: 'pallet' };
     }
-// An empty wooden pallet (palletModel without a load), standing at a studio-local spot. The outer group is turned as
-// the truck that takes it (heading 90 degrees), the pallet in it turned back: js/forklift.js turns what it sets down
-// to its own heading, so nothing turns on the floor.
-function weldPalletModel(at = WELD_PALLET) {
+// An empty wooden pallet (palletModel without a load), standing at a studio-local spot, turned as the truck that takes it
+// (heading 90 degrees). across: it lies a quarter turned in that, as they did until 2026-12-22 (a piece that went out on one)
+function weldPalletModel(at = WELD_PALLET, across = false) {
       if (typeof palletModel !== 'function') return null;
       const p = palletModel('pallet'), out = new THREE.Group();
       while (p.children.length > 8) p.remove(p.children[p.children.length - 1]);   // (5 deck boards, 3 runners: no load)
-      p.rotation.y = -Math.PI / 2;
+      if (across) p.rotation.y = -Math.PI / 2;
       out.add(p);
       out.rotation.y = Math.PI / 2;
       out.scale.setScalar(typeof FORKLIFT_SCALE === 'number' ? FORKLIFT_SCALE : 1.5);
       out.name = 'weldPallet';
       out.userData.isPallet = true;
       // (turned a quarter to the forks, its three rows run along them: they bear on the deck boards themselves, js/forklift.js)
-      if (typeof FL_PALLET !== 'undefined') out.userData.forkUnder = FL_PALLET_DECK - FL_PALLET.board;
+      if (across && typeof FL_PALLET !== 'undefined') out.userData.forkUnder = FL_PALLET_DECK - FL_PALLET.board;
       weldLocal(at.x, 0, at.z, out.position);
       return out;
     }
@@ -1250,7 +1252,7 @@ async function prepareWeldingStation(plan) {
       }
       // 7. Open the cylinder valve slowly, then set the flow on the regulator
       if (info.gas && !s.valveOpen) {
-        await weldWalkTo('side');
+        await weldWalkTo('valve');
         weldSay('Opening the cylinder valve', 'Stand to the side of the regulator and open the cylinder valve slowly... the gauge comes up to full pressure.');
         weldRig.valveTurning = 1;
         await weldReach(v => P.cylinder.userData.wheel.getWorldPosition(v), 1800);
@@ -1405,7 +1407,7 @@ async function weldGrind(seams, msEach, onPallet = false) {
       const grip = v => P.grinder.localToWorld(v.set(0, 0.05, 0.11));
       await weldReach(grip, 800);
       const h = weldGrab(P.grinder, 'right');
-      if (onPallet) await weldWalkTo({ x: Math.max(WELD_PALLET.x - 0.8, Math.min(WELD_PALLET.x + 0.8, midX + 0.04)), z: WELD_SPOTS.pallet.z, face: Math.PI, key: 'grind' });
+      if (onPallet) await weldWalkTo({ x: Math.max(WELD_PALLET.x - 0.7, Math.min(WELD_PALLET.x + 0.7, midX + 0.04)), z: WELD_SPOTS.pallet.z, face: Math.PI, key: 'grind' });
       const left = v => P.grinder.localToWorld(v.set(0.07, 0.04, 0.05));
       await weldHoodDown();
       const at = new THREE.Vector3();

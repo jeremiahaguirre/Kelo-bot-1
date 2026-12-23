@@ -143,7 +143,9 @@ function keloFloorAt(x, z) {
       if (dock !== null && dock > y) y = dock;
       const hall = typeof hallFloorAt === 'function' ? hallFloorAt(x, z) : null;
       if (hall !== null && hall > y) y = hall;
-      return road !== null && road > y ? road : y;
+      // (the drawn ground stays under a road, js/roads.js; a hair of the bare ground between the road's own corners is not
+      // stood on, but a heap on the road, or the bridge over it, is)
+      return road !== null && road > y - 0.05 ? road : y;
     }
 // The floor inside the north yard's halls and the north building with its bay (js/workshopnorth.js wnShed: its top 0.12
 // over the pad), or null: on an ordinary walk he stood on the ground under it, 8 cm down in the floor (BUG-209)
@@ -192,6 +194,7 @@ function initDiorama3D() {
       controls.maxDistance = 160;
 
       clock = keloMakeClock();
+      if (typeof signsRestTick === 'function') { if (typeof perfEvery === 'function') perfEvery(1000, signsRestTick); else setInterval(signsRestTick, 1000); }   // (signs hang on what is there: js/signs.js)
 
       hemiLight = new THREE.HemisphereLight(AMBIANCE_PRESETS[0].hemiSky, AMBIANCE_PRESETS[0].hemiGround, 0.8);
       scene.add(hemiLight);
@@ -369,6 +372,7 @@ function buildAlpineTerrainAndMountains3D() {
       const colors = [];
 
       for (let i = 0; i < pos.count; i++) pos.setY(i, getAnalyticalGroundHeight(pos.getX(i), pos.getZ(i)));
+      if (typeof roadsCutGround === 'function') roadsCutGround(pos.array, groundGeo.parameters.widthSegments + 1, groundGeo.parameters.heightSegments + 1);   // (the ground stays under the roads: js/roads.js)
       groundGeo.computeVertexNormals();
       const nrm = groundGeo.attributes.normal;
       const rockA = new THREE.Color(), rockB = new THREE.Color(0x5e5b55), snowC = new THREE.Color(0xeef1f5);
@@ -609,6 +613,12 @@ function refreshTerrainAround(cx, cz, radius) {
           if (typeof mottleGround === 'function') mottleGround(c, vx, vz, 0.1);
           col.setXYZ(i, c.r, c.g, c.b);
         }
+      }
+      // (the roads there lie on the ground as it is now, and the drawn ground stays under them: js/roads.js)
+      if (typeof roadsCutGround === 'function') {
+        const box = { minX: cx - radius - 1.5, maxX: cx + radius + 1.5, minZ: cz - radius - 1.5, maxZ: cz + radius + 1.5 };
+        roadsGroundMoved(box);
+        roadsCutGround(pos.array, geo.parameters.widthSegments + 1, geo.parameters.heightSegments + 1, box);
       }
       pos.needsUpdate = true;
       col.needsUpdate = true;
@@ -895,6 +905,7 @@ function* siteValleyTileSteps(x0, x1, z0, z1, step, heightAt, coarseBorder = fal
         uv[i * 2] = x / 20; uv[i * 2 + 1] = z / 20;
         i++;
       } yield; }
+      if (typeof roadsCutSteps === 'function') yield* roadsCutSteps(pos, W, H);   // (under the roads, at this level's own cells: js/roads.js)
       // (deep enough to close any crack to a neighbour of another level: more on hilly edges)
       let eLo = Infinity, eHi = -Infinity;
       border.forEach(k => { const y = pos[k * 3 + 1]; if (y < eLo) eLo = y; if (y > eHi) eHi = y; });
@@ -1116,16 +1127,18 @@ function outerLandColour(c, x, y, z) {
     }
 
 // A ground mesh over a grid of x and z lines (not necessarily even), heights and colours from fn
-function groundGridMesh(xs, zs, heightAt, colourAt, material) {
+// (sinkAt: how far a point is lowered out of sight; the light and the rock still see the ground as it really runs there)
+function groundGridMesh(xs, zs, heightAt, colourAt, material, sinkAt = null) {
       const n = xs.length * zs.length, pos = new Float32Array(n * 3), col = new Float32Array(n * 3), c = new THREE.Color();
       let i = 0;
       for (const z of zs) for (const x of xs) {
         const y = heightAt(x, z);
         pos[i * 3] = x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z;
-        colourAt(c, x, y, z);
+        colourAt(c, x, sinkAt ? y - sinkAt(x, z) : y, z);
         col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
         i++;
       }
+      if (typeof roadsCutGround === 'function') roadsCutGround(pos, xs.length, zs.length);   // (js/roads.js)
       const idx = [], W = xs.length;
       for (let r = 0; r < zs.length - 1; r++) for (let q = 0; q < W - 1; q++) {
         const a = r * W + q, b = a + W;
@@ -1140,6 +1153,7 @@ function groundGridMesh(xs, zs, heightAt, colourAt, material) {
       geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
       geo.setIndex(n > 65535 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1));
       geo.computeVertexNormals();
+      if (sinkAt) for (let k = 0; k < n; k++) pos[k * 3 + 1] -= sinkAt(pos[k * 3], pos[k * 3 + 2]);
       geo.computeBoundingSphere();
       const mesh = new THREE.Mesh(geo, material);
       mesh.receiveShadow = true;
@@ -1203,7 +1217,9 @@ function buildFarLands3D(material) {
       // (sunk well down where a finer mesh covers it: a 60-unit cell between a sunken point in the pass or
       // the yard and a high ridge point would otherwise slope up through the pass, the gap between the
       // north yard's buildings and the garage hall's floor; FAR_LANDS_SINK keeps every such slope under)
-      farLandsMesh = groundGridMesh(xs, zs, (x, z) => outerTerrainHeight(x, z) - (under(x, z) ? FAR_LANDS_SINK : 0), outerLandColour, material);
+      // (sunk after its slopes are known: the flat ground at the seam took the hidden drop beside it for a cliff, and rock was
+      // smeared over it in long stripes, by the LA tunnel for one, BUG-242)
+      farLandsMesh = groundGridMesh(xs, zs, outerTerrainHeight, outerLandColour, material, (x, z) => (under(x, z) ? FAR_LANDS_SINK : 0));
       farLandsMesh.name = 'farLands';
       siteGroundShadows(farLandsMesh);
       scene.add(farLandsMesh);
@@ -1359,24 +1375,6 @@ function buildValleyScenery3D() {
       }
     }
 
-// A flat sign with text drawn on a canvas, readable from the front
-function makeSignMesh(text, { bg = '#1e293b', fg = '#f8fafc', width = 2.4, height = 0.5 } = {}) {
-      const canvas = document.createElement('canvas');
-      canvas.width = 512;
-      canvas.height = Math.round(512 * (height / width));
-      const ctx = canvas.getContext('2d');
-      ctx.fillStyle = bg;
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.fillStyle = fg;
-      ctx.font = `bold ${Math.round(canvas.height * 0.58)}px Inter, Arial, sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(text, canvas.width / 2, canvas.height / 2 + 2, canvas.width - 24);
-      const texture = new THREE.CanvasTexture(canvas);
-      texture.anisotropy = 4;
-      return new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshBasicMaterial({ map: texture }));
-    }
-
 // --- Garden crops: each looks like what it is ---------------------------------
 function buildPeachTree3D() {
       const g = new THREE.Group();
@@ -1489,7 +1487,7 @@ function buildCafe3D() {
       const windowMat = K ? K.litGlass : new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 0.35 });
       const shopWindow = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.9, 0.06), windowMat);
       shopWindow.position.set(-0.7, 1.05, 1.42);
-      const sign = makeSignMesh('BEAN & BYTE CAFE', { bg: '#7c2d12', fg: '#fde68a', width: 2.8, height: 0.42 });
+      const sign = makeSignMesh('BEAN & BYTE CAFE', { scale: 2.4, bg: '#7c2d12', fg: '#fde68a', width: 2.8, height: 0.42 });
       sign.position.set(0, 2.2, 1.43);
       // Giant coffee cup on the roof so it reads from far away
       const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.32, 0.6, 16), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.28 }));
@@ -1542,6 +1540,7 @@ function buildCafe3D() {
       // The Blender model takes the static shell's place once it loads (js/buildingmodels.js)
       // (the roof's cup sign is in the model's roof; the patio table is the first patio set's stand-in below)
       if (typeof buildingModelAttachRoom === 'function') buildingModelAttachRoom('cafe', cafe, [sign, patio]);
+      cafeDoorHang(cafe);
       scene.add(cafe);
       // Solid walls (3.8 x 2.8 model units); he stands at the counter door out front. The patio sets are their footprints (below).
       addObstacle(obstacleBox(cx, cz, 1.95 * S, 1.45 * S, { placeR: 2.3 * S, building: 'cafe', door: { x: TOWN_LOCATIONS.cafe.x, z: TOWN_LOCATIONS.cafe.z } }));
@@ -1614,6 +1613,7 @@ function buildCafe3D() {
       const shoreZ = typeof SITE !== 'undefined' && SITE.lake ? SITE.lake.shoreZ : 7.5;
       const pebMat = new THREE.MeshStandardMaterial({ color: 0x78716c, roughness: 0.85 });
       const reedMat = new THREE.MeshStandardMaterial({ color: 0x4d7c0f, roughness: 0.9 });
+      reedMat.userData.solidPass = 'reeds bend aside';   // (js/solid.js)
       for (let rx = -34; rx <= 26; rx += 3.2) {
         const rz = shoreZ + Math.sin(rx * 0.7) * 0.45, ry = getAnalyticalGroundHeight(rx, rz);
         const peb = new THREE.Mesh(new THREE.DodecahedronGeometry(0.22 + (Math.abs(rx) % 3) * 0.06, 0), pebMat);
@@ -1663,7 +1663,7 @@ function buildNetNode3D() {
         const led = new THREE.Mesh(new THREE.BoxGeometry(0.05, 2.56, 0.06), cyanTrim);
         led.position.set(bx, 1.34, 1.71); led.userData.interiorPart = 'front'; net.add(led);
       });
-      const sign = makeSignMesh('NETNODE // CYBER', { bg: '#090d16', fg: '#22d3ee', width: 3.4, height: 0.42 });
+      const sign = makeSignMesh('NETNODE // CYBER', { scale: 2.4, bg: '#090d16', fg: '#22d3ee', width: 3.4, height: 0.42 });
       sign.position.set(0, 2.34, 1.62);
       // Cantilevered razor-thin tech canopy with cyan edge strip
       const canopy = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.09, 0.85), slatePanel);
@@ -1673,6 +1673,7 @@ function buildNetNode3D() {
       // Animated sliding glass entry door (right bay x = 1.3)
       const slideDoor = new THREE.Group();
       slideDoor.userData.interiorPart = 'front';
+      slideDoor.userData.solidDoor = true;
       const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(0.86, 1.76, 0.06), obsidian);
       const doorPane = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 1.6), new THREE.MeshStandardMaterial({ color: 0x67e8f9, emissive: 0x0891b2, emissiveIntensity: 0.25, transparent: true, opacity: 0.5 }));
       doorPane.position.z = 0.035;
@@ -1681,7 +1682,7 @@ function buildNetNode3D() {
       slideDoor.add(doorFrame, doorPane, doorHandle);
       slideDoor.position.set(1.3, 0.9, 1.57);
       let netDoorOpen = 0, netDoorLast = null;
-      doorFrame.onBeforeRender = () => {
+      const netDoorFrame = () => {
         const p = state.botPos || { x: 999, z: 999 };
         const near = Math.hypot(p.x - TOWN_LOCATIONS.cyber.x, p.z - TOWN_LOCATIONS.cyber.z) < 2.6 || (typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.site && indoorTrip.site.key === 'interior-cyber');
         const now = performance.now(), dt = netDoorLast === null ? 1 / 60 : Math.min(0.1, (now - netDoorLast) / 1000);
@@ -1689,6 +1690,7 @@ function buildNetNode3D() {
         netDoorOpen += ((near ? 1 : 0) - netDoorOpen) * (1 - Math.exp(-6 * dt));
         slideDoor.position.x = 1.3 - netDoorOpen * 0.78;
       };
+      keloEveryFrame(netDoorFrame);   // (also when it is out of the picture: shut, it stops him, js/solid.js)
       // Modern rooftop: frosted glass skylight atrium, scanning dish, and fiber-optic data mast
       const skyBox = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.28, 1.2), new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0891b2, emissiveIntensity: 0.35, transparent: true, opacity: 0.7 }));
       skyBox.position.set(-0.4, 2.66, 0.1);
@@ -1764,6 +1766,7 @@ function buildPostOffice3D() {
       const leafGlass = new THREE.MeshStandardMaterial({ color: 0xbae6fd, emissive: 0x0284c7, emissiveIntensity: 0.15, transparent: true, opacity: 0.55 });
       const makeSlideLeaf = (side) => {
         const lg = new THREE.Group();
+        lg.userData.solidDoor = true;
         const fr = new THREE.Mesh(new THREE.BoxGeometry(0.46, 1.62, 0.05), darkSteel);
         const gl = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 1.46), leafGlass);
         gl.position.z = 0.03;
@@ -1776,7 +1779,7 @@ function buildPostOffice3D() {
       };
       const poLeafL = makeSlideLeaf(-1), poLeafR = makeSlideLeaf(1);
       let poDoorOpen = 0, poDoorLast = null;
-      poLeafL.children[0].onBeforeRender = () => {
+      const poDoorFrame = () => {
         const p = state.botPos || { x: 999, z: 999 };
         const near = Math.hypot(p.x - TOWN_LOCATIONS.post_office.x, p.z - TOWN_LOCATIONS.post_office.z) < 2.6 || (typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.site && indoorTrip.site.key === 'interior-post_office');
         const now = performance.now(), dt = poDoorLast === null ? 1 / 60 : Math.min(0.1, (now - poDoorLast) / 1000);
@@ -1785,6 +1788,7 @@ function buildPostOffice3D() {
         poLeafL.position.x = -0.23 - poDoorOpen * 0.42;
         poLeafR.position.x = 0.23 + poDoorOpen * 0.42;
       };
+      keloEveryFrame(poDoorFrame);
       // Sleek cantilevered steel entry canopy + live gold mail-waiting LED bar
       const portico = new THREE.Group();
       portico.userData.interiorPart = 'front';
@@ -1809,7 +1813,7 @@ function buildPostOffice3D() {
         po.add(win);
         return win;
       });
-      const sign = makeSignMesh('POST OFFICE · HUB', { bg: '#0f172a', fg: '#f8fafc', width: 2.8, height: 0.42 });
+      const sign = makeSignMesh('POST OFFICE · HUB', { scale: 2.4, bg: '#0f172a', fg: '#f8fafc', width: 2.8, height: 0.42 });
       sign.position.set(0, 2.34, 1.66);
 
       // Sleek brushed-steel flagpole and modern red/blue parcel drop kiosks
@@ -2211,6 +2215,50 @@ function createPOILabelsDOM() {
       });
     }
 
+// The cafe's timber door hangs on its left side and swings in for him (it was one with the front, always shut, and he walked
+// through it). The leaf, its handle and the glass in it are taken out of the front's joined shapes and hung on a hinge.
+function cafeDoorHang(cafe) {
+      let hinge = null, open = 0, last = null;
+      const cut = (mesh, box, into) => {   // the triangles of a mesh that lie in the box, as a mesh of its own under the hinge
+        const g = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone(), pos = g.attributes.position, v = new THREE.Vector3(), leaf = [], rest = [];
+        mesh.updateMatrix();
+        for (let i = 0; i < pos.count; i += 3) {
+          let inside = true;
+          for (let j = 0; j < 3 && inside; j++) inside = box.containsPoint(v.fromBufferAttribute(pos, i + j).applyMatrix4(mesh.matrix));
+          (inside ? leaf : rest).push(i, i + 1, i + 2);
+        }
+        if (!leaf.length) return;
+        const h = g.clone(); h.setIndex(leaf); g.setIndex(rest);
+        const part = new THREE.Mesh(h, mesh.material);
+        part.position.copy(mesh.position).sub(into.position); part.quaternion.copy(mesh.quaternion); part.scale.copy(mesh.scale);
+        part.castShadow = mesh.castShadow; part.receiveShadow = mesh.receiveShadow; part.name = mesh.name + '_leaf';
+        into.add(part);
+        if (rest.length) mesh.geometry = g; else mesh.parent.remove(mesh);
+      };
+      const hang = () => {
+        let leaf = null;
+        cafe.traverse(o => { if (o.isMesh && o.name === 'front__fin_paintedwood') leaf = o; });
+        if (!leaf || !leaf.parent) return;
+        leaf.updateMatrix();
+        const front = leaf.parent, box = new THREE.Box3().setFromBufferAttribute(leaf.geometry.attributes.position).applyMatrix4(leaf.matrix);
+        hinge = new THREE.Group();
+        hinge.name = 'cafeDoor';
+        hinge.userData.solidDoor = true;
+        hinge.position.set(box.min.x, 0, (box.min.z + box.max.z) / 2);
+        front.add(hinge);
+        box.min.x -= 0.005; box.max.x += 0.005; box.min.y -= 0.01; box.max.y += 0.01; box.min.z -= 0.06; box.max.z += 0.16;
+        front.children.filter(o => o.isMesh && /paintedwood|litGlass|brass/.test(o.name)).forEach(o => cut(o, box, hinge));
+      };
+      keloEveryFrame(() => {
+        if (!hinge) { hang(); return; }
+        const p = state.botPos || { x: 999, z: 999 }, at = TOWN_LOCATIONS.cafe, trip = typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.site;
+        const near = Math.hypot(p.x - at.x, p.z - at.z) < 2.6 || Boolean(trip && trip.key === 'cafe'), now = performance.now(), dt = last === null ? 1 / 60 : Math.min(0.1, (now - last) / 1000);
+        last = now;
+        open += ((near ? 1 : 0) - open) * (1 - Math.exp(-6 * dt));
+        hinge.rotation.y = open * 1.5;
+      });
+    }
+
 // --- Walking around obstacles ----------------------------------------------------
 // worldObstacles holds two shapes:
 //   circles {x, z, r}                          trees, posts, small things
@@ -2396,7 +2444,7 @@ function boxEdgeSpot(o, target, from) {
 
 // He has arrived when he is next to the target, or as close as a solid object allows
 function arrivalRadius(target) {
-      let r = 0.16;
+      let r = Math.max(0.16, typeof solidArrival === 'function' ? solidArrival(target) : 0);
       // A target inside a building counts as reached once he stands at its door or edge (walkGoalFor),
       // and not before, whichever side of the building he happens to be on
       const goal = walkGoalFor(target);
@@ -3217,11 +3265,11 @@ function nextPathDirection(px, pz, target, dt = 0) {
     }
 
 // Hard guarantee: never end a step inside something solid
-function pushOutOfObstacles(pos, target) {
+function pushOutOfObstacles(pos, target, among = worldObstacles) {
       // (edging out of a pocket, sideways: walkSqueezeTo)
       const room = walkSqueezeTo && Math.hypot(walkSqueezeTo.x - pos.x, walkSqueezeTo.z - pos.z) < SQUEEZE_REACH ? SQUEEZE_RADIUS : KELO_RADIUS;
       for (let pass = 0; pass < 2; pass++) {
-        for (const o of worldObstacles) {
+        for (const o of among) {
           if (obstacleHoldsTarget(o, target)) {
             // Still keep him out of the thing itself
             const minD = o.r * 0.75;
@@ -3672,11 +3720,11 @@ function animateDiorama() {
           weldingSparks.visible = false;
           if (miningDebrisParticles) miningDebrisParticles.visible = false;
           forgeArcLight.intensity = 0;
-        } else if (state.currentLocKey === 'meadow' || state.microPose === 'crouch_inspect') {
+        } else if (state.currentLocKey === 'meadow' || state.microPose === 'crouch_inspect' || state.microPose === 'strap_low') {
           // Crouched down looking closely at something, head tilting, a hand reaching to touch it (js/kelo-clips.js)
           keloGroup.position.set(state.botPos.x, groundY, state.botPos.z);
           keloGroup.rotation.set(0, state.botRotY, 0);
-          keloAction('inspect');
+          keloAction(state.microPose === 'strap_low' ? 'strap' : 'inspect');
           weldingSparks.visible = false;
           if (miningDebrisParticles) miningDebrisParticles.visible = false;
           forgeArcLight.intensity = 0;
@@ -3715,6 +3763,8 @@ function animateDiorama() {
         }
       }
 
+      // The last check on where he is this frame, whoever moved him: never in something solid (js/solid.js)
+      if (typeof solidFrame === 'function') solidFrame();
       if (typeof updateCarriedObject === 'function') updateCarriedObject(t);
       if (typeof updateHobbyProps === 'function') updateHobbyProps(t);
       // Setting up and welding at the studio, or working at the bench (js/welding.js, js/workbench.js)

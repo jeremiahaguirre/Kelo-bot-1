@@ -87,7 +87,7 @@ function weldPalletFree() {
 // The piece's size on the table: 0.35 of its world size, but never taller than he can reach the top of from in
 // front of the table (0.62 units, 39 cm, over the top: his shoulder is 1.66 units up, his arm 0.68 long, the
 // piece 0.6 in front of him; live, the top parts of a 0.88 unit piece were set 20-36 cm beyond his hand)
-const WELD_PIECE_MAX_H = 0.62, WELD_PIECE_MAX_W = 1.7, WELD_PIECE_MAX_D = 1.4;
+const WELD_PIECE_MAX_H = 0.62, WELD_PIECE_MAX_W = 1.5, WELD_PIECE_MAX_D = 1.4;
 function weldPieceScale(creation) {
       if (typeof buildCreationGroup !== 'function') return WELD_PIECE_SCALE;
       const s = new THREE.Box3().setFromObject(buildCreationGroup(creation)).getSize(new THREE.Vector3()), fit = (max, v) => (v > 0 ? max / v : Infinity);
@@ -127,9 +127,9 @@ function weldPieceOnTable(piece, scale = null, assembled = false, onPallet = fal
       if (onPallet) {
         // (its front 0.1 in from the deck's front edge, the side he works at, so all of it stands on the deck)
         piece.updateWorldMatrix(true, true);
-        const b = new THREE.Box3().setFromObject(piece), edge = weldLocal(0, 0, WELD_PALLET.z + 0.75).z - 0.1;
+        const b = new THREE.Box3().setFromObject(piece), half = WELD_PALLET_HALF.z - 0.03, edge = weldLocal(0, 0, WELD_PALLET.z + half).z - 0.1;
         const w = piece.getWorldPosition(new THREE.Vector3());
-        w.z += Math.max(weldLocal(0, 0, WELD_PALLET.z - 0.75).z + 0.1 - b.min.z, edge - b.max.z);
+        w.z += Math.max(weldLocal(0, 0, WELD_PALLET.z - half).z + 0.1 - b.min.z, edge - b.max.z);
         piece.position.copy(piece.parent.worldToLocal(w));
       }
       piece.traverse(o => {
@@ -566,7 +566,7 @@ async function weldPalletOut(creation, title) {
       if (!onForks()) {
         pl.updateWorldMatrix(true, false);
         const w = pl.getWorldPosition(new THREE.Vector3()), spot = { x: w.x - S.x, z: w.z - S.z };
-        const ok = await forkliftCarryBuildParts(null, { name: title }, (site, vv) => forkliftPalletPickPlan(site, vv, spot, { pallet: pl, ry: [Math.PI / 2] }),
+        const ok = await forkliftCarryBuildParts(null, { name: title }, (site, vv) => forkliftPalletPickPlan(site, vv, spot, { pallet: pl, ry: [Math.PI / 2], obstacles: weldForkTight }),
           { what: `pallet with "${title}"`, title: `Taking "${title}" out on the forklift`, failSay: 'It waits on its pallet.' });
         if (!ok || !onForks()) return 'the forklift could not take it';
       }
@@ -584,7 +584,7 @@ async function weldPalletOut(creation, title) {
         creation.inMuseum = false;
         creation.createdTime = 'Welded & forklifted out';
         creation.placedVerb = 'welded and forklifted out';
-        creation.pallet = { ry: r2(yaw(pl)), dx: r2(qw.x - pw.x), dy: r2(qw.y - pw.y), dz: r2(qw.z - pw.z), pieceRy: r2(yaw(piece)), scale: r2(piece.getWorldScale(new THREE.Vector3()).x) };
+        creation.pallet = { along: true, ry: r2(yaw(pl)), dx: r2(qw.x - pw.x), dy: r2(qw.y - pw.y), dz: r2(qw.z - pw.z), pieceRy: r2(yaw(piece)), scale: r2(piece.getWorldScale(new THREE.Vector3()).x) };
         delete creation.onPallet;
         // (the one set down is drawn as the placed piece from here on, at the same place, size and turn)
         if (pl.parent) pl.parent.remove(pl);
@@ -613,7 +613,7 @@ if (typeof spawnEmergent3DObjectInWorld === 'function') {
     inner.rotation.y = pl.pieceRy || 0;
     inner.scale.setScalar(pl.scale || 1);
     g.add(inner);
-    const pal = typeof weldPalletModel === 'function' ? weldPalletModel() : null;
+    const pal = typeof weldPalletModel === 'function' ? weldPalletModel(undefined, !pl.along) : null;
     if (pal) { pal.position.set(0, 0, 0); pal.rotation.y = pl.ry || 0; g.add(pal); }
   };
 }

@@ -39,6 +39,13 @@ describe('The station hall after dark', () => {
     const d = make(); d.indoorTrip.pos.x = 1000 + 30 + 79; d.camera.position.x = d.indoorTrip.pos.x + 5; d.run(600);
     assert.ok(d.laWorld.roomLight.intensity < 3);
   });
+  it('a room\'s light comes up over a second as he goes in, from wherever it was, and goes down again (BUG-178)', () => {
+    const c = make(), L = c.laWorld.roomLight; c.run(); assert.ok(L.intensity > 40);
+    let far = 0; const go = (want, n) => { vm.runInContext(`laRoomWant = { ...${JSON.stringify(want)}, last: laWorld.roomLight.intensity }`, c); let most = 0; for (let i = 0; i < n; i++) { const a = L.intensity, x = L.position.x; c.run(1); most = Math.max(most, Math.abs(L.intensity - a)); if (Math.abs(L.position.x - x) > 1) far = Math.max(far, a); } return most; };
+    c.laTrip.room = { id: 'x' };
+    assert.ok(go({ x: 300, y: 4, z: 20, power: 30 }, 400) < 3); assert.equal(L.intensity, 30); assert.ok(Math.abs(L.position.x - 300) < 0.2); assert.ok(far < 0.3, `moved while it shone ${far}`);
+    c.laTrip.room = null; c.dark = 0; assert.ok(go({ power: 0 }, 300) < 2); assert.ok(L.intensity < 0.1);
+  });
   it('no new light in LA for it', () => { assert.equal((src.match(/new THREE\.(Point|Spot|Directional)Light/g) || []).length, 2); });
 });
 

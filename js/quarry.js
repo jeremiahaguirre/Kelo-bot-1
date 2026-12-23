@@ -83,6 +83,7 @@ function siteRefreshValley(box) {
       const meshes = typeof siteValleyMeshes === 'function' ? siteValleyMeshes() : [];
       if (typeof siteValleyJob !== 'undefined' && siteValleyJob) siteValleyJob.redo = true;   // (a tile being made: once more)
       const c = new THREE.Color();
+      if (typeof roadsGroundMoved === 'function') roadsGroundMoved(box);   // (the roads lie on the ground as it is now: js/roads.js)
       meshes.forEach(mesh => {
         const g = mesh.geometry, pos = g.attributes.position, col = g.attributes.color, G = g.userData.siteGrid;
         if (!G || !g.boundingSphere) return;
@@ -107,6 +108,7 @@ function siteRefreshValley(box) {
           changed = true;
         }
         if (!changed) return;
+        if (typeof roadsCutGround === 'function') roadsCutGround(pos.array, G.W, G.H, { minX: box.minX - G.step, maxX: box.maxX + G.step, minZ: box.minZ - G.step, maxZ: box.maxZ + G.step });
         // (the skirt follows its edge)
         G.border.forEach((k, j) => pos.setY(G.n + j, pos.getY(k) - G.drop));
         pos.needsUpdate = true; col.needsUpdate = true;

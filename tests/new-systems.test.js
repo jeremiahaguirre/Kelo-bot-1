@@ -58,7 +58,8 @@ describe('new-systems: autonomy watchdog, IK clamping, 3D roads & scrapbook', ()
 
   it('roads.js: buildRoadSurfaces3D includes 3D gravel roads and town stone footpaths', () => {
     const src = fs.readFileSync(path.join(ROOT, 'js/roads.js'), 'utf8');
-    assert.match(src, /KELO_ROADS\.filter\(q => q\.kind === 'gravel'\)\.entries/);
-    assert.match(src, /KELO_ROADS\.filter\(r => r\.kind === 'path'\)\.forEach/);
+    // (one closed surface for every road on the ground, whatever it is made of; tests/roads-ground.test.js builds and measures them)
+    assert.match(src, /const all = KELO_ROADS\.filter\(r => !r\.elevated && keloRoadActive\(r\)\)/);
+    assert.match(src, /gravel: \['gravel', 0x[0-9a-f]+\]/); assert.match(src, /flags: \['flags', 0x[0-9a-f]+\]/);
   });
 });

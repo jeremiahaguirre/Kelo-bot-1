@@ -3,7 +3,7 @@
 // (the pass and the yard's levelled land are WORKSHOP_LAND.pass / eastRoad / yard, js/workshopbuilding.js),
 // at the south end of the runway field (RUNWAY_FIELD, js/agent.js):
 //   - the GARAGE HALL: four tall bays for his big vehicles (a straight drive-through bay for the pickup
-//     and its trailer, a service pit, a heavy-duty column lift and a wash bay), doors on the south face
+//     and its trailer, a plain bay, a heavy-duty column lift and a wash bay), doors on the south face
 //     and the drive-through's back door on the north face. Vehicles that don't fit door 1 and the car
 //     elevator (the concrete mixer truck) and anything he takes there on purpose are serviced here.
 //   - the BIG HANGAR: two full-size build bays and three parking bays, a 20 t bridge crane, and a
@@ -19,7 +19,7 @@ const GARAGE_HALL = { x: 90, z: -127, w: 32, d: 26, h: 9.6, rise: 1.3, door: { w
 // The hall's bays (hall-local x across, every bay runs the full depth, 7.4 units wide)
 const GARAGE_HALL_BAYS = [
   { key: 'g1', kind: 'through', label: 'BAY 1  •  DRIVE-THROUGH AND WASH', x: -12, w: 7.4, back: true },
-  { key: 'g2', kind: 'pit', label: 'BAY 2  •  SERVICE PIT', x: -4, w: 7.4 },
+  { key: 'g2', kind: 'bay', label: 'BAY 2  •  GARAGE BAY', x: -4, w: 7.4 },
   { key: 'g3', kind: 'lift', label: 'BAY 3  •  HEAVY LIFT 4 x 7.5 T', x: 4, w: 7.4 },
   { key: 'g4', kind: 'garage', label: 'BAY 4  •  TWO-POST AND FOUR-POST LIFTS', x: 12, w: 7.4 }
 ];
@@ -264,9 +264,7 @@ function wnPaintBay(g, b, mat, labelAlong = true, labelParent = g) {
       line(b.x - b.w / 2, b.z, 0.1, b.d); line(b.x + b.w / 2, b.z, 0.1, b.d);
       if (b.kind === 'lane') for (let k = 0; k < 6; k++) line(b.x, b.z - b.d / 2 + 1 + k * (b.d - 2) / 5, b.w - 0.8, 0.14, mmMat('hazard'));
       const lw = Math.min(b.w - 0.8, 5.2);
-      const l = mmLabel(labelParent, b.label, lw, lw * 0.11, b.x, 0.13, labelAlong ? b.z + b.d / 2 - 0.6 : b.z, { bg: '#b9bab5', fg: '#a16207' });
-      l.rotation.x = -Math.PI / 2;
-      return l;
+      return floorWords(labelParent, b.label, lw, lw * 0.11, b.x, 0.12, labelAlong ? b.z + b.d / 2 - 0.6 : b.z);
     }
 
 // The solid walls as obstacles, open at the doors (a box obstacle would turn every walk to a bay into a
@@ -309,20 +307,6 @@ function buildGarageHall3D() {
       wsPanel(g, G.w + 2, 0.06, 7, apron, 0, -0.05, hz + 3.5, 3.2).castShadow = false;
       wsPanel(g, G.door.w + 3, 0.06, 7, apron, GARAGE_HALL_BAYS[0].x, -0.05, -hz - 3.5, 3.2).castShadow = false;
       const parts = {};
-      // Bay 2: a covered service pit (steel grating, yellow edge, steps down at the back, a pit light)
-      const pit = GARAGE_HALL_BAYS[1];
-      mmBox(inside, 1.5, 0.03, 10.5, 'dark', pit.x, 0.1, 0.5);
-      for (let z = -4.6; z <= 5.6; z += 0.5) mmBox(inside, 1.5, 0.02, 0.06, 'steel', pit.x, 0.13, z);
-      [-0.8, 0.8].forEach(x => mmBox(inside, 0.12, 0.03, 10.6, 'hazard', pit.x + x, 0.11, 0.5));
-      mmBox(inside, 1.0, 0.9, 0.2, yellow, pit.x, 0.1, -5.3);
-      mmCyl(inside, 0.05, 0.9, yellow, pit.x - 0.9, 0.55, -5.0);
-      mmCyl(inside, 0.05, 0.9, yellow, pit.x + 0.9, 0.55, -5.0);
-      // an oil drain caddy and a wheel-chock pair beside it
-      const caddy = mmGroup(inside, pit.x + 2.4, 0.1, 3.2);
-      mmCyl(caddy, 0.35, 0.8, 'red', 0, 0.55, 0);
-      mmCyl(caddy, 0.45, 0.06, 'dark', 0, 1.0, 0);
-      mmRod(caddy, [0, 0.95, 0], [0, 1.9, -0.3], 0.03, 'steel');
-      [-0.3, 0.3].forEach(dx => mmBox(caddy, 0.08, 0.14, 0.08, 'black', dx, 0, 0.3));
       // Bay 3: four heavy-duty mobile column lifts (one under each wheel of a truck)
       const lift = GARAGE_HALL_BAYS[2];
       parts.columns = [];
@@ -374,7 +358,6 @@ function buildGarageHall3D() {
       const tyres = mmGroup(inside, -14.9, 0.1, 2.6);
       for (let k = 0; k < 4; k++) mmCyl(tyres, 0.55, 0.32, 'tire', 0, 0.55, -1.2 + k * 0.42, { axis: 'z' });
       mmBox(tyres, 0.1, 1.2, 1.9, 'steel', 0.6, 0, -0.55);
-      [[-14.3, 8.5], [-14.3, 9.4]].forEach(([x, z]) => mmCyl(inside, 0.36, 1.1, 'blue', x, 0.65, z));
       g.userData.parts = parts;
       g.userData.inside = inside;
       // the equipment joins per material on its own (the lift carriages move), then the shell
@@ -385,13 +368,14 @@ function buildGarageHall3D() {
       if (typeof mergeStaticMeshesSoon === 'function') mergeStaticMeshesSoon(g, () => [...s.roofs, inside]);
       const gap = c => [c - G.door.w / 2 - 0.3, c + G.door.w / 2 + 0.3];
       wnWallObstacles(G.x, G.z, G.w, G.d, G.z + G.d / 2, fronts.map(gap), backs.map(gap), false);
-      // What stands inside: the columns of the lift, the pit rail, the bench, cabinets, shelves, drums
+      // What stands inside: the columns of the lift, the bench, cabinets, shelves, drums
       const H = (lx, lz, r) => { const p = hallToWorld(lx, lz); return { x: p.x, z: p.z, r, workshop: true, north: true }; };
       addObstacle(...[[-2.3, -3.6], [2.3, -3.6], [-2.3, 3.6], [2.3, 3.6]].map(([dx, dz]) => H(lift.x + dx + Math.sign(dx) * 0.45, dz, 0.45)),
-        H(pit.x, -5.3, 0.6), H(pit.x + 2.4, 3.2, 0.45), H(lift.x - 3.2, -5.2, 0.4),
+        H(lift.x - 3.2, -5.2, 0.4),
         H(-5.5, backZ, 0.6), H(-4, backZ, 0.6), H(-2.5, backZ, 0.6), ...HALL_CABINETS.map(c => H(c[0], backZ, 0.55)),
         H(10, backZ - 0.2, 0.6), H(11, backZ - 0.2, 0.6), H(-14.9, 1.4, 0.7), H(-14.9, 2.6, 0.7), H(wash.x - 3.0, -3.5, 0.7),
-        H(-14.3, 8.5, 0.45), H(-14.3, 9.4, 0.45),
+        // the oil drums, the filter shelf, the drain pan and the oil dolly (js/oilchange.js)
+        ...(typeof oilCircles === 'function' ? oilCircles().map(c => H(c.x, c.z, c.r)) : []),
         // the garage's machines and lift posts (js/garagehall.js)
         ...garageHallMachineKeys().flatMap(d => hallMachineCircles(d)).map(c => H(c.x, c.z, c.r)));
       wnBuilt.hall = g;
@@ -463,7 +447,7 @@ function buildNorthHangar3D() {
       const charger = mmGroup(inside, -6, 0.1, -hz + 0.6);
       mmBox(charger, 0.8, 1.4, 0.4, 'green', 0, 0, 0);
       mmBox(charger, 0.5, 0.3, 0.04, 'screen', 0, 1.0, 0.21);
-      mmLabel(inside, 'KEEP CLEAR  •  CRANE OVERHEAD', 5, 0.55, 0, 0.13, hz - 0.8, { bg: '#b9bab5', fg: '#b91c1c' }).rotation.x = -Math.PI / 2;
+      floorWords(inside, 'KEEP CLEAR  •  CRANE OVERHEAD', 5, 0.55, 0, 0.12, hz - 0.8, { fg: '#b91c1c' });
       // Apron outside the door (concrete, with a yellow centre line toward the taxiway)
       const apronMat = floorMaterial('concrete', { color: 0xaaa69d });
       wsPanel(g, H.door.w + 4, 0.06, 6, apronMat, 0, -0.05, hz + 3, 3.2).castShadow = false;
@@ -728,6 +712,9 @@ function northGlbColliders(sc) {
     }
 // The lift's floor: checker plate (js/floors.js), laid on the car, which rides
 function northLiftPlate() { return floorMaterial('treadplate', { still: false, extra: { metalness: 0.2 } }); }
+// The lift's car is hung this much lower than it was drawn: its 5 cm plate flush with the floor it stands at (2 mm proud), as a
+// freight lift's is; he and the forklift ride at the floor's height, and his feet were in the plate (BUG-208)
+const WN_LIFT_SINK = 0.076;
 function northApplyGlb(g, sc) {
       if (!g || !sc || g.userData.glb || !g.userData.struct) return;
       const U = g.userData, model = new THREE.Group(), car = sc.getObjectByName('lift_car');
@@ -752,7 +739,7 @@ function northApplyGlb(g, sc) {
         car.traverse(o => {
           if (!o.isMesh) return;
           const geo = o.geometry.clone();
-          geo.applyMatrix4(new THREE.Matrix4().makeScale(1.6, 1.6, 1.6).multiply(inv).multiply(o.matrixWorld));
+          geo.applyMatrix4(new THREE.Matrix4().makeTranslation(0, -WN_LIFT_SINK, 0).scale(new THREE.Vector3(1.6, 1.6, 1.6)).multiply(inv).multiply(o.matrixWorld));
           const c = new THREE.Mesh(geo, o.material);
           c.castShadow = true; c.name = o.parent && o.parent.name || 'lift_car'; if (c.name === 'lift_car_platform') c.material = northLiftPlate();
           cab.add(c);
@@ -840,12 +827,12 @@ function buildNorthBuilding3D() {
       mmBox(struct, L.cw - 0.1, 1.6 * 1.6, 1.4, 'dark', lx0 + L.cw / 2, B.floors[B.floors.length - 1] + 0.6, L.z).name = 'lift_counterweight';
       const cab = mmGroup(g, car.cx, 0.12, L.z);
       cab.name = 'lift_car';
-      const plate = mmBox(cab, car.w, 0.08, car.d, 'dark', 0, 0, 0); plate.name = 'lift_car_platform'; plate.material = northLiftPlate();
+      const plate = mmBox(cab, car.w, 0.08, car.d, 'dark', 0, -WN_LIFT_SINK, 0); plate.name = 'lift_car_platform'; plate.material = northLiftPlate();
       // (its top is what he stands on while it rides: a walk surface that follows the car, once js/chunks.js has them)
-      if (typeof addWalkSurface === 'function') addWalkSurface(cab, car.w, car.d, 0.08);
-      [-1, 1].forEach(sz => mmBox(cab, car.w, 0.012, 0.12, mmMat('hazard'), 0, 0.085, sz * (car.d / 2 - 0.25)));
-      [-1, 1].forEach(sx => [-1, 1].forEach(sz => mmBox(cab, 0.14, car.h, 0.14, 'yellow', sx * (car.w / 2 - 0.07), 0.08, sz * (car.d / 2 - 0.07))));
-      mmBox(cab, car.w, 0.16, car.d, 'steel', 0, 0.08 + car.h, 0).name = 'lift_car_roof';
+      if (typeof addWalkSurface === 'function') addWalkSurface(cab, car.w, car.d, 0.08 - WN_LIFT_SINK);
+      [-1, 1].forEach(sz => mmBox(cab, car.w, 0.012, 0.12, mmMat('hazard'), 0, 0.085 - WN_LIFT_SINK, sz * (car.d / 2 - 0.25)));
+      [-1, 1].forEach(sx => [-1, 1].forEach(sz => mmBox(cab, 0.14, car.h, 0.14, 'yellow', sx * (car.w / 2 - 0.07), 0.08 - WN_LIFT_SINK, sz * (car.d / 2 - 0.07))));
+      mmBox(cab, car.w, 0.16, car.d, 'steel', 0, 0.08 - WN_LIFT_SINK + car.h, 0).name = 'lift_car_roof';
       mmBox(struct, 0.3, 0.6, L.d + 0.3, navy, lx1 + 0.15, B.floors[0] + 5.0, L.z);
       mmLabel(g, `FREIGHT LIFT  ${(car.d / 1.6).toFixed(1)} x ${(car.w / 1.6).toFixed(2)} m  •  ${L.kg.toLocaleString('en-US')} kg`, 3.4, 0.32, lx1 + 0.32, B.floors[0] + 5.0 + 0.15, L.z, { bg: '#facc15', fg: '#111827', ry: Math.PI / 2 });
       g.userData.liftCab = cab;
@@ -864,10 +851,9 @@ function buildNorthBuilding3D() {
         const along = Math.abs(Math.cos(p.ry)) > 0.5, w = along ? 1.92 : 1.6, d = along ? 1.6 : 1.92, y = B.floors[(p.floor || 1) - 1] + 0.005;
         line(p.x, p.z - d / 2, w, 0.07, white, y); line(p.x, p.z + d / 2, w, 0.07, white, y);
         line(p.x - w / 2, p.z, 0.07, d, white, y); line(p.x + w / 2, p.z, 0.07, d, white, y);
-        const l = mmLabel(inside, 'P/D ' + p.key, 1.2, 0.26, p.x, y + 0.005, p.z, { bg: '#b9bab5', fg: '#334155' });
-        l.rotation.x = -Math.PI / 2;
+        if (p.key !== 'lift') floorWords(inside, 'P/D ' + p.key, 1.2, 0.26, p.x, y - 0.005, p.z, { fg: '#334155' });
       });
-      Object.values(B.zones).forEach(zn => { const l = mmLabel(inside, zn.label, Math.min(zn.w - 1, 5), 0.5, zn.x, 0.13, zn.z, { bg: '#b9bab5', fg: '#a16207' }); l.rotation.x = -Math.PI / 2; });
+      Object.values(B.zones).forEach(zn => { floorWords(inside, zn.label, Math.min(zn.w - 1, 5), 0.5, zn.x, 0.12, zn.z); });
       // Concrete outside the dock door, out onto the pass (NORTH_BUILDING.dockApron, kept free of grass)
       const DA = B.dockApron;
       wsPanel(g, DA.maxX - DA.minX, 0.06, DA.maxZ - DA.minZ, s.floorMat, (DA.minX + DA.maxX) / 2 - B.x, -0.01, (DA.minZ + DA.maxZ) / 2 - B.z, 3.2).castShadow = false;
@@ -1679,8 +1665,7 @@ function northWoodDucts(defs) {
         const hw = 1.9, hd = 4.46, line = (x, z, w, d) => mmBox(g, w, 0.008, d, 'yellow', T.at.x + x, 0.005, T.at.z + z);
         line(-hw, 0, 0.09, hd * 2); line(hw, 0, 0.09, hd * 2); line(0, -hd, hw * 2, 0.09); line(0, hd, hw * 2, 0.09);
       }
-      const l = mmLabel(g, 'WOODSHOP', 3.4, 0.5, 0.1, 0.01, 11.6, { bg: '#b9bab5', fg: '#a16207' });
-      l.rotation.x = -Math.PI / 2;
+      floorWords(g, 'WOODSHOP', 3.4, 0.5, 0.1, 0, 11.6);
       wsMergeStatic(g, new Set(), []);
       return g;
     }
@@ -2113,6 +2098,7 @@ function wnFarBox(B, rotY, clad, roof, look) {
       g.position.set(B.x, WORKSHOP_PAD_Y, B.z);
       g.rotation.y = rotY;
       g.visible = false;
+      g.userData.solidPass = 'a picture of the building for a camera far away';
       scene.add(g);
       return g;
     }
@@ -2130,6 +2116,7 @@ function wnUpdateView(now) {
         const d = camera ? Math.hypot(camera.position.x - B.x, camera.position.z - B.z, camera.position.y) : 0;
         const full = v.buildings && (d < WN_FAR || wnTrip.active), imp = v.buildings && !full;
         g.visible = full;
+        g.userData.solidKept = true;   // (hidden only for the camera's sake: js/solid.js)
         if (far) far.visible = imp;
         return `${full ? 1 : 0}${imp ? 1 : 0}`;
       };
@@ -2279,8 +2266,8 @@ async function wnStep(title, ms, fn, say) {
       await wnAnimate(ms, (k, t) => { if (fn) fn(k, t); });
     }
 
-// Does this job go through the drive-through bay or the service pit (garageHallVisit) and not onto a lift
-// (js/garagehall.js)? With its trailer, or the oil change of a vehicle too big for the four-post lift
+// Does this job go through the drive-through bay (garageHallVisit) and not onto a lift (js/garagehall.js)? With its
+// trailer (garageHallWanted). A vehicle's size, turned straight
 function vehicleSizeOf(v) {
       const m = typeof vehicleMeshes !== 'undefined' && vehicleMeshes[v.id];
       if (!m) return null;
@@ -2294,17 +2281,13 @@ function vehicleSizeOf(v) {
       return { x: s.x, y: s.y, z: s.z };
     }
 
-function garageHallWanted(v, job = {}) {
-      if (!v) return false;
-      if (job.trailer) return true;
-      return garageLiftFor(v, job.service) === 'columns' && job.service === 'oil';
-    }
+function garageHallWanted(v, job = {}) { return Boolean(v && job.trailer && job.service !== 'oil'); }   // (its oil change is on a lift, the trailer left outside)
 
 // The garage job in the hall: the same services (and supplies) as the Workshop's floor-2 garage
 function garageHallPlan(job, v, service) {
       const svc = GARAGE_SERVICES[service];
       const vname = plainItem(v.name).toLowerCase();
-      const bay = garageHallBays().find(b => b.key === (job.trailer ? 'g1' : service === 'oil' ? 'g2' : 'g3'));
+      const bay = garageHallBays().find(b => b.key === (job.trailer ? 'g1' : 'g3'));
       return {
         title: `${svc.title[0].toUpperCase()}${svc.title.slice(1)} on the ${vname} in the garage hall`, product: `${svc.title} on the ${vname}`,
         speech: `Taking the ${vname} over the pass to the garage hall for ${svc.title}.`,
@@ -2395,12 +2378,10 @@ async function garageHallVisit(v, service, bay, job = {}) {
           v.hallWork[service] = 0;
         }
         if (lift) await wnStep('Rolling the column lifts to the wheels', 2200, null, typeof MAINT_TRACKED !== 'undefined' && MAINT_TRACKED.has(v.kind) ? 'Under the track frames at all four corners, the columns paired to the console.' : 'Forks under every tyre, all four columns paired to the console.');
-        else if (bay.kind === 'pit') await wnStep('Opening the service pit', 1600, null, 'Grating off, pit light on, down the steps.');
         await raise(service === 'oil' || service === 'engine' ? 2.2 : 1.6, 3200);
         // Each phase lists work minutes. Walking and lifting have separate timings.
         const S = {
           tires: [['Wheels off with the impact wrench', 4, 'Brrrt! Big truck lug nuts, 500 ft-lb.', 'airToolOil'], ['New tyres on the truck rims', 12, 'Bead breaker, then the big tyre machine. Inflated in the cage.', 'tires'], ['Wheels on, torqued in a star pattern', 4, 'Torque wrench: 450 ft-lb, star pattern, then again after 50 km.', 'wheelWeights']],
-          oil: [['Draining the sump from the pit', 6, 'Drain plug out, 30 litres into the caddy.', null], ['New filter, fresh oil', 7, 'Filter on hand-tight plus three quarters. 28 litres of fresh oil.', 'engineOil'], ['Checking the level', 2, 'Right on the full mark.', 'oilFilter']],
           brakes: [['Wheels off, calipers apart', 5, 'Air brakes: caged the spring brakes first.', 'airToolOil'], ['New pads and shoes', 10, 'New linings, drums measured in spec.', 'brakePads'], ['Bleeding and adjusting', 5, 'Slack adjusters set. Brake cleaner on everything.', 'brakeCleaner']],
           engine: [['Pulling the engine with the crane hoist', 25, 'Everything disconnected and labelled. Out it comes.', 'gasketSet'], ['Rebuilding it on the stand', 60, 'New gaskets, rings and bearings.', 'solvent'], ['Engine back in and filled', 30, 'Torqued to spec, fresh oil, and it fires first time.', 'engineOil']],
           body: [['Grinding out the frame crack', 5, 'V-groove ground to bright steel.', null], ['MIG welding the frame', 15, 'Helmet down. A nice stack of dimes.', 'migWire'], ['Fish plate on, primer and paint', 10, 'Reinforced and painted.', 'shieldGas']],
@@ -2414,7 +2395,7 @@ async function garageHallVisit(v, service, bay, job = {}) {
             results.push(true);
             continue;
           }
-          const point = { x: bay.x + (results.length % 2 && bay.kind !== 'pit' ? 2.9 : -2.9), z: G.z + (results.length % 2 ? -2 : 2.5) };
+          const point = { x: bay.x + (results.length % 2 ? 2.9 : -2.9), z: G.z + (results.length % 2 ? -2 : 2.5) };
           if (!(await wnWalk(point, 8000))) {
             await raise(0, 2600);
             return false;
@@ -2540,7 +2521,7 @@ function northYardGroundProbe(step = 1) {
 
 function northYardSummaryForAI() {
       const free = northHangarBays('build').filter(b => !(state.buildProjects || []).some(p => p.site && p.site.bayKey === b.key && p.status !== 'finished' && p.status !== 'complete'));
-      return `North yard (over the pass behind the Workshop): garage hall, his car garage, with 4 tall bays (drive-through and wash, service pit, heavy column lift, two-post and four-post lifts) and the tire changer, balancer, brake lathe, press, parts washer, engine hoist, compressor and MIG welder; big hangar with build bays 3 and 4 (${free.length} free) and 3 parking bays. Runway field north of it: ${RUNWAY_FIELD.developed ? 'runway built' : 'undeveloped, kept clear'}.`;
+      return `North yard (over the pass behind the Workshop): garage hall, his car garage, with 4 tall bays (drive-through and wash, a plain bay for tracked machines, heavy column lift, two-post and four-post lifts) and the tire changer, balancer, brake lathe, press, parts washer, engine hoist, compressor and MIG welder; big hangar with build bays 3 and 4 (${free.length} free) and 3 parking bays. Runway field north of it: ${RUNWAY_FIELD.developed ? 'runway built' : 'undeveloped, kept clear'}.`;
     }
 
 function buildWorkshopNorth3D() {

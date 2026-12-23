@@ -249,9 +249,12 @@ function buildWeldingStudio3D() {
       hose([[-1.69, 0.6, 1.5], [-1.64, 0.45, 1.57], [-1.64, 0.2, 1.58]], 0.01, rubber);
 
       // The old sign keeps its name
-      const sign = makeSignMesh('WELDING STUDIO', { bg: '#0f172a', fg: '#38bdf8', width: 2.2, height: 0.4 });
-      sign.position.set(0.5, 2.7, 0.08);
-      g.add(sign);
+      // (in the Workshop its name hangs on the wall behind it, js/workshopbuilding.js: this second one hung in the air)
+      if (!inWorkshop) {
+        const sign = makeSignMesh('WELDING STUDIO', { width: 2.2, height: 0.4, posts: 2.5 });
+        sign.position.set(0.5, 2.7, 0.08);
+        g.add(sign);
+      }
 
       // --- Warm shop lights: two hanging fixtures, and a lamp that matters most at dusk and night
       const glow = new THREE.MeshStandardMaterial({ color: 0xfff1d6, emissive: 0xffd9a0, emissiveIntensity: 0.6 });

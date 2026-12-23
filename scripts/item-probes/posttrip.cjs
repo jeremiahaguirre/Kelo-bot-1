@@ -43,6 +43,9 @@ const [, , ROOT, PORT, TO = 'yard', WARP = '3', NAME = '40 cedar decking boards 
       }
       was = { t, a, L, G, h: H.group.getWorldPosition(new THREE.Vector3()), free: H.group.parent === scene };
       if (M0 && !M.ease) { const p = pushPalmsOff(M) / U * 100; if (p > out.palms) { out.palms = +p.toFixed(1); out.palmsAt = s + H.rec.at + ' yaw ' + keloMotion.yawRate.toFixed(2); } }
+      if (pushRoute && pushRoute !== out.R) { if (out.R && (out.R.plan || out.R.i < out.R.pieces.length)) (out.again = out.again || []).push(s + `after ${out.Rn} frames, to ${pushRoute.x.toFixed(1)},${pushRoute.z.toFixed(1)}, ${out.R.signature === pushRoute.signature ? 'same things round him' : 'something changed: ' + worldObstacles.length + ' for ' + out.Ro}`); out.Ro = worldObstacles.length; out.R = pushRoute; out.Rt = t; out.Rn = 0; }
+      if (out.R && out.R.plan) out.Rn++;
+      if (out.R && !out.R.plan && !out.R.told) { out.R.told = 1; (out.routes = out.routes || []).push(s + `${out.Rn} frames, ` + (out.R.none ? 'NONE' : out.R.pieces.map(q => q.a !== undefined ? 'a' + q.a.toFixed(1) + (q.r ? 'r' : '') : 'd' + q.d.toFixed(0)).join(' ')) + ` from ${a.x.toFixed(1)},${a.z.toFixed(1)}`); }
       const mk = `${M0 ? 'truck in hand' : 'truck ' + (pushState().pallettruck || { at: 'home' }).at}, boards ${H.rec.at}`; if (mk !== mk0) { mk0 = mk; out.marks.push(s + mk + ` @${a.x.toFixed(1)},${a.z.toFixed(1)}`); }
       if (PICS && M0 && shots.length < 9 && t - shot > 1000 * (inSnow(P()) ? 30 : 9)) {
         shot = t; const y = keloGroup.rotation.y + 1.9; cam.position.set(a.x + Math.sin(y) * 9, a.y + 4, a.z + Math.cos(y) * 9); cam.lookAt(a.x + Math.sin(keloGroup.rotation.y) * 3, a.y + 0.8, a.z + Math.cos(keloGroup.rotation.y) * 3);
@@ -53,6 +56,7 @@ const [, , ROOT, PORT, TO = 'yard', WARP = '3', NAME = '40 cedar decking boards 
       if (brought === 'no') { out.failed = 'not brought'; break; }
     }
     Object.assign(out, { secs: Math.round((now() - t0) / 1000), snow: Math.round(out.snow), way: Math.round(out.way), end: { boards: { at: H.rec.at, x: +H.rec.x.toFixed(1), z: +H.rec.z.toFixed(1) }, truck: pushState().pallettruck }, carsMoved: cars !== JSON.stringify((state.vehicles || []).map(v => [v.id, v.x, v.z])), jumpN: out.jumps.length, jumps: out.jumps.slice(0, 8), season: currentSeason() });
+    delete out.R; delete out.Rt; delete out.Rn; delete out.Ro; if (out.again) { out.againN = out.again.length; out.again = out.again.slice(0, 6); }
     if (shots.length) { const c = document.createElement('canvas'); c.width = 1470; c.height = 1050; shots.forEach((q, i) => c.getContext('2d').drawImage(q, i % 3 * 490, Math.floor(i / 3) * 350)); out.img = c.toDataURL('image/jpeg', 0.85); }
     return out;
   }, { TO, WARP: +WARP, NAME, DRY: Boolean(process.env.DRY), PICS: Boolean(OUT) });

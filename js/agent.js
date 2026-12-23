@@ -389,6 +389,7 @@ const state = {
   "rainShelters": 0,
   "plantCare": { "can": 0, "waterings": 0, "feedings": 0, "refills": 0, "firstWiltAt": null },
   "chores": { "tools": {}, "lawn": {}, "last": {}, "counts": {}, "battery": "charger" },   // js/chores.js
+  "snowGear": null,   // where his snowshoes and skis are: js/snowgear.js
   "knowsIceRule": false,
   "knowsIceSafe": false,
   "iceTestedWinter": null,
@@ -440,6 +441,7 @@ const state = {
   "poCrate": null,           // js/cratepad.js: the crate waiting on the Post Office pad
   "pushTools": {},           // js/pushtools.js: where the wheelbarrow, compactor and roller stand
   "heavyGoods": [],          // js/heavygoods.js: where the hydrant, the barrels and the net wrap stand
+  "trolleyTote": null,       // js/loadingbays.js: the supply tote off its shelf, { names, held, down }
   "trolleyAt": {},           // js/loadingbays.js: a trolley left away from its bay, by bay id
   "machineParkV": null,      // js/machinepark.js: old heavy machines were moved to their new bays (once)
   "la": { "v": 1, "trips": 0, "bag": [], "bought": [], "roles": [], "lastTripAt": 0, "fares": 0, "resume": null },

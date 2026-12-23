@@ -39,6 +39,14 @@ describe("the big hangar's own stack of empty pallets (BUG-180)", () => {
     assert.deepEqual(r.counts, [3]); assert.equal(r.recs, 3);
   });
 
+  it('the truck waits beside the pallet while he loads it, and is back at its charger at the end; also when it was held up between', async () => {
+    const r = await J(`fresh(); flNorthStackFirst(); const at = () => +Math.hypot(M.position.x - C.x, M.position.z - C.z).toFixed(2), load0 = flNorthLoad, out = { h: [] }; let ok = true;
+      flNorthLoad = async w => { const T = flNorthStage(); out.h.push([+Math.hypot(M.position.x - S.x - T.x, M.position.z - S.z - T.z).toFixed(2), Boolean(V.plugged), Math.hypot(V.waits.x + S.x - C.x, V.waits.z + S.z - C.z) < 0.3]); return ok ? load0(w) : false; };
+      try { const p = build(); state.buildProjects = [p]; ok = false; out.no = await forkliftNorthCarry(p, { name: 'Engine' }); out.mid = [at(), Boolean(V.waits)]; ok = true; Object.assign(V, { waits: JSON.parse(JSON.stringify(V.waits)) }); out.yes = await forkliftNorthCarry(p, { name: 'Engine' }); out.end = [at(), V.waits === undefined, V.plugged]; } finally { flNorthLoad = load0; } return JSON.stringify(out);`);
+    assert.deepEqual([r.no, r.yes], [false, true], JSON.stringify(r)); assert.ok(r.h.every(q => q[0] < 6 && !q[1] && q[2]), JSON.stringify(r)); assert.ok(r.mid[0] > 8 && r.mid[1], JSON.stringify(r));
+    assert.ok(r.end[0] < 0.3 && r.end[1] && r.end[2], JSON.stringify(r));
+  });
+
   it('one left by an earlier build is taken before the stack; after a reload all stand where they stood', async () => {
     const r = await J(`fresh(); flNorthStackFirst(); const p = build(); state.buildProjects = [p]; await forkliftNorthCarry(p, { name: 'Engine' }); p.bom.subs[0].stepsDone = 1; const o = flNorthUsed()[0]; const ok = await forkliftNorthCarry(p, { name: 'Wing' }), again = o.userData.rec.what;
       const pos = () => flOwnPallets().map(q => [q.position.x, q.position.y, q.position.z, q.userData.rec.what, q.userData.rec.stack || '']).sort().join('|'), a = pos(); const saved = JSON.parse(JSON.stringify(state.workshop.ownPallets)); all().forEach(q => scene.remove(q)); flOwnDrawn.clear(); state.workshop.ownPallets = saved; flOwnRestore(); const more = flNorthStackFirst(true);

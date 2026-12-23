@@ -10,8 +10,9 @@
 const MV = { axle: 0.645 * WSH_U, gap: 0.02 * WSH_U, stand: 0.826 * WSH_U, stroke: 0.12, under: 0.196 - 0.085, pace: 1.1 };
 // The way of each with it: [x, z of its rollers, the way he looks (degrees)], local; straight along its forks or a turn about its rollers.
 // Worked out with 3 cm to spare against everything that stands there (.claude/handoffs/fix-factory-line7/line-roll.cjs)
+// (the AOI starts farther east than its way needs: carried in at door 1 it is 2 m across, and has to pass the elevator's call button)
 const LINE_ROLL = {
-  aoi: [[4.92, 4.48, 270], [1.02, 4.48, 270], [1.02, 4.48, 225], [-0.18, 3.28, 225], [-0.18, 3.28, 180], [-0.18, 1.38, 180], [-0.18, 1.38, 225], [-2.68, -1.12, 225], [-2.68, -1.12, 270], [-2.88, -1.12, 270]],
+  aoi: [[5.12, 4.48, 270], [1.02, 4.48, 270], [1.02, 4.48, 225], [-0.18, 3.28, 225], [-0.18, 3.28, 180], [-0.18, 1.38, 180], [-0.18, 1.38, 225], [-2.68, -1.12, 225], [-2.68, -1.12, 270], [-2.88, -1.12, 270]],
   pcbmill: [[4.58, 4.454, 270], [1.08, 4.454, 270], [1.08, 4.454, 225], [-3.02, 0.354, 225], [-3.02, 0.354, 270], [-3.52, 0.354, 270]],
   laser: [[4.624, 4.426, 270], [1.024, 4.426, 270], [1.024, 4.426, 225], [-1.576, 1.826, 225], [-1.576, 1.826, 270], [-3.576, 1.826, 270]]
 };
@@ -214,7 +215,7 @@ async function lineTrip(title, floor, act) {
 async function lineAlong(ctx, rig, at, key, leg, y) {
       const way = lineWayOf(at, key), poses = [way[leg]], corner = [leg];
       for (let i = leg + 1; i < way.length; i++) lineRollPoses([way[i - 1], way[i]]).slice(1).forEach((p, j, a) => { poses.push(p); corner.push(j === a.length - 1 ? i : -1); });
-      if (poses.length > 1) await lineRigGo(rig, poses, ctx.site, y, n => { const c = corner[n]; if (c > 0 && lineRollAt(key, way[c]).he.x < 3.5 && way[c].x < 3.2) lineTruckSet({ at, key, leg: c }); });
+      if (poses.length > 1) await lineRigGo(rig, poses, ctx.site, y, n => { const c = corner[n]; if (c > 0 && lineRollAt(key, way[c]).he.x < 3.5 && way[c].x < 3.2) { if (at === 'up') lineAdvance(key, 'up'); lineTruckSet({ at, key, leg: c }); } });
     }
 async function lineRide(ctx, rig, to) {
       if (to > 1) { await wsBuildUpperAhead(to); workshopShowFloor(to, true); }

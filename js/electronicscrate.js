@@ -20,6 +20,7 @@ const LINE_CRATE_FLOOR = 0.144 * WSH_U;
 const LINE_PANELS = ['lid', 'front', 'side'];
 const LINE_REACH = 0.62;                // from his middle to a panel in his hands
 const LINE_LANE = WORKSHOP_SITE.d / 2 + 4.2;
+const LINE_OUT = 4.5;                   // (it stops that far out from there first: the road's drive ends up to 1 u beside its line, and between the rails it has to be straight)
 let lineBusy = false, lineCrateRt = null, lineOnForksObj = null;
 
 function lineName(key) { const d = WORKSHOP_MACHINES[key]; return d.short || d.name; }
@@ -94,11 +95,14 @@ function lineTick() {
 if (typeof perfEvery === 'function') perfEvery(5000, lineTick);
 
 // --- The crate on the pad ----------------------------------------------------------------------------------
-// Where things stand: he takes it from the same place the truck always stops at. The machine's front looks south (+z), the truck comes from the east
-function lineForkLoad(key) { const s = smtSize(key), half = { x: s.w / 2, z: s.d / 2 }; return { load: FL_SIZE_BACK + 0.13 + half.x, half }; }   // (13 cm clear of its side: the edge of the crate's floor is before the shanks)
+// Where things stand. The machine's front looks south (+z), the truck comes from the east
+// (8 cm clear of its side, the edge of the crate's floor is before the shanks; under a narrow one the tines end at its far side, short of the crate's wall)
+function lineForkLoad(key) { const s = smtSize(key), half = { x: s.w / 2, z: s.d / 2 }; return { load: Math.max(FL_SIZE_BACK + 0.13, FL_SIZE.forkTip - 0.02 - s.w) + half.x, half }; }
 const FL_SIZE_BACK = FL_SIZE.load - FL_SIZE.loadHalf.x;
 const LINE_PAD_LOAD = FL_SIZE.load;
-function lineCrateSpot(key) { const S = poCratePadSpot(); return { x: S.x + LINE_PAD_LOAD - lineForkLoad(key).load, y: S.y, z: S.z }; }
+// (its west side always in one line: a path lamp stands at the pad's north-west corner, and he leans the panels there)
+const LINE_CRATE_WEST = -0.38, LINE_CRATE_WALL = 0.137;
+function lineCrateSpot(key) { const S = poCratePadSpot(); return { x: SITE.poCratePad.x + LINE_CRATE_WEST + smtSize(key).w / 2 + LINE_CRATE_WALL, y: S.y, z: S.z }; }
 function lineForkLoadOn(key) {
       const old = { load: FL_SIZE.load, half: { ...FL_SIZE.loadHalf } }, L = lineForkLoad(key);
       FL_SIZE.load = L.load; FL_SIZE.loadHalf = { ...L.half };
@@ -289,7 +293,7 @@ async function lineForkTrip(key) {
         // to door 1, in line with where it goes down
         const p0 = lineRollAt(key, lineRollWay(key)[0]).machine, drop = { x: S.x + p0.x, z: S.z + p0.z + FL_SIZE.load, ry: Math.PI / 2 }, lane = { x: drop.x, z: S.z + LINE_LANE };
         const seat = state.riding === v.id;
-        if ((await driveVehicle(v, lane, `Carrying the ${name} to the Workshop's door 1`, { rotY: Math.PI / 2, stayIn: true, seated: seat })) === false) { await forkliftGetOff(v); return false; }
+        if ((await driveVehicle(v, { x: lane.x, z: lane.z + LINE_OUT }, `Carrying the ${name} to the Workshop's door 1`, { rotY: Math.PI / 2, stayIn: true, seated: seat })) === false || !(await forkliftCreepTo(v, { ...lane, ry: Math.PI / 2 }, 1.1, [L]))) { await forkliftGetOff(v); return false; }
         while (Math.abs(workshopTrip.liftY || 0) > 0.01) await keloNextFrame();   // (the platform comes down first)
         lineSay(`In at door 1 with the ${name}, onto the elevator`, 'Slowly. The pallet truck stands ready for it.');
         const truck = lineTruckObj;

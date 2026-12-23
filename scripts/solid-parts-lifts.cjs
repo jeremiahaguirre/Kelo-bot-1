@@ -28,6 +28,10 @@ const play = async ({ step, arg, wait, free, own: byHim, S: S0 }) => {
     home: async name => { own(name); receiveHeavyGoods(name); heavySync(true); const H = () => heavyThings.find(q => q.rec.name === name && q.group.parent); for (let i = 0; i < 300 && !H(); i++) await wait(100); if (!H()) return 'nothing came'; put(H().rec.x - 3, H().rec.z - 2); await idle(); for (let i = 0; i < 3 && H().rec.at !== 'home'; i++) { await heavyHome(); await idle(); } return H().rec.at === 'home' || 'still at ' + H().rec.at; },
     bring: async (name, x, z) => { state.isBusy = true; try { const H = await heavyBring(name, x, z); return H ? true : 'not brought'; } finally { state.isBusy = false; } },
     mega: async (id, n = 112) => { megaWhyNotNow = () => null; const p = { key: 'x', status: 'gathering', work: { hauled: {} } }; state.isPracticing = true; try { const r = await megaHaul(p, { title: 'probe' }, { m: { ask: '56 bags of concrete mix (80 lb)', haul: { n, unit: 'bags', pallet: 56, barrow: 2, hand: 1 } }, item: null }, 0, megaWorkSpot(MEGA_BUILDS.find(b => b.id === id))); return JSON.stringify([r, p.work.hauled, megaSetDown.filter(o => o.parent).length]); } finally { state.isPracticing = false; } },
+    // a machine of floor 2's line from its crate on the pad to its place, and the pallet truck home (js/electronicscrate.js)
+    line: async key => { if (!lineRecord()) { lineNewGame(); LINE_ORDER.forEach(k => { lineRecord()[k] = { at: 'placed' }; }); } lineRecord()[key] = { at: 'asked' }; wsDropModel(key); lineShow(); if (!lineCratePut(key)) return 'the pad is taken'; put(20, 6); await wait(1500);
+      let by = ''; { const m0 = vsMayMove; vsMayMove = (v, P, o) => { const h = m0(v, P, o); if (h) by = `${state.moodTitle}: ${h.name || h.id || ''} ${h.by && h.by.o ? solidPathOf(h.by.o) : ''} ${h.by && h.by.b ? h.by.b.map(q => q.toFixed(2)).join(' ') : ''} at ${P.x.toFixed(2)} ${P.z.toFixed(2)} ${P.rotY.toFixed(3)}`; return h; }; }
+      for (let n = 0; n < 4; n++) { await lineBringIn(); if (lineStep(key) === 'placed' && lineTruckAt().at === 'park') return true; await idle(); } return `NOT REACHED: ${lineStep(key)}, the truck ${JSON.stringify(lineTruckAt())}, held by ${by}`; },
     job: key => { const w = workshopState(), def = WORKSHOP_MACHINES[key]; w.kept = w.kept || {}; w.known[def.learnAs || key] = w.known[key] = { at: Date.now(), from: [] }; for (const k of jobNeeds(def, {})) { const q = WORKSHOP_SUPPLIES[k]; if (q && !supplyOwned(k)) { state.toolInventory.push(q.ask); w.kept[q.ask.toLowerCase()] = 1; } } return runMachineJob(key, {}); },
   };
   if (!indoorTrip.active) seat(v);
@@ -50,6 +54,7 @@ const play = async ({ step, arg, wait, free, own: byHim, S: S0 }) => {
 const HYD = 'A cast iron fire hydrant', GAS = 'A cylinder of argon gas', STOCK = 'A bundle of steel bar stock', WRAP = 'A roll of bale net wrap';
 const P = {
   l1: [['store'], ['store']], l2: [['up3']], l3: [['pd', 'E3'], ['down', 'E3']], l4: [['casting'], ['gone'], ['job', 'taurus']], l5: [['sheet'], ['bed']], l6: [['crate']], l7: [['haul']], l8: [['north']], l9: [['bay']],
+  l18: [['line', 'pcbmill']], l19: [['line', 'aoi']], l20: [['line', 'laser']],
   l10: [['weldpallet'], ['weld']], l16: [['weld']], l17: [['job', 'taurus']], l11: [['home', HYD], ['bring', HYD, 34, 2], ['home', WRAP]], l12: [['home', GAS], ['bring', GAS, 6, -14], ['home', STOCK]], l13: [['mega', 'observatory']], l14: [['mega', 'lighthouse']], l15: [['pd', 'A1'], ['pd', 'R1']]
 };
 module.exports = Object.fromEntries(Object.entries(P).map(([k, jobs]) => [k, { play, arg: { jobs }, extra: true, game: 4000 }]));

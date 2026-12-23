@@ -1081,7 +1081,10 @@ async function farmApproachStrip(v, a, dir) {
       const round = me && (traj === false || Math.hypot(a.x - state.botPos.x, a.z - state.botPos.z) < 60) && farmRoundPath(me, a, dir);
       if (round && (await follow(round))) return true;
       // From elsewhere: to a point short of the strip, where there is one with a clear way on to it, then lined up
-      const lead = !me ? null : [16, 11].map(d => ({ x: a.x - dir * d, z: a.z })).find(q => farmInSite(q.x - dir * me.len, q.z) && segmentClear(q.x, q.z, a.x, a.z, a));
+      // (with room to turn there: 2.6 u from the dryer's propane tank the tractor with the plough stood nose to it and got away no more,
+      // 'a clear approach to the field' at every first try on the middle field, 2026-12-23)
+      const leads = !me ? [] : [16, 11].map(d => ({ x: a.x - dir * d, z: a.z })).filter(q => farmInSite(q.x - dir * me.len, q.z) && segmentClear(q.x, q.z, a.x, a.z, a));
+      const lead = leads.find(q => farmTurnRoom(q, me.turnR)) || null, tight = leads.length > 0 && !lead;
       const lineUp = async () => {
         const now = riding(); let line = now && farmLineUpPath(now, a, dir);
         // (it stood across the end of the strip, 4 m from the fence, and set off on it like that: 'a clear run across the field', over and
@@ -1104,9 +1107,10 @@ async function farmApproachStrip(v, a, dir) {
         }
         return false;
       };
-      const across = traj === false || Boolean(round) || (state.botPos.x - a.x) * dir > 40;
+      const across = tight || traj === false || Boolean(round) || (state.botPos.x - a.x) * dir > 40;
       return across ? (await inside()) || outside() : (await outside()) || inside();
     }
+function farmTurnRoom(q, R) { return !worldObstacles.some(o => obstacleProbe(o, q.x, q.z).d < R); }
 const FARM_APPROACH_FROM = [[30, 0], [30, 14], [24, -14], [40, 22], [40, -22]];   // (units: on along the strip, and beside it)
 // Where a strip starts: so far in that what hangs behind the machine has room between the crop and the pens, the milk house or the fence.
 // (At the field's very edge the plough and the drill stood in the milk house, and no way there was clear.) At most 24 u: the sprayer is 16 m long
@@ -2233,7 +2237,7 @@ async function farmLandStep(key) {
             if (k <= 1 || s % k === 0 || s === 4) {
               // (the last stretch ends at the gate: on through it, the truck to one side in the yard, the grader behind it. The spots were in the
               // fence and by its post, one on top of the other, and the lane was never finished, 2026-12-23)
-              const last = S.id !== 'west' && idx === P.length - 1, at = last ? farmWorld(9, FARM_GATE_DM) : { x: P[idx][0], z: P[idx][1] }, by = last ? farmWorld(20, FARM_GATE_DM + 9) : { x: at.x, z: at.z + 3 };
+              const last = S.id !== 'west' && idx === P.length - 1, at = last ? farmWorld(9, FARM_GATE_DM) : { x: P[idx][0], z: P[idx][1] }, by = S.id !== 'west' ? farmWorld(20, FARM_GATE_DM + 9) : { x: at.x, z: at.z + 3 };   // (in the yard from the first stretch on: beside the grader's spot at the road's end, 3 u off, there is no room for both, BUG-388)
               // (a hand's width does not matter here: the grader stood 1 u beside its spot and tried again and again)
               const there = async (v, q, speed) => (await farmDrive(v, q, speed)) || (state.riding === v.id && Math.hypot(state.botPos.x - q.x, state.botPos.z - q.z) < 3);
               if (!(await there(truck, by)) || !(await there(g, at, 0.6))) return farmRouteWait('reaching the lane');

@@ -54,3 +54,11 @@ test('a light thing fades further than a dark one, so both are seen as little', 
   const THREE = require('../node_modules/three'), i = src.indexOf('function fcamFadeTo('), to = vm.runInNewContext('const FCAM_FADE_TO = 0.16; ' + src.slice(i, src.indexOf('\n}', i) + 2) + '; fcamFadeTo'), m = c => to(new THREE.MeshStandardMaterial({ color: c }));
   assert.ok(m(0xffffff) < 0.04); assert.ok(m(0x101010) > 0.14); assert.ok(m(0x1f7a35) > m(0xffffff) * 2); assert.equal(to({ color: { r: 1, g: 1, b: 1 }, map: {} }), 0.16);
 });
+
+test('BUG-424: what he works with never fades for his hands (pan, hob, lathe before him); a post behind him, a house in one mesh and things while he is idle do', () => {
+  const THREE = require('../node_modules/three'), i = src.indexOf('const FCAM_HAND_ON'), state = { isPracticing: true }, keloGroup = { position: { x: 0, y: 0, z: 0 }, rotation: { y: 0 } };
+  const ctx = vm.createContext({ Math, state, keloGroup, _fcamHand: [new THREE.Vector3(-0.3, 1.5, 0.7), new THREE.Vector3(0.3, 1.5, 0.7)] }); vm.runInContext(src.slice(i, src.indexOf('// What stands right before the lens')) + '; globalThis.go = b => fcamWorksWith({ box: b });', ctx);
+  assert.ok(ctx.go([0.2, 1.3, 0.8, 0.6, 1.4, 1.2]), 'the pan under his hand'); assert.ok(ctx.go([-0.6, 0, 1.2, 0.6, 1.1, 2]), 'the stove he stands at'); state.isWalking = true; assert.ok(ctx.go([-0.6, 0, 1.2, 0.6, 1.1, 2]), 'a step to the side is still the job');
+  assert.ok(!ctx.go([0.7, 0, -1, 0.82, 4, -0.88]), "a rack's post beside and behind him"); assert.ok(!ctx.go([-6, 0, -1, 6, 5, 9]), 'a whole house'); assert.ok(!ctx.go([-0.6, 0, 3, 0.6, 1.1, 4]), 'out of his reach');
+  state.isPracticing = false; assert.ok(!ctx.go([0.2, 1.3, 0.8, 0.6, 1.4, 1.2]), 'he does nothing');
+});

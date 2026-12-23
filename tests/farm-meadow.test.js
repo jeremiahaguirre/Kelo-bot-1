@@ -67,4 +67,12 @@ it('the header of the combine is no vehicle, and a save that made it one has it 
   const r = J(`const kind = n => (vehicleTypeFor(n) || {}).kind || null; state.farm = farmDefaultState(); state.vehicles = [{ id: 'h', name: FARM_IMPLEMENTS.header.ask, kind: 'combine' }, { id: 'c', name: FARM_MACHINES.combine.ask, kind: 'combine' }];
     const first = farmMachineOf('combine').id; farmHeaderNoVehicle(); return { header: kind(FARM_IMPLEMENTS.header.ask), combine: kind(FARM_MACHINES.combine.ask), first, left: state.vehicles.map(v => v.id), others: Object.values(FARM_IMPLEMENTS).filter(i => i.ask && vehicleTypeFor(i.ask)).length };`);
   assert.deepEqual(r, { header: null, combine: 'combine', first: 'c', left: ['c'], others: 0 });
+it('short of a strip he only goes to a spot with room to turn: not 2.6 u beside the dryer\'s propane tank, where the tractor with the plough stood for good', async () => {
+  const r = JSON.parse(await run(`(async () => { const kept = [farmDrive, farmLineUpPath, farmTurnPath, farmRoundPath, farmFollow, segmentClear, drvRiding, worldObstacles], to = [];
+    try { state.farm = farmDefaultState(); state.farm.site = { ...FARM_SITE_CANDIDATES.find(s => s.id === 'east'), y: 1.3 }; state.riding = 't'; state.botPos = { x: 346, z: -75 };
+      drvRiding = () => ({ len: 7.87, half: 2.04, turnR: 4.88 }); farmTurnPath = () => null; farmRoundPath = () => false; farmLineUpPath = () => null; farmFollow = async () => true; segmentClear = () => true; farmDrive = async (v, q) => { to.push([q.x, q.z]); return true; };
+      const go = async obs => { worldObstacles = obs; to.length = 0; await farmApproachStrip({ id: 't' }, { x: 444.8, z: -129.71 }, 1); return to[0]; };
+      return JSON.stringify({ tank: await go([{ x: 430.24, z: -129.36, hw: 0.96, hd: 2.4 }]), open: await go([]) }); }
+    finally { [farmDrive, farmLineUpPath, farmTurnPath, farmRoundPath, farmFollow, segmentClear, drvRiding, worldObstacles] = kept; state.riding = null; } })()`));
+  assert.ok(r.open[0] < 444.8, 'in the open: short of it ' + r.open); assert.ok(r.tank[0] > 444.8, 'beside the tank: into the field first ' + r.tank);
 });

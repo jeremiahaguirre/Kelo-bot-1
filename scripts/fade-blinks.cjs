@@ -1,0 +1,28 @@
+// How often does a thing blink in Follow while he stands at his work (BUG-424: the pan on the stove, 39 times)? Every fade that begins and every one that
+// ends is counted for each mesh, with how far it is from his nearer hand then. Nothing is drawn, the clock goes 1/30 s a frame.
+//   SITE=_site node scripts/fade-blinks.cjs cook|gouge|weld [hour] [balanced]     (ORBIT=1: the view goes once round him in 55 s, every angle; FROM=x,z: where he comes from)
+const path = require('path'), R = path.join(__dirname, '..'), { serve, boot } = require('./perf-lib.cjs'), [WHAT = 'cook', HOUR = '13', LEVEL = 'balanced'] = process.argv.slice(2);
+(async () => {
+  const srv = await serve(path.resolve(R, process.env.SITE || '_site')), { browser, page, errors } = await boot(srv, { level: LEVEL, seed: 11, settle: 1500, clock: true, width: 384, height: 216, nodraw: true });
+  const told = setInterval(() => page.evaluate(() => [state.moodTitle, window.__end, window.__work].join(' | ').slice(0, 200)).then(t => console.log('...', t), () => {}), 30000);
+  await page.evaluate(async ([WHAT, HOUR, FROM, ORBIT]) => { window.__stepMs = 1000 / 30; window.__warp = true; window.__end = null; window.__work = 0; window.__log = {};
+    decideNextAction = async () => {}; tryActivity = async () => false; agendaTick = goalsTick = runAutonomousLifeTick = runFamiliarRoutineTick = agendaLifeTick = () => false; noticeNewPlaces = async () => false; freeQueue.length = 0;
+    const cal = ensureCalendar(); cal.epoch -= ((+HOUR - worldNow().hour + 24) % 24) / 24 * WORLD_DAY_MS; applyTimeOfDay(); inSnow = () => false; state.cameraMode = 'follow';
+    const wait = ms => new Promise(q => setTimeout(q, ms)); buildWorkshop3D(); let free = 0; for (let i = 0; i < 1500 && free < 5; i++) { free = keloIsFree() && !state.isPracticing && !state.isWalking && !state.riding ? free + 1 : 0; await wait(200); }
+    const w = workshopState(); w.kept = w.kept || {}; for (const [k, d] of Object.entries(WORKSHOP_MACHINES)) { w.known[k] = w.known[d.learnAs || k] = { at: Date.now(), from: [] }; for (const s of jobNeeds(d, {})) { const q = WORKSHOP_SUPPLIES[s]; if (q && !supplyOwned(s)) { state.toolInventory.push(q.ask); w.kept[q.ask.toLowerCase()] = 1; } } }
+    const step = fcamFadeStep, was = new Map(), v = new THREE.Vector3(), b = new THREE.Box3(), nm = o => { const a = []; for (let p = o; p && p !== scene; p = p.parent) a.push(p.name || (p.userData && p.userData.machineKey) || p.type); return a.slice(0, 5).join('<') + ' ' + ((o.material && o.material.color) ? '#' + [].concat(o.material)[0].color.getHexString() : ''); };
+    const ON = { cook: /^Cooking/, gouge: /./, weld: /./ }[WHAT];
+    fcamFadeStep = (T, dt) => { step(T, dt); const at = !state.isWalking && (state.isPracticing || state.isBusy) && ON.test(state.moodTitle || ''); if (at) { __work += dt; if (ORBIT) { exploreCam.goal.yaw += dt * Math.PI * 2 / 55; fcamState.lastUserOrbitAt = Date.now(); } } if (WHAT === 'cook' && !at) return;
+      const seen = new Set(); for (const [o, f] of fcamFades) if (f.k > 0.4) seen.add(o);
+      const put = (o, k) => { b.setFromObject(o); const d = Math.min(...[keloLeftHand, keloRightHand].map(h => b.distanceToPoint(h.getWorldPosition(v)))), L = __log[o.uuid] || (__log[o.uuid] = { n: nm(o), in: 0, out: 0, blink: 0, gone: -1e9, near: 9, what: {} }); L[k]++; if (k === 'in' && __work - L.gone < 3) L.blink++; if (k === 'out') L.gone = __work; L.near = Math.min(L.near, +d.toFixed(2)); if (at) L.what[(state.moodTitle || '').slice(0, 40)] = (L.what[(state.moodTitle || '').slice(0, 40)] || 0) + 1; };
+      for (const o of seen) if (!was.has(o)) { was.set(o, 1); put(o, 'in'); } for (const o of [...was.keys()]) if (!seen.has(o)) { was.delete(o); put(o, 'out'); } };
+    const go = { cook: async () => { state.fishLog = [{ fish: 'kokanee', fate: 'kept', at: Date.now() }]; const p = PASTIME_SPOTS.stove, [dx, dz] = FROM; state.botPos = { x: p.x + dx, z: p.z + dz }; state.targetPos = { ...state.botPos }; keloGroup.position.x = p.x + dx; keloGroup.position.z = p.z + dz; keloSimSnap(); const j = jobMs; jobMs = k => (k === 'home.cook.meal' ? 60000 : j(k)); return cookAMeal(); },
+      gouge: () => runMachineJob('woodturning', {}), weld: () => { const t = 'Weld a steel boot scraper'; return typeof runWeldingJob === 'function' ? runWeldingJob(t) : weldPieceParts(t); } }[WHAT];
+    (async () => { try { __end = String(await go()); } catch (e) { __end = 'error ' + e.stack; } })();
+  }, [WHAT, HOUR, (process.env.FROM || "5,3").split(",").map(Number), Boolean(process.env.ORBIT)]);
+  const t0 = Date.now(), MAX = +(process.env.MAX || 240) * 1000; while (Date.now() - t0 < MAX && !(await page.evaluate(() => window.__end))) await new Promise(q => setTimeout(q, 500));
+  clearInterval(told); const r = await page.evaluate(() => ({ end: __end, work: __work, title: state.moodTitle, log: Object.values(__log) }));
+  const L = r.log.filter(q => q.in > 1 || q.near < 0.5).sort((x, y) => y.in - x.in); console.log(`${WHAT}: ended ${r.end} (${r.title}), ${r.work.toFixed(0)} s at work; fades begun ${r.log.reduce((n, q) => n + q.in, 0)}, on things at his hands (under 0.5 u) ${r.log.filter(q => q.near < 0.5).reduce((n, q) => n + q.in, 0)}, more than once: ${r.log.filter(q => q.in > 1).length} things; BLINKS (solid for less than 3 s between two fades) ${r.log.reduce((n, q) => n + q.blink, 0)}, at his hands ${r.log.filter(q => q.near < 0.5).reduce((n, q) => n + q.blink, 0)}; page errors ${errors.length}`);
+  for (const q of L.slice(0, +(process.env.TOP || 14))) console.log('  ', q.in, 'x, blinks', q.blink, q.n, 'hand', q.near, JSON.stringify(q.what).slice(0, 160));
+  await browser.close(); srv.close();
+})().catch(e => { console.error(e); process.exit(1); });

@@ -46,3 +46,9 @@ test('asked for its matrix while it is turned for a moment, and turned back: it 
   const T = await load(), root = new T.Scene(), a = new T.Group(), b = new T.Group(); root.add(a); a.add(b); b.position.x = 1; root.updateMatrixWorld();
   b.position.x = 9; b.updateMatrix(); b.position.x = 1; a.position.x = 2; root.updateMatrixWorld(); same(T, root, 'its parent moved'); assert.strictEqual(b.matrixWorld.elements[12], 3);
 });
+test('the scene is given a shorter list while Los Angeles is drawn (js/homeaway.js): what is not on it is left alone, and right again with the whole list', async () => {
+  const T = await load(), root = new T.Scene(), home = new T.Group(), part = new T.Group(), la = new T.Group(); root.add(home, la); home.add(part); root.updateMatrixWorld();
+  const all = root.children, m = T.Matrix4.prototype, f = m.multiplyMatrices; let c = 0; m.multiplyMatrices = function (...q) { c++; return f.apply(this, q); };
+  try { home.position.x = 3; la.position.x = 5; root.children = [la]; root.updateMatrixWorld(); root.updateMatrixWorld(); assert.strictEqual(c, 1, 'only what is on the list'); assert.strictEqual(la.matrixWorld.elements[12], 5); assert.strictEqual(home.matrixWorld.elements[12], 0); } finally { m.multiplyMatrices = f; root.children = all; }
+  root.updateMatrixWorld(); same(T, root, 'home again');
+});

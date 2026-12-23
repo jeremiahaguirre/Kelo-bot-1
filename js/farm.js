@@ -480,7 +480,8 @@ async function farmAtCoupling(v, key) {
       const way = async () => { const me = riding(); return me && far(p) < 90 && plan(me, null); };
       // No way from here: from a spot he knows of, or from the open ground ahead of it, or to one side, whence it backs round in one curve
       const R = (riding() || {}).turnR || 6, ahead = (d, side) => ({ x: p.x + Math.sin(h) * d + Math.cos(h) * side, z: p.z + Math.cos(h) * d - Math.sin(h) * side }), k = nose ? -1 : 1;
-      if (putting && FARM_DRIVE_IN[key] && far(p) < 90) { const me = riding(), path = me && await farmDriveInWay(me, key, { ...p, h }); if (path && (await go(path))) return true; }
+      if (putting && straight()) { farmImplState.coupling.near = true; return true; }   // (it is in its place already)
+      if (putting && FARM_DRIVE_IN[key] && far(p) < 90 && far(p) > 12) { const me = riding(), path = me && await farmDriveInWay(me, key, { ...p, h }); if (path && (await go(path))) return true; }
       const spots = ((putting ? FARM_RUN_IN : FARM_FETCH_FROM)[key] || []).map(q => ({ ...farmWorld(q[0], q[1]), a: q[2] === 4 ? 0 : q[2] ? -farmImplFacing('disc') : null })).concat([short, ahead(k * R * 1.5, 0), ahead(k * R * 1.4, -R * 1.2), ahead(k * R * 1.4, R * 1.2)]);
       // (short ways first, any after: a planned curve goes at a walking pace, 0.6 m/s backwards, up to a spot he just drives)
       for (const most of [FARM_WAY_SHORT, Infinity]) {
@@ -2238,7 +2239,8 @@ async function farmStrayHome(v) {
       if (vehicleTypeFor(v.name).mode === 'air') { if (typeof scheduleReturnHome === 'function') scheduleReturnHome(v); return farmRouteWait(`flying the ${what} home first, it stands on the farm's land`); }
       if (!(await farmFuelUp(v))) return farmFuelUp.why || { type: 'supply', label: `fuel for the ${what}` };
       farmSay(`Taking the ${what} home`, '🚗', `The ${what} stands right where the farm goes. Back to its place with it before I start.`);
-      const ok = await farmDrive(v, bay);
+      // (to the road first, where the farm's lane will leave it: straight home from the meadow it ran into the back of the plants and stayed there)
+      const [x, z] = farmLanePoints()[0], ok = (await farmDrive(v, { x, z })) && (await farmDrive(v, bay));
       await farmUnboard(v);
       return ok || farmRouteWait(`getting the ${what} off the farm's land`);
     }

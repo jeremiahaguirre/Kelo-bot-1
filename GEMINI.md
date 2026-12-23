@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 08:11 UTC: Vehicle looks #5 done (fix/vehicle-looks 1d46f27c; the rowboat's bow cured, looked at), #6 runs: heavy yard on High from +5.7 to under 3 %, live drives of combine, grader, dozer, bike, rowboat, then the LA vehicles, e-bike, scooter, mower, snow blower (sheet 4). TRAP: scripts/affected-tests.mjs in a shallow clone needs --base, otherwise it picks 0 tests and looks like a pass.
+
 - 2026-12-23 08:09 UTC: welding (fix/weld-look 66640306, NOT READY): Low now about +9 % over trial 83 and main (was +14 to +16; pairs ±3; processor only), the rest is the arc's light in every surface's shader; free hand, no bead on the table, leather and fine steel seen in MIG, TIG and stick not yet. If it does not come under 3 % soon: fix/weld-look-core without the dear light. RULER: a site against itself can read 5 to 10 % dearer in one browser; use fresh browsers and both starting orders.
 
 - 2026-12-23 08:07 UTC: farm (fix/farm-meadow d4ca7ac, NOT READY): main does not finish the field work either (ploughing gave up 5 of 5, spraying's first run too, old mountain farm). Six causes cured; on the moved farm plough, disc, seed, fertilize and spray seen done, some on a second try; harvest with the cart not to the end yet; the whole matrix runs.

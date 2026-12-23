@@ -21,6 +21,10 @@ describe('a leg off the grid for a machine', () => {
     const r = leg([{ x: 230, z: -153, hw: 0.3, hd: 50 }, { x: 230, z: -47, hw: 0.3, hd: 50 }].map((o, i) => ({ ...o, hd: 49.6 })).concat([]));
     assert.ok(r.way && r.least > 2.4, JSON.stringify(r));
   });
+  it('and it takes the gap, not a way with room for its tail far round the walls', () => {
+    const len = w => w.reduce((d, q, i) => d + Math.hypot(q.x - (i ? w[i - 1].x : 200), q.z - (i ? w[i - 1].z : -100)), 0), wall = far => [{ x: 230, z: -110 - far / 2, hw: 0.3, hd: far / 2 }, { x: 230, z: -53.2, hw: 0.3, hd: 50 }];
+    const r = leg(wall(100)); assert.ok(r.way && len(r.way) < 80 && r.least > 2.4, len(r.way) + ' ' + JSON.stringify(r));
+  });
   it('a wall close beside where it stands does not shut it in', () => {
     const r = leg([{ x: 200, z: -102, hw: 6, hd: 0.3 }]);
     assert.ok(r.way, JSON.stringify(r));

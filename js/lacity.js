@@ -884,7 +884,7 @@ function laWalkMapBuild(W) {
       (W.walkBlocks || []).forEach(b => block(b.x0, b.z0, b.x1, b.z1));
       // (a post's foot, 0.5 round, and a cell's half either side: no line between cell middles can brush it)
       const pr = 0.5 + C / 2;
-      [...(W.palmSpots || []), ...(W.lampSpots || [])].forEach(p => block(p.x - pr, p.z - pr, p.x + pr, p.z + pr));
+      [...(W.palmSpots || []), ...(W.lampSpots || []), ...(W.postSpots || [])].forEach(p => block(p.x - pr, p.z - pr, p.x + pr, p.z + pr));
       W.walkMap = M;
       return M;
     }
@@ -1055,6 +1055,12 @@ function laBuildStreetFurniture(W) {
         for (let z = s.a + 9; z < s.b - 4; z += laM(24)) { const x = s.x + sd * (H + SW - 0.6); if (clear(x, z)) spots.push({ x, z, r: sd > 0 ? -Math.PI / 2 : Math.PI / 2 }); }
         for (let z = s.a + 18; z < s.b - 6; z += laM(46)) { const x = s.x + sd * (H + 0.95); if (clear(x, z)) hydrants.push({ x, z, r: sd > 0 ? -Math.PI / 2 : Math.PI / 2 }); }
       }));
+      // (kept off by the walking map, as the palms' and lights' feet are: only the middles of its squares were looked at, and his line from one to
+      // the next brushed a bench or its bin. m: his half width and half a square)
+      const keep = (p, x0, z0, x1, z1) => { const m = 0.3 + LA_WALK_CELL / 2, c = Math.round(Math.cos(p.r)), s = Math.round(Math.sin(p.r)), xs = [x0 * c + z0 * s, x1 * c + z1 * s], zs = [z0 * c - x0 * s, z1 * c - x1 * s];
+        (W.walkBlocks = W.walkBlocks || []).push({ x0: p.x + Math.min(...xs) - m, x1: p.x + Math.max(...xs) + m, z0: p.z + Math.min(...zs) - m, z1: p.z + Math.max(...zs) + m }); };
+      spots.forEach(p => keep(p, -1.6, -0.4, 3.01, 0.4));
+      (W.postSpots = W.postSpots || []).push(...hydrants);
       // real park-bench sizes: seat top 0.47 m, back to 0.9 m, armrests 0.64 m (benches were 0.66 m to the seat)
       const seat = new THREE.BoxGeometry(2.0, 0.08, 0.5).translate(0, 0.43, 0), back = new THREE.BoxGeometry(2.0, 0.4, 0.06).translate(0, 0.7, -0.22);
       const legs = laMergeGeos([
@@ -1093,6 +1099,7 @@ function laBuildStreetFurniture(W) {
         const x = (s.a + s.b) / 2 + 7, z = s.z + H + SW - 0.6;
         // real size: 2.3 m clear under the canopy (3.68 units over the sidewalk), a 0.45 m bench seat
         const canopyU = LA_CURB + 3.68;
+        keep({ x, z, r: 0 }, -1.9, -0.65, 2.26, 0.75);
         laBox(g, 3.8, 0.12, 1.5, M.canopy, x, canopyU + 0.06, z);
         laBox(g, 3.6, canopyU - LA_CURB - 0.2, 0.06, M.glass, x, (canopyU + LA_CURB + 0.2) / 2, z + 0.68, { shadow: false });
         [-1.7, 1.7].forEach(dx => laBox(g, 0.1, canopyU - LA_CURB, 0.1, M.steel, x + dx, (canopyU + LA_CURB) / 2, z + 0.6));
@@ -1138,6 +1145,7 @@ function laBuildSignals(W) {
         q.setFromAxisAngle(up, r);
         m4.compose(v.set(c.x + sx * H, LA_CURB, c.z + sz * H), q, sc);
         pole.setMatrixAt(i, m4); arm.setMatrixAt(i, m4); head.setMatrixAt(i, m4);
+        (W.postSpots = W.postSpots || []).push({ x: v.x, z: v.z });   // (laWalkMapBuild: his way round a corner brushed the pole)
         if (k % 2 === 0) { lampR_NS.setMatrixAt(iNS, m4); lampA_NS.setMatrixAt(iNS, m4); lampG_NS.setMatrixAt(iNS, m4); iNS++; }
         else { lampR_EW.setMatrixAt(iEW, m4); lampA_EW.setMatrixAt(iEW, m4); lampG_EW.setMatrixAt(iEW, m4); iEW++; }
         i++;

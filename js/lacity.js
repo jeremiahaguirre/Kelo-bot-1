@@ -127,30 +127,34 @@ function* laBuildStreets(W) {
       W.streets.crossings = crossings;
       const nearX = (x, z) => crossings.some(c => Math.abs(c.x - x) < H + SW + 1 && Math.abs(c.z - z) < H + 0.5);
       const nearZ = (x, z) => crossings.some(c => Math.abs(c.z - z) < H + SW + 1 && Math.abs(c.x - x) < H + 0.5);
-      hs.forEach(s => {
+      for (const s of hs) {
+        yield;
         for (let x = s.a + 1; x < s.b - 1; x += 3) {
           if (nearX(x, s.z)) continue;
           [-0.12, 0.12].forEach(o => laBox(g, 2.9, 0.012, 0.1, M.yellow, x + 1.5, 0.066, s.z + o, { shadow: false }));
           if ((x | 0) % 6 < 3) [-1, 1].forEach(sd => laBox(g, 1.6, 0.012, 0.1, M.paint, x + 1.5, 0.066, s.z + sd * H / 2, { shadow: false }));
         }
-      });
-      vs.forEach(s => {
+      }
+      for (const s of vs) {
+        yield;
         for (let z = s.a + 1; z < s.b - 1; z += 3) {
           if (nearZ(s.x, z)) continue;
           [-0.12, 0.12].forEach(o => laBox(g, 0.1, 0.012, 2.9, M.yellow, s.x + o, 0.066, z + 1.5, { shadow: false }));
           if ((z | 0) % 6 < 3) [-1, 1].forEach(sd => laBox(g, 0.1, 0.012, 1.6, M.paint, s.x + sd * H / 2, 0.066, z + 1.5, { shadow: false }));
         }
-      });
+      }
       yield;
       // zebra crossings on all four sides of each crossing
-      crossings.forEach(c => {
+      for (const c of crossings) {
+        yield;
         [-1, 1].forEach(sd => {
           for (let k = -H + 0.5; k < H - 0.3; k += 1.0) {
             laBox(g, 0.55, 0.014, 2.0, M.paint, c.x + k + 0.25, 0.068, c.z + sd * (H + 1.3), { shadow: false });
             laBox(g, 2.0, 0.014, 0.55, M.paint, c.x + sd * (H + 1.3), 0.068, c.z + k + 0.25, { shadow: false });
           }
         });
-      });
+      }
+      yield;
       // sidewalks: a raised strip along both sides of each street, with a curb; cut at crossings
       const walkH = (x0, x1, z) => { if (x1 - x0 > 0.2) laBox(g, x1 - x0, C, SW, M.sidewalk, (x0 + x1) / 2, C / 2, z); };
       const walkV = (z0, z1, x) => { if (z1 - z0 > 0.2) laBox(g, SW, C, z1 - z0, M.sidewalk, x, C / 2, (z0 + z1) / 2); };
@@ -186,8 +190,11 @@ function* laBuildStreets(W) {
       stars.receiveShadow = true;
       g.add(stars);
       W.walkOfFame = { x0: hb.a.x, x1: hb.b.x, z0: hb.a.z, z1: hb.b.z };
+      yield;
       laPavingDetail(W, g, hs, vs, hb);
+      yield;
       laPaveBlocks(W, g);
+      yield;
       // the beach promenade (a boardwalk along the top of the sand) and the street back from the beach
       const pr = laPromenadePlan();
       laBox(g, pr.x1 - pr.x0, 0.2, pr.z1 - pr.z0, M.deck, (pr.x0 + pr.x1) / 2, laGroundLocal(pr.x1, 0) + 0.1, (pr.z0 + pr.z1) / 2);

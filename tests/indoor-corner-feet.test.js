@@ -34,6 +34,18 @@ function kelo() {
   return ctx;
 }
 
+// BUG-256: he stopped, or slowed before a corner, and in one frame his hips went 12 cm to the side or his back twisted by 15 degrees, his hands with them
+describe('Stops and corners: his hands never jump (BUG-256)', () => {
+  it('no palm more than 12 cm in a frame (it was 19), seen from his own body, wherever in a step he stops', () => {
+    const ctx = kelo();
+    const cm = JSON.parse(runInCtx(ctx, `JSON.stringify((() => { let most = 0, was = null; const v = [new THREE.Vector3(), new THREE.Vector3()], inner = one;
+      one = dt => { inner(dt); const now = [keloLeftHand, keloRightHand].map((h, i) => keloGroup.worldToLocal(h.getWorldPosition(v[i])).clone()); if (was) now.forEach((q, i) => { most = Math.max(most, q.distanceTo(was[i]) * keloGroup.scale.x * 100); }); was = now; };
+      for (let len = 2; len < 4; len += 0.17) go([0, len > 3 ? 0.8 : 1.57], 1 / 60, len);
+      return most; })())`));
+    assert.ok(cm < 12, `${cm.toFixed(1)} cm in one frame`);
+  });
+});
+
 describe('Indoor corners: his hips stay up and he arrives (BUG-160)', () => {
   it('his hips never sink more than a normal stride at any corner, at 60 and 25 frames a second', () => {
     const ctx = kelo();

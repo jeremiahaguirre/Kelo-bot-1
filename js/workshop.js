@@ -206,7 +206,8 @@ function layWeldKit(piece, parts) {
           o.quaternion.copy(homeQ);
           o.updateWorldMatrix(true, true);
           box.setFromObject(o); box.getSize(sz); box.getCenter(c).sub(piece.getWorldPosition(w));
-          o.position.copy(piece.worldToLocal(new THREE.Vector3(studio.x + WELD_STAGE.x - c.x, sy + stagedH + sz.y / 2 - c.y, studio.z + WELD_STAGE.front - sz.z / 2 - c.z)));
+          const G = weldStageAt(sz.x, sz.z, stagedH + sz.y);
+          o.position.copy(piece.worldToLocal(new THREE.Vector3(studio.x + G.x - c.x, sy + stagedH + sz.y / 2 - c.y, studio.z + G.front - sz.z / 2 - c.z)));
           stagedH += sz.y + 0.004;
           staged.push(o);
           continue;

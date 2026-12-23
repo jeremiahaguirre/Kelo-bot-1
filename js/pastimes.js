@@ -819,17 +819,17 @@ async function goSwimming(originLabel = 'Going for a Swim') {
         state.currentLocKey = 'custom';
         state.customPlaceName = 'the beach';
         state.microPose = 'normal';
-        state.targetPos = { x, z: 8.4 };
+        state.targetPos = { x, z: siteLakeZ(x, 8.4) };
         state.moodEmoji = '🏊';
         state.moodTitle = lesson ? 'Going for his first swimming lesson' : 'Going for a swim';
         state.speechBubble = lesson ? 'I read how to float: lie back, spread out, breathe slow. Let\'s try it where it\'s shallow.' : 'The water looks perfect today.';
         renderAllUI();
-        if (!(await walkThere({ x, z: 8.4 }, 'the beach'))) return false;
+        if (!(await walkThere({ x, z: siteLakeZ(x, 8.4) }, 'the beach'))) return false;
         state.isSwimming = true;
         if (lesson) {
           // The lesson: in the shallows, where his feet can still touch, practising floating
-          state.targetPos = { x, z: 10.6 };
-          if (!(await walkThere({ x, z: 10.6 }, 'the shallows'))) return false;
+          state.targetPos = { x, z: siteLakeZ(x, 10.6) };
+          if (!(await walkThere({ x, z: siteLakeZ(x, 10.6) }, 'the shallows'))) return false;
           state.isSwimLesson = true;
           state.moodTitle = 'Learning to float in the shallows';
           state.speechBubble = 'Lie back... spread my arms... kick slowly... I\'m floating! I\'m FLOATING!';
@@ -846,7 +846,7 @@ async function goSwimming(originLabel = 'Going for a Swim') {
         state.moodTitle = 'Swimming in the lake';
         state.speechBubble = lesson ? 'Now for real: out into the deep part!' : 'Stroke, stroke, breathe...';
         renderAllUI();
-        for (const p of [{ x: x + 1, z: 13.2 }, { x: x + 5, z: 13.6 }, { x: x + 4, z: 8.4 }]) {
+        for (const p of [[x + 1, 13.2], [x + 5, 13.6], [x + 4, 8.4]].map(([px, pz]) => ({ x: px, z: siteLakeZ(px, pz) }))) {
           state.targetPos = p;
           await waitForArrival(40000);
         }

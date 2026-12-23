@@ -1,0 +1,7 @@
+// ARG: { name, poses: [[x,z,h]..] } : what is in the way of this machine at each pose, by the planners' three questions
+window.__cut = 14000; const v = await REG(arg.name); for (let i = 0; i < 100 && !vsReady(); i++) await wait(200); await wait(3000);
+const L = [];
+for (const [x, z, h] of arg.poses) { put(v, [x, z, h - Math.PI / 2]); await wait(300); const m = vehicleMeshes[v.id], me = drvSize(v, m), s = { x, z, h }; me.v = me.v || v; const solid = rigGround(me, s, s), others = drvOtherVehicles(me), fp = manFootprint(me), fx = Math.sin(h), fz = Math.cos(h);
+  const T = drvTerrain(); let n = 0, o = 0; const why = {}; for (const [a, b] of fp) { const X = x + fx * a + fz * b, Z = z + fz * a - fx * b; if (solid(X, Z)) { n++; const i = drvCell(X, Z), k = (i >= 0 && T[i] ? 'terrain' + T[i] : i < 0 && drvOffGridGrade(X, Z) ? 'grade' : '') + (drvInTown(X, Z, false) ? ' town' : '') + ' ' + worldObstacles.filter(q => !q.parkedMachine && obstacleProbe(q, X, Z).d < RIG_WALL).map(q => `${q.name || q.kind || q.tag || ''}@${q.x.toFixed(1)},${q.z.toFixed(1)} ${(q.hw || q.r).toFixed(1)}x${(q.hd || 0).toFixed(1)}`).join(';'); why[k] = why[k] || [0, +X.toFixed(1), +Z.toFixed(1)]; why[k][0]++; } if (others.some(q => drvInBox(q, X, Z, 0.25))) o++; }
+  L.push(`${[x, z, h]} len ${me.len.toFixed(1)} cx ${me.cx} half ${me.half}: solid ${n} ${JSON.stringify(why)} others ${o} drawn ${vsPoseHits(v, x, z, h, me, 0)} room ${drvRoom(x, z, me)}`); }
+await say('log', '\n' + L.join('\n'));

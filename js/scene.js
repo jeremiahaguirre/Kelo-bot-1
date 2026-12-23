@@ -297,7 +297,7 @@ function initDiorama3D() {
             const pt = hits[0].point;
             const rx = Math.round(pt.x * 10) / 10;
             const rz = Math.round(pt.z * 10) / 10;
-            if (rz > 12) {
+            if (rz > siteShoreZ(rx) + 4.5) {
               splashOgopogo();
               return;
             }
@@ -394,12 +394,14 @@ function buildAlpineTerrainAndMountains3D() {
           c.lerp(rockB, (1 - snowHoldsOn(nrm.getY(i) + 0.12)) * 0.45);
           if (vy > 8.5) c.lerp(snowC, snowHoldsOn(nrm.getY(i)) * Math.min(1, (vy - 8.5) / 0.6 + 0.4));
         }
-        else if (vz > 8.2) c.setHex(0xc8b48c); // Sandy beach
+        else if (vz > siteShoreZ(vx) + 0.7) c.setHex(0xc8b48c); // Sandy beach
         else c.setHex(0x5d7d33).lerp(new THREE.Color(0x46662a), Math.max(0, wobble)).lerp(new THREE.Color(0x87884a), dry * 0.55); // Meadow grass, drier in patches
         // Grass thins into bare ground and scree where the slope starts to climb
         if (vy > 1.6 && vy <= 2.6) c.lerp(new THREE.Color(0x76705f), (vy - 1.6) / 1.0 * 0.7);
+        const beach = vy < 1 ? siteNewBeach(vx, vz, -3.4, -1.0) : 0;   // (the new land's beach, js/siteterrain.js)
+        if (beach > 0) c.lerp(siteBeachSand, beach);
         // His roads and paths (js/roads.js) are worn into the ground
-        if (vy < 2.6 && vz < 8.2) keloRoadColour(c, vx, vz);
+        if (vy < 2.6 && vz < SITE.southShore.maxZ) keloRoadColour(c, vx, vz);
         colors.push(c.r, c.g, c.b);
       }
       groundGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
@@ -458,7 +460,7 @@ function buildAlpineTerrainAndMountains3D() {
       scene.add(sailboatGroup);
 
       ogopogoGroup = buildSeaDragon3D();
-      ogopogoGroup.position.set(6, -0.2, 16.5);
+      ogopogoGroup.position.set(6, -0.2, 27);   // (off the end of the ferry pier)
       scene.add(ogopogoGroup);
 
       // Soaring Alpine Bird Flock
@@ -835,6 +837,10 @@ const ISLAND_MIN_X = -64, ISLAND_MAX_X = 90, ISLAND_HALF_Z = 48;
 // the far lands are a coarse mesh (cells 6 to 60 units, fine only where the field's edges blend) under
 // everything else out to FAR_LANDS: the runway field, the hills either side of it and the coast.
 const NORTH_PATCH = { minX: -6, maxX: 124, minZ: -180, maxZ: -48, cell: 1.5 };
+// The new shore past the island's own fine ground, as fine as it needs to be for a beach (the valley's tiles are 3 to 24 units)
+// (its north and east edges on lines every level of the tiles has a row of corners on: no trench beside it)
+const SHORE_PATCH = { minX: 90, maxX: 144, minZ: -12, maxZ: 40, cell: 0.75 };
+function inGroundPatch(x, z, pad = 0) { return inRectXZ(NORTH_PATCH, x, z, pad) || inRectXZ(SHORE_PATCH, x, z, pad); }
 const FAR_LANDS = { minX: SITE.far.minX, maxX: SITE.far.maxX, minZ: SITE.far.minZ, maxZ: 22 };
 const OUTER_LANDS_HALF = 170;
 // How far the far lands sink where the outer lands, the north patch or the island cover them
@@ -880,10 +886,10 @@ let siteValleyTiles = [], siteValleyMaterial = null;
 function siteValleyMeshes() { return siteValleyTiles.flatMap(t => t.levels).filter(Boolean); }
 function siteValleyTileGeometry(...a) { const steps = siteValleyTileSteps(...a); let r; do r = steps.next(); while (!r.done); return r.value; }
 // (row by row: a near tile took 25 to 90 ms in one frame as he went by)
-function* siteValleyTileSteps(x0, x1, z0, z1, step, heightAt, coarseBorder = false) {
+function* siteValleyTileSteps(x0, x1, z0, z1, step, groundAt, coarseBorder = false) {
       // (coarseBorder: the edge follows the ground sampled every 24 units, straight between, so the medium
       // and far levels of neighbouring tiles meet exactly; the near level keeps its true edge, under skirts)
-      const B = 24, edgeH = (x, z) => {
+      const cell = coarseBorder ? 24 : Math.max(3, step), heightAt = (x, z) => groundAt(x, z, cell), B = 24, edgeH = (x, z) => {
         if (x === x0 || x === x1) { const a = Math.floor((z - z0) / B) * B + z0, b = Math.min(z1, a + B), t = b > a ? (z - a) / (b - a) : 0; return heightAt(x, a) + (heightAt(x, b) - heightAt(x, a)) * t; }
         const a = Math.floor((x - x0) / B) * B + x0, b = Math.min(x1, a + B), t = b > a ? (x - a) / (b - a) : 0; return heightAt(a, z) + (heightAt(b, z) - heightAt(a, z)) * t;
       };
@@ -963,7 +969,7 @@ function siteValleyLodTick() {
     }
 // Building the missing near levels: nearest first, a few milliseconds a frame
 const siteValleyQueue = new Set();
-let siteValleyBuild = null;
+let siteValleyBuild = null, lakeWaterMesh = null;
 function siteValleyBuildLevel(t, k, geo = null) {
       if (t.levels[k] || !siteValleyBuild) return null;
       const B = siteValleyBuild;
@@ -1016,15 +1022,17 @@ function siteValleyBuildTick() {
         if (done) { siteValleyJob = null; siteValleyLodTick(); }
       }
     }
+// The ground the valley's tiles are made of, `cell` the size of the tile's cells. Under the island and the patches it only
+// matters at the seam; deeper in, it drops well below so holes and the pit stay open. (A whole cell in from the edge: with a
+// corner 4 units in sunk by 8, a 12 or 24-unit cell drew a trench up to 6 units deep along the outside, a dark band from above)
+function siteTileGround(x, z, cell = 3) {
+      const y = getAnalyticalGroundHeight(x, z), onIsland = islandContains(x, z);
+      if (!onIsland && !inGroundPatch(x, z)) return y;
+      return y - ((onIsland ? islandContains(x, z, cell) : inGroundPatch(x, z, cell)) ? 8 : 0.4);
+    }
 function buildOuterLands3D() {
       const lvl = typeof graphicsLevel !== 'undefined' && graphicsLevel ? graphicsLevel : 'balanced';
       const fine = lvl === 'high' ? 3 : lvl === 'fast' ? 6 : 4, V = SITE.valley;   // (the island's own 0.6-unit mesh carries the town's fine detail)
-      const heightAt = (x, z) => {
-        const inside = islandContains(x, z) || inRectXZ(NORTH_PATCH, x, z);
-        // Under the island (and the north patch) it only matters at the seam; deeper in, it drops well below so holes and the pit stay open
-        const nearSeam = islandContains(x, z) ? !islandContains(x, z, 3) : !inRectXZ(NORTH_PATCH, x, z, 3);
-        return inside ? getAnalyticalGroundHeight(x, z) - (nearSeam ? 0.4 : 8) : getAnalyticalGroundHeight(x, z);
-      };
       const size = 0;   // (the old 340-unit square's size; the sea below still measures from it)
       // The same textured ground as the island (js/realism.js), so the seam doesn't show
       siteValleyMaterial = terrainGroundMesh && terrainGroundMesh.material.userData.keloTerrain ? terrainGroundMesh.material : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
@@ -1039,7 +1047,7 @@ function buildOuterLands3D() {
         const steps = [rough ? 6 : fine, 12, 24];
         siteValleyTiles.push({ x0, x1, z0, z1, steps, shown: -1, wantD: Infinity, levels: [null, null, null] });
       }
-      siteValleyBuild = { heightAt, group: outer };
+      siteValleyBuild = { heightAt: siteTileGround, group: outer };
       // Far and middle levels of every tile up front; near level only where the camera starts
       siteValleyTiles.forEach(t => {
         siteValleyBuildLevel(t, 2); siteValleyBuildLevel(t, 1);
@@ -1065,6 +1073,7 @@ function buildOuterLands3D() {
       sea.receiveShadow = true;
       sea.rotation.x = -Math.PI / 2;
       sea.position.set((FAR_LANDS.minX + FAR_LANDS.maxX) / 2, -0.18, 6 + (seaDepth + 120) / 2); // starts at the shoreline, so it never shows through the valley
+      sea.name = 'theLake'; lakeWaterMesh = sea;   // (js/weather.js applyIceLook: not drawn under thick ice)
       scene.add(sea);
 
       // Pine forests on the far hills
@@ -1170,7 +1179,7 @@ function rangeSteps(a, b, step) {
 
 // The Workshop's pass over the range and its north yard: 1.5-unit cells (the island's own are 0.6),
 // so the cut slopes and the yard's edges look as they walk (getAnalyticalGroundHeight)
-let northPatchMesh = null;
+let northPatchMesh = null, shorePatchMesh = null;
 const northWorn = new THREE.Color(0x8a8070);
 function buildNorthPatch3D(material) {
       const P = NORTH_PATCH;
@@ -1191,6 +1200,11 @@ function buildNorthPatch3D(material) {
           return c;
         }, material);
       northPatchMesh.name = 'northPatch';
+      const Q = SHORE_PATCH;
+      shorePatchMesh = groundGridMesh(rangeSteps(Q.minX, Q.maxX, Q.cell), rangeSteps(Q.minZ, Q.maxZ, Q.cell), (x, z) => getAnalyticalGroundHeight(x, z), siteLandColour, material);
+      shorePatchMesh.name = 'northPatch shore';
+      siteGroundShadows(shorePatchMesh);
+      northPatchMesh.add(shorePatchMesh);   // (shown and hidden with it)
       siteGroundShadows(northPatchMesh);
       scene.add(northPatchMesh);
       // The paved roads over the pass and through the yard (js/roads.js)
@@ -1213,7 +1227,7 @@ function buildFarLands3D(material) {
       // field blends into the hills and along the coast)
       const xs = lines(F.minX, F.maxX, 60, 12, [[R.minX - b - 6, R.minX + 6], [R.maxX - 6, R.maxX + b + 6], [SITE.valley.minX - 200, SITE.valley.minX], [SITE.valley.maxX, SITE.valley.maxX + 200]]);
       const zs = lines(F.minZ, F.maxZ, 60, 12, [[R.minZ - b - 6, R.minZ + 6], [R.maxZ - b - 6, R.maxZ + 6], [SITE.valley.minZ - 200, SITE.valley.minZ], [-10, F.maxZ]]);
-      const under = (x, z) => siteInBox(SITE.valley, x, z, -3) || inRectXZ(NORTH_PATCH, x, z, 3) || islandContains(x, z);
+      const under = (x, z) => siteInBox(SITE.valley, x, z, -3) || inGroundPatch(x, z, 3) || islandContains(x, z);
       // (sunk well down where a finer mesh covers it: a 60-unit cell between a sunken point in the pass or
       // the yard and a high ridge point would otherwise slope up through the pass, the gap between the
       // north yard's buildings and the garage hall's floor; FAR_LANDS_SINK keeps every such slope under)
@@ -1615,7 +1629,9 @@ function buildCafe3D() {
       const reedMat = new THREE.MeshStandardMaterial({ color: 0x4d7c0f, roughness: 0.9 });
       reedMat.userData.solidPass = 'reeds bend aside';   // (js/solid.js)
       for (let rx = -34; rx <= 26; rx += 3.2) {
-        const rz = shoreZ + Math.sin(rx * 0.7) * 0.45, ry = getAnalyticalGroundHeight(rx, rz);
+        const rz = siteShoreZ(rx) + Math.sin(rx * 0.7) * 0.45;
+        if (shoreGroundEdge(rx + 0.2, rz) < 0.8 || Math.abs(rx - 24) < 3.6) continue;   // (none on the shore's gravel, nor where boats are launched)
+        const ry = getAnalyticalGroundHeight(rx, rz);
         const peb = new THREE.Mesh(new THREE.DodecahedronGeometry(0.22 + (Math.abs(rx) % 3) * 0.06, 0), pebMat);
         peb.scale.set(1.4, 0.45, 1.1); peb.position.set(rx, ry + 0.04, rz); peb.castShadow = false;
         streetProps.add(peb);
@@ -1687,7 +1703,7 @@ function buildNetNode3D() {
         const near = Math.hypot(p.x - TOWN_LOCATIONS.cyber.x, p.z - TOWN_LOCATIONS.cyber.z) < 2.6 || (typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.site && indoorTrip.site.key === 'interior-cyber');
         const now = performance.now(), dt = netDoorLast === null ? 1 / 60 : Math.min(0.1, (now - netDoorLast) / 1000);
         netDoorLast = now;
-        netDoorOpen += ((near ? 1 : 0) - netDoorOpen) * (1 - Math.exp(-6 * dt));
+        netDoorOpen = doorEase(netDoorOpen, near ? 1 : 0, 6 * dt);
         slideDoor.position.x = 1.3 - netDoorOpen * 0.78;
       };
       keloEveryFrame(netDoorFrame);   // (also when it is out of the picture: shut, it stops him, js/solid.js)
@@ -1784,7 +1800,7 @@ function buildPostOffice3D() {
         const near = Math.hypot(p.x - TOWN_LOCATIONS.post_office.x, p.z - TOWN_LOCATIONS.post_office.z) < 2.6 || (typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.site && indoorTrip.site.key === 'interior-post_office');
         const now = performance.now(), dt = poDoorLast === null ? 1 / 60 : Math.min(0.1, (now - poDoorLast) / 1000);
         poDoorLast = now;
-        poDoorOpen += ((near ? 1 : 0) - poDoorOpen) * (1 - Math.exp(-6 * dt));
+        poDoorOpen = doorEase(poDoorOpen, near ? 1 : 0, 6 * dt);
         poLeafL.position.x = -0.23 - poDoorOpen * 0.42;
         poLeafR.position.x = 0.23 + poDoorOpen * 0.42;
       };
@@ -2215,6 +2231,8 @@ function createPOILabelsDOM() {
       });
     }
 
+// A door on its way: k of what is left, and there when a tenth of a millimetre is left (it crept on for minutes, and nothing that keeps still things still could)
+function doorEase(at, to, k) { const d = to - at; return Math.abs(d) < 1e-4 ? to : at + d * (1 - Math.exp(-k)); }
 // The cafe's timber door hangs on its left side and swings in for him (it was one with the front, always shut, and he walked
 // through it). The leaf, its handle and the glass in it are taken out of the front's joined shapes and hung on a hinge.
 function cafeDoorHang(cafe) {
@@ -2254,7 +2272,7 @@ function cafeDoorHang(cafe) {
         const p = state.botPos || { x: 999, z: 999 }, at = TOWN_LOCATIONS.cafe, trip = typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.site;
         const near = Math.hypot(p.x - at.x, p.z - at.z) < 2.6 || Boolean(trip && trip.key === 'cafe'), now = performance.now(), dt = last === null ? 1 / 60 : Math.min(0.1, (now - last) / 1000);
         last = now;
-        open += ((near ? 1 : 0) - open) * (1 - Math.exp(-6 * dt));
+        open = doorEase(open, near ? 1 : 0, 6 * dt);
         hinge.rotation.y = open * 1.5;
       });
     }
@@ -2356,7 +2374,7 @@ function obstacleClearAt(x, z, pad = 0) {
 // Is a round patch `radius` across this spot open, dry, gentle ground with nothing solid on it?
 // opts.offLimits also keeps it off buildings' grounds, the town, the yard and the pit (landscape.js).
 function openGroundAt(x, z, radius = 2, opts = {}) {
-      if (x < WORLD_MIN_X + 2 || x > WORLD_MAX_X - 2 || z < WORLD_MIN_Z + 2 || z > WORLD_MAX_Z + 2 || !islandContains(x, z, 2)) return false;
+      if (x < WORLD_MIN_X + 2 || x > WORLD_MAX_X - 2 || z < WORLD_MIN_Z + 2 || z > Math.max(WORLD_MAX_Z + 2, siteShoreZ(x)) || !islandContains(x, z, 2)) return false;
       const h = getAnalyticalGroundHeight;
       for (const k of [0, 0.5, 1]) {
         const n = k ? 10 : 1;
@@ -2464,7 +2482,7 @@ function arrivalRadius(target) {
 const PATH_CELL = 0.75;
 // (the grid's cells stay where they were before the world grew north: its south-west corner is still
 // on the old -46 line's lattice, so every path in the valley is planned exactly as before)
-const PATH_MIN_X = WORLD_MIN_X - 2, PATH_MAX_X = WORLD_MAX_X + 2, PATH_MAX_Z = WORLD_MAX_Z + 4;
+const PATH_MIN_X = WORLD_MIN_X - 2, PATH_MAX_X = WORLD_MAX_X + 2, PATH_MAX_Z = Math.max(WORLD_MAX_Z + 4, SITE.southShore.maxZ + 3);
 const PATH_MIN_Z = -46 - 0.75 * Math.ceil((-46 - (WORLD_MIN_Z - 2)) / 0.75);
 const PATH_COLS = Math.ceil((PATH_MAX_X - PATH_MIN_X) / PATH_CELL);
 const PATH_ROWS = Math.ceil((PATH_MAX_Z - PATH_MIN_Z) / PATH_CELL);
@@ -2543,12 +2561,14 @@ function footNearGoal(x, z, to) { return Math.hypot(x - to.x, z - to.z) < FOOT_G
 function segmentInLake(ax, az, bx, bz, target) {
       if (az <= FOOT_LAKE_Z && bz <= FOOT_LAKE_Z) return false;
       const a = { x: ax, z: az }, b = { x: bx, z: bz };
-      const goal = target && Math.abs(target.x) < 900 ? target : b, lim = Math.min(footWetLimit(a, goal), footWetLimit(a, b));
-      if (lim === Infinity) return false;
+      // (two rules, each with its own end: the whole walk's, near its goal, and this leg's, near where the leg ends. The
+      // leg's limit with the goal's nearness refused every step along the ice's edge on a walk to somewhere far out on it)
+      const goal = target && Math.abs(target.x) < 900 ? target : b, lim = footWetLimit(a, goal), legLim = goal === b ? Infinity : footWetLimit(a, b);
+      if (lim === Infinity && legLim === Infinity) return false;
       const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.4);
       for (let i = 1; i < n; i++) {
-        const x = ax + (bx - ax) * i / n, z = az + (bz - az) * i / n;
-        if (footLakeDepth(x, z) >= lim && !footNearGoal(x, z, goal)) return true;
+        const x = ax + (bx - ax) * i / n, z = az + (bz - az) * i / n, d = footLakeDepth(x, z);
+        if ((d >= lim && !footNearGoal(x, z, goal)) || (d >= legLim && !footNearGoal(x, z, lim === Infinity ? b : goal))) return true;
       }
       return false;
     }
@@ -2752,6 +2772,7 @@ function pathRoadCells() {
       // frame of his first walk)
       KELO_ROAD_BOXES.forEach(b => {
         const w = b.r.w / 2, P = b.r.pts;
+        if (b.r.area) { for (let r = Math.max(0, Math.floor((b.minZ - PATH_MIN_Z) / PATH_CELL)); r < PATH_ROWS && PATH_MIN_Z + r * PATH_CELL < b.maxZ; r++) for (let c = Math.max(0, Math.floor((b.minX - PATH_MIN_X) / PATH_CELL)); c < PATH_COLS && PATH_MIN_X + c * PATH_CELL < b.maxX; c++) if (roadCentreDistance(b.r, PATH_MIN_X + (c + 0.5) * PATH_CELL, PATH_MIN_Z + (r + 0.5) * PATH_CELL) < w) pathRoadMask[r * PATH_COLS + c] = 1; return; }
         for (let i = 1; i < P.length; i++) {
           const [ax, az] = P[i - 1], [bx, bz] = P[i], dx = bx - ax, dz = bz - az, len2 = dx * dx + dz * dz || 1;
           const c0 = Math.max(0, Math.floor((Math.max(b.minX, Math.min(ax, bx) - w) - PATH_MIN_X) / PATH_CELL)), c1 = Math.min(PATH_COLS - 1, Math.floor((Math.min(b.maxX, Math.max(ax, bx) + w) - PATH_MIN_X) / PATH_CELL));
@@ -2777,7 +2798,7 @@ function pathOffGridLeg(from, to) {
       // A wider window when the way round lies outside the first one (a row of platforms end to end)
       let out = null;
       for (const pad of [6, 40, 160]) {
-        out = pathLegSearch(from, to, pad);
+        out = pathLegSearch(from, to, pad, PATH_CELL, pad < 160);
         if (!out.partial) return out.path;
       }
       currentPathPartial = true;
@@ -2793,17 +2814,42 @@ function* pathLegAhead(from, to) {
         const key = pathLegKey(p, q);
         if (pathLegsKept.some(k => k.key === key) || segmentClear(p.x, p.z, q.x, q.z, q)) continue;
         let out = null;
-        for (const pad of [6, 40, 160]) { out = yield* pathLegSteps(p, q, pad); if (!out.partial) break; }
+        for (const pad of [6, 40, 160]) { out = yield* pathLegSteps(p, q, pad, PATH_CELL, pad < 160); if (!out.partial) break; }
         pathLegsKept = [{ key, out }, ...pathLegsKept].slice(0, 6);
       }
     }
-function pathLegSearch(from, to, pad, fine = PATH_CELL) {
-      const steps = pathLegSteps(from, to, pad, fine);
+// Is there a way at all? Which open cells hang together with the start, asked before the search itself (BUG-258: the search
+// had to go through the whole grid, 45,000 cells, to say no, and once more over the fine one). A diagonal step needs both
+// cells beside it open, so going straight only finds the same cells. Returns null when the goal is among them, else the cell
+// among them nearest to the goal (as he always stopped there).
+const pathArea = { seen: null, list: null };
+function pathNearestReached(blocked, cols, rows, start, goal, outOf, h) {
+      const N = cols * rows, A = pathArea;
+      if (!A.seen || A.seen.length < N) { A.seen = new Uint8Array(N); A.list = new Int32Array(N); }
+      const seen = A.seen.fill(0, 0, N), list = A.list;
+      let n = 0;
+      list[n++] = start; seen[start] = 1;
+      for (const i of outOf) if (!seen[i]) { seen[i] = 1; list[n++] = i; }
+      for (let k = 0; k < n; k++) {
+        const i = list[k], c = i % cols;
+        if (i === goal) return null;
+        if (c > 0 && !seen[i - 1] && !blocked[i - 1]) { seen[i - 1] = 1; list[n++] = i - 1; }
+        if (c < cols - 1 && !seen[i + 1] && !blocked[i + 1]) { seen[i + 1] = 1; list[n++] = i + 1; }
+        if (i >= cols && !seen[i - cols] && !blocked[i - cols]) { seen[i - cols] = 1; list[n++] = i - cols; }
+        if (i + cols < N && !seen[i + cols] && !blocked[i + cols]) { seen[i + cols] = 1; list[n++] = i + cols; }
+      }
+      let best = start, bestH = h(start);
+      for (let k = 1; k < n; k++) { const d = h(list[k]); if (d < bestH) { bestH = d; best = list[k]; } }
+      return best;
+    }
+// (yes: only whether there is a way is wanted, the way to the nearest point is not)
+function pathLegSearch(from, to, pad, fine = PATH_CELL, yes = false) {
+      const steps = pathLegSteps(from, to, pad, fine, yes);
       let s = steps.next();
       while (!s.done) s = steps.next();
       return s.value;
     }
-function* pathLegSteps(from, to, pad, fine = PATH_CELL) {
+function* pathLegSteps(from, to, pad, fine = PATH_CELL, yes = false) {
       // The window: both ends plus every obstacle the straight line meets, with room to go round them
       let x0 = Math.min(from.x, to.x), x1 = Math.max(from.x, to.x), z0 = Math.min(from.z, to.z), z1 = Math.max(from.z, to.z);
       const len = Math.hypot(to.x - from.x, to.z - from.z), steps = Math.ceil(len / 0.3);
@@ -2839,10 +2885,15 @@ function* pathLegSteps(from, to, pad, fine = PATH_CELL) {
       const start = idx(from), goal = idx(to);
       blocked[start] = 0;
       if (!pointBlocked(to.x, to.z, to)) blocked[goal] = 0;
+      yield;
+      const near = pathNearestReached(blocked, cols, rows, start, goal, [], i => Math.hypot(cx(i % cols) - to.x, cz((i / cols) | 0) - to.z));
+      if (near !== null && (yes || near === start)) return { partial: true, path: [{ x: from.x, z: from.z }] };
+      yield;
+      // (no way: the way to the nearest cell he can get to)
+      const aim = near === null ? goal : near, ax = near === null ? to.x : cx(near % cols), az = near === null ? to.z : cz((near / cols) | 0);
       const g = new Float32Array(N).fill(Infinity), came = new Int32Array(N).fill(-1), closed = new Uint8Array(N);
       const hs = new Float64Array(N).fill(-1);   // (each cell's distance to the goal, worked out once)
-      const h = i => (hs[i] >= 0 ? hs[i] : (hs[i] = Math.hypot(cx(i % cols) - to.x, cz((i / cols) | 0) - to.z)));
-      yield;
+      const h = i => (hs[i] >= 0 ? hs[i] : (hs[i] = Math.hypot(cx(i % cols) - ax, cz((i / cols) | 0) - az)));
       const heapF = [], heapI = [];
       const push = (f, i) => {
         let k = heapF.length;
@@ -2868,15 +2919,12 @@ function* pathLegSteps(from, to, pad, fine = PATH_CELL) {
       };
       g[start] = 0;
       push(h(start), start);
-      let found = false, best = start, bestH = h(start);
       while (heapF.length) {
         if (++work % 400 === 0) yield;
         const cur = pop();
         if (closed[cur]) continue;
         closed[cur] = 1;
-        const hc = h(cur);
-        if (hc < bestH) { bestH = hc; best = cur; }
-        if (cur === goal) { found = true; break; }
+        if (cur === aim) break;
         const cc = cur % cols, cr = (cur / cols) | 0;
         for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
           if (!dr && !dc) continue;
@@ -2889,7 +2937,7 @@ function* pathLegSteps(from, to, pad, fine = PATH_CELL) {
           if (cost < g[n]) { g[n] = cost; came[n] = cur; push(cost + h(n), n); }
         }
       }
-      const end = found ? goal : best;
+      const found = near === null, end = aim;
       if (end === start) return { partial: !found, path: [found ? { x: to.x, z: to.z } : { x: from.x, z: from.z }] };
       const cells = [];
       for (let c = end; c !== -1 && c !== start; c = came[c]) cells.push({ x: cx(c % cols), z: cz((c / cols) | 0) });
@@ -2973,7 +3021,7 @@ function pathFiner(from, to, path) {
       // (a long way because the short one lies deep in snow is the right one)
       if (costs && pathSnowLine(from.x, from.z, to.x, to.z, costs) * PATH_FINE_RATIO > len) return path;
       if (!shut && (len < straight + PATH_FINE_LONGER || len < straight * PATH_FINE_RATIO)) return path;
-      const out = pathLegSearch(from, to, 8, PATH_FINE);
+      const out = pathLegSearch(from, to, 8, PATH_FINE, true);
       if (out.partial || (!shut && measure(out.path) > len - 2)) return path;
       currentPathPartial = false;
       return out.path;
@@ -3035,11 +3083,37 @@ function findPath(from, to) {
       }
       blocked[start] = 0;
       if (!pointBlocked(to.x, to.z, to)) blocked[goal] = 0;
+      // Out of his own cell, any neighbour he can step straight to by his own radius, even one only the
+      // extra margin or the corner rule keeps: by the dock he stood 0.57 u clear (his radius 0.55) with every
+      // cell round him closer than that and the one open diagonal cut off, and every walk gave up at once
+      // for about 10 real minutes (soak SEED 42)
+      const outOf = [];
+      for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+        const c = start % PATH_COLS + dc, r = ((start / PATH_COLS) | 0) + dr, n = r * PATH_COLS + c;
+        if ((!dr && !dc) || c < 0 || r < 0 || c >= PATH_COLS || r >= PATH_ROWS) continue;
+        const corner = dr && dc && (blocked[(r - dr) * PATH_COLS + c] || blocked[r * PATH_COLS + c - dc]);
+        if ((blocked[n] || corner) && segmentClear(from.x, from.z, cx(c), cz(r), to)) outOf.push(n);
+      }
+      const reached = pathNearestReached(blocked, PATH_COLS, PATH_ROWS, start, goal, outOf, i => Math.hypot(cx(i % PATH_COLS) - to.x, cz((i / PATH_COLS) | 0) - to.z));
+      const found = reached === null, end = found ? goal : reached;
+      if (!found) {
+        // (no way on this grid: a finer look first, and only then the way to the nearest cell he can get to)
+        currentPathPartial = true;
+        const near = pathFiner(from, to, []);
+        if (!currentPathPartial) return near;
+        // (round the water there is no way: through it as he used to go)
+        if (wet < Infinity) {
+          footLakeOff = true;
+          try { return findPath(from, to); } finally { footLakeOff = false; }
+        }
+        if (end === start) return [{ x: from.x, z: from.z }];
+      }
+      const ax = found ? to.x : cx(end % PATH_COLS), az = found ? to.z : cz((end / PATH_COLS) | 0);
       if (!pathBuf.g) { pathBuf.g = new Float32Array(N); pathBuf.came = new Int32Array(N); pathBuf.closed = new Uint8Array(N); }
       const g = pathBuf.g.fill(Infinity), came = pathBuf.came.fill(-1), closed = pathBuf.closed.fill(0);
       if (!pathBuf.h) pathBuf.h = new Float64Array(N);
       const hs = pathBuf.h.fill(-1);   // (each cell's distance to the goal, worked out once)
-      const h = i => (hs[i] >= 0 ? hs[i] : (hs[i] = Math.hypot(cx(i % PATH_COLS) - to.x, cz((i / PATH_COLS) | 0) - to.z)));
+      const h = i => (hs[i] >= 0 ? hs[i] : (hs[i] = Math.hypot(cx(i % PATH_COLS) - ax, cz((i / PATH_COLS) | 0) - az)));
       // Binary heap of [f, cell]
       const heapF = [], heapI = [];
       const push = (f, i) => {
@@ -3067,14 +3141,11 @@ function findPath(from, to) {
       };
       g[start] = 0;
       push(h(start), start);
-      let found = false, best = start, bestH = h(start);
       for (let iter = 0; heapF.length && iter < N * 4; iter++) {
         const cur = pop();
         if (closed[cur]) continue;
         closed[cur] = 1;
-        const hc = h(cur);
-        if (hc < bestH) { bestH = hc; best = cur; }
-        if (cur === goal) { found = true; break; }
+        if (cur === end) break;
         const cc = cur % PATH_COLS, cr = (cur / PATH_COLS) | 0;
         for (let dr = -1; dr <= 1; dr++) {
           for (let dc = -1; dc <= 1; dc++) {
@@ -3084,11 +3155,7 @@ function findPath(from, to) {
             const n = nr * PATH_COLS + nc;
             if (closed[n]) continue;
             const corner = dr && dc && (blocked[cr * PATH_COLS + nc] || blocked[nr * PATH_COLS + cc]);
-            // Out of his own cell, any neighbour he can step straight to by his own radius, even one only the
-            // extra margin or the corner rule keeps: by the dock he stood 0.57 u clear (his radius 0.55) with every
-            // cell round him closer than that and the one open diagonal cut off, and every walk gave up at once
-            // for about 10 real minutes (soak SEED 42)
-            const stepOut = cur === start && (blocked[n] || corner) && segmentClear(from.x, from.z, cx(nc), cz(nr), to);
+            const stepOut = cur === start && outOf.includes(n);
             if (blocked[n] && !stepOut) continue;
             // No cutting corners between two blocked cells
             if (corner && !stepOut) continue;
@@ -3101,16 +3168,7 @@ function findPath(from, to) {
           }
         }
       }
-      const end = found ? goal : best;
-      if (!found) currentPathPartial = true;
-      if (!found && wet < Infinity) {
-        // (round the water there is no way: a finer look, then through it as he used to go)
-        const near = pathFiner(from, to, []);
-        if (!currentPathPartial) return near;
-        footLakeOff = true;
-        try { return findPath(from, to); } finally { footLakeOff = false; }
-      }
-      if (end === start) return pathFiner(from, to, [found ? { x: to.x, z: to.z } : { x: from.x, z: from.z }]);
+      if (end === start) return pathFiner(from, to, [{ x: to.x, z: to.z }]);
       const cells = [];
       for (let c = end; c !== -1 && c !== start; c = came[c]) cells.push({ x: cx(c % PATH_COLS), z: cz((c / PATH_COLS) | 0) });
       cells.reverse();
@@ -3126,7 +3184,7 @@ function findPath(from, to) {
         smooth.push(cells[k]);
         anchor = cells[k]; along = leg;
       }
-      return pathFiner(from, to, smooth);
+      return found ? pathFiner(from, to, smooth) : smooth;
     }
 
 // Stuck watch: little progress toward the waypoint for a while means the path is planned again;
@@ -3738,7 +3796,7 @@ function animateDiorama() {
           weldingSparks.visible = false;
           if (miningDebrisParticles) miningDebrisParticles.visible = false;
           forgeArcLight.intensity = 0;
-        } else if (state.currentLocKey === 'shoreline' && Math.hypot(state.botPos.x - 4.2, state.botPos.z - 10.2) < 2.2) {
+        } else if (state.currentLocKey === 'shoreline' && Math.hypot(state.botPos.x - 4.2, state.botPos.z - TOWN_LOCATIONS.shoreline.z) < 2.2) {
           // Sitting on the flat shoreline stones, knees up, leaning back on his hands: he lowers himself
           // down and gets back up with the clip (js/kelo-clips.js), so his root stays on the ground
           keloGroup.position.set(state.botPos.x, groundY, state.botPos.z);
@@ -3792,6 +3850,7 @@ function animateDiorama() {
 
       // The last check on where he is this frame, whoever moved him: never in something solid (js/solid.js)
       if (typeof solidFrame === 'function') solidFrame();
+      if (typeof lsCartFrame === 'function') lsCartFrame();   // (and what he pushes: js/liftsolid.js)
       if (typeof updateCarriedObject === 'function') updateCarriedObject(t);
       if (typeof updateHobbyProps === 'function') updateHobbyProps(t);
       // Setting up and welding at the studio, or working at the bench (js/welding.js, js/workbench.js)

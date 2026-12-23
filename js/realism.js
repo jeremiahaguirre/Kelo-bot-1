@@ -781,7 +781,7 @@ window.addEventListener('DOMContentLoaded', () => {
 // the real sky, see-through shallows over the sand, deep blue-green further out, and foam at the edge.
 // How deep the water is comes from a small depth map baked from the lake bed.
 let seaMaterial = null, seaDepthTexture = null, seaDepthSig = '';
-const SEA_DEPTH_BOX = { x: -100, z: 6, w: 200, d: 36, cols: 320, rows: 96 };
+const SEA_DEPTH_BOX = { x: -100, z: 6, w: 240, d: 36, cols: 384, rows: 96 };
 
 // opts (another world's water, js/lalook.js): { depthTexture, depthBox: Vector4 } — its own depth map; the
 // lake's material, depth map and re-bake are left alone. Without opts: the lake, as always.
@@ -802,6 +802,7 @@ function makeRealisticWaterMaterial(opts = null) {
         depthBox: { value: own ? opts.depthBox.clone() : new THREE.Vector4(SEA_DEPTH_BOX.x, SEA_DEPTH_BOX.z, SEA_DEPTH_BOX.w, SEA_DEPTH_BOX.d) },
         shallowColor: { value: new THREE.Color(0x5f9c94) },
         deepColor: { value: new THREE.Color(0x06222c) },
+        waterDeepA: { value: own ? 0.93 : 1 },   // (the lake's own bed ends out there: nothing shows through deep water)
         waterTime: { value: 0 },
         waterRain: { value: 0 },
         waterRipples: { value: 0 },
@@ -814,7 +815,7 @@ function makeRealisticWaterMaterial(opts = null) {
           '#include <project_vertex>\n\tvKeloW = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
         shader.fragmentShader = `varying vec3 vKeloW;
 uniform sampler2D waterNormals; uniform sampler2D depthMap; uniform vec4 depthBox;
-uniform vec3 shallowColor; uniform vec3 deepColor; uniform float waterTime; uniform float waterRain; uniform float waterRipples;
+uniform vec3 shallowColor; uniform vec3 deepColor; uniform float waterDeepA; uniform float waterTime; uniform float waterRain; uniform float waterRipples;
 uniform vec4 waterWakes[4];
 // Raindrop rings: one drop per cell at a time, somewhere new each time, a ring that spreads and fades.
 // Returns the slope of the water there (added to the ripple normals).
@@ -878,7 +879,7 @@ vec3 keloWakeSample( vec2 p, float t ) {
 	diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.8, 0.84, 0.84 ), keloFoam * 0.6 );
 	// Fresnel: clear looking down into the shallows, a solid mirror toward the horizon
 	float keloGraze = pow( 1.0 - clamp( normalize( cameraPosition - vKeloW ).y, 0.0, 1.0 ), 4.0 );
-	diffuseColor.a = clamp( mix( mix( 0.93, 0.32, keloShallow ), 1.0, keloGraze * 0.75 ) + keloFoam * 0.6, 0.0, 1.0 );`)
+	diffuseColor.a = clamp( mix( mix( mix( 0.93, waterDeepA, smoothstep( 3.0, 5.8, keloDepth ) ), 0.32, keloShallow ), 1.0, keloGraze * 0.75 ) + keloFoam * 0.6, 0.0, 1.0 );`)
           .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor = mix( roughnessFactor + 0.16 * waterRain, 0.8, keloFoam );')
           .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 	vec2 keloW2 = vKeloW.xz;
@@ -919,8 +920,9 @@ function bakeSeaDepth() {
           const x = b.x + (i + 0.5) / b.cols * b.w;
           const inside = islandContains(x, z);
           const bed = inside ? getAnalyticalGroundHeight(x, z) : outerTerrainHeight(x, z);
-          const depth = Math.max(0, Math.min(8, -0.18 - bed));
-          data[(j * b.cols + i) * 4] = Math.round(depth / 8 * 255);
+          // (outside the map the lake counts as 8 deep: the last 9 units go over into that, or its edge was a line on the water)
+          const depth = Math.max(0, Math.min(8, -0.18 - bed)), out = siteSmooth((z - (b.z + b.d - 9)) / 8.5);
+          data[(j * b.cols + i) * 4] = Math.round((depth + (8 - depth) * out) / 8 * 255);
         }
       }
       seaDepthTexture.needsUpdate = true;
@@ -1067,7 +1069,7 @@ vec3 keloTex2( sampler2D m, vec2 uv, float k ) {
 		if ( kThin > 0.0 ) kBits += 0.3 * sin( vKeloW.x * 0.83 + 2.1 * sin( vKeloW.z * 0.57 ) ) * sin( vKeloW.z * 1.13 + 1.7 * sin( vKeloW.x * 0.71 ) );
 		float kOn = keloSnow * ( 0.18 + 0.82 * smoothstep( 0.68, 0.82, kUp ) ) * mix( 0.6, 1.0, smoothstep( 0.8, 0.97, kUp ) );
 		kOn *= 1.0 - kThin * smoothstep( 0.75, 1.15, kBits + kThin * 0.25 );
-		kOn *= 1.0 - smoothstep( 4.5, 7.8, vKeloW.z ); // (the shore)
+		kOn *= 1.0 - smoothstep( -3.0, 0.3, vKeloW.z - ${typeof siteShoreGlsl === 'function' ? siteShoreGlsl('vKeloW.x', 'vKeloW.z') : '7.5'} ); // (the shore)
 		wGrass *= 1.0 - kOn; wSand *= 1.0 - kOn; wDirt *= 1.0 - kOn; wRock *= 1.0 - kOn; wSnow = mix( wSnow, 1.0, kOn );
 		diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.855, 0.88, 0.913 ), kOn );
 	}
@@ -1399,7 +1401,7 @@ function grassGroundColour(x, z, out) {
         if (typeof siteLandColour !== 'function' || typeof SITE === 'undefined' || !siteInBox(SITE.valley, x, z)) return null;
         const h = getAnalyticalGroundHeight(x, z);
         if (Math.abs(getAnalyticalGroundHeight(x + 1, z) - h) > 0.7 || Math.abs(getAnalyticalGroundHeight(x, z + 1) - h) > 0.7) return null;
-        if (SEASON_SNOW.value > 0.5 && z < 7) return out.setHex(0xeef1f5);   // (under the snow)
+        if (SEASON_SNOW.value > 0.5 && z < siteShoreZ(x) - 0.5) return out.setHex(0xeef1f5);   // (under the snow)
         return siteLandColour(out, x, h, z);
       }
       const i = ix + g.cols * iz;
@@ -1610,7 +1612,7 @@ function updateGrassTufts() {
     const mistMat = new THREE.MeshBasicMaterial({ color: 0xf1f5f9, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
     for (let i = 0; i < 4; i++) {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(24 + i * 4, 5.5).rotateX(-Math.PI / 2), mistMat);
-      m.position.set(-18 + i * 12, wl + 0.45 + i * 0.12, 14 + (i % 2) * 5);
+      m.position.set(-18 + i * 12, wl + 0.45 + i * 0.12, Math.max(...[-1, 0, 1].map(k => siteShoreZ(-18 + i * 12 + k * (12 + i * 2)))) + 6.5 + (i % 2) * 5);
       mistGroup.add(m);
     }
     mistGroup.userData.mat = mistMat;

@@ -943,9 +943,9 @@ async function weldWalkTo(spotKey) {
       // weld spot is left free)
       if (!(await waitForArrival(40000)) && !(await keloGoTo({ x: w.x, z: w.z }, 40000, 2))) { console.warn('weld: could not reach', spotKey); weldRig.at = null; return false; }
       const from = { ...state.botPos };
-      const t0 = Date.now();
-      while (Date.now() - t0 < 350) {
-        const k = Math.min(1, (Date.now() - t0) / 350);
+      const ran = keloClock();
+      for (let k = 0; k < 1;) {
+        k = Math.min(1, ran() / 350);
         state.botPos = { x: from.x + (w.x - from.x) * k, z: from.z + (w.z - from.z) * k };
         state.targetPos = { ...state.botPos };
         await keloNextFrame();
@@ -964,9 +964,9 @@ async function weldTurnTo(face) {
       const trip = typeof indoorTrip !== 'undefined' && indoorTrip.active;
       const start = keloGroup ? keloGroup.rotation.y : face;
       const d = Math.atan2(Math.sin(face - start), Math.cos(face - start));
-      const ms = Math.abs(d) / WELD_TURN_SPEED * 1000, t0 = Date.now();
+      const ms = Math.abs(d) / WELD_TURN_SPEED * 1000, ran = keloClock();
       const set = f => { weldRig.face = f; if (trip) indoorTrip.rotY = f; else state.botRotY = f; };
-      while (Date.now() - t0 < ms) { set(start + d * Math.min(1, (Date.now() - t0) / ms)); await keloNextFrame(); }
+      for (let k = 0; k < 1;) { k = ms > 0 ? Math.min(1, ran() / ms) : 1; set(start + d * k); await keloNextFrame(); }
       set(face);
     }
 
@@ -1283,9 +1283,9 @@ async function prepareWeldingStation(plan) {
 async function weldSetDown(h, worldAt, ms = 900, turnTo = null) {
       const obj = h.obj;
       const from = obj.quaternion.clone();
-      const t0 = Date.now(), dist = Math.max(0.05, weldPalmWorld(new THREE.Vector3(), h.side === 'left' ? keloLeftHand : keloRightHand).add(h.off).distanceTo(worldAt));
+      const ran = keloClock(), dist = Math.max(0.05, weldPalmWorld(new THREE.Vector3(), h.side === 'left' ? keloLeftHand : keloRightHand).add(h.off).distanceTo(worldAt));
       const travel = dist / WELD_HAND_SPEED * 1000 + 150;
-      if (turnTo) h.turn = o => o.quaternion.slerpQuaternions(from, turnTo, Math.min(1, (Date.now() - t0) / travel));
+      if (turnTo) h.turn = o => o.quaternion.slerpQuaternions(from, turnTo, Math.min(1, ran() / travel));
       await weldReach(v => v.copy(worldAt).sub(h.off), ms, { side: h.side, keep: true });
       weldLetGo(obj);
       if (turnTo) obj.quaternion.copy(turnTo);
@@ -1346,14 +1346,14 @@ async function weldRunBead(ms, onU = () => {}, label = '') {
       await weldHoodDown();
       await weldTorchThere(0);
       weldStrike(true);
-      const t0 = Date.now(), n = weldRippleCount(), d = new THREE.Vector3();
+      const ran = keloClock(), n = weldRippleCount(), d = new THREE.Vector3();
       let last = -1, lastSay = 0;
-      while (Date.now() - t0 < ms) {
-        const u = Math.min(1, (Date.now() - t0) / ms);
+      while (ran() < ms) {
+        const u = Math.min(1, ran() / ms);
         weldRig.pose.u = u;
         if (label && Date.now() - lastSay > 5000 && typeof wsGameTime === 'function') {
           lastSay = Date.now();
-          state.moodTitle = `${label} · ${wsGameTime(ms - (Date.now() - t0))} left`.slice(0, 60);
+          state.moodTitle = `${label} · ${wsGameTime(ms - ran())} left`.slice(0, 60);
           renderAllUI();
         }
         const k = Math.floor(u * n);
@@ -1396,9 +1396,9 @@ async function weldGrind(seams, msEach, onPallet = false) {
         let u = 0;
         const pose = { kind: 'reach', side: 'right', grip: 1, left, target: v => weldSeamAt(u, v).add(_weldV2.set(0, 0.008, 0)).sub(h.off) };
         weldRig.pose = pose;
-        const t0 = Date.now();
-        while (Date.now() - t0 < msEach) {
-          u = Math.min(1, (Date.now() - t0) / msEach);
+        const ran = keloClock();
+        while (ran() < msEach) {
+          u = Math.min(1, ran() / msEach);
           P.grinder.getWorldPosition(at);
           weldRig.grindAt = at;
           // (only where the disc really is on the weld: the hand may still be on its way)
@@ -1442,11 +1442,11 @@ async function weldPaintParts(piece, onPallet = false) {
       for (const o of list) {
         box.setFromObject(o); box.getCenter(c); box.getSize(sz);
         const x = c.x - WELD_STUDIO.x - 0.2; await weldWalkTo(onPallet ? { x: Math.max(WELD_PALLET.x - 0.7, Math.min(WELD_PALLET.x + 0.7, x)), z: WELD_SPOTS.pallet.z, face: Math.PI, key: 'paint' } : { x: Math.max(-0.9, Math.min(1.1, x)), z: weldGrindStand(box.max.z - WELD_STUDIO.z + 0.12), face: Math.PI, key: 'paint' });
-        const ms = 2600, t0 = Date.now(), at = v => { const k = Math.min(1, (Date.now() - t0) / ms); return v.set(c.x + Math.sin(k * Math.PI * 5) * sz.x * 0.35, box.max.y - k * sz.y * 0.8 - 0.15, box.max.z + 0.30).sub(h.off); };
+        const ms = 2600, ran = keloClock(), at = v => { const k = Math.min(1, ran() / ms); return v.set(c.x + Math.sin(k * Math.PI * 5) * sz.x * 0.35, box.max.y - k * sz.y * 0.8 - 0.15, box.max.z + 0.30).sub(h.off); };
         weldRig.pose = { kind: 'reach', side: 'right', grip: 0.75, target: at };
-        let k = 0, last = Date.now(); const end = last + 9000;
+        let k = 0, last = 0;
         while (k < 1) { // (colour only while the can is before it)
-          const now = Date.now(), near = Math.hypot(can.getWorldPosition(_weldV).x - c.x, _weldV.z - box.max.z - 0.30) < sz.x * 0.5 + 0.2; if (near || now > end) k += (now - last) / ms; last = now;
+          const now = ran(), near = Math.hypot(can.getWorldPosition(_weldV).x - c.x, _weldV.z - box.max.z - 0.30) < sz.x * 0.5 + 0.2; if (near || now > 9000) k += (now - last) / ms; last = now;
           weldPaintTo(o, Math.min(1, k)); if (weldRig.mist) { weldRig.mist.visible = near; } await keloNextFrame();
         }
       }

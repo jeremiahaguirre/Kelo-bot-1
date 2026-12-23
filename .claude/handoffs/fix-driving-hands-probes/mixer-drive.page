@@ -1,0 +1,15 @@
+// The mixer's drive for a pour, out and home, without the work: plant bay -> each pour stop -> its own bay. ONLY=__ONLY__ of the seeds (0-3 paths, 4-5 pads)
+const ONLY=__ONLY__;
+readyToOperate=()=>true;ensureAggregatePlantState();state.batchPlant.stage='done';
+await settled();const v=await REG('A concrete mixer truck');for(let i=0;i<100&&!keloCabOf(vehicleMeshes[v.id]);i++)await sleep(100);await sleep(1500);
+const NQ=['route','loop-none','reverse','forward','plan','manoeuvre-done'];let quiet=false;
+const on=drvNote;drvNote=function(w,e){if(!NQ.includes(w)&&!quiet)log('   note',w,JSON.stringify(e||{}).slice(0,200),'at',R(state.botPos.x,1),R(state.botPos.z,1),R(state.botRotY));return on.apply(this,arguments);};
+const wg=walkGiveUp;walkGiveUp=function(w){log('GIVEUP',w,R(state.botPos.x),R(state.botPos.z));return wg.apply(this,arguments);};
+let town=0,body=0,first=null,L=null,VJ=[];const S=()=>drvSize(v,vehicleMeshes[v.id]);
+keloFrameHooks.push({fn:()=>{const m=vehicleMeshes[v.id];if(!m||state.riding!==v.id){L=null;return;}const p=m.position,a=m.rotation.y,d=S(),n=performance.now();if(L){const q=Math.hypot(p.x-L.x,p.z-L.z);if(q>0.3&&q/Math.max(16,n-L.t)*1000>26)VJ.push([T(),R(q),Math.round(n-L.t)]);}L={x:p.x,z:p.z,t:n};
+ if(inTownNoVehicles(p.x,p.z,0))town++;let deep=0;for(const f of[-.5,-.25,0,.25,.5])for(const s of[-1,1]){const u=d.cx+f*d.len,x=p.x+Math.cos(a)*u+Math.sin(a)*s*d.half,z=p.z-Math.sin(a)*u+Math.cos(a)*s*d.half;if(inTownNoVehicles(x,z,0)){const T=TOWN_NO_VEHICLES;deep=Math.max(deep,Math.min(x-T.minX,T.maxX-x,z-T.minZ,T.maxZ-z));}}if(deep>0){body++;if(!first||deep>first[0])first=[R(deep),R(p.x,1),R(p.z,1),R(a)];}}});
+window.__state=()=>['STATE',state.moodTitle,state.botPos,state.targetPos];
+const all=[...CONCRETE_PATH_SEEDS,...CONCRETE_PAD_SEEDS].map(([x,z,toX,toZ],i)=>({x,z,toX,toZ,w:i>3?3.6:1.2}));
+const home=homeBayFor(v),bay=plantSpot('batch','bay');log('size',JSON.stringify(S()).slice(0,0),R(S().len),R(S().half),R(S().cx),'home',R(home.x),R(home.z),R(home.rotY||0),'bay',R(bay.x),R(bay.z),R(bay.rotY||0));
+for(const i of ONLY){const p=all[i],s=plantPourStop(v,p);state.isPracticing=false;
+ for(const [n,f] of [['out',()=>driveVehicle(v,s,'out',Number.isFinite(s.rotY)?{rotY:s.rotY}:undefined)],['home',()=>returnVehicleHome(v)]]){town=body=0;first=null;VJ=[];const t0=T(),at=[R(v.x),R(v.z),R(v.rotY||0)];state.isPracticing=true;const r=await f();log('RUN',i,n,String(r),'from',at,'to',R(s.x),R(s.z),R(s.rotY||0),'at',R(v.x),R(v.z),R(v.rotY||0),R(T()-t0,0)+'s','town',town,'body',body,first,'jumps',VJ);}}

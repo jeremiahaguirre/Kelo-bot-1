@@ -1104,7 +1104,8 @@ async function drvPlanFor(v, to) {
         Object.assign(S, { riding: v.id, ridingMode: 'land', botPos: { x: v.x, z: v.z }, botRotY: (v.rotY || 0) + Math.PI / 2 });
         for (const k in drvState) delete drvState[k];
         Object.assign(drvState, { rev: false, holdSince: 0, lastStop: 0 });
-        if (obs.some(o => o.parkedMachine === v.id)) worldObstacles = obs.filter(o => o.parkedMachine !== v.id);
+        // (its own parked box, and what is drawn round him as he stands there, itself among it: neither is there while he drives, js/solid.js solidYardFrame)
+        if (obs.some(o => o.drawn || o.parkedMachine === v.id)) worldObstacles = obs.filter(o => !o.drawn && o.parkedMachine !== v.id);
         Object.assign(A, { on: true, got, job: null }); currentPathPartial = false;
         try { return f(); } finally {
           Object.assign(S, was); for (const k in drvState) delete drvState[k]; Object.assign(drvState, D);

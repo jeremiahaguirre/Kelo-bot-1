@@ -29,13 +29,14 @@ const YARD_HEAVY_BAYS = [[25.6, 0.9, 0], [25.6, -4.4, Math.PI]];
 const PARK_HEAVY = new Set(['truck', 'excavator', 'dozer', 'grader', 'soilroller', 'tandemroller', 'paver', 'mixer']);
 // (the dump truck's home is the Machine Park now, coordinator 2026-12-22: in the yard it shut the pickup in, 1.6 u between them.
 // One an old save has in the yard stays there till he drives it, and goes home to the Park from that drive)
+const PARK_FARM_BIG = new Set(['combine', 'farmbigtractor', 'graintruck']);
 const PARK_VALLEY = new Set(['truck']);
 
 // The longest machine (units, as drawn) each Machine Park bay can leave from: the west bays (x < 30) have
 // only ~5 units of open ground between the park and Park Lane, too little to swing a long machine round
 const PARK_BAY_MAX_LEN = b => (b[0] < 30 ? 10 : 18);
 // Each kind's length (units, its drawn bounding box; the excavator with its boom at rest)
-const PARK_KIND_LEN = { grader: 16.5, truck: 12.9, excavator: 11.3, dozer: 8.8, paver: 9.4, soilroller: 7, tandemroller: 4.1 };
+const PARK_KIND_LEN = { grader: 16.5, truck: 12.9, excavator: 11.3, dozer: 8.8, paver: 9.4, soilroller: 7, tandemroller: 4.1, combine: 14.4, farmbigtractor: 13.5, graintruck: 13 };
 function parkBaysFor(kind) {
       const len = PARK_KIND_LEN[kind] || 9, fit = MACHINE_PARK_BAYS.filter(b => len <= PARK_BAY_MAX_LEN(b));
       const own = MACHINE_PARK_OWN[kind], rest = fit.length ? [...fit, ...MACHINE_PARK_BAYS.filter(b => !fit.includes(b))] : [...MACHINE_PARK_BAYS];
@@ -59,6 +60,8 @@ if (typeof parkingSlotsFor === 'function') {
       if (type && type.kind === 'mixer') return [...parkBaseSlots(type, name), ...parkBaysFor('mixer')];
       if (type && PARK_HEAVY.has(type.kind)) return parkBaysFor(type.kind);
       const base = parkBaseSlots(type, name);
+      // (a big farm machine with no farm yet: the 14 u combine stood in the pickup's bay in the yard and could turn out of it no way at all)
+      if (type && PARK_FARM_BIG.has(type.kind) && base === YARD_SLOTS) return parkBaysFor(type.kind);
       if (type && type.mode === 'land' && base === YARD_SLOTS) {
         const heavy = (state.vehicles || []).filter(v => PARK_HEAVY.has(v.kind));
         const free = base.filter(([x, z]) => !heavy.some(v => parkCovers(v, x, z, 1.5)));

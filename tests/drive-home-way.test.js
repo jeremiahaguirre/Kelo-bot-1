@@ -23,6 +23,10 @@ describe('can it be driven there?', () => {
     const r = await play(`for (const [x, z, w, d] of [[-40, -34, 24, 2], [-40, -14, 24, 2], [-52, -24, 2, 22], [-28, -24, 2, 22]]) worldObstacles.push(obstacleBox(x, z, w / 2, d / 2)); return JSON.stringify([await drvPlanFor(V, BAY), await canDriveWay(V, BAY, true)]);`);
     assert.deepEqual(r, [null, false]);
   });
+  it('its own body, drawn round him as he stands by it, is no wall', async () => {
+    const r = await play(`worldObstacles.push(obstacleBox(-40, -24, 4, 2, { parkedMachine: 't' })); for (let x = -44; x <= -36; x++) for (const z of [-26.5, -21.5]) worldObstacles.push({ x, z, r: 0.6, drawn: true }); for (const x of [-45, -35]) for (let z = -26; z <= -22; z++) worldObstacles.push({ x, z, r: 0.6, drawn: true }); const n = worldObstacles.length, ok = await canDriveWay(V, BAY); return JSON.stringify([ok, worldObstacles.length === n]);`);
+    assert.deepEqual(r, [true, true]);
+  });
   it('snow on the way keeps it from going out, not from coming home', async () => {
     const r = await play(`snowy = true; return JSON.stringify([await canDriveWay(V, BAY), await canDriveWay(V, BAY, true)]);`);
     assert.deepEqual(r, [false, true]);

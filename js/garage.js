@@ -344,7 +344,7 @@ registerWorkshopMachine({
     const lift = garageLiftFor(v, service), spot = hallLiftSpot(lift), size = vehicleSizeOf(v);
     const side = { x: spot.x - (size ? Math.min(size.x, size.z) / 2 : 1.4) - 0.75, z: spot.z + (/^(tires|brakes)$/.test(service) ? 2.4 : lift === 'lift2' ? 1.5 : 0.9) };
     const nose = { x: spot.x - (size ? Math.min(size.x, size.z) / 2 : 1.4) - 0.45, z: spot.z - 2.2 };
-    const low = () => garageCarSide(0.75), hub = () => garageCarSide(0.62), hood = () => hallHoodPoint(vehicleMeshes[v.id]) || garageCarSide(1.1);
+    const low = () => garageCarSide(0.75), hub = () => garageCarSide(0.62), big = lift === 'columns' || lift === 'floor', hood = () => (!big && hallHoodPoint(vehicleMeshes[v.id])) || garageCarSide(big ? 1.35 : 1.1);   // (a big machine's hood is 1.5 m over his reach: he works at the side of its frame, BUG-206)
     hood.still = true;
     // (the column lifts are the hall's own, not a machine of the list: the garage job itself is at them)
     const liftKey = lift === 'columns' || lift === 'floor' ? 'garage' : lift, up = lift === 'lift4' ? Math.max(1.7, KELO_SHOULDER.y + 0.14) : 1.9;   // (four-post: the drain plug just over his shoulders, whatever his height)
@@ -485,15 +485,15 @@ registerWorkshopMachine({
       Object.assign(stops[stops.length - 1], { resumable: true, rest: true });   // (js/machines.js wsCollectCycle: carried on by this stop, by what v.oilDone says is done)
     }
     if (service === 'engine') {
-      // A heavy machine's engine is overhauled where it sits, as big diesels are: heads, pistons and liners out through the top. The
+      // A heavy machine's engine is overhauled where it sits, as big diesels are: heads, pistons and liners out piece by piece. The
       // cherry picker is for a car or a pickup on the two-post lift; for a machine in bay 2 or 3 it rolled to the empty lift
       // in bay 4 and pulled an engine out of the air there (BUG-206). (as many stops as with the hoist: a save's step number keeps its meaning)
-      const inFrame = lift === 'columns' || lift === 'floor';
+      const inFrame = big;
       if (inFrame) at(liftKey, nose, async ctx => {
         await nitrile(ctx, nose);
         if (lift === 'columns') await liftTo(ctx, 0, 2000);
         await ctx.walk(nose.x, nose.z);
-        await garageStep(ctx, hood, 'Coolant drained, valve cover off', 2500, null, 'This engine weighs more than my hoist lifts. It stays in the frame: everything comes out through the top.');
+        await garageStep(ctx, hood, 'Coolant drained, valve cover off', 2500, null, 'This engine weighs more than my hoist lifts. It stays in the frame, the side panel off: everything comes out piece by piece.');
         await garageStep(ctx, hood, 'Heads off, pistons and liners out', 4500, null, 'Each one marked with its cylinder.');
         return true;
       });
@@ -594,7 +594,7 @@ registerWorkshopMachine({
     if (service === 'battery') {
       at(liftKey, nose, async ctx => {
         await nitrile(ctx, nose);
-        await hallHoodTo(ctx, 1);
+        if (!big) await hallHoodTo(ctx, 1);   // (a big machine's battery box is on the side of its frame)
         await garageStep(ctx, hood, 'Old battery out, negative first', 2500, null, 'Negative clamp off first, then positive, then the hold-down. Lift with the legs.');
         await garageStep(ctx, hood, 'Terminals cleaned, new battery in', 3000, null, 'Wire brush on the clamps. New battery in, positive on first, then negative. Hold-down tight.');
         await garageStep(ctx, hood, 'Starting it, checking the charge', 2000, null, 'It turns over first time, and the voltmeter shows the alternator charging it.');

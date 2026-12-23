@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 01:15 UTC: Solid world #3 goes on with fix/solid-world2. Open: frame time (a build against itself read +4.6 %, so the old measure cannot decide a 3 % limit; a steadier one, frame against frame on the checker's clock, comes first). Until then fix/solid-world2 and trial/sixtyseventh stay off live. Forklift #7: every job finishes, machines in things 58.1 -> 0.5 s, he 166 -> 18.5 s (17.3 s welding, the MIG cable); not READY.
+
 - 2026-12-23 01:10 UTC: trial/sixtyseventh ae59a582 = trial/sixtysixth + fix/solid-world2 (first part) + fix/workshop-truck2 (BUG-206, 249, 250, 252, the fishing rod's holder). Each branch passed its own full gates (3266, 3286); on the join only the nearest 35 tests ran, the full gates come with the next branches. fix/solid-world2 stays off live until its frame time on High is within 3 % of main. Workshop work #24 done; Machine looks #1 runs in its place (LOOK-7).
 
 - 2026-12-23 00:55 UTC: Jeremiah: "I want the same attention to detail you are giving the skins to all machines and vehicles". Queued as LOOK-6 (vehicles) and LOOK-7 (machines) in .claude/tasks.md with the first look at all of them; they take the next two free slots. Found on the way: BUG-254 (parts in the air on three trucks, planer, mitre saw), BUG-255 (low-loader's tyres).

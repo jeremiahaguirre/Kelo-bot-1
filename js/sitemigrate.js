@@ -128,7 +128,9 @@ function farmMigrateSave() {
 function farmLeftovers() {
       const pours = farmPoursDown(), v = farmMachineOf('compact'), o = farmOldCompactBay(), stuck = Boolean(v && Math.hypot(v.x - o.x, v.z - o.z) < 1.5);
       if (stuck) { const p = farmWorld(...FARM2_COMPACT_BAY); v.x = p.x; v.z = p.z; v.rotY = 0; }
-      return pours || stuck ? { pours, stuck } : null;
+      const old = (state.vehicles || []).filter(q => q && Number.isFinite(q.x) && q.id !== state.riding && !(typeof llRec === 'function' && llRec(q)) && farmInOldBay(q) && Math.hypot(farmBay(q.kind)[0] - q.x, farmBay(q.kind)[1] - q.z) > 0.8);
+      old.forEach(q => { const b = farmBay(q.kind); q.x = b[0]; q.z = b[1]; q.rotY = b[2]; });
+      return pours || stuck || old.length ? { pours, stuck, bays: old.length } : null;
     }
 function farmOldCompactBay() { const r = farmBuildingRect('hayshed'), s = farmSite().id === 'west' ? -1 : 1; return { x: r.x + s * (r.hw + 3.5 * FARM_U), z: r.z + r.hd - 1.5 * FARM_U }; }
 const farmMoveRound = n => Math.round(n * 1000) / 1000;
@@ -170,6 +172,7 @@ function farmToMeadow() {
         const baysOf = v => { const t = vehicleTypeFor(v.name), L = t && FARM_VEHICLE_KINDS.has(t.kind) ? parkingSlotsFor(t, v.name) : []; return L.map(q => ({ x: q[0], z: q[1], rotY: q[2] || 0 })); };
         const bays = new Map(all.map(v => [v.id, baysOf(v).findIndex(b => Math.hypot(b.x - v.x, b.z - v.z) < 4)]));
         { const v = farmMachineOf('compact'), o = farmOldCompactBay(); if (v && Math.hypot(v.x - o.x, v.z - o.z) < 1.5) bays.set(v.id, 0); }   // (in the grain bin, where its bay was)
+        all.forEach(v => { if (farmInOldBay(v)) bays.set(v.id, 0); });   // (and in one of the four on the apron)
         const inYard = p => siteInBox(W, p.x, p.z, 0);
         // --- The land, the fields, the animals, the foundations
         F.site = null;

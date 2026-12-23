@@ -1063,9 +1063,12 @@ function farmBuildStakes() {
         const r = farmBuildingRect(k);
         [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, b]) => spots.push([r.x + a * r.hw, r.z + b * r.hd]));
       });
-      FARM_FIELDS_LAYOUT.forEach(L => { const r = farmFieldRect(L); spots.push([r.x0, r.z0], [r.x1, r.z0], [r.x0, r.z1], [r.x1, r.z1]); });
+      // (a field's stakes come out when it is first worked: they stood in the crop for good, and the plough was held by one at the end of
+      // its strip, 2026-12-23)
+      const worked = f => Boolean(f && (f.op || (f.soil && f.soil !== 'sod')));
+      FARM_FIELDS_LAYOUT.filter(L => !worked(F.fields.find(f => f.id === L.id))).forEach(L => { const r = farmFieldRect(L); spots.push([r.x0, r.z0], [r.x1, r.z0], [r.x0, r.z1], [r.x1, r.z1]); });
       if (F.mixed && F.mixed.laidOut && typeof FARM2_LAYOUT !== 'undefined') {
-        [FARM2_LAYOUT.orchard, FARM2_LAYOUT.pasture, ...FARM2_LAYOUT.plots].forEach(L => {
+        [FARM2_LAYOUT.orchard, FARM2_LAYOUT.pasture, ...FARM2_LAYOUT.plots].filter(L => !worked((F.mixed.plots || []).find(f => f.id === L.id))).forEach(L => {
           const r = farmFieldRect(L);
           spots.push([r.x0, r.z0], [r.x1, r.z0], [r.x0, r.z1], [r.x1, r.z1]);
         });

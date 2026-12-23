@@ -220,7 +220,11 @@ async function scooterRollOut(sc) {
       const from = { x: sc.x, z: sc.z }, k = { ...state.botPos }, grips = [m.userData.gripL, m.userData.gripR].filter(Boolean), v = new THREE.Vector3(), w = new THREE.Vector3();
       state.moodTitle = 'Wheeling the e-scooter off its dock';
       if (typeof renderAllUI === 'function') renderAllUI();
-      const hold = () => { const h = keloGroup.position, p = grips.map(g => g.getWorldPosition(new THREE.Vector3())).sort((a, b) => v.copy(a).distanceTo(h) - w.copy(b).distanceTo(h))[0]; return p ? { l: null, r: p } : null; };
+      let left = false;
+      const hold = () => { const h = keloGroup.position, p = grips.map(g => g.getWorldPosition(new THREE.Vector3())).sort((a, b) => v.copy(a).distanceTo(h) - w.copy(b).distanceTo(h))[0]; if (!p) return null;
+        // (the hand on that side of him: as he turned to walk, his right one was held across his chest, 30 cm short)
+        const x = keloGroup.worldToLocal(v.copy(p)).x; if (Math.abs(x) > 0.12) left = x < 0;
+        return left ? { l: p, r: null } : { l: null, r: p }; };
       if (grips.length) { choreReach(hold); await new Promise(r => setTimeout(r, 800)); }
       scooterBacking = { sc, m, from, k, bx, bz, far, got: 0 };
       try {

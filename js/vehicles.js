@@ -1596,6 +1596,14 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       await vehWaitClimbedOut();
       // (seated: he is in the seat already, left there by a drive with stayIn: no walking up to it, no climbing in)
       const seated = Boolean(opts && opts.seated && state.riding === v.id);
+      if (type.kind === 'scooter' && !seated && !state.riding && typeof scooterRollOut === 'function' && Math.hypot(v.x - SCOOTER_DOCK.x, v.z - SCOOTER_DOCK.z) < 0.4) {
+        state.moodTitle = 'Wheeling the e-scooter off its dock';
+        renderAllUI();
+        v.plugged = false;
+        scooterDockShow(v);
+        await scooterRollOut(v);
+        if (state.riding) return false;
+      }
       const board = seated ? { x: state.botPos.x, z: state.botPos.z } : boardingSpot(v);
       state.targetPos = board;
       if (!seated) state.moodTitle = `Walking to the ${v.name.replace(/^(an?|the)\s+/i, '')}`;

@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 12:42 UTC: full gates on 8c48f33d (dock, camera, farm card, stairs, solar brush, oil corner, north lamp): 3640 of 3641, one failed (tests/plain-clock-moves: the new lamp eased by the plain clock), both builds, smoke 0 errors, save loads. Cured by the coordinator on 38eaac92 (keloClock), nearest tests 36 of 36; full gates come again on the final join.
+
 - 2026-12-23 12:39 UTC: machines sheet 4 (AltMill 4x8, PRO4896, PRO60120, IS 510, SmartShop II; fix/machine-looks3) shown to Jeremiah, the look only; no answer yet. SmartShop's whole job runs to the end on Low, AltMill's on High up to the finished part (run's time limit); palms not measured, two test files fail and are looked at. New: BUG-339.
 
 - 2026-12-23 12:32 UTC: BUG-335 blocks nothing: only the checker's made-up farm, real saves park and drive right on the trial (43 s home, main 39 to 59). Its cure (checker only, 1fd5c46) is on trial/eightythird 849c785b; farmwest10 stays known and does not count.

@@ -80,11 +80,11 @@ door_side(K)
 door_node(K)
 empty('mark_grab_L', (.545, 2.35, -1.262)); empty('mark_step_1', (1.29, .56, -1.20)); empty('mark_step_2', (1.29, .96, -1.20))
 for nm, z, s in (('wheel_FL', -1.04, -1), ('wheel_FR', 1.04, 1)):
-    with on(empty(nm, (FX, R, z))): steer_wheel(R, .32, side=s)
+    with on(empty(nm, (FX, R, z))): steer_wheel(R, .32, side=s, seg=20)
 for nm, x in (('wheel_R1', A1), ('wheel_R2', A2)):
     with on(empty(nm, (x, R, 0))):
         for s in both():
-            with at(0, 0, .80): dual(R, .29, .33)
+            with at(0, 0, .80): dual(R, .29, .33, nuts=5)
 
 # --- The trailer: the gooseneck with its cut corners over the fifth wheel, the winch, the fixed well
 KP, FRONT, SPLIT, REAR, DY, STAGE, RAMP_LEN = -.6, -2.6, -7.6, -11.6, .85, 5.0, 2.6

@@ -206,9 +206,9 @@ def door(w, h, m, gap=.006, t=.014, hinge=-1, latch=True, b=.004, core='black'):
     if hinge:
         for v in (-.32, .32): cyl((hinge*(w/2+gap), v*h-.03, t*.7), (hinge*(w/2+gap), v*h+.03, t*.7), .008, 'steel', seg=4)
     if latch: s = -hinge or 1; box(s*w/2 - s*.05 - .022, s*w/2 - s*.05 + .022, -.035, .035, t-.002, t+.006, 'black', 0); box(s*w/2 - s*.05 - .007, s*w/2 - s*.05 + .007, -.022, .022, t+.004, t+.014, 'steel', 0)
-def lamp(w, h, d=.06, m='lamp_white', body='black'):
+def lamp(w, h, d=.06, m='lamp_white', body='black', b=.004):
     """A work lamp whose glass looks out of the open wall; its back is the wall."""
-    box(-w/2-.008, w/2+.008, -h/2-.008, h/2+.008, -.004, d, body, .008); box(-w/2+.004, w/2-.004, -h/2+.004, h/2-.004, d-.004, d+.005, m, .004)
+    box(-w/2-.008, w/2+.008, -h/2-.008, h/2+.008, -.004, d, body, .008); box(-w/2+.004, w/2-.004, -h/2+.004, h/2-.004, d-.004, d+.005, m, b)
 def sign(s=.07):
     """The yellow warning triangle on the open wall."""
     k = s*.866

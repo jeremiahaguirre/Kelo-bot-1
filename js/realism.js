@@ -170,6 +170,8 @@ function updateShadowCasters() {
         // (castLocked: the builder already chose its shadows, e.g. ground and far trees that cast on High only)
         if (o.userData.castLocked) return;
         const m = Array.isArray(o.material) ? o.material[0] : o.material;
+        // (a pane throws no shadow, but stands in one: the moon shone through the roof and as a star in the windows' inside)
+        if (m && m.isMeshStandardMaterial && m.transparent && m.roughness < 0.2 && m.opacity > 0.1 && m.opacity < 0.9 && !o.userData.noShadow) o.receiveShadow = true;
         if (!m || m.isMeshBasicMaterial || m.isShaderMaterial || (m.transparent && m.opacity < 0.9) || o.userData.noShadow) return;
         if (o === terrainGroundMesh || (o.geometry && o.geometry.parameters && o.geometry.parameters.width >= 300)) return;
         o.receiveShadow = true;

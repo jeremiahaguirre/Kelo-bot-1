@@ -610,7 +610,7 @@ function buildWorkshop3D() {
         hvGrime(doorMat, { world: true, top: 1.2, dirt: 0.45, wear: 0.35, mottle: 0.1, scale: 0.35 });
       }
       const steel = mmMat('steel'), yellow = mmMat('yellow');
-      const glassMat = new THREE.MeshStandardMaterial({ color: 0x9cc7e6, roughness: 0.06, metalness: 0.3, transparent: true, opacity: 0.38, emissive: 0xffd9a0, emissiveIntensity: 0 });
+      const glassMat = new THREE.MeshStandardMaterial({ color: 0x9cc7e6, roughness: 0.16, metalness: 0.3, transparent: true, opacity: 0.38, emissive: 0xffd9a0, emissiveIntensity: 0 });
       wsWindowGlass.push(glassMat);
       // Real-size textures: one rib every 0.3 units, slats 0.3 apart
       rib.repeat.set(1, 1);
@@ -1682,7 +1682,7 @@ function buildWorkshopHangar3D() {
       wsWallWithOpenings(top, 'x', hz, -hx, hx, 1.5, t, band, [], 1.28);
       wsWallWithOpenings(top, 'x', -hz, -hx, hx, 1.5, t, band, [], 1.28);
       [-hx, hx].forEach(x => wsWallWithOpenings(top, 'z', x, -hz, hz, 1.5, t, band, [], 1.28));
-      const glass = new THREE.MeshStandardMaterial({ color: 0x9cc7e6, roughness: 0.06, metalness: 0.3, transparent: true, opacity: 0.38, emissive: 0xffd28c, emissiveIntensity: 0 });
+      const glass = new THREE.MeshStandardMaterial({ color: 0x9cc7e6, roughness: 0.16, metalness: 0.3, transparent: true, opacity: 0.38, emissive: 0xffd28c, emissiveIntensity: 0 });
       wsWindowGlass.push(glass);
       mmBox(g, H.w - 3, 1.4, 0.04, glass, 0, 6.6, -hz);
       [-hx, hx].forEach(x => mmBox(g, 0.04, 1.4, H.d - 3, glass, x, 6.6, 0));
@@ -2163,8 +2163,19 @@ function wsUpdateLighting() {
       wsLights.forEach(l => { l.mesh.material.emissiveIntensity = l.outdoor ? (night ? 1.6 : 0.1 + 1.4 * duskDark) : (on ? 1.4 : 0.2); });
       // (the bay lights: on with the high-bays, a little softer with the roofs cut away, as at his house)
       (wsGroup.userData.lamps || []).forEach(p => { p.intensity = on ? p.userData.full * (state.roofCutaway ? 0.68 : 1) : 0; });
-      wsWindowGlass.forEach(m => { m.emissiveIntensity = 0.78 * duskDark; });
+      wsGlassLit = 0.78 * duskDark;
+      wsGlassFrame();
     }
+// Lit windows are for whoever stands outside in the dark: from in here a pane at night is dark, it shone like a lamp
+let wsGlassLit = 0, wsGlassSeen = 1;
+function wsGlassFrame() {
+      if (!wsGroup || !camera) return;
+      const p = camera.position, inside = wsGlassLit > 0 && p.y < WORKSHOP_PAD_Y + WS_EAVE && Boolean(workshopAreaAt(p.x, p.z));
+      wsGlassSeen = Math.max(0.04, Math.min(1, wsGlassSeen + (inside ? -0.08 : 0.08)));
+      const to = wsGlassLit * wsGlassSeen;
+      wsWindowGlass.forEach(m => { if (m.emissiveIntensity !== to) m.emissiveIntensity = to; });
+    }
+if (typeof keloEveryFrame === 'function') keloEveryFrame(wsGlassFrame);
 
 // The platform at height y above floor 1's top (0 = down, WS_F2 - WS_F1 = up)
 function wsUpdateLift(y) {
@@ -2623,8 +2634,16 @@ function goIntoWorkshop(plan) {
       return run;
     }
 
-// Where the work light hangs: over the machine, a little to his side (nearer the wall it burnt a white spot into the wall, nearer him one on his head)
-function wsTaskLampSpot(at, stand) { return stand ? { x: at.x + (stand.x - at.x) * 0.2, z: at.z + (stand.z - at.z) * 0.2 } : at; }
+// Where the work light hangs: between the machine and him, over the tallest bench (3.2) and well over his head. Over the machine's middle
+// it hung in the benches' frames, and at the wall it burnt a white spot into it
+const WS_TASK_LAMP = { y: 3.6, on: 5, cut: 2.8 };
+// (def: a tall one, the glass furnace, has its flue up there: the light hangs behind him then)
+function wsTaskLampSpot(at, stand, def) {
+      if (!stand) return at;
+      const k = def && def.size && def.size.h > 3.3 ? 1.8 : 0.5;
+      const x = at.x + (stand.x - at.x) * k, z = at.z + (stand.z - at.z) * k, in1 = (v, h) => (Math.abs(v) < h ? Math.max(1.2 - h, Math.min(h - 1.2, v)) : v);   // (1.2 off the shop's walls; the wing is beyond them)
+      return { x: in1(x, WS_IN.x), z: in1(z, WS_IN.z) };
+    }
 
 async function runWorkshopVisit(plan) {
       if (!wsGroup) buildWorkshop3D();
@@ -2727,9 +2746,9 @@ async function runWorkshopVisit(plan) {
           }
           const spotPos = def && def.at ? def.at : stand;
           if (spotPos) {
-            const q = wsTaskLampSpot(spotPos, stand);
-            taskLight.position.set(q.x, wsFloorY(floor) + 2.6, q.z);
-            taskLight.intensity = state.roofCutaway ? 1.8 : 3.2;
+            const q = wsTaskLampSpot(spotPos, stand, def);
+            taskLight.position.set(q.x, wsFloorY(floor) + WS_TASK_LAMP.y, q.z);
+            taskLight.intensity = state.roofCutaway ? WS_TASK_LAMP.cut : WS_TASK_LAMP.on;
           }
           const model = def ? workshopModel(def.key) : null;
           if (model) tripFace(siteToWorld(site, def.at.x, def.at.z, 0));

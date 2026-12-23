@@ -98,7 +98,7 @@ function wnShed(o) {
       wsWallWithOpenings(top, 'x', -hz, -hx, hx, 1.5, t, mats.back.band, [{ c: 0, w: o.w - 1.2, ...strip }], 1.28);
       wsWallWithOpenings(top, 'z', -hx, -hz, hz, 1.5, t, mats.west.band, [{ c: 0, w: o.d - 1.2, ...strip }], 1.28);
       wsWallWithOpenings(top, 'z', hx, -hz, hz, 1.5, t, mats.east.band, [{ c: 0, w: o.d - 1.2, ...strip }], 1.28);
-      const glass = new THREE.MeshStandardMaterial({ color: 0x9cc7e6, roughness: 0.06, metalness: 0.3, transparent: true, opacity: 0.38 });
+      const glass = new THREE.MeshStandardMaterial({ color: 0x9cc7e6, roughness: 0.16, metalness: 0.3, transparent: true, opacity: 0.38 });
       // Glazing with mullions and a sill and head (navy), like the Workshop's windows
       const glaze = (axis, fixed, c, w, y0, h) => {
         if (axis === 'x') mmBox(g, w, h, 0.04, glass, c, y0, fixed); else mmBox(g, 0.04, h, w, glass, fixed, y0, c);
@@ -136,7 +136,7 @@ function wnShed(o) {
         if (!doorSideMat[sd]) { doorSideMat[sd] = doorMat.clone(); trimSideMat[sd] = navy.clone(); sides[sd].push(doorSideMat[sd], trimSideMat[sd]); }
         return doorSideMat[sd];
       };
-      const manGlass = new THREE.MeshStandardMaterial({ color: 0x9cc7e6, roughness: 0.06, metalness: 0.3, transparent: true, opacity: 0.38 });
+      const manGlass = new THREE.MeshStandardMaterial({ color: 0x9cc7e6, roughness: 0.16, metalness: 0.3, transparent: true, opacity: 0.38 });
       const doorReach = d => d.h > 7 ? 14 : d.h > 5.5 ? 9 : 7;
       const doorRow = (z, list) => list.forEach(d => {
         const c = d.c, sz = Math.sign(z), sd = z > 0 ? 'front' : 'back';
@@ -1742,11 +1742,17 @@ function wnSetDecksFor(floor) {
     }
 
 // The building's light over the floor he is on, above a local spot (null: off)
-// Where the light hangs for someone at a local spot: over it, 2 units in from the walls (floor 1: the bay's too)
+// Where the light hangs for someone at a local spot: over it, 2.4 units in from the walls (floor 1: the bay's too)
 function wnLampSpot(lx, lz, floor) {
-      const B = NORTH_BUILDING, Y = B.bay, c = (v, a, b) => Math.max(a + 2, Math.min(b - 2, v));
+      const B = NORTH_BUILDING, Y = B.bay, c = (v, a, b) => Math.max(a + 2.4, Math.min(b - 2.4, v));
       if (floor === 1 && lz < Y.z1) return { x: c(lx, Y.x0, Y.x1), z: c(lz, Y.z0, Y.z1 + 2) };
       return { x: c(lx, -B.w / 2, B.w / 2), z: c(lz, -B.d / 2, B.d / 2) };
+    }
+// ...and while he works a machine: a good step behind him. Over the machine it hung inside a big mill, and an arm's length over the
+// tall ones: their tops and white fronts, and the window beside them, were burnt out
+function wnMachineLamp(def, stand, floor) {
+      const a = def.at.ry || 0;
+      return wnLampSpot(stand.x + Math.sin(a) * 2.2, stand.z + Math.cos(a) * 2.2, floor);
     }
 function wnLampAt(floor, at) {
       const g = wnBuilt.north, lamp = g && g.userData.lamp;
@@ -1924,10 +1930,7 @@ async function runNorthBuildingVisit(plan) {
           workshopTrip.stop = { key: stop.key || null, i: idx, origIdx: stop.origIdx, n, t0: performance.now() };
           if (floor !== wnJobTrip.floor) cur = await wnChangeFloor(site, cur, floor);
           const stand = stop.stand || (def ? machineStand(def) : null);
-          // (a big mill: over where he stands at its doors; over its middle the light hung inside its enclosure)
-          // (and a step further back from its doors than he is: at an arm's length from a white front the front was burnt out)
-          const big = def && def.at && stand && def.size && def.size.d > 4, sx = big ? Math.sin(def.at.ry || 0) : 0, sz = big ? Math.cos(def.at.ry || 0) : 0;
-          wnLampAt(floor, big ? { x: stand.x + sx * 2.2, z: stand.z + sz * 2.2 } : def && def.at ? def.at : stand);
+          wnLampAt(floor, def && def.at && stand ? wnMachineLamp(def, stand, floor) : stand);
           if (stand) {
             try { await wnWalkInside(site, cur, stand); } catch (e) { console.warn('north building walk', e.message); results.push(false); break; }
             cur = stand;

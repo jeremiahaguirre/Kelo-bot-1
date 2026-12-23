@@ -58,7 +58,7 @@ function keloModelColors(root) {
       return root;
     }
 
-const KELO_LAMP_GLINT = '0.3';   // (a roughness)
+const KELO_LAMP_GLINT = '0.4';   // (a roughness: a lamp 0.35 m across seen in a mirror from 1 to 2 m)
 const KELO_LAMP_SUM = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );';
 (function keloColourChunks() {
       const C = THREE.ShaderChunk;

@@ -7,8 +7,17 @@
 //   planeFieldPlan()   the whole way as one plan: taxi, roll, flight, landing, taxi
 // Units (1.6 to the metre), units a second.
 const PLANE_FIELDS = {
+  // from the Workshop's hangar: along the shore, 38 m to the east and out over the lake, and in again over the lake (the only 60 m of flat open ground there;
+  // the parked airplane trailer stands on it when it is at home: then he does not fly from here)
+  ws: {
+    name: 'the shore', hall: 'ws', from: [30.4, -4.8], round: 1,
+    strip: { x: 34.2, z: 13.2, ux: 0.99828, uz: 0.05859, from: 0, to: 66, w: 10 },
+    out: [[30.4, -2], [30.4, 12.98]],   // (his scooter's charger is 21, 5: the wing keeps clear of it)
+    home: [],
+    flight: { taxiR: 3.8, accel: 2.6, vRotate: 17.7, vTouch: 15, rollout: 56, stopAt: -3.8, final: 212 }
+  },
   north: {
-    name: 'the runway field', hall: 'north',
+    name: 'the runway field', hall: 'north', from: [48.5, -147.2], round: -1,
     // (on the field's own centre line, where the real runway will lie one day)
     strip: { x: 10, z: -206, ux: 0, uz: -1, from: -10, to: 170, w: 22 },
     out: [[48.5, -149], [59, -160], [59, -178], [10, -193]],              // (round the parked trailer, 36.4, -168, and the pickup before it)
@@ -26,8 +35,7 @@ const PLANE_FIELD_FLIGHT = {
 };
 
 function planeFieldFor(p) {
-      const k = p && p.z < -100 ? 'north' : 'ws', f = PLANE_FIELDS[k];
-      return f || null;
+      return (p && Object.values(PLANE_FIELDS).find(f => Math.hypot(f.from[0] - p.x, f.from[1] - p.z) < 2)) || null;
     }
 // Is the runway being built on it now? (a finished one he flies from)
 function planeFieldBusy(field) { return Boolean(field && field.hall === 'north' && typeof RUNWAY_FIELD !== 'undefined' && !RUNWAY_FIELD.developed && RUNWAY_FIELD.stage !== 'field'); }
@@ -53,7 +61,7 @@ function planeFieldPlan(field, start, tour, again) {
       let before, line;
       if (again) {
         before = again.flown;
-        line = planeLinePoints(before[before.length - 1], again.heading, [at([F.final + 25, -F.turnR * 1.3]), at([F.final, 0]), at([F.stopAt, 0])], F.turnR);
+        line = planeLinePoints(before[before.length - 1], again.heading, [at([F.final + 25, field.round * F.turnR * 1.3]), at([F.final, 0]), at([F.stopAt, 0])], F.turnR);
       } else {
         before = planeGroundLine([{ x: start.x, z: start.z }, ...field.out.map(P), at([0, 0])], F.taxiR);
         line = planeLinePoints(at([0, 0]), h, [at([F.climbOut, 0]), ...tour.map(p => ({ x: p.x, z: p.z })), at([F.final, 0]), at([F.stopAt, 0])], F.turnR);
@@ -99,7 +107,9 @@ function planeFieldLegs(field, start) {
 async function planeFieldClear(v, field, start) {
       if (typeof smMakeWay !== 'function' || typeof vsTouches !== 'function') return true;
       const legs = planeFieldLegs(field, start), off = (x, z, r) => legs.every(([a, b]) => { const L = Math.hypot(b.x - a.x, b.z - a.z) || 1, t = Math.max(0, Math.min(1, ((x - a.x) * (b.x - a.x) + (z - a.z) * (b.z - a.z)) / (L * L))); return Math.hypot(x - a.x - (b.x - a.x) * t, z - a.z - (b.z - a.z) * t) > 9.5 + r; });
-      return smMakeWay(() => [...new Set(legs.flatMap(([a, b]) => planeWayInWay(v, a, b)))], off, 'my airplane');
+      const inWay = () => [...new Set(legs.flatMap(([a, b]) => planeWayInWay(v, a, b)))], T = planeTrailer();
+      if (T && inWay().includes(T.v.id)) { state.speechBubble = `The airplane trailer stands on the strip along ${field.name}, so I'm not flying from here today.`; renderAllUI(); return false; }
+      return smMakeWay(inWay, off, 'my airplane');
     }
 
 // --- The strip in the grass: mown, and the ruts of the way to it. One still sheet over the ground

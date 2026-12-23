@@ -90,7 +90,7 @@ def join(name, parts):
     return parts[0]
 
 reset()
-shell_m = mat('hood_nylon', (0.150, 0.158, 0.175), rough=0.40); frame_m = mat('hood_frame', (0.25, 0.26, 0.28), rough=0.6); amber = mat('hood_amber', (1.0, 0.71, 0.28), rough=0.42)
+shell_m = mat('hood_nylon', (0.205, 0.215, 0.235), rough=0.40); frame_m = mat('hood_frame', (0.25, 0.26, 0.28), rough=0.6); amber = mat('hood_amber', (1.0, 0.71, 0.28), rough=0.42)
 lens_m = mat('hood_lens', (0.17, 0.36, 0.24), metal=0.35, rough=0.07); cell = mat('hood_cell', (0.05, 0.07, 0.16), metal=0.3, rough=0.18); knob_m = mat('hood_knob', (0.24, 0.25, 0.27), rough=0.5)
 band_m = mat('hood_band', (0.30, 0.31, 0.34), rough=0.6); pad_m = mat('hood_pad', (0.42, 0.43, 0.46), rough=0.95); steel = mat('hood_steel', (0.70, 0.71, 0.73), metal=0.95, rough=0.3)
 root = empty('weld_hood', 0, 0, 0); gear = empty('hood_gear', 0, 0, 0, root); sh = empty('hood_shell', 0, 0, 0, root)

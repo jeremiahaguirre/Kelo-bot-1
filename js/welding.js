@@ -1563,7 +1563,7 @@ function weldFootSeam(m, box, under = []) {
 // Where he stands for one under an overhang (studio-local)
 // Where he stands to weld a seam: right before it, so that from his own eyes his hands are left and right of it, torch and rod in them (a step
 // to the side his sleeve stood before his hand and the torch seemed to hang beside it)
-function weldSeamStand(seam) { const p = seam(0.5, new THREE.Vector3()); return { x: p.x - WELD_STUDIO.x - 0.04, z: seam.over ? p.z - WELD_STUDIO.z + WELD_ARC.under.stand[weldProcessNowOn()] : WELD_SPOTS.fit.z, face: Math.PI, key: seam.over ? 'under' : 'seam' }; }
+function weldSeamStand(seam) { const p = seam(0.5, new THREE.Vector3()); return { x: p.x - WELD_STUDIO.x + (seam.over ? -0.04 : 0.06), z: seam.over ? p.z - WELD_STUDIO.z + WELD_ARC.under.stand[weldProcessNowOn()] : WELD_SPOTS.fit.z, face: Math.PI, key: seam.over ? 'under' : 'seam' }; }
 // The front (+z) of a part's outline where keep(y) holds: { x0, x1, front(x) }, or null where it has nothing there
 function weldFootFront(m, keep) {
       const pts = [], v = new THREE.Vector3(), step = o => Math.max(1, Math.floor(o.geometry.attributes.position.count / 4000));

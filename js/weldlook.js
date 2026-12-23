@@ -9,6 +9,7 @@ const WELD_ARC = {
   light: 1.8,                             // the arc's light at exposure 1 (candela): divided by the exposure, the same in the picture at every hour
   soft: 0.34,                             // (units squared) nearer than half a unit it grows no further: the ceiling on plate, gloves and chest
   height: 0.08, ahead: 0.05,              // the light stands this far over the arc and ahead of it, clear of the torch: not only grazing the plate
+  follow: 0.15,                           // how much of a curved seam's turning the torch goes along with
   specular: 0.45,                         // the brightest glint it may leave on polished metal
   under: { lean: 0.18, eye: 0.06, stand: { tig: 0.62, mig: 0.55, stick: 0.58 } },       // a joint under an overhang: how far he leans to it, how high his eyes are over it, how far from it he stands
   // what each arc is like. gap: electrode to pool; glow: the glare round the point (units); push: the torch leaning back from the way it goes; work: toward him (a little away: he sees in under it);
@@ -276,6 +277,8 @@ function weldSeamDir(u, d, out) {
 const weldAim = { right: new THREE.Quaternion(), left: new THREE.Quaternion(), torch: new THREE.Quaternion(), rod: new THREE.Vector3(), rodTip: new THREE.Vector3(), w: { right: 0, left: 0 }, want: { right: false, left: false } };
 function weldTorchAim(u, kind, k = 1) {
       const n = weldTool.node, K = WELD_ARC[kind] || WELD_ARC.mig, d = _wlA, out = _wlB; weldSeamDir(u, d, out);
+      // (round a curve his wrist follows it only in part: turned all the way with it his arm ran into its limit in the second half, 12 cm off the pool, live)
+      const side = Math.sign(-d.z * out.x + d.x * out.z) || 1, chord = weldSeamAt(1, new THREE.Vector3()).sub(weldSeamAt(0, _wlC)); chord.y = 0; if (chord.lengthSq() > 1e-6) { d.multiplyScalar(WELD_ARC.follow).addScaledVector(chord.normalize(), 1 - WELD_ARC.follow).normalize(); out.set(-d.z * side, 0, d.x * side); }
       // (butted plates: nearly upright; a part standing on something: in the corner between the two; one that overhangs what carries it: from below)
       const J = weldRig.seam, work = J ? (J.over ? 1.72 : 0.55) : K.work, push = J && !J.over ? K.push * 1.5 : K.push, up = new THREE.Vector3(0, Math.cos(work), 0).addScaledVector(out, Math.sin(work)).addScaledVector(d, -Math.tan(push)).normalize();
       const H = new THREE.Vector3().copy(out).multiplyScalar(-0.75).addScaledVector(d, 0.75), L = n ? n.userData.up : _wlUp;

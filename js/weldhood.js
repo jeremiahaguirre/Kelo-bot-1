@@ -10,7 +10,7 @@ const WELD_HOOD = {
   hook: { x: 3.10, y: 2.38, z: -1.69 },   // on the column's face (studio-local, units)
   box: [0.60, 0.53, 0.45],                // its size (m), until the file is there
   // the turn in his hand (shares of that step): when it yaws, tips, goes to his brow, out to his side and back; how far aside, ahead and down (units)
-  turn: { yaw: [0.05, 0.6], nod: [0.5, 0.95], go: [0.3, 1], out: [0, 0.35], back: [0.7, 1], side: 0.32, ahead: 0.06 },
+  turn: { yaw: [0.05, 0.6], nod: [0.5, 0.95], go: [0.3, 1], out: [0, 0.35], back: [0.7, 1], side: 0.36, ahead: 0.08 },
   crown: 1.33                             // where the shell's back edge is over the knobs with the shell down (radians from straight ahead)
 };
 const WELD_EXTRACTOR = { x: -0.80, y: 3.05, z: -1.69 };
@@ -119,7 +119,7 @@ function weldHoodGrip(side, out) {
     }
 // His pose meanwhile (from poseKeloForWelding): upright, his eyes on it, his hands where it is
 function weldHoodPose(pose, dt) {
-      const M = weldHoodMove, s = M.s, near = s < 1.8 ? 0.17 : 0.03;
+      const M = weldHoodMove, s = M.s, near = s < 1.4 ? 0.17 : 0.03;
       keloBody.rotation.x = weldRig.lean += (near - weldRig.lean) * Math.min(1, 4 * dt);
       const dp = weldRig.drawnPalm;
       if (!pose.started) { pose.started = true; if (dp && dp.bent && performance.now() - dp.t < 500) ['right', 'left'].forEach(k => { if (dp.bent[k] && !weldRig.ik[k]) weldRig.ik[k] = dp.bent[k].slice(); }); }

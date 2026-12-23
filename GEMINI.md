@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 03:12 UTC: vehicles sheet 1 (paver, crusher, screening plant, kayak, canoe, balloon; fix/vehicle-looks, Vehicle looks #1) looked at and sent to Jeremiah. Sent back: the kayak's paddle hangs in the air, the balloon's flame is a flat cone. Every one of the 33 vehicle files had loose parts; tests/vehicle-holds holds that down. Frame time not measured, full gates not run.
+
 - 2026-12-23 03:08 UTC: Driving #30, step A: the map of drawn things (vsMapFrame) ran every frame for good, 0.49 ms with nothing driving; it rests once whole now (fix/solid-vehicles, to be joined with the next trial). Start of a drive and driving against main are being measured; vehicle scenes, old save and pictures follow on trial/seventyfifth.
 
 - 2026-12-23: BUG-256 (arm jump as he stops) is in the live game too, not from the trials; cured on fix/solid-world2 (js/animations.js: hips and back eased too; worst at a stop 12 cm, now 5). Clip still to be looked at. New BUG-268 (foot jumps). Touch checker with the 0.3 s rest running at Solid world #3.

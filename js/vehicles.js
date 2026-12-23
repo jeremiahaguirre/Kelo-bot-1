@@ -2090,6 +2090,9 @@ function boatPierStanding() {
         return Boolean(lt && ((lt.megaProgress && lt.megaProgress.ferry_pier > 0) || (lt.megaCompleted || []).includes('ferry_pier')));
       } catch (e) { return false; }
     }
+// Where Ogopogo swims to and fro, js/scene.js: 6 u each way about (6, 27), itself 5.7 u to each side. All of it is in the way, wherever it
+// is just now: it swam into the boat's side
+const BOAT_OGOPOGO = { x0: -5.7, x1: 17.7, z0: 26, z1: 28 };
 // Round what floats or stands in the water ahead (Ogopogo, a moored boat, a buoy, a pile): boats go straight, and rowed up to it, stopped
 // and never came on. The next point to row for: the target itself, or the first corner of the shortest way round it
 const BOAT_AHEAD = 16, BOAT_BY = { near: 3.3, round: [3.7, 6] }, boatSteer = { at: -1e9, id: null, key: '', p: null, back: null, things: null };
@@ -2100,6 +2103,7 @@ function boatThings(x, z, r) {   // (what one model draws is one thing: { x0, x1
         const b = q.b; if (b[4] < WATER_LEVEL + 0.05 || b[1] > WATER_LEVEL + 2 || b[3] - b[0] > 30 || b[5] - b[2] > 30) continue;
         let top = q.o, mine = false; for (let o = q.o; o && o !== scene; o = o.parent) { if (own.includes(o)) mine = true; if (o.parent && o.parent !== scene && !o.parent.isScene) top = o.parent; }
         if (mine) continue;
+        if (typeof ogopogoGroup !== 'undefined' && top === ogopogoGroup) { by.set('ogopogo', { top, ...BOAT_OGOPOGO }); continue; }
         const near = [...by.values()].find(t => t.top === top && b[0] < t.x1 + 4 && b[3] > t.x0 - 4 && b[2] < t.z1 + 4 && b[5] > t.z0 - 4);
         if (near) { near.x0 = Math.min(near.x0, b[0]); near.x1 = Math.max(near.x1, b[3]); near.z0 = Math.min(near.z0, b[2]); near.z1 = Math.max(near.z1, b[5]); }
         else by.set(q, { top, x0: b[0], x1: b[3], z0: b[2], z1: b[5] });
@@ -2149,6 +2153,8 @@ function boatBackStep(p) {
       if (b.id !== state.riding || Math.hypot(p.x - b.x, p.z - b.z) >= BOAT_BACK.FAR) { B.back = null; B.at = -1e9; return null; }
       return { rev: true, rateCap: 0.05, creep: 0.8, hold: false };
     }
+// Water under the whole of a boat that turns there (its corner by Ogopogo's east end lay over the rocks of the shore)
+function boatAfloatAt(x, z) { return [[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]].every(([a, b]) => getAnalyticalGroundHeight(x + a, z + b) < WATER_LEVEL - 0.45); }
 // How fast he rows with something near: easy beside it, for at speed the boat turns too wide to follow its way round
 function boatCap(p) {
       const B = boatSteer; if (B.id !== state.riding || !B.things) return Infinity;
@@ -2158,11 +2164,10 @@ function boatCap(p) {
 function boatNextPoint(x, z, target) {
       const B = boatSteer, now = performance.now(), key = target.x.toFixed(1) + ',' + target.z.toFixed(1);
       if (B.id === state.riding && B.key === key && now - B.at < 250 && now >= B.at) return B.p || target;
-      const things = boatThings(x, z, BOAT_AHEAD), p = boatRoundPoint({ x, z }, target, things, (a, b) => getAnalyticalGroundHeight(a, b) < WATER_LEVEL - 0.3);
+      const things = boatThings(x, z, BOAT_AHEAD), p = boatRoundPoint({ x, z }, target, things, boatAfloatAt);
       Object.assign(B, { at: now, id: state.riding, key, p: p === target ? null : p, things });
       return p;
     }
-const BOAT_OGOPOGO = { x0: -5.7, x1: 17.7, z0: 26, z1: 28 };
 async function goBoating(originLabel = 'Out on the Lake') {
       const boat = findVehicle('boat');
       if (!boat || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;

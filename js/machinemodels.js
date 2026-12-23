@@ -36,7 +36,7 @@ const MM_MAT_DEFS = {
   groundSteel: { color: 0xc6cbd0, roughness: 0.36, metalness: 0.9 },
   // a cast iron table as the planer leaves it, and brushed steel: satin (as bright aluminium and bright steel the morning sun lay on the woodshop's tables ten times as bright as white)
   millIron: { color: 0xa6abb0, roughness: 0.55, metalness: 0.7 },
-  satinSteel: { color: 0x9aa3ad, roughness: 0.47, metalness: 0.8 },
+  satinSteel: { color: 0x9aa3ad, roughness: 0.54, metalness: 0.8 },
   // spiral duct of zinc-coated sheet, dull grey: bright aluminium threw the lamp back four times as bright as white
   // anodised profiles and rails lying flat under the hall's lamp: a satin skin (bright aluminium threw the lamp back as a white star)
   aluAnod: { color: 0xaab0b7, roughness: 0.62, metalness: 0.5 },

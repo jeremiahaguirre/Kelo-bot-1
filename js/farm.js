@@ -134,13 +134,13 @@ function farmPlain(s) { return String(s || '').replace(/^(an?|the)\s+/i, ''); }
 // He walks (or rides) to a spot and waits until he is there (long trips: up to `ms`)
 // (measured to where he was sent, not to state.targetPos: a walk that gives up resets that to where he stands,
 // and he is sent again a couple of times before the step gives up)
-async function farmGo(target, ms = 240000) {
+async function farmGo(target, ms = 240000, within = 0) {   // (within: only a place on the way, so near is there)
       const goal = { x: target.x, z: target.z };
       state.targetPos = { ...goal };
       const t0 = Date.now();
       let last = { ...state.botPos }, still = Date.now(), resent = 0;
       let paused = 0;
-      const near = Math.max(0.7, typeof arrivalRadius === 'function' ? arrivalRadius(goal) + 0.2 : 0.7);
+      const near = Math.max(0.7, within, typeof arrivalRadius === 'function' ? arrivalRadius(goal) + 0.2 : 0.7);
       while (Date.now() - t0 - paused < ms) {
         // (at the gate: he is opening or shutting it on his way; this trip goes on once he is through)
         if (typeof farmGateRt !== 'undefined' && farmGateRt.busy) { await new Promise(r => setTimeout(r, 250)); paused += 250; last = { ...state.botPos }; still = Date.now(); continue; }
@@ -182,12 +182,28 @@ async function farmUnboard(v) {
       if (typeof vehClimbOut === 'function') await vehClimbOut(v); else state.botPos = boardingSpot(v);
       state.targetPos = { ...state.botPos };
     }
-async function farmDrive(v, target, speedK = 1, ms = 300000) {
+// From the yard north of the town out to the east farm: down to Farm Road first and out along it. Straight there the bulldozer ran into the corner of
+// Workshop north, then into the plants, and no new farm got past its first day (2026-12-23). The places on the way, or none
+function farmRoadWay(from, to, home = false) {
+      const S = farmSite(), L = S && S.id !== 'west' && farmLanePoints()[0];
+      // (and home again: lined up with the gate first. The grader came at it from beside, against its post)
+      if (L && home && farmInSite(from.x, from.z) && to.x < L[0] - 1) return [farmWorld(from.x < farmWorld(14, 0).x ? 22 : 14, FARM_GATE_DM), { x: L[0] - 12, z: L[1] }];
+      if (!L || typeof pathOffGrid !== 'function' || to.x < L[0] - 1) return [];
+      // (to where he stops to open the gate, not nearer: at the lane's own end the dump truck stood too close to back away from it, the gate stayed
+      // shut and the lane was never finished. Then straight through before he turns off to where he is going; from beside the gate, on to the lane first)
+      const stop = farmGateStop('out', true, false), inside = farmGateStop('in', true, true), through = to.x > inside.x ? [inside] : [];
+      if (from.x > PATH_MAX_X + 20) return !farmInSite(from.x, from.z) && farmInSite(to.x, to.z) && from.x > stop.x + 3 ? [stop, ...through] : [];
+      if (!(from.z < L[1] - 60 || pathOffGrid(from))) return [];
+      return [{ x: PATH_MAX_X - 8, z: L[1], near: 7 }, stop, ...through];
+    }
+async function farmDrive(v, target, speedK = 1, ms = 300000, straight = 0) {   // (straight: a place on such a way itself, and how near will do)
       if (!(await farmBoard(v))) return false;
+      // (nearer than that the grader shunted to and fro at the corner of the yard road for a spot it only had to pass)
+      if (!straight) for (const q of farmRoadWay(state.botPos, target, !FARM_BAYS[v.kind])) if (!(await farmDrive(v, q, speedK, ms, q.near || 3)) || state.riding !== v.id) return false;
       const type = vehicleTypeFor(v.name);
       state.ridingSpeed = type.speed * speedK * Math.min(3, farmFastK());
       const from = { ...state.botPos };
-      const ok = await farmGo(target, ms);
+      const ok = await farmGo(target, ms, straight);
       if (state.riding !== v.id) return false;
       const dist = Math.hypot(state.botPos.x - from.x, state.botPos.z - from.z);
       v.x = state.botPos.x; v.z = state.botPos.z; v.rotY = state.botRotY - Math.PI / 2;
@@ -1063,18 +1079,35 @@ async function farmApproachStrip(v, a, dir) {
       if (traj) return follow(traj);
       // (no room to back round at this end: over the field and back)
       const round = me && (traj === false || Math.hypot(a.x - state.botPos.x, a.z - state.botPos.z) < 60) && farmRoundPath(me, a, dir);
-      if (me && traj === false && !round) return false;
-      if (round) return follow(round);
+      if (round && (await follow(round))) return true;
       // From elsewhere: to a point short of the strip, where there is one with a clear way on to it, then lined up
       const lead = !me ? null : [16, 11].map(d => ({ x: a.x - dir * d, z: a.z })).find(q => farmInSite(q.x - dir * me.len, q.z) && segmentClear(q.x, q.z, a.x, a.z, a));
-      if (!(await farmDrive(v, lead || a, 1))) { if (!lead || !(await farmDrive(v, a, 1))) return false; }
-      const now = riding(); let line = now && farmLineUpPath(now, a, dir);
-      // (it stood across the end of the strip, 4 m from the fence, and set off on it like that: 'a clear run across the field', over and
-      // over, on main too, 2026-12-23)
-      if (line === false) line = farmRoundPath(now, a, dir);
-      if (line === false) return false;
-      return line ? follow(line) : farmDrive(v, a, 1);
+      const lineUp = async () => {
+        const now = riding(); let line = now && farmLineUpPath(now, a, dir);
+        // (it stood across the end of the strip, 4 m from the fence, and set off on it like that: 'a clear run across the field', over and
+        // over, on main too, 2026-12-23)
+        if (line === false) line = farmRoundPath(now, a, dir);
+        return line === false ? false : line ? follow(line) : farmDrive(v, a, 1);
+      };
+      const near = () => riding() && Math.hypot(state.botPos.x - a.x, state.botPos.z - a.z) < 40;
+      const outside = async () => (((await farmDrive(v, lead || a, 1)) || near()) && (await lineUp())) || (state.riding === v.id && lead && (await farmDrive(v, a, 1)) && (await lineUp()));
+      if (!me) return outside();
+      // (from the field's other end, or with no room to turn at this one: to open ground in the field first, turned round there and backed on to
+      // the strip's start. Between the field and the pens the tractor with the drill got wedged 0.9 u short of its point, and the orchard
+      // sprayer gave up at the fence without a try: seeding and spraying stopped after one strip, 2026-12-23. One way shut, the next is tried)
+      const inside = async () => {
+        const S = farmSite(), up = a.z < (S.minZ + S.maxZ) / 2 ? 1 : -1;
+        for (const [on, aside] of FARM_APPROACH_FROM) {
+          const q = { x: a.x + dir * on, z: a.z + up * aside };
+          if (state.riding !== v.id) return false;
+          if (farmInSite(q.x, q.z) && ((await farmDrive(v, q, 1, 60000)) || near()) && (await lineUp())) return true;
+        }
+        return false;
+      };
+      const across = traj === false || Boolean(round) || (state.botPos.x - a.x) * dir > 40;
+      return across ? (await inside()) || outside() : (await outside()) || inside();
     }
+const FARM_APPROACH_FROM = [[30, 0], [30, 14], [24, -14], [40, 22], [40, -22]];   // (units: on along the strip, and beside it)
 // Where a strip starts: so far in that what hangs behind the machine has room between the crop and the pens, the milk house or the fence.
 // (At the field's very edge the plough and the drill stood in the milk house, and no way there was clear.) At most 24 u: the sprayer is 16 m long
 function farmStripRoom(v, a, dir) {
@@ -2121,6 +2154,7 @@ async function farmLandStep(key) {
           farmSay(key === 'clear' ? 'Clearing the farm site' : 'Grading the farm site', key === 'clear' ? '🌲' : '🚜', key === 'clear'
             ? 'Pushing over the pines and aspens with the dozer, bucking them with the saw, picking the glacier stones onto piles by the north fence.'
             : `Cutting the knolls and filling the hollows to one level (${Math.round(farmSiteY() / FARM_U)} m above the valley's roads), the grader trimming behind.`);
+          if (key === 'clear') farmFellStart(v);
           for (let i = done; i < sweeps; i++) {
             const z = S.maxZ - (i + 0.5) * D / sweeps;
             const a = { x: i % 2 ? S.maxX - 4 : S.minX + 4, z }, b = { x: i % 2 ? S.minX + 4 : S.maxX - 4, z };
@@ -2196,7 +2230,14 @@ async function farmLandStep(key) {
           const P = farmLanePoints();
           for (let s = 1 + Math.floor(L.lane * 4); s <= 4; s++) {
             const f = s / 4, idx = Math.min(P.length - 1, Math.round(f * (P.length - 1)));
-            if (k <= 1 || s % k === 0 || s === 4) { if (!(await farmDrive(truck, { x: P[idx][0], z: P[idx][1] + 3 })) || !(await farmDrive(g, { x: P[idx][0], z: P[idx][1] }, 0.6))) return farmRouteWait('reaching the lane'); }
+            if (k <= 1 || s % k === 0 || s === 4) {
+              // (the last stretch ends at the gate: on through it, the truck to one side in the yard, the grader behind it. The spots were in the
+              // fence and by its post, one on top of the other, and the lane was never finished, 2026-12-23)
+              const last = S.id !== 'west' && idx === P.length - 1, at = last ? farmWorld(9, FARM_GATE_DM) : { x: P[idx][0], z: P[idx][1] }, by = last ? farmWorld(20, FARM_GATE_DM + 9) : { x: at.x, z: at.z + 3 };
+              // (a hand's width does not matter here: the grader stood 1 u beside its spot and tried again and again)
+              const there = async (v, q, speed) => (await farmDrive(v, q, speed)) || (state.riding === v.id && Math.hypot(state.botPos.x - q.x, state.botPos.z - q.z) < 3);
+              if (!(await there(truck, by)) || !(await there(g, at, 0.6))) return farmRouteWait('reaching the lane');
+            }
             await farmTimedWork(L, 'lane' + s, jobMinutesMs(5 + farmLaneLength() / FARM_U / 80));
             L.lane = f;
             farmRefreshGround(); farmBuildLane();
@@ -2207,7 +2248,7 @@ async function farmLandStep(key) {
           return true;
         }
         return false;
-      } finally { farmJobActive = false; }
+      } finally { farmJobActive = false; farmFellStop(); }
     }
 
 // What still stops a step (null: nothing, it can go on). The agenda's check asks this every few

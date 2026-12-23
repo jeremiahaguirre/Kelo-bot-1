@@ -121,6 +121,17 @@ function solidStirFrame() {
         if (!o.isInstancedMesh && Math.abs(e[12] - p.x) < SOLID.REST_R && Math.abs(e[14] - p.z) < SOLID.REST_R && !solidSame(K.m, e) && !(under && solidIsOwn(o, under))) solidLookAll(o);
       }
     }
+// A vehicle just made near him, or its model just come, is looked at before the round over everything comes to it: the airplane he had only
+// just built was in no list as he walked round it, and he went through its struts. One vehicle a frame is asked, a few parts of it put in
+const solidNew = { n: 0, todo: [] };
+function solidNewFrame() {
+      const N = solidNew;
+      if (!N.todo.length && typeof vehicleMeshes !== 'undefined') {
+        const ids = Object.keys(vehicleMeshes), id = ids[N.n = (N.n + 1) % (ids.length || 1)], m = id && String(state.riding) !== id ? vehicleMeshes[id] : null;
+        if (m && m.parent && Math.hypot(m.position.x - keloGroup.position.x, m.position.z - keloGroup.position.z) < SOLID.REST_R) m.traverseVisible(o => { if (o.isMesh && !solid.recs.has(o) && solidThing(o)) N.todo.push(o); });
+      }
+      for (let i = 0; i < 24 && N.todo.length; i++) { const o = N.todo.pop(); if (o.parent && !solid.recs.has(o) && solidShown(o)) { o.updateWorldMatrix(true, false); solidLookAll(o); } }
+    }
 function solidScanFrame(ms = 0) {
       const t0 = performance.now();
       if (!ms) { if (solid.pass > 2 && t0 < solid.restTill) { solidStirFrame(); return true; } ms = SOLID.SCAN_MS; }
@@ -407,6 +418,7 @@ function solidFrame() {
       const p = keloGroup.position, L = solid.at, d = L ? Math.hypot(p.x - L.x, p.z - L.z) : Infinity;
       solidRideFrame();
       if (!L || d > 1e-5 || state.riding || solid.frames % 30 === 0) solidScanFrame();
+      if (solid.pass > 1) solidNewFrame();
       if (solidFree()) { solid.at = { x: p.x, z: p.z, y: p.y }; return; }
       if (d > 1.5 || Math.abs(p.y - L.y) > 1.2) { solid.at = { x: p.x, z: p.z, y: p.y }; solid.put = true; solidScanFrame(4); return; }   // (put somewhere else: a trip's start, a train)
       if (d < 1e-5) return;

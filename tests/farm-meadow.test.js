@@ -49,3 +49,12 @@ it('a spot of the west farm turned into the same place of the east one: same met
     return { off: Math.max(...out), turn, rect: Math.max(...rect) };`);
   assert.ok(r.off < 1e-6 && r.turn < 1e-6 && r.rect < 1e-6, JSON.stringify(r));
 });
+it('the dozer that clears the land pushes the trees over and is not held by them, and after it they are solid again; a machine from the town comes out by Farm Road', () => {
+  const r = J(`state.farm = farmDefaultState(); state.farm.site = { ...FARM_SITE_CANDIDATES.find(s => s.id === 'east'), y: 1.3 };
+    const mesh = { name: 'farmTrunks', userData: { spots: [] } }; farmWildMeshes = [mesh]; farmFellStart({ id: 'd' }); const during = Boolean(mesh.userData.solidPass); farmFellStop(); const after = Boolean(mesh.userData.solidPass);
+    const t = { fell: { ran: () => 5000, ox: 3, oz: 0, dx: 1, dz: 0 } }, v = new THREE.Vector3(0, 0, 0), q = new THREE.Quaternion(); const down = farmFellPose(t, false, v, q); farmWildMeshes = null;
+    const L = farmLanePoints()[0], way = typeof farmRoadWay === 'function' ? farmRoadWay({ x: 60, z: -161 }, { x: 324, z: -28 }) : null, inside = typeof farmRoadWay === 'function' ? farmRoadWay({ x: 400, z: -100 }, { x: 500, z: -28 }) : null;
+    return { during, after, down, aside: v.x, L, way, inside, stop: farmGateStop('out', true, false), beside: farmRoadWay({ x: 316, z: -36 }, { x: 324, z: -28 }) };`);
+  assert.equal(r.during, true); assert.equal(r.after, false); assert.equal(r.down, true); assert.equal(r.aside, 3);
+  if (r.way) { assert.equal(r.way.length, 2); assert.ok(Math.abs(r.way[1].x - r.stop.x) < 1e-6 && Math.abs(r.way[1].z - r.stop.z) < 1e-6, 'he stops where he opens the gate'); assert.deepEqual(r.beside, [r.stop]); assert.equal(r.inside.length, 0); }
+});

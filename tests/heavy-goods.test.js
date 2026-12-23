@@ -167,3 +167,21 @@ test('BUG-241: over 600 kg or 3.7 m comes with the post truck to the yard or the
   assert.equal(rec().at, 'site');
   run('farmHaulBoxUnseen = see0; heavySiteOf = site0');
 });
+
+test('a big build\'s bags, some of them out by forklift already: the next load goes by the pallet truck, and nobody else takes such a pile', async () => {
+  const name = '460 bags of concrete mix (80 lb)';
+  own([name]);
+  run('state.heavyGoods = undefined; heavyMatch(false)');
+  const r = await run(`(async () => {
+    const keep = [pushToolTake, pushToolLetGo, heavyPick, heavySetDown, heavyPlaceNear, renderAllUI], rec = state.heavyGoods[0], H = { rec, by: 'pallettruck', group: { parent: {} } };
+    const had = pushTools.pallettruck, was = heavyThings.splice(0); heavyThings.push(H); pushTools.pallettruck = { goods: null };
+    pushToolTake = async () => true; pushToolLetGo = () => {}; heavyPick = async () => true; heavySetDown = async () => true; heavyPlaceNear = async () => ({ x: -28, z: -30, ry: 0 }); renderAllUI = () => {};
+    try {
+      rec.out = 112;   // (two pallets of 56, by forklift)
+      const other = await heavyBring(rec.name, -28, -26.5), haul = await heavyBring(rec.name, -28, -26.5, true);
+      return JSON.stringify([other === null, haul === H]);
+    } finally { [pushToolTake, pushToolLetGo, heavyPick, heavySetDown, heavyPlaceNear, renderAllUI] = keep; pushTools.pallettruck = had; heavyThings.splice(0, 9, ...was); own0(); }
+  })()`.replace('own0(); ', ''));
+  assert.deepEqual(JSON.parse(r), [true, true]);
+  assert.match(run('megaHaulLoads.toString()'), /heavyBring\(a\.item, work\.x, work\.z, true\)/);
+});

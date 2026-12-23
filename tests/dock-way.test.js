@@ -35,3 +35,45 @@ describe('where he rows', () => {
   });
   it('the dock beside his berth is nothing to go round', () => assert.deepEqual(next({ x: 2.2, z: 16.4 }, { x: -12, z: 23 }, [{ x0: -2.1, x1: 6.3, z0: 13, z1: 14.9 }]), { x: -12, z: 23 }));
 });
+describe('the berths and the way out of the boat (BUG-348)', () => {
+  it('three boats lie at the dock\'s three berths, each within a step of the boards', () => {
+    const r = JSON.parse(run(`(() => { const was = state.vehicles; state.vehicles = []; const out = [];
+      for (const name of ['A rowboat', 'A canoe', 'A kayak']) { const type = vehicleTypeFor(name), s = pickFreeParkingSlot(parkingSlotsFor(type, name), type, name); state.vehicles.push({ id: name, name, kind: 'boat', x: s[0], z: s[1], rotY: BOAT_ROT_Y }); out.push([s[0], s[1], boardingSpot(state.vehicles[state.vehicles.length - 1]).x]); }
+      state.vehicles = was; return JSON.stringify(out); })()`));
+    assert.deepEqual(r.map(q => q[0]).sort((a, b) => a - b), [-1, 2.2, 5.4]);
+    for (const [x, , at] of r) assert.ok(Math.abs(x - at) < 0.7, `boards at ${at}, boat at ${x}`);
+  });
+  it('every boat\'s stern lies at the boards, not over them, and he can step off it', () => {
+    const r = JSON.parse(run(`JSON.stringify(['A rowboat', 'Cedar-strip canoe', 'A kayak', 'Wooden sea kayak'].map(n => { const s = parkingSlotsFor(vehicleTypeFor(n), n)[0]; return [s[1] - boatHalfLength(n) - DOCK_DECK.z1, s[1] - (DOCK_DECK.z1 - 0.52) - boatHalfLength(n) - 1.1]; }))`));
+    for (const [gap, far] of r) { assert.ok(gap > 0.1 && gap < 0.45, 'gap ' + gap); assert.ok(far <= 0, 'too far by ' + far); }
+  });
+  it('no "I can\'t breathe" half way out of the boat, nor on the boards; in the deep water by himself there is', () => {
+    const r = JSON.parse(run(`(() => { dockGroup = {}; const said = [], nd = nearlyDrown, was = { ...state.botPos }; nearlyDrown = () => said.push(1); state.riding = null; state.isSleeping = false; const at = (x, z, climb) => { said.length = 0; lastNearDrowning = 0; state.botPos = { x, z }; vehClimb = climb; checkDeepWater(); vehClimb = null; return said.length; };
+      const out = [at(2, 17, { id: 'b' }), at(-1.9, 14.8, null), at(2, 20, null)]; nearlyDrown = nd; state.botPos = was; return JSON.stringify(out); })()`));
+    assert.deepEqual(r, [0, 0, 1]);
+  });
+  it('over the boat\'s side he stays above the water, up to the boards', () => {
+    const r = JSON.parse(run(`(() => { dockGroup = {}; const was = state.vehicles; state.vehicles = [{ id: 'b', name: 'A canoe', kind: 'boat', x: 2.2, z: 19 }]; vehClimb = { id: 'b', dir: 'out', from: { x: 2.2, z: 19 }, to: { x: 2.2, z: 14.4 } };
+      const ys = []; for (let z = 19; z >= 14.4; z -= 0.1) ys.push(keloFloorAt(2.2, z)); const far = boatClimbFloorAt(8, 17); vehClimb = null; const bed = keloFloorAt(2.2, 17); state.vehicles = was; return JSON.stringify({ ys, far, bed, water: WATER_LEVEL, top: DOCK_DECK.top }); })()`));
+    r.ys.forEach((y, i) => { assert.ok(y > r.water, i + ': ' + y); if (i) assert.ok(y - r.ys[i - 1] > -1e-9 && y - r.ys[i - 1] < 0.06, 'step ' + (y - r.ys[i - 1])); });
+    assert.equal(r.far, null); assert.ok(r.bed < r.water - 1); assert.ok(Math.abs(r.ys[r.ys.length - 1] - r.top) < 1e-6);
+  });
+  it('Ogopogo\'s water is where he swims, clear of the boats shoving off', () => {
+    const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'js', 'scene.js'), 'utf8'), z = +src.match(/ogopogoGroup\.position\.set\(6, -0\.2, ([\d.]+)\)/)[1];
+    const [B, off] = JSON.parse(run('JSON.stringify([BOAT_OGOPOGO, boatOffBerth({ x: 2.2, z: 18.2 }).z])'));
+    assert.equal((B.z0 + B.z1) / 2, z); assert.ok(B.z0 - off > 3.3 + 0.5);
+  });
+  it('the place on the lake a boat off its trailer goes to is out of that water (it lay there and he swam into it)', () => {
+    assert.equal(run('boatInBox(TRIP_PLACES.lake, BOAT_OGOPOGO, 3.3) || !boatAfloatAt(TRIP_PLACES.lake.x, TRIP_PLACES.lake.z)'), false);
+  });
+});
+describe('trips on wheels (BUG-347)', () => {
+  it('an airplane does not go by road', () => {
+    const r = JSON.parse(run(`(() => { const sl = snowLies; snowLies = () => false; const p = planTrip({ id: 'v', name: 'Home-built ultralight airplane', x: 60, z: -150, rotY: 0, fuel: 100 }, null); snowLies = sl; return JSON.stringify([p.ok, tripOnWheels({ name: 'Home-built ultralight airplane' }), tripOnWheels({ name: 'A mountain bike' }), tripOnWheels({ name: 'A dump truck' }), tripOnWheels({ name: 'A KX308 excavator' }), tripOnWheels({ name: 'A crawler bulldozer with a six-way blade' })]); })()`));
+    assert.deepEqual(r, [false, false, true, true, false, false]);
+  });
+  it('the bike gets to the mountain from the shore as from the yard; so does the e-scooter', () => {
+    const r = JSON.parse(run(`(() => { const out = [], sl = snowLies; snowLies = () => false; state.knowHow = state.knowHow || {}; for (const name of ['A mountain bike', 'Stand-up electric scooter']) for (const [x, z] of [[24.8, -29.8], [10.3, 9.8]]) { const p = planTrip({ id: 'v', name, x, z, rotY: 0, charge: 100 }, 'mountain'); out.push([p.ok, p.mode, p.why, Math.round(p.length || 0)]); } snowLies = sl; return JSON.stringify(out); })()`));
+    for (const [ok, mode, why, len] of r) { assert.ok(ok, why); assert.equal(mode, 'direct'); assert.ok(len > 4); }
+  });
+});

@@ -199,6 +199,7 @@ function makeStudioCtx(opts = {}) {
   loadScript(ctx, 'js/lawallet.js');
   if (opts.withCity) loadScript(ctx, 'js/lacity.js');
   loadScript(ctx, 'js/lastudio.js');
+  runInCtx(ctx, require('./la-seat.js'));
   if (opts.withClip) loadScript(ctx, 'js/laclip.js');
   return ctx;
 }
@@ -558,11 +559,11 @@ describe('LA Studio Lot: sets, disposal, lighting, still timing & real-world sca
       laWait = async ms => { shootMs += ms; };
       const out = await laShoot(W, role);
       laWait = priorWait;
-      // Verify laEaseChair uses laTween instead of snapping
+      // Into and out of a chair the sit clip has its time (it carries him there: js/kelo-clips.js keloClipRoot)
       _tweens = 0;
-      await laEaseChair({ x: 12005, y: 0.5, z: -4 }, 420, true);
+      await laTakeSeat({ x: 12005, y: 0.5, z: -4 });
       const sitPose = typeof indoorTrip.pose === 'function';
-      await laEaseChair({ x: 12006, y: 0.2, z: -4 }, 380, false);
+      await laLeaveSeat({ x: 12006, y: 0.2, z: -4 });
       return {
         blocked, shootMs,
         gotos: _gotos.slice(),
@@ -764,8 +765,8 @@ describe('LA Museum Film Player (js/laclip.js): lazy load, single loop, skin upd
       const origRand = Math.random;
       Math.random = () => 0.99; // fails stretch audition
       let chairFaceYaw = null;
-      const origEase = laEaseChair;
-      laEaseChair = async (to, ms, sit) => { if (sit) chairFaceYaw = indoorTrip.rotY; return origEase(to, ms, sit); };
+      const origEase = laTakeSeat;
+      laTakeSeat = async to => { chairFaceYaw = indoorTrip.rotY; return origEase(to); };
       _tweens = 0;
       _gotos.length = 0;
       const got = await laAudition(W);

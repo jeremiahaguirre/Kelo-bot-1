@@ -1,0 +1,3 @@
+# scripts/solid-check.cjs with two more settings: HOOK=file.js (read into the page before the play; what it puts in __solid.tr comes out as r.tr)
+# and MYPARTS=parts.cjs (more parts). Makes scripts/sc-hook.cjs (do not commit it): sh hooked.sh; HOOK=... MYPARTS=... LOG=1 node scripts/sc-hook.cjs <part> out.json
+sed "s#await page.evaluate('window.__play = '#if (process.env.HOOK) await page.evaluate(fs.readFileSync(process.env.HOOK, 'utf8') + '; 0');\n  await page.evaluate('window.__play = '#; s#, \.\.\.S\.report() };#, tr: S.tr, ...S.report() };#; s#^module.exports = { CLOCK#if (process.env.MYPARTS) Object.assign(PARTS, require(require('path').resolve(process.env.MYPARTS)));\n&#" scripts/solid-check.cjs > scripts/sc-hook.cjs

@@ -318,11 +318,17 @@ async function planeWingRack(H, n, toTrailer) {
       return done && planeRacks(n, 0);
     }
 
-// With its wings on it rolls over the empty stands beside it: they are 1.36 m high, the wing's underside is at 1.54 m. The last check knows heights only
-// in bands and saw both in the same one: what goes over a stand is asked for in the band above
+// With its wings on it rolls over the empty stands beside it: they are 1.36 m high and begin 3.04 m out; out there nothing of it is lower than the
+// wing's underside, 1.54 m (the struts' heads are 2.9 m out). The last check has one box for wing and struts together, and heights only in bands: the
+// part outside 2.95 m is asked for in the band above the stands, the rest as it is
+const PLANE_INNER = 2.95 * 1.6;
 function planeOverStands(body) {
-      const S = Object.values(planeCrane.stands), floor = WORKSHOP_PAD_Y + 0.12, top = floor + PLANE_STAND.top * 1.6;
-      return body.map(b => (b.y0 < top || !S.some(g => Math.abs(g.position.x - b.x) < b.hl + 3 && Math.abs(g.position.z - b.z) < b.hl + 3) ? b : { ...b, y0: floor + 3.05, y1: Math.max(b.y1, floor + 3.2) }));
+      const S = Object.values(planeCrane.stands), up = WORKSHOP_PAD_Y + 0.12 + 3.05;
+      return body.flatMap(b => {
+        if (b.hw <= PLANE_INNER || !S.some(g => Math.hypot(g.position.x - b.x, g.position.z - b.z) < 14)) return [b];
+        const w = (b.hw - PLANE_INNER) / 2, c = PLANE_INNER + w;
+        return [{ ...b, hw: PLANE_INNER }, ...[-1, 1].map(s => ({ ...b, x: b.x - b.uz * s * c, z: b.z + b.ux * s * c, hw: w, y0: up, y1: Math.max(b.y1, up + 0.15) }))];
+      });
     }
 if (typeof smAround === 'function') {
   const smAroundBeforePlane = smAround;

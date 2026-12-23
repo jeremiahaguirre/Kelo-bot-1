@@ -33,6 +33,11 @@ describe('the airplane\'s trip on its trailer', () => {
     const s = { x: run('PLANE_HALLS.north.lane()') }, P = JSON.parse(require('./north-real').loadReal().run(`JSON.stringify(planeCircuitFor({ x: ${s.x}, z: -147.2 }, { x: 0, z: -1 }))`));
     P.Z.forEach((z, i) => { if (Math.abs(P.X[i] - s.x) > 9) assert.ok(z < -166, `its turn at ${P.X[i]}, ${z}`); });
   });
+  it('over its empty wing stands only what is lower than they are high counts: its body and struts, not the wings outside them', () => {
+    const r = get(`(() => { planeCrane.stands.x = { position: { x: 0, z: 5.7 } }; const wing = { x: 0, z: 0, ux: 1, uz: 0, hl: 1.2, hw: 7.9, y0: 1.67, y1: 2.94 }, body = { ...wing, hw: 1 }, q = planeOverStands([wing, body]); delete planeCrane.stands.x; return { q, none: planeOverStands([wing]).length }; })()`);
+    assert.equal(r.none, 1); assert.equal(r.q.length, 4); assert.ok(r.q[0].hw < 5.7 - 0.84 && r.q[0].y0 === 1.67); assert.ok(r.q[1].y0 > 3 && r.q[2].y0 > 3);
+    assert.ok(Math.abs(Math.abs(r.q[1].z) + r.q[1].hw - 7.9) < 1e-9, 'out to the wing tip'); assert.equal(r.q[3].hw, 1);
+  });
   it('a visitor may say where he keeps it', () => {
     run('state.buildProjects = [{ bom: { vehicle: "plane" }, status: "finished", vehicleId: "p1" }]; state.vehicles = [{ id: "p1", name: "An ultralight airplane", x: 30.4, z: -16.9 }]');
     assert.equal(run('planeParkAsk("please keep your airplane in the north yard")'), 'north'); assert.equal(run('planeParkAsk("bring the plane back to the workshop")'), 'ws'); assert.equal(run('planeParkAsk("fly your plane")'), null);

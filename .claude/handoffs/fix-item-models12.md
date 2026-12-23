@@ -13,5 +13,9 @@
 - The e-scooter stops and goes the other way in one frame at the corner (22.1, -3.7), 0.2 u (Driving's).
 - The MJF unit is mostly unpacked in the aisle: amTurnUnit and amSlideUnit find no room beside the station.
 - Not looked at: rings on the water and while rowing, LA traffic far off, the deck by the lift.
+- Getting up out of bed in the joined trial: legs through the mattress (tasks.md BUG-281).
+## Frame time against 7df93c6a, before the last merge
+Both orders averaged: Workshop floor 1 High +1.8 %, Low +1.5 %; floor 2 High +1.4 %, Low -1.5 %; north High +0.6 %, Low +2.0 %. One copy a run: single readings differ by up to 4 points, one was +3.4 %.
 ## Commands
+Affected tests in this clone: node scripts/affected-tests.mjs f4384013 (without a base it finds none and picks 0).
 SITE=<site> NOCULL=1 JOBS=2 LOG=1 node scripts/pop-check.cjs back-mjf,re-sla,hold,gift out.json; SIDE=-1.9 node scripts/pop-film.cjs gift Unwrapping out.jpg; node scripts/live-bed.cjs <dir>; js/ of a site must not be rebuilt while a run uses it: copy _site first.

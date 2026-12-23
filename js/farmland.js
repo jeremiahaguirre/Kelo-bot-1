@@ -955,9 +955,10 @@ async function farmClearStrip(v, i, sawMs) {
         const x0 = state.botPos.x, far = Math.abs(x0 - S.minX) > Math.abs(x0 - S.maxX) ? -1 : 1, half = q => (lie[q.key][1] > deck.z ? 0 : 1);
         for (const q of list.sort((a, b) => half(a) - half(b) || (half(a) ? -far : far) * (lie[a.key][0] - lie[b.key][0]))) {
           const l = lie[q.key], c = { x: l[0] + Math.sin(l[2]) * 2.6 * q.t.s, z: l[1] + Math.cos(l[2]) * 2.6 * q.t.s }; let there = false;
-          // (the side nearer to him first, never outside the farm's own land)
-          const sides = [1, -1].map(k => ({ x: c.x + Math.cos(l[2]) * k * 2.6 * q.t.s, z: c.z - Math.sin(l[2]) * k * 2.6 * q.t.s })).filter(p => farmInSite(p.x, p.z, -1)).sort((a, b) => Math.hypot(a.x - state.botPos.x, a.z - state.botPos.z) - Math.hypot(b.x - state.botPos.x, b.z - state.botPos.z));
-          for (const at of sides) if ((there = await farmGo(at, 45000))) break;
+          // (at its far end, its middle or its foot, on either side, the nearest to him first, never outside the farm's own land: beside a stone or another
+          // tree there was no room at the two places he knew, and three trees of 85 kept their limbs)
+          const sides = [2.6, 1.3, 0.2].flatMap(u => [1, -1].map(k => ({ x: l[0] + Math.sin(l[2]) * u * q.t.s + Math.cos(l[2]) * k * 2.6 * q.t.s, z: l[1] + Math.cos(l[2]) * u * q.t.s - Math.sin(l[2]) * k * 2.6 * q.t.s, u }))).filter(p => farmInSite(p.x, p.z, 0)).sort((a, b) => b.u - a.u || Math.hypot(a.x - state.botPos.x, a.z - state.botPos.z) - Math.hypot(b.x - state.botPos.x, b.z - state.botPos.z));
+          for (const at of sides) if ((there = await farmGo(at, 30000))) break;
           if (!there) continue;
           state.botRotY = Math.atan2(c.x - state.botPos.x, c.z - state.botPos.z); state.microPose = 'digging';
           const ran = keloClock(), T = Math.max(3000, ms) / farmFastK(); W.saw = { key: q.key, left: 1 };
@@ -984,7 +985,7 @@ async function farmClearStrip(v, i, sawMs) {
       }
       // (one he cannot get to in six times over goes to the heap all the same: it would hold every machine that comes after)
       for (const q of all) if (!q.t.decked && lie[q.key]) { q.t.decked = true; if (!q.stone && !lie[q.key][3]) { const p = farmSlotPose(q, deck.x, deck.z, 1, 0); lie[q.key] = [+p.x.toFixed(2), +p.z.toFixed(2), +p.a.toFixed(3), 0]; } else delete lie[q.key]; }
-      for (const q of all) if (q.t.decked) { delete lie[q.key]; q.t.decked = false; }
+      for (const q of all) if (q.t.decked) delete lie[q.key];   // (it stays marked: it is on the deck whether the strip counts as cleared yet or not)
       return true;
     }
 

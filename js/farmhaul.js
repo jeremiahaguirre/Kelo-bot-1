@@ -646,7 +646,8 @@ async function farmHaulSupplies() {
       const what = keys.map(k => `${farmFmt(k, cargo[k])} of ${FARM_SUPPLIES[k].label}`);
       if (truck && !farmVehicleBlock(truck)) {
         if (!(await farmBoard(truck))) return { type: 'time', label: 'getting to the farm truck' };
-        if (!(await farmDrive(truck, po))) { await farmUnboard(truck); return { type: 'time', label: 'getting to the Post Office' }; }
+        // (beside it is there: the spot is where a man stands, and the truck, 13 u long, ground along the Post Office's front 0.9 u short of it till he gave up)
+        if (!(await farmDrive(truck, po, 1, 300000, 5))) { await farmUnboard(truck); return { type: 'time', label: 'getting to the Post Office' }; }
         farmSay('Loading farm supplies', '🚚', `At the Post Office: ${what.slice(0, 4).join(', ')}${what.length > 4 ? ` and ${what.length - 4} more` : ''} into the truck.`);
         await farmPause(jobMinutesMs(2 + keys.length));
         farmSay('Driving the supplies to the farm', '🚚');

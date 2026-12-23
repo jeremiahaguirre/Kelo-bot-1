@@ -339,7 +339,7 @@ function solidFrame() {
       const q = solidMove(L, p, y);
       solidLetOut(L, p, q, y);
       const eased = !solid.loose && (trip ? trip.path && trip.path.length : typeof keloSim !== 'undefined' && keloSim.walking) && solidEase(q, y, Math.min(0.2, Math.hypot(q.x - L.x, q.z - L.z)));
-      if (q.hit) { solid.hit = q.hit; solid.held++; }
+      if (q.hit) { solid.hit = q.hit; solid.held++; if (!trip) solidYardKnow(q.hit); }
       if (q.hit || eased) {
         p.x = q.x; p.z = q.z;
         if (trip) { trip.pos.x = q.x; trip.pos.z = q.z; }
@@ -479,12 +479,12 @@ function solidExtras(site, circles) {
 // (R: the walkers' rules keep KELO_RADIUS, 0.55, and a margin from a circle; so much less than that is what his body needs from the
 // middle of a square, SOLID.R and half the square. With more, his own front door, 1.75 between the posts, was no way for the planner)
 const SOLID_YARD = { R: -0.25, TILE: 8, NEAR: 18, FAR: 34, AGAIN_MS: 4000, STILL: 240 };
-const solidYard = { tiles: new Map(), job: null, at: 0, put: 0 };
+const solidYard = { tiles: new Map(), job: null, at: 0, put: 0, known: new WeakSet() };
 function solidTileWhat(i, j, own) {   // the still things over a tile
       const T = SOLID_YARD.TILE, C = SOLID.CELL, out = new Set();
       for (let a = Math.floor(i * T / C); a < (i + 1) * T / C; a++) for (let b = Math.floor(j * T / C); b < (j + 1) * T / C; b++) {
         const s = solid.grid.get(a * 100003 + b);
-        if (s) for (const r of s) if (!out.has(r) && solid.frames - r.moved > SOLID_YARD.STILL && !solidDoor(r.o) && solidShown(r.o) && !solidIsOwn(r.o, own)) out.add(r);
+        if (s) for (const r of s) if (!out.has(r) && (solid.frames - r.moved > SOLID_YARD.STILL || solidYard.known.has(r) || (solid.frames - r.moved > 8 && solidVehicle(r.o))) && !solidDoor(r.o) && solidShown(r.o) && !solidIsOwn(r.o, own)) out.add(r);
       }
       return out;
     }
@@ -516,6 +516,12 @@ function* solidTileSteps(i, j, what) {
       }
       return out;
     }
+// What the last check stops him at outdoors his planner must know too, whatever it is and however lately it came to stand there
+function solidYardKnow(r) {
+      const Y = solidYard;
+      if (Y.known.has(r) || r.i === undefined || solidDoor(r.o)) return;
+      Y.known.add(r); Y.from = null; Y.job = null;
+    }
 function solidYardClear() {
       if (!solidYard.put && !solidYard.tiles.size) return;
       solidYard.tiles.clear(); solidYard.job = null;
@@ -523,7 +529,7 @@ function solidYardClear() {
     }
 function* solidYardSteps(p) {
       const T = SOLID_YARD.TILE, Y = solidYard, own = solidOwn();
-      if (typeof vehicleMeshes !== 'undefined') Object.values(vehicleMeshes).forEach(m => { if (m) own.push(m); });   // (parked vehicles have boxes of their own)
+      if (typeof vehicleMeshes !== 'undefined') { const boxed = new Set(worldObstacles.map(o => o.parkedMachine)); for (const id in vehicleMeshes) if (vehicleMeshes[id] && boxed.has(id)) own.push(vehicleMeshes[id]); }   // (parked heavy machines have boxes of their own, js/machinepark.js; a farm tractor, a car or a bicycle has none and is drawn in here)
       let changed = false; const next = new Map();
       for (const [k, t] of Y.tiles) { if (Math.hypot((t.i + 0.5) * T - p.x, (t.j + 0.5) * T - p.z) < SOLID_YARD.FAR) next.set(k, t); else if (t.list.length) changed = true; }
       for (let i = Math.floor((p.x - SOLID_YARD.NEAR) / T); i <= Math.floor((p.x + SOLID_YARD.NEAR) / T); i++) for (let j = Math.floor((p.z - SOLID_YARD.NEAR) / T); j <= Math.floor((p.z + SOLID_YARD.NEAR) / T); j++) {
@@ -541,7 +547,7 @@ function* solidYardSteps(p) {
 function solidYardFrame() {
       const Y = solidYard, trip = typeof indoorTrip !== 'undefined' && indoorTrip.active, away = typeof laIsAway === 'function' && laIsAway();
       if (window.KELO_SOLID_OFF || typeof rayFastBuild !== 'function' || !state.botPos) return;
-      if (state.riding || away) { solidYardClear(); return; }
+      if (state.riding || away) { solidYardClear(); Y.from = null; return; }   // (got out: looked at again at once, his way round the pickup he has just parked was a straight line through it)
       if (trip || solid.pass < 2) return;
       const now = performance.now(), p = state.botPos;
       if (!Y.job) { if (now - Y.at < SOLID_YARD.AGAIN_MS && Y.from && Math.hypot(p.x - Y.from.x, p.z - Y.from.z) < 6) return; Y.at = now; Y.from = { x: p.x, z: p.z }; Y.job = solidYardSteps(Y.from); }

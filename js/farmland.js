@@ -448,20 +448,22 @@ async function farmGateCross(dir) {
         state.targetPos = { ...state.botPos };
         if (!farmGateOpen()) {
           if (v) await farmUnboard(v);
-          if (typeof farmSay === 'function') farmSay('Opening the gate', '🚪', v ? 'Out of the cab, lift the chain off the latch, swing it in and hook it back.' : 'Chain off the latch, swing it in.');
+          const back = farmSay('Opening the gate', '🚪', v ? 'Out of the cab, lift the chain off the latch, swing it in and hook it back.' : 'Chain off the latch, swing it in.');
           ok = await farmGateWalk(farmGateLatch(near));
           if (ok) await farmGateSwing(true);
           if (v) ok = (await farmGateBoard(v, speed)) && ok;
+          back();
         }
         // through, and on until it is clear of the gate
         if (ok) ok = await farmGateWalk(farmGateStop(far, Boolean(v), true));
         R.holders.delete('kelo');
         if (!R.holders.size && farmGateOpen()) {
           if (v) await farmUnboard(v);
-          if (typeof farmSay === 'function') farmSay('Shutting the gate', '🚪', 'Swing it to and chain it.');
+          const back = farmSay('Shutting the gate', '🚪', 'Swing it to and chain it.');
           await farmGateWalk(farmGateLatch(ok ? far : near));
           await farmGateSwing(false);
           if (v) await farmGateBoard(v, speed);
+          back();   // (on his way again: the card says what it said before)
         }
       } finally {
         R.holders.delete('kelo'); R.busy = false;

@@ -950,6 +950,12 @@ function farmPathClear(me, path) {
           if (drvOffGridGrade(x, z)) return false;
         }
       }
+      // (and clear of what is drawn, as the last check before a move sees it, but by the implement he is coupling: the farmhouse's porch
+      // stands out of its box. No worse than where he stands now)
+      if (typeof vsPoseHits === 'function' && me.v && typeof THREE !== 'undefined' && vehicleMeshes[me.v.id]) {
+        const known = vsKnown(me.v), at = tied && farmImplParkSpot(tied.key), now = vsPoseHits(me.v, state.botPos.x, state.botPos.z, state.botRotY || 0, me, 0, known);
+        for (let i = 0; i < path.length; i += 2) if (!(at && Math.hypot(path[i].x - at.x, path[i].z - at.z) < me.len / 2 + 4) && vsPoseHits(me.v, path[i].x, path[i].z, path[i].h, me, 0, known) > now) return false;
+      }
       return true;
     }
 // Lining up with a strip: the curve (js/manoeuvre.js drvLineUpPath) from where it stands to `goal`, facing along the
@@ -1009,6 +1015,7 @@ function farmStripRoom(v, a, dir) {
 // the curve backing too where that is shorter; 'nose': on to goal forwards)
 const FARM_ROUND = [0, 3, 6, 12, 18, 26, 36];
 function farmRoundPath(me, goal, dir, how = 'strip') {
+      if (typeof vsLookAt === 'function') vsLookAt([state.botPos, goal], 14);
       const p = state.botPos, h0 = manWrap(state.botRotY), h1 = how === 'strip' ? dir * Math.PI / 2 : dir, ahead = how === 'nose' ? -1 : 1, tries = [];
       for (const back of FARM_ROUND) for (const on of FARM_ROUND) tries.push([back, on]);
       tries.sort((a, b) => Math.abs(a[0]) + a[1] - Math.abs(b[0]) - b[1]);

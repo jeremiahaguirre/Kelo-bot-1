@@ -19,10 +19,11 @@ Loaded: 2.62 wide, 2.98 high, trailer 8.9 long. Under the bridge 2.89 over it, 1
 Tail to the raised ramp: 10.9 cm (worked out from the models, not measured live).
 
 ## Open
-STATUS_LINE
-1. Hands still over 20 cm in the last run, changed since and not run live: ramp down 0.26 (grip moved in), jockey wheel 0.25 (spot moved), slings at the rack 0.37 (from the deck now), rear wing strap 0.27 (spot moved), roll of the wheel strap (0.015 now, seen).
-2. The strip for Jeremiah: STRIP=1 takes 16 pictures in one run (over half an hour). Look at each first.
-3. The whole way over takes about 29 minutes without the wings coming off (the live steps' seconds added up, on this slow machine: both wings on 6, into the racks 4.4, out of them 5.5, the road 1.7): longer than "short job times"; what to shorten is not decided (crane speeds are the real ones).
+Whole trip Workshop to north, flight and landing in ONE run (strip-draft.jpg, 15 pictures, LA expansion off): every step finished, 1,978 s from the wings coming off to them being on again. My time limit cut the run before it printed its touches and clearances, so for this run they are not known (the pieces had none). Affected tests 329 of 410 picked, all passed.
+0. FIRST, seen in the strip: the propeller lies LEVEL on the trailer beside the wings (pictures 06, 08, 10) and stands upright at home (16): planeProp turns it the wrong way round (its blade seems to rest upright in the game), and his hand is 0.85 m from it. Look at it alone, turn it round (planeHaulFrame, planeProp, grip), check blade against wings and ground.
+1. Hands in that run: all printed ones 0.015 to 0.087 m but the propeller (0.85); the pins inside the wing steps are not printed there (spots.js has them).
+2. The strip for Jeremiah: STRIP=1 takes 16 pictures in one run (about 40 minutes). Not ready to show: 01 has a wall in front, 04 a wing, 05 (hook) was not taken, 10 and 11 are looked at from in front of the cab and 11 has no bridge (needs LA=1), 14 and 16 are dark. In 02 his feet look off the floor: check. MAX=3000 or it is cut.
+3. The way over takes 33 minutes on this machine (both wings off 5.3, into the racks 4.2, road 2.7, out of the racks 5, both on 5.9): longer than "short job times"; what to shorten is not decided (the crane runs at its real speeds).
 4. Not run live: a real reload in the middle (states were set by script, not saved and loaded), the trailer arriving from the Post Office, a visitor's ask, planeParkAfterFlight going home, half-built saves, frame times at both hangars, old saves.
 5. Winter: the gravel's edge to the snow is a hard, dark line (seen, winter pictures of 2026-12-23); the thin line from its west corner over the ice; ice on Low at most +3 %. foamA/foamB (js/realism.js): not looked at live; by the numbers they lie under the land there.
 6. Then READY: full gates by the coordinator on the join.

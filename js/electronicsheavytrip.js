@@ -6,7 +6,7 @@
 // In the save: state.workshop.line.kit = { jack, l, r, tug }, each { f, x, z, h } (missing: at its place, HVY_HOME): f 1, 2 or 'lift' (on the platform), 'under'
 // (a pair under the machine), 'tug' (the jack on the tug's lid); h, the way its handle points; q, how far a pair's bar is drawn out. And
 // line[key].m = { f, x, z, ry, l, r }, l and r 'feet' or 'pads'. Written at the end of every step, so a reload goes on from there.
-// The oven and the placer yet (HVY_TRIP). NOT SWITCHED ON: nothing calls lineNewGame (js/electronicsmove.js).
+// NOT SWITCHED ON: nothing calls lineNewGame (js/electronicsmove.js).
 // (no deck column, at z -5.9 and -2.4, in line with a handle; the pallet truck stands between the tug and the jack, js/electronicsroll.js; the jack's lever to the wall)
 const HVY_HOME = { l: { f: 1, x: -6.6, z: -5.1, h: Math.PI / 2 }, r: { f: 1, x: -6.15, z: -6.6, h: Math.PI / 2 }, tug: { f: 1, x: -6.7, z: -4.3, h: Math.PI / 2 }, jack: { f: 1, x: -6.9, z: -2.35, h: -Math.PI / 2 } };
 const HVY_KIT = ['jack', 'l', 'r', 'tug'];
@@ -20,8 +20,13 @@ const HVY_TRIP = {
   // spare by .claude/handoffs/fix-factory-line12/slant.cjs. The right side first: with the left one down on its feet the pads would not clear it there)
   pnp: { up: { x: 5.86, z: 3.93, ry: 0 }, leg: 0, by: [['front', 0, 3], ['front', 0, 6]], wait: 2.9, out: 2.2,
     room: { l: { far: 0.5, put: [0.62, 0], upright: 0.98 }, r: { far: 0.7, put: [-0.30, 0.52], upright: 0.98,
-      slant: [[0.14, 0, -0.05], [0.10, 0.08, -0.16], [0.08, 0.16, -0.21], [0.10, 0.96, -0.21], [0.08, 1.12, -0.21], [0.02, 1.20, -0.31], [-0.06, 1.28, -0.31], [-0.08, 1.60, -0.31], [-0.45, 2.20, -0.55], [-1.20, 3.20, -0.64]] } } }
+      slant: [[0.14, 0, -0.05], [0.10, 0.08, -0.16], [0.08, 0.16, -0.21], [0.10, 0.96, -0.21], [0.08, 1.12, -0.21], [0.02, 1.20, -0.31], [-0.06, 1.28, -0.31], [-0.08, 1.60, -0.31], [-0.45, 2.20, -0.55], [-1.20, 3.20, -0.64]] } } },
+  // (off the platform before him from its right side, then from its front)
+  paste: { up: { x: 5.86, z: 3.93, ry: 0 }, leg: 0, by: [['back', -1.33, 1.379], ['right', -0.88, 2.2], ['front', 0, 4]], wait: 2.9, out: 2.2, room: { l: { upright: 0.98 }, r: { upright: 0.98 } } }
 };
+// On floor 1 there is room on both sides; the lever up when the jack is out, so that he walks past it
+const HVY_ROOM1 = { l: { upright: 0.98 }, r: { upright: 0.98 } };
+function hvyRoom(key, f) { return f === 2 ? HVY_TRIP[key].room || {} : HVY_ROOM1; }
 // Where the pairs lie on the platform when they came in from floor 2 by its west gate, their bars to the gate; and where they turn before it
 const HVY_STOW = { l: { x: 6.2, z: 3.45, h: -Math.PI / 2 }, r: { x: 6.2, z: 4.1, h: -Math.PI / 2 }, from: 1.1 };
 const HT = { hold: 0.26, hip: 0.31, hipBack: -0.04, tug: 0.415, hook: 0.44, wheel: 0.15, face: 0.42, lid: 0.425, lidZ: -0.10, upright: -0.98, pace: 1.1, drag: 1.3, carry: 0.74, ahead: 0.36 };
@@ -265,14 +270,14 @@ async function hvyJackCarry(ctx, to, stand) {
     }
 // The jack before side s of the machine as it stands, ready for hvySide
 async function hvyJackTo(ctx, key, s) {
-      const m = hvyMachine(key), T = HVY_TRIP[key], up = m.f === 2, Q = up && T.room ? T.room[s] : {}, k = s === 'l' ? -1 : 1, far = Q.far === undefined ? HV.far : Q.far, w = smtSize(key).w / 2 / WSH_U, p = hvySite(m, k * (w + HV.face), HVY[key].jack + far), out = Q.put || [-0.30, 0.52];
+      const m = hvyMachine(key), Q = hvyRoom(key, m.f)[s] || {}, k = s === 'l' ? -1 : 1, far = Q.far === undefined ? HV.far : Q.far, w = smtSize(key).w / 2 / WSH_U, p = hvySite(m, k * (w + HV.face), HVY[key].jack + far), out = Q.put || [-0.30, 0.52];
       const h = m.ry + k * Math.PI / 2, st = hvySite(m, k * (w + HV.face + out[0]), HVY[key].jack + far + out[1]), is = hvyKitAt('jack');
       if (is.f === m.f && Math.hypot(is.x - p.x, is.z - p.z) < 0.05) return;
       await hvyJackCarry(ctx, { f: m.f, x: p.x, z: p.z, h, yaw: -k * Math.PI / 2, up: Q.upright || 0 }, st);
     }
 async function hvyOneSide(ctx, key, s, into) {
       const T = HVY_TRIP[key], rt = hvyRt, m = hvyMachine(key), up = m.f === 2;
-      rt.room = up ? T.room : null; rt.out = up ? T.out : T.wait; rt.floor = workshopTrip.floor; rt.y = hvyY(m.f); rt.jackSide = s;
+      rt.room = hvyRoom(key, m.f); rt.out = up ? T.out : T.wait; rt.floor = workshopTrip.floor; rt.y = hvyY(m.f); rt.jackSide = s;
       rt.outAt = null; hvyOn = rt; hvyHeld = { [s]: true, jack: true };
       try {
         await hvySide(ctx, rt, s, into);
@@ -335,7 +340,7 @@ async function hvyNextStep(ctx) {
           const s = m.l !== 'pads' ? 'l' : m.r !== 'pads' ? 'r' : null;
           if (s) {
             const p = hvySite(m, (s === 'l' ? -1 : 1) * HVY[key].under, T.wait);
-            if (K(s).f !== 1 || Math.hypot(K(s).x - p.x, K(s).z - p.z) > 0.05) { ctx.say(`Fetching the skates for the ${name}`, `The ${name} weighs ${LINE_MACHINES[key].kg.toLocaleString('en-US')} kg. It goes on skates.`); await hvyTow(ctx, s, [...HVY_WAYS.fetch[s], [1.8, -3.4], [p.x + 1.4, -3.4], [p.x + 0.5, -0.6], [p.x, 3.4]], { f: 1, ...p, h: 0, q: HVY[key].reach }); return true; }
+            if (K(s).f !== 1 || Math.hypot(K(s).x - p.x, K(s).z - p.z) > 0.05) { ctx.say(`Fetching the skates for the ${name}`, `The ${name} weighs ${LINE_MACHINES[key].kg.toLocaleString('en-US')} kg. It goes on skates.`); await hvyTow(ctx, s, [...HVY_WAYS.fetch[s], [1.8, -3.4], [Math.min(p.x + 1.1, 7.0), -3.5], [Math.min(p.x + 1.3, 7.2), -2.8], [Math.min(p.x + 0.5, 7.0), -0.6], [p.x, 3.4]], { f: 1, ...p, h: 0, q: HVY[key].reach }); return true; }
             if (K('jack').f !== 1 || Math.hypot(K('jack').x - m.x, K('jack').z - m.z) > 4 || true) { ctx.say(`Bringing the toe jack to the ${name}`); await hvyJackTo(ctx, key, s); }
             ctx.say(`Jacking the ${name} up, the skates in under it`); await hvyOneSide(ctx, key, s, true);
             return true;

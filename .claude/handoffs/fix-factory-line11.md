@@ -3,7 +3,7 @@ Branch fix/factory-line11, Electronics floor #17 (after #16, fix-factory-line10.
 
 ## Done
 - 800afa18c0e04125cff1caa70683a308ffd63ead (own commit on trial/eightyfourth, for part 2, BUG-396): the Workshop elevator's gate track lies in the floor, the signs hang 3.05 u up. Picture: fix-factory-line11/gate-before-after.jpg.
-- The oven's whole way (js/electronicsheavytrip.js). l24 with the measuring, from the order to the kit home: true, 686 game s, 0 page errors, hands within 20 cm, he 0.8 s in things (was 30 s and more), platform 0 s (was 65 s).
+- The oven's whole way (js/electronicsheavytrip.js). l24 with the measuring, from the order to the kit home: true, 687 game s, 0 page errors (on d03a08c0, the last code commit), hands within 20 cm, he 0.8 s in things (was 30 s and more), platform 0 s (was 65 s).
 - "Elevator platform 124 cm in the tug": the checker takes what does not hang on wsLift for a thing in its way. What rides now hangs on it (hvyRides; lineRide for the pallet truck).
 - Everything on floor 2 was drawn 0.05 u (3 cm) too low while worked with: wsFloorY is local already, the group's height was taken off twice.
 - What he pushes was never measured. Measured now (thru.js): the tug went through the swarf bin, the skates through the roll cabinet, lift posts and a column, the oven through the parked pallet truck. All cured: HVY_WAYS, HVY_HOME, home by the platform's open north end.
@@ -15,7 +15,6 @@ Branch fix/factory-line11, Electronics floor #17 (after #16, fix-factory-line10.
 
 ## Open
 - He brushes the jack's lever (9 cm, 0.4 s) at local (3.64, -3.15), and the crossbar 3 cm, in l24.
-- The last commit was played as l24's end only (l28 true, quick). l24 with the measuring ran on the build before it.
 - LOM touch 3.6 to 3.8 cm: Part 2 #1 has it. Prices as in #16's note: placer 26,000 and DEK 16,000 are est.
 - Affected tests against 06fb772e: see the last line of this file.
 - Workshop North's gates: only read in the code.

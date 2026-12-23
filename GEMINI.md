@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 11:18 UTC: vehicles sheet 5 (Kelo's e-scooter, the Kuber; fix/vehicle-looks2 088d3c13): scooter good, the Kuber's cabin sent back (seat back leaning 45 degrees, no rear bench, loose rods, sign says FREE while he rides); not shown to Jeremiah yet. Frame time against d0fecdb: LA High +0.7 to +2.5 %, two spots after a change +0.9 to +1.4; Low +0.1 to +2.0, carrier once +3.9 (not repeated); heavy yard Low -1.8. Vehicle looks #7 merges the trial now and reports one sha.
+
 - 2026-12-23 11:16 UTC: BUG-334 blocks the update (solar panels, Solid world #8). NEW RULE for every update from now on: EVERY job, chore and trip is started once on main and on the trial (scripts/all-jobs.cjs, Play check #4 makes it); what works on main must work on the trial.
 
 - 2026-12-23 11:11 UTC: Machine looks #7 (fix/machine-looks3) goes on from #6 (fix/machine-looks2, NOT READY): BUG-314 and BUG-324 cured there; three routers each ran a whole job to the end; sheet 4 (routers) waits for the AltMill's dust hose, which ends open in the air.

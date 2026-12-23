@@ -383,6 +383,10 @@ function fuelTowVehicle() {
       return (state.vehicles || []).find(t => FUEL_TRACKED_TOW_RE.test(t.name) && !(t.broken) && fuelLeft(t) > 10 && !fuelIsTracked(t));
     }
 
+// Does what is in the tank take it to p? (roads go round: twice the straight line.) And what is never driven to the pump: boats, aircraft, small tanks
+function fuelReaches(v, p) { return fuelLeft(v) > (Math.hypot(v.x - p.x, v.z - p.z) * 2 + 60) * fuelPerUnit(v); }
+function fuelByHand(v) { const t = vehicleTypeFor(v.name); return Boolean(t && t.mode && t.mode !== 'land') || fuelTankL(v) <= FUEL_DEPOT.canL * 2; }
+
 // One vehicle, filled from the depot. True once it is full (or as full as the tank allows).
 async function fuelDepotRefuel(v, originLabel = 'Filling Up at the Depot') {
       const fuel = fuelNeededBy(v);
@@ -395,7 +399,10 @@ async function fuelDepotRefuel(v, originLabel = 'Filling Up at the Depot') {
       state.customPlaceName = 'the fuel depot';
       try {
         if (fuelIsTracked(v)) return await fuelBringToMachine(v, fuel);
+        if (fuelByHand(v)) return await fuelByCans(v, fuel);
         const P = FUEL_DEPOT.pumps[fuel], bay = { x: P.x, z: P.z - 4.5 };
+        // (an empty one is never driven: it stopped before it had moved, asked for fuel, and was driven again, every few seconds for ever, BUG-452. A can or two first)
+        if (!fuelReaches(v, bay) && !(await fuelByCans(v, fuel, () => fuelReaches(v, bay), 3))) return false;
         fuelSay(`Driving the ${fuelPlain(v)} to the ${fuel} pump`);
         if (!(await fuelDriveTo(v, bay, `Driving the ${fuelPlain(v)} to the ${fuel} pump`))) return false;
         if (!(await fuelWalkTo({ x: P.x + 1.4, z: P.z - 1.3 }, 1.2, 30000, 3))) return false;
@@ -471,10 +478,11 @@ async function fuelBringToMachine(v, fuel) {
         fuelBowserTow = null;
       }
     }
-async function fuelByCans(v, fuel) {
+// (`enough`: until then, or the full tank)
+async function fuelByCans(v, fuel, enough = () => fuelNeedL(v) < 1, trips = 14) {
       const P = FUEL_DEPOT.pumps[fuel];
-      for (let trip = 0; trip < 14 && fuelNeedL(v) >= 1; trip++) {
-        fuelSay('Fetching a can of ' + fuel, `Nothing to tow the fuel trailer with, so it's jerry cans: trip ${trip + 1}.`);
+      for (let trip = 0; trip < trips && !enough(); trip++) {
+        fuelSay(`Fetching a can of ${fuel} for the ${fuelPlain(v)}`, trip ? `Another can for the ${fuelPlain(v)}: trip ${trip + 1}.` : `The ${fuelPlain(v)} can't come to the pump like this, so I bring it a can.`);
         if (!(await fuelWalkTo({ x: P.x + 1.4, z: P.z - 1.3 }, 1.2, 90000, 3))) return false;
         const got = fuelDepotDraw(fuel, Math.min(FUEL_DEPOT.canL, fuelNeedL(v)));
         if (!(got > 0)) return false;
@@ -487,7 +495,7 @@ async function fuelByCans(v, fuel) {
         fuelPour(v, got);
       }
       fuelDepotNote(`Fuelled the ${fuelPlain(v)} with jerry cans`, 'Fuelling a Machine');
-      return fuelNeedL(v) < 1;
+      return enough();
     }
 function fuelDepotNote(text, originLabel) {
       if (Array.isArray(state.diaryEntries)) state.diaryEntries.unshift({ time: originLabel, location: 'the fuel depot', mood: '⛽ Fuelled up', vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '', text: `Dear Diary, ${text}.` });
@@ -519,23 +527,24 @@ if (typeof receiveFuel === 'function') {
       return fuelDepotBaseReceive(item);
     };
 }
-// Anything on this fuel that is low gets its turn at the depot, one at a time, when he is free
+// Anything on this fuel that is low gets its turn at the depot, one at a time, when he is free. One that could not be filled is left alone for a
+// while, whoever asks (the queue did not look at that pause: BUG-452)
+function fuelCooling(v) { return typeof activityCoolingDown === 'function' && activityCoolingDown('depot:' + v.id); }
 function fuelDepotQueue(fuel) {
       if (typeof doWhenFree !== 'function') return;
       doWhenFree(async () => {
-        const v = (state.vehicles || []).filter(x => fuelNeededBy(x) === fuel && fuelLeft(x) < 60 && state.riding !== x.id).sort((a, b) => fuelLeft(a) - fuelLeft(b))[0];
+        const v = (state.vehicles || []).filter(x => fuelNeededBy(x) === fuel && fuelLeft(x) < 60 && state.riding !== x.id && !fuelCooling(x)).sort((a, b) => fuelLeft(a) - fuelLeft(b))[0];
         if (!v) return;
         const ok = await fuelDepotRefuel(v);
-        if (!ok && typeof coolDownActivity === 'function') coolDownActivity('depot:' + fuel);
-        else if ((state.vehicles || []).some(x => fuelNeededBy(x) === fuel && fuelLeft(x) < 25)) fuelDepotQueue(fuel);
+        if (!ok && typeof coolDownActivity === 'function') coolDownActivity('depot:' + v.id);
+        if ((state.vehicles || []).some(x => fuelNeededBy(x) === fuel && fuelLeft(x) < 25 && !fuelCooling(x))) fuelDepotQueue(fuel);
       }, { key: 'depot:' + fuel });
     }
 function fuelDepotTick() {
       if (!fuelDepotGroup) return;
       fuelDepotCheck();
       FUEL_DEPOT_FUELS.forEach(fuel => {
-        if (typeof activityCoolingDown === 'function' && activityCoolingDown('depot:' + fuel)) return;
-        if ((state.vehicles || []).some(v => fuelNeededBy(v) === fuel && fuelLeft(v) < 25 && state.riding !== v.id)) fuelDepotQueue(fuel);
+        if ((state.vehicles || []).some(v => fuelNeededBy(v) === fuel && fuelLeft(v) < 25 && state.riding !== v.id && !fuelCooling(v))) fuelDepotQueue(fuel);
       });
     }
 

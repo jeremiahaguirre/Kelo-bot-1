@@ -763,8 +763,13 @@ function exploreClearShare(a, b) {
 
 // The colliders the camera keeps out of: ONE accessor, so the model-bounds colliders (world-integrity)
 // replace the obstacle boxes here and nowhere else. Boxes are { x, z, hw, hd, rot } in the valley.
+// (kept while the list is the same one, as long and of the same version: it is asked every frame, and most of the list are circles)
+let exploreBoxesKept = { from: null, n: -1, ver: -1, frame: 0, list: [] };
 function exploreWallBoxes() {
-      return typeof worldObstacles !== 'undefined' ? worldObstacles : [];
+      if (typeof worldObstacles === 'undefined') return [];
+      const K = exploreBoxesKept, ver = typeof obstacleVersion !== 'undefined' ? obstacleVersion : 0;
+      if (K.from !== worldObstacles || K.n !== worldObstacles.length || K.ver !== ver || ++K.frame > 60) exploreBoxesKept = { from: worldObstacles, n: worldObstacles.length, ver, frame: 0, list: worldObstacles.filter(o => o.hw !== undefined) };
+      return exploreBoxesKept.list;
     }
 
 // The share of the line T -> T + off (length dist) clear of every wall box near it

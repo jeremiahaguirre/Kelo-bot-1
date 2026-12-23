@@ -10,7 +10,7 @@
 //   - floor plans made of the same faces (solidPlanFrame), which the way finder indoors goes round (routeInsideSteps).
 // Meant to be passed are only the things in SOLID_PASS, each with its reason, and what has userData.solidPass (a reason), it or its material.
 // window.KELO_SOLID_OFF = true turns it off (for comparisons).
-const SOLID = { R: 0.3, EASE: 0.38, FOOT: 0.36, TOP: 1.62, PIECE: 0.09, SCAN_MS: 0.18, CELL: 4, WIDE: 160, COPIES: 6000, PLAN_CELL: 0.2, PLAN_MS: 1.5, PLAN_AGAIN_MS: 2500 };
+const SOLID = { R: 0.3, EASE: 0.38, FOOT: 0.36, TOP: 1.62, PIECE: 0.09, SCAN_MS: 0.18, REST_MS: 300, REST_R: 12, CELL: 4, WIDE: 160, COPIES: 6000, PLAN_CELL: 0.2, PLAN_MS: 1.5, PLAN_AGAIN_MS: 2500 };
 const SOLID_COPIES = new Set(['chunkProxies', 'pictureBatches', 'shadowBatches', 'twins']);   // (the same things once more, for the graphics card)
 const SOLID_AIR = /sky|cloud|water|sea|surf|snow|rain|gull|fog|stars|moon|smoke|steam|spark|glow|beam|halo|shadow|flame|dust|debris/i;
 const SOLID_PASS = [
@@ -70,6 +70,7 @@ function* solidLook(o) {
       // (moved right by him: in his hands, for as long as he keeps it there without moving, too)
       const by = m => Math.hypot(m[12] - keloGroup.position.x, m[14] - keloGroup.position.z) < 1.8, near = !fresh && !many && by(e) && by(K.m), hand = near ? solid.frames : fresh ? -1e9 : K.hand;
       K = { m: Array.from(e), geo: o.geometry, v, pass: solid.pass, list: [], moved: fresh ? -1e9 : solid.frames, hand: hand };
+      if (!fresh) solidStirs.add(o);
       solid.recs.set(o, K);
       if (!many) { const r = solidPut(o, -1, o.matrixWorld, K.moved, K.hand); if (r) K.list.push(r); return; }
       if (o.count > SOLID.COPIES) return;
@@ -96,10 +97,22 @@ function* solidScan() {
         yield true;
       }
     }
-function solidScanFrame(ms = SOLID.SCAN_MS) {
-      if (!solid.scan) solid.scan = solidScan();
+// Between two rounds over everything it rests (REST_MS): then only what moved lately and stands near him is looked at, every frame
+const solidStirs = new Set();
+function solidLookAll(o) { for (const s = solidLook(o); !s.next().done;); }
+function solidStirFrame() {
+      const p = keloGroup.position;
+      for (const o of solidStirs) {
+        const K = solid.recs.get(o), e = o.matrixWorld.elements;
+        if (!K || solid.frames - K.moved > 60) { solidStirs.delete(o); continue; }
+        if (!o.isInstancedMesh && Math.abs(e[12] - p.x) < SOLID.REST_R && Math.abs(e[14] - p.z) < SOLID.REST_R && !solidSame(K.m, e)) solidLookAll(o);
+      }
+    }
+function solidScanFrame(ms = 0) {
       const t0 = performance.now();
-      for (let n = 1; ; n++) { if (solid.scan.next().value === true) return true; if (n % 8 === 0 && performance.now() - t0 >= ms) return false; }
+      if (!ms) { if (solid.pass > 2 && t0 < solid.restTill) { solidStirFrame(); return true; } ms = SOLID.SCAN_MS; }
+      if (!solid.scan) solid.scan = solidScan();
+      for (let n = 1; ; n++) { if (solid.scan.next().value === true) { solid.restTill = t0 + SOLID.REST_MS; return true; } if (n % 8 === 0 && performance.now() - t0 >= ms) return false; }
     }
 
 // --- Faces near him ------------------------------------------------------------------------------
@@ -228,7 +241,12 @@ function solidNear(x0, y0, z0, x1, y1, z1, own = []) {
     }
 function solidAround(x, z, y, reach) {   // the things that may touch a body at (x, z) with its soles at y
       // (what moves by itself is brought along by somebody, mostly by him: a tool, a glove, a cart. A vehicle and a door are solid)
-      return solidNear(x - reach, y + solid.foot, z - reach, x + reach, y + SOLID.TOP, z + reach, solidOwn()).filter(r => (solid.frames - r.moved >= 40 && solid.frames - r.hand >= 1200) || solidDoor(r.o) || solidVehicle(r.o));
+      const near = () => solidNear(x - reach, y + solid.foot, z - reach, x + reach, y + SOLID.TOP, z + reach, solidOwn());
+      let list = near(), stirred = false;
+      // (a door that began to move since the last round: where it is now)
+      for (const r of list) if (r.i < 0 && !solidSame(r.m, r.o.matrixWorld.elements)) { stirred = true; solidLookAll(r.o); }
+      if (stirred) list = near();
+      return list.filter(r => (solid.frames - r.moved >= 40 && solid.frames - r.hand >= 1200) || solidDoor(r.o) || solidVehicle(r.o));
     }
 function solidVehicle(o) { if (typeof vehicleMeshes === 'undefined') return false; while (o) { if (o.userData && o.userData.vehicleId !== undefined) return true; for (const id in vehicleMeshes) if (vehicleMeshes[id] === o) return true; o = o.parent; } return false; }
 // The room a body at (x, z) has among those things: how far the nearest face is from its middle, up to `most`
@@ -525,7 +543,7 @@ function solidYardKnow(r) {
 function solidYardClear() {
       if (!solidYard.put && !solidYard.tiles.size) return;
       solidYard.tiles.clear(); solidYard.job = null;
-      if (solidYard.put) { worldObstacles = worldObstacles.filter(o => !o.drawn); obstacleVersion++; solidYard.put = 0; }
+      if (solidYard.put) { worldObstacles = worldObstacles.filter(o => !o.drawn); solidYard.put = 0; }
     }
 function* solidYardSteps(p) {
       const T = SOLID_YARD.TILE, Y = solidYard, own = solidOwn();
@@ -556,7 +574,7 @@ function solidYardFrame() {
         Y.job = null; Y.tiles = r.value.next;
         if (r.value.changed) {
           const add = [...Y.tiles.values()].flatMap(t => t.list);
-          worldObstacles = worldObstacles.filter(o => !o.drawn).concat(add); Y.put = add.length; obstacleVersion++;
+          worldObstacles = worldObstacles.filter(o => !o.drawn).concat(add); Y.put = add.length;   // (obstacleSignature sees the new list by its sum; obstacleVersion stays: all the grass was laid anew for it, js/scatter.js)
         }
         return;
       }

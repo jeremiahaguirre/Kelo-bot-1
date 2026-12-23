@@ -151,11 +151,10 @@ async function practiseSkill(c, visitor = null) {
           if ((await driveVehicle(v, wp, `Practising ${c.label} (run ${i + 1} of ${laps + 1})`, { ownPower: true })) === false) { renderAllUI(); return false; }
           if (typeof fuelLeft === 'function' && typeof fuelNeededBy === 'function' && fuelNeededBy(v) && fuelLeft(v) <= 0) break;
         }
-        // And back to where it lives
-        // (the e-scooter: wheeled onto its dock by hand; and nothing is moved the last metre by itself, BUG-246)
-        const dock = c.kind === 'scooter' || v.kind === 'scooter' ? typeof scooterHomeByHand === 'function' && Math.hypot(home.x - SCOOTER_DOCK.x, home.z - SCOOTER_DOCK.z) < 0.4 : false;
-        if (dock) { if (fuelLeft(v) > 0 && !(await scooterHomeByHand(v))) { renderAllUI(); return false; } }
-        else if (!(typeof fuelNeededBy === 'function' && fuelNeededBy(v) && fuelLeft(v) <= 0) && (await driveVehicle(v, home, `Bringing the ${c.label.replace(/^\w+ the /, '')} home`)) === false) { renderAllUI(); return false; }
+        // And back to where it lives (the e-scooter wheeled in at its dock: ridden there it was left standing across it, and he got stuck between it and the post)
+        const dock = v.kind === 'scooter' && typeof scooterRideHome === 'function' && Math.hypot(home.x - SCOOTER_DOCK.x, home.z - SCOOTER_DOCK.z) < 2.5, way = `Bringing the ${c.label.replace(/^\w+ the /, '')} home`;
+        if (!(typeof fuelNeededBy === 'function' && fuelNeededBy(v) && fuelLeft(v) <= 0) && (await (dock ? scooterRideHome(v, way) : driveVehicle(v, home, way))) === false) { renderAllUI(); return false; }
+        // (it stays where it stopped: set on to its old place it jumped up to 1.5 u before his eyes. Too far off, it goes home by itself: js/vehicles.js returnVehicleHome)
         const s = gainSkill(c.key, c.label, 6 + laps * 2);
         state.speechBubble = s.level <= 1 ? `That was hard, but I did it! ${c.label[0].toUpperCase() + c.label.slice(1)} is a real skill.`
           : `That went well. I'm at level ${s.level} at ${c.label} now.`;

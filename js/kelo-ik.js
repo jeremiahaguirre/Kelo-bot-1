@@ -213,7 +213,7 @@ function keloFlightAhead() {
     }
 // Where a foot that would come down at (x, z) has its place on the flight, the other foot being at (ox, oz): { x, y, z }, or null (off the flight)
 function keloFlightFoot(F, x, z, ox, oz) {
-      const S = (px, pz) => (px - F.x) * F.dx + (pz - F.z) * F.dz, s = S(x, z) + (F.up ? KELO_FLIGHT.up : KELO_FLIGHT.down), so = ox === null ? s - 0.4 : S(ox, oz), w = (x - F.x) * F.dz - (z - F.z) * F.dx;
+      const S = (px, pz) => (px - F.x) * F.dx + (pz - F.z) * F.dz, s = S(x, z) + (F.up ? KELO_FLIGHT.up : KELO_FLIGHT.down), so = ox === null ? s - 0.4 : S(ox, oz), w = Math.max(-0.24, Math.min(0.24, (x - F.x) * F.dz - (z - F.z) * F.dx));   // (never far out to a side: still turning on to the flight he set a foot at its very edge, his shin in the wall)
       let best = null, far = 0.45;
       for (const T of F.treads) {
         const wide = T.b - T.a, c = wide < 0.6 ? (T.a + T.b) / 2 - (F.up ? 0.03 : 0) : Math.max(T.a + 0.15, Math.min(T.b - (F.up ? 0.25 : 0.12), s));

@@ -656,10 +656,11 @@ function laFittingWayIn(shop, spot, booth) {
       const F = shop.fitting;
       return [{ x: spot.x, z: F.cross }, { x: booth.x, z: F.cross }, { x: booth.x, z: booth.front + laM(0.9) }];
     }
-// A garment moving between the hanger and his body, smoothly (no jump): from where it is to his chest, shrinking
-// into what he wears (on), or out of his chest back onto its hanger (off)
-async function laGarmentMove(node, hangerParent, on, ms = 700) {
-      const chest = () => { const v = new THREE.Vector3(); keloBody.updateMatrixWorld(true); return keloBody.localToWorld(v.set(0, 0.32, 0.05)); };
+// A garment moving between the hanger and his body, smoothly (no jump), in his two hands: turned to him and up against his chest, where he has
+// it on (on), or from before his chest back onto its hanger (off). Never into his chest: it went right through him
+async function laGarmentMove(node, hangerParent, on, ms = 1200) {
+      const chest = () => { const v = new THREE.Vector3(); keloBody.updateMatrixWorld(true); return keloBody.localToWorld(v.set(0, 0.32, 0.46)); };
+      const facing = () => keloBody.getWorldQuaternion(new THREE.Quaternion()), hangs = hangerParent.getWorldQuaternion(new THREE.Quaternion()).multiply((node.userData.home ? node.userData.home.q : node.quaternion).clone()), off = new THREE.Vector3();
       const home = node.userData.home || (node.userData.home = { p: node.position.clone(), q: node.quaternion.clone(), s: node.scale.clone() });
       if (on) { scene.attach(node); node.userData.from = node.position.clone(); }
       else { node.visible = true; if (node.parent !== scene) scene.attach(node); }
@@ -667,14 +668,18 @@ async function laGarmentMove(node, hangerParent, on, ms = 700) {
       const onHanger = hangerParent.localToWorld(home.p.clone());
       const a = on ? node.position.clone() : chest(), s0 = on ? 1 : 0.55, s1 = on ? 0.55 : 1, ran = keloClock();
       if (!on) node.position.copy(a);
+      const hands = () => { const w = 0.2 * node.scale.x / home.s.x, y = keloGroup.rotation.y; off.set(Math.cos(y) * w, 0, -Math.sin(y) * w); return { l: node.position.clone().add(off), r: node.position.clone().sub(off) }; };
+      if (typeof setKeloReach === 'function') setKeloReach(hands, 4000);
       for (;;) {
         const u = Math.min(1, ran() / ms), e = u * u * (3 - 2 * u);
         const b = on ? chest() : onHanger;
         node.position.lerpVectors(a, b, e);
         node.scale.copy(home.s).multiplyScalar(s0 + (s1 - s0) * e);
+        node.quaternion.copy(hangs).slerp(facing(), on ? Math.min(1, e * 1.6) : Math.min(1, (1 - e) * 1.6));
         if (u >= 1) break;
         await laWait(16);
       }
+      if (typeof clearKeloReach === 'function') clearKeloReach(hands);
       if (on) node.visible = false;
       else { hangerParent.attach(node); node.position.copy(home.p); node.quaternion.copy(home.q); node.scale.copy(home.s); }
     }

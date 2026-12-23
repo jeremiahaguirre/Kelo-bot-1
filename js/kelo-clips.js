@@ -87,7 +87,7 @@ const KELO_CLIP_DEFS = {
     [1.25, kpm(KP.chair, { bodyX: 0.06, lArmX: -0.5, rArmX: -0.5, lElbowX: -0.9, rElbowX: -0.9, root: 0 }), 'b']] },
   standUp: { k: [
     [0, kpm(KP.chair, { bodyX: 0.06, lArmX: -0.5, rArmX: -0.5, lElbowX: -0.9, rElbowX: -0.9, root: 1 })],
-    [0.35, kpm(KP.chair, { lKneeX: 1.65, rKneeX: 1.65, bodyX: 0.6, headX: 0.15, lArmX: -0.6, rArmX: -0.6, lElbowX: -0.3, rElbowX: -0.3, root: 1 }), 's'],
+    [0.35, kpm(KP.chair, { lKneeX: 1.38, rKneeX: 1.38, bodyX: 0.6, headX: 0.15, lArmX: -0.6, rArmX: -0.6, lElbowX: -0.3, rElbowX: -0.3, root: 1 }), 's'],
     [0.75, { lLegX: -0.55, rLegX: -0.55, lKneeX: 0.9, rKneeX: 0.9, lift: -0.08, bodyX: 0.35, headX: -0.05, lArmX: -0.4, rArmX: -0.4, root: 0.2 }, 's'],
     [1.05, { bodyX: -0.05, headX: -0.08, root: 0 }, 'o'],
     [1.3, { root: 0 }, 's']] },

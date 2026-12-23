@@ -495,7 +495,7 @@ e2({
 });
 e2({
   key: 'laser', name: 'Trotec laser cutter / marker', short: 'laser cutter', at: { x: 0.15, z: PCB_ROW2, ry: 0 }, size: { w: 1.1, h: 1.0, d: 0.75 }, emoji: '🔴', skill: 'Laser cutting', model: laserCutterModel,
-  stand: { x: 0.15, z: -3.72 },
+  stand: { x: 0.15, z: -3.5 },
   wiki: ['Laser cutting'], learned: 'A CO2 laser cutter burns through acrylic, wood and card along vector lines and engraves raster images. The lid must stay shut (the beam is invisible and dangerous) and the fume extraction must run.',
   needs: ['acrylic', 'safetyGlasses'], words: [/laser (cut|cutter|mark|engrav)|trotec/i],
   products: ['A laser-cut acrylic sign', 'A laser-cut acrylic front panel'], makes: [/acrylic|panel|laser/],
@@ -524,6 +524,8 @@ if (typeof WS_CYCLES !== 'undefined') {
   // (the enclosure's print too: a small part, about 2 game h, 'additive.print.small')
   WS_CYCLES.pcbline = { steps: [[/^Milling the traces/, 45 / 60], [/^Placing the components/, 10 / 60], [/^Reflow: /, 8 / 60], [/^Printing the enclosure/, 2]], alone: true, collect: 'Back for the board' };
   if (WS_CYCLES.laser) WS_CYCLES.laser.hours = 4 / 60;
+  // (one of the bench's two printers runs, and it is the enclosure he comes back for, not the board, BUG-357)
+  Object.assign(WORKSHOP_MACHINES.encbench, { called: 'enclosure printer', collectWords: 'Back for the enclosure' });
 }
 
 // --- The steps (shared by the line and the single-machine jobs) -------------------------------------

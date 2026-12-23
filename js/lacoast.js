@@ -487,22 +487,28 @@ function* laBuildPier(W) {
       const stGrp = new THREE.Group();
       stGrp.position.set(stDeck.x, Y, stDeck.z);
       stGrp.rotation.y = stYaw;
-      const stH = stationY - Y;
+      const stH = stationY - Y, zs = Math.sign(-stTan.z * stSide.x + stTan.x * stSide.z) || 1;   // (+Z may point at the track: the rail stood between the deck and the train, the gate on the far side, and he went through the rail)
       laBox(stGrp, 5.2, 0.25, 2.8, deck, 0, stH - 0.125, 0);
       [[-2.2, -1.1], [2.2, -1.1], [-2.2, 1.1], [2.2, 1.1]].forEach(([px, pz]) => laBox(stGrp, 0.24, stH, 0.24, M.white, px, stH / 2, pz));
       // Back & end safety rails + boarding gate on the track side (-Z in stGrp)
-      laBox(stGrp, 5.2, 0.08, 0.08, M.white, 0, stH + 1.0, 1.32);
-      [-2.5, -1.2, 0, 1.2, 2.5].forEach(px => laBox(stGrp, 0.08, 1.0, 0.08, M.white, px, stH + 0.5, 1.32, { shadow: false }));
+      laBox(stGrp, 5.2, 0.08, 0.08, M.white, 0, stH + 1.0, 1.32 * zs);
+      [-2.5, -1.2, 0, 1.2, 2.5].forEach(px => laBox(stGrp, 0.08, 1.0, 0.08, M.white, px, stH + 0.5, 1.32 * zs, { shadow: false }));
       laBox(stGrp, 0.08, 0.08, 2.6, M.white, -2.5, stH + 1.0, 0);
-      [-1.4, 1.4].forEach(px => laBox(stGrp, 0.16, 2.4, 0.16, M.white, px, stH + 1.2, -1.25));
-      laBox(stGrp, 3.0, 0.24, 0.18, M.canopy, 0, stH + 2.4, -1.25);
+      [-1.4, 1.4].forEach(px => laBox(stGrp, 0.16, 2.4, 0.16, M.white, px, stH + 1.2, -1.25 * zs));
+      laBox(stGrp, 3.0, 0.24, 0.18, M.canopy, 0, stH + 2.4, -1.25 * zs);
       const cSign = laPolSignNight(W, 'COASTER', 2.8, 0.65, { bg: '#991b1b', fg: '#fde68a', on: 1.6, day: 0.25, family: 'Arial Black, Arial, sans-serif' });
-      cSign.position.set(0, stH + 2.4, -1.14);
+      cSign.position.set(0, stH + 2.4, -1.14 * zs);
+      if (zs < 0) cSign.rotation.y = Math.PI;
       stGrp.add(cSign);
-      // Ramp along +X from platform edge (x = 2.6) down to pier deck (x = 9.1)
-      const rampRun = 6.5, rampHyp = Math.hypot(rampRun, stH), rampPitch = -Math.atan2(stH, rampRun);
-      laBox(stGrp, rampHyp, 0.2, 2.2, deck, 2.6 + rampRun / 2, stH / 2 - 0.1, 0, { rz: rampPitch });
-      [-1.0, 1.0].forEach(pz => laBox(stGrp, 0.1, 1.0, 0.1, M.white, 2.6 + rampRun, 0.5, pz));
+      // A stair along +X from the platform's edge (x = 2.6) down to the pier's deck (x = 9.1): 13 rises of 17 cm, treads 34 cm deep. (It was
+      // a ramp, 28 degrees steep, nearly seven times what a ramp may be: his shins went into it)
+      const stRise = stH / 13, stRun = 6.5 / 12, stPitch = -Math.atan2(stH, 6.5), stHyp = Math.hypot(6.5, stH), stMid = 2.6 + 6.5 / 2, railH = laM(0.9);
+      for (let i = 1; i <= 12; i++) laBox(stGrp, stRun + 0.03, 0.09, 2.2, deck, 9.1 - (i - 0.5) * stRun, i * stRise - 0.045, 0);
+      [-1.06, 1.06].forEach(pz => {
+        laBox(stGrp, stHyp, 0.42, 0.1, M.white, stMid, stH / 2 - 0.12, pz, { rz: stPitch });                          // the string the treads are let into
+        laBox(stGrp, stHyp, 0.08, 0.08, M.white, stMid, stH / 2 + stRise / 2 + railH, pz, { rz: stPitch });               // the handrail, 0.9 m over the treads
+        [0.2, 3.2, 6.3].forEach(d => laBox(stGrp, 0.08, railH + 0.2, 0.08, M.white, 2.6 + d, stH * (1 - d / 6.5) + stRise / 2 + railH / 2 - 0.1, pz, { shadow: false }));
+      });
       g.add(stGrp);
       const coasterLen = curve.getLength();
       // the track's highest point: the train's speed anywhere is what it gains falling from there (the lift
@@ -1086,22 +1092,21 @@ async function laSnack(W) {
       await laTake(laItemModel({ name: st.food, model: st.food, color: 0xd97706 }), new THREE.Vector3(st.x + LA_ORIGIN.x, 1.2, st.z - 1.2 + LA_ORIGIN.z), { served: true });
       const tb = W.tables[Math.floor(Math.random() * W.tables.length)];
       // (along the stalls' row, then straight down beside the table column: clear of the chairs)
-      await laWalkLocal([{ x: tb.x - 2.3, z: st.z }, { x: tb.x - 2.3, z: tb.z + 0.8 }, { x: tb.x - 2.2, z: tb.z }]);
+      await laWalkLocal([{ x: tb.x - 2.3, z: st.z }, { x: tb.x - 2.3, z: tb.z + 0.85 }, { x: tb.x - 1.45, z: tb.z + 0.85 }]);
+      // (on and off the chair from beside it: from behind he went through its back)
+      const stood = { ...indoorTrip.pos };
       laFace(Math.PI / 2);
-      indoorTrip.pos.x = tb.x - 1.4 + LA_ORIGIN.x; indoorTrip.pos.z = tb.z + LA_ORIGIN.z; indoorTrip.pos.y = LA_CURB + 0.06 + 0.69 - (KELO_LEG_Y - KELO_THIGH_R);
-      indoorTrip.pose = () => keloAction('sit');
-      await laWait(2000);
+      await laTakeSeat({ x: tb.x - 1.4 + LA_ORIGIN.x, y: LA_CURB + 0.06 + 0.69 - (KELO_LEG_Y - KELO_THIGH_R), z: tb.z + LA_ORIGIN.z });
+      await laWait(700);
       if (typeof setCarriedObject === 'function') setCarriedObject(null, 0, { stow: true });
       laEatTreat({ fill: 18 });
       state.speechBubble = `Mmm, ${st.food} by the ocean.`;
       await laWait(4000);
       if (typeof laJobFill === 'function') await laJobFill('la.stall.meal', t0, async k => { state.speechBubble = ['Mm.', 'A bite, a look at the sea.', 'Good stuff.'][k % 4]; await laWait(4000 + Math.random() * 4000); });
-      indoorTrip.pose = null;
-      indoorTrip.pos.x = tb.x - 2.2 + LA_ORIGIN.x; indoorTrip.pos.y = LA_CURB;
-      await laWait(1200);
+      await laLeaveSeat(stood);
       // (out between the table columns to the stalls' row, then along it: never across the chairs)
       const fd = W.places.foodStalls.door;
-      await laWalkLocal([{ x: tb.x - 2.3, z: tb.z + 0.8 }, { x: tb.x - 2.3, z: fd.z }, { x: fd.x, z: fd.z }]);
+      await laWalkLocal([{ x: tb.x - 2.3, z: tb.z + 0.85 }, { x: tb.x - 2.3, z: fd.z }, { x: fd.x, z: fd.z }]);
     }
 
 // Pier Pretzel Stand: warm salted pretzel on the pier walkway (paid or free sample fallback)

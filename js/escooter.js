@@ -208,6 +208,8 @@ async function scooterStepTo(p) {
 async function scooterRollOut(sc) {
       const D = SCOOTER_DOCK, m = typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[sc.id] : null, far = 2.6;
       if (!m || typeof choreStand !== 'function' || Math.hypot(sc.x - D.x, sc.z - D.z) > 0.4) return true;
+      // (standing across the dock, as an older game may have left it: nothing of it is by the post, and there is no way between the two)
+      if (Number.isFinite(sc.rotY) && Math.cos(sc.rotY - D.rotY) < 0.94) return true;
       const bx = -Math.cos(D.rotY), bz = Math.sin(D.rotY), at = q => ({ x: sc.x + bx * q, z: sc.z + bz * q, rotY: Number.isFinite(sc.rotY) ? sc.rotY : D.rotY });
       if (typeof smFree === 'function' && smFree(sc, [0.3, 0.8, 1.4, 2, far].map(at), ['kelo'])) return true;
       // (beside the bar, on the side he boards it from)
@@ -242,20 +244,6 @@ function scooterBackFrame() {
       B.m.position.set(B.sc.x, typeof vehicleGroundY === 'function' ? vehicleGroundY(B.sc) : B.m.position.y, B.sc.z);
     }
 if (typeof keloEveryFrame === 'function') keloEveryFrame(scooterBackFrame);
-// Ridden to behind its dock, wheeled in from there by hand and plugged in
-async function scooterHomeByHand(v) {
-      const D = SCOOTER_DOCK, behind = scooterDockLine(3);
-      // (straight behind it, or a little to one side when the way there is shut)
-      const near = p => Math.hypot(v.x - p.x, v.z - p.z) <= 6;
-      if (Math.hypot(v.x - D.x, v.z - D.z) > 4) for (const e of [0, 2.5, -2.5]) { await driveVehicle(v, { x: behind.x + e, z: behind.z }, `Parking the ${v.name.replace(/^(an?|the)\s+/i, '')} at its dock`); if (near(behind) || state.riding || v.broken) break; }
-      if (Math.hypot(v.x - behind.x, v.z - behind.z) > 6 || !(await keloWalkUpTo(v)) || !(await scooterWheelIn(v))) return false;
-      state.moodTitle = 'Plugging the e-scooter in';
-      if (!(await scooterCableTo(v, true))) return false;
-      v.plugged = true;
-      scooterDockShow(v);
-      renderVehicles3D();
-      return true;
-    }
 // Flat away from the dock: he walks to it and wheels it home beside him (motor off, it rolls), then plugs it in
 let scooterTook = null;   // where it stood when he took hold of it: from there to his side in a moment, not at once
 let scooterPushing = null, scooterPushTriedAt = 0;

@@ -1167,20 +1167,6 @@ function laDisposeObject(root) {
       mats.forEach(m => { try { m.dispose(); } catch (e) {} });
     }
 
-// Smoothly ease Kelo-1 into or out of a chair (no instantaneous position jump; hidden-tab & abort safe)
-async function laEaseChair(to, ms, sit) {
-      const fx = indoorTrip.pos.x, fy = indoorTrip.pos.y, fz = indoorTrip.pos.z;
-      const tx = to.x, ty = to.y, tz = to.z;
-      if (sit) indoorTrip.pose = () => keloAction('sit');
-      await laTween(ms, k => {
-        const e = k * k * (3 - 2 * k);
-        indoorTrip.pos.x = fx + (tx - fx) * e;
-        indoorTrip.pos.y = fy + (ty - fy) * e;
-        indoorTrip.pos.z = fz + (tz - fz) * e;
-      });
-      if (!sit) indoorTrip.pose = null;
-    }
-
 // The set of the day on Stage 2 (and Museum clip playback): built for the shoot, fully disposed after
 function laStageSet(stage, kind) {
       const M = laMaterials(), g = new THREE.Group();
@@ -1462,14 +1448,14 @@ async function laAudition(W) {
         const up = S(-of.Wd / 2 + 4.2, -7.7);
         await laWalkLocal([S(-of.Wd / 2 + 4.6, -4.2), up]);
         laFace(laShopYaw(of, Math.PI / 2));
-        await laEaseChair({ x: ch.x + LA_ORIGIN.x, y: LA_CURB + 0.05 + 0.69 - (KELO_LEG_Y - KELO_THIGH_R), z: ch.z + LA_ORIGIN.z }, 420, true);
+        await laTakeSeat({ x: ch.x + LA_ORIGIN.x, y: LA_CURB + 0.05 + 0.69 - (KELO_LEG_Y - KELO_THIGH_R), z: ch.z + LA_ORIGIN.z });
         // waiting his turn on the chair, reading his sides over (the reading itself takes about a minute after)
         for (let k = 0; k < 60 && (typeof laJobLeft === 'function' ? laJobLeft('la.audition', tAud) : 0) > 60000 * LA_TIME_SCALE; k++) {
           state.speechBubble = ['(reading his sides under his breath)', 'Another actor goes in…', 'Deep breath. I know these lines.'][k % 3];
           await laWait(6000 + Math.random() * 4000);
         }
         await laCaption('Casting assistant: "Kelo-1? They\'re ready for you."', 2600);
-        await laEaseChair({ x: up.x + LA_ORIGIN.x, y: up.y, z: up.z + LA_ORIGIN.z }, 380, false);
+        await laLeaveSeat({ x: up.x + LA_ORIGIN.x, y: up.y, z: up.z + LA_ORIGIN.z });
         await laWait(600);
         // into the audition room, onto the mark facing the casting table
         await laWalkLocal([S(1.0, -7.7), S(3.2, -7.5)]);

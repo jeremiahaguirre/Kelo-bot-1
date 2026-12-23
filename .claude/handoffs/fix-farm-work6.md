@@ -26,5 +26,6 @@ Open, seen: combine shuffles at the open gate up to 160 s; tractor clips cart 1.
 ## BUG-442 haul, last plays (normal speed, one run each)
 - Main 20039905 + 6eeb2829 + patch, mail-haul: parcel 22 s, tractor at (348.8,-86.0); haul 1 truck gives up (544 s), haul 2 on foot true 263 s, 1000 kg on the books. BUT the truck ended at (348.6,-85.8): in the tractor, by the numbers.
 - The same, haul-from-road: truck held at (67,-5) "no-path", then left at (81,-83) after about 300 s on its way home; on foot true 233 s.
-- Not known: what holds the truck at (67,-5); Play check #7's got through on High (478 s), these ran on Fast.
+- Not known: what holds the truck at (67,-5). Play check #7's hauls (478, 745 s) were on foot: on main no truck has got to the Post Office yet, 3 of 3 tries of mine failed (the first at three times the speed).
+- The parcel cure is complete as 5f458767407566e91ea5a684fc76d9ca5e5ea347 (fix/play-check7); BUG-442-haul-main.patch goes on top of it with git am, farm and mail tests pass.
 - fix/farm-work6 with the patch, mail-haul: was still running at the handoff; not read unless a line follows here.

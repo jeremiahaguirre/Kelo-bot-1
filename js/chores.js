@@ -197,7 +197,7 @@ async function choreGo(x, z, tol = 0.3, ms = 90000) {
       let still = 0, last = null;
       state.targetPos = { x, z };
       while (Date.now() - t0 < ms) {
-        if (typeof snowGearBusy === 'function' && snowGearBusy()) { still = 0; await sleep(100); continue; }   // (js/snowgear.js)
+        if (typeof keloSeeingTo === 'function' && keloSeeingTo()) { still = 0; await sleep(100); continue; }   // (js/snowgear.js)
         const d = Math.hypot(state.botPos.x - x, state.botPos.z - z);
         if (d < tol && !(typeof pushRouteOn === 'function' && pushRouteOn())) return true;   // (a pushed tool is still being turned there)
         if (state.targetPos.x !== x || state.targetPos.z !== z) state.targetPos = { x, z };

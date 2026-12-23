@@ -3022,6 +3022,7 @@ function wsHitchTrailer(v, name = 'A utility trailer') {
       tb.getSize(ts);
       const truckLen = Math.max(ts.x, ts.z);
       m.userData.isWorkshop = true;
+      m.userData.vsVehicle = true;   // (it goes with the truck: nothing that stands in the truck's way)
       scene.add(m);
       workshopTrip.trailer = { mesh: m, hitchBack: truckLen / 2 + 0.2, len: size.x, centreBack: 0, axle: null, flip: false, size: { x: size.x, y: size.y, z: size.z } };
       wsTowTrailer(truck);
@@ -3363,6 +3364,7 @@ function wsDoorAdd(o) {
       if (d.kind === 'roll') d.travel = Math.max(0.1, (d.top - 0.02) - d.show);
       WS_DOOR_LIST.push(d);
       if (d.part && d.part.userData) d.part.userData.solidDoor = true;   // (js/solid.js: shut it stops him, his way is planned through it)
+      if (d.kind === 'roll' && d.part && d.part.userData) d.part.userData.opensForVehicles = true;   // (js/vehiclesolid.js: it waits for it as the curtain hangs at that moment, it is no wall)
       if (!wsDoorClock.hooked && typeof keloEveryFrame === 'function') {
         wsDoorClock.hooked = true;
         keloEveryFrame(now => wsDoorTick(now));
@@ -3585,14 +3587,13 @@ function wsDoorDriveGate(mesh, atBot) {
 // waits) until the door has opened. alive(): false ends it early. onAnim(t0, ms): its progress, for status cards.
 function wsDoorGatedAnimate(ms, fn, gate, alive, onAnim) {
       return new Promise(resolve => {
-        let el = 0, kPrev = 0, last = performance.now(), done = false;
+        const ran = keloClock();
+        let el = 0, kPrev = 0, last = 0, done = false;
         const step = () => {
           if (done) return;
-          const now = performance.now();
-          // (no more than KELO_CLOCK_MAX for one slow frame: it carries on from where it was, BUG-171)
-          let dt = Math.max(0, now - last);
-          if (!document.hidden) dt = Math.min(KELO_CLOCK_MAX, dt);
-          last = now;
+          const now = performance.now(), run = ran();   // (a slow frame counts for a tenth of a second: js/scene.js keloClock)
+          let dt = Math.max(0, run - last);
+          last = run;
           if (!(ms > 0)) dt = 1;
           let moved = false;
           while (!moved || dt > 0) {

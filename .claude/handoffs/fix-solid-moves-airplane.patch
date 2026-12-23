@@ -1,0 +1,28 @@
+diff --git a/js/assembly.js b/js/assembly.js
+index cbfe235..ed73c59 100644
+--- a/js/assembly.js
++++ b/js/assembly.js
+@@ -1692,7 +1692,7 @@ async function pushPlane(v, to, label) {
+       const letGo = planeTakeHold(v);
+       await sleepPace(450);   // (his hands onto it)
+       const dur = dist * 450, at = t => { const k = Math.min(1, t / dur), e = k * k * (3 - 2 * k); return { x: from.x + (to.x - from.x) * e, z: from.z + (to.z - from.z) * e }; };
+-      const ran = typeof vsClock === 'function' ? vsClock(v, at) : keloClock();
++      const ran = typeof smClock === 'function' ? smClock(v, at, ['kelo']) : keloClock();
+       for (;;) {
+         // (something stands in its way and stays there: he leaves it where it is)
+         if (ran.over && ran.over()) { letGo(); return false; }
+@@ -1735,8 +1735,13 @@ async function turnPlaneTo(v, rotY, label) {
+       holdPlaneTail(v);
+       const letGo = planeTakeHold(v);
+       await sleepPace(450);
+-      const from = v.rotY || 0, dur = Math.abs(d) * 2600, ran = keloClock();
++      const from = v.rotY || 0, turned = q => [0.25, 0.5, 0.75, 1].map(k => ({ x: v.x, z: v.z, rotY: from + q * k }));
++      // (something stands where the wings or the tail would swing: round the other way, js/scriptmoves.js. He holds it, he is not in its way)
++      if (typeof smFree === 'function' && smFree(v, turned(d), ['kelo'])) { const other = d - Math.sign(d) * 2 * Math.PI; if (!smFree(v, turned(other), ['kelo'])) d = other; }
++      const dur = Math.abs(d) * 2600, turn = t => { const k = Math.min(1, t / dur), e = k * k * (3 - 2 * k); return { x: v.x, z: v.z, rotY: from + d * e }; };
++      const ran = typeof smClock === 'function' ? smClock(v, turn, ['kelo']) : keloClock();
+       for (;;) {
++        if (ran.over && ran.over()) { letGo(); return false; }
+         const k = Math.min(1, ran() / dur), e = k * k * (3 - 2 * k);
+         v.rotY = from + d * e;
+         if (typeof renderVehicles3D === 'function') renderVehicles3D();

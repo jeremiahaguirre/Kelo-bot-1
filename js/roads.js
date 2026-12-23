@@ -47,7 +47,7 @@ const KELO_ROADS = [
   // Heavy machines (js/machinepark.js, js/driving.js): a lane from the Machine Park's west bays along the
   // south edge of the runway field's keep-off to the North Apron, and gravel turning pads where a
   // real-size machine had no room to turn: Yard Street's west end and two beside the Pass Road
-  { id: 'park_lane', name: 'Park Lane', kind: 'gravel', w: 5.6, through: true, pts: [[10, -151], [16, -146.5], [46, -146.5], [51, -149.5]] },
+  { id: 'park_lane', name: 'Park Lane', kind: 'gravel', w: 5.6, through: true, pts: [[10, -151], [16, -147.2], [46, -147.2], [51, -149.5]] },
   { id: 'yard_street_pad', name: 'Yard Street turning pad', kind: 'gravel', w: 10, through: true, pts: [[12, -106], [22, -106]] },
   // (2026-12-15: both pads moved to the roads' east side, the same size: on the west the north one ran 2 units
   // into the Workshop's north building and the south one lay inside the Workshop, over its wing wall and the
@@ -694,6 +694,11 @@ const VALLEY_LIGHT_ROADS = new Set(['main_street', 'workshop_road', 'yard_street
 let valleyStreetLights = null;
 // Lamps drawn elsewhere that share the pooled lights: { lx, lgy, lz, h, cfg } (light at lgy + h)
 const valleyTownLamps = [];
+// Where the vehicles drive out of the yard onto Workshop Road and Main Street (js/vehicles.js VEHICLE_YARD), a long truck's turn on from its edge
+function lampInYardMouth(x, z) {
+      const y = typeof VEHICLE_YARD !== 'undefined' ? VEHICLE_YARD : null;
+      return Boolean(y) && x > y.minX - 1 && x < y.south.maxX + 14 && z > y.minZ && z < y.maxZ + 1;
+    }
 function valleyStreetLightsAddLamps(list) {
       (list || []).forEach(l => valleyTownLamps.push(l));
     }
@@ -732,9 +737,13 @@ function buildValleyStreetLights3D() {
           if (p.s < nextS || p.s > totalS - 2.5) continue;
           nextS = p.s + step;
           // Keep shore_promenade lamps on the landward (north) side away from the lake
-          const sd = r.id === 'shore_promenade' ? -1 : (sideFlip++ % 2 === 0 ? -1 : 1);
+          let sd = r.id === 'shore_promenade' ? -1 : (sideFlip++ % 2 === 0 ? -1 : 1);
           const off = r.w / 2 + 0.75;
+          // (never where the vehicles come out of their yard: the lamp at (38.8, 1.7) stood 7 u before the dump truck's nose. It
+          // stands across the road there)
+          if (lampInYardMouth(p.x + p.nx * sd * off, p.z + p.nz * sd * off)) sd = -sd;
           const x = p.x + p.nx * sd * off, z = p.z + p.nz * sd * off;
+          if (lampInYardMouth(x, z)) continue;
           if (typeof SITE !== 'undefined' && SITE.lake && z > SITE.lake.shoreZ - 0.5) continue;
           if (KELO_ROADS.some(o => o !== r && roadCentreDistance(o, x, z) < o.w / 2 + 1.1)) continue;
           if (spots.some(sp => Math.hypot(sp.x - x, sp.z - z) < 9.5)) continue;

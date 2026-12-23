@@ -1,0 +1,5 @@
+// ARG: { names, from: [[ahead, aside]..] }: does he get to each machine's door from there?
+window.__cut = 20000; for (let i = 0; i < 100 && !vsReady(); i++) await wait(200);
+for (const n of arg.names) { const v = await REG(n); if (!v) { await say(n, 'none'); continue; } put(v, [85, -106, 0]); for (const o of state.vehicles) if (o !== v && Math.hypot(o.x - 85, o.z + 106) < 25) put(o, [o.x, o.z - 300, 0]); await wait(6000);
+  for (const [a, b] of arg.from) { state.botPos = { x: 85 + a, z: -106 + b }; state.targetPos = { ...state.botPos }; await wait(800); const s = boardingSpot(v); await step(`${n.slice(0, 24)} from ${a},${b}`, async () => { const r = await keloWalkUpTo(v, 40000, 2); return `${r} ends ${(state.botPos.x - 85).toFixed(1)},${(state.botPos.z + 106).toFixed(1)} spot ${(s.x - 85).toFixed(1)},${(s.z + 106).toFixed(1)} held ${solid.held} path ${currentPath.length}${currentPathPartial ? ' partial' : ''}`; }, 90000); }
+  put(v, [85, -500, 0]); await wait(1000); }

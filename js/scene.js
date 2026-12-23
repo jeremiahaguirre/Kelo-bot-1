@@ -2777,7 +2777,7 @@ function pathOffGridLeg(from, to) {
       // A wider window when the way round lies outside the first one (a row of platforms end to end)
       let out = null;
       for (const pad of [6, 40, 160]) {
-        out = pathLegSearch(from, to, pad);
+        out = pathLegSearch(from, to, pad, PATH_CELL, pad < 160);
         if (!out.partial) return out.path;
       }
       currentPathPartial = true;
@@ -2793,17 +2793,42 @@ function* pathLegAhead(from, to) {
         const key = pathLegKey(p, q);
         if (pathLegsKept.some(k => k.key === key) || segmentClear(p.x, p.z, q.x, q.z, q)) continue;
         let out = null;
-        for (const pad of [6, 40, 160]) { out = yield* pathLegSteps(p, q, pad); if (!out.partial) break; }
+        for (const pad of [6, 40, 160]) { out = yield* pathLegSteps(p, q, pad, PATH_CELL, pad < 160); if (!out.partial) break; }
         pathLegsKept = [{ key, out }, ...pathLegsKept].slice(0, 6);
       }
     }
-function pathLegSearch(from, to, pad, fine = PATH_CELL) {
-      const steps = pathLegSteps(from, to, pad, fine);
+// Is there a way at all? Which open cells hang together with the start, asked before the search itself (BUG-258: the search
+// had to go through the whole grid, 45,000 cells, to say no, and once more over the fine one). A diagonal step needs both
+// cells beside it open, so going straight only finds the same cells. Returns null when the goal is among them, else the cell
+// among them nearest to the goal (as he always stopped there).
+const pathArea = { seen: null, list: null };
+function pathNearestReached(blocked, cols, rows, start, goal, outOf, h) {
+      const N = cols * rows, A = pathArea;
+      if (!A.seen || A.seen.length < N) { A.seen = new Uint8Array(N); A.list = new Int32Array(N); }
+      const seen = A.seen.fill(0, 0, N), list = A.list;
+      let n = 0;
+      list[n++] = start; seen[start] = 1;
+      for (const i of outOf) if (!seen[i]) { seen[i] = 1; list[n++] = i; }
+      for (let k = 0; k < n; k++) {
+        const i = list[k], c = i % cols;
+        if (i === goal) return null;
+        if (c > 0 && !seen[i - 1] && !blocked[i - 1]) { seen[i - 1] = 1; list[n++] = i - 1; }
+        if (c < cols - 1 && !seen[i + 1] && !blocked[i + 1]) { seen[i + 1] = 1; list[n++] = i + 1; }
+        if (i >= cols && !seen[i - cols] && !blocked[i - cols]) { seen[i - cols] = 1; list[n++] = i - cols; }
+        if (i + cols < N && !seen[i + cols] && !blocked[i + cols]) { seen[i + cols] = 1; list[n++] = i + cols; }
+      }
+      let best = start, bestH = h(start);
+      for (let k = 1; k < n; k++) { const d = h(list[k]); if (d < bestH) { bestH = d; best = list[k]; } }
+      return best;
+    }
+// (yes: only whether there is a way is wanted, the way to the nearest point is not)
+function pathLegSearch(from, to, pad, fine = PATH_CELL, yes = false) {
+      const steps = pathLegSteps(from, to, pad, fine, yes);
       let s = steps.next();
       while (!s.done) s = steps.next();
       return s.value;
     }
-function* pathLegSteps(from, to, pad, fine = PATH_CELL) {
+function* pathLegSteps(from, to, pad, fine = PATH_CELL, yes = false) {
       // The window: both ends plus every obstacle the straight line meets, with room to go round them
       let x0 = Math.min(from.x, to.x), x1 = Math.max(from.x, to.x), z0 = Math.min(from.z, to.z), z1 = Math.max(from.z, to.z);
       const len = Math.hypot(to.x - from.x, to.z - from.z), steps = Math.ceil(len / 0.3);
@@ -2839,10 +2864,15 @@ function* pathLegSteps(from, to, pad, fine = PATH_CELL) {
       const start = idx(from), goal = idx(to);
       blocked[start] = 0;
       if (!pointBlocked(to.x, to.z, to)) blocked[goal] = 0;
+      yield;
+      const near = pathNearestReached(blocked, cols, rows, start, goal, [], i => Math.hypot(cx(i % cols) - to.x, cz((i / cols) | 0) - to.z));
+      if (near !== null && (yes || near === start)) return { partial: true, path: [{ x: from.x, z: from.z }] };
+      yield;
+      // (no way: the way to the nearest cell he can get to)
+      const aim = near === null ? goal : near, ax = near === null ? to.x : cx(near % cols), az = near === null ? to.z : cz((near / cols) | 0);
       const g = new Float32Array(N).fill(Infinity), came = new Int32Array(N).fill(-1), closed = new Uint8Array(N);
       const hs = new Float64Array(N).fill(-1);   // (each cell's distance to the goal, worked out once)
-      const h = i => (hs[i] >= 0 ? hs[i] : (hs[i] = Math.hypot(cx(i % cols) - to.x, cz((i / cols) | 0) - to.z)));
-      yield;
+      const h = i => (hs[i] >= 0 ? hs[i] : (hs[i] = Math.hypot(cx(i % cols) - ax, cz((i / cols) | 0) - az)));
       const heapF = [], heapI = [];
       const push = (f, i) => {
         let k = heapF.length;
@@ -2868,15 +2898,12 @@ function* pathLegSteps(from, to, pad, fine = PATH_CELL) {
       };
       g[start] = 0;
       push(h(start), start);
-      let found = false, best = start, bestH = h(start);
       while (heapF.length) {
         if (++work % 400 === 0) yield;
         const cur = pop();
         if (closed[cur]) continue;
         closed[cur] = 1;
-        const hc = h(cur);
-        if (hc < bestH) { bestH = hc; best = cur; }
-        if (cur === goal) { found = true; break; }
+        if (cur === aim) break;
         const cc = cur % cols, cr = (cur / cols) | 0;
         for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
           if (!dr && !dc) continue;
@@ -2889,7 +2916,7 @@ function* pathLegSteps(from, to, pad, fine = PATH_CELL) {
           if (cost < g[n]) { g[n] = cost; came[n] = cur; push(cost + h(n), n); }
         }
       }
-      const end = found ? goal : best;
+      const found = near === null, end = aim;
       if (end === start) return { partial: !found, path: [found ? { x: to.x, z: to.z } : { x: from.x, z: from.z }] };
       const cells = [];
       for (let c = end; c !== -1 && c !== start; c = came[c]) cells.push({ x: cx(c % cols), z: cz((c / cols) | 0) });
@@ -2973,7 +3000,7 @@ function pathFiner(from, to, path) {
       // (a long way because the short one lies deep in snow is the right one)
       if (costs && pathSnowLine(from.x, from.z, to.x, to.z, costs) * PATH_FINE_RATIO > len) return path;
       if (!shut && (len < straight + PATH_FINE_LONGER || len < straight * PATH_FINE_RATIO)) return path;
-      const out = pathLegSearch(from, to, 8, PATH_FINE);
+      const out = pathLegSearch(from, to, 8, PATH_FINE, true);
       if (out.partial || (!shut && measure(out.path) > len - 2)) return path;
       currentPathPartial = false;
       return out.path;
@@ -3035,11 +3062,37 @@ function findPath(from, to) {
       }
       blocked[start] = 0;
       if (!pointBlocked(to.x, to.z, to)) blocked[goal] = 0;
+      // Out of his own cell, any neighbour he can step straight to by his own radius, even one only the
+      // extra margin or the corner rule keeps: by the dock he stood 0.57 u clear (his radius 0.55) with every
+      // cell round him closer than that and the one open diagonal cut off, and every walk gave up at once
+      // for about 10 real minutes (soak SEED 42)
+      const outOf = [];
+      for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+        const c = start % PATH_COLS + dc, r = ((start / PATH_COLS) | 0) + dr, n = r * PATH_COLS + c;
+        if ((!dr && !dc) || c < 0 || r < 0 || c >= PATH_COLS || r >= PATH_ROWS) continue;
+        const corner = dr && dc && (blocked[(r - dr) * PATH_COLS + c] || blocked[r * PATH_COLS + c - dc]);
+        if ((blocked[n] || corner) && segmentClear(from.x, from.z, cx(c), cz(r), to)) outOf.push(n);
+      }
+      const reached = pathNearestReached(blocked, PATH_COLS, PATH_ROWS, start, goal, outOf, i => Math.hypot(cx(i % PATH_COLS) - to.x, cz((i / PATH_COLS) | 0) - to.z));
+      const found = reached === null, end = found ? goal : reached;
+      if (!found) {
+        // (no way on this grid: a finer look first, and only then the way to the nearest cell he can get to)
+        currentPathPartial = true;
+        const near = pathFiner(from, to, []);
+        if (!currentPathPartial) return near;
+        // (round the water there is no way: through it as he used to go)
+        if (wet < Infinity) {
+          footLakeOff = true;
+          try { return findPath(from, to); } finally { footLakeOff = false; }
+        }
+        if (end === start) return [{ x: from.x, z: from.z }];
+      }
+      const ax = found ? to.x : cx(end % PATH_COLS), az = found ? to.z : cz((end / PATH_COLS) | 0);
       if (!pathBuf.g) { pathBuf.g = new Float32Array(N); pathBuf.came = new Int32Array(N); pathBuf.closed = new Uint8Array(N); }
       const g = pathBuf.g.fill(Infinity), came = pathBuf.came.fill(-1), closed = pathBuf.closed.fill(0);
       if (!pathBuf.h) pathBuf.h = new Float64Array(N);
       const hs = pathBuf.h.fill(-1);   // (each cell's distance to the goal, worked out once)
-      const h = i => (hs[i] >= 0 ? hs[i] : (hs[i] = Math.hypot(cx(i % PATH_COLS) - to.x, cz((i / PATH_COLS) | 0) - to.z)));
+      const h = i => (hs[i] >= 0 ? hs[i] : (hs[i] = Math.hypot(cx(i % PATH_COLS) - ax, cz((i / PATH_COLS) | 0) - az)));
       // Binary heap of [f, cell]
       const heapF = [], heapI = [];
       const push = (f, i) => {
@@ -3067,14 +3120,11 @@ function findPath(from, to) {
       };
       g[start] = 0;
       push(h(start), start);
-      let found = false, best = start, bestH = h(start);
       for (let iter = 0; heapF.length && iter < N * 4; iter++) {
         const cur = pop();
         if (closed[cur]) continue;
         closed[cur] = 1;
-        const hc = h(cur);
-        if (hc < bestH) { bestH = hc; best = cur; }
-        if (cur === goal) { found = true; break; }
+        if (cur === end) break;
         const cc = cur % PATH_COLS, cr = (cur / PATH_COLS) | 0;
         for (let dr = -1; dr <= 1; dr++) {
           for (let dc = -1; dc <= 1; dc++) {
@@ -3084,11 +3134,7 @@ function findPath(from, to) {
             const n = nr * PATH_COLS + nc;
             if (closed[n]) continue;
             const corner = dr && dc && (blocked[cr * PATH_COLS + nc] || blocked[nr * PATH_COLS + cc]);
-            // Out of his own cell, any neighbour he can step straight to by his own radius, even one only the
-            // extra margin or the corner rule keeps: by the dock he stood 0.57 u clear (his radius 0.55) with every
-            // cell round him closer than that and the one open diagonal cut off, and every walk gave up at once
-            // for about 10 real minutes (soak SEED 42)
-            const stepOut = cur === start && (blocked[n] || corner) && segmentClear(from.x, from.z, cx(nc), cz(nr), to);
+            const stepOut = cur === start && outOf.includes(n);
             if (blocked[n] && !stepOut) continue;
             // No cutting corners between two blocked cells
             if (corner && !stepOut) continue;
@@ -3101,16 +3147,7 @@ function findPath(from, to) {
           }
         }
       }
-      const end = found ? goal : best;
-      if (!found) currentPathPartial = true;
-      if (!found && wet < Infinity) {
-        // (round the water there is no way: a finer look, then through it as he used to go)
-        const near = pathFiner(from, to, []);
-        if (!currentPathPartial) return near;
-        footLakeOff = true;
-        try { return findPath(from, to); } finally { footLakeOff = false; }
-      }
-      if (end === start) return pathFiner(from, to, [found ? { x: to.x, z: to.z } : { x: from.x, z: from.z }]);
+      if (end === start) return pathFiner(from, to, [{ x: to.x, z: to.z }]);
       const cells = [];
       for (let c = end; c !== -1 && c !== start; c = came[c]) cells.push({ x: cx(c % PATH_COLS), z: cz((c / PATH_COLS) | 0) });
       cells.reverse();
@@ -3126,7 +3163,7 @@ function findPath(from, to) {
         smooth.push(cells[k]);
         anchor = cells[k]; along = leg;
       }
-      return pathFiner(from, to, smooth);
+      return found ? pathFiner(from, to, smooth) : smooth;
     }
 
 // Stuck watch: little progress toward the waypoint for a while means the path is planned again;

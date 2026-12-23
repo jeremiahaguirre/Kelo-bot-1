@@ -65,6 +65,14 @@ describe('manoeuvre planner: bounded work per plan', () => {
   });
 });
 
+describe('manoeuvre planner: on a slow computer', () => {
+  it('a turn that takes 12,500 looks is found however long each takes, up to a limit', () => {
+    const ctx = load();
+    const r = JSON.parse(runInCtx(ctx, `JSON.stringify([[2100, 12500], [2100, 20000], [1900, 40000], [8100, 9000]].map(([ms, n]) => manOverTime(ms, n)).concat(manOverTime(1300, 100, 1200)))`));
+    assert.deepEqual(r, [false, true, false, true, true]);
+  });
+});
+
 describe('manoeuvre planner: a long plan spread over frames', () => {
   it('searched a slice at a time, it finds the same plan as all at once', () => {
     const ctx = load();

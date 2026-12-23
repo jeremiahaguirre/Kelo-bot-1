@@ -17,11 +17,12 @@ function make({ slow = 0, noAsync = false } = {}) {
     function keloEveryFrame(f) { hooks.push(f); }
     class Group { constructor() { this.children = []; this.userData = {}; } add(o) { this.children.push(o); o.parent = this; } }
     class PointLight extends Group { constructor() { super(); this.isPointLight = true; this.layers = { test: () => true, enableAll() {} }; this.position = { set() {} }; } }
-    var THREE = { Group, PointLight, SpotLight: PointLight }, scene = Object.assign(new Group(), { onBeforeRender() {}, traverse() {} }), camera = { layers: {} };
+    var THREE = { Group, PointLight, SpotLight: PointLight }, scene = Object.assign(new Group(), { onBeforeRender() {}, traverse() {}, traverseVisible() {} }), camera = { layers: {} };
     var postComposer = null, keloShaderWarmup = { t0: 1000, ms: null, frame: null };
     var linked = [], programs = Array.from({ length: 6 }, (_, i) => ({ isReady: () => i !== 5 || t >= 1400, getUniforms() { t += 7; linked.push(i); } }));
     var renderer = { info: { programs, render: { frame: 4 } }, properties: { get: () => ({}) }, target: null, getRenderTarget() { return this.target; }, setRenderTarget(x) { this.target = x; }, compile() {} };
-    if (!noAsync) renderer.compileAsync = () => { log.push('prepared'); return Promise.resolve(); };
+    if (!noAsync) renderer.compileAsync = () => Promise.resolve();
+    var asked = 0; renderer.compile = () => { if (!asked++) log.push('prepared'); };
     function renderWorld() { log.push('drawn'); }
   `, ctx);
   vm.runInContext(src, ctx);
@@ -36,7 +37,7 @@ describe('shaders are ready before the first picture', () => {
     const g = make();
     g.run('SHADER_WARM.START_MS = 12; shaderWarmHold();');
     assert.deepEqual(g.log, ['prepared'], 'asked for at once, not when the frames run evenly');
-    g.run('frame(500); frame(16); frame(16);'); await settle();
+    g.run('frame(500); frame(16);'); await settle();
     assert.equal(g.run('linked.length'), 0, 'the first uneven frames only run the game'); assert.deepEqual(g.log, ['prepared']);
     g.run('frame(16);');
     await settle();
@@ -49,7 +50,7 @@ describe('shaders are ready before the first picture', () => {
   });
   it('counts from the start with the lamps this home had last time, and keeps what it has now for the next start', () => {
     const src = `var store = {}, localStorage = { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = v; } };
-      renderer.compileAsync = () => { log.push('lamps ' + steadyLights.want.point); return new Promise(() => {}); };`;
+      renderer.compile = () => { if (!asked++) log.push('lamps ' + steadyLights.want.point); };`;
     const start = 'shaderWarmHold(); for (let i = 0; i < 5; i++) frame(16);';
     const g = make(); g.run(src + start); assert.deepEqual(g.log, ['lamps 15'], 'a first visit: a new game has 14 and one to spare');
     const h = make(); h.run(src + `store.kelo1_start_lamps = '{"point":22,"spot":0}';` + start); assert.deepEqual(h.log, ['lamps 22']);
@@ -65,17 +66,33 @@ describe('shaders are ready before the first picture', () => {
       var mat = (n, image) => ({ version: 0, map: { isTexture: true, n, version: 1, image } }), here = mat('here', {}), late = mat('late', null), all = [here, late];
       scene.traverseVisible = f => all.forEach(material => f({ material })); scene.traverse = () => {};
       getUniforms = 0; programs.forEach(p => { p.isReady = () => true; p.getUniforms = () => { log.push('shader'); }; });
-      renderer.compileAsync = () => { log.push('asked'); all.forEach(m => { of(m).uniforms = {}; }); return Promise.resolve(); };
-      shaderWarmHold(); for (let i = 0; i < 4; i++) frame(16); late.map.image = {};`);
+      renderer.compile = () => { if (!asked++) log.push('asked'); all.forEach(m => { of(m).uniforms = {}; }); };
+      shaderWarmHold(); for (let i = 0; i < 3; i++) frame(16); late.map.image = {};`);
     for (let i = 0; i < 4; i++) await settle();
     assert.deepEqual([...g.log].filter((x, i, l) => x !== l[i - 1]), ['asked', 'here', 'shader', 'late']);
   });
+  it('prepares each material once for each kind of object, and counts the lamps anew right before the first picture', () => {
+    const g = make();
+    g.run(`var handed = [], m1 = { n: 1 }, m2 = { n: 2 }, geo = { attributes: { normal: {} }, morphAttributes: {} }, red = { attributes: { normal: {}, color: { itemSize: 3 } }, morphAttributes: {} };
+      var things = [[m1, geo], [m1, geo], [m1, red], [m2, geo], [[m1, m2], geo], [m1, geo, true]].map(([material, geometry, many]) => ({ material, geometry, isMesh: true, isInstancedMesh: many }));
+      scene.traverseVisible = f => things.forEach(o => f(o)); renderer.compile = (grp, cam, of) => { handed.push([grp.children.length, of === scene]); };
+      shaderWarmHold(); var first = handed[0][0]; shaderWarmRelease();`);
+    assert.equal(g.run('first'), 4, 'the same material: plain, with colours, many at once; and the other one');
+    assert.deepEqual([...g.run('handed.at(-1)')], [0, true], 'nothing to make, only the lamps of the real scene looked at');
+    assert.equal(g.run('shaderWarmFirst.hold'), false);
+  });
+  it('a frame nobody sees runs four times a second, and every frame once the world is shown', () => {
+    const g = make();
+    g.run('shaderWarmHold(); var ran = 0; for (let i = 0; i < 60; i++) { t += 16; if (!shaderWarmSkipFrame()) ran++; }');
+    assert.ok(g.run('ran') >= 3 && g.run('ran') <= 5, String(g.run('ran')));
+    g.run('shaderWarmRelease(); ran = 0; for (let i = 0; i < 10; i++) { t += 16; if (!shaderWarmSkipFrame()) ran++; }'); assert.equal(g.run('ran'), 10);
+  });
   it('never holds the world back more than 6 s, nor where shaders cannot be prepared', () => {
     const g = make();
-    g.run('renderer.compileAsync = () => new Promise(() => {}); shaderWarmHold(); for (let i = 0; i < 9; i++) frame(16);');
-    assert.deepEqual(g.log, []);
+    g.run('programs.forEach(p => { p.isReady = () => false; }); shaderWarmHold(); for (let i = 0; i < 9; i++) frame(16);');
+    assert.deepEqual(g.log, ['prepared']);
     assert.equal(g.timers[0].at, 7000); g.timers[0].f(); g.run('frame(16)');
-    assert.deepEqual(g.log, ['drawn']);
+    assert.deepEqual(g.log, ['prepared', 'drawn']);
     const h = make({ noAsync: true }); h.run('shaderWarmHold(); renderWorld();'); assert.deepEqual(h.log, ['drawn']);
     const k = make(); k.run('KELO_SHADER_WARM_OFF = true; shaderWarmHold(); renderWorld();'); assert.deepEqual(k.log, ['drawn']);
   });

@@ -15,7 +15,7 @@
 
 // Footprints (world units; x, z the centre). The hall's doors face south (local +z = world +z); the
 // hangar is turned round (local +z = world -z), so its door faces north.
-const GARAGE_HALL = { x: 90, z: -127, w: 32, d: 26, h: 9.6, rise: 1.3, door: { w: 5.8, h: 6.2 } };
+const GARAGE_HALL = { x: 90, z: -127, w: 32, d: 26, h: 9.6, rise: 1.3, door: { w: 7.0, h: 7.4 } };   // (4.4 x 4.6 m, a truck bay's: the combine is 6.4 wide and high, the grader 5.6 wide, the mixer 6.2 high)
 // The hall's bays (hall-local x across, every bay runs the full depth, 7.4 units wide)
 const GARAGE_HALL_BAYS = [
   { key: 'g1', kind: 'through', label: 'BAY 1  •  DRIVE-THROUGH AND WASH', x: -12, w: 7.4, back: true },
@@ -296,7 +296,7 @@ function buildGarageHall3D() {
       const inside = mmGroup(g, 0, 0, 0);      // what fills in only when the camera is near
       // Bay numbers over the doors and bay outlines on the floor
       GARAGE_HALL_BAYS.forEach((b, i) => {
-        mmLabel(inside, String(i + 1), 0.8, 0.8, b.x, G.door.h + 0.55, hz + 0.12, { bg: '#facc15', fg: '#111827' });
+        mmLabel(inside, String(i + 1), 0.6, 0.6, b.x, G.door.h + 0.36, hz + 0.12, { bg: '#facc15', fg: '#111827' });
         wnPaintBay(g, { ...b, z: 0, d: G.d - 2 }, i === 0 ? yellow : white, true, inside);
         // painted lead-in lines out front
         mmBox(g, 0.12, 0.01, 6, yellow, b.x - G.door.w / 2 + 0.4, 0.02, hz + 3.2);
@@ -309,7 +309,7 @@ function buildGarageHall3D() {
       const parts = {};
       // Bay 3: four heavy-duty mobile column lifts (one under each wheel of a truck)
       const lift = GARAGE_HALL_BAYS[2];
-      parts.columns = [];
+      parts.columns = []; parts.stands = [];
       [[-2.3, -3.6], [2.3, -3.6], [-2.3, 3.6], [2.3, 3.6]].forEach(([dx, dz]) => {
         const col = mmGroup(inside, lift.x + dx, 0.1, dz);
         const out = Math.sign(dx);
@@ -321,8 +321,9 @@ function buildGarageHall3D() {
         mmBox(carriage, 0.55, 0.5, 0.55, 'dark', out * 0.45, 0, 0);
         mmBox(carriage, 0.7, 0.08, 0.5, 'steel', -out * 0.15, 0.2, 0);
         col.userData.carriage = carriage;
-        parts.columns.push(carriage);
+        parts.columns.push(carriage); parts.stands.push(col);
       });
+      hallColumnsRoll(0, parts);
       // a control console on the first column's cable
       const con = mmGroup(inside, lift.x - 3.2, 0.1, -5.2);
       mmBox(con, 0.5, 1.2, 0.35, yellow, 0, 0, 0);
@@ -361,7 +362,8 @@ function buildGarageHall3D() {
       g.userData.parts = parts;
       g.userData.inside = inside;
       // the equipment joins per material on its own (the lift carriages move), then the shell
-      wsMergeStatic(inside, new Set(), parts.columns);
+      parts.stands.forEach((c, i) => wsMergeStatic(c, new Set(), [parts.columns[i]]));
+      wsMergeStatic(inside, new Set(), parts.stands);
       wsMergeStatic(g, new Set(s.roofs), [inside]);
       scene.add(g);
       s.roofs.forEach(r => { wnRoofs.push(r); if (typeof cutawayRoofMeshes !== 'undefined') cutawayRoofMeshes.push(r); });
@@ -370,7 +372,7 @@ function buildGarageHall3D() {
       wnWallObstacles(G.x, G.z, G.w, G.d, G.z + G.d / 2, fronts.map(gap), backs.map(gap), false);
       // What stands inside: the columns of the lift, the bench, cabinets, shelves, drums
       const H = (lx, lz, r) => { const p = hallToWorld(lx, lz); return { x: p.x, z: p.z, r, workshop: true, north: true }; };
-      addObstacle(...[[-2.3, -3.6], [2.3, -3.6], [-2.3, 3.6], [2.3, 3.6]].map(([dx, dz]) => H(lift.x + dx + Math.sign(dx) * 0.45, dz, 0.45)),
+      addObstacle(...HALL_COLUMNS_OUT.map(([dx, dz]) => H(lift.x + dx + Math.sign(dx) * 0.45, dz, 0.45)),
         H(lift.x - 3.2, -5.2, 0.4),
         H(-5.5, backZ, 0.6), H(-4, backZ, 0.6), H(-2.5, backZ, 0.6), ...HALL_CABINETS.map(c => H(c[0], backZ, 0.55)),
         H(10, backZ - 0.2, 0.6), H(11, backZ - 0.2, 0.6), H(-14.9, 1.4, 0.7), H(-14.9, 2.6, 0.7), H(wash.x - 3.0, -3.5, 0.7),
@@ -2353,13 +2355,18 @@ async function garageHallVisit(v, service, bay, job = {}) {
         // drive-through sends a vehicle too long for its turns here, js/workshopbuilding.js wsDriveThroughFits)
         if (job.through && bay.back) {
           state.moodTitle = `Driving the ${nm} through the garage hall`;
-          await wnDriveAlong(v, [{ x: bay.x, z: bay.front.z }, { x: bay.x, z: G.z + G.d / 2 + 1 }, { x: bay.x, z: G.z - G.d / 2 - 1 }, bay.back], 10000);
+          // (where its body has room between what stands along the walls: the middle, or a little beside it)
+          const lane = x => [G.z + G.d / 2 + 1, G.z, G.z - G.d / 2 - 1, bay.back.z].map(z => ({ x, z, rotY: Math.PI / 2 }));
+          const off = typeof smFree === 'function' ? [0, 0.25, -0.25, 0.5, -0.5, 0.75].find(o => !smLane(v, lane(bay.x + o))) || 0 : 0, x = bay.x + off;
+          await wnDriveAlong(v, [{ x, z: bay.front.z }, { x, z: G.z + G.d / 2 + 1 }, { x, z: G.z - G.d / 2 - 1 }, { x, z: bay.back.z }], 10000).then(r => { if (r !== false) results.push(true); });
           await wnPark(v);
-          results.push(true);
-          return results;
+          return results.length ? results : false;
         }
         state.moodTitle = `Driving the ${nm} into ${bay.label.split('•')[0].trim().toLowerCase()}`;
-        await wnDriveAlong(v, [{ x: bay.x, z: bay.front.z }, { x: bay.x, z: G.z + G.d / 2 + 1 }, inside], 6500);
+        if ((await wnDriveAlong(v, [{ x: bay.x, z: bay.front.z }, { x: bay.x, z: G.z + G.d / 2 + 1 }, inside], 6500)) === false) {
+          await wnDriveAlong(v, [bay.front], 5000, true);
+          return false;
+        }
         state.botRotY = N;
         await wnPark(v);
         const side = { x: bay.x - 3.0, z: G.z + 2.5 };

@@ -35,6 +35,22 @@ function smFree(v, poses, skip) {
       }
       return null;
     }
+// What is in the way along a lane v is not in yet: set down at its first pose, then driven through the others
+function smLane(v, poses) {
+      if (!smReady(v)) return null;
+      const m = vsMeshOf(v.id), now = { x: m.position.x, z: m.position.z, h: m.rotation.y + Math.PI / 2 }, at = p => ({ x: p.x, z: p.z, h: p.rotY + Math.PI / 2 }), pieces = vsPieces(v, now);
+      for (let i = 1; i < poses.length; i++) {
+        const a = at(poses[i - 1]), b = at(poses[i]), set = smSetDown(pieces, now, a), mid = vsAround(set, (a.x + b.x) / 2, (a.z + b.z) / 2, Math.hypot(b.x - a.x, b.z - a.z) / 2 + 1);
+        mid.vehicles = mid.vehicles.filter(w => !w.moving);   // (a door that opens, he himself: waited for when it comes to it)
+        const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 12));
+        for (let k = 0, p = a, boxes = set; k < n; k++) {
+          const q = { x: a.x + (b.x - a.x) * (k + 1) / n, z: a.z + (b.z - a.z) * (k + 1) / n, h: b.h }, hit = vsInDrawn(boxes.map(o => o.boxes).flat()).max > 0 ? { name: 'something' } : vsTry(v, p, q, { pieces: boxes, around: mid });
+          if (hit) return hit;
+          boxes = smSetDown(pieces, now, q); p = q;
+        }
+      }
+      return null;
+    }
 // The same pieces, standing at another pose
 function smSetDown(pieces, from, to) {
       const at = new Map();

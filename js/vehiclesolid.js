@@ -276,10 +276,11 @@ function vsAskTiles() {
     }
 if (typeof keloEveryFrame === 'function') keloEveryFrame(vsMapFrame);
 // Drawn things that moved a moment ago (a gate, a barrier, a door), as boxes: near (x, z), within r
+// (a roll-up door's curtain rolls up within its own shape: wsDrop is how far it hangs down now, js/workshopbuilding.js wsDoorDrop)
 function vsMoversNear(x, z, r, out) {
       if (!vsReady()) return;
       const g = getIslandGroundHeight(x, z);
-      for (const q of vsRecsOver(x - r, z - r, x + r, z + r, g)) if ((!vsStill(q) || vsDoorway(q)) && q.o !== keloGroup) { const b = q.b; out.push({ id: null, name: q.o.name || 'something moving', moving: true, boxes: [{ x: (b[0] + b[3]) / 2, z: (b[2] + b[5]) / 2, ux: 1, uz: 0, hl: (b[3] - b[0]) / 2, hw: (b[5] - b[2]) / 2, y0: b[1], y1: b[4] }] }); }
+      for (const q of vsRecsOver(x - r, z - r, x + r, z + r, g)) if ((!vsStill(q) || vsDoorway(q)) && q.o !== keloGroup) { const b = q.b, drop = q.o.userData.wsDrop; out.push({ id: null, name: q.o.name || 'something moving', moving: true, boxes: [{ x: (b[0] + b[3]) / 2, z: (b[2] + b[5]) / 2, ux: 1, uz: 0, hl: (b[3] - b[0]) / 2, hw: (b[5] - b[2]) / 2, y0: Number.isFinite(drop) ? b[4] - drop : b[1], y1: b[4] }] }); }
     }
 // Kelo on his feet, and the town's car: it stops for them
 function vsPeopleNear(x, z, r, out) {

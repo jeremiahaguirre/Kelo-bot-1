@@ -75,9 +75,19 @@ function hallMachineCircles(def) {
       return def.posts.map(p => ({ x: def.at.x + p.x * Math.cos(a) + p.z * Math.sin(a), z: def.at.z - p.x * Math.sin(a) + p.z * Math.cos(a), r: p.r }));
     }
 const HALL_COLUMNS = [[-2.3, -3.6], [2.3, -3.6], [-2.3, 3.6], [2.3, 3.6]];
+// Out of the lane while a machine drives in or out (the front one by bay 4 behind its neighbour, the engine hoist goes past there); they are
+// on their own wheels, paired to the console, and he has them roll to the machine's wheels: k 0 out .. 1 at the wheels, along the lane first
+const HALL_COLUMNS_OUT = [[-3.9, -3.6], [3.9, -3.6], [-3.9, 3.6], [3.9, -1.9]];
+function hallColumnsRoll(k, parts = wnBuilt.hall && wnBuilt.hall.userData.parts) {
+      if (!parts || !parts.stands) return;
+      parts.rolled = k;
+      const ease = q => { const c = Math.max(0, Math.min(1, q)); return c * c * (3 - 2 * c); }, ez = ease(k * 1.8), ex = ease((k - 0.45) / 0.55), lift = GARAGE_HALL_BAYS[2];
+      parts.stands.forEach((c, i) => { const [x1, z1] = HALL_COLUMNS[i], [x0, z0] = HALL_COLUMNS_OUT[i]; c.position.x = lift.x + x0 + (x1 - x0) * ex; c.position.z = z0 + (z1 - z0) * ez; });
+    }
+function hallColumnsIn() { const u = wnBuilt.hall && wnBuilt.hall.userData.parts; return Boolean(u && u.rolled > 0.5); }
 function hallFixedCircles() {
       const lift = GARAGE_HALL_BAYS[2], backZ = -GARAGE_HALL.d / 2 + 0.9;
-      return [...HALL_COLUMNS.map(([dx, dz]) => ({ x: lift.x + dx + Math.sign(dx) * 0.45, z: dz, r: 0.45 })),
+      return [...(hallColumnsIn() ? HALL_COLUMNS : HALL_COLUMNS_OUT).map(([dx, dz]) => ({ x: lift.x + dx + Math.sign(dx) * 0.45, z: dz, r: 0.45 })),
         { x: lift.x - 3.2, z: -5.2, r: 0.4 },
         ...oilCircles(), ...[-5.5, -4, -2.5].map(x => ({ x, z: backZ, r: 0.6 })), ...HALL_CABINETS.map(c => ({ x: c[0], z: backZ, r: 0.55 })),
         { x: 10, z: backZ - 0.2, r: 0.6 }, { x: 11, z: backZ - 0.2, r: 0.6 }];
@@ -372,6 +382,7 @@ async function runGarageHallVisit(plan) {
       const at = spot && hallToWorld(spot.x, spot.z), out = siteToWorld(site, site.outside.x, site.outside.z, 0);
       const home = v ? stay || { x: v.x, z: v.z, rotY: v.rotY || 0 } : null, results = [];
       let inHall = Boolean(stay), left = false, onFoot = false;
+      if (lift === 'columns') hallColumnsRoll(stay ? 1 : 0);   // (a job gone on with: they are at its wheels)
       try {
         if (v && !stay) {
           const L = vehicleSizeOf(v), extra = L ? Math.max(0, Math.max(L.x, L.z) / 2 - 4) : 0, front = { x: bay.front.x, z: bay.front.z + extra };
@@ -383,7 +394,17 @@ async function runGarageHallVisit(plan) {
           inHall = true;
           if (lift === 'floor') await trackPoseGo(v, 'travel');   // (boom down under the door, bucket off the ground)
           state.moodTitle = `Driving the ${nm} ${lift === 'floor' ? 'into bay 2' : `onto the ${lift === 'lift2' ? 'two-post' : lift === 'lift4' ? 'four-post' : 'column'} lift`}`;
-          await wnDriveAlong(v, [{ x: bay.x, z: front.z }, { x: bay.x, z: GARAGE_HALL.z + GARAGE_HALL.d / 2 + 1 }, at], 7000);
+          // (something stands in its way that does not go: backed out again and taken home, no work is done on it out there)
+          if ((await wnDriveAlong(v, [{ x: bay.x, z: front.z }, { x: bay.x, z: GARAGE_HALL.z + GARAGE_HALL.d / 2 + 1 }, at], 7000)) === false) {
+            const said = state.speechBubble;
+            await wnDriveAlong(v, [{ x: bay.x, z: front.z }], 5000, true);
+            await wnPark(v);
+            inHall = false;
+            Object.assign(wnTrip, { active: false, vehicle: null });
+            await driveVehicle(v, { x: home.x, z: home.z }, `Driving the ${nm} home`);
+            state.speechBubble = said;
+            return false;
+          }
           state.botRotY = Math.PI;
           if (lift === 'floor') { state.moodTitle = v.kind === 'excavator' ? 'Bucket down on the floor' : 'Blade down on the floor'; await trackPoseGo(v, 'ground'); }
           await wnPark(v);
@@ -452,6 +473,7 @@ async function runGarageHallVisit(plan) {
           // Back into the cab, out of the bay backwards, and home
           try {
             wnTrip.lift = null;
+            if (hallColumnsIn()) await wnAnimate(1500, k => hallColumnsRoll(1 - k));   // (a job he broke off)
             if (state.riding === v.id || (await wnBoard(v)) || ((await keloWalkUpTo(v, 8000)) && (await wnBoard(v)))) {
               if (lift === 'floor') { if (service === 'hydraulics' && results.length && results.every(r => r !== false)) await trackBleed(v); await trackPoseGo(v, 'travel'); }
               state.moodTitle = `Reversing the ${nm} out of the bay`;

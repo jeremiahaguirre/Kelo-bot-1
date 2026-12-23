@@ -6,8 +6,9 @@
 // Models: assets/models/workshop/weld-tools.glb (tools/blender/workshop/weld_tools.py). js/welding.js runs the job and calls this.
 const WELD_U = 1.6;                       // units a metre
 const WELD_ARC = {
-  light: 1.8,                             // the arc's light at exposure 1 (candela): divided by the exposure, the same in the picture at every hour
-  soft: 0.34,                             // (units squared) nearer than half a unit it grows no further: the ceiling on plate, gloves and chest
+  light: 2.7,                             // the arc's light at exposure 1 (candela): divided by the exposure, the same in the picture at every hour
+  soft: 0.20,                             // (units squared) nearer than a third of a unit it grows no further: the ceiling on plate, gloves and chest
+  scatter: 0.55,                          // how much of it bare metal throws back all round (ground and rolled steel is no mirror: lit from beside, table and work stayed black)
   height: 0.08, ahead: 0.05,              // the light stands this far over the arc and ahead of it, clear of the torch: not only grazing the plate
   follow: 0.15,                           // how much of a curved seam's turning the torch goes along with
   specular: 0.45,                         // the brightest glint it may leave on polished metal
@@ -15,12 +16,12 @@ const WELD_ARC = {
   under: { lean: 0.12, eye: 0.06, stand: { tig: 0.69, mig: 0.76, stick: 0.72 } },       // a joint under an overhang: how far he leans to it, how high his eyes are over it, how far from it he stands
   // what each arc is like. gap: electrode to pool; glow: the glare round the point (units); push: the torch leaning back from the way it goes; work: toward him (a little away: he sees in under it);
   // sparks and spatter a second; flick: how much its light jumps
-  tig: { gap: 0.0050, core: 0.0042, glow: 0.026, push: 0.26, work: -0.16, sparks: 0, spatter: 0, smoke: 0, flick: 0.015, colour: [0.80, 0.90, 1.0] },
-  mig: { gap: 0.0080, core: 0.0060, glow: 0.034, push: 0.26, work: -0.12, sparks: 95, spatter: 1.5, smoke: 3.5, flick: 0.12, colour: [0.84, 0.91, 1.0] },
+  tig: { gap: 0.0050, core: 0.0055, glow: 0.034, push: 0.26, work: -0.16, sparks: 0, spatter: 0, smoke: 0, flick: 0.015, colour: [0.80, 0.90, 1.0] },
+  mig: { gap: 0.0080, core: 0.0060, glow: 0.040, push: 0.26, work: -0.12, sparks: 95, spatter: 1.5, smoke: 3.5, flick: 0.12, colour: [0.84, 0.91, 1.0] },
   stick: { gap: 0.0060, core: 0.0070, glow: 0.036, push: -0.05, work: 0.05, sparks: 150, spatter: 3, smoke: 7, flick: 0.16, colour: [0.95, 0.93, 0.88] }
 };
 const WELD_BEAD = { r: 0.0062, h: 0.0030, step: 0.0042, max: 1100, cool: 6.5 };   // a ripple's radius and height, how far apart, seconds from orange to grey
-const WELD_LENS = { dark: [0.34, 0.58, 0.38], light: [0.66, 0.88, 0.70], shell: 0.012 };   // what the hood lets through (linear): arc on, arc off; its inside
+const WELD_LENS = { dark: [0.27, 0.48, 0.31], light: [0.66, 0.88, 0.70], shell: 0.012 };   // what the hood lets through (linear): arc on, arc off; its inside
 
 // --- The arc's light: softened near it, and stopped by his body and the table (hard shadows without a shadow map) ---------
 // [0] where it burns, 1 when lit; [1] the table's rectangle; [2] its top; then his body in 7 round bars (two points each, w the radius)
@@ -48,7 +49,8 @@ float keloArcLit( vec3 P ) {
 #endif`;
       C.lights_fragment_begin = C.lights_fragment_begin.replace(at, at + `
 		#ifdef STANDARD
-		if ( keloArc[ 0 ].w > 0.0 && pointLight.decay > 2.0005 && directLight.visible ) directLight.color *= keloArcLit( vKeloWorld );
+		if ( keloArc[ 0 ].w > 0.0 && pointLight.decay > 2.0005 && directLight.visible ) { directLight.color *= keloArcLit( vKeloWorld );
+			reflectedLight.directDiffuse += saturate( dot( geometryNormal, directLight.direction ) ) * directLight.color * material.specularColorBlended * ( metalnessFactor * ${WELD_ARC.scatter.toFixed(2)} * RECIPROCAL_PI ); }
 		#endif`);
       C.lights_fragment_end += `
 #ifdef STANDARD
@@ -111,7 +113,7 @@ function weldArcShow(pool, tip, kind, dir, dt, over = false) {
       * (0.97 + 0.03 * jump);
       A.glow.position.copy(A.core.position).addScaledVector(_wlC.subVectors(camera.position, A.core.position).normalize(), Math.max(size * 0.9, 0.05));   // (3 cm nearer the eye: it spills round the thin cup and the plate does not cut it in half; a glove or his body still covers it)
       A.glow.scale.setScalar(size * 2);
-      const gl = weldSrgb((weldHdr() ? 7 / ex : 2.6) * (see < 1 ? 1 - 0.68 * see : 0.32) * A.flick); A.glow.material.color.setRGB(K.colour[0] * gl, K.colour[1] * gl, K.colour[2] * gl);
+      const gl = weldSrgb((weldHdr() ? 7 / ex : 2.6) * (see < 1 ? 1 - 0.68 * see : 0.75) * A.flick); A.glow.material.color.setRGB(K.colour[0] * gl, K.colour[1] * gl, K.colour[2] * gl);
       if (dir) weldPoolAt(pool, dir);
       if (typeof forgeArcLight !== 'undefined' && forgeArcLight) {
         forgeArcLight.decay = WELD_ARC_OK ? WELD_ARC_MARK : 2;
@@ -169,7 +171,10 @@ function weldSparksThrow(s, rate, dt, make) {
 // --- The bead: ripple on ripple like stacked dimes, orange behind the pool, grey a little later -----------------------------------
 function weldBeadMeshes(g) {
       const dome = new THREE.SphereGeometry(1, 12, 4, 0, Math.PI * 2, 0, Math.PI / 2), M = WELD_BEAD.max;
-      const m = new THREE.MeshStandardMaterial({ roughness: 0.27, metalness: 0.88 });
+      // (each dime: dark in the groove round it, straw to bright steel on its crown, so that the ripples can be told apart at arm's length)
+      const dp = dome.attributes.position, dc = new Float32Array(dp.count * 3); for (let i = 0; i < dp.count; i++) { const k = Math.pow(Math.max(0, dp.getY(i)), 0.8), e = 1 - k; dc[i * 3] = 0.16 + 0.84 * k; dc[i * 3 + 1] = 0.15 + 0.80 * k; dc[i * 3 + 2] = 0.20 * e + 0.70 * k + 0.02; }
+      dome.setAttribute('color', new THREE.BufferAttribute(dc, 3));
+      const m = new THREE.MeshStandardMaterial({ roughness: 0.30, metalness: 0.90, vertexColors: true });
       const heat = new THREE.InstancedBufferAttribute(new Float32Array(M), 1); heat.setUsage(THREE.DynamicDrawUsage); dome.setAttribute('aHeat', heat);
       m.onBeforeCompile = sh => {
         sh.vertexShader = 'attribute float aHeat; varying float vWeldT;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvWeldT = aHeat;');
@@ -177,23 +182,39 @@ function weldBeadMeshes(g) {
       };
       m.customProgramCacheKey = () => 'weldBead';
       const solid = new THREE.InstancedMesh(dome, m, M);
-      // the heat's colours in the plate beside it: straw, purple, blue, gone
+      // The heat's colours in the plate beside it: an oxide film, so it only takes light away (it is laid over the plate by multiplying, and never shines).
+      // From the bead out as the steel was less hot: grey, blue, purple, straw, bare
       const c = document.createElement('canvas'); c.width = 4; c.height = 128; const x = c.getContext('2d'), q = x.createLinearGradient(0, 0, 0, 128);
-      [[0, '90,120,170', 0], [0.12, '84,112,168', 0.20], [0.22, '74,84,150', 0.42], [0.30, '112,70,120', 0.45], [0.38, '176,122,62', 0.42], [0.46, '120,104,84', 0.35]].forEach(([k, rgb, a]) => { q.addColorStop(k, `rgba(${rgb},${a})`); q.addColorStop(1 - k, `rgba(${rgb},${a})`); });
+      [[0, '255,255,255'], [0.10, '252,242,220'], [0.18, '238,208,158'], [0.24, '204,154,150'], [0.30, '158,138,184'], [0.36, '148,166,208'], [0.42, '178,186,198'], [0.5, '168,170,174']].forEach(([k, rgb]) => { q.addColorStop(k, `rgb(${rgb})`); q.addColorStop(1 - k, `rgb(${rgb})`); });
       x.fillStyle = q; x.fillRect(0, 0, 4, 128);
-      const flat = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-      const tint = new THREE.InstancedMesh(flat, new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, roughness: 0.35, metalness: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), M);
-      const white = new THREE.Color(0.7, 0.7, 0.7);
+      const flat = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), bend = new THREE.InstancedBufferAttribute(new Float32Array(M), 1); bend.setUsage(THREE.DynamicDrawUsage); flat.setAttribute('aBend', bend);
+      const film = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, fog: false, toneMapped: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+      // (round a curve each strip is wider outside than inside: no gaps and no two over each other)
+      film.onBeforeCompile = sh => { sh.vertexShader = 'attribute float aBend;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n\ttransformed.x *= 1.0 + aBend * position.z;'); };
+      film.customProgramCacheKey = () => 'weldFilm';
+      const tint = new THREE.InstancedMesh(flat, film, M);
+      const white = new THREE.Color(0.4, 0.4, 0.4);
       for (let i = 0; i < M; i++) solid.setColorAt(i, white);
       [solid, tint].forEach(o => { o.frustumCulled = false; o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); o.count = 0; g.add(o); });
-      tint.renderOrder = 1; solid.receiveShadow = tint.receiveShadow = true;
-      return { solid, tint, heat, ripples: [], MAXB: M, drawn: 0, frames: new Map() };
+      tint.renderOrder = 1; solid.receiveShadow = true;
+      return { solid, tint, bend, heat, ripples: [], MAXB: M, drawn: 0, frames: new Map() };
     }
 // Ripples on the seam from u0 to u1 of it: how many fit it, a real 2.6 mm apart
 function weldRippleCount() {
       const a = weldSeamAt(0, new THREE.Vector3()), b = new THREE.Vector3(); let l = 0;
       for (let i = 1; i <= 8; i++) { weldSeamAt(i / 8, b); l += a.distanceTo(b); a.copy(b); }
       return Math.max(10, Math.min(140, Math.round(l / WELD_BEAD.step)));
+    }
+// The strip of heat colour at ripple i: as long as from halfway to the one before it to halfway to the next, and how much it is bent there
+const weldTintBeside = (R, i, d, k) => { const a = R[i], b = R[i + d]; return b && b.frame === a.frame && a.p.distanceTo(b.p) * k < WELD_BEAD.step * 3 ? b : null; };   // (k: how big a unit of the piece's own frame is)
+function weldTintGap(R, i, k) {
+      const r = R[i], a = weldTintBeside(R, i, -1, k), b = weldTintBeside(R, i, 1, k), l = q => q.p.distanceTo(r.p) * k;
+      return a && b ? (l(a) + l(b)) / 2 : a || b ? l(a || b) : WELD_BEAD.step;
+    }
+function weldTintBend(R, i, k) {
+      const r = R[i], a = weldTintBeside(R, i, -1, k) || r, b = weldTintBeside(R, i, 1, k) || r; if (a === b || !a.q || !b.q) return 0;
+      let t = 2 * (Math.atan2(b.q.y, b.q.w) - Math.atan2(a.q.y, a.q.w)); t = Math.atan2(Math.sin(t), Math.cos(t)); if (a !== r && b !== r) t /= 2;
+      return Math.max(-1.6, Math.min(1.6, t * 0.056 / Math.max(1e-4, weldTintGap(R, i, k))));
     }
 const _wlN = new THREE.Vector3(), _wlUp = new THREE.Vector3(0, 1, 0);
 function weldBeadFrame() {
@@ -203,7 +224,7 @@ function weldBeadFrame() {
       for (const r of R) {
         let f = F.get(r.frame); if (!f) F.set(r.frame, f = { m: new THREE.Matrix4(), q: new THREE.Quaternion(), show: 1, seen: false, moved: true });
         if (f.seen) continue; f.seen = true; f.moved = false;
-        if (r.frame) { r.frame.updateWorldMatrix(true, false); const show = weldFrameShown(r.frame) ? 1 : 0; if (show !== f.show || !f.m.equals(r.frame.matrixWorld)) { f.m.copy(r.frame.matrixWorld); r.frame.getWorldQuaternion(f.q); f.show = show; f.moved = true; } }
+        if (r.frame) { r.frame.updateWorldMatrix(true, false); const show = weldFrameShown(r.frame) ? 1 : 0; if (show !== f.show || !f.m.equals(r.frame.matrixWorld)) { f.m.copy(r.frame.matrixWorld); r.frame.getWorldQuaternion(f.q); f.show = show; f.k = f.m.getMaxScaleOnAxis(); f.moved = true; } }
       }
       F.forEach((f, k) => { if (!f.seen) F.delete(k); });
       for (let i = 0; i < R.length; i++) {
@@ -213,14 +234,14 @@ function weldBeadFrame() {
         const gk = 1 - 0.75 * r.ground, k = (r.big || 1) * f.show;
         _wlQ.copy(f.q).multiply(r.q || _wlQ2.identity()); _wlA.copy(r.p); if (r.frame) _wlA.applyMatrix4(f.m);
         // (flat under each: the plate's own heat colours, one strip after another; ground away with the bead)
-        _wlB.copy(_wlA); _wlB.y += 0.0006; b.tint.setMatrixAt(i, _wlM.compose(_wlB, _wlQ, _wlS.set((r.gap || WELD_BEAD.step) * 1.02 * k, 1, (0.050 + 0.004 * Math.sin(i * 0.7)) * k * (r.ground > 0.5 ? 0.0001 : 1))));
+        _wlB.copy(_wlA); _wlB.y += 0.0006; b.tint.setMatrixAt(i, _wlM.compose(_wlB, _wlQ, _wlS.set(weldTintGap(R, i, f.k || 1) * k, 1, 0.056 * k * (r.ground > 0.5 ? 0.0001 : 1)))); b.bend.setX(i, weldTintBend(R, i, f.k || 1));
         _wlQ.multiply(_wlQ2.setFromAxisAngle(_wlN.set(0, 0, 1), -0.20 * gk));   // (each lies up on the one before it)
         b.solid.setMatrixAt(i, _wlM.compose(_wlA, _wlQ, _wlS.set(WELD_BEAD.r * k, WELD_BEAD.h * gk * k, WELD_BEAD.r * k * (1 + 0.05 * Math.sin(i * 2.3)))));
-        const g = 0.70 + 0.12 * r.ground; b.solid.setColorAt(i, _weldC.setRGB(g + 0.05 * (1 - r.ground), g, g - 0.05 * (1 - r.ground)));
+        const g = 0.40 + 0.40 * r.ground; b.solid.setColorAt(i, _weldC.setRGB(g + 0.05 * (1 - r.ground), g, g - 0.05 * (1 - r.ground)));
         b.heat.setX(i, T);
       }
       b.drawn = R.length; b.solid.count = b.tint.count = R.length;
-      if (dirty) { b.solid.instanceMatrix.needsUpdate = b.tint.instanceMatrix.needsUpdate = b.heat.needsUpdate = true; if (b.solid.instanceColor) b.solid.instanceColor.needsUpdate = true; }
+      if (dirty) { b.solid.instanceMatrix.needsUpdate = b.tint.instanceMatrix.needsUpdate = b.bend.needsUpdate = b.heat.needsUpdate = true; if (b.solid.instanceColor) b.solid.instanceColor.needsUpdate = true; }
     }
 
 // --- His tools ------------------------------------------------------------------------------------------------------------------
@@ -340,7 +361,8 @@ function weldWristFrame(dt) {
     }
 
 // --- The TIG filler rod: out of its tray in his other hand, dabbed into the front of the pool, laid back ------------------------------
-const WELD_ROD = { way: [[0.62, 0.70, 0.36], [0.70, 0.50, -0.45]], rest: { x: 0.24, z: 0.625 }, len: 0.96, grab: 0.34, r: 0.0019 };   // (units; the tray along the table's front edge, right of the torch)
+// (way: nearly along the seam and low. Leaning toward him his glove stood 7 cm inside his hood, live)
+const WELD_ROD = { way: [[0.96, 0.15, 0.18], [0.70, 0.50, -0.45]], rest: { x: 0.24, z: 0.625 }, len: 0.96, grab: 0.34, r: 0.0019 };   // (units; the tray along the table's front edge, right of the torch)
 const weldRod = { obj: null, tray: null, at: 'tray', len: 0.62, free: 0.42, dab: 0, ease: null };
 function weldRodsShow() {
       if (!weldToolsLoad() || !weldRig.group) return;

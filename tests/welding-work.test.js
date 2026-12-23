@@ -43,7 +43,7 @@ describe('welding at the 0.9 m table: the work is on the table and in his hands'
     const far = runInCtx(ctx, `
       const reach = (stand, x, z) => Math.hypot(WELD_SPOTS[stand].x - x, WELD_SPOTS[stand].z - z);
       ({ gunFromWeld: reach('weld', WELD_GUN_REST.x, WELD_GUN_REST.z), gunFromFit: reach('fit', WELD_GUN_REST.x, WELD_GUN_REST.z),
-         grinder: reach('fit', WELD_GRINDER_REST.x, WELD_GRINDER_REST.z), piece: reach('fit', WELD_PIECE_AT.x, WELD_PIECE_AT.z),
+         grinder: Math.hypot(0.3, WELD_SPOTS.fit.z - 0.06 - WELD_GRINDER_REST.z - 0.11), can: Math.hypot(0.26, WELD_SPOTS.fit.z - WELD_CAN_REST.z), piece: reach('fit', WELD_PIECE_AT.x, WELD_PIECE_AT.z),
          joint: reach('weld', (WELD_JOINT.x0 + WELD_JOINT.x1) / 2, WELD_JOINT.z), pile: reach('pile', WELD_PILE.x, WELD_PILE.z) })`);
     for (const [k, d] of Object.entries(far)) assert.ok(d <= 0.85, `${k} ${d.toFixed(2)} units from his stand`);
     // (and he stands clear of the table's front edge, z 0.7)

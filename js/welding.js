@@ -212,7 +212,8 @@ const WELD_CLAMP_SPOT = { x: 1.08, y: WELD_TOP - 0.04, z: 0.71 };
 // and the angle grinder's rest, all within his reach from the front (arm 0.44 m = 0.7 units)
 const WELD_PILE = { x: 0.66, z: 0.34 };
 const WELD_PIECE_AT = { x: -0.25, z: 0.46 };
-const WELD_GRINDER_REST = { x: -0.62, z: 0.56 };
+const WELD_GRINDER_REST = { x: -0.92, z: 0.36 };
+const WELD_CAN_REST = { x: -1.09, z: 0.50 };
 WELD_SPOTS.pile = { x: 0.66, z: 0.94, face: Math.PI };   // in front of the stock
 WELD_SPOTS.fit = { x: -0.03, z: 1.06, face: Math.PI };    // in front of the piece, the seams before his right shoulder (0.33 to his right)
 // A piece over WELD_HAND_KG (js/workshop.js) is built on a wooden pallet on the floor in front of the table's right
@@ -528,23 +529,18 @@ function buildWeldBead() {
       weldRig.parts.pile = pile;
       weldRig.pileTop = 0.036;
       plates.position.copy(weldPlatesOnPile(new THREE.Vector3()));
-      // The angle grinder lying on the table (its origin is the disc's centre), and the old one painted into
-      // the studio model at the back of the table is put out of sight (this one is the one he uses)
-      const grinder = new THREE.Group();
-      weldMesh(new THREE.CylinderGeometry(0.035, 0.035, 0.22, 10), weldMat(0xe5b800, 0.5), grinder, 0, 0.04, 0.13, Math.PI / 2, 0, 0);
-      weldMesh(new THREE.CylinderGeometry(0.03, 0.03, 0.05, 8), weldMat(0x2b2d30, 0.6), grinder, 0, 0.035, 0.0);
-      weldMesh(new THREE.CylinderGeometry(0.058, 0.058, 0.006, 16), weldMat(0x6b6b6b, 0.8), grinder, 0, 0.006, 0);
-      weldMesh(new THREE.CylinderGeometry(0.012, 0.012, 0.09, 6), weldMat(0x1f2937, 0.7), grinder, 0.065, 0.04, 0.04, 0, 0, Math.PI / 2);
-      g.add(grinder);
-      weldRig.parts.grinder = grinder;
-      weldGrinderToRest();
-      if (weldStudio && weldStudio.group) weldStudio.group.children.forEach(o => {
-        const q = o.geometry && o.geometry.parameters;
-        if (q && Math.abs(o.position.z + 0.35) < 0.01 && ((q.radiusTop === 0.035 && q.height === 0.22) || (q.radiusTop === 0.06 && q.height === 0.012))) o.visible = false;
-      });
+      // The angle grinder lying on the table (its origin is the disc's centre) and his can of paint (tools/blender/workshop/weld_bench.py)
+      const bench = (name, set) => { const o = new THREE.Group(); o.name = name; g.add(o); weldRig.parts[set] = o; if (typeof weldHoodWhen === 'function') weldHoodWhen(name, c => o.add(c), 'weld-bench'); };
+      bench('angle_grinder', 'grinder'); weldGrinderToRest();
+      bench('spray_can', 'can');
+      // (the paint's mist out of its nozzle, a soft cone 0.17 m long)
+      const mist = weldRig.mist = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.27, 20, 1, true).rotateX(Math.PI / 2).translate(0, 0.291, -0.149), new THREE.MeshBasicMaterial({ color: 0xdfe6ea, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide }));
+      mist.visible = false; weldRig.parts.can.add(mist);
+      weldLocal(WELD_CAN_REST.x, WELD_TOP, WELD_CAN_REST.z, weldRig.parts.can.position);
     }
 function weldGrinderToRest() {
-      const gr = weldRig.parts.grinder;
+      const gr = weldRig.parts.grinder, can = weldRig.parts.can;
+      if (can && !weldRig.held.some(h => h.obj === can)) weldLocal(WELD_CAN_REST.x, WELD_TOP, WELD_CAN_REST.z, can.position);
       if (!gr || weldRig.held.some(h => h.obj === gr)) return;
       gr.position.copy(weldLocal(WELD_GRINDER_REST.x, WELD_TOP, WELD_GRINDER_REST.z));
       gr.rotation.set(0, 0, 0);
@@ -1384,14 +1380,14 @@ async function weldGrind(seams, msEach, onPallet = false) {
       // (and far enough back for the grinder's body, 0.11 on his side of the seam, to be in front of him: a bracket's
       // front seam had it against his belly, both hands 21-24 cm off, live)
       const nearZ = Math.max(...seams.flatMap(s => [0, 0.5, 1].map(u => s(u, _weldV).z))) - WELD_STUDIO.z, back = weldGrindStand(nearZ);
-      // (a piece on the floor pallet: the grinder from its rest first, carried to the piece, and back after)
-      const grinderSpot = { x: WELD_GRINDER_REST.x + 0.3, z: WELD_SPOTS.fit.z, face: Math.PI, key: 'grinder' };
-      await weldWalkTo(onPallet ? grinderSpot : { x: Math.max(-0.9, Math.min(1.1, midX + 0.04)), z: back, face: Math.PI, key: 'grind' });
+      // (the grinder from its rest first, at the left end of the table clear of torch and lead, carried to the piece, and back after)
+      const grinderSpot = { x: WELD_GRINDER_REST.x + 0.3, z: WELD_SPOTS.fit.z - 0.06, face: Math.PI, key: 'grinder' };
+      await weldWalkTo(grinderSpot);
       weldSay('Grinding the welds', 'Angle grinder: knock the welds down flush and clean off the spatter.');
       const grip = v => P.grinder.localToWorld(v.set(0, 0.05, 0.11));
       await weldReach(grip, 800);
       const h = weldGrab(P.grinder, 'right');
-      if (onPallet) await weldWalkTo({ x: Math.max(WELD_PALLET.x - 0.7, Math.min(WELD_PALLET.x + 0.7, midX + 0.04)), z: WELD_SPOTS.pallet.z, face: Math.PI, key: 'grind' });
+      await weldWalkTo(onPallet ? { x: Math.max(WELD_PALLET.x - 0.7, Math.min(WELD_PALLET.x + 0.7, midX + 0.04)), z: WELD_SPOTS.pallet.z, face: Math.PI, key: 'grind' } : { x: Math.max(-0.9, Math.min(1.1, midX + 0.04)), z: back, face: Math.PI, key: 'grind' });
       const left = v => P.grinder.localToWorld(v.set(0.07, 0.04, 0.05));
       await weldHoodDown();
       const at = new THREE.Vector3();
@@ -1415,8 +1411,48 @@ async function weldGrind(seams, msEach, onPallet = false) {
       weldRig.hoodDown = false;
       weldRig.seam = null;
       // Back on its rest on the table
-      if (onPallet) await weldWalkTo(grinderSpot);
+      await weldWalkTo(grinderSpot);
       await weldSetDown(h, weldLocal(WELD_GRINDER_REST.x, WELD_TOP, WELD_GRINDER_REST.z), 900);
+    }
+
+// --- Bare steel until it is welded: a part that is to be painted lies on the stock and is welded as steel, and gets its colour last --------------------
+// (it was blue on the stock already, right beside the arc). Only a finish the creation itself has as paint (js/materials.js creationPartFinish)
+function weldStockLook(piece) {
+      piece.traverse(o => {
+        const m = o.isMesh && o.material; if (!m || Array.isArray(m) || !m.isMeshStandardMaterial || (m.userData || {}).finish !== 'painted') return;
+        const raw = new THREE.MeshStandardMaterial({ color: 0x8b9299 }); raw.name = 'bare steel'; if (typeof finishMaterial === 'function') finishMaterial(raw, 'steel');
+        o.userData.paint = m; o.material = typeof weldHotPlate === 'function' ? weldHotPlate(raw) : raw;
+      });
+    }
+function weldPainted(piece) { const out = []; if (piece) piece.traverse(o => { if (o.isMesh && o.userData.paint) out.push(o); }); return out; }
+// k: how much of its colour is on. At 1 it has its own finish
+function weldPaintTo(o, k) {
+      const p = o.userData.paint; if (!p) return; const m = o.material, w = o.userData.bare || (o.userData.bare = { c: m.color.clone(), r: m.roughness, m: m.metalness });
+      if (k >= 1) { o.material = p; delete o.userData.paint; delete o.userData.bare; m.dispose(); return; }
+      m.color.copy(w.c).lerp(p.color, k); m.roughness = w.r + (p.roughness - w.r) * k; m.metalness = w.m + (p.metalness - w.m) * k;
+    }
+// The welds are ground: the can off the table, and over each part that wants a colour, side to side and down it, 20 cm before it
+async function weldPaintParts(piece, onPallet = false) {
+      const list = weldPainted(piece), can = weldRig.parts.can; if (!list.length) return;
+      const box = new THREE.Box3(), c = new THREE.Vector3(), sz = new THREE.Vector3(), spot = { x: WELD_CAN_REST.x + 0.26, z: WELD_SPOTS.fit.z, face: Math.PI, key: 'can' };
+      await weldWalkTo(spot);
+      weldSay('Spraying the colour on', list.length > 1 ? `The welds are done and cold. Now the paint, on the ${list.length} parts that want it.` : 'The welds are done and cold. Now the paint, on the one part that wants it.');
+      await weldReach(v => can.localToWorld(v.set(0, 0.12, 0)), 700, { grip: 0.75 });
+      const h = weldGrab(can, 'right');
+      for (const o of list) {
+        box.setFromObject(o); box.getCenter(c); box.getSize(sz);
+        const x = c.x - WELD_STUDIO.x - 0.2; await weldWalkTo(onPallet ? { x: Math.max(WELD_PALLET.x - 0.7, Math.min(WELD_PALLET.x + 0.7, x)), z: WELD_SPOTS.pallet.z, face: Math.PI, key: 'paint' } : { x: Math.max(-0.9, Math.min(1.1, x)), z: weldGrindStand(box.max.z - WELD_STUDIO.z + 0.12), face: Math.PI, key: 'paint' });
+        const ms = 2600, t0 = Date.now(), at = v => { const k = Math.min(1, (Date.now() - t0) / ms); return v.set(c.x + Math.sin(k * Math.PI * 5) * sz.x * 0.35, box.max.y - k * sz.y * 0.8 - 0.15, box.max.z + 0.30).sub(h.off); };
+        weldRig.pose = { kind: 'reach', side: 'right', grip: 0.75, target: at };
+        let k = 0, last = Date.now(); const end = last + 9000;
+        while (k < 1) { // (colour only while the can is before it)
+          const now = Date.now(), near = Math.hypot(can.getWorldPosition(_weldV).x - c.x, _weldV.z - box.max.z - 0.30) < sz.x * 0.5 + 0.2; if (near || now > end) k += (now - last) / ms; last = now;
+          weldPaintTo(o, Math.min(1, k)); if (weldRig.mist) { weldRig.mist.visible = near; } await keloNextFrame();
+        }
+      }
+      if (weldRig.mist) weldRig.mist.visible = false;
+      await weldWalkTo(spot);
+      await weldSetDown(h, weldLocal(WELD_CAN_REST.x, WELD_TOP, WELD_CAN_REST.z), 800);
     }
 
 // The welding itself (a shop job's test plates): the plates off the stock, laid at the joint and held there,
@@ -1552,8 +1588,9 @@ async function weldPieceParts(plan, work, beadMs, onProgress, say) {
       weldSay('Looking over the welds', 'All the parts on. The welds are cooling from orange to grey.');
       await weldWait(2000);
       await weldGrind(seams, Math.max(1500, Math.min(6000, beadMs * 0.25 / n)), Boolean(work.pallet));
-      onProgress(1);
       weldRig.seam = null;
+      await weldPaintParts(work.piece, Boolean(work.pallet));
+      onProgress(1);
       weldRig.steadyAt = null;
       weldRig.work = null;
       return true;
@@ -1649,7 +1686,7 @@ async function finishWeldingSession(plan) {
         weldRig.holdingGun = false; weldRod.at = 'tray'; clearKeloFocus(weldLookAt);
         // (anything still in his hand when a job is cut short stays where it is, on the table)
         weldRig.held = [];
-        weldRig.seam = null; weldRig.leftAt = null; weldRig.grinding = false; weldRig.work = null;
+        weldRig.seam = null; weldRig.leftAt = null; weldRig.grinding = false; weldRig.work = null; if (weldRig.mist) weldRig.mist.visible = false;
         weldGrinderToRest();
         weldRig.arc = false;
         weldRig.hoodDown = false; weldHoodMove.on = false; if (s.hoodAt === 'head') s.hoodAt = 'cart';   // (cut short: it is on its hook)

@@ -119,11 +119,11 @@ function buildWeldingStudio3D() {
         return m;
       };
       const box = (w, h, d, mat, x, y, z, rx, ry, rz, parent) => add(new THREE.BoxGeometry(w, h, d), mat, x, y, z, rx, ry, rz, parent);
-      const cyl = (rt, rb, h, mat, x, y, z, seg = 10, rx, ry, rz, parent) => add(new THREE.CylinderGeometry(rt, rb, h, seg), mat, x, y, z, rx, ry, rz, parent);
+      const cyl = (rt, rb, h, mat, x, y, z, seg = 28, rx, ry, rz, parent) => add(new THREE.CylinderGeometry(rt, rb, h, seg), mat, x, y, z, rx, ry, rz, parent);
       // A cable or hose drooping through the given points
       const hose = (pts, r, mat) => {
         const curve = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(p[0], p[1], p[2])));
-        const m = add(new THREE.TubeGeometry(curve, 24, r, 5, false), mat, 0, 0, 0);
+        const m = add(new THREE.TubeGeometry(curve, 28, r, 10, false), mat, 0, 0, 0);
         m.castShadow = false;
         return m;
       };
@@ -155,7 +155,7 @@ function buildWeldingStudio3D() {
       box(2.4, 0.05, 1.4, steel, 0, T - 0.025, 0);
       const holeMat = std(0x111827, 0.9);
       for (let gx = -1.0; gx <= 1.01; gx += 0.25) for (let gz = -0.5; gz <= 0.51; gz += 0.25) {
-        add(new THREE.CircleGeometry(0.016, 8), holeMat, gx, T + 0.002, gz, -Math.PI / 2, 0, 0).castShadow = false;
+        add(new THREE.CircleGeometry(0.016, 20), holeMat, gx, T + 0.002, gz, -Math.PI / 2, 0, 0).castShadow = false;
       }
       // Brass ground clamp clipped to the table + braided copper lead to the welder
       const brassClamp = std(0xd97706, 0.3, 0.88);
@@ -168,25 +168,20 @@ function buildWeldingStudio3D() {
       // Two C-clamps gripping the front edge
       [-0.6, 0.35].forEach(x => {
         const clamp = new THREE.Group();
-        add(new THREE.TorusGeometry(0.075, 0.016, 6, 12, Math.PI * 1.3), blackSteel, 0, 0, 0, 0, Math.PI / 2, -0.4, clamp);
-        cyl(0.008, 0.008, 0.18, steel, 0, -0.06, 0.0, 6, 0, 0, 0, clamp);
+        add(new THREE.TorusGeometry(0.075, 0.016, 12, 32, Math.PI * 1.3), blackSteel, 0, 0, 0, 0, Math.PI / 2, -0.4, clamp);
+        cyl(0.008, 0.008, 0.18, steel, 0, -0.06, 0.0, 16, 0, 0, 0, clamp);
         box(0.02, 0.02, 0.12, red, 0, -0.15, 0, 0, 0, 0, clamp);
         clamp.position.set(x, T - 0.03, 0.7);
         g.add(clamp);
       });
       // A bench vise bolted to the front-right corner
       const vise = new THREE.Group();
-      box(0.24, 0.1, 0.22, welderBlue, 0, 0.05, 0, 0, 0, 0, vise);
-      box(0.22, 0.12, 0.06, welderBlue, 0, 0.16, -0.06, 0, 0, 0, vise);
-      box(0.22, 0.12, 0.06, welderBlue, 0, 0.16, 0.08, 0, 0, 0, vise);
-      cyl(0.012, 0.012, 0.3, steel, 0, 0.14, 0.2, 6, Math.PI / 2, 0, 0, vise);
-      cyl(0.01, 0.01, 0.22, steel, 0, 0.14, 0.34, 6, 0, 0, Math.PI / 2, vise);
-      vise.position.set(0.98, T, 0.5);
+      // (a 5 inch machinist's vise at real size: tools/blender/workshop/weld_bench.py)
+      if (typeof weldHoodWhen === 'function') weldHoodWhen('bench_vise', c => vise.add(c), 'weld-bench');
+      vise.position.set(1.0, T, 0.42);
       g.add(vise);
-      // An angle grinder and a chipping hammer lying on the table
-      cyl(0.035, 0.035, 0.22, yellow, -0.85, T + 0.035, -0.35, 8, 0, 0, Math.PI / 2);
-      cyl(0.06, 0.06, 0.012, std(0x6b6b6b, 0.8), -0.98, T + 0.02, -0.35, 12);
-      cyl(0.012, 0.012, 0.28, std(0x6e4b2a, 0.8), 0.6, T + 0.015, -0.4, 6, 0, 0.6, Math.PI / 2);
+      // A chipping hammer lying on the table (his angle grinder: js/welding.js)
+      cyl(0.012, 0.012, 0.28, std(0x6e4b2a, 0.8), 0.6, T + 0.015, -0.4, 16, 0, 0.6, Math.PI / 2);
       box(0.12, 0.03, 0.03, blackSteel, 0.68, T + 0.015, -0.52, 0, 0.6, 0);
 
       // --- The MIG/TIG welder on its cart, front facing the open shop: a real-size Blender model (weldCartBuild). The hoses,
@@ -207,10 +202,10 @@ function buildWeldingStudio3D() {
       box(0.12, 0.04, 0.03, std(0x8a8a86, 0.5, 0.6), -0.55, 1.62, -2.02);
 
       // --- Bench grinder on a pedestal, front-left
-      cyl(0.05, 0.12, 0.8, darkPaint, -1.45, 0.42, 0.6, 10);
-      cyl(0.08, 0.08, 0.24, std(0x7a8288, 0.5, 0.5), -1.45, 0.92, 0.6, 12, 0, 0, Math.PI / 2);
-      cyl(0.015, 0.015, 0.4, steel, -1.45, 0.92, 0.6, 10, 0, 0, Math.PI / 2);   // (the shaft its wheels are on)
-      [-0.17, 0.17].forEach(dx => cyl(0.09, 0.09, 0.03, std(0x8a8a86, 0.95), -1.45 + dx, 0.92, 0.6, 14, 0, 0, Math.PI / 2));
+      cyl(0.05, 0.12, 0.8, darkPaint, -1.45, 0.42, 0.6, 32);
+      cyl(0.08, 0.08, 0.24, std(0x7a8288, 0.5, 0.5), -1.45, 0.92, 0.6, 32, 0, 0, Math.PI / 2);
+      cyl(0.015, 0.015, 0.4, steel, -1.45, 0.92, 0.6, 16, 0, 0, Math.PI / 2);   // (the shaft its wheels are on)
+      [-0.17, 0.17].forEach(dx => cyl(0.09, 0.09, 0.03, std(0x8a8a86, 0.95), -1.45 + dx, 0.92, 0.6, 36, 0, 0, Math.PI / 2));
 
       // --- Steel stock: a cantilever rack on the left wall with bars and tube, and an offcut bin
       [-1.7, -0.6].forEach(z => {
@@ -218,15 +213,15 @@ function buildWeldingStudio3D() {
         [0.5, 1.1, 1.7].forEach(y => box(0.35, 0.04, 0.05, frame, -1.65, y, z));
       });
       [[0.53, 0.0], [0.53, 0.05], [1.13, 0.0], [1.13, 0.06], [1.73, 0.02]].forEach(([y, dx], i) => {
-        const geo = i % 2 ? new THREE.CylinderGeometry(0.025, 0.025, 1.9, 8) : new THREE.BoxGeometry(0.05, 1.9, 0.05);
+        const geo = i % 2 ? new THREE.CylinderGeometry(0.025, 0.025, 1.9, 20) : new THREE.BoxGeometry(0.05, 1.9, 0.05);
         add(geo, i < 2 ? std(0x6b4a3a, 0.8, 0.6) : steel, -1.6 + dx, y + 0.03, -1.15, Math.PI / 2, 0, 0);
       });
       box(0.5, 0.35, 0.4, darkPaint, -1.5, 0.2, -0.15);
       [[0.02, 0.1, 0.4], [0.06, -0.08, 0.3], [-0.08, 0.02, 0.45]].forEach(([dx, dz, l], i) => box(0.04, l, 0.04, steel, -1.5 + dx, 0.45, -0.15 + dz, 0.2 * (i - 1), 0, 0.3 * (i - 1)));
 
       // --- Fire extinguisher by the open side
-      cyl(0.08, 0.08, 0.5, red, -1.72, 0.3, 1.5, 12);
-      cyl(0.03, 0.03, 0.08, blackSteel, -1.72, 0.59, 1.5, 8);
+      cyl(0.08, 0.08, 0.5, red, -1.72, 0.3, 1.5, 32);
+      cyl(0.03, 0.03, 0.08, blackSteel, -1.72, 0.59, 1.5, 20);
       hose([[-1.69, 0.6, 1.5], [-1.64, 0.45, 1.57], [-1.64, 0.2, 1.58]], 0.01, rubber);
 
       // The old sign keeps its name

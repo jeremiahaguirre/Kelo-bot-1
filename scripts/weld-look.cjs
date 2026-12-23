@@ -4,7 +4,7 @@
 //   JOB=1: the whole piece without pictures (about 2 min): every part off the stock, set, tacked, welded, ground; his hands to their marks, and what jumps (TRACE=1: the frames round it)
 //   PERF=1: what a frame costs while he welds and with the arc out, seen from Follow (script ms with nothing drawn; ms of a drawn picture)
 //   (SEAM=1: part 2, a joint seen from above; without it part 3, a joint under an overhang; open: from the open side of the table, torch, rod and bead together)
-//   HOT=<port>: the scene stays open and answers over http (try code in it, picture after picture)
+//   HOT=<port>: the scene stays open, the bead held where it is (__still = null: on again), and answers over http (try code in it, picture after picture)
 //   AT=0.35,0.6 (shares of the bead), CLEAR=1 (one more from his eyes, between beads), CLIP=<s> (a clip of it, CLIP_VIEW=eyes, an mp4), W=, H=
 // Setup (said in every report): free will paused, his gear given and on, parts 1 and 2 laid as welded, he walks in and welds part 3 by the game's own code.
 const path = require('path'), fs = require('fs'), R = path.join(__dirname, '..'); const { serve, boot } = require('./perf-lib.cjs');
@@ -29,7 +29,7 @@ const W = +(process.env.W || 1280), H = +(process.env.H || 720), AT = (process.e
     window.__u = -1; window.__go = false; window.__trip = null;
     weldGoToTable(async () => {
       weldRig.active = true; weldRig.plan = plan; syncWeldRig(); weldGlovesSettle('hands'); for (let i = 0; i < 50 && !weldGloves.left; i++) await wait(100); weldGlovesSettle('hands'); syncWeldRig(); weldRig.work = { piece: benchWorkpiece, parts: M }; weldRig.beadFrame = benchWorkpiece;
-      const ms = 60000, box = new THREE.Box3();
+      window.__ms = 60000; const ms = { valueOf: () => __ms }, box = new THREE.Box3();
       if (JOB) {
         const H = window.__h = {}, J = window.__j = [], last = {}, W = o => o.getWorldPosition(new THREE.Vector3()), RR = renderer.render.bind(renderer); let lt = performance.now(), d1 = 0;
         window.__steps = []; const every = () => {
@@ -45,7 +45,7 @@ const W = +(process.env.W || 1280), H = +(process.env.H || 720), AT = (process.e
         const uw = updateWeldArc; updateWeldArc = d => { uw(d); every(); }   /* (as this frame is drawn) */;
         wsWorldHourMs = () => 7000 / WELD_BEAD_GAME_HOURS / 1; window.__go = true; const r = await weldPieceParts(plan, { piece: benchWorkpiece, parts: M, title: 'Weld look' }, 6000 * M.length, () => {}, 'x'); updateWeldArc = uw; window.__done = r; await wait(1e6); return true;
       }
-      const N = SEAM; for (let i = 0; i <= N; i++) { M[i].position.copy(M[i].userData.home.p); M[i].quaternion.copy(M[i].userData.home.q); M[i].visible = true; M[i].updateWorldMatrix(true, true); box.setFromObject(M[i]); weldRig.seam = weldFootSeam(M[i], box, M.slice(0, i)); if (i < N) { weldRig.clock += 20; for (let k = 0; k <= 64; k++) { const p = weldSeamAt(k / 64, new THREE.Vector3()); addWeldRipple(p.x, p.z, 1, p.y); } } }
+      const N = SEAM; for (let i = 0; i <= N; i++) { M[i].position.copy(M[i].userData.home.p); M[i].quaternion.copy(M[i].userData.home.q); M[i].visible = true; M[i].updateWorldMatrix(true, true); box.setFromObject(M[i]); weldRig.seam = weldFootSeam(M[i], box, M.slice(0, i)); if (i < N) { weldRig.clock += 20; for (let k = 0; k <= weldRippleCount(); k++) { const N = weldRippleCount(), p = weldSeamAt(k / N, new THREE.Vector3()), d = new THREE.Vector3(); weldSeamDir(k / N, d, new THREE.Vector3()); addWeldRipple(p.x, p.z, 1, p.y, d); } } }
       weldRig.clock += 40; await weldWalkTo('weld'); weldRig.pose = null; await weldGunUp(plan.info); if (typeof weldRodUp === 'function') await weldRodUp(); if (typeof weldSeamStand === "function") await weldWalkTo(weldSeamStand(weldRig.seam));
       weldSay(`${plan.info.name} welding part ${SEAM + 1} of 4`, ''); window.__go = true;
       await weldRunBead(ms, u => { window.__u = u; }, `${plan.info.name} welding part ${SEAM + 1} of 4`); window.__u = 2; await wait(1e6); return true;
@@ -69,7 +69,7 @@ const W = +(process.env.W || 1280), H = +(process.env.H || 720), AT = (process.e
     console.log('cost', LEVEL, JSON.stringify(o), 'page errors', errors.length); await browser.close(); srv.close(); return;
   }
   // (from here the game's clock is stepped by hand, two frames a step: the bead waits for the pictures, however long each takes to draw)
-  await page.evaluate(() => { const p0 = performance.now(), d0 = Date.now(), raf = window.requestAnimationFrame.bind(window); window.__nodraw = true; window.__vt = 0; performance.now = () => p0 + __vt; Date.now = () => d0 + __vt; window.requestAnimationFrame = f => raf(() => f(p0 + __vt)); window.__step = async () => { for (let i = 0; i < 2; i++) { __vt += 1000 / 30; await new Promise(q => raf(() => raf(q))); } }; });
+  await page.evaluate(() => { const p0 = performance.now(), d0 = Date.now(), raf = window.requestAnimationFrame.bind(window); window.__nodraw = true; window.__vt = 0; performance.now = () => p0 + __vt; Date.now = () => d0 + __vt; window.requestAnimationFrame = f => raf(() => f(p0 + __vt)); window.__step = async () => { for (let i = 0; i < 2; i++) { __vt += 1000 / 30; if (window.__still) __ms = (__still[1] += 1000 / 30) / __still[0]; await new Promise(q => raf(() => raf(q))); } }; });
   const until = at => page.evaluate(async at => { for (let i = 0; i < 1500 && __u < at; i++) await __step(); return __u; }, at);
   const view = v => page.evaluate(async v => {
     window.__hold = null;
@@ -84,7 +84,7 @@ const W = +(process.env.W || 1280), H = +(process.env.H || 720), AT = (process.e
   }, [own, CLIP > 0]).then(r => { fs.writeFileSync(path.join(OUT, name), Buffer.from(r.u.split(',')[1], 'base64')); delete r.u; return r; });
   const files = [];
   if (process.env.HOT) {   // (the scene stays open: POST a line of game code to try it in there, GET /<view> for a picture of it)
-    await until(AT[0] - 0.05); require('http').createServer((q, r) => { let b = ''; q.on('data', d => { b += d; }); q.on('end', async () => { try { if (q.method === 'POST') r.end(JSON.stringify(await page.evaluate(b)) + '\n'); else { const v = q.url.slice(1); await view(v); r.end(JSON.stringify(await shot(`hot-${PROC}-${v}.png`, ['eyes', 'follow'].includes(v) ? null : v)) + '\n'); } } catch (e) { r.end('ERR ' + String(e).slice(0, 600) + '\n'); } }); }).listen(+process.env.HOT); console.log('hot'); await new Promise(() => {});
+    await until(AT[0] - 0.05); await page.evaluate(() => { window.__still = [__u, __u * __ms]; }); require('http').createServer((q, r) => { let b = ''; q.on('data', d => { b += d; }); q.on('end', async () => { try { if (q.method === 'POST') r.end(JSON.stringify(await page.evaluate(b)) + '\n'); else { const v = q.url.slice(1); await view(v); r.end(JSON.stringify(await shot(`hot-${PROC}-${v}.png`, ['eyes', 'follow'].includes(v) ? null : v)) + '\n'); } } catch (e) { r.end('ERR ' + String(e).slice(0, 600) + '\n'); } }); }).listen(+process.env.HOT); console.log('hot'); await new Promise(() => {});
   }
   if (CLIP) {   // (15 pictures a second of the game's own time)
     const v = process.env.CLIP_VIEW || 'eyes'; await view(v); const n = Math.round(CLIP * 15), at = +(process.env.AT || 0.3); await until(at);

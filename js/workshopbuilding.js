@@ -2698,8 +2698,10 @@ async function runWorkshopVisit(plan) {
           }
           const spotPos = def && def.at ? def.at : stand;
           if (spotPos) {
-            taskLight.position.set(spotPos.x, wsFloorY(floor) + 2.4, spotPos.z);
-            taskLight.intensity = state.roofCutaway ? 1.8 : 3.2;
+            // (at the welding table it is the lamp in the fume hood over the table, not one right over his head: there it burned a white spot into the top of his hood, brighter than the arc)
+            const weld = floor === 1 && Math.hypot(spotPos.x - WORKSHOP_STATIONS.weld.local.x, spotPos.z - WORKSHOP_STATIONS.weld.local.z) < 1.7 && typeof WELD_STUDIO !== 'undefined' && typeof weldStudio !== 'undefined' && weldStudio, high = weld ? 3.3 : 2.4;
+            taskLight.position.set(weld ? WELD_STUDIO.x - WORKSHOP_SITE.x - 0.3 : spotPos.x, wsFloorY(floor) + high, weld ? WELD_STUDIO.z - WORKSHOP_SITE.z - 0.1 : spotPos.z);
+            taskLight.intensity = (state.roofCutaway ? 1.8 : 3.2) * (weld ? 2.6 : 1);
           }
           const model = def ? workshopModel(def.key) : null;
           if (model) tripFace(siteToWorld(site, def.at.x, def.at.z, 0));

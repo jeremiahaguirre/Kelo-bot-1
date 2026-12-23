@@ -147,6 +147,7 @@ function weldPieceOnTable(piece, scale = null, assembled = false, onPallet = fal
       parts.forEach(o => { o.userData.home = { p: o.position.clone(), q: o.quaternion.clone() }; });
       parts.sort((a, b) => a.position.y - b.position.y);
       piece.userData.weldParts = parts;
+      if (!assembled && typeof weldStockLook === 'function') weldStockLook(piece);
       // (assembled: a piece welded before a reload, standing finished where he left it)
       if (assembled) { piece.userData.kgEach = weldKitKg(piece, parts); return piece; }
       piece.userData.kgEach = layWeldKit(piece, parts);
@@ -223,6 +224,7 @@ function clearBenchWorkpiece() {
         if (benchWorkpiece.parent) benchWorkpiece.parent.remove(benchWorkpiece);
         benchWorkpiece.traverse(o => {
           if (o.geometry) o.geometry.dispose();
+          if (o.userData.paint) o.userData.paint.dispose();
           if (o.material) {
             if (Array.isArray(o.material)) o.material.forEach(m => m && m.dispose());
             else o.material.dispose();

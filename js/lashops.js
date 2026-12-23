@@ -558,7 +558,8 @@ async function laShopVisit(shopId, wantId = null) {
         if (item && b.items.includes(item.id)) {
           // the thing comes off the display into his hands: the very one on show where the shop has real stock
           const sl = shop.stock && shop.stock.ready && typeof laGarmentSlotFor === 'function' ? laGarmentSlotFor(shop.stock, item.id, b.reach) : null;
-          if (sl) await laStockTake(shop.stock, sl);
+          if (item.kind === 'vehicle') await laWait(900);   // (it stays on its stand, he gets its keys at the desk: a toy of it, 44 cm long, was in his hands)
+          else if (sl) await laStockTake(shop.stock, sl);
           else await laTake(laItemModel(item), reach, { back: true });
           state.speechBubble = `${item.name}. ${walletMoney(item.price)}… I can afford that.`;
           inHand = true;
@@ -590,6 +591,7 @@ async function laShopVisit(shopId, wantId = null) {
           state.speechBubble = item.kind === 'food' ? `Thank you! ${item.name}.` : `Thank you! ${item.name} — it's coming home with me.`;
           if (Array.isArray(state.diaryEntries)) state.diaryEntries.unshift({ time: 'In LA', location: shop.name + ', Los Angeles', mood: '🛍️ Bought something',
             vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '', text: `Dear Diary, at ${shop.name} in LA I bought ${item.name} for ${walletMoney(item.price)} with money I earned myself. ${item.kind === 'food' ? 'I enjoyed it right there.' : 'It\'s in my bag for the train home.'}` });
+          if (item.kind === 'vehicle') await laTake(laItemModel({ name: 'A set of car keys', model: 'Car keys' }), posTarget, { served: true });
           await laWait(900);
           if (item.kind === 'food' && typeof setCarriedObject === 'function') setCarriedObject(null, 0, { stow: true });
           if (item.kind === 'wear') laWearNow(bought);
@@ -731,7 +733,8 @@ async function laShopTryOn(shop, item, S) {
           laTrying = null; laDressKelo();
           await laGarmentMove(gn, obj.getObjectByName('Hanger').parent, false);
         }
-        setCarriedObject(obj, 0, { from: new THREE.Vector3(hk.x, hk.y - H, hk.z) });
+        if (typeof keloHandoffForget === 'function') keloHandoffForget(obj);
+        setCarriedObject(obj, 0, { from: new THREE.Vector3(hk.x, hk.y + (typeof keloHandoffMeasure === 'function' ? keloHandoffMeasure(obj).hoBottom * obj.scale.y : -H), hk.z) });
         await laWait(1100);
         // out of the booth
         laFace(yawOf(0));
@@ -764,6 +767,7 @@ async function laShopTryOn(shop, item, S) {
           state.speechBubble = `Oh, I can't pay for it after all.`;
           laTrying = null; laDressKelo();
           gn.visible = true; obj.getObjectByName('Hanger').parent.attach(gn);
+          if (typeof keloHandoffForget === 'function') keloHandoffForget(obj);
           if (gn.userData.home) { gn.position.copy(gn.userData.home.p); gn.quaternion.copy(gn.userData.home.q); gn.scale.copy(gn.userData.home.s); }
           await laWalkLocal([...cv.slice().reverse().map(v => S(v.x, v.z)), S(spot.x, F.cross)]);
         } else await laWalkLocal([S(booth.x, F.cross), S(spot.x, F.cross)]);

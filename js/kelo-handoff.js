@@ -81,6 +81,10 @@ function keloHandoffMeasure(obj) {
       return u;
     }
 
+// Something came off it or went back on (a shirt off its hanger): measured anew as he takes it. (The empty hanger was held as if the
+// shirt still hung there, 30 cm over his hands)
+function keloHandoffForget(obj) { for (const k of ['hoH', 'hoBottom', 'hoW', 'hoMid', 'hoBackZ', 'carrySize', 'carryTurn', 'carryCentre', 'inFist', 'soft', 'gripHeight']) delete obj.userData[k]; }
+
 // The floor point in front of him (a hand-span ahead), where things are picked up or set down by default
 function keloHandoffFront(out, ahead = 0.55) {
       const y = keloGroup.rotation.y, P = keloGroup.position;

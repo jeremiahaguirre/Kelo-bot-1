@@ -30,7 +30,8 @@ test('what did not move is not worked out again; a matrix step of its own always
 test('hidden things: right when asked, when shown and by the tenth time; new ones and those hidden for a far camera at once', async () => {
   const T = await load(), root = new T.Scene(), a = new T.Group(), b = new T.Group(), far = new T.Group(), x = m => m.matrixWorld.elements[12]; root.add(a, far); a.add(b); a.visible = false; far.visible = false; far.userData.solidKept = true; b.position.x = 1;
   root.updateMatrixWorld(); assert.strictEqual(x(b), 1, 'new');
-  a.position.x = 5; far.position.x = 2; let n = 0; do { root.updateMatrixWorld(); n++; } while (x(b) !== 6 && n < 20); assert.ok(n <= 10, 'by the tenth time'); assert.strictEqual(x(far), 2);
+  a.position.x = 5; far.position.x = 2; root.updateMatrixWorld(); assert.strictEqual(x(b), 6, 'moved while hidden: with all its parts, in the same frame'); assert.strictEqual(x(far), 2);
+  b.position.x = 2; let n = 0; do { root.updateMatrixWorld(); n++; } while (x(b) !== 7 && n < 20); assert.ok(n <= 10, 'a part of it by the tenth time'); b.position.x = 1;
   for (let i = 0; i < 12; i++) { a.position.x = i; root.updateMatrixWorld(); assert.strictEqual(b.getWorldPosition(new T.Vector3()).x, i + 1); }
   for (let i = 0; i < 12; i++) { a.visible = false; a.position.x = 20 + i; root.updateMatrixWorld(); a.visible = true; root.updateMatrixWorld(); assert.strictEqual(x(b), 21 + i, 'shown'); }
 });

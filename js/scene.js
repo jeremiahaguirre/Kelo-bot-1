@@ -2424,8 +2424,11 @@ function walkGoalFor(target, from = state.botPos) {
       const x = Math.round(target.x * 100), z = Math.round(target.z * 100), sum = Math.round(obstacleSignatureSum() * 1000);
       if (C.goal && C.x === x && C.z === z && C.ver === obstacleVersion && C.n === worldObstacles.length && C.sum === sum) return C.goal;
       let goal = { x: target.x, z: target.z };
-      const box = worldObstacles.find(o => o.hw !== undefined && obstacleProbe(o, target.x, target.z).d < KELO_RADIUS);
-      if (box) goal = boxEdgeSpot(box, target, from || target);
+      // (his bed is as solid as a wall: he gets in from beside it. Sent to its middle he stopped at its foot and slid over the footboard, BUG-259)
+      const bed = typeof HOUSE !== 'undefined' && HOUSE.bedSide && Math.hypot(target.x - TOWN_LOCATIONS.bed.x, target.z - TOWN_LOCATIONS.bed.z) < 0.05;
+      const box = !bed && worldObstacles.find(o => o.hw !== undefined && obstacleProbe(o, target.x, target.z).d < KELO_RADIUS);
+      if (bed) goal = { x: HOUSE.bedSide.x, z: HOUSE.bedSide.z };
+      else if (box) goal = boxEdgeSpot(box, target, from || target);
       walkGoalCache = { x, z, ver: obstacleVersion, n: worldObstacles.length, sum, goal };
       return goal;
     }
@@ -3737,7 +3740,7 @@ function animateDiorama() {
           if (miningDebrisParticles) miningDebrisParticles.visible = false;
           forgeArcLight.intensity = 0;
         } else if (state.currentLocKey === 'couch' && !(typeof carriedObject !== 'undefined' && carriedObject) && typeof HOUSE !== 'undefined' && HOUSE.sofaSeat
-          && Math.hypot(state.botPos.x - TOWN_LOCATIONS.couch.x, state.botPos.z - TOWN_LOCATIONS.couch.z) < 0.5) {
+          && Math.hypot(state.botPos.x - TOWN_LOCATIONS.couch.x, state.botPos.z - TOWN_LOCATIONS.couch.z) < 0.9) {   // (before the seat, the low table keeps him 0.55 from the pin)
           // On his sofa, looking out the front windows: he lowers himself onto the cushion, which gives (js/softrest.js)
           keloGroup.position.set(HOUSE.sofaSeat.x, HOUSE.sofaSeat.h - (KELO_LEG_Y - KELO_THIGH_R), HOUSE.sofaSeat.z);
           keloGroup.rotation.set(0, 0, 0);

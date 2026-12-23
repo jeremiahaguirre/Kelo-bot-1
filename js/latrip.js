@@ -158,6 +158,7 @@ function laRelease(at) {
       indoorTrip.resolve = null;
       if (hold) hold();
       indoorTrip.active = false;
+      indoorTrip.into = null;
       indoorTrip.site = null;
       indoorTrip.pose = null;
       indoorTrip.crouch = 0;
@@ -376,6 +377,7 @@ async function laBoard(platformY, side) {
       laFace(laCarYaw(car, seat.dir, 0));
       await laWait(350);
       indoorTrip.pose = t => keloAction('sit');
+      indoorTrip.into = car.group;   // (js/solid.js: in its seat the train carries him)
       laSeatFollow();
       await laWait(1400);
     }
@@ -393,6 +395,7 @@ async function laAlight(platformY, side) {
       indoorTrip.pose = null;
       indoorTrip.pos.x = stand.x; indoorTrip.pos.y = stand.y; indoorTrip.pos.z = stand.z;
       await laWait(1200);   // the clip stands him up (js/kelo-clips.js)
+      indoorTrip.into = null;
       const out = W(d.x, side * (LA_CAR.w / 2 + 1.0)); out.y = platformY;
       await laWalk([W(gapX, 0), W(d.x, 0), W(d.x, side * (LA_CAR.w / 2 - 0.25)), out], 1.5);
     }
@@ -618,8 +621,11 @@ async function laSceneEnterFrames() {
       }
       laTrip.enterAt = t0;
       laTrip.inLA = true;
+      if (laWorld && typeof solid !== 'undefined') laWorld.solidFrom = Math.max(1, solid.pass);   // (js/lacity.js laWalkFree: the index knows LA two rounds from here)
       laShowLayers(true);
       laSetBounds(true);
+      // (what is solid here is known before the black lifts, and before its people come: js/solid.js)
+      if (typeof solid !== 'undefined') for (let i = 0; i < 240 && solid.pass < W.solidFrom + 2; i++) { solidScanFrame(LA_SLICE_MS / 2); await keloNextFrame(); }
       return laWorld;
     }
 // laSceneExit over many frames (the trip home): LA is out of the scene at once, and thrown away a little a frame. The
@@ -816,6 +822,7 @@ function laSceneEnter() {
         laTrip.buildMs = Math.round(performance.now() - t0);
       }
       laTrip.inLA = true;
+      if (laWorld && typeof solid !== 'undefined') laWorld.solidFrom = Math.max(1, solid.pass);   // (js/lacity.js laWalkFree: the index knows LA two rounds from here)
       laShowLayers(true);
       laSetBounds(true);
       return laWorld;

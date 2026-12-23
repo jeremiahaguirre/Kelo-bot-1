@@ -67,7 +67,7 @@ describe('vehicles: lights at night', () => {
         worldNow = () => ({ hour });
         for (let i = 0; i < 30; i++) { m.position.x += 0.1; t += 33; vehicleRideFrame(t); }
         const p = vehicleRideStateFor(m).headPool;
-        return { light: m.userData.headlight.material.emissiveIntensity, pool: Boolean(p && p.visible) };
+        return { light: m.userData.headlight.children[0].material.emissiveIntensity, pool: Boolean(p && p.visible) };
       };
       let t = 1000; vehHeadPoolPlace = () => {}; _vehEmitPuff = () => {};
       m.position.set(40, 0, 5); new THREE.Group().add(m); m.userData = { standRide: true, headlight: { material: {} } };

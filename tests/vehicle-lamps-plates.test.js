@@ -32,7 +32,7 @@ function sees(F, a, from) {
   };
 }
 const red = c => c[0] > .4 && c[1] < .06 && c[2] < .06, plate = c => c.every(v => v > .85) || c[2] > .5 && c[0] < .1, lin = h => [16, 8, 0].map(s => { const v = ((h >> s) & 255) / 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; });
-const LA = ['sedan', 'parked-sedan', 'pickup', 'city-bus', 'food-truck', 'car-carrier'].map(n => 'la-vehicles/' + n), HOME = ['pickup', 'dumptruck', 'graintruck', 'mixer', 'lowloader'].map(n => 'vehicles/' + n), files = new Map(), of = n => { if (!files.has(n)) files.set(n, open(n)); return files.get(n); };
+const LA = ['sedan', 'parked-sedan', 'coupe', 'pickup', 'city-bus', 'food-truck', 'car-carrier'].map(n => 'la-vehicles/' + n), HOME = ['pickup', 'dumptruck', 'graintruck', 'mixer', 'lowloader'].map(n => 'vehicles/' + n), files = new Map(), of = n => { if (!files.has(n)) files.set(n, open(n)); return files.get(n); };
 describe('what real vehicles have', () => {
   for (const n of [...LA, ...HOME]) it(`${n}: a red lamp left and right is seen from behind`, () => {
     const F = of(n).filter(f => !/^Sig_/.test(f.part)), look = sees(F, 0, -1), seen = { left: 0, right: 0 };
@@ -49,7 +49,7 @@ describe('what real vehicles have', () => {
       assert.ok(ok / all_ > .97, `${from > 0 ? 'front' : 'rear'}: ${(100 * ok / all_).toFixed(0)} % of it is seen`);
     }
   });
-  for (const [n, R, xs, sill] of [['sedan', .345, [1.4375, -1.4375], .3], ['parked-sedan', .345, [1.4375, -1.4375], .3], ['pickup', .40, [1.8375, -1.8375], .5], ['city-bus', .50, [3.594, -2.844], .4], ['food-truck', .40, [2.0625, -1.625], .5]]) it(`${n}: every wheel stands in the middle of its arch`, () => {
+  for (const [n, R, xs, sill] of [['sedan', .345, [1.4375, -1.4375], .3], ['parked-sedan', .345, [1.4375, -1.4375], .3], ['coupe', .34375, [1.3625, -1.3625], .3], ['pickup', .40, [1.8375, -1.8375], .5], ['city-bus', .50, [3.594, -2.844], .4], ['food-truck', .40, [2.0625, -1.625], .5]]) it(`${n}: every wheel stands in the middle of its arch`, () => {
     const F = of('la-vehicles/' + n), body = F.filter(f => /^(Body|Cabin)/.test(f.part) && /Paint|TruckCab|BusStripe/.test(f.mat));
     for (const s of [1, -1]) { const look = sees(body, 2, s), half = Math.max(...body.flatMap(f => f.p.map(p => p[2]))) * .86, wall = (x, y) => { const h = look(x, y); return h && Math.abs(h.at) > half * .9; }; for (const c of xs) {
       for (let a = 25; a <= 155; a += 5) { const t = a * Math.PI / 180, x = c + R * .99 * Math.cos(t), y = R + R * .99 * Math.sin(t); if (y > sill) assert.ok(!wall(x, y), `paint over the tyre at ${a} degrees of the wheel at ${c}`); }
@@ -62,7 +62,7 @@ describe('what real vehicles have', () => {
     const nose = n === 'pickup' ? 2.7 : 2.2; for (let x = 1.45; x < nose; x += .0713) for (const s of [1, -1]) { let was = high(x, .003 * s); for (let z = .053; z < .8; z += .05) { const y = high(x, z * s); if (y < 0) break; assert.ok(y <= was + .004, `at x ${x.toFixed(2)}, z ${(z * s).toFixed(2)} it rises ${((y - was) * 100).toFixed(1)} cm`); was = y; } }
   });
   it('no maker\'s name or model number is written on a vehicle: KELO, or what the thing is', () => {
-    const OK = /^(KELO.*|KD5|KG140|KT12|8T|80 T|WATER|OVERSIZE LOAD|56V|1033|33  OCEAN PARK|PACIFIC AUTO)$/, bad = [];
+    const OK = /^(KELO.*|KD5|KG140|KT12|8T|80 T|WATER|OVERSIZE LOAD|56V|1033|33  OCEAN PARK|PACIFIC AUTO|KUBER|KUBER FREE)$/, bad = [];
     for (const d of ['vehicles', 'la-vehicles', 'buildings']) for (const f of fs.readdirSync(path.join(ROOT, 'tools/blender', d)).filter(f => f.endsWith('.py'))) for (const m of fs.readFileSync(path.join(ROOT, 'tools/blender', d, f), 'utf8').matchAll(/\b(?:text|plate_on)\((?:[^'()\n]|\([^()\n]*\))*'([^']+)'/g)) if (!/^[a-z-]/.test(m[1]) && !OK.test(m[1])) bad.push(`${f}: ${m[1]}`);
     assert.deepEqual(bad, []);
   });

@@ -390,12 +390,31 @@ function laKuberCar() {
       laBox(door, 0.05, belt - sill - 0.1, 0.02, mats.trim, -dl / 2, belt - 0.3, -0.05);
       laBox(door, 0.22, 0.04, 0.04, mats.rim, d0 + 0.35 - d1, belt - 0.12, 0.06);
       g.add(door);
-      const brakeMat = new THREE.MeshStandardMaterial({ color: 0x5a0000, emissive: 0xff0000, emissiveIntensity: 0.3, roughness: 0.3 });
+      const brakeMat = new THREE.MeshStandardMaterial({ color: 0xc81414, emissive: 0xff0000, emissiveIntensity: 0.3, roughness: 0.3 });
       const lamps = laCarLamps(g, mats, S, brakeMat), wh = laCarWheels(g, mats, S);
-      g.userData.kuber = { door, wheels: wh.wheels, steer: wh.steer, brakeMat, sigL: lamps.sigL, sigR: lamps.sigR, geos: wh.geos, paint: mats.body };
+      g.userData.kuber = { door, wheels: wh.wheels, steer: wh.steer, brakeMat, sigL: lamps.sigL, sigR: lamps.sigR, geos: wh.geos, paint: mats.body, made: [] };
       laOnLayers(g);
+      laKuberDress(g, lamps, { body: mats.body, glass: Mk.glass, sign: Mk.sign });
       return g;
     }
+// The Blender coupe (assets/models/la-vehicles/coupe.glb, tools/blender/la-vehicles/coupe.py) takes the drawn one's place: body with its seats, the door
+// on the same hinge, wheels, lamps, indicators; the driver stays where he sits. Loaded with the town, so it is there before the first Kuber is called.
+function laKuberDress(g, lamps, M) {
+      const drawn = g.children.filter(o => o.isMesh), K = g.userData.kuber, doorDrawn = K.door.children.slice();
+      if (typeof laLoadVehicleGlb !== 'function') return;
+      laLoadVehicleGlb('coupe.glb').then(root => {
+        if (!root || !laIsLive(g) || !drawn[0].parent) return;
+        const U = typeof LA_U === 'number' ? LA_U : 1.6, own = new Map(), as = { CarPaint: M.body, KuberGlass: M.glass, KuberSign: M.sign, HeadLamp: laCarMats().head, BrakeLamp: K.brakeMat };
+        const parts = ['Body', 'Door'].map(n => { const m = laCloneVehicleGlb(root, n, U, as, own), j = m && laJoinRest(m, root, n, [M.body, M.glass, M.sign], K.brakeMat); if (j) K.made.push(j.material); return m; });
+        if (!parts[0] || !parts[1]) return;
+        [...drawn, ...doorDrawn, ...lamps.boxes].forEach(o => { if (o.parent) o.parent.remove(o); o.geometry.dispose(); });
+        g.add(parts[0]); K.door.add(parts[1]);
+        laGlbWheels(g, root, U, own, K.wheels.map((spin, i) => ({ to: spin, side: i % 2 ? 1 : -1, gone: spin.children.slice() })));
+        ['Sig_L', 'Sig_R'].forEach((n, i) => { const list = [K.sigL, K.sigR][i], on = list.length > 0 && list[0].visible, m = laCloneVehicleGlb(root, n, U, { SigLamp: laCarSigMat }, own); list.length = 0; if (m) { list.push(m); m.visible = on; g.add(m); } });
+        g.userData.blenderModel = 'coupe.glb';
+      });
+    }
+LA_BUILDERS.push(function laKuberFile() { if (typeof laLoadVehicleGlb === 'function') laLoadVehicleGlb('coupe.glb'); });
 function laKuberDispose(car) {
       if (car.parent) car.parent.remove(car);
       if (typeof laKuberDriverDrop === 'function') laKuberDriverDrop(car);
@@ -403,6 +422,7 @@ function laKuberDispose(car) {
       car.traverse(o => { if (o.geometry && !shared.has(o.geometry)) o.geometry.dispose(); });
       car.userData.kuber.geos.forEach(gm => gm.dispose());
       car.userData.kuber.brakeMat.dispose();
+      (car.userData.kuber.made || []).forEach(m => m.dispose());
       car.userData.kuber.paint.dispose();
     }
 

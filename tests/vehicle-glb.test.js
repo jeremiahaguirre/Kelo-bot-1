@@ -312,6 +312,13 @@ const MODELS = {
     size: { len: [1.7, 1.85], height: [0.9, 1.0], width: [0.55, 0.7] },
     wheelbase: 1.0625, frontWheel: 'wheel_F', rearWheel: 'wheel_R'
   },
+  'scooter.glb': {
+    builder: 'electricScooterModel',
+    // sized to him (js/gearmodels.js electricScooterModel): deck 0.134 m up, bars 0.86 m up, wheels 0.256 m across, 0.71 m apart
+    pivots: { wheel_F: [0.58 / U, 0.205 / U, 0], wheel_R: [-0.56 / U, 0.205 / U, 0], steerPivot: [0.52 / U, 0.36 / U, 0], kickstand: [-0.22 / U, 0.14 / U, 0.14 / U] },
+    size: { len: [0.95, 1.02], height: [0.86, 0.92], width: [0.42, 0.47] },
+    wheelbase: 0.7125, frontWheel: 'wheel_F', rearWheel: 'wheel_R'
+  },
   'snowmobile.glb': {
     builder: 'snowmobileModel',
     pivots: { seat: [-0.32 / U, (1.11 - 0.3) / U, 0] },

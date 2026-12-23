@@ -613,7 +613,9 @@ function electricScooterModel() {
       rearFender.position.set(-0.58, 0.41, 0);
       rearFender.rotation.z = 0.22;
       b.add(rearFender);
-      const taillight = mesh(new THREE.BoxGeometry(0.03, 0.045, 0.08), 0xef4444, { emissive: 0xef4444, emissiveIntensity: 0.65, roughness: 0.3 });
+      // (each lamp in a group of its own: assets/models/vehicles/scooter.glb hangs its lens there)
+      const taillight = group(), headlight = group(), ledL = group(), ledR = group();
+      taillight.add(mesh(new THREE.BoxGeometry(0.03, 0.045, 0.08), 0xef4444, { emissive: 0xef4444, emissiveIntensity: 0.65, roughness: 0.3 }));
       taillight.position.set(-0.71, 0.37, 0);
       b.add(taillight);
 
@@ -624,12 +626,10 @@ function electricScooterModel() {
       const gripPad = gMatSet(mesh(gRBox(0.84, 0.016, 0.24, 0.006), dark, { roughness: 0.96 }), 'rubber:111827@0.3');
       gripPad.position.set(-0.04, 0.208, 0);
       b.add(gripPad);
-      const deckLeds = [];
-      [-0.145, 0.145].forEach(z => {
+      [[ledL, -0.145], [ledR, 0.145]].forEach(([led, z]) => {
         const strip = mesh(new THREE.BoxGeometry(0.76, 0.016, 0.012), accent, { emissive: accent, emissiveIntensity: 0.7, roughness: 0.25 });
-        strip.position.set(-0.04, 0.165, z);
-        b.add(strip);
-        deckLeds.push(strip);
+        led.position.set(-0.04, 0.165, z);
+        led.add(strip); b.add(led);
       });
       // Angled neck gusset connecting deck to steering head
       b.add(gMatSet(rod([0.36, 0.18, 0], [0.50, 0.42, 0], 0.042, slate, { metalness: 0.6, roughness: 0.35 }), 'paint:1e293b@0.5'));
@@ -666,8 +666,7 @@ function electricScooterModel() {
       const dash = mesh(new THREE.BoxGeometry(0.07, 0.03, 0.1), 0x0f172a, { emissive: 0x38bdf8, emissiveIntensity: 0.5, roughness: 0.2 });
       dash.position.set(-0.06, 1.045, 0);
       steerPivot.add(dash);
-      const headlight = mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.05, 10), 0xf8fafc, { emissive: 0xfef9c3, emissiveIntensity: 0.85 });
-      headlight.rotation.z = Math.PI / 2;
+      headlight.add(mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.05, 10).rotateZ(Math.PI / 2), 0xf8fafc, { emissive: 0xfef9c3, emissiveIntensity: 0.85 }));
       headlight.position.set(-0.01, 0.94, 0);
       steerPivot.add(headlight);
       // IK hand grip anchors
@@ -688,7 +687,8 @@ function electricScooterModel() {
         kickstand,
         taillight,
         headlight,
-        deckLeds,
+        ledL,
+        ledR,
         frontWheel,
         rearWheel
       });

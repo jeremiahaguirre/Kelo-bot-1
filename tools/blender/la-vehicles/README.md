@@ -4,8 +4,8 @@ One script a vehicle on the detail kit of `../vehicles/look.py`, with `carkit.py
 
     apt-get install -y python3-numpy
     blender -b --python tools/blender/la-vehicles/sedan.py        # sedan.glb and parked-sedan.glb
-    # crewcab.py (pickup.glb), bus.py, foodtruck.py, carrier.py, ebike.py, escooter.py
+    # coupe.py (the Kuber), crewcab.py (pickup.glb), bus.py, foodtruck.py, carrier.py, ebike.py, escooter.py
 
 `DRAFT=1` in front: two seconds, no budget, never commit it. `js/lamotors.js` puts the parts on: `Body`, `Wheel` (its place on the axle here is only for
-the test that everything holds together), `Sig_L` and `Sig_R` (indicators), and binds the materials it paints or lights by name: CarPaint, BusPaint, BusStripe,
+the test that everything holds together), `Door` (the Kuber's, on its hinge), `Sig_L` and `Sig_R` (indicators), and binds the materials it paints or lights by name: CarPaint, BusPaint, BusStripe,
 TruckPaint, TruckCab, ServingGlow, HeadLamp, BrakeLamp, BusHead, BusSign, TruckHead, CarrierHead, ScooterHead, BikePaint, ScooterPaint.

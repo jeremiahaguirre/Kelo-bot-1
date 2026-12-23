@@ -37,6 +37,7 @@ const VGLB_MODELS = [
   { fn: 'rwGraderModel', file: 'grader.glb', args: 'js/heavymodels.js hvGraderModel, CAT140_DIM (Cat 140)' },
   { fn: 'mixerTruckModel', file: 'mixer.glb', args: 'js/plantmodels.js MIXER_DIM (Mack Granite GU813, McNeilus 10 yd drum)' },
   { fn: 'bicycleModel', file: 'bike.glb' },
+  { fn: 'electricScooterModel', file: 'scooter.glb' },
   { fn: 'snowmobileModel', file: 'snowmobile.glb' },
   { fn: 'rowboatModel', file: 'rowboat.glb', args: 'js/gearmodels.js ROWBOAT_SCALE (Lowe V1260 length): the oars are the drawn oarL/oarR' },
   { fn: 'canoeBoatModel', file: 'canoe.glb', args: 'js/gearmodels.js CANOE_DIM (Old Town Discovery 158): the paddle is the drawn paddle' },
@@ -491,6 +492,7 @@ if (typeof rwDozerModel === 'function') rwDozerModel = vglbWrapBuilder(rwDozerMo
 if (typeof rwGraderModel === 'function') rwGraderModel = vglbWrapBuilder(rwGraderModel, () => 'grader.glb');
 if (typeof mixerTruckModel === 'function') mixerTruckModel = vglbWrapBuilder(mixerTruckModel, () => 'mixer.glb');
 if (typeof bicycleModel === 'function') bicycleModel = vglbWrapBuilder(bicycleModel, () => 'bike.glb');
+if (typeof electricScooterModel === 'function') electricScooterModel = vglbWrapBuilder(electricScooterModel, () => 'scooter.glb');
 if (typeof snowmobileModel === 'function') snowmobileModel = vglbWrapBuilder(snowmobileModel, () => 'snowmobile.glb');
 if (typeof rowboatModel === 'function') rowboatModel = vglbWrapBuilder(rowboatModel, () => 'rowboat.glb');
 if (typeof canoeBoatModel === 'function') canoeBoatModel = vglbWrapBuilder(canoeBoatModel, () => 'canoe.glb');

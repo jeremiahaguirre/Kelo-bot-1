@@ -42,11 +42,11 @@ def skin(st, Y, crest, inset, kind, ret=.24, m_in=D, roll=()):
 def deck(E, crown, fr, kind, full=.6, up=(0, 1, 0)):
     """A lid over the edge E [(x, y, z)] (front to back, right half): hood, roof, boot; crown: how much higher its middle is."""
     mx, lx = (E[0][0]+E[-1][0])/2, max(.1, (E[0][0]-E[-1][0])/2)      # (its ends may stand nearly upright: outside is away from the middle there)
-    for s in both(): cells([[(x, y + crown*min(1, z/full)*(1 - f*f), z*f) for f in fr] for x, y, z in E], lambda i, j: kind((E[i][0]+E[i+1][0])/2, (fr[j]+fr[j+1])/2), lambda q: (up[0] + .3*((q.x-mx)/lx)**3, up[1], up[2]))
+    for s in both(): SIDE[0] = s; cells([[(x, y + crown*min(1, z/full)*(1 - f*f), z*f) for f in fr] for x, y, z in E], lambda i, j: kind((E[i][0]+E[i+1][0])/2, (fr[j]+fr[j+1])/2), lambda q: (up[0] + .3*((q.x-mx)/lx)**3, up[1], up[2]))
 def house(B, H, lv, kind):
     """Windows and pillars between the lower edge B and the upper H [(x, y, z)] (as many points, front middle to back middle); kind(i, k): which piece, how high (0 to 1)."""
     g = [[tuple(b[a] + (h[a]-b[a])*k for a in range(3)) for k in lv] for b, h in zip(B, H)]; mx = (B[0][0] + B[-1][0])/2; lx = (B[0][0] - B[-1][0])/2
-    for s in both(): cells(g, lambda i, j: kind(i, (lv[j]+lv[j+1])/2), lambda q: ((q.x-mx)/lx*1.4 if abs(q.x-mx) > lx*.62 else 0, .15, max(.02, q.z)))
+    for s in both(): SIDE[0] = s; cells(g, lambda i, j: kind(i, (lv[j]+lv[j+1])/2), lambda q: ((q.x-mx)/lx*1.4 if abs(q.x-mx) > lx*.62 else 0, .15, max(.02, q.z)))
 def car_wheel(R, w, rr, spokes=5, seg=26, m='CarRim', twin=True, plain=False):
     """Round the part's origin, its face to +z: a tyre with its shoulders and one groove, a cast rim with spokes over the brake disc."""
     h = w/2; sh = min(.03, w*.13)

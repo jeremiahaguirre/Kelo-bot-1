@@ -207,7 +207,7 @@ function laCloneVehicleGlb(root, nodeName, scale, matMap, own = new Map()) {
         else if (o.geometry && o.geometry.clone) {
           const lists = typeof vehicleLists !== 'undefined' ? vehicleLists.get(from) : null;
           o.geometry = o.geometry.clone();
-          if (lists) { o.geometry.setIndex(lists.near); vehicleLists.set(o.geometry, { ...lists, unit: scale }); }
+          if (lists) { o.geometry.setIndex(lists.near); vehicleLists.set(o.geometry, { ...lists, unit: scale * 0.75 }); }   // (a plainer list a little sooner: half a dot astray at most)
           laVehicleScaled.set(from, o.geometry);
           if (scale !== 1 && typeof o.geometry.scale === 'function') {
             o.geometry.scale(scale, scale, scale);

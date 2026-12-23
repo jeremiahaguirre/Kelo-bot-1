@@ -59,6 +59,15 @@ const EXPECTED_VEHICLES = [
     maxKb: 110
   },
   {
+    file: 'coupe.glb',
+    parts: ['Body', 'Door', 'Wheel'],
+    mats: ['CarPaint', 'KuberGlass', 'KuberSign'],
+    // the Kuber (LA_CAR_SPECS.coupe: 4.80 m L, 1.92 m W, roof 1.45 m) with its mirrors and the sign on its roof
+    sizeRange: [[4.75, 4.90], [1.40, 1.50], [2.00, 2.30]],
+    minYRange: [0.11, 0.15],
+    maxKb: 420
+  },
+  {
     file: 'pickup.glb',
     parts: ['Body'],
     mats: ['CarPaint', 'CarGlass'],
@@ -161,7 +170,7 @@ describe('Blender LA vehicle wheel-arch clearances & JS wiring in js/lamotors.js
   });
 
   it('references all 8 GLBs, guards LA exit via laIsLive, bakes LA_U scale into cloned geometries, and preserves smooth normals', () => {
-    const src = fs.readFileSync(path.join(ROOT, 'js', 'lamotors.js'), 'utf8');
+    const src = fs.readFileSync(path.join(ROOT, 'js', 'lamotors.js'), 'utf8') + fs.readFileSync(path.join(ROOT, 'js', 'lalife.js'), 'utf8');   // (the Kuber: js/lalife.js)
     for (const spec of EXPECTED_VEHICLES) {
       assert.ok(src.includes(spec.file), `js/lamotors.js missing ${spec.file}`);
     }

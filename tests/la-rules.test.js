@@ -166,6 +166,24 @@ describe('LA Kubers: routes and driving', () => {
     assert.ok(r.minV < 20.8 - 9.6 * 0.4, 'braking hard until it is past');
     assert.ok(r.maxB <= 9.6 + 1e-6, `${(r.maxB / 1.6).toFixed(2)} m/s²`);
   });
+  it('stops behind a car that waits just round the corner, not in it', () => {
+    const ctx = setup();
+    const r = runInCtx(ctx, `(() => {
+      const P = [[-156, -146], [95.7, -146], [95.7, 41.2], [-156, 41.2]].map(([x, z]) => ({ x, z })), mid = { x: (P[0].x + P[1].x) / 2, z: (P[0].z + P[1].z) / 2 }, out = [];
+      const route = laDriveLane(W, [mid, P[1], P[2], P[3], P[0], mid], false, false);
+      W.signalNs = 'green'; W.signalEw = 'green';
+      for (const Z of route.zones) for (const past of [-3, 0, 3, 6]) {
+        const s1 = Z.s1 + past, o = laPathAt(route.path, s1, {}), q = laPathAt(route.path, s1 + 0.5, {});
+        const mate = { car: { rotation: { y: Math.atan2(-(q.z - o.z), q.x - o.x) } }, pos: { x: o.x, z: o.z }, len: 7.68, v: 0 };
+        const d = { car, route: { ...route, cross: route.cross.map(c => ({ ...c })) }, s: Z.s0 - 50, v: 12, done: false, len: 7.68, spec: LA_DRIVE, rig: car.userData.kuber, pos: { x: 0, z: 0 }, light: { on: false } };
+        W.traffic.cars.push(mate); for (let k = 0; k < 60 * 20; k++) laDrive(W, d, 1 / 60); W.traffic.cars.length = 0;
+        out.push({ past, gap: s1 - d.s - 7.68, v: d.v });
+      }
+      return out;
+    })()`);
+    assert.ok(r.length >= 12, `${r.length} corners`);
+    for (const q of r) assert.ok(q.gap > 0.8 && q.gap < 9 && q.v === 0, JSON.stringify(q));
+  });
   it('keeps its distance from a car ahead going its way, not from one crossing its path', () => {
     const ctx = setup();
     const r = runInCtx(ctx, `(() => {

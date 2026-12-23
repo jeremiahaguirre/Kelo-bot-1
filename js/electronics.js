@@ -473,9 +473,9 @@ e2({ key: 'esd', name: 'ESD electronics bench', short: 'electronics bench', at: 
 e2({ key: 'scopebench', name: 'Microscope and soldering bench', short: 'microscope bench', at: { x: 2.86, z: 1.7, ry: -Math.PI / 2 }, size: { w: EL_BENCH.w, h: 3.2, d: EL_BENCH.d }, learnAs: 'pcbline', model: elScopeBenchModel, stand: { x: 2.86 - EL_STAND_Z, z: 1.7 } });
 // Reels, small parts and bins, by the lift
 e2({ key: 'elparts', name: 'Parts shelving', short: 'parts shelving', at: { x: 1.74, z: 6.96, ry: Math.PI }, size: { w: 1.44, h: 2.88, d: 0.72 }, learnAs: 'pcbline', model: elStorageModel, stand: { x: 1.74, z: 6.05 } });
-e2({ key: 'paste', name: 'DEK solder paste printer', short: 'solder paste printer', at: smtAt('paste'), size: smtSize('paste'), learnAs: 'pcbline', skill: 'Solder paste printing', model: smtPrinterModel, stand: smtStand('paste') });
-e2({ key: 'pnp', name: 'Juki pick-and-place machine', short: 'pick-and-place', at: smtAt('pnp'), size: smtSize('pnp'), learnAs: 'pcbline', skill: 'Pick and place', model: smtPlacerModel, stand: smtStand('pnp', 0.1 * 1.6) });
-e2({ key: 'reflow', name: 'Reflow oven', short: 'reflow oven', at: smtAt('reflow'), size: smtSize('reflow'), learnAs: 'pcbline', skill: 'Reflow soldering', model: smtOvenModel, stand: smtStand('reflow') });
+e2({ key: 'paste', name: 'DEK solder paste printer', short: 'solder paste printer', at: smtAt('paste'), size: smtSize('paste'), leads: smtLeads('paste'), learnAs: 'pcbline', skill: 'Solder paste printing', model: smtPrinterModel, stand: smtStand('paste') });
+e2({ key: 'pnp', name: 'Juki pick-and-place machine', short: 'pick-and-place', at: smtAt('pnp'), size: smtSize('pnp'), leads: smtLeads('pnp'), learnAs: 'pcbline', skill: 'Pick and place', model: smtPlacerModel, stand: smtStand('pnp', 0.1 * 1.6) });
+e2({ key: 'reflow', name: 'Reflow oven', short: 'reflow oven', at: smtAt('reflow'), size: smtSize('reflow'), leads: smtLeads('reflow'), learnAs: 'pcbline', skill: 'Reflow soldering', model: smtOvenModel, stand: smtStand('reflow') });
 e2({ key: 'aoi', name: 'AOI inspection machine', short: 'AOI', at: smtAt('aoi'), size: smtSize('aoi'), learnAs: 'pcbline', skill: 'Optical inspection', model: smtAoiModel, stand: smtStand('aoi') });
 // Along the south wall, from the stair to the lift: through-hole soldering, the test bench, the shelving
 e2({ key: 'wave', name: 'Selective solder machine', short: 'solder machine', at: { x: -1.9, z: 6.75, ry: Math.PI }, size: { w: 1.6, h: 1.96, d: 1.12 }, learnAs: 'pcbline', skill: 'Selective soldering', model: selectiveSolderModel, stand: { x: -1.9, z: 5.85 } });
@@ -812,10 +812,10 @@ async function laserStep(ctx, name, { w = 0.19, d = 0.06 } = {}) {
         wsGlowSet(u.beam, Math.random() > 0.15 ? 1 : 0.2);
       }, 'The beam is invisible, so the lid stays shut. Smells like hot plastic.'); } finally { watch(); }
       wsGlowSet(u.beam, 0);
-      u.gantry.position.x = 0; u.head.position.z = 0;
+      smtMove(u.gantry); smtMove(u.head);
       await elBackToStand(ctx);
       kerf.forEach(K => { K.seg.scale.copy(K.full); K.seg.position.set((K.x0 + K.x1) / 2, 0, (K.z0 + K.z1) / 2); });
-      await lidTo(-1.05, 900);
+      await lidTo(0, 1);   // (it was called with an angle and a time: the lid spun 86 times round, his hands after its grip, BUG-309)
       // the part, cut free inside the kerf, lifted out of the skeleton
       const part = new THREE.Group();
       mmBox(part, w - 0.004, 0.0042, d - 0.004, 'glass', 0, 0, 0);

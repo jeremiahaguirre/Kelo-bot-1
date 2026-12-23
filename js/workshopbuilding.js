@@ -359,6 +359,10 @@ function machineStand(def) {
 
 // Circles he walks around inside (long machines get a row of them)
 function machineCircles(def) {
+      const a = def.at.ry || 0, own = (def.leads || []).map(q => ({ x: def.at.x + q.x * Math.cos(a) + q.z * Math.sin(a), z: def.at.z - q.x * Math.sin(a) + q.z * Math.cos(a), r: q.r }));   // (what stands on the floor beside it)
+      return [...machineBodyCircles(def), ...own];
+    }
+function machineBodyCircles(def) {
       const sz = def.size || { w: 1, d: 1 };
       const a = def.at.ry || 0;
       const long = Math.max(sz.w, sz.d), short = Math.min(sz.w, sz.d);

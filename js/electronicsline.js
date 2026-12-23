@@ -19,6 +19,10 @@ function smtAt(key) {
       const s = smtSize(key);
       return key in SMT_X ? { x: SMT_X[key], z: SMT_FRONT - s.d / 2, ry: 0 } : { x: -3.8 + s.d / 2, z: SMT_ROW[key], ry: Math.PI / 2 };
     }
+// Where their mains lead and air line stand in their floor boxes, behind them (metres, from the middle of the footprint; tools/blender/
+// workshop/smt_line.py): he walks round those too. The side row's stand under the machines.
+const SMT_LEADS = { paste: [[-0.86, -0.85], [-0.34, -0.83]], pnp: [[-0.60, -1.005], [-0.08, -0.985]], reflow: [[-0.76, -0.80]] };
+function smtLeads(key) { return (SMT_LEADS[key] || []).map(([x, z]) => ({ x: x * SMT_U, z: z * SMT_U, r: 0.2 })); }
 function smtStand(key, along = 0) {
       const a = smtAt(key), d = smtSize(key).d / 2 + SMT_STAND;
       return key in SMT_X ? { x: a.x + along, z: a.z + d } : { x: a.x + d, z: a.z - along };

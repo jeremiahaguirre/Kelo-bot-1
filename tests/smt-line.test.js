@@ -70,6 +70,22 @@ describe('the board line at real size', () => {
     const ex = V(oven.getObjectByName('exhaust')), wall = (-7.35 - (-3.65 - 1.40 * 1.6 / 2)) / 1.6;
     assert.ok(ex.min.z < wall - 0.15, 'through the wall'); assert.ok((2.56 - 0.155) * 1.6 > 3.8, 'over the windows');
   });
+  it('every lead and air line stands in a box on the floor, and he walks round what is behind a machine', async () => {
+    const { read, shapes } = require('./machine-attach.js'), { run } = require('./north-real').loadReal();
+    for (const [key, [f, , d]] of Object.entries(SPEC)) {
+      const S = shapes(read(path.join(ROOT, 'assets/models/workshop', f + '.glb'))), mid = (s, k) => (s.lo[k] + s.hi[k]) / 2;
+      const boxes = S.filter(s => s.lo[1] < 0.003 && s.lo[1] > -0.003 && s.hi[1] > 0.045 && s.hi[1] < 0.06 && s.hi[0] - s.lo[0] < 0.14 && s.hi[2] - s.lo[2] < 0.10);
+      const want = { paste: 2, pnp: 2, reflow: 1, aoi: 2, pcbmill: 2, laser: 1 }[key];
+      assert.equal(boxes.length, want, `${key}: ${boxes.length} floor boxes`);
+      const circles = JSON.parse(run(`JSON.stringify(machineCircles({ ...WORKSHOP_MACHINES['${key}'], at: { x: 0, z: 0, ry: 0 } }))`));
+      boxes.filter(b => b.lo[2] < -d / 2 - 0.02).forEach(b => assert.ok(circles.some(c => Math.hypot(mid(b, 0) * 1.6 - c.x, mid(b, 2) * 1.6 - c.z) < Math.max(0, c.r - 0.07)), `${key}: the box at ${mid(b, 0).toFixed(2)}, ${mid(b, 2).toFixed(2)}`));
+    }
+  });
+  it('the laser\'s lid opens and shuts, no more (BUG-309)', () => {
+    const js = src('js/electronics.js'), step = js.slice(js.indexOf('async function laserStep'), js.indexOf('// Collecting an unattended cycle'));
+    const calls = [...step.matchAll(/await lidTo\(([^)]*)\)/g)].map(m => m[1]);
+    assert.deepEqual(calls, ['0, 1', '1, 0', '0, 1', '1, 0']);
+  });
   it('every label and screen has its place in the one picture, none over another', () => {
     const js = src('js/electronicsline.js'), P = JSON.parse(js.match(/SMT_PICS = (\{[\s\S]*?\});/)[1]), L = Object.entries(P);
     L.forEach(([k, a], i) => { assert.ok(a[0] + a[2] <= 1024 && a[1] + a[3] <= 512, k); L.slice(i + 1).forEach(([n, b]) => assert.ok(a[0] + a[2] <= b[0] || b[0] + b[2] <= a[0] || a[1] + a[3] <= b[1] || b[1] + b[3] <= a[1], `${k} on ${n}`)); });

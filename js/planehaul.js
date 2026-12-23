@@ -12,7 +12,7 @@ const PLANE_YARD = {
   ws: { park: [42.5, 22.9], front: 1, line: 6, bay: -16 },         // (front: which way along x the parked trailer looks; line, bay: z of its middle)
   north: { park: [36.4, -168], front: -1, line: -156, bay: -129.8 }
 };
-const PLANE_HAUL = { turn: 10, start: -6.3, on: PLANE_TRAILER.at, wheels: [0.55, -3.485], hook: [0.80, 0.365, 0], back: 1.96, speed: 2, lean: 0.26, winch: 0.16 };
+const PLANE_HAUL = { turn: 10, start: -6.3, on: PLANE_TRAILER.at, wheels: [0.55, -3.485], hook: [0.80, 0.365, 0], back: 1.96, speed: 2, ahead: 3.2, lean: 0.26, winch: 0.16, road: 9 };   // (backing 4.5 km/h, pulling ahead in the yard 7, on the road up to 20)
 const planeHaulNow = { hook: null, deck: null, key: '', m: null, ways: {}, climb: 0 };
 
 function planeTrailer() { const v = trailerFor('airplane'); return v ? { v, m: vehicleMeshes[v.id] || null } : null; }
@@ -291,7 +291,7 @@ async function planeYardGo(H, to, say) {
       if (!(await planeHitched()) || !(await tripBoard(tow, 'Moving the airplane trailer'))) return false;
       planeSay(s1 > s0 ? 'Backing the airplane trailer up' : 'Pulling the airplane trailer out', say);
       tripSetRiding(tow, 0.4);
-      const V = PLANE_HAUL.speed, len = Math.abs(s1 - s0), ms = (len / V + 1.2) * 1000, dir = Math.sign(s1 - s0);
+      const V = s1 > s0 ? PLANE_HAUL.speed : PLANE_HAUL.ahead, len = Math.abs(s1 - s0), ms = (len / V + 1.2) * 1000, dir = Math.sign(s1 - s0);
       // (eased in and out over 1.2 s; from where it really stands onto its line within the first two units)
       const go = m => { const q = m / 1000, e = 1.2, full = len / V + e; if (q >= full) return len; return q < e ? V * q * q / (2 * e) : q > full - e ? len - V * (full - q) ** 2 / (2 * e) : V * (q - e / 2); };
       const w0 = planeYardAt(H, s0, W), off = { x: T.v.x - w0.x, z: T.v.z - w0.z, b: Math.atan2(Math.sin((T.v.rotY || 0) - w0.b), Math.cos((T.v.rotY || 0) - w0.b)), h: Math.atan2(Math.sin(state.botRotY - w0.th), Math.cos(state.botRotY - w0.th)) };
@@ -325,11 +325,11 @@ async function planeRoad(H, load = false) {
       // (leg by leg, so that each bend is one planned curve for the long trailer: on the road's own middle it cut the corner by the plant)
       const up = H === 'north', runs = (list, x, z, h) => list.flatMap((run, j) => [0, 1, -1].map(d => ({ x: x + d, z, h, run, cost: j * 3 + Math.abs(d) }))), here = () => ({ x: state.riding === tow.id ? state.botPos.x : tow.x, z: state.riding === tow.id ? state.botPos.z : tow.z });
       const legs = up ? [[66, -14, Math.PI, [26, 20, 14]], [68, -136, Math.PI, [12, 8]], [44, -168, -Math.PI / 2, [9, 6, 3]]] : [[68, -134, 0, [14, 10]], [62.2, -84, 0, [12, 8, 5]], [66, -20, 0, [12, 8]]];
-      for (const [lx, lz, lh, run] of legs) { const past = up ? here().z < lz + 14 && (lh === Math.PI || here().x < lx + 4) : here().z > lz - 14; if (!past && !(await rigTow(tow, runs(run, lx, lz, lh), 'Towing his airplane over the pass'))) return false; }
+      for (const [lx, lz, lh, run] of legs) { const past = up ? here().z < lz + 14 && (lh === Math.PI || here().x < lx + 4) : here().z > lz - 14; if (!past && !(await rigTow(tow, runs(run, lx, lz, lh), 'Towing his airplane over the pass', PLANE_HAUL.road))) return false; }
 // (the end: crosswise in front of the lane with the trailer nearly straight behind; at the Workshop on Workshop Road, looking east, from a round over the shore)
       const ends = up ? [0, 2, 4, 6].flatMap((d, i) => [25, 21, 17].map((run, j) => ({ x: 36.4 - L + hx - d, z: -168, h: -Math.PI / 2, run, cost: i * 2 + j * 3 })))
         : (load ? [56, 58.5, 61] : [58, 61, 55]).flatMap((x, i) => (load ? [PLANE_YARD.ws.park[1], 21.9, 20.9] : [7.6, 8.6, 6.6]).flatMap((z, k) => [18, 14, 11].map((run, j) => ({ x, z, h: Math.PI / 2, run, cost: i * 2 + k + j * 3 }))));
-      return rigTow(tow, ends, 'Towing his airplane over the pass');
+      return rigTow(tow, ends, 'Towing his airplane over the pass', PLANE_HAUL.road);
     }
 
 // --- A wing from its stand into the trailer's racks, or back, by the crane of the hangar it is in

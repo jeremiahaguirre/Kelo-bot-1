@@ -1,0 +1,1 @@
+t.body='ws';delete t.bodyX;t.prop=0;t.how={ramp:0,racks:{},jack:1,chocks:{L:false,R:false},straps:{}};tripStateNow().hitch=null; t.wings={L:'on',R:'on'}; p.site=planeSite('ws'); planeToField=async()=>true; tr.x=20;tr.z=-60; tow.x=-10; tow.z=-60;

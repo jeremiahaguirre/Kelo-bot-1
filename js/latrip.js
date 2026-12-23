@@ -683,7 +683,7 @@ function laShaderKinds(objects) {
 function laPrepareShaders(objects, cam) {
       const group = new THREE.Group(), was = renderer.getRenderTarget();
       const target = (typeof postComposer !== 'undefined' && postComposer) ? postComposer.readBuffer : null;
-      objects.forEach(o => { const p = Object.create(o); p.children = []; group.children.push(p); });
+      objects.forEach(o => { group.children.push(shaderWarmProxy(o)); });
       try {
         if (target !== was) renderer.setRenderTarget(target);
         renderer.compile(group, cam, typeof shaderWarmScene === 'function' ? shaderWarmScene() : scene);   // (only its lamps are looked for)

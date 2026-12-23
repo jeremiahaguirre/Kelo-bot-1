@@ -315,6 +315,21 @@ function canDriveThere(v, target) {
       return canDriveLeg(key, from, target);
     }
 
+// The same, judged by the way he will take (js/driving.js drvPlanFor), asked before he gets in. home: it is brought back to its place,
+// over whatever it came out by: snow and how far a crawler goes by itself are asked on the way out only (a snowmobile needs its snow)
+async function canDriveWay(v, target, home = false) {
+      const key = vehicleKindKey(v.name), type = vehicleTypeFor(v.name);
+      if (!key || !type || type.mode !== 'land' || typeof drvPlanFor !== 'function' || key === 'snowmobile') return canDriveThere(v, target);
+      if (tripLoadOf(v) || tripCargoOn(v) || key.includes('trailer') || key === 'lowboy') return false;
+      const way = await drvPlanFor(v, target);
+      if (way === undefined) return canDriveThere(v, target);
+      if (!way) return false;
+      if (home) return true;
+      const pts = [{ x: v.x, z: v.z }, ...way];
+      if (key === 'excavator' && tripLength(pts) > VEHICLE_TERRAIN.excavator.reach) return false;
+      return pts.every((p, i) => !i || canDriveLeg(key, pts[i - 1], p));
+    }
+
 // Can this kind of vehicle drive straight from a to b?
 function canDriveLeg(key, from, target) {
       const steps = Math.max(2, Math.ceil(Math.hypot(target.x - from.x, target.z - from.z) / 2));

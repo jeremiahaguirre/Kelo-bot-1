@@ -24,6 +24,13 @@ sys.argv.append('--no-build')
 from workshop_lib import *
 from electronics_benches import join_by_material
 
+# Thin round parts need few sides and slivers no bevel: nobody sees them, but they were a third of the triangles (frame time, floor 2)
+_tube, _box = tube, box
+def tube(name, p0, p1, r0, r1=None, m=None, parent=None, seg=20, cap=True):
+    r = max(r0, r0 if r1 is None else r1)
+    return _tube(name, p0, p1, r0, r1, m, parent, min(seg, 6 if r < .008 else 8 if r < .015 else 10 if r < .022 else 12 if r < .040 else seg), cap)
+def box(name, cx, cy, cz, sx, sy, sz, m, parent=None, bevel=0.0): return _box(name, cx, cy, cz, sx, sy, sz, m, parent, bevel if min(sx, sy, sz) >= .012 else 0)
+
 PICS = json.loads(re.search(r'SMT_PICS = (\{.*?\});', open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'js', 'electronicsline.js')).read(), re.S).group(1))
 PIC_W, PIC_H = 1024, 512
 RAIL_Y, RAIL_BACK = 0.95, 0.406       # the belts' top; how far the boards' middle line is behind the machines' fronts
@@ -53,6 +60,7 @@ def pic(g, wall, at, u, y, w, h, kind, o=0.0015):
     _obj('pic', me, M('label_smt'), g)
 def hose(g, pts, r, key='rubber', seg=10, ribs=0, step=0.04):
     # one piece through the points, rounded; ribs: metres from ring to ring of a corrugated one
+    if r < .010: seg, step = min(seg, 6), max(step, .06)
     P = [B(*p) for p in pts]; Q = []
     for i in range(len(P) - 1):
         a, b, c, d = P[max(0, i - 1)], P[i], P[i + 1], P[min(len(P) - 1, i + 2)]; n = max(2, int((c - b).length / (ribs / 2 if ribs else step)))

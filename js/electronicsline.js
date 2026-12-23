@@ -38,7 +38,8 @@ const SMT_PICS = {
   "w-volt": [0, 440, 72, 72], "w-crush": [72, 440, 72, 72], "w-hot": [144, 440, 72, 72], "w-laser": [216, 440, 72, 72], "w-dust": [288, 440, 72, 72],
   "z1": [384, 448, 96, 32], "z2": [480, 448, 96, 32], "z3": [576, 448, 96, 32], "z4": [672, 448, 96, 32], "z5": [768, 448, 96, 32], "z6": [864, 448, 96, 32]
 };
-const SMT_NAMES = { dek: ['DEK Horizon 03iX', '800 kg'], juki: ['JUKI RS-1R', '1700 kg'], heller: ['HELLER 1505 MK5', '1300 kg'], lpkf: ['LPKF ProtoMat S104', '95 kg'], trotec: ['TROTEC Speedy 100', '95 kg'], mirtec: ['MIRTEC MV-3L', '160 kg'] };
+// (on its plates: what it is, no maker's name)
+const SMT_NAMES = { dek: ['Paste printer', '800 kg'], juki: ['Pick and place', '1700 kg'], heller: ['Reflow oven', '1300 kg'], lpkf: ['PCB mill', '95 kg'], trotec: ['Laser cutter', '95 kg'], mirtec: ['Inspection', '160 kg'] };
 // c: a 2d context of 1024 x 512; lit: only the screens, all else black (what shines of it)
 function smtDrawPics(c, lit) {
       const box = (col, x, y, w, h) => { c.fillStyle = col; c.fillRect(x, y, w, h); }, line = (col, w, pts) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.stroke(); };

@@ -80,7 +80,7 @@ describe('the finished part off the GM-2-5AX table onto its skid with the jib', 
       return JSON.stringify({ ok, log, bad: [...new Set(bad)], frames, shown: u.work.visible, gmTable: workshopState().gmTable === undefined ? null : workshopState().gmTable,
         before: box(before), first: box(firstLoad), onSkid: box(pb), skid: box(skidB), partOnHook: Boolean(rig.load),
         operator: rig.operator, parked: rig.remote.parked.visible, pose: rig.pose, park: rig.park, stand: rig.remote.stand, rec: state.workshop.pallets[0],
-        gantryAtMove, gantryHome: -u.len / 2 + 1.2, near: (() => { const n = northSkidNear(sk.position.x, sk.position.z); return n && { casting: Boolean(n.casting), part: Boolean(n.part) }; })() });
+        gantryAtMove, gantryHome: -u.len / 2 + 0.7, near: (() => { const n = northSkidNear(sk.position.x, sk.position.z); return n && { casting: Boolean(n.casting), part: Boolean(n.part) }; })() });
     })()`));
     assert.equal(r.ok, true, JSON.stringify(r.log.slice(-4)));
     assert.deepEqual(r.bad, [], r.bad.join('\n'));

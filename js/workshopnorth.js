@@ -818,12 +818,12 @@ function buildNorthBuilding3D() {
       B.floors.slice(1).forEach(y => northDeckBeams().forEach(b => mmBox(struct, b.w, b.t, b.z1 - b.z0, navy, b.x, y - 0.3 - b.t, (b.z0 + b.z1) / 2)));
       // The freight lift (20 t, NORTH_BUILDING.lift): shaft walls north and south, a guide rail on each at the
       // car's middle, the drive on top of the shaft, the counterweight against the west wall, and the car: its
-      // platform, its posts and roof 3.0 m up, open to the east (the cab group moves; its parts are named)
+      // platform, its posts and roof 2.5 m up (at 3.0 its roof went into the drive at floor 4), open to the east (the cab group moves; its parts are named)
       const shaftH = B.floors[B.floors.length - 1] + 4.0, car = northLiftCar();
       const wallN = mmBox(struct, L.w + 0.3, shaftH, 0.2, 'steel', L.x - 0.15, 0.12, lz0 - 0.1), wallS = mmBox(struct, L.w + 0.3, shaftH, 0.2, 'steel', L.x - 0.15, 0.12, lz1 + 0.1);
       wallN.name = 'lift_shaft_wall_n'; wallS.name = 'lift_shaft_wall_s';
       [[lz0 + 0.07, 'n'], [lz1 - 0.07, 's']].forEach(([z, k]) => { mmBox(struct, 0.2, shaftH, 0.14, 'dark', car.cx, 0.12, z).name = 'lift_rail_' + k; });
-      const drive = mmGroup(struct, lx0 + 1.2, shaftH + 0.12, L.z);
+      const drive = mmGroup(struct, lx0 + 1.2, shaftH + 0.32, L.z);
       drive.name = 'lift_drive';
       mmBox(drive, 1.6, 1.1, 2.0, 'navy', 0, 0, 0); mmCyl(drive, 0.45, 0.5, 'steel', 0, 1.25, 0, { rx: Math.PI / 2 });
       mmBox(struct, L.cw - 0.1, 1.6 * 1.6, 1.4, 'dark', lx0 + L.cw / 2, B.floors[B.floors.length - 1] + 0.6, L.z).name = 'lift_counterweight';
@@ -834,7 +834,7 @@ function buildNorthBuilding3D() {
       if (typeof addWalkSurface === 'function') addWalkSurface(cab, car.w, car.d, 0.08 - WN_LIFT_SINK);
       [-1, 1].forEach(sz => mmBox(cab, car.w, 0.012, 0.12, mmMat('hazard'), 0, 0.085 - WN_LIFT_SINK, sz * (car.d / 2 - 0.25)));
       [-1, 1].forEach(sx => [-1, 1].forEach(sz => mmBox(cab, 0.14, car.h, 0.14, 'yellow', sx * (car.w / 2 - 0.07), 0.08 - WN_LIFT_SINK, sz * (car.d / 2 - 0.07))));
-      mmBox(cab, car.w, 0.16, car.d, 'steel', 0, 0.08 - WN_LIFT_SINK + car.h, 0).name = 'lift_car_roof';
+      mmBox(cab, car.w, 0.08, car.d, 'steel', 0, 0.08 - WN_LIFT_SINK + car.h, 0).name = 'lift_car_roof';
       mmBox(struct, 0.3, 0.6, L.d + 0.3, navy, lx1 + 0.15, B.floors[0] + 5.0, L.z);
       mmLabel(g, `FREIGHT LIFT  ${(car.d / 1.6).toFixed(1)} x ${(car.w / 1.6).toFixed(2)} m  •  ${L.kg.toLocaleString('en-US')} kg`, 3.4, 0.32, lx1 + 0.32, B.floors[0] + 5.0 + 0.15, L.z, { bg: '#facc15', fg: '#111827', ry: Math.PI / 2 });
       g.userData.liftCab = cab;
@@ -1275,7 +1275,7 @@ async function northJibMove(rig, to, title = null, ctx = null) {
           ['a', 'r', 'd'].forEach(q => { rig.pose[q] = from[q] + Math.sign(delta[q]) * Math.min(Math.abs(delta[q]), NORTH_JIB_SPEED[q] * s); });
           northJibApply(rig);
           if (rig.onMove) rig.onMove(rig);
-        });
+        }, typeof lsArmGate === 'function' && wnBuilt.north ? lsArmGate(rig, wnBuilt.north.position.y + NORTH_BUILDING.floors[NORTH_JIB.floor - 1], [rig.load && rig.load.isObject3D ? rig.load : null]) : undefined);   // (it stands while something is in its way: js/liftsolid.js)
       }
       const there = ['a', 'r', 'd'].every(q => Math.abs(rig.pose[q] - end[q]) < 1e-6);
       if (there) { rig.pose = end; northJibApply(rig); }
@@ -1355,7 +1355,7 @@ async function northJibClampCasting(ctx, u, model) {
       const R = rig.remote, casting = at.casting, U = 1.6, C = GM_CASTING;
       const local = w => ({ x: w.x - g.position.x, z: w.z - g.position.z });
       // the gantry parked at the back of its rails first (it stands over the table otherwise)
-      const home = -u.len / 2 + 1.2;
+      const home = -u.len / 2 + 0.7;   // (right at the back: 1.2 left its head in the way of the hook)
       if (u.gantry && Math.abs(u.gantry.position.z - home) > 1e-3) {
         const z0 = u.gantry.position.z;
         await machineStep(ctx, 'Parking the gantry at the back', 2000, k => { u.gantry.position.z = z0 + (home - z0) * k; });
@@ -1454,7 +1454,7 @@ async function northJibUnloadPart(ctx, u, model, part) {
       const R = rig.remote, U = 1.6, C = GM_CASTING, Y = new THREE.Vector3(0, 1, 0);
       const local = q => ({ x: q.x - g.position.x, z: q.z - g.position.z });
       const yawOf = o => new THREE.Euler().setFromQuaternion(o.getWorldQuaternion(new THREE.Quaternion()), 'YXZ').y;
-      const home = -u.len / 2 + 1.2;
+      const home = -u.len / 2 + 0.7;
       if (u.gantry && Math.abs(u.gantry.position.z - home) > 1e-3) {
         const z0 = u.gantry.position.z;
         await machineStep(ctx, 'Parking the gantry at the back', 2000, k => { u.gantry.position.z = z0 + (home - z0) * k; });
@@ -2131,7 +2131,7 @@ function wnUpdateView(now) {
 
 // The insides (equipment, carts, the crane's hook) only while the camera is close
 function wnShowInsides(on) {
-      [wnBuilt.hall, wnBuilt.hangar].forEach(g => { if (g && g.userData.inside) g.userData.inside.visible = on; });
+      [wnBuilt.hall, wnBuilt.hangar].forEach(g => { if (g && g.userData.inside) { g.userData.inside.visible = on; g.userData.inside.userData.solidKept = true; } });   // (still in the way when not drawn: the forklift plans its way through the hall from far off)
     }
 
 // --- Cutaway: roofs with the switch; while he is inside, the roof and the wall nearest the camera fade --

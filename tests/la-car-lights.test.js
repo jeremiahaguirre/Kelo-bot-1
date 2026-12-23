@@ -25,7 +25,7 @@ const setup = (level = 'balanced') => {
     var vs = [{ x: -156, a: -146, b: 310.8 }, { x: 95.7, a: -185.5, b: 310.8 }, { x: 257.9, a: -185.5, b: 310.8 }];
     var crossings = []; hs.forEach(h => vs.forEach(v => crossings.push({ x: v.x, z: h.z })));
     var W = { streets: { hs, vs, crossings }, group: new THREE.Group(), ticks: [], crowd: { people: [] } };
-    laBuildTraffic(W);
+    laRunAll(laBuildTraffic(W));
   `);
   return ctx;
 };

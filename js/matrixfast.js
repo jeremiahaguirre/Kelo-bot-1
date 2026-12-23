@@ -1,0 +1,70 @@
+// Kelo-bot-1 — js/matrixfast.js
+// Where everything stands, the same places for a fraction of the work.
+// three.js works out the place of every object anew in every frame, whether it moved or not: some 5700 in the valley, a fifth to a
+// quarter of a frame's JavaScript, and more with every thing that is added. Here an object is worked out again only when it was
+// moved, turned, resized or hung on something else, or when what it hangs on was; the numbers are the same (tests/matrix-fast.test.js).
+// What looks after its own matrix (matrixAutoUpdate or matrixWorldAutoUpdate off, an updateMatrix of its own) goes the old way.
+// window.KELO_MATRIX_PLAIN = true turns it off (for comparisons).
+(function () {
+  if (typeof THREE === 'undefined' || !THREE.Object3D) return;
+  const P = THREE.Object3D.prototype, wholeWorld = P.updateMatrixWorld, wholeUp = P.updateWorldMatrix, local = P.updateMatrix, plain = () => typeof window !== 'undefined' && window.KELO_MATRIX_PLAIN;
+  // What is known of an object, all in one place (the objects themselves are of many makes, and asking each for ten things was most
+  // of the time): its parts, where it stood (at), the one it hangs on (up), how often that had moved by then (seen), how often it
+  // has itself (moved), and the same of its children (kids). own: a class or an object with steps of its own, asked by its own name
+  const kept = new WeakMap();
+  const Kept = class {
+    constructor(o) {
+      this.o = o; this.p = o.position; this.q = o.quaternion; this.s = o.scale; this.children = o.children; this.kids = []; this.up = null; this.seen = -1; this.moved = 0;
+      this.at = [NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN]; this.own = o.updateMatrix !== local || Boolean(o.pivot); this.asks = this.own || o.updateMatrixWorld !== P.updateMatrixWorld;
+    }
+  };
+  const know = o => { let K = kept.get(o); if (!K) kept.set(o, K = new Kept(o)); return K; };
+  // Brings one object up to date; true when it, or what it hangs on (up), had moved
+  const place = (K, force) => {
+    const o = K.o, auto = o.matrixAutoUpdate, up = K.up;
+    let turn = force || !auto;
+    if (K.own) { if (auto) o.updateMatrix(); turn = true; } else if (auto) {
+      const a = K.at, t = K.p, q = K.q, s = K.s;
+      if (a[0] !== t.x || a[1] !== t.y || a[2] !== t.z || a[3] !== q._x || a[4] !== q._y || a[5] !== q._z || a[6] !== q._w || a[7] !== s.x || a[8] !== s.y || a[9] !== s.z) {
+        a[0] = t.x; a[1] = t.y; a[2] = t.z; a[3] = q._x; a[4] = q._y; a[5] = q._z; a[6] = q._w; a[7] = s.x; a[8] = s.y; a[9] = s.z;
+        o.updateMatrix(); turn = true;
+      }
+    }
+    if (!turn && up !== null && K.seen === up.moved) return false;
+    if (!turn && up === null && K.moved && !o.matrixWorldNeedsUpdate) return false;
+    if (o.matrixWorldAutoUpdate === true) { if (o.parent === null) o.matrixWorld.copy(o.matrix); else o.matrixWorld.multiplyMatrices(o.parent.matrixWorld, o.matrix); }
+    o.matrixWorldNeedsUpdate = false;
+    K.seen = up === null ? -1 : up.moved; K.moved++;
+    return true;
+  };
+  const hang = (K, up) => { if (K.up !== up) { K.up = up; K.seen = -1; if (up === null) K.moved = 0; } };
+  // (what is hidden is passed by, with all it holds: it is brought up to date when it is shown again, whenever it is asked where it
+  // is, and every tenth time for whoever only reads its numbers. Not what hangs on something that
+  // moves, a mark in his hand, nor what is hidden for a far camera only: js/solid.js reads that)
+  let whole = true, turn = 0;
+  const below = (K, f) => {
+    const c = K.children, k = K.kids, n = c.length;
+    if (k.length > n) k.length = n;
+    for (let i = 0; i < n; i++) {
+      let C = k[i];
+      if (C === undefined || C.o !== c[i]) k[i] = C = know(c[i]);
+      if (C.up !== K) hang(C, K);
+      if (!whole && !f && C.moved && C.seen === K.moved && !C.o.visible && C.o.userData.solidKept !== true) continue;
+      if (C.asks) C.o.updateMatrixWorld(f); else { const g = place(C, f) || f; if (C.children.length) below(C, g); else if (C.kids.length) C.kids.length = 0; }
+    }
+  };
+  P.updateMatrixWorld = function (force) {
+    if (plain()) return wholeWorld.call(this, force);
+    const K = know(this), was = whole; hang(K, this.parent === null ? null : know(this.parent));
+    whole = force === true || this.parent !== null || this.isScene !== true || ++turn % 10 === 0;
+    try { below(K, place(K, force === true) || force === true); } finally { whole = was; }
+  };
+  P.updateWorldMatrix = function (parents, children, force = false) {
+    if (plain()) return wholeUp.call(this, parents, children, force);
+    const K = know(this), p = this.parent;
+    if (parents === true && p !== null) p.updateWorldMatrix(true, false);
+    hang(K, p === null ? null : know(p));
+    const f = place(K, force) || force;
+    if (children === true) for (let i = 0, c = this.children, l = c.length; i < l; i++) c[i].updateWorldMatrix(false, true, f);
+  };
+})();

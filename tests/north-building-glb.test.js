@@ -69,7 +69,7 @@ describe('north building Blender model', () => {
     r.cols.forEach(([x, z]) => assert.ok(cols.some(c => Math.abs((c.minX + c.maxX) / 2 - x) < EPS && Math.abs((c.minZ + c.maxZ) / 2 - z) < EPS && Math.abs(c.maxX - c.minX - 0.36) < EPS), `column ${x},${z}`));
   });
 
-  it('the 20 t lift: shaft walls, rails, drive, counterweight, and the car (3.75 x 4.5 m, 3.0 m clear) as named parts', async () => {
+  it('the 20 t lift: shaft walls, rails, drive, counterweight, and the car (3.75 x 4.5 m, 2.5 m clear) as named parts', async () => {
     M = M || await load();
     ['lift__shaft_wall_n_solid', 'lift__shaft_wall_s_solid', 'lift__rail_n', 'lift__rail_s', 'lift__drive', 'lift__counterweight', 'lift_car', 'lift_car_platform', 'lift_car_posts', 'lift_car_roof']
       .forEach(n => assert.ok(M.scene.getObjectByName(n), n));
@@ -81,6 +81,8 @@ describe('north building Blender model', () => {
     near(car.w / U, 3.75, 'car 3.75 m deep'); near(car.d / U, 4.5, 'car 4.5 m wide');
     const roof = M.box(M.scene.getObjectByName('lift_car_roof'));
     near(roof.minY - p.maxY, L.carH * U, 'clear height');
+    // (at floor 4 its roof stays under the drive: at 3.0 m it stood 0.84 units in it)
+    assert.ok(B.floors[3] - B.floors[0] + roof.maxY < M.box(M.scene.getObjectByName('lift__drive')).minY, 'under the drive at floor 4');
     near((p.minX + p.maxX) / 2, car.cx, 'car centre'); near((p.minZ + p.maxZ) / 2, L.z, 'car centre z');
   });
 

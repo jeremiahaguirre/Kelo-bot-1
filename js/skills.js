@@ -101,7 +101,7 @@ function practiceWaypoint(v, kind, level, i) {
         const a = Math.random() * Math.PI * 2;
         const x = v.x + Math.cos(a) * reach, z = v.z + Math.sin(a) * reach;
         if (x < WORLD_MIN_X + 3 || x > WORLD_MAX_X - 3 || z < WORLD_VALLEY_MIN_Z + 3) continue;
-        if (kind === 'boat') { if (z > 11 && z < WORLD_MAX_Z + 30) return { x, z: Math.max(12, z) }; continue; }
+        if (kind === 'boat') { if (z > 11 && z > siteShoreZ(x) + 4 && z < WORLD_MAX_Z + 30) return { x, z: Math.max(12, z) }; continue; }
         if (z > 8.6) continue; // land and air practice stays over land
         if (kind !== 'air' && kind !== 'balloon' && typeof inTown === 'function' && inTown(x, z)) continue;
         if (kind !== 'air' && kind !== 'balloon' && z < -14) continue; // wheels stay off the steep mountain

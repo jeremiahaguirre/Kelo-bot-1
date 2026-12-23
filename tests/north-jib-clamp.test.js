@@ -73,7 +73,7 @@ describe('the Clamping step: the casting onto the GM-2-5AX table with the jib', 
       const work = new THREE.Box3().setFromObject(u.work.children[0]);
       const box = b => b && [b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z].map(v => +v.toFixed(4));
       return JSON.stringify({ ok, log, bad: [...new Set(bad)], frames, tableShownBefore, shown: u.work.visible, gmTable: workshopState().gmTable,
-        landed: box(lastLoad), work: box(work), castingGone: !casting.parent, gantryAtMove, gantryHome: -u.len / 2 + 1.2,
+        landed: box(lastLoad), work: box(work), castingGone: !casting.parent, gantryAtMove, gantryHome: -u.len / 2 + 0.7,
         operator: rig.operator, parked: rig.remote.parked.visible, pose: rig.pose, park: rig.park, stand: rig.remote.stand, empty: state.workshop.pallets[0].empty,
         skidLeft: Boolean(sk.parent) });
     })()`));

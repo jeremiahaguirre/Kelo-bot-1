@@ -45,9 +45,11 @@ const BALLOON_SLOTS = [[SITE.balloonField.x, SITE.balloonField.z]];
 const BALLOON_OLD_SLOTS = [[-24.0, -2.5], [-28.8, 1.6]];
 const PAD_RADIUS = 4.8;
 // Boats tie up at the dock stern first, bow out toward the lake: the rowboat's and the kayak's middle 3 u (half their
-// 3.75 m) and a hand's width off its edge at z 9.92, the 4.8 m canoe further out. (At 11.6 the stern lay 1.3 u inside
+// 3.75 m) and a hand's width off its edge, the 4.8 m canoe further out. (At 11.6 the stern lay 1.3 u inside
 // the dock.)
-const DOCK_SLOTS = [[2.2, 13.2], [5.4, 13.2], [-1.0, 13.2]];
+// (2026-12-22: the dock and its berths moved out with the shore, DOCK_OUT; they were at z 8 and 13.2)
+const DOCK_OUT = 5.0;
+const DOCK_SLOTS = [[2.2, 18.2], [5.4, 18.2], [-1.0, 18.2]];
 const DOCK_CANOE_OUT = 0.8;
 const BOAT_ROT_Y = -Math.PI / 2;
 
@@ -149,7 +151,7 @@ function overflowParkingSlot(slots, type, others) {
             if (parkSpotWet(x, z, baseRot, spacing)) continue;
             if (typeof townBuildingAt === 'function' && townBuildingAt(x, z, 1.5)) continue;
             if (typeof mapLayoutCovers === 'function' && mapLayoutCovers(x, z, 1.5)) continue;
-            if (typeof keloRoadAt === 'function' && (keloRoadAt(x, z) || {}).through) continue;
+            if (typeof keloRoadAt === 'function' && ((keloRoadAt(x, z) || {}).through || (typeof onShoreWay === 'function' && onShoreWay(x, z)))) continue;
             if (onCratePadWay(x, z, 1.5)) continue;
             if (onScooterDock(x, z, 1.5)) continue;
             if (typeof onRunwayReserve === 'function' && onRunwayReserve(x, z, 1.5)) continue;
@@ -179,7 +181,8 @@ function overflowBoxClear(x, z, others) {
       if (others.some(o => o && typeof o.x === 'number' && hit([o.x, o.z], o.rotY))) return false;
       // and every part of it on dry ground, off roads, the forklift's way, the dock, buildings and the runway
       for (let px = a[0]; px <= a[2] + 1e-9; px += (a[2] - a[0]) / 8) for (let pz = a[1]; pz <= a[3] + 1e-9; pz += (a[3] - a[1]) / 3) {
-        if (typeof keloRoadAt === 'function' && keloRoadAt(px, pz)) return false;
+        // (the shore's gravel is a yard as well as a road: free but for the ways across it)
+        const road = typeof keloRoadAt === 'function' && keloRoadAt(px, pz); if (road && (!road.area || onShoreWay(px, pz))) return false;
         if (onCratePadWay(px, pz) || onScooterDock(px, pz)) return false;
         if (typeof getAnalyticalGroundHeight === 'function' && getAnalyticalGroundHeight(px, pz) < WATER_LEVEL + 0.1) return false;
         if (typeof townBuildingAt === 'function' && townBuildingAt(px, pz, 0.3)) return false;
@@ -471,14 +474,15 @@ function reparkOldVehicles() {
         const water = type.mode === 'water';
         // (also anything left where a town building now stands, or on the balloon field's old spot)
         // (a boat by the dock from a save made before the berths moved out, its stern inside the dock: out to a berth)
-        const stale = water ? v.z > 8.5 && (v.z < 10.5 || (v.z < 12.6 && Math.abs(v.x - DOCK_DECK.x) < DOCK_DECK.len / 2 + 1.5)) : Math.hypot(v.x - STOREHOUSE.x, v.z - STOREHOUSE.z) < 7
+        // (and a boat left where the land south of the Workshop reaches now, 2026-12-22: siteShoreZ)
+        const stale = water ? v.z > 8.5 && (v.z < 10.5 || v.z < siteShoreZ(v.x) + 2.5 || (v.z < DOCK_DECK.z1 + 2.7 && Math.abs(v.x - DOCK_DECK.x) < DOCK_DECK.len / 2 + 1.5)) : Math.hypot(v.x - STOREHOUSE.x, v.z - STOREHOUSE.z) < 7
           || (typeof townBuildingAt === 'function' && Boolean(townBuildingAt(v.x, v.z, 1.5)))
           || (typeof mapLayoutCovers === 'function' && mapLayoutCovers(v.x, v.z, 1.5))
           // (or on the LA line's rails, where nothing could drive on or off and the train went through it)
           || (v.z < -20 && typeof laExpansionOn === 'function' && laExpansionOn() && sitePolylineDistance(SITE.railCorridor.pts, v.x, v.z) < 5)
           // (or on the haul road and the north yard's roads, the only way over the range: road machines once
           // parked on the plant's west strip, and anything left in the yard where its roads now run)
-          || (!water && type.mode !== 'air' && typeof keloRoadAt === 'function' && Boolean((keloRoadAt(v.x, v.z) || {}).through))
+          || (!water && type.mode !== 'air' && typeof keloRoadAt === 'function' && (Boolean((keloRoadAt(v.x, v.z) || {}).through) || onShoreWay(v.x, v.z)))
           // (or in town, where no vehicle stays since 2026-12-15: old saves' cars and machines go to the yard)
           || (!water && typeof inTownNoVehicles === 'function' && inTownNoVehicles(v.x, v.z, 0, type.kind === 'bike' || type.kind === 'scooter' || /scooter|bicycle|bike/i.test(v.name || '')))
           // (or on the Post Office's crate pad or the forklift's way to it: the yard's middle row, 2026-12-15)
@@ -500,7 +504,7 @@ function reparkOldVehicles() {
     }
 
 // The dock's boards: he walks on them (js/scene.js keloFloorAt); his feet were 0.38 u down in them, on the beach below
-const DOCK_DECK = { x: 2.1, len: 8.5, z0: 8.0, z1: 9.92, top: 0.225 };
+const DOCK_DECK = { x: 2.1, len: 8.5, z0: 13.0, z1: 14.92, top: 0.225 };
 function dockDeckTopAt(x, z) {
       return dockGroup && Math.abs(x - DOCK_DECK.x) <= DOCK_DECK.len / 2 && z >= DOCK_DECK.z0 && z <= DOCK_DECK.z1 ? DOCK_DECK.top : null;
     }
@@ -1069,7 +1073,7 @@ async function waitForAltitude(v, test, ms = 25000) {
 function boardingSpot(v) {
       if (vehicleTypeFor(v.name)?.mode === 'water') {
         // (at the dock's edge, where he steps over the stern)
-        const dock = { x: Math.max(-1.6, Math.min(5.8, v.x)), z: 9.4 };
+        const dock = { x: Math.max(-1.6, Math.min(5.8, v.x)), z: DOCK_DECK.z1 - 0.52 };
         if (typeof getAnalyticalGroundHeight !== 'function') return dock;
         if (getAnalyticalGroundHeight(v.x, v.z) >= WATER_LEVEL + 0.05) return { x: v.x, z: v.z };
         let shore = null, bestD = Infinity;
@@ -1099,6 +1103,24 @@ function boardingSpot(v) {
       const other = side(seat.z + 1.9);
       if (!boardingSpotInside(other)) return other;
       return boardingSpotOpen(v, door);
+    }
+// Is that place in the forklift's own body, or nearer to it than he is thick? (its charger stands so near that the only spot
+// clear of everything else was inside the truck)
+function boardingSpotInBody(v, p) {
+      const m = vehicleMeshes[v.id];
+      if (!m || !m.userData.carriage || typeof FL_SIZE === 'undefined') return false;
+      const a = v.rotY || 0, dx = p.x - v.x, dz = p.z - v.z, u = dx * Math.cos(a) - dz * Math.sin(a), w = dx * Math.sin(a) + dz * Math.cos(a), r = 0.36;
+      return u > FL_SIZE.back - r && u < FL_SIZE.forkTip + r && Math.abs(w) < FL_SIZE.halfW + r;
+    }
+// The forklift's boarding spot p, moved clear of its own body when it is in it: the nearest such place next to it, else p
+function boardingSpotClear(v, p) {
+      if (!boardingSpotInBody(v, p)) return p;
+      let best = null, bestD = Infinity;
+      for (let r = 0.1; r <= 1.8 && !best; r += 0.1) for (let k = 0; k < 24; k++) {
+        const q = { x: p.x + Math.cos(k * Math.PI / 12) * r, z: p.z + Math.sin(k * Math.PI / 12) * r }, d = Math.hypot(q.x - v.x, q.z - v.z);
+        if (d <= KELO_MOUNT_REACH && d < bestD && !boardingSpotInBody(v, q) && !boardingSpotInside(q)) { best = q; bestD = d; }
+      }
+      return best || p;
     }
 // A boarding spot he can stand on: p itself, or with p blocked, the nearest spot next to it he can stand on
 // within his reach of the vehicle (the scooter's dock has the cafe east and a bench and a post west: his walk
@@ -2043,7 +2065,8 @@ async function goBoating(originLabel = 'Out on the Lake') {
         // every straight row stays clear of its piles)
         const pier = typeof window !== 'undefined' && window.keloFerryPierBox && boatPierStanding() ? window.keloFerryPierBox : null;
         const maxX = pier ? Math.min(20, pier.x0 - 1) : 20;
-        const spots = Array.from({ length: 3 }, () => ({ x: randRange(-20, maxX), z: randRange(14, 32) }));
+        // (as far out from the shore as ever, the new one too)
+        const spots = Array.from({ length: 3 }, () => { const x = randRange(-20, maxX); return { x, z: Math.min(36, siteLakeZ(x, randRange(14, 32))) }; });
         if ((await driveVehicle(boat, spots[0], `Rowing the ${boat.name.replace(/^(an?|the)\s+/i, '')} out onto the lake`, { afloatOk: true })) === false) return false;
         for (const s of spots.slice(1)) {
           state.riding = boat.id;
@@ -2109,7 +2132,7 @@ function checkDeepWater() {
 function nearlyDrown() {
       const firstTime = !state.knowsLakeDanger;
       // Turn straight back to the nearest dry sand
-      state.targetPos = { x: state.botPos.x, z: 8.3 };
+      state.targetPos = { x: state.botPos.x, z: siteLakeZ(state.botPos.x, 8.3) };
       state.currentLocKey = 'custom';
       state.customPlaceName = 'the lake shore';
       state.moodEmoji = '😨';
@@ -2146,13 +2169,13 @@ async function wadeIntoLake(originLabel = 'Curious About the Water') {
         state.moodEmoji = '🌊';
         state.moodTitle = state.knowsLakeDanger ? 'Looking at the deep water' : 'Wading into the lake';
         renderAllUI();
-        if (!(await walkThere({ x, z: 9.4 }, 'the edge of the lake'))) return false;
+        if (!(await walkThere({ x, z: siteLakeZ(x, 9.4) }, 'the edge of the lake'))) return false;
         if (state.knowsLakeDanger) {
           state.speechBubble = 'I know better than to go in deeper. I need a boat.';
         } else {
           // Walk on in: once the water is over his head the deep-water watcher (checkDeepWater)
           // turns him back to the sand, and he learns about deep water there
-          state.targetPos = { x, z: 13.2 };
+          state.targetPos = { x, z: siteLakeZ(x, 13.2) };
           state.speechBubble = 'The water is getting deeper...';
           renderAllUI();
           // (the first walk ends in deep water, turned back, or out there; the second is the way back to the sand. One
@@ -2160,7 +2183,7 @@ async function wadeIntoLake(originLabel = 'Curious About the Water') {
           const wentIn = await waitForArrival(20000), out = await waitForArrival(20000);
           if (!state.knowsLakeDanger && (wentIn === false || out === false)) {
             state.speechBubble = "I can't get any further in here. Back to the sand.";
-            if (!(await walkThere({ x, z: 8.3 }, 'the sand'))) return false;
+            if (!(await walkThere({ x, z: siteLakeZ(x, 8.3) }, 'the sand'))) return false;
           }
         }
         savePersistentBrainState();

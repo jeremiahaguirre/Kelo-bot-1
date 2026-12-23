@@ -130,7 +130,7 @@ def caster(x, z, r=.05, brake=True, ry=0, top=None):
         cyl((-.016, r, -.015), (.016, r, -.015), r, 'rubber', seg=18, bev=.006); cyl((-.019, r, -.015), (.019, r, -.015), r*.5, 'grey', seg=12)
         for s in (-1, 1): prism([(-.015-.02, r-.02), (-.015+.02, r-.02), (.022, top-.012), (-.03, top-.012)], s*.022-.002, s*.022+.002, 'steel', bev=0)
         cbox(0, top-.008, -.004, .06, .012, .07, 'steel', .002); cyl((0, top-.004, 0), (0, top+.012, 0), .02, 'steel')
-        if brake: cbox(0, top-.028, .04, .03, .008, .04, 'red', .002)
+        if brake: cbox(0, top-.028, .028, .044, .008, .06, 'red', .002)
 def screen(w, h, bez=.016, d=.03, mat='black'):
     """A touch screen, its face toward z at 0, in the frame it is called in."""
     box(-w/2-bez, w/2+bez, -h/2-bez, h/2+bez, -d, 0, mat, .006, 2); quad(0, 0, .0015, w, h, 'hmi'); cyl((w/2-.01, -h/2-bez*.5, 0), (w/2-.01, -h/2-bez*.5, .001), .002, 'lampGreen', fine=True)

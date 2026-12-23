@@ -9,7 +9,7 @@ prism(outline(.03), 0, .09, 'black', 'y', .006); [foot(x, z, .03, .035) for x in
 def ring(y0, y1, mat, o=0.):
     P = outline(o); prism([p for p in P if p[0] < X0+.08], y0, y1, mat, 'y', .004); prism([p for p in P if p[0] > X1-.08], y0, y1, mat, 'y', .004)
     box(X0+.069, X1-.069, y0, y1, B+o, B+o+.02, mat, .004)
-box(X0+.02, DX0, .08, 1.80, B+.02, F-.02, 'dark', 0); box(DX1, X1-.02, .08, 1.80, B+.02, F-.02, 'dark', 0); box(DX0, DX1, .08, DY0, B+.02, F-.02, 'dark', 0); box(DX0, DX1, DY1, 1.80, B+.02, F-.02, 'dark', 0); box(DX0, DX1, DY0, DY1, B+.02, -.06, 'dark', 0)
+box(X0+.02, DX0, .08, 1.815, B+.02, F-.02, 'dark', 0); box(DX1, X1-.02, .08, 1.815, B+.02, F-.02, 'dark', 0); box(DX0, DX1, .08, DY0, B+.02, F-.02, 'dark', 0); box(DX0, DX1, DY1, 1.815, B+.02, F-.02, 'dark', 0); box(DX0, DX1, DY0, DY1, B+.02, -.06, 'dark', 0)
 for a, b in ((.095, .70), (.706, 1.38), (1.386, 1.80)): ring(a, b, 'white')
 prism([(F-.002, 1.806), (F-.06, 1.862), (F-.16, 1.868), (B+.08, 1.868), (B+.002, 1.83), (B+.002, 1.806)], X0+.004, X1-.004, 'white', 'x', .014, 2)
 # the front beside and over the door: white, the operator's column grey, an orange line between

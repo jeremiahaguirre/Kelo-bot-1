@@ -1022,16 +1022,17 @@ function siteValleyBuildTick() {
         if (done) { siteValleyJob = null; siteValleyLodTick(); }
       }
     }
+// The ground the valley's tiles are made of, `cell` the size of the tile's cells. Under the island and the patches it only
+// matters at the seam; deeper in, it drops well below so holes and the pit stay open. (A whole cell in from the edge: with a
+// corner 4 units in sunk by 8, a 12 or 24-unit cell drew a trench up to 6 units deep along the outside, a dark band from above)
+function siteTileGround(x, z, cell = 3) {
+      const y = getAnalyticalGroundHeight(x, z), onIsland = islandContains(x, z);
+      if (!onIsland && !inGroundPatch(x, z)) return y;
+      return y - ((onIsland ? islandContains(x, z, cell) : inGroundPatch(x, z, cell)) ? 8 : 0.4);
+    }
 function buildOuterLands3D() {
       const lvl = typeof graphicsLevel !== 'undefined' && graphicsLevel ? graphicsLevel : 'balanced';
       const fine = lvl === 'high' ? 3 : lvl === 'fast' ? 6 : 4, V = SITE.valley;   // (the island's own 0.6-unit mesh carries the town's fine detail)
-      const heightAt = (x, z, cell = 3) => {
-        const inside = islandContains(x, z) || inGroundPatch(x, z);
-        // Under the island (and the north patch) it only matters at the seam; deeper in, it drops well below so holes and the pit stay open
-        // (a whole cell in from the edge: with a corner at 4 units in sunk by 8, a 12 or 24-unit cell drew a trench along the outside)
-        const nearSeam = islandContains(x, z) ? !islandContains(x, z, cell) : !inGroundPatch(x, z, cell);
-        return inside ? getAnalyticalGroundHeight(x, z) - (nearSeam ? 0.4 : 8) : getAnalyticalGroundHeight(x, z);
-      };
       const size = 0;   // (the old 340-unit square's size; the sea below still measures from it)
       // The same textured ground as the island (js/realism.js), so the seam doesn't show
       siteValleyMaterial = terrainGroundMesh && terrainGroundMesh.material.userData.keloTerrain ? terrainGroundMesh.material : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
@@ -1046,7 +1047,7 @@ function buildOuterLands3D() {
         const steps = [rough ? 6 : fine, 12, 24];
         siteValleyTiles.push({ x0, x1, z0, z1, steps, shown: -1, wantD: Infinity, levels: [null, null, null] });
       }
-      siteValleyBuild = { heightAt, group: outer };
+      siteValleyBuild = { heightAt: siteTileGround, group: outer };
       // Far and middle levels of every tile up front; near level only where the camera starts
       siteValleyTiles.forEach(t => {
         siteValleyBuildLevel(t, 2); siteValleyBuildLevel(t, 1);

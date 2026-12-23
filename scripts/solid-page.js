@@ -282,7 +282,7 @@
   // --- what lifts and carries: the forklift with its forks as high as they are and what lies on them; the pallet truck, hand truck,
   // cylinder cart and barrow with their load; the cranes' arms with what hangs on them; the freight lifts' cars. Its shape is taken
   // anew whenever a part of it has moved (sig). Its own: what it stands on or hangs from, and the pallet the forks are in just now.
-  const rd = (v, k) => Math.round((v || 0) / k);
+  const rd = (v, k) => Math.round((v || 0) / k); let pushed = [], pushedAt = -1e9;
   function lifters() {
     const L = [];
     for (const v of state.vehicles || []) { const g = vehicleMeshes[v.id], u = g && g.userData; if (!u || !u.carriage || !u.load) continue; const on = u.load.children[0], at = new THREE.Vector3(FL_SIZE.load, 0, 0).applyMatrix4(g.matrixWorld);
@@ -291,6 +291,10 @@
     if (typeof pushTools !== 'undefined') for (const k in pushTools) { const M = pushTools[k]; if (M.group && M.group.parent) L.push({ id: 'push:' + k, name: k + (M.goods ? ' with ' + M.goods.rec.name : ''), g: M.group, sig: [M.model ? 1 : 0, M.goods && M.goods.group.parent === M.tilt ? M.goods.group.uuid : '', rd(M.tilt.rotation.x, 0.06)].join(), own: M.goods ? o => under2(o, M.goods.group) : null }); }
     // (his mower and snow blower, while he has hold of them)
     if (typeof choreMachines !== 'undefined') for (const k in choreMachines) { const M = choreMachines[k]; if (M && M.held && M.group && M.group.parent) L.push({ id: 'push:' + k, name: k, g: M.group, sig: '', own: null }); }
+    // (whatever else he pushes or pulls: its group says so, userData.solidPushed = its name, and userData.solidWith = [what rides on it or belongs to it].
+    // From 0.08 over the floor up: skates and a tug are lower than what a vehicle rolls over)
+    if (S.frames - pushedAt >= 30 || S.frames < pushedAt) { pushedAt = S.frames; pushed = []; scene.traverse(o => { if (o.userData && o.userData.solidPushed) pushed.push(o); }); }
+    for (const o of pushed) if (o.visible && o.userData.solidPushed) { let up = o; while (up.parent) up = up.parent; if (up !== scene) continue; const w = [].concat(o.userData.solidWith || []); L.push({ id: 'push:' + o.userData.solidPushed + ':' + o.id, name: String(o.userData.solidPushed), g: o, foot: 0.08, sig: w.map(q => q && q.id).join(), own: q => w.some(m => m && under2(q, m)) }); }
     for (const [n, r] of [['weld crane', typeof weldCrane !== 'undefined' && weldCrane], ['big jib crane', typeof northJibRig !== 'undefined' && northJibRig]]) if (r && r.arm) { const l = r.load || {}; L.push({ id: n, name: n, g: r.arm, foot: 0.05, sig: [rd(r.trolley.position.x, 0.12), rd(r.hook.position.y, 0.12), r.hook.children.length, l.holder ? l.holder.children.length : 0].join(), own: o => under2(o, r.root) }); }
     for (const [n, c] of [['north freight lift', typeof wnBuilt !== 'undefined' && wnBuilt.north && wnBuilt.north.userData.liftCab], ['Workshop freight lift', typeof wsLift !== 'undefined' && wsLift]]) if (c) L.push({ id: n, name: n, g: c, foot: 0.2, sig: '', own: o => o === wsGroup.userData.ram || (state.vehicles || []).some(v => under2(o, vehicleMeshes[v.id])) });
     return L;

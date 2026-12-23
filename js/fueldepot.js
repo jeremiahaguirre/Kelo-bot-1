@@ -409,6 +409,7 @@ function fuelNeedL(v) { return Math.max(0, (100 - fuelLeft(v)) / 100 * fuelTankL
 function fuelPour(v, litres) { v.fuel = Math.min(100, Math.round((fuelLeft(v) + litres / fuelTankL(v) * 100) * 1000) / 1000); }
 function fuelPause(ms) { return new Promise(r => setTimeout(r, ms)); }
 // The pump runs: litres at the dispenser's rate (shortened for play, never instant)
+async function fuelNozzle(key, v, pour, say) { if (typeof fuelByNozzle === 'function') return fuelByNozzle(fuelRigs[key], v, pour, say); await pour(); return true; }   // (js/fuelhose.js)
 async function fuelPumpWait(litres) {
       await fuelPause(Math.max(2500, Math.min(12000, litres / FUEL_DEPOT.pumpLpm * 60000 / 25)));
     }
@@ -516,7 +517,7 @@ async function fuelDepotRefuel(v, originLabel = 'Filling Up at the Depot', opts 
           await fuelPumpWait(got);
           fuelPour(v, got);
         };
-        if (!(await fuelByNozzle(fuelRigs[fuel], v, pour, w => fuelSay(w === 'over' ? `Taking the hose over to the ${fuelPlain(v)}` : 'Hanging the nozzle back on the pump')))) {
+        if (!(await fuelNozzle(fuel, v, pour, w => fuelSay(w === 'over' ? `Taking the hose over to the ${fuelPlain(v)}` : 'Hanging the nozzle back on the pump')))) {
           // (no way to its filler where it stands: by the can then, never by itself)
           return await fuelByCans(v, fuel, { trips: opts.trips });
         }
@@ -538,7 +539,7 @@ async function fuelBringToMachine(v, fuel, trips) {
       const atPump = () => { const b = fuelDepotBowser.position; return Math.hypot(b.x - P.x, b.z - P.z) <= FUEL_BOWSER.hoseM * U; };
       const fill = async () => {
         if (!(await fuelWalkTo({ x: P.x + 1.4, z: P.z - 1.3 }, 1.2, 60000, 3))) return false;
-        return fuelByNozzle(fuelRigs[fuel], { kind: 'bowser', mesh: fuelDepotBowser }, async () => {
+        return fuelNozzle(fuel, { kind: 'bowser', mesh: fuelDepotBowser }, async () => {
           const into = fuelDepotDraw(fuel, Math.min(FUEL_DEPOT.bowserL - D.bowserL, fuelNeedL(v) + 20));
           fuelSay('Filling the fuel trailer', `${Math.round(into)} L of ${fuel} into the fuel trailer.`);
           await fuelPumpWait(into);
@@ -575,7 +576,7 @@ async function fuelBringToMachine(v, fuel, trips) {
         // (the hose reaches from the bowser to where he stands)
         { const bp = fuelDepotBowser.position, s = boardingSpot(v); if (Math.hypot(bp.x - s.x, bp.z - s.z) > FUEL_BOWSER.hoseM * 1.6 + 2) { fuelSay(null, `The fuel trailer's hose doesn't reach the ${fuelPlain(v)} from there.`); return false; } }
         let give = 0;
-        if (!(await fuelByNozzle(fuelRigs.bowser, v, async () => {
+        if (!(await fuelNozzle('bowser', v, async () => {
           give = Math.min(D.bowserL, fuelNeedL(v));
           fuelSay(`Fuelling the ${fuelPlain(v)} from the trailer`, `Hose over from the trailer: ${Math.round(give)} L of ${fuel}.`);
           await fuelPumpWait(give);

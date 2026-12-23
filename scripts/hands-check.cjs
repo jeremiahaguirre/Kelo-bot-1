@@ -24,11 +24,12 @@ const play = async ({ step, arg, wait, free, S }) => {
 // (one vehicle a part, so that each is done in about a minute and they go side by side)
 const KINDS = { truck: 'A dump truck', pickup: 'A pickup truck', wrecker: 'A heavy wrecker tow truck', dozer: 'A crawler bulldozer with a six-way blade', mixer: 'A concrete mixer truck', excavator: 'A KX308 excavator', grader: 'A motor grader with a 14 ft moldboard',
   soilroller: 'A single-drum vibratory soil compactor', tandem: 'A tandem vibratory asphalt roller', paver: 'A tracked asphalt paver with a heated screed', lowloader: 'A low-loader: a heavy-haul tractor unit with a detachable-gooseneck lowboy trailer',
-  tractor: 'A 180 hp row-crop tractor with 3-point hitch and PTO', helicopter: 'A helicopter', snowmobile: 'A snowmobile' }, MINE = [];
+  tractor: 'A 180 hp row-crop tractor with 3-point hitch and PTO', helicopter: 'A helicopter', snowmobile: 'A snowmobile',
+  bigtractor: 'A 450 hp four-wheel-drive articulated tractor', combine: 'A combine harvester, class 7 (rotary)', graintruck: 'A tandem-axle grain truck with a 20 ft box and roll tarp', crusher: 'A jaw crusher', screen: 'A screening plant' }, MINE = [];
 for (const k in KINDS) {
   if (process.env.LOOK) PARTS['look-' + k] = { play: { toString: () => '(window.__look = async (v, m, wait) => {' + fs.readFileSync(process.env.LOOK, 'utf8') + '}, ' + play + ')' }, arg: { names: [KINDS[k]], look: true } };   // (LOOK=file.js: its code run with v, m, wait beside the one vehicle)
   PARTS['climb-' + k] = { play, arg: { names: [KINDS[k]] }, game: 120 }; MINE.push('climb-' + k);
-  const tracked = /dozer|excavator|paver/.test(k); PARTS['fuel-' + k] = { play, game: 600, arg: { fuel: tracked ? [40, -100, 0] : [20, -30, 0], names: tracked ? ['A pickup truck', KINDS[k]] : [KINDS[k]], keep: ['A pickup truck'], first: tracked } }; MINE.push('fuel-' + k);
+  const tracked = /dozer|excavator|paver|crusher|screen/.test(k); PARTS['fuel-' + k] = { play, game: 600, arg: { fuel: tracked ? [40, -100, 0] : [20, -30, 0], names: tracked ? ['A pickup truck', KINDS[k]] : [KINDS[k]], keep: ['A pickup truck'], first: tracked } }; MINE.push('fuel-' + k);
 }
 if (require.main === module) (async () => {
   const ask = process.argv[2] || 'all', todo = ask === 'all' ? MINE.slice() : ask.split(',').flatMap(a => (PARTS[a] ? [a] : MINE.filter(n => n.startsWith(a)))), out = [], LEAST = +process.env.CM || 20;

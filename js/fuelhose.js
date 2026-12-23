@@ -8,9 +8,11 @@ const FUEL_HOSE = { n: 44, m: 6, r: 0.021 * 1.6 };
 const FUEL_FILLERS = {
   truck: [[0.42, 0.93, -1]], mixer: [[0.42, 0.93, -1]], graintruck: [[0.42, 0.93, -1]], wrecker: [[0.35, 0.95, -1], [0.35, 0.95, 1]], lowloader: [[0.4, 0.95, -1], [0.4, 0.95, 1]],
   pickup: [[-1.15, 1.0, -1]], excavator: [[0.52, 1.35, 1]], dozer: [[-1.6, 1.25, -1], [-1.6, 1.25, 1]],
+  // (between the wheels, or clear of them: never on a tyre)
+  farmtractor: [[0.2, 1.15, 1], [0.2, 1.15, -1]], farmbigtractor: [[0.6, 1.2, -1], [0.6, 1.2, 1]], combine: [[-1.8, 1.3, -1], [-1.8, 1.3, 1]], grader: [[-4.25, 1.2, -1], [-4.25, 1.2, 1]],
+  soilroller: [[-1.9, 1.2, -1], [-1.9, 1.2, 1]], tandemroller: [[-0.4, 1.15, -1], [-0.4, 1.15, 1]], paver: [[-0.5, 1.1, -1], [-0.5, 1.1, 1]], crusher: [[0.2, 1.2, -1], [0.2, 1.2, 1]], screenplant: [[0, 1.05, -1], [0, 1.05, 1]],
   bowser: [[-0.1, 1.2, 1], [-0.1, 1.2, -1]]
 };
-const FUEL_FILLER_ELSE = [[-0.9, 1.1, -1], [-0.9, 1.1, 1], [-0.4, 1.1, -1], [-0.4, 1.1, 1], [0.4, 1.0, -1], [0.4, 1.0, 1]];
 const fuelRigs = {};
 const _fhA = new THREE.Vector3(), _fhB = new THREE.Vector3(), _fhT = new THREE.Vector3(), _fhN = new THREE.Vector3(), _fhR = new THREE.Vector3(), _fhL = new THREE.Vector3(), _fhR2 = new THREE.Vector3();
 
@@ -31,7 +33,7 @@ function fuelNozzleModel(color) {
       mesh.name = 'fuel-nozzle'; mesh.castShadow = true;
       return mesh;
     }
-const FUEL_SPOUT = new THREE.Vector3(0, -0.047, 0.342).multiplyScalar(1.6), FUEL_SPOUT_DIR = new THREE.Vector3(0, -Math.sin(0.42), Math.cos(0.42));
+const FUEL_SPOUT = new THREE.Vector3(0, -0.047 * 1.6, 0.342 * 1.6);   // (its tip)
 
 // A pump with its nozzle: home is what it stands on (the depot, the trailer), reel where the hose comes out and hook where the nozzle hangs (home's frame, units)
 function fuelRig(key, home, reel, hook, out, color) {
@@ -98,7 +100,8 @@ if (typeof keloEveryFrame === 'function') keloEveryFrame(fuelHoseFrame);
 function fuelMeshOf(v) { return v.mesh || (typeof vehicleMeshes !== 'undefined' && vehicleMeshes[v.id]) || null; }
 function fuelFiller(v, from) {
       const m = fuelMeshOf(v); if (!m) return null;
-      const kind = v.kind || (vehicleTypeFor(v.name) || {}).kind, U = 1.6, list = FUEL_FILLERS[kind] || FUEL_FILLER_ELSE; m.updateMatrixWorld(true);
+      const kind = v.kind || (vehicleTypeFor(v.name) || {}).kind, U = 1.6, list = FUEL_FILLERS[kind] || [];   // (none known: he brings it by the can)
+       m.updateMatrixWorld(true);
       let F = m.userData.fuelFiller;
       if (!F) {
         const caps = m.userData.fuelFiller = F = [], size = new THREE.Box3().setFromObject(m).getSize(new THREE.Vector3()), far = Math.max(size.x, size.z) + 1;
@@ -142,20 +145,32 @@ async function fuelEase(o, p, q, ms, lift = 0) {
       const p0 = o.position.clone(), q0 = o.quaternion.clone();
       await keloTween(ms, k => { const e = k * k * (3 - 2 * k); o.position.copy(p0).lerp(p, e); o.position.y += Math.sin(Math.PI * e) * lift; if (q) o.quaternion.copy(q0).slerp(q, e); });
     }
-const FUEL_CARRY = { p: new THREE.Vector3(-0.36, 1.72, 0.56), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(0.35, 0.1, 0)) };
+const FUEL_CARRY = { p: new THREE.Vector3(-0.36, 1.72, 0.56), q: null };   // (in his own frame)
+// To p, facing face. The way there ends a little off a machine (js/scene.js walkGoalFor, up to 0.7 m): the last step in to it on his own feet where
+// there is room for him, and the same step back before he walks on (fuelStepOff)
+let fuelStepFrom = null;
+async function fuelStep(p) {
+      const b = { ...state.botPos }, d = Math.hypot(p.x - b.x, p.z - b.z); if (d < 0.05) return;
+      await keloTween(250 + d * 700, k => { const e = k * k * (3 - 2 * k); state.botPos.x = b.x + (p.x - b.x) * e; state.botPos.z = b.z + (p.z - b.z) * e; state.targetPos = { ...state.botPos }; });
+    }
+async function fuelStepOff() { const p = fuelStepFrom; fuelStepFrom = null; if (p && Math.hypot(p.x - state.botPos.x, p.z - state.botPos.z) < 1.4) await fuelStep(p); }
 async function fuelStandAt(p, face) {
+      await fuelStepOff();
       if (!(await choreStand(p.x, p.z, face, 0.22))) return false;
+      const d = Math.hypot(p.x - state.botPos.x, p.z - state.botPos.z), s = typeof solidStandSpot === 'function' ? solidStandSpot(p.x, p.z, face) : p;
+      if (d > 0.1 && d < 1.3 && s && Math.hypot(s.x - p.x, s.z - p.z) < 0.25) { fuelStepFrom = { ...state.botPos }; await fuelStep(s); }
       await keloTween(450, () => {});
-      return true;
+      return Math.hypot(p.x - state.botPos.x, p.z - state.botPos.z) < 0.45;
     }
 // The whole of it: `pour` is awaited with the nozzle in the filler. False when he could not get there (nothing was poured)
 async function fuelByNozzle(rig, v, pour, say = () => {}) {
       if (!rig || rig.busy || typeof choreStand !== 'function' || typeof setKeloReach !== 'function') return false;
       const hook = () => rig.home.localToWorld(rig.hook.clone()), h = hook(), o = rig.out.clone().transformDirection(rig.home.matrixWorld);
       const byPump = { x: h.x + o.x * 0.85 + o.z * 0.3, z: h.z + o.z * 0.85 - o.x * 0.3 }, toPump = Math.atan2(-o.x, -o.z), F = fuelFiller(v, byPump);
-      if (!F || !(await fuelStandAt(byPump, toPump))) return false;
+      if (!F || !(await fuelStandAt(byPump, toPump))) { await fuelStepOff(); return false; }
+      FUEL_CARRY.q = FUEL_CARRY.q || new THREE.Quaternion().setFromEuler(new THREE.Euler(0.35, 0.1, 0));
       rig.busy = true; let poured = false;
-      const m = fuelMeshOf(v), me = v.mesh ? { cx: 0, len: 5, wid: 2.8 } : typeof parkBody === 'function' ? parkBody(v, m) : null, r = m.rotation.y;
+      const m = fuelMeshOf(v), me = v.mesh ? { cx: 0, len: 5, wid: 2.8 } : typeof parkBody === 'function' ? { ...parkBody(v, m), wid: drvSize(v, m).wid } : null, r = m.rotation.y;
       if (me) rig.round = { x: m.position.x + me.cx * Math.cos(r), z: m.position.z - me.cx * Math.sin(r), c: Math.cos(r), s: Math.sin(r), hl: me.len / 2 + 0.3, hw: me.wid / 2 + 0.3 };
       try {
         // the nozzle off its hook
@@ -186,7 +201,7 @@ async function fuelByNozzle(rig, v, pour, say = () => {}) {
         // (back on its hook; he stands before it)
         F.cap.position.set(0, 0, 0.036 * 1.6); F.cap.rotation.set(0, 0, 0);
         rig.home.attach(rig.nozzle); await fuelEase(rig.nozzle, rig.hook, rig.hookQ, 700);
-        fuelHoseShape(rig); clearKeloReach(fuelHandsAt); fuelHand.rig = null; rig.round = null; rig.busy = false;
+        fuelHoseShape(rig); clearKeloReach(fuelHandsAt); fuelHand.rig = null; rig.round = null; rig.busy = false; await fuelStepOff();
       }
       return poured;
     }

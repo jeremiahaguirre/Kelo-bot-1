@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 09:21 UTC: trial/eightythird 052835aa: aee27a5 (joined shadows ask a material once) and 58f5cde (door sensors) joined; the dump truck on Low is still +4.2 % ±1.2 at the same places (+3.6 % over all three series), over the 3 %. First suspect, also for BUG-321: the garage hall's oil change things (js/oilchange.js oilKitMake, oilStillOn) are made and joined once while he drives past, about 85 ms, and drawn as 60 to 80 loose pieces until then; main has neither. A series with the hall visited first runs.
+
 - 2026-12-23 09:19 UTC: BUG-321 BLOCKS the update: driving the pickup, trial against main, about +9 % Low and +10 % High with single frames up to 145 ms (dump truck 9 and 6 % lighter; both together Low +1.7, High +4.7 %). In drawing (renderWorld), in the trial without Driving #32's changes too. Their own branch costs +1.5 % Low, 0.0 % High (two copies of one build 2 % apart). Performance #9 looks for the join it came with.
 
 - 2026-12-23 09:18 UTC: ELECTRONICS FLOOR READY for a join of its own after the big update, own yes: fix/factory-line4 61b002eb (Electronics floor #10; contains fix/factory-line3): a whole board job live, 0 jumps while he is there, hands at most 14 cm off, BUG-309 and 300 cured, every lead and air line ends in a floor box; frame time on floor 2 High -0.6 to +1.7 %, Low -1.6 to +0.3 % (processor only), triangles +12 to 22 %; 120 affected files pass, full gates open. BUG-320 (the board jumps 2.5 m as he leaves) next, then BUG-270, 271, 289, 290.

@@ -143,6 +143,8 @@ function keloFloorAt(x, z) {
       if (dock !== null && dock > y) y = dock;
       const hall = typeof hallFloorAt === 'function' ? hallFloorAt(x, z) : null;
       if (hall !== null && hall > y) y = hall;
+      const line = typeof railFloorAt === 'function' ? railFloorAt(x, z) : null;   // (the railway's bank, js/railway.js)
+      if (line !== null && line > y) y = line;
       // (the drawn ground stays under a road, js/roads.js; a hair of the bare ground between the road's own corners is not
       // stood on, but a heap on the road, or the bridge over it, is)
       return road !== null && road > y - 0.05 ? road : y;
@@ -1991,25 +1993,25 @@ function buildCreationGroup(creation) {
           const pCol = new THREE.Color(p.color || creation.colorHex || '#38bdf8');
           const sx = p.sx || 0.5, sy = p.sy || 0.5, sz = p.sz || 0.5;
           let geo;
-          if (p.shape === 'sphere') geo = new THREE.SphereGeometry(sx * 0.6, 14, 14);
-          else if (p.shape === 'cylinder') geo = new THREE.CylinderGeometry(sx * 0.4, sz * 0.4, sy, 12);
-          else if (p.shape === 'cone') geo = new THREE.ConeGeometry(sx * 0.55, sy, 10);
-          else if (p.shape === 'torus') geo = new THREE.TorusGeometry(sx * 0.5, Math.max(0.06, sy * 0.15), 12, 24);
-          else if (p.shape === 'knot') geo = new THREE.TorusKnotGeometry(sx * 0.4, 0.07, 48, 8);
+          if (p.shape === 'sphere') geo = new THREE.SphereGeometry(sx * 0.6, 28, 18);
+          else if (p.shape === 'cylinder') geo = new THREE.CylinderGeometry(sx * 0.4, sz * 0.4, sy, 32);
+          else if (p.shape === 'cone') geo = new THREE.ConeGeometry(sx * 0.55, sy, 32);
+          else if (p.shape === 'torus') geo = new THREE.TorusGeometry(sx * 0.5, Math.max(0.06, sy * 0.15), 12, 40);
+          else if (p.shape === 'knot') geo = new THREE.TorusKnotGeometry(sx * 0.4, 0.07, 96, 10);
           else if (p.shape === 'octahedron') geo = new THREE.OctahedronGeometry(sx * 0.55, 0);
           else if (p.shape === 'dodecahedron') geo = new THREE.DodecahedronGeometry(sx * 0.55, 0);
           else if (p.shape === 'icosahedron') geo = new THREE.IcosahedronGeometry(sx * 0.55, 0);
           else if (p.shape === 'tetrahedron') geo = new THREE.TetrahedronGeometry(sx * 0.6, 0);
-          else if (p.shape === 'ring') geo = new THREE.RingGeometry(sx * 0.25, sx * 0.55, 24);
+          else if (p.shape === 'ring') geo = new THREE.RingGeometry(sx * 0.25, sx * 0.55, 48);
           else if (p.shape === 'lathe' && Array.isArray(p.profile)) {
-            geo = new THREE.LatheGeometry(p.profile.map(([r, y]) => new THREE.Vector2(r, y)), 24);
+            geo = new THREE.LatheGeometry(p.profile.map(([r, y]) => new THREE.Vector2(r, y)), 32);
           } else if (p.shape === 'extrude' && Array.isArray(p.outline)) {
             const outline = new THREE.Shape(p.outline.map(([x, y]) => new THREE.Vector2(x, y)));
             geo = new THREE.ExtrudeGeometry(outline, { depth: p.depth || 0.2, bevelEnabled: false });
             geo.translate(0, 0, -(p.depth || 0.2) / 2);
           } else if (p.shape === 'tube' && Array.isArray(p.path)) {
             const curve = new THREE.CatmullRomCurve3(p.path.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
-            geo = new THREE.TubeGeometry(curve, Math.max(16, p.path.length * 8), p.radius || 0.08, 8, false);
+            geo = new THREE.TubeGeometry(curve, Math.max(16, p.path.length * 8), p.radius || 0.08, 12, false);
           }
           else geo = new THREE.BoxGeometry(sx, sy, sz);
 
@@ -2668,7 +2670,13 @@ function pathOffGrid(p) {
       return p.x < PATH_MIN_X + 0.5 || p.x > PATH_MAX_X - 0.5 || p.z < PATH_MIN_Z + 0.5 || p.z > PATH_MAX_Z - 0.5;
     }
 function pathGridEdge(p) {
-      return { x: Math.max(PATH_MIN_X + 0.6, Math.min(PATH_MAX_X - 0.6, p.x)), z: Math.max(PATH_MIN_Z + 0.6, Math.min(PATH_MAX_Z - 0.6, p.z)) };
+      const e = { x: Math.max(PATH_MIN_X + 0.6, Math.min(PATH_MAX_X - 0.6, p.x)), z: Math.max(PATH_MIN_Z + 0.6, Math.min(PATH_MAX_Z - 0.6, p.z)) };
+      // (in a fence there: along the edge to the nearest open spot. Level with the north yard's fence every walk to beyond it gave up)
+      if (pointBlocked(e.x, e.z, p)) for (let d = PATH_CELL; d < 9; d += PATH_CELL) for (const s of [-1, 1]) {
+        const q = e.x !== p.x ? { x: e.x, z: e.z + s * d } : { x: e.x + s * d, z: e.z };
+        if (!pathOffGrid(q) && !pointBlocked(q.x, q.z, p)) return q;
+      }
+      return e;
     }
 // Paths only see obstacles, not the ground's slope, so between the valley and the land over the range
 // (the Workshop's north yard, the runway field) they go by the pass: up the east road behind the
@@ -3792,32 +3800,11 @@ function animateDiorama() {
           keloGroup.position.set(state.botPos.x, groundY, state.botPos.z);
           keloGroup.rotation.set(0, state.botRotY, 0);
           const arcLit = keloWeldPose(t), tip = keloWeldTipGlow ? keloWeldTipGlow.getWorldPosition(torchTipAt) : torchTipAt.set(state.botPos.x, groundY + 1.35, state.botPos.z);
-          weldingSparks.visible = arcLit;
-          if (keloWeldTipGlow) keloWeldTipGlow.visible = arcLit;
+          weldingSparks.visible = false;
           if (miningDebrisParticles) miningDebrisParticles.visible = false;
-          forgeArcLight.intensity = arcLit ? (1.5 + Math.random() * 2.0) * KELO_LIGHTING.lamps.forgeArc.intensity : 0;
-          forgeArcLight.position.copy(tip);
-
-          const sparkOriginX = tip.x, sparkOriginY = tip.y, sparkOriginZ = tip.z;
-
-          const posAttr = weldingSparks.geometry.attributes.position;
-          const vels = weldingSparks.userData.vels;
-          const w60 = dt * 60;
-          for (let i = 0; i < vels.length; i++) {
-            vels[i].life += 0.06 * w60;
-            if (vels[i].life >= 1) {
-              posAttr.setXYZ(i, sparkOriginX, sparkOriginY, sparkOriginZ);
-              vels[i].life = 0;
-            } else {
-              posAttr.setXYZ(
-                i,
-                posAttr.getX(i) + vels[i].vx * w60,
-                Math.max(groundY + 0.05, posAttr.getY(i) + (vels[i].vy - vels[i].life * 0.08) * w60),
-                posAttr.getZ(i) + vels[i].vz * w60
-              );
-            }
-          }
-          posAttr.needsUpdate = true;
+          forgeArcLight.intensity = 0;
+          // (the same small arc, light and sparks as at the welding table: js/weldlook.js)
+          if (arcLit && typeof weldRig !== 'undefined' && weldRig.built) weldRig.loose = { at: tip, kind: 'mig', floor: groundY + 0.02 };
         } else if (state.currentLocKey === 'cyber') {
           keloGroup.position.set(state.botPos.x, Math.max(groundY, 0.2), state.botPos.z);
           keloGroup.rotation.set(0, Math.PI, 0);

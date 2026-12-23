@@ -216,6 +216,8 @@ async function scooterRollOut(sc) {
       // (his walk stops up to 30 cm off it: a last small step, so that the bar is within his reach as he turns, 23 cm off before)
       if (typeof keloTween === 'function') await scooterStepTo(P);
       const from = { x: sc.x, z: sc.z }, k = { ...state.botPos }, grips = [m.userData.gripL, m.userData.gripR].filter(Boolean), v = new THREE.Vector3(), w = new THREE.Vector3();
+      state.moodTitle = 'Wheeling the e-scooter off its dock';
+      if (typeof renderAllUI === 'function') renderAllUI();
       const hold = () => { const h = keloGroup.position, p = grips.map(g => g.getWorldPosition(new THREE.Vector3())).sort((a, b) => v.copy(a).distanceTo(h) - w.copy(b).distanceTo(h))[0]; return p ? { l: null, r: p } : null; };
       if (grips.length) { choreReach(hold); await new Promise(r => setTimeout(r, 800)); }
       scooterBacking = { sc, m, from, k, bx, bz, far, got: 0 };

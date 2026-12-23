@@ -849,6 +849,11 @@ function keloClipStartPhase(cur, phase) {
       cur.t = 0;
       cur.sp = phase === 'loop' ? 0.9 + Math.random() * 0.22 : 1;
       if (clip.root) C.root.cap = true;
+      // Out of bed he faces the room: with the way he had come (toward the bed) he slid off backwards, his legs through the mattress
+      if (name === 'wakeBed' && C.last) {
+        const dx = state.botPos.x - C.last.x, dz = state.botPos.z - C.last.z;
+        if (Math.hypot(dx, dz) > 0.2) { state.botRotY = keloAnim.yaw = Math.atan2(dx, dz); keloAnim.yawVel = 0; keloAnim.turn = null; }
+      }
     }
 
 function keloClipStart(name) {

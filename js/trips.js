@@ -1158,6 +1158,15 @@ async function tripUnload(cargo, trailer, waterAt = null) {
       return true;
     }
 
+// Where he climbs out of the boat (over: beside its hull, where the water is shallower) and where he winches it in from (stand: p, or as much
+// further from the line it is drawn along as it reaches to the side, swinging round to the trailer's line on the way)
+function tripWinchSide(cargo, trailer, p) {
+      const at = { x: state.botPos.x, z: state.botPos.z }, dx = trailer.x - at.x, dz = trailer.z - at.z, len = Math.hypot(dx, dz) || 1, nx = -dz / len, nz = dx / len;
+      const off = (p.x - at.x) * nx + (p.z - at.z) * nz, s = off < 0 ? -1 : 1, more = Math.max(0, 3.7 - Math.abs(off)) * s;
+      const a = cargo.rotY || 0, sx = Math.sin(a), sz = Math.cos(a), deep = k => getAnalyticalGroundHeight(at.x + sx * 1.9 * k, at.z + sz * 1.9 * k), k = deep(-1) > deep(1) ? -1 : 1;
+      return { over: { x: at.x + sx * 1.9 * k, z: at.z + sz * 1.9 * k }, stand: { x: p.x + nx * more, z: p.z + nz * more } };
+    }
+
 async function tripSlide(cargo, from, to, b, ms) {
       // (brought round to the trailer's line as it goes, the shorter way: it lay the way he rowed in, and turned end for
       // end in one frame)
@@ -1409,9 +1418,13 @@ async function runHaulTrip(plan) {
         renderAllUI();
         await tripSleep(2500);
         if ((await driveVehicle(cargo, { x: rear.foot.x, z: Math.max(L.waterZ, rear.foot.z + 1) }, `Rowing the ${cp} back to the trailer`)) === false) return false;
+        // over the shallower side, and wades ashore beside the trailer (no jump from the boat
+        // to the beach. He dropped through its floor to the lake bed, walked out through the hull and stood where it was then winched over him)
+        const way = tripWinchSide(cargo, trailer, { x: L.x + 2.2, z: L.shoreZ + 0.7 });
         state.riding = null; state.ridingSpeed = 1; state.ridingMode = null;
-        // he wades ashore beside the trailer (no jump from the boat to the beach)
-        if (!(await keloGoTo({ x: L.x + 2.2, z: L.shoreZ + 0.7 }))) return tripStop(`I can't get back up the beach to the ${trp} from here.`);
+        vehClimbStart(cargo, 'out', state.botPos, way.over); await vehWaitClimb();
+        state.targetPos = { ...state.botPos };
+        if (!(await keloGoTo(way.stand))) return tripStop(`I can't get back up the beach to the ${trp} from here.`);
         if ((await tripLoad(cargo, trailer)) === false) return tripStop(`I couldn't winch the ${cp} back onto the ${trp}.`);
         await tripStrap(trailer, true);
         if ((await tripDrive(tow, [{ x: L.x, z: L.pullOutZ }], `Pulling the ${cp} out of the water`)) === false) return tripStop(`I can't get over to the ${tp} from here, so the trip stops here.`);

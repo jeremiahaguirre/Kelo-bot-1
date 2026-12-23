@@ -399,7 +399,7 @@ async function fuelDriveTo(v, p, label) {
       }
       return Math.hypot(v.x - p.x, v.z - p.z) <= 4;
     }
-function fuelPlain(v) { return String(v.name).replace(/^(an?|the)\s+/i, ''); }
+function fuelPlain(v) { return String(v.name).replace(/^(an?|the)\s+/i, '').replace(/ with .*$/, ''); }   // ("180 hp row-crop tractor", not all it comes with)
 function fuelTankL(v) { const S = typeof vehicleFuelSpec === 'function' ? vehicleFuelSpec(v) : null; return S ? S.tankL : 100; }   // (js/vehicles.js VEHICLE_FUEL)
 function fuelNeedL(v) { return Math.max(0, (100 - fuelLeft(v)) / 100 * fuelTankL(v)); }
 function fuelPour(v, litres) { v.fuel = Math.min(100, Math.round((fuelLeft(v) + litres / fuelTankL(v) * 100) * 1000) / 1000); }
@@ -765,7 +765,8 @@ function fuelDepotQueue(fuel, wanted = null) {
       if (!fuelDepotNext(fuel)) return;
       doWhenFree(async () => {
         const v = fuelDepotNext(fuel);
-        if (!v) return;
+        // (one queued while he was at another: that one was enough for now)
+        if (!v || (!fuelWanted.has(v.id) && Date.now() < fuelRestUntil)) return;
         fuelWanted.delete(v.id);
         const had = fuelLeft(v), ok = await fuelDepotRefuel(v, undefined, { trips: FUEL_AUTO_CANS });
         if (!ok && !(fuelLeft(v) >= 25 && fuelLeft(v) > had) && typeof coolDownActivity === 'function') coolDownActivity('depot:' + v.id);

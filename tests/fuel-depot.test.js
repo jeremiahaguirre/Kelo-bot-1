@@ -144,6 +144,8 @@ describe('an empty tank is known before he climbs in', () => {
     const r = await run(empty(ctx()), `
       for (let i = 0; i < 6; i++) state.vehicles.push({ id: 't' + i, name: 'A dump truck', x: 30 + i * 9, z: 0, rotY: 0, fuel: 0 });
       let auto = 0; for (let i = 0; i < 20; i++) { fuelDepotTick(); auto += await runJobs(); }
+      // (one queued while he was at the first is left too)
+      fuelRestUntil = 0; fuelDepotTick(); fuelRestUntil = Date.now() + 1000; await runJobs(); fuelRestUntil = Date.now() + FUEL_REST_MS;
       const v = state.vehicles[4]; readyToOperate(v.name, v); await runJobs();
       return { auto, full: state.vehicles.filter(x => fuelLeft(x) > 99).length, wanted: Math.round(fuelLeft(v)) };
     `);

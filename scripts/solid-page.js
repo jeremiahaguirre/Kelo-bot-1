@@ -2,12 +2,13 @@
 // Nothing here reads the game's own lists of what is solid (worldObstacles, wsObstacles): it measures triangles.
 //   body    a capsule along his trunk (hips to shoulders, as thick as his waist) and one along each thigh and shin, at the
 //           places his joints are drawn this frame. From 0.35 u over his soles up: what is lower he steps over. Not his
-//           arms, hands, head, feet, nor what he carries.
+//           head, feet, nor what he carries.
+//   arms    forearms and hands while he walks, a number of their own (S.arms), never in the seconds of his body.
 //   things  every mesh drawn and every copy of an instanced one, by its own triangles (a tree of boxes per shape).
 // window.__solid: { hits, frames, ... }; __solid.frame(ms) once after every frame.
 (() => {
   const S = window.__solid = { hits: new Map(), frames: 0, walked: 0, tol: 0.048, veh: new Map(), step: '', skipNames: {}, cost: 0 };
-  const U = 1.6, FOOT = 0.35, R_TRUNK = 0.18, R_THIGH = 0.09, R_SHIN = 0.06;
+  const U = 1.6, FOOT = 0.35, R_TRUNK = 0.18, R_THIGH = 0.09, R_SHIN = 0.06, R_ARM = 0.055;
   // --- a tree of boxes over a shape's triangles
   const trees = new WeakMap();
   function build(tri) {   // tri: Float32Array, 9 numbers a triangle
@@ -129,6 +130,8 @@
       for (const c of o.children) go(c);
     })(scene);
     for (const it of out) { it.name = path(it.o); const p = PASS.find(q => q[0].test(it.name)), mt = Array.isArray(it.o.material) ? it.o.material[0] : it.o.material; let up = it.o, said = null; while (up && !said) { said = up.userData && (up.userData.solidPass || (up.userData.natureModel === 'reeds' && 'reeds bend aside') || (/^(grass|flowers)$/.test(up.userData.fx) && 'soft plants bend aside')); up = up.parent; } if (p) it.pass = p[1]; else if (it.o.userData.gravity !== undefined && it.o.userData.life !== undefined) it.pass = 'drops and splinters in the air'; else if (/^(grass|flowers)$/.test(it.o.userData.fx || '')) it.pass = 'soft plants bend aside'; else if (said || mt.userData.solidPass) it.pass = said || mt.userData.solidPass; else if (mt.userData.seasonal) it.pass = "a tree's crown: twigs and needles give way"; else if (it.i < 0 && isGround(it.o)) it.pass = 'the ground itself: he walks on it, and wades where snow lies on it'; }
+    // (rings that spread on the lake round him as he swims: flat, see-through, lying on the water)
+    for (const it of out) if (!it.pass && it.geo.type === 'RingGeometry') { const mt = Array.isArray(it.o.material) ? it.o.material[0] : it.o.material, y = it.m ? it.m.elements[13] : it.o.matrixWorld.elements[13]; if (mt.transparent && !(it.geo.boundingBox || (it.geo.computeBoundingBox(), it.geo.boundingBox)).max.z && Math.abs(y - WATER_LEVEL) < 0.15) it.pass = 'a ripple on the water'; }
     return out.filter(it => { if (it.pass) S.skipNames[it.name] = it.pass; return !it.pass; });
   }
   // (the big sheets with no name: wide, and laid flat)
@@ -194,7 +197,7 @@
     const t0 = S.real(); S.frames++;
     if (typeof keloGroup === 'undefined' || !keloGroup || keloGroup.visible === false) return;
     const px = keloGroup.position.x, pz = keloGroup.position.z, moved = last.x === null ? 0 : Math.hypot(px - last.x, pz - last.z); last.x = px; last.z = pz; if (moved < 3) S.walked += moved;
-    place(px);
+    place(px); if (S.off) { listAt = -9; return; }   // (a part looks for a place to put him down: nothing is counted)
     if (S.frames - listAt >= 8 || moved > 0.5) { items = gather(px, pz, 1.6); listAt = S.frames; }
     const body = S.body(), ride = state.riding && typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[state.riding] : null;
     const bent = Math.max(J.lh.y, J.rh.y) - Math.min(J.lf.y, J.rf.y) < KELO_LEG_Y * 0.72, lying = J.up.y < 0.6;
@@ -214,10 +217,23 @@
       if (!/^(seated|lying|boarding|on stairs)/.test(how)) event('he', px, pz, deep, ms, S.step);
       h.ms += ms; if (deep > h.deep) { h.deep = deep; h.part = part; h.at = [px, keloGroup.position.y, pz].map(v => +v.toFixed(2)); h.doing = String(state.moodTitle || '').slice(0, 60); }
     }
+    arms(ms);
     vehicles(ms);
     last.y = keloGroup.position.y;
     S.cost += S.real() - t0;
   };
+  // His forearms and hands while he walks (at work they are meant to be on things): each frame with one of them over 3 cm deep in a thing once
+  S.arms = { walking: 0, ms: 0, things: new Map() };
+  const A1 = V(), A2 = V();
+  function arms(ms) {
+    if (state.riding || !(typeof indoorTrip !== 'undefined' && indoorTrip.active ? indoorTrip.path : typeof keloSim !== 'undefined' && keloSim.walking)) return;
+    S.arms.walking += ms; let any = false; const held = typeof carriedObject !== 'undefined' && carriedObject;
+    for (const [E, H] of [[keloLeftElbow, keloLeftHand], [keloRightElbow, keloRightHand]]) { E.getWorldPosition(A1); H.localToWorld(A2.set(0, -KELO_PALM, 0));
+      for (const it of items) { const d = depth(it, A1, A2, R_ARM); if (d <= S.tol || under2(it.o, keloGroup) || (held && under2(it.o, held))) continue;
+        let q = it.o, own = false; while (q && !own) { own = !q.visible || Boolean(q.userData && (q.userData.heldTool || q.userData.grips || q.userData.grip)) || /^(heatGlove|glass_tool_|glove)/.test(q.name || ''); q = q.parent; } if (own) continue;
+        any = true; const c = it.box.getCenter(new THREE.Vector3()), k = (it.name || 'unnamed ' + it.geo.type) + ' @' + c.x.toFixed(1) + ',' + c.z.toFixed(1), l = S.arms.things.get(k) || { ms: 0, d: 0 }; l.ms += ms; if (d > l.d) { l.d = d; l.at = [keloGroup.position.x, keloGroup.position.z].map(v => +v.toFixed(2)); l.step = S.step; } S.arms.things.set(k, l); } }
+    if (any) S.arms.ms += ms;
+  }
   // --- vehicles: chords straight through what is drawn of each, from side to side and from end to end, drawn in by 3 cm at
   // both ends (its own shape as it was when first seen; a boom or a bed that has moved since is not followed). A chord that
   // meets a face of anything else is a touch deeper than 3 cm. Only vehicles that move this frame; the one it tows, and
@@ -297,5 +313,5 @@
   S.events = new Map();
   const event = (who, x, z, cm, ms, step) => { const now = S.frames; let e = S.events.get(who); if (!e || now - e.last > 30 || Math.hypot(x - e.x, z - e.z) > 6) { if (e) S.done.push(e); S.events.set(who, e = { who, x, z, ms: 0, cm: 0, last: -1, step }); } e.x = x; e.z = z; e.cm = Math.max(e.cm, cm); if (e.last !== now) { e.ms += ms; e.last = now; } };
   S.done = []; S.event = event;
-  S.report = () => ({ frames: S.frames, walked: +(S.walked / U).toFixed(0), rolled: Object.fromEntries(Object.entries(S.rolled).map(([k, d]) => [k, Math.round(d / U)])), costMs: +(S.cost / Math.max(1, S.frames)).toFixed(2), passed: S.skipNames, events: S.done.concat([...S.events.values()]).map(e => ({ who: e.who, at: [+e.x.toFixed(1), +e.z.toFixed(1)], s: +(e.ms / 1000).toFixed(2), cm: +(e.cm / U * 100).toFixed(1), step: e.step })), hits: [...S.hits.values()].map(h => ({ ...h, cm: +(h.deep / U * 100).toFixed(1), s: +(h.ms / 1000).toFixed(2) })) });
+  S.report = () => ({ arms: { walking: +(S.arms.walking / 1000).toFixed(1), s: +(S.arms.ms / 1000).toFixed(2), things: [...S.arms.things].map(([what, l]) => ({ what, s: +(l.ms / 1000).toFixed(2), cm: +(l.d / U * 100).toFixed(1), at: l.at, step: l.step })).sort((a, b) => b.s - a.s).slice(0, 40) }, frames: S.frames, walked: +(S.walked / U).toFixed(0), rolled: Object.fromEntries(Object.entries(S.rolled).map(([k, d]) => [k, Math.round(d / U)])), costMs: +(S.cost / Math.max(1, S.frames)).toFixed(2), passed: S.skipNames, events: S.done.concat([...S.events.values()]).map(e => ({ who: e.who, at: [+e.x.toFixed(1), +e.z.toFixed(1)], s: +(e.ms / 1000).toFixed(2), cm: +(e.cm / U * 100).toFixed(1), step: e.step })), hits: [...S.hits.values()].map(h => ({ ...h, cm: +(h.deep / U * 100).toFixed(1), s: +(h.ms / 1000).toFixed(2) })) });
 })();

@@ -1252,7 +1252,11 @@ function keloAtVehicle(v) {
       if (state.riding === v.id) return true;
       const b = boardingSpot(v), door = Math.hypot(b.x - v.x, b.z - v.z);
       // (by distance: a door spot inside a building counts as reached at the building's door, arrivalRadius, far away)
-      if (Math.hypot(state.botPos.x - b.x, state.botPos.z - b.z) <= 0.9) return true;
+      const off = Math.hypot(state.botPos.x - b.x, state.botPos.z - b.z);
+      if (off <= 0.9) return true;
+      // (a boat's shore spot with its own hull lying over it: as near as his body gets to that is there, js/solid.js. He stopped 1.7 u
+      // from it, walked up three times and gave the boat trip up)
+      if (vehicleTypeFor(v.name)?.mode === 'water' && typeof arrivalNear === 'function' && off <= Math.min(2.8, arrivalNear(b))) return true;
       return Math.hypot(state.botPos.x - v.x, state.botPos.z - v.z) <= Math.min(KELO_MOUNT_REACH, door);
     }
 // Walk up to it (a blocked or timed-out walk is tried again, a few times). True once he is beside it.
@@ -1614,7 +1618,7 @@ async function driveVehicleRun(v, target, label, opts = {}) {
         if (state.riding) return false;
       }
       if (type.kind === 'scooter' && !seated && !state.riding && typeof scooterRollOut === 'function' && Math.hypot(v.x - SCOOTER_DOCK.x, v.z - SCOOTER_DOCK.z) < 0.4) {
-        state.moodTitle = 'Wheeling the e-scooter off its dock';
+        state.moodTitle = 'Walking to the e-scooter';   // (it is wheeled off once he stands by it: js/escooter.js)
         renderAllUI();
         v.plugged = false;
         scooterDockShow(v);

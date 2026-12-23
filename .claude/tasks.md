@@ -403,6 +403,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-306 (Vehicle looks #5) On his way to the helicopter and in the pre-flight round other errands overwrite his walking target (js/seasons.js snow look-up, learning the scooter, found places): 2 of 5 runs unfinished after 400 s. How often in real play, and whether on main: not measured. Play check #2.
 - [ ] BUG-307 (Airplane #9, live too, LA unlocked) A goal on the ground just off the walk grid beside the rail bridge, e.g. Yard Street (90, -106), gets a route over the bridge's deck 12 u away: the pickup goes through the parapet and its height jumps 6.6 u. From the code: drvChainNearest in js/driving.js takes an elevated road as the nearest. Driving #32.
 - [ ] BUG-308 (Solid LA and farm #6) Plough, disc and drill still snap into their row when he sets them back (no room to turn on the apron); drill, header and sprayer are backed up to exactly. After the update. Solid LA and farm #6.
+- [ ] BUG-309 (Electronics floor #10, old models too) At the laser cutter his hands are up to 109 cm from their target for a few frames (median 3 cm). Electronics floor #10.
 - [ ] BUG-234 [seen, Skins B #1, on fix/skins and fix/skins-b only] skinlib bury() leaves a fully buried object in the file ("o.017"), and keloSkinPutOn then throws (js/kelo-model.js:348). Owner: Skins #5. CURED on fix/skins with a test (Skins #5).
 
 **On branches, not on main (fix before their merge)**

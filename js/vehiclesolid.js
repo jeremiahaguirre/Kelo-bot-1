@@ -566,7 +566,7 @@ function vsAheadCap(speed) {
     }
 if (typeof manApproach === 'function') {
   const vsBaseApproach = manApproach;
-  manApproach = function (p) { return Math.min(vsBaseApproach(p), vsAheadCap(keloMotion.speed || 0)); };
+  manApproach = function (p) { return Math.min(vsBaseApproach(p), vsAheadCap(keloMotion.speed || 0), state.ridingMode === 'water' && typeof boatCap === 'function' ? boatCap(p) : Infinity); };
 }
 // Held: it waits for what moves; for what stands there it drops the manoeuvre, or backs off, and plans anew with it in the list
 function vsStopped(v, hit, traj) {

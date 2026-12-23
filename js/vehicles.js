@@ -2094,7 +2094,7 @@ function boatPierStanding() {
     }
 // Round what floats or stands in the water ahead (Ogopogo, a moored boat, a buoy, a pile): boats go straight, and rowed up to it, stopped
 // and never came on. The next point to row for: the target itself, or the first corner of the shortest way round it
-const BOAT_AHEAD = 16, BOAT_BY = { near: 3.3, round: [3.7, 6] }, boatSteer = { at: -1e9, id: null, key: '', p: null, back: null };
+const BOAT_AHEAD = 16, BOAT_BY = { near: 3.3, round: [3.7, 6] }, boatSteer = { at: -1e9, id: null, key: '', p: null, back: null, things: null };
 function boatThings(x, z, r) {   // (what one model draws is one thing: { x0, x1, z0, z1 })
       if (typeof vsReady !== 'function' || !vsReady()) return [];
       const own = [vehicleMeshes[state.riding], keloGroup], by = new Map();
@@ -2151,11 +2151,17 @@ function boatBackStep(p) {
       if (b.id !== state.riding || Math.hypot(p.x - b.x, p.z - b.z) >= BOAT_BACK.FAR) { B.back = null; B.at = -1e9; return null; }
       return { rev: true, rateCap: 0.05, creep: 0.8, hold: false };
     }
+// How fast he rows with something near: easy beside it, for at speed the boat turns too wide to follow its way round
+function boatCap(p) {
+      const B = boatSteer; if (B.id !== state.riding || !B.things) return Infinity;
+      let d = Infinity; for (const t of B.things) d = Math.min(d, Math.hypot(Math.max(t.x0 - p.x, 0, p.x - t.x1), Math.max(t.z0 - p.z, 0, p.z - t.z1)));
+      return Math.max(1.2, 1.2 + (d - BOAT_BY.near) * 0.6);
+    }
 function boatNextPoint(x, z, target) {
       const B = boatSteer, now = performance.now(), key = target.x.toFixed(1) + ',' + target.z.toFixed(1);
       if (B.id === state.riding && B.key === key && now - B.at < 250 && now >= B.at) return B.p || target;
-      const p = boatRoundPoint({ x, z }, target, boatThings(x, z, BOAT_AHEAD), (a, b) => getAnalyticalGroundHeight(a, b) < WATER_LEVEL - 0.3);
-      Object.assign(B, { at: now, id: state.riding, key, p: p === target ? null : p });
+      const things = boatThings(x, z, BOAT_AHEAD), p = boatRoundPoint({ x, z }, target, things, (a, b) => getAnalyticalGroundHeight(a, b) < WATER_LEVEL - 0.3);
+      Object.assign(B, { at: now, id: state.riding, key, p: p === target ? null : p, things });
       return p;
     }
 const BOAT_OGOPOGO = { x0: -5.7, x1: 17.7, z0: 26, z1: 28 };

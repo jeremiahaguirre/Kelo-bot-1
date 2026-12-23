@@ -526,7 +526,7 @@ function mergeStaticMeshes(root, skip = []) {
           const size = parts[0].attributes[n].itemSize;
           const arr = new Float32Array(parts.reduce((s, p) => s + p.attributes[n].count * size, 0));
           let off = 0;
-          parts.forEach(p => { const a = p.attributes[n]; for (let i = 0; i < a.count; i++) for (let k = 0; k < size; k++) arr[off++] = a.getComponent ? a.getComponent(i, k) : a.array[i * size + k]; });
+          parts.forEach(p => { const a = p.attributes[n], whole = a.array && !a.normalized && !a.isInterleavedBufferAttribute && a.array.length === a.count * size; if (whole) { arr.set(a.array, off); off += a.array.length; return; } for (let i = 0; i < a.count; i++) for (let k = 0; k < size; k++) arr[off++] = a.getComponent ? a.getComponent(i, k) : a.array[i * size + k]; });
           out.setAttribute(n, new THREE.BufferAttribute(arr, size, parts[0].attributes[n].normalized));
         });
         parts.forEach(p => p.dispose());

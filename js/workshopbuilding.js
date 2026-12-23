@@ -1355,21 +1355,21 @@ function wsMergeStatic(root, keep, keepTrees, least = 3) {
       const m4 = new THREE.Matrix4();
       byMat.forEach((list, mat) => {
         if (list.length < least) return;
-        const pos = [], nor = [], uv = [];
+        const pos = [], nor = [], uv = [], joined = L => { const all = new Float32Array(L.reduce((n, a) => n + a.length, 0)); let at = 0; for (const a of L) { all.set(a, at); at += a.length; } return all; };
         list.forEach(o => {
           const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
           m4.multiplyMatrices(inv, o.matrixWorld);
           g.applyMatrix4(m4);
-          pos.push(...g.attributes.position.array);
-          nor.push(...g.attributes.normal.array);
-          uv.push(...g.attributes.uv.array);
+          pos.push(g.attributes.position.array);
+          nor.push(g.attributes.normal.array);
+          uv.push(g.attributes.uv.array);
           g.dispose();
           o.parent.remove(o);
         });
         const geo = new THREE.BufferGeometry();
-        geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-        geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-        geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+        geo.setAttribute('position', new THREE.BufferAttribute(joined(pos), 3));
+        geo.setAttribute('normal', new THREE.BufferAttribute(joined(nor), 3));
+        geo.setAttribute('uv', new THREE.BufferAttribute(joined(uv), 2));
         const merged = new THREE.Mesh(geo, mat);
         merged.castShadow = list.some(o => o.castShadow);
         merged.receiveShadow = true;

@@ -28,3 +28,14 @@ test('BUG-353: the stairs\' handrail is made for these stairs', () => {
   const S = ask(`laExpansionOn = () => true; railBuildProfile(); const I = railHomeStationInfo(true); return { n: I.stairs.n, rise: I.stairs.rise, h: I.platformY - I.stairs.g };`);
   assert.ok(Math.abs(-lo * 1.6 - S.h) < 0.01, `its foot ${lo} m, the stairs ${S.h / 1.6} m`); assert.equal(S.n, 10);
 });
+test('LOOK-4: the mirror by the door is drawn only from in front of it, near, and in view', () => {
+  ctx.__three = require('three');
+  const r = ask(`const old = THREE; THREE = __three; Object.assign(houseMirror, { at: new THREE.Vector3(), m: new THREE.Matrix4(), view: new THREE.Frustum(), ball: new THREE.Sphere() });
+    houseMirror.mesh = { getWorldPosition: v => v.set(HOUSE.x + HOUSE_MIRROR.x, 2.38, HOUSE.z + 2.93) };
+    const V = (x, y, z) => new THREE.Vector3(x, y, z), was = [camera, scene], at = V(0, 0, 0); scene = scene || {};
+    const seen = (p, l) => { camera = new THREE.PerspectiveCamera(50, 1.6, 0.1, 500); camera.position.copy(p); camera.lookAt(l); return houseMirrorSeen(); };
+    const X = HOUSE.x + HOUSE_MIRROR.x, Z = HOUSE.z + 2.93, M = V(X, 2.38, Z);
+    laIsAway = () => false; const o = { front: seen(V(X + 1, 2.9, Z - 3), M), away: seen(V(X + 1, 2.9, Z - 3), V(X, 2.4, Z - 20)), outside: seen(V(X, 2.9, Z + 4), M), far: seen(V(X, 2.9, Z - 12), M) };
+    [camera, scene] = was; houseMirror.mesh = null; THREE = old; return o;`);
+  assert.deepEqual(r, { front: true, away: false, outside: false, far: false });
+});

@@ -756,7 +756,7 @@ function updateHouseLights(instant) {
 // It shows the room and Kelo as they are: the world drawn again from the eye behind the glass, through the glass's own rectangle and
 // no wider. Only while the camera is in front of it, near, and has it in view; otherwise nothing is drawn and it costs nothing.
 const HOUSE_MIRROR = { x: -1.375, y: 1.68, w: 0.8, h: 2.4, out: 0.0195, near: 9, far: 40 };   // the glass 0.50 x 1.50 m, its foot 0.30 m over the floor
-const HOUSE_MIRROR_LEVELS = { high: { px: 1024, every: 1 }, balanced: { px: 640, every: 2 }, fast: { px: 384, every: 3 } };
+const HOUSE_MIRROR_LEVELS = { high: { px: 1024, every: 2 }, balanced: { px: 640, every: 3 }, fast: { px: 384, every: 4 } };
 const houseMirror = { mesh: null, rt: null, cam: null, n: 0, draws: 0, at: new THREE.Vector3(), eye: new THREE.Vector3(), m: new THREE.Matrix4(), view: new THREE.Frustum(), ball: new THREE.Sphere() };
 function houseMirrorBuild(house, at) {
       const mat = new THREE.ShaderMaterial({ uniforms: { map: { value: null } },

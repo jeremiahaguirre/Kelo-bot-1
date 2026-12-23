@@ -106,6 +106,8 @@ describe('the Workshop floors\' looks', () => {
     runInCtx(ctx, `machineLook(__m, '${K}', __d)`);
     const tris = far => { m.userData.mlFar = far; ctx.wsSetModelLayer(m, false); const n = { near: 0, far: 0 }; m.traverse(o => { if (!o.isMesh || !(o.layers.mask & 1)) return; const t = o.geometry.index ? o.geometry.index.count / 3 : o.geometry.attributes.position.count / 3; if (o.userData.mlFar) n.far += t; else if (o.userData.mlNear) n.near += t; }); return n; };
     const near = tris(false), far = tris(true); assert.ok(near.near > 30000 && near.far === 0, JSON.stringify(near)); assert.ok(far.near === 0 && far.far > 500 && far.far < near.near / 5, JSON.stringify(far));
+    const stands = m.children.filter(o => o.userData.mlFar); assert.ok(stands.length <= 2, `the stand-in is ${stands.length} shapes, one draw each`);
+    m.traverse(o => { if (o.isMesh && (o.userData.mlFar || o.userData.mlNear)) assert.ok(o.userData.still && !o.matrixAutoUpdate, o.name); });
     const F = new THREE.Box3(); m.children.filter(o => o.userData.mlFar).forEach(o => { F.expandByObject(o, true); assert.equal(o.castShadow, false); assert.ok(o.userData.solidPass); }); ['x', 'y', 'z'].forEach(q => assert.ok(Math.abs(F.max[q] - was.max[q]) < 0.2 && Math.abs(F.min[q] - was.min[q]) < 0.2, `${q} ${F.min[q]}..${F.max[q]}, was ${was.min[q]}..${was.max[q]}`));
   });
   for (const k of ['waterjet', 'lom']) it(k + ': its lid is held shut and open, and the handle is where his hand goes', () => {

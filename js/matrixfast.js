@@ -20,6 +20,7 @@
       this.m = null; this.at = row; this.n = free; free += 10;
       this.o = o; this.p = o.position; this.q = o.quaternion; this.s = o.scale; this.children = o.children; this.kids = []; this.up = null; this.seen = -1; this.moved = 0;
       this.own = o.updateMatrix !== P.updateMatrix || Boolean(o.pivot); this.asks = this.own || o.updateMatrixWorld !== P.updateMatrixWorld;
+      this.still = o.userData.still === true && !this.asks;
     }
   };
   const know = o => { let K = kept.get(o); if (!K) kept.set(o, K = new Kept(o)); return K; };
@@ -57,6 +58,8 @@
       let C = k[i];
       if (C === undefined || C.o !== c[i]) k[i] = C = know(c[i]);
       if (C.up !== K) hang(C, K);
+      // (userData.still, said by whoever made it before it is hung up: it never moves on what it hangs on, so only that is looked at, and it itself every tenth time)
+      if (C.still && !whole && !f && C.moved && C.seen === K.moved) continue;
       if (!whole && !f && C.moved && !C.asks && C.seen === K.moved && !C.o.visible && C.o.userData.solidKept !== true) { if (place(C, false)) below(C, true); continue; }
       if (C.asks) C.o.updateMatrixWorld(f); else { const g = place(C, f) || f; if (C.children.length) below(C, g); else if (C.kids.length) C.kids.length = 0; }
     }

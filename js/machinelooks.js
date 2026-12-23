@@ -164,7 +164,7 @@ function mlApply(job, src) {
         const x = new THREE.Mesh(g, mat);
         // (in the walls' shade like the floor it stands on: the sun came through the roof onto every machine and burnt the white ones out)
         x.name = name; x.castShadow = casts && !n.fine && !n.flat && !mat.transparent; x.receiveShadow = true; x.matrixAutoUpdate = false;
-        Object.assign(x.userData, { mlLook: true, mlNear: true, noShadow: n.fine || n.flat || !casts });
+        Object.assign(x.userData, { mlLook: true, mlNear: true, still: true, noShadow: n.fine || n.flat || !casts });
         host.add(x);
       }, joined = new Map();
       src.traverse(o => {
@@ -215,10 +215,11 @@ function mlPaletteMat() {
       Object.assign(P.mat.userData, { keepMap: true, shared: true });
       return P.mat;
     }
-// Where a material's colour, roughness and metalness stand in the picture; null: it is full (the shape keeps the material itself)
+// Where a material's colour, roughness and metalness stand in the picture; null: it is full (the shape keeps the material itself).
+// (one with a picture, wood: the colour it has on the whole)
 function mlPaletteAt(m) {
       if (m.side !== THREE.FrontSide || m.vertexColors || (m.map && !m.userData.surfaceKey)) return null;
-      const P = ML_PALETTE, c = m.color.getHex(), v = [m.roughness, m.metalness].map(x => Math.round(Math.min(1, Math.max(0, x)) * 255)), k = c + '|' + v;
+      const P = ML_PALETTE, own = m.map && m.userData.surfaceOwn, S = m.roughnessMap && SURFACES[m.userData.surfaceKey], c = (own ? new THREE.Color(...own) : m.color).getHex(), v = [S ? S.rough : m.roughness, m.metalness].map(x => Math.round(Math.min(1, Math.max(0, x)) * 255)), k = c + '|' + v;
       if (!P.at.has(k)) {
         const i = P.at.size; if (i >= P.n * P.n) return null;
         mlPaletteMat();
@@ -247,7 +248,7 @@ function mlFarStand(m, list) {
       by.forEach((parts, mat) => {
         const x = new THREE.Mesh(mlJoined(parts), mat);
         x.name = 'far'; x.castShadow = false; x.receiveShadow = true; x.matrixAutoUpdate = false; x.layers.set(1);
-        Object.assign(x.userData, { mlLook: true, mlFar: true, noShadow: true, solidPass: 'the plain stand-in of a machine seen from far off' });
+        Object.assign(x.userData, { mlLook: true, mlFar: true, still: true, noShadow: true, solidPass: 'the plain stand-in of a machine seen from far off' });
         m.add(x);
       });
     }

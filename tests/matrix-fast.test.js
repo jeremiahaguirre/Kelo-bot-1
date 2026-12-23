@@ -46,3 +46,9 @@ test('asked for its matrix while it is turned for a moment, and turned back: it 
   const T = await load(), root = new T.Scene(), a = new T.Group(), b = new T.Group(); root.add(a); a.add(b); b.position.x = 1; root.updateMatrixWorld();
   b.position.x = 9; b.updateMatrix(); b.position.x = 1; a.position.x = 2; root.updateMatrixWorld(); same(T, root, 'its parent moved'); assert.strictEqual(b.matrixWorld.elements[12], 3);
 });
+test('what says it never moves on its own: it goes along with what it hangs on in the same frame, and is not looked at in between', async () => {
+  const T = await load(), root = new T.Scene(), a = new T.Group(), b = new T.Group(), x = () => b.matrixWorld.elements[12]; b.matrixAutoUpdate = false; b.matrix.makeTranslation(1, 0, 0); b.userData.still = true; root.add(a); a.add(b);
+  root.updateMatrixWorld(); assert.strictEqual(x(), 1, 'new'); for (let i = 0; i < 25; i++) { a.position.x = i; root.updateMatrixWorld(); assert.strictEqual(x(), i + 1, 'carried'); }
+  const c = new T.Group(); c.position.x = 50; root.add(c); c.add(b); root.updateMatrixWorld(); assert.strictEqual(x(), 51, 'hung on something else');
+  b.matrix.elements[12] = 3; let n = 0; do { root.updateMatrixWorld(); n++; } while (x() !== 53 && n < 20); assert.ok(n <= 10, 'moved after all: by the tenth time'); b.matrix.elements[12] = 4; assert.strictEqual(b.getWorldPosition(new T.Vector3()).x, 54, 'right when asked');
+});

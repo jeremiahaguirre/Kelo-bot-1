@@ -33,6 +33,9 @@ function siteSnowHolds(x, z) { return z < siteShoreZ(x) + 0.3 ? 1 - siteNewBeach
 // How much the broad valley roll applies: none in and close round the town, the campus and the north
 // yard (their buildings and every spot in them keep the ground they always had), full 40 units out
 function siteRollWeight(x, z) {
+      // (46 units from each: all of it, without a square root)
+      const far = b => x <= b.minX - 46 || x >= b.maxX + 46 || z <= b.minZ - 46 || z >= b.maxZ + 46;
+      if (far(SITE.town) && far(SITE.campus) && far(SITE.northYard)) return 1;
       const boxDist = b => Math.hypot(Math.max(0, b.minX - x, x - b.maxX), Math.max(0, b.minZ - z, z - b.maxZ));
       const d = Math.min(boxDist(SITE.town), boxDist(SITE.campus), boxDist(SITE.northYard));
       return siteSmooth((d - 6) / 40);
@@ -76,7 +79,7 @@ function siteNaturalHeight(x, z) {
       // (the corner where two ranges meet takes a little of both, so it reads as one hillside)
       const both = Math.min(siteHillRise(dW), hN) * 0.25;
       // ridges and gullies on the hills, growing with height
-      const ridges = (Math.sin(x * 0.045 + 0.6) * Math.cos(z * 0.04) * 0.6 + Math.abs(Math.sin(x * 0.11 + z * 0.07)) * 0.4 - 0.2)
+      const ridges = rise + both === 0 ? 0 : (Math.sin(x * 0.045 + 0.6) * Math.cos(z * 0.04) * 0.6 + Math.abs(Math.sin(x * 0.11 + z * 0.07)) * 0.4 - 0.2)
         * Math.min(1, (rise + both) / 14) * 4.5;
       h += rise + both + ridges;
       // single hills (SITE.terrain.hills)

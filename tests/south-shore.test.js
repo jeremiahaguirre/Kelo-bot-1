@@ -55,8 +55,8 @@ describe('The shore south of the Workshop', () => {
   });
   it('the ice pictures close on themselves: no seam, no tiles (BUG-253)', () => {
     const src = require('fs').readFileSync(require('path').join(__dirname, '../js/weather.js'), 'utf8');
-    runInCtx(ctx, src.match(/function iceBigTexture\(\)[\s\S]*?\n    }\n/)[0] + src.match(/function iceRandom[^\n]*/)[0]);
-    const r = q(`(() => { const t = iceBigTexture().image, N = t.width, at = (i, j, c) => t.data[((j % N) * N + i % N) * 4 + c]; const out = []; for (let c = 0; c < 4; c++) { let seam = 0, inner = 0; for (let k = 0; k < N; k++) { seam = Math.max(seam, Math.abs(at(N - 1, k, c) - at(N, k, c)), Math.abs(at(k, N - 1, c) - at(k, N, c))); inner = Math.max(inner, Math.abs(at(100, k, c) - at(101, k, c)), Math.abs(at(k, 100, c) - at(k, 101, c))); } out.push([seam, inner]); } return out; })()`);
+    runInCtx(ctx, src.match(/const iceBig = [\s\S]*?(?=if \(typeof keloEveryFrame)/)[0] + src.match(/function iceBigTexture\(\)[\s\S]*?\n    }\n/)[0] + src.match(/function\* iceBigSteps\([\s\S]*?\n    }\n/)[0] + src.match(/function iceRandom[^\n]*/)[0]);
+    const r = q(`(() => { const tex = iceBigTexture(); iceBigReady(true); const t = tex.image, N = t.width, at = (i, j, c) => t.data[((j % N) * N + i % N) * 4 + c]; const out = []; for (let c = 0; c < 4; c++) { let seam = 0, inner = 0; for (let k = 0; k < N; k++) { seam = Math.max(seam, Math.abs(at(N - 1, k, c) - at(N, k, c)), Math.abs(at(k, N - 1, c) - at(k, N, c))); inner = Math.max(inner, Math.abs(at(100, k, c) - at(101, k, c)), Math.abs(at(k, 100, c) - at(k, 101, c))); } out.push([seam, inner]); } return out; })()`);
     for (const [seam, inner] of r) assert.ok(seam <= inner * 1.8 + 2, `a step of ${seam} at the seam, ${inner} inside`);
     assert.ok(!/repeat\.set/.test(src.slice(src.indexOf('// Lake ice'), src.indexOf('function buildIceSheet'))), 'no picture laid out in rows');
   });

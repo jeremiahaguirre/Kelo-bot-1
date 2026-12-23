@@ -250,7 +250,7 @@ function loadRealModelFile(entry) {
     }
 
 function startRealModelLoads() {
-      while (realModelLoading < REAL_MODEL_LOADS_AT_ONCE && realModelQueue.length) {
+      while (realModelLoading < (typeof modelLoadsAtOnce === 'function' ? modelLoadsAtOnce(REAL_MODEL_LOADS_AT_ONCE) : REAL_MODEL_LOADS_AT_ONCE) && realModelQueue.length) {
         realModelLoading++;
         realModelQueue.shift()();
       }

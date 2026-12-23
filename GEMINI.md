@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 01:58 UTC: the weekly usage limit stopped all machines at about 01:40 UTC; it is lifted (a machine's own counter read 0 % at 01:56), Jeremiah: "Resume". All eleven told to carry on.
+
 - 2026-12-23 01:45 UTC: trial/sixtyeighth 0d5b6863, the coordinator's full gates: 3291 pass, 0 fail, 0 skipped; build:site 80.3 MB, build:web 61.3 MB; smoke 161 models, 0 page errors; old save ok; first 20 s in play on High: 0 frames of 100 ms or more (worst 95). Still off live: frame time of js/solid.js against main (Solid world #3), BUG-256, the vehicle fix.
 
 - 2026-12-23 01:40 UTC: skins: the close look at all 30 is done and its flaws are cured (fix/skins 566a082; .claude/handoffs/fix-skins/close-look-before-after.jpg, looked at by the coordinator, sent to Jeremiah). Skins #9 does the last checks (frame cost, old saves, changing skins, phone, cab, welding hood) and the full gates.

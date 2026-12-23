@@ -80,28 +80,14 @@ function buildScooterDock3D() {
       beacon.position.set(0, 1.05, postZ + 0.1);
       g.add(bar, beacon);
 
-      // Two charging cables: hooked (when riding/unplugged) vs plugged into deck port
-      const hookedCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(0.09, 0.85, postZ + 0.06),
-        new THREE.Vector3(0.16, 0.56, postZ + 0.12),
-        new THREE.Vector3(0.11, 0.48, postZ + 0.06),
-        new THREE.Vector3(0.09, 0.72, postZ + 0.09)
-      ]);
-      const cableHooked = new THREE.Mesh(new THREE.TubeGeometry(hookedCurve, 14, 0.016, 6, false), rubber);
-      g.add(cableHooked);
-
-      const pluggedCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(0.09, 0.85, postZ + 0.06),
-        new THREE.Vector3(0.18, 0.46, postZ + 0.24),
-        new THREE.Vector3(0.15, 0.22, 0.0),
-        new THREE.Vector3(0.12, 0.17, 0.05)
-      ]);
-      const cablePlugged = new THREE.Mesh(new THREE.TubeGeometry(pluggedCurve, 18, 0.016, 6, false), rubber);
-      const plug = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.04, 0.07), stripe);
-      plug.position.set(0.12, 0.17, 0.05);
-      g.add(cablePlugged, plug);
-
-      g.userData = { bar, beacon, cableHooked, cablePlugged, plug };
+      // One charging cable from the post, its plug in the holder on the post or in the deck's port, on the side he comes from (BUG-246:
+      // it is his hand that takes it from the one to the other, scooterCableTo)
+      const holder = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.1, 0.08), dark);
+      holder.position.set(-0.125, 0.62, postZ + 0.03);
+      const cable = new THREE.Mesh(new THREE.BufferGeometry(), rubber);
+      const plug = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.04, 0.05), stripe);
+      g.add(holder, cable, plug);
+      g.userData = { bar, beacon, cable, plug, postZ, k: null, moving: false };
       scene.add(g);
       scooterDockGroup = g;
 
@@ -128,9 +114,37 @@ function scooterDockShow(v) {
         u.beacon.material.emissive.setHex(ch < 25 ? 0xf59e0b : 0x22c55e);
         u.beacon.material.emissiveIntensity = plugged ? 1.3 : 0.3;
       }
-      if (u.cableHooked) u.cableHooked.visible = !plugged;
-      if (u.cablePlugged) u.cablePlugged.visible = plugged;
-      if (u.plug) u.plug.visible = plugged;
+      if (u.plug && !u.moving && u.k !== (plugged ? 1 : 0)) scooterCableAt(plugged ? 1 : 0);
+    }
+// The plug on its way from the holder on the post (0) to the scooter's port (1), the cable hanging from the post to it
+function scooterPlugAt(k) {
+      const z = scooterDockGroup.userData.postZ, a = [-0.185, 0.62, z + 0.03], b = [-0.17, 0.17, -0.2], out = Math.sin(Math.PI * k);
+      return new THREE.Vector3(a[0] + (b[0] - a[0]) * k - 0.16 * out, a[1] + (b[1] - a[1]) * k + 0.05 * out, a[2] + (b[2] - a[2]) * k);
+    }
+function scooterCableAt(k) {
+      const u = scooterDockGroup.userData, P = scooterPlugAt(k), A = new THREE.Vector3(-0.1, 0.9, u.postZ + 0.06), T = P.clone().add(new THREE.Vector3(-0.05, -0.01, 0)), d = A.distanceTo(T), sag = Math.max(0, 1.25 - d) * 0.45;
+      const at = (t, down) => { const q = A.clone().lerp(T, t); q.x -= 0.05 * Math.sin(Math.PI * t); q.y = Math.max(0.075, q.y - down); return q; };
+      u.k = k;
+      u.plug.position.copy(P);
+      u.cable.geometry.dispose();
+      u.cable.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([A, at(0.25, sag * 0.8), at(0.5, sag), at(0.75, sag * 0.8), T]), 22, 0.016, 6, false);
+    }
+// He kneels between the post and the scooter, takes the plug and puts it in (or takes it out and hangs it up). False when he cannot get there
+async function scooterCableTo(sc, on) {
+      const g = scooterDockGroup, u = g && g.userData, D = SCOOTER_DOCK, to = on ? 1 : 0;
+      if (!u || !u.plug || u.k === to || u.moving || typeof maintLiftTake !== 'function' || typeof keloTween !== 'function' || !keloGroup) return true;
+      const hold = () => ({ l: null, r: g.localToWorld(u.plug.position.clone()) }), P = { x: D.x - 0.66, z: D.z - 0.52, face: Math.PI / 2, low: true, hands: hold };
+      u.moving = true;
+      try {
+        if (!(await maintLiftTake(P, 'the charging cable'))) return false;
+        await keloTween(1300, k => scooterCableAt(on ? k * k * (3 - 2 * k) : 1 - k * k * (3 - 2 * k)));
+        scooterCableAt(to);
+        sc.plugged = Boolean(on);
+        u.moving = false;
+        scooterDockShow(sc);
+        await new Promise(r => setTimeout(r, 250));
+        return true;
+      } finally { await maintLiftLeave(P); u.moving = false; }
     }
 
 // A ride is only taken with charge for it and for the way back to the dock afterwards (burnFuel uses
@@ -195,6 +209,8 @@ async function scooterPushHome(sc) {
         state.speechBubble = 'Battery\'s flat. I\'ll wheel it home to the dock: it rolls fine with the motor off.';
         state.moodTitle = 'Wheeling the e-scooter home to its dock';
         if (!(await scooterWheelIn(sc))) return false;
+        state.moodTitle = 'Plugging the e-scooter in';
+        if (!(await scooterCableTo(sc, true))) return false;
       } finally {
         scooterPushing = null;
         state.isBusy = false;

@@ -1596,6 +1596,13 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       await vehWaitClimbedOut();
       // (seated: he is in the seat already, left there by a drive with stayIn: no walking up to it, no climbing in)
       const seated = Boolean(opts && opts.seated && state.riding === v.id);
+      // (the e-scooter at its dock: the plug out first, and up on its holder, by hand)
+      if (type.kind === 'scooter' && v.plugged && !state.riding && typeof scooterCableTo === 'function') {
+        state.moodTitle = 'Unplugging the e-scooter';
+        renderAllUI();
+        if (!(await scooterCableTo(v, false))) return keloCantReach(v);
+        if (state.riding) return false;
+      }
       const board = seated ? { x: state.botPos.x, z: state.botPos.z } : boardingSpot(v);
       state.targetPos = board;
       if (!seated) state.moodTitle = `Walking to the ${v.name.replace(/^(an?|the)\s+/i, '')}`;
@@ -1876,6 +1883,8 @@ async function returnVehicleHome(v) {
           const near = p => Math.hypot(v.x - p.x, v.z - p.z) <= 6;
           if (Math.hypot(v.x - bay.x, v.z - bay.z) > 4) for (const e of [0, 2.5, -2.5]) { await driveVehicle(v, { x: behind.x + e, z: behind.z }, `Parking the ${v.name.replace(/^(an?|the)\s+/i, '')} at its dock`); if (near(behind) || state.riding || v.broken) break; }
           if (Math.hypot(v.x - behind.x, v.z - behind.z) > 6 || !(await keloWalkUpTo(v)) || !(await scooterWheelIn(v))) return false;
+          state.moodTitle = 'Plugging the e-scooter in';
+          if (!(await scooterCableTo(v, true))) return false;
           v.plugged = true;
           scooterDockShow(v);
           renderVehicles3D();

@@ -50,6 +50,33 @@ def detail(*objs):
             o['detail'] = 1
     return objs[0] if len(objs) == 1 else objs
 
+def control_panel(name, label, x, z, ry, mats):
+    """A free-standing operator's panel on a post (an HMI enclosure of 0.60 x 0.44 x 0.18 m, est.): its sloped face
+    looks to local +z, turned by ry. mats: body, dark, galv, glass, green, amber, red, yellow. Its middle is 1.12 m up,
+    where a standing man's hands are. Marks: where he stands before it and the middle of its face."""
+    p = piece(name, label, 'solid')
+    n = node(name + '_post', (x, 0, z), p, ry=ry)
+    tilt = math.radians(-22)
+    box(name + '_foot', (0.36, 0.02, 0.36), (0, 0.01, 0), mats['galv'], n)
+    box(name + '_stem', (0.10, 0.96, 0.08), (0, 0.49, -0.03), mats['dark'], n)
+    h = node(name + '_head', (0, 1.12, 0), n, rx=tilt)
+    box(name + '_case', (0.60, 0.44, 0.18), (0, 0, 0), mats['body'], h, bevel=0.012)
+    box(name + '_hood', (0.62, 0.02, 0.26), (0, 0.23, 0.03), mats['dark'], h)
+    f = 0.09
+    detail(box(name + '_plate', (0.54, 0.38, 0.006), (0, 0, f), mats['galv'], h),
+           box(name + '_screen', (0.24, 0.15, 0.012), (0, 0.08, f), mats['glass'], h))
+    for i, m in enumerate(('green', 'red', 'amber', 'dark')):
+        for j in range(2):
+            detail(cyl(name + '_button', 0.017, 0.028, ((-0.22, -0.15, 0.15, 0.22)[i], -0.06 - 0.075 * j, f + 0.008), mats[m], 'z', h, 14))
+    detail(cyl(name + '_stop_ring', 0.042, 0.008, (0, -0.10, f + 0.003), mats['yellow'], 'z', h, 18),
+           cyl(name + '_stop', 0.028, 0.045, (0, -0.10, f + 0.018), mats['red'], 'z', h, 18))
+    s, c = math.sin(ry), math.cos(ry)
+    out = lambda d: (x + s * d, z + c * d)
+    a, b = out(0.62), out(0.135)
+    mark('control', a[0], 0.0, a[1], 'work: at the operator\'s panel, facing it')
+    mark('panel', b[0], 1.10, b[1], 'hands: the buttons of the operator\'s panel')
+    return p
+
 # --- UVs ---------------------------------------------------------------------------------------------
 def _uv_layer(me):
     return me.uv_layers[0] if me.uv_layers else me.uv_layers.new(name='UVMap')

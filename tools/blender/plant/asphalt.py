@@ -243,7 +243,10 @@ box('cab_support', (KW, DECK - 0.1, 0.2), (KX, (DECK - 0.1) / 2, KZ + KD / 2 - 0
 for i, (m, nm) in enumerate(((green, 'beacon_green'), (amber, 'beacon_amber'))):
     bnode = node(nm, (KX - 0.6 + i * 0.6, DECK + KH + 0.45, KZ), cc, 'Running light' if i == 0 else 'Service light (baghouse bags or burner)')
     cyl('beacon', 0.12, 0.25, (0, 0, 0), m, 'y', bnode, 12)
-mark('control', KX + 0.5, 0.0, KZ + KD / 2 + 1.9, 'work: the control cab (foot of its steps)')
+# (he works the plant from the panel at the foot of the steps: from there he looks to the silo and the lane)
+red = mat('panel_red', 0xb91c1c, rough=0.45)
+control_panel('panel', 'Plant panel (burner, feeders, drum, silo gate)', KX - 1.0, KZ + KD / 2 + 1.9, math.pi / 2,
+              dict(body=white, dark=dark, galv=galv, glass=glass, green=green, amber=amber, red=red, yellow=yellow))
 
 # --- Bitumen tank and its hot-oil heater (south-east, beside the lane) --------------------------------------
 TX0, TZ = 4.0, -7.0

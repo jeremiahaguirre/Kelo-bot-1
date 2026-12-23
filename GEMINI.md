@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 06:29 UTC: fix/weld-look e429a6d (Workshop work #26, gates 3541 of 3541, trial/eightysecond in it) is ready but for its drawing cost while he welds, +5.5 % on Low and about +5.3 % on High against trial/seventysixth (limit 3): Workshop work #27 cures that first; then it joins the big update, if it is in time (Jeremiah's first complaint). He in things in the welding jobs l10 / l16: main 45.6 / 44.8 s, there 1.8 / 1.5 s. Pictures shown to Jeremiah.
+
 - 2026-12-23 06:28 UTC: Solid LA and farm #4 done, #5 runs (fix/farm-meadow, handoff 02de2a2): part C, old mountain farms move to the meadow once on loading, is needed for the update (in the new version the hauler up there delivers nothing). All ten walks round the east farm, yardWalk (4 parts), built2 and built3: 0.0 s in things.
 
 - 2026-12-23 06:27 UTC: Machine looks #3 done, #4 runs (fix/machine-looks, handoff e1958e44): sheet 3 (Haas VS-1, VS-3, a new GM-2-5AX with its bridge over the short side) shown to Jeremiah, no answer yet. READY by itself stays 64e039e0 (13 machines), never the head. The three Haas looks: floor 1 High +0.5, Low +2.5 % (one run each way), full gates still to run.

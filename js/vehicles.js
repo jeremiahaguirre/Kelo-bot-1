@@ -1100,6 +1100,24 @@ function boardingSpot(v) {
       if (!boardingSpotInside(other)) return other;
       return boardingSpotOpen(v, door);
     }
+// Is that place in the forklift's own body, or nearer to it than he is thick? (its charger stands so near that the only spot
+// clear of everything else was inside the truck)
+function boardingSpotInBody(v, p) {
+      const m = vehicleMeshes[v.id];
+      if (!m || !m.userData.carriage || typeof FL_SIZE === 'undefined') return false;
+      const a = v.rotY || 0, dx = p.x - v.x, dz = p.z - v.z, u = dx * Math.cos(a) - dz * Math.sin(a), w = dx * Math.sin(a) + dz * Math.cos(a), r = 0.36;
+      return u > FL_SIZE.back - r && u < FL_SIZE.forkTip + r && Math.abs(w) < FL_SIZE.halfW + r;
+    }
+// The forklift's boarding spot p, moved clear of its own body when it is in it: the nearest such place next to it, else p
+function boardingSpotClear(v, p) {
+      if (!boardingSpotInBody(v, p)) return p;
+      let best = null, bestD = Infinity;
+      for (let r = 0.1; r <= 1.8 && !best; r += 0.1) for (let k = 0; k < 24; k++) {
+        const q = { x: p.x + Math.cos(k * Math.PI / 12) * r, z: p.z + Math.sin(k * Math.PI / 12) * r }, d = Math.hypot(q.x - v.x, q.z - v.z);
+        if (d <= KELO_MOUNT_REACH && d < bestD && !boardingSpotInBody(v, q) && !boardingSpotInside(q)) { best = q; bestD = d; }
+      }
+      return best || p;
+    }
 // A boarding spot he can stand on: p itself, or with p blocked, the nearest spot next to it he can stand on
 // within his reach of the vehicle (the scooter's dock has the cafe east and a bench and a post west: his walk
 // ended 1.01 u from the door spot, 2.61 u from the scooter, and he never got on, "I can't get over to the

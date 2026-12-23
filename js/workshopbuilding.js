@@ -124,7 +124,7 @@ const NORTH_BUILDING = {
   // and south walls; the drive (an assumption: a traction machine on top of the shaft, its counterweight
   // between the car and the west wall) is not from a Lödige sheet. The shaft keeps 0.3 units clear of the
   // floor-4 routers' row (which starts at the lift aisle's south edge) and of the stair.
-  lift: { x: -9.5, z: -15.9, w: 6.6, d: 7.4, kg: 20000, mps: 0.4, carH: 3.0, cw: 0.5 },
+  lift: { x: -9.5, z: -15.9, w: 6.6, d: 7.4, kg: 20000, mps: 0.4, carH: 2.5, cw: 0.5 },
   // Decks for floors 2 to 4: an assumed design to EN 1991-1-1 forklift class FL3 (net weight to 44 kN, a 25 kN
   // hoisting load, static axle load Qk 63 kN; from a secondary copy of Tables 6.5-6.6, not the standard)
   deck: { flClass: 'FL3', axleKN: 63, assumed: true },
@@ -353,7 +353,7 @@ function workshopMachinesOn(floor) {
 // Where he stands to work a machine (local), in front of it unless the machine says otherwise
 function machineStand(def) {
       if (def.stand) return def.stand;
-      const a = def.at.ry || 0, d = (def.size ? def.size.d : 1) / 2 + 0.6;
+      const a = def.at.ry || 0, d = (def.size ? def.size.d : 1) / 2 + (def.standOff === undefined ? 0.6 : def.standOff);
       return { x: def.at.x + Math.sin(a) * d, z: def.at.z + Math.cos(a) * d };
     }
 
@@ -3608,7 +3608,7 @@ function wsDoorGatedAnimate(ms, fn, gate, alive, onAnim) {
             if (k >= 1) break;
           }
           if (onAnim) onAnim(now - el, ms);
-          if (kPrev >= 1 || (alive && !alive())) { done = true; resolve(); return; }
+          if (kPrev >= 1 || (alive && !alive()) || (gate.over && gate.over())) { done = true; resolve(); return; }
           if (document.hidden) setTimeout(step, 50); else requestAnimationFrame(step);
         };
         step();

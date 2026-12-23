@@ -860,7 +860,7 @@ function farmDeckAt(strip) { const S = farmSite(); return { x: S.maxX + 4, z: S.
 // Where it is now: { x, z, h, tilt 0 standing .. 1 lying, a, limbs 1 .. 0 }, or null once a farm of before took it away
 function farmWildPose(q) {
       const t = q.t, L = state.farm.land, lie = L.lie && L.lie[q.key], f = t.fell;
-      if (t.ride) { const r = t.ride, u = Math.min(1, r.ran() / 500), e = u * u * (3 - 2 * u), to = r.to(), da = Math.atan2(Math.sin(to.a - r.from.a), Math.cos(to.a - r.from.a)); return { x: r.from.x + (to.x - r.from.x) * e, z: r.from.z + (to.z - r.from.z) * e, h: r.from.h + (to.h - r.from.h) * e, tilt: 1, a: r.from.a + da * e, limbs: r.from.limbs }; }
+      if (t.ride) { const r = t.ride, to = r.to(), ms = r.ms || (r.ms = Math.max(500, Math.hypot(to.x - r.from.x, to.z - r.from.z) * 400)), u = Math.min(1, r.ran() / ms), e = u * u * (3 - 2 * u), da = Math.atan2(Math.sin(to.a - r.from.a), Math.cos(to.a - r.from.a)); return { x: r.from.x + (to.x - r.from.x) * e, z: r.from.z + (to.z - r.from.z) * e, h: r.from.h + (to.h - r.from.h) * e, tilt: 1, a: r.from.a + da * e, limbs: r.from.limbs }; }
       if (lie) { const limbs = q.stone || lie[3] ? 0 : farmFelling.saw && farmFelling.saw.key === q.key ? farmFelling.saw.left : 1; return { x: lie[0], z: lie[1], h: 0, tilt: 1, a: lie[2], limbs }; }
       if (f) { const u = Math.min(1, f.ran() / FARM_FELL_MS), out = 1 - (1 - Math.min(1, u * 1.5)) ** 2; return { x: t.x + f.ox * out, z: t.z + f.oz * out, h: 0, tilt: u * u, a: Math.atan2(f.dx, f.dz), limbs: 1 }; }
       if (!t.decked && !farmClearedAt(t.z)) return { x: t.x, z: t.z, h: 0, tilt: 0, a: 0, limbs: 1 };
@@ -977,9 +977,10 @@ async function farmClearStrip(v, i, sawMs) {
         const at = new Map(all.map(q => [q.key, mid(q)])), nose = (drvRiding() || { len: 8.7 }).len / 2;
         const ok = await over(lane(all.filter(q => lie[q.key] && !q.t.decked && (n > 3 || q.stone || lie[q.key][3])), q => at.get(q.key), n), q => at.get(q.key), 1, n > 1) && await farmDrive(v, { x: S.maxX - 14, z: deck.z }, 0.7, 120000, 2) && await farmDrive(v, { x: deck.x - nose, z: deck.z }, 0.6, 120000, 1);
         if (!ok) { farmBladeDown(); return false; }
-        // (it settles in the heap he leaves)
+        // (it settles in the heap he leaves; a stone runs on ahead of the blade no faster than it is pushed: in half a second it shot 8 u forward)
         for (const q of W.blade) { const from = farmWildPose(q); q.t.ride = { ran: keloClock(), from, to: () => farmSlotPose(q, deck.x, deck.z, 1, 0) }; }
-        await farmPause(700); const done = W.blade; W.blade = null; for (const q of done) { const p = farmWildPose(q); if (p.limbs) lie[q.key] = [+p.x.toFixed(2), +p.z.toFixed(2), +p.a.toFixed(3), 0]; q.t.ride = null; q.t.decked = true; }
+        for (let k = 0; k < 40 && W.blade.some(q => q.t.ride.ran() < (q.t.ride.ms || 500)); k++) await farmPause(200);
+        const done = W.blade; W.blade = null; for (const q of done) { const p = farmWildPose(q); if (p.limbs) lie[q.key] = [+p.x.toFixed(2), +p.z.toFixed(2), +p.a.toFixed(3), 0]; q.t.ride = null; q.t.decked = true; }
       }
       // (one he cannot get to in six times over goes to the heap all the same: it would hold every machine that comes after)
       for (const q of all) if (!q.t.decked && lie[q.key]) { q.t.decked = true; if (!q.stone && !lie[q.key][3]) { const p = farmSlotPose(q, deck.x, deck.z, 1, 0); lie[q.key] = [+p.x.toFixed(2), +p.z.toFixed(2), +p.a.toFixed(3), 0]; } else delete lie[q.key]; }

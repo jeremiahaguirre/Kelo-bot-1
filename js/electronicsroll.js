@@ -126,7 +126,7 @@ function lineTruckAt() { const l = lineRecord(), t = l && l.truck; return t && L
 function lineTruckSet(t) { const l = lineRecord(); if (!l) return; l.truck = t; savePersistentBrainState(); }
 function lineStandUse(key, obj) { lineStandObj = obj; obj.userData.lineStand = `${key}:lift`; }
 // The platform on floor 1 is taken: a machine or its truck stands on it
-function linePlatformTaken() { const l = lineRecord(); return Boolean(l && (lineTruckAt().at === 'lift' || LINE_ORDER.some(k => lineStep(k) === 'lift'))); }
+function linePlatformTaken() { const l = lineRecord(); return Boolean(l && (lineTruckAt().at === 'lift' || LINE_ORDER.some(k => lineStep(k) === 'lift') || hvyOnPlatform())); }
 function lineStandDrop() { [lineTruckObj, lineStandObj].forEach(o => o && o.parent && o.parent.remove(o)); lineTruckObj = lineStandObj = null; }
 // The rollers' pose for what the save says
 function lineTruckPose(t = lineTruckAt()) {

@@ -9,7 +9,11 @@
 //
 // Prices: used machines, from web search summaries of 2026-12-23, no listing was opened. Mill: an LPKF S103 (the S104's forerunner) with its
 // accessories asked at EUR 17,000. Laser: Speedy 100s of 2014 to 2022 asked at EUR 4,000 to 11,700. AOI: no price was found, est.
+// Oven: a Heller 1707EXL, the bigger one, asked at $19,500. Placer and DEK: no price of these models was found, est.
 const LINE_BUY = {
+  reflow: { usd: 19500, from: 'a used electronics machine dealer' },
+  pnp: { usd: 26000, from: 'a used electronics machine dealer' },
+  paste: { usd: 16000, from: 'a used electronics machine dealer' },
   aoi: { usd: 12000, from: 'a used electronics machine dealer' },
   pcbmill: { usd: 18500, from: 'a used electronics machine dealer' },
   laser: { usd: 8500, from: 'a used laser machine dealer' }
@@ -40,9 +44,9 @@ function lineOrder() {
       }
       if (!walletSpend(B.usd, `${LINE_MACHINES[key].ask}, used, for floor 2 (${B.from})`, 'workshop')) return false;
       lineRecord()[key] = { at: 'asked', since: Date.now(), due: Date.now() + lineHours(LINE_POST_HOURS), price: B.usd };
-      state.speechBubble = `I bought ${LINE_MACHINES[key].ask.replace(/^An? /, m => m.toLowerCase())} for floor 2: $${B.usd.toLocaleString('en-US')} from my own earnings. It comes by post in about ${LINE_POST_HOURS} hours.`;
+      state.speechBubble = `I bought ${LINE_MACHINES[key].ask.replace(/^An? /, m => m.toLowerCase())} for floor 2: $${B.usd.toLocaleString('en-US')} from my own earnings. It comes ${HVY[key] ? 'with a carrier' : 'by post'} in about ${LINE_POST_HOURS} hours.`;
       state.diaryEntries.unshift({ time: 'At the Workshop', location: 'his Workshop', mood: '🏭 Bought a machine for floor 2', vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
-        text: `Dear Diary, I bought a used ${lineWhat(key)} from ${B.from} for $${B.usd.toLocaleString('en-US')}, paid from my wallet. It comes in a crate, to the pad by the Post Office.` });
+        text: `Dear Diary, I bought a used ${lineWhat(key)} from ${B.from} for $${B.usd.toLocaleString('en-US')}, paid from my wallet. ${HVY[key] ? 'A carrier sets it down in the Workshop.' : 'It comes in a crate, to the pad by the Post Office.'}` });
       savePersistentBrainState();
       renderAllUI();
       return true;
@@ -53,6 +57,12 @@ if (typeof openParcel === 'function') {
   openParcel = async function (parcel) {
       if (!parcel || parcel.kind !== 'linecrate') return baseOpenParcelLine(parcel);
       const key = LINE_ORDER.find(k => lineRecord() && lineStep(k) === 'asked' && lineRecord()[k].mail === parcel.id);
+      if (key && HVY[key]) {
+        if (!hvyDelivered(key)) return false;   // (no room for it there now: the papers wait in his box)
+        finishMailDelivery(parcel);
+        state.speechBubble = `The papers of my ${lineWhat(key)}! The carrier has set it down in the Workshop, by the freight elevator.`; renderAllUI();
+        return;
+      }
       if (key && !lineCratePut(key)) return false;   // (something stands on the pad: the papers wait in his box)
       finishMailDelivery(parcel);
       if (key) { state.speechBubble = `The papers of my ${lineWhat(key)}! It stands on the pad outside, in its crate.`; renderAllUI(); }
@@ -73,6 +83,8 @@ function lineFree() { return !(lineBusy || forkliftBusy || state.isBusy || state
 function linePending() {
       const l = lineRecord();
       if (!l) return null;
+      const heavy = hvyPending();
+      if (heavy) return heavy;
       const key = LINE_ORDER.find(k => LINE_ROLL[k] && ['post', 'lift', 'up'].includes(lineStep(k)));
       return key ? { key } : lineTruckAt().at !== 'park' ? { key: null } : null;
     }
@@ -81,7 +93,7 @@ function lineTick() {
       if (!l) return;
       const key = lineNext(), r = key && l[key];
       if (r && r.at === 'asked' && !r.mail && Date.now() >= r.due) {
-        const e = postMail({ kind: 'linecrate', from: LINE_BUY[key].from, name: `Papers: ${lineWhat(key)}`, note: `Paid in full from Kelo-1's wallet ($${r.price.toLocaleString('en-US')}). The machine is in its crate on the pad.` });
+        const e = postMail({ kind: 'linecrate', from: LINE_BUY[key].from, name: `Papers: ${lineWhat(key)}`, note: `Paid in full from Kelo-1's wallet ($${r.price.toLocaleString('en-US')}). ${HVY[key] ? 'The carrier sets it down in the Workshop, between door 4 and the freight elevator.' : 'The machine is in its crate on the pad.'}` });
         if (e) { r.mail = e.id; savePersistentBrainState(); }
       }
       if (l.empty && Date.now() - l.empty.at > lineHours(LINE_EMPTY_HOURS)) {
@@ -334,7 +346,8 @@ async function lineBringIn() {
           if (!J) return true;
           const key = J.key, at = key && lineStep(key), T = lineTruckAt();
           let ok;
-          if (!key || (T.at === 'home' && at !== 'up')) ok = await lineTruckHome();
+          if (J.heavy) ok = await hvyBringIn(key);
+          else if (!key || (T.at === 'home' && at !== 'up')) ok = await lineTruckHome();
           else if (at === 'post' && !theForklift().flLine && !(state.poCrate && state.poCrate.line === key)) ok = lineCratePut(key);
           else if (at === 'post' && state.poCrate && (state.poCrate.open || 0) < 3) ok = await lineUncrate(key);
           else if (at === 'post' && T.at !== 'lift') ok = await lineTruckDown(key);

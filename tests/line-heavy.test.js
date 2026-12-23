@@ -31,7 +31,7 @@ describe('The heavy machines and their skates', () => {
     });
     it(`${key}: held by the jack it clears the pads by 2 mm or more, on either side, and is never tilted past 1.5 degrees`, () => {
       for (const [side, other] of [['l', 'feet'], ['r', 'pads'], ['l', 'pads'], ['r', 'feet']]) {
-        const o = side === 'l' ? 'r' : 'l', p = J(`hvyPose({ key: '${key}', on: { ${side}: 'feet', ${o}: '${other}' }, jackAt: '${side}', toe: HV.up })`), x = (side === 'l' ? -1 : 1);
+        const o = side === 'l' ? 'r' : 'l', p = J(`hvyPose({ key: '${key}', on: { ${side}: 'feet', ${o}: '${other}' }, jackAt: '${side}', toe: HVY['${key}'].up || HV.up })`), x = (side === 'l' ? -1 : 1);
         for (const e of [-0.084, 0.084]) { const under = HV.feet + p.y + Math.tan(p.roll) * (x * H.under + e); assert.ok(under > HV.pad + 0.002, `${side}, the other on its ${other}: ${(under * 1000).toFixed(0)} mm`); }
         assert.ok(Math.abs(p.roll) < 1.5 * Math.PI / 180, `${(p.roll * 57.3).toFixed(2)} degrees`);
       }

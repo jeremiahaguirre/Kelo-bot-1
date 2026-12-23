@@ -37,6 +37,19 @@ const play = async ({ step, arg, wait, free, own: byHim, S: S0 }) => {
           const a = keloLeftHand, b = keloRightHand, g = Math.min(Math.max(d(a, T.l), d(b, T.r)), Math.max(d(a, T.r), d(b, T.l))); if (g > (far[state.moodTitle] || 0)) far[state.moodTitle] = g; }); }
       const hands = () => { const L = Object.entries(far).filter(q => q[1] > 0.2).map(q => `${q[0]} ${q[1].toFixed(2)} m`); return L.length ? 'HANDS OFF: ' + L.join('; ') : true; };
       for (let n = 0; n < 4; n++) { await lineBringIn(); if (lineStep(key) === 'placed' && lineTruckAt().at === 'park') return hands(); await idle(); } return `NOT REACHED: ${lineStep(key)}, the truck ${JSON.stringify(lineTruckAt())}, held by ${by}`; },
+    // a heavy machine from the order (wallet, papers in the post) to its place and the kit home; only the waits are cut short (js/electronicsheavytrip.js)
+    heavy: async (key, from) => { const far = {}; let held = 0, was = null, by = ''; const Q = new THREE.Vector3();
+      keloEveryFrame(() => { const fn = keloReach.fn, T = lineBusy && fn && fn(), W = T ? Math.min(T.l ? keloIK.reachWL : 1, T.r ? keloIK.reachWR : 1) : 0; if (!T || fn !== was || W < 0.98) { was = fn; held = 0; return; } if (++held < 15) return;
+        const d = (h, q) => { h.updateWorldMatrix(true, false); return h.localToWorld(Q.set(0, -0.1, 0)).distanceTo(q) / 1.6; }, g = Math.max(T.l ? d(keloLeftHand, T.l) : 0, T.r ? d(keloRightHand, T.r) : 0); if (g > (far[state.moodTitle] || 0)) far[state.moodTitle] = g; });
+      lineNewGame(); LINE_ORDER.forEach(k => { if (LINE_ORDER.indexOf(k) < LINE_ORDER.indexOf(key)) lineRecord()[k] = { at: 'placed' }; }); LINE_ORDER.forEach(k => { if (k !== 'reflow' || key === 'reflow') if (!linePlaced(k)) wsDropModel(k); }); put(20, 6);
+      if (from) { Object.assign(lineRecord(), JSON.parse(from)); hvyDrop(); hvyShow(); }   // (as after a reload there)
+      else {
+      walletEarn(LINE_BUY[key].usd + 50, 'workshop', 'check'); const w0 = walletBalance(); if (!lineOrder()) return 'not ordered'; lineRecord()[key].due = 0; await wait(200); lineTick(); const M = state.mailbox.find(q => q.id === lineRecord()[key].mail); if (!M) return 'no papers';
+      await openParcel(M); if (lineStep(key) !== 'hangar') return 'not set down: ' + state.speechBubble; if (w0 - walletBalance() !== LINE_BUY[key].usd) return 'not paid';
+      }
+      const e0 = console.warn; console.warn = (...q) => { by += ' WARN ' + q.map(String).join(' ').slice(0, 200); e0(...q); }; const t = [], n0 = hvyNextStep; hvyNextStep = async c => { const g = Date.now(); try { return await n0(c); } catch (e) { by += ` THREW in ${state.moodTitle}: ${String(e && e.stack || e).slice(0, 260)} at ${JSON.stringify(hvyHere())}`; throw e; } finally { t.push(`${state.moodTitle} ${Math.round((Date.now() - g) / 1000)} s`); } };
+      for (let n = 0; n < 3; n++) { await lineBringIn(); if (lineStep(key) === 'placed' && !hvyKitOut()) break; await idle(); }
+      console.log('STEPS ' + t.join('; ')); const L = Object.entries(far).filter(q => q[1] > 0.2).map(q => `${q[0]} ${q[1].toFixed(2)} m`); if (lineStep(key) !== 'placed' || hvyKitOut()) return `NOT REACHED ${JSON.stringify(lineRecord())}${by} STEPS ${t.join('; ')} HANDS ${L.join('; ')}`; return L.length ? 'HANDS OFF: ' + L.join('; ') + ' STEPS ' + t.join('; ') : true; },
     // a heavy machine on its skates and off again (js/electronicsheavy.js). STAGED: it and the kit are put there, the trip is not written yet
     skates: async key => { const far = {}, seen = {}; let step = '', held = 0, was = null, end = null; const Q = new THREE.Vector3(), P = new THREE.Vector3();
       keloEveryFrame(() => { const fn = keloReach.fn; const T = fn && fn(), W = T ? Math.min(T.l ? keloIK.reachWL : 1, T.r ? keloIK.reachWR : 1) : 0; if (!T || fn !== was || W < 0.98) { was = fn; held = 0; return; } if (++held < 15) return; seen[step] = (seen[step] || 0) + 1;
@@ -67,6 +80,12 @@ const HYD = 'A cast iron fire hydrant', GAS = 'A cylinder of argon gas', STOCK =
 const P = {
   l1: [['store'], ['store']], l2: [['up3']], l3: [['pd', 'E3'], ['down', 'E3']], l4: [['casting'], ['gone'], ['job', 'taurus']], l5: [['sheet'], ['bed']], l6: [['crate']], l7: [['haul']], l8: [['north']], l9: [['bay']],
   l21: [['skates', 'reflow']], l22: [['skates', 'pnp']], l23: [['skates', 'paste']],
+  l24: [['heavy', 'reflow']],
+  // (the same from a save: both pairs under it, on the platform with the tug, at its place on its skates, the kit still on the platform)
+  l25: [['heavy', 'reflow', JSON.stringify({ reflow: { at: 'hangar', m: { f: 1, x: 5.6, z: -5.6, ry: 0, l: 'pads', r: 'pads' } }, kit: { l: { f: 'under' }, r: { f: 'under' } } })]],
+  l26: [['heavy', 'reflow', JSON.stringify({ reflow: { at: 'lift', m: { f: 'lift', x: 5.54, z: 4.41, ry: 0, l: 'pads', r: 'pads' } }, kit: { l: { f: 'under' }, r: { f: 'under' }, jack: { f: 'tug' }, tug: { f: 'lift', x: 5.54, z: 2.586, h: Math.PI } } })]],
+  l27: [['heavy', 'reflow', JSON.stringify({ reflow: { at: 'up', m: { f: 2, x: 5.5, z: -4.77, ry: 0, l: 'pads', r: 'pads', s: 5 } }, kit: { l: { f: 'under' }, r: { f: 'under' }, jack: { f: 'tug' }, tug: { f: 'lift', x: 5.54, z: 1.036, h: Math.PI } } })]],
+  l28: [['heavy', 'reflow', JSON.stringify({ reflow: { at: 'placed' }, kit: { l: { f: 'lift', x: 4.972, z: 0.51, h: 0, q: 0.145 }, r: { f: 'lift', x: 6.028, z: 0.51, h: 0, q: 0.145 }, jack: { f: 'tug' }, tug: { f: 'lift', x: 7.25, z: 5.3, h: Math.PI } } })]],
   l18: [['line', 'pcbmill']], l19: [['line', 'aoi']], l20: [['line', 'laser']],
   l10: [['weldpallet'], ['weld']], l16: [['weld']], l17: [['job', 'taurus']], l11: [['home', HYD], ['bring', HYD, 34, 2], ['home', WRAP]], l12: [['home', GAS], ['bring', GAS, 6, -14], ['home', STOCK]], l13: [['mega', 'observatory']], l14: [['mega', 'lighthouse']], l15: [['pd', 'A1'], ['pd', 'R1']]
 };

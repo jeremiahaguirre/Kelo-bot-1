@@ -32,7 +32,7 @@ const READY_DEEDS = [
   { key: 'stars', title: 'Sitting out under the night sky', emoji: '🌌', place: 'the lakeshore', spot: () => TOWN_LOCATIONS.shoreline, face: s => ({ x: s.x, z: s.z + 10 }), act: 'sitGround',
     when: now => now.isNight && !isRaining(), about: 'the night sky', wonder: 'Which of those lights was the first?', say: 'It is so quiet out here at night.',
     diary: 'I sat out by the lake in the dark, with the whole sky above me.' },
-  { key: 'overlook', title: 'Looking out over the valley', emoji: '🏔️', place: 'the mountain overlook', spot: () => TOWN_LOCATIONS.east_cliff, face: s => ({ x: s.x - 40, z: s.z + 100 }), act: 'look',
+  { key: 'overlook', title: 'Looking out over the valley', emoji: '🏔️', place: 'the mountain overlook', spot: () => TOWN_LOCATIONS.east_cliff, face: () => ({ x: 0, z: -60 }), act: 'look',
     about: 'the view from the slopes', wonder: 'Why does everything look tidier from far away?', say: 'You can see right down to the yards from up here.',
     diary: 'I walked up the slopes north of the valley and looked back down at everything I know.' },
   { key: 'vein', title: 'Drilling a test hole at the gold vein', emoji: '⛏️', place: 'the gold vein in the north-west foothills', spot: () => TOWN_LOCATIONS.mountain_peak, act: 'drill',

@@ -192,6 +192,15 @@ function tripGridNow() {
       return cells;
     }
 
+// The same cells on open ground round a spot, wherever it is
+function tripCellsRound(p, r) {
+      const cells = [];
+      for (let x = p.x - r; x <= p.x + r; x += 2) for (let z = p.z - r; z <= p.z + r; z += 2) {
+        if (!(typeof pointBlocked === 'function' && pointBlocked(x, z, { x: 999, z: 999 }))) cells.push({ x, z, h: getAnalyticalGroundHeight(x, z), water: false });
+      }
+      return cells;
+    }
+
 function tripCellAt(cells, x, z) {
       const G = TRIP_GRID;
       const i = Math.max(0, Math.min(G.nx - 1, Math.round((x - G.x0) / G.step)));
@@ -696,7 +705,8 @@ if (typeof updateVehicles === 'function') {
 
 // --- The trip planner ------------------------------------------------------------------------------
 const TRIP_PLACES = {
-  mountain: { x: 50, z: -16, label: 'up on the snowy mountain' },
+  // (the real slopes, js/sitedata.js: at 50, -16, where the slope of the old map was, the Workshop stands. BUG-356)
+  mountain: { x: SITE.overlook.x, z: SITE.overlook.z, label: 'up the mountain', mountain: true },
   lake: { x: 14, z: 37, label: 'out on the lake' }   // (past Ogopogo's water, js/vehicles.js BOAT_OGOPOGO: at z 30 he swam into the boat while it lay there)
 };
 // Where a trailered boat is backed into the water: the beach below the vehicle yard, down the gravel lane to it (js/roads.js
@@ -707,6 +717,7 @@ const TRIP_RIDE_RANGE = 30; // how far he rides on its own ground before turning
 // What has wheels takes him across the whole valley: with 30 units (19 m) his bike's place decided whether he got to the mountain at all,
 // from the shore 47 units away "it can't get there" (BUG-347; the e-scooter and the trucks the same). The fuel is worked out from the way
 const TRIP_WHEELS_RANGE = 240;
+const TRIP_ROAD_BENDS = 1.5;   // (the way by the roads against the straight line: from the vehicle yard to the Quarry Haul Road's end 318 u for 240)
 const TOW_KINDS = { snowmobile: ['pickup', 'dump truck'], boat: ['pickup', 'dump truck'], excavator: ['dump truck'] };
 const TRIP_VERBS = { snowmobile: 'ride the snowmobile', boat: 'take the boat', excavator: 'take the excavator', bike: 'ride my bike', pickup: 'drive the pickup', 'dump truck': 'drive the dump truck', helicopter: 'fly the helicopter', balloon: 'fly the balloon' };
 
@@ -764,6 +775,27 @@ function tripOnWheels(v) { const t = typeof vehicleTypeFor === 'function' && veh
 function tripIndoors(x, z) {
       return Boolean((typeof workshopBuildingAt === 'function' && workshopBuildingAt(x, z, 2.5)) || (typeof townBuildingAt === 'function' && townBuildingAt(x, z, 2.5)));
     }
+// To the mountain, which lies past the trip grid: wheels go by the roads to where the Quarry Haul Road ends nearest to it and he
+// walks up from there; a snowmobile goes up the slope itself when snow lies all the way. Null: neither (no snow under the
+// snowmobile, or it is on its trailer), so the plan below looks for snow a truck can haul it to, and is not called the mountain
+function tripUpTheMountain(plan, plain) {
+      const v = plan.vehicle, key = plan.key, up = SITE.overlook, end = up.roadEnd, lies = p => typeof snowLies === 'function' && snowLies(p);
+      if (key === 'excavator') return { ...plan, ok: false, why: `There is no road up the mountain for the ${plain}, and it is much too far to crawl.` };
+      if (tripOnWheels(v)) {
+        const snow = lies(end);
+        if (snow && (key === 'bike' || key === 'scooter')) return { ...plan, ok: false, why: `There's snow on the road to the mountain, and the ${plain} is no good in snow.` };
+        if (snow && (key === 'pickup' || key === 'dump truck') && !tripHasChains()) return { ...plan, ok: false, why: `There's snow on the road to the mountain, and the ${plain} has no chains on its tires.` };
+        // (up through deep snow only with something on his feet: else as far as the road goes, and the card says that)
+        if (lies(up) && !(typeof snowWorn === 'function' && snowWorn())) plan.dest = { x: end.x, z: end.z, label: 'to the foot of the mountain' };
+        else plan.walkTo = { x: up.x, z: up.z };
+        return { ...plan, route: [{ x: end.x, z: end.z }], length: Math.hypot(end.x - v.x, end.z - v.z) * TRIP_ROAD_BENDS };
+      }
+      if (key === 'snowmobile') {
+        if (!tripLoadOf(v) && lies(v) && lies(end) && lies(up)) return { ...plan, route: [{ x: up.x, z: up.z }], length: Math.hypot(up.x - v.x, up.z - v.z) * TRIP_ROAD_BENDS };
+        plan.dest = { ...plan.dest, label: 'out on the snow', mountain: false };
+      }
+      return null;
+    }
 // Plan a trip: which vehicle does which leg, what it needs, and why
 function planTrip(v, to) {
       const key = vehicleKindKey(v.name);
@@ -782,7 +814,8 @@ function planTrip(v, to) {
       if (key === 'balloon') { plan.mode = 'balloon'; return plan; }
       if (key === 'helicopter') {
         // Somewhere flat and open to set down near where he wants to go
-        const cells = tripGridNow();
+        // (the mountain lies past the grid: looked at there itself)
+        const cells = dest.mountain ? tripCellsRound(dest, 12) : tripGridNow();
         const flat = c => !c.water && !(c.x > TOWN.minX && c.x < TOWN.maxX && c.z > TOWN.minZ && c.z < TOWN.maxZ)
           && Math.abs(getAnalyticalGroundHeight(c.x + 2, c.z) - getAnalyticalGroundHeight(c.x - 2, c.z)) < 1.2 && Math.abs(getAnalyticalGroundHeight(c.x, c.z + 2) - getAnalyticalGroundHeight(c.x, c.z - 2)) < 1.2;
         const spot = cells.filter(flat).sort((a, b) => Math.hypot(a.x - dest.x, a.z - dest.z) - Math.hypot(b.x - dest.x, b.z - dest.z))[0];
@@ -797,6 +830,10 @@ function planTrip(v, to) {
         if (typeof lakeFrozen === 'function' && lakeFrozen()) return { ...plan, ok: false, why: 'The lake is frozen, so the boat stays put until spring.' };
         plan.mode = 'boat-dock';
         return plan;
+      }
+      if (dest.mountain) {
+        const up = tripUpTheMountain(plan, plain);
+        if (up) { if (up.ok) fuelFor(v, up.length); return up; }
       }
       const cells = tripGridNow();
       const startAt = tripLoadOf(v) || v;
@@ -1529,7 +1566,7 @@ async function takeTrip(name, to = null, why = '', originLabel = 'Taking a Trip'
       if (tripBusy()) return false;
       state.isPracticing = true;
       state.currentLocKey = 'custom';
-      state.customPlaceName = plan.dest.label;
+      state.customPlaceName = `on the way ${plan.dest.label}`;
       state.moodEmoji = '🧭';
       try {
         if (plan.mode === 'haul' && !(await runHaulTrip(plan, why))) {
@@ -1550,6 +1587,7 @@ async function takeTrip(name, to = null, why = '', originLabel = 'Taking a Trip'
           vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
           text: plan.mode === 'haul'
             ? `Dear Diary, ${plan.reasoning} So I did: hitched up the ${tripPlain(plan.trailer.name).toLowerCase()}, loaded the ${plain}, strapped it down, towed it with the ${tripPlain(plan.tow.name).toLowerCase()}, unloaded it ${plan.key === 'snowmobile' ? 'at the snow line and rode it on the snow' : plan.key === 'boat' ? 'into the water and rowed out' : 'and put it to work'}, then loaded it up and came home.${why ? ' ' + why : ''}`
+            : plan.walkTo ? `Dear Diary, I took the ${plain} to where the road ends and walked up the mountain from there.${why ? ' ' + why : ''}`
             : `Dear Diary, I took the ${plain} ${plan.dest.label}. It could get there on its own ground the whole way.${why ? ' ' + why : ''}`
         });
         ts.trips = (ts.trips || 0) + 1;
@@ -1580,12 +1618,15 @@ async function runDirectTrip(plan) {
       if (trailer) { await tripStrap(trailer, false); if ((await tripUnload(v, trailer)) === false) return tripStop(`I couldn't get up to the ${plain} on its trailer, so the trip waits.`); }
       // On wheels he drives as anywhere else, by the roads and round what stands there (js/driving.js). The points of the trip's own grid lead
       // through walls: he stood 45 s at each he could not get to, ten minutes on the way home from the mountain (BUG-347)
-      if (!trailer && tripOnWheels(v)) {
+      // (the snowmobile up the mountain too: over the whole valley by his grid's straight lines it went through the yards)
+      if (!trailer && (tripOnWheels(v) || (plan.key === 'snowmobile' && plan.dest.mountain))) {
         const to = plan.route[plan.route.length - 1], rotY = v.rotY || 0;
         // (false is also: stopped a little short, at the town's edge for one; then he has been there all the same and drives home)
-        if ((await driveVehicle(v, to, `Riding the ${plain} ${plan.dest.label}`, { stayIn: true })) === false && Math.hypot(v.x - home.x, v.z - home.z) < 3) return tripStop(`I can't get over to the ${plain} from here, so the trip waits.`);
+        if ((await driveVehicle(v, to, `${/^(bike|scooter|snowmobile)$/.test(plan.key) ? 'Riding' : 'Driving'} the ${plain} ${plan.walkTo ? 'to the foot of the mountain' : plan.dest.label}`.slice(0, 80), { stayIn: !plan.walkTo })) === false && Math.hypot(v.x - home.x, v.z - home.z) < 3) return tripStop(`I can't get over to the ${plain} from here, so the trip waits.`);
         const there = Math.hypot(v.x - to.x, v.z - to.z) < 10;
-        state.speechBubble = there ? `Made it, all on the right ground for the ${plain}.` : `This is as near as the ${plain} goes. Good enough for a look round.`;
+        state.customPlaceName = plan.walkTo ? 'the foot of the mountain' : plan.dest.label;
+        if (plan.walkTo && there) await tripWalkUp(plan.walkTo, plain);
+        else state.speechBubble = plan.key === 'snowmobile' && there ? 'Woohoo! This is what it was made for.' : there ? `Made it, all on the right ground for the ${plain}.` : `This is as near as the ${plain} goes. Good enough for a look round.`;
         renderAllUI();
         await tripSleep(2500);
         return (await driveVehicle(v, home, `Bringing the ${plain} home`, { rotY, seated: state.riding === v.id })) === false && Math.hypot(v.x - home.x, v.z - home.z) > 12 ? tripStop(`I couldn't get the ${plain} all the way home. I'll fetch it later.`) : true;
@@ -1603,6 +1644,26 @@ async function runDirectTrip(plan) {
         await tripDrive(v, [...back.slice(1), home], `Bringing the ${plain} home`);
         await tripExitVehicle(v);
       }
+    }
+
+// From where the road ends he walks up to the overlook, looks out over the valley and walks back down to what he came with
+async function tripWalkUp(up, plain) {
+      const down = { x: state.botPos.x, z: state.botPos.z };
+      state.moodTitle = 'Walking up the mountain';
+      state.speechBubble = `This is where the road ends for the ${plain}. The rest is on foot.`;
+      renderAllUI();
+      if (await walkThere(up, 'the top of the slope')) {
+        state.customPlaceName = 'the mountain overlook';
+        state.botRotY = Math.atan2(-state.botPos.x, -60 - state.botPos.z);
+        state.moodTitle = 'Looking out over the valley';
+        state.speechBubble = 'What a view. The yards look like toys from here.';
+        renderAllUI();
+        await keloStay(12000);
+      }
+      state.customPlaceName = 'the foot of the mountain';
+      state.moodTitle = `Walking back down to the ${plain}`.slice(0, 80);
+      renderAllUI();
+      await walkThere(down, `the ${plain}`);
     }
 
 async function runFlyTrip(plan) {

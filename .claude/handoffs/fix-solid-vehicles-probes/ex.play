@@ -1,0 +1,5 @@
+const v = await REG('A KX308 excavator'), t = await REG('A lowboy trailer for hauling the excavator'), d = await REG('A dump truck'); await free();
+await step('plan without a low-loader', async () => { const p = planTrip(v, arg.to || null); return JSON.stringify({ ok: p.ok, why: p.why, mode: p.mode, missing: p.missing.map(q => q.item), site: p.site, dest: p.dest }); }, 5000);
+const ll = await REG('A low-loader: a heavy-haul tractor unit with a detachable-gooseneck lowboy trailer'); await free(); state.lastSeason = null; at(v); await wait(500);
+await step('plan', async () => { const p = planTrip(v, arg.to || null); return JSON.stringify({ ok: p.ok, mode: p.mode, missing: p.missing.map(q => q.item), learn: p.learn, site: p.site, from: [v.x, v.z] }); }, 5000);
+await step('trip', async () => { const h = [v.x, v.z]; const ok = await own(() => takeTrip(v, arg.to || null, '')); return `${ok} ${Math.hypot(v.x - h[0], v.z - h[1]).toFixed(1)} u off where it stood; low-loader at ${ll.x.toFixed(0)},${ll.z.toFixed(0)} load ${ll.load || 'none'} ${state.speechBubble}`; }, 2400000);

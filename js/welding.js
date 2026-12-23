@@ -402,7 +402,7 @@ function weldLeadWay(A, B) {
       const at = (px, py, pz) => new THREE.Vector3(L.x + px, py, L.z + pz), back = Math.min(0.12, z - 0.12), side = Math.max(-1.0, Math.min(0.9, x - 0.12));
       const way = [at(1.31, A.y + 0.30, 0.16), at(1.24, top - 0.02, -0.02), at(1.08, top, -0.10), at(0.62, top, -0.24), at(0.05, top, -0.34)];
       if (side < -0.1) way.push(at(side * 0.7 - 0.12, top, -0.26));
-      way.push(at(side - 0.05, top + 0.01, Math.max(-0.45, back)));
+      way.push(at(side - 0.02, (top + B.y) / 2, Math.max(-0.45, back - 0.12)));   // (up to his hand, over the clamp at the edge)
       return way;
     }
 function updateWeldCable(c) {
@@ -1576,7 +1576,7 @@ function weldFootSeam(m, box, under = []) {
 // Where he stands for one under an overhang (studio-local)
 // Where he stands to weld a seam: right before it, so that from his own eyes his hands are left and right of it, torch and rod in them (a step
 // to the side his sleeve stood before his hand and the torch seemed to hang beside it)
-function weldSeamStand(seam) { const p = seam(0.5, new THREE.Vector3()); return { x: p.x - WELD_STUDIO.x + (seam.over ? -0.04 : 0.06), z: seam.over ? p.z - WELD_STUDIO.z + WELD_ARC.under.stand[weldProcessNowOn()] : WELD_SPOTS.fit.z, face: Math.PI, key: seam.over ? 'under' : 'seam' }; }
+function weldSeamStand(seam) { const p = seam(0.5, new THREE.Vector3()); return { x: p.x - WELD_STUDIO.x + (seam.over ? -0.04 : 0.06), z: p.z - WELD_STUDIO.z + (seam.over ? WELD_ARC.under.stand[weldProcessNowOn()] : WELD_ARC.stand), face: Math.PI, key: seam.over ? 'under' : 'seam' }; }
 // The front (+z) of a part's outline where keep(y) holds: { x0, x1, front(x) }, or null where it has nothing there
 function weldFootFront(m, keep) {
       const pts = [], v = new THREE.Vector3(), step = o => Math.max(1, Math.floor(o.geometry.attributes.position.count / 4000));
@@ -1980,7 +1980,7 @@ function poseKeloForWelding(t) {
         // He leans in as far as the seam is from him (and straightens for a near one): the gun needs room
         const dSeam = Math.hypot(tipTarget.x - keloGroup.position.x, tipTarget.z - keloGroup.position.z);
         const back = weldRig.seam && weldRig.seam.over;   // (ducked down he keeps his head back from the work)
-        const leanWant = back ? WELD_ARC.under.lean : hT < 0.75 ? Math.min(1.0, Math.max(0.6, dSeam - 0.05)) : Math.max(0, Math.min(0.5, (dSeam - 0.42) * 1.1));
+        const leanWant = back ? WELD_ARC.under.lean : hT < 0.75 ? Math.min(1.0, Math.max(0.6, dSeam - 0.05)) : WELD_ARC.lean;
         weldRig.lean += (leanWant - weldRig.lean) * Math.min(1, 2 * dt);
         keloBody.rotation.x = weldRig.lean;
         weldWristFrame(dt);
@@ -2106,7 +2106,7 @@ function updateWeldingRigAfterPose(t) {
 // His other hand with nothing to hold: on the table beside the work, ahead of the bead, where he sees it
 function weldFreeHand(u, out) {
       const p = weldSeamAt(u, new THREE.Vector3()), d = new THREE.Vector3(), o = new THREE.Vector3(); weldSeamDir(u, d, o);
-      out.copy(p).addScaledVector(d, 0.34).addScaledVector(o, -0.05); out.x = Math.min(out.x, WELD_STUDIO.x + 0.42); out.z = Math.min(out.z, WELD_STUDIO.z + 0.66); out.y = weldLocal(0, WELD_TOP + 0.035, 0, o).y;
+      out.copy(p).addScaledVector(d, 0.24).addScaledVector(o, 0.12); out.x = Math.min(out.x, WELD_STUDIO.x + 0.42); out.z = Math.min(out.z, WELD_STUDIO.z + 0.66); out.y = weldLocal(0, WELD_TOP + 0.035, 0, o).y;
       return out;
     }
 // (weldRig.loose: { at, kind, floor } a torch lit elsewhere, js/scene.js: the same arc, one place for it all)

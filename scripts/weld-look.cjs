@@ -1,6 +1,6 @@
 // How his welding looks (BUG-230, Jeremiah's video: "TIG welding part 3 of 4" at 2 a.m.): the bead of that job played in the built game,
 // pictures of it from his eyes, from Follow and from Explore, and what is in them: the share of white pixels and the largest white patch.
-//   SITE=_site node scripts/weld-look.cjs <out dir> [tig|mig|stick] [hour] [high|balanced|fast] [eyes,follow,shoulder,explore,open,side]
+//   SITE=_site node scripts/weld-look.cjs <out dir> [tig|mig|stick] [hour] [high|balanced|fast] [eyes,follow,torch,explore,open,side]
 //   JOB=1: the whole piece without pictures (about 2 min): every part off the stock, set, tacked, welded, ground; his hands to their marks, and what jumps (TRACE=1: the frames round it)
 //   PERF=1: what a frame costs while he welds and with the arc out, seen from Follow (script ms with nothing drawn; ms of a drawn picture)
 //   (SEAM=1: part 2, a joint seen from above; without it part 3, a joint under an overhang; open: from the open side of the table, torch, rod and bead together)
@@ -73,10 +73,10 @@ const W = +(process.env.W || 1280), H = +(process.env.H || 720), AT = (process.e
   const view = v => page.evaluate(async v => {
     window.__hold = null;
     if (v === 'eyes') eyeCamStart(); else if (v === 'follow') { state.cameraMode = 'follow'; } else { state.cameraMode = 'explore'; }
-    window.__nodraw = true; for (let i = 0; i < 45; i++) await __step(); window.__own = ['explore', 'side', 'open', 'shoulder'].includes(v) ? v : null; }, v);
+    window.__nodraw = true; for (let i = 0; i < 45; i++) await __step(); window.__own = ['explore', 'side', 'open', 'torch'].includes(v) ? v : null; }, v);
   const shot = (name, own) => page.evaluate(async ([own, NC]) => {
     const cam = camera, keep = [cam.position.clone(), cam.quaternion.clone(), cam.fov];
-    if (own) { const p = weldRig.arcAt, k = keloGroup.position; if (own === 'open') { cam.position.set(p.x + 0.78, p.y + 0.30, p.z + 0.02); cam.fov = 48; cam.lookAt(p.x - 0.10, p.y + 0.02, p.z + 0.04); } else if (own === 'shoulder') { cam.position.set(k.x + 0.75, p.y + 1.05, k.z + 0.75); cam.fov = 46; cam.lookAt(p.x - 0.05, p.y + 0.0, p.z); } else if (own === 'side') { cam.position.set(p.x + 0.42, p.y + 0.10, p.z - 0.18); cam.fov = 40; cam.lookAt(p.x, p.y, p.z); } else { cam.position.set(p.x + 1.15, p.y + 0.38, p.z - 1.0); cam.fov = 50; cam.lookAt(p.x - 0.05, p.y + 0.12, p.z + 0.25); } cam.updateProjectionMatrix(); cam.updateMatrixWorld(); updateWeldArc(0.001); }
+    if (own) { const p = weldRig.arcAt, k = keloGroup.position; if (own === 'open') { cam.position.set(p.x + 0.70, p.y + 0.28, p.z - 0.10); cam.fov = 45; cam.lookAt(p.x, p.y + 0.03, p.z); } else if (own === 'torch') { cam.position.set(p.x - 0.75, p.y + 0.40, p.z - 0.30); cam.fov = 45; cam.lookAt(p.x - 0.05, p.y + 0.02, p.z + 0.02); } else if (own === 'side') { cam.position.set(p.x + 0.42, p.y + 0.10, p.z - 0.18); cam.fov = 40; cam.lookAt(p.x, p.y, p.z); } else { cam.position.set(p.x + 0.75, p.y + 0.55, p.z - 1.1); cam.fov = 50; cam.lookAt(p.x, p.y + 0.14, p.z + 0.3); } cam.updateProjectionMatrix(); cam.updateMatrixWorld(); updateWeldArc(0.001); }
     window.__nodraw = false; for (let i = 0; i < (window.__warm ? 1 : 3); i++) { if (postComposer) postComposer.render(); else renderer.render(scene, cam); } window.__warm = true;
     const u = renderer.domElement.toDataURL(NC ? 'image/jpeg' : 'image/png', 0.92); window.__nodraw = true; cam.position.copy(keep[0]); cam.quaternion.copy(keep[1]); cam.fov = keep[2]; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     return { u, bead: __u, title: state.moodTitle, light: +forgeArcLight.intensity.toFixed(2), ripples: weldRig.bead.ripples.length };

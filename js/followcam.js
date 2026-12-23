@@ -537,7 +537,7 @@ function fcamWallAt(cast, S, yaw, pitch, dist) {
 // His house, the cafe, NetNode, the Post Office, the Storehouse (in front of its racks) and the Museum are one room each, of a known size: the room's box in the world
 // (the walls' insides and the ceiling) when he is in it, else null. The rays above take a window or the open door for
 // no wall at all, and in a room this small the view hangs on it
-const FCAM_ROOMS = ['house', 'cafe', 'cyber', 'post_office', 'storehouse', 'museum', 'workshop'], fcamRooms = {};
+const FCAM_ROOMS = ['house', 'cafe', 'cyber', 'post_office', 'storehouse', 'museum', 'workshop', 'workshop2'], fcamRooms = {};
 function fcamRoomBox(key) {
   if (key === 'house') {
     if (typeof HOUSE === 'undefined') return null;
@@ -545,10 +545,11 @@ function fcamRoomBox(key) {
     return { x0: HOUSE.x - w, x1: HOUSE.x + w, z0: HOUSE.z - d, z1: HOUSE.z + d, y0: HOUSE.floorY, y1: HOUSE.floorY + HOUSE.wallH };
   }
   // (the Workshop's floor 1: the lens was drawn in to 1.2 u behind him for a second as he came in by its door)
-  if (key === 'workshop') {
+  // (and floor 2, among the machines of the electronics line: 1.2 u behind his head for four seconds as he set off, BUG-352)
+  if (key === 'workshop' || key === 'workshop2') {
     if (typeof WORKSHOP_SITE === 'undefined') return null;
     const B = WORKSHOP_SITE, w = B.w / 2 - 0.2, d = B.d / 2 - 0.2;
-    return { x0: B.x - w, x1: B.x + w, z0: B.z - d, z1: B.z + d, y0: WORKSHOP_PAD_Y + WS_F1, y1: WORKSHOP_PAD_Y + WS_F2 - 0.4 };
+    return { x0: B.x - w, x1: B.x + w, z0: B.z - d, z1: B.z + d, y0: WORKSHOP_PAD_Y + (key === 'workshop' ? WS_F1 : WS_F2), y1: WORKSHOP_PAD_Y + (key === 'workshop' ? WS_F2 : WS_F3) - 0.4 };
   }
   if (key === 'storehouse' || key === 'museum') {
     const s = typeof basementSite === 'function' ? basementSite(key) : null;
@@ -871,7 +872,23 @@ function fcamFadeThing(o) {
   let top = null;
   if (typeof vehicleMeshes !== 'undefined') for (let p = o; p; p = p.parent) if (p.userData && Object.values(vehicleMeshes).includes(p)) top = p;
   if (top) return fcamFadeAll([top]);
-  return typeof weldFadeThing === 'function' ? weldFadeThing(o) : null;
+  const bay = typeof weldFadeThing === 'function' ? weldFadeThing(o) : null;
+  return bay || fcamFadeMachine(o);
+}
+// A machine of the Workshop too (BUG-352): the shell of the inspection machine right behind him faded, and its table, frame and camera stood there solid,
+// as if the view went through the inside of it
+const FCAM_MACHINE_MESHES = 90, FCAM_AT_MACHINE = 1.1, fcamMachineBox = new THREE.Box3();
+function fcamMachineOf(o) { while (o && !(o.userData && o.userData.machineKey)) o = o.parent; return o || null; }
+function fcamFadeMachine(o) {
+  const m = fcamMachineOf(o), all = m ? fcamFadeAll([m]) : null;
+  return all && all.length <= FCAM_MACHINE_MESHES ? all : null;
+}
+// The machine he stands at, at work: it goes only where it hides his head, not for his hands, his legs or what comes in a moment
+function fcamHisMachine(o) {
+  if (state.isWalking || (!state.isPracticing && !state.isBusy)) return false;
+  const m = fcamMachineOf(o); if (!m) return false;
+  const b = fcamMachineBox.setFromObject(m), k = keloGroup.position;
+  return fcamGap([b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z], k.x, null, k.z) < FCAM_AT_MACHINE;
 }
 function fcamFadeAll(tops, only = null) {
   const kin = [];
@@ -992,6 +1009,7 @@ function fcamFadeStep(T, dt) {
         if (!f && !c.solid) continue;
         if ((hand || c.box[4] < keloGroup.position.y + FCAM_LOW) && fcamWorksWith(c)) continue;   // (one that is higher than his chest may hide all of him: that still fades for the line to himself)
         if (!(fcamMeshHit(c, P, d, 0, L - near) < Infinity)) continue;
+        if ((hand || ahead || dy < 0) && fcamHisMachine(c.o)) continue;
         begun += fcamFadeKeep(c.o, now);
       }
     }

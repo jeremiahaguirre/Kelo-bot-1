@@ -8,7 +8,7 @@ function faded(state, post = 0.24) {
   const ctx = vm.createContext({ THREE, performance: { now: () => 1000 }, state, keloRightHand: hand(-0.3, 1.5, -0.7), keloLeftHand: hand(0.45, 1.5, -0.7), FCAM_FADE_HOLD_S: 0.4, FCAM_FADE_TO: 0.16, FCAM_FADE_OUT_S: 0.16, FCAM_FADE_BACK_S: 0.45,
     fcamFadeLook: 0, fcamOpened: new Map(), fcamFades: new Map(), begun: [], fcamView: { p: { x: 0, y: 2.4, z: 4 } }, camera: { fov: 56, aspect: 16 / 9 }, fcamPivot: { x: 0, y: 1.9, z: 0 }, fcamFadeable: () => true, fcamFadeEnd() {} });
   // (a post 0.12 thick, upright, at x 0.24 and z 2: the ray's way across that depth says whether it is met)
-  ctx.keloGroup = { position: { x: 0, y: 0, z: 0 } };
+  ctx.keloGroup = { position: { x: 0, y: 0, z: 0 } }; ctx.fcamHisMachine = () => false;
   vm.runInContext(`var fcamFadeKin = () => null, fcamNear = [{ o: 'post', solid: true, box: [${post} - 0.06, 0, 1.94, ${post} + 0.06, 4, 2.06] }], fcamMeshHit = (c, P, d, lo, hi) => { const t = (2 - P.z) / d.z, x = P.x + d.x * t; return t > lo && t < hi && Math.abs(x - ${post}) < 0.06 ? t : Infinity; }, fcamFadeStart = o => { begun.push(o); };\n` + src.slice(src.indexOf('function fcamFadeKeep('), src.indexOf('function fcamFadeEnd(')) + src.slice(a, b), ctx);
   vm.runInContext('fcamFadeStep({ x: 0, y: 1.9, z: 0 }, 0.016)', ctx); return Array.from(ctx.begun);
 }
@@ -61,4 +61,14 @@ test('BUG-424: what he works with never fades for his hands (pan, hob, lathe bef
   assert.ok(ctx.go([0.2, 1.3, 0.8, 0.6, 1.4, 1.2]), 'the pan under his hand'); assert.ok(ctx.go([-0.6, 0, 1.2, 0.6, 1.1, 2]), 'the stove he stands at'); state.isWalking = true; assert.ok(ctx.go([-0.6, 0, 1.2, 0.6, 1.1, 2]), 'a step to the side is still the job');
   assert.ok(!ctx.go([0.7, 0, -1, 0.82, 4, -0.88]), "a rack's post beside and behind him"); assert.ok(!ctx.go([-6, 0, -1, 6, 5, 9]), 'a whole house'); assert.ok(!ctx.go([-0.6, 0, 3, 0.6, 1.1, 4]), 'out of his reach');
   state.isPracticing = false; assert.ok(!ctx.go([0.2, 1.3, 0.8, 0.6, 1.4, 1.2]), 'he does nothing');
+});
+
+test('BUG-352: a machine of the Workshop fades as one thing, shell, table and camera; the one he works at counts as his while he stands at it', () => {
+  const THREE = require('../node_modules/three'), box = (w, h, d) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial());
+  const m = new THREE.Group(), inner = new THREE.Group(), shell = box(2, 2.2, 1.6), table = box(1, 0.1, 1), cam = box(0.2, 0.2, 0.2), hidden = box(1, 1, 1), wall = box(9, 4, 0.2); hidden.visible = false;
+  m.userData.machineKey = 'aoi'; inner.add(table, cam); m.add(shell, inner, hidden); m.updateMatrixWorld(true); const keloGroup = { position: { x: 0, y: 0, z: 2.4 } }, state = { isPracticing: true };
+  const cut = (a, b) => src.slice(src.indexOf(a), src.indexOf(b)), ctx = vm.createContext({ THREE, Math, keloGroup, state, fcamFadeable: () => true });
+  vm.runInContext(cut('function fcamFadeThing', 'const FCAM_KIN_A_LOOK') + cut('const fcamGap', 'function fcamWorksWith') + '; globalThis.go = fcamFadeThing; globalThis.his = fcamHisMachine;', ctx);
+  const got = ctx.go(shell); assert.equal(got.length, 3); [shell, table, cam].forEach(q => assert.ok(got.includes(q))); assert.equal(ctx.go(cam).length, 3); assert.equal(ctx.go(wall), null, 'a wall goes by itself');
+  assert.ok(!ctx.his(shell), '1.6 u off'); keloGroup.position.z = 1.3; assert.ok(ctx.his(shell)); assert.ok(ctx.his(cam)); state.isWalking = true; assert.ok(!ctx.his(shell), 'walking past');
 });

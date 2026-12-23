@@ -13,10 +13,10 @@ const HEADS = {
   'forklift.glb': { hp: [-0.306, 1.76, 0], head: [0.022, 0.735, 0] },
   'grader.glb': { hp: [-1.056, 3.36, 0], head: [0.022, 0.735, 0] },
   'graintruck.glb': { hp: [3.632, 2.96, -0.8], head: [0.022, 0.735, 0] },
-  'helicopter.glb': { hp: [0.316, 1.52, 0.448], head: [0.11, 0.72, 0] },
+  'helicopter.glb': { hp: [0.316, 1.52, 0.448], head: [0.11, 0.72, 0], seat: 0.236 },
   'mixer.glb': { hp: [1.76, 3.088, -0.8], head: [0.022, 0.735, 0] },
   'paver.glb': { hp: [-2.016, 3.36, -1.2], head: [0.022, 0.735, 0] },
-  'pickup.glb': { hp: [0.404, 1.04, -0.5], head: [0.022, 0.735, 0] },
+  'pickup.glb': { hp: [0.404, 1.04, -0.5], head: [0.022, 0.735, 0], seat: 0.148 },
   'roller.glb': { hp: [-0.056, 2.35, 0], head: [0.022, 0.735, 0] },
   'tandemroller.glb': { hp: [0.565, 2.77, 0], head: [0.022, 0.735, 0] },
   'tractor.glb': { hp: [-1.936, 3.248, 0], head: [0.022, 0.735, 0] },
@@ -29,6 +29,8 @@ const N = 24, cell = (x, y, z) => { const X = Math.abs(x), Y = Math.abs(y), Z = 
 function vehicle(file, dir = DIRS[0]) {
   const f = path.join(dir, file), b = fs.readFileSync(f), n = b.readUInt32LE(12), J = JSON.parse(b.slice(20, 20 + n).toString()), root = readGlb(f), by = {}; root.traverse(o => { by[o.name] = o; });
   J.nodes.forEach(d => { if (d.rotation && by[d.name]) by[d.name].quaternion.fromArray(d.rotation); }); root.scale.setScalar(WU); root.updateMatrixWorld(true);
+  // (the seat slides ahead on its rail with him, js/kelo-cab.js keloCabSlideSeat)
+  const slid = (HEADS[file] || {}).seat, seat = slid && (by.body_seat || by.body_seat_cloth); if (seat) { seat.position.x += slid / WU; root.updateMatrixWorld(true); }
   const T = [], v = new THREE.Vector3(); root.traverse(o => { if (!o.isMesh) return; const P = o.geometry.attributes.position, I = o.geometry.index, Q = new Float32Array(P.count * 3); for (let i = 0; i < P.count; i++) v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld).toArray(Q, i * 3); T.push({ name: o.name, Q, I: I ? I.array : null, n: I ? I.count : P.count }); });
   // (only what is near his head, wherever he leans)
   const S = HEADS[file], near = S && S.hp.map((q, k) => q + S.head[k]); if (near) for (const m of T) { const I = []; for (let i = 0; i < m.n; i += 3) { let out = false; for (let k = 0; k < 3 && !out; k++) { let lo = 1e9, hi = -1e9; for (let e = 0; e < 3; e++) { const q = m.Q[(m.I ? m.I[i + e] : i + e) * 3 + k] - near[k]; if (q < lo) lo = q; if (q > hi) hi = q; } out = lo > 1.9 || hi < -1.9; } if (!out) for (let e = 0; e < 3; e++) I.push(m.I ? m.I[i + e] : i + e); } m.I = Uint32Array.from(I); m.n = I.length; }
@@ -51,12 +53,13 @@ function first(cells, x, y, z) {   // how far along (x, y, z) the first of it is
   hitName = name; return best;
 }
 // his head as he sits under a roof `roof` units over its joint: every point of it, about the joint, and how far it has sunk
-const G = rig(), heads = new Map(), figures = new Map();
-function head(id, roof) {
+const G = rig(); G.run('globalThis.__seatFor = skinSeatFor');
+const heads = new Map(), figures = new Map();
+function head(id, roof, big = 1) {
   roof = Math.floor(roof / 0.04) * 0.04;   // (a little lower than it is: the same head for many cabs)
-  const key = id + roof.toFixed(2); if (heads.has(key)) return heads.get(key);
+  const key = id + roof.toFixed(2) + ' ' + big; if (heads.has(key)) return heads.get(key);
   if (!figures.has(id)) figures.set(id, G.figure(id)); const F = figures.get(id), R = F.R; G.ctx.__R = R; G.ctx.__roof = roof; R.group = F.group;
-  const quiet = n => `for (let i = 0; i < ${n}; i++) skinUnderRoof(KELO_SKIN_BY_ID['${id}'], __R, 1);`; R.hat = 0; G.run(`skinRoofOver = () => 9; ${quiet(60)}`);
+  const quiet = n => `for (let i = 0; i < ${n}; i++) skinUnderRoof(KELO_SKIN_BY_ID['${id}'], __R, 1);`; R.hat = 0; G.run(`skinSeatFor = () => [0, 0, 1, ${big}]; skinRoofOver = () => 9; ${quiet(60)}`);
   const y0 = R.head.userData.neckY === undefined ? R.head.position.y : R.head.userData.neckY; Object.assign(R, { hat: 1, tight: 1, seat: 1, low: 0, roof: 1, cab: 1 }); F.group.updateMatrixWorld(true);
   const best = new Map(), v = new THREE.Vector3(), parts = R.parts || {}; let at;
   for (const t of [0.5, 1.4, 2.6, 4.1]) {   // (what moves on it by itself, at four moments)
@@ -70,13 +73,13 @@ function head(id, roof) {
 // his mirrors he does, and the size of his head
 function deep(V, file, id, fit = [0, 0, 1], sway = 0) {
   const S = HEADS[file], [la, ls, turn, big = 1] = fit, up = 0.98, c = new THREE.Vector3(...S.hp).add(new THREE.Vector3(...S.head)), c0 = c.clone(); c0.y += 0.27; const over = around(V, c0), roof = Math.min(9, first(over, 0.001, 3, 0.001) * 3 + 0.27); const face = S.face || 0, Fc = Math.cos(face), Fs = Math.sin(face), fx = up * Math.sin(la) + sway, fz = -up * Math.sin(ls); c.x += fx * Fc + fz * Fs; c.z += fz * Fc - fx * Fs; c.y += up * (Math.cos(la) * Math.cos(ls) - 1) + 0.27;
-  const H = head(id, roof >= 3 ? 9 : roof); c.y -= H.sunk; const W = around(V, c); let worst = 0, what = '';
+  const H = head(id, roof >= 3 ? 9 : roof, big); c.y -= H.sunk; const W = around(V, c); let worst = 0, what = '';
   for (const q of YAWS) { const a = q * turn / 180 * Math.PI, C = Math.cos(a), Z = Math.sin(a); for (const [x0, y0, z0, l0, name] of H.pts) { const x = x0 * big, y = (y0 + 0.27) * big - 0.27, z = z0 * big, l = big === 1 ? l0 : Math.hypot(x, y, z), X = x * C + z * Z, D = z * C - x * Z, s = first(W, D * Fc - X * Fs, y, -X * Fc - D * Fs); if (s < 1) { const d = l * (1 - s) / WU * 100; if (d > worst) { worst = d; what = `${name} in ${hitName} at ${q}`; } } } }
   return { deep: +worst.toFixed(1), what, roof: +(roof / WU * 100).toFixed(1) };
 }
 // (he breathes and leans a little: two centimetres to and fro). V: one vehicle, or the same one in more than one version
 function worst(V, file, id, fit) { let w = null; for (const v of [].concat(V)) for (const s of [0, -0.03, 0.03]) { const r = deep(v, file, id, fit, s); if (!w || r.deep > w.deep) w = r; } return w; }
-const cost = ([l, q, t, b]) => Math.hypot(l, q) * 100 + (1 - t) * 9 + (1 - b) * 120, TRIES = []; for (const b of [1, 0.94, 0.88]) for (const t of [1, 0.6, 0.35, 0.15]) for (const l of [0, -0.05, 0.05, -0.1, 0.1, -0.15, 0.15, -0.2, 0.2, 0.25]) for (const q of [0, 0.05, 0.1, 0.15, 0.2]) TRIES.push([l, q, t, b]); TRIES.sort((a, b) => cost(a) - cost(b));
+const cost = ([l, q, t, b]) => Math.hypot(l, q) * 100 + Math.max(0, Math.hypot(l, q) - 0.1) * 150 + (1 - t) * 9 + (1 - b) * 120, TRIES = []; for (const b of [1, 0.96, 0.92, 0.88, 0.84, 0.8]) for (const t of [1, 0.6, 0.35, 0.15]) for (const l of [0, -0.05, 0.05, -0.1, 0.1, -0.15, 0.15, -0.2, 0.2, 0.25]) for (const q of [0, 0.05, 0.1, 0.15, 0.2]) TRIES.push([l, q, t, b]); TRIES.sort((a, b) => cost(a) - cost(b));
 function fitOf(V, file, id, ok = 0.3) { let best = null; for (const T of TRIES) { if (T[1] && file !== 'helicopter.glb' || file === 'helicopter.glb' && Math.abs(T[0]) > 0.1) continue; const r = worst(V, file, id, T); if (!best || r.deep < best.deep) best = { fit: T, ...r }; if (r.deep <= ok) break; } return best; }
 module.exports = { worst, fitOf,  vehicle, deep, head, HEADS, G };
 if (require.main === module) {

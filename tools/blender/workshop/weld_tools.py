@@ -9,13 +9,21 @@
 #   rod_tube      the open tube the rods lie in, with five of them, 0.60 m
 # The three in his right hand: his fist round the origin, the handle along z (front +z), the working end down (-y).
 # Marks: <tool>_tip (the working end: tungsten, wire or electrode), <tool>_axis (0.1 m back from the tip along the electrode), <tool>_back (the lead).
-import os, sys
+import math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from workshop_lib import *
 
-def path(name, pts, r, m, parent, seg=16):
-    for i in range(len(pts) - 1): tube('%s_%d' % (name, i), pts[i], pts[i + 1], r, m=m, parent=parent, seg=seg)
-    for i in range(1, len(pts) - 1): ball('%s_j%d' % (name, i), pts[i], r, m, parent)
+def path(name, pts, r, m, parent, seg=16):   # (one smooth skin along the points, all in the plane x = 0; it was tube after tube with a ball at each bend, and looked like a string of rings)
+    P = [B(*p) for p in pts]; me = bpy.data.meshes.new(name); bm = bmesh.new(); X = Vector((1, 0, 0)); rings = []
+    for i, p in enumerate(P):
+        t = (P[min(i + 1, len(P) - 1)] - P[max(i - 1, 0)]).normalized(); n = X.cross(t)
+        rings.append([bm.verts.new(p + (X * math.cos(2 * math.pi * k / seg) + n * math.sin(2 * math.pi * k / seg)) * r) for k in range(seg)])
+    for a, b in zip(rings, rings[1:]):
+        for k in range(seg): bm.faces.new((a[k], a[(k + 1) % seg], b[(k + 1) % seg], b[k]))
+    for q in (rings[0], rings[-1]): bm.faces.new(q)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(me); bm.free(); o = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(o); o.data.materials.append(m); set_parent(o, parent)
+    for q in o.data.polygons: q.use_smooth = len(q.vertices) == 4
+    return o
 
 def ball(name, p, r, m, parent, sy=1.0):
     me = bpy.data.meshes.new(name); bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=16, v_segments=10, radius=r)
@@ -56,11 +64,11 @@ path('lead', [(0, 0, -0.085), (0, 0.0, -0.100)], 0.0075, rubber, g); join('tig_t
 
 # --- MIG
 g = empty('mig_gun', 0, 0, 0)
-path('grip', curve((0, 0.004, -0.095), (0, 0.010, 0.0), (0, 0.000, 0.080), 5), 0.0165, black, g, 18)
+path('grip', curve((0, 0.004, -0.095), (0, 0.010, 0.0), (0, 0.000, 0.080), 14), 0.0165, black, g, 32)
 box('trigger', 0, -0.020, 0.038, 0.012, 0.014, 0.040, red, g, bevel=0.003)
 tube('collar', (0, 0.000, 0.078), (0, -0.003, 0.092), 0.0150, 0.0120, m=black, parent=g)
 b = math.radians(28); n = (0.0, -math.cos(b), math.sin(b)); e = (0.0, -0.040, 0.165); at = lambda d: tuple(e[i] + n[i] * d for i in range(3))
-path('swan_neck', curve((0, -0.003, 0.090), (0, -0.006, 0.150), e, 7), 0.0085, black, g, 16)
+path('swan_neck', curve((0, -0.003, 0.090), (0, -0.006, 0.150), e, 26), 0.0085, black, g, 24)
 tube('insulator', at(-0.004), at(0.012), 0.0100, m=rubber, parent=g, seg=20); tube('nozzle', at(0.010), at(0.055), 0.0110, 0.0098, m=brass, parent=g, seg=24, cap=False)
 tube('contact_tip', at(0.030), at(0.053), 0.0038, 0.0030, m=copper, parent=g, seg=12); tube('wire', at(0.050), at(0.067), 0.0005, m=copper, parent=g, seg=8)
 empty('mig_gun_tip', *at(0.067), g); empty('mig_gun_axis', *at(-0.033), g); empty('mig_gun_back', 0, 0.004, -0.112, g)

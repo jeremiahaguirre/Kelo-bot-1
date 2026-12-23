@@ -1,6 +1,6 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
 
-Branch fix/weld-look (Workshop work #26). trial/eightysecond 4544ec0d merged in. BUG-230, 237. No attribution lines, no PR.
+Branch fix/weld-look (Workshop work #26), READY: code e429a6d, full gates 3541 pass, 0 fail; both builds, smoke 161 / 0, a save from main f08d3c3 loads. trial/eightysecond 4544ec0d merged in. BUG-230, 237. No attribution lines, no PR.
 Done by #26 (2026-12-23)
 - The crumpled gloves were his wrists: aimed while the arms still hung at rest, both hands were folded back 112 and 157 degrees into their own cuffs. weldHandRound now goes by his forearm as drawn (weldForesDrawn): 0 and 28 degrees, live.
 - Gloves (welding-gloves.py, js/weldgloves.js wgSewn, wgHemOff): palm, three fingers (he has three) and thumb sewn from pieces of their own, a hem that keeps its thickness. The other glove pairs are one skin and bend as before.
@@ -22,7 +22,11 @@ Open
 - An arc elsewhere than at the table (weldRig.loose): not seen with this code. Paint step: hand 6.3 cm at most, one picture looked at.
 - "held gap" 23 to 30 cm at "Fitting part 2" of the heavy job for about 50 frames; the trial without this branch has it too (69 frames).
 - The parked jib hook hangs at 1.4 u beside the hood's hook: he brushes it 0.6 s a job (Forklift #8).
-- Drawing cost, see above. Then fix/workshop-next (.claude/handoffs/fix-workshop-next.md), BUG-227 first.
+- Drawing cost, see above.
+Next, in order
+1. What the coordinator or Jeremiah says to the pictures (hood-tig-mig.jpg, stick-day.jpg, the two clips here).
+2. fix/workshop-next 08fcaf6c: 5 commits are not in trial/eightysecond (git log HEAD..origin/fix/workshop-next). Merge the newest trial into it, then BUG-227: the oil change part is cured (Workshop #21), left is the go-kart's notching, 20.7 cm for a moment (js/metalbench.js; node scripts/live-build-step.cjs). Not begun by #26.
+3. The drawing cost while he welds (node scripts/weld-perf-ab.mjs, two scenes with HOT=, nothing else running): 5.5 % on Low, 3 % wanted. Left to save: triangles of gloves (4946 each) and hood (5568), each drawn again for the shadow.
 Tools
 - scripts/weld-look.cjs HOT=<port> and scripts/weld-hood.cjs HOT=<port> SKIN=<id>: the scene stays open, POST game code to try it, GET /<view> for a picture.
 - node scripts/weld-hood.cjs <out> 11 (PICS=0: numbers only); SEAM=1 node scripts/weld-look.cjs <out> tig|mig|stick 2.1 high eyes,explore,open,torch; JOB=1 TRACE=1 node scripts/weld-look.cjs <out> tig 13 fast. At most two browsers at once: three timed out.

@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 06:33 UTC: full gates on trial/eightythird bcc19d17: 3537 of 3538, both builds, smoke 161 models, 0 errors, old save ok; the one that failed (tests/walk-results, from the scooter's dock) is cured by be8447bb, joined: 7df93c6a. The touch count over the whole game runs on bcc19d17. Full gates come once more on the final join.
+
 - 2026-12-23 06:29 UTC: the two-wheelers are done for the update (BUG-284, 1d0e48f7), trial/eightythird 515d5b64. BUG-245, 246, 247, 241 cured and seen live on fix/item-models11, for after the update.
 
 - 2026-12-23 06:29 UTC: fix/weld-look e429a6d (Workshop work #26, gates 3541 of 3541, trial/eightysecond in it) is ready but for its drawing cost while he welds, +5.5 % on Low and about +5.3 % on High against trial/seventysixth (limit 3): Workshop work #27 cures that first; then it joins the big update, if it is in time (Jeremiah's first complaint). He in things in the welding jobs l10 / l16: main 45.6 / 44.8 s, there 1.8 / 1.5 s. Pictures shown to Jeremiah.

@@ -436,7 +436,8 @@ function* laBuildPier(W) {
       laBox(g, 0.14, 3.2, 0.14, M.steel, wc.x + 5.2, Y + 1.6, wc.z + 3.18);
       // the bar across each opening, on a hinge at its left post: all sixteen in one drawing, put in place every frame (laWheelBars)
       const bars = new THREE.InstancedMesh(new THREE.BoxGeometry(2.6, 0.1, 0.1).translate(1.3, 0, 0), new THREE.MeshStandardMaterial({ roughness: 0.5 }), 16);
-      bars.name = 'la-wheel-bars'; bars.userData.laKeep = true; bars.frustumCulled = false; bars.castShadow = true;
+      bars.name = 'la-wheel-bars'; bars.userData.laKeep = true; bars.castShadow = true;
+      bars.boundingSphere = new THREE.Sphere(new THREE.Vector3(wc.x, hubY - hang / 2, wc.z), R + hang + 4);   // (all round the wheel, wherever they are: seen only when the wheel is)
       gondolas.forEach((gd, i) => bars.setColorAt(i, new THREE.Color(gCols[i % 4])));
       g.add(bars);
       gondolas.forEach(gd => { gd.userData.solidWith = [bars]; });   // (js/solid.js: his while he gets in and out; it swings faster than the index looks round)

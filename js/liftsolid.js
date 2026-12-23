@@ -27,6 +27,12 @@ function lsDepth(t, b, y0, y1, hl, hw) {
       far(mx / n, mz / n);
       return best;
     }
+// (outdoors it rolls over a kerb, 0.24 high, as every other vehicle here does; indoors nothing above 9 cm. Under what height a thing is not in its way)
+const LS_KERB = 0.28;
+function lsInside(wx, wz) {
+      const H = typeof NORTH_HANGAR !== 'undefined' ? NORTH_HANGAR : null;
+      return Boolean((H && Math.abs(wx - H.x) < H.w / 2 && Math.abs(wz - H.z) < H.d / 2) || (typeof workshopAreaAt === 'function' && workshopAreaAt(wx, wz)) || (typeof inNorthBuilding === 'function' && inNorthBuilding(wx, wz)));
+    }
 function lsPassed(r) { return r.o === keloGroup || (typeof solidDoor === 'function' && solidDoor(r.o)); }   // (a door's leaf has its own gate)
 function lsReady() { return typeof solid !== 'undefined' && solid.pass >= 2 && typeof solidNear === 'function' && !window.KELO_SOLID_OFF; }
 function lsInDrawn(own, floor) {
@@ -37,7 +43,7 @@ function lsInDrawn(own, floor) {
         for (const b of body) { const r = b.hl + b.hw; if (b.x - r < X0) X0 = b.x - r; if (b.x + r > X1) X1 = b.x + r; if (b.z - r < Z0) Z0 = b.z - r; if (b.z + r > Z1) Z1 = b.z + r; if (b.y0 < Y0) Y0 = b.y0; if (b.y1 > Y1) Y1 = b.y1; }
         const near = solidNear(X0, Math.max(Y0, floor + LS_FOOT), Z0, X1, Y1, Z1, own).filter(r => !lsPassed(r));
         if (near.length) for (const b of body) {
-          const y0 = Math.max(b.y0 + LS_THIN, floor + LS_FOOT), y1 = b.y1 - LS_THIN, hl = b.hl - LS_SLIP / 2, hw = b.hw - LS_SLIP;
+          const y0 = Math.max(b.y0 + LS_THIN, floor + (lsInside(b.x, b.z) ? LS_FOOT : LS_KERB)), y1 = b.y1 - LS_THIN, hl = b.hl - LS_SLIP / 2, hw = b.hw - LS_SLIP;
           if (y1 <= y0 || hl <= 0 || hw <= 0) continue;
           const ex = Math.abs(b.ux) * hl + Math.abs(b.uz) * hw, ez = Math.abs(b.uz) * hl + Math.abs(b.ux) * hw;
           for (const r of near) {
@@ -162,7 +168,7 @@ function lsMoves(o) {
       while (o) { if (set.has(o)) return true; o = o.parent; } return false;
     }
 function* lsTileSteps(x0, z0, y, recs, T) {
-      const cells = T.cells;
+      const cells = T.cells, K = 8, low = Array.from({ length: K * K }, (_, i) => (lsInside(x0 + (i % K + 0.5) * LS_TILE / K, z0 + (Math.floor(i / K) + 0.5) * LS_TILE / K) ? LS_HIGH[0] : LS_KERB));
       for (const r of recs) {
         let n = 0;
         solidTriangles(r, x0, y + LS_HIGH[0], z0, x0 + LS_TILE, y + LS_HIGH[4], z0 + LS_TILE, t => {
@@ -173,8 +179,8 @@ function* lsTileSteps(x0, z0, y, recs, T) {
             if (hi < LS_HIGH[q] || lo > LS_HIGH[q + 1]) continue;
             for (let u = u0; u <= u1; u++) for (let w = v0; w <= v1; w++) {
               const k = w * LS_N + u; if (cells[k] & (1 << q)) continue;
-              const N = solidNearest(t, x0 + (u + 0.5) * LS_CELL, z0 + (w + 0.5) * LS_CELL, y + LS_HIGH[q], y + LS_HIGH[q + 1]);
-              if (!N) break;
+              const N = solidNearest(t, x0 + (u + 0.5) * LS_CELL, z0 + (w + 0.5) * LS_CELL, y + (q ? LS_HIGH[q] : low[Math.floor(w * K / LS_N) * K + Math.floor(u * K / LS_N)]), y + LS_HIGH[q + 1]);
+              if (!N) { if (q) break; continue; }
               if (N.d < LS_CELL * 0.6) { cells[k] |= 1 << q; T.any |= 1 << q; }
             }
           }

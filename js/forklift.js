@@ -644,14 +644,15 @@ async function flStorePlan(site, v, from, to, pallet, what) {
       const base = flPrep(weldForkObstacles().filter(c => !(c.contents && Math.hypot(c.x - from.x, c.z - from.z) < 1.2)));
       const open = q => forkliftPoseHit(q, base, false), loaded = q => forkliftPoseHit(q, base, true);
       const straight = (a, b) => { const n = Math.max(1, Math.round(Math.hypot(b.x - a.x, b.z - a.z) / 0.25)), out = []; for (let i = 1; i <= n; i++) out.push({ x: a.x + (b.x - a.x) * i / n, z: a.z + (b.z - a.z) * i / n, ry: a.ry }); return out; };
-      const bad = (poses, hit) => { for (const q of poses) { const h = hit(q); if (h) return h; } return null; };
+      // (these short straights at a walking pace: with the narrow room to the sides and behind where the wide one is not there)
+      const all = (poses, hit) => { for (const q of poses) { const h = hit(q); if (h) return h; } return null; }, bad = (poses, hit) => all(poses, hit) && all(poses, flTightly(hit));
       const backed = (p, d) => { const f = flFwd(p.ry); return { x: p.x - f.x * d, z: p.z - f.z * d, ry: p.ry }; };
-      const pick = flPoseForLoad(from, from.ry), off = backed(pick, 2.0);
+      const pick = flPoseForLoad(from, from.ry), off = backed(pick, from.dy ? 2.25 : 2.0);   // (off the racking: its load clear of the stack underneath before it comes down)
       const toPick = await flLegIn(site, start, pick, base, open);
       if (toPick.fail) return { fail: `to the pallet: ${toPick.fail}` };
       const out1 = [pick, ...straight(pick, off)], h1 = bad(out1, from.dy ? open : loaded);
       if (h1) return { fail: `backing off with the pallet: ${h1}` };
-      const drop = flPoseForLoad(to, to.ry), pre = backed(drop, 2.0);
+      const drop = flPoseForLoad(to, to.ry), pre = backed(drop, to.dy ? 2.25 : 2.0);
       const toPre = await forkliftLeg(site, off, pre, base, true);
       if (toPre.fail) return { fail: `with the pallet to its place: ${toPre.fail}` };
       const end = toPre.poses[toPre.poses.length - 1], inn = straight(end, { ...drop, ry: end.ry }), h2 = bad(inn, to.dy ? open : loaded);

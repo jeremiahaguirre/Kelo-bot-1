@@ -273,7 +273,9 @@ function pushRouteStep(m, p, dt) {
       }
       const signature = obstacleSignature();
       // (one that is driven to its end stays so: planned again it had no way to face any more, and he spun with the cart)
-      if (R && R.signature !== signature && !R.plan && !R.none && !R.pieces[R.i]) R.signature = signature;
+      // (nor the last straight up to a thing or back from it, js/pushtools.js pushStraight: thrown away because something changed far
+      // off, there was no new way so close to the thing, and he stood 8 s a hand's breadth short of it)
+      if (R && R.signature !== signature && !R.plan && !R.none && (R.fixed || !R.pieces[R.i])) R.signature = signature;
       if (R && R.signature !== signature) R = null;
       if (!R || R.x !== t.x || R.z !== t.z || R.held !== held) {
         const goal = typeof walkGoalFor === 'function' ? walkGoalFor(t, { x: p.x, z: p.z }) : t, F = pushRouteFace;

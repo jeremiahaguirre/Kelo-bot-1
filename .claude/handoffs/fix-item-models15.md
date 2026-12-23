@@ -13,6 +13,7 @@ pop-check parts: buy (SHOP=, ITEMS=), snowman, parcel (PARCEL=). It says what an
 - Whole pop-check on one build, 1afe3c44: 209 parts, 62 km walked, 459443 frames of his hands, 0 page errors, 1377 finds of 161 kinds. Most, by their names, are floors, cabs and rooms shown or hidden for the lens; not every kind was looked into. What came after that build (auger, sold tag, paying at the counter) was played on its own: 0 hand finds; the auger's trip showed the Storehouse's shelf copies and belt screen.
 - Frame time against trial 11ab88b9 (JS ms, GL not drawn, 20 turns). High, three runs, both orders: town +4.6, +3.0, -2.4 %, mean +1.7; north floors +4.7, 0.0, +0.7 %, mean +1.8. The trial against itself: 0.0 and +2.1 %. Low, one run: town -4.0, floors -5.4 %.
 - Saves made on main (home and in LA) load: wallet, vehicle, edits there, 0 page errors.
+- Full gates on 5dd66560 (only these notes came after): tests 3712 of 3712, both builds, smoke 165 models, 0 page errors.
 ## Open
 1. Electronics floor's: the weather station's front panel (js/electronics.js), up to 33.4 m from his hands.
 2. Unplugging the e-scooter: right hand 38 cm off for 119 frames, once (live2 with its own dice). He stood in the right place; cause not found.

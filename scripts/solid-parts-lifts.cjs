@@ -43,11 +43,12 @@ const play = async ({ step, arg, wait, free, own: byHim, S: S0 }) => {
       keloEveryFrame(() => { const fn = keloReach.fn, T = lineBusy && fn && fn(), W = T ? Math.min(T.l ? keloIK.reachWL : 1, T.r ? keloIK.reachWR : 1) : 0; if (!T || fn !== was || W < 0.98) { was = fn; held = 0; return; } if (++held < 15) return;
         const d = (h, q) => { h.updateWorldMatrix(true, false); return h.localToWorld(Q.set(0, -0.1, 0)).distanceTo(q) / 1.6; }, g = Math.max(T.l ? d(keloLeftHand, T.l) : 0, T.r ? d(keloRightHand, T.r) : 0); const w = `${state.moodTitle} (${indoorTrip.crouchTarget > 0.1 ? 'bent' : hvyHook ? 'walking' : indoorTrip.path ? 'rolling' : 'standing'}${T.l && T.r ? '' : ', one hand'})`; if (g > 0.2) many[w] = (many[w] || 0) + 1; if (g > (far[w] || 0)) { far[w] = g; const R = [T.l && keloGroup.worldToLocal(T.l.clone()), T.r && keloGroup.worldToLocal(T.r.clone())].filter(Boolean); at[w] = R.map(q => q.toArray().map(c => (c / 1.6).toFixed(2)).join(' ')).join(' / '); } });
       lineNewGame(); LINE_ORDER.forEach(k => { if (LINE_ORDER.indexOf(k) < LINE_ORDER.indexOf(key)) lineRecord()[k] = { at: 'placed' }; }); LINE_ORDER.forEach(k => { if (k !== 'reflow' || key === 'reflow') if (!linePlaced(k)) wsDropModel(k); }); buildWorkshop3D(); await wait(1500); put(20, 6);
-      if (from) { Object.assign(lineRecord(), {
-        skated: { reflow: { at: 'hangar', m: { f: 1, x: 5.6, z: -5.6, ry: 0, l: 'pads', r: 'pads' } }, kit: { l: { f: 'under' }, r: { f: 'under' } } },
-        platform: { reflow: { at: 'lift', m: { f: 'lift', x: 5.54, z: 4.41, ry: 0, l: 'pads', r: 'pads' } }, kit: { l: { f: 'under' }, r: { f: 'under' }, jack: { f: 'tug' }, tug: { f: 'lift', x: 5.54, z: 2.586, h: Math.PI } } },
-        place: { reflow: { at: 'up', m: { f: 2, x: 5.5, z: -4.77, ry: 0, l: 'pads', r: 'pads', s: 5 } }, kit: { l: { f: 'under' }, r: { f: 'under' }, jack: { f: 'tug' }, tug: { f: 'lift', x: 5.54, z: 1.036, h: Math.PI } } },
-        kithome: { reflow: { at: 'placed' }, kit: { l: { f: 'lift', x: 4.972, z: 0.51, h: 0, q: 0.145 }, r: { f: 'lift', x: 6.028, z: 0.51, h: 0, q: 0.145 }, jack: { f: 'tug' }, tug: { f: 'lift', x: 7.25, z: 5.3, h: Math.PI } } } }[from]); hvyDrop(); hvyShow(); }   // (as after a reload there)
+      if (from) { const u = { l: { f: 'under' }, r: { f: 'under' } }, pads = { l: 'pads', r: 'pads' }, U = HVY_TRIP[key].up, w = lineWay(key), e = w[w.length - 1], tug = z => ({ f: 'lift', x: U.x, z: hvyTugAt(key, U).z - z, h: Math.PI });
+        Object.assign(lineRecord(), {
+        skated: { [key]: { at: 'hangar', m: { f: 1, ...HVY_DOWN, ...pads } }, kit: { ...u } },
+        platform: { [key]: { at: 'lift', m: { f: 'lift', ...U, ...pads } }, kit: { ...u, jack: { f: 'tug' }, tug: tug(0) } },
+        place: { [key]: { at: 'up', m: { f: 2, ...e, ...pads, s: w.length - 1 } }, kit: { ...u, jack: { f: 'tug' }, tug: tug(1.55) } },
+        kithome: { [key]: { at: 'placed' }, kit: { l: { f: 'lift', x: 4.972, z: 0.51, h: 0, q: 0.145 }, r: { f: 'lift', x: 6.028, z: 0.51, h: 0, q: 0.145 }, jack: { f: 'tug' }, tug: { f: 'lift', x: 7.25, z: 5.3, h: Math.PI } } } }[from]); hvyDrop(); hvyShow(); }   // (as after a reload there)
       else {
       walletEarn(LINE_BUY[key].usd + 50, 'workshop', 'check'); const w0 = walletBalance(); if (!lineOrder()) return 'not ordered'; lineRecord()[key].due = 0; await wait(200); lineTick(); const M = state.mailbox.find(q => q.id === lineRecord()[key].mail); if (!M) return 'no papers';
       await openParcel(M); if (lineStep(key) !== 'hangar') return 'not set down: ' + state.speechBubble; if (w0 - walletBalance() !== LINE_BUY[key].usd) return 'not paid';
@@ -88,6 +89,8 @@ const P = {
   l24: [['heavy', 'reflow']],
   // (the same from a save: both pairs under it, on the platform with the tug, at its place on its skates, the kit still on the platform)
   l25: [['heavy', 'reflow', 'skated']], l26: [['heavy', 'reflow', 'platform']], l27: [['heavy', 'reflow', 'place']], l28: [['heavy', 'reflow', 'kithome']],
+  l29: [['heavy', 'pnp']], l30: [['heavy', 'pnp', 'skated']], l31: [['heavy', 'pnp', 'platform']], l32: [['heavy', 'pnp', 'place']],
+  l33: [['heavy', 'paste']], l34: [['heavy', 'paste', 'skated']], l35: [['heavy', 'paste', 'platform']], l36: [['heavy', 'paste', 'place']],
   l18: [['line', 'pcbmill']], l19: [['line', 'aoi']], l20: [['line', 'laser']],
   l10: [['weldpallet'], ['weld']], l16: [['weld']], l17: [['job', 'taurus']], l11: [['home', HYD], ['bring', HYD, 34, 2], ['home', WRAP]], l12: [['home', GAS], ['bring', GAS, 6, -14], ['home', STOCK]], l13: [['mega', 'observatory']], l14: [['mega', 'lighthouse']], l15: [['pd', 'A1'], ['pd', 'R1']]
 };

@@ -32,9 +32,13 @@ Tail to the raised ramp: 10.9 cm (worked out from the models, not measured live)
 - What costs most of the 20 minutes: wings off 175 s, wings on about 195, wings into the racks 134, out of them 131, winch 2 x 49, deck straps 2 x 41, yard driving about 165, road 60 (home 109). All real hand, crane, winch or driving time: 15 is not reached.
 - The strip: fix-airplane-trailer/strip/, 16 pictures.
 
+- The coordinator's four points (build 7714146). Flight from the north (fly.js, rays from the airplane's outline): run from (48.5, -147.2), off the ground at -155.7 (5.3 m), lands at -157.4, stops at -153.2. Smallest gaps: in the air 2.55 m, a wing over the parked trailer on the approach; on the ground 1.01 m to the work platform in the bay, 2.1 to the door's wall, 3.35 turning round before the hangar; pickup 8.85; trees and all else over 12 m.
+  Lamps: the big hangar's fittings were only drawn; planeHallLight lends the north building's one real lamp while he is in there. Picture 05: he stands on the ramp's bars (soles 1 to 5 cm, as everywhere), 10 cm over the floor.
+  Old saves of main (oldplane.cjs): half built (5 of 10 parts) and ready: same parts, steps and place, next step wing-off, 0 page errors. Trips on that build: 19.7 and 20.6 minutes, 0 touches, hands within 18.4 cm.
+
 ## Open
-0. Not repeated on the merged build: the reload runs (played on the builds before), the old save from main, cases.js. Full gates are the coordinator's.
-Frame time against the trial dbf6873 (scripts/perf-same.cjs, processor only): High Workshop -1.2 %, north -2.1; Low -1.4, +0.7.
+0. Not repeated on the merged build: the reload runs and cases.js (played on the builds before). Full gates are the coordinator's.
+Frame time against the trial 226c20d (scripts/perf-same.cjs, processor only): High Workshop -2.9 %, north -0.4; Low 0.8, -0.1.
 1. The road home takes 109 s against 60 (three planned bends, slow on the shore's loop).
 2. haul.cjs prints 'him' 0.26 u in one frame at hook-home: a step down, seen as one, not looked at further.
 

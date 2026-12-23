@@ -1289,7 +1289,7 @@ async function takeTrip(name, to = null, why = '', originLabel = 'Taking a Trip'
         if (can && !(typeof activityCoolingDown === 'function' && activityCoolingDown('refuel:' + fuel))) {
           await refuelWith(can, 'Filling Up Before a Trip');
           if (fuelLeft(f.v) >= f.need) continue;
-        } else if (!can) requestFuel(fuel, `I want to take the ${plain} ${plan.dest.label}, and the ${fp} doesn't have enough ${fuel} for the trip there and back.`);
+        } else if (!can) requestFuel(fuel, `I want to take the ${plain} ${plan.dest.label}, and the ${fp} doesn't have enough ${fuel} for the trip there and back.`, f.v);
         if (typeof coolDownActivity === 'function') coolDownActivity(`trip:${plan.key}`);
         return 'needs-fuel';
       }

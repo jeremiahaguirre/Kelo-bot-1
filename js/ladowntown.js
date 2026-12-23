@@ -1262,6 +1262,7 @@ async function laCoffee(W) {
       const t0 = Date.now();   // js/jobtimes.js la.cafe.coffee: ordering to the last sip
       await laWalkLocal([{ x: C.counter.x - 2.2, z: C.counter.z, y: LA_CURB + 0.05 }]);
       laFace(Math.PI / 2);
+      state.moodTitle = 'Buying a coffee at Café Solana';
       state.speechBubble = 'One flat white, please.';
       await laWait(1500);
       if (!walletSpend(4.5, 'Coffee (Café Solana)', 'la-food')) return;
@@ -1273,6 +1274,7 @@ async function laCoffee(W) {
       laFace(0);
       indoorTrip.pos.x = tb.x + LA_ORIGIN.x; indoorTrip.pos.z = tb.z - 1.3 + LA_ORIGIN.z; indoorTrip.pos.y = LA_CURB + 0.06 + 0.69 - (KELO_LEG_Y - KELO_THIGH_R);
       indoorTrip.pose = () => keloAction('sit');
+      state.moodTitle = 'Having a coffee at Café Solana';
       state.speechBubble = 'Coffee, a sunny patio and the city going by.';
       await laWait(6000);
       // he sits over it for the coffee's time, a sip now and then, watching the street
@@ -1293,6 +1295,7 @@ async function laAtm(W) {
       if (!(await laGoTo('bank', W))) return;
       await laWalkLocal([{ x: B.atm.x - 0.75, z: B.atm.z, y: LA_CURB }]);
       laFace(Math.PI / 2);
+      state.moodTitle = 'Checking his balance at the bank\'s machine';
       const t0 = Date.now();   // js/jobtimes.js la.atm
       const p = new THREE.Vector3(B.atm.x + LA_ORIGIN.x, B.atm.y, B.atm.z + LA_ORIGIN.z), fn = () => ({ l: null, r: p });
       if (typeof setKeloReach === 'function') setKeloReach(fn);
@@ -1314,6 +1317,7 @@ async function laParkVisit(W) {
       laFace(Math.PI / 2);
       indoorTrip.pos.y = 0.45 + 0.2 - 0.3;
       indoorTrip.pose = () => keloAction('sitGround');
+      state.moodTitle = 'Listening to the busker in the park';
       state.speechBubble = 'A busker is playing. I could sit here all afternoon.';
       await laWait(7000);
       if (typeof laJobFill === 'function') await laJobFill('la.park', t0, async k => {

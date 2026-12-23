@@ -74,13 +74,18 @@ function picturePlainMaterial(key, like) {
       }
       return m;
     }
-function picturePlainNote(m) { return { r: m.color.r, g: m.color.g, b: m.color.b, er: m.emissive.r, eg: m.emissive.g, eb: m.emissive.b, map: m.map, nm: m.normalMap, rm: m.roughnessMap, v: PICTURE_PLAIN_KEYS.map(k => m[k]) }; }
+function picturePlainNote(m) { return { r: m.color.r, g: m.color.g, b: m.color.b, er: m.emissive.r, eg: m.emissive.g, eb: m.emissive.b, map: m.map, nm: m.normalMap, rm: m.roughnessMap, roughness: m.roughness, metalness: m.metalness, side: m.side, flatShading: m.flatShading, emissiveIntensity: m.emissiveIntensity, envMapIntensity: m.envMapIntensity, fog: m.fog, toneMapped: m.toneMapped, dithering: m.dithering, depthWrite: m.depthWrite, depthTest: m.depthTest, depthFunc: m.depthFunc, colorWrite: m.colorWrite, polygonOffset: m.polygonOffset, polygonOffsetFactor: m.polygonOffsetFactor, polygonOffsetUnits: m.polygonOffsetUnits, blending: m.blending, premultipliedAlpha: m.premultipliedAlpha, forceSinglePass: m.forceSinglePass, stencilWrite: m.stencilWrite, precision: m.precision, alphaHash: m.alphaHash, alphaToCoverage: m.alphaToCoverage, opacity: m.opacity, alphaTest: m.alphaTest, vertexColors: m.vertexColors, wireframe: m.wireframe }; }
 function picturePlainSame(m, n) {
       const c = m.color, e = m.emissive;
       if (c.r !== n.r || c.g !== n.g || c.b !== n.b || e.r !== n.er || e.g !== n.eg || e.b !== n.eb) return false;
       if (m.map !== n.map || m.normalMap !== n.nm || m.roughnessMap !== n.rm || m.metalnessMap || m.emissiveMap || m.bumpMap || m.aoMap || m.alphaMap || m.lightMap || m.envMap || m.displacementMap || m.clippingPlanes || m.onBeforeCompile !== chunkDefaultBeforeCompile) return false;
-      for (let i = 0; i < PICTURE_PLAIN_KEYS.length; i++) if (m[PICTURE_PLAIN_KEYS[i]] !== n.v[i]) return false;
-      return true;
+      // (each of PICTURE_PLAIN_KEYS by name: gone through as a list this was 0.7 ms of every frame, some hundred materials a picture)
+      return m.roughness === n.roughness && m.metalness === n.metalness && m.side === n.side && m.flatShading === n.flatShading && m.emissiveIntensity === n.emissiveIntensity &&
+        m.envMapIntensity === n.envMapIntensity && m.fog === n.fog && m.toneMapped === n.toneMapped && m.dithering === n.dithering && m.depthWrite === n.depthWrite &&
+        m.depthTest === n.depthTest && m.depthFunc === n.depthFunc && m.colorWrite === n.colorWrite && m.polygonOffset === n.polygonOffset && m.polygonOffsetFactor === n.polygonOffsetFactor &&
+        m.polygonOffsetUnits === n.polygonOffsetUnits && m.blending === n.blending && m.premultipliedAlpha === n.premultipliedAlpha && m.forceSinglePass === n.forceSinglePass && m.stencilWrite === n.stencilWrite &&
+        m.precision === n.precision && m.alphaHash === n.alphaHash && m.alphaToCoverage === n.alphaToCoverage && m.opacity === n.opacity && m.alphaTest === n.alphaTest &&
+        m.vertexColors === n.vertexColors && m.wireframe === n.wireframe;
     }
 
 // Many parts share one material: it is looked over once a picture, not once a part (their notes are one and the same as long

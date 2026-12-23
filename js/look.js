@@ -1046,7 +1046,7 @@ function lookRoofUnkeep(o, inside) {
     }
 // The lens under this part (up to its top, so a gable's slope counts), with a little slack both ways
 function lookRoofOverLens(o) {
-      if (typeof fcamViewOn !== 'function' || !fcamViewOn()) return false;
+      if (!(typeof fcamViewOn === 'function' && fcamViewOn()) && !(typeof fcamEyesOn === 'function' && fcamEyesOn())) return false;
       return camera.position.y < lookRoofB.setFromObject(o).max.y + (lookRoofKept.has(o) ? 0.3 : -0.3);
     }
 // The Workshop's decks are in the roofs' list, but they are floors too. With the lens in there and him somewhere else
@@ -1063,7 +1063,7 @@ function lookRoofApply() {
       const now = performance.now();
       if (now - lookRoof.at < 250 && lookRoof.mode !== 'on') {
         lookRoof.hidden.forEach(o => { o.visible = false; });
-        if (lookRoofKept.size && fcamViewOn()) lookRoofKept.forEach((r, o) => lookRoofKeep(o));
+        if (lookRoofKept.size && (fcamViewOn() || (typeof fcamEyesOn === 'function' && fcamEyesOn()))) lookRoofKept.forEach((r, o) => lookRoofKeep(o));
         return;
       }
       lookRoof.at = now;

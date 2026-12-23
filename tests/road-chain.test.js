@@ -38,10 +38,28 @@ describe('road chain off the grid', () => {
   });
   it('on the deck over the span it stays on the bridge', () => {
     const { run } = loadBundle();
-    const r = run(`(() => { ${setup(true, 'globalThis.railBridgeInOpening = (x, z) => Math.abs(x - 170) < 6 && Math.abs(z + 100) < 6; globalThis.railBridgeOnTop = () => true;')}
+    const r = run(`(() => { ${setup(true, 'globalThis.railBridgeInOpening = (x, z) => Math.abs(x - 170) < 6 && Math.abs(z + 100) < 6; globalThis.railBridgeOnTop = () => true; globalThis.railBridgeRawSurfaceAt = (x, z) => (Math.abs(x - 170) < 6 && Math.abs(z + 100) < 6 ? 6.8 : null);')}
       return drvChainRoute({ x: 170, z: -101 }, { x: 214, z: -186 }, { half: 1.4 }); })()`);
     assert.ok(r);
     assert.ok(Math.abs(r[0].z + 100) < 0.01 && r.some(p => p.x === 200 && p.z === -100), JSON.stringify(r));
+  });
+  it('the real rail bridge: a goal in the yard beside it gets no way over the deck, one on the deck does, and from the deck to the yard none straight off it (BUG-307)', () => {
+    const { run } = loadBundle();
+    const r = JSON.parse(run(`(() => { globalThis.laExpansionOn = () => true; railBridgeBot = null; const g = drvChainGraph(), up = (x, z) => { const q = drvChainNearest({ x, z }, g, DRV_CHAIN_OFF); return q && !!q.sg.r.elevated; };
+      const out = {}; for (const [n, x, z] of [['yard', 90, -106], ['yard north', 100, -104], ['valley side', 96, -84], ['deck', 90, -94], ['deck edge', 90, -98], ['over the rail', 116, -94], ['under the span', 62, -94], ['ramp', 200, -96], ['lane', -76, -96], ['link', 283, -168]]) out[n] = up(x, z);
+      return JSON.stringify(out); })()`));
+    assert.deepEqual(r, { yard: null, 'yard north': null, 'valley side': null, deck: true, 'deck edge': true, 'over the rail': true, 'under the span': null, ramp: true, lane: false, link: false });
+  });
+  it('from the bridge to a place on the grid: along the roads to the grid first, not straight off the bridge (BUG-307)', () => {
+    const { run } = loadBundle();
+    const r = JSON.parse(run(`(() => { globalThis.laExpansionOn = () => true; railBridgeBot = null; const asked = []; drvEdgeRoute = (a, b) => { asked.push([a.x, a.z, pathOffGrid(a)]); return [{ x: b.x, z: b.z }]; }; drvFindPath = (a, b) => { asked.push([a.x, a.z, pathOffGrid(a)]); currentPathPartial = false; return [{ x: b.x, z: b.z }]; };
+      const go = (x, z, tx = 62, tz = -120) => { const way = drvChainRoute({ x, z }, { x: tx, z: tz }, { half: 1.4 }); return way && way.map(p => [Math.round(p.x), Math.round(p.z)]); };
+      return JSON.stringify({ deck: go(150, -94), pad: go(255, -196), yard: go(96, -106), deckToYard: go(150, -94, 90, -106), deckOnGrid: go(79, -95, 90, -106), asked }); })()`));
+    for (const w of [r.deck, r.pad]) { assert.ok(w.some(p => p[0] === -73 && p[1] === -94) || w.some(p => p[0] < -70), JSON.stringify(w)); assert.deepEqual(w[w.length - 1], [62, -120]); }
+    assert.ok(r.deckToYard.some(p => p[0] < -70), JSON.stringify(r.deckToYard)); assert.deepEqual(r.deckToYard[r.deckToYard.length - 1], [90, -106]);
+    assert.ok(r.deckOnGrid[0][1] === -94 && r.deckOnGrid[1][1] === -94 && r.deckOnGrid[1][0] < -70, 'down the whole ramp first: ' + JSON.stringify(r.deckOnGrid));
+    assert.ok(r.asked.length === 4 && r.asked.every(a => a[2] === false), JSON.stringify(r.asked));
+    assert.equal(r.yard, null);
   });
   it('with LA off (the roads are not there) and for a goal far from every road: none', () => {
     const { run } = loadBundle();

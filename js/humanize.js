@@ -228,7 +228,8 @@ function keloHumanize(out, t, dt, ctx) {
         }
       }
       // Waking up: a big stretch once he is on his feet
-      if (h.wasResting && !ctx.resting) h.pending = { name: 'stretch', at: t + 0.7 };
+      // (out of bed the clip has its stretch, js/kelo-clips.js wakeBed: a second one had his arms up while he slid off the edge)
+      if (h.wasResting && !ctx.resting && !(typeof keloClip !== 'undefined' && keloClip.cur && keloClip.cur.clip && keloClip.cur.clip.name === 'wakeBed')) h.pending = { name: 'stretch', at: t + 0.7 };
       h.wasResting = ctx.resting;
       if (h.pending && t >= h.pending.at && !ctx.resting) {
         if (!keloEmote || keloEmote.name !== h.pending.name) keloHumanEmote(h.pending.name);

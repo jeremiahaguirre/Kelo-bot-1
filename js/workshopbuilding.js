@@ -207,7 +207,7 @@ const WORKSHOP_STATIONS = {
   // spare cylinders and offcut bin on the left, the extractor's wall post; js/workbench.js: the bench and
   // the steel one beside it; the weld bay's west screen is in the rack's box). wsObstacles covers each box with circles, so no route clips a corner of them.
   weld: { local: { x: -2.8, z: -17.6 }, floor: 1, rotY: 0, size: { w: 3.4, d: 2.2 }, label: 'Welding Studio',
-    foot: [[-1.2, 1.2, -0.7, 0.7], [0.86, 1.96, 0, 0.85], [1.34, 1.96, -0.79, 0], [-2.0, -1.25, -2.1, 0.85], [-1.69, -1.11, -2.02, -1.74], [-0.49, -0.11, -2.06, -0.5],
+    foot: [[-1.2, 1.2, -0.7, 0.7], [0.86, 1.96, 0, 0.85], [1.34, 1.96, -0.79, 0], [-2.0, -1.25, -2.1, 0.85], [-1.69, -1.11, -2.02, -1.74], [-0.49, -0.11, -2.06, -0.5], [2.66, 3.54, -1.66, -0.86],   // (the last: his hood on its hook, js/weldhood.js)
       [3.52, 4.48, -0.13, 0.19], [3.52, 4.48, 0.19, 0.51], [3.52, 4.48, 0.51, 0.83]] },   // (the last three: the crane pillar's base plate, js/weldcrane.js WELD_CRANE, in strips so its circles hug it)
   bench: { local: { x: 2.8, z: -18.5 }, floor: 1, rotY: 0, size: { w: 3.2, d: 1.8 }, label: 'Work Bench',
     foot: [[-1.1, 1.15, -0.46, 0.46], [1.22, 4.45, -0.45, 0.45]] },   // (the bench; the steel one with the drill press, saws, notcher and vise: js/benchtools.js, js/metalbench.js)
@@ -2698,8 +2698,10 @@ async function runWorkshopVisit(plan) {
           }
           const spotPos = def && def.at ? def.at : stand;
           if (spotPos) {
-            taskLight.position.set(spotPos.x, wsFloorY(floor) + 2.4, spotPos.z);
-            taskLight.intensity = state.roofCutaway ? 1.8 : 3.2;
+            // (at the welding table it is the lamp in the fume hood over the table, not one right over his head: there it burned a white spot into the top of his hood, brighter than the arc)
+            const weld = floor === 1 && Math.hypot(spotPos.x - WORKSHOP_STATIONS.weld.local.x, spotPos.z - WORKSHOP_STATIONS.weld.local.z) < 1.7 && typeof WELD_STUDIO !== 'undefined' && typeof weldStudio !== 'undefined' && weldStudio, high = weld ? 3.3 : 2.4;
+            taskLight.position.set(weld ? WELD_STUDIO.x - WORKSHOP_SITE.x - 0.3 : spotPos.x, wsFloorY(floor) + high, weld ? WELD_STUDIO.z - WORKSHOP_SITE.z - 0.1 : spotPos.z);
+            taskLight.intensity = (state.roofCutaway ? 1.8 : 3.2) * (weld ? 2.6 : 1);
           }
           const model = def ? workshopModel(def.key) : null;
           if (model) tripFace(siteToWorld(site, def.at.x, def.at.z, 0));
@@ -3382,11 +3384,19 @@ function wsDoorClearHeight(d) {
       return d.kind === 'roll' ? d.top - (d.part.userData.wsDrop || 0) : (d.open > 0.95 ? d.h : 0);
     }
 
+// (while the sensors look, every body at every door, no building moves: each one's way from the world to itself is worked out once a
+// round. It was done for every pair, several hundred times, a quarter of a millisecond of every frame)
+const wsDoorRound = { on: false, n: 0, hosts: new WeakMap() };
 // Where something is relative to a door: its host-frame position into o (along: from the door's centre along
 // the wall; across: from the wall's line, positive outside; y: above the sill)
 function wsDoorLocal(d, world, o) {
       _wsdC.copy(world);
-      d.host.worldToLocal(_wsdC);
+      if (wsDoorRound.on) {
+        let H = wsDoorRound.hosts.get(d.host);
+        if (!H) wsDoorRound.hosts.set(d.host, H = { inv: new THREE.Matrix4(), n: -1 });
+        if (H.n !== wsDoorRound.n) { H.n = wsDoorRound.n; d.host.updateWorldMatrix(true, false); H.inv.copy(d.host.matrixWorld).invert(); }
+        _wsdC.applyMatrix4(H.inv);
+      } else d.host.worldToLocal(_wsdC);
       const a = d.along === 'x' ? _wsdC.x : _wsdC.z, n = d.along === 'x' ? _wsdC.z : _wsdC.x;
       o.along = a - d.c;
       o.across = (n - d.p) * d.out;
@@ -3657,6 +3667,15 @@ function wsDoorFoot(d, m, box, o) {
       return o;
     }
 
+// Does he only walk past that man-door outside, on his way to somewhere else? (it swung open into his way and he stood before the leaf
+// for a second and a half; it opens for him when his walk ends at it or inside)
+const _wsdGo = new THREE.Vector3(), _wsdGoal = {};
+function wsDoorPassedBy(d) {
+      if ((typeof indoorTrip !== 'undefined' && indoorTrip.active) || typeof keloSim === 'undefined' || !keloSim.walking || !state.targetPos) return false;
+      const to = p => { wsDoorLocal(d, _wsdGo.set(p.x, _wsdA.y, p.z), _wsdGoal); return _wsdGoal.across < 0 && _wsdGoal.across > -40 && Math.abs(_wsdGoal.along) < 40 || Math.abs(_wsdGoal.along) < d.w / 2 + 2 && Math.abs(_wsdGoal.across) < WS_DOOR.manOut + 0.6; };
+      return !to(state.targetPos) && !(typeof walkGoalFor === 'function' && to(walkGoalFor(state.targetPos)));
+    }
+
 // What one body does to the sensors: Kelo (r his half-width), or a vehicle (box its footprint)
 function wsDoorSee(obj, r, kelo, now, box) {
       if (!obj || obj.visible === false) return;
@@ -3680,6 +3699,7 @@ function wsDoorSee(obj, r, kelo, now, box) {
           // is still WS_DOOR.manOut away, clear of the leaf's swing (1.5 units), and from inside WS_DOOR.manIn away;
           // it stays open while he stands within WS_DOOR.manStand of it (his spot at the door included)
           if (Math.abs(h.along) > d.w / 2 + 0.8 || h.across > WS_DOOR.manOut || h.across < -WS_DOOR.manIn) continue;
+          if (h.across > 0 && wsDoorPassedBy(d)) continue;
           const t = wsDoorLocal(d, _wsdB, _wsdThen);
           if (Math.abs(h.across) < WS_DOOR.manStand || (moving && Math.abs(h.across) < Math.abs(t.across))) { d.seenAt = now; d.byKelo = true; }
           continue;
@@ -3789,12 +3809,15 @@ function wsDoorTick(now) {
       if (now - wsDoorClock.scanAt >= WS_DOOR.senseMs || now < wsDoorClock.scanAt) {
         wsDoorClock.scanAt = now;
         const k = typeof keloGroup !== 'undefined' ? keloGroup : null;
+        wsDoorRound.on = true; wsDoorRound.n++;
+        try {
         if (k) wsDoorSee(k, 0.4, true, now, null);
         if (typeof vehicleMeshes !== 'undefined') for (const id in vehicleMeshes) {
           const m = vehicleMeshes[id];
           if (m && m.parent) { m.updateWorldMatrix(true, false); wsDoorSee(m, 0, false, now, wsDoorBodyBox(m)); }
         }
         wsDoorLookAhead(k, now);
+        } finally { wsDoorRound.on = false; }
         for (let i = 0; i < WS_DOOR_LIST.length; i++) {
           const d = WS_DOOR_LIST[i];
           if (d.seenAt > now) d.seenAt = now;   // (a clock set back never holds a door open until it catches up)

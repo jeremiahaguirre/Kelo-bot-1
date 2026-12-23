@@ -105,6 +105,7 @@ plantSpot = function (kind, what) {
       if (!m) return {};
       const O = plantOrigin(kind);
       const p = { x: O.x + m.x * PU, z: O.z + PLANT_LANE_Z + m.z * PU };
+      if (what === 'panel') p.y = aggregatePlantSite().y + PLANT_SLAB_TOP + m.y * PU;
       if (what === 'bay') { p.rotY = 0; if (kind === 'batch') p.x += PLANT_HOPPER_BACK; }
       return p;
     };
@@ -301,10 +302,10 @@ buildAggregatePlantGround = function () {
       const arrow = (x, z, ry) => { k.box(M.paint, 3.2, 0.02, 0.5, x, y + 0.11, z, 'One-way arrow', ry); k.box(M.paint, 1.2, 0.02, 0.5, x + Math.cos(ry) * 1.2 - Math.sin(ry) * 0.5, y + 0.11, z - Math.sin(ry) * 1.2 - Math.cos(ry) * 0.5, 'One-way arrow', ry + 0.7); };
       arrow(146, -36, Math.PI / 2); arrow(210, -57.45 + 3.8, 0); arrow(292, -40, -Math.PI / 2); arrow(250, -22, Math.PI); arrow(160, -22, Math.PI);
       // The weighbridge: an 18 m x 3 m steel deck flush with the lane, its scale house and the readout
-      const W = P.weighbridge;
-      k.box(M.concrete, W.l + 1.2, 0.3, W.w + 1.2, W.x, y - 0.12, W.z, 'Weighbridge pit (concrete)');
-      k.box(M.galv, W.l, 0.08, W.w, W.x, y + 0.02, W.z, 'Weighbridge deck (18 m, 60 t)');
-      for (let x = W.x - W.l / 2 + 1.6; x < W.x + W.l / 2; x += 3.2) k.box(M.dark, 0.12, 0.02, W.w, x, y + 0.055, W.z, 'Weighbridge deck plate joint');
+      const W = P.weighbridge, over = m => { const c = m.clone(); c.polygonOffset = true; c.polygonOffsetFactor = -6; c.polygonOffsetUnits = -16; return c; }, steel = over(M.galv), joint = over(M.dark);   // (before the lane's own offset, js/roads.js)
+      k.box(M.concrete, W.l + 1.2, 0.3, W.w + 1.2, W.x, y - 0.1, W.z, 'Weighbridge pit (concrete)');
+      k.box(steel, W.l, 0.08, W.w, W.x, y + 0.055, W.z, 'Weighbridge deck (18 m, 60 t)');   // (its top 3 cm over the lane)
+      for (let x = W.x - W.l / 2 + 1.6; x < W.x + W.l / 2; x += 3.2) k.box(joint, 0.12, 0.02, W.w, x, y + 0.09, W.z, 'Weighbridge deck plate joint');
       k.box(M.cabin, 5, 2.6 * PU, 3.6, W.x, y + 1.3 * PU, W.z - 8.8, 'Scale house');
       k.box(M.dark, 5.4, 0.2, 4, W.x, y + 2.6 * PU + 0.1, W.z - 8.8, 'Scale house roof');
       k.box(M.glass, 3, 1.2 * PU, 0.08, W.x, y + 1.6 * PU, W.z - 6.96, 'Scale house window (over the weighbridge)');
@@ -421,7 +422,9 @@ function plantBarrierFrame() {
       const near = (state.vehicles || []).some(v => { const m = vehicleMeshes[v.id], p = m ? m.position : v, d = Math.hypot(p.x - at.x, p.z - (at.z - 4)); return d < (drives(v) ? PLANT_BARRIER_NEAR : 9); });
       // (and for the livestock hauler, whose way to the farm goes through here: js/farmhaul.js; its trailer is 15 units long)
       const hauler = typeof farmHaulRigs === 'function' && farmHaulRigs().some(q => { const p = q.m.position, h = q.m.rotation.y; return Math.hypot(p.x - Math.cos(h) * 7 - at.x, p.z + Math.sin(h) * 7 - (at.z - 4)) < (q.going ? PLANT_BARRIER_NEAR : 14); });
-      const want = near || hauler ? 1 : 0; if (B.up === want) return;
+      // (and for him on foot, on his way through: he stood at the shut arm on every walk between the farm and the town)
+      const b = state.botPos, q = state.targetPos, d = b ? Math.hypot(b.x - at.x, b.z - (at.z - 4)) : Infinity, walks = !state.riding && (d < 3.5 || (d < PLANT_BARRIER_NEAR && Boolean(q) && Math.hypot(q.x - b.x, q.z - b.z) > 1));
+      const want = near || hauler || walks ? 1 : 0; if (B.up === want) return;
       B.up = want > B.up ? Math.min(1, B.up + dt / PLANT_BARRIER_S) : Math.max(0, B.up - dt / PLANT_BARRIER_S);
       B.arm.rotation.x = PLANT_BARRIER_UP * (B.up * B.up * (3 - 2 * B.up));
     }

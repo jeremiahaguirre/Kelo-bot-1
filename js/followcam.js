@@ -164,6 +164,7 @@ const FCAM_ORBIT_MS = 3000;
 const FCAM_ZOOM = [0.6, 2.4];               // the player's zoom, as a share of the usual distance
 const FCAM_BLOCK_S = 0.3, FCAM_CLEAR_S = 1.4;
 const FCAM_IN_SPEED = 5, FCAM_OUT_SPEED = 1.8;   // units a second, drawing in and letting out (faster out of a very close view)
+const FCAM_CORNER_S = 0.35;                 // so long before a house of LA comes between them it follows him round
 const FCAM_MIN = 1.2;                       // never drawn in closer than this
 const FCAM_LENS_SPEED = 5;                  // the lens catches up with where it belongs at this much a second...
 const FCAM_LENS_TOP = 11;                   // ...faster from further off, up to this
@@ -193,9 +194,13 @@ function fcamViewOn() {
 // Is the lens in the room with him? His visits take a front wall off, or thin it out, to look in from outside; from
 // in here that wall is a wall again, or the outside shows through it (BUG-116). The box is the building's, top its
 // eaves. was: it has been in since the visit began, and the wall stays on until the visit or this view ends
+// Through his eyes the lens is always in there with him: Workshop North's walls and roof were off and he looked out over the
+// meadow (BUG-313).
+function fcamEyesOn() { return typeof state !== 'undefined' && state.cameraMode === 'eyes' && typeof camera !== 'undefined' && !(typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.cutLevel > 0); }
 function fcamLensInRoom(x0, x1, z0, z1, top, was) {
-  if (!fcamViewOn() || !fcamView.on) return false;
-  const p = fcamView.p;
+  const eyes = fcamEyesOn();
+  if (!eyes && (!fcamViewOn() || !fcamView.on)) return false;
+  const p = eyes ? camera.position : fcamView.p;
   return Boolean(was) || (p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1 && p.y < top);
 }
 
@@ -235,8 +240,7 @@ function fcamGeo(g) {
 }
 // This frame's meshes: { o, solid, box (world), inv (world to its own) }
 let fcamNear = [];
-function fcamLook(list) {
-  fcamNear = [];
+function fcamLook(list, near = fcamNear = []) {
   for (const o of list) {
     let c = fcamMeshes.get(o);
     const e = o.matrixWorld.elements, many = o.isInstancedMesh || o.isBatchedMesh;
@@ -256,7 +260,7 @@ function fcamLook(list) {
       fcamMeshes.set(o, c);
     }
     c.solid = fcamSolid(o);
-    fcamNear.push(c);
+    near.push(c);
   }
 }
 // Does the line o + t d, t0 <= t <= t1, meet the box at B[k..k+5]?
@@ -400,6 +404,13 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
   V.stepYaw = yaw;
   const rx = P.x - V.s.x, ry = P.y - V.s.y, rz = P.z - V.s.z;
   const Q = { x: S.x + rx * c + rz * n, y: S.y + ry, z: S.z - rx * n + rz * c };
+  // (a whole house of LA never fades: he goes round its corner, and for a second the view was nothing but its wall. Along his
+  // steps as soon as it will be between them in a moment, and at his own pace, BUG-312)
+  let hid = false;
+  if (fcamBoxes.length && dt > 0 && V.still < 0.4) {
+    const A = { x: S.x + (S.x - V.s.x) / dt * FCAM_CORNER_S, y: S.y, z: S.z + (S.z - V.s.z) / dt * FCAM_CORNER_S };
+    hid = !fcamClear(fcamBoxCast, P, S) || (!fcamClear(fcamBoxCast, P, A) && fcamClear(fcamBoxCast, S, A));
+  }
   V.s.x = S.x; V.s.y = S.y; V.s.z = S.z;
   // Can it get to where it belongs, at the full distance?
   const full = at(dist), free = fcamClear(cast, P, full) && exploreArmLensClear(cast, full.x, full.y, full.z);
@@ -432,9 +443,9 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
   if (G.y < floor) G.y = floor;
   // The way there shut (a corner, a door he came through): along his own steps to him, then from there
   let round = false;
-  if (!fcamClear(cast, P, G)) {
+  if (hid || !fcamClear(cast, P, G)) {
     V.stuckT += dt;
-    if (V.stuckT > FCAM_BLOCK_S) {
+    if (V.stuckT > FCAM_BLOCK_S || hid) {
       for (let i = V.trail.length - 1; i >= 0; i--) {
         const q = V.trail[i], w = { x: q.x, y: q.y + FCAM_UP, z: q.z };
         if (Math.hypot(w.x - S.x, w.y - S.y, w.z - S.z) < FCAM_MIN + 0.2) continue;   // (not on to him himself)
@@ -465,7 +476,7 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
   if (round) { Q.x = P.x; Q.y = P.y; Q.z = P.z; }
   const ex = G.x - Q.x, ey = G.y - Q.y, ez = G.z - Q.z, e = Math.hypot(ex, ey, ez);
   const behind = Math.hypot(P.x - S.x, P.y - S.y, P.z - S.z);
-  const quick = V.boxed && behind < FCAM_NEED ? Math.max(1.6, V.quick || 1) : V.quick || 1;   // (too near him in a room: off at a brisker pace)
+  const quick = hid ? Math.max(3, V.quick || 1) : V.boxed && behind < FCAM_NEED ? Math.max(1.6, V.quick || 1) : V.quick || 1;   // (too near him in a room: off at a brisker pace)
   const most = Math.max(FCAM_LENS_SPEED * quick, Math.min(FCAM_LENS_TOP * Math.max(1, (V.quick || 1) / 2), round ? behind * 1.8 : e * 1.2)) * dt;
   const k = e > 1e-6 ? Math.min(1, Math.min(most, round ? e : e * (1 - Math.exp(-7 * dt))) / e) : 0;
   const x0 = P.x, y0 = P.y, z0 = P.z;
@@ -817,6 +828,9 @@ function fcamFadeable(o) {
 }
 function fcamFadeCopy(m) {
   const c = m.clone();
+  // (three's clone leaves the defines behind: without them a loaded model's colours turned darker as it faded, and the table under his welding arc
+  // lost what keeps that light soft and flared up white, js/weldlook.js KELO_ARC)
+  if (m.defines) c.defines = { ...m.defines };
   c.onBeforeCompile = m.onBeforeCompile;
   if (Object.prototype.hasOwnProperty.call(m, 'customProgramCacheKey')) c.customProgramCacheKey = m.customProgramCacheKey;
   c.transparent = true; Object.assign(c.userData, m.userData, { fcamFade: true });
@@ -844,6 +858,53 @@ function fcamFadeEnd(o, f) {
   [].concat(f.copy).forEach(m => m.dispose());
   fcamFades.delete(o);
 }
+// While he stands at his work his hands are what one wants to see: what comes between the lens and them fades too (BUG-319: a rack's post stood
+// before torch and part, a hand's breadth beside the line to his middle)
+const _fcamHand = [new THREE.Vector3(), new THREE.Vector3()];
+function fcamHands() {
+  if (typeof state === 'undefined' || state.isWalking || state.riding || !state.isPracticing && !state.isBusy || typeof keloLeftHand === 'undefined' || !keloLeftHand || !keloRightHand) return [];
+  // (and 20 cm outside each, seen from the lens: a post right beside them covers his forearm and cuts the picture in two)
+  const P = fcamView.p, out = [];
+  [keloRightHand, keloLeftHand].forEach((h, i) => {
+    const w = h.getWorldPosition(_fcamHand[i]), m = keloGroup.position, x = w.x - P.x, z = w.z - P.z, L = Math.hypot(x, z) || 1, s = (z * (w.x - m.x) - x * (w.z - m.z)) >= 0 ? 0.32 : -0.32;
+    out.push([0, 0.35, 0, w], [0, 0.35, 0, { x: w.x + z / L * s, y: w.y, z: w.z - x / L * s }]);
+  });
+  return out;
+}
+// What stands right before the lens fades too, between it and him or not: on the way round behind him it passed the welding bay's crane post a hand's
+// breadth off, and for three pictures there was nothing but its dark side (BUG-332). A look over the whole picture, from where the lens is and from
+// where it will be in a moment: a thing that is met FCAM_CLOSE near by enough of it. Never a wall, a deck or a house's shell: through those one saw outside.
+const FCAM_CLOSE = 1.5, FCAM_CLOSE_COLS = 9, FCAM_CLOSE_ROWS = [-0.8, 0, 0.8], FCAM_CLOSE_HITS = 3;
+const fcamCloseD = { x: 0, y: 0, z: 0 };
+// (and what he carries: it is on him, so not among the things round him; a board over his shoulder reaches back to the lens)
+const fcamHeld = [];
+function fcamCarried() {
+  fcamHeld.length = 0;
+  const o = typeof carriedObject !== 'undefined' ? carriedObject : null;
+  if (!o || !o.parent) return fcamHeld;
+  const list = []; o.traverseVisible(m => { if (m.isMesh && !m.isSkinnedMesh && m.geometry && m.geometry.attributes.position && m.material) list.push(m); });
+  if (list.length && list.length < 40) fcamLook(list, fcamHeld);
+  return fcamHeld;
+}
+function fcamShell(b) { const x = b[3] - b[0], z = b[5] - b[2], long = Math.max(x, z), thin = Math.min(x, z); return long > 12 || (long > 4 && thin < 0.7) || (long > 4 && b[4] - b[1] < 0.5); }
+function fcamCloseBy(P, at, out) {
+  let fx = at.x - P.x, fy = at.y - P.y, fz = at.z - P.z; const L = Math.hypot(fx, fy, fz), h = Math.hypot(fx, fz);
+  if (h < 1e-3) return;
+  const R = FCAM_CLOSE, near = fcamNear.concat(fcamHeld).filter(c => c.box[0] < P.x + R && c.box[3] > P.x - R && c.box[1] < P.y + R && c.box[4] > P.y - R && c.box[2] < P.z + R && c.box[5] > P.z - R && !fcamShell(c.box));
+  if (!near.length) return;
+  const rx = -fz / h, rz = fx / h; fx /= L; fy /= L; fz /= L;
+  const ux = -rz * fy, uy = rz * fx - rx * fz, uz = rx * fy, th = Math.tan(camera.fov * Math.PI / 360), tw = th * camera.aspect * 1.1, D = fcamCloseD;
+  for (const c of near) {
+    let n = 0;
+    for (let i = 0; i < FCAM_CLOSE_COLS; i++) for (const r of FCAM_CLOSE_ROWS) {
+      const a = (i / (FCAM_CLOSE_COLS - 1) * 2 - 1) * tw, b = r * th, l = Math.hypot(1, a, b);
+      D.x = (fx + rx * a + ux * b) / l; D.y = (fy + uy * b) / l; D.z = (fz + rz * a + uz * b) / l;
+      if (fcamMeshHit(c, P, D, 0, R) < Infinity) n++;
+    }
+    if (n >= FCAM_CLOSE_HITS) out.add(c);
+  }
+}
+const fcamCloseSet = new Set();
 function fcamFadeStep(T, dt) {
   const now = performance.now();
   for (const [o, until] of fcamOpened) if (now > until || !fcamFades.has(o)) fcamOpened.delete(o);
@@ -853,12 +914,15 @@ function fcamFadeStep(T, dt) {
     // (and where both will be a moment from now: what is about to come between is faded by the time it does)
     const lead = p => (W && gone < 0.5 ? { x: V.p.x + (V.p.x - W.p.x) / gone * 0.3 * p, y: V.p.y, z: V.p.z + (V.p.z - W.p.z) / gone * 0.3 * p, tx: T.x + (T.x - W.t.x) / gone * 0.3 * p, tz: T.z + (T.z - W.t.z) / gone * 0.3 * p } : { x: V.p.x, y: V.p.y, z: V.p.z, tx: T.x, tz: T.z });
     let begun = 0;
+    const close = fcamCloseSet, soon = lead(1); close.clear(); fcamCarried();
+    fcamCloseBy(V.p, fcamPivot, close); fcamCloseBy(soon, { x: soon.tx, y: fcamPivot.y, z: soon.tz }, close);
+    for (const c of close) { const f = fcamFades.get(c.o); if (f) f.hold = FCAM_FADE_HOLD_S; else if (c.solid && begun < 2 && fcamFadeable(c.o)) { begun++; fcamFadeStart(c.o); } }
     V.fadeWas = { at: now, p: { ...V.p }, t: { x: T.x, z: T.z } };
-    for (const [dy, near, ahead] of [[0.35, 0.7, 0], [-0.3, 0.7, 0], [-1.1, 0.8, 0], [0.35, 0.7, 1], [-0.3, 0.7, 1]]) {
-      const P = lead(ahead);
+    for (const [dy, near, ahead, hand] of [[0.35, 0.7, 0], [-0.3, 0.7, 0], [-1.1, 0.8, 0], [0.35, 0.7, 1], [-0.3, 0.7, 1], ...fcamHands()]) {
+      const P = lead(ahead); if (hand) { P.tx = hand.x; P.tz = hand.z; }
       // (both in his room: so is where they will be, and the walls, joined into one mesh, are never between)
       if (V.boxed) { const b = V.boxed, c = (v, lo, hi) => Math.max(lo + 0.15, Math.min(hi - 0.15, v)); P.x = c(P.x, b.x0, b.x1); P.z = c(P.z, b.z0, b.z1); P.tx = c(P.tx, b.x0, b.x1); P.tz = c(P.tz, b.z0, b.z1); }
-      const x = P.tx - P.x, y = T.y + dy - P.y, z = P.tz - P.z, L = Math.hypot(x, y, z);
+      const x = P.tx - P.x, y = (hand ? hand.y : T.y + dy) - P.y, z = P.tz - P.z, L = Math.hypot(x, y, z);
       if (L < near + 0.2) continue;
       const d = { x: x / L, y: y / L, z: z / L };
       for (const c of fcamNear) {

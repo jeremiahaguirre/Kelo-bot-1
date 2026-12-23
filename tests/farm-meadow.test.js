@@ -1,0 +1,51 @@
+'use strict';
+// The farm on flat meadow (Jeremiah, 2026-12-23: "The whole farm should be on flat meadow", BUG-265): his survey takes the
+// east meadows and refuses the mountain, the ground inside the fence is dead level, the lane climbs from the plants' pad
+// without a step and no steeper than 1 in 7.5, and a farm saved there at the old level 2.9 stands on the same flat ground.
+// Measured on the game's own ground (the whole bundle in node).
+const { it } = require('node:test'), assert = require('node:assert/strict');
+const { loadBundle } = require('./bundle-sandbox');
+const { run } = loadBundle();
+const J = code => JSON.parse(run(`JSON.stringify((() => { ${code} })())`));
+const LAND = 'cleared: 1, graded: 1, drained: 0, fenced: 1, lane: 1, stones: 1';
+const farm = (id, y, land = LAND) => `state.farm = farmDefaultState(); { const c = FARM_SITE_CANDIDATES.find(s => s.id === '${id}'); state.farm.site = null; state.farm.site = { ...c, y: ${y === null ? 'farmSurveySite(c).y' : y} }; Object.assign(state.farm.land, { ${land} }); }`;
+
+it('the survey takes the meadows and refuses the mountain, for its climb', () => {
+  const r = J('state.farm = farmDefaultState(); return FARM_SITE_CANDIDATES.map(farmSurveySite);');
+  const east = r.find(s => s.id === 'east'), west = r.find(s => s.id === 'west');
+  assert.deepEqual(east.problems, []);
+  assert.ok(east.y > 0.5 && east.y < 2, `the meadows' own level: ${east.y}`);
+  assert.ok(west.problems.some(p => /climb/.test(p)), `the mountain: ${west.problems}`);
+});
+
+for (const [name, y] of [['a new farm', null], ['a farm saved at the old level', 2.9]]) it(`${name}: dead level inside the fence, a lane without a step`, () => {
+  const r = J(`${farm('east', y)} const S = farmSite(), G = getAnalyticalGroundHeight; let a = 1e9, b = -1e9, steep = 0;
+    for (let x = S.minX; x <= S.maxX; x += 5) for (let z = S.minZ; z <= S.maxZ; z += 5) { const h = G(x, z); a = Math.min(a, h); b = Math.max(b, h); }
+    for (let z = -28; z <= -18; z += 2) for (let x = 296; x < 326; x += 0.5) steep = Math.max(steep, Math.abs(G(x + 0.5, z) - G(x, z)) / 0.5);
+    return { a, b, steep, foot: G(303, -23), level: farmSiteY() };`);
+  assert.ok(r.b - r.a < 0.001, `${((r.b - r.a) / 1.6 * 100).toFixed(1)} cm of difference inside the fence`);
+  assert.ok(Math.abs(r.a - r.level) < 0.001, `at the farm's level (${r.a}, ${r.level})`);
+  assert.ok(Math.abs(r.foot - 0.05) < 0.02, `the plants' pad stays where it is (${r.foot})`);
+  assert.ok(r.steep < 1 / 7.5, `the lane's steepest is 1 in ${(1 / r.steep).toFixed(1)}`);
+});
+
+it('a vehicle he left on the meadow is taken home before the land is worked; the machine that works it is not', () => {
+  const r = J(`${farm('east', null, 'cleared: 0, graded: 0, drained: 0, fenced: 0, lane: 0, stones: 0')}
+    state.belongings.push({ name: 'A pickup truck', category: 'vehicle' }, { name: 'A crawler bulldozer with a six-way blade', category: 'vehicle' });
+    const at = (name, x, z) => { registerVehicle(name); const v = state.vehicles.find(q => q.name === name); v.x = x; v.z = z; return v; };
+    const dozer = at('A crawler bulldozer with a six-way blade', 420, -100), a = farmStrayVehicle(), p = at('A pickup truck', 400, -60), b = farmStrayVehicle(); p.x = 40; const c = farmStrayVehicle();
+    return { a: a && a.name, b: b && b.name, c: c && c.name, dozer: rwGearOwned('dozer') === dozer };`);
+  assert.deepEqual(r, { a: null, b: 'A pickup truck', c: null, dozer: true });
+});
+
+it('a spot of the west farm turned into the same place of the east one: same metres in the farm, headings mirrored', () => {
+  const r = J(`state.farm = farmDefaultState(); const W = FARM_SITE_CANDIDATES.find(s => s.id === 'west'), E = FARM_SITE_CANDIDATES.find(s => s.id === 'east'), out = [];
+    const on = (S, f) => { state.farm.site = { ...S, y: 1 }; return f(); }, L = [[0, 0], [30, 14], [74, 100], [196, 212], [12.5, 170]];
+    for (const [xm, dm] of L) { const p = on(W, () => farmWorld(xm, dm)), q = farmWestToEast(p), l = on(E, () => farmLocalOf(q.x, q.z)); out.push(Math.hypot(l.xm - xm, l.dm - dm)); }
+    // (a nose pointing from one place to another still points from the one to the other)
+    let turn = 0; for (const a of [0, 0.7, 2, -2.5, 3.1]) { const p = on(W, () => farmWorld(50, 50)), n = { x: p.x + Math.cos(a) * 5, z: p.z - Math.sin(a) * 5 }, q = farmWestToEast({ ...p, rotY: a, face: a + Math.PI / 2 }), m = farmWestToEast(n);
+      turn = Math.max(turn, Math.hypot(q.x + Math.cos(q.rotY) * 5 - m.x, q.z - Math.sin(q.rotY) * 5 - m.z), Math.hypot(q.x + Math.sin(q.face) * 5 - m.x, q.z + Math.cos(q.face) * 5 - m.z)); }
+    const rect = FARM_FIELDS_LAYOUT.map(F => { const w = on(W, () => farmFieldRect(F)), e = on(E, () => farmFieldRect(F)), a = farmWestToEast({ x: w.x0, z: w.z0 }), b = farmWestToEast({ x: w.x1, z: w.z1 }); return Math.abs(Math.min(a.x, b.x) - e.x0) + Math.abs(Math.max(a.x, b.x) - e.x1) + Math.abs(a.z - e.z0) + Math.abs(b.z - e.z1); });
+    return { off: Math.max(...out), turn, rect: Math.max(...rect) };`);
+  assert.ok(r.off < 1e-6 && r.turn < 1e-6 && r.rect < 1e-6, JSON.stringify(r));
+});

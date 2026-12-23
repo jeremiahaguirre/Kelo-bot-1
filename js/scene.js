@@ -143,6 +143,8 @@ function keloFloorAt(x, z) {
       if (dock !== null && dock > y) y = dock;
       const hall = typeof hallFloorAt === 'function' ? hallFloorAt(x, z) : null;
       if (hall !== null && hall > y) y = hall;
+      const line = typeof railFloorAt === 'function' ? railFloorAt(x, z) : null;   // (the railway's bank, js/railway.js)
+      if (line !== null && line > y) y = line;
       // (the drawn ground stays under a road, js/roads.js; a hair of the bare ground between the road's own corners is not
       // stood on, but a heap on the road, or the bridge over it, is)
       return road !== null && road > y - 0.05 ? road : y;
@@ -1991,25 +1993,25 @@ function buildCreationGroup(creation) {
           const pCol = new THREE.Color(p.color || creation.colorHex || '#38bdf8');
           const sx = p.sx || 0.5, sy = p.sy || 0.5, sz = p.sz || 0.5;
           let geo;
-          if (p.shape === 'sphere') geo = new THREE.SphereGeometry(sx * 0.6, 14, 14);
-          else if (p.shape === 'cylinder') geo = new THREE.CylinderGeometry(sx * 0.4, sz * 0.4, sy, 12);
-          else if (p.shape === 'cone') geo = new THREE.ConeGeometry(sx * 0.55, sy, 10);
-          else if (p.shape === 'torus') geo = new THREE.TorusGeometry(sx * 0.5, Math.max(0.06, sy * 0.15), 12, 24);
-          else if (p.shape === 'knot') geo = new THREE.TorusKnotGeometry(sx * 0.4, 0.07, 48, 8);
+          if (p.shape === 'sphere') geo = new THREE.SphereGeometry(sx * 0.6, 28, 18);
+          else if (p.shape === 'cylinder') geo = new THREE.CylinderGeometry(sx * 0.4, sz * 0.4, sy, 32);
+          else if (p.shape === 'cone') geo = new THREE.ConeGeometry(sx * 0.55, sy, 32);
+          else if (p.shape === 'torus') geo = new THREE.TorusGeometry(sx * 0.5, Math.max(0.06, sy * 0.15), 12, 40);
+          else if (p.shape === 'knot') geo = new THREE.TorusKnotGeometry(sx * 0.4, 0.07, 96, 10);
           else if (p.shape === 'octahedron') geo = new THREE.OctahedronGeometry(sx * 0.55, 0);
           else if (p.shape === 'dodecahedron') geo = new THREE.DodecahedronGeometry(sx * 0.55, 0);
           else if (p.shape === 'icosahedron') geo = new THREE.IcosahedronGeometry(sx * 0.55, 0);
           else if (p.shape === 'tetrahedron') geo = new THREE.TetrahedronGeometry(sx * 0.6, 0);
-          else if (p.shape === 'ring') geo = new THREE.RingGeometry(sx * 0.25, sx * 0.55, 24);
+          else if (p.shape === 'ring') geo = new THREE.RingGeometry(sx * 0.25, sx * 0.55, 48);
           else if (p.shape === 'lathe' && Array.isArray(p.profile)) {
-            geo = new THREE.LatheGeometry(p.profile.map(([r, y]) => new THREE.Vector2(r, y)), 24);
+            geo = new THREE.LatheGeometry(p.profile.map(([r, y]) => new THREE.Vector2(r, y)), 32);
           } else if (p.shape === 'extrude' && Array.isArray(p.outline)) {
             const outline = new THREE.Shape(p.outline.map(([x, y]) => new THREE.Vector2(x, y)));
             geo = new THREE.ExtrudeGeometry(outline, { depth: p.depth || 0.2, bevelEnabled: false });
             geo.translate(0, 0, -(p.depth || 0.2) / 2);
           } else if (p.shape === 'tube' && Array.isArray(p.path)) {
             const curve = new THREE.CatmullRomCurve3(p.path.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
-            geo = new THREE.TubeGeometry(curve, Math.max(16, p.path.length * 8), p.radius || 0.08, 8, false);
+            geo = new THREE.TubeGeometry(curve, Math.max(16, p.path.length * 8), p.radius || 0.08, 12, false);
           }
           else geo = new THREE.BoxGeometry(sx, sy, sz);
 
@@ -2533,6 +2535,7 @@ const footLake = { key: '', depth: null, cols: 0, rows: 0 };
 let footLakeOff = false;   // (looking again without the rule, when it leaves no way at all)
 function footLakeDepth(x, z) {
       if (z <= FOOT_LAKE_Z || x < PATH_MIN_X || x > PATH_MAX_X) return -1;   // (past the grid's sides: no rule)
+      if (footOnDock({ x, z })) return -1;
       const L = footLake, fills = (typeof state !== 'undefined' && state.landFills) || [];
       let key = fills.length;
       for (const f of fills) key += (f.volume || 0) * 1.37 + (f.done ? 0.5 : 0);
@@ -2546,12 +2549,14 @@ function footLakeDepth(x, z) {
       const c = u | 0, r = v | 0, fu = u - c, fv = v - r, i = r * L.cols + c, D = L.depth;
       return (D[i] * (1 - fu) + D[i + 1] * fu) * (1 - fv) + (D[i + L.cols] * (1 - fu) + D[i + L.cols + 1] * fu) * fv;
     }
+function footOnDock(p) { return typeof dockDeckTopAt === 'function' && dockDeckTopAt(p.x, p.z) !== null; }
 // How deep he may go on this walk (Infinity: no rule)
 function footWetLimit(from, to) {
       if (footLakeOff || (from.z <= FOOT_LAKE_Z && to.z <= FOOT_LAKE_Z) || (typeof state !== 'undefined' && state.riding) || (typeof laIsAway === 'function' && laIsAway())) return Infinity;
       const iced = typeof lakeFrozen === 'function' && lakeFrozen();
       if (iced && typeof iceKnownSafeNow === 'function' && iceKnownSafeNow()) return Infinity;
-      const lim = iced ? FOOT_ICE : FOOT_WET, at = footLakeDepth(from.x, from.z);
+      // (onto the dock and off it by its boards from the beach, never up or down its side out of the water)
+      const lim = iced ? FOOT_ICE : (footOnDock(to) || footOnDock(from)) && footLakeDepth(to.x, to.z) < 0 ? 0.12 : FOOT_WET, at = footLakeDepth(from.x, from.z);
       // (to a place on the ice he goes along the shore too, and out only close to it: footNearGoal)
       if (footLakeDepth(to.x, to.z) >= lim && !(iced && footLakeDepth(to.x, to.z) < FOOT_WET)) return Infinity;
       if (at < lim) return lim;
@@ -2668,7 +2673,15 @@ function pathOffGrid(p) {
       return p.x < PATH_MIN_X + 0.5 || p.x > PATH_MAX_X - 0.5 || p.z < PATH_MIN_Z + 0.5 || p.z > PATH_MAX_Z - 0.5;
     }
 function pathGridEdge(p) {
-      return { x: Math.max(PATH_MIN_X + 0.6, Math.min(PATH_MAX_X - 0.6, p.x)), z: Math.max(PATH_MIN_Z + 0.6, Math.min(PATH_MAX_Z - 0.6, p.z)) };
+      const e = { x: Math.max(PATH_MIN_X + 0.6, Math.min(PATH_MAX_X - 0.6, p.x)), z: Math.max(PATH_MIN_Z + 0.6, Math.min(PATH_MAX_Z - 0.6, p.z)) };
+      // (in a fence there: along the edge to the nearest open spot. Level with the north yard's fence every walk to beyond it gave up)
+      // (and from the ground not to a spot up on the rail bridge's ramp)
+      const high = q => typeof railBridgePlan !== 'undefined' && !railBridgePlan && !railBridgeUp(p) && railBridgeUp(q);
+      if (pointBlocked(e.x, e.z, p) || high(e)) for (let d = PATH_CELL; d < 9; d += PATH_CELL) for (const s of [-1, 1]) {
+        const q = e.x !== p.x ? { x: e.x, z: e.z + s * d } : { x: e.x + s * d, z: e.z };
+        if (!pathOffGrid(q) && !pointBlocked(q.x, q.z, p) && !high(q)) return q;
+      }
+      return e;
     }
 // Paths only see obstacles, not the ground's slope, so between the valley and the land over the range
 // (the Workshop's north yard, the runway field) they go by the pass: up the east road behind the
@@ -2810,7 +2823,7 @@ function pathOffGridLeg(from, to) {
 // The same leg looked for a little at a time (60 to 90 ms when there is no way), kept for the findPath that needs it next: for a
 // planner that has the time (js/pushroute.js)
 let pathLegsKept = [];
-function pathLegKey(from, to) { return `${from.x},${from.z},${to.x},${to.z},${footWetLimit(from, to)},${obstacleSignature()}`; }
+function pathLegKey(from, to) { return `${from.x},${from.z},${to.x},${to.z},${footWetLimit(from, to)},${typeof railBridgePlan !== 'undefined' && railBridgePlan},${obstacleSignature()}`; }
 function* pathLegAhead(from, to) {
       const a = pathOffGrid(from), b = pathOffGrid(to);
       for (const [p, q] of a && b ? [[from, to]] : a ? [[from, pathGridEdge(from)]] : b ? [[pathGridEdge(to), to]] : []) {
@@ -2826,7 +2839,7 @@ function* pathLegAhead(from, to) {
 // cells beside it open, so going straight only finds the same cells. Returns null when the goal is among them, else the cell
 // among them nearest to the goal (as he always stopped there).
 const pathArea = { seen: null, list: null };
-function pathNearestReached(blocked, cols, rows, start, goal, outOf, h) {
+function pathNearestReached(blocked, cols, rows, start, goal, outOf, h, shut = null) {   // (shut: open cells beside the start he can't step straight to)
       const N = cols * rows, A = pathArea;
       if (!A.seen || A.seen.length < N) { A.seen = new Uint8Array(N); A.list = new Int32Array(N); }
       const seen = A.seen.fill(0, 0, N), list = A.list;
@@ -2836,6 +2849,7 @@ function pathNearestReached(blocked, cols, rows, start, goal, outOf, h) {
       for (let k = 0; k < n; k++) {
         const i = list[k], c = i % cols;
         if (i === goal) return null;
+        if (k === 0 && shut) { for (const q of [c > 0 ? i - 1 : -1, c < cols - 1 ? i + 1 : -1, i - cols, i + cols]) if (q >= 0 && q < N && !seen[q] && !blocked[q] && !shut.includes(q)) { seen[q] = 1; list[n++] = q; } continue; }
         if (c > 0 && !seen[i - 1] && !blocked[i - 1]) { seen[i - 1] = 1; list[n++] = i - 1; }
         if (c < cols - 1 && !seen[i + 1] && !blocked[i + 1]) { seen[i + 1] = 1; list[n++] = i + 1; }
         if (i >= cols && !seen[i - cols] && !blocked[i - cols]) { seen[i - cols] = 1; list[n++] = i - cols; }
@@ -2963,9 +2977,7 @@ function* pathLegSteps(from, to, pad, fine = PATH_CELL, yes = false) {
 // deep snow counts as long as it takes him (js/seasons.js snowWalkFactor, with what he wears). What lies on each cell is
 // looked at a few hundred cells a frame and kept (a look costs about 5 us, the grid has some 50,000 cells); looked at
 // again now and then, for what he has cleared or what fell since.
-// (the first look of a season 0.4 ms of a frame; the later ones, which mostly find what was there, 0.12 with a short rest between them:
-// as fresh as before, some 40 s for a round, without 0.4 ms in every frame of ten seconds and none in the next thirty)
-const PATH_SNOW_MS = 0.4, PATH_SNOW_MS_LATER = 0.12, PATH_SNOW_AGAIN = 5000;
+const PATH_SNOW_MS = 0.4, PATH_SNOW_AGAIN = 30000;   // of a frame; from one look over the grid to the next
 const pathSnow = { kind: null, at: 0, season: '', deep: 0, street: 0, doneAt: -Infinity };   // kind: 1 a street's thin snow, 2 deep
 function pathSnowLook() {
       const S = pathSnow;
@@ -2975,11 +2987,10 @@ function pathSnowLook() {
       const now = performance.now(), season = currentSeason();
       if (S.season !== season) { S.season = season; S.at = 0; S.doneAt = -Infinity; }
       if (!S.at && now - S.doneAt < PATH_SNOW_AGAIN) return;
-      const most = S.doneAt > -Infinity && !(typeof state !== 'undefined' && state.riding) ? PATH_SNOW_MS_LATER : PATH_SNOW_MS;   // (while he rides only every eighth frame looks, at the full pace)
       const N = PATH_COLS * PATH_ROWS, p = { x: 0, z: 0 };
       if (!S.kind) S.kind = new Uint8Array(N);
       for (; S.at < N; S.at++) {
-        if ((S.at & 3) === 3 && performance.now() - now > most) { S.at++; return; }
+        if ((S.at & 3) === 3 && performance.now() - now > PATH_SNOW_MS) { S.at++; return; }
         p.x = PATH_MIN_X + (S.at % PATH_COLS + 0.5) * PATH_CELL; p.z = PATH_MIN_Z + (((S.at / PATH_COLS) | 0) + 0.5) * PATH_CELL;
         const k = !inSnow(p) ? 0 : typeof snowKind === 'function' && snowKind(p.x, p.z) === 'street' ? 1 : 2;
         S.kind[S.at] = k;
@@ -3044,6 +3055,8 @@ function walkReaches(to, from = null) {
     }
 function findPath(from, to) {
       currentPathPartial = false;
+      const over = typeof railBridgeWay === 'function' ? railBridgeWay(from, to) : null;   // (up on the rail bridge, js/railbridge.js)
+      if (over) return over;
       const pass = pathPassRoute(from, to);
       if (pass) {
         const first = findPath(from, pass[0]);
@@ -3055,6 +3068,8 @@ function findPath(from, to) {
       // (straight there, unless a good deal of it is snow: then the search weighs it against the roads)
       if (segmentClear(from.x, from.z, to.x, to.z, to) && !(snow && pathSnowLine(from.x, from.z, to.x, to.z, snow) > straight + 6)) return [{ x: to.x, z: to.z }];
       if (pathOffGrid(from) && pathOffGrid(to)) {
+        // (round something small close by: a step aside. Against his parked bicycle only the widest of the turns below was clear, 22 u out and back)
+        if (straight < 24 && !(typeof state !== 'undefined' && state.riding)) { const near = pathLegSearch(from, to, 8, PATH_FINE, true); if (!near.partial) return near.path; }
         const mx = (from.x + to.x) / 2, mz = (from.z + to.z) / 2;
         const dx = to.x - from.x, dz = to.z - from.z, len = Math.hypot(dx, dz) || 1;
         const px = -dz / len, pz = dx / len;
@@ -3095,14 +3110,17 @@ function findPath(from, to) {
       // extra margin or the corner rule keeps: by the dock he stood 0.57 u clear (his radius 0.55) with every
       // cell round him closer than that and the one open diagonal cut off, and every walk gave up at once
       // for about 10 real minutes (soak SEED 42)
-      const outOf = [];
+      // (and the other way round: into an open cell beside his own he can't step straight to, he doesn't step while there is another he can:
+      // his own cell was the one the Workshop's open door stood in, and every way led straight through the leaf, BUG-278)
+      const outOf = [], shut = []; let steps = 0;
       for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
         const c = start % PATH_COLS + dc, r = ((start / PATH_COLS) | 0) + dr, n = r * PATH_COLS + c;
         if ((!dr && !dc) || c < 0 || r < 0 || c >= PATH_COLS || r >= PATH_ROWS) continue;
         const corner = dr && dc && (blocked[(r - dr) * PATH_COLS + c] || blocked[r * PATH_COLS + c - dc]);
         if ((blocked[n] || corner) && segmentClear(from.x, from.z, cx(c), cz(r), to)) outOf.push(n);
+        else if (!blocked[n] && !corner && !state.riding) { if (segmentClear(from.x, from.z, cx(c), cz(r), to)) steps++; else shut.push(n); }
       }
-      const reached = pathNearestReached(blocked, PATH_COLS, PATH_ROWS, start, goal, outOf, i => Math.hypot(cx(i % PATH_COLS) - to.x, cz((i / PATH_COLS) | 0) - to.z));
+      const reached = pathNearestReached(blocked, PATH_COLS, PATH_ROWS, start, goal, outOf, i => Math.hypot(cx(i % PATH_COLS) - to.x, cz((i / PATH_COLS) | 0) - to.z), steps + outOf.length && shut.length ? shut : (shut.length = 0, null));
       const found = reached === null, end = found ? goal : reached;
       if (!found) {
         // (no way on this grid: a finer look first, and only then the way to the nearest cell he can get to)
@@ -3164,7 +3182,7 @@ function findPath(from, to) {
             if (closed[n]) continue;
             const corner = dr && dc && (blocked[cr * PATH_COLS + nc] || blocked[nr * PATH_COLS + cc]);
             const stepOut = cur === start && outOf.includes(n);
-            if (blocked[n] && !stepOut) continue;
+            if (blocked[n] && !stepOut || cur === start && shut.includes(n)) continue;
             // No cutting corners between two blocked cells
             if (corner && !stepOut) continue;
             const cost = g[cur] + (dr && dc ? 1.414 : 1) * PATH_CELL * (snow ? snow[pathSnow.kind[n]] : roadMask[n] ? PATH_ROAD_COST : 1);   // (in snow the road's gain is the bare ground)
@@ -3296,14 +3314,16 @@ function pathSqueezeOut(from, to) {
 
 // Direction toward the next waypoint, recomputing the path when the target or the world changes
 function nextPathDirection(px, pz, target, dt = 0) {
-      // Boats and aircraft go straight; there is nothing to walk around out there
+      // Aircraft go straight, and boats but for what floats in their way
       if (state.riding && (state.ridingMode === 'water' || state.ridingMode === 'air')) {
-        const dx = target.x - px, dz = target.z - pz, len = Math.hypot(dx, dz) || 1;
+        const to = state.ridingMode === 'water' && typeof boatNextPoint === 'function' ? boatNextPoint(px, pz, target) : target;   // (round what floats there, js/vehicles.js)
+        const dx = to.x - px, dz = to.z - pz, len = Math.hypot(dx, dz) || 1;
         return [dx / len, dz / len];
       }
       pathTripTrack(px, pz, target);
       const goal = walkGoalFor(target, { x: px, z: pz });
-      const key = `${goal.x.toFixed(2)},${goal.z.toFixed(2)},${obstacleSignature()}`;
+      // (off the rail bridge, or onto it: what is in his way is another)
+      const key = `${goal.x.toFixed(2)},${goal.z.toFixed(2)},${obstacleSignature()}${typeof railBridgeUp === 'function' && railBridgeUp({ x: px, z: pz }) ? ',up' : ''}`;
       // ...and when he was put somewhere else since the last step (a scripted move, a vehicle ride)
       const moved = !pathLastPos || Math.hypot(px - pathLastPos.x, pz - pathLastPos.z) > 1.5;
       pathLastPos = { x: px, z: pz };
@@ -3791,32 +3811,11 @@ function animateDiorama() {
           keloGroup.position.set(state.botPos.x, groundY, state.botPos.z);
           keloGroup.rotation.set(0, state.botRotY, 0);
           const arcLit = keloWeldPose(t), tip = keloWeldTipGlow ? keloWeldTipGlow.getWorldPosition(torchTipAt) : torchTipAt.set(state.botPos.x, groundY + 1.35, state.botPos.z);
-          weldingSparks.visible = arcLit;
-          if (keloWeldTipGlow) keloWeldTipGlow.visible = arcLit;
+          weldingSparks.visible = false;
           if (miningDebrisParticles) miningDebrisParticles.visible = false;
-          forgeArcLight.intensity = arcLit ? (1.5 + Math.random() * 2.0) * KELO_LIGHTING.lamps.forgeArc.intensity : 0;
-          forgeArcLight.position.copy(tip);
-
-          const sparkOriginX = tip.x, sparkOriginY = tip.y, sparkOriginZ = tip.z;
-
-          const posAttr = weldingSparks.geometry.attributes.position;
-          const vels = weldingSparks.userData.vels;
-          const w60 = dt * 60;
-          for (let i = 0; i < vels.length; i++) {
-            vels[i].life += 0.06 * w60;
-            if (vels[i].life >= 1) {
-              posAttr.setXYZ(i, sparkOriginX, sparkOriginY, sparkOriginZ);
-              vels[i].life = 0;
-            } else {
-              posAttr.setXYZ(
-                i,
-                posAttr.getX(i) + vels[i].vx * w60,
-                Math.max(groundY + 0.05, posAttr.getY(i) + (vels[i].vy - vels[i].life * 0.08) * w60),
-                posAttr.getZ(i) + vels[i].vz * w60
-              );
-            }
-          }
-          posAttr.needsUpdate = true;
+          forgeArcLight.intensity = 0;
+          // (the same small arc, light and sparks as at the welding table: js/weldlook.js)
+          if (arcLit && typeof weldRig !== 'undefined' && weldRig.built) weldRig.loose = { at: tip, kind: 'mig', floor: groundY + 0.02 };
         } else if (state.currentLocKey === 'cyber') {
           keloGroup.position.set(state.botPos.x, Math.max(groundY, 0.2), state.botPos.z);
           keloGroup.rotation.set(0, Math.PI, 0);

@@ -50,7 +50,7 @@ describe('the welding crane model', () => {
 });
 
 function studio() {
-  const ctx = createGameContext(['js/workshop.js', 'js/welding.js', 'js/weldcrane.js'], { THREE: THREE3, MAP_LAYOUT: { weld: { x: 10, z: 5 } } });
+  const ctx = createGameContext(['js/workshop.js', 'js/welding.js', 'js/weldlook.js', 'js/weldhood.js', 'js/weldcrane.js'], { THREE: THREE3, MAP_LAYOUT: { weld: { x: 10, z: 5 } } });
   runInCtx(ctx, `
     var WELD_STUDIO = { x: 10, z: 5 };
     var scene = new THREE.Scene();
@@ -123,7 +123,7 @@ describe('a part over 25 kg goes by the crane', () => {
     assert.ok(r.turn < 1e-3, `turned ${r.turn}`);
     assert.ok(r.step < 0.05, `no jump: ${r.step} units in one step`);
     assert.deepEqual(r.grabbed, [['remote', 'left']], 'he carries only the remote');
-    assert.deepEqual(r.spots, ['crane', 'stage', 'pallet', 'crane'], 'round to the pallet before the load swings');
+    assert.deepEqual(r.spots, ['crane', 'stage', 'clear', 'pallet', 'crane'], 'round to the pallet before the load swings, by the welder side: never under the load (BUG-319)');
     assert.equal(r.parent, true); assert.equal(r.load, null); assert.equal(r.held, 0);
     assert.deepEqual(r.pose, r.park, 'parked again');
   });

@@ -2968,6 +2968,7 @@ function keloIsFree() {
       // (nor on his way to the vehicle: the walk up to it is part of the drive. A free-time pick took the walk to
       // the canoe 146 u off to the NetNode, and the drive said "I can't get over to the canoe", js/vehicles.js)
       if (typeof vehDriveRunning !== 'undefined' && vehDriveRunning) return false;
+      if (typeof keloDrivesUnderWay !== 'undefined' && keloDrivesUnderWay) return false;   // (from its first step: js/holds.js)
       return !(state.isBusy || state.isBuilding || state.isPracticing || state.isCollectingMail || state.isSleeping);
     }
 
@@ -3152,8 +3153,9 @@ async function receiveItem(name, category, from, note = '', extra = {}) {
 async function decideNextAction(trigger = null, originLabel = 'Free Will', context = {}) {
       if (!state.life.bornAt) state.life.bornAt = Date.now();
       // Wait if he is mid-thought or mid-build, so gifts and photos are never silently dropped (capped at 20s)
-      for (let i = 0; i < 80 && (state.isBusy || state.isBuilding || state.isPracticing); i++) await new Promise(r => setTimeout(r, 250));
-      if (state.isBusy || state.isBuilding || state.isPracticing) {
+      const busy = () => state.isBusy || state.isBuilding || state.isPracticing || (typeof keloDrivesUnderWay !== 'undefined' && keloDrivesUnderWay > 0);
+      for (let i = 0; i < 80 && busy(); i++) await new Promise(r => setTimeout(r, 250));
+      if (busy()) {
         // Still busy after a long job: something that happened to him (a gift, an answer) waits its turn
         if (trigger) doWhenFree(() => decideNextAction(trigger, originLabel, context), { key: `decide:${originLabel}:${String(trigger).slice(0, 160)}` });
         return;

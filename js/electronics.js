@@ -185,7 +185,7 @@ async function elScopeCheck(ctx0, b, flagged) {
         });
       }
       const free = wshHands(() => ({ l: knob(-1), r: knob(1) }));
-      try { await machineStep(ctx, 'Looking the joints over under the microscope', elGameMin(1), null, flagged ? 'Flat now, and shiny on both ends.' : 'Shiny little hills of solder, every one.'); } finally { free(); }
+      try { await machineStep(ctx, 'Checking the joints under the microscope', elGameMin(1), null, flagged ? 'Flat now, and shiny on both ends.' : 'Shiny little hills of solder, every one.'); } finally { free(); }
       await elStrap(ctx, false);
       ctx.say('Taking the board');
       await wshTake(b);
@@ -425,9 +425,11 @@ async function elLoadReel(ctx0) {
       const shelf = wsModels.elparts, def = WORKSHOP_MACHINES.elparts, m = ctx0.model, u = m.userData;
       if (!shelf || !def || !ctx0.walk || u.reelIn || !shelf.userData.reel || !shelf.userData.reel.visible) return false;
       const ctx = { ...ctx0, def, model: shelf };
+      ctx.say('Getting a full reel of parts from the shelving');
       await elBackToStand(ctx);
       ctx.say('Taking a full reel of parts off the shelving');
       if (!(await wshTake(shelf.userData.reel))) return false;
+      ctx.say('Taking the reel to the placer');
       await elBackToStand(ctx0);
       const reel = smtReel();
       reel.position.set(0.028 * SMT_U, 0.64 * SMT_U, u.d / 2 - 0.085 * SMT_U);
@@ -742,6 +744,7 @@ async function pcbMillStep(ctx) {
       let b = elFindBoard();
       if (b && b.parent !== m) b = null;
       if (!b) {
+        ctx.say('Laying the blank in the mill');
         await smtOpen(ctx, hood, 0, 1);
         b = elNewBoard();
         b.position.set(0, u.plate.y, u.plate.z);
@@ -780,6 +783,7 @@ async function laserStep(ctx, name, { w = 0.19, d = 0.06 } = {}) {
       const at = { x: 0, y: u.plate.y, z: u.plate.z };
       const sheet = elStockPiece('sheets', 0.24, 0.16);
       sheet.position.set(at.x, at.y, at.z);
+      ctx.say('Laying the acrylic in the laser cutter');
       await lidTo(0, 1);
       m.add(sheet);
       if (wshHolding()) await wshPut(sheet); else sheet.visible = true;
@@ -795,6 +799,8 @@ async function laserStep(ctx, name, { w = 0.19, d = 0.06 } = {}) {
         seg.scale.set(0.001, full.y, 0.001);
         return { seg, full, x0, z0, x1, z1 };
       });
+      // (a small step back first: right at the machine the grip is above his shoulders, his elbows were up at his ears)
+      await elWalkTo(ctx, m, 0, smtSize('laser').d / 2 + SMT_STAND + 0.2);
       // while it cuts: his hands on the shut lid's grip, watching through it. About 4 game min (JOB_TIMES 'laser.cut'; the
       // laser job's own WS_CYCLES.laser cycle takes over there)
       const watch = wshHands(() => { const l = smtMark(m, 'handle', -0.09), r = smtMark(m, 'handle', 0.09); return l && r ? wshPair(l, r) : null; });

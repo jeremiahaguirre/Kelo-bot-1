@@ -143,7 +143,7 @@ function rigPlanJob(s, goal, me, opts = {}) {
       const fit = rigFit(me, load, solid, others), R = me.tracked ? Math.max(1.6, me.len * 0.32) : me.turnR;
       const start = { x: s.x, z: s.z, h: s.h, l: s.l === undefined ? s.h : s.l, g: 0, p: -1, rev: false, st: 0 }, h0 = fit(start);
       const clear = load ? null : rigClear(me, solid, others);
-      const deeper = manDeeper(s, me, manFootprint(me));
+      const deeper = manDeeper(s, me, manFootprint(me)), half = manHalfway(s, me);
       const ok = q => { if (clear && clear(q)) return true; if (clear && Math.hypot(q.x - s.x, q.z - s.z) >= 3) return false; const n = fit(q); return n === 0 || (n <= h0 && Math.hypot(q.x - s.x, q.z - s.z) < 3 && !(deeper && deeper(q.x, q.z, q.h))); };
       const nodes = [start], heap = [], best = new Map(), B = solid.box;
       // how far it is to the goal from every cell, round what is in the way
@@ -213,7 +213,7 @@ function rigPlanJob(s, goal, me, opts = {}) {
             for (let sub = 1; sub <= 3 && good; sub++) {
               const l = len / 3, h = q.h + d * st * l / R, w = { x: q.x + Math.sin(h) * l * d, z: q.z + Math.cos(h) * l * d, h };
               w.l = load ? rigLoadTurn(q, w, load) : h;
-              good = ok(w);   // (each third: js/manoeuvre.js manPlanJob)
+              good = (!half || half((q.x + w.x) / 2, (q.z + w.z) / 2, q.h + (w.h - q.h) / 2)) && ok(w);   // (each third: js/manoeuvre.js manPlanJob)
               q = w;
             }
             if (!good) continue;

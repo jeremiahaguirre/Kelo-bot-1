@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23: trial/seventyfifth e2f11e41 (vehicles, moves, freezes, forklift, gravel shore, slowdown cure), the coordinator's full gates: 3486 pass, 0 fail, 0 skipped; both builds; smoke 161 models, 0 page errors; old save ok. Not in it yet: BUG-256 (fix/solid-world2 ecb5aac5), the resting vehicle map (fix/solid-vehicles), the cheaper forklift check (fix/solid-forklift2).
+
 - 2026-12-23: Jeremiah on vehicles sheet 1: "Yes, this is the level for all vehicles" (the look; going live is a separate yes).
 
 - 2026-12-23 03:12 UTC: vehicles sheet 1 (paver, crusher, screening plant, kayak, canoe, balloon; fix/vehicle-looks, Vehicle looks #1) looked at and sent to Jeremiah. Sent back: the kayak's paddle hangs in the air, the balloon's flame is a flat cone. Every one of the 33 vehicle files had loose parts; tests/vehicle-holds holds that down. Frame time not measured, full gates not run.

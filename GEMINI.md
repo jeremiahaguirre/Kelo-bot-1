@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 03:27 UTC: fix/factory-line3 (Electronics floor #9) NOT READY: full tests on f46ad475 had 12 failures, both causes cured (those two files 19 of 19); trial/seventysixth joined (92f3c866), full gates on it to come; live runs passed (reloads, half-done board, tire job, old save); speed at seats 2 and 3 unsure (up to 9.5 % slower with a script that swings by 15 %), being measured again.
+
 - 2026-12-23: full gates on trial/seventysixth c5a30f8d: one failure so far, tests/long-tools.test.js (a broom leaps 33 cm as he sets off or stops), 4 of 4; it comes from the BUG-256 cure ecb5aac5 (with the earlier js/animations.js 24 of 24 pass). Back with Solid world #3; trial/seventysixth is not to go live as it is.
 
 - 2026-12-23 03:24 UTC: speed of the join, Performance #9's second quiet run (High, three rounds): trial/seventyfifth against main town +4.4, +2.4, +2.8 %, north +2.1, +0.8, -1.9; the first run had read up to +11.9: one browser of each build is not steady enough, a run with three of each in both orders is going. Steady in every round: the join is 3 to 7 % slower than fix/solid-world2 alone. Profile: vsMapFrame 0.4 ms (cured in trial/seventysixth), exploreNearBuildings +0.3, render +1.7 (setProgram, cause open).

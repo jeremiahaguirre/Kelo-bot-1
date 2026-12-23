@@ -43,13 +43,15 @@ float keloArcLit( vec3 P ) {
 	vec3 q = keloArc[ 0 ].xyz, d = q - P; float r2 = dot( d, d ), k = r2 / ( r2 + ${WELD_ARC.soft.toFixed(3)} );
 	if ( P.y < keloArc[ 2 ].x - 0.02 && q.y > keloArc[ 2 ].x ) { vec2 c = ( P + d * ( keloArc[ 2 ].x - P.y ) / max( d.y, 1e-4 ) ).xz; if ( c.x > keloArc[ 1 ].x && c.x < keloArc[ 1 ].y && c.y > keloArc[ 1 ].z && c.y < keloArc[ 1 ].w ) return 0.0; }
 	vec3 p = P + d * min( 0.5, 0.10 / max( sqrt( r2 ), 1e-3 ) ); // (from a hand's breadth off the surface: he does not shade his own front)
+	// (a way that passes nowhere near him meets none of the bars: his chest is the third pair, all of him within 1.4 of it, live)
+	vec3 h = keloArc[ 5 ].xyz - p, e = q - p; h -= e * clamp( dot( h, e ) / max( dot( e, e ), 1e-6 ), 0.0, 1.0 ); if ( dot( h, h ) > 2.1 ) return k;
 	for ( int i = 0; i < 7; i ++ ) { vec4 a = keloArc[ 3 + i * 2 ]; if ( a.w > 0.0 ) k *= smoothstep( 0.92, 1.06, keloArcBar( p, q, a, keloArc[ 4 + i * 2 ] ) ); }
 	return k;
 }
 #endif`;
       C.lights_fragment_begin = C.lights_fragment_begin.replace(at, at + `
 		#ifdef STANDARD
-		if ( keloArc[ 0 ].w > 0.0 && pointLight.decay > 2.0005 && directLight.visible ) { directLight.color *= keloArcLit( vKeloWorld );
+		if ( keloArc[ 0 ].w > 0.0 && pointLight.decay > 2.0005 && directLight.visible && dot( geometryNormal, directLight.direction ) > 0.0 ) { directLight.color *= keloArcLit( vKeloWorld );
 			reflectedLight.directDiffuse += saturate( dot( geometryNormal, directLight.direction ) ) * directLight.color * material.specularColorBlended * ( metalnessFactor * ${WELD_ARC.scatter.toFixed(2)} * RECIPROCAL_PI ); }
 		#endif`);
       C.lights_fragment_end += `

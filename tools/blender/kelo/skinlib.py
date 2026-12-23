@@ -84,6 +84,11 @@ def tube(P, r, seg=8, sub=4, flat=1, M=None):      # through points; r: one radi
         j = v * (n + 2); k = max(0, min(n, round(j) - 1)); c, a, b = fr[k]; q = 0 if round(j) in (0, n + 2) else R(k / n)
         return c + a * cos(u * 2 * PI) * q + b * sin(u * 2 * PI) * q * flat
     return rounded(grid(seg, n + 2, f, True, M), seg)
+def loop(P, r, seg=8, sub=1, M=None):      # a closed ring through points (the last one is not the first again): no ends, no notch where it meets itself
+    P = [Vector(p) for p in P]; n = len(P); C = [q for i in range(n) for q in [0.5 * (2 * P[i] + (P[(i + 1) % n] - P[i - 1]) * t + (2 * P[i - 1] - 5 * P[i] + 4 * P[(i + 1) % n] - P[(i + 2) % n]) * t * t + (3 * P[i] - P[i - 1] - 3 * P[(i + 1) % n] + P[(i + 2) % n]) * t ** 3) for t in [k / sub for k in range(sub)]]]; m = len(C); c = sum(C, Vector()) / m
+    def f(u, v):
+        i = round(u * m) % m; t = (C[(i + 1) % m] - C[i - 1]).normalized(); a = C[i] - c; a = (a - t * a.dot(t)).normalized(); b = t.cross(a); return C[i] + a * cos(v * 2 * PI) * r + b * sin(v * 2 * PI) * r
+    return rounded(grid(m, seg, f, True, M), seg)
 def cyl(rt, rb, h, seg=24, bev=0.006, M=None): return lathe([(0, -h / 2), (rb - bev, -h / 2), (rb, -h / 2 + bev), (rt, h / 2 - bev), (rt - bev, h / 2), (0, h / 2)], seg, sub=1, M=M)
 def box(w, h, d, r=0.012, seg=2, M=None):
     v = [(x * w / 2, y * h / 2, z * d / 2) for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)]
@@ -379,7 +384,7 @@ def trunk(chest=CHEST, sx=1.0, sz=0.82, pelvis=PELVIS, slot='shell', hips='cover
     if neck: put('body', 'rubber', lathe([(0, 0.58), (0.09, 0.6), (0.078, 0.65), (0.076, 0.75), (0, 0.76)], 22, sub=1)); put('body', 'joint', [torus(0.079, 0.013, 24, 6, M=T(0, y, 0)) for y in (0.64, 0.67, 0.7)])
 def patch(prof, sx, sz, yc, hy, phi, d=0.012, lift=0.006, narrow=0.2, n=18, m=14):      # a rounded panel lying on a turned shape, its rim turned in
     # (rings round its middle, on the rounded profile the shape is turned from: on the straight one the rim wandered in and out of the shape and looked torn)
-    R = spline([(r, y, 0) for r, y in prof], 4); R = [(q.x, q.y) for q in R]; ring = [0, 0.3, 0.55, 0.76, 0.9, 0.97, 1.0]; seg = max(44, 2 * (n + m)); over = 1 + 0.35 * d / hy
+    R = spline([(r, y, 0) for r, y in prof], 4); R = [(q.x, q.y) for q in R]; ring = [0, 0.3, 0.55, 0.76, 0.9, 0.97, 1.0]; seg = max(28, 2 * (n + m)); over = 1 + 0.35 * d / hy
     def f(u, v):
         j = round(v * (len(ring))); k = ring[j] if j < len(ring) else over; a = u * 2 * PI; x, y = k * sin(a), k * cos(a)
         return on(R, sx, sz, yc + y * hy, x * phi * (1 - narrow + narrow * y), lift if j < len(ring) else lift - d)[0]

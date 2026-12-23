@@ -19,7 +19,7 @@ for s in (1, -1): put('beard', 'white', lock([(0, 0.045, 0.135), (s * 0.08, 0.05
 h = node('hat', 'head', (0, 0.468, 0)); BR = lathe([(0.2, 0.0), (0.3, -0.02), (0.45, -0.005), (0.462, 0.006), (0.45, 0.014), (0.3, 0.004), (0.2, 0.03)], 48, 1.05, 1.0, 1)
 for v in BR.data.vertices: a = math.atan2(v.co.x, v.co.z); v.co.y += 0.05 * smooth(0.25, 0.46, math.hypot(v.co.x, v.co.z)) * cos(2 * a + 0.4)
 put(h, 'robe', BR); AX = [(0, 0.0, 0), (0, 0.16, -0.01), (0.02, 0.32, -0.04), (0.08, 0.46, -0.1), (0.19, 0.52, -0.17), (0.29, 0.47, -0.21)]; HT = tube(AX, lambda t: 0.292 * (1 - t) ** 0.85 + 0.012 + 0.012 * sin(t * 40) * t, 32, 6); cone = cling(HT); put(h, 'robe', HT)
-ring = lambda y, t: tube([cone(y, i / 40 * 2 * PI, t * 0.4)[0] for i in range(41)], t, 7, 1); put(h, 'gold', [ring(0.075, 0.015), ring(0.118, 0.01)] + buckle(0.1, 0.085, facing(*cone(0.097, 0, 0.012)), 0.013, 0.02))      # (above the wave of the brim, all the way round)
+ring = lambda y, t: loop([cone(y, i / 40 * 2 * PI, t * 0.4)[0] for i in range(40)], t, 7); put(h, 'gold', [ring(0.075, 0.015), ring(0.118, 0.01)] + buckle(0.1, 0.085, facing(*cone(0.097, 0, 0.012)), 0.013, 0.02))      # (above the wave of the brim, all the way round)
 put(h, 'gold', xf(plate([(0.052 * cos(a), 0.052 * sin(a)) for a in [0.75 + i / 12 * 4.8 for i in range(13)]] + [(0.018 + 0.036 * cos(a), 0.036 * sin(a)) for a in [5.3 - i / 9 * 4.3 for i in range(10)]], 0.016, 0.003, 1), T(0.305, 0.415, -0.21))); put(h, 'gold', torus(0.016, 0.0055, 10, 5, M=T(0.296, 0.462, -0.21)))
 def onhat(o, y, a):      # a flat thing laid on the hat as it really is: bent, waved
     c = along(AX, y / 0.58, 5); rr = max(0.05, cone(y, a, 0, c.x, c.z)[0].xz.length)

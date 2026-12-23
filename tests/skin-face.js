@@ -24,4 +24,4 @@ function faceOf(r, id) {
   return out;
 }
 module.exports = { faceOf };
-if (require.main === module) { const r = rig(), ids = process.argv[2] ? process.argv[2].split(',') : JSON.parse(r.run('JSON.stringify(KELO_SKINS.map(s => s.id))')); for (const id of ids) { const F = faceOf(r, id); console.log(id.padEnd(16) + Object.entries(F).filter(([k]) => !/L$/.test(k)).map(([k, x]) => `${k} ${x.gap.join('..')} ${Object.entries(x.on).map(([s, n]) => s + ' ' + n).join(' ')}`).join(' | ')); } }
+if (require.main === module) { const r = rig(), ids = process.argv[2] ? process.argv[2].split(',') : JSON.parse(r.run('JSON.stringify(KELO_SKINS.map(s => s.id))')); for (const id of ids) { const F = faceOf(r, id); console.log(id.padEnd(16) + Object.entries(F).filter(([k]) => !/L$/.test(k) || !F.eyeR).map(([k, x]) => `${k} ${x.gap.join('..')} ${Object.entries(x.on).map(([s, n]) => s + ' ' + n).join(' ')}`).join(' | ')); } }

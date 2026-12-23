@@ -11,14 +11,14 @@ B = [(0.262, 0.44), (0.268, 0.45), (0.262, 0.5), (0.235, 0.56), (0.21, 0.605), (
 lobe = lambda a: 0.075 * cos(a) ** 2
 def plate_(u, v):
     a = u * 2 * PI; i = v * (len(B) - 1); k = min(len(B) - 2, int(i)); r = B[k][0] + (B[k + 1][0] - B[k][0]) * (i - k); y = B[k][1] + (B[k + 1][1] - B[k][1]) * (i - k); return (sin(a) * r * 0.98, y - lobe(a) * max(0, 1 - (y - 0.44) / 0.14), cos(a) * r * 0.9)
-put('body', 'copper', outward(grid(44, len(B) - 1, plate_, True))); rim = [(sin(a) * 0.266 * 0.98, 0.445 - lobe(a), cos(a) * 0.266 * 0.9) for a in [i / 44 * 2 * PI for i in range(45)]]; put('body', 'brass', tube(rim, 0.0135, 7, 1))
+put('body', 'copper', outward(grid(44, len(B) - 1, plate_, True))); rim = [(sin(a) * 0.266 * 0.98, 0.445 - lobe(a), cos(a) * 0.266 * 0.9) for a in [i / 44 * 2 * PI for i in range(44)]]; put('body', 'brass', loop(rim, 0.0135, 7))
 for i in range(14): a = (i + 0.5) / 14 * 2 * PI; q = Vector((sin(a) * 0.98, 0.25, cos(a) * 0.9)).normalized(); put('body', 'brass', bolt(facing((sin(a) * 0.264 * 0.98, 0.475 - lobe(a) * 0.8, cos(a) * 0.264 * 0.9), q) @ RX(PI / 2)))
 put('body', 'brass', [torus(0.208, 0.016, 36, 7, 0.98, 0.92, T(0, 0.655, 0))])
 # --- the helmet: copper, a brass neck ring, a big front window, a barred window at each side and above, valve and hose
 put('head', 'copper', lathe(H, 34, HX, HZ)); put('head', 'brass', [hoop(H, HX, HZ, 0.012, 0.018, 0.0, 36), hoop(H, HX, HZ, 0.062, 0.008, 0.0, 36)] + [box(0.03, 0.045, 0.03, 0.006, 1, facing(*on(H, HX, HZ, 0.012, a, 0.012))) for a in [i * PI / 4 + PI / 8 for i in range(8)]])
 def window(y, phi, r, glass=True, bars=0, lift=0.012, n=24, bolts=8):
-    s = r / (r_at(H, y) * (HX + HZ) / 2); P = lambda k, q: on(H, HX, HZ, y + k * r * sin(q), phi + k * s * cos(q), lift)[0]; ring = [P(1, i / n * 2 * PI) for i in range(n + 1)]; p, q = on(H, HX, HZ, y, phi, 0)
-    put('head', 'brass', [tube(ring, 0.021 if r > 0.1 else 0.016, 8, 1)]); put('head', 'brass', [bolt(facing(P(1, i / bolts * 2 * PI + 0.2), q) @ T(0, 0, 0.012) @ RX(PI / 2), 0.0095, 0.012) for i in range(bolts)])
+    s = r / (r_at(H, y) * (HX + HZ) / 2); P = lambda k, q: on(H, HX, HZ, y + k * r * sin(q), phi + k * s * cos(q), lift)[0]; ring = [P(1, i / n * 2 * PI) for i in range(n)]; p, q = on(H, HX, HZ, y, phi, 0)
+    put('head', 'brass', [loop(ring, 0.021 if r > 0.1 else 0.016, 8, 2 if r > 0.1 else 1)]); put('head', 'brass', [bolt(facing(P(1, i / bolts * 2 * PI + 0.2), q) @ T(0, 0, 0.012) @ RX(PI / 2), 0.0095, 0.012) for i in range(bolts)])
     put('head', 'glass', outward(weld(grid(n, 4, lambda u, v: on(H, HX, HZ, y + v * r * sin(u * 2 * PI), phi + v * s * cos(u * 2 * PI), 0.0065)[0], False)))) if glass else None
     for k in range(bars): x = ((k + 0.5) / bars - 0.5) * 2 * r * 0.86; h = math.sqrt(max(0, r * r - x * x)); put('head', 'brass', [tube([on(H, HX, HZ, y + t * h, phi + x / r * s, 0.012 + 0.02 * (1 - t * t))[0] for t in (-1, -0.5, 0, 0.5, 1)], 0.0075, 6, 2), tube([on(H, HX, HZ, y + x, phi + t * h / r * s, 0.012 + 0.02 * (1 - t * t))[0] for t in (-1, -0.5, 0, 0.5, 1)], 0.0075, 6, 2)])
 window(0.265, 0, 0.17, bolts=10); window(0.27, 1.32, 0.1, bars=3); window(0.27, -1.32, 0.1, bars=3); window(0.478, 0, 0.058, bars=2, bolts=0)

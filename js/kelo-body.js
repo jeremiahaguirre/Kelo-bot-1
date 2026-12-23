@@ -607,13 +607,12 @@ function buildKelo1Character3D(opts = {}) {
 
       // Big glowing eyes: an open oval with a sparkle, and a "^" arc for when he is happy
       const E = S.eyes, er = E.r || 0.058;
-      const eyeOval = new THREE.RingGeometry(0, er, 24, 3);
-      const eyeHalo = new THREE.RingGeometry(0, er * 1.45, 24, 3);
       const eyeArc = new THREE.TorusGeometry(er * 0.83, er * 0.24, 6, 16, Math.PI);
       const sparkle = new THREE.CircleGeometry(er * 0.28, 10);
       const eyeLift = E.lift || (Hd.kind === 'box' ? 0.016 : 0.011);
       // (they lie on the round of his head: flat, they stood off it as discs, seen from the side. E.flat: a flat window or lens)
       const onHead = Hd.kind !== 'box' && !E.flat, faceLift = E.faceLift === undefined ? eyeLift : E.faceLift;
+      const round = r => (onHead ? new THREE.RingGeometry(0, r, 24, 3) : new THREE.CircleGeometry(r, 24)), eyeOval = round(er), eyeHalo = round(er * 1.45);
       const lay = (geo, at, lift, turn) => (onHead ? keloLayOnHead(geo.clone(), Hd.profile, HSX, HSZ, at, lift, turn) : geo);
       const makeEye = s => {
         const at = Hd.kind === 'box'

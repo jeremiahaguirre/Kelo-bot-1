@@ -16,7 +16,7 @@ def nose(z0, z1, end):
         return (e(sin(a)) * 0.17 * (0.3 + 0.7 * k) * r, 0.36 - 0.13 * q + e(cos(a)) * 0.13 * (0.22 + 0.78 * k) * r, 0.08 + 0.36 * q)
     return grid(26, 9, f, True)
 node('nose', 'body')
-put('nose', 'shell', nose(0, 0.72, False)); put('nose', 'cream', nose(0.715, 1, True)); put('nose', 'seam', tube([(e(sin(a)) * 0.0985, 0.265 + e(cos(a)) * 0.0745, 0.339) for a in [i / 20 * 2 * PI for i in range(21)]], 0.0035, 5, 1))
+put('nose', 'shell', nose(0, 0.72, False)); put('nose', 'cream', nose(0.715, 1, True)); put('nose', 'seam', loop([(e(sin(a)) * 0.0985, 0.265 + e(cos(a)) * 0.0745, 0.339) for a in [i / 20 * 2 * PI for i in range(20)]], 0.0035, 5))
 wing('cover', 0.38, 0.09, 0.009, 0.01, T(0, 0.2, 0.41), 'nose'); wing('amber', 0.37, 0.05, 0.006, 0.008, T(0, 0.226, 0.375) @ RX(0.4), 'nose')
 put('nose', 'amber', [plate([(-0.055, -0.03), (0.06, -0.03), (0.06, 0.005), (0.02, 0.035), (-0.05, 0.03)], 0.01, 0.003, 1, T(s * 0.188, 0.215, 0.4) @ RY(-PI / 2)) for s in (1, -1)]); put('nose', 'cover', [box(0.014, 0.05, 0.04, 0.004, 1, T(s * 0.045, 0.215, 0.39)) for s in (1, -1)])
 D = T(0, 0.485, 0.24) @ RX(-0.5 + PI / 2)      # the jet fan in its duct, behind it the dark throat

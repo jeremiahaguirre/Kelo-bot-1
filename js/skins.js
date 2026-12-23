@@ -397,7 +397,7 @@ const KELO_SKINS = [
     idColor: '#38d6f5',
     shape: { ...KELO_SHAPE_CLASSIC, ears: 'none', antenna: false, cheeks: false,
       head: { kind: 'lathe', profile: [[0, -0.045], [0.17, -0.04], [0.275, 0.025], [0.343, 0.13], [0.373, 0.25], [0.38, 0.35], [0.365, 0.455], [0.32, 0.545], [0.243, 0.61], [0.13, 0.65], [0, 0.66]], sx: 1.06, sz: 1.0 },
-      eyes: { y: 0.19, phi: 0.29, r: 0.056, mouthDy: 0.095, lift: 0.036 },
+      eyes: { y: 0.19, phi: 0.29, r: 0.056, mouthDy: 0.095, lift: 0.024 },
       torso: { kind: 'lathe', profile: [[0, 0.06], [0.17, 0.07], [0.225, 0.14], [0.25, 0.25], [0.255, 0.36], [0.24, 0.46], [0.19, 0.55], [0.1, 0.62], [0, 0.64]], sx: 1.06, sz: 0.88 },
       arm: { kind: 'capsule', shoulder: 0.084, upper: [0.072, 0.066], elbow: 0.06, fore: [0.103, 0.09] },
       leg: { kind: 'capsule', hip: 0.09, thigh: [0.09, 0.08], knee: 0.08, shin: [0.119, 0.1] },
@@ -632,7 +632,7 @@ const KELO_SKINS = [
     shape: {
       head: { kind: 'lathe', profile: [[0, -0.02], [0.2, -0.02], [0.25, 0.04], [0.275, 0.15], [0.29, 0.3], [0.29, 0.4], [0.265, 0.5], [0.2, 0.6], [0.1, 0.665], [0, 0.69]], sx: 0.98, sz: 1.06 },
       face: null, mouth: false, cheeks: false,
-      eyes: { y: 0.432, phi: 0.36, r: 0.036, sx: 1.7, sy: 0.72, lift: 0.004 },
+      eyes: { y: 0.432, phi: 0.36, r: 0.036, sx: 1.7, sy: 0.72, lift: 0.016 },
       ears: 'none', antenna: false,
       torso: { kind: 'lathe', profile: [[0, 0], [0.17, 0.01], [0.2, 0.07], [0.225, 0.16], [0.272, 0.3], [0.285, 0.41], [0.26, 0.51], [0.19, 0.58], [0.11, 0.63], [0, 0.64]], sx: 1.03, sz: 0.88 },
       belly: { yc: 0.3, hy: 0.001, phi: 0.01 },
@@ -676,7 +676,7 @@ const KELO_SKINS = [
     shape: {
       head: { kind: 'lathe', profile: skinBallHead(0.375, 0.045, 1.0), sx: 1.0, sz: 1.0 },
       face: null,
-      eyes: { y: 0.38, phi: 0.3, r: 0.07, mouthDy: 0.12, lift: 0.02 }, antenna: false,
+      eyes: { y: 0.38, phi: 0.3, r: 0.07, mouthDy: 0.12, lift: 0.02, cheekOut: 0.08, cheek: 0.8 }, antenna: false,
       ears: 'none',
       torso: { kind: 'lathe', profile: [[0, 0], [0.075, 0.005], [0.09, 0.06], [0.1, 0.14], [0.15, 0.26], [0.225, 0.38], [0.25, 0.47], [0.235, 0.55], [0.15, 0.61], [0.07, 0.645], [0, 0.65]], sx: 1.04, sz: 0.78 },
       belly: { yc: 0.3, hy: 0.001, phi: 0.01 },
@@ -734,7 +734,7 @@ const KELO_SKINS = [
     shape: {
       head: { kind: 'lathe', profile: [[0, -0.02], [0.2, -0.02], [0.235, 0.02], [0.245, 0.1], [0.25, 0.3], [0.245, 0.46], [0.22, 0.53], [0, 0.56]], sx: 1.05, sz: 1.0 },
       face: null, mouth: false, cheeks: false,
-      eyes: { y: 0.33, phi: 0.4, r: 0.062, lift: 0.028 },
+      eyes: { y: 0.33, phi: 0.4, r: 0.062, lift: 0.028, flat: true },
       ears: 'none', antenna: false,
       torso: { kind: 'lathe', profile: [[0, -0.04], [0.13, -0.02], [0.2, 0.02], [0.28, 0.1], [0.335, 0.22], [0.345, 0.3], [0.335, 0.38], [0.28, 0.5], [0.2, 0.58], [0.12, 0.63], [0, 0.64]], sx: 1.0, sz: 0.56 },
       belly: { yc: 0.3, hy: 0.001, phi: 0.01 },
@@ -890,7 +890,7 @@ const KELO_SKINS = [
         id: 'autumn_maple', name: 'Maple Leaf', category: 'nature', priceCents: 249, currency: 'USD', rarity: 'rare',
         blurb: 'A robot of maple wood and bark, with a big red maple leaf on his head and a cape of autumn leaves.',
         palette: { shell: { color: 0xc98a52, roughness: 0.5 }, cream: { color: 0xe9c48d, roughness: 0.6, clearcoat: 0 }, cover: { color: 0x4a2814, metalness: 0, roughness: 0.75 }, joint: { color: 0x2e1a10, roughness: 0.8 }, rubber: { color: 0x2a190f }, seam: { color: 0x5a3216 }, amber: { color: 0xffa21a, emissive: 0xff7a00, emissiveIntensity: 0.9 }, glass: { color: 0x1c0d06 }, eye: { color: 0xffe27a }, eyeGlow: { color: 0xffa81a, opacity: 0.5 }, led: { color: 0xf97316 } },
-        shape: _shape({ ...KELO_SHAPE_CLASSIC.head, sx: 1.05 }, KELO_SHAPE_CLASSIC.torso, KELO_SHAPE_CLASSIC.arm, KELO_SHAPE_CLASSIC.leg, { kind: 'box', w: 0.106, h: 0.12, l: 0.185, toe: 0.05, sole: 0.03 }, { ears: 'none', antenna: false, cheeks: false, face: { yc: 0.265, hy: 0.205, phi: 1.1 }, eyes: { y: 0.285, phi: 0.36, r: 0.056 } }),
+        shape: _shape({ ...KELO_SHAPE_CLASSIC.head, sx: 1.05 }, KELO_SHAPE_CLASSIC.torso, KELO_SHAPE_CLASSIC.arm, KELO_SHAPE_CLASSIC.leg, { kind: 'box', w: 0.106, h: 0.12, l: 0.185, toe: 0.05, sole: 0.03 }, { ears: 'none', antenna: false, cheeks: false, face: { yc: 0.265, hy: 0.205, phi: 1.1 }, eyes: { y: 0.285, phi: 0.36, r: 0.056, lift: 0.015 } }),
         view: { yaw: 0.4, elev: 0.08 },
         model: true, hood: [1.1, 1.05, 1.15], under: ['dress', 'dressArmR', 'dressArmL', 'dressElbowR', 'dressElbowL'],
         stuff() {
@@ -918,7 +918,7 @@ const KELO_SKINS = [
           { kind: 'capsule', shoulder: 0.13, upper: [0.09, 0.078], elbow: 0.074, fore: [0.112, 0.128] },
           { kind: 'capsule', hip: 0.095, thigh: [0.098, 0.09], knee: 0.09, shin: [0.1, 0.112] },
           { kind: 'dome', w: 0.128, h: 0.13, l: 0.19, toe: 0.045 },
-          { ears: 'none', antenna: false, mouth: false, cheeks: false, neck: false, face: null, eyes: { y: 0.18, phi: 0.36, r: 0.042, tilt: -0.3, sx: 1.25, sy: 0.7, lift: 0.012 }, belly: { yc: 0.3, hy: 0.001, phi: 0.01 }, pack: { w: 0.001, h: 0.001, d: 0.001 }, pelvisMat: 'shell' }),
+          { ears: 'none', antenna: false, mouth: false, cheeks: false, neck: false, face: null, eyes: { y: 0.18, phi: 0.36, r: 0.042, tilt: -0.3, sx: 1.25, sy: 0.7, lift: 0.012, flat: true }, belly: { yc: 0.3, hy: 0.001, phi: 0.01 }, pack: { w: 0.001, h: 0.001, d: 0.001 }, pelvisMat: 'shell' }),
         view: { yaw: 0.4, elev: 0 },
         model: true, under: ['heart', 'halo', 'ring'], effects: ['heart', 'halo', 'flakes0', 'flakes1', 'flakes2'],
         stuff: () => ({ ice: (() => {
@@ -970,7 +970,7 @@ const KELO_SKINS = [
           { kind: 'capsule', shoulder: 0.06, upper: [0.046, 0.04], elbow: 0.042, fore: [0.046, 0.038] },
           { kind: 'capsule', hip: 0.066, thigh: [0.058, 0.05], knee: 0.054, shin: [0.052, 0.05] },
           { kind: 'dome', w: 0.1, h: 0.1, l: 0.15, toe: 0.04, mat: 'cream' },
-          { ears: 'none', antenna: false, neck: true, faceFrame: 'cream', face: { yc: 0.3, hy: 0.24, phi: 1.05 }, eyes: { y: 0.33, phi: 0.38, r: 0.08, mouth: 1.9, mouthDy: 0.115, cheek: 1.2, cheekDy: 0.142, lift: 0.024 }, belly: { yc: 0.3, hy: 0.001, phi: 0.01 }, pack: { w: 0.001, h: 0.001, d: 0.001 }, pelvis: { profile: [[0, -0.17], [0.15, -0.17], [0.165, -0.15], [0.21, 0.07], [0.245, 0.075], [0.25, 0.09], [0.25, 0.135], [0.235, 0.145], [0.215, 0.135], [0.2, 0.115], [0, 0.125]], sx: 1.0, sz: 0.92 }, pelvisMat: 'frame' }),
+          { ears: 'none', antenna: false, neck: true, faceFrame: 'cream', face: { yc: 0.3, hy: 0.24, phi: 1.05 }, eyes: { y: 0.33, phi: 0.38, r: 0.08, mouth: 1.9, mouthDy: 0.115, cheek: 1.2, cheekDy: 0.142, lift: 0.024, cheekOut: 0.2 }, belly: { yc: 0.3, hy: 0.001, phi: 0.01 }, pack: { w: 0.001, h: 0.001, d: 0.001 }, pelvis: { profile: [[0, -0.17], [0.15, -0.17], [0.165, -0.15], [0.21, 0.07], [0.245, 0.075], [0.25, 0.09], [0.25, 0.135], [0.235, 0.145], [0.215, 0.135], [0.2, 0.115], [0, 0.125]], sx: 1.0, sz: 0.92 }, pelvisMat: 'frame' }),
         view: { yaw: 0.3, elev: 0.02 },
         model: true, effects: ['bee', 'beewingL', 'beewingR'], under: ['leaf'],
         stuff() {
@@ -1062,7 +1062,7 @@ const KELO_SKINS = [
           { kind: 'capsule', shoulder: 0.08, upper: [0.06, 0.056], elbow: 0.052, fore: [0.058, 0.05] },
           { kind: 'capsule', hip: 0.086, thigh: [0.09, 0.068], thighMat: 'cover', knee: 0.066, shin: [0.066, 0.075], shinMat: 'cover' },
           { kind: 'box', w: 0.092, h: 0.09, l: 0.17, toe: 0.04, sole: 0.016, lift: 0.052, toeH: 0.66, shaft: 0.13 },
-          { ears: 'none', antenna: false, mouth: true, cheeks: true, face: { yc: 0.31, hy: 0.13, phi: 1.1 }, faceFrame: 'cream', eyes: { y: 0.33, phi: 0.33, r: 0.062, lift: 0.036, mouthDy: 0.1 }, belly: { yc: 0.22, w: 0.001, h: 0.001, hy: 0.001 }, pack: { w: 0.001, h: 0.001, d: 0.001 }, pelvisMat: 'cover' }),
+          { ears: 'none', antenna: false, mouth: true, cheeks: true, face: { yc: 0.31, hy: 0.13, phi: 1.1 }, faceFrame: 'cream', eyes: { y: 0.33, phi: 0.33, r: 0.062, lift: 0.036, mouthDy: 0.1, cheekOut: 0.1, cheek: 0.8 }, belly: { yc: 0.22, w: 0.001, h: 0.001, hy: 0.001 }, pack: { w: 0.001, h: 0.001, d: 0.001 }, pelvisMat: 'cover' }),
         view: { yaw: 0.35, elev: 0.03 },
         model: true, under: ['coneL', 'coneR', 'spoolL', 'spoolR', 'bar0', 'bar1', 'bar2'],
         stuff() {
@@ -1151,7 +1151,7 @@ const KELO_SKINS = [
           { kind: 'capsule', shoulder: 0.085, upper: [0.066, 0.05], elbow: 0.05, fore: [0.058, 0.044] },
           { kind: 'capsule', hip: 0.1, thigh: [0.12, 0.066], knee: 0.058, shin: [0.052, 0.04], shinMat: 'cream' },
           { kind: 'ball', w: 0.07, h: 0.075, l: 0.1, toe: 0.02, mat: 'cream' },
-          { ears: 'none', antenna: false, mouth: false, cheeks: false, face: null, eyes: { y: 0.33, phi: 0.52, r: 0.075, tilt: -0.25, sy: 1.1, lift: 0.014 }, belly: { yc: 0.3, hy: 0.001, phi: 0.01 }, pack: { w: 0.001, h: 0.001, d: 0.001 } }),
+          { ears: 'none', antenna: false, mouth: false, cheeks: false, face: null, eyes: { y: 0.33, phi: 0.52, r: 0.075, tilt: -0.25, sy: 1.1, lift: 0.014, flat: true }, belly: { yc: 0.3, hy: 0.001, phi: 0.01 }, pack: { w: 0.001, h: 0.001, d: 0.001 } }),
         view: { yaw: 0.45, elev: 0.02 },
         model: true, wide: true, hood: [1.02, 1.05, 1.3], under: ['plume', 'sun'],
         stuff(M) {
@@ -1199,7 +1199,7 @@ const KELO_SKINS = [
         update(R) {
           const t = skinNow(), run = skinStride(R), P = R.parts, f = R.tight, h = R.hat; if (!P) return;
           P.beard.rotation.set(-0.5 * h - 0.12 * run + 0.03 * Math.sin(t * 1.6), 0, 0.05 * Math.sin(t * 1.1) * (1 + run)); P.beard.scale.y = 1 - 0.35 * h;
-          P.hat.rotation.set(0.02 * Math.sin(t * 1.2), 0, 0.03 * Math.sin(t * 0.9) * (1 + run)); P.hat.scale.set(1 - 0.12 * f - 0.18 * h, 1 - 0.2 * f - 0.72 * h, 1 - 0.12 * f - 0.18 * h);
+          P.hat.rotation.set(0.02 * Math.sin(t * 1.2), 0, 0.03 * Math.sin(t * 0.9) * (1 + run)); P.hat.scale.set(1 - 0.18 * h, 1 - 0.2 * f - 0.72 * h, 1 - 0.18 * h);
           P.staff.rotation.z = -0.4 * f; P.staff.position.y = P.staff.userData.home.y + 0.3 * R.seat; P.staff.scale.setScalar(1 - 0.12 * f - 0.2 * R.seat);
         }
       },
@@ -1213,7 +1213,7 @@ const KELO_SKINS = [
           { kind: 'capsule', shoulder: 0.05, upper: [0.026, 0.022], upperMat: 'frame', elbow: 0.034, fore: [0.026, 0.02], foreMat: 'frame' },
           { kind: 'capsule', hip: 0.045, thigh: [0.032, 0.026], thighMat: 'frame', knee: 0.036, shin: [0.03, 0.024], shinMat: 'frame' },
           { kind: 'dome', w: 0.075, h: 0.09, l: 0.16, toe: 0.045, mat: 'shell' },
-          { ears: 'none', antenna: false, mouth: false, cheeks: false, neck: false, waist: false, face: null, eyes: { y: 0.35, phi: 0, r: 0.07, one: true, sx: 1.5, sy: 0.62, lift: 0.022 }, belly: { yc: 0.45, hy: 0.001, phi: 0.01 }, pack: { w: 0.001, h: 0.001, d: 0.001 }, pelvis: { profile: [[0, -0.16], [0.05, -0.1], [0.13, 0.0], [0.14, 0.05], [0.07, 0.09], [0, 0.1]], sx: 1.05, sz: 0.8 }, pelvisMat: 'shell' }),
+          { ears: 'none', antenna: false, mouth: false, cheeks: false, neck: false, waist: false, face: null, eyes: { y: 0.35, phi: 0, r: 0.07, one: true, sx: 1.5, sy: 0.62, lift: 0.022, flat: true }, belly: { yc: 0.45, hy: 0.001, phi: 0.01 }, pack: { w: 0.001, h: 0.001, d: 0.001 }, pelvis: { profile: [[0, -0.16], [0.05, -0.1], [0.13, 0.0], [0.14, 0.05], [0.07, 0.09], [0, 0.1]], sx: 1.05, sz: 0.8 }, pelvisMat: 'shell' }),
         view: { yaw: 0.4, elev: 0.02 },
         model: true, hood: [1.05, 1.22, 1.2], under: ['whirl', 'ribs0', 'ribs1'], effects: ['dust', 'splinter', 'disc', 'halo', 'crown', 'whirl', 'ribs0', 'ribs1'],
         stuff: () => ({ splinter: new THREE.MeshPhysicalMaterial({ color: 0x2a2536, metalness: 0.25, roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.02 }),

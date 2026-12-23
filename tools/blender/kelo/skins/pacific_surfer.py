@@ -30,14 +30,14 @@ both('Knee', 'cover', torus(0.0735, 0.011, 26, 6, M=T(0, -0.385, 0))); both('Kne
 put('head', 'shell', lathe(H, 40, HX, HZ)); put('head', 'cream', patch(H, HX, HZ, 0.265, 0.2, 1.1, lift=0.006, narrow=0.25)); put('head', 'glass', patch(H, HX, HZ, 0.265, 0.172, 0.98, lift=0.0095, narrow=0.25))
 for s in (1, -1): put('head', 'cover', lathe([(0, -0.03), (0.05, -0.03), (0.062, -0.01), (0.058, 0.014), (0.035, 0.022), (0, 0.02)], 22, sub=1, M=T(s * 0.335, 0.25, 0.0) @ RZ(-s * PI / 2)))
 R = random.Random(5); hair = []
-G = lathe([(r + 0.012, y) if 0 < i < len(H) - 1 else (0, y + 0.014) for i, (r, y) in enumerate(H) if y > 0.36 or i == len(H) - 1], 30, HX, HZ); hair.append(G)      # (the hair's own skin, under the locks)
+G = lathe([(r + 0.021, y) if 0 < i < len(H) - 1 else (0, y + 0.014) for i, (r, y) in enumerate(H) if y > 0.36 or i == len(H) - 1], 30, HX, HZ); hair.append(G)      # (the hair's own skin, under the locks)
 def strand(y0, a0, y1, a1, w, out=0.05, lift=0.014):
-    p0, n0 = on(H, HX, HZ, y0, a0, lift); p1, n1 = on(H, HX, HZ, (y0 + y1) / 2 + 0.03, (a0 + a1) / 2, lift + out * 0.7); p2, n2 = on(H, HX, HZ, y1, a1, lift + out); return lock([p0, p1, p2, p2 + n2 * 0.035 + Vector((0, 0.018, 0))], w, 0.36, 6, 3)
+    p0, n0 = on(H, HX, HZ, y0, a0, lift); p1, n1 = on(H, HX, HZ, (y0 + y1) / 2 + 0.03, (a0 + a1) / 2, lift + out * 0.7); p2, n2 = on(H, HX, HZ, y1, a1, lift + out); return lock([p0, p1, p2, p2 + n2 * 0.012 + Vector((0, -0.03, 0))], w, 0.42, 8, 4)
 for k in range(19): a = 0.98 + (2 * PI - 1.96) * k / 18; hair.append(strand(0.47, a, R.uniform(0.02, 0.12), a + R.uniform(-0.25, 0.25), R.uniform(0.052, 0.066), R.uniform(0.02, 0.05)))
 for k in range(15): a = 0.65 + (2 * PI - 1.3) * k / 14; hair.append(strand(0.575, a, R.uniform(0.22, 0.32), a + R.uniform(-0.3, 0.3), R.uniform(0.056, 0.074), R.uniform(0.03, 0.06), 0.03))
 for k in range(7): a = -0.95 + 1.9 * k / 6; hair.append(strand(0.585, a * 0.6 - 0.2, 0.455 + 0.02 * abs(a), a + 0.2, 0.062, 0.05, 0.026))      # the fringe, swept to one side
-for k in range(7): a = k * 2.4; hair.append(lock([(0.03 * cos(a), 0.6, 0.03 * sin(a)), (0.1 * cos(a), 0.655, 0.1 * sin(a)), (0.2 * cos(a + 0.4), 0.63, 0.2 * sin(a + 0.4)), (0.26 * cos(a + 0.5), 0.57, 0.25 * sin(a + 0.5))], 0.064, 0.4, 6, 3))
-put('head', 'hair', hair, ang=100)
+for k in range(7): a = k * 2.4; hair.append(lock([(0.03 * cos(a), 0.6, 0.03 * sin(a)), (0.1 * cos(a), 0.655, 0.1 * sin(a)), (0.2 * cos(a + 0.4), 0.63, 0.2 * sin(a + 0.4)), (0.26 * cos(a + 0.5), 0.57, 0.25 * sin(a + 0.5))], 0.064, 0.45, 8, 4))
+put('head', 'hair', hair, ang=180)
 E = T(0, 0.525, 0.318) @ RX(-0.55); lens = [(0.02, 0.03), (0.06, 0.05), (0.13, 0.045), (0.155, 0.02), (0.145, -0.03), (0.105, -0.058), (0.055, -0.05), (0.028, -0.015)]
 for s in (1, -1): put('head', 'mirror', plate([(s * x, y) for x, y in lens], 0.02, 0.006, 2, E @ RY(s * 0.22) @ T(0, 0, 0.016))); put('head', 'joint', plate([(s * (x * 1.0 + (x - 0.088) * 0.18), y * 1.2) for x, y in lens], 0.018, 0.005, 2, E @ RY(s * 0.22) @ T(0, 0, 0.007))); put('head', 'joint', tube([tuple(E @ Vector((s * 0.158, 0.015, -0.03))), (s * 0.33, 0.47, 0.12), (s * 0.375, 0.39, -0.03)], 0.011, 8, 4))
 put('head', 'joint', tube([tuple(E @ Vector((-0.03, 0.02, 0.012))), tuple(E @ Vector((0, 0.03, 0.02))), tuple(E @ Vector((0.03, 0.02, 0.012)))], 0.011, 8, 3))

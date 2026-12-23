@@ -790,9 +790,10 @@ async function laserStep(ctx, name, { w = 0.19, d = 0.06 } = {}) {
       const kerf = pts.slice(1).map(([x1, z1], i) => {
         const [x0, z0] = pts[i];
         const seg = mmBox(sheet, Math.max(0.003, Math.abs(x1 - x0)), 0.0045, Math.max(0.003, Math.abs(z1 - z0)), 'dark', (x0 + x1) / 2, 0, (z0 + z1) / 2);
-        const size = seg.scale.clone();   // (a box of 1 x 1 x 1: its size is its scale)
-        seg.scale.set(0.001, size.y, 0.001);
-        return { seg, size, x0, z0, x1, z1 };
+        // (its own size is its scale, a unit box: set to 1 while it was cut, the cut line stood 62 cm high, through the lid and him)
+        const full = seg.scale.clone();
+        seg.scale.set(0.001, full.y, 0.001);
+        return { seg, full, x0, z0, x1, z1 };
       });
       // while it cuts: his hands on the shut lid's grip, watching through it. About 4 game min (JOB_TIMES 'laser.cut'; the
       // laser job's own WS_CYCLES.laser cycle takes over there)
@@ -802,7 +803,7 @@ async function laserStep(ctx, name, { w = 0.19, d = 0.06 } = {}) {
         kerf.forEach((K, j) => {
           const p = j < i ? 1 : j === i ? s : 0;
           const along = Math.abs(K.x1 - K.x0) > Math.abs(K.z1 - K.z0);
-          K.seg.scale.set(along ? K.size.x * Math.max(0.001, p) : K.size.x, K.size.y, along ? K.size.z : K.size.z * Math.max(0.001, p));
+          K.seg.scale.set(along ? Math.max(0.001, K.full.x * p) : K.full.x, K.full.y, along ? K.full.z : Math.max(0.001, K.full.z * p));
           K.seg.position.set(along ? K.x0 + (K.x1 - K.x0) * p / 2 : K.x0, 0, along ? K.z0 : K.z0 + (K.z1 - K.z0) * p / 2);
         });
         const K = kerf[Math.min(i, kerf.length - 1)];
@@ -811,9 +812,10 @@ async function laserStep(ctx, name, { w = 0.19, d = 0.06 } = {}) {
         wsGlowSet(u.beam, Math.random() > 0.15 ? 1 : 0.2);
       }, 'The beam is invisible, so the lid stays shut. Smells like hot plastic.'); } finally { watch(); }
       wsGlowSet(u.beam, 0);
-      smtMove(u.gantry); smtMove(u.head);
-      kerf.forEach(K => { K.seg.scale.copy(K.size); K.seg.position.set((K.x0 + K.x1) / 2, 0, (K.z0 + K.z1) / 2); });
-      await lidTo(0, 1);
+      u.gantry.position.x = 0; u.head.position.z = 0;
+      await elBackToStand(ctx);
+      kerf.forEach(K => { K.seg.scale.copy(K.full); K.seg.position.set((K.x0 + K.x1) / 2, 0, (K.z0 + K.z1) / 2); });
+      await lidTo(-1.05, 900);
       // the part, cut free inside the kerf, lifted out of the skeleton
       const part = new THREE.Group();
       mmBox(part, w - 0.004, 0.0042, d - 0.004, 'glass', 0, 0, 0);

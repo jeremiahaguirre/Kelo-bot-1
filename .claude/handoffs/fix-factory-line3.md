@@ -1,5 +1,5 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
-Branch fix/factory-line3, Electronics floor #9 (after #8). trial/eightythird 2d5fe8a4 and fix/item-models11 cbee879 (Item models #14's unfinished BUG-244 work, js/realplaces.js) are merged in, so its checks cover both. No PR, no AI attribution.
+Branch fix/factory-line3, Electronics floor #9 (after #8). trial/eightythird bcc19d17 and fix/item-models11 cbee879 (Item models #14's unfinished BUG-244 work, js/realplaces.js) are merged in, so its checks cover both. No PR, no AI attribution.
 
 ## Part A, what is in it and what was seen
 - Real factory line on floor 2 (layout A), BUG-203 (pallet at the shelf's height), BUG-238 (a reload no longer does a step twice), the board and the front panel no longer vanish from the bench, the laser's cut is a thin line: see the commits up to cb2d296.

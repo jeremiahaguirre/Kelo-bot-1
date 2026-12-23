@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 04:18 UTC: trial/seventyeighth 0c28960b = seventyseventh + fix/solid-la 34b52e4 (one clash in js/solid.js solidAround, both parts kept); touched tests 154 of 154, build ok, full gates NOT run. Found: trials 76 and 77 spend two thirds of the farm scene in farmPathBlocked (200 game s in 240 s, he does not get to the farm's workshop south side); with fix/solid-la cured (farmspring all 32 steps in 145 s, 0.4 s in things, main 18.5 s). Three places not reached there (stalls south, workshop north-east, stalls north-east); main misses the first two as well, the third is not compared yet.
+
 - 2026-12-23 04:10 UTC: trial/seventyseventh 2364456b = seventysixth + fix/solid-world2 6d250ff (broom cured: long-tools 24 of 24, 401 affected test files pass there) + fix/solid-vehicles 1bfb458e + fix/solid-forklift2 82269b09; changed tests 49 of 49, full gates NOT run yet (after the touch count). fix/play-freeze7: roads drawn only where in view, 50 picture pairs without one differing pixel, its full tests running. 111 points in the shore gravel without a road surface, near (41, -0.5), (20.3, 16), (45.5, -4.7): Airplane #5.
 
 - 2026-12-23 04:06 UTC: BUG-265 blocks the update: at the WEST farm bought cattle do not arrive in the joins (checker part m7b: trial/sixtyeighth and main 2 delivered in 200 s but 184 s in things, trial/seventysecond and later 0). Cause: fix/solid-vehicles keeps the hauler out of slope and fence, and the lane there is too steep and too sharp. Solid LA and farm #3 cures the lane now. Winter day there is whole, 0 vehicle seconds; full tests on 34b52e4 running.

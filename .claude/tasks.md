@@ -355,6 +355,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-258 [Performance #8, 2026-12-23, seen on fix/play-freeze6; main not measured; Performance #9] a way to a place he cannot reach is searched over the whole grid twice (js/scene.js findPath, pathFiner): 150 to 250 ms each time, 13 times in 3 minutes while he goes on trying.
 - [ ] BUG-259 (Solid world #3, holds the update until looked at; not proven yet) With js/solid.js he stops 1.8 u from his bed (main 0.2 to 0.5 u), then his body lies on it: does that show as a jump? Same question for sofa, chair, tub, bench.
 - [ ] BUG-260 (Item models #15, on fix/item-models11 only, not on main) js/machines.js wsCollectCycle: a heavy part that came out well also goes the "failed, make it again" way: the else belongs to `if (ok)`, not to `if (ok && !heavyPD)`. Cured with a check on fix/factory-line3 86ebcde: keep theirs when the two meet.
+- [ ] BUG-261 (Machine looks #2) His hand at the EOS M 290's chamber door while it swings is 41 cm off in the median, 131 cm at worst (trial/sixtyseventh without the new looks: 47 / 131): js/additive.js amDoor lets go past his reach. Look at the other printers' doors too.
 - [ ] BUG-234 [seen, Skins B #1, on fix/skins and fix/skins-b only] skinlib bury() leaves a fully buried object in the file ("o.017"), and keloSkinPutOn then throws (js/kelo-model.js:348). Owner: Skins #5. CURED on fix/skins with a test (Skins #5).
 
 **On branches, not on main (fix before their merge)**

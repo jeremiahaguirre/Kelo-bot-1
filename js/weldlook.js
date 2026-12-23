@@ -14,11 +14,12 @@ const WELD_ARC = {
   specular: 0.45,                         // the brightest glint it may leave on polished metal
   stand: 0.78, lean: 0.12,                // how far from a seam on the table he stands and how far he leans over it: his hood clear of the work
   under: { lean: 0.12, eye: 0.06, stand: { tig: 0.69, mig: 0.76, stick: 0.72 } },       // a joint under an overhang: how far he leans to it, how high his eyes are over it, how far from it he stands
+  corner: [0.55],                         // in the corner under a standing part: the electrode this far from upright, toward him
   // what each arc is like. gap: electrode to pool; glow: the glare round the point (units); push: the torch leaning back from the way it goes; work: toward him (a little away: he sees in under it);
   // sparks and spatter a second; flick: how much its light jumps
   tig: { gap: 0.0050, core: 0.0085, glow: 0.036, push: 0.26, work: -0.16, sparks: 0, spatter: 0, smoke: 0, flick: 0.015, colour: [0.90, 0.95, 1.0] },
   mig: { gap: 0.0080, core: 0.0095, glow: 0.040, push: 0.26, work: -0.12, sparks: 95, spatter: 1.5, smoke: 3.5, flick: 0.12, colour: [0.91, 0.95, 1.0] },
-  stick: { gap: 0.0060, core: 0.0100, glow: 0.036, push: -0.05, work: 0.05, sparks: 150, spatter: 3, smoke: 7, flick: 0.16, colour: [0.95, 0.93, 0.88] }
+  stick: { lean: [0.10, 0.75], gap: 0.0060, core: 0.0100, glow: 0.036, push: -0.05, work: 0.05, sparks: 150, spatter: 3, smoke: 7, flick: 0.16, colour: [0.95, 0.93, 0.88] }
 };
 const WELD_BEAD = { r: 0.0062, h: 0.0030, step: 0.0042, max: 1100, cool: 6.5 };   // a ripple's radius and height, how far apart, seconds from orange to grey
 const WELD_LENS = { dark: [0.27, 0.48, 0.31], light: [0.66, 0.88, 0.70], shell: 0.012 };   // what the hood lets through (linear): arc on, arc off; its inside
@@ -304,7 +305,7 @@ function weldTorchAim(u, kind, k = 1) {
       // (round a curve his wrist follows it only in part: turned all the way with it his arm ran into its limit in the second half, 12 cm off the pool, live)
       const side = Math.sign(-d.z * out.x + d.x * out.z) || 1, chord = weldSeamAt(1, new THREE.Vector3()).sub(weldSeamAt(0, _wlC)); chord.y = 0; if (chord.lengthSq() > 1e-6) { d.multiplyScalar(WELD_ARC.follow).addScaledVector(chord.normalize(), 1 - WELD_ARC.follow).normalize(); out.set(-d.z * side, 0, d.x * side); }
       // (butted plates: nearly upright; a part standing on something: in the corner between the two; one that overhangs what carries it: from below)
-      const J = weldRig.seam, work = J ? (J.over ? 1.72 : 0.55) : K.work, push = J && !J.over ? K.push * 1.5 : K.push, up = new THREE.Vector3(0, Math.cos(work), 0).addScaledVector(out, Math.sin(work)).addScaledVector(d, -Math.tan(push)).normalize();
+      const J = weldRig.seam, work = J ? (J.over ? 1.72 : (K.lean || WELD_ARC.corner)[0]) : K.work, push = J && !J.over ? (K.lean || [0, K.push * 1.5])[1] : K.push, up = new THREE.Vector3(0, Math.cos(work), 0).addScaledVector(out, Math.sin(work)).addScaledVector(d, -Math.tan(push)).normalize();
       const H = new THREE.Vector3().copy(out).multiplyScalar(-0.75).addScaledVector(d, 0.75), L = n ? n.userData.up : _wlUp;
       // the frame (x, electrode, x × electrode) of the tool laid on the same in the world, x across the handle and the electrode
       const zl = new THREE.Vector3(0, 0, 1), xl = new THREE.Vector3().crossVectors(L, zl).normalize(), xw = new THREE.Vector3().crossVectors(up, H).normalize();

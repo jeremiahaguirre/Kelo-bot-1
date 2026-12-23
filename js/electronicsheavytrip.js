@@ -8,7 +8,7 @@
 // line[key].m = { f, x, z, ry, l, r }, l and r 'feet' or 'pads'. Written at the end of every step, so a reload goes on from there.
 // NOT SWITCHED ON: nothing calls lineNewGame (js/electronicsmove.js).
 // (no deck column, at z -5.9 and -2.4, in line with a handle; the pallet truck stands between the tug and the jack, js/electronicsroll.js; the jack's lever to the wall)
-const HVY_HOME = { l: { f: 1, x: -6.6, z: -5.1, h: Math.PI / 2 }, r: { f: 1, x: -6.15, z: -6.6, h: Math.PI / 2 }, tug: { f: 1, x: -6.7, z: -4.3, h: Math.PI / 2 }, jack: { f: 1, x: -6.9, z: -2.35, h: -Math.PI / 2 } };
+const HVY_HOME = { l: { f: 1, x: -6.6, z: -5.1, h: Math.PI / 2 }, r: { f: 1, x: -6.15, z: -6.35, h: Math.PI / 2 }, tug: { f: 1, x: -6.7, z: -4.3, h: Math.PI / 2 }, jack: { f: 1, x: -6.9, z: -2.35, h: -Math.PI / 2 } };
 const HVY_KIT = ['jack', 'l', 'r', 'tug'];
 // up: where on the platform the tug leaves it; by: he alone at it, [side, units off its middle, up to where along lineWay] (.claude/handoffs/fix-factory-line6/line-push.cjs
 // for him alone; from the platform he starts behind it); wait: how far before the front the pairs stand until they go in (m); out: how far they come out at its place;
@@ -186,8 +186,9 @@ async function hvyTow(ctx, n, via, to) {
         const len = hvyGrip(n, p), sd = HT.hip * WSH_U, bk = HT.hipBack * WSH_U;
         free();
         const g0 = hvyDir(p.h), hip = { x: p.x + g0.x * (len + bk) + g0.z * sd, z: p.z + g0.z * (len + bk) - g0.x * sd };
-        // (wide round the crossbar's end)
-        await tripWalk([[0.55, 0.3], [0, 0.3], [0, 0]].map(([a, b]) => siteToWorld(ctx.site, hip.x + g0.x * a + g0.z * b, hip.z + g0.z * a - g0.x * b, wsFloorY(workshopTrip.floor))), 0.8);
+        // (wide round the crossbar's end, no nearer to the wall and the other pair than he can go)
+        const wide = n === 'r' ? 0.1 : 0.15;
+        await tripWalk([[0.55, wide], [0, wide], [0, 0]].map(([a, b]) => siteToWorld(ctx.site, hip.x + g0.x * a + g0.z * b, hip.z + g0.z * a - g0.x * b, wsFloorY(workshopTrip.floor))), 0.8);
         await hvyFace(ctx, p.h);
         free = wshHands(hvyBehind(n)); await tripPause(600);
         const B = { x: p.x, z: p.z };

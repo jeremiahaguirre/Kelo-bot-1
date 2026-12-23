@@ -232,7 +232,9 @@ async function farmPark(v) {
       if (!v) return;
       const s = parkingSlotsFor(vehicleTypeFor(v.name), v.name)[0];
       farmSay(`Putting the ${farmPlain(v.name).replace(/ with .*$/, '')} away`, '🚜');
-      const parked = await farmDrive(v, { x: s[0], z: s[1] });
+      // (held by the implement he has just set down, he gave up and left the machine where it stood: once more, from where he has got to)
+      let parked = false;
+      for (let i = 0; i < 3 && !parked && (!i || state.riding === v.id); i++) parked = await farmDrive(v, { x: s[0], z: s[1] });
       await farmUnboard(v);
       return parked;
     }
@@ -415,6 +417,9 @@ function farmImplFrame(now) {
       const dry = farmBuildingMeshes.dryer;
       if (dry && dry.userData.flame) dry.userData.flame.visible = Boolean(F.drying);
     }
+// How near a spot beside the implement, whence he backs onto it, will do: the way back is planned from where he stands. (For the last metre to it he turned a hand's
+// breadth every ten seconds, for up to 100 s, and with the tractor's nose at the hay shed's wall he never got there and mowed nothing)
+const FARM_LAND_NEAR = 1.6;
 // Up to an implement: there first, then lined up with it, a tractor backing, the combine
 // nose on to its header. A long tractor that has turned in as near as it can is there too (the pin reaches 2.2 u)
 async function farmAtCoupling(v, key) {
@@ -438,7 +443,7 @@ async function farmAtCoupling(v, key) {
       // (a three-point turn where one curve does not fit, js/farmshunt.js)
       if (path === false && drvRiding()) path = await farmShuntPath(drvRiding(), p, h, nose ? 'nose' : 'back');
       const R = path === false && drvRiding().turnR, land = [...new Array(R ? 2 : 0)].map((_, i) => { const k = i ? 1 : -1, d = nose ? -R * 1.4 : R * 1.2; return { x: p.x + Math.sin(h) * d + Math.cos(h) * R * 1.2 * k, z: p.z + Math.cos(h) * d - Math.sin(h) * R * 1.2 * k }; });
-      for (const q of land) { if (path || state.riding !== v.id) break; if (farmPathClear(drvRiding(), [{ ...q, h: h + Math.PI / 2 }, { ...q, h: h + Math.PI / 2 }]) && (await farmDrive(v, q))) path = way(); }
+      for (const q of land) { if (path || state.riding !== v.id) break; if (farmPathClear(drvRiding(), [{ ...q, h: h + Math.PI / 2 }, { ...q, h: h + Math.PI / 2 }]) && (await farmDrive(v, q, 1, 60000, FARM_LAND_NEAR))) path = way(); }
       if (path) {
         // (from here on it is his own, and he waits till the map of what is drawn there says so: on his way to it he went through the drill)
         farmImplState.coupling.near = true;

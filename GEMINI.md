@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 08:27 UTC: trial/eightythird 5e533c59: butterflies and fireflies, and the scooter's card joined (cherry-picks of cf0caa4, f784c83). Still open in fix/play-check: 12d03af3 (a walk of his own is finished before the next idea; tests running). Play check #2 is near its limit; BUG-306 and the play with LA unlocked go to #3.
+
 - 2026-12-23 08:27 UTC: Play check #2 played on: BUG-311 to 316 added, none proven new in the trial but the railway (BUG-298, Solid world #5 on it since 08:24). Cures of theirs waiting for tests: butterflies and fireflies were bare squares and flew inside the NetNode, a card that named the scooter while he walked to it, a walk he chose himself is finished before his next idea.
 
 - 2026-12-23 08:23 UTC: trial/eightythird dff236c6: boat trip joined: in the trial it could end at the shore ("I can't get over to the Rowboat", 2 seeds, main went through; the checker's timing hid it), cured; coming home he climbs out over the shallower side (he in things 21.3 s on main, now 0). Solid world #5 is on BUG-298 next.

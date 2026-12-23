@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 02:36 UTC: extra triangles cured on fix/play-freeze7 66037cf (not joined yet): High town main 571k, trial/sixtyeighth 685k, cured 602k; north 539 / 694 / 593k; 12 pictures at the same moments, 0 pixels differ (Medium not compared). Still 5 to 10 % over main, 24k of it the finer roads, left as they are. It does NOT cure the up to 7 % frame time, which is processor time: Performance #9 looks trial by trial which join raised it, Solid world #3 keeps js/solid.js.
+
 - 2026-12-23 02:33 UTC: fix/solid-vehicles ff445df3 (Driving #29): checker, main 54cfb98c against it, one run each: trips finished 29 / 42 of 54, vehicles in things 349.6 / 4.1 s, Kelo 27.4 / 0.6 s, no trip that main finishes unfinished; npm test 3409 of 3409, builds, smoke 0 page errors. Joined as trial/seventieth 2ea04e00 (sixtyninth + it); the coordinator's full gates run on it. Open before READY (Driving #30): frame time at the start of a drive, old save in the browser, pictures, the replay of Jeremiah's scenes. New BUG-263.
 
 - 2026-12-23 02:20 UTC: fix/factory-line3 86ebcde against trial/sixtyeighth, High: seat 1 2.6 % faster (95 % range 5.0 faster to 4.4 slower), seat 4 1.9 % faster (9.1 to 1.5 faster). Seats 2 and 3, Low, full gates and live runs still running. New BUG-262.

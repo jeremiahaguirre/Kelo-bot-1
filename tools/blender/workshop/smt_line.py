@@ -523,7 +523,19 @@ def laser():
     for s in (-1, 1): box('cheek', s * (W / 2 - 0.05), T + 0.165, 0, 0.10, 0.33, D, M('lightGrey'), g, bevel=0.012)
     box('front', 0, T + 0.115, F - 0.012, W - 0.18, 0.23, 0.024, M('lightGrey'), g, bevel=0.003)
     box('back', 0, T + 0.22, -F + 0.06, W - 0.02, 0.44, 0.12, M('lightGrey'), g, bevel=0.012)
-    box('band', 0, T + 0.205, F + 0.0005, W - 0.22, 0.026, 0.004, M('red'), g); nameplate(g, 'z', F, -0.22, T + 0.10, 'n-trotec', 0.27); pic(g, 'z', F, 0.20, T + 0.10, 0.055, 0.055, 'w-laser'); pic(g, 'z', F, 0.27, T + 0.10, 0.055, 0.055, 'w-hot')
+    # (the look Jeremiah approved on sheet 6 of the machines, on this one of the maker's size: two black doors with pulls and a vent over the stand, sides with
+    # louvres, the stop and two buttons, the lid's front amber; the back stays open for the hose)
+    z6, x6 = F - 0.0075, W / 2 - 0.0075
+    for a, c, k in ((-W / 2 + 0.010, 0, -1), (0, W / 2 - 0.010, 1)):
+        panel(g, 'z', z6, a, c, 0.170, T - 0.037, 'black', hinges=k, t=0.005)
+        u = (a + c) / 2 - k * 0.06; tube('pull', (u - 0.07, 0.615, z6 + 0.020), (u + 0.07, 0.615, z6 + 0.020), 0.005, m=M('steel'), parent=g, seg=8)
+        for e in (-0.065, 0.065): tube('pullfoot', (u + e, 0.615, z6 + 0.003), (u + e, 0.615, z6 + 0.021), 0.004, m=M('steel'), parent=g, seg=6)
+    wbox(g, 'z', z6, 0, (T + 0.133) / 2, -0.010, -0.003, 0.04, T - 0.207, 'black')      # the strip the doors shut on
+    louvre(g, 'z', z6 + 0.005, -0.24, 0.30, 0.30, 0.14, 7)
+    for w in ('-x', 'x'): panel(g, w, x6 if w == 'x' else -x6, -F + 0.010, F - 0.012, 0.170, T - 0.037, 'black', t=0.005); louvre(g, w, (x6 + 0.005) * (1 if w == 'x' else -1), 0.02, 0.52, 0.30, 0.14, 7)
+    u = -W / 2 + 0.05; wbox(g, 'z', F, u, T + 0.10, -0.002, 0.004, 0.056, 0.056, 'yellow', 0.001); wtube(g, 'z', F, u, T + 0.10, 0.003, 0.014, 0.010, 'black'); wtube(g, 'z', F, u, T + 0.10, 0.013, 0.022, 0.019, 'red')
+    for u, k in ((-0.02, 'green'), (0.04, 'black')): wtube(g, 'z', F, u, T + 0.10, -0.002, 0.004, 0.013, 'steel'); wtube(g, 'z', F, u, T + 0.10, 0.003, 0.009, 0.009, k)
+    nameplate(g, 'z', F, -0.22, T + 0.10, 'n-trotec', 0.27); pic(g, 'z', F, 0.20, T + 0.10, 0.055, 0.055, 'w-laser'); pic(g, 'z', F, 0.27, T + 0.10, 0.055, 0.055, 'w-hot')
     for s, w in ((-1, '-x'), (1, 'x')): panel(g, w, s * W / 2, -0.32, 0.32, T + 0.03, T + 0.30, 'lightGrey', locks=2, hinges=-1, t=0.004); louvre(g, w, s * (W / 2 + 0.004), 0.05, T + 0.11, 0.30, 0.08, 6)
     # the two rails the bridge runs on, the belt beside the front one
     for zz in (-0.235, 0.325): box('xrail', 0, bed + 0.040, zz, W - 0.19, 0.018, 0.022, M('steel'), g)
@@ -548,7 +560,7 @@ def laser():
     for zz in (hz + 0.02, F - 0.02): box('frame', 0, hy, zz, w - 0.08, 0.024, 0.04, M('lightGrey'), l)
     box('window', 0, hy, (hz + F) / 2, w - 0.08, 0.006, F - hz - 0.08, M('amberGlass'), l)
     box('lidseal', 0, T + 0.233, F - 0.008, W - 0.205, 0.008, 0.014, M('rubber'), g)
-    box('apron', 0, (hy + T + 0.236) / 2, F - 0.008, w, hy - T - 0.236, 0.012, M('smoked'), l)
+    box('apron', 0, (hy + T + 0.236) / 2, F - 0.008, w, hy - T - 0.236, 0.012, M('amberGlass'), l)
     for s in (-1, 1): box('gripfoot', s * 0.11, hy - 0.02, F + 0.002, 0.018, 0.016, 0.012, M('plasticDark'), l)
     box('grip', 0, hy - 0.02, F + 0.010, 0.26, 0.018, 0.020, M('plasticDark'), l, bevel=0.004)
     empty('mark_handle', 0, hy - 0.02, F + 0.02, l)

@@ -168,7 +168,7 @@ async function scooterRollOn(sc) {
 function scooterDockLine(back) { const D = SCOOTER_DOCK; return { x: D.x - Math.cos(D.rotY) * back, z: D.z + Math.sin(D.rotY) * back }; }
 async function scooterWheelIn(sc) {
       const D = SCOOTER_DOCK, beside = back => { const p = scooterDockLine(0.35 + back); return { x: p.x - Math.sin(D.rotY) * 0.5, z: p.z - Math.cos(D.rotY) * 0.5 }; };
-      scooterPushing = sc; scooterTook = { x: sc.x, z: sc.z, r: Number.isFinite(sc.rotY) ? sc.rotY : 0, t: performance.now() };
+      scooterPushing = sc; scooterTook = { x: sc.x, z: sc.z, r: Number.isFinite(sc.rotY) ? sc.rotY : 0, ran: keloClock() };
       try {
         if (typeof renderAllUI === 'function') renderAllUI();
         for (const back of [2.6, 0]) { state.targetPos = beside(back); await waitForArrival(240000); }
@@ -214,7 +214,7 @@ function scooterPushFrame() {
       sc.x = state.botPos.x + fx * 0.35 - fz * 0.5;
       sc.z = state.botPos.z + fz * 0.35 + fx * 0.5;
       sc.rotY = r - Math.PI / 2;
-      const T = scooterTook, u = T ? Math.min(1, Math.max(0, (performance.now() - T.t) / 900)) : 1;
+      const T = scooterTook, u = T ? Math.min(1, Math.max(0, T.ran() / 900)) : 1;
       if (u < 1) {
         const k = u * u * (3 - 2 * u);
         sc.x = T.x + (sc.x - T.x) * k; sc.z = T.z + (sc.z - T.z) * k;

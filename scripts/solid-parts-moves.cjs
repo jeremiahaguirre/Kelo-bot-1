@@ -75,6 +75,19 @@ const play = async ({ step, arg, wait, free }) => {
     await free(); Object.assign(sc, { plugged: false, charge: 100 }); scooterPushTriedAt = Date.now() + 1e9; await quiet(sc, arg.ride[0], arg.ride[1], 0.6); Object.assign(sc, { plugged: false, charge: 100 });
     await step(`ridden home from ${arg.ride}`, async () => { const ok = await scooterToDock(sc); return `${ok && there() ? 'on its dock' : 'false:'} ${ok}, ${pose(sc)}${why()}`; }, 240000);
   }
+  if (/^rig/.test(arg.job)) {
+    // the farm on the east site, fenced, its buildings up; the livestock hauler comes with two heifers
+    const F = farmState(); F.site = Object.assign({}, FARM_SITE_CANDIDATES.find(c => c.id === arg.site)); F.land = { cleared: 1, graded: 1, drained: 1, fenced: 1, lane: 1, stones: 1 };
+    for (const k of Object.keys(F.buildings)) F.buildings[k] = { stage: 'done', prog: 1 };
+    farmBuildLand3D(); try { farmRenderBuildings(); } catch (e) {} farm2Ensure3D(); farmHaulEnsure3D();
+    const g = farmGatePoint(), v = await REG(arg.fleet[0]), W = farmWorld(arg.at[0], arg.at[1]), here = () => { state.botPos = { x: g.x + 4, z: g.z + 6 }; state.targetPos = { ...state.botPos }; };
+    await quiet(v, ...(arg.job === 'rig' ? [W.x, W.z] : arg.road), arg.rotY || 0); if (arg.job === 'rig') here(); await wait(9000);
+    if (arg.job === 'rig') await step(`the hauler brings two heifers, his ${plainItem(v.name).toLowerCase()} in its way`, async () => { farm2State().incoming.push({ kind: arg.kind, qty: 2 }); state.isPracticing = true;
+      const r = await farmHaulVisit({ unload: [{ kind: arg.kind, qty: 2 }] }), n = r && r.cattle ? r.cattle.length : 0; for (let i = 0; i < 600 && farmHaulBusy; i++) await wait(500); state.isPracticing = false;
+      return `${n === 2 && !farmHaulBusy ? 'delivered and away' : 'false:'} ${n} in the pen, gone ${!farmHaulBusy}, his ${pose(v)}${why()}`; }, 900000);
+    else await step('he drives to the farm as the hauler leaves it', async () => { farmHaulV.trailer.userData.parked = false; if (typeof farmGateSwing === 'function') farmGateSwing(true); const legs = farmHaulLegs(), P = farmHaulOutPath(legs); let out = null; const L = farmHaulDrive(P, false, 4.2).then(r => { out = r; });
+      const ok = await driveVehicle(v, W, 'Driving to the farm'); for (let i = 0; i < 600 && out === null; i++) await wait(500); void L; return `${ok !== false && far(v, W) < 6 && out ? 'both got there' : 'false:'} he ${ok} ${far(v, W).toFixed(1)} off, hauler ${out} ${pose(v)}${why()}`; }, 900000);
+  }
 };
 // (m1: five trees one after the other; m11 to m15 each alone, to run side by side)
 const TREES = Object.fromEntries([1, 2, 3, 4, 5].map(only => ['m1' + only, { play, arg: { job: 'trees', only, fleet: ['A crawler bulldozer with a six-way blade'] }, extra: true, max: 300 }]));
@@ -85,4 +98,7 @@ const one = (job, a) => ({ play, arg: { job, ...a }, extra: true, max: 900 }), H
   m4e: one('hall', { fleet: ['A dump truck'], through: true }), m4f: one('hall', { fleet: ['A pickup truck'], through: true, trailer: true }),
   m5a: one('hitch', { fleet: ['A pickup truck'] }), m5b: one('hitch', { fleet: ['A pickup truck'], side: -3, turn: -0.4 }),
   m6a: one('dock', { fleet: [], from: [5, 6], ride: [30, -8] }), m6b: one('dock', { fleet: [], from: [-3, 8], ride: [18, 12] }) };
-module.exports = { ...TREES, ...HALL, m1: { play, arg: { job: 'trees', fleet: ['A crawler bulldozer with a six-way blade'] }, extra: true, max: 900 }, m2: { play, arg: { job: 'plane', fleet: ['An ultralight airplane'] }, extra: true, max: 900 }, m3: { play, arg: { job: 'boat', fleet: ['A rowboat', 'A canoe'] }, extra: true, max: 900 } };
+// m7: the livestock hauler, his vehicle left in its way (a in the yard, b on the lane), c both on the road, head on
+const RIG = { m7a: one('rig', { fleet: ['A pickup truck'], site: 'east', at: [48, 18], kind: 'beef' }), m7b: one('rig', { fleet: ['A pickup truck'], site: 'west', at: [66, 14], kind: 'beef' }), m7c: one('rigroad', { fleet: ['A pickup truck'], site: 'east', at: [30, 8], road: [200, -57.45], kind: 'beef' }) };
+for (const k in RIG) RIG[k].game = 1500;
+module.exports = { ...TREES, ...HALL, ...RIG, m1: { play, arg: { job: 'trees', fleet: ['A crawler bulldozer with a six-way blade'] }, extra: true, max: 900 }, m2: { play, arg: { job: 'plane', fleet: ['An ultralight airplane'] }, extra: true, max: 900 }, m3: { play, arg: { job: 'boat', fleet: ['A rowboat', 'A canoe'] }, extra: true, max: 900 } };

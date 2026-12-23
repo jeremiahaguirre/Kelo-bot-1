@@ -287,7 +287,7 @@ function buildGarageHall3D() {
       const G = GARAGE_HALL, hz = G.d / 2;
       const fronts = GARAGE_HALL_BAYS.map(b => b.x), backs = GARAGE_HALL_BAYS.filter(b => b.back).map(b => b.x);
       const s = wnShed({ x: G.x, z: G.z, w: G.w, d: G.d, h: G.h, rise: G.rise, front: fronts, back: backs, doorW: G.door.w, doorH: G.door.h,
-        sign: 'GARAGE HALL', signW: 5.6, signX: 0, backWindows: { c: 4, w: 18 }, backSign: 'GARAGE HALL  •  BAY 1', backSignW: 5.2, backSignH: 0.8, backSignX: -12, backSignY: G.door.h + 1.0 });
+        sign: 'GARAGE HALL', signW: 5.6, signX: 0, backWindows: { c: 4, w: 18 }, backSign: 'GARAGE HALL  •  BAY 1', backSignW: 3.8, backSignH: 0.58, backSignX: -12, backSignY: G.door.h + 0.38 });
       const g = s.g;
       g.position.set(G.x, WORKSHOP_PAD_Y, G.z);
       g.userData.isWorkshop = true;

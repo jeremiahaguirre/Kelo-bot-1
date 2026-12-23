@@ -142,3 +142,33 @@ function smLetGo(x, z, r) {
         vsTilePut(J, q.value);
       }
     }
+
+// --- The livestock hauler (js/farmhaul.js) is as solid to the others as any vehicle
+if (typeof vsVehiclesNear === 'function' && typeof farmHaulRigs === 'function') {
+  const farmHaulBaseNear = vsVehiclesNear;
+  vsVehiclesNear = function (x, z, r, own, out) {
+      farmHaulBaseNear(x, z, r, own, out);
+      for (const q of farmHaulRigs()) {
+        if (own.has(q.id)) continue;
+        const S = vsBoxes(q.id, q.m), p = q.m.position;
+        if (Math.abs(p.x - x) < r + S.r && Math.abs(p.z - z) < r + S.r) out.push({ id: q.id, name: q.name, moving: q.going, boxes: vsPlace(S.out, p.x, p.y, p.z, q.m.rotation.y) });
+      }
+    };
+}
+let farmHaulAhead = false;   // (a driver slows down for it on its way too; a route is only planned round it where it stands)
+if (typeof drvOtherVehicles === 'function' && typeof vsExtent === 'function' && typeof farmHaulRigs === 'function') {
+  const farmHaulBaseOthers = drvOtherVehicles;
+  drvOtherVehicles = function (me) {
+      const out = farmHaulBaseOthers(me);
+      for (const q of farmHaulRigs()) {
+        if (q.going && !farmHaulAhead) continue;
+        const e = vsExtent(q.id, q.m), a = q.m.rotation.y, cx = e ? (e.x0 + e.x1) / 2 : 0;
+        if (e) out.push({ x: q.m.position.x + Math.cos(a) * cx, z: q.m.position.z - Math.sin(a) * cx, a, hl: (e.x1 - e.x0) / 2, hw: e.half, v: { id: q.id, name: q.name, kind: 'hauler' } });
+      }
+      return out;
+    };
+}
+if (typeof vsAheadCap === 'function' && typeof farmHaulRigs === 'function') {
+  const farmHaulBaseCap = vsAheadCap;
+  vsAheadCap = function (speed) { farmHaulAhead = true; try { return farmHaulBaseCap(speed); } finally { farmHaulAhead = false; } };
+}

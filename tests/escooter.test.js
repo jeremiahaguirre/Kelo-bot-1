@@ -117,7 +117,7 @@ describe('escooter: stand-up e-scooter & outdoor house charging dock', () => {
       function boardingSpot(v) { return { x: v.x - 1, z: v.z }; }
       function getIslandGroundHeight() { return 0; }
       // (he walks; the scooter rolls at his side, as scooterPushFrame keeps it every frame)
-      async function waitForArrival() { state.botPos = { ...state.targetPos }; state.botRotY = Math.PI / 2; scooterPushFrame(); return true; }
+      async function waitForArrival() { state.botPos = { ...state.targetPos }; state.botRotY = Math.PI / 2; scooterTook = null; scooterPushFrame(); return true; }   // (he has long had it in his hand)
       var rolled = [];
       keloTween = async (ms, fn) => { for (const k of [0, 0.5, 1]) { fn(k); rolled.push({ x: sc0.x, z: sc0.z, busy: state.isBusy }); } };
       var sc0 = ensureKeloScooter();

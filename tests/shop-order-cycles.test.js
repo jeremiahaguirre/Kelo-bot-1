@@ -234,7 +234,7 @@ describe('a part for a build', () => {
       assert.equal(g.run(`madeCount('A test shade')`), 1);
     }
   });
-  it('cut off by a reload before the machine started: made again (BUG-03)', async () => {
+  it('cut off by a reload before the machine started: the job goes on, and the part is made once (BUG-03, BUG-249)', async () => {
     let g = setup();
     g.run(build + `cutOff = true; makerTick(); void runQueued(/^part:/)`);
     await new Promise(r => setTimeout(r, 20));
@@ -245,7 +245,14 @@ describe('a part for a build', () => {
     g.run('window.dispatchEvent({ type: "DOMContentLoaded" })');
     await new Promise(r => setTimeout(r, 20));
     g.run('makerTick()');
-    assert.equal(await g.run('runQueued(/^part:/)'), 1);
+    assert.equal(await g.run('runQueued(/^part:/)'), 0, 'not started a second time beside the one that goes on');
+    g.run('wsCycleTick()');
+    assert.equal(await g.run('runQueued(/^ws-go-on:/)'), 1);
+    g.run('finishCycles(); wsCycleTick()');
+    await g.run('runQueued(/^ws-collect:/)');
+    assert.equal(g.state.buildProjects[0].bom.subs[0].lines[0].got, 1);
+    assert.equal(g.run(`madeCount('A test shade')`), 1);
+    assert.equal(g.state.workshop.going, undefined);
   });
 });
 

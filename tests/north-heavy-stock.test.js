@@ -65,7 +65,7 @@ describe('north building: heavy stock goes up by the forklift', () => {
 
   it('the job waits for the delivery: runMachineJob says so and does not start the visit', () => {
     const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'js', 'machines.js'), 'utf8');
-    const i = src.indexOf('const lift = await wsLiftHeavySupplies(key, def, job, sup.fetched);');
+    const i = src.indexOf('const lift = await wsLiftHeavySupplies(key, supDef, job, sup.fetched);');
     assert.ok(i > 0 && i < src.indexOf('await goIntoWorkshop({ vehicle: job.vehicle', i), 'the delivery comes before the visit');
     assert.match(src.slice(i, i + 600), /if \(!lift\.ok\) \{[\s\S]*return 'waiting';/);
   });

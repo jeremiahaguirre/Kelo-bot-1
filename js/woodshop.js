@@ -1028,7 +1028,7 @@ async function woodMillStop(ctx, shared, key, title, ms, speech) {
       if (!shared.B) {
         shared.B = woodBoardMake();
         if (shared.B) {
-          woodMillState().stage = 0;
+          if (!shared.again) woodMillState().stage = 0;   // (after a reload his board lies on the rack as far milled as it was)
           await woodBoardOffRack(ctx, shared.B);
           const def = WORKSHOP_MACHINES[key];
           if (def && def.stand) { await ctx.walk(def.stand.x, def.stand.z); ctx.face(def.at.x, def.at.z); await woodTurnedRound(ctx); }
@@ -1565,6 +1565,8 @@ registerWorkshopMachine({
     const shared = { B: null, piece: null }, heavy = this.heavyMade({ product: pr.name, make: job.make });
     const mill = (k, title, ms, speech) => ({ floor: 3, key: k, act: async ctx => woodMillStop(ctx, shared, k, title, ms, speech) });
     return {
+      // (after a reload, js/machines.js wsStopsFrom: the glued-up piece he had in his hands is put together again)
+      goOn: () => { shared.again = true; return false; }, goFrom: i => (i > 8 ? 8 : i),
       title: `Making ${wsWhat(pr.name)} in the woodshop`, product: pr.name, speech: 'Ear defenders, safety glasses, dust collector on.',
       stops: [
         { floor: 3, key: 'lumberrack', act: async ctx => {

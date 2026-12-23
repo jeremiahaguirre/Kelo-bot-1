@@ -386,6 +386,11 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-289 (Forklift #9, seen once on 83) On the ride from the dock to (36, -30) the scooter stopped at (20.8, -6.3): something drawn 2 cm in its way at (20.9, -7.1) by a building's corner, and no way after backing off. Driving, with BUG-277.
 - [ ] BUG-290 (Forklift #9, live too) Bikes and the skateboard are not brought home after a ride (returnVehicleHome says no; reason not looked into). Driving.
 - [ ] BUG-291 (Solid LA and farm #5, in the joins, not checked on main) Farm: the livestock hauler was called off by a crash over a vehicle without a measured body (the grain truck; guarded in js/farmhaul.js, root in js/vehiclesolid.js, Driving); field work with all implements owned fails, they stand too close for solid tractors. The hauler is cured and played. Field work: a tractor that has put its plough back drives over it and is held there. Owner: Solid LA and farm #6, before the update.
+- [ ] BUG-292 (Play check #1, new in trial 83, one run each) The pickup at its goal (72, -100) creeps and turns on the spot about 40 s ("loop LRL, 22 poses"); there after 95.9 s, main 62.8 s. Driving #31, before the update.
+- [ ] BUG-293 (Play check #1, new in trial 83) At the gas valve and regulator he stands with his feet in the steel plate that waits for welding (53.1, -25.2); main beside it. Workshop work #27, before the update.
+- [ ] BUG-294 (Play check #1, live too) Farm: "Filling the hen feeder" 87 s and "Collecting eggs" 104 s with hanging arms and empty hands. Solid LA and farm, after the field work.
+- [ ] BUG-295 (Play check #1, live too) Workshop North floor 3: the sun in the window whitens the picture for a moment as the camera swings (47.2, -55.4). Machine looks #4 (light check).
+- [ ] BUG-296 (Play check #1, live too and worse there) Winter: a dashed dark line across the snow in the east meadow near (88, -25). Performance #9 (js/roads.js) or floors.
 - [ ] BUG-234 [seen, Skins B #1, on fix/skins and fix/skins-b only] skinlib bury() leaves a fully buried object in the file ("o.017"), and keloSkinPutOn then throws (js/kelo-model.js:348). Owner: Skins #5. CURED on fix/skins with a test (Skins #5).
 
 **On branches, not on main (fix before their merge)**

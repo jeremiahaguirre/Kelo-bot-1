@@ -83,6 +83,21 @@ describe('the Workshop floors\' looks', () => {
     ['x', 'y', 'z'].forEach(q => ['min', 'max'].forEach(e => assert.ok(Math.abs(A[e][q] - (B[e][q] * f.s + (q === 'y' ? f.y : 0))) < 0.004, `${k} ${e} ${q} ${A[e][q]} ${B[e][q]}`)));
     ['x', 'z'].forEach(q => assert.ok(A.max[q] < old.max[q] + 0.05 && A.min[q] > old.min[q] - 0.05, `${k} ${q} ${A.min[q]}..${A.max[q]}, drawn ${old.min[q]}..${old.max[q]}`));
   });
+  for (const k of ['waterjet', 'lom']) it(k + ': its lid is held shut and open, and the handle is where his hand goes', () => {
+    const inner = runInCtx(ctx, SHOP[k]), u = inner.userData, base = new THREE.Group(); base.add(inner); base.updateMatrixWorld(true);
+    const h = u.doorHinge.getWorldPosition(new THREE.Vector3()), g = u.doorLeaf.localToWorld(new THREE.Vector3(u.doorGrip.x, u.doorGrip.y, u.doorGrip.z)); let d = 9;
+    read(file(k)).traverse(o => { if (/^doorLeaf/.test(o.name)) (o.prims || []).forEach(q => { for (let i = 0; i < q.P.length; i += 3) d = Math.min(d, Math.hypot(q.P[i] - g.x, q.P[i + 1] - g.y, q.P[i + 2] - g.z)); }); });
+    assert.ok(d < 0.06, `handle ${d} m from his grip`);
+    const b = u.doorGrip.open; assert.ok(b < -0.6 && b > -1.2, 'open far enough to lift the work in');
+    assert.deepEqual(loose(shapes(read(file(k)), (n, v) => { if (!/^doorLeaf/.test(n)) return; const y = v.y - h.y, z = v.z - h.z; v.y = h.y + y * Math.cos(b) - z * Math.sin(b); v.z = h.z + y * Math.sin(b) + z * Math.cos(b); })), [], 'open');
+  });
+  it('the laser\'s exhaust starts in its hose and ends in the back wall (it ended in the air 1.6 m up)', () => {
+    const at = { x: 0.15, z: -4.3, ry: 0 }, m = new THREE.Group(), W = new THREE.Group(); m.position.set(at.x, 0, at.z); W.add(m);
+    Object.assign(ctx, { wsGroup: W, WS_IN: { x: 7.85, z: 7.35 }, wsFloorY: () => 0, __m: m, __at: at }); runInCtx(ctx, 'mlLaserDuct(__m, { at: __at, floor: 2 })'); W.updateMatrixWorld(true);
+    const b = new THREE.Box3().setFromObject(m.getObjectByName('laser duct')), H = new THREE.Box3().setFromObject(W.getObjectByName('laser duct hood')), hose = Math.max(...shapes(read(file('laser'))).filter(s => /duct/.test(s.name)).map(s => s.hi[1]));
+    assert.ok(b.min.y < hose && b.min.y > 1.4, `starts at ${b.min.y}, hose to ${hose}`); assert.ok(Math.abs(b.min.z + 7.42) < 0.01, 'to the wall ' + b.min.z); assert.ok(H.max.z > -7.52 && H.min.z < -7.6, 'the hood on its outside'); assert.ok(Math.abs(b.max.y - 7.3) < 0.01, 'its rods to the ceiling');
+    delete ctx.wsGroup; delete ctx.WS_IN; delete ctx.wsFloorY;
+  });
   it('the filament printer: the nozzle is on the print as it grows, the print on its sheet', () => {
     const S = shapes(read(file('fdm'))), top = Math.max(...S.filter(s => s.name.startsWith('bed__bronzeCast')).map(s => s.hi[1])), tip = Math.min(...S.filter(s => s.name.startsWith('head__brass')).map(s => s.lo[1]));
     const add = fs.readFileSync(path.join(ROOT, 'js/additive.js'), 'utf8'), rest = Number(/const AM_NOZZLE = ([\d.]+)/.exec(add)[1]);

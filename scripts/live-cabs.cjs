@@ -6,7 +6,7 @@
 // the first riding frames (early), placement-to-render drift, and the longest busy CPU stretch with its game callers.
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
-const ROOT = path.join(__dirname, '..', '_site'), PORT = 8937;
+const ROOT = path.join(__dirname, '..', '_site'), PORT = +(process.env.PORT || 8937);
 const T = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.glb': 'model/gltf-binary', '.wasm': 'application/wasm', '.svg': 'image/svg+xml' };
 const NAMES = (process.argv[2] || 'Dump Truck,Combine Harvester,Grain Truck,Four-Wheel-Drive Articulated Tractor,Row-Crop Tractor,Excavator,Single-Drum Soil Compactor,Tandem Vibratory Roller,Forklift,Pickup Truck,Helicopter,Snowmobile,Home-built ultralight airplane').split(',');
 const server = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html'; const f = path.join(ROOT, p);
@@ -15,7 +15,7 @@ server.listen(PORT, async () => {
   const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 240, height: 160 } });
   const cdp = await p.context().newCDPSession(p); await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
   const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (/vglb|GLB|glb/.test(m.text())) console.log('  console: ' + m.text().slice(0, 200)); });
-  await p.goto(`http://localhost:${PORT}/?keloadult=1`, { waitUntil: 'load' }); await p.waitForTimeout(15000);
+  await p.goto(`http://localhost:${PORT}/?keloadult=1`, { waitUntil: 'load', timeout: 120000 }); await p.waitForTimeout(15000);
   if (process.env.DISCO) await p.evaluate(ms => { window.DISCO = ms; }, +process.env.DISCO);
   await p.evaluate(() => {
     decideNextAction = async () => {};

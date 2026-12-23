@@ -9,7 +9,7 @@ import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from carkit import *
 HW, AX, R, SILL, DX0, DX1, DZ = .955, 1.3625, .34375, .18, -.656, .625, .934; GL, SG = 'KuberGlass', 'KuberSign'
-colour(GL, 0x9fb7c9, .3, .05); colour(SG, 0x0284c7, 0, .3); colour('knob_seat', 0x2b2f36, 0, .8); colour('knob_seat2', 0x3a3f48, 0, .8); colour('knob_stitch', 0x0ea5e9, 0, .6); colour('knob_mat', 0x14161a, 0, .95); colour('knob_lining', 0x8d9197, 0, .9)
+colour(GL, 0x9fb7c9, .3, .05); colour(SG, 0x0284c7, 0, .3); colour('knob_seat', 0x474d57, 0, .8); colour('knob_seat2', 0x5b626d, 0, .8); colour('knob_stitch', 0x0ea5e9, 0, .6); colour('knob_mat', 0x14161a, 0, .95); colour('knob_lining', 0x8d9197, 0, .9)
 body = start()
 F = [(2.395, 0), (2.388, .40), (2.372, .60), (2.345, .76), (2.300, .845), (2.22, .908), (2.10, .942), (1.95, .955)]
 B = [(-2.02, .955), (-2.17, .940), (-2.29, .895), (-2.355, .820), (-2.385, .700), (-2.392, .30), (-2.395, .285), (-2.400, 0)]
@@ -69,23 +69,31 @@ for z, w in ((-.50, .06), (-.38, .10), (.38, .10)):
     if z < 0: box(.800, .815, .24, .34, z-w/2, z+w/2, S, .003); cyl((.812, .30, z), (.90, .56, z), .008, D)
 loft([[(x, y, z) for x, y in ((.80, .16), (.92, .16), (.92, .60), (.86, .36))] for z in (-.80, .80)], D)
 # --- the seats: cushion with its bolsters, the back along his (0.62 from upright) with shoulders and head rest, piping, rails under it
-REC = .62; sx, top = -.21875, .375; dirn, back = Vector((-math.sin(REC), math.cos(REC))), Vector((-math.cos(REC), -math.sin(REC))); o0 = Vector((sx-.225, top))
-def al(l, b): q = o0 + dirn*l + back*b; return q.x, q.y
+sx, top = -.21875, .375; o0 = Vector((sx-.225, top)); lean = [0]      # (his own seat leans 36 degrees, or his antenna meets the roof; the driver's 22)
+def al(l, b): r = lean[0]; return o0.x - math.sin(r)*l - math.cos(r)*b, o0.y + math.cos(r)*l - math.sin(r)*b
 for zc in (-.425, .425):
+    lean[0] = .62 if zc > 0 else .38
     with at(0, 0, zc):
         box(-.440, .055, top-.100, top, -.200, .200, 'knob_seat', .022); box(-.47, .02, .185, top-.095, -.19, .19, T, .01); [box(-.50, .04, .1625, .187, z-.012, z+.012, S, 0) for z in (-.15, .15)]
         for s in both():
             loft([[(x, top+y, z) for y, z in ((-.09, .185), (.040*k, .200), (.052*k, .235), (.030*k, .272), (-.09, .272))] for x, k in ((.050, .5), (-.02, 1), (-.36, 1), (-.43, .8))], 'knob_seat2'); q0, q1 = [(x, top+.0525, .235) for x in (-.03, -.36)]; cyl(q0, q1, .004, 'knob_stitch', seg=5)
             loft([[(*al(l, b), z) for b, z in ((.02, w-.055), (-.050*k, w-.030), (-.056*k, w), (-.020*k, w+.025), (.085, w+.020))] for l, k, w in ((.04, .5, .245), (.14, 1, .250), (.46, 1, .250), (.60, .5, .215), (.66, .1, .180))], 'knob_seat2')
-            cyl((*al(.14, -.0565), .249), (*al(.46, -.0565), .249), .004, 'knob_stitch', seg=5); cyl((*al(.62, .05), .055), (*al(.76, .05), .055), .007, S, seg=6)
+            cyl((*al(.14, -.0565), .249), (*al(.46, -.0565), .249), .004, 'knob_stitch', seg=5); pass
         loft([[(*al(l, b), z) for b, z in ((0, -w), (0, w), (.075, w+.02), (.105, w-.03), (.105, -w+.03), (.075, -w-.02))] for l, w in ((-.02, .19), (.10, .205), (.46, .205), (.60, .185), (.665, .14))], 'knob_seat')
-        loft([[(*al(l, b), z) for b, z in ((0+q, -w), (0+q, w), (.080-q, w-.01), (.080-q, -w+.01))] for l, w, q in ((.700, .110, .012), (.725, .130, 0), (.880, .125, 0), (.902, .10, .014))], 'knob_seat')
+        loft([[(*al(l, b), z) for b, z in ((0+q, -w), (0+q, w), (.080-q, w-.01), (.080-q, -w+.01))] for l, w, q in ((.655, .105, .012), (.680, .130, 0), (.845, .125, 0), (.870, .10, .014))], 'knob_seat')
         for i in range(3): p = al(.16+i*.12, -.0015); box(p[0]-.002, p[0]+.002, p[1]-.002, p[1]+.002, -.175, .175, T, 0)
 # the bench behind, the shelf under the rear window, the wells inside, side cards
-loft([[(x, y, z) for x, y in ((-.92, .30), (-.92, .39), (-1.24, .345), (-1.26, .28))] for z in (-.58, .58)], 'knob_seat'); loft([[(x, y, z) for x, y in ((-1.20, .34), (-1.42, .80), (-1.52, .80), (-1.32, .30))] for z in (-.58, .58)], 'knob_seat'); box(-1.66, -1.44, .800, .885, -.74, .74, T, .01); box(-.92, -.88, .16, .32, -.60, .60, 'knob_mat', 0)
+for zc in (-.29, .29):
+    loft([[(x, y, zc-.27) for x, y in ((-.90, .27), (-.90, .37), (-.93, .40), (-1.20, .365), (-1.22, .27))], [(x, y, zc+.27) for x, y in ((-.90, .27), (-.90, .37), (-.93, .40), (-1.20, .365), (-1.22, .27))]], 'knob_seat')
+    loft([[(x, y, zc+z) for x, y in ((-1.16, .35), (-1.35, .80), (-1.375, .855), (-1.45, .865), (-1.47, .80), (-1.30, .30))] for z in (-.27, .27)], 'knob_seat')
+    for z in (-.10, .10): flat([(-1.158, .36, zc+z-.004), (-1.158, .36, zc+z+.004), (-1.347, .80, zc+z+.004), (-1.347, .80, zc+z-.004)], 'knob_stitch')
+box(-.92, -.88, .16, .30, -.60, .60, 'knob_mat', 0); box(-1.50, -1.48, .16, .876, -.76, .76, 'knob_seat', 0); box(-1.33, -1.10, .27, .37, -.03, .03, 'knob_seat', 0)      # the wall to the boot
+# the shelf under the rear window, from the bench to the glass, two speakers in it
+loft([[(x, y, z) for z, x in ((-.72, -1.42), (.72, -1.42), (.74, -1.48), (.40, -1.60), (-.40, -1.60), (-.74, -1.48))] for y in (.872, .888)], 'knob_seat2')
+for z in (-.42, .42):
+    with wall(-1.50, .888, z, 'y'): lathe([(.062, -.004), (.062, .005), (.052, .005), (.050, .002), (0, .002)], T, seg=14, cap=False)
 for s in both():
     box(-1.62, DX0+.004, .16, .87, .60 if s else .60, .635, T, 0); box(-1.62, DX0, .86, .892, .62, .87, T, 0); box(.63, .92, .16, .86, .84, .87, T, 0); box(DX0-.02, DX0, .16, .89, .62, .90, T, 0)
-    cyl((-.70, 1.12, .705), (-.70, .30, .81), .005, 'knob_mat', seg=5)
 with at(mirror=True): box(DX0, DX1, .20, .86, .868, .886, T, 0); box(-.30, .30, .520, .560, .800, .870, 'knob_seat2', .008); box(DX0, DX1, .845, .885, .845, .90, T, 0)
 # --- underneath: what closes the wheel wells, the axles
 for x in (AX, -AX): cyl((x, R, -.71), (x, R, .71), .035, D, seg=8)
@@ -104,7 +112,9 @@ for y in (.305, .335, .365): box(2.30, 2.376, y-.005, y+.005, -.52, .52, D, 0)
 plate_on(2.397, .462, 'x', 'KUBER', th=.38); plate_on(-2.402, .560, '-x', 'KUBER', th=.38)
 # --- the lit sign on the roof
 box(-.40, -.16, 1.436, 1.452, -.30, .30, T, .004); box(-.43, -.13, 1.450, 1.590, -.32, .32, SG, .018)
-for f, x in (('x', -.1300), ('-x', -.4300)):
-    with wall(x, 1.520, 0, f): text('KUBER FREE', .068, 'decal_black', .0015)
+for n in ('FREE', 'HIRED'):      # (one of the two is shown: js/lalife.js)
+    with on(empty('Sign_' + n)):
+        for f, x in (('x', -.1300), ('-x', -.4300)):
+            with wall(x, 1.520, 0, f): text('KUBER ' + n, .068, 'decal_black', .0015)
 with on(empty('Wheel', (AX, R, .792))): car_wheel(R, .24, .245, 5, twin=True)
 end('coupe')

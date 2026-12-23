@@ -54,4 +54,11 @@ describe('the garage hall\'s back door on bay 2', () => {
       const p = garageCarSide(1.35); keloGroup = him; garageTripVehicle = keep[0]; delete vehicleMeshes.gap; return p;`);
     assert.ok(Math.abs(r.x + 1) < 0.01 && r.y > 1.36 && r.y < 1.5, JSON.stringify(r));
   });
+  it('nothing that stands in the hall stands in the lane of the widest machine, the combine (BUG-445)', () => {
+    const r = J(`buildGarageHall3D(); hallColumnsRoll(0); const L = HALL_LIFT_BAY.x, half = PARK_ROOM.combine[1] / 2, G = wnBuilt.hall.position, out = [];
+      for (const c of hallFixedCircles().concat(garageHallMachineKeys().flatMap(hallMachineCircles))) if (Math.abs(c.x - L) - c.r < half) out.push(c);
+      let con = null; wnBuilt.hall.traverse(o => { if (o.position.z === -5.2 && Math.abs(o.position.x - L) < 5) con = o.position.x - L; });
+      return { out, con, half };`);
+    assert.deepEqual(r.out, []); assert.ok(r.con !== null && Math.abs(r.con) - 0.25 > r.half + 0.3, 'the console as drawn: ' + JSON.stringify(r));
+  });
 });

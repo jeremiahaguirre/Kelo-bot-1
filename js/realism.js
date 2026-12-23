@@ -1637,6 +1637,7 @@ function fireflyPlace(i) {
     foamB = new THREE.Mesh(new THREE.PlaneGeometry(58, 0.6).rotateX(-Math.PI / 2), fMatB);
     foamA.position.set(0, wl + 0.025, 8.6);
     foamB.position.set(0, wl + 0.02, 9.4);
+    foamA.userData.solidPass = foamB.userData.solidPass = 'foam on the water';   // (only on Medium and High: two sheets 58 u long at the water's edge, a wall at his chest as he waded in)
     scene.add(foamA, foamB);
 
     // 2. Morning lake mist ribbons
@@ -1710,7 +1711,7 @@ function fireflyPlace(i) {
     const hzP = new THREE.Mesh(hzGeo, hzMat.clone());
     hzP.position.set(SITE.plants.batch.x, 4, SITE.plants.batch.z); // (moved over whichever plant runs, below)
     hazeGroup.add(hzQ, hzP);
-    hazeGroup.userData = { q: hzQ, p: hzP };
+    hazeGroup.userData = { q: hzQ, p: hzP, solidPass: 'dust in the air' };   // (it hangs down to his height over a running plant)
     scene.add(hazeGroup);
 
     // 7. Seasonal particles (autumn falling leaves & winter snow flurries)

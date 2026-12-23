@@ -502,6 +502,9 @@ function shaderWarmHold() {
     }
 function shaderWarmRelease() {
       if (keloShaderWarmup.frame !== null) return;
+      // (the shadows are drawn before the lamps are counted, with the count of the last time the scene was looked at: six shaders for 21
+      // lamps in the first picture, when there were 15; the same as js/latrip.js does in the tunnel)
+      if (shaderWarmFirst.hold) try { steadyLightsFrame(camera); renderer.compile(new THREE.Group(), camera, scene); } catch (e) { /* counted by the picture itself, as before */ }
       shaderWarmFirst.hold = false;
       shaderWarmLampsKeep();
       shaderWarmCopiesGone();
@@ -603,13 +606,18 @@ function shaderWarmAsk() {
       } catch (e) { /* the same */ } finally { renderer.setRenderTarget(was); shaderWarmBehind(); }
     }
 // What has come or changed since, all of it now (the stand-ins make room for the lamps of the buildings finished meanwhile)
-function shaderWarmRest() {
-      const S = shaderWarm, cast = [];
+function shaderWarmNew() {
+      const S = shaderWarm, made = renderer.info.programs.length;
       steadyLightsFrame(camera);
       S.stack.length = 0; S.walkDoneAt = -1e9;
       do shaderWarmWalk(performance.now()); while (S.stack.length);
       for (let n = 0; S.queue.length && n < 200; n++) { S.perFrame = 1e4; shaderWarmBuild(); }
       S.perFrame = SHADER_WARM.PER_FRAME;
+      if (renderer.info.programs.length > made) shaderWarmBehind();
+    }
+function shaderWarmRest() {
+      const cast = [];
+      shaderWarmNew();
       // (the shadows' too: 14 of them were made one by one in the first picture)
       scene.traverseVisible(o => { if (o.castShadow) cast.push(o); });
       shaderWarmDepth(cast, camera);
@@ -624,8 +632,12 @@ async function shaderWarmStart() {
       await inSlices(() => {
         const now = performance.now();
         if (over() || !coming() || now - F.t0 > SHADER_WARM.MODELS_MS) return true;
-        // (the pictures that are there go meanwhile)
-        try { if (shaderWarmCaughtUp()) { if (now - looked > 150) { looked = now; shaderWarmLookAt(true); } shaderWarmSend(SHADER_WARM.START_MS / 2); } } catch (e) { /* sent when they are first drawn, as before */ }
+        // (meanwhile: the shaders of those that are in are asked for, all at the end stood 1.2 s; and the pictures go)
+        try {
+          if (now - looked > 200) { looked = now; shaderWarmNew(); shaderWarmLookAt(true); }
+          shaderWarmLink(SHADER_WARM.START_MS / 4);
+          if (shaderWarmCaughtUp()) shaderWarmSend(SHADER_WARM.START_MS / 2);
+        } catch (e) { /* made and sent when they are first drawn, as before */ }
         return false;
       });
       try { shaderWarmRest(); } catch (e) { /* made on the first draw, as before */ }

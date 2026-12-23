@@ -73,6 +73,22 @@ function shadowBatchSame(r) {
         a[4] === b[4] && a[5] === b[5] && a[6] === b[6] && a[8] === b[8] && a[9] === b[9] && a[10] === b[10];
     }
 
+// Only from the first part that is on to the last one is drawn: what is left out for now stands at the end of the shape (a
+// floor he is not on, small things too far off), and its empty triangles went to the graphics card in every picture
+// (js/picturebatch.js does the same)
+function batchRange(b) {
+      const L = b.parts;
+      let i = 0, j = L.length - 1;
+      while (i <= j && !L[i].on) i++;
+      while (j > i && !L[j].on) j--;
+      b.first = i; b.last = j;
+      if (i <= j) b.mesh.geometry.setDrawRange(L[i].start, L[j].start + L[j].count - L[i].start);
+    }
+// (r has just been switched: looked at again only when that moves an end)
+function batchRangeAfter(r) {
+      const b = r.batch;
+      if (r.on ? (r.at < b.first || r.at > b.last || b.first > b.last) : (r.at === b.first || r.at === b.last)) batchRange(b);
+    }
 // Take a part out of the joined shape (its triangles become empty), or put it back
 function shadowBatchShow(r, on) {
       if (r.on === on) return;
@@ -83,6 +99,7 @@ function shadowBatchShow(r, on) {
       ix.addUpdateRange(r.start, r.count);
       ix.needsUpdate = true;
       b.shown += on ? 1 : -1;
+      batchRangeAfter(r);
       if (!on) { r.leftAt = performance.now(); if (r.stale) r.mesh.layers.shadowLeftAt = r.leftAt; shadowBatch.drops++; }   // (only hidden: still as it was joined)
     }
 
@@ -172,7 +189,7 @@ function* shadowBatchSteps(c, now) {
             const a = ia ? ia[i] : i, q = ia ? ia[i + 1] : i + 1, w = ia ? ia[i + 2] : i + 2;
             indices[io++] = vo + a; indices[io++] = vo + (flip ? w : q); indices[io++] = vo + (flip ? q : w);
           }
-          const r = { mesh: o, batch: b, start, count: io - start, m: Array.from(e), geo: g, pos: p, posVersion: p.version, index: g.index, indexVersion: g.index ? g.index.version : 0, on: !away.has(o), stale: false, seen: -1, leftAt: 0 };
+          const r = { mesh: o, batch: b, at: b.parts.length, start, count: io - start, m: Array.from(e), geo: g, pos: p, posVersion: p.version, index: g.index, indexVersion: g.index ? g.index.version : 0, on: !away.has(o), stale: false, seen: -1, leftAt: 0 };
           b.parts.push(r);
           vo += cnt;
           yield false;
@@ -194,6 +211,7 @@ function* shadowBatchSteps(c, now) {
         mesh.raycast = () => {};
         mesh.layers = new KeloShadowBatchLayers(b);
         b.mesh = mesh;
+        batchRange(b);
         set.push(b);
         yield false;
       }

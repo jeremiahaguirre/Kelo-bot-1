@@ -117,6 +117,7 @@ function pictureBatchShow(r, on) {
       ix.addUpdateRange(r.start, r.count);
       ix.needsUpdate = true;
       b.shown += on ? 1 : -1;
+      batchRangeAfter(r);
       if (!on) { r.leftAt = performance.now(); if (r.stale) r.mesh.layers.pictureLeftAt = r.leftAt; pictureBatch.drops++; }   // (only hidden: still as it was joined)
     }
 // Asked for a joined object on the picture's walk: true = the joined shape draws it
@@ -212,7 +213,7 @@ function* pictureBatchSteps(c, now) {
             indices[io++] = vo + a; indices[io++] = vo + (flip ? w : q); indices[io++] = vo + (flip ? q : w);
           }
           const attrs = [at.position, ...names.filter(k => k !== 'position').map(k => at[k])];
-          const r = { mesh: o, batch: b, start, count: io - start, m: Array.from(e), mat: o.material, plain: plain ? picturePlainNoteOf(o.material) : null, receive: o.receiveShadow, geo: g, attrs, versions: attrs.map(a => a.version), index: g.index, indexVersion: g.index ? g.index.version : 0, on: !away.has(o), stale: false, seen: -1, leftAt: 0 };
+          const r = { mesh: o, batch: b, at: b.parts.length, start, count: io - start, m: Array.from(e), mat: o.material, plain: plain ? picturePlainNoteOf(o.material) : null, receive: o.receiveShadow, geo: g, attrs, versions: attrs.map(a => a.version), index: g.index, indexVersion: g.index ? g.index.version : 0, on: !away.has(o), stale: false, seen: -1, leftAt: 0 };
           b.parts.push(r);
           vo += cnt;
           yield false;
@@ -234,6 +235,7 @@ function* pictureBatchSteps(c, now) {
         mesh.raycast = () => {};
         mesh.layers = new KeloPictureBatchLayers(b);
         b.mesh = mesh;
+        batchRange(b);
         set.push(b);
         yield false;
       }

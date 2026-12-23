@@ -12,7 +12,7 @@ Done
 - Old save of main, farm half graded: loads whole, grading goes on. Barn: "reaching the building" on trial and main.
 - `all-jobs.cjs`: --level, --late, --built n, --save, --seed, --real. The page policy allows eval only before the first await.
 
-Mega jobs, stage 2 with stage 1 standing, High: ferry pier finished (1562 s). Lighthouse, footbridge, observatory, boathouse: MEGA_RESULT
+Mega jobs, stage 2 with stage 1 standing, High: ferry pier finished (1562 s). Lighthouse, footbridge, observatory, boathouse: one run each on the trial, about 4200 s, then he stopped by himself for a drink with the red band and gallery at 93 %, the west tower 91 %, the round walls 100 % (1 min left), the deck 97 %. Going on after the drink was not played, so none of the four was seen to finish stage 2. Main got 1 to 2 % in 214 to 262 s: the busy watchdog cleared his work (lighthouse, observatory, boathouse), and at the footbridge he could not get to the site. So nothing is lost, but main gives no time to compare with.
 
 Fail on both builds, so not lost: farm supplies haul (BUG-440), low-loader and bulldozer drives, do:solarBringHome on the trial (main not played by me).
 

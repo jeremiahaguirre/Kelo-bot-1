@@ -101,9 +101,9 @@ function planeWingHang(wing, parent, p, q, scale, fold) {
     }
 const planeNil = typeof THREE !== 'undefined' ? { p: new THREE.Vector3(), q: new THREE.Quaternion() } : null;
 // The map of what is drawn (js/vehiclesolid.js) looks again there: a wing back on the airplane or in the racks was on it as a loose thing for minutes
-function planeMapAgain(w) {
-      if (typeof vsMap === 'undefined') return; const b = new THREE.Box3().setFromObject(w), at = q => Math.floor(q / VS_TILE);
-      for (let i = at(b.min.x); i <= at(b.max.x); i++) for (let j = at(b.min.z); j <= at(b.max.z); j++) { const T = vsMap.tiles.get(vsKey(i, j)); if (T) { T.at = -1e9; vsMap.ask.unshift([i, j, false]); } }
+function planeMapAgain(w) {   // (where it is now, and where it was)
+      if (typeof vsMap === 'undefined') return; const b = new THREE.Box3().setFromObject(w), at = q => Math.floor(q / VS_TILE), was = w.userData.mapped; w.userData.mapped = b;
+      for (const c of [was, b]) if (c) for (let i = at(c.min.x); i <= at(c.max.x); i++) for (let j = at(c.min.z); j <= at(c.max.z); j++) { const T = vsMap.tiles.get(vsKey(i, j)); if (T) { T.at = -1e9; vsMap.ask.unshift([i, j, false]); } }
     }
 function planeTripDress() {
       const v = planeTripV(), root = planeRoot(v); if (!root) return;
@@ -111,14 +111,14 @@ function planeTripDress() {
       const t = state.planeTrip; if (!t || !t.wings) return;
       for (const n of ['L', 'R']) {
         const w = root.userData.wings[n], at = t.wings[n] || 'on';
-        if (planeCrane.wing === n) continue;
+        if (planeCrane.wing === n) { if (!w.userData.vsVehicle) { w.userData.vsVehicle = true; planeMapAgain(w); } continue; }   // (in the slings it stands nowhere: not on the map of what is in a vehicle's way)
         const key = `${at}|${root.uuid}`; if (w.userData.hung === key && w.parent) continue;
         if (at === 'on') planeWingHang(w, root, planeNil.p, planeNil.q, 1, 0);
         else if (at === 'trailer') {
           const tr = trailerFor('airplane'), m = tr && vehicleMeshes[tr.id]; if (!m || !m.userData.mini) continue;
           const P = planeWingOnTrailer(n); planeWingHang(w, m.userData.mini, P.p.multiplyScalar(1.6), P.q, 1.6, 1);
         } else { const P = planeWingOnStand(at.slice(6), n); planeWingHang(w, scene, P.p, P.q, 1.6, 1); }
-        w.userData.hung = key; if (v) delete vsShapes[v.id]; planeMapAgain(w);
+        w.userData.hung = key; delete w.userData.vsVehicle; if (v) delete vsShapes[v.id]; planeMapAgain(w);
       }
     }
 if (typeof updateVehicles === 'function') {

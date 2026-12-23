@@ -4,6 +4,7 @@
 // VIEWS=front,side,...  LIGHTS=day,night,rain  SIZE=200 (a picture's width)  COLS=10  PNG=1 (to compare two builds: scripts/skin-same.py)
 // PORT=8123: stays open and takes one JSON order a request, so a rebuilt skin is on a picture in seconds:
 //   curl -s localhost:8123 -d '{"ids":["twirl"],"cams":"name:stand:0.4:0.1:head:0.3:2","lights":"day","out":"<dir>","fresh":true}'   (fresh: read their files again from assets/)
+// LATER=2600: so many ms later, for what comes and goes (the Diver's bubbles)
 // The game is loaded and running, then its frame loop is held still; his poses are the game's own
 // (scripts/skin-poses.json, made by `node tests/skin-fit.js --poses`), put on a figure of every skin on open ground south of the town (SPOT=x,z). Drawn by the game's own renderer
 // and scene (without the bloom pass).
@@ -17,10 +18,10 @@ const SPOT = (process.env.SPOT || '-2.75,27.65').split(',').map(Number), SIZE = 
   const srv = await serve(path.resolve(SITE_DIR));
   const models = path.join(__dirname, '..', 'assets', 'models', 'kelo', 'skins');
   const { browser, page, errors } = await boot(srv, { level: LEVEL, nodraw: true, width: SIZE, height: Math.round(SIZE * 1.3), settle: 1500, seed: 7 });
-  const info = await page.evaluate(async ([at, poses]) => {
+  const info = await page.evaluate(async ([at, poses, later]) => {
     decideNextAction = async () => {};
     for (let i = 0; i < 300 && !keloIsFree(); i++) await new Promise(r => setTimeout(r, 200));
-    const S = window.__S = { figs: {}, poses: {}, now: 100000 };
+    const S = window.__S = { figs: {}, poses: {}, now: 100000, later };
     window.KELO_PICTURE_BATCH_OFF = true; window.requestAnimationFrame = () => 0;
     await new Promise(r => setTimeout(r, 300));
     performance.now = () => S.now;
@@ -43,7 +44,7 @@ const SPOT = (process.env.SPOT || '-2.75,27.65').split(',').map(Number), SIZE = 
     for (const s of KELO_SKINS) if (s.model && !await loadKeloSkinFile(s.id)) throw new Error('no file for ' + s.id);
     S.at = at; keloGroup.visible = false;
     return KELO_SKINS.map(s => s.id);
-  }, [{ x: SPOT[0], z: SPOT[1] }, JSON.parse(fs.readFileSync(path.join(__dirname, 'skin-poses.json'), 'utf8'))]);
+  }, [{ x: SPOT[0], z: SPOT[1] }, JSON.parse(fs.readFileSync(path.join(__dirname, 'skin-poses.json'), 'utf8')), Number(process.env.LATER || 0)]);
   const V = { shoulder: ['stand', 0.45, 0.12, 'shoulder'], shoulderup: ['up', 0.45, 0.05, 'shoulder'], run: ['run', 1.1, 0.08], front: ['stand', 0.0, 0.06], angle: ['stand', 0.6, 0.12], side: ['stand', 1.571, 0.06], back: ['stand', 3.14, 0.1], face: ['stand', 0.3, 0.05, 'head'], hands: ['stand', 0.5, 0.2, 'hand'], walk: ['walk', 1.1, 0.08], walkfront: ['walk', 0.3, 0.08], sitfront: ['sit', 0.25, 0.15], sit: ['sit', 0.8, 0.1], reach: ['reach', 0.5, 0.05], crouch: ['crouch', 0.8, 0.1], kneel: ['kneel', 0.9, 0.1], up: ['up', 0.4, 0.05], sitback: ['sit', 2.6, 0.2], feet: ['stand', 0.6, 0.35, 'feet'], far: ['stand', 0.4, 0.15, 'far'] };
   const shoot = async (ids, CAMS, LIGHTS, out, COLS) => {
   // CAMS=name:pose:yaw:height angle:joint:dy:distance,...  any close camera, in place of VIEWS (joint: a bone of his, as head, pack, body, rHand; dy above it)
@@ -81,7 +82,7 @@ S.turn = Math.atan2(sunLight.position.x - sunLight.target.position.x, sunLight.p
         const f = S.figs[id] || (S.figs[id] = S.build(id));
         const dy = FLOOR && pose === 'sit' ? -0.41 : P.dy; f.group.position.set(at.x, gy + dy, at.z); f.group.rotation.set(0, turn, 0);
         const R = f.rig; KELO_JOINTS.forEach(([n], k) => R[n].rotation.copy(P.j[k])); R.body.position.copy(P.body); setKeloGrip(R.lHand, P.grip[0]); setKeloGrip(R.rHand, P.grip[1]);
-        scene.add(f.group); f.group.visible = true; S.now = 100000 + (P.at || 0); try { if (f.update) f.update(P.at ? 0.125 : 5); } catch (e) { errs.push(id + ' ' + e.message); }
+        scene.add(f.group); f.group.visible = true; S.now = 100000 + S.later + (P.at || 0); try { if (f.update) f.update(P.at ? 0.125 : 5); } catch (e) { errs.push(id + ' ' + e.message); }
         f.group.updateMatrixWorld(true);
         if (FLOOR) { S.block.visible = pose === 'sit'; const h = dy + 0.93; S.block.scale.y = h; S.block.rotation.y = turn; S.block.position.set(at.x - Math.sin(turn) * 0.12, gy + h / 2, at.z - Math.cos(turn) * 0.12); }
         const c = new THREE.Vector3(at.x, gy + 1.32, at.z); let d = 7.6;

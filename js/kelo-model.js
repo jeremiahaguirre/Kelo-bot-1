@@ -367,7 +367,8 @@ function keloSkinPutOn(file, skin, M, joints, R) {
         if (S) { const d = dressed[slot] = new (slot === 'paint' ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial)(S); d.userData.slot = slot; return d; }
         const m = own[slot]; if (!m) throw new Error(`${skin.id}: no material "${slot}"`);
         const d = dressed[slot] = m.clone();   // (his fingers and tools use the plain one: they have no baked shade)
-        d.userData = { ...m.userData, slot }; d.vertexColors = Boolean(geo.attributes.color);
+        d.userData = { ...m.userData, slot, ownUVs: true };   // (his file has its surfaces at real size: js/surfaces.js surfaceFitMesh, which sorts the corners anew, must leave him, or a cape no longer hangs)
+        d.vertexColors = Boolean(geo.attributes.color);
         keloSkinOnePicture(d);
         return d;
       };

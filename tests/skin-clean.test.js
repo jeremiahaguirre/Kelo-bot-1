@@ -29,4 +29,7 @@ describe('cloth on a seat', () => {
 it('a skin is not built with a notched ring or a part doubled on his other arm', () => {
   const lib = fs.readFileSync(path.join(__dirname, '..', 'tools/blender/kelo/skinlib.py'), 'utf8');
   assert.match(lib, /raise ValueError\('a tube that ends where it began/); assert.match(lib, /is mirrored onto/);
+  it('nothing sorts the corners of his file anew: every part of it is marked as fitted (js/surfaces.js surfaceFitMesh)', () => {
+    for (const id of ids) { const F = G.figure(id); F.group.traverse(o => { if (o.isMesh && (o.name === 'keloModel' || o.userData.cloth) && o.material.userData.surfaceKey) assert.ok(o.material.userData.ownUVs, `${id}: ${o.name} ${o.material.userData.slot}`); }); (F.R.cloths || []).forEach(m => assert.ok(m.material.userData.ownUVs, `${id}: a cloth`)); }
+  });
 });

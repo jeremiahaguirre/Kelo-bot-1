@@ -12,6 +12,14 @@ Done, measured (cm: 1 u = 62.5 cm)
 - Door leaf: the staff door stays shut when he only walks past (wsDoorPassedBy); an open leaf is known to his planner after 0.12 s. town2 arms 0.7 to 0.1 s, built3 0.8 to 0.4 s (starts right beside the door). shop1 all 15 stops, 0.1 s.
 - Checker 410a7ab1e8: ripples on the lake out, arms on a line of their own ("ARMS"), LA=1. Body and vehicle totals as in 2de756990d.
 
+Orders of the coordinator, 2026-12-23 08:34 UTC, NOT begun; they come before the list below and decide the update
+A. The count with LA=1 (checker 410a7ab1e8), live main 58f2e90c against the trial with e54145e: town1 to 4, yard1 to 4, north, quarry, built1 to 3, railway, and rides of the scooter and the bike over the crossing (no such part yet). Every line where the trial is worse or does not arrive is cured first; a short table to the coordinator.
+B. The pockets at the aggregate plant, (196,-83), (196,-68), (142,-16), (134,-12): a free start in each and one walk home: does he get out?
+C. Once live: the first walk over the platform to the train, and home from it.
+D. A new clip for Jeremiah, 6 to 8 s, closer, the same walk at the same moment, his hand through the bench live and not in the new (the 18 s clip shows neither: judged too far off and not in step).
+Also asked at 07:50, not run: Play check's replay (play-check.cjs --hour 9 --day 200 --seed 5 --game 90, laExpansion on), and the Forklift over the crossings.
+Performance #9 changes solidFrame and solidScanFrame while he rides, a commit of its own; leave those two to it.
+
 Next, in order
 1. Stairs: shop23 2.8 s (x 46.15, the wall beside the flight, 6.9 cm; z -0.05, 5.4 up) and north12 0.7 s (5 cm at the flights x 24.98 and 26.92). Hands there too: shop23 had 15.1 s of 557 with a hand in a thing on 584c420; look at KELO fold on stairs first.
 2. Arms on the way into the fold: Twirl 6.3 cm (her skirt), Marshmallow 4.5, Explorer 3.5; plain swinging arms go 9 to 14 cm into those three (tell Skins).

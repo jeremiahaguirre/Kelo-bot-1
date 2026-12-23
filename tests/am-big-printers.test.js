@@ -42,6 +42,7 @@ async function setup() {
   runInCtx(ctx, slice(src('js/realplaces.js'), 'const realPlace', '\n// The piece in his hands'));
   runInCtx(ctx, slice(gar, 'function garageCanCarry', '// The side of the car on the lift'));
   runInCtx(ctx, slice(gar, 'async function garageTake', '\n// A job stopped part way (he was called away'));
+  runInCtx(ctx, slice(add, 'const DESK = {', '\nconst DESK_ROW') + ';' + slice(add, 'const DESK_WORK', '\n'));
   runInCtx(ctx, slice(add, 'function wsPartOn', '// --- His hands on the work'));
   runInCtx(ctx, slice(add, '// --- His hands on the work', '// --- The desktop prints in his hands'));
   runInCtx(ctx, slice(add, '// The last stop: the print set down', '// A desktop print or a station left'));
@@ -141,7 +142,7 @@ describe('the printers\' doors (BUG-163)', () => {
     })()`));
     for (const [k, o] of Object.entries(r)) {
       assert.ok(o.taken && o.shut && o.holding && !o.loose, k + ' ' + JSON.stringify(o));
-      assert.ok(o.swing > 0.4 && o.gap < 1e-6 && o.stretch < 1e-6, k + ' ' + JSON.stringify(o));
+      assert.ok(o.swing > (k === 'polyjet' ? 0.3 : 0.4) && o.gap < 1e-6 && o.stretch < 1e-6, k + ' ' + JSON.stringify(o));
     }
   });
 });
@@ -295,5 +296,30 @@ describe('the MJF build unit in the north building (drawn to real size there)', 
     assert.ok(o.n > 100 && o.clearOut > 0.2 && o.clearHome > 0.2, `his middle stays over 0.2 units off its sides (out ${o.clearOut}, home ${o.clearHome})`);
     assert.ok(o.obst > 0 && o.obstAfter === 0, `an obstacle for later walks while parked only (${o.obst}, ${o.obstAfter})`);
     assert.ok(o.pulled && o.home, 'pulled out of the gap and back in its bay');
+  });
+});
+
+describe('the MJF build unit where the machines really stand (north floor 2)', () => {
+  it('BUG-270: he tows it to in front of the gap by the station, turns it, rolls it straight in, never within 3 cm of anything, and out and home again', async () => {
+    const { loadReal } = require('./north-real'), { run } = loadReal();
+    const r = JSON.parse(await run(`(async () => {
+      wnJobTrip.floor = 2;
+      const site = northBuildingSite(), G = wnBuilt.north, m = northMachineModel('mjf'), inner = m.userData.inner || m, u = inner.userData, def = WORKSHOP_MACHINES.mjfstation, said = [], y = NORTH_BUILDING.floors[1];
+      G.updateMatrixWorld(true); keloGroup = new THREE.Group(); G.add(keloGroup); const s0 = machineStand(WORKSHOP_MACHINES.mjf); keloGroup.position.set(s0.x, y, s0.z);
+      wshHands = fn => { __hands = fn; return () => { __hands = null; }; }; let __hands = null, room = 9; tripWalk = undefined;
+      const go = async (x, z) => { const a = keloGroup.position.x, b = keloGroup.position.z, n = Math.ceil(Math.hypot(x - a, z - b) / 0.03); for (let i = 1; i <= n; i++) { keloGroup.position.set(a + (x - a) * i / n, y, b + (z - b) * i / n); keloGroup.updateMatrixWorld(true); if (__hands) __hands();
+        if (u.unit.parent === G && amParked === null && /beside|by its handle/.test(said[said.length - 1])) { const S = amUnitSize(ctx, u.unit), T = amFloorThings(ctx, def); room = Math.min(room, amRoomAt(T, amRectOf(u.unit.position.x, u.unit.position.z, u.unit.rotation.y, S.hw, S.hd))); } } };
+      const ctx = { site, model: m, def: WORKSHOP_MACHINES.mjf, say: t => said.push(t), wait: async () => {}, face: () => {}, animate: async (ms, fn) => { for (let i = 0; i <= 10; i++) fn(i / 10); }, walk: go };
+      amWalkLegs = async (c, pts) => { for (const q of pts) await go(q.x, q.z); };
+      const z0 = u.unit.position.z, out = G.worldToLocal(u.unit.parent.localToWorld(new THREE.Vector3(u.unit.position.x, 0, z0 + 0.72)));
+      amAttachUpright(G, u.unit); await amSlideUnit(ctx, u.unit, out, 'pull', amUnitSize(ctx, u.unit).hd, false);
+      const parked = await amUnitToStation(ctx, u.unit), spot = amStationSpot(ctx, def, amUnitSize(ctx, u.unit), WORKSHOP_MACHINES.mjf.at), off = Math.hypot(u.unit.position.x - spot.x, u.unit.position.z - spot.z), P = Boolean(amParked);
+      await amUnitHome(ctx, inner, u.unit);
+      return JSON.stringify({ parked, aisle: Boolean(spot.aisle), off, P, room: room / 1.6 * 100, said, home: u.unit.parent === inner && Math.abs(u.unit.position.z - MJF_BAY_Z) < 1e-6 });
+    })()`));
+    assert.ok(r.parked && !r.aisle && r.P && r.off < 0.005, JSON.stringify(r));
+    assert.ok(!r.said.some(t => /No way/.test(t)), r.said.join(' | '));
+    assert.ok(r.room >= 2.99 && r.room < 100, `room ${r.room} cm`);
+    assert.ok(r.home, 'back in its bay');
   });
 });

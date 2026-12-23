@@ -58,6 +58,16 @@ const play = async ({ step, arg, wait, free, own }) => {
       wsCycleRun = null; const out = v.z - (GARAGE_HALL.z + GARAGE_HALL.d / 2) > 2, back = far(v, from) < 5;
       return `${stood < 0.6 && out && back && !state.riding ? 'in, out and back' : 'false:'} ${JSON.stringify(r)} it stood ${stood.toFixed(2)} off its place, out ${out}, back to ${far(v, from).toFixed(1)}, now ${pose(v)}${why()}`; }, 500000);
   }
+  if (arg.job === 'washer') {
+    // the engine rebuild's stop at the parts washer, by itself, the hall empty; its door's handle against his nearer palm in every frame the door moves while he has hold of it
+    buildGarageHall3D(); hallMachinesBuild(); await wait(3000); useWorkshopSupply = () => true;
+    const v = { id: 'x', kind: 'truck', name: 'A pickup truck' }, act = WORKSHOP_MACHINES.garage.plan({ vehicle: v, service: 'engine' }).stops.find(q => q.key === 'partswasher').act, L = hallToWorld(GARAGE_HALL_BAYS[3].x, GARAGE_HALL.d / 2 + 4);
+    state.botPos = { x: L.x, z: L.z }; state.targetPos = { ...state.botPos }; await wait(500);
+    const cm = [], P = new THREE.Vector3(), H = new THREE.Vector3(), u = hallMachineModel('partswasher').userData, turned = () => (u.doorTurn ? u.doorTurn.userData.at || 0 : u.door ? u.door.rotation.y : 0); let last = turned(), most = 0, far0 = 0, moved = 0;
+    keloFrameHooks.push({ fn: () => { const a = turned(); most = Math.min(most, a); if (Math.abs(a - last) < 1e-4) return; last = a; moved++; if (!u.doorGrip) return; u.doorLeaf.updateWorldMatrix(true, false); keloGroup.updateMatrixWorld(true); u.doorLeaf.localToWorld(H.set(u.doorGrip.x, u.doorGrip.y, u.doorGrip.z));
+      const r = keloReach.fn && keloReach.fn(), on = r && [r.l, r.r].some(q => q && q.distanceTo(H) < 0.05); if (!on) { far0++; return; } cm.push(Math.round(Math.min(...[keloLeftHand, keloRightHand].map(h => keloGroup.localToWorld(keloPalmLocal(h, P)).distanceTo(H))) / 1.6 * 100)); } });
+    await step('parts washed', async () => { const r = await own(() => runGarageHallVisit({ stops: [{ key: 'partswasher', act }] })); cm.sort((a, b) => a - b); return `${r && r[0] === true && Math.abs(last) < 0.01 ? 'washed, door shut' : 'false:'} ${JSON.stringify(r)} door opened ${most.toFixed(2)} rad, moved in ${moved} frames, ${cm.length} in his hand (${cm[cm.length >> 1]} cm median, ${cm.at(-1)} worst), ${far0} by itself${why()}`; }, 200000);
+  }
   if (arg.job === 'hitch') {
     const tow = await REG(arg.fleet[0]), b = fuelDepotBowser, P = FUEL_DEPOT.bowserPark, r = b.rotation.y;
     await quiet(tow, P.x + Math.cos(r) * 14 + (arg.side || 0) * 0.5, P.z - Math.sin(r) * 14 + (arg.side || 0), r + (arg.turn || 0));
@@ -100,4 +110,4 @@ const one = (job, a) => ({ play, arg: { job, ...a }, extra: true, max: 900, game
 // m7: the livestock hauler, his vehicle left in its way (a in the yard, b on the lane), c both on the road, head on
 const RIG = { m7a: one('rig', { fleet: ['A pickup truck'], site: 'east', at: [48, 18], kind: 'beef' }), m7b: one('rig', { fleet: ['A pickup truck'], site: 'west', at: [66, 14], kind: 'beef' }), m7c: one('rigroad', { fleet: ['A pickup truck'], site: 'east', at: [30, 8], road: [200, -57.45], kind: 'beef' }) };
 for (const k in RIG) RIG[k].game = 1500;
-module.exports = { ...TREES, ...HALL, ...RIG, m1: { play, arg: { job: 'trees', fleet: ['A crawler bulldozer with a six-way blade'] }, extra: true, max: 900 }, m2: { play, arg: { job: 'plane', fleet: ['An ultralight airplane'] }, extra: true, max: 900 }, m3: { play, arg: { job: 'boat', fleet: ['A rowboat', 'A canoe'] }, extra: true, max: 900 } };
+module.exports = { ...TREES, ...HALL, ...RIG, m8: one('washer', { fleet: [] }), m1: { play, arg: { job: 'trees', fleet: ['A crawler bulldozer with a six-way blade'] }, extra: true, max: 900 }, m2: { play, arg: { job: 'plane', fleet: ['An ultralight airplane'] }, extra: true, max: 900 }, m3: { play, arg: { job: 'boat', fleet: ['A rowboat', 'A canoe'] }, extra: true, max: 900 } };

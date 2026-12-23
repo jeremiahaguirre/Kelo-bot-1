@@ -45,11 +45,11 @@ for fuel, (tx, col) in TANKS.items():
             kb.cyl('depot', TANK_R * k, d, tx, cy, s * (TANK_L / 2 + d * (i + 0.5)), steel, verts=32, axis='z')
     kb.cyl('depot', TANK_R * 1.01, 0.5, tx, cy, 0, band, verts=32, axis='z')
     kb.box('depot', 0.6, 0.25, 0.6, tx, cy + TANK_R + 0.1, TANK_L * 0.2, dark)       # manway
-    kb.box('depot', 0.08, 1.2, 0.08, tx + 0.4, cy + TANK_R + 0.6, -TANK_L * 0.25, dark)  # vent
+    kb.box('depot', 0.08, 1.32, 0.08, tx + 0.4, cy + TANK_R + 0.54, -TANK_L * 0.25, dark)  # vent
     # the dispenser, its hose reel and nozzle, and the pipe from the tank's end
     kb.box('depot', 0.9, 1.9, 0.5, tx, 0.95, PUMP_Z, cab)
     kb.cyl('depot', 0.3, 0.14, tx + 0.5, 1.0, PUMP_Z, hose, verts=20, axis='x')
-    kb.box('depot', 0.06, 0.06, 0.3, tx + 0.55, 0.7, PUMP_Z - 0.3, dark)
+    kb.box('depot', 0.06, 0.06, 0.34, tx + 0.53, 0.72, PUMP_Z - 0.28, dark)
     pipe_len = abs(PUMP_Z) - TANK_L / 2 - 0.25
     kb.box('depot', 0.1, 0.1, pipe_len, tx, 0.4, -TANK_L / 2 - 0.25 / 2 - pipe_len / 2 + 0.125, dark)
 

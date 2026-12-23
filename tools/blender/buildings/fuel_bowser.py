@@ -30,11 +30,12 @@ for x in (-1.1, -0.36, 0.36, 1.0):
 for s in (-1, 1):
     a = (1.42, 0.48 * s); b = (L_TIP - 0.18, 0.0)
     ln = math.hypot(b[0] - a[0], b[1] - a[1]); ang = math.atan2(b[1] - a[1], b[0] - a[0])
-    kb.box('bowser', ln, 0.08, 0.07, (a[0] + b[0]) / 2, FR_Y - 0.05, (a[1] + b[1]) / 2, frame, ry=ang)
+    kb.box('bowser', ln, 0.08, 0.07, (a[0] + b[0]) / 2, FR_Y - 0.05, (a[1] + b[1]) / 2, frame, ry=-ang)
 kb.box('bowser', 0.2, 0.09, 0.11, L_TIP - 0.1, FR_Y - 0.05, 0, frame)            # coupling head
 kb.cyl('bowser', 0.05, 0.06, L_TIP - 0.06, FR_Y - 0.1, 0, frame, verts=12)        # the cup over the ball
 # axles, wheels, mudguards
-for x in (-AX, AX):
+for x in (-AX, AX):   # (springs between axle and rails)
+    for s in (-1, 1): kb.box('bowser', 0.36, 0.12, 0.06, x, 0.335, s * 0.48, frame)
     kb.cyl('bowser', 0.03, 2 * TZ, x, TR, 0, frame, verts=10, axis='z')
     for s in (-1, 1):
         kb.cyl('bowser', TR, TW, x, TR, s * TZ, rubber, verts=24, axis='z')
@@ -53,6 +54,7 @@ kb.box('bowser', TX1 - TX0 - 0.1, 0.05, 1.2, (TX0 + TX1) / 2, FR_Y + 0.98 + 0.02
 kb.cyl('bowser', 0.09, H - (FR_Y + 1.03), 0.2, (FR_Y + 1.03 + H) / 2, 0.3, frame, verts=14)
 kb.box('bowser', 0.04, 0.5, 0.9, TX0 - 0.02, FR_Y + 0.6, 0, frame)                 # pump cabinet door
 kb.cyl('bowser', 0.15, 0.12, TX0 + 0.3, H - 0.16, -0.42, hose, verts=18, axis='x')   # (recessed in the lid)
+kb.box('bowser', 0.05, 0.06, 1.34, L_BACK + 0.04, FR_Y - 0.09, 0, frame)           # the lamp bar
 for s in (-1, 1):
     kb.box('bowser', 0.03, 0.06, 0.12, L_BACK + 0.01, FR_Y - 0.1, s * 0.6, lamp)
 

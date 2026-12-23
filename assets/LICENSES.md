@@ -156,6 +156,8 @@ Original work made for Kelo-1 in Blender 4.0 from `tools/blender/workshop/north_
 | `workshop/esd-bench.glb`, `workshop/bench-instruments.glb`, `workshop/parts-storage.glb` | 86, 205, 378 KB | CC0 1.0 (original work) | floor 2's anti-static benches, their instruments and the parts shelving (`tools/blender/workshop/electronics_benches.py`) |
 | `workshop/smt-printer.glb`, `smt-placer.glb`, `smt-oven.glb`, `smt-conveyor.glb`, `smt-mill.glb`, `smt-laser.glb`, `smt-aoi.glb` | 185 to 590 KB each | CC0 1.0 (original work) | floor 2's board line, its belts and its side row at real size (`tools/blender/workshop/smt_line.py`) |
 | `workshop/selective-solder.glb`, `workshop/test-bench.glb`, `workshop/test-instruments.glb` | 93, 86, 44 KB | CC0 1.0 (original work) | floor 2's bench-top solder machine, the test bench and its meter and cradle (`tools/blender/workshop/electronics_test_solder.py`) |
+| `workshop/machines/*.glb` | 80 to 425 KB each | CC0 1.0 (original work) | the looks of the big Workshop machines, one per machine (`tools/blender/workshop/machines/<key>.py`; names on them are plain text, no logos) |
+| `workshop/highbay.glb` | 73 KB | CC0 1.0 (original work) | the garage hall's round LED high bay (`tools/blender/workshop/highbay.py`) |
 
 ## Vehicles and machinery (`assets/models/vehicles/`)
 

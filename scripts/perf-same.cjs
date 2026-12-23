@@ -48,6 +48,24 @@ async function begin(page, area) {
       return P.length + ' vehicles, waiting ' + vglbPending.length + ', in the picture ' + P.filter(q => Math.hypot(q.x - c.x, q.z - c.z) < 20).length;
     }, (process.env.HIS || 'A pickup truck;A dump truck;A combine harvester;A row-crop tractor;An excavator;A grain truck;A soil compactor;A concrete mixer truck;A snowmobile;A helicopter').split(';'));
   }
+  // (he stands in his house by the bed, the camera in the room; or out in the north yard or on the farm, the camera over it)
+  if (/^(house|northyard|farm)$/.test(area)) { if (area !== 'house') await holdArea(page, area); return page.evaluate(area => { const L = area === 'house' ? TOWN_LOCATIONS.bed : area === 'farm' ? { x: SITE.farmSites[0].minX, z: SITE.farmSites[0].minZ } : { x: (SITE.northYard.minX + SITE.northYard.maxX) / 2, z: SITE.northYard.maxZ };
+    const h1 = window.__hold1; window.__hold1 = () => { h1(); state.isBusy = true; state.botPos = { x: L.x, z: L.z }; state.targetPos = { ...state.botPos }; };
+    if (area === 'house') exploreCameraUpdate = () => { const q = keloGroup.position; camera.position.set(q.x + 2.2, q.y + 3, q.z + 3); controls.target.set(q.x, q.y + 1.2, q.z); camera.lookAt(q.x, q.y + 1.2, q.z); return true; };
+    return area + ' ' + L.x.toFixed(1) + ',' + L.z.toFixed(1); }, area); }
+  // held: he stands still with nothing in his hands and works (ws3: Workshop floor 3, weld: floor 1 at the welding table, hall: the garage hall), the camera at one place
+  if (/^(ws2|ws3|weld|hall)$/.test(area)) return page.evaluate(async area => {
+    buildWorkshop3D(); if (area === 'hall') { buildGarageHall3D(); hallMachinesBuild(); }
+    state.isPracticing = true; state.isBusy = true; const S = area === 'hall' ? garageHallSite() : workshopSite(), f = /^ws/.test(area) ? +area[2] : 1, y = area === 'hall' ? HALL_FLOOR_Y : [WS_F1, WS_F2, WS_F3][f - 1];
+    const d = area === 'weld' && WORKSHOP_MACHINES.migtig, w = d && machineStand(d), at = area === 'ws3' ? [-2.5, 0] : area === 'ws2' ? [.3, 2.5] : d ? [w.x, w.z] : [12, -10.0], p = siteToWorld(S, at[0], at[1], y), G = S.group;
+    state.botPos = { x: p.x, z: p.z }; state.targetPos = { ...state.botPos };
+    const sit = () => { state.isBusy = true; Object.assign(indoorTrip, { active: true, site: S, pos: { ...p }, rotY: Math.PI, path: null, pose: null, cutLevel: f - 1 }); if (area === 'hall') hallTrip.active = true; else { workshopTrip.active = true; workshopTrip.floor = f; } };
+    sit(); const h1 = window.__hold1; window.__hold1 = () => { h1(); sit(); };
+    const E = area === 'ws2' ? [[.3, y + 2.6, 7], [.3, y + 1.1, 0]] : area === 'ws3' ? [[0, y + 2.6, 4.5], [-4, y + 1.1, -4.5]] : area === 'hall' ? [[4, y + 4, 2], [8, y + 1.2, -11]] : [[at[0] + 4.5, y + 3, at[1] + 5], [at[0], y + 1.2, at[1]]];
+    const a = G.localToWorld(new THREE.Vector3(...E[0])), b = G.localToWorld(new THREE.Vector3(...E[1]));
+    exploreCameraUpdate = () => { camera.position.copy(a); controls.target.copy(b); camera.lookAt(b); return true; };
+    return area + ' at ' + at.map(v => v.toFixed(1));
+  }, area);
   return page.evaluate(([north, F]) => {
     window.__hold = null; clearInterval(window.__iv); buildWorkshop3D(); shopVisitStart('f' + F);
     if (north) setTimeout(() => svTravel({ floor: 11, x: NORTH_BUILDING.x + 4, z: NORTH_BUILDING.z + 18, yaw: Math.PI }, 300), 1200);
@@ -77,7 +95,8 @@ function profile(L, frames) {
   const S = await Promise.all(Array.from({ length: N * 2 }, (_, i) => open(i % 2 ? B : A, i % 2 ? process.env.PREB : process.env.PREA).then(async s => { const js = i % 2 ? process.env.INB : process.env.INA; if (js) await s.page.evaluate(js + '; 0'); return s; })));
   for (const area of AREAS.split(',')) {
     const said = await Promise.all(S.map(s => begin(s.page, area)));
-    await Promise.all(S.map(s => s.page.evaluate(([n, st, m]) => (async () => { __pictures(false); await __frames(n, st); __pictures(true); await __frames(m, st); })(), [area === 'town' ? 100 : 500, STEP, /^seat/.test(area) ? +(process.env.SETTLE || 2500) : 100])));   // (he sets off; then the first pictures of a place, its shaders and shadows)
+    await Promise.all(S.map(s => s.page.evaluate(([n, st, m]) => (async () => { __pictures(false); await __frames(n, st); __pictures(true); await __frames(m, st); })(), [area === 'town' ? 100 : 500, STEP, +(process.env.SETTLE || (/^seat/.test(area) ? 2500 : 100))])));   // (he sets off; then the first pictures of a place, its shaders and shadows)
+    if (process.env.SEE) { const r = await Promise.all(S.map(s => s.page.evaluate(process.env.SEE))); console.log(JSON.stringify(r)); continue; }   // (SEE='js': only what this says on each, once settled)
     pin(); if (process.env.LOG) console.log(area, String(said[0]), 'ready', at(), 's');
     const P = process.env.PROF ? await Promise.all(S.map(async s => { const c = await s.page.context().newCDPSession(s.page); await c.send('Profiler.enable'); await c.send('Profiler.setSamplingInterval', { interval: 200 }); await c.send('Profiler.start'); return c; })) : [];
     const got = S.map(() => []);

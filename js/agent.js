@@ -1559,6 +1559,7 @@ function loadPersistentBrainState() {
             saved.shop.listings.forEach(l => { if (l && !l.image && typeof pictures[l.id] === 'string') l.image = pictures[l.id]; });
           }
         } catch (e) {}
+        if (typeof gmNewWords === 'function') gmNewWords(saved);   // (what the gantry mill made has a plainer name now: js/gmcasting.js)
         // Restore everything that was saved, as long as it has the same shape as today's state
         Object.keys(saved).forEach(k => {
           // Only his own fields (never inherited names like __proto__), and never the moment-to-moment ones

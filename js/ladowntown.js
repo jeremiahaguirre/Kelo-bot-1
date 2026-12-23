@@ -519,7 +519,7 @@ function laBuildCoreLift(g, W, T, h, yTop, glowMat, name, towerName = 'the tower
       laBox(cab, cabW, cabH, 0.1, panel, 0, cabH / 2, -cabD / 2 - 0.05);
       laBox(cab, cabW, 0.06, 0.04, M.steel, 0, laM(0.95), -cabD / 2 + 0.02);                     // the handrail
       laBox(cab, cabW * 0.8, 0.05, cabD * 0.8, glowMat || K.downlight, 0, cabH - 0.03, 0, { shadow: false });
-      const lamp = new THREE.PointLight(0xfff1dc, 0, 9, 1.2);
+      const lamp = new THREE.PointLight(0xfff1dc, 0, 9, 0.7);   // (for the whole lit ceiling, not a bulb a hand over his head: that burned a spot into it)
       lamp.position.set(0, cabH - 0.4, 0.2);
       cab.add(lamp);
       // doors (a centre-opening pair, 0.9 x 2.2 m, as in a real passenger lift): the cab's own, and the landing
@@ -577,7 +577,7 @@ async function laLiftDoors(L, open, stop) {
 // The room view for the lobby, the lift (its lamp on while he rides), or nothing
 function laLiftRoom(L, which) {
       if (laTrip.room) laShowRoomOf(laTrip.room, false);
-      L.lamp.intensity = which === 'cab' ? 28 : 0;
+      L.lamp.intensity = which === 'cab' ? 8 : 0;
       if (which === 'lobby') laShowRoomOf(L.lobbyRoom, true);
       else if (which === 'cab') laShowRoomOf(L.cabRoom, true);
     }

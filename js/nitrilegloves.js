@@ -27,7 +27,7 @@ function gloveStationModel() {
     }
 // (x, z, ry: beside the printers they are for)
 [
-  { key: 'gloves1', floor: 1, at: { x: 0.3, z: 3.98, ry: Math.PI }, learnAs: 'sla' },
+  { key: 'gloves1', floor: 1, at: { x: -0.8, z: 1.28, ry: Math.PI / 2 }, learnAs: 'sla' },
   { key: 'gloves2', floor: 2, at: { x: 3.3, z: -4.3, ry: 0 }, learnAs: 'pcbline' },
   { key: 'glovesN', floor: 2, building: 'north', at: { x: 11.6, z: 6.1, ry: -Math.PI / 2 }, learnAs: 'sls', noPD: true },
   { key: 'glovesN2', floor: 2, building: 'north', side: 'east', at: { x: 10.2, z: -6.5, ry: -Math.PI / 2 }, learnAs: 'polyjet', noPD: true },
@@ -168,5 +168,7 @@ async function nitrileFor(ctx, key, why = '') {
     }
 async function nitrileDone(ctx, key = null) {
       if (!nitrileWorn()) return;
-      if (await nitrileOff(ctx) && key) await wshToStand(ctx, key);
+      const was = String(state.moodTitle || ''), off = await nitrileOff(ctx);
+      if (off && /^Left /.test(was)) ctx.say(was);   // (a machine left running: that is what he goes out from, not from the bin)
+      if (off && key) await wshToStand(ctx, key);
     }

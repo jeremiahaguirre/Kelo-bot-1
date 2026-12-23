@@ -50,9 +50,20 @@ function garageModel(key, drawn) {
       });
       // (shown only while a job has them there: a wheel on the machine, the rotor on the arbor, the engine on the hook)
       GARAGE_LOOSE.forEach(n => { if (u[n]) u[n].visible = false; });
+      if (key === 'partswasher' && u.door) Object.assign(u, garageDoorHung(u.door, { x: 1.005, y: 0.025, z: 0.045, beside: PARTSWASHER_BESIDE }));
       const b = garageGlbSize(rec.scene);
       return mmFinish(g, key, { ...u, w: b.w, d: b.d });
     }
+
+// A machine's door on a hinge js/additive.js amDoor turns by its handle (grip: in the door's own space, metres)
+function garageDoorHung(door, grip) {
+      const hinge = new THREE.Group(), turn = new THREE.Group(), leaf = new THREE.Group();
+      hinge.position.copy(door.position); door.parent.add(hinge); hinge.add(turn); turn.add(leaf); leaf.add(door);
+      door.position.set(0, 0, 0);
+      return { doorHinge: hinge, doorTurn: turn, doorLeaf: leaf, doorGrip: grip };
+    }
+const PARTSWASHER_BESIDE = { side: [0.6, 0.72], out: [0.6, 0.22] };   // (js/additive.js AM_DOOR_BESIDE: this door goes on 17 cm past its handle)
+const PARTSWASHER_LOAD = new THREE.Vector3(0, 0.2, 0.42);   // (from its turntable's middle to the near side of what lies on it, units)
 
 const LIFT2 = { x: 12, z: 5.6 }, LIFT4 = { x: 12, z: -4.6 };      // bay 4: the two-post in front, the four-post behind it
 gh({ key: 'lift2', name: 'Two-post lift', short: 'two-post lift', at: { ...LIFT2, ry: 0 }, size: { w: 5.6, h: 5.8, d: 1 }, posts: [{ x: -2.5, z: 0, r: 0.4 }, { x: 2.5, z: 0, r: 0.4 }], skill: 'Using a two-post lift', model: () => twoPostLiftModel(4.5, 1.6), stand: { x: 9.6, z: 7.4 } });
@@ -62,7 +73,7 @@ gh({ key: 'balancer', name: 'Wheel balancer', short: 'wheel balancer', at: { x: 
 gh({ key: 'brakelathe', name: 'Brake lathe', short: 'brake lathe', at: { x: 5.6, z: -11.7, ry: 0 }, size: { w: 1.6, h: 2.1, d: 1 }, skill: 'Turning brake rotors', model: brakeLatheModel });
 gh({ key: 'hoist', name: 'Engine hoist (cherry picker)', short: 'engine hoist', at: { x: 8.1, z: 10.2, ry: Math.PI }, size: { w: 1.6, h: 2.6, d: 2.6 }, skill: 'Pulling engines', model: engineHoistModel });
 gh({ key: 'press', name: 'Hydraulic shop press (20 t)', short: 'shop press', at: { x: 7.7, z: -11.8, ry: 0 }, size: { w: 1.2, h: 2.9, d: 1.1 }, skill: 'Pressing bearings', model: shopPressModel });
-gh({ key: 'partswasher', name: 'Spray-cabinet parts washer', short: 'parts washer', at: { x: 14.0, z: -11.4, ry: 0 }, size: { w: 1.6, h: 2.4, d: 1.5 }, skill: 'Cleaning parts', model: partsWasherModel });
+gh({ key: 'partswasher', name: 'Spray-cabinet parts washer', short: 'parts washer', at: { x: 13.0, z: -11.4, ry: 0 }, size: { w: 1.6, h: 2.4, d: 1.5 }, skill: 'Cleaning parts', model: partsWasherModel });
 gh({ key: 'compressor', name: '80-gallon air compressor', short: 'air compressor', at: { x: -14.6, z: -7.5, ry: Math.PI / 2 }, size: { w: 3, h: 2, d: 1 }, skill: 'Running the air system', model: compressorModel });
 gh({ key: 'airtools', name: 'Air tools: impact wrench, air jack, sandblaster', short: 'air tools', at: { x: 14.95, z: 10.9, ry: -Math.PI / 2 }, size: { w: 1.4, h: 1.7, d: 0.8 }, skill: 'Using air tools', model: airToolsModel });
 gh({ key: 'hallmig', name: 'MIG welder on its cart', short: 'MIG welder', at: { x: 8.1, z: -7.4, ry: Math.PI / 2 }, size: { w: 0.8, h: 1.6, d: 1.6 }, skill: 'MIG and TIG welding', model: migTigModel });
@@ -535,7 +546,16 @@ registerWorkshopMachine({
       at('partswasher', null, async ctx => {
         const u = ctx.model.userData;
         useWorkshopSupply('solvent', 1, 'Parts washer');
-        if (u.door) await garageStep(ctx, () => garageNear(ctx.model), 'Loading the spray cabinet', 2200, k => { u.door.rotation.y = -1.9 * Math.sin(Math.min(1, k * 1.15) * Math.PI); });
+        // (the door by its handle, from beside it, clear of its swing, as the printers' doors: it went through him, his hands on the cabinet's face)
+        if (u.doorTurn) {
+          const S = machineStand(ctx.def), front = async () => { await ctx.walk(S.x, S.z); ctx.face(ctx.def.at.x, ctx.def.at.z); };
+          await amDoor(ctx, u, true);
+          if (indoorTrip.active && ctx.world) await tripWalk([ctx.world(S.x, S.z)]);   // (straight in from beside the door: the floor's plan still had it half open, and he went all the way round)
+          await front();
+          await garageStep(ctx, Object.assign(() => u.basket.getWorldPosition(new THREE.Vector3()).add(PARTSWASHER_LOAD), { still: true }), 'Loading the spray cabinet', 2200);
+          await amDoor(ctx, u, false);
+          await front();
+        }
         await machineStep(ctx, 'Washing the parts in the spray cabinet', 3500, (k, t) => { if (u.basket) u.basket.rotation.y = t * 0.6; else if (u.brush) u.brush.rotation.z = 0.8 + Math.sin(t * 9) * 0.3; }, 'Hot wash on the timer.');
         machineSkill('partswasher', 3);
         return true;

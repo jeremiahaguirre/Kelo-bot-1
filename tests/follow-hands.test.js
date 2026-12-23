@@ -9,7 +9,7 @@ function faded(state, post = 0.24) {
     fcamFadeLook: 0, fcamOpened: new Map(), fcamFades: new Map(), begun: [], fcamView: { p: { x: 0, y: 2.4, z: 4 } }, camera: { fov: 56, aspect: 16 / 9 }, fcamPivot: { x: 0, y: 1.9, z: 0 }, fcamFadeable: () => true, fcamFadeEnd() {} });
   // (a post 0.12 thick, upright, at x 0.24 and z 2: the ray's way across that depth says whether it is met)
   ctx.keloGroup = { position: { x: 0, y: 0, z: 0 } };
-  vm.runInContext(`var fcamNear = [{ o: 'post', solid: true, box: [${post} - 0.06, 0, 1.94, ${post} + 0.06, 4, 2.06] }], fcamMeshHit = (c, P, d, lo, hi) => { const t = (2 - P.z) / d.z, x = P.x + d.x * t; return t > lo && t < hi && Math.abs(x - ${post}) < 0.06 ? t : Infinity; }, fcamFadeStart = o => { begun.push(o); };\n` + src.slice(a, b), ctx);
+  vm.runInContext(`var fcamFadeKin = () => null, fcamNear = [{ o: 'post', solid: true, box: [${post} - 0.06, 0, 1.94, ${post} + 0.06, 4, 2.06] }], fcamMeshHit = (c, P, d, lo, hi) => { const t = (2 - P.z) / d.z, x = P.x + d.x * t; return t > lo && t < hi && Math.abs(x - ${post}) < 0.06 ? t : Infinity; }, fcamFadeStart = o => { begun.push(o); };\n` + src.slice(src.indexOf('function fcamFadeKeep('), src.indexOf('function fcamFadeEnd(')) + src.slice(a, b), ctx);
   vm.runInContext('fcamFadeStep({ x: 0, y: 1.9, z: 0 }, 0.016)', ctx); return Array.from(ctx.begun);
 }
 test('a post before his hands fades while he works, and not while he only walks by', () => {

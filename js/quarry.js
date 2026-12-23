@@ -413,7 +413,10 @@ function quarryBuild3D() {
         box(M.steel, 28.8, 0.1, 4.8, W.x, wy + 0.3, W.z, 'Weighbridge deck', Math.PI / 2);
         quarryScale = { x: W.x, z: W.z, y: wy };
         const sign = typeof makeSignMesh === 'function' ? makeSignMesh('KELO-1 STONE QUARRY', { bg: '#78350f', fg: '#ffffff', width: 7, height: 1.2 }) : null;
-        if (sign) { sign.position.set(W.x - 10, wy + 4.2, W.z + 5); quarryGroup.add(sign); }
+        if (sign) {   // (on two posts: it hung in the air)
+          sign.position.set(W.x - 10, wy + 4.2, W.z + 5); quarryGroup.add(sign);
+          [-2.9, 2.9].forEach(dx => { const x = W.x - 10 + dx, y = gy(x, W.z + 4.92) - 0.2, h = wy + 4.75 - y; box(M.steel, 0.16, h, 0.12, x, y + h / 2, W.z + 4.92); });
+        }
         quarryShowStock();
       }
       if (quarryObs.length) {

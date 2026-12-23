@@ -853,6 +853,28 @@ function fcamFadeStart(o) {
   try { if (target !== was) renderer.setRenderTarget(target); renderer.compileAsync(probe, camera, scene).then(done, done); } catch (e) { done(); }
   finally { if (renderer.getRenderTarget() !== was) renderer.setRenderTarget(was); }
 }
+// A machine's look (js/machinelooks.js) is one mesh for every material: all of the part goes together, or its top was left standing in the air over a
+// body that had faded. (a few a look: the rest wait, and none shows before all are ready)
+const FCAM_KIN_A_LOOK = 6;
+function fcamFadeKin(o) {
+  if (!o.userData || !o.userData.mlLook || !o.parent) return null;
+  const kin = [];
+  o.parent.traverse(q => { if (q.isMesh && q.visible && q.geometry && q.geometry.attributes.position && q.geometry.attributes.position.count && fcamFadeable(q)) kin.push(q); });
+  return kin;
+}
+function fcamFadeKinStep(kin) {
+  let n = 0;
+  for (const q of kin) { const f = fcamFades.get(q); if (f) { f.hold = FCAM_FADE_HOLD_S; f.kin = kin; } else if (n < FCAM_KIN_A_LOOK) { n++; fcamFadeStart(q); fcamFades.get(q).kin = kin; } }
+}
+const fcamKinReady = kin => kin.every(q => { const f = fcamFades.get(q); return f && f.ready; });
+// It stays faded, or begins to, with all that goes with it: 1 when that is a new one
+function fcamFadeKeep(o, now) {
+  const f = fcamFades.get(o), kin = f ? f.kin : fcamFadeKin(o);
+  if (kin) { if (kin.look === now) return 0; kin.look = now; fcamFadeKinStep(kin); return f ? 0 : 1; }
+  if (f) { f.hold = FCAM_FADE_HOLD_S; return 0; }
+  if (!fcamFadeable(o)) return 0;
+  fcamFadeStart(o); return 1;
+}
 function fcamFadeEnd(o, f) {
   if (o.material === f.copy) o.material = f.own;
   [].concat(f.copy).forEach(m => m.dispose());
@@ -930,7 +952,7 @@ function fcamFadeStep(T, dt) {
     let begun = 0;
     const close = fcamCloseSet, soon = lead(1); close.clear(); fcamCarried();
     fcamCloseBy(V.p, fcamPivot, close); fcamCloseBy(soon, { x: soon.tx, y: fcamPivot.y, z: soon.tz }, close);
-    for (const c of close) if (!fcamWorksWith(c)) { const f = fcamFades.get(c.o); if (f) f.hold = FCAM_FADE_HOLD_S; else if (c.solid && begun < 2 && fcamFadeable(c.o)) { begun++; fcamFadeStart(c.o); } }
+    for (const c of close) if (!fcamWorksWith(c) && (fcamFades.has(c.o) || (c.solid && begun < 2))) begun += fcamFadeKeep(c.o, now);
     V.fadeWas = { at: now, p: { ...V.p }, t: { x: T.x, z: T.z } };
     for (const [dy, near, ahead, hand] of [[0.35, 0.7, 0], [-0.3, 0.7, 0], [-1.1, 0.8, 0], [0.35, 0.7, 1], [-0.3, 0.7, 1], ...fcamHands()]) {
       const P = lead(ahead); if (hand) { P.tx = hand.x; P.tz = hand.z; }
@@ -945,8 +967,7 @@ function fcamFadeStep(T, dt) {
         if (!f && !c.solid) continue;
         if ((hand || c.box[4] < keloGroup.position.y + FCAM_LOW) && fcamWorksWith(c)) continue;   // (one that is higher than his chest may hide all of him: that still fades for the line to himself)
         if (!(fcamMeshHit(c, P, d, 0, L - near) < Infinity)) continue;
-        if (f) f.hold = FCAM_FADE_HOLD_S;
-        else if (fcamFadeable(c.o)) { begun++; fcamFadeStart(c.o); }
+        begun += fcamFadeKeep(c.o, now);
       }
     }
   }
@@ -957,7 +978,7 @@ function fcamFadeStep(T, dt) {
     f.hold -= dt;
     const out = f.hold > 0;
     if (o.material !== f.copy && o.material !== f.own) { [].concat(f.copy).forEach(m => m.dispose()); fcamFades.delete(o); continue; }   // (something else dressed it anew)
-    if (!f.ready) { if (!out) f.hold = 0; continue; }
+    if (!f.ready || (f.kin && f.k <= 0 && out && !fcamKinReady(f.kin))) { if (!out) f.hold = 0; continue; }
     f.k = Math.max(0, Math.min(1, f.k + (out ? dt / FCAM_FADE_OUT_S : -dt / FCAM_FADE_BACK_S)));
     if (f.k <= 0 && !out) { fcamFadeEnd(o, f); continue; }
     if (o.material !== f.copy) o.material = f.copy;

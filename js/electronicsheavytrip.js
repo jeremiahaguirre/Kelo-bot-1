@@ -17,7 +17,7 @@ const HVY_TRIP = {
   reflow: { up: { x: 5.54, z: 4.41, ry: 0 }, leg: 1, by: [['back', -1.1, 1.45], ['right', 0, 2.2], ['left', 0, 5]], wait: 2.9, out: 3.3, gate: true,
     room: { l: { far: 0.25, put: [0.62, 0] }, r: { far: 0.55, inward: 0.3, put: [-0.30, 0.52] } } }
 };
-const HT = { hold: 0.26, hip: 0.32, hipBack: -0.04, tug: 0.415, hook: 0.44, wheel: 0.15, face: 0.42, lid: 0.425, lidZ: -0.10, upright: -0.98, pace: 1.1, drag: 1.3, carry: 0.74, ahead: 0.36 };
+const HT = { hold: 0.26, hip: 0.31, hipBack: -0.04, tug: 0.415, hook: 0.44, wheel: 0.15, face: 0.42, lid: 0.425, lidZ: -0.10, upright: -0.98, pace: 1.1, drag: 1.3, carry: 0.74, ahead: 0.36 };
 const HVY_ASIDE = { f: 'lift', x: 7.05, z: 5.3, h: Math.PI };
 // Floor 1's clear ways between the kit's place and the elevator: west of the swarf bin (x 2.3 to 2.9, z -4.9 to -4.3) or north of it
 const HVY_WAYS = {
@@ -113,6 +113,7 @@ function hvyCircles(floor) {
         const p = hvyKitAt(n);
         if (hvyHeld[n] || !on(p.f)) return;
         const d = hvyDir(p.h), row = n === 'tug' ? [-0.3, 0.05] : n === 'jack' ? [0] : [-0.45, 0, 0.45, 0.62 + (p.q || 0)], r = n === 'tug' ? 0.40 : n === 'jack' ? 0.17 : 0.18;
+        if (n === 'jack' && p.yaw) { const v = hvyDir(p.h + p.yaw); [0.35, 0.6, 0.85].forEach(k => put(p.x + v.x * k * WSH_U, p.z + v.z * k * WSH_U, 0.05 * WSH_U, p.f, "the toe jack's lever")); }
         row.forEach(k => put(p.x + d.x * k * WSH_U, p.z + d.z * k * WSH_U, r * WSH_U, p.f, n === 'tug' ? 'the tug' : n === 'jack' ? 'the toe jack' : 'the skates'));
       });
       return out;
@@ -173,7 +174,8 @@ async function hvyTow(ctx, n, via, to) {
         const len = hvyGrip(n, p), sd = HT.hip * WSH_U, bk = HT.hipBack * WSH_U;
         free();
         const g0 = hvyDir(p.h), hip = { x: p.x + g0.x * (len + bk) + g0.z * sd, z: p.z + g0.z * (len + bk) - g0.x * sd };
-        await tripWalk([siteToWorld(ctx.site, hip.x + g0.z * 0.5, hip.z - g0.x * 0.5, wsFloorY(workshopTrip.floor)), siteToWorld(ctx.site, hip.x, hip.z, wsFloorY(workshopTrip.floor))], 0.8);
+        // (wide round the crossbar's end)
+        await tripWalk([[0.55, 0.3], [0, 0.3], [0, 0]].map(([a, b]) => siteToWorld(ctx.site, hip.x + g0.x * a + g0.z * b, hip.z + g0.z * a - g0.x * b, wsFloorY(workshopTrip.floor))), 0.8);
         await hvyFace(ctx, p.h);
         free = wshHands(hvyBehind(n)); await tripPause(600);
         const B = { x: p.x, z: p.z };
@@ -379,8 +381,14 @@ async function hvyNextStep(ctx) {
       ['l', 'r', 'tug'].forEach(n => { if (K(n).f === 'lift') lineRecord().kit[n].f = 1; });
       if (lineRecord().kit.tug && !lineRecord().kit.l && !lineRecord().kit.r) {
         // (turned round on the platform, then before him all the way)
-        const H = HVY_HOME.tug, t = K('tug'), m = { ...t, x: 6.2, z: 3.8 }, a = hvyTurns([{ ...t }, m, { ...m, h: t.h - hvyTurnBy(0, t.h) }]);
-        await hvyPushTug(ctx, a.concat(hvyTugWay(a[a.length - 1], [...HVY_WAYS.home.tug, [H.x, H.z]], H.h).slice(1))); hvyKitSet('tug', null); return true;
+        // (the jack off its lid where there is room beside it: at its place he stood in the pallet truck's forks for it)
+        const H = HVY_HOME.tug, t = K('tug'), W = HVY_WAYS.home.tug, E = W[W.length - 1];
+        if (Math.hypot(t.x - E[0], t.z - E[1]) > 0.1) {
+          const m = { ...t, x: 6.2, z: 3.8 }, a = hvyTurns([{ ...t }, m, { ...m, h: t.h - hvyTurnBy(0, t.h) }]);
+          await hvyPushTug(ctx, a.concat(hvyTugWay(a[a.length - 1], W, H.h).slice(1))); return true;
+        }
+        if (K('jack').f === 'tug') { const J = HVY_HOME.jack; await hvyJackCarry(ctx, { ...J, home: true }, { x: J.x + 0.60 * WSH_U, z: J.z }); hvyKitSet('jack', { ...J, at: { x: J.x + 0.60 * WSH_U, z: J.z } }); return true; }
+        await hvyPushTug(ctx, hvyTugWay(t, [[H.x, H.z]], H.h)); hvyKitSet('tug', null); hvyKitSet('jack', null); return true;
       }
       for (const n of ['l', 'r']) if (lineRecord().kit[n]) { await hvyPushPair(ctx, n); return true; }
       if (K('jack').f !== 1 || lineRecord().kit.jack) { const H = HVY_HOME.jack; await hvyJackCarry(ctx, { ...H, home: true }, { x: H.x + 0.60 * WSH_U, z: H.z }); }

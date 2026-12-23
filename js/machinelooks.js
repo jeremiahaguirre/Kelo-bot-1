@@ -5,9 +5,9 @@
 // The file is in metres round the machine's spot on the floor, its meshes named <part>__<material>__<0|1 small>: a part of userData (a door, the
 // recoater...) or 'body'. Each is laid into its part's own space where the part rests, so a machine stretched to its size shows it unstretched.
 const ML_DIR = 'assets/models/workshop/machines/';
-const ML_KEYS = new Set(['dmls', 'sls', 'ebm', 'mjf', 'mjfstation', 'binder', 'polyjet', 'depowder', 'beadblast', 'furnace', 'edm', 'haasvs1', 'haasvs3', 'taurus', 'avid4896', 'avid60120', 'altmill', 'shopsaber', 'laguna', 'dust', 'printbench', 'fdm', 'sla', 'dlp', 'msla', 'wash', 'cure', 'waterjet', 'ded', 'lom', 'bandsaw', 'laser', 'glassfurnace', 'gloryhole', 'annealer', 'marver', 'glassbench', 'pipewarmer']);
+const ML_KEYS = new Set(['dmls', 'sls', 'ebm', 'mjf', 'mjfstation', 'binder', 'polyjet', 'depowder', 'beadblast', 'furnace', 'edm', 'haasvs1', 'haasvs3', 'taurus', 'avid4896', 'avid60120', 'altmill', 'shopsaber', 'laguna', 'dust', 'printbench', 'fdm', 'sla', 'dlp', 'msla', 'wash', 'cure', 'waterjet', 'ded', 'lom', 'bandsaw', 'laser', 'glassfurnace', 'gloryhole', 'annealer', 'marver', 'glassbench', 'pipewarmer', 'glasstools', 'glassbins', 'glasssafety', 'fumehood', 'partswasher', 'hallmig']);
 // (made, but not shown to Jeremiah yet: they go into ML_KEYS with his yes. scripts/look-views.cjs and the tests put them in for themselves)
-const ML_NEXT = ['glasstools', 'glassbins', 'glasssafety', 'fumehood', 'partswasher', 'hallmig'];
+const ML_NEXT = [];
 // (the desktop machines' files stand on their bench's top, js/additive.js DESK; the laser cutter is still drawn a unit to the metre, 62 %: floor 2 gets its real sizes in one go)
 const ML_FIT = { laser: { s: 1, y: 0 } }; ['fdm', 'sla', 'dlp', 'msla', 'wash', 'cure'].forEach(k => { ML_FIT[k] = { s: 1.6, y: 1.28 }; });
 const ML_TURNS = ['gauge'];      // (small parts that turn in place: they get a frame of their own that is not stretched)

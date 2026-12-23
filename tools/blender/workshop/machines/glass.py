@@ -366,9 +366,9 @@ def glasssafety():
     for s in (-1, 1):                                                                    # didymium glasses, their rose panes, hung by the bridge
         ring(.33+s*.032, 1.290, -.012, .021, .026, .006, 'black', 20); cyl((.33+s*.032, 1.290, -.010), (.33+s*.032, 1.290, -.007), .0225, 'amberGlass', seg=20, fine=False); tube([(.33+s*.058, 1.294, -.008), (.33+s*.060, 1.290, -.040), (.33+s*.055, 1.270, -.066)], .003, 'black', 6, .02, fine=False)
     tube([(.33-.012, 1.300, -.009), (.33, 1.312, -.009), (.33+.012, 1.300, -.009)], .004, 'black', 6, .01, fine=False)
-    # his long aramid gloves, the pair he wears at the furnace (assets/models/items/heat-gloves.glb), each by its loop, limp from its own weight: the one shows its palm, its fingers fallen forward, the other its back
+    # his long aramid gloves, the pair he wears at the furnace (assets/models/items/heat-gloves.glb), each by its loop, limp from its own weight: a left and a right, thumbs apart, the one with its fingers fallen further forward
     for x in (-.365, -.165): cyl((x, 1.362, B-.004), (x, 1.366, .004), .0045, 'steel', seg=10, fine=False); cyl((x, 1.366, .003), (x, 1.380, .009), .0045, 'steel', seg=10, fine=False); ball(x, 1.381, .009, .0062, 'steel', fine=False); cyl((x, 1.362, B), (x, 1.362, B+.003), .013, 'steel', seg=16, fine=False)
-    hung(1, -.365, 1.334, -.026, True, .50, -4, .007, .6); hung(-1, -.165, 1.330, -.028, False, .16, 5, .009, 2.1)
+    hung(1, -.365, 1.334, -.026, True, .50, -4, .007, .6); hung(-1, -.165, 1.330, -.028, True, .22, 5, .009, 2.1)
     # first aid
     box(.30, .52, .55, .73, B-.002, .010, 'green', .012, 2); box(.298, .522, .637, .643, B, .0115, 'dark', 0); cbox(.41, .643, .012, .05, .022, .010, 'steel', .002, fine=False); cbox(.41, .690, .0105, .060, .018, .002, 'white', 0, fine=False); cbox(.41, .690, .0105, .018, .060, .002, 'white', 0, fine=False)
 def hung(side, x, y, z, palm, curl, lean, slack, seed):

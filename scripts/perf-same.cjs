@@ -33,15 +33,20 @@ async function open(site, first) {
 // He walks: in the town to and fro between two spots, in a building from machine to machine; the camera is a visitor's there
 async function begin(page, area) {
   if (area === 'town') { await holdArea(page, 'town'); return page.evaluate(() => { const E = [{ x: -14, z: 4 }, { x: 17, z: 5 }]; let i = 0; state.isBusy = true; state.currentLocKey = 'custom'; state.botPos = { ...E[1] }; state.targetPos = { ...E[0] }; window.__iv = setInterval(() => { if (Math.hypot(state.targetPos.x - state.botPos.x, state.targetPos.z - state.botPos.z) < 1.5) { i = 1 - i; state.targetPos = { ...E[i] }; } }, 200); }); }
+  // (he stands in his house by the bed, the camera in the room; or out in the north yard or on the farm, the camera over it)
+  if (/^(house|northyard|farm)$/.test(area)) { if (area !== 'house') await holdArea(page, area); return page.evaluate(area => { const L = area === 'house' ? TOWN_LOCATIONS.bed : area === 'farm' ? { x: SITE.farmSites[0].minX, z: SITE.farmSites[0].minZ } : { x: (SITE.northYard.minX + SITE.northYard.maxX) / 2, z: SITE.northYard.maxZ };
+    const h1 = window.__hold1; window.__hold1 = () => { h1(); state.isBusy = true; state.botPos = { x: L.x, z: L.z }; state.targetPos = { ...state.botPos }; };
+    if (area === 'house') exploreCameraUpdate = () => { const q = keloGroup.position; camera.position.set(q.x + 2.2, q.y + 3, q.z + 3); controls.target.set(q.x, q.y + 1.2, q.z); camera.lookAt(q.x, q.y + 1.2, q.z); return true; };
+    return area + ' ' + L.x.toFixed(1) + ',' + L.z.toFixed(1); }, area); }
   // held: he stands still with nothing in his hands and works (ws3: Workshop floor 3, weld: floor 1 at the welding table, hall: the garage hall), the camera at one place
-  if (/^(ws3|weld|hall)$/.test(area)) return page.evaluate(async area => {
+  if (/^(ws2|ws3|weld|hall)$/.test(area)) return page.evaluate(async area => {
     buildWorkshop3D(); if (area === 'hall') { buildGarageHall3D(); hallMachinesBuild(); }
-    state.isPracticing = true; state.isBusy = true; const S = area === 'hall' ? garageHallSite() : workshopSite(), f = area === 'ws3' ? 3 : 1, y = area === 'hall' ? HALL_FLOOR_Y : f === 3 ? WS_F3 : WS_F1;
-    const d = area === 'weld' && WORKSHOP_MACHINES.migtig, w = d && machineStand(d), at = area === 'ws3' ? [-2.5, 0] : d ? [w.x, w.z] : [12, -10.0], p = siteToWorld(S, at[0], at[1], y), G = S.group;
+    state.isPracticing = true; state.isBusy = true; const S = area === 'hall' ? garageHallSite() : workshopSite(), f = /^ws/.test(area) ? +area[2] : 1, y = area === 'hall' ? HALL_FLOOR_Y : [WS_F1, WS_F2, WS_F3][f - 1];
+    const d = area === 'weld' && WORKSHOP_MACHINES.migtig, w = d && machineStand(d), at = area === 'ws3' ? [-2.5, 0] : area === 'ws2' ? [.3, 2.5] : d ? [w.x, w.z] : [12, -10.0], p = siteToWorld(S, at[0], at[1], y), G = S.group;
     state.botPos = { x: p.x, z: p.z }; state.targetPos = { ...state.botPos };
     const sit = () => { state.isBusy = true; Object.assign(indoorTrip, { active: true, site: S, pos: { ...p }, rotY: Math.PI, path: null, pose: null, cutLevel: f - 1 }); if (area === 'hall') hallTrip.active = true; else { workshopTrip.active = true; workshopTrip.floor = f; } };
     sit(); const h1 = window.__hold1; window.__hold1 = () => { h1(); sit(); };
-    const E = area === 'ws3' ? [[0, y + 2.6, 4.5], [-4, y + 1.1, -4.5]] : area === 'hall' ? [[4, y + 4, 2], [8, y + 1.2, -11]] : [[at[0] + 4.5, y + 3, at[1] + 5], [at[0], y + 1.2, at[1]]];
+    const E = area === 'ws2' ? [[.3, y + 2.6, 7], [.3, y + 1.1, 0]] : area === 'ws3' ? [[0, y + 2.6, 4.5], [-4, y + 1.1, -4.5]] : area === 'hall' ? [[4, y + 4, 2], [8, y + 1.2, -11]] : [[at[0] + 4.5, y + 3, at[1] + 5], [at[0], y + 1.2, at[1]]];
     const a = G.localToWorld(new THREE.Vector3(...E[0])), b = G.localToWorld(new THREE.Vector3(...E[1]));
     exploreCameraUpdate = () => { camera.position.copy(a); controls.target.copy(b); camera.lookAt(b); return true; };
     return area + ' at ' + at.map(v => v.toFixed(1));

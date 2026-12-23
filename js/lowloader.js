@@ -248,7 +248,7 @@ function llDrawnNear(v, x, z, r, make) {
     }
 function articRoute(v, A, from, goal, opts = {}) { return articAtOnce(articRouteJob(v, A, from, goal, opts)); }
 // The same route a few milliseconds a frame (js/vehicles.js driveVehicle): in one go it held the picture 100 to 200 ms
-const articRouteSlow = (v, A, from, goal, opts = {}) => articInSlices(articRouteJob(v, A, from, goal, opts));
+let articRouteSlow = (v, A, from, goal, opts = {}) => articInSlices(articRouteJob(v, A, from, goal, opts));
 const ARTIC_SLICE_MS = 6;
 function articAtOnce(job) { let q; do { q = job.next(); } while (!q.done); return q.value; }
 async function articInSlices(job) {
@@ -259,6 +259,36 @@ async function articInSlices(job) {
         if (q.done) return q.value;
         await new Promise(done => (typeof requestAnimationFrame === 'function' && !(typeof document !== 'undefined' && document.hidden) ? requestAnimationFrame(() => done()) : setTimeout(done, 16)));
       }
+    }
+// Is the rig's whole body clear when it is driven along these points (js/vehicles.js articFollowPts: the next one taken from 8 units off)? Driven
+// through here, tractor and trailer: on a curve the nose swings out and the trailer cuts in, further than the band beside the line knew. (The
+// loaded rig was held with its nose at the Workshop's east corner, or drew its trailer through it.) clear(x, z): room for a round as wide
+const LL_ROUND = 2.35;   // units: rounds 2.4 apart along its middle cover it
+function* articBodyClear(v, A, from, pts, clear) {
+      const m = typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[v.id] : null, ax = m && m.userData && m.userData.llAxle, U = LL_U, Lt = (LL_KINGPIN - llTrackX(v)) * U, ds = 0.8;
+      let { x, z, h } = from, went = 0, n = 0;
+      const pin = () => [x + Math.sin(h) * LL_KINGPIN * U, z + Math.cos(h) * LL_KINGPIN * U];
+      let [kx, kz] = pin(), bx = kx - Math.sin(h) * Lt, bz = kz - Math.cos(h) * Lt;
+      if (ax && Math.hypot(ax.x - kx, ax.z - kz) < Lt * 1.5) { bx = ax.x; bz = ax.z; }
+      const front = [], back = [];
+      for (let a = 3.8 * U - 1.2; a > LL_DECK_FRONT * U; a -= 2.4) front.push(a);
+      for (let a = (LL_KINGPIN - LL_DECK_FRONT) * U + 1.2, e = (LL_KINGPIN - llDeckRear(v)) * U - 1.2; ; a += 2.4) { back.push(Math.min(a, e)); if (a >= e) break; }
+      for (const wp of pts) {
+        for (let g = 0; Math.hypot(wp.x - x, wp.z - z) >= 8; g++) {
+          if (g > 400) return false;   // (it circles round the point and never gets there)
+          const d = Math.atan2(wp.x - x, wp.z - z) - h, turn = ds / A.turnR;
+          h += Math.max(-turn, Math.min(turn, Math.atan2(Math.sin(d), Math.cos(d))));
+          x += Math.sin(h) * ds; z += Math.cos(h) * ds; went += ds;
+          [kx, kz] = pin();
+          const L = Math.hypot(kx - bx, kz - bz) || 1, ux = (kx - bx) / L, uz = (kz - bz) / L;
+          bx = kx - ux * Lt; bz = kz - uz * Lt;
+          if (++n % 24 === 0) yield;
+          if (went < 6) continue;   // (where it stands is its own room)
+          for (const a of front) if (!clear(x + Math.sin(h) * a, z + Math.cos(h) * a)) return false;
+          for (const a of back) if (!clear(kx - ux * a, kz - uz * a)) return false;
+        }
+      }
+      return true;
     }
 function* articRouteJob(v, A, from, goal, opts = {}) {
       const R = A.turnR * 1.15, D = Math.hypot(goal.x - from.x, goal.z - from.z);
@@ -298,13 +328,28 @@ function* articRouteJob(v, A, from, goal, opts = {}) {
           return open(p.x, p.z) && open(p.x - k * Math.sin(th) * c, p.z + k * Math.cos(th) * c, A.planWidth / 2 + c);
         });
       };
+      // (the first way whose line is clear, but not all of the rig on it: taken where there is no better one, as before; `tight`)
+      let first = null;
+      const rounds = new Map(), whole = v.kind === 'lowloader' && typeof A.corners === 'function';
+      const fits = (x, z) => {
+        const k = Math.round(x * 2) * 100003 + Math.round(z * 2);
+        let r = rounds.get(k);
+        if (r === undefined) { r = !(typeof drvBadGround === 'function' && drvBadGround(x, z)) && !near.some(o => obstacleProbe(o, x, z).d < LL_ROUND) && !extra.some(o => obstacleProbe(o, x, z).d < LL_ROUND) && !llDrawnNear(v, x, z, LL_ROUND); rounds.set(k, r); }
+        return r;
+      };
+      const take = function* (pts, note) {
+        const ok = !whole || (yield* articBodyClear(v, A, from, pts, fits));
+        if (!ok) { if (!first) first = { pts, note }; return false; }
+        if (typeof maintNote === 'function') maintNote('artic-route', note);
+        return true;
+      };
       const why = [];
       for (const word of dubinsWords(from, goal, R)) {
         yield;
         if (word.len > 3 * D + (2 * Math.PI + 4) * R) { why.push(word.w + ':long'); continue; }
         if (clear(from, word)) {
-          if (typeof maintNote === 'function') maintNote('artic-route', { word: word.w, len: +word.len.toFixed(1) });
-          return dubinsSample(from, word, R, 8);
+          const pts = dubinsSample(from, word, R, 8);
+          if (yield* take(pts, { word: word.w, len: +word.len.toFixed(1) })) return pts;
         }
         why.push(word.w);
       }
@@ -326,9 +371,10 @@ function* articRouteJob(v, A, from, goal, opts = {}) {
         if (c.len > 3 * D + 4 * Math.PI * R) break;
         yield;
         if (!clear(from, c.w1) || !clear(c.mid, c.w2)) continue;
-        if (typeof maintNote === 'function') maintNote('artic-route', { word: c.w1.w + '+' + c.w2.w, via: [Math.round(c.mid.x), Math.round(c.mid.z)], len: +c.len.toFixed(1) });
-        return dubinsSample(from, c.w1, R, 8).concat(dubinsSample(c.mid, c.w2, R, 8));
+        const pts = dubinsSample(from, c.w1, R, 8).concat(dubinsSample(c.mid, c.w2, R, 8));
+        if (yield* take(pts, { word: c.w1.w + '+' + c.w2.w, via: [Math.round(c.mid.x), Math.round(c.mid.z)], len: +c.len.toFixed(1) })) return pts;
       }
+      if (first) { if (typeof maintNote === 'function') maintNote('artic-route', { ...first.note, tight: true }); first.pts.tight = true; return first.pts; }
       if (typeof maintNote === 'function') maintNote('artic-route-none', { to: [+goal.x.toFixed(1), +goal.z.toFixed(1)], why, tried: Math.min(cands.length, 900) });
       return [];
     }
@@ -366,8 +412,9 @@ function* articLeadInJob(v, A, from, route, minErr) {
         const p = at(s), q = at(s + 8);
         if (!p || !q) break;
         const lead = yield* articRouteJob(v, A, from, { x: p.x, z: p.z, h: Math.atan2(q.x - p.x, q.z - p.z) });
-        if (lead.length && (!best || lead.length * 8 - s < best.lead.length * 8 - best.s)) best = { lead, s, p };
-        if (lead.length && lead.length * 8 < s * 2.2) break;
+        // (one the whole rig fits along before a shorter one it does not)
+        if (lead.length && (!best || (best.lead.tight && !lead.tight) || (Boolean(best.lead.tight) === Boolean(lead.tight) && lead.length * 8 - s < best.lead.length * 8 - best.s))) best = { lead, s, p };
+        if (lead.length && !lead.tight && lead.length * 8 < s * 2.2) break;
       }
       if (best) {
         const { lead, s, p } = best;
@@ -1152,6 +1199,7 @@ async function llTransportRun(v, to, job) {
 // for a 15.4 m rig: live, the rig sent into the park stuck on its run-in, beside the workshop and south of the park.
 const LL_LOAD_REACH = 72;
 const LL_LOAD_ARTIC = typeof LL_ARTIC !== 'undefined' && LL_ARTIC ? Object.assign({}, LL_ARTIC, { planWidth: LL_ARTIC.planWidth * 2 }) : null;
+const LL_TIGHT_COST = 400;   // (a place the rig only gets to along a way it does not wholly fit: the last choice)
 var llLoadPlaceMaxMs = 0;   // (the longest single route check, for the live measure)
 // With a destination: as a driver loads for the road, the rig should already face its way out. A rig that would
 // set off away from the destination pays LL_TURN_COST more (up to that, scaled by how far round it would have to
@@ -1213,12 +1261,12 @@ async function llLoadPlace(v, ll, dest, look = true) {
       // route's length: its points are 8 units apart
       // (the machine is driven to its place before the rig comes: planned with it standing there, not where it is
       // now. Live, a route planned past its old spot was shut by it at the new one: 'artic-route-none' at the cab)
-      const routeLen = (q, c) => {
+      const routeLen = async (q, c) => {
         if (!route) return 1;
         const hx = Math.cos(c.rotY || 0), hz = -Math.sin(c.rotY || 0), r = (vb.half || 1.5 * HV_U), at = [];
         for (let t = -vb.len / 2; t <= vb.len / 2 + 1e-6; t += r) at.push({ x: c.x + hx * ((vb.cx || 0) + t), z: c.z + hz * ((vb.cx || 0) + t), r });
-        const pts = articRoute(ll, LL_LOAD_ARTIC, { x: ll.x, z: ll.z, h: (ll.rotY || 0) + Math.PI / 2 }, { x: q.via.x, z: q.via.z, h: q.face + Math.PI / 2 }, { skip: v.id, extra: at });
-        return pts.length ? pts.length * 8 : false;
+        const pts = await articRouteSlow(ll, LL_LOAD_ARTIC, { x: ll.x, z: ll.z, h: (ll.rotY || 0) + Math.PI / 2 }, { x: q.via.x, z: q.via.z, h: q.face + Math.PI / 2 }, { skip: v.id, extra: at });
+        return pts.length ? pts.length * 8 + (pts.tight ? LL_TIGHT_COST : 0) : false;
       };
       // The place with the least rig route plus twice the machine's own drive to it: a long winding route for the rig
       // into a tight corner (live: 198 u into the machine park, clipping the workshop's corner) loses to a short one in
@@ -1249,7 +1297,7 @@ async function llLoadPlace(v, ll, dest, look = true) {
         if (best && c.lb >= best.cost) break;
         // (a frame between route checks: they are tens to hundreds of ms each)
         const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
-        const L = routeLen(c.q, c);
+        const L = await routeLen(c.q, c);
         if (typeof performance !== 'undefined') llLoadPlaceMaxMs = Math.max(llLoadPlaceMaxMs, performance.now() - t0);
         if (typeof keloNextFrame === 'function' && cands.length > 1) await keloNextFrame();
         if (L !== false && (!best || L + 2 * c.r + c.t < best.cost)) best = { x: c.x, z: c.z, rotY: c.rotY, back: c.back, move: c.move, cost: L + 2 * c.r + c.t };

@@ -685,7 +685,7 @@ function solidTileWhat(i, j, own) {   // the still things over a tile
       const T = SOLID_YARD.TILE, C = SOLID.CELL, out = new Set();
       for (let a = Math.floor(i * T / C); a < (i + 1) * T / C; a++) for (let b = Math.floor(j * T / C); b < (j + 1) * T / C; b++) {
         const s = solid.grid.get(a * 100003 + b);
-        if (s) for (const r of s) if (!out.has(r) && (solid.frames - r.moved > SOLID_YARD.STILL || solidYard.known.has(r) || solidYard.doors.size && solidDoor(r.o) || (solid.frames - r.moved > 8 && solidVehicle(r.o))) && !solidDoorLets(r) && solidShown(r.o) && !solidIsOwn(r.o, own)) out.add(r);
+        if (s) for (const r of s) if (!out.has(r) && (solid.frames - r.moved > SOLID_YARD.STILL || solidYard.known.has(r) || solidYard.doors.size && solidDoor(r.o) || (solid.frames - r.moved > 8 && solidVehicle(r.o))) && !solidDoorLets(r) && solidShown(r.o) && !solidIsOwn(r.o, own) && !(solid.inOf && solid.inOf.has(solidModel(r.o)))) out.add(r);   // (what he stands in: as in solidAround)
       }
       return out;
     }
@@ -739,7 +739,7 @@ function solidYardClear() {
       if (solidYard.put) { worldObstacles = worldObstacles.filter(o => !o.drawn); solidYard.put = 0; }
     }
 function* solidYardSteps(p) {
-      const T = SOLID_YARD.TILE, Y = solidYard, own = solidOwn().concat(solid.inOf ? [...solid.inOf] : []);
+      const T = SOLID_YARD.TILE, Y = solidYard, own = solidOwn();
       if (typeof vehicleMeshes !== 'undefined') { const boxed = new Set(worldObstacles.map(o => o.parkedMachine)); for (const id in vehicleMeshes) if (vehicleMeshes[id] && boxed.has(id)) own.push(vehicleMeshes[id]); }   // (parked heavy machines have boxes of their own, js/machinepark.js; a farm tractor, a car or a bicycle has none and is drawn in here)
       let changed = false; const next = new Map();
       for (const [k, t] of Y.tiles) { if (Math.hypot((t.i + 0.5) * T - p.x, (t.j + 0.5) * T - p.z) < SOLID_YARD.FAR) next.set(k, t); else if (t.list.length) changed = true; }

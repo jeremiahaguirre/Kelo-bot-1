@@ -73,6 +73,11 @@ test('an old save in which he stands in a heap: his planner does not count that 
   for (let x = 3; x > 0.3; x -= 0.05) at(x);
   l = plan(); assert.ok(l.some(o => o.x < 6), 'out of it, it is a wall again');
 });
+test('in one part of a big machine: only that part is let go of by his planner, as by his body; the rest of it he goes round', () => {
+  const w = world(), g = new w.ctx.THREE.Group(); w.ctx.scene.add(g); for (let i = 0; i < 14; i++) g.add(w.add(0.6, 2, 0.6, 3 + i, 0)); w.look();
+  w.ctx.state.botPos.x = 5; w.ctx.keloGroup.position.x = 5; w.ctx.solidFrame(); w.tick(5000); for (let i = 0; i < 400; i++) w.ctx.solidYardFrame();
+  const l = w.ctx.worldObstacles.filter(o => o.drawn); assert.ok(!l.some(o => Math.abs(o.x - 5) < 0.4), 'the part he stands in'); assert.ok(l.some(o => Math.abs(o.x - 7) < 0.4), 'the rest of it is forgotten');
+});
 test('his bed: beside it is there, an open spot is not reached from afar', () => {
   const w = world('this.solidArrival = solidArrival;'); w.add(2, 1, 2, 0, 3); w.look(); w.tick(3000);
   const near = w.ctx.solidArrival({ x: 0, z: 2.6 }); w.tick(500); const r = w.ctx.solidArrival({ x: 0, z: 2.6 });

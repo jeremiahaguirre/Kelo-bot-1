@@ -378,6 +378,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-281 (Solid world #4, live too) Getting into bed he hovers 40 to 50 cm over the mattress as he lies back, his shins pass through its edge (js/kelo-clips.js lieDown). After BUG-280.
 - [ ] BUG-282 (Driving #31, live too) Every four-wheeler leans INTO its turns like a bicycle, up to 11 degrees, the inner tyres about 16 cm in the ground (worked out). Cured in js/motion.js on fix/solid-vehicles, for the fixes update.
 - [ ] BUG-283 (Driving #31, live too) Ten of the 54 vehicle trips finish neither on main nor in the join: mixer to (30,-8), dump truck home (v1b), pickup home (v1a), heavy wrecker to (30,-8), paver to (72,-140) and home, mountain bike home, excavator to (60,-20) and (72,-60), bike to (-20,6). After the update, with BUG-263.
+- [ ] BUG-284 (Forklift #9; in the joins from 82 on, not live) The e-scooter did not leave its dock (held by the charging post's side), he walked everywhere. CURED 551067db, in trial/eightythird: he wheels it back off the dock by hand first; 3 rides out and home. Left: his hand 22 cm off for a moment (rule 20), and all other two-wheelers from their real stands, main against 83.
 - [ ] BUG-234 [seen, Skins B #1, on fix/skins and fix/skins-b only] skinlib bury() leaves a fully buried object in the file ("o.017"), and keloSkinPutOn then throws (js/kelo-model.js:348). Owner: Skins #5. CURED on fix/skins with a test (Skins #5).
 
 **On branches, not on main (fix before their merge)**

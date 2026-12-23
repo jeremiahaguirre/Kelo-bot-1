@@ -1,0 +1,5 @@
+// tab.cjs <seed>: part|la|trip: trial / main (ends, s), only where trial does not end or ALL=1
+const fs=require('fs'),D=__dirname+'/r/',seed=process.argv[2],T={},H={};
+for(const f of fs.readdirSync(D)){const m=f.match(/^B(\w+)-(final|main)-la(\d)-s(\d+)\.json$/);if(!m||m[4]!==seed)continue;for(const r of JSON.parse(fs.readFileSync(D+f))){const v=(r.hits||[]).filter(h=>h.vehicle&&!/^(seated|lying|boarding)/.test(h.how)).reduce((a,h)=>a+h.s,0);(H[m[2]+' la'+m[3]]=H[m[2]+' la'+m[3]]||[0,0,0,0]);const q=H[m[2]+' la'+m[3]];q[0]+=v;q[3]+=r.errors.length;if(r.fail)console.log('FAIL',f,r.fail);for(const l of r.log){if(l.what==='landmarks')continue;const ok=/^(true|\[?true|towed\b)/.test(l.end);q[2]++;if(ok)q[1]++;const k=`la${m[3]} ${m[1]} ${l.what}`;(T[k]=T[k]||{})[m[2]]=`${ok?'ok':'NO'} ${l.s}s${ok?'':' '+String(l.end).slice(0,60)}`;}}}
+for(const k in H)console.log(k,`${H[k][1]} of ${H[k][2]}, vehicles in things ${H[k][0].toFixed(1)} s, page errors ${H[k][3]}`);
+for(const k of Object.keys(T).sort())if(process.env.ALL||!/^ok/.test(T[k].final||''))console.log(k,'| trial',T[k].final,'| main',T[k].main);

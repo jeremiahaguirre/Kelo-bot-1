@@ -37,8 +37,9 @@ describe('quarry plant machines', () => {
     assert.equal(r.c, 'crusher');
     assert.equal(r.s, 'screenplant');
     assert.equal(r.tracked, true);
-    assert.deepEqual(r.park, [[[105, -60, 0]], [[60, -62, 0]]]);
-    assert.ok(Math.hypot(105 - 60, -60 + 62) > 15.2 * 1.6 / 2 + 18.7 * 1.6 / 2, 'room for each to turn on its tracks');
+    assert.deepEqual(r.park, [[[135, -95, Math.PI / 2]], [[160, -115, Math.PI / 2]]]);   // (off Pass Road and the LA railway, BUG-343)
+    const [[c], [q]] = r.park;
+    assert.ok(Math.hypot(c[0] - q[0], c[1] - q[1]) > 15.2 * 1.6 / 2 + 18.7 * 1.6 / 2, 'room for each to turn on its tracks');
     assert.ok(Math.abs(r.len[0] - 15.2 * 1.6) < 1e-9 && Math.abs(r.len[1] - 18.7 * 1.6) < 1e-9, JSON.stringify(r.len));
   });
   it('setup: the screen folded before it moves, moved to its place facing its working way, swung out after', async () => {

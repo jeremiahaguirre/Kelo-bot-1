@@ -36,8 +36,15 @@ Tail to the raised ramp: 10.9 cm (worked out from the models, not measured live)
   Lamps: the big hangar's fittings were only drawn; planeHallLight lends the north building's one real lamp while he is in there. Picture 05: he stands on the ramp's bars (soles 1 to 5 cm, as everywhere), 10 cm over the floor.
   Old saves of main (oldplane.cjs): half built (5 of 10 parts) and ready: same parts, steps and place, next step wing-off, 0 page errors. Trips on that build: 19.7 and 20.6 minutes, 0 touches, hands within 18.4 cm.
 
+- Waiting (coordinator's point 4): of about 640 s at the four wing jobs he stood about 140 s while the crane carried a wing at its real speed; the empty hook already travels while he works. Used now: loading, he swings the other side's rack arms in (124 s, from 134). Tried and taken out, both slower: rack arms folded during the unloading carry (157 for 131 s) and the next fuel line shut during the wing-off carry (187 and 216 for 175 s): he walks round trailer or airplane for them.
+  16 minutes is not reached that way: the rest is hands, carrying, winch and driving.
+
+- Reload on the merged build: there, with a wing in the slings while loading: trip finished by itself, 0 touches. Home, on the road under the bridge: hung (the pickup's saved place was its last stop, 45 u behind; then no room for the next bend). Cured (planeHaulFrame keeps the pickup's place; planeRoad skips a bend within 14 u), played from there to the hangar's back-in.
+- One touch of 0.35 m printed in the last 11 s of one run (wings just on, 0.9 m beside the middle at (49.9, -130.1), nothing moving); likely the map of drawn things running late, NOT proven.
+
 ## Open
-0. Not repeated on the merged build: the reload runs and cases.js (played on the builds before). Full gates are the coordinator's.
+00. On the last commit NOT played: a full trip each way. Its pieces were: loading on the build before, wing-off is the code of 7714146 again.
+0. Next: Driving #32's solid ramp walls of the rail bridge come into the trial; then the loaded rig under it once more (haul.cjs with SET 'at', AT='park', UNTIL=back-in, MEASURE=1, both ways, and bridge.cjs). Full gates are the coordinator's.
 Frame time against the trial 226c20d (scripts/perf-same.cjs, processor only): High Workshop -2.9 %, north -0.4; Low 0.8, -0.1.
 1. The road home takes 109 s against 60 (three planned bends, slow on the shore's loop).
 2. haul.cjs prints 'him' 0.26 u in one frame at hook-home: a step down, seen as one, not looked at further.

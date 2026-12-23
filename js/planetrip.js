@@ -463,7 +463,7 @@ async function planeWingOff(H, n, next = null) {   // (next: the wing that comes
       if (!planeCraneReaches(rig, way)) return false;   // (asked before a pin is out)
       state.moodEmoji = '🏗️'; state.moodTitle = `Taking the ${side} wing off`; state.speechBubble = `The hook is on its way over the ${side} wing.`; renderAllUI();
       const hook = planeHookOver(rig, n);
-      if (planeCrane.lined !== n) await planePins(root, n, false, H, true); planeCrane.lined = null;   // (done while the wing before it was carried)
+      await planePins(root, n, false, H, true);
       if (!(await hook)) return false;
       await planeSling(n, true, ...planeSlingSpot(H, n, true));
       planeCrane.wing = n;
@@ -474,7 +474,7 @@ async function planeWingOff(H, n, next = null) {   // (next: the wing that comes
         delete vsShapes[v.id];
         await (next ? planeStoolNext(H, root, next) : planeStoolHome(H));
         state.speechBubble = 'Up she goes, slowly. Round... and over to its stand.'; renderAllUI();
-        done = await planeWingCarry(rig, wing, n, way, planeSpot(root, -3.2, s * 1.6), planeSlingSpot(H, n, false)[0], next && (async () => { await planePins(root, next, false, H, true); planeCrane.lined = next; }));
+        done = await planeWingCarry(rig, wing, n, way, planeSpot(root, -3.2, s * 1.6), planeSlingSpot(H, n, false)[0]);
       } finally {
         if (done) t.wings[n] = 'stand:' + H;
         wing.userData.hung = null; planeCrane.wing = null; if (!done) planeCrane.sling = null; planeTripDress(); savePersistentBrainState();

@@ -76,6 +76,8 @@ function planeHaulFrame() {
       const t = state.planeTrip; if (!t) return;
       const T = planeTrailer(), v = planeTripV(), vm = v && vehicleMeshes[v.id];
       // (the propeller as he left it; from the airplane's own model: after a reload the vehicle round it did not name it, and it was drawn level, in his way)
+      // (the pickup's own place goes along while he tows: a save on the road had it at the last stop, and after a reload it stood far behind the trailer)
+      const w = state.riding && T && planeTow(), h = w && state.tripState && state.tripState.hitch; if (h && w.id === state.riding && h.tow === w.id && h.trailer === T.v.id) { w.x = state.botPos.x; w.z = state.botPos.z; w.rotY = state.botRotY - Math.PI / 2; }
       const root = vm && state.riding !== v.id && (t.prop || t.propA !== undefined) ? planeRoot(v) : null; if (root && root.userData.prop) root.userData.prop.rotation.x = t.propA ?? PLANE_HAUL.lean;
       if (!T || !T.m || !T.m.userData.rack_L1) return;
       const u = T.m.userData;
@@ -323,7 +325,7 @@ async function planeRoad(H, load = false) {
       // (leg by leg, so that each bend is one planned curve for the long trailer: on the road's own middle it cut the corner by the plant)
       const up = H === 'north', runs = (list, x, z, h) => list.flatMap((run, j) => [0, 1, -1].map(d => ({ x: x + d, z, h, run, cost: j * 3 + Math.abs(d) }))), here = () => ({ x: state.riding === tow.id ? state.botPos.x : tow.x, z: state.riding === tow.id ? state.botPos.z : tow.z });
       const legs = up ? [[66, -14, Math.PI, [26, 20, 14]], [68, -136, Math.PI, [12, 8]], [44, -168, -Math.PI / 2, [9, 6, 3]]] : [[68, -134, 0, [14, 10]], [62.2, -84, 0, [12, 8, 5]], [66, -20, 0, [12, 8]]];
-      for (const [lx, lz, lh, run] of legs) { const past = up ? here().z < lz + 4 && (lh === Math.PI || here().x < lx + 4) : here().z > lz - 4; if (!past && !(await rigTow(tow, runs(run, lx, lz, lh), 'Towing his airplane over the pass'))) return false; }
+      for (const [lx, lz, lh, run] of legs) { const past = up ? here().z < lz + 14 && (lh === Math.PI || here().x < lx + 4) : here().z > lz - 14; if (!past && !(await rigTow(tow, runs(run, lx, lz, lh), 'Towing his airplane over the pass'))) return false; }
 // (the end: crosswise in front of the lane with the trailer nearly straight behind; at the Workshop on Workshop Road, looking east, from a round over the shore)
       const ends = up ? [0, 2, 4, 6].flatMap((d, i) => [25, 21, 17].map((run, j) => ({ x: 36.4 - L + hx - d, z: -168, h: -Math.PI / 2, run, cost: i * 2 + j * 3 })))
         : (load ? [56, 58.5, 61] : [58, 61, 55]).flatMap((x, i) => (load ? [PLANE_YARD.ws.park[1], 21.9, 20.9] : [7.6, 8.6, 6.6]).flatMap((z, k) => [18, 14, 11].map((run, j) => ({ x, z, h: Math.PI / 2, run, cost: i * 2 + k + j * 3 }))));

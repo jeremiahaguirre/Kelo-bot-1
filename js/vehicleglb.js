@@ -48,6 +48,7 @@ const VGLB_MODELS = [
   { fn: 'lowloaderModel', file: 'lowloader.glb', args: 'the trailer and its telescopic well only (no body: the tractor stays drawn); wrapped in js/lowloader.js' },
   { fn: 'planeTrailerModel', file: 'planetrailer.glb', args: 'js/planetrailer.js (its moving parts and how they are set)' },
   { fn: 'planeWingStandModel', file: 'wingstand.glb', args: 'js/planetrip.js' },
+  { fn: 'planeStoolModel', file: 'stepstool.glb', args: 'js/planetrip.js' },
   { fn: 'BUILD_MODELS.ultralight', file: 'ultralight.glb', args: 'staged: one node per build piece' }
 ];
 
@@ -397,7 +398,10 @@ function vglbHangStaged(root, file, glbRoot, parts) {
           box.makeEmpty(); piece.traverse(o => { if (o.isMesh) box.expandByObject(o); });
           if (box.isEmpty()) continue;
           box.getCenter(c1).applyMatrix4(inv);
+          // (a wing's pins and their pull handles have no drawn piece: not measured)
+          const pins = node.children.filter(c => /^ctl_pin_/.test(c.name)); pins.forEach(c => node.remove(c));
           box.setFromObject(node).getCenter(c2);
+          pins.forEach(c => node.add(c));
           if (c1.distanceTo(c2) > 0.05) { vglbWarn(`${file}: ${sub}_${i} is ${c1.distanceTo(c2).toFixed(3)} m from its drawn piece`); return false; }
           plan.push({ node, piece });
         }

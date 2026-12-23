@@ -6,7 +6,8 @@ const ROOT = path.join(__dirname, '..'), FILE = path.join(ROOT, 'assets/models/v
 const parts = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/blender/vehicles/ultralight_parts.json'), 'utf8')).parts;
 const drawnBox = p => { const b = new THREE.Box3(), go = (q, m) => { const w = m.clone().multiply(new THREE.Matrix4().fromArray(q.matrix)); for (let i = 0; q.pos && i < q.pos.length; i += 3) b.expandByPoint(new THREE.Vector3(q.pos[i], q.pos[i + 1], q.pos[i + 2]).applyMatrix4(w)); (q.children || []).forEach(c => go(c, w)); }; go(p, new THREE.Matrix4()); return b; };
 // (tests/machine-attach.js keeps a file's meshes as plain arrays)
-const boxOf = node => { const b = new THREE.Box3(), v = new THREE.Vector3(); node.traverse(o => (o.prims || []).forEach(({ P }) => { for (let i = 0; i < P.length; i += 3) b.expandByPoint(v.set(P[i], P[i + 1], P[i + 2]).applyMatrix4(o.matrixWorld)); })); assert.ok(!b.isEmpty(), node.name); return b; };
+const isPin = o => { for (; o; o = o.parent) if (/^ctl_pin_/.test(o.name)) return true; return false; };   // (as js/vehicleglb.js: the pins are not measured)
+const boxOf = node => { const b = new THREE.Box3(), v = new THREE.Vector3(); node.traverse(o => (isPin(o) ? [] : o.prims || []).forEach(({ P }) => { for (let i = 0; i < P.length; i += 3) b.expandByPoint(v.set(P[i], P[i + 1], P[i + 2]).applyMatrix4(o.matrixWorld)); })); assert.ok(!b.isEmpty(), node.name); return b; };
 
 describe('the airplane\'s wings', () => {
   it('nothing on the airplane hangs in the air', () => { const L = loose(shapes(read(FILE))); assert.equal(L.length, 0, L.map(l => `${l.name} at ${l.at} cm`).join('; ')); });
@@ -24,6 +25,13 @@ describe('the airplane\'s wings', () => {
     for (const [n, s] of [['L', -1], ['R', 1]]) for (const i of [1, 2, 3, 4]) {
       const g = r.getObjectByName(`ctl_pin_${n}${i}`), p = g.getWorldPosition(new THREE.Vector3());
       assert.match(g.parent.name, /^wings_/); assert.equal(Math.sign(p.z), s); assert.ok(Math.abs(Math.abs(p.z) - (i < 3 ? 0.352 : 0.39)) < 0.03, `${g.name} at ${p.z}`);
+    }
+  });
+  it('the rear spar pin has a pull handle down to where he reaches it from the floor, clear of the cabin and the wing', () => {
+    const r = read(FILE); r.updateMatrixWorld(true);
+    for (const [n, s] of [['L', -1], ['R', 1]]) {
+      const b = new THREE.Box3(), v = new THREE.Vector3(); r.getObjectByName(`ctl_pin_${n}2`).traverse(o => (o.prims || []).forEach(({ P }) => { for (let i = 0; i < P.length; i += 3) b.expandByPoint(v.set(P[i], P[i + 1], P[i + 2]).applyMatrix4(o.matrixWorld)); }));
+      assert.ok(b.min.y > 1.34 && b.min.y < 1.37, `down to ${b.min.y}`); assert.ok((s > 0 ? b.max.z : -b.min.z) < 0.42);
     }
   });
   it('with a wing off nothing of the body reaches out where the wing was, and the wing\'s own pieces all go with it', () => {

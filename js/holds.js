@@ -38,6 +38,7 @@ const KELO_ACTIVITIES = {
   'paintstudio.js': 'paintPicture researchMedium',
   'pastimes.js': 'cookAMeal goFishing goSwimming learnConstellation playSomeMusic sitByCampfire',
   'photobrowse.js': 'photoBrowse',
+  'planetrip.js': 'planeWingFit planeWingOff',
   'plantcare.js': 'feedPlants noticeWiltingPlant waterPlants',
   'plants.js': 'noticeNewPlaces paveWithOwnAsphalt runAsphaltPlant runBatchPlant servicePlant',
   'postoffice.js': 'pickUpMail',

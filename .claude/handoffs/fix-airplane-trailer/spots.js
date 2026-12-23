@@ -1,19 +1,27 @@
-// OUT=<dir> node .claude/handoffs/fix-airplane-north/live.cjs .claude/handoffs/fix-airplane-trailer/wings-live.js 8961 : a wing off by the crane, then on again; pictures
-const wait = ms => new Promise(r => setTimeout(r, ms)), log = [], shots = {}, t0 = performance.now();
-const drawWorld = renderWorld; renderWorld = () => {};   // (only the pictures are drawn: his clock runs a tenth of a second a frame at most)
-readyToOperate = () => true; decideNextAction = async () => {}; checkSnowStuck = () => {}; scheduleReturnHome = () => {};
+// his hands and his room at the pins from spots on the step stool; OUT=<dir> node .claude/handoffs/fix-airplane-north/live.cjs <this file, HALL and SIDE replaced by ws|north and L|R> 8961 : a wing off by the crane, then on again; pictures
+const H = 'HALL', S = 'SIDE', wait = ms => new Promise(r => setTimeout(r, ms)), log = [], shots = {}, t0 = performance.now(), sec = () => Math.round((performance.now() - t0) / 1000);
+renderWorld = () => {};   // (only the pictures are drawn: his clock runs a tenth of a second a frame at most)
+readyToOperate = () => true; decideNextAction = async () => {}; runAutonomousLifeTick = () => {}; noticeNewPlaces = async () => {}; browseInternet = async () => {}; checkSnowStuck = () => {}; scheduleReturnHome = () => {};
 pilotTrained = () => true; state.knowHow = Object.assign(state.knowHow || {}, { airplane: { at: 1 } }); buildWorkshop3D();
 const bom = bomFromTemplate('ultralight'); bom.subs.forEach(s => { s.built = true; (s.steps || []).forEach(q => { q.done = true; }); });
-const p = { id: 'plane-live', bom, status: 'complete', progress: {}, fuelGal: 10, createdAt: 1 }; (state.buildProjects = state.buildProjects || []).push(p); siteFor(p); for (let i = 0; i < 150 && !keloIsFree(); i++) await wait(200); for (let i = 0; i < 40 && !planeTripV(); i++) { log.push(String(finishBuild(p.id))); await wait(500); }
-const v = planeTripV(); renderVehicles3D(); for (let i = 0; i < 100 && !(planeRoot(v) && planeRoot(v).userData.glbModel); i++) { renderVehicles3D(); await wait(100); }
-for (let i = 0; i < 100 && !keloIsFree(); i++) await wait(200);
-const root = planeRoot(v); log.push(['plane', v.x, v.z, +(v.rotY || 0).toFixed(2), root && root.userData.glbModel, 'free', keloIsFree()]);
-state.isPracticing = true;
-const shot = (k, from, to) => { const c = new THREE.PerspectiveCamera(50, 16 / 9, 0.1, 400); c.position.set(...from); c.lookAt(...to); const w = renderer.domElement.width, h = renderer.domElement.height; renderer.render(scene, c); shots[k] = renderer.domElement.toDataURL(); };
+const p = { id: 'plane-live', bom, status: 'complete', progress: {}, fuelGal: 10, createdAt: 1 }; (state.buildProjects = state.buildProjects || []).push(p); siteFor(p);
+const free = () => keloIsFree() && !keloHolds.size && !state.isWalking; for (let i = 0; i < 400 && !free(); i++) await wait(200); for (let i = 0; i < 40 && !planeTripV(); i++) { finishBuild(p.id); await wait(500); }
+const v = planeTripV(); if (H === 'north') { v.x = PLANE_HALLS.north.lane(); v.z = -129; v.rotY = Math.PI / 2; state.botPos = { x: v.x, z: -150 }; state.targetPos = { ...state.botPos }; }
+for (let i = 0; i < 100 && !(planeRoot(v) && planeRoot(v).userData.glbModel); i++) { renderVehicles3D(); await wait(100); }
+for (let i = 0; i < 200 && !free(); i++) await wait(200);
+if (!free()) return { log: ['NOT FREE', state.moodTitle, state.speechBubble, [...keloHolds].map(h => h.name)] };
+const root = planeRoot(v), sgn = (S === 'L' ? 1 : -1) * (H === 'ws' ? 1 : -1), o = PLANE_HALLS[H].out; log.push(['plane', v.x, v.z, +(v.rotY || 0).toFixed(2), Boolean(root && root.userData.glbModel), 'free', free(), sec()]);
 
-const top = o => { const b = new THREE.Box3().setFromObject(o); return +((b.max.y - keloGroup.position.y) / 1.6).toFixed(3); };
-const parts = []; keloGroup.traverse(o => { if (o.isMesh && o.visible) { const b = new THREE.Box3().setFromObject(o); parts.push([+((b.max.y - keloGroup.position.y) / 1.6).toFixed(2), o.name || (o.parent && o.parent.name)]); } });
-log.push(parts.sort((a, b) => b[0] - a[0]).slice(0, 8));
-const pinP = i => planePinAt(planePin(root, 'L', i));
-for (const [i, x, z, low] of [[2, -0.70, 0.62], [2, -0.45, 0.75], [2, -0.25, 0.80], [2, -0.45, 0.60], [1, 0.98, 0.60], [1, 0.25, 0.75], [1, 0.95, 0.52], [3, -0.40, 0.74, 1], [3, -0.45, 0.66, 1]]) { const ok = await planeWorkAt(planeSpot(root, x, -z), () => pinP(i), 500, null, Boolean(low)); log.push([i, x, z, ok, planeCrane.gap && +planeCrane.gap.toFixed(3)]); }
-state.isPracticing = false; return { log };
+const holder = keloHeldRun('live run', async () => {
+  state.isPracticing = true; const s = planeStool(H), z = S === 'L' ? -1 : 1, rc = new THREE.Raycaster(), T = [];
+  const meshes = []; root.traverse(m => { if (m.isMesh && m.visible) meshes.push(m); });
+  for (const i of [1, 2, 3, 4]) log.push(['pin', i, root.worldToLocal(planePinAt(planePin(root, S, i))).toArray().map(v => +v.toFixed(3))]);
+  const room = () => { const p = keloGroup.position, o = {}; for (const [k, h] of [['shin', 0.35], ['hip', 0.9], ['chest', 1.2], ['head', 1.5]]) { let m = 9; for (let a = 0; a < 16; a++) { rc.set(new THREE.Vector3(p.x, p.y + h * 1.6, p.z), new THREE.Vector3(Math.cos(a * Math.PI / 8), 0, Math.sin(a * Math.PI / 8))); rc.far = 1; const q = rc.intersectObjects(meshes, false)[0]; if (q) m = Math.min(m, q.distance / 1.6); } o[k] = +m.toFixed(2); } rc.set(new THREE.Vector3(p.x, p.y + 1.45 * 1.6, p.z), new THREE.Vector3(0, 1, 0)); rc.far = 2; const u = rc.intersectObjects(meshes, false)[0]; o.over = u ? +(u.distance / 1.6 + 1.45).toFixed(2) : null; return o; };
+  const see = k => { const e = new THREE.PerspectiveCamera(50, 16 / 9, 0.1, 400), g = keloGroup.position, sd = (S === 'L' ? 1 : -1) * (H === 'ws' ? 1 : -1); e.position.set(g.x + sd * 3.6, g.y + 2.2, g.z + PLANE_HALLS[H].out * (k === 'front' ? 2.6 : -2.8)); e.lookAt(g.x, g.y + 1.5, g.z); renderer.render(scene, e); shots['spot-' + k] = renderer.domElement.toDataURL(); };
+  const was = planeWorkAt; let k = 0; planeWorkAt = async function (spot, at, ms, say, low, during) { const n = ++k; setTimeout(() => {}, 0); const ok = await was(spot, at, ms, say, low, q => { if (q > 0.6 && !shots['spot-' + n + 'x']) { shots['spot-' + n + 'x'] = 1; see(say && /Front spar/.test(say) ? 'front' : String(n)); } if (during) during(q); }); T.push([say, planeCrane.gap && +planeCrane.gap.toFixed(3), 'root', +((keloGroup.position.y - s.home.y) / 1.6).toFixed(3), JSON.stringify(room())]); return ok; };
+  const headTop = () => +((new THREE.Box3().setFromObject(keloHead).max.y - s.home.y) / 1.6).toFixed(3); T.push(['head', headTop()]);
+  const ok = await planePins(root, S, false, H); T.push([ok, planeCrane.gaps, sec()]); await planeStoolHome(H); T.push(['stool home', Math.hypot(s.g.position.x - s.home.x, s.g.position.z - s.home.z).toFixed(2), s.held]);
+  for (const q in shots) if (shots[q] === 1) delete shots[q];
+  log.push(...T); state.isPracticing = false;
+});
+await holder(); return { log, shots };

@@ -179,7 +179,7 @@ def wing_roots():
         inset = [(x, y - .004) for x, y in top[::-1]] + [(x, y + .004) for x, y in bot]
         profile('rib', inset, .004, alu, root, zc=s * zr)
         for x, q in ((.42, .036), (.21, .040), (0, .038), (-.33, .020)):
-            y = (height(top, x) + height(bot, x)) / 2; cyl('hole', q, .003, (x, y, s * (zr - .0025)), rubber, 'z', root, 16); torus('lip', q, .004, (x, y, s * (zr - .003)), alu, 'z', root, 16, 4)
+            y = (height(top, x) + height(bot, x)) / 2; cyl('hole', q, .003, (x, y, s * (zr - .0025)), rubber, 'z', root, 16); torus('lip', q, .004, (x, y, s * (zr - .003)), alu, 'z', root, 14, 3)
         for x in [lo + .08 + i * (hi - lo - .16) / 8 for i in range(9)]:
             for line, d in ((top, -.013), (bot, .013)): cyl('rivet', .0038, .003, (x, height(line, x) + d, s * (zr - .003)), steel, 'z', root, 5)
         bm = bmesh.new(); T_ = top[::-1]; a = [bm.verts.new(g2b(x, y + .0035, s * .383)) for x, y in T_]; b = [bm.verts.new(g2b(x, y + .0035, s * .330)) for x, y in T_]
@@ -203,6 +203,10 @@ def wing_roots():
             sp = N('wings_%d' % n); cyl('sleeve', .030, .060, (x, SY_, s * .405), alu, 'z', sp, 18); cyl('collar', .036, .006, (x, SY_, s * .3745), steel, 'z', sp, 18)
             box('tongue', (.040, .034, .040), (x, SY_, s * .357), steel, sp, bevel=.003, segs=1)
             pin('pin_%s%d' % ('LR'[k], i + 1), (x, SY_, s * .352), .030, 'wings_%d' % n)
+            if i:      # (the rear one sits under the wing's middle: a pull handle down the cabin's side to where a hand gets at it, 1.36 m up)
+                pn = bpy.data.objects['ctl_pin_%s2' % 'LR'[k]]
+                for p0, p1 in (((.044, 0, 0), (.044, -.085, s * .006)), ((.044, -.085, s * .006), (.044, -.268, s * .045))): rod('pull', p0, p1, .0045, steel, pn, 4)
+                cyl('grip', .010, .078, (.044, -.272, s * .046), red, 'x', pn, 6)
             # the lift strut's foot
             st = 56 + 2 * i + k; q = data['parts']['wings'][st]; A, B = Vector(piece_point(q, -half_h(q))), Vector(piece_point(q, half_h(q)))
             if A.y > B.y: raise SystemExit('VKIT strut %d is upside down' % st)

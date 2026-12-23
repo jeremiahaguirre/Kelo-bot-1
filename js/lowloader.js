@@ -260,33 +260,37 @@ async function articInSlices(job) {
         await new Promise(done => (typeof requestAnimationFrame === 'function' && !(typeof document !== 'undefined' && document.hidden) ? requestAnimationFrame(() => done()) : setTimeout(done, 16)));
       }
     }
-// Is the rig's whole body clear when it is driven along these points (js/vehicles.js articFollowPts: the next one taken from 8 units off)? Driven
-// through here, tractor and trailer: on a curve the nose swings out and the trailer cuts in, further than the band beside the line knew. (The
-// loaded rig was held with its nose at the Workshop's east corner, or drew its trailer through it.) clear(x, z): room for a round as wide
+// A planned way as the rig steers along it (js/driving.js drvArticTrack): points a unit apart, with the heading at each; what was added to it
+// after (a straight run-in) is laid on at its end
+function articDense(pts) {
+      if (!pts.dense) return null;
+      const out = pts.dense.slice();
+      for (const q of pts.slice(pts.dense.n)) {
+        const a = out[out.length - 1], L = Math.hypot(q.x - a.x, q.z - a.z), h = Math.atan2(q.x - a.x, q.z - a.z);
+        for (let s = 1; s <= L; s++) out.push({ x: a.x + (q.x - a.x) * s / L, z: a.z + (q.z - a.z) * s / L, h });
+      }
+      return { pts: out, i: 0 };
+    }
+// Is the rig's whole body clear when it is driven along this way ([{ x, z, h }], a unit apart)? Driven through here, tractor and trailer: on a
+// curve the nose swings out and the trailer cuts in, further than the band beside the line knew. (The loaded rig was held with its nose at the
+// Workshop's east corner, or drew its trailer through it.) clear(x, z): room for a round as wide
 const LL_ROUND = 2.35;   // units: rounds 2.4 apart along its middle cover it
-function* articBodyClear(v, A, from, pts, clear) {
-      const m = typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[v.id] : null, ax = m && m.userData && m.userData.llAxle, U = LL_U, Lt = (LL_KINGPIN - llTrackX(v)) * U, ds = 0.8;
-      let { x, z, h } = from, went = 0, n = 0;
-      const pin = () => [x + Math.sin(h) * LL_KINGPIN * U, z + Math.cos(h) * LL_KINGPIN * U];
-      let [kx, kz] = pin(), bx = kx - Math.sin(h) * Lt, bz = kz - Math.cos(h) * Lt;
-      if (ax && Math.hypot(ax.x - kx, ax.z - kz) < Lt * 1.5) { bx = ax.x; bz = ax.z; }
+function* articBodyClear(v, A, from, way, clear) {
+      const m = typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[v.id] : null, ax = m && m.userData && m.userData.llAxle, U = LL_U, Lt = (LL_KINGPIN - llTrackX(v)) * U;
+      const kx0 = from.x + Math.sin(from.h) * LL_KINGPIN * U, kz0 = from.z + Math.cos(from.h) * LL_KINGPIN * U;
+      let bx = kx0 - Math.sin(from.h) * Lt, bz = kz0 - Math.cos(from.h) * Lt;
+      if (ax && Math.hypot(ax.x - kx0, ax.z - kz0) < Lt * 1.5) { bx = ax.x; bz = ax.z; }
       const front = [], back = [];
       for (let a = 3.8 * U - 1.2; a > LL_DECK_FRONT * U; a -= 2.4) front.push(a);
       for (let a = (LL_KINGPIN - LL_DECK_FRONT) * U + 1.2, e = (LL_KINGPIN - llDeckRear(v)) * U - 1.2; ; a += 2.4) { back.push(Math.min(a, e)); if (a >= e) break; }
-      for (const wp of pts) {
-        for (let g = 0; Math.hypot(wp.x - x, wp.z - z) >= 8; g++) {
-          if (g > 400) return false;   // (it circles round the point and never gets there)
-          const d = Math.atan2(wp.x - x, wp.z - z) - h, turn = ds / A.turnR;
-          h += Math.max(-turn, Math.min(turn, Math.atan2(Math.sin(d), Math.cos(d))));
-          x += Math.sin(h) * ds; z += Math.cos(h) * ds; went += ds;
-          [kx, kz] = pin();
-          const L = Math.hypot(kx - bx, kz - bz) || 1, ux = (kx - bx) / L, uz = (kz - bz) / L;
-          bx = kx - ux * Lt; bz = kz - uz * Lt;
-          if (++n % 24 === 0) yield;
-          if (went < 6) continue;   // (where it stands is its own room)
-          for (const a of front) if (!clear(x + Math.sin(h) * a, z + Math.cos(h) * a)) return false;
-          for (const a of back) if (!clear(kx - ux * a, kz - uz * a)) return false;
-        }
+      for (let n = 0; n < way.length; n++) {
+        const { x, z, h } = way[n], sx = Math.sin(h), sz = Math.cos(h), kx = x + sx * LL_KINGPIN * U, kz = z + sz * LL_KINGPIN * U;
+        const L = Math.hypot(kx - bx, kz - bz) || 1, ux = (kx - bx) / L, uz = (kz - bz) / L;
+        bx = kx - ux * Lt; bz = kz - uz * Lt;
+        if (n % 24 === 23) yield;
+        if (n < 6) continue;   // (where it stands is its own room)
+        for (const a of front) if (!clear(x + sx * a, z + sz * a)) return false;
+        for (const a of back) if (!clear(kx - ux * a, kz - uz * a)) return false;
       }
       return true;
     }
@@ -337,8 +341,9 @@ function* articRouteJob(v, A, from, goal, opts = {}) {
         if (r === undefined) { r = !(typeof drvBadGround === 'function' && drvBadGround(x, z)) && !near.some(o => obstacleProbe(o, x, z).d < LL_ROUND) && !extra.some(o => obstacleProbe(o, x, z).d < LL_ROUND) && !llDrawnNear(v, x, z, LL_ROUND); rounds.set(k, r); }
         return r;
       };
-      const take = function* (pts, note) {
-        const ok = !whole || (yield* articBodyClear(v, A, from, pts, fits));
+      const take = function* (pts, dense, note) {
+        dense.n = pts.length; pts.dense = dense;
+        const ok = !whole || (yield* articBodyClear(v, A, from, pts.dense, fits));
         if (!ok) { if (!first) first = { pts, note }; return false; }
         if (typeof maintNote === 'function') maintNote('artic-route', note);
         return true;
@@ -349,7 +354,7 @@ function* articRouteJob(v, A, from, goal, opts = {}) {
         if (word.len > 3 * D + (2 * Math.PI + 4) * R) { why.push(word.w + ':long'); continue; }
         if (clear(from, word)) {
           const pts = dubinsSample(from, word, R, 8);
-          if (yield* take(pts, { word: word.w, len: +word.len.toFixed(1) })) return pts;
+          if (yield* take(pts, dubinsSample(from, word, R, 1), { word: word.w, len: +word.len.toFixed(1) })) return pts;
         }
         why.push(word.w);
       }
@@ -372,7 +377,7 @@ function* articRouteJob(v, A, from, goal, opts = {}) {
         yield;
         if (!clear(from, c.w1) || !clear(c.mid, c.w2)) continue;
         const pts = dubinsSample(from, c.w1, R, 8).concat(dubinsSample(c.mid, c.w2, R, 8));
-        if (yield* take(pts, { word: c.w1.w + '+' + c.w2.w, via: [Math.round(c.mid.x), Math.round(c.mid.z)], len: +c.len.toFixed(1) })) return pts;
+        if (yield* take(pts, dubinsSample(from, c.w1, R, 1).concat(dubinsSample(c.mid, c.w2, R, 1)), { word: c.w1.w + '+' + c.w2.w, via: [Math.round(c.mid.x), Math.round(c.mid.z)], len: +c.len.toFixed(1) })) return pts;
       }
       if (first) { if (typeof maintNote === 'function') maintNote('artic-route', { ...first.note, tight: true }); first.pts.tight = true; return first.pts; }
       if (typeof maintNote === 'function') maintNote('artic-route-none', { to: [+goal.x.toFixed(1), +goal.z.toFixed(1)], why, tried: Math.min(cands.length, 900) });

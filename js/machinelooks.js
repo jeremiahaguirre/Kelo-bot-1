@@ -203,10 +203,30 @@ function mlApply(job, src) {
       return true;
     }
 // --- From far off --------------------------------------------------------------------------------------------------------------------------
-// The drawn machine it was (a tenth of the triangles) is kept in one shape per material and stands for the look while nobody can see the
+// The drawn machine it was (a tenth of the triangles) is kept in one shape (its colours and shine in one small picture all machines share) and stands for the look while nobody can see the
 // difference: nobody is in its building and the camera is over ML_FAR units from it, or, in the north building, everybody is on another floor
 // (behind its deck). The two change by layer (0 seen, 1 not), as a machine behind a deck does (js/workshopbuilding.js wsSetModelLayer).
-const ML_FAR = 15, ML_FAR_LEAST = 0.05;
+const ML_FAR = 15, ML_FAR_LEAST = 0.05, ML_PALETTE = { n: 16, mat: null, at: new Map() };
+function mlPaletteMat() {
+      const P = ML_PALETTE; if (P.mat) return P.mat;
+      const tex = () => { const t = new THREE.DataTexture(new Uint8Array(P.n * P.n * 4).fill(255), P.n, P.n); t.magFilter = t.minFilter = THREE.NearestFilter; return t; };
+      P.color = tex(); P.color.colorSpace = THREE.SRGBColorSpace; P.shine = tex();
+      P.mat = new THREE.MeshStandardMaterial({ map: P.color, roughnessMap: P.shine, metalnessMap: P.shine, roughness: 1, metalness: 1, name: 'machine far' });
+      Object.assign(P.mat.userData, { keepMap: true, shared: true });
+      return P.mat;
+    }
+// Where a material's colour, roughness and metalness stand in the picture; null: it is full (the shape keeps the material itself)
+function mlPaletteAt(m) {
+      if (m.side !== THREE.FrontSide || m.vertexColors || (m.map && !m.userData.surfaceKey)) return null;
+      const P = ML_PALETTE, c = m.color.getHex(THREE.SRGBColorSpace), v = [m.roughness, m.metalness].map(x => Math.round(Math.min(1, Math.max(0, x)) * 255)), k = c + '|' + v;
+      if (!P.at.has(k)) {
+        const i = P.at.size; if (i >= P.n * P.n) return null;
+        mlPaletteMat();
+        P.color.image.data.set([c >> 16, (c >> 8) & 255, c & 255, 255], i * 4); P.shine.image.data.set([255, v[0], v[1], 255], i * 4);
+        P.color.needsUpdate = P.shine.needsUpdate = true; P.at.set(k, i);
+      }
+      const i = P.at.get(k); return [(i % P.n + 0.5) / P.n, (Math.floor(i / P.n) + 0.5) / P.n];
+    }
 function mlFarStand(m, list) {
       const by = new Map(), inv = new THREE.Matrix4(), size = new THREE.Vector3();
       m.updateMatrixWorld(true); inv.copy(m.matrixWorld).invert();
@@ -215,12 +235,14 @@ function mlFarStand(m, list) {
         if (!mat || Array.isArray(mat) || mat.transparent || !mat.visible || (mat.emissive && mat.emissive.getHex()) || !g0 || !g0.attributes.position || !g0.attributes.normal || !g0.attributes.position.count) return;
         const g = new THREE.BufferGeometry(), n = g0.attributes.position.count;
         ['position', 'normal'].forEach(k => g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(g0.attributes[k].array.subarray(0, n * 3)), 3)));
-        g.setAttribute('uv', new THREE.BufferAttribute(g0.attributes.uv ? new Float32Array(g0.attributes.uv.array.subarray(0, n * 2)) : new Float32Array(n * 2), 2));
+        const at = mat.isMeshStandardMaterial ? mlPaletteAt(mat) : null, to = at ? mlPaletteMat() : mat, uv = !at && g0.attributes.uv ? new Float32Array(g0.attributes.uv.array.subarray(0, n * 2)) : new Float32Array(n * 2);
+        if (at) for (let i = 0; i < n; i++) { uv[i * 2] = at[0]; uv[i * 2 + 1] = at[1]; }
+        g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
         if (g0.index) g.setIndex(g0.index.clone());
         g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)); g.computeBoundingBox();
         if (Math.max(...g.boundingBox.getSize(size).toArray()) < ML_FAR_LEAST) { g.dispose(); return; }   // (a screw, a button)
-        if (!by.has(mat)) by.set(mat, []);
-        by.get(mat).push({ g });
+        if (!by.has(to)) by.set(to, []);
+        by.get(to).push({ g });
       });
       by.forEach((parts, mat) => {
         const x = new THREE.Mesh(mlJoined(parts), mat);

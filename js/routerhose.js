@@ -94,6 +94,8 @@ function routerHoseStand(m, def) {
       src.castShadow = false; src.userData.noShadow = true; src.matrixAutoUpdate = false;
       src.onBeforeRender = () => {};
       F.add(src);
+      // (seen with the look only: from far off, or from another floor, the plain machine stands in for all of it)
+      [box, src].forEach(q => q.traverse(o => { o.userData.mlNear = true; if (typeof mlOther === 'function' && mlOther(o, m)) o.layers.set(1); }));
       routerHoseBend(u);
       return true;
     }

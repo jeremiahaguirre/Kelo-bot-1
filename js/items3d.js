@@ -694,14 +694,26 @@ async function lookUpItemModel(name) {
 
 // A gift box as large as what is in it (outside, world units): an open box and its lid with the ribbon and the bow
 function giftBoxFor(w, h, d) {
-      const g = new THREE.Group(), lid = new THREE.Group(), t = 0.02, P = 0xa855f7, Y = 0xfacc15, put = (to, sx, sy, sz, x, y, z, c) => { const m = mesh(new THREE.BoxGeometry(sx, sy, sz), c); m.position.set(x, y, z); to.add(m); };
-      put(g, w, t, d, 0, t / 2, 0, P);
+      const g = new THREE.Group(), lid = new THREE.Group(), t = 0.02, P = new THREE.Color(0xa855f7), Y = new THREE.Color(0xfacc15), parts = [[], []];
+      const put = (k, geo, c, x, y, z) => parts[k].push([geo.index ? geo.toNonIndexed() : geo, c, x, y, z]), box = (k, sx, sy, sz, x, y, z, c) => put(k, new THREE.BoxGeometry(sx, sy, sz), c, x, y, z);
+      box(0, w, t, d, 0, t / 2, 0, P);
       for (const s of [-1, 1]) {
-        put(g, t, h - t, d, s * (w - t) / 2, h / 2, 0, P); put(g, w - 2 * t, h - t, t, 0, h / 2, s * (d - t) / 2, P);
-        put(g, 0.004, h - t, 0.06, s * (w / 2 + 0.002), h / 2, 0, Y); put(g, 0.06, h - t, 0.004, 0, h / 2, s * (d / 2 + 0.002), Y);
+        box(0, t, h - t, d, s * (w - t) / 2, h / 2, 0, P); box(0, w - 2 * t, h - t, t, 0, h / 2, s * (d - t) / 2, P);
+        box(0, 0.004, h - t, 0.06, s * (w / 2 + 0.002), h / 2, 0, Y); box(0, 0.06, h - t, 0.004, 0, h / 2, s * (d / 2 + 0.002), Y);
       }
-      put(lid, w + 0.02, t, d + 0.02, 0, t / 2, 0, P); put(lid, w + 0.022, t, 0.06, 0, t / 2 + 0.002, 0, Y); put(lid, 0.06, t, d + 0.022, 0, t / 2 + 0.002, 0, Y);
-      const bow = mesh(new THREE.TorusGeometry(0.07, 0.025, 6, 12), Y); bow.position.y = t + 0.09; lid.add(bow);
+      box(1, w + 0.02, t, d + 0.02, 0, t / 2, 0, P); box(1, w + 0.022, t, 0.06, 0, t / 2 + 0.002, 0, Y); box(1, 0.06, t, d + 0.022, 0, t / 2 + 0.002, 0, Y);
+      put(1, new THREE.TorusGeometry(0.07, 0.025, 6, 12), Y, 0, t + 0.09, 0);
+      // (one mesh each for the box and its lid, coloured by the corner: they stand on the pick-up table, fourteen pictures a box otherwise)
+      parts.forEach((list, k) => {
+        const n = list.reduce((a, [q]) => a + q.attributes.position.count, 0), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3); let o = 0;
+        for (const [q, c, x, y, z] of list) {
+          const A = q.attributes.position.array, N = q.attributes.normal.array;
+          for (let i = 0; i < A.length; i += 3, o += 3) { pos[o] = A[i] + x; pos[o + 1] = A[i + 1] + y; pos[o + 2] = A[i + 2] + z; nor[o] = N[i]; nor[o + 1] = N[i + 1]; nor[o + 2] = N[i + 2]; col[o] = c.r; col[o + 1] = c.g; col[o + 2] = c.b; }
+          q.dispose();
+        }
+        const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.BufferAttribute(pos, 3)); G.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); G.setAttribute('color', new THREE.BufferAttribute(col, 3));
+        const m = mesh(G, 0xffffff); m.material = m.material.clone(); m.material.vertexColors = true; (k ? lid : g).add(m);
+      });
       lid.position.y = h; g.add(lid); g.userData.lid = lid;
       return g;
     }

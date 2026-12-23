@@ -2250,7 +2250,8 @@ function boatRoundPoint(from, to, things, wet) {
       for (const t of list) for (const R of BOAT_BY.round) for (const x of [t.x0 - R, t.x1 + R]) for (const z of [t.z0 - R, t.z1 + R]) if (wet(x, z) && !list.some(q => boatInBox({ x, z }, q, q.m))) P.push({ x, z, d: Infinity });
       for (;;) {
         let c = null; for (const q of P) if (!q.done && q.d < Infinity && (!c || q.d < c.d)) c = q;
-        if (!c) return to;
+        // (no way: between the trailer and the beach he rowed at the trailer over and over. Out to open water first, the nearest to where he is bound)
+        if (!c) { let best = null; for (const r of [6, 10, 14]) for (let a = 0; a < 16; a++) { const q = { x: from.x + Math.cos(a * Math.PI / 8) * r, z: from.z + Math.sin(a * Math.PI / 8) * r }; if (!wet(q.x, q.z) || !clear(from, q)) continue; const d = r + 2 * Math.hypot(to.x - q.x, to.z - q.z) + (clear(q, to) ? 0 : 40); if (!best || d < best.d) best = { ...q, d }; } return best ? { x: best.x, z: best.z } : to; }
         if (c === P[1]) { while (c.by !== P[0]) c = c.by; return { x: c.x, z: c.z }; }
         c.done = true;
         for (const q of P) { if (q.done) continue; const d = c.d + Math.hypot(q.x - c.x, q.z - c.z) + 0.5; if (d < q.d && (c !== P[0] || Math.hypot(q.x - c.x, q.z - c.z) > 0.3) && clear(c, q)) { q.d = d; q.by = c; } }

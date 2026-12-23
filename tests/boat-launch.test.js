@@ -38,3 +38,16 @@ describe('a trailer on its hitch', () => {
     for (const lean of [0.12, -0.12]) { const r = lag(lean); assert.ok(r.every((d, i) => Math.abs(d - flat[i]) < 0.03), JSON.stringify([lean, flat, r])); }
   });
 });
+describe('a boat on its trailer', () => {
+  it('the strap goes round the outside of the hull and over it, hook to hook', () => {
+    const r = JSON.parse(run('JSON.stringify([tripOver([[-1.2, 1.4], [1.2, 1.4], [0, 0.7], [-0.8, 0.8], [0.8, 0.8], [0.3, 1.0]], 0.87, 0.5), tripOver([], 0.9, 0.5)])'));
+    assert.deepEqual(r, [[[-0.87, 0.5], [-1.2, 1.4], [1.2, 1.4], [0.87, 0.5]], [[-0.9, 0.5], [0.9, 0.5]]]);
+  });
+  it('it lies on its bunks by its hull, not by its oars', () => {
+    const THREE = require('three'), rest = new Function('THREE', run('tripCut.toString() + tripBunkRest.toString()') + '; return tripBunkRest;')(THREE);
+    const m = new THREE.Group(), hull = new THREE.Mesh(new THREE.BoxGeometry(5, 0.8, 1.6)), oar = new THREE.Mesh(new THREE.BoxGeometry(0.1, 3, 0.1));
+    oar.position.z = 0.45; m.add(hull, oar); m.userData.oarL = oar;
+    const r = rest(m);
+    assert.ok(Math.abs(r + 0.41) < 1e-6, String(r));
+  });
+});

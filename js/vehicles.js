@@ -1398,10 +1398,11 @@ async function boatShoveOff(boat) {
       boatShipped = null;
     }
 async function boatTieUp(boat, bay) {
-      // (from out in front of it he turns there, clear of the boats on either side, and backs straight in)
-      if (Math.hypot(bay.x - state.botPos.x, bay.z - state.botPos.z) > 3) await boatSwingTo(boat, { x: bay.x, z: Math.max(state.botPos.z, boatOffBerth(bay).z), rotY: bay.rotY });
+      // (the oars in first: they swept the next boat's bow as he turned)
       boatShipped = boat.id;
       if (typeof keloTween === 'function') await keloTween(BOAT_SHIP_S * 1000 + 100, () => {});
+      // (from out in front of it he turns there, clear of the boats on either side, and backs straight in)
+      if (Math.hypot(bay.x - state.botPos.x, bay.z - state.botPos.z) > 3) await boatSwingTo(boat, { x: bay.x, z: Math.max(state.botPos.z, boatOffBerth(bay).z), rotY: bay.rotY });
       await boatSwingTo(boat, bay);
       state.riding = null; state.ridingSpeed = 1; state.ridingMode = null;
       if (typeof renderVehicles3D === 'function') renderVehicles3D();

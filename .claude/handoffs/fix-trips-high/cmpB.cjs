@@ -1,0 +1,4 @@
+const fs=require('fs'),D=__dirname+'/r/',ok=l=>/^(true|\[?true|towed\b)/.test(l.end),T={};let n=0;
+for(const f of fs.readdirSync(D).filter(f=>/^B.*-last-.*-s7.json$/.test(f))){const a=JSON.parse(fs.readFileSync(D+f.replace('-last-','-final-')))[0],b=JSON.parse(fs.readFileSync(D+f))[0],la=/la1/.test(f)?'la1':'la0',S=r=>r.hits.filter(h=>!/^(seated|lying|boarding)/.test(h.how)).reduce((q,h)=>q+h.s,0),F=r=>r.log.filter(l=>l.what!=='landmarks');
+ const t=T[la]=T[la]||{end0:0,end1:0,of:0,s0:0,s1:0,err:0};F(b).forEach((l,i)=>{const o=F(a)[i];t.of++;if(ok(o))t.end0++;if(ok(l))t.end1++;if(ok(o)!==ok(l)||(ok(l)&&l.s>o.s+5))console.log(la,b.name,l.what,`${ok(o)?'ok':'NO'} ${o.s}s -> ${ok(l)?'ok':'NO'} ${l.s}s`);});t.s0+=S(a);t.s1+=S(b);t.err+=b.errors.length;if(b.fail)console.log('FAIL',f,b.fail);if(S(b)>S(a)+0.05)console.log(la,b.name,'in things',S(a).toFixed(1),'->',S(b).toFixed(1));n++;}
+console.log(n,'parts',JSON.stringify(T));

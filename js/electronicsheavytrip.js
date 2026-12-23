@@ -257,7 +257,9 @@ function hvyCarryAll(key, p, tug) {
     }
 async function hvyLiftTo(ctx, to) {
       if (to > 1) { await wsBuildUpperAhead(to); workshopShowFloor(to, true); }
-      await wsRideLift(to, [y => { indoorTrip.pos.y = y; hvyShow(); }]);
+      // (they stand on the platform, as the pallet truck does: js/electronicsroll.js lineTrip)
+      indoorTrip.into = hvyRt.tug;
+      try { await wsRideLift(to, [y => { indoorTrip.pos.y = y; hvyShow(); }]); } finally { indoorTrip.into = null; }
       workshopTrip.floor = to; ctx.floor = to;
       hvyShow();
       await tripPause(1000);
@@ -271,10 +273,10 @@ async function hvyByHand(ctx, key) {
         const to = push[2];
         if (s >= to - 1e-6) continue;
         const poses = [{ ...lineAt(key, s), s }]; for (let i = Math.floor(s) + 1; i < to; i++) poses.push({ ...lineAt(key, i), s: i }); poses.push({ ...lineAt(key, Math.min(to, way.length - 1)), s: to });
-        const he = p => { const q = linePushSpot(key, p, push, HT.face * WSH_U); return { x: q.x, z: q.z, face: q.ry + Math.PI }; }, h0 = he(poses[0]);
+        const he = p => { const q = linePushSpot(key, p, ['he', ...push], HT.face * WSH_U); return { x: q.x, z: q.z, face: q.ry + Math.PI }; }, h0 = he(poses[0]);
         await ctx.walk(h0.x, h0.z); await hvyFace(ctx, h0.face);
         const a = new THREE.Vector3(), b = new THREE.Vector3(), S = wsGroup.position;
-        const free = wshHands(() => { const q = [-0.2, 0.2].map(k => linePushSpot(key, hvyRt.at, [push[0], push[1], push[1] + k * WSH_U], 0.02)), y = wsFloorY(2) + 1.02 * WSH_U; a.set(S.x + q[0].x, y, S.z + q[0].z); b.set(S.x + q[1].x, y, S.z + q[1].z); return wshPair(a, b); });
+        const free = wshHands(() => { const q = [-0.2, 0.2].map(k => linePushSpot(key, hvyRt.at, ['he', push[0], push[1] + k * WSH_U], 0.02)), y = wsFloorY(2) + 1.02 * WSH_U; a.set(S.x + q[0].x, y, S.z + q[0].z); b.set(S.x + q[1].x, y, S.z + q[1].z); return wshPair(a, b); });
         hvyHeld = { machine: true, l: true, r: true };
         try { await tripPause(700); await hvyRoll(ctx, poses, he, p => hvyCarryAll(key, p, false), null, 0.7); } finally { free(); hvyHeld = {}; }
         s = to; const e = lineAt(key, Math.min(s, way.length - 1));

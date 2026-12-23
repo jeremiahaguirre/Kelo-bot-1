@@ -1,6 +1,7 @@
 // Everything that lifts and carries, for scripts/solid-check.cjs: each step is one job run to its own end by the game's own
 // functions. play runs in the page: { wait, free, step(what, fn, longest ms), arg }. A step says how the job ended: true = done.
 const play = async ({ step, arg, wait, free, own: byHim, S: S0 }) => {
+  if (arg.quick) S0.frame = () => {};   // (QUICK=1: only whether it runs to its end, nothing is measured against what is drawn)
   inSnow = () => false; getStuckInSnow = async () => {}; readyToOperate = () => true; scheduleReturnHome = () => {}; weldingReady = () => true;
   state.placesNoticed = Object.assign(state.placesNoticed || {}, { workshop: Date.now(), plant: Date.now() }); state.knowHow = state.knowHow || {}; state.knowHow.forklift = { at: Date.now(), from: 'probe', how: '' };
   buildWorkshop3D(); await free();
@@ -90,4 +91,4 @@ const P = {
   l18: [['line', 'pcbmill']], l19: [['line', 'aoi']], l20: [['line', 'laser']],
   l10: [['weldpallet'], ['weld']], l16: [['weld']], l17: [['job', 'taurus']], l11: [['home', HYD], ['bring', HYD, 34, 2], ['home', WRAP]], l12: [['home', GAS], ['bring', GAS, 6, -14], ['home', STOCK]], l13: [['mega', 'observatory']], l14: [['mega', 'lighthouse']], l15: [['pd', 'A1'], ['pd', 'R1']]
 };
-module.exports = Object.fromEntries(Object.entries(P).map(([k, jobs]) => [k, { play, arg: { jobs }, extra: true, game: 4000 }]));
+module.exports = Object.fromEntries(Object.entries(P).map(([k, jobs]) => [k, { play, arg: { jobs, quick: Boolean(process.env.QUICK) }, extra: true, game: 4000 }]));

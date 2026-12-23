@@ -42,3 +42,7 @@ test('hidden things: right when asked, when shown and by the tenth time; new one
   for (let i = 0; i < 12; i++) { a.position.x = i; root.updateMatrixWorld(); assert.strictEqual(b.getWorldPosition(new T.Vector3()).x, i + 1); }
   for (let i = 0; i < 12; i++) { a.visible = false; a.position.x = 20 + i; root.updateMatrixWorld(); a.visible = true; root.updateMatrixWorld(); assert.strictEqual(x(b), 21 + i, 'shown'); }
 });
+test('asked for its matrix while it is turned for a moment, and turned back: it stands as it is turned, not as it was then', async () => {
+  const T = await load(), root = new T.Scene(), a = new T.Group(), b = new T.Group(); root.add(a); a.add(b); b.position.x = 1; root.updateMatrixWorld();
+  b.position.x = 9; b.updateMatrix(); b.position.x = 1; a.position.x = 2; root.updateMatrixWorld(); same(T, root, 'its parent moved'); assert.strictEqual(b.matrixWorld.elements[12], 3);
+});

@@ -76,7 +76,16 @@ const WATER_LEVEL = -0.18;
 const vehicleMeshes = {};
 let dockGroup = null;
 
+// (kept by name: every vehicle in the world is asked for several times a frame while he drives, a dozen text patterns each time)
+const vehTypeKept = { n: -1, by: new Map() };
 function vehicleTypeFor(name) {
+      const K = vehTypeKept, n = VEHICLE_TYPES.length + (typeof tripVehicleType === 'function' ? 1000 : 0);
+      if (K.n !== n || K.by.size > 2000) { K.n = n; K.by.clear(); }
+      let t = K.by.get(name);
+      if (t === undefined) K.by.set(name, t = vehicleTypeSort(name));
+      return t && t.trailer ? { ...t } : t;   // (a trailer's is its own each time, as before)
+    }
+function vehicleTypeSort(name) {
       // Trailers and pickups are vehicles; fuel, straps and other accessories named after one are not (js/trips.js)
       const sorted = typeof tripVehicleType === 'function' ? tripVehicleType(name) : undefined;
       if (sorted !== undefined) return sorted;

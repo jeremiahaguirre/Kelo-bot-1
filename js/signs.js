@@ -30,6 +30,17 @@ function signSheet(kind) {
       signSheets[kind].push(s);
       return s;
     }
+// A sheet that has been to the graphics card gets only the piece that is new: the whole sheet again for one more word stopped the
+// picture for 50 ms. Many at once (a building going up): the whole sheet, once
+const signSent = { at: 0, n: 0, MOST: 4 };
+function signSend(s, x, y, w, h) {
+      const t = s.tex, R = typeof renderer !== 'undefined' && renderer, now = performance.now();
+      if (now - signSent.at > 12) { signSent.at = now; signSent.n = 0; }
+      if (!R || !R.properties || !R.copyTextureToTexture || !t.version || R.properties.get(t).__version !== t.version || ++signSent.n > signSent.MOST) { t.needsUpdate = true; return; }
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      c.getContext('2d').drawImage(s.canvas, x, y, w, h, 0, 0, w, h);
+      try { R.copyTextureToTexture(new THREE.CanvasTexture(c), t, null, new THREE.Vector2(x, SIGN.sheet - y - h)); } catch (e) { t.needsUpdate = true; }
+    }
 // Room for w x h dots on a sheet (rows of cells, 4 dots apart so far-away mipmaps do not mix neighbours up close)
 function signRoom(kind, w, h) {
       const pad = 8;
@@ -58,14 +69,14 @@ function signCell(kind, text, bg, fg, width, height, scale = 1) {
       const wide = (c.measureText && c.measureText(text) || {}).width || 0, room = w - Math.max(6, h * 0.3);
       if (wide > room) { px = Math.max(6, Math.floor(px * room / wide)); c.font = font(px); }
       c.fillText(text, x + w / 2, y + h / 2 + px * 0.05);
-      s.tex.needsUpdate = true;
+      signSend(s, x - 4, y - 4, w + 8, h + 8);
       const S = SIGN.sheet, cell = { s, u0: x / S, v0: 1 - (y + h) / S, u1: (x + w) / S, v1: 1 - y / S, bu: (x - 1) / S, bv: 1 - (y - 1) / S, dots };
       signCells.set(key, cell);
       return cell;
     }
 // A small patch of one plain colour on the same sheet as the words (rims, rods and arms)
 function signColour(s, hex) {
-      if (!s.colours.has(hex)) { const i = Math.min(50, s.colours.size); s.ctx.fillStyle = hex; s.ctx.fillRect(i * 40, 0, 40, 40); s.tex.needsUpdate = true; s.colours.set(hex, [(i * 40 + 20) / SIGN.sheet, 1 - 20 / SIGN.sheet]); }
+      if (!s.colours.has(hex)) { const i = Math.min(50, s.colours.size); s.ctx.fillStyle = hex; s.ctx.fillRect(i * 40, 0, 40, 40); signSend(s, i * 40, 0, 40, 40); s.colours.set(hex, [(i * 40 + 20) / SIGN.sheet, 1 - 20 / SIGN.sheet]); }
       return s.colours.get(hex);
     }
 

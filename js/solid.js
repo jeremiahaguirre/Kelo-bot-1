@@ -405,6 +405,31 @@ function solidFrame() {
       if (trip && trip.path) solidTripWatch(trip, q.hit);
     }
 
+// How much each of his arms has to give way as he walks past something (BUG-280: a hand went through the print bench's top on every walk
+// along it): 0 swings as ever, 1 folded in front of him. One arm's room is what is beside it at the height of a hand, here and a step ahead.
+const SOLID_ARM = { AT: 0.32, LOW: 0.78, FREE: 0.27, SPAN: 0.13, STEP: 0.42 }, solidArm = { l: 0, r: 0, n: 0 };
+function solidArmRoom(speed) {
+      if (++solidArm.n % 2) return solidArm;
+      solidArm.l = solidArm.r = 0;
+      if (window.KELO_SOLID_OFF || solid.pass < 2 || solidFree()) return solidArm;
+      const p = keloGroup.position, h = keloGroup.rotation.y, fx = Math.sin(h), fz = Math.cos(h), trip = indoorTrip.active && indoorTrip.pos ? indoorTrip : null, y = trip ? trip.pos.y : p.y, foot = solid.foot, A = SOLID_ARM;
+      solid.foot = A.LOW;
+      const list = solidAround(p.x, p.z, y, A.AT + A.FREE + 0.8);
+      // (beside him now, where he is in a moment, and slanting ahead: as he turns away from a bench he faced, its edge comes to his side)
+      const go = Math.min(0.75, speed * A.STEP);
+      if (list.length) for (const s of [-1, 1]) for (const [side, on] of [[A.AT, 0.06], [A.AT, 0.06 + go * 0.5], [A.AT, 0.06 + go], [A.AT * 0.7, A.AT * 0.7]]) {
+        const x = p.x + fz * s * side + fx * on, z = p.z - fx * s * side + fz * on, d = solidWithin(list, x, z, y) ? 0 : solidRoom(list, x, z, y, A.FREE).d, w = Math.min(1, (A.FREE - d) / A.SPAN), k = s < 0 ? 'l' : 'r';
+        if (w > solidArm[k]) solidArm[k] = w;
+      }
+      // (turning on the spot his arms sweep all round: whatever is close on any side counts for both)
+      if (list.length && speed < 0.6 && Math.min(solidArm.l, solidArm.r) < 1) for (let i = 0; i < 8; i++) {
+        const x = p.x + Math.sin(i * Math.PI / 4) * A.AT, z = p.z + Math.cos(i * Math.PI / 4) * A.AT, w = Math.min(1, (A.FREE - solidRoom(list, x, z, y, A.FREE).d) / A.SPAN);
+        solidArm.l = Math.max(solidArm.l, w); solidArm.r = Math.max(solidArm.r, w);
+      }
+      solid.foot = foot;
+      return solidArm;
+    }
+
 // --- Something in his way indoors ------------------------------------------------------------------
 // A walk held up: he looks for a way round (three times, a moment apart, for what moves or opens), and says so when there is none.
 function solidTripWatch(trip, hit) {

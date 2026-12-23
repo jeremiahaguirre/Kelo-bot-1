@@ -170,3 +170,10 @@ test('a door that stands open across his way is known to his planner while it ho
   press(60); assert.ok(list() > 4, 'it holds him');
   w.tick(7000); w.put(0, 0); assert.strictEqual(list(), 0, 'forgotten');
 });
+test('beside something at the height of his hands that arm gives way, the other does not; low or far off neither; turning on the spot both', () => {
+  const arms = (h, z, speed) => { const w = world('this.solidArmRoom = solidArmRoom;'); w.add(20, h, 0.4, 0, z); w.look(); w.put(0, 0); w.ctx.keloGroup.rotation.y = Math.PI / 2; w.ctx.solidArmRoom(speed); const r = w.ctx.solidArmRoom(speed); return [r.l, r.r]; };
+  const past = arms(1.4, 0.56, 1.8), one = Math.max(...past), other = Math.min(...past);   // (he walks along +x, its face 0.36 from his middle)
+  assert.strictEqual(one, 1); assert.strictEqual(other, 0);
+  assert.deepStrictEqual(arms(0.6, 0.56, 1.8), [0, 0], 'knee-high'); assert.deepStrictEqual(arms(1.4, 1.2, 1.8), [0, 0], 'far off');
+  assert.ok(Math.min(...arms(1.4, 0.56, 0)) > 0.9, 'turning');
+});

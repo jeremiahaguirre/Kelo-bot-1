@@ -504,16 +504,25 @@ function shaderWarmHold() {
 // The lens takes its place behind him before anybody sees it. It eases there over 1 to 2 s of frames, and of the hidden ones there are
 // only a few: it was 4 to 9 m off at the showing and came in through two buildings while the picture faded in, their roofs off
 // (main: 2 to 4 m). The same steps a frame takes, one after the other, until it stands still.
+// Far from town (a save from the station, the quarry) it even flew to him: there it begins above him, and settles from there.
 function shaderWarmLensThere() {
-      if (typeof exploreCameraUpdate !== 'function' || typeof exploreCam === 'undefined' || state.cameraMode !== 'follow' || !exploreCam.driving || exploreCam.fly) return 0;
+      if (typeof exploreCameraUpdate !== 'function' || typeof exploreCam === 'undefined' || !exploreCam.ready || state.cameraMode !== 'follow') return 0;
       const L = SHADER_WARM.LENS, t0 = performance.now(), was = camera.position.clone(); let n = 0, still = 0;
       while (n < L.STEPS && still < 4 && performance.now() - t0 < L.MS) {
+        const fly = exploreCam.fly;
+        if (fly && !fly.follow) break;           // (a place the viewer picked)
+        if (fly) fly.ran = () => fly.ms;
         const at = exploreCam.lastMs = performance.now() - L.STEP_MS;
         if (!exploreCameraUpdate() || exploreCam.lastMs === at) break;   // (another view has the lens: a trip, a room in LA)
+        if (fly && !exploreCam.fly) {
+          const c = exploreCam.cur; if (typeof fcamLetGo === 'function') fcamLetGo();
+          camera.position.copy(c.target).add(exploreOffset(c, new THREE.Vector3())); controls.target.copy(c.target);
+        }
         n++; still = was.distanceTo(camera.position) < 0.004 ? still + 1 : 0; was.copy(camera.position);
       }
       camera.updateMatrixWorld();
       if (typeof lookRoof !== 'undefined') lookRoof.at = 0;   // (the roofs are asked anew from where it stands now)
+      shaderWarmFirst.lensMs = Math.round(performance.now() - t0);
       return n;
     }
 function shaderWarmRelease() {
@@ -568,6 +577,8 @@ function shaderWarmHoldFrame(now) {
       // (prepared once already: only what has come into the world since, so that the first picture does not have to)
       if (F.frames < 0) return;
       // (the pictures that are there go to the graphics card meanwhile)
+      // (at once, too: what is near the lens comes first, and that should be where he is)
+      if (!F.lens) try { F.lens = shaderWarmLensThere(); } catch (e) { F.lens = -1; }
       try { if (shaderWarmCaughtUp()) { shaderWarmLookAt(true); shaderWarmSend(SHADER_WARM.START_MS); } } catch (e) { /* sent when they are first drawn, as before */ }
       F.frames = now - F.last < SHADER_WARM.HIDDEN_MS + 80 ? F.frames + 1 : 0;
       F.last = now;

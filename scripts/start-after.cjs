@@ -45,7 +45,7 @@ function inPage(o) {
   const tick = () => {
     try {
       if (!S.shown && keloShaderWarmupDone() && renderer.domElement.style.opacity === '1') {
-        S.shown = performance.now(); S.models = [realModelQueue.length, realModelLoading]; S.programs = renderer.info.programs.length; S.lens = typeof shaderWarmFirst !== 'undefined' && shaderWarmFirst.lens;
+        S.shown = performance.now(); S.models = [realModelQueue.length, realModelLoading]; S.programs = renderer.info.programs.length; S.lens = typeof shaderWarmFirst !== 'undefined' && [shaderWarmFirst.lens, shaderWarmFirst.lensMs];
         look(true); shoot(S.turns, o.shots); setInterval(look, 250);
       }
     } catch (e) { if (!/not defined|initialization|of (null|undefined)/.test(e.message)) S.err = String(e.stack); }
@@ -67,13 +67,14 @@ function inPage(o) {
     await page.waitForTimeout(Number(SECS) * 1000);
     const r = await page.evaluate(() => { window.__again(); return window.__a; });
     for (const [k, l] of [['shown', r.turns], ['later', r.again]]) l.forEach((x, i) => { if (x.url) fs.writeFileSync(path.join(OUT, `${name}-${LEVEL}-${i * 90}-${k}.png`), Buffer.from(x.url.split(',')[1], 'base64')); });
-    console.log(`${name} ${LEVEL}: shown at ${Math.round(r.shown)} ms, models still waiting ${r.models}, shaders ${r.programs}, steps of the lens ${r.lens}, page errors ${errors.length} ${errors[0] || ''} ${r.err || ''}`);
+    console.log(`${name} ${LEVEL}: shown at ${Math.round(r.shown)} ms, models still waiting ${r.models}, shaders ${r.programs}, lens [steps, ms] ${r.lens}, page errors ${errors.length} ${errors[0] || ''} ${r.err || ''}`);
     console.log(`   turned at once: ${r.turns.map((x, i) => `${i * 90}: ${x.ms} ms, ${x.shaders} new shaders`).join(' | ')}\n   turned later:   ${r.again.map((x, i) => `${i * 90}: ${x.ms} ms, ${x.shaders}`).join(' | ')}`);
-    const near = t => r.cam.reduce((a, c) => (Math.abs(c[0] - t) < Math.abs(a[0] - t) ? c : a)), end = near(4000), far = (a, b, i) => Math.hypot(a[i] - b[i], a[i + 1] - b[i + 1], a[i + 2] - b[i + 2]) / 1.6;
-    console.log('   the lens, m from where it is after 4 s (he): ' + [0, 100, 250, 500, 900, 1500, 2500].map(t => `${t} ms ${far(near(t), end, 1).toFixed(2)} (${far(near(t), end, 4).toFixed(2)})`).join(', '));
+    const near = t => r.cam.reduce((a, c) => (Math.abs(c[0] - t) < Math.abs(a[0] - t) ? c : a)), end = near(4000), far = (a, b, i) => Math.hypot(a[i] - b[i], a[i + 1] - b[i + 1], a[i + 2] - b[i + 2]) / 1.6, by3 = a => [0, a[1] - a[4], a[2] - a[5], a[3] - a[6]];
+    console.log('   the lens, m from where it is after 4 s, seen from him (how far he is): ' + [0, 100, 250, 500, 900, 1500, 2500].map(t => `${t} ms ${far(by3(near(t)), by3(end), 1).toFixed(2)} (${far(near(t), end, 4).toFixed(2)})`).join(', '));
     const by = new Map(); r.late.forEach(l => { const k = l.was + l.what.replace(/\d+/g, '#') + l.size, e = by.get(k); if (e) { e.n++; e.off = Math.min(e.off, l.off); } else by.set(k, { ...l, n: 1 }); });
     [...by.values()].sort((a, b) => a.at - b.at).slice(0, Number(E.TOP || 60)).forEach(l => console.log(`   ${l.at} ms ${l.n}x ${l.was} ${l.what} | ${l.size.join('x')} m, ${l.off} m off ${l.layers}`));
     fs.writeFileSync(path.join(OUT, `${name}-${LEVEL}.json`), JSON.stringify({ ...r, turns: 0, again: 0 }));
+    console.log(`   SUM ${name} ${LEVEL} off by ${Math.max(...r.cam.filter(c => c[0] < 1000).map(c => far(by3(c), by3(end), 1))).toFixed(2)} m, he goes ${far(near(0), end, 4).toFixed(2)} m, shown ${Math.round(r.shown)}, steps ${r.lens}, roofs on later ${r.late.filter(l => l.was === 'hidden' && /roof/i.test(l.what)).length}, new things under 26 m in the first 3 s ${r.late.filter(l => l.at < 3000 && l.off < 26 && !/atch|chunkProx/.test(l.what)).length}, errors ${errors.length}`);
     await browser.close(); srv.close();
   }
 })().catch(e => { console.error(e); process.exit(1); });

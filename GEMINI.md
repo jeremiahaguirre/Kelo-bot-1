@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 09:15 UTC: AIRPLANE READY for a join of its own after the big update, own yes: fix/airplane-trailer 5a3037d (Airplane #9): Workshop to the north yard 19.7 min, home 20.6 min, each in one run with LA on, 0 touches, hands and slings within 19 cm, narrowest while loaded 0.70 m; frame time High -1.2 and -2.1 %, Low -1.4 and +0.7 % (processor only); 390 affected files pass. Strip of 16 pictures shown to Jeremiah 08:56 UTC. Open: gaps in take-off and landing, the dark north hangar, reload and old saves on the merged build, waiting time (aim about 16 min), full gates.
+
 - 2026-12-23 09:15 UTC: the farm's replay on the final code: 7 of 7 jobs done (moved farm: harvest, spray, plough; east farm: disc, seed, fertilize, harvest with cart and dryer; two on the second try), three single frames in things, one of 91 cm at the drill (cause open). Solid LA and farm #6 done, #7 runs (fix/farm-work): frame time at the farm, field work with LA unlocked, then BUG-308, 285, 286, a new farm, 294.
 
 - 2026-12-23 09:11 UTC: machine looks (Machine looks #5, NOT READY): the VS-3's bright light was its bay lamp mirrored in a polished guide rail; cured, 0 burnt-out spots at 10, 14 and 20 h, before and after shown to Jeremiah. "Check all machines", Workshop, north building and hall idle at 10 and 22 h: cured are sun through hidden decks, panes and machines without shade, lamps too close to machines and walls, stars on window panes, windows glowing at night. Open: machines at work, Low, home, yard, quarry, LA, BUG-295, frame times.

@@ -198,12 +198,17 @@ async function garageStepTo(ctx, at, size = null) {
       const G = ctx.site.group.position;
       // (near enough: turned to it. He took the drain pan up beside him, his hands 37 cm off)
       if (d - r <= GARAGE_REACH_STEP) { if (d > 0.2) await garageTurnTo(c); return; }
-      const cur = { x: k.x - G.x, z: k.z - G.z };
-      for (const gap of [GARAGE_REACH_STEP * 0.75, GARAGE_REACH_STEP, GARAGE_REACH_STEP * 1.4]) {
-        const p = { x: c.x + dx / d * (r + gap) - G.x, z: c.z + dz / d * (r + gap) - G.z };
+      const cur = { x: k.x - G.x, z: k.z - G.z }, w0 = Math.atan2(dx, dz), edge = w => { const a = Math.abs(Math.sin(w)), b = Math.abs(Math.cos(w)); return Math.min(a > 1e-6 ? hx / a : Infinity, b > 1e-6 ? hz / b : Infinity); };
+      // (straight up to it; where something stands there, from the side he gets nearest to it, the least way round first: a bracket on
+      // the table came to him over 1.1 m)
+      const spots = [];
+      for (const turn of [0, 0.5, -0.5, 1, -1, 1.57, -1.57, 2.2, -2.2, Math.PI]) for (const gap of [0.75, 1, 1.4]) { const g = GARAGE_REACH_STEP * gap; if (!turn || d - r > g + 0.25) spots.push({ turn, gap: g, sort: (turn ? 10 : 0) + gap * 2 + Math.abs(turn) }); }
+      spots.sort((a, b) => a.sort - b.sort);
+      for (const { turn, gap } of spots) {
+        const w = w0 + turn, out = edge(w) + gap, p = { x: c.x + Math.sin(w) * out - G.x, z: c.z + Math.cos(w) * out - G.z };
         let ok = false;
         try { ok = typeof routeInsideOrNull !== 'function' || Boolean(routeInsideOrNull(ctx.site, cur, p)); } catch (e) { ok = false; }
-        if (!ok) continue;
+        if (!ok) { await new Promise(res => setTimeout(res, 0)); continue; }   // (a search a frame: one that finds no way is long)
         try { await ctx.walk(p.x, p.z); } catch (e) { return; }
         if (typeof ctx.face === 'function') ctx.face(c.x - G.x, c.z - G.z);
         return;
@@ -248,6 +253,7 @@ async function garageTake(model, from, ctx = null, opts = null) {
       // (his hands off the machine's controls first: held there, they went to the rotor only as it left the lathe, 27 cm short, BUG-122)
       if (ctx && typeof ctx.idle === 'function') ctx.idle();
       await garageStepTo(ctx, from, model);
+      if (typeof keloHandoffStands === 'function') await keloHandoffStands();
       const part = model.clone(true), c = new THREE.Group();
       // (at the size it is drawn at: a machine's parts are in metres inside a group scaled 1.6, and a wheel shrank from
       // 1.09 to 0.68 units as he took it)
@@ -276,6 +282,7 @@ async function garageTake(model, from, ctx = null, opts = null) {
 async function garageSetDown(part, ctx = null) {
       if (!garageCanCarry() || typeof carriedObject === 'undefined' || !carriedObject) { if (part && part.isObject3D) part.visible = true; return; }
       await garageStepTo(ctx, part, carriedObject);
+      if (typeof keloHandoffStands === 'function') await keloHandoffStands();
       let to = part, shown = false;
       if (part && part.isObject3D) {
         part.updateMatrixWorld(true);

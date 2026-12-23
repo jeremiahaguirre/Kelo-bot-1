@@ -814,6 +814,7 @@ registerWorkshopMachine({
       c.material = glass.material.clone();
       c.position.set(0, 0, 0); c.rotation.set(0, 0, 0);
       c.userData.jobPiece = true;   // (js/realplaces.js: home with him)
+      c.scale.copy(glass.getWorldScale(new THREE.Vector3())); c.userData.ownSize = true;   // (as big as it lies there, whatever the machine is scaled by: it shrank to two thirds as he took it)
       setCarriedObject(c, 0, { from: glass });
       lifted = true;
       await ctx.wait(1200);

@@ -22,7 +22,7 @@
 
 const KELO_HANDOFF = {
   reach: 0.7,   // (how far out in front of him, units, his hands take a thing: his arm's length)
-  contactUp: 0.4, contactUpHeavy: 0.5, contactDown: 0.47, contactUpLow: 0.7, contactDownLow: 0.78, high: 0.55, ghostFar: 14, ghostMs: 180000, ghostMax: 6, settleMs: 2500 };
+  contactUp: 0.4, contactUpHeavy: 0.5, contactDown: 0.47, contactUpLow: 0.7, contactDownLow: 0.78, high: 0.55, ghostFar: 14, ghostNear: 8, ghostMs: 180000, ghostMax: 6, settleMs: 2500 };
 const keloHand = { up: null, down: null, after: null, ghosts: [], stows: [], waiters: [], placeholder: null, release: null };
 const _hoV = new THREE.Vector3(), _hoW = new THREE.Vector3(), _hoBox = new THREE.Box3(), _hoQ = new THREE.Quaternion();
 const _hoMid = new THREE.Vector3(), _hoL = new THREE.Vector3(), _hoR = new THREE.Vector3(), _hoReach = { l: null, r: null, w: 0 };
@@ -52,6 +52,12 @@ function keloHandoffSettled() {
         keloHand.waiters.push(res);
         setTimeout(res, KELO_HANDOFF.settleMs);
       });
+    }
+
+// Resolves once he stands: for a frame after his last step he still counts as walking, and what he took then was in his hands
+// at once, what he set down gone from them (a second at most)
+async function keloHandoffStands() {
+      for (let i = 0; i < 60 && state.isWalking; i++) await new Promise(r => setTimeout(r, 16));
     }
 
 // The thing's own height and how far its origin sits above its bottom (in its own scale, upright)
@@ -285,7 +291,9 @@ function keloHandoffFrame(dt) {
         H.ghosts = H.ghosts.filter(g => {
           if (!g.obj.parent) return false;
           g.obj.getWorldPosition(_hoW);
-          if (now - g.at > KELO_HANDOFF.ghostMs || Math.hypot(_hoW.x - P.x, _hoW.z - P.z) > KELO_HANDOFF.ghostFar) { keloHandoffDispose(g.obj); return false; }
+          // (never beside him: the board on his bench was gone after three minutes of planing it, his hands after nothing)
+          const far = Math.hypot(_hoW.x - P.x, _hoW.z - P.z);
+          if (now - g.at > KELO_HANDOFF.ghostMs && far > KELO_HANDOFF.ghostNear || far > KELO_HANDOFF.ghostFar) { keloHandoffDispose(g.obj); return false; }
           return true;
         });
       }

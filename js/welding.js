@@ -1057,8 +1057,26 @@ function weldHeldFollow() {
     }
 
 // Something follows his right palm (a plug, the regulator, the hood...) until it's put down
+// The gun on its way from the hook to the table: by its handle, across in front of him with its lead to the outside (it kept the way it hung on the
+// hook, and stood 8.5 cm in his chest); over the table it turns the way it will lie there. Taken over from how it hung, not in one frame
+const WELD_GUN_CARRY = { grip: 0.55, way: [0.92, -0.12, 0.38] };
+const _wgcA = new THREE.Vector3(), _wgcB = new THREE.Vector3(), _wgcQ = new THREE.Quaternion(), _wgcE = new THREE.Euler();
+const weldGunInHand = () => Boolean(weldRig.inHand && weldRig.inHand === weldRig.parts.gun);
+function weldGunCarried(gun, dt) {
+      const back = gun.getObjectByName('back'); if (!back) return;
+      gun.updateWorldMatrix(true, true);
+      const own = gun.worldToLocal(back.getWorldPosition(_wgcA)), W = WELD_GUN_CARRY, palm = _wgcB.copy(gun.position);
+      const down = weldRig.gunDown && palm.distanceTo(weldLocal(WELD_GUN_REST.x, WELD_GUN_REST.y, WELD_GUN_REST.z, new THREE.Vector3())) < 0.22;   // (over its place: turned sooner, its lead end came at his chest)
+      const out = Math.sign(keloGroup.worldToLocal(keloRightHand.getWorldPosition(new THREE.Vector3())).x) || 1;
+      const way = new THREE.Vector3(W.way[0] * out, W.way[1], W.way[2]).normalize().applyQuaternion(keloGroup.quaternion);
+      if (down) _wgcQ.setFromEuler(gun.userData.weldTool ? _wgcE.set(0, Math.PI, Math.PI / 2, 'YXZ') : _wgcE.set(Math.PI / 2 - 0.15, 0, 0, 'XYZ')); else _wgcQ.setFromUnitVectors(own.clone().normalize(), way);
+      const k = 1 - Math.exp(-7 * dt); gun.quaternion.slerp(_wgcQ, k);
+      weldRig.gunGrip = (weldRig.gunGrip || 0) + ((down ? 0 : W.grip) - (weldRig.gunGrip || 0)) * k;
+      gun.position.copy(palm).sub(own.multiplyScalar(weldRig.gunGrip).multiply(gun.scale).applyQuaternion(gun.quaternion));
+    }
 function weldHold(obj) {
       weldRig.inHand = obj;
+      weldRig.gunGrip = 0; weldRig.gunDown = false;
       if (obj) obj.visible = true;
     }
 
@@ -1247,6 +1265,7 @@ async function prepareWeldingStation(plan) {
         syncWeldRig();
         await weldWalkTo('weld');
         weldSay(null, `The ${info.gun} goes on the table, ready to pick up.`);
+        weldRig.gunDown = true;
         await weldReach(v => weldLocal(WELD_GUN_REST.x, WELD_GUN_REST.y + 0.03, WELD_GUN_REST.z, v), 1000);
         weldHold(null);
         syncWeldRig();
@@ -1944,7 +1963,7 @@ function weldCarryDraw(side, palm) {
 // An arm nothing is asked of eases back down from where it was (it does not drop in one frame)
 function weldArmEase(side, dt) {
       // (a hand holding something brings it to where he carries it, and it does not drop with the arm)
-      if (weldRig.held.some(x => x.side === side)) { weldCarryArm(side, dt); return; }
+      if (weldRig.held.some(x => x.side === side) || (side === 'right' && weldGunInHand())) { weldCarryArm(side, dt); return; }
       const q = weldRig.ik[side];
       weldRig.hand[side] = null;
       if (!q) return;
@@ -1982,7 +2001,7 @@ function poseKeloForWelding(t) {
         // Something in his right hand is carried steady in front of his chest while he walks (not swung)
         if (weldRig.held.some(h => h.side === 'left')) { keloLeftHand.userData.grip = 0.9; weldCarryArm('left', dt); }
         else { weldRig.hand.left = null; weldRig.ik.left = null; }
-        if (weldRig.held.some(h => h.side === 'right')) {
+        if (weldRig.held.some(h => h.side === 'right') || weldGunInHand()) {
           keloRightHand.userData.grip = 0.8;
           weldCarryArm('right', dt);
           return;
@@ -2204,7 +2223,7 @@ function updateWeldingRigAfterPose(t) {
       const P = weldRig.parts;
       // (also while he walks with a part in his right hand: the walk clip and the spring move that arm after it was
       // posed, and the set-down started from a palm recorded before the walk, behind his body, up to 25 cm off live)
-      if (weldRig.active) weldArmsAsDrawn(dt, !state.isWalking || weldRig.held.length > 0);
+      if (weldRig.active) weldArmsAsDrawn(dt, !state.isWalking || weldRig.held.length > 0 || weldGunInHand());
       else if (weldLettingGo()) weldArmsAsDrawn(dt, false);
       if (weldRig.active) { weldTurned('right'); weldTurned('left'); }
       if (weldRig.active && keloRightHand && typeof weldForesDrawn === 'function') weldForesDrawn();
@@ -2213,6 +2232,7 @@ function updateWeldingRigAfterPose(t) {
         keloGroup.updateMatrixWorld(true);
         weldPalmWorld(weldRig.inHand.position, keloRightHand);
         if (weldRig.inHand === P.regulator) weldRig.inHand.rotation.set(0, keloGroup.rotation.y, 0);
+        if (weldRig.inHand === P.gun) weldGunCarried(P.gun, dt);
       }
       if (weldRig.held.length) { keloGroup.updateMatrixWorld(true); weldHeldFollow(); }
       if (weldRig.active && keloHead) weldRig.eyeY = keloHead.localToWorld(_weldD.set(0, 0.3, 0.1)).y;   // (as drawn)

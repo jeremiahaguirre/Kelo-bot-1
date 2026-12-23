@@ -10,6 +10,7 @@ const WALKS = {
   plank: { held: 'board', spots: [[-2.8, -16.4], [2.8, -17.3], [0.5, -12]] },            // Workshop 1, the board
   line5: { held: 'helmet', spots: [[-0.6, -3.2], [-3.4, -3.5], [-3.45, 0.6], [-3.4, -3.5], [2.2, 3.0]], floor: 2 },   // (fix/factory-line5: past the AOI at (50, -8), to the printer and back)
   line: { held: 'helmet', keys: ['pcbmill', 'paste', 'pnp', 'aoi', 'paste', 'encbench'] },   // Workshop 2, the electronics line (BUG-352: the lens inside a machine)
+  job: { job: 'pcbline', floor: 2 },                                                   // the REAL electronics job from the design to the end, the board through the line (BUG-352); its machines run a few seconds
   printers: { held: 'helmet', keys: ['mjf', 'dmls', 'ebm'] }                            // north 2
 };
 const path = require('path'), fs = require('fs'), R = path.join(__dirname, '..'), { serve, boot } = require('./perf-lib.cjs');
@@ -25,6 +26,16 @@ const [OUT, NAME, HOUR = '13', LEVEL = 'high'] = process.argv.slice(2), MOST = +
     const cal = ensureCalendar(); cal.epoch -= ((+HOUR - worldNow().hour + 24) % 24) / 24 * WORLD_DAY_MS; applyTimeOfDay(); inSnow = () => false; state.cameraMode = 'follow';
     const wait = ms => new Promise(q => setTimeout(q, ms)); buildWorkshop3D(); let free = 0; for (let i = 0; i < 1500 && free < 5; i++) { free = keloIsFree() && !state.isPracticing && !state.isWalking && !state.riding ? free + 1 : 0; await wait(200); }
     if (free < 5) throw new Error('never free: ' + state.moodTitle);   // (moved in the middle of a ride, the scooter was put down at his feet in the Workshop)
+    if (W.job) {   // (all known and in stock; the long runs short, so the job is one visit after another)
+      const w = workshopState(); w.kept = w.kept || {}; for (const [k, d] of Object.entries(WORKSHOP_MACHINES)) { w.known[k] = w.known[d.learnAs || k] = { at: Date.now(), from: [] }; for (const s of jobNeeds(d, {})) { const S = WORKSHOP_SUPPLIES[s]; if (S && !supplyOwned(s)) { state.toolInventory.push(S.ask); w.kept[S.ask.toLowerCase()] = 1; } } }
+      for (const C of [WS_CYCLES, WS_STATION_CYCLES]) for (const c of Object.values(C)) { const h = 6000 / wsWorldHourMs(); if (Array.isArray(c.steps)) c.steps = c.steps.map(([re]) => [re, h]); if (c.hours) c.hours = h; }
+      const site = workshopSite(), o = siteToWorld(site, site.outside.x, site.outside.z, 0); state.botPos = { x: o.x, z: o.z }; state.targetPos = { ...o }; keloGroup.position.set(o.x, keloGroup.position.y, o.z); keloSimSnap();
+      window.__boxes = {}; window.__leg = 0; window.__n = 1; window.__end = null; let ran = null; runMachineJob(W.job, {}).then(r => { ran = String(r); }, e => { ran = 'threw ' + e.stack; });
+      for (let i = 0; i < 3000 && !(indoorTrip.active && workshopTrip.floor === W.floor); i++) { await wait(100); if (ran && ran !== 'waiting') return 'the job did not start: ' + ran + ' ' + state.speechBubble; }
+      // (over: it answered, no machine of his is at work and he is out again)
+      window.__over = () => ran && ran !== 'waiting' && !indoorTrip.active && !(workshopState().cycles || []).length; const id = setInterval(() => { if (__over()) { __end = ran; clearInterval(id); } }, 200);
+      __stopWhen = () => true; await wait(10); window.__step = () => __frames(4); return 'ok ' + ran;
+    }
     const known = W.keys ? W.keys.filter(k => WORKSHOP_MACHINES[k]) : []; if (W.keys && known.length < 2) return 'keys: ' + Object.values(WORKSHOP_MACHINES).map(m => m.key + ' ' + (m.building || 'ws') + (m.floor || 1)).join(', ');
     const thing = () => {
       if (W.held === 'board') { const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.04, 0.2), new THREE.MeshStandardMaterial({ color: 0xb08a58, roughness: 0.8 }))); g.scale.setScalar(1.6); g.userData.realSize = true; g.userData.itemName = 'A long oak board'; return g; }
@@ -52,7 +63,7 @@ const [OUT, NAME, HOUR = '13', LEVEL = 'high'] = process.argv.slice(2), MOST = +
       for (let x = 0; x < 12; x++) for (let y = 0; y < 7; y++) { R.setFromCamera(v.set((x + 0.5) / 6 - 1, 1 - (y + 0.5) / 3.5), camera); R.near = camera.near; R.far = 1.5; const h = R.intersectObjects(list, false)[0]; if (h) { const e = cnt.get(h.object) || [0, 9]; e[0]++; e[1] = Math.min(e[1], h.distance); cnt.set(h.object, e); } }
       const top = [...cnt].sort((p, q) => q[1][0] - p[1][0])[0], nm = o => { const a = []; for (; o && o !== scene; o = o.parent) a.push(o.name || o.type); return a.slice(0, 4).join('<'); };
       const P = camera.position, inside = Object.keys(WORKSHOP_MACHINES).filter(k => { const m = workshopModel(k); if (!m || !m.parent) return false; const B = __boxes[k] || (__boxes[k] = new THREE.Box3().setFromObject(m)); return B.containsPoint(P); });
-      return { inside: inside.join(), cam: P.toArray().map(v => +v.toFixed(2)), him: keloGroup.position.toArray().map(v => +v.toFixed(2)), reach: +fcamView.reach.toFixed(2), head: +P.distanceTo(keloHead.getWorldPosition(new THREE.Vector3())).toFixed(2), b, u, f: top ? top[1][0] / 84 : 0, d: top ? +top[1][1].toFixed(2) : 0, who: top ? nm(top[0]) : '', leg: __leg, fades: fcamFades.size, far: +camera.position.distanceTo(keloGroup.position).toFixed(1) };
+      return { inside: inside.join(), cam: P.toArray().map(v => +v.toFixed(2)), him: keloGroup.position.toArray().map(v => +v.toFixed(2)), reach: +fcamView.reach.toFixed(2), head: +P.distanceTo(keloHead.getWorldPosition(new THREE.Vector3())).toFixed(2), b, u, f: top ? top[1][0] / 84 : 0, d: top ? +top[1][1].toFixed(2) : 0, who: top ? nm(top[0]) : '', leg: __leg, what: state.moodTitle, fades: fcamFades.size, far: +camera.position.distanceTo(keloGroup.position).toFixed(1) };
     }, Boolean(process.env.RAYS));
     if (!r) break;
     if (r.u) fs.writeFileSync(path.join(OUT, String(n).padStart(4, '0') + '.jpg'), Buffer.from(r.u.split(',')[1], 'base64')); delete r.u;

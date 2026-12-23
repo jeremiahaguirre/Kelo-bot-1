@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 05:45 UTC: old saves on trial/eightysecond (Forklift #9): a save made on main in the middle of the lighthouse haul loads, nothing lost, he brings the rest and builds on, saved and loaded there again; v.waits kept and used up; 0 page errors with one job at a time. Not tried: a pallet left on the hangar floor, other big projects.
+
 - 2026-12-23 05:43 UTC: fix/solid-world2 (sha with its READY; into the next join again): High against main, both orders: town +2.3 / +2.1 %, Workshop +4.8 / +3.0 % (OVER the limit of 3), north -0.1 / +0.6 %. Bed: his shins no longer go through the footboard's corner; he goes round the Workshop's open door leaf. New: BUG-280, his arms go into things in 13 % of the frames he walks in the Workshop, live and in the join alike: the checker had only measured his body, so "in things" was too low for him everywhere. BUG-281, he hovers over the mattress.
 
 - 2026-12-23 05:43 UTC: fix/farm-meadow, main against branch: farm year and work 114 / 115 of 118 steps, everything main finishes finishes, in things 117.4 / 0.5 s (that 0.5 cured since); frame time at the finished farm +2.5 % High and Low (limit 3); saves made on main load, 0 page errors, buildings and animals 0.0 cm off the ground. The plant's barrier (134,-24) stayed shut for him on foot, cured there (probably two walks of BUG-278). Left: old mountain farms move on loading (Jeremiah: "Move it to the meadow"), pictures.

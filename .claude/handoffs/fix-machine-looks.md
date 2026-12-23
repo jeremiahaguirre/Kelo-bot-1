@@ -1,5 +1,5 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
-Branch fix/machine-looks (Machine looks #1, #2, #3), from trial/sixtyseventh ae59a58, trial/sixtyninth merged. LOOK-7, BUG-254 (machines' part), BUG-261.
+Branch fix/machine-looks (Machine looks #1 to #4), trial/eightythird 2627201 merged. LOOK-7, BUG-254 (machines' part), BUG-261.
 Jeremiah 2026-12-23: "I want the same attention to detail you are giving the skins to all machines and vehicles".
 
 ## How it works
@@ -32,17 +32,26 @@ Jeremiah 2026-12-23: "I want the same attention to detail you are giving the ski
 - GM-2-5AX (key taurus): GM2, taurusModel, gmToolAt (js/machinemodels.js), job in js/cnc.js, the gantry parks at u.home (js/workshopnorth.js), tests/gm2-model.test.js. The casting jumped to 0.6 m high as he milled (its scale was its height): cured. Whole job live true, VS-3's too, 0 page errors.
 - Sheet 3 (.claude/handoffs/fix-machine-looks/sheet-3-before-after.jpg) sent to Jeremiah through the coordinator; no answer yet.
 
+## Done (#4, 2026-12-23, trial/eightythird merged)
+- READY: the three Haas mills, 80c36e1 (sheet 3 with Jeremiah; sheet-3b-gm2-casting.jpg shows what changed since). Full npm test 3588/3590 one commit before it: job-goes-on cured in it and passes alone; walk-results fails on trial/eightythird itself (js/escooter.js:196). Smoke 0 errors, old save of trial 83 loads.
+- js/gmcasting.js: the casting (bronze propeller, or a grey bar for spars, beams, housings: workshopState().gmForm), uncovered face by face as the cutter goes (gmMill, gmMillAt), goes on while he is away (gmTick), its lifting eye, the steps to the table (GM_STEPS, in taurus.py), his hands (gmHands, gmAtHook, gmEyeMove), the remote on its strap (gmRemoteHang), names in old saves (gmNewWords, called in js/agent.js).
+- Palms, live, clamping lift: hook 2 / 2 cm (median / worst), eye 4 / 11. The jib's rope was 1 m thick: cured.
+- Machines take shadows now (mlApply receiveShadow): the sun came through the roof onto them. The big mills' lamp hangs 2.2 units further back (js/workshopnorth.js).
+- Speed floor 1 against trial 83, ours second / first, plus = ours slower: High -2.0 / +2.2, Low +2.8 / +0.3. CPU only (perf-same draws nothing): the shadow's cost on a graphics card is not measured. Floor 2 not measured.
+- Routers: tools/blender/workshop/machines/routerlib.py (what they share, places from marks.json), avid4896.py and avid60120.py (T-slot extrusion on folded steel legs; the big one four braced pairs). In the game by ML_KEYS; machine-looks, cnc-router-real-size and cnc-router-work tests pass; PRO4896 seen in the running game by day.
+- look-views.cjs MILL=0.5 FORM=bar shows the casting; look-live.cjs prints his palms' distance (holds), PRE=<js> runs a script in the page first.
+
 ## Next, in this order
-Coordinator, 2026-12-23 (Jeremiah: faster, fewer tokens): report only READY, a blocker, a handoff or a sheet, 5 lines; affected tests only, the coordinator runs the full gates on the join; repeat no measurement; long output into a file; merge no trial until one is named (newest: trial/seventyeighth 0c28960b).
-Before READY of the Haas mills: floors 1 and 2 on Low once more, with Performance #9's scripts/perf-same.cjs, two copies, both orders; some reserve under 3 % wanted (now +2.5 and +2.4).
-1. Jeremiah's word on sheet 3; then READY of the Haas mills: merge main, full npm test, build:web, smoke, old save.
-2. The five routers, each its own machine (AltMill floor 3, the others floor 4); names are in the label picture already. Then the flaws below. Sheet 4.
-Speed: `node scripts/perf-same.cjs <A> <B> high|fast north 240 3`, both orders, nothing beside it, three browsers of each (at five some lose their picture). B against A: with ours as A a minus means OURS IS SLOWER. Floor 2: a copy with svTravel floor 12 and `(d.floor || 1) === 2`.
-Which meshes draw by themselves: scripts/perf-floor-draws.cjs with floor: 12.
+Coordinator (Jeremiah: faster, fewer tokens): report only READY, a blocker, a handoff or a sheet; repeat no measurement; long output into a file. NEVER merge trial/seventyninth b335b064 or anything holding it. tests/machine-attach.js: the copy of fix/vehicle-looks wins at the join.
+1. Jeremiah's word on sheet 3.
+2. Routers left: AltMill (floor 3; rack and pinion, NEMA 23, 1.88 m on its stand), ShopSabre IS 510 (welded steel, HSD spindle, 10-place tool changer, 4-zone vacuum table), Laguna SmartShop II (HSD spindle, 8-place changer, vacuum table, cabinet sides; about 90 x 160 in). Facts from dealers' listings in search results, shapes est. One script each on routerlib.py (Router.bed(True) is the vacuum table), key into ML_KEYS, labels name-altmill, name-is510, name-smart are there.
+3. A whole router job live (hands, sheet on the bed, dust shoe), night, Low; floors 3 and 4 speed. Then the flaws below, worst first. Sheet 4 (before from a build of trial/eightythird).
+Speed: `node scripts/perf-same.cjs <A> <B> high|fast north 240 3`, both orders, nothing beside it. Before READY: full gates once.
 
 ## Not verified
-- GM-2-5AX: how near his hands are to the casting as he slings and unhooks it on the table (he stands about 0.9 m from its edge; the old model was as deep). The casting brought by the forklift in the same run (look-live sets it on its skid). Its outside is the shipping size; bridge, head, guard, cabinet, auger est. (haascnc.com answers 403).
-- The finished part is still called "Taurus-machined ..." on a Haas (the name is in old saves and in patterns).
+- The mill going on by itself while he is away, only in stills; the bar form in a live job; the unload's hands after the last wait was made longer; a live save that holds a Taurus-machined part; the casting brought by the forklift in the same run.
+- GM-2-5AX: its outside is the shipping size; bridge, head, guard, cabinet, auger, steps est. The PRO60120's size est.
+- PRO60120 in the running game; both Avids at night, on Low, at work.
 - Whole jobs of J850, InnoventX, Q10plus, Formiga; Balanced; a real graphics card, phone, Windows.
 - Makers' sites are blocked: sizes are published ones from search results, shapes and colours est. The VS outside sizes are est.
 
@@ -56,7 +65,7 @@ Which meshes draw by themselves: scripts/perf-floor-draws.cjs with floor: 12.
 7. [cured] Sinter furnace: plain box, no hinges to speak of, no thermocouple, vent or cable.
 8. [cured] Wire EDM: three loose blocks (body, control, reservoir), no wire path, no doors on the tank, no filters.
 9. [cured] VS-1, VS-3: good outline, white and empty: panels without seams, no chip auger, coolant tank, pipes or lamps. GM-2-5AX: beam and posts are bare boxes.
-10. The five routers are one model in five sizes: each real one has its own gantry, legs and spindle.
+10. [the two Avids cured] The five routers are one model in five sizes: each real one has its own gantry, legs and spindle.
 11. DLP, MSLA and SLA are one model with three covers; Form Wash's basket hangs beside its arm; Form Cure is a box under an orange bubble.
 12. DED cell: fence is one yellow sheet; the robot is boxes. LOM: glass box on a black block. Metal bandsaw: no blade, no vice screw, no bow pivot. Laser: lid is a flat board above the bed. Dust collector: inlet pipe ends in the air.
 13. Glass studio: furnace is a brick cube, glory hole flat discs with a flickering mouth, annealer a chest, hood a box, bench without its rails' worn steel, bins plain.

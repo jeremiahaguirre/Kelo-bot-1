@@ -7,16 +7,23 @@ const { createGameContext, runInCtx } = require('../tests/harness'), THREE = req
 const src = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const FN = { edm: 'wireEdmModel', mjfstation: 'mjfStationModel', mjf: 'mjfPrinterModel', binder: 'binderJetModel', dmls: 'dmlsPrinterModel', ebm: 'ebmPrinterModel',
   beadblast: 'beadBlastModel', depowder: 'depowderStationModel', sls: 'slsPrinterModel', polyjet: 'polyjetPrinterModel', furnace: 'heatFurnaceModel', haasvs1: "haasVsModel('haasvs1')", haasvs3: "haasVsModel('haasvs3')", taurus: 'taurusModel' };
+// (the CNC routers, built for their size by js/cnc.js routerModelReal: their height is the drawn one)
+const ROUTERS = ['avid4896', 'avid60120', 'altmill', 'shopsaber', 'laguna'];
+ROUTERS.forEach(k => { FN[k] = `WORKSHOP_MACHINES.${k}.model()`; });
 const make = key => FN[key].endsWith(')') ? FN[key] : FN[key] + '()';
 function machineContext() {
   const ctx = createGameContext(['js/signs.js', 'js/machinemodels.js', 'js/gmcasting.js'], { THREE });
-  runInCtx(ctx, 'function perfEvery() {}');
+  runInCtx(ctx, `function perfEvery() {} var WORKSHOP_MACHINES = {}, WORKSHOP_SUPPLIES = {}; function registerWorkshopMachine(def) { return (WORKSHOP_MACHINES[def.key] = { floor: 1, ...def }); }`);
+  runInCtx(ctx, src('js/cnc.js'));
+  ROUTERS.forEach(k => { const S = sizes()[k]; runInCtx(ctx, `WORKSHOP_MACHINES.${k}.size = { w: ${S.w * 1.6}, h: ${S.h * 1.6}, d: ${S.d * 1.6} }`); });
   return ctx;
 }
-const sizes = () => ({ haasvs3: { w: 10.1875, d: 6.78125, h: 4.24375 }, ...Object.fromEntries([...src('js/workshopnorth.js').matchAll(/\['(\w+)', ([\d.]+), ([\d.]+), ([\d.]+)/g)].map(m => [m[1], { w: +m[2], d: +m[3], h: +m[4] }])) });   // (the VS-3 stands in its own bay: HAAS_VS)
+const sizes = () => { const S = rows(); S.altmill.h = 1.88; return S; };   // (the AltMill's row gives it without its stand)
+const rows = () => ({ haasvs3: { w: 10.1875, d: 6.78125, h: 4.24375 }, ...Object.fromEntries([...src('js/workshopnorth.js').matchAll(/\['(\w+)', ([\d.]+), ([\d.]+), ([\d.]+)/g)].map(m => [m[1], { w: +m[2], d: +m[3], h: +m[4] }])) });   // (the VS-3 stands in its own bay: HAAS_VS)
 // the code model as northMachineModel stands it, but unturned on the origin
 function stand(ctx, key) {
   const m = runInCtx(ctx, make(key)), S = sizes()[key], b = new THREE.Box3().setFromObject(m), s = b.getSize(new THREE.Vector3());
+  if (ROUTERS.includes(key)) S.h = +(s.y / 1.6).toFixed(4);
   m.scale.set(S.w * 1.6 / s.x, S.h * 1.6 / s.y, S.d * 1.6 / s.z); m.updateMatrixWorld(true);
   const c = new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3()); m.position.set(-c.x, 0, -c.z); m.updateMatrixWorld(true);
   return m;

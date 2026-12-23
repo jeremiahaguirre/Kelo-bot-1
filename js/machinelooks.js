@@ -5,7 +5,7 @@
 // The file is in metres round the machine's spot on the floor, its meshes named <part>__<material>__<0|1 small>: a part of userData (a door, the
 // recoater...) or 'body'. Each is laid into its part's own space where the part rests, so a machine stretched to its size shows it unstretched.
 const ML_DIR = 'assets/models/workshop/machines/';
-const ML_KEYS = new Set(['dmls', 'sls', 'ebm', 'mjf', 'mjfstation', 'binder', 'polyjet', 'depowder', 'beadblast', 'furnace', 'edm', 'haasvs1', 'haasvs3', 'taurus']);
+const ML_KEYS = new Set(['dmls', 'sls', 'ebm', 'mjf', 'mjfstation', 'binder', 'polyjet', 'depowder', 'beadblast', 'furnace', 'edm', 'haasvs1', 'haasvs3', 'taurus', 'avid4896', 'avid60120']);
 const ML_TURNS = ['gauge'];      // (small parts that turn in place: they get a frame of their own that is not stretched)
 const ML_SEE = new Set(['dmls', 'sls', 'ebm', 'mjf', 'binder']);   // (a window onto a modelled chamber)
 const ML_FILES = {};             // key -> { scene, failed, promise }
@@ -64,9 +64,10 @@ function mlFile(key) {
 function mlSplit(name) { const [part, mat, fine] = String(name).split('__'); return { part, mat: mat || 'grey', fine: fine === '1' }; }
 // (GLTFLoader drops ':' from node names, its materials keep theirs)
 function mlMat(name) { return name === 'hmi' ? mmHmiMat() : name.startsWith('label:') ? mlLabelMat() : mmMat(name); }
+// (frame: a router's own metres, all of it, no part)
 function mlParts(u) {
       const P = {};
-      Object.entries(u).forEach(([k, v]) => { if (v && v.isObject3D) P[k] = v; else if (Array.isArray(v)) v.forEach((o, i) => { if (o && o.isObject3D) P[k + i] = o; }); });
+      Object.entries(u).forEach(([k, v]) => { if (k === 'frame') return; if (v && v.isObject3D) P[k] = v; else if (Array.isArray(v)) v.forEach((o, i) => { if (o && o.isObject3D) P[k + i] = o; }); });
       if (P.tower && P.tower.userData.lights) P.tower.userData.lights.forEach((l, i) => { P['tower' + i] = l; });
       return P;
     }

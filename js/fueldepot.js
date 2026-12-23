@@ -492,7 +492,9 @@ async function fuelDepotRefuel(v, originLabel = 'Filling Up at the Depot', opts 
         if (farm) { const ok = await farmFuelUp(v); await farmPark(v); return ok; }
         if (fuelIsTracked(v)) return await fuelBringToMachine(v, fuel, opts.trips);
         if (byHand) return await fuelByCans(v, fuel, { trips: opts.trips });
-        const P = FUEL_DEPOT.pumps[fuel], bay = { x: P.x, z: P.z - 4.5 };
+        // (its nose stops a step and a half short of the pump, however long it is: the dump truck's stood on the very spot he pumps from, and
+        // now that it is solid to him he could not get to the nozzle)
+        const size = typeof vehicleSizeOf === 'function' ? vehicleSizeOf(v) : null, P = FUEL_DEPOT.pumps[fuel], bay = { x: P.x, z: P.z - Math.max(4.5, size ? Math.max(size.x, size.z) / 2 + 2.9 : 0) };
         if (!fuelReaches(v, bay)) {
           src = fuelCanSource(fuel);
           if (!(await fuelCanFirst(v, fuel, bay, src))) return false;

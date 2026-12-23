@@ -36,6 +36,14 @@ describe('fuel depot', () => {
     assert.deepEqual(r, { got: 100, left: 0, put: 1000, gas: 30000, none: 0 });
   });
 
+  it('a long truck stops with its nose short of the pump, room for him at the nozzle', async () => {
+    const r = await run(ctx(), `
+      vehicleSizeOf = () => ({ x: 12.85, y: 5.6, z: 5 }); readyToOperate = () => true; state.knowHow = new Proxy({}, { get: () => ({ at: 1 }) }); keloIsFree = () => true;
+      const t = { id: 'd', name: 'A dump truck', kind: 'truck', x: 0, z: -140, fuel: 40 }; state.vehicles.push(t);
+      const ok = await fuelDepotRefuel(t); return { ok, gap: FUEL_DEPOT.pumps.diesel.z - t.z - 12.85 / 2 };`);
+    assert.equal(r.ok, true); assert.ok(r.gap > 2.5, 'its nose ' + r.gap.toFixed(1) + ' u from the pump');
+  });
+
   it('a low tank (20 %) asks for one tanker load through the Post Office; above it, nothing', async () => {
     const r = await run(ctx(), `
       fuelDepotState().gasoline = 6500; fuelDepotCheck();

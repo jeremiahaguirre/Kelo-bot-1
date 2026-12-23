@@ -200,6 +200,7 @@ async function farmDrive(v, target, speedK = 1, ms = 300000, straight = 0) {   /
       if (!(await farmBoard(v))) return false;
       // (nearer than that the grader shunted to and fro at the corner of the yard road for a spot it only had to pass)
       if (!straight) for (const q of farmRoadWay(state.botPos, target, !FARM_BAYS[v.kind])) if (!(await farmDrive(v, q, speedK, ms, q.near || 3)) || state.riding !== v.id) return false;
+      if (!straight) await farmShedLane(v, target);
       const type = vehicleTypeFor(v.name);
       state.ridingSpeed = type.speed * speedK;   // (not faster in the tests' fast mode: at three times the speed the tractor overshot its bends and went through the fence, which no player can see)
       const from = { ...state.botPos };
@@ -209,6 +210,22 @@ async function farmDrive(v, target, speedK = 1, ms = 300000, straight = 0) {   /
       v.x = state.botPos.x; v.z = state.botPos.z; v.rotY = state.botRotY - Math.PI / 2;
       if (typeof burnFuel === 'function') burnFuel(v, dist);
       return ok;
+    }
+// Between the yard and the row of tools behind the machine shed there is only the lane along its west wall, 6 m to the ditch and the wire: lined up with it
+// first (js/farmshunt.js). As it came out of its bay the tractor had its nose in the wire there, and the cows got no feed
+async function farmShedLane(v, target) {
+      const me = typeof drvRiding === 'function' && drvRiding();
+      if (!me || !me.v || !farmSite() || !farmInSite(state.botPos.x, state.botPos.z) || !farmInSite(target.x, target.z) || typeof farmShuntPath !== 'function') return;
+      const a = farmLocalOf(state.botPos.x, state.botPos.z), b = farmLocalOf(target.x, target.z);
+      const north = a.dm < 57 && b.dm > 72 && b.dm < 100 && a.xm < 20, out = a.dm > 73 && a.dm < 104 && b.dm < 55 && a.xm < 32;
+      if ((!north && !out) || (typeof farmImplState !== 'undefined' && farmImplState.strip)) return;
+      // (from the mill's side with the feed mixer on: to before the bend first)
+      if (out && (a.xm > 15 || a.dm > 82) && (!(await farmDrive(v, farmWorld(14, 80.8), 1, 90000, 3)) || state.riding !== v.id)) return;
+      const at = farmWorld(6.6, north ? 61 : 67), way = await farmShuntPath(me, at, north ? Math.PI : 0, 'nose');
+      if (!way || !(await farmFollow(v, at, way)) || !north) return;
+      // (and on through it and along the row, a place at a time: for the feed mixer at the row's far end the way there flipped from round the one side of the
+      // shed to round the other, and he turned in the lane for good)
+      for (const [xm, dm] of [[6.8, 73], [12, 80.8], [30, 80.8]]) if (xm < 10 || b.xm > xm + 8) if (!(await farmDrive(v, farmWorld(xm, dm), 1, 90000, 3)) || state.riding !== v.id) return;
     }
 // Park a farm machine on the shed apron and climb out
 async function farmPark(v) {
@@ -422,6 +439,13 @@ async function farmAtCoupling(v, key) {
       if (path === false && drvRiding()) path = await farmShuntPath(drvRiding(), p, h, nose ? 'nose' : 'back');
       const R = path === false && drvRiding().turnR, land = [...new Array(R ? 2 : 0)].map((_, i) => { const k = i ? 1 : -1, d = nose ? -R * 1.4 : R * 1.2; return { x: p.x + Math.sin(h) * d + Math.cos(h) * R * 1.2 * k, z: p.z + Math.cos(h) * d - Math.sin(h) * R * 1.2 * k }; });
       for (const q of land) { if (path || state.riding !== v.id) break; if (farmPathClear(drvRiding(), [{ ...q, h: h + Math.PI / 2 }, { ...q, h: h + Math.PI / 2 }]) && (await farmDrive(v, q))) path = way(); }
+      // (nor from there: from further off along the lane before it, on the one side or the other. The square baler was set down as he came, and jumped 5.5 u round)
+      if (path === false && !nose) for (const k of [1, -1]) {
+        if (path || state.riding !== v.id) break;
+        const q = { x: p.x + Math.sin(h) * 3.5 + Math.cos(h) * 15 * k, z: p.z + Math.cos(h) * 3.5 - Math.sin(h) * 15 * k };
+        if (!farmInSite(q.x, q.z, -4) || !segmentClear(q.x, q.z, p.x + Math.sin(h) * 3.5, p.z + Math.cos(h) * 3.5, q)) continue;
+        await farmDrive(v, q, 1, 60000); if (state.riding === v.id) path = way() || (await farmShuntPath(drvRiding(), p, h, 'back'));
+      }
       if (path) {
         // (from here on it is his own, and he waits till the map of what is drawn there says so: on his way to it he went through the drill)
         farmImplState.coupling.near = true;

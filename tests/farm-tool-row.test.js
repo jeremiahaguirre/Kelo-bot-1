@@ -22,19 +22,19 @@ function places(site) {
 
 describe('the compact tractor and its row of tools', () => {
   for (const site of [0, 1]) {
-    it(`site ${site ? 'east' : 'west'}: 8 m from each tool to the sheds before the row (6 m from the mower, the big tractor's), 2 m to the machine shed behind it, 3 m from one to the next`, () => {
+    it(`site ${site ? 'east' : 'west'}: 7.7 m from each tool to the sheds before the row, 2 m to the machine shed behind it, 3 m from one to the next`, () => {
       const { tools, rects } = places(site);
       for (const t of tools) {
-        assert.ok(Math.min(rects.packshed.d0, rects.hayshed.d0) - t.dm >= (t.k === 'mower' ? 5.9 : 7.9), `${t.k}: ${(rects.packshed.d0 - t.dm).toFixed(1)} m to turn in`);
+        assert.ok(Math.min(rects.packshed.d0, rects.hayshed.d0) - t.dm >= 7.7, `${t.k}: ${(rects.packshed.d0 - t.dm).toFixed(1)} m to turn in`);
         assert.ok(t.dm - rects.shed.d1 >= 2, `${t.k}: ${(t.dm - rects.shed.d1).toFixed(1)} m from the machine shed`);
       }
       for (let i = 1; i < tools.length; i++) assert.ok(tools[i].xm - tools[i - 1].xm >= 3, `${tools[i - 1].k} to ${tools[i].k}`);
     });
-    it(`site ${site ? 'east' : 'west'}: its bay is on the strip behind the hay shed, 3 m from every building and 4 m from the orchard`, () => {
+    it(`site ${site ? 'east' : 'west'}: its bay is on the strip behind the packing shed, 4 m from every building and 4 m from the orchard`, () => {
       const { bay, rects, orchard } = places(site);
       for (const [k, r] of Object.entries(rects)) {
         const d = Math.hypot(Math.max(r.x0 - bay.xm, 0, bay.xm - r.x1), Math.max(r.d0 - bay.dm, 0, bay.dm - r.d1));
-        assert.ok(d >= 2.95, `${k}: ${d.toFixed(1)} m`);
+        assert.ok(d >= 3.95, `${k}: ${d.toFixed(1)} m`);
       }
       assert.ok(orchard.d0 - bay.dm >= 4);
     });

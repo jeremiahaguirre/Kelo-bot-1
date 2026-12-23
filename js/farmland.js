@@ -1102,6 +1102,15 @@ function farmShownGroundY(x, z) {
       }
       return getAnalyticalGroundHeight(x, z);
     }
+// From the middle to the edge of the road that ends at (x, z), shoulder and all, on the side (nx, nz) points to; null: none ends there
+function farmRoadEnd(x, z, nx, nz) {
+      const r = typeof KELO_ROADS !== 'undefined' && KELO_ROADS.find(q => q.pts && q.pts.length > 1 && [q.pts[0], q.pts[q.pts.length - 1]].some(p => Math.hypot(p[0] - x, p[1] - z) < 1));
+      if (!r) return null;
+      const P = r.pts, first = Math.hypot(P[0][0] - x, P[0][1] - z) < 1, a = first ? P[0] : P[P.length - 1], b = first ? P[1] : P[P.length - 2], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      let ex = -(b[1] - a[1]) / L, ez = (b[0] - a[0]) / L; if (ex * nx + ez * nz < 0) { ex = -ex; ez = -ez; }
+      const h = r.w / 2 + (typeof ROAD_SURFACE !== 'undefined' ? ROAD_SURFACE.shoulder : 0);
+      return { x: ex * h, z: ez * h };
+    }
 function farmBuildLane() {
       const S = farmSite();
       if (farmGroundMesh) farmGroundMesh.updateMatrixWorld(true);
@@ -1114,13 +1123,17 @@ function farmBuildLane() {
       segs.forEach(([ax, az, bx, bz, w], at) => {
         // (up the ramp in small strips side by side, so that the ground does not come through where it bends; inside the fence the
         // graded ground is level: no need to look for it)
-        const fine = ramp && at < laneSegs, ACROSS = fine ? 8 : 1, flat = at >= laneSegs && F.graded >= 1, Y = flat ? getAnalyticalGroundHeight : farmShownGroundY;
+        const fine = ramp && at < laneSegs, ACROSS = fine ? (at ? 8 : 16) : 1, flat = at >= laneSegs && F.graded >= 1, Y = flat ? getAnalyticalGroundHeight : farmShownGroundY;
         const len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / (len || 1), uz = (bz - az) / (len || 1), nx = -uz * w / 2, nz = ux * w / 2;
-        const n = Math.max(1, Math.ceil(len / (fine ? 0.25 : 1.5))), base = pos.length / 3;
+        // (the road ends there wider than the lane is, its shoulders too, and at a slant to it: the lane begins along the road's end and narrows, no
+        // hard step, BUG-285)
+        const road = at === 0 ? farmRoadEnd(ax, az, nx, nz) : null, edge = t => { const q = Math.min(1, t / 6), e = road ? 1 - q * q * (3 - 2 * q) : 0; return e ? [nx + (road.x - nx) * e, nz + (road.z - nz) * e] : [nx, nz]; };
+        const n = Math.max(1, Math.ceil(len / (fine ? 0.25 : road ? 0.6 : 1.5))), base = pos.length / 3;
         for (let k = 0; k <= n; k++) {
           const x = ax + (bx - ax) * k / n, z = az + (bz - az) * k / n;
           // (as good as on the ground, drawn over it by the material's offset: 0.04 up the wheels went into it)
-          for (let q = 0; q <= ACROSS; q++) { const u = 1 - 2 * q / ACROSS, px = x + nx * u, pz = z + nz * u; pos.push(px, Y(px, pz) + 0.015, pz); }
+          const [mx, mz] = edge(len * k / n);
+          for (let q = 0; q <= ACROSS; q++) { const u = 1 - 2 * q / ACROSS, px = x + mx * u, pz = z + mz * u; pos.push(px, Y(px, pz) + 0.015, pz); }
           // (wound to face up: the other way round the faces were culled from above and the lane never showed)
           if (k) for (let q = 0; q < ACROSS; q++) { const a0 = base + (k - 1) * (ACROSS + 1) + q, b0 = a0 + ACROSS + 1; idx.push(a0, b0, a0 + 1, a0 + 1, b0, b0 + 1); }
         }

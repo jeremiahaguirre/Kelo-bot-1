@@ -215,7 +215,16 @@ async function farmPark(v) {
       if (!v) return;
       const s = parkingSlotsFor(vehicleTypeFor(v.name), v.name)[0];
       farmSay(`Putting the ${farmPlain(v.name).replace(/ with .*$/, '')} away`, '🚜');
-      const parked = await farmDrive(v, { x: s[0], z: s[1] });
+      let parked = await farmDrive(v, { x: s[0], z: s[1] });
+      // (stuck on the way: a little back the way he faces from, and once more. The field's work was given up for it)
+      if (!parked && state.riding === v.id && Math.hypot(state.botPos.x - s[0], state.botPos.z - s[1]) > 3) {
+        const me = typeof drvRiding === 'function' && drvRiding(), h = state.botRotY;
+        for (const L of me ? [12, 7, -7, -12] : []) {
+          const at = { ...state.botPos }, m = Math.ceil(Math.abs(L) / 0.35), out = Array.from({ length: m + 1 }, (_, i) => ({ x: at.x - Math.sin(h) * L * i / m, z: at.z - Math.cos(h) * L * i / m, h, rev: L > 0 }));
+          if (farmPathClear(me, out)) { await farmFollow(v, out[m], out); break; }
+        }
+        if (state.riding === v.id) parked = await farmDrive(v, { x: s[0], z: s[1] });
+      }
       await farmUnboard(v);
       return parked;
     }
@@ -454,7 +463,7 @@ async function farmClearOf(v, key) {
       const cross = !rev && Math.abs(Math.atan2(Math.sin(h - farmImplFacing(key)), Math.cos(h - farmImplFacing(key)))) > 0.6;
       if (me && n && !cross && farmPathClear(me, path)) await farmFollow(v, path[n], path);
       // (set down standing crosswise he looks along the row at its shut end: straight back out to the open lane, the way he came in)
-      if (me && cross) for (const L of [34, 26, 18, 10]) {
+      if (me && cross) for (const L of [26, 18, 34, 10]) {
         const at = { ...state.botPos }, m = Math.ceil(L / 0.35), out = Array.from({ length: m + 1 }, (_, i) => ({ x: at.x - Math.sin(h) * L * i / m, z: at.z - Math.cos(h) * L * i / m, h, rev: true }));
         if (farmPathClear(me, out)) { await farmFollow(v, out[m], out); break; }
       }

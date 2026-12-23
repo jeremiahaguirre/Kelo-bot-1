@@ -91,6 +91,7 @@ const MM_MAT_DEFS = {
   plasticGrey: { color: 0x8b9097, roughness: 0.55, metalness: 0.02 },
   plasticDark: { color: 0x26292e, roughness: 0.6, metalness: 0.02 },
   blackAnod: { color: 0x1b1d21, roughness: 0.35, metalness: 0.7 },
+  aramid: { color: 0xc99a2e, roughness: 1, metalness: 0 }, webbing: { color: 0x4d3f24, roughness: 0.9, metalness: 0 },   // (his heat gloves' cloth and binding: js/workgloves.js HEAT_GLOVE.look)
   castIron: { color: 0x5b6066, roughness: 0.62, metalness: 0.65 },
   smoked: { color: 0x1c2026, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.55, depthWrite: false },
   cable: { color: 0x15171a, roughness: 0.7, metalness: 0 },
@@ -127,7 +128,7 @@ const MM_FINISH = {
 Object.keys(MM_FINISH).forEach(k => { if (!MM_FINISH[k][0]) delete MM_FINISH[k]; });
 
 // ...and what it is really made of (js/surfaces.js): the same surfaces his own things have, at their real size on the machine
-const MM_SURFACE = { steel: 'steel', millIron: 'steel', satinSteel: 'steel', alu: 'aluminium', aluAnod: 'aluminium', plateAlu: 'aluminium', blackAnod: 'aluminium', copper: 'copper', brass: 'brass', gold: 'brass', castIron: 'castiron', bronzeCast: 'castiron', ironCast: 'castiron', bronzeMilled: 'machined', ironMilled: 'machined', rubber: 'rubber', tire: 'rubber', black: 'plastic',
+const MM_SURFACE = { aramid: 'terry', webbing: 'canvas', steel: 'steel', millIron: 'steel', satinSteel: 'steel', alu: 'aluminium', aluAnod: 'aluminium', plateAlu: 'aluminium', blackAnod: 'aluminium', copper: 'copper', brass: 'brass', gold: 'brass', castIron: 'castiron', bronzeCast: 'castiron', ironCast: 'castiron', bronzeMilled: 'machined', ironMilled: 'machined', rubber: 'rubber', tire: 'rubber', black: 'plastic',
   wood: 'pine', ply: 'plywood', mdf: 'mdf', bench: 'oak', concrete: 'concrete', firebrick: 'firebrick', fireclay: 'firebrick', powder: 'powder', metalPowder: 'powder', tiPowder: 'powder', paper: 'paper', greyResin: 'plastic', pei: 'plastic', stripe: 'paint', hazard: 'paint' };
 ['white', 'grey', 'haas', 'haasRed', 'dark', 'yellow', 'orange', 'red', 'blue', 'navy', 'green', 'sienci', 'teal', 'wcGrey', 'argon', 'oxygen'].forEach(k => { MM_SURFACE[k] = 'paint'; });
 // After a machine is built: join its static parts per material, so a detailed machine still costs a

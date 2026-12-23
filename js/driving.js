@@ -1083,7 +1083,7 @@ function drvPassRound(pass) {
 // BUG-354.) What stands closer than that to either end keeps its distance there. In slices, as the grid's search. Null: no such way
 // What is drawn there and in no list (the plants' lamp posts, the meadows' boulders: the last check, js/vehiclesolid.js, stops it at them)
 // is looked for along the way found, taken into the list, and the way looked for again.
-const DRV_WIDE_TAIL = 0.3, DRV_WIDE_HAND = 0.5, DRV_WIDE_BODY = 0.15, DRV_WIDE_WINDOWS = [6, 40, 160], DRV_WIDE_LOOKS = 12;
+const DRV_WIDE_ROUND = 1.3, DRV_WIDE_TAIL = 0.3, DRV_WIDE_HAND = 0.5, DRV_WIDE_BODY = 0.15, DRV_WIDE_WINDOWS = [6, 40, 160], DRV_WIDE_LOOKS = 12;
 // The drawn things of one tile of the map, as small rounds, one a square unit
 function drvDrawnRounds(i, j, bits) {
       const T = vsMap.tiles.get(vsKey(i, j)), at = new Map();
@@ -1149,7 +1149,12 @@ function* drvWideLegSteps(from, to, me) {
         if (open) { currentPathPartial = false; return [{ x: to.x, z: to.z }]; }
       }
       // (where every way goes over steep ground, up onto a farm's level by no lane: as if it were not there)
+      // (`roomy`: with room for its tail, but far round: only where the way with a hand's room is not much shorter. With LA open the roomy way from the
+      // East Road to the plant led 300 u round all the plants and from the next place straight over: the mixer turned to and fro till it was stuck)
+      const L0 = Math.hypot(to.x - from.x, to.z - from.z), len = q => q.reduce((d, p, i) => d + Math.hypot(p.x - (i ? q[i - 1] : from).x, p.z - (i ? q[i - 1] : from).z), 0);
+      let roomy = null;
       for (const [room, steep] of [[DRV_WIDE_TAIL * me.len, true], [DRV_WIDE_HAND, true], [DRV_WIDE_TAIL * me.len, false], [DRV_WIDE_HAND, false]]) {
+        if (!steep && roomy) break;
         if (!steep && !list.some(o => o.steep)) break;
         for (let n = 0; n < DRV_WIDE_LOOKS; n++) {
           const grown = drvGrown(steep ? list : list.filter(o => !o.steep), from, to, me.half + room - KELO_RADIUS), seen = f => { const keep = worldObstacles; worldObstacles = grown; try { return f(); } finally { worldObstacles = keep; } };
@@ -1164,11 +1169,15 @@ function* drvWideLegSteps(from, to, me) {
           if (!found) break;
           way = found;
           const more = looks ? yield* drvDrawnBeside(from, way, me.half + DRV_WIDE_HAND, bits, had) : [];
-          if (!more.some(o => steep || !o.steep)) { currentPathPartial = false; drvNote('wide-leg', { room: +room.toFixed(1), steep: steep ? undefined : 'over', pts: way.length, looks: n + 1 }); return way; }
+          if (!more.some(o => steep || !o.steep)) {
+            if (roomy && len(roomy) <= DRV_WIDE_ROUND * len(way) + 15) break;
+            if (!roomy && steep && room > DRV_WIDE_HAND && len(way) > DRV_WIDE_ROUND * L0 + 15) { roomy = way; break; }
+            currentPathPartial = false; drvNote('wide-leg', { room: +room.toFixed(1), steep: steep ? undefined : 'over', pts: way.length, looks: n + 1 }); return way; }
           list = list.concat(more);
           yield;
         }
       }
+      if (roomy) { currentPathPartial = false; drvNote('wide-leg', { room: 'roomy', pts: roomy.length }); return roomy; }
       // (none wholly clear: the last one found, still clear of all that is listed; or none)
       currentPathPartial = false;
       if (way) drvNote('wide-leg', { pts: way.length, tight: true });

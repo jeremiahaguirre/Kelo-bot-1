@@ -76,11 +76,11 @@ const shoreGroundEdge = (() => {
       let g = null;
       const make = () => {
         g = new Float32Array(nx * nz);
-        const S = P.map((a, i) => { const b = P[(i + 1) % P.length], ex = b[0] - a[0], ez = b[1] - a[1]; return [a[0], a[1], ex, ez, 1 / (ex * ex + ez * ez || 1)]; });
+        const S = new Float64Array(P.length * 5); P.forEach((a, i) => { const b = P[(i + 1) % P.length], ex = b[0] - a[0], ez = b[1] - a[1]; S.set([a[0], a[1], ex, ez, 1 / (ex * ex + ez * ez || 1)], i * 5); });
         for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
           const x = x0 + i * D, z = z0 + j * D; let d = Infinity, inside = false;
-          for (const [ax, az, ex, ez, w] of S) {
-            const u = x - ax, v = z - az, t = Math.max(0, Math.min(1, (u * ex + v * ez) * w)), dx = u - ex * t, dz = v - ez * t, q = dx * dx + dz * dz; if (q < d) d = q;
+          for (let s = 0; s < S.length; s += 5) {
+            const ax = S[s], az = S[s + 1], ex = S[s + 2], ez = S[s + 3], w = S[s + 4], u = x - ax, v = z - az, t = Math.max(0, Math.min(1, (u * ex + v * ez) * w)), dx = u - ex * t, dz = v - ez * t, q = dx * dx + dz * dz; if (q < d) d = q;
             if ((az > z) !== (az + ez > z) && u < ex * v / ez) inside = !inside;
           }
           g[j * nx + i] = Math.sqrt(d) * (inside ? -1 : 1);
@@ -182,8 +182,9 @@ function townFootpathAt(x, z) {
 function roadCentreDistance(r, x, z) {
       if (r.area) return shoreGroundEdge(x, z) + r.w / 2;
       let best = Infinity;
-      for (let i = 1; i < r.pts.length; i++) {
-        const [ax, az] = r.pts[i - 1], [bx, bz] = r.pts[i];
+      const P = r.pts;
+      for (let i = 1; i < P.length; i++) {
+        const a = P[i - 1], b = P[i], ax = a[0], az = a[1], bx = b[0], bz = b[1];
         const dx = bx - ax, dz = bz - az, len2 = dx * dx + dz * dz || 1;
         const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / len2));
         const d = Math.hypot(x - (ax + dx * t), z - (az + dz * t));
@@ -282,8 +283,9 @@ function keloRoadColour(c, x, z) {
         if (on > 0) c.lerp(roadApronGround || (roadApronGround = new THREE.Color(ROAD_COLOURS.gravel)), on * on * (3 - 2 * on));
         return on > 0;
       }
-      if (!r || r.elevated || roadCentreDistance(r, x, z) >= r.w / 2 + 0.5) return false;   // (the bridge and its ramps are drawn by js/railbridge.js)
-      const edge = Math.min(1, Math.max(0, (r.w / 2 + 0.5 - roadCentreDistance(r, x, z)) / 0.9));
+      const out = !r || r.elevated ? Infinity : roadCentreDistance(r, x, z);
+      if (out === Infinity || out >= r.w / 2 + 0.5) return false;   // (the bridge and its ramps are drawn by js/railbridge.js)
+      const edge = Math.min(1, Math.max(0, (r.w / 2 + 0.5 - out) / 0.9));
       if (edge <= 0) return false;
       const keep = c.clone();
       c.setHex(ROAD_COLOURS[r.kind] || ROAD_COLOURS.gravel);
@@ -739,15 +741,16 @@ function* roadsCutSteps(a, W, H, box = null, U = roadUnderPoints()) {
         const q = find(xs, x), r = find(zs, z), u = (x - xs[q]) / (xs[q + 1] - xs[q]), v = (z - zs[r]) / (zs[r + 1] - zs[r]), k = r * W + q;
         if (u + v <= 1) P.push(k, k + 1, k + W, 1 - u - v, u, v, U.y[i] - under); else P.push(k + W + 1, k + W, k + 1, u + v - 1, 1 - u, 1 - v, U.y[i] - under);
       } }
-      const low = new Set();
+      const low = new Set(), N = P.length / 7, at = new Uint32Array(N * 3), by = new Float64Array(N * 4);
+      for (let i = 0, p = 0; i < N; i++, p += 7) { at[i * 3] = P[p]; at[i * 3 + 1] = P[p + 1]; at[i * 3 + 2] = P[p + 2]; by[i * 4] = P[p + 3]; by[i * 4 + 1] = P[p + 4]; by[i * 4 + 2] = P[p + 5]; by[i * 4 + 3] = P[p + 6]; }
       for (let sweep = 0; sweep < 40; sweep++) {
         let worst = 0;
-        for (let i = 0; i < P.length; i += 7) {
-          const A = P[i] * 3 + 1, B = P[i + 1] * 3 + 1, C = P[i + 2] * 3 + 1, wa = P[i + 3], wb = P[i + 4], wc = P[i + 5], over = a[A] * wa + a[B] * wb + a[C] * wc - P[i + 6];
+        for (let i = 0; i < N; i++) {
+          const k = i * 3, w = i * 4, A = at[k] * 3 + 1, B = at[k + 1] * 3 + 1, C = at[k + 2] * 3 + 1, wa = by[w], wb = by[w + 1], wc = by[w + 2], over = a[A] * wa + a[B] * wb + a[C] * wc - by[w + 3];
           if (over <= 5e-4) continue;
           if (over > worst) worst = over;
           const f = over / (wa * wa + wb * wb + wc * wc);
-          a[A] -= wa * f; a[B] -= wb * f; a[C] -= wc * f; low.add(P[i]); low.add(P[i + 1]); low.add(P[i + 2]);
+          a[A] -= wa * f; a[B] -= wb * f; a[C] -= wc * f; low.add(at[k]); low.add(at[k + 1]); low.add(at[k + 2]);
         }
         if (worst <= 1e-3) break;
         if (sweep % 4 === 3) yield;

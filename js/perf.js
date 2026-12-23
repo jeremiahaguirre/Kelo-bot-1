@@ -483,7 +483,7 @@ function mergeMaterialKey(mat, users) {
 function mergeStaticMeshes(root, skip = []) {
       if (!root) return 0;
       // First let the Graphics level decide who casts shadows, so the joined meshes keep that choice
-      if (typeof updateShadowCasters === 'function') updateShadowCasters();
+      if (typeof updateShadowCasters === 'function') updateShadowCasters(root);
       root.updateMatrixWorld(true);
       const keep = new Set();
       const keepTree = o => o && o.isObject3D && o.traverse(c => keep.add(c));

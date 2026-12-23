@@ -1,8 +1,9 @@
 // How his welding looks (BUG-230, Jeremiah's video: "TIG welding part 3 of 4" at 2 a.m.): the bead of that job played in the built game,
 // pictures of it from his eyes, from Follow and from Explore, and what is in them: the share of white pixels and the largest white patch.
-//   SITE=_site node scripts/weld-look.cjs <out dir> [tig|mig|stick] [hour] [high|balanced|fast] [eyes,follow,explore,side]
+//   SITE=_site node scripts/weld-look.cjs <out dir> [tig|mig|stick] [hour] [high|balanced|fast] [eyes,follow,shoulder,explore,open,side]
 //   JOB=1: the whole piece without pictures (about 2 min): every part off the stock, set, tacked, welded, ground; his hands to their marks, and what jumps (TRACE=1: the frames round it)
 //   PERF=1: what a frame costs while he welds and with the arc out, seen from Follow (script ms with nothing drawn; ms of a drawn picture)
+//   (SEAM=1: part 2, a joint seen from above; without it part 3, a joint under an overhang; open: from the open side of the table, torch, rod and bead together)
 //   AT=0.35,0.6 (shares of the bead), CLEAR=1 (one more from his eyes, between beads), CLIP=<s> (a clip of it, CLIP_VIEW=eyes, an mp4), W=, H=
 // Setup (said in every report): free will paused, his gear given and on, parts 1 and 2 laid as welded, he walks in and welds part 3 by the game's own code.
 const path = require('path'), fs = require('fs'), R = path.join(__dirname, '..'); const { serve, boot } = require('./perf-lib.cjs');
@@ -12,7 +13,7 @@ const W = +(process.env.W || 1280), H = +(process.env.H || 720), AT = (process.e
   fs.mkdirSync(OUT, { recursive: true });
   const srv = await serve(path.resolve(R, process.env.SITE || '_site')), t0 = Date.now(), { browser, page, errors } = await boot(srv, { level: LEVEL, seed: 11, settle: 1500, width: W, height: H });
   page.on('console', m => { if (/error|weld/i.test(m.text()) && m.type() !== 'log') console.log('W', m.text().slice(0, 300)); });
-  await page.evaluate(async ([PROC, HOUR, JOB]) => {
+  await page.evaluate(async ([PROC, HOUR, JOB, SEAM]) => {
     decideNextAction = async () => {}; tryActivity = async () => false; agendaTick = goalsTick = runAutonomousLifeTick = runFamiliarRoutineTick = agendaLifeTick = () => false; noticeNewPlaces = async () => false; freeQueue.length = 0;
     const cal = ensureCalendar(); cal.epoch -= ((+HOUR - worldNow().hour + 24) % 24) / 24 * WORLD_DAY_MS; applyTimeOfDay(); window.__nodraw = true; inSnow = () => false;
     const wait = ms => new Promise(q => setTimeout(q, ms)); buildWorkshop3D();
@@ -43,12 +44,12 @@ const W = +(process.env.W || 1280), H = +(process.env.H || 720), AT = (process.e
         const uw = updateWeldArc; updateWeldArc = d => { uw(d); every(); }   /* (as this frame is drawn) */;
         wsWorldHourMs = () => 7000 / WELD_BEAD_GAME_HOURS / 1; window.__go = true; const r = await weldPieceParts(plan, { piece: benchWorkpiece, parts: M, title: 'Weld look' }, 6000 * M.length, () => {}, 'x'); updateWeldArc = uw; window.__done = r; await wait(1e6); return true;
       }
-      for (let i = 0; i < 3; i++) { M[i].position.copy(M[i].userData.home.p); M[i].quaternion.copy(M[i].userData.home.q); M[i].visible = true; M[i].updateWorldMatrix(true, true); box.setFromObject(M[i]); weldRig.seam = weldFootSeam(M[i], box, M.slice(0, i)); if (i < 2) { weldRig.clock += 20; for (let k = 0; k <= 64; k++) { const p = weldSeamAt(k / 64, new THREE.Vector3()); addWeldRipple(p.x, p.z, 1, p.y); } } }
+      const N = SEAM; for (let i = 0; i <= N; i++) { M[i].position.copy(M[i].userData.home.p); M[i].quaternion.copy(M[i].userData.home.q); M[i].visible = true; M[i].updateWorldMatrix(true, true); box.setFromObject(M[i]); weldRig.seam = weldFootSeam(M[i], box, M.slice(0, i)); if (i < N) { weldRig.clock += 20; for (let k = 0; k <= 64; k++) { const p = weldSeamAt(k / 64, new THREE.Vector3()); addWeldRipple(p.x, p.z, 1, p.y); } } }
       weldRig.clock += 40; await weldWalkTo('weld'); weldRig.pose = null; await weldGunUp(plan.info); if (typeof weldRodUp === 'function') await weldRodUp(); await weldWalkTo(weldSeamStand(weldRig.seam));
-      weldSay(`${plan.info.name} welding part 3 of 4`, ''); window.__go = true;
-      await weldRunBead(ms, u => { window.__u = u; }, `${plan.info.name} welding part 3 of 4`); window.__u = 2; await wait(1e6); return true;
+      weldSay(`${plan.info.name} welding part ${SEAM + 1} of 4`, ''); window.__go = true;
+      await weldRunBead(ms, u => { window.__u = u; }, `${plan.info.name} welding part ${SEAM + 1} of 4`); window.__u = 2; await wait(1e6); return true;
     }).then(r => { window.__trip = r; }, e => { window.__trip = 'error ' + e.stack; });
-  }, [PROC, HOUR, Boolean(process.env.JOB)]);
+  }, [PROC, HOUR, Boolean(process.env.JOB), +(process.env.SEAM || 2)]);
   const wait = (f, a, ms = 120000) => page.waitForFunction(f, a, { timeout: ms, polling: 50 }); await wait(() => window.__go || window.__trip !== null); if (await page.evaluate(() => window.__trip)) throw new Error('did not weld: ' + await page.evaluate(() => window.__trip));
   if (process.env.JOB) {
     await wait(() => window.__done !== undefined || window.__trip !== null, null, 400000); const o = await page.evaluate(() => ({ h: __h, j: __j, steps: __steps, done: window.__done, trip: __trip, ripples: weldRig.bead.ripples.length, focus: Boolean(keloFocus.fn), rod: weldRod.at }));
@@ -72,10 +73,10 @@ const W = +(process.env.W || 1280), H = +(process.env.H || 720), AT = (process.e
   const view = v => page.evaluate(async v => {
     window.__hold = null;
     if (v === 'eyes') eyeCamStart(); else if (v === 'follow') { state.cameraMode = 'follow'; } else { state.cameraMode = 'explore'; }
-    window.__nodraw = true; for (let i = 0; i < 45; i++) await __step(); window.__own = v === 'explore' || v === 'side' ? v : null; }, v);
+    window.__nodraw = true; for (let i = 0; i < 45; i++) await __step(); window.__own = ['explore', 'side', 'open', 'shoulder'].includes(v) ? v : null; }, v);
   const shot = (name, own) => page.evaluate(async ([own, NC]) => {
     const cam = camera, keep = [cam.position.clone(), cam.quaternion.clone(), cam.fov];
-    if (own) { const p = weldRig.arcAt, k = keloGroup.position; if (own === 'side') { cam.position.set(p.x + 0.42, p.y + 0.10, p.z - 0.18); cam.fov = 40; cam.lookAt(p.x, p.y, p.z); } else { cam.position.set(p.x + 1.15, p.y + 0.38, p.z - 1.0); cam.fov = 50; cam.lookAt(p.x - 0.05, p.y + 0.12, p.z + 0.25); } cam.updateProjectionMatrix(); cam.updateMatrixWorld(); updateWeldArc(0.001); }
+    if (own) { const p = weldRig.arcAt, k = keloGroup.position; if (own === 'open') { cam.position.set(p.x + 0.78, p.y + 0.30, p.z + 0.02); cam.fov = 48; cam.lookAt(p.x - 0.10, p.y + 0.02, p.z + 0.04); } else if (own === 'shoulder') { cam.position.set(k.x + 0.75, p.y + 1.05, k.z + 0.75); cam.fov = 46; cam.lookAt(p.x - 0.05, p.y + 0.0, p.z); } else if (own === 'side') { cam.position.set(p.x + 0.42, p.y + 0.10, p.z - 0.18); cam.fov = 40; cam.lookAt(p.x, p.y, p.z); } else { cam.position.set(p.x + 1.15, p.y + 0.38, p.z - 1.0); cam.fov = 50; cam.lookAt(p.x - 0.05, p.y + 0.12, p.z + 0.25); } cam.updateProjectionMatrix(); cam.updateMatrixWorld(); updateWeldArc(0.001); }
     window.__nodraw = false; for (let i = 0; i < (window.__warm ? 1 : 3); i++) { if (postComposer) postComposer.render(); else renderer.render(scene, cam); } window.__warm = true;
     const u = renderer.domElement.toDataURL(NC ? 'image/jpeg' : 'image/png', 0.92); window.__nodraw = true; cam.position.copy(keep[0]); cam.quaternion.copy(keep[1]); cam.fov = keep[2]; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     return { u, bead: __u, title: state.moodTitle, light: +forgeArcLight.intensity.toFixed(2), ripples: weldRig.bead.ripples.length };

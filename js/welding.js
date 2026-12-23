@@ -394,6 +394,17 @@ function makeWeldCable(radius, color, sag = 0.25) {
       return { mesh, radius, sag, a: null, b: null, aDir: new THREE.Vector3(0, 0, 1), bDir: new THREE.Vector3(0, 0, 1), key: '' };
     }
 
+// The torch's lead with the torch at the table: down from his hand onto the table on the side away from him, behind the work and over the right-hand
+// edge to the welder, as one lays it out. (It hung straight from hand to welder, through his arm and his front: 17 s of a job, BUG-233.)
+function weldLeadWay(A, B) {
+      const L = weldLocal(0, 0, 0), x = B.x - L.x, z = B.z - L.z, y = B.y - L.y, top = L.y + WELD_TOP + 0.022;
+      if (Math.abs(x) > 1.3 || z > 1.15 || z < -0.7 || y < WELD_TOP - 0.05) return null;   // (on its hook, or at the floor pallet)
+      const at = (px, py, pz) => new THREE.Vector3(L.x + px, py, L.z + pz), back = Math.min(0.12, z - 0.12), side = Math.max(-1.0, Math.min(0.9, x - 0.12));
+      const way = [at(1.31, A.y + 0.30, 0.16), at(1.24, top - 0.02, -0.02), at(1.08, top, -0.10), at(0.62, top, -0.24), at(0.05, top, -0.34)];
+      if (side < -0.1) way.push(at(side * 0.7 - 0.12, top, -0.26));
+      way.push(at(side - 0.05, top + 0.01, Math.max(-0.45, back)));
+      return way;
+    }
 function updateWeldCable(c) {
       if (!c.a || !c.b) { c.mesh.visible = false; return; }
       const A = c.a(new THREE.Vector3()), B = c.b(new THREE.Vector3());
@@ -409,9 +420,10 @@ function updateWeldCable(c) {
       mid.y = Math.max(floor, Math.min(a1.y, b1.y) - c.sag * Math.min(1.2, len));
       const q1 = a1.clone().lerp(mid, 0.5); q1.y = Math.max(floor, q1.y - c.sag * 0.25 * len);
       const q2 = b1.clone().lerp(mid, 0.5); q2.y = Math.max(floor, q2.y - c.sag * 0.25 * len);
-      const curve = new THREE.CatmullRomCurve3([A, a1, q1, mid, q2, b1, B]);
+      const over = c.way && c.way(A, B);
+      const curve = over ? new THREE.CatmullRomCurve3([A, a1, ...over, b1, B], false, 'centripetal') : new THREE.CatmullRomCurve3([A, a1, q1, mid, q2, b1, B]);
       c.mesh.geometry.dispose();
-      c.mesh.geometry = new THREE.TubeGeometry(curve, Math.max(16, Math.round(len * 30)), c.radius, 6, false);
+      c.mesh.geometry = new THREE.TubeGeometry(curve, Math.max(16, Math.round((over ? curve.getLength() * 16 : len * 30))), c.radius, 6, false);
       c.mesh.position.set(0, 0, 0);
     }
 
@@ -467,6 +479,7 @@ function buildWeldingRig3D() {
         gun: makeWeldCable(0.016, 0x161616, 0.3),
         clamp: makeWeldCable(0.013, 0x7a1f17, 0.3)
       };
+      weldRig.cables.gun.way = weldLeadWay;
       // (the arc, its light and the sparks: js/weldlook.js)
       weldRig.sparks = weldSparksMake(g);
       weldArcParts(); weldLensMake();

@@ -93,3 +93,9 @@ test('from the hook to his head: no jump, his hand never asked for more than it 
   assert.ok(w.step < 1.6, `his hand at most ${w.step.toFixed(2)} m a second`); assert.ok(w.turn < 9, `turned at most ${w.turn.toFixed(1)} radians a second`);
   assert.ok(w.far < 0.68, `from his shoulder at most ${w.far.toFixed(2)} m (he reaches 0.48, the hand may be 0.20 off)`);
 });
+
+test('the hood keeps its own finish: the word "lens" in its name does not make it glass', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'js/materials.js'), 'utf8'); assert.match(src, /o\.userData\.isLabel \|\| o\.userData\.realModel/); assert.match(src, /mat\.userData\.keepLook/);
+  const G = game(), r = JSON.parse(G.run(`(() => { const scene = new THREE.Group(), h = new THREE.Group(), m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial()); h.name = 'weld_hood'; h.add(m); scene.add(h); wshGlb = () => ({ scene }); const p = weldHoodPart('weld_hood').children[0]; return JSON.stringify([p.userData.realModel, p.material.userData.keepLook]); })()`));
+  assert.deepEqual(r, [true, true]);
+});

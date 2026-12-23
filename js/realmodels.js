@@ -182,6 +182,9 @@ const REAL_MODELS = [
   { re: /(herbicide|insecticide|fungicide).*\btote\b/, file: 'items/chemical-tote.glb', metres: 0.66 },
   { re: /^(?!.*(baler|wrap|wagon|spear|twine)).*(round[- ]bales?|round hay bales?)\b/, file: 'items/round-bale.glb', metres: 1.524 },
   { re: /\b(layer|grower|starter|dairy) ration\b/, file: 'items/feed-sack.glb', metres: 0.65 },
+  { re: /^egg flat$/, file: 'items/egg-flat.glb', metres: 0.31 },
+  { re: /^hen feed hopper$/, file: 'items/hen-hopper.glb', metres: 1.217 },
+  { re: /^nest egg tray$/, file: 'items/nest-egg-tray.glb', metres: 2.304 },
   // the pier stalls and the surf shop name these by a word (js/lacoast.js)
   { re: /^souvenir$/, file: 'items/pier-lure.glb', metres: 0.113 },
   { re: /^wax$/, file: 'items/surf-wax.glb', metres: 0.09 },

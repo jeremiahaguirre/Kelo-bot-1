@@ -819,6 +819,40 @@ function farmBuildWild() {
       farmWildMeshes = [mk(trunkG, bark, T, 'farmTrunks'), mk(pineG, pine, P, 'farmPines'), mk(aspenG, aspen, A, 'farmAspens'), mk(stoneG, stone, farmWildSpots.stones, 'farmStones')];
       farmRefreshWild();
     }
+// While he clears the land: what the dozer's blade comes to goes over, away from the machine and out of its track, a stone rolls aside. (Since
+// vehicles are solid the first tree held the dozer for good, and no new farm got past its first job, 2026-12-23.) It lies there till
+// that strip is cleared up, as before. on: the trees are no wall to a vehicle; v: the dozer
+const farmFelling = { on: false, v: null, going: [] };
+function farmFellSolid(on) { (farmWildMeshes || []).forEach(m => { if (on) m.userData.solidPass = 'the dozer pushes it over'; else delete m.userData.solidPass; }); }   // (js/solid.js)
+function farmFellStart(v) { Object.assign(farmFelling, { on: true, v }); farmFellSolid(true); }
+function farmFellStop() { if (farmFelling.on) { Object.assign(farmFelling, { on: false, v: null }); farmFellSolid(false); } }
+const FARM_FELL_MS = 1300;
+function farmFellPose(t, stone, v, q) {
+      const f = t.fell, u = Math.min(1, f.ran() / FARM_FELL_MS), out = 1 - (1 - Math.min(1, u * 1.5)) ** 2, a = u * u;
+      v.x += f.ox * out; v.z += f.oz * out;
+      if (!stone) { v.y += 0.25 * a; q.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(f.dz, 0, -f.dx), a * 1.52)); }
+      return u >= 1;
+    }
+function farmFellFrame() {
+      const W = farmFelling; if (!farmWildMeshes || (!W.on && !W.going.length)) return;
+      const me = state.riding && W.v && state.riding === W.v.id && typeof drvRiding === 'function' && drvRiding(), p = state.botPos, sn = Math.sin(state.botRotY || 0), cs = Math.cos(state.botRotY || 0); let fresh = false;
+      if (me) for (const [list, wide] of [[farmWildSpots.trees, 0.5], [farmWildSpots.stones, 0.9]]) for (const t of list) {
+        const dx = t.x - p.x, dz = t.z - p.z; if (t.fell || Math.abs(dx) > 12 || Math.abs(dz) > 12) continue;
+        const ahead = dx * sn + dz * cs, lat = dx * cs - dz * sn; if (ahead < -me.len / 2 || ahead > me.len / 2 + 0.5 || Math.abs(lat) > me.half + wide || farmClearedAt(t.z)) continue;
+        // (to the side it stands on, and a little on ahead)
+        const side = lat < 0 ? -1 : 1, by = side * (me.half + wide + 0.6) - lat, ax = cs * side * 0.94 + sn * 0.34, az = -sn * side * 0.94 + cs * 0.34;
+        t.fell = { ran: keloClock(), ox: cs * by + sn * 1.2, oz: -sn * by + cs * 1.2, dx: ax, dz: az }; W.going.push(t); fresh = true;
+      }
+      if (!W.going.length && !fresh) return;
+      const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), s = new THREE.Vector3();
+      for (const mesh of farmWildMeshes) { const stone = mesh.name === 'farmStones'; let any = false;
+        for (const t of W.going) { const i = mesh.userData.spots.indexOf(t); if (i < 0 || farmClearedAt(t.z)) continue;
+          q.setFromAxisAngle(up, t.r); farmFellPose(t, stone, v.set(t.x, getAnalyticalGroundHeight(t.x, t.z) - (stone ? 0.1 : 0.15), t.z), q);
+          mesh.setMatrixAt(i, m.compose(v, q, s.set(t.s, t.s * (stone ? 1 : 0.9 + (i % 5) * 0.06), t.s))); any = true; }
+        if (any) { mesh.instanceMatrix.needsUpdate = true; farmInstancedBounds(mesh); } }
+      W.going = W.going.filter(t => t.fell.ran() < FARM_FELL_MS + 200);
+    }
+if (typeof keloEveryFrame === 'function') keloEveryFrame(farmFellFrame);
 function farmRefreshWild() {
       if (!farmWildMeshes) return;
       const S = farmSite(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), s = new THREE.Vector3();
@@ -836,7 +870,8 @@ function farmRefreshWild() {
           }
           const y = getAnalyticalGroundHeight(x, z) - (mesh.name === 'farmStones' ? 0.1 : 0.15);
           q.setFromAxisAngle(up, t.r);
-          m.compose(v.set(x, y, z), q, s.set(sc, sc * (mesh.name === 'farmStones' ? 1 : 0.9 + (i % 5) * 0.06), sc));
+          if (t.fell) farmFellPose(t, mesh.name === 'farmStones', v.set(x, y, z), q); else v.set(x, y, z);
+          m.compose(v, q, s.set(sc, sc * (mesh.name === 'farmStones' ? 1 : 0.9 + (i % 5) * 0.06), sc));
           mesh.setMatrixAt(i, m);
         });
         mesh.instanceMatrix.needsUpdate = true;

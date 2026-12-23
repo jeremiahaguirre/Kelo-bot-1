@@ -323,6 +323,87 @@ async function farm2FeedCattle() {
       if (b.hayShortKg > 0 && farm2HayKg() < dem.hay * 21) farm2OrderHay(Math.ceil(Math.min(b.hayShortKg, dem.hay * 60) / 450), `Only ${Math.round(farm2HayKg() / Math.max(1, dem.hay))} days of hay left in the shed`);
       return true;
     }
+// --- The hens by hand: feed out of the sack into the hopper on the coop's wall, eggs out of the tray under the nest boxes ----------------------
+// (he stood 2.5 m off the coop with hanging arms and empty hands, 87 and 104 seconds, BUG-294)
+// The hopper hangs between the door and the window; the tray lies along the foot of the nest-box bank on the west wall (js/farm2models.js)
+const FARM2_HOPPER = { h: 0.12, stand: 0.8 }, FARM2_EGG_TRAY = { h: 0.66, out: 0.6, stand: 0.56, cells: 20 };   // (metres: their foot over the coop's ground, how far he stands off)
+function farm2CoopAt(x, z) { const r = farmBuildingRect('coop'), y = getAnalyticalGroundHeight(r.x, r.z); return { x: r.x + x, z: r.z + z, y, r }; }
+function farm2HopperSpot() { const r = farmBuildingRect('coop'); return { x: r.x, z: r.z + r.hd + FARM2_HOPPER.stand * FARM_U, face: Math.PI }; }
+function farm2EggSpot() { const r = farmBuildingRect('coop'); return { x: r.x - r.hw - (FARM2_EGG_TRAY.out + FARM2_EGG_TRAY.stand) * FARM_U, z: r.z, face: Math.PI / 2 }; }
+const farm2CoopGear = { tray: null };
+// Both, at the finished coop (js/farm2view.js, with its run)
+function farm2CoopGearModel() {
+      const g = new THREE.Group(), r = farmBuildingRect('coop'), y = getAnalyticalGroundHeight(r.x, r.z), one = n => lifeSize(buildItemModel3D(n, { label: false }), Infinity);
+      const hop = one('hen feed hopper'), tray = one('nest egg tray');
+      // (its back against the wall, as the model really stands once it is in: a model's own middle is not where its file has it)
+      const put = (m, x, h, z, turn, back) => {
+        const set = () => { m.rotation.y = turn; m.position.set(0, 0, 0); m.updateMatrixWorld(true); const p = m.parent; if (p) p.remove(m); m.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(m); if (p) p.add(m);
+          m.position.set(back === 'x' ? x - b.max.x : x, y + h * FARM_U - b.min.y, back === 'z' ? z - b.min.z : z); };
+        set(); const w = realModelsPending(m); if (w) w.then(set);
+      };
+      put(hop, r.x, FARM2_HOPPER.h, r.z + r.hd + 0.04 * FARM_U, 0, 'z');
+      put(tray, r.x - r.hw - FARM2_EGG_TRAY.out * FARM_U, FARM2_EGG_TRAY.h, r.z, -Math.PI / 2, 'x');
+      g.add(hop, tray); g.name = 'coopGear'; farm2CoopGear.tray = tray; farm2CoopGear.shown = -1;
+      return g;
+    }
+// The eggs of a tray or a flat: so many of them to be seen (once its model is in)
+function farm2ShowEggs(m, n) {
+      let k = 0; m.traverse(o => { const q = /^egg_(\d+)/.exec(o.name || ''); if (q) { o.visible = +q[1] < n; k++; } });
+      return k > 0;
+    }
+function farm2EggTrayFrame() {
+      const G = farm2CoopGear, X = state.farm && state.farm.mixed; if (!G.tray || !G.tray.parent || !X || !X.flock || G.busy) return;
+      const n = Math.min(FARM2_EGG_TRAY.cells, X.flock.nestEggs || 0); if (n !== G.shown && farm2ShowEggs(G.tray, n)) G.shown = n;
+    }
+// In his hands, in a group that tips forward
+function farm2InHands(name, from = null) {
+      const item = lifeSize(buildItemModel3D(name, { label: false }), Infinity), tilt = new THREE.Group(), obj = new THREE.Group(); tilt.add(item); obj.add(tilt);
+      Object.assign(obj.userData, { itemName: name, ownSize: true, jobTool: true }); setCarriedObject(obj, 0, from ? { from } : null);
+      return { obj, tilt, item };
+    }
+// To the spot, and turned to what he works at
+async function farm2StandAt(q) {
+      if (!(await farmGo(q, 240000)) || (Math.hypot(q.x - state.botPos.x, q.z - state.botPos.z) > 0.15 && !(await keloGoTo(q)))) return false;
+      state.botRotY = q.face;
+      for (let i = 0; i < 20 && Math.abs(Math.atan2(Math.sin(keloGroup.rotation.y - q.face), Math.cos(keloGroup.rotation.y - q.face))) > 0.08; i++) await new Promise(r => setTimeout(r, 150));
+      return true;
+    }
+// The sack goes up in both hands, over the hopper's lip, and is tipped further and further as it empties; then down again
+async function farm2PourFeed(sack, ms) {
+      const ground = farm2CoopAt(0, 0).y, floor = ground + (FARM2_HOPPER.h + 0.5) * FARM_U, at = new THREE.Vector3(), L = new THREE.Vector3(), R = new THREE.Vector3(), clock = keloClock(), T = sack.tilt; let on = true;
+      const src = () => { if (!on || !sack.obj.parent || T.rotation.x < 1.2) return null; T.updateWorldMatrix(true, false); at.set(0, 0.62 * FARM_U, 0).applyMatrix4(T.matrixWorld); return { pos: at, dir: new THREE.Vector3(0, -1, 0), speed: 0.6, spread: 0.12, rate: 90, floorY: floor, splash: false }; };
+      // (a hand at either side of it, a third up)
+      const reach = () => { T.updateWorldMatrix(true, false); return { l: L.set(-0.2 * FARM_U, 0.2 * FARM_U, 0).applyMatrix4(T.matrixWorld), r: R.set(0.2 * FARM_U, 0.2 * FARM_U, 0).applyMatrix4(T.matrixWorld) }; };
+      if (typeof pcGrain !== 'undefined' && pcGrain) pcGrain.source = src;
+      if (typeof setKeloReach === 'function') setKeloReach(reach, ms + 60000, { held: true });
+      const e = q => { q = Math.max(0, Math.min(1, q)); return q * q * (3 - 2 * q); }, w = new THREE.Vector3(), up = Math.min(2500, ms / 4);
+      try {
+        while (clock() < ms && !state.riding) {
+          const t = clock(), k = t / ms, a = e(t / up) * e((ms - t) / up); sack.obj.getWorldPosition(w);
+          T.position.y = a * (ground + (0.86 + 0.16 * k) * FARM_U - w.y); T.position.z = -a * 0.13 * FARM_U; T.rotation.x = a * (1.3 + 0.55 * k);
+          await keloNextFrame();
+        }
+      } finally { on = false; if (typeof pcGrain !== 'undefined' && pcGrain && pcGrain.source === src) pcGrain.source = null; if (typeof clearKeloReach === 'function') clearKeloReach(reach); T.rotation.x = 0; T.position.set(0, 0, 0); }
+    }
+// One egg after another out of the tray into the flat on his other hand: down, picked up, over, laid in
+async function farm2GatherEggs(flat, eggs, ms) {
+      const G = farm2CoopGear, clock = keloClock(), S = farm2EggSpot(), lie = Math.min(FARM2_EGG_TRAY.cells, eggs), full = Math.min(30, eggs), trips = Math.max(1, Math.round(ms / 2600)), y = farm2CoopAt(0, 0).y + (FARM2_EGG_TRAY.h + 0.2) * FARM_U;
+      const A = new THREE.Vector3(), B = new THREE.Vector3(), H = new THREE.Vector3(), egg = new THREE.Mesh(new THREE.SphereGeometry(0.0215 * FARM_U, 10, 8), new THREE.MeshStandardMaterial({ color: 0xb5714a, roughness: 0.55 }));
+      egg.scale.set(1.3, 1, 1); egg.castShadow = true; scene.add(egg); G.busy = true;
+      const hand = () => {
+        const t = Math.min(0.9999, clock() / ms) * trips, i = Math.floor(t), k = t - i, e = q => q * q * (3 - 2 * q);
+        A.set(S.x + (FARM2_EGG_TRAY.stand - 0.16) * FARM_U, y, S.z + (((i * 7) % 9) / 8 - 0.5) * 0.7 * FARM_U); flat.obj.getWorldPosition(B); B.y += 0.1 * FARM_U; B.x += 0.02;
+        const f = k < 0.4 ? 1 - e(k / 0.4) : k < 0.5 ? 0 : k < 0.9 ? e((k - 0.5) / 0.4) : 1; H.lerpVectors(A, B, f); H.y += Math.sin(Math.PI * f) * 0.12 * FARM_U;
+        egg.visible = k >= 0.45 && k < 0.95; egg.position.copy(H); egg.position.y -= 0.03 * FARM_U;
+        const got = (i + (k >= 0.45 ? 1 : 0)) / trips, in_ = (i + (k >= 0.95 ? 1 : 0)) / trips; farm2ShowEggs(flat.item, Math.round(full * in_)); if (G.tray) farm2ShowEggs(G.tray, Math.round(lie * (1 - got)));
+        return H;
+      };
+      const reach = () => ({ l: null, r: hand() });
+      if (typeof setKeloReach === 'function') setKeloReach(reach);
+      try { while (clock() < ms) { await keloNextFrame(); if (state.riding) break; } }
+      finally { if (typeof clearKeloReach === 'function') clearKeloReach(reach); scene.remove(egg); egg.geometry.dispose(); egg.material.dispose(); farm2ShowEggs(flat.item, full); if (G.tray) farm2ShowEggs(G.tray, 0); G.busy = false; G.shown = -1; }
+    }
+if (typeof keloEveryFrame === 'function') keloEveryFrame(farm2EggTrayFrame);
 async function farm2FeedHens() {
       const X = farm2State(), n = X.flock.n, kg = Math.round(n * FARM_ANIMALS.hen.feedKg * 14);
       const corn = ((farmState().bins.corn || {}).t || 0) * 1000, wheat = Math.max(0, (farmState().bins.wheat?.t || 0) - farmMillBatchT(farmState())) * 1000;
@@ -332,10 +413,12 @@ async function farm2FeedHens() {
         if (farmStock('layerfeed') < kg) farm2SupplyOrder(['layerfeed'], 'The bins are empty and the hens need feed');
         if (farmStock('layerfeed') < 1) return { type: 'supply', label: 'layer ration for the hens' };
         farmSay('Going to feed the hens', '🐔');
-        if (!(await farmGo(farm2Spot('coop', 1), 240000))) return farmRouteWait('reaching the coop');
+        if (!(await farmGo(farm2Spot('workshop', 0, -3), 240000))) return farmRouteWait('fetching the feed');
+        const sack = farm2InHands('A bag of layer ration');
+        if (!(await farm2StandAt(farm2HopperSpot()))) { setCarriedObject(null); return farmRouteWait('reaching the coop'); }
         const got = Math.min(kg, farmStock('layerfeed'));
         farmSay('Filling the hen feeder', '🐔', `My own grain is gone, so it is bought layer ration this time: ${Math.round(got)} kg in the feeder.`);
-        await farmPause(jobMinutesMs(1 + got / 25));
+        await farm2PourFeed(sack, Math.max(60, jobMinutesMs(1 + got / 25) / farmFastK())); setCarriedObject(null);
         const used = farmUse('layerfeed', got);
         X.feeder = Math.round((X.feeder + used) * 10) / 10;
         return true;
@@ -347,9 +430,10 @@ async function farm2FeedHens() {
       await farmPause(jobMinutesMs(1 + kg / (mill ? 20 : 5)));
       const c = Math.min(corn, kg * FARM_FEED.layer.corn + Math.max(0, kg * FARM_FEED.layer.wheat - wheat)), wh = Math.min(wheat, kg - c - kg * 0.25);
       farmSay('Taking the mash to the hens', '🐔');
-      if (!(await farmGo(farm2Spot('coop', 1), 240000))) return farmRouteWait('reaching the coop');
+      const sack = farm2InHands('A bag of layer ration');
+      if (!(await farm2StandAt(farm2HopperSpot()))) { setCarriedObject(null); return farmRouteWait('reaching the coop'); }
       farmSay('Filling the hen feeder', '🐔', 'Layer mash into the feeder, fresh water and a look at the flock.');
-      await farmPause(jobMinutesMs(1 + kg / 25));
+      await farm2PourFeed(sack, Math.max(60, jobMinutesMs(1 + kg / 25) / farmFastK())); setCarriedObject(null);
       const grain = farmTakeGrain('corn', c / 1000) + farmTakeGrain('wheat', Math.max(0, wh) / 1000);
       const pm = farmUse('premix', kg * FARM_FEED.layer.premix), oy = farmUse('oyster', kg * FARM_FEED.layer.oyster);
       const made = grain * 1000 + pm + oy;
@@ -485,14 +569,15 @@ async function farm2BottleMilk() {
     }
 async function farm2CollectEggs() {
       const X = farm2State(), eggs = X.flock.nestEggs;
-      if (typeof holdJobTool === 'function') await holdJobTool(/basket|bucket/i, 'normal');
-      if (!(await farmGo(farm2Spot('coop', -1.5), 240000))) return { type: 'time', label: 'getting to the coop' };
-      farmSay('Collecting eggs', '🥚', `${eggs} eggs from the nest boxes into the basket.`);
-      await farmPause(jobMinutesMs(1 + eggs / 24));
+      if (!(await farmGo(farm2EggSpot(), 240000))) return { type: 'time', label: 'getting to the coop' };
+      const flat = farm2InHands('egg flat'); farm2ShowEggs(flat.item, 0); if (realModelsPending(flat.obj)) { await realModelsPending(flat.obj); farm2ShowEggs(flat.item, 0); }
+      if (!(await farm2StandAt(farm2EggSpot()))) { setCarriedObject(null); return { type: 'time', label: 'getting to the coop' }; }
+      farmSay('Collecting eggs', '🥚', `${eggs} eggs from the tray under the nest boxes into the flat.`);
+      await farm2GatherEggs(flat, eggs, Math.max(60, jobMinutesMs(1 + eggs / 24) / farmFastK()));
       if (X.flock.dead > 0) { const r = await farm2PickUpDeadHens(); if (r !== true) return r; }
       // he carries them to the packing shed (its cooler), or the farmhouse kitchen before the shed is built
       const cool = farm2Done('packshed');
-      // (until he is there the eggs are in his basket, not in the cooler: nothing is booked)
+      // (until he is there the eggs are in his hands, not in the cooler: nothing is booked)
       farmSay(`Taking the eggs to the ${cool ? 'packing shed' : 'kitchen'}`, '🥚');
       if (!(await farmGo(farm2Spot(cool ? 'packshed' : 'farmhouse'), 240000))) { if (typeof setCarriedObject === 'function') setCarriedObject(null); return { type: 'time', label: `getting the eggs to the ${cool ? 'cooler' : 'kitchen'}` }; }
       const dozen = Math.min(Math.floor(eggs / 12), Math.floor(farmStock('cartons'))), loose = eggs - dozen * 12;

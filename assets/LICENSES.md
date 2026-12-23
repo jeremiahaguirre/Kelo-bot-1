@@ -230,6 +230,9 @@ at real sizes, with plain PBR colours and no textures. Original work for this pr
 | `items/compass.glb` | 11 KB | `compass.py` | CC0 1.0 (original work) | compass |
 | `items/fishing-rod.glb` | 18 KB | `fishing-rod.py` | CC0 1.0 (original work) | fishing rod |
 | `items/ukulele.glb` | 13 KB | `ukulele.py` | CC0 1.0 (original work) | ukulele |
+| `items/egg-flat.glb` | 99 KB | `egg-flat.py` | CC0 1.0 (original work) | egg flat for 30 eggs |
+| `items/hen-hopper.glb` | 8 KB | `hen-hopper.py` | CC0 1.0 (original work) | the chicken coop's outside feed hopper |
+| `items/nest-egg-tray.glb` | 22 KB | `nest-egg-tray.py` | CC0 1.0 (original work) | the egg tray under the coop's nest boxes |
 | `items/feed-sack.glb` | 5 KB | `feed-sack.py` | CC0 1.0 (original work) | sacks of feed, seed, fertiliser, compost, soil |
 | `items/treat-pouch.glb` | 4 KB | `treat-pouch.py` | CC0 1.0 (original work) | bags of dog treats, birdseed |
 | `items/wooden-crate.glb` | 19 KB | `wooden-crate.py` | CC0 1.0 (original work) | crates |

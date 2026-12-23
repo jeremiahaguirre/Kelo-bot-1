@@ -186,7 +186,7 @@ async function farmUnboard(v) {
 // Workshop north, then into the plants, and no new farm got past its first day (2026-12-23). The places on the way, or none
 function farmRoadWay(from, to) {
       const S = farmSite(), L = S && S.id !== 'west' && farmLanePoints()[0];
-      if (!L || typeof pathOffGrid !== 'function' || to.x < L[0] - 1 || from.x > PATH_MAX_X + 20 || !pathOffGrid(from)) return [];
+      if (!L || typeof pathOffGrid !== 'function' || to.x < L[0] - 1 || from.x > PATH_MAX_X + 20 || !(from.z < L[1] - 60 || pathOffGrid(from))) return [];
       return [{ x: PATH_MAX_X - 8, z: L[1] }, { x: L[0], z: L[1] }];
     }
 async function farmDrive(v, target, speedK = 1, ms = 300000) {
@@ -2277,6 +2277,7 @@ async function farmLandStep(key) {
           farmSay(key === 'clear' ? 'Clearing the farm site' : 'Grading the farm site', key === 'clear' ? '🌲' : '🚜', key === 'clear'
             ? 'Pushing over the pines and aspens with the dozer, bucking them with the saw, picking the glacier stones onto piles by the north fence.'
             : `Cutting the knolls and filling the hollows to one level (${Math.round(farmSiteY() / FARM_U)} m above the valley's roads), the grader trimming behind.`);
+          if (key === 'clear') farmFellStart(v);
           for (let i = done; i < sweeps; i++) {
             const z = S.maxZ - (i + 0.5) * D / sweeps;
             const a = { x: i % 2 ? S.maxX - 4 : S.minX + 4, z }, b = { x: i % 2 ? S.minX + 4 : S.maxX - 4, z };
@@ -2363,7 +2364,7 @@ async function farmLandStep(key) {
           return true;
         }
         return false;
-      } finally { farmJobActive = false; }
+      } finally { farmJobActive = false; farmFellStop(); }
     }
 
 // What still stops a step (null: nothing, it can go on). The agenda's check asks this every few

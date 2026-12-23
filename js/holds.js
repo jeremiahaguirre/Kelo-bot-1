@@ -17,7 +17,7 @@ const KELO_ACTIVITIES = {
   'farm2.js': 'farm2Locked farm2RunPlan',
   'farm2year.js': 'farm2Learn',
   'farmhaul.js': 'farmHaulSupplies farmHaulSuppliesTick',
-  'forklift.js': 'forkliftFetchPoCrate forkliftMovePallet forkliftNorthSetUp',
+  'forklift.js': 'forkliftBringHome forkliftFetchPoCrate forkliftMovePallet forkliftNorthSetUp',
   'fueldepot.js': 'fuelDepotRefuel',
   'goaltemplates.js': 'goalWalkAndNote',
   'groundwork.js': 'researchJob',

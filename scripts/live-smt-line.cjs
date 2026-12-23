@@ -10,8 +10,8 @@ const setup = ({ CYCLE_MS, ELMIN, job, fresh, from }) => {
   const dwf = doWhenFree; doWhenFree = (fn, o = {}) => /^(ws-collect:|ws-run:)/.test(String(o.key || '')) ? dwf(fn, o) : false;
   if (typeof freeQueue !== 'undefined') for (let i = freeQueue.length - 1; i >= 0; i--) if (!/^ws-/.test(freeQueue[i].key)) freeQueue.splice(i, 1);
   if (typeof researchSnowTravel === 'function') researchSnowTravel = async () => false; if (typeof getStuckInSnow === 'function') getStuckInSnow = async () => {};
-  elGameMin = n => n * ELMIN; const hm = wsWorldHourMs();
-  for (const T of [WS_CYCLES, WS_STATION_CYCLES]) for (const c of Object.values(T)) { if (Array.isArray(c.steps)) c.steps = c.steps.map(([re]) => [re, CYCLE_MS / hm]); if (c.hours) c.hours = CYCLE_MS / hm; }
+  if (ELMIN) elGameMin = n => n * ELMIN; const hm = wsWorldHourMs();
+  if (CYCLE_MS) for (const T of [WS_CYCLES, WS_STATION_CYCLES]) for (const c of Object.values(T)) { if (Array.isArray(c.steps)) c.steps = c.steps.map(([re]) => [re, CYCLE_MS / hm]); if (c.hours) c.hours = CYCLE_MS / hm; }
   buildWorkshop3D();
   if (fresh) {
     const w = workshopState(); w.kept = w.kept || {};

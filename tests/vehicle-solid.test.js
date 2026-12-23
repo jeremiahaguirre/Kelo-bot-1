@@ -66,3 +66,33 @@ describe('the last check before a vehicle moves', () => {
     assert.equal(w.go(v, { x: 0, z: 0, h: E }, { x: 4, z: 0, h: E }).id, 'z');
   });
 });
+describe('BUG-401: a boat at something that floats (the red buoy off the islet bobs, so it counts as moving) is never held for good', () => {
+  const { run } = require('./bundle-sandbox').loadBundle();
+  // one step of the driving, from pose a to b (x, z, heading), with a floating buoy of 0.8 u at bx, bz: where it came to, and how often it was held
+  const step = (a, b, mode, [bx, bz], wall) => { const w = world(), v = w.car('boat', a[0], a[1], a[2] - E, 6, 2.2), st = w.state; Object.assign(st, { riding: v.id, ridingMode: mode, botPos: { x: a[0], z: a[1] }, botRotY: a[2] });
+    Object.assign(w, { keloMotion: { speed: 1, yawRate: 0.3 }, drvRiding: () => null, drvState: {}, stops: 0, keloLocomote: () => { st.botPos = { x: b[0], z: b[1] }; st.botRotY = b[2]; return [0, 1, 0.1]; } });
+    const src = fs.readFileSync(path.join(__dirname, '../js/vehiclesolid.js'), 'utf8'), at = src.indexOf("if (typeof keloLocomote === 'function') {");
+    vm.runInContext(src.slice(at, src.indexOf('\n}\n', at) + 3), w); w.stop = () => w.stops++; w.things = [[bx, bz, 0.4, 0.4, true], ...(wall ? [[...wall, 0.4, 0.4, false]] : [])];
+    vm.runInContext("vsStopped = () => stop(); vsAroundDrive = () => ({ vehicles: things.map(([x, z, hl, hw, moving], i) => ({ id: moving ? null : 'w' + i, name: 'thing', moving, boxes: [{ x, z, ux: 1, uz: 0, hl, hw, y0: 0, y1: 2.5 }] })) })", w);
+    w.keloLocomote(1, 0.03, 0); return [+(st.botPos.x - a[0]).toFixed(2), +(st.botPos.z - a[1]).toFixed(2), +(st.botRotY - a[2]).toFixed(2), w.stops]; };
+  it('a turn on the spot that the buoy is in the way of is held (he backs off then); on land it is as it was', () => {
+    assert.deepEqual(step([0, 0, E], [0, 0, E + 0.4], 'water', [2.7, -1.6]).slice(2), [0, 1]);
+    assert.deepEqual(step([0, 0, E], [0, 0, E + 0.4], 'land', [2.7, -1.6]).slice(2), [0, 0]);
+    assert.deepEqual(step([0, 0, E], [0, 0, E + 0.4], 'water', [9, 9]), [0, 0, 0.4, 0]);
+  });
+  it('straight away from it he may go though its edge brushes the boat; toward it he may not, nor into another thing on the way', () => {
+    const a = [0, 0, E], away = [0.4, -0.05, E], b = [-1, 1.4];   // (astern on his left, and the way on takes its own box a hair deeper)
+    assert.deepEqual(step(a, [-0.4, 0.05, E], 'water', b), [0, 0, 0, 1]);
+    assert.equal(step(a, away, 'water', b)[0], 0.4);
+    assert.equal(step(a, away, 'water', b, [3.6, 0])[0], 0);
+  });
+  const held = q => JSON.parse(run(`(() => { const was = [state.riding, state.botPos, { ...boatSteer }]; state.riding = 'b'; state.botPos = { x: 0, z: 0 }; boatSteer.back = null; const out = []; ${q}; state.riding = was[0]; state.botPos = was[1]; Object.assign(boatSteer, was[2]); return JSON.stringify(out); })()`));
+  it('held for two seconds he backs straight; held astern too, straight ahead; held there as well, back to rowing', () => {
+    const r = held('const S = () => { const s = boatBackStep({ x: 0, z: 0 }); return s && [s.rev, s.rateCap]; }; out.push(boatHeld(1900), S(), boatHeld(2000), S(), boatHeld(100), S(), boatHeld(700), S(), boatHeld(700), S())');
+    assert.deepEqual(r, [false, null, true, [true, 0], false, [true, 0], true, [false, 0], true, null]);
+  });
+  it('the ahead ends after the same way as the back', () => {
+    const r = held('boatHeld(2000); boatHeld(700); out.push(boatBackStep({ x: 1, z: 0 }) !== null, boatBackStep({ x: BOAT_BACK.FAR, z: 0 }), boatSteer.back)');
+    assert.deepEqual(r, [true, null, null]);
+  });
+});

@@ -3786,6 +3786,7 @@ function animateDiorama() {
 
       // The last check on where he is this frame, whoever moved him: never in something solid (js/solid.js)
       if (typeof solidFrame === 'function') solidFrame();
+      if (typeof lsCartFrame === 'function') lsCartFrame();   // (and what he pushes: js/liftsolid.js)
       if (typeof updateCarriedObject === 'function') updateCarriedObject(t);
       if (typeof updateHobbyProps === 'function') updateHobbyProps(t);
       // Setting up and welding at the studio, or working at the bench (js/welding.js, js/workbench.js)

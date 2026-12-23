@@ -111,19 +111,20 @@ async function lsMeasure(mesh) {   // (a little at a time, before it drives off)
         lsBodies.set(node, { sign, boxes: r.value });
       }
     }
+function lsPlace(node, fx, fz, out) {   // a measured node's boxes in the world, along (fx, fz)
+      const S = lsBodies.get(node); if (!S) return;
+      const e = node.matrixWorld.elements;
+      for (const b of S.boxes) {
+        const cx = (b[0] + b[1]) / 2, cy = (b[2] + b[3]) / 2, cz = (b[4] + b[5]) / 2, hx = (b[1] - b[0]) / 2, hy = (b[3] - b[2]) / 2, hz = (b[5] - b[4]) / 2;
+        const on = (vx, vz) => Math.abs(e[0] * vx + e[2] * vz) * hx + Math.abs(e[4] * vx + e[6] * vz) * hy + Math.abs(e[8] * vx + e[10] * vz) * hz, h = Math.abs(e[1]) * hx + Math.abs(e[5]) * hy + Math.abs(e[9]) * hz, y = e[1] * cx + e[5] * cy + e[9] * cz + e[13];
+        out.push({ x: e[0] * cx + e[4] * cy + e[8] * cz + e[12], z: e[2] * cx + e[6] * cy + e[10] * cz + e[14], ux: fx, uz: fz, hl: on(fx, fz), hw: on(-fz, fx), y0: y - h, y1: y + h, part: node });
+      }
+    }
 function lsBoxes(mesh) {   // in the world, as its parts stand now
       const out = [];
       mesh.updateWorldMatrix(true, true);
       const fx = Math.cos(mesh.rotation.y), fz = -Math.sin(mesh.rotation.y);
-      for (const [node] of lsParts(mesh)) {
-        const S = lsBodies.get(node); if (!S) continue;
-        const e = node.matrixWorld.elements;
-        for (const b of S.boxes) {
-          const cx = (b[0] + b[1]) / 2, cy = (b[2] + b[3]) / 2, cz = (b[4] + b[5]) / 2, hx = (b[1] - b[0]) / 2, hy = (b[3] - b[2]) / 2, hz = (b[5] - b[4]) / 2;
-          const on = (vx, vz) => Math.abs(e[0] * vx + e[2] * vz) * hx + Math.abs(e[4] * vx + e[6] * vz) * hy + Math.abs(e[8] * vx + e[10] * vz) * hz, h = Math.abs(e[1]) * hx + Math.abs(e[5]) * hy + Math.abs(e[9]) * hz, y = e[1] * cx + e[5] * cy + e[9] * cz + e[13];
-          out.push({ x: e[0] * cx + e[4] * cy + e[8] * cz + e[12], z: e[2] * cx + e[6] * cy + e[10] * cz + e[14], ux: fx, uz: fz, hl: on(fx, fz), hw: on(-fz, fx), y0: y - h, y1: y + h, part: node });
-        }
-      }
+      for (const [node] of lsParts(mesh)) lsPlace(node, fx, fz, out);
       return out;
     }
 
@@ -150,6 +151,63 @@ function lsGate(v, mesh, door, own = []) {
       G.over = () => G.stuck > LS_GIVE_MS;
       return G;
     }
+// --- Cranes and jibs --------------------------------------------------------------------------------------------
+// The arm, its trolley, the hook and what hangs on it (rig: { root, arm, trolley, hook, load }), against the faces drawn round it:
+// before() and blocked() as a drive's gate. It stops where it would come deeper into a thing than it is, and goes on when that is
+// gone. After LS_GIVE_MS of standing it goes on all the same (the work never hangs on it), and that is written down (lsHeld)
+const LS_ARM_SLIP = 0.03;
+function lsArmGate(rig, floorY, own = []) {
+      const thin = [rig.chain, rig.rope].filter(Boolean), stop = new Set([rig.trolley, rig.hook, ...thin]), nodes = [rig.arm, rig.trolley, rig.hook], G = { stuck: 0, hit: null }, mine = [rig.root, keloGroup, ...own.filter(Boolean)];
+      for (const n of nodes) { const sign = lsSignOf(n, stop), had = lsBodies.get(n); if (!had || had.sign !== sign) { const S = lsMeasureSteps(n, stop, 1.6); let r; while (!(r = S.next()).done); lsBodies.set(n, { sign, boxes: r.value }); } }
+      const deep = () => { rig.arm.updateWorldMatrix(true, true); const out = []; for (const n of nodes) { const e = n.matrixWorld.elements, L = Math.hypot(e[0], e[2]) || 1; lsPlace(n, e[0] / L, e[2] / L, out); }
+        // (it is let down onto a thing: a hand's breadth at its foot is that thing's top, no side of it)
+        for (const b of out) if (b.y1 - b.y0 > 0.2) b.y0 += 0.08;
+        return lsInDrawn(mine, floorY)(out); };
+      let was = null, since = 0, free = false;
+      G.before = () => { if (was === null) was = lsReady() ? deep().max : 0; };
+      G.blocked = () => {
+        if (!lsReady() || free) { was = null; return false; }
+        const D = deep(), now = performance.now();
+        if (D.max <= Math.max(LS_ARM_SLIP, was + 0.004)) { was = D.max; since = 0; G.stuck = 0; G.hit = null; return false; }
+        if (!since) { since = now; lsHeld.n++; if (lsHeld.log.length < 12) lsHeld.log.push(`crane ${rig.root.name} in ${solidPathOf(D.by.o)} ${D.by.b.map(q => q.toFixed(1)).join(' ')} deep ${D.max.toFixed(3)}, was ${was.toFixed(3)}`); }
+        G.hit = D; G.stuck = now - since;
+        if (G.stuck > LS_GIVE_MS) { free = true; since = 0; }
+        return true;
+      };
+      return G;
+    }
+
+// --- What he pushes -----------------------------------------------------------------------------------------------
+// The hand truck, cylinder cart, pallet truck or barrow with its goods goes where he goes (js/pushtools.js pushFollow): right after the
+// last check on him (js/scene.js) the same for it. Would it come deeper into a thing drawn there, his step is taken back, both stand,
+// and his route goes on from there (js/pushroute.js R.before). The last straight up to its goods is not held: they are to touch
+const lsCart = { at: null, job: null, node: null, since: 0, free: false };
+function lsCartFrame() {
+      const C = lsCart, M = typeof pushHeld !== 'undefined' ? pushHeld : null, p = keloGroup.position, trip = typeof indoorTrip !== 'undefined' && indoorTrip.active, now = { x: p.x, z: p.z, h: keloGroup.rotation.y };
+      const last = C.at; C.at = M && M.tilt ? now : null;
+      if (!M || !M.tilt || !last || trip || state.riding || !lsReady() || typeof vsMoved !== 'function') return false;
+      const dh = Math.atan2(Math.sin(now.h - last.h), Math.cos(now.h - last.h)), d = Math.hypot(now.x - last.x, now.z - last.z);
+      if ((d < 1e-5 && Math.abs(dh) < 1e-5) || d > 1) return false;
+      // (its shape, measured a few milliseconds a frame when it is another one or carries something else)
+      const T = M.tilt, none = lsCart.none || (lsCart.none = new Set()), sign = lsSignOf(T, none), had = lsBodies.get(T);
+      if (!had || had.sign !== sign) {
+        if (!C.job || C.node !== T || C.sign !== sign) { C.node = T; C.sign = sign; T.updateWorldMatrix(true, true); C.job = lsMeasureSteps(T, none, Math.hypot(...T.matrixWorld.elements.slice(0, 3)) || 1); }
+        const t0 = performance.now(); let r; do r = C.job.next(); while (!r.done && performance.now() - t0 < 2);
+        if (r.done) { lsBodies.set(T, { sign, boxes: r.value }); C.job = null; }
+        return false;
+      }
+      if (typeof pushRoute !== 'undefined' && pushRoute && pushRoute.fixed) return false;
+      const out = []; T.updateWorldMatrix(true, true); lsPlace(T, Math.sin(M.ry), Math.cos(M.ry), out);
+      const seen = lsInDrawn([M.group, keloGroup], keloFloorAt(p.x, p.z)), piece = [{ id: null, to: null, boxes: out, hitch: null, pivot: null }], D = seen(vsMoved(piece, last, now).flat());
+      if (D.max <= LS_ARM_SLIP || D.max <= seen(out).max + 0.004) { C.since = 0; C.free = false; return false; }
+      if (C.free) return false;
+      const t = performance.now(); if (!C.since) { C.since = t; lsHeld.n++; if (lsHeld.log.length < 12) lsHeld.log.push(`${M.key} in ${solidPathOf(D.by.o)} ${D.by.b.map(q => q.toFixed(1)).join(' ')} deep ${D.max.toFixed(3)} at ${now.x.toFixed(2)} ${now.z.toFixed(2)}`); }
+      if (t - C.since > LS_GIVE_MS) { C.free = true; C.since = 0; return false; }   // (his work never hangs on it)
+      p.x = last.x; p.z = last.z; keloGroup.rotation.y = last.h; state.botPos.x = last.x; state.botPos.z = last.z; state.botRotY = keloMotion.heading = last.h; keloMotion.speed = 0;
+      C.at = last;
+      return true;
+    }
+
 // The same fine measure for the drives a script makes on the yard (js/vehiclesolid.js vsClock): in to a pallet, back from it, where
 // the squares of 16 cm took the pallet's edge for something in the way and it stood there a quarter of a minute (own: that pallet)
 async function lsClockOpts(v, own = []) {

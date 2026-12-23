@@ -1273,7 +1273,7 @@ async function northJibMove(rig, to, title = null, ctx = null) {
           ['a', 'r', 'd'].forEach(q => { rig.pose[q] = from[q] + Math.sign(delta[q]) * Math.min(Math.abs(delta[q]), NORTH_JIB_SPEED[q] * s); });
           northJibApply(rig);
           if (rig.onMove) rig.onMove(rig);
-        });
+        }, typeof lsArmGate === 'function' && wnBuilt.north ? lsArmGate(rig, wnBuilt.north.position.y + NORTH_BUILDING.floors[NORTH_JIB.floor - 1], [rig.load && rig.load.isObject3D ? rig.load : null]) : undefined);   // (it stands while something is in its way: js/liftsolid.js)
       }
       const there = ['a', 'r', 'd'].every(q => Math.abs(rig.pose[q] - end[q]) < 1e-6);
       if (there) { rig.pose = end; northJibApply(rig); }

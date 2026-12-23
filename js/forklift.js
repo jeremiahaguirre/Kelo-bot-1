@@ -679,6 +679,9 @@ async function flStorePlan(site, v, from, to, pallet, what) {
 // the hangar's away onto the racking when that has room; null when nothing can move
 function flStoreNext(what = null) {
       const rack = flRackState(), rec = flHangarRecord(), S = WORKSHOP_SITE;
+      // (one he had to leave on the way, forkliftRunPlan: first of all to a place of its own)
+      const left = ((state.workshop && state.workshop.pallets) || []).find(r => r && r.left && !r.floor && r !== rec && (!what || r.what === what) && Math.abs(Math.sin(2 * (r.ry || 0))) < 0.12), lo = left && forkliftPlacedPallets.find(o => o && o.parent === scene && Math.hypot(o.position.x - left.x, o.position.z - left.z) < 0.5), li = rack.indexOf(null);
+      if (lo && (li >= 0 || flHangarFree())) return { what: left.what, i: flHangarFree() ? -1 : li, rec: left, from: { key: 'left', x: left.x - S.x, z: left.z - S.z, ry: flHeading(left.ry || 0) * Math.PI / 2, dy: 0, y: wsGroup.position.y + WS_F1 }, to: flHangarFree() ? flHangarPlace() : flRackPlace(li), obj: lo, crate: left.crate, name: left.name };
       if (!rec) {
         if (!flHangarFree()) return null;
         const have = [0, 1].filter(i => rack[i] && flRackPallets[i] && flRackPallets[i].parent === scene && (!what || rack[i].what === what));
@@ -740,8 +743,10 @@ async function forkliftMovePallet(what = null) {
             if (to.dy) {
               rack[i] = { what: w, at: Date.now(), ...flCrateMark(next) }; flRackPallets[i] = obj;
               const k = forkliftPlacedPallets.indexOf(obj); if (k >= 0) forkliftPlacedPallets.splice(k, 1);
-            } else { rack[i] = null; flRackPallets[i] = null; Object.assign(rec, { store: true }, flCrateMark(next)); forkliftPlacedPallets.unshift(obj); }
+            } else { if (i >= 0) { rack[i] = null; flRackPallets[i] = null; } Object.assign(rec, { store: true }, flCrateMark(next)); if (!forkliftPlacedPallets.includes(obj)) forkliftPlacedPallets.unshift(obj); }
           };
+          // (left on the way: off the racking's books, it stands there; fetched first next time. It was in both, two after a reload)
+          plan.onLeft = rec => { const rack = flRackState(); if (from.dy) { rack[i] = null; flRackPallets[i] = null; } Object.assign(rec, { what: w, store: true, left: true }, flCrateMark(next)); if (!forkliftPlacedPallets.includes(obj)) forkliftPlacedPallets.unshift(obj); };
           if (to.dy) plan.legs.find(l => l.kind === 'lower').unrecorded = true;
           return plan;
         }, { what: `pallet of ${w}`, title: `Moving the pallet of ${w} with the forklift`.slice(0, 80), failSay: 'It stays where it is.' });
@@ -1751,7 +1756,7 @@ async function forkliftRunPlan(v, plan, p, what, say0) {
       const drive = async (poses, leg, pace) => {
         if (await forkliftDrivePoses(v, poses, leg.outside, leg.y, pace) !== false) return;
         const L = mesh.userData.load, at = L && L.children.includes(pallet) ? await flSetDown(v, pallet, mesh.position.y) : null;
-        if (at && !pallet.userData.own) { const list = (state.workshop.pallets = state.workshop.pallets || []), i = rec ? list.indexOf(rec) : -1; if (i >= 0) list.splice(i, 1); list.unshift({ what, x: at.x, z: at.z, ry: at.ry, at: Date.now(), ...(leg.floor ? { floor: leg.floor } : {}) }); }
+        if (at && !pallet.userData.own) { const list = (state.workshop.pallets = state.workshop.pallets || []), i = rec ? list.indexOf(rec) : -1; if (i >= 0) list.splice(i, 1); const now = { ...(rec || {}), what: (rec && rec.what) || what, x: at.x, z: at.z, ry: at.ry, at: Date.now(), ...(leg.floor ? { floor: leg.floor } : {}) }; if (plan.onLeft) plan.onLeft(now); list.unshift(now); rec = null; flPalletsTrim(list); }
         v.x = mesh.position.x; v.z = mesh.position.z; v.rotY = mesh.rotation.y; savePersistentBrainState();
         throw new Error('the forklift found no way on');
       };

@@ -1419,7 +1419,7 @@ async function farmRunDryer() {
         const batch = w.batch || { t: w.t, m: w.m };
         const tonnes = batch.t;
         if (!w.run) {
-          if (farmStock('propane') < farmDryerLitres(c, batch))
+          if (farmStock('propane') < farmDryerLitres(c, batch) && (farmAskFor('propane', farmDryerLitres(c, batch)), true))
             return { type: 'supply', label: 'propane for the dryer' };
           w.batch = batch;
           farmSay(`Drying ${FARM_CROPS[c].label.toLowerCase()}`, '🔥', `${tonnes} t at ${Math.round(batch.m * 10) / 10}% down to ${FARM_CROPS[c].storeMoisture}%: burner lit, the grain columns filling. It runs on its own now.`);
@@ -1828,6 +1828,7 @@ async function farmSellAndMill() {
       const wheat = mill && farmMillBatchT(F);
       const sacks = packing && (packing.amount ?? Math.round(packing.ms / jobMinutesMs(1)));
       const short = label => ({ type: 'supply', label });
+      if (packing && farmStock('sacks') < sacks) farmAskFor('sacks', sacks);
       if (packing && (farmStock('sacks') < sacks || F.looseFlour < sacks * 10)) return short('flour and sacks');
       // mill some wheat into flour in the workshop corner
       if (!packing && !F.milledForStand && F.owned.mill && (mill || (F.bins.wheat || {}).t > 0.05) && (F.buildings.workshop || {}).stage === 'done') {
@@ -2319,10 +2320,10 @@ function farmSeasonBlocker(t) {
         if (!v) return { type: 'delivery', label: `the ${O.machine === 'combine' ? 'combine' : 'tractor'}` };
         if (!F.owned[O.impl]) return { type: 'delivery', label: `the ${FARM_IMPLEMENTS[O.impl].label.toLowerCase()}` };
         const b = farmVehicleBlock(v); if (b) return b;
-        if (key === 'seed') { const f = F.fields.find(x => farmOpWanted(x, 'seed') && farmInWindow(x.planned)); if (f && farmStock('seed_' + f.planned) < FARM_CROPS[f.planned].seed * farmFieldHa(f)) return { type: 'supply', label: `${FARM_CROPS[f.planned].label.toLowerCase()} seed` }; }
+        if (key === 'seed') { const f = F.fields.find(x => farmOpWanted(x, 'seed') && farmInWindow(x.planned)); const need = f ? FARM_CROPS[f.planned].seed * farmFieldHa(f) : 0; if (f && farmStock('seed_' + f.planned) < need && (farmAskFor('seed_' + f.planned, need), true)) return { type: 'supply', label: `${FARM_CROPS[f.planned].label.toLowerCase()} seed` }; }
         if (key === 'fertilize' || key === 'spray') {
           const f = F.fields.find(x => farmOpWanted(x, key));
-          if (f) for (const [k, a] of farmOpUses(f, key)) if (a > 0 && farmStock(k) < a) return { type: 'supply', label: `${farmFmt(k, a)} of ${FARM_SUPPLIES[k].label}` };
+          if (f) for (const [k, a] of farmOpUses(f, key)) if (a > 0 && farmStock(k) < a && (farmAskFor(k, a), true)) return { type: 'supply', label: `${farmFmt(k, a)} of ${FARM_SUPPLIES[k].label}` };
         }
         return null;
       }
@@ -2333,7 +2334,8 @@ function farmSeasonBlocker(t) {
       if (key === 'grow') return farmGrowCheck() ? null : (w || { type: 'plant', label: 'the crops to ripen' });
       if (key === 'dry') {
         if (!F.buildings.dryer || F.buildings.dryer.stage !== 'done') return { type: 'machine', label: 'the grain dryer to be built' };
-        if (Object.entries(F.wet).some(([c, w]) => w.t > 0 && farmStock('propane') < farmDryerLitres(c, w.batch || w))) return { type: 'supply', label: 'propane for the dryer' };
+        const gas = Math.max(0, ...Object.entries(F.wet).filter(([, w]) => w.t > 0).map(([c, w]) => farmDryerLitres(c, w.batch || w)));
+        if (gas > farmStock('propane')) { farmAskFor('propane', gas); return { type: 'supply', label: 'propane for the dryer' }; }
       }
       return null;
     }

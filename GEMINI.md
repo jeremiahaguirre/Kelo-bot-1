@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 05:41 UTC: BUG-276: with 8cedd0cb (third cause, for the next join) the forklift comes home from the freight lift, played. A second job is found, l6 (crate from the Post Office pad): it stays beside the crate. The checker counts a lifting job as done only with the truck on its charger. For the next join: 8cedd0cb and c1e9b1f9 (speed, being measured).
+
 - 2026-12-23 05:41 UTC: fix/machine-looks NOT YET READY at 64e039e0, held for its speed on floor 1, Low (13 machines, trial/seventyfifth in it; 3530 of 3530, both builds, smoke, old save): furnace played as a whole job, BUG-270 cured (processing unit rolled straight in, two whole jobs), BUG-271 not seen again in 6 second jobs, cause unknown. Speed against trial 75: floor 2 High +1.6, Low +2.4 %, floor 1 High +0.8, Low +3.8 % (+/- 1.7) in the one run there is, over the limit (first reported as a gain by mistake), being measured again in both orders. After the fixes and the skins, own yes.
 
 - 2026-12-23 05:36 UTC: trial/eightysecond 4544ec0d = 81 + 25c8bdab (BUG-276, second half; live proof running) + fix/solid-vehicles 587be7ff + fix/solid-forklift2 b038292c (READY, BUG-272 cured: the lighthouse's pallets all by forklift, bags 4,439 s against 3,677 on main, blocks 2,984 against 2,701, machines in things 0.7 and 0 s against 986 and 556). Full gates running on it. Still to join: fix/farm-meadow, Solid world #4's BUG-278, the speed savings. Forklift #9 checks an old save on it, then fix/item-models11.

@@ -261,6 +261,10 @@ async function farm2Learn(v) {
 function farm2Spot(key, dx = 0, dz = 0) { const r = farmBuildingRect(key); return { x: r.x + dx * FARM_U, z: r.z + r.hd + 2.5 * FARM_U + dz * FARM_U }; }
 // (outside the pen's east gate, on the field road: the feed alley side)
 function farm2PenSpot() { const p = farmWorld(FARM2_LAYOUT.pen.x1 + 2.5, 44); return { x: p.x, z: p.z }; }
+// Where he stands while the herd goes by: beside the pen's east gate and beside the pasture's, 3.5 m off the way they walk
+// (FARM2_SPOKES.pasture). He stood in the gateways, and the cows walked through him
+const FARM2_HERD_SIDE = { pen: [74, 40.6], pasture: [42.5, 110] };
+function farm2HerdSpot(k) { const p = farmWorld(...FARM2_HERD_SIDE[k]); return { x: p.x, z: p.z }; }
 async function farm2FeedCattle() {
       const X = farm2State(), dem = farm2CattleDemand(), days = 3;
       const want = Math.round(dem.tmr * days), hayKg = want * FARM_FEED.tmr.hay, cornKg = want * FARM_FEED.tmr.corn, wheatKg = want * FARM_FEED.tmr.wheat;
@@ -420,16 +424,16 @@ async function farm2HealthCheck() {
     }
 async function farm2MoveHerd(out) {
       const X = farm2State();
-      const gate = farm2W(FARM2_LAYOUT.pasture.gateX, FARM2_LAYOUT.pasture.d0 - 1.5);
+      const pen = farm2HerdSpot('pen'), gate = farm2HerdSpot('pasture');
       // he opens the gate the herd leaves by, walks behind them, and shuts the other one after them
-      if (!(await farmGo(out ? farm2PenSpot() : { x: gate.x, z: gate.z }, 240000))) return farmRouteWait('reaching the pen');
+      if (!(await farmGo(out ? pen : gate, 240000))) return farmRouteWait('reaching the pen');
       farmSay(out ? 'Turning the herd out' : 'Bringing the herd in', '🐄', out ? 'East gate open: the cows go up the field road past the bins, across the yard and in at the pasture gate.' : `The pasture is grazed down${farm2GrazingSeason() ? '' : ' and the season is over'}: back down the lane to the pen, the bunk, and the barn stalls at night.`);
       const wasOut = X.herdOut;
       X.herdOut = out;
       farm2Place3D();
       const t0 = Date.now();
       const walking = () => typeof farm2V !== 'undefined' && [...farm2V.sprites.values()].some(s => s.kind !== 'hen' && !s.dead && s.path.length > s.pi);
-      if (!(await farmGo(out ? { x: gate.x, z: gate.z } : farm2PenSpot(), 240000))) {
+      if (!(await farmGo(out ? gate : pen, 240000))) {
         X.herdOut = wasOut; farm2Place3D();
         return farmRouteWait('following the herd');
       }

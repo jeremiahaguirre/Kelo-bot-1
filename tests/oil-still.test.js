@@ -31,6 +31,11 @@ describe('the oil change things at rest', () => {
       oilStillOn(); o.push(oilStill.g === a); oilKit.root.children[0].material.normalMap = new THREE.Texture(); oilStillOn(); o.push(oilStill.g === a, oilStill.g.visible, oilStill.g.children.length); return o`);
     assert.deepEqual(r, [2, 0.5, 0.9, 0.1, true, true, false, true, 3]);
   });
+  it('a shape laid out anew (its surface at real size, js/surfaces.js surfaceFitMesh) makes it anew; one-sided things stay one-sided', () => {
+    const r = J(`stillKit(); oilStillOn(); const a = oilStill.g; const b = oilKit.root.children[0], q = b.geometry.clone(); q.attributes.uv.setXY(0, 7, 9); b.geometry = q; oilStillOn(); const o = [oilStill.g === a, oilStill.g.children[0].geometry.attributes.uv.getX(0)];
+      oilKit.root.children[1].material.side = THREE.DoubleSide; oilStillOn(); o.push(oilStill.g.children.filter(m => !m.castShadow).map(m => [m.material.side, m.geometry.index.count / 3])); return o`);
+    assert.deepEqual(r, [false, 7, [[0, 120], [2, 12]]]);
+  });
 });
 
 describe('the oil change things made while he plays', () => {

@@ -149,18 +149,22 @@ function keloIkProbeFoot(x, z, yaw, refY, sink) {
 // which one each foot comes down.
 const KELO_FLIGHT = { cadence: 1.1, step: 0.42, up: 0.08, down: 0.02, drop: 0.1 };   // strides a second; a step's length; how far ahead of the walk's place a foot comes down; the most his hips come down (the heel behind him comes up)
 const _keloFlights = new Map();
-function keloFlightBetween(a, b) {
+function keloFlightBetween(a, b, way = [a, b]) {
       const h = Math.hypot(b.x - a.x, b.z - a.z), rise = b.y - a.y;
-      if (!(Math.abs(rise) > 0.15) || !(h > 0.15) || Math.abs(rise) / h < 0.25 || typeof solidNear !== 'function') return null;
+      if (!(h > 0.001) || typeof solidNear !== 'function') return null;
       const dx = (b.x - a.x) / h, dz = (b.z - a.z) / h, key = [b.x, b.y, b.z, dx, dz].map(v => Math.round(v * 50)).join();
       let F = _keloFlights.get(key);
+      if ((!F || F.miss) && !(Math.abs(rise) > 0.15 && h > 0.15 && Math.abs(rise) / h > 0.25)) return null;
       if (F === undefined || (F && F.miss && performance.now() - F.miss > 1500)) {
         if (_keloFlights.size > 60) _keloFlights.clear();
-        _keloFlights.set(key, F = h > 0.6 || F ? keloFlightRead(a, dx, dz, h, rise) : undefined);
+        _keloFlights.set(key, F = h > 0.6 || F ? keloFlightRead(a, dx, dz, h, rise, way) : undefined);
       }
       return F && F.treads ? F : null;
     }
-function keloFlightRead(a, dx, dz, h, rise) {
+function keloFlightRead(a, dx, dz, h, rise, way) {
+      // (how high his way is at s along it: it may begin or end with a stretch of landing)
+      const W0 = way.map(q => ({ s: (q.x - a.x) * dx + (q.z - a.z) * dz, y: q.y }));
+      const wayY = s => { for (let i = 1; i < W0.length; i++) if (s <= W0[i].s) { const p = W0[i - 1], q = W0[i], k = Math.max(0, Math.min(1, (s - p.s) / (q.s - p.s || 1))); return p.y + (q.y - p.y) * k; } return W0[W0.length - 1].y; };
       const E = 0.9, x0 = a.x - dx * E, z0 = a.z - dz * E, x1 = a.x + dx * (h + E), z1 = a.z + dz * (h + E), W = 0.12, lo = Math.min(a.y, a.y + rise) - 0.15, hi = Math.max(a.y, a.y + rise) + 0.15;
       const B = [Math.min(x0, x1) - W, lo, Math.min(z0, z1) - W, Math.max(x0, x1) + W, hi, Math.max(z0, z1) + W], all = [];
       for (const r of solidNear(...B, solidOwn())) solidTriangles(r, ...B, t => {
@@ -178,7 +182,7 @@ function keloFlightRead(a, dx, dz, h, rise) {
         if (T) { T.a = Math.min(T.a, s0); T.b = Math.max(T.b, s1); } else all.push({ a: s0, b: s1, y: t[1] });
       });
       // (a tread's underside, and what lies close under another: not where a foot stands. A tread ends where the next one's nosing is over it)
-      const L = all.filter(q => q.b - q.a > 0.07 && (q.b - q.a > 0.6 || Math.abs(q.y - a.y - rise * Math.max(0, Math.min(h, (q.a + q.b) / 2)) / h) < 0.35) && !all.some(o => o !== q && o.y > q.y + 0.005 && o.y < q.y + 0.35 && o.a < q.a + 0.06 && o.b > q.b - 0.06)).sort((p, q) => (p.a + p.b) - (q.a + q.b));
+      const L = all.filter(q => q.b - q.a > 0.07 && (q.b - q.a > 0.6 || Math.abs(q.y - wayY((q.a + q.b) / 2)) < 0.35) && !all.some(o => o !== q && o.y > q.y + 0.005 && o.y < q.y + 0.35 && o.a < q.a + 0.06 && o.b > q.b - 0.06)).sort((p, q) => (p.a + p.b) - (q.a + q.b));
       for (const q of L) for (const o of L) if (o.y > q.y + 0.1 && o.y < q.y + 0.6) { if (rise > 0 && o.a > q.a + 0.05) q.b = Math.min(q.b, o.a); if (rise < 0 && o.b < q.b - 0.05) q.a = Math.max(q.a, o.b); }
       const T = L.filter(q => q.b - q.a > 0.07), small = T.filter(q => q.b - q.a < 0.6), gaps = [];
       for (let i = 1; i < small.length; i++) { const g = (small[i].a + small[i].b - small[i - 1].a - small[i - 1].b) / 2; if (g > 0.08) gaps.push(g); }
@@ -186,16 +190,25 @@ function keloFlightRead(a, dx, dz, h, rise) {
       const run = gaps.sort((p, q) => p - q)[gaps.length >> 1], k = Math.max(1, Math.round(Math.min(KELO_FLIGHT.step / run, KELO_FLIGHT.step / (run * Math.abs(rise) / h))));
       return { x: a.x, z: a.z, dx, dz, h, up: rise > 0, treads: T, run, k, stride: 2 * k * run, v: 2 * k * run * KELO_FLIGHT.cadence };
     }
+// The flight that point i of his way lies on (its way there from `from`): the points of one flight, a point a tread, are taken together
+function keloFlightOn(path, i, from) {
+      const q = path[i], x = q.x - from.x, z = q.z - from.z, h = Math.hypot(x, z), up = Math.sign(q.y - from.y);
+      if (!Number.isFinite(q.y) || h < 0.001 || Math.abs(q.y - from.y) < 0.005) return null;
+      let e = i;
+      for (; e + 1 < path.length; e++) { const a = path[e], b = path[e + 1], dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz); if (d < 0.001 || (dx * x + dz * z) / (d * h) < 0.98 || !((b.y - a.y) * up > 0.02 || (d < 0.6 && (b.y - a.y) * up > -0.005))) break; }
+      const F = keloFlightBetween(from, path[e], [from, ...path.slice(i, e + 1)]);
+      return F;
+    }
 // The flight he is on, or null
 function keloFlightNow() {
       const T = typeof indoorTrip !== 'undefined' && indoorTrip.active ? indoorTrip : null, Q = T && T.path;
-      return Q && Q.length && T.pos && !T.faceFn ? keloFlightBetween(T.pos, Q[0]) : null;
+      return Q && Q.length && T.pos && !T.faceFn ? keloFlightOn(Q, 0, T.pos) : null;
     }
 // (and the one he comes to, for his feet: they stop short of its edge, or come down on its first tread)
 function keloFlightAhead() {
       const F = keloFlightNow(), T = !F && typeof indoorTrip !== 'undefined' && indoorTrip.active ? indoorTrip : null, Q = T && T.path;
       if (F || !Q || Q.length < 2 || !T.pos || T.faceFn) return F;
-      const x = Q[0].x - T.pos.x, z = Q[0].z - T.pos.z, h = Math.hypot(x, z), N = h < 0.8 ? keloFlightBetween(Q[0], Q[1]) : null;
+      const x = Q[0].x - T.pos.x, z = Q[0].z - T.pos.z, h = Math.hypot(x, z), N = h < 0.8 ? keloFlightOn(Q, 1, Q[0]) : null;
       return N && (h < 0.02 || (x * N.dx + z * N.dz) / h > 0.95) ? N : null;
     }
 // Where a foot that would come down at (x, z) has its place on the flight, the other foot being at (ox, oz): { x, y, z }, or null (off the flight)

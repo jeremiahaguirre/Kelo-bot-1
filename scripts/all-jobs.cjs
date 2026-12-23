@@ -2,6 +2,9 @@
 // what it gives back, what he says, how long it takes on the game's own clock. Before every update:
 //   npm run build:site && node scripts/all-jobs.cjs --main <main checkout>/_site [--site _site] --out <dir> [--jobs 3] [--only 'regex'] [--cap 900] [--cap2 1800: when alone] [--group 5]
 // --level fast|balanced|high: the graphics level (Low when not given; Jeremiah plays on High, where more solid things stand).
+// --built n | --late 1: with the landmarks begun, or everything built (see LATER).
+// --save file.json (made by play-check.cjs --keep): the jobs on that stored game, nothing prepared.
+// --seed n (7 when not given): other dice, so other places for the firs outside the town.
 // Without --main: one build only. Jobs run --group to a page; one that is not the same on both, or fails, is run again alone in a page of its own on both,
 // and that is what counts (--group 1: each alone from the start). Writes <dir>/results.json (kept up as it goes: started again with the same --out it goes on from there; delete it for a fresh
 // run) and <dir>/table.md. BLOCKER: works on main, not on the build. QUEUE: works on neither (or the prepared state lacks something: look). SLOWER: over 30 %.
@@ -10,6 +13,11 @@ const fs = require('fs'), path = require('path'), { chromium } = require('playwr
 const A = { level: 'fast', site: '_site', jobs: '3', cap: '900', cap2: '1800', group: '5' }; for (let i = 2; i < process.argv.length; i += 2) A[process.argv[i].slice(2)] = process.argv[i + 1];
 if (!A.out && require.main === module) { console.error('--out <dir> is missing'); process.exit(2); }
 if (require.main === module) fs.mkdirSync(A.out, { recursive: true }); const file = path.join(A.out || '.', 'results.json'), R = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file)) : {};
+// (in the page) --built n: of every landmark the first n stages stand; --late 1: all of them, with the quarry at work and what LA unlocks. Only drawn and solid above Low
+const LATER = ({ late, built }) => {
+  const api = globalThis.keloLongTermApi, lt = api.liveLongTerm(localStorage), ng = globalThis.keloNextGenApi.liveNextGen(localStorage); if (built) api.MEGA_PROJECTS.forEach(p => { lt.megaProgress[p.id] = Math.min(built, p.steps - 1); });
+  if (late) { lt.megaCompleted = api.MEGA_PROJECTS.map(p => p.id); lt.masterworks = 1; lt.laGigs = 1; lt.laFilms = lt.laFilms && lt.laFilms.length ? lt.laFilms : ['A film']; ng.premiereAttended = ng.convertibleUnlocked = ng.secondPet = true; if (state.quarry) state.quarry.stage = Math.max(5, state.quarry.stage || 0); }
+};
 const PAGE = () => {
   const wait = window.__wait = ms => new Promise(r => setTimeout(r, ms)), G = window;
   window.__put = (x, z) => { state.botPos = { x, z }; state.targetPos = { x, z }; keloGroup.position.x = x; keloGroup.position.z = z; };
@@ -27,18 +35,19 @@ const PAGE = () => {
 async function open(base, b, o) {
   const page = await (await b.newContext({ viewport: { width: 320, height: 200 }, serviceWorkers: 'block' })).newPage(); page.errs = [];
   page.on('pageerror', e => page.errs.push(String(e.stack || e).slice(0, 200))); page.on('console', m => { if (m.type() === 'warning' || m.type() === 'error') { const t = m.text(); if (!/404|GPU stall|WebGL|THREE\./.test(t)) page.errs.push('said: ' + t.slice(0, 160)); } });
-  await page.route('**/*', r => (r.request().url().startsWith(base) ? r.continue() : r.fulfill({ status: 404, body: '' }))); await page.addInitScript(CLOCK, 7); await page.addInitScript(l => { localStorage.setItem('kelo-graphics', l); }, o.level || A.level);
+  await page.route('**/*', r => (r.request().url().startsWith(base) ? r.continue() : r.fulfill({ status: 404, body: '' }))); await page.addInitScript(CLOCK, +(A.seed || 7)); await page.addInitScript(l => { localStorage.setItem('kelo-graphics', l); }, o.level || A.level); const kept = o.save || A.save; if (kept) await page.addInitScript(k => { if (!localStorage.getItem('kelo-kept')) { for (const n in k) localStorage.setItem(n, k[n]); localStorage.setItem('kelo-kept', '1'); } }, JSON.parse(fs.readFileSync(kept)));
   await page.goto(base + '/index.html', { timeout: 180000, waitUntil: 'load' }); await page.evaluate(PAGE);
   // (a bare name in the list, findVehicle, is found as the game's own scripts see it)
   await page.evaluate('window.__prepare = ' + L.prepare.toString() + '; window.__all = ' + L.allJobs.toString() + '; 0');
-  await page.evaluate(async ({ day, hour, prep, fresh }) => {
+  await page.evaluate(async ({ day, hour, prep, fresh, kept }) => {
     const C = window.__clock; window.alert = () => {}; renderWorld = () => { renderer.info.render.frame++; scene.updateMatrixWorld(); }; shaderWarmFrame = () => {}; shaderWarmModel = async () => null; if (typeof shaderWarmLink === 'function') shaderWarmLink = () => true;
     await C.idle(); decideNextAction = async () => {}; runAutonomousLifeTick = () => {};
     ensureCalendar().startDayOfYear = (ensureCalendar().startDayOfYear + day - worldNow().dayOfYear + DAYS_PER_YEAR) % DAYS_PER_YEAR; ensureCalendar().epoch -= ((hour - worldNow().hour + 24) % 24) / 24 * WORLD_DAY_MS;
-    while (C.now < 15000) await C.go(50); window.__done = 0; (async () => { await free(60); await __prepare(prep, wait, __put, { fresh });
+    while (C.now < 15000) await C.go(50); window.__done = 0; (async () => { await free(60); if (!kept) await __prepare(prep, wait, __put, { fresh });
       if (prep === 'la') { await ensureLaLoaded(); laSetUnlocked(true, 'test'); laLife = async () => {}; laPenthouseOwned = () => true; await laTripTeleport(); } window.__done = 1; })().catch(e => { window.__done = 'prepare: ' + e.stack; });
     for (let i = 0; i < 6000 && !window.__done; i++) await C.go(1000 / 30); if (window.__done !== 1) throw new Error(String(window.__done || 'never ready').slice(0, 300));
-  }, o);
+  }, { ...o, kept: Boolean(kept) });
+  const w = { late: Boolean(o.late || A.late), built: +(o.built || A.built || 0) }; if (w.late || w.built) { await page.evaluate(LATER, w); await page.evaluate(async () => { for (let i = 0; i < 60; i++) await window.__clock.go(1000 / 30); }); }
   return page;
 }
 const one = (page, key, job, cap) => page.evaluate(async ({ key, run, cap, prep }) => {
@@ -51,7 +60,7 @@ const one = (page, key, job, cap) => page.evaluate(async ({ key, run, cap, prep 
 }, { key, run: job.run, cap, prep: job.prep });
 const good = q => q && !/^(false|still at it|ERROR|PAGE|undefined$|null$|"?not[- ]|"?no[- ]|"?cannot|"?busy|"?truck-|"?control|"?needs|"?stopped|"?learning|"?nothing|"?interrupted|not in)/.test(q.r) && !(q.r[0] === '{' && !/"ok":true/.test(q.r));
 const same = (a, b) => good(a) === good(b);
-module.exports = { open, one, good };
+module.exports = { open, one, good, LATER };
 if (require.main === module) (async () => {
   const sites = { build: A.site, ...(A.main ? { main: A.main } : {}) }, base = {}, srvs = []; for (const s in sites) { const v = await serve(path.resolve(sites[s])); srvs.push(v); base[s] = `http://127.0.0.1:${v.address().port}`; }
   const b = await chromium.launch(), save = () => fs.writeFileSync(file, JSON.stringify(R, null, 1)), J = {}, t00 = Date.now();

@@ -26,9 +26,8 @@ if (process.argv[2] === '--compare') {
   const { chromium } = require('playwright'), { serve } = require('./perf-lib.cjs'), { open } = require('./all-jobs.cjs'), t0 = Date.now();
   const src = fs.readFileSync(path.join(__dirname, '..', 'js', 'solid.js'), 'utf8'), upto = src.slice(src.indexOf('const SOLID = {'), src.indexOf('function solidSame(')), there = src.match(/^function solidThere.*$/m)[0];
   const srv = await serve(path.resolve(A.site)), b = await chromium.launch(), page = await open(`http://127.0.0.1:${srv.address().port}`, b, { day: +A.day, hour: 9, prep: A.prep, level: A.level });
-  const r = await page.evaluate(async ({ rule, level, late }) => {
+  const r = await page.evaluate(async ({ rule, level }) => {
     const { solidThing, solidThere, SOLID_COPIES, SOLID } = (0, eval)('(() => {' + rule + '\nreturn { solidThing, solidThere, SOLID_COPIES, SOLID }; })()');
-    if (late) { const lt = globalThis.keloLongTermApi.liveLongTerm(localStorage), ng = globalThis.keloNextGenApi.liveNextGen(localStorage); lt.megaCompleted = globalThis.keloLongTermApi.MEGA_PROJECTS.map(p => p.id); lt.masterworks = 1; lt.laGigs = 1; lt.laFilms = lt.laFilms && lt.laFilms.length ? lt.laFilms : ['A film']; ng.premiereAttended = ng.convertibleUnlocked = ng.secondPet = true; if (state.quarry) state.quarry.stage = Math.max(5, state.quarry.stage || 0); }
     const K = window.__clock; for (let i = 0; i < 450; i++) await K.go(1000 / 30); scene.updateMatrixWorld(true);
     const owners = [], cells = new Map(), M = new THREE.Matrix4(), B = new THREE.Box3(), V = [0, 1, 2].map(() => new THREE.Vector3()), names = o => { const p = []; for (let q = o; q && q !== scene && p.length < 4; q = q.parent) p.push(q.name || q.userData.vehicleId || q.userData.kind || (q === o ? (o.geometry.type + '#' + ((Array.isArray(o.material) ? o.material[0] : o.material).color || { getHexString: () => '?' }).getHexString()) : '-')); return p.join(' < '); };
     const put = (o, m, shown) => { const g = o.geometry; if (!g.boundingBox) g.computeBoundingBox(); B.copy(g.boundingBox).applyMatrix4(m); const w = B.max.x - B.min.x, d = B.max.z - B.min.z;
@@ -42,6 +41,6 @@ if (process.argv[2] === '--compare') {
     const F = new Float64Array(cells.size * 2); let i = 0; for (const [k, v] of cells) { F[i++] = k; F[i++] = v; } const u8 = new Uint8Array(F.buffer); let s = ''; for (let j = 0; j < u8.length; j += 32766) s += btoa(String.fromCharCode(...u8.subarray(j, j + 32766)));
     const flat = o => { const q = {}; for (const k in o) if (typeof o[k] === 'number' || typeof o[k] === 'string' || o[k] === true) q[k] = typeof o[k] === 'number' ? +o[k].toFixed(2) : o[k]; return q; };
     return { level: graphicsLevel, asked: level, owners, cells: s, obstacles: worldObstacles.map(flat) };
-  }, { rule: upto + '\n' + there, level: A.level, late: Boolean(A.late) });
+  }, { rule: upto + '\n' + there, level: A.level });
   fs.writeFileSync(A.out, JSON.stringify(r)); console.log(`${A.out}: level ${r.level} (asked ${r.asked}), ${r.owners.length} solid things, ${r.obstacles.length} obstacles, ${page.errs.length} errors ${page.errs[0] || ''}, ${Math.round((Date.now() - t0) / 1000)} s`); await b.close(); srv.close();
 })().catch(e => { console.error(String(e.stack || e).slice(0, 900)); process.exit(1); });

@@ -1829,7 +1829,7 @@ function megaHoursText(h) {
 // sleep, a meal) he carries on from there. True once it is all at the site; 'stopped for now' or 'interrupted'.
 function megaHaulTrips(h, how) { return Math.ceil(h.n / Math.max(1, how === 'forklift' ? h.pallet : how === 'barrow' ? h.barrow : h.hand)); }
 async function megaHaul(p, g, a, idx, work) {
-      try { return await megaHaulLoads(p, g, a, idx, work); } finally { megaPalletWant = null; if (typeof pushToolLetGo === 'function') pushToolLetGo(); }
+      try { return await megaHaulLoads(p, g, a, idx, work); } finally { megaPalletWant = null; if (typeof pushToolLetGo === 'function') pushToolLetGo(); if (typeof forkliftHomeSoon === 'function') forkliftHomeSoon(theForklift()); }
     }
 // The pallet of it that the forklift fetches: it stands in the meadow by the lane behind the Storehouse, north of the town's
 // no-vehicle zone, before he comes for it (BUG-216: it was made up in front of the forks). True when one stands there; false

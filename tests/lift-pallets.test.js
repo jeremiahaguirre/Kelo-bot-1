@@ -249,3 +249,24 @@ describe('Pallets upstairs in the Workshop (BUG-159)', () => {
     assert.ok(r.beam > r.top + 0.1, `beam ${r.beam.toFixed(2)}, truck ${r.top.toFixed(2)}`);
   });
 });
+
+describe('The forklift is brought home from a big project\'s site (BUG-300)', () => {
+  const { run } = loadReal();
+  it('left at the site it is asked home once he is free; at its charger, loaded or at work it is not; after a reload he goes for it himself', async () => {
+    const r = JSON.parse(await run(`(async () => {
+      renderAllUI = () => {}; savePersistentBrainState = () => {}; keloIsFree = () => true; readyToOperate = () => true;
+      const C = FORKLIFT_CHARGER.park, v = { id: 'fl2', name: 'An electric forklift', kind: 'forklift', x: 120, z: 40, rotY: 0, charge: 80 }, asked = [], drives = [], out = {};
+      state.vehicles = [v]; state.riding = null; theForklift = () => v; vehicleMeshes.fl2 = { userData: { load: { children: [] } } };
+      doWhenFree = (fn, o) => { asked.push([o.key, fn]); return true; };
+      driveVehicle = async (w, to) => { drives.push([to.x, to.z]); w.x = to.x; w.z = to.z; return true; };
+      out.away = forkliftAway(v); out.chance = forkliftChance();
+      v.flCrate = 'machine parts'; out.loaded = forkliftAway(v); v.flCrate = null;
+      forkliftBusy = true; out.busy = forkliftAway(v); forkliftBusy = false;
+      megaHaulLoads = async () => 'stopped for now';
+      await megaHaul({}, {}, {}, 0, {}); out.keys = asked.map(q => q[0]);
+      out.came = await asked[0][1](); out.to = [v.x === C.x, v.z === C.z, v.plugged, drives.length];
+      await megaHaul({}, {}, {}, 0, {}); out.again = asked.length; out.home = forkliftAway(v);
+      return JSON.stringify(out); })()`));
+    assert.deepEqual(r, { away: true, chance: 0.5, loaded: false, busy: false, keys: ['forklift-home'], came: true, to: [true, true, true, 1], again: 1, home: false });
+  });
+});

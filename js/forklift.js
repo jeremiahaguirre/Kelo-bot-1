@@ -990,10 +990,25 @@ if (typeof returnVehicleHome === 'function') {
     return baseReturnHomeForklift(v);
   };
 }
+// Left standing somewhere else (at a big project's site: the drives there end with him still in the seat, and those never asked
+// for the way home, BUG-300): not at its charger, nothing on its forks, nobody at work with it
+function forkliftAway(v) {
+      const C = FORKLIFT_CHARGER.park, m = v && typeof vehicleMeshes !== 'undefined' && vehicleMeshes[v.id];
+      return Boolean(v) && !v.plugged && !v.broken && !v.flCrate && !forkliftBusy && state.riding !== v.id && !(m && m.userData.load && m.userData.load.children.length) && Math.hypot(v.x - C.x, v.z - C.z) > 2.5;
+    }
+async function forkliftBringHome(v) {
+      if (!forkliftAway(v) || (typeof readyToOperate === 'function' && readyToOperate(v.name, v, { quiet: true }) !== true)) return false;
+      state.isPracticing = true;
+      try { return (await forkliftToCharger(v, 'Bringing the forklift home')) !== false; } finally { state.isPracticing = false; }
+    }
+// As soon as he is free: after the day's work there
+function forkliftHomeSoon(v) { if (forkliftAway(v) && typeof doWhenFree === 'function') doWhenFree(() => forkliftBringHome(v), { key: 'forklift-home', delayMs: 8000 }); }
+
 function forkliftChance() {
       const v = theForklift();
       if (!v || forkliftBusy) return 0;
       if (forkliftCharge(v) < 15 && !v.plugged) return 0.3;
+      if (forkliftAway(v)) return 0.5;   // (out since before the game was loaded again)
       return forkliftPoCrateWaiting() ? 0.5 : 0.04;   // (a crate waiting on the Post Office pad is fetched soon)
     }
 
@@ -1001,6 +1016,7 @@ function forkliftOnMyOwn() {
       const v = theForklift();
       if (!v) return false;
       if (forkliftCharge(v) < 15 && !v.plugged) return forkliftToCharger(v);
+      if (forkliftAway(v)) return forkliftBringHome(v);
       if (forkliftPoCrateWaiting()) return forkliftFetchPoCrate();
       if (liftPalletNext() || Math.random() < 0.35) return forkliftDeliverUpstairs();
       return forkliftMovePallet();

@@ -141,63 +141,103 @@ function buildPuddles() {
       scene.add(puddleGroup);
     }
 
-// Lake ice: pale and milky with patches of clear dark ice, drifted snow and long cracks
-function iceTexture() {
-      const size = 512;
-      const c = document.createElement('canvas');
-      c.width = c.height = size;
-      const ctx = c.getContext('2d');
-      let seed = 11;
-      const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-      ctx.fillStyle = '#e4eef7';
-      ctx.fillRect(0, 0, size, size);
-      // Clear black ice shows the dark water under it
-      for (let i = 0; i < 26; i++) {
-        const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 40 + rnd() * 70);
-        g.addColorStop(0, 'rgba(110,140,170,0.55)');
-        g.addColorStop(1, 'rgba(110,140,170,0)');
-        ctx.save();
-        ctx.translate(rnd() * size, rnd() * size);
-        ctx.scale(1.8, 0.8);
-        ctx.fillStyle = g;
-        ctx.beginPath(); ctx.arc(0, 0, 110, 0, Math.PI * 2); ctx.fill();
-        ctx.restore();
-      }
-      // Wind-drifted snow in long soft streaks
-      for (let i = 0; i < 60; i++) {
-        ctx.strokeStyle = `rgba(255,255,255,${0.25 + rnd() * 0.4})`;
-        ctx.lineWidth = 2 + rnd() * 9;
-        ctx.lineCap = 'round';
-        const x = rnd() * size, y = rnd() * size;
-        ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + 30 + rnd() * 40, y + (rnd() - 0.5) * 20, x + 60 + rnd() * 80, y + (rnd() - 0.5) * 16); ctx.stroke();
-      }
-      // Pressure cracks: thin jagged lines that branch
-      const crack = (x, y, a, len, w) => {
-        ctx.lineWidth = w;
-        ctx.beginPath(); ctx.moveTo(x, y);
-        for (let s = 0; s < len; s++) {
-          a += (rnd() - 0.5) * 0.7;
-          x += Math.cos(a) * 9; y += Math.sin(a) * 9;
-          ctx.lineTo(x, y);
-          if (rnd() < 0.08 && w > 0.6) { ctx.stroke(); crack(x, y, a + (rnd() < 0.5 ? 1 : -1) * (0.6 + rnd()), len / 2, w * 0.6); ctx.beginPath(); ctx.moveTo(x, y); }
+// Lake ice (BUG-253: one 13-unit picture laid out 26 by 14 times showed as a checkerboard from above). Now two small maps the
+// shader mixes by world position, at sizes that never fall in step, so nothing repeats to the eye: ICE_BIG where snow has
+// drifted (red), where the ice froze clear and black (green), which of the fine pictures shows (blue), a wobble (alpha);
+// ICE_FINE the grain of the drifts (red), cracks (green), frozen-in bubbles (blue). Both close on themselves at their edges.
+function iceBigTexture() {
+      const N = 256, data = new Uint8Array(N * N * 4), rnd = iceRandom(29);
+      for (let ch = 0; ch < 4; ch++) {
+        const sum = new Float32Array(N * N); let lo = Infinity, hi = -Infinity;
+        for (let o = 0, cells = 5, amp = 1; o < 5; o++, cells *= 2, amp *= 0.55) {
+          // (drifts lie along the wind: half as many cells one way)
+          const cx = cells, cy = ch === 0 ? cells * 2 : cells, g = Float32Array.from({ length: cx * cy }, rnd);
+          const line = (n, c) => Array.from({ length: n }, (_, i) => { const u = i / n * c, a = Math.floor(u), t = u - a; return [a % c, (a + 1) % c, t * t * (3 - 2 * t)]; });
+          const X = line(N, cx), Y = line(N, cy);
+          for (let j = 0; j < N; j++) { const [a, b, v] = Y[j]; for (let i = 0; i < N; i++) { const [p, q, u] = X[i]; sum[j * N + i] += amp * ((g[a * cx + p] * (1 - u) + g[a * cx + q] * u) * (1 - v) + (g[b * cx + p] * (1 - u) + g[b * cx + q] * u) * v); } }
         }
-        ctx.stroke();
+        for (const v of sum) { if (v < lo) lo = v; if (v > hi) hi = v; }
+        for (let k = 0; k < N * N; k++) data[k * 4 + ch] = Math.round((sum[k] - lo) / (hi - lo) * 255);
+      }
+      const tex = new THREE.DataTexture(data, N, N, THREE.RGBAFormat);
+      tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true;
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.needsUpdate = true;
+      return tex;
+    }
+function iceRandom(seed) { return () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }; }
+function iceFineTexture() {
+      const size = 512, c = document.createElement('canvas');
+      c.width = c.height = size;
+      const ctx = c.getContext('2d'), rnd = iceRandom(11);
+      ctx.fillStyle = '#000'; ctx.fillRect(0, 0, size, size);
+      ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+      // (everything drawn again over the opposite edge, so the picture closes on itself)
+      const round = draw => { for (const dx of [-size, 0, size]) for (const dy of [-size, 0, size]) { ctx.save(); ctx.translate(dx, dy); draw(); ctx.restore(); } };
+      for (let i = 0; i < 150; i++) {   // the wind's streaks in the snow
+        const x = rnd() * size, y = rnd() * size, l = 40 + rnd() * 110, b = (rnd() - 0.5) * 18, e = (rnd() - 0.5) * 12;
+        ctx.strokeStyle = `rgba(255,0,0,${0.06 + rnd() * 0.13})`; ctx.lineWidth = 2 + rnd() * 12;
+        round(() => { ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + l / 2, y + b, x + l, y + e); ctx.stroke(); });
+      }
+      const cracks = [], crack = (x, y, a, len, w) => {   // thin jagged lines that branch
+        const P = [[x, y]]; cracks.push([P, w]);
+        for (let s = 0; s < len; s++) {
+          a += (rnd() - 0.5) * 0.45; x += Math.cos(a) * 9; y += Math.sin(a) * 9; P.push([x, y]);
+          if (rnd() < 0.07 && w > 0.7) crack(x, y, a + (rnd() < 0.5 ? 1 : -1) * (0.5 + rnd() * 0.8), len / 2, w * 0.6);
+        }
       };
-      ctx.strokeStyle = 'rgba(70,95,125,0.55)';
-      for (let i = 0; i < 9; i++) crack(rnd() * size, rnd() * size, rnd() * Math.PI * 2, 18 + rnd() * 30, 1.4);
+      for (let i = 0; i < 7; i++) crack(rnd() * size, rnd() * size, rnd() * Math.PI * 2, 16 + rnd() * 26, 1.5);
+      cracks.forEach(([P, w]) => { ctx.strokeStyle = 'rgba(0,255,0,0.8)'; ctx.lineWidth = w; round(() => { ctx.beginPath(); P.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke(); }); });
+      for (let i = 0; i < 420; i++) {   // bubbles, white, in loose swarms
+        const x = rnd() * size, y = rnd() * size, q = 0.6 + rnd() * rnd() * 3; ctx.fillStyle = `rgba(0,0,255,${0.25 + rnd() * 0.5})`;
+        round(() => { ctx.beginPath(); ctx.arc(x, y, q, 0, Math.PI * 2); ctx.fill(); });
+      }
       const tex = new THREE.CanvasTexture(c);
       tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-      tex.repeat.set(26, 14);
       if (typeof renderer !== 'undefined' && renderer && renderer.capabilities) tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
       return tex;
     }
+function iceMaterial() {
+      const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.22, metalness: 0, transparent: true, opacity: 0.92 });
+      const uniforms = { iceBig: { value: iceBigTexture() }, iceFine: { value: iceFineTexture() } };
+      mat.userData.uniforms = uniforms;
+      mat.onBeforeCompile = shader => {
+        Object.assign(shader.uniforms, uniforms);
+        shader.vertexShader = 'varying vec2 vIceP;\n' + shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n\tvIceP = ( modelMatrix * vec4( transformed, 1.0 ) ).xz;');
+        shader.fragmentShader = `varying vec2 vIceP;
+uniform sampler2D iceBig; uniform sampler2D iceFine;
+// a long crack about every \`gap\` units along d, each somewhere else in its strip, broken off here and there
+float iceLongCrack( vec2 p, vec2 d, float gap, vec2 w ) {
+	float s = dot( p, d ) / gap + ( w.x - 0.5 ) * 0.9, k = floor( s );
+	float at = 0.2 + 0.6 * fract( sin( k * 91.7 ) * 437.5 ), off = abs( s - k - at ) * gap;
+	float there = step( 0.35, fract( sin( k * 37.3 ) * 171.3 ) ) * smoothstep( 0.4, 0.5, w.y );
+	return there * ( 1.0 - smoothstep( 0.03, 0.05 + fwidth( s ) * gap, off ) ) * min( 1.0, 0.09 / ( fwidth( s ) * gap ) );
+}
+` + shader.fragmentShader
+          .replace('#include <color_fragment>', `#include <color_fragment>
+	vec2 iceQ = vec2( vIceP.x * 0.83 - vIceP.y * 0.56, vIceP.x * 0.56 + vIceP.y * 0.83 );
+	vec4 iceA = texture2D( iceBig, vIceP / 437.0 ), iceB = texture2D( iceBig, iceQ / 113.0 + 0.37 );
+	vec4 iceF = mix( texture2D( iceFine, vIceP / 17.0 ), texture2D( iceFine, iceQ / 29.0 ), smoothstep( 0.42, 0.58, iceB.b ) );
+	float iceSnow = smoothstep( 0.4, 0.62, iceA.r * 0.45 + iceB.r * 0.55 + ( iceF.r - 0.35 ) * 0.07 );
+	float iceClear = ( 1.0 - iceSnow ) * smoothstep( 0.45, 0.62, iceA.g * 0.5 + iceB.g * 0.5 );
+	float iceCrack = max( iceF.g * smoothstep( 0.35, 0.6, iceA.a ), max( iceLongCrack( vIceP, vec2( 0.34, 0.94 ), 31.0, vec2( iceB.a, iceA.b ) ), iceLongCrack( vIceP, vec2( 0.92, -0.39 ), 47.0, vec2( iceB.b, iceA.g ) ) ) );
+	vec3 iceCol = mix( vec3( 0.44, 0.55, 0.62 ), vec3( 0.09, 0.16, 0.21 ), iceClear * 0.8 );
+	iceCol = mix( iceCol, vec3( 0.7, 0.78, 0.82 ), iceF.b * 0.5 * ( 1.0 - iceSnow ) );
+	iceCol = mix( iceCol, vec3( 0.8, 0.86, 0.9 ), iceCrack * 0.75 * ( 1.0 - iceSnow ) );
+	iceCol = mix( iceCol, vec3( 0.84, 0.87, 0.9 ) * ( 0.94 + 0.12 * iceF.r ), iceSnow );
+	diffuseColor.rgb *= iceCol;`)
+          .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor = mix( mix( 0.3, 0.12, iceClear ), 0.9, max( iceSnow, iceCrack * 0.5 ) );');
+      };
+      return mat;
+    }
 
 function buildIceSheet() {
-      const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: iceTexture(), roughness: 0.22, metalness: 0.05, transparent: true, opacity: 0.92 });
+      const mat = iceMaterial();
       if (typeof materialReflections === 'function') { mat.envMap = materialReflections(); mat.envMapIntensity = 0.45; }
-      iceSheet = new THREE.Mesh(new THREE.PlaneGeometry(340, 192), mat);
+      // from the shoreline out, over the open water it covers, all of it (js/scene.js: the sea is 300 deep and as wide as the far lands)
+      const w = FAR_LANDS.maxX - FAR_LANDS.minX;
+      iceSheet = new THREE.Mesh(new THREE.PlaneGeometry(w, 300), mat);
       iceSheet.rotation.x = -Math.PI / 2;
-      iceSheet.position.set(0, ICE_Y, 6 + 96); // from the shoreline out, like the open water it covers
+      iceSheet.position.set((FAR_LANDS.minX + FAR_LANDS.maxX) / 2, ICE_Y, 6 + 150);
       iceSheet.receiveShadow = true;
       iceSheet.visible = false;
       scene.add(iceSheet);
@@ -216,7 +256,8 @@ function applyIceLook() {
         iceSheet.visible = cm > 0;
         // Thin new ice is dark and see-through; thick ice is white and solid
         const k = Math.min(1, cm / 25);
-        iceSheet.material.opacity = 0.55 + 0.43 * k;
+        iceSheet.material.opacity = Math.min(1, 0.55 + 0.75 * k);   // (nothing of the water shows through 15 cm: it need not be drawn)
+        if (typeof lakeWaterMesh !== 'undefined' && lakeWaterMesh) lakeWaterMesh.visible = iceSheet.material.opacity < 1;
         iceSheet.material.color.setHex(0x8fb3cf).lerp(_weatherIceWhite, k);
       }
       // The sailboat is hauled out and Ogopogo stays down under the ice
@@ -351,7 +392,7 @@ function updateWeatherLook(t, dt) {
             planes: Array.from({ length: 4 }, (_, i) => {
               const p = new THREE.Mesh(new THREE.PlaneGeometry(36, 14), mMat);
               p.rotation.x = -Math.PI / 2;
-              p.position.set(-25 + i * 24, 0.35 + (i % 2) * 0.25, SITE.lake.shoreZ + 8);
+              p.position.set(-25 + i * 24, 0.35 + (i % 2) * 0.25, Math.max(...[-1, 0, 1].map(k => siteShoreZ(-25 + i * 24 + k * 18))) + 8);
               scene.add(p);
               return p;
             })
@@ -508,7 +549,10 @@ async function iceOuting(originLabel = 'The Frozen Lake') {
 function iceShoreSpot() {
       const x = Math.round(clampNumber(state.botPos.x, -14, 14, 0) * 10) / 10;
       // Keep off the dock
-      return { x: typeof DOCK_SLOTS !== 'undefined' && DOCK_SLOTS.some(([dx]) => Math.abs(dx - x) < 2.5) ? x - 5 : x, z: 9.0 };
+      const at = typeof DOCK_SLOTS !== 'undefined' && DOCK_SLOTS.some(([dx]) => Math.abs(dx - x) < 2.5) ? x - 5 : x;
+      // (as far out as the ice still lies on the sand: where the shore slants the water is deeper as near to it, and he stops at 0.12)
+      let z = siteLakeZ(at, 9.0); while (z > siteShoreZ(at) - 0.5 && waterDepthAt({ x: at, z }) > 0.08) z -= 0.1;
+      return { x: at, z };
     }
 
 async function firstLookAtIce(originLabel) {
@@ -698,7 +742,7 @@ async function walkOnIce(originLabel = 'Out on the Ice') {
         const x = Math.round(clampNumber(state.botPos.x + randRange(-6, 6), -16, 16, 0) * 10) / 10;
         state.currentLocKey = 'custom';
         state.customPlaceName = 'out on the frozen lake';
-        state.targetPos = { x, z: Math.round(randRange(13, 19) * 10) / 10 };
+        state.targetPos = { x, z: Math.round(siteLakeZ(x, randRange(13, 19)) * 10) / 10 };   // (as far out as ever from where the lake begins)
         state.ridingSpeed = skates ? 1.65 : 0.8;
         state.moodEmoji = skates ? '⛸️' : '🧊';
         state.moodTitle = skates ? 'Skating on the frozen lake' : 'Walking out on the frozen lake';
@@ -708,7 +752,7 @@ async function walkOnIce(originLabel = 'Out on the Ice') {
         if (skates) {
           // Carve a sweeping gliding arc across the frozen lake
           const arcX = Math.round(clampNumber(x + (x >= 0 ? -9 : 9), -18, 18, 0) * 10) / 10;
-          state.targetPos = { x: arcX, z: Math.round(randRange(14, 20) * 10) / 10 };
+          state.targetPos = { x: arcX, z: Math.round(siteLakeZ(arcX, randRange(14, 20)) * 10) / 10 };
           state.speechBubble = 'Carving a wide turn across the ice!';
           renderAllUI();
           await waitForArrival(90000);
@@ -718,6 +762,7 @@ async function walkOnIce(originLabel = 'Out on the Ice') {
         renderAllUI();
         await new Promise(r => setTimeout(r, 3500));
         state.targetPos = { x: Math.round(clampNumber(state.botPos.x + randRange(-4, 4), -14, 14, 0) * 10) / 10, z: 8.6 };
+        state.targetPos.z = siteLakeZ(state.targetPos.x, 8.6);
         state.moodTitle = 'Heading back to the shore';
         renderAllUI();
         await waitForArrival(90000);

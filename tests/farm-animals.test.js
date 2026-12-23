@@ -143,6 +143,16 @@ describe('farm animals: the routes clear of buildings and fences (FARM-1)', () =
   });
 });
 
+describe('farm animals: he stands clear of the herd on its way', () => {
+  it('beside both gates, 3 m or more off the cows\' line, in no building and outside pen, pasture and run', () => {
+    const ctx = setup(['js/farmmodels.js', 'js/farm2models.js', 'js/farm2view.js']);
+    const r = JSON.parse(run(ctx, `(() => { const seg = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], k = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(p[0] - a[0] - dx * k, p[1] - a[1] - dy * k); };
+      const way = FARM2_SPOKES.pasture, boxes = Object.entries(FARM_BUILDINGS).filter(([k, B]) => B.at).map(([k, B]) => [k, B.at[0] - B.w / 2, B.at[0] + B.w / 2, B.at[1] - B.d / 2, B.at[1] + B.d / 2]).concat(['pen', 'run', 'pasture'].map(k => [k, FARM2_LAYOUT[k].x0, FARM2_LAYOUT[k].x1, FARM2_LAYOUT[k].d0, FARM2_LAYOUT[k].d1]));
+      return JSON.stringify(Object.entries(FARM2_HERD_SIDE).map(([k, p]) => ({ k, off: Math.min(...way.slice(1).map((b, i) => seg(p, way[i], b))), inside: boxes.filter(b => p[0] > b[1] - 0.6 && p[0] < b[2] + 0.6 && p[1] > b[3] - 0.6 && p[1] < b[4] + 0.6).map(b => b[0]) }))); })()`));
+    assert.equal(r.length, 2); r.forEach(q => { assert.ok(q.off >= 3, `${q.k}: ${q.off} m`); assert.deepEqual(q.inside, [], q.k); });
+  });
+});
+
 describe('farm animals: delivery is idempotent (review HIGH 2)', () => {
   it('each animal comes off the incoming list as it is delivered; a reload part way delivers only the rest', () => {
     const ctx = setup(['js/farmmodels.js', 'js/farm2models.js', 'js/farm2view.js', 'js/farmhaul.js']);

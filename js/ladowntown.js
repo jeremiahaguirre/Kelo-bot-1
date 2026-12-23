@@ -71,6 +71,28 @@ function laFacadeFit(mesh, w, h, d) {
       return { storeys, baysW: laFacadeCount(w, F.bay), baysD: laFacadeCount(d, F.bay) };
     }
 
+// The lift's shaft through a box (a tower's body, a floor, a ceiling): its top and bottom get an opening, and walls go down between
+// them. The car went up through solid floors, and he with it. x, z, w, d: the opening, in the coordinates the box is placed in
+const LA_LIFT_CAR = { w: 1.6, d: 1.4, gap: 0.5 };   // metres, and the room round it in units
+function laShaftSize() { return { w: LA_LIFT_CAR.w * LA_U + LA_LIFT_CAR.gap, d: LA_LIFT_CAR.d * LA_U + LA_LIFT_CAR.gap }; }
+function laShaftCut(mesh, x, z, w, d) {
+      const g = mesh.geometry, P = g.parameters, X = P.width / 2, Y = P.height / 2, Z = P.depth / 2, was = g.attributes, cx = x - mesh.position.x, cz = z - mesh.position.z;
+      const x0 = cx - w / 2, x1 = cx + w / 2, z0 = cz - d / 2, z1 = cz + d / 2, pos = [], nor = [], uv = [], idx = [];
+      const quad = (pts, n, uvs) => { const k = pos.length / 3; pts.forEach((p, i) => { pos.push(...p); nor.push(...n); uv.push(...uvs[i]); }); idx.push(k, k + 2, k + 1, k + 2, k + 3, k + 1); };
+      const old = f => [0, 1, 2, 3].map(i => f * 4 + i);
+      for (const f of [0, 1, 4, 5]) { const v = old(f); quad(v.map(i => [was.position.getX(i), was.position.getY(i), was.position.getZ(i)]), [was.normal.getX(v[0]), was.normal.getY(v[0]), was.normal.getZ(v[0])], v.map(i => [was.uv.getX(i), was.uv.getY(i)])); }
+      // (top and bottom: four pieces round the opening, their texture as it lay on the whole)
+      for (const f of [2, 3]) {
+        const v = old(f), y = f === 2 ? Y : -Y, U = i => [was.uv.getX(v[i]), was.uv.getY(v[i])], a = U(0), b = U(1), c = U(2);
+        const xa = was.position.getX(v[0]), za = was.position.getZ(v[0]), at = (px, pz) => { const s = (px - xa) / (-2 * xa), q = (pz - za) / (-2 * za); return [a[0] + (b[0] - a[0]) * s + (c[0] - a[0]) * q, a[1] + (b[1] - a[1]) * s + (c[1] - a[1]) * q]; };
+        for (const [u0, u1, v0, v1] of [[-X, X, -Z, z0], [-X, X, z1, Z], [-X, x0, z0, z1], [x1, X, z0, z1]]) { const p = f === 2 ? [[u0, y, v0], [u1, y, v0], [u0, y, v1], [u1, y, v1]] : [[u0, y, v1], [u1, y, v1], [u0, y, v0], [u1, y, v0]]; quad(p, [0, f === 2 ? 1 : -1, 0], p.map(q => at(q[0], q[2]))); }
+      }
+      const o = [was.uv.getX(0), was.uv.getY(0)], wall = (p, q, n) => quad([[p[0], Y, p[1]], [q[0], Y, q[1]], [p[0], -Y, p[1]], [q[0], -Y, q[1]]], n, [o, o, o, o]);
+      wall([x0, z1], [x0, z0], [1, 0, 0]); wall([x1, z0], [x1, z1], [-1, 0, 0]); wall([x0, z0], [x1, z0], [0, 0, 1]); wall([x1, z1], [x0, z1], [0, 0, -1]);
+      const n = new THREE.BufferGeometry(); n.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); n.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); n.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); n.setIndex(idx);
+      g.dispose(); mesh.geometry = n; return mesh;
+    }
+
 // A glass tower: a box with a window grid on its sides (lit windows after dark), mullions, a crown, HVAC & beacon
 function laTower(g, W, x0, x1, z0, z1, h, tint, opts = {}) {
       const M = laMaterials(), w = x1 - x0, d = z1 - z0;
@@ -82,11 +104,13 @@ function laTower(g, W, x0, x1, z0, z1, h, tint, opts = {}) {
       t.userData.laKeep = true;
       // the mullions' caps standing 12 cm proud, on every second bay line
       const ribMat = M.steel, fit = laFacadeFit(t, w, h - LB, d), y0 = 7.5;
+      const S = opts.lobby ? laShaftSize() : null, shaft = m => (S ? laShaftCut(m, cx, cz, S.w, S.d) : m);
+      shaft(t);
       const caps = (n, at) => { for (let i = 2; i < n; i += 2) [-1, 1].forEach(sd => at(i / n, sd)); };
       caps(fit.baysW, (k, sd) => laBox(g, 0.12, h - y0, 0.2, ribMat, x0 + w * k, (h + y0) / 2, cz + sd * (d / 2 + 0.1), { shadow: false }));
       caps(fit.baysD, (k, sd) => laBox(g, 0.2, h - y0, 0.12, ribMat, cx + sd * (w / 2 + 0.1), (h + y0) / 2, z0 + d * k, { shadow: false }));
       // stepped crown, rooftop HVAC, and beacon spire
-      laBox(g, w + 0.6, 1.2, d + 0.6, M.concreteDark, cx, h + 0.6, cz);
+      shaft(laBox(g, w + 0.6, 1.2, d + 0.6, M.concreteDark, cx, h + 0.6, cz));
       // (a tower with a penthouse floor, opts.penthouse, has no plant room on the crown: its plant and spire
       // stand on the penthouse roof and are built with it, laBuildPenthouse; Tower A's, opts.skyLounge, stands
       // north of its core, built with the lounge, laBuildSkyLounge)
@@ -117,7 +141,7 @@ function laTower(g, W, x0, x1, z0, z1, h, tint, opts = {}) {
       // at the corners, a 2 m wide, 2.6 m high entrance in the middle of the south side, lights in the ceiling
       const top = 6.5, gH = top - LA_CURB, doorW = laM(2.0), doorH = laM(2.6);
       laBox(g, w + 0.4, LA_CURB, d + 0.4, laFloor('concrete', { size: null, color: 0xb4afa4 }), cx, LA_CURB / 2, cz, { shadow: false });
-      laBox(g, w + 0.4, 7.5 - top, d + 0.4, stone, cx, (top + 7.5) / 2, cz);
+      shaft(laBox(g, w + 0.4, 7.5 - top, d + 0.4, stone, cx, (top + 7.5) / 2, cz));
       [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => laBox(g, 1.2, gH, 1.2, stone, cx + sx * (w / 2 - 0.4), LA_CURB + gH / 2, cz + sz * (d / 2 - 0.4)));
       const gy = LA_CURB + gH / 2, fz = z1 + 0.1;
       laBox(g, w - 2.4, gH, 0.1, M.glass, cx, gy, z0 - 0.1, { shadow: false });
@@ -127,7 +151,7 @@ function laTower(g, W, x0, x1, z0, z1, h, tint, opts = {}) {
       laBox(g, doorW, gH - doorH, 0.1, M.glass, cx, LA_CURB + doorH + (gH - doorH) / 2, fz, { shadow: false });
       [-1, 1].forEach(sd => laBox(g, 0.16, doorH, 0.2, M.steel, cx + sd * doorW / 2, LA_CURB + doorH / 2, fz));
       for (let x = x0 + 1.2 + 3.5; x < x1 - 1.2 - 1; x += 3.5) if (Math.abs(x - cx) > doorW / 2 + 0.3) [z0 - 0.1, fz].forEach(z => laBox(g, 0.12, gH, 0.16, M.steel, x, gy, z));
-      laBox(g, w - 3.0, 0.06, d - 3.0, lobbyGlow, cx, top - 0.05, cz, { shadow: false });
+      shaft(laBox(g, w - 3.0, 0.06, d - 3.0, lobbyGlow, cx, top - 0.05, cz, { shadow: false }));
       laBox(g, w - 2.6, 0.02, d - 2.6, laFloor('marble', { size: [1.2, 1.2] }, cx, cz), cx, LA_CURB + 0.01, cz, { shadow: false });
       return t;
     }
@@ -410,7 +434,7 @@ function laBuildSkyLounge(g, W, ta, h) {
       [-5, 0, 5].forEach(x => { ltrB(c, 2.2, 1.2, 1.6, K.steel, x, 4.3, (pz0 + pz1) / 2); ltrC(c, 0.5, 0.5, 0.08, K.black, x, 4.95, (pz0 + pz1) / 2, 18, { shadow: false }); });
       [[-12, -9], [12, -9], [-12, -3], [12, -3]].forEach(([x, z]) => { ltrC(c, 0.12, 0.12, 0.7, K.steel, x, 0.35, z, 10); ltrC(c, 0.22, 0.22, 0.1, K.steel, x, 0.75, z, 12); });
       const tw = ta.w / U, td = ta.d / U;
-      ltrB(c, tw - 0.1, 0.03, td - 0.1, K.gravel, 0, 0.015, 0, { shadow: false });
+      laShaftCut(ltrB(c, tw - 0.1, 0.03, td - 0.1, K.gravel, 0, 0.015, 0, { shadow: false }), 0, 0, laShaftSize().w / U, laShaftSize().d / U);
       [[0, td / 2, tw, 0], [0, -td / 2, tw, 0], [tw / 2, 0, td, 1], [-tw / 2, 0, td, 1]].forEach(([x, z, len, side]) => {
         const e = ltrInM(c, x - (side ? Math.sign(x) * 0.1 : 0), z - (side ? 0 : Math.sign(z) * 0.1), side ? Math.PI / 2 : 0);
         ltrB(e, len, 1.07, 0.02, K.glass, 0, 0.535, 0, { shadow: false });
@@ -445,8 +469,8 @@ function ltrInM(parent, x, z, ry = 0, y = 0) {
 // glass front; the cab from just in front of its door, moving with it, lit by its own lamp).
 function laBuildCoreLift(g, W, T, h, yTop, glowMat, name, towerName = 'the tower') {
       const M = laMaterials(), U = LA_U, K = ltrKit(W);
-      const cabW = 1.6 * U, cabD = 1.4 * U, cabH = 2.3 * U, doorW = laM(0.9), doorH = 2.2 * U;
-      const cx = T.cx, cz = T.cz, sw = cabW + 0.5, sd = cabD + 0.5, sH = 6.5 - LA_CURB, wall = 0.3;
+      const cabW = LA_LIFT_CAR.w * U, cabD = LA_LIFT_CAR.d * U, cabH = 2.3 * U, doorW = laM(0.9), doorH = 2.2 * U;
+      const cx = T.cx, cz = T.cz, sw = laShaftSize().w, sd = laShaftSize().d, sH = 6.5 - LA_CURB, wall = 0.3;
       const stone = K.wallStone;
       // the shaft in the lobby (above the lobby ceiling it is inside the tower's body)
       laBox(g, wall, sH, sd + wall * 2, stone, cx - sw / 2 - wall / 2, LA_CURB + sH / 2, cz);
@@ -608,8 +632,9 @@ function laBuildPenthouse(g, W, tb, h) {
       const zc = coreZ / U, zf = (lift.frontZ - zS) / U;         // in metres: the shaft's middle, the core's front
       const lh = lift.core.liftHalf, stW = lift.core.stairW, stD = lift.core.stairD;
       const shell = new THREE.Group(), s = ltrIn(shell, 0, 0);
-      ltrB(s, 2 * Hm, 0.3, Dm, K.concrete, 0, -0.15, -Dm / 2);
-      ltrB(s, 2 * Hm - 0.25, 0.02, Dm - 0.25, K.floor, 0, 0.01, -Dm / 2, { shadow: false });
+      const hole = m => laShaftCut(m, 0, zc, laShaftSize().w / U, laShaftSize().d / U);
+      hole(ltrB(s, 2 * Hm, 0.3, Dm, K.concrete, 0, -0.15, -Dm / 2));
+      hole(ltrB(s, 2 * Hm - 0.25, 0.02, Dm - 0.25, K.floor, 0, 0.01, -Dm / 2, { shadow: false }));
       // glass on all four sides in steel frames: posts about every 2.5 m, a head and a sill channel
       ltrB(s, 2 * Hm, 3.2, 0.03, K.glass, 0, 1.6, 0, { shadow: false });
       ltrB(s, 2 * Hm, 3.2, 0.03, K.glass, 0, 1.6, -Dm, { shadow: false });

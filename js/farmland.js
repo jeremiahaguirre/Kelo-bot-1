@@ -439,10 +439,13 @@ function farmGridPath(from, to, tight = false) {
       // is looked at. What he stands in is no wall to him, and what the spot itself is in none on the last steps; nothing else)
       const inIt = tight || blocked[start] === 1, atIt = tight || blocked[goal] === 1, away = (i, k) => Math.hypot(i % C - k % C, ((i / C) | 0) - ((k / C) | 0)) * G.cell;
       const about = [], own = o => (o.drawn ? 0.35 : 0.02);
+      // (the spot is under the tail of a parked truck: all of the truck that is round it, not only the piece nearest to it. He goes
+      // as near as it lets him, js/solid.js solidArrival)
+      const under = atIt && worldObstacles.some(o => o.drawn && Math.abs(o.x - to.x) < 0.7 && Math.abs(o.z - to.z) < 0.7 && obstacleProbe(o, to.x, to.z).d < 0.43);
       if (inIt || atIt) for (const o of worldObstacles) {
         const nearA = inIt && Math.hypot(o.x - from.x, o.z - from.z) < 40, nearB = atIt && Math.hypot(o.x - to.x, o.z - to.z) < 40; if (!nearA && !nearB) continue;
         const da = nearA ? obstacleProbe(o, from.x, from.z).d : 9, db = nearB ? obstacleProbe(o, to.x, to.z).d : 9;
-        if (da >= own(o)) about.push({ o, least: Math.min(o.drawn ? 0.43 : 0.32, da - 0.02), at: db < own(o), end: Math.min(o.drawn ? 0.43 : 0.32, db - 0.02) });
+        if (da >= own(o)) about.push({ o, least: Math.min(o.drawn ? 0.43 : 0.32, da - 0.02), at: db < own(o) || (under && o.drawn && db < 2.05), end: Math.min(o.drawn ? 0.43 : 0.32, db - 0.02) });
       }
       const fits = (x, z) => { const last = atIt && Math.hypot(x - to.x, z - to.z) < 1.8; for (const q of about) { if (last && q.at) continue; if (obstacleProbe(q.o, x, z).d < (last ? Math.min(q.least, q.end) : q.least)) return false; } return true; };
       const shut = (j, i) => {
@@ -453,7 +456,7 @@ function farmGridPath(from, to, tight = false) {
           if (blocked[j] !== 1 || !(inIt || atIt) || i === undefined || !farmInSite(cx(j % C), cz((j / C) | 0), -0.5)) return true;
           if (!((inIt && away(j, start) < 34) || (atIt && away(j, goal) < 34))) return true;
         }
-        const x0 = i === start ? from.x : cx(i % C), z0 = i === start ? from.z : cz((i / C) | 0), x1 = cx(j % C), z1 = cz((j / C) | 0);
+        const x0 = i === start ? from.x : cx(i % C), z0 = i === start ? from.z : cz((i / C) | 0), x1 = j === goal ? to.x : cx(j % C), z1 = j === goal ? to.z : cz((j / C) | 0);   // (the spot itself: the middle of its square may lie in the truck he is to stand beside)
         for (let k = 1; k <= 4; k++) if (!fits(x0 + (x1 - x0) * k / 4, z0 + (z1 - z0) * k / 4)) return true;
         return false;
       };
@@ -486,7 +489,7 @@ function farmGridPath(from, to, tight = false) {
       if (!found) return tight ? [{ x: to.x, z: to.z }] : farmGridPath(from, to, true);
       const cells = [];
       for (let i = goal; i >= 0 && i !== start; i = came[i]) cells.push({ x: cx(i % C), z: cz((i / C) | 0) });
-      cells.reverse();
+      cells.reverse(); if (cells.length) Object.assign(cells[cells.length - 1], { x: to.x, z: to.z });
       // String-pull: keep only the corners he can't see past
       const way = [];
       let a = from;

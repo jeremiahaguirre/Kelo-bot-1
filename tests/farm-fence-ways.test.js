@@ -6,7 +6,7 @@ const { createGameContext, runInCtx } = require('./harness');
 const JS = f => fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8');
 const probe = (o, x, z) => { if (o.hw === undefined) return { d: Math.hypot(x - o.x, z - o.z) - o.r }; const dx = Math.abs(x - o.x) - o.hw, dz = Math.abs(z - o.z) - o.hd; return { d: Math.hypot(Math.max(dx, 0), Math.max(dz, 0)) + Math.min(0, Math.max(dx, dz)) }; };
 function farm(worldObstacles, site = 0) {
-  const clear = (ax, az, bx, bz) => { const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.3); for (let i = 1; i <= n; i++) if (worldObstacles.some(o => probe(o, ax + (bx - ax) * i / n, az + (bz - az) * i / n).d < 0.55)) return false; return true; };
+  const clear = (ax, az, bx, bz, t) => { const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.3); for (let i = 1; i <= n; i++) if (worldObstacles.some(o => !(t && o.hw === undefined && probe(o, t.x, t.z).d < 0.55) && probe(o, ax + (bx - ax) * i / n, az + (bz - az) * i / n).d < 0.55)) return false; return true; };
   const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/worldclock.js', 'js/seasons.js', 'js/agenda.js', 'js/farmdata.js', 'js/farmland.js', 'js/farmmodels.js', 'js/farm.js'], { findPath: (a, b) => [{ x: b.x, z: b.z }], segmentClear: clear, worldObstacles, obstacleProbe: probe, KELO_RADIUS: 0.55, currentPathPartial: false });
   runInCtx(ctx, `globalThis.getAnalyticalGroundHeight = () => 0; state.farm = farmDefaultState(); state.farm.site = { ...FARM_SITE_CANDIDATES[${site}] }; state.farm.land.lane = 1; state.farm.land.fenced = 1;`);
   return { ctx, way: (a, b) => JSON.parse(runInCtx(ctx, `JSON.stringify(farmPathInside(${JSON.stringify(a)}, ${JSON.stringify(b)}))`)), at: (x, d) => JSON.parse(runInCtx(ctx, `JSON.stringify(farmWorld(${x}, ${d}))`)), pasture: JSON.parse(runInCtx(ctx, 'JSON.stringify(FARM2_LAYOUT.pasture)')) };
@@ -40,4 +40,12 @@ test('the hen run gate folds back flat against the fence and does not fall shut 
   const R = ctx.R, L = 3.4; R.leaf = new THREE.Group(); R.leaf.parent = {}; R.leaf.position.set(-1.6, 0, 0); R.at = { x: 0, z: 0, hx: -1.7, hz: 0, len: L }; const run = (x, z, n = 1) => { for (let i = 0; i < n; i++) { now += 33; ctx.state.botPos = { x, z }; ctx.frame(); } };
   for (let z = 5; z > -1; z -= 0.12) run(0, z); run(0, -1, 30); assert.ok(R.a > 2.9, `folded back, ${R.a}`);
   assert.ok(Math.abs(Math.sin(R.a) * L) < 0.5, 'flat against the wire'); run(-3, -1.5, 90); assert.ok(R.a > 2.9, 'he stands in its swing: it stays'); run(-3, -9, 90); assert.equal(R.a, 0, 'shut behind him');
+});
+test('to a spot against the far side of a truck, or just under its tail, he walks round it', () => {
+  for (const site of [0, 1]) for (const off of [0, 0.3, 0.6, 0.9, 1.2]) for (const deep of [0, 0.5]) {   // (however the squares fall)
+    const obs = [], F = farm(obs, site), p = F.at(40, 30); p.x += off;
+    for (let x = -4; x <= 4; x += 0.25) for (let z = -1.75; z <= 1.75; z += 0.25) obs.push({ x: p.x + x, z: p.z + z, r: -0.25, drawn: true });   // (js/solid.js: a drawn thing as small circles)
+    const from = { x: p.x - 4.7, z: p.z }, to = { x: p.x + 4.15 - deep, z: p.z }, way = [from, ...F.way(from, to)];
+    for (let i = 1; i < way.length; i++) for (let k = 0; k <= 20; k++) { const x = way[i - 1].x + (way[i].x - way[i - 1].x) * k / 20 - p.x, z = way[i - 1].z + (way[i].z - way[i - 1].z) * k / 20 - p.z; assert.ok(x > 2.4 || Math.max(Math.abs(x) - 4, Math.abs(z) - 1.75) > 0.1, `through it at ${x}, ${z}, squares ${off}`); }
+  }
 });

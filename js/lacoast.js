@@ -1137,11 +1137,12 @@ async function laPierTackle(W) {
     }
 
 // --- The four beach shops (A-106, I-101): a row facing the beach, fronts on the promenade plaza ----------------
-function laBuildBeachShops(W) {
+function* laBuildBeachShops(W) {
       const M = laMaterials(), Wd = 22.0, D = 28.0, fx = laSheet(425, 0).x;
       const zStart = laSheet(0, 905).z;
       const shops = [laBeachSurf, laBeachIceCream, laBeachGear, laBeachBikes];
-      shops.forEach((fn, i) => {
+      for (const [i, fn] of shops.entries()) {
+        yield;
         const z = zStart + Wd / 2 + i * (Wd + 0.6);
         try {
           const shop = fn(W, fx, z, Wd, D);
@@ -1151,7 +1152,8 @@ function laBuildBeachShops(W) {
           laPlace(W, shop.id, shop.name, { x: door.x, z: door.z, y: LA_CURB });
           if (shop.catalog && shop.catalog.length && !shop.custom) laShopActivity(shop.id, 1);
         } catch (e) { console.warn('LA beach shop', i, e); }
-      });
+      }
+      yield;
       // the plaza in front (concrete promenade) with palms in planters and string lights
       const g = new THREE.Group(), x0 = laSheet(345, 0).x, z1 = zStart + 4 * (Wd + 0.6);
       laBox(g, fx - x0, LA_CURB, z1 - zStart + 4, laFloor('concrete', { color: 0xc2bcb0 }, fx, z1), (x0 + fx) / 2, LA_CURB / 2, (zStart + z1) / 2, { shadow: false });
@@ -2041,7 +2043,7 @@ LA_BUILDERS.push(function* laCoast(W) {
       yield;
       laBuildAmusements(W);
       yield;
-      laBuildBeachShops(W);
+      yield* laBuildBeachShops(W);
       yield;
       // the promenade, the pier and the beach walk on the walking network (laCoastNav)
       const { pz, Q, wc, cc, cs } = laCoastNav(W);

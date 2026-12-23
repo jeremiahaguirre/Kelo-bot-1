@@ -8,15 +8,15 @@ const THREE = require('three');
 const read = f => fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8');
 
 function world() {
-  let clock = 1e5;
-  const ctx = vm.createContext({ THREE: { ...THREE }, console, performance: { now: () => clock }, Float32Array, Uint32Array, Uint16Array, setTimeout: () => 0 });
+  let clock = 1e5, drift = 0;
+  const ctx = vm.createContext({ THREE: { ...THREE }, console, performance: { now: () => (clock += drift) }, Float32Array, Uint32Array, Uint16Array, setTimeout: () => 0 });
   ctx.window = { addEventListener() {} };
   // (chunks.js replaces Object3D.prototype.remove; put the original back afterwards so each world starts clean)
   const remove = THREE.Object3D.prototype.remove;
   vm.runInContext(`const keloEveryFrame = () => {}; const smallCasters = new Set(); let scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(), renderer = { shadowMap: { enabled: true, render() {} } };\n` +
     read('chunks.js') + '\n' + read('shadowbatch.js') + `\nthis.api = { smallCasters, scene, camera, chunkMap, chunkInit, chunkFrame, shadowBatchFrame, shadowBatchBuild, shadowBatch, pass(fn) { chunkShadowPhase = true; try { fn(); } finally { chunkShadowPhase = false; } } };`, ctx);
   const w = ctx.api;
-  w.window = ctx.window; w.tick = ms => { clock += ms; }; w.now = () => clock; w.done = () => { THREE.Object3D.prototype.remove = remove; };
+  w.window = ctx.window; w.tick = ms => { clock += ms; }; w.now = () => clock; w.drift = ms => { drift = ms; }; w.done = () => { THREE.Object3D.prototype.remove = remove; };
   w.camera.position.set(0, 10, 30); w.camera.lookAt(0, 0, 0); w.camera.updateMatrixWorld();
   return w;
 }
@@ -127,6 +127,25 @@ describe('joined shadows', () => {
     [...boxes, group].forEach(o => w.scene.remove(o)); same(w, 'all gone');
     for (let i = 0; i < 30; i++) w.shadowBatchFrame(310000 + i * 100);
     assert.equal(freed, n); assert.equal(w.shadowBatch.live.size, 0);
+  });
+  // BUG-262: frames go by between counting the parts and putting them in, and models arrive meanwhile (tests/picture-batch.test.js)
+  const arrives = {
+    'a bigger shape': o => { o.geometry = new THREE.SphereGeometry(0.5, 40, 30); },
+    'a smaller shape': o => { o.geometry = new THREE.PlaneGeometry(1, 1); },
+    'more corners in the same shape': o => { const g = o.geometry, b = new THREE.SphereGeometry(0.5, 40, 30); for (const n in b.attributes) g.setAttribute(n, b.attributes[n]); g.setIndex(b.index); },
+    'a two-sided material': o => { o.material = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide }); }
+  };
+  for (const [what, change] of Object.entries(arrives)) it(`${what} arriving at any step of the joining casts the right shadow`, () => {
+    for (const which of [0, 5, 11]) for (let at = 0; at < 24; at += 2) {
+      const parts = [];
+      for (let i = 0; i < 12; i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial()); m.castShadow = true; m.position.set(2 + i, 3, 8); w.scene.add(m); parts.push(m); }
+      w.scene.updateMatrixWorld(); w.tick(60000); w.chunkFrame(w.now()); w.tick(60000);
+      let steps = 0; w.drift(3);
+      for (let i = 0; i < 400; i++) { w.tick(20); if (w.shadowBatch.job && steps++ === at) change(parts[which]); w.shadowBatchFrame(w.now()); }
+      w.drift(0); assert.ok(steps > at, 'it was being joined then: ' + steps);
+      same(w, `${what}, part ${which}, step ${at}`);
+      parts.forEach(m => w.scene.remove(m));
+    }
   });
   it('is never in the picture itself, only in the shadow pass', () => {
     for (const b of w.shadowBatch.live) assert.equal(b.mesh.layers.test(w.camera.layers), false);

@@ -441,10 +441,11 @@ for (const dir of [1,-1]) {
       const goal={x:510,z:-104};
       state.riding=v.id;state.botPos={x:510,z:-100};state.botRotY=-Math.PI/2*(${dir});
       drvRiding=()=>me;drvOffGridGrade=()=>false;worldObstacles=[];
-      let drives=0, end, max=0;
+      let drives=0, end, max=0, open=0;
       farmDrive=async()=>{
-        drives++;
         const path=manState.traj;
+        if(!path){open++;return false;}   // (no turn: on his way to open ground in the field, which he does not reach here)
+        drives++;
         end=path.at(-1);
         path.slice(1).forEach((p,i)=>{max=Math.max(max,Math.hypot(p.x-path[i].x,p.z-path[i].z))});
         return false;
@@ -452,8 +453,8 @@ for (const dir of [1,-1]) {
       await farmApproachStrip(v,goal,${dir});
       worldObstacles=[{x:510+5*(${dir}),z:-102,r:2}];
       const blocked=await farmApproachStrip(v,goal,${dir});
-      return JSON.stringify([drives,end.x,end.z,Math.sign(end.h),max<0.36,!!manState.traj,blocked]);
-    `),[1,510,-104,dir,true,false,false]);
+      return JSON.stringify([drives,end.x,end.z,Math.sign(end.h),max<0.36,!!manState.traj,blocked,open>1]);
+    `),[1,510,-104,dir,true,false,false,true]);
   });
 }
 

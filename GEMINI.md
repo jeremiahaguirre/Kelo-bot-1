@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 06:58 UTC: Airplane #7 done, #8 runs (fix/airplane-trailer 5741457f, NOT READY): the whole trip Workshop to north hangar with flight and landing ran once from end to end, every step finished; the way home in pieces, 0 touches in the pieces, not known for the long run. Open: propeller lies level (hand 0.85 m off), 33 minutes long on the slow machine, reload in the middle, old saves, frame time, the strip of pictures. js/railbridge.js now lets motor vehicles on the ground under the span over Pass Road (test changed on purpose; other trips there still to be proven).
+
 - 2026-12-23 06:54 UTC: old mountain farms move to the meadow (fix/farm-meadow, not READY yet): 8 saves made on main load with 0 differences in buildings, fields, crops, animals, stock, implements, money and vehicles; a second load changes nothing. Blocks the update: BUG-291 (field work and the livestock hauler).
 
 - 2026-12-23 06:49 UTC: Vehicle looks #4 done, #5 runs (fix/vehicle-looks 3332b0eb): sheet 2 (both rollers, helicopter, pickup, low-loader, dump truck, grain truck, mixer) shown to Jeremiah, no answer yet. Full gates and an old save not run on it; frame time High level, Low yard not settled. The branch holds trial/seventyninth: at the join js/roads.js must be the trial's, not its own. READY by itself stays dfbb93fe (the first six).

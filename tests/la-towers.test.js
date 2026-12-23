@@ -28,3 +28,21 @@ describe('LA towers: real bays and storeys', () => {
     }));
   });
 });
+
+describe('LA towers: the lift goes up a real shaft', () => {
+  const ctx = createGameContext([]); ctx.T3 = require('three');
+  runInCtx(ctx, `THREE = T3; var LA_BUILDERS = [], LA_ACTIVITIES = [], LA_K = 0.416, LA_LAYER = 5; function laOnReady() {}`);
+  for (const f of ['js/latrain.js', 'js/lahollywood.js', 'js/lafronts.js', 'js/ladowntown.js']) loadScript(ctx, f);
+  const r = JSON.parse(runInCtx(ctx, `(() => {
+    const S = laShaftSize(), m = laBox(new THREE.Group(), 40, 50, 30, new THREE.MeshStandardMaterial(), 100, 32, -20), was = m.geometry.attributes.uv.array.slice(0, 16); laShaftCut(m, 101, -21, S.w, S.d);
+    const g = m.geometry, P = g.attributes.position, N = g.attributes.normal, ix = g.index.array, a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3(); let vol = 0, wrong = 0;
+    for (let i = 0; i < ix.length; i += 3) { a.fromBufferAttribute(P, ix[i]); b.fromBufferAttribute(P, ix[i + 1]); c.fromBufferAttribute(P, ix[i + 2]); vol += a.dot(n.copy(b).cross(c)) / 6; n.copy(b).sub(a).cross(c.clone().sub(a)).normalize(); if (n.dot(a.fromBufferAttribute(N, ix[i])) < 0.99) wrong++; }
+    m.material.side = THREE.DoubleSide; m.updateMatrixWorld(true); const up = new THREE.Raycaster(new THREE.Vector3(101, 0, -21), new THREE.Vector3(0, 1, 0)).intersectObject(m).length, side = new THREE.Raycaster(new THREE.Vector3(101, 30, -21), new THREE.Vector3(1, 0.001, 0.002).normalize()).intersectObject(m).length;
+    return JSON.stringify({ S, vol, wrong, up, side, uv: Array.from(g.attributes.uv.array.slice(0, 16)).every((v, i) => v === was[i]) });
+  })()`));
+  it('nothing lies over the car, he is outside the building\'s body in it, every face looks out, the outside is as it was', () => {
+    assert.equal(r.up, 0); assert.equal(r.side, 2, 'the shaft\'s wall and the outer one'); assert.equal(r.wrong, 0); assert.ok(r.uv);
+    assert.ok(Math.abs(r.vol - (40 * 30 - r.S.w * r.S.d) * 50) < 0.5, `the box less its shaft, ${r.vol}`);
+    assert.ok(r.S.w > 1.6 * U + 0.2 && r.S.d > 1.4 * U + 0.2, 'room for the car and its floor');
+  });
+});

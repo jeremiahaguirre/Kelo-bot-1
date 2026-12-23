@@ -19,6 +19,8 @@ const setup = () => {
     function laM(v) { return v * LA_U; }
     var tweens = 0;
     function laTween(ms, fn) { tweens++; fn(0.5); fn(1); return Promise.resolve(); }
+    var laTrip = {}, rides = 0;
+    function tripRide(ms, fn) { tweens++; rides++; fn(0.5, 0.5); fn(1, 1); return Promise.resolve(); }   // (js/basements.js)
   `);
   loadScript(ctx, 'js/latowerrooms.js');
   loadScript(ctx, 'js/ladowntown.js');
@@ -70,6 +72,7 @@ describe('Tower lifts: landing doors at every stop', () => {
     runInCtx(ctx, `var L = ${liftJs}; tweens = 0;`);
     await runInCtx(ctx, `laSkyLiftRide(L, true)`);
     assert.equal(runInCtx(ctx, 'tweens'), 3);
+    assert.equal(runInCtx(ctx, 'rides'), 1, 'the car and he are moved by tripRide, in the frame that draws them (he was a frame behind the car)');
   });
   it('the lift profile: 1.0 m/s² to 2.5 m/s in a tower under 60 m, 6 m/s above', () => {
     const ctx = setup();

@@ -278,6 +278,22 @@ async function lsClockOpts(v, own = []) {
       const mine = [mesh, keloGroup, ...own.filter(Boolean)], memo = lsMemo();
       return { get pieces() { return [{ id: v.id, to: null, boxes: lsBoxes(mesh), hitch: null, pivot: null }]; }, get around() { return lsVehicles(v, mesh); }, drawn: body => lsInDrawn(mine, mesh.position.y, memo)(body) };
     }
+// Is there room in what is drawn for the truck, with a load on its forks and pad all round, at each of those poses of its origin in
+// the world? (a way outside it is to be sure of beforehand: the lists of obstacles know a tree's trunk, not the bough at its mast's height)
+async function lsRoomAt(v, poses, pad = 0.12) {
+      const mesh = v && typeof vehicleMeshes !== 'undefined' && vehicleMeshes[v.id]; if (!mesh || !lsReady()) return true;
+      await lsMeasure(mesh);
+      const c = Math.cos(mesh.rotation.y), s = Math.sin(mesh.rotation.y), p = mesh.position, H = FL_SIZE.loadHalf, own = [mesh, keloGroup, typeof megaPallet !== 'undefined' && megaPallet ? megaPallet.obj : null].filter(Boolean);
+      const body = lsBoxes(mesh).filter(b => !b.part || b.part !== mesh.userData.load).map(b => ({ u: (b.x - p.x) * c - (b.z - p.z) * s, w: (b.x - p.x) * s + (b.z - p.z) * c, y0: b.y0 - p.y, y1: b.y1 - p.y, hl: b.hl, hw: b.hw }));
+      body.push({ u: FL_SIZE.load, w: 0, y0: 0.2, y1: LS_LOAD_H, hl: H.x, hw: H.z });
+      for (const q of poses) {
+        const f = flFwd(q.ry), g = flSide(q.ry), y = getIslandGroundHeight(q.x, q.z);
+        const at = body.map(b => ({ x: q.x + f.x * b.u + g.x * b.w, z: q.z + f.z * b.u + g.z * b.w, ux: f.x, uz: f.z, hl: b.hl + pad, hw: b.hw + pad, y0: y + b.y0, y1: y + b.y1 }));
+        if (lsInDrawn(own, y)(at).max > 0) return false;
+        if (performance.now() - flSliceAt > FL_SLICE_MS) await flBreath();
+      }
+      return true;
+    }
 function solidPathOf(o) { const n = []; while (o && n.length < 4) { if (o.name) n.unshift(o.name); o = o.parent; } return n.join('/') || 'unnamed'; }
 
 // --- For the planner ------------------------------------------------------------------------------------------

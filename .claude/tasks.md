@@ -280,7 +280,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 
 - [x] BUG-205 (on main 2026-12-22) [seen and measured, Forklift #3] The yellow gate at the freight lift on the north building's upper floors (js/workshopnorth.js:795) never opens: the forklift and its load drive straight through it. Owner: Forklift #3, fix/forklift-real2. Built on fix/forklift-real2 after 7d21db2; full gates and live checks running. FIXED on fix/forklift-real2 506c4cd (the truck live, on foot by test).
 
-- [ ] BUG-206 [read, Workshop #19] An engine pull on a machine at the column lifts or on the floor rolls the hoist to the two-post lift's spot (js/garagehall.js HOIST_WAY). Owner: Workshop #20, fix/workshop-next. FIXED: b40ae869 of fix/workshop-next, which no trial had; taken onto fix/workshop-truck (Workshop #23).
+- [ ] BUG-206 [read, Workshop #19] An engine pull on a machine at the column lifts or on the floor rolls the hoist to the two-post lift's spot (js/garagehall.js HOIST_WAY). Owner: Workshop #20, fix/workshop-next. FIXED: b40ae869 of fix/workshop-next, which no trial had; taken onto fix/workshop-truck (Workshop #23). Live on fix/workshop-truck2 (Workshop #24): a dump truck start to end, but his hands were 150 cm from the engine; now at the side of the frame, 3.2 cm at most.
 
 - [x] BUG-207 (on main 2026-12-22) [read, Winter #1] It snows into the north building's VS-3 bay: the bay is not in matterDryBoxes (js/matterstate.js). Owner: Winter #1, fix/winter. FIXED on fix/winter 66f24b3c (by test, not seen live yet). 72c1ff55 in trial/fiftysecond.
 - [ ] BUG-208 [measured, Winter #1] North freight lift: his feet stand over 3 cm inside the car's plate. Owner: Forklift #3. Flush on fix/forklift-real2, gates to come.
@@ -331,6 +331,9 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-240 [Item models #12] The empty resin tote appears on the trolley and vanishes from it. Owner: Item models #13, fix/item-models10.
 - [ ] BUG-241 [Item models #12] Goods too heavy for one trip of the pallet truck still appear in the pallet yard by themselves. Owner: Item models #13 with Forklift #4.
 - [ ] BUG-242 [seen, Performance #7, High; on main too] The rock of the home railway cutting by the LA tunnel is smeared into long stripes. Owner: Performance #7, fix/play-freeze4.
+- [ ] BUG-249 [read, Workshop #23] A machine job was lost by a reload before its long step. Owner: Workshop #24, fix/workshop-truck2. FIXED there.
+- [ ] BUG-250 [read, Workshop #23] The north building's model and both jib cranes without the colour cure of BUG-225. Owner: Workshop #24, fix/workshop-truck2. FIXED there.
+- [ ] BUG-252 [seen live, Solid world #2] The busy watchdog took fishing for stuck after 45 s: he walked off and caught his fish at the NetNode. Owner: Workshop #24, fix/workshop-truck2. FIXED there, for every activity (js/holds.js).
 - [ ] LOOK-1 to 4 [Jeremiah's list of graphics methods, 2026-12-22; docs/GRAPHICS-METHODS.md; after BUG-230 to 233, no owner yet] 1 smoother leaves (alpha to coverage, Medium and High); 2 soft edges on smoke and dust; 3 one drawn light beam as a trial at the glass furnace; 4 a true wall mirror, only if he wants one. Each with before and after pictures and frame time on three levels.
 - [ ] BUG-243 [live, Driving #27, only on fix/driving-hands2 f01c5426] js/rigplan.js:276 uses `deeper`, which does not exist there: page error on some wrecker and mixer drives; the full gates did not find it. Owner: Driving #27. f01c5426 goes into no trial before.
 - [ ] BUG-234 [seen, Skins B #1, on fix/skins and fix/skins-b only] skinlib bury() leaves a fully buried object in the file ("o.017"), and keloSkinPutOn then throws (js/kelo-model.js:348). Owner: Skins #5.

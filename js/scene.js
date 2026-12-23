@@ -2963,7 +2963,9 @@ function* pathLegSteps(from, to, pad, fine = PATH_CELL, yes = false) {
 // deep snow counts as long as it takes him (js/seasons.js snowWalkFactor, with what he wears). What lies on each cell is
 // looked at a few hundred cells a frame and kept (a look costs about 5 us, the grid has some 50,000 cells); looked at
 // again now and then, for what he has cleared or what fell since.
-const PATH_SNOW_MS = 0.4, PATH_SNOW_AGAIN = 30000;   // of a frame; from one look over the grid to the next
+// (the first look of a season 0.4 ms of a frame; the later ones, which mostly find what was there, 0.12 with a short rest between them:
+// as fresh as before, some 40 s for a round, without 0.4 ms in every frame of ten seconds and none in the next thirty)
+const PATH_SNOW_MS = 0.4, PATH_SNOW_MS_LATER = 0.12, PATH_SNOW_AGAIN = 5000;
 const pathSnow = { kind: null, at: 0, season: '', deep: 0, street: 0, doneAt: -Infinity };   // kind: 1 a street's thin snow, 2 deep
 function pathSnowLook() {
       const S = pathSnow;
@@ -2973,10 +2975,11 @@ function pathSnowLook() {
       const now = performance.now(), season = currentSeason();
       if (S.season !== season) { S.season = season; S.at = 0; S.doneAt = -Infinity; }
       if (!S.at && now - S.doneAt < PATH_SNOW_AGAIN) return;
+      const most = S.doneAt > -Infinity && !(typeof state !== 'undefined' && state.riding) ? PATH_SNOW_MS_LATER : PATH_SNOW_MS;   // (while he rides only every eighth frame looks, at the full pace)
       const N = PATH_COLS * PATH_ROWS, p = { x: 0, z: 0 };
       if (!S.kind) S.kind = new Uint8Array(N);
       for (; S.at < N; S.at++) {
-        if ((S.at & 3) === 3 && performance.now() - now > PATH_SNOW_MS) { S.at++; return; }
+        if ((S.at & 3) === 3 && performance.now() - now > most) { S.at++; return; }
         p.x = PATH_MIN_X + (S.at % PATH_COLS + 0.5) * PATH_CELL; p.z = PATH_MIN_Z + (((S.at / PATH_COLS) | 0) + 0.5) * PATH_CELL;
         const k = !inSnow(p) ? 0 : typeof snowKind === 'function' && snowKind(p.x, p.z) === 'street' ? 1 : 2;
         S.kind[S.at] = k;

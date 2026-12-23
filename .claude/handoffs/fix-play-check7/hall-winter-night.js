@@ -1,0 +1,13 @@
+// play-check --day 20 --hour 21 --do: snow before the hall's doors and none in it, a truck serviced at night, every move of the hall's doors, the card beside it
+checkSnowStuck = () => {}; getStuckInSnow = async () => {}; isRaining = () => false; groundworkReady = () => true; jobKnown = () => true; missingForJob = () => []; maintPartsMissing = () => [];
+const sec = () => (__clock.now / 1000).toFixed(0), say = s => window.__notes.push(`STEP ${sec()} ${s}`), G = GARAGE_HALL, D = WS_DOOR_LIST.filter(d => /^GARAGE HALL/.test(d.name));
+if (!wnBuilt.hall) buildGarageHall3D(); await wait(2000);
+const grid = (x0, x1, z0, z1) => { let n = 0, s = 0; for (let x = x0; x <= x1; x += 0.5) for (let z = z0; z <= z1; z += 0.5) { n++; if (inSnow({ x, z })) s++; } return `${s} of ${n}`; }, hz = G.d / 2, W = G.door.w / 2 - 0.3;
+const doors = () => D.map(d => `${d.name.replace('GARAGE HALL ', '')} ${(d.open || 0).toFixed(2)}`).join(', ');
+say(`season ${currentSeason()} hour ${worldNow().hour.toFixed(1)} snow: hall ${grid(G.x - G.w / 2 + 0.3, G.x + G.w / 2 - 0.3, G.z - hz + 0.3, G.z + hz - 0.3)}; ` + GARAGE_HALL_BAYS.map(b => `${b.key} front ${grid(G.x + b.x - W, G.x + b.x + W, G.z + hz + 0.4, G.z + hz + 6)} back ${grid(G.x + b.x - W, G.x + b.x + W, G.z - hz - 6, G.z - hz - 0.4)}`).join('; '));
+say('doors at rest: ' + doors()); let last = '', card = ''; const at = v => v ? `${v.x.toFixed(1)},${v.z.toFixed(1)}` : '';
+const v = state.vehicles.find(q => /dump/i.test(q.name)), watch = setInterval(() => { const o = D.filter(d => d.open > 0.02).map(d => d.name.replace('GARAGE HALL ', '') + (d.open > 0.98 ? ' OPEN' : ' moving')).join(', ') || 'all shut'; if (o !== last) { last = o; window.__notes.push(`${sec()} DOORS ${o} | truck ${at(v)} he ${keloGroup.position.x.toFixed(1)},${keloGroup.position.z.toFixed(1)}`); } if (state.moodTitle.replace(/\d+ min.*/, '') !== card) { card = state.moodTitle.replace(/\d+ min.*/, ''); window.__notes.push(`${sec()} CARD ${state.moodTitle} | he ${keloGroup.position.x.toFixed(1)},${keloGroup.position.z.toFixed(1)}${state.riding ? ' riding' : ''}`); } }, 300);
+for (let i = 0; i < 300 && !keloIsFree(); i++) await wait(200);
+delete v.hallStay; workshopState().cycles = []; delete workshopState().going; vehicleService(v); Object.keys(v.service).forEach(k => { v.service[k] = 30; }); v.service.oil = 88; v.broken = null; v.fuel = 100; put(80, -104); await wait(1500);
+const r = await runMachineJob('garage', { vehicle: v, service: 'oil' }); say('oil change ' + JSON.stringify(r) + ' ' + state.speechBubble.slice(0, 100)); for (let i = 0; i < 300 && !keloIsFree(); i++) await wait(200);
+await wait(30000); say(`after 30 s, hour ${worldNow().hour.toFixed(1)}: ` + doors() + ' | truck ' + at(v)); clearInterval(watch); return 'over';

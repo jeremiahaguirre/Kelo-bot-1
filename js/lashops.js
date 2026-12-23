@@ -503,6 +503,11 @@ function laTillSound() {
         return true;
       } catch (e) { return false; }
     }
+// A point over the counter as far out as his arm goes from where he stands
+function laInReach(at, far = 0.62) {
+      const p = indoorTrip.pos, dx = at.x - p.x, dz = at.z - p.z, d = Math.hypot(dx, dz);
+      return d > far ? new THREE.Vector3(p.x + dx / d * far, at.y, p.z + dz / d * far) : at.clone();
+    }
 // His right hand to a point (the card reader) while what he carries stays on his left arm, as he held it (it hung in the middle
 // between his hands, 22 to 24 cm off both). Returns what lets go again
 async function laReachCarrying(at) {
@@ -539,12 +544,13 @@ async function laLeaveForPost(shop, { sl, b }, S) {
       const box = laSlotBox(sl), c = box.getCenter(new THREE.Vector3()), me = inner.worldToLocal(new THREE.Vector3(indoorTrip.pos.x, 0, indoorTrip.pos.z)), dx = me.x - c.x, dz = me.z - c.z, d = Math.hypot(dx, dz) || 1, half = box.getSize(new THREE.Vector3()).multiplyScalar(0.5);
       const out = Math.min(half.x / Math.max(1e-3, Math.abs(dx / d)), half.z / Math.max(1e-3, Math.abs(dz / d))) + 0.015, tag = laSignPlane('SOLD', 0.26, 0.13, { bg: '#b91c1c', fg: '#ffffff' });
       tag.position.set(c.x + dx / d * out, Math.min(1.45, Math.max(box.min.y + 0.1, box.max.y - 0.15)), c.z + dz / d * out); tag.rotation.y = Math.atan2(dx, dz); tag.name = 'sold tag'; tag.userData.popOk = 'the tag he hangs on it'; tag.layers.enable(LA_LAYER);
-      const w = inner.localToWorld(tag.position.clone()), reach = () => ({ l: null, r: w });
+      const w = inner.localToWorld(tag.position.clone()), reach = () => ({ l: null, r: w }), up = typeof garageBendTo === 'function' ? await garageBendTo(w) : null;   // (leaning in over the plinth)
       if (typeof setKeloReach === 'function') setKeloReach(reach, 20000);
       await laWait(700);
       inner.add(tag);
       await laWait(400);
       if (typeof clearKeloReach === 'function') clearKeloReach(reach);
+      if (up) await up();
       if (Math.hypot(indoorTrip.pos.x - p0.x, indoorTrip.pos.z - p0.z) > 0.1) { indoorTrip.back = true; try { await tripWalk([p0], 1.6); } finally { indoorTrip.back = false; } }
       return way;
     }
@@ -629,7 +635,8 @@ async function laShopVisit(shopId, wantId = null) {
         laFace(laShopYaw(shop, c.faceY));
         const posLocal = laShopToLocal(shop, c.x, c.z + (c.faceY === 0 ? 1.1 : -1.1));
         const posTarget = new THREE.Vector3(posLocal.x + LA_ORIGIN.x, LA_CURB + 1.15, posLocal.z + LA_ORIGIN.z);
-        const letGo = await laReachCarrying(posTarget);
+        await laStepNear(posTarget, 0.62);   // (up to the counter: from where he stopped, 80 cm off, his hand was 35 cm short of the reader)
+        const letGo = await laReachCarrying(laInReach(posTarget));
         // at the till for the job's time (js/jobtimes.js la.shop.pay): scanned, bagged, card on the reader
         const payT0 = Date.now();
         await laWait(650);
@@ -813,7 +820,7 @@ async function laShopTryOn(shop, item, S) {
           await laWalkLocal([S(booth.x, F.cross), ...cv.map(v => S(v.x, v.z)), S(c.x, c.z)]);
           laFace(yawOf(c.faceY));
           const till = W(c.x, LA_CURB + 1.15, c.z + (c.faceY === 0 ? 1.1 : -1.1));
-          { const letGo = await laReachCarrying(till); await focus(till, 650, false); await letGo(); }
+          { await laStepNear(till, 0.62); const letGo = await laReachCarrying(laInReach(till)); await focus(till, 650, false); await letGo(); }
           if (walletSpend(item.price, `${item.name} (${shop.name})`, 'la-shop')) {
             laTillSound();
             const bought = { id: item.id, name: item.name, kind: item.kind, price: item.price, shop: shop.name, at: Date.now(), wear: item.wear, category: item.category || null };

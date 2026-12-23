@@ -16,11 +16,11 @@ const HVY_KIT = ['jack', 'l', 'r', 'tug'];
 const HVY_TRIP = {
   reflow: { up: { x: 5.54, z: 4.41, ry: 0 }, leg: 1, by: [['back', -1.1, 1.45], ['right', 0, 2.2], ['left', 0, 5]], wait: 2.9, out: 3.3, gate: true,
     room: { l: { far: 0.25, put: [0.62, 0], upright: 0.65 }, r: { far: 0.55, inward: 0.3, put: [-0.30, 0.52] } } },
-  // (the ESD bench stands 0.9 m before its right half: the right pair goes 0.24 m to the left under it, turns and comes out past the bench's corner, 4 cm to
+  // (the ESD bench stands 0.9 m before its right half: the right pair goes 0.24 m to the left under it, turns and comes out past the bench's corner, he
   // spare by .claude/handoffs/fix-factory-line12/slant.cjs. The right side first: with the left one down on its feet the pads would not clear it there)
   pnp: { up: { x: 5.86, z: 3.93, ry: 0 }, leg: 0, by: [['front', 0, 3], ['front', 0, 6]], wait: 2.9, out: 2.2,
     room: { l: { far: 0.5, put: [0.62, 0], upright: 0.98 }, r: { far: 0.7, put: [-0.30, 0.52], upright: 0.98,
-      slant: [[0.14, 0, -0.05], [0.10, 0.08, -0.16], [0.08, 0.16, -0.21], [0.10, 0.96, -0.21], [0.08, 1.12, -0.21], [0.02, 1.20, -0.31], [-0.06, 1.28, -0.31], [-0.08, 1.60, -0.31], [-0.45, 2.20, -0.55], [-1.20, 3.20, -0.64]] } } },
+      slant: [[0.12, 0, -0.06], [0.09, 0.03, -0.17], [0.10, 0.14, -0.21], [0.10, 0.96, -0.21], [0.08, 1.12, -0.21], [0.02, 1.20, -0.31], [-0.06, 1.28, -0.31], [-0.08, 1.60, -0.31], [-0.45, 2.20, -0.55], [-1.20, 3.20, -0.64]] } } },
   // (off the platform before him from its right side, then from its front)
   paste: { up: { x: 5.86, z: 3.93, ry: 0 }, leg: 0, by: [['back', -1.33, 1.379], ['right', -0.88, 2.2], ['front', 0, 4]], wait: 2.9, out: 2.6, room: { l: { upright: 0.98 }, r: { upright: 0.98 } } }
 };

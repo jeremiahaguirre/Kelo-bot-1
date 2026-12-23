@@ -61,7 +61,7 @@ describe('The heavy machines and their skates', () => {
         for (const [fx, , fz] of feet) assert.ok(Math.hypot(fx - a, fz - c) > 0.18, `${on}: a foot`);
         if (Math.abs(a) < W + 0.084 && Math.abs(c) < D + 0.084) for (const e of [-0.084, 0.084]) assert.ok(HV.feet + p.y + Math.tan(p.roll) * (a + e) > HV.pad, `${on}: a pad under it`);
       }
-      const [hx, hz] = P(0.575 + H.reach + HV.rod * Math.cos(HV.tip) + 0.26); assert.ok(far(bench, hx, hz) > 0.19 && far(oven, hx, hz) > 0.19, `${on}: he has ${far(bench, hx, hz).toFixed(2)} m to the bench`);
+      const [hx, hz] = P(0.575 + H.reach + HV.rod * Math.cos(HV.tip) + 0.26); assert.ok(far(bench, hx, hz) > 0.19 && far(oven, hx, hz) > 0.19, `${on}: he has ${far(bench, hx, hz).toFixed(3)} m to the bench`);
     }
   });
   it('each heavy machine has its whole way: pushed by hand to its very place, and room settings for both its sides', () => {

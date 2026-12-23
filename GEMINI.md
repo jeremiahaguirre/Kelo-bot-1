@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 08:34 UTC: trial/eightythird fb596ae5: BUG-298 AND BUG-301 cured and joined (Solid world #5, e54145ef): with LA unlocked he walks over the railway, his floor goes over the ballast (js/railway.js railFloorAt), both ways, held 0 times, 0 s in things (47 and 45 s in winter; main 51 and 73). A flood fill of the home map finds no other such wall, only 10 or 11 small pockets, most at the aggregate plant. scripts/solid-check.cjs 410a7ab1e8 has LA=1 and a part "railway"; the count with LA on, main against the trial, is theirs next.
+
 - 2026-12-23 08:27 UTC: trial/eightythird 5e533c59: butterflies and fireflies, and the scooter's card joined (cherry-picks of cf0caa4, f784c83). Still open in fix/play-check: 12d03af3 (a walk of his own is finished before the next idea; tests running). Play check #2 is near its limit; BUG-306 and the play with LA unlocked go to #3.
 
 - 2026-12-23 08:27 UTC: Play check #2 played on: BUG-311 to 316 added, none proven new in the trial but the railway (BUG-298, Solid world #5 on it since 08:24). Cures of theirs waiting for tests: butterflies and fireflies were bare squares and flew inside the NetNode, a card that named the scooter while he walked to it, a walk he chose himself is finished before his next idea.

@@ -424,6 +424,9 @@ const FARM_WAY_SHORT = 140;   // (poses, 0.35 u apart: 30 m)
 // (and with it on, out of its row to open ground and, backwards, in again: from spot to spot, [xm, dm, faces the field road, else south].
 // Out of the apron there is one way, between the farmhouse and the fuel tank, 20 cm wider than the disc, and the big tractor did not find it by itself)
 const FARM_RUN_OUT = { disc: [[32.75, 28, 0], [44, 11, 1]], plough: [[32.75, 28, 0], [44, 11, 1]], sprayer: [[44, 11, 1]] };
+// (how much of it he drives as planned on his way out: with the big tractor through the gap. From there, and with the sprayer from its place, he
+// just drives on: planned to the lane as well it was 20 to 30 s longer, half of it backing)
+const FARM_OUT_LEGS = { disc: 1, plough: 1 };
 const FARM_RUN_IN = { disc: [[32, 13, 3], [44, 11]], drill: [[42, 12], [48, 13]], plough: [[30, 13, 3], [44, 11]], sprayer: [[67, 21, 3], [44, 11], [50, 10]], cart: [[7.2, 15.8], [7.2, 17.5], [13.4, 13.3], [7.2, 13.3]], spreader: [[17, 11], [21, 11], [25, 11]] };   // (from where he backs it in, with it behind him: the first that has a clear way; a 3: facing the gate, along the lane past the way in, and round into it in one curve)
 // (to the sprayer, to fetch it: from ahead of its tongue, heading for the ditch, he turns in and has 6 u to back)
 const FARM_FETCH_FROM = { sprayer: [[33, 13.5, 4], [44, 11], [50, 10]] };
@@ -542,7 +545,7 @@ async function farmRunOutWay(me, key, from, legs = 9) {
       return path.length ? path : null;
     }
 async function farmRunOut(v, key) {
-      const me = state.riding === v.id && typeof drvRiding === 'function' && drvRiding(), path = me && FARM_RUN_OUT[key] && await farmRunOutWay(me, key, null);
+      const me = state.riding === v.id && typeof drvRiding === 'function' && drvRiding(), path = me && FARM_OUT_LEGS[key] && await farmRunOutWay(me, key, null, FARM_OUT_LEGS[key]);
       return Boolean(path) && farmFollow(v, path[path.length - 1], path);
     }
 async function farmUnhitch() {

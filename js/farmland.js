@@ -1141,7 +1141,10 @@ function farmBuildFence() {
       wg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
       wg.setIndex(idx);
       wg.computeVertexNormals();
-      farmFenceGroup.add(new THREE.Mesh(wg, new THREE.MeshStandardMaterial({ color: 0xb8bcc0, metalness: 0.6, roughness: 0.4, side: THREE.DoubleSide })));
+      // (one mesh round the whole farm: wider than js/solid.js takes for a thing that stands somewhere, so it was in no map, only its posts were, and the
+      // tractor's way out of a tight place led through the wire, 2 u deep, BUG-405)
+      const band = new THREE.Mesh(wg, new THREE.MeshStandardMaterial({ color: 0xb8bcc0, metalness: 0.6, roughness: 0.4, side: THREE.DoubleSide }));
+      band.userData.solidWide = true; farmFenceGroup.add(band);
       // The gate at the lane (a tube gate on two big posts), and a cattle guard look on the culvert
       if (F.fenced >= 1) {
         const g = farmGatePoint(), gate = new THREE.Group();

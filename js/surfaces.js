@@ -145,7 +145,7 @@ function surfaceDrawn(kind) {
       // round dents or bumps that wrap at the edges
       const blobs = (n, lo, hi, a) => { for (let k = 0; k < n; k++) { const cx = r() * N, cy = r() * N, R = lo + r() * (hi - lo), q = a * (0.5 + r() * 0.5), c = Math.ceil(R);
         for (let y = -c; y <= c; y++) for (let x = -c; x <= c; x++) { const d = (x * x + y * y) / (R * R); if (d < 1) add(cx + x + N, cy + y + N, q * (1 - d) * (1 - d)); } } };
-      const streaks = (n, a, len) => { for (let k = 0; k < n; k++) { const y = r() * N, x0 = r() * N, L = len * (0.4 + r()), q = (r() - 0.5) * a; for (let x = 0; x < L; x++) add(x0 + x, y, q * Math.sin(Math.PI * x / L)); } };
+      const streaks = (n, a, len) => { for (let k = 0; k < n; k++) { const y = r() * N, x0 = r() * N, L = len * (0.4 + r()), q = (r() - 0.5) * a; const row = ((y | 0) + N) % N * N; for (let x = 0; x < L; x++) H[row + (((x0 + x) | 0) + N) % N] += q * Math.sin(Math.PI * x / L); } };
       const noise = a => each(() => (r() - 0.5) * a);
       if (kind === 'pebble') { blobs(5200, 2, 4, -0.16); noise(0.05); }
       else if (kind === 'nap') { blobs(160, 10, 26, 0.035); blobs(160, 10, 26, -0.035); streaks(9000, 0.10, 4); noise(0.09); }   // split leather: short fine fibres, a little darker where it was rubbed

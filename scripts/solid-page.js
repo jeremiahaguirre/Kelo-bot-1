@@ -194,7 +194,7 @@
     const t0 = S.real(); S.frames++;
     if (typeof keloGroup === 'undefined' || !keloGroup || keloGroup.visible === false) return;
     const px = keloGroup.position.x, pz = keloGroup.position.z, moved = last.x === null ? 0 : Math.hypot(px - last.x, pz - last.z); last.x = px; last.z = pz; if (moved < 3) S.walked += moved;
-    place(px);
+    place(px); if (S.off) { listAt = -9; return; }   // (a part looks for a place to put him down: nothing is counted)
     if (S.frames - listAt >= 8 || moved > 0.5) { items = gather(px, pz, 1.6); listAt = S.frames; }
     const body = S.body(), ride = state.riding && typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[state.riding] : null;
     const bent = Math.max(J.lh.y, J.rh.y) - Math.min(J.lf.y, J.rf.y) < KELO_LEG_Y * 0.72, lying = J.up.y < 0.6;

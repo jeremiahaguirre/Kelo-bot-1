@@ -26,3 +26,20 @@ test('spots for every path and pad, and a place for the truck by each', () => {
   assert.ok(paths[0].L > 8 && paths.every(p => p.L <= 12.5), 'a real path, and no more than one 2 m3 load pours');
   for (const o of out) assert.deepEqual([o.on, o.truck, o.inTown, o.offRoad], [0, true, false, false], JSON.stringify(o));
 });
+
+test('the mixers: the second waits clear of the load lane, and its way in and out does not go through the bay', () => {
+  const { ctx, run } = loadBundle();
+  run(`{
+    const type = vehicleTypeFor('A concrete mixer truck'), v = { kind: 'mixer' }, slots = parkingSlotsFor(type, 'A concrete mixer truck');
+    const [bay, wait] = slots, B = { x: bay[0], z: bay[1] }, W = { x: wait[0], z: wait[1] }, out = { x: 60, z: 5 };
+    const legs = (a, b) => [a, ...plantLoopWaypoints(v, type, a, b), b];
+    const near = L => { let d = Infinity; for (let i = 1; i < L.length; i++) d = Math.min(d, segDist(B.x, B.z, { x: L[i - 1].x, z: L[i - 1].z, toX: L[i].x, toZ: L[i].z })); return d; };
+    globalThis.__o = JSON.stringify({ lane: Math.abs(W.z - B.z), home: near(legs(out, W)), off: near(legs(W, out)), first: legs(out, B).length,
+      moved: (() => { state.vehicles = [{ id: 'a', kind: 'mixer', x: B.x, z: B.z }, { id: 'b', kind: 'mixer', x: B.x - 17, z: B.z }]; plantMoveOldParking(); return state.vehicles.map(q => [q.x - B.x, q.z - B.z]); })() });
+  }`);
+  const o = JSON.parse(ctx.__o);
+  assert.ok(o.lane > 10, `${o.lane} from the lane's middle`);
+  assert.ok(o.home > 8 && o.off > 8, `home ${o.home}, off ${o.off} from the bay`);
+  assert.ok(o.first >= 5, 'the first still goes round the loop into the bay');
+  assert.deepEqual(o.moved[0], [0, 0]); assert.ok(Math.hypot(o.moved[1][0] - 3, o.moved[1][1] - 14.5) < 1e-6, 'an old save: ' + o.moved[1]);
+});

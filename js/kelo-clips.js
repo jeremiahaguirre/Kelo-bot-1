@@ -1059,6 +1059,7 @@ function keloDigActFor(obj) {
 
 // Driving / rowing: hands on the steering wheel's rim, or on the rowboat's oar grips
 // (vehicles.js passes { wheel } or { oarL, oarR }). Read by js/kelo-ik.js.
+const KELO_WHEEL_HANDS = 0.9;   // rad
 const _kcWl = new THREE.Vector3(), _kcWr = new THREE.Vector3(), _kcRide = { l: null, r: null, ol: null, or: null };
 function keloClipRideReach() {
       const C = keloClip, cur = C.cur;
@@ -1092,9 +1093,13 @@ function keloClipRideReach() {
       if (!wh || !wh.parent || !wh.visible) return null;
       const r = wh.userData.rimR || (wh.userData.rimR = (wh.geometry && wh.geometry.parameters && wh.geometry.parameters.radius) || 0.25);
       // (the wheel models are tipped 0.5 about their own x; these two points sit level with each other)
-      _kcRide.r = wh.localToWorld(_kcWr.set(0.998 * r, -0.148 * r, 0));
-      _kcRide.l = wh.localToWorld(_kcWl.set(-0.666 * r, 0.762 * r, 0));
-      _kcRide.ol = _kcRide.or = wh;
+      // (he turns it as a driver does: his hands go round with the rim as far as KELO_WHEEL_HANDS, and past that the rim
+      // slides through them. Kept on their two spots of the rim, his arms crossed at two thirds of a turn and his palms were
+      // 18-48 cm off it, the low-loader live. userData.turned: how far it is turned, js/vehicles.js)
+      const turned = wh.userData.turned || 0, slip = turned - Math.max(-KELO_WHEEL_HANDS, Math.min(KELO_WHEEL_HANDS, turned)), c = Math.cos(slip), n = Math.sin(slip);
+      _kcRide.r = wh.localToWorld(_kcWr.set((0.998 * c + 0.148 * n) * r, (0.998 * n - 0.148 * c) * r, 0));
+      _kcRide.l = wh.localToWorld(_kcWl.set((-0.666 * c - 0.762 * n) * r, (-0.666 * n + 0.762 * c) * r, 0));
+      _kcRide.ol = _kcRide.or = slip ? null : wh;
       return _kcRide;
     }
 

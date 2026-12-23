@@ -384,16 +384,18 @@ function buildStorehouse3D() {
       shutterBottom.position.set(0, -shutterH + 0.04, 0);
       shutterDoor.add(shutterBottom);
       shutterDoor.position.set(0, wallH - 0.74, d / 2 - 0.12);
+      shutterDoor.userData.solidDoor = true;
       storehouseGroup.add(shutterDoor);
       let shDoorOpen = 0, shDoorLast = null;
-      shutterPanel.onBeforeRender = () => {
+      const shutterFrame = () => {
         const p = state.botPos || { x: 999, z: 999 };
         const near = Math.hypot(p.x - cx, p.z - (cz + STOREHOUSE_OUTSIDE_Z * S)) < 4.5 || storehouseInUse();
         const now = performance.now(), dt = shDoorLast === null ? 1 / 60 : Math.min(0.1, (now - shDoorLast) / 1000);
         shDoorLast = now;
-        shDoorOpen += ((near ? 1 : 0) - shDoorOpen) * (1 - Math.exp(-5 * dt));
+        shDoorOpen = doorEase(shDoorOpen, near ? 1 : 0, 5 * dt);
         shutterDoor.scale.y = Math.max(0.06, 1 - shDoorOpen * 0.94);
       };
+      if (typeof keloEveryFrame === 'function') keloEveryFrame(shutterFrame);   // (also when it is out of the picture: shut, it stops him)
       const shRails = storehouseGroup.children.length; // (the shell the Blender model replaces: js/buildingmodels.js)
       [-1.33, 1.33].forEach(x => {
         const rail = new THREE.Mesh(new THREE.BoxGeometry(0.06, wallH - 0.7, 0.08), steel);
@@ -490,15 +492,15 @@ function buildStorehouse3D() {
 
 // A rack beam's label strip: bay codes (A1-01, A1-02...) printed on a white strip, one per shelf slot
 function storeRackLabels(letter, level, slots, length) {
-      const W = 64 * Math.max(1, slots), cv = document.createElement('canvas'); cv.width = W; cv.height = 24;
-      const g = cv.getContext('2d');
+      const W = 64 * Math.max(1, slots), cv = document.createElement('canvas'), fine = Math.min(4, 4096 / W); cv.width = W * fine; cv.height = 24 * fine;
+      const g = cv.getContext('2d'); g.scale(fine, fine);   // (read from near: over 200 dots a metre)
       g.fillStyle = '#e0631c'; g.fillRect(0, 0, W, 24);
       for (let k = 0; k < slots; k++) {
         g.fillStyle = '#f8fafc'; g.fillRect(k * 64 + 6, 3, 52, 18);
         g.fillStyle = '#111827'; g.font = 'bold 13px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
         g.fillText(`${letter}${level + 1}-${String(k + 1).padStart(2, '0')}`, k * 64 + 32, 12.5);
       }
-      const tex = new THREE.CanvasTexture(cv);
+      const tex = new THREE.CanvasTexture(cv); tex.anisotropy = 8;
       const m = new THREE.Mesh(new THREE.PlaneGeometry(length, 0.075), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6 }));
       return m;
     }
@@ -1099,7 +1101,7 @@ function setHoveredStoreLabel(raycaster) {
         storeHoverTag = null;
       }
       if (!target) return;
-      storeHoverTag = makeSignMesh(String(target.userData.itemName).slice(0, 26).toUpperCase(), { bg: '#fff7ed', fg: '#7c2d12', width: 1.1, height: 0.22 });
+      storeHoverTag = makeSignMesh(String(target.userData.itemName).slice(0, 26).toUpperCase(), { bg: '#fff7ed', fg: '#7c2d12', width: 1.1, height: 0.22, loose: true });
       if (!_hoverWorldPos) _hoverWorldPos = new THREE.Vector3();
       target.getWorldPosition(_hoverWorldPos);
       storeHoverTag.position.set(_hoverWorldPos.x, _hoverWorldPos.y + 0.62, _hoverWorldPos.z);

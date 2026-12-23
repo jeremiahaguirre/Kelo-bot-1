@@ -26,7 +26,7 @@ const WISH_FEATURES = [
   { key: 'fishing', label: 'Fishing at the lake', emoji: '🎣',
     words: [/\bfish(ing)?\b/i, /fishing rod/i, /\bangl(e|ing)\b/i, /\btackle\b/i],
     ready: () => typeof goFishing === 'function',
-    build: () => {},
+    build: () => { buildRodStand3D(); },
     run: (label) => goFishing(label),
     chance: () => (typeof worldNow === 'function' && worldNow().isNight ? 0.01 : 0.05),
     ai: 'goFishing', aiHint: 'go fishing at the lake (eat or release what you catch)' },

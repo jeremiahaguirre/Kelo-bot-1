@@ -683,7 +683,7 @@ const GLASS_SPOTS = {
   benchFront: { x: -3.75, z: -1.6 },
   // the blowpipe laid across the bench's rails (bench frame, metres): its end at the back, the piece out over the front rail
   laid: { butt: [0.25, 0.76, -0.9], dir: [0, 0, 1] },
-  annealerLid: { x: -2.3, z: -5.6 }
+  annealerLid: { x: -2.3, z: -5.42 }   // (an arm's length off: the lid's handle stands out before the front, his chest was in it)
 };
 
 registerWorkshopMachine({
@@ -888,6 +888,9 @@ registerWorkshopMachine({
     const bucketStand = (() => { const r = D('glasstools'), x = r.at.x + 0.3 * GLASS_ST_U, z = r.at.z + 0.05 * GLASS_ST_U; return { x: x + 0.3, z: z + 0.5, fx: x + 0.3, fz: z }; })();
     const laidStand = { x: benchAt.x + GLASS_SPOTS.laid.butt[0] * GLASS_ST_U - GLASS_HOLD.rt, z: benchAt.z + GLASS_SPOTS.laid.butt[2] * GLASS_ST_U - 0.1 };
     const plan = {
+      // (after a reload, js/machines.js wsStopsFrom: a gather not blown yet has gone cold, he takes a new one; a blown bubble is in
+      // the pipe warmer, before the jacks or after them)
+      goFrom: i => (i <= 4 ? 0 : i <= 6 ? 6 : i <= 12 ? 7 : i),
       title: `Blowing ${job.product ? wsWhat(job.product).replace(/hand-blown /i, "") : `a glass ${kind}`} in the glass studio`, product: piece.name,
       speech: 'Didymium glasses and Kevlar gloves on. The furnace is at 2100 degrees.',
       stops: [
@@ -966,6 +969,7 @@ registerWorkshopMachine({
         }), { resumable: true }),
         // the blowpipe laid across the bench's arms, the piece out over the front, while he fetches the punty
         step('glassbench', async ctx => {
+          if (!pipe) { await fromWarmer(ctx, { g: 0.036, blow: 1, shape: 1, heat: 0.35 }); await walkTo(ctx, laidStand.x, laidStand.z, benchAt.x, benchAt.z); }
           const L = laidPose();
           ctx.face(L.b.x - wsGroup.position.x, L.b.z - wsGroup.position.z + 2);
           await turned(ctx);

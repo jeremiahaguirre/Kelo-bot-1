@@ -915,6 +915,13 @@ function routerPlan(def, job) {
       // false: the job does not start. The heavy part goes onto the pallet at the P/D at the end, as for any job.
       const pd = typeof wsHeavyPD === 'function' ? wsHeavyPD(key) : null;
       if (pd && typeof forkliftSheetToBed === 'function') {
+        // (after a reload: the sheet this job has used lies on the bed, js/machines.js runMachineJob)
+        plan.goOn = spent => {
+          const m = spent.has(mdf ? 'mdf' : 'plywood') && typeof workshopModel === 'function' ? workshopModel(key) : null, w = workshopState();
+          if (!m) return false;
+          if (!routerBedNoted(key)) { if (!w.bedSheets || typeof w.bedSheets !== 'object') w.bedSheets = {}; w.bedSheets[key] = { mdf: Boolean(mdf), x: 0, z: 0 }; }
+          return routerBedRestore(key, m);
+        };
         plan.afterLift = async () => {
           const m = typeof workshopModel === 'function' ? workshopModel(key) : null;
           if (!m) return false;
@@ -1523,6 +1530,7 @@ registerWorkshopMachine({
   key: 'taurus', name: 'Waldrich Coburg Taurus', short: 'Taurus gantry mill', kind: 'cnc', floor: 1, at: { x: -5.9, z: -2.3, ry: 0 }, size: { w: 3.6, h: 4.6, d: 7.8 }, color: 0x6b7f93,
   emoji: '🏗️', skill: 'Gantry milling on the Taurus', stand: { x: -5.0, z: 1.95 }, mill: true,
   model: () => taurusModel(7.4),
+  standOff: 0.17,   // (between it and the casting on its skid at P/D A1 there are 0.95 units: he stands in the middle of that)
   wiki: ['Milling (machining)', 'Gantry crane'], words: [/taurus|waldrich|coburg|gantry mill/i],
   learned: 'The Waldrich Coburg Taurus is a travelling-gantry milling machine for huge parts: ship propellers, turbine housings, aircraft spars. The work is fixtured on a long floor table, the bridge moves over it, and big face mills take heavy cuts under flood coolant.',
   needs: ['bigCasting', 'faceMill', 'fixturePlate', 'coolant', 'earDefenders', 'safetyGlasses'],
@@ -1544,7 +1552,8 @@ registerWorkshopMachine({
           useWorkshopSupply('bigCasting', 1, 'Taurus job');
           useWorkshopSupply('faceMill', 1, 'Taurus job');
           useWorkshopSupply('coolant', 1, 'Taurus job');
-          await machineStep(ctx, 'Homing the gantry, probing the casting', 2000, k => { u.gantry.position.z = -u.len / 2 + 1.2 + Math.sin(k * Math.PI) * 1.0; });
+          const gz = u.gantry.position.z;   // (from where it stands parked)
+          await machineStep(ctx, 'Homing the gantry, probing the casting', 2000, k => { u.gantry.position.z = gz + (-u.len / 2 + 1.2 - gz) * Math.min(1, k * 2) + Math.sin(k * Math.PI) * 1.0; });
           mmSetTower(u.tower, 'run');
           const work = u.work;
           await machineStep(ctx, `Milling ${wsWhat(name)}`, 10000, (k, t) => {

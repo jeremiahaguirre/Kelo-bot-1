@@ -209,6 +209,7 @@ function buildKeloHouse3D() {
       const leaves = [-1, 1].map(side => {
         const leaf = new THREE.Group();
         leaf.userData.side = side;
+        leaf.userData.solidDoor = true;
         box(leafW - 0.02, 0.14, 0.07, doorMat, 0, 0.07, 0, leaf);
         box(leafW - 0.02, 0.1, 0.07, doorMat, 0, doorH - 0.09, 0, leaf);
         box(0.08, doorH - 0.04, 0.07, doorMat, -side * (leafW / 2 - 0.04), (doorH - 0.04) / 2, 0, leaf);
@@ -221,18 +222,21 @@ function buildKeloHouse3D() {
         house.add(leaf);
         return leaf;
       });
-      // Open while he is close by (and not asleep), eased each time the door is drawn
+      HOUSE.doorLeaf = leaves[0];   // (what hangs on the door goes with it: js/longterm-world.js)
+      // Open while he is close by (and not asleep), eased every frame
       // (by the real time since it was last drawn, so it swings at the same pace at any frame rate and
       // however many passes draw it in one frame)
       let doorOpen = 0, doorLastMs = null;
-      leaves[0].children[0].onBeforeRender = () => {
+      const doorFrame1 = () => {
         const p = state.botPos || { x: 999, z: 999 };
-        const near = Math.hypot(p.x - wx(0), p.z - wz(d / 2)) < 2.8 && state.currentLocKey !== 'bed';
+        const near = Math.hypot(p.x - wx(0), p.z - wz(d / 2)) < 2.8 && (state.currentLocKey !== 'bed' || (typeof keloSim !== 'undefined' && keloSim.walking));   // (on his way to bed it stands open still: it shut on him in the doorway)
         const now = performance.now(), dt = doorLastMs === null ? 1 / 60 : Math.min(0.1, (now - doorLastMs) / 1000);
         doorLastMs = now;
-        doorOpen += ((near ? 1 : 0) - doorOpen) * (1 - Math.exp(-5 * dt));
+        doorOpen = doorEase(doorOpen, near ? 1 : 0, 5 * dt);
         leaves.forEach(l => { l.position.x = l.userData.side * (leafW / 2 + doorOpen * (leafW - 0.06)); });
       };
+      // (every frame, not only when the camera has the door in view: it is solid to him while it is shut, js/solid.js)
+      if (typeof keloEveryFrame === 'function') keloEveryFrame(doorFrame1);
 
       // --- Modern two-tier cantilevered flat roof with cedar soffit, charcoal fascia, and frosted skylight
       const roofMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.45, transparent: true, opacity: state.roofCutaway ? 0.16 : 0.96, side: THREE.DoubleSide });
@@ -382,6 +386,7 @@ function buildKeloHouse3D() {
       const bedPillow = cushion(1.2, 0.2, 0.45, fabricMat(0xfff7ed), bedX, floorY + 0.72, bedHead + 0.35, { round: [0.2, 0.1, 0.14], rumple: 0.03, edge: 0.05 });
       // It all gives under him (js/softrest.js)
       if (typeof softRestPlace === 'function') softRestPlace('bed', house, [mattress, quilt1, quilt2, bedPillow], 0.24, () => !state.isWalking && (state.currentLocKey === 'bed' || keloClipHolds()) && Math.hypot(keloGroup.position.x - TOWN_LOCATIONS.bed.x, keloGroup.position.z - TOWN_LOCATIONS.bed.z) < 1.6);
+      HOUSE.bedSide = { x: HOUSE.x + bedX + bedW / 2 + 0.42, z: HOUSE.z + bedFoot - 0.75 };   // where he stands before he gets in: beside it, not at its foot (js/scene.js walkGoalFor)
       // Headboard with a rounded top rail
       box(bedW + 0.2, 1.3, 0.1, darkWood, bedX, floorY + 0.65, bedHead - 0.02);
       const headRail = mesh(new THREE.CylinderGeometry(0.08, 0.08, bedW + 0.24, 12), lightWood, bedX, floorY + 1.32, bedHead - 0.02);

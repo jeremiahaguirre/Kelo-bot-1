@@ -1,0 +1,15 @@
+window.__cut = 90000;
+for (let i = 0; i < 100 && !vsReady(); i++) await wait(200); await wait(9000);
+const lanes = KELO_ROADS.filter(r => !r.walkOnly && r.kind !== 'path' && !r.elevated && r.pts && r.pts.length > 1 && !(r.laOnly)).map(r => ({ n: r.name || r.id || r.key, w: r.width || r.w || 7, pts: r.pts.map(p => Array.isArray(p) ? p : [p.x, p.z]) }));
+{ const P = SITE.plants; lanes.push({ n: 'plant loop', w: 6, pts: P.loop.map(p => [p[0], p[1]]) }); }
+await say('lanes', lanes.map(l => `${l.n} w ${l.w} ${l.pts.length} pts ${l.pts[0].map(Math.round)} .. ${l.pts[l.pts.length - 1].map(Math.round)}`).join('\n'));
+const found = [];
+for (const L of lanes) for (let q = 1; q < L.pts.length; q++) { const [ax, az] = L.pts[q - 1], [bx, bz] = L.pts[q], len = Math.hypot(bx - ax, bz - az) || 1, H = L.w / 2 - 0.2, ux = (bx - ax) / len, uz = (bz - az) / len;
+  for (let i = Math.floor((Math.min(ax, bx) - H) / 8); i <= (Math.max(ax, bx) + H) / 8; i++) for (let j = Math.floor((Math.min(az, bz) - H) / 8); j <= (Math.max(az, bz) + H) / 8; j++) {
+    // (tiles far from the segment left out)
+    const mx = i * 8 + 4 - ax, mz = j * 8 + 4 - az; if (Math.abs(-mx * uz + mz * ux) > H + 6) continue;
+    const T = vsTile(i, j); if (!T) continue;
+    for (let k = 0; k < T.length; k++) { if (!(T[k] & 7)) continue; const x = i * 8 + (k % VS_N + 0.5) * 0.25, z = j * 8 + (Math.floor(k / VS_N) + 0.5) * 0.25, a = (x - ax) * ux + (z - az) * uz, c = Math.abs(-(x - ax) * uz + (z - az) * ux); if (a < 0 || a > len || c > H) continue;
+      let f = found.find(o => o.L === L.n && x > o.x0 - 1.2 && x < o.x1 + 1.2 && z > o.z0 - 1.2 && z < o.z1 + 1.2); if (!f) found.push(f = { L: L.n, x0: x, x1: x, z0: z, z1: z, c, n: 0, bits: 0 }); f.x0 = Math.min(f.x0, x); f.x1 = Math.max(f.x1, x); f.z0 = Math.min(f.z0, z); f.z1 = Math.max(f.z1, z); f.c = Math.min(f.c, c); f.n++; f.bits |= T[k] & 15; } } }
+const name = f => { const g = getIslandGroundHeight((f.x0 + f.x1) / 2, (f.z0 + f.z1) / 2), S = new Set(); for (const r of vsRecsOver(f.x0 - .1, f.z0 - .1, f.x1 + .1, f.z1 + .1, g)) { let c = 0; solidTriangles(r, f.x0, g + 0.45, f.z0, f.x1, g + 4.6, f.z1, () => c++); if (!c) continue; const n = []; for (let o = r.o; o && o.parent; o = o.parent) { const w = o.name || (o.userData && (o.userData.plantLabel || o.userData.label || o.userData.kind)); if (w) n.push(w); } S.add(n.slice(0, 3).join('<') || 'nameless ' + r.b.map(q => q.toFixed(0))); } return [...S].slice(0, 4).join('; '); };
+await say('in roads', '\n' + found.sort((a, b) => a.L < b.L ? -1 : 1).map(f => `${f.L}: ${f.x0.toFixed(1)}..${f.x1.toFixed(1)}, ${f.z0.toFixed(1)}..${f.z1.toFixed(1)} nearest to the middle ${f.c.toFixed(1)} bits ${f.bits} n ${f.n}: ${name(f)}`).join('\n'));

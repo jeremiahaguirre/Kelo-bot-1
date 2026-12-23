@@ -491,11 +491,21 @@ async function maintCarryToShop(v, names) {
       maintNote('parts-in-shop', { id: v && v.id, parts: names, at: to && to.name, botAt: [+state.botPos.x.toFixed(1), +state.botPos.z.toFixed(1)] });
       if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
     }
+// Used up: this machine's parts leave the ledger, and its list is done with. Called as the job is booked (the garage plans' finish),
+// so also for one gone on with after a reload: that one kept its parts
+// (the list is found before the parts come off, and is not synced: a sync then would ask for them again)
+function maintPartsUsed(v, service) {
+      if (!v || !service) return;
+      const req = maintFindList(v, service);
+      maintServiceLines(v, service).forEach(l => { const L = maintLedgerOf(l.key); L.owned = Math.max(0, L.owned - l.qty); });
+      if (req) req.used = true;
+      maintNote('parts-used', { id: v.id, service });
+    }
 // A garage job needs this machine's own parts in the shop; until then he sends the list and waits
 if (typeof runMachineJob === 'function') {
   const maintBaseRunJob = runMachineJob;
-  runMachineJob = async function (key, job = {}, originLabel) {
-      if (key === 'garage') {
+  runMachineJob = async function (key, job = {}, originLabel, again = null) {
+      if (key === 'garage' && !(again && again.at >= 0)) {   // (gone on with after a reload, begun: its parts are at the machine)
         const v = job.vehicle || (typeof garageVehicles === 'function' ? garageVehicles()[0] : null);
         const service = typeof garageServiceFor === 'function' ? garageServiceFor(job) : job.service;
         // (parts still in his care, a carry that did not get there: carried to the shop now)
@@ -516,13 +526,8 @@ if (typeof runMachineJob === 'function') {
           try { towed = await maintTowIn(v, service); } finally { state.isPracticing = false; }
           if (towed !== 'towed') return towed === 'no-tow' ? 'no-tow' : false;
         }
-        const r = await maintBaseRunJob(key, job, originLabel);
-        // used up: this machine's parts leave the ledger, and its list is done with
-        // (the list is found before the parts come off, and is not synced: a sync then would ask for them again)
-        if (r === true && v && service) { const req = maintFindList(v, service); maintServiceLines(v, service).forEach(l => { const L = maintLedgerOf(l.key); L.owned = Math.max(0, L.owned - l.qty); }); if (req) req.used = true; maintNote('parts-used', { id: v.id, service }); }
-        return r;
       }
-      return maintBaseRunJob(key, job, originLabel);
+      return maintBaseRunJob(key, job, originLabel, again);
     };
 }
 // (the garage's generic oil and filter give way to the machine's own; gloves and the rest stay)
@@ -809,7 +814,9 @@ function maintTowRig(T, to) {
       // (along the yard's street first, then askew)
       for (const [h, cost] of [[Math.PI / 2, 0], [-Math.PI / 2, 0], [Math.PI / 4, 25], [-Math.PI / 4, 25], [Math.PI * 0.75, 25], [-Math.PI * 0.75, 25], [Math.PI, 40]])
         for (const run of [14, 9]) goals.push({ x: to.x + Math.sin(h) * on, z: to.z + Math.cos(h) * on, h, run, cost: cost + (14 - run) });
-      return { rig: { goals, load, join: true, heading: () => (T.back && T.lift ? Math.atan2(T.held.x - T.back.x, T.held.z - T.back.z) : (T.v.rotY || 0) + Math.PI / 2 + (T.rear ? Math.PI : 0)) } };
+      // (seated: what he walks round at the wheel-lift stands till he is in the cab. Taken away once it was lifted, his way
+      // to the door went through between truck and pickup, where the drawn arm held him, and the tow was given up)
+      return { rig: { goals, load, join: true, seated: () => { if (T.lift) maintLiftGround(false); }, heading: () => (T.back && T.lift ? Math.atan2(T.held.x - T.back.x, T.held.z - T.back.z) : (T.v.rotY || 0) + Math.PI / 2 + (T.rear ? Math.PI : 0)) } };
     }
 // While it tows, the tow machine is driven like an articulated rig (js/driving.js drvArticStep): forward only, never
 // turned round on the spot, its own front and the load's sides and back kept off everything
@@ -994,7 +1001,8 @@ function maintLiftPlace(tow, v, rear, what, i) {
       m.updateMatrixWorld(true);
       const U = 1.6, l = new THREE.Vector3(), r = new THREE.Vector3(), a = m.rotation.y, sx = Math.sin(a), sz = Math.cos(a);   // (its own sideways)
       if (lever) {
-        const q = i * WRECKER_LEVERS.z * U, out = i * (WRECKER_LEVERS.z + 0.43) * U, p = m.localToWorld(new THREE.Vector3(WRECKER_LEVERS.x * U, 0, out));
+        const q = i * WRECKER_LEVERS.z * U, out = i * (WRECKER_LEVERS.z + 0.37) * U,   // (within his reach also when he stands a hand's breadth off the spot: 0.43 left 20.8 cm, BUG-143)
+          p = m.localToWorld(new THREE.Vector3(WRECKER_LEVERS.x * U, 0, out));
         // (one hand on a lever each: the left and the right one, js/kelo-ik.js keloReachSides sorts out which is whose)
         return { x: p.x, z: p.z, face: Math.atan2(-i * sx, -i * sz), hands: () => {
           m.localToWorld(l.set((WRECKER_LEVERS.x - 0.06) * U, WRECKER_LEVERS.y * U, q)); m.localToWorld(r.set((WRECKER_LEVERS.x + 0.06) * U, WRECKER_LEVERS.y * U, q)); return { l, r };
@@ -1005,7 +1013,7 @@ function maintLiftPlace(tow, v, rear, what, i) {
       if (W.length < 2) return null;
       const ax = (rear ? Math.min : Math.max)(...W.map(w => w.x)), w = W.filter(q => Math.abs(q.x - ax) < 0.3 && Math.sign(q.z) === (i ? 1 : -1)).sort((p, q) => Math.abs(q.z) - Math.abs(p.z))[0];
       if (!w) return null;
-      const s = Math.sign(w.z), face = w.z + s * 0.12 * U, p = m.localToWorld(new THREE.Vector3(w.x, 0, face + s * 0.46 * U));
+      const s = Math.sign(w.z), face = w.z + s * 0.12 * U, p = m.localToWorld(new THREE.Vector3(w.x, 0, face + s * 0.4 * U));
       return { x: p.x, z: p.z, face: Math.atan2(-s * sx, -s * sz), low: true, hands: () => { m.localToWorld(l.set(w.x - 0.16, w.y + w.r * 0.75, face)); m.localToWorld(r.set(w.x + 0.16, w.y + w.r * 0.75, face)); return { l, r }; } };
     }
 // He walks there, turns to it, kneels for a low thing, and takes hold. False if he could not get there
@@ -1036,7 +1044,7 @@ function maintLiftGround(on, tow, v, rear) {
       if (!on) return;
       const tb = parkBody(tow, vehicleMeshes[tow.id]), vb = parkBody(v, vehicleMeshes[v.id]), a = tow.rotY || 0, b = v.rotY || 0, back = tb.cx - tb.len / 2 - MAINT_LIFT_GAP / 2;
       const heavy = typeof PARK_HEAVY !== 'undefined' && PARK_HEAVY.has(v.kind), L = [obstacleBox(tow.x + Math.cos(a) * back, tow.z - Math.sin(a) * back, MAINT_LIFT_GAP / 2, 0.3, { rot: a, towWork: true })];
-      if (!heavy) L.push(obstacleBox(v.x + Math.cos(b) * vb.cx, v.z - Math.sin(b) * vb.cx, vb.len / 2, Math.max(0.4, drvSize(v, vehicleMeshes[v.id]).half - 0.2), { rot: b, towWork: true }));
+      if (!heavy) L.push(obstacleBox(v.x + Math.cos(b) * vb.cx, v.z - Math.sin(b) * vb.cx, vb.len / 2, Math.max(0.4, drvSize(v, vehicleMeshes[v.id]).foot - 0.2), { rot: b, towWork: true }));
       addObstacle(L);
     }
 async function maintLiftTow(v, tow, ...rest) {
@@ -1093,7 +1101,6 @@ async function maintLiftTowRun(v, tow, to, controls, front, hitchOff, rear = fal
       await letGo();
       maintNote('lifted', { id: v.id, tow: tow.id });
       let there = false;
-      maintLiftGround(false);
       try {
         if (to) there = (await driveVehicle(tow, { x: to.x, z: to.z }, `Towing the ${plain(v)} to ${to.name} on the wheel-lift`, maintTowRig(T, to))) !== false;
         if (to) maintNote('tow-arrive', { id: v.id, there, towOff: +Math.hypot(tow.x - to.x, tow.z - to.z).toFixed(2), vOff: +Math.hypot(v.x - to.x, v.z - to.z).toFixed(2), lift: true });

@@ -57,3 +57,34 @@ describe('vehicles: what a vehicle leaves in the scene goes with it', () => {
     assert.match(sink, /releaseVehicleSceneExtras\(m\)[\s\S]*scene\.remove\(m\)/);
   });
 });
+
+describe('vehicles: lights at night', () => {
+  it('the e-scooter he rides after dark has its headlight bright and a pool of light on the ground, not by day (BUG-20)', () => {
+    const { loadBundle } = require('./bundle-sandbox');
+    const { run } = loadBundle();
+    const r = JSON.parse(run(`(() => {
+      const V = { id: 'sc', name: 'Stand-up electric scooter', kind: 'scooter', x: 40, z: 5, rotY: 0 }, m = new THREE.Group(), at = hour => {
+        worldNow = () => ({ hour });
+        for (let i = 0; i < 30; i++) { m.position.x += 0.1; t += 33; vehicleRideFrame(t); }
+        const p = vehicleRideStateFor(m).headPool;
+        return { light: m.userData.headlight.material.emissiveIntensity, pool: Boolean(p && p.visible) };
+      };
+      let t = 1000; vehHeadPoolPlace = () => {}; _vehEmitPuff = () => {};
+      m.position.set(40, 0, 5); new THREE.Group().add(m); m.userData = { standRide: true, headlight: { material: {} } };
+      state.vehicles = [V]; state.riding = 'sc'; state.ridingMode = 'land'; vehicleMeshes.sc = m; scene = new THREE.Group();
+      return JSON.stringify({ night: at(22), day: at(12) });
+    })()`));
+    assert.deepEqual(r, { night: { light: 2.4, pool: true }, day: { light: 1, pool: false } });
+  });
+  it('its light lies on the drawn road, crown and slope and all, not under it (BUG-20)', () => {
+    const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/vehicles.js'], { THREE: require('../node_modules/three') });
+    const r = JSON.parse(runInCtx(ctx, `(() => {
+      keloFloorAt = (x, z) => 0.4 + 0.03 * x - 0.02 * (z - 5) * (z - 5);
+      const p = vehHeadPoolMake(), out = []; vehHeadPoolPlace(p, 40, 5, 0.8, 0.6);
+      const a = p.geometry.attributes.position, L = p.geometry.boundingSphere.radius;
+      for (let k = 0; k < a.count; k++) out.push({ over: p.position.y + a.getY(k) - keloFloorAt(p.position.x + a.getX(k), p.position.z + a.getZ(k)), r: Math.hypot(a.getX(k), a.getY(k), a.getZ(k)) / L });
+      return JSON.stringify(out);
+    })()`));
+    for (const q of r) assert.ok(Math.abs(q.over - 0.04) < 1e-3 && q.r < 1, JSON.stringify(q));
+  });
+});

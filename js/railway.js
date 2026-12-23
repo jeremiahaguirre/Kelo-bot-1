@@ -39,19 +39,24 @@ function railBuildProfile() {
 // (the ground without the cutting, for the profile)
 function siteNaturalHeightNoRail(x, z) { railCutOff = true; try { return siteNaturalHeight(x, z); } finally { railCutOff = false; } }
 let railCutOff = false;
+const railCutFrom = { of: null, k: 0, down: true };   // (where the cutting's part of the line begins)
 // The cutting in front of the portal (only while the expansion is on): the ground along the line is cut
 // down to the track's bed with 1:1.5 side slopes
 function railCutAt(x, z, h) {
       if (railCutOff || !laExpansionOn() || !railProfile) return 0;
       const P = SITE.railCorridor.portal;
       if (z > P.z + 260 || Math.abs(x - P.x) > 80) return 0;
-      let best = null, bd = Infinity;
-      for (let i = railProfile.length - 1; i >= 0 && railProfile[i].z < P.z + 270; i--) {
-        // (a point further off along one axis than the best one cannot be nearer: laying the grass here asked this so often that a frame took 117 ms)
-        const p = railProfile[i], dx = x - p.x, dz = z - p.z;
-        if (dz >= bd || -dz >= bd || dx >= bd || -dx >= bd) continue;
-        const d = Math.hypot(dx, dz); if (d < bd) { bd = d; best = p; }
-      }
+      // (the nearest of the line's points, looked for outward from the one that is level with it: 1 to 20 of them, not all 150.
+      // Asked for every blade of grass here, and for all the ground there when he comes home from LA)
+      const L = railProfile, n = L.length;
+      if (railCutFrom.of !== L) { let k = n; while (k > 0 && L[k - 1].z < P.z + 270) k--; let down = true; for (let i = k + 1; i < n; i++) if (L[i].z > L[i - 1].z) down = false; Object.assign(railCutFrom, { of: L, k, down }); }
+      const k = railCutFrom.k, down = railCutFrom.down;
+      let lo = k, hi = n;   // (the line runs down in z to the portal: the first point below z)
+      if (down) while (lo < hi) { const m = (lo + hi) >> 1; if (L[m].z > z) lo = m + 1; else hi = m; } else lo = n;
+      let best = null, bd = Infinity, bi = -1;
+      const look = i => { const p = L[i], d = Math.hypot(x - p.x, z - p.z); if (d < bd || (d === bd && i > bi)) { bd = d; best = p; bi = i; } };
+      for (let i = lo; i < n && L[i].z - z > -bd - 1e-9; i++) look(i);
+      for (let i = lo - 1; i >= k && (!down || L[i].z - z < bd + 1e-9); i--) look(i);
       if (!best) return 0;
       const bed = best.y - 0.5, half = 5;
       const allowed = bd <= half ? bed : bed + (bd - half) / 1.5;
@@ -276,7 +281,7 @@ function railBuild3D() {
           const l1 = add(new THREE.SphereGeometry(0.32, 12, 8), M.red.clone(), px - 0.5, y + 3.2, pz, 0, 'Crossing light');
           const l2 = add(new THREE.SphereGeometry(0.32, 12, 8), M.red.clone(), px + 0.5, y + 3.2, pz, 0, 'Crossing light');
           l1.userData.blink = 0; l2.userData.blink = 1;
-          const pivot = new THREE.Group(); pivot.position.set(px, y + 1.6, pz); pivot.rotation.x = sd * 1.3; railGroup.add(pivot);   // (raised: no train)
+          const pivot = new THREE.Group(); pivot.position.set(px, y + 1.6, pz); pivot.rotation.x = sd * 1.3; pivot.userData.opensForVehicles = true; railGroup.add(pivot);   // (raised: no train)
           const arm = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.25, 8), M.white); arm.position.z = -sd * 4.2; arm.castShadow = true; arm.userData.plantLabel = 'Crossing barrier arm'; pivot.add(arm);
           for (let s = 1; s <= 7; s += 2) {
             const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.26, 0.9), armRed);
@@ -314,10 +319,10 @@ function railRemove3D() {
       railShown = false;
     }
 // The ground along the corridor is redrawn when the cutting comes or goes
-function railRefreshGround() {
+function railRefreshGround(overFrames = false) {
       if (typeof siteRefreshValley !== 'function') return;
       const P = SITE.railCorridor.portal;
-      siteRefreshValley({ minX: P.x - 90, maxX: P.x + 90, minZ: P.z - 40, maxZ: P.z + 280 });
+      return (overFrames ? siteRefreshValleySteps : siteRefreshValley)({ minX: P.x - 90, maxX: P.x + 90, minZ: P.z - 40, maxZ: P.z + 280 });
     }
 // On or off: follow the store's unlock (checked every couple of seconds; cheap)
 // overFrames: in play, the bridge's part a piece a frame (js/railbridge.js: 233 ms in one)
@@ -327,9 +332,10 @@ function railSync(overFrames = false) {
       if (on === railShown || railComing) return;
       if (on && overFrames === true) {
         // (its height, the cutting's ground, the track: a frame each)
-        const steps = [railBuildProfile, railRefreshGround, railBuild3D, () => { if (typeof railBridgeSync === 'function') railBridgeSync(true, true); }];
+        const steps = [railBuildProfile, () => railRefreshGround(true), railBuild3D, () => { if (typeof railBridgeSync === 'function') railBridgeSync(true, true); }];
         railComing = true;
-        const next = () => { try { steps.shift()(); } catch (e) { console.warn('railway', e); } if (steps.length) setTimeout(next, 30); else railComing = false; };
+        let part = null;
+        const next = () => { try { if (part) { for (const t0 = performance.now(); part && performance.now() - t0 < 4;) if (part.next().done) part = null; } else { const more = steps.shift()(); if (more && typeof more.next === 'function') part = more; } } catch (e) { part = null; console.warn('railway', e); } if (part || steps.length) setTimeout(next, part ? 16 : 30); else railComing = false; };
         next();
         return;
       }

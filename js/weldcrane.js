@@ -15,7 +15,14 @@ const WELD_CRANE_PARK = { a: Math.PI, r: WELD_CRANE.m.trolley[0], d: 0 };
 const WELD_CRANE_SPEED = { a: 0.7 * 2 * Math.PI / 60, r: 14 / 60, d: 8 / 60 };
 const WELD_SLING_H = 0.35;   // from the hook down to the part's top, metres (est.)
 // Where heavy cut parts stand on the floor: this x, their front edges at z (he slings them from in front)
-const WELD_STAGE = { x: 2.35, front: -0.42 };
+const WELD_STAGE = { x: 2.35, front: -0.42, cart: 2.03, pillar: 3.5, near: -0.18 };   // (cart, pillar: the welder's cart's east side, the pillar's plate)
+// Where a part of that size stands: { x, front }. One that fits between those two is clear of the cart (1.2 wide, it stood 0.33 in it), a
+// little nearer to him, if the crane gets its hook over it there (its slewing stop); else at WELD_STAGE, on top of the others
+function weldStageAt(sx, sz, top) {
+      const S = WELD_STAGE, x = Math.max(S.x, S.cart + sx / 2);
+      if (x > S.x && x + sx / 2 <= S.pillar && weldCrane) for (let front = S.front; front <= S.near + 1e-6; front += 0.03) if (weldCranePoseAt(weldLocal(x, top, front - sz / 2), WELD_SLING_H * 1.6)) return { x, front };
+      return S;
+    }
 const weldCraneGlb = { scene: null, failed: false, promise: null };
 let weldCrane = null;
 
@@ -66,7 +73,7 @@ function weldCraneGlbLoad(onReady) {
           const shared = typeof realModelQueue !== 'undefined' && typeof startRealModelLoads === 'function' && typeof realModelLoadDone === 'function';
           rec.promise = new Promise(resolve => {
             const done = sc => { if (shared) realModelLoadDone(); resolve(sc); };
-            const job = () => new THREE.GLTFLoader().load(WELD_CRANE.file, gltf => { rec.scene = gltf.scene; done(rec.scene); }, undefined, () => { rec.failed = true; done(null); });
+            const job = () => new THREE.GLTFLoader().load(WELD_CRANE.file, gltf => { rec.scene = keloModelColors(gltf.scene); done(rec.scene); }, undefined, () => { rec.failed = true; done(null); });
             if (shared) { realModelQueue.push(job); startRealModelLoads(); } else job();
           });
         }
@@ -122,15 +129,18 @@ async function weldCraneMove(to) {
       if (!rig || !weldRig.held.some(h => h.obj === rig.remote)) return false;
       const end = weldCraneClamp({ ...rig.pose, ...to });
       let t = performance.now();
+      const G = typeof lsArmGate === 'function' && typeof weldStudio !== 'undefined' && weldStudio ? lsArmGate(rig, weldStudio.gy) : null;
       for (;;) {
-        const now = performance.now(), dt = Math.min(0.1, (now - t) / 1000);
+        const now = performance.now(), dt = Math.min(0.1, (now - t) / 1000), was = { ...rig.pose };
         t = now;
         let left = false;
+        if (G) G.before();
         for (const k of ['a', 'r', 'd']) {
           const gap = end[k] - rig.pose[k], step = WELD_CRANE_SPEED[k] * dt;
           if (Math.abs(gap) > step) { rig.pose[k] += Math.sign(gap) * step; left = true; } else rig.pose[k] = end[k];
         }
         weldCraneApply(rig);
+        if (G && G.blocked()) { rig.pose = was; weldCraneApply(rig); left = true; }   // (something in its way: it stands, js/liftsolid.js)
         if (!left) return true;
         if (!weldRig.active) return false;
         await keloNextFrame();
@@ -182,7 +192,7 @@ function weldCraneUnhook() {
 
 const WELD_CRANE_SPOTS = {
   remote: { x: 3.24, z: -0.05, face: Math.PI / 2, key: 'crane' },   // (facing the pillar, the holder before his left hand)
-  stage: { x: 2.52, z: -0.02, face: Math.PI, key: 'stage' }       // (in front of the heavy parts on the floor)
+  stage: { x: 2.52, z: 0.14, face: Math.PI, key: 'stage' }       // (in front of the heavy parts on the floor)
 };
 function weldCraneRemoteAt(out = new THREE.Vector3()) {
       const M = WELD_CRANE.m;
@@ -203,7 +213,7 @@ async function weldCraneBringPart(part, home, what, kg, spot = { ...WELD_SPOTS.p
       const box = new THREE.Box3().setFromObject(part), at = part.getWorldPosition(new THREE.Vector3());
       const top = new THREE.Vector3((box.min.x + box.max.x) / 2, box.max.y, (box.min.z + box.max.z) / 2), off = top.clone().sub(at);
       const H = WELD_SLING_H * 1.6, over = weldCranePoseAt(top, H), down = weldCranePoseAt(home.clone().add(off), H);
-      if (!over || !down) { console.warn('weld crane: out of reach', top, home); return false; }
+      if (!over || !down) { console.warn('weld crane: out of reach', what, top.toArray().map(q => q.toFixed(2)).join(' '), 'to', home.toArray().map(q => q.toFixed(2)).join(' ')); return false; }
       const P = WELD_CRANE_SPOTS, look = { kind: 'crane' };
       let hung = false;
       // The remote out of its holder, in his left hand

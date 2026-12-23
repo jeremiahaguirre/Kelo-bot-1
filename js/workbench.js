@@ -124,8 +124,8 @@ function buildWorkBench3D() {
       const dust = add(new THREE.CircleGeometry(0.9, 20), new THREE.MeshStandardMaterial({ color: 0xe4c896, roughness: 1, transparent: true, opacity: 0.55, depthWrite: false }), 0.1, 0.012, 0.35, -Math.PI / 2, 0, 0);
       dust.scale.set(1.6, 0.8, 1);
       dust.castShadow = false;
-      if (typeof makeSignMesh === 'function') {
-        const sign = makeSignMesh('WORK BENCH', { bg: '#0f172a', fg: '#facc15', width: 1.1, height: 0.22 });
+      if (typeof makeSignMesh === 'function' && typeof WORKSHOP_STATIONS === 'undefined') {   // (in the Workshop its name is on the wall: js/workshopbuilding.js)
+        const sign = makeSignMesh('WORK BENCH', { width: 1.1, height: 0.22, posts: 1 });
         sign.position.set(0, T + 1.06, -0.41);
         g.add(sign);
       }

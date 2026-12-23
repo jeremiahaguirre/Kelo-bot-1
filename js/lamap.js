@@ -270,14 +270,22 @@ function* laDressAllSteps(W) {
       // how big the biggest thing made of each material is: wall finishes (and their grime) only for building-sized
       // things; a bench, a bin or a planter gets a painted finish (no wall grime)
       const big = new Map(), stands = new Set(), box = new THREE.Box3(), size = new THREE.Vector3();
-      W.group.updateMatrixWorld(true);
-      W.group.traverse(o => {
-        if (!o.isMesh || !o.material || Array.isArray(o.material) || !o.geometry) return;
-        if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
-        box.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld).getSize(size);
-        if (size.y > 0.5 || Math.max(size.x, size.z) < 4) stands.add(o.material);
-        big.set(o.material, Math.max(big.get(o.material) || 0, Math.min(size.y, Math.max(size.x, size.z))));
-      });
+      // (a part of the city at a time: the first look at all of it was one piece of 60 to 108 ms)
+      W.group.updateWorldMatrix(true, false);
+      for (const part of W.group.children.slice()) {
+        part.updateMatrixWorld(true);
+        yield;
+        const list = [];
+        part.traverse(o => { if (o.isMesh && o.material && !Array.isArray(o.material) && o.geometry) list.push(o); });
+        for (let i = 0; i < list.length; i++) {
+          const o = list[i];
+          if (i % 100 === 99) yield;
+          if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+          box.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld).getSize(size);
+          if (size.y > 0.5 || Math.max(size.x, size.z) < 4) stands.add(o.material);
+          big.set(o.material, Math.max(big.get(o.material) || 0, Math.min(size.y, Math.max(size.x, size.z))));
+        }
+      }
       yield;
       const all = [];
       W.group.traverse(o => { if (o.isMesh && o.material && !(o.userData && o.userData.isLabel)) all.push(o); });
@@ -398,12 +406,29 @@ function* laGroundGeometrySteps(x0, x1, z0, z1, step, nz, zSpan = [z0, z1]) {
 // west edge, 40-unit cells under deep water (seen faintly through it: without it the floor ended in a line across
 // the sea)
 function laGroundPieces(ext) { return laRunAll(laGroundPieceSteps(ext)); }
+// The hill street (js/lacity.js laBuildStreets: straight pieces of asphalt up the slope): the land stays under it, as the home
+// ground does under its roads (js/roads.js roadsCutGround, BUG-236; it stood up to 1.9 m over the asphalt)
+function* laGroundUnderStreets(geo) {
+      if (typeof roadsCutSteps !== 'function') return;
+      const U = { x: [], z: [], y: [], lift: [], own: [], cells: new Map() }, H = LA_ROAD_HALF, n = 16;
+      LA_STREETS.diag.forEach(d => {
+        const a = laSheet(...d.a), b = laSheet(...d.b), l = Math.hypot(b.x - a.x, b.z - a.z), nx = -(b.z - a.z) / l, nz = (b.x - a.x) / l, P = Array.from({ length: n + 1 }, (_, i) => { const x = a.x + (b.x - a.x) * i / n, z = a.z + (b.z - a.z) * i / n; return [x, z, laGroundLocal(x, z) + 0.03]; });
+        for (let i = 0; i < n; i++) { const p = P[i], q = P[i + 1], m = Math.ceil(l / n); for (let k = 0; k <= m; k++) for (let o = -H - 0.3; o <= H + 0.3; o += (H + 0.3) / 12) { const t = k / m; roadUnderPut(U, p[0] + (q[0] - p[0]) * t + nx * o, p[1] + (q[1] - p[1]) * t + nz * o, p[2] + (q[2] - p[2]) * t, 0); } }
+      });
+      const p = geo.attributes.position; let W = 1; while (W < p.count && p.getZ(W) === p.getZ(0)) W++;
+      yield* roadsCutSteps(p.array, W, p.count / W, null, U);
+      yield;
+      geo.computeVertexNormals();
+      yield;
+    }
 function* laGroundPieceSteps(ext) {
       const gx0 = ext.minX - 304, gx1 = ext.maxX + 60, gz0 = ext.minZ - 60, gz1 = ext.maxZ + 60, step = 4.83;
       const span = [ext.minZ - LA_SOUTH_REACH, ext.maxZ + LA_SOUTH_REACH], skL = LA_SOUTH_REACH - 60, skN = Math.ceil(skL / 16);
       const seaW = laSheet(LA_PLAN.shore, 0).x - 890, sz = ext.maxZ - ext.minZ;
+      const town = yield* laGroundGeometrySteps(gx0, gx1, gz0, gz1, step, 160, span);
+      yield* laGroundUnderStreets(town);
       return [
-        { name: 'la-ground', geo: yield* laGroundGeometrySteps(gx0, gx1, gz0, gz1, step, 160, span) },
+        { name: 'la-ground', geo: town },
         { name: 'la-ground-skirt', geo: yield* laGroundGeometrySteps(gx0, gx1, gz1, gz1 + skL, step, skN, span) },
         { name: 'la-ground-skirt-n', geo: yield* laGroundGeometrySteps(gx0, gx1, gz0 - skL, gz0, step, skN, span) },
         { name: 'la-ground-seabed', geo: yield* laGroundGeometrySteps(seaW, gx0, span[0], span[1], 40, Math.ceil((sz + 2 * LA_SOUTH_REACH) / 40)) }
@@ -479,6 +504,7 @@ function* laWorldDisposeSteps(W) {
         // and a copy dressed in its own colours has its own material, which goes too: js/lacrowd.js laDressCopy)
         if (o.userData && o.userData.laShared) { o.traverse(c => { if (c.isSkinnedMesh && c.skeleton) c.skeleton.dispose(); if (c.userData.laOwnMaterial) c.material.dispose(); }); return; }
         if (o.geometry) o.geometry.dispose();
+        if (o.isInstancedMesh || o.isBatchedMesh) o.dispose();   // (where its copies stand: a buffer of its own on the graphics card)
         const mats = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
         mats.forEach(m => { if (!shared.has(m) && !(m.userData.surfaceKey && m.userData.keepLook)) { if (m.map) m.map.dispose(); if (m.emissiveMap) m.emissiveMap.dispose(); m.dispose(); } });
         o.children.forEach(drop);
@@ -592,13 +618,15 @@ function* laBuildStation(W) {
       const lineWorld = lineLocal.map(p => laW(p.x, p.z, p.y));
       W.line = laMakePath(lineWorld);
       // the line's track (ballast, sleepers, rails), and track B through the station
-      const lay = (pts, mats) => {
+      const lay = function* (pts) {
         const path = laMakePath(pts);
         for (let s = 0; s < path.len; s += 1.0) {
+          if (s % 60 === 59) yield;
           const p = laPathAt(path, s);
           laBox(g, 0.4, 0.16, 4.0, M.sleeper, p.x, p.y - 0.22, p.z, { ry: p.yaw + Math.PI / 2, shadow: false });
         }
         for (let i = 1; i < path.pts.length; i++) {
+          if (i % 20 === 0) yield;
           const a = path.pts[i - 1], b = path.pts[i], l = Math.hypot(b.x - a.x, b.z - a.z) + 0.05, yaw = Math.atan2(-(b.z - a.z), b.x - a.x);
           const my = (a.y + b.y) / 2, pitch = Math.atan2(b.y - a.y, l);
           laBox(g, l, 0.3, 4.6, M.ballast, (a.x + b.x) / 2, my - 0.45, (a.z + b.z) / 2, { ry: yaw, rz: pitch, shadow: false });
@@ -609,22 +637,24 @@ function* laBuildStation(W) {
           });
         }
       };
-      lay(lineLocal);
+      yield* lay(lineLocal);
       // tracks B, C and D: from buffer stops at the north end, through the station, fanning in to the line
       // south of it (they join it at the portal)
-      [P.trackB, P.trackC, P.trackD].forEach(x0 => {
+      for (const x0 of [P.trackB, P.trackC, P.trackD]) {
         const pts = [];
         for (let py = P.y0 - 6; py <= LA_PLAN.portal.py; py += 6) pts.push({ ...S(laTrackCx(py, x0), py), y: laRailYAt(py) });
-        lay(pts);
+        yield* lay(pts);
         const bs = S(x0, P.y0 - 6);
         laBox(g, 3.4, 1.0, 0.8, M.yellow, bs.x, LA_RAIL_Y + 0.4, bs.z - 0.3);
         laBox(g, 0.5, 0.5, 0.3, M.dark, bs.x - 1.1, LA_RAIL_Y + 0.75, bs.z + 0.2, { shadow: false });
         laBox(g, 0.5, 0.5, 0.3, M.dark, bs.x + 1.1, LA_RAIL_Y + 0.75, bs.z + 0.2, { shadow: false });
-      });
+      }
+      yield;
       // the cutting's retaining walls: west of track A south of the platforms, east of track D all along; on
       // top of each a 3 m concrete service strip and a 1.2 m safety fence (the strip also covers the ground
       // mesh's steps where it meets the cutting's slanting edge)
       for (let py = P.y0 - 12; py < LA_PLAN.portal.py; py += 6) {
+        yield;
         const py2 = Math.min(LA_PLAN.portal.py, py + 6);
         [[P.trackA, 1], [P.trackD, -1]].forEach(([x0, sd]) => {
           if (x0 === P.trackA && py < P.y1 + 2) return;
@@ -664,6 +694,7 @@ function* laBuildStation(W) {
       laBox(head, (openHalfW + pierW) * 2, lintelH, 1.6, M.concreteDark, 0, lintelMidY, 0);
       laBox(head, openHalfW * 2 + 0.28, 0.16, 1.66, M.steel, 0, openTopY + 0.08, 0, { shadow: false });
       laBox(head, 15.2, 0.5, 2.2, M.concrete, 0, headTopY + 0.25, 0);
+      yield;
       // Sign and amber warning beacons on the north (+z) portal face visible from LA Station and approaching trains
       const tsign = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 0.9), new THREE.MeshBasicMaterial({ map: laSignTexture('VALLEY TUNNEL', { bg: '#334155', font: 'bold 54px Inter, Arial, sans-serif' }) }));
       tsign.position.set(0, 1.4, 0.83);
@@ -695,6 +726,7 @@ function* laBuildStation(W) {
       };
       const side = plat(S(P.platformW[0], 0).x, ax - LA_CAR.w / 2 - 0.12);
       const island = plat(ax + LA_CAR.w / 2 + 0.12, bx - LA_CAR.w / 2 - 0.12);
+      yield;
       // yellow edge lines and tactile strips
       [[side.x1 - 0.35], [island.x0 + 0.35], [island.x1 - 0.35]].forEach(([x]) => laBox(g, 0.3, 0.02, len, M.yellow, x, PY + 0.01, cz, { shadow: false }));
       // canopies over both platforms, on steel columns, with night-lit strip lights
@@ -718,6 +750,7 @@ function* laBuildStation(W) {
           [-0.35, 0, 0.35].forEach(rx => laBox(g, 0.08, 1.05, 0.08, M.steel, p.x + rx * (p.x1 - p.x0), PY + 0.52, ez));
         });
       });
+      yield;
       // station signs and hanging track wayfinding signs on the canopy columns
       [side.x, island.x].forEach((x, k) => [cz - 10, cz + 10].forEach(z => {
         const s = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 0.7), new THREE.MeshBasicMaterial({ map: laSignTexture('LA STATION', { bg: '#1e3a5f' }), side: THREE.DoubleSide }));
@@ -729,16 +762,18 @@ function* laBuildStation(W) {
       trackSign.position.set(side.x + 0.2, PY + 4.4, cz);
       trackSign.rotation.y = Math.PI / 2;
       g.add(trackSign);
+      yield;
       // The transit hall: a glass-fronted hall west of the side platform, its floor level with it
       const hx0 = S(P.hall[0], 0).x, hx1 = side.x0, hz0 = S(0, P.hall[2]).z, hz1 = S(0, P.hall[3]).z;
       // (7.75 m high: the footbridge (js/labridge.js) comes in on a mezzanine 5.6 m up, at sheet y 1015)
       const hw = hx1 - hx0, hd = hz1 - hz0, hcx = (hx0 + hx1) / 2, hcz = (hz0 + hz1) / 2, HH = 12.4;
       const bz0 = S(0, 1015).z - 2.7, bz1 = S(0, 1015).z + 2.7, by0 = 9.0 - 0.7, by1 = 9.0 + 3.6;
       laBox(g, hw, PY + 0.28, hd, M.concrete, hcx, (PY - 0.32) / 2, hcz);
-      laHallInside(W, g, { x0: hx0, x1: hx1, z0: hz0, z1: hz1, cx: hcx, cz: hcz, H: HH }, PY, platLamp);
+      yield* laHallInside(W, g, { x0: hx0, x1: hx1, z0: hz0, z1: hz1, cx: hcx, cz: hcz, H: HH }, PY, platLamp);
       laBox(F, hw, 0.1, hd, M.proxy, hcx, PY - 0.05, hcz, { shadow: false });
       laBox(g, hw + 1, 0.5, hd + 1, M.canopy, hcx, PY + HH, hcz);
       laPolRooftopUnits(g, hw, hd, PY + HH + 0.25, { cx: hcx, cz: hcz, count: 1 });
+      yield;
       // its walls: glass with steel mullions, a doorway west (to the street) and east (to the platform)
       const doorW = 4.2;
       [hz0, hz1].forEach(z => {
@@ -821,19 +856,22 @@ function laHallPlan(R) {
       [[R.x0 + 1.1 * m, R.z1 - 1.0 * m], [R.x1 - 1.1 * m, R.z1 - 1.0 * m], [R.x0 + 1.1 * m, R.cz + 3.0 * m], [R.x1 - 1.1 * m, R.cz + 3.0 * m]].forEach(([x, z]) => plants.push({ x, z }));
       return { seats, bins, plants, pillar: { x: R.cx - 4.6 * m, z: R.cz + 4.6 * m } };
     }
-function laHallInside(W, g, R, PY, lampMat) {
+function* laHallInside(W, g, R, PY, lampMat) {
       const M = laMaterials(), K = ltrKit(W), hw = R.x1 - R.x0, hd = R.z1 - R.z0, slab = 1.2 * LA_U, plan = laHallPlan(R);
       laBox(g, hw - 0.2, 0.02, hd - 0.24, K.lobbyFloor, R.cx, PY - 0.01, R.cz, { shadow: false });
       for (let x = R.x0 + slab; x < R.x1 - 0.3; x += slab) laBox(g, 0.02, 0.004, hd - 0.3, M.steel, x, PY + 0.002, R.cz, { shadow: false });
       for (let z = R.z0 + slab; z < R.z1 - 0.3; z += slab) laBox(g, hw - 0.3, 0.004, 0.02, M.steel, R.cx, PY + 0.002, z, { shadow: false });
+      yield;
       // the skirting along the two solid walls, a painted lining with a rail over it
       [[R.z0, 1], [R.z1, -1]].forEach(([z, s]) => {
         laBox(g, hw - 0.4, R.H - 0.3, 0.04, M.white, R.cx, PY + R.H / 2 - 0.1, z + s * 0.145, { shadow: false });
         laBox(g, hw - 0.4, 0.24, 0.06, M.steel, R.cx, PY + 0.12, z + s * 0.19, { shadow: false });
       });
+      yield;
       // the ceiling: white panels, long lamps (lit after dark: the platforms' lamp material)
       laBox(g, hw - 0.4, 0.06, hd - 0.4, M.white, R.cx, PY + R.H - 0.29, R.cz, { shadow: false });
       for (let k = 0; k < 5; k++) for (let j = 0; j < 3; j++) laBox(g, 5.6, 0.05, 0.35, lampMat, R.cx + (j - 1) * 8.6, PY + R.H - 0.34, R.z0 + (k + 0.5) * hd / 5, { shadow: false });
+      yield;
       // the timetable pillar: both faces of it
       const p = plan.pillar, U = LA_U;
       laBox(g, 1.1 * U, 2.1 * U, 0.16 * U, M.steel, p.x, PY + 1.05 * U, p.z, { shadow: false });

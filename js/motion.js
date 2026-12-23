@@ -104,6 +104,27 @@ function keloPathAim(px, pz, target, ahead) {
       return aim;
     }
 
+// How far a ridden vehicle found inside something solid comes out of it in one step (units; 3 a second). keloEaseOut: p was put
+// outside from (x, z); it goes only `most` of that way now, and the rest in the steps after, also when it is not driving
+// on (its way may have been given up in there)
+const KELO_EASE_OUT = 0.05;
+let keloEasing = null;
+function keloEaseOut(p, x, z, most) {
+      const d = Math.hypot(p.x - x, p.z - z);
+      if (d <= most) return false;
+      p.x = x + (p.x - x) * most / d; p.z = z + (p.z - z) * most / d;
+      keloEasing = state.riding;
+      return true;
+    }
+if (typeof keloEveryStep === 'function') keloEveryStep(() => {
+  if (!keloEasing) return;
+  if (keloEasing !== state.riding || keloSim.walking || (typeof manState !== 'undefined' && manState.traj)) { if (keloEasing !== state.riding) keloEasing = null; return; }
+  const p = state.botPos, x = p.x, z = p.z;
+  pushOutOfObstacles(p, state.targetPos);
+  if (!keloEaseOut(p, x, z, KELO_EASE_OUT)) keloEasing = null;
+  state.targetPos = { x: p.x, z: p.z };
+});
+
 // Vehicle vs environment: road grip bonus, off-road roughness drag, slope climb/descent, and shoreline/mud drag
 function vehicleTerrainFactor(p, heading) {
       if (!state.riding || (state.ridingMode !== 'land' && state.ridingMode !== 'snow')) return 1;
@@ -258,6 +279,7 @@ function keloLocomote(dist, dt, t) {
       const stopSpeed = Math.sqrt(2 * decel * (skating ? 0.85 : 0.8) * brakeDist);
       let want = m.pivot ? 0 : Math.min(cruise * (skating ? Math.max(0.35, facing) : facing * facing), stopSpeed);
       if (!m.pivot && brakeDist > 0) want = Math.max(want, Math.min(0.2, cruise) * facing);  // creep the last bit
+      if (state.riding && !(drv && drv.rev) && typeof manApproach === 'function') want = Math.min(want, manApproach(p));   // (slower on the way to a sharp corner)
       if (drv) {
         if (drv.rev) want = Math.min(cruise * 0.35, Math.max(0.3, stopSpeed));
         else if (drv.creep) want = Math.max(want, Math.min(drv.creep, cruise));
@@ -306,7 +328,9 @@ function keloLocomote(dist, dt, t) {
       // Swept: a fast vehicle moves in pieces no longer than KELO_SUBSTEP, each checked against the
       // obstacles, so nothing slips through a thin wall between one step and the next
       const x0 = p.x, z0 = p.z, pieces = Math.max(1, Math.ceil(step / KELO_SUBSTEP)), piece = step / pieces;
-      const obstacles = typeof worldObstacles !== 'undefined' ? worldObstacles : [];
+      // (the small circles of drawn things are for his planner: the things themselves stop him, js/solid.js)
+      // (only what this step can come to: every piece of it asked all 505 of them, three times over)
+      const reach = step + 1.6, obstacles = (typeof worldObstacles !== 'undefined' ? worldObstacles : []).filter(o => { if (o.drawn) return false; const r = reach + (o.hw !== undefined ? Math.hypot(o.hw, o.hd) : Math.max(0, o.r || 0)); return Math.abs(o.x - x0) < r && Math.abs(o.z - z0) < r; });
       // (flying: buildings, trees and walls are below him, js/flight.js keeps the height over them)
       const aloft = typeof flyAloft === 'function' && flyAloft();
       for (let k = 0; k < pieces; k++) {
@@ -322,7 +346,11 @@ function keloLocomote(dist, dt, t) {
         if (drv && drvBlockedMove(p, p.x + sx * piece, p.z + sz * piece, sx, sz)) { m.speed *= 0.25; m.acc = Math.min(0, m.acc); break; }
         p.x += sx * piece;
         p.z += sz * piece;
-        if (!aloft) pushOutOfObstacles(p, state.targetPos);
+        const qx = p.x, qz = p.z;
+        if (!aloft) pushOutOfObstacles(p, state.targetPos, obstacles);
+        // (a vehicle that finds itself inside something, a thing set down where it stands, comes out of it a little each
+        // step: put outside at once it jumped 2.4 u in one frame, BUG-138. Never less than it moved in)
+        if (state.riding) keloEaseOut(p, qx, qz, piece + KELO_EASE_OUT);
       }
       // (he stood within something he was working on, and it is solid to him again now that he goes elsewhere: he walks
       // out of it over a few steps, not in one frame)

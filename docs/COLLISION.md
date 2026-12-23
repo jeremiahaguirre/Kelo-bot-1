@@ -29,5 +29,8 @@ Jeremiah's list (2026-12-22) checked against the game's code and online sources.
 ## A hole to close
 `obstacleHoldsTarget` (js/scene.js) loosens the round thing he is walking to, to 0.75 of its radius. A complete list does not cure that. He gets a standing spot outside the thing instead.
 
+## Moves a script plays (js/scriptmoves.js)
+Every scripted move asks before it starts (smFree, smLane) and at each step (smClock, smPlay, smGate); what gives way is waited for, what does not ends the move with no work booked. smMakeWay: he drives what he left in the way aside. smAhead: a thing shoved stays before what shoves it.
+
 ## Sources (read as search extracts)
 Rapier character controller: https://rapier.rs/docs/user_guides/javascript/character_controller | three-mesh-bvh API: https://raw.githubusercontent.com/gkjohnson/three-mesh-bvh/HEAD/API.md | Recast navigation: https://www.npmjs.com/package/recast-navigation | vehicle body as circles in Hybrid A*: https://www.mathworks.com/help/nav/ug/enable-vehicle-collision-checking-for-path-planning-using-hybrid-a-star.html | moving boxes, time of contact: https://www.cse.iitk.ac.in/users/amit/courses/RMP/presentations/dslamba/presentation/dynacoll.pdf | windowed reservations: https://cw.fel.cvut.cz/b211/_media/courses/b3m33mkr/whcastar-en.pdf | ORCA and cars: https://arxiv.org/pdf/1805.11833 | ORCA and walls: https://arxiv.org/pdf/2407.16771 | navmeshes that break after props move (The Division): https://www.gamedeveloper.com/design/the-secret-ai-testers-inside-tom-clancy-s-the-division

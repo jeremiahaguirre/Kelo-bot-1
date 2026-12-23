@@ -59,7 +59,7 @@ function exploreGroundAt(x, z) {
       const water = typeof WATER_LEVEL === 'number' ? WATER_LEVEL : -0.18;
       if (islandContains(x, z)) return Math.max(water, getAnalyticalGroundHeight(x, z));
       const y = Math.max(water, outerTerrainHeight(x, z));
-      const coarse = !inRectXZ(NORTH_PATCH, x, z) && !siteInBox(SITE.valley, x, z);
+      const coarse = !inGroundPatch(x, z) && !siteInBox(SITE.valley, x, z);
       return coarse && !onRunwayField(x, z) ? y + Math.min(4, y * 0.15) : y;
     }
 
@@ -574,7 +574,7 @@ function exploreRoofScan(until) {
           const rec = exploreRoofPart(part, sign);
           rec.pass = I.pass;
           if (old) { rec.moves = old.moves + (old.at !== sign.at ? 1 : 0); rec.dirtyAt = old.dirtyAt; }
-          if (rec.moves < 3) rec.changed = (old ? old.changed : []).concat(exploreRoofDiff(old, rec));
+          if (rec.moves < 3) rec.changed = (old ? old.changed : []).concat(exploreRoofDiff(old, rec).map(({ x, z, r }) => ({ x, z, r })));   // (where they stood is enough: the things themselves may be gone)
           I.parts.set(part, rec);
         }
         const rec = I.parts.get(part);
@@ -582,6 +582,11 @@ function exploreRoofScan(until) {
         if (rec.changed.length && now - rec.dirtyAt >= EXPLORE_ROOF_REST_MS) { rec.dirtyAt = now; exploreRoofChanged(rec.changed); rec.changed = []; }
         if (performance.now() >= until) break;
       }
+    }
+
+// A whole city was thrown away (js/shaderwarm.js shaderWarmForget): its lists held it until the next full round
+function exploreRoofForget(...roots) {
+      for (const part of roots) { const rec = exploreRoofIndex.parts.get(part); if (rec) { exploreRoofIndex.parts.delete(part); if (rec.moves < 3) exploreRoofChanged(rec.meshes); } }
     }
 
 // The meshes standing over a box
@@ -758,8 +763,13 @@ function exploreClearShare(a, b) {
 
 // The colliders the camera keeps out of: ONE accessor, so the model-bounds colliders (world-integrity)
 // replace the obstacle boxes here and nowhere else. Boxes are { x, z, hw, hd, rot } in the valley.
+// (kept while the list is the same one, as long and of the same version: it is asked every frame, and most of the list are circles)
+let exploreBoxesKept = { from: null, n: -1, ver: -1, frame: 0, list: [] };
 function exploreWallBoxes() {
-      return typeof worldObstacles !== 'undefined' ? worldObstacles : [];
+      if (typeof worldObstacles === 'undefined') return [];
+      const K = exploreBoxesKept, ver = typeof obstacleVersion !== 'undefined' ? obstacleVersion : 0;
+      if (K.from !== worldObstacles || K.n !== worldObstacles.length || K.ver !== ver || ++K.frame > 60) exploreBoxesKept = { from: worldObstacles, n: worldObstacles.length, ver, frame: 0, list: worldObstacles.filter(o => o.hw !== undefined) };
+      return exploreBoxesKept.list;
     }
 
 // The share of the line T -> T + off (length dist) clear of every wall box near it
@@ -1485,7 +1495,7 @@ function exploreDescribeSpot(pt, short) {
       let ground;
       const ice = typeof iceThicknessCm === 'function' ? iceThicknessCm() : 0;
       if (z > 7.5 && h < water) ground = ice > 0 ? `frozen Okanagan Lake: ${ice} cm of ice over water about ${Math.max(1, Math.round(water - h))} m deep` : `Okanagan Lake, about ${Math.max(1, Math.round(water - h))} m deep here`;
-      else if (z > 8.2 && h < 0.6) ground = 'the sandy beach';
+      else if (z > siteShoreZ(x) - 1 && h < 0.6) ground = 'the sandy beach';
       else if (h > 2.6 || z < valleyFootZ(x)) ground = `the mountain, ${Math.round(h)} m up`;
       else if (x > 14 && z < -6) ground = 'the rise toward the Eastern Overlook';
       else ground = 'the valley meadow';

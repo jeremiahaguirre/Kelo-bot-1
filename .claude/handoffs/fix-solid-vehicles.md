@@ -1,4 +1,11 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
+# Part A by Driving #31 (2026-12-23), code head 4144a5a4: READY for the update
+- E on main 54cfb98c and here, checker e7d53fbd18, one run each: main 32 of 54, here 44; no trip main finishes is lost. In things: vehicles 327.9 s > 3.7 s, he 27.4 s > 7.4 s, 0 page errors. Not finished, on main neither: v5b mixer to (30,-8), v1b dump home, v1a pickup home, v2b wrecker to (30,-8), v4b paver twice, v4d bike home, drive2 excavator twice and bike to (-20,6).
+- The bar at (39.3, 0.15, 0.24): the apron's edge beam, driven over is right. Four-wheelers leaned INTO turns by up to 11 degrees, wheels and all: now out of it, 1 degree at most (js/motion.js `most`, tests/vehicle-lean.test.js).
+- Mixer on High: longest frame setting off 73, 89, 74 ms (main 84 in one run); one of 97 to 111 ms in mid drive (a turn planned while rolling) is gone (js/manoeuvre.js manStart over three frames, js/rigplan.js rigFit asks only machines within reach), longest there 75 and 79 (main 67).
+- BUG-277: main cuts that corner too, longer (7.9 s with a wheel off the road there, here 5.3 s): after the update. The scene's goal (72, -100) lies on the verge; with (90, -103.5) the same.
+- Clips uncut at true speed (probes/clip.cjs with "all": true; a step is 133 ms, so 7.5 pictures a second; the old ones ran a third too fast). Longest stand on the way 0.7 s, 3.2 s before setting off (main 3.1). In clip-meet he comes up behind the grader, backs 4 u and goes round: 8 s (27 to 35 s). Why he does not go round at once: not looked at.
+- Next: BUG-277, that backing, then B: BUG-266, 267, 263, then fix/driving-next3.
 # Handoff: Driving #30 (2026-12-23), branch fix/solid-vehicles, code head 0e951b00. READY but for the frame-time verdict (below)
 Holds trial/seventyeighth and all of #29's work. No AI lines, no force-push, only this branch. Main compared with: 54cfb98c.
 ## State

@@ -11,11 +11,11 @@ const WELD_HOOD = {
   box: [0.60, 0.53, 0.45],                // its size (m), until the file is there
   // the turn in his hand (shares of that step): when it yaws, tips, goes to his brow, out to his side and back; how far aside, ahead and down (units)
   turn: { yaw: [0.05, 0.6], nod: [0.5, 0.95], go: [0.3, 1], out: [0, 0.35], back: [0.7, 1], side: 0.36, ahead: 0.08 },
-  // the same on the biggest heads of js/skins.js (Lightning Bot's hood is 1.5 to 1.7 times his own, his arms are not): he stands a step back and upright,
+  // the same on the biggest heads of js/skins.js (Lightning Bot's hood is 1.5 to 1.7 times his own, his arms are not): he stands upright (and further back with a snout, weldHoodBack),
   // holds it by its side, and lifts it on by the rims beside his cheeks. In between by size (weldHoodBig).
-  // Found by a search over all of these in the game: his head clear of it to 4 cm, his palms within 19 cm
-  big: { from: 0.1, to: 0.6, spot: 0.256, front: 0.555, come: 0.017, pitch: 0.98, before: 0.198, lean: 0.025, hold: [-0.078, -0.187, 0.104], rim: [0.229, -0.166, 0.044],
-    turn: { yaw: [0.127, 0.53], nod: [0.478, 0.839], go: [0.282, 0.802], out: [0, 0.352], back: [0.643, 1], side: 0.324, ahead: -0.01 } },
+  // Found by a search over all of these in the game: at most 10 to 12 cm into the outline of Lightning Bot's and the Dragon's heads, his palms within 18 cm of it (before: 29 and 24)
+  big: { from: 0.1, to: 0.6, spot: 0.08, front: 0.555, come: 0.022, pitch: 0.895, before: 0.179, low: -0.047, lift: 0.077, lean: 0.035, hold: [-0.088, -0.177, 0.114], rim: [0.229, -0.166, 0.044],
+    turn: { yaw: [0.071, 0.527], nod: [0.557, 0.961], go: [0.256, 0.863], out: [0, 0.346], back: [0.644, 1], side: 0.498, ahead: -0.069 } },
   crown: 1.33                             // where the shell's back edge is over the knobs with the shell down (radians from straight ahead)
 };
 const WELD_EXTRACTOR = { x: -0.80, y: 3.05, z: -1.69 };
@@ -52,7 +52,7 @@ function weldHoodTip(g, a) { g.userData.tip = a; if (g.userData.shell) g.userDat
 // How far a hood is on its way from his own size (0) to the biggest (1)
 function weldHoodBig(g) { const B = WELD_HOOD.big, k = g.userData.fit || [1, 1, 1], t = Math.max(0, Math.min(1, (Math.max(...k) - 1 - B.from) / (B.to - B.from))); return t * t * (3 - 2 * t); }
 const weldHoodMix = (a, b, w) => (Array.isArray(a) ? a.map((v, i) => v + (b[i] - v) * w) : a + (b - a) * w);
-// Where he stands for the hook: further back with a big hood, and for a head with a snout (the Dragon's stood 20 cm in the hood while it still hung).
+// Where he stands for the hook: further back with a snout (the Dragon's stood 20 cm in the hood while it still hung).
 // The head as it is drawn, looked at when he is on his way there
 const weldHoodStand = { at: -1e9, back: 0 };
 function weldHoodBack() {
@@ -60,7 +60,7 @@ function weldHoodBack() {
       S.at = now; const w = weldHoodBig(g); if (w <= 0) return S.back = 0;
       keloHead.updateWorldMatrix(true, true); const inv = _whM.copy(keloHead.matrixWorld).invert().clone(), m = new THREE.Matrix4(); let z = 0;
       const look = o => { if (o === weldRig.hood || o === keloAntenna || !o.visible) return; const P = o.isMesh && o.geometry && o.geometry.attributes.position; if (P) { m.multiplyMatrices(inv, o.matrixWorld); for (let i = 0; i < P.count; i++) z = Math.max(z, _whA.fromBufferAttribute(P, i).applyMatrix4(m).z); } o.children.forEach(look); };
-      look(keloHead); return S.back = w * (WELD_HOOD.big.spot + 1.5 * Math.max(0, z - WELD_HOOD.big.front));
+      look(keloHead); return S.back = w * (WELD_HOOD.big.spot + 0.8 * Math.max(0, z - WELD_HOOD.big.front));
     }
 Object.defineProperty(WELD_HOOD_SPOT, 'z', { get: () => WELD_HOOD_SPOT.own - weldHoodBack() * Math.cos(WELD_HOOD_SPOT.face), enumerable: true });
 // Another head (js/skins.js): so much wider, higher and deeper than his own. Gear and shell each on its own axes, so the shell stays the same shape as it swings
@@ -111,7 +111,7 @@ function weldHoodKey(g, i, k) {
       // (before his brow, upside round it: the headgear tipped forward out of the shell, the band's back high)
       const f = i === 5 ? 0 : 1; k.yaw = face; k.pitch = weldHoodMix(1.25, B.pitch, w) * f; k.tip = WELD_HOOD.up;
       keloHead.getWorldQuaternion(_whQ); k.q.copy(_whQ).multiply(_whQ2.setFromAxisAngle(_whA.set(1, 0, 0), k.pitch));
-      const pad = keloHead.localToWorld(weldHoodMark(g, 'pad', 0, _whA).add(_whB.set(0, WELD_HOOD.ear, 0)).add(_whC.set(0, i === 3 ? -0.10 : 0.004 * f, i === 3 ? weldHoodMix(0.21, B.before, w) : 0.012 * f)));
+      const pad = keloHead.localToWorld(weldHoodMark(g, 'pad', 0, _whA).add(_whB.set(0, WELD_HOOD.ear, 0)).add(_whC.set(0, i === 3 ? weldHoodMix(-0.10, B.low, w) : 0.004 * f, i === 3 ? weldHoodMix(0.21, B.before, w) : 0.012 * f)));
       k.p.copy(pad).sub(weldHoodMark(g, 'pad', 0, _whB).applyQuaternion(k.q));
       return k;
     }
@@ -127,7 +127,7 @@ function weldHoodAt(g, s, out) {
         out.p.copy(from).sub(weldHoodMark(g, 'm', out.tip, _whB).applyQuaternion(out.q));
       } else if (i === 4) { // the brow pad stays where it is, the band comes down round behind
         out.q.copy(a.q).slerp(b.q, u); const pa = weldHoodMark(g, 'pad', 0, _whA).applyQuaternion(a.q).add(a.p).clone(), pb = weldHoodMark(g, 'pad', 0, _whA).applyQuaternion(b.q).add(b.p);
-        out.p.copy(pa.lerp(pb, u)).sub(weldHoodMark(g, 'pad', 0, _whB).applyQuaternion(out.q));
+        out.p.copy(pa.lerp(pb, u)).sub(weldHoodMark(g, 'pad', 0, _whB).applyQuaternion(out.q)); out.p.y += weldHoodBig(g) * WELD_HOOD.big.lift * Math.sin(Math.PI * t);   // (over a bigger head in a higher bow)
       } else { out.q.copy(a.q).slerp(b.q, u); out.p.lerpVectors(a.p, b.p, u); }
       return out;
     }

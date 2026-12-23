@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 05:56 UTC: BUG-276 cured, 1c6a337f, in trial/eightythird 2d5fe8a4 now: all eleven forklift job sets finish, truck home on its charger after l2 and l6. BUG-278: the farm's two walks finish on 83 (the barrier); left built3 and the shoreline.
+
 - 2026-12-23 05:50 UTC: FULL GATES on trial/eightysecond 4544ec0d: 3523 of 3523, both builds (81.1 / 61.5 MB), smoke 161 models, 0 errors, old save ok. trial/eightythird 347b2606 = 82 + fix/solid-vehicles cc00824d + c1e9b1f9 (cheaper checks) + fix/solid-world2 319c3d85 + fix/farm-meadow fa3cc84e (new farms; old mountain farms still to come): THE BASE NOW. In js/solid.js solidYardKnow both sides are kept (people he meets, r.round; the open door leaf). Still to join: 8cedd0cb (not pushed yet) and l6, BUG-278's rest, old mountain farms, what E on main shows.
 
 - 2026-12-23 05:45 UTC: old saves on trial/eightysecond (Forklift #9): a save made on main in the middle of the lighthouse haul loads, nothing lost, he brings the rest and builds on, saved and loaded there again; v.waits kept and used up; 0 page errors with one job at a time. Not tried: a pallet left on the hangar floor, other big projects.

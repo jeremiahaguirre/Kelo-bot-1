@@ -22,6 +22,7 @@ function laCtx() {
     function laWait(ms) { __sat.push(ms); return Promise.resolve(); }
   `);
   for (const f of ['lalife', 'ladowntown']) loadScript(ctx, 'js/' + f + '.js');
+  runInCtx(ctx, require('./la-seat.js'));
   runInCtx(ctx, `laTween = () => Promise.resolve(); laWait = ms => { __sat.push(ms); return Promise.resolve(); }; savePersistentBrainState = () => {};`);
   return ctx;
 }

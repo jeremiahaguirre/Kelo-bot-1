@@ -209,7 +209,7 @@
       for (const [n, a, b, r] of body) { const d = depth(it, a, b, r); if (d > deep) { deep = d; part = n; } }
       if (deep <= S.tol || !shown(it.o)) continue;
       if (ride && under(it.o, ride)) continue;
-      { let q = it.o, held = false; while (q && !held) { held = Boolean(q.userData && (q.userData.heldTool || q.userData.grips || q.userData.grip)) || /^(heatGlove|glass_tool_|glove)/.test(q.name || ''); q = q.parent; } if (held && Math.hypot(it.box.getCenter(new THREE.Vector3()).x - px, it.box.getCenter(new THREE.Vector3()).z - pz) < 2) continue; }   // (worn, or in his hands)
+      { let q = it.o, held = false; while (q && !held) { held = Boolean(q.userData && (q.userData.heldTool || q.userData.grips || q.userData.grip)) || /^(heatGlove|nitrileGlove|glass_tool_|glove)/.test(q.name || ''); q = q.parent; } if (held && Math.hypot(it.box.getCenter(new THREE.Vector3()).x - px, it.box.getCenter(new THREE.Vector3()).z - pz) < 2) continue; }   // (worn, or in his hands)
       if ((typeof carriedObject !== 'undefined' && carriedObject && under(it.o, carriedObject)) || under(it.o, keloGroup)) continue;
       const trip = typeof indoorTrip !== 'undefined' && indoorTrip.active, how = ride ? 'riding' : trip && indoorTrip.seated ? 'seated' : (typeof vehClimb !== 'undefined' && vehClimb && under(it.o, vehicleMeshes[vehClimb.id])) || (trip && indoorTrip.into && under(it.o, indoorTrip.into)) || offTruck(it.o) ? 'boarding' : lying ? 'lying' : bent && (moved < 0.01 || (trip && !indoorTrip.path)) ? 'seated' : moved < 0.002 ? 'standing' : trip && indoorTrip.path ? 'indoor walk' : keloSim.walking && !trip ? 'outdoor walk' : trip ? 'indoor script' : 'script ' + who();
       const site = trip && indoorTrip.site ? indoorTrip.site.key || indoorTrip.site.name : '', nm = it.name || 'unnamed ' + it.geo.type + ' in ' + (path(it.o.parent) || 'the scene');
@@ -231,7 +231,7 @@
     S.arms.walking += ms; let any = false; const held = typeof carriedObject !== 'undefined' && carriedObject;
     for (const [E, H] of [[keloLeftElbow, keloLeftHand], [keloRightElbow, keloRightHand]]) { E.getWorldPosition(A1); H.localToWorld(A2.set(0, -KELO_PALM, 0));
       for (const it of items) { const d = depth(it, A1, A2, R_ARM); if (d <= S.tol || under2(it.o, keloGroup) || (held && under2(it.o, held))) continue;
-        let q = it.o, own = false; while (q && !own) { own = !q.visible || Boolean(q.userData && (q.userData.heldTool || q.userData.grips || q.userData.grip)) || /^(heatGlove|glass_tool_|glove)/.test(q.name || ''); q = q.parent; } if (own) continue;
+        let q = it.o, own = false; while (q && !own) { own = !q.visible || Boolean(q.userData && (q.userData.heldTool || q.userData.grips || q.userData.grip)) || /^(heatGlove|nitrileGlove|glass_tool_|glove)/.test(q.name || ''); q = q.parent; } if (own) continue;
         any = true; const c = it.box.getCenter(new THREE.Vector3()), k = (it.name || 'unnamed ' + it.geo.type) + ' @' + c.x.toFixed(1) + ',' + c.z.toFixed(1), l = S.arms.things.get(k) || { ms: 0, d: 0 }; l.ms += ms; if (d > l.d) { l.d = d; l.at = [keloGroup.position.x, keloGroup.position.z].map(v => +v.toFixed(2)); l.step = S.step; } S.arms.things.set(k, l); } }
     if (any) S.arms.ms += ms;
   }

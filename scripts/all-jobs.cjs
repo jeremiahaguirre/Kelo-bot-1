@@ -29,7 +29,7 @@ async function open(base, b, o) {
   // (a bare name in the list, findVehicle, is found as the game's own scripts see it)
   await page.evaluate('window.__prepare = ' + L.prepare.toString() + '; window.__all = ' + L.allJobs.toString() + '; 0');
   await page.evaluate(async ({ day, hour, prep, fresh }) => {
-    const C = window.__clock; window.alert = () => {}; renderWorld = () => { renderer.info.render.frame++; }; shaderWarmFrame = () => {}; shaderWarmModel = async () => null; if (typeof shaderWarmLink === 'function') shaderWarmLink = () => true;
+    const C = window.__clock; window.alert = () => {}; renderWorld = () => { renderer.info.render.frame++; scene.updateMatrixWorld(); }; shaderWarmFrame = () => {}; shaderWarmModel = async () => null; if (typeof shaderWarmLink === 'function') shaderWarmLink = () => true;
     await C.idle(); decideNextAction = async () => {}; runAutonomousLifeTick = () => {};
     ensureCalendar().startDayOfYear = (ensureCalendar().startDayOfYear + day - worldNow().dayOfYear + DAYS_PER_YEAR) % DAYS_PER_YEAR; ensureCalendar().epoch -= ((hour - worldNow().hour + 24) % 24) / 24 * WORLD_DAY_MS;
     while (C.now < 15000) await C.go(50); window.__done = 0; (async () => { await free(60); await __prepare(prep, wait, __put, { fresh });

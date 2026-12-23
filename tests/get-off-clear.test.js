@@ -70,3 +70,27 @@ describe('the e-scooter at its dock', () => {
     assert.equal(r, '[true,false]');
   });
 });
+
+describe('down on to a seat in LA: the clip carries him there', () => {
+  it('his place is the seat at once, and he is drawn from where he stood to it, no more than 20 cm a frame', () => {
+    const run = loadReal();
+    const r = JSON.parse(run(`(() => { const D = KELO_CLIPS.sitDown, C = keloClip, out = []; keloGroup = new THREE.Group(); C.last = new THREE.Vector3(0, 0, 0); C.lastRot = { x: 0, y: 0, z: 0 }; C.root.cap = true; C.root.siteX = C.root.siteZ = 0;
+      const vals = new Float64Array(KELO_CLIP_CHANNELS.length), mask = new Uint8Array(KELO_CLIP_CHANNELS.length);
+      for (let t = 0; t <= D.d; t += 1 / 30) { mask.fill(0); keloClipSample(D, t, false, vals, mask); C.ch = { root: vals[KELO_CLIP_CHANNELS.indexOf('root')] }; keloGroup.position.set(1.5, -0.1, 0); keloGroup.rotation.set(0, 0, 0); keloClipRoot(1 / 30); out.push(keloGroup.position.x); }
+      return JSON.stringify(out); })()`));
+    assert.ok(Math.abs(r[0]) < 0.02, `he starts where he stood: ${r[0]}`); assert.ok(Math.abs(r[r.length - 1] - 1.5) < 0.02, `and ends on the seat: ${r[r.length - 1]}`);
+    for (let i = 1; i < r.length; i++) assert.ok(Math.abs(r[i] - r[i - 1]) < 0.32, `${(Math.abs(r[i] - r[i - 1]) / 1.6 * 100).toFixed(0)} cm in a frame`);
+  });
+});
+
+describe('a vehicle just made beside him', () => {
+  it('is in the list of what is solid within a second, one far off is left to the round', () => {
+    const run = loadReal();
+    const r = JSON.parse(run(`(() => { scene = new THREE.Scene(); keloGroup = new THREE.Group(); solid.pass = 3; for (const k in vehicleMeshes) delete vehicleMeshes[k];
+      const make = x => { const g = new THREE.Group(); for (let i = 0; i < 60; i++) { const o = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.5, 0.2), new THREE.MeshBasicMaterial()); o.position.set(i * 0.05, 0.8, 0); g.add(o); } g.position.x = x; scene.add(g); return g; };
+      const near = vehicleMeshes.a = make(4), far = vehicleMeshes.b = make(90); for (let i = 0; i < 30; i++) solidNewFrame();
+      const n = g => g.children.filter(o => solid.recs.has(o)).length, was = [n(near), n(far), solidNear(3.9, 0.4, -0.5, 7, 1.6, 0.5).length]; near.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial())); for (let i = 0; i < 4; i++) solidNewFrame();
+      return JSON.stringify([...was, n(near)]); })()`));
+    assert.deepEqual(r, [60, 0, 60, 61]);
+  });
+});

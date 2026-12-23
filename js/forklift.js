@@ -2617,7 +2617,8 @@ function flRoadPoses(v, startPose, fromW, toW, endAxleLocal, endRy, hit, prep) {
         for (let i = 0; i < stops.length - 1; i++) {
           const r = flRoadRoute(v, stops[i], stops[i + 1]);
           if (!r) return { fail: 'no road route for the forklift' };
-          pts.push(...r.slice(1));
+          // (every point: the way begins at its first bend, not where the truck stands. Without that one it cut the Workshop's corner)
+          pts.push(...r);
         }
         const local = [...pts.map(q => ({ x: q.x - S.x, z: q.z - S.z })), endAxleLocal];
         const res = flPosesAlong(startPose, local, endRy, hit);

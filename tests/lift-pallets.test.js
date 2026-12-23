@@ -74,6 +74,16 @@ describe('Pallets upstairs in the Workshop (BUG-159)', () => {
     assert.deepEqual(r, ['move', 'up machine parts 2']);
   });
 
+  it('the way the planner gives begins at its first bend: the truck goes by that one too, not across the corner behind it', () => {
+    const r = J(`(() => {
+      const S = WORKSHOP_SITE, find = flRoadRoute, W = q => ({ x: S.x + flAxle(q).x, z: S.z + flAxle(q).z }), a = flSnap({ x: 6, z: 11.7 }, Math.PI), b = flSnap({ x: -20, z: 1 }, Math.PI / 2);
+      const bend = { x: S.x - 10, z: W(a).z }; flRoadRoute = (v, p, q) => [bend, q];
+      const way = flRoadPoses({ id: 'x' }, a, W(a), W(b), flAxle(b), Math.PI / 2, () => null, null); flRoadRoute = find;
+      return { fail: way.fail || null, by: Math.min(...way.poses.map(q => Math.hypot(W(q).x - bend.x, W(q).z - bend.z))) };
+    })()`);
+    assert.equal(r.fail, null); assert.ok(r.by < 0.05, `${r.by} from the bend`);
+  });
+
   it('the lift\'s cross beam is higher than the forklift', () => {
     const r = J(`(() => { const b = new THREE.Box3().setFromObject(forkliftModel()); const hits = new THREE.Raycaster(new THREE.Vector3(WS_LIFT.x + wsGroup.position.x, wsGroup.position.y + WS_F3 + 0.1, wsGroup.position.z + WS_LIFT.z - (WS_LIFT.d / 2 - 0.2)), new THREE.Vector3(0, 1, 0)); wsGroup.updateMatrixWorld(true); const h = hits.intersectObject(wsGroup, true).find(x => x.distance > 0.5); return { top: b.max.y, beam: h ? h.distance + 0.1 : 99 }; })()`);
     assert.ok(r.beam > r.top + 0.1, `beam ${r.beam.toFixed(2)}, truck ${r.top.toFixed(2)}`);

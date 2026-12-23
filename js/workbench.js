@@ -43,15 +43,16 @@ function buildWorkBench3D() {
       g.position.set(c.x, c.y - WORK_BENCH.top, c.z);
       const std = (color, roughness = 0.75, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
       const fin = (m, k) => { if (typeof finishMaterial === 'function') finishMaterial(m, k); return m; };
-      const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, parent = g) => {
+      const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, parent = null) => {
         const m = new THREE.Mesh(geo, mat);
         m.position.set(x, y, z);
         m.rotation.set(rx, ry, rz);
         m.castShadow = true;
         m.receiveShadow = true;
-        parent.add(m);
+        (parent || into).add(m);
         return m;
       };
+      let into = g;
       const box = (w, h, d, mat, x, y, z, rx, ry, rz, parent) => add(new THREE.BoxGeometry(w, h, d), mat, x, y, z, rx, ry, rz, parent);
       const cyl = (r1, r2, h, mat, x, y, z, rx, ry, rz) => add(new THREE.CylinderGeometry(r1, r2, h, 10), mat, x, y, z, rx, ry, rz);
       const maple = fin(std(0xc89b62, 0.6), 'wood');
@@ -59,6 +60,8 @@ function buildWorkBench3D() {
       const darkWood = fin(std(0x6b4a2b, 0.8), 'wood');
       const steel = std(0x5d6166, 0.4, 0.8);
       const T = WORK_BENCH.top;
+      // (plain shapes until the modelled bench with its real tools has loaded: tools/blender/workshop/work_bench.py)
+      const plain = into = new THREE.Group(); g.add(plain);
       // Thick laminated top (strips) with a front apron
       for (let i = 0; i < 7; i++) box(2.2, 0.09, 0.115, i % 2 ? maple : beech, 0, T - 0.045, -0.35 + i * 0.117);
       box(2.2, 0.12, 0.05, beech, 0, T - 0.1, 0.43);
@@ -79,7 +82,7 @@ function buildWorkBench3D() {
       cyl(0.01, 0.01, 0.3, steel, -0.75, T - 0.08, 0.63, 0, 0, Math.PI / 2);
       [-0.15, 0.15].forEach(x => add(new THREE.SphereGeometry(0.02, 8, 6), darkWood, -0.75 + x, T - 0.08, 0.63));
       vise.position.set(-0.75, T - 0.04, 0.45);
-      g.add(vise);
+      plain.add(vise);
       // A board held in the vise
       box(0.5, 0.025, 0.12, maple, -0.75, T + 0.035, 0.47, 0, 0, 0);
       // Tool board at the back with a hand saw, claw hammer, try square, chisels and a mallet
@@ -89,7 +92,7 @@ function buildWorkBench3D() {
       add(new THREE.BoxGeometry(0.45, 0.11, 0.004), std(0xc0c4c8, 0.3, 0.9), 0, 0, 0, 0, 0, 0, saw);
       add(new THREE.BoxGeometry(0.1, 0.1, 0.025), std(0x9a3412, 0.6), 0.26, 0.02, 0, 0, 0, 0, saw);
       saw.position.set(-0.55, T + 0.5, -0.41);
-      g.add(saw);
+      plain.add(saw);
       box(0.03, 0.26, 0.03, std(0x6e4b2a, 0.8), -0.1, T + 0.45, -0.41);
       box(0.12, 0.035, 0.035, steel, -0.1, T + 0.6, -0.41);
       box(0.22, 0.02, 0.01, steel, 0.2, T + 0.62, -0.41);
@@ -108,19 +111,18 @@ function buildWorkBench3D() {
       box(2.1, 0.008, 0.024, steel, 0, T + 0.002, 0.14);
       box(1.8, 0.004, 0.028, std(0xfacc15, 0.4), 0, T + 0.002, 0.38);
       [-0.8, -0.2, 0.4].forEach(bx => cyl(0.016, 0.016, 0.035, brass, bx, T + 0.016, 0.33));
+      into = g;
       // Overhead LED shop-light bar mounted over the pegboard
       const ledBar = box(1.9, 0.04, 0.12, std(0x334155, 0.4, 0.6), 0, T + 0.94, -0.34);
       const ledGlow = new THREE.MeshStandardMaterial({ color: 0xf8fafc, emissive: 0xe0f2fe, emissiveIntensity: 1.3 });
       box(1.82, 0.015, 0.08, ledGlow, 0, T + 0.915, -0.34).castShadow = false;
       [-0.85, 0.85].forEach(lx => box(0.04, 0.16, 0.14, std(0x334155, 0.4, 0.6), lx, T + 0.86, -0.38));
-      // Cordless drill + charger dock on the right side of the bench
-      box(0.16, 0.04, 0.14, std(0x111827, 0.5), 0.88, T + 0.02, -0.22);
-      box(0.06, 0.14, 0.13, std(0x0284c7, 0.4), 0.88, T + 0.11, -0.22);
       // (the drill press, the band saw and the tube machines stand on their own steel bench beside it: js/benchtools.js, js/metalbench.js)
       if (typeof benchMachinesBuild === 'function') benchMachinesBuild(g);
+      if (typeof metalGlb === 'function') metalGlb('work-bench', src => { const m = new THREE.Group(); m.scale.setScalar(WOOD_U); metalDress(m, src, 'work_bench'); g.add(m); g.remove(plain); plain.traverse(o => { if (o.geometry) o.geometry.dispose(); }); });
       // Red/black shop vac tucked under the left end
-      cyl(0.16, 0.16, 0.36, std(0xb91c1c, 0.45), -0.68, 0.18, 0.05);
-      cyl(0.17, 0.16, 0.08, std(0x111827, 0.6), -0.68, 0.38, 0.05);
+      cyl(0.16, 0.16, 0.36, std(0xb91c1c, 0.45), -0.78, 0.445, 0.05);   // (on the shelf: it stood half through it)
+      cyl(0.17, 0.16, 0.08, std(0x111827, 0.6), -0.78, 0.645, 0.05);
       const dust = add(new THREE.CircleGeometry(0.9, 20), new THREE.MeshStandardMaterial({ color: 0xe4c896, roughness: 1, transparent: true, opacity: 0.55, depthWrite: false }), 0.1, 0.012, 0.35, -Math.PI / 2, 0, 0);
       dust.scale.set(1.6, 0.8, 1);
       dust.castShadow = false;

@@ -183,6 +183,15 @@ const LOOK_BUMP_OK = (function lookPatchBump() {
       C.bumpmap_pars_fragment = C.bumpmap_pars_fragment.replace(line, 'vec3 keloN = abs( fDet ) * surf_norm - vGrad;\n\t\treturn dot( keloN, keloN ) > 0.0 ? normalize( keloN ) : surf_norm;');
       return true;
     })();
+// The sun's shadow edge: three.js turns its five samples by chance from pixel to pixel. Where the sun only grazes a side the edge is
+// stretched over many pixels, and that showed as a grainy, ragged border (BUG-339). The same five for every pixel: each is already
+// the mean of four texels, and they lie close enough together to run into one another.
+const LOOK_SHADOW_OK = (function lookPatchShadowGrain() {
+      const C = THREE.ShaderChunk, line = 'float phi = interleavedGradientNoise( gl_FragCoord.xy ) * PI2;', S = C.shadowmap_pars_fragment || '', i = S.indexOf('float getShadow('), j = S.indexOf(line, i);
+      if (i < 0 || j < 0) return false;
+      C.shadowmap_pars_fragment = S.slice(0, j) + 'const float phi = 0.45;' + S.slice(j + line.length);
+      return true;
+    })();
 let lookMistShown = 0;
 function lookSyncFog(dt) {
       const f = scene && scene.fog;

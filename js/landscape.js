@@ -371,15 +371,8 @@ function treeWood(heightM) {
       const solid = FIREWOOD_FORM * Math.PI / 4 * D * D * H * FIREWOOD_LIMBS, stacked = solid * FIREWOOD_STACK;
       return { heightM: H, dbhM: D, solidM3: solid, stackedM3: stacked, loads: H > 0 ? Math.max(1, Math.round(stacked / FIREWOOD_LOAD_M3)) : 0 };
     }
-// How long it takes, by hand (my estimates, not figures from a published source): felling a valley tree with an
-// axe about 20 minutes; bucking it into rounds and splitting them with an axe about 25 minutes a load (hand
-// splitting runs roughly 0.3-0.5 m³ of stacked wood an hour for a fit worker; bucking with an axe is slower than
-// a saw). Build work goes at a tenth of real time, counted on the world clock (js/worldclock.js WORLD_DAY_MS).
-// Hand work at its real length on the world clock (job times, docs/JOB_TIMES.md: firewood.fell, firewood.split.load)
-const CHOP_FELL_REAL_MIN = 20, CHOP_SPLIT_REAL_MIN_PER_LOAD = 25, CHOP_BUILD_TIME_FACTOR = 1;
-function chopWorldMinuteMs() { return (typeof WORLD_DAY_MS === 'number' ? WORLD_DAY_MS : 12 * 3600000) / 1440; }
-// Real minutes of hand work as the milliseconds he spends on it (a tenth of real, in world time)
-function chopWorkMs(realMinutes) { return Math.max(0, realMinutes) * CHOP_BUILD_TIME_FACTOR * chopWorldMinuteMs(); }
+// How long it takes: the one table of job times (js/jobtimes.js firewood.fell, firewood.split.load). It had numbers of its own
+// here, 20 minutes to fell and 25 a load, and a small tree took him 45 game minutes against 5 at the lathe (BUG-363)
 // He works for `ms` with his pose and a tick each step (no bare wait: he is at it the whole time)
 async function chopWorkFor(ms, pose, onStep) {
       const end = Date.now() + ms;
@@ -444,7 +437,7 @@ async function workFirewoodPileOnce(pile) {
       while (pile.unsplit > 0) {   // (never below 0)
         state.speechBubble = `Splitting load ${pile.split + 1} of ${pile.split + pile.unsplit}...`;
         renderAllUI();
-        await chopWorkFor(chopWorkMs(CHOP_SPLIT_REAL_MIN_PER_LOAD), 'digging', k => { if (typeof splitStroke === 'function') splitStroke(k); }); // (js/breakage.js)
+        await chopWorkFor(jobMs('firewood.split.load'), 'digging', k => { if (typeof splitStroke === 'function') splitStroke(k); }); // (js/breakage.js)
         if (pile.unsplit <= 0 || !arrivedAt(atPile)) break;
         pile.unsplit--; pile.split++;
         saveFirewoodPiles();
@@ -557,7 +550,7 @@ async function chopTree(x = state.botPos.x, z = state.botPos.z, why = '', origin
         state.microPose = 'digging';
         renderAllUI();
         // the axe strokes: the tree shudders with each one, for as long as felling it takes
-        await chopWorkFor(chopWorkMs(CHOP_FELL_REAL_MIN), 'digging', i => { tree.group.rotation.z = (i % 2 ? 0.03 : -0.03); });
+        await chopWorkFor(jobMs('firewood.fell'), 'digging', i => { tree.group.rotation.z = (i % 2 ? 0.03 : -0.03); });
         tree.group.rotation.z = 0;
         if (!atJobSpot(stump)) return false;
         state.microPose = 'normal';

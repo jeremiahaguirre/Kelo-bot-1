@@ -13,6 +13,7 @@ const http = require('http'), fs = require('fs'), path = require('path');
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf('--' + n); return i < 0 ? d : (args[i + 1] && !args[i + 1].startsWith('--') ? args[i + 1] : true); };
 const ROOT = path.resolve(opt('site', path.join(__dirname, '..', '_site'))), GFX = opt('graphics', 'fast');
+require('./perf-lib.cjs').levelOf(GFX);   // (an unknown name is refused, not played as balanced)
 const [VW, VH] = String(opt('size', '320x180')).split('x').map(Number), SHOTS = opt('shots', null), OUT = opt('out', null);
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.glb': 'model/gltf-binary', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.ktx2': 'image/ktx2' };
 const server = http.createServer((req, res) => {

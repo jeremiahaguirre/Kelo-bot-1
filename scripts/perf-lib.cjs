@@ -21,9 +21,16 @@ function glCounts(o) {
   // (a batch, THREE.BatchedMesh, is one draw call with a list)
   const ge = pr.getExtension; pr.getExtension = function (n) { const x = ge.call(this, n); if (x && /multi_draw/i.test(n) && !x.kept) { x.kept = true; for (const m of ['multiDrawElementsWEBGL', 'multiDrawArraysWEBGL']) { const f = x[m].bind(x); x[m] = (...a) => { const c = m === 'multiDrawElementsWEBGL' ? [a[1], a[2], a[6]] : [a[3], a[4], a[5]]; let t = 0; for (let i = 0; i < c[2]; i++) t += c[0][c[1] + i]; if (window.__draw) window.__draw(t / 3); if (!window.__nodraw) f(...a); }; } } return x; };
 }
+// The game's graphics levels by the names it knows them by; any other name is refused: the game takes no notice of it and starts on balanced, and the
+// numbers were then written down as Low (BUG-437)
+const LEVELS = { fast: 'Low', balanced: 'Medium', high: 'High' };
+function levelOf(level) {
+  if (level === undefined || Object.hasOwn(LEVELS, level)) return level;
+  throw new Error(`"${level}" is no graphics level: ${Object.entries(LEVELS).map(([k, v]) => `${k} (the menu's ${v})`).join(', ')}`);
+}
 // opts: browser (one already open), init (a function run in the page before the game), level, nodraw (GL draws only counted), width/height, seed (Math.random seeded)
 async function boot(srv, opts = {}) {
-  if (opts.level && !['fast', 'balanced', 'high'].includes(opts.level)) throw new Error(`no graphics level "${opts.level}": fast (Low in talk), balanced or high`);   // (the game falls back to Balanced without a word)
+  levelOf(opts.level);
   const base = `http://127.0.0.1:${srv.address().port}`;
   const browser = opts.browser || await chromium.launch();
   const page = await (await browser.newContext({ viewport: { width: opts.width || 1280, height: opts.height || 720 } })).newPage();
@@ -85,4 +92,4 @@ async function holdArea(page, name) {
     return p;
   }, name);
 }
-module.exports = { serve, boot, holdArea, glCounts };
+module.exports = { serve, boot, holdArea, glCounts, levelOf, LEVELS };

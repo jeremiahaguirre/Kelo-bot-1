@@ -36,7 +36,7 @@ function groundKindAt(x, z, y) {
       }
       const dock = typeof dockDeckTopAt === 'function' ? dockDeckTopAt(x, z) : null;
       if (dock !== null && (y === undefined || y > dock - 0.3)) return 'wood';
-      if (typeof inSnow === 'function' && inSnow({ x, z })) return 'snow';
+      if (typeof inSnow === 'function' && (inSnow({ x, z }) || snowFar({ x, z }))) return 'snow';
       const road = typeof keloRoadAt === 'function' ? keloRoadAt(x, z) : null;
       if (road) return GROUND_OF_ROAD[road.kind] || 'gravel';
       const c = typeof grassGroundColour === 'function' ? grassGroundColour(x, z, _groundC) : null;

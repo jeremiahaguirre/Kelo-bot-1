@@ -123,6 +123,10 @@ const SITE = {
   },
   // The gold vein he drills for: up the north-west foothills, just north of the quarry
   goldVein: { x: -240, z: -345 },
+  // Where he looks out over the valley: up the north slopes between the quarry and the runway field, the yards below him.
+  // roadEnd: where wheels stop for it (BUG-356), on the Quarry Haul Road near its end; he walks up from there. (Not Helipad
+  // Lane, about as near on the other side: that road is gone with the LA expansion on.)
+  overlook: { x: -136, z: -304, roadEnd: { x: -159, z: -145 } },
   // The balloon field: the open west meadow by the forest
   balloonField: { x: -100, z: -62, r: 30 },
   // The farm's candidate sites (each 200 m x 219 m, chosen and surveyed by him: js/farmland.js).

@@ -354,6 +354,7 @@ function rowboatModel() {
         blade.position.copy(B).addScaledVector(dir, ROWBOAT_BLADE.len / 2 - ROWBOAT_BLADE.lap);
         oar.add(blade);
         oar.userData.gripOffset = G.clone();
+        oar.userData.shaft = { tip: B.clone().addScaledVector(B.clone().sub(A).normalize(), ROWBOAT_BLADE.len - ROWBOAT_BLADE.lap), along: un.clone(), row: [O.outEnd + ROWBOAT_BLADE.len - ROWBOAT_BLADE.lap + G.length()] };   // (the blade's end, which way its handle is from there, and how far up it he holds it as he rows)
         // Shipped (parked): drawn in through the oarlock and laid fore and aft on the thwarts, blade aft, so the oars stay
         // inside the hull and clear of the next boat at the dock (rowboatOarPose; at the oarlock again when he rows)
         const tip = B.clone().addScaledVector(dir, ROWBOAT_BLADE.len - ROWBOAT_BLADE.lap), L = tip.distanceTo(A);
@@ -450,6 +451,10 @@ function paddleCanoeAxes() {
       const width = dir.clone().cross(new THREE.Vector3(1, 0, 0)).normalize(), thick = width.clone().cross(dir).normalize();
       return { dir, width, thick };
     }
+// Where his hands hold a paddle, in its own frame: two points that go with it, for js/kelo-clips.js keloClipRideReach
+function paddleGrips(paddle, l, r) {
+      [['gripL', l], ['gripR', r]].forEach(([k, p]) => { const g = at(new THREE.Object3D(), ...p); g.userData.gripOffset = new THREE.Vector3(); paddle.add(g); paddle.userData[k] = g; });
+    }
 function canoeBoatModel() {
       const D = CANOE_DIM, b = group();
       const geo = paddleHullGeometry(D);
@@ -476,12 +481,17 @@ function canoeBoatModel() {
       paddle.add(rod([0, 0, 0], [D.paddle - D.blade + 0.02, 0, 0], 0.015, wood));
       paddle.add(rod([0, 0, -0.06], [0, 0, 0.06], 0.016, wood));
       paddle.add(at(mesh(new THREE.BoxGeometry(D.blade, 0.012, D.bladeW), wood), D.paddle - D.blade / 2, 0, 0));
-      paddle.userData.restPos = paddle.position.clone();
+      // (held a hand lower than it is built: its grip was before his face)
+      paddle.userData.builtPos = paddle.position.clone();
+      paddle.userData.restPos = paddle.position.clone().add(new THREE.Vector3(0, -0.1, 0.02));
       paddle.userData.restQuat = paddle.quaternion.clone();
-      // stowed: laid fore and aft on the floor ahead of his seat, blade forward and flat
-      // (shaft and grip on the floor, one edge of the blade down: as it comes to rest, tests/vehicle-rest.test.js)
-      paddle.userData.stowQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.092, 0, -0.002, 'ZYX'));
-      paddle.userData.stowPos = new THREE.Vector3(D.seatX + 0.35, D.floorY + 0.0162, 0.12);
+      // stowed: beside his knee, its grip on the edge of his seat and its blade on the floor ahead (flat on the floor the grip
+      // was out of his reach)
+      // (as it comes to rest on the two, tests/vehicle-rest.test.js)
+      paddle.userData.stowQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -0.1309));
+      paddle.userData.stowPos = new THREE.Vector3(D.seatX + 0.1, 0.2636, -0.2);
+      paddle.userData.shaft = { tip: new THREE.Vector3(D.paddle, 0, 0), along: new THREE.Vector3(-1, 0, 0), row: [D.paddle - 0.42, D.paddle - 0.02] };
+      paddleGrips(paddle, [0.02, 0, 0], [0.42, 0, 0]);   // (his left hand on the T-grip, his right on the shaft above the blade)
       b.add(paddle);
       b.scale.setScalar(1.6);
       rowboatOarPose({ paddle }, true);
@@ -521,12 +531,12 @@ function kayakBoatModel() {
       paddle.add(rod([0, 0, -D.paddle / 2 + D.blade - 0.02], [0, 0, D.paddle / 2 - D.blade + 0.02], 0.016, wood));
       [-1, 1].forEach(s => paddle.add(at(mesh(new THREE.BoxGeometry(0.012, D.bladeW, D.blade), 0xfacc15), 0, 0, s * (D.paddle - D.blade) / 2)));
       paddle.userData.restPos = paddle.position.clone();
-      // stowed: fore and aft, its shaft on the coaming behind the seat, the front blade down on the deck, as it comes to rest
-      // (tests/vehicle-rest.test.js)
-      paddle.userData.stowQuat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -0.046)
-        .multiply(new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0))))
-        .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), 0.528));
-      paddle.userData.stowPos = new THREE.Vector3(D.cockX, 0.3685, 0.12);
+      // stowed: fore and aft beside the cockpit, its shaft on the coaming, as it comes to rest (tests/vehicle-rest.test.js)
+      paddle.userData.stowQuat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), 0.0046)
+        .multiply(new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0))));
+      paddle.userData.stowPos = new THREE.Vector3(D.cockX, 0.3109, -0.24);   // (on the side he takes it up on: over from the other it went through his waist)
+      paddle.userData.shaft = { tip: new THREE.Vector3(0, 0, -D.paddle / 2), along: new THREE.Vector3(0, 0, 1), row: [D.paddle / 2 - 0.3, D.paddle / 2 + 0.3] };
+      paddleGrips(paddle, [0, 0, 0.3], [0, 0, -0.3]);   // (either side of the middle, a little more than his shoulders)
       b.add(paddle);
       b.scale.setScalar(1.6);
       rowboatOarPose({ paddle }, true);

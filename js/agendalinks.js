@@ -10,6 +10,8 @@
 // he was on is paused and resumed afterwards, and builds tasks from what older saves were in the middle of.
 
 const agendaReSource = escapeRegExp;
+// "a bridge", "an okanagan lighthouse"
+function aThing(s) { return (/^[aeiou]/i.test(s) ? 'an ' : 'a ') + s; }
 function agendaPlainAsk(s) { return String(s || '').replace(/^(an?|some|the)\s+/i, '').toLowerCase(); }
 
 // --- Interruptions -----------------------------------------------------------------------------------
@@ -41,7 +43,7 @@ function agendaProjectWants(plan) {
 function agendaTrackProject(p, quiet = false) {
       const plan = p && planFor(p.key);
       if (!plan || p.status !== 'gathering') return null;
-      const t = agendaAdd({ ref: 'project:' + p.id, kind: 'project', title: `Build a ${plan.name.toLowerCase()}`, emoji: plan.emoji,
+      const t = agendaAdd({ ref: 'project:' + p.id, kind: 'project', title: `Build ${aThing(plan.name.toLowerCase())}`, emoji: plan.emoji,
         why: 'A real thing from a real plan', steps: AGENDA_PROJECT_STEPS, step: 1, priority: 3, data: { projectId: p.id }, quiet });
       const wants = agendaProjectWants(plan);
       if (wants.length) agendaWait(t.id, { type: 'delivery', label: wants.map(w => agendaPlainAsk(w.ask)).slice(0, 4).join(', '), items: wants.map(w => w.re.source) }, quiet ? 'Waiting for the last of it.' : '');
@@ -92,7 +94,7 @@ if (typeof planFor === 'function') {
 function agendaTrackBuild(p, quiet = false) {
       if (!p || !p.bom || !['gathering', 'testing', 'complete'].includes(p.status)) return null;
       const steps = ['Research and write the parts list', ...p.bom.subs.map(s => `Build the ${String(s.name).toLowerCase()}`).slice(0, 14), 'Inspect and test it', 'Finish it'];
-      const t = agendaAdd({ ref: 'build:' + p.id, kind: 'build', title: `Build a ${String(p.bom.name).toLowerCase()}`, emoji: p.bom.emoji || '🛠️',
+      const t = agendaAdd({ ref: 'build:' + p.id, kind: 'build', title: `Build ${aThing(String(p.bom.name).toLowerCase())}`, emoji: p.bom.emoji || '🛠️',
         why: String(p.why || '').slice(0, 160), steps, step: 1, priority: 3, data: { buildId: p.id }, quiet });
       agendaSyncBuild(t, p);
       return t;

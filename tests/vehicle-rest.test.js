@@ -22,7 +22,7 @@ function heights(T, top) {
   }
   return H;
 }
-for (const [file, build, top] of [['kayak.glb', 'kayakBoatModel()', 9], ['canoe.glb', 'canoeBoatModel()', 0.2]]) it(`${file}: the paddle laid down rests at two places`, () => {
+for (const [file, build, top] of [['kayak.glb', 'kayakBoatModel()', 9], ['canoe.glb', 'canoeBoatModel()', 9]]) it(`${file}: the paddle laid down rests at two places`, () => {
   const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/items3d.js', 'js/gearmodels.js'], { THREE: { ...THREE } });
   const pose = JSON.parse(runInCtx(ctx, `(() => { const d = ${build}.userData.paddle.userData; return JSON.stringify([d.stowPos.toArray(), d.stowQuat.toArray()]); })()`));
   const { boat, thing } = shapesOf(file, 'paddle'), H = heights(boat, top), M = new THREE.Matrix4().compose(new THREE.Vector3(...pose[0]), new THREE.Quaternion(...pose[1]), new THREE.Vector3(1, 1, 1)), on = []; let deepest = 0, sum = 0, n = 0;

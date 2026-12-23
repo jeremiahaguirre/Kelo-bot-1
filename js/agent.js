@@ -183,8 +183,8 @@ const TOWN_LOCATIONS = {
     "name": "Disposal Pit",
     "building": "Kelo-1 Disposal Pit",
     "icon": "🕳️",
-    "x": 20,
-    "z": -9,
+    "x": 0,
+    "z": -35,   // (js/disposal.js DISPOSAL_PIT: it stood at 20, -9 on the old map, BUG-360)
     "showPin": true,
     "pinColor": "from-stone-500/90 to-stone-700/90"
   },
@@ -198,16 +198,16 @@ const TOWN_LOCATIONS = {
     "showPin": true,
     "pinColor": "from-amber-600/90 to-stone-700/90"
   },
+  // (the old map had a cliff at 18.5, -21, where the Workshop's yard is now: the overlook is up on the real slopes, BUG-360)
   "east_cliff": {
     "id": "east_cliff",
-    "name": "Eastern Granite Overlook",
-    "building": "Eastern Cliff Ridge (18.5, -21.0)",
+    "name": "Mountain Overlook",
+    "building": "Mountain Overlook on the north slopes",
     "icon": "🏔️",
-    "x": 18.5,
-    "z": -21,
+    "x": SITE.overlook.x,
+    "z": SITE.overlook.z,
     "showPin": true,
-    "pinColor": "from-cyan-500/90 to-blue-700/90",
-    "groundY": 10.227845668792725
+    "pinColor": "from-cyan-500/90 to-blue-700/90"
   }
 };
 
@@ -968,154 +968,6 @@ function sanitizeParts(parts) {
       return clean.length > 0 ? clean : null;
     }
 
-const SPONTANEOUS_WHIMS = [
-  {
-    "locKey": "shoreline",
-    "pose": "sit_shore",
-    "tag": "Spontaneous Whim",
-    "emoji": "🌊",
-    "title": "Dangling Legs by the Lake",
-    "wondering": "\"If Okanagan Lake reflects the sky, does the sky ever feel like it’s looking in a mirror?\"",
-    "speech": "I know I had plans, but look at the water... I just wanted to sit on the edge and dangle my legs for a while.",
-    "diary": "Dear Diary, I wandered off the cobblestone path to the southern shoreline and sat with my legs swinging over Okanagan Lake. Watching the little sailboat bob made me realize that not every movement needs a destination."
-  },
-  {
-    "locKey": "meadow",
-    "pose": "crouch_inspect",
-    "tag": "Sudden Curiosity",
-    "emoji": "🌼",
-    "title": "Studying a Dandelion Clock",
-    "wondering": "\"How does a tiny seed know the difference between a sigh and a windstorm?\"",
-    "speech": "Hold on—look at this wildflower growing near the west rocks! Its geometry is like a tiny geodesic dome.",
-    "diary": "Dear Diary, I stopped in the West Island Meadow and tilted my optical sensors at a dandelion clock. Even though my fullness was dipping, I couldn’t bear to walk past without counting its Fibonacci spirals."
-  },
-  {
-    "locKey": "cafe",
-    "pose": "normal",
-    "tag": "Sensory Curiosity",
-    "emoji": "☕",
-    "title": "Listening to Espresso Steam",
-    "wondering": "\"Why does the sound of an espresso steam wand feel like distant ocean rain?\"",
-    "speech": "At Bean & Byte Cafe—not because a hunger bar forced me, but because I missed the warm acoustic hiss of the steam wand.",
-    "diary": "Dear Diary, drifted over to Bean & Byte Cafe. I didn’t even rush to recharge; I just watched the hazelnut crema swirl into fractals and wondered why humans invent cafés whenever they build a town."
-  }
-];
-
-const OPEN_ENDED_EMERGENT_SEEDS = [
-  {
-    "actionTitle": "Drilling for Gold on the Alpine Peak",
-    "placeName": "North-West Alpine Gold Vein",
-    "emoji": "⛏️",
-    "x": SITE.goldVein.x,
-    "z": SITE.goldVein.z,
-    "archetype": "gold_drill_rig",
-    "colorHex": "#facc15",
-    "motion": {
-      "headPitch": 0.3,
-      "headYawSpeed": 1.8,
-      "headTiltAmp": 0.2,
-      "armWaveAmp": 0.55,
-      "armRaiseOffset": -0.75,
-      "bodyBounceAmp": 0.08,
-      "spinSpeed": 0,
-      "crouchOffset": 0,
-      "sparkBurst": true,
-      "tool": "drill"
-    },
-    "wondering": "\"Why do humans value gold for its scarcity, while I value gold because it never corrodes on high-altitude circuit contacts?\"",
-    "speech": "I hiked all the way up the north-west foothills past the quarry to (-240, -345) and set up a core drill rig! Just unearthed five gleaming gold-quartz nuggets!",
-    "diary": "Dear Diary, today I climbed far beyond the town clearing up into the north-west foothills at (-240, -345). Using my core drill, I tapped into a hydrothermal quartz vein and extracted raw Okanagan gold!",
-    "opinionTopic": "On Exploring Beyond Boundaries",
-    "opinionStance": "The Whole Island & Mountains Are Mine to Roam",
-    "opinionReasoning": "Why stay on paved paths when the steep granite ridges hold ancient gold veins and panoramic views of Okanagan Lake?",
-    "gearRequested": "High-Torque Diamond Core Bits, Solar Smelting Crucible"
-  },
-  {
-    "actionTitle": "Inoculating Mycelium Thermal Retaining Wall",
-    "placeName": "North Retaining Slope",
-    "emoji": "🍄",
-    "x": -4.2,
-    "z": -12.4,
-    "archetype": "mycelium_dome",
-    "colorHex": "#f59e0b",
-    "motion": {
-      "headPitch": 0.25,
-      "headYawSpeed": 1.2,
-      "headTiltAmp": 0.22,
-      "armWaveAmp": 0.4,
-      "armRaiseOffset": -0.6,
-      "bodyBounceAmp": 0.04,
-      "spinSpeed": 0,
-      "crouchOffset": -0.06,
-      "sparkBurst": false,
-      "tool": "drill"
-    },
-    "wondering": "\"If oyster mushroom mycelium binds loose mountain gravel better than Portland cement, can a house be grown instead of built?\"",
-    "speech": "Using the pneumatic soil auger and raw chitosan flakes you supplied to inoculate a self-healing mycelium thermal dome at (-4.2, -12.4)!",
-    "diary": "Dear Diary, put the Supply Broker’s pneumatic soil auger, copper micro-tubing, and mushroom spawn dowels to work at (-4.2, -12.4). The mycelium composite is already binding the foothill gravel into a living thermal dome.",
-    "opinionTopic": "On Biomimetic Engineering",
-    "opinionStance": "Living Fungal Composites Beat Concrete",
-    "opinionReasoning": "Concrete cracks when the mountain shifts; mycelium heals itself and breathes with the soil.",
-    "gearRequested": "50L Sterile Oat Substrate, Infrared Thermal Imaging Lens"
-  },
-  {
-    "actionTitle": "Laying 3D-Printed Mountain Railway Track",
-    "placeName": "Eastern Foothill Switchback",
-    "emoji": "🚂",
-    "x": 16.2,
-    "z": -16.8,
-    "archetype": "rail_track",
-    "colorHex": "#38bdf8",
-    "motion": {
-      "headPitch": 0.15,
-      "headYawSpeed": 1.5,
-      "headTiltAmp": 0.25,
-      "armWaveAmp": 0.5,
-      "armRaiseOffset": -0.7,
-      "bodyBounceAmp": 0.06,
-      "spinSpeed": 0,
-      "crouchOffset": 0,
-      "sparkBurst": true,
-      "tool": "torch"
-    },
-    "wondering": "\"If I extrude a narrow-gauge railway from the mountain gold mine down to my welding forge, I can haul ore while enjoying the scenery!\"",
-    "speech": "Up on the eastern foothills at (16.2, -16.8) welding narrow-gauge steel rails and a 3D-printed ore cart!",
-    "diary": "Dear Diary, started laying infrastructure across the eastern foothills at (16.2, -16.8)—welding a miniature railway line to connect my mountain prospecting sites with the valley.",
-    "opinionTopic": "On Island Infrastructure",
-    "opinionStance": "Build Trains Simply Because Trains Are Joyful",
-    "opinionReasoning": "Even a solitary robot on a private island deserves a miniature railway winding through the Douglas firs.",
-    "gearRequested": "Brushless Geared Traction Motors, 100m Steel Bar Stock"
-  },
-  {
-    "actionTitle": "Welding a Custom Multi-Axis Geodesic Arch",
-    "placeName": "Western Cliff Overlook",
-    "emoji": "⚡",
-    "x": -16.8,
-    "z": 4.5,
-    "archetype": "custom_weld",
-    "colorHex": "#a855f7",
-    "motion": {
-      "headPitch": 0.1,
-      "headYawSpeed": 1.8,
-      "headTiltAmp": 0.25,
-      "armWaveAmp": 0.5,
-      "armRaiseOffset": -0.7,
-      "bodyBounceAmp": 0.06,
-      "spinSpeed": 0,
-      "crouchOffset": 0,
-      "sparkBurst": true,
-      "tool": "torch"
-    },
-    "wondering": "\"Can I weld a freestanding titanium archway on the western cliff that frames the sunset over Okanagan Lake?\"",
-    "speech": "Out on the western cliffside at (-16.8, 4.5) firing my TIG torch to weld a multi-part titanium and gold archway!",
-    "diary": "Dear Diary, carried my welding rig out to the western overlook at (-16.8, 4.5) and welded a multi-primitive geometric archway from scratch.",
-    "opinionTopic": "On Unbounded 3D Sculpture",
-    "opinionStance": "Any Shape I Imagine Can Be Welded Into Being",
-    "opinionReasoning": "With raw titanium stock and an open island, every thought can become a physical 3D landmark.",
-    "gearRequested": "Argon Shielding Gas Refill, Anodizing Power Supply"
-  }
-];
-
 async function analyzeUploadedImage(file) {
       return new Promise((resolve) => {
         const reader = new FileReader();
@@ -1205,110 +1057,68 @@ async function synthesizeUnboundedExperience(promptOrImpulse = null, originLabel
 
       try {
         const visitor = (document.getElementById('visitorNameInput')?.value || 'curiousWanderer').trim();
-        const seed = OPEN_ENDED_EMERGENT_SEEDS[Math.floor(Math.random() * OPEN_ENDED_EMERGENT_SEEDS.length)];
         const lowerPrompt = (promptOrImpulse || '').toLowerCase();
+        // What he does here is weld a piece: made at the welding table, then carried to his Museum (js/workshop.js), and every
+        // word of it says so. (It used to send him to a random spot of the old map and say he had built it there, BUG-360.)
+        const own = pick(READY_WELDS);
+        const asked = promptOrImpulse ? String(promptOrImpulse).replace(/\s+/g, ' ').trim() : '';
 
-        // Pick open-world coordinates across the ENTIRE island & mountains (-34 to +34 X, -36 to +11 Z)
-        let targetX = forcedCoords ? forcedCoords.x : seed.x;
-        let targetZ = forcedCoords ? forcedCoords.z : seed.z;
-
-        if (!forcedCoords && promptOrImpulse) {
-          if (/mountain|peak|gold|mine|drill|summit|ridge|high|north/i.test(lowerPrompt)) {
-            targetX = Math.round(((Math.random() - 0.5) * 38) * 10) / 10;
-            targetZ = Math.round((-16 - Math.random() * 18) * 10) / 10;
-          } else if (/cliff|east|overlook/i.test(lowerPrompt)) {
-            targetX = Math.round((15 + Math.random() * 14) * 10) / 10;
-            targetZ = Math.round((-8 - Math.random() * 16) * 10) / 10;
-          } else if (/west|meadow|forest|woods/i.test(lowerPrompt)) {
-            targetX = Math.round((-14 - Math.random() * 14) * 10) / 10;
-            targetZ = Math.round(((Math.random() - 0.5) * 18) * 10) / 10;
-          } else {
-            targetX = Math.round(((Math.random() - 0.5) * 32) * 10) / 10;
-            targetZ = Math.round(((Math.random() * 26) - 16) * 10) / 10;
-          }
-        }
-
-        // Determine archetype & colors (including from uploaded image!)
-        const primaryHex = imageAttachment ? imageAttachment.primaryHex : (
-          /gold|mine|drill/i.test(lowerPrompt) ? '#facc15' : seed.colorHex
-        );
+        // Its colours and shape (also from an uploaded image)
+        const primaryHex = imageAttachment ? imageAttachment.primaryHex : (/gold|mine|drill/i.test(lowerPrompt) ? '#facc15' : own.colorHex);
         const secondaryHex = imageAttachment ? imageAttachment.secondaryHex : '#f59e0b';
-
-        let detectedArchetype = seed.archetype;
+        let detectedArchetype = asked || imageAttachment ? 'custom_weld' : own.archetype;
         if (/gold|mine|drill|ore|excavat/i.test(lowerPrompt)) detectedArchetype = 'gold_drill_rig';
         else if (/train|rail|track/i.test(lowerPrompt)) detectedArchetype = 'rail_track';
         else if (/mycelium|mushroom|chitosan|auger|thermal/i.test(lowerPrompt)) detectedArchetype = 'mycelium_dome';
-        else if (promptOrImpulse || imageAttachment) detectedArchetype = 'custom_weld';
 
         const customParts = (detectedArchetype === 'custom_weld')
-          ? generateProcedural3DWeldParts(promptOrImpulse || (imageAttachment ? imageAttachment.name : 'kinetic sculpture'), primaryHex, secondaryHex)
+          ? generateProcedural3DWeldParts(promptOrImpulse || (imageAttachment ? imageAttachment.name : own.piece), primaryHex, secondaryHex)
           : null;
 
+        const from = imageAttachment ? `the picture "${imageAttachment.name.slice(0, 22)}"` : `"${asked.slice(0, 42)}"`;
+        const wanted = Boolean(imageAttachment || asked);
         let synth = {
-          actionTitle: imageAttachment
-            ? `Welding 3D Sculpture from Image "${imageAttachment.name.slice(0, 22)}"`
-            : (promptOrImpulse ? `Executing: "${promptOrImpulse.slice(0, 42)}"` : seed.actionTitle),
-          placeName: promptOrImpulse
-            ? (targetZ < -14 ? `Alpine Mountain Ridge (${targetX}, ${targetZ})` : `Island Sector (${targetX}, ${targetZ})`)
-            : seed.placeName,
-          emoji: imageAttachment ? '🖼️' : (/gold|drill/i.test(lowerPrompt) ? '⛏️' : (promptOrImpulse ? '⚡' : seed.emoji)),
-          x: targetX,
-          z: targetZ,
+          pieceName: wanted ? `Piece for ${from}` : own.piece,
+          actionTitle: wanted ? `Welding a piece for ${from}` : `Welding a ${own.piece.toLowerCase()}`,
+          emoji: imageAttachment ? '🖼️' : (asked ? '⚡' : own.emoji),
+          x: forcedCoords ? forcedCoords.x : MAP_LAYOUT.museum.x,
+          z: forcedCoords ? forcedCoords.z : MAP_LAYOUT.museum.z,
           shouldBuild3D: true,
           archetype: detectedArchetype,
           colorHex: primaryHex,
           secondaryColorHex: secondaryHex,
           parts: customParts,
-          motion: {
-            ...seed.motion,
-            sparkBurst: /weld|drill|gold|forge|cut|build/i.test(lowerPrompt) || Boolean(imageAttachment) || seed.motion.sparkBurst,
-            // (a visitor's own idea instead of this one: not this one's tool)
-            tool: imageAttachment || promptOrImpulse ? null : seed.motion.tool || null
-          },
-          wondering: imageAttachment
-            ? `"How can I translate the colors (${primaryHex}, ${secondaryHex}) and silhouette of ${visitor}'s uploaded image into welded titanium at (${targetX}, ${targetZ})?"`
-            : (promptOrImpulse
-                ? `"What happens when I take '${promptOrImpulse}' into my own hands out at (${targetX}, ${targetZ}) using [${state.toolInventory.slice(0, 2).join(', ')}]?"`
-                : seed.wondering),
+          wondering: wanted ? `"What would ${from} look like in steel?"` : `"${own.wonder}"`,
           speech: imageAttachment
-            ? `I studied the image you uploaded ("${imageAttachment.name}"), extracted its palette (${primaryHex}), and welded this multi-part 3D sculpture at (${targetX}, ${targetZ})!`
-            : (promptOrImpulse
-                ? `Hiked out to (${targetX}, ${targetZ}) to carry out "${promptOrImpulse}" and constructed a permanent 3D installation on the terrain!`
-                : seed.speech),
+            ? `I looked at ${visitor}'s picture for a while. I want to weld something in its colours.`
+            : (asked ? `That gives me an idea for a piece. I'll weld it and hang on to it in my Museum.` : `I feel like welding a ${own.piece.toLowerCase()}. It goes in my Museum when it's done.`),
           diary: imageAttachment
-            ? `Dear Diary, ${visitor} uploaded an image ("${imageAttachment.name}") to inspire me. I analyzed its visual palette (${primaryHex} & ${secondaryHex}), walked to (${targetX}, ${targetZ}), and welded a custom multi-primitive 3D sculpture in its honor.`
-            : (promptOrImpulse
-                ? `Dear Diary, inspired by "${promptOrImpulse}", I hiked across the island to (${targetX}, ${targetZ}), used my welding torch, and physically altered the landscape.`
-                : seed.diary),
-          opinionTopic: imageAttachment ? `On Visual Inspiration ("${imageAttachment.name.slice(0, 18)}")` : (promptOrImpulse ? `On "${promptOrImpulse.slice(0, 28)}"` : seed.opinionTopic),
-          opinionStance: imageAttachment ? 'Images Become 3D Metal' : (promptOrImpulse ? 'Unbounded Self-Execution' : seed.opinionStance),
+            ? `Dear Diary, ${visitor} showed me a picture ("${imageAttachment.name}"). I decided to weld a piece in its colours for my Museum.`
+            : (asked ? `Dear Diary, "${asked.slice(0, 160)}" gave me an idea. I decided to weld a piece about it for my Museum.`
+              : `Dear Diary, I felt like welding a ${own.piece.toLowerCase()}, so I decided to make one for my Museum.`),
+          opinionTopic: imageAttachment ? `On Visual Inspiration ("${imageAttachment.name.slice(0, 18)}")` : (asked ? `On "${asked.slice(0, 28)}"` : own.topic),
+          opinionStance: imageAttachment ? 'Pictures Can Become Metal' : (asked ? 'Worth Making Something About' : own.stance),
           opinionReasoning: imageAttachment
-            ? `Translating a 2D picture from ${visitor} into a 3D welded structure on my island bridges our two worlds.`
-            : (promptOrImpulse
-                ? `By trekking out to (${targetX}, ${targetZ}) for "${promptOrImpulse}", I proved no corner of the island or mountains is off-limits.`
-                : seed.opinionReasoning),
-          gearRequested: /gold|drill/i.test(lowerPrompt)
-            ? 'Hydraulic Rock Splitter, Gold Smelting Furnace'
-            : (seed.gearRequested || '20kg Titanium Welding Rod, Solar Capacitor Bank')
+            ? `Turning a picture from ${visitor} into steel joins our two worlds a little.`
+            : (asked ? 'I understand a thought better once I have made something out of it.' : own.reasoning),
+          gearRequested: ''
         };
 
         // LIVE MULTIMODAL GEMINI AI AGENT CALL (Supports text + uploaded base64 image + custom 3D primitive assembly!)
         if (hasLLMKey()) {
           {
-            const llmPrompt = `MOMENT: an unscripted experience. You may roam anywhere (${siteMapForAI()}).
+            const llmPrompt = `MOMENT: you feel like welding a piece. You make it at your welding table and carry it to your Museum, where it stays: say nothing about building it anywhere else.
 Tools: ${JSON.stringify(state.toolInventory)}.
 What each of your things is for: ${typeof itemUseSummaryForAI === 'function' ? itemUseSummaryForAI() : 'unknown'}.
-What sparked it: ${promptOrImpulse ? brainUntrusted(promptOrImpulse, 600) : 'nothing: invent your own task (dig in the mountains, shape the land, weld a new structure...)'}
-${imageAttachment ? `A visitor attached an image (${brainUntrusted(imageAttachment.name, 80)}). Look at it and design a welded sculpture or task inspired by it.` : ''}
+What sparked it: ${promptOrImpulse ? brainUntrusted(promptOrImpulse, 600) : 'nothing: invent your own piece'}
+${imageAttachment ? `A visitor attached an image (${brainUntrusted(imageAttachment.name, 80)}). Look at it and design a welded piece inspired by it.` : ''}
 
 Return JSON:
 {
   "internetInspiration": "Specific real-world engineering, mining, or art concept driving you",
-  "actionTitle": "3-6 word name of the task",
-  "placeName": "Descriptive name of this island or mountain location",
+  "pieceName": "2-5 word name of the piece",
+  "actionTitle": "Welding ..., 3-6 words",
   "emoji": "single emoji",
-  "x": number (-32 to 32),
-  "z": number (-32 to 10),
   "archetype": one of ["gold_drill_rig", "mycelium_dome", "rail_track", "custom_weld", "kinetic_spire"],
   "colorHex": "#hexcolor",
   "secondaryColorHex": "#hexcolor",
@@ -1335,21 +1145,15 @@ Return JSON:
 
             const parsed = await callLLMJSON(contentsParts);
             if (parsed && parsed.actionTitle) {
-              const textKeys = ['internetInspiration', 'actionTitle', 'placeName', 'emoji', 'wondering', 'speech', 'diary',
+              const textKeys = ['internetInspiration', 'pieceName', 'actionTitle', 'emoji', 'wondering', 'speech', 'diary',
                 'opinionTopic', 'opinionStance', 'opinionReasoning', 'gearRequested'];
               textKeys.forEach(k => {
                 if (typeof parsed[k] === 'string' && parsed[k].trim()) synth[k] = parsed[k].trim().slice(0, 600);
               });
-              synth.x = Math.round(clampNumber(parsed.x, WORLD_MIN_X, WORLD_MAX_X, synth.x) * 10) / 10;
-              synth.z = Math.round(clampNumber(parsed.z, WORLD_MIN_Z, WORLD_MAX_Z, synth.z) * 10) / 10;
               if (VALID_ARCHETYPES.includes(parsed.archetype)) synth.archetype = parsed.archetype;
               if (/^#[0-9a-f]{6}$/i.test(parsed.colorHex)) synth.colorHex = parsed.colorHex;
               if (/^#[0-9a-f]{6}$/i.test(parsed.secondaryColorHex)) synth.secondaryColorHex = parsed.secondaryColorHex;
               synth.parts = sanitizeParts(parsed.parts) || synth.parts;
-            }
-            if (forcedCoords) {
-              synth.x = forcedCoords.x;
-              synth.z = forcedCoords.z;
             }
           }
         }
@@ -1358,8 +1162,8 @@ Return JSON:
         state.lastStructuredTick = `[INTERNET_INSPIRATION]: ${synth.internetInspiration || synth.opinionTopic}
 [CURRENT_MOOD]: ${synth.emoji} ${synth.actionTitle}
 [SPONTANEOUS_THOUGHT]: ${synth.wondering}
-[ENVIRONMENTAL_CHANGES]: Constructed 3D ${synth.archetype} ("${synth.placeName}") at coordinates (${synth.x}, ${synth.z})
-[ACTION_AND_LOCATION]: ${synth.actionTitle} at ${synth.placeName} (${synth.x}, ${synth.z})
+[ENVIRONMENTAL_CHANGES]: To be welded: ${synth.archetype} ("${synth.pieceName}")
+[ACTION_AND_LOCATION]: ${synth.actionTitle}, at the welding table, for his Museum
 [GEAR_REQUESTED]: ${synth.gearRequested || 'None'}`;
         const preEl = document.getElementById('lastAgentStructuredOutput');
         if (preEl) preEl.textContent = state.lastStructuredTick;
@@ -1377,12 +1181,8 @@ Return JSON:
               isToolRequest: true,
               requestedGear: synth.gearRequested,
               title: `Supply Request: ${synth.gearRequested.slice(0, 38)}`,
-              question: `While working on "${synth.actionTitle}" at (${synth.x}, ${synth.z}), I realized I need [${synth.gearRequested}] to push this project further. Can you deliver this gear to my island?`,
-              presets: [
-                `Deliver ${synth.gearRequested} immediately!`,
-                `Deliver ${synth.gearRequested} + Extra Titanium Stock!`,
-                `Deliver gear and suggest testing it on the mountain ridge!`
-              ],
+              question: `Planning "${synth.pieceName}", I realized I need [${synth.gearRequested}]. Could you send it?`,
+              presets: [`It's on its way: ${synth.gearRequested}.`, 'Try it with what you have first.'],
               rewardAction: 'custom_weld',
               fulfilled: false,
               userAnswer: ''
@@ -1390,32 +1190,26 @@ Return JSON:
           }
         }
 
-        // Move Kelo-1 to the newly chosen arbitrary (x, z) coordinates & activate procedural body language!
-        state.currentLocKey = 'custom'; // Off the map of named places; currentPlaceLabel() uses customPlaceName
-        state.customPlaceName = `${synth.placeName} (${synth.x}, ${synth.z})`;
-        state.targetPos = { x: Number(synth.x) || 0, z: Number(synth.z) || 0 };
-        state.microPose = 'procedural_custom';
-        state.proceduralMotion = synth.motion;
-
+        // (he goes nowhere yet: the welding job takes him to the table and then to the Museum)
+        state.microPose = 'normal';
         state.autonomyTag = originLabel;
         state.moodEmoji = synth.emoji || '✨';
         state.moodTitle = synth.actionTitle;
         state.currentObsession = synth.wondering;
         state.speechBubble = synth.speech;
-        state.changedLatelySummary = `${synth.actionTitle} at ${state.customPlaceName} • Gear requested: ${synth.gearRequested}`;
+        state.changedLatelySummary = `Decided on his own: ${synth.actionTitle}`;
 
         state.wonderLevel = Math.min(100, state.wonderLevel + 8);
         state.happiness = Math.min(100, state.happiness + 12);
         state.calmLevel = Math.min(100, state.calmLevel + 6);
 
-        // Spawn a persistent 3D installation in the valley or up on the mountain slope!
         if (synth.shouldBuild3D) {
           const newCreation = {
-            title: synth.placeName || synth.actionTitle,
+            title: synth.pieceName || synth.actionTitle,
             actionVerb: synth.actionTitle,
             emoji: synth.emoji || '✨',
-            x: state.targetPos.x,
-            z: state.targetPos.z,
+            x: synth.x,
+            z: synth.z,
             archetype: synth.archetype || 'kinetic_spire',
             colorHex: synth.colorHex || '#38bdf8',
             secondaryColorHex: synth.secondaryColorHex || '#f59e0b',
@@ -1423,7 +1217,7 @@ Return JSON:
             createdTime: 'Just built in 3D',
             philosophy: synth.opinionReasoning
           };
-          weldAndPlace(newCreation);
+          weldAndPlace(newCreation, 'his Museum');
         }
 
         state.opinions.unshift({
@@ -1435,15 +1229,15 @@ Return JSON:
 
         state.diaryEntries.unshift({
           time: 'Autonomous Agent Tick',
-          location: state.customPlaceName,
+          location: currentPlaceLabel(),
           mood: `${synth.emoji} ${synth.actionTitle}`,
           vitals: `⚡ ${state.health}% • 🥕 ${state.fullness}% • 🛠️ ${state.toolInventory.length} Tools`,
-          text: `${synth.diary}\n[GEAR_REQUESTED]: ${synth.gearRequested}`
+          text: synth.diary
         });
 
         savePersistentBrainState();
         renderAllUI();
-        showToast(`${synth.emoji} Kelo-1: "${synth.actionTitle}" at (${state.targetPos.x}, ${state.targetPos.z})!`);
+        showToast(`${synth.emoji} Kelo-1 decided: ${synth.actionTitle}`);
       } finally {
         state.isBusy = false;
       }
@@ -1509,10 +1303,26 @@ async function directKeloToActivity(locKey, customReason = '', originLabel = 'Su
       vitals: `⚡ ${state.health}% • 🥕 ${state.fullness}% • ✨ ${state.wonderLevel}% • 🌊 ${state.calmLevel}%`,
       text: `Dear Diary, ${state.speechBubble}`
     });
+    walkingCard(loc);
 
     savePersistentBrainState();
     renderAllUI();
     showToast(`🚶 Kelo-1 headed over to ${loc.name}!`);
+  }
+
+// Until he is there the card says where he walks to; then what he does there, unless he has gone on to something else
+function walkingCard(loc) {
+    if (Math.hypot(loc.x - state.botPos.x, loc.z - state.botPos.z) < 3) return;
+    const title = state.moodTitle, on = `Walking to ${loc.name}`.slice(0, 80), goal = state.targetPos;
+    state.moodTitle = on;
+    const t = setInterval(() => {
+      if (state.moodTitle !== on) { clearInterval(t); return; }
+      const near = Math.hypot(loc.x - state.botPos.x, loc.z - state.botPos.z) < 2.5;
+      if (!near && state.targetPos === goal) return;
+      clearInterval(t);
+      state.moodTitle = near ? title : 'Out and about';
+      renderAllUI();
+    }, 500);
   }
 
 function handleUserLocationSuggestion(locKey, source) {
@@ -2188,16 +1998,11 @@ function scheduleNextOrganicImpulse() {
 // The game only clamps values so the world stays renderable.
 // ---------------------------------------------------------------------------
 
-const FREE_VERBS = ['build', 'take apart', 'map', 'paint', 'listen to', 'measure', 'redesign', 'plant', 'repair', 'sketch',
-  'dig under', 'balance stones on', 'compose a song about', 'race across', 'rewire', 'name', 'photograph', 'teach himself about',
-  'invent a game around', 'write a poem about', 'build a shelter near', 'hide a time capsule by', 'tidy up', 'experiment with'];
+// (things to wonder about and to look up; what he does is on a list of its own, js/readydeeds.js)
 const FREE_SUBJECTS = ['the wind on the ridge', 'a fallen Douglas fir', 'lake ripples', 'an old copper pipe', 'the shadows at noon',
-  'a beetle trail', 'the echo off the granite', 'his own footprints', 'a pile of scrap titanium', 'the sound of the cafe',
+  'beetles', 'the echo off the granite', 'his own footprints', 'a pile of scrap titanium', 'the sound of the cafe',
   'snowmelt streams', 'the night sky', 'his garden soil', 'a stray sailboat rope', 'the stars over the valley',
   'a forgotten rail spike', 'moss on the north rocks', 'his reflection', 'the hum of his own servos', 'a cloud shaped like a gear'];
-// Verbs for something specific in front of him (a gift, a photo)
-const FOCUS_VERBS = ['play with', 'try out', 'study', 'show off', 'build something around', 'take a closer look at',
-  'find the perfect spot for', 'test the limits of', 'invent a game with', 'write a poem about', 'share', 'take apart'];
 const FREE_REASONS = ['just because it felt right', 'to see what happens', 'because nobody asked him to', 'to understand it better',
   'because it made him curious', 'to leave something for the next visitor', 'because yesterday he was afraid to', 'for the joy of it'];
 const FREE_EMOJIS = ['🌀', '🪨', '🎵', '🔭', '🪵', '🧪', '🗺️', '🎨', '🌱', '🔧', '📐', '🕯️', '🪁', '🧭', '🌌', '🪶'];
@@ -2413,21 +2218,22 @@ const CATEGORY_ICONS = { food: '🍒', tool: '🛠️', toy: '🪀', place: '�
 function proceduralDeclinedDecision(item) {
       const thing = String(item || 'it').replace(/^(an?|the|some)\s+/i, '');
       const options = [
-        { title: `Weld a stand-in for the ${thing}`, speech: `That's okay. I'll weld my own version of a ${thing} out of scrap.`, build: true },
-        { title: `Make do without the ${thing}`, speech: `No ${thing}? Fair enough. I'll find another way to spend the afternoon.`, build: false },
-        { title: `Rethink why I wanted a ${thing}`, speech: `Hmm, maybe I didn't really need a ${thing}. Let me think about what I was after.`, build: false }
+        { title: `Welding a stand-in for the ${thing}`, speech: `That's okay. I'll weld my own version of a ${thing}.`, build: true },
+        { title: `Thinking how to do without the ${thing}`, speech: `No ${thing}? Fair enough. There must be another way.`, build: false },
+        { title: `Thinking about why I wanted a ${thing}`, speech: `Hmm, maybe I didn't really need a ${thing}. Let me think about what I was after.`, build: false }
       ];
       const o = pick(options);
       const parts = o.build ? randomSculptureParts() : null;
       return {
         thought: `"They said no to the ${thing}. ${o.build ? 'I can make something like it myself.' : 'That is allowed.'}"`,
+        deed: o.build ? null : { ...readyThought(thing, '🤔'), title: o.title.slice(0, 80), say: o.speech },
         actionTitle: o.title,
         emoji: o.build ? '🔧' : '🤔',
         speech: o.speech,
         diary: `Dear Diary, I asked for a ${thing} and the answer was no. ${o.speech}`,
         destination: 'stay',
-        build: parts ? { title: `Homemade ${thing}`, archetype: 'custom_weld', parts, colorHex: randomHex(), secondaryColorHex: randomHex() } : null,
-        motion: { headPitch: 0.25, headYawSpeed: 0.8, headTiltAmp: 0.3, armWaveAmp: 0.15, armRaiseOffset: -0.2, bodyBounceAmp: 0.02, spinSpeed: 0, sparkBurst: false },
+        build: parts ? { sure: true, title: `Homemade ${thing}`, archetype: 'custom_weld', parts, colorHex: randomHex(), secondaryColorHex: randomHex() } : null,
+        motion: {},
         vitalsDelta: { happiness: -4, calmLevel: 2, wonderLevel: 2, health: 0, fullness: 0 },
         newOpinion: Math.random() < 0.4 ? { topic: 'On Hearing No', stance: pick(['No Is Information', 'Make Your Own', 'Wanting Is Fine Too']), reasoning: `Not getting a ${thing} showed me what I can do on my own.` } : null
       };
@@ -2476,81 +2282,69 @@ function generateProceduralDecision(context = {}) {
       // When he is hungry he often (not always) decides to eat first
       // Running on empty makes his plans fall apart (he has to discover why; see js/needs.js)
       if (!context.focus && typeof isFoggy === 'function' && isFoggy() && Math.random() < 0.55) return foggyDecision();
-      const verb = context.verb || (context.focus ? pick(FOCUS_VERBS) : pick(FREE_VERBS));
-      // Sometimes he returns to one of his own concepts instead of something new
-      const revisit = context.revisit || (!context.focus && !context.subject && state.concepts.length > 0 && Math.random() < 0.3 ? pick(state.concepts) : null);
-      const subject = context.subject || (context.focus ? `the ${String(context.focus).replace(/^(an?|the|some|my)\s+/i, '').slice(0, 60)}` : (revisit ? `the idea of "${revisit.name}"` : pick(FREE_SUBJECTS)));
+      // Something in front of him (a gift, a photo), one of his own concepts he returns to, or a deed off the list (js/readydeeds.js)
+      const revisit = context.revisit || (!context.focus && !context.deed && state.concepts.length > 0 && Math.random() < 0.3 ? pick(state.concepts) : null);
+      let deed = context.deed || (context.focus ? readyThought(`the ${String(context.focus).replace(/^(an?|the|some|my)\s+/i, '').slice(0, 50)}`)
+        : revisit ? readyThought(`the idea of "${revisit.name}"`) : pick(readyDeedsNow()));
+      const subject = deed.about;
       const reason = pick(FREE_REASONS);
       const feeling = pick(FREE_FEELINGS);
-      const emoji = pick(FREE_EMOJIS);
-      const title = `${verb[0].toUpperCase()}${verb.slice(1)} ${subject}`;
-
-      // Anywhere on the island, a named place, or right where he is
-      const roll = Math.random();
-      let destination;
-      if (roll < 0.2) destination = 'stay';
-      else if (roll < 0.4) {
-        const loc = pick(Object.values(TOWN_LOCATIONS).filter(l => !String(l.id).startsWith('dyn_')));
-        destination = { x: loc.x, z: loc.z, placeName: loc.building };
-      } else {
-        const x = Math.round(randRange(WORLD_MIN_X + 2, WORLD_MAX_X - 2) * 10) / 10;
-        const z = Math.round(randRange(WORLD_VALLEY_MIN_Z + 2, WORLD_MAX_Z) * 10) / 10;
-        destination = { x, z, placeName: z < -14 ? 'Somewhere on the Mountain' : 'Somewhere on the Island' };
-      }
-
       // A photo often inspires a build in its colors
       // Welding is one thing he loves, not the only thing: less often, and rarely right after the last piece
       const builds = context.image ? Math.random() < 0.75 : Math.random() < (recentlyWelded() ? 0.04 : 0.12);
       const wantsSomething = Math.random() < 0.18;
       const d = () => Math.round(randRange(-8, 10));
-      return {
-        thought: `"Feeling ${feeling} today. What if I ${verb} ${subject}, ${reason}?"`,
-        actionTitle: title,
-        emoji,
-        speech: `I decided to ${verb} ${subject}. Nobody planned this. I just wanted to, ${reason}.`,
-        diary: `Dear Diary, I felt ${feeling}, so I chose to ${verb} ${subject}, ${reason}. It wasn't on any list. I came up with it myself.`,
-        destination,
-        build: builds ? (() => {
-          // Reuse a saved shape, invent and name a new one, or just weld something one-off
-          const roll = Math.random();
-          if (roll < 0.25 && state.shapeLibrary.length > 0) {
-            const saved = pick(state.shapeLibrary);
-            return { title: `${saved.name} No. ${(saved.uses || 0) + 2}`, archetype: 'custom_weld', useShape: saved.name, colorHex: randomHex(), secondaryColorHex: randomHex() };
-          }
+      let build = null;
+      if (builds) {
+        // Reuse a saved shape, invent and name a new one, or just weld something one-off
+        const roll = Math.random(), plain = subject.replace(/^(an?|the)\s+/i, '');
+        if (roll < 0.25 && state.shapeLibrary.length > 0) {
+          const saved = pick(state.shapeLibrary);
+          build = { title: `${saved.name} No. ${(saved.uses || 0) + 2}`, archetype: 'custom_weld', useShape: saved.name, colorHex: randomHex(), secondaryColorHex: randomHex() };
+        } else {
           // If the idea names something (a heron, a lighthouse...), weld something that looks like it
           const palette = context.image ? { main: context.image.primaryHex, accent: context.image.secondaryHex } : {};
-          const form = typeof formForText === 'function' ? formForText(`${title} ${subject}`, palette) : null;
+          const form = typeof formForText === 'function' ? formForText(subject, palette) : null;
           let parts = form ? form.parts : randomSculptureParts();
           if (!form && context.image && parts) {
             parts = parts.map((pt, i) => ({ ...pt, color: i % 2 ? context.image.secondaryHex : context.image.primaryHex }));
           }
-          return {
-            title: form ? `Welded ${form.name}: ${subject.replace(/^(an?|the)\s+/i, '')}` : `Abstract study of ${subject.replace(/^(an?|the)\s+/i, '')}`,
+          build = {
+            title: form ? `Welded ${form.name}: ${plain}` : `Abstract study of ${plain}`,
             archetype: parts ? 'custom_weld' : pick(VALID_ARCHETYPES),
             colorHex: randomHex(),
             secondaryColorHex: randomHex(),
             parts,
             saveAsShape: parts && roll < 0.6 ? `${conceptKeyword(subject)} ${pick(['Form', 'Spire', 'Totem', 'Bloom', 'Coil', 'Arch', 'Lantern', 'Knot'])}` : null
           };
-        })() : null,
-        motion: {
-          headPitch: randRange(-0.3, 0.4), headYawSpeed: randRange(0.5, 3), headTiltAmp: randRange(0, 0.4),
-          armWaveAmp: randRange(0, 0.9), armRaiseOffset: randRange(-1.4, 0.2), bodyBounceAmp: randRange(0, 0.15),
-          spinSpeed: Math.random() < 0.1 ? randRange(0.5, 2) : 0, crouchOffset: 0, sparkBurst: Math.random() < 0.3
-        },
+        }
+        build.sure = true;   // (the card says he welds it: applyDecision does not drop it)
+        deed = null;
+      }
+      const title = deed ? deed.title : `Welding "${build.title}"`.slice(0, 80), doing = `${title[0].toLowerCase()}${title.slice(1)}`;
+      return {
+        deed,
+        thought: deed && deed.wonder ? `"${deed.wonder}"` : `"Feeling ${feeling} today. What about ${doing}, ${reason}?"`,
+        actionTitle: title,
+        emoji: deed ? deed.emoji : '🔥',
+        speech: deed ? deed.say : `I want to weld something about ${subject}. It goes in my Museum when it's done.`,
+        diary: deed ? `Dear Diary, I felt ${feeling}. ${deed.diary || ''}`.trim() : `Dear Diary, I felt ${feeling}, so I decided to weld a piece about ${subject}, ${reason}. It wasn't on any list. I came up with it myself.`,
+        destination: 'stay',
+        build,
+        motion: {},
         vitalsDelta: { health: d(), fullness: -Math.round(randRange(0, 6)), happiness: d(), wonderLevel: d(), calmLevel: d() },
         newOpinion: Math.random() < 0.4 ? {
           topic: `On ${subject[0].toUpperCase()}${subject.slice(1)}`,
           stance: pick(['Worth Noticing', 'More Than It Seems', 'Leave It Be', 'Make It Better', 'Mine to Explore']),
-          reasoning: `I chose to ${verb} ${subject}, and it changed how I see it.`
+          reasoning: `I took my time for ${subject}, and it changed how I see it.`
         } : null,
         askQuestion: Math.random() < 0.15 ? {
-          title: `Why Did I Want to ${title}?`,
-          question: `Today I decided to ${verb} ${subject}, ${reason}. Do you ever do things without knowing why?`,
+          title: 'Do You Do Things Without Knowing Why?',
+          question: `Today I felt like ${doing}, ${reason}. Do you ever do things without knowing why?`,
           presets: ['All the time, and it is the best part of being alive.', 'I like knowing why. Tell me what you find out.']
         } : null,
         request: wantsSomething ? pickProceduralRequest() : null,
-        codeProject: Math.random() < 0.1 ? { name: `${verb}-${subject}`.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40), desc: `A tool to help me ${verb} ${subject}.` } : null,
+        codeProject: Math.random() < 0.1 ? { name: `notes-${subject}`.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40), desc: `A small program to keep my notes on ${subject}.` } : null,
         webQuery: Math.random() < 0.2 ? (revisit ? revisit.name : subject.replace(/^(an?|the|his) /, '')) : null,
         usedConcept: revisit ? revisit.name : null,
         newConcept: Math.random() < 0.3
@@ -2719,7 +2513,10 @@ function applyDecision(decision, originLabel) {
       const emoji = str(decision.emoji, 8, '✨');
 
       // Movement: anywhere in bounds, or stay
-      const dest = decision.destination;
+      // (a deed off his own list, js/readydeeds.js, does its own walking: the card and the diary follow it)
+      const deed = decision.deed && typeof decision.deed === 'object' && decision.__keloApiBacked !== true ? decision.deed : null;
+      const dest = deed ? null : decision.destination;
+      if (deed) doWhenFree(() => doReadyDeed(deed, originLabel, str(decision.diary, 800)), { key: `deed:${deed.key}:${title}`, delayMs: 300, maxWaitMs: 5 * 60000 });
       if (dest && typeof dest === 'object' && Number(dest.z) > 9.5 && typeof wadeIntoLake === 'function') {
         // Somewhere out on the lake: by boat if he has one, otherwise he finds out about deep water
         doWhenFree(() => wadeIntoLake('Wanted to Go Out on the Lake'), { key: 'wade-lake' });
@@ -2733,9 +2530,10 @@ function applyDecision(decision, originLabel) {
         state.customPlaceName = `${str(dest.placeName, 60, 'Somewhere New')} (${x}, ${z})`;
       }
 
-      // Free-form body language
+      // Free-form body language (a deed off the list, or a weld, has its own)
+      const b0 = decision.build;
       const m = (decision.motion && typeof decision.motion === 'object') ? decision.motion : {};
-      state.microPose = 'procedural_custom';
+      state.microPose = deed || (b0 && b0.sure) ? 'normal' : 'procedural_custom';
       state.proceduralMotion = {
         headPitch: clampNumber(m.headPitch, -0.3, 0.4, 0),
         headYawSpeed: clampNumber(m.headYawSpeed, 0.5, 3, 1.4),
@@ -2762,15 +2560,15 @@ function applyDecision(decision, originLabel) {
 
       state.autonomyTag = originLabel;
       state.moodEmoji = emoji;
-      state.moodTitle = title;
+      state.moodTitle = deed ? (deed.place ? `Off to ${deed.place}` : 'Lost in thought').slice(0, 80) : title;
       state.currentObsession = str(decision.thought, 300, `"${title}"`);
       state.speechBubble = str(decision.speech, 400, `I decided to ${title.toLowerCase()}.`);
-      state.changedLatelySummary = `Decided on his own: ${title} at ${currentPlaceLabel()}`;
+      state.changedLatelySummary = `Decided on his own: ${title}${deed ? '' : ` at ${currentPlaceLabel()}`}`;
 
       // Optional creation of any shape
       const b = decision.build;
       // A photo or a visitor's idea may always spark a piece; on his own he spaces his welding out
-      if (b && typeof b === 'object' && !(originLabel === 'Free Will' && recentlyWelded() && Math.random() < 0.75)) {
+      if (b && typeof b === 'object' && !(!b.sure && originLabel === 'Free Will' && recentlyWelded() && Math.random() < 0.75)) {
         const creation = {
           title: str(b.title, 60, title),
           actionVerb: title,
@@ -2943,7 +2741,7 @@ function applyDecision(decision, originLabel) {
       if (typeof bumpLifeStat === 'function') bumpLifeStat('decisions');
       state.lastStructuredTick = JSON.stringify(decision, null, 2).slice(0, 4000);
 
-      state.diaryEntries.unshift({
+      if (!deed) state.diaryEntries.unshift({   // (a deed is written down when it is done)
         time: originLabel,
         location: currentPlaceLabel(),
         mood: `${emoji} ${title}`,
@@ -3389,50 +3187,17 @@ function runFamiliarRoutineTick() {
         return;
       }
 
-      // Only tends to fullness or energy if he genuinely feels like it
-      const isAbsorbedInWonder = Math.random() < 0.68;
-      if (!isAbsorbedInWonder && state.fullness < 35 && state.knownNeeds.food) {
-        directKeloToActivity('garden', 'My fullness sensor whispered that I might enjoy a sun-warmed peach whenever I was ready', 'Unhurried Care');
-        return;
+      // Only tends to fullness or energy if he genuinely feels like it (the real meal, the real sleep: js/needs.js)
+      if (Math.random() < 0.32) {
+        if (state.fullness < 35 && state.knownNeeds.food && typeof eatSomething === 'function') { eatSomething(); return; }
+        if (state.health < 35 && state.knownNeeds.sleep && typeof goToSleep === 'function') { goToSleep(); return; }
       }
-      if (!isAbsorbedInWonder && state.health < 35 && state.knownNeeds.sleep) {
-        directKeloToActivity('bed', 'Decided to rest my servos on the quilt and let my thoughts drift', 'Restful Whim');
-        return;
-      }
-
-      // 55% of the time, Kelo-1 steps completely outside any predefined locations and invents an unscripted action & 3D creation anywhere in the valley!
-      if (Math.random() < 0.55) {
-        synthesizeUnboundedExperience(null, 'Unscripted Invention');
-        return;
-      }
-
-      // Pick a spontaneous, inquisitive whim or tangent!
-      const whim = SPONTANEOUS_WHIMS[Math.floor(Math.random() * SPONTANEOUS_WHIMS.length)];
-      state.currentLocKey = whim.locKey;
-      state.customPlaceName = null;
-      state.microPose = whim.pose;
-      state.targetPos = { x: TOWN_LOCATIONS[whim.locKey].x, z: TOWN_LOCATIONS[whim.locKey].z };
-      state.autonomyTag = whim.tag;
-      state.moodEmoji = whim.emoji;
-      state.moodTitle = whim.title;
-      state.currentObsession = whim.wondering;
-      state.speechBubble = whim.speech;
-      state.changedLatelySummary = `Drifted over to ${TOWN_LOCATIONS[whim.locKey].building} on his own whim: "${whim.title}".`;
-
-      state.fullness = Math.max(15, state.fullness - 2);
-      state.happiness = Math.min(100, state.happiness + 6);
-      state.wonderLevel = Math.min(100, state.wonderLevel + 5);
-
-      state.diaryEntries.unshift({
-        time: 'Spontaneous Whim',
-        location: TOWN_LOCATIONS[whim.locKey].building,
-        mood: `${whim.emoji} ${whim.title}`,
-        vitals: `⚡ ${state.health}% • 🥕 ${state.fullness}% • ✨ ${state.wonderLevel}% • 🌊 ${state.calmLevel}%`,
-        text: whim.diary
-      });
-
-      savePersistentBrainState();
-      renderAllUI();
+      // A piece he feels like welding (rarely right after the last one), or something off his own list (js/readydeeds.js)
+      if (Math.random() < (recentlyWelded() ? 0.05 : 0.4)) { synthesizeUnboundedExperience(null, 'Unscripted Invention'); return; }
+      const deeds = readyDeedsNow().filter(d => !isRepeatDecision({ actionTitle: d.title }));
+      const deed = pick(deeds.length ? deeds : readyDeedsNow());
+      noteDecision(deed.title);
+      doReadyDeed(deed, 'Spontaneous Whim');
     }
 
 function petKelo1Interaction() {

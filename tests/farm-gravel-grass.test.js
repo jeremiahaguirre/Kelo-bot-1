@@ -63,3 +63,10 @@ describe('no grass on the farm lane and tracks', () => {
     assert.equal(r.changed, true, 'the grass signature changes as the lane is laid');
   });
 });
+
+describe('stubble grows no wild flowers (BUG-285)', () => {
+  it('a harvested field is bare to the grass, sod is not', () => {
+    const ctx = ctxFor(0, 1), at = soil => runInCtx(ctx, `state.farm.fields = [{ ...farmNewField('f1', 'South field', farmFieldRect(FARM_FIELDS_LAYOUT[0])), soil: '${soil}' }]; bareSoilAt(500, -60)`);
+    assert.equal(at('stubble'), true); assert.equal(at('sod'), false);
+  });
+});

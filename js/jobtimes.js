@@ -120,9 +120,9 @@ const JOB_TIMES = Object.freeze({
   'quarry.strip': 20,                 // strip the topsoil off a bench with the excavator
   'quarry.load.truck': 3,             // excavator loads one dump truck
 
-  // --- Home life ---
-  'home.cook.meal': 20,
-  'home.eat.meal': 15,
+  // --- Home life ---   (what he stands or sits at himself is a few minutes: realistic but short, Jeremiah 2026-12-21, BUG-252)
+  'home.cook.meal': 6,
+  'home.eat.meal': 5,
   'home.tidy.room': 10,
   'home.laundry': 60,                 // washer cycle (on its own)
   'home.oven.bake': 40,               // a dish in the oven (on its own)
@@ -130,13 +130,13 @@ const JOB_TIMES = Object.freeze({
   'home.sleep': 5,                    // a robot's sleep: a few minutes (Jeremiah 2026-12-21), not a night
   'home.doze': 2,                     // collapsed where he stood until he can go on
   'home.drink': 2,
-  'home.eat.snack': 5,
-  'home.warm.fire': 10,
-  'hobby.practice': 30,
-  'pastime.fishing': 30,
+  'home.eat.snack': 3,
+  'home.warm.fire': 5,
+  'hobby.practice': 6,
+  'pastime.fishing': 6,
   'pastime.music': 20,
-  'pastime.swim': 20,
-  'pastime.campfire': 30,
+  'pastime.swim': 5,
+  'pastime.campfire': 6,
   'pastime.stars': 20,
   'companion.chat': 3,
   'companion.pet': 2,

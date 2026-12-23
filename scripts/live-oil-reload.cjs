@@ -10,11 +10,11 @@ const STAGES = (E.STAGES || 'Old oil draining,New washer. drain plug,The old fil
 (async () => {
   const srv = await serve(path.resolve(process.argv[2] || path.join(__dirname, '..', '_site'))), b = await chromium.launch(); let bad = 0;
   const open = async (store, errs) => { const p = await (await b.newContext({ viewport: { width: 480, height: 320 } })).newPage(); p.on('pageerror', e => errs.push(e.message)); await p.addInitScript(liveClock);
-    await p.addInitScript(c => localStorage.setItem('__cycle', c), E.CYCLE || '1');
+    await p.addInitScript(c => { window.__cycle = +c; }, E.CYCLE || '1');
     await p.addInitScript(st => { if (st && !localStorage.getItem('__in')) { for (const k in st) localStorage.setItem(k, st[k]); localStorage.setItem('__in', '1'); } const pr = WebGL2RenderingContext.prototype; for (const m of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) pr[m] = () => {};
       window.__use = {}; window.__jump = [];
       document.addEventListener('DOMContentLoaded', () => { decideNextAction = async () => {}; tryActivity = async () => false; agendaTick = goalsTick = runAutonomousLifeTick = runFamiliarRoutineTick = agendaLifeTick = () => false; noticeNewPlaces = async () => false; const q = doWhenFree; doWhenFree = (f, o = {}) => /^ws-(collect|go-on)/.test(o.key || '') ? q(f, o) : false; freeQueue.length = 0;
-        missingFor = () => ({ materials: [], tools: [] }); machineReady = () => true; maintPartsMissing = () => []; const J = jobMinutesMs; jobMinutesMs = m => J(m) / 8; { const H = wsWorldHourMs, by = +localStorage.getItem('__cycle') || 1; wsWorldHourMs = () => H() / by; }
+        missingFor = () => ({ materials: [], tools: [] }); machineReady = () => true; maintPartsMissing = () => []; const J = jobMinutesMs; jobMinutesMs = m => J(m) / 8; { const H = wsWorldHourMs, by = __cycle; wsWorldHourMs = () => H() / by; }
         // (what is really used up is counted, one of each being there: a stop done again gives back what it had used, js/machines.js wsPaidTake)
         let at = null; const U = useWorkshopSupply, O = supplyOwned, C = isConsumableItem, X = useUpItem;
         useWorkshopSupply = (k, n = 1, ...a) => { const was = at; at = k; try { return U(k, n, ...a); } finally { at = was; } };

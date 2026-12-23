@@ -1848,10 +1848,23 @@ async function farmDoSurvey(t) {
 function farmStrayVehicle() {
       return (state.vehicles || []).find(v => {
         const type = v && vehicleTypeFor(v.name);
-        if (!type || type.mode === 'water' || !Number.isFinite(v.x) || !farmInSite(v.x, v.z, 4)) return false;
+        // (a trailer left there cannot go by itself: it is worked round)
+        if (!type || type.mode === 'water' || /trailer|lowboy/i.test(v.name) || !Number.isFinite(v.x) || !farmInSite(v.x, v.z, 4)) return false;
         const bay = typeof homeBayFor === 'function' ? homeBayFor(v) : null;
         return Boolean(bay) && !farmInSite(bay.x, bay.z, 4) && !Object.values(FARM_STEP_GEAR).flat().some(k => typeof rwGearOwned === 'function' && rwGearOwned(k) === v);
       }) || null;
+    }
+// He drives it to its own place by the lane, as he fetches the farm's machines (returnVehicleHome, js/vehicles.js, looks at the straight
+// line over the hills and would never set off from here); what flies goes home by itself
+async function farmStrayHome(v) {
+      const what = farmPlain(v.name).replace(/ with .*$/, ''), bay = homeBayFor(v);
+      if (v.broken) return farmRouteWait(`mending the ${what}, it stands on the farm's land`);
+      if (vehicleTypeFor(v.name).mode === 'air') { if (typeof scheduleReturnHome === 'function') scheduleReturnHome(v); return farmRouteWait(`flying the ${what} home first, it stands on the farm's land`); }
+      if (!(await farmFuelUp(v))) return farmFuelUp.why || { type: 'supply', label: `fuel for the ${what}` };
+      farmSay(`Taking the ${what} home`, '🚗', `The ${what} stands right where the farm goes. Back to its place with it before I start.`);
+      const ok = await farmDrive(v, bay);
+      await farmUnboard(v);
+      return ok || farmRouteWait(`getting the ${what} off the farm's land`);
     }
 // The land work, one sweep at a time (a step finishes when its 0..1 is 1)
 async function farmLandStep(key) {
@@ -1859,7 +1872,7 @@ async function farmLandStep(key) {
       const prop = { clear: 'cleared', grade: 'graded', drain: 'drained', fence: 'fenced', lane: 'lane' }[key];
       if (L[prop] >= 1) return true;
       const stray = farmStrayVehicle();
-      if (stray) { if (typeof scheduleReturnHome === 'function') scheduleReturnHome(stray); return farmRouteWait(`taking the ${farmPlain(stray.name).replace(/ with .*$/, '')} home first, it stands on the farm's land`); }
+      if (stray) { const r = await farmStrayHome(stray); if (r !== true) return r; }
       // what it needs
       const gear = (FARM_STEP_GEAR[key] || []).map(k => [k, typeof rwGearOwned === 'function' ? rwGearOwned(k) : null]);
       const missing = gear.filter(([, v]) => !v).map(([k]) => k);

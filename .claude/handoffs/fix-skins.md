@@ -21,6 +21,7 @@ Branch fix/skins (Skins #9). trial/seventyfifth is merged in. Draft PR 169. Jere
 ## Next
 1. The coordinator's trial. Joining fix/weld-look: only GEMINI.md and .claude/tasks.md conflicted; take the line with weldHoodFitAll, WELD_HOOD and weldHoodMove out of KNOWN in tests/guard-names.test.js then (it fails until that is done).
 2. Coordinator: fix/solid-world2 changes bodyShift in js/animations.js too (BUG-256, Solid world #3). Once their cure is pushed: join both, prove with tests hips-carry, long-tools, indoor-corner-feet and scripts/arm-jumps.cjs on Classic and two skins; is BUG-268 (a foot jumps 35 cm on Workshop floor 1) better, the same or worse.
+   Tried on 2026-12-23 with their 3b024830 (session ended, broom cure not pushed): merges without a conflict; hips-carry and indoor-corner-feet pass, long-tools fails on the broom as on theirs. arm-jumps, 10 stops, feet in cm: theirs {"walking":39.8,"stopping":22.5,"standing":0}, joined {"walking":39.4,"stopping":22.5,"standing":0} (Wizard {"walking":39.4,"stopping":22.5,"standing":17.9}, Lightning Bot {"walking":39.4,"stopping":22.5,"standing":0}); hands {"walking":10.2,"stopping":5.5,"standing":0.2} against {"walking":10.2,"stopping":5,"standing":0.2}.
 3. With Workshop #25: Lightning Bot putting the hood on: it goes 29 cm into his head while it is turned in his hand, hands 24 cm off (js/weldhood.js, theirs; numbers sent). Surfer, Dancer, Dragon, Astronaut on the way on: not run.
 
 ## Open findings

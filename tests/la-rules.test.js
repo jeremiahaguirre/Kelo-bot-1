@@ -166,6 +166,30 @@ describe('LA Kubers: routes and driving', () => {
     assert.ok(r.minV < 20.8 - 9.6 * 0.4, 'braking hard until it is past');
     assert.ok(r.maxB <= 9.6 + 1e-6, `${(r.maxB / 1.6).toFixed(2)} m/s²`);
   });
+  it('a car and somebody walking never wait for each other for good', () => {
+    const ctx = setup();
+    runInCtx(ctx, `var laWorld = W, camera = { position: { x: 12000, y: 5, z: 0 } }, window = globalThis; laTrip.inLA = true; indoorTrip.pos = { x: 1, y: 0, z: 1 };`);
+    loadScript(ctx, 'js/lacrowd.js');
+    const r = runInCtx(ctx, `(() => {
+      const out = [], P = [[-156, -146], [95.7, -146], [95.7, 41.2], [-156, 41.2]].map(([x, z]) => ({ x, z })), mid = { x: (P[0].x + P[1].x) / 2, z: (P[0].z + P[1].z) / 2 };
+      const route = laDriveLane(W, [mid, P[1], P[2], P[3], P[0], mid], false, false); W.signalNs = W.signalEw = 'green';
+      for (const Z of route.zones) for (const on of [-6, -2, 2]) for (const front of [-3, -1, 0.2, 0.5, 0.8]) for (const side of [-1.9, -1.1, 1.1, 1.9]) {
+        if (front < 0 && Math.abs(side) < 1.8) continue;   // (nobody starts inside it)
+        const d = { car: { position: { set() {} }, rotation: { y: 0 }, userData: {} }, route: { ...route, cross: route.cross.map(c => ({ ...c })) }, s: Z.s1 + on, v: 0, done: false, len: 7.68, spec: LA_DRIVE, rig: car.userData.kuber, pos: { x: 0, z: 0 }, light: { on: false } };
+        laDrivePose(d); const y = d.car.rotation.y, c = Math.cos(y), s = Math.sin(y), a = d.len / 2 + front, x = d.pos.x + a * c + side * s, z = d.pos.z - a * s + side * c, k = -Math.sign(side);
+        // (across in front of it, or into its side)
+        const to = { x: x + k * s * 12, y: 0.15, z: z + k * c * 12 }, man = { root: { position: { x, y: 0.15, z, set(x, y, z) { this.x = x; this.y = y; this.z = z; } }, rotation: {}, visible: true }, pos: { x, y: 0.15, z }, path: [to], node: to, speed: 1.5, wait: 0, yaw: Math.atan2(to.x - x, to.z - z), crossOk: true, keep: 0, sideNow: 0, w: 0, mixer: { update() {} } };
+        const sideOf = laWalkSide; laWalkSide = () => 0; W.nav = { nodes: [to] }; W.crowd = { people: [man], ready: true }; W.traffic.cars.push(d); const s0 = d.s; let into = false, n = 0, step = 0, was = { x, z };
+        for (; n < 60 * 25; n++) { laDrive(W, d, 1 / 60); laCrowdTick(W, 1 / 60); const q = man.root.position, dx = q.x - d.pos.x, dz = q.z - d.pos.z, C = Math.cos(d.car.rotation.y), S = Math.sin(d.car.rotation.y); if (Math.abs(dx * C - dz * S) < d.len / 2 && Math.abs(dx * S + dz * C) < 1.45) into = true; step = Math.max(step, Math.hypot(q.x - was.x, q.z - was.z)); was = { x: q.x, z: q.z }; }
+        laWalkSide = sideOf; W.traffic.cars.length = 0; W.crowd = { people: [] };
+        out.push({ on, front, side, went: +(d.s - s0).toFixed(1), there: Math.hypot(man.root.position.x - to.x, man.root.position.z - to.z) < 0.5 || man.path.length === 0, into, step: +step.toFixed(3) });
+      }
+      return out;
+    })()`);
+    assert.ok(r.length > 100, `${r.length} meetings`);
+    const bad = r.filter(q => !(q.went > 12 && q.there && !q.into && q.step < 0.06));
+    assert.equal(bad.length, 0, `${bad.length} of ${r.length}: ` + JSON.stringify(bad.slice(0, 6)));
+  });
   it('stops behind a car that waits just round the corner, not in it', () => {
     const ctx = setup();
     const r = runInCtx(ctx, `(() => {

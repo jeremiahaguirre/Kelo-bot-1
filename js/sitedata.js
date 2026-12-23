@@ -140,8 +140,8 @@ const SITE = {
   // The Trade Counter (LA expansion only): just west of town on West Road, its door facing the road (south)
   tradeCounter: { x: -54, z: -24, w: 14, d: 10, door: { x: -54, z: -18.4 } },
   // Reserved for the LA expansion's railway (js/sitedata.js offLimits): always kept free of anything
-  // he builds, plants, digs or parks, so turning the expansion on always fits. Rails, stations, the
-  // tunnel portal and the level crossing exist only while the expansion is on.
+  // he builds, plants, digs or parks, so turning the expansion on always fits. Rails, stations and the
+  // tunnel portal exist only while the expansion is on.
   railCorridor: {
     w: 14,
     pts: [[116, -16], [116, -160], [150, -250], [152, -1400], [176, -1462]],
@@ -153,7 +153,8 @@ const SITE = {
                                              // platform, a gap to North Yard's (ends at -107). Jeremiah, 2026-12-15: "the train
                                              // station should stop before the road to the plant": its stairs come down north
                                              // of East Road (their foot 1.5 m or more from its edge), not on it
-    crossing: { x: 116, z: -12 }             // where it crosses the east road
+    end: { x: 116, z: -26, stop: -28.8 }     // the track ends here, north of the East Road and its verge, at a buffer stop (its beam's face
+                                             // at `stop`, 0.4 m behind the standing train's back; no train ever comes further south)
   },
   // The road bridge over the railway and the stations (Jeremiah, 2026-12-15: site A, "the bridge pass over pass
   // road"; js/railbridge.js, the Blender models tools/blender/buildings/rail_bridge.py and pass_road_span.py).

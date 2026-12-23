@@ -856,7 +856,7 @@ async function interiorAtComputer(v, S, room) {
 // The cafe: order at the counter (when he came to eat), then sit at the table
 async function interiorAtCafe(v, S, room) {
       const eating = state.customPlaceName === TOWN_LOCATIONS.cafe.building && interiorAnyBusy(['isPracticing']);
-      const food = eating ? String(state.moodTitle || '').replace(/^(Eating|Curious about)\s+/i, '').trim() : '';
+      const food = eating ? String(state.moodTitle || '').replace(/^(Eating|Trying|Curious about)\s+/i, '').trim() : '';
       if (eating) {
         await interiorWalk('cafe', [S.order]);
         tripFace(interiorPoint('cafe', S.order.face));

@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 04:00 UTC: Driving #30, A: while driving the join is slower than main: whole frame High +1.8, Low +5.7 %, the game's own work +7.7 / +13.7 %; longest frame at setting off with the dump truck 148 ms (main 120). Cures pushed for the map look-over (0.6 to 0.8 ms a frame) and the grid's 7 ms bite, not measured again; pathSnowLook (0.5 ms a frame while he rides) to be skipped there. Jeremiah's scenes: smallest gap between vehicles 14 cm, 0.0 s in things (main 78.6 s in the same scenes), 8 of 8 arrive, less off the road than main. NOT READY.
+
 - 2026-12-23 03:58 UTC: fix/skins READY d042a075 (trial/seventyfifth merged in; full tests 3793 of 3793, both builds, smoke 161 models 0 errors, saves from main at home and in LA). All 30 skins 13.2 MB. Goes live as its own update after the fixes, on Jeremiah's own yes. At the join with fix/weld-look take weldHoodFitAll, WELD_HOOD, weldHoodMove out of KNOWN in tests/guard-names.test.js; js/animations.js is changed on fix/solid-world2 too. Open: frame cost after the last rebuilds, preview at phone size, tall heads in the row-crop tractor, horns and cuffs in walls, Lightning Bot putting on the hood (Workshop #26).
 
 - 2026-12-23 03:55 UTC: Machine looks #2 archived (handoff 7e8a8557), Machine looks #3 goes on: READY for the 13 approved machines (speed within the limit: High -0.7 and -1.1 %, Low +1.3 and +1.5 %, against the build before them), then why the Haas VS-1 and VS-3 looks cost 4.4 % on High (built, switched off), GM-2-5AX, sheet 3. New: BUG-270, BUG-271.

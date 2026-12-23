@@ -46,7 +46,7 @@ function setup() {
     var drives = [];
     driveVehicle = async function (v, target) { drives.push({ id: v.id, x: target.x, z: target.z }); v.x = target.x; v.z = target.z; return true; };
     var jobsRun = [];
-    async function runMachineJob(key, job) { jobsRun.push({ key, service: job.service, id: job.vehicle && job.vehicle.id }); return true; }
+    async function runMachineJob(key, job) { jobsRun.push({ key, service: job.service, id: job.vehicle && job.vehicle.id }); if (key === 'garage') maintPartsUsed(job.vehicle, job.service); return true; }   // (booked, as the garage plan's finish does)
   `);
   loadScript(ctx, 'js/towtruck.js');
   loadScript(ctx, 'js/maintenance.js');

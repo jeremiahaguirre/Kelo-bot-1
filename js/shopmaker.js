@@ -815,7 +815,8 @@ function makerCycleLink(rec) {
       }
       return null;
     }
-function makerCycles() { return state.workshop && Array.isArray(state.workshop.cycles) ? state.workshop.cycles : []; }
+// (and the job a reload cut off before its long step, js/machines.js w.going)
+function makerCycles() { const w = state.workshop; return w && Array.isArray(w.cycles) ? (w.going ? [w.going, ...w.cycles] : w.cycles) : []; }
 function makerOrderCycle(o) { return makerCycles().find(c => { const link = makerCycleLink(c); return Boolean(link && link.order === o); }) || null; }
 function makerLineCycle(p, l) { return makerCycles().find(c => c.job && c.job.line && c.job.line.project === p.id && c.job.line.id === l.id) || null; }
 
@@ -829,6 +830,17 @@ if (typeof wsCollectCycle === 'function') {
     let r = false;
     try { r = await baseCollectCycle(rec); } finally { makerJob = null; }
     // (he couldn't get to it, or it isn't done: the cycle is still there and he comes back)
+    if (link.order && !(r === false && makerCycles().includes(rec))) makerOrderAfterRun(link.order, r);
+    return r;
+  };
+  const baseGoOn = wsGoOn;
+  wsGoOn = async function (rec) {
+    const link = makerCycleLink(rec);
+    if (!link) return baseGoOn(rec);
+    if (makerJob) return false;
+    makerJob = link;
+    let r = false;
+    try { r = await baseGoOn(rec); } finally { makerJob = null; }
     if (link.order && !(r === false && makerCycles().includes(rec))) makerOrderAfterRun(link.order, r);
     return r;
   };

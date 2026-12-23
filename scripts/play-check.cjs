@@ -32,6 +32,7 @@ if (!A.out) { console.error('--out <dir> is missing'); process.exit(2); }
   await page.goto(base + '/index.html', { timeout: 120000, waitUntil: 'load' });
   const part = A.part ? require('./solid-parts.cjs')[A.part] || require('./solid-parts-out.cjs')[A.part] || require('./solid-parts-lifts.cjs')[A.part] : null;
   if (A.part && !part) throw new Error('no part ' + A.part); if (part) { A.do = 'part'; await page.evaluate('window.__play = ' + part.play.toString() + '; 0'); }
+  else if (A.do) await page.evaluate('window.__act = async (wait, put) => {' + A.do + '\n}; 0');
   await page.evaluate(async ({ hour, day, mode, act, arg, cam }) => {
     const C = window.__clock; window.alert = () => {}; window.__notes = []; window.__ms = [0, 0, 0]; window.__pic = false;
     // Only the pictures are drawn. The light of the sky is a picture of its own (PMREM) and is always made: without it every shade was black.
@@ -58,8 +59,8 @@ if (!A.out) { console.error('--out <dir> is missing'); process.exit(2); }
           const free = async () => { state.isBusy = false; for (let i = 0; i < 600; i++) { const m = state.isPracticing; state.isPracticing = false; const f = keloIsFree(); state.isPracticing = m; if (f) return; await wait(200); } };
           const own = async f => { await free(); held = false; state.isPracticing = false; try { return await f(); } finally { for (let i = 0; i < 300 && state.isPracticing; i++) await wait(33); held = state.isPracticing = true; } };
           const step = async (what, f, max) => { window.__step = what; let e; try { e = await Promise.race([f(), wait(max).then(() => 'time up')]); } catch (x) { e = 'error ' + (x && x.message); } window.__notes.push('STEP ' + what + ': ' + (typeof e === 'object' ? JSON.stringify(e) : e)); return e; };
-          try { const S = window.__solid = window.__solid || { step: '' }; await window.__play({ wait, free, step, own, arg, S }); r = 'the part is over'; } catch (e) { r = 'error ' + (e && e.stack); } clearInterval(hold); held = state.isPracticing = false; window.__over = true;
-        } else try { r = await new (Object.getPrototypeOf(async () => {}).constructor)('wait', 'put', act)(wait, put); } catch (e) { r = 'error ' + (e && e.stack); }
+          try { const S = window.__solid = new Proxy({ step: '' }, { get: (o, k) => (k in o || typeof k === 'symbol' || k === 'then' ? o[k] : () => {}) }); await window.__play({ wait, free, step, own, arg, S }); r = 'the part is over'; } catch (e) { r = 'error ' + (e && e.stack); } clearInterval(hold); held = state.isPracticing = false; window.__over = true;
+        } else try { r = await window.__act(wait, put); } catch (e) { r = 'error ' + (e && e.stack); }
         window.__did = String(typeof r === 'object' ? JSON.stringify(r) : r).slice(0, 300); decideNextAction = free; runAutonomousLifeTick = tick; })();
     }
     window.__from = C.now; window.__last = null; window.__still = 0;

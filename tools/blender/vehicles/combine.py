@@ -26,9 +26,9 @@ AX, AY, AZ, AL = -2.2, 3.55, -1.58, 6.0; FLOOR, CUSH, ROOF = 2.3, 2.75, 3.85
 
 # --- Wheels, axles, the frame under the body
 for nm, z in (('wheel_FL', -FZ), ('wheel_FR', FZ)):
-    with on(empty(nm, (FX, FR, z))): ag_wheel(FR, FW, .55, 14, 26, side=1 if z > 0 else -1, nuts=10)
+    with on(empty(nm, (FX, FR, z))): ag_wheel(FR, FW, .55, 13, 24, side=1 if z > 0 else -1, nuts=10)
 for nm, z in (('wheel_RL', -RZ), ('wheel_RR', RZ)):
-    with on(empty(nm, (RX, RR, z))): ag_wheel(RR, RW, .33, 11, 20, side=1 if z > 0 else -1, bar=.04)
+    with on(empty(nm, (RX, RR, z))): ag_wheel(RR, RW, .33, 10, 19, side=1 if z > 0 else -1, bar=.04)
 box(FX-.20, FX+.20, .75, 1.15, -1.32, 1.32, D, .03); cyl((RX, .62, -1.12), (RX, .62, 1.12), .075, D); box(RX-.14, RX+.14, .58, .82, -.95, .95, D, .02); prism([(RX-.40, 1.30), (RX+.40, 1.30), (RX+.12, .74), (RX-.12, .74)], -.26, .26, D, b=.02)
 for s in both():
     lathe([(.30, 1.10), (.30, 1.32), (.22, 1.36), (.20, 1.52)], D, x=FX, y=FR, seg=16); prism([(FX-.28, 1.30), (FX+.28, 1.30), (FX+.20, .80), (FX-.20, .80)], .95, 1.12, D, b=.01)

@@ -154,7 +154,7 @@ with on(e2):
 for i, x in enumerate(AX3):
     with on(empty('wheel_T%d' % (i+1), (r_(x), .4, 0), parent=e2)):
         for s in both():
-            with at(0, 0, .90): dual(.4, .25, .286, seg=14, bars=0, nuts=0, holes=5)
+            with at(0, 0, .90): dual(.4, .25, .286, seg=12, bars=0, nuts=0, holes=5)
 with on(empty('ramps', (r_(REAR), DY, 0), parent=e2, rz=-1.35)):
     for s in both():
         for z in (.465, 1.035): prism([(.0, -.035), (.0, .035), (-RAMP_LEN+.12, .035), (-RAMP_LEN, -.02), (-RAMP_LEN, -.04)], z-.02, z+.02, T, b=0)

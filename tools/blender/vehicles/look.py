@@ -236,7 +236,7 @@ def _letters():
         '6': (.6, [[(r, .72), (r, u, .2), (l, u, q), (l, b, q), (r, b, q), (r, .55, q), (l, .55, .1)]], []), '7': (.56, [[(0, u), (.54, u)]], [(.18, 0, .45, .9)]), '8': (.6, [[(.1, c, .2), (.5, c, .2), (.5, u, .2), (.1, u, .2), (.1, c, .2)], [(l, b, .2), (r, b, .2), (r, c, .2), (l, c, .2), (l, b, .2)]], []),
         '9': (.6, [[(l, .28), (l, b, .2), (r, b, q), (r, u, q), (l, u, q), (l, .45, q), (r, .45, .1)]], []), '.': (.16, [[(l, 0), (l, .16)]], []), '-': (.36, [[(0, c), (.36, c)]], []), ' ': (.26, [], []) }
 _abc = _letters()
-def _way(P, arc=4):
+def _way(P, arc):
     """The middle line of a stroke with its corners rounded, and whether it closes."""
     ring_ = len(P) > 2 and P[0][:2] == P[-1][:2]; P = P[:-1] if ring_ else P; n = len(P); Q = []
     for i, p in enumerate(P):
@@ -259,7 +259,7 @@ def text(t, h, m='decal_black', z=.003):
     for c in t:
         wide, strokes, slants = _abc[c]
         for P in strokes:
-            Q, closed = _way(P); n = len(Q); E = []
+            Q, closed = _way(P, 3 if h < .16 else 4); n = len(Q); E = []
             for i, q in enumerate(Q):
                 a = (q - Q[i-1]).normalized() if closed or i else None; b = (Q[(i+1) % n] - q).normalized() if closed or i < n-1 else None; a = a or b; b = b or a; s = (a + b).normalized(); o = Vector((-s.y, s.x))*w/max(.5, s.dot(a)); E.append((q+o, q-o))
             for i in range(n if closed else n-1): A, B = E[i], E[(i+1) % n]; face((A[0], A[1], B[1], B[0]))
@@ -309,9 +309,9 @@ def pedal(w=.09, h=.13):
         for i in range(4): box(-.027, -.02, -h*.36+i*h*.24-.006, -h*.36+i*h*.24+.006, -w*.4, w*.4, 'rubber', 0)
 def step(x, y, z, w, d, m='steel'):
     """An open step: a frame with cross bars, its top at y."""
-    for a in (-d/2, d/2 - .012): box(x-w/2, x+w/2, y-.035, y, z+a, z+a+.012, m, .002)
+    for a in (-d/2, d/2 - .012): box(x-w/2, x+w/2, y-.035, y, z+a, z+a+.012, m, 0)
     for i in range(5): u = x - w/2 + (i+.5)*w/5; box(u-w/40, u+w/40, y-.024, y-.001, z-d/2+.01, z+d/2-.01, m, 0)
-    for s in (-1, 1): box(x+s*w/2-.006, x+s*w/2+.006, y-.035, y, z-d/2, z+d/2, m, .002)
+    for s in (-1, 1): box(x+s*w/2-.006, x+s*w/2+.006, y-.035, y, z-d/2, z+d/2, m, 0)
 def exhaust(x, y, z, h, r=.05, m='chrome', guard=True):
     """A stack from y up: perforated guard, the end cut and turned back."""
     if guard:
@@ -494,7 +494,7 @@ def finish(name, angle=50, share=False):
         w = o.modifiers.new('w', 'WEIGHTED_NORMAL'); w.keep_sharp = True; w.weight = 60
     _bm.clear(); bpy.context.view_layer.update()
     if share: share_meshes()
-    print('VKIT triangles', sum(_count.values())); print('VKIT most triangles (script line):', ', '.join('%s %d' % (k.split(':')[1], n) for k, n in _count.most_common(16)))
+    print('VKIT triangles', sum(_count.values())); print('VKIT most triangles (script line):', ', '.join('%s %d' % (k.split(':')[1], n) for k, n in _count.most_common(60)))
     path = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../assets/models/vehicles/' + name + '.glb')); export(path); pack(path)
     if os.environ.get('DRAFT'): return      # (a quick look while working: never committed)
     subprocess.run(['node', os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../scripts/vehicle-budget.mjs')), path], check=True)      # (what nobody sees left out, plainer lists for further off, the shadow's shapes)

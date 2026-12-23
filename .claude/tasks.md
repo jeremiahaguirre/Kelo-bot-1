@@ -481,7 +481,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-384 (Items #4) Winching the rowboat, left hand 21.5 cm off for 11 frames (cf277860 in part 2 may cure it).
 - [ ] BUG-385 (Items #4) A glass bowl and a PolyJet print appear on the Storehouse belt, not from his hands.
 - [ ] BUG-386 (Items #4) The weather station's front panel 33.4 m from his hand. Electronics #17.
-- [ ] BUG-387 (Performance #9; trial only, BLOCKS part 1) LA on High is dearer than main while he stands after arriving: +10.6/+7.4 % with the js/homeaway.js cure, single runs swing 10 %; walking 12 to 14 % cheaper. Being decided by 3+3 runs in turns.
+- [ ] BUG-387 (Performance #9; trial only, cured there, 88103349: standing +0.4/+0.8 % against main; last proofs running) LA on High is dearer than main while he stands after arriving: +10.6/+7.4 % with the js/homeaway.js cure, single runs swing 10 %; walking 12 to 14 % cheaper. Being decided by 3+3 runs in turns.
 - [ ] BUG-388 (Play check #6; trial only, cured there, 16e50a7e) A new farm's survey stakes held the bulldozer; now a machine lays them flat (js/farmland.js), with its implement's width too (a9980ed8).
 - [x] BUG-389 struck (Play check #5): the check had put the truck in a spot no game does.
 - [ ] BUG-390 (Play check #5, Airplane #10; trial only, cured there, 0878af13) His airplane did not get out of the hangar: it was taken for twice its size (js/vehicleglb.js); cylinder cart, trestles, bollard out of its way.
@@ -493,8 +493,29 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-396 (Electronics #17, live too) The freight elevator's landing gates: top rail 1.22 m and signs across the opening, his head and every machine go through. Part 2, Electronics #17.
 - [ ] BUG-397 (Farm #11, live too; cured on fix/farm-work5) After a reload the combine's header is taken for a second combine.
 - [x] BUG-398 closed: a new farm's lane at the WEST site fails, but no player can choose that site, and farms there move to the meadow on loading (7 old saves checked).
-- [ ] BUG-399 (Faster start #2; trial only since 431e4922, BLOCKS part 1) The follow camera has not settled at the first picture: 4.4 to 8.7 m off, it glides, roofs come on 0.5 to 0.8 s late in 4 of 6 starts.
-- [ ] BUG-400 (Farm #11; cured on fix/farm-work5, 30144777) The plough gives up on the middle field, nose to the dryer's propane tank. Whether main ploughs it is being played: if so it goes into part 1.
+- [ ] BUG-399 (Faster start #2; trial only, cured there, 794bd895: 40 of 40 starts settled) The follow camera has not settled at the first picture: 4.4 to 8.7 m off, it glides, roofs come on 0.5 to 0.8 s late in 4 of 6 starts.
+- [ ] BUG-400 (Farm #11; trial only, cured there, cdcf88f1; main 456 s, trial 626 s) The plough gives up on the middle field, nose to the dryer's propane tank. Whether main ploughs it is being played: if so it goes into part 1.
+- [ ] BUG-401 (Small bugs #3; trial only, cured there, 72c974b1) The rowboat stuck at the red islet buoy (-14,24), built on Medium and High only: an oar at it, he could neither turn nor row away.
+- [ ] BUG-402 (Small bugs #3, live too) Boats glide backwards into the berth by themselves, oars in (boatTieUp); the rowboat's second oar swings out by itself. Small bugs #4.
+- [ ] BUG-403 (Small bugs #3, live too) Past x -124/146 he walks on top of the snow (js/seasons.js snowOffHomeMap): his feet sink in, speed unchanged.
+- [ ] BUG-404 (Small bugs #3, live too) Winter: a straight step in the snow at x 90 to 92, z -8 to -45 (js/scene.js siteTileGround).
+- [x] BUG-405 closed (Farm #11): the tractor went through the west wire only in the check's fast mode; 10 runs at normal speed touch nothing.
+- [ ] BUG-406 (Driving #36) The garage's column lifts roll by themselves to the console; he should roll them. Part 2.
+- [ ] BUG-407 (Driving #36; trial only, cured there, e5373415) Excavator hydraulics in the garage hall: the cab door opened on him and stayed open. 6 of 6 jobs end.
+- [ ] BUG-408 (Driving #36, live too) The low-loader's tyre job never ends: 24.6 u long, the hall is 23.5.
+- [ ] BUG-409 (Play check #7, live too) A Post Office crate by forklift gives up right after another pallet; by itself it is done.
+- [ ] BUG-410 (Play check #7, live too; cured on fix/airplane-trailer3) The airplane from bays 3 and 4 of the north hangar took off inside, through the walls.
+- [ ] BUG-411 (Play check #7, live too) A small jump (0.33 to 0.46 u) as he takes the airplane's tail.
+- [ ] BUG-412 (Farm #11; trial, main never gets there) The tractor goes through the fertilizer spreader as it leaves it; by the code Play check #4 could not reproduce it in its own replay (it brushes 1 to 2 squares of 25 cm on the way home between cart and spreader). Part 2; next with the farm's own save.
+- [ ] BUG-413 (Part 2 #1) The mixer clips the corner of a flat strip at (30.5,-4.6) for 0.2 s (main 32.5 s in things on that trip). Part 2, Driving #37.
+- [ ] BUG-414 (Machine looks #11) Frame time rose from 12 to 16 ms in some minutes on Workshop floor 3, seen once. The trial does not climb in 6 min (20.3 to 17.7 ms JS per frame); main and both at home being measured.
+- [ ] BUG-415 The title "Fabricating a garage-fabricated steel" is cut off before the thing's name.
+- [ ] BUG-416 (Faster start #2; trial, BLOCKS part 1) High, first 60 s: more frames over 50 ms than main (3 starts each, big scatter), 5 new shaders at the first quarter turn.
+- [x] BUG-417 closed (Play check #6): tedding parks 2 of 2 on 54b44a86 (523 and 462 s, main 461).
+- [ ] BUG-418 (Machine looks #11, by the numbers, live too) The garage parts washer's door sweeps through him, his hands are not on the handle (js/garage.js). Machine looks #12.
+- [ ] BUG-419 (Play check #6; trial only, for part 1) The compact tractor circles about 185 s between the implement rows before it parks (main 11 s): it plans afresh after every turn. Driving #37.
+- [ ] BUG-420 (Play check #6, seen once) The tedder jumps 5.5 u and a quarter turn as it is put back. Play check #4.
+- [ ] BUG-421 (Play check #8; trial, main has no js/solid.js) LA park on High: merged wood and steel wider than 160 are skipped (SOLID.WIDE), he walks through the oak thing (12046.4,284.8) and the steel bar (11890.3,224.2). Solid world #11.
 - [ ] BUG-234 [seen, Skins B #1, on fix/skins and fix/skins-b only] skinlib bury() leaves a fully buried object in the file ("o.017"), and keloSkinPutOn then throws (js/kelo-model.js:348). Owner: Skins #5. CURED on fix/skins with a test (Skins #5).
 
 **On branches, not on main (fix before their merge)**

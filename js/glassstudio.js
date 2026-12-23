@@ -48,7 +48,7 @@ function gloryHoleModel() {
       mmCyl(g, 0.42, 0.9, 'steel', 0, 1.05, 0, { axis: 'z' });
       [-0.3, 0, 0.3].forEach(z => mmCyl(g, 0.43, 0.03, 'castIron', 0, 1.05, z, { axis: 'z' }));
       mmCyl(g, 0.3, 0.02, 'firebrick', 0, 1.05, 0.455, { axis: 'z' });
-      const mouth = mmCyl(g, 0.22, 0.02, mmGlow('hot'), 0, 1.05, 0.46, { axis: 'z' });
+      const mouth = mmCyl(g, 0.22, 0.02, mmGlow('hot'), 0, 1.05, 0.468, { axis: 'z' });   // (proud of the steel face: in one plane with it the two flickered in wedges)
       mouth.material.emissiveIntensity = 1.8;
       mmCyl(g, 0.44, 0.06, 'steel', 0, 1.05, 0.44, { axis: 'z' });
       mmCyl(g, 0.06, 0.1, 'steel', 0, 1.05, -0.5, { axis: 'z' });

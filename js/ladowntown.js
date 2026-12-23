@@ -577,7 +577,7 @@ async function laLiftDoors(L, open, stop) {
 // The room view for the lobby, the lift (its lamp on while he rides), or nothing
 function laLiftRoom(L, which) {
       if (laTrip.room) laShowRoomOf(laTrip.room, false);
-      L.lamp.intensity = which === 'cab' ? 13 : 0;
+      L.lamp.intensity = which === 'cab' ? 8 : 0;
       if (which === 'lobby') laShowRoomOf(L.lobbyRoom, true);
       else if (which === 'cab') laShowRoomOf(L.cabRoom, true);
     }

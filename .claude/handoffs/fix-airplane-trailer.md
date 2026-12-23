@@ -7,8 +7,14 @@ Branch fix/airplane-trailer (Airplane #5), main a6d9b44 merged (not newer). Job:
   (once.py writes doubles once). A finished airplane's fixed parts are joined (js/vehicleglb.js vglbJoinWhole, 100 draws, the file had 233). wings-off.jpg, wings-load.jpg.
 - D, first part (1ea273c, js/planetrip.js, NOT CALLED by the game yet): stands (wingstand.glb), planeTripDress (where state.planeTrip.wings says, every frame), planeWingOff / planeWingFit(H, 'L'|'R'), H 'ws' or 'north'.
 
+- Seen live (wings-live.js): the left wing off its pins and onto its stand, wing-in-slings.png, wing-on-stand.png. NOT yet seen: back on again.
+  That run says 'on: false' after the rear spar pin, and the wing's origin once moved 72.5 u between two looks (30 ms apart). Cause not found. In the same run he was not free at the start
+  (another activity of his, NetNode and the bike, ran beside it), so repeat it with him really free before looking for a fault in planetrip.js.
+
 ## Next
-D. The rest, worked out, not tried. Everything is on ONE straight line, the bay's middle x (ws 30.4, north 48.5), f = out of the door (ws +z, north -z), the airplane's nose out:
+C2. Hands on the pins, measured (metres from hand to pin; at most 0.20): strut pins 0.034 and 0.016 (new spot, set). The spar pins at 1.64 m are too high from the floor: rear 0.30 at best (spot -0.45, 0.60), front 0.29 (0.25, 0.75, but the
+  wheel and the leg are there) or 0.35 in front. Proposal: a small step stool (0.25 m) he sets in front of and behind the wing, where his head is clear of it (wing's underside 1.575 m, the top of him 1.64 m).
+D. The rest (first the wing on again, both sides, both hangars), worked out, not tried. Everything is on ONE straight line, the bay's middle x (ws 30.4, north 48.5; the airplane stands at z -16.87 in the Workshop's bay, live), f = out of the door (ws +z, north -z), the airplane's nose out:
   1. ask for the trailer and a pickup (Post Office, TRAILER_KINDS ask; the ask should name the wing stands), a parking place for it (TRAILER_SLOTS are for short ones; the new gravel x 60 to 70, z 20 is a guess), smMakeWay/planeClearWay for the lane;
   2. both wings to the stands; 3. pickup hitched (tripHitchUp), towed (rigTow) to the line, heading out, trailer's middle about z 6 (ws: pickup's front then z 21.5, ground level to z 22 at x 30, measured);
   4. body pushed out (pushPlane) to the ramp's foot (8.96 u behind the trailer's middle), ramp down, hook to the nose, winch, hook off, chocks, straps, propeller upright, ramp up, posts in;
@@ -26,6 +32,6 @@ Half-built saves in the running game; frame times; straps put on by hand; the wh
 ## Commands
 - export NODE_PATH=$(npm root -g); apt-get install -y python3-numpy; blender -b --python tools/blender/vehicles/<planetrailer|ultralight|wingstand>.py; node tests/machine-attach.js <glb>
 - node --test tests/planetrip.test.js tests/plane-wings.test.js tests/planetrailer.test.js tests/vehicle-glb.test.js tests/airplane-bay.test.js
-- npm run build:site; OUT=<dir> node .claude/handoffs/fix-airplane-north/live.cjs .claude/handoffs/fix-airplane-trailer/wings-live.js 8961 (a wing off and on; several minutes: run it in the background)
+- npm run build:site; OUT=<dir> node .claude/handoffs/fix-airplane-north/live.cjs .claude/handoffs/fix-airplane-trailer/wings-live.js 8961 (a wing off and on; about 6 minutes, in the background; spots.js there measures his hands from several places)
 - POSE=<js run on the model g> TAG=x CELL=800x520 COLS=2 CAMS='roof:60:28:0.32:0.2:1.6:0.3' node scripts/planetrailer-sides.cjs _site <dir> ultralight (or planetrailer, HOW='{"racks":1}')
 - LOG=1 JOBS=2 node scripts/solid-check.cjs planebay,planebayfull out.json

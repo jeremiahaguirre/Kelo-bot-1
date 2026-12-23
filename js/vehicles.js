@@ -1477,7 +1477,7 @@ async function boatShoveOff(boat) {
       const at = k => ({ x: from.x + (to.x - from.x) * gone(k) / far, z: from.z + (to.z - from.z) * gone(k) / far, rotY: boat.rotY });
       await smPlay(boat, all * 1000, at, k => {
         const p = at(k), d = gone(k), off = smoothstep(Math.max(0, Math.min(1, (k * all - tp) / B.liftS)));
-        state.botPos = { x: p.x, z: p.z }; state.botRotY = boat.rotY + Math.PI / 2; state.targetPos = { ...state.botPos };
+        boatCarry(p);
         P.gone = Math.min(d, B.stroke) * (1 - off); P.up = B.lift * off;
         if (off > 0 && typeof clearKeloFocus === 'function') clearKeloFocus(look);
       });
@@ -1500,13 +1500,15 @@ async function boatTieUp(boat, bay) {
       // (ashore along the boards, not off the side of the dock into the water)
       if (dockDeckTopAt(state.botPos.x, state.botPos.z) !== null) await keloGoTo(dockFoot());
     }
+// The boat goes with him in it to this pose (the script moves of boatShoveOff and boatSwingTo)
+function boatCarry(p) { state.botPos = { x: p.x, z: p.z }; state.botRotY = p.rotY + Math.PI / 2; state.targetPos = { ...state.botPos }; }
 async function boatSwingTo(boat, bay) {
       const from = { x: state.botPos.x, z: state.botPos.z, r: state.botRotY };
       const want = bay.rotY + Math.PI / 2, turn = Math.atan2(Math.sin(want - from.r), Math.cos(want - from.r));
       const ms = Math.max(600, Math.abs(turn) * 900 + Math.hypot(bay.x - from.x, bay.z - from.z) * 700);
       const at = k => { const e = k * k * (3 - 2 * k); return { x: from.x + (bay.x - from.x) * e, z: from.z + (bay.z - from.z) * e, rotY: from.r + turn * e - Math.PI / 2 }; };
       // (another boat in the way: it waits, and is tied up where it lies when that does not go, js/scriptmoves.js)
-      const set = k => { const p = at(k); state.botPos = { x: p.x, z: p.z }; state.botRotY = p.rotY + Math.PI / 2; state.targetPos = { ...state.botPos }; };
+      const set = k => boatCarry(at(k));
       if (typeof smPlay === 'function') await smPlay(boat, ms, at, set); else if (typeof keloTween === 'function') await keloTween(ms, set); else set(1);
       boat.x = state.botPos.x; boat.z = state.botPos.z; boat.rotY = state.botRotY - Math.PI / 2;
     }

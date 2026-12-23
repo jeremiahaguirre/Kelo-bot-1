@@ -173,21 +173,11 @@ async function farmBoard(v) {
       if (typeof keloMotion !== 'undefined' && keloMotion) keloMotion.heading = state.botRotY;
       return true;
     }
-// What hangs on a machine stands there with it from the moment he gets out, for his way on foot too (js/solid.js counts a thing as standing only after it
-// has not moved for 8 s, a vehicle at once: his way from the combine led straight through its header, and he brushed it before he went round)
-function farmToolStands(v) {
-      const F = state.farm, key = F && F.hitch && F.hitch.vid === v.id ? F.hitch.impl : F && F.headerOn && v === farmMachineOf('combine') ? 'header' : null, m = key && farmImplMeshes[key];
-      if (!m || typeof solidYard === 'undefined' || typeof solidLookAll !== 'function') return;
-      m.updateMatrixWorld(true);
-      m.traverse(o => { if (!solid.recs.has(o) || o.isInstancedMesh) return; solidLookAll(o); const K = solid.recs.get(o); if (K) K.list.forEach(r => solidYard.known.add(r)); });
-      solidYard.from = null; solidYard.job = null;
-    }
 async function farmUnboard(v) {
       if (!v || state.riding !== v.id) return;
       v.x = Math.round(state.botPos.x * 100) / 100; v.z = Math.round(state.botPos.z * 100) / 100; v.rotY = state.botRotY - Math.PI / 2;   // (to the centimetre: to 10 it moved by itself as he got out)
       state.riding = null; state.ridingSpeed = 1; state.ridingMode = null;
       if (typeof renderVehicles3D === 'function') renderVehicles3D();
-      farmToolStands(v);
       // (climbs out beside the door along the climb, js/vehicles.js vehClimbOut: not set there at once)
       if (typeof vehClimbOut === 'function') await vehClimbOut(v); else state.botPos = boardingSpot(v);
       state.targetPos = { ...state.botPos };
@@ -1156,8 +1146,16 @@ function farmRoundPath(me, goal, dir, how = 'strip') {
       }
       return false;
     }
+// Short of something in the middle of the season: he asks for it (the year's list goes out once, when he plans it: out of corn seed in the spring he
+// waited for good for seed nobody knew of). Not while some of it waits at the Post Office; a list for it that is still open is not sent twice
+function farmAskFor(k, amount) {
+      const s = FARM_SUPPLIES[k]; if (!s || !(amount > farmStock(k))) return;
+      if (typeof farmToHaul === 'function' && farmToHaul()[k] > 0) return;
+      if ((state.requestsToUser || []).some(q => q.category === 'joblist' && q.farm && !q.declined && (q.lines || []).some(l => l.fk === 'supply' && l.key === k && farmLineGot(l) < l.qty))) return;
+      farmSendList('short-' + k, `Farm list: ${s.label}`, '🌱', `I have run short of ${s.label} for the fields.`, [{ id: 's-' + k, fk: 'supply', key: k, name: s.ask, qty: Math.max(1, Math.ceil((amount - farmStock(k)) / s.per)), unit: '×', kind: 'c', why: `${farmFmt(k, amount)} ${s.label} for the field` }]);
+    }
 function farmMissingInput(uses) {
-      for (const [k, a] of uses) if (farmStock(k) < a)
+      for (const [k, a] of uses) if (farmStock(k) < a && (farmAskFor(k, a), true))
         return { type: 'supply', label: `${farmFmt(k, a)} of ${FARM_SUPPLIES[k].label}` };
       return null;
     }
@@ -1707,7 +1705,7 @@ async function farmRunSeason(t) {
               agendaWait(t.id, { type: 'season', label: 'the planting window', test: 'farmWindowCheck' });
               return 'waiting';
             }
-            if (farmStock('seed_' + f.planned) < FARM_CROPS[f.planned].seed * farmFieldHa(f)) { agendaWait(t.id, { type: 'supply', label: `${FARM_CROPS[f.planned].label.toLowerCase()} seed`, test: 'farmInputsCheck' }); return 'waiting'; }
+            if (farmStock('seed_' + f.planned) < FARM_CROPS[f.planned].seed * farmFieldHa(f)) { farmAskFor('seed_' + f.planned, FARM_CROPS[f.planned].seed * farmFieldHa(f)); agendaWait(t.id, { type: 'supply', label: `${FARM_CROPS[f.planned].label.toLowerCase()} seed`, test: 'farmInputsCheck' }); return 'waiting'; }
             f.crop = f.planned;
           }
           const r = await farmWorkField(f, key);

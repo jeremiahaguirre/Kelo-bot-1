@@ -26,3 +26,12 @@ describe('a leg off the grid for a machine', () => {
     assert.ok(r.way, JSON.stringify(r));
   });
 });
+describe('steep ground on the way (a farm on its raised level, a ditch round it)', () => {
+  const at = bank => JSON.parse(run(`(() => { drvOtherVehicles = () => []; worldObstacles = []; drvOffGridGrade = (x, z) => ${bank}; const o = [];
+    for (let i = 25; i < 32; i++) for (let j = -14; j < -10; j++) for (const q of drvSteepRounds(i, j)) o.push([q.x, q.z]); return JSON.stringify(o); })()`));
+  it('is told as rounds, a unit apart, off the grid only', () => {
+    const r = at('x > 230 && x < 232');
+    assert.ok(r.length > 50 && r.every(([x]) => x > 230 && x < 232), JSON.stringify(r.slice(0, 5)));
+    assert.equal(at('false').length, 0);
+  });
+});

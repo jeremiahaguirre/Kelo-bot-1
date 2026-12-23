@@ -968,7 +968,7 @@ async function forkliftFetchPoCrate(originLabel = 'Fetching a crate from the Pos
         savePersistentBrainState();
         // (back out from under it, and home: it does not stay standing in the lane)
         state.ridingSpeed = 0.5;
-        try { await tripReverse(v, { x: v.x - f.x * 2.4, z: v.z - f.z * 2.4 }, 1.2); } catch (e) { await forkliftGetOff(v); throw e; }
+        try { await tripReverse(v, { x: v.x - f.x * 2.4, z: v.z - f.z * 2.4 }, 1.2, [load]); } catch (e) { await forkliftGetOff(v); throw e; }
         if (!(await forkliftHomeInside(v))) { await forkliftGetOff(v); await mastTo(FL_EMPTY_H); await forkliftToCharger(v); }
         renderAllUI();
         return true;

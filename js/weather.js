@@ -217,7 +217,7 @@ float iceLongCrack( vec2 p, vec2 d, float gap, vec2 w ) {
 	vec2 iceQ = vec2( vIceP.x * 0.83 - vIceP.y * 0.56, vIceP.x * 0.56 + vIceP.y * 0.83 );
 	vec4 iceA = texture2D( iceBig, vIceP / 437.0 ), iceB = texture2D( iceBig, iceQ / 113.0 + 0.37 );
 	vec4 iceF = mix( texture2D( iceFine, vIceP / 17.0 ), texture2D( iceFine, iceQ / 29.0 ), smoothstep( 0.42, 0.58, iceB.b ) );
-	float iceSnow = smoothstep( 0.4, 0.62, iceA.r * 0.45 + iceB.r * 0.55 + ( iceF.r - 0.35 ) * 0.13 );
+	float iceSnow = smoothstep( 0.4, 0.62, iceA.r * 0.45 + iceB.r * 0.55 + ( iceF.r - 0.35 ) * 0.07 );
 	float iceClear = ( 1.0 - iceSnow ) * smoothstep( 0.45, 0.62, iceA.g * 0.5 + iceB.g * 0.5 );
 	float iceCrack = max( iceF.g * smoothstep( 0.35, 0.6, iceA.a ), max( iceLongCrack( vIceP, vec2( 0.34, 0.94 ), 31.0, vec2( iceB.a, iceA.b ) ), iceLongCrack( vIceP, vec2( 0.92, -0.39 ), 47.0, vec2( iceB.b, iceA.g ) ) ) );
 	vec3 iceCol = mix( vec3( 0.44, 0.55, 0.62 ), vec3( 0.09, 0.16, 0.21 ), iceClear * 0.8 );

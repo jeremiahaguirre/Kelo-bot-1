@@ -1,7 +1,6 @@
 {
  "vehicles/balloon": 2,
  "vehicles/bike": 2,
- "vehicles/canoe": 2,
  "vehicles/combine": 4,
  "vehicles/dozer": 42,
  "vehicles/dumptruck": 18,
@@ -10,7 +9,6 @@
  "vehicles/grader": 25,
  "vehicles/graintruck": 22,
  "vehicles/helicopter": 9,
- "vehicles/kayak": 1,
  "vehicles/lowloader": 3,
  "vehicles/mixer": 27,
  "vehicles/pickup": 7,

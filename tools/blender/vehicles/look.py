@@ -146,6 +146,7 @@ def nut(u, v, z, r, h, m):
     bm.faces.new(B)
     for k in range(5): bm.faces.new((A[k], A[(k+1) % 5], B[(k+1) % 5], B[k]))
     put(bm, m)
+look_sweep = lambda Q, r, m, seg=6: _sweep(Q, r, m, seg)      # a tube through these very points
 def hose(pts, r, m='rubber', seg=5, n=4):
     """A hose that hangs through the points."""
     P = [Vector(p) for p in pts]; Q = []
@@ -397,6 +398,22 @@ def pack(path):
     for k in ('extensionsUsed', 'extensionsRequired'): J[k] = sorted(set(J.get(k, [])) | {'KHR_mesh_quantization'})
     j = json.dumps(J, separators=(',', ':')).encode(); j += b' ' * (-len(j) % 4)
     open(path, 'wb').write(struct.pack('<4sII', b'glTF', 2, 28 + len(j) + len(out)) + struct.pack('<I4s', len(j), b'JSON') + j + struct.pack('<I4s', len(out), b'BIN\0') + bytes(out)); print('VKIT packed %s: %.0f KB, %d corners' % (os.path.basename(path), os.path.getsize(path) / 1024, sum(a['count'] for a in accs if a['componentType'] == 5126)))
+
+# --- the hulls of the canoe and the kayak ---------------------------------------------------------------------------------------------------
+def boat_stem(D, t, h, rake, deep):
+    """How far the stem is drawn in at height h (0 the keel, 1 the sheer): a rounded forefoot instead of a straight edge."""
+    a = abs(t); return -math.copysign(1, t) * rake * (1 - h)**deep * a**10 if a > .3 else 0
+def boat_point(bk, D, t, g, inset, rake, deep):
+    st = bk.station(D, t); x, y, z = bk.point(D, st, g, inset); h = (y - D['keel'] - st[3]) / max(1e-6, st[2] - st[3]); return (x + boat_stem(D, t, max(0, min(1, h)), rake, deep), y, z)
+def boat_wide(bk, D, x, y):
+    """Half the hull's width inside at x and height y."""
+    st = bk.station(D, x/(D['len']/2)); f = max(0, min(1, (D['keel'] + st[2] - y)/(st[2] - st[3]))); return st[1]*math.sqrt(max(0, 1 - f**(2/(.6 if 'bowH' in D else .8))))
+def boat_ts(n): return [math.sin(math.pi/2 * (i/n*2 - 1)) * .72 + (i/n*2 - 1) * .28 for i in range(n + 1)]      # (closer together toward the ends)
+def boat_skin(bk, D, m, inset, inward, rake, deep, nx=40, nu=16):
+    bm = bmesh.new(); R = [[bm.verts.new(boat_point(bk, D, t, math.pi*j/nu, inset, rake, deep)) for j in range(nu + 1)] for t in [q*(.975 if inward else 1) for q in boat_ts(nx)]]
+    for a, c in zip(R, R[1:]):
+        for j in range(nu): q = (a[j], a[j+1], c[j+1], c[j]); bm.faces.new(q if inward else q[::-1])
+    put(bm, m)
 
 # --- the end ------------------------------------------------------------------------------------------------------------------------------
 def apart(label, a, b):

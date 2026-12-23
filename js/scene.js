@@ -1687,7 +1687,7 @@ function buildNetNode3D() {
         const near = Math.hypot(p.x - TOWN_LOCATIONS.cyber.x, p.z - TOWN_LOCATIONS.cyber.z) < 2.6 || (typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.site && indoorTrip.site.key === 'interior-cyber');
         const now = performance.now(), dt = netDoorLast === null ? 1 / 60 : Math.min(0.1, (now - netDoorLast) / 1000);
         netDoorLast = now;
-        netDoorOpen += ((near ? 1 : 0) - netDoorOpen) * (1 - Math.exp(-6 * dt));
+        netDoorOpen = doorEase(netDoorOpen, near ? 1 : 0, 6 * dt);
         slideDoor.position.x = 1.3 - netDoorOpen * 0.78;
       };
       keloEveryFrame(netDoorFrame);   // (also when it is out of the picture: shut, it stops him, js/solid.js)
@@ -1784,7 +1784,7 @@ function buildPostOffice3D() {
         const near = Math.hypot(p.x - TOWN_LOCATIONS.post_office.x, p.z - TOWN_LOCATIONS.post_office.z) < 2.6 || (typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.site && indoorTrip.site.key === 'interior-post_office');
         const now = performance.now(), dt = poDoorLast === null ? 1 / 60 : Math.min(0.1, (now - poDoorLast) / 1000);
         poDoorLast = now;
-        poDoorOpen += ((near ? 1 : 0) - poDoorOpen) * (1 - Math.exp(-6 * dt));
+        poDoorOpen = doorEase(poDoorOpen, near ? 1 : 0, 6 * dt);
         poLeafL.position.x = -0.23 - poDoorOpen * 0.42;
         poLeafR.position.x = 0.23 + poDoorOpen * 0.42;
       };
@@ -2215,6 +2215,8 @@ function createPOILabelsDOM() {
       });
     }
 
+// A door on its way: k of what is left, and there when a tenth of a millimetre is left (it crept on for minutes, and nothing that keeps still things still could)
+function doorEase(at, to, k) { const d = to - at; return Math.abs(d) < 1e-4 ? to : at + d * (1 - Math.exp(-k)); }
 // The cafe's timber door hangs on its left side and swings in for him (it was one with the front, always shut, and he walked
 // through it). The leaf, its handle and the glass in it are taken out of the front's joined shapes and hung on a hinge.
 function cafeDoorHang(cafe) {
@@ -2254,7 +2256,7 @@ function cafeDoorHang(cafe) {
         const p = state.botPos || { x: 999, z: 999 }, at = TOWN_LOCATIONS.cafe, trip = typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.site;
         const near = Math.hypot(p.x - at.x, p.z - at.z) < 2.6 || Boolean(trip && trip.key === 'cafe'), now = performance.now(), dt = last === null ? 1 / 60 : Math.min(0.1, (now - last) / 1000);
         last = now;
-        open += ((near ? 1 : 0) - open) * (1 - Math.exp(-6 * dt));
+        open = doorEase(open, near ? 1 : 0, 6 * dt);
         hinge.rotation.y = open * 1.5;
       });
     }

@@ -129,6 +129,8 @@ function ultralightModel() {
       const winY0 = ulY(0.12, 0.73), winY1 = ulY(0.12, 1.83);
       const win = glass(new THREE.BoxGeometry(1.32, winY1 - winY0, 0.74));
       win.position.set(0.12, (winY0 + winY1) / 2, 0);
+      // (over the cabin the wings do not meet: a skylight as deep as the wing closes it; the window's own, so the list stays as long as it was)
+      const sky = slab(AF, 0.66, BM_COL.fabric); sky.material = win.material; sky.position.set(-win.position.x, -win.position.y, 0); win.add(sky);
       p('covering', win);
       const wsA = M([S[1][0], S[1][2], 0]), wsB = M([S[0][0], S[0][2], 0]), wsRun = wsB[0] - wsA[0], wsRise = wsA[1] - wsB[1];
       const ws = glass(new THREE.PlaneGeometry(0.62, Math.hypot(wsRun, wsRise) * 1.1));
@@ -186,7 +188,34 @@ function ultralightModel() {
         });
       };
       root.userData.seat = { x: ulX(-0.15), y: ulY(-0.15, 0.65), z: 0 };
+      ultralightWings(root);
       return root;
+    }
+
+// Its wings come off (PLANE-1): the pieces of each hang on a group of their own at the airplane's origin (userData.wings.L, .R), so a whole
+// wing can go where the crane, a stand or the trailer has it. The lists of pieces, the paint and a half-built airplane stay as they were.
+// The lift struts and the jury strut stay on the wing and fold flat along its underside.
+function ultralightWings(root) {
+      const P = root.userData.parts, W = root.userData.wings = {};
+      ['L', 'R'].forEach((n, k) => {
+        const g = W[n] = new THREE.Group(); g.name = 'wing_' + n;
+        const own = P.wings.filter((o, i) => i % 2 === k).concat(P.covering[10 + k], P.covering[12 + k], P.fuel[k], P.electrical[2 + k], n === 'L' ? P.instruments[P.instruments.length - 1] : []);
+        own.forEach(o => g.add(o));
+        g.userData.struts = [56, 58, 60].map(i => P.wings[i + k]);
+        root.add(g);
+      });
+    }
+// Its struts folded: 0 down to the body, 1 flat along the wing (metres in the airplane's frame; each turns about its head under the spar)
+const UL_STRUT_HEADS = [[0.62, 2.9], [-0.20, 2.9], [0.25, 1.9]];
+function ultralightFoldStruts(wing, f) {
+      const s = wing.name === 'wing_L' ? -1 : 1, v = (x, y, z) => new THREE.Vector3(x, y, z);
+      wing.userData.struts.forEach((o, i) => {
+        const u = o.userData; if (!u.restPos) { u.restPos = o.position.clone(); u.restQuat = o.quaternion.clone(); }
+        const [x, z] = UL_STRUT_HEADS[i], head = v(x, ulY(x, 1.84), s * z), from = u.restPos.clone().sub(head).normalize(), q = new THREE.Quaternion().setFromUnitVectors(from, v(0, i < 2 ? -0.006 : -0.03, -s).normalize());
+        const t = new THREE.Quaternion().slerp(q, f), drop = v(0, -0.016 * f, 0);
+        o.quaternion.copy(t).multiply(u.restQuat); o.position.copy(u.restPos).sub(head).applyQuaternion(t).add(head).add(drop); o.updateMatrix();
+      });
+      wing.userData.fold = f;
     }
 
 // --- Go-kart ------------------------------------------------------------------------------------------
@@ -684,6 +713,7 @@ function finishedBuildVehicle(key) {
       bom.subs.forEach(s => { s.built = true; });
       const model = applyBuildProgress(buildTargetModel(bom), bom);
       const inner = model.userData.inner, seat = inner.userData.seat || { x: 0, y: 0.5, z: 0 };
+      inner.userData.whole = true;   // (js/vehicleglb.js vglbJoinWhole)
       return miniature(model, { seat: { x: seat.x * BUILD_MODEL_SCALE, y: seat.y * BUILD_MODEL_SCALE - KELO_SIT_OFFSET, z: seat.z * BUILD_MODEL_SCALE }, prop: inner.userData.prop || null, fixedWing: key === 'ultralight' });
     }
 

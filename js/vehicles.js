@@ -497,6 +497,7 @@ function reparkOldVehicles() {
         // yard, on its through road, came back at its bay and the screen plant chained on it at a yard slot)
         if ((v.kind === 'lowloader' && v.load) || state.vehicles.some(r => r && r.kind === 'lowloader' && r.load === v.id)) return;
         if ((v.llHaul && (v.llHaul.onLowloader || v.llHaul.loadingOnto)) || (v.broken && (v.broken.onLowloader || v.broken.loadingOnto))) return;
+        if (typeof planeOnItsWay === 'function' && planeOnItsWay(v)) return;   // (his airplane's trip goes on from where they stand, js/planehaul.js)
         const water = type.mode === 'water';
         // (also anything left where a town building now stands, or on the balloon field's old spot)
         // (a boat by the dock from a save made before the berths moved out, its stern inside the dock: out to a berth)
@@ -619,7 +620,7 @@ function updateVehicles(t) {
       const seat = stand ? (m.userData.deck || m.userData.seat) : m.userData.seat;
       const drop = stand ? 0 : keloSitPose(typeof KELO_SIT_OFFSET === 'number' ? KELO_SIT_OFFSET : 0.3, 1.3);
       const houseYaw = m.userData.house ? m.userData.house.rotation.y : 0;
-      const pitch = rsSync && rsSync.pitchSet ? rsSync.pitch : 0;
+      const flies = m.userData.flight, pitch = flies ? flies.shownPitch || 0 : rsSync && rsSync.pitchSet ? rsSync.pitch : 0;
       if (seat) {
         const a = m.rotation.y + houseYaw;
         const pitchLift = Math.sin(pitch) * seat.x;
@@ -640,7 +641,7 @@ function updateVehicles(t) {
         keloGroup.position.z += Math.cos(a) * lean;
       }
       keloGroup.rotation.order = 'YXZ';
-      keloGroup.rotation.set(stand ? pitch * 0.45 : pitch * 0.65, state.botRotY + houseYaw, bank);
+      keloGroup.rotation.set(flies ? -pitch : stand ? pitch * 0.45 : pitch * 0.65, state.botRotY + houseYaw, bank);
       // (rotors and propellers spool up and down in vehicleRideFrame)
       if (typeof vehicleRideFrame !== 'function') {
         if (m.userData.rotor) m.userData.rotor.rotation.y = t * 14;
@@ -1054,12 +1055,12 @@ function vehicleRideFrame(now) {
         // Rotors and propellers: spool up in the air, wind down on the ground
         const u = m.userData;
         if (u.rotor || u.tailRotor || u.prop) {
-          const want = riding && (mode === 'air' || u.prop) ? 1 : 0;
+          const want = riding && (mode === 'air' || u.prop) ? (u.fixedWing && typeof planeThrottle === 'function' ? planeThrottle(u) : 1) : 0;
           rs.rotor = dampTo(rs.rotor, want, want > rs.rotor ? 0.9 : 0.35, dt);
           if (rs.rotor < 0.002) rs.rotor = 0;
           if (u.rotor) u.rotor.rotation.y += rs.rotor * 14 * dt;
           if (u.tailRotor) u.tailRotor.rotation.z += rs.rotor * 20 * dt;
-          if (u.prop) u.prop.rotation.x += rs.rotor * 54 * dt;
+          if (u.prop) { u.prop.rotation.x += rs.rotor * 54 * dt; if (u.fixedWing && typeof planePropLook === 'function') planePropLook(u, rs.rotor, dt); }
           // Realistic rotor downwash / runway prop-wash when low to the ground or lake
           if (riding && rs.rotor > 0.45 && (u.alt || 0) < 6.5) {
             rs.washTimer = (rs.washTimer || 0) + dt;

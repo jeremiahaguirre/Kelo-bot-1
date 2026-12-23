@@ -158,7 +158,7 @@ function hallFloorAt(x, z) {
       if (typeof NORTH_BUILDING === 'undefined') return null;   // (no north yard loaded: js/workshopnorth.js)
       if (!hallFloorList) {
         const N = NORTH_BUILDING, Y = N.bay, r = b => [b.x - b.w / 2 + 0.1, b.x + b.w / 2 - 0.1, b.z - b.d / 2 + 0.1, b.z + b.d / 2 - 0.1];
-        hallFloorList = [r(NORTH_HANGAR), r(GARAGE_HALL), r(N), [N.x + Y.x0 + 0.1, N.x + Y.x1 - 0.1, N.z + Y.z0 + 0.1, N.z + Y.z1 + 0.1]];
+        hallFloorList = [...(typeof WORKSHOP_HANGAR !== 'undefined' ? [r(WORKSHOP_HANGAR)] : []), r(NORTH_HANGAR), r(GARAGE_HALL), r(N), [N.x + Y.x0 + 0.1, N.x + Y.x1 - 0.1, N.z + Y.z0 + 0.1, N.z + Y.z1 + 0.1]];
       }
       for (const b of hallFloorList) if (x > b[0] && x < b[1] && z > b[2] && z < b[3]) return WORKSHOP_PAD_Y + 0.12;
       return null;

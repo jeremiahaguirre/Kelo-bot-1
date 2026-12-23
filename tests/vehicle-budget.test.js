@@ -3,7 +3,7 @@
 // lists for further off, one shadow shape a part, only fronts. The whole near shape is what everything but the graphics card sees.
 const { describe, it, before } = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const { createGameContext, runInCtx } = require('./harness'), DIR = path.join(__dirname, '../assets/models/vehicles');
-const OTHERS = ['forklift.glb', 'ultralight.glb'];   // (with owners of their own, not gone through yet)
+const OTHERS = ['forklift.glb', 'ultralight.glb', 'planetrailer.glb', 'wingstand.glb', 'stepstool.glb'];   // (with owners of their own, not gone through yet)
 const FILES = fs.readdirSync(DIR).filter(f => f.endsWith('.glb') && !OTHERS.includes(f));
 let THREE, load, ctx;
 before(async () => {

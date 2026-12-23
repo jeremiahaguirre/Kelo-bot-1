@@ -174,11 +174,12 @@ test('his scooter left in the line of a walk: a step aside and past it', async (
 // one: does it have to? Walk him there (state.targetPos, tripWalk) instead. If it must, add it here with its reason.
 // (scene.js: 2 of its 10 are the step along the shore at the edge of the ice, iceShoreStep, as long as a step of his)
 // (liftsolid.js: lsCartFrame, right after that check, takes a step of his back when what he pushes would go into something)
+// (planehaul.js, planetrip.js: his steps along the trailer's deck and ramp and round a wing, eased, and the pickup he backs)
 // (escooter.js: a step of 30 cm at its dock, to where the bar and the cable are within his reach, scooterStepTo)
 // (sitemigrate.js: both while a save loads, before anything is drawn: the old map's, and with the farm that comes down to the meadow)
 // (kelo-clips.js: out of his bed his feet come down beside it, less than a step from where he stood when he got in, keloBedPose)
 // (plants.js: up to the panel, the last step of at most 25 cm that his walk leaves, eased, with his turn, plantAtPanel)
-const WRITERS = { 'assembly.js': 2, 'basements.js': 3, 'benchtools.js': 1, 'blasting.js': 1, 'escooter.js': 2, 'farm.js': 2, 'farmland.js': 1, 'forklift.js': 3, 'garage.js': 1, 'garagehall.js': 2, 'grading.js': 1, 'interiors.js': 2, 'kelo-clips.js': 2, 'latrip.js': 3, 'liftsolid.js': 2, 'lowloader.js': 2, 'motion.js': 2, 'plants.js': 1, 'projects.js': 1, 'scene.js': 10, 'shopmaker.js': 1, 'sitemigrate.js': 2, 'town.js': 2, 'trips.js': 1, 'vehicles.js': 5, 'welding.js': 3, 'workshopbuilding.js': 5, 'workshopnorth.js': 7 };
+const WRITERS = { 'assembly.js': 2, 'basements.js': 3, 'benchtools.js': 1, 'blasting.js': 1, 'escooter.js': 2, 'farm.js': 2, 'farmland.js': 1, 'forklift.js': 3, 'garage.js': 1, 'garagehall.js': 2, 'grading.js': 1, 'interiors.js': 2, 'kelo-clips.js': 2, 'latrip.js': 3, 'liftsolid.js': 2, 'lowloader.js': 2, 'motion.js': 2, 'planehaul.js': 2, 'planetrip.js': 2, 'plants.js': 1, 'projects.js': 1, 'scene.js': 10, 'shopmaker.js': 1, 'sitemigrate.js': 2, 'town.js': 2, 'trips.js': 1, 'vehicles.js': 5, 'welding.js': 3, 'workshopbuilding.js': 5, 'workshopnorth.js': 7 };
 test('no new file moves him by itself', () => {
   const now = {};
   for (const f of fs.readdirSync(path.join(__dirname, '..', 'js')).filter(n => n.endsWith('.js') && n !== 'solid.js')) { const n = (JS(f).match(/state\.botPos(\.[xz])? [-+]?= /g) || []).length; if (n) now[f] = n; }
@@ -246,4 +247,13 @@ test('a deck over low ground is no wall to his planner, a post on it is, and so 
   const on = l => l.filter(o => Math.abs(o.x) < 3.8 && o.z > 1.1 && o.z < 2.8);
   assert.strictEqual(on(plan(false)).length, 0, 'the deck he walks on');
   const l = on(plan(true)); assert.ok(l.length > 0 && l.every(o => Math.hypot(o.x - 1, o.z - 2.2) < 0.6), JSON.stringify(l));
+});
+
+test('out of a vehicle that towed one: the trailer behind it is listed where it stands now, not where it was a moment ago', () => {
+  const w = world('var vehicleMeshes = {}; this.vehicleMeshes = vehicleMeshes; this.solidNear = solidNear;'), tow = w.add(5, 2, 3, 0, 0), trailer = w.add(3, 2, 12, 0, 14);
+  Object.assign(w.ctx.vehicleMeshes, { tow, trailer }); w.look(); w.ctx.state.riding = 'tow'; w.put(0, 0);
+  trailer.position.x = 6; w.ctx.scene.updateMatrixWorld(true); w.ctx.solidScanFrame = () => false;   // (a slow machine: the round over everything has not come to it)
+  const at = x => w.ctx.solidNear(x - 0.5, 0.4, 13, x + 0.5, 1.6, 15, []).length;
+  w.ctx.state.riding = null; w.put(3.5, 0);
+  assert.equal(at(-1), 0, 'gone from where it was'); assert.equal(at(6), 1, 'there where it is');
 });

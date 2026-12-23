@@ -35,7 +35,7 @@ function hallBenchCircles() {
       const B = HALL_BENCH;
       return [...[-1.5, 0, 1.5].map(k => ({ x: B.x + Math.cos(B.ry) * k, z: B.z - Math.sin(B.ry) * k, r: 0.6 })), ...HALL_CABINETS.map(([x, z]) => ({ x, z, r: 0.55 }))];
     }
-const NORTH_HANGAR = { x: 34, z: -128, w: 56, d: 32, h: 12.5, rise: 1.6, door: { w: 50, h: 10 }, craneY: 11 };
+const NORTH_HANGAR = { x: 34, z: -128, w: 56, d: 32, h: 12.5, rise: 1.6, door: { w: 50, h: 10 }, backDoor: 4.4, craneY: 11 };
 // The big hangar's floor (hangar-local, door at +z): build bays 3 and 4 (each 22 x 16, room for a
 // 10 m span aircraft or a full-size boat), a lane between them to the parking along the back wall
 const NORTH_HANGAR_BAYS = [
@@ -46,6 +46,8 @@ const NORTH_HANGAR_BAYS = [
   { key: 'park4', kind: 'parking', label: 'PARKING 4', x: 0, z: -12.4, w: 12, d: 5.6 },
   { key: 'park5', kind: 'parking', label: 'PARKING 5', x: 17, z: -12.4, w: 12, d: 5.6 }
 ];
+
+const NORTH_TRESTLE = { x: 7.6, z: -6.8 };   // the two trestles of a build bay, from its middle
 
 // Hall-local / hangar-local to world
 function hallToWorld(lx, lz) { return { x: GARAGE_HALL.x + lx, z: GARAGE_HALL.z + lz }; }
@@ -96,6 +98,13 @@ const wnRoofs = [];            // their see-through roofs (in cutawayRoofMeshes 
 const wnFade = { hall: {}, hangar: {} };    // wall materials that fade while he is inside (by side)
 let wnLightMat = null;
 
+// The slope in a hangar's doorway, concrete as its floor: w wide about c, from the floor's edge at z (local) down to y1, s: which way is out
+function hangarSill(g, mat, c, z, s, w, y1 = 0) {
+      const L = HANGAR_SILL, d = HANGAR_FLOOR - y1, a = Math.atan2(d, L), T = 0.06, m = new THREE.Mesh(wsUV(new THREE.BoxGeometry(w, T, L / Math.cos(a)), 3.2), mat);
+      m.position.set(c, (HANGAR_FLOOR + y1) / 2 - T / 2 * Math.cos(a), z + s * (L / 2 - T / 2 * Math.sin(a))); m.rotation.x = s * a; m.receiveShadow = true; g.add(m);
+      if (typeof addWalkSurface === 'function') addWalkSurface(m, w, L, T / 2);
+      return m;
+    }
 function wnShed(o) {
       const hx = o.w / 2, hz = o.d / 2, g = new THREE.Group();
       const rib = wsRibTexture(), slat = wsSlatTexture();
@@ -117,6 +126,7 @@ function wnShed(o) {
       // Front and back (along x) with their doors; the sides with a band of high windows
       // (noFront: built against another building's wall, which is its front)
       const lone = !o.noFront;
+      if (o.sills) { fronts.forEach(d => hangarSill(g, floorMat, d.c, hz, 1, d.w)); backs.filter(d => d.w > 2).forEach(d => hangarSill(g, floorMat, d.c, -hz, -1, d.w)); }
       if (lone) wsWallWithOpenings(g, 'x', hz, -hx, hx, wallH, t, mats.front.clad, fronts, 1.28);
       wsWallWithOpenings(g, 'x', -hz, -hx, hx, wallH, t, mats.back.clad, [...backs, ...(o.backWindows ? [{ c: o.backWindows.c, w: o.backWindows.w, ...win }] : [])], 1.28);
       // (side doors, c along local z, for a building entered from its sides as well; and more window bands
@@ -423,7 +433,7 @@ function buildNorthHangar3D() {
       if (wnBuilt.hangar || !scene) return;
       const H = NORTH_HANGAR, hx = H.w / 2, hz = H.d / 2;
       // a back door for people (and the forklift) on the south face, by the lane
-      const s = wnShed({ x: H.x, z: H.z, w: H.w, d: H.d, h: H.h, rise: H.rise, front: [0], back: [{ c: 0, w: 4.4, h: 4.9 }, { c: -14, w: 1.5, h: 3.1 }], doorW: H.door.w, doorH: H.door.h,
+      const s = wnShed({ x: H.x, z: H.z, w: H.w, d: H.d, h: H.h, rise: H.rise, front: [0], back: [{ c: 0, w: H.backDoor, h: 4.9 }, { c: -14, w: 1.5, h: 3.1 }], doorW: H.door.w, doorH: H.door.h, sills: true,
         sign: 'HANGAR 2  •  ASSEMBLY & PARKING', signW: 9, bollards: false, backWindows: { c: 14, w: 20 },
         backSign: 'KELO-1 WORKSHOP  •  NORTH YARD', backSignW: 13, backSignX: -4.5, backSignY: H.h - 1.5 - 3.4 });
       const g = s.g;
@@ -473,7 +483,8 @@ function buildNorthHangar3D() {
         mmBox(cart, 0.9, 0.05, 0.6, 'red', 0, 0.35, 0);
         mmBox(cart, 0.9, 0.05, 0.6, 'red', 0, 0.9, 0);
         [-0.42, 0.42].forEach(x => mmBox(cart, 0.04, 0.95, 0.04, 'red', x, 0, 0.27));
-        [-3, 3].forEach(x => { mmBox(inside, 1.2, 0.08, 0.3, 'wood', b.x + x, 0.95, b.z - 2); [-0.5, 0.5].forEach(dx => mmBox(inside, 0.06, 0.95, 0.4, 'wood', b.x + x + dx, 0.1, b.z - 2)); });
+        // (at the bay's back, beside the airplane's tail: 3 out from its middle they stood where its struts and its trailer pass, 23 cm from the wheels)
+        [-NORTH_TRESTLE.x, NORTH_TRESTLE.x].forEach(x => { const z = b.z + NORTH_TRESTLE.z; mmBox(inside, 1.2, 0.08, 0.3, 'wood', b.x + x, 0.95, z); [-0.5, 0.5].forEach(dx => mmBox(inside, 0.06, 0.95, 0.4, 'wood', b.x + x + dx, 0.1, z)); });
         const plat = mmGroup(inside, b.x + (i ? 1 : -1) * (b.w / 2 - 1.6), 0.1, b.z + 3);
         mmBox(plat, 1.6, 0.06, 1.2, 'steel', 0, 1.8, 0);
         [[-0.75, -0.55], [0.75, -0.55], [-0.75, 0.55], [0.75, 0.55]].forEach(([x, z]) => mmBox(plat, 0.06, 1.8, 0.06, 'steel', x, 0, z));

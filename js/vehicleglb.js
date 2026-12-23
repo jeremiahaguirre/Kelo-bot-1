@@ -47,6 +47,9 @@ const VGLB_MODELS = [
   { fn: 'quarryCrusherModel', file: 'crusher.glb' },
   { fn: 'quarryScreenModel', file: 'screenplant.glb' },
   { fn: 'lowloaderModel', file: 'lowloader.glb', args: 'the tractor with its cab, and the trailer with its telescopic well; wrapped in js/lowloader.js' },
+  { fn: 'planeTrailerModel', file: 'planetrailer.glb', args: 'js/planetrailer.js (its moving parts and how they are set)' },
+  { fn: 'planeWingStandModel', file: 'wingstand.glb', args: 'js/planetrip.js' },
+  { fn: 'planeStoolModel', file: 'stepstool.glb', args: 'js/planetrip.js' },
   { fn: 'BUILD_MODELS.ultralight', file: 'ultralight.glb', args: 'staged: one node per build piece' }
 ];
 
@@ -381,6 +384,15 @@ function vglbRequest(wrap, file, apply = null) {
 function vglbApplyStaged(root, file, glbRoot) {
       const parts = root.userData && root.userData.parts;
       if (!parts) return false;
+      // (a wing that is off is put on for the measuring, then goes back to where it was; a propeller he left upright is level for it, as it was
+      // built: after a reload the drawn blades were hung on the turned one, and stood level for good)
+      const prop = root.userData.prop, turned = prop ? prop.rotation.x : 0; if (prop) prop.rotation.x = Math.PI / 2;
+      const off = Object.values(root.userData.wings || {}).map(g => ({ g, on: g.parent, p: g.position.clone(), q: g.quaternion.clone(), s: g.scale.clone(), f: g.userData.fold || 0 }));
+      off.forEach(({ g, f }) => { root.add(g); g.position.set(0, 0, 0); g.quaternion.identity(); g.scale.setScalar(1); if (f) ultralightFoldStruts(g, 0); });
+      try { const ok = vglbHangStaged(root, file, glbRoot, parts); if (ok && root.userData.whole) vglbJoinWhole(root); return ok; }
+      finally { if (prop) prop.rotation.x = turned; off.forEach(({ g, on, p, q, s, f }) => { if (on) on.add(g); g.position.copy(p); g.quaternion.copy(q); g.scale.copy(s); if (f) ultralightFoldStruts(g, f); }); }
+    }
+function vglbHangStaged(root, file, glbRoot, parts) {
       glbRoot.updateMatrixWorld(true);
       root.updateMatrixWorld(true);
       const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
@@ -394,7 +406,10 @@ function vglbApplyStaged(root, file, glbRoot) {
           box.makeEmpty(); piece.traverse(o => { if (o.isMesh) box.expandByObject(o); });
           if (box.isEmpty()) continue;
           box.getCenter(c1).applyMatrix4(inv);
+          // (a wing's pins and their pull handles have no drawn piece: not measured)
+          const pins = node.children.filter(c => /^ctl_pin_/.test(c.name)); pins.forEach(c => node.remove(c));
           box.setFromObject(node).getCenter(c2);
+          pins.forEach(c => node.add(c));
           if (c1.distanceTo(c2) > 0.05) { vglbWarn(`${file}: ${sub}_${i} is ${c1.distanceTo(c2).toFixed(3)} m from its drawn piece`); return false; }
           plan.push({ node, piece });
         }
@@ -460,6 +475,49 @@ function vglbApplyStaged(root, file, glbRoot) {
       });
       root.userData.glbModel = file;
       return true;
+    }
+// A finished build needs its pieces no longer: what does not move against its neighbours is one mesh a material (the airplane was 230 draws).
+// What turns or comes off keeps its own: a wheel, the propeller, a control or pin, a wing, a strut that folds
+let vglbClearGlass = null;   // (a new airplane's windows: clear, not the tinted, dusty glass of a road machine's cab, js/heavykit.js: behind that he was hard to see)
+function vglbClear(m) { return Boolean(m && m.transparent && m.opacity < 0.6); }   // (clear glass lets the sun in: with the shadow of a solid sheet he sat in the dark)
+function vglbJoinWhole(root) {
+      const own = new Set([...Object.values(root.userData.wings || {}), root.userData.prop].filter(Boolean)), sets = new Map(), inv = new THREE.Matrix4();
+      Object.values(root.userData.wings || {}).forEach(g => (g.userData.struts || []).forEach(o => own.add(o)));
+      root.updateMatrixWorld(true);
+      root.traverse(o => {
+        if (!o.isMesh || !o.userData.vglb || !o.geometry.index) return;
+        if (o.material.name === 'hv-glass') o.material = vglbClearGlass || (vglbClearGlass = Object.assign(new THREE.MeshStandardMaterial({ color: 0xeaf4f8, roughness: 0.05, metalness: 0, transparent: true, opacity: 0.1, depthWrite: false, envMapIntensity: 1.2, side: THREE.DoubleSide }), { name: 'clear-glass' }));
+        if (vglbClear(o.material)) { o.castShadow = false; o.userData.castLocked = true; }
+        let on = o.parent;
+        while (on !== root && !own.has(on) && !on.userData.wheelRadius && !on.name.startsWith('vglb:ctl_')) on = on.parent;
+        const m = o.material, key = [on.uuid, o.userData.sharedMat ? 'drawn' + m.transparent + m.opacity + m.side : m.name, m.color.getHex()].join();
+        if (!sets.has(key)) sets.set(key, { on, list: [] });
+        sets.get(key).list.push(o);
+      });
+      for (const { on, list } of sets.values()) {
+        if (list.length < 2) continue;
+        let n = 0, k = 0; list.forEach(o => { n += o.geometry.attributes.position.count; k += o.geometry.index.count; });
+        const P = new Float32Array(n * 3), N = new Float32Array(n * 3), I = new (n > 65535 ? Uint32Array : Uint16Array)(k), v = new THREE.Vector3(), nm = new THREE.Matrix3();
+        inv.copy(on.matrixWorld).invert(); n = k = 0;
+        list.forEach(o => {
+          const g = o.geometry, p = g.attributes.position, q = g.attributes.normal, m = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld); nm.getNormalMatrix(m);
+          for (let i = 0; i < p.count; i++) {
+            v.fromBufferAttribute(p, i).applyMatrix4(m).toArray(P, (n + i) * 3);
+            v.fromBufferAttribute(q, i).applyMatrix3(nm).normalize().toArray(N, (n + i) * 3);
+          }
+          for (let i = 0; i < g.index.count; i++) I[k + i] = g.index.getX(i) + n;
+          n += p.count; k += g.index.count;
+        });
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setIndex(new THREE.BufferAttribute(I, 1));
+        const one = new THREE.Mesh(g, list[0].material);
+        one.name = list[0].name; one.receiveShadow = true; one.castShadow = !vglbClear(list[0].material);
+        Object.assign(one.userData, { vglb: true, ...(one.castShadow ? {} : { castLocked: true }), realModel: true, sharedMat: list[0].userData.sharedMat });
+        list.forEach(o => o.parent.remove(o));
+        on.add(one);
+      }
+      // (a piece with nothing left of its own to show is out of the drawing altogether)
+      Object.values(root.userData.parts).forEach(list => list.forEach(o => { let live = false; o.traverse(c => { if (c.isMesh && !c.userData.vglbHidden) live = true; }); if (!live) o.visible = false; }));
     }
 // A staged build model asks for its GLB (after the build code has finished setting it up)
 function vglbRequestStaged(root, file) {

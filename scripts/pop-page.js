@@ -40,14 +40,15 @@
   const places = new Map();                          // object -> where it was (only what is near)
   // His hands, every frame: how far the palm of each is from what it goes for (js/kelo-ik.js, once it is fully on it), and how far the nearer
   // one is from the thing he carries (the boxes of its drawn parts, each in its own frame). Over 20 cm is logged, with the furthest and the frames
-  let goal = null; { const f = keloReachTargets; keloReachTargets = (...q) => (goal = f(...q)); }
+  const away = { left: 0, right: 0 }; let goal = null; { const f = keloReachTargets; keloReachTargets = (...q) => (goal = f(...q)); }
   const palm = h => h.localToWorld(new THREE.Vector3(0, -KELO_PALM, 0)), bx = new THREE.Box3(), q1 = new THREE.Vector3(), q2 = new THREE.Vector3(), HAND = 0.2 * U;
   const toThing = (o, p) => { let best = 1e9; o.traverseVisible(m => { if (!m.isMesh || faint(m.material)) return; if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); bx.copy(m.geometry.boundingBox); q1.copy(p); m.worldToLocal(q1); bx.clampPoint(q1, q2); best = Math.min(best, m.localToWorld(q2).distanceTo(p)); }); return best; };
   const far = (what, d) => { const cm = Math.round(d / U * 1000) / 10, P = keloGroup.position, k = 'hand|' + what + '|' + S.step + '|' + state.moodTitle, e = log.get(k) || { kind: 'hand', what, size: [0, 0, 0], m: 0, n: 0, step: S.step, title: state.moodTitle, first: +(performance.now() / 1000).toFixed(1), at: [], cm: 0, extra: '', inside: indoorTrip.active }; e.n++; if (cm > e.cm) { e.cm = cm; e.extra = cm + ' cm'; e.at = [P.x, P.y, P.z].map(v => +v.toFixed(1)); } log.set(k, e); };
   function hands() {
     const K = keloIK, H = carriedObject, g = goal; goal = null; if (!g && !H) return;
     const l = palm(keloLeftHand), r = palm(keloRightHand); known['frames his hands were measured'] = (known['frames his hands were measured'] || 0) + 1;
-    if (g && !(K.reachWL < 0.98 && K.reachWR < 0.98)) { const L = g.both || g.l, R = g.both || g.r; if (L && K.reachWL > 0.98 && l.distanceTo(L) > HAND) far('left hand from its place', l.distanceTo(L)); if (R && K.reachWR > 0.98 && r.distanceTo(R) > HAND) far('right hand from its place', r.distanceTo(R)); }
+// (on its way to a new place it may take 0.6 s)
+    for (const [side, p, t, w] of [['left', l, g && (g.both || g.l), K.reachWL], ['right', r, g && (g.both || g.r), K.reachWR]]) { const d = t && w > 0.98 ? p.distanceTo(t) : 0; away[side] = d > HAND ? away[side] + 1 : 0; if (away[side] > 18) far(side + ' hand from its place', d); }
     if (H && under(H)) { H.updateWorldMatrix(true, true); const d = Math.min(toThing(H, l), toThing(H, r)); if (d < 1e8 && d > HAND) far('both hands from ' + name(H), d); }
   }
   S.frame = () => {

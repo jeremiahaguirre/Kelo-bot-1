@@ -153,7 +153,7 @@ async function nitrileOff(ctx) {
             await weldGloveTween(450, k => { g.sl = 1 - wgStep(k); });
             const over = await weldReach(v => v.copy(rim).setY(rim.y + 0.4), 200, { side: h, grip: 0.87, keep: true, turn: g.s * 0.6 });
             await weldWait(250);   // (it stops swinging)
-            g.fall = { x: rim.x, z: rim.z, y: rim.y - 0.7, v: 0, done: () => { if (used) used.visible = true; } };
+            g.fall = { x: rim.x, z: rim.z, y: rim.y - 0.7, v: 0, done: () => { if (used) { used.visible = true; used.userData.popOk = 'the glove that fell into the bin'; } } };
             g.at = 'thrown'; g.by = null;
             await weldGloveTween(220, k => { over.grip = 0.87 - 0.7 * k; });
           }

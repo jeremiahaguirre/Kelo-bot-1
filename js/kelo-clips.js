@@ -1057,7 +1057,7 @@ function keloBedPose(s) {
       [[keloLeftLeg, keloLeftKnee, keloLeftFoot], [keloRightLeg, keloRightKnee, keloRightFoot]].forEach(([leg, knee, foot], i) => { const [a, k, flat] = legs[i]; leg.rotation.set(a, 0, 0); knee.rotation.set(k, 0, 0); foot.rotation.set(flat ? -(a + k) : 0, 0, 0); });
       keloAnim.groupX = pitch; keloAnim.groupZ = 0; keloAnim.yaw = yaw; keloAnim.yawVel = 0;
       // (out of it he stands as he got up: his back to the bed)
-      if (C.cur && C.cur.phase === 'out') { state.botRotY = away; state.botPos.x = footX; state.botPos.z = B.hipZ; }
+      if (C.cur && C.cur.phase === 'out') { state.botRotY = away; if (Math.hypot(state.botPos.x - footX, state.botPos.z - B.hipZ) < 1.2) { state.botPos.x = footX; state.botPos.z = B.hipZ; } }
       const M = typeof keloMotion !== 'undefined' && keloMotion.root;
       if (M) { if (M.corr) M.corr.set(0, 0, 0); if (M.vel) M.vel.set(0, 0, 0); if (M.prev) M.prev.copy(P); }
     }

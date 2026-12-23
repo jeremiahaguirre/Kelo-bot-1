@@ -144,6 +144,11 @@ function keloHandoffUp(obj, opts) {
         // (opts.turned: as it lies, eased round into his hands with the lift; a routed sheet flipped 90 degrees in a frame)
         if (opts.turned && hide) opts.from.getWorldQuaternion(obj.quaternion);
         obj.position.set(at.x, at.y - u.hoBottom * obj.scale.y, at.z);
+        if (opts.turned && hide) {   // (a tipped one is not on its own foot: right where it lay)
+          obj.updateMatrixWorld(true);
+          const b = new THREE.Box3().setFromObject(obj);
+          if (!b.isEmpty()) obj.position.add(_hoV.set(at.x - (b.min.x + b.max.x) / 2, at.y - b.min.y, at.z - (b.min.z + b.max.z) / 2));
+        }
         // (a long tool the way he carries it, js/longtools.js)
         stood = typeof keloLongUpright === 'function' && keloLongKind(obj) ? keloLongUpright(obj) : null;
         if (stood) { obj.rotation.set(0, keloGroup.rotation.y, 0); const yaw = keloGroup.rotation.y, c = Math.cos(yaw), s = Math.sin(yaw); obj.quaternion.multiply(stood.q); obj.position.set(at.x - stood.x * c - stood.z * s, at.y - stood.bottom, at.z + stood.x * s - stood.z * c); }

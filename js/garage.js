@@ -265,7 +265,8 @@ async function garageTake(model, from, ctx = null, opts = null) {
       c.traverse(o => { o.visible = true; });
       const up = opts && opts.bent ? null : await garageBendTo(from, model);   // (bent: he is bent to it already)
       try {
-        setCarriedObject(c, 0, { from, ...(opts || {}) });
+        // (the very thing he takes: from how it lies, turned into his hands as he lifts it, not at once as he touches it)
+        setCarriedObject(c, 0, { from, turned: model === from && from.isObject3D, ...(opts || {}) });
         await keloHandoffSettled();
         if (from.isObject3D) from.visible = false;
       } finally { if (up) await up(); }

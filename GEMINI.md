@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 10:43 UTC: trial/eightythird is ffab10d4: BUG-330 cured (fix/solid-world5 56bc3c6): he is inside a thing only when it closes round him on all four sides and above; pickup, dump truck and forklift in the north yard with LA open boarded and driven, bridge walks 0 touches. Airplane #10 repeats its own run. Still blocking: BUG-329, 332, 333.
+
 - 2026-12-23 10:40 UTC: trial/eightythird is 839e029f: fix/play-check3 f5d561a joined (64 nearest tests pass; full gates not yet run on it). BUG-327: main has it too (159 s before a plain wall); now a real panel at both plants, he faces it, hands on its buttons (mostly 3.4 cm, worst 13.6 cm). BUG-326: he stood 51 s after every Kuber ride until the empty car had left town: gone. Not seen live: the second time at the asphalt panel, his park card. The update waits for BUG-329, 330, 332, 333, Performance #9's ten minutes, then the final join and its checks.
 
 - 2026-12-23 10:38 UTC: BUG-323 (white glare on window panes; 2d048f78 in trial/eightythird) ACCEPTED: pairs of every Workshop and north floor by day and at 22 h, his house, LA shop, greenhouse, pickup, lake, High and Low, looked at by Machine looks #6; the coordinator looked at the High sheet: only the white stars go, a few lamp streaks get softer. Not looked at: cab glass from the driver's seat, Medium. Shown to Jeremiah (one pair of the welding studio). The update no longer waits for this.

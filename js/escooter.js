@@ -188,6 +188,8 @@ async function scooterStepTo(p) {
 async function scooterRollOut(sc) {
       const D = SCOOTER_DOCK, m = typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[sc.id] : null, far = 2.6;
       if (!m || typeof choreStand !== 'function' || Math.hypot(sc.x - D.x, sc.z - D.z) > 0.4) return true;
+      // (standing across the dock, as an older game may have left it: nothing of it is by the post, and there is no way between the two)
+      if (Number.isFinite(sc.rotY) && Math.cos(sc.rotY - D.rotY) < 0.94) return true;
       const bx = -Math.cos(D.rotY), bz = Math.sin(D.rotY), at = q => ({ x: sc.x + bx * q, z: sc.z + bz * q, rotY: Number.isFinite(sc.rotY) ? sc.rotY : D.rotY });
       if (typeof smFree === 'function' && smFree(sc, [0.3, 0.8, 1.4, 2, far].map(at), ['kelo'])) return true;
       // (beside the bar, on the side he boards it from)

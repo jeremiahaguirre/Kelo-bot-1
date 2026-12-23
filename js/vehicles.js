@@ -1139,6 +1139,23 @@ function boardingSpot(v) {
       if (!boardingSpotInside(other)) return other;
       return boardingSpotOpen(v, door);
     }
+// Where he gets off v, `to` being the place beside its door: there, or where something drawn stands (the yard's bollards are in no list of
+// obstacles: he was set down in one) the nearest place he may stand on, on the same side, as far from the vehicle and within his reach of it
+function vehOutSpot(v, from, to) {
+      if (typeof solidAround !== 'function' || typeof keloFloorAt !== 'function' || solid.pass < 2 || vehicleTypeFor(v.name)?.mode === 'water') return to;
+      const y = keloFloorAt(to.x, to.z), own = vehicleMeshes[v.id], R = SOLID.R + 0.08, its = o => { while (o) { if (o === own) return true; o = o.parent; } return false; };
+      const list = solidAround(to.x, to.z, y, 2.6).filter(r => !its(r.o)), dx = to.x - v.x, dz = to.z - v.z, D = Math.hypot(dx, dz);
+      // (and the second half of his way down to it, when there is such a place)
+      const free = (x, z, way) => way.every(k => { const a = from.x + (x - from.x) * k, b = from.z + (z - from.z) * k; return solidRoom(list, a, b, y, R).d >= R && !solidWithin(list, a, b, y); });
+      for (const way of [[1, 0.92, 0.84, 0.76, 0.68, 0.6, 0.5], [1]]) {
+        if (free(to.x, to.z, way)) return to;
+        for (let r = 0.1; r <= 1.6; r += 0.1) for (let k = 0; k < 16; k++) {
+          const q = { x: to.x + Math.cos(k * Math.PI / 8) * r, z: to.z + Math.sin(k * Math.PI / 8) * r }, d = Math.hypot(q.x - v.x, q.z - v.z);
+          if (d >= D - 0.15 && d <= Math.max(D, KELO_MOUNT_REACH) && (q.x - v.x) * dx + (q.z - v.z) * dz > 0 && !boardingSpotInside(q) && free(q.x, q.z, way)) return q;
+        }
+      }
+      return to;
+    }
 // The nearest place to the one 1.9 u beside the seat (s: -1 or 1, its side) where his body is clear of what is drawn of the vehicle itself, in
 // the vehicle's own frame; worked out once for its model. He got out of the airplane and stood in its wing's struts, 12 cm deep
 const _boardOwn = new WeakMap();
@@ -1438,6 +1455,7 @@ var vehDriveRunning = null;
 const VEH_CLIMB_MS = 3000;
 var vehClimb = null;   // { id, dir: 'in' | 'out', from, to, t0 }
 function vehClimbStart(v, dir, from, to) {
+      if (dir === 'out') to = vehOutSpot(v, from, to);
       vehClimb = { id: v.id, dir, from: { x: from.x, z: from.z }, to: { x: to.x, z: to.z }, t0: driveGameMs(), seen: false };
       state.targetPos = { x: from.x, z: from.z };
     }
@@ -1918,6 +1936,18 @@ function boatAfloatCheck(v) {
     }
 
 let returningVehicleHome = false;
+// The e-scooter home: ridden to behind its dock, wheeled in from there by hand and plugged in (js/escooter.js)
+async function scooterRideHome(v, label) {
+      const behind = scooterDockLine(3);
+      // (straight behind it, or a little to one side when the way there is shut)
+      const near = p => Math.hypot(v.x - p.x, v.z - p.z) <= 6;
+      if (Math.hypot(v.x - SCOOTER_DOCK.x, v.z - SCOOTER_DOCK.z) > 4) for (const e of [0, 2.5, -2.5]) { await driveVehicle(v, { x: behind.x + e, z: behind.z }, label); if (near(behind) || state.riding || v.broken) break; }
+      if (!near(behind) || !(await keloWalkUpTo(v)) || !(await scooterWheelIn(v))) return false;
+      v.plugged = true;
+      scooterDockShow(v);
+      renderVehicles3D();
+      return true;
+    }
 async function returnVehicleHome(v) {
       if (!v || returningVehicleHome || state.riding || v.broken) return false;   // (broken down: js/maintenance.js)
       // (a low-loader with a machine on its deck stays where its haul stopped: it is never driven home loaded; the
@@ -1945,15 +1975,7 @@ async function returnVehicleHome(v) {
         // (the e-scooter: ridden to behind its dock and wheeled in from there by hand, js/escooter.js; it was left beside it, or stood behind the post)
         const dock = type.kind === 'scooter' && typeof scooterWheelIn === 'function' && Math.hypot(bay.x - SCOOTER_DOCK.x, bay.z - SCOOTER_DOCK.z) < 0.1;
         if (dock) {
-          const behind = scooterDockLine(3);
-          // (straight behind it, or a little to one side when the way there is shut)
-          const near = p => Math.hypot(v.x - p.x, v.z - p.z) <= 6;
-          if (Math.hypot(v.x - bay.x, v.z - bay.z) > 4) for (const e of [0, 2.5, -2.5]) { await driveVehicle(v, { x: behind.x + e, z: behind.z }, `Parking the ${v.name.replace(/^(an?|the)\s+/i, '')} at its dock`); if (near(behind) || state.riding || v.broken) break; }
-          if (Math.hypot(v.x - behind.x, v.z - behind.z) > 6 || !(await keloWalkUpTo(v)) || !(await scooterWheelIn(v))) return false;
-          v.plugged = true;
-          scooterDockShow(v);
-          renderVehicles3D();
-          return true;
+          return await scooterRideHome(v, `Parking the ${v.name.replace(/^(an?|the)\s+/i, '')} at its dock`);
         }
         if ((await driveVehicle(v, { x: bay.x, z: bay.z }, `Parking the ${v.name.replace(/^(an?|the)\s+/i, '')} at its bay`, opts)) === false) return false;
         if (Math.hypot(v.x - bay.x, v.z - bay.z) < 2.2 && (!A || Math.abs(Math.atan2(Math.sin((v.rotY || 0) - bay.rotY), Math.cos((v.rotY || 0) - bay.rotY))) < 0.2)) {

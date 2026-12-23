@@ -16,6 +16,12 @@ Branch fix/factory-line3, Electronics floor #9 (after #8). trial/seventyeighth 0
 - The forklift's way home from the lift broke with the new road planner (trial/seventysixth on): flRoadPoses dropped the way's first bend and cut the Workshop's corner. Every bend is kept now (js/forklift.js); 16 of 16 starts have a way, live the empty pallet stands in bay 1 and the truck at its charger. Test in tests/lift-pallets.test.js.
 - Open, on 86ebcde too: he moves 0.71 m in one frame (50 to 70 ms) at "The pallet is empty: down with it" (scripts/live-lift-pallet.cjs LEFT=2), cause not looked for.
 
+## Close pictures of the six line machines (.claude/handoffs/factory-line-views/, four views each), flaws seen, not cured
+- Laser: the exhaust hose behind it is in two pieces with a gap between them. PCB mill: an open slit up the back corner of the hood, its hose goes into the table's underside.
+- Paste printer, pick-and-place, oven: under each screen's keyboard shelf a short stub ends in the air, no arm to the machine to be seen; the screens are plain blue.
+- Oven: a dark open slit under the lid with it shut; the exhaust stacks end in the air. (what is above them in the room is not on these pictures)
+- All six: bare backs, no maker's plate, no mains lead, no air line, no door hinges or locks; the black box under the AOI has no cable. All made in code, none is a Blender model.
+
 ## Then part B, the delivery of the line for new games only (old saves own it), on fix/factory-line4
 Step 4 of fix-factory-line2.md (plan, read in the code). The Juki's way, as the coordinator decided: its skid inside the hangar door, then machinery skates, toe jacks, tugger, freight lift. js/electronicsmove.js has the weights, order, record and ways; lineNewGame() is switched on LAST. Skates, toe jacks and tugger have no models yet (skill kelo-blender-model). Room for the tugger and him beside the machine on the ways is not checked. Forklift #6 (session_014qc4kH4m8KEAzhiarWdB6Y) owns the forklift moves, flRoadRoute's change is ours. Workshop #24 changes js/machines.js runMachineJob (BUG-249).
 

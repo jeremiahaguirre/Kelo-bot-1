@@ -62,6 +62,8 @@ async function begin(page, area) {
 
 // node scripts/home-away-check.cjs <site> <site> [level]: LA lives on by itself; for every picture the list of what is drawn there (js/homeaway.js) against the whole home world looked through afresh
 (async () => { const s = await open(B); await begin(s.page, 'la');
+  await s.page.evaluate('__pictures(true)');
   await s.page.evaluate(() => { window.__c = { n: 0, bad: 0, who: {}, on: 0 }; const l = homeAwayList; homeAwayList = function (all) { const out = l(all), set = new Set(out); __c.n++; for (const o of all) if (homeAwayNeeded(o) && !set.has(o)) { __c.bad++; const k = o.name || Object.keys(o.userData)[0] || o.type; __c.who[k] = (__c.who[k] || 0) + 1; } return out; }; });
   for (let k = 0; k < +(process.env.ROUNDS || 12); k++) { const r = await s.page.evaluate(async ([st, k]) => { if (k % 4 === 2) state.minutes = ((state.minutes || 0) + 360) % 1440; await __frames(300, st); return { ...__c, phase: laTrip.phase, x: Math.round(state.botPos.x), z: Math.round(state.botPos.z) }; }, [1000 / 30, k]); console.log(k, JSON.stringify(r)); }
+  if (!(await s.page.evaluate('__c.n'))) throw new Error('nothing was compared');
   console.log('page errors', s.errors.length, s.errors[0] || ''); await s.browser.close(); s.srv.close(); })().catch(e => { console.error(e); process.exit(1); });

@@ -415,6 +415,9 @@ function laKuberDress(g, lamps, M) {
         [...drawn, ...doorDrawn, ...lamps.boxes].forEach(o => { if (o.parent) o.parent.remove(o); o.geometry.dispose(); });
         g.add(parts[0]); K.door.add(parts[1]);
         laGlbWheels(g, root, U, own, K.wheels.map((spin, i) => ({ to: spin, side: i % 2 ? 1 : -1, gone: spin.children.slice() })));
+        // (the sign on the roof: FREE, or HIRED while he rides)
+        const sign = ['FREE', 'HIRED'].map(n => { const m = laCloneVehicleGlb(root, 'Sign_' + n, U, {}, own); if (m) g.add(m); return m; });
+        K.showHired = hired => { K.hired = hired; sign.forEach((m, i) => { if (m) m.visible = (i === 1) === hired; }); }; K.showHired(Boolean(K.hired));
         ['Sig_L', 'Sig_R'].forEach((n, i) => { const list = [K.sigL, K.sigR][i], on = list.length > 0 && list[0].visible, m = laCloneVehicleGlb(root, n, U, { SigLamp: laCarSigMat }, own); list.length = 0; if (m) { list.push(m); m.visible = on; g.add(m); } });
         g.traverse(o => { if (o.isMesh) o.userData.fcamKeep = true; });
         g.userData.blenderModel = 'coupe.glb';
@@ -631,6 +634,7 @@ async function laKuberRide(id, W = laWorld) {
       const sideOff = LA_ROAD_HALF + 1.3, behind = K.door.x0 - 0.9, kerbEdge = LA_ROAD_HALF + 0.35 - K.kerbOff;
       const wait = { x: P.x + P.dx * behind + (-P.dz) * sideOff, z: P.z + P.dz * behind + P.dx * sideOff };
       laLifeNow.kuberRiding = true;
+      const sign = hired => { const k = car.userData.kuber; k.hired = hired; if (k.showHired) k.showHired(hired); };   // (its file may still be loading: laKuberDress asks k.hired then)
       const carGone = () => {
         d.rider = false;
         const di = W.kuberDrives ? W.kuberDrives.indexOf(d) : -1;
@@ -653,6 +657,7 @@ async function laKuberRide(id, W = laWorld) {
         // the roof's edge and lowers himself in, swings his legs in and sits back (js/kelo-clips.js 'coupe': it
         // glides him from where he stands to the seat); the door shuts
         await laKuberDoor(car, true);
+        sign(true);   // (HIRED on its roof from here until he is out and the door is shut)
         indoorTrip.into = car;   // (js/solid.js: from the step in to the walk clear of its door)
         const step = laKuberAt(car, K.seat.x, kerbEdge, LA_CURB), seat = laKuberAt(car, K.seat.x, K.seat.z, 0);
         await laWalkLocal([step], 1.0);
@@ -689,6 +694,7 @@ async function laKuberRide(id, W = laWorld) {
         await laWalkLocal([kerb], 1.0);
         indoorTrip.into = null;
         await laKuberDoor(car, false);
+        sign(false);
         const L = laState(); L.kubers = (L.kubers || 0) + 1;
         state.moodTitle = `Walking to ${dest.name}`;
         state.speechBubble = `Thanks, Kuber!`;

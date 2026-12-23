@@ -9,7 +9,7 @@ const VEHICLE_SURFACES = [
   [/^tyre/, 'rubber'], [/^(belt|track_rubber|bedliner|grip_black|oar_grip|rubber)$/, 'rubber'], [/^(seat_cloth|seat_web)$/, 'canvas'], [/^(seat|seat_passenger|saddle|armpad|seat_pad)$/, 'vinyl'], [/^leather_rim$/, 'leather'],
   [/^wicker\w*$/, 'wicker'], [/^tarp$/, 'canvas'], [/^(fabric_\w+|load_tape)$/, 'nylon'], [/^cable$/, 'steel'], [/^(floor_slats|floorboards|gunwale_wood|thwart|oar_wood|paddle_wood)$/, 'oak'],
   [/^(alu|rim|hub)$/, 'aluminium'], [/^(steel|exhaust_steel|track|wear_steel|auger_steel|drum_steel|oarlock_steel|chain|screen_mesh|deck_tread)$/, 'steel'], [/^(iron|cast_iron|chassis_dark|frame_dark)$/, 'castiron'],
-  [/^(paint_\w+|frame_teal|hull_\w+|stripe\w*|rim_cream|rim_grey|rim_yellow|chute_grey|drum_white|drum_stripe|anthracite|water_tank|console_grey|knob_\w+|lever_\w+|plate|hazard_black|shock_yellow)$/, 'paint'], [/^(black|trim_black|door_trim|boot|dark|button|interior|gunwale_vinyl|coaming|deck_orange|floor|paddle_blade|paddle_shaft)$/, 'plastic']
+  [/^(paint_\w+|frame_teal|hull_\w+|stripe\w*|rim_cream|rim_grey|rim_yellow|chute_grey|drum_white|drum_stripe|anthracite|water_tank|console_grey|knob_\w+|lever_\w+|scooter_\w+|plate|hazard_black|shock_yellow)$/, 'paint'], [/^(black|trim_black|door_trim|boot|dark|button|interior|gunwale_vinyl|coaming|deck_orange|floor|paddle_blade|paddle_shaft)$/, 'plastic']
 ];
 function vehicleSurfaceOf(name) {
       const n = String(name || '').replace(/[._]?\d{3}$/, ''), hit = VEHICLE_SURFACES.find(([re]) => re.test(n)); if (hit) return hit[1];
@@ -109,7 +109,7 @@ if (typeof perfEvery === 'function') perfEvery(500, vehicleTyreTick);
 // window.KELO_VEHICLE_GRAIN_ON = true keeps it everywhere (for comparisons).
 const VEHICLE_GRAIN_DOTS = 5;                               // dots one repeat of the grain must have to be drawn
 const vehicleGrain = { wraps: [], busy: false, maps: new WeakMap() };   // (maps: material -> what is not drawn of it now)
-function vehicleGrainWatch(wrap) { if (typeof WeakRef === 'function' && !vehicleGrain.wraps.some(r => r.deref() === wrap)) vehicleGrain.wraps.push(new WeakRef(wrap)); }
+function vehicleGrainWatch(wrap) { if (!vehicleGrain.wraps.some(r => r.deref() === wrap)) vehicleGrain.wraps.push(new WeakRef(wrap)); }
 // The materials of one vehicle whose relief should go (gone: true) or come back, at so many dots a metre
 function vehicleGrainTurns(meshes, dots) {
       const out = { go: [], back: [] }, had = new Set();

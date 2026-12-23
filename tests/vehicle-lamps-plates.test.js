@@ -67,3 +67,10 @@ describe('what real vehicles have', () => {
     assert.deepEqual(bad, []);
   });
 });
+it('the Kuber says FREE or HIRED, never both: two parts in its file, and the ride turns the sign as he gets in and once he is out', () => {
+  const b = fs.readFileSync(path.join(__dirname, '../assets/models/la-vehicles/coupe.glb')), J = JSON.parse(b.slice(20, 20 + b.readUInt32LE(12)));
+  for (const n of ['Sign_FREE', 'Sign_HIRED']) assert.ok(J.nodes.some(o => o.name === n), n);
+  const s = fs.readFileSync(path.join(__dirname, '../js/lalife.js'), 'utf8'), ride = s.slice(s.indexOf('async function laKuberRide('));
+  const at = ['laKuberDoor(car, true)', 'sign(true)', "laKuberSeatClip('in')", "laKuberSeatClip('out')", 'sign(false)', 'laKuberGo(W, d, away)'].map(t => ride.indexOf(t));
+  assert.ok(at.every((v, i) => v > 0 && (!i || v > at[i - 1])), at.join());
+});

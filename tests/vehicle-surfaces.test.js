@@ -9,7 +9,7 @@ const ROOT = path.join(__dirname, '..'), DIR = path.join(ROOT, 'assets/models/ve
 const { run, ctx } = loadReal();
 const json = f => { const b = fs.readFileSync(path.join(DIR, f)); return JSON.parse(b.slice(20, 20 + b.readUInt32LE(12))); };
 // kept as the model draws them: they shine, glow or show something
-const OWN = /^(bits|glass|windshield|lamp_\w+|chrome|screen|gauges?|gauge_face|reflector\w*|gauges|hole|red_line|drawn|plug_red|lock_red|pto_yellow|switch_yellow|scv_\d)$/;
+const OWN = /^(bits|glass|windshield|lamp_\w+|glow_\w+|chrome|screen|gauges?|gauge_face|reflector\w*|gauges|hole|red_line|drawn|plug_red|lock_red|pto_yellow|switch_yellow|scv_\d)$/;
 
 it('every vehicle material has a real surface, or is one that keeps its own look', () => {
   const left = [];

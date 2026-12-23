@@ -21,6 +21,7 @@ export const FAR = [36, 16, 7];                 // dots a metre at which each li
 export const FINE = 72;                        // and one between the near list and those, for the picture alone (finer())
 const FAR_ERR = 0.4;                            // of a dot
 export const CAST = [{ least: 0.012, stand: 0.006 }, { least: 0.03, stand: 0.02 }, { least: 0.08, stand: 0.06 }];   // metres: the near list, FAR 0, FAR 1
+const SHEEN = { 'excavator.glb': /^paint_/ }, SHEEN_BY = +process.env.SHEEN || 4;   // painted panels whose light may not wander: how a face is turned counts this many times over (its engine cover went blotchy at 20 m on Low)
 const WHOLE = /^(fabric_|load_tape)/, THIN = /^(hull_|deck_orange|coaming)/;            // skins with something a few millimetres behind or on them: left whole, or a quarter of that
 const UNDER = Number(process.env.UNDER || -2);        // nobody looks at a street car from lower than this (the sine of the angle); -2: from everywhere; BACKS=0: a skin another part closes, no backs
 const REACH = 0.6, DIRS = 72, CLEAR = /glass|^bits$|water|flame/;
@@ -167,7 +168,7 @@ async function budgetOnce(file, opts) {
         const P = new Float32Array(g.P.length + extra.length * 3), N = new g.N.constructor(g.N.length + extra.length * k0); P.set(g.P); N.set(g.N);
         extra.forEach((i, q) => { for (let c = 0; c < 3; c++) { P[(base + q) * 3 + c] = g.P[i * 3 + c]; N[(base + q) * k0 + c] = -g.N[i * k0 + c]; } }); g.P0 = g.P; g.P = P; g.N = N;
       }
-      const W = g.N ? Float32Array.from(g.N, (v, i) => v / (g.N instanceof Float32Array ? 1 : 127)) : null, k = g.N ? g.N.length / (g.P.length / 3) : 3;
+      const turn = (SHEEN[path.basename(file).replace('.was.glb', '')] || /^$/).test(g.name) ? SHEEN_BY : 1, W = g.N ? Float32Array.from(g.N, (v, i) => v / (g.N instanceof Float32Array ? 1 : 127)) : null, k = g.N ? g.N.length / (g.P.length / 3) : 3;
       // (piece by piece: thin wires close together make a surface, so none goes while it covers a dot, and none is bent by more than a third of
       // its thickness)
       const of = new Map(); for (let t = 0; t < n; t++) for (let v = 0; v < 3; v++) of.set(g.I[t * 3 + v], l.from + t); if (g.extra) g.extra.forEach((i, q) => of.set(g.P0.length / 3 + q, of.get(i)));
@@ -175,7 +176,7 @@ async function budgetOnce(file, opts) {
       let from = [...by].map(([c, L]) => [box.get(c), Uint32Array.from(L)]);
       g.far = FAR.map(p => {
         if (WHOLE.test(g.name)) return g.near;
-        from = from.filter(([b]) => b.size * p >= 1).map(([b, L]) => { const e = Math.min(FAR_ERR / p * (THIN.test(g.name) ? 0.25 : 1), b.mid * 0.35), F = ['ErrorAbsolute', 'Permissive', 'Sparse']; if (L.length <= 6) return [b, L]; const less = e => (W ? S.simplifyWithAttributes(L, g.P, 3, W, k, [e, e, e].slice(0, k), null, 0, e, F)[0] : S.simplify(L, g.P, 3, 0, e, F)[0]);
+        from = from.filter(([b]) => b.size * p >= 1).map(([b, L]) => { const e = Math.min(FAR_ERR / p * (THIN.test(g.name) ? 0.25 : 1), b.mid * 0.35), F = ['ErrorAbsolute', 'Permissive', 'Sparse']; if (L.length <= 6) return [b, L]; const less = e => (W ? S.simplifyWithAttributes(L, g.P, 3, W, k, [e * turn, e * turn, e * turn].slice(0, k), null, 0, e, F)[0] : S.simplify(L, g.P, 3, 0, e, F)[0]);
           // (still as much surface as before? A thin wire can fold up into nothing)
           const all = area(L, g.P); for (const d of [e, e / 3, e / 9]) { const Q = less(d); if (area(Q, g.P) > all * 0.55) return [b, Q]; } return [b, L]; });
         const o = []; for (const [, L] of from) for (const i of L) o.push(i); return o;

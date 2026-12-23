@@ -1,8 +1,9 @@
 // How near his forearms and hands come to what stands there while he walks (cm; 0: in it): a part of scripts/solid-check.cjs, each frame every other vertex of forearm and
-// hand against every triangle within reach. The closest moments, by thing.   node scripts/arm-gap.cjs <site> [part=shop1] [only things whose path has this] [cm=6]   (FROM=35 TO=36: only those seconds; COPIES=1: the merged pictures of many things too)
+// hand against every triangle within reach. The closest moments, by thing.   node scripts/arm-gap.cjs <site> [part=shop1] [only things whose path has this] [cm=6]   (FROM=35 TO=36: only those seconds; EASE=0.5: SOLID.EASE; COPIES=1: the merged pictures of many things too)
 const path = require('path'), { chromium } = require('playwright'), { serve } = require('./perf-lib.cjs'), { run } = require('./solid-check.cjs');
 const [SITE, PART = 'shop1', LIKE = '', NEAR = '6'] = process.argv.slice(2);
-const watch = ([like, near, from, to, copiesToo]) => window.addEventListener('load', () => {
+const watch = ([like, near, from, to, copiesToo, ease]) => window.addEventListener('load', () => {
+  if (ease) SOLID.EASE = ease;
   const R = window.__gap = { frames: 0, l: {} }, an = animateDiorama, box = new THREE.Box3(), b2 = new THREE.Box3(), v = new THREE.Vector3(), q = new THREE.Vector3(), T = new THREE.Triangle(), M = new THREE.Matrix4(); let t0 = null, list = [], at = null;
   const way = o => { const p = []; while (o && o !== scene) { if (o.name) p.push(o.name); o = o.parent; } return p.join(' < ') || 'unnamed'; };
   const copies = copiesToo ? /^(shadowBatches|chunkProxies)$/ : /^(shadowBatches|pictureBatches|twins|chunkProxies)$/, mine = o => { while (o) { if (o === keloGroup) return true; o = o.parent; } return false; };
@@ -16,7 +17,7 @@ const watch = ([like, near, from, to, copiesToo]) => window.addEventListener('lo
 });
 (async () => {
   const srv = await serve(path.resolve(SITE)), browser = await chromium.launch(); let got = null;
-  const with_ = { newContext: async o => { const c = await browser.newContext(o); await c.addInitScript(watch, [LIKE, +NEAR, +process.env.FROM || 0, +process.env.TO || 1e9, Boolean(process.env.COPIES)]); const close = c.close.bind(c); c.close = async () => { got = await c.pages()[0].evaluate(() => window.__gap).catch(e => ({ frames: String(e), l: {} })); return close(); }; return c; } };
+  const with_ = { newContext: async o => { const c = await browser.newContext(o); await c.addInitScript(watch, [LIKE, +NEAR, +process.env.FROM || 0, +process.env.TO || 1e9, Boolean(process.env.COPIES), +process.env.EASE || 0]); const close = c.close.bind(c); c.close = async () => { got = await c.pages()[0].evaluate(() => window.__gap).catch(e => ({ frames: String(e), l: {} })); return close(); }; return c; } };
   const r = await run(with_, `http://127.0.0.1:${srv.address().port}`, PART); console.log(`${PART}: ${got.frames} frames walking indoors, in ${got.touch || 0} of them a forearm or hand within 0.5 cm of something or in it, steps ${r.log.map(l => l.end).join('; ').slice(0, 200)}, page errors ${r.errors.length}${r.fail || ''}`);
   Object.entries(got.l).sort((a, b) => a[1].cm - b[1].cm).slice(0, 30).forEach(([k, l]) => console.log(`${l.cm.toFixed(1)} cm  ${k} ${l.size}  ${l.n} frames, at ${l.s.toFixed(1)} s, he at ${l.at}, ${l.step}`));
   await browser.close(); srv.close();

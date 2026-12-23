@@ -1696,7 +1696,7 @@ function holdPlaneTail(v) {
     }
 
 // An ultralight is light enough to push by hand: he walks it in or out, the plane rolling ahead of him
-async function pushPlane(v, to, label) {
+async function pushPlane(v, to, label, skip = []) {   // (skip: ids of what it may stand over, the trailer whose ramp it is pushed up to)
       const from = { x: v.x, z: v.z }, dist = Math.hypot(to.x - from.x, to.z - from.z);
       if (dist < 0.1) return;
       state.moodEmoji = '✈️';
@@ -1708,7 +1708,7 @@ async function pushPlane(v, to, label) {
       const letGo = planeTakeHold(v);
       await sleepPace(450);   // (his hands onto it)
       const dur = dist * 450, at = t => { const k = Math.min(1, t / dur), e = k * k * (3 - 2 * k); return { x: from.x + (to.x - from.x) * e, z: from.z + (to.z - from.z) * e }; };
-      const ran = typeof smClock === 'function' ? smClock(v, at, ['kelo']) : keloClock();
+      const ran = typeof smClock === 'function' ? smClock(v, at, ['kelo', ...skip]) : keloClock();
       for (;;) {
         // (something stands in its way and stays there: he leaves it where it is)
         if (ran.over && ran.over()) { letGo(); return false; }

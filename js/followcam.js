@@ -193,9 +193,13 @@ function fcamViewOn() {
 // Is the lens in the room with him? His visits take a front wall off, or thin it out, to look in from outside; from
 // in here that wall is a wall again, or the outside shows through it (BUG-116). The box is the building's, top its
 // eaves. was: it has been in since the visit began, and the wall stays on until the visit or this view ends
+// Through his eyes the lens is always in there with him: Workshop North's walls and roof were off and he looked out over the
+// meadow (BUG-313).
+function fcamEyesOn() { return typeof state !== 'undefined' && state.cameraMode === 'eyes' && typeof camera !== 'undefined' && !(typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.cutLevel > 0); }
 function fcamLensInRoom(x0, x1, z0, z1, top, was) {
-  if (!fcamViewOn() || !fcamView.on) return false;
-  const p = fcamView.p;
+  const eyes = fcamEyesOn();
+  if (!eyes && (!fcamViewOn() || !fcamView.on)) return false;
+  const p = eyes ? camera.position : fcamView.p;
   return Boolean(was) || (p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1 && p.y < top);
 }
 

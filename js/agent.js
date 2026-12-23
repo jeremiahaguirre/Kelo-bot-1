@@ -1889,6 +1889,12 @@ let brainSavesBlocked = false;
 function keloLowerTitle(s) {
       return String(s || '').split(/(\s+)/).map(w => /^[A-Z0-9]{2,}[.,:;!?]?$/.test(w) ? w : w.toLowerCase()).join('');
     }
+// A topic as he would say it: an encyclopedia's own name for a page, "Analyst (journal)", is "the journal Analyst"
+function keloTopicName(q) {
+      const s = String(q || '').trim(), m = /^(.* (?:on|about) )?(.+?)\s*\(([^()]+)\)$/.exec(s);
+      if (!m) return s;
+      return (m[1] || '') + (/^[a-z]+( [a-z]+)?$/.test(m[3]) ? `the ${m[3]} ${m[2]}` : m[2]);
+    }
 function keloSnapshotKeys(storage, keys) {
       return keys.map(k => { let v = null; try { v = storage.getItem(k); } catch (e) {} return [k, v]; });
     }

@@ -43,7 +43,7 @@ Tail to the raised ramp: 10.9 cm (worked out from the models, not measured live)
 - One touch of 0.35 m printed in the last 11 s of one run (wings just on, 0.9 m beside the middle at (49.9, -130.1), nothing moving); likely the map of drawn things running late, NOT proven.
 
 ## Open
-00. On the last commit NOT played: a full trip each way. Its pieces were: loading on the build before, wing-off is the code of 7714146 again.
+00. Final code (the commit before this note), each way one run: 19.7 and 20.6 minutes, 0 touches, hands within 18.1 cm. Affected list against the trial ba440679: 395 files, run while js/planehaul.js and js/planetrip.js still changed; their own tests repeated at the end.
 0. Next: Driving #32's solid ramp walls of the rail bridge come into the trial; then the loaded rig under it once more (haul.cjs with SET 'at', AT='park', UNTIL=back-in, MEASURE=1, both ways, and bridge.cjs). Full gates are the coordinator's.
 Frame time against the trial 226c20d (scripts/perf-same.cjs, processor only): High Workshop -2.9 %, north -0.4; Low 0.8, -0.1.
 1. The road home takes 109 s against 60 (three planned bends, slow on the shore's loop).

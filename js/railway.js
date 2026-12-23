@@ -39,19 +39,24 @@ function railBuildProfile() {
 // (the ground without the cutting, for the profile)
 function siteNaturalHeightNoRail(x, z) { railCutOff = true; try { return siteNaturalHeight(x, z); } finally { railCutOff = false; } }
 let railCutOff = false;
+const railCutFrom = { of: null, k: 0, down: true };   // (where the cutting's part of the line begins)
 // The cutting in front of the portal (only while the expansion is on): the ground along the line is cut
 // down to the track's bed with 1:1.5 side slopes
 function railCutAt(x, z, h) {
       if (railCutOff || !laExpansionOn() || !railProfile) return 0;
       const P = SITE.railCorridor.portal;
       if (z > P.z + 260 || Math.abs(x - P.x) > 80) return 0;
-      let best = null, bd = Infinity;
-      for (let i = railProfile.length - 1; i >= 0 && railProfile[i].z < P.z + 270; i--) {
-        // (a point further off along one axis than the best one cannot be nearer: laying the grass here asked this so often that a frame took 117 ms)
-        const p = railProfile[i], dx = x - p.x, dz = z - p.z;
-        if (dz >= bd || -dz >= bd || dx >= bd || -dx >= bd) continue;
-        const d = Math.hypot(dx, dz); if (d < bd) { bd = d; best = p; }
-      }
+      // (the nearest of the line's points, looked for outward from the one that is level with it: 1 to 20 of them, not all 150.
+      // Asked for every blade of grass here, and for all the ground there when he comes home from LA)
+      const L = railProfile, n = L.length;
+      if (railCutFrom.of !== L) { let k = n; while (k > 0 && L[k - 1].z < P.z + 270) k--; let down = true; for (let i = k + 1; i < n; i++) if (L[i].z > L[i - 1].z) down = false; Object.assign(railCutFrom, { of: L, k, down }); }
+      const k = railCutFrom.k, down = railCutFrom.down;
+      let lo = k, hi = n;   // (the line runs down in z to the portal: the first point below z)
+      if (down) while (lo < hi) { const m = (lo + hi) >> 1; if (L[m].z > z) lo = m + 1; else hi = m; } else lo = n;
+      let best = null, bd = Infinity, bi = -1;
+      const look = i => { const p = L[i], d = Math.hypot(x - p.x, z - p.z); if (d < bd || (d === bd && i > bi)) { bd = d; best = p; bi = i; } };
+      for (let i = lo; i < n && L[i].z - z > -bd - 1e-9; i++) look(i);
+      for (let i = lo - 1; i >= k && (!down || L[i].z - z < bd + 1e-9); i--) look(i);
       if (!best) return 0;
       const bed = best.y - 0.5, half = 5;
       const allowed = bd <= half ? bed : bed + (bd - half) / 1.5;

@@ -476,6 +476,7 @@ function scatValleyFlowers(spots) {
       const geo = scatFlowerGeometry();
       const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.75, side: THREE.DoubleSide });
       mat.onBeforeCompile = foliageSwayShader;
+      mat.userData.solidPass = 'wild flowers bend aside';   // (js/solid.js)
       const mesh = new THREE.InstancedMesh(geo, mat, spots.length * 5);
       const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), c = new THREE.Color();
       let k = 0;

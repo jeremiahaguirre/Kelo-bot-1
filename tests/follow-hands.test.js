@@ -49,3 +49,8 @@ test('a thing fades as a whole or not at all: every mesh of a parked scooter wit
   ctx.fcamFades.get(bar).hold = 0; ctx.keep(stem, 2); assert.equal(ctx.fcamFades.get(bar).hold, 0.4, 'held together');
   assert.equal(ctx.keep(table, 3), 0); assert.ok(!ctx.fcamFades.has(table)); assert.equal(ctx.keep(post, 4), 1); assert.ok(ctx.fcamFades.has(post));
 });
+
+test('a light thing fades further than a dark one, so both are seen as little', () => {
+  const THREE = require('../node_modules/three'), i = src.indexOf('function fcamFadeTo('), to = vm.runInNewContext('const FCAM_FADE_TO = 0.16; ' + src.slice(i, src.indexOf('\n}', i) + 2) + '; fcamFadeTo'), m = c => to(new THREE.MeshStandardMaterial({ color: c }));
+  assert.ok(m(0xffffff) < 0.04); assert.ok(m(0x101010) > 0.14); assert.ok(m(0x1f7a35) > m(0xffffff) * 2); assert.equal(to({ color: { r: 1, g: 1, b: 1 }, map: {} }), 0.16);
+});

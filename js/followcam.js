@@ -841,9 +841,14 @@ function fcamFadeCopy(m) {
   c.transparent = true; Object.assign(c.userData, m.userData, { fcamFade: true });
   return c;
 }
+// How far a material fades: a light one shows through the most, so it goes further (the bottle's white band stood there as if alone, its green hardly seen)
+function fcamFadeTo(m) {
+  const c = m.color; if (!c || m.map) return FCAM_FADE_TO;
+  return FCAM_FADE_TO * (1 - 0.8 * Math.min(1, Math.max(0, 0.21 * c.r + 0.72 * c.g + 0.07 * c.b) ** 0.6));
+}
 function fcamFadeStart(o) {
   const own = o.material, many = Array.isArray(own), copy = many ? own.map(fcamFadeCopy) : fcamFadeCopy(own);
-  const f = { own, copy, k: 0, hold: FCAM_FADE_HOLD_S, ready: true, full: [].concat(own).map(m => (m.transparent ? m.opacity : 1)) };
+  const f = { own, copy, k: 0, hold: FCAM_FADE_HOLD_S, ready: true, full: [].concat(own).map(m => (m.transparent ? m.opacity : 1)), to: [].concat(own).map(fcamFadeTo) };
   fcamFades.set(o, f);
   // (a see-through copy may need its own shader: built before it is shown, for the target the world is drawn into,
   // as js/shaderwarm.js does, and once for each material: its first copy is kept, and the shader with it)
@@ -988,7 +993,7 @@ function fcamFadeStep(T, dt) {
     if (f.k <= 0 && !out) { fcamFadeEnd(o, f); continue; }
     if (o.material !== f.copy) o.material = f.copy;
     const u = f.k * f.k * (3 - 2 * f.k);
-    [].concat(f.copy).forEach((m, i) => { m.opacity = f.full[i] * (1 - (1 - FCAM_FADE_TO) * u); m.depthWrite = u < 0.5; });
+    [].concat(f.copy).forEach((m, i) => { m.opacity = f.full[i] * (1 - (1 - f.to[i]) * u); m.depthWrite = u < 0.5; });
   }
 }
 // (the view is not over his shoulder now: everything comes back)

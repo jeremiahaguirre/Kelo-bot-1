@@ -11,7 +11,7 @@ trunk = sculpt([lathe(BODY, 32, BX, BZ), ball(0.105, 20, 12, 1.5, 0.95, 1.0, M=T
 for s in (1, -1): put('body', 'gold', torus(0.092, 0.013, 28, 6, M=T(s * 0.3, SH[1], 0) @ RZ(PI / 2)))      # a gold ring where each arm goes in
 put('body', 'gold', torus(0.125, 0.012, 32, 6, M=T(0, 0.665, 0)))
 # hips: a dark rubber waist, a gold belt with a sun, short feathers under it
-put('body', 'cover', lathe([(0, -0.15), (0.1, -0.14), (0.17, -0.1), (0.205, -0.04), (0.212, 0.03), (0.19, 0.1), (0, 0.12)], 28, 1.05, 0.82))
+put('body', 'shell', lathe([(0, -0.15), (0.1, -0.14), (0.17, -0.1), (0.205, -0.04), (0.212, 0.03), (0.19, 0.1), (0, 0.12)], 28, 1.05, 0.82))
 put('body', 'gold', [torus(0.2, 0.016, 36, 6, 1.05, 0.86, T(0, 0.055, 0)), lathe([(0, 0.008), (0.03, 0.006), (0.036, 0), (0.036, -0.012), (0, -0.012)], 24, sub=1, M=T(0, 0.055, 0.182) @ RX(PI / 2))])
 for k, (y, n, L) in enumerate([(0.03, 15, 0.13), (0.05, 14, 0.1)]):
     for i in range(n):

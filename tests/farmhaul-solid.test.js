@@ -46,3 +46,15 @@ it('it is as solid as any vehicle to the last check and, standing, to the planne
   assert.equal(w.ask('drvOtherVehicles(null)').length, 2);
   assert.equal(w.ask('farmHaulV.run = { s: 50 }, drvOtherVehicles(null)').length, 0, 'on its way it is no reason to plan another route');
 });
+
+it('while it comes through the gate he stands clear of it: at the latch where there is room, else further in, not across the next fence', () => {
+  const w = world();
+  // (a gate at x 0, the lane straight in along z 0; the rig comes up to it straight, or round a corner as at the west farm, its trailer cutting in)
+  w.ask('var FARM_GATE_HALF_W = 4; farmGateSpot = (a, along = 0) => ({ x: a * 1.6, z: -along * 1.6 }); farmGateLatch = () => farmGateSpot(1.8, -2.2); pointBlocked = () => false;');
+  const run = P => JSON.parse(w.ask(`(() => { const P = ${P}, sG = farmHaulLen(P) - 80, p = farmHaulAside(P, sG); let d = Infinity;
+    for (let s = sG - 25; s <= sG + 45; s++) { const T = farmHaulPose(P, s, false); for (const [a, b] of [[T.f, T.h], [T.h, T.r]]) for (let k = 0; k <= 1; k += 0.05) d = Math.min(d, Math.hypot(a.x + (b.x - a.x) * k - p.x, a.z + (b.z - a.z) * k - p.z)); }
+    return JSON.stringify([p, d]); })()`));
+  const [p, d] = run('[{ x: -60, z: 0 }, { x: 80, z: 0 }]'), [q, e] = run('[{ x: -40, z: 60 }, { x: 0, z: 0 }, { x: 80, z: 0 }]');
+  assert.ok(Math.abs(p.x - 2.88) < 0.01 && Math.abs(p.z - 3.52) < 0.01, 'at the latch: ' + JSON.stringify(p)); assert.ok(d > 3.2);
+  assert.ok(e > 3.2, 'clear of the rig: ' + e); assert.ok(q.x > 5 && Math.abs(q.z - 3.52) < 0.01, 'further in: ' + JSON.stringify(q));
+});

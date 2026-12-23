@@ -128,7 +128,7 @@
       }
       for (const c of o.children) go(c);
     })(scene);
-    for (const it of out) { it.name = path(it.o); const p = PASS.find(q => q[0].test(it.name)), mt = Array.isArray(it.o.material) ? it.o.material[0] : it.o.material; let up = it.o, said = null; while (up && !said) { said = up.userData && (up.userData.solidPass || (up.userData.natureModel === 'reeds' && 'reeds bend aside')); up = up.parent; } if (p) it.pass = p[1]; else if (said || mt.userData.solidPass) it.pass = said || mt.userData.solidPass; else if (mt.userData.seasonal) it.pass = "a tree's crown: twigs and needles give way"; else if (it.i < 0 && isGround(it.o)) it.pass = 'the ground itself: he walks on it, and wades where snow lies on it'; }
+    for (const it of out) { it.name = path(it.o); const p = PASS.find(q => q[0].test(it.name)), mt = Array.isArray(it.o.material) ? it.o.material[0] : it.o.material; let up = it.o, said = null; while (up && !said) { said = up.userData && (up.userData.solidPass || (up.userData.natureModel === 'reeds' && 'reeds bend aside')); up = up.parent; } if (p) it.pass = p[1]; else if (/^(grass|flowers)$/.test(it.o.userData.fx || '')) it.pass = 'soft plants bend aside'; else if (said || mt.userData.solidPass) it.pass = said || mt.userData.solidPass; else if (mt.userData.seasonal) it.pass = "a tree's crown: twigs and needles give way"; else if (it.i < 0 && isGround(it.o)) it.pass = 'the ground itself: he walks on it, and wades where snow lies on it'; }
     return out.filter(it => { if (it.pass) S.skipNames[it.name] = it.pass; return !it.pass; });
   }
   // (the big sheets with no name: wide, and laid flat)
@@ -208,6 +208,7 @@
       const site = trip && indoorTrip.site ? indoorTrip.site.key || indoorTrip.site.name : '', nm = it.name || 'unnamed ' + it.geo.type + ' in ' + (path(it.o.parent) || 'the scene');
       const c = it.box.getCenter(new THREE.Vector3()), key = [nm, it.geo.uuid, it.i, how, Math.round(px / 2), Math.round(pz / 2)].join('|');
       let h = S.hits.get(key); if (!h) S.hits.set(key, h = { what: nm + (it.name ? '' : nearBy(c)), kind: it.geo.type, mat: ((Array.isArray(it.o.material) ? it.o.material[0] : it.o.material).name || ''), size: it.box.getSize(new THREE.Vector3()).toArray().map(v => +v.toFixed(2)), copy: it.i, chain: (() => { const c = []; let q = it.o; while (q && q !== scene && c.length < 6) { c.push((q.name || q.type) + Object.keys(q.userData).slice(0, 6).join('+')); q = q.parent; } const m = Array.isArray(it.o.material) ? it.o.material[0] : it.o.material; return c.join('<') + ' #' + (m.color ? m.color.getHexString() : '') + ' op' + m.opacity + ' ' + m.type; })(), how, part, at: [px, keloGroup.position.y, pz].map(v => +v.toFixed(2)), thing: [c.x, c.y, c.z].map(v => +v.toFixed(2)), deep: 0, ms: 0, doing: '', step: S.step, floor: site });
+      if (!/^(seated|lying|boarding|on stairs)/.test(how)) event('he', px, pz, deep, ms, S.step);
       h.ms += ms; if (deep > h.deep) { h.deep = deep; h.part = part; h.at = [px, keloGroup.position.y, pz].map(v => +v.toFixed(2)); h.doing = String(state.moodTitle || '').slice(0, 60); }
     }
     vehicles(ms);
@@ -252,10 +253,16 @@
         if (!deep) continue;
         const nm = it.name || 'unnamed ' + it.geo.type + nearBy(it.box.getCenter(new THREE.Vector3())), key = ['v', v.id, it.geo.uuid, it.i, Math.round(e[12] / 4), Math.round(e[14] / 4)].join('|'); let h = S.hits.get(key);
         if (!h) { let q = it.o, other = null; while (q && !other) { other = (state.vehicles || []).find(w => vehicleMeshes[w.id] === q); q = q.parent; } S.hits.set(key, h = { what: (other ? 'VEHICLE ' + other.name + ': ' : '') + nm, vehicle: v.name, how: 'vehicle ' + v.name + (state.riding === v.id ? ' driven' : ' moved by a script'), part: 'body', at: [e[12], e[13], e[14]].map(n => +n.toFixed(2)), thing: where.toArray().map(n => +n.toFixed(2)), size: it.box.getSize(new THREE.Vector3()).toArray().map(n => +n.toFixed(2)), copy: it.i, deep: 0, ms: 0, doing: '', step: S.step, floor: '' }); }
+        event('vehicle ' + v.name, e[12], e[14], deep, ms, S.step);
         h.ms += ms; if (deep > h.deep) { h.deep = deep; h.at = [e[12], e[13], e[14]].map(n => +n.toFixed(2)); h.thing = where.toArray().map(n => +n.toFixed(2)); h.doing = String(state.moodTitle || '').slice(0, 60); }
       }
     }
   }
   S.vehicles = vehicles; S.chordsOf = chordsOf;
-  S.report = () => ({ frames: S.frames, walked: +(S.walked / U).toFixed(0), costMs: +(S.cost / Math.max(1, S.frames)).toFixed(2), passed: S.skipNames, hits: [...S.hits.values()].map(h => ({ ...h, cm: +(h.deep / U * 100).toFixed(1), s: +(h.ms / 1000).toFixed(2) })) });
+  // One mover, one place, one moment: a truck through a wall is one event however many parts the wall has. Its seconds are those
+  // with a touch, each frame once
+  S.events = new Map();
+  const event = (who, x, z, cm, ms, step) => { const now = S.frames; let e = S.events.get(who); if (!e || now - e.last > 30 || Math.hypot(x - e.x, z - e.z) > 6) { if (e) S.done.push(e); S.events.set(who, e = { who, x, z, ms: 0, cm: 0, last: -1, step }); } e.x = x; e.z = z; e.cm = Math.max(e.cm, cm); if (e.last !== now) { e.ms += ms; e.last = now; } };
+  S.done = []; S.event = event;
+  S.report = () => ({ frames: S.frames, walked: +(S.walked / U).toFixed(0), costMs: +(S.cost / Math.max(1, S.frames)).toFixed(2), passed: S.skipNames, events: S.done.concat([...S.events.values()]).map(e => ({ who: e.who, at: [+e.x.toFixed(1), +e.z.toFixed(1)], s: +(e.ms / 1000).toFixed(2), cm: +(e.cm / U * 100).toFixed(1), step: e.step })), hits: [...S.hits.values()].map(h => ({ ...h, cm: +(h.deep / U * 100).toFixed(1), s: +(h.ms / 1000).toFixed(2) })) });
 })();

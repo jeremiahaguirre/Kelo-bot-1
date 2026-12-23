@@ -33,7 +33,7 @@ describe('the oil change', () => {
   it('the pan is its real size on the floor, and the wrenches and filters lie on it, clear of each other', () => {
     const r = J(`(() => { const K = oilKit, P = K.pan, box = o => { o.updateWorldMatrix(true, true); return new THREE.Box3().setFromObject(o, true); }, q = b => [b.min.x, b.max.x, b.min.y, b.max.y, b.min.z, b.max.z];
       oilPut(P, { x: 0, z: 0, h: -Math.PI / 2 }); const o = { pan: q(box(K.M.pan)), fl: wnBuilt.hall.position.y + HALL_FLOOR_Y, on: {} };
-      ['filterNew', 'filterOld', 'airNew', 'airOld'].forEach(k => { K[k].visible = true; o.on[k] = q(box(K[k])); K[k].visible = false; }); ['wrench', 'filterWrench'].forEach(k => { o.on[k] = q(box(K.tools[k].g)); }); oilPut(P, OIL_HOME.pan); return o; })()`);
+      ['filterNew', 'filterOld', 'airNew', 'airOld'].forEach(k => { K[k].visible = true; o.on[k] = q(box(K[k])); K[k].visible = false; }); o.on.rings = q(box(K.ringNew)); ['wrench', 'filterWrench'].forEach(k => { o.on[k] = q(box(K.tools[k].g)); }); oilPut(P, OIL_HOME.pan); return o; })()`);
     const [x0, x1, y0, y1, z0, z1] = r.pan;
     assert.ok(Math.abs((x1 - x0) / 1.6 - 0.876) < 0.01 && Math.abs((z1 - z0) / 1.6 - 0.527) < 0.01 && Math.abs(y0 - r.fl) < 0.01, 'pan ' + r.pan);
     const L = Object.entries(r.on);
@@ -96,7 +96,26 @@ describe('the oil change', () => {
     const r = JSON.parse(await run(`(async () => { const keep = state.vehicles, f = vehicleSizeOf; vehicleSizeOf = () => ({ x: 9.4, y: 2.9, z: 2.8 }); const v = { id: 'q', kind: 'pickup', name: 'A pickup' }; state.vehicles = [v]; const plan = s => WORKSHOP_MACHINES.garage.plan({ vehicle: v, service: s }), o = [];
       o.push(plan('oil').over()); v.hallDone = 'oil'; v.oilDone = { all: 1 }; o.push(plan('oil').over(), plan('tires').over()); v.hallStay = { x: 0, z: 0 }; o.push(plan('oil').over());
       const had = oilJob; oilJob = { v, done: v.oilDone, S: {} }; o.push(await oilChange({}, {})); oilJob = had;
-      v.hallWork = { hydraulics: 2, tires: 1 }; o.push(plan('hydraulics').stops.map(q => Boolean(q.resumable && q.rest))); plan('oil').finish(); plan('hydraulics').finish(); o.push([v.oilDone || null, v.hallDone || null, v.hallWork]); state.vehicles = keep; vehicleSizeOf = f; return JSON.stringify(o); })()`));
-    assert.deepEqual(r, ['', 'book', '', 'drive', true, [false, true, false], [null, null, { tires: 1 }]]);
+      v.hallWork = { hydraulics: 2, tires: 1 }; o.push(oilDone(v, true)); o.push(plan('hydraulics').stops.map(q => Boolean(q.resumable && q.rest))); plan('oil').finish(); plan('hydraulics').finish(); o.push([v.oilDone || null, v.hydDone || null, v.hallDone || null, v.hallWork]); state.vehicles = keep; vehicleSizeOf = f; return JSON.stringify(o); })()`));
+    assert.deepEqual(r, ['', 'book', '', 'drive', true, { drained: 1, plug: 1, filter: 1, seals: 1 }, [false, true, false], [null, null, null, { tires: 1 }]]);
+  });
+  it('a hydraulic repair: an old save\'s three steps go on where they were, and the lift goes up again only while there is work from below', () => {
+    const r = J(`[0, 1, 2, 3].map(n => { const v = { hallWork: { hydraulics: n, tires: 2 } }, d = oilDone(v, true); return [Object.keys(d).sort().join(), v.hallWork, oilUnderDone({ hyd: true, done: d })]; })`);
+    assert.deepEqual(r.map(q => q[0]), ['', 'drained,plug', 'drained,filter,plug,seals', 'drained,filled,filter,plug,seals']);
+    assert.deepEqual(r.map(q => q[2]), [false, false, true, true]);
+    for (const q of r) assert.deepEqual(q[1], { tires: 2 });
+    assert.deepEqual(J(`[oilUnderDone({ hyd: true, done: { filter: 1 } }), oilUnderDone({ done: { filter: 1 } })]`), [false, true]);
+  });
+  it('its things come from the step: the same sequence for trucks and tracked machines, any machine asked for has an oil to go in', () => {
+    const r = J(`(() => { const o = {}; for (const kind of ['truck', 'wrecker', 'grader', 'mixer', 'excavator', 'pickup']) { const P = oilJobParts({ v: { id: 'x', kind, name: 'A ' + kind }, hyd: true }), f = vehicleSizeOf; vehicleSizeOf = () => null; const p = WORKSHOP_MACHINES.garage.plan({ vehicle: { id: 'x', kind, name: 'A ' + kind }, service: 'hydraulics' }); vehicleSizeOf = f; o[kind] = [P.oil, P.oilLitres, p.stops.length, /oilChange/.test(String(p.stops[1].act))]; } return o; })()`);
+    for (const [k, q] of Object.entries(r)) assert.deepEqual(q, ['A 20 L pail of ISO 46 hydraulic oil', 20, 3, true], k);
+  });
+  it('the new O-ring lies in its tin and the worn one goes with the old filter; the wrench\'s hand reaches the fitting', () => {
+    const r = J(`(() => { const K = oilKit, W = o => { o.updateWorldMatrix(true, false); return o.getWorldPosition(new THREE.Vector3()); }, keep = { ...indoorTrip }; Object.assign(indoorTrip, { rotY: Math.PI });
+      const C = new THREE.Vector3(0.42, OIL_PLUG_Y, -0.52), sh = new THREE.Vector3(-KELO_SHOULDER.x, KELO_SHOULDER.y, 0); let far = 0;
+      for (let i = 0; i <= 200; i++) { const T = oilWrenchAt(i / 200 * 0.999, 5, false, C, 0.30 * OIL_U, 0.5); far = Math.max(far, new THREE.Vector3(0, 0.05 * OIL_U, 0).applyQuaternion(T.q).add(T.p).distanceTo(new THREE.Vector3(KELO_SHOULDER.x, KELO_SHOULDER.y, 0))); }
+      Object.assign(indoorTrip, keep); return { with: K.ringOld.parent === K.filterOld, seen: K.ringOld.visible, up: W(K.ringNew).y - W(K.pan.g).y, far, reach: KELO_UPPER_ARM + KELO_FOREARM + KELO_PALM }; })()`);
+    assert.ok(r.with && !r.seen && Math.abs(r.up - (0.142 + 0.018) * 1.6) < 0.01, JSON.stringify(r));
+    assert.ok(r.far < r.reach + 0.15, JSON.stringify(r));
   });
 });

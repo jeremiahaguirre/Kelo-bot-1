@@ -501,7 +501,7 @@ function solidAside(p, q) {
 function solidTripEnd(trip, there) {
       const done = trip.resolve, no = trip.reject;
       trip.path = null; trip.resolve = trip.reject = null; trip.held = null;
-      if (there || !no) { if (done) done(); } else no(new Error('something solid in the way'));
+      if (there || !no) { if (done) done(); } else no(Object.assign(new Error('something solid in the way'), { solid: true }));
     }
 
 // --- Floor plans ---------------------------------------------------------------------------------

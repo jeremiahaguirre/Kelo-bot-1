@@ -266,18 +266,6 @@ function drvRoadsBuild(ms) {
       return drvRoadGrid;
     }
 function drvRoads() { return drvRoadsBuild(Infinity); }
-// The strip of road along its edge, where a machine with its middle on the road has its wheels on the verge: dearer than the road, so
-// the way keeps in from the corners where the road has the width for it, and a straight line is not drawn over them (BUG-277)
-const DRV_VERGE_COST = 1.25, drvVerge = { of: null, k: 0, g: null };
-function drvRoadVerge(roads, me) {
-      const k = Math.round(me.half / PATH_CELL);
-      if (drvVerge.of !== roads || drvVerge.k !== k) {
-        const off = new Uint8Array(roads.length);
-        for (let i = 0; i < off.length; i++) off[i] = roads[i] ? 0 : 1;
-        Object.assign(drvVerge, { of: roads, k, g: drvDilate(off, k) });
-      }
-      return drvVerge.g;
-    }
 // No vehicles in the home town (Jeremiah's rule, GEMINI.md 3): the town's box (js/sitedata.js SITE.town) is
 // solid ground for every land machine but a bike or an e-scooter (they keep to its footpaths). A machine that
 // already stands inside it (an old save) may drive out. Null when the town is open to this machine.
@@ -540,10 +528,9 @@ function* drvFindPathSteps(from, to) {
         if (best) { drvNote('goal-moved', { from: [goal.x, goal.z].map(n => +n.toFixed(1)), to: [best.x, best.z].map(n => +n.toFixed(1)) }); goal = best; }
       }
       yield;
-      const nearR = 7 + me.len * 0.5, verge = DRV_TOWN_SMALL.has(me.kind) ? null : drvRoadVerge(roads, me);
-      yield;
+      const nearR = 7 + me.len * 0.5;
       for (let i = 0; i < N; i++) {
-        if (roads[i]) { cost[i] = verge && verge[i] ? DRV_VERGE_COST : 1; continue; }
+        if (roads[i]) { cost[i] = 1; continue; }
         const x = cx(i % C), z = cz((i / C) | 0);
         const near = (Math.abs(x - from.x) < nearR && Math.hypot(x - from.x, z - from.z) < nearR) || (Math.abs(x - goal.x) < nearR && Math.hypot(x - goal.x, z - goal.z) < nearR) || (zones.length && drvNearZone(x, z, zones));
         cost[i] = near ? DRV_NEAR_COST : DRV_OFFROAD_COST;
@@ -1036,8 +1023,27 @@ function drvGridRoute(from, to) {
       if (!pass) return drvFindPath(from, to);
       const a = drvFindPath(from, pass[0]);
       if (currentPathPartial) return a;
-      const b = drvFindPath(pass[pass.length - 1], to);
-      return [...a, ...pass.slice(1), ...b];
+      const b = drvFindPath(pass[pass.length - 1], to), partial = currentPathPartial, mid = partial ? null : drvPassRound(pass);
+      currentPathPartial = partial;
+      return [...a, ...(mid || pass.slice(1)), ...b];
+    }
+// The pass is a fixed line down the middle of its road. With another vehicle standing on that line the stretch is planned round it from
+// the start: he drove up to it, backed off and only then went round (BUG-287). Null: nothing stands there, or there is no way round
+function drvPassRound(pass) {
+      const me = drvRiding();
+      if (!me || me.artic || pass.length < 2) return null;
+      const others = drvOtherVehicles(me);
+      const met = pass.some((q, i) => {
+        if (!i) return false;
+        const o = pass[i - 1], n = Math.ceil(Math.hypot(q.x - o.x, q.z - o.z));
+        for (let s = 0; s <= n; s++) { const x = o.x + (q.x - o.x) * s / (n || 1), z = o.z + (q.z - o.z) * s / (n || 1); if (others.some(b => drvInBox(b, x, z, me.half + DRV_VEH_PAD))) return true; }
+        return false;
+      });
+      if (!met) return null;
+      const blockedFor = drvState.blockedFor, way = drvFindPath(pass[0], pass[pass.length - 1]);
+      if (!currentPathPartial) { drvNote('pass-round', { pts: way.length }); return way; }
+      drvState.blockedFor = blockedFor; drvState.saidBlocked = false;
+      return null;
     }
 // The plain planner's way beyond the grid, round the other vehicles with half his machine's width to spare. (It knows only
 // the heavy ones, and those for a man on foot: live, the wrecker drove home from the garage hall through the pickup it

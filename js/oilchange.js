@@ -299,12 +299,18 @@ async function oilRoll(ctx, R, poses, title = '', speech = null) {
       // his own way: a point for each of its places; it goes as far as he has walked
       const him = poses.map(p => oilHimAt(R, p)), at = [0];
       for (let i = 1; i < him.length; i++) at.push(at[i - 1] + Math.max(1e-4, Math.hypot(him[i].x - him[i - 1].x, him[i].z - him[i - 1].z)));
-      const total = at[at.length - 1]; let gone = 0, go = false, last = null;
+      const total = at[at.length - 1]; let gone = 0, go = false;
       const follow = () => {
         if (!go) return;
         const q = hallHere(ctx.site);
-        if (last) gone = Math.min(total, gone + Math.hypot(q.x - last.x, q.z - last.z));
-        last = q;
+        // (as far as he is along his own way, not as far as he has walked: a step aside of his left it going on without him)
+        let best = Infinity, to = gone;
+        for (let j = 1; j < at.length && at[j - 1] <= gone + 1; j++) {
+          if (at[j] < gone) continue;
+          const a = him[j - 1], b = him[j], x = b.x - a.x, z = b.z - a.z, f = Math.max(0, Math.min(1, ((q.x - a.x) * x + (q.z - a.z) * z) / (x * x + z * z || 1))), d = Math.hypot(q.x - a.x - x * f, q.z - a.z - z * f);
+          if (d < best - 1e-4) { best = d; to = at[j - 1] + (at[j] - at[j - 1]) * f; }
+        }
+        gone = Math.max(gone, to);
         let i = 1; while (i < at.length - 1 && at[i] < gone) i++;
         const f = Math.max(0, Math.min(1, (gone - at[i - 1]) / (at[i] - at[i - 1]))), a = poses[i - 1], b = poses[i];
         oilPut(R, { x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f, h: a.h + oilTurn(a.h, b.h) * f });
@@ -319,20 +325,36 @@ async function oilRoll(ctx, R, poses, title = '', speech = null) {
         // (no faster than a walk for him or for the pan)
         let pan = 0; for (let i = 1; i < poses.length; i++) pan += Math.hypot(poses[i].x - poses[i - 1].x, poses[i].z - poses[i - 1].z);
         await tripWalk(him.slice(1).map(p => ctx.world(p.x, p.z)), Math.min(1.9, 1.9 * total / Math.max(0.01, pan)));
-        gone = total; last = null; oilPut(R, poses[poses.length - 1]);
+        gone = total; oilPut(R, poses[poses.length - 1]);
       } finally { go = false; free(); indoorTrip.faceFn = null; indoorTrip.back = false; oilJob && (oilJob.rolling = null); }
       return indoorTrip.active;
     }
-// Its way from where it stands to a place, through the hall: turned about first where its handle points that way
+// Its way from where it stands to a place, through the hall: turned about first where its handle points that way, on a spot where he can walk
+// round it with the handle (drawn out toward him till there is one: beside the lift he went into its post and round the back way, the pan
+// 3 m off by itself, BUG-303)
 function oilWay(ctx, R, to) {
       const from = { x: R.x, z: R.z, h: R.h }, was = oilJob.rolling; oilJob.rolling = R;
-      let pts = null;
-      for (const room of [0.95, 0.7, 0.55, 0.4]) { pts = routeInsideWith(ctx.site, from, to, Math.max(room, R.half * 0.6)); if (pts) break; }
+      // (what is drawn there and in no circle of the hall stands in its way too, js/solid.js, but not itself: having stood still for a while it
+      // was a ring of small things round its own middle and found no way out, BUG-303)
+      const own = ctx.site.obstacles(), s = Math.sin(from.h), c = Math.cos(from.h), itself = q => { const x = q.x - from.x, z = q.z - from.z, k = Math.max(-R.half, Math.min(R.len, x * s + z * c)); return Math.hypot(x - s * k, z - c * k) < 0.75; };
+      const all = typeof solidExtras === 'function' ? own.concat(solidExtras(ctx.site, own).filter(q => !itself(q))) : own, site = { ...ctx.site, obstacles: () => all };
       oilJob.rolling = was;
+      const room = (q, r) => all.every(o => Math.hypot(o.x - q.x, o.z - q.z) > o.r + r), D = R.len + OIL_HIM, him = (p, h) => ({ x: p.x + Math.sin(h) * D, z: p.z + Math.cos(h) * D });
+      const route = p => { for (const w of [0.95, 0.7, 0.55, 0.4]) { const r = routeInsideWith(site, p, to, Math.max(w, R.half * 0.6), false, true); if (r) return r; } return null; };
+      const round = (p, side) => { let a = 0; while (a < Math.PI * 2 && room(him(p, from.h + side * (a + 0.1)), 0.42)) a += 0.1; return a; };   // (how far round he comes)
+      let pts = null, p = from, turn = 0;
+      for (let k = 0; k <= 6; k += 0.5) {
+        const q = { x: from.x + s * k, z: from.z + c * k, h: from.h };
+        if (k && !(room(him(q, q.h), 0.42) && room(q, 0.5))) break;
+        const l = round(q, 1), r = round(q, -1); if (k && l + r < 2.4) continue;
+        const w = route(q); if (!w) continue;
+        const da = oilTurn(q.h, Math.atan2(q.x - w[0].x, q.z - w[0].z)), way = d => d >= 0 ? d <= l : -d <= r, long = da - Math.sign(da || 1) * Math.PI * 2;
+        if (!pts) { pts = w; turn = da; }   // (no such spot at all: from where it stands)
+        if (Math.abs(da) <= 0.9 || way(da) || way(long)) { pts = w; p = q; turn = Math.abs(da) <= 0.9 || way(da) ? da : long; break; }
+      }
       if (!pts) { console.warn('no way for it through the hall', JSON.stringify([from, to])); return null; }
-      const first = pts[0], back = Math.atan2(from.x - first.x, from.z - first.z), out = [];
-      let p = from;
-      if (Math.abs(oilTurn(from.h, back)) > 0.9) { out.push(...oilSpinPoses(from, back)); p = out[out.length - 1]; }
+      const out = p === from ? [] : oilEasePoses(from, p);
+      if (Math.abs(turn) > 0.9) { const n = Math.ceil(Math.abs(turn) / 0.06); for (let i = 0; i <= n; i++) out.push({ x: p.x, z: p.z, h: p.h + turn * i / n }); p = out[out.length - 1]; }
       out.push(...oilPushPoses(R, p, pts));
       return out;
     }
@@ -348,15 +370,16 @@ async function oilHandsThere(l, r, ms = 1800) {
       }
     }
 // His right hand on get() (a point in the world, read every frame), his left on other(); his body goes down or leans to it
+// (most: no further over it than for that far out, his head beside what he holds. lefty: his left hand instead)
 // (down to something low first, then his hands go out; on the way down with a tool his body goes ahead of it: oilLead)
 const oilLead = { y: 0 };
-async function oilReach(get, other = null) {
+async function oilReach(get, other = null, most = Infinity, lefty = false) {
       const p = new THREE.Vector3(), q = new THREE.Vector3(); let h = null, o = 0, on = false;
       // (his body goes with where his hand is on its way, not to where it will be: he stood up with his hand still at the grate, 33 cm short)
-      indoorTrip.pose = () => { const T = on ? keloReachTargets() : null, c = T && (T.r || T.l || T.both) || p, k = indoorTrip.pos, y = c.y + oilLead.y - k.y, d = Math.hypot(c.x - k.x, c.z - k.z); h = h === null ? y : h + (y - h) * 0.4; o += (d - o) * 0.4; reachPose(h, o); if (!other) { keloLeftArm.rotation.set(-keloBody.rotation.x * 0.8, 0, 0.12); keloLeftElbow.rotation.x = 0.1; } };   // (one hand at work: the other arm hangs)
+      indoorTrip.pose = () => { const T = on ? keloReachTargets() : null, c = T && (T.r || T.l || T.both) || p, k = indoorTrip.pos, y = c.y + oilLead.y - k.y, d = Math.hypot(c.x - k.x, c.z - k.z); h = h === null ? y : h + (y - h) * 0.4; o += (Math.min(d, most) - o) * 0.4; reachPose(h, o); if (!other) { (lefty ? keloRightArm : keloLeftArm).rotation.set(-keloBody.rotation.x * 0.8, 0, lefty ? -0.12 : 0.12); (lefty ? keloRightElbow : keloLeftElbow).rotation.x = 0.1; } };   // (one hand at work: the other arm hangs)
       p.copy(get());
       if (p.y - indoorTrip.pos.y < KELO_SHOULDER.y * 0.55) await wsAnimate(650, () => { p.copy(get()); });
-      const free = wshHands(() => ({ r: p.copy(get()), l: other ? q.copy(other()) : null }));
+      const free = wshHands(() => lefty ? { l: p.copy(get()), r: null } : { r: p.copy(get()), l: other ? q.copy(other()) : null });
       on = true;
       return () => { free(); indoorTrip.pose = null; indoorTrip.crouchTarget = 0; };
     }
@@ -716,6 +739,8 @@ async function oilAir(ctx, bay, stand) {
     }
 // Fresh oil: the jug and its funnel from the shelf, poured at the filler; or the oil dolly beside it, its nozzle in the filler
 // (bay(): the open engine bay, or the filler at the machine's side)
+// (aslant, its foot past his left shoulder: tipped straight away from him it went into his head. Radians, and units to that side)
+const OIL_ASLANT = { turn: 0.9, side: 0.2 };
 async function oilJugFill(ctx, bay, stand) {
       const K = oilKit, J = oilJob, v = J.v, P = maintParts(v), s = maintService(v), S = J.S, sh = OIL_HOME.shelf, home = { p: K.jug.position.clone(), q: K.jug.quaternion.clone() };
       const say = P.oil.replace(/^An? [\d ]*L? ?(drum|pail|jug) of /i, '');
@@ -726,35 +751,35 @@ async function oilJugFill(ctx, bay, stand) {
       const B = bay(); if (!B) return false;
       const G = ctx.site.group.position, k0 = indoorTrip.pos, away = new THREE.Vector3(k0.x - B.x, 0, k0.z - B.z).normalize();
       // (set on the fender's edge, his hands round it, then up to the filler)
-      const jug = K.jug; K.root.attach(jug); jug.position.set(B.x - G.x + away.x * 0.16, B.y - G.y - HALL_FLOOR_Y, B.z - G.z + away.z * 0.16);
-      const f0 = Math.atan2(-away.x, -away.z); jug.rotation.set(0, f0 - Math.PI / 2, 0); jug.updateMatrixWorld(true);
+      const jug = K.jug; K.root.attach(jug); const f0 = Math.atan2(-away.x, -away.z), aside = new THREE.Vector3(-Math.cos(f0), 0, Math.sin(f0)).multiplyScalar(OIL_ASLANT.side);
+      jug.position.set(B.x - G.x + away.x * 0.02 + aside.x * 1.5, B.y - G.y - HALL_FLOOR_Y, B.z - G.z + away.z * 0.02 + aside.z * 1.5); jug.rotation.set(0, f0 - Math.PI / 2 + OIL_ASLANT.turn, 0); jug.updateMatrixWorld(true);
       await garageSetDown(jug, ctx); jug.visible = true;
       await garageStepTo(ctx, B);
-      // (the funnel's stem well down in the filler)
-      const fill = new THREE.Vector3(B.x - away.x * 0.08, B.y - 0.16, B.z - away.z * 0.08), fu = K.funnel, w = new THREE.Vector3(), grip = () => { fu.updateWorldMatrix(true, false); return fu.localToWorld(w.set(0, 0.17, 0)); };
-      await garageTurnTo(fill); await ctx.wait(350);
-      let free = await oilReach(grip);
+      // (the funnel's stem well down in the filler, its rim just over the hood's line: 9 cm higher, the jug over it was out of his reach, BUG-304)
+      const fill = new THREE.Vector3(B.x - away.x * 0.08 + aside.x, B.y - (S.fill ? 0.16 : 0.3), B.z - away.z * 0.08 + aside.z), fu = K.funnel, w = new THREE.Vector3(), grip = () => { fu.updateWorldMatrix(true, false); return fu.localToWorld(w.set(0, 0.17, 0)); };
+      await garageTurnTo(B); await ctx.wait(350);
+      let free = await oilReach(grip, null, 0.3, true);
       try {
-        await oilHandsThere(null, grip); scene.attach(fu);
+        await oilHandsThere(grip, null); scene.attach(fu);
         await oilEase(fu, () => ({ p: fill, q: new THREE.Quaternion() }), 1100, 0.04);
       } finally { free(); }
-      const h1 = new THREE.Vector3(), h2 = new THREE.Vector3(), handle = () => { jug.updateWorldMatrix(true, false); return jug.localToWorld(h1.set(-0.07, 0.24, 0)); }, foot = () => jug.localToWorld(h2.set(-0.06, 0.05, 0));
-      const rest = { p: jug.getWorldPosition(new THREE.Vector3()), q: jug.getWorldQuaternion(new THREE.Quaternion()) }, st = J.stream, dir = new THREE.Vector3(-away.x, 0, -away.z);
+      const h1 = new THREE.Vector3(), h2 = new THREE.Vector3(), side = (v, y, z) => { jug.updateWorldMatrix(true, false); return jug.localToWorld(v.set(0, y, z)); }, right = () => side(h1, 0.2 - 0.12 * Math.max(0, h1.set(0, 1, 0).applyQuaternion(jug.quaternion).y), -0.055), left = () => side(h2, 0.1, 0.055);   // (a hand flat on each side of it, the right one up it as it tips: by its handle, on top as it tips, his hand stayed 40 cm short of it)
+      const rest = { p: jug.getWorldPosition(new THREE.Vector3()), q: jug.getWorldQuaternion(new THREE.Quaternion()) }, st = J.stream, lead = new THREE.Vector3(Math.sin(f0 + OIL_ASLANT.turn), 0, Math.cos(f0 + OIL_ASLANT.turn));
       // (its cap over the funnel, tipped by a: the cap 5 cm out from its middle and 31 cm up, metres)
-      const tip = a => { const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(dir.z, 0, -dir.x), a).multiply(rest.q), cap = new THREE.Vector3(0.052, 0.32, 0).multiplyScalar(OIL_U).applyQuaternion(q), p = fill.clone().setY(fill.y + 0.22 * OIL_U + 0.04).sub(cap); return { p, q }; };
-      free = await oilReach(handle, foot);
+      const tip = a => { const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(lead.z, 0, -lead.x), a).multiply(rest.q), cap = new THREE.Vector3(0.052, 0.32, 0).multiplyScalar(OIL_U).applyQuaternion(q), p = fill.clone().setY(fill.y + 0.22 * OIL_U + 0.04).sub(cap); return { p, q }; };
+      free = await oilReach(right, left, 0.3);
       try {
-        await oilHandsThere(foot, handle);
-        await oilEase(jug, () => tip(1.35), 1300, 0.03);
+        await oilHandsThere(left, right);
+        await oilEase(jug, () => tip(1.2), 1300, 0.03);
         await oilStep(ctx, `Refilling: ${P.oilLitres} L of ${say}`, 1 + P.oilLitres / 10, k => {
-          const T = tip(1.35 + 0.55 * k); oilSet(jug, T.p, T.q);
+          const T = tip(1.2 + 0.4 * k); oilSet(jug, T.p, T.q);
           const c = jug.localToWorld(w.set(0.052, 0.327, 0)), y1 = fill.y + 0.1; st.visible = k < 0.97; st.rotation.z = 0; st.scale.set(0.012, Math.max(0.02, c.y - y1), 0.012); st.position.set(c.x - G.x, (c.y + y1) / 2 - G.y - HALL_FLOOR_Y, c.z - G.z); s.oilLevel = k;
         }, `Funnel in the filler, ${P.oilLitres} litres in.`);
         st.visible = false; s.oilLevel = 1;
         await oilEase(jug, () => rest, 1200, 0.03);
       } finally { free(); st.visible = false; }
-      free = await oilReach(grip);
-      try { await oilHandsThere(null, grip); await oilEase(fu, () => oilFunnelRest(jug), 1100, 0.04); jug.attach(fu); } finally { free(); }
+      free = await oilReach(grip, null, 0.3, true);
+      try { await oilHandsThere(grip, null); await oilEase(fu, () => oilFunnelRest(jug), 1100, 0.04); jug.attach(fu); } finally { free(); }
       oilMark(v, 'filled');
       J.jugBack = async () => {
         // (a step back first: he stood against it, his folded arms 25 cm off the jug)
@@ -802,11 +827,14 @@ async function oilCheck(ctx, bay, stand) {
       await ctx.walk(stand.x, stand.z); await garageStepTo(ctx, B); await garageTurnTo(B);
       const G = wnBuilt.hall.position, along = new THREE.Vector3(Math.cos(indoorTrip.rotY), 0, -Math.sin(indoorTrip.rotY)), d = oilGroup(wnBuilt.hall.userData.inside), at = new THREE.Vector3(B.x, B.y - 0.585 * OIL_U, B.z).addScaledVector(along, 0.2).sub(G);
       // (in its tube, only its ring above it)
-      d.add(oilKit.M.dipstick); d.scale.setScalar(OIL_U); d.position.copy(at); const p0 = d.position.clone(), w = new THREE.Vector3(), get = () => { d.updateWorldMatrix(true, false); return d.localToWorld(w.set(0, 0.575, 0)); };
+      d.add(oilKit.M.dipstick); d.scale.setScalar(OIL_U); d.position.copy(at);
+      // (drawn out toward him, leaning on the tube's mouth: straight up, its ring went 27 cm over his reach)
+      const top = 0.575 * OIL_U, mouth = at.clone().setY(at.y + top - 0.03), back = new THREE.Vector3(-Math.sin(indoorTrip.rotY), 0, -Math.cos(indoorTrip.rotY)), Y = new THREE.Vector3(0, 1, 0), ax = new THREE.Vector3(), draw = e => { ax.copy(Y).multiplyScalar(Math.cos(1.1 * e)).addScaledVector(back, Math.sin(1.1 * e)); d.quaternion.setFromUnitVectors(Y, ax); d.position.copy(mouth).addScaledVector(ax, 0.03 + 0.47 * e - top); };
+      const w = new THREE.Vector3(), get = () => { d.updateWorldMatrix(true, false); return d.localToWorld(w.set(0, 0.575, 0)); };
       const free = await oilReach(get);
       try {
         await oilHandsThere(null, get);
-        await oilStep(ctx, 'Dipstick: wipe, dip, read', 0.5, k => { const u = k < 0.3 ? k / 0.3 : k < 0.45 ? 1 : k < 0.6 ? 1 - (k - 0.45) / 0.15 : k < 0.75 ? (k - 0.6) / 0.15 : k < 0.88 ? 1 : 1 - (k - 0.88) / 0.12, e = u * u * (3 - 2 * u); d.position.y = p0.y + e * 0.5; }, `Right between the marks: ${Math.round((s.oilLevel || 1) * 100)} %.`);
+        await oilStep(ctx, 'Dipstick: wipe, dip, read', 0.5, k => { const u = k < 0.3 ? k / 0.3 : k < 0.45 ? 1 : k < 0.6 ? 1 - (k - 0.45) / 0.15 : k < 0.75 ? (k - 0.6) / 0.15 : k < 0.88 ? 1 : 1 - (k - 0.88) / 0.12, e = u * u * (3 - 2 * u); draw(e); }, `Right between the marks: ${Math.round((s.oilLevel || 1) * 100)} %.`);
       } finally { free(); if (d.parent) d.parent.remove(d); }
       await garageStep(ctx, () => { const p = garageCarSide(1.1); return p; }, 'Start it, check for leaks', jobMinutesMs(1), null, 'Running for a minute: no drips at the plug or the filter. Shut down, level again: on the mark.');
       await garageStep(ctx, () => garageCarSide(1.2), 'Service counter reset', jobMinutesMs(0.4), null, `Oil service logged at ${Math.round((s.hours || 0) * 10) / 10} engine hours.`);

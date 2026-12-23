@@ -2162,7 +2162,7 @@ function wsUpdateLighting() {
       const on = near || night || workshopTrip.active;
       wsLights.forEach(l => { l.mesh.material.emissiveIntensity = l.outdoor ? (night ? 1.6 : 0.1 + 1.4 * duskDark) : (on ? 1.4 : 0.2); });
       // (the bay lights: on with the high-bays, a little softer with the roofs cut away, as at his house)
-      (wsGroup.userData.lamps || []).forEach(p => { p.intensity = on ? p.userData.full * (state.roofCutaway ? 0.68 : 1) : 0; });
+      (wsGroup.userData.lamps || []).forEach(p => { p.userData.on = on ? p.userData.full * (state.roofCutaway ? 0.68 : 1) : 0; p.intensity = p.userData.on * (p.userData.k === undefined ? 1 : p.userData.k); });
       wsGlassLit = 0.78 * duskDark;
       wsGlassFrame();
     }
@@ -2175,6 +2175,9 @@ function wsBayLampFrame() {
       if (!lamp) return;
       const up = workshopTrip.active && keloGroup && Boolean(workshopAreaAt(keloGroup.position.x, keloGroup.position.z)), to = wsBayLampY(up ? keloGroup.position.y - WORKSHOP_PAD_Y : WS_F1);
       if (Math.abs(lamp.position.y - to) > 0.01) lamp.position.y = to;
+      // (the wing's lamp shines through its wall and up onto floor 2: down to a fifth by the time he is up there, out of sight of the wing)
+      const wing = wsGroup.userData.lamps[1], k = 1 - 0.8 * Math.max(0, Math.min(1, (to - wsBayLampY(WS_F1)) / (WS_F2 - WS_F1)));
+      if (wing && wing.userData.k !== k) { wing.userData.k = k; if (wing.userData.on !== undefined) wing.intensity = wing.userData.on * k; }
     }
 if (typeof keloEveryFrame === 'function') keloEveryFrame(wsBayLampFrame);
 // Lit windows are for whoever stands outside in the dark: from in here a pane at night is dark, it shone like a lamp

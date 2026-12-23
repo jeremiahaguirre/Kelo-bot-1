@@ -1640,12 +1640,12 @@ function northWoodDucts(defs) {
       northWoodDuctRuns().forEach(({ r, pts, key }) => {
         for (let i = 1; i < pts.length; i++) {
           const a = pts[i - 1], b = pts[i];
-          if (Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) > 0.02) mmRod(g, a, b, r, 'alu');
+          if (Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) > 0.02) mmRod(g, a, b, r, 'duct');
         }
         if (key) { const e = pts[pts.length - 1]; mmBox(g, r * 2.6, 0.12, r * 2.6, 'yellow', e[0], Math.max(e[1] + 0.3, 2.5), e[2]); }   // (its blast gate, at hand height or over the port)
       });
       const S = WORKSHOP_MACHINES.spraybooth;
-      if (S) { const z = S.at.z + 0.72; mmRod(g, [S.at.x, S.size.h - 0.05, z], [S.at.x, 5.0, z], 0.2, 'alu'); mmRod(g, [S.at.x, 5.0, z], [S.at.x, 5.0, NORTH_BUILDING.d / 2 - 0.1], 0.2, 'alu'); }
+      if (S) { const z = S.at.z + 0.72; mmRod(g, [S.at.x, S.size.h - 0.05, z], [S.at.x, 5.0, z], 0.2, 'duct'); mmRod(g, [S.at.x, 5.0, z], [S.at.x, 5.0, NORTH_BUILDING.d / 2 - 0.1], 0.2, 'duct'); }
       // (yellow lines on the floor: nobody walks through the feed of the table saw while it runs, 2.4 m in front and behind)
       const T = WORKSHOP_MACHINES.tablesaw;
       if (T) {
@@ -1751,8 +1751,8 @@ function wnLampSpot(lx, lz, floor) {
 // ...and while he works a machine: a good step behind him. Over the machine it hung inside a big mill, and an arm's length over the
 // tall ones: their tops and white fronts, and the window beside them, were burnt out
 function wnMachineLamp(def, stand, floor) {
-      const a = def.at.ry || 0;
-      return wnLampSpot(stand.x + Math.sin(a) * 2.2, stand.z + Math.cos(a) * 2.2, floor);
+      const a = def.at.ry || 0, back = 2.2 + (floor > 1 && def.size ? Math.max(0, Math.min(1.8, (def.size.h - 2.6) * 1.6)) : 0);   // (upstairs a tall one stands in its glare: further off)
+      return wnLampSpot(stand.x + Math.sin(a) * back, stand.z + Math.cos(a) * back, floor);
     }
 function wnLampAt(floor, at) {
       const g = wnBuilt.north, lamp = g && g.userData.lamp;

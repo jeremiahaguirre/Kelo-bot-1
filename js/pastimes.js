@@ -155,6 +155,39 @@ async function pastimeAnimate(ms, step) {
       try { await keloTween(ms, step); } catch (e) { console.warn(e); }
     }
 
+// The rod's place: a steel stand at the lake edge, beside where he fishes. It is there all the time; he takes it out and puts it back
+const ROD_STAND = { x: 0.6, z: 0.3, h: 0.72, lean: 0.25 };   // (from his spot, facing the water)
+let pastimeRodStand = null;
+function buildRodStand3D() {
+      if (pastimeRodStand || typeof scene === 'undefined' || !scene) return pastimeRodStand;
+      const x = PASTIME_SPOTS.dock.x + ROD_STAND.x, z = PASTIME_SPOTS.dock.z + ROD_STAND.z, g = new THREE.Group();
+      const steel = new THREE.MeshStandardMaterial({ color: 0x6b7280, metalness: 0.8, roughness: 0.4 });
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, ROD_STAND.h, 8), steel), cup = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.046, 0.2, 10, 1, true), steel);
+      post.position.y = ROD_STAND.h / 2;
+      cup.position.y = ROD_STAND.h + 0.06;
+      cup.rotation.x = ROD_STAND.lean;
+      steel.side = THREE.DoubleSide;
+      const rod = pastimeRod();
+      rod.position.set(0, ROD_STAND.h, 0);
+      rod.rotation.x = ROD_STAND.lean;
+      [post, cup].forEach(o => { o.castShadow = o.receiveShadow = true; });
+      g.name = 'Rod stand';
+      g.add(post, cup, rod);
+      g.position.set(x, getIslandGroundHeight(x, z), z);
+      scene.add(g);
+      g.userData = { rod };
+      pastimeRodStand = g;
+      return g;
+    }
+// The rod from the stand to his hip or back, his hand on it all the way
+async function pastimeRodMove(rod, to, pos, rot) {
+      to.attach(rod);
+      const p0 = rod.position.clone(), q0 = rod.quaternion.clone(), p1 = new THREE.Vector3(...pos), q1 = new THREE.Quaternion().setFromEuler(new THREE.Euler(rot, 0, 0));
+      await pastimeAnimate(800, u => { const e = u * u * (3 - 2 * u); rod.position.lerpVectors(p0, p1, e); rod.quaternion.slerpQuaternions(q0, q1, e); });
+      rod.position.copy(p1);
+      rod.quaternion.copy(q1);
+    }
+
 async function goFishing(originLabel = 'Gone Fishing') {
       if (pastimeBusy()) return false;
       // A frozen lake has no open water: no cast onto the ice (fishing through the ice would need a hole
@@ -179,15 +212,20 @@ async function goFishing(originLabel = 'Gone Fishing') {
         renderAllUI();
         if (!(await walkThere(spot, 'the lake edge'))) return false;
         pastimeFace(spot.x, spot.z + 5);
-        // The rod rides with him at his right hip; the fishing clips swing it (cast, wait, reel) and
+        // The rod out of its stand beside him, then it rides with him at his hip; the fishing clips swing it (cast, wait, reel) and
         // his hands hold its grip (js/kelo-clips.js, the hand IK in js/kelo-ik.js)
-        rod = pastimeRod();
-        rod.position.set(0.45, 1.0, 0.35);
-        rod.rotation.x = 0.55;
-        keloGroup.add(rod);
+        const stand = buildRodStand3D();
+        rod = stand ? stand.userData.rod : pastimeRod();
         const rodHands = { l: new THREE.Vector3(), r: new THREE.Vector3() };
         fishReach = () => (rod.parent ? { r: rod.localToWorld(rodHands.r.set(0, 0.12, 0)), l: rod.localToWorld(rodHands.l.set(0, 0.42, 0)) } : null);
         if (typeof setKeloReach === 'function') setKeloReach(fishReach);
+        const rodBack = async () => {   // (back in its stand; the line in, the clips let go of it first)
+          if (!stand || rod.parent !== keloGroup) return;
+          if (typeof keloDoing === 'function') keloDoing(null);
+          await pastimeRodMove(rod, stand, [0, ROD_STAND.h, 0], ROD_STAND.lean);
+        };
+        if (stand) { state.moodTitle = 'Taking the rod out of its stand'; renderAllUI(); await pastimeWait(900); }   // (his hands on it before it moves)
+        await pastimeRodMove(rod, keloGroup, [0.45, 1.0, 0.35], 0.55);
         if (typeof keloDoing === 'function') keloDoing('fish', { rod });
         scene.add(props);
         const bobber = pastimeBobberMesh();
@@ -266,6 +304,7 @@ async function goFishing(originLabel = 'Gone Fishing') {
           }
 
           rodFlex += (targetFlex - rodFlex) * 0.18;
+          if (phase === 'done') targetFlex = 0;
           rod.userData.tipPivot.rotation.x = rodFlex;
           if (phase === 'landing') targetFlex = 0.35; // the fish's weight on the line as he lifts it in
           if (phase !== 'landing' && phase !== 'done') {
@@ -299,6 +338,8 @@ async function goFishing(originLabel = 'Gone Fishing') {
           savePersistentBrainState();
           renderAllUI();
           await pastimeWait(2000);
+          props.visible = false;
+          await rodBack();
           return true;
         }
 
@@ -383,10 +424,16 @@ async function goFishing(originLabel = 'Gone Fishing') {
         savePersistentBrainState();
         renderAllUI();
         await pastimeWait(2500);
+        await rodBack();
         return true;
       } finally {
-        if (rod && rod.parent) rod.parent.remove(rod);
-        pastimeDisposeGroup(rod);
+        // (broken off: the rod is back in its stand all the same)
+        if (pastimeRodStand && rod === pastimeRodStand.userData.rod) {
+          if (rod.parent !== pastimeRodStand) pastimeRodStand.add(rod);
+          rod.position.set(0, ROD_STAND.h, 0);
+          rod.rotation.set(ROD_STAND.lean, 0, 0);
+          rod.userData.tipPivot.rotation.x = 0;
+        } else if (rod) { if (rod.parent) rod.parent.remove(rod); pastimeDisposeGroup(rod); }
         if (typeof keloDoing === 'function') keloDoing(null);
         if (fishReach && typeof clearKeloReach === 'function') clearKeloReach(fishReach);
         scene.remove(props);

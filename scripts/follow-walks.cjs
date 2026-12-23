@@ -17,10 +17,11 @@ const [OUT, NAME, HOUR = '13', LEVEL = 'high'] = process.argv.slice(2), MOST = +
   const { browser, page, errors } = await boot(srv, { level: LEVEL, seed: 11, settle: 1500, clock: true, width: 384, height: 216, nodraw: true });
   page.on('console', m => { if (/walk|reach/i.test(m.text()) && m.type() === 'warning') console.log('W', m.text().slice(0, 200)); });
   console.log('booted');
+  const told = setInterval(() => page.evaluate(() => [window.__leg, window.__end, state.moodTitle, state.speechBubble, indoorTrip.active, workshopTrip.floor].join(' | ').slice(0, 300)).then(t => console.log('...', t), () => {}), 30000);
   const info = await page.evaluate(async ([W, HOUR]) => { window.__stepMs = 1000 / 30; window.__warp = true;
     decideNextAction = async () => {}; tryActivity = async () => false; agendaTick = goalsTick = runAutonomousLifeTick = runFamiliarRoutineTick = agendaLifeTick = () => false; noticeNewPlaces = async () => false; freeQueue.length = 0;
     const cal = ensureCalendar(); cal.epoch -= ((+HOUR - worldNow().hour + 24) % 24) / 24 * WORLD_DAY_MS; applyTimeOfDay(); inSnow = () => false; state.cameraMode = 'follow';
-    const wait = ms => new Promise(q => setTimeout(q, ms)); buildWorkshop3D(); for (let i = 0, ok = 0; i < 300 && ok < 3; i++) { ok = keloIsFree() && !state.isPracticing && !state.isWalking && !state.riding ? ok + 1 : 0; await wait(200); }
+    const wait = ms => new Promise(q => setTimeout(q, ms)); buildWorkshop3D(); for (let i = 0, ok = 0; i < 60 && ok < 3; i++) { ok = keloIsFree() && !state.isPracticing && !state.isWalking && !state.riding ? ok + 1 : 0; await wait(200); }
     const known = W.keys ? W.keys.filter(k => WORKSHOP_MACHINES[k]) : []; if (W.keys && known.length < 2) return 'keys: ' + Object.values(WORKSHOP_MACHINES).map(m => m.key + ' ' + (m.building || 'ws') + (m.floor || 1)).join(', ');
     const thing = () => {
       if (W.held === 'board') { const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.04, 0.2), new THREE.MeshStandardMaterial({ color: 0xb08a58, roughness: 0.8 }))); g.scale.setScalar(1.6); g.userData.realSize = true; g.userData.itemName = 'A long oak board'; return g; }
@@ -37,7 +38,7 @@ const [OUT, NAME, HOUR = '13', LEVEL = 'high'] = process.argv.slice(2), MOST = +
     window.__cv = Object.assign(document.createElement('canvas'), { width: 96, height: 54 }); window.__cx = __cv.getContext('2d', { willReadFrequently: true });
     return 'ok ' + __end;
   }, [WALKS[NAME], HOUR]);
-  console.log(NAME, info); if (!/^ok/.test(info)) { await browser.close(); srv.close(); return; }
+  clearInterval(told); console.log(NAME, info); if (!/^ok/.test(info)) { await browser.close(); srv.close(); return; }
   let most = 0, fillMost = 0, bad = 0, n = 0; const t0 = Date.now();
   for (; n < MOST; n++) {
     const r = await page.evaluate(async RAYS => {

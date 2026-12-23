@@ -6,8 +6,8 @@
 // Models: assets/models/workshop/weld-tools.glb (tools/blender/workshop/weld_tools.py). js/welding.js runs the job and calls this.
 const WELD_U = 1.6;                       // units a metre
 const WELD_ARC = {
-  light: 2.7,                             // the arc's light at exposure 1 (candela): divided by the exposure, the same in the picture at every hour
-  soft: 0.20,                             // (units squared) nearer than a third of a unit it grows no further: the ceiling on plate, gloves and chest
+  light: 12,                             // the arc's light at exposure 1 (candela): divided by the exposure, the same in the picture at every hour
+  soft: 1.25,                             // (units squared) nearer than its root it grows no further: the ceiling on plate, gloves and chest. Light and soft go together: the plate under it as before, hood, chest and the wall behind far more (BUG-333)
   scatter: 0.55,                          // how much of it bare metal throws back all round (ground and rolled steel is no mirror: lit from beside, table and work stayed black)
   reach: 9,                               // as far as the lamp itself goes (js/scene.js)
   height: 0.08, ahead: 0.05,              // the light stands this far over the arc and ahead of it, clear of the torch: not only grazing the plate
@@ -18,9 +18,9 @@ const WELD_ARC = {
   corner: [0.55],                         // in the corner under a standing part: the electrode this far from upright, toward him
   // what each arc is like. gap: electrode to pool; glow: the glare round the point (units); push: the torch leaning back from the way it goes; work: toward him (a little away: he sees in under it);
   // sparks and spatter a second; flick: how much its light jumps
-  tig: { gap: 0.0050, core: 0.0085, glow: 0.036, push: 0.26, work: -0.16, sparks: 0, spatter: 0, smoke: 0, flick: 0.015, colour: [0.90, 0.95, 1.0] },
-  mig: { gap: 0.0080, core: 0.0095, glow: 0.040, push: 0.26, work: -0.12, sparks: 95, spatter: 1.5, smoke: 3.5, flick: 0.12, colour: [0.91, 0.95, 1.0] },
-  stick: { lean: [0.10, 0.75], gap: 0.0060, core: 0.0100, glow: 0.036, push: -0.05, work: 0.05, sparks: 150, spatter: 3, smoke: 7, flick: 0.16, colour: [0.95, 0.93, 0.88] }
+  tig: { gap: 0.0050, core: 0.0085, glow: 0.13, push: 0.26, work: -0.16, sparks: 0, spatter: 0, smoke: 0, flick: 0.03, colour: [0.90, 0.95, 1.0] },
+  mig: { gap: 0.0080, core: 0.0095, glow: 0.16, push: 0.26, work: -0.12, sparks: 170, spatter: 1.5, smoke: 5, flick: 0.26, colour: [0.91, 0.95, 1.0] },
+  stick: { lean: [0.10, 0.75], gap: 0.0060, core: 0.0100, glow: 0.15, push: -0.05, work: 0.05, sparks: 210, spatter: 3, smoke: 6.5, flick: 0.26, colour: [0.95, 0.93, 0.88] }
 };
 const WELD_BEAD = { r: 0.0062, h: 0.0030, step: 0.0042, max: 1100, cool: 6.5 };   // a ripple's radius and height, how far apart, seconds from orange to grey
 const WELD_LENS = { dark: [0.27, 0.48, 0.31], light: [0.66, 0.88, 0.70], shell: 0.012 };   // what the hood lets through (linear): arc on, arc off; its inside
@@ -137,30 +137,34 @@ function weldArcParts() {
       [A.core, A.glow, A.pool].forEach(o => { o.visible = false; o.frustumCulled = false; g.add(o); });
       return A;
     }
+// (what the arc is divided by. In the evening the whole hall is nearly twice as bright in the picture, its lamps shine the same and the exposure is higher:
+// the arc goes a third of the way along, or it was the dullest thing there, BUG-333)
+const weldArcEx = ex => 0.6 * Math.pow(ex / 0.6, 0.65);
 const weldExposure = () => (typeof renderer !== 'undefined' && renderer && renderer.toneMappingExposure > 0.05 ? renderer.toneMappingExposure : 0.6);
 const weldHdr = () => Boolean(typeof postComposer !== 'undefined' && postComposer);
 // (a material's colour is read as an sRGB one here, js/lighting.js keloToLinear: so much light, written as such a colour)
 const weldSrgb = v => Math.pow(v, 1 / 2.2);
 function weldArcShow(pool, tip, kind, dir, dt, over = false) {
-      const A = weldArcParts(), K = WELD_ARC[kind] || WELD_ARC.mig, ex = weldExposure();
+      const A = weldArcParts(), K = WELD_ARC[kind] || WELD_ARC.mig, ex = weldArcEx(weldExposure());
       A.on = true; A.heat = Math.min(1, A.heat + dt / 0.35);
       // (its light: steady for TIG, a small unrest for the others, eased so that the room never flashes)
       A.next = (A.next || 0) - dt;
       if (A.next <= 0) { A.next = 0.05 + Math.random() * 0.07; A.want = 1 + (Math.random() * 2 - 1) * K.flick; }
-      A.flick += ((A.want || 1) - A.flick) * (1 - Math.exp(-18 * dt));
+      A.flick += ((A.want || 1) - A.flick) * (1 - Math.exp(-14 * dt));
       const jump = 1 + (Math.random() * 2 - 1) * K.flick * 1.6;   // (the point itself, a few pixels, may)
       const see = weldLens.see, hd = weldHdr() ? weldSrgb((see < 1 ? 16 : 8) / ex) : 1, eye = camera.position.distanceTo(pool);
       _wlA.subVectors(tip, pool); const gap = Math.max(K.gap, Math.min(0.02, _wlA.length())); if (_wlA.lengthSq() < 1e-8) _wlA.set(0, 1, 0); _wlA.normalize();
       A.core.visible = A.glow.visible = true;
       A.core.position.copy(pool).addScaledVector(_wlA, gap * 0.5); A.core.quaternion.setFromUnitVectors(_wlB.set(0, 1, 0), _wlA);
       // (from across the hall still a point one can see: never under a thousandth of the distance)
-      const w = Math.max(K.core * 0.5, eye * 0.0016) * jump; A.core.scale.set(w, Math.max(gap, eye * 0.002), w);
+      const wide = see < 1 ? 0 : 1, w = Math.max(K.core * 0.5, eye * (wide ? 0.0042 : 0.0016)) * jump;   // (through his own lens the point it is; from outside the glare of it)
+      A.core.scale.set(w, Math.max(gap, eye * 0.002), w);
       A.core.material.color.setRGB(hd, hd, hd);
-      const size = Math.min(0.15, Math.max(eye * 0.022, Math.min(K.glow, eye * 0.034)))   // (a share of the picture, never more: also right before the lens)
+      const size = (wide ? Math.min(0.24, Math.max(eye * 0.036, Math.min(K.glow, eye * 0.058))) : Math.min(0.15, Math.max(eye * 0.022, Math.min(0.040, eye * 0.034))))   // (a share of the picture, never more: also right before the lens)
       * (0.97 + 0.03 * jump);
       A.glow.position.copy(A.core.position).addScaledVector(_wlC.subVectors(camera.position, A.core.position).normalize(), Math.max(size * 0.9, 0.05));   // (3 cm nearer the eye: it spills round the thin cup and the plate does not cut it in half; a glove or his body still covers it)
       A.glow.scale.setScalar(size * 2);
-      const gl = weldSrgb((weldHdr() ? 7 / ex : 2.6) * (see < 1 ? 1 - 0.68 * see : 0.75) * A.flick); A.glow.material.color.setRGB(K.colour[0] * gl, K.colour[1] * gl, K.colour[2] * gl);
+      const gl = weldSrgb((weldHdr() ? 11 / ex : 1.7) * (see < 1 ? 1 - 0.68 * see : 0.62) * A.flick); A.glow.material.color.setRGB(K.colour[0] * gl, K.colour[1] * gl, K.colour[2] * gl);
       if (dir) weldPoolAt(pool, dir);
       if (typeof forgeArcLight !== 'undefined' && forgeArcLight) {
         forgeArcLight.decay = WELD_ARC_OK ? WELD_ARC_MARK : 2;
@@ -188,7 +192,7 @@ function weldArcRest(dt) {
     }
 
 // --- Sparks: thin short streaks that fall and bounce, never round spots near the lens -------------------------------------------
-const WELD_SPARKS = 220;
+const WELD_SPARKS = 280;
 function weldSparksMake(parent) {
       const g = new THREE.BufferGeometry(), n = WELD_SPARKS * 6;
       g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n), 3));
@@ -198,12 +202,12 @@ function weldSparksMake(parent) {
     }
 // floorAt(x, z): what they land on
 function weldSparksFrame(s, dt, floorAt) {
-      const pos = s.geometry.attributes.position, col = s.geometry.attributes.color, hot = weldHdr() ? weldSrgb(1.5 / weldExposure()) : 1; let n = 0;
+      const pos = s.geometry.attributes.position, col = s.geometry.attributes.color, hot = weldHdr() ? weldSrgb(4 / weldExposure()) : 1; let n = 0;
       for (const p of s.userData.p) {
         if (p.life >= p.max) continue;
         p.life += dt; p.vy -= 15.7 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;   // (9.81 m a second squared)
         const f = floorAt(p.x, p.z); if (p.y < f) { p.y = f; p.vy *= -0.32; p.vx *= 0.55; p.vz *= 0.55; }
-        const k = Math.max(0, 1 - p.life / p.max), l = 0.011, sp = Math.hypot(p.vx, p.vy, p.vz), q = Math.min(l, 0.05 / Math.max(sp, 0.01));   // (no streak over 3 cm)
+        const k = Math.max(0, 1 - p.life / p.max), l = 0.020, sp = Math.hypot(p.vx, p.vy, p.vz), q = Math.min(l, 0.09 / Math.max(sp, 0.01));   // (no streak over 6 cm)
         pos.setXYZ(n * 2, p.x, p.y, p.z); pos.setXYZ(n * 2 + 1, p.x - p.vx * q, p.y - p.vy * q, p.z - p.vz * q);
         col.setXYZ(n * 2, hot * k, hot * (0.62 * k * k + 0.04), hot * 0.30 * k * k * k); col.setXYZ(n * 2 + 1, hot * 0.35 * k, hot * 0.10 * k * k, 0); n++;
       }

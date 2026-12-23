@@ -271,7 +271,14 @@ function buildWeldingStudio3D() {
 function updateWeldingStudio(t) {
       if (!weldStudio) return;
       const dark = typeof skyDarkness === 'function' ? skyDarkness() : 0;
-      weldStudio.shopLight.intensity = (0.4 + 1.6 * dark) * KELO_LIGHTING.lamps.weldShop;
-      weldStudio.glow.emissiveIntensity = 0.4 + 1.4 * dark;
+      // (someone works at the bench: its lamps are full on, by day too, BUG-333; they come up and go down over about a second)
+      const here = typeof weldRig !== 'undefined' && weldRig.active || typeof keloGroup !== 'undefined' && keloGroup && state.isPracticing && Math.hypot(keloGroup.position.x - WELD_STUDIO.x, keloGroup.position.z - WELD_STUDIO.z) < 3 && Math.abs(keloGroup.position.y - weldStudio.gy) < 1.5;
+      const step = Math.max(0, Math.min(0.1, t - (weldStudio.litAt === undefined ? t : weldStudio.litAt))); weldStudio.litAt = t;
+      weldStudio.lit = Math.max(0, Math.min(1, (weldStudio.lit || 0) + (here ? step : -step) / 1.2));
+      const on = Math.max(dark, weldStudio.lit);
+      // (as bright in the picture in the evening as by day while he works there: the exposure is higher then, and the arc is to be the brightest thing)
+      const ex = typeof weldExposure === 'function' ? Math.max(0.6, weldExposure()) : 0.6;
+      weldStudio.shopLight.intensity = (0.4 + 1.6 * on) * KELO_LIGHTING.lamps.weldShop * (1 - weldStudio.lit * (1 - 0.6 / ex));
+      weldStudio.glow.emissiveIntensity = 0.4 + 1.4 * on;
       if (typeof updateWeldingRigAfterPose === 'function') updateWeldingRigAfterPose(t);   // (his rig, and the arc: js/welding.js, js/weldlook.js)
     }

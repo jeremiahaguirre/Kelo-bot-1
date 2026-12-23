@@ -1768,15 +1768,15 @@ function wnLampAt(floor, at) {
 
 // While he works in here himself the lamp goes along with him (BUG-336: it hung over the next machine the moment he set off, and he walked in
 // the dark): over his head on the way, on stair and lift too, and over to the machine as he comes up to where he stands at it
-const wnLampTrip = { at: null, stand: null, t: 0 };
+const wnLampTrip = { at: null, stand: null, ran: null, t: 0 };
 const WN_LAMP_LAG = 0.55;   // seconds it takes to come after him
 function wnLampWith(floor, at, stand) {
       const g = wnBuilt.north, lamp = g && g.userData.lamp;
       if (!lamp) return;
       Object.assign(wnLampTrip, { at: at || null, stand: stand || at || null });
-      if (!(lamp.intensity > 0)) wnLampTrip.t = 0;   // (just switched on: over him at once)
+      if (!(lamp.intensity > 0)) wnLampTrip.ran = null;   // (just switched on: over him at once)
       lamp.intensity = lamp.userData.full * (state.roofCutaway ? 0.68 : 1);
-      if (!wnLampTrip.t) wnLampFrame();
+      if (!wnLampTrip.ran) wnLampFrame();
     }
 function wnLampGoal(x, y, z) {
       const B = NORTH_BUILDING, h = Math.max(B.floors[0], y), T = wnLampTrip, q = wnLampSpot(x, z, h < B.floors[0] + 1 ? 1 : 2);
@@ -1789,11 +1789,11 @@ function wnLampGoal(x, y, z) {
     }
 function wnLampFrame() {
       const g = wnBuilt.north, lamp = g && g.userData.lamp, p = indoorTrip.pos;
-      if (!lamp || !wnJobTrip.active || !indoorTrip.active || !p || !(lamp.intensity > 0)) { wnLampTrip.t = 0; return; }
+      if (!lamp || !wnJobTrip.active || !indoorTrip.active || !p || !(lamp.intensity > 0)) { wnLampTrip.ran = null; return; }
       if (typeof shopVisit !== 'undefined' && shopVisit.on && shopVisit.cutBld === 'north') return;   // (it is the visitor's: js/shopvisit.js)
-      const now = performance.now(), T = wnLampTrip, q = wnLampGoal(p.x - g.position.x, p.y - g.position.y, p.z - g.position.z);
-      const k = T.t ? 1 - Math.exp(-Math.min(0.25, (now - T.t) / 1000) / WN_LAMP_LAG) : 1;
-      T.t = now;
+      const T = wnLampTrip, first = !T.ran, ran = first ? (T.ran = keloClock(), 0) : T.ran(), q = wnLampGoal(p.x - g.position.x, p.y - g.position.y, p.z - g.position.z);
+      const k = first ? 1 : 1 - Math.exp(-(ran - T.t) / 1000 / WN_LAMP_LAG);
+      T.t = ran;
       lamp.position.set(lamp.position.x + (q.x - lamp.position.x) * k, q.y, lamp.position.z + (q.z - lamp.position.z) * k);
     }
 if (typeof keloEveryFrame === 'function') keloEveryFrame(wnLampFrame);

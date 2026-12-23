@@ -866,6 +866,14 @@ function fcamFadeKinStep(kin) {
   for (const q of kin) { const f = fcamFades.get(q); if (f) { f.hold = FCAM_FADE_HOLD_S; f.kin = kin; } else if (n < FCAM_KIN_A_LOOK) { n++; fcamFadeStart(q); fcamFades.get(q).kin = kin; } }
 }
 const fcamKinReady = kin => kin.every(q => { const f = fcamFades.get(q); return f && f.ready; });
+// It stays faded, or begins to, with all that goes with it: 1 when that is a new one
+function fcamFadeKeep(o, now) {
+  const f = fcamFades.get(o), kin = f ? f.kin : fcamFadeKin(o);
+  if (kin) { if (kin.look === now) return 0; kin.look = now; fcamFadeKinStep(kin); return f ? 0 : 1; }
+  if (f) { f.hold = FCAM_FADE_HOLD_S; return 0; }
+  if (!fcamFadeable(o)) return 0;
+  fcamFadeStart(o); return 1;
+}
 function fcamFadeEnd(o, f) {
   if (o.material === f.copy) o.material = f.own;
   [].concat(f.copy).forEach(m => m.dispose());
@@ -929,7 +937,7 @@ function fcamFadeStep(T, dt) {
     let begun = 0;
     const close = fcamCloseSet, soon = lead(1); close.clear(); fcamCarried();
     fcamCloseBy(V.p, fcamPivot, close); fcamCloseBy(soon, { x: soon.tx, y: fcamPivot.y, z: soon.tz }, close);
-    for (const c of close) { const f = fcamFades.get(c.o); if (f) f.hold = FCAM_FADE_HOLD_S; else if (c.solid && begun < 2 && fcamFadeable(c.o)) { begun++; fcamFadeStart(c.o); } }
+    for (const c of close) if (fcamFades.has(c.o) || (c.solid && begun < 2)) begun += fcamFadeKeep(c.o, now);
     V.fadeWas = { at: now, p: { ...V.p }, t: { x: T.x, z: T.z } };
     for (const [dy, near, ahead, hand] of [[0.35, 0.7, 0], [-0.3, 0.7, 0], [-1.1, 0.8, 0], [0.35, 0.7, 1], [-0.3, 0.7, 1], ...fcamHands()]) {
       const P = lead(ahead); if (hand) { P.tx = hand.x; P.tz = hand.z; }
@@ -943,10 +951,7 @@ function fcamFadeStep(T, dt) {
         const f = fcamFades.get(c.o);
         if (!f && !c.solid) continue;
         if (!(fcamMeshHit(c, P, d, 0, L - near) < Infinity)) continue;
-        const kin = f ? f.kin : fcamFadeKin(c.o);
-        if (kin) { if (kin.look !== now) { kin.look = now; if (!f) begun++; fcamFadeKinStep(kin); } }
-        else if (f) f.hold = FCAM_FADE_HOLD_S;
-        else if (fcamFadeable(c.o)) { begun++; fcamFadeStart(c.o); }
+        begun += fcamFadeKeep(c.o, now);
       }
     }
   }

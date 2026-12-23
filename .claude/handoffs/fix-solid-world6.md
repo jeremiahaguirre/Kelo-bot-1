@@ -1,7 +1,7 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
 # fix/solid-world6 (Solid world #8, 2026-12-23), from trial/eightythird
 
-Done, each with affected tests, 0 failed: 01f5c4b stairs; 1ddbdbf BUG-334 (solar brush); 3328adb Valley Station's and LA's stairs, the charging dock; 0d07a64 BUG-322; 89dd795 glass studio, LA platform's bench. Last commit: out of the airplane, no helicopter for a short way (js/vehicles.js, tests/airplane-exit.test.js): 74fe1591 alone FAILS 35 tests (vehicleKindKey unguarded where js/trips.js is not loaded); cured in the commit after it, whose whole affected run was still going when this was pushed.
+Done, each with affected tests, 0 failed: 01f5c4b stairs; 1ddbdbf BUG-334 (solar brush); 3328adb Valley Station's and LA's stairs, the charging dock; 0d07a64 BUG-322; 89dd795 glass studio, LA platform's bench. Last commit: out of the airplane, no helicopter for a short way (js/vehicles.js, tests/airplane-exit.test.js): 74fe1591 alone FAILS 35 tests (vehicleKindKey unguarded where js/trips.js is not loaded); cured in 13d911eb: 134 affected files, 1445 tests, 0 failed.
 NOT run: full gates, frame time, a real old save (B was a new game with farm and quarry built), skin-play.cjs.
 
 How the stairs work: js/kelo-ik.js keloFlight...: a flight is read off its drawn treads (js/solid.js triangles) once; a step is so many treads, the pace (js/basements.js indoorPace) and stride (js/kelo-mocap.js) follow, keloFlightFoot puts each foot on a tread. The Workshop's flights stand 0.3 u back (WS_STAIR_...). The checker has no "on stairs" exception any more.

@@ -45,4 +45,9 @@ describe('the airplane\'s wings', () => {
     });
     const src = run('String(ultralightWings)'); for (const x of ['P.covering[10 + k]', 'P.covering[12 + k]', 'P.fuel[k]', 'P.electrical[2 + k]']) assert.ok(src.includes(x), x);
   });
+  it('its drawn blades are hung on a level propeller, however he left it (after a reload they stood level for good)', () => {
+    const r = JSON.parse(run(`(() => { const keep = vglbHangStaged; let seen = null; try { vglbHangStaged = q => { seen = q.userData.prop.rotation.x; return false; };
+      const prop = new THREE.Group(), root = { userData: { parts: {}, prop } }; prop.rotation.x = 0.26; vglbApplyStaged(root, 'x', null); return JSON.stringify([seen, prop.rotation.x]); } finally { vglbHangStaged = keep; } })()`));
+    assert.ok(Math.abs(r[0] - Math.PI / 2) < 1e-9 && Math.abs(r[1] - 0.26) < 1e-9, String(r));
+  });
 });

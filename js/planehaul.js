@@ -75,7 +75,8 @@ function planeBodyOn(x) {   // its origin at x: { y, pitch }
 function planeHaulFrame() {
       const t = state.planeTrip; if (!t) return;
       const T = planeTrailer(), v = planeTripV(), vm = v && vehicleMeshes[v.id];
-      if (vm && vm.userData.prop && state.riding !== v.id && (t.prop || t.propA !== undefined)) vm.userData.prop.rotation.x = t.propA ?? PLANE_HAUL.lean;
+      // (the propeller as he left it; from the airplane's own model: after a reload the vehicle round it did not name it, and it was drawn level, in his way)
+      const root = vm && state.riding !== v.id && (t.prop || t.propA !== undefined) ? planeRoot(v) : null; if (root && root.userData.prop) root.userData.prop.rotation.x = t.propA ?? PLANE_HAUL.lean;
       if (!T || !T.m || !T.m.userData.rack_L1) return;
       const u = T.m.userData;
       if (t.body === 'trailer' && vm) {

@@ -378,11 +378,13 @@ function vglbRequest(wrap, file, apply = null) {
 function vglbApplyStaged(root, file, glbRoot) {
       const parts = root.userData && root.userData.parts;
       if (!parts) return false;
-      // (a wing that is off is put on for the measuring, then goes back to where it was)
+      // (a wing that is off is put on for the measuring, then goes back to where it was; a propeller he left upright is level for it, as it was
+      // built: after a reload the drawn blades were hung on the turned one, and stood level for good)
+      const prop = root.userData.prop, turned = prop ? prop.rotation.x : 0; if (prop) prop.rotation.x = Math.PI / 2;
       const off = Object.values(root.userData.wings || {}).map(g => ({ g, on: g.parent, p: g.position.clone(), q: g.quaternion.clone(), s: g.scale.clone(), f: g.userData.fold || 0 }));
       off.forEach(({ g, f }) => { root.add(g); g.position.set(0, 0, 0); g.quaternion.identity(); g.scale.setScalar(1); if (f) ultralightFoldStruts(g, 0); });
       try { const ok = vglbHangStaged(root, file, glbRoot, parts); if (ok && root.userData.whole) vglbJoinWhole(root); return ok; }
-      finally { off.forEach(({ g, on, p, q, s, f }) => { if (on) on.add(g); g.position.copy(p); g.quaternion.copy(q); g.scale.copy(s); if (f) ultralightFoldStruts(g, f); }); }
+      finally { if (prop) prop.rotation.x = turned; off.forEach(({ g, on, p, q, s, f }) => { if (on) on.add(g); g.position.copy(p); g.quaternion.copy(q); g.scale.copy(s); if (f) ultralightFoldStruts(g, f); }); }
     }
 function vglbHangStaged(root, file, glbRoot, parts) {
       glbRoot.updateMatrixWorld(true);

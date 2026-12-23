@@ -7,7 +7,7 @@
 const ML_DIR = 'assets/models/workshop/machines/';
 const ML_KEYS = new Set(['dmls', 'sls', 'ebm', 'mjf', 'mjfstation', 'binder', 'polyjet', 'depowder', 'beadblast', 'furnace', 'edm', 'haasvs1', 'haasvs3', 'taurus', 'avid4896', 'avid60120', 'altmill', 'shopsaber', 'laguna', 'dust', 'printbench', 'fdm', 'sla', 'dlp', 'msla', 'wash', 'cure', 'waterjet', 'ded', 'lom', 'bandsaw', 'laser', 'glassfurnace', 'gloryhole', 'annealer', 'marver', 'glassbench', 'pipewarmer']);
 // (made, but not shown to Jeremiah yet: they go into ML_KEYS with his yes. scripts/look-views.cjs and the tests put them in for themselves)
-const ML_NEXT = ['glasstools', 'glassbins', 'glasssafety', 'fumehood'];
+const ML_NEXT = ['glasstools', 'glassbins', 'glasssafety', 'fumehood', 'partswasher', 'hallmig'];
 // (the desktop machines' files stand on their bench's top, js/additive.js DESK; the laser cutter is still drawn a unit to the metre, 62 %: floor 2 gets its real sizes in one go)
 const ML_FIT = { laser: { s: 1, y: 0 } }; ['fdm', 'sla', 'dlp', 'msla', 'wash', 'cure'].forEach(k => { ML_FIT[k] = { s: 1.6, y: 1.28 }; });
 const ML_TURNS = ['gauge'];      // (small parts that turn in place: they get a frame of their own that is not stretched)
@@ -68,10 +68,10 @@ function mlFile(key) {
 function mlSplit(name) { const [part, mat, fine] = String(name).split('__'); return { part, mat: mat || 'grey', fine: fine === '1' }; }
 // (GLTFLoader drops ':' from node names, its materials keep theirs)
 function mlMat(name) { return name === 'hmi' ? mmHmiMat() : name.startsWith('label:') ? mlLabelMat() : mmMat(name); }
-// (frame: a router's own metres, all of it, no part)
+// (frame: a router's own metres, all of it, no part; glb: the hall's drawn machine, a file too, the same)
 function mlParts(u) {
       const P = {};
-      Object.entries(u).forEach(([k, v]) => { if (k === 'frame') return; if (v && v.isObject3D) P[k] = v; else if (Array.isArray(v)) v.forEach((o, i) => { if (o && o.isObject3D) P[k + i] = o; }); });
+      Object.entries(u).forEach(([k, v]) => { if (k === 'frame' || k === 'glb') return; if (v && v.isObject3D) P[k] = v; else if (Array.isArray(v)) v.forEach((o, i) => { if (o && o.isObject3D) P[k + i] = o; }); });
       if (P.tower && P.tower.userData.lights) P.tower.userData.lights.forEach((l, i) => { P['tower' + i] = l; });
       return P;
     }

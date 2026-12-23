@@ -17,7 +17,7 @@ const SHOP = { printbench: BENCH, fdm: 'fdmPrinterModel()', sla: 'slaPrinterMode
 runInCtx(ctx, fs.readFileSync(path.join(ROOT, 'js/glassstudio.js'), 'utf8'));
 const GLASS = { glassfurnace: 'glassFurnaceModel()', gloryhole: 'gloryHoleModel()', annealer: 'annealerModel()', marver: 'marverModel()', glassbench: 'glassBenchModel()', pipewarmer: 'pipeWarmerModel()', glasstools: 'glassToolRackModel()', glassbins: 'glassBinsModel()', glasssafety: 'glassSafetyModel()', fumehood: 'glassFumeHoodModel()' };
 Object.assign(SHOP, GLASS);
-const KEYS = JSON.parse(runInCtx(ctx, 'JSON.stringify([...ML_KEYS])')).filter(k => !SHOP[k]);
+const KEYS = JSON.parse(runInCtx(ctx, 'JSON.stringify([...ML_KEYS])')).filter(k => !SHOP[k] && k !== 'partswasher' && k !== 'hallmig');
 
 // (the plain stand-ins for a camera far off, js/machinelooks.js mlFarStand, have a test of their own)
 const noFar = m => m.children.filter(o => o.userData.mlFar).forEach(o => m.remove(o));
@@ -110,6 +110,15 @@ describe('the Workshop floors\' looks', () => {
     const stands = m.children.filter(o => o.userData.mlFar); assert.ok(stands.length <= 2, `the stand-in is ${stands.length} shapes, one draw each`);
     m.traverse(o => { if (o.isMesh && (o.userData.mlFar || o.userData.mlNear)) assert.ok(o.userData.still && !o.matrixAutoUpdate, o.name); });
     const F = new THREE.Box3(); m.children.filter(o => o.userData.mlFar).forEach(o => { F.expandByObject(o, true); assert.equal(o.castShadow, false); assert.ok(o.userData.solidPass); }); ['x', 'y', 'z'].forEach(q => assert.ok(Math.abs(F.max[q] - was.max[q]) < 0.2 && Math.abs(F.min[q] - was.min[q]) < 0.2, `${q} ${F.min[q]}..${F.max[q]}, was ${was.min[q]}..${was.max[q]}`));
+  });
+  // (the hall's two: over tools/blender/workshop/garage.py's machines, js/garagehall.js)
+  for (const [k, w, h, d] of [['partswasher', 1.118, 1.676, 0.914], ['hallmig', 0.457, 0.947, 1.026]]) it(k + ': as big as the machine it is laid over, held together at rest and at work, its working parts where that one has them', () => {
+    const R = read(file(k)), S = shapes(R), box = i => [Math.min(...S.map(s => s.lo[i])), Math.max(...S.map(s => s.hi[i]))]; assert.deepEqual(loose(S), []);
+    [w, h, d].forEach((v, i) => { const [a, b] = box(i); assert.ok(Math.abs(b - a - v) < 0.035, `${'xyz'[i]} ${b - a} for ${v}`); }); assert.ok(Math.abs(box(1)[0]) < 0.002, 'on the floor');
+    const old = read(path.join(DIR, `garage-${k}.glb`)), nodes = new Set(); old.traverse(o => nodes.add(o.name)); R.traverse(o => { if (o.prims && o.prims.length) { const p = o.name.split('__')[0]; assert.ok(p === 'body' || nodes.has(p), p); } });
+    if (k !== 'partswasher') return;
+    const hx = -0.539, hz = 0.417, c = Math.cos(-1.9), q = Math.sin(-1.9), open = shapes(R, (n, v) => { if (!/^door__/.test(n)) return; const x = v.x - hx, z = v.z - hz; v.x = hx + x * c + z * q; v.z = hz - x * q + z * c; });
+    assert.deepEqual(loose(open), [], 'open'); assert.ok(Math.max(...open.filter(s => /^door__/.test(s.name)).map(s => s.hi[2])) > 1.2, 'it swings out to his side');
   });
   for (const k of ['waterjet', 'lom']) it(k + ': its lid is held shut and open, and the handle is where his hand goes', () => {
     const inner = runInCtx(ctx, SHOP[k]), u = inner.userData, base = new THREE.Group(); base.add(inner); base.updateMatrixWorld(true);

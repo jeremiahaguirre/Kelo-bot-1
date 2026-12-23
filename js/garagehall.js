@@ -114,6 +114,7 @@ function hallMachineModel(key) {
       m.userData.machineKey = key;
       room.add(m);
       hallModels[key] = m;
+      if (typeof machineLook === 'function') { try { machineLook(m, key, def); } catch (e) { console.warn('machine look', key, e); } }   // (js/machinelooks.js)
       // (an engine out of its truck in an unfinished job hangs on the hoist, a reloaded game too)
       if (key === 'hoist' && m.userData.engine && (state.vehicles || []).some(v => v.engineOut)) { m.userData.engine.visible = true; hallHoistPose(m.userData, HOIST_BOOM.bay); }
       return m;

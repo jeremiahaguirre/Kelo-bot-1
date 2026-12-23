@@ -167,7 +167,7 @@ describe('Surfside Bike & Skate: real cruisers to rent, skateboards and helmets 
 });
 
 describe('Bright Byte: the real devices on its demo tables', () => {
-  const S = buildShop('laBuildBrightByte(W, laLot("brightByte"))');
+  const S = buildShop('laRunAll(laBuildBrightByte(W, laLot("brightByte")))');
   const files = { drone: 'camera-drone.glb', phones: 'headphones.glb', watch: 'smartwatch.glb', console: 'game-console.glb', speaker: 'bluetooth-speaker.glb' };
   const sz = Object.fromEntries(Object.entries(files).map(([k, f]) => [k, glbSize(f)]));
 
@@ -228,7 +228,7 @@ function inReach(S) {
 }
 
 describe('Casa Luz: real vases, lanterns, planters, throws and rugs', () => {
-  const S = buildShop('laBuildCasaLuz(W, laLot("casaLuz"))');
+  const S = buildShop('laRunAll(laBuildCasaLuz(W, laLot("casaLuz")))');
   const files = { vase: 'ceramic-vase.glb', lantern: 'lantern.glb', planter: 'terracotta-planter.glb', throw: 'throw-blanket.glb', rug: 'rug.glb' };
   const sz = Object.fromEntries(Object.entries(files).map(([k, f]) => [k, glbSize(f)]));
 
@@ -251,7 +251,7 @@ describe('Casa Luz: real vases, lanterns, planters, throws and rugs', () => {
 });
 
 describe('Star Lane Souvenirs: real globes, magnets, mugs, clapperboards, postcards and tees', () => {
-  const S = buildShop('laBuildStarLane(W, laLot("starLane"))');
+  const S = buildShop('laRunAll(laBuildStarLane(W, laLot("starLane")))');
   const files = { globe: 'snow-globe.glb', magnet: 'star-magnet.glb', mug: 'mug.glb', clapper: 'clapperboard.glb', postcards: 'postcards.glb', tee: 'hanger-tee.glb' };
   const sz = Object.fromEntries(Object.entries(files).map(([k, f]) => [k, glbSize(f)]));
 

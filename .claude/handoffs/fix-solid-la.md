@@ -11,7 +11,7 @@ Done
 
 - LA measured, one checker version, 50 parts, main / branch (build before the people's passing side and the latch spot): steps done 99 / 99 of 101, he 172.6 / 5.2 s in things, people standing 3253 / 0 s, 0 page errors.
 
-Next, in order
+Next, in order (coordinator: 1, then merge trial/sixtyseventh, full gates and builds, old saves home and LA, READY; "herd out" is BUG-257, ours after READY; frame time with the steadier measure of Solid world #3, session_014qc4kKXDQHfSQ91a5EBEoY, not perf-two-builds)
 1. Farm, yard, quarry, winter: the same comparison (FA) and winterday were running at this commit, results only in that machine's scratchpad: run again if not written here.
 2. LA left over, 5.2 s: getting out of the Ferris wheel (his way out and the end of the pier pass its booth and bars at pier 11633,-22), the carousel's edge 5 cm, people under the pier arch at 11701,-21 (10 cm).
 3. Affected tests: all passed but the clock test, cured after. Then full gates on a clean checkout, both builds, old saves (scripts/live-old-save.cjs, also IN_LA=1), frame time in turns with main on Low and High (scripts/perf-two-builds.cjs): none run.

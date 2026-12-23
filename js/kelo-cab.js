@@ -524,7 +524,8 @@ if (typeof updateVehicles === 'function') {
       const hipUp = _kcbW.set(0, KELO_LEG_Y, 0).applyEuler(_kcbE);
       keloCabWorld(C, _kcbV.set(local.x, local.y + KELO_LEG_Y, local.z), P).sub(hipUp);
       // hands on the grips (they move with the controls), through the drive clip's ride reach (js/kelo-clips.js)
-      keloAction('drive', { wheel: typeof keloSteeringWheelOf === 'function' ? keloSteeringWheelOf(m) : null, gripL: C.hand.l, gripR: C.hand.r });
+      const push = typeof boatPush !== 'undefined' && boatPush && boatPush.id === state.riding ? boatPush : null;   // (the oar he shoves off with, js/vehicles.js)
+      keloAction('drive', { wheel: typeof keloSteeringWheelOf === 'function' ? keloSteeringWheelOf(m) : null, gripL: push ? push.l : C.hand.l, gripR: push ? push.r || (boatShipped ? null : C.hand.r) : C.hand.r });
       // remembered for climbing out (the parked vehicle may be rebuilt once he is out): world points
       const W = n => keloCabWorld(C, n, new THREE.Vector3());
       keloCab.last = {

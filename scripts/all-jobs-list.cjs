@@ -58,8 +58,8 @@ async function prepare(prep, wait, put, opts) {
   state.toolInventory.push('An electric lawn mower', 'A roof washing kit', 'A 3D printer', 'A spool of PLA filament', 'A loaf of bread', 'A frying pan', 'A telescope', 'A kite', 'A harmonica', 'A fishing rod', 'A brass compass', 'A broken umbrella', 'A glass vase', 'Bent steel bar', 'A watering can', 'A bag of all-purpose fertilizer', 'A jerry can of diesel',
     'A set of acrylic paints', 'An easel', 'A set of paint brushes', 'A stretched canvas', 'A snow shovel', 'Snowshoes', 'A winter coat', 'A shovel', 'An axe', 'A handmade oak bench', 'A dovetailed walnut box', 'A tennis ball'); printerState().setUp = true;
   if (prep === 'farm' || prep === 'farmbare') {
-    const F = farmState(), site = FARM_SITE_CANDIDATES.find(s => s.id === 'east'); for (const k in FARM_MACHINES) own(FARM_MACHINES[k].ask);
-    Object.keys(FARM_SUPPLIES).forEach(k => { F.stock[k] = 1e6; }); Object.keys(FARM_IMPLEMENTS).forEach(k => { F.owned[k] = true; });
+    const F = farmState(), site = FARM_SITE_CANDIDATES.find(s => s.id === 'east'); if (prep === 'farm') for (const k in FARM_MACHINES) own(FARM_MACHINES[k].ask);   // (on bare land there are none yet: his plan orders the machines and implements once land and buildings are done. The seed drill stood in the way of the grading, 2026-12-23)
+    Object.keys(FARM_SUPPLIES).forEach(k => { F.stock[k] = 1e6; }); if (prep === 'farm') Object.keys(FARM_IMPLEMENTS).forEach(k => { F.owned[k] = true; });
     F.site = { ...site, y: getAnalyticalGroundHeight((site.minX + site.maxX) / 2, site.maxZ - 60) }; F.surveyed = true; F.startedAt = Date.now();
     if (prep === 'farm') { Object.assign(F.land, { cleared: 1, graded: 1, drained: 1, fenced: 1, lane: 1, stones: 1 }); Object.keys(FARM_BUILDINGS).forEach(k => { F.buildings[k] = { stage: 'done', prog: 1 }; });
       const X = farm2State(); Object.assign(X, { startedAt: Date.now(), laidOut: true, tankL: 300, bunk: 40, feeder: 40 }); X.pasture.fenced = 1; X.orchard.planted.apple = 200; X.orchard.planted.cherry = 40; X.orchard.trellisRows = 11; X.hay.round = 12; X.hay.square = 60; X.flock.n = 30; X.flock.nestEggs = 60;

@@ -155,18 +155,18 @@ function glassToolRackModel() {
     }
 
 function glassBinsModel() {
-      const g = new THREE.Group();
+      const g = new THREE.Group(), names = [];
       [['cullet', 'glass'], ['frit', 'red'], ['colour rod', 'blue']].forEach(([n, c], i) => {
         const x = -0.55 + i * 0.55;
         mmRBox(g, 0.5, 0.5, 0.45, 'lightGrey', x, 0, 0, { r: 0.02 });
         mmBox(g, 0.44, 0.05, 0.4, c, x, 0.47, 0);
         mmBox(g, 0.5, 0.03, 0.05, 'anthracite', x, 0.48, -0.2);
-        mmLabel(g, n.toUpperCase(), 0.3, 0.06, x, 0.3, 0.226, { bg: '#e5e7eb', fg: '#111827' });
+        names.push(mmLabel(g, n.toUpperCase(), 0.3, 0.06, x, 0.3, 0.226, { bg: '#e5e7eb', fg: '#111827' }));
         mmBox(g, 0.2, 0.03, 0.02, 'plasticDark', x, 0.2, 0.23);
       });
       for (let i = 0; i < 8; i++) mmCyl(g, 0.008, 0.4, i % 2 ? 'red' : 'blue', 0.45 + (i % 4) * 0.02, 0.62, -0.08 + Math.floor(i / 4) * 0.03, { rz: 1.3 });
       mmCyl(g, 0.05, 0.06, 'glass', -0.35, 0.53, 0.1);
-      return mmFinish(g, 'glassbins', { w: 1.7, d: 0.5 });
+      return mmFinish(g, 'glassbins', { names, w: 1.7, d: 0.5 });
     }
 
 function glassSafetyModel() {

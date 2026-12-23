@@ -14,7 +14,7 @@ const SHOP = { printbench: BENCH, fdm: 'fdmPrinterModel()', sla: 'slaPrinterMode
   waterjet: 'waterjetBoothModel()', ded: 'dedCellModel()', bandsaw: 'bandsawModel()', laser: 'laserCutterModel()', lom: '(() => { const m = lomPrinterModel(), g = new THREE.Group(); mmBox(g, 0.9, 0.6, 0.65, "dark"); m.position.y = 0.6; g.add(m); g.userData = m.userData; return g; })()' };
 // (floor 3's glass studio, js/glassstudio.js)
 runInCtx(ctx, fs.readFileSync(path.join(ROOT, 'js/glassstudio.js'), 'utf8'));
-const GLASS = { glassfurnace: 'glassFurnaceModel()', gloryhole: 'gloryHoleModel()', annealer: 'annealerModel()', marver: 'marverModel()', glassbench: 'glassBenchModel()', pipewarmer: 'pipeWarmerModel()' };
+const GLASS = { glassfurnace: 'glassFurnaceModel()', gloryhole: 'gloryHoleModel()', annealer: 'annealerModel()', marver: 'marverModel()', glassbench: 'glassBenchModel()', pipewarmer: 'pipeWarmerModel()', glasstools: 'glassToolRackModel()', glassbins: 'glassBinsModel()', glasssafety: 'glassSafetyModel()', fumehood: 'glassFumeHoodModel()' };
 Object.assign(SHOP, GLASS);
 const KEYS = JSON.parse(runInCtx(ctx, 'JSON.stringify([...ML_KEYS])')).filter(k => !SHOP[k]);
 
@@ -77,7 +77,7 @@ describe('the big machines\' looks', () => {
 describe('the Workshop floors\' looks', () => {
   const FIT = JSON.parse(runInCtx(ctx, 'JSON.stringify(ML_FIT)'));
   for (const k of Object.keys(SHOP)) it(k + ': held together, over the drawn machine and no wider, its working parts the machine\'s own', () => {
-    const R = read(file(k)); assert.deepEqual(loose(shapes(R)), []);
+    const R = read(file(k)); assert.deepEqual(loose(shapes(R), s => k === 'fumehood' && s.hi[1] > 3.99), []);   // (the hood hangs from the roof)
     const inner = runInCtx(ctx, SHOP[k]), m = new THREE.Group(), f = FIT[k] || { s: 1.6, y: 0 }; if (k !== 'printbench' && k !== 'laser') inner.scale.setScalar(1.6);
     const box = o => new THREE.Box3().setFromObject(o, true), old = box(inner), scene = new THREE.Group();
     inner.position.y = f.y; m.add(inner); m.userData = { ...inner.userData, inner }; m.updateMatrixWorld(true);

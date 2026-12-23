@@ -1,5 +1,5 @@
 # Kelo-1 - the glass studio's hot shop, the Workshop's floor 3 (CC0, own work; shapes est. from how studio equipment is built, no badges): the pot
-# furnace, the glory hole, the clamshell annealer, the marver, the gaffer's bench, the pipe warmer. Metres at their real size, the origin their
+# furnace, the glory hole, the clamshell annealer, the marver, the gaffer's bench, the pipe warmer, the tool rack, the bins, the safety board, the fume hood. Metres at their real size, the origin their
 # spot on the floor. The working parts rest where js/glassstudio.js has them (glassFurnaceModel ... pipeWarmerModel).
 #   blender -b -P tools/blender/workshop/machines/glass.py [key ...]
 import os, sys
@@ -273,6 +273,129 @@ def pipewarmer():
     tube([(.12, .56, z1+.05), (.12, .555, z1+.085), (.12, .50, z1+.10), (.13, .30, z1+.10), (.18, .15, z1+.09), (.215, .13, z1+.08)], .010, 'yellow', 8, .04, fine=False)
     louvre(-.07, .52, z1+.001, .22, .11, 5); label('hot', -.17, .68, z1+.0012, .08, .08); label('gas', .19, .68, z1+.0012, .07, .07); ring(0, .67, z1-.002, .011, .022, .010, 'steel', 18)
 
-ALL = dict(glassfurnace=glassfurnace, gloryhole=gloryhole, annealer=annealer, marver=marver, glassbench=glassbench, pipewarmer=pipewarmer)
+# --- the tool rack: a pegboard on two posts, the tools on their hooks, the block bucket on its stool -------------------------------------------------------
+def glasstools():
+    for s in (-1, 1): sq((s*.48, .010, -.18), (s*.48, 1.30, -.18), .04); box(min(s*.44, s*.52), max(s*.44, s*.52), 0, .012, -.20, -.02, 'castIron', .002); prism([(-.165, .012), (-.04, .012), (-.165, .15)], s*.48-.004, s*.48+.004, 'castIron', 'x', 0)
+    sq((-.48, .24, -.18), (.48, .24, -.18), .03); box(-.50, .50, .30, 1.20, -.162, -.144, 'mdf', .002)
+    frame(-.50, .50, .30, 1.20, -.164, -.138, .022, 'bench', .002)
+    for x in range(-4, 5):
+        for y in range(4, 12): cbox(x*.10, y*.10+.005, -.1440, .007, .007, .0012, 'dark', 0, fine=True)
+    for i in range(6):                                                                    # a hook to each tool (the first two carry the jacks and the paddle he works with)
+        x = -.4 + i*.16; tube([(x, 1.012, -.146), (x, 1.008, -.09), (x, 1.004, -.055), (x, 1.020, -.046)], .004, 'steel', 6, .02, fine=False); cbox(x, 1.012, -.142, .022, .030, .005, 'steel', .001, fine=False)
+    def bows(x, blade, spread, w):                                                       # shears hung by their bows
+        for s in (-1, 1):
+            tube([(x+s*.004, .84, -.085), (x+s*spread, .90, -.085), (x+s*spread*1.1, .96, -.085), (x+s*.012, 1.006, -.085), (x, .985, -.085), (x+s*.006, .90, -.085), (x+s*.002, .84, -.085)], .005, 'castIron', 6, .02, fine=False)
+            with at(x, .84, -.085, rz=s*4): prism([(-w, .02), (w, .02), (w*.5, -blade), (0, -blade)], s*.003-.003, s*.003+.003, 'steel', 'z', 0)
+        cyl((x, .84, -.094), (x, .84, -.076), .010, 'brass', seg=12, fine=False)
+    bows(-.08, .15, .030, .013); bows(.24, .10, .036, .022)
+    for s in (-1, 1): prism([(.08+s*.003, 1.0), (.08+s*.010, .98), (.08+s*.016, .74), (.08+s*.003, .66), (.08+s*.001, .67), (.08+s*.010, .76)], -.092, -.080, 'steel', 'z', 0)      # tweezers, their bend up
+    cyl((.08, 1.0, -.092), (.08, 1.0, -.080), .012, 'steel', seg=14, fine=False); cbox(.08, 1.004, -.070, .010, .006, .04, 'steel', .001, fine=False)
+    # the hand torch, its hose down to the cylinder's tap by the post
+    cyl((.40, .80, -.085), (.40, .93, -.085), .017, 'brass', seg=16, fine=False); cyl((.40, .93, -.085), (.40, .985, -.085), .006, 'brass', seg=8, fine=False); tube([(.40, .98, -.085), (.40, 1.01, -.080), (.40, 1.03, -.060), (.40, 1.028, -.04)], .006, 'copper', 8, .02, fine=False); cyl((.40, 1.030, -.045), (.40, 1.018, -.015), .013, 'castIron', seg=14, fine=False)
+    cyl((.382, .90, -.085), (.366, .90, -.085), .010, 'red', seg=12, fine=False); tube([(.40, .805, -.085), (.40, .70, -.09), (.43, .55, -.10), (.44, .40, -.12), (.46, .26, -.15)], .007, 'red', 8, .04, fine=False)
+    # the shelf with the wet newspaper
+    box(.11, .49, 1.085, 1.100, -.15, .09, 'steel', .003); [prism([(-.145, 1.086), (.07, 1.086), (-.145, .99)], x-.003, x+.003, 'castIron', 'x', 0) for x in (.13, .47)]
+    for i in range(4): box(.155+i*.005, .445-i*.004, 1.099+i*.018, 1.118+i*.018, -.11+i*.004, .070-i*.003, 'paper', .005, fine=False)
+    # the bucket on its stool: a galvanised pail, the blocks in the water
+    for sx in (-1, 1):
+        for sz in (-1, 1): sq((.3+sx*.13, 0, .05+sz*.13), (.3+sx*.13, .39, .05+sz*.13), .026)
+        sq((.3+sx*.13, .12, -.08), (.3+sx*.13, .12, .18), .020)
+    sq((.17, .12, .05), (.43, .12, .05), .020); box(.14, .46, .385, .405, -.11, .21, 'steel', .004)
+    lathe([(.135, 0), (.140, .012), (.172, .335), (.180, .345), (.180, .355), (.166, .350), (.134, .015), (0, .014)], .3, .05, 'duct', .404, 32)
+    for y, r in ((.10, .152), (.22, .163)): lathe([(r-.004, -.006), (r+.004, 0), (r-.004, .006)], .3, .05, 'duct', .404+y, 32)
+    cyl((.3, .720, .05), (.3, .728, .05), .168, 'resin', seg=32)
+    for s in (-1, 1): cbox(.3+s*.180, .735, .05, .012, .040, .030, 'castIron', .003)
+    tube([(.483, .735, .05), (.470, .72, .12), (.40, .70, .215), (.30, .69, .236), (.20, .70, .215), (.130, .72, .12), (.117, .735, .05)], .004, 'steel', 6, .03, fine=False)
+    cyl((.205, .425, .10), (.225, .90, .125), .011, 'wood', seg=10, fine=False); lathe([(.030, 0), (.038, .05), (.030, .055), (.020, .02)], .206, .10, 'bench', .419, 16)
+
+# --- the bins: three on one low trolley: cullet, frit, colour rod ------------------------------------------------------------------------------------------
+def glassbins():
+    import random; R = random.Random(5)
+    box(-.80, .80, .085, .105, -.215, .215, 'castIron', .003)
+    for x in (-.70, .70):
+        for z in (-.15, .15): caster(x, z, .030, z > 0, top=.088)
+    for i, (m, chips) in enumerate((('glass', None), ('red', 1), ('blue', 2))):
+        x = -.55 + i*.55; X0, X1 = x-.25, x+.25
+        for a, b, c, d in ((X0, X0+.012, -.21, .21), (X1-.012, X1, -.21, .21), (X0+.01, X1-.01, -.21, -.198), (X0+.01, X1-.01, .198, .21)): box(a, b, .10, .50, c, d, 'lightGrey', .004)
+        box(X0+.01, X1-.01, .10, .115, -.20, .20, 'lightGrey', 0); frame(X0-.004, X1+.004, .488, .506, .204, .220, .008, 'aluAnod', .002)
+        for a, b, c, d in ((X0-.006, X0+.016, -.216, .216), (X1-.016, X1+.006, -.216, .216), (X0, X1, -.216, -.194)): box(a, b, .492, .508, c, d, 'aluAnod', .003)
+        for s in (-1, 1): box(x+s*.12-.004, x+s*.12+.004, .13, .24, .209, .213, 'dark', .001)
+        handle(x, .19, .210, .16, 'x', .030, .006, 'black')
+        # the lid stands open against the back, the wall behind it
+        cyl((X0+.03, .505, -.212), (X1-.03, .505, -.212), .007, 'steel', seg=10, fine=False); box(X0+.004, X1-.004, .505, .665, -.224, -.212, 'lightGrey', .004); box(x-.06, x+.06, .640, .662, -.214, -.200, 'dark', .003)
+        if i == 2:                                                                         # the colour rods stand in tubes, sorted
+            box(X0+.012, X1-.012, .40, .412, -.198, .198, 'dark', 0)
+            for a in range(6):
+                for b in range(5):
+                    p = (x-.19+a*.076, -.15+b*.075); c = ('blue', 'red', 'green', 'yellow', 'orange', 'teal')[a]; h = .52 + R.random()*.10
+                    cyl((p[0], .41, p[1]), (p[0]+R.uniform(-.012, .012), h, p[1]+R.uniform(-.010, .010)), .011, c, seg=8, fine=False)
+        else:
+            box(X0+.012, X1-.012, .40, .415, -.198, .198, m if chips else 'powder', 0)
+            for q in range(70 if i == 0 else 46):                                            # broken glass; the frit in open jars
+                if i == 1: break
+                px, pz = R.uniform(X0+.045, X1-.045), R.uniform(-.165, .165); t = R.uniform(.018, .040)
+                with at(px, .416+R.uniform(0, .010), pz, rx=R.uniform(-60, 60), ry=R.uniform(0, 180), rz=R.uniform(-50, 50)): prism([(-t, -t*.6), (t*.9, -t*.4), (t*.3, t)], -t*.35, t*.35, ('resin', 'glass', 'resin', 'teal')[q % 4], 'z', 0, fine=False)
+            if i == 1:
+                for a in range(4):
+                    for b in range(3):
+                        c = ('red', 'orange', 'yellow', 'green', 'teal', 'blue', 'white', 'navy', 'red', 'copper', 'green', 'orange')[a*3+b]; px, pz = x-.165+a*.11, -.12+b*.12
+                        cyl((px, .413, pz), (px, .490, pz), .044, c, seg=16); lathe([(.046, 0), (.048, .012), (.048, .100), (.045, .104), (.045, .012)], px, pz, 'glass', .412, 16)
+
+# --- the safety board: extinguisher, gas meter, what he puts on, first aid, on one steel board on two posts by the wall --------------------------------------
+def glasssafety():
+    B = -.070
+    for x in (-.44, .50): sq((x, .008, -.085), (x, 1.44, -.085), .016); cbox(x, .004, -.045, .08, .008, .09, 'castIron', .002)
+    box(-.50, .56, .42, 1.42, -.078, B, 'lightGrey', .003); frame(-.50, .56, .42, 1.42, -.079, B+.006, .014, 'aluAnod', .002)
+    # the extinguisher in its bracket
+    for y in (.50, .72): cbox(-.32, y, B+.012, .06, .03, .028, 'castIron', .003); ringy(-.32, y, .012, .073, .078, .018, 'castIron')
+    lathe([(.060, 0), (.070, .010), (.072, .04), (.072, .40), (.060, .44), (.030, .465), (.020, .47), (.020, .485)], -.32, .012, 'red', .40, 28)
+    cyl((-.32, .880, .012), (-.32, .915, .012), .018, 'brass', seg=14, fine=False); prism([(-.345, .905), (-.215, .925), (-.215, .937), (-.345, .925)], .002, .022, 'black', 'z', .002); prism([(-.345, .925), (-.205, .968), (-.205, .980), (-.345, .945)], .002, .022, 'black', 'z', .002); cyl((-.300, .935, .012), (-.300, .915, .012), .006, 'yellow', seg=8, fine=False)
+    gauge(-.345, .902, .038, .014); tube([(-.338, .892, .012), (-.40, .885, .030), (-.415, .78, .045), (-.405, .62, .055), (-.396, .54, .050)], .009, 'rubber', 8, .03, fine=False); cyl((-.397, .56, .051), (-.394, .47, .046), .013, 'black', .018, 12, fine=False); quad(-.32, .66, .0845, .07, .10, 'label:text')
+    # the gas: up out of the floor, the shut-off, the regulator, the meter
+    gx = .10; cyl((gx-.07, 0, .005), (gx-.07, 1.06, .005), .016, 'yellow', seg=12, fine=False); cyl((gx-.07, .0, .005), (gx-.07, .016, .005), .035, 'castIron', seg=16)
+    cbox(gx-.07, .60, .005, .050, .055, .050, 'brass', .006); cyl((gx-.07, .60, .028), (gx-.07, .60, .046), .008, 'steel', seg=8, fine=False); cbox(gx-.03, .60, .046, .11, .018, .008, 'red', .003, fine=False)
+    cbox(gx-.07, .80, .005, .06, .05, .05, 'castIron', .006); cyl((gx-.07, .80, .028), (gx-.07, .80, .052), .046, 'aluAnod', seg=24, bev=.004); cyl((gx-.07, .80, .050), (gx-.07, .80, .072), .018, 'aluAnod', seg=14)
+    for y in (.48, .70, .92): cbox(gx-.07, y, -.035, .044, .020, .075, 'steel', .002)
+    for s in (-1, 1): cyl((gx+s*.07, 1.035, .005), (gx+s*.07, 1.085, .005), .024, 'castIron', seg=14)
+    cyl((gx+.07, 1.05, .005), (gx+.07, .98, .005), .016, 'yellow', seg=12, fine=False); tube([(gx+.07, .985, .005), (gx+.075, .955, -.005), (gx+.115, .945, -.015), (.50, .945, -.020), (.535, .97, -.020), (.538, 1.05, -.020), (.538, 1.40, -.020)], .014, 'yellow', 10, .03, fine=False); cbox(.538, 1.30, -.045, .044, .020, .055, 'steel', .002)
+    box(gx-.125, gx+.125, 1.075, 1.36, -.066, .050, 'white', .020, 3); box(gx-.090, gx+.090, 1.235, 1.325, .046, .054, 'black', .004)
+    for i in range(6): box(gx-.066+i*.022, gx-.047+i*.022, 1.272, 1.306, .053, .0552, 'white' if i < 4 else 'red', 0, fine=False)
+    gauge(gx-.045, 1.165, .058, .034); label('gas', gx+.050, 1.165, .0506, .065, .065); label('plate', gx, 1.105, .0506, .10, .035)
+    # the glasses and the long gloves on their pegs
+    for x in (.33, .47): cyl((x, 1.315, B-.004), (x, 1.325, .010), .007, 'steel', seg=8, fine=False); cyl((x, 1.325, .006), (x, 1.326, .012), .012, 'steel', seg=12, fine=False)
+    for s in (-1, 1):                                                                    # didymium glasses, their rose panes, hung by the bridge
+        ring(.33+s*.032, 1.290, -.012, .021, .026, .006, 'black', 20); cyl((.33+s*.032, 1.290, -.010), (.33+s*.032, 1.290, -.007), .0225, 'amberGlass', seg=20, fine=False); tube([(.33+s*.058, 1.294, -.008), (.33+s*.060, 1.290, -.040), (.33+s*.055, 1.270, -.066)], .003, 'black', 6, .02, fine=False)
+    tube([(.33-.012, 1.300, -.009), (.33, 1.312, -.009), (.33+.012, 1.300, -.009)], .004, 'black', 6, .01, fine=False)
+    for s in (-1, 1):
+        with at(.47+s*.012, 1.305, -.030+s*.018, rz=s*5): box(-.042, .042, -.20, .010, -.008, .008, 'yellow', .007, 2); box(-.045, .045, -.32, -.19, -.010, .010, 'orange', .009, 2); prism([(-.045, -.20), (-.072, -.255), (-.060, -.270), (-.036, -.235)], -.008, .008, 'orange', 'z', .004)
+    # first aid
+    box(.30, .52, .55, .73, B-.002, .010, 'green', .012, 2); box(.298, .522, .637, .643, B, .0115, 'dark', 0); cbox(.41, .643, .012, .05, .022, .010, 'steel', .002, fine=False); cbox(.41, .690, .0105, .060, .018, .002, 'white', 0, fine=False); cbox(.41, .690, .0105, .018, .060, .002, 'white', 0, fine=False)
+def ringy(x, y, z, r, R, h, mat, seg=28):
+    """A band round an upright cylinder."""
+    lathe([(r, -h/2), (R, -h/2), (R, h/2), (r, h/2), (r, -h/2)], x, z, mat, y, seg, False)
+
+# --- the hood over the hot end: a folded canopy, its filters and lights, the duct up through the roof; it hangs from four rods -------------------------------
+def fumehood():
+    X, Z0, Z1 = 1.30, -.70, .90
+    box(-X, X, 2.60, 2.78, Z1-.012, Z1, 'alu', .003); box(-X, X, 2.60, 2.78, Z0, Z0+.012, 'alu', .003); [box(min(s*X, s*(X-.012)), max(s*X, s*(X-.012)), 2.60, 2.78, Z0, Z1, 'alu', .003) for s in (-1, 1)]
+    bm = bmesh.new(); A = [bm.verts.new(p) for p in ((-X, 2.775, Z0), (X, 2.775, Z0), (X, 2.775, Z1), (-X, 2.775, Z1))]; B = [bm.verts.new(p) for p in ((-.34, 3.12, -.62), (.34, 3.12, -.62), (.34, 3.12, .02), (-.34, 3.12, .02))]
+    for i in range(4): bm.faces.new((A[i], A[(i+1) % 4], B[(i+1) % 4], B[i]))
+    bm.faces.new(A); bm.faces.new(B); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); ml._put(bm, 'alu', False)
+    for a, b, c, d in ((-X-.012, X+.012, Z1-.004, Z1+.014), (-X-.012, X+.012, Z0-.014, Z0+.004), (-X-.012, -X+.004, Z0, Z1), (X-.004, X+.012, Z0, Z1)): box(a, b, 2.592, 2.622, c, d, 'steel', .004)
+    box(-X+.01, X-.01, 2.70, 2.712, Z0+.01, Z1-.01, 'castIron', 0)
+    for i in range(4):                                                                     # baffle filters in their rails
+        x = -.93 + i*.62; box(x-.295, x+.295, 2.672, 2.702, -.45, .45, 'steel', .004)
+        for q in range(9): box(x-.262+q*.0655-.018, x-.262+q*.0655+.018, 2.660, 2.674, -.42, .42, 'aluAnod', 0, fine=False)
+    for s in (-1, 1): box(-X+.02, X-.02, 2.655, 2.70, s*.475-.012, s*.475+.012, 'steel', .002)
+    for s in (-1, 1): box(s*.80-.27, s*.80+.27, 2.645, 2.704, .62, .78, 'steel', .005); box(s*.80-.25, s*.80+.25, 2.640, 2.647, .635, .765, 'lampAmber', .002)
+    box(-.30, .30, 3.10, 4.00, -.60, 0, 'duct', .006)
+    for y in (3.13, 3.56, 3.985): box(-.325, .325, y-.015, y+.015, -.625, .025, 'steel', .003)
+    for y in (3.35, 3.77):
+        for z in (0,): prism([(-.28, y-.18), (.28, y-.18), (0, y)], z-.002, z+.004, 'duct', 'z', 0)
+    for sx in (-1, 1):
+        for sz in (Z0+.10, Z1-.10): cbox(sx*(X-.06), 2.79, sz, .05, .04, .05, 'castIron', .003); cyl((sx*(X-.06), 2.80, sz), (sx*(X-.06), 4.00, sz), .006, 'steel', seg=8, fine=False)
+    for s in (-1, 1): box(s*(X-.06)-.02 if s > 0 else -X+.04, X-.04 if s > 0 else -X+.08, 2.760, 2.778, Z0+.01, Z1-.01, 'castIron', .002)
+
+ALL = dict(glassfurnace=glassfurnace, gloryhole=gloryhole, annealer=annealer, marver=marver, glassbench=glassbench, pipewarmer=pipewarmer, glasstools=glasstools, glassbins=glassbins, glasssafety=glasssafety, fumehood=fumehood)
 ask = [a for a in sys.argv if a in ALL] or list(ALL)
 for k in ask: ml._parts.clear(); ALL[k](); ml.save(k)

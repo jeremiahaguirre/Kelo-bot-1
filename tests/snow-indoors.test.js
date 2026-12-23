@@ -73,6 +73,14 @@ test('a street has 6 cm of snow on it: slower, but his feet are on the road and 
   assert.deepEqual(r, [true, 0, 0.8, false, 0.45, 0.28]);
 });
 
+test('past the home map (the quarry, the plants, the farm) his feet go into the drawn snow and print it, and no walk there is slower or longer', () => {
+  const r = J(`const was = SEASON_SNOW.value; SEASON_SNOW.value = 1; const find = (x0, x1, z0, z1) => { for (let x = x0; x < x1; x += 3) for (let z = z0; z < z1; z += 3) if (snowFar({ x, z })) return { x, z }; return null; };
+    const west = find(-200, -130, -140, -20), east = find(150, 260, -140, -20), at = p => p && [snowDepthFor(p), snowWalkFactor(p), inSnow(p), inDeepSnow(p), snowLies(p), groundKindAt(p.x, p.z)];
+    const out = { west: at(west), east: at(east), home: snowFar({ x: 6, z: -60 }), lake: snowFar({ x: 200, z: 35 }), la: snowFar({ x: 11721, z: 0 }) };
+    const road = roadSurfaceTopAt; roadSurfaceTopAt = () => 1; out.road = snowFar(west); roadSurfaceTopAt = road; SEASON_SNOW.value = 0; out.summer = snowFar(west); SEASON_SNOW.value = was; return out;`);
+  assert.deepEqual(r, { west: [0.45, 1, false, false, false, 'snow'], east: [0.45, 1, false, false, false, 'snow'], home: false, lake: false, la: false, road: false, summer: false });
+});
+
 test('it snows into no part of the north building, its bay too (BUG-207)', () => {
   const r = J(`const N = NORTH_BUILDING, Y = N.bay, B = matterDryBoxes(), bad = [];
     for (let x = Y.x0 + 0.5; x < Y.x1; x += 1) for (let z = Y.z0 + 0.5; z < Y.z1; z += 1) { const X = N.x + x, Z = N.z + z; if (!B.some(b => X > b[0] && X < b[1] && Z > b[2] && Z < b[3] && 6 < b[4])) bad.push([x, z]); }

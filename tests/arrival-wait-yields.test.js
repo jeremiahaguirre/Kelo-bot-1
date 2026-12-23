@@ -10,7 +10,7 @@ const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const cut = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); assert.ok(i >= 0 && j > i, `${a} not found`); return s.slice(i, j); };
 
 const north = read('js/workshopnorth.js'), inside = read('js/interiors.js'), post = read('js/postoffice.js');
-const CODE = cut(post, 'function waitForArrival(', '// Commit alongside') +
+const CODE = cut(post, 'function keloWalkTime(', '// Commit alongside') +
   cut(inside, 'function interiorAwaitReady(', 'function interiorShouldLeave(') +
   cut(inside, 'let interiorQuickAt', '// While he sits at the cafe table') +
   cut(north, 'async function wnWaitWhileWalking(', '// The visit: walk to its south door');

@@ -33,3 +33,11 @@ test('BUG-332: a post right before the lens fades though it is beside the line t
   assert.ok(!close([0.35, 0, 1.2, 0.57, 5, 1.42]), 'the same post 2.7 units off'); assert.ok(!close([0.35, 0, 4.4, 0.57, 5, 4.62]), 'behind the lens');
   assert.ok(!close([0.6, 0, -8, 0.8, 5, 8]), 'a wall beside it'); assert.ok(!close([-9, 0, -9, 9, 9, 9]), "the house's shell"); assert.ok(!close([-3, 1.7, -3, 3, 1.9, 3.8]), 'a deck');
 });
+
+test('BUG-424: what he works with never fades for his hands (pan, hob, lathe before him); a post behind him, a house in one mesh and things while he is idle do', () => {
+  const THREE = require('../node_modules/three'), i = src.indexOf('const FCAM_HAND_ON'), state = { isPracticing: true }, keloGroup = { position: { x: 0, y: 0, z: 0 }, rotation: { y: 0 } };
+  const ctx = vm.createContext({ Math, state, keloGroup, _fcamHand: [new THREE.Vector3(-0.3, 1.5, 0.7), new THREE.Vector3(0.3, 1.5, 0.7)] }); vm.runInContext(src.slice(i, src.indexOf('// What stands right before the lens')) + '; globalThis.go = b => fcamWorksWith({ box: b });', ctx);
+  assert.ok(ctx.go([0.2, 1.3, 0.8, 0.6, 1.4, 1.2]), 'the pan under his hand'); assert.ok(ctx.go([-0.6, 0, 1.2, 0.6, 1.1, 2]), 'the stove he stands at'); state.isWalking = true; assert.ok(ctx.go([-0.6, 0, 1.2, 0.6, 1.1, 2]), 'a step to the side is still the job');
+  assert.ok(!ctx.go([0.7, 0, -1, 0.82, 4, -0.88]), "a rack's post beside and behind him"); assert.ok(!ctx.go([-6, 0, -1, 6, 5, 9]), 'a whole house'); assert.ok(!ctx.go([-0.6, 0, 3, 0.6, 1.1, 4]), 'out of his reach');
+  state.isPracticing = false; assert.ok(!ctx.go([0.2, 1.3, 0.8, 0.6, 1.4, 1.2]), 'he does nothing');
+});

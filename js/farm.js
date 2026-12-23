@@ -51,7 +51,7 @@ function farmParkingSlots() {
       const r = farmBuildingRect('shed');
       // (the last one 12.4 m out, not 14, the others closed up a little: the grain truck's nose stood 0.6 u inside the barn's wall there, measured 2026-12-23)
       const xs = [-16, -6.2, 3.6, 12.4].map(m => r.x + m * FARM_U * (farmSite().id === 'west' ? -1 : 1));
-      const z = r.z + r.hd + 6 * FARM_U;
+      const z = r.z + r.hd + 4.6 * FARM_U;
       return xs.map(x => [x, z]);
     }
 if (typeof parkingSlotsFor === 'function') {
@@ -213,18 +213,21 @@ async function farmFuelUp(v) {
 // --- The implements: parked in a row by the shed, or on the hitch -----------------------------------
 const farmImplMeshes = {};
 function farmImplParkSpot(key) {
-      // Park clear of both doors and keep each coupling point on the apron.
-      const spots = { plough: [16,40], disc: [6,41], drill: [26,42], sprayer: [35,42],
-        spreader: [5,61], cart: [5,73], header: [20,85] };
+      // Park clear of both doors and keep each coupling point on the apron. (The spreader and the cart by the farmhouse: west of the
+      // shed they shut the only way to the row behind it.)
+      // (the big tractor's two in the middle: beside the west fence it had no room to turn. An open way of 8 m before the row)
+      // The long sprayer stands with the cart and the spreader west of the farmhouse, so the yard's way in stays open for the big tractor.
+      const spots = { drill: [8.4,42.1], plough: [16.6,41], disc: [24,41.2],
+        cart: [4.8,29], spreader: [9.5,29], sprayer: [13.3,29], header: [20,85] };
       return farmWorld(...(spots[key] || spots.plough));
     }
 function farmCouplingPoint(key) {
       const p = farmImplParkSpot(key);
       if (key === 'header') return { x: p.x, z: p.z + 7 };
-      if (key === 'cart' || key === 'spreader') return { x: p.x, z: p.z - 6.5 };
+      if (key === 'cart' || key === 'spreader' || key === 'sprayer') return { x: p.x, z: p.z - 2.9 * FARM_U };
       // (the row's tongues point north, onto the open way before it: he comes along that. It was 6.5 u beside each, where the next
       // implement stands, and since vehicles are solid he stopped 2 u short and hitched nothing, 2026-12-23)
-      return { x: p.x, z: p.z - (FARM_IMPLEMENTS[key].stage2 ? 1.8 : 45 - farmLocalOf(p.x, p.z).dm) * FARM_U };
+      return { x: p.x, z: p.z - (FARM_IMPLEMENTS[key].stage2 ? 1.8 : 45.2 - farmLocalOf(p.x, p.z).dm) * FARM_U };
     }
 function farmRenderImplements() {
       const F = farmState();
@@ -251,6 +254,24 @@ function farmRenderImplements() {
         m.position.set(p.x, getAnalyticalGroundHeight(p.x, p.z), p.z);
         m.rotation.set(0, Math.PI / 2, 0);
       });
+    }
+// Where the implements in the rows stand: the ground each really takes, from its model's drawn parts (for the ways round them)
+function farmImplParked() {
+      const F = state.farm, out = [];
+      for (const key in farmImplMeshes) {
+        const m = farmImplMeshes[key];
+        if (/mill/.test(key) || !F.owned[key] || (F.hitch && F.hitch.impl === key) || (key === 'header' && F.headerOn)) continue;
+        let b = m.userData.parkBox;
+        if (!b || b.n !== m.children.length) {
+          const B = new THREE.Box3(), one = new THREE.Box3(), see = o => { if (o.visible === false) return; if (o.isMesh) B.union(one.setFromBufferAttribute(o.geometry.attributes.position).applyMatrix4(o.matrixWorld)); o.children.forEach(see); };
+          m.updateMatrixWorld(true); see(m);
+          if (B.isEmpty()) continue;
+          b = m.userData.parkBox = { n: m.children.length, dx: (B.min.x + B.max.x) / 2 - m.position.x, dz: (B.min.z + B.max.z) / 2 - m.position.z, hl: (B.max.x - B.min.x) / 2, hw: (B.max.z - B.min.z) / 2 };
+        }
+        const p = farmImplParkSpot(key);
+        out.push({ x: p.x + b.dx, z: p.z + b.dz, ux: 1, uz: 0, hl: b.hl, hw: b.hw });
+      }
+      return out;
     }
 // Each frame: the hitched implement follows the tractor (the header rides on the combine), and its
 // parts move while it works
@@ -303,12 +324,17 @@ function farmImplFrame(now) {
       const dry = farmBuildingMeshes.dryer;
       if (dry && dry.userData.flame) dry.userData.flame.visible = Boolean(F.drying);
     }
+// At the implement: a long tractor that has turned in as near as it can is there (the drive wants 0.7 u, the pin reaches farther)
+async function farmAtCoupling(v, key) {
+      const p = farmCouplingPoint(key);
+      return (await farmDrive(v, p)) || (state.riding === v.id && Math.hypot(v.x - p.x, v.z - p.z) < 2.2);
+    }
 async function farmHitch(v, key) {
       const F = farmState();
       if (F.hitch && F.hitch.impl === key && F.hitch.vid === v.id) return true;
       if (F.hitch && (await farmUnhitch()) === false) return false;
       // back up to it
-      if (!(await farmDrive(v, farmCouplingPoint(key)))) return false;
+      if (!(await farmAtCoupling(v, key))) return false;
       farmSay(`Hitching the ${FARM_IMPLEMENTS[key].label.toLowerCase()}`, '🔗', 'Lower the arms, pin the hitch, lock the top link, hoses and the PTO shaft on.');
       await farmPause(jobMinutesMs(2));
       F.hitch = { vid: v.id, impl: key };
@@ -319,7 +345,7 @@ async function farmUnhitch() {
       if (!F.hitch) return;
       const v = state.vehicles.find(x => x.id === F.hitch.vid), key = F.hitch.impl;
       if (!v) return false;
-      if (!(await farmDrive(v, farmCouplingPoint(key)))) return false;
+      if (!(await farmAtCoupling(v, key))) return false;
       F.hitch = null;
       farmImplState.working = null;
       farmRenderImplements();

@@ -416,7 +416,8 @@ function mmScreen(parent, w, h, x, y, z, ry = 0) {
     }
 
 function mmFinish(g, name, extra = {}) {
-      g.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
+      // (it throws none of its own, but stands in the shade of the roof and walls round it, its panes too: the sun shone through every roof onto the machines)
+      g.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; } });
       g.userData.machineModel = name;
       Object.assign(g.userData, extra);
       return g;

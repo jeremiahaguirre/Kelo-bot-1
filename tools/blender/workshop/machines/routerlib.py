@@ -65,4 +65,38 @@ class Router:
                 screen(screen_w-.05, (screen_w-.05)*.66, .014, .028, 'black')
                 if keys: box(-.10, .10, -.165, -.150, -.03, .055, mat, .003); [box(-.085+c*.018, -.071+c*.018, -.151, -.146, -.008+r*.018, .006+r*.018, 'plasticGrey', .001, fine=True) for c in range(10) for r in range(3)]
             with at(x+.022, .80, z, ry=90): estop(0, 0, 0, .017)
-            box(x-.012, x+.030, 1.00, 1.05, z-.03, z+.03, mat, .004)
+            box(x-.025, x+.030, .99, 1.12, z-.03, z+.03, mat, .004)
+    def rack(s, n, mat):
+        """The tool changer: holders standing in forks along the table's far end, under the beam's way."""
+        a, b = s.X0+.004, s.bx0-.006; x = (a+b)/2; y = s.by-.045; L = s.bz1-s.bz0-.16
+        box(a, b, y-.060, y, s.bz0+.03, s.bz1-.03, mat, .004)
+        for i in range(n):
+            z = s.bz0+.08+L*(i+.5)/n
+            box(x-.036, x-.028, y-.004, y+.020, z-.030, z+.030, 'plasticDark', .002, fine=False); [box(x-.030, x+.030, y+.008, y+.018, *sorted((z+q*.020, z+q*.030)), 'plasticDark', .002) for q in (-1, 1)]
+            lathe([(.012, -.012), (.024, -.010), (.024, .006), (.030, .008), (.030, .014), (.025, .017), (.025, .021), (.031, .023), (.031, .029), (.019, .031), (.012, .066)], x, z, 'steel', y+.0, 18, False)
+    def spindle(s, r=.054, square=True, name=None):
+        """The head on its slide: a square HSD spindle with its fan, or a round one in two clamps."""
+        x, z, c = s.sx, s.sz, s.cx; y0, y1 = s.sy0, s.sy1
+        with part('spindle'):
+            if square: box(x-.052, x+.056, y0+.05, y1, z-.056, z+.056, 'blackAnod', .010, 2, False); cyl((x, y0, z), (x, y0+.055, z), .046, 'steel', seg=28, bev=.004); [box(x+.0555, x+.0575, y0+.09+k*.022, y0+.10+k*.022, z-.045, z+.045, 'dark', 0, fine=True) for k in range(8)]
+            else: cyl((x, y0, z), (x, y1, z), r, 'steel', seg=32, bev=.004); [cyl((x, y, z), (x, y+.004, z), r+.0008, 'dark', seg=32, fine=True) for y in (y0+.02, y1-.025)]
+        with part('zSlide'):
+            t = max(y1+.05, s.cy+.02); box(c+.024, c+.042, y0+.03, t, z-.085, z+.085, 'alu', .003)
+            if square: box(c+.040, x-.045, y0+.07, y1-.02, z-.050, z+.050, 'dark', .004); box(x-.048, x+.052, y1-.002, y1+.062, z-.052, z+.052, 'black', .006); [box(x-.040, x+.044, y1+.061, y1+.064, z-.044+k*.022, z-.034+k*.022, 'plasticGrey', 0, fine=True) for k in range(5)]
+            else:
+                for y in (y0+.09, y1-.06): box(c+.038, x+.02, y-.022, y+.022, z-.062, z+.062, 'alu', .004); cyl((x, y-.020, z), (x, y+.020, z), r+.012, 'alu', seg=28, bev=.003, fine=False)
+                cyl((x, y1-.002, z), (x, y1+.018, z), r-.004, 'black', seg=26, bev=.004, fine=False); box(x-.03, x+.03, y1+.012, y1+.052, z-.03, z+.03, 'black', .005)
+            tube([(x, y1+.045, z+.02), (x+.01, y1+.14, z+.05), (c+.01, y1+.20, z+.09)], .009, 'cable', 8, .03); lathe([(.018, -.035), (.026, -.030), (.030, -.008), (.030, .004)], x, z, 'steel', y0, 20, False)
+    def carriage(s, by, h, bx, mat, cover=None):
+        """The plate that runs along the beam on four blocks, its lift motor on top and the lift's two rails."""
+        c = s.cx
+        with part('carriage'):
+            box(c-.004, c+.012, by-.02, by+h+.035, s.cz-.115, s.cz+.115, mat, .004, 2)
+            for y in (by+.025, by+h-.025):
+                for z in (-.08, .08): box(bx, c-.002, y-.022, y+.022, s.cz+z-.026, s.cz+z+.026, 'dark', .003)
+            for z in (-.055, .055): box(c+.010, c+.026, by-.06, by+h+.025, s.cz+z-.009, s.cz+z+.009, 'groundSteel', .002, fine=False)
+            if cover: box(c-.010, c+.070, by+h+.030, min(by+h+.17, s.gt-.10), s.cz-.115, s.cz+.02, cover, .008, 2)
+            else: s.motor(c+.040, by+h+.032, s.cz-.06, .036, .10, 'y', 'black')
+    def beam_rails(s, by, h, x, zi0, zi1):
+        for y in (by+.025, by+h-.025): box(x-.001, x+.019, y-.010, y+.010, zi0, zi1, 'groundSteel', .002, fine=False)
+        box(x-.001, x+.015, by+h/2-.010, by+h/2+.010, zi0, zi1, 'castIron', .002, fine=False)

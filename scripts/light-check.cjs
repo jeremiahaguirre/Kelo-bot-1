@@ -13,7 +13,8 @@ const PAGE = () => {
   window.__grab = (w, h) => { cv.width = w; cv.height = h; q.drawImage(renderer.domElement, 0, 0, w, h); return q.getImageData(0, 0, w, h).data; };
   window.__jpg = () => cv.toDataURL('image/jpeg', .9);
   // the light itself, before it is made a picture (js/lighting.js bloom.threshold 3.2: from there on it glows on High and is all but white on every level)
-  let T = null, F = null; window.__hdr = (w, h) => { if (!T) { T = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType }); F = new Uint16Array(w * h * 4); } renderer.setRenderTarget(T); renderer.render(scene, camera); renderer.readRenderTargetPixels(T, 0, 0, w, h, F); renderer.setRenderTarget(null); const L = new Float32Array(w * h), f = THREE.DataUtils.fromHalfFloat; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const k = ((h - 1 - y) * w + x) * 4; L[y * w + x] = .2126 * f(F[k]) + .7152 * f(F[k + 1]) + .0722 * f(F[k + 2]); } return L; };
+  let T = null, F = null; window.__hdr = (w, h, fresh) => { const S = renderer.shadowMap, auto = S.autoUpdate; S.autoUpdate = false; S.needsUpdate = Boolean(fresh); if (!T) { T = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType }); F = new Uint16Array(w * h * 4); } renderer.setRenderTarget(T); renderer.render(scene, camera); renderer.readRenderTargetPixels(T, 0, 0, w, h, F); renderer.setRenderTarget(null); S.autoUpdate = auto; const L = new Float32Array(w * h), f = THREE.DataUtils.fromHalfFloat; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const k = ((h - 1 - y) * w + x) * 4; L[y * w + x] = .2126 * f(F[k]) + .7152 * f(F[k + 1]) + .0722 * f(F[k + 2]); } return L; };
+  let S0 = null; window.__shade = () => { S0 = S0 || new THREE.WebGLRenderTarget(8, 8, { type: THREE.HalfFloatType }); renderer.shadowMap.needsUpdate = true; renderer.setRenderTarget(S0); renderer.render(scene, camera); renderer.setRenderTarget(null); };
   window.__burnt = (L, w, h, lim) => {
     const hot = new Uint8Array(w * h), out = []; for (let i = 0; i < w * h; i++) hot[i] = L[i] >= lim ? 1 : 0;
     const st = []; for (let s = 0; s < w * h; s++) { if (hot[s] !== 1) continue; let n = 0, x0 = w, x1 = 0, y0 = h, y1 = 0, top = 0, at = s; st.push(s); hot[s] = 2;
@@ -58,12 +59,12 @@ const PAGE = () => {
     const go = async n => { for (let i = 0; i < n; i++) { state.isPracticing = true; _busyStuckSince = 0; await C.go(1000 / 30); } };
     // (the camera put down behind him, then until it stands still: from a machine to the next it would fly through the walls)
     const settle = async () => { try { fcamJumpToKelo(); } catch (e) {} state.followCam = true; state.cameraMode = 'follow'; await go(20); const p = V(), l = V(); for (let i = 0, still = 0; i < 260 && still < 8; i++) { l.copy(camera.position); await go(1); still = l.distanceTo(p.copy(camera.position)) < .004 ? still + 1 : 0; } }, V = () => new THREE.Vector3();
-    const count = {}, times = { settle: 0, look: 0, what: 0, cause: 0 }; let seen = 0; const boot = Math.round((C.real() - r0) / 1000);
-    const look = async (name, set) => {   // (the picture as it is on the screen, twice: the first after a change of light is a frame behind)
+    const count = {}, times = { settle: 0, light: 0, shadow: 0, look: 0, what: 0, cause: 0 }; let seen = 0; const boot = Math.round((C.real() - r0) / 1000);
+    const look = async (name, set, fresh = !set) => {   // (twice where the light is new: the game picks what throws a shadow by the shadow camera of the frame before, js/chunks.js)
       const a = camera.aspect; camera.aspect = W / H; camera.updateProjectionMatrix(); const keep = set ? [camera.position.clone(), camera.quaternion.clone(), camera.fov, keloGroup.visible] : null; if (set) { set(); camera.updateProjectionMatrix(); camera.updateMatrixWorld(true); }
-      const t0 = C.real(); __hdr(W, H); let b = __burnt(__hdr(W, H), W, H, 3.2).filter(q => 100 * q.n / W / H >= min); seen++; times.look += C.real() - t0;
+      const t0 = C.real(); if (fresh) __shade(); times.shadow += C.real() - t0; let b = __burnt(__hdr(W, H, fresh), W, H, 3.2).filter(q => 100 * q.n / W / H >= min); seen++; times.look += C.real() - t0;
       const t1 = C.real(), mine = []; for (const p of b.slice(0, 5)) { p.what = __what(p.at[0], p.at[1], W, H); if (!/ Kelo-1/.test(p.what)) mine.push(p); } times.what += C.real() - t1; b = mine;
-      if (b.length || all) { renderer.setRenderTarget(null); world(); __grab(W, H); await __save(name, __jpg()); }
+      if (b.length || all) { renderer.setRenderTarget(null); const S = renderer.shadowMap; S.autoUpdate = false; world(); S.autoUpdate = true; __grab(W, H); await __save(name, __jpg()); }
       if (b.length) { const t2 = C.real(); for (const p of b.slice(0, 2)) await __mark({ name, pct: +(100 * p.n / W / H).toFixed(3), top: p.top, at: p.at, box: p.box, what: p.what, cause: why ? __cause(W, H, p) : '' }); times.cause += C.real() - t2; }
       if (set) { camera.position.copy(keep[0]); camera.quaternion.copy(keep[1]); camera.fov = keep[2]; keloGroup.visible = keep[3]; } camera.aspect = a; camera.updateProjectionMatrix(); camera.updateMatrixWorld(true);
     };
@@ -92,7 +93,8 @@ const PAGE = () => {
         if (d.building === 'north') { northMachineModel(k); const big = d.size && d.size.d > 4, sx = big ? Math.sin(d.at.ry || 0) : 0, sz = big ? Math.cos(d.at.ry || 0) : 0; const at = window.__lampAt ? window.__lampAt(k, d, st) : big ? { x: st.x + sx * 2.2, z: st.z + sz * 2.2 } : d.at; wnLampAt(d.floor, at); } else if (d.building === 'hall') hallMachineModel(k); else workshopModel(k);
         task.intensity = d.building ? 0 : state.roofCutaway ? 1.8 : 3.2; task.position.set(d.at.x, wsFloorY(d.floor) + 2.4, d.at.z);
         { const t = C.real(); await settle(); times.settle += C.real() - t; } was = P;
-        for (hour of hours) { light(); wsUpdateLighting(); await go(4); await views(`${P} ${k} ${hour}h`, { x: q.x, y: q.y + (d.size ? Math.min(1.6, d.size.h / 2) : 1), z: q.z }); }
+        console.log('LC . ' + P + ' ' + k + ' ' + Math.round((C.real() - r0) / 1000) + ' s ' + JSON.stringify(Object.fromEntries(Object.entries(times).map(q => [q[0], Math.round(q[1] / 1000)]))));
+        for (hour of hours) { { const t = C.real(); light(); wsUpdateLighting(); await go(4); times.light += C.real() - t; } await views(`${P} ${k} ${hour}h`, { x: q.x, y: q.y + (d.size ? Math.min(1.6, d.size.h / 2) : 1), z: q.z }); }
       }
     }
     return { seen, count, boot, times, s: Math.round((C.real() - r0) / 1000) };

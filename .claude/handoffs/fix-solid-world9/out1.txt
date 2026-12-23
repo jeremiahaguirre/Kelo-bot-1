@@ -1,0 +1,1 @@
+boattrip,dock,shore,shoredrive,drive1,drive2,town1,town2,farm,west,north,quarry,yard1,yard2,yard3,yard4,railway,parked,hall,rigturn,bridge1,bridge2,bridge3,bridge4,bridgeoff,dug1,dug2,built1,built2,built3,board1,board2,flight,swim,fishing,onice,onice2,life,day

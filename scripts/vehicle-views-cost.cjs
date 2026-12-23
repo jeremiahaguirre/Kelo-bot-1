@@ -2,14 +2,14 @@
 // with his vehicles parked in their own places: the yard, the heavy yard, the quarry, the boathouse, the balloon's meadow.
 //   NODE_PATH=$(npm root -g) [VIEWS=yard,heavy,...] [ROUNDS=5] [SHOTS=dir] node scripts/vehicle-views-cost.cjs high|fast <site> <site> ...     (nothing else running)
 const { serve, boot } = require('./perf-lib.cjs'), path = require('path'), fs = require('fs'); const [LEVEL, ...SITES] = process.argv.slice(2);
-const HIS = ['A pickup truck', 'An asphalt paver', 'A dump truck', 'A motor grader', 'A bulldozer', 'A canoe', 'A kayak', 'A hot air balloon', 'A mobile jaw crusher', 'A mobile screening plant'];
+const HIS = process.env.HIS ? process.env.HIS.split(',') : ['A pickup truck', 'An asphalt paver', 'A dump truck', 'A motor grader', 'A bulldozer', 'A canoe', 'A kayak', 'A hot air balloon', 'A mobile jaw crusher', 'A mobile screening plant'];
 const setUp = async names => {
   decideNextAction = async () => {}; agendaTick = goalsTick = runAutonomousLifeTick = runFamiliarRoutineTick = agendaLifeTick = () => false; isBrainPaused = true; const wait = ms => new Promise(r => setTimeout(r, ms));
   const cal = ensureCalendar(); cal.epoch -= ((12 - worldNow().hour + 24) % 24) / 24 * WORLD_DAY_MS; applyTimeOfDay();
   const got = []; for (const n of names) { state.belongings.push({ name: n, category: 'vehicle' }); const v = registerVehicle(n); if (v) got.push([n, v.id]); } renderVehicles3D(); await wait(6000);
   for (let i = 0; i < 100 && vglbPending.length; i++) await wait(200); await wait(9000);   // (and the joins made)
   const at = re => { const g = got.find(q => re.test(q[0])), m = g && vehicleMeshes[g[1]]; return m ? [m.position.x, m.position.y, m.position.z] : null; }, c = b => [(b.minX + b.maxX) / 2, 0, (b.minZ + b.maxZ) / 2];
-  const P = { yard: at(/pickup/), heavy: at(/paver/), quarry: at(/crusher/) || c(SITE.quarry), boathouse: at(/canoe/), balloon: at(/balloon/) }; window.__P = P;
+  const P = { yard: at(/pickup/), heavy: at(/paver|compactor/), quarry: at(/crusher/) || c(SITE.quarry), boathouse: at(/canoe/), balloon: at(/balloon/) }; window.__P = P;
   return { got: got.map(([n, id]) => n + (vehicleMeshes[id] ? ':' + (() => { let f = ''; vehicleMeshes[id].traverse(o => { if (o.userData.glbModel) f = o.userData.glbModel; }); return f; })() + '@' + vehicleMeshes[id].position.toArray().map(Math.round) : '')), P };
 };
 const view = async name => { // the lens at a person's distance, the loop runs until all is there; then the game stands still

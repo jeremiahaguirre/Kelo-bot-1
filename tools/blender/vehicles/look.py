@@ -56,7 +56,7 @@ def tag(name):
     finally: _tag.pop()
 def _calls():
     f = sys._getframe(2)
-    while f.f_back and f.f_code.co_filename.endswith(('look.py', 'truckkit.py', 'rollerkit.py')): f = f.f_back
+    while f.f_back and f.f_code.co_filename.endswith(('look.py', 'truckkit.py', 'rollerkit.py', 'farmkit.py')): f = f.f_back
     return [f]
 _alias = [{}]
 @contextmanager

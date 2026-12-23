@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 04:27 UTC: Jeremiah added: "And just make the current location of the farm flat". Whether a farm that already stands on the mountain stays there with the land dug flat, or moves to the meadow next to it, is asked; until then no move of old saves and no digging. Ground of the west site today: 17 to 25 u at its front, about 90 u at its back (site z -390 to -740); the east meadows (z -356 to -6) end 34 u from it.
+
 - 2026-12-23 04:26 UTC: Jeremiah on the farm: "The whole farm should be on flat meadow". So the east meadows are the only site; saves with the farm on the mountain move there once on loading (as js/sitemigrate.js does), nothing lost; no mountain lane (BUG-265, Solid LA and farm #3, before the update). trial/seventyninth b335b064: both builds ok (81.1 / 61.5 MB), old save ok, smoke 161 models 0 errors on the second run (the first broke off, cause not looked at, other work ran beside it), full tests running.
 
 - 2026-12-23 04:25 UTC: Electronics floor #9 (fix/factory-line3 92f3c866 against trial/seventysixth, three browsers each): Workshop floor 2 on High -1.5 to +2.3 %, on Low -1.9 to 0 %; the trial against itself reads up to 3.6 %, so nothing is shown. Full gates on 343358b0 running. BUG-265, plan on paper (.claude/handoffs/fix-solid-la/BUG-265-plan.md on fix/solid-la): east only the survey's sum is wrong (the bank carries the climb, about 1 in 7); west 429 m of lane at 1 in 8 at most, ending at the west fence, needs a second gate. Waits for Jeremiah.

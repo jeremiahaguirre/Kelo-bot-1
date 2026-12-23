@@ -293,13 +293,23 @@ function weldHandRound(side, z, q) {
       return q.setFromRotationMatrix(_wlM.makeBasis(new THREE.Vector3().crossVectors(Y, Z), Y, Z));
     }
 const weldHandOf = side => (side === 'right' ? (typeof keloRightHand !== 'undefined' ? keloRightHand : null) : typeof keloLeftHand !== 'undefined' ? keloLeftHand : null);
+// From a to b by w, on round the way it began (mem: that way, kept while the turn lasts). Quaternion.slerp takes the shorter way each time it is asked:
+// a hand nearly half a turn from its rest changed sides from one frame to the next, and the rod's end leapt 45 cm (live)
+function weldTurnBy(out, a, b, w, mem) {
+      let d = b.x * mem.x + b.y * mem.y + b.z * mem.z + b.w * mem.w, s = d < 0 || d === 0 && a.dot(b) < 0 ? -1 : 1;
+      mem.set(b.x * s, b.y * s, b.z * s, b.w * s); d = Math.max(-1, Math.min(1, a.dot(mem)));
+      const t = Math.acos(d), n = Math.sin(t), ka = n < 1e-4 ? 1 - w : Math.sin((1 - w) * t) / n, kb = n < 1e-4 ? w : Math.sin(w * t) / n;
+      return out.set(a.x * ka + mem.x * kb, a.y * ka + mem.y * kb, a.z * ka + mem.z * kb, a.w * ka + mem.w * kb).normalize();
+    }
+const weldTurnMem = { right: new THREE.Quaternion(0, 0, 0, 0), left: new THREE.Quaternion(0, 0, 0, 0), torch: new THREE.Quaternion(0, 0, 0, 0) }, _wlNone = new THREE.Quaternion();
 // The hands turned to their tools (weight w, eased): called wherever the arms are solved, before the tip or palm is read
 function weldWristSet(side) {
       const w = weldAim.w[side], hand = weldHandOf(side);
+      if (w <= 0) { weldTurnMem[side].set(0, 0, 0, 0); if (side === 'right') weldTurnMem.torch.set(0, 0, 0, 0); }
       if (w <= 0 || !hand || !hand.parent) return;
       const rest = hand.userData.weldRest || (hand.userData.weldRest = new THREE.Quaternion());
-      hand.parent.getWorldQuaternion(_wlQ).invert().multiply(weldAim[side]); hand.quaternion.copy(rest).slerp(_wlQ, w); hand.updateMatrixWorld(true);
-      if (side === 'right' && weldTool.node) { hand.getWorldQuaternion(_wlQ).invert().multiply(weldAim.torch); weldTool.host.quaternion.identity().slerp(_wlQ, w); weldTool.host.updateMatrixWorld(true); }
+      hand.parent.getWorldQuaternion(_wlQ).invert().multiply(weldAim[side]); weldTurnBy(hand.quaternion, rest, _wlQ, w, weldTurnMem[side]); hand.updateMatrixWorld(true);
+      if (side === 'right' && weldTool.node) { hand.getWorldQuaternion(_wlQ).invert().multiply(weldAim.torch); weldTurnBy(weldTool.host.quaternion, _wlNone, _wlQ, w, weldTurnMem.torch); weldTool.host.updateMatrixWorld(true); }
     }
 const weldTipAt = v => { weldWristSet('right'); return keloWeldTipGlow.getWorldPosition(v); };
 const weldLeftPalmTurned = v => { weldWristSet('left'); return weldPalmWorld(v, keloLeftHand); };
@@ -335,7 +345,8 @@ async function weldRodUp() {
       weldRodRest();
       weldSay(null, 'Filler rod in my other hand.');
       const g = weldRod.obj; await weldReach(v => v.copy(g.position).add(_wlD.set(WELD_ROD.grab, 0.01, 0)), 600, { side: 'left', grip: 0.7 });
-      weldEase(g, 700); weldRod.at = 'hand'; weldRod.free = 0.40;
+      weldEase(g, 600); weldRod.at = 'hand'; weldRod.free = 0.40;
+      const P = weldRig.pose = { kind: 'reach', side: 'left', grip: 0.95, target: v => weldLocal(WELD_ROD.rest.x + 0.12, WELD_TOP + 0.24, WELD_ROD.rest.z + 0.06, v), left: null }; await weldWait(750); if (weldRig.pose === P) weldRig.pose = null;   // (up out of the tray and in his hand before he steps away)
     }
 async function weldRodDown() {
       if (weldRod.at !== 'hand') return;
@@ -363,10 +374,15 @@ function weldRodFrame(dt) {
       // (it melts away at 9 mm a dab; he feeds it on through his fingers once it is short)
       if (on) { const used = 0.0016 * dt / 0.9 * WELD_U; weldRod.len = Math.max(0.44, weldRod.len - used / WELD_ROD.len); weldRod.free = weldRod.free - used < 0.27 ? 0.40 : weldRod.free - used; }
       if (weldRod.at !== 'hand') return;
-      const w = weldAim.w.left, palm = weldPalmWorld(_wlA, keloLeftHand), z = _wlB.set(0, 0, 1).applyQuaternion(keloLeftHand.getWorldQuaternion(_wlQ));
-      if (w > 0) { _wlC.subVectors(weldAim.rodTip, palm); const l = _wlC.length(); if (l > 1e-3) z.lerp(_wlC.divideScalar(l), w).normalize(); }
+      const w = weldAim.w.left, palm = weldPalmWorld(_wlA, keloLeftHand), aims = w > 0 && weldRig.pose && weldRig.pose.kind === 'weld';
+      // which way it points: at the pool while he welds, else as his hand holds it; it turns there no faster than a wrist does
+      const z = _wlB.set(0, 0, 1).applyQuaternion(keloLeftHand.getWorldQuaternion(_wlQ)), way = weldRod.way || (weldRod.way = new THREE.Vector3(0, 0, 1)); let on01 = false;
+      if (aims) { _wlC.subVectors(weldAim.rodTip, palm); const l = _wlC.length(); if (l > 1e-3) { z.lerp(_wlC.divideScalar(l), w).normalize(); on01 = w >= 1; } }
+      const was = _wlD.copy(way).applyQuaternion(_wlQ), off = was.angleTo(z), most = (on01 ? 9 : 3.5) * Math.max(dt, 1e-3);   // (way: in his hand's own frame)
+      if (off > most) { _wlC.crossVectors(was, z); if (_wlC.lengthSq() < 1e-8) _wlC.set(0, 1, 0); z.copy(was).applyAxisAngle(_wlC.normalize(), most); }
+      way.copy(z).applyQuaternion(_wlQ.invert());
       // (the rod's end at 0 of its model is the one that melts)
-      weldRod.shown = weldRod.shown === undefined ? weldRod.free : weldRod.shown + (weldRod.free - weldRod.shown) * (1 - Math.exp(-6 * dt)); const reach = w >= 1 ? Math.min(0.55, palm.distanceTo(weldAim.rodTip)) : weldRod.shown;
+      weldRod.shown = weldRod.shown === undefined ? weldRod.free : weldRod.shown + (weldRod.free - weldRod.shown) * (1 - Math.exp(-6 * dt)); const want = aims && w >= 1 ? Math.min(0.55, palm.distanceTo(weldAim.rodTip)) : weldRod.shown; weldRod.out = weldRod.out === undefined ? want : weldRod.out + Math.max(-0.6 * dt, Math.min(0.6 * dt, want - weldRod.out)); const reach = weldRod.out;
       o.visible = true; o.position.copy(palm).addScaledVector(z, reach); o.quaternion.setFromUnitVectors(_wlC.set(-1, 0, 0), z); o.scale.set(weldRod.len, 1, 1);
     }
 

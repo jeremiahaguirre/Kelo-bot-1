@@ -918,7 +918,9 @@ async function weldWalkTo(spotKey) {
         }
         // (he walks the way the trip turns him, and stops facing that way: the facing kept from the last spot
         // swung his body round in one frame when he stopped, and left the hand holding a part behind, live 40 cm)
-        if (pts.length) { weldRig.face = null; await tripWalk(pts); }
+        // (a step or two aside at the table he keeps facing his work: turned round for it, he swept torch and rod through the air, live 24 cm in a frame)
+        const near = Math.hypot(w.x - indoorTrip.pos.x, w.z - indoorTrip.pos.z) < 0.7 && weldRig.face !== null && Math.abs(Math.atan2(Math.sin(weldRig.face - spot.face), Math.cos(weldRig.face - spot.face))) < 0.1;
+        if (pts.length && near) { const f = spot.face; indoorTrip.faceFn = () => f; try { await tripWalk([{ x: w.x, y, z: w.z }]); } finally { indoorTrip.faceFn = null; } } else if (pts.length) { weldRig.face = null; await tripWalk(pts); }
         await weldTurnTo(spot.face);
         weldRig.at = spotKey;
         await weldWait(250);
@@ -1011,7 +1013,7 @@ function weldPalmWorld(out, hand = keloRightHand) {
 // Gear he brought ahead (or his, kept at the studio) waits on the floor by the welder until it goes on:
 // name (lower case) -> the model lying there. After a reload it is laid there again when the rig is built.
 const weldWaiting = {};
-const WELD_GEAR_FLOOR = { gas: { x: 2.54, z: 0.16, stand: 'side' }, wire: { x: 2.24, z: 0.2, stand: 'side' }, hood: { x: 1.32, z: 1.34, stand: 'front' }, gloves: { x: 1.08, z: 1.36, stand: 'front' } };
+const WELD_GEAR_FLOOR = { gas: { x: 2.54, z: 0.16, stand: 'side' }, wire: { x: 2.24, z: 0.2, stand: 'side' }, hood: { x: 3.10, z: -1.15, stand: 'hood' }, gloves: { x: 1.08, z: 1.36, stand: 'front' } };
 function weldGearRole(name) {
       const all = [...WELD_SAFETY, ...Object.values(WELD_CONSUMABLES).flatMap(m => Object.values(m).flat())];
       const m = all.find(g => g.re.test(name));

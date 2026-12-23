@@ -8,8 +8,8 @@ const fs = require('node:fs'), path = require('node:path'), vm = require('node:v
 const THREE = require('three');
 const read = f => fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8');
 
-function world() {
-  let clock = 1e5, drift = 0;
+function world(from = 1e5) {
+  let clock = from, drift = 0;
   const ctx = vm.createContext({ THREE: { ...THREE }, console, performance: { now: () => (clock += drift) }, Float32Array, Uint32Array, Uint16Array, setTimeout: () => 0 });
   ctx.window = { addEventListener() {} };
   // (chunks.js replaces Object3D.prototype.remove; put the original back afterwards so each world starts clean)
@@ -187,6 +187,12 @@ describe('joined pictures', () => {
   };
   it('what is hidden with its group is joined before it shows', () => floor(g => { g.visible = false; }, g => { g.visible = true; }));
   it('what is on the layer nothing draws is joined before it shows', () => floor(g => g.traverse(o => o.layers.set(1)), g => g.traverse(o => o.layers.set(0))));
+  it('on a page just opened what never changed is joined at once, not after 15 s; what changed once soon, what goes on moving not', () => {
+    const y = world(1000), box = new THREE.BoxGeometry(1, 1, 1), all = Array.from({ length: 12 }, (_, i) => { const m = new THREE.Mesh(box, new THREE.MeshStandardMaterial({ color: 0x336699 + i })); m.position.set(2 + i, 0.5, 5); m.castShadow = true; y.scene.add(m); return m; });
+    y.scene.updateMatrixWorld(); y.chunkInit(); let move = true; const run = n => { for (let i = 0; i < n; i++) { y.tick(100); if (move) all[3].position.x += 0.001; y.scene.updateMatrixWorld(); y.chunkFrame(y.now()); y.pictureBatchFrame(y.now()); } };
+    run(10); all[5].material = new THREE.MeshStandardMaterial({ color: 0x884422 }); run(50); const part = o => Boolean(o.layers.picturePart && o.layers.picturePart.on);   // (its real surface came in)
+    assert.ok(y.now() < 9000); assert.ok(all.filter((_, i) => i !== 3).every(part), 'joined after ' + y.now() + ' ms: ' + all.map(part)); assert.ok(!part(all[3]), 'the one that moves'); y.done();
+  });
   it('something added after the joined shapes in the scene still casts', () => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), new THREE.MeshStandardMaterial()); m.castShadow = true; w.scene.add(m); same(w, 'new object');
   });

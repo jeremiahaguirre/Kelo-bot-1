@@ -205,12 +205,17 @@ async function garageStepTo(ctx, at, size = null) {
       const G = ctx.site.group.position;
       // (near enough: turned to it. He took the drain pan up beside him, his hands 37 cm off)
       if (d - r <= GARAGE_REACH_STEP) { if (d > 0.2) await garageTurnTo(c); return; }
-      const cur = { x: k.x - G.x, z: k.z - G.z };
-      for (const gap of [GARAGE_REACH_STEP * 0.75, GARAGE_REACH_STEP, GARAGE_REACH_STEP * 1.4]) {
-        const p = { x: c.x + dx / d * (r + gap) - G.x, z: c.z + dz / d * (r + gap) - G.z };
+      const cur = { x: k.x - G.x, z: k.z - G.z }, w0 = Math.atan2(dx, dz), edge = w => { const a = Math.abs(Math.sin(w)), b = Math.abs(Math.cos(w)); return Math.min(a > 1e-6 ? hx / a : Infinity, b > 1e-6 ? hz / b : Infinity); };
+      // (straight up to it; where something stands there, from the side he gets nearest to it, the least way round first: a bracket on
+      // the table came to him over 1.1 m)
+      const spots = [];
+      for (const turn of [0, 0.5, -0.5, 1, -1, 1.57, -1.57, 2.2, -2.2, Math.PI]) for (const gap of [0.75, 1, 1.4]) { const g = GARAGE_REACH_STEP * gap; if (!turn || d - r > g + 0.25) spots.push({ turn, gap: g, sort: (turn ? 10 : 0) + gap * 2 + Math.abs(turn) }); }
+      spots.sort((a, b) => a.sort - b.sort);
+      for (const { turn, gap } of spots) {
+        const w = w0 + turn, out = edge(w) + gap, p = { x: c.x + Math.sin(w) * out - G.x, z: c.z + Math.cos(w) * out - G.z };
         let ok = false;
         try { ok = typeof routeInsideOrNull !== 'function' || Boolean(routeInsideOrNull(ctx.site, cur, p)); } catch (e) { ok = false; }
-        if (!ok) continue;
+        if (!ok) { await new Promise(res => setTimeout(res, 0)); continue; }   // (a search a frame: one that finds no way is long)
         try { await ctx.walk(p.x, p.z); } catch (e) { return; }
         if (typeof ctx.face === 'function') ctx.face(c.x - G.x, c.z - G.z);
         return;
@@ -272,7 +277,8 @@ async function garageTake(model, from, ctx = null, opts = null) {
       c.traverse(o => { o.visible = true; });
       const up = opts && opts.bent ? null : await garageBendTo(from, model);   // (bent: he is bent to it already)
       try {
-        setCarriedObject(c, 0, { from, ...(opts || {}) });
+        // (the very thing he takes: from how it lies, turned into his hands as he lifts it, not at once as he touches it)
+        setCarriedObject(c, 0, { from, turned: model === from && from.isObject3D, ...(opts || {}) });
         await keloHandoffSettled();
         if (from.isObject3D) from.visible = false;
       } finally { if (up) await up(); }
@@ -750,9 +756,9 @@ function plasmaStack(m) {
       for (let i = 0; i < 3; i++) { const sh = plasmaSheet(); sh.position.y = i * (PLASMA_SHEET.t + 0.001); st.add(sh); }
       m.add(st);
       u.plateStack = st;
+      u.plateStacked = placeStack('steelPlate', WORKSHOP_SUPPLIES.steelPlate.re, st.children.slice());   // (js/realplaces.js)
       return st;
     }
-const PLASMA_STACK_TOP = 3 * (PLASMA_SHEET.t + 0.001);
 // Where he stands in front of a point on the table's x (the floor's own space)
 function plasmaStandAt(def, lx) {
       return { x: def.at.x + lx * Math.cos(def.at.ry || 0), z: def.stand.z };
@@ -761,7 +767,7 @@ async function plasmaCut(ctx, name) {
       const m = ctx.model, u = m.userData, def = WORKSHOP_MACHINES.plasma;
       const pts = strokePoints(PART_STROKES, 0.4, 0.3);
       await writeCam(ctx, def, name, pts);
-      const stack = plasmaStack(m);
+      plasmaStack(m);
       const walk = async lx => {
         if (!ctx.walk) return;
         const p = plasmaStandAt(def, lx);
@@ -774,11 +780,7 @@ async function plasmaCut(ctx, name) {
       await gloveFor(ctx, 'cut', null, 'Sheared plate has edges like knives: cut gloves on.');
       await walk(PLASMA_STACK_X);
       ctx.say('Taking a sheet of plate off the stack');
-      const top = plasmaSheet();
-      top.position.set(PLASMA_STACK_X, PLASMA_ON_SLATS + PLASMA_STACK_TOP, PLASMA_Z);
-      m.add(top);
-      await wshTake(top);
-      m.remove(top);
+      await wshTake(await placeStackReady(ctx, u.plateStacked, 'New plate onto the stack', () => walk(PLASMA_STACK_X)));
       // laid on the slats at the cutting end
       await walk(PLASMA_CUT_X);
       const sheet = plasmaSheet();
@@ -855,7 +857,7 @@ async function plasmaCut(ctx, name) {
       laid.rotation.y = Math.PI / 2;
       laid.position.set(PLASMA_PART_X, PLASMA_ON_SLATS, PLASMA_Z);
       m.add(laid);
-      u.plasmaPart = laid;
+      u.plasmaPart = placeProduct(laid);
       ctx.say(`Setting ${wsWhat(name)} down`);
       if (wshHolding()) await wshPut(laid); else laid.visible = true;
       // the skeleton off the slats onto the scrap pile by the table's end

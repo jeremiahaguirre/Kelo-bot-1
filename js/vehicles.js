@@ -988,13 +988,13 @@ function vehicleRideFrame(now) {
             }
             if (!rs.wakeRings && riding && moving) {
               if (!_wakeRingGeo) _wakeRingGeo = new THREE.RingGeometry(0.28, 0.36, 20);
-              rs.wakeRings = Array.from({ length: 4 }, () => {
+              rs.wakeRings = Array.from({ length: 7 }, () => {   // (enough that one is never taken again before it has faded: with four they jumped)
                 const ring = new THREE.Mesh(
                   _wakeRingGeo,
                   new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })
                 );
                 ring.rotation.x = -Math.PI / 2;
-                ring.visible = false;
+                ring.visible = false; ring.userData.popOk = 'a ring behind the boat, drawn faint to nothing at both ends';
                 ring.userData.solidPass = true;   // (a ripple on the water is no thing: his own oars' rings held the boat, BUG-382)
                 scene.add(ring);
                 return { mesh: ring, age: 0, maxAge: 1.4, active: false };
@@ -1020,7 +1020,7 @@ function vehicleRideFrame(now) {
                 const k = r.age / r.maxAge;
                 r.mesh.visible = true;
                 r.mesh.scale.setScalar(1 + k * 2.2);
-                r.mesh.material.opacity = 0.28 * (1 - k);
+                r.mesh.material.opacity = 0.28 * Math.min(1, k * 6) * (1 - k);   // (it comes up out of the water, not all at once)
               }
             }
           }
@@ -1739,6 +1739,12 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       await vehWaitClimbedOut();
       // (seated: he is in the seat already, left there by a drive with stayIn: no walking up to it, no climbing in)
       const seated = Boolean(opts && opts.seated && state.riding === v.id);
+      if (type.kind === 'scooter' && !seated && !state.riding && v.plugged && typeof scooterCableTo === 'function') {
+        state.moodTitle = 'Unplugging the e-scooter';
+        renderAllUI();
+        if (!(await scooterCableTo(v, false))) return keloCantReach(v);
+        if (state.riding) return false;
+      }
       if (type.kind === 'scooter' && !seated && !state.riding && typeof scooterRollOut === 'function' && Math.hypot(v.x - SCOOTER_DOCK.x, v.z - SCOOTER_DOCK.z) < 0.4) {
         state.moodTitle = 'Walking to the e-scooter';   // (it is wheeled off once he stands by it: js/escooter.js)
         renderAllUI();
@@ -2004,6 +2010,8 @@ async function scooterRideHome(v, label) {
       const near = p => Math.hypot(v.x - p.x, v.z - p.z) <= 6;
       if (Math.hypot(v.x - SCOOTER_DOCK.x, v.z - SCOOTER_DOCK.z) > 4) for (const e of [0, 2.5, -2.5]) { await driveVehicle(v, { x: behind.x + e, z: behind.z }, label); if (near(behind) || state.riding || v.broken) break; }
       if (!near(behind) || !(await keloWalkUpTo(v)) || !(await scooterWheelIn(v))) return false;
+      // (and its cable in by hand, js/escooter.js)
+      if (typeof scooterCableTo === 'function') { state.moodTitle = 'Plugging the e-scooter in'; if (!(await scooterCableTo(v, true))) return false; }
       v.plugged = true;
       scooterDockShow(v);
       renderVehicles3D();
@@ -2072,7 +2080,9 @@ async function travelTo(target, label) {
       const usable = v => !v.broken && (typeof readyToOperate !== 'function' || readyToOperate(v.name, v, { quiet: true })) && (typeof safeToFly !== 'function' || safeToFly(v))
         && (v.kind !== 'scooter' || typeof scooterRangeOk !== 'function' || scooterRangeOk(v, target)) // charge for there and back to the dock
         && (typeof canDriveThere !== 'function' || canDriveThere(v, target)); // its terrain all the way (js/trips.js)
-      const ride = dist > 14 && (state.vehicles.find(v => v.kind === 'scooter' && usable(v))
+      // (both arms full of something big: on foot, a printer is not carried on a scooter)
+      const full = typeof carriedObject !== 'undefined' && carriedObject && carriedObject.userData.onFoot;
+      const ride = dist > 14 && !full && (state.vehicles.find(v => v.kind === 'scooter' && usable(v))
         // (not one that stands further off than where he is going: he walked 110 u to the helicopter to throw an umbrella away 47 u from him)
         || state.vehicles.find(v => v.kind === 'air' && Math.hypot(v.x - state.botPos.x, v.z - state.botPos.z) < dist * 0.7 && usable(v))
         || state.vehicles.find(v => v.kind === 'bike' && usable(v))

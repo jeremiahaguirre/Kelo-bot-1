@@ -212,12 +212,12 @@ async function goFishing(originLabel = 'Gone Fishing') {
         renderAllUI();
         if (!(await walkThere(spot, 'the lake edge'))) return false;
         pastimeFace(spot.x, spot.z + 5);
-        // The rod out of its stand beside him, then it rides with him at his hip; the fishing clips swing it (cast, wait, reel) and
+        // The rod out of its stand beside him, then it rides with him before his hip, where both his hands reach it (at his side the left one stayed 23 cm short); the fishing clips swing it (cast, wait, reel) and
         // his hands hold its grip (js/kelo-clips.js, the hand IK in js/kelo-ik.js)
         const stand = buildRodStand3D();
         rod = stand ? stand.userData.rod : pastimeRod();
         const rodHands = { l: new THREE.Vector3(), r: new THREE.Vector3() };
-        fishReach = () => (rod.parent ? { r: rod.localToWorld(rodHands.r.set(0, 0.12, 0)), l: rod.localToWorld(rodHands.l.set(0, 0.42, 0)) } : null);
+        fishReach = () => (rod.parent ? { r: rod.localToWorld(rodHands.r.set(0, 0.1, 0)), l: rod.localToWorld(rodHands.l.set(0, 0.34, 0)) } : null);
         if (typeof setKeloReach === 'function') setKeloReach(fishReach);
         const rodBack = async () => {   // (back in its stand; the line in, the clips let go of it first)
           if (!stand || rod.parent !== keloGroup) return;
@@ -225,7 +225,7 @@ async function goFishing(originLabel = 'Gone Fishing') {
           await pastimeRodMove(rod, stand, [0, ROD_STAND.h, 0], ROD_STAND.lean);
         };
         if (stand) { state.moodTitle = 'Taking the rod out of its stand'; renderAllUI(); await pastimeWait(900); }   // (his hands on it before it moves)
-        await pastimeRodMove(rod, keloGroup, [0.45, 1.0, 0.35], 0.55);
+        await pastimeRodMove(rod, keloGroup, [0.2, 1.0, 0.28], 0.55);
         if (typeof keloDoing === 'function') keloDoing('fish', { rod });
         scene.add(props);
         const bobber = pastimeBobberMesh();
@@ -1114,12 +1114,12 @@ function updatePastimes(t) {
       if (typeof keloGroup !== 'undefined' && keloGroup && swim.active) {
         if (!pastimeRipple) {
           pastimeRipple = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.62, 24), new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false }));
-          pastimeRipple.rotation.x = -Math.PI / 2;
+          pastimeRipple.rotation.x = -Math.PI / 2; pastimeRipple.userData.popOk = 'a ring round him in the water, drawn faint to nothing at both ends';
           scene.add(pastimeRipple);
         }
         if (!pastimeWake) {
           pastimeWake = new THREE.Mesh(new THREE.RingGeometry(0.32, 0.44, 20), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false }));
-          pastimeWake.rotation.x = -Math.PI / 2;
+          pastimeWake.rotation.x = -Math.PI / 2; pastimeWake.userData.popOk = pastimeRipple.userData.popOk;
           scene.add(pastimeWake);
         }
         const rate = state.isWalking ? 1.25 : 0.7;
@@ -1128,11 +1128,11 @@ function updatePastimes(t) {
         pastimeRipple.visible = true;
         pastimeRipple.position.set(state.botPos.x, WATER_LEVEL + 0.02, state.botPos.z);
         pastimeRipple.scale.setScalar(1 + k1 * (state.isWalking ? 1.3 : 0.85));
-        pastimeRipple.material.opacity = (0.42 * swim.k) * (1 - k1);
+        pastimeRipple.material.opacity = (0.42 * swim.k) * Math.min(1, k1 * 6) * (1 - k1);
         pastimeWake.visible = true;
         pastimeWake.position.set(state.botPos.x, WATER_LEVEL + 0.02, state.botPos.z);
         pastimeWake.scale.setScalar(1 + k2 * (state.isWalking ? 1.2 : 0.75));
-        pastimeWake.material.opacity = (0.32 * swim.k) * (1 - k2);
+        pastimeWake.material.opacity = (0.32 * swim.k) * Math.min(1, k2 * 6) * (1 - k2);
       } else {
         if (pastimeRipple) pastimeRipple.visible = false;
         if (pastimeWake) pastimeWake.visible = false;

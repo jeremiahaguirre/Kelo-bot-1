@@ -479,10 +479,10 @@ async function amDoor(ctx, u, open) {
       if (obj) delete obj.userData.armHold;
     }
 // Where it comes out of the printer, in the printer's space
-function amOutAt(key, u) {
+function amOutAt(key, u, inner = null) {
       const o = AM_OUT[key] || {};
       if (o.at === 'chamber' && u.chamber) return u.chamber.position.clone();
-      if (o.at === 'unit' && u.unit) return u.unit.position.clone().add(new THREE.Vector3(0, 0.45, 0));
+      if (o.at === 'unit' && u.unit) { u.unit.updateWorldMatrix(true, false); const at = u.unit.localToWorld(new THREE.Vector3(0, 0.67, 0)), own = inner || u.unit.parent; own.updateWorldMatrix(true, false); return own.worldToLocal(at); }   // (where the unit stands now, left in the aisle too: its place in the building taken for one in the printer, the part came from 18 m away)
       if (o.at === 'tray' && u.tray) return u.tray.position.clone().add(new THREE.Vector3(0, 0.012, AM_TRAY_Z));
       const p = u.plate || { y: 0.5 };
       return new THREE.Vector3(p.x || 0, p.y || 0.5, p.z || 0);
@@ -554,12 +554,16 @@ async function amBigCollect(ctx, title, key, name, size = 0.14) {
         if (pk) { u.unit.updateMatrixWorld(true); const e = u.unit.localToWorld(new THREE.Vector3(1, 0, 0)).sub(u.unit.localToWorld(new THREE.Vector3(0, 0, 0))); const ed = G.worldToLocal(e.add(G.getWorldPosition(new THREE.Vector3()))); lx = (ed.x * pk.d.x + ed.z * pk.d.z > 0 ? -1 : 1) * 0.17; }
         piece.position.copy(G.worldToLocal(u.unit.localToWorld(new THREE.Vector3(lx, 0.67, 0))));
       } else {
-        piece.position.copy(amOutAt(key, u));
+        piece.position.copy(amOutAt(key, u, inner));
         inner.add(piece);
+        // (the print lying on the tray is this very part: it goes as he comes to take it, not while he puts his gloves on)
+        const lay = u.tray && u.tray.getObjectByName('amTrayDone'); if (lay) lay.parent.remove(lay);
       }
       if (key !== 'mjf' && u.doorTurn) { ctx.say(key === 'polyjet' ? 'Lifting the lid' : 'Opening the chamber door'); await amDoor(ctx, u, true); }
       ctx.say(key === 'mjf' ? 'Digging the part out of the build unit' : key === 'polyjet' ? 'Taking the part off the tray' : 'Lifting it out');
       if (key !== 'mjf') await wshStepIn(ctx, key);
+      // (it comes up out of the powder in the unit, not onto it from nowhere)
+      if (key === 'mjf') { const y1 = piece.position.y, y0 = y1 - 0.45 * (parked ? 1.6 : 0.6); piece.userData.popOk = 'dug up out of its powder'; await ctx.animate(900, k => { piece.position.y = y0 + (y1 - y0) * k * k * (3 - 2 * k); }); }
       await ctx.wait(400);
       await wshTake(piece);
       if (piece.parent) piece.parent.remove(piece);
@@ -621,7 +625,7 @@ async function amPushUnit(ctx, unit, lx, lz, fx, fz, mode = 'tow', opts = {}) {
       const free = wshHands(() => {
         if (follow && rolling) follow();
         unit.updateMatrixWorld(true);
-        return mode === 'tow' ? { l: null, r: unit.localToWorld(H.set(0.1, 0.55, 0.245)) }
+        return mode === 'tow' ? wshPair(unit.localToWorld(H.set(-0.1, 0.55, 0.245)), unit.localToWorld(B.set(0.1, 0.55, 0.245)))
           : { l: unit.localToWorld(H.set(-0.15, 0.5, -0.24)), r: unit.localToWorld(B.set(0.15, 0.5, -0.24)) };
       });
       // tow: his track, starting at the unit (it rolls where he walked); push: its planned way, him on it behind it
@@ -656,7 +660,7 @@ async function amPushUnit(ctx, unit, lx, lz, fx, fz, mode = 'tow', opts = {}) {
         // (turned by its handle: square to his hand, as it rolls)
         if (Math.hypot(k.x - p.x, k.z - p.z) > 0.05) unit.rotation.y = want;
       };
-      const iv = setInterval(follow, 16);
+      const iv = setInterval(follow, 16), faced = mode === 'tow' ? amFacing(unit) : () => {};
       try {
         await ctx.wait(400);
         await amWalkLegs(ctx, mine);
@@ -667,8 +671,16 @@ async function amPushUnit(ctx, unit, lx, lz, fx, fz, mode = 'tow', opts = {}) {
         const r0 = unit.rotation.y, k = kelo(), want = Math.atan2(k.x - unit.position.x, k.z - unit.position.z) + (mode === 'tow' ? 0 : Math.PI);
         const dr = Math.atan2(Math.sin(want - r0), Math.cos(want - r0));
         await ctx.animate(600, e => { unit.rotation.y = r0 + dr * e * e * (3 - 2 * e); });
-      } finally { clearInterval(iv); free(); }
+      } finally { clearInterval(iv); faced(); free(); }
       return true;
+    }
+// He faces the unit he pulls and walks backward with it, as with the hoist (js/garagehall.js): looking ahead his arm reached
+// back to it and stayed 25 cm short of its handle
+function amFacing(unit) {
+      if (typeof indoorTrip === 'undefined' || !indoorTrip.active) return () => {};
+      const w = new THREE.Vector3(), f = () => { unit.getWorldPosition(w); return Math.atan2(w.x - keloGroup.position.x, w.z - keloGroup.position.z); };
+      indoorTrip.faceFn = f; indoorTrip.back = true;
+      return () => { if (indoorTrip.faceFn === f) { indoorTrip.faceFn = null; indoorTrip.back = false; } };
     }
 // The point at arc length s along a line of points (clamped to its ends)
 function amAlong(pts, s) {
@@ -767,13 +779,17 @@ async function amUnitToStation(ctx, unit) {
       const c = ok ? amGroup(ctx).worldToLocal(unit.getWorldPosition(new THREE.Vector3())) : null;
       // (no clear way round it to push it in: it is unpacked where it stands, out in the aisle)
       if (ok && !spot.aisle) ctx.say('Going round the build unit');
-      if (ok && !spot.aisle && await amWalkRound(ctx, c, { x: c.x + ez.x * S.L, z: c.z + ez.z * S.L }, S.R, false)) {
-        ctx.say('Pushing the build unit in beside the station');
-        if (ctx.face) ctx.face(c.x, c.z);
-        ok = await amPushUnit(ctx, unit, spot.x + ez.x * S.L, spot.z + ez.z * S.L, spot.x, spot.z, 'push');
-        unit.userData.amAisle = ez;   // (the way out of its spot, for amUnitHome)
-        // (round its side to its front, between it and the aisle, to unpack it)
-        if (ok) { const u1 = amGroup(ctx).worldToLocal(unit.getWorldPosition(new THREE.Vector3())); await amWalkRound(ctx, u1, { x: u1.x + ez.x * S.L, z: u1.z + ez.z * S.L }, S.R); }
+      // (square to the station, then in by its own outline: the way planned with a circle round it for the turns is wider than the gap, and
+      // he said there was no room)
+      if (ok && !spot.aisle) {
+        await amTurnUnit(ctx, unit, a, a + Math.PI);
+        const u0 = { x: unit.position.x, z: unit.position.z };
+        if (await amWalkRound(ctx, u0, { x: u0.x + ez.x * (S.hd + AM_SIDE_GAP), z: u0.z + ez.z * (S.hd + AM_SIDE_GAP) }, S.R, false)) {
+          ctx.say('Pushing the build unit in beside the station');
+          if (ctx.face) ctx.face(u0.x, u0.z);
+          if (await amSlideUnit(ctx, unit, spot, 'push', S.hd)) unit.userData.amAisle = ez;   // (the way out of its spot, for amUnitHome)
+          else ctx.say('Unpacking it here in the aisle');
+        }
       }
       // (he turns to it, to unpack it)
       const cu = unit.position;
@@ -837,8 +853,9 @@ function amStationSpot(ctx, def, S = { hw: 0.25, hd: 0.225, half: 0.34 }, near =
       const ends = [1, -1].sort((p, q) => near ? Math.hypot(def.at.x + ex.x * p * w / 2 - near.x, def.at.z + ex.z * p * w / 2 - near.z) - Math.hypot(def.at.x + ex.x * q * w / 2 - near.x, def.at.z + ex.z * q * w / 2 - near.z) : 0);
       const at = (t, b) => ({ x: def.at.x + ex.x * t + ez.x * b, z: def.at.z + ex.z * t + ez.z * b });
       // (its long side across the gap)
-      for (const sd of [1, -1]) {
-        const p = at(sd * (w / 2 + S.hw + 0.05), d / 2 - S.hd);
+      // (a hand's breadth off the station where there is that much room: 3 cm each side, it never went in as he pushed)
+      for (const gap of [0.25, 0.05]) for (const sd of [1, -1]) {
+        const p = at(sd * (w / 2 + S.hw + gap), d / 2 - S.hd);
         if (amRoomAt(things, amRectOf(p.x, p.z, a, S.hw, S.hd), self) >= AM_ROOM) return p;
       }
       // (turned: its own x along the row's depth; the middle of the room there, found along the end)
@@ -921,12 +938,11 @@ async function amSlideUnit(ctx, unit, to, mode = 'push', ext = 0.5, room = true)
       if (away > 0.6 && ctx.walk) await ctx.walk(start.x, start.z);
       if (away > 0.05) await amWalkLegs(ctx, [start]);
       if (ctx.face) ctx.face(c0.x, c0.z);
-      const F = new THREE.Vector3(), H = new THREE.Vector3(), B = new THREE.Vector3(), sx = -d.z, sz = d.x;
+      const H = new THREE.Vector3(), B = new THREE.Vector3(), sx = -d.z, sz = d.x;
       const hands = () => {
         // (the end toward him, at his hands' height on it)
         const y = unit.position.y + 0.5 * unit.scale.y, fx = unit.position.x + d.x * sg * ext, fz = unit.position.z + d.z * sg * ext;
-        if (mode === 'pull') return { l: null, r: G.localToWorld(F.set(fx, y, fz)) };
-        return { l: G.localToWorld(H.set(fx + sx * 0.18, y, fz + sz * 0.18)), r: G.localToWorld(B.set(fx - sx * 0.18, y, fz - sz * 0.18)) };
+        return wshPair(G.localToWorld(H.set(fx + sx * 0.18, y, fz + sz * 0.18)), G.localToWorld(B.set(fx - sx * 0.18, y, fz - sz * 0.18)));
       };
       // (it rolls as far along as he has come: never back, never past its spot; moved in each frame's hand pass, after
       // his step and before the frame is drawn, and on a timer)
@@ -936,14 +952,14 @@ async function amSlideUnit(ctx, unit, to, mode = 'push', ext = 0.5, room = true)
         at = s; unit.position.x = c0.x + d.x * s; unit.position.z = c0.z + d.z * s;
       };
       const free = wshHands(() => { follow(); return hands(); });
-      const iv = setInterval(follow, 16);
+      const iv = setInterval(follow, 16), faced = mode === 'pull' ? amFacing(unit) : () => {};
       try {
         await ctx.wait(300);
         await amWalkLegs(ctx, [end]);
         clearInterval(iv);
         follow(); at = L;
         unit.position.x = to.x; unit.position.z = to.z;
-      } finally { clearInterval(iv); free(); }
+      } finally { clearInterval(iv); faced(); free(); }
       return true;
     }
 // The parked unit for the walks planned in the building (northBuildingSite's obstacles): its outline as walking circles
@@ -1164,6 +1180,7 @@ function amBenchStop({ clip = false, size = 0.14 } = {}) {
           const piece = amMark(amPieceLike(carriedObject, bench), name);
           piece.position.set(0.12, 0.98, 0.2);
           bench.add(piece);
+          placeProduct(piece);
           ctx.say('Setting it down on the bench');
           await wshPut(piece);
           await nitrileDone(ctx, 'printbench');
@@ -1238,7 +1255,7 @@ function wsPuff(u, color, t) {
       u.puffLastT = t;
       if (u.puffs.length < 10 && Math.random() < 1 - Math.pow(0.5, dt * 60)) {
         const p = mmSphere(root.parent, 0.02 + Math.random() * 0.02, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.7, depthWrite: false }), root.position.x, root.position.y - 0.15, root.position.z);
-        p.userData.born = t;
+        p.userData.born = t; p.userData.popOk = 'a puff of powder or water at a station';
         u.puffs.push(p);
       }
       u.puffs = u.puffs.filter(p => {
@@ -1670,7 +1687,7 @@ registerWorkshopMachine({
       ],
       collect: async (ctx, title) => {
         const u = ctx.model && ctx.model.userData;
-        if (u && u.tray) { const old = u.tray.getObjectByName('amTrayPart'); if (old) u.tray.remove(old); wsGlowSet(u.lamp, 0); }
+        if (u && u.tray) { const old = u.tray.getObjectByName('amTrayPart'); if (old) old.name = 'amTrayDone'; wsGlowSet(u.lamp, 0); }
         await amBigCollect(ctx, title, key, name, 0.22);
       },
       cleanup: wshLetGo,
@@ -1931,6 +1948,7 @@ registerWorkshopMachine({
               piece = amMark(amPieceLike(carriedObject, bench), name);
               piece.position.set(0.12, 0.98, 0.2);
               bench.add(piece);
+              placeProduct(piece);
               ctx.say('Setting the block down on the bench');
               await wshPut(piece);
             }
@@ -1968,8 +1986,8 @@ if (typeof PRINTER_SPOT !== 'undefined' && typeof PRINTER_STAND !== 'undefined')
 
 if (typeof buildPrinterStation3D === 'function') {
   const basePrinterStation = buildPrinterStation3D;
-  buildPrinterStation3D = function () {
-    basePrinterStation();
+  buildPrinterStation3D = function (bare) {
+    basePrinterStation(bare);
     // Standing on the Workshop floor, facing the aisle he works from
     if (printerGroup && !printerGroup.userData.inWorkshop) {
       printerGroup.userData.inWorkshop = true;
@@ -1979,29 +1997,52 @@ if (typeof buildPrinterStation3D === 'function') {
   };
 }
 
+// (its bench stands there before he comes in with it: put there while nobody is near)
+if (typeof perfEvery === 'function') perfEvery(5000, () => {
+  if (!printerName() || printerState().setUp || typeof camera === 'undefined' || !camera || typeof keloGroup === 'undefined' || !keloGroup) return;
+  // (called away before it was set up, or the page was closed: he goes on with it)
+  if (!setUpPrinter.at || Date.now() - setUpPrinter.at > 90000) { doWhenFree(() => setUpPrinter('Setting Up the 3D Printer'), { key: 'printer-setup' }); setUpPrinter.at = Date.now(); }
+  if (!printerGroup && [camera, keloGroup].every(o => Math.hypot(o.position.x - PRINTER_SPOT.x, o.position.z - PRINTER_SPOT.z) > 22)) buildPrinterStation3D(true);
+});
+
+let printerBenchCtx = null;   // (the stop's, while he is at the bench)
 // Run one of printer.js's own errands (setting it up, a print) inside the Workshop
-function printerErrandInWorkshop(base, args, after) {
+async function printerErrandInWorkshop(base, args, after) {
       if (typeof goIntoWorkshop !== 'function' || workshopTrip.active || typeof wsGroup === 'undefined' || !wsGroup) return base(...args);
       if (state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return Promise.resolve(false);
-      let result = false;
+      let result = false, inside = false;
+      // (at work from the first step there: something else had taken him on the way, with the printer in his arms)
+      state.isPracticing = true;
       return goIntoWorkshop({
         stops: [{
           stand: { x: PRINTER_BAY.x, z: PRINTER_BAY.standZ },
           act: async ctx => {
             ctx.face(PRINTER_BAY.x, PRINTER_BAY.z);
+            printerBenchCtx = ctx; inside = true;
+            state.isPracticing = false;   // (the errand marks him itself)
             const run = base(...args);
             if (after) after('start');
-            result = await run;
+            try { result = await run; } finally { printerBenchCtx = null; }
             if (after) after('end', result);
             return result !== false;
           }
         }]
-      }).then(() => result);
+      }).finally(() => { if (!inside) state.isPracticing = false; }).then(() => result);
     }
 
 if (typeof setUpPrinter === 'function') {
   const baseSetUpPrinter = setUpPrinter;
-  setUpPrinter = function (originLabel) {
+  setUpPrinter = async function (originLabel) {
+    if (!printerName() || printerState().setUp || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
+    // (in his arms already, or from where he laid it down, or off its shelf: never a new one at the bench)
+    if (!printerInArms() && typeof holdJobTool === 'function') {
+      state.isPracticing = true;
+      try { if (!(await holdJobTool(PRINTER_RE, 'normal')) || !printerInArms()) return false; } finally { state.isPracticing = false; }
+      printerKeep(printerName());
+    }
+    state.moodTitle = 'Carrying his new 3D printer to the Workshop';
+    state.speechBubble = 'A 3D printer! It gets its own bench in my Workshop.';
+    if (typeof renderAllUI === 'function') renderAllUI();
     return printerErrandInWorkshop(baseSetUpPrinter, [originLabel], (phase) => {
       if (phase === 'start') {
         state.customPlaceName = 'the printer bench in his Workshop';

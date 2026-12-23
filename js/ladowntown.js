@@ -1266,7 +1266,7 @@ async function laCoffee(W) {
       if (!walletSpend(4.5, 'Coffee (Café Solana)', 'la-food')) return;
       const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.05, 0.12, 10), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 }));
       cup.scale.setScalar(1.6);
-      if (typeof setCarriedObject === 'function') setCarriedObject(cup, 0, { from: new THREE.Vector3(C.counter.x + LA_ORIGIN.x, 1.1, C.counter.z + LA_ORIGIN.z) });
+      await laTake(cup, new THREE.Vector3(C.counter.x + LA_ORIGIN.x, 1.1, C.counter.z + LA_ORIGIN.z), { served: true });
       const tb = C.tables[Math.floor(Math.random() * C.tables.length)];
       await laWalkLocal([{ x: C.door.x, z: C.door.z }, { x: tb.x - 1.0, z: tb.z - 1.4 }]);
       laFace(0);

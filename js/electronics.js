@@ -74,6 +74,8 @@ function elBenchModel() {
       for (let i = 0; i < 3; i++) sheets.push(mmBox(g, 0.24, 0.004, 0.16, 'glass', EL_SPOT.acrylic[0], EL_TOP + i * 0.004, EL_SPOT.acrylic[1]));
       g.userData.blanks = blanks;
       g.userData.sheets = sheets;
+      // (as many as his supply has left, js/realplaces.js)
+      g.userData.stacks = { blanks: placeStack('pcbs', /FR-?4|copper-clad|circuit board/i, blanks), sheets: placeStack('acrylic', /acrylic/i, sheets) };
       wshBenchTool(g, 'soldering-iron', { tip: [0.42, EL_TOP + 0.013, 0.36], dir: [-1, 0, 0.1] });
       wshBenchTool(g, 'precision-driver', { tip: [0.42, EL_TOP + 0.012, 0.52], dir: [-1, 0, 0] });
       elBenchProp(g, 'laptop', EL_DESK.laptop);
@@ -483,12 +485,11 @@ e2({
       title: 'Milling a prototype circuit board', product: name,
       stops: [
         { floor: 2, key: 'esd', act: async ctx => { await elTakeFromStack(ctx, 'blanks', 'Taking a copper-clad blank from the bench'); return true; } },
-        { floor: 2, key, act: async ctx => { await pcbMillStep(ctx); return true; } },
-        { floor: 2, key: 'esd', act: async ctx => { await elFetchBoard(ctx); await elBackToStand(ctx); const b = await elSetOnBench(ctx, 'out', 'Laying the new board on the bench', elFindBoard()); if (b) b.userData.elBoard = false; return true; } }
-      ],
+        { floor: 2, key, act: async ctx => { await pcbMillStep(ctx); return true; } }
+      ],   // (the new board goes home in his hands: js/realplaces.js)
       collect: (ctx, title) => elCollect(ctx, title, 'pcbmill'),
       cleanup: wshLetGo,
-      finish: () => { addMadeThing(name, 'PCB mill', { emoji: '🟩' }); machineSkill(key, 6); }
+      finish: () => { const b = elFindBoard(); if (b && !b.visible && b.parent === (wsModels.pcbmill && wsModels.pcbmill.userData.inner)) b.parent.remove(b); addMadeThing(name, 'PCB mill', { emoji: '🟩' }); machineSkill(key, 6); }
     };
   }
 });
@@ -504,8 +505,7 @@ e2({
       title: `Laser cutting ${wsWhat(name)}`, product: name,
       stops: [
         { floor: 2, key: 'esd', act: async ctx => { await elTakeFromStack(ctx, 'sheets', 'Taking an acrylic offcut from the bench'); return true; } },
-        { floor: 2, key, act: async ctx => { await laserStep(ctx, name, { w: 0.2, d: 0.12 }); return true; } },
-        { floor: 2, key: 'esd', act: async ctx => { await elSetOnBench(ctx, 'out', `Laying ${wsWhat(name)} on the bench`); return true; } }
+        { floor: 2, key, act: async ctx => { await laserStep(ctx, name, { w: 0.2, d: 0.12 }); return true; } }
       ],
       cleanup: wshLetGo,
       finish: () => { addMadeThing(name, 'laser cutter', { emoji: '🔴' }); machineSkill(key, 6); }
@@ -663,9 +663,10 @@ async function elFlash(ctx, bench, box) {
 async function elTakeFromStack(ctx, stack, title) {
       const bench = ctx.model;
       ctx.say(title);
-      let top = elStackTop(bench.userData[stack]);
-      if (!top) { (bench.userData[stack] || []).forEach(o => { o.visible = true; }); top = elStackTop(bench.userData[stack]); }
+      const S = bench.userData.stacks && bench.userData.stacks[stack];
+      const top = S ? await placeStackReady(ctx, S, stack === 'sheets' ? 'New acrylic onto the bench' : 'New blanks onto the bench', () => elBackToStand(ctx)) : elStackTop(bench.userData[stack]);
       if (!top) return false;
+      ctx.say(title);
       const ok = await wshTake(top);
       if (ok && carriedObject) carriedObject.userData.elStock = stack;
       return ok;
@@ -1049,7 +1050,7 @@ registerWorkshopMachine({
           const bench = ctx.model;
           const box = elEnclosure(sla ? 'greyResin' : 'orange');
           box.userData.elBox = true;
-          await elSetOnBench(ctx, 'box', 'Setting the enclosure down', box);
+          await elSetOnBench(ctx, 'box', 'Setting the enclosure down', placeProduct(box));
           await elStrap(ctx, true);
           const b = board(), panel = EL_ON_BENCH.panel;
           const iron = bench.userData.wshTools && bench.userData.wshTools['soldering-iron'];

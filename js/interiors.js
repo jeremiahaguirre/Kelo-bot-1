@@ -961,20 +961,18 @@ async function interiorAtMailbox(v, S, room) {
       const boxOut = (doorAt.x - indoorTrip.pos.x) * Math.sin(f) + (doorAt.z - indoorTrip.pos.z) * Math.cos(f);
       indoorTrip.pose = () => reachPose(boxY - indoorTrip.pos.y, boxOut);
       await tripPause(500);
+      // A letter waiting in the box, or the slip that says his parcel is on the pick-up table outside (it is in there before he opens it)
+      const mail = (state.mailbox || [])[0], M = interiorMaterials(), fg = room.furniture || room.root;
+      const item = mail ? mail.kind === 'message' ? intBox(fg, 0.02, 0.14, 0.2, M.white, at.x, at.y, at.z) : intBox(fg, 0.008, 0.09, 0.16, M.white, at.x, at.y, at.z) : null;
+      if (item) { item.userData.popOk = 'in the closed box'; v.temps.push(item); }
       await swing(-1.75, 650);
-      const mail = (state.mailbox || [])[0];
       if (mail) {
-        // A letter or a little parcel waiting in the box (the real thing is on the pick-up table outside)
-        const M = interiorMaterials();
-        const fg = room.furniture || room.root;
-        const item = mail.kind === 'message' ? intBox(fg, 0.02, 0.14, 0.2, M.white, at.x, at.y, at.z) : intBox(fg, 0.16, 0.13, 0.18, M.kraft, at.x, at.y - 0.06, at.z);
-        v.temps.push(item);
         await tripPause(500);
-        // His left hand is in the box: it closes on the parcel and takes it out with him; it stays in his
-        // hand until the post office hands him the real thing (js/kelo-handoff.js)
+        // His left hand is in the box: it closes on it and takes it out with him; it stays in his hand until
+        // he has the thing itself (js/kelo-handoff.js)
         if (typeof keloHandoffHoldInHand === 'function') {
           v.temps.splice(v.temps.indexOf(item), 1);
-          keloHandoffHoldInHand(item, keloLeftHand);
+          delete item.userData.popOk; keloHandoffHoldInHand(item, keloLeftHand);
           await tripPause(400);
         } else item.visible = false;
       } else {

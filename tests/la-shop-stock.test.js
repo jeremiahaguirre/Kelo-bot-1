@@ -104,6 +104,35 @@ describe('Pacific Surf Co.: real boards, wetsuits, tees and wax', () => {
   });
 });
 
+describe('Coastal Beach Gear: every thing he can buy stands there as the real thing', () => {
+  const S = buildShop('laBeachGear(W, 0, 0, 22, 28)');
+  const file = { ball: 'beach-ball', bucket: 'sand-bucket', towel: 'beach-towel', cooler: 'cooler', umbrella: 'rolled-beach-umbrella', shades: 'mirror-sunglasses', cap: 'ball-cap', visor: 'sun-visor' };
+  const sz = {}; for (const k in file) sz[k] = glbSize(file[k] + '.glb');
+  // a slot's box in the shop's frame
+  const box = s => { const c = Math.abs(Math.cos(s.ry)), n = Math.abs(Math.sin(s.ry)), z = sz[s.kind], w = (z.size[0] * c + z.size[2] * n) * U / 2, d = (z.size[0] * n + z.size[2] * c) * U / 2, mx = (z.min[0] + z.max[0]) / 2 * U, mz = (z.min[2] + z.max[2]) / 2 * U, x = s.x + mx * Math.cos(s.ry) + mz * Math.sin(s.ry), zz = s.z - mx * Math.sin(s.ry) + mz * Math.cos(s.ry); return { s, x0: x - w, x1: x + w, y0: s.y + z.min[1] * U, y1: s.y + z.max[1] * U, z0: zz - d, z1: zz + d }; };
+
+  it('each has a shelf he goes to, in his reach', () => {
+    assert.equal(S.catalog.length, 8);
+    S.catalog.forEach(it => {
+      const spot = S.browse.find(b => b.items.includes(it.id)), mine = S.slots.filter(s => s.id === it.id);
+      assert.ok(spot && mine.length > 2, `${it.id}: on show`);
+      assert.ok(Math.min(...mine.map(s => Math.hypot(s.x - spot.reach.x, s.z - spot.reach.z))) < 0.2, `${it.id}: one right where he reaches`);
+      assert.ok(spot.reach.y < REACH, `${it.id}: ${spot.reach.y} under ${REACH}`);
+      assert.ok(Math.hypot(spot.x - spot.reach.x, spot.z - spot.reach.z) < 1.7, `${it.id}: an arm and a lean from him`);
+    });
+  });
+  it('nothing stands in anything else, hangs over a lip or floats', () => {
+    const b = S.slots.filter(s => sz[s.kind]).map(box), e = 0.006, tops = [0.32, 1.12, 1.92, 0.06];
+    for (let i = 0; i < b.length; i++) {
+      const p = b[i];
+      if (p.s.rack === 'shelf') { const dx = Math.sign(p.s.x) * 4; assert.ok(Math.min(Math.abs(p.x0 - dx), Math.abs(p.x1 - dx)) > 0.039 && Math.max(Math.abs(p.x0 - dx), Math.abs(p.x1 - dx)) < 0.95, `${p.s.id}: on its shelf ${(p.x0 - dx).toFixed(2)} to ${(p.x1 - dx).toFixed(2)}`); assert.ok(p.z1 < -7.8 && p.z0 > -17.2, `${p.s.id}: between the gondola's ends`); }
+      assert.ok(tops.some(t => Math.abs(p.y0 - t) < 0.02) || (p.s.kind === 'towel' && tops.some(t => Math.abs(p.y0 - t - 0.222) < 0.02)), `${p.s.id}: ${p.y0.toFixed(3)} stands on something`);
+      for (let j = 0; j < i; j++) { const q = b[j]; if (p.s.kind === 'towel' && q.s.kind === 'towel') { assert.ok(Math.hypot(p.s.x - q.s.x, p.s.y - q.s.y) > 0.25 || Math.abs(p.s.z - q.s.z) > 1.24, 'towels side by side'); continue; }
+        assert.ok(p.x1 - e < q.x0 || q.x1 - e < p.x0 || p.y1 - e < q.y0 || q.y1 - e < p.y0 || p.z1 - e < q.z0 || q.z1 - e < p.z0, `${p.s.id} at ${p.s.x.toFixed(2)},${p.s.z.toFixed(2)} stands in ${q.s.id} at ${q.s.x.toFixed(2)},${q.s.z.toFixed(2)}`); }
+    }
+  });
+});
+
 describe('Surfside Bike & Skate: real cruisers to rent, skateboards and helmets to buy', () => {
   const S = buildShop('laBeachBikes(W, 0, 0, 22, 28)');
   const sk = glbSize('skateboard.glb'), hel = glbSize('bike-helmet.glb'), cr = glbSizeNodes('beach-cruiser.glb');

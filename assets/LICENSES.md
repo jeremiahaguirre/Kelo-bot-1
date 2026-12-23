@@ -240,6 +240,9 @@ at real sizes, with plain PBR colours and no textures. Original work for this pr
 | `items/beach-ball.glb` | 18 KB | `beach-ball.py` | CC0 1.0 (original work) | beach ball |
 | `items/cooler.glb` | 6 KB | `cooler.py` | CC0 1.0 (original work) | cooler, ice chest |
 | `items/beach-umbrella.glb` | 9 KB | `beach-umbrella.py` | CC0 1.0 (original work) | beach umbrella, parasol |
+| `items/rolled-beach-umbrella.glb` | 43 KB | `rolled-beach-umbrella.py` | CC0 1.0 (original work) | the striped beach umbrella as sold, rolled up |
+| `items/ice-auger.glb` | 41 KB | `ice-auger.py` | CC0 1.0 (original work) | hand ice auger, 150 mm |
+| `items/mirror-sunglasses.glb` | 30 KB | `mirror-sunglasses.py` | CC0 1.0 (original work) | mirrored sunglasses |
 | `items/sand-bucket.glb` | 15 KB | `sand-bucket.py` | CC0 1.0 (original work) | sand bucket and spade |
 | `items/postcards.glb` | 6 KB | `postcards.py` | CC0 1.0 (original work) | postcards |
 | `items/surf-wax.glb` | 8 KB | `surf-wax.py` | CC0 1.0 (original work) | surf wax |
@@ -320,6 +323,7 @@ at real sizes, with plain PBR colours and no textures. Original work for this pr
 | `items/leather-gloves.glb` | 164 KB | `leather-gloves.py` | CC0 1.0 (original work) | leather work gloves |
 | `items/tig-torch.glb` | 40 KB | `tig-torch.py` | CC0 1.0 (original work) | TIG torch |
 | `items/soft-pretzel.glb` | 42 KB | `soft-pretzel.py` | CC0 1.0 (original work) | soft pretzel |
+| `items/fish-tacos.glb` | 62 KB | `fish-tacos.py` | CC0 1.0 (original work) | two fish tacos in a paper food boat |
 | `items/steel-railing.glb` | 15 KB | `steel-railing.py` | CC0 1.0 (original work) | steel railing section |
 | `items/timber-piling.glb` | 20 KB | `timber-piling.py` | CC0 1.0 (original work) | timber piling |
 | `items/grade-stakes.glb` | 20 KB | `grade-stakes.py` | CC0 1.0 (original work) | bundle of grade stakes |

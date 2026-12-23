@@ -224,13 +224,13 @@ function laDressCrew(W) {
           p.sit.play(); p.sit.weight = 1; if (p.idle) p.idle.weight = 0;
           p.seated = true;
         }
-        fig.visible = false;
+        fig.visible = false; fig.userData.person = p;
         W.group.add(p.root);
         W.crowd.people.push(p);
       };
       const st = W.studio || {};
       (st.casters || []).forEach((c, i) => swap(c, i, true, 0.6));
-      if (st.stage && st.stage.crew) { swap(st.stage.crew.director, 1, true); swap(st.stage.crew.camera, 4); swap(st.stage.crew.boom, 4); }
+      if (st.stage && st.stage.crew) { swap(st.stage.crew.director, 1, true); swap(st.stage.crew.camera, 4); swap(st.stage.crew.boom, 4); swap(st.stage.crew.slate, 1); }
     }
 
 // Each frame: walkers follow their path along the sidewalks; anyone near the camera animates every frame,

@@ -16,16 +16,20 @@ Jeremiah 2026-12-23: "I want the same attention to detail you are giving the ski
 - Paver, crusher, screening plant, kayak, canoe, balloon (wicker is a new surface in js/surfaces.js).
 - BUG-255: js/heavykit.js hvRimGeos, disc and barrel faced inward; every code-drawn wheel had a hole.
 
+## FIRST: the 3 % limit is at risk
+- scripts/vehicle-frame.cjs, the six remade ones filling the view and nothing else drawn (software GL, 2026-12-23, medians of 40 frames, old and new in turns): High 116.7 -> 173.8 ms, Low 103.5 -> 153.9 ms; calls 145 -> 164, triangles with shadows 41,094 -> 145,224. No normal view of the game measured yet: do that first (scripts/perf-areas.cjs leaves drawing out, so not with that one).
+- Not tried yet: fewer casters (only the big shapes of a part throw a shadow), a plain far version past some 25 m (the drawn model is still there, hidden), fewer triangles on Low. Then the next vehicles.
+
 ## Next
 1. Low-loader: its tractor is drawn in code (js/lowloader.js, 42,764 triangles with the trailer, 91 draws). Idea, not tried: a `body` node with its own real tractor in lowloader.glb. Trailer plain, winch and ramps thin.
 2. Roller, tandem roller, helicopter, pickup, dump truck / mixer / grain truck (BUG-254: the cab step hangs in the air; each its own cab), combine, snowmobile, grader. Then a sheet.
 3. The rest: tractors, dozer, excavator (loose grousers), bike (reflector and cranks loose), rowboat (stern and rim thin), LA: sedans, bus, food truck (flat black windows, boxes; the wheels come from code), car carrier, e-bike, scooter. Chore mower and snow blower (assets/models/buildings/chore-*.glb) not looked at yet.
-4. Before READY: frame times, Low, merge main, full gates, old save, build:web, smoke.
+4. Before READY: Low, merge main, full gates, old save, build:web, smoke.
 
 ## Checked
 - Checker old and new alike: quarry, boardwork1 (new part: paver, rollers, grader), board1, board2: 0 touches from these models. boardwork2 (combine, grain truck, snowmobile, helicopter, tractor) never run.
 - Seats, grips, marks and sizes: the vehicle files' tests, 160 of 160.
 
 ## Not verified
-- Frame time at any level; Low; any of them in the running game by eye (pictures are of the model alone on a plate); a real graphics card; phone; old save; full gates; paving with the paver; his hands on the new levers seen live.
+- Frame time in a normal view of the game; Low by eye; any of them in the running game by eye (pictures are of the model alone on a plate); a real graphics card; phone; old save; full gates; paving with the paver; his hands on the new levers seen live.
 - Details beyond the data sheets are estimated (said at the top of each script).

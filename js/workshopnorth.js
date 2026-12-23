@@ -1562,6 +1562,7 @@ function northMachineModel(key) {
       m.rotation.y = ry;
       m.userData.machineKey = key;
       g.userData.machines.add(m);
+      if (typeof machineLook === 'function') { try { machineLook(m, key, def); } catch (e) { console.warn('machine look', key, e); } }   // (js/machinelooks.js)
       wnModels[key] = m;
       if (typeof def.onBuilt === 'function') def.onBuilt(m);
       return m;

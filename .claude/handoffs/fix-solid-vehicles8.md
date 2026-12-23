@@ -23,3 +23,5 @@ Follow GEMINI.md section 3 Blender rules and 4.5 owners.
 - `// fresh` as first line opens a new page. `touch /tmp/q/a.stop` ends it.
 ## Tests
 - 212 affected test files against trial/eightyfourth 45d19cf8, on a905fd6e with the new test: 1919 of 1920; the one was tests/quarry-machines.test.js with the plants' old places written in it, corrected, 5 of 5 after. NOT run: npm test whole, build:web, the 54 trips, LA, an old save in the browser.
+## After the handoff
+- ce952a98486e3eadb3a6c4ac5d2d1db3ea52576f, directly on trial/eightythird 04406850, for part 1: v4d with every landmark, bike to (-10,6). Not VS_GRAIN, not 1bd559a3 (bisected, four builds). onPierFoot is asked for parking only; it changed where the bike starts, and so its way: into a passage 1.5 u wide between two houses, no room to turn in. drvWayRound (js/driving.js): shut for a minute, planned round, twice at most. There in 58 s, High, seeds 7 and 11, and with LA on seed 7; main stops about 15 u short. Affected tests: 59 files, 576 pass. NOT played: the other 53 trips. Every ride that had no room to turn tries a way round now.

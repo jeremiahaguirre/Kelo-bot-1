@@ -94,7 +94,7 @@ function eyeCamHideNear(pos) {
       eyeCamNearHidden.clear();
       if (!keloGroup || !pos) return;
       keloGroup.traverse(o => {
-        if (!o.isMesh || !o.visible || !o.geometry || o.userData.eyeKeep) return;   // (eyeKeep: the welding torch, one thin mesh, js/weldlook.js)
+        if (!o.isMesh || !o.visible || !o.geometry || o.userData.eyeKeep) return;   // (eyeKeep: the welding torch, one thin mesh, and his arm in a welding glove, js/weldlook.js)
         const g = o.geometry;
         if (!g.boundingSphere) g.computeBoundingSphere();
         _eyeSph.copy(g.boundingSphere).applyMatrix4(o.matrixWorld);

@@ -1505,7 +1505,7 @@ async function weldPieceParts(plan, work, beadMs, onProgress, say) {
         // Gun up, the left hand holding the part (his hand is the clamp), two tacks. On the pallet: the gun from its
         // rest on the table, carried back to the piece (its cable reaches from the cart)
         // (a joint under an overhang: a step back, so he looks under it with his arms out in front of him, not with his hands before his eyes)
-        const from = work.pallet ? atPallet : seam.over ? weldUnderStand(seam) : null;
+        let from = work.pallet ? atPallet : seam.over ? weldSeamStand(seam) : null;
         if (from) { await weldWalkTo('fit'); await weldGunUp(info); await weldRodUp(); await weldWalkTo(from); }
         else await weldGunUp(info);
         // (facing the table, -z, his left hand is on the +x side of the part; a wide one he holds by its front)
@@ -1517,6 +1517,7 @@ async function weldPieceParts(plan, work, beadMs, onProgress, say) {
         weldRig.hoodDown = false;
         await weldWait(500);
         await weldRodUp();
+        if (!from) await weldWalkTo(from = weldSeamStand(seam));
         weldSay(`${info.name} welding part ${i + 1} of ${n}`, say);
         await weldRunBead(beadMs / n, u => onProgress((i + u) / n), `${info.name} welding part ${i + 1} of ${n}`);
         // (done with this seam before he walks: still in the welding pose he reached for the pallet's seam from the table, 24 cm off, live)
@@ -1552,7 +1553,9 @@ function weldFootSeam(m, box, under = []) {
       return seam;
     }
 // Where he stands for one under an overhang (studio-local)
-function weldUnderStand(seam) { return { x: WELD_SPOTS.fit.x, z: seam(0.5, new THREE.Vector3()).z - WELD_STUDIO.z + WELD_ARC.under.stand, face: Math.PI, key: 'under' }; }
+// Where he stands to weld a seam: right before it, so that from his own eyes his hands are left and right of it, torch and rod in them (a step
+// to the side his sleeve stood before his hand and the torch seemed to hang beside it)
+function weldSeamStand(seam) { const p = seam(0.5, new THREE.Vector3()); return { x: p.x - WELD_STUDIO.x - 0.04, z: seam.over ? p.z - WELD_STUDIO.z + WELD_ARC.under.stand : WELD_SPOTS.fit.z, face: Math.PI, key: seam.over ? 'under' : 'seam' }; }
 // The front (+z) of a part's outline where keep(y) holds: { x0, x1, front(x) }, or null where it has nothing there
 function weldFootFront(m, keep) {
       const pts = [], v = new THREE.Vector3(), step = o => Math.max(1, Math.floor(o.geometry.attributes.position.count / 4000));
@@ -2058,7 +2061,7 @@ function updateWeldingRigAfterPose(t) {
       if (weldRig.active && keloHead) weldRig.eyeY = keloHead.localToWorld(_weldD.set(0, 0.3, 0.1)).y;   // (as drawn)
       weldRodFrame(dt); weldEasesFrame(dt);
       if (weldRig.holdingGun && weldTool.node) { weldTool.node.updateWorldMatrix(true, false); weldTool.drawn.copy(weldTool.node.matrixWorld); }
-      weldGlovesFrame(dt);
+      weldGlovesFrame(dt); weldSleevesFill();
       Object.values(weldRig.cables).forEach(c => { try { updateWeldCable(c); } catch (e) { c.a = c.b = null; c.mesh.visible = false; } });
       weldHoodFrame(dt);   // (the hood: on its way, up, or down for the arc; js/weldhood.js)
       // Wire door, valve wheel, gauges

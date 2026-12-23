@@ -856,12 +856,11 @@ async function interiorAtComputer(v, S, room) {
 // The cafe: order at the counter (when he came to eat), then sit at the table
 async function interiorAtCafe(v, S, room) {
       const eating = state.customPlaceName === TOWN_LOCATIONS.cafe.building && interiorAnyBusy(['isPracticing']);
-      const food = eating ? String(state.moodTitle || '').replace(/^(Eating|Trying|Curious about)\s+/i, '').trim() : '';
+      const food = eating && typeof mealWanted === 'string' ? mealWanted : '';
       if (eating) {
         await interiorWalk('cafe', [S.order]);
         tripFace(interiorPoint('cafe', S.order.face));
-        const pretty = food ? food.replace(/^an? /i, '') : 'something good';
-        tripMood(`Ordering ${pretty}`.slice(0, 80), `Hi! Could I have ${food || 'something to eat'}, please? And a coffee.`);
+        tripMood(`Ordering ${food || 'something good'}`.slice(0, 80), `Hi! Could I have ${food || 'something to eat'}, please? And a coffee.`);
         indoorTrip.pose = t => interiorWavePose(t);
         await tripPause(1400);
         indoorTrip.pose = null;
@@ -912,11 +911,13 @@ async function interiorAtCafe(v, S, room) {
           v.bites = 0;
           v.lastBite = performance.now();
       };
+      const biteMs = Math.max(1300, (typeof jobMs === 'function' ? jobMs('home.eat.meal') : 0) / 6);
       v.tick = () => {
-        if (v.food && performance.now() - v.lastBite > 1300 && v.bites < 5) {
+        // (over the whole meal: it was a crumb after six seconds)
+        if (v.food && performance.now() - v.lastBite > biteMs && v.bites < 5) {
           v.bites++;
           v.lastBite = performance.now();
-          v.food.scale.setScalar(v.foodScale * (1 - v.bites * 0.15));
+          v.food.scale.setScalar(v.foodScale * (1 - v.bites * 0.12));
         }
       };
       await tripPause(500);

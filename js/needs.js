@@ -180,6 +180,7 @@ async function eatFromTheBed(food, bed, ms) {
         if (typeof carriedObject !== 'undefined' && carriedObject) setCarriedObject(null, 0, { stow: true });
       }
     }
+let mealWanted = '';   // what he is on his way to eat (js/interiors.js orders it: read off the card, he ordered "Off to the cafe for something to eat")
 async function eatSomething(originLabel = 'Hungry') {
       if (state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
       // His own food on the Storehouse shelf comes first, a serving at a time (js/itemuse.js)
@@ -192,6 +193,7 @@ async function eatSomething(originLabel = 'Hungry') {
         const atGarden = ripe.length > 0;
         const food = atGarden ? pick(ripe).name : pick(['a hazelnut croissant', 'a bowl of soup', 'a toasted bagel', 'a slice of peach pie']);
         const bed = atGarden ? gardenBedOf(food) : null, loc = bed ? { building: TOWN_LOCATIONS.garden.building, ...bed.stand } : TOWN_LOCATIONS[atGarden ? 'garden' : 'cafe'];
+        mealWanted = food;
         state.currentLocKey = 'custom';
         state.customPlaceName = loc.building;
         state.targetPos = { x: loc.x, z: loc.z };
@@ -227,6 +229,7 @@ async function eatSomething(originLabel = 'Hungry') {
         renderAllUI();
         return true;
       } finally {
+        mealWanted = '';
         state.isPracticing = false;
       }
     }

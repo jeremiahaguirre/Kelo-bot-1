@@ -30,6 +30,13 @@ describe('a meal in the garden', () => {
     assert.equal(one[0][2], null, 'picked first'); assert.equal(one[1][2], 'eatStand');
     for (let i = 2; i < one.length; i++) assert.ok(one[i][1] < one[i - 1][1], 'smaller');
   });
+  it('in the cafe he orders the food, not what stood on the card', async () => {
+    const { run } = loadBundle();
+    const r = JSON.parse(await run(`(async () => { const out = []; state.gardenPlots.forEach(p => { p.growth = 0; }); storedFoodName = () => null; needsRetryAt.food = 0;
+      state.isBusy = state.isBuilding = state.isPracticing = state.isSleeping = false; renderAllUI = () => {}; walkThere = async () => { out.push(mealWanted, state.moodTitle); return false; };
+      await eatSomething('Hungry'); out.push(mealWanted); return JSON.stringify(out); })()`));
+    assert.match(r[0], /croissant|soup|bagel|pie/); assert.match(r[1], /^Off to the cafe/); assert.equal(r[2], '');
+  });
   it('a build is named with the right article', () => {
     const { run } = loadBundle();
     assert.equal(run(`aThing('okanagan island lighthouse') + ', ' + aThing('bridge')`), 'an okanagan island lighthouse, a bridge');

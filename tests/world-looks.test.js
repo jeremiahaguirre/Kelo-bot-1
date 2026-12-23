@@ -32,3 +32,16 @@ test('LOOK-4: the mirror by the door is drawn only from in front of it, near, an
     [camera, scene] = was; houseMirror.mesh = null; THREE = old; return o;`);
   assert.deepEqual(r, { front: true, away: false, outside: false, far: false });
 });
+test('LOOK-4: the mirror draws of the world outside only what is behind a window it looks out of, and keeps every lamp', () => {
+  ctx.__three = require('three');
+  const r = ask(`const old = THREE, was = [scene, keloGroup]; THREE = __three; scene = new THREE.Scene(); keloGroup = new THREE.Group(); const house = new THREE.Group(); scene.add(house, keloGroup);
+    Object.assign(houseMirror, { m: new THREE.Matrix4(), mesh: { parent: house } }); Object.assign(houseMirrorTmp, { room: new THREE.Box3(), view: new THREE.Frustum(), turn: 0 });
+    const put = (n, x, y, z, s, p = scene) => { const m = new THREE.Mesh(new THREE.BoxGeometry(...s)); m.name = n; m.position.set(HOUSE.x + x, y, HOUSE.z + z); p.add(m); return m; };
+    put('cup', 1, 1.5, 0, [0.2, 0.2, 0.2]); put('ground', 0, -0.5, 0, [200, 0.2, 200]); put('behind the wall', 0, 2, -8, [1, 1, 1]); put('past the back window', -2.1, 3.4, -8, [1, 1, 1]); put('up the street', 0, 2, 20, [1, 1, 1]);
+    const lit = new THREE.Group(); lit.name = 'lamp post'; lit.position.set(HOUSE.x + 0, 0, HOUSE.z + 20); lit.add(new THREE.PointLight()); lit.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1))); scene.add(lit);
+    const names = (ex, ez, tx) => { const c = new THREE.PerspectiveCamera(20, 1 / 3, 0.1, 60); c.position.set(HOUSE.x + ex, 2.9, HOUSE.z + ez); c.lookAt(HOUSE.x + tx, 2.9, HOUSE.z - 3); c.updateMatrixWorld(true); scene.updateMatrixWorld(true); return houseMirrorThings(c).map(o => o.name || o.type); };
+    const o = { wall: names(-0.5, 5, 0.2), window: names(-1.6, 5, -2.1) }; [scene, keloGroup] = was; houseMirror.mesh = null; THREE = old; return o;`);
+  assert.ok(r.wall.includes('cup') && !r.wall.includes('ground') && !r.wall.includes('behind the wall'), r.wall.join());
+  assert.ok(r.wall.includes('PointLight') && !r.wall.includes('lamp post'), 'a dropped post keeps its lamp in the count');
+  assert.ok(r.window.includes('past the back window') && !r.window.includes('up the street') && !r.window.includes('behind the wall'), r.window.join());
+});

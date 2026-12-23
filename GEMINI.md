@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23: Vehicle looks #1 archived (handoff eb6c030), Vehicle looks #2 goes on. The six new vehicles draw 49 % slower when they alone fill the view (High 116.7 -> 173.8 ms, software drawing; triangles with shadows 41k -> 145k): a budget per file, cheap shadows and far versions come before any further vehicle; at most 3 % over the live game in normal views. BUG-255 cured there.
+
 - 2026-12-23 03:16 UTC: CORRECTION on the slowdown: the join trial/seventyfifth is NOT within 3 % of main (Performance #9, quiet, three valid rounds, processor time: High town +5.8 to +11.9 %, Workshop -1.9 to +4.6, north +2.5 to +11.7; Low town +6.5 to +10.7, Workshop -1.0 to +1.6, north +3.8 to +9.0). The good numbers were for fix/solid-world2 alone. Suspect js/vehiclesolid.js; its resting map is joined in trial/seventysixth c5a30f8d (seventyfifth + fix/solid-vehicles fdb9eb72 + BUG-256 + cheaper forklift check), full gates and a new measurement running. Triangles 9 to 14 % over main, mostly roadSurfaces. play-freeze7 costs nothing and stays. A speed number counts only when it was measured on the join that goes live.
 
 - 2026-12-23: trial/seventyfifth e2f11e41 (vehicles, moves, freezes, forklift, gravel shore, slowdown cure), the coordinator's full gates: 3486 pass, 0 fail, 0 skipped; both builds; smoke 161 models, 0 page errors; old save ok. Not in it yet: BUG-256 (fix/solid-world2 ecb5aac5), the resting vehicle map (fix/solid-vehicles), the cheaper forklift check (fix/solid-forklift2).

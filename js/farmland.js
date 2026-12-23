@@ -842,16 +842,18 @@ function farmBuildLane() {
       if (farmLaneMesh) { farmGroup.remove(farmLaneMesh); farmLaneMesh.geometry.dispose(); farmLaneMesh = null; }
       const F = state.farm.land;
       if (F.lane <= 0) return;
-      const segs = farmGravelSegs();
+      const segs = farmGravelSegs(), ACROSS = 4;
       const pos = [], idx = [];
       segs.forEach(([ax, az, bx, bz, w]) => {
         const len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / (len || 1), uz = (bz - az) / (len || 1), nx = -uz * w / 2, nz = ux * w / 2;
         const n = Math.max(1, Math.ceil(len / 1.5)), base = pos.length / 3;
         for (let k = 0; k <= n; k++) {
           const x = ax + (bx - ax) * k / n, z = az + (bz - az) * k / n;
-          pos.push(x + nx, farmShownGroundY(x + nx, z + nz) + 0.015, z + nz, x - nx, farmShownGroundY(x - nx, z - nz) + 0.015, z - nz);   // (as good as on it, drawn over it by the material's offset: 0.04 up the wheels went into it)
+          // (as good as on the ground, drawn over it by the material's offset: 0.04 up the wheels went into it; ACROSS strips side by side,
+          // so that the ground does not come through the middle where it bends)
+          for (let q = 0; q <= ACROSS; q++) { const u = 1 - 2 * q / ACROSS, px = x + nx * u, pz = z + nz * u; pos.push(px, farmShownGroundY(px, pz) + 0.015, pz); }
           // (wound to face up: the other way round the faces were culled from above and the lane never showed)
-          if (k) { const a0 = base + (k - 1) * 2; idx.push(a0, a0 + 2, a0 + 1, a0 + 1, a0 + 2, a0 + 3); }
+          if (k) for (let q = 0; q < ACROSS; q++) { const a0 = base + (k - 1) * (ACROSS + 1) + q, b0 = a0 + ACROSS + 1; idx.push(a0, b0, a0 + 1, a0 + 1, b0, b0 + 1); }
         }
       });
       const g = new THREE.BufferGeometry();

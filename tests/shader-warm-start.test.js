@@ -54,6 +54,25 @@ describe('shaders are ready before the first picture', () => {
     for (let i = 0; i < 3000 && g.run('shaderWarmFirst.hold'); i++) { g.run('{ const x = timers.shift(); if (x.at > t + 1000) timers.push(x); else x.f(); t += 1; }'); await settle(); if (g.run('t') < 2400 && g.run('linked.length') > 0) g.taken = true; }
     g.run('frame(16)'); assert.ok(g.log.includes('drawn')); assert.ok(g.run('t') >= 2500, 'not before he is dressed: ' + g.run('t')); assert.ok(g.taken, 'shaders taken up while his file is on its way');
   });
+  it('the lens has taken its place behind him before the first picture; another view, a flight or his own view is left alone', () => {
+    const cam = `var state = { cameraMode: 'follow' }, exploreCam = { ready: true, driving: true, fly: null, lastMs: 1 }, x = 9, dts = [], lookRoof = { at: 5 };
+      camera.position = { x, clone() { return { x: this.x, distanceTo: o => Math.abs(o.x - was.x), copy(o) { this.x = o.x; } }; } }; camera.updateMatrixWorld = () => {};
+      var was = null, clone = camera.position.clone; camera.position.clone = function () { return was = clone.call(this); };
+      function exploreCameraUpdate() { dts.push(t - exploreCam.lastMs); exploreCam.lastMs = t; camera.position.x *= 0.7; log.push('lens'); return true; }`;
+    const g = make(); g.run(cam + 'shaderWarmHold(); shaderWarmRelease(); renderWorld();');
+    assert.ok(g.run('camera.position.x') < 0.01, 'there: ' + g.run('camera.position.x'));
+    assert.ok(g.run('dts.every(d => d === SHADER_WARM.LENS.STEP_MS)') && g.run('dts.length') < g.run('SHADER_WARM.LENS.STEPS'), 'in even steps, and no more than it takes');
+    assert.equal(g.log.lastIndexOf('lens') < g.log.indexOf('drawn'), true); assert.equal(g.run('lookRoof.at'), 0, 'the roofs are asked anew');
+    for (const other of ["state.cameraMode = 'explore'", 'exploreCam.fly = {}', 'exploreCam.ready = false']) { const h = make(); h.run(cam + other + '; shaderWarmHold(); shaderWarmRelease();'); assert.equal(h.log.includes('lens'), false, other); }
+    // (far from town a flight to him has begun: it is over at once, and the lens begins above him)
+    const f = make(); f.run(cam + `THREE.Vector3 = function () {}; exploreCam.cur = { target: 70 }; exploreCam.fly = { follow: true, ms: 900, ran: () => 0 }; var controls = { target: { copy(v) { this.at = v; } } };
+      function exploreOffset() { return 5; } camera.position.copy = v => ({ add: o => { camera.position.x = 0; log.push('put ' + (v + o)); } });
+      const step = exploreCameraUpdate; exploreCameraUpdate = () => { if (exploreCam.fly && exploreCam.fly.ran() >= exploreCam.fly.ms) exploreCam.fly = null; return step(); }; shaderWarmHold(); shaderWarmRelease();`);
+    assert.equal(f.log.filter(l => l === 'put 75').length, 1); assert.equal(f.run('controls.target.at'), 70); assert.equal(f.run('exploreCam.fly'), null);
+    // (a trip has the lens: its own frame does not touch the view's clock)
+    const k = make(); k.run(cam + "exploreCameraUpdate = () => { log.push('lens'); return true; }; shaderWarmHold(); shaderWarmRelease();"); assert.equal(k.log.filter(l => l === 'lens').length, 1);
+    assert.equal(k.run('keloShaderWarmup.frame'), 4);
+  });
   it('counts from the start with the lamps this home had last time, and keeps what it has now for the next start', () => {
     const src = `var store = {}, localStorage = { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = v; } };
       renderer.compile = () => { if (!asked++) log.push('lamps ' + steadyLights.want.point); };`;

@@ -48,4 +48,14 @@ describe('the door of a machine he walks up to', () => {
     assert.equal(r.far, 0, JSON.stringify(r)); assert.equal(r.near, 1, 'only the machine beside him: ' + JSON.stringify(r));
     assert.equal(r.open, r.full); assert.deepEqual(r.others, [0, 0, 0]);
   });
+  it('stays shut while he is on foot at work on it in the garage hall, his place there being where he would get in (BUG-407)', async () => {
+    const { run } = loadBundle();
+    const r = JSON.parse(await run(`(async () => { ${SETUP}
+      const v = state.vehicles[3], o = state.vehicles[1], at = q => { const b = spot(q); state.botPos = { ...b }; state.targetPos = { ...b }; for (let i = 0; i < 20; i++) frame(); return door(q); };
+      wnTrip.vehicle = v; indoorTrip.active = true; const work = at(v), other = at(o);
+      indoorTrip.active = false; const then = at(v); wnTrip.vehicle = null;
+      return JSON.stringify({ work, other, then, full: BOARD_OPEN });
+    })()`));
+    assert.equal(r.work, 0, 'shut while he works on it'); assert.equal(r.other, r.full, 'another machine opens for him as ever'); assert.equal(r.then, r.full, 'and this one when he gets in to drive it out');
+  });
 });

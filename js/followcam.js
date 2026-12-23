@@ -993,7 +993,10 @@ function fcamFadeStep(T, dt) {
     if (f.k <= 0 && !out) { fcamFadeEnd(o, f); continue; }
     if (o.material !== f.copy) o.material = f.copy;
     const u = f.k * f.k * (3 - 2 * f.k);
-    [].concat(f.copy).forEach((m, i) => { m.opacity = f.full[i] * (1 - (1 - f.to[i]) * u); m.depthWrite = u < 0.5; });
+    [].concat(f.copy).forEach((m, i) => { m.opacity = f.full[i] * (1 - (1 - f.to[i]) * u); m.depthWrite = u < 0.5;
+      // (its glint goes with it: polished metal kept bright slivers in the air where the bottle's valve had been)
+      const own = Array.isArray(f.own) ? f.own[i] : f.own; if (own.roughness !== undefined) { m.roughness = own.roughness + (1 - own.roughness) * u; m.envMapIntensity = own.envMapIntensity * (1 - 0.8 * u); }
+      });
   }
 }
 // (the view is not over his shoulder now: everything comes back)

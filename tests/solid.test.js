@@ -66,6 +66,13 @@ async function walk(w, secs) {
   let t = 0;
   for (let i = 0; i < secs * 60; i++) { t += 1 / 60; w.tick(1000 / 60); w.ctx.updateIndoorTrip(t); w.ctx.solidFrame(); w.ctx.solidPlanFrame(); await null; }
 }
+test('an old save in which he stands in a heap: his planner does not count that heap until he is out, and nothing else is forgotten', () => {
+  const w = world(); w.add(4, 3, 4, 3, 0); w.add(1, 3, 1, 9, 0); w.look();
+  const at = x => { w.ctx.state.botPos.x = x; w.ctx.keloGroup.position.x = x; w.ctx.solidFrame(); }, plan = () => { w.tick(5000); for (let i = 0; i < 400; i++) w.ctx.solidYardFrame(); return w.ctx.worldObstacles.filter(o => o.drawn); };
+  at(3); let l = plan(); assert.ok(!l.some(o => o.x < 6), 'the heap he stands in is a wall to his planner'); assert.ok(l.some(o => o.x > 8), 'the other thing is forgotten');
+  for (let x = 3; x > 0.3; x -= 0.05) at(x);
+  l = plan(); assert.ok(l.some(o => o.x < 6), 'out of it, it is a wall again');
+});
 test('his bed: beside it is there, an open spot is not reached from afar', () => {
   const w = world('this.solidArrival = solidArrival;'); w.add(2, 1, 2, 0, 3); w.look(); w.tick(3000);
   const near = w.ctx.solidArrival({ x: 0, z: 2.6 }); w.tick(500); const r = w.ctx.solidArrival({ x: 0, z: 2.6 });

@@ -2454,8 +2454,10 @@ function walkGoalFor(target, from = state.botPos) {
       let goal = { x: target.x, z: target.z };
       // (his bed is as solid as a wall: he gets in from beside it. Sent to its middle he stopped at its foot and slid over the footboard, BUG-259)
       const bed = typeof HOUSE !== 'undefined' && HOUSE.bedSide && Math.hypot(target.x - TOWN_LOCATIONS.bed.x, target.z - TOWN_LOCATIONS.bed.z) < 0.05;
-      const box = !bed && worldObstacles.find(o => o.hw !== undefined && obstacleProbe(o, target.x, target.z).d < KELO_RADIUS);
+      const sofa = !bed && typeof HOUSE !== 'undefined' && HOUSE.sofaSide && TOWN_LOCATIONS.couch && Math.hypot(target.x - TOWN_LOCATIONS.couch.x, target.z - TOWN_LOCATIONS.couch.z) < 0.05;
+      const box = !bed && !sofa && worldObstacles.find(o => o.hw !== undefined && obstacleProbe(o, target.x, target.z).d < KELO_RADIUS);
       if (bed) goal = { x: HOUSE.bedSide.x, z: HOUSE.bedSide.z };
+      else if (sofa) goal = { x: HOUSE.sofaSide.x, z: HOUSE.sofaSide.z };
       else if (box) goal = boxEdgeSpot(box, target, from || target);
       walkGoalCache = { x, z, ver: obstacleVersion, n: worldObstacles.length, sum, goal };
       return goal;

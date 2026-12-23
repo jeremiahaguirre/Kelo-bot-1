@@ -283,6 +283,13 @@ function wsGameTime(ms) {
 function wsCycleLeft(rec, now = Date.now()) {
       return rec.alone ? Math.max(0, rec.startAt + rec.durMs - now) : Math.max(0, rec.durMs - (rec.doneMs || 0));
     }
+// The machine a cycle runs on or his work is at, for the words on the card and in the lists (rec.key is the job's own machine,
+// for finding its plan: the board job's mill was called the PCB line, BUG-357). The board line running as a whole keeps the
+// line's name, so does a save without stopKey. called: a bench with more machines than the one that runs
+function wsCycleNames(rec) {
+      const at = !/^The line runs/.test(rec.title || '') && rec.stopKey && WORKSHOP_MACHINES[rec.stopKey] || null, def = at || WORKSHOP_MACHINES[rec.key];
+      return def ? { name: def.called || def.name, short: def.called || def.short || def.name } : { name: rec.key, short: rec.key };
+    }
 // The job being worked right now (set by runMachineJob and wsCollectCycle for one visit)
 let wsCycleRun = null;
 // Plans of cycles started this session (after a reload the plan is made again from the saved job)
@@ -1073,8 +1080,9 @@ async function runMachineJob(key, job = {}, originLabel = 'In the Workshop', aga
         wsCycleRun = null;
         if (started && results) {
           // An unattended cycle is running: the product comes when he collects it (wsCollectCycle)
-          state.moodTitle = wsBadgeTitle(`Left the ${def.short || def.name} running`);
-          state.speechBubble = `The ${def.name} is running: about ${wsGameTime(started.durMs)} to go. I'll come back for ${wsThing(started.product || 'it')}.`;
+          const on = wsCycleNames(started);
+          state.moodTitle = wsBadgeTitle(`Left the ${on.short} running`);
+          state.speechBubble = `The ${on.name} is running: about ${wsGameTime(started.durMs)} to go. I'll come back for ${wsThing(started.product || 'it')}.`;
           savePersistentBrainState();
           renderAllUI();
           return 'running';
@@ -1295,8 +1303,7 @@ async function wsCycleStep(ctx, cyc, title, anim) {
         if (run.plan) wsCyclePlans.set(rec.id, run.plan);
         savePersistentBrainState();
       }
-      const def = WORKSHOP_MACHINES[rec.key];
-      const name = def ? def.name : rec.key;
+      const { name, short } = wsCycleNames(rec);
       if (rec.alone) {
         // Started: a few seconds to see it go, then he leaves it to run
         ctx.say(wsBadgeTitle(title), `The ${name} runs by itself now: about ${wsGameTime(rec.durMs)}. I'll come back for it.`);
@@ -1306,7 +1313,7 @@ async function wsCycleStep(ctx, cyc, title, anim) {
           await new Promise(r => setTimeout(r, document.hidden ? 500 : 33));
         }
         run.leave = true;
-        state.moodTitle = wsBadgeTitle(`Left the ${def ? def.short || def.name : rec.key} running`);
+        state.moodTitle = wsBadgeTitle(`Left the ${short} running`);
         renderAllUI();
         return;
       }
@@ -1355,7 +1362,8 @@ async function wsCollectCycle(rec) {
       if (!wsHandsFree()) return false;
       const plan = wsCyclePlans.get(rec.id) || wsPlanOf(def, { ...(rec.job || {}) }, rec.seed);
       if (!plan) return false;
-      const collectTitle = rec.collect || (WS_CYCLES[rec.key] && WS_CYCLES[rec.key].collect) || `Taking it off the ${def.short || def.name}`;
+      const on = wsCycleNames(rec), stopDef = WORKSHOP_MACHINES[rec.stopKey];
+      const collectTitle = (stopDef && stopDef.collectWords) || rec.collect || (WS_CYCLES[rec.key] && WS_CYCLES[rec.key].collect) || `Taking it off the ${on.short}`;
       workshopJobRunning = { key: rec.key, at: Date.now(), title: plan.title || '', product: rec.product || plan.product || '' };
       state.isPracticing = true;
       wsCycleLive.add(rec.id);
@@ -1364,8 +1372,8 @@ async function wsCollectCycle(rec) {
         state.currentLocKey = 'workshop';
         state.customPlaceName = 'his Workshop';
         state.moodEmoji = def.emoji || '🏭';
-        state.moodTitle = wsBadgeTitle(rec.alone ? `Going to collect from the ${def.short || def.name}` : `Back to finish at the ${def.short || def.name}`);
-        state.speechBubble = rec.alone ? `The ${def.name} should be done. Let's see.` : `I left this half done. Back to it.`;
+        state.moodTitle = wsBadgeTitle(rec.alone ? `Going to collect from the ${on.short}` : `Back to finish at the ${on.short}`);
+        state.speechBubble = rec.alone ? `The ${on.name} should be done. Let's see.` : `I left this half done. Back to it.`;
         renderAllUI();
         const collect = {
           key: rec.stopKey || rec.key, floor: rec.floor || 1, origIdx: rec.stopIdx || 0, slot: 'collect', act: async ctx => {
@@ -1477,9 +1485,8 @@ function wsCyclesSummary() {
       const w = state.workshop;
       if (!w || !Array.isArray(w.cycles)) return [];
       return w.cycles.map(c => {
-        const def = WORKSHOP_MACHINES[c.key];
         const left = wsCycleLeft(c);
-        return { id: c.id, machine: def ? def.short || def.name : c.key, product: c.product, alone: c.alone,
+        return { id: c.id, machine: wsCycleNames(c).short, product: c.product, alone: c.alone,
           text: c.alone ? (left > 0 ? `running, about ${wsGameTime(left)} left` : 'done, waiting to be collected')
             : (wsCycleLive.has(c.id) ? `${wsGameTime(left)} of work left` : `half done (${wsGameTime(left)} of work left), he'll go back to it`) };
       });

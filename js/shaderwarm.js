@@ -42,10 +42,12 @@ const shaderWarm = { building: false, stack: [], queue: [], queued: new WeakSet(
   away: 0, asking: false };   // (the trip prepares everything itself behind the black, js/latrip.js laPrepareInFrames);
 const shaderWarmLinked = new WeakSet();   // programs whose link has been waited for
 
-// A stand-in for an object: everything is read through to the real one (geometry, instancing,
-// skinning, shadows), but it has no children, so preparing it touches only its own materials
+// A stand-in for an object: all it has (geometry, instancing, skinning, shadows) but its children, so preparing it touches only
+// its own materials. A copy, never Object.create(obj): the browser gives whatever something else is made from a kind of its own
+// for good, and hundreds of kinds among the things in the scene made every walk through it slower (BUG-428)
 function shaderWarmProxy(obj) {
-      const p = Object.create(obj);
+      const p = Object.assign(Object.create(Object.getPrototypeOf(obj)), obj);
+      for (const k of ['id', 'modelViewMatrix', 'normalMatrix']) if (!(k in p)) p[k] = obj[k];
       p.children = [];
       return p;
     }

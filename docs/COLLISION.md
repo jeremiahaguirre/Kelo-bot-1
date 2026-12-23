@@ -26,6 +26,18 @@ Jeremiah's list (2026-12-22) checked against the game's code and online sources.
 | Physics engine (Rapier) | none | No: 1.17 MB gzipped, and code that writes a place directly would still pass it by |
 | three-mesh-bvh (64 KB gzipped, MIT) | none | Allowed in the checker and to work out footprints from models; not triangles every frame |
 
+## Kelo's room, the same for all 30 skins
+Folded (R.tight 1: in a vehicle, seated, indoors, beside something solid) no solid part of any skin reaches further than this from his middle. Metres; held by `tests/skin-attach.test.js` (ROOM), printed by `node scripts/skin-size.cjs`. Halos, shards, moons, rings and the aurora are left out: they may pass through things.
+
+| | at most |
+| --- | --- |
+| to each side | 0.38 |
+| behind | 0.36 |
+| in front | 0.43 |
+| high | 1.85 |
+
+The one body for his steps stays the capsule above (0.19 m to each side, up to his shoulders at 1.01 m): his arms and what he wears may reach over a counter or a rail. A doorway or a cab he folds for needs 0.76 m. In the open, wings and tails reach further; they fold before he is within an arm's length of something solid (`skinBeside`, js/skins.js: needs `solidRoom` and `solidAround` of js/solid.js; until that file is there they fold only seated and indoors).
+
 ## A hole to close
 `obstacleHoldsTarget` (js/scene.js) loosens the round thing he is walking to, to 0.75 of its radius. A complete list does not cure that. He gets a standing spot outside the thing instead.
 

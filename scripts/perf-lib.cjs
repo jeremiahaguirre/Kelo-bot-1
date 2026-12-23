@@ -23,6 +23,7 @@ function glCounts(o) {
 }
 // opts: browser (one already open), init (a function run in the page before the game), level, nodraw (GL draws only counted), width/height, seed (Math.random seeded)
 async function boot(srv, opts = {}) {
+  if (opts.level && !['fast', 'balanced', 'high'].includes(opts.level)) throw new Error(`no graphics level "${opts.level}": fast (Low in talk), balanced or high`);   // (the game falls back to Balanced without a word)
   const base = `http://127.0.0.1:${srv.address().port}`;
   const browser = opts.browser || await chromium.launch();
   const page = await (await browser.newContext({ viewport: { width: opts.width || 1280, height: opts.height || 720 } })).newPage();

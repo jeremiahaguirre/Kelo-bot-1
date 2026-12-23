@@ -511,6 +511,7 @@ body.menu-open #contextActionPill, body[data-cam="eyes"] #contextActionPill { di
   body.menu-open #hudStatus { max-width: min(400px, calc(100vw - var(--hud-menu-w) - 2 * var(--hud-gap))); }
   body.menu-open #explorePad, body.menu-open #exploreJoystick, body.menu-open #exploreTouchColumn { display: none; }
   body.menu-open #toastContainer { left: calc((100% - var(--hud-menu-w)) / 2); }
+  body:has(#skinPreviewDialog:not(.hidden)) #toastContainer { left: 50%; top: 12px; } /* above the preview, not over its title */
 }
 @media (min-width: 640px) and (max-width: 1499px) {
   body.menu-open #exploreMinimapWrap, body.menu-open #btnShowMinimap { display: none; }

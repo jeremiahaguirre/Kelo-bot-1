@@ -44,6 +44,21 @@ test('an old save in which he stands inside something: he walks out, not deeper 
   // (out again, it is solid to him)
   for (let i = 0; i < 70; i++) w.put(w.ctx.state.botPos.x - 0.06, 0); assert.ok(w.ctx.keloGroup.position.x >= 0.5 + w.ctx.SOLID.R - 0.002);
 });
+// One long mesh with an open strip in it (the coping of the rail bridge's ramps) had him inside it on open ground: he stopped 2 u short of the pickup's door
+test('beside a long open wall he is not inside it: he gets to what he walks up to there, and the wall stays one to him; in a closed thing he is', () => {
+  const w = world(), T = w.ctx.THREE, g = new T.BufferGeometry();
+  // (two upright sheets across his line to +x, one of them only below his middle, and one lid: 1 face that way, none back or up)
+  const quad = (a, b, c, d) => [...a, ...b, ...c, ...a, ...c, ...d];
+  g.setAttribute('position', new T.Float32BufferAttribute([...quad([6, 0, -9], [6, 0, 9], [6, 3, 9], [6, 3, -9]), ...quad([-6, 0, -9], [-6, 0, 9], [-6, 0.2, 9], [-6, 0.2, -9])], 3));
+  const m = new T.Mesh(g, new T.MeshStandardMaterial()); w.ctx.scene.add(m); w.add(4, 3, 4, 20, 20, 1.5); w.look();
+  const run = src => vm.runInContext(src, w.ctx);
+  const inside = (x, z) => run(`solidWithin(solidNear(${x} - 0.3, 0.3, ${z} - 0.3, ${x} + 0.3, 2, ${z} + 0.3, []), ${x}, ${z}, 0)`);
+  assert.equal(run('solidNear(-0.3, 0.3, -0.3, 0.3, 2, 0.3, []).length'), 1);   // (its box is round him)
+  for (const [x, z] of [[0, 0], [3, 2], [-4, -5]]) assert.equal(inside(x, z), false, `open ground at ${x},${z}`);
+  assert.equal(inside(20, 20), true); assert.equal(inside(19, 21.5), true);
+  w.put(1, 0); assert.equal(run('solidArrival({ x: 0, z: 0 })'), 0);
+  run('solidPutIn(0, 0, 0)'); assert.equal(run('solid.inOf'), null);
+});
 test('a thing that was moved is solid where it stands now', () => {
   const w = world(), m = w.add(1, 2, 1, 5, 5); w.look(); m.position.set(0, 1, 1.2); w.ctx.scene.updateMatrixWorld(true); w.look();
   w.ctx.solid.frames += 100; w.put(0, 0); for (let i = 1; i <= 30; i++) w.put(0, Math.min(1.2, w.ctx.state.botPos.z + 0.06));
@@ -132,7 +147,7 @@ test('his scooter left in the line of a walk: a step aside and past it', async (
 // (escooter.js: a step of 30 cm at its dock, to where the bar and the cable are within his reach, scooterStepTo)
 // (sitemigrate.js: both while a save loads, before anything is drawn: the old map's, and with the farm that comes down to the meadow)
 // (kelo-clips.js: out of his bed his feet come down beside it, less than a step from where he stood when he got in, keloBedPose)
-// (plants.js: the last step up to a plant's panel, under 0.4 u, or his hands stopped 24 cm short of its buttons, plantAtPanel)
+// (plants.js: up to the panel, the last step of at most 25 cm that his walk leaves, eased, with his turn, plantAtPanel)
 const WRITERS = { 'assembly.js': 2, 'basements.js': 3, 'benchtools.js': 1, 'blasting.js': 1, 'escooter.js': 2, 'farm.js': 2, 'farmland.js': 1, 'forklift.js': 3, 'garage.js': 1, 'garagehall.js': 2, 'grading.js': 1, 'interiors.js': 2, 'kelo-clips.js': 2, 'latrip.js': 3, 'liftsolid.js': 2, 'lowloader.js': 2, 'motion.js': 2, 'plants.js': 1, 'projects.js': 1, 'scene.js': 10, 'shopmaker.js': 1, 'sitemigrate.js': 2, 'town.js': 2, 'trips.js': 1, 'vehicles.js': 5, 'welding.js': 3, 'workshopbuilding.js': 5, 'workshopnorth.js': 7 };
 test('no new file moves him by itself', () => {
   const now = {};

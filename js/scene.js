@@ -3521,9 +3521,10 @@ function iceShoreStep(p, sx, sz, step, goal) {
 // taken turned to it. They turned him the way he was still walking, and there he stayed, his back or side to what he did.
 const keloLastSteps = { x: null, z: null };
 function keloFacedWork(dist) {
+      if (state.riding) return null;
       const m = keloMotion, t = state.targetPos, same = keloLastSteps.x === t.x && keloLastSteps.z === t.z;
       keloLastSteps.x = t.x; keloLastSteps.z = t.z;
-      return same && !state.riding && state.isWalking && m.heading !== null && m.simStep === keloSim.step - 1 && Number.isFinite(state.botRotY) && Math.abs(state.botRotY - m.heading) > 1e-6 && dist < (typeof arrivalNear === 'function' ? arrivalNear(t) : 0.6) + 0.02 ? state.botRotY : null;
+      return same && state.isWalking && m.heading !== null && m.simStep === keloSim.step - 1 && Number.isFinite(state.botRotY) && Math.abs(state.botRotY - m.heading) > 1e-6 && dist < (typeof arrivalNear === 'function' ? arrivalNear(t) : 0.6) + 0.02 ? state.botRotY : null;
     }
 // One step of his walking (or driving): the A* path, steering, braking, sliding along obstacles
 function keloWalkStep(h, st) {

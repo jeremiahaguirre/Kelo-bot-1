@@ -68,7 +68,8 @@ async function walk(w, secs) {
 }
 test('his bed: beside it is there, an open spot is not reached from afar', () => {
   const w = world('this.solidArrival = solidArrival;'); w.add(2, 1, 2, 0, 3); w.look(); w.tick(3000);
-  const r = w.ctx.solidArrival({ x: 0, z: 2.6 }); assert.ok(r > 0.9 && r < 1.8, String(r));
+  const near = w.ctx.solidArrival({ x: 0, z: 2.6 }); w.tick(500); const r = w.ctx.solidArrival({ x: 0, z: 2.6 });
+  assert.ok(near < r - 0.5, 'not an arm early while he still gets nearer: ' + near); assert.ok(r > 0.9 && r < 1.8, String(r));
   assert.strictEqual(w.ctx.solidArrival({ x: 0, z: 1 }), 0);
 });
 test('indoors his way goes round a drawn thing nobody listed', async () => {
@@ -105,7 +106,8 @@ test('his scooter left in the line of a walk: a step aside and past it', async (
 
 // Files that put him somewhere themselves (state.botPos = ...). All of them go through the one check in the frame loop. A new
 // one: does it have to? Walk him there (state.targetPos, tripWalk) instead. If it must, add it here with its reason.
-const WRITERS = { 'assembly.js': 2, 'basements.js': 3, 'benchtools.js': 1, 'blasting.js': 1, 'farm.js': 2, 'farmland.js': 1, 'forklift.js': 3, 'garage.js': 1, 'garagehall.js': 2, 'grading.js': 1, 'interiors.js': 2, 'latrip.js': 3, 'lowloader.js': 2, 'motion.js': 2, 'projects.js': 1, 'scene.js': 8, 'shopmaker.js': 1, 'sitemigrate.js': 1, 'town.js': 2, 'trips.js': 1, 'vehicles.js': 5, 'welding.js': 3, 'workshopbuilding.js': 4, 'workshopnorth.js': 7 };
+// (scene.js: 2 of its 10 are the step along the shore at the edge of the ice, iceShoreStep, as long as a step of his)
+const WRITERS = { 'assembly.js': 2, 'basements.js': 3, 'benchtools.js': 1, 'blasting.js': 1, 'farm.js': 2, 'farmland.js': 1, 'forklift.js': 3, 'garage.js': 1, 'garagehall.js': 2, 'grading.js': 1, 'interiors.js': 2, 'latrip.js': 3, 'lowloader.js': 2, 'motion.js': 2, 'projects.js': 1, 'scene.js': 10, 'shopmaker.js': 1, 'sitemigrate.js': 1, 'town.js': 2, 'trips.js': 1, 'vehicles.js': 5, 'welding.js': 3, 'workshopbuilding.js': 4, 'workshopnorth.js': 7 };
 test('no new file moves him by itself', () => {
   const now = {};
   for (const f of fs.readdirSync(path.join(__dirname, '..', 'js')).filter(n => n.endsWith('.js') && n !== 'solid.js')) { const n = (JS(f).match(/state\.botPos(\.[xz])? [-+]?= /g) || []).length; if (n) now[f] = n; }
@@ -113,4 +115,38 @@ test('no new file moves him by itself', () => {
 });
 test('the check runs once a frame, after his place is known and before he is drawn', () => {
   const s = JS('scene.js'), at = s.indexOf('solidFrame()'); assert.ok(at > s.indexOf('updateIndoorTrip(t)') && at < s.indexOf('finishKeloPose(t)'));
+});
+test('grass tufts and wild flowers, which have no name, are not in his way; a wall beside them is', () => {
+  for (const fx of ['grass', 'flowers', 'splitting']) {
+    const w = world(), m = w.add(2, 1, 0.4, 0, 2); m.userData.fx = fx; w.look(); w.put(0, 0);
+    let p; for (let i = 0; i < 80; i++) p = w.put(0, w.ctx.state.botPos.z + 0.05);
+    if (fx === 'splitting') assert.ok(p.z < 1.51, `through a solid thing: ${p.z}`); else assert.ok(p.z > 3.9, `held up by ${fx}: ${p.z}`);
+  }
+});
+test('walking along a wall with room beside him he eases away from it; in a narrow passage he stays in the middle', () => {
+  const w = world(); w.add(20, 2, 0.1, 0, 0.36); w.look(); w.ctx.keloSim = w.ctx.keloSim || {}; w.ctx.keloSim.walking = true;
+  let p = w.put(-3, 0), most = 0;
+  for (let i = 0; i < 60; i++) { const z = w.ctx.state.botPos.z, x = w.ctx.state.botPos.x; p = w.put(x + 0.06, z); most = Math.max(most, Math.abs(p.z - z)); }
+  assert.ok(0.31 - p.z >= w.ctx.SOLID.EASE - 0.01, `still ${0.31 - p.z} from it`); assert.ok(most <= 0.0151 + 1e-6, `a hop of ${most}`);
+  const n = world(); n.add(20, 2, 0.1, 0, 0.39); n.add(20, 2, 0.1, 0, -0.39); n.look(); n.ctx.keloSim = n.ctx.keloSim || {}; n.ctx.keloSim.walking = true; n.put(-3, 0);
+  for (let i = 0; i < 80; i++) p = n.put(n.ctx.state.botPos.x + 0.06, n.ctx.state.botPos.z);
+  assert.ok(p.x > 1.7 && Math.abs(p.z) < 0.02, `${p.x}, ${p.z}`);
+});
+test('a pickup he has just parked goes into the list his way is planned by; a machine with its own box does not go in twice', () => {
+  for (const boxed of [false, true]) {
+    const w = world('this.vehicleMeshes = typeof vehicleMeshes === "undefined" ? {} : vehicleMeshes;'), m = w.add(6, 1.6, 2, 3, 0); w.ctx.vehicleMeshes = { p: m }; w.look();
+    w.ctx.keloGroup.position.set(-2, 0, 0); w.ctx.state.botPos = { x: -2, z: 0 }; w.ctx.performance.now = () => Date.now(); w.tick(5000);
+    m.position.x = 4; w.look(); w.ctx.solid.frames += 12;   // (it stood still 12 frames ago)
+    if (boxed) w.ctx.worldObstacles.push({ x: 4, z: 0, r: 1, parkedMachine: 'p' });
+    w.ctx.state.riding = 'p'; w.ctx.solidYardFrame(); w.ctx.state.riding = null;
+    for (let i = 0; i < 400; i++) w.ctx.solidYardFrame();
+    const n = w.ctx.worldObstacles.filter(o => o.drawn).length; if (boxed) assert.strictEqual(n, 0); else assert.ok(n > 10, `${n} circles`);
+  }
+});
+test('what stops him outdoors is known to his planner at once, however lately it came there', () => {
+  const w = world(), m = w.add(3, 2, 0.4, 0, 9); w.look(); w.put(0, 0); m.position.z = 1.4; w.look(); w.ctx.solid.frames += 60;
+  const list = () => { for (let i = 0; i < 300; i++) w.ctx.solidYardFrame(); return w.ctx.worldObstacles.filter(o => o.drawn && o.z < 3).length; };
+  assert.strictEqual(list(), 0, 'moved a second ago: not yet in the list');
+  for (let i = 0; i < 40; i++) w.put(0, w.ctx.state.botPos.z + 0.05); assert.ok(w.ctx.state.botPos.z < 1.0);
+  assert.ok(list() > 4);
 });

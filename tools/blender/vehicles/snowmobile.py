@@ -70,7 +70,7 @@ for s in both():
     q = hp(.36, 6.52)
     with at(q.x, q.y, q.z+.012, ry=-4.8, rx=13): louvre(.26, .075, 4, B)
     q = hp(.75, 6.50)
-    with at(q.x, q.y, q.z+.013, ry=7.6, rx=14): text('MXZ', .085, 'decal_black', .002)
+    with at(q.x, q.y, q.z+.013, ry=7.6, rx=14): text('KELO', .070, 'decal_black', .002)
     rail([(1.13, .47, .20), (1.27, .47, .17), (1.30, .50, .0)], .014, B, .06, 6)
 with at(1.19, .595, 0, rz=28): 
     with wall(0, 0, 0, 'x'): box(-.10, .10, -.018, .018, -.01, .006, B, .003)

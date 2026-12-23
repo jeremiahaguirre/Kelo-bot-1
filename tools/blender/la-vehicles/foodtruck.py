@@ -51,7 +51,7 @@ with wall(.52, 2.02, -HW, '-z'):
 C = outline([(3.02, 0), (3.012, .70), (2.96, .98), (2.86, 1.10)], [2.78, 2.62, 2.54, 1.50, 1.42, 1.10], (2.0625,), .40, .070, SILL, 1.155, [(1.06, 1.155), (1.06, 0)], 9)
 lean = lambda y: .42*max(0, (y-1.45)/1.05)
 def ck(x, y, z):
-    if x + lean(y) > 2.88 and z < 1.14: return G if 1.52 < y < 2.36 and z < 1.02 else T if 1.47 < y < 2.41 and z < 1.08 else W
+    if x > 2.88: return G if 1.52 < y < 2.36 and z < 1.0 else T if 1.47 < y < 2.41 else W
     if 1.50 < x < 2.54 and 1.56 < y < 2.34: return G
     if 1.42 < x < 2.62 and 1.50 < y < 2.40: return T
     return W
@@ -62,30 +62,36 @@ def cabskin():
         row = [(x-.22*nx, lo, max(0, z-.22*nz))]
         for y in [lo] + [max(lo, v) for v in Yc]: w = max(0, min(1, (x-1.45)/1.4)); row.append((x - lean(y)*w, y, z - .03*max(0, (y-1.5))))
         G0.append(row)
-    k = lambda i, j: D if j == 0 else ck(*[sum(v[a] for v in (G0[i][j], G0[i+1][j], G0[i][j+1], G0[i+1][j+1]))/4 for a in range(3)])
+    # (what a piece is goes by where it stands before the front leans back)
+    k = lambda i, j: D if j == 0 else ck((C[i][0]+C[i+1][0])/2, sum(v[1] for v in (G0[i][j], G0[i+1][j], G0[i][j+1], G0[i+1][j+1]))/4, (C[i][1]+C[i+1][1])/2)
     for s in both(): cells(G0, k, lambda q: (1.3 if q.x + lean(q.y) > 2.75 else 0, .03, max(.05, q.z)))
     return [r[-1] for r in G0]
 deck(cabskin(), .05, (0, .5, .85, 1), lambda x, f: W, full=1.0)
 with wall(2.845, 1.92, 0, 'x'), at(rx=-21.8): box(-.018, .018, -.50, .46, -.03, .022, T, 0)
-for z0 in (.12, -.86): look_sweep([Vector((3.004, 1.45, z0+.12)), Vector((2.975, 1.56, z0+.35)), Vector((2.80, 2.02, z0+.60))], .009, T, 4)
+for z0 in (.12, -.86): look_sweep([Vector((3.020, 1.45, z0+.12)), Vector((2.984, 1.56, z0+.35)), Vector((2.80, 2.02, z0+.60))], .009, T, 4)
 with wall(3.018, .98, 0, 'x'):
     box(-.60, .60, -.17, .17, -.03, .012, ST, .01); [box(-.56, .56, -.125+i*.05-.016, -.125+i*.05+.016, .008, .020, T, 0) for i in range(6)]
 for s in both():
     with wall(2.995, .98, .80, 'x'): lathe([(.115, -.05), (.115, .018), (.098, .026)], ST, seg=16, cap=False); lathe([(.099, .020), (.06, .034), (0, .038)], 'TruckHead', seg=14, cap=False)
     with wall(2.99, .77, .80, 'x'): box(-.09, .09, -.024, .024, -.03, .016, 'lamp_amber', 0)
-    with wall(-3.03, 1.15, 1.02, '-x'): box(-.05, .05, -.15, .15, -.03, .016, 'decal_red', .004)
-    door_mirror(2.64, 1.74, 1.13, T, .15, .30); handle(1.62, 1.36, 1.153, T, .15)
+    # tail lamps in their black housing: red, amber, white
+    with wall(-3.034, 1.17, 1.035, '-x'):
+        box(-.075, .075, -.225, .225, -.03, .012, T, .006)
+        for y0, y1, m in ((.005, .205, 'lamp_red'), (-.095, -.005, 'lamp_amber'), (-.205, -.105, 'lamp_white')): box(-.058, .058, y0, y1, 0, .024, m, .004)
+    door_mirror(2.66, 1.74, 1.150, T, .15, .30, plain=True); handle(1.62, 1.36, 1.153, T, .15)
     with wall(2.02, .985, 1.155): quad(-.60, -.592, -.0, .50, .002, D); quad(.52, .528, 0, .50, .002, D)
     box(1.20, 2.90, .30, .46, .70, .78, D, 0); box(-2.95, 1.0, .30, .62, .70, .78, D, 0); box(-.95, .95, .36, .50, .80, 1.16, T, .015)
 box(-3.0, 2.95, .26, .44, -.62, .62, D, 0); box(2.94, 3.08, .40, .60, -1.20, 1.20, T, .02); plate_on(3.081, .50, 'x', 'KELO 5')
 for x in (2.0625, -1.625): cyl((x, .40, -.93), (x, .40, .93), .05, D, seg=8)
+for c in (2.0625, -1.625):      # the wheel wells: roof, inner walls, ends
+    box(c-.50, c+.50, .905, .925, -1.12, 1.12, D, 0); [box(c-.50, c+.50, .42, .92, a, b, D, 0) for a, b in ((.70, .72), (-.72, -.70))]; [box(x-.01, x+.01, .48, .91, -1.03, 1.03, D, 0) for x in (c-.495, c+.495)]
 # the back: the door, the gas bottles in their cage, the step
 with wall(-3.04, 1.62, .28, '-x'): door(.78, 1.95, W, hinge=1, t=.012); 
 with wall(-3.052, 2.10, .28, '-x'): box(-.22, .22, -.20, .20, -.002, .010, T, .004); quad(-.18, .18, -.16, .16, .0115, G)
 box(-3.25, -3.0, .42, .47, -1.05, .95, ST, .008)
 for z in (-.42, -.74): lathe([(.085, 0), (.108, .03), (.108, .44), (.085, .52), (.045, .545), (.045, .60), (0, .60)], 'decal_white', 'y', -3.145, .468, z, 12, cap=False)
 for y in (.62, .86): rail([(-3.03, y, -.25), (-3.265, y, -.25), (-3.265, y, -.91), (-3.03, y, -.91)], .010, T, .03, 5, 1)
-plate_on(-3.041, .56, '-x', 'KELO 5')
+with at(z=.90): plate_on(-3.041, .74, '-x', 'KELO 5')
 # the roof: the exhaust with its cowl over the griddle, the cooling unit, a vent
 box(-1.32, -.68, 3.10, 3.24, -.34, .34, ST, .012); lathe([(.20, 0), (.20, .12), (.27, .13), (.27, .15), (.12, .20), (0, .20)], ST, 'y', -1.0, 3.235, 0, 16, cap=False)
 box(-2.60, -1.86, 3.10, 3.36, -.36, .36, W, .03)

@@ -75,7 +75,7 @@ loft([[(x, y, z) for x, y in q] for z, q in ((-W, [(a, b if b < 1.9 else b-.045)
 for s in both():
     with wall(-.36, 1.51, W): door(.66, .80, Y); louvre(.42, .26, 6, D)
     with wall(.29, 1.51, W): door(.56, .80, Y); 
-    with wall(.29, 1.66, W+.0145): text('AP555', .115)
+    with wall(.29, 1.66, W+.0145): text('KELO', .115)
     with wall(.29, 1.42, W+.0145): sign(.085)
     with wall(.29, 1.27, W+.0145): info(.16, .08)
     with wall(.79, 1.33, W): door(.30, .48, Y, hinge=0)

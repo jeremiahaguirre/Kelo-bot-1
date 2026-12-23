@@ -8,7 +8,7 @@ import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from carkit import *
 P, ST = 'BusPaint', 'BusStripe'
-colour(P, 0xf8fafc, .2, .35); colour(ST, 0x1d4ed8, .25, .32); colour('BusHVAC', 0xcfd6de, .35, .45); colour('BusSign', 0xffd266, 0, .3); colour('BusHead', 0xfff8e6, 0, .2); colour('BusTail', 0xb91c1c, 0, .3)
+colour(P, 0xf8fafc, .2, .35); colour(ST, 0x1d4ed8, .25, .32); colour('BusHVAC', 0xcfd6de, .35, .45); colour('BusSign', 0xffd266, 0, .3); colour('BusHead', 0xfff8e6, 0, .2); colour('BusTail', 0xd81c1c, 0, .3)
 L, HW, FX, RX, R, SILL, TOP = 6.095, 1.295, 3.594, -2.844, .50, .32, 2.96
 letters_apart(); body = start()
 D1, D2 = (5.70, 4.50), (.23, -1.00)      # the doors, on the right
@@ -19,7 +19,7 @@ crest = lambda x, z: TOP
 inset = lambda y, x: .10*max(0, (y-2.70)/.26)**2 + .035*max(0, (y-1.55)/1.4) + (.16*max(0, (y-1.40)/1.5) if x > 5.9 else 0)
 def kind(x, y, z):
     s = SIDE[0]
-    if x > 5.93:      # the front: windscreen in black, the sign over it
+    if RAW[0] > 5.99:      # the front: windscreen in black, the sign over it
         if 1.47 < y < 2.88 and z < 1.24: return G if 1.53 < y < 2.42 else T
         return ST if 1.12 < y < 1.36 else P
     if x < -5.9: return G if 1.95 < y < 2.62 and z < 1.0 else ST if 1.12 < y < 1.36 else P
@@ -34,7 +34,7 @@ def kind(x, y, z):
     if 1.12 < y < 1.36: return ST
     if 1.385 < y < 1.395: return D
     return P
-Y = [.38, .47, 1.12, 1.36, 1.385, 1.395, 1.47, 1.53, 1.62, 1.67, 1.95, 2.20, 2.225, 2.42, 2.50, 2.57, 2.60, 2.62, 2.70, 2.82, 2.88]
+Y = [.38, .47, 1.12, 1.36, 1.385, 1.395, 1.47, 1.53, 1.62, 1.67, 1.95, 2.20, 2.225, 2.42, 2.50, 2.57, 2.60, 2.62, 2.70, 2.78, 2.84, 2.88, 2.92, 2.945]
 E = skin(st, Y, crest, inset, kind, .30)
 deck(E, .13, (0, .45, .75, .92, 1), lambda x, f: P, full=1.0)
 box(-5.9, 5.8, .28, .42, -.90, .90, D, 0)
@@ -47,24 +47,27 @@ for s in both():
     look_sweep([Vector((6.074, 1.50, .55)), Vector((6.080, 1.62, .30)), Vector((6.030, 2.10, .16))], .010, T, 4)
     with wall(6.055, .78, .98, 'x'): box(-.20, .17, -.10, .10, -.10, .030, T, .012); [lathe([(.070, .024), (.070, .036), (.055, .040), (0, .040)], 'BusHead', x=x, y=0, seg=12, cap=False) for x in (-.095, .075)]
     with wall(6.055, .60, .98, 'x'): box(-.17, .15, -.035, .035, -.08, .020, 'lamp_amber', 0)
-    box(5.80, 6.14, .30, .56, .60, 1.10, T, .02); box(-6.145, -5.9, .30, .56, .60, 1.20, T, .02)
+    # the bumpers, round the corners
+    band([(L+.05, 0), (L+.048, .62), (6.110, 1.02), (6.035, 1.235), (5.86, 1.325)], .30, .56, 0, T, .10); band([(-5.86, 1.325), (-6.04, 1.255), (-6.118, 1.10), (-L-.048, .62), (-L-.05, 0)], .30, .56, 0, T, .10)
     # mirrors on their arms
     rail([(5.72, 2.80, 1.14), (6.20, 2.76, 1.36), (6.24, 2.55, 1.40)], .017, T, .08, 6); box(6.19, 6.29, 2.02, 2.56, 1.29, 1.50, T, .025); flat([(6.188, y, z) for y, z in ((2.06, 1.32), (2.06, 1.47), (2.52, 1.47), (2.52, 1.32))], S)
     # flaps along the skirt, marker lamps, the tail lamps
     for x, w in ((2.2, .8), (.9, .9), (-1.75, .75), (-4.4, .9), (-5.35, .7)):
         if s < 0 or x not in (.9,) and not (x == 2.2 and s > 0 and False):
-            with wall(x, .74, HW): door(w, .56, P, gap=.006, t=.005, b=0)
+            with wall(x, .74, HW): door(w, .56, P, gap=.010, t=.004, hinge=0, latch=False, b=0)
     for x in (5.3, .6, -5.5):
         with wall(x, 2.80, HW-.05): box(-.05, .05, -.018, .018, -.02, .012, 'lamp_amber', 0)
-    for i, m in enumerate(('BusTail', 'BusTail', 'lamp_amber')):
-        with wall(-6.045, 1.62-.165*i, 1.09, '-x'): lathe([(.066, -.05), (.066, .012), (.052, .018), (0, .018)], T if m == T else m, seg=12, cap=False)
-box(5.80, 6.15, .30, .56, -.62, .62, T, .02); box(-6.155, -5.9, .30, .56, -.62, .62, T, .02)
-plate_on(6.152, .43, 'x', 'KELO 33'); plate_on(-6.157, .43, '-x', 'KELO 33')
+    # the tail lamps on two black panels: red, red; brake and turn, reversing
+    Q = [(-6.045, 1.156), (-6.075, 1.10), (-6.086, .885)]
+    band(Q, 1.425, 1.885, .010, T); band(Q, .600, 1.095, .010, T)
+    for y, m, q in ((1.765, 'BusTail', .085), (1.545, 'BusTail', .085), (1.010, 'BusTail', .070), (.850, 'lamp_amber', .070), (.690, 'lamp_white', .070)):
+        with at(-6.089 + .035*max(0, (y-1.55)/1.4), y, .985, ry=-87): lathe([(q, -.02), (q, .014), (q*.8, .022), (0, .026)], m, seg=16, cap=False)
+plate_on(L+.051, .43, 'x', 'KELO 33', th=.38); plate_on(-L-.051, .43, '-x', 'KELO 33', th=.38)
 rail([(6.02, .62, -.62), (6.24, .62, -.62), (6.24, 1.16, -.62), (6.24, 1.16, .62), (6.24, .62, .62), (6.02, .62, .62)], .018, S, .05, 6)
 for z in (-.30, 0, .30): cyl((6.24, .62, z), (6.24, 1.15, z), .011, S)
 cyl((6.24, .62, -.62), (6.24, .62, .62), .016, S)
 # the back: the engine's door with its louvres, a lamp high up
-with wall(-L, 1.03, 0, '-x'): door(1.72, .86, P, gap=.007, t=.006, latch=False, b=0)
+with wall(-L, 1.03, 0, '-x'): door(1.70, .80, P, gap=.012, t=.006, hinge=0, latch=False, b=0)
 with wall(-L-.006, 1.05, 0, '-x'): louvre(1.30, .50, 9, T)
 with wall(-6.030, 2.76, 0, '-x'): box(-.20, .20, -.025, .025, -.06, .014, 'BusTail', 0)
 # the doors: a bar across each leaf; the fleet number, the line of the floor

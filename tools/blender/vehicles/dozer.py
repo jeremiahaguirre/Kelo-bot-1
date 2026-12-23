@@ -64,7 +64,7 @@ for s in both():
     for x, w in ((.24, .74), (1.05, .70)):
         with wall(x, 1.52, .6215 if x < .6 else .611): door(w, .70, Y, hinge=-1 if x < .5 else 1)
         with wall(x, 1.62, .633 if x < .6 else .623): louvre(w*.66, .30, 6, D)
-    with wall(1.05, 1.31, .6265): text('D6', .17)
+    with wall(1.05, 1.31, .6265): text('KD5', .15)
     with wall(.24, 1.32, .6355): sign(.10)
     with wall(-.158, 1.75, .6215): info(.05, .10)
     # the lift rams (drawn, js/heavymodels.js) hang here, their hoses

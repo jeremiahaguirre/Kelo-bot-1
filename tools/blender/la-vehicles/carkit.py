@@ -10,9 +10,10 @@ import look
 FOLDER = 'la-vehicles'
 P, T, G, S, D = 'CarPaint', 'CarTrim', 'CarGlass', 'CarChrome', 'CarDark'
 colour(P, 0xb91c1c, .55, .28); colour(T, 0x15171b, .1, .55); colour(G, 0x34444f, .75, .05); colour(S, 0xc9d0d6, .85, .22); colour(D, 0x0c0d0f, 0, .9)
-colour('CarTyre', 0x17181a, 0, .9); colour('CarRim', 0xb4bac2, .8, .3); colour('HeadLamp', 0xfff8e6, 0, .2); colour('BrakeLamp', 0xb41414, 0, .3); colour('SigLamp', 0xffa31a, 0, .3)
+colour('CarTyre', 0x17181a, 0, .9); colour('CarRim', 0xb4bac2, .8, .3); colour('HeadLamp', 0xfff8e6, 0, .2); colour('BrakeLamp', 0xd81c1c, 0, .3); colour('SigLamp', 0xffa31a, 0, .3)
 colour('bedliner', 0x181a1e, 0, .95); colour('decal_plate', 0xf3f4f6, 0, .5); colour('decal_red', 0xb91c1c, 0, .4); colour('decal_blue', 0x1d4ed8, 0, .5)
 
+RAW = [0, 0]      # where the piece kind() is asked for lies on the outline itself (x, z), before inset()
 SIDE = [1]      # which side skin() draws now, for a kind() that is not the same on both (doors, a serving window)
 def start(name='Body'):
     b = begin(); b.name = name; return b
@@ -21,16 +22,18 @@ def side(xs, axles, R, clear, sill, n=8):
     a = R + clear; out = [(x, sill) for x in xs if all(abs(x - c) > a + .004 for c in axles)]
     for c in axles: out += [(c + a + .002, sill), (c - a - .002, sill)] + [(c + a*math.cos(math.pi*i/n), max(sill, R + a*math.sin(math.pi*i/n))) for i in range(n + 1)]
     return sorted(out, key=lambda q: -q[0])
-def skin(st, Y, crest, inset, kind, ret=.24, m_in=D):
+def skin(st, Y, crest, inset, kind, ret=.24, m_in=D, roll=()):
     """st: stations [(x, z, low, nx, nz)] round the right half (nx, nz: which way is outside); Y: heights where something changes; crest(x, z): the top edge;
-    inset(y, x): how far the skin lies inside the outline there; ret: how far it turns in at the lower edge (the wheel wells)."""
+    inset(y, x): how far the skin lies inside the outline there; ret: how far it turns in at the lower edge (the wheel wells). A height may be a function of x
+    (a lamp that climbs as it goes back); roll: rows this far below the top edge, where the side turns over into the lid."""
     G0 = []
     for x, z, lo, nx, nz in st:
         c = crest(x, z); f = lambda y: (x - nx*inset(y, x), y, max(0, z - nz*inset(y, x))); p = f(lo)
-        G0.append([(p[0] - nx*ret, lo, max(0, p[2] - nz*ret))] + [f(min(c, max(lo, y))) for y in [lo] + Y + [c]])
+        G0.append([(p[0] - nx*ret, lo, max(0, p[2] - nz*ret))] + [f(min(c, max(lo, y))) for y in [lo] + [min(y(x) if callable(y) else y, c - (roll[0] if roll else 0)) for y in Y] + [c - r for r in roll] + [c]])
     lo_hi = [(q[1][1], q[-1][1]) for q in G0]
     def k(i, j):
         q = [G0[i][j], G0[i+1][j], G0[i][j+1], G0[i+1][j+1]]; m = [sum(v[a] for v in q)/4 for a in range(3)]
+        RAW[:] = (st[i][0]+st[i+1][0])/2, (st[i][1]+st[i+1][1])/2
         return m_in if j == 0 else kind(*m)
     def out(q): # away from the car's middle line, seen from inside it
         mx, lx = (st[0][0] + st[-1][0])/2, (st[0][0] - st[-1][0])/2; e = max(0, abs(q.x-mx) - (lx - .5)) / .5; return (math.copysign(e, q.x-mx)*1.2, .02, max(.05, q.z))
@@ -38,7 +41,8 @@ def skin(st, Y, crest, inset, kind, ret=.24, m_in=D):
     return [q[-1] for q in G0]
 def deck(E, crown, fr, kind, full=.6, up=(0, 1, 0)):
     """A lid over the edge E [(x, y, z)] (front to back, right half): hood, roof, boot; crown: how much higher its middle is."""
-    for s in both(): cells([[(x, y + crown*min(1, z/full)*(1 - f*f), z*f) for f in fr] for x, y, z in E], lambda i, j: kind((E[i][0]+E[i+1][0])/2, (fr[j]+fr[j+1])/2), lambda q: up)
+    mx, lx = (E[0][0]+E[-1][0])/2, max(.1, (E[0][0]-E[-1][0])/2)      # (its ends may stand nearly upright: outside is away from the middle there)
+    for s in both(): cells([[(x, y + crown*min(1, z/full)*(1 - f*f), z*f) for f in fr] for x, y, z in E], lambda i, j: kind((E[i][0]+E[i+1][0])/2, (fr[j]+fr[j+1])/2), lambda q: (up[0] + .3*((q.x-mx)/lx)**3, up[1], up[2]))
 def house(B, H, lv, kind):
     """Windows and pillars between the lower edge B and the upper H [(x, y, z)] (as many points, front middle to back middle); kind(i, k): which piece, how high (0 to 1)."""
     g = [[tuple(b[a] + (h[a]-b[a])*k for a in range(3)) for k in lv] for b, h in zip(B, H)]; mx = (B[0][0] + B[-1][0])/2; lx = (B[0][0] - B[-1][0])/2
@@ -61,17 +65,43 @@ def car_wheel(R, w, rr, spokes=5, seg=26, m='CarRim', twin=True, plain=False):
                     for p0, p1 in ((a1, a0), (b0, b1)): flat([p0, p1, (p1[0], p1[1], p1[2]-.035), (p0[0], p0[1], p0[2]-.035)], m)
     lathe([(rr*.24, h-.085), (rr*.24, h-.030), (rr*.20, h-.022), (rr*.11, h-.020), (rr*.10, h-.014), (0, h-.013)], m, seg=12, cap=False)
     if not plain: ring(rr*.165, 5, .008, 'CarChrome', h-.024, .010)
-def plate_on(x, y, face, t='KELO 9', w=.305, h=.152):
-    with wall(x, y, 0, face): box(-w/2, w/2, -h/2, h/2, -.006, .005, 'decal_plate', 0); text(t, h*.46, 'decal_blue', .0065)
-def door_mirror(x, y, z, m=P, w=.20, h=.13):
-    """On its foot at the window's front corner; the glass looks back."""
-    cyl((x, y-.03, z-.03), (x+.01, y, z+.07), .016, T, seg=6); loft([[(x+.075, y-.02+a*h*.30, z+.05+w*.5+b*w*.34) for a, b in OCT], [(x+.03, y+a*h*.5, z+.05+w*.5+b*w*.5) for a, b in OCT], [(x-.035, y+a*h*.5, z+.05+w*.5+b*w*.5) for a, b in OCT]], m, b=0)
-    flat([(x-.0365, y+a*h*.42, z+.05+w*.5+b*w*.43) for a, b in OCT], S)
+def plate_on(x, y, face, t='KELO 9', w=.305, h=.152, m=T, th=.46):
+    """A number plate in its holder, all of it in front of the panel, whose foremost point behind the plate is x."""
+    with wall(x, y, 0, face): box(-w/2-.010, w/2+.010, -h/2-.010, h/2+.010, -.030, .006, m, 0); box(-w/2, w/2, -h/2, h/2, .004, .010, 'decal_plate', 0); text(t, h*th, 'decal_blue', .0115)
+def band(P, y0, y1, off, m, t=.02):
+    """A strip round a corner of the body: the outline's points [(x, z)], front to back on the right side; it stands `off` out of the skin and reaches t into it."""
+    R = []
+    for i, (x, z) in enumerate(P):
+        a, b = P[max(0, i-1)], P[min(len(P)-1, i+1)]; n = Vector((b[1]-a[1], a[0]-b[0])).normalized(); u = lambda d, y: (x + n.x*d, y, z + n.y*d); R.append([u(off, y0), u(off, y1), u(-t, y1), u(-t, y0)])
+    loft(R, m)
+def seals(Q, w=.013, m=T, a=P, g=G):
+    """The rubber between a post and its glass: the points of house() with a narrow piece more wherever paint meets glass. Point: (x, z, x above, z above, what follows)."""
+    out = []
+    for i, q in enumerate(Q):
+        n = Q[i+1] if i+1 < len(Q) else None; pre = Q[i-1][4] if i else None
+        def to(k): l = math.hypot(n[0]-q[0], n[1]-q[1]); f = min(.4, w/l); f = f if k else 1-f; return tuple(q[c]+(n[c]-q[c])*f for c in range(4))
+        if q[4] == g and pre == a: out += [(*q[:4], m), (*to(1), g)]
+        else: out.append(q)
+        if q[4] == g and n and n[4] == a: out.append((*to(0), m))
+    return out
+def door_mirror(x, y, z, m=P, w=.20, h=.13, plain=False):
+    """On a sail in the window's front corner, x y z its foot on the door: the arm grows out of it into the shell; the glass looks back."""
+    if not plain: loft([[(x+.095, y-.028, z-.030), (x+.095, y-.028, z+.010), (x-.075, y-.028, z+.012), (x-.075, y-.028, z-.030)], [(x+.012, y+.050, z-.075), (x+.012, y+.050, z-.018), (x-.075, y+.095, z-.042), (x-.075, y+.095, z-.085)]], T)
+    e = lambda cx, cy, cz, a, b: [(cx + a*math.cos(t), cy + b*math.sin(t), cz) for t in (math.pi*2*k/8 for k in range(8))]
+    loft([e(x+.012, y-.002, z-.035, .045, .026), e(x+.016, y+.004, z+.045, .036, .020), e(x+.012, y+.020, z+.085, .038, .026)], T)
+    Z = z + .045 + w*.5; Y = y + h*.32
+    loft([[(x+.085, Y-.012+a*h*.24, Z+b*w*.30) for a, b in OCT], [(x+.062, Y-.005+a*h*.40, Z+b*w*.43) for a, b in OCT], [(x+.020, Y+a*h*.5, Z+b*w*.5) for a, b in OCT], [(x-.040, Y+a*h*.5, Z+b*w*.5) for a, b in OCT]], m)
+    flat([(x-.0415, Y+a*h*.42, Z+b*w*.43) for a, b in OCT], S)
 OCT = [(-1, -.6), (-.6, -1), (.6, -1), (1, -.6), (1, .6), (.6, 1), (-.6, 1), (-1, .6)]
 def handle(x, y, z, m=P, l=.17):
     with wall(x, y, z): box(-l/2, l/2, -.013, .013, .006, .022, m, .004); box(-l/2-.01, -l/2+.02, -.016, .016, -.006, .010, m, 0); box(l/2-.02, l/2+.01, -.016, .016, -.006, .010, m, 0); quad(-l*.3, l*.3, -.024, .012, .0015, T)
 os.environ.setdefault('UNDER', '-0.5')      # (scripts/vehicle-budget.mjs: what only shows from under the road is not drawn)
-def end(name): finish(name, folder=FOLDER)
+def end(name):
+    # (the two halves of a skin and the lids on it are one surface: their shared points made one, or a line shows down the car's middle)
+    for (p, m), bm in look._bm.items():
+        if m in WELD: bmesh.ops.remove_doubles(bm, verts=[v for v in bm.verts], dist=2e-5)
+    finish(name, folder=FOLDER)
+WELD = {P, G}
 # (thirty-six of them drive and stand about the town: whatever is neither paint, glass, bright metal nor a lamp is one mesh a part, coloured at its corners)
 look.COLOURED['rest'] = .6
 look.INTO.append((re.compile('^(decal_|knob_|lever_|lamp_|bit_|screen|CarTrim|CarDark|CarTyre|SigNone|bedliner|rubber|black|frame_dark|BusHVAC|BusTail|CarrierDark|CarrierStripe|BikeDark|BikeTyre|ScooterDark|ScooterTyre)'), 'rest'))

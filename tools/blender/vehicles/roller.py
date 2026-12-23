@@ -59,7 +59,7 @@ q = [(-2.18, .66), (-1.36, .66), (-1.32, .82), (-1.20, .925), (-.66, .925), (-.6
 loft([[(x, y - (.035 if y > 1.3 and i else 0), z) for x, y in q] for z, i in ((-W, 1), (-W+.05, 0), (W-.05, 0), (W, 1))], Y, b=0)
 for s in both():
     with wall(-1.02, 1.15, W): door(.62, .38, Y); 
-    with wall(-1.02, 1.17, W+.0145): text('CS34', .105)
+    with wall(-1.02, 1.17, W+.0145): text('KELO', .105)
     with wall(-1.70, 1.07, W): door(.60, .54, Y, hinge=1); 
     with wall(-1.72, 1.10, W+.012): louvre(.34, .24, 6, D)
     with wall(-1.98, 1.32, W-.001): bolts([(-.03, 0), (.06, .0)], .010)

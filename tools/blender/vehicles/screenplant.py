@@ -31,7 +31,7 @@ for s in both():
 # --- The chassis
 for s in both():
     box(-8.0, 7.0, .80, 1.30, .86, .985, Y, .012); box(-8.0, 7.0, 1.28, 1.30, .74, .87, Y, 0); box(-8.0, 7.0, .80, .82, .74, .87, Y, 0)
-    with wall(4.44, 1.05, .9855): text('2100X', .24)
+    with wall(4.44, 1.05, .9855): text('KELO', .24)
     with wall(6.4, 1.05, .9855): stripes(.8, .2, 4)
     with wall(-7.4, 1.05, .9855): stripes(.8, .2, 4)
     with wall(-4.6, 1.05, .9855): sign(.16)
@@ -128,5 +128,5 @@ with on(empty('deck', (.8, 2.2, 0), rz=.3)), same(paint_grey='frame_dark', rubbe
     box(3.0, 3.16, .82, 1.12, -.80, .80, Y, 0); plate([(3.14, 1.10, -.78), (3.14, 1.10, .78), (2.5, .96, .78), (2.5, .96, -.78)], .012, 'rubber')
     # (motor and belt guard on the right side)
     box(.45, 1.15, .28, .62, .955, 1.0, Y, .012); cyl((1.0, .45, .60 + .24), (1.0, .45, .97), .12, G, seg=12)
-    with wall(-.35, .45, .8405): text('2100X', .20)
+    with wall(-.35, .45, .8405): text('KELO', .20)
 finish('screenplant')

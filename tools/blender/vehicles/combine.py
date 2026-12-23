@@ -51,7 +51,7 @@ for s in both():
         with wall(x, 1.98, 1.322 if x > -4 else 1.318): box(-.075, .075, -.022, .022, -.012, .008, B, .004); box(-.05, .05, -.006, .016, .004, .020, S, .004)
     with wall(-1.75, 1.78, 1.319): louvre(1.0, .26, 5, D)
     with wall(-.35, 1.78, 1.319): louvre(1.0, .26, 5, D)
-    with wall(-.35, 2.42, 1.3245): text('S780', .24, 'decal_white')
+    with wall(-.35, 2.42, 1.3245): text('KELO', .24, 'decal_white')
     with wall(.86, 2.34, 1.322): sign(.13); 
     with wall(.86, 2.12, 1.322): info(.18, .10)
     with wall(-3.2, 2.02, 1.3235) if s < 0 else wall(-2.72, 2.42, 1.3235): sign(.12)

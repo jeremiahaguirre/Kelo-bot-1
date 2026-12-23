@@ -60,7 +60,7 @@ for s in both():
     for x, w in ((-4.06, 1.12), (-2.74, 1.26)):
         with wall(x, 1.52, EW): door(w, .92, Y, hinge=-1 if x < -3 else 1)
         with wall(x, 1.72, EW+.012): louvre(w*.70, .34, 7, D)
-    with wall(-2.74, 1.28, EW+.0145): text('140', .20)
+    with wall(-2.74, 1.28, EW+.0145): text('KG140', .15)
     with wall(-1.86, 1.90, EW): sign(.10)
     with wall(-1.86, 1.70, EW): info(.13, .08)
     with wall(-1.86, 1.40, EW): box(-.10, .10, -.12, .12, -.004, .008, B, 0); lathe([(.05, .006), (.05, .02), (.04, .03), (0, .03)], S, seg=12, cap=False)      # the fuel filler's recess

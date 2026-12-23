@@ -118,11 +118,11 @@ function laCarMats() {
       };
       return laCarShared;
     }
-// Car paint with the home machines' wear (js/heavykit.js hvGrime): road dirt low down, worn edges, a mottle;
-// lighter than a working machine's
+// Car paint with a town car's share of the home machines' dirt (js/heavykit.js hvGrime): road dust low down and a trace
+// of it on top. No worn edges: that is bare metal, and on a car's round nose it stood as grey smears
 function laCarPaint(color) {
       const m = new THREE.MeshStandardMaterial({ color, roughness: 0.28, metalness: 0.55 });
-      if (typeof hvGrime === 'function') hvGrime(m, { top: 1.0, dirt: 0.4, wear: 0.25, mottle: 0.08, dirtColor: 0x5d5348, wearColor: 0x9a9690 });
+      if (typeof hvGrime === 'function') hvGrime(m, { top: 1.0, dirt: 0.2, wear: 0, mottle: 0.04, dirtColor: 0x5d5348 });
       m.userData.laNoShare = true;
       return m;
     }
@@ -241,16 +241,83 @@ function laCloneVehicleGlb(root, nodeName, scale, matMap, own = new Map()) {
       if (typeof laOnLayers === 'function') laOnLayers(clone);
       return clone;
     }
-// The file's wheels on a vehicle's own axles: spots [{ to: what turns, or stands there, side: 1 right, -1 left, gone: [drawn parts that go] }]
-function laGlbWheels(root, scale, own, spots) {
-      const first = laCloneVehicleGlb(root, 'Wheel', scale, null, own); if (!first) return false;
-      spots.forEach((S, i) => {
-        const w = i ? laCloneVehicleGlb(root, 'Wheel', scale, null, own) : first;
-        if (S.side < 0) w.rotation.y = Math.PI;
-        S.gone.forEach(m => { if (m.parent) m.parent.remove(m); if (m.geometry) m.geometry.dispose(); });
-        S.to.add(w);
-      });
+// The file's wheels on a vehicle's own axles, all of them in one draw and one shadow: spots [{ to: what turns, or stands there, side: 1 right, -1 left,
+// gone: [drawn parts that go] }]. What turns stays an empty place under the vehicle g; where it stands is asked before every picture.
+function laGlbWheels(g, root, scale, own, spots) {
+      const one = laCloneVehicleGlb(root, 'Wheel', scale, null, own); if (!one) return false;
+      const rest = laJoinRest(one, root, 'Wheel', [], null), S = vehicleShadowsOf(root.getObjectByName('Wheel'), scale), n = spots.length;
+      spots.forEach(p => p.gone.forEach(m => { if (m.parent) m.parent.remove(m); if (m.geometry) m.geometry.dispose(); }));
+      const w = new THREE.InstancedMesh(rest.geometry, rest.material, n), all = [w];
+      Object.assign(w.userData, { laKeep: true, realModel: true, castLocked: true });
+      w.receiveShadow = true; w.castShadow = !S; w.onBeforeRender = vehicleDrawBefore; w.onAfterRender = vehicleDrawAfter;
+      if (S) {
+        const m = new THREE.InstancedMesh(S.geometry, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, colorWrite: false, depthWrite: false, side: THREE.DoubleSide }), n);
+        m.instanceMatrix = w.instanceMatrix; m.name = 'shadow'; m.castShadow = true; m.receiveShadow = false; m.raycast = () => {}; m.layers = new KeloVehicleShadowLayers(m);
+        m.onBeforeShadow = (r, o, cam, sun, q) => { q.index = S.lists[Math.min(2, (w.keloList || 0) + (typeof graphicsLevel !== 'undefined' && graphicsLevel === 'fast' ? 1 : 0))]; };
+        m.onAfterShadow = (r, o, cam, sun, q) => { q.index = S.lists[0]; };
+        Object.assign(m.userData, { vehicleShadow: true, castLocked: true, realModel: true, sharedGeometry: true, solidPass: true, laKeep: true }); all.push(m);
+      }
+      const half = new THREE.Matrix4().makeRotationY(Math.PI), M = new THREE.Matrix4(); let was = null;
+      const put = () => {
+        const now = spots.reduce((q, p) => q * 1.7 + p.to.rotation.z + p.to.rotation.y * 3 + (p.to.parent === g ? 0 : p.to.parent.rotation.y * 5), 0); if (now === was) return; was = now;
+        spots.forEach((p, i) => {
+          M.identity(); if (p.side < 0) M.copy(half);
+          for (let q = p.to; q && q !== g; q = q.parent) { q.updateMatrix(); M.premultiply(q.matrix); }
+          w.setMatrixAt(i, M);
+        });
+        w.instanceMatrix.needsUpdate = true;
+      };
+      const up = w.updateMatrixWorld; w.updateMatrixWorld = function (force) { put(); up.call(this, force); };
+      put(); all.forEach(m => { m.computeBoundingSphere(); m.computeBoundingBox(); if (m !== w) m.updateMatrixWorld = up; g.add(m); });
+      if (typeof laOnLayers === 'function') laOnLayers(w);
       return true;
+    }
+const laWheelShade = new WeakMap();   // a file's wheel -> its shadow's shape in the town's units
+function vehicleShadowsOf(node, scale) {
+      const S = typeof vehicleShadows !== 'undefined' && vehicleShadows.get(node); if (!S) return null;
+      if (!laWheelShade.has(node)) {
+        const q = S.geometry.clone().scale(scale, scale, scale); q.setIndex(S.lists[0]); q.computeBoundingBox(); q.computeBoundingSphere();
+        laWheelShade.set(node, { geometry: q, lists: S.lists });
+      }
+      return laWheelShade.get(node);
+    }
+// Whatever of a vehicle is not its paint (glass, chrome, trim, lamps, plates) in one draw: colour, metal, gloss and glow stand at the corners, the same
+// numbers the pieces' own materials had. brake: the vehicle's brake lamp material, whose emissiveIntensity its driver sets; its glow is read from there.
+const laRestCache = new WeakMap();   // a file's scene -> { part: geometry }
+function laRestMaterial(brake) {
+      const m = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0, roughness: 1 });
+      m.userData.laNoShare = true; if (typeof matchRendererEncoding === 'function') matchRendererEncoding(m);   // (the corners' colours are linear)
+      const head = laCarMats().head, glow = { value: head.emissive.clone().convertSRGBToLinear().multiplyScalar(head.emissiveIntensity) }, stop = { get value() { return brake ? brake.emissiveIntensity : 0; } };
+      m.onBeforeCompile = sh => {
+        sh.uniforms.laGlow = glow; sh.uniforms.laStop = stop;
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 laMade;\nvarying vec4 vLaMade;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLaMade = laMade;');
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vLaMade;\nuniform vec3 laGlow;\nuniform float laStop;')
+          .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vLaMade.y;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vLaMade.x;')
+          .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += laGlow * vLaMade.z + vec3(laStop * vLaMade.w, 0.0, 0.0);');
+      };
+      m.customProgramCacheKey = () => 'laRest';
+      return m;
+    }
+function laJoinRest(clone, root, nodeName, keep, brake) {
+      const parts = []; clone.traverse(o => { if (o.isMesh && !o.keloShadow && !Array.isArray(o.material) && !keep.includes(o.material)) parts.push(o); });
+      if (!parts.length) return null;
+      let had = laRestCache.get(root); if (!had) laRestCache.set(root, had = {});
+      if (!had[nodeName]) {
+        const head = laCarMats().head;
+        had[nodeName] = laJoinGeos(parts.map(o => {
+          const m = o.material, L = vehicleLists.get(o.geometry), ix = o.geometry.index;
+          const g = o.geometry.clone(); o.updateMatrix(); g.applyMatrix4(o.matrix);
+          return { g, rgb: (m.defines && 'KELO_LINEAR_COLORS' in m.defines ? m.color : m.color.clone().convertSRGBToLinear()).toArray(), at: m.vertexColors ? g.attributes.color : null, lists: L && L.picture ? L.picture.map(x => x.array) : Array(5).fill(ix.array), made: [m.metalness, m.roughness, m === head ? 1 : 0, m === brake ? 1 : 0] };
+        }));
+        vehicleLists.set(had[nodeName], { near: had[nodeName].lists[0], far: had[nodeName].lists.slice(2), picture: had[nodeName].lists, unit: vehicleLists.get(parts[0].geometry) ? vehicleLists.get(parts[0].geometry).unit : 1, ...(nodeName === 'Wheel' ? { dots: laRowDots } : {}) });
+        delete had[nodeName].lists;
+      }
+      const o = new THREE.Mesh(had[nodeName], laRestMaterial(brake)), like = parts[0];
+      o.name = nodeName + '_all'; o.castShadow = like.castShadow; o.receiveShadow = true; Object.assign(o.userData, like.userData);
+      o.onBeforeRender = vehicleDrawBefore; o.onAfterRender = vehicleDrawAfter;
+      parts.forEach(q => q.parent.remove(q)); clone.add(o);
+      if (typeof laOnLayers === 'function') laOnLayers(o);
+      return o;
     }
 // (a row's shadows: the list the picture has, one plainer)
 function laRowShadowBefore(r, o, cam, sun, g) { const L = vehicleLists.get(g); if (L) g.index = L.picture[Math.min(3, (this.keloList || 0) + 1)]; }
@@ -285,28 +352,31 @@ function laGlbNodeToSingleGeo(root, nodeName, scale) {
         parts.push(g);
       });
       if (!parts.length) return null;
-      let total = 0;
-      parts.forEach(p => { total += p.attributes.position.count; });
-      const pos = new Float32Array(total * 3), nrm = new Float32Array(total * 3), col = new Float32Array(total * 3);
+      const out = laJoinGeos(parts.map((g, k) => ({ g, rgb: shades[k].rgb, at: shades[k].at, lists: lists[k] })));
+      // (the nearest car of a row decides for all, so it may stray half a dot, laRowDots)
+      if (typeof vehicleLists !== 'undefined') vehicleLists.set(out, { near: out.lists[0], far: out.lists.slice(2), picture: out.lists, unit: scale * 0.7, dots: laRowDots });
+      delete out.lists;
+      return out;
+    }
+// Shapes become one, each keeping its colour (and made: metal, gloss, headlamp's glow, brake lamp's) at its corners; .lists: one list of triangles
+// for each size on the screen, as the files have them
+function laJoinGeos(P) {
+      const total = P.reduce((n, p) => n + p.g.attributes.position.count, 0), made = !!P[0].made;
+      const pos = new Float32Array(total * 3), nrm = new Float32Array(total * 3), col = new Float32Array(total * 3), how = made ? new Float32Array(total * 4) : null, starts = [];
       let off = 0;
-      parts.forEach((p, k) => {
-        const { rgb, at } = shades[k];
-        for (let i = 0; i < p.attributes.position.count; i++) { col[off + i * 3] = rgb[0] * (at ? at.getX(i) : 1); col[off + i * 3 + 1] = rgb[1] * (at ? at.getY(i) : 1); col[off + i * 3 + 2] = rgb[2] * (at ? at.getZ(i) : 1); }
-        pos.set(p.attributes.position.array, off);
-        nrm.set(p.attributes.normal.array, off);
-        off += p.attributes.position.count * 3;
-        p.dispose();
+      P.forEach(({ g, rgb, at, made: q }) => {
+        const n = g.attributes.position.count; starts.push(off);
+        for (let i = 0, k = off * 3; i < n; i++, k += 3) { col[k] = rgb[0] * (at ? at.getX(i) : 1); col[k + 1] = rgb[1] * (at ? at.getY(i) : 1); col[k + 2] = rgb[2] * (at ? at.getZ(i) : 1); if (q) how.set(q, (off + i) * 4); }
+        pos.set(g.attributes.position.array, off * 3); nrm.set(g.attributes.normal.array, off * 3); off += n;
+        g.dispose();
       });
       const out = new THREE.BufferGeometry();
       out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
       out.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
       out.setAttribute('color', new THREE.BufferAttribute(col, 3));   // (read only by a material with vertexColors)
-      // (one list of triangles for each size on the screen, as the files have them: the nearest car of a row decides for all,
-      // so it may stray half a dot, laRowDots)
-      const starts = []; let at0 = 0; parts.forEach(p => { starts.push(at0); at0 += p.attributes.position.count; });
-      const picture = [0, 1, 2, 3, 4].map(k => { const n = lists.reduce((q, l) => q + l[k].length, 0), ix = total < 65535 ? new Uint16Array(n) : new Uint32Array(n); let at = 0; lists.forEach((l, q) => { for (const v of l[k]) ix[at++] = v + starts[q]; }); return new THREE.BufferAttribute(ix, 1); });
-      out.setIndex(picture[0]);
-      if (typeof vehicleLists !== 'undefined') vehicleLists.set(out, { near: picture[0], far: picture.slice(2), picture, unit: scale * 0.7, dots: laRowDots });
+      if (how) out.setAttribute('laMade', new THREE.BufferAttribute(how, 4));
+      out.lists = [0, 1, 2, 3, 4].map(k => { const n = P.reduce((q, p) => q + p.lists[k].length, 0), ix = total < 65535 ? new Uint16Array(n) : new Uint32Array(n); let at = 0; P.forEach((p, q) => { for (const v of p.lists[k]) ix[at++] = v + starts[q]; }); return new THREE.BufferAttribute(ix, 1); });
+      out.setIndex(out.lists[0]);
       out.computeBoundingSphere();
       out.computeBoundingBox();
       return out;
@@ -340,7 +410,7 @@ function laCarModel(color, opts = {}) {
       }
       laMergeStatic(shell);
       g.add(shell);
-      const brakeMat = new THREE.MeshStandardMaterial({ color: 0x5a0000, emissive: 0xff0000, emissiveIntensity: 0.3, roughness: 0.3 });
+      const brakeMat = new THREE.MeshStandardMaterial({ color: 0xc81414, emissive: 0xff0000, emissiveIntensity: 0.3, roughness: 0.3 });
       const lamps = laCarLamps(g, mats, s, brakeMat);
       const wh = laCarWheels(g, mats, s);
       g.userData.len = s.L;
@@ -352,8 +422,9 @@ function laCarModel(color, opts = {}) {
         const own = new Map(), mesh = laCloneVehicleGlb(root, 'Body', U, { CarPaint: mats.body, HeadLamp: mats.head, BrakeLamp: brakeMat }, own);
         if (!mesh) return;
         laDisposeTempShell(shell, [mats.body]);
+        laJoinRest(mesh, root, 'Body', [mats.body], brakeMat);
         g.add(mesh);
-        laGlbWheels(root, U, own, wh.wheels.map((spin, i) => ({ to: spin, side: i % 2 ? 1 : -1, gone: spin.children.slice() })));
+        laGlbWheels(g, root, U, own, wh.wheels.map((spin, i) => ({ to: spin, side: i % 2 ? 1 : -1, gone: spin.children.slice() })));
         // the indicators at the lamps' corners: the same lists the driver blinks
         const sig = ['Sig_L', 'Sig_R'].map(n => laCloneVehicleGlb(root, n, U, { SigLamp: laCarSigMat }, own));
         if (sig[0] && sig[1]) {
@@ -399,8 +470,9 @@ function laBusModel(color = 0xf8fafc, stripe = 0x1d4ed8) {
         const own = new Map(), mesh = laCloneVehicleGlb(root, 'Body', U, { BusPaint: paint, BusStripe: band, BusHead: M.head, BusSign: M.head }, own);
         if (!mesh) return;
         laDisposeTempShell(shell, [paint, band]);
+        laJoinRest(mesh, root, 'Body', [paint, band], null);
         g.add(mesh);
-        laGlbWheels(root, U, own, laStandingWheels(g, tyres));
+        laGlbWheels(g, root, U, own, laStandingWheels(g, tyres));
         g.userData.blenderModel = 'city-bus.glb';
       });
       return g;
@@ -437,8 +509,9 @@ function laFoodTruckModel(color, glow) {
         const own = new Map(), mesh = laCloneVehicleGlb(root, 'Body', U, { TruckPaint: paint, TruckCab: white, ServingGlow: glow, TruckHead: M.head }, own);
         if (!mesh) return;
         laDisposeTempShell(shell, [paint, white, glow]);
+        laJoinRest(mesh, root, 'Body', [paint, white, glow], null);
         g.add(mesh);
-        laGlbWheels(root, U, own, laStandingWheels(g, tyres));
+        laGlbWheels(g, root, U, own, laStandingWheels(g, tyres));
         g.userData.blenderModel = 'food-truck.glb';
       });
       return g;
@@ -517,10 +590,13 @@ function laParkedCars(W, spots, group) {
         if (typeof cab.computeBoundingBox === 'function') cab.computeBoundingBox();
         cab.userData.blenderModel = 'parked-sedan.glb';
         if (typeof vehicleDrawBefore === 'function') [...bodyMeshes, cab, frontWheels, rearWheels].forEach(m => { m.onBeforeRender = vehicleDrawBefore; m.onAfterRender = vehicleDrawAfter; m.onBeforeShadow = laRowShadowBefore; m.onAfterShadow = laRowShadowAfter; });
+        // (a car is open underneath and in its wheel wells: both sides of its skin throw the shadow, or it falls apart into slivers)
+        [...mats, cab.material, wheelMat].forEach(m => { m.shadowSide = THREE.DoubleSide; });
         // (glass, trim, lamps and rims by the colours at their corners; still the same four kinds of draws)
         const rims = laGlbNodeToSingleGeo(root, 'Wheel', U);
         if (rims) {
-          [cab.material, wheelMat].forEach(m => { m.color.setRGB(1, 1, 1); m.vertexColors = true; m.needsUpdate = true; });
+          [cab.material, wheelMat].forEach(m => { m.color.setRGB(1, 1, 1); m.vertexColors = true; if (typeof matchRendererEncoding === 'function') matchRendererEncoding(m); m.needsUpdate = true; });   // (the corners' colours are linear)
+          cab.material.metalness = 0.1;   // (glass and lamps both: a half metal made the lamps dull)
           [frontWheels, rearWheels].forEach(m => { m.geometry = rims; if (typeof m.computeBoundingSphere === 'function') m.computeBoundingSphere(); if (typeof m.computeBoundingBox === 'function') m.computeBoundingBox(); });
           wheelGeo.dispose();
         }
@@ -799,6 +875,7 @@ function* laBuildMotors(W) {
         const mesh = laCloneVehicleGlb(root, 'Body', U, { CarrierHead: cm.head });
         if (!mesh) return;
         carrierParts.forEach(p => laDisposeTempShell(p));
+        laJoinRest(mesh, root, 'Body', [], null);
         carrier.add(mesh);
         carrier.userData.blenderModel = 'car-carrier.glb';
       });

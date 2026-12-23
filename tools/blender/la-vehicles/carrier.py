@@ -16,13 +16,14 @@ st = outline([(1.84, 0), (1.835, .55), (1.80, .72), (1.70, .83)], [1.50, .43, .4
 crest = lambda x, z: 1.50 + .10*min(1, (1.84-x)/1.2) if x > .415 else 2.40
 inset = lambda y, x: (.14*max(0, (y-1.25)/.35)**2 if x > .415 else .05*max(0, (y-1.6)/.8))
 def kind(x, y, z):
-    if x > 1.76: return T if .70 < y < 1.42 and z < .56 else 'CarrierHead' if .74 < y < .92 and z > .56 else W
+    if x > 1.72 and z > .56 and .725 < y < .935: return T if y < .74 or y > .92 else 'CarrierHead' if x > 1.76 else 'lamp_amber'
+    if x > 1.76: return T if .70 < y < 1.42 and z < .56 else W
     if x < .40 and y > 1.0:
         if .02 < x < .36 and 1.62 < y < 2.12: return G
         if -.02 < x < .40 and 1.56 < y < 2.18: return T
         if -.14 < x < -.10: return D
     return BL if 1.02 < y < 1.14 else W
-E = skin(st, [.70, .74, .92, 1.02, 1.14, 1.25, 1.42, 1.56, 1.62, 2.12, 2.18], crest, inset, kind, .24)
+E = skin(st, [.70, .725, .74, .92, .935, 1.02, 1.14, 1.25, 1.42, 1.56, 1.62, 2.12, 2.18], crest, inset, kind, .24)
 deck([e for e in E if e[0] > .41], .06, (0, .5, .85, 1), lambda x, f: W)
 FR = [(.41, 1.585, 0), (.41, 1.585, .72), (.40, 1.585, .90), (.36, 1.585, .955)]; TO = [(.20, 2.38, 0), (.20, 2.38, .66), (.19, 2.38, .82), (.16, 2.38, .90)]
 house(FR + [(-.80, 1.585, .95), (-.80, 1.585, 0)], TO + [(-.80, 2.38, .92), (-.80, 2.38, 0)], (0, .06, .74, .80, 1), lambda i, k: (G if .06 < k < .74 and i < 2 else T if k < .8 and i < 3 else W) if i < 3 else None)

@@ -74,6 +74,42 @@ describe('Pallets upstairs in the Workshop (BUG-159)', () => {
     assert.deepEqual(r, ['move', 'up machine parts 2']);
   });
 
+  it('facing away from the way home it still gets a road route, not a spot to turn at; he faces as before after it', () => {
+    const r = J(`(() => {
+      const find = drvFindPath, out = [], v = { id: 'x' }, to = { x: 33, z: -6 };
+      const ask = open => { drvFindPath = (a, b) => { const ok = open(state.botRotY); drvLastRoute = { turnSpot: !ok }; if (!ok) drvState.turnSpot = { x: 65, z: 4 }; return ok ? [a, b] : [{ x: 65, z: 4 }]; };
+        state.botRotY = 3; drvState.turnSpot = null; state.riding = null; const p = flRoadRoute(v, { x: 59, z: 4 }, to); out.push([p && p.length, state.botRotY, drvState.turnSpot, state.riding]); };
+      ask(() => true); ask(ry => Math.abs(ry - Math.PI) < 0.01); ask(() => false);
+      drvFindPath = () => { state.botRotY = 9; throw new Error('x'); }; state.botRotY = 3; out.push([flRoadRoute(v, to, to), state.botRotY, drvState.turnSpot, state.riding]);
+      drvFindPath = find; drvLastRoute = null; return out;
+    })()`);
+    assert.deepEqual(r, [[2, 3, null, null], [2, 3, null, null], [null, 3, null, null], [null, 3, null, null]]);
+  });
+
+  it('the circles laid round drawn things for his own walk are no walls for the truck, the listed things are', () => {
+    const r = J(`(() => {
+      const was = worldObstacles, S = WORKSHOP_SITE; worldObstacles = [...was, { x: S.x + 7.8, z: S.z + 12.5, r: -0.25, drawn: true }, { x: S.x - 30, z: S.z + 12.5, r: 0.5 }];
+      const l = flWorldObstacles({ id: 'x' }); worldObstacles = was; return { drawn: l.filter(o => o.drawn).length, rest: l.filter(o => o.r === 0.5 && Math.abs(o.x - S.x + 30) < 0.01).length };
+    })()`);
+    assert.deepEqual(r, { drawn: 0, rest: 1 });
+  });
+
+  it('a road route it has no room to swing on: home from door 1 by its own planner, onto its charger', async () => {
+    const r = JSON.parse(await run(`(async () => {
+      const S = WORKSHOP_SITE, C = FORKLIFT_CHARGER.park, m = forkliftModel(), v = { id: 'fl9', name: 'An electric forklift', charge: 90 }; scene.add(m); vehicleMeshes.fl9 = m; m.userData.mini.scale.setScalar(1);
+      const keep = { warn: console.warn, forkliftAnim, wsAnimate, setTimeout, wsDoorRouteSet: typeof wsDoorRouteSet === 'function' ? wsDoorRouteSet : null, wsSeatKelo, wsHoldVehicle, flRoadPoses, forkliftDrivePoses }, why = []; console.warn = (...a) => why.push(a.join(' '));
+      const steps = async (n, fn) => { for (let i = 1; i <= n; i++) fn(i / n); }; forkliftAnim = wsAnimate = (ms, fn) => steps(10, fn); setTimeout = f => { Promise.resolve().then(f); return 0; };
+      if (keep.wsDoorRouteSet) wsDoorRouteSet = () => null; wsSeatKelo = wsHoldVehicle = () => {};
+      let asked = 0, gap = 0, last = null; flRoadPoses = () => { asked++; return { fail: 'off the paved ground' }; };
+      forkliftDrivePoses = async (vv, poses, ...a) => { if (last) gap = Math.max(gap, Math.hypot(poses[0].x - last.x, poses[0].z - last.z)); const ok = await keep.forkliftDrivePoses(vv, poses, ...a); last = poses[poses.length - 1]; return ok; };
+      m.position.set(S.x + WS_DOORS.vehicle.x, wsGroup.position.y + WS_F1, S.z + S.d / 2 + 4.2); m.rotation.set(0, Math.PI / 2, 0); m.updateMatrixWorld(true);
+      const ok = await liftPalletHome(workshopSite(), v), home = Math.hypot(m.position.x - C.x, m.position.z - C.z);
+      console.warn = keep.warn; ({ forkliftAnim, wsAnimate, setTimeout, wsSeatKelo, wsHoldVehicle, flRoadPoses, forkliftDrivePoses } = keep); if (keep.wsDoorRouteSet) wsDoorRouteSet = keep.wsDoorRouteSet; scene.remove(m); delete vehicleMeshes.fl9;
+      return JSON.stringify({ ok, asked, home, gap, plugged: v.plugged, why });
+    })()`));
+    assert.ok(r.ok && r.asked === 1 && r.home < 0.3 && r.plugged, JSON.stringify(r)); assert.ok(r.gap < 0.05, `no step between two drives: ${r.gap}`);
+  });
+
   it('the way the planner gives begins at its first bend: the truck goes by that one too, not across the corner behind it', () => {
     const r = J(`(() => {
       const S = WORKSHOP_SITE, find = flRoadRoute, W = q => ({ x: S.x + flAxle(q).x, z: S.z + flAxle(q).z }), a = flSnap({ x: 6, z: 11.7 }, Math.PI), b = flSnap({ x: -20, z: 1 }, Math.PI / 2);

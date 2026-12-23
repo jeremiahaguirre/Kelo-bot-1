@@ -124,6 +124,14 @@ function fuelDepotObstacles() {
       if (boxes && boxes.length) return boxes.map(([x0, z0, x1, z1]) => mk(F.x + (x0 + x1) / 2 * k, F.z + (z0 + z1) / 2 * k, (x1 - x0) / 2 * k, (z1 - z0) / 2 * k));
       return [mk(F.x, F.z, F.bund.hw, F.bund.hd), ...FUEL_DEPOT_FUELS.map(f => ({ x: F.pumps[f].x, z: F.pumps[f].z, r: 0.9, fuelDepot: true }))];
     }
+// A box with writing on its front (+z): the five plain sides are one piece for the graphics card, the front the other. (With a
+// material for each side it was drawn in six pieces, in the picture and in the shadows)
+function fuelDepotFaceBox(w, h, d) {
+      const geo = new THREE.BoxGeometry(w, h, d), i = Array.from(geo.index.array);
+      geo.setIndex([...i.slice(0, 24), ...i.slice(30, 36), ...i.slice(24, 30)]);
+      geo.clearGroups(); geo.addGroup(0, 30, 0); geo.addGroup(30, 6, 1);
+      return geo;
+    }
 // The apron the trucks stand on, laid on the ground as it runs. (One flat slab at the height of the highest ground under the bund lay
 // 0.4 u over the lane: wheels and his feet went through it.) Each pump gets a concrete foot down to it
 function fuelDepotApron(g, y0) {
@@ -166,13 +174,13 @@ function buildFuelDepot3D() {
         box(0.08 * U, 1.2 * U, 0.08 * U, dark, tx + 0.4 * U, cy + r + 0.6 * U, tz - len * 0.25);
         const lbl = fuelDepotLabel(T.label, '30,000 L', '#' + T.color.toString(16).padStart(6, '0'));
         // (a plate on the tank's end, its box as deep as the end is round; a screen in its frame on the pump)
-        const plate = new THREE.Mesh(new THREE.BoxGeometry(1.6 * U, 0.8 * U, r * 0.25), [dark, dark, dark, dark, new THREE.MeshStandardMaterial({ map: lbl.tex, roughness: 0.5 }), dark]);
+        const plate = new THREE.Mesh(fuelDepotFaceBox(1.6 * U, 0.8 * U, r * 0.25), [dark, new THREE.MeshStandardMaterial({ map: lbl.tex, roughness: 0.5 })]);
         plate.position.set(tx, cy, tz - len / 2 - r * 0.125); plate.rotation.y = Math.PI; g.add(plate);
         // the dispenser on the apron: cabinet, meter (the tank's level), hose reel and nozzle, the pipe over the wall
         const px = P.x - F.x, pz = P.z - F.z, cab = box(0.9 * U, 1.9 * U, 0.5 * U, new THREE.MeshStandardMaterial({ color: T.color, roughness: 0.55 }), px, 0.95 * U, pz);
         const dial = fuelDepotLabel(T.label, '', '#ffffff');
         fuelDepotDials[fuel] = dial;
-        const screen = new THREE.Mesh(new THREE.BoxGeometry(0.7 * U, 0.35 * U, 0.03 * U), [dark, dark, dark, dark, new THREE.MeshBasicMaterial({ map: dial.tex }), dark]);
+        const screen = new THREE.Mesh(fuelDepotFaceBox(0.7 * U, 0.35 * U, 0.03 * U), [dark, new THREE.MeshBasicMaterial({ map: dial.tex })]);
         screen.position.set(px, 1.45 * U, pz - 0.25 * U); screen.rotation.y = Math.PI; g.add(screen);
         const reel = new THREE.Mesh(new THREE.TorusGeometry(0.3 * U, 0.07 * U, 8, 20), hoseM);
         reel.position.set(px + 0.5 * U, 1.0 * U, pz); reel.rotation.y = Math.PI / 2; drawn.add(reel);

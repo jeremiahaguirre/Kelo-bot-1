@@ -29,6 +29,15 @@ describe('the survey stakes of a new farm', () => {
     assert.ok(r.first > 3.9 && r.first < 5, `it goes over as the blade comes to it, ${r.first} u ahead of the middle`);
     assert.equal(r.down, 3.14, 'the way he drives'); assert.ok(Math.abs(r.stands) < 1e-6, 'flat'); assert.ok(Math.abs(r.again) < 1e-6, 'still flat when built anew'); assert.ok(r.other > 0.99, 'the others stand');
   });
+  it('what hangs on the machine takes one along that the machine itself passes', () => {
+    const { run } = load();
+    const r = JSON.parse(run(`(() => { ${FARM}
+      let t = 1000; performance.now = () => t; const m = new THREE.Group(); m.add(new THREE.Mesh(new THREE.BoxGeometry(3, 2, 14), new THREE.MeshBasicMaterial())); farmImplMeshes.drill = m;
+      const go = hitched => { F.stakesDown = {}; F.hitch = hitched ? { vid: 'dz', impl: 'drill' } : null; state.riding = 'dz'; state.botRotY = 0;
+        for (let z = S0[1] - 14; z < S0[1] + 14; z += 0.2) { t += 33; state.botPos = { x: S0[0] - 5, z }; m.position.set(S0[0] - 5, 1, z - 7); m.rotation.y = -Math.PI / 2; m.updateMatrixWorld(true); farmStakeFrame(); } return F.stakesDown[K]; };
+      return JSON.stringify({ alone: go(false) === undefined, hitched: go(true) }); })()`));
+    assert.equal(r.alone, true, 'the machine is 2.6 u to each side, the stake 5 u off'); assert.equal(r.hitched, 0);
+  });
   it('none stands on a finished farm', () => {
     const { run } = load();
     const r = JSON.parse(run(`(() => { ${FARM} const n = [farmStakes.spots.length];

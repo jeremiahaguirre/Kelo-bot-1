@@ -938,6 +938,8 @@ function vehicleRideFrame(now) {
               rs.headPool.visible = false;
             }
           }
+        } else if (mode === 'water' && typeof tripOnTrailer === 'function' && tripOnTrailer(v)) {
+          // (on its trailer it lies as the trailer stands, js/trips.js tripFrame: it rocked there as if afloat)
         } else if (mode === 'water') {
           // Boats rock on the swell, pitch slightly with speed, and heel into turns
           m.rotation.order = 'YXZ';
@@ -1120,11 +1122,58 @@ function boardingSpot(v) {
       // the driver's side, unless that is inside a building: then the other side (the e-scooter's dock stands
       // against the cafe; its door side, 1.9 u into the building, counted as reached at the building's door 6.8 u
       // away, and he was put on the deck from there)
-      const door = side(seat.z - 1.9);
+      // (the airplane's struts and wires reach down on both sides: beside them, not in them)
+      const own = m && typeof vehicleKindKey === 'function' && vehicleKindKey(v.name) === 'plane' ? [-1, 1].map(s => boardingSpotOwn(m, seat, s)) : null;
+      const at = q => ({ x: v.x + Math.cos(a) * q.x + Math.sin(a) * q.z, z: v.z - Math.sin(a) * q.x + Math.cos(a) * q.z });
+      const door = own && own[0] ? at(own[0]) : side(seat.z - 1.9);
       if (!boardingSpotInside(door)) return door;
-      const other = side(seat.z + 1.9);
+      const other = own && own[1] ? at(own[1]) : side(seat.z + 1.9);
       if (!boardingSpotInside(other)) return other;
       return boardingSpotOpen(v, door);
+    }
+// Where he gets off v, `to` being the place beside its door: there, or where something drawn stands (the yard's bollards are in no list of
+// obstacles: he was set down in one) the nearest place he may stand on, on the same side, as far from the vehicle and within his reach of it
+function vehOutSpot(v, from, to) {
+      if (typeof solidAround !== 'function' || typeof keloFloorAt !== 'function' || solid.pass < 2 || vehicleTypeFor(v.name)?.mode === 'water') return to;
+      const y = keloFloorAt(to.x, to.z), own = vehicleMeshes[v.id], R = SOLID.R + 0.08, its = o => { while (o) { if (o === own) return true; o = o.parent; } return false; };
+      const list = solidAround(to.x, to.z, y, 2.6).filter(r => !its(r.o)), dx = to.x - v.x, dz = to.z - v.z, D = Math.hypot(dx, dz);
+      // (and the second half of his way down to it, when there is such a place)
+      const free = (x, z, way) => way.every(k => { const a = from.x + (x - from.x) * k, b = from.z + (z - from.z) * k; return solidRoom(list, a, b, y, R).d >= R && !solidWithin(list, a, b, y); });
+      for (const way of [[1, 0.92, 0.84, 0.76, 0.68, 0.6, 0.5], [1]]) {
+        if (free(to.x, to.z, way)) return to;
+        for (let r = 0.1; r <= 1.6; r += 0.1) for (let k = 0; k < 16; k++) {
+          const q = { x: to.x + Math.cos(k * Math.PI / 8) * r, z: to.z + Math.sin(k * Math.PI / 8) * r }, d = Math.hypot(q.x - v.x, q.z - v.z);
+          if (d >= D - 0.15 && d <= Math.max(D, KELO_MOUNT_REACH) && (q.x - v.x) * dx + (q.z - v.z) * dz > 0 && !boardingSpotInside(q) && free(q.x, q.z, way)) return q;
+        }
+      }
+      return to;
+    }
+// The nearest place to the one 1.9 u beside the seat (s: -1 or 1, its side) where his body is clear of what is drawn of the vehicle itself, in
+// the vehicle's own frame; worked out once for its model. He got out of the airplane and stood in its wing's struts, 12 cm deep
+const _boardOwn = new WeakMap();
+function boardingSpotOwn(m, seat, s) {
+      let K = _boardOwn.get(m), n = 0; m.traverse(o => { if (o.isMesh) n++; });
+      if (!K || K.n !== n) { K = { n }; _boardOwn.set(m, K); }
+      if (K[s] !== undefined || typeof solidNearest !== 'function') return K[s] || null;
+      m.updateMatrixWorld(true);
+      const inv = new THREE.Matrix4().copy(m.matrixWorld).invert(), M = new THREE.Matrix4(), P = new THREE.Vector3(), tris = [], y0 = SOLID.FOOT, y1 = SOLID.TOP;
+      m.traverse(o => {
+        const g = o.isMesh && o.visible && !o.isInstancedMesh && o.geometry, pos = g && g.attributes.position;
+        if (!pos) return;
+        M.multiplyMatrices(inv, o.matrixWorld);
+        for (let i = 0, c = g.index ? g.index.count : pos.count; i + 2 < c; i += 3) {
+          const t = []; for (let j = 0; j < 3; j++) { P.fromBufferAttribute(pos, g.index ? g.index.getX(i + j) : i + j).applyMatrix4(M); t.push(P.x, P.y, P.z); }
+          if (Math.max(t[1], t[4], t[7]) > y0 && Math.min(t[1], t[4], t[7]) < y1) tris.push(t);
+        }
+      });
+      const R = SOLID.R + 0.08, free = (x, z) => tris.every(t => { if (Math.min(t[0], t[3], t[6]) > x + R || Math.max(t[0], t[3], t[6]) < x - R || Math.min(t[2], t[5], t[8]) > z + R || Math.max(t[2], t[5], t[8]) < z - R) return true; const q = solidNearest(t, x, z, y0, y1); return !q || q.d >= R; });
+      const c = { x: seat.x, z: seat.z + s * 1.9 }; let best = null;
+      for (let r = 0; r <= 2.4 && !best; r += 0.1) for (let k = 0; k < (r ? 32 : 1) && !best; k++) {
+        const q = { x: c.x + Math.cos(k * Math.PI / 16) * r, z: c.z + Math.sin(k * Math.PI / 16) * r };
+        if ((q.z - seat.z) * s > 0.6 && Math.hypot(q.x, q.z) < KELO_MOUNT_REACH - 0.2 && free(q.x, q.z)) best = q;
+      }
+      K[s] = best;
+      return best;
     }
 // Is that place in the forklift's own body, or nearer to it than he is thick? (its charger stands so near that the only spot
 // clear of everything else was inside the truck)
@@ -1398,6 +1447,7 @@ var vehDriveRunning = null;
 const VEH_CLIMB_MS = 3000;
 var vehClimb = null;   // { id, dir: 'in' | 'out', from, to, t0 }
 function vehClimbStart(v, dir, from, to) {
+      if (dir === 'out') to = vehOutSpot(v, from, to);
       vehClimb = { id: v.id, dir, from: { x: from.x, z: from.z }, to: { x: to.x, z: to.z }, t0: driveGameMs(), seen: false };
       state.targetPos = { x: from.x, z: from.z };
     }
@@ -1878,6 +1928,18 @@ function boatAfloatCheck(v) {
     }
 
 let returningVehicleHome = false;
+// The e-scooter home: ridden to behind its dock, wheeled in from there by hand and plugged in (js/escooter.js)
+async function scooterRideHome(v, label) {
+      const behind = scooterDockLine(3);
+      // (straight behind it, or a little to one side when the way there is shut)
+      const near = p => Math.hypot(v.x - p.x, v.z - p.z) <= 6;
+      if (Math.hypot(v.x - SCOOTER_DOCK.x, v.z - SCOOTER_DOCK.z) > 4) for (const e of [0, 2.5, -2.5]) { await driveVehicle(v, { x: behind.x + e, z: behind.z }, label); if (near(behind) || state.riding || v.broken) break; }
+      if (!near(behind) || !(await keloWalkUpTo(v)) || !(await scooterWheelIn(v))) return false;
+      v.plugged = true;
+      scooterDockShow(v);
+      renderVehicles3D();
+      return true;
+    }
 async function returnVehicleHome(v) {
       if (!v || returningVehicleHome || state.riding || v.broken) return false;   // (broken down: js/maintenance.js)
       // (a low-loader with a machine on its deck stays where its haul stopped: it is never driven home loaded; the
@@ -1905,15 +1967,7 @@ async function returnVehicleHome(v) {
         // (the e-scooter: ridden to behind its dock and wheeled in from there by hand, js/escooter.js; it was left beside it, or stood behind the post)
         const dock = type.kind === 'scooter' && typeof scooterWheelIn === 'function' && Math.hypot(bay.x - SCOOTER_DOCK.x, bay.z - SCOOTER_DOCK.z) < 0.1;
         if (dock) {
-          const behind = scooterDockLine(3);
-          // (straight behind it, or a little to one side when the way there is shut)
-          const near = p => Math.hypot(v.x - p.x, v.z - p.z) <= 6;
-          if (Math.hypot(v.x - bay.x, v.z - bay.z) > 4) for (const e of [0, 2.5, -2.5]) { await driveVehicle(v, { x: behind.x + e, z: behind.z }, `Parking the ${v.name.replace(/^(an?|the)\s+/i, '')} at its dock`); if (near(behind) || state.riding || v.broken) break; }
-          if (Math.hypot(v.x - behind.x, v.z - behind.z) > 6 || !(await keloWalkUpTo(v)) || !(await scooterWheelIn(v))) return false;
-          v.plugged = true;
-          scooterDockShow(v);
-          renderVehicles3D();
-          return true;
+          return await scooterRideHome(v, `Parking the ${v.name.replace(/^(an?|the)\s+/i, '')} at its dock`);
         }
         if ((await driveVehicle(v, { x: bay.x, z: bay.z }, `Parking the ${v.name.replace(/^(an?|the)\s+/i, '')} at its bay`, opts)) === false) return false;
         if (Math.hypot(v.x - bay.x, v.z - bay.z) < 2.2 && (!A || Math.abs(Math.atan2(Math.sin((v.rotY || 0) - bay.rotY), Math.cos((v.rotY || 0) - bay.rotY))) < 0.2)) {
@@ -1950,7 +2004,8 @@ async function travelTo(target, label) {
         && (v.kind !== 'scooter' || typeof scooterRangeOk !== 'function' || scooterRangeOk(v, target)) // charge for there and back to the dock
         && (typeof canDriveThere !== 'function' || canDriveThere(v, target)); // its terrain all the way (js/trips.js)
       const ride = dist > 14 && (state.vehicles.find(v => v.kind === 'scooter' && usable(v))
-        || state.vehicles.find(v => v.kind === 'air' && usable(v))
+        // (not one that stands further off than where he is going: he walked 110 u to the helicopter to throw an umbrella away 47 u from him)
+        || state.vehicles.find(v => v.kind === 'air' && Math.hypot(v.x - state.botPos.x, v.z - state.botPos.z) < dist * 0.7 && usable(v))
         || state.vehicles.find(v => v.kind === 'bike' && usable(v))
         || (typeof inSnow === 'function' && inSnow(target) ? state.vehicles.find(v => v.kind === 'snowmobile' && usable(v)) : null));
       // (one he could not get to: he walks instead)

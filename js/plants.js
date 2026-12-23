@@ -652,7 +652,7 @@ async function plantAtPanel(kind) {
       // to it, turning, or his hands stopped 24 cm short of the buttons)
       state.targetPos = { x: state.botPos.x, z: state.botPos.z };
       const p0 = { ...state.targetPos }, r0 = state.botRotY || 0, da = Math.atan2(Math.sin(yaw - r0), Math.cos(yaw - r0)), d = Math.hypot(c.x - p0.x, c.z - p0.z);
-      if (typeof keloTween === 'function' && d > 0.02 && d < 0.4) await keloTween(250 + Math.max(d * 1200, Math.abs(da) * 350), k => {
+      if (typeof keloTween === 'function' && d > 0.02 && d < 0.65) await keloTween(250 + Math.max(d * 1200, Math.abs(da) * 350), k => {
         const e = k * k * (3 - 2 * k);
         state.botPos = { x: p0.x + (c.x - p0.x) * e, z: p0.z + (c.z - p0.z) * e }; state.targetPos = { ...state.botPos };
         state.botRotY = r0 + da * e;
@@ -696,7 +696,7 @@ async function runBatchPlant(use = 'path', why = '', originLabel = 'Running the 
         if ((await plantBringTruck(truck, plantSpot('batch', 'bay'), 'Backing the mixer truck under the chute')) === false) return 'truck-out-of-reach';
         const ctl = plantSpot('batch', 'control');
         state.targetPos = { x: ctl.x, z: ctl.z };
-        await waitForArrival(60000);
+        await waitForArrival(180000);   // (from the far end of town it is 50 s and more)
         if (Math.hypot(state.botPos.x - ctl.x, state.botPos.z - ctl.z) > 1) return 'controls-out-of-reach';
         letGo = await plantAtPanel('batch');
         // Water from the lake if the tank is low
@@ -786,7 +786,7 @@ async function runAsphaltPlant(why = '', originLabel = 'Running the Asphalt Plan
         const ctl = plantSpot('asphalt', 'control');
         plantSay('asphalt', 'Starting up the asphalt plant', `To the panel by the control house. ${why}`.trim());
         state.targetPos = { x: ctl.x, z: ctl.z };
-        await waitForArrival(60000);
+        await waitForArrival(180000);   // (from the far end of town it is 50 s and more)
         if (Math.hypot(state.botPos.x - ctl.x, state.botPos.z - ctl.z) > 1) return 'controls-out-of-reach';
         letGo = await plantAtPanel('asphalt');
         // The binder has to be runny: heat the tank with the hot-oil heater if it has cooled
@@ -824,7 +824,7 @@ async function runAsphaltPlant(why = '', originLabel = 'Running the Asphalt Plan
         plantSay('asphalt', 'Bringing the dump truck under the silo', 'Truck under the silo gate...');
         if ((await plantBringTruck(truck, plantSpot('asphalt', 'bay'), 'Driving the dump truck under the silo')) === false) return 'truck-out-of-reach';
         state.targetPos = { x: ctl.x, z: ctl.z };
-        await waitForArrival(60000);
+        await waitForArrival(180000);   // (from the far end of town it is 50 s and more)
         if (Math.hypot(state.botPos.x - ctl.x, state.botPos.z - ctl.z) > 1) return 'controls-out-of-reach';
         letGo = await plantAtPanel('asphalt');
         V.gate = true; V.steam = true;

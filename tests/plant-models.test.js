@@ -152,6 +152,9 @@ test('he works each plant at its operator\'s panel: within arm\'s reach, turned 
   const r = J(`const out = {};
     for (const kind of ['batch', 'asphalt']) { const c = plantSpot(kind, 'control'), p = plantSpot(kind, 'panel'); out[kind] = { d: Math.hypot(p.x - c.x, p.z - c.z) / PU, y: (p.y - aggregatePlantSite().y) / PU }; }
     return out;`);
+  // (room round him: nothing solid but the panel within a planned way's half width, or he finds no way out again, BUG-341)
+  const room = J(`return ['batch', 'asphalt'].map(k => { const c = plantSpot(k, 'control'), p = plantSpot(k, 'panel'); return Math.min(...aggregatePlantObstacles().filter(o => Math.hypot(o.x - p.x, o.z - p.z) > 0.7).map(o => obstacleProbe(o, c.x, c.z).d)); });`);
+  room.forEach((d, i) => assert.ok(d > 0.78, `${i ? 'asphalt' : 'batch'}: only ${d.toFixed(2)} u to the next solid thing`));
   for (const kind of ['batch', 'asphalt']) {
     assert.ok(r[kind].d > 0.4 && r[kind].d < 0.55, `${kind}: ${r[kind].d.toFixed(2)} m from him to the face`);
     assert.ok(r[kind].y > 1 && r[kind].y < 1.25, `${kind}: the face ${r[kind].y.toFixed(2)} m up`);

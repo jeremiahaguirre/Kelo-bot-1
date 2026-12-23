@@ -19,4 +19,15 @@ describe('cheap looks', () => {
       vsBoxes('q', m); out.push(made); vsBoxes('q', m); out.push(made); for (let i = 0; i < 100; i++) { bed.rotation.z += 1e-4; vsBoxes('q', m); } out.push(made); return JSON.stringify(out); })()`));
     assert.equal(r[0], 1); assert.equal(r[1], 1); assert.ok(r[2] >= 15 && r[2] <= 25, `${r[2]}`);
   });
+  it('what stands over a square: the same things as asking each up to the top whether it is shown and no vehicle, in 200 worlds', () => {
+    const { run } = loadBundle();
+    const r = JSON.parse(run(`(() => { let s = 5, bad = 0, some = 0, left = 0; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+      const vehicle = o => { while (o) { if (o.userData && o.userData.vsVehicle) return true; o = o.parent; } return false; };
+      for (let w = 0; w < 200; w++) { solid.grid.clear(); const all = [], hang = [null];
+        for (let i = 0; i < 12; i++) hang.push({ parent: hang[Math.floor(rnd() * hang.length)], visible: rnd() > 0.15, userData: rnd() < 0.08 ? { vsVehicle: true } : rnd() < 0.1 ? { solidKept: true } : {} });
+        for (let i = 0; i < 30; i++) { const x = rnd() * 8, z = rnd() * 8, o = { parent: hang[Math.floor(rnd() * hang.length)], visible: rnd() > 0.1, userData: {} }, r = { o, b: [x, 0, z, x + 1, 2, z + 1] }; all.push(r); solidCells(r, k => { let q = solid.grid.get(k); if (!q) solid.grid.set(k, q = new Set()); q.add(r); }); }
+        const got = vsRecsOver(0, 0, 8, 8, 0); for (const r of all) { const want = solidShown(r.o) && !vehicle(r.o); if (want) some++; else left++; if (got.has(r) !== want) bad++; } }
+      return JSON.stringify({ bad, some, left }); })()`));
+    assert.equal(r.bad, 0); assert.ok(r.some > 500 && r.left > 500, JSON.stringify(r));
+  });
 });

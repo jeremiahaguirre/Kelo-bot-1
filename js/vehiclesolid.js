@@ -189,12 +189,17 @@ const VS_CELL = 0.25, VS_TILE = 8, VS_N = VS_TILE / VS_CELL, VS_HIGH = [0.45, 1.
 const vsMap = { tiles: new Map(), job: null, jobKey: 0, ask: [], at: 0, ver: 0, round: false, rest: 0, ride: false, gone: 0, asked: -1e9 };
 const vsKey = (i, j) => i * 100003 + j;
 function vsIsSlab(r) { const b = r.b; return b[4] - b[1] < 0.3 && Math.min(b[3] - b[0], b[5] - b[2]) > 2.5; }
-function vsVehicleMesh(o) { while (o) { if (o.userData && o.userData.vsVehicle) return true; o = o.parent; } return false; }
+// Shown, and no part of a vehicle (userData.vsVehicle): what they hang on is asked once for all of them, not up to the top for each
+function vsCounts(o, asked) {
+      let a = asked.get(o);
+      if (a === undefined) { a = solidThere(o) && !(o.userData && o.userData.vsVehicle) && (!o.parent || vsCounts(o.parent, asked)); asked.set(o, a); }
+      return a;
+    }
 function vsRecsOver(x0, z0, x1, z1, g) {
-      const out = new Set(), C = SOLID.CELL;
+      const out = new Set(), C = SOLID.CELL, asked = new Map();
       for (let a = Math.floor(x0 / C); a <= Math.floor((x1 - 1e-6) / C); a++) for (let b = Math.floor(z0 / C); b <= Math.floor((z1 - 1e-6) / C); b++) {
         const L = solid.grid.get(a * 100003 + b);
-        if (L) for (const r of L) if (!out.has(r) && r.b[0] < x1 && r.b[3] > x0 && r.b[2] < z1 && r.b[5] > z0 && r.b[1] < g + VS_TOP && r.b[4] > g + VS_HIGH[0] && !vsIsSlab(r) && solidShown(r.o) && !vsVehicleMesh(r.o)) out.add(r);
+        if (L) for (const r of L) if (!out.has(r) && r.b[0] < x1 && r.b[3] > x0 && r.b[2] < z1 && r.b[5] > z0 && r.b[1] < g + VS_TOP && r.b[4] > g + VS_HIGH[0] && !vsIsSlab(r) && vsCounts(r.o, asked)) out.add(r);
       }
       return out;
     }

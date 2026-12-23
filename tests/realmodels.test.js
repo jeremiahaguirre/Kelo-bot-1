@@ -580,6 +580,11 @@ describe('real models: names', () => {
     assert.deepEqual(split('a claw hammer and a hand saw'), ['a claw hammer', 'a hand saw']);
     assert.deepEqual(split('a climbing rope and a hand saw'), ['a climbing rope', 'a hand saw']);
   });
+  it('a farm machine is one thing by the name it is ordered by ("... a 20 ft box and roll tarp" was a small truck beside a tarp)', () => {
+    const { createGameContext, runInCtx } = require('./harness');
+    const ctx = createGameContext(['js/items3d.js', 'js/itemmodels.js', 'js/softitems.js', 'js/realmodels.js', 'js/farmdata.js', 'js/farmmodels.js']);
+    assert.deepEqual(JSON.parse(runInCtx(ctx, `JSON.stringify(['tractor', 'bigtractor', 'combine', 'truck'].filter(k => splitItemList(FARM_MACHINES[k].ask)))`)), []);
+  });
   it('the quarry machines (vehicles branch) pick up no item model', () => {
     for (const n of ['A mobile jaw crusher', 'A vibrating screen plant with stackers', 'Mobile jaw crusher', 'Crusher', 'Crushed ice'])
       assert.equal(modelFor(n), null, `"${n}" must not match an item pattern`);

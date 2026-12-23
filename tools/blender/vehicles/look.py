@@ -56,7 +56,7 @@ def tag(name):
     finally: _tag.pop()
 def _calls():
     f = sys._getframe(2)
-    while f.f_back and f.f_code.co_filename == __file__: f = f.f_back
+    while f.f_back and f.f_code.co_filename.endswith(('look.py', 'truckkit.py')): f = f.f_back
     return [f]
 _alias = [{}]
 @contextmanager
@@ -232,10 +232,10 @@ def seat(x, y, z, m='seat', w=.5, base=None, arms=True, back=.56, belt=True):
         if belt:
             for s in (-1, 1): box(-.24, -.20, -.06, .06, s*(w/2-.01)-.012, s*(w/2-.01)+.012, m, 0)
             box(-.17, -.12, .012, .018, -w/2+.03, w/2-.03, m, 0); box(-.18, -.11, .010, .028, .02, .075, m, 0)
-def steering(R, t=.015, spokes=(90, 210, 330), column=.2, m='black'):
+def steering(R, t=.015, spokes=(90, 210, 330), column=.2, m='black', seg=22):
     """In the frame of ctl_steering: the rim round x, spokes to a dished hub, its column."""
     with tag('wheel'):
-        lathe([(R + t*math.cos(2*math.pi*k/6), t*math.sin(2*math.pi*k/6)) for k in range(6)], m, 'x', seg=22, ring=True)
+        lathe([(R + t*math.cos(2*math.pi*k/6), t*math.sin(2*math.pi*k/6)) for k in range(6)], m, 'x', seg=seg, ring=True)
         for a in spokes: a = math.radians(a); plate([(.012, .03*math.sin(a) + .014*math.cos(a), .03*math.cos(a) - .014*math.sin(a)), (0, R*math.sin(a) + .009*math.cos(a), R*math.cos(a) - .009*math.sin(a)), (0, R*math.sin(a) - .009*math.cos(a), R*math.cos(a) + .009*math.sin(a)), (.012, .03*math.sin(a) - .014*math.cos(a), .03*math.cos(a) + .014*math.sin(a))], .008, m)
         lathe([(.0, -.012), (.032, -.010), (.046, .004), (.046, .025), (.03, .045), (.03, column)], m, 'x', seg=10)
 def lever(h=.12, lean=(-.03, 0), m='bit_black', knob='ball'):

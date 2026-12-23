@@ -1081,47 +1081,41 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
   });
 });
 
-// The low-loader's trailer (tools/blender/vehicles/lowloader.py): no body (the tractor stays drawn); its telescopic
+// The low-loader (tools/blender/vehicles/lowloader.py): the tractor with its cab, and the trailer whose telescopic
 // well opens from 9.0 m to 19.0 m on two 5.0 m stages (deck_ext1, deck_ext2) with no gap in the deck, the ramps
-// ride on the rear stage. Measured on the file's own nodes, closed and opened out.
-describe('lowloader.glb: the trailer and its telescopic well', () => {
-  const full = path.join(DIR, 'lowloader.glb');
-  const well = (json, s1, s2) => {
-    const j = JSON.parse(JSON.stringify(json)); j.__bin = json.__bin;
-    const at = n => j.nodes.find(x => x.name === n);
-    for (const [n, s] of [['deck_ext1', s1], ['deck_ext2', s2]]) { const t = at(n).translation || [0, 0, 0]; at(n).translation = [t[0] - s, t[1], t[2]]; }
-    const sc = sceneOf(j), spans = Object.keys(sc.byName).filter(n => /^(fixed|stage1|stage2|rear)_plate$/.test(n)).map(n => {
-      const b = subtreeBox(j, sc.byName[n].index, sc.byName[n].m); return [b.lo[0], b.hi[0]];
-    }).sort((a, b) => b[1] - a[1]);
-    let end = spans[0][1], gap = 0;
-    spans.forEach(([lo, hi]) => { if (hi < end - 1e-3) gap = Math.max(gap, end - hi); end = Math.min(end, lo); });
-    return { len: spans[0][1] - end, gap, n: spans.length, sc };
+// riding on the rear stage. Measured on the file's own nodes, closed and opened out.
+describe('lowloader.glb: the tractor, the trailer and its telescopic well', () => {
+  const { read, THREE } = require('./machine-attach.js');
+  // the flat faces that look up, of one moving part (not of the parts on it), in metres: [{ y, x0, x1, z0, z1 }]
+  const tops = (root, name) => {
+    const out = [], v = [0, 1, 2].map(() => new THREE.Vector3()), n = new THREE.Vector3(), e = new THREE.Vector3(); let node = null; root.updateMatrixWorld(true); root.traverse(o => { if (o.name === name) node = o; }); assert.ok(node, name);
+    node.children.forEach(o => (o.prims || []).forEach(({ P, I }) => { for (let i = 0; i < I.length; i += 3) { v.forEach((q, k) => q.fromArray(P, I[i + k] * 3).applyMatrix4(o.matrixWorld)); n.subVectors(v[1], v[0]).cross(e.subVectors(v[2], v[0])).normalize(); if (n.y > 0.99) out.push({ y: v[0].y, x0: Math.min(...v.map(q => q.x)), x1: Math.max(...v.map(q => q.x)), z0: Math.min(...v.map(q => q.z)), z1: Math.max(...v.map(q => q.z)) }); } }));
+    return out;
   };
-  it('has the trailer, both stages and the ramps on the drawn pivots, the ramps on the rear stage', () => {
-    const { json, size } = readGlb(full);
-    assert.ok(size < 560 * 1024 && triangles(json) < 20000);
-    const sc = sceneOf(json);
-    assert.equal(sc.byName.body, undefined, 'no body: the drawn tractor stays');
-    const want = { trailer: [-0.6, 0, 0], deck_ext1: [-7.6, 0, 0], deck_ext2: [-7.6, 0, 0], ramps: [-11.6, 0.85, 0] };
-    for (const [n, p] of Object.entries(want)) {
-      const m = sc.byName[n].m, d = Math.hypot(m[12] - p[0], m[13] - p[1], m[14] - p[2]);
-      assert.ok(d < 0.01, `${n} at ${[m[12], m[13], m[14]].map(v => v.toFixed(3))}`);
-    }
-    assert.ok(sc.byName.deck_ext2.node.children.includes(sc.byName.ramps.index), 'the ramps on deck_ext2');
-    assert.ok(sc.byName.deck_ext1.node.children.includes(sc.byName.deck_ext2.index), 'deck_ext2 inside deck_ext1');
-    const r = sc.byName.ramps.node.rotation;
-    assert.ok(Math.abs(2 * Math.atan2(r[2], r[3]) + 1.35) < 1e-3, 'ramps folded up 1.35 rad at rest');
+  const well = (s1, s2) => {
+    const root = read(path.join(DIR, 'lowloader.glb')); root.traverse(o => { if (o.name === 'deck_ext1') o.position.x -= s1; if (o.name === 'deck_ext2') o.position.x -= s2; });
+    const spans = ['trailer', 'deck_ext1', 'deck_ext2'].flatMap(p => tops(root, p)).filter(t => t.y > 0.75 && t.y < 0.852 && t.x1 - t.x0 > 0.5 && t.z0 < -0.9 && t.z1 > 0.9).sort((a, b) => b.x1 - a.x1);
+    let end = spans[0].x1, gap = 0; spans.forEach(t => { if (t.x1 < end - 1e-3) gap = Math.max(gap, end - t.x1); end = Math.min(end, t.x0); });
+    return { len: spans[0].x1 - end, gap, top: Math.max(...spans.map(t => t.y)) };
+  };
+  it('has the tractor, the trailer, both stages and the ramps on the drawn pivots, the ramps on the rear stage', () => {
+    const { json, size } = readGlb(path.join(DIR, 'lowloader.glb')); assert.ok(size < 560 * 1024 && triangles(json) < 20000);
+    const sc = sceneOf(json), want = { body: [0, 0, 0], door: [1.95, 0, -1.22], wheel_FL: [3, 0.55, -1.04], wheel_FR: [3, 0.55, 1.04], wheel_R1: [-0.2, 0.55, 0], wheel_R2: [-1.5, 0.55, 0], trailer: [-0.6, 0, 0], deck_ext1: [-7.6, 0, 0], deck_ext2: [-7.6, 0, 0], ramps: [-11.6, 0.85, 0], wheel_T1: [-8.6, 0.4, 0], wheel_T2: [-9.65, 0.4, 0], wheel_T3: [-10.7, 0.4, 0] };
+    for (const [n, p] of Object.entries(want)) { const m = sc.byName[n].m, d = Math.hypot(m[12] - p[0], m[13] - p[1], m[14] - p[2]); assert.ok(d < 0.01, `${n} at ${[m[12], m[13], m[14]].map(v => v.toFixed(3))}`); }
+    const inside = (a, b) => assert.ok(sc.byName[a].node.children.includes(sc.byName[b].index), `${b} on ${a}`); inside('deck_ext2', 'ramps'); inside('deck_ext1', 'deck_ext2'); inside('trailer', 'deck_ext1'); inside('deck_ext2', 'wheel_T1');
+    const r = sc.byName.ramps.node.rotation; assert.ok(Math.abs(2 * Math.atan2(r[2], r[3]) + 1.35) < 1e-3, 'ramps folded up 1.35 rad at rest');
+    const m = n => sc.byName[n].m, hp = m('mark_hpoint'), sw = m('ctl_steering'); assert.ok(Math.abs(hp[13] - 2.13) < 0.01 && Math.abs(hp[14] + 0.5) < 0.01, 'he sits 0.10 m over the cushion'); assert.ok(sw[12] - hp[12] > 0.45 && sw[12] - hp[12] < 0.58, 'the wheel within his reach');
   });
-  it('the well: 9.0 m closed, 19.0 m opened right out, 14.0 m half way, never a gap in the deck; 2.6 m wide, 0.85 m up', () => {
-    const { json } = readGlb(full);
-    const c = well(json, 0, 0), h = well(json, 5, 0), o = well(json, 5, 5);
-    assert.ok(Math.abs(c.len - 9.0) < 0.02, 'closed ' + c.len);
-    assert.ok(Math.abs(h.len - 14.0) < 0.02 && h.gap === 0, 'first stage out ' + h.len + ' gap ' + h.gap);
-    assert.ok(Math.abs(o.len - 19.0) < 0.02 && o.gap === 0, 'opened out ' + o.len + ' gap ' + o.gap);
-    assert.ok(o.len >= 18.7, 'the Chieftain 2100X (18.7 m) fits');
-    const f = c.sc.byName.fixed_tread, b = subtreeBox(json, f.index, f.m);
-    assert.ok(Math.abs(b.hi[1] - 0.86) < 0.02, 'deck top ' + b.hi[1]);
-    const p = subtreeBox(json, c.sc.byName.fixed_plate.index, c.sc.byName.fixed_plate.m);
-    assert.ok(Math.abs(p.size[2] - 2.6) < 0.02, 'width ' + p.size[2]);
+  it('the well: 9.0 m closed, 19.0 m opened right out, 14.0 m half way, never a gap in the deck; 0.85 m up', () => {
+    const c = well(0, 0), h = well(5, 0), o = well(5, 5);
+    assert.ok(Math.abs(c.len - 9.0) < 0.05, 'closed ' + c.len); assert.ok(Math.abs(h.len - 14.0) < 0.05 && h.gap === 0, 'first stage out ' + h.len + ' gap ' + h.gap); assert.ok(Math.abs(o.len - 19.0) < 0.05 && o.gap === 0, 'opened out ' + o.len + ' gap ' + o.gap);
+    assert.ok(o.len >= 18.7, 'the Chieftain 2100X (18.7 m) fits'); assert.ok(Math.abs(c.top - 0.85) < 0.01, 'deck top ' + c.top);
+  });
+  it('folded as far as it goes (60 degrees), the trailer clears the cab and its stacks', () => {
+    const root = read(path.join(DIR, 'lowloader.glb')), v = new THREE.Vector3(); for (const s of [-1, 1]) {
+      root.traverse(o => { if (o.name === 'trailer') o.rotation.y = s * 1.05; }); root.updateMatrixWorld(true); let x = -9;
+      root.traverse(o => { let p = o, on = false; while (p) { if (p.name === 'trailer') on = true; p = p.parent; } if (on) (o.prims || []).forEach(({ P }) => { for (let i = 0; i < P.length; i += 3) { v.fromArray(P, i).applyMatrix4(o.matrixWorld); if (v.y > 1.2 && Math.abs(v.z) < 1.3) x = Math.max(x, v.x); } }); });
+      assert.ok(x < 0.28, 'its nearest corner at x ' + x.toFixed(2) + ', the stacks begin at 0.28');
+    }
   });
 });

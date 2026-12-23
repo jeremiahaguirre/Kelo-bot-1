@@ -184,7 +184,8 @@ async function budgetOnce(file, opts) {
   }
   // --- written again: the corners still used, and the lists behind them
   const out = [], views = [], accs = [], done = new Map(); let len = 0;
-  const put = (buf, target, stride) => { while (len % 4) { out.push(Buffer.alloc(1)); len++; } views.push({ buffer: 0, byteOffset: len, byteLength: buf.length, ...(target ? { target } : {}), ...(stride ? { byteStride: stride } : {}) }); out.push(buf); len += buf.length; return views.length - 1; };
+  const same = new Map();   // (the same bytes, the wheels of one axle and the next, are written once)
+  const put = (buf, target, stride) => { const key = target + ':' + stride + ':' + buf.toString('latin1'); if (same.has(key)) return same.get(key); same.set(key, views.length); while (len % 4) { out.push(Buffer.alloc(1)); len++; } views.push({ buffer: 0, byteOffset: len, byteLength: buf.length, ...(target ? { target } : {}), ...(stride ? { byteStride: stride } : {}) }); out.push(buf); len += buf.length; return views.length - 1; };
   const bytes = a => Buffer.from(a.buffer, a.byteOffset, a.byteLength), move = i => { const k = 'a' + i; if (!done.has(k)) { const a = J.accessors[i]; accs.push({ ...a, byteOffset: 0, bufferView: put(bytes(accessor(G, i))) }); done.set(k, accs.length - 1); } return done.get(k); };
   const sum = { near: 0, backs: 0, far: FAR.map(() => 0), cast: CAST.map(() => 0) };
   for (const m of J.meshes) m.primitives = m.primitives.filter(p => { const g = geo.get(keyOf(p)); return !g || g.near.length; });

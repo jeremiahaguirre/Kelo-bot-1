@@ -1,0 +1,8 @@
+// node cmp.cjs <folder main> <folder branch> [pattern]   Seconds in things and steps done, side by side, for every part both have; then what only one of them finishes
+const fs = require('fs'), [,, A, B, P] = process.argv, re = new RegExp(P || '.'), T = {}, only = []; let n = 0; const bad = /NOT REACHED|MARK \d+ x WRONG|time up|^error|^false|^waiting|^not-ready|^no visit|^\{|^undefined/;
+const load = (d, f) => JSON.parse(fs.readFileSync(d + '/' + f))[0], kind = h => (/^LA/.test(h.how) ? h.how : h.vehicle ? 'vehicles at home' : /^what he has/.test(h.how) ? 'what he carries' : 'he');
+const add = (k, i, s) => { (T[k] = T[k] || [0, 0])[i] += s; };
+for (const f of fs.readdirSync(A).filter(f => f.endsWith('.json') && re.test(f) && fs.existsSync(B + '/' + f))) { const q = [load(A, f), load(B, f)]; n++;
+  q.forEach((r, i) => { add('steps done', i, r.log.filter(l => l.end !== undefined && !bad.test(l.end)).length); add('steps', i, r.log.length); add('page errors', i, r.errors.length); add('cut short or failed', i, r.done && !r.fail ? 0 : 1); add('metres', i, r.walked || 0); for (const h of r.hits) if (!/^(seated|lying|boarding|on stairs)/.test(h.how)) add('s in things: ' + kind(h), i, h.s); });
+  const ok = r => new Set(r.log.filter(l => l.end !== undefined && !bad.test(l.end)).map(l => l.what)), a = ok(q[0]), b = ok(q[1]); for (const w of a) if (!b.has(w)) only.push('only main finishes: ' + f + ' ' + w + ' (' + (q[1].log.find(l => l.what === w) || {}).end + ')'); for (const w of b) if (!a.has(w)) only.push('only the branch finishes: ' + f + ' ' + w); }
+console.log(n + ' parts, main / branch'); for (const k in T) console.log('  ' + k + ': ' + T[k].map(v => +v.toFixed(1)).join(' / ')); console.log(only.slice(0, 30).join('\n'));

@@ -180,3 +180,36 @@ describe('the gate is built from the fence sizes (both sites)', () => {
     });
   }
 });
+
+describe('ways on the farm go round what stands there', () => {
+  const run = body => {
+    const ctx = setup(0); stop(ctx);
+    runInCtx(ctx, sceneSrc.slice(sceneSrc.indexOf('const obstacleProbeOut'), sceneSrc.indexOf('// Is (x, z) at least `pad` clear')).replace('const obstacleProbeOut', 'var obstacleProbeOut'));
+    return JSON.parse(runInCtx(ctx, `(() => { globalThis.obstacleSignature = () => String(worldObstacles.length); const near = (P, a) => { let d = Infinity; [a, ...P].forEach((p, i, L) => { if (!i) return; const q = L[i - 1]; for (let k = 0; k <= 20; k++) for (const o of worldObstacles) d = Math.min(d, obstacleProbe(o, q.x + (p.x - q.x) * k / 20, q.z + (p.z - q.z) * k / 20).d); }); return d; };
+      globalThis.segmentClear = (ax, az, bx, bz) => { const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.3); for (let i = 1; i <= n; i++) for (const o of worldObstacles) if (obstacleProbe(o, ax + (bx - ax) * i / n, az + (bz - az) * i / n).d < 0.55) return false; return true; };
+      const c = farmWorld(40, 25), box = (x, z, hw, hd) => ({ x: c.x + x, z: c.z + z, hw, hd, farm: true }); ${body} })()`));
+  };
+  it('a building box without a radius is solid over its whole ground', () => {
+    const r = run(`worldObstacles = [box(0, 0, 8, 6)]; const a = { x: c.x - 11, z: c.z }, P = farmGridPath(a, { x: c.x + 11, z: c.z }); return JSON.stringify({ n: P.length, d: near(P, a) });`);
+    assert.ok(r.n > 1 && r.d > 0.5, JSON.stringify(r));
+  });
+  it('a 2.4 m opening in a fence is a way through', () => {
+    const r = run(`worldObstacles = [box(-11.92, 0, 10, 0.1), box(11.92, 0, 10, 0.1)]; const a = { x: c.x - 6, z: c.z + 5 }, P = farmGridPath(a, { x: c.x - 6, z: c.z - 5 }); return JSON.stringify({ d: near(P, a), wide: Math.max(...P.map(p => Math.abs(p.x - c.x))) });`);
+    assert.ok(r.d > 0.5 && r.wide < 9, JSON.stringify(r));
+  });
+  it('standing at the edge of something solid (an old save) he finds his way out of it and on', () => {
+    const r = run(`worldObstacles = [box(0, 0, 8, 6)]; const a = { x: c.x, z: c.z + 5.6 }, P = farmGridPath(a, { x: c.x, z: c.z - 9 }), end = P[P.length - 1]; return JSON.stringify({ n: P.length, first: P[0].z - c.z, dz: end.z - c.z });`);
+    assert.ok(r.n > 2 && r.first > 5.5, JSON.stringify(r)); assert.equal(Math.round(r.dz), -9);
+  });
+  it('close in the corner of a run he goes to its gate, not through the wire beside him', () => {
+    const r = run(`const w = (x, z, hw, hd) => { const L = []; for (let i = -hw; i <= hw + 0.01; i += 0.25) for (let k = -hd; k <= hd + 0.01; k += 0.25) L.push({ x: c.x + x + i, z: c.z + z + k, r: -0.1, drawn: true }); return L; };
+      worldObstacles = [...w(0, -6, 0, 6), ...w(12, -6, 0, 6), ...w(6, -12, 6, 0), ...w(1.8, 0, 1.8, 0), ...w(9.5, 0, 2.5, 0)]; const out = []; for (const [x, z] of [[0.35, -0.35], [0.33, -0.6], [0.5, -0.33], [11.6, -11.6]]) { const a = { x: c.x + x, z: c.z + z }, P = [a, ...farmGridPath(a, { x: c.x - 10, z: c.z + 9 })]; let at = null; P.forEach((p, i) => { if (i && at === null && P[i - 1].z < c.z && p.z >= c.z) { const k = (c.z - P[i - 1].z) / (p.z - P[i - 1].z); at = P[i - 1].x + (p.x - P[i - 1].x) * k - c.x; } }); out.push(at); } return JSON.stringify(out);`);
+    for (const x of r) assert.ok(x > 3.6 && x < 7, `out at ${JSON.stringify(r)}, the gate is from 3.6 to 7`);
+  });
+  it('in the metre between a wall and a fence, shut at one end, he finds the way out at the other', () => {
+    // (the lane on a column of the grid's squares, as the farm's own between barn and pen is)
+    const r = run(`const G = farmPathBlocked(), x0 = G.x0 + (Math.floor((c.x - G.x0) / G.cell) + 0.5) * G.cell - c.x; worldObstacles = [box(x0 - 4.8, 0, 4, 10), box(x0 + 0.9, 0, 0.1, 10), box(x0 + 0.1, 10, 0.9, 0.1)];
+      const a = { x: c.x + x0, z: c.z + 6 }, P = farmGridPath(a, { x: c.x + x0 - 13, z: c.z }), end = P[P.length - 1]; return JSON.stringify({ n: P.length, far: Math.min(...P.map(p => p.z - c.z)), d: near(P, a) });`);
+    assert.ok(r.n > 2 && r.far < -9 && r.d > 0.3, JSON.stringify(r));
+  });
+});

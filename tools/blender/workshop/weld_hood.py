@@ -113,7 +113,7 @@ def at(c, x0, phi, off=0.0):
 dense = [(math.sin(t) if t < math.pi / 2 else 1.0, math.cos(t) if t < math.pi / 2 else 0.0) for t in np.linspace(0, math.pi / 2, 4000)]
 dense = [(a ** (2 / N), max(0.0, b) ** (2 / N)) for a, b in dense]; L = [0.0]
 for i in range(1, len(dense)): L.append(L[-1] + math.hypot((dense[i][0] - dense[i - 1][0]) * A, (dense[i][1] - dense[i - 1][1]) * 0.27))
-NX, NP = 20, 30; half = [dense[int(np.searchsorted(L, L[-1] * i / NX))if i < NX else -1] for i in range(NX + 1)]; half[0] = (0.0, 1.0); half[-1] = (1.0, 0.0)
+NX, NP = 14, 21; half = [dense[int(np.searchsorted(L, L[-1] * i / NX))if i < NX else -1] for i in range(NX + 1)]; half[0] = (0.0, 1.0); half[-1] = (1.0, 0.0)
 cols = [(-x, c) for x, c in half[::-1]] + half[1:]
 V, F = [], []
 for x, c in cols:

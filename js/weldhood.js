@@ -26,7 +26,7 @@ function weldHoodPart(name, file = 'weld-hood') {
       const rec = typeof wshGlb === 'function' ? wshGlb(file) : null, o = rec && rec.scene && rec.scene.getObjectByName(name);
       if (!o) return null;
       const c = o.clone(true); c.position.set(0, 0, 0); c.scale.setScalar(WELD_U);
-      c.traverse(q => { if (q.userData) delete q.userData.name; if (q.isMesh) { q.castShadow = q.receiveShadow = true; q.userData.sharedGeometry = true; q.userData.realModel = true; q.material.userData.keepLook = true; } });   // (its own finish: by the word "lens" in the item's name js/materials.js made all of it glass, the one on his head too)
+      c.traverse(q => { if (q.userData) delete q.userData.name; if (q.isMesh) { q.castShadow = !/gear|lens/.test(q.name) && !/gear/.test((q.parent || {}).name || ''); q.receiveShadow = true; q.userData.sharedGeometry = true; q.userData.realModel = true; q.material.userData.keepLook = true; } });   // (its own finish: by the word "lens" in the item's name js/materials.js made all of it glass, the one on his head too)
       return c;
     }
 // then(part) now, or as soon as the file is there

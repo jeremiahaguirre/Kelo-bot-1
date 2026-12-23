@@ -1991,25 +1991,25 @@ function buildCreationGroup(creation) {
           const pCol = new THREE.Color(p.color || creation.colorHex || '#38bdf8');
           const sx = p.sx || 0.5, sy = p.sy || 0.5, sz = p.sz || 0.5;
           let geo;
-          if (p.shape === 'sphere') geo = new THREE.SphereGeometry(sx * 0.6, 40, 24);
-          else if (p.shape === 'cylinder') geo = new THREE.CylinderGeometry(sx * 0.4, sz * 0.4, sy, 48);
-          else if (p.shape === 'cone') geo = new THREE.ConeGeometry(sx * 0.55, sy, 48);
-          else if (p.shape === 'torus') geo = new THREE.TorusGeometry(sx * 0.5, Math.max(0.06, sy * 0.15), 16, 56);
-          else if (p.shape === 'knot') geo = new THREE.TorusKnotGeometry(sx * 0.4, 0.07, 128, 14);
+          if (p.shape === 'sphere') geo = new THREE.SphereGeometry(sx * 0.6, 28, 18);
+          else if (p.shape === 'cylinder') geo = new THREE.CylinderGeometry(sx * 0.4, sz * 0.4, sy, 32);
+          else if (p.shape === 'cone') geo = new THREE.ConeGeometry(sx * 0.55, sy, 32);
+          else if (p.shape === 'torus') geo = new THREE.TorusGeometry(sx * 0.5, Math.max(0.06, sy * 0.15), 12, 40);
+          else if (p.shape === 'knot') geo = new THREE.TorusKnotGeometry(sx * 0.4, 0.07, 96, 10);
           else if (p.shape === 'octahedron') geo = new THREE.OctahedronGeometry(sx * 0.55, 0);
           else if (p.shape === 'dodecahedron') geo = new THREE.DodecahedronGeometry(sx * 0.55, 0);
           else if (p.shape === 'icosahedron') geo = new THREE.IcosahedronGeometry(sx * 0.55, 0);
           else if (p.shape === 'tetrahedron') geo = new THREE.TetrahedronGeometry(sx * 0.6, 0);
           else if (p.shape === 'ring') geo = new THREE.RingGeometry(sx * 0.25, sx * 0.55, 48);
           else if (p.shape === 'lathe' && Array.isArray(p.profile)) {
-            geo = new THREE.LatheGeometry(p.profile.map(([r, y]) => new THREE.Vector2(r, y)), 48);
+            geo = new THREE.LatheGeometry(p.profile.map(([r, y]) => new THREE.Vector2(r, y)), 32);
           } else if (p.shape === 'extrude' && Array.isArray(p.outline)) {
             const outline = new THREE.Shape(p.outline.map(([x, y]) => new THREE.Vector2(x, y)));
             geo = new THREE.ExtrudeGeometry(outline, { depth: p.depth || 0.2, bevelEnabled: false });
             geo.translate(0, 0, -(p.depth || 0.2) / 2);
           } else if (p.shape === 'tube' && Array.isArray(p.path)) {
             const curve = new THREE.CatmullRomCurve3(p.path.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
-            geo = new THREE.TubeGeometry(curve, Math.max(16, p.path.length * 8), p.radius || 0.08, 18, false);
+            geo = new THREE.TubeGeometry(curve, Math.max(16, p.path.length * 8), p.radius || 0.08, 12, false);
           }
           else geo = new THREE.BoxGeometry(sx, sy, sz);
 

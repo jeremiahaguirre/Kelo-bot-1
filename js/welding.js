@@ -411,7 +411,7 @@ function weldLeadWay(A, B) {
     }
 // A lead lies where it lies: from one way to another it slides over, in about half a second, its two ends always where they are plugged in and held
 // (one tube, its points moved: made anew every frame it cost over a millisecond)
-const WELD_LEAD_PTS = 48, WELD_LEAD_SIDES = 10;
+const WELD_LEAD_PTS = 40, WELD_LEAD_SIDES = 8;
 function weldLeadEase(c, curve, A, B) {
       const N = WELD_LEAD_PTS, now = performance.now(), dt = Math.min(0.1, (now - (c.at || 0)) / 1000), first = !c.pts; c.at = now;
       if (first) { const V = n => Array.from({ length: n }, () => new THREE.Vector3()); Object.assign(c, { pts: V(N + 1), want: V(N + 1), raw: V(73), len: new Float32Array(73), endA: A.clone(), endB: B.clone() }); }

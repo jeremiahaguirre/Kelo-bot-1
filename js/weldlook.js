@@ -170,7 +170,7 @@ function weldSparksThrow(s, rate, dt, make) {
 
 // --- The bead: ripple on ripple like stacked dimes, orange behind the pool, grey a little later -----------------------------------
 function weldBeadMeshes(g) {
-      const dome = new THREE.SphereGeometry(1, 12, 4, 0, Math.PI * 2, 0, Math.PI / 2), M = WELD_BEAD.max;
+      const dome = new THREE.SphereGeometry(1, 10, 3, 0, Math.PI * 2, 0, Math.PI / 2), M = WELD_BEAD.max;
       // (each dime: dark in the groove round it, straw to bright steel on its crown, so that the ripples can be told apart at arm's length)
       const dp = dome.attributes.position, dc = new Float32Array(dp.count * 3); for (let i = 0; i < dp.count; i++) { const k = Math.pow(Math.max(0, dp.getY(i)), 0.8), e = 1 - k; dc[i * 3] = 0.16 + 0.84 * k; dc[i * 3 + 1] = 0.15 + 0.80 * k; dc[i * 3 + 2] = 0.20 * e + 0.70 * k + 0.02; }
       dome.setAttribute('color', new THREE.BufferAttribute(dc, 3));

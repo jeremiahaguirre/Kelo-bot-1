@@ -59,6 +59,7 @@ async function run(browser, base, name) {
   await page.route('**/*', r => (r.request().url().startsWith(base) ? r.continue() : r.fulfill({ status: 404, body: '' })));
   await page.addInitScript(CLOCK, +process.env.SEED || part.seed || 7);
   await page.addInitScript(() => { const pr = WebGL2RenderingContext.prototype; for (const m of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements', 'texSubImage2D', 'texImage2D', 'generateMipmap']) pr[m] = function () {}; });
+  if (process.env.LEVEL) await page.addInitScript(l => { try { localStorage.setItem('kelo-graphics', l); } catch (e) {} }, process.env.LEVEL);   // (LEVEL=high, balanced or fast, which it is without: what is built only on the higher levels stands there too)
   if (process.env.SAVE) await page.addInitScript(s => { for (const k in s) localStorage.setItem(k, s[k]); }, JSON.parse(fs.readFileSync(process.env.SAVE, 'utf8')));   // (SAVE=file.json: a stored game, its localStorage as one object, is loaded instead of a new one)
   await page.goto(base + '/index.html', { timeout: 120000, waitUntil: 'load' });
   // The loading, on the same clock: nothing of the game has gone on yet. No picture is made, so no shaders to get ready and no camera to find a place for
@@ -101,7 +102,7 @@ async function run(browser, base, name) {
       if (held) _busyStuckSince = 0;   // (the game's own watchdog takes a mark off that stands 45 s without a job it knows: not this one, nor from its time)
       took = whole = 0; await C.go(STEP); if (costs && (whole > 40 || took > 8)) cost.push([+took.toFixed(1), Math.round(whole), Math.round((C.now - from) / 1000), S.step.slice(0, 40)]); if (held && !state.isPracticing) { lost++; state.isPracticing = true; } S.frame(STEP); if (++n % 15 === 0) trace.push([Math.round((C.now - from) / 100) / 10, +keloGroup.position.x.toFixed(4), +keloGroup.position.z.toFixed(4), C.drawn, S.step.slice(0, 30), String(state.moodTitle || '').slice(0, 30)]);
     }
-    return { done: done || C.now - from >= gameMax, whole: done, fail, log, trace, cost, late: C.late.slice(0, 5), game: Math.round((C.now - from) / 1000), real: Math.round((C.real() - r0) / 1000), ...S.report() };
+    return { done: done || C.now - from >= gameMax, whole: done, fail, log, trace, cost, late: C.late.slice(0, 5), game: Math.round((C.now - from) / 1000), real: Math.round((C.real() - r0) / 1000), level: graphicsLevel, ...S.report() };
   }, { STEP, realMax: 1000 * (+process.env.MAX || 900), gameMax: 1000 * (+process.env.GAME || part.game || 700), arg: part.arg || {}, costs: Boolean(process.env.COST) });
   await ctx.close();
   return { name, boot: Math.round(boot / 1000), errors, ...r };
@@ -124,7 +125,7 @@ function compare(a, b) {
 if (require.main === module && process.argv[2] === '--compare') compare(process.argv[3], process.argv[4]);
 else if (require.main === module) (async () => {
   const ask = process.argv[2] || 'all', names = ask === 'all' ? Object.keys(PARTS).filter(n => !PARTS[n].extra) : ask.split(',').flatMap(a => (PARTS[a] ? [a] : Object.keys(PARTS).filter(n => n.startsWith(a))));
-  console.log(`checker ${version()}, parts ${names.join(',')}, seed ${process.env.SEED || 'each its own'}${process.env.LA ? ', LA on' : ''}, site ${SITE}`);
+  console.log(`checker ${version()}, parts ${names.join(',')}, seed ${process.env.SEED || 'each its own'}${process.env.LA ? ', LA on' : ''}, level ${process.env.LEVEL || 'fast'}, site ${SITE}`);
   const srv = await serve(SITE), base = `http://127.0.0.1:${srv.address().port}`, out = [], todo = names.slice(), t0 = Date.now();
   await Promise.all(Array.from({ length: Math.min(+process.env.JOBS || 3, todo.length) }, async () => {
     const browser = await chromium.launch();
@@ -145,7 +146,8 @@ else if (require.main === module) (async () => {
   ev.sort((a, b) => b.s * b.cm - a.s * a.cm).slice(0, 12).forEach(e => console.log(`   ${e.who} at ${e.at}: ${e.s} s, ${e.cm} cm, ${e.part}: ${e.step}`));
   { const w = out.reduce((a, r) => a + (r.arms ? r.arms.walking : 0), 0), l = out.flatMap(r => (r.arms ? r.arms.things.map(t => ({ part: r.name, ...t })) : [])).sort((a, b) => b.s - a.s); console.log(`ARMS while he walks (not in the numbers above): a forearm or hand in a thing ${out.reduce((a, r) => a + (r.arms ? r.arms.s : 0), 0).toFixed(1)} s of ${w.toFixed(0)}`); l.slice(0, 12).forEach(t => console.log(`   ${t.s} s, ${t.cm} cm, ${t.what}, he at ${t.at}, ${t.part}: ${t.step}`)); }
   const lost = out.flatMap(r => (r.fail ? [`${r.name}: ${r.fail}`] : []).concat(r.log.filter(l => /NOT REACHED|MARK \d+ x WRONG|time up|^error|^false|^waiting|^not-ready|^no visit|^\{/.test(l.end || '')).map(l => `${r.name}: ${l.what}: ${l.end}`)));
-  console.log(`${lost.length} steps not done${lost.length ? ':' : ''}`); lost.slice(0, 40).forEach(l => console.log('   ' + l)); console.log('cut short by the clock: ' + (out.filter(r => !r.done).map(r => r.name).join(', ') || 'none'));
+  console.log(`${lost.length} steps not done${lost.length ? ':' : ''}`); lost.slice(0, 40).forEach(l => console.log('   ' + l)); { const w = out.filter(r => r.level && r.level !== (process.env.LEVEL || 'fast')); if (w.length) console.log('ENDED ON ANOTHER LEVEL: ' + w.map(r => r.name + ' ' + r.level).join(', ')); }
+  console.log('cut short by the clock: ' + (out.filter(r => !r.done).map(r => r.name).join(', ') || 'none'));
   { const o = {}; all.forEach(h => { if (/^(seated|lying|boarding)/.test(h.how)) (o[h.how] = o[h.how] || [0, 0], o[h.how][0]++, o[h.how][1] += h.s); }); console.log('not counted: ' + Object.entries(o).map(([k, v]) => `${k} ${v[0]} touches ${v[1].toFixed(1)} s`).join('; ')); }
   list.slice(0, +process.env.TOP || 40).forEach(q => console.log(`${q.cm} cm ${q.s.toFixed(1)} s  ${q.what} ${q.size.join('x')}  he at ${q.at}  it at ${q.thing}  [${[...q.hows].join(', ')}] ${q.step}`));
   if (process.argv[3]) fs.writeFileSync(process.argv[3], JSON.stringify(out));

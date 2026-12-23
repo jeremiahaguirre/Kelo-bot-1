@@ -426,6 +426,8 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-329 (Driving #33, trial 83 only, BLOCKS THE UPDATE) Rowing out from the dock does not work: the new shore's water starts at z 10, the dock's deck at z 13, 0.84 u above his feet. A gangway of boards. Driving #33.
 - [ ] BUG-330 (Airplane #10, trial 83 only, BLOCKS THE UPDATE) With LA open he can't get into the pickup in the north yard: solidWithin (js/solid.js) counts open ground beside the rail bridge's ramp as inside its coping (solidWide). Solid world #7.
 - [ ] BUG-331 (Items and hands #2, live too) Left of the pop-check: hand 65 cm off for 2 frames as he waits for the train; at the water the surfboard is set down and gone, then there again; casting notice 26 cm for 13 frames, fish tacos 26 cm for 4; the whole pop-check a second time. Next items machine, .claude/handoffs/fix-item-models13.md.
+- [ ] BUG-332 (Workshop work #27, trial 83, BLOCKS THE UPDATE) Follow shows 2 to 3 black pictures (at 15 a second) as he walks from the hood's hook to the welding table, 3 of 3 runs: the lens is inside something. Workshop work #28.
+- [ ] BUG-333 (coordinator, from the welding clips) The arc burns about 0.8 s before he looks at it; it is small and weak, in the evening nearly nothing; his near hand hangs open before the part; the bay is darker at 1 p.m. than at 8 p.m. Workshop work #28, before the clip goes to Jeremiah.
 - [ ] BUG-234 [seen, Skins B #1, on fix/skins and fix/skins-b only] skinlib bury() leaves a fully buried object in the file ("o.017"), and keloSkinPutOn then throws (js/kelo-model.js:348). Owner: Skins #5. CURED on fix/skins with a test (Skins #5).
 
 **On branches, not on main (fix before their merge)**

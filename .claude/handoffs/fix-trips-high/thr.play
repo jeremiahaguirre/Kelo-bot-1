@@ -1,0 +1,5 @@
+const N=[]; let lw=''; const dn = drvNote; drvNote = function (w, e) { const s = w + ' ' + JSON.stringify(e || {}).replace(/"/g,'').slice(0, 170); if (s !== lw && !/^(loop-none|turn-start|turn-done|forward|reverse)/.test(s)) N.push(`${(__clock.now/1000).toFixed(0)}s ${state.botPos.x.toFixed(0)},${state.botPos.z.toFixed(0)} ${s}`); lw = s; return dn.apply(this, arguments); };
+const v = await REG(arg.v || 'A dump truck'); buildGarageHall3D(); if (typeof hallMachinesBuild === 'function') hallMachinesBuild(); await wait(3000); const hb = homeBayFor(v), bay = garageHallBays().find(b => b.key === 'g1');
+await say('home', JSON.stringify([hb.x, hb.z, hb.rotY]) + ' front ' + JSON.stringify(bay.front) + ' LA ' + laExpansionOn());
+for (const s of arg.starts) { await free(); state.riding = null; put(v, s === 'home' ? [hb.x, hb.z, hb.rotY] : s); at(v); await wait(800); N.length = 0;
+ await step('through from ' + s, async () => { const r = await garageHallVisit(v, null, bay, { through: true, trailer: Boolean(arg.trailer) }); return `${r} now ${v.x.toFixed(1)},${v.z.toFixed(1)},${(v.rotY||0).toFixed(2)}\n   ${N.slice(0, arg.n || 14).join('\n   ')}`; }, 300000); }

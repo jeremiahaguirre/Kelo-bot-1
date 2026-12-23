@@ -405,6 +405,31 @@ function solidFrame() {
       if (trip && trip.path) solidTripWatch(trip, q.hit);
     }
 
+// How much each of his arms has to give way as he walks past something (BUG-280: a hand went through the print bench's top on every walk
+// along it): 0 swings as ever, 1 folded in front of him. One arm's room is what is beside it at the height of a hand, here and a step ahead.
+const SOLID_ARM = { AT: 0.32, LOW: 0.78, FREE: 0.27, SPAN: 0.13, STEP: 0.55 }, solidArm = { l: 0, r: 0, n: 0 };
+function solidArmRoom(speed) {
+      if (++solidArm.n % 2) return solidArm;
+      solidArm.l = solidArm.r = 0;
+      if (window.KELO_SOLID_OFF || solid.pass < 2 || solidFree()) return solidArm;
+      const p = keloGroup.position, h = keloGroup.rotation.y, fx = Math.sin(h), fz = Math.cos(h), trip = indoorTrip.active && indoorTrip.pos ? indoorTrip : null, y = trip ? trip.pos.y : p.y, foot = solid.foot, A = SOLID_ARM;
+      solid.foot = A.LOW;
+      const list = solidAround(p.x, p.z, y, A.AT + A.FREE + 0.8);
+      // (beside him now, where he is in a moment, and slanting ahead: as he turns away from a bench he faced, its edge comes to his side)
+      const go = Math.min(0.75, speed * A.STEP);
+      if (list.length) for (const s of [-1, 1]) for (const [side, on] of [[A.AT, 0.06], [A.AT, 0.06 + go * 0.5], [A.AT, 0.06 + go], [A.AT * 0.7, A.AT * 0.7]]) {
+        const x = p.x + fz * s * side + fx * on, z = p.z - fx * s * side + fz * on, d = solidWithin(list, x, z, y) ? 0 : solidRoom(list, x, z, y, A.FREE).d, w = Math.min(1, (A.FREE - d) / A.SPAN), k = s < 0 ? 'l' : 'r';
+        if (w > solidArm[k]) solidArm[k] = w;
+      }
+      // (turning on the spot his arms sweep all round: whatever is close on any side counts for both)
+      if (list.length && speed < 0.6 && Math.min(solidArm.l, solidArm.r) < 1) for (let i = 0; i < 8; i++) {
+        const x = p.x + Math.sin(i * Math.PI / 4) * A.AT, z = p.z + Math.cos(i * Math.PI / 4) * A.AT, w = Math.min(1, (A.FREE - solidRoom(list, x, z, y, A.FREE).d) / A.SPAN);
+        solidArm.l = Math.max(solidArm.l, w); solidArm.r = Math.max(solidArm.r, w);
+      }
+      solid.foot = foot;
+      return solidArm;
+    }
+
 // --- Something in his way indoors ------------------------------------------------------------------
 // A walk held up: he looks for a way round (three times, a moment apart, for what moves or opens), and says so when there is none.
 function solidTripWatch(trip, hit) {
@@ -654,7 +679,7 @@ const SOLID_YARD = { R: -0.25, TILE: 8, NEAR: 18, FAR: 34, AGAIN_MS: 4000, STILL
 const solidYard = { tiles: new Map(), job: null, at: 0, put: 0, known: new WeakSet(), doors: new Map() };
 function solidDoorLets(r) {   // (one that is no obstacle to his planner: true)
       const door = solidDoorOf(r.o), D = door && solidYard.doors.get(door);
-      return Boolean(door) && !(D && D.on && solid.frames - r.moved >= 30 && performance.now() - D.at < 6000);
+      return Boolean(door) && !(D && D.on && solid.frames - r.moved >= 12 && performance.now() - D.at < 6000);
     }
 function solidTileWhat(i, j, own) {   // the still things over a tile
       const T = SOLID_YARD.TILE, C = SOLID.CELL, out = new Set();
@@ -698,12 +723,12 @@ function solidYardKnow(r) {
       if (Y.known.has(r) || r.i === undefined || r.round) return;   // (somebody he meets is no still thing)
       const door = solidDoorOf(r.o);
       if (door) {
-        // (a door opens for him, so it is no wall to his planner. But one that stands open across his way and holds him, half a second and
-        // more, is one where it stands, until 6 s after he last ran against it: he stood before the Workshop's own door leaf and gave up)
+        // (a door opens for him, so it is no wall to his planner. But one that stands open across his way and holds him, an eighth of a second
+        // and more, is one where it stands, until 6 s after he last ran against it: he stood before the Workshop's own door leaf and gave up)
         const now = performance.now(), D = Y.doors.get(door);
-        if (solid.frames - r.moved < 30) return;
+        if (solid.frames - r.moved < 12) return;
         if (!D || now - D.at > 1000 && !D.on) { Y.doors.set(door, { from: now, at: now, on: false }); return; }
-        D.at = now; if (D.on || now - D.from < 500) return;
+        D.at = now; if (D.on || now - D.from < 120) return;
         D.on = true; Y.from = null; Y.job = null; return;
       }
       Y.known.add(r); Y.from = null; Y.job = null;

@@ -970,7 +970,7 @@ async function maintTowFuel(tow, v, to) {
         try { await refuelWith(can, 'Filling Up Before a Tow'); } finally { state.isPracticing = was; }
         if (fuelLeft(tow) >= need) return null;
       } else if (!can && typeof requestFuel === 'function') {
-        requestFuel(fuel, `My ${tp} needs ${fuel} to tow a broken-down machine to the shop and come back.`);
+        requestFuel(fuel, `My ${tp} needs ${fuel} to tow a broken-down machine to the shop and come back.`, tow);
       }
       return `not enough ${fuel} for the tow there and back (${Math.round(fuelLeft(tow))}% of the ${need}% it needs)`;
     }

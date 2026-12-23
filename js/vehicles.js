@@ -76,7 +76,16 @@ const WATER_LEVEL = -0.18;
 const vehicleMeshes = {};
 let dockGroup = null;
 
+// (kept by name: every vehicle in the world is asked for several times a frame while he drives, a dozen text patterns each time)
+const vehTypeKept = { n: -1, by: new Map() };
 function vehicleTypeFor(name) {
+      const K = vehTypeKept, n = VEHICLE_TYPES.length + (typeof tripVehicleType === 'function' ? 1000 : 0);
+      if (K.n !== n || K.by.size > 2000) { K.n = n; K.by.clear(); }
+      let t = K.by.get(name);
+      if (t === undefined) K.by.set(name, t = vehicleTypeSort(name));
+      return t && t.trailer ? { ...t } : t;   // (a trailer's is its own each time, as before)
+    }
+function vehicleTypeSort(name) {
       // Trailers and pickups are vehicles; fuel, straps and other accessories named after one are not (js/trips.js)
       const sorted = typeof tripVehicleType === 'function' ? tripVehicleType(name) : undefined;
       if (sorted !== undefined) return sorted;
@@ -213,6 +222,7 @@ function homeBayFor(v) {
       return { x: slot[0], z: slot[1], rotY: slot[2] !== undefined ? slot[2] : (type.mode === 'water' ? BOAT_ROT_Y : 0) };
     }
 
+const VEHICLE_FUEL_NEW = 12;   // percent of its tank
 // A new vehicle arrives: give it a parking spot instead of a shelf
 function registerVehicle(name) {
       const type = vehicleTypeFor(name);
@@ -222,8 +232,9 @@ function registerVehicle(name) {
       const slot = pickFreeParkingSlot(slots, type, name);
       const [x, z] = slot;
       const rotY = slot[2] !== undefined ? slot[2] : (type.mode === 'water' ? BOAT_ROT_Y : 0);
-      // New vehicles arrive with an empty tank (js/knowhow.js); electric scooters arrive charged at the dock
-      const v = { id: 'veh-' + Date.now() + '-' + Math.floor(Math.random() * 1000), name, kind: type.kind, x, z, rotY, load: 0, fuel: 0, wear: 0 };
+      // New vehicles arrive with a little fuel, enough to get to the pump, as from a dealer (BUG-297; aircraft and the
+      // balloon empty: js/knowhow.js); electric scooters arrive charged at the dock
+      const v = { id: 'veh-' + Date.now() + '-' + Math.floor(Math.random() * 1000), name, kind: type.kind, x, z, rotY, load: 0, fuel: type.mode === 'air' ? 0 : VEHICLE_FUEL_NEW, wear: 0 };
       if (type.kind === 'scooter') { v.charge = 100; v.plugged = true; }
       state.vehicles.push(v);
       state.unstoredItems = state.unstoredItems.filter(n => n !== name);
@@ -1241,7 +1252,11 @@ function keloAtVehicle(v) {
       if (state.riding === v.id) return true;
       const b = boardingSpot(v), door = Math.hypot(b.x - v.x, b.z - v.z);
       // (by distance: a door spot inside a building counts as reached at the building's door, arrivalRadius, far away)
-      if (Math.hypot(state.botPos.x - b.x, state.botPos.z - b.z) <= 0.9) return true;
+      const off = Math.hypot(state.botPos.x - b.x, state.botPos.z - b.z);
+      if (off <= 0.9) return true;
+      // (a boat's shore spot with its own hull lying over it: as near as his body gets to that is there, js/solid.js. He stopped 1.7 u
+      // from it, walked up three times and gave the boat trip up)
+      if (vehicleTypeFor(v.name)?.mode === 'water' && typeof arrivalNear === 'function' && off <= Math.min(2.8, arrivalNear(b))) return true;
       return Math.hypot(state.botPos.x - v.x, state.botPos.z - v.z) <= Math.min(KELO_MOUNT_REACH, door);
     }
 // Walk up to it (a blocked or timed-out walk is tried again, a few times). True once he is beside it.
@@ -1597,7 +1612,7 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       // (seated: he is in the seat already, left there by a drive with stayIn: no walking up to it, no climbing in)
       const seated = Boolean(opts && opts.seated && state.riding === v.id);
       if (type.kind === 'scooter' && !seated && !state.riding && typeof scooterRollOut === 'function' && Math.hypot(v.x - SCOOTER_DOCK.x, v.z - SCOOTER_DOCK.z) < 0.4) {
-        state.moodTitle = 'Wheeling the e-scooter off its dock';
+        state.moodTitle = 'Walking to the e-scooter';   // (it is wheeled off once he stands by it: js/escooter.js)
         renderAllUI();
         v.plugged = false;
         scooterDockShow(v);

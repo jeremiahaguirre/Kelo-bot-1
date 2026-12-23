@@ -321,12 +321,17 @@ const KELO_STEP_UP = ['lArmX', 'rArmX', 'lArmZ', 'rArmZ', 'lElbowX', 'rElbowX', 
 const KELO_STEP_LEAP = KELO_STEP_UP.map(n => (/Arm|Elbow/.test(n) ? [0.25, 8] : /^body[XYZ]/.test(n) ? [0.06, 2] : n === 'bodyShift' ? [0.02, 0.5] : null));
 // The most his arms (rad/s) and back turn while he works standing inside: about 3 m/s at the hand (BUG-162)
 const KELO_CALM_TOP = { lArmX: 3.4, rArmX: 3.4, lElbowX: 3.4, rElbowX: 3.4, bodyX: 1.5 };
+// An arm folded in front of him, his hand on his belly (his left's own numbers; mirrored for his right). Any tighter and his forearm is inside him
+const KELO_FOLD = { ArmX: -0.2, ArmY: 0.7, ArmZ: -0.08, ElbowX: -2.2 }, KELO_FOLD_BACK = 0.8, KELO_FOLD_SIDES = [['l', 1], ['r', -1]];
+// (broad skins hold them further out, or a forearm goes up to 8 cm into the chest; measured for each with scripts/arm-body.cjs)
+const KELO_FOLD_BROAD = { ArmX: -0.4, ArmY: -0.1, ArmZ: -0.02, ElbowX: 0.2 };
+const KELO_FOLD_SKIN = { copper_foundry: 1.5, explorer: 1, marshmallow: 1, kitbot: 1, titanium_pro: 1, aegis: 0.7, ember: 0.7, cobalt_racer: 0.6, clockwork: 0.6, spark: 0.6, cyber_synth: 0.6, nebula_violet: 0.6 };
 function finishKeloPose(t) {
       if (!keloBody) return;
       const a = keloAnim, dt = a.dt;
       const riding = Boolean(state.riding);
       const walking = state.isWalking && !riding;
-      const resting = !state.isWalking && (state.microPose === 'collapsed' || state.currentLocKey === 'bed');
+      const resting = !state.isWalking && (state.microPose === 'collapsed' || state.currentLocKey === 'bed' || keloBedOn());
       const holding = typeof carriedObject !== 'undefined' && carriedObject && carriedObject.parent === keloGroup;
       if (!state.isWalking) a.ramp = 0;
 
@@ -598,7 +603,8 @@ function finishKeloPose(t) {
           keloEmote = null;
         } else {
           const pose = KELO_EMOTES[em.name].pose(Math.min(e, em.dur), Math.max(0, r));
-          const upperOnly = walking || riding;
+          // (nor does it take his legs and hips while he sits, lies or is getting up: waking, his stretch lifted him off the mattress)
+          const upperOnly = walking || riding || (typeof keloClip !== 'undefined' && Boolean(keloClip.cur && keloClip.cur.A.hold));
           // (the arms that hold something stay with it: a wave took a hen up over his head)
           const busyArms = !holding ? null : Math.max(keloCarrySize(carriedObject).x, keloCarrySize(carriedObject).z) < 0.5 ? /^r(Arm|Elbow|Hand|Grip)/ : /^[lr](Arm|Elbow|Hand|Grip)/;
           for (const ch in pose) {
@@ -607,6 +613,18 @@ function finishKeloPose(t) {
             out[ch] = (out[ch] || 0) + (pose[ch] - (out[ch] || 0)) * em.w;
           }
         }
+      }
+
+      // --- Beside something close his arms give way: forearms up and folded in front of him, each as much as its side needs (js/solid.js)
+      const near = onFeet && !swimming && !skating && !holding && (walking || shuffle > 0.05) && typeof solidArmRoom === 'function' ? solidArmRoom(v) : null;
+      const broad = (typeof keloSkinBuilt !== 'undefined' && keloSkinBuilt && KELO_FOLD_SKIN[keloSkinBuilt.skin]) || 0;
+      for (const [n, s] of KELO_FOLD_SIDES) {
+        const F = keloSpringTo(a[n + 'Fold'] || 0, a[n + 'FoldV'] || 0, near ? near[n] : 0, near && near[n] ? 8.5 : 8, dt), w = a[n + 'Fold'] = Math.max(0, F.x); a[n + 'FoldV'] = F.v;
+        if (w < 0.004) continue;
+        const swing = (out[n + 'ArmX'] || 0) * 0.15;   // (a little of the step stays in it)
+        // (half way the elbow is drawn back: bending with the upper arm still, his hand swung a forearm's length out in front, into the bench)
+        out[n + 'ArmX'] += KELO_FOLD_BACK * 4 * w * Math.max(0, 1 - w);
+        for (const ch in KELO_FOLD) out[n + ch] += ((ch === 'ArmX' ? swing : 0) + (KELO_FOLD[ch] + broad * KELO_FOLD_BROAD[ch]) * (/[YZ]$/.test(ch) ? s : 1) - out[n + ch]) * w;
       }
 
       // --- Feet stay level with the ground under him (on top of any heel-and-toe roll)

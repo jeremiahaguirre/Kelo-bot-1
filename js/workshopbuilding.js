@@ -3659,6 +3659,15 @@ function wsDoorFoot(d, m, box, o) {
       return o;
     }
 
+// Does he only walk past that man-door outside, on his way to somewhere else? (it swung open into his way and he stood before the leaf
+// for a second and a half; it opens for him when his walk ends at it or inside)
+const _wsdGo = new THREE.Vector3(), _wsdGoal = {};
+function wsDoorPassedBy(d) {
+      if ((typeof indoorTrip !== 'undefined' && indoorTrip.active) || typeof keloSim === 'undefined' || !keloSim.walking || !state.targetPos) return false;
+      const to = p => { wsDoorLocal(d, _wsdGo.set(p.x, _wsdA.y, p.z), _wsdGoal); return _wsdGoal.across < 0 && _wsdGoal.across > -40 && Math.abs(_wsdGoal.along) < 40 || Math.abs(_wsdGoal.along) < d.w / 2 + 2 && Math.abs(_wsdGoal.across) < WS_DOOR.manOut + 0.6; };
+      return !to(state.targetPos) && !(typeof walkGoalFor === 'function' && to(walkGoalFor(state.targetPos)));
+    }
+
 // What one body does to the sensors: Kelo (r his half-width), or a vehicle (box its footprint)
 function wsDoorSee(obj, r, kelo, now, box) {
       if (!obj || obj.visible === false) return;
@@ -3682,6 +3691,7 @@ function wsDoorSee(obj, r, kelo, now, box) {
           // is still WS_DOOR.manOut away, clear of the leaf's swing (1.5 units), and from inside WS_DOOR.manIn away;
           // it stays open while he stands within WS_DOOR.manStand of it (his spot at the door included)
           if (Math.abs(h.along) > d.w / 2 + 0.8 || h.across > WS_DOOR.manOut || h.across < -WS_DOOR.manIn) continue;
+          if (h.across > 0 && wsDoorPassedBy(d)) continue;
           const t = wsDoorLocal(d, _wsdB, _wsdThen);
           if (Math.abs(h.across) < WS_DOOR.manStand || (moving && Math.abs(h.across) < Math.abs(t.across))) { d.seenAt = now; d.byKelo = true; }
           continue;

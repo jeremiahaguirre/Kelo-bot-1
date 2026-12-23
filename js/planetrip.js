@@ -43,7 +43,7 @@ function planeRoot(v) {
 
 // The fuel line from each wing down to its quick coupling beside the cabin, in his reach (metres, z out): one half hangs on the wing, the other on
 // the airplane, so they part where the coupling is. Folded with the struts it lies flat along the wing
-const PLANE_HOSE = { at: [-0.02, 1.27, 0.43], top: [-0.02, 1.55, 0.47], body: [-0.08, 1.02, 0.35], loop: [-0.20, 1.55, 0.95, 0.11] };   // (loop: on the rear strut where it is folded up, a webbing pull loop, so long)
+const PLANE_HOSE = { at: [-0.02, 1.27, 0.43], top: [-0.02, 1.55, 0.47], body: [-0.08, 1.02, 0.35], loop: [-0.20, 1.55, 0.95, 0.21] };   // (loop: on the rear strut where it is folded up, a webbing pull loop, so long)
 function planeHoses(root) {
       if (root.userData.hoses) return; root.userData.hoses = {};
       const V = (x, y, z) => new THREE.Vector3(x, y, z), rubber = new THREE.MeshStandardMaterial({ color: 0x1b1c1f, roughness: 0.75 }), brass = new THREE.MeshStandardMaterial({ color: 0xb9975b, roughness: 0.35, metalness: 0.85 });
@@ -102,6 +102,8 @@ function planeWingHang(wing, parent, p, q, scale, fold) {
 const planeNil = typeof THREE !== 'undefined' ? { p: new THREE.Vector3(), q: new THREE.Quaternion() } : null;
 // The map of what is drawn (js/vehiclesolid.js) looks again there: a wing back on the airplane or in the racks was on it as a loose thing for minutes
 function planeMapAgain(w) {   // (where it is now, and where it was)
+      // (first where it is now in the list the map is made from: that one runs behind on a slow machine, and the stool he had put away stood in the airplane for 13 s)
+      if (typeof solid !== 'undefined' && solid.recs) { w.updateMatrixWorld(true); w.traverse(o => { if (solid.recs.has(o) && !o.isInstancedMesh) solidLookAll(o); }); }
       if (typeof vsMap === 'undefined') return; const b = new THREE.Box3().setFromObject(w), at = q => Math.floor(q / VS_TILE), was = w.userData.mapped; w.userData.mapped = b;
       for (const c of [was, b]) if (c) for (let i = at(c.min.x); i <= at(c.max.x); i++) for (let j = at(c.min.z); j <= at(c.max.z); j++) { const T = vsMap.tiles.get(vsKey(i, j)); if (T) { T.at = -1e9; vsMap.ask.unshift([i, j, false]); } }
     }
@@ -290,7 +292,7 @@ function planeStoolHeldPose() {
     }
 function planeStoolFrame() {
       for (const k in planeStools) {
-        const s = planeStools[k], held = Boolean(s.held);
+        const s = planeStools[k], held = Boolean(s.held) || s.on === false;   // (and on its way up or down)
         // (in his hand it stands nowhere, not on the map of what is in a vehicle's way: caught there once, it stood on it for ten seconds beside the airplane after he had carried it off)
         if (Boolean(s.g.userData.vsVehicle) !== held) { s.g.userData.vsVehicle = held; planeMapAgain(s.g); }
         if (s.held && keloGroup && keloRightHand) { const P = planeStoolHeldPose(); s.g.position.copy(P.p); s.g.quaternion.copy(P.q); }
@@ -434,7 +436,7 @@ function planePinAt(pin) { return pin.getWorldPosition(new THREE.Vector3()); }
 
 // His places at the wing root (metres in the airplane's frame, z out to the side): behind the trailing edge; under the wing at the struts' feet and the
 // rear pin's pull handle (ducked: the wing is 1.58 m up, he is 1.64); in front of the leading edge on the stool, and beside it with the stool in his hand
-const PLANE_ROOT_SPOTS = { back: [-1.10, 0.66], front: [1.05, 0.50], frontBy: [1.56, 0.90], foot: [-0.48, 0.74], pull: [-0.20, 0.66], fold: [-0.43, 0.95], line: [-0.08, 0.64] };   // (the line once the struts are up: they come down where he stands; he folds them from behind the rear one)
+const PLANE_ROOT_SPOTS = { back: [-1.10, 0.66], front: [1.02, 0.50], frontBy: [1.56, 0.90], foot: [-0.48, 0.74], pull: [-0.20, 0.66], fold: [-0.43, 0.95], line: [-0.08, 0.64] };   // (the line once the struts are up: they come down where he stands; he folds them from behind the rear one)
 const PLANE_PULL = [0.044, -0.272, 0.046];   // (the grip of the rear pin's handle, from the pin: tools/blender/vehicles/ultralight.py)
 async function planePins(root, n, home, H = 'ws', lines0 = false) {   // (lines0: the fuel line alone, while the hook is on its way)
       const s = n === 'L' ? -1 : 1, spot = k => planeSpot(root, PLANE_ROOT_SPOTS[k][0], s * PLANE_ROOT_SPOTS[k][1]), wing = root.userData.wings[n], gaps = [];

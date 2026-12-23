@@ -58,3 +58,9 @@ it('he takes the slings at a stand from the airplane\'s side: to the far side he
   const b = run('planeStandAt("ws", "L").b');
   assert.ok(Math.abs(spot('L', b).x - 30.4) < 36.1 - 30.4 && Math.abs(spot('R', b).x - 30.4) < 30.4 - 24.7);
 });
+
+it('what he has put down is listed where it stands before the map of things in a vehicle\'s way is made anew', () => {
+  const seen = [], piece = { isInstancedMesh: false }, w = { userData: {}, updateMatrixWorld() { seen.push('placed'); }, traverse(f) { f(piece); f({}); } };
+  const again = new Function('THREE', 'solid', 'solidLookAll', 'vsMap', 'VS_TILE', 'vsKey', `${run('String(planeMapAgain)')}; return planeMapAgain;`)({ Box3: class { setFromObject() { seen.push('box'); return { min: { x: 0, z: 0 }, max: { x: 0, z: 0 } }; } } }, { recs: new Map([[piece, {}]]) }, o => { assert.equal(o, piece); seen.push('listed'); }, { tiles: new Map([['0,0', {}]]), ask: { unshift() { seen.push('asked'); } } }, 8, (i, j) => `${i},${j}`);
+  again(w); assert.deepEqual(seen, ['placed', 'listed', 'box', 'asked']);
+});

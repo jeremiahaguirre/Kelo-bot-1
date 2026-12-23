@@ -224,7 +224,10 @@ async function planeLaneFree(H) {
       return smMakeWay(inWay, (x, z, r) => Math.abs(x - X) > 9 + r || (z - z1) * o > 6 + r, 'my airplane');
     }
 async function planeHitched() {
-      const T = planeTrailer(), tow = planeTow(), h = tripStateNow().hitch; if (h && h.tow === tow.id && h.trailer === T.v.id) return true;
+      const T = planeTrailer(), tow = planeTow(), h = tripStateNow().hitch; const L = PLANE_TRAILER.tongue * 1.6, a = T.v.rotY || 0, c = tow.rotY || 0, hx = tripHitchX(tow), at = state.riding === tow.id ? state.botPos : tow;
+      // (hitched, and the ball under the coupler: after a reload on the road the pickup may stand where it was last left)
+      const off = Math.hypot(at.x + Math.cos(c) * hx - T.v.x - Math.cos(a) * L, at.z - Math.sin(c) * hx - T.v.z + Math.sin(a) * L);
+      if (h && h.tow === tow.id && h.trailer === T.v.id) { if (state.riding === tow.id || off < 0.8) return true; tripUnhitch(); }
       if ((await tripHitchUp(tow, T.v)) === false) return false;
       planeHow().jack = 0; planeSaved({}); return true;
     }
@@ -378,3 +381,73 @@ async function planeHaul(to, each = null) {
       }
       const p = builtAirplane().p, S = planeSite(to); p.site = S; Object.assign(planeTripV(), { x: S.x, z: S.z, rotY: S.rotY }); delete t.to; delete t.stage; planeSaved({}); renderVehicles3D(); return true;
     }
+
+// --- Where it flies from, and where he keeps it
+const PLANE_HALL_NAMES = { ws: 'the Workshop\'s hangar', north: 'the big hangar in the north yard' };
+// Is that hangar's bay free for it: no unfinished build and no other aircraft in it?
+function planeBayFree(H) {
+      const n = H === 'north' ? 3 : 1, mine = planeTripV(), b = workshopAssemblyBay(n);
+      if ((state.buildProjects || []).some(q => q.vehicleId !== (mine && mine.id) && q.site && q.site.inWorkshop && q.site.bay === n && !['finished', 'complete', 'abandoned'].includes(q.status))) return false;
+      return !(state.vehicles || []).some(q => q !== mine && (vehicleTypeFor(q.name) || {}).mode === 'air' && Math.abs(q.x - b.x) < b.w / 2 && Math.abs(q.z - b.z) < b.d / 2);
+    }
+// What the trip needs and he has not got is asked for at the Post Office. True when he has it all
+function planeGear() {
+      const need = [];
+      if (!planeTrailer()) need.push({ item: TRAILER_KINDS.find(k => k.key === 'aircraft trailer').ask, category: 'vehicle', why: 'With its wings on my airplane does not fit under the bridge on Pass Road. On a trailer with a winch, wing racks and wing stands it does, and the field in the north yard is where I want to fly from.' });
+      if (!planeTow()) need.push({ item: 'A pickup truck with a tow hitch', category: 'vehicle', why: 'To tow my airplane on its trailer over the pass.' });
+      for (const m of need) if (!state.requestsToUser.some(r => !r.fulfilled && !r.declined && r.requestedGear === m.item) && !state.mailbox.some(q => q.name === m.item)) addItemRequest(m.item, m.category, m.why, 'Planning a flight');
+      return !need.length;
+    }
+// Under way on its trailer, or with a wing off?
+function planeApart() { const t = state.planeTrip; return Boolean(t && ((t.wings && ['L', 'R'].some(n => t.wings[n] !== 'on')) || t.body === 'trailer' || t.to)); }
+// Before a flight: over to the field when he has the trailer (without it he flies from the Workshop's apron as before)
+async function planeToField() {
+      const t = planeTripNow(); if (planeBodyHall() === 'north' && !planeApart()) return true;
+      const gear = planeGear(); if (!gear) { if (!planeApart()) return true; planeSay('Waiting for the trailer', 'My airplane is in pieces and I need its trailer and the pickup to go on.'); return 'not-ready'; }
+      if (planeApart() && t.to && t.to !== 'north' && !(await planeHaul(t.to))) return false;
+      if (planeBodyHall() === 'north' && !planeApart()) return true;
+      if (!planeApart() && !planeBayFree('north')) { planeSay('No room in the big hangar', 'Bay 3 in the big hangar is taken, so today I fly from here.'); return true; }
+      return planeHaul('north');
+    }
+// After a flight from the field: it stays there, or comes home. He says why
+function planeParkChoice() {
+      if (state.planeParkAsk) return { to: state.planeParkAsk, why: state.planeParkAsk === 'ws' ? 'I was asked to keep it at the Workshop.' : 'I was asked to keep it in the north yard.' };
+      const v = planeTripV();
+      if (!planeBayFree('north')) return { to: 'ws', why: 'I need bay 3 in the big hangar for a build, so it goes home.' };
+      if (!planeBayFree('ws')) return { to: 'north', why: 'Bay 1 at the Workshop is taken by a build, and here it is steps from the field.' };
+      if (v && (v.wear || 0) >= 60) return { to: 'ws', why: 'It is due for a proper look-over, and my tools and the machines are at the Workshop.' };
+      return { to: 'north', why: 'It stays here: the field is right outside the door, and next time I only push it out.' };
+    }
+async function planeParkAfterFlight() {
+      if (planeBodyHall() !== 'north' || planeApart()) return true;
+      const c = planeParkChoice(), t = planeTripNow(); t.why = c.why; delete state.planeParkAsk; planeSay('Putting his airplane away', c.why, '✈️'); await sleepPace(2500);
+      return c.to === 'ws' && planeGear() ? planeHaul('ws') : true;
+    }
+// "Park your airplane in the north yard", "bring the plane back to the Workshop"
+function planeParkAsk(m) {
+      if (!/\b(air ?plane|plane|ultra-?light|aircraft)\b/i.test(m) || !/\b(park|keep|store|bring|take|tow|haul|move|put)\b/i.test(m) || !builtAirplane()) return null;
+      return /\b(north|big hangar|runway|field)\b/i.test(m) ? 'north' : /\b(workshop|home|back)\b/i.test(m) ? 'ws' : null;
+    }
+function planeParkAnswer(to, visitor) {
+      const at = planeBodyHall();
+      if (at === to && !planeApart()) return sayToVisitor(`It's already there, ${visitor}: my airplane stands in ${PLANE_HALL_NAMES[to]}.`, visitor);
+      if (!planeGear()) return sayToVisitor(`I'd like to, ${visitor}, but its wings have to come off for the bridge, and I still need its trailer and a pickup. I've asked for them at the Post Office.`, visitor);
+      if (!planeApart() && !planeBayFree(to)) return sayToVisitor(`There's no room, ${visitor}: the bay in ${PLANE_HALL_NAMES[to]} is taken.`, visitor);
+      sayToVisitor(`Okay ${visitor}! Wings off, on the trailer, and over the pass to ${PLANE_HALL_NAMES[to]}. It takes a while.`, visitor);
+      doWhenFree(() => planeMove(to), { key: 'move-plane' });
+    }
+async function planeMove(to) {
+      if (tripBusy()) return false;
+      state.isPracticing = true;
+      try { const t = planeTripNow(); if (planeApart() && t.to && t.to !== to && !(await planeHaul(t.to))) return false; return await planeHaul(to); } finally { state.isPracticing = false; state.microPose = 'normal'; if (state.riding) await tripExitVehicle(state.vehicles.find(o => o.id === state.riding)); }
+    }
+function planeFieldSay() { return !planeTrailer() || !planeTow() ? 'Preflight, then up over the lake.' : planeBodyHall() === 'north' && !planeApart() ? 'Preflight, then up over the runway field.' : 'First it goes over the pass on its trailer, then up over the runway field.'; }
+// A new airplane trailer is brought to the shore in front of the hangar's lane, where it is backed from
+if (typeof parkNewTrailer === 'function') {
+  const parkNewTrailerBeforePlane = parkNewTrailer;
+  parkNewTrailer = function (v) {
+      const k = v && trailerKindOf(v.name); if (!k || k.key !== 'aircraft trailer') return parkNewTrailerBeforePlane(v);
+      if (state.planeTrip && state.planeTrip.how) return;   // (it stands where he left it)
+      const Y = PLANE_YARD.ws; Object.assign(v, { x: Y.park[0], z: Y.park[1], rotY: Y.front > 0 ? 0 : Math.PI });
+    };
+}

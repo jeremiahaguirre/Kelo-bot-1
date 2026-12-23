@@ -16,8 +16,8 @@ renderVehicles3D(); for (let i = 0; i < 150 && !(planeRoot(v) && planeRoot(v).us
 const tm = vehicleMeshes[tr.id]; let t = planeTripNow();
 const him = q => { state.botPos = { ...q }; state.targetPos = { ...q }; }; him({ x: Y.park[0] + 2, z: Y.park[1] - 5 });
 ${E.SET || ''}
-renderVehicles3D(); await wait(600); for (let i = 0; i < 200 && !free(); i++) await wait(100); if (!free()) { say('NOT FREE', state.moodTitle); return; }
-say('ready', 'tow drawn hitch', tripHitchX(tow), 'trailer y', +tm.position.y.toFixed(3));
+state.calendar = { epoch: Date.now(), startDayOfYear: 195, startHour: 11 }; renderVehicles3D(); await wait(600); for (let i = 0; i < 200 && !free(); i++) await wait(100); if (!free()) { say('NOT FREE', state.moodTitle); return; }
+SKY_STATE.envKey = ''; updateEnvironment(); say('ready', 'tow drawn hitch', tripHitchX(tow), 'trailer y', +tm.position.y.toFixed(3));
 let max = {}, last = {}, done = false, step = '', touch = {}, jumps = [];
 const look = () => { const P = { trailer: tm.position, tow: vehicleMeshes[tow.id].position, body: vehicleMeshes[v.id].position, him: keloGroup.position }; for (const k in P) { const q = P[k].clone(); if (last[k]) { const d = q.distanceTo(last[k]); if (d > (max[k] || 0)) { max[k] = +d.toFixed(2); if (d > 0.45) jumps.push([step, k, +d.toFixed(2)]); } } last[k] = q; }
   for (const id of [tr.id, tow.id, v.id]) { const m = vsMeshOf(id), pose = { x: m.position.x, z: m.position.z, h: m.rotation.y + Math.PI / 2 }, B = vsPieces({ id }, pose).map(q => q.boxes).flat(), D = vsInDrawn(B); if (D.max > 0) { const k = step + ' ' + id; if (!touch[k] || D.max > touch[k][0]) touch[k] = [+D.max.toFixed(3), D.at && D.at.map(n => +n.toFixed(1))]; } } };

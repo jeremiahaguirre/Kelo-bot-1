@@ -1541,6 +1541,9 @@ async function flyBuiltAirplane(originLabel = 'Flying His Own Airplane') {
       if (typeof readyToOperate === 'function' && !readyToOperate(v.name, v)) return 'not-ready';
       state.isPracticing = true;
       try {
+        // (it flies from the north yard's field: over the pass on its trailer first, js/planehaul.js; false: it could not get there)
+        const over = typeof planeToField === 'function' ? await planeToField(originLabel) : true;
+        if (over !== true) return over;
         const site = siteFor(p);
         // From the hangar he pushes it out through the big door onto the apron first; the strip runs
         // from there straight out toward the lake
@@ -1576,6 +1579,7 @@ async function flyBuiltAirplane(originLabel = 'Flying His Own Airplane') {
           if ((await pushPlane(v, start, 'Pushing his airplane back to the hangar door')) !== false) await pushPlane(v, { x: site.x, z: site.z }, 'Pushing his airplane back into the hangar');
         }
         if (typeof renderVehicles3D === 'function') renderVehicles3D();
+        if (typeof planeParkAfterFlight === 'function') await planeParkAfterFlight();
         const first = !p.firstFlightAt;
         if (first) p.firstFlightAt = Date.now();
         state.moodEmoji = '✈️';
@@ -1598,7 +1602,7 @@ function hangarExitFor(site) {
       if (!d) return { x: site.x, z: site.z + 12 };
       const half = fp.width / 2 + 0.3;
       const x = Math.min(d.x + d.w / 2 - half, Math.max(d.x - d.w / 2 + half, site.x));
-      return { x, z: d.z + 3.2 };
+      return { x, z: d.z + (d.facing === 'north' ? -3.2 : 3.2) };
     }
 
 // What he left standing in the airplane's way (from: where it is, to: where it is pushed) drives off to the side first
@@ -1788,12 +1792,14 @@ const PLANE_FLIGHT = {
   flare: 5,          // the flare takes the last few units
   stopAt: 6,         // the roll-out ends this far out from the apron (room to turn it round)
   rollout: 5.5,      // ...after this much roll on the wheels
-  corners: [[0, 0], [30, 0], [30, 32], [1, 32], [1, -14], [36, -14], [36, 0]]
+  corners: [[0, 0], [30, 0], [30, 32], [1, 32], [1, -14], [36, -14], [36, 0]],
+  // from the big hangar out over the runway field: its turns stay 30 units off the hangars
+  north: [[0, 0], [78, 0], [78, 32], [47, 32], [47, -14], [84, -14], [84, 0]]
 };
 
 // Which way the strip runs from the apron: straight out of the hangar door (or the old airfield's heading)
 function planeRunwayDir(site) {
-      if (site && site.inWorkshop && site.door) return { x: 0, z: 1 };
+      if (site && site.inWorkshop && site.door) return { x: 0, z: site.door.facing === 'north' ? -1 : 1 };
       const a = (site && site.rotY) || 0;
       return { x: Math.cos(a), z: -Math.sin(a) };
     }
@@ -1814,7 +1820,7 @@ function runwayTreesInTheWay(start, u) {
 function planeCircuitFor(start, u) {
       const F = PLANE_FLIGHT, w = { x: -u.z, z: u.x };
       const at = ([a, b]) => ({ x: start.x + u.x * a + w.x * b, z: start.z + u.z * a + w.z * b });
-      const corners = [...F.corners, [F.stopAt, 0]].map(at);
+      const corners = [...(u.z < -0.5 && start.z < -100 ? F.north : F.corners), [F.stopAt, 0]].map(at);
       const pts = planeLinePoints(corners[0], Math.atan2(u.x, u.z), corners.slice(1));
       return planeFromLine(pts);
     }
@@ -2425,6 +2431,7 @@ function applyBuildAnythingDecision(d) {
 // "Build an airplane!", "What parts do you still need?", "Fly your airplane!"
 function parseBuildRequest(message) {
       const m = String(message || '');
+      const park = typeof planeParkAsk === 'function' ? planeParkAsk(m) : null; if (park) return { park };
       if (/\bfly\b/i.test(m) && /\b(air ?plane|plane|ultra-?light|aircraft)\b/i.test(m) && (state.buildProjects || []).some(p => p.bom && p.bom.vehicle === 'plane')) return { fly: true };
       if (/\b(parts?|list|bill of materials|bom)\b/i.test(m) && /\b(need|missing|still|send|what)\b/i.test(m) && activeBuild()) return { list: true };
       const b = m.match(/\b(?:build|make|construct)\b(?:\s+(?:me|us|yourself))?\s+(?:an?|the|your own|a real)?\s*([a-z][a-z -]{2,40})/i);
@@ -2438,11 +2445,12 @@ function parseBuildRequest(message) {
     }
 
 function answerBuildRequest(ask, visitor) {
+      if (ask.park) return planeParkAnswer(ask.park, visitor);
       if (ask.fly) {
         const planes = state.buildProjects.filter(p => p.bom.vehicle === 'plane');
         const plane = planes.find(p => p.status === 'finished' || p.status === 'complete') || planes[0];
         if (plane.status === 'gathering' || plane.status === 'testing') return sayToVisitor(bomPercentBuilt(plane.bom) >= 100 ? `Not yet, ${visitor}! My airplane is built, but it doesn't fly until it has passed its inspections.` : `Not yet, ${visitor}! My airplane is ${bomPercentBuilt(plane.bom)}% built, and it doesn't fly until it has passed its inspections.`, visitor);
-        sayToVisitor(pilotTrained() ? `Okay ${visitor}! Preflight, then up over the lake.` : `I'd love to, ${visitor}, but I have to learn to fly first: ground school, then taxi practice.`, visitor);
+        sayToVisitor(pilotTrained() ? `Okay ${visitor}! ${typeof planeFieldSay === 'function' ? planeFieldSay() : 'Preflight, then up over the lake.'}` : `I'd love to, ${visitor}, but I have to learn to fly first: ground school, then taxi practice.`, visitor);
         doWhenFree(() => flyBuiltAirplane(`Asked by ${visitor}`), { key: 'fly-plane' });
         return;
       }

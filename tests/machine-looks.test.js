@@ -8,6 +8,7 @@ const ROOT = path.join(__dirname, '..'), DIR = path.join(ROOT, 'assets/models/wo
 const file = k => path.join(DIR, 'machines', k + '.glb');
 const ctx = machineContext(); ctx.console = console;
 loadScript(ctx, 'js/machinelooks.js');
+runInCtx(ctx, 'ML_NEXT.forEach(k => ML_KEYS.add(k))');
 // (the Workshop's own floors: they stand where the drawn ones do, js/machinemodels.js; the model and its place on the bench or floor)
 const ADD = fs.readFileSync(path.join(ROOT, 'js/additive.js'), 'utf8'), BENCH = `(() => { const WS_REAL = 1.6; ${ADD.slice(ADD.indexOf('const DESK = {'), ADD.indexOf("registerWorkshopMachine({\n  key: 'printbench'"))}; return deskBenchModel(); })()`;
 const SHOP = { printbench: BENCH, fdm: 'fdmPrinterModel()', sla: 'slaPrinterModel()', dlp: 'dlpPrinterModel()', msla: 'msslaPrinterModel()', wash: 'washStationModel()', cure: 'cureStationModel()',

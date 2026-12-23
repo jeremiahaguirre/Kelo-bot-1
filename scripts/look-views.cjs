@@ -7,7 +7,7 @@ const [SITE, OUT, ...KEYS] = process.argv.slice(2), E = process.env, [W, H] = (E
 const CAMS = (E.CAMS || 'front:28:16:1,left:-40:14:1').split(',').map(s => { const [n, ...v] = s.split(':'); return { n, v: v.map(Number) }; });
 (async () => {
   fs.mkdirSync(OUT, { recursive: true }); const srv = await serve(path.resolve(SITE)); const { browser, page, errors } = await boot(srv, { level: E.LEVEL || 'high', nodraw: true, settle: 800 });
-  await page.evaluate(async () => { renderWorld = () => {}; if (typeof ML_FILES !== 'undefined') await Promise.all(Object.values(ML_FILES).map(r => r.promise)); });
+  await page.evaluate(async () => { renderWorld = () => {}; if (typeof ML_NEXT !== 'undefined') ML_NEXT.forEach(k => { ML_KEYS.add(k); mlFile(k); }); if (typeof ML_FILES !== 'undefined') await Promise.all(Object.values(ML_FILES).map(r => r.promise)); });
   for (const k of KEYS) {
     const r = await page.evaluate(({ k, CAMS, W, H, door, night, mill, form }) => {
       if (mill !== null) workshopState().gmForm = form;

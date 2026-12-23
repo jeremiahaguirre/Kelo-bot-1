@@ -38,3 +38,14 @@ describe('hauls on the low-loader', () => {
     assert.deepEqual(r, { found: true, wide: true });
   });
 });
+describe('the telescope', () => {
+  it('is not pulled out through what stands before the tractor: it stays as far out as it got, and says so', async () => {
+    const { run } = loadBundle();
+    const r = JSON.parse(await run(`(async () => { let t = 0; const ll = { id: 'rig', kind: 'lowloader', name: 'A low-loader', x: 0, z: 0, rotY: 0 }; state.botPos = { x: 0, z: 0 };
+      llGo = async () => true; vehClimbIn = async () => {}; vehClimbOut = async () => {}; boardingSpot = () => ({ x: 0, z: 0 }); setTimeout = f => { f(); return 0; }; savePersistentBrainState = () => {}; drvNote = () => {}; renderAllUI = () => {};
+      keloClock = () => { const t0 = t; return () => t - t0; }; keloNextFrame = async () => { t += 200; };
+      vsMayMove = (v, to) => to.x > 4 ? { name: 'A pickup truck' } : null; const held = await llTelescope(ll, 6, null), out = { held, ext: llExt(ll), x: ll.x, said: state.speechBubble };
+      vsMayMove = () => null; out.after = await llTelescope(ll, 6, null); out.ext2 = llExt(ll); return JSON.stringify(out); })()`));
+    assert.equal(r.held, false); assert.ok(r.x > 3 && r.x <= 4.01, 'the tractor at ' + r.x); assert.ok(Math.abs(r.ext * 1.6 - r.x) < 0.02); assert.match(r.said, /can't go on here/); assert.equal(r.after, true); assert.equal(r.ext2, 6);
+  });
+});

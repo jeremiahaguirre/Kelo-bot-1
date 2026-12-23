@@ -820,7 +820,12 @@ async function llTelescope(ll, to, plain) {
       state.riding = ll.id; state.ridingMode = 'land'; state.ridingSpeed = 0.3;
       state.botRotY = a + Math.PI / 2;
       await vehClimbIn(ll);
-      const x0 = ll.x, z0 = ll.z, ms = Math.max(1500, Math.abs(d) / LL_CRAWL_MS * 1000), ran = keloClock();
+      const x0 = ll.x, z0 = ll.z, ms = Math.max(1500, Math.abs(d) / LL_CRAWL_MS * 1000);
+      // (the tractor rolls ahead of its trailer, or back to it: what stands in its way is looked at before each step, BUG-267. When nothing
+      // gives way it stays open as far as it is, and goes on from there another time)
+      const on = t => { const k = d * Math.min(1, t / ms) * HV_U; return { x: x0 + fx * k, z: z0 + fz * k, rotY: a }; };
+      const ran = typeof vsClock === 'function' ? vsClock(ll, on) : keloClock();
+      let done = true;
       try {
         for (;;) {
           const p = Math.min(1, ran() / ms), e = from + d * p;
@@ -829,6 +834,7 @@ async function llTelescope(ll, to, plain) {
           state.targetPos = { ...state.botPos }; state.botRotY = a + Math.PI / 2;
           ll.x = state.botPos.x; ll.z = state.botPos.z;
           if (p >= 1) break;
+          if (ran.over && ran.over()) { done = false; break; }
           await keloNextFrame();
         }
       } finally {
@@ -838,6 +844,7 @@ async function llTelescope(ll, to, plain) {
         await vehClimbOut(ll);
         state.targetPos = { ...state.botPos };
       }
+      if (!done) { maintNote('lowloader-telescope-held', { id: ll.id, ext: +llExt(ll).toFixed(2), by: ran.by ? ran.by.name : null }); return false; }
       if (!to) delete ll.llExt;
       maintNote('lowloader-telescope', { id: ll.id, ext: +llExt(ll).toFixed(2) });
       state.speechBubble = to ? `Well open ${to.toFixed(1)} m longer, pins back in.` : 'Well closed, pins back in.';

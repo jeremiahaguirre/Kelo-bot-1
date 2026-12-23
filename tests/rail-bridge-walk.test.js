@@ -73,7 +73,7 @@ const RIDE = (f) => `const v = { id: 'veh-t', name: 'A dump truck', kind: 'truck
   const m = new THREE.Group(); m.add(new THREE.Mesh(new THREE.BoxGeometry(9.6, 4, 4))); m.position.set(v.x, 0, v.z); vehicleMeshes[v.id] = m;
   state.botPos.x = ${f[0]}; state.botPos.z = ${f[1]}; railBridgeBot = null; drvLog.length = 0;`;
 
-test('driving a motor vehicle: the ground beside the span is as before; on foot, the bike or the e-scooter it is open', () => {
+test('the ground beside the span is open to him on foot, on wheels and in a motor vehicle on the ground (the airplane goes under it on its trailer)', () => {
   const J = setup();
   const cell = `const c = Math.floor((62 - PATH_MIN_X) / PATH_CELL), r = Math.floor((-100.5 - PATH_MIN_Z) / PATH_CELL);`;
   const foot = J(`state.botPos.x = 12; state.botPos.z = -14; ${cell} return pathBlockedGrid({ x: 60, z: -128 }, { x: 12, z: -14 })[r * PATH_COLS + c];`);
@@ -83,7 +83,7 @@ test('driving a motor vehicle: the ground beside the span is as before; on foot,
   assert.strictEqual(foot, 0, 'on foot, just north of the span: open');
   assert.strictEqual(bike, 0, 'on the bike (the footpath rule): open');
   assert.strictEqual(scooter, 0, 'on the e-scooter: open');
-  assert.strictEqual(ride, 1, 'riding: as before');
+  assert.strictEqual(ride, 0, 'in a truck on the ground: open too (it shut the whole of Pass Road there)');
 });
 
 test('a drive from Bridge Lane to the east ramp takes the deck', () => {

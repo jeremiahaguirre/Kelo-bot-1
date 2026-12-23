@@ -467,7 +467,7 @@ if (typeof nextPathDirection === 'function') {
   const drvBaseDirection = nextPathDirection;
   nextPathDirection = function (...a) { drvAhead.may = true; try { return drvBaseDirection(...a); } finally { drvAhead.may = false; } };
 }
-const DRV_NEAR_END = 9;
+const DRV_NEAR_END = 9, DRV_SMALL = 4, DRV_SMALL_AIR = [0.3, 0.15], DRV_SMALL_MORE = 3;   // (MORE: points it may have more than the shortest line; at a tight place all shortcuts were refused, and it went from cell to cell)
 function* drvFindPathSteps(from, to) {
       const me = drvRiding();
       if (!me) return null;
@@ -584,8 +584,13 @@ function* drvFindPathSteps(from, to) {
       for (let c = last; c !== -1 && c !== start; c = came[c]) cells.push(c);
       cells.reverse();
       // Smooth: skip a waypoint only when the straight line stays on clear ground of no worse cost
+      // (a small one, a scooter or a bicycle: with air round its real body all along the line. By the cells alone its line passed the
+      // Workshop's corner by 6 cm, and a little off it the last check held it there, BUG-289)
+      const small = seen && me.v && !me.artic && me.len < DRV_SMALL && typeof vsPoseHits === 'function' ? { len: me.len, half: me.half, cx: me.cx || 0 } : null, known = small && vsKnown(me.v);
+      let air = -1;
       const clearLine = (ax, az, bx, bz, maxCost) => {
-        const L = Math.hypot(bx - ax, bz - az), n = Math.ceil(L / 0.35);
+        const L = Math.hypot(bx - ax, bz - az), n = Math.ceil(L / 0.35), h = Math.atan2(bx - ax, bz - az);
+        if (air >= 0) for (let s = 1; s <= n; s++) { const x = ax + (bx - ax) * s / n, z = az + (bz - az) * s / n; if (Math.hypot(x - from.x, z - from.z) > 1.5 && vsPoseHits(me.v, x, z, h, small, air, known) > 0) return false; }
         for (let s = 1; s < n; s++) { const i = drvCell(ax + (bx - ax) * s / n, az + (bz - az) * s / n); if (i < 0 || blocked[i] || cost[i] > maxCost + 1e-6) return false; }
         return true;
       };
@@ -604,7 +609,8 @@ function* drvFindPathSteps(from, to) {
       yield;
       const pts = cells.map(point);
       if (found && pts.length) { pts[pts.length - 1] = { x: goal.x, z: goal.z, k: cost[end] }; }
-      const out = smooth(pts);
+      let out = smooth(pts);
+      if (small) for (const a of DRV_SMALL_AIR) { air = a; const q = smooth(pts); air = -1; if (q.length <= out.length + DRV_SMALL_MORE) { out = q; break; } }
       let off = 0, on = 0;
       cells.forEach(c => { if (roads[c]) on++; else off++; });
       drvNote('route', { found, cells: cells.length, road: on, offroad: off, goal: [goal.x, goal.z].map(n => +n.toFixed(1)) });
@@ -1128,6 +1134,10 @@ function drvPassCorner(p, me) {
       return false;
     }
 // Each movement step: { rev, rateCap, creep, hold } for this vehicle, or null on foot / afloat / aloft
+const DRV_BESIDE = 1.2;
+function drvBeside(p, me) {
+      return typeof currentPath !== 'undefined' && !me.tracked && !me.artic && !manPoseGoal && !drvState.articFollow && !drvState.turnSpot && currentPath.length <= 1 && Math.hypot(state.targetPos.x - p.x, state.targetPos.z - p.z) < DRV_BESIDE;
+    }
 function drvStep(m, err, p, dist, dt) {
       const me = drvRiding();
       if (!me) { drvState.rev = false; return null; }
@@ -1169,6 +1179,13 @@ function drvStep(m, err, p, dist, dt) {
         return { rev: false, rateCap: 0.02, creep: 1.2, hold };
       }
       const big = Math.abs(err) > 0.85;
+      // (as good as standing, its place an arm's length beside it and no bay that asks for a heading: that is there. A loop was planned round
+      // to it again and again, and the pickup crept and turned on the spot for up to 40 s, BUG-292)
+      if (big && !S.turning && m.speed < 0.5 && drvBeside(p, me)) {
+        drvNote('near-enough', { d: +Math.hypot(state.targetPos.x - p.x, state.targetPos.z - p.z).toFixed(2), by: null });
+        S.nearEnough = { id: state.riding, at: Date.now() }; state.targetPos = { x: p.x, z: p.z };
+        return { rev: false, rateCap: 0, creep: 0, hold: true };
+      }
       // (a crawler with room to swing its boom round turns where it stands, one track against the other: by legs forward and back, the
       // excavator by the garage hall came at its place from 4 u aside and 25 degrees off, its boom in the hall's corner)
       if (!S.turning && big && dist > 2 && me.tracked && typeof manSpinTo === 'function' && manSpinTo(p, m.heading, m.heading + err, me)) return { rev: false, rateCap: 0, creep: 0, hold: true };

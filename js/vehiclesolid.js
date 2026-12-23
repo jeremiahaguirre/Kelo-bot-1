@@ -87,7 +87,7 @@ function vsBoxes(id, m) {
       let S = vsShapes[id];
       const now = performance.now();
       // (its model comes in after its stand-in: looked at again now and then)
-      if (S && S.m === m && now - S.at > (now - S.born < 60000 || state.riding === id ? 1500 : 5000)) { S.at = now; if (vsMeshCount(m) !== S.n) S = null; }
+      if (S && S.m === m && now - S.at > (now - S.born < 60000 || !S.parts.length || state.riding === id ? 1500 : 5000)) { S.at = now; if (!S.parts.length || vsMeshCount(m) !== S.n) S = null; }   // (measured before anything of it was drawn: an empty body is not kept, the farm's grain truck had none for good)
       if (!S || S.m !== m) S = vsShapes[id] = { m, n: vsMeshCount(m), at: now, born: now, parts: vsMeasure(m), key: null, out: null, r: 0 };
       // (how its parts stand: numbers side by side with the last ones. Written out as text it was a fifth of what a drive cost here)
       const K = S.key || (S.key = []); let same = Boolean(S.out), k = 0;

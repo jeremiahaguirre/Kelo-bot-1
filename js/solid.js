@@ -790,7 +790,24 @@ function* solidYardSteps(p) {
         next.set(k, { i, j, sign, list: r.value });
         if (r.value.length || (had && had.list.length)) changed = true;
       }
+      const swung = solidDoorSwings(p), sign = swung.reduce((q, o) => q + o.x * 3.7 + o.z * 7.1, 0);
+      if (swung.length) next.set('doors', { i: Math.floor(p.x / T), j: Math.floor(p.z / T), sign, list: swung }); else next.delete('doors');
+      if (sign !== ((Y.tiles.get('doors') || {}).sign || 0)) changed = true;
       return { next, changed };
+    }
+// Where a staff door's leaf stands once it has swung open: it opens as he comes by, across a way planned along the shut one, and he
+// brushed its end. So his planner goes round the open leaf, whether it is open yet or not; the doorway beside it stays free
+function solidDoorSwings(p) {
+      const out = [], v = new THREE.Vector3();
+      if (typeof WS_DOOR_LIST === 'undefined' || typeof wsDoorLeafLocal !== 'function') return out;
+      for (const d of WS_DOOR_LIST) {
+        if (d.kind !== 'man' || !d.part || !d.part.parent) continue;
+        const L = d.part, up = L.parent, a = -WS_DOOR.swing * (L.userData.wsOut || 1), at = s => v.set(L.position.x + Math.cos(a) * s, L.position.y, L.position.z - Math.sin(a) * s).applyMatrix4(up.matrixWorld);
+        at(0); if (Math.hypot(v.x - p.x, v.z - p.z) > SOLID_YARD.NEAR || Math.abs(v.y - keloFloorAt(p.x, p.z)) > 1.5) continue;
+        const B = wsDoorLeafLocal(d); if (!B) continue;
+        for (let s = 0.35, e = B.max.x; s < e + 0.24; s += 0.25) { at(Math.min(s, e)); out.push({ x: v.x, z: v.z, r: SOLID_YARD.R, drawn: true }); }
+      }
+      return out;
     }
 function solidYardFrame() {
       const Y = solidYard, trip = typeof indoorTrip !== 'undefined' && indoorTrip.active, away = typeof laIsAway === 'function' && laIsAway();

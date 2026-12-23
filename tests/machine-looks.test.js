@@ -47,6 +47,21 @@ describe('the big machines\' looks', () => {
       ['x', 'y', 'z'].forEach(q => { assert.ok(Math.abs(A.min[q] - B.min[q] * 1.6) < 0.004, `${k} ${q} ${A.min[q]} ${B.min[q] * 1.6}`); assert.ok(Math.abs(A.max[q] - B.max[q] * 1.6) < 0.004, `${k} ${q}`); });
     }
   });
+  it('costs little: one shape per part and material, a part\'s labels one that casts no shadow, and what is hidden is not drawn', () => {
+    runInCtx(ctx, `{ const q = {}; mlMat = n => { n = n.startsWith('label:') ? 'labels' : n; return q[n] || (q[n] = Object.assign(new THREE.MeshStandardMaterial(), { name: n })); }; Object.keys(MM_MAT_DEFS).forEach(n => { if (MM_SURFACE[n]) mmMat(n).userData.surfaceKey = MM_SURFACE[n]; }); }`);
+    for (const k of KEYS) {
+      const m = stand(ctx, k), seen = new Set(); m.traverse(o => { if (o.isMesh) o.castShadow = true; });
+      Object.assign(ctx, { __m: m, __d: { at: { x: 0, z: 0, ry: 0 } } }); runInCtx(ctx, `machineLook(__m, '${k}', __d)`);
+      m.traverse(o => {
+        if (!o.isMesh) return;
+        if (!o.geometry.attributes.position.count) { assert.equal(o.material.visible, false, k + ': an empty shape sent to be drawn'); return; }
+        if (o.material.name === 'labels') assert.equal(o.castShadow, false, k + ' label shadow');
+        if (o.userData.mlLook && o.parent) { const id = o.parent.uuid + o.material.uuid; assert.ok(!seen.has(id), `${k}: ${o.name} twice`); seen.add(id); }
+      });
+      const paints = []; m.traverse(o => { if (o.isMesh && o.geometry.attributes.color) paints.push(o); });
+      assert.ok(paints.length && new Set(paints.map(o => o.material)).size <= 2, k + ': the paints share two materials');
+    }
+  });
 });
 
 // (the clamp rack hangs on its wall by its board)

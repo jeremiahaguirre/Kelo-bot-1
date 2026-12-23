@@ -279,6 +279,9 @@ const farmImplState = { working: null, strip: null, lastPos: null, yaw: 0 };
 function farmImplFrame(now) {
       const F = state.farm;
       if (!F || !farmGroup) return;
+      // (what hangs on a machine is part of it for the last check before a vehicle moves, js/vehiclesolid.js: its own plough behind it
+      // counted as something in its way, and a tractor with an implement on stood still for good, 2026-12-23)
+      for (const key in farmImplMeshes) farmImplMeshes[key].userData.vsVehicle = Boolean((F.hitch && F.hitch.impl === key) || (key === 'header' && F.headerOn));
       const place = (key, vid, anchorKey) => {
         const m = farmImplMeshes[key], vm = typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[vid] : null;
         if (!m || !vm) return;

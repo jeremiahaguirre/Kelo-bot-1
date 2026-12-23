@@ -571,10 +571,10 @@ function farmDrivePath(from, to) {
         // (and round the animals' fenced ground and the orchard, but to a spot inside)
         pens.forEach(q => boxes.push({ x: (q.x0 + q.x1) / 2, z: (q.z0 + q.z1) / 2, ux: 1, uz: 0, hl: (q.x1 - q.x0) / 2, hw: (q.z1 - q.z0) / 2 }));
         D.sig = sig; D.wide = new Uint8Array(C * R);
-        // (2: no room for it; 1: room, but its ends swing out there when it turns)
+        // (3: the thing itself; 2: no room beside it; 1: room, but its ends swing out there when it turns)
         const mark = (x, z, r, d) => {
           r += ease;
-          for (let q = Math.max(0, Math.floor((z - r - G.z0) / G.cell)); q <= Math.min(R - 1, Math.floor((z + r - G.z0) / G.cell)); q++) for (let c = Math.max(0, Math.floor((x - r - G.x0) / G.cell)); c <= Math.min(C - 1, Math.floor((x + r - G.x0) / G.cell)); c++) { const e = d(G.x0 + (c + 0.5) * G.cell, G.z0 + (q + 0.5) * G.cell) - half; if (e < ease) D.wide[q * C + c] = Math.max(D.wide[q * C + c], e < 0 ? 2 : 1); }
+          for (let q = Math.max(0, Math.floor((z - r - G.z0) / G.cell)); q <= Math.min(R - 1, Math.floor((z + r - G.z0) / G.cell)); q++) for (let c = Math.max(0, Math.floor((x - r - G.x0) / G.cell)); c <= Math.min(C - 1, Math.floor((x + r - G.x0) / G.cell)); c++) { const e = d(G.x0 + (c + 0.5) * G.cell, G.z0 + (q + 0.5) * G.cell) - half; if (e < ease) D.wide[q * C + c] = Math.max(D.wide[q * C + c], e < 0 ? (e + half < 0.8 ? 3 : 2) : 1); }
         };
         // (and off the ditch inside the fence, but at the gate, where the culvert is)
         const S = farmSite(), ditch = 4.2 * FARM_U, gate = farmGatePoint();
@@ -591,6 +591,7 @@ function farmDrivePath(from, to) {
         if (j === start || j === goal) return 1;
         const b = G.blocked[j]; if (b === 1 || (b === 2 && G.field[j] !== fa && G.field[j] !== fb)) return 0;
         if (D.wide[j] < 2) return D.wide[j] ? 2.5 : 1;
+        if (D.wide[j] === 3) return 0;
         const m = mid(j); return Math.hypot(m.x - from.x, m.z - from.z) < reach || Math.hypot(m.x - to.x, m.z - to.z) < reach ? 6 : 0;
       };
       const cells = farmGridSearch(C, R, start, goal, G.cell, i => { const m = mid(i); return Math.hypot(m.x - to.x, m.z - to.z); }, cost);

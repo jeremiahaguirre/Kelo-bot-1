@@ -352,6 +352,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-255 [seen 2026-12-23, same pictures] the low-loader's tractor: its rear tyres are drawn with holes (brown rags of tyre, the wheel's middle missing). In the pictures only so far; look in the game first.
 - [ ] BUG-256 [seen by Workshop work #25, 2026-12-23, on trial/sixtyfifth, not in one run before it; Solid world #3; must be out before the update if main does not have it] when he stops walking in the Workshop his empty arms move 10 to 20 cm in one frame.
 - [ ] BUG-257 [Solid LA and farm #2, 2026-12-23, on main too] farm: letting the herd out runs out of time after about 312 s.
+- [ ] BUG-258 [Performance #8, 2026-12-23, seen on fix/play-freeze6; main not measured; Performance #9] a way to a place he cannot reach is searched over the whole grid twice (js/scene.js findPath, pathFiner): 150 to 250 ms each time, 13 times in 3 minutes while he goes on trying.
 - [ ] BUG-234 [seen, Skins B #1, on fix/skins and fix/skins-b only] skinlib bury() leaves a fully buried object in the file ("o.017"), and keloSkinPutOn then throws (js/kelo-model.js:348). Owner: Skins #5. CURED on fix/skins with a test (Skins #5).
 
 **On branches, not on main (fix before their merge)**

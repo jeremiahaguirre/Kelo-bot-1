@@ -1134,6 +1134,10 @@ function drvPassCorner(p, me) {
       return false;
     }
 // Each movement step: { rev, rateCap, creep, hold } for this vehicle, or null on foot / afloat / aloft
+const DRV_BESIDE = 1.2;
+function drvBeside(p, me) {
+      return typeof currentPath !== 'undefined' && !me.tracked && !me.artic && !manPoseGoal && !drvState.articFollow && !drvState.turnSpot && currentPath.length <= 1 && Math.hypot(state.targetPos.x - p.x, state.targetPos.z - p.z) < DRV_BESIDE;
+    }
 function drvStep(m, err, p, dist, dt) {
       const me = drvRiding();
       if (!me) { drvState.rev = false; return null; }
@@ -1175,6 +1179,13 @@ function drvStep(m, err, p, dist, dt) {
         return { rev: false, rateCap: 0.02, creep: 1.2, hold };
       }
       const big = Math.abs(err) > 0.85;
+      // (as good as standing, its place an arm's length beside it and no bay that asks for a heading: that is there. A loop was planned round
+      // to it again and again, and the pickup crept and turned on the spot for up to 40 s, BUG-292)
+      if (big && !S.turning && m.speed < 0.5 && drvBeside(p, me)) {
+        drvNote('near-enough', { d: +Math.hypot(state.targetPos.x - p.x, state.targetPos.z - p.z).toFixed(2), by: null });
+        S.nearEnough = { id: state.riding, at: Date.now() }; state.targetPos = { x: p.x, z: p.z };
+        return { rev: false, rateCap: 0, creep: 0, hold: true };
+      }
       // (a crawler with room to swing its boom round turns where it stands, one track against the other: by legs forward and back, the
       // excavator by the garage hall came at its place from 4 u aside and 25 degrees off, its boom in the hall's corner)
       if (!S.turning && big && dist > 2 && me.tracked && typeof manSpinTo === 'function' && manSpinTo(p, m.heading, m.heading + err, me)) return { rev: false, rateCap: 0, creep: 0, hold: true };

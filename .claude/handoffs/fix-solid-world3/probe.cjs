@@ -1,0 +1,11 @@
+// node probe.cjs <site> <file with body of async play({wait,own,go})> ; GAME=max s
+const R=require('path').join(__dirname,'../../../scripts/'),{chromium}=require('playwright'),{serve}=require(R+'perf-lib.cjs'),{CLOCK}=require(R+'solid-check.cjs'),fs=require('fs');
+(async()=>{const [,,site,file]=process.argv,srv=await serve(site),base='http://127.0.0.1:'+srv.address().port,b=await chromium.launch(),page=await(await b.newContext({viewport:{width:320,height:180},serviceWorkers:'block'})).newPage();
+page.on('pageerror',e=>console.log('ERR',String(e).slice(0,300)));page.on('console',m=>{if(m.text().startsWith('P:'))console.log(m.text().slice(2))});
+await page.route('**/*',r=>r.request().url().startsWith(base)?r.continue():r.fulfill({status:404,body:''}));await page.addInitScript(CLOCK,+process.env.SEED||7);await page.goto(base+'/index.html',{timeout:120000,waitUntil:'load'});
+await page.evaluate(`window.__play=async({wait,own,say,hold})=>{${fs.readFileSync(file,'utf8')}};0`);
+await page.evaluate(async max=>{const C=window.__clock;window.alert=()=>{};decideNextAction=async()=>{};getStuckInSnow=()=>{};shaderWarmFrame=()=>{};shaderWarmModel=async()=>null;window.renderWorld=renderWorld=()=>{};let on=true;
+state.placesNoticed=Object.assign(state.placesNoticed||{},{workshop:Date.now(),plant:Date.now()});
+const held=()=>{if(on){state.isPracticing=true;if(typeof _busyStuckSince!=='undefined')_busyStuckSince=0}};await C.idle();let R=null;while(C.now<60000){held();await C.go(50);if(typeof renderer!=='undefined'&&renderer&&renderer!==R){R=renderer;R.render=()=>{R.info.render.frame++};R.compile=()=>new Set();R.compileAsync=async()=>{}}}
+let done=false;const say=(...a)=>console.log('P:'+a.map(x=>typeof x==='string'?x:JSON.stringify(x)).join(' '));const own=async f=>{on=false;state.isPracticing=false;state.isBusy=false;try{return await f()}finally{on=true}};
+window.__play({wait:ms=>new Promise(r=>setTimeout(r,ms)),own,say}).then(()=>{done=true},e=>{say('FAIL '+(e&&e.stack));done=true});while(!done&&C.now<60000+max*1000){held();if(window.__each)window.__each();await C.go(1000/(window.__fps||30));if(window.__after)window.__after()}},+process.env.GAME||300);await b.close();srv.close()})().catch(e=>{console.error(e);process.exit(1)});

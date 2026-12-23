@@ -407,7 +407,7 @@ function solidFrame() {
 
 // How much each of his arms has to give way as he walks past something (BUG-280: a hand went through the print bench's top on every walk
 // along it): 0 swings as ever, 1 folded in front of him. One arm's room is what is beside it at the height of a hand, here and a step ahead.
-const SOLID_ARM = { AT: 0.32, LOW: 0.78, FREE: 0.27, SPAN: 0.13, STEP: 0.42 }, solidArm = { l: 0, r: 0, n: 0 };
+const SOLID_ARM = { AT: 0.32, LOW: 0.78, FREE: 0.27, SPAN: 0.13, STEP: 0.55 }, solidArm = { l: 0, r: 0, n: 0 };
 function solidArmRoom(speed) {
       if (++solidArm.n % 2) return solidArm;
       solidArm.l = solidArm.r = 0;
@@ -679,7 +679,7 @@ const SOLID_YARD = { R: -0.25, TILE: 8, NEAR: 18, FAR: 34, AGAIN_MS: 4000, STILL
 const solidYard = { tiles: new Map(), job: null, at: 0, put: 0, known: new WeakSet(), doors: new Map() };
 function solidDoorLets(r) {   // (one that is no obstacle to his planner: true)
       const door = solidDoorOf(r.o), D = door && solidYard.doors.get(door);
-      return Boolean(door) && !(D && D.on && solid.frames - r.moved >= 30 && performance.now() - D.at < 6000);
+      return Boolean(door) && !(D && D.on && solid.frames - r.moved >= 12 && performance.now() - D.at < 6000);
     }
 function solidTileWhat(i, j, own) {   // the still things over a tile
       const T = SOLID_YARD.TILE, C = SOLID.CELL, out = new Set();
@@ -723,12 +723,12 @@ function solidYardKnow(r) {
       if (Y.known.has(r) || r.i === undefined || r.round) return;   // (somebody he meets is no still thing)
       const door = solidDoorOf(r.o);
       if (door) {
-        // (a door opens for him, so it is no wall to his planner. But one that stands open across his way and holds him, half a second and
-        // more, is one where it stands, until 6 s after he last ran against it: he stood before the Workshop's own door leaf and gave up)
+        // (a door opens for him, so it is no wall to his planner. But one that stands open across his way and holds him, an eighth of a second
+        // and more, is one where it stands, until 6 s after he last ran against it: he stood before the Workshop's own door leaf and gave up)
         const now = performance.now(), D = Y.doors.get(door);
-        if (solid.frames - r.moved < 30) return;
+        if (solid.frames - r.moved < 12) return;
         if (!D || now - D.at > 1000 && !D.on) { Y.doors.set(door, { from: now, at: now, on: false }); return; }
-        D.at = now; if (D.on || now - D.from < 500) return;
+        D.at = now; if (D.on || now - D.from < 120) return;
         D.on = true; Y.from = null; Y.job = null; return;
       }
       Y.known.add(r); Y.from = null; Y.job = null;
@@ -739,7 +739,7 @@ function solidYardClear() {
       if (solidYard.put) { worldObstacles = worldObstacles.filter(o => !o.drawn); solidYard.put = 0; }
     }
 function* solidYardSteps(p) {
-      const T = SOLID_YARD.TILE, Y = solidYard, own = solidOwn();
+      const T = SOLID_YARD.TILE, Y = solidYard, own = solidOwn().concat(solid.inOf ? [...solid.inOf] : []);
       if (typeof vehicleMeshes !== 'undefined') { const boxed = new Set(worldObstacles.map(o => o.parkedMachine)); for (const id in vehicleMeshes) if (vehicleMeshes[id] && boxed.has(id)) own.push(vehicleMeshes[id]); }   // (parked heavy machines have boxes of their own, js/machinepark.js; a farm tractor, a car or a bicycle has none and is drawn in here)
       let changed = false; const next = new Map();
       for (const [k, t] of Y.tiles) { if (Math.hypot((t.i + 0.5) * T - p.x, (t.j + 0.5) * T - p.z) < SOLID_YARD.FAR) next.set(k, t); else if (t.list.length) changed = true; }
@@ -761,6 +761,11 @@ function solidYardFrame() {
       if (state.riding || away) { solidYardClear(); Y.from = null; return; }   // (got out: looked at again at once, his way round the pickup he has just parked was a straight line through it)
       if (trip || solid.pass < 2) return;
       const now = performance.now(), p = state.botPos;
+      // (he stands in a heap or a wall that an old save, or its growing, put round him: his body may walk out of it, so it is no wall to
+      // his planner either until he is out. It was one, with no first step anywhere, and he stood in there for good)
+      if (!solid.inOf && (solid.put || state.walkBlocked && now - (Y.shutAt || -1e9) > 2000)) { solid.put = false; Y.shutAt = now; solidPutIn(p.x, p.z, keloFloorAt(p.x, p.z)); }
+      const inOf = solid.inOf ? [...solid.inOf].map(o => o.id).join() : '';
+      if (inOf !== (Y.inOf || '')) { Y.inOf = inOf; Y.from = null; Y.job = null; }
       if (!Y.job) { if (now - Y.at < SOLID_YARD.AGAIN_MS && Y.from && Math.hypot(p.x - Y.from.x, p.z - Y.from.z) < 6) return; Y.at = now; Y.from = { x: p.x, z: p.z }; Y.job = solidYardSteps(Y.from); }
       for (const t0 = performance.now(); performance.now() - t0 < 1;) {
         const r = Y.job.next(); if (!r.done) continue;

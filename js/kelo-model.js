@@ -200,6 +200,8 @@ const keloSkinHasFile = skin => Boolean(skin && skin.model && !KELO_ADULT);   //
 const keloSkinFiles = new Map();   // id -> { status, parts: joint -> [{ slot, geometry }], moves: [{ name, on, at, parts }], uses }
 const keloSkinWait = { id: null, turn: 0 };   // the skin on its way
 
+// A frame between the steps of a change (read, build, shaders, put on), so no frame holds two of them. Not while the game starts
+function keloSkinPause() { return typeof shaderWarmPlaying === 'function' && shaderWarmPlaying() && typeof shaderWarmPause === 'function' ? shaderWarmPause() : null; }
 function keloSkinFile(id) {
       const f = keloSkinFiles.get(id);
       return f && f.status === 'ready' ? f : null;
@@ -216,7 +218,7 @@ function loadKeloSkinFile(id) {
         .then(gltf => scripts ? scripts.then(() => gltf) : gltf)   // (its surfaces are looked up in scripts that may still be loading)
         .then(async gltf => {   // (the shorter lists of triangles for when he is small on the screen, tools/blender/kelo/far.py)
           const todo = []; gltf.scene.traverse(o => { if (o.isMesh && o.userData.far !== undefined) todo.push(gltf.parser.getDependency('accessor', o.userData.far).then(a => { o.geometry.userData.far = a.array; })); });
-          await Promise.all(todo); return gltf;
+          await Promise.all(todo); await keloSkinPause(); return gltf;
         })
         .then(gltf => { Object.assign(rec, keloSkinReadFile(gltf.scene), { status: 'ready' }); return true; }).catch(fail);
     }
@@ -409,10 +411,10 @@ async function keloWearSoon(id) {
       const mine = () => turn === keloSkinWait.turn, was = keloSkinBuilt ? keloSkinBuilt.skin : null;
       let fig = null;
       try {
-        const ok = await loadKeloSkinFile(id);
+        const ok = await loadKeloSkinFile(id); await keloSkinPause();
         if (!mine()) return false;
         if (ok && typeof shaderWarmModel === 'function' && typeof buildKeloFigure === 'function' && typeof keloGroup !== 'undefined' && keloGroup && keloGroup.parent) {
-          fig = buildKeloFigure(id); await shaderWarmModel(fig.group);
+          fig = buildKeloFigure(id); await keloSkinPause(); await shaderWarmModel(fig.group);
           if (!mine()) return false;
         }
         if (!ok && id !== 'classic') { if (typeof showToast === 'function') showToast(`${keloSkinDef(id).name} could not be loaded`); await keloWearSoon('classic'); return false; }

@@ -749,6 +749,8 @@ function vehicleLocationLabel(v) {
       return near ? `near the ${near.building}` : 'out in the valley';
     }
 
+// Does it go by road itself? (not an airplane on its wheels, nor what crawls, rolls at a walk or runs on snow)
+function tripOnWheels(v) { const t = typeof vehicleTypeFor === 'function' && vehicleTypeFor(v.name), key = vehicleKindKey(v.name); return Boolean(t && t.mode === 'land' && !/^(excavator|snowmobile|dozer|paver|soilroller|tandemroller|crusher|screener|screen)$/.test(key)); }
 // In a building, or so close that nothing on wheels stands there
 function tripIndoors(x, z) {
       return Boolean((typeof workshopBuildingAt === 'function' && workshopBuildingAt(x, z, 2.5)) || (typeof townBuildingAt === 'function' && townBuildingAt(x, z, 2.5)));
@@ -804,7 +806,7 @@ function planTrip(v, to) {
       if (key !== 'boat') {
         const own = tripFlood(cells, key, [start]);
         // (on wheels: to open ground, not to a point inside the Workshop, which stands where the slope of the old map was)
-        const wheels = key !== 'snowmobile' && key !== 'excavator', open = c => !tripIndoors(c.x, c.z);
+        const wheels = tripOnWheels(v), open = c => !tripIndoors(c.x, c.z);
         if (wheels) { let to = null, d0 = Infinity; cells.forEach(c => { const d = Math.hypot(c.x - dest.x, c.z - dest.z); if (d < d0 && !c.water && open(c)) { d0 = d; to = c; } }); if (to && tripIndoors(dest.x, dest.z)) Object.assign(dest, { x: to.x, z: to.z }); }
         const goal = goalOf(own, dest, wheels ? TRIP_WHEELS_RANGE : TRIP_RIDE_RANGE, wheels ? open : null);
         const path = goal && tripPathTo(cells, own, goal);
@@ -1493,7 +1495,7 @@ async function runDirectTrip(plan) {
       if (trailer) { await tripStrap(trailer, false); if ((await tripUnload(v, trailer)) === false) return tripStop(`I couldn't get up to the ${plain} on its trailer, so the trip waits.`); }
       // On wheels he drives as anywhere else, by the roads and round what stands there (js/driving.js). The points of the trip's own grid lead
       // through walls: he stood 45 s at each he could not get to, ten minutes on the way home from the mountain (BUG-347)
-      if (!trailer && plan.key !== 'snowmobile' && plan.key !== 'excavator') {
+      if (!trailer && tripOnWheels(v)) {
         const to = plan.route[plan.route.length - 1], rotY = v.rotY || 0;
         // (false is also: stopped a little short, at the town's edge for one; then he has been there all the same and drives home)
         if ((await driveVehicle(v, to, `Riding the ${plain} ${plan.dest.label}`, { stayIn: true })) === false && Math.hypot(v.x - home.x, v.z - home.z) < 3) return tripStop(`I can't get over to the ${plain} from here, so the trip waits.`);

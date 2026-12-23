@@ -2401,18 +2401,24 @@ async function goBoating(originLabel = 'Out on the Lake', which = null) {
         }
         state.speechBubble = pick(['The island looks so small from out here.', 'I can see Ogopogo\'s ripples!', 'The water is so calm today.']);
         renderAllUI();
+        // (the card said "out onto the lake" all the way home, and on as he stood ashore)
+        const boatName = boat.name.replace(/^(an?|the)\s+/i, '');
+        state.moodTitle = `Rowing the ${boatName} back to the dock`;
+        renderAllUI();
         const dock = dockBay ? [dockBay.x, dockBay.z] : DOCK_SLOTS[0];
         const dockAt = { x: dock[0], z: dock[1] };
         let docked = false;
         const off = boatOffBerth(dockAt);   // (and home the same way: to the water in front of it, then in)
         for (let i = 0; i < 3 && !docked; i++) { state.targetPos = { ...off }; docked = await waitForArrival(60000) || Math.hypot(state.botPos.x - off.x, state.botPos.z - off.z) <= BOAT_OFF_NEAR; }
         if (docked) {
+          state.moodTitle = `Bringing the ${boatName} in at the dock`;
           await boatTieUp(boat, { x: dock[0], z: dock[1], rotY: dockBay ? dockBay.rotY : BOAT_ROT_Y });
         } else if (!(await boatRowAshore(boat, dockAt))) {
           boatStuck = true;   // (only if something stopped the rowing itself: he stays aboard)
           return false;
         }
         state.targetPos = { ...state.botPos };
+        state.moodTitle = 'Back from the lake';
         renderVehicles3D();
         state.diaryEntries.unshift({
           time: originLabel, location: 'Okanagan Lake', mood: '🛶 Out on the lake',

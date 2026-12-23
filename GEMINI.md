@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 04:06 UTC: BUG-265 blocks the update: at the WEST farm bought cattle do not arrive in the joins (checker part m7b: trial/sixtyeighth and main 2 delivered in 200 s but 184 s in things, trial/seventysecond and later 0). Cause: fix/solid-vehicles keeps the hauler out of slope and fence, and the lane there is too steep and too sharp. Solid LA and farm #3 cures the lane now. Winter day there is whole, 0 vehicle seconds; full tests on 34b52e4 running.
+
 - 2026-12-23 04:02 UTC: Airplane #5 (fix/airplane-trailer): the three trailer points cured (straps rolled up on the posts, real O, rounder spare tyre); the wings come off the one model (forks, pins, fuel coupling, end rib, folding struts), a finished airplane about 100 draws instead of 233 in the file; looked at by the coordinator. To measure: gap tail to raised ramp, width and height of the loaded trailer. Next: the trip (js/planetrip.js). Half-built saves, frame times and the whole affected run open.
 
 - 2026-12-23 04:00 UTC: Driving #30, A: while driving the join is slower than main: whole frame High +1.8, Low +5.7 %, the game's own work +7.7 / +13.7 %; longest frame at setting off with the dump truck 148 ms (main 120). Cures pushed for the map look-over (0.6 to 0.8 ms a frame) and the grid's 7 ms bite, not measured again; pathSnowLook (0.5 ms a frame while he rides) to be skipped there. Jeremiah's scenes: smallest gap between vehicles 14 cm, 0.0 s in things (main 78.6 s in the same scenes), 8 of 8 arrive, less off the road than main. NOT READY.

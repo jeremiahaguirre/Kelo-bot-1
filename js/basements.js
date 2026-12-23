@@ -268,7 +268,7 @@ function indoorPace(trip, dt, t) {
       for (; i < P.length; i++) {
         const dx = P[i].x - x, dz = P[i].z - z, h = Math.hypot(dx, dz);
         // (a flight of stairs has a pace of its own: js/kelo-ik.js)
-        const F = h > 0.001 && Number.isFinite(P[i].y) ? keloFlightBetween(i ? P[i - 1] : trip.pos, P[i]) : null;
+        const F = h > 0.001 && typeof keloFlightOn === 'function' ? keloFlightOn(P, i, i ? P[i - 1] : trip.pos) : null;
         if (F) want = Math.min(want, Math.sqrt(F.v * F.v + 2 * G.decel * d));
         if (h > 0.001) {
           const a = Math.atan2(dx, dz);

@@ -37,6 +37,20 @@ test('beside the wall with a bush on the other side he gets out and arrives', ()
   }
 });
 
+// BUG-322: behind the Workshop, 0.4 off its wall with a rack of drawn things on the other side, open ground at the strip's end
+test('along a wall with drawn things beside him he goes out by the end, never between their legs', () => {
+  const wall = { x: 0, z: -9.6, hw: 6, hd: 0.3, rot: 0, r: 6.1 }, rack = [];
+  for (let x = -5.8; x <= 2.5; x += 0.5) for (const z of [-8.58, -7.6]) rack.push({ x, z, r: -0.25, drawn: true });
+  for (let x = -5.8; x <= 2.5; x += 0.25) rack.push({ x, z: -7.2, r: -0.25, drawn: true });
+  for (let z = -9.6; z <= -7; z += 0.25) rack.push({ x: -6, z, r: 0.3 });
+  const { run } = loadBundle();
+  const r = JSON.parse(run(`(() => { worldObstacles = ${JSON.stringify([wall, ...rack])}; obstacleVersion++; state.riding = null; pathRoadCells = () => new Uint8Array(PATH_COLS * PATH_ROWS);
+    const from = { x: 0, z: -8.9 }, way = pathSqueezeOut(from, { x: 0, z: -2 }); if (!way) return '{"none":true}'; const n = way.findIndex(q => q.x === walkSqueezeTo.x && q.z === walkSqueezeTo.z) + 1; let legs = 9, a = from;
+    for (const b of way.slice(0, n)) { for (let k = 1; k <= 40; k++) { const x = a.x + (b.x - a.x) * k / 40, z = a.z + (b.z - a.z) * k / 40; for (const o of worldObstacles) if (o.drawn) legs = Math.min(legs, obstacleProbe(o, x, z).d); } a = b; }
+    return JSON.stringify({ n, legs, end: way[n - 1].x }); })()`));
+  assert.ok(!r.none, 'a way out'); assert.ok(r.end > 2.5, `by the strip's end: ${r.end}`); assert.ok(r.legs > 0.5, `his whole body clear of what is drawn: ${r.legs}`); assert.ok(r.n <= 5, `straight, not step by step: ${r.n} turns`);
+});
+
 test('really shut in, or at a fence he can walk along: he still says there is no way', () => {
   const ring = Array.from({ length: 16 }, (_, i) => ({ x: 1.2 * Math.cos(i * Math.PI / 8), z: -9 + 1.2 * Math.sin(i * Math.PI / 8), r: 0.3 }));
   assert.equal(walk(ring, { x: 0, z: -9 }, { x: 8, z: -9 }).why, 'no-path');

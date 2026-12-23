@@ -66,6 +66,12 @@ describe('stairs: a step is so many treads, and every foot comes down on one', (
     assert.ok(f.rise <= 0.45, `${f.name}: ${f.rise.toFixed(2)} a step`); assert.ok(f.v < 1.2 && f.v > 0.4, `${f.name}: ${f.v}`); }));
   it('every foot comes down on a tread, one step on from the other', () => flights.forEach(f => f.feet.forEach((p, i) => {
     assert.ok(p && p.on, `${f.name}, step ${i}: not on a tread`); assert.ok(p.step > 0.04 && p.step <= f.k * f.run * 1.5 + 0.16, `${f.name}, step ${i}: ${p.step.toFixed(2)}`); })));
+  it('a way with a point on every tread, and a stretch of landing before it, is one flight', () => {
+    const r = JSON.parse(run(`(() => { const N = NORTH_BUILDING, p = northStairPath(1, 2).map(q => ({ x: N.x + q.x, y: q.y, z: N.z + q.z })), i = p.findIndex((q, k) => k && Math.abs(q.y - p[k - 1].y) > 0.15), a = p[i - 1], b = p[i];
+      const pts = [p[i - 2]]; for (let k = 0; k <= 10; k++) pts.push({ x: a.x + (b.x - a.x) * k / 10, y: a.y + (b.y - a.y) * k / 10, z: a.z + (b.z - a.z) * k / 10 }); pts.push(p[i + 1]);
+      const F = keloFlightOn(pts, 2, pts[1]), G = keloFlightOn(pts, 7, pts[6]); return JSON.stringify({ n: F && F.treads.length, run: F && F.run, k: F && F.k, flat: keloFlightOn(pts, 12, pts[11]), late: G && G.k }); })()`));
+    assert.ok(r.n >= 10 && Math.abs(r.run - 0.448) < 0.01 && r.k === 1, JSON.stringify(r)); assert.equal(r.flat, null); assert.equal(r.late, 1);
+  });
   it("has room to turn at the head of the Workshop's stairs and half way", () => {
     const g = JSON.parse(run('JSON.stringify({ head: WS_STAIR_HEAD, end: WS_STAIR_Z0 - WS_STAIR_RAIL, glass: 7.42, turn: WS_STAIR_TURN, foot: WS_STAIR_Z1 })'));
     assert.ok(g.glass - g.head >= 0.55 && g.head - g.end >= 0.55, JSON.stringify(g)); assert.ok(g.foot - g.turn >= 0.35, JSON.stringify(g));

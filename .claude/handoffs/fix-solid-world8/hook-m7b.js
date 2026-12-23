@@ -1,0 +1,7 @@
+(() => { const S = window.__solid, f0 = S.frame, tr = S.tr = [], g = a => a === undefined || a === null ? a : +(+a).toFixed(1), T = () => g(performance.now() / 1000), say = (...a) => { if (tr.length < 120) tr.push(T() + ' ' + a.join(' ')); };
+const dn = drvNote; drvNote = function (w, o) { if (/hauler|gate|make|arriv|refus|give|fail/i.test(w)) say('NOTE', w, JSON.stringify(o).slice(0, 200)); return dn.apply(this, arguments); };
+const fl = farmLog; farmLog = function (t) { say('LOG', t); return fl.apply(this, arguments); };
+const cw = farmHaulClearWay; farmHaulClearWay = async function (w) { say('CLEARWAY asked', farmHaulInWay(w)); const r = await cw(w); say('CLEARWAY', r, farmHaulInWay(w)); return r; };
+const gh = farmGateHaul; farmGateHaul = async function (...a) { say('GATE asked'); const r = await gh(...a); say('GATE gives', r); return r; };
+const hd = farmHaulDrive; farmHaulDrive = async function (P, rev, m, s0, st) { say('DRIVE', rev, g(s0), 'of', g(farmHaulLen(P)), 'gate at', g(farmHaulGateS(P))); const r = await hd(P, rev, m, s0, st); say('DRIVE ends', r); return r; };
+let n = 0, last = ''; S.frame = ms => { f0(ms); if (++n % 90) return; const R = farmHaulV.run; if (!R) return; const s = [g(R.s), 'waiting', R.waiting, 'held', R.held ? 1 : 0, 'open', farmGateOpen(), 'he', g(state.botPos.x), g(state.botPos.z), 'to', state.targetPos ? g(state.targetPos.x) + ',' + g(state.targetPos.z) : '', String(state.moodTitle).slice(0, 40)].join(' '); if (s !== last) { last = s; say('  run', s); } }; })()

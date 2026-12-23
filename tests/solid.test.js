@@ -36,6 +36,19 @@ test('what is low, high over him, soft or marked as passed does not stop him', (
   w.look(); w.put(0, 0); for (let i = 1; i <= 20; i++) w.put(0, i * 0.06);
   assert.ok(Math.abs(w.ctx.keloGroup.position.z - 1.2) < 1e-6);
 });
+// BUG-334: the soft dark patch drawn round his house (js/scatter.js) lies flat 0.67 over the ground beside it. Taken for a thing it kept him off his own wall
+test('what is painted on a surface is not a thing: a soft shadow, a mark, a pool of light', () => {
+  const w = world(), T = w.ctx.THREE, flat = m => { const o = new T.Mesh(new T.PlaneGeometry(4, 4).rotateX(-Math.PI / 2), m); o.position.set(0, 0.7, 1); w.ctx.scene.add(o); };
+  flat(new T.MeshBasicMaterial({ blending: T.MultiplyBlending, transparent: true, depthWrite: false })); flat(new T.MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true }));
+  w.look(); w.put(0, -2); let p; for (let i = 1; i <= 60; i++) p = w.put(0, -2 + i * 0.05);
+  assert.ok(Math.abs(p.z - 1) < 1e-6, `held at ${p.z}`);
+});
+test('a spot to work at that its thing keeps him off moves straight back from it, and no further than 0.6', () => {
+  const w = world(`this.spot = solidStandSpot;`); w.add(3, 2, 1, 0, 1); w.look();   // (its front at z 0.5)
+  assert.deepStrictEqual({ ...w.ctx.spot(0, 0, 0) }, { x: 0, z: 0 }, 'a free spot stays');
+  const p = w.ctx.spot(0, 0.4, 0); assert.ok(Math.abs(p.x) < 0.01 && p.z <= 0.5 - w.ctx.SOLID.R && p.z > 0, JSON.stringify(p));
+  assert.equal(w.ctx.spot(0, 1, 0), null, 'nowhere near: said so');
+});
 test('an old save in which he stands inside something: he walks out, not deeper in', () => {
   const w = world(); w.add(1, 2, 1, 0, 0); w.look(); w.put(0.4, 0);
   const at = w.ctx.keloGroup.position.x; w.put(at - 0.06, 0); assert.ok(w.ctx.keloGroup.position.x >= at - 0.061);

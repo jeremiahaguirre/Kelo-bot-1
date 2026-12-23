@@ -99,10 +99,13 @@ function southShoreDistance() {
         for (let j = 0; j < nz; j++) {
           const z = z0 + j * D, far = Math.hypot(Math.max(S.west - x, 0, x - S.east), z - e), span = Math.ceil(far / D) + 1;
           let m = far * far;
-          for (let q = Math.max(0, k - span), q1 = Math.min(seg.length - 1, k + span); q <= q1; q++) {
-            const [ax, az, ex, ez, w] = seg[q], t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) * w)), dx = x - ax - ex * t, dz = z - az - ez * t, d = dx * dx + dz * dz;
+          // (outward from the piece under x, each half a unit further along: once that alone is further than the best, so are all beyond)
+          const q0 = Math.max(0, k - span), q1 = Math.min(seg.length - 1, k + span), near = q => {
+            const s = seg[q], t = Math.max(0, Math.min(1, ((x - s[0]) * s[2] + (z - s[1]) * s[3]) * s[4])), dx = x - s[0] - s[2] * t, dz = z - s[1] - s[3] * t, d = dx * dx + dz * dz;
             if (d < m) m = d;
-          }
+          };
+          for (let q = k; q <= q1; q++) { const a = seg[q][0] - x; if (a > 0 && a * a > m) break; near(q); }
+          for (let q = k - 1; q >= q0; q--) { const a = x - seg[q][0] - seg[q][2]; if (a > 0 && a * a > m) break; near(q); }
           g[j * nx + i] = Math.sqrt(m) * (z < e ? -1 : 1);
         }
       }

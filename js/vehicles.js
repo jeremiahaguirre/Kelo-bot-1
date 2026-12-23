@@ -992,6 +992,7 @@ function vehicleRideFrame(now) {
                 );
                 ring.rotation.x = -Math.PI / 2;
                 ring.visible = false;
+                ring.userData.solidPass = true;   // (a ripple on the water is no thing: his own oars' rings held the boat, BUG-382)
                 scene.add(ring);
                 return { mesh: ring, age: 0, maxAge: 1.4, active: false };
               });
@@ -1387,9 +1388,10 @@ function boatStepOff(boat, p) {
     }
 // Into its berth from beside it: the last of the way and round until the stern is at the dock, rowed while he is
 // still in it (it was set on its bay and turned there at once), then onto the dock along the climb-out
-// The open water straight out from a berth, clear of the boats beside it
+// The open water straight out from a berth, clear of the boats beside it and of Ogopogo: with the oars out his boat is 3 u to each side, and
+// the canoe's bow lies 4.7 u out from its berth (7.5 out he caught it with an oar, backed off and came again, BUG-382)
 const BOAT_OFF_NEAR = 2.5;   // near enough to it to turn and back in
-function boatOffBerth(b) { return { x: b.x, z: Math.min(b.z + 7.5, BOAT_OGOPOGO.z0 - 4) }; }
+function boatOffBerth(b) { return { x: b.x, z: Math.min(b.z + 7.95, BOAT_OGOPOGO.z0 - 3.85) }; }
 // Where the boards begin, on the dry gravel
 function dockFoot() { return { x: DOCK_DECK.x, z: DOCK_WAY.z0 + 0.3 }; }
 // Does it lie at the dock, its stern to the boards?
@@ -2024,10 +2026,10 @@ async function returnVehicleHome(v) {
       if (typeof tripLoadOf === 'function' && tripLoadOf(v)) return false;
       const bay = homeBayFor(v);
       if (!bay || Math.hypot(v.x - bay.x, v.z - bay.z) < (type.kind === 'scooter' ? 0.2 : 2.2)) return false;
-      if (type.mode === 'land' && typeof canDriveThere === 'function' && !canDriveThere(v, bay)) return false;
       returningVehicleHome = true;
       state.isBusy = true;
       try {
+        if (type.mode === 'land' && typeof canDriveWay === 'function' && !(await canDriveWay(v, bay, true))) return false;
         // (an articulated rig drives through its place: in straight from behind it, js/lowloader.js LL_RUN_IN,
         // and it is never turned on the spot into it)
         const A = type.articulated, ax = Math.cos(bay.rotY || 0), az = -Math.sin(bay.rotY || 0);
@@ -2069,13 +2071,13 @@ async function travelTo(target, label) {
       const dist = Math.hypot(target.x - state.botPos.x, target.z - state.botPos.z);
       // Only something he knows how to use and that has fuel/charge in it (otherwise he walks)
       const usable = v => !v.broken && (typeof readyToOperate !== 'function' || readyToOperate(v.name, v, { quiet: true })) && (typeof safeToFly !== 'function' || safeToFly(v))
-        && (v.kind !== 'scooter' || typeof scooterRangeOk !== 'function' || scooterRangeOk(v, target)) // charge for there and back to the dock
-        && (typeof canDriveThere !== 'function' || canDriveThere(v, target)); // its terrain all the way (js/trips.js)
-      const ride = dist > 14 && (state.vehicles.find(v => v.kind === 'scooter' && usable(v))
-        // (not one that stands further off than where he is going: he walked 110 u to the helicopter to throw an umbrella away 47 u from him)
-        || state.vehicles.find(v => v.kind === 'air' && Math.hypot(v.x - state.botPos.x, v.z - state.botPos.z) < dist * 0.7 && usable(v))
-        || state.vehicles.find(v => v.kind === 'bike' && usable(v))
-        || (typeof inSnow === 'function' && inSnow(target) ? state.vehicles.find(v => v.kind === 'snowmobile' && usable(v)) : null));
+        && (v.kind !== 'scooter' || typeof scooterRangeOk !== 'function' || scooterRangeOk(v, target)); // charge for there and back to the dock
+      const kinds = dist > 14 ? ['scooter', 'air', 'bike', ...(typeof inSnow === 'function' && inSnow(target) ? ['snowmobile'] : [])] : [];
+      let ride = null;
+      // its terrain all the way (js/trips.js)
+      // (no aircraft that stands further off than where he is going: he walked 110 u to the helicopter to throw an umbrella away 47 u from him)
+      const near = v => v.kind !== 'air' || Math.hypot(v.x - state.botPos.x, v.z - state.botPos.z) < dist * 0.7;
+      for (const v of kinds.flatMap(k => state.vehicles.filter(o => o.kind === k))) if (near(v) && usable(v) && (typeof canDriveWay !== 'function' || await canDriveWay(v, target))) { ride = v; break; }
       // (one he could not get to: he walks instead)
       if (ride && (await driveVehicle(ride, target, label)) !== false) {
         state.targetPos = { x: state.botPos.x, z: state.botPos.z };
@@ -2225,7 +2227,7 @@ function boatThings(x, z, r) {   // (what one model draws is one thing: { x0, x1
       }
       for (const v of state.vehicles) {   // (his other boats)
         const m = v.id !== state.riding && (vehicleTypeFor(v.name) || {}).mode === 'water' && vehicleMeshes[v.id]; if (!m || Math.hypot(m.position.x - x, m.position.z - z) > r + 4) continue;
-        const c = Math.abs(Math.cos(m.rotation.y)), s = Math.abs(Math.sin(m.rotation.y)), hx = 3.2 * c + 1.1 * s, hz = 3.2 * s + 1.1 * c; by.set(v.id, { x0: m.position.x - hx, x1: m.position.x + hx, z0: m.position.z - hz, z1: m.position.z + hz });
+        const c = Math.abs(Math.cos(m.rotation.y)), s = Math.abs(Math.sin(m.rotation.y)), L = Math.max(3.2, boatHalfLength(v.name)), hx = L * c + 1.1 * s, hz = L * s + 1.1 * c; by.set(v.id, { x0: m.position.x - hx, x1: m.position.x + hx, z0: m.position.z - hz, z1: m.position.z + hz });
       }
       return [...by.values()];
     }
@@ -2250,7 +2252,8 @@ function boatRoundPoint(from, to, things, wet) {
       for (const t of list) for (const R of BOAT_BY.round) for (const x of [t.x0 - R, t.x1 + R]) for (const z of [t.z0 - R, t.z1 + R]) if (wet(x, z) && !list.some(q => boatInBox({ x, z }, q, q.m))) P.push({ x, z, d: Infinity });
       for (;;) {
         let c = null; for (const q of P) if (!q.done && q.d < Infinity && (!c || q.d < c.d)) c = q;
-        if (!c) return to;
+        // (no way: between the trailer and the beach he rowed at the trailer over and over. Out to open water first, the nearest to where he is bound)
+        if (!c) { let best = null; for (const r of [6, 10, 14]) for (let a = 0; a < 16; a++) { const q = { x: from.x + Math.cos(a * Math.PI / 8) * r, z: from.z + Math.sin(a * Math.PI / 8) * r }; if (!wet(q.x, q.z) || !clear(from, q)) continue; const d = r + 2 * Math.hypot(to.x - q.x, to.z - q.z) + (clear(q, to) ? 0 : 40); if (!best || d < best.d) best = { ...q, d }; } return best ? { x: best.x, z: best.z } : to; }
         if (c === P[1]) { while (c.by !== P[0]) c = c.by; return { x: c.x, z: c.z }; }
         c.done = true;
         for (const q of P) { if (q.done) continue; const d = c.d + Math.hypot(q.x - c.x, q.z - c.z) + 0.5; if (d < q.d && (c !== P[0] || Math.hypot(q.x - c.x, q.z - c.z) > 0.3) && clear(c, q)) { q.d = d; q.by = c; } }

@@ -953,6 +953,7 @@ function fcamCloseBy(P, at, out) {
 }
 const fcamCloseSet = new Set();
 function fcamFadeStep(T, dt) {
+  if (typeof shaderWarmFirst !== 'undefined' && shaderWarmFirst.hold) return;   // (no picture yet, js/shaderwarm.js: its shaders were made for lamps that were still changing)
   const now = performance.now();
   for (const [o, until] of fcamOpened) if (now > until || !fcamFades.has(o)) fcamOpened.delete(o);
   if (now - fcamFadeLook > 90) {

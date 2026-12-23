@@ -66,7 +66,8 @@ async function prepare(prep, wait, put, opts) {
       for (const k of ['dairy', 'beef']) for (let i = 0; i < 3; i++) X.herd.push(farm2NewAnimal(k)); ['hay_bought', 'layerfeed', 'corn', 'soy', 'barley', 'layer', 'wheat'].forEach(k => { F.stock[k] = 5000; }); }
     if (!F.fields.length) FARM_FIELDS_LAYOUT.forEach((L, i) => { const f = farmNewField(L.id, L.name, farmFieldRect(L)); f.planned = f.crop = FARM_ROTATION_PLAN[i % FARM_ROTATION_PLAN.length]; f.soil = 'stubble'; F.fields.push(f); });
     renderVehicles3D(); farmInit3D(); if (prep === 'farm' && typeof farm2Place3D === 'function') farm2Place3D();
-    const sl = farmParkingSlots(); Object.keys(FARM_MACHINES).forEach((k, i) => { const v = farmMachineOf(k); if (v && sl[i]) Object.assign(v, { x: sl[i][0], z: sl[i][1] }); }); const c = farmWorld(40, 50); put(c.x, c.z);
+    // (each in its own bay: by its number the combine stood in the grain truck's, and every harvest gave up on the way to the header, BUG-371)
+    const sl = farmParkingSlots(); Object.keys(FARM_MACHINES).forEach((k, i) => { const v = farmMachineOf(k), own = v ? parkingSlotsFor(vehicleTypeFor(v.name), v.name) : [], q = own.length === 1 ? own[0] : sl[i]; if (v && q) Object.assign(v, { x: q[0], z: q[1], rotY: q[2] || 0 }); }); const c = farmWorld(40, 50); put(c.x, c.z);
   }
   if (prep === 'quarry') { const Q = quarryState(); Object.assign(Q, { stage: 5, face: 4, benches: 3, shifts: 12, startedAt: Date.now() }); Object.assign(Q.stock, { aggregate: 60, gravel: 40, fines: 20 }); state.toolInventory.push('A box of blasting explosives (dynamite)'); quarryBuild3D(); if (typeof quarryTerrainRefresh === 'function') quarryTerrainRefresh(); }
   renderVehicles3D(); isRaining = () => false; solarDirt = () => 0.6; ensureAggregatePlantState(); for (const P of [state.batchPlant, state.asphaltPlant]) for (const k in P.stock) P.stock[k] = 20000; plantServiceDue = () => []; await wait(6000);

@@ -20,13 +20,13 @@ function surfNormalCanvas(img, strength) {
       const H = new Float32Array(w * h);
       for (let i = 0; i < w * h; i++) H[i] = (d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11) / 255;
       const out = sctx.createImageData(w, h), o = out.data;
-      const at = (x, y) => H[((y + h) % h) * w + ((x + w) % w)]; // wraps: the texture tiles
       const k = strength * 4.0;
-      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-        const dx = (at(x + 1, y - 1) + 2 * at(x + 1, y) + at(x + 1, y + 1)) - (at(x - 1, y - 1) + 2 * at(x - 1, y) + at(x - 1, y + 1));
-        const dy = (at(x - 1, y + 1) + 2 * at(x, y + 1) + at(x + 1, y + 1)) - (at(x - 1, y - 1) + 2 * at(x, y - 1) + at(x + 1, y - 1));
-        let nx = -dx * k, ny = dy * k, nz = 1;
-        const l = Math.hypot(nx, ny, nz);
+      for (let y = 0; y < h; y++) for (let x = 0, U = ((y + h - 1) % h) * w, M = y * w, D = ((y + 1) % h) * w; x < w; x++) {   // (the rows above, here and below; it wraps: the texture tiles)
+        const L = x ? x - 1 : w - 1, R = x + 1 < w ? x + 1 : 0;
+        const dx = (H[U + R] + 2 * H[M + R] + H[D + R]) - (H[U + L] + 2 * H[M + L] + H[D + L]);
+        const dy = (H[D + L] + 2 * H[D + x] + H[D + R]) - (H[U + L] + 2 * H[U + x] + H[U + R]);
+        const nx = -dx * k, ny = dy * k, nz = 1;
+        const l = Math.sqrt(nx * nx + ny * ny + 1);
         const i = (y * w + x) * 4;
         o[i] = Math.round((nx / l * 0.5 + 0.5) * 255);
         o[i + 1] = Math.round((ny / l * 0.5 + 0.5) * 255);

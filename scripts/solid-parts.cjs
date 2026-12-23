@@ -60,7 +60,7 @@ const la = async ({ step, arg }) => {
 const shore = async ({ step, free }) => {
   state.botPos = { x: 40, z: 5.2 }; state.targetPos = { ...state.botPos };
   const lows = [], watch = setInterval(() => { const p = state.botPos, y = terrainMeshHeightAt(p.x, p.z); lows.push([p.x, p.z, Math.max(getAnalyticalGroundHeight(p.x, p.z), y === null ? -9 : y)]); }, 200);
-  for (const [x, z] of [[49, 27], [33, 14], [64, 22], [44, 29.6], [56, 12], [37, 25], [72, 11], [30, 8.5], [49, 13]]) { await free(); await step('on foot to ' + x + ',' + z, async () => {
+  for (const [x, z] of [[49, 25], [20, 16], [3, 10.5], [30, 23], [56, 27.5], [70, 28], [84, 24], [85, 12], [44, 24.5], [24, 20], [12, 13], [60, 14]]) { await free(); await step('on foot to ' + x + ',' + z, async () => {
     state.isBusy = true; state.currentLocKey = 'custom'; state.customPlaceName = 'a walk'; state.targetPos = { x, z }; const ok = await waitForArrival(90000), left = Math.hypot(state.botPos.x - x, state.botPos.z - z); state.isBusy = false; return left < 1.2 ? 'there' : 'NOT REACHED: ' + ok + ', ' + left.toFixed(1) + ' short'; }, 120000); }
   clearInterval(watch);
   await step('lowest ground he walked on ' + JSON.stringify(lows.sort((p, q) => p[2] - q[2])[0].map(v => +v.toFixed(2))), async () => true, 1000);
@@ -78,9 +78,19 @@ const rigturn = async ({ step, wait, arg }) => {
   for (const [gx, gz, h] of arg.goals) await step('rig to ' + gx + ',' + gz, async () => { const ok = await rigTow(v, [{ x: gx, z: gz, h, run: 3 }], 'Round with the trailer'); return (ok ? 'there' : 'NOT REACHED') + ' at ' + state.botPos.x.toFixed(1) + ',' + state.botPos.z.toFixed(1) + ', heading ' + (((state.botRotY * 57.296) % 360 + 360) % 360).toFixed(0); }, 200000);
   clearInterval(watch); await step('swept x ' + box.slice(0, 2).map(q => q.toFixed(1)) + ', z ' + box.slice(2).map(q => q.toFixed(1)) + '; way ' + JSON.stringify(on.filter((q, i) => i % 20 === 0)), async () => true, 1000);
 };
+// A boat on its trailer: down the launch lane, into the water, out on the lake and home again
+const boattrip = async ({ step, wait, free }) => {
+  const have = n => state.vehicles.find(q => q.name === n) || (state.belongings.push({ name: n, category: 'vehicle' }), registerVehicle(n));
+  const v = have('Pickup truck'), t = have('Boat trailer'), b = have('Rowboat'); renderVehicles3D(); for (let i = 0; i < 80 && ![v, t, b].every(q => vehicleMeshes[q.id]); i++) await wait(100);
+  v.fuel = 100; state.knowsLakeDanger = true; const lie = q => [q.name, +q.x.toFixed(1), +q.z.toFixed(1)].join(' ');
+  await step('they stand at ' + [v, t, b].map(lie), async () => true, 1000);
+  await free(); await step('the boat trip', async () => { state.calendar = { epoch: Date.now(), startDayOfYear: 195, startHour: 10 }; await wait(500); const p = planTrip(b, 'lake'); state.isBusy = true; let ok = false; const said = [], w = setInterval(() => { const q = String(state.speechBubble).slice(0, 60); if (said.at(-1) !== q) said.push(q); }, 100); window.__said = () => said; try { ok = await runHaulTrip(p, 'a row'); } finally { state.isBusy = false; clearInterval(w); } return (ok === true ? 'done' : 'NOT REACHED: ' + ok + ' ' + state.speechBubble).slice(0, 60) + '; ' + [v, t, b].map(lie); }, 1500000);
+  await step('he said: ' + window.__said().slice(-9).join(' | ') + ' ... he is at ' + state.botPos.x.toFixed(1) + ',' + state.botPos.z.toFixed(1), async () => true, 1000);
+};
 module.exports = {
-  rigturn: { play: rigturn, arg: { at: [62, 5.2], goals: [[66, 5.2, Math.PI / 2]] } },
-  shore: { play: shore, arg: {} }, shoredrive: { play: drives, arg: { trips: [['Pickup truck', [[49, 24], [38, 14], [60, 14], [49, 10], [72, -20]]]] } },
+  boattrip: { play: boattrip, arg: {}, game: 1500 },
+  rigturn: { play: rigturn, arg: { at: [66, 5.2], goals: [[70, 5.2, Math.PI / 2]] } },
+  shore: { play: shore, arg: {} }, shoredrive: { play: drives, arg: { trips: [['Pickup truck', [[53, 23], [42, 14], [70, 20], [24, 17], [72, -20]]]] } },
   la1: { play: la, arg: { half: 0 } }, la2: { play: la, arg: { half: 1 } },
   life: { play: life }, day: { play: day, arg: { freeWill: true }, game: 900 }, day2: { play: day, arg: { freeWill: true }, game: 900, seed: 11, extra: true },
   drive1: { play: drives, arg: { trips: [['Pickup truck', [[60, -20], [72, -100], [30, -8]]], ['Dump truck', [[60, -20], [72, -60]]]] } }, drive2: { play: drives, arg: { trips: [['Excavator', [[60, -20], [72, -60]]], ['Concrete mixer truck', [[60, -20], [30, -8]]], ['Mountain bike', [[10, 6], [-20, 6]]]] } },

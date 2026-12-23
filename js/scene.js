@@ -839,7 +839,7 @@ const ISLAND_MIN_X = -64, ISLAND_MAX_X = 90, ISLAND_HALF_Z = 48;
 const NORTH_PATCH = { minX: -6, maxX: 124, minZ: -180, maxZ: -48, cell: 1.5 };
 // The new shore past the island's own fine ground, as fine as it needs to be for a beach (the valley's tiles are 3 to 24 units)
 // (its north and east edges on lines every level of the tiles has a row of corners on: no trench beside it)
-const SHORE_PATCH = { minX: 89.99, maxX: 144, minZ: -12, maxZ: 40, cell: 0.75 };
+const SHORE_PATCH = { minX: 90, maxX: 144, minZ: -12, maxZ: 40, cell: 0.75 };
 function inGroundPatch(x, z, pad = 0) { return inRectXZ(NORTH_PATCH, x, z, pad) || inRectXZ(SHORE_PATCH, x, z, pad); }
 const FAR_LANDS = { minX: SITE.far.minX, maxX: SITE.far.maxX, minZ: SITE.far.minZ, maxZ: 22 };
 const OUTER_LANDS_HALF = 170;

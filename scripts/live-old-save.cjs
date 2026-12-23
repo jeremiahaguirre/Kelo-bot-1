@@ -23,6 +23,13 @@ const { serve } = require('./perf-lib.cjs');
   const facts = p => p.evaluate(() => ({ wallet: state.wallet && (state.wallet.balance ?? state.wallet), la: typeof laUnlocked === 'function' ? laUnlocked() : null, projects: (state.projects || []).length, vehicles: (state.vehicles || []).map(v => v.id || v.type).sort().join(), edits: (state.worldEdits || []).length, memories: (state.memories || state.diary || []).length, keys: Object.keys(state).length }));
   const p1 = await open(a);
   await p1.evaluate(() => { state.unlockedFeatures = { ...(state.unlockedFeatures || {}), laExpansion: { at: Date.now(), via: 'test' } }; (state.worldEdits = state.worldEdits || []).push({ id: 'old-save-plant', type: 'plant', x: 20, z: 2 }); savePersistentBrainStateNow(); });
+  // SHORE=1: boats, a trailer and a land fill saved where the lake was before the shore moved out (js/sitedata.js southShore)
+  const lie = p => p.evaluate(() => ({ things: state.vehicles.map(v => { const w = vehicleTypeFor(v.name).mode === 'water', y = getAnalyticalGroundHeight(v.x, v.z); return `${v.name} ${v.x.toFixed(1)},${v.z.toFixed(1)} ${w ? (y < WATER_LEVEL - 0.3 ? 'afloat' : 'AGROUND') : (y > WATER_LEVEL ? 'dry' : 'IN THE LAKE')}`; }), fill: (f => f && [f.x, f.z, f.volume, f.done])(activeLandFill()), fills: state.landFills.length, he: [state.botPos.x, state.botPos.z].map(v => +v.toFixed(1)) }));
+  if (process.env.SHORE) {
+    await p1.evaluate(() => { decideNextAction = async () => {}; const put = (n, x, z) => { state.belongings.push({ name: n, category: 'vehicle' }); const v = registerVehicle(n); v.x = x; v.z = z; }; put('Rowboat', 2.2, 13.2); put('Cedar canoe', 30, 21); put('Kayak', 14, 20); put('Boat trailer', 46.5, 10.8);
+      state.landFills.push({ id: 'fill-old', x: 24, z: 10.6, r: 3, volume: 6, done: false, startedAt: Date.now(), why: 'old' }); savePersistentBrainStateNow(); });
+    console.log('shore, old', JSON.stringify(await lie(p1)));
+  }
   if (process.env.IN_LA) {
     const at = await p1.evaluate(async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); await ensureLaLoaded(); for (let i = 0; i < 240 && !laTripTeleport(); i++) await wait(250); await wait(5000); savePersistentBrainStateNow(); return laTrip.phase; });
     console.log('saved while', at); if (at !== 'la') process.exit(1);
@@ -32,6 +39,7 @@ const { serve } = require('./perf-lib.cjs');
   const p2 = await open(b, store), f2 = await facts(p2);
   const kept = await p2.evaluate(() => (state.worldEdits || []).some(e => e.id === 'old-save-plant'));
   console.log('new', JSON.stringify(f2), 'trip', await p2.evaluate(() => (typeof laTrip === 'undefined' ? 'LA not loaded' : laTrip.phase)), 'body', await p2.evaluate(() => [state.botPos.x, state.botPos.z].map(Math.round).join('/')), 'planted edit kept', kept); console.log('page errors', errs.length, errs.slice(0, 3).join(' | '));
+  if (process.env.SHORE) console.log('shore, new', JSON.stringify(await lie(p2)));
   await browser.close(); a.close(); b.close();
   process.exit(errs.length || !kept || f1.la !== f2.la || f1.vehicles !== f2.vehicles ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

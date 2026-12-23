@@ -12,7 +12,10 @@ const bedGrids = new Map(); // fill id -> sampled lake bed around it (sampled on
 const fillLevelCache = new Map();          // fill id + volume -> the height its top has reached
 
 function activeLandFill() {
-      return state.landFills.find(f => !f.done) || null;
+      const f = state.landFills.find(f => !f.done) || null;
+      // (one begun where the new shore lies now, 2026-12-22: its dirt goes on in front of the beach there)
+      if (f && f.z < siteShoreZ(f.x) + 1) { f.z = Math.round(siteLakeZ(f.x, 10.6) * 10) / 10; f.needed = 0; bedGrids.delete(f.id); }
+      return f;
     }
 
 // Where the dump truck stands to tip into a fill: on the shore, 3.2 u short of the patch's near edge

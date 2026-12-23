@@ -48,6 +48,20 @@ describe('shaders are ready before the first picture', () => {
     assert.deepEqual([...g.log].slice(0, 2), ['prepared', 'drawn']);
     assert.equal(g.run('keloShaderWarmup.frame'), 4); assert.ok(g.run('keloShaderWarmup.ms') > 0);
   });
+  it('the lens has taken its place behind him before the first picture; another view, a flight or his own view is left alone', () => {
+    const cam = `var state = { cameraMode: 'follow' }, exploreCam = { driving: true, fly: null, lastMs: 1 }, x = 9, dts = [], lookRoof = { at: 5 };
+      camera.position = { x, clone() { return { x: this.x, distanceTo: o => Math.abs(o.x - was.x), copy(o) { this.x = o.x; } }; } }; camera.updateMatrixWorld = () => {};
+      var was = null, clone = camera.position.clone; camera.position.clone = function () { return was = clone.call(this); };
+      function exploreCameraUpdate() { dts.push(t - exploreCam.lastMs); exploreCam.lastMs = t; camera.position.x *= 0.7; log.push('lens'); return true; }`;
+    const g = make(); g.run(cam + 'shaderWarmHold(); shaderWarmRelease(); renderWorld();');
+    assert.ok(g.run('camera.position.x') < 0.01, 'there: ' + g.run('camera.position.x'));
+    assert.ok(g.run('dts.every(d => d === SHADER_WARM.LENS.STEP_MS)') && g.run('dts.length') < g.run('SHADER_WARM.LENS.STEPS'), 'in even steps, and no more than it takes');
+    assert.equal(g.log.lastIndexOf('lens') < g.log.indexOf('drawn'), true); assert.equal(g.run('lookRoof.at'), 0, 'the roofs are asked anew');
+    for (const other of ["state.cameraMode = 'explore'", 'exploreCam.fly = {}', 'exploreCam.driving = false']) { const h = make(); h.run(cam + other + '; shaderWarmHold(); shaderWarmRelease();'); assert.equal(h.log.includes('lens'), false, other); }
+    // (a trip has the lens: its own frame does not touch the view's clock)
+    const k = make(); k.run(cam + "exploreCameraUpdate = () => { log.push('lens'); return true; }; shaderWarmHold(); shaderWarmRelease();"); assert.equal(k.log.filter(l => l === 'lens').length, 1);
+    assert.equal(k.run('keloShaderWarmup.frame'), 4);
+  });
   it('counts from the start with the lamps this home had last time, and keeps what it has now for the next start', () => {
     const src = `var store = {}, localStorage = { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = v; } };
       renderer.compile = () => { if (!asked++) log.push('lamps ' + steadyLights.want.point); };`;

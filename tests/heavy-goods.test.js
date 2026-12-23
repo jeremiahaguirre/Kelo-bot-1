@@ -99,7 +99,8 @@ test('BUG-151: pallets have places of their own, and a save with the boards at a
   own(['60 bags of concrete mix (80 lb)']);
   run('state.heavyGoods = []; heavyMatch(true)');
   assert.equal(json('state.heavyGoods')[0].at, 'home');
-  assert.equal(run('(() => { const P = HEAVY_POST_PALLETS[0]; for (let z = -2; z <= 2; z += 0.2) for (const x of [-0.5, 0, 0.5]) { const q = { x: P.x + x * 1.6, z: P.z + z * 1.6 }; if (onCratePadWay(q.x, q.z, 0.3) || inVehicleYard(q.x, q.z) || inTown(q.x, q.z) || ((r => r && (!r.area || onShoreWay(q.x, q.z)))(keloRoadAt(q.x, q.z)))) return false;   /* (the shore's gravel is a yard: free but for the ways across it) */ } return true; })()'), true);
+  // (the gravel by the shore is a yard: free but for the ways across it)
+  assert.equal(run('(() => { const P = HEAVY_POST_PALLETS[0]; for (let z = -2; z <= 2; z += 0.2) for (const x of [-0.5, 0, 0.5]) { const q = { x: P.x + x * 1.6, z: P.z + z * 1.6 }; if (onCratePadWay(q.x, q.z, 0.3) || inVehicleYard(q.x, q.z) || inTown(q.x, q.z) || ((r => r && (!r.area || onShoreWay(q.x, q.z)))(keloRoadAt(q.x, q.z)))) return false; } return true; })()'), true);
     assert.notEqual(at('16 sheets of plywood').home, at('40 cedar decking boards (3 m)').home);
   own([]);
   run('heavyMatch(true)');

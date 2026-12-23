@@ -1,0 +1,37 @@
+// The airplane's trip played in the built game, step by step. OUT=<dir> FROM=ws|north TO=north|ws SET='<js run once he is free>' UNTIL=<step key> node haul.cjs <port>
+// Prints each step with its seconds, the hands' gaps (m), the largest step of trailer, body and him between two looks, and what touches; a picture at each step.
+const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
+const ROOT = process.env.SITE || path.join(__dirname, '../../../_site'), PORT = Number(process.argv[2] || 8981), E = process.env, OUT = E.OUT || '.';
+const T = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png', '.wasm': 'application/wasm' };
+const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html'; const f = path.join(ROOT, p); if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'Content-Type': T[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); });
+const page = `(async () => { const FROM = ${JSON.stringify(E.FROM || 'ws')}, TO = ${JSON.stringify(E.TO || 'north')}, UNTIL = ${JSON.stringify(E.UNTIL || '')}, PICS = ${E.PICS ? 1 : 0}, wait = ms => new Promise(r => setTimeout(r, ms)), t0 = performance.now(), sec = () => ((performance.now() - t0) / 1000).toFixed(0), say = (...a) => console.log('HAUL', sec(), ...a.map(x => typeof x === 'string' ? x : JSON.stringify(x)));
+renderWorld = () => {}; readyToOperate = () => true; decideNextAction = async () => {}; runAutonomousLifeTick = () => {}; noticeNewPlaces = async () => {}; browseInternet = async () => {}; checkSnowStuck = () => {}; scheduleReturnHome = () => {}; pilotTrained = () => true; buildWorkshop3D();
+const bom = bomFromTemplate('ultralight'); bom.subs.forEach(s => { s.built = true; (s.steps || []).forEach(q => { q.done = true; }); });
+const p = { id: 'plane-live', bom, status: 'complete', progress: {}, fuelGal: 10, createdAt: 1 }; (state.buildProjects = state.buildProjects || []).push(p); siteFor(p);
+const free = () => keloIsFree() && !keloHolds.size && !state.isWalking; for (let i = 0; i < 400 && !free(); i++) await wait(100); for (let i = 0; i < 40 && !planeTripV(); i++) { finishBuild(p.id); await wait(300); }
+const v = planeTripV(), Y = PLANE_YARD[FROM], S0 = planeSite(FROM); Object.assign(v, { x: S0.x, z: S0.z, rotY: S0.rotY }); p.site = S0;
+const own = (id, name, o) => { const q = Object.assign({ id, name, kind: vehicleTypeFor(name).kind, load: 0, fuel: 100, wear: 0 }, o); state.vehicles.push(q); return q; };
+const tr = own('tr-live', 'An aircraft trailer with a winch and wing racks', { x: Y.park[0], z: Y.park[1], rotY: Y.front > 0 ? 0 : Math.PI }), tow = own('tow-live', 'A pickup truck with a tow hitch', { x: Y.park[0] + Y.front * 13.5, z: Y.park[1], rotY: Y.front > 0 ? 0 : Math.PI });
+renderVehicles3D(); for (let i = 0; i < 150 && !(planeRoot(v) && planeRoot(v).userData.glbModel && vehicleMeshes[tr.id].userData.rack_L1 && vehicleMeshes[tr.id].userData.glbModel !== undefined); i++) { renderVehicles3D(); await wait(100); }
+const tm = vehicleMeshes[tr.id]; let t = planeTripNow();
+const him = q => { state.botPos = { ...q }; state.targetPos = { ...q }; }; him({ x: Y.park[0] + 2, z: Y.park[1] - 5 });
+${E.SET || ''}
+renderVehicles3D(); await wait(600); for (let i = 0; i < 200 && !free(); i++) await wait(100); if (!free()) { say('NOT FREE', state.moodTitle); return; }
+say('ready', 'tow drawn hitch', tripHitchX(tow), 'trailer y', +tm.position.y.toFixed(3));
+let max = {}, last = {}, done = false, step = '', touch = {}, jumps = [];
+const look = () => { const P = { trailer: tm.position, tow: vehicleMeshes[tow.id].position, body: vehicleMeshes[v.id].position, him: keloGroup.position }; for (const k in P) { const q = P[k].clone(); if (last[k]) { const d = q.distanceTo(last[k]); if (d > (max[k] || 0)) { max[k] = +d.toFixed(2); if (d > 0.45) jumps.push([step, k, +d.toFixed(2)]); } } last[k] = q; }
+  for (const id of [tr.id, tow.id, v.id]) { const m = vsMeshOf(id), pose = { x: m.position.x, z: m.position.z, h: m.rotation.y + Math.PI / 2 }, B = vsPieces({ id }, pose).map(q => q.boxes).flat(), D = vsInDrawn(B); if (D.max > 0) { const k = step + ' ' + id; if (!touch[k] || D.max > touch[k][0]) touch[k] = [+D.max.toFixed(3), D.at && D.at.map(n => +n.toFixed(1))]; } } };
+const tick = () => { if (done) return; try { look(); } catch (e) { say('look', e.message); done = true; } setTimeout(tick, 120); }; tick();
+window.haulShot = null; const shot = (k, from, to) => { const c = new THREE.PerspectiveCamera(50, 16 / 9, 0.1, 400); c.position.set(...from); c.lookAt(...to); renderer.render(scene, c); console.log('SHOT ' + k + ' ' + renderer.domElement.toDataURL('image/jpeg', 0.8)); };
+const pic = k => { const g = keloGroup.position, q = state.riding ? tm.position : g, o = PLANE_HALLS[planeTrailerHall()].out, far = state.riding ? 15 : 5; shot(k, [q.x + far, q.y + far * 0.5, q.z + o * far * 0.7], [q.x, q.y + 1, q.z]); };
+let n = 0, began = 0; const each = async k => { if (step) say('done', step, ((performance.now() - began) / 1000).toFixed(0) + 's', 'step', max, planeHaulGaps.splice(0)); step = k; began = performance.now(); max = {}; if (k === UNTIL) throw new Error('until ' + k); say('->', k); };
+const was = planeWorkAt; planeWorkAt = async function (spot, at, ms, words, low, during) { let shotAt = false; return was(spot, at, ms, words, low, q => { if (during) during(q); if (PICS && !shotAt && q > 0.7) { shotAt = true; try { pic(String(++n).padStart(2, '0') + '-' + step); } catch (e) {} } }); };
+let ok = 'error'; const run = keloHeldRun('live haul', async () => { state.isPracticing = true; try { ok = await planeHaul(TO, each); } finally { state.isPracticing = false; } }); try { await run(); } catch (e) { ok = e.message + ' ' + (/^until/.test(e.message) ? '' : e.stack.split('\\n').slice(1, 4).join('|')); }
+done = true; say('END', String(ok), 'last', step, state.speechBubble, 'step', max, planeHaulGaps, 'jumps', jumps, 'touch', touch); say('state', state.planeTrip, 's', planeYardS(planeTrailerHall()), 'trailer', [tr.x, tr.z, tr.rotY], 'tow', [tow.x, tow.z, tow.rotY], 'v', [v.x, v.z], 'him', state.botPos, state.riding || '-'); pic('zz-end'); })()`;
+srv.listen(PORT, async () => {
+  const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 720, height: 405 } }), stop = c => { b.close().catch(() => {}); srv.close(); process.exit(c); };
+  p.on('pageerror', e => console.log('PAGE ERROR', e.message.slice(0, 300))); p.on('console', m => { const s = m.text(); if (s.startsWith('SHOT ')) { const [, k, u] = s.split(' '); fs.writeFileSync(path.join(OUT, k + '.jpg'), Buffer.from(u.split(',')[1], 'base64')); } else if (s.startsWith('HAUL')) console.log(s.slice(5)); });
+  setTimeout(() => { console.log('TIME'); stop(2); }, Number(E.MAX || 1500) * 1000);
+  await p.goto(`http://localhost:${PORT}/`, { waitUntil: 'load', timeout: 90000 }); await p.waitForFunction('typeof scene!=="undefined"&&scene&&typeof wsCraneRigs!=="undefined"&&wsCraneRigs.hangar20T&&wsCraneRigs.north20T', null, { timeout: 60000, polling: 250 }); await p.waitForTimeout(2500);
+  try { await p.evaluate(page); } catch (e) { console.log('ERR', e.message.slice(0, 700)); } stop(0);
+});

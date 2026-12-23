@@ -56,10 +56,10 @@ function planeTrailerSet(m, how) {
       const u = m.userData, U = 1.6, T = PLANE_TRAILER, H = u.how = { ramp: 0, racks: 0, jack: 1, lid: 0, chocks: false, straps: {}, hook: null, ground: 0, ...(u.how || {}), ...how };
       const down = Math.asin(Math.min(0.9, (T.hinge[1] - 0.012 + H.ground) / T.ramp));
       u.ramp.rotation.z = PLANE_TRAILER_UP + (down - PLANE_TRAILER_UP) * H.ramp;
-      ['L', 'R'].forEach((n, k) => [1, 2].forEach(i => { u[`rack_${n}${i}`].rotation.y = (1 - H.racks) * (k ? 1 : -1) * (i === 1 ? 1 : -1) * Math.PI / 2; }));
+      ['L', 'R'].forEach((n, k) => [1, 2].forEach(i => { u[`rack_${n}${i}`].rotation.y = (1 - (typeof H.racks === 'number' ? H.racks : H.racks[n + i] || 0)) * (k ? 1 : -1) * (i === 1 ? 1 : -1) * Math.PI / 2; }));
       u.jack.position.y = u.jack.userData.restPos.y + (1 - H.jack) * PLANE_TRAILER_JACK * U;
       u.toolbox_lid.rotation.z = H.lid * 1.75;
-      [1, 2, 3, 4].forEach(i => { u['chock_' + i].visible = Boolean(H.chocks); });
+      [1, 2, 3, 4].forEach(i => { u['chock_' + i].visible = Boolean(typeof H.chocks === 'object' && H.chocks ? H.chocks[i < 3 ? 'L' : 'R'] : H.chocks); });
       // a strap goes round what it holds, or hangs rolled up on its post; 'hand' while he carries it
       Object.keys(T.rolls).forEach(n => { const on = planeTrailerStrap(H, n); u['strap_' + n].visible = on === true; u['roll_' + n].visible = !on; });
       const h = H.hook || [...T.hook, 0], a = new THREE.Vector3(...T.hawse, 0).multiplyScalar(U), c = new THREE.Vector3(h[0] + 0.06, h[1], h[2]).multiplyScalar(U), d = a.clone().sub(c), L = d.length();

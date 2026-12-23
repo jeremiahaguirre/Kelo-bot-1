@@ -10,7 +10,7 @@ from carkit import *
 L, HW, AX, R, SILL, RY = 2.95, 1.0, 1.8375, .40, .42, .90
 XB = -.575      # the gap between cab and bed
 
-body = start()
+letters_apart(); body = start()
 F = [(2.885, 0), (2.880, .45), (2.870, .80), (2.840, .92), (2.76, .975)]; B = [(-2.86, .985), (-2.895, .94), (-2.90, .60), (-2.90, 0)]
 J = (1.10, .20, -.50)
 st = outline(F, [2.45, XB-.014, XB+.002, -2.5, .65, -.15] + [x + d for x in J for d in (0, -.010)], (AX, -AX), R, .070, SILL, HW, B, 9, .56, .56)

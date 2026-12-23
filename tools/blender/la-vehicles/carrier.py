@@ -8,9 +8,9 @@
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from carkit import *
-W, ST, S, D, BL = 'CarrierCab', 'CarrierSteel', 'CarrierChrome', 'CarrierDark', 'CarrierStripe'
+W, ST, S, D, BL = 'CarrierCab', 'CarrierSteel', 'CarChrome', 'CarrierDark', 'CarrierStripe'
 colour(W, 0xf1f5f9, .3, .34); colour(BL, 0x2a69b4, .1, .4); colour(ST, 0x8794a5, .35, .45); colour(S, 0xd8dee6, .88, .2); colour(D, 0x171a20, .25, .6); colour('CarrierHead', 0xfff8e6, 0, .2)
-body = start(); AXL = (.875, -1.125, -8.875, -10.875); HB = .94
+letters_apart(); body = start(); AXL = (.875, -1.125, -8.875, -10.875); HB = .94
 # --- the tractor: hood, cab, sleeper in one skin with the front wheels' arches cut in
 st = outline([(1.84, 0), (1.835, .55), (1.80, .72), (1.70, .83)], [1.50, .43, .40, .02, -.02, -.10, -.14, -.74], (.875,), .375, .06, .50, lambda x: .88 + .12*max(0, min(1, (.45-x)/.12)), [(-.80, .99), (-.82, .93), (-.82, 0)], 9)
 crest = lambda x, z: 1.50 + .10*min(1, (1.84-x)/1.2) if x > .415 else 2.40

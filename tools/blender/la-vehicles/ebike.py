@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from carkit import *
 F, S, B, TY = 'BikePaint', 'BikeSteel', 'BikeDark', 'BikeTyre'
 colour(F, 0x0ea5e9, .55, .26); colour(S, 0xcbd5e1, .82, .24); colour(B, 0x16191f, .1, .6); colour(TY, 0x17181a, 0, .9)
-V = Vector; v3 = lambda p, z=0: (p[0], p[1], z); body = start(); R, WX = .3375, .556
+V = Vector; v3 = lambda p, z=0: (p[0], p[1], z); SAME.update({'steel': 'BikeSteel', 'chrome': 'BikeSteel'}); body = start(); R, WX = .3375, .556
 rear, front, bb = V((-WX, R)), V((WX, R)), V((-.105, .300)); hb, ht = V((.355, .640)), V((.312, .800)); ax = (ht-hb).normalized(); st = V((-.255, .700)); su = (st-bb).normalized()
 tube = lambda a, c, r, m=F, seg=10, r1=None, z=0, z1=None: cyl(v3(a, z), v3(c, z if z1 is None else z1), r, m, r1, seg)
 def along(a, b, sec, m, b_=.004):

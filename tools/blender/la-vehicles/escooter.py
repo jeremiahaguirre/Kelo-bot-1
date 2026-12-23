@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from carkit import *
 P, S, B, TY = 'ScooterPaint', 'ScooterSteel', 'ScooterDark', 'ScooterTyre'
 colour(P, 0xf59e0b, .45, .3); colour(S, 0xcbd5e1, .8, .26); colour(B, 0x16191f, .1, .6); colour(TY, 0x17181a, 0, .9); colour('ScooterHead', 0xfff8e6, 0, .2)
-body = start(); R, WX = .131, .38; A = math.radians(97.5); ax = Vector((math.cos(A), math.sin(A))); f0 = Vector((WX, R)); at_ = lambda h: f0 + ax*((h-R)/ax.y)
+SAME.update({'steel': 'ScooterSteel', 'chrome': 'ScooterSteel'}); body = start(); R, WX = .131, .38; A = math.radians(97.5); ax = Vector((math.cos(A), math.sin(A))); f0 = Vector((WX, R)); at_ = lambda h: f0 + ax*((h-R)/ax.y)
 # wheels
 for x in (WX, -WX):
     lathe([(R-.040, -.020), (R-.030, -.027), (R-.010, -.024), (R, -.010), (R, .010), (R-.010, .024), (R-.030, .027), (R-.040, .020)], TY, x=x, y=R, seg=28, cap=False)

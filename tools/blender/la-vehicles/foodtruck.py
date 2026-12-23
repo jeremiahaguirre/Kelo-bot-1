@@ -11,6 +11,7 @@ P, W, ST, GL = 'TruckPaint', 'TruckCab', 'TruckSteel', 'ServingGlow'
 colour(P, 0xea580c, .25, .38); colour(W, 0xf1f5f9, .2, .38); colour(ST, 0xcbd5e1, .8, .3); colour(GL, 0xffdf99, 0, .3); colour('TruckHead', 0xfff8e6, 0, .2)
 colour('decal_paper', 0xf7f3e6, 0, .7); colour('bit_red', 0xb91c1c, 0, .4); colour('bit_yellow', 0xeab308, 0, .4); colour('bit_glass', 0xa7d3c0, 0, .3)
 HW, TOP, SILL = 1.20, 3.10, .46
+SAME['TruckSteel'] = S
 body = start(); X0, X1, Y0, Y1 = -2.10, .10, 1.56, 2.50      # the opening (left)
 q = [1.08, X1+.03, X1, X0, X0-.03, .72, -2.85]
 st = outline([(1.08, 0), (1.08, 1.10)], q[1:] + [1.05], (-1.625,), .40, .070, SILL, HW, [(-2.98, HW-.025), (-3.03, 1.12), (-3.04, .60), (-3.04, 0)], 9)

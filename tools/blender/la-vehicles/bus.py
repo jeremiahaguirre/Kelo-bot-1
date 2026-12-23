@@ -10,7 +10,7 @@ from carkit import *
 P, ST = 'BusPaint', 'BusStripe'
 colour(P, 0xf8fafc, .2, .35); colour(ST, 0x1d4ed8, .25, .32); colour('BusHVAC', 0xcfd6de, .35, .45); colour('BusSign', 0xffd266, 0, .3); colour('BusHead', 0xfff8e6, 0, .2); colour('BusTail', 0xb91c1c, 0, .3)
 L, HW, FX, RX, R, SILL, TOP = 6.095, 1.295, 3.594, -2.844, .50, .32, 2.96
-body = start()
+letters_apart(); body = start()
 D1, D2 = (5.70, 4.50), (.23, -1.00)      # the doors, on the right
 win = [4.36, 2.86, 1.36, -.14, -1.64, -3.14, -4.64]      # where the windows meet
 xs = [5.86, -5.80] + [x + d for a, b in (D1, D2) for x, d in ((a, 0), (a, -.05), ((a+b)/2, .028), ((a+b)/2, -.028), (b, .05), (b, 0))] + [x + d for x in win for d in (.03, -.03)] + [1.2, -4.0]

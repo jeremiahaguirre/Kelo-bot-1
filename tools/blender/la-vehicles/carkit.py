@@ -72,6 +72,13 @@ def handle(x, y, z, m=P, l=.17):
     with wall(x, y, z): box(-l/2, l/2, -.013, .013, .006, .022, m, .004); box(-l/2-.01, -l/2+.02, -.016, .016, -.006, .010, m, 0); box(l/2-.02, l/2+.01, -.016, .016, -.006, .010, m, 0); quad(-l*.3, l*.3, -.024, .012, .0015, T)
 os.environ.setdefault('UNDER', '-0.5')      # (scripts/vehicle-budget.mjs: what only shows from under the road is not drawn)
 def end(name): finish(name, folder=FOLDER)
+# (thirty-six of them drive and stand about the town: whatever is neither paint, glass, bright metal nor a lamp is one mesh a part, coloured at its corners)
+look.COLOURED['rest'] = .6
+look.INTO.append((re.compile('^(decal_|knob_|lever_|lamp_|bit_|screen|CarTrim|CarDark|CarTyre|SigNone|bedliner|rubber|black|frame_dark|BusHVAC|BusTail|CarrierDark|CarrierStripe|BikeDark|BikeTyre|ScooterDark|ScooterTyre)'), 'rest'))
+SAME.update({'steel': S, 'chrome': S, 'CarRim': S, 'mirror': S})
+def letters_apart():
+    """Signs in a mesh of their own (`bits`, 3 mm off their wall), for a vehicle there are few of."""
+    look.INTO.insert(0, (re.compile('^decal_'), 'bits'))
 def outline(front, xs, axles, R, clear, sill, hw, back, n=8, lo_front=None, lo_back=None):
     """The stations of skin(): front and back corners [(x, z)] from and to the middle, between them a side with its wheel arches."""
     st = [(x, z, lo_front or sill) for x, z in front] + [(x, hw(x) if callable(hw) else hw, y) for x, y in side(xs, axles, R, clear, sill, n)] + [(x, z, lo_back or sill) for x, z in back]; out = []

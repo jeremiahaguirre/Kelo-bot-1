@@ -18,9 +18,11 @@ PAL = {  # name: colour, metal, rough
   'bit_black': (0x15171a, 0, .7), 'bit_steel': (0x7b828b, 0, .4), 'bit_green': (0x2f9e44, 0, .4), 'bit_tread': (0xb4bac1, 0, .4), 'decal_black': (0x111214, 0, .6), 'decal_yellow': (0xf5c400, 0, .5), 'decal_white': (0xf1f1ee, 0, .5), 'decal_red': (0xc62121, 0, .5) }
 # (small coloured things, signs, knobs, lamps, screens, go into one mesh per part, `bits`, coloured at its corners: one draw for all of them)
 BITS = re.compile('^(decal_|knob_|lever_|lamp_|bit_|screen)')
+COLOURED = {'bits': .45}      # materials coloured at their corners, and how rough each is; INTO: names that go into another one than `bits` (carkit.py)
+INTO = []
 SAME = {'wear_steel': 'steel', 'chain': 'steel', 'alu': 'steel', 'exhaust_steel': 'steel', 'auger_steel': 'steel', 'track_rubber': 'rubber', 'belt': 'rubber', 'mirror': 'chrome'}   # a script may take one out
 def M(name):
-    if name == 'bits': return vkit._mats.get(name) or mat(name, 0xffffff, metal=0, rough=.45)
+    if name in COLOURED: return vkit._mats.get(name) or mat(name, 0xffffff, metal=0, rough=COLOURED[name])
     if name in vkit._mats: return vkit._mats[name]
     c, m, r = PAL[name]; e = c if name.startswith('lamp') else None
     return mat(name, c, metal=m, rough=r, emit=e, emit_strength=.35)
@@ -68,13 +70,14 @@ def same(**k):
 def put(bm, name, uv=False):
     m = C @ _stack[-1]; bm.transform(m); _count[' '.join('%s:%d' % (f.f_code.co_name, f.f_lineno) for f in _calls())] += sum(len(f.verts) - 2 for f in bm.faces)
     if m.determinant() < 0: bmesh.ops.reverse_faces(bm, faces=bm.faces)
-    if BITS.match(name):
+    to = next((g for r, g in INTO if r.match(name)), 'bits' if BITS.match(name) else None)
+    if to:
         c = PAL[name][0]; lin = lambda q: q/12.92 if q <= .04045 else ((q + .055)/1.055)**2.4; L = bm.verts.layers.float_color.new('Color'); rgb = [lin(((c >> k) & 255)/255) for k in (16, 8, 0)] + [1]
         for v in bm.verts: v[L] = rgb
-        name = 'bits'
+        name = to
     name = SAME.get(name, name); name = _alias[-1].get(name, name)
     me = bpy.data.meshes.new('t'); bm.to_mesh(me); bm.free()
-    if name == 'bits' and (_part[-1].name, name) not in _bm: t = _bm.setdefault((_part[-1].name, name), bmesh.new()); t.verts.layers.float_color.new('Color')
+    if name in COLOURED and (_part[-1].name, name) not in _bm: t = _bm.setdefault((_part[-1].name, name), bmesh.new()); t.verts.layers.float_color.new('Color')
     _bm.setdefault((_part[-1].name, name), bmesh.new()).from_mesh(me)
     if _tag[-1]: _tags.setdefault(_tag[-1], []).append((_part[-1].name, me))
     else: bpy.data.meshes.remove(me)
@@ -486,7 +489,7 @@ def apart(label, a, b):
     for o in objs[0] + objs[1]: bpy.data.objects.remove(o)
 def finish(name, angle=50, share=False, folder='vehicles'):
     for (p, m), bm in _bm.items():
-        me = bpy.data.meshes.new(p + '_' + m); layer = m == 'bits'; bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4]); bm.to_mesh(me); bm.free(); me.materials.append(M(m))
+        me = bpy.data.meshes.new(p + '_' + m); layer = m in COLOURED; bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4]); bm.to_mesh(me); bm.free(); me.materials.append(M(m))
         for f in me.polygons: f.use_smooth = True
         me.use_auto_smooth = True
         if layer: me.color_attributes.active_color_index = 0; me.color_attributes.render_color_index = 0

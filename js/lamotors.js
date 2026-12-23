@@ -301,11 +301,12 @@ function laGlbNodeToSingleGeo(root, nodeName, scale) {
       out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
       out.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
       out.setAttribute('color', new THREE.BufferAttribute(col, 3));   // (read only by a material with vertexColors)
-      // (one list of triangles for each size on the screen, as the files have them: the nearest car of a row decides, laRowDots)
+      // (one list of triangles for each size on the screen, as the files have them: the nearest car of a row decides for all,
+      // so it may stray half a dot, laRowDots)
       const starts = []; let at0 = 0; parts.forEach(p => { starts.push(at0); at0 += p.attributes.position.count; });
       const picture = [0, 1, 2, 3, 4].map(k => { const n = lists.reduce((q, l) => q + l[k].length, 0), ix = total < 65535 ? new Uint16Array(n) : new Uint32Array(n); let at = 0; lists.forEach((l, q) => { for (const v of l[k]) ix[at++] = v + starts[q]; }); return new THREE.BufferAttribute(ix, 1); });
       out.setIndex(picture[0]);
-      if (typeof vehicleLists !== 'undefined') vehicleLists.set(out, { near: picture[0], far: picture.slice(2), picture, unit: scale, dots: laRowDots });
+      if (typeof vehicleLists !== 'undefined') vehicleLists.set(out, { near: picture[0], far: picture.slice(2), picture, unit: scale * 0.7, dots: laRowDots });
       out.computeBoundingSphere();
       out.computeBoundingBox();
       return out;

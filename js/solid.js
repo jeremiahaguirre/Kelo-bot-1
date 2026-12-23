@@ -111,6 +111,8 @@ function solidRideFrame() {
       if (solid.rode === state.riding) return;
       const m = solid.rode && typeof vehicleMeshes !== 'undefined' && vehicleMeshes[solid.rode];
       if (m) m.traverse(o => { if (solid.recs.has(o) && !o.isInstancedMesh) solidLookAll(o); });
+      // (and what came along with it, a trailer and its load: on a slow machine the list still had them where they were a moment ago, askew, and shut him in beside the pickup for up to 4 s)
+      if (m) for (const id in vehicleMeshes) { const q = vehicleMeshes[id]; if (q && q !== m && Math.hypot(q.position.x - m.position.x, q.position.z - m.position.z) < 30) { q.updateMatrixWorld(); q.traverse(o => { const K = solid.recs.get(o); if (K && !o.isInstancedMesh && !solidSame(K.m, o.matrixWorld.elements)) solidLookAll(o); }); } }
       solid.rode = state.riding; solid.restTill = 0;
     }
 function solidStirFrame() {

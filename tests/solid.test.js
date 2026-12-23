@@ -231,3 +231,12 @@ test('a deck over low ground is no wall to his planner, a post on it is, and so 
   assert.strictEqual(on(plan(false)).length, 0, 'the deck he walks on');
   const l = on(plan(true)); assert.ok(l.length > 0 && l.every(o => Math.hypot(o.x - 1, o.z - 2.2) < 0.6), JSON.stringify(l));
 });
+
+test('out of a vehicle that towed one: the trailer behind it is listed where it stands now, not where it was a moment ago', () => {
+  const w = world('var vehicleMeshes = {}; this.vehicleMeshes = vehicleMeshes; this.solidNear = solidNear;'), tow = w.add(5, 2, 3, 0, 0), trailer = w.add(3, 2, 12, 0, 14);
+  Object.assign(w.ctx.vehicleMeshes, { tow, trailer }); w.look(); w.ctx.state.riding = 'tow'; w.put(0, 0);
+  trailer.position.x = 6; w.ctx.scene.updateMatrixWorld(true); w.ctx.solidScanFrame = () => false;   // (a slow machine: the round over everything has not come to it)
+  const at = x => w.ctx.solidNear(x - 0.5, 0.4, 13, x + 0.5, 1.6, 15, []).length;
+  w.ctx.state.riding = null; w.put(3.5, 0);
+  assert.equal(at(-1), 0, 'gone from where it was'); assert.equal(at(6), 1, 'there where it is');
+});

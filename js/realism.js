@@ -1016,6 +1016,9 @@ const TERRAIN_TEXTURE_MEANS = { grass: [0.275, 0.344, 0.146], dirt: [0.428, 0.33
 const TERRAIN_TEXTURES = { grass: null, dirt: null, rock: null, sand: null, snow: null, crushed: null, litter: null };
 
 const SEASON_SNOW = { value: 0 };   // how much winter snow lies past the town, 0..1 (eased by js/seasons.js seasonSnowStep)
+// (this far inside the town's edge already: the tile beside it shows through there by a few millimetres, and without snow it drew a
+// dashed dark line across the white meadow, BUG-296)
+const TOWN_SNOW_HEM = 0.4;
 function makeRealisticTerrainMaterial() {
       const loader = new THREE.TextureLoader();
       const uniforms = {};
@@ -1028,7 +1031,7 @@ function makeRealisticTerrainMaterial() {
         uniforms[k + 'Mean'] = { value: new THREE.Color(m[0], m[1], m[2]).convertSRGBToLinear() };
       });
       const forests = typeof SITE !== 'undefined' && SITE.forests ? SITE.forests : [];
-      uniforms.keloSnow = SEASON_SNOW; uniforms.keloTown = { value: new THREE.Vector4((ISLAND_MIN_X + ISLAND_MAX_X) / 2, 0, (ISLAND_MAX_X - ISLAND_MIN_X) / 2, ISLAND_HALF_Z) };
+      uniforms.keloSnow = SEASON_SNOW; uniforms.keloTown = { value: new THREE.Vector4((ISLAND_MIN_X + ISLAND_MAX_X) / 2, 0, (ISLAND_MAX_X - ISLAND_MIN_X) / 2 - TOWN_SNOW_HEM, ISLAND_HALF_Z - TOWN_SNOW_HEM) };
       uniforms.keloForests = { value: [0, 1, 2, 3].map(i => forests[i] ? new THREE.Vector4(forests[i].minX, forests[i].minZ, forests[i].maxX, forests[i].maxZ) : new THREE.Vector4(1e6, 1e6, 1e6, 1e6)) };
       const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0 });
       mat.defines = { KELO_DETAIL: graphics().terrainDetail };

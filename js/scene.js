@@ -893,6 +893,20 @@ let siteValleyTiles = [], siteValleyMaterial = null;
 function siteValleyMeshes() { return siteValleyTiles.flatMap(t => t.levels).filter(Boolean); }
 function siteValleyTileGeometry(...a) { const steps = siteValleyTileSteps(...a); let r; do r = steps.next(); while (!r.done); return r.value; }
 // (row by row: a near tile took 25 to 90 ms in one frame as he went by)
+// Beside the island and the patches the tile dives under them, and its last open corners took half that slope into their light: a
+// straight band of shade in the snow (BUG-404). They are lit as the open ground they are.
+function siteTileEdgeNormals(nr, xs, zs) {
+      const under = (q, r) => q >= 0 && r >= 0 && q < xs.length && r < zs.length && (islandContains(xs[q], zs[r]) || inGroundPatch(xs[q], zs[r])), v = new THREE.Vector3();
+      for (let r = 0; r < zs.length; r++) for (let q = 0; q < xs.length; q++) {
+        if (under(q, r)) continue;
+        let near = false;
+        for (let a = -1; a <= 1 && !near; a++) for (let b = -1; b <= 1 && !near; b++) near = under(q + a, r + b);
+        if (!near) continue;
+        const x = xs[q], z = zs[r], h = (a, b) => getAnalyticalGroundHeight(x + a, z + b);
+        v.set(h(-1.5, 0) - h(1.5, 0), 3, h(0, -1.5) - h(0, 1.5)).normalize();
+        nr.setXYZ(r * xs.length + q, v.x, v.y, v.z);
+      }
+    }
 function* siteValleyTileSteps(x0, x1, z0, z1, step, groundAt, coarseBorder = false) {
       // (coarseBorder: the edge follows the ground sampled every 24 units, straight between, so the medium
       // and far levels of neighbouring tiles meet exactly; the near level keeps its true edge, under skirts)
@@ -942,6 +956,7 @@ function* siteValleyTileSteps(x0, x1, z0, z1, step, groundAt, coarseBorder = fal
       geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
       geo.setIndex(total > 65535 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1));
       geo.computeVertexNormals();
+      siteTileEdgeNormals(geo.attributes.normal, xs, zs);
       // (the skirt shares its edge's normal, so it lights like the ground above it)
       const nr = geo.attributes.normal;
       border.forEach((k, j) => nr.setXYZ(n + j, nr.getX(k), nr.getY(k), nr.getZ(k)));
@@ -1040,7 +1055,12 @@ function siteValleyBuildTick() {
 function siteTileGround(x, z, cell = 3) {
       const y = getAnalyticalGroundHeight(x, z), onIsland = islandContains(x, z);
       if (!onIsland && !inGroundPatch(x, z)) return y;
-      return y - ((onIsland ? islandContains(x, z, cell) : inGroundPatch(x, z, cell)) ? 8 : 0.4);
+      if (onIsland ? islandContains(x, z, cell) : inGroundPatch(x, z, cell)) return y - 8;
+      // (a corner just inside sinks only as far as leaves the tile level at the edge itself: 0.4 there drew a step in the open,
+      // 2 units wide along x 90 on Medium, BUG-404)
+      const inside = r => Math.min(x - r.minX, r.maxX - x, z - r.minZ, r.maxZ - z);
+      const d = onIsland ? inside({ minX: ISLAND_MIN_X, maxX: ISLAND_MAX_X, minZ: -ISLAND_HALF_Z, maxZ: ISLAND_HALF_Z }) : Math.max(inside(NORTH_PATCH), inside(SHORE_PATCH));
+      return y - 0.4 * Math.min(1, d / cell) ** 3;
     }
 function buildOuterLands3D() {
       const lvl = typeof graphicsLevel !== 'undefined' && graphicsLevel ? graphicsLevel : 'balanced';

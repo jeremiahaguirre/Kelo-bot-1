@@ -567,6 +567,11 @@ function buildKeloHouse3D() {
       mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.9, 8), darkWood, flX, floorY + 0.98, flZ);
       mesh(new THREE.CylinderGeometry(0.22, 0.32, 0.4, 16, 1, true), shadeMat, flX, floorY + 2.05, flZ).castShadow = false;
 
+      // A full-length mirror on the wall between the front window and the door (Blender: tools/blender/buildings/wall_mirror.py)
+      const mirrorAt = { x: HOUSE_MIRROR.x, y: floorY + HOUSE_MIRROR.y, z: d / 2 - t, ry: Math.PI };
+      if (typeof buildingPropModel === 'function') buildingPropModel('wall-mirror.glb', house, [mirrorAt]);
+      houseMirrorBuild(house, mirrorAt);
+
       // A round rug by the bed and a tall plant in the front-left corner
       const roundRug = mesh(new THREE.CylinderGeometry(0.9, 0.9, 0.02, 28), fabricMat(0x60a5fa, 'knit'), bedX + 1.0, floorY + 0.01, bedFoot + 0.9);
       roundRug.castShadow = false;
@@ -746,3 +751,69 @@ function updateHouseLights(instant) {
         L.emberMat.emissiveIntensity = Math.max(0.2, 0.35 + 1.15 * L.level + flicker);
       }
     }
+
+// --- The mirror (LOOK-4) ----------------------------------------------------------------------------------------------
+// It shows the room and Kelo as they are: the world drawn again from the eye behind the glass, through the glass's own rectangle and
+// no wider. Only while the camera is in front of it, near, and has it in view; otherwise nothing is drawn and it costs nothing.
+const HOUSE_MIRROR = { x: -1.375, y: 1.68, w: 0.8, h: 2.4, out: 0.0195, near: 9, far: 40 };   // the glass 0.50 x 1.50 m, its foot 0.30 m over the floor
+const HOUSE_MIRROR_LEVELS = { high: { px: 1024, every: 1 }, balanced: { px: 640, every: 2 }, fast: { px: 384, every: 3 } };
+const houseMirror = { mesh: null, rt: null, cam: null, n: 0, draws: 0, at: new THREE.Vector3(), eye: new THREE.Vector3(), m: new THREE.Matrix4(), view: new THREE.Frustum(), ball: new THREE.Sphere() };
+function houseMirrorBuild(house, at) {
+      const mat = new THREE.ShaderMaterial({ uniforms: { map: { value: null } },
+        vertexShader: 'varying vec2 vUv; void main() { vUv = vec2( 1.0 - uv.x, uv.y ); gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }',
+        fragmentShader: 'uniform sampler2D map; varying vec2 vUv; void main() { gl_FragColor = vec4( texture2D( map, vUv ).rgb * vec3( 0.93, 0.95, 0.94 ), 1.0 );\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' });
+      const m = houseMirror.mesh = new THREE.Mesh(new THREE.PlaneGeometry(HOUSE_MIRROR.w, HOUSE_MIRROR.h), mat);
+      m.position.set(at.x, at.y, at.z - HOUSE_MIRROR.out - 0.004); m.rotation.y = Math.PI;
+      m.name = 'house mirror'; m.visible = false; m.castShadow = m.receiveShadow = false;
+      Object.assign(m.userData, { noShadow: true, castLocked: true, keepLook: true });
+      if (typeof chunkDynamic !== 'undefined' && chunkDynamic.add) chunkDynamic.add(m);
+      house.add(m);
+      return m;
+    }
+// Is it looked at? (in front of the glass, within HOUSE_MIRROR.near units, and in the picture)
+function houseMirrorSeen() {
+      const H = houseMirror, m = H.mesh;
+      if (!m || !camera || !scene || (typeof laIsAway === 'function' && laIsAway())) return false;
+      m.getWorldPosition(H.at);
+      if (camera.position.z > H.at.z - 0.05 || camera.position.distanceToSquared(H.at) > HOUSE_MIRROR.near * HOUSE_MIRROR.near) return false;
+      camera.updateMatrixWorld();
+      H.view.setFromProjectionMatrix(H.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+      H.ball.center.copy(H.at); H.ball.radius = Math.hypot(HOUSE_MIRROR.w, HOUSE_MIRROR.h) / 2;
+      return H.view.intersectsSphere(H.ball);
+    }
+function houseMirrorOwn(o) { for (; o; o = o.parent) if (o === houseMirror.mesh.parent) return true; return false; }
+function houseMirrorFrame() {
+      const H = houseMirror, m = H.mesh;
+      if (!m || typeof renderer === 'undefined' || !renderer) return;
+      if (!houseMirrorSeen()) { m.visible = false; H.n = 0; return; }   // (from afar: the model's own bright glass)
+      const L = HOUSE_MIRROR_LEVELS[typeof graphicsLevel !== 'undefined' && graphicsLevel] || HOUSE_MIRROR_LEVELS.balanced;
+      if (!H.rt || H.rt.height !== L.px) {
+        if (H.rt) H.rt.dispose();
+        H.rt = new THREE.WebGLRenderTarget(Math.round(L.px / 3), L.px, { type: THREE.HalfFloatType, samples: L.px > 400 ? 4 : 0 });
+        if (!H.cam) H.cam = new THREE.PerspectiveCamera();
+        H.n = 0;
+      }
+      m.material.uniforms.map.value = H.rt.texture;   // (each time: the follow camera may have put a copy of the material on it)
+      m.visible = true;
+      if (H.n++ % L.every) return;
+      // the eye behind the glass, looking out through it: the near plane is the glass itself, so the wall behind is never in the way
+      const c = H.cam, d = H.at.z - camera.position.z, ex = camera.position.x - H.at.x, ey = camera.position.y - H.at.y, w = HOUSE_MIRROR.w / 2, h = HOUSE_MIRROR.h / 2;
+      c.position.set(camera.position.x, camera.position.y, H.at.z + d); c.quaternion.identity();   // (a camera looks along -z, as the glass does)
+      c.projectionMatrix.makePerspective(-w - ex, w - ex, h - ey, -h - ey, d, d + HOUSE_MIRROR.far, c.coordinateSystem);
+      c.projectionMatrixInverse.copy(c.projectionMatrix).invert();
+      c.updateMatrixWorld(true);
+      const prev = renderer.getRenderTarget(), auto = renderer.shadowMap.autoUpdate, info = renderer.info.autoReset, head = typeof keloHead !== 'undefined' && keloHead, shown = head && head.visible;
+      m.visible = false; if (head) head.visible = true;   // (through his own eyes his head is not drawn; in the mirror it is)
+      // (nor does the mirror know what the follow camera has faded out of its own way, or the roof taken off for the view)
+      const faded = typeof fcamFades !== 'undefined' ? [...fcamFades].filter(([o, f]) => o.material === f.copy) : [], roofs = (typeof cutawayRoofMeshes !== 'undefined' ? cutawayRoofMeshes : []).filter(o => !o.visible && houseMirrorOwn(o));
+      faded.forEach(([o, f]) => { o.material = f.own; }); roofs.forEach(o => { o.visible = true; });
+      renderer.shadowMap.autoUpdate = false; renderer.info.autoReset = false;
+      renderer.setRenderTarget(H.rt);
+      renderer.render(scene, c);
+      renderer.setRenderTarget(prev);
+      renderer.shadowMap.autoUpdate = auto; renderer.info.autoReset = info;
+      if (head) head.visible = shown;
+      faded.forEach(([o, f]) => { o.material = f.copy; }); roofs.forEach(o => { o.visible = false; });
+      m.visible = true; H.draws++;
+    }
+if (typeof keloEveryFrame === 'function') keloEveryFrame(houseMirrorFrame);

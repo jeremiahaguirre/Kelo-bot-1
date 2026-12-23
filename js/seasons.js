@@ -27,6 +27,28 @@ function snowOffHomeMap(p) {
       if (typeof WORLD_MIN_X === 'undefined') return false;
       return p.x < WORLD_MIN_X - 60 || p.x > WORLD_MAX_X + 60 || p.z < WORLD_MIN_Z - 60;
     }
+// Past the home map's edges but still in the valley, where the snow is drawn too: he walked on top of it there (BUG-403). His feet
+// sink in as at home; his pace, his ways and the getting stuck stay the home map's.
+function snowFar(p) {
+      if (typeof SITE === 'undefined' || !SITE.far || (typeof laTripPhase === 'function' && ['la', 'leaving-la'].includes(laTripPhase()))) return false;
+      return snowOffHomeMap(p) && p.x > SITE.far.minX && p.x < SITE.far.maxX && p.z > SITE.far.minZ;
+    }
+function snowFarDeep(p) {
+      return snowFar(p) && siteSnowHolds(p.x, p.z) >= 0.5 && getAnalyticalGroundHeight(p.x, p.z) > SNOW_LINE[currentSeason()] && !snowUnderRoof(p) && !snowBareAt(p.x, p.z);
+    }
+// A strip of snow narrower than this between clear ground on both sides (the lake's edge along the promenade, z 8) is a trodden rim,
+// not deep snow: he waded to his shins there right beside bare ground (BUG-453)
+const SNOW_STRIP = 1.2;
+function snowStripAt(p) {
+      const deep = (dx, dz) => { const q = { x: p.x + dx, z: p.z + dz }; return inSnow(q) && !snowOnStreet(q.x, q.z); };
+      for (const [dx, dz] of [[1, 0], [0, 1]]) {
+        let room = 0;
+        for (let k = 1; k <= 4 && deep(dx * k * SNOW_STRIP / 4, dz * k * SNOW_STRIP / 4); k++) room++;
+        for (let k = 1; k <= 4 && deep(-dx * k * SNOW_STRIP / 4, -dz * k * SNOW_STRIP / 4); k++) room++;
+        if (room < 4) return true;
+      }
+      return false;
+    }
 // The roofs of the valley, [x0, x1, z0, z1]: no snow lies under them (BUG-97: he waded through his own house, up to his
 // shins in the floor). Doorways and porches count, up to the edge of their roof.
 let snowRoofList = null;
@@ -102,7 +124,7 @@ function snowOnStreet(x, z) { return typeof snowKind === 'function' && snowKind(
 // Snow he walks through here? (none under a roof, none on ground that is drawn bare)
 function inSnow(p) { return snowLies(p) && !snowUnderRoof(p) && !snowBareAt(p.x, p.z); }
 // Deep snow, that he sinks into? (js/snowwork.js wraps inSnow: what he has cleared is out of both)
-function inDeepSnow(p) { return inSnow(p) && !snowOnStreet(p.x, p.z); }
+function inDeepSnow(p) { return inSnow(p) && !snowOnStreet(p.x, p.z) && !snowStripAt(p); }
 // Snow on the open ground round here? (not on the beach or in the lake; for a snowmobile parked in a hall, too)
 function snowLies(p) {
       if (!p || siteSnowHolds(p.x, p.z) < 0.5) return false;
@@ -130,7 +152,7 @@ function snowWorn() { return typeof gearWorn === 'function' ? gearWorn() : snowG
 function snowWalkFactor(p) {
       if (state.riding || !inSnow(p)) return 1;
       const gear = snowWorn();
-      if (snowOnStreet(p.x, p.z)) return gear === 'skis' ? 1.15 : SNOW_STREET_PACE;
+      if (snowOnStreet(p.x, p.z) || snowStripAt(p)) return gear === 'skis' ? 1.15 : SNOW_STREET_PACE;
       return gear === 'skis' ? 1.15 : gear === 'snowshoes' ? 0.8 : 0.28;
     }
 
@@ -161,7 +183,7 @@ const snowAhead = { x: 0, z: 0 };
 function snowSink(p) { return snowStep.on && p === state.botPos ? snowStep.v : snowDepthFor(p); }
 function snowDepthFor(p) {
       // (a street's sheet lies on the road he walks on: his soles are on the road, the snow round his feet)
-      if (state.riding || snowWorn() || !inDeepSnow(p)) return 0;
+      if (state.riding || snowWorn() || !(inDeepSnow(p) || snowFarDeep(p))) return 0;
       return SNOW_SINK;
     }
 

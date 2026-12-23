@@ -353,6 +353,7 @@ const state = {
   "paintingsSold": [],
   "activityCooldowns": {},
   "tripState": {},
+  "planeTrip": {},
   "recentDecisionTitles": [],
   "lastWeldAt": 0,
   "knowsSnow": false,

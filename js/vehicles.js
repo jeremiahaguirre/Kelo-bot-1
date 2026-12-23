@@ -482,6 +482,7 @@ function reparkOldVehicles() {
         // yard, on its through road, came back at its bay and the screen plant chained on it at a yard slot)
         if ((v.kind === 'lowloader' && v.load) || state.vehicles.some(r => r && r.kind === 'lowloader' && r.load === v.id)) return;
         if ((v.llHaul && (v.llHaul.onLowloader || v.llHaul.loadingOnto)) || (v.broken && (v.broken.onLowloader || v.broken.loadingOnto))) return;
+        if (typeof planeOnItsWay === 'function' && planeOnItsWay(v)) return;   // (his airplane's trip goes on from where they stand, js/planehaul.js)
         const water = type.mode === 'water';
         // (also anything left where a town building now stands, or on the balloon field's old spot)
         // (a boat by the dock from a save made before the berths moved out, its stern inside the dock: out to a berth)

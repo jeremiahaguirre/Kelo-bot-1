@@ -28,6 +28,15 @@ describe('the airplane\'s trip on its trailer', () => {
     assert.ok(Math.abs(was.y) < 1e-9 && Math.abs(was.pitch) < 1e-9); for (let x = a; x <= b; x += 0.01) { const q = at(x); assert.ok(Math.abs(q.y - was.y) < 0.012 && Math.abs(q.pitch - was.pitch) < 0.012); was = q; }
     assert.ok(Math.abs(at(b).y - run('PLANE_TRAILER.deck')) < 1e-9 && Math.abs(at(b).pitch) < 1e-9);
   });
+  it('a save in the middle keeps it: the state has a place for the trip, and airplane, trailer and pickup stay where they stand on the road', () => {
+    assert.ok(run("Object.prototype.hasOwnProperty.call(state, 'planeTrip')"), 'only what state has is read back from a save');
+    const at = trip => get(`(() => { const keep = [state.vehicles, state.planeTrip, builtAirplane]; try {
+      const v = { id: 'p', name: 'An ultralight airplane', x: 62, z: -60 }; builtAirplane = () => ({ v, p: {} });
+      state.vehicles = [v, { id: 't', name: 'An aircraft trailer with a winch and wing racks', kind: 'trailer', x: 62, z: -60 }, { id: 'w', name: 'A pickup truck with a tow hitch', kind: 'pickup', x: 62, z: -72 }];
+      state.planeTrip = ${trip}; reparkOldVehicles(); return state.vehicles.map(o => [o.x, o.z]); } finally { [state.vehicles, state.planeTrip, builtAirplane] = keep; } })()`);
+    assert.deepEqual(at("{ to: 'north', body: 'trailer', wings: { L: 'trailer', R: 'trailer' } }"), [[62, -60], [62, -60], [62, -72]]);
+    assert.notDeepEqual(at('{}')[2], [62, -72], 'a pickup left on the road for nothing goes to its bay');
+  });
   it('flies out from the hangar it stands in, its turns clear of the north hangars', () => {
     const site = n => `{ inWorkshop: true, door: workshopAssemblyBay(${n}).door }`; assert.deepEqual(get(`planeRunwayDir(${site(3)})`), { x: 0, z: -1 }); assert.deepEqual(get(`planeRunwayDir(${site(1)})`), { x: 0, z: 1 });
     const s = { x: run('PLANE_HALLS.north.lane()') }, P = JSON.parse(require('./north-real').loadReal().run(`JSON.stringify(planeCircuitFor({ x: ${s.x}, z: -147.2 }, { x: 0, z: -1 }))`));

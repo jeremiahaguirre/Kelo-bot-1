@@ -464,6 +464,8 @@ function planeGear() {
     }
 // Under way on its trailer, or with a wing off?
 function planeApart() { const t = state.planeTrip; return Boolean(t && ((t.wings && ['L', 'R'].some(n => t.wings[n] !== 'on')) || t.body === 'trailer' || t.to)); }
+// Is v the airplane, its trailer or the pickup, in the middle of the trip? (a save loaded then leaves them on the lane or the road where they stand)
+function planeOnItsWay(v) { if (!planeApart()) return false; const T = trailerFor('airplane'), w = planeTow(); return Boolean((T && v.id === T.id) || (w && v.id === w.id) || (planeTripV() && v.id === planeTripV().id)); }
 // Before a flight: over to the field when he has the trailer (without it he flies from the Workshop's apron as before)
 async function planeToField() {
       const t = planeTripNow(); if (planeBodyHall() === 'north' && !planeApart()) return true;

@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 10:40 UTC: trial/eightythird is 839e029f: fix/play-check3 f5d561a joined (64 nearest tests pass; full gates not yet run on it). BUG-327: main has it too (159 s before a plain wall); now a real panel at both plants, he faces it, hands on its buttons (mostly 3.4 cm, worst 13.6 cm). BUG-326: he stood 51 s after every Kuber ride until the empty car had left town: gone. Not seen live: the second time at the asphalt panel, his park card. The update waits for BUG-329, 330, 332, 333, Performance #9's ten minutes, then the final join and its checks.
+
 - 2026-12-23 10:38 UTC: BUG-323 (white glare on window panes; 2d048f78 in trial/eightythird) ACCEPTED: pairs of every Workshop and north floor by day and at 22 h, his house, LA shop, greenhouse, pickup, lake, High and Low, looked at by Machine looks #6; the coordinator looked at the High sheet: only the white stars go, a few lamp streaks get softer. Not looked at: cab glass from the driver's seat, Medium. Shown to Jeremiah (one pair of the welding studio). The update no longer waits for this.
 
 - 2026-12-23 10:36 UTC: airplane: take-off clip SHOWN TO JEREMIAH (fix/airplane-trailer2, not live): grass strip 800 x 150 m by the north yard, tail up first, 50 m of roll, real 58 km/h, lands on the same strip; from the Workshop along the shore, 38 m of roll. Still to come: a propeller that blurs, whole trips' times on the merged trial (needs BUG-330's cure), READY.

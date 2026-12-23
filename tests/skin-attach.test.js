@@ -21,6 +21,15 @@ describe('his skins', () => {
     for (const k of ['lFoot', 'rFoot']) F.R[k].traverseVisible(o => { if (o.isMesh) { const P = o.geometry.attributes.position; for (let i = 0; i < P.count; i++) lo = Math.min(lo, v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld).y); } });
     assert.ok(Math.abs(lo) < 0.012, `his soles are at ${lo.toFixed(3)}`);
   });
+  // Under a low beam (js/skins.js skinLowOver) nothing on his head stands higher than on Classic's, and what lies down stays on him
+  for (const id of ids) it(`${id}: under a low beam he is no taller than Classic, and nothing floats`, () => {
+    const F = G.figure(id), THREE = require('../node_modules/three'), v = new THREE.Vector3(), S = G.run(`KELO_SKIN_BY_ID['${id}']`), skip = S.effects || [], down = () => { F.update(5); for (let i = 0; i < 3; i++) { F.R.hat = F.R.low = 1; if (S.update) S.update(F.R, 1); G.ctx.__R = F.R; G.run(`skinUnderRoof(KELO_SKIN_BY_ID['${id}'], __R, 1)`); } };
+    // (the Movie Camera's reels and the Northern Lights' crown go right into the head: not seen, so they need touch nothing there)
+    const skull = new THREE.Box3(), inside = f => { const P = F.R.parts[f.on]; if (!P) return false; skull.makeEmpty(); F.R.head.children.forEach(o => { if (o.isMesh) skull.expandByObject(o, true); }); return skull.containsBox(new THREE.Box3().setFromObject(P, true)); };
+    const L = floating({ ...F, update: down }, { stand: POSES.stand }).filter(f => !inside(f)); assert.equal(L.length, 0, show(L)); let top = 0;
+    F.R.head.traverseVisible(o => { if (!o.isMesh) return; for (let q = o; q; q = q.parent) if (skip.includes(q.userData.moving) || q.userData.effect) return; const P = o.geometry.attributes.position; for (let i = 0; i < P.count; i++) top = Math.max(top, v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld).y); });
+    assert.ok(top < 2.605, `${top.toFixed(2)} high`);
+  });
   // Drawn small he has fewer triangles (tools/blender/kelo/far.py): cheap, over the same corners, and still in one piece
   for (const id of ids) it(`${id}: from afar he is lighter, and nothing floats`, () => {
     const F = G.figure(id), count = () => { let n = 0; F.group.traverseVisible(o => { if (o.isMesh) n += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; }); return n; }, near = count();

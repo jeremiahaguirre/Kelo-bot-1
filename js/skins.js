@@ -236,6 +236,17 @@ function skinBeside() {
       const p = keloGroup.position, r = 1.1; if (solidRoom(solidAround(p.x, p.z, p.y, r), p.x, p.z, p.y, r).d < r - 0.01) skinSide.till = now + 700;
       return skinSide.near = now < skinSide.till;
     }
+// Something low over his way on foot, that Classic's head just clears: a rack's beam, a gate's rail. Hat, horns, crest lie down before they reach it. (A wall
+// or a machine before him is no roof: under a roof it is free as high as his chest and his face)
+const skinLow = { at: 0, till: 0 };
+function skinLowOver(skin) {
+      const now = performance.now(); if (!SKIN_UNDER_HOOD[skin.id] || typeof solidNear !== 'function' || state.riding) return false;
+      if (now - skinLow.at < 120) return now < skinLow.till; skinLow.at = now;
+      const p = keloGroup.position, a = keloGroup.rotation.y, r = 0.26, own = solidOwn();
+      const at = (x, z, y0, y1) => solidNear(x - r, y0, z - r, x + r, y1, z + r, own).some(q => { let hit = false; if (!q.round) solidTriangles(q, x - r, y0, z - r, x + r, y1, z + r, t => { const N = !hit && solidNearest(t, x, z, y0, y1); if (N && N.d < r) hit = true; }); return hit; });
+      for (const far of [0, 0.5, 0.9]) { const x = p.x + Math.sin(a) * far, z = p.z + Math.cos(a) * far; if (at(x, z, p.y + 2.4, p.y + 3.15)) { if (!at(x, z, p.y + 1, p.y + 2.2)) skinLow.till = now + 600; break; } }
+      return now < skinLow.till;
+    }
 function skinSeated(R) { // on a seat, a saddle or his knees, or lying down
       const a = -R.lLeg.rotation.x, b = -R.rLeg.rotation.x, low = Math.min(a, b);
       if (R.group === keloGroup && (Math.abs(keloGroup.rotation.x) > 0.5 || Math.abs(keloGroup.rotation.z) > 0.5 || state.riding || typeof laCruise !== 'undefined' && laCruise.want)) return 1;
@@ -317,7 +328,7 @@ function skinUnderRoof(skin, R, dt = 1 / 60) {
         R.head.traverse(o => { if (!o.isMesh || !own(o)) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); top = Math.max(top, b.copy(o.geometry.boundingBox).applyMatrix4(M.multiplyMatrices(inv, o.matrixWorld)).max.y); });
         R.over = Math.max(0, top * (R.head.userData.tall || R.head.scale.y) - (h - 0.03)); R.topY = top || 1;
       } else if (!low && R.roofed) { if (!R.hooded) R.roofed.forEach(o => { o.visible = true; }); R.roofed = null; }
-      const to = R.roofed ? R.over : 0;
+      const to = R.roofed ? R.over : R.low > 0.4 ? skin.tall || 0 : 0;   // (on foot under a low beam: only a head that is itself higher than Classic's)
       const H = R.head, U = H.userData; if (to || U.duck) { // his neck sinks into his collar, at most 6 cm, and the rest is off the height of his head, 15 % at most (only the Lightning Bot, in the lowest cab) (kept with his head, which stays as he changes his skin)
         if (U.neckY === undefined) { U.neckY = H.position.y; U.tall = H.scale.y; U.duck = 0; }
         U.duck += (to - U.duck) * Math.min(1, dt * 6); if (!to && U.duck < 1e-3) U.duck = 0;
@@ -329,7 +340,7 @@ function skinUnderRoof(skin, R, dt = 1 / 60) {
 function skinFrame(skin, R, dt = 1 / 60) {
       const live = R.group === keloGroup, near = (k, to) => { R[k] = R[k] === undefined ? to : R[k] + (to - R[k]) * (1 - Math.exp(-dt * 6)); };
       if (R.lLeg) { // (held for a moment after, so that they do not go open and shut as he shifts)
-        let seat = skinSeated(R); const now = performance.now(); if (seat > 0.6) R.satAt = now; else if (live && now - R.satAt < 1500) seat = 1; near('seat', seat); near('tight', live && (skinIndoors() || skinBeside()) ? 1 : seat); } near('hat', live ? Math.max(skinHeadwear(skin, R), Number(skinUnderRoof(skin, R, dt))) : 0); if (live) skinGloves(R);
+        let seat = skinSeated(R); const now = performance.now(); if (seat > 0.6) R.satAt = now; else if (live && now - R.satAt < 1500) seat = 1; near('seat', seat); near('tight', live && (skinIndoors() || skinBeside()) ? 1 : seat); } const low = live ? Number(skinLowOver(skin)) : 0; near('hat', live ? Math.max(skinHeadwear(skin, R), Number(skinUnderRoof(skin, R, dt)), low) : 0); near('low', low); if (live) skinGloves(R);
       if (R.leans) for (const [g, arm, k] of R.leans) { g.quaternion.copy(R[arm].quaternion).invert(); if (k < 1) { const q = g.quaternion; q.set(q.x * k, q.y * k, q.z * k, q.w * k + (1 - k) * (q.w < 0 ? -1 : 1)).normalize(); } }
       if (R.cloths) for (const m of R.cloths) skinClothFrame(R, m, dt);
       if (skin.update) skin.update(R, dt);
@@ -612,14 +623,14 @@ const KELO_SKINS = [
       leg: { kind: 'capsule', hip: 0.095, thigh: [0.104, 0.1], knee: 0.09, shin: [0.112, 0.108] },
       boot: { kind: 'dome', w: 0.15, h: 0.16, l: 0.21, toe: 0.04 }
     },
-    model: true, wide: true, hood: [1.36, 1.36, 1.5], under: ['core'], effects: ['arc0', 'arc1', 'arc2'],
+    model: true, wide: true, tall: 0.08, hood: [1.36, 1.36, 1.5], under: ['core'], effects: ['arc0', 'arc1', 'arc2'],
     stuff: () => ({ blue: skinGlow(0x5cc8ff, 1), bolt: skinGlow(0xdff4ff, 1), pink: skinGlow(0xff7fae, 1), copper: new THREE.MeshStandardMaterial({ color: 0xc8703a, metalness: 0.95, roughness: 0.28 }), volt: new THREE.MeshPhysicalMaterial({ color: 0xffcf14, metalness: 0.1, roughness: 0.25, clearcoat: 1, emissive: 0xff9a00, emissiveIntensity: 0.35 }) }),
     // lightning jumps between the two coils, never the same twice; the reactor beats, the battery fills up and empties, the bolts on his back fold where there is little room
     update(R, dt = 1 / 60) {
       const t = skinNow(), P = R.parts; if (!P) return;
-      const cab = state.riding && R.seat > 0.3 ? 1 : 0, low = R.roof = R.roof === undefined ? cab : R.roof + (cab - R.roof) * Math.min(1, dt * 6); P.sign.scale.y = 1 - 0.92 * low;   // (under the roof of a cab the coils go right in and the sign lies flat)
+      const cab = state.riding && R.seat > 0.3 || R.low > 0.4 ? 1 : 0, low = R.roof = R.roof === undefined ? cab : R.roof + (cab - R.roof) * Math.min(1, dt * 6); P.sign.scale.y = 1 - 0.92 * low;   // (under the roof of a cab, or a low beam, the coils go right in and the sign lies flat)
       const n = Math.floor(t * 14), pick = Math.abs(Math.floor(Math.sin(n * 127.1) * 43758.5)) % 4, lit = R.hat < 0.5 && R.tight < 0.4;   // (one time in four it rests)
-      for (const [k, s] of [['L', -1], ['R', 1]]) { const e = P['ear' + k], c = P['coil' + k], h = 0.22 * R.tight + 0.17 * low; e.position.x = e.userData.home.x - s * 0.065 * R.tight; c.position.set(c.userData.home.x - s * 0.295 * h, c.userData.home.y - 0.955 * h, c.userData.home.z); }   // (the ear discs sink in, the coils slide down their posts)
+      for (const [k, s] of [['L', -1], ['R', 1]]) { const e = P['ear' + k], c = P['coil' + k], h = 0.22 * Math.max(R.tight, R.low || 0) + 0.17 * low; e.position.x = e.userData.home.x - s * 0.065 * R.tight; c.position.set(c.userData.home.x - s * 0.295 * h, c.userData.home.y - 0.955 * h, c.userData.home.z); }   // (the ear discs sink in, the coils slide down their posts)
       for (const [k, s] of [['L', -1], ['R', 1]]) P['fin' + k].rotation.set(0, s * (0.3 + 0.06 * Math.sin(t * 1.8) + skinStride(R) * 0.25) * (1 - R.tight), -s * 1.35 * R.tight);
       for (let i = 0; i < 3; i++) { const a = P['arc' + i]; a.visible = lit && pick === i; a.scale.z = n & 1 ? -1 : 1; }
       P.core.scale.setScalar(1 + 0.05 * Math.sin(t * 5)); P.charge.scale.y = Math.max(0.05, t * 0.35 % 1);
@@ -669,7 +680,7 @@ const KELO_SKINS = [
         P['tip' + n].rotation.set(0, s * (0.16 * b + 0.12 * f), s * (0.07 * b - 1.0 * f));
         P['frill' + n].rotation.y = s * (0.12 * Math.sin(t * 1.3) * (1 - f) + 0.4 * f);
       }
-      P.horns.scale.z = 1 - 0.42 * f;   // (they do not reach so far behind him by a wall)
+      P.horns.scale.set(1, 1 - 0.64 * (R.low || 0), 1 - 0.42 * f);   // (they do not reach so far behind him by a wall, nor so high under a low beam)
       const hang = f * (1 - q);
       for (let i = 0; i < 5; i++) P['tail' + i].rotation.set(((i ? 0.17 : -0.75) * (1 - hang) + (i ? 0.03 : -1.42) * hang) * (1 - q) + (i ? 0 : -0.1) * q, (0.13 + 0.1 * run) * Math.sin(t * 1.6 - i * 0.6) * (1 - f) + 0.72 * q, 0);
       const c = t % 11, fire = keloSmooth(8.4, 8.8, c) * (1 - keloSmooth(10, 10.6, c)) * (1 - R.tight) * (1 - R.hat);
@@ -779,7 +790,7 @@ const KELO_SKINS = [
       P.ring.rotation.set(0.24 + 0.05 * Math.sin(t * 0.5), t * 0.2, 0.36, 'ZXY'); P.ring.scale.setScalar(1 - 0.3 * f); P.ring.visible = R.hat < 0.6;
       P.spiral.rotation.set(0.12 + 0.03 * Math.sin(t * 0.8), t * 0.5, -0.16, 'ZXY'); P.spiral.scale.setScalar(1 - 0.36 * f - 0.24 * R.seat);
       for (let i = 0; i < 3; i++) { const m = P['moon' + i]; m.rotation.y = i * 2.1 + t * (0.6 + i * 0.25); m.scale.setScalar(1 - 0.25 * f); }
-      P.pole.rotation.y = t * 0.8; P.gem.scale.setScalar(1 + 0.06 * Math.sin(t * 2.6)); for (const k of ['L', 'R']) P['comet' + k].scale.set(1, 1, (0.35 + run * 0.9) * (1 - 0.6 * f) * (0.94 + 0.08 * Math.sin(t * 17 + (k === 'L' ? 2 : 0))));
+      P.pole.rotation.y = t * 0.8; P.pole.position.y = P.pole.userData.home.y - 0.13 * (R.low || 0); P.gem.scale.setScalar(1 + 0.06 * Math.sin(t * 2.6)); for (const k of ['L', 'R']) P['comet' + k].scale.set(1, 1, (0.35 + run * 0.9) * (1 - 0.6 * f) * (0.94 + 0.08 * Math.sin(t * 17 + (k === 'L' ? 2 : 0))));
     }
   },
   {

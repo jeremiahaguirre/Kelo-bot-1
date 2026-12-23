@@ -412,6 +412,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-315 (Play check #2, main not checked) On the phone a two-line title lies over the walking stick, the place in the card is cut off. Play check #2.
 - [ ] BUG-316 (Play check #2, main not checked) Titles that make no sense, e.g. "Experiment with the plan for an expert on analyst (journal)". Play check #2.
 - [ ] BUG-317 (Driving #32, live too) With LA unlocked these find no end on either build: hauling the excavator from (104.7,-110) (no room to load beside the bridge), towing in, mixer to (20,-30), grader to (20,-140). Driving #32, after the update.
+- [ ] BUG-318 (trial 83 only, BLOCKS the update) On foot with LA unlocked, from the rail bridge's east ramp (200,-96) over the deck to (90,-94): main 17 s, trial 11b092ad 57 s and not reached. Solid world #6.
 - [ ] BUG-234 [seen, Skins B #1, on fix/skins and fix/skins-b only] skinlib bury() leaves a fully buried object in the file ("o.017"), and keloSkinPutOn then throws (js/kelo-model.js:348). Owner: Skins #5. CURED on fix/skins with a test (Skins #5).
 
 **On branches, not on main (fix before their merge)**

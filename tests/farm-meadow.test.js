@@ -28,3 +28,12 @@ for (const [name, y] of [['a new farm', null], ['a farm saved at the old level',
   assert.ok(Math.abs(r.foot - 0.05) < 0.02, `the plants' pad stays where it is (${r.foot})`);
   assert.ok(r.steep < 1 / 7.5, `the lane's steepest is 1 in ${(1 / r.steep).toFixed(1)}`);
 });
+
+it('a vehicle he left on the meadow is taken home before the land is worked; the machine that works it is not', () => {
+  const r = J(`${farm('east', null, 'cleared: 0, graded: 0, drained: 0, fenced: 0, lane: 0, stones: 0')}
+    state.belongings.push({ name: 'A pickup truck', category: 'vehicle' }, { name: 'A crawler bulldozer with a six-way blade', category: 'vehicle' });
+    const at = (name, x, z) => { registerVehicle(name); const v = state.vehicles.find(q => q.name === name); v.x = x; v.z = z; return v; };
+    const dozer = at('A crawler bulldozer with a six-way blade', 420, -100), a = farmStrayVehicle(), p = at('A pickup truck', 400, -60), b = farmStrayVehicle(); p.x = 40; const c = farmStrayVehicle();
+    return { a: a && a.name, b: b && b.name, c: c && c.name, dozer: rwGearOwned('dozer') === dozer };`);
+  assert.deepEqual(r, { a: null, b: 'A pickup truck', c: null, dozer: true });
+});

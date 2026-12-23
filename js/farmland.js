@@ -135,8 +135,10 @@ function farmGradeWeight(S, x, z, graded) {
     }
 // The bank weight: 1 inside the site, easing to 0 over FARM_BLEND outside it (sooner beside the plants)
 function farmBankWeight(S, x, z) {
-      const dx = Math.max(0, S.minX - x, x - S.maxX), dz = Math.max(0, S.minZ - z, z - S.maxZ);
-      return 1 - farmSmooth(Math.hypot(dx, dz) / FARM_BLEND);
+      const dx = Math.max(0, S.minX - x, x - S.maxX), dz = Math.max(0, S.minZ - z, z - S.maxZ), w = 1 - farmSmooth(Math.hypot(dx, dz) / FARM_BLEND);
+      // (down to the water it ends where the shore begins: the lake keeps its edge)
+      const shore = SITE.lake.shoreZ - S.maxZ;
+      return z > S.maxZ && shore < FARM_BLEND ? Math.min(w, 1 - farmSmooth((z - S.maxZ) / shore)) : w;
     }
 function farmEdgeWeight(S, x, z) { return Math.min(farmBankWeight(S, x, z), farmRampWeight(S, x, z)); }
 // Beside the plants, whose pad stays level: an even ramp from the pad's edge to the fence (1 away from there)
@@ -313,7 +315,8 @@ function farmNearGate(x, z) { const g = farmGatePoint(); return Math.hypot(x - g
 // in and drives on. The livestock hauler stops short of a shut gate; Kelo, there to receive it, opens it for
 // the rig and shuts it once the trailer is through (js/farmhaul.js). Whoever holds it open is in `holders`:
 // the last one through shuts it. Not saved: it is shut when the game loads.
-const FARM_GATE_SWING = Math.PI / 2 - 0.15;
+// (past square, clear of the opening: 9 degrees short of it the leaf left 4.1 m, off the middle, and the 4.05 m combine could not get in)
+const FARM_GATE_SWING = Math.PI / 2 + 0.1;
 // The fence and gate sizes (units, FARM_U to the metre); the fence, the gate and the gate's hinge and latch
 // spots are all built from these. A real field fence: woven wire to 1.2 m on posts standing 1.31 m; a 1.2 m
 // tube gate on two big posts 5 m apart, its top bar level with the top wire
@@ -395,12 +398,16 @@ function farmGateTick() {
 async function farmGateWalk(p, ms = 180000) {
       state.targetPos = { x: p.x, z: p.z };
       const t0 = Date.now();
-      let last = { ...state.botPos }, still = Date.now();
+      let last = { ...state.botPos }, still = Date.now(), near = { x: Infinity, z: Infinity };
       while (Date.now() - t0 < ms) {
         // (his own for these few seconds: nothing else sends him off in the middle of it)
         if (state.targetPos.x !== p.x || state.targetPos.z !== p.z) state.targetPos = { x: p.x, z: p.z };
         const d = Math.hypot(p.x - state.botPos.x, p.z - state.botPos.z);
-        if (d < Math.max(0.7, typeof arrivalRadius === 'function' ? arrivalRadius(p) + 0.2 : 0.7)) return true;
+        if (d < Math.max(0.7, typeof arrivalRadius === 'function' ? arrivalRadius(p) + 0.2 : 0.7)) {
+          // (on foot he takes the last steps and stands before he swings it: still walking up to the latch, he had the leaf in his side)
+          if (state.riding || d < 0.15 || Math.hypot(state.botPos.x - near.x, state.botPos.z - near.z) < 0.02) return true;
+          near = { ...state.botPos };
+        }
         if (Math.hypot(state.botPos.x - last.x, state.botPos.z - last.z) > 0.5) { last = { ...state.botPos }; still = Date.now(); }
         else if (Date.now() - still > 25000) return false;
         await new Promise(r => setTimeout(r, 150));

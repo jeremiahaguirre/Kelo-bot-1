@@ -1843,11 +1843,22 @@ async function farmDoSurvey(t) {
       agendaStep(t.id, t.step + 1, '');
       return true;
     }
+// A vehicle he left on the meadow before it was a farm (its own place is somewhere else): he takes it home before the ground is worked
+function farmStrayVehicle() {
+      return (state.vehicles || []).find(v => {
+        const type = v && vehicleTypeFor(v.name);
+        if (!type || type.mode === 'water' || !Number.isFinite(v.x) || !farmInSite(v.x, v.z, 4)) return false;
+        const bay = typeof homeBayFor === 'function' ? homeBayFor(v) : null;
+        return Boolean(bay) && !farmInSite(bay.x, bay.z, 4) && !Object.values(FARM_STEP_GEAR).flat().some(k => typeof rwGearOwned === 'function' && rwGearOwned(k) === v);
+      }) || null;
+    }
 // The land work, one sweep at a time (a step finishes when its 0..1 is 1)
 async function farmLandStep(key) {
       const F = farmState(), L = F.land, S = farmSite();
       const prop = { clear: 'cleared', grade: 'graded', drain: 'drained', fence: 'fenced', lane: 'lane' }[key];
       if (L[prop] >= 1) return true;
+      const stray = farmStrayVehicle();
+      if (stray) { if (typeof scheduleReturnHome === 'function') scheduleReturnHome(stray); return farmRouteWait(`taking the ${farmPlain(stray.name).replace(/ with .*$/, '')} home first, it stands on the farm's land`); }
       // what it needs
       const gear = (FARM_STEP_GEAR[key] || []).map(k => [k, typeof rwGearOwned === 'function' ? rwGearOwned(k) : null]);
       const missing = gear.filter(([, v]) => !v).map(([k]) => k);

@@ -150,7 +150,7 @@ function overflowParkingSlot(slots, type, others) {
             if (parkSpotWet(x, z, baseRot, spacing)) continue;
             if (typeof townBuildingAt === 'function' && townBuildingAt(x, z, 1.5)) continue;
             if (typeof mapLayoutCovers === 'function' && mapLayoutCovers(x, z, 1.5)) continue;
-            if (typeof keloRoadAt === 'function' && (keloRoadAt(x, z) || {}).through) continue;
+            if (typeof keloRoadAt === 'function' && ((keloRoadAt(x, z) || {}).through || onShoreWay(x, z))) continue;
             if (onCratePadWay(x, z, 1.5)) continue;
             if (onScooterDock(x, z, 1.5)) continue;
             if (typeof onRunwayReserve === 'function' && onRunwayReserve(x, z, 1.5)) continue;
@@ -180,7 +180,8 @@ function overflowBoxClear(x, z, others) {
       if (others.some(o => o && typeof o.x === 'number' && hit([o.x, o.z], o.rotY))) return false;
       // and every part of it on dry ground, off roads, the forklift's way, the dock, buildings and the runway
       for (let px = a[0]; px <= a[2] + 1e-9; px += (a[2] - a[0]) / 8) for (let pz = a[1]; pz <= a[3] + 1e-9; pz += (a[3] - a[1]) / 3) {
-        if (typeof keloRoadAt === 'function' && keloRoadAt(px, pz)) return false;
+        // (the shore's gravel is a yard as well as a road: free but for the ways across it)
+        const road = typeof keloRoadAt === 'function' && keloRoadAt(px, pz); if (road && (!road.area || onShoreWay(px, pz))) return false;
         if (onCratePadWay(px, pz) || onScooterDock(px, pz)) return false;
         if (typeof getAnalyticalGroundHeight === 'function' && getAnalyticalGroundHeight(px, pz) < WATER_LEVEL + 0.1) return false;
         if (typeof townBuildingAt === 'function' && townBuildingAt(px, pz, 0.3)) return false;
@@ -476,7 +477,7 @@ function reparkOldVehicles() {
           || (typeof mapLayoutCovers === 'function' && mapLayoutCovers(v.x, v.z, 1.5))
           // (or on the haul road and the north yard's roads, the only way over the range: road machines once
           // parked on the plant's west strip, and anything left in the yard where its roads now run)
-          || (!water && type.mode !== 'air' && typeof keloRoadAt === 'function' && Boolean((keloRoadAt(v.x, v.z) || {}).through))
+          || (!water && type.mode !== 'air' && typeof keloRoadAt === 'function' && (Boolean((keloRoadAt(v.x, v.z) || {}).through) || onShoreWay(v.x, v.z)))
           // (or in town, where no vehicle stays since 2026-12-15: old saves' cars and machines go to the yard)
           || (!water && typeof inTownNoVehicles === 'function' && inTownNoVehicles(v.x, v.z, 0, type.kind === 'bike' || type.kind === 'scooter' || /scooter|bicycle|bike/i.test(v.name || '')))
           // (or on the Post Office's crate pad or the forklift's way to it: the yard's middle row, 2026-12-15)

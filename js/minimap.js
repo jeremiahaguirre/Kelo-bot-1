@@ -159,6 +159,7 @@ function minimapRoads(ctx, px, pz, sx, dpr) {
         ctx.strokeStyle = edge ? 'rgba(68,52,32,0.55)' : r.kind === 'path' ? '#e7dcc4' : r.kind === 'paved' ? '#5b5d63' : '#cdb991';
         ctx.lineWidth = edge ? w + 1.4 * dpr : w;
         ctx.beginPath();
+        if (r.area) { ctx.lineWidth = edge ? 1.4 * dpr : 0.5; ctx.fillStyle = ctx.strokeStyle; r.pts.forEach(([x, z], i) => (i ? ctx.lineTo(px(x), pz(z)) : ctx.moveTo(px(x), pz(z)))); ctx.closePath(); if (!edge) ctx.fill(); ctx.stroke(); return; }
         r.pts.forEach(([x, z], i) => (i ? ctx.lineTo(px(x), pz(z)) : ctx.moveTo(px(x), pz(z))));
         ctx.stroke();
       }));

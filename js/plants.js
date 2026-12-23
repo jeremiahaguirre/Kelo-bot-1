@@ -955,7 +955,7 @@ const PLANT_ROADSIDE_MAX = 16;
 function plantRoadsideStop(d, p) {
       const mid = { x: (p.x + p.toX) / 2, z: (p.z + p.toZ) / 2 }, spots = [];
       for (const r of KELO_ROADS) {
-        if (r.walkOnly || r.kind === 'path' || r.w < 2 * d.half + 1 || !keloRoadActive(r)) continue;
+        if (r.walkOnly || r.area || r.kind === 'path' || r.w < 2 * d.half + 1 || !keloRoadActive(r)) continue;
         for (let i = 1; i < r.pts.length; i++) {
           const [ax, az] = r.pts[i - 1], [bx, bz] = r.pts[i], L = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / L, dz = (bz - az) / L;
           for (let q = 0; q <= L; q += 1) for (const side of [1, -1]) for (const way of [1, -1]) {

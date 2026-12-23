@@ -114,18 +114,18 @@ const rigturn = async ({ step, wait, arg }) => {
 };
 // A boat on its trailer: down the launch lane, into the water, out on the lake and home again
 // The south shore's other uses: a swim (lesson and all), a look at the ice in winter, a walk out on it
-const swim = async ({ step, wait, free }) => {
+const swim = async ({ step, wait, free, own }) => {
   state.unlockedFeatures.swimming = state.unlockedFeatures.swimming || { lessons: false };
   state.knowsLakeDanger = true; const zs = [], said = [], w = setInterval(() => { const q = String(state.speechBubble).slice(0, 50) + ' [' + state.targetPos.x.toFixed(1) + ',' + state.targetPos.z.toFixed(1) + ']'; if (said.at(-1) !== q) said.push(q); zs.push([+state.botPos.x.toFixed(1), +state.botPos.z.toFixed(1), +(state.botPos.z - (typeof siteShoreZ === 'function' ? siteShoreZ(state.botPos.x) : 7.5)).toFixed(1)]); }, 500);
-  await free(); await step('a swim', async () => { state.calendar = { epoch: Date.now(), startDayOfYear: 195, startHour: 11 }; await wait(500); return String(await goSwimming('a swim')) + ' ' + String(state.speechBubble).slice(0, 80); }, 900000);
+  await free(); await step('a swim', async () => { state.calendar = { epoch: Date.now(), startDayOfYear: 195, startHour: 11 }; await wait(500); return String(await own(() => goSwimming('a swim'))) + ' ' + String(state.speechBubble).slice(0, 80); }, 900000);
   await step('he said ' + said.slice(-12).join(' | ') + '; furthest out ' + JSON.stringify(zs.sort((a, b) => b[2] - a[2])[0]), async () => true, 1000); clearInterval(w);
 };
-const onice = async ({ step, wait, free, arg }) => {
-  state.botPos = { x: arg.x, z: 4.6 }; state.targetPos = { ...state.botPos };
+const onice = async ({ step, wait, own, free, arg }) => {
+  await free(); state.botPos = { x: arg.x, z: 6.6 }; state.targetPos = { ...state.botPos };
   state.calendar = { epoch: Date.now(), startDayOfYear: 30, startHour: 11 }; state.knowsLakeDanger = true; state.knowsIceRule = true; state.knowsIceSafe = true; state.iceTestedWinter = null; await wait(6000);
   const zs = [], said = [], w = setInterval(() => { const q = String(state.speechBubble).slice(0, 50) + ' [' + state.targetPos.x.toFixed(1) + ',' + state.targetPos.z.toFixed(1) + ']'; if (said.at(-1) !== q) said.push(q); zs.push([+state.botPos.x.toFixed(1), +state.botPos.z.toFixed(1), +(state.botPos.z - (typeof siteShoreZ === 'function' ? siteShoreZ(state.botPos.x) : 7.5)).toFixed(1)]); }, 500);
-  await free(); await step('ice ' + iceThicknessCm() + ' cm, he tests it', async () => String(await iceOuting('the lake')) + ' ' + String(state.speechBubble).slice(0, 80), 600000);
-  await free(); await step('he walks on it', async () => String(await iceOuting('the lake')) + ' ' + String(state.speechBubble).slice(0, 80), 600000);
+  await free(); await step('ice ' + iceThicknessCm() + ' cm, he tests it', async () => String(await own(() => iceOuting('the lake'))) + ' ' + String(state.speechBubble).slice(0, 80), 600000);
+  await free(); await step('he walks on it', async () => String(await own(() => iceOuting('the lake'))) + ' ' + String(state.speechBubble).slice(0, 80), 600000);
   await step('he said ' + said.slice(-12).join(' | ') + '; furthest out ' + JSON.stringify(zs.sort((a, b) => b[2] - a[2])[0]), async () => true, 1000); clearInterval(w);
 };
 const boattrip = async ({ step, wait, free }) => {
@@ -137,7 +137,7 @@ const boattrip = async ({ step, wait, free }) => {
   await step('he said: ' + window.__said().slice(-9).join(' | ') + ' ... he is at ' + state.botPos.x.toFixed(1) + ',' + state.botPos.z.toFixed(1), async () => true, 1000);
 };
 module.exports = {
-  boattrip: { play: boattrip, arg: {}, game: 1500 }, swim: { play: swim, arg: {}, game: 1200 }, onice: { play: onice, arg: { x: 22 }, game: 1500 }, onice2: { play: onice, arg: { x: 8 }, game: 1500 },
+  boattrip: { play: boattrip, arg: {}, game: 1500 }, swim: { play: swim, arg: {}, game: 1200 }, onice: { play: onice, arg: { x: 22 }, game: 1500 }, onice2: { play: onice, arg: { x: 2.5 }, game: 1500 },
   rigturn: { play: rigturn, arg: { at: [66, 5.2], goals: [[70, 5.2, Math.PI / 2]] } },
   shore: { play: shore, arg: {} }, shoredrive: { play: drives, arg: { trips: [['Pickup truck', [[53, 23], [42, 14], [70, 20], [24, 17], [72, -20]]]] } },
   la1: { play: la, arg: { half: 0 } }, la2: { play: la, arg: { half: 1 } },

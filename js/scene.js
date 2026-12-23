@@ -1629,8 +1629,9 @@ function buildCafe3D() {
       const reedMat = new THREE.MeshStandardMaterial({ color: 0x4d7c0f, roughness: 0.9 });
       reedMat.userData.solidPass = 'reeds bend aside';   // (js/solid.js)
       for (let rx = -34; rx <= 26; rx += 3.2) {
-        if (Math.abs(rx - 24) < 3.6) continue;   // (the boat launch: js/trips.js BOAT_LAUNCH)
-        const rz = siteShoreZ(rx) + Math.sin(rx * 0.7) * 0.45, ry = getAnalyticalGroundHeight(rx, rz);
+        const rz = siteShoreZ(rx) + Math.sin(rx * 0.7) * 0.45;
+        if (shoreGroundEdge(rx + 0.2, rz) < 0.8 || Math.abs(rx - 24) < 3.6) continue;   // (none on the shore's gravel, nor where boats are launched)
+        const ry = getAnalyticalGroundHeight(rx, rz);
         const peb = new THREE.Mesh(new THREE.DodecahedronGeometry(0.22 + (Math.abs(rx) % 3) * 0.06, 0), pebMat);
         peb.scale.set(1.4, 0.45, 1.1); peb.position.set(rx, ry + 0.04, rz); peb.castShadow = false;
         streetProps.add(peb);
@@ -2769,6 +2770,7 @@ function pathRoadCells() {
       // frame of his first walk)
       KELO_ROAD_BOXES.forEach(b => {
         const w = b.r.w / 2, P = b.r.pts;
+        if (b.r.area) { for (let r = Math.max(0, Math.floor((b.minZ - PATH_MIN_Z) / PATH_CELL)); r < PATH_ROWS && PATH_MIN_Z + r * PATH_CELL < b.maxZ; r++) for (let c = Math.max(0, Math.floor((b.minX - PATH_MIN_X) / PATH_CELL)); c < PATH_COLS && PATH_MIN_X + c * PATH_CELL < b.maxX; c++) if (roadCentreDistance(b.r, PATH_MIN_X + (c + 0.5) * PATH_CELL, PATH_MIN_Z + (r + 0.5) * PATH_CELL) < w) pathRoadMask[r * PATH_COLS + c] = 1; return; }
         for (let i = 1; i < P.length; i++) {
           const [ax, az] = P[i - 1], [bx, bz] = P[i], dx = bx - ax, dz = bz - az, len2 = dx * dx + dz * dz || 1;
           const c0 = Math.max(0, Math.floor((Math.max(b.minX, Math.min(ax, bx) - w) - PATH_MIN_X) / PATH_CELL)), c1 = Math.min(PATH_COLS - 1, Math.floor((Math.min(b.maxX, Math.max(ax, bx) + w) - PATH_MIN_X) / PATH_CELL));

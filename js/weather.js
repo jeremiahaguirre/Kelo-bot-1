@@ -550,7 +550,9 @@ function iceShoreSpot() {
       const x = Math.round(clampNumber(state.botPos.x, -14, 14, 0) * 10) / 10;
       // Keep off the dock
       const at = typeof DOCK_SLOTS !== 'undefined' && DOCK_SLOTS.some(([dx]) => Math.abs(dx - x) < 2.5) ? x - 5 : x;
-      return { x: at, z: siteLakeZ(at, 9.0) };
+      // (as far out as the ice still lies on the sand: where the shore slants the water is deeper as near to it, and he stops at 0.12)
+      let z = siteLakeZ(at, 9.0); while (z > siteShoreZ(at) - 0.5 && waterDepthAt({ x: at, z }) > 0.08) z -= 0.1;
+      return { x: at, z };
     }
 
 async function firstLookAtIce(originLabel) {
@@ -740,7 +742,7 @@ async function walkOnIce(originLabel = 'Out on the Ice') {
         const x = Math.round(clampNumber(state.botPos.x + randRange(-6, 6), -16, 16, 0) * 10) / 10;
         state.currentLocKey = 'custom';
         state.customPlaceName = 'out on the frozen lake';
-        state.targetPos = { x, z: Math.round(randRange(13, 19) * 10) / 10 };
+        state.targetPos = { x, z: Math.round(siteLakeZ(x, randRange(13, 19)) * 10) / 10 };   // (as far out as ever from where the lake begins)
         state.ridingSpeed = skates ? 1.65 : 0.8;
         state.moodEmoji = skates ? '⛸️' : '🧊';
         state.moodTitle = skates ? 'Skating on the frozen lake' : 'Walking out on the frozen lake';
@@ -750,7 +752,7 @@ async function walkOnIce(originLabel = 'Out on the Ice') {
         if (skates) {
           // Carve a sweeping gliding arc across the frozen lake
           const arcX = Math.round(clampNumber(x + (x >= 0 ? -9 : 9), -18, 18, 0) * 10) / 10;
-          state.targetPos = { x: arcX, z: Math.round(randRange(14, 20) * 10) / 10 };
+          state.targetPos = { x: arcX, z: Math.round(siteLakeZ(arcX, randRange(14, 20)) * 10) / 10 };
           state.speechBubble = 'Carving a wide turn across the ice!';
           renderAllUI();
           await waitForArrival(90000);

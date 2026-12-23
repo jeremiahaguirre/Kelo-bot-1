@@ -66,4 +66,19 @@ describe('The shore south of the Workshop', () => {
     const r = q(`(() => { bakeSeaDepth(); const b = SEA_DEPTH_BOX, d = seaDepthTexture.image.data, at = (i, j) => d[(j * b.cols + i) * 4]; let edge = 255, step = 0; for (let i = 0; i < b.cols; i++) { edge = Math.min(edge, at(i, b.rows - 1)); for (let j = b.rows - 26; j < b.rows; j++) step = Math.max(step, Math.abs(at(i, j) - at(i, j - 1))); } return { edge, step }; })()`);
     assert.strictEqual(r.edge, 255); assert.ok(r.step < 20, `a step of ${r.step} in the last rows`);
   });
+  it('everything inside the outline Jeremiah drew is gravel, down to the water; outside it grass and sand stay', () => {
+    // (his second red line, 2026-12-23, about half a unit exact)
+    const O = [[21.7, 2.2], [20.9, 6.6], [19.7, 12.7], [21.3, 18.3], [24.7, 21.9], [28, 24.5], [31.6, 26], [37.7, 27.6], [42.7, 28.5], [47.3, 29.4], [52.3, 30.5], [55, 30.7], [58, 30.6], [61.3, 30.1], [64.8, 28.7], [67.4, 25.4], [69.5, 21.1], [70.6, 16], [71.2, 10.9], [71.6, 5.8]];
+    const r = q(`(() => { const O = ${JSON.stringify(O)}, bare = [], over = []; const inside = (x, z) => { let c = false; for (let i = 0, j = O.length - 1; i < O.length; j = i++) if ((O[i][1] > z) !== (O[j][1] > z) && x < (O[j][0] - O[i][0]) * (z - O[i][1]) / (O[j][1] - O[i][1]) + O[i][0]) c = !c; return c; };
+      const far = (x, z) => Math.min(...O.map((a, i) => { const b = O[(i + 1) % O.length], dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); }));
+      let n = 0; for (let x = 16; x < 78; x += 0.5) for (let z = 2.5; z < 34; z += 0.5) { if (getAnalyticalGroundHeight(x, z) < -0.18 || far(x, z) < 1.4) continue; const road = keloRoadAt(x, z); if (inside(x, z)) { n++; if (!road || (road.kind !== 'gravel' && road.id !== 'east_road')) bare.push([x, z]); } else if (road && road.area) over.push([x, z]); } return { n, bare: bare.slice(0, 5), over: over.slice(0, 5) }; })()`);
+    assert.ok(r.n > 3800, `${r.n} points`); assert.deepStrictEqual(r.bare, [], 'not gravel'); assert.deepStrictEqual(r.over, [], 'gravel outside the line');
+    const w = q(`(() => { let gap = 0; for (let x = 27; x < 62; x += 0.5) gap = Math.max(gap, shoreGroundEdge(x, siteShoreZ(x) - 0.1)); return gap; })()`);
+    assert.ok(w < 0.3, `sand left before the water: ${w}`);
+  });
+  // (north of z 2 it lies under the hangar's slab and the Workshop's plinth)
+  it('the gravel lies on the ground without a gap and the turning circle and the launch stay free of parked trucks', () => {
+    const r = q(`(() => { const L = roadLayout(KELO_ROADS.find(r => r.area)); let worst = 0, at = null; for (let i = 0; i < L.n - 1; i++) for (let j = 0; j < L.m - 1; j++) { const a = i * L.m + j, b = a + L.m + 1, x = (L.x[a] + L.x[b]) / 2, z = (L.z[a] + L.z[b]) / 2; const e = Math.abs((L.g[a] + L.g[b]) / 2 - getAnalyticalGroundHeight(x, z)); if (z > 2 && j >= SHORE_GROUND.notch.cols && e > worst) { worst = e; at = [x, z]; } } return { worst, at, ways: [[53.5, 20], [24, 15], [40, 18]].map(([x, z]) => onShoreWay(x, z)), free: onShoreWay(33, 11) }; })()`);
+    assert.ok(r.worst < 0.05, `off the ground inside a cell: ${JSON.stringify(r)}`); assert.deepStrictEqual(r.ways, [true, true, true]); assert.strictEqual(r.free, false);
+  });
 });

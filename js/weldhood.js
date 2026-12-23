@@ -11,6 +11,10 @@ const WELD_HOOD = {
   box: [0.60, 0.53, 0.45],                // its size (m), until the file is there
   // the turn in his hand (shares of that step): when it yaws, tips, goes to his brow, out to his side and back; how far aside, ahead and down (units)
   turn: { yaw: [0.05, 0.6], nod: [0.5, 0.95], go: [0.3, 1], out: [0, 0.35], back: [0.7, 1], side: 0.36, ahead: 0.08 },
+  // the same on the biggest heads of js/skins.js (Lightning Bot's hood is 1.5 to 1.7 times his own, his arms are not): he stands a little back, leans to it,
+  // holds it lower on its side, and lifts it on by the rims beside his cheeks. In between by size (weldHoodBig)
+  big: { from: 0.1, to: 0.6, spot: 0.15, come: 0.02, pitch: 0.76, before: 0.19, lean: 0.30, hold: [-0.056, -0.233, 0.103], rim: [0.229, -0.166, 0.044],
+    turn: { yaw: [0.08, 0.58], nod: [0.49, 0.87], go: [0.27, 0.8], out: [0, 0.37], back: [0.62, 1], side: 0.42, ahead: -0.02 } },
   crown: 1.33                             // where the shell's back edge is over the knobs with the shell down (radians from straight ahead)
 };
 const WELD_EXTRACTOR = { x: -0.80, y: 3.05, z: -1.69 };
@@ -44,9 +48,12 @@ function buildWeldHoodModel() {
     }
 // The shell swung on its knobs: 0 down before his face, WELD_HOOD.up out of the way
 function weldHoodTip(g, a) { g.userData.tip = a; if (g.userData.shell) g.userData.shell.rotation.x = a; }
+// How far a hood is on its way from his own size (0) to the biggest (1)
+function weldHoodBig(g) { const B = WELD_HOOD.big, k = g.userData.fit || [1, 1, 1], t = Math.max(0, Math.min(1, (Math.max(...k) - 1 - B.from) / (B.to - B.from))); return t * t * (3 - 2 * t); }
+const weldHoodMix = (a, b, w) => (Array.isArray(a) ? a.map((v, i) => v + (b[i] - v) * w) : a + (b - a) * w);
 // Another head (js/skins.js): so much wider, higher and deeper than his own. Gear and shell each on its own axes, so the shell stays the same shape as it swings
 function weldHoodFit(g, k) { const u = g.userData; u.fit = k; [u.gear, u.shell].forEach(o => { if (o) o.scale.set(...k); }); }
-function weldHoodFitAll(k = [1, 1, 1]) { [weldRig.hood, weldRig.parts && weldRig.parts.hoodOnHook].forEach(g => { if (g) weldHoodFit(g, k); }); }
+function weldHoodFitAll(k = [1, 1, 1]) { WELD_HOOD_SPOT.z = WELD_HOOD_SPOT.own - WELD_HOOD.big.spot * weldHoodBig({ userData: { fit: k } }) * Math.cos(WELD_HOOD_SPOT.face); [weldRig.hood, weldRig.parts && weldRig.parts.hoodOnHook].forEach(g => { if (g) weldHoodFit(g, k); }); }
 
 // The one on his head
 function ensureWeldHood() {
@@ -68,7 +75,8 @@ const weldHookRest = out => weldLocal(WELD_HOOD.hook.x, WELD_HOOD.hook.y, WELD_H
 // A mark of the hood in the hood's own space (units, shell tipped by tip): what the file says, or its measure
 const WELD_HOOD_MARK = { strap: [0, 0.1893, 0.076], pad: [0, 0.1347, 0.1689], l: [-0.085, -0.2679, 0.1332], r: [0.085, -0.2679, 0.1332], m: [0, -0.2679, 0.1332] };
 function weldHoodMark(g, n, tip, out) {
-      const m = WELD_HOOD_MARK[n], k = g.userData.fit; out.set(m[0] * k[0], m[1] * k[1], m[2] * k[2]).multiplyScalar(WELD_U);
+      const k = g.userData.fit, w = n === 'strap' || n === 'pad' ? 0 : weldHoodBig(g), B = WELD_HOOD.big; let m = WELD_HOOD_MARK[n]; if (w > 0) m = weldHoodMix(m, n === 'm' ? B.hold : [n === 'l' ? -B.rim[0] : B.rim[0], B.rim[1], B.rim[2]], w);
+      out.set(m[0] * k[0], m[1] * k[1], m[2] * k[2]).multiplyScalar(WELD_U);
       return n === 'strap' || n === 'pad' ? out : out.applyAxisAngle(_whC.set(1, 0, 0), tip);
     }
 
@@ -80,18 +88,18 @@ const _whKey = () => ({ p: new THREE.Vector3(), q: new THREE.Quaternion(), tip: 
 const _whK = [_whKey(), _whKey()], _whOut = _whKey();
 // step i (0..5) as the place of the knobs' axis, its turn and its tip
 function weldHoodKey(g, i, k) {
-      const face = keloGroup.rotation.y, back = Math.PI + WELD_HOOD_SPOT.face;
+      const face = keloGroup.rotation.y, back = Math.PI + WELD_HOOD_SPOT.face, w = weldHoodBig(g), B = WELD_HOOD.big;
       if (i <= 2) {
         k.yaw = back; k.pitch = WELD_HOOD.tilt; k.tip = 0; k.q.setFromEuler(_whE.set(k.pitch, k.yaw, 0));
         k.p.copy(weldHookRest(_whA)).sub(weldHoodMark(g, 'strap', 0, _whB).applyQuaternion(k.q));
         if (i >= 1) k.p.y += 0.075;
-        if (i === 2) { k.p.y -= 0.17; k.p.addScaledVector(_whA.set(Math.sin(back), 0, Math.cos(back)), 0.09); }
+        if (i === 2) { k.p.y -= 0.17; k.p.addScaledVector(_whA.set(Math.sin(back), 0, Math.cos(back)), weldHoodMix(0.09, B.come, w)); }
         return k;
       }
       // (before his brow, upside round it: the headgear tipped forward out of the shell, the band's back high)
-      const f = i === 5 ? 0 : 1; k.yaw = face; k.pitch = 1.25 * f; k.tip = WELD_HOOD.up;
+      const f = i === 5 ? 0 : 1; k.yaw = face; k.pitch = weldHoodMix(1.25, B.pitch, w) * f; k.tip = WELD_HOOD.up;
       keloHead.getWorldQuaternion(_whQ); k.q.copy(_whQ).multiply(_whQ2.setFromAxisAngle(_whA.set(1, 0, 0), k.pitch));
-      const pad = keloHead.localToWorld(weldHoodMark(g, 'pad', 0, _whA).add(_whB.set(0, WELD_HOOD.ear, 0)).add(_whC.set(0, i === 3 ? -0.10 : 0.004 * f, i === 3 ? 0.21 : 0.012 * f)));
+      const pad = keloHead.localToWorld(weldHoodMark(g, 'pad', 0, _whA).add(_whB.set(0, WELD_HOOD.ear, 0)).add(_whC.set(0, i === 3 ? -0.10 : 0.004 * f, i === 3 ? weldHoodMix(0.21, B.before, w) : 0.012 * f)));
       k.p.copy(pad).sub(weldHoodMark(g, 'pad', 0, _whB).applyQuaternion(k.q));
       return k;
     }
@@ -99,7 +107,7 @@ function weldHoodAt(g, s, out) {
       const i = Math.min(4, Math.floor(s)), t = s - i, u = t * t * (3 - 2 * t), a = weldHoodKey(g, i, _whK[0]), b = weldHoodKey(g, i + 1, _whK[1]);
       out.tip = a.tip + (b.tip - a.tip) * u;
       if (i === 2) { // turned about his hand at the chin guard, out beside him: the hood swings round it clear of his face
-        const from = weldHoodMark(g, 'm', a.tip, _whA).applyQuaternion(a.q).add(a.p).clone(), to = weldHoodMark(g, 'm', b.tip, _whA).applyQuaternion(b.q).add(b.p).clone(), T = WELD_HOOD.turn, e = (x0, x1) => { const v = Math.max(0, Math.min(1, (t - x0) / (x1 - x0))); return v * v * (3 - 2 * v); };
+        const from = weldHoodMark(g, 'm', a.tip, _whA).applyQuaternion(a.q).add(a.p).clone(), to = weldHoodMark(g, 'm', b.tip, _whA).applyQuaternion(b.q).add(b.p).clone(), w = weldHoodBig(g), T = w > 0 ? Object.fromEntries(Object.entries(WELD_HOOD.turn).map(([n, v]) => [n, weldHoodMix(v, WELD_HOOD.big.turn[n], w)])) : WELD_HOOD.turn, e = (x0, x1) => { const v = Math.max(0, Math.min(1, (t - x0) / (x1 - x0))); return v * v * (3 - 2 * v); };
         let d = b.yaw - a.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); if (d < 0) d += Math.PI * 2;
         const y = e(...T.yaw), n = e(...T.nod), side = e(...T.out) - e(...T.back), sn = Math.sin(b.yaw), cs = Math.cos(b.yaw); out.tip = a.tip + (b.tip - a.tip) * n;
         out.q.setFromEuler(_whE.set(a.pitch + (b.pitch - a.pitch) * n, a.yaw + d * y, 0));
@@ -114,12 +122,13 @@ function weldHoodAt(g, s, out) {
 // Where his hands hold it: one hand under the chin guard off the hook (his side of it) and through the turn, then both, a hand's width apart
 function weldHoodGrip(side, out) {
       const g = weldRig.parts.hoodOnHook, two = Math.max(0, Math.min(1, (weldHoodMove.s - 2.75) / 0.25)), tip = g.userData.tip;
-      weldHoodMark(g, side === 'left' ? 'l' : 'r', tip, out); if (side !== 'left') out.x *= weldHoodMove.s < 2 ? -0.7 * Math.min(1, 2 - weldHoodMove.s) : two;
+      weldHoodMark(g, side === 'left' ? 'l' : 'r', tip, out);
+      if (side !== 'left') { const x = out.x; if (two < 1) out.lerp(weldHoodMark(g, 'm', tip, _whB), 1 - two); if (weldHoodMove.s < 2) out.x -= x * 0.7 * Math.min(1, 2 - weldHoodMove.s) * (1 - weldHoodBig(g)); }
       return g.localToWorld(out.add(_whC.set(0, -0.02, 0.02).applyAxisAngle(_whB.set(1, 0, 0), tip)));
     }
 // His pose meanwhile (from poseKeloForWelding): upright, his eyes on it, his hands where it is
 function weldHoodPose(pose, dt) {
-      const M = weldHoodMove, s = M.s, near = s < 1.4 ? 0.17 : 0.03;
+      const M = weldHoodMove, s = M.s, w = weldRig.parts.hoodOnHook ? weldHoodBig(weldRig.parts.hoodOnHook) : 0, near = s < (w > 0 ? 2.45 : 1.4) ? weldHoodMix(0.17, WELD_HOOD.big.lean, w) : 0.03;
       keloBody.rotation.x = weldRig.lean += (near - weldRig.lean) * Math.min(1, 4 * dt);
       const dp = weldRig.drawnPalm;
       if (!pose.started) { pose.started = true; if (dp && dp.bent && performance.now() - dp.t < 500) ['right', 'left'].forEach(k => { if (dp.bent[k] && !weldRig.ik[k]) weldRig.ik[k] = dp.bent[k].slice(); }); }

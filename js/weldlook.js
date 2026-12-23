@@ -16,9 +16,9 @@ const WELD_ARC = {
   under: { lean: 0.12, eye: 0.06, stand: { tig: 0.69, mig: 0.76, stick: 0.72 } },       // a joint under an overhang: how far he leans to it, how high his eyes are over it, how far from it he stands
   // what each arc is like. gap: electrode to pool; glow: the glare round the point (units); push: the torch leaning back from the way it goes; work: toward him (a little away: he sees in under it);
   // sparks and spatter a second; flick: how much its light jumps
-  tig: { gap: 0.0050, core: 0.0055, glow: 0.034, push: 0.26, work: -0.16, sparks: 0, spatter: 0, smoke: 0, flick: 0.015, colour: [0.80, 0.90, 1.0] },
-  mig: { gap: 0.0080, core: 0.0060, glow: 0.040, push: 0.26, work: -0.12, sparks: 95, spatter: 1.5, smoke: 3.5, flick: 0.12, colour: [0.84, 0.91, 1.0] },
-  stick: { gap: 0.0060, core: 0.0070, glow: 0.036, push: -0.05, work: 0.05, sparks: 150, spatter: 3, smoke: 7, flick: 0.16, colour: [0.95, 0.93, 0.88] }
+  tig: { gap: 0.0050, core: 0.0085, glow: 0.036, push: 0.26, work: -0.16, sparks: 0, spatter: 0, smoke: 0, flick: 0.015, colour: [0.90, 0.95, 1.0] },
+  mig: { gap: 0.0080, core: 0.0095, glow: 0.040, push: 0.26, work: -0.12, sparks: 95, spatter: 1.5, smoke: 3.5, flick: 0.12, colour: [0.91, 0.95, 1.0] },
+  stick: { gap: 0.0060, core: 0.0100, glow: 0.036, push: -0.05, work: 0.05, sparks: 150, spatter: 3, smoke: 7, flick: 0.16, colour: [0.95, 0.93, 0.88] }
 };
 const WELD_BEAD = { r: 0.0062, h: 0.0030, step: 0.0042, max: 1100, cool: 6.5 };   // a ripple's radius and height, how far apart, seconds from orange to grey
 const WELD_LENS = { dark: [0.27, 0.48, 0.31], light: [0.66, 0.88, 0.70], shell: 0.012 };   // what the hood lets through (linear): arc on, arc off; its inside
@@ -83,7 +83,7 @@ function weldArcParts() {
       A.core = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 1, 1, 12), bright({ color: 0xffffff }));
       // (drawn after the hood's lens: through it the arc is still the one bright thing)
       A.core.renderOrder = 9002;
-      A.glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: weldGlowTexture('rgba(255,255,255,0.9)', 'rgba(150,190,255,0.20)', 'rgba(60,110,255,0)'), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false, fog: false }));
+      A.glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: weldGlowTexture('rgba(255,255,255,1)', 'rgba(196,218,255,0.26)', 'rgba(110,150,255,0)'), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false, fog: false }));
       A.glow.renderOrder = 9001;
       const pm = new THREE.MeshStandardMaterial({ color: 0xd8d4cc, metalness: 1, roughness: 0.07, emissive: 0xffffff, defines: { STANDARD: '', KELO_LINEAR_COLORS: '' } });
       A.pool = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2), pm);

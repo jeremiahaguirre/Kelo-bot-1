@@ -7,7 +7,7 @@ const path = require('path'), fs = require('fs'), R = path.join(__dirname, '..')
 const [OUT = 'weld-hood', HOUR = '11'] = process.argv.slice(2), PICS = process.env.PICS !== '0';
 (async () => {
   fs.mkdirSync(OUT, { recursive: true }); const srv = await serve(path.resolve(R, process.env.SITE || '_site')), t0 = Date.now(), { browser, page, errors } = await boot(srv, { level: process.env.LEVEL || 'high', seed: 11, settle: 1500, nodraw: true, width: +(process.env.W || 960), height: +(process.env.H || 720) });
-  await page.evaluate(async ([HOUR, PICS]) => {
+  await page.evaluate(async ([HOUR, PICS, SKIN, HOT]) => {
     decideNextAction = async () => {}; tryActivity = async () => false; agendaTick = goalsTick = runAutonomousLifeTick = runFamiliarRoutineTick = agendaLifeTick = () => false; noticeNewPlaces = async () => false; freeQueue.length = 0;
     const cal = ensureCalendar(); cal.epoch -= ((+HOUR - worldNow().hour + 24) % 24) / 24 * WORLD_DAY_MS; applyTimeOfDay(); window.__nodraw = true; inSnow = () => false; buildWorkshop3D();
     const wait = ms => new Promise(q => setTimeout(q, ms)); for (let i = 0, ok = 0; i < 300 && ok < 3; i++) { ok = keloIsFree() && !state.isPracticing && !state.isWalking && !state.riding ? ok + 1 : 0; await wait(200); }
@@ -23,7 +23,7 @@ const [OUT = 'weld-hood', HOUR = '11'] = process.argv.slice(2), PICS = process.e
     const deep = () => { const g = weldRig.parts.hoodOnHook, inv = keloHead.matrixWorld.clone().invert(), v = new THREE.Vector3(); let most = 0; g.updateMatrixWorld(true); g.traverse(o => { if (!o.isMesh) return; const P = o.geometry.attributes.position, m = inv.clone().multiply(o.matrixWorld); for (let i = 0; i < P.count; i += 3) { v.fromBufferAttribute(P, i).applyMatrix4(m).sub(C0); const r = v.length(); if (r < 0.6) most = Math.max(most, (far.get(key(v, r)) || 0) - r); } }); return most / 1.6 * 100; };
     weldGoToTable(async () => {
       weldRig.active = true; syncWeldRig(); weldGlovesLoad(); for (let i = 0; i < 80 && !weldGloves.left; i++) await wait(100); weldGlovesSettle('hands'); syncWeldRig(); for (let i = 0; i < 80 && !weldRig.parts.hoodOnHook.userData.shell; i++) await wait(100);
-      const step = weldHoodFrame; await weldWalkTo('weld'); weldRig.pose = null; await wait(500); round('hook', weldRig.parts.hoodOnHook, Math.PI); await weldWalkTo('hood'); skin();
+      const step = weldHoodFrame; await weldWalkTo('weld'); weldRig.pose = null; await wait(500); round('hook', weldRig.parts.hoodOnHook, Math.PI); await weldWalkTo('hood'); if (SKIN) { state.skins = { owned: [SKIN], equipped: SKIN, purchases: [] }; await keloWearSoon(SKIN); await wait(1500); } skin(); if (HOT) { Object.assign(window, { __deep: deep, __skin: skin, __far: far, __stop: true }); while (window.__stop) await wait(100); }
       for (const dir of [1, -1]) {
         const L = { hand: 0, other: 0, move: 0, deep: 0, secs: 0 }, want = dir > 0 ? [0.6, 2.4, 3.5, 4.5] : [], was = new THREE.Vector3(); let last = 0;
         weldHoodFrame = dt => { step(dt); const M = weldHoodMove, P = weldRig.pose, g = weldRig.parts.hoodOnHook; if (!P || P.kind !== 'hood' || !P.go) return; L.secs += dt; L.hand = Math.max(L.hand, P.gap || 0); if (P.thereL) L.other = Math.max(L.other, P.gapL || 0); if (last) L.move = Math.max(L.move, g.position.distanceTo(was) / 1.6 / dt); was.copy(g.position); last = 1; const dp = deep(); if (dp > L.deep) { L.deep = dp; L.at = +M.s.toFixed(2); }
@@ -33,7 +33,8 @@ const [OUT = 'weld-hood', HOUR = '11'] = process.argv.slice(2), PICS = process.e
       }
       window.__done = true; await wait(1e6); return true;
     }).catch(e => { window.__done = 'error ' + e.stack; });
-  }, [HOUR, PICS]);
+  }, [HOUR, PICS, process.env.SKIN || '', Boolean(process.env.HOT)]);
+  if (process.env.HOT) { await page.waitForFunction(() => window.__stop || window.__done !== null, null, { timeout: 200000 }); require('http').createServer((q, r) => { let b = ''; q.on('data', d => { b += d; }); q.on('end', async () => { try { r.end(JSON.stringify(await page.evaluate(b)) + '\n'); } catch (e) { r.end('ERR ' + String(e).slice(0, 600) + '\n'); } }); }).listen(+process.env.HOT); console.log('hot'); await new Promise(() => {}); }
   await page.waitForFunction(() => window.__done !== null, null, { timeout: 280000, polling: 200 }); const r = await page.evaluate(() => ({ res: __res, done: __done, pics: __pics }));
   r.pics.forEach(([n, u]) => fs.writeFileSync(path.join(OUT, n + '.jpg'), Buffer.from(u.split(',')[1], 'base64'))); console.log(JSON.stringify(r.res, null, 1), r.done, r.pics.length, 'pictures, page errors', errors.length, errors.slice(0, 3).join(' | '), 's', Math.round((Date.now() - t0) / 1000));
   await browser.close(); srv.close();

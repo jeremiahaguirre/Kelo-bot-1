@@ -192,7 +192,7 @@ function weldMark(name, out = new THREE.Vector3()) {
     }
 
 // Where he stands for each part of the job (studio-local x, z) and which way he faces
-const WELD_HOOD_SPOT = { x: 3.10, z: -0.30, face: Math.PI };   // (js/weldhood.js WELD_HOOD.hook, 0.87 m before the column)
+const WELD_HOOD_SPOT = { x: 3.10, z: -0.30, own: -0.30, face: Math.PI };   // (js/weldhood.js WELD_HOOD.hook, 0.87 m before the column)
 const WELD_SPOTS = {
   front: { x: 1.65, z: 1.08, face: Math.PI },        // the welder's front panel, sockets, hooks
   side: { x: 2.36, z: -0.34, face: -Math.PI / 2 },   // the cylinder, regulator, gas inlet, wire door

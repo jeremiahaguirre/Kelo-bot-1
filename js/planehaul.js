@@ -303,6 +303,7 @@ async function planeOut() {
 // of the hangar the trailer is still in its turn there)
 async function planeRoad(H, load = false) {
       const tow = planeTow(), Y = PLANE_YARD[H], L = PLANE_TRAILER.tongue * 1.6, hx = tripHitchX(tow); if (!(await planeHitched())) return false;
+      if (state.riding === tow.id) tripSetRiding(tow, 0.8);   // (still in the seat from the yard, he went on at the yard's crawl)
       planeSay('Towing his airplane', H === 'north' ? 'Over the pass to the north yard, wide in the bends. Under the bridge there is room: the wings are off.' : 'Home over the pass, wide in the bends.');
       // (leg by leg, so that each bend is one planned curve for the long trailer: on the road's own middle it cut the corner by the plant)
       const up = H === 'north', runs = (list, x, z, h) => list.flatMap((run, j) => [0, 1, -1].map(d => ({ x: x + d, z, h, run, cost: j * 3 + Math.abs(d) }))), here = () => ({ x: state.riding === tow.id ? state.botPos.x : tow.x, z: state.riding === tow.id ? state.botPos.z : tow.z });

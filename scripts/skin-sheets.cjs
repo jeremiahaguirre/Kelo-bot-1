@@ -49,7 +49,7 @@ const SPOT = (process.env.SPOT || '-2.75,27.65').split(',').map(Number), SIZE = 
         S.light = light; window.__nodraw = false; const wet = light === 'rain';
         window.isRaining = () => wet; rainShown = wetShown = wet ? 1 : 0; matterWetFrame();
         keloGroup.position.set(S.at.x, getIslandGroundHeight(S.at.x, S.at.z), S.at.z); Object.assign(state.botPos, S.at);
-        S.sky = S.sky || applySkyForHour; applySkyForHour = () => {}; S.sky(light === 'night' ? 23 : wet ? 15 : 11, 200); 
+        if (S.fog) scene.fog = S.fog; S.sky = S.sky || applySkyForHour; applySkyForHour = () => {}; S.sky(light === 'night' ? 23 : wet ? 15 : 11, 200); 
         // (the light of the sky's photos is loaded in the background: wait for it, or two runs differ)
         for (let i = 0; i < 100; i++) { if (typeof loadEnvPhotos === 'function') loadEnvPhotos(); if (envPhotosReady(SKY_STATE)) break; await new Promise(r => setTimeout(r, 200)); if (i === 99) throw new Error('the sky photos never came'); }
         SKY_STATE.envKey = ''; S.env = S.env || updateEnvironment; S.env(); updateEnvironment = () => {};   // (made again by the game while drawing is off, it came out black)
@@ -59,11 +59,12 @@ const SPOT = (process.env.SPOT || '-2.75,27.65').split(',').map(Number), SIZE = 
       if (FLOOR) scene.children.forEach(o => { if (o === S.floor || o === S.block) return; let lit = false; o.traverse(q => { lit = lit || q.isLight; }); if (!lit) o.visible = false; else if (!o.isLight) o.traverse(q => { if (q.isMesh || q.isPoints || q.isSprite) q.visible = false; }); });   // (each time: the game shows some of it again)
       if (FLOOR && !S.floor) {   // (the lights, the sun's shadow and the sky's light stay the game's own)
 S.turn = Math.atan2(sunLight.position.x - sunLight.target.position.x, sunLight.position.z - sunLight.target.position.z) - 0.35;
-        scene.fog = null; scene.background = new THREE.Color(0xb9cbd8);
+        scene.background = new THREE.Color(0xb9cbd8);
         S.floor = new THREE.Mesh(new THREE.CircleGeometry(400, 48).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xc4c6c4, roughness: 0.95 })); S.floor.position.set(at.x, gy, at.z);
         S.block = new THREE.Mesh(new THREE.BoxGeometry(0.46, 1, 0.46), new THREE.MeshStandardMaterial({ color: 0xd8d6cf, roughness: 0.9 })); S.block.castShadow = true;
         for (const m of [S.floor, S.block]) { m.receiveShadow = true; scene.add(m); }
       }
+      if (FLOOR && scene.fog) { S.fog = scene.fog; scene.fog = null; }
       const cv = document.createElement('canvas'), rows = Math.ceil(ids.length / COLS); COLS = Math.min(COLS, ids.length); cv.width = COLS * W; cv.height = rows * (H + 16);
       const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = '#111'; g.font = '12px sans-serif';
       renderer.shadowMap.enabled = true; window.__nodraw = false;

@@ -612,7 +612,7 @@ function buildKelo1Character3D(opts = {}) {
       const eyeLift = E.lift || (Hd.kind === 'box' ? 0.016 : 0.011);
       // (they lie on the round of his head: flat, they stood off it as discs, seen from the side. E.flat: a flat window or lens)
       const onHead = Hd.kind !== 'box' && !E.flat, faceLift = E.faceLift === undefined ? eyeLift : E.faceLift;
-      const round = r => (onHead ? new THREE.RingGeometry(0, r, 32, 3) : new THREE.CircleGeometry(r, 32)), eyeOval = round(er), eyeHalo = round(er * 1.45);
+      const round = r => (onHead ? new THREE.RingGeometry(0, r, 30, 3) : new THREE.CircleGeometry(r, 30)), eyeOval = round(er), eyeHalo = round(er * 1.45);
       const lay = (geo, at, lift, turn) => (onHead ? keloLayOnHead(geo.clone(), Hd.profile, HSX, HSZ, at, lift, turn) : geo);
       const makeEye = s => {
         const at = Hd.kind === 'box'

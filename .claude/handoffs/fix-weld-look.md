@@ -13,13 +13,13 @@ Done by #26 (2026-12-23)
 - Stick: the electrode leans along the seam (WELD_ARC.stick.lean): his glove was 12 cm inside the hood, now 3.6 cm clear.
 - The lead (weldLeadWay, weldLeadFloor, weldLeadEase): over the table, over its edge to a lowered hand, along the floor round him; one tube moved.
 Measured (one run each unless said)
-- Whole jobs, torch to pool at most: TIG 0.7, MIG 2.1, stick 7.2 cm (0.4 median, before its new lean). First-time set-up from the Storehouse up to the gloves going on (the run ends there): every step done, hands within 20 cm but the work clamp (28 cm, 15 frames; he takes a step now, not seen live).
+- Whole jobs, torch to pool at most: TIG 0.7, MIG 2.1, stick 5.6 cm (0.4 median). First-time set-up from the Storehouse up to the gloves going on (the run ends there): every step done, hands within 20 cm but the work clamp (28 cm, 15 frames; he takes a step now, not seen live).
 - Heavy piece on the pallet by the crane: finished, on its pallet; the forklift's part not awaited.
-- He in things (solid-check l10 / l16): main 45.6 / 44.8 s, before the lead's new way 5.0 / 4.7 s, now 1.8 s for l10.
+- He in things (solid-check l10 / l16): main 45.6 / 44.8 s, before the lead's new way 5.0 / 4.7 s, now 1.8 / 1.5 s.
 - Frame while welding against trial/seventysixth (which has none of this branch), in turns, software drawing: script +1.8 %, a drawn picture +5.5 % on Low; High measured before the last savings +5.3 %. Over the 3 % wanted; no graphics card measured.
 - Hood on big heads, hand to hood / into the head at most: Lightning Bot 15.4 / 9.6 cm, Dragon 18 / 10.9, Surfer 10.4 / 2.6, Dancer 10.7 / 4.2, Explorer 9.4 / 3.0.
 Open
-- An arc elsewhere than at the table (weldRig.loose): not seen with this code. Paint step: its numbers are measured (hand 6.3 cm), no picture of it looked at.
+- An arc elsewhere than at the table (weldRig.loose): not seen with this code. Paint step: hand 6.3 cm at most, one picture looked at.
 - "held gap" 23 to 30 cm at "Fitting part 2" of the heavy job for about 50 frames; the trial without this branch has it too (69 frames).
 - The parked jib hook hangs at 1.4 u beside the hood's hook: he brushes it 0.6 s a job (Forklift #8).
 - Drawing cost, see above. Then fix/workshop-next (.claude/handoffs/fix-workshop-next.md), BUG-227 first.

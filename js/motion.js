@@ -207,6 +207,11 @@ function keloLocomote(dist, dt, t) {
       if (pushed) return pushed;
       // Which way the path wants him to go: a point a little way along it, so corners are rounded
       const [dx, dz] = nextPathDirection(p.x, p.z, state.targetPos, dt);
+      // (his way is only being looked for, js/driving.js drvAskAhead: he stands and does not steer by the stand-in for it)
+      if (state.riding && typeof manState !== 'undefined' && manState.traj && manState.traj.ahead) {
+        m.speed = 0; m.acc = 0; m.yawRate = 0; m.lastX = p.x; m.lastZ = p.z; m.lastStep = [0, 0];
+        return [Math.sin(m.heading), Math.cos(m.heading), 0];
+      }
       let wantX = dx, wantZ = dz;
       const straight = state.riding && (state.ridingMode === 'water' || state.ridingMode === 'air');
       if (!straight) {

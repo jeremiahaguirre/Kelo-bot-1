@@ -24,7 +24,7 @@ Finds of #2, not numbered yet (R = the blocker, reported 2026-12-23):
 | h | main not checked | He pours and fills with no movement of his arms, his back to the truck (Items and hands). |
 | i | main not checked | Going to the station from the farm he goes to and fro at the farm gate (325, -22), 90 s; may be R. |
 
-Watched by #2: about 75 min of the game's clock, a picture every 5 to 15 s. By day most, Medium; 4 min of winter on Low; 3 min on the phone; 3 min of Eyes.
+Watched by #2: about 55 min of (repeats not counted) the game's clock, a picture every 5 to 15 s. By day most, Medium; 4 min of winter on Low; 3 min on the phone; 3 min of Eyes.
 Next:
 1. R again as soon as Solid world #5 has cured it, both ways, then the train itself (`--part latrain1`).
 2. Not watched: a whole day (meals, sleep, waking), night, High, Workshop North 4 (`north34`), glass and electronics jobs (`jobs2`), chores, Post Office deliveries, LA after 200 s.

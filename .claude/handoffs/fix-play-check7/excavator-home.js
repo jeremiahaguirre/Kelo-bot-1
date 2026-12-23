@@ -1,0 +1,6 @@
+// play-check --do on any save with the excavator: driven off, then home; if not, which of returnVehicleHome's questions says no
+getStuckInSnow = async () => {}; isRaining = () => false; const v = state.vehicles.find(q => /KX308/.test(q.name)), say = s => window.__notes.push('STEP ' + s), free = async () => { for (let i = 0; i < 600 && !keloIsFree(); i++) await wait(200); };
+await free(); say('at ' + [v.x, v.z] + ' off: ' + await driveVehicle(v, { x: 60, z: -104 }, 'Out for a drive')); await wait(1000); await free(); const bay = homeBayFor(v), type = vehicleTypeFor(v.name);
+say(JSON.stringify({ at: [v.x, v.z], bay, riding: state.riding, broken: v.broken, load: v.load, free: keloIsFree(), ready: typeof readyToOperate === 'function' && readyToOperate(v.name, v, { quiet: true }), there: typeof canDriveThere === 'function' && bay && canDriveThere(v, bay), mode: type.mode, returning: typeof returningVehicleHome === 'undefined' ? '-' : returningVehicleHome }));
+const N = []; if (typeof drvNote === 'function') { const d0 = drvNote; drvNote = function (w, e) { N.push(w + ' ' + String(JSON.stringify(e)).slice(0, 300)); return d0.apply(this, arguments); }; }
+const r = await returnVehicleHome(v); say('home: ' + r + ' at ' + [v.x, v.z] + ' | ' + N.slice(-8).join(' ; ')); return 'over';

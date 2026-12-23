@@ -23,7 +23,8 @@ const W = +(process.env.W || 1280), H = +(process.env.H || 720), AT = (process.e
     decideNextAction = async () => {}; tryActivity = async () => false; agendaTick = goalsTick = runAutonomousLifeTick = runFamiliarRoutineTick = agendaLifeTick = () => false; noticeNewPlaces = async () => false; freeQueue.length = 0;
     const cal = ensureCalendar(); cal.epoch -= ((+HOUR - worldNow().hour + 24) % 24) / 24 * WORLD_DAY_MS; applyTimeOfDay(); window.__nodraw = true; inSnow = () => false;
     const wait = ms => new Promise(q => setTimeout(q, ms)); buildWorkshop3D();
-    for (let i = 0, ok = 0; i < 60 && ok < 3; i++) { ok = keloIsFree() && !state.isPracticing && !state.isWalking && !state.riding ? ok + 1 : 0; await wait(200); }
+    let free = 0; for (let i = 0; i < 1500 && free < 5; i++) { free = keloIsFree() && !state.isPracticing && !state.isWalking && !state.riding ? free + 1 : 0; await wait(200); }
+    if (free < 5) throw new Error('never free: ' + state.moodTitle);   // (moved in the middle of a ride, the scooter was put down at his feet in the Workshop)
     const s = weldSetupState(), C = WELD_CONSUMABLES[PROC][PROC === 'tig' ? 'stainless' : 'steel'];
     ['A welding hood with an auto-darkening lens', 'A pair of leather welding gloves', ...C.map(c => c.ask)].forEach(n => { if (!state.toolInventory.includes(n)) state.toolInventory.push(n); });
     Object.assign(s, { cylinder: (C.find(c => /cylinder/.test(c.ask)) || { ask: 'A pure argon shielding gas cylinder' }).ask, wire: PROC === 'mig' ? C.find(c => /spool/.test(c.ask)).ask : s.wire, regulator: true, hoses: { gas: true, gun: true, clamp: true }, flow: 20, valveOpen: true, hoodAt: 'head', glovesAt: 'hands' });

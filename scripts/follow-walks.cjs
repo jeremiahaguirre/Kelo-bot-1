@@ -21,7 +21,8 @@ const [OUT, NAME, HOUR = '13', LEVEL = 'high'] = process.argv.slice(2), MOST = +
   const info = await page.evaluate(async ([W, HOUR]) => { window.__stepMs = 1000 / 30; window.__warp = true;
     decideNextAction = async () => {}; tryActivity = async () => false; agendaTick = goalsTick = runAutonomousLifeTick = runFamiliarRoutineTick = agendaLifeTick = () => false; noticeNewPlaces = async () => false; freeQueue.length = 0;
     const cal = ensureCalendar(); cal.epoch -= ((+HOUR - worldNow().hour + 24) % 24) / 24 * WORLD_DAY_MS; applyTimeOfDay(); inSnow = () => false; state.cameraMode = 'follow';
-    const wait = ms => new Promise(q => setTimeout(q, ms)); buildWorkshop3D(); for (let i = 0, ok = 0; i < 60 && ok < 3; i++) { ok = keloIsFree() && !state.isPracticing && !state.isWalking && !state.riding ? ok + 1 : 0; await wait(200); }
+    const wait = ms => new Promise(q => setTimeout(q, ms)); buildWorkshop3D(); let free = 0; for (let i = 0; i < 1500 && free < 5; i++) { free = keloIsFree() && !state.isPracticing && !state.isWalking && !state.riding ? free + 1 : 0; await wait(200); }
+    if (free < 5) throw new Error('never free: ' + state.moodTitle);   // (moved in the middle of a ride, the scooter was put down at his feet in the Workshop)
     const known = W.keys ? W.keys.filter(k => WORKSHOP_MACHINES[k]) : []; if (W.keys && known.length < 2) return 'keys: ' + Object.values(WORKSHOP_MACHINES).map(m => m.key + ' ' + (m.building || 'ws') + (m.floor || 1)).join(', ');
     const thing = () => {
       if (W.held === 'board') { const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.04, 0.2), new THREE.MeshStandardMaterial({ color: 0xb08a58, roughness: 0.8 }))); g.scale.setScalar(1.6); g.userData.realSize = true; g.userData.itemName = 'A long oak board'; return g; }

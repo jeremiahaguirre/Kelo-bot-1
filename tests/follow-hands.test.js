@@ -9,7 +9,7 @@ function faded(state, post = 0.24) {
     fcamFadeLook: 0, fcamOpened: new Map(), fcamFades: new Map(), begun: [], fcamView: { p: { x: 0, y: 2.4, z: 4 } }, camera: { fov: 56, aspect: 16 / 9 }, fcamPivot: { x: 0, y: 1.9, z: 0 }, fcamFadeable: () => true, fcamFadeEnd() {} });
   // (a post 0.12 thick, upright, at x 0.24 and z 2: the ray's way across that depth says whether it is met)
   ctx.keloGroup = { position: { x: 0, y: 0, z: 0 } };
-  vm.runInContext(`var fcamNear = [{ o: 'post', solid: true, box: [${post} - 0.06, 0, 1.94, ${post} + 0.06, 4, 2.06] }], fcamMeshHit = (c, P, d, lo, hi) => { const t = (2 - P.z) / d.z, x = P.x + d.x * t; return t > lo && t < hi && Math.abs(x - ${post}) < 0.06 ? t : Infinity; }, fcamFadeStart = o => { begun.push(o); };\n` + src.slice(a, b), ctx);
+  vm.runInContext(`var fcamFadeKin = () => null, fcamNear = [{ o: 'post', solid: true, box: [${post} - 0.06, 0, 1.94, ${post} + 0.06, 4, 2.06] }], fcamMeshHit = (c, P, d, lo, hi) => { const t = (2 - P.z) / d.z, x = P.x + d.x * t; return t > lo && t < hi && Math.abs(x - ${post}) < 0.06 ? t : Infinity; }, fcamFadeStart = o => { begun.push(o); };\n` + src.slice(src.indexOf('function fcamFadeKeep('), src.indexOf('function fcamFadeEnd(')) + src.slice(a, b), ctx);
   vm.runInContext('fcamFadeStep({ x: 0, y: 1.9, z: 0 }, 0.016)', ctx); return Array.from(ctx.begun);
 }
 test('a post before his hands fades while he works, and not while he only walks by', () => {
@@ -38,4 +38,14 @@ test('BUG-333: while he welds the view stands at his side, not behind his back; 
   const i = src.indexOf('const FCAM_WORK_SIDE'), side = (rig, isWalking = false) => vm.runInNewContext(src.slice(i, src.indexOf('\n', src.indexOf('function fcamWorkSide'))) + '; fcamWorkSide()', { weldRig: rig, state: { isWalking } });
   assert.ok(side({ active: true, arc: true }) > 0.7); assert.ok(side({ active: true, pose: { kind: 'weld' } }) > 0.7); assert.ok(side({ active: true, grinding: true }) > 0.7);
   assert.equal(side({ active: true, pose: { kind: 'reach' } }), 0); assert.equal(side({ active: true, arc: true }, true), 0); assert.equal(side({ active: false, arc: true }), 0);
+});
+
+test('a thing fades as a whole or not at all: every mesh of a parked scooter with its stem, and what never fades is left alone', () => {
+  const THREE = require('../node_modules/three'), mesh = n => { const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial()); m.name = n; return m; };
+  const scooter = new THREE.Group(), stem = mesh('stem'), bar = mesh('bar'), off = mesh('hidden'), table = mesh('table'), post = mesh('post'); off.visible = false; scooter.add(stem, bar, off);
+  const begun = [], ctx = vm.createContext({ THREE, Object, Map, vehicleMeshes: { v1: scooter }, weldFadeThing: o => (o === table ? [] : null), fcamFades: new Map(), fcamFadeable: () => true, FCAM_FADE_HOLD_S: 0.4 });
+  vm.runInContext(src.slice(src.indexOf('// A machine\'s look (js/machinelooks.js)'), src.indexOf('function fcamFadeEnd(')) + 'var fcamFadeStart = o => { fcamFades.set(o, { ready: true, k: 0, hold: 0.4 }); }; globalThis.keep = fcamFadeKeep;', ctx);
+  ctx.keep(stem, 1); begun.push(...[...ctx.fcamFades.keys()].map(o => o.name)); assert.deepEqual(begun, ['stem', 'bar']);
+  ctx.fcamFades.get(bar).hold = 0; ctx.keep(stem, 2); assert.equal(ctx.fcamFades.get(bar).hold, 0.4, 'held together');
+  assert.equal(ctx.keep(table, 3), 0); assert.ok(!ctx.fcamFades.has(table)); assert.equal(ctx.keep(post, 4), 1); assert.ok(ctx.fcamFades.has(post));
 });

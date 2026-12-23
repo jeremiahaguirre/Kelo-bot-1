@@ -268,6 +268,23 @@ function buildWeldingStudio3D() {
 
 // Every frame: the shop lights follow the daylight; the arc flare flickers while the arc light is on.
 // This runs after his pose is final for the frame, so the welding rig (js/welding.js) updates here too.
+// What of the welding bay fades together in Follow (js/followcam.js fcamFadeThing). Its parts hang in a few flat groups, so they are told apart by where they are,
+// studio-local [x0, x1, y1, z0, z1]: the table with vise, tools, torch and work never fades, he works there; the welder's cart goes with bottle, regulator and hoses
+const WELD_FADE = { table: [-1.35, 1.32, 2.6, -0.95, 0.95], cart: [1.32, 2.3, 3.0, -1.1, 0.95] };
+function weldFadeThing(o) {
+      if (!weldStudio) return null;
+      const G = [weldStudio.group, typeof weldRig !== 'undefined' ? weldRig.group : null, typeof benchWorkpiece !== 'undefined' ? benchWorkpiece : null];
+      let crane = null, mine = false;
+      for (let p = o; p; p = p.parent) { if (/^weldGlove/.test(p.name)) return []; if (p.name === 'weldCrane') crane = p; if (G.includes(p)) mine = true; }
+      if (crane) return fcamFadeAll([crane]);
+      const cables = typeof weldRig !== 'undefined' ? Object.values(weldRig.cables || {}).map(c => c.mesh) : [], b = new THREE.Box3(), c = new THREE.Vector3();
+      if (!mine) return null;
+      const at = q => { b.setFromObject(q).getCenter(c); c.x -= WELD_STUDIO.x; c.y -= weldStudio.gy; c.z -= WELD_STUDIO.z; return n => c.x > n[0] && c.x < n[1] && c.y > 0.08 && c.y < n[2] && c.z > n[3] && c.z < n[4]; };
+      const cart = q => cables.includes(q) || at(q)(WELD_FADE.cart);
+      if (cart(o)) return fcamFadeAll(G.filter((g, i) => g && !G.slice(0, i).includes(g)), cart);
+      return at(o)(WELD_FADE.table) ? [] : null;
+    }
+
 function updateWeldingStudio(t) {
       if (!weldStudio) return;
       const dark = typeof skyDarkness === 'function' ? skyDarkness() : 0;

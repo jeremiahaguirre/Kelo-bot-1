@@ -30,6 +30,41 @@ const EL_SPOT = { blanks: [-0.66, 0.43], acrylic: [-0.42, 0.43], board: [0, 0.47
 const EL_DESK = { laptop: [-0.06, 0.19], laptopUse: [-0.06, 0.4], prog: [0.3, 0.21], clip: [0.31, 0.32] };
 const EL_STAND_Z = 0.8;
 // Game time (js/worldclock.js: 1 game min = 30 real s); n game minutes in real ms
+// What he says at a step that has only a title: the words of the step before stayed on the card (the elevator's at the line, the solder's at the laser)
+const EL_WORDS = {
+  'Laying the board under the microscope': 'Right under the lens, flat on the mat.',
+  'Taking the board': 'On to the next machine with it.',
+  'Taking it to the test bench': 'Now let us see if it works.',
+  'Setting it in the test cradle': 'Clips on, then power.',
+  'Getting a full reel of parts from the shelving': 'The placer needs a full reel first.',
+  'Taking a full reel of parts off the shelving': 'This one: ten thousand little resistors.',
+  'Taking the reel to the placer': 'It goes in the empty place in the feeder.',
+  'Laying the blank in the mill': 'Copper side up, square to the edge.',
+  'Taking the board off the mill': 'Clean traces, all of them.',
+  'Laying the acrylic in the laser cutter': 'Flat on the grid, then the lid shut.',
+  'Taking the board off the end of the line': 'Still a little warm.',
+  'Laying the board on the AOI\'s table': 'Face up, so the cameras see every joint.',
+  'Pushing the shutter up': 'Paste next.',
+  'Taking the board out of the AOI': 'Seen from every side now.',
+  'Laying the board in the solder machine': 'The big pins get soldered from below.',
+  'The board into the enclosure': 'It has to sit on all four posts.',
+  'Fitting the front panel': 'A snug fit.',
+  'Pulling the laptop over': 'Design first, then the board.',
+  'Opening the laptop': 'Where was I?',
+  'Shutting the laptop': 'The plan is done.',
+  'Pushing the laptop back': 'I need the room on the mat.',
+  'Taking a copper-clad blank from the bench': 'One blank board, copper on both sides.',
+  'Taking a copper-clad blank': 'One blank board, copper on both sides.',
+  'Taking an acrylic offcut from the bench': 'This piece is big enough.',
+  'Taking an acrylic offcut for the front panel': 'This piece is big enough for the front.',
+  'Laying the board on the bench': 'It waits here for its case.',
+  'Laying the front panel on the bench': 'Next to the board, so nothing gets lost.',
+  'Setting the enclosure down': 'Now everything goes together.',
+  'Back for the board': 'It should be done by now.',
+  'Laying the board on the line\'s first belt': 'In at this end, finished at the other.',
+  'Hanging the reel in the placer\'s feeder': 'Click. Now it can pick from it.',
+};
+function elSay(ctx, title) { ctx.say(title, EL_WORDS[title]); }
 function elGameMin(n) { return typeof worldHoursMs === 'function' ? worldHoursMs(n / 60) : n * 30000; }
 // The bench itself: its feet on the floor, all above its legs' sliding tubes at EL_TOP. what: the instruments on it,
 // [name, x, height over the mat, z, turn], metres
@@ -170,7 +205,7 @@ async function elScopeCheck(ctx0, b, flagged) {
       model.attach(b); b.rotation.set(0, 0, 0);
       b.position.set(EL_SCOPE.work[0], EL_TOP, EL_SCOPE.work[1]);
       b.updateMatrixWorld(true);
-      ctx.say('Laying the board under the microscope');
+      elSay(ctx, 'Laying the board under the microscope');
       await wshPut(b);
       await elStrap(ctx, true);
       const knob = s => wshWorld(model, s * 0.088, EL_TOP + 0.496, EL_SCOPE.z * WSH_U + 0.432);
@@ -187,7 +222,7 @@ async function elScopeCheck(ctx0, b, flagged) {
       const free = wshHands(() => ({ l: knob(-1), r: knob(1) }));
       try { await machineStep(ctx, 'Checking the joints under the microscope', elGameMin(1), null, flagged ? 'Flat now, and shiny on both ends.' : 'Shiny little hills of solder, every one.'); } finally { free(); }
       await elStrap(ctx, false);
-      ctx.say('Taking the board');
+      elSay(ctx, 'Taking the board');
       await wshTake(b);
       return true;
     }
@@ -205,14 +240,14 @@ async function elTestIt(ctx0, box, gadget) {
       const model = typeof wsModels !== 'undefined' && wsModels.testbench, def = WORKSHOP_MACHINES.testbench;
       if (!model || !def || !ctx0.walk || !box) return false;
       const ctx = { ...ctx0, def, model };
-      ctx.say('Taking it to the test bench');
+      elSay(ctx, 'Taking it to the test bench');
       if (!(await wshTake(box))) return false;
       await elBackToStand(ctx);
       // (the last job's gadget went into his things when it was finished: this one takes its place)
       model.children.filter(c => c.userData && c.userData.elBox && c !== box).forEach(c => model.remove(c));
       model.attach(box); box.rotation.set(0, 0, 0);
       box.position.set(EL_TEST.seat[0], EL_TOP + EL_TEST.seat[1], EL_TEST.seat[2]); box.updateMatrixWorld(true);
-      ctx.say('Setting it in the test cradle');
+      elSay(ctx, 'Setting it in the test cradle');
       await wshPut(box);
       await elStrap(ctx, true);
       const free = wshHands(() => ({ l: box.localToWorld(new THREE.Vector3(EL_BOX.w / 2, EL_BOX.h * 0.6, 0)), r: wshWorld(model, EL_TEST.knob[0], EL_TOP + EL_TEST.knob[1], EL_TEST.knob[2]) }));
@@ -420,21 +455,28 @@ async function elBackToStand(ctx) {
       await ctx.walk(s.x, s.z);
       if (ctx.face) ctx.face(def.at.x, def.at.z);
     }
+// A step back from a machine, his face to it: he turned right round and back again for 12 cm
+async function elStepBack(ctx, model, z) {
+      if (!ctx.walk || typeof indoorTrip === 'undefined' || !indoorTrip.active) return;
+      const s = elSpot(model, 0, z), ry = indoorTrip.rotY;
+      indoorTrip.faceFn = () => ry; indoorTrip.back = true;
+      try { await ctx.walk(s.x, s.z); } finally { indoorTrip.faceFn = null; indoorTrip.back = false; }
+    }
 // A full reel off the parts shelving into the placer's empty feeder place, the empty one's place shown empty until then
 async function elLoadReel(ctx0) {
       const shelf = wsModels.elparts, def = WORKSHOP_MACHINES.elparts, m = ctx0.model, u = m.userData;
       if (!shelf || !def || !ctx0.walk || u.reelIn || !shelf.userData.reel || !shelf.userData.reel.visible) return false;
       const ctx = { ...ctx0, def, model: shelf };
-      ctx.say('Getting a full reel of parts from the shelving');
+      elSay(ctx, 'Getting a full reel of parts from the shelving');
       await elBackToStand(ctx);
-      ctx.say('Taking a full reel of parts off the shelving');
+      elSay(ctx, 'Taking a full reel of parts off the shelving');
       if (!(await wshTake(shelf.userData.reel))) return false;
-      ctx.say('Taking the reel to the placer');
+      elSay(ctx, 'Taking the reel to the placer');
       await elBackToStand(ctx0);
       const reel = smtReel();
       reel.position.set(0.028 * SMT_U, 0.64 * SMT_U, u.d / 2 - 0.085 * SMT_U);
       m.add(reel); reel.updateMatrixWorld(true);
-      ctx0.say('Hanging the reel in the placer\'s feeder');
+      elSay(ctx0, 'Hanging the reel in the placer\'s feeder');
       await wshPut(reel);
       u.reelIn = true;
       if (typeof liftPartsUse === 'function') liftPartsUse();
@@ -575,12 +617,12 @@ async function elDesign(ctx, bench, gadget) {
       await elWalkTo(ctx, bench, D.laptopUse[0], EL_STAND_Z, D.laptopUse[0], 0);
       // his hands on its two sides, sliding it over the mat to him (and back at the end)
       const slide = async (z0, z1, title) => {
-        ctx.say(title);
+        elSay(ctx, title);
         const free = wshHands(() => ({ l: wshWorld(lap, -0.238, 0.012, 0.03), r: wshWorld(lap, 0.238, 0.012, 0.03) }));
         try { await ctx.wait(500); await ctx.animate(1400, k => { lap.position.z = z0 + (z1 - z0) * ease(k); }); await ctx.wait(250); } finally { free(); }
       };
       const lidTo = async (a, title) => {
-        ctx.say(title);
+        elSay(ctx, title);
         const free = wshHands(() => ({ l: wshWorld(lap, -0.2, 0.012, 0.12), r: elNodeWorld(lap, 'lid_edge') }));
         const a0 = lid.rotation.x;
         try { await ctx.wait(400); await ctx.animate(1100, k => { lid.rotation.x = a0 + (a - a0) * ease(k); }); await ctx.wait(200); } finally { free(); }
@@ -689,11 +731,11 @@ async function elFlash(ctx, bench, box) {
 // From a stack on the bench into his hands (the blanks or the acrylic offcuts)
 async function elTakeFromStack(ctx, stack, title) {
       const bench = ctx.model;
-      ctx.say(title);
+      elSay(ctx, title);
       const S = bench.userData.stacks && bench.userData.stacks[stack];
       const top = S ? await placeStackReady(ctx, S, stack === 'sheets' ? 'New acrylic onto the bench' : 'New blanks onto the bench', () => elBackToStand(ctx)) : elStackTop(bench.userData[stack]);
       if (!top) return false;
-      ctx.say(title);
+      elSay(ctx, title);
       const ok = await wshTake(top);
       if (ok && carriedObject) carriedObject.userData.elStock = stack;
       return ok;
@@ -704,7 +746,7 @@ const EL_ON_BENCH = { board: null, panel: null, box: null, out: null };
 async function elSetOnBench(ctx, spot, title, obj = null) {
       const bench = ctx.model;
       const piece = obj || (spot === 'board' ? elFindBoard() : null);
-      if (title) ctx.say(title);
+      if (title) elSay(ctx, title);
       if (!piece) { if (wshHolding()) await wshLetGo(); return null; }
       bench.attach(piece);
       piece.rotation.set(0, 0, 0);
@@ -744,7 +786,7 @@ async function pcbMillStep(ctx) {
       let b = elFindBoard();
       if (b && b.parent !== m) b = null;
       if (!b) {
-        ctx.say('Laying the blank in the mill');
+        elSay(ctx, 'Laying the blank in the mill');
         await smtOpen(ctx, hood, 0, 1);
         b = elNewBoard();
         b.position.set(0, u.plate.y, u.plate.z);
@@ -767,7 +809,7 @@ async function elMillTake(ctx, b) {
       const u = ctx.model.userData, hood = SMT_SET.pcbmill(u);
       smtMove(u.gantry); smtMove(u.head);
       elBoardStage(b, { milled: true });
-      ctx.say('Taking the board off the mill');
+      elSay(ctx, 'Taking the board off the mill');
       await smtOpen(ctx, hood, 0, 1);
       await wshTake(b);
       // (the hood comes down by itself on its dampers behind his hands: he has the board in them)
@@ -783,7 +825,7 @@ async function laserStep(ctx, name, { w = 0.19, d = 0.06 } = {}) {
       const at = { x: 0, y: u.plate.y, z: u.plate.z };
       const sheet = elStockPiece('sheets', 0.24, 0.16);
       sheet.position.set(at.x, at.y, at.z);
-      ctx.say('Laying the acrylic in the laser cutter');
+      elSay(ctx, 'Laying the acrylic in the laser cutter');
       await lidTo(0, 1);
       m.add(sheet);
       if (wshHolding()) await wshPut(sheet); else sheet.visible = true;
@@ -800,7 +842,7 @@ async function laserStep(ctx, name, { w = 0.19, d = 0.06 } = {}) {
         return { seg, full, x0, z0, x1, z1 };
       });
       // (a small step back first: right at the machine the grip is above his shoulders, his elbows were up at his ears)
-      await elWalkTo(ctx, m, 0, smtSize('laser').d / 2 + SMT_STAND + 0.2);
+      await elStepBack(ctx, m, smtSize('laser').d / 2 + SMT_STAND + 0.2);
       // while it cuts: his hands on the shut lid's grip, watching through it. About 4 game min (JOB_TIMES 'laser.cut'; the
       // laser job's own WS_CYCLES.laser cycle takes over there)
       const watch = wshHands(() => { const l = smtMark(m, 'handle', -0.09), r = smtMark(m, 'handle', 0.09); return l && r ? wshPair(l, r) : null; });
@@ -840,7 +882,7 @@ async function laserStep(ctx, name, { w = 0.19, d = 0.06 } = {}) {
 // Collecting an unattended cycle (js/machines.js wsCollectCycle, plan.collect): the board off the mill into his
 // hands, or the placer finishing and the board riding to its out-feed
 async function elCollect(ctx, title, at, rec = null) {
-      ctx.say(title);
+      elSay(ctx, title);
       let b = elFindBoard();
       if (at === 'pcbmill') {
         if (b) await elMillTake(ctx, b);
@@ -900,7 +942,7 @@ const EL_EXIT = u => [u.w / 2 + 0.19 * SMT_U + 0.10, u.d / 2 + 0.10], EL_FEED = 
 async function elTakeFromExit(ctx0, b) {
       const m = wsModels.reflow; if (!m || !b) return false;
       const ctx = { ...ctx0, model: m, def: WORKSHOP_MACHINES.reflow }, u = m.userData, [x, z] = EL_EXIT(u);
-      ctx.say('Taking the board off the end of the line');
+      elSay(ctx, 'Taking the board off the end of the line');
       await elWalkTo(ctx, m, x, z, x, u.railZ);
       return wshTake(b);
     }
@@ -1012,12 +1054,12 @@ registerWorkshopMachine({
             m.attach(b); b.rotation.set(0, 0, 0);
             elBoardStage(b, { milled: true });
             b.position.set(fx, u.railY, u.railZ); b.updateMatrixWorld(true);
-            ctx.say('Laying the board on the line\'s first belt');
+            elSay(ctx, 'Laying the board on the line\'s first belt');
             await wshPut(b);
           }
           await elBackToStand(ctx);
           useWorkshopSupply('solderPaste', 1, 'Paste printing');
-          ctx.say('Pushing the shutter up');
+          elSay(ctx, 'Pushing the shutter up');
           await smtOpen(ctx, SMT_SET.paste(u), 0, 1);
           {
             const at = s => smtMark(m, 'paste', s * 0.06), free = wshHands(() => { const l = at(-1), r = at(1); return l && r ? wshPair(l, r) : null; });
@@ -1080,7 +1122,7 @@ registerWorkshopMachine({
           m.attach(b); b.rotation.set(0, 0, 0);
           b.position.set(0, 0.994 * SMT_U, 0.46 * SMT_U); b.updateMatrixWorld(true);
           u.table.attach(b);
-          ctx.say('Laying the board on the AOI\'s table');
+          elSay(ctx, 'Laying the board on the AOI\'s table');
           await wshPut(b);
           await slide(1, 0);
           await smtOpen(ctx, door, 1, 0);
@@ -1092,7 +1134,7 @@ registerWorkshopMachine({
           wsGlowSet(u.ring, 0); smtMove(u.cam);
           await smtOpen(ctx, door, 0, 1);
           await slide(0, 1);
-          ctx.say('Taking the board out of the AOI');
+          elSay(ctx, 'Taking the board out of the AOI');
           await wshTake(b);
           await slide(1, 0);
           await ctx.animate(700, k => door(1 - k));
@@ -1111,7 +1153,7 @@ registerWorkshopMachine({
           if (u.lid && u.lid.rotation.x > EL_SOLDER.open + 0.01 && !wshHolding()) await elSolderLid(ctx, true);
           m.attach(b); b.rotation.set(0, 0, 0);
           b.position.set(...EL_SOLDER.board); b.updateMatrixWorld(true);
-          ctx.say('Laying the board in the solder machine');
+          elSay(ctx, 'Laying the board in the solder machine');
           await wshPut(b);
           await elSolderLid(ctx, false);
           try {
@@ -1188,7 +1230,7 @@ registerWorkshopMachine({
           }
           // the board into the enclosure
           if (b) {
-            ctx.say('The board into the enclosure');
+            elSay(ctx, 'The board into the enclosure');
             await wshTake(b);
             box.attach(b); b.rotation.set(0, 0, 0);
             b.position.set(0, EL_BOX.t + 0.006, 0);
@@ -1197,7 +1239,7 @@ registerWorkshopMachine({
           }
           // the front panel onto its front
           if (panel) {
-            ctx.say('Fitting the front panel');
+            elSay(ctx, 'Fitting the front panel');
             await wshTake(panel);
             box.attach(panel);
             panel.rotation.set(-Math.PI / 2, 0, 0);
@@ -1225,7 +1267,7 @@ registerWorkshopMachine({
           return true;
         } }
       ],
-      collect: (ctx, title, rec) => rec && rec.stopKey === 'encbench' ? (ctx.say(title), elEncTakeOff(ctx, sla)) : elCollect(ctx, title, rec && rec.stopKey, rec),
+      collect: (ctx, title, rec) => rec && rec.stopKey === 'encbench' ? (elSay(ctx, title), elEncTakeOff(ctx, sla)) : elCollect(ctx, title, rec && rec.stopKey, rec),
       cleanup: wshLetGo,
       finish: () => { addMadeThing(gadget.name, 'electronics line', { gadget: true, emoji: gadget.emoji }); machineSkill(key, 8); }
     };

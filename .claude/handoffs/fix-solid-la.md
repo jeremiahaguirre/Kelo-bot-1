@@ -22,6 +22,7 @@ Next, in order (coordinator)
 3. Yard: he stands 1.2 s against a door frame at 48.6,-112 (9 cm).
 
 Open
+- Skins #9 (fix/skins) changes laTopMeshes in js/lashops.js; we do not touch it: leave it alone, and keep theirs if git asks when the two meet.
 - "Herd out" ends after about 312 s with "moving the whole herd", on main as well.
 - The game's own view in the LA lift looks at the shut doors from outside the car (lift-shots.cjs, 0-game-view); main not looked at.
 

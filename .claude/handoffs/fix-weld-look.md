@@ -1,13 +1,17 @@
 # fix/weld-look2 (Workshop work #28; follow GEMINI.md section 3 Blender rules and 4.5 owners)
 
-State 2026-12-23 20:00 UTC: trial/eightyfourth 5082080 merged in (40c4646). Jeremiah on the three clips: "Welding looks right" (the look; going live is his own yes). NOTHING visible in the welding changes from here without showing him.
-Done: BUG-332 (the crane's post passed 0.4 u before the lens: js/followcam.js fcamCloseBy), BUG-333 (js/welding.js weldEyesOn, weldHoodDown; arc, light, smoke in js/weldlook.js; bay lamp on while he works, js/weldstudio.js), his near hand on the table (WELD_REST_HAND), things fade as a whole (fcamFadeThing, weldFadeThing), Follow at his side while he welds (FCAM_WORK_SIDE).
-Measured on 40c4646: 59 affected test files pass; checker l10 / l16 2.1 / 1.7 s in things (trial 2.2 / 2.0 by Solid world #10); real electronics job (scripts/follow-walks.cjs job, 9000 pictures, to step 11 of 12): never inside a closed machine, close to his head only on stairs, at the door and in the lift. NOT run here: full gates, web build, smoke.
-Frame time, my code (6a18b05) against trial fef730f, cheaper quarter of each round: Low day +0.7, +0.6, -0.5 %; High day -2.3, -1.1 %; Low evening +0.4 %.  High evening +0.2 and +2.8 % (the second scattered, pairs 8.0 +-3.8 %; set up by this branch's own script; the old one needs over 15 minutes for that scene).
-Rulers: scripts/weld-perf-rounds.sh <A> <B> [rounds] [pairs] [level] [process] [hour]; numbers from before 2c1157c are void (controls.update() moved the eye after it was put down, the two sites saw different things). scripts/follow-walks.cjs: a machine's box alone is not "inside" (the air beside a signal lamp counted).
-Open
-1. The MIG gun is 8.5 cm in his chest while he plugs in its lead (he at 52.35,-23.62, js/welding.js step 5): a pose, so Jeremiah sees it first. Thighs 5 cm in the pallet at (47.83,-20.53); s32 at (52.35,-24.6) 5 cm at the front spot.
-2. Points 7 to 9 of #27 below: carried part 23 to 30 cm, weldRig.loose, the work clamp's step, BUG-227. The white count through his Eyes, live.
+State 2026-12-23 23:30 UTC: code 6c528073, trial/eightythird 234874d3 merged in. Gates: full gates still running when this was written. Jeremiah on the three clips: "Welding looks right" (the look; going live is his own yes). NOTHING visible in the welding changes from here without showing him; the one change since is the MIG gun below (coordinator: cure it), before/after in fix-weld-look/gun-before-after.jpg.
+Done: BUG-332 (the crane's post passed 0.4 u before the lens: js/followcam.js fcamCloseBy), BUG-333 (js/welding.js weldEyesOn, weldHoodDown; js/weldlook.js; bay lamp on while he works, js/weldstudio.js), his near hand on the table (WELD_REST_HAND), things fade as a whole (fcamFadeThing, weldFadeThing), Follow at his side while he welds (FCAM_WORK_SIDE).
+- BUG-424 (43f849c2, joined): what his hands are on and what stands before him in his reach never fades for his hands (fcamWorksWith); what faded stays so 1.2 s. scripts/fade-blinks.cjs cook|gouge|weld: lathe 16 blinks at his hands -> 0. The pan's 39 blinks were never seen here.
+- BUG-352: the lens was never inside the AOI; its shell faded and its inside stood there solid. A machine fades as one thing (fcamFadeMachine), the one he works at only where it hides his head (fcamHisMachine), floor 2 is a known room ('workshop2'). Played with the finder's replay on factory-line5 merged with this: lens within 1.8 of him 32 of 107 samples, before 44 of 94; one short moment right behind his head as he sets off is left.
+- The MIG gun from its hook to the table: held across in front of him (weldGunCarried, WELD_GUN_CARRY). Checker l10 / l16: 0.7 / 0.7 s in things (trial 2.2 / 2.0).
+Frame time, the welding code (6a18b05) against trial fef730f, level fast and high, cheaper quarter of each round: fast day +0.7, +0.6, -0.5 %; high day -2.3, -1.1 %; fast evening +0.4 %; high evening +0.2, +2.8 % (the second scattered, pairs 8.0 +-3.8 %). BUG-352 and BUG-424 are newer than these numbers: not measured.
+Rulers: scripts/weld-perf-rounds.sh <A> <B> [rounds] [pairs] [level] [process] [hour]; numbers from before 2c1157c are void (controls.update() moved the eye after it was put down). scripts/follow-walks.cjs: a machine's box alone is not "inside".
+Open, in this order
+1. BUG-358 (Electronics floor #18): let fcamWorkSide() (js/followcam.js) also read a side that a step of js/electronics.js sets, so his back does not hide the board.
+2. He squats when he lays the gun on the table (head down to 1.33 of 1.82), before my change just as much.
+3. Thighs 5 cm in the pallet at (47.83,-20.53); s32 at (52.35,-24.6) 5 cm at the front spot.
+4. Points 7 to 9 of #27 below: carried part 23 to 30 cm, weldRig.loose, the work clamp's step, BUG-227. The white count through his Eyes, live. An old save with money in the wallet through a weld.
 
 # fix/weld-look (Workshop work #27)
 

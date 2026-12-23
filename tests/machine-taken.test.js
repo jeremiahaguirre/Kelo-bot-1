@@ -17,6 +17,6 @@ it('the printer runs, or its part waits in it: the next job waits, once, and goe
     machineKnown = known; missingSupplies = miss; return JSON.stringify(out); })()`));
   assert.equal(r.running, 'waiting'); assert.equal(r.again, 'waiting'); assert.equal(r.done, 'waiting');
   assert.deepEqual(r.queue, [['mjf', 'pedal']], 'only what somebody asked for once is kept in the queue');
-  assert.match(r.says, /still has a? ?nylon bracket in it, about/); assert.match(r.says2, /done and waiting/);
+  assert.match(r.says, /still has the nylon bracket in it, about/); assert.match(r.says2, /done and waiting/);
   assert.equal(r.pickBusy, false); assert.deepEqual(r.atStation, [false, true]); assert.equal(r.ready, true); assert.equal(r.next, 'mjf');
 });

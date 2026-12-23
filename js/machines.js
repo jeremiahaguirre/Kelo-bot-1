@@ -968,9 +968,9 @@ async function runMachineJob(key, job = {}, originLabel = 'In the Workshop', aga
       if (!again && wsGoingWaits()) { const g = wsGoingWaits(); doWhenFree(() => wsGoOn(g), { key: 'ws-go-on:' + g.id }); return false; }
       const taken = again ? null : wsMachineTaken(key);
       if (taken) {
-        const left = wsCycleLeft(taken), what = plainItem(taken.product || 'a part').toLowerCase();
+        const left = wsCycleLeft(taken), what = plainItem(taken.product || 'a part');
         if (WS_ASKED_ONCE.has(originLabel)) workshopQueueJob(key, job);
-        state.speechBubble = clipSaid(`The ${def.name} still has ${what} in it${left > 0 ? `, about ${wsGameTime(left)} to go` : ', done and waiting for me'}. The next job goes in after that.`, 380);
+        state.speechBubble = clipSaid(`The ${def.name} still has the ${what} in it${left > 0 ? `, about ${wsGameTime(left)} to go` : ', done and waiting for me'}. The next job goes in after that.`, 380);
         renderAllUI();
         return 'waiting';
       }

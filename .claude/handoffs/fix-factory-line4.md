@@ -7,7 +7,7 @@ Branch fix/factory-line4, Electronics floor #10 (after #9), on fix/factory-line3
 - Laser: hose in one piece from the filter up through a notch in the stand into the machine's socket. Mill: hood on a seal, its sides past the case; the arm runs along two rails (x), the head on it (z). Printer: squeegees on rails, the stencil in clamps. Oven: lid on a seal, the back hood fixed, two exhausts into one duct at 2.56 m out through the north wall over the windows.
 - Held together: tests/machine-attach.js (the copy of fix/machine-looks; fix/vehicle-looks' wins at the join), used in tests/smt-line.test.js: no loose part in all seven files.
 - Look at them: `NODE_PATH=$(npm root -g) node scripts/smt-views.cjs _site <outDir> [keys]` (CAMS, SIZE, NIGHT=1, OPEN=1).
-- Sheet: .claude/handoffs/fix-factory-line4/sheet-1-before-after.jpg, sent to the coordinator for Jeremiah.
+- Sheet: .claude/handoffs/fix-factory-line4/sheet-1-before-after.jpg, shown to Jeremiah; his answer through the coordinator, 2026-12-23: "Yes", they look right. The look only: do NOT change it any more; going live is a separate yes after the big update.
 - Live, the whole board job: finished, 0 jumps, 0 page errors. That run was before the last changes (BUG-309, the floor boxes); after them the laser job alone was run live: no step over 8 cm, 0 page errors.
 - BUG-309: the laser's lid was opened with lidTo(-1.05, 900), an angle and a time, where lidTo takes from and to: it spun, his hands after its grip (109 cm). Now lidTo(0, 1).
 - Leads and air lines end in boxes on the floor; those behind the machines are SMT_LEADS (js/electronicsline.js), circles he walks round (def.leads, machineCircles in js/workshopbuilding.js).

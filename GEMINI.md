@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 06:21 UTC: fix/solid-world2 d5568863 READY and in trial/eightythird bcc19d17 (full gates and the touch count running): BUG-278 cured; the laser cutter's 246.9 s were its cut line drawn 62 cm too high, now 0; Workshop on High with c1e9b1f9 +2.4 / +0.6 % (both orders) against main. Next there: BUG-280, his arms.
+
 - 2026-12-23 06:19 UTC: fix/farm-meadow 326e966 READY for new farms and farms already in the east (3517 of 3517, smoke, old saves at home, in LA and with a farm; in things 0.0 s, main 117.4 s), in trial/eightythird 727bede2. Unverified: one whole new farm from survey to harvest in one go, a graphics card. Part C (old mountain farms move on loading) under way there.
 
 - 2026-12-23 06:11 UTC LIVE: main 58f2e90c (BUG-273). Gates on the merge commit: 3119 of 3119, both builds, smoke, old save. The website's index.html, kelo.c8c7313dbf.js and kelo-la.c21ad14760.js are byte for byte the tested ones.

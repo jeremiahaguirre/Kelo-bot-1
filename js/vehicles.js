@@ -942,6 +942,8 @@ function vehicleRideFrame(now) {
               rs.headPool.visible = false;
             }
           }
+        } else if (mode === 'water' && typeof tripOnTrailer === 'function' && tripOnTrailer(v)) {
+          // (on its trailer it lies as the trailer stands, js/trips.js tripFrame: it rocked there as if afloat)
         } else if (mode === 'water') {
           // Boats rock on the swell, pitch slightly with speed, and heel into turns
           m.rotation.order = 'YXZ';

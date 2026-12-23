@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 01:10 UTC: trial/sixtyseventh ae59a582 = trial/sixtysixth + fix/solid-world2 (first part) + fix/workshop-truck2 (BUG-206, 249, 250, 252, the fishing rod's holder). Each branch passed its own full gates (3266, 3286); on the join only the nearest 35 tests ran, the full gates come with the next branches. fix/solid-world2 stays off live until its frame time on High is within 3 % of main. Workshop work #24 done; Machine looks #1 runs in its place (LOOK-7).
+
 - 2026-12-23 00:55 UTC: Jeremiah: "I want the same attention to detail you are giving the skins to all machines and vehicles". Queued as LOOK-6 (vehicles) and LOOK-7 (machines) in .claude/tasks.md with the first look at all of them; they take the next two free slots. Found on the way: BUG-254 (parts in the air on three trucks, planer, mitre saw), BUG-255 (low-loader's tyres).
 - 2026-12-23 00:42 UTC fix/skins e815518: the nine flaws redone (sheet .claude/handoffs/fix-skins/nine-flaws-before-after.jpg on that branch, shown to Jeremiah), a test measures the face of all 30; open: Snow Rescue's fur, Surfer's necklace, small rims, the close look in motion, at night and on Low, last checks. Skins #8 goes on.
 - 2026-12-23 00:35 UTC Jeremiah approved the shape of the new shore, with one change: the area in their second red line becomes all gravel (PLANE-1 in tasks.md, plane-1-shore-gravel-area.png); Airplane #3 builds it. Solid moves #2: trees 5 of 5, 0 touches; garage hall doors become 4.4 x 4.6 m, heavy vehicles in and out being replayed.

@@ -1,10 +1,10 @@
 {
   "format": "kelo1-growth",
   "version": 1,
-  "updatedAt": "2026-12-23T14:01:47.231Z",
-  "runs": 93,
+  "updatedAt": "2026-12-23T23:14:40.982Z",
+  "runs": 94,
   "curiosities": [
-    "Biogeochemistry"
+    "Astrochemistry"
   ],
   "entries": [
     {
@@ -3265,6 +3265,43 @@
       },
       "shapeFrom": "Biochemistry",
       "nextCuriosity": "Biogeochemistry",
+      "coreMemory": null
+    },
+    {
+      "id": "dream-1798067680982",
+      "at": 1798067680982,
+      "brain": "procedural",
+      "topic": "Biogeochemistry",
+      "title": "Dreaming of Alchemy",
+      "text": "Dear Diary, while nobody was around I looked up \"Biogeochemistry\" and drifted from Biogeochemistry to Amateur chemistry to Alchemy. Alchemy is an ancient branch of natural philosophy, a philosophical and protoscientific tradition that was once practised in China, India, the Muslim world, and Europe. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "Biogeochemistry",
+          "url": "https://en.wikipedia.org/wiki/Biogeochemistry",
+          "extract": "Biogeochemistry is the scientific discipline that involves the study of the chemical, physical, geological, and biological processes and reactions that govern the composition of the natural environment. In particular, biogeochemistry is the study of biogeochemical cycles, the cyc"
+        },
+        {
+          "title": "Amateur chemistry",
+          "url": "https://en.wikipedia.org/wiki/Amateur_chemistry",
+          "extract": "Amateur chemistry or home chemistry is the pursuit of chemistry as a private hobby. Amateur chemistry is usually done with whatever chemicals are available at disposal at the privacy of one's home. It should not be confused with clandestine chemistry, which involves the illicit p"
+        },
+        {
+          "title": "Alchemy",
+          "url": "https://en.wikipedia.org/wiki/Alchemy",
+          "extract": "Alchemy is an ancient branch of natural philosophy, a philosophical and protoscientific tradition that was once practised in China, India, the Muslim world, and Europe. In its Western form, alchemy is first attested in pseudepigraphical texts written in Greco-Roman Egypt during t"
+        }
+      ],
+      "concept": {
+        "name": "Biogeochemistry Alchemy Rhythm",
+        "emoji": "🧩",
+        "definition": "The idea that biogeochemistry and alchemy share a hidden pattern.",
+        "builtFrom": [
+          "Biogeochemistry",
+          "Alchemy"
+        ]
+      },
+      "shapeFrom": "Alchemy",
+      "nextCuriosity": "Astrochemistry",
       "coreMemory": null
     }
   ]

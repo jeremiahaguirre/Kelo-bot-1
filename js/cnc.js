@@ -780,7 +780,9 @@ function routerPlan(def, job) {
         ctx.face(to.x, to.z);
         await turned(ctx);
         const L = V(), R = V(), ran = keloClock(), tap = q => 0.012 * Math.max(0, Math.sin(ran() / 1000 * 6 + q));
-        hands(() => ({ l: pt(0.08, 0.935 + tap(0), 0.08, L), r: pt(-0.08, 0.935 + tap(Math.PI), 0.08, R) }));
+        // (on the keys; the AltMill has none: one hand holds its touch screen by the edge, the other taps it)
+        if (key === 'altmill') hands(() => ({ l: pt(0.13, 1.06, 0.06, L), r: pt(-0.02, 1.07, 0.12 - tap(0), R) }));
+        else hands(() => ({ l: pt(0.08, 0.935 + tap(0), 0.08, L), r: pt(-0.08, 0.935 + tap(Math.PI), 0.08, R) }));
         await on(ctx);
       };
       // the sanding block along the part's near edge (rub back and forth), his left hand holding the part down beside it

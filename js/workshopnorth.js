@@ -1620,7 +1620,7 @@ function wnDeckCull(now) {
 // makes chips. Also the booth's exhaust out through the south wall, and the floor's lines round the saws
 const NORTH_WOOD_PORTS = {
   jointer: [0.15, 0.35, -0.32], planer: [0, 1.05, -0.36], tablesaw: [0.66, 0.35, -0.10], mitresaw: [0, 0.95, -0.42], woodbandsaw: [0.20, 0.55, -0.60],
-  routertable: [0, 0.97, -0.40], drillpress: [0.30, 0.95, -0.30], woodlathe: [0.45, 1.0, -0.46], sanders: [-0.50, 1.0, -0.46], altmill: [1.30, 0.60, -0.95]
+  routertable: [0, 0.97, -0.40], drillpress: [0.30, 0.95, -0.30], woodlathe: [0.45, 1.0, -0.46], sanders: [-0.50, 1.0, -0.46], altmill: [1.30, 2.05, -0.95]   // (its hose hangs on the gantry's boom: the drop ends at its gate over the gantry, not in the air at his knees)
 };
 const NORTH_WOOD_MAIN = { y: 5.5, x: 11.2, z: 1.2 };
 function northWoodDuctRuns() {

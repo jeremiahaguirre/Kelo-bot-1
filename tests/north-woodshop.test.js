@@ -97,7 +97,8 @@ describe('the woodshop on north floor 3', () => {
   it('dust collection: a pipe ends within 0.35 m of every machine that makes chips, over his head on the way', () => {
     ['jointer', 'planer', 'tablesaw', 'mitresaw', 'woodbandsaw', 'routertable', 'drillpress', 'woodlathe', 'sanders', 'altmill'].forEach(k => {
       const q = r.runs.find(x => x.key === k), m = by(k), [x, y, z] = q.pts[q.pts.length - 1];
-      assert.ok(Math.hypot(Math.max(m.minX - x, 0, x - m.maxX), Math.max(m.minZ - z, 0, z - m.maxZ)) < 0.35 * U && y < m.size.h + 0.3, `${k}: ${x.toFixed(2)}, ${y.toFixed(2)}, ${z.toFixed(2)}`);
+      const top = k === 'altmill' ? 1.88 * U : m.size.h;   // (its size is the table's: the hose hangs on the boom of its gantry, 1.88 m, tools/blender/workshop/machines/marks.json)
+      assert.ok(Math.hypot(Math.max(m.minX - x, 0, x - m.maxX), Math.max(m.minZ - z, 0, z - m.maxZ)) < 0.35 * U && y < top + 0.3, `${k}: ${x.toFixed(2)}, ${y.toFixed(2)}, ${z.toFixed(2)}`);
       q.pts.slice(0, -1).forEach(p => assert.ok(p[1] > 3 * U && p[1] < r.B.floors[3] - r.B.floors[2] - 0.45, `${k} main at ${p[1]}`));
       // (its drop stands in no column and in no other machine)
       r.cols.forEach(([cx, cz]) => assert.ok(Math.hypot(cx - x, cz - z) > 0.3, `${k} drop in a column`));

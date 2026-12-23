@@ -109,7 +109,8 @@ function manFootprint(me) {
 // (as deep as the last check looks, js/vehiclesolid.js VS_PAD, by 2 cm: in steps of 25 cm a plan began with a turn that
 // swung the bike's nose a centimetre into the tractor it stood against, and it was held there for good)
 const MAN_VEH_HIT = 1000, MAN_VEH_PAD = 0.2, MAN_VEH_FINE = 0.15;
-function manPoseHits(x, z, h, me, hard, others, fp) {
+// (known: vsKnown(v), asked once by who looks at many poses in one go)
+function manPoseHits(x, z, h, me, hard, others, fp, known = null) {
       const fx = Math.sin(h), fz = Math.cos(h), px = fz, pz = -fx;
       // (only the machines within reach of this pose: the planner asks this ~10^5 times a plan and every footprint
       // point tried every machine in the world, drvInBox was the top of the profile, a 37 s frame on the combine)
@@ -133,7 +134,7 @@ function manPoseHits(x, z, h, me, hard, others, fp) {
         for (const o of near) { const d = vsInto(M, { x: o.x, z: o.z, ux: Math.cos(o.a), uz: -Math.sin(o.a), hl: o.hl, hw: o.hw }, MAN_VEH_PAD); if (d > 0) n += MAN_VEH_HIT * (Math.ceil(d * 4) + Math.max(0, Math.ceil((d - MAN_VEH_FINE) * 50))); }
       } else for (const [a, b] of fp) { const X = x + fx * a + px * b, Z = z + fz * a + pz * b; for (const o of near) if (drvInBox(o, X, Z, 0.25)) { n += MAN_VEH_HIT; break; } }
       // (and what is drawn there: js/vehiclesolid.js, the same squares as the last check)
-      if (hard.near && fp.size) n += vsPoseHits(me.artic ? null : me.v, x, z, h, fp.size, me.half ? Math.max(0, fp.size.half - me.half) : 0);
+      if (hard.near && fp.size) n += vsPoseHits(me.artic ? null : me.v, x, z, h, fp.size, me.half ? Math.max(0, fp.size.half - me.half) : 0, known);
       return n;
     }
 // A pose near p where the whole machine stands clear (no footprint point on ground it can't use, in anything
@@ -256,8 +257,9 @@ function manPlanJob(s, goal, me, opts = {}, share = null) {
       };
       // (a machine parked a little over an edge may move off it: near the start a pose may touch no more than it did)
       const h0 = manPoseHits(s.x, s.z, s.h, me, hard, others, fp);
-      const half = manHalfway(s, me);
-      const deeper = manDeeper(s, me, fp), okPose = (x, z, h) => { const n = manPoseHits(x, z, h, me, hard, others, fp); return n === 0 || (n <= h0 && Math.hypot(x - s.x, z - s.z) < 3 && !(deeper && deeper(x, z, h))); };
+      let known = null;   // (what is drawn, looked up once a slice: it was a third of the search)
+      const half = manHalfway(s, me, () => known);
+      const deeper = manDeeper(s, me, fp), okPose = (x, z, h) => { const n = manPoseHits(x, z, h, me, hard, others, fp, known); return n === 0 || (n <= h0 && Math.hypot(x - s.x, z - s.z) < 3 && !(deeper && deeper(x, z, h))); };
       // (true once the search can begin)
       const prepare = until => {
         if (!distJob) {
@@ -300,11 +302,12 @@ function manPlanJob(s, goal, me, opts = {}, share = null) {
           if (sliceMs <= 0) return { done: false };
         }
         const s0 = performance.now();
+        known = typeof vsKnown === 'function' && hard.near ? vsKnown(me.artic ? null : me.v) : null;
         let more = false;
         while (hi.length && exp < (opts.maxExp || MAN_MAX_EXP)) {
           // (a cap on the search's own time as well; past it the search is given up and the driving falls back to
-          // its turn legs. Each call does at most sliceMs of it.)
-          if ((exp & 255) === 255) {
+          // its turn legs. Each call does at most sliceMs of it; looked at every 256 places it ran up to 0.7 s over with a truck)
+          if ((exp & 3) === 3) {
             const now = performance.now();
             if (manOverTime(spent + (now - s0), exp, opts.maxMs)) { timedOut = true; break; }
             if (now - s0 > sliceMs) { more = true; break; }
@@ -560,10 +563,10 @@ function manDeeper(s, me, fp) {
 // Between two poses that are looked at, the tail of a long truck swings a foot sideways, 8 u behind its middle: the wrecker's back corner
 // went into the Workshop's corner between two clear ones. So what is drawn is looked at half way as well (a few lookups where all is
 // clear). Null without the drawn squares
-function manHalfway(s, me) {
+function manHalfway(s, me, known = () => null) {
       if (typeof vsPoseHits !== 'function' || !vsReady()) return null;   // (short ones too: they turn tighter, BUG-272, a loaded forklift among trees)
       const size = { len: me.len, half: me.half, cx: me.cx || 0 }, v = me.artic ? null : me.v;
-      return (x, z, h) => Math.hypot(x - s.x, z - s.z) < 3 || vsPoseHits(v, x, z, h, size) === 0;
+      return (x, z, h) => Math.hypot(x - s.x, z - s.z) < 3 || vsPoseHits(v, x, z, h, size, 0, known()) === 0;
     }
 // How far it gets, steered along `route` as the plain driving steers it, before its body is further into the town than
 // it is now: units, Infinity if it stays out for `far`

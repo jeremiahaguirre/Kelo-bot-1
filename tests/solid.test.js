@@ -206,3 +206,14 @@ test('beside something at the height of his hands that arm gives way, the other 
   assert.deepStrictEqual(arms(0.6, 0.56, 1.8), [0, 0], 'knee-high'); assert.deepStrictEqual(arms(1.4, 1.2, 1.8), [0, 0], 'far off');
   assert.ok(Math.min(...arms(1.4, 0.56, 0)) > 0.9, 'turning');
 });
+test('a deck over low ground is no wall to his planner, a post on it is, and so is its side from below', () => {
+  const plan = post => {
+    const w = world('keloFloorAt = (x, z) => (Math.abs(x) <= 4 && z >= 1 && z <= 2.9 ? 0.2 : z > 1 ? -1.5 : 0);');
+    w.add(8, 0.15, 1.9, 0, 1.95, 0.125); if (post) w.add(0.4, 1, 0.4, 1, 2.2, 0.7); w.look(); w.put(0, -1);
+    for (let i = 0; i < 400; i++) w.ctx.solidYardFrame();
+    return w.ctx.worldObstacles.filter(o => o.drawn);
+  };
+  const on = l => l.filter(o => Math.abs(o.x) < 3.8 && o.z > 1.1 && o.z < 2.8);
+  assert.strictEqual(on(plan(false)).length, 0, 'the deck he walks on');
+  const l = on(plan(true)); assert.ok(l.length > 0 && l.every(o => Math.hypot(o.x - 1, o.z - 2.2) < 0.6), JSON.stringify(l));
+});

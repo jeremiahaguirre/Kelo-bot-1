@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 03:35 UTC: full gates on trial/seventysixth c5a30f8d done: 3487 of 3488 (only the broom, BUG-256 cure), both builds, smoke 161 models 0 errors, old save ok. fix/solid-world2 bdb95dfd: BUG-259 bed and sofa cured (measured, not seen yet), LA search for a way spread over frames (not measured in LA yet); clips workshop-walk.mp4 and outside-parked-truck.mp4 looked at in stills every 2 s: he stands in nothing. Touch checker 21 of 28 parts through.
+
 - 2026-12-23 03:28 UTC: Skins #9: hips (BUG-269, in the live game too), Black Hole's splinters, bunched capes and robes, hats through cab roofs cured; frame cost at most 2.6 % High, 2.5 % Low (software drawing); old save in each of the 30 skins ok; trial/seventyfifth merged, full gates running there. Two branches change js/animations.js now (fix/skins, fix/solid-world2): join with care.
 
 - 2026-12-23 03:27 UTC: fix/factory-line3 (Electronics floor #9) NOT READY: full tests on f46ad475 had 12 failures, both causes cured (those two files 19 of 19); trial/seventysixth joined (92f3c866), full gates on it to come; live runs passed (reloads, half-done board, tire job, old save); speed at seats 2 and 3 unsure (up to 9.5 % slower with a script that swings by 15 %), being measured again.

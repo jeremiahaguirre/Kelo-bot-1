@@ -1,0 +1,7 @@
+const v = await REG(arg.name); await free(); put(v, arg.start); at(v); await wait(1500); const L = []; const mp = manPoseHits;
+const tiles = []; for (let x = 118; x <= 134; x += 0.5) for (let z = -20; z <= 0; z += 0.5) if (vsDrawnNear(x, z, 0.3, vsHigh(v))) tiles.push([x, z, getAnalyticalGroundHeight(x, z).toFixed(2), vsDrawnNear(x, z, 0.3, 0.46) ? 'low' : 'high']);
+await say('drawn', 'high ' + vsHigh(v) + ' ' + tiles.slice(0, 80).map(q => q.join(',')).join(' '));
+const dn = drvNote; drvNote = function (w, e) { L.push(`@${state.botPos.x.toFixed(1)},${state.botPos.z.toFixed(1)},${state.botRotY.toFixed(2)} ${w} ${JSON.stringify(e || {}).slice(0, 130)}`); return dn.apply(this, arguments); };
+if (arg.first) await step('first', () => driveVehicle(v, { x: arg.first[0], z: arg.first[1] }, 'x', {}), 1e6); await free(); L.length = 0;
+const bk = () => {}; const vt = vsTry; let said = 0; vsTry = function (V, a, b, o) { const r = vt.apply(this, arguments); if (r && V.id === v.id && said++ < 6) L.push('TRY ' + JSON.stringify({ a, b, r: { by: r.by, depth: r.depth, at: r.at, name: r.name }, deep: vsDeep[v.id] }).slice(0, 420)); return r; };
+await step('home', () => Promise.race([own(() => returnVehicleHome(v)), wait(arg.secs * 1000)]), 1e6); await say('log', L.slice(0, 60).join('\n'));

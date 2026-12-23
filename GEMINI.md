@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 04:34 UTC: Jeremiah: "Can you work faster without burning through tokens faster". From now on, for every machine: report only READY, a blocker, something that breaks the live game or a handoff (5 lines); while working only affected tests; the full gates run once, on the join, by the coordinator (a machine runs them only when asked); no measurement repeated that another machine has made; long output into a file, read only the lines needed; start the next step while a run goes.
+
 - 2026-12-23 04:31 UTC: Jeremiah on farms already on the mountain: "Move it to the meadow". Decided: every farm on the flat east meadow; old saves move once on loading with everything they have, the mountain is natural forest again (Solid LA and farm #4, fix/farm-meadow, BUG-265).
 
 - 2026-12-23 04:30 UTC: Solid LA and farm #3 handed off (LA 172.6 -> 5.0 s, home and farm 146.6 -> 8.8 s in things, 3494 of 3494 on 34b52e4); #4 on the NEW branch fix/farm-meadow c8baab6 (from fix/solid-la 4699e98; the head of fix/solid-la has the dropped trial/seventyninth in it, do not merge it) builds the farm on the flat meadow.

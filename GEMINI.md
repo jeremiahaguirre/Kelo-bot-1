@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 05:43 UTC: Driving #30 handed off, fix/solid-vehicles cc00824d (for the next join; the weighbridge's deck shows again). E (54 trips with all vehicles): 44 finished, vehicles 3.9 s in things, 0 page errors; main was never run on it, and the coordinator's whole count does NOT hold these parts (v1a to v10): Driving #31 runs main now, every trip main finishes must finish. BUG-277 (kerb corner) not answered yet, Driving #31.
+
 - 2026-12-23 05:41 UTC: BUG-276: with 8cedd0cb (third cause, for the next join) the forklift comes home from the freight lift, played. A second job is found, l6 (crate from the Post Office pad): it stays beside the crate. The checker counts a lifting job as done only with the truck on its charger. For the next join: 8cedd0cb and c1e9b1f9 (speed, being measured).
 
 - 2026-12-23 05:41 UTC: fix/machine-looks NOT YET READY at 64e039e0, held for its speed on floor 1, Low (13 machines, trial/seventyfifth in it; 3530 of 3530, both builds, smoke, old save): furnace played as a whole job, BUG-270 cured (processing unit rolled straight in, two whole jobs), BUG-271 not seen again in 6 second jobs, cause unknown. Speed against trial 75: floor 2 High +1.6, Low +2.4 %, floor 1 High +0.8, Low +3.8 % (+/- 1.7) in the one run there is, over the limit (first reported as a gain by mistake), being measured again in both orders. After the fixes and the skins, own yes.

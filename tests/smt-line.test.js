@@ -86,6 +86,26 @@ describe('the board line at real size', () => {
     const calls = [...step.matchAll(/await lidTo\(([^)]*)\)/g)].map(m => m[1]);
     assert.deepEqual(calls, ['0, 1', '1, 0', '0, 1', '1, 0']);
   });
+  it('the board never jumps as he leaves the line or comes back to it (BUG-320)', async () => {
+    const { run } = require('./north-real').loadReal();
+    const r = JSON.parse(await run(`(async () => {
+      renderAllUI = () => {}; savePersistentBrainState = () => {}; tripMood = () => {};
+      const real = Date.now, realT = setTimeout; let T = real(); Date.now = () => T; performance.now = () => T; setTimeout = (f, ms) => { T += ms || 0; Promise.resolve().then(f); return 1; };
+      const ks = [], out = {}, w = workshopState(); w.cycles = [];
+      // (he watches the start of a line of 60 s)
+      wsCycleRun = { key: 'pcbline', job: {}, plan: null }; workshopTrip.stop = { key: 'pnp', i: 3 };
+      const f = Object.assign(k => { const c = w.cycles[0]; ks.push(Math.abs(k - (Date.now() - c.startAt) / c.durMs)); }, { byClock: true });
+      await wsCycleStep({ say() {} }, { alone: true, hours: 60000 / wsWorldHourMs() }, 'The line runs: print, place, bake', f);
+      out.watched = [ks.length > 20, Math.max(...ks) < 0.001, wsCycleRun.leave]; wsCycleRun = null; setTimeout = realT;
+      // (floor 2 is out of sight for half the run; the first frame it shows, the board is where the line has got to)
+      const rec = w.cycles[0], t0 = T; let now = t0; Date.now = () => now; rec.startAt = t0 - 0.1 * rec.durMs;
+      const x = () => { wsGroup.updateMatrixWorld(true); return +elFindBoard().getWorldPosition(new THREE.Vector3()).x.toFixed(3); };
+      workshopShowFloor(2, true); wsFloor2.visible = true; for (let i = 0; i < 400 && !(wsModels.paste && wsModels.reflow); i++) wsBuildQueued(1);
+      out.built = Boolean(wsModels.paste && wsModels.reflow); if (!out.built) { Date.now = real; return JSON.stringify(out); }
+      elLineFrame(); const a = x(); wsFloor2.visible = false; elLineFrame(); now = t0 + 0.6 * rec.durMs; elLineFrame(); out.hidden = x() === a;
+      wsFloor2.visible = true; elLineFrame(); const b = x(); elCycleShow(); out.back = [b !== a, x() === b]; Date.now = real; return JSON.stringify(out); })()`));
+    assert.deepEqual(r, { watched: [true, true, true], built: true, hidden: true, back: [true, true] });
+  });
   it('every label and screen has its place in the one picture, none over another', () => {
     const js = src('js/electronicsline.js'), P = JSON.parse(js.match(/SMT_PICS = (\{[\s\S]*?\});/)[1]), L = Object.entries(P);
     L.forEach(([k, a], i) => { assert.ok(a[0] + a[2] <= 1024 && a[1] + a[3] <= 512, k); L.slice(i + 1).forEach(([n, b]) => assert.ok(a[0] + a[2] <= b[0] || b[0] + b[2] <= a[0] || a[1] + a[3] <= b[1] || b[1] + b[3] <= a[1], `${k} on ${n}`)); });

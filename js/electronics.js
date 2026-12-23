@@ -1038,7 +1038,7 @@ registerWorkshopMachine({
           }
           const x0 = b.position.x, P = b.parent;
           await ctx.animate(2200, k => { b.position.x = x0 + (-P.userData.w / 2 - 0.05 - x0) * k; });
-          await machineStep(ctx, 'The line runs: print, place, bake', elGameMin(19), (k, t) => elLineAt(b, k, t), 'Click-click-click: a part every fraction of a second.');
+          await machineStep(ctx, 'The line runs: print, place, bake', elGameMin(19), Object.assign((k, t) => elLineAt(b, k, t), { byClock: true }), 'Click-click-click: a part every fraction of a second.');
           if (wshLeaving()) return true;   // (it runs on by itself; the board comes out at the far end)
           elLineAt(b, 1);
           machineSkill('pnp', 2);
@@ -1264,15 +1264,17 @@ function elCycleShow() {
         else elBoardStage(b, { paste: true, parts: Math.floor(k * b.userData.parts.length) });
       }
     }
-// (the board on the running line goes with every frame while floor 2 shows: once a second it went in steps of some 7 cm)
-let elLineRaf = 0;
+// The board on the running line goes with every frame while floor 2 shows, and the frame the floor shows again it is where the line has
+// got to: drawn anew once a second it stood where he had left it and was somewhere else at once (BUG-320)
+let elFloorSeen = false;
 function elLineFrame() {
-      elLineRaf = 0;
-      if (typeof wsFloor2 === 'undefined' || !wsFloor2 || !wsFloor2.visible || !(workshopState().cycles || []).some(r => r.key === 'pcbline' && /^The line runs/.test(r.title || '') && wsCycleLeft(r) > 0)) return;
+      const seen = typeof wsFloor2 !== 'undefined' && Boolean(wsFloor2 && wsFloor2.visible), was = elFloorSeen;
+      elFloorSeen = seen;
+      if (!seen || (was && !(workshopState().cycles || []).some(r => r.key === 'pcbline' && /^The line runs/.test(r.title || '') && wsCycleLeft(r) > 0))) return;
       try { elCycleShow(); } catch (e) {}
-      elLineRaf = requestAnimationFrame(elLineFrame);
     }
-if (typeof setInterval === 'function') { const t = setInterval(() => { try { elCycleShow(); if (!elLineRaf) elLineFrame(); } catch (e) {} }, 1000); if (t && typeof t.unref === 'function') t.unref(); }
+if (typeof keloEveryFrame === 'function') keloEveryFrame(elLineFrame);
+if (typeof setInterval === 'function') { const t = setInterval(() => { try { elCycleShow(); } catch (e) {} }, 1000); if (t && typeof t.unref === 'function') t.unref(); }
 
 // --- Using what he built ---------------------------------------------------------------------------------
 function ownedGadgets() {

@@ -1227,7 +1227,7 @@ async function machineStep(ctx, title, ms, anim = null, speech = null) {
           }
           window.__wsHeld = null;
         }
-        if (isCycle) await wsCycleStep(ctx, cyc, title, wrappedAnim);
+        if (isCycle) await wsCycleStep(ctx, cyc, title, Object.assign(wrappedAnim, { byClock: Boolean(anim && anim.byClock) }));
         else if (anim || liveWp) await ctx.animate(ms, wrappedAnim);
         else await ctx.wait(ms);
       } finally {
@@ -1292,7 +1292,8 @@ async function wsCycleStep(ctx, cyc, title, anim) {
         ctx.say(wsBadgeTitle(title), `The ${name} runs by itself now: about ${wsGameTime(rec.durMs)}. I'll come back for it.`);
         const t0 = performance.now(), ran = keloClock();
         while (performance.now() - t0 < 2500) {
-          try { anim(0.02 * (performance.now() - t0) / 2500, ran() / 1000); } catch (e) {}
+          // (byClock: as far as it really is, so it goes on from there when he leaves, BUG-320)
+          try { anim(anim.byClock ? Math.min(1, (Date.now() - rec.startAt) / rec.durMs) : 0.02 * (performance.now() - t0) / 2500, ran() / 1000); } catch (e) {}
           await new Promise(r => setTimeout(r, document.hidden ? 500 : 33));
         }
         run.leave = true;

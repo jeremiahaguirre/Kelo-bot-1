@@ -20,5 +20,12 @@ Branch fix/factory-line4, Electronics floor #10 (after #9), on fix/factory-line3
 - High, seats 1 to 4: +0.5, -0.6, +1.7, +0.1 %; Low: +0.3, -0.7, -1.6, -1.6 % (plus = ours slower, limit 3). Fewer or as many draws, 12 to 22 % more triangles; a graphics card is not measured.
 - Longest frames: now 32 / 27 / 32 / 25 ms on High (old build 53 / 27 / 28 / 23), 43 / 41 / 35 / 34 on Low (33 / 27 / 31 / 40). The sequence is the same in every copy, the long frames are not: they fall on other frames in each, in both builds. Once, Low seat 1, all three copies had them at frames 110 to 114; profiled there twice it did not come back, and what was over was the browser's own time, no game function. No cause in the game found, nothing changed.
 
-## E. Next, only when the coordinator says so: the delivery of the line for new games
+## BUG-320, the board's jump
+- 61b002eb is READY without it. Cause 1: watching the line start he saw a fixed 2.5 s animation (k 0 to 0.02), then the clock's place: now a step's anim with byClock (js/machines.js machineStep, wsCycleStep) gets the cycle's own part. Cause 2: with floor 2 out of sight the board stood still and went on up to 1 s after it showed: now elLineFrame (js/electronics.js) is a frame hook and places it in the first frame the floor shows.
+
+## Next for #11, from the coordinator (2026-12-23)
+1. BUG-270, 271 (Jet Fusion): fix/machine-looks' handoff says 270 is cured there (amUnitToStation, amStationSpot, amSlideUnit) and 271 was not seen in six second jobs on two builds. Not checked by #10. Machine looks #5 (session_014qc4kGYuGKf8ZBvdivRV5R) owns the model, you the job; two whole jobs in a row, on a branch of the trial, its name to the coordinator.
+2. BUG-289, 290 (scooter at (20.9, -7.1); bikes and skateboard not brought home, returnVehicleHome): the commit dbf6873a on trial 83 says 289 is cured, look there first. For 290 see BUG-300 above, which was the same kind of gap. Tell Driving #32 (session_014qc4kL9bRertdXhZYfFP9K).
+
+## E. Waits until the big update is live: the delivery of the line for new games
 See .claude/handoffs/fix-factory-line3.md, part B.

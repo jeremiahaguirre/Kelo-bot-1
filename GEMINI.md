@@ -303,7 +303,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
-- 2026-12-23 05:15 UTC: BUG-276 cured, 710093b3 (directly on trial/eightieth, for the next join): the forklift finds its way home from the freight lift 8 of 8 (0 of 8 before), seen live on fix/factory-line3. BUG-272: the two cures (js/manoeuvre.js; js/projects.js + js/liftsolid.js) both stay; one lighthouse drive with both is still owed. The next join = trial/eightieth + 710093b3 + fix/farm-meadow + fix/solid-forklift2 + fix/solid-vehicles + what Solid world #4 has.
+- 2026-12-23 05:15 UTC: BUG-276 cured, 710093b3 (directly on trial/eightieth, for the next join): the forklift finds its way home from the freight lift 8 of 8 (0 of 8 before), seen live on fix/factory-line3. BUG-272: the two cures (js/manoeuvre.js; js/projects.js + js/liftsolid.js) both stay; one lighthouse drive with both is still owed. The next join = trial/eightieth + 710093b3 (ONLY js/forklift.js and tests/lift-pallets.test.js of it, the commit also holds a stray node_modules link) + fix/farm-meadow + fix/solid-forklift2 + fix/solid-vehicles + what Solid world #4 has.
 
 - 2026-12-23 05:08 UTC: speed while driving (Driving #30, 4d31abf, three browsers each) against main: Low -0.6 %, High +4.5 % (limit 3, NOT met; one more cure is in, measured again after the clips). Longest frame at setting off about main's level. BUG-272: the planner refused its own way by 3 mm between two poses, cured on fix/solid-vehicles with a test; Forklift #8 has a cure too (fix/solid-forklift2 26747bef: blocks 20 of 20 before it, both lighthouse runs going again), one of the two stays. fix/skins: Lightning Bot under the tractor's roof cured (5 cm to 0.1), three tests, no full gates since.
 

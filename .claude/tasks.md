@@ -350,6 +350,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-253 the winter ice on the lake shows a checkerboard of square tiles from above, on main too. Owner: Airplane #3 (fix/airplane-north). (seen in the shore pictures, 2026-12-23)
 - [ ] BUG-254 [seen 2026-12-23 in trial/sixtyfifth, each model alone on a plate; machine and vehicle models, owner with LOOK-6/7] parts that hang in the air: the cab step of the dump truck, mixer and grain truck (a black bracket under the door, joined to nothing); the thickness planer above its stand; the mitre saw's two side tables. Every other model gets the same test (each part touches the next).
 - [ ] BUG-255 [seen 2026-12-23, same pictures] the low-loader's tractor: its rear tyres are drawn with holes (brown rags of tyre, the wheel's middle missing). In the pictures only so far; look in the game first.
+- [ ] BUG-256 [seen by Workshop work #25, 2026-12-23, on trial/sixtyfifth, not in one run before it; Solid world #3; must be out before the update if main does not have it] when he stops walking in the Workshop his empty arms move 10 to 20 cm in one frame.
 - [ ] BUG-234 [seen, Skins B #1, on fix/skins and fix/skins-b only] skinlib bury() leaves a fully buried object in the file ("o.017"), and keloSkinPutOn then throws (js/kelo-model.js:348). Owner: Skins #5. CURED on fix/skins with a test (Skins #5).
 
 **On branches, not on main (fix before their merge)**

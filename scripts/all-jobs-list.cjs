@@ -46,7 +46,7 @@ async function prepare(prep, wait, put, opts) {
   ['A dump truck', 'A pickup truck', 'A KX308 excavator', 'A concrete mixer truck', 'A motor grader with a 14 ft moldboard', 'A tracked asphalt paver with a heated screed', 'A heavy wrecker tow truck', 'A rowboat', 'A canoe', 'A kayak', 'A boat trailer', 'A snowmobile', 'A mountain bike', 'An electric forklift', 'Home-built ultralight airplane',
     'A helicopter', 'A hot air balloon', 'A low-loader: a heavy-haul tractor unit with a detachable-gooseneck lowboy trailer', 'A bulldozer'].forEach(own); if (prep === 'quarry') ['A jaw crusher', 'A screening plant'].forEach(own);   // (these two stand on the ground beside Workshop Road and shut it to the trucks)
   walletEarn(200000, 'test', 'test'); buildWorkshop3D(); if (!wnBuilt.north) buildNorthBuilding3D();
-  state.unlockedFeatures = { ...(state.unlockedFeatures || {}), swimming: { lessons: false }, friend: { at: Date.now() }, pet: { at: Date.now() }, laExpansion: prep === 'la' ? { at: Date.now(), via: 'test' } : undefined };
+  state.unlockedFeatures = { ...(state.unlockedFeatures || {}), swimming: { lessons: false }, friend: { at: Date.now() }, pet: { at: Date.now() }, stars: { known: [] }, laExpansion: prep === 'la' ? { at: Date.now(), via: 'test' } : undefined };
   state.knowsLakeDanger = state.knowsSnow = true; state.knowHow = state.knowHow || {}; if (!Array.isArray(state.unstoredItems)) state.unstoredItems = [];
   const w = workshopState(); w.kept = w.kept || {};
   if (!opts.fresh) {

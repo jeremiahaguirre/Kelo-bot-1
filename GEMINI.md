@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 10:05 UTC: trial/eightythird bd0f4710: one more for the welding (Workshop work #27): three's clone() drops a material's defines, so a table that Follow fades lost the soft arc light and flared white; js/followcam.js fcamFadeCopy keeps them (936 to 133 white pixels, the arc itself; seen live on High). A fade makes shader variants with these defines, cost not measured. A save of main in the middle of a weld loads and goes on to part 3 of 3, the end not seen yet. Clips are being made again.
+
 - 2026-12-23 10:03 UTC: trial/eightythird 47e3d2b0: BUG-318 CURED AND JOINED (Solid world #7, f254bb2f): over the rail bridge on foot 28 s west, 29 s east (main 34), both ramps, under the deck and the span, LA on and off, ramp walls solid, 0 touches (main 31 on one part alone); checker parts bridge1 to bridge4 and bridgeoff are new. Shoreline place (4.2, 11.5), dry. Full gates start on it now. Solid world #7 goes on with the lines a little worse than main.
 
 - 2026-12-23 10:02 UTC: Vehicle looks #6 done (fix/vehicle-looks 6d3f5d48, NOT READY): High's heavy yard back to -0.5 and +0.4 %, Low's +2.8 and +3.6 %, LA -1.9 to +3.0 %, but the LA cars' draws rose (carrier's view 82 to 342). SHEET 4 NOT SHOWN: the flaws the coordinator had sent back are still in it (sedan's sunk plates, no red tail lamps, smudged hood; floating tow hooks and a real maker's marks on the LA pickup; bus wheel, tail lamps). Vehicle looks #7 runs (fix/vehicle-looks2): those first, no maker's marks on any vehicle, the draws, then LA traffic, mower and blower seen live, his e-scooter and the Kuber, the join after the update.

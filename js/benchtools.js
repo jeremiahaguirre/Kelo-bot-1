@@ -160,13 +160,13 @@ function benchToolStroke(J, t) {
     }
 // The tool eased from where it is (world p0, q0) onto the pose set() gives it, his hands going with it
 async function benchToolGo(J, p0, q0, set, ms) {
-      const t0 = performance.now(), p1 = new THREE.Vector3(), q1 = new THREE.Quaternion(), m = new THREE.Matrix4(), one = new THREE.Vector3(WOOD_U, WOOD_U, WOOD_U);
+      const ran = keloClock(), p1 = new THREE.Vector3(), q1 = new THREE.Quaternion(), m = new THREE.Matrix4(), one = new THREE.Vector3(WOOD_U, WOOD_U, WOOD_U);
       set();
       J.tool.updateWorldMatrix(true, false);
       J.tool.getWorldPosition(p1); J.tool.getWorldQuaternion(q1);
       const more = J.reel ? benchReelGo(J, set) : null;
       const step = () => {
-        const k = Math.min(1, (performance.now() - t0) / ms), e = k * k * (3 - 2 * k), p = p0.clone().lerp(p1, e), P = J.tool.parent;
+        const k = Math.min(1, ran() / ms), e = k * k * (3 - 2 * k), p = p0.clone().lerp(p1, e), P = J.tool.parent;
         if (!P) return;
         p.y += 0.12 * Math.sin(Math.PI * e);
         P.updateWorldMatrix(true, false);
@@ -175,7 +175,7 @@ async function benchToolGo(J, p0, q0, set, ms) {
       };
       J.pose = step;
       step();
-      while (performance.now() - t0 < ms) { step(); await keloNextFrame(); }
+      while (ran() < ms) { step(); await keloNextFrame(); }
       step();
     }
 async function benchHandsOn(J, ms = 2600) {

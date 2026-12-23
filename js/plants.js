@@ -201,11 +201,13 @@ if (typeof GROUNDWORK_TOOL_RULES !== 'undefined' && typeof GEAR_KNOWHOW !== 'und
 }
 if (typeof SKILL_WORDS !== 'undefined') SKILL_WORDS.unshift({ kind: 'mixer', re: /\b(concrete mixer truck|cement mixer|mixer truck)\b/i, verb: 'driving', noun: 'concrete mixer truck' });
 
-// The mixer truck parks in its loading bay at the plant
+// The mixer truck parks in its loading bay at the plant, a second and a third one in the open yard south of the lane
+// (from the bay, units): behind it in the lane, the first came back from a pour straight through the second
+const PLANT_MIXER_WAIT = [[3, 14.5], [3, 20.5]];
 if (typeof parkingSlotsFor === 'function') {
   const plantOrigSlots = parkingSlotsFor;
   parkingSlotsFor = function (type, name = '') {
-      if (type && type.kind === 'mixer') { const b = plantSpot('batch', 'bay'); return [[b.x, b.z], [b.x - 17, b.z]]; }   // (a second one waits a truck's length behind it)
+      if (type && type.kind === 'mixer') { const b = plantSpot('batch', 'bay'); return [[b.x, b.z], ...PLANT_MIXER_WAIT.map(([dx, dz]) => [b.x + dx, b.z + dz, 0])]; }
       return plantOrigSlots(type, name);
     };
 }
@@ -1369,6 +1371,12 @@ function plantMoveOldParking() {
           Object.assign(v, { x: B.x, z: B.z, rotY: B.rotY || 0 });
           return;
         }
+        // (a second mixer saved waiting in the load lane, in the way of the first: out to its place in the yard)
+        if (v.kind === 'mixer' && !(state.riding && state.riding === v.id) && Math.abs(v.z - B.z) < 1 && v.x > B.x - 26 && v.x < B.x - 14) {
+          const at = PLANT_MIXER_WAIT.map(([dx, dz]) => ({ x: B.x + dx, z: B.z + dz })).find(p => !state.vehicles.some(o => o !== v && Math.hypot(o.x - p.x, o.z - p.z) < 5));
+          if (at) Object.assign(v, at, { rotY: 0 });
+          return;
+        }
         if (!(v.x > O.minX && v.x < O.maxX && v.z > O.minZ && v.z < O.maxZ)) return;
         const bay = v.kind === 'mixer' ? plantSpot('batch', 'bay') : v.kind === 'truck' ? plantSpot('asphalt', 'bay') : null;
         if (!bay || (state.riding && state.riding === v.id)) return;
@@ -1435,6 +1443,8 @@ async function noticeNewPlaces() {
       if (Date.now() < noticeNextAt) return false;
       // (nor while he drives or rides anything: it set his target and turned a drive round, 2026-12-15)
       if (!todo.length || state.isBusy || state.isBuilding || state.isCollectingMail || state.isPracticing || state.isSleeping || state.riding) return false;
+      // (nor on his way on foot to a vehicle he was sent for: he went to the Workshop instead and the drive gave up)
+      if (typeof vehDriveRunning !== 'undefined' && vehDriveRunning) return false;
       if (typeof hasQueuedFreeJob === 'function' && hasQueuedFreeJob()) return false;
       state.isBusy = true;
       try {

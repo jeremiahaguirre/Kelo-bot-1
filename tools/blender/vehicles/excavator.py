@@ -243,11 +243,12 @@ for i in range(5):
 box('cutting_edge', (0.08, 0.04, 0.62), (lip[0] + 0.01, lip[1] + 0.02, 0), iron, bucket, rot=(0, 0, deg(60)))
 
 empty('seat', (0.04, 0.73 + 0.55 - 0.3 / 1.6, -0.63))
-# the step: the top of the left track ahead of the house (found by casting down onto it)
+# the step: the top of the left track ahead of the house (found by casting down onto it), near its outer edge (1.1): from its
+# middle the grab bar, at 1.18, was behind his shoulder and he never got hold of it
 bpy.context.view_layer.update()
-hit = bpy.context.scene.ray_cast(bpy.context.evaluated_depsgraph_get(), g2b(1.3, 3.0, -0.875), Vector((0, 0, -1)))
+hit = bpy.context.scene.ray_cast(bpy.context.evaluated_depsgraph_get(), g2b(1.3, 3.0, -1.02), Vector((0, 0, -1)))
 assert hit[0] and hit[1].z < 0.9, 'track top under the step'
-empty('mark_step_1', (1.3, hit[1].z, -0.875))
+empty('mark_step_1', (1.3, hit[1].z, -1.02))
 print('VKIT step on the track at %.3f m' % hit[1].z)
 # nothing in the driver's place cuts anything else (each control on its own boot or stand is its mounting), and
 # nothing but the cab's own fittings is inside the cab

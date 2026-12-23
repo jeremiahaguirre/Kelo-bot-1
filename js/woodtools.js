@@ -198,8 +198,8 @@ async function woodToolWork(ctx, title, speech, kind, ms, target) {
         };
         const s0 = woodToolStroke(t, name, O, f, L, T, 0, 0).shift, back = tr => { indoorTrip.pos.x = p0.x + tr * Math.cos(f) * WOOD_U; indoorTrip.pos.z = p0.z - tr * Math.sin(f) * WOOD_U; };
         woodToolCarry(t);
-        const q0 = performance.now();
-        await woodGougeMove(ctx, t, 700, g => { woodToolStroke(g, name, O, f, L, T, 0, 0); back(s0 * Math.min(1, (performance.now() - q0) / 700)); });
+        const ran0 = keloClock();
+        await woodGougeMove(ctx, t, 700, g => { woodToolStroke(g, name, O, f, L, T, 0, 0); back(s0 * Math.min(1, ran0() / 700)); });
         const dust = new THREE.Vector3();
         await ctx.animate(ms / woodFillSpeed, (kk, time) => {
           woodGougeFollow(t, null);
@@ -207,8 +207,8 @@ async function woodToolWork(ctx, title, speech, kind, ms, target) {
           if (r.chips && kk > 0.05 && kk < 0.97 && typeof sawdust === 'function') sawdust(ctx.model, dust.set(c.x + (across ? -r.x : 0), c.y + 0.004, c.z).multiplyScalar(WOOD_U));
         });
         woodGougeFollow(t, null);
-        const s1 = shift, q1 = performance.now();
-        await woodGougeMove(ctx, t, 600, g => { woodToolCarry(g); back(s1 * (1 - Math.min(1, (performance.now() - q1) / 600))); });
+        const s1 = shift, ran1 = keloClock();
+        await woodGougeMove(ctx, t, 600, g => { woodToolCarry(g); back(s1 * (1 - Math.min(1, ran1() / 600))); });
         back(0);
         working = false;
         await woodToolBack(ctx, t, hands);

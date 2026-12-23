@@ -128,7 +128,7 @@
       }
       for (const c of o.children) go(c);
     })(scene);
-    for (const it of out) { it.name = path(it.o); const p = PASS.find(q => q[0].test(it.name)), mt = Array.isArray(it.o.material) ? it.o.material[0] : it.o.material; let up = it.o, said = null; while (up && !said) { said = up.userData && (up.userData.solidPass || (up.userData.natureModel === 'reeds' && 'reeds bend aside')); up = up.parent; } if (p) it.pass = p[1]; else if (it.o.userData.gravity !== undefined && it.o.userData.life !== undefined) it.pass = 'drops and splinters in the air'; else if (/^(grass|flowers)$/.test(it.o.userData.fx || '')) it.pass = 'soft plants bend aside'; else if (said || mt.userData.solidPass) it.pass = said || mt.userData.solidPass; else if (mt.userData.seasonal) it.pass = "a tree's crown: twigs and needles give way"; else if (it.i < 0 && isGround(it.o)) it.pass = 'the ground itself: he walks on it, and wades where snow lies on it'; }
+    for (const it of out) { it.name = path(it.o); const p = PASS.find(q => q[0].test(it.name)), mt = Array.isArray(it.o.material) ? it.o.material[0] : it.o.material; let up = it.o, said = null; while (up && !said) { said = up.userData && (up.userData.solidPass || (up.userData.natureModel === 'reeds' && 'reeds bend aside') || (/^(grass|flowers)$/.test(up.userData.fx) && 'soft plants bend aside')); up = up.parent; } if (p) it.pass = p[1]; else if (it.o.userData.gravity !== undefined && it.o.userData.life !== undefined) it.pass = 'drops and splinters in the air'; else if (/^(grass|flowers)$/.test(it.o.userData.fx || '')) it.pass = 'soft plants bend aside'; else if (said || mt.userData.solidPass) it.pass = said || mt.userData.solidPass; else if (mt.userData.seasonal) it.pass = "a tree's crown: twigs and needles give way"; else if (it.i < 0 && isGround(it.o)) it.pass = 'the ground itself: he walks on it, and wades where snow lies on it'; }
     return out.filter(it => { if (it.pass) S.skipNames[it.name] = it.pass; return !it.pass; });
   }
   // (the big sheets with no name: wide, and laid flat)
@@ -231,20 +231,32 @@
       const L = b[ax] - a[ax], in3 = S.tol / k; if ((t1 - t0) * L < in3 * 2.5) continue; const p = a.slice(), q = a.slice(); p[ax] = a[ax] + t0 * L + in3; q[ax] = a[ax] + t1 * L - in3; out.push([new THREE.Vector3(...p), new THREE.Vector3(...q)]); } }
     return { chords: out, r: Math.max(Math.hypot(B[0], B[2]), Math.hypot(B[3], B[5]), Math.hypot(B[0], B[5]), Math.hypot(B[3], B[2])) * k };
   }
+  // The one on its chain or lift, on its deck, on its hitch: all that hang together with it ('bowser': the fuel trailer, no vehicle of its own)
+  const bowser = { id: 'bowser', name: 'fuel trailer' }, meshOf = id => (id === 'bowser' ? (typeof fuelDepotBowser !== 'undefined' ? fuelDepotBowser : null) : vehicleMeshes[id]);
+  function ownOf(v, own) {
+    const pairs = [], id = o => (o && typeof o === 'object' ? o.id : o), pair = (a, b) => { if (a && b) pairs.push([id(a), id(b)]); };
+    if (typeof maintTow !== 'undefined' && maintTow) pair(maintTow.tow, maintTow.v);
+    for (const w of state.vehicles || []) { if (typeof w.load === 'string') pair(w, w.load); const r = w.llHaul || w.broken; if (r && (r.onLowloader || r.loadingOnto)) pair(w, (state.vehicles.find(q => q.kind === 'lowloader') || {}).id); }
+    const t = state.tripState; if (t) { if (t.hitch) pair(t.hitch.tow, t.hitch.trailer); for (const k in t.loads || {}) pair(k, t.loads[k]); }
+    if (typeof fuelBowserTow !== 'undefined' && fuelBowserTow) pair(fuelBowserTow, 'bowser');
+    const has = new Set([v.id]); for (let n = -1; n !== has.size;) { n = has.size; for (const [a, b] of pairs) { if (has.has(a)) has.add(b); if (has.has(b)) has.add(a); } }
+    for (const q of has) { const m = meshOf(q); if (m) own.add(m); }
+  }
   function vehicles(ms) {
     if (typeof vehicleMeshes === 'undefined') return;
-    for (const v of state.vehicles || []) {
-      const g = vehicleMeshes[v.id]; if (!g || !g.visible || !g.parent) continue;
+    for (const v of (state.vehicles || []).concat(bowser)) {
+      const g = meshOf(v.id); if (!g || !g.visible || !g.parent) continue;
       const e = g.matrixWorld.elements; let L = vlast.get(g); if (!L) vlast.set(g, L = { m: Array.from(e), n: 0, items: [], at: -99, C: null });
       let far = 0; for (const i of [0, 2, 12, 13, 14]) far = Math.max(far, Math.abs(e[i] - L.m[i])); L.m = Array.from(e); if (far < 0.002) continue;
       if (typeof flyAloft === 'function' && state.riding === v.id && flyAloft()) continue;
       if (!L.C) { L.C = chordsOf(g); if (!L.C) continue; }
       if (S.frames - L.at >= 10) { L.items = gather(e[12], e[14], L.C.r + 1.2); L.at = S.frames; }
-      const own = new Set([g, keloGroup]); if (v.trailer && vehicleMeshes[v.trailer]) own.add(vehicleMeshes[v.trailer]); (state.vehicles || []).forEach(w => { if ((w.towedBy === v.id || w.id === v.towing || w.id === v.towedBy || w.hitchedTo === v.id || w.on === v.id || v.on === w.id) && vehicleMeshes[w.id]) own.add(vehicleMeshes[w.id]); });
+      const own = new Set([g, keloGroup]); ownOf(v, own); if (v.trailer && vehicleMeshes[v.trailer]) own.add(vehicleMeshes[v.trailer]); (state.vehicles || []).forEach(w => { if ((w.towedBy === v.id || w.id === v.towing || w.id === v.towedBy || w.hitchedTo === v.id || w.on === v.id || v.on === w.id) && vehicleMeshes[w.id]) own.add(vehicleMeshes[w.id]); });
       const A = L.C.chords.map(c => [c[0].clone().applyMatrix4(g.matrixWorld), c[1].clone().applyMatrix4(g.matrixWorld)]);
       for (const it of L.items) {
         let o = it.o, mine = false; while (o) { if (own.has(o)) { mine = true; break; } o = o.parent; } if (mine) continue;
         const sh = shapeOf(it), B = it.box; let deep = 0, T = null, where = null;
+        if (B.max.y - B.min.y < 0.06) continue;   // (paint on the ground, a flat sheet: wheels roll over it)
         for (const [a, b] of A) {
           if (B.min.x > Math.max(a.x, b.x) || B.max.x < Math.min(a.x, b.x) || B.min.y > Math.max(a.y, b.y) || B.max.y < Math.min(a.y, b.y) || B.min.z > Math.max(a.z, b.z) || B.max.z < Math.min(a.z, b.z)) continue;
           T = T || treeFor(sh); const p = into(sh, a), q = into(sh, b), t = T.tri, len = a.distanceTo(b);

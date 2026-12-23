@@ -103,3 +103,4 @@ module.exports = {
   farmspring: { play: farmyear, arg: { name: 'spring', day: 110, op: 'disc' } }, farmsummer: { play: farmyear, arg: { name: 'summer', day: 190, op: 'spray' } }, farmautumn: { play: farmyear, arg: { name: 'autumn', day: 275, op: 'harvest' } }, farmwinter: { play: farmyear, arg: { name: 'winter', day: 20 } },
   jobs1: { play: job, arg: { jobs: ['woodturning', 'laser'] } }, jobs2: { game: 1300, play: job, arg: { jobs: ['pcbmill', 'glassstudio'] } }, jobs3: { play: job, arg: { jobs: ['sls', 'fdm', 'sla'] } }
 };
+Object.assign(module.exports, require('./solid-parts-vehicles.cjs'));

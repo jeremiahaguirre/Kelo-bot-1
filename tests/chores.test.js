@@ -148,3 +148,20 @@ test('a chore holds him to its end: not free, and the busy watchdog leaves his f
   const job = src.slice(src.indexOf('const realJob ='), src.indexOf('busy watchdog cleared stale'));
   assert.match(job, /choreRunning/);
 });
+
+test('a new mower and blower wait clear of the finished ferry pier and of each other, with room for him behind the bar', () => {
+  const P = run('JSON.parse(JSON.stringify([chorePostPose("mower"), chorePostPose("blower"), ...["mower", "blower"].flatMap(k => [choreHoldSpot(chorePostPose(k), 1.5), choreHoldSpot(chorePostPose(k))])]))'), [mower, blower, ...stands] = P;
+  // (js/longterm-world.js: 4.8 wide at x 10.5, from z 7.95 out into the lake; drawn and solid on Medium and High only, BUG-429)
+  const src = fs.readFileSync(path.join(ROOT, 'js/longterm-world.js'), 'utf8'), [, len, w, x, z0] = src.match(/fpLen = ([\d.]+), fpW = ([\d.]+), fpTop = [\d.]+, fpX = ([\d.]+), fpZ = ([\d.]+) \+ fpLen/).map(Number);
+  const inPier = (p, r) => p.x > x - w / 2 - 0.1 - r && p.x < x + w / 2 + 0.1 + r && p.z > z0 - r && p.z < z0 + len + r;
+  for (const p of stands) assert.ok(!inPier(p, 0.3), `he stands clear of the pier at ${p.x}, ${p.z}`);
+  for (const p of [mower, blower]) assert.ok(!inPier(p, 0.6), `the machine at ${p.x}, ${p.z} too`);
+  // (each as drawn from its bar forward, 2.8 u long, 1.0 wide)
+  const inIt = (M, p, r) => p.x > M.x - 0.1 - r && p.x < M.x + 2.8 + r && Math.abs(p.z - M.z) < 0.5 + r;
+  for (const p of stands.slice(2)) assert.ok(!inIt(mower, p, 0.3), 'behind the blower he is not in the mower');
+  for (const p of stands.slice(0, 2)) assert.ok(!inIt(blower, p, 0.3), 'nor the other way round');
+  // the way home does not lead into a yard bay, and a mark something is parked on is left out
+  for (const [px, pz] of run('JSON.parse(JSON.stringify(CHORE_YARD_WAY))')) for (const [bx, bz] of run('JSON.parse(JSON.stringify(YARD_SLOTS))')) assert.ok(Math.abs(px - bx) > 4.3 || Math.abs(pz - bz) > 2.3, `(${px}, ${pz}) is clear of the bay at ${bx}, ${bz}`);
+  const marks = v => run(`(() => { const was = state.vehicles; state.vehicles = ${JSON.stringify(v)}; const r = CHORE_YARD_WAY.map(choreMarkFree); state.vehicles = was; return JSON.stringify(r); })()`);
+  assert.equal(marks([{ id: 'p', kind: 'pickup', x: 24.2, z: -4.6, rotY: 0 }]), '[true,true]'); assert.equal(marks([{ id: 't', kind: 'truck', x: 25.6, z: 0.9, rotY: 0 }]), '[true,false]');
+});

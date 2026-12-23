@@ -28,7 +28,7 @@ const MACHINE_PARK_OVERFLOW = [-26, -34.5, -43, -51.5].map(x => [x, -161, -Math.
 const YARD_HEAVY_BAYS = [[25.6, 0.9, 0], [25.6, -4.4, Math.PI]];
 const PARK_HEAVY = new Set(['truck', 'excavator', 'dozer', 'grader', 'soilroller', 'tandemroller', 'paver', 'mixer']);
 // (the dump truck's home is the Machine Park now, coordinator 2026-12-22: in the yard it shut the pickup in, 1.6 u between them.
-// One an old save has in the yard stays there till he drives it, and goes home to the Park from that drive)
+// One an old save has in the yard stands on the crate forklift's way there: reparkOldVehicles puts it into the Park as the save loads)
 const PARK_VALLEY = new Set(['truck']);
 
 // The longest machine (units, as drawn) each Machine Park bay can leave from: the west bays (x < 30) have

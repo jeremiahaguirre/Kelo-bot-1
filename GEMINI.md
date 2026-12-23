@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 11:11 UTC: Machine looks #7 (fix/machine-looks3) goes on from #6 (fix/machine-looks2, NOT READY): BUG-314 and BUG-324 cured there; three routers each ran a whole job to the end; sheet 4 (routers) waits for the AltMill's dust hose, which ends open in the air.
+
 - 2026-12-23 11:09 UTC: trial/eightythird is e1b85cf1: fix/farm-work fbc159f joined (109 nearest tests pass): the search for a way with a farm tool on held the page for up to 17.5 s, now 70 ms (measured by the machine, same answers). NOT its head ad00e36 (WIP BUG-308: tools set down where he leaves them; the big tractor can't leave the apron with disc or plough). Solid LA and farm #8 goes on (fix/farm-work2): BUG-325 first, then BUG-308. BUG-330's cure confirmed by Airplane #10 at its own spot, 2 of 2.
 
 - 2026-12-23 10:57 UTC: full gates on trial/eightythird ffab10d4: 3624/3624, both builds (82.6 and 62.6 MB), smoke 161 models 0 errors, a save loads. Its touch count against main's (same checker df6ad7972f) runs.

@@ -467,7 +467,7 @@ if (typeof nextPathDirection === 'function') {
   const drvBaseDirection = nextPathDirection;
   nextPathDirection = function (...a) { drvAhead.may = true; try { return drvBaseDirection(...a); } finally { drvAhead.may = false; } };
 }
-const DRV_NEAR_END = 9;
+const DRV_NEAR_END = 9, DRV_SMALL = 4, DRV_SMALL_AIR = [0.3, 0.15], DRV_SMALL_MORE = 3;   // (MORE: points it may have more than the shortest line; at a tight place all shortcuts were refused, and it went from cell to cell)
 function* drvFindPathSteps(from, to) {
       const me = drvRiding();
       if (!me) return null;
@@ -584,8 +584,13 @@ function* drvFindPathSteps(from, to) {
       for (let c = last; c !== -1 && c !== start; c = came[c]) cells.push(c);
       cells.reverse();
       // Smooth: skip a waypoint only when the straight line stays on clear ground of no worse cost
+      // (a small one, a scooter or a bicycle: with air round its real body all along the line. By the cells alone its line passed the
+      // Workshop's corner by 6 cm, and a little off it the last check held it there, BUG-289)
+      const small = seen && me.v && !me.artic && me.len < DRV_SMALL && typeof vsPoseHits === 'function' ? { len: me.len, half: me.half, cx: me.cx || 0 } : null, known = small && vsKnown(me.v);
+      let air = -1;
       const clearLine = (ax, az, bx, bz, maxCost) => {
-        const L = Math.hypot(bx - ax, bz - az), n = Math.ceil(L / 0.35);
+        const L = Math.hypot(bx - ax, bz - az), n = Math.ceil(L / 0.35), h = Math.atan2(bx - ax, bz - az);
+        if (air >= 0) for (let s = 1; s <= n; s++) { const x = ax + (bx - ax) * s / n, z = az + (bz - az) * s / n; if (Math.hypot(x - from.x, z - from.z) > 1.5 && vsPoseHits(me.v, x, z, h, small, air, known) > 0) return false; }
         for (let s = 1; s < n; s++) { const i = drvCell(ax + (bx - ax) * s / n, az + (bz - az) * s / n); if (i < 0 || blocked[i] || cost[i] > maxCost + 1e-6) return false; }
         return true;
       };
@@ -604,7 +609,8 @@ function* drvFindPathSteps(from, to) {
       yield;
       const pts = cells.map(point);
       if (found && pts.length) { pts[pts.length - 1] = { x: goal.x, z: goal.z, k: cost[end] }; }
-      const out = smooth(pts);
+      let out = smooth(pts);
+      if (small) for (const a of DRV_SMALL_AIR) { air = a; const q = smooth(pts); air = -1; if (q.length <= out.length + DRV_SMALL_MORE) { out = q; break; } }
       let off = 0, on = 0;
       cells.forEach(c => { if (roads[c]) on++; else off++; });
       drvNote('route', { found, cells: cells.length, road: on, offroad: off, goal: [goal.x, goal.z].map(n => +n.toFixed(1)) });
@@ -1325,7 +1331,12 @@ function drvBlockedMove(p, nx, nz, sx, sz) {
       const me = drvRiding();
       if (!me) return false;
       const lead = me.len * 0.48, px = sz, pz = -sx;
-      const hasObs = typeof worldObstacles !== 'undefined' && typeof obstacleProbe === 'function';
+      // (the buildings its nose could reach, looked for once for the three points)
+      const fx = nx + sx * lead, fz = nz + sz * lead, near = typeof worldObstacles !== 'undefined' && typeof obstacleProbe === 'function' ? worldObstacles.filter(o => {
+        if (!o.building) return false;
+        const r = (o.hw !== undefined ? Math.hypot(o.hw, o.hd) : o.r || 0) + me.half * 0.5 + 1;
+        return Math.abs(o.x - fx) < r && Math.abs(o.z - fz) < r;
+      }) : [];
       for (const s of [-1, 0, 1]) {
         const ox = px * s * me.half * 0.5, oz = pz * s * me.half * 0.5;
         const wx0 = p.x + sx * lead + ox, wz0 = p.z + sz * lead + oz;
@@ -1338,8 +1349,8 @@ function drvBlockedMove(p, nx, nz, sx, sz) {
           if (now - drvState.lastStop > 1500) { drvState.lastStop = now; drvNote('stop-slope', { at: [nx, nz].map(n => +n.toFixed(1)) }); }
           return true;
         }
-        if (hasObs) {
-          const hit = worldObstacles.some(o => o.building && obstacleProbe(o, wx1, wz1).d < 0.3 && obstacleProbe(o, wx0, wz0).d >= 0.3);
+        if (near.length) {
+          const hit = near.some(o => obstacleProbe(o, wx1, wz1).d < 0.3 && obstacleProbe(o, wx0, wz0).d >= 0.3);
           if (hit) {
             const now = performance.now();
             drvState.frontStuck = true; drvStuckAt(wx1, wz1);

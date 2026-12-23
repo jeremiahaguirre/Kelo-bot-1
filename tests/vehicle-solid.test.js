@@ -24,6 +24,10 @@ function world() {
 const E = Math.PI / 2;   // (heading east: rotation 0)
 
 describe('the last check before a vehicle moves', () => {
+  it('one measured before anything of it was drawn is measured again: its empty body is not kept', () => {
+    const w = world(); let t = 0; w.performance = { now: () => t }; w.car('late', 0, 0, 0); const m = w.vehicleMeshes.late, body = m.children[0], out = () => vm.runInContext("vsBoxes('late', vehicleMeshes.late).out.length", w);
+    const g = body.geometry; body.geometry = new THREE.BufferGeometry(); assert.equal(out(), 0); body.geometry = g; t = 1600; assert.ok(out() > 0);
+  });
   it('stops nose, side and tail short of another, and lets it pass beside', () => {
     const w = world(), v = w.car('a', 0, 0, 0); w.car('b', 10, 0, 0);
     assert.equal(w.go(v, { x: 0, z: 0, h: E }, { x: 2.8, z: 0, h: E }), null, 'up to it');

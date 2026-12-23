@@ -25,7 +25,7 @@ function inPage(o) {
   };
   const tick = () => {
     try {
-      if (o.hold && typeof decideNextAction === 'function') { if (!S.held) { S.held = true; decideNextAction = async () => {}; } runAutonomousLifeTick = runFamiliarRoutineTick = doWhenFree = () => false; if (state.botPos && S.goal) { if (state.targetPos.x !== S.goal.x || state.targetPos.z !== S.goal.z) state.targetPos = { ...S.goal }; } else if (state.botPos) state.targetPos = { x: state.botPos.x, z: state.botPos.z }; }
+      if (o.hold && typeof decideNextAction === 'function') { if (!S.held) { S.held = true; decideNextAction = async () => {}; } runAutonomousLifeTick = runFamiliarRoutineTick = doWhenFree = () => false; if (S.drives) { /* first-drive.cjs: he drives */ } else if (state.botPos && S.goal) { if (state.targetPos.x !== S.goal.x || state.targetPos.z !== S.goal.z) state.targetPos = { ...S.goal }; } else if (state.botPos) state.targetPos = { x: state.botPos.x, z: state.botPos.z }; }
       if (!S.shown && typeof keloShaderWarmup !== 'undefined' && keloShaderWarmup.frame !== null && renderer.info.render.frame > keloShaderWarmup.frame && renderer.domElement.style.opacity === '1') {
         S.shown = now();
         if (o.route) (async () => { await new Promise(r => setTimeout(r, 5000)); for (const [x, z] of o.route) { const t = now(); S.goal = { x, z }; let ok = false; while (!ok && now() - t < 20000) { await new Promise(r => setTimeout(r, 50)); ok = Math.hypot(state.botPos.x - x, state.botPos.z - z) < 1.2; } (S.legs ||= []).push(`${x},${z} ${ok} ${((now() - t) / 1000).toFixed(1)} s`); } })().catch(e => { S.err = String(e.stack).slice(0, 300); });

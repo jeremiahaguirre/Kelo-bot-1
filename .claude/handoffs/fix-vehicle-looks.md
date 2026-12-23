@@ -1,5 +1,5 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
-Branch fix/vehicle-looks (Vehicle looks #1 to #3), trial/seventyninth b335b06 merged. READY: the first six, BUG-255 and the budget at dfbb93fe, full gates there on a clean checkout: 3642 pass, 0 fail, both builds, smoke and old save 0 page errors. LOOK-6, BUG-254 (vehicles' part).
+Branch fix/vehicle-looks (Vehicle looks #1 to #4), trial/seventyninth b335b06 merged. READY: the first six, BUG-255 and the budget at dfbb93fe, full gates there on a clean checkout: 3642 pass, 0 fail, both builds, smoke and old save 0 page errors. LOOK-6, BUG-254 (vehicles' part).
 Jeremiah 2026-12-23: "I want the same attention to detail you are giving the skins to all machines and vehicles".
 ## How it works
 - tools/blender/vehicles/look.py is the detail kit on top of vkit.py: shapes (box, prism, loft, lathe, rail, hose...), what machines have (door, louvre, lamp, seat, steering, lever, ram, crawler, belt, conveyor, grating, railing, wheel with tread, sign, text), boat hulls. `begin()`, `on(empty)`, `at(...)`, `both()` (left side mirrored, lettering still reads right), `finish(name)`.
@@ -20,19 +20,22 @@ Jeremiah 2026-12-23: "I want the same attention to detail you are giving the ski
 - Proof of the look: scripts/vehicle-same.cjs <old site> <new site> <out> <names>. Cost: scripts/vehicle-views-cost.cjs high|fast <site>... (his parked vehicles, whole pictures).
 - Measured 2026-12-23, software drawing, 960x540, against the trial without this work (same places): High yard +0.1 %, heavy yard +0.2 %, quarry +2.9 %, boathouse -0.6 %, balloon +0.3 %; Low yard -2.2 %, heavy +0.3 %, quarry -1.3 %, boathouse +2.3 %, balloon -1.1 %. Against live: quarry, boathouse, balloon -6.3 to +2.2 % on High and Low; in the yards live parks other vehicles in the picture, so no fair number. The six filling the view: High +7 %, Low +4 % (was +49 %).
 - Changed to the eye: the sun now comes in through cab glass (glass threw a black shadow).
-## Sheet 2, begun (the coordinator's order; ONE sheet of all of these, before and after, front, side, back, close)
-- DONE: low-loader, 3b6e40b (18,928 triangles, 530 KB, nothing loose). The tractor is in the file now (body, door, wheel_FL/FR/R1/R2, controls and marks), so are the trailer's wheels (wheel_T1 to T3). Its two drive axles moved to x -0.2 and -1.5 (js/lowloader.js too): at -1.2 and -2.55 the last tyres stood inside the trailer's neck and deck. The neck's front corners are cut off so it clears the cab folded 60 degrees (test). The fenders on the rear deck are gone: a tracked machine drives through there.
-- tools/blender/vehicles/truckkit.py, for every road truck: K (cab sizes), steer_wheel, dual, cab, door_side, door_node, inside (seats, dash, gauges, column, pedals, marks; shift='pad' or 'lever', hoist=(name, x, y, z)), west_coast_mirror, tank, steps_on (treads on hangers that reach the tank or the frame: BUG-254), stack, fender, mudflap, axle_beam, leaf_springs. Dump truck, mixer and grain truck next: each its own hood, chassis and body on it, their old numbers for K stand in their scripts. Axle beams must reach the wheel's disc (about its z), the cab needs mounts on the frame, or the checker calls them loose.
-- Triangles go fast on trucks: a dual costs about 440, a steer wheel 650, cab and inside 2,800, a door 330. b=0 on what is small or hidden. The printed lines are the script's own, the kits are skipped.
-- scripts/vehicle-budget.mjs writes the same bytes once (wheels of two axles): with share=True in finish(), 660 KB became 532.
-- Low-loader live (built site, twice): he boards, drives, gets out; hands at most 1.9 cm off the wheel, hip 1.6, feet 0.0, 0 page errors. Not seen: a haul with a machine on its deck, or the well opened out, in the running game; old save; frame time (at the sheet).
-- Live hands and feet: node scripts/live-cabs.cjs "<name>" (3 minutes a vehicle, in the background, build:site first). Dump truck (old model) for comparison: hands 0.2 / 1.7 cm, hip 0.2 / 1.4, feet 0.
-- Shallow clone: test:affected finds no merge base; run the test files that name the vehicle (22 files, 519 of 519 at 3b6e40b).
+## Sheet 2: .claude/handoffs/fix-vehicle-looks/sheet-2-before-after.jpg (Jeremiah's answer open)
+- Low-loader, soil roller, tandem roller, helicopter, pickup, dump truck, grain truck, concrete mixer: DONE, all held, their tests pass.
+- Low-loader: its two drive axles at x -0.2 and -1.5 (js/lowloader.js too), the neck's corners cut so it clears the cab folded 60 degrees (test), no fenders on the rear deck (a tracked machine drives through there).
+- Put right on the way: the helicopter's stabiliser stood in the tail rotor's disc (now on the left); the grain truck's stack stood in the box's front wall; the dump truck's air cleaner stood in the box; the mixer's hopper is a mark now (mark_hopper, tests/plant-loading-bay.test.js).
+- Kits: truckkit.py (road trucks; K may set SX, pad, BRX, TX, cap for a short cab), rollerkit.py (drum, station), farmkit.py (ag_wheel), look.py cells() (a skin over a grid of points, each cell its material: panels, joints and windows in one; see helicopter, pickup, combine).
+- Traps: `ry` on the right side is positive when the wall narrows toward the nose (else lettering sinks in); inside() already makes the `seat` empty, a second one stops the whole file from loading; belts not in `seat_passenger` near the driver's hips; a .glb.was.glb beside a file means the budget still runs: no tests then.
+- Triangles: a dual 440, a steer wheel 650, cab and inside 2,800, a door 330, an ag_wheel 700 to 800. b=0 on what is small or hidden.
+COST
+LIVE
+- Outlines that grew (node scripts/vehicle-outline.cjs; js/vehiclesolid.js is Driving's): trucks' mirrors at x 1.9 (grain 3.0) 23 to 33 cm; mixer 1.57 m to the left at x -4.9 (tandem flaps) and its hopper's ladder; grain truck 10 cm behind its box and the stack beside the cab 23 cm; combine's grain tank flaps and engine hood; snowmobile 6 cm.
+## Sheet 3, begun
+- DONE: combine and snowmobile (all held).
 ## Next
-1. Look once: the row-crop tractor touches something 5.9 cm deep for 0.13 s leaving the yard at (32, -5) (checker part v4); at the tractor's turn. Do not touch js/roads.js; merge no trial until one is named.
-2. Roller, tandem roller; helicopter; pickup; dump truck, mixer, grain truck (BUG-254, each its own cab). Then sheet 2 and its frame time, once. Then combine, snowmobile, grader, tractors, dozer, excavator, bike, rowboat (sheet 3).
-3. The rest: tractors, dozer, excavator (loose grousers), bike (reflector and cranks loose), rowboat (stern and rim thin), LA: sedans, bus, food truck (flat black windows, boxes; the wheels come from code), car carrier, e-bike, scooter. Chore mower and snow blower (assets/models/buildings/chore-*.glb) not looked at yet.
-4. LA vehicles: let their loader read the budget's lists.
+1. Grader, tractors (farmkit.py; look once: the row-crop tractor touches something 5.9 cm deep for 0.13 s leaving the yard at (32, -5), checker part v4), dozer, excavator (loose grousers), bike (reflector and cranks loose), rowboat (stern and rim thin). Then sheet 3 and its frame time, once. Do not touch js/roads.js; merge no trial until one is named.
+2. LA: sedans, bus, food truck (flat black windows, boxes; the wheels come from code), car carrier, e-bike, scooter; let their loader read the budget's lists. Chore mower and snow blower (assets/models/buildings/chore-*.glb) not looked at yet. Last sheet.
+- Way of working that was quick: script in one go from the old one's numbers; build two at once in the background, holds, one picture of four sides (450x300 each), cure, tests that name the .glb (about 45 s). Pictures before: a built site of the old files kept aside.
 ## Checked
 - Checker old and new alike: quarry, boardwork1 (new part: paver, rollers, grader), board1, board2: 0 touches from these models. boardwork2 (combine, grain truck, snowmobile, helicopter, tractor) never run.
 - Seats, grips, marks and sizes: the vehicle files' tests, 160 of 160.

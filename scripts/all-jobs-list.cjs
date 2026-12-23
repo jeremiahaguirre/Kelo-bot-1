@@ -11,6 +11,7 @@ const ACTS = {
   chatWithCompanion: ['chatWithCompanion()'], petCompanion: ['petCompanion()'], playFetch: ['playFetch()'], dropPetTreat: ['dropPetTreat()'],
   walkToNetNodeAndLookUp: ['walkToNetNodeAndLookUp("how bridges stand up", "a visitor")'], disposeItem: ['disposeItem("A broken umbrella")'],
   farmHaulSupplies: ['farmHaulSupplies()', { prep: 'farm' }], forkliftMovePallet: ['forkliftMovePallet()'], forkliftNorthSetUp: ['forkliftNorthSetUp()'],
+  lineBringIn: ['(lineNewGame(), LINE_ORDER.forEach(k => { lineRecord()[k] = { at: k === "laser" ? "asked" : "placed" }; }), wsDropModel("laser"), lineShow(), lineCratePut("laser"), wait(3000).then(() => lineBringIn()))'],
   forkliftFetchPoCrate: ['(state.poCrate = { what: "a table saw", at: Date.now(), name: "A table saw" }, wait(3000).then(() => forkliftFetchPoCrate()))'], fuelDepotRefuel: ['(findVehicle("truck").fuel = 20, fuelDepotRefuel(findVehicle("truck")))'],
   goalWalkAndNote: ['goalWalkAndNote({ x: 40, z: 15 }, "The lake is calm.")'], researchJob: ['researchJob("quarrying")', { fresh: true }], practiceHobby: ['practiceHobby(state.hobbies && state.hobbies[0] || { name: "juggling", style: "tricks", level: 1, sessions: 0 })'],
   eatStoredFood: ['eatStoredFood("A loaf of bread")'], useItemFor: ['useItemFor("A kite", "fly kite")'], warmUpByFire: ['warmUpByFire()', { ...W, hour: 18 }], learnToUse: ['(Object.keys(state.knowHow).forEach(k => { delete state.knowHow[k]; }), learnToUse("A telescope"))'], refuelWith: ['(findVehicle("truck").fuel = 20, refuelWith("A jerry can of diesel"))'],

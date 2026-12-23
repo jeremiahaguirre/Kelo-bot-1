@@ -31,7 +31,12 @@ const play = async ({ step, arg, wait, free, own: byHim, S: S0 }) => {
     // a machine of floor 2's line from its crate on the pad to its place, and the pallet truck home (js/electronicscrate.js)
     line: async key => { if (!lineRecord()) { lineNewGame(); LINE_ORDER.forEach(k => { lineRecord()[k] = { at: 'placed' }; }); } lineRecord()[key] = { at: 'asked' }; wsDropModel(key); lineShow(); if (!lineCratePut(key)) return 'the pad is taken'; put(20, 6); await wait(1500);
       let by = ''; { const m0 = vsMayMove; vsMayMove = (v, P, o) => { const h = m0(v, P, o); if (h) by = `${state.moodTitle}: ${h.name || h.id || ''} ${h.by && h.by.o ? solidPathOf(h.by.o) : ''} ${h.by && h.by.b ? h.by.b.map(q => q.toFixed(2)).join(' ') : ''} at ${P.x.toFixed(2)} ${P.z.toFixed(2)} ${P.rotY.toFixed(3)}`; return h; }; }
-      for (let n = 0; n < 4; n++) { await lineBringIn(); if (lineStep(key) === 'placed' && lineTruckAt().at === 'park') return true; await idle(); } return `NOT REACHED: ${lineStep(key)}, the truck ${JSON.stringify(lineTruckAt())}, held by ${by}`; },
+      // (how far his hands are from what he holds, once they are on it: over 20 cm is said)
+      const far = {}; let held = 0, was = null; { const Q = new THREE.Vector3(), d = (h, q) => { h.updateWorldMatrix(true, false); return h.localToWorld(Q.set(0, -0.1, 0)).distanceTo(q) / 1.6; };
+        keloEveryFrame(() => { const fn = keloReach.fn; if (!lineBusy || state.riding || !fn || fn !== was || Math.min(keloIK.reachWL, keloIK.reachWR) < 0.98) { was = fn; held = 0; return; } if (++held < 15) return; const T = fn(); if (!T || !T.l || !T.r) return;
+          const a = keloLeftHand, b = keloRightHand, g = Math.min(Math.max(d(a, T.l), d(b, T.r)), Math.max(d(a, T.r), d(b, T.l))); if (g > (far[state.moodTitle] || 0)) far[state.moodTitle] = g; }); }
+      const hands = () => { const L = Object.entries(far).filter(q => q[1] > 0.2).map(q => `${q[0]} ${q[1].toFixed(2)} m`); return L.length ? 'HANDS OFF: ' + L.join('; ') : true; };
+      for (let n = 0; n < 4; n++) { await lineBringIn(); if (lineStep(key) === 'placed' && lineTruckAt().at === 'park') return hands(); await idle(); } return `NOT REACHED: ${lineStep(key)}, the truck ${JSON.stringify(lineTruckAt())}, held by ${by}`; },
     job: key => { const w = workshopState(), def = WORKSHOP_MACHINES[key]; w.kept = w.kept || {}; w.known[def.learnAs || key] = w.known[key] = { at: Date.now(), from: [] }; for (const k of jobNeeds(def, {})) { const q = WORKSHOP_SUPPLIES[k]; if (q && !supplyOwned(k)) { state.toolInventory.push(q.ask); w.kept[q.ask.toLowerCase()] = 1; } } return runMachineJob(key, {}); },
   };
   if (!indoorTrip.active) seat(v);

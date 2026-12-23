@@ -1,7 +1,7 @@
 // A machine of floor 2's line brought in by Kelo himself, live, from the order to its place; pictures at each step. Nothing is staged but the start:
 // a game with the forklift, the money and the machines before it in their places, his own choices switched off, waits for the post cut short.
 //   node scripts/live-line-in.cjs [picture dir]     env: KEY (pcbmill, aoi, laser), SITE, FROM (a save to go on from), SAVES (dir: the save at every step), UNTIL (a step to stop at), SECS,
-//          START=lift (staged: the machine and the pallet truck already on the platform)
+//          START=lift, up or home (staged, as after a reload there: both on the elevator, both half way on floor 2, the truck half way home)
 const path = require('path'), fs = require('fs'), R = path.resolve(__dirname, '..'), { chromium } = require('playwright'), { serve } = require(R + '/scripts/perf-lib.cjs');
 const out = process.argv[2], key = process.env.KEY || 'pcbmill', E = process.env;
 process.on('unhandledRejection', e => { console.log('FATAL', e.message.slice(0, 600)); process.exit(1); });
@@ -23,7 +23,7 @@ process.on('unhandledRejection', e => { console.log('FATAL', e.message.slice(0, 
     renderVehicles3D();
     lineNewGame(); LINE_ORDER.forEach(k => { if (k !== key) lineRecord()[k] = { at: 'placed' }; }); wsDropModel(key);
     walletEarn(LINE_BUY[key].usd + 50, 'workshop', 'live check');
-    if (start) { lineRecord()[key] = { at: start }; lineRecord().truck = { at: start, key }; const o = workshopSite().outside, S = WORKSHOP_SITE; state.botPos = { x: S.x + o.x, z: S.z + o.z }; state.targetPos = { ...state.botPos }; }
+    if (start) { lineRecord()[key] = { at: start === 'home' ? 'placed' : start }; lineRecord().truck = { at: start, key, leg: start === 'lift' ? 0 : 2 }; const o = workshopSite().outside, S = WORKSHOP_SITE; state.botPos = { x: S.x + o.x, z: S.z + o.z }; state.targetPos = { ...state.botPos }; }
     lineShow();
   }, { key, from: Boolean(E.FROM), start: E.START });
   await p.evaluate(key => {

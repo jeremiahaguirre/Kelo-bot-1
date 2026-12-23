@@ -64,3 +64,12 @@ test('something he stood within turns solid as he goes elsewhere: he walks out o
   assert.ok(r.most < 0.28, 'a step at most: ' + r.most);
   assert.ok(r.d > 0.5 && r.x > 1.5, JSON.stringify(r));
 });
+
+test('beyond the planning grid, close against his parked bicycle: a step round it, not 22 u down the road and back', () => {
+  const { run } = loadBundle(), bike = [];
+  for (let x = 91.1; x <= 93; x += 0.25) bike.push({ x, z: -22, r: -0.25, drawn: true });
+  const r = JSON.parse(run(`(() => { worldObstacles = ${JSON.stringify(bike)}; obstacleVersion++; state.riding = null; pathRoadCells = () => new Uint8Array(PATH_COLS * PATH_ROWS);
+    const from = { x: 91.66, z: -21.57 }, to = { x: 91.65, z: -23.9 }, way = findPath(from, to); return JSON.stringify({ off: pathOffGrid(from), partial: currentPathPartial, way, len: pathLength(from, way) }); })()`));
+  assert.ok(r.off, 'the place is beyond the grid'); assert.equal(r.partial, false);
+  assert.ok(r.len < 7, `${r.len.toFixed(1)} u for 2.3: ${JSON.stringify(r.way)}`);
+});

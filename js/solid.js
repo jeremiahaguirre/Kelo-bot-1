@@ -56,7 +56,7 @@ function solidPut(o, i, m, moved, hand = -1e9) {   // (one thing, or one copy of
       if (!g.boundingBox) g.computeBoundingBox();
       const b = _solidBox.copy(g.boundingBox).applyMatrix4(m), e = [b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z];
       // (what is nowhere, wider than any building, a big sheet laid flat, or lower than he steps is not in his way)
-      if (!e.every(Number.isFinite) || e[3] - e[0] > SOLID.WIDE || e[5] - e[2] > SOLID.WIDE) return null;
+      if (!e.every(Number.isFinite) || ((e[3] - e[0] > SOLID.WIDE || e[5] - e[2] > SOLID.WIDE) && !(o.userData && o.userData.solidWide))) return null;
       if (/Plane|Circle|Shape/.test(g.type) && e[3] - e[0] > 12 && e[5] - e[2] > 6) return null;
       const r = { o, i, b: e, m: Array.from(m.elements), geo: g, moved, hand, cells: null };
       solidCells(r, k => { let s = solid.grid.get(k); if (!s) solid.grid.set(k, s = new Set()); s.add(r); });
@@ -407,7 +407,7 @@ function solidFrame() {
 
 // How much each of his arms has to give way as he walks past something (BUG-280: a hand went through the print bench's top on every walk
 // along it): 0 swings as ever, 1 folded in front of him. One arm's room is what is beside it at the height of a hand, here and a step ahead.
-const SOLID_ARM = { AT: 0.32, LOW: 0.78, FREE: 0.27, SPAN: 0.13, STEP: 0.42 }, solidArm = { l: 0, r: 0, n: 0 };
+const SOLID_ARM = { AT: 0.32, LOW: 0.78, FREE: 0.27, SPAN: 0.13, STEP: 0.55 }, solidArm = { l: 0, r: 0, n: 0 };
 function solidArmRoom(speed) {
       if (++solidArm.n % 2) return solidArm;
       solidArm.l = solidArm.r = 0;
@@ -679,13 +679,13 @@ const SOLID_YARD = { R: -0.25, TILE: 8, NEAR: 18, FAR: 34, AGAIN_MS: 4000, STILL
 const solidYard = { tiles: new Map(), job: null, at: 0, put: 0, known: new WeakSet(), doors: new Map() };
 function solidDoorLets(r) {   // (one that is no obstacle to his planner: true)
       const door = solidDoorOf(r.o), D = door && solidYard.doors.get(door);
-      return Boolean(door) && !(D && D.on && solid.frames - r.moved >= 30 && performance.now() - D.at < 6000);
+      return Boolean(door) && !(D && D.on && solid.frames - r.moved >= 12 && performance.now() - D.at < 6000);
     }
 function solidTileWhat(i, j, own) {   // the still things over a tile
       const T = SOLID_YARD.TILE, C = SOLID.CELL, out = new Set();
       for (let a = Math.floor(i * T / C); a < (i + 1) * T / C; a++) for (let b = Math.floor(j * T / C); b < (j + 1) * T / C; b++) {
         const s = solid.grid.get(a * 100003 + b);
-        if (s) for (const r of s) if (!out.has(r) && (solid.frames - r.moved > SOLID_YARD.STILL || solidYard.known.has(r) || solidYard.doors.size && solidDoor(r.o) || (solid.frames - r.moved > 8 && solidVehicle(r.o))) && !solidDoorLets(r) && solidShown(r.o) && !solidIsOwn(r.o, own)) out.add(r);
+        if (s) for (const r of s) if (!out.has(r) && (solid.frames - r.moved > SOLID_YARD.STILL || solidYard.known.has(r) || solidYard.doors.size && solidDoor(r.o) || (solid.frames - r.moved > 8 && solidVehicle(r.o))) && !solidDoorLets(r) && solidShown(r.o) && !solidIsOwn(r.o, own) && !(solid.inOf && solid.inOf.has(solidModel(r.o)))) out.add(r);   // (what he stands in: as in solidAround)
       }
       return out;
     }
@@ -723,12 +723,12 @@ function solidYardKnow(r) {
       if (Y.known.has(r) || r.i === undefined || r.round) return;   // (somebody he meets is no still thing)
       const door = solidDoorOf(r.o);
       if (door) {
-        // (a door opens for him, so it is no wall to his planner. But one that stands open across his way and holds him, half a second and
-        // more, is one where it stands, until 6 s after he last ran against it: he stood before the Workshop's own door leaf and gave up)
+        // (a door opens for him, so it is no wall to his planner. But one that stands open across his way and holds him, an eighth of a second
+        // and more, is one where it stands, until 6 s after he last ran against it: he stood before the Workshop's own door leaf and gave up)
         const now = performance.now(), D = Y.doors.get(door);
-        if (solid.frames - r.moved < 30) return;
+        if (solid.frames - r.moved < 12) return;
         if (!D || now - D.at > 1000 && !D.on) { Y.doors.set(door, { from: now, at: now, on: false }); return; }
-        D.at = now; if (D.on || now - D.from < 500) return;
+        D.at = now; if (D.on || now - D.from < 120) return;
         D.on = true; Y.from = null; Y.job = null; return;
       }
       Y.known.add(r); Y.from = null; Y.job = null;
@@ -761,6 +761,11 @@ function solidYardFrame() {
       if (state.riding || away) { solidYardClear(); Y.from = null; return; }   // (got out: looked at again at once, his way round the pickup he has just parked was a straight line through it)
       if (trip || solid.pass < 2) return;
       const now = performance.now(), p = state.botPos;
+      // (he stands in a heap or a wall that an old save, or its growing, put round him: his body may walk out of it, so it is no wall to
+      // his planner either until he is out. It was one, with no first step anywhere, and he stood in there for good)
+      if (!solid.inOf && (solid.put || state.walkBlocked && now - (Y.shutAt || -1e9) > 2000)) { solid.put = false; Y.shutAt = now; solidPutIn(p.x, p.z, keloFloorAt(p.x, p.z)); }
+      const inOf = solid.inOf ? [...solid.inOf].map(o => o.id).join() : '';
+      if (inOf !== (Y.inOf || '')) { Y.inOf = inOf; Y.from = null; Y.job = null; }
       if (!Y.job) { if (now - Y.at < SOLID_YARD.AGAIN_MS && Y.from && Math.hypot(p.x - Y.from.x, p.z - Y.from.z) < 6) return; Y.at = now; Y.from = { x: p.x, z: p.z }; Y.job = solidYardSteps(Y.from); }
       for (const t0 = performance.now(); performance.now() - t0 < 1;) {
         const r = Y.job.next(); if (!r.done) continue;

@@ -283,7 +283,7 @@ function sndBuildings() {
         if (p) keloSoundLoop('cyc' + key, k, p.x, p.y, p.z, 0.8);
       }
       if (typeof weldRig !== 'undefined' && weldRig.built) {
-        if (weldRig.arcCore && weldRig.arcCore.visible) { const p = weldRig.arcAt; keloSoundLoop('arc', 'arc', p.x, p.y, p.z); }
+        if (weldArcLook.core && weldArcLook.core.visible) { const p = weldRig.arcAt; keloSoundLoop('arc', 'arc', p.x, p.y, p.z); }
         if (weldRig.grinding && weldRig.grindAt) { const p = weldRig.grindAt; keloSoundLoop('grind', 'grinder', p.x, p.y, p.z); }
       }
       if (typeof keloAnim !== 'undefined' && keloAnim.mode === 'weld' && typeof keloClipValue === 'function' && keloClipValue('lit', 0) > 0.5) sndAtHim('arc', 'arc');

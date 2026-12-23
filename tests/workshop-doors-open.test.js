@@ -316,3 +316,16 @@ describe('workshop doors open and close (sensor roll-up doors, man-doors at the 
     assert.equal(r.out, 1, 'solid with him outside');
   });
 });
+
+require('node:test')('a round of the door sensors: where a body is to a door is the same number as asked one by one, also after its building moved', () => {
+  const assert = require('node:assert/strict'), THREE = require('three'), src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../js/workshopbuilding.js'), 'utf8');
+  const code = src.match(/const wsDoorRound = .*\n/)[0] + src.match(/function wsDoorLocal\(d, world, o\) \{[\s\S]*?\n    }\n/)[0];
+  const { local, round } = new Function('THREE', 'const _wsdC = new THREE.Vector3();\n' + code + '\nreturn { local: wsDoorLocal, round: wsDoorRound };')(THREE);
+  let s = 3; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, hosts = Array.from({ length: 4 }, () => { const up = new THREE.Group(), h = new THREE.Group(); up.add(h); return h; });
+  for (let n = 0; n < 20; n++) {
+    hosts.forEach(h => { [h, h.parent].forEach(g => { g.position.set(rnd() * 90, rnd(), rnd() * 90); g.rotation.y = rnd() * 6; }); h.parent.scale.setScalar(1 + rnd()); });
+    const asks = Array.from({ length: 30 }, () => [{ host: hosts[Math.floor(rnd() * 4)], along: rnd() < 0.5 ? 'x' : 'z', c: rnd() * 9, p: rnd() * 9, out: rnd() < 0.5 ? 1 : -1, y0: rnd() }, new THREE.Vector3(rnd() * 90, rnd() * 3, rnd() * 90)]);
+    round.on = true; round.n++; const together = asks.map(q => local(...q, {})); round.on = false;
+    assert.deepEqual(together, asks.map(q => local(...q, {})));
+  }
+});

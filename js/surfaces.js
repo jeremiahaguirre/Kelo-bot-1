@@ -17,7 +17,7 @@ const SURFACES = {
   leather:    { set: 'brown_leather', tile: 0.4, relief: 0.9, rough: 0.62, roughMap: true, drawn: 'pebble', soft: 0.085 },
   fineleather: { set: 'brown_leather', tile: 0.13, relief: 0.5, rough: 0.55, roughMap: true, drawn: 'fine', soft: 0.085 }, // glove and wallet hide: grain of 2 to 3 mm (the photo's own 0.4 m is furniture leather)
   vinyl:      { tile: 0.08, relief: 0.2, rough: 0.6, drawn: 'pebble', plain: true, soft: 0.1 },          // seat covers
-  suede:      { set: 'scuba_suede', px: 512, tile: 0.29, relief: 1, rough: 0.95, drawn: 'pebble', soft: 0.06 },
+  suede:      { set: 'scuba_suede', px: 512, tile: 0.29, relief: 1, rough: 0.95, drawn: 'nap', soft: 0.06 },
   denim:      { set: 'denim_fabric_04', px: 512, tile: 0.27, relief: 1.2, rough: 0.92, drawn: 'twill', soft: 0.05 },
   canvas:     { set: 'rough_linen', px: 512, tile: 0.27, relief: 1.3, rough: 0.92, drawn: 'cloth', soft: 0.07 },
   burlap:     { set: 'hessian_230', px: 512, tile: 0.27, relief: 1.1, rough: 0.96, drawn: 'cloth', soft: 0.06 },
@@ -135,7 +135,8 @@ function surfaceOfPart(mat, itemName, real) {
 const surfaceDrawnTex = {};
 function surfaceDrawn(kind) {
       if (surfaceDrawnTex[kind]) return surfaceDrawnTex[kind];
-      const N = 256, cv = document.createElement('canvas'); cv.width = cv.height = N;
+      const N = kind === 'brushed' ? 512 : 256, cv = document.createElement('canvas');   // (brushed metal: 512, its lines a quarter of a millimetre; at 256 they were half a millimetre wide and read as scratches close up)
+      cv.width = cv.height = N;
       const g = cv.getContext('2d'), img = g.createImageData(N, N), H = new Float32Array(N * N).fill(0.86);
       let seed = 17 + kind.length * 131 + kind.charCodeAt(0);
       const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -147,13 +148,14 @@ function surfaceDrawn(kind) {
       const streaks = (n, a, len) => { for (let k = 0; k < n; k++) { const y = r() * N, x0 = r() * N, L = len * (0.4 + r()), q = (r() - 0.5) * a; for (let x = 0; x < L; x++) add(x0 + x, y, q * Math.sin(Math.PI * x / L)); } };
       const noise = a => each(() => (r() - 0.5) * a);
       if (kind === 'pebble') { blobs(5200, 2, 4, -0.16); noise(0.05); }
+      else if (kind === 'nap') { blobs(160, 10, 26, 0.035); blobs(160, 10, 26, -0.035); streaks(9000, 0.10, 4); noise(0.09); }   // split leather: short fine fibres, a little darker where it was rubbed
       else if (kind === 'cloth') { each((x, y) => ((x >> 2) + (y >> 2)) % 2 ? 0.05 * Math.sin((x % 4 + 0.5) * Math.PI / 4) : 0.05 * Math.sin((y % 4 + 0.5) * Math.PI / 4) - 0.03); noise(0.07); }
       else if (kind === 'twill') { each((x, y) => 0.07 * Math.sin((x + y) * T * 64)); noise(0.08); }
       else if (kind === 'knit') { each((x, y) => { const c = (x % 8) / 8; return 0.13 * Math.abs(Math.sin(c * Math.PI)) * (0.6 + 0.4 * Math.sin((y + Math.abs(c - 0.5) * 7) * T * 64)) - 0.08; }); noise(0.05); }
       else if (kind === 'twist') { each((x, y) => { const s = ((x + y) * 3 / N) % 1; return 0.2 * Math.sin(Math.PI * s) - 0.16 + 0.03 * Math.sin((x * 3 - y) * T * 12); }); noise(0.06); }
       else if (kind === 'fibre') { streaks(900, 0.1, 14); noise(0.035); }
       else if (kind === 'flute') { each((x, y) => 0.014 * Math.sin(y * T * 14)); streaks(700, 0.09, 12); noise(0.03); }
-      else if (kind === 'brushed') { streaks(1500, 0.12, 150); noise(0.015); }
+      else if (kind === 'brushed') { streaks(7000, 0.05, 260); streaks(500, 0.05, 90); noise(0.01); }
       else if (kind === 'cast') { blobs(2200, 1.5, 4, 0.08); blobs(1200, 1.5, 4, -0.09); noise(0.03); }
       else if (kind === 'grit') { blobs(40, 14, 40, 0.03); blobs(40, 14, 40, -0.03); noise(0.1); }
       else if (kind === 'peel') { blobs(900, 5, 10, 0.02); blobs(900, 5, 10, -0.02); }
@@ -280,11 +282,22 @@ function surfaceUVs(geo, key, scale, seed = 0) {
       if (w) {
         lu /= w; lv /= w;
         const len = long === 'u' ? lu : lv, round = long === 'u' ? lv : lu;
+        // (metal that is no longer than it is round, a disc, a boss, a flange, was turned: its lines run round it, and in circles on its ends; a bar or pipe keeps them along it)
+        const turned = S.grain && S.metal && long === 'v' && len < round;
         const nr = S.wrap ? 1 : Math.max(1, Math.round(round / S.tile));
         let nl = len / (S.wrap ? round * S.wrap / 3 : S.tile); if (geo.type === 'TorusGeometry' || (geo.parameters && geo.parameters.closed)) nl = Math.max(1, Math.round(nl));
-        const uv = new Float32Array(P0.count * 2);
+        const uv = new Float32Array(P0.count * 2), ends = new Map();
+        // (the way round on an end: from slice to slice on, so it never jumps back a turn; the middle point of a slice half way along it)
+        if (turned) for (let t = 0; t + 2 < n; t += 3) {
+          const T = [at(t), at(t + 1), at(t + 2)]; if (!T.every(cap)) continue;
+          const rim = T.filter(i => Math.hypot(px(i), pz(i)) > 1e-7), mid = T.filter(i => !rim.includes(i)); rim.sort((a, b) => ends.has(b) - ends.has(a));
+          let was = ends.get(rim[0]); rim.forEach(i => { if (ends.has(i)) { was = ends.get(i); return; } let a = Math.atan2(pz(i), px(i)) / (2 * Math.PI) * nr; if (was !== undefined) a += Math.round((was - a) / nr) * nr; ends.set(i, was = a); });
+          mid.forEach(i => { if (!ends.has(i)) ends.set(i, rim.reduce((q, j) => q + ends.get(j), 0) / rim.length); });
+        }
         for (let i = 0; i < P0.count; i++) {
+          if (cap(i) && turned) { uv[i * 2] = ends.get(i) || 0; uv[i * 2 + 1] = Math.hypot(px(i), pz(i)) / S.tile; continue; }
           if (cap(i)) { uv[i * 2] = px(i) / S.tile; uv[i * 2 + 1] = pz(i) / S.tile; continue; }
+          if (turned) { uv[i * 2] = uv0.getX(i) * nr; uv[i * 2 + 1] = uv0.getY(i) * nl + off; continue; }
           uv[i * 2] = (long === 'u' ? uv0.getX(i) : uv0.getY(i)) * nl + off; uv[i * 2 + 1] = (long === 'u' ? uv0.getY(i) : uv0.getX(i)) * nr;
         }
         geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));

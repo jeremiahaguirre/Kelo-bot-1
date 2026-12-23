@@ -385,7 +385,9 @@ function chatLifeAsk(s) {
               if (fuelLeft(t) >= 99) return chatNo(`The ${word}'s tank is full already.`, 'the tank is full');
               const can = fuelCanFor(fuel);
               if (can) return refuelWith(can, 'Asked in Chat');
-              requestFuel(fuel, `I was asked to fill up the ${word}, and I have no ${fuel} left.`);
+              // (from the depot, whatever stopped him the last time: js/fueldepot.js)
+              if (typeof fuelDepotRefuel === 'function' && FUEL_DEPOT_FUELS.includes(fuel) && fuelDepotLevel(fuel) >= 1) return fuelDepotRefuel(t, 'Asked in Chat');
+              requestFuel(fuel, `I was asked to fill up the ${word}, and I have no ${fuel} left.`, t);
               return `no ${fuel} left, he asked for some`;
             } };
         }

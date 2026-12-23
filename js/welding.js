@@ -192,23 +192,28 @@ function weldMark(name, out = new THREE.Vector3()) {
     }
 
 // Where he stands for each part of the job (studio-local x, z) and which way he faces
+const WELD_HOOD_SPOT = { x: 3.10, z: -0.30, own: -0.30, face: Math.PI };   // (js/weldhood.js WELD_HOOD.hook, 0.87 m before the column)
 const WELD_SPOTS = {
   front: { x: 1.65, z: 1.08, face: Math.PI },        // the welder's front panel, sockets, hooks
   side: { x: 2.36, z: -0.34, face: -Math.PI / 2 },   // the cylinder, regulator, gas inlet, wire door
   gloves: { x: 1.65, z: 0.92, face: Math.PI },       // a step closer: his gloves lie on top of the welder
+  hood: WELD_HOOD_SPOT,                              // the hook on the column
   weld: { x: 0.0, z: 1.25, face: Math.PI }           // at the table, a step in from his usual spot
 };
 // The joint he welds (studio-local), at the front of the table where he can reach it
 // (studio-local heights go by the table top: 1.44 units, 0.9 m, WELD_TABLE_TOP.y in js/workshop.js)
 const WELD_TOP = typeof WELD_TABLE_TOP !== 'undefined' ? WELD_TABLE_TOP.y : 1.44;
-const WELD_JOINT = { x0: 0.02, x1: -0.34, z: 0.6, y: WELD_TOP + 0.016 };
+// (from his torch hand's side to his other's: the torch pushes, the filler rod goes ahead of it)
+const WELD_JOINT = { x0: -0.34, x1: 0.02, z: 0.6, y: WELD_TOP + 0.016 };
 const WELD_GUN_REST = { x: 0.08, y: WELD_TOP, z: 0.66 };   // (within his right arm from the joint and from the piece)
+const WELD_GUN_LIES = { mig_gun: 0.027, tig_torch: 0.021, stick_holder: 0.028 };   // (half as thick as each is, lying on its side)
 const WELD_CLAMP_SPOT = { x: 1.08, y: WELD_TOP - 0.04, z: 0.71 };
 // On the table top (studio-local, y is the top): his steel stock at the right front, where a piece is built up,
 // and the angle grinder's rest, all within his reach from the front (arm 0.44 m = 0.7 units)
 const WELD_PILE = { x: 0.66, z: 0.34 };
 const WELD_PIECE_AT = { x: -0.25, z: 0.46 };
-const WELD_GRINDER_REST = { x: -0.62, z: 0.56 };
+const WELD_GRINDER_REST = { x: -0.92, z: 0.36 };
+const WELD_CAN_REST = { x: -1.09, z: 0.50 };
 WELD_SPOTS.pile = { x: 0.66, z: 0.94, face: Math.PI };   // in front of the stock
 WELD_SPOTS.fit = { x: -0.03, z: 1.06, face: Math.PI };    // in front of the piece, the seams before his right shoulder (0.33 to his right)
 // A piece over WELD_HAND_KG (js/workshop.js) is built on a wooden pallet on the floor in front of the table's right
@@ -263,27 +268,7 @@ function weldMesh(geo, mat, parent, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0)
       return m;
     }
 
-// The welding hood: a black shell on a headgear that pivots at his headphone ears, with a dark lens
-function buildWeldHoodModel() {
-      const g = new THREE.Group();
-      const shellMat = weldMat(0x1b1d22, 0.45, 0.1, { side: THREE.DoubleSide });
-      const shell = weldMesh(new THREE.SphereGeometry(0.44, 26, 16, Math.PI / 2 - 1.12, 2.24, 0.42, 2.0), shellMat, g);
-      shell.scale.set(1.06, 0.86, 1);
-      // A stripe of his amber down the middle, for luck
-      const stripe = weldMesh(new THREE.SphereGeometry(0.445, 6, 10, Math.PI / 2 - 0.05, 0.1, 0.42, 0.62), weldMat(0xffb547, 0.4, 0.2, { side: THREE.DoubleSide }), g);
-      stripe.scale.copy(shell.scale);
-      // The lens: a frame and an auto-darkening filter that goes dark when the arc strikes
-      weldMesh(new THREE.BoxGeometry(0.24, 0.12, 0.03), weldMat(0x0b0c0e, 0.5), g, 0, 0.0, 0.43);
-      const lens = weldMesh(new THREE.BoxGeometry(0.19, 0.08, 0.012), weldMat(0x2c5d3c, 0.08, 0.4, { emissive: 0x0b2a16, emissiveIntensity: 0.4 }), g, 0, 0.0, 0.447);
-      // Headgear: pivot knobs over each ear and the side arms to the shell
-      [-1, 1].forEach(s => {
-        weldMesh(new THREE.CylinderGeometry(0.04, 0.04, 0.03, 12), weldMat(0x2b2d30, 0.5), g, s * 0.47, 0, 0.0, 0, 0, Math.PI / 2);
-        weldMesh(new THREE.BoxGeometry(0.02, 0.05, 0.2), weldMat(0x2b2d30, 0.5), g, s * 0.455, 0, 0.09, 0, -s * 0.35, 0);
-      });
-      g.userData.lens = lens;
-      return g;
-    }
-
+// (his welding hood: js/weldhood.js buildWeldHoodModel)
 // A MIG gun: handle, trigger, swan neck and copper nozzle. Origin at the nozzle tip; 'back' is where the lead goes in.
 function buildWeldGunModel() {
       const g = new THREE.Group();
@@ -410,12 +395,70 @@ function makeWeldCable(radius, color, sag = 0.25) {
       return { mesh, radius, sag, a: null, b: null, aDir: new THREE.Vector3(0, 0, 1), bDir: new THREE.Vector3(0, 0, 1), key: '' };
     }
 
+// The torch's lead with the torch at the table: down from his hand onto the table on the side away from him, behind the work and over the right-hand
+// edge to the welder, as one lays it out. (It hung straight from hand to welder, through his arm and his front: 17 s of a job, BUG-233.)
+function weldLeadWay(A, B) {
+      const L = weldLocal(0, 0, 0), x = B.x - L.x, z = B.z - L.z, y = B.y - L.y, top = L.y + WELD_TOP + 0.022;
+      if (Math.abs(x) > 1.25 || z > 1.55 || z < -0.7 || y < 0.5) return weldLeadFloor(A, B, L);   // (on its hook, or at the floor pallet)
+      const at = (px, py, pz) => new THREE.Vector3(L.x + px, py, L.z + pz), back = Math.min(0.12, z - 0.12), side = Math.max(-1.0, Math.min(0.9, x - 0.12));
+      const way = [at(1.31, A.y + 0.30, 0.16), at(1.24, top - 0.02, -0.02), at(1.08, top, -0.10), at(0.62, top, -0.24), at(0.05, top, -0.34)];
+      if (side < -0.1) way.push(at(side * 0.7 - 0.12, top, -0.26));
+      // (up to his hand, over the clamp at the edge; with his hand down beside him it comes over the table's front edge to it, not through the table and him)
+      const low = wgStep((WELD_TOP + 0.12 - y) / 0.3), mix = (a, b) => a + (b - a) * low;
+      way.push(at(mix(side - 0.02, Math.min(0.9, x) - 0.15), mix((top + B.y) / 2, top), mix(Math.max(-0.45, back - 0.12), Math.min(0.56, z - 0.1))));
+      if (low > 0.02) way.push(at(mix(side - 0.01, Math.min(0.95, x) - 0.15), mix((top + 2 * B.y) / 3, top - 0.06), mix(back, Math.min(0.76, z - 0.04))));
+      return way;
+    }
+// A lead lies where it lies: from one way to another it slides over, in about half a second, its two ends always where they are plugged in and held
+// (one tube, its points moved: made anew every frame it cost over a millisecond)
+const WELD_LEAD_PTS = 40, WELD_LEAD_SIDES = 8;
+function weldLeadEase(c, curve, A, B) {
+      const N = WELD_LEAD_PTS, now = performance.now(), dt = Math.min(0.1, (now - (c.at || 0)) / 1000), first = !c.pts; c.at = now;
+      if (first) { const V = n => Array.from({ length: n }, () => new THREE.Vector3()); Object.assign(c, { pts: V(N + 1), want: V(N + 1), raw: V(73), len: new Float32Array(73), endA: A.clone(), endB: B.clone() }); }
+      const R = c.raw, L = c.len, W = c.want, P = c.pts; for (let i = 0; i < 73; i++) { curve.getPoint(i / 72, R[i]); L[i] = i ? L[i - 1] + R[i].distanceTo(R[i - 1]) : 0; }
+      for (let i = 0, j = 0; i <= N; i++) { const l = L[72] * i / N; while (j < 71 && L[j + 1] < l) j++; W[i].lerpVectors(R[j], R[j + 1], Math.min(1, (l - L[j]) / Math.max(1e-6, L[j + 1] - L[j]))); }
+      let far = 0;
+      if (first || c.endA.distanceTo(A) + c.endB.distanceTo(B) > 0.6) W.forEach((p, i) => P[i].copy(p));
+      else {
+        const k = 1 - Math.exp(-6 * dt), da = _weldLeadA.subVectors(A, c.endA), db = _weldLeadB.subVectors(B, c.endB);
+        for (let i = 0; i <= N; i++) { const u = i / N, p = P[i]; if (i === 0 || i === N) { p.copy(W[i]); continue; } p.addScaledVector(da, (1 - u) * (1 - u) * (1 - u)).addScaledVector(db, u * u * u); far = Math.max(far, p.distanceTo(W[i])); p.lerp(W[i], k); }
+      }
+      c.endA.copy(A); c.endB.copy(B); c.moving = far > 0.004; weldLeadTube(c);
+    }
+const _weldLeadA = new THREE.Vector3(), _weldLeadB = new THREE.Vector3(), _weldLeadT = new THREE.Vector3(), _weldLeadN = new THREE.Vector3(), _weldLeadM = new THREE.Vector3();
+function weldLeadTube(c) {
+      const N = WELD_LEAD_PTS, K = WELD_LEAD_SIDES, P = c.pts, ring = K + 1; let g = c.tube;
+      if (!g) {
+        g = c.tube = new THREE.BufferGeometry(); const uv = new Float32Array((N + 1) * ring * 2), ix = [], dyn = () => { const a = new THREE.BufferAttribute(new Float32Array((N + 1) * ring * 3), 3); a.setUsage(THREE.DynamicDrawUsage); return a; };
+        for (let i = 0; i <= N; i++) for (let j = 0; j <= K; j++) { uv[(i * ring + j) * 2] = i / N; uv[(i * ring + j) * 2 + 1] = j / K; if (i < N && j < K) { const a = i * ring + j; ix.push(a, a + ring, a + 1, a + ring, a + ring + 1, a + 1); } }
+        g.setAttribute('position', dyn()); g.setAttribute('normal', dyn()); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(ix); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e4); g.userData.surfaceUV = 'lead';
+        c.mesh.geometry.dispose(); c.mesh.geometry = g; c.mesh.position.set(0, 0, 0);
+        c.cos = Array.from({ length: ring }, (_, j) => Math.cos(j / K * Math.PI * 2)); c.sin = c.cos.map((_, j) => Math.sin(j / K * Math.PI * 2));
+      }
+      const T = _weldLeadT, n = _weldLeadN, m = _weldLeadM, pos = g.attributes.position.array, nor = g.attributes.normal.array; n.set(0, 1, 0); let q = 0;
+      for (let i = 0; i <= N; i++) {
+        T.subVectors(P[Math.min(N, i + 1)], P[Math.max(0, i - 1)]).normalize(); n.addScaledVector(T, -n.dot(T)); if (n.lengthSq() < 1e-4) { n.set(1, 0, 0).addScaledVector(T, -T.x); } n.normalize(); m.crossVectors(T, n);
+        for (let j = 0; j <= K; j++) { const cs = c.cos[j], sn = c.sin[j]; const x = n.x * cs + m.x * sn, y = n.y * cs + m.y * sn, z = n.z * cs + m.z * sn; nor[q] = x; pos[q++] = P[i].x + x * c.radius; nor[q] = y; pos[q++] = P[i].y + y * c.radius; nor[q] = z; pos[q++] = P[i].z + z * c.radius; }
+      }
+      g.attributes.position.needsUpdate = g.attributes.normal.needsUpdate = true;
+    }
+// Away from the table: down to the floor by the cart, along it, and up to his hand on the outside of it: never across him
+function weldLeadFloor(A, B, L) {
+      if (!weldRig.holdingGun || typeof keloGroup === 'undefined' || !keloGroup) return null;
+      const f = L.y + 0.05, K = keloGroup.position, out = new THREE.Vector3(B.x - K.x, 0, B.z - K.z), l = out.length(); if (l > 1.2) return null; if (l < 0.05) out.set(-Math.cos(keloGroup.rotation.y), 0, Math.sin(keloGroup.rotation.y)); else out.divideScalar(l);
+      const down = new THREE.Vector3(A.x, f, A.z + 0.35), foot = new THREE.Vector3(B.x + out.x * 0.34, f, B.z + out.z * 0.34), way = [down], d = new THREE.Vector3().subVectors(foot, down), n = d.length(); d.y = 0; d.normalize();
+      // (he between the two: round him, on the side his hand is on)
+      const t = (K.x - down.x) * d.x + (K.z - down.z) * d.z, px = down.x + d.x * t, pz = down.z + d.z * t, off = Math.hypot(px - K.x, pz - K.z);
+      if (t > 0.2 && t < n && off < 0.55) { const s = (out.x * -d.z + out.z * d.x) >= 0 ? 1 : -1; way.push(new THREE.Vector3(K.x - d.z * s * 0.6, f, K.z + d.x * s * 0.6)); }
+      way.push(foot, new THREE.Vector3(B.x + out.x * 0.24, (f + B.y) / 2, B.z + out.z * 0.24));
+      return way;
+    }
 function updateWeldCable(c) {
       if (!c.a || !c.b) { c.mesh.visible = false; return; }
       const A = c.a(new THREE.Vector3()), B = c.b(new THREE.Vector3());
       const key = `${A.x.toFixed(3)},${A.y.toFixed(3)},${A.z.toFixed(3)},${B.x.toFixed(3)},${B.y.toFixed(3)},${B.z.toFixed(3)}`;
       c.mesh.visible = true;
-      if (key === c.key) return;
+      if (key === c.key && !c.moving) return;
       c.key = key;
       const floor = (weldStudio ? weldStudio.gy : 0) + 0.03 + c.radius;
       const len = A.distanceTo(B);
@@ -425,7 +468,9 @@ function updateWeldCable(c) {
       mid.y = Math.max(floor, Math.min(a1.y, b1.y) - c.sag * Math.min(1.2, len));
       const q1 = a1.clone().lerp(mid, 0.5); q1.y = Math.max(floor, q1.y - c.sag * 0.25 * len);
       const q2 = b1.clone().lerp(mid, 0.5); q2.y = Math.max(floor, q2.y - c.sag * 0.25 * len);
-      const curve = new THREE.CatmullRomCurve3([A, a1, q1, mid, q2, b1, B]);
+      const over = c.way && c.way(A, B);
+      const curve = over ? new THREE.CatmullRomCurve3([A, a1, ...over, b1, B], false, 'centripetal') : new THREE.CatmullRomCurve3([A, a1, q1, mid, q2, b1, B]);
+      if (c.way) { weldLeadEase(c, curve, A, B); return; }
       c.mesh.geometry.dispose();
       c.mesh.geometry = new THREE.TubeGeometry(curve, Math.max(16, Math.round(len * 30)), c.radius, 6, false);
       c.mesh.position.set(0, 0, 0);
@@ -464,7 +509,6 @@ function buildWeldingRig3D() {
       P.clamp = buildWeldClampModel();
       g.add(P.clamp);
       P.hoodOnHook = buildWeldHoodModel();
-      P.hoodOnHook.scale.setScalar(0.8);
       g.add(P.hoodOnHook);
       P.gloves = buildWeldGlovesModel();
       g.add(P.gloves);
@@ -484,25 +528,10 @@ function buildWeldingRig3D() {
         gun: makeWeldCable(0.016, 0x161616, 0.3),
         clamp: makeWeldCable(0.013, 0x7a1f17, 0.3)
       };
-      // The arc: a white-hot core, a jagged arc line, a flickering light (forgeArcLight) and the shop flare
-      weldRig.arcCore = new THREE.Sprite(new THREE.SpriteMaterial({ map: weldGlowTexture(), color: 0xeaf4ff, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false }));
-      weldRig.arcCore.visible = false;
-      g.add(weldRig.arcCore);
-      const arcGeo = new THREE.BufferGeometry();
-      arcGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(8 * 3), 3));
-      weldRig.arcLine = new THREE.Line(arcGeo, new THREE.LineBasicMaterial({ color: 0xd8ecff, transparent: true, opacity: 0.95, toneMapped: false, blending: THREE.AdditiveBlending }));
-      weldRig.arcLine.frustumCulled = false;
-      weldRig.arcLine.visible = false;
-      g.add(weldRig.arcLine);
-      // Sparks: little hot droplets that fly, fall, bounce on the table and fade from yellow to red
-      const N = 180;
-      const sGeo = new THREE.BufferGeometry();
-      sGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3));
-      sGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(N * 3), 3));
-      weldRig.sparks = new THREE.Points(sGeo, new THREE.PointsMaterial({ size: 0.028, map: weldGlowTexture('rgba(255,255,255,1)', 'rgba(255,220,150,0.9)', 'rgba(255,120,20,0)'), vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
-      weldRig.sparks.frustumCulled = false;
-      weldRig.sparks.userData.p = Array.from({ length: N }, () => ({ life: 1, max: 1, x: 0, y: -99, z: 0, vx: 0, vy: 0, vz: 0 }));
-      g.add(weldRig.sparks);
+      weldRig.cables.gun.way = weldLeadWay;
+      // (the arc, its light and the sparks: js/weldlook.js)
+      weldRig.sparks = weldSparksMake(g);
+      weldArcParts(); weldLensMake();
       // Fumes rising to the extractor hood
       weldRig.fumes = Array.from({ length: 10 }, () => {
         const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: weldGlowTexture('rgba(200,200,200,0.5)', 'rgba(170,170,170,0.25)', 'rgba(150,150,150,0)'), transparent: true, depthWrite: false, opacity: 0 }));
@@ -523,27 +552,11 @@ function buildWeldingRig3D() {
 
 // The joint he welds, the bead's ripples and the spatter: instanced so they're cheap
 function buildWeldBead() {
-      const g = weldRig.group;
-      const MAXB = 140, MAXS = 70;
-      const ripple = new THREE.SphereGeometry(1, 10, 6);
-      const solid = new THREE.InstancedMesh(ripple, new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.45 }), MAXB);
-      const glow = new THREE.InstancedMesh(ripple, new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }), MAXB);
-      [solid, glow].forEach(m => { m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); g.add(m); });
-      glow.scale.setScalar(1);
-      const dot = new THREE.SphereGeometry(1, 6, 4);
-      const spat = new THREE.InstancedMesh(dot, new THREE.MeshStandardMaterial({ roughness: 0.5, metalness: 0.6 }), MAXS);
-      const spatGlow = new THREE.InstancedMesh(dot, new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }), MAXS);
-      [spat, spatGlow].forEach(m => { m.frustumCulled = false; g.add(m); });
-      // Instance colours are made (sized by count, in r128) before count drops to 0 and before the first
-      // render, or the shader is built without them and the bead is plain white
-      [solid, glow, spat, spatGlow].forEach(m => {
-        const black = new THREE.Color(0, 0, 0);
-        for (let i = 0; i < m.count; i++) m.setColorAt(i, black);
-        m.instanceColor.setUsage(THREE.DynamicDrawUsage);
-        m.count = 0;
-      });
-      weldRig.bead = { solid, glow, ripples: [], MAXB };
-      weldRig.spatter = { solid: spat, glow: spatGlow, dots: [], MAXS };
+      const g = weldRig.group, MAXS = 70;
+      weldRig.bead = weldBeadMeshes(g);
+      const dot = new THREE.SphereGeometry(1, 6, 4), spat = new THREE.InstancedMesh(dot, new THREE.MeshStandardMaterial({ color: 0x4d4d50, roughness: 0.5, metalness: 0.6 }), MAXS);
+      spat.frustumCulled = false; spat.count = 0; g.add(spat);
+      weldRig.spatter = { solid: spat, dots: [], MAXS };
       // Two steel plates butted together along the seam
       const plates = new THREE.Group();
       const plateMat = weldHotPlate(weldMat(0x6f747a, 0.45, 0.8));
@@ -564,23 +577,18 @@ function buildWeldBead() {
       weldRig.parts.pile = pile;
       weldRig.pileTop = 0.036;
       plates.position.copy(weldPlatesOnPile(new THREE.Vector3()));
-      // The angle grinder lying on the table (its origin is the disc's centre), and the old one painted into
-      // the studio model at the back of the table is put out of sight (this one is the one he uses)
-      const grinder = new THREE.Group();
-      weldMesh(new THREE.CylinderGeometry(0.035, 0.035, 0.22, 10), weldMat(0xe5b800, 0.5), grinder, 0, 0.04, 0.13, Math.PI / 2, 0, 0);
-      weldMesh(new THREE.CylinderGeometry(0.03, 0.03, 0.05, 8), weldMat(0x2b2d30, 0.6), grinder, 0, 0.035, 0.0);
-      weldMesh(new THREE.CylinderGeometry(0.058, 0.058, 0.006, 16), weldMat(0x6b6b6b, 0.8), grinder, 0, 0.006, 0);
-      weldMesh(new THREE.CylinderGeometry(0.012, 0.012, 0.09, 6), weldMat(0x1f2937, 0.7), grinder, 0.065, 0.04, 0.04, 0, 0, Math.PI / 2);
-      g.add(grinder);
-      weldRig.parts.grinder = grinder;
-      weldGrinderToRest();
-      if (weldStudio && weldStudio.group) weldStudio.group.children.forEach(o => {
-        const q = o.geometry && o.geometry.parameters;
-        if (q && Math.abs(o.position.z + 0.35) < 0.01 && ((q.radiusTop === 0.035 && q.height === 0.22) || (q.radiusTop === 0.06 && q.height === 0.012))) o.visible = false;
-      });
+      // The angle grinder lying on the table (its origin is the disc's centre) and his can of paint (tools/blender/workshop/weld_bench.py)
+      const bench = (name, set) => { const o = new THREE.Group(); o.name = name; g.add(o); weldRig.parts[set] = o; if (typeof weldHoodWhen === 'function') weldHoodWhen(name, c => o.add(c), 'weld-bench'); };
+      bench('angle_grinder', 'grinder'); weldGrinderToRest();
+      bench('spray_can', 'can');
+      // (the paint's mist out of its nozzle, a soft cone 0.17 m long)
+      const mist = weldRig.mist = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.27, 20, 1, true).rotateX(Math.PI / 2).translate(0, 0.291, -0.149), new THREE.MeshBasicMaterial({ color: 0xdfe6ea, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide }));
+      mist.visible = false; weldRig.parts.can.add(mist);
+      weldLocal(WELD_CAN_REST.x, WELD_TOP, WELD_CAN_REST.z, weldRig.parts.can.position);
     }
 function weldGrinderToRest() {
-      const gr = weldRig.parts.grinder;
+      const gr = weldRig.parts.grinder, can = weldRig.parts.can;
+      if (can && !weldRig.held.some(h => h.obj === can)) weldLocal(WELD_CAN_REST.x, WELD_TOP, WELD_CAN_REST.z, can.position);
       if (!gr || weldRig.held.some(h => h.obj === gr)) return;
       gr.position.copy(weldLocal(WELD_GRINDER_REST.x, WELD_TOP, WELD_GRINDER_REST.z));
       gr.rotation.set(0, 0, 0);
@@ -588,23 +596,17 @@ function weldGrinderToRest() {
 
 const _weldM = new THREE.Matrix4(), _weldQ = new THREE.Quaternion(), _weldS = new THREE.Vector3(), _weldC = new THREE.Color();
 
-// Bead colour by temperature: white-yellow when molten, orange, dull red, then nothing (the glow layer)
-function weldHeatColor(T, out) {
-      if (T <= 0) return out.setRGB(0, 0, 0);
-      if (T > 0.75) return out.setRGB(1, 0.85 + 0.15 * (T - 0.75) * 4, 0.45 + 0.4 * (T - 0.75) * 4).multiplyScalar(1.6);
-      if (T > 0.4) return out.setRGB(1, 0.35 + 0.5 * (T - 0.4) / 0.35, 0.08 + 0.37 * (T - 0.4) / 0.35).multiplyScalar(0.6 + T);
-      return out.setRGB(0.75 * T / 0.4, 0.12 * T / 0.4, 0.02 * T / 0.4).multiplyScalar(0.9);
-    }
-
 // A ripple of the bead at a world point (y: the joint's height when not given). It is kept in the frame of
 // the piece it is on (weldRig.beadFrame), so it goes with the piece when the piece is moved or carried.
-function addWeldRipple(x, z, big = 1, y = null) {
+// (dir: the way the seam goes there)
+function addWeldRipple(x, z, big = 1, y = null, dir = null) {
       const b = weldRig.bead;
       if (b.ripples.length >= b.MAXB) return;
       const p = new THREE.Vector3(x, y === null ? weldLocal(0, WELD_JOINT.y, 0, _weldV).y : y, z);
       const frame = weldRig.beadFrame || null;
-      if (frame) { frame.updateWorldMatrix(true, false); frame.worldToLocal(p); }
-      b.ripples.push({ p, frame, born: weldRig.clock, big, ground: 0 });
+      const q = new THREE.Quaternion(); if (dir) q.setFromAxisAngle(_weldV.set(0, 1, 0), Math.atan2(-dir.z, dir.x));
+      if (frame) { frame.updateWorldMatrix(true, false); frame.worldToLocal(p); q.premultiply(frame.getWorldQuaternion(new THREE.Quaternion()).invert()); }
+      b.ripples.push({ p, q, frame, born: weldRig.clock, big, ground: 0 });
       weldHotAdd(p, frame);
     }
 // The steel beside the bead glows too (BUG-93): dull red to orange close to it, spreading and fading as the heat runs out
@@ -613,7 +615,7 @@ function addWeldRipple(x, z, big = 1, y = null) {
 const WELD_HOT_MAX = 8, WELD_HOT_HALF = 5;   // (half its heat gone every 5 s)
 const weldHotAt = { value: Array.from({ length: WELD_HOT_MAX }, () => new THREE.Vector4()) }, weldHotSpots = [];
 function weldHotAdd(p, frame) {
-      const near = weldHotSpots.find(h => h.frame === frame && h.p.distanceTo(p) < 0.045 * (h.scale || 1));
+      const near = weldHotSpots.find(h => h.frame === frame && h.p.distanceTo(p) < 0.02 * (h.scale || 1));
       if (near) { near.heat = Math.min(1, near.heat + 0.12); return; }
       if (weldHotSpots.length >= WELD_HOT_MAX) weldHotSpots.splice(weldHotSpots.reduce((a, h, i) => (h.heat < weldHotSpots[a].heat ? i : a), 0), 1);
       weldHotSpots.push({ p: p.clone(), frame, heat: 0.25, scale: frame ? 1 / frame.getWorldScale(_weldS).x : 1 });
@@ -633,9 +635,9 @@ function weldHotPlate(m) {
         sh.fragmentShader = `varying highp vec3 vKeloHotP; uniform vec4 keloWeldHot[ ${WELD_HOT_MAX} ];\n` + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 	{ // (js/welding.js weldHotPlate)
 		float kH = 0.0;
-		for ( int i = 0; i < ${WELD_HOT_MAX}; i ++ ) { vec3 kD = vKeloHotP - keloWeldHot[ i ].xyz; float kW = keloWeldHot[ i ].w; kH = max( kH, kW * exp( - dot( kD, kD ) * mix( 150.0, 380.0, kW ) ) ); }
+		for ( int i = 0; i < ${WELD_HOT_MAX}; i ++ ) { vec3 kD = vKeloHotP - keloWeldHot[ i ].xyz; float kW = keloWeldHot[ i ].w; kH = max( kH, kW * exp( - dot( kD, kD ) * mix( 1500.0, 4200.0, kW ) ) ); }
 		float kG = max( kH - 0.12, 0.0 );
-		totalEmissiveRadiance += vec3( kG * 1.9, max( kH - 0.38, 0.0 ) * 1.3, max( kH - 0.8, 0.0 ) * 0.8 );
+		totalEmissiveRadiance += vec3( kG * 1.1, max( kH - 0.45, 0.0 ) * 0.5, max( kH - 0.85, 0.0 ) * 0.3 );
 	}`);
       };
       m.customProgramCacheKey = () => 'weldHot';
@@ -657,41 +659,13 @@ function weldRipplePos(rp, out) {
       return out;
     }
 
-function updateWeldBead(t) {
-      const b = weldRig.bead;
-      if (!b) return;
-      b.ripples.forEach((r, i) => {
-        const age = weldRig.clock - r.born;
-        const T = Math.max(0, 1 - age / 7);
-        // (ground flush: a third of its height and wider, bright steel; on a piece out of sight, nothing)
-        const gk = 1 - 0.7 * r.ground, shown = !r.frame || weldFrameShown(r.frame) ? 1 : 0;
-        _weldS.set(0.011 * r.big * (1 + 0.2 * r.ground) * shown, 0.007 * r.big * gk * shown, 0.017 * r.big * shown);
-        weldRipplePos(r, _weldV);
-        _weldV.y += 0.002;
-        _weldM.compose(_weldV, r.frame ? r.frame.getWorldQuaternion(_weldQ) : _weldQ.identity(), _weldS);
-        b.solid.setMatrixAt(i, _weldM);
-        // Cooled steel bead: grey, with a faint straw and blue heat tint while it is still warm
-        const g = 0.3 + 0.38 * (1 - T) + 0.25 * r.ground;
-        b.solid.setColorAt(i, _weldC.setRGB(g + 0.05 * T, g, g - 0.02 + 0.06 * (1 - T)));
-        _weldS.multiplyScalar(1.12);
-        _weldM.compose(_weldV, _weldQ, _weldS);
-        b.glow.setMatrixAt(i, _weldM);
-        b.glow.setColorAt(i, weldHeatColor(T, _weldC));
-      });
-      b.solid.count = b.glow.count = b.ripples.length;
-      [b.solid, b.glow].forEach(m => { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; });
+function updateWeldBead() {
+      if (!weldRig.bead) return;
+      weldBeadFrame();
       const s = weldRig.spatter;
-      s.dots.forEach((d, i) => {
-        const T = Math.max(0, 1 - (weldRig.clock - d.born) / 2.5);
-        _weldS.setScalar(d.r);
-        _weldM.compose(_weldV.set(d.x, d.y, d.z), _weldQ.identity(), _weldS);
-        s.solid.setMatrixAt(i, _weldM);
-        s.solid.setColorAt(i, _weldC.setRGB(0.3, 0.3, 0.31));
-        s.glow.setMatrixAt(i, _weldM);
-        s.glow.setColorAt(i, weldHeatColor(T * 0.8, _weldC));
-      });
-      s.solid.count = s.glow.count = s.dots.length;
-      [s.solid, s.glow].forEach(m => { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; });
+      if (s.drawn === s.dots.length) return;
+      s.dots.forEach((d, i) => s.solid.setMatrixAt(i, _weldM.compose(_weldV.set(d.x, d.y, d.z), _weldQ.identity(), _weldS.setScalar(d.r))));
+      s.drawn = s.solid.count = s.dots.length; s.solid.instanceMatrix.needsUpdate = true;
     }
 
 function clearWeldBead() {
@@ -744,15 +718,19 @@ function syncWeldRig() {
         C.gas.b = v => weldMark('gasInlet', v);
         C.gas.bDir.set(0, 0, -1);
       } else if (!weldRig.pose || weldRig.pose.cable !== 'gas') { C.gas.a = C.gas.b = null; }
+      // (his real tools once their file is loaded: js/weldlook.js)
+      weldToolsLoad(); weldToolInHand(); weldRodsShow();
+      const tool = WELD_TOOL[weldProcessNowOn()];
+      if (weldTool.src && P.gun.userData.weldTool !== tool && !weldRig.holdingGun) { const n = weldToolMake(tool); if (n) { weldRig.group.remove(P.gun); weldRig.group.add(n); if (weldRig.inHand === P.gun) weldRig.inHand = n; P.gun = n; } }
       // Gun: on the table with its lead in the socket, or hanging on the cart with the lead coiled
       if (!weldRig.holdingGun && weldRig.inHand !== P.gun) {
         if (s.hoses.gun) {
           weldLocal(WELD_GUN_REST.x, WELD_GUN_REST.y, WELD_GUN_REST.z, P.gun.position);
-          P.gun.rotation.set(Math.PI / 2 - 0.15, 0, 0);
-          P.gun.position.y += 0.02;
+          if (P.gun.userData.weldTool) { P.gun.rotation.set(0, Math.PI, Math.PI / 2, 'YXZ'); P.gun.position.y += WELD_GUN_LIES[P.gun.userData.weldTool]; }   // (on its side)
+          else { P.gun.rotation.set(Math.PI / 2 - 0.15, 0, 0); P.gun.position.y += 0.02; }
         } else {
           at(P.gun, 'gunHook', -0.03, -0.12, 0);
-          P.gun.rotation.set(0, Math.PI / 2, 0);
+          P.gun.rotation.set(0, Math.PI / 2, 0, 'YXZ');
         }
       }
       P.gun.visible = !weldRig.holdingGun;
@@ -761,8 +739,11 @@ function syncWeldRig() {
       if (s.hoses.gun) {
         C.gun.a = v => weldMark('gunSocket', v);
         C.gun.aDir.set(0, 0, 1);
-        C.gun.b = v => weldRig.holdingGun && keloWeldTorchGroup ? keloWeldTorchGroup.localToWorld(v.set(0, 0.11, -0.22)) : P.gun.getObjectByName('back').getWorldPosition(v);
-        C.gun.bDir.set(0, 0.3, -1).normalize();
+        C.gun.b = v => {   // (out of the back of the handle, the way it points)
+          const n = weldRig.holdingGun ? weldTool.node : P.gun, b = n && n.getObjectByName('back');
+          if (!b) return keloWeldTorchGroup.localToWorld(v.set(0, 0.11, -0.22));
+          C.gun.bDir.set(0, 0, -1).applyQuaternion(b.getWorldQuaternion(new THREE.Quaternion())); return b.getWorldPosition(v);
+        };
       } else if (!weldRig.pose || weldRig.pose.cable !== 'gun') { C.gun.a = C.gun.b = null; }
       // Work clamp: on the table's front edge with its cable in the (-) socket, or coiled on the bottom shelf
       if (weldRig.inHand !== P.clamp) {
@@ -791,11 +772,10 @@ function syncWeldRig() {
         weldRig.group.add(P.spool);
       }
       if (P.spool && weldRig.inHand !== P.spool) { P.spool.visible = Boolean(s.wire); at(P.spool, 'spool'); }
-      // Hood on its hook, gloves on top of the welder
-      if (weldRig.inHand !== P.hoodOnHook) {
+      // Hood on its hook (hoodAt 'cart': its name from when that was on the cart), gloves on top of the welder
+      if (!weldHoodMove.on) {
         P.hoodOnHook.visible = s.hoodAt === 'cart';
-        at(P.hoodOnHook, 'hoodHook', -0.06, -0.1, 0);
-        P.hoodOnHook.rotation.set(0.25, -Math.PI / 2, 0);
+        weldHoodHang(P.hoodOnHook);
       }
       if (weldRig.inHand !== P.gloves) {
         P.gloves.visible = s.glovesAt === 'cart' && !weldGloves.left;   // (a plain pair only until the real ones are loaded)
@@ -807,18 +787,6 @@ function syncWeldRig() {
       if (s.glovesAt === 'cart' || s.glovesAt === 'hands') weldGlovesLoad();
       if (!weldGloves.busy && weldGloves.left && (weldGloves.left.at === 'on') !== (s.glovesAt === 'hands')) weldGlovesSettle(s.glovesAt);
       Object.values(C).forEach(c => { c.key = ''; });
-    }
-
-// The hood on his head: pivots at his headphone ears (js/kelo-body.js head rig)
-function ensureWeldHood() {
-      if (weldRig.hood || typeof keloHead === 'undefined' || !keloHead) return;
-      const pivot = new THREE.Group();
-      pivot.position.set(0, 0.3, 0);
-      pivot.add(buildWeldHoodModel());
-      pivot.rotation.x = weldRig.hoodAngle;
-      pivot.visible = false;
-      keloHead.add(pivot);
-      weldRig.hood = pivot;
     }
 
 // --- Moving him through the steps ---------------------------------------------------------------------
@@ -1007,7 +975,9 @@ async function weldWalkTo(spotKey) {
         }
         // (he walks the way the trip turns him, and stops facing that way: the facing kept from the last spot
         // swung his body round in one frame when he stopped, and left the hand holding a part behind, live 40 cm)
-        if (pts.length) { weldRig.face = null; await tripWalk(pts); }
+        // (a step or two aside at the table he keeps facing his work: turned round for it, he swept torch and rod through the air, live 24 cm in a frame)
+        const near = Math.hypot(w.x - indoorTrip.pos.x, w.z - indoorTrip.pos.z) < 0.7 && weldRig.face !== null && Math.abs(Math.atan2(Math.sin(weldRig.face - spot.face), Math.cos(weldRig.face - spot.face))) < 0.1;
+        if (pts.length && near) { const f = spot.face; indoorTrip.faceFn = () => f; try { await tripWalk([{ x: w.x, y, z: w.z }]); } finally { indoorTrip.faceFn = null; } } else if (pts.length) { weldRig.face = null; await tripWalk(pts); }
         await weldTurnTo(spot.face);
         weldRig.at = spotKey;
         await weldWait(250);
@@ -1100,7 +1070,7 @@ function weldPalmWorld(out, hand = keloRightHand) {
 // Gear he brought ahead (or his, kept at the studio) waits on the floor by the welder until it goes on:
 // name (lower case) -> the model lying there. After a reload it is laid there again when the rig is built.
 const weldWaiting = {};
-const WELD_GEAR_FLOOR = { gas: { x: 2.54, z: 0.16, stand: 'side' }, wire: { x: 2.24, z: 0.2, stand: 'side' }, hood: { x: 1.32, z: 1.34, stand: 'front' }, gloves: { x: 1.08, z: 1.36, stand: 'front' } };
+const WELD_GEAR_FLOOR = { gas: { x: 2.54, z: 0.16, stand: 'side' }, wire: { x: 2.24, z: 0.2, stand: 'side' }, hood: { x: 3.10, z: -1.15, stand: 'hood' }, gloves: { x: 1.08, z: 1.36, stand: 'front' } };
 function weldGearRole(name) {
       const all = [...WELD_SAFETY, ...Object.values(WELD_CONSUMABLES).flatMap(m => Object.values(m).flat())];
       const m = all.find(g => g.re.test(name));
@@ -1301,6 +1271,7 @@ async function prepareWeldingStation(plan) {
         weldSay(null, 'And the clamp goes on the steel table, on bare metal, so the circuit is complete.');
         await weldReach(v => P.clamp.getWorldPosition(v), 700, { cable: 'clamp' });
         weldHold(P.clamp);
+        await weldWalkTo({ x: 1.34, z: WELD_SPOTS.front.z, face: Math.PI, key: 'clamp' });   // (a step to the table: from before the welder his hand stayed 28 cm short, live)
         await weldReach(v => weldLocal(WELD_CLAMP_SPOT.x, WELD_CLAMP_SPOT.y + 0.02, WELD_CLAMP_SPOT.z, v), 1500, { cable: 'clamp' });
         weldHold(null);
         s.hoses.clamp = true;
@@ -1332,8 +1303,8 @@ async function prepareWeldingStation(plan) {
       await weldReach(v => weldMark('knobs', v), 1300);
       // 9. Hood and gloves: fetched the first time, then they live on the cart
       if (s.hoodAt !== 'cart' && s.hoodAt !== 'head' && gear.hood.name) {
-        await weldFetch(gear.hood.name, 'front');
-        await weldPutCarried(weldMark('hoodHook').add(_weldV2.set(-0.06, -0.1, 0)), obj => { weldTakeOver(obj); s.hoodAt = 'cart'; syncWeldRig(); });
+        await weldFetch(gear.hood.name, 'hood');
+        await weldPutCarried(weldHookRest(new THREE.Vector3()).add(_weldV2.set(0, -0.72, 0.12)), obj => { const from = obj && obj.matrixWorld.clone(); s.hoodAt = 'cart'; syncWeldRig(); if (from) { from.compose(_weldV.setFromMatrixPosition(from).setY(_weldV.y + 0.44), P.hoodOnHook.quaternion, P.hoodOnHook.scale); weldEase(P.hoodOnHook, 600, from); } weldTakeOver(obj); });
       }
       if (s.glovesAt !== 'cart' && s.glovesAt !== 'hands' && gear.gloves.name) {
         await weldFetch(gear.gloves.name, 'front');
@@ -1346,14 +1317,9 @@ async function prepareWeldingStation(plan) {
         syncWeldRig();
       }
       if (s.hoodAt === 'cart') {
+        await weldWalkTo('hood');
         weldSay('Putting on my welding hood', 'Hood on, flipped up for now. It comes down before the arc, every time.');
-        await weldReach(v => P.hoodOnHook.getWorldPosition(v), 800);
-        weldHold(P.hoodOnHook);
-        await weldReach(v => keloHead.localToWorld(v.set(0, 0.45, 0.25)), 900);
-        weldHold(null);
-        s.hoodAt = 'head';
-        weldRig.hoodAngle = -1.75;
-        syncWeldRig();
+        await weldHoodCarry(1);
       }
       savePersistentBrainState();
       return true;
@@ -1382,7 +1348,9 @@ async function weldSetDown(h, worldAt, ms = 900, turnTo = null) {
 // Pick up the gun from its rest, and lay it back down
 async function weldGunUp(info) {
       if (weldRig.holdingGun) return;
+      syncWeldRig();
       await weldReach(v => weldRig.parts.gun.getWorldPosition(v), 700);
+      const n = weldToolInHand(); if (n) { weldRig.parts.gun.updateWorldMatrix(true, false); weldEase(n, 380, weldRig.parts.gun.matrixWorld); }   // (it turns into his grip from how it lay)
       weldRig.holdingGun = true;
       syncWeldRig();
     }
@@ -1390,32 +1358,44 @@ async function weldGunDown() {
       if (!weldRig.holdingGun) return;
       weldRig.pose = null;
       await weldReach(v => weldLocal(WELD_GUN_REST.x, WELD_GUN_REST.y + 0.03, WELD_GUN_REST.z, v), 800);
+      const n = weldTool.node; if (n) weldEase(weldRig.parts.gun, 420, weldTool.drawn);   // (from where it was drawn in his hand)
       weldRig.holdingGun = false;
       syncWeldRig();
     }
 
 // Tacks at a few points of the seam, the left hand holding the piece (when leftAt is given) so it can't move
+// No arc before the torch is at the seam: struck on the way there it burned up to 20 cm from its pool, live (at most 3 s)
+async function weldTorchThere(u) {
+      const tip = new THREE.Vector3(), seam = new THREE.Vector3(), G = typeof keloWeldTipGlow !== 'undefined' && keloWeldTipGlow;
+      for (let i = 0; i < 60 && G && G.getWorldPosition(tip).distanceTo(weldSeamAt(u, seam)) > 0.07; i++) await weldWait(50);
+    }
 async function weldTacks(us) {
       weldRig.pose = { kind: 'weld', u: us[0] };
+      setKeloFocus(weldLookAt);   // (from his own eyes: the pool)
       await weldWait(700);
+      const d = new THREE.Vector3();
       for (const u of us) {
         weldRig.pose.u = u;
         await weldWait(500);
-        await weldHoodDown();
+        await weldHoodDown(); await weldTorchThere(u);
         weldStrike(true);
         const p = weldSeamAt(u, new THREE.Vector3());
-        for (let i = 0; i < 4; i++) { addWeldRipple(p.x + (i - 1.5) * 0.004, p.z, 1.15, p.y); await weldWait(110); }
+        weldSeamDir(u, d, _weldV2);
+        for (let i = 0; i < 4; i++) { addWeldRipple(p.x + d.x * (i - 1.5) * 0.003, p.z + d.z * (i - 1.5) * 0.003, 0.95, p.y, d); await weldWait(110); }
         weldStrike(false);
       }
+      clearKeloFocus(weldLookAt);
     }
 
 // The bead along the whole seam, ms long: it grows ripple by ripple behind the gun
 async function weldRunBead(ms, onU = () => {}, label = '') {
       weldRig.pose = { kind: 'weld', u: 0 };
+      setKeloFocus(weldLookAt);
       await weldWait(500);
       await weldHoodDown();
+      await weldTorchThere(0);
       weldStrike(true);
-      const ran = keloClock(), n = Math.max(12, Math.min(64, Math.round(ms / 300)));
+      const ran = keloClock(), n = weldRippleCount(), d = new THREE.Vector3();
       let last = -1, lastSay = 0;
       while (ran() < ms) {
         const u = Math.min(1, ran() / ms);
@@ -1426,14 +1406,15 @@ async function weldRunBead(ms, onU = () => {}, label = '') {
           renderAllUI();
         }
         const k = Math.floor(u * n);
-        while (last < k) { last++; const p = weldSeamAt(last / n, _weldV2); addWeldRipple(p.x, p.z, 1 + 0.08 * Math.sin(last * 1.3), p.y); }
+        while (last < k) { last++; const p = weldSeamAt(last / n, _weldV2); weldSeamDir(last / n, d, _weldD2); weldSeamAt(last / n, p); addWeldRipple(p.x, p.z, 1 + 0.03 * Math.sin(last * 1.3), p.y, d); }
         onU(u);
         await weldWait(40);
       }
-      while (last < n) { last++; const p = weldSeamAt(last / n, _weldV2); addWeldRipple(p.x, p.z, 1, p.y); }
+      while (last < n) { last++; const p = weldSeamAt(last / n, _weldV2); addWeldRipple(p.x, p.z, 1, p.y, d); }
       weldStrike(false);
       await weldWait(600);   // post-flow: the gas keeps flowing a moment over the cooling weld
       weldRig.hoodDown = false;
+      setTimeout(() => clearKeloFocus(weldLookAt), 1500);   // (a look at it with the hood up)
     }
 
 // Grinding the welds flush: grinder off its rest, along each seam with sparks flying, then back on its rest
@@ -1448,14 +1429,14 @@ async function weldGrind(seams, msEach, onPallet = false) {
       // (and far enough back for the grinder's body, 0.11 on his side of the seam, to be in front of him: a bracket's
       // front seam had it against his belly, both hands 21-24 cm off, live)
       const nearZ = Math.max(...seams.flatMap(s => [0, 0.5, 1].map(u => s(u, _weldV).z))) - WELD_STUDIO.z, back = weldGrindStand(nearZ);
-      // (a piece on the floor pallet: the grinder from its rest first, carried to the piece, and back after)
-      const grinderSpot = { x: WELD_GRINDER_REST.x + 0.3, z: WELD_SPOTS.fit.z, face: Math.PI, key: 'grinder' };
-      await weldWalkTo(onPallet ? grinderSpot : { x: Math.max(-0.9, Math.min(1.1, midX + 0.04)), z: back, face: Math.PI, key: 'grind' });
+      // (the grinder from its rest first, at the left end of the table clear of torch and lead, carried to the piece, and back after)
+      const grinderSpot = { x: WELD_GRINDER_REST.x + 0.3, z: WELD_SPOTS.fit.z - 0.06, face: Math.PI, key: 'grinder' };
+      await weldWalkTo(grinderSpot);
       weldSay('Grinding the welds', 'Angle grinder: knock the welds down flush and clean off the spatter.');
       const grip = v => P.grinder.localToWorld(v.set(0, 0.05, 0.11));
       await weldReach(grip, 800);
       const h = weldGrab(P.grinder, 'right');
-      if (onPallet) await weldWalkTo({ x: Math.max(WELD_PALLET.x - 0.7, Math.min(WELD_PALLET.x + 0.7, midX + 0.04)), z: WELD_SPOTS.pallet.z, face: Math.PI, key: 'grind' });
+      await weldWalkTo(onPallet ? { x: Math.max(WELD_PALLET.x - 0.7, Math.min(WELD_PALLET.x + 0.7, midX + 0.04)), z: WELD_SPOTS.pallet.z, face: Math.PI, key: 'grind' } : { x: Math.max(-0.9, Math.min(1.1, midX + 0.04)), z: back, face: Math.PI, key: 'grind' });
       const left = v => P.grinder.localToWorld(v.set(0.07, 0.04, 0.05));
       await weldHoodDown();
       const at = new THREE.Vector3();
@@ -1479,8 +1460,49 @@ async function weldGrind(seams, msEach, onPallet = false) {
       weldRig.hoodDown = false;
       weldRig.seam = null;
       // Back on its rest on the table
-      if (onPallet) await weldWalkTo(grinderSpot);
+      await weldWalkTo(grinderSpot);
       await weldSetDown(h, weldLocal(WELD_GRINDER_REST.x, WELD_TOP, WELD_GRINDER_REST.z), 900);
+    }
+
+// --- Bare steel until it is welded: a part that is to be painted lies on the stock and is welded as steel, and gets its colour last --------------------
+// (it was blue on the stock already, right beside the arc). Only a finish the creation itself has as paint (js/materials.js creationPartFinish)
+function weldStockLook(piece) {
+      piece.traverse(o => {
+        const m = o.isMesh && o.material; if (!m || Array.isArray(m) || !m.isMeshStandardMaterial || (m.userData || {}).finish !== 'painted') return;
+        const raw = new THREE.MeshStandardMaterial({ color: 0x8b9299 }); raw.name = 'bare steel'; if (typeof finishMaterial === 'function') finishMaterial(raw, 'steel');
+        o.userData.paint = m; o.material = typeof weldHotPlate === 'function' ? weldHotPlate(raw) : raw;
+      });
+    }
+function weldPainted(piece) { const out = []; if (piece) piece.traverse(o => { if (o.isMesh && o.userData.paint) out.push(o); }); return out; }
+// k: how much of its colour is on. At 1 it has its own finish
+function weldPaintTo(o, k) {
+      const p = o.userData.paint; if (!p) return; const m = o.material, w = o.userData.bare || (o.userData.bare = { c: m.color.clone(), r: m.roughness, m: m.metalness });
+      if (k >= 1) { o.material = p; delete o.userData.paint; delete o.userData.bare; m.dispose(); return; }
+      m.color.copy(w.c).lerp(p.color, k); m.roughness = w.r + (p.roughness - w.r) * k; m.metalness = w.m + (p.metalness - w.m) * k;
+    }
+// The welds are ground: the can off the table, and over each part that wants a colour, side to side and down it, 20 cm before it
+async function weldPaintParts(piece, onPallet = false) {
+      const list = weldPainted(piece), can = weldRig.parts.can; if (!list.length) return;
+      const box = new THREE.Box3(), c = new THREE.Vector3(), sz = new THREE.Vector3(), spot = { x: WELD_CAN_REST.x + 0.26, z: WELD_SPOTS.fit.z, face: Math.PI, key: 'can' };
+      await weldWalkTo(spot);
+      weldSay('Spraying the colour on', list.length > 1 ? `The welds are done and cold. Now the paint, on the ${list.length} parts that want it.` : 'The welds are done and cold. Now the paint, on the one part that wants it.');
+      await weldReach(v => can.localToWorld(v.set(0, 0.12, 0)), 700, { grip: 0.75 });
+      const h = weldGrab(can, 'right');
+      for (const o of list) {
+        box.setFromObject(o); box.getCenter(c); box.getSize(sz);
+        const x = c.x - WELD_STUDIO.x + 0.2;   // (the part before his right shoulder)
+        await weldWalkTo(onPallet ? { x: Math.max(WELD_PALLET.x - 0.7, Math.min(WELD_PALLET.x + 0.7, x)), z: WELD_SPOTS.pallet.z, face: Math.PI, key: 'paint' } : { x: Math.max(-0.9, Math.min(1.1, x)), z: weldGrindStand(box.max.z - WELD_STUDIO.z + 0.12), face: Math.PI, key: 'paint' });
+        const ms = 2600, ran = keloClock(), at = v => { const k = Math.min(1, ran() / ms); return v.set(c.x + Math.sin(k * Math.PI * 5) * sz.x * 0.35, Math.min(box.max.y - 0.15, weldStudio.gy + 1.55) - k * sz.y * 0.8, box.max.z + 0.30).sub(h.off); };
+        weldRig.pose = { kind: 'reach', side: 'right', grip: 0.75, target: at };
+        let k = 0, last = 0;
+        while (k < 1) { // (colour only while the can is before it)
+          const now = ran(), near = Math.hypot(can.getWorldPosition(_weldV).x - c.x, _weldV.z - box.max.z - 0.30) < sz.x * 0.5 + 0.2; if (near || now > 9000) k += (now - last) / ms; last = now;
+          weldPaintTo(o, Math.min(1, k)); if (weldRig.mist) { weldRig.mist.visible = near; } await keloNextFrame();
+        }
+      }
+      if (weldRig.mist) weldRig.mist.visible = false;
+      await weldWalkTo(spot);
+      await weldSetDown(h, weldLocal(WELD_CAN_REST.x, WELD_TOP, WELD_CAN_REST.z), 800);
     }
 
 // The welding itself (a shop job's test plates): the plates off the stock, laid at the joint and held there,
@@ -1523,11 +1545,13 @@ async function runWeldPasses(plan, onProgress = () => {}, work = null) {
       weldRig.hoodDown = false;
       weldSay(null, 'Tacks look good. Now the full bead, nice and steady.');
       await weldWait(1100);
+      await weldRodUp();
       weldSay(`${info.name} welding the joint`, say);
       await weldRunBead(beadMs, u => onProgress(0.25 + 0.6 * u), `${info.name} welding`);
       weldRig.pose = { kind: 'look' };
       weldSay('Looking over the weld', plan.process === 'stick' ? 'Chip the slag off... a nice even bead, cooling from orange to grey.' : 'Hood up. Look at that: an even bead, glowing orange and cooling to grey.');
       await weldWait(2600);
+      await weldRodDown();
       await weldGunDown();
       await weldGrind([(u, out = new THREE.Vector3()) => weldLocal(J.x0 + (J.x1 - J.x0) * u, J.y, J.z, out)], Math.max(3000, beadMs * 0.08));
       onProgress(1);
@@ -1580,14 +1604,18 @@ async function weldPieceParts(plan, work, beadMs, onProgress, say) {
         await weldWalkTo(work.pallet ? atPallet : 'fit');
         await weldSetDown(h, home, 900, m.userData.home.q);
         }
+        // (the first one only stands on the table: a bead is for where two parts meet. Before, he welded its foot to his table)
+        if (i === 0 && n > 1) { await weldWait(400); continue; }
         // Where it meets the piece: a short seam along the front of its foot, on the side facing him
         box.setFromObject(m); box.getCenter(c); box.getSize(sz);
-        const seam = weldFootSeam(m, box);
+        const seam = weldFootSeam(m, box, parts.slice(0, i));
         seams.push(seam);
         weldRig.seam = seam;
         // Gun up, the left hand holding the part (his hand is the clamp), two tacks. On the pallet: the gun from its
         // rest on the table, carried back to the piece (its cable reaches from the cart)
-        if (work.pallet) { await weldWalkTo('fit'); await weldGunUp(info); await weldWalkTo(atPallet); }
+        // (a joint under an overhang: a step back, so he looks under it with his arms out in front of him, not with his hands before his eyes)
+        let from = work.pallet ? atPallet : seam.over ? weldSeamStand(seam) : null;
+        if (from) { await weldWalkTo('fit'); await weldGunUp(info); await weldRodUp(); await weldWalkTo(from); }
         else await weldGunUp(info);
         // (facing the table, -z, his left hand is on the +x side of the part; a wide one he holds by its front)
         const hold = sz.x > 0.6 ? new THREE.Vector3(c.x + 0.28, Math.min(c.y, box.min.y + 0.3), box.max.z + 0.02) : new THREE.Vector3(c.x + Math.max(0.02, sz.x / 2) + 0.015, c.y, c.z);
@@ -1597,19 +1625,24 @@ async function weldPieceParts(plan, work, beadMs, onProgress, say) {
         weldRig.leftAt = null;
         weldRig.hoodDown = false;
         await weldWait(500);
+        await weldRodUp();
+        if (!from) await weldWalkTo(from = weldSeamStand(seam));
         weldSay(`${info.name} welding part ${i + 1} of ${n}`, say);
-        await weldRunBead(beadMs / n, u => onProgress((i + u) / n), `${info.name} welding part ${i + 1} of ${n}`);
+        await weldRunBead(beadMs / Math.max(1, n - 1), u => onProgress(n > 1 ? (i - 1 + u) / (n - 1) : u), `${info.name} welding part ${i + 1} of ${n}`);
         // (done with this seam before he walks: still in the welding pose he reached for the pallet's seam from the table, 24 cm off, live)
         weldRig.pose = null;
-        if (work.pallet) await weldWalkTo('fit');
+        for (let k = 0; k < 40 && weldRig.duck > 0.01; k++) await weldWait(50);   // (up out of his crouch first)
+        if (from) await weldWalkTo('fit');
+        await weldRodDown();
         await weldGunDown();
       }
       weldRig.pose = { kind: 'look' };
       weldSay('Looking over the welds', 'All the parts on. The welds are cooling from orange to grey.');
       await weldWait(2000);
       await weldGrind(seams, Math.max(1500, Math.min(6000, beadMs * 0.25 / n)), Boolean(work.pallet));
-      onProgress(1);
       weldRig.seam = null;
+      await weldPaintParts(work.piece, Boolean(work.pallet));
+      onProgress(1);
       weldRig.steadyAt = null;
       weldRig.work = null;
       return true;
@@ -1618,12 +1651,36 @@ async function weldPieceParts(plan, work, beadMs, onProgress, say) {
 // The seam where a part meets what it stands on: along the front (+z) of its foot as it is shaped (the lowest 0.03
 // units of its own surface), up to 0.36 units long. (It ran round a 0.06 circle at the part's middle, which for
 // anything thicker was inside the part, out of sight.) Returns a function u (0..1) -> world point.
-function weldFootSeam(m, box) {
+// (under: the parts already there. What it stands on may be narrower than it is, a box on a post: then the joint runs along the
+// front of that, not along the edge of the box in the air)
+function weldFootSeam(m, box, under = []) {
+      const near = (o, y) => weldFootFront(o, v => Math.abs(v - y) < 0.035), deep = (a, b) => b.front((b.x0 + b.x1) / 2) - a.front((a.x0 + a.x1) / 2);
+      let y = box.min.y, own = weldFootFront(m, v => v < y + 0.03); const meets = f => f && own && f.x0 < own.x1 && f.x1 > own.x0;
+      let bed = under.filter(o => _weldBox.setFromObject(o).min.y < y - 0.02).map(o => near(o, y)).filter(meets).sort(deep)[0];   // (one that begins lower: what stands on the table as it does carries nothing)
+      // (it stands beside the others, not on one: along the edge of the one it touches, never along the table)
+      if (!bed) for (const o of under) {
+        const b = _weldBox.setFromObject(o); if (b.max.y < box.min.y + 0.03 || b.min.y > box.max.y || b.max.x < box.min.x - 0.01 || b.min.x > box.max.x + 0.01 || b.max.z < box.min.z - 0.01 || b.min.z > box.max.z + 0.01) continue;
+        const at = Math.min(b.max.y, box.max.y), f = weldFootFront(m, v => v > at - 0.06 && v < at + 0.06) || weldSilhouette(box), g = near(o, at) || weldSilhouette(b); if (g.x0 >= f.x1 || g.x1 <= f.x0) continue;
+        y = at; own = f; bed = g; break;
+      }
+      const x0 = own ? Math.max(own.x0, bed ? bed.x0 : -Infinity) : box.min.x, x1 = own ? Math.min(own.x1, bed ? bed.x1 : Infinity) : box.max.x, cx = (x0 + x1) / 2, half = Math.max(0.02, Math.min(0.18, (x1 - x0) * 0.35));
+      const front = x => (!own ? box.max.z : bed ? Math.min(own.front(x), bed.front(x)) : own.front(x));
+      const seam = (u, out = new THREE.Vector3()) => { const x = cx + (u - 0.5) * 2 * half; return out.set(x, y, front(x) + 0.004); };
+      seam.over = Boolean(bed && own.front(cx) > bed.front(cx) + 0.008 && y === box.min.y);
+      return seam;
+    }
+const _weldBox = new THREE.Box3(), weldSilhouette = b => { const z = b.max.z; return { x0: b.min.x, x1: b.max.x, front: () => z }; };   // (a part with no points of its own at that height: straight sides)
+// Where he stands for one under an overhang (studio-local)
+// Where he stands to weld a seam: right before it, so that from his own eyes his hands are left and right of it, torch and rod in them (a step
+// to the side his sleeve stood before his hand and the torch seemed to hang beside it)
+function weldSeamStand(seam) { const p = seam(0.5, new THREE.Vector3()); return { x: p.x - WELD_STUDIO.x + (seam.over ? -0.04 : 0.06), z: p.z - WELD_STUDIO.z + (seam.over ? WELD_ARC.under.stand[weldProcessNowOn()] : WELD_ARC.stand), face: Math.PI, key: seam.over ? 'under' : 'seam' }; }
+// The front (+z) of a part's outline where keep(y) holds: { x0, x1, front(x) }, or null where it has nothing there
+function weldFootFront(m, keep) {
       const pts = [], v = new THREE.Vector3(), step = o => Math.max(1, Math.floor(o.geometry.attributes.position.count / 4000));
       m.updateWorldMatrix(true, true);
       m.traverse(o => {
         const P = o.isMesh && o.geometry && o.geometry.attributes.position;
-        if (P) for (let i = 0; i < P.count; i += step(o)) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); if (v.y < box.min.y + 0.03) pts.push([v.x, v.z]); }
+        if (P) for (let i = 0; i < P.count; i += step(o)) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); if (keep(v.y)) pts.push([v.x, v.z]); }
       });
       // (the front of its outline: the upper hull in z over x)
       pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
@@ -1632,13 +1689,11 @@ function weldFootSeam(m, box) {
         while (hull.length > 1) { const a = hull[hull.length - 2], b = hull[hull.length - 1]; if ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) >= 0) hull.pop(); else break; }
         hull.push(p);
       }
-      const y = box.min.y, cx = hull.length ? (hull[0][0] + hull[hull.length - 1][0]) / 2 : (box.min.x + box.max.x) / 2;
-      const half = hull.length ? Math.min(0.18, (hull[hull.length - 1][0] - hull[0][0]) * 0.35) : 0.02;
-      const front = x => {
+      if (hull.length < 2) return null;
+      return { x0: hull[0][0], x1: hull[hull.length - 1][0], front: x => {
         for (let i = 1; i < hull.length; i++) if (x <= hull[i][0]) { const a = hull[i - 1], b = hull[i], d = b[0] - a[0]; return d > 1e-9 ? a[1] + (b[1] - a[1]) * (x - a[0]) / d : Math.max(a[1], b[1]); }
-        return hull.length ? hull[hull.length - 1][1] : box.max.z;
-      };
-      return (u, out = new THREE.Vector3()) => { const x = cx + (u - 0.5) * 2 * half; return out.set(x, y, front(x) + 0.008); };
+        return hull[hull.length - 1][1];
+      } };
     }
 
 async function weldHoodDown() {
@@ -1668,16 +1723,12 @@ async function finishWeldingSession(plan) {
           weldRig.valveTurning = 0;
           s.valveOpen = false;
         }
-        await weldWalkTo('front');
         if (s.hoodAt === 'head') {
-          weldSay('Hanging up my hood', 'Hood back on its hook on the cart, gloves on top of the welder.');
-          await weldReach(v => keloHead.localToWorld(v.set(0, 0.45, 0.25)), 700);
-          weldHold(P.hoodOnHook);
-          s.hoodAt = 'cart';
-          if (weldRig.hood) weldRig.hood.visible = false;
-          await weldReach(v => weldMark('hoodHook', v).add(_weldV2.set(-0.06, -0.1, 0)), 1000);
-          weldHold(null);
+          await weldWalkTo('hood');
+          weldSay('Hanging up my hood', 'Hood back on its hook, gloves on top of the welder.');
+          await weldHoodCarry(-1);
         }
+        await weldWalkTo('front');
         if (s.glovesAt === 'hands') {
           // (pulled off by the fingertips, one after the other, and laid on top of the welder)
           weldSay('Taking my gloves off', 'Gloves off, back on top of the welder.');
@@ -1692,13 +1743,13 @@ async function finishWeldingSession(plan) {
         s.welds = (s.welds || 0) + 1;
         weldRig.pose = null;
         weldRig.inHand = null;
-        weldRig.holdingGun = false;
+        weldRig.holdingGun = false; weldRod.at = 'tray'; clearKeloFocus(weldLookAt);
         // (anything still in his hand when a job is cut short stays where it is, on the table)
         weldRig.held = [];
-        weldRig.seam = null; weldRig.leftAt = null; weldRig.grinding = false; weldRig.work = null;
+        weldRig.seam = null; weldRig.leftAt = null; weldRig.grinding = false; weldRig.work = null; if (weldRig.mist) weldRig.mist.visible = false;
         weldGrinderToRest();
         weldRig.arc = false;
-        weldRig.hoodDown = false;
+        weldRig.hoodDown = false; weldHoodMove.on = false; if (s.hoodAt === 'head') s.hoodAt = 'cart';   // (cut short: it is on its hook)
         weldRig.active = false;
         clearWeldBead();
         syncWeldRig();
@@ -1748,7 +1799,8 @@ async function weldTheJob(creation, onProgress, work = null) {
 function weldSolveArm(side, target, endFn) {
       const arm = side === 'right' ? keloRightArm : keloLeftArm;
       const elbow = side === 'right' ? keloRightElbow : keloLeftElbow;
-      const lo = [-3.0, side === 'right' ? -0.5 : -1.3, -2.5], hi = [0.7, side === 'right' ? 1.3 : 0.5, 0];
+      // (holding torch or rod at a seam his arm comes across in front of him a little further)
+      const across = 0.5 + 0.4 * (typeof weldAim !== 'undefined' ? weldAim.w[side] : 0), lo = [-3.0, side === 'right' ? -across : -1.3, -2.5], hi = [0.7, side === 'right' ? 1.3 : across, 0];
       let p = weldRig.ik[side] ? weldRig.ik[side].slice() : [-1.1, side === 'right' ? 0.1 : -0.1, -0.5];
       // (the arm turned in its shoulder, his forearm across in front of him: only for the gloves, js/weldgloves.js, eased
       // in and out over a few frames)
@@ -1765,7 +1817,10 @@ function weldSolveArm(side, target, endFn) {
       };
       const search = p0 => {
         let p = p0, best = err(p);
+        // (from the last frame's angles he is nearly there: steps no bigger than what is missing asks for, or half of each frame's work went into looking far away)
+        const most = Math.max(0.03, Math.sqrt(best) * 4);
         for (const step of [0.2, 0.1, 0.05, 0.025, 0.012]) {
+          if (step > most) continue;
           for (let pass = 0, better = true; better && pass < 5; pass++) {
             better = false;
             for (let i = 0; i < 3; i++) {
@@ -1838,7 +1893,8 @@ function weldHandArrived(side, want) {
       const h = weldRig.hand[side];
       return Boolean(h && h.distanceTo(want) < 0.005);
     }
-const weldRightPalm = v => weldPalmWorld(v, keloRightHand), weldLeftPalm = v => weldPalmWorld(v, keloLeftHand);
+const weldTurned = side => { if (typeof weldWristSet === 'function') weldWristSet(side); };   // (js/weldlook.js: the hands turned to torch and rod)
+const weldRightPalm = v => { weldTurned('right'); return weldPalmWorld(v, keloRightHand); }, weldLeftPalm = v => { weldTurned('left'); return weldPalmWorld(v, keloLeftHand); };
 
 // How he carries a part in one hand (shoulder x, shoulder z, elbow x): the elbow at his side, the forearm out in
 // front of him, his palm at (0.3, 1.2, 0.5) in his own frame. An arm holding something with nowhere to reach goes to
@@ -1903,6 +1959,7 @@ function poseKeloForWelding(t) {
       if (keloDrillToolGroup) keloDrillToolGroup.visible = false;
       const dt = Math.min(0.1, typeof keloAnim !== 'undefined' && keloAnim.dt > 0 ? keloAnim.dt : 1 / 60);
       if (state.isWalking) {
+        weldWristFrame(dt); if (weldRod.at === 'hand') keloLeftHand.userData.grip = 0.95;
         // (he straightens up as he goes: bent 0.8 rad over the floor pallet, he arrived at the table still that far down)
         weldRig.lean += (0.08 - weldRig.lean) * Math.min(1, 4 * dt);
         // Something in his right hand is carried steady in front of his chest while he walks (not swung)
@@ -1929,6 +1986,10 @@ function poseKeloForWelding(t) {
       keloGroup.rotation.set(0, face, 0);
       const gy = state.botAltitudeY;
       keloGroup.position.set(state.botPos.x, gy, state.botPos.z);
+      if (!pose || pose.kind !== 'weld') weldWristFrame(dt);
+      // (up again out of a seam he ducked down to)
+      if (weldRig.duck > 0.005 && (!pose || pose.kind !== 'weld')) { weldRig.duck *= Math.exp(-5 * dt); if (!pose || pose.kind === 'look' || pose.kind === 'reach' && pose.target) { keloSquat(weldRig.duck); keloGroup.position.y = gy - weldRig.duck; } } else if (!pose || pose.kind !== 'weld') weldRig.duck = 0;
+      if (weldRod.at === 'hand') keloLeftHand.userData.grip = 0.95;
       if (!pose) { weldArmEase('right', dt); weldArmEase('left', dt); return; }
       if (pose.kind === 'reach') {
         let target, left = null;
@@ -1979,6 +2040,7 @@ function poseKeloForWelding(t) {
         return;
       }
       if (pose.kind === 'glove') { weldGlovePose(pose, dt, gy); return; }
+      if (pose.kind === 'hood') { weldHoodPose(pose, dt); return; }
       if (pose.kind === 'crane') {
         // Working the crane's remote in his left hand, his eyes on what hangs on it
         weldArmEase('right', dt); weldArmEase('left', dt);
@@ -2008,21 +2070,28 @@ function poseKeloForWelding(t) {
         keloRightHand.userData.grip = 1;
         keloRightHand.rotation.set(0.25, 0, 0);
         // The gun tip sits just above the joint: the wire stick-out and the arc gap
-        const tipTarget = weldSeamAt(pose.u || 0, new THREE.Vector3()).add(_weldV2.set(0, 0.03, 0.012));
+        const gap = (WELD_ARC[weldProcessNowOn()] || WELD_ARC.mig).gap, tipTarget = weldSeamAt(pose.u || 0, new THREE.Vector3());
         // (a seam low down, on the floor pallet: he squats to it, as for a reach there)
-        const hT = tipTarget.y - gy, dropW = hT < 0.75 ? Math.min(0.62, (1.0 - hT) * 0.75) : 0;
+        // (one under an overhang: he bends his knees till he can see into it)
+        const hT = tipTarget.y - gy, eyeUp = (weldRig.eyeY || tipTarget.y - 0.05) - tipTarget.y, duckBy = weldRig.seam && weldRig.seam.over ? eyeUp - WELD_ARC.under.eye : -1;
+        weldRig.duck = Math.max(0, Math.min(0.5, (weldRig.duck || 0) + Math.max(-0.5, Math.min(0.5, duckBy * 2)) * dt));
+        const dropW = hT < 0.75 ? Math.min(0.62, (1.0 - hT) * 0.75) : weldRig.duck > 0.01 ? weldRig.duck : 0;
         if (dropW > 0) { keloSquat(dropW); keloGroup.position.y = gy - dropW; }
         // He leans in as far as the seam is from him (and straightens for a near one): the gun needs room
         const dSeam = Math.hypot(tipTarget.x - keloGroup.position.x, tipTarget.z - keloGroup.position.z);
-        const leanWant = dropW > 0 ? Math.min(1.0, Math.max(0.6, dSeam - 0.05)) : Math.max(0, Math.min(0.5, (dSeam - 0.42) * 1.1));
+        const back = weldRig.seam && weldRig.seam.over;   // (ducked down he keeps his head back from the work)
+        const leanWant = back ? WELD_ARC.under.lean : hT < 0.75 ? Math.min(1.0, Math.max(0.6, dSeam - 0.05)) : WELD_ARC.lean;
         weldRig.lean += (leanWant - weldRig.lean) * Math.min(1, 2 * dt);
         keloBody.rotation.x = weldRig.lean;
-        const e = weldMoveHand('right', tipTarget, v => keloWeldTipGlow.getWorldPosition(v), 'tip');
+        weldWristFrame(dt);
+        // (at the arc's length off the pool, along its electrode)
+        if (weldTool.node && weldAim.electrode) tipTarget.addScaledVector(weldAim.electrode, weldRig.arc ? gap : gap + 0.02); else tipTarget.y += 0.03;
+        const e = weldMoveHand('right', tipTarget, weldTipAt, 'tip');
         pose.err = e;
         // Left hand: holding the piece in place while he tacks it (his hand is the clamp), or steadying on the table
-        keloLeftHand.userData.grip = weldRig.leftAt ? 0.75 : 0.2;
+        keloLeftHand.userData.grip = weldRod.at === 'hand' ? 0.95 : weldRig.leftAt ? 0.75 : WELD_FLAT.grip;
         // (at the floor pallet the table is far behind the piece: he steadies on the piece itself, where he held it)
-        const leftWant = weldRig.leftAt ? weldRig.leftAt(new THREE.Vector3()) : weldRig.steadyAt ? _weldD2.copy(weldRig.steadyAt) : weldLocal(0.32, WELD_TOP + 0.03, 0.62);
+        const leftWant = weldRig.leftAt ? weldRig.leftAt(new THREE.Vector3()) : weldRod.at === 'hand' ? weldRodHand(_weldD2) : weldRig.steadyAt ? _weldD2.copy(weldRig.steadyAt) : weldFreeHand(pose.u || 0, _weldD2);
         pose.errL = weldMoveHand('left', leftWant, weldLeftPalm);
         // Head down to watch the puddle; a quick nod flips the hood down
         const nod = Math.max(0, 1 - Math.abs(weldRig.clock - weldRig.nodAt - 0.1) / 0.15);
@@ -2070,7 +2139,7 @@ function weldArmsAsDrawn(dt = 1 / 60, solve = true) {
         const h = weldRig.hand[side];
         if (!solve || !h || !weldRig.ik[side]) { weldArmLetGo(side, dt); recordPalm(); continue; }
         weldLetGoOf[side].on = true; weldLetGoOf[side].t = 0;
-        const endFn = h.userData === 'tip' && typeof keloWeldTipGlow !== 'undefined' && keloWeldTipGlow ? v => keloWeldTipGlow.getWorldPosition(v) : side === 'left' ? weldLeftPalm : weldRightPalm;
+        const endFn = h.userData === 'tip' && typeof keloWeldTipGlow !== 'undefined' && keloWeldTipGlow ? v => { weldTurned('right'); return keloWeldTipGlow.getWorldPosition(v); } : side === 'left' ? weldLeftPalm : weldRightPalm;
         if (weldFresh[side]) { // (its first frame: the hand stays where it was on him; his body as posed stood upright already while the drawn one still squatted, live 35 cm)
           weldFresh[side] = false;
           if (h.userData === 'palm' && dp.local && performance.now() - dp.t < 500) (typeof keloBody !== 'undefined' && keloBody ? keloBody : keloGroup).localToWorld(h.copy(dp.local[side]));
@@ -2090,6 +2159,23 @@ function weldArmsAsDrawn(dt = 1 / 60, solve = true) {
       }
     }
 
+// A heavy flat part waiting on the floor for the crane lies where he stands at the cylinder and at the hood (the crane reaches no other place): he steps
+// up onto it, as one does onto a plate 7 cm thick, he does not stand with his feet in it (BUG-293). Higher than a step (js/solid.js) it keeps him out anyway
+const weldStep = { h: 0, want: 0, x: 1e9, z: 1e9, t: 0, y: null }, WELD_STEP_MOST = 0.36;
+function weldUnderfoot(x, z, floor) {
+      const parts = typeof benchWorkpiece !== 'undefined' && benchWorkpiece && benchWorkpiece.userData.onPallet && benchWorkpiece.userData.weldParts; let h = 0; if (!parts) return 0;
+      for (const m of parts) { if (!m.visible) continue; const b = _weldBox.setFromObject(m), r = 0.12; if (b.min.y - floor < 0.12 + h && x > b.min.x - r && x < b.max.x + r && z > b.min.z - r && z < b.max.z + r) h = Math.max(h, b.max.y - floor); }
+      return h > WELD_STEP_MOST ? 0 : h;
+    }
+function weldStepUp(dt) {
+      if (typeof keloGroup === 'undefined' || !keloGroup || !weldStudio) return; const S = weldStep, p = keloGroup.position;
+      if (Math.abs(p.x - WELD_STUDIO.x) > 6 || Math.abs(p.z - WELD_STUDIO.z) > 6) { S.h = S.want = 0; S.y = null; return; }
+      S.t -= dt; if (S.t <= 0) { S.t = 0.15; S.want = p.y - S.h - weldStudio.gy > 1 || p.y - weldStudio.gy < -0.5 ? 0 : weldUnderfoot(p.x, p.z, weldStudio.gy); }
+      const was = S.h, by = S.want - was, most = 0.9 * dt; S.h = Math.abs(by) <= most ? S.want : was + Math.sign(by) * most;
+      if (S.y !== null && Math.abs(p.y - S.y) < 1e-6) p.y += S.h - was; else p.y += S.h;   // (his height is written anew every frame; if once it was not, only what changed)
+      S.y = p.y; if (S.h > 0) keloGroup.updateMatrixWorld(true);
+    }
+
 // --- Every frame, after his pose is final (from updateWeldingStudio): hand-held things, cables, the arc ---
 let weldLastT = null;
 function updateWeldingRigAfterPose(t) {
@@ -2097,31 +2183,27 @@ function updateWeldingRigAfterPose(t) {
       const dt = weldLastT === null ? 1 / 60 : Math.max(0, Math.min(0.1, t - weldLastT));
       weldLastT = t;
       weldRig.clock += dt;
+      weldStepUp(dt); if (typeof weldArcSeeFrame === 'function') weldArcSeeFrame(dt);
       const P = weldRig.parts;
       // (also while he walks with a part in his right hand: the walk clip and the spring move that arm after it was
       // posed, and the set-down started from a palm recorded before the walk, behind his body, up to 25 cm off live)
       if (weldRig.active) weldArmsAsDrawn(dt, !state.isWalking || weldRig.held.length > 0);
       else if (weldLettingGo()) weldArmsAsDrawn(dt, false);
+      if (weldRig.active) { weldTurned('right'); weldTurned('left'); }
+      if (weldRig.active && keloRightHand && typeof weldForesDrawn === 'function') weldForesDrawn();
       // Something in his hand follows his palm
       if (weldRig.inHand && keloRightHand) {
         keloGroup.updateMatrixWorld(true);
         weldPalmWorld(weldRig.inHand.position, keloRightHand);
-        if (weldRig.inHand === P.hoodOnHook || weldRig.inHand === P.regulator) weldRig.inHand.rotation.set(0, keloGroup.rotation.y, 0);
+        if (weldRig.inHand === P.regulator) weldRig.inHand.rotation.set(0, keloGroup.rotation.y, 0);
       }
       if (weldRig.held.length) { keloGroup.updateMatrixWorld(true); weldHeldFollow(); }
-      weldGlovesFrame(dt);
+      if (weldRig.active && keloHead) weldRig.eyeY = keloHead.localToWorld(_weldD.set(0, 0.3, 0.1)).y;   // (as drawn)
+      weldRodFrame(dt); weldEasesFrame(dt);
+      if (weldRig.holdingGun && weldTool.node) { weldTool.node.updateWorldMatrix(true, false); weldTool.drawn.copy(weldTool.node.matrixWorld); }
+      weldGlovesFrame(dt); weldSleevesFill();
       Object.values(weldRig.cables).forEach(c => { try { updateWeldCable(c); } catch (e) { c.a = c.b = null; c.mesh.visible = false; } });
-      // The hood flips: up, or down for the arc
-      if (weldRig.hood) {
-        const want = weldRig.hoodDown ? 0 : -1.75;
-        weldRig.hoodAngle += (want - weldRig.hoodAngle) * (1 - Math.exp(-(weldRig.hoodDown ? 22 : 8) * dt));
-        weldRig.hood.rotation.x = weldRig.hoodAngle;
-        const lens = weldRig.hood.children[0] && weldRig.hood.children[0].userData.lens;
-        if (lens) {
-          lens.material.color.setHex(weldRig.arc ? 0x050806 : 0x2c5d3c);
-          lens.material.emissiveIntensity = weldRig.arc ? 0 : 0.4;
-        }
-      }
+      weldHoodFrame(dt);   // (the hood: on its way, up, or down for the arc; js/weldhood.js)
       // Wire door, valve wheel, gauges
       if (weldStudio.door) weldStudio.door.rotation.y += ((weldRig.doorOpen ? -1.5 : 0) - weldStudio.door.rotation.y) * (1 - Math.exp(-6 * dt));
       if (P.cylinder && weldRig.valveTurning) P.cylinder.userData.wheel.rotation.y += weldRig.valveTurning * dt * 4;
@@ -2134,127 +2216,64 @@ function updateWeldingRigAfterPose(t) {
         P.regulator.userData.ball.position.y = 0.04 + 0.1 * Math.min(1, weldRig.flowShown / 40) * (weldRig.arc ? 1 : 0.92);
       }
       updateWeldArc(dt);
-      updateWeldBead(t);
+      weldLensFrame(dt);
+      updateWeldBead();
       weldHotFrame(dt);
       return weldRig.active;
     }
 
+// His other hand with nothing to hold: on the table beside the work, ahead of the bead, where he sees it
+function weldFreeHand(u, out) {
+      const p = weldSeamAt(u, new THREE.Vector3()), d = new THREE.Vector3(), o = new THREE.Vector3(); weldSeamDir(u, d, o);
+      out.copy(p).addScaledVector(d, 0.24).addScaledVector(o, 0.12); out.x = Math.min(out.x, WELD_STUDIO.x + 0.42); out.z = Math.min(out.z, WELD_STUDIO.z + 0.66); out.y = weldLocal(0, WELD_TOP + WELD_FLAT.high, 0, o).y;
+      return out;
+    }
+// (weldRig.loose: { at, kind, floor } a torch lit elsewhere, js/scene.js: the same arc, one place for it all)
 function updateWeldArc(dt) {
-      const arcOn = weldRig.arc && weldRig.holdingGun && keloWeldTipGlow;
-      const flare = weldStudio.flare;
-      const sparks = weldRig.sparks;
-      const pts = sparks.userData.p;
-      if (arcOn) {
-        keloWeldTipGlow.getWorldPosition(_weldV);
-        const u = weldRig.pose && weldRig.pose.kind === 'weld' ? weldRig.pose.u : 0;
-        const seam = weldSeamAt(u, _weldV2);
-        seam.y += 0.004;
-        weldRig.arcAt.copy(seam);
-        // The arc: a short jagged line from the wire tip to the puddle, and a white-hot core
-        const pos = weldRig.arcLine.geometry.attributes.position;
-        for (let i = 0; i < 8; i++) {
-          const k = i / 7;
-          const j = i === 0 || i === 7 ? 0 : 0.006;
-          pos.setXYZ(i, _weldV.x + (seam.x - _weldV.x) * k + (Math.random() - 0.5) * j, _weldV.y + (seam.y - _weldV.y) * k, _weldV.z + (seam.z - _weldV.z) * k + (Math.random() - 0.5) * j);
-        }
-        pos.needsUpdate = true;
-        weldRig.arcLine.visible = true;
-        weldRig.arcCore.visible = true;
-        weldRig.arcCore.position.copy(seam).lerp(_weldV, 0.3);
-        const c = 0.12 + Math.random() * 0.1;
-        weldRig.arcCore.scale.set(c, c, 1);
-        // The shop flare (js/weldstudio.js) sits on the arc and flickers
-        flare.visible = true;
-        flare.position.copy(seam).sub(weldStudio.group.position);
-        const f = 0.6 + Math.random() * 0.6;
-        flare.scale.set(f, f, 1);
-        flare.material.opacity = 0.65 + Math.random() * 0.35;
-        // The light: bright, blue-white, flickering
-        if (typeof forgeArcLight !== 'undefined' && forgeArcLight) {
-          forgeArcLight.position.copy(seam).add(_weldV.set(0, 0.12, 0.1));
-          forgeArcLight.color.setHex(0xb8dcff);
-          forgeArcLight.intensity = (2 + Math.random() * 2.2) * KELO_LIGHTING.lamps.forgeArc.intensity;
-        }
-        // New sparks shoot out of the puddle
-        // (up to six a 60 fps frame: 360 a second, at any frame rate)
-        weldRig.sparkDue = Math.min(12, (weldRig.sparkDue || 0) + 360 * dt);
-        let born = 0;
-        for (const p of pts) {
-          if (p.life < p.max || born + 1 > weldRig.sparkDue) continue;
-          born++;
-          p.x = seam.x; p.y = seam.y + 0.005; p.z = seam.z;
-          const a = Math.random() * Math.PI * 2, sp = 0.5 + Math.random() * 1.6;
-          p.vx = Math.cos(a) * sp * 0.6; p.vz = Math.sin(a) * sp * 0.6 + 0.15; p.vy = 0.4 + Math.random() * 1.4;
-          p.life = 0; p.max = 0.35 + Math.random() * 0.7;
-        }
-        weldRig.sparkDue -= born;
+      const own = weldRig.arc && weldRig.holdingGun && keloWeldTipGlow, loose = !own && weldRig.loose, sparks = weldRig.sparks, tableY = weldLocal(0, WELD_TOP, 0).y;
+      weldRig.loose = null;
+      if (own || loose) {
+        const kind = own ? weldProcessNowOn() : loose.kind || 'mig', K = WELD_ARC[kind], d = _weldD2.set(1, 0, 0), out = _weldD, pool = own ? weldSeamAt(weldRig.pose && weldRig.pose.kind === 'weld' ? weldRig.pose.u : 0, _weldV2) : _weldV2.copy(loose.at);
+        keloWeldTipGlow.getWorldPosition(_weldV); if (loose) pool.y -= K.gap;
+        if (own) weldSeamDir(weldRig.pose && weldRig.pose.u || 0, d, out); else out.set(0, 0, 1);
+        weldRig.arcAt.copy(pool);
+        weldArcTable(...(own ? [WELD_STUDIO.x - 1.2, WELD_STUDIO.x + 1.2, WELD_STUDIO.z - 0.7, WELD_STUDIO.z + 0.7, tableY] : [0, 0, 0, 0, -99]));
+        weldArcShow(pool, _weldV, kind, own ? d : null, dt, Boolean(own && weldRig.seam && weldRig.seam.over));
+        weldSparksThrow(sparks, K.sparks, dt, p => {
+          const a = Math.random() * Math.PI * 2, sp = 0.6 + Math.random() * 2.2; p.x = pool.x; p.y = pool.y + 0.004; p.z = pool.z;
+          p.vx = Math.cos(a) * sp; p.vz = Math.sin(a) * sp; p.vy = 0.8 + Math.random() * 2.4; p.max = 0.22 + Math.random() * 0.5;
+        });
         // Spatter now and then: a droplet that lands and sticks near the bead
-        if (Math.random() < dt * 4 && weldRig.spatter.dots.length < weldRig.spatter.MAXS) {
-          const a = Math.random() * Math.PI * 2, d = 0.02 + Math.random() * 0.07;
-          weldRig.spatter.dots.push({ x: seam.x + Math.cos(a) * d, y: seam.y + 0.001, z: seam.z + Math.sin(a) * d * 0.7, r: 0.0025 + Math.random() * 0.003, born: weldRig.clock });
+        if (own && Math.random() < dt * K.spatter && weldRig.spatter.dots.length < weldRig.spatter.MAXS) {
+          const a = Math.random() * Math.PI * 2, r = 0.02 + Math.random() * 0.06;
+          // (on the plates, or past the piece down on the table)
+          const far = weldRig.seam ? 0.20 : 0, low = weldRig.seam ? tableY : pool.y; if (!weldRig.seam || !(weldRig.work && weldRig.work.pallet)) weldRig.spatter.dots.push({ x: pool.x + Math.cos(a) * (r + far), y: low + 0.0006, z: pool.z + Math.abs(Math.sin(a)) * (r + far * 0.6) * 0.7, r: 0.0010 + Math.random() * 0.0014, born: weldRig.clock });
         }
-        // Fumes curl up toward the extractor hood
-        if (Math.random() < dt * 6) {
+        // A little smoke curls up toward the extractor hood (none from TIG)
+        if (Math.random() < dt * K.smoke) {
           const f = weldRig.fumes.find(s => s.userData.life >= 1);
-          if (f) { f.userData.life = 0; f.position.copy(seam); f.visible = true; f.userData.vx = (Math.random() - 0.5) * 0.05; }
+          if (f) { f.userData.life = 0; f.position.copy(pool); f.position.y += 0.03; f.visible = true; f.userData.vx = (Math.random() - 0.5) * 0.05; }
         }
-      } else {
-        weldRig.arcLine.visible = false;
-        weldRig.arcCore.visible = false;
-        // Grinding: a stream of orange sparks thrown off the disc, away from him
+      } else if (weldRig.active) {
+        // Grinding: a stream of sparks thrown off the disc, away from his face: along his facing, spread a little
         if (weldRig.grinding && weldRig.grindAt) {
-          const g = weldRig.grindAt;
-          weldRig.sparkDue = Math.min(12, (weldRig.sparkDue || 0) + 300 * dt);
-          let born = 0;
-          for (const p of pts) {
-            if (p.life < p.max || born + 1 > weldRig.sparkDue) continue;
-            born++;
-            p.x = g.x; p.y = g.y + 0.01; p.z = g.z;
-            const a = (Math.random() - 0.5) * 0.9, sp = 1.0 + Math.random() * 1.8, yaw = keloGroup.rotation.y;
-            // (thrown forward off the disc, away from his face: along his facing, spread a little)
-            p.vx = Math.sin(yaw + a) * sp; p.vz = Math.cos(yaw + a) * sp; p.vy = 0.2 + Math.random() * 0.8;
-            p.life = 0; p.max = 0.25 + Math.random() * 0.5;
-          }
-          weldRig.sparkDue -= born;
+          const g = weldRig.grindAt, yaw = keloGroup.rotation.y;
+          weldSparksThrow(sparks, 260, dt, p => {
+            const a = yaw + (Math.random() - 0.5) * 0.7, sp = 2.4 + Math.random() * 3.2; p.x = g.x; p.y = g.y + 0.01; p.z = g.z;
+            p.vx = Math.sin(a) * sp; p.vz = Math.cos(a) * sp; p.vy = 0.3 + Math.random() * 1.2; p.max = 0.18 + Math.random() * 0.35;
+          });
         }
-        if (weldRig.active) {
-          flare.visible = false;
-          if (typeof forgeArcLight !== 'undefined' && forgeArcLight) forgeArcLight.intensity = 0;
-        }
+        if (typeof forgeArcLight !== 'undefined' && forgeArcLight) forgeArcLight.intensity = 0;
       }
-      // Sparks fly, fall and bounce off the table, fading from yellow-white to red
-      const tableY = weldLocal(0, WELD_TOP, 0).y;
-      const pos = sparks.geometry.attributes.position, col = sparks.geometry.attributes.color;
-      let alive = 0;
-      pts.forEach((p, i) => {
-        if (p.life < p.max) {
-          p.life += dt;
-          p.vy -= 3.2 * dt;
-          p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
-          const onTable = Math.abs(p.x - WELD_STUDIO.x) < 1.2 && Math.abs(p.z - WELD_STUDIO.z) < 0.7;
-          const floorY = onTable ? tableY : (weldStudio.gy + 0.06);
-          if (p.y < floorY) { p.y = floorY; p.vy *= -0.35; p.vx *= 0.6; p.vz *= 0.6; }
-          const k = 1 - p.life / p.max;
-          col.setXYZ(i, 1.4 * k + 0.3, 0.9 * k * k + 0.1, 0.4 * k * k * k);
-          alive++;
-        } else {
-          col.setXYZ(i, 0, 0, 0);
-          p.y = -99;
-        }
-        pos.setXYZ(i, p.x, p.y, p.z);
-      });
-      sparks.visible = alive > 0;
-      pos.needsUpdate = true;
-      col.needsUpdate = true;
+      weldArcRest(dt);
+      weldSparksFrame(sparks, dt, (x, z) => (Math.abs(x - WELD_STUDIO.x) < 1.2 && Math.abs(z - WELD_STUDIO.z) < 0.7 ? tableY : loose ? loose.floor : weldStudio.gy + 0.06));
       weldRig.fumes.forEach(f => {
         if (f.userData.life >= 1) { f.visible = false; return; }
-        f.userData.life += dt / 2.2;
+        f.userData.life += dt / 2.6;
         const L = f.userData.life;
-        f.position.y += dt * 0.35;
-        f.position.x += f.userData.vx * dt;
-        f.position.z -= dt * 0.12;
-        f.scale.setScalar(0.08 + L * 0.35);
-        f.material.opacity = 0.28 * Math.sin(Math.PI * Math.min(1, L));
+        f.position.y += dt * 0.42; f.position.x += f.userData.vx * dt; f.position.z -= dt * 0.12;
+        f.scale.setScalar(0.03 + L * 0.26);
+        f.material.opacity = 0.11 * Math.sin(Math.PI * Math.min(1, L));
       });
     }
 
@@ -2288,8 +2307,7 @@ if (typeof ITEM_MODEL_RULES !== 'undefined') ITEM_MODEL_RULES.unshift(
   [/welding (hood|helmet|mask)|auto-?darkening/, () => {
     const g = new THREE.Group();
     const h = buildWeldHoodModel();
-    h.scale.setScalar(0.42);
-    h.position.y = 0.16;
+    h.position.y = 0.44;
     g.add(h);
     return realSize(g);
   }],

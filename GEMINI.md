@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 09:32 UTC: airplane, fix/airplane-trailer 615c804 replaces 5a3037d (Airplane #9): the big hangar's lamps are on while he is in there (no new lamp), main's old saves with a half built and a ready airplane load, 0 touches, frame time against 226c20d High -2.9 and -0.4 %, Low +0.8 and -0.1 %. Wanted by the coordinator before it goes live: a real take-off run of 40 to 60 m on the open field (now 5.3 m before the hangar door, wing 2.55 m over the parked trailer), and the empty waiting cut (19.7 and 20.6 min, aim about 16).
+
 - 2026-12-23 09:31 UTC: Machine looks #5 done (BUG-295 cured on fix/machine-looks: a lamp on the window's steel frame, 1383 times white before, no mark now; five routers built, the last three not yet seen in the game). Machine looks #6 runs (fix/machine-looks2 on the trial): first BUG-323, the lamps' glare in the welding studio's window, as ONE small commit for the big update, if proven in about an hour; then the rest of the light check, BUG-314, BUG-324, routers, sheet 4, frame times.
 
 - 2026-12-23 09:30 UTC: trial/eightythird d23980db: BUG-319 joined (fix/weld-look 53e6141): in Follow whatever stands before his hands while he works fades (js/followcam.js fcamHands, EVERY job: Play check #3 looks at others; four more rays each 90 ms, not measured); he goes to the pallet by the welder's side, not under the hanging plate. NEW BUG-323: two hall lamps in the big window as white glare over the welding studio.

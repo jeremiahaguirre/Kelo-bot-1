@@ -397,14 +397,17 @@ async function farm2GatherEggs(flat, eggs, ms) {
       const hand = () => {
         const t = Math.min(0.9999, clock() / ms) * trips, i = Math.floor(t), k = t - i, e = q => q * q * (3 - 2 * q);
         A.set(S.x + (FARM2_EGG_TRAY.stand - 0.16) * FARM_U, y, S.z + (((i * 7) % 9) / 8 - 0.5) * 0.7 * FARM_U); flat.obj.getWorldPosition(B); B.y += 0.1 * FARM_U; B.x += 0.02;
-        const f = k < 0.4 ? 1 - e(k / 0.4) : k < 0.5 ? 0 : k < 0.9 ? e((k - 0.5) / 0.4) : 1; H.lerpVectors(A, B, f); H.y += Math.sin(Math.PI * f) * 0.12 * FARM_U;
-        egg.visible = k >= 0.45 && k < 0.95; egg.position.copy(H); egg.position.y -= 0.03 * FARM_U;
-        const got = (i + (k >= 0.45 ? 1 : 0)) / trips, in_ = (i + (k >= 0.95 ? 1 : 0)) / trips; farm2ShowEggs(flat.item, Math.round(full * in_)); if (G.tray) farm2ShowEggs(G.tray, Math.round(lie * (1 - got)));
+        const f = k < 0.34 ? 1 - e(k / 0.34) : k < 0.52 ? 0 : k < 0.84 ? e((k - 0.52) / 0.32) : 1; H.lerpVectors(A, B, f); H.y += Math.sin(Math.PI * f) * 0.12 * FARM_U;
+        egg.visible = k >= 0.48 && k < 0.96;
+        const got = (i + (k >= 0.48 ? 1 : 0)) / trips, in_ = (i + (k >= 0.96 ? 1 : 0)) / trips; farm2ShowEggs(flat.item, Math.round(full * in_)); if (G.tray) farm2ShowEggs(G.tray, Math.round(lie * (1 - got)));
         return H;
       };
       const reach = () => ({ l: null, r: hand() });
+      // (the egg is in his palm, wherever that is: drawn where the hand was meant to be, it flew up to 37 cm before it)
+      const inPalm = () => { const [p, q] = [keloLeftHand, keloRightHand].map((h, i) => h.localToWorld((i ? A2 : A1).set(0, -KELO_PALM, 0))); egg.position.copy(p.distanceToSquared(H) < q.distanceToSquared(H) ? p : q); egg.position.y -= 0.02 * FARM_U; };
+      const A1 = new THREE.Vector3(), A2 = new THREE.Vector3();
       if (typeof setKeloReach === 'function') setKeloReach(reach);
-      try { while (clock() < ms) { await keloNextFrame(); if (state.riding) break; } }
+      try { while (clock() < ms) { await keloNextFrame(); inPalm(); if (state.riding) break; } }
       finally { if (typeof clearKeloReach === 'function') clearKeloReach(reach); scene.remove(egg); egg.geometry.dispose(); egg.material.dispose(); farm2ShowEggs(flat.item, full); if (G.tray) farm2ShowEggs(G.tray, 0); G.busy = false; G.shown = -1; }
     }
 if (typeof keloEveryFrame === 'function') keloEveryFrame(farm2EggTrayFrame);

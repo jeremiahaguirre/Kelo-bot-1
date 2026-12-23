@@ -2025,7 +2025,16 @@ async function megaHaulLoads(p, g, a, idx, work) {
         const heavy = typeof heavyKey === 'function' && a.item && heavyKey(a.item) ? heavyLoadOf(a.item) : 0;
         // (the forklift only when its pallet stands there: it is never put there while anybody looks)
         megaPalletWant = flReady() ? { plain, n: Math.min(h.pallet, h.n - done) } : null;
-        const how = !forkOut && flReady() && megaPalletPut(plain, Math.min(h.pallet, h.n - done)) ? 'forklift' : heavy ? 'truck' : barrow && h.barrow ? 'barrow' : 'hand';
+        const next = () => megaPalletPut(plain, Math.min(h.pallet, h.n - done));
+        // (only the picture keeps the next pallet away: he sets off for the pile, and it stands there as soon as nobody sees the place)
+        if (heavy && !forkOut && flReady() && !next()) {
+          state.moodTitle = `Back for the next pallet of ${h.unit}`.slice(0, 80);
+          renderAllUI();
+          for (let i = 0; i < 120 && p.status === 'gathering' && !next() && Math.hypot(store.x - state.botPos.x, store.z - state.botPos.z) > 1.2; i++) { if (state.targetPos.x !== store.x || state.targetPos.z !== store.z) state.targetPos = { x: store.x, z: store.z }; await new Promise(q => setTimeout(q, 250)); }
+          state.targetPos = { x: state.botPos.x, z: state.botPos.z };
+          if (p.status !== 'gathering') return 'interrupted';
+        }
+        const how = !forkOut && flReady() && next() ? 'forklift' : heavy ? 'truck' : barrow && h.barrow ? 'barrow' : 'hand';
         const per = how === 'forklift' ? h.pallet : how === 'truck' ? heavy : how === 'barrow' ? h.barrow : h.hand, load = Math.min(per, h.n - done);
         const trips = Math.ceil((h.n - done) / per), label = `${load} of the ${h.n.toLocaleString('en-US')} ${h.unit}`;
         if (done > 0 && megaWhyNotNow(p)) return 'stopped for now';
@@ -2037,7 +2046,7 @@ async function megaHaulLoads(p, g, a, idx, work) {
           if (!got) { forkOut = 4; continue; }   // (a few loads the way he has without it, then it is tried again)
           if (typeof forkliftCharge === 'function') fl.charge = Math.max(0, forkliftCharge(fl) - 2);
         } else if (how === 'truck') {
-          const H = await heavyBring(a.item, work.x, work.z);
+          const H = await heavyBring(a.item, work.x, work.z, true);
           if (p.status !== 'gathering') return 'interrupted';
           if (!H) { state.speechBubble = `I couldn't get the ${h.unit} out to the ${g.title} site, so nothing was built today.`; return 'interrupted'; }
           megaSetDown.push(heavyLeavePallet(H));
@@ -2110,14 +2119,26 @@ function megaClearSetDown() {
       });
     }
 // Walk there, waiting as long as he is still getting closer (a long walk is not cut off at a fixed time)
-async function megaWalkTo(spot) {
+// (what he brought may stand right on it, steel or a bundle of bars: then to the nearest free place beside it, near enough to work there)
+function megaFreeSpot(at) {
+      const shut = (x, z) => pointBlocked(x, z, { x: 999, z: 999 });
+      if (typeof pointBlocked !== 'function' || !shut(at.x, at.z)) return at;
+      const p = state.botPos;
+      for (let r = 0.5; r <= MEGA_AT_SITE - 0.5; r += 0.5) {
+        const free = Array.from({ length: 16 }, (_, k) => ({ x: at.x + Math.cos(k * Math.PI / 8) * r, z: at.z + Math.sin(k * Math.PI / 8) * r })).filter(q => !shut(q.x, q.z));
+        if (free.length) return free.sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
+      }
+      return at;
+    }
+async function megaWalkTo(at) {
+      const spot = megaFreeSpot(at), near = spot === at ? MEGA_AT_SITE * 0.5 : 0.4;
       state.targetPos = { x: spot.x, z: spot.z };
       let best = Infinity, gain = Date.now();
       const t0 = Date.now();
       while (Date.now() - t0 < 10 * 60000) {
         await waitForArrival(4000);
         const d = Math.hypot(spot.x - state.botPos.x, spot.z - state.botPos.z);
-        if (d <= MEGA_AT_SITE * 0.5) return true;
+        if (d <= near) return true;
         if (d < best - 0.3) { best = d; gain = Date.now(); } else if (Date.now() - gain > 30000) return false;
         if (state.targetPos.x !== spot.x || state.targetPos.z !== spot.z) state.targetPos = { x: spot.x, z: spot.z };
       }

@@ -507,6 +507,7 @@ function* drvFindPathSteps(from, to) {
         const r0 = Math.max(0, Math.floor((b.z - reach - PATH_MIN_Z) / PATH_CELL)), r1 = Math.min(PATH_ROWS - 1, Math.floor((b.z + reach - PATH_MIN_Z) / PATH_CELL));
         for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) if (drvInBox(b, cx(c), cz(r), me.half + DRV_VEH_PAD)) blocked[r * C + c] = 1;
       });
+      yield;
       // (where its front was stopped this ride: kept off for a while, drvStuckAt)
       drvStuckSpots().forEach(q => {
         const n = Math.ceil(DRV_STUCK_R / PATH_CELL);
@@ -543,6 +544,7 @@ function* drvFindPathSteps(from, to) {
         const near = (Math.abs(x - from.x) < nearR && Math.hypot(x - from.x, z - from.z) < nearR) || (Math.abs(x - goal.x) < nearR && Math.hypot(x - goal.x, z - goal.z) < nearR) || (zones.length && drvNearZone(x, z, zones));
         cost[i] = near ? DRV_NEAR_COST : DRV_OFFROAD_COST;
       }
+      yield;
       // (a long machine swings wide at its ends: ground close beside what is in its way costs more, so it keeps to the
       // middle of a gap or a road where there is room)
       if (me.len >= DRV_LONG && !me.artic) { const tight = drvDilate(blocked, DRV_TIGHT_CELLS); for (let i = 0; i < N; i++) if (tight[i] && !blocked[i]) cost[i] *= DRV_TIGHT_COST; }
@@ -568,7 +570,7 @@ function* drvFindPathSteps(from, to) {
         const cur = pop();
         if (closed[cur]) continue;
         closed[cur] = 1;
-        if ((it & 1023) === 1023) yield;
+        if ((it & 511) === 511) yield;
         const hc = h(cur);
         if (hc < bestH) { bestH = hc; best = cur; }
         if (cur === end) { found = true; break; }
@@ -619,6 +621,7 @@ function* drvFindPathSteps(from, to) {
       if (found && pts.length) { pts[pts.length - 1] = { x: goal.x, z: goal.z, k: cost[end] }; }
       let out = smooth(pts);
       if (small) for (const a of DRV_SMALL_AIR) { air = a; const q = smooth(pts); air = -1; if (q.length <= out.length + DRV_SMALL_MORE) { out = q; break; } }
+      yield;
       let off = 0, on = 0;
       cells.forEach(c => { if (roads[c]) on++; else off++; });
       drvNote('route', { found, cells: cells.length, road: on, offroad: off, goal: [goal.x, goal.z].map(n => +n.toFixed(1)) });
@@ -1243,7 +1246,7 @@ async function drvPlanFor(v, to) {
           catch (e) { if (e !== DRV_LATER) throw e; job = A.job; return null; }
         });
         if (r) return r.way;
-        await new Promise(r => setTimeout(r, 0));
+        await (typeof keloNextFrame === 'function' ? keloNextFrame() : new Promise(done => setTimeout(done, 16)));   // (one slice a frame)
       }
       return undefined;
     }

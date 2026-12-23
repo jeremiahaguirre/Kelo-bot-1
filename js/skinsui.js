@@ -9,20 +9,23 @@
 const skinUI = { thumbs: new Map(), queue: [], drawing: false, preview: null, rt: null, scene: null, cam: null, lastFocus: null, kept: new Map(), on: null };
 
 // --- A stand-alone Kelo-1 in a skin, for pictures (his live rig and globals are left alone) -------------
+const keloParts = () => ({
+          keloGroup, keloBody, keloHead, keloLeftArm, keloRightArm, keloLeftElbow, keloRightElbow, keloLeftHand, keloRightHand,
+          keloLeftLeg, keloRightLeg, keloLeftKnee, keloRightKnee, keloLeftFoot, keloRightFoot, keloLeftEye, keloRightEye,
+          keloMouth, keloCheeks, keloAntenna, keloDrillToolGroup, keloDrillBitMesh, keloWeldTorchGroup, keloWeldTipGlow, keloSkinBuilt, keloSkinRig });
+function keloPartsSet(all) {
+      ({ keloGroup, keloBody, keloHead, keloLeftArm, keloRightArm, keloLeftElbow, keloRightElbow, keloLeftHand, keloRightHand,
+          keloLeftLeg, keloRightLeg, keloLeftKnee, keloRightKnee, keloLeftFoot, keloRightFoot, keloLeftEye, keloRightEye,
+          keloMouth, keloCheeks, keloAntenna, keloDrillToolGroup, keloDrillBitMesh, keloWeldTorchGroup, keloWeldTipGlow, keloSkinBuilt, keloSkinRig } = all);
+    }
 function buildKeloFigure(skinId) {
-      const keep = {
-        keloGroup, keloBody, keloHead, keloLeftArm, keloRightArm, keloLeftElbow, keloRightElbow, keloLeftHand, keloRightHand,
-        keloLeftLeg, keloRightLeg, keloLeftKnee, keloRightKnee, keloLeftFoot, keloRightFoot, keloLeftEye, keloRightEye,
-        keloMouth, keloCheeks, keloAntenna, keloDrillToolGroup, keloDrillBitMesh, keloWeldTorchGroup, keloWeldTipGlow, keloSkinBuilt, keloSkinRig
-      };
+      const keep = keloParts();
       let fig;
       try {
         buildKelo1Character3D({ skin: skinId, detached: true });
-        fig = { group: keloGroup, R: keloSkinRig, M: keloSkinBuilt.M, update: keloSkinBuilt.update, lArm: keloLeftArm, rArm: keloRightArm, lElbow: keloLeftElbow, rElbow: keloRightElbow, head: keloHead };
+        fig = { group: keloGroup, R: keloSkinRig, M: keloSkinBuilt.M, update: keloSkinBuilt.update, lArm: keloLeftArm, rArm: keloRightArm, lElbow: keloLeftElbow, rElbow: keloRightElbow, head: keloHead, parts: keloParts() };
       } finally {
-        ({ keloGroup, keloBody, keloHead, keloLeftArm, keloRightArm, keloLeftElbow, keloRightElbow, keloLeftHand, keloRightHand,
-          keloLeftLeg, keloRightLeg, keloLeftKnee, keloRightKnee, keloLeftFoot, keloRightFoot, keloLeftEye, keloRightEye,
-          keloMouth, keloCheeks, keloAntenna, keloDrillToolGroup, keloDrillBitMesh, keloWeldTorchGroup, keloWeldTipGlow, keloSkinBuilt, keloSkinRig } = keep);
+        keloPartsSet(keep);
       }
       // His standing pose: arms a little out, elbows soft
       fig.lArm.rotation.z = -0.12; fig.rArm.rotation.z = 0.12;

@@ -1408,7 +1408,7 @@ function keloDisposeTree(obj, keepGeo) {
 
 // Rebuild his look in place: the same joint objects stay where they are (position, rotation, pose,
 // clip, IK, whatever he carries or holds), only the parts hung on them change.
-function equipKeloSkinLook(id, now = false) {
+function equipKeloSkinLook(id, now = false, fig = null) {
       if (!keloGroup || !keloBody) return false;
       const skinId = keloSkinDef(id).id;
       // its file isn't here yet: what he wears stays on until it is (js/kelo-model.js)
@@ -1421,7 +1421,8 @@ function equipKeloSkinLook(id, now = false) {
       const eyesOn = typeof eyeCamHidden !== 'undefined' && eyeCamHidden.size > 0;
       if (eyesOn) eyeCamHideBody(false);
 
-      buildKelo1Character3D({ skin: skinId, detached: true });   // sets the globals to the new parts
+      // sets the globals to the new parts (fig: a figure of it that is ready, js/skinsui.js buildKeloFigure; he takes its parts over)
+      if (fig && fig.parts) keloPartsSet(fig.parts); else buildKelo1Character3D({ skin: skinId, detached: true });
       const neu = keloRigJoints();
       // His joints stay the old objects
       keloGroup = old.group; keloBody = old.body; keloHead = old.head;

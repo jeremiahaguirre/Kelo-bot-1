@@ -202,6 +202,9 @@ const keloSkinWait = { id: null, turn: 0 };   // the skin on its way
 
 // A frame between the steps of a change (read, build, shaders, put on), so no frame holds two of them. Not while the game starts
 function keloSkinPause() { return typeof shaderWarmPlaying === 'function' && shaderWarmPlaying() && typeof shaderWarmPause === 'function' ? shaderWarmPause() : null; }
+// The welding light has a shader of its own for whatever he wears (js/weldlook.js weldArcSee, which looks him over twice a second). Asked for before the
+// shaders are made and as he puts it on, or the first picture of him waited for all of them anew (43 ms with the Dragon)
+function keloSkinArc(root) { if (typeof weldArcSee === 'function' && typeof weldStudio !== 'undefined' && weldStudio) weldArcSee(root); }
 function keloSkinFile(id) {
       const f = keloSkinFiles.get(id);
       return f && f.status === 'ready' ? f : null;
@@ -414,11 +417,11 @@ async function keloWearSoon(id) {
         const ok = await loadKeloSkinFile(id); await keloSkinPause();
         if (!mine()) return false;
         if (ok && typeof shaderWarmModel === 'function' && typeof buildKeloFigure === 'function' && typeof keloGroup !== 'undefined' && keloGroup && keloGroup.parent) {
-          fig = buildKeloFigure(id); await keloSkinPause(); await shaderWarmModel(fig.group);
+          fig = buildKeloFigure(id); keloSkinArc(fig.group); await keloSkinPause(); await shaderWarmModel(fig.group);
           if (!mine()) return false;
         }
         if (!ok && id !== 'classic') { if (typeof showToast === 'function') showToast(`${keloSkinDef(id).name} could not be loaded`); await keloWearSoon('classic'); return false; }
-        const done = equipKeloSkinLook(id, true);   // (Classic without its file is the drawn body of js/kelo-body.js)
+        const ready = fig; fig = null; const done = equipKeloSkinLook(id, true, ready); keloSkinArc(keloGroup);   // (Classic without its file is the drawn body of js/kelo-body.js)
         if (typeof laTrip !== 'undefined' && laTrip && laTrip.inLA && typeof laKeloOnLayer === 'function') laKeloOnLayer();
         return ok && done;
       } finally {

@@ -549,7 +549,7 @@ if (typeof driveVehicle === 'function') {
 // of the hall, and a garage job under way goes on at the hall's machines (same step, same time done). A vehicle left
 // on the lift whose job is gone is parked out on the yard too.
 function garageMigrateSave() {
-      const S = WORKSHOP_SITE, w = typeof workshopState === 'function' ? workshopState() : null, cycles = w && Array.isArray(w.cycles) ? w.cycles : [];
+      const S = WORKSHOP_SITE, w = typeof workshopState === 'function' ? workshopState() : null, cycles = w && Array.isArray(w.cycles) ? w.cycles : [], jobs = w && w.going ? [w.going, ...cycles] : cycles;   // (jobs: with the one cut off before its long step)
       const taken = [];
       let moved = 0;
       const yard = v => {
@@ -561,7 +561,7 @@ function garageMigrateSave() {
       };
       (state.vehicles || []).forEach(v => {
         if (!Number.isFinite(v.x) || !Number.isFinite(v.z)) return;
-        const job = cycles.some(c => c.key === 'garage' && c.job && c.job.vehicle && c.job.vehicle.id === v.id);
+        const job = jobs.some(c => c.key === 'garage' && c.job && c.job.vehicle && c.job.vehicle.id === v.id);
         if (!job && v.engineOut) delete v.engineOut;
         // (a tracked machine left on the column lifts by an older build: its place is on the floor of bay 2)
         if (v.hallStay && job && OIL_FLOOR_KINDS.has(v.kind)) { const s = hallLiftSpot('floor'), p = hallToWorld(s.x, s.z); v.x = p.x; v.z = p.z; }

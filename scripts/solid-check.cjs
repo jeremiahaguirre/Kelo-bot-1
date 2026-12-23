@@ -63,6 +63,7 @@ async function run(browser, base, name) {
   await page.evaluate(async ({ arg, BEGIN }) => {
     const C = window.__clock; window.alert = () => {}; shaderWarmFrame = () => {}; shaderWarmModel = async () => null; if (typeof shaderWarmLink === 'function') shaderWarmLink = () => true; window.renderWorld = renderWorld = () => {};
     if (arg.freeWill !== true) { decideNextAction = async () => {}; getStuckInSnow = () => {}; }   // (nor does deep snow send him off to learn about snowshoes)
+    if (arg.freeWill !== true) state.placesNoticed = Object.assign(state.placesNoticed || {}, { workshop: Date.now(), plant: Date.now() });   // (he knows them: he left a drive to go and look at what he had just found)
     if (arg.day) ensureCalendar().startDayOfYear = arg.day;   // (the season it is played in)
     let still = null; await C.idle();   // (what the page asked for before its first frame)
     // (at work from the first frame on: he had set off to look at the concrete plant during the loading, and that walk went on right through the play)

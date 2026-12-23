@@ -3214,7 +3214,47 @@ function workshopSummaryForAI() {
         + liftNote;
     }
 
+// Saved inside the Workshop, the north building or the garage hall, by an older save or while he worked in the wing or the
+// hangar: he starts at the staff door, or his next walk outdoors would put him out through the wall in one frame. (The big
+// hangar has no trip of its own: he walks in and out of it as outdoors.) Something parked at the door: he starts beside it
+function workshopDoorsOutside() {
+      const S = WORKSHOP_SITE, front = (B, x) => ({ x: B.x + x, z: B.z + B.d / 2 + 1.6 }), box = B => p => Math.abs(p.x - B.x) < B.w / 2 && Math.abs(p.z - B.z) < B.d / 2;
+      return [
+        { inside: p => Boolean(workshopAreaAt(p.x, p.z)), out: { x: S.x + WS_DOORS.person.x, z: S.z + S.d / 2 + 1.85 } },
+        { inside: box(NORTH_BUILDING), out: front(NORTH_BUILDING, NORTH_BUILDING.doors.south.x) },
+        ...(typeof GARAGE_HALL !== 'undefined' ? [{ inside: box(GARAGE_HALL), out: front(GARAGE_HALL, GARAGE_HALL_BAYS[3].x) }] : [])
+      ];
+    }
+function workshopDoorSpotFree(p) {
+      if (typeof obstacleClearAt === 'function' && !obstacleClearAt(p.x, p.z, KELO_RADIUS + 0.05)) return false;
+      const B = new THREE.Box3();
+      return !(state.vehicles || []).some(v => {
+        const m = Math.hypot(v.x - p.x, v.z - p.z) < 14 && typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[v.id] : null;
+        if (!m) return Math.hypot(v.x - p.x, v.z - p.z) < 1.5;
+        m.updateMatrixWorld(true); B.setFromObject(m);
+        return p.x > B.min.x - 0.6 && p.x < B.max.x + 0.6 && p.z > B.min.z - 0.6 && p.z < B.max.z + 0.6;
+      });
+    }
+function workshopAfterLoad() {
+      const p = state.botPos;
+      if (!p || state.riding) return false;
+      const doors = workshopDoorsOutside(), at = doors.find(d => d.inside(p) || Math.hypot(d.out.x - p.x, d.out.z - p.z) < 0.1);
+      if (!at) return false;
+      let out = at.out;
+      // (rings round the door's spot, never back inside)
+      for (let r = 0.8; !workshopDoorSpotFree(out) && r <= 16; r += 0.8) for (let i = 0; i < 16; i++) {
+        const a = i / 16 * Math.PI * 2, q = { x: at.out.x + Math.sin(a) * r, z: at.out.z + Math.cos(a) * r };
+        if (!doors.some(d => d.inside(q)) && workshopDoorSpotFree(q)) { out = q; break; }
+      }
+      if (out === at.out && !at.inside(p)) return false;   // (he stands there already)
+      state.botPos = { x: out.x, z: out.z };
+      state.targetPos = { x: out.x, z: out.z };
+      if (typeof getIslandGroundHeight === 'function') state.botAltitudeY = getIslandGroundHeight(out.x, out.z);
+      return true;
+    }
+
 window.addEventListener('DOMContentLoaded', () => {
+  setTimeout(() => { try { workshopAfterLoad(); } catch (e) { console.warn('workshop after load', e); } }, 0);
   // After the scene, the scenery and the vehicles are built
   const run = () => { try { buildWorkshop3D(); } catch (e) { console.warn('workshop build', e); } };
   if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 500 });

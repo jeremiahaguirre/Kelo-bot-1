@@ -76,7 +76,7 @@ describe('the oil change', () => {
   it('its stop is carried on after a reload whether or not the draining had run out: the filter and the fresh oil come after it', () => {
     const r = J(`(() => { const f = vehicleSizeOf; vehicleSizeOf = () => ({ x: 9.4, y: 2.9, z: 2.8 }); const p = WORKSHOP_MACHINES.garage.plan({ vehicle: { id: 't', kind: 'pickup', name: 'A pickup' }, service: 'oil' }); vehicleSizeOf = f; return p.stops.map(q => [Boolean(q.resumable), Boolean(q.rest)]); })()`);
     assert.deepEqual(r, [[false, false], [true, true], [false, false]]);
-    assert.match(fs.readFileSync(path.join(__dirname, '../js/machines.js'), 'utf8'), /own\.resumable && \(own\.rest \|\| wsCycleLeft\(rec\) > 0\)\) return own\.act\(ctx\)/);
+    assert.match(fs.readFileSync(path.join(__dirname, '../js/machines.js'), 'utf8'), /own\.resumable && \(own\.rest \|\| wsCycleLeft\(rec\) > 0\)\) \{ [^\n]*return own\.act\(ctx\)/);
   });
   it('a job that comes back from a save works on his own vehicle, not on the copy saved with the job', () => {
     const r = J(`(() => { const keep = state.vehicles, f = vehicleSizeOf; vehicleSizeOf = () => ({ x: 9.4, y: 2.9, z: 2.8 }); const own = { id: 'q', kind: 'pickup', name: 'A pickup' }, job = { vehicle: { ...own }, service: 'oil' }; state.vehicles = [own];

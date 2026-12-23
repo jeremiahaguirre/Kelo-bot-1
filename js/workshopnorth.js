@@ -683,7 +683,7 @@ function northBuildingGlbLoad(onReady) {
           const shared = typeof realModelQueue !== 'undefined' && typeof startRealModelLoads === 'function' && typeof realModelLoadDone === 'function';
           rec.promise = new Promise(resolve => {
             const done = sc => { if (shared) realModelLoadDone(); resolve(sc); };
-            const job = () => new THREE.GLTFLoader().load(NORTH_GLB_FILE, gltf => { rec.scene = gltf.scene; rec.scene.updateMatrixWorld(true); done(rec.scene); }, undefined, () => { rec.failed = true; done(null); });
+            const job = () => new THREE.GLTFLoader().load(NORTH_GLB_FILE, gltf => { rec.scene = keloModelColors(gltf.scene); rec.scene.updateMatrixWorld(true); done(rec.scene); }, undefined, () => { rec.failed = true; done(null); });
             if (shared) { realModelQueue.push(job); startRealModelLoads(); } else job();
           });
         }
@@ -1200,7 +1200,7 @@ function northJibGlbLoad(onReady) {
           const shared = typeof realModelQueue !== 'undefined' && typeof startRealModelLoads === 'function' && typeof realModelLoadDone === 'function';
           rec.promise = new Promise(resolve => {
             const done = sc => { if (shared) realModelLoadDone(); resolve(sc); };
-            const job = () => new THREE.GLTFLoader().load(NORTH_JIB.file, gltf => { rec.scene = gltf.scene; rec.scene.updateMatrixWorld(true); done(rec.scene); }, undefined, () => { rec.failed = true; done(null); });
+            const job = () => new THREE.GLTFLoader().load(NORTH_JIB.file, gltf => { rec.scene = keloModelColors(gltf.scene); rec.scene.updateMatrixWorld(true); done(rec.scene); }, undefined, () => { rec.failed = true; done(null); });
             if (shared) { realModelQueue.push(job); startRealModelLoads(); } else job();
           });
         }
@@ -2299,6 +2299,7 @@ function garageHallPlan(job, v, service) {
         speech: `Taking the ${vname} over the pass to the garage hall for ${svc.title}.`,
         visit: () => garageHallVisit(v, service, bay, job),
         finish: () => {
+          if (typeof maintPartsUsed === 'function') maintPartsUsed(v, service);
           const s = vehicleService(v);
           // (hydraulics and the battery are not in GARAGE_PARTS: js/maintenance.js keeps their wear)
           if (GARAGE_PARTS[service]) s[service] = 0;

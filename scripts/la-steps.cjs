@@ -1,5 +1,5 @@
 // The longest steps of the LA build (js/lamap.js laBuildWorldSteps), each on its own, and what each spends its time on.
-//   node scripts/la-steps.cjs <site> [high|fast] [rounds]     JS time only, a step a macrotask; nothing beside it on the machine
+//   node scripts/la-steps.cjs <site> [high|fast] [rounds]     JS time only, step after step with no frames between; nothing beside it on the machine
 const path = require('path'), fs = require('fs'), { SourceMapConsumer } = require('source-map-js'), { serve, boot } = require('./perf-lib.cjs');
 const [SITE, LEVEL = 'high', ROUNDS = '2'] = process.argv.slice(2), maps = {};
 const name = f => { const file = f.url.split('/').pop(), p = path.join(SITE, 'js', file + '.map'); if (!(file in maps)) maps[file] = file && fs.existsSync(p) ? new SourceMapConsumer(JSON.parse(fs.readFileSync(p, 'utf8'))) : null; const o = maps[file] && maps[file].originalPositionFor({ line: f.lineNumber + 1, column: f.columnNumber }); return (f.functionName || (o && o.name) || '(anon)') + (o && o.source ? ' ' + o.source + ':' + o.line : ''); };
@@ -9,7 +9,7 @@ const name = f => { const file = f.url.split('/').pop(), p = path.join(SITE, 'js
   const cdp = await page.context().newCDPSession(page); await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 500 });
   for (let k = 0; k < Number(ROUNDS); k++) {
     await cdp.send('Profiler.start');
-    const R = await page.evaluate(async () => { const cal = __cal(), out = [], steps = laBuildWorldSteps(); let r, W = null; laTrip.building = true; do { const t = performance.now(); r = steps.next(); out.push([t, performance.now() - t]); if (!W) W = r.value; await new Promise(q => setTimeout(q, 0)); } while (!r.done); laTrip.building = false; laWorldDispose(W); return { cal, out }; });
+    const R = await page.evaluate(async () => { const cal = __cal(), out = [], steps = laBuildWorldSteps(); let r, W = null; laTrip.building = true; do { const t = performance.now(); r = steps.next(); out.push([t, performance.now() - t]); if (!W) W = r.value; } while (!r.done); laTrip.building = false; laWorldDispose(W); await new Promise(q => setTimeout(q, 1500)); return { cal, out }; });
     const P = (await cdp.send('Profiler.stop')).profile, N = new Map(P.nodes.map(n => [n.id, n])), up = new Map(); P.nodes.forEach(n => (n.children || []).forEach(c => up.set(c, n.id)));
     let t = P.startTime; const T = P.samples.map((s, i) => (t += P.timeDeltas[i]) / 1000), first = P.samples.findIndex(s => { for (let q = s; q; q = up.get(q)) if (N.get(q).callFrame.functionName === '__cal') return true; return false; }), off = T[first] - R.cal;
     const L = R.out.map((o, i) => ({ i, at: o[0], ms: o[1] })).sort((a, b) => b.ms - a.ms);

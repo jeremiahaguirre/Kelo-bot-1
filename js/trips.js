@@ -35,8 +35,9 @@ const TRIP_NOT_VEHICLE_RE = /\b((?<!jet )fuel(?! injected)|gas can|cans? of gas|
 // shore east of the yard, past the pond, and on the open ground west of the Workshop's north building. At (27, 6.6),
 // (33.5, 11.4) and (40, 11.4) the truck had to stand on the post office's pickup table for the first, and in the lake or
 // on the trailer in front for the others)
-const TRAILER_SLOTS = [[46.5, 10.8], [77, 10.8], [10, -72]];
-const TRAILER_OLD_SLOTS = [[27.0, 6.6], [33.5, 11.4], [40.0, 11.4]];
+// (2026-12-22: the one at (46.5, 10.8) lay on the shore's turning ground, js/roads.js: it is on the new land behind the other)
+const TRAILER_SLOTS = [[77, 16.6], [77, 10.8], [10, -72]];
+const TRAILER_OLD_SLOTS = [[27.0, 6.6], [33.5, 11.4], [40.0, 11.4], [46.5, 10.8]];
 const TRAILER_ROT_Y = Math.PI;
 
 // (the low-loader, js/lowloader.js, is a tractor unit with its own trailer: a machine he drives, not a trailer)
@@ -626,10 +627,11 @@ if (typeof updateVehicles === 'function') {
 // --- The trip planner ------------------------------------------------------------------------------
 const TRIP_PLACES = {
   mountain: { x: 50, z: -16, label: 'up on the snowy mountain' },
-  lake: { x: 14, z: 20, label: 'out on the lake' }
+  lake: { x: 14, z: 30, label: 'out on the lake' }
 };
-// Where a trailered boat is backed into the water: the beach below the vehicle yard
-const BOAT_LAUNCH = { x: 24, pullOutZ: -3.5, startZ: 3.0, backZ: 1.6, waterZ: 13.5 };
+// Where a trailered boat is backed into the water: the beach below the vehicle yard, down the gravel lane to it (js/roads.js
+// boat_lane). shoreZ: the water's edge there; the rest as far from it as they were from the old shore
+const BOAT_LAUNCH = { x: 24, pullOutZ: 11.7, startZ: 18.2, backZ: 16.8, waterZ: 28.7, shoreZ: 22.7 };
 const TRIP_RIDE_RANGE = 30; // how far he rides on its own ground before turning back
 const TOW_KINDS = { snowmobile: ['pickup', 'dump truck'], boat: ['pickup', 'dump truck'], excavator: ['dump truck'] };
 const TRIP_VERBS = { snowmobile: 'ride the snowmobile', boat: 'take the boat', excavator: 'take the excavator', bike: 'ride my bike', pickup: 'drive the pickup', 'dump truck': 'drive the dump truck', helicopter: 'fly the helicopter', balloon: 'fly the balloon' };
@@ -1387,14 +1389,14 @@ async function runHaulTrip(plan) {
         const rear = tripDeckPoints(cargo, trailer);
         if ((await tripUnload(cargo, trailer, { x: rear.foot.x, z: Math.max(L.waterZ, rear.foot.z + 1) })) === false) return tripStop(`I couldn't float the ${cp} off.`);
         // 3. Out on the water and back
-        if ((await driveVehicle(cargo, { x: plan.dest.x, z: Math.max(14, plan.dest.z) }, `Rowing the ${cp} out on the lake`)) === false) return false;
+        if ((await driveVehicle(cargo, { x: plan.dest.x, z: Math.max(siteShoreZ(plan.dest.x) + 6.5, plan.dest.z) }, `Rowing the ${cp} out on the lake`)) === false) return false;
         state.speechBubble = pick(['Launched from my own trailer! The lake is huge from out here.', 'No dock needed: I backed it right in.', 'The water is so calm today.']);
         renderAllUI();
         await tripSleep(2500);
         if ((await driveVehicle(cargo, { x: rear.foot.x, z: Math.max(L.waterZ, rear.foot.z + 1) }, `Rowing the ${cp} back to the trailer`)) === false) return false;
         state.riding = null; state.ridingSpeed = 1; state.ridingMode = null;
         // he wades ashore beside the trailer (no jump from the boat to the beach)
-        if (!(await keloGoTo({ x: L.x + 2.2, z: 8.2 }))) return tripStop(`I can't get back up the beach to the ${trp} from here.`);
+        if (!(await keloGoTo({ x: L.x + 2.2, z: L.shoreZ + 0.7 }))) return tripStop(`I can't get back up the beach to the ${trp} from here.`);
         if ((await tripLoad(cargo, trailer)) === false) return tripStop(`I couldn't winch the ${cp} back onto the ${trp}.`);
         await tripStrap(trailer, true);
         if ((await tripDrive(tow, [{ x: L.x, z: L.pullOutZ }], `Pulling the ${cp} out of the water`)) === false) return tripStop(`I can't get over to the ${tp} from here, so the trip stops here.`);

@@ -45,9 +45,11 @@ const BALLOON_SLOTS = [[SITE.balloonField.x, SITE.balloonField.z]];
 const BALLOON_OLD_SLOTS = [[-24.0, -2.5], [-28.8, 1.6]];
 const PAD_RADIUS = 4.8;
 // Boats tie up at the dock stern first, bow out toward the lake: the rowboat's and the kayak's middle 3 u (half their
-// 3.75 m) and a hand's width off its edge at z 9.92, the 4.8 m canoe further out. (At 11.6 the stern lay 1.3 u inside
+// 3.75 m) and a hand's width off its edge, the 4.8 m canoe further out. (At 11.6 the stern lay 1.3 u inside
 // the dock.)
-const DOCK_SLOTS = [[2.2, 13.2], [5.4, 13.2], [-1.0, 13.2]];
+// (2026-12-22: the dock and its berths moved out with the shore, DOCK_OUT; they were at z 8 and 13.2)
+const DOCK_OUT = 5.0;
+const DOCK_SLOTS = [[2.2, 18.2], [5.4, 18.2], [-1.0, 18.2]];
 const DOCK_CANOE_OUT = 0.8;
 const BOAT_ROT_Y = -Math.PI / 2;
 
@@ -469,7 +471,7 @@ function reparkOldVehicles() {
         // (also anything left where a town building now stands, or on the balloon field's old spot)
         // (a boat by the dock from a save made before the berths moved out, its stern inside the dock: out to a berth)
         // (and a boat left where the land south of the Workshop reaches now, 2026-12-22: siteShoreZ)
-        const stale = water ? v.z > 8.5 && (v.z < 10.5 || v.z < siteShoreZ(v.x) + 2.5 || (v.z < 12.6 && Math.abs(v.x - DOCK_DECK.x) < DOCK_DECK.len / 2 + 1.5)) : Math.hypot(v.x - STOREHOUSE.x, v.z - STOREHOUSE.z) < 7
+        const stale = water ? v.z > 8.5 && (v.z < 10.5 || v.z < siteShoreZ(v.x) + 2.5 || (v.z < DOCK_DECK.z1 + 2.7 && Math.abs(v.x - DOCK_DECK.x) < DOCK_DECK.len / 2 + 1.5)) : Math.hypot(v.x - STOREHOUSE.x, v.z - STOREHOUSE.z) < 7
           || (typeof townBuildingAt === 'function' && Boolean(townBuildingAt(v.x, v.z, 1.5)))
           || (typeof mapLayoutCovers === 'function' && mapLayoutCovers(v.x, v.z, 1.5))
           // (or on the haul road and the north yard's roads, the only way over the range: road machines once
@@ -496,7 +498,7 @@ function reparkOldVehicles() {
     }
 
 // The dock's boards: he walks on them (js/scene.js keloFloorAt); his feet were 0.38 u down in them, on the beach below
-const DOCK_DECK = { x: 2.1, len: 8.5, z0: 8.0, z1: 9.92, top: 0.225 };
+const DOCK_DECK = { x: 2.1, len: 8.5, z0: 13.0, z1: 14.92, top: 0.225 };
 function dockDeckTopAt(x, z) {
       return dockGroup && Math.abs(x - DOCK_DECK.x) <= DOCK_DECK.len / 2 && z >= DOCK_DECK.z0 && z <= DOCK_DECK.z1 ? DOCK_DECK.top : null;
     }
@@ -1039,7 +1041,7 @@ async function waitForAltitude(v, test, ms = 25000) {
 function boardingSpot(v) {
       if (vehicleTypeFor(v.name)?.mode === 'water') {
         // (at the dock's edge, where he steps over the stern)
-        const dock = { x: Math.max(-1.6, Math.min(5.8, v.x)), z: 9.4 };
+        const dock = { x: Math.max(-1.6, Math.min(5.8, v.x)), z: DOCK_DECK.z1 - 0.52 };
         if (typeof getAnalyticalGroundHeight !== 'function') return dock;
         if (getAnalyticalGroundHeight(v.x, v.z) >= WATER_LEVEL + 0.05) return { x: v.x, z: v.z };
         let shore = null, bestD = Infinity;
@@ -1998,7 +2000,7 @@ function checkDeepWater() {
 function nearlyDrown() {
       const firstTime = !state.knowsLakeDanger;
       // Turn straight back to the nearest dry sand
-      state.targetPos = { x: state.botPos.x, z: 8.3 };
+      state.targetPos = { x: state.botPos.x, z: siteLakeZ(state.botPos.x, 8.3) };
       state.currentLocKey = 'custom';
       state.customPlaceName = 'the lake shore';
       state.moodEmoji = '😨';
@@ -2035,13 +2037,13 @@ async function wadeIntoLake(originLabel = 'Curious About the Water') {
         state.moodEmoji = '🌊';
         state.moodTitle = state.knowsLakeDanger ? 'Looking at the deep water' : 'Wading into the lake';
         renderAllUI();
-        if (!(await walkThere({ x, z: 9.4 }, 'the edge of the lake'))) return false;
+        if (!(await walkThere({ x, z: siteLakeZ(x, 9.4) }, 'the edge of the lake'))) return false;
         if (state.knowsLakeDanger) {
           state.speechBubble = 'I know better than to go in deeper. I need a boat.';
         } else {
           // Walk on in: once the water is over his head the deep-water watcher (checkDeepWater)
           // turns him back to the sand, and he learns about deep water there
-          state.targetPos = { x, z: 13.2 };
+          state.targetPos = { x, z: siteLakeZ(x, 13.2) };
           state.speechBubble = 'The water is getting deeper...';
           renderAllUI();
           // (the first walk ends in deep water, turned back, or out there; the second is the way back to the sand. One
@@ -2049,7 +2051,7 @@ async function wadeIntoLake(originLabel = 'Curious About the Water') {
           const wentIn = await waitForArrival(20000), out = await waitForArrival(20000);
           if (!state.knowsLakeDanger && (wentIn === false || out === false)) {
             state.speechBubble = "I can't get any further in here. Back to the sand.";
-            if (!(await walkThere({ x, z: 8.3 }, 'the sand'))) return false;
+            if (!(await walkThere({ x, z: siteLakeZ(x, 8.3) }, 'the sand'))) return false;
           }
         }
         savePersistentBrainState();

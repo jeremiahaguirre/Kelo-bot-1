@@ -781,7 +781,7 @@ window.addEventListener('DOMContentLoaded', () => {
 // the real sky, see-through shallows over the sand, deep blue-green further out, and foam at the edge.
 // How deep the water is comes from a small depth map baked from the lake bed.
 let seaMaterial = null, seaDepthTexture = null, seaDepthSig = '';
-const SEA_DEPTH_BOX = { x: -100, z: 6, w: 200, d: 36, cols: 320, rows: 96 };
+const SEA_DEPTH_BOX = { x: -100, z: 6, w: 240, d: 36, cols: 384, rows: 96 };
 
 // opts (another world's water, js/lalook.js): { depthTexture, depthBox: Vector4 } — its own depth map; the
 // lake's material, depth map and re-bake are left alone. Without opts: the lake, as always.
@@ -1067,7 +1067,7 @@ vec3 keloTex2( sampler2D m, vec2 uv, float k ) {
 		if ( kThin > 0.0 ) kBits += 0.3 * sin( vKeloW.x * 0.83 + 2.1 * sin( vKeloW.z * 0.57 ) ) * sin( vKeloW.z * 1.13 + 1.7 * sin( vKeloW.x * 0.71 ) );
 		float kOn = keloSnow * ( 0.18 + 0.82 * smoothstep( 0.68, 0.82, kUp ) ) * mix( 0.6, 1.0, smoothstep( 0.8, 0.97, kUp ) );
 		kOn *= 1.0 - kThin * smoothstep( 0.75, 1.15, kBits + kThin * 0.25 );
-		kOn *= 1.0 - smoothstep( 4.5, 7.8, vKeloW.z ); // (the shore)
+		kOn *= 1.0 - smoothstep( -3.0, 0.3, vKeloW.z - ${typeof siteShoreGlsl === 'function' ? siteShoreGlsl('vKeloW.x', 'vKeloW.z') : '7.5'} ); // (the shore)
 		wGrass *= 1.0 - kOn; wSand *= 1.0 - kOn; wDirt *= 1.0 - kOn; wRock *= 1.0 - kOn; wSnow = mix( wSnow, 1.0, kOn );
 		diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.855, 0.88, 0.913 ), kOn );
 	}

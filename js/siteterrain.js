@@ -14,26 +14,38 @@
 // 0 to 1 smoothly as t goes 0 to 1
 function siteSmooth(t) { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); }
 
-// Where the lake starts at x: the old shore line, and the land pushed out south of the Workshop (SITE.southShore), its
-// edge in small bays and points. (smooth in x; js/look.js siteShoreGlsl is the same line without the bays)
+// Where the lake starts at x: the old shore line, and the long curve of the land pushed out (SITE.southShore.line, smooth
+// through its points and never past them), its edge in small bays. (js/look.js siteShoreGlsl: the points joined straight)
 function siteShoreZ(x) {
-      const S = SITE.southShore, k = siteSmooth((x - S.west) / S.rise) * (1 - siteSmooth((x - S.east) / S.fall));
-      return SITE.lake.shoreZ + k * (S.out + 0.7 * Math.sin(x * 0.31 + 0.8) + 0.45 * Math.sin(x * 0.83 + 2.1) + 0.2 * Math.sin(x * 1.9));
+      const S = SITE.southShore, P = S.line, n = P.length;
+      if (!(x > S.west && x < S.east)) return SITE.lake.shoreZ;
+      if (!S.slope) {
+        const d = P.slice(1).map((p, i) => (p[1] - P[i][1]) / (p[0] - P[i][0]));
+        S.slope = P.map((p, i) => (i === 0 || i === n - 1 ? 0 : d[i - 1] * d[i] <= 0 ? 0 : 2 * d[i - 1] * d[i] / (d[i - 1] + d[i])));
+      }
+      let i = 0; while (x > P[i + 1][0]) i++;
+      const w = P[i + 1][0] - P[i][0], t = (x - P[i][0]) / w, u = 1 - t, m = S.slope;
+      const z = P[i][1] * (1 + 2 * t) * u * u + P[i + 1][1] * (3 - 2 * t) * t * t + w * (m[i] * t * u * u - m[i + 1] * t * t * u);
+      const k = S.bay * siteSmooth((x - S.west) / 14) * (1 - siteSmooth((x - S.east + 14) / 14));
+      return z + k * (Math.sin(x * 0.31 + 0.8) + 0.6 * Math.sin(x * 0.83 + 2.1) + 0.25 * Math.sin(x * 1.9));
     }
-// The same for shaders: the shore at world x (an expression in GLSL)
-function siteShoreGlsl(x) {
-      const S = SITE.southShore, f = v => v.toFixed(3);
-      return `( ${f(SITE.lake.shoreZ)} + ${f(S.out)} * smoothstep( ${f(S.west)}, ${f(S.west + S.rise)}, ${x} ) * ( 1.0 - smoothstep( ${f(S.east)}, ${f(S.east + S.fall)}, ${x} ) ) )`;
+// A place on the beach or in the water of the old shore, as far from the water's edge as it was: z moved out with the shore at x
+function siteLakeZ(x, z) { return z + siteShoreZ(x) - SITE.lake.shoreZ; }
+// The same for shaders: the shore at world x (an expression in GLSL; north of z 4 no point is asked)
+function siteShoreGlsl(x, z) {
+      const P = SITE.southShore.line, f = v => (v < 0 ? `( ${v.toFixed(3)} )` : v.toFixed(3));
+      const sum = P.slice(1).map((p, i) => `${f(p[1] - P[i][1])} * clamp( ( ${x} - ${f(P[i][0])} ) / ${f(p[0] - P[i][0])}, 0.0, 1.0 )`).join(' + ');
+      return `( ${z ? `${z} < 4.0 ? ${f(SITE.lake.shoreZ)} : ` : ''}${f(SITE.lake.shoreZ)} + ${sum} )`;
     }
 
-// The land pushed out south of the Workshop has its beach by the real distance to the water, not by z: on its slanting
+// The land pushed out into the lake has its beach by the real distance to the water, not by z: on its slanting
 // sides a rule by z fell between the ground's half-unit rows and drew teeth. 0 to 1: how much a spot is its beach; `from`
 // to `to` are units past the level ground's edge (the water starts 1.35 past it), the line between a little uneven.
 function siteNewBeach(x, z, from, to) {
       const S = SITE.southShore, L = typeof KELO_ADDED_LAND !== 'undefined' && KELO_ADDED_LAND.find(l => l.id === 'south-shore');
-      if (!L || x < S.west || x > S.east + S.fall || z < SITE.lake.shoreZ - 1.5 || z > S.maxZ + 6) return 0;
-      const join = siteSmooth((x - S.west) / 3) * (1 - siteSmooth((x - S.east - S.fall + 5) / 5)) * siteSmooth((z - SITE.lake.shoreZ + 1.5) / 2);
-      return join * siteSmooth((L.dist(x, z) + 0.45 * Math.sin(x * 0.9 + z * 0.35) + 0.25 * Math.sin(z * 1.3 - x * 0.5) - from) / (to - from));
+      if (!L || x < S.west || x > S.east || z < S.minZ || z > S.maxZ + 6) return 0;
+      const join = siteSmooth((x - S.west) / 3) * (1 - siteSmooth((x - S.east + 3) / 3)) * siteSmooth((z - S.minZ) / 2);
+      return join * siteSmooth((L.shoreDist(x, z) + 0.45 * Math.sin(x * 0.9 + z * 0.35) + 0.25 * Math.sin(z * 1.3 - x * 0.5) - from) / (to - from));
     }
 // How well snow lies at a spot by the lake: 1 on the land, 0 on the wet beach and in the water
 function siteSnowHolds(x, z) { return z < siteShoreZ(x) + 0.3 ? 1 - siteNewBeach(x, z, -0.9, 1.1) : 0; }
@@ -128,7 +140,7 @@ function siteLandColour(c, x, y, z) {
       if (siteInBox(SITE.quarry, x, z, -2)) c.lerp(siteQuarryRock, 0.95); // (less, and the green left in it made it grass)
       // the runway field is kept mown, a shade lighter than the meadows round it
       if (z < SITE.runway.maxZ && typeof onRunwayField === 'function' && onRunwayField(x, z, -2)) c.lerp(siteMown, 0.55);
-      const beach = siteNewBeach(x, z, -2.6, -0.4);
+      const beach = siteNewBeach(x, z, -3.4, -1.0);
       if (beach > 0) c.lerp(siteBeachSand, beach);
       if (typeof keloRoadColour === 'function' && y < 40) keloRoadColour(c, x, z);
       return c;

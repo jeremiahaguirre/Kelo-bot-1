@@ -297,7 +297,7 @@ function initDiorama3D() {
             const pt = hits[0].point;
             const rx = Math.round(pt.x * 10) / 10;
             const rz = Math.round(pt.z * 10) / 10;
-            if (rz > 12) {
+            if (rz > siteShoreZ(rx) + 4.5) {
               splashOgopogo();
               return;
             }
@@ -398,7 +398,7 @@ function buildAlpineTerrainAndMountains3D() {
         else c.setHex(0x5d7d33).lerp(new THREE.Color(0x46662a), Math.max(0, wobble)).lerp(new THREE.Color(0x87884a), dry * 0.55); // Meadow grass, drier in patches
         // Grass thins into bare ground and scree where the slope starts to climb
         if (vy > 1.6 && vy <= 2.6) c.lerp(new THREE.Color(0x76705f), (vy - 1.6) / 1.0 * 0.7);
-        const beach = vy < 1 ? siteNewBeach(vx, vz, -2.6, -0.4) : 0;   // (the new land's beach, js/siteterrain.js)
+        const beach = vy < 1 ? siteNewBeach(vx, vz, -3.4, -1.0) : 0;   // (the new land's beach, js/siteterrain.js)
         if (beach > 0) c.lerp(siteBeachSand, beach);
         // His roads and paths (js/roads.js) are worn into the ground
         if (vy < 2.6 && vz < SITE.southShore.maxZ) keloRoadColour(c, vx, vz);
@@ -460,7 +460,7 @@ function buildAlpineTerrainAndMountains3D() {
       scene.add(sailboatGroup);
 
       ogopogoGroup = buildSeaDragon3D();
-      ogopogoGroup.position.set(6, -0.2, 16.5);
+      ogopogoGroup.position.set(6, -0.2, 27);   // (off the end of the ferry pier)
       scene.add(ogopogoGroup);
 
       // Soaring Alpine Bird Flock
@@ -837,6 +837,10 @@ const ISLAND_MIN_X = -64, ISLAND_MAX_X = 90, ISLAND_HALF_Z = 48;
 // the far lands are a coarse mesh (cells 6 to 60 units, fine only where the field's edges blend) under
 // everything else out to FAR_LANDS: the runway field, the hills either side of it and the coast.
 const NORTH_PATCH = { minX: -6, maxX: 124, minZ: -180, maxZ: -48, cell: 1.5 };
+// The new shore past the island's own fine ground, as fine as it needs to be for a beach (the valley's tiles are 3 to 24 units)
+// (its north and east edges on lines every level of the tiles has a row of corners on: no trench beside it)
+const SHORE_PATCH = { minX: 89.99, maxX: 144, minZ: -12, maxZ: 40, cell: 0.75 };
+function inGroundPatch(x, z, pad = 0) { return inRectXZ(NORTH_PATCH, x, z, pad) || inRectXZ(SHORE_PATCH, x, z, pad); }
 const FAR_LANDS = { minX: SITE.far.minX, maxX: SITE.far.maxX, minZ: SITE.far.minZ, maxZ: 22 };
 const OUTER_LANDS_HALF = 170;
 // How far the far lands sink where the outer lands, the north patch or the island cover them
@@ -1022,9 +1026,9 @@ function buildOuterLands3D() {
       const lvl = typeof graphicsLevel !== 'undefined' && graphicsLevel ? graphicsLevel : 'balanced';
       const fine = lvl === 'high' ? 3 : lvl === 'fast' ? 6 : 4, V = SITE.valley;   // (the island's own 0.6-unit mesh carries the town's fine detail)
       const heightAt = (x, z) => {
-        const inside = islandContains(x, z) || inRectXZ(NORTH_PATCH, x, z);
+        const inside = islandContains(x, z) || inGroundPatch(x, z);
         // Under the island (and the north patch) it only matters at the seam; deeper in, it drops well below so holes and the pit stay open
-        const nearSeam = islandContains(x, z) ? !islandContains(x, z, 3) : !inRectXZ(NORTH_PATCH, x, z, 3);
+        const nearSeam = islandContains(x, z) ? !islandContains(x, z, 3) : !inGroundPatch(x, z, 3);
         return inside ? getAnalyticalGroundHeight(x, z) - (nearSeam ? 0.4 : 8) : getAnalyticalGroundHeight(x, z);
       };
       const size = 0;   // (the old 340-unit square's size; the sea below still measures from it)
@@ -1172,7 +1176,7 @@ function rangeSteps(a, b, step) {
 
 // The Workshop's pass over the range and its north yard: 1.5-unit cells (the island's own are 0.6),
 // so the cut slopes and the yard's edges look as they walk (getAnalyticalGroundHeight)
-let northPatchMesh = null;
+let northPatchMesh = null, shorePatchMesh = null;
 const northWorn = new THREE.Color(0x8a8070);
 function buildNorthPatch3D(material) {
       const P = NORTH_PATCH;
@@ -1193,6 +1197,11 @@ function buildNorthPatch3D(material) {
           return c;
         }, material);
       northPatchMesh.name = 'northPatch';
+      const Q = SHORE_PATCH;
+      shorePatchMesh = groundGridMesh(rangeSteps(Q.minX, Q.maxX, Q.cell), rangeSteps(Q.minZ, Q.maxZ, Q.cell), (x, z) => getAnalyticalGroundHeight(x, z), siteLandColour, material);
+      shorePatchMesh.name = 'northPatch shore';
+      siteGroundShadows(shorePatchMesh);
+      northPatchMesh.add(shorePatchMesh);   // (shown and hidden with it)
       siteGroundShadows(northPatchMesh);
       scene.add(northPatchMesh);
       // The paved roads over the pass and through the yard (js/roads.js)
@@ -1215,7 +1224,7 @@ function buildFarLands3D(material) {
       // field blends into the hills and along the coast)
       const xs = lines(F.minX, F.maxX, 60, 12, [[R.minX - b - 6, R.minX + 6], [R.maxX - 6, R.maxX + b + 6], [SITE.valley.minX - 200, SITE.valley.minX], [SITE.valley.maxX, SITE.valley.maxX + 200]]);
       const zs = lines(F.minZ, F.maxZ, 60, 12, [[R.minZ - b - 6, R.minZ + 6], [R.maxZ - b - 6, R.maxZ + 6], [SITE.valley.minZ - 200, SITE.valley.minZ], [-10, F.maxZ]]);
-      const under = (x, z) => siteInBox(SITE.valley, x, z, -3) || inRectXZ(NORTH_PATCH, x, z, 3) || islandContains(x, z);
+      const under = (x, z) => siteInBox(SITE.valley, x, z, -3) || inGroundPatch(x, z, 3) || islandContains(x, z);
       // (sunk well down where a finer mesh covers it: a 60-unit cell between a sunken point in the pass or
       // the yard and a high ridge point would otherwise slope up through the pass, the gap between the
       // north yard's buildings and the garage hall's floor; FAR_LANDS_SINK keeps every such slope under)
@@ -1617,6 +1626,7 @@ function buildCafe3D() {
       const reedMat = new THREE.MeshStandardMaterial({ color: 0x4d7c0f, roughness: 0.9 });
       reedMat.userData.solidPass = 'reeds bend aside';   // (js/solid.js)
       for (let rx = -34; rx <= 26; rx += 3.2) {
+        if (Math.abs(rx - 24) < 3.6) continue;   // (the boat launch: js/trips.js BOAT_LAUNCH)
         const rz = siteShoreZ(rx) + Math.sin(rx * 0.7) * 0.45, ry = getAnalyticalGroundHeight(rx, rz);
         const peb = new THREE.Mesh(new THREE.DodecahedronGeometry(0.22 + (Math.abs(rx) % 3) * 0.06, 0), pebMat);
         peb.scale.set(1.4, 0.45, 1.1); peb.position.set(rx, ry + 0.04, rz); peb.castShadow = false;
@@ -3736,7 +3746,7 @@ function animateDiorama() {
           weldingSparks.visible = false;
           if (miningDebrisParticles) miningDebrisParticles.visible = false;
           forgeArcLight.intensity = 0;
-        } else if (state.currentLocKey === 'shoreline' && Math.hypot(state.botPos.x - 4.2, state.botPos.z - 10.2) < 2.2) {
+        } else if (state.currentLocKey === 'shoreline' && Math.hypot(state.botPos.x - 4.2, state.botPos.z - TOWN_LOCATIONS.shoreline.z) < 2.2) {
           // Sitting on the flat shoreline stones, knees up, leaning back on his hands: he lowers himself
           // down and gets back up with the clip (js/kelo-clips.js), so his root stays on the ground
           keloGroup.position.set(state.botPos.x, groundY, state.botPos.z);

@@ -59,7 +59,7 @@ function exploreGroundAt(x, z) {
       const water = typeof WATER_LEVEL === 'number' ? WATER_LEVEL : -0.18;
       if (islandContains(x, z)) return Math.max(water, getAnalyticalGroundHeight(x, z));
       const y = Math.max(water, outerTerrainHeight(x, z));
-      const coarse = !inRectXZ(NORTH_PATCH, x, z) && !siteInBox(SITE.valley, x, z);
+      const coarse = !inGroundPatch(x, z) && !siteInBox(SITE.valley, x, z);
       return coarse && !onRunwayField(x, z) ? y + Math.min(4, y * 0.15) : y;
     }
 

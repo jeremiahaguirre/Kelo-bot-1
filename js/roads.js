@@ -38,9 +38,10 @@ const KELO_ROADS = [
   { id: 'shore_promenade', name: 'Shore Promenade', kind: 'path', w: 2.4, pts: [[-24, 6.5], [19, 6.5]] },
   { id: 'garden_lane', name: 'Garden Lane', kind: 'path', w: 1.6, pts: [[-13.4, -5.2], [-13.4, 5.3]] },
   { id: 'netnode_lane', name: 'NetNode Lane', kind: 'path', w: 2.0, pts: [[4.65, -5.2], [4.65, 5.4]] },
-  // The turning ground on the new land south of the Workshop (PLANE-1): compacted gravel, a full circle of 30 units for a
+  // The turning ground on the new land south of the Workshop (PLANE-1): compacted gravel, a full circle of 29 units for a
   // pickup with a long trailer. One strip round in a U, its two sides meeting in the middle, its ends under Workshop Road.
-  { id: 'shore_apron', name: 'Shore turning ground', kind: 'gravel', w: 15.4, through: true, apron: true, pts: shoreApronLine(49.5, 13, 7.5, 5.2) },
+  { id: 'shore_apron', name: 'Shore turning ground', kind: 'gravel', w: 14.6, through: true, apron: true, pts: shoreApronLine(53.5, 11.8, 7.1, 5.2) },
+  { id: 'boat_lane', name: 'Boat launch lane', kind: 'gravel', w: 5.6, through: true, apron: true, pts: [[24, 7.2], [24, 20.6]] },
   { id: 'workshop_road', name: 'Workshop Road', kind: 'gravel', w: 5.6, pts: [[31.2, 3.4], [33, 5.2], [56.5, 5.2], [65, 5.2]] },
   // The way over the range (pathPassRoute, js/scene.js). `through`: nothing parks on it (reparkOldVehicles).
   // (2026-12-15: on to (66, -32), where Pass Road's two lanes start clear of the Workshop's south-east corner)
@@ -557,7 +558,7 @@ function roadsCutDrawn(box) {
       };
       if (typeof terrainGroundMesh !== 'undefined' && terrainGroundMesh) { const g = terrainGroundMesh.geometry; done(g, g.parameters.widthSegments + 1, g.parameters.heightSegments + 1); }
       if (typeof siteValleyMeshes === 'function') siteValleyMeshes().forEach(m => { const G = m.geometry.userData.siteGrid; if (G) done(m.geometry, G.W, G.H, G); });
-      if (typeof northPatchMesh !== 'undefined' && northPatchMesh) { const g = northPatchMesh.geometry, p = g.attributes.position; let W = 1; while (W < p.count && p.getZ(W) === p.getZ(0)) W++; done(g, W, p.count / W); }
+      if (typeof northPatchMesh !== 'undefined') for (const m of [northPatchMesh, shorePatchMesh]) if (m) { const g = m.geometry, p = g.attributes.position; let W = 1; while (W < p.count && p.getZ(W) === p.getZ(0)) W++; done(g, W, p.count / W); }
       if (typeof siteValleyJob !== 'undefined' && siteValleyJob) siteValleyJob.redo = true;   // (a tile being made: once more)
     }
 // The ground itself moved in this box (a dig, a fill, the Workshop's pad, the railway's cut): the roads there lie on it again,

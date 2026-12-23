@@ -508,7 +508,8 @@ async function iceOuting(originLabel = 'The Frozen Lake') {
 function iceShoreSpot() {
       const x = Math.round(clampNumber(state.botPos.x, -14, 14, 0) * 10) / 10;
       // Keep off the dock
-      return { x: typeof DOCK_SLOTS !== 'undefined' && DOCK_SLOTS.some(([dx]) => Math.abs(dx - x) < 2.5) ? x - 5 : x, z: 9.0 };
+      const at = typeof DOCK_SLOTS !== 'undefined' && DOCK_SLOTS.some(([dx]) => Math.abs(dx - x) < 2.5) ? x - 5 : x;
+      return { x: at, z: siteLakeZ(at, 9.0) };
     }
 
 async function firstLookAtIce(originLabel) {
@@ -718,6 +719,7 @@ async function walkOnIce(originLabel = 'Out on the Ice') {
         renderAllUI();
         await new Promise(r => setTimeout(r, 3500));
         state.targetPos = { x: Math.round(clampNumber(state.botPos.x + randRange(-4, 4), -14, 14, 0) * 10) / 10, z: 8.6 };
+        state.targetPos.z = siteLakeZ(state.targetPos.x, 8.6);
         state.moodTitle = 'Heading back to the shore';
         renderAllUI();
         await waitForArrival(90000);

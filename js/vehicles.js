@@ -150,7 +150,7 @@ function overflowParkingSlot(slots, type, others) {
             if (parkSpotWet(x, z, baseRot, spacing)) continue;
             if (typeof townBuildingAt === 'function' && townBuildingAt(x, z, 1.5)) continue;
             if (typeof mapLayoutCovers === 'function' && mapLayoutCovers(x, z, 1.5)) continue;
-            if (typeof keloRoadAt === 'function' && ((keloRoadAt(x, z) || {}).through || onShoreWay(x, z))) continue;
+            if (typeof keloRoadAt === 'function' && ((keloRoadAt(x, z) || {}).through || (typeof onShoreWay === 'function' && onShoreWay(x, z)))) continue;
             if (onCratePadWay(x, z, 1.5)) continue;
             if (onScooterDock(x, z, 1.5)) continue;
             if (typeof onRunwayReserve === 'function' && onRunwayReserve(x, z, 1.5)) continue;

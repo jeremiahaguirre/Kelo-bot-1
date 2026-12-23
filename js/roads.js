@@ -142,7 +142,7 @@ const KELO_ROADS = [
   // Map 2026: the valley's roads to the new sites (js/sitedata.js SITE.roads)
   ...SITE.roads,
   // (`area`: its shape is SHORE_GROUND_GRID, `pts` its edge, roadCentreDistance counts from that. Last: where another road crosses it, that one is the answer)
-  { id: 'shore_ground', name: 'Shore gravel', kind: 'gravel', w: 2, area: true, pts: SHORE_GROUND_GRID.line }
+  { id: 'shore_ground', name: 'Shore gravel', kind: 'gravel', w: 5.6, area: true, pts: SHORE_GROUND_GRID.line }
 ];
 
 // Is (x, z) in the town no vehicle drives or parks in (SITE.townNoVehicles; pad grows it)? `small`: a

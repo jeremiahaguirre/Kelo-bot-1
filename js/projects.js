@@ -2025,7 +2025,16 @@ async function megaHaulLoads(p, g, a, idx, work) {
         const heavy = typeof heavyKey === 'function' && a.item && heavyKey(a.item) ? heavyLoadOf(a.item) : 0;
         // (the forklift only when its pallet stands there: it is never put there while anybody looks)
         megaPalletWant = flReady() ? { plain, n: Math.min(h.pallet, h.n - done) } : null;
-        const how = !forkOut && flReady() && megaPalletPut(plain, Math.min(h.pallet, h.n - done)) ? 'forklift' : heavy ? 'truck' : barrow && h.barrow ? 'barrow' : 'hand';
+        const next = () => megaPalletPut(plain, Math.min(h.pallet, h.n - done));
+        // (only the picture keeps the next pallet away: he sets off for the pile, and it stands there as soon as nobody sees the place)
+        if (heavy && !forkOut && flReady() && !next()) {
+          state.moodTitle = `Back for the next pallet of ${h.unit}`.slice(0, 80);
+          renderAllUI();
+          for (let i = 0; i < 120 && p.status === 'gathering' && !next() && Math.hypot(store.x - state.botPos.x, store.z - state.botPos.z) > 1.2; i++) { if (state.targetPos.x !== store.x || state.targetPos.z !== store.z) state.targetPos = { x: store.x, z: store.z }; await new Promise(q => setTimeout(q, 250)); }
+          state.targetPos = { x: state.botPos.x, z: state.botPos.z };
+          if (p.status !== 'gathering') return 'interrupted';
+        }
+        const how = !forkOut && flReady() && next() ? 'forklift' : heavy ? 'truck' : barrow && h.barrow ? 'barrow' : 'hand';
         const per = how === 'forklift' ? h.pallet : how === 'truck' ? heavy : how === 'barrow' ? h.barrow : h.hand, load = Math.min(per, h.n - done);
         const trips = Math.ceil((h.n - done) / per), label = `${load} of the ${h.n.toLocaleString('en-US')} ${h.unit}`;
         if (done > 0 && megaWhyNotNow(p)) return 'stopped for now';
@@ -2037,7 +2046,7 @@ async function megaHaulLoads(p, g, a, idx, work) {
           if (!got) { forkOut = 4; continue; }   // (a few loads the way he has without it, then it is tried again)
           if (typeof forkliftCharge === 'function') fl.charge = Math.max(0, forkliftCharge(fl) - 2);
         } else if (how === 'truck') {
-          const H = await heavyBring(a.item, work.x, work.z);
+          const H = await heavyBring(a.item, work.x, work.z, true);
           if (p.status !== 'gathering') return 'interrupted';
           if (!H) { state.speechBubble = `I couldn't get the ${h.unit} out to the ${g.title} site, so nothing was built today.`; return 'interrupted'; }
           megaSetDown.push(heavyLeavePallet(H));

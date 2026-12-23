@@ -282,14 +282,16 @@
   function vehicles(ms) {
     if (typeof vehicleMeshes === 'undefined') return;
     const LL = lifters(), has = new Set(LL.map(l => l.id));
-    for (const l of (state.vehicles || []).concat(bowser, rig).filter(v => !has.has(v.id)).map(v => ({ v, id: v.id, name: v.name, g: meshOf(v.id), sig: '' })).concat(LL)) {
+    for (const l of (state.vehicles || []).concat(bowser, rig).filter(v => !has.has(v.id)).flatMap(v => { const g = meshOf(v.id), t = g && g.userData && g.userData.trailer, a = { v, id: v.id, name: v.name, g, sig: '' };
+      // (the low-loader's trailer turns on its kingpin: a shape of its own, where it is drawn. Kept straight behind the tractor it "stood" in the Workshop in every bend it passed clear)
+      return t && t.isObject3D ? [{ ...a, less: t }, { ...a, id: v.id + ':trailer', g: t }] : [a]; }).concat(LL)) {
       const v = l.v || l, g = l.g; if (!g || !g.visible || !g.parent) continue;
       const e = g.matrixWorld.elements; let L = vlast.get(g); if (!L) vlast.set(g, L = { m: Array.from(e), n: 0, items: [], at: -99, C: null });
       let far = 0; for (const i of [0, 2, 12, 13, 14]) far = Math.max(far, Math.abs(e[i] - L.m[i])); const gone = Math.hypot(e[12] - L.m[12], e[14] - L.m[14]); if (gone > 0.002 && gone < 3) S.rolled[l.id] = (S.rolled[l.id] || 0) + gone; L.m = Array.from(e); if (L.sig !== undefined && L.sig !== l.sig) { far = 1; L.C = null; L.at = -99; } L.sig = l.sig; if (far < 0.002) continue;
       if (typeof flyAloft === 'function' && state.riding === v.id && flyAloft()) continue;
-      if (!L.C) { L.C = chordsOf(g, l.foot); if (!L.C) continue; }
+      if (!L.C) { const on = l.less && l.less.visible; if (l.less) l.less.visible = false; try { L.C = chordsOf(g, l.foot); } finally { if (l.less) l.less.visible = on; } if (!L.C) continue; }
       if (S.frames - L.at >= 10) { L.items = gather(e[12], e[14], L.C.r + 1.2); L.at = S.frames; }
-      const own = new Set([g, keloGroup]); ownOf(v, own); if (/^haul-/.test(v.id)) rig.forEach(q => { const m = meshOf(q.id); if (m) own.add(m); }); if (v.trailer && vehicleMeshes[v.trailer]) own.add(vehicleMeshes[v.trailer]); (state.vehicles || []).forEach(w => { if ((w.towedBy === v.id || w.id === v.towing || w.id === v.towedBy || w.hitchedTo === v.id || w.on === v.id || v.on === w.id) && vehicleMeshes[w.id]) own.add(vehicleMeshes[w.id]); });
+      const own = new Set([g, keloGroup, vehicleMeshes[v.id]]); ownOf(v, own); if (/^haul-/.test(v.id)) rig.forEach(q => { const m = meshOf(q.id); if (m) own.add(m); }); if (v.trailer && vehicleMeshes[v.trailer]) own.add(vehicleMeshes[v.trailer]); (state.vehicles || []).forEach(w => { if ((w.towedBy === v.id || w.id === v.towing || w.id === v.towedBy || w.hitchedTo === v.id || w.on === v.id || v.on === w.id) && vehicleMeshes[w.id]) own.add(vehicleMeshes[w.id]); });
       const A = L.C.chords.map(c => [c[0].clone().applyMatrix4(g.matrixWorld), c[1].clone().applyMatrix4(g.matrixWorld)]);
       for (const it of L.items) {
         let o = it.o, mine = false; while (o) { if (own.has(o)) { mine = true; break; } o = o.parent; } if (mine || (l.own && l.own(it.o))) continue;

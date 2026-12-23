@@ -331,6 +331,9 @@ function railBridgeRampMesh() {
         const m = new THREE.Mesh(railBridgeGeometry(data), mat);
         m.name = 'railBridgeRamps:' + name;
         m.receiveShadow = true;
+        // (one wall round all the ramps, 359 u wide: js/solid.js leaves out what is wider than any building, and both he and what he drives
+        // went through these walls)
+        m.userData.solidWide = name !== 'road';
         g.add(m);
       });
       return g;

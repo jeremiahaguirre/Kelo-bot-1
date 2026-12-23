@@ -843,6 +843,19 @@ function fcamFadeEnd(o, f) {
   [].concat(f.copy).forEach(m => m.dispose());
   fcamFades.delete(o);
 }
+// While he stands at his work his hands are what one wants to see: what comes between the lens and them fades too (BUG-319: a rack's post stood
+// before torch and part, a hand's breadth beside the line to his middle)
+const _fcamHand = [new THREE.Vector3(), new THREE.Vector3()];
+function fcamHands() {
+  if (typeof state === 'undefined' || state.isWalking || state.riding || !state.isPracticing && !state.isBusy || typeof keloLeftHand === 'undefined' || !keloLeftHand || !keloRightHand) return [];
+  // (and 20 cm outside each, seen from the lens: a post right beside them covers his forearm and cuts the picture in two)
+  const P = fcamView.p, out = [];
+  [keloRightHand, keloLeftHand].forEach((h, i) => {
+    const w = h.getWorldPosition(_fcamHand[i]), m = keloGroup.position, x = w.x - P.x, z = w.z - P.z, L = Math.hypot(x, z) || 1, s = (z * (w.x - m.x) - x * (w.z - m.z)) >= 0 ? 0.32 : -0.32;
+    out.push([0, 0.35, 0, w], [0, 0.35, 0, { x: w.x + z / L * s, y: w.y, z: w.z - x / L * s }]);
+  });
+  return out;
+}
 function fcamFadeStep(T, dt) {
   const now = performance.now();
   for (const [o, until] of fcamOpened) if (now > until || !fcamFades.has(o)) fcamOpened.delete(o);
@@ -853,11 +866,11 @@ function fcamFadeStep(T, dt) {
     const lead = p => (W && gone < 0.5 ? { x: V.p.x + (V.p.x - W.p.x) / gone * 0.3 * p, y: V.p.y, z: V.p.z + (V.p.z - W.p.z) / gone * 0.3 * p, tx: T.x + (T.x - W.t.x) / gone * 0.3 * p, tz: T.z + (T.z - W.t.z) / gone * 0.3 * p } : { x: V.p.x, y: V.p.y, z: V.p.z, tx: T.x, tz: T.z });
     let begun = 0;
     V.fadeWas = { at: now, p: { ...V.p }, t: { x: T.x, z: T.z } };
-    for (const [dy, near, ahead] of [[0.35, 0.7, 0], [-0.3, 0.7, 0], [-1.1, 0.8, 0], [0.35, 0.7, 1], [-0.3, 0.7, 1]]) {
-      const P = lead(ahead);
+    for (const [dy, near, ahead, hand] of [[0.35, 0.7, 0], [-0.3, 0.7, 0], [-1.1, 0.8, 0], [0.35, 0.7, 1], [-0.3, 0.7, 1], ...fcamHands()]) {
+      const P = lead(ahead); if (hand) { P.tx = hand.x; P.tz = hand.z; }
       // (both in his room: so is where they will be, and the walls, joined into one mesh, are never between)
       if (V.boxed) { const b = V.boxed, c = (v, lo, hi) => Math.max(lo + 0.15, Math.min(hi - 0.15, v)); P.x = c(P.x, b.x0, b.x1); P.z = c(P.z, b.z0, b.z1); P.tx = c(P.tx, b.x0, b.x1); P.tz = c(P.tz, b.z0, b.z1); }
-      const x = P.tx - P.x, y = T.y + dy - P.y, z = P.tz - P.z, L = Math.hypot(x, y, z);
+      const x = P.tx - P.x, y = (hand ? hand.y : T.y + dy) - P.y, z = P.tz - P.z, L = Math.hypot(x, y, z);
       if (L < near + 0.2) continue;
       const d = { x: x / L, y: y / L, z: z / L };
       for (const c of fcamNear) {

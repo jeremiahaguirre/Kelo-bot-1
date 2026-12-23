@@ -192,7 +192,8 @@ function weldCraneUnhook() {
 
 const WELD_CRANE_SPOTS = {
   remote: { x: 3.24, z: -0.05, face: Math.PI / 2, key: 'crane' },   // (facing the pillar, the holder before his left hand)
-  stage: { x: 2.52, z: 0.14, face: Math.PI, key: 'stage' }       // (in front of the heavy parts on the floor)
+  stage: { x: 2.52, z: 0.14, face: Math.PI, key: 'stage' },      // (in front of the heavy parts on the floor)
+  clear: { x: 1.75, z: 2.05, face: Math.PI, key: 'clear' }       // (between welder and pallet, clear of the load on the hook)
 };
 function weldCraneRemoteAt(out = new THREE.Vector3()) {
       const M = WELD_CRANE.m;
@@ -235,8 +236,9 @@ async function weldCraneBringPart(part, home, what, kg, spot = { ...WELD_SPOTS.p
         // (clear of the welder's cart, and of what is on the pallet already: its bottom 1.15 units up)
         const clear = Math.max(0, over.d - Math.max(0, weldLocal(0, 1.15, 0).y - box.min.y) / 1.6);
         if (!(await weldCraneMove({ d: clear }))) return false;
-        // Round to the pallet's front first: nothing swings over him
-        await weldWalkTo(spot);
+        // Round to the pallet's front first: nothing swings over him. By the welder's side, away from what hangs there (left to itself the way finder
+        // took him round behind the pillar, under the load: it brushed his head, BUG-319)
+        await weldWalkTo(P.clear); await weldWalkTo(spot);
         weldRig.pose = look;
         weldSay('Crane: over to the pallet', 'Trolley in, round, and out over the pallet.');
         const inner = Math.min(Math.max(1.2, Math.max(box.max.x - box.min.x, box.max.z - box.min.z) / 2 + 0.3) / 1.6, over.r, down.r);

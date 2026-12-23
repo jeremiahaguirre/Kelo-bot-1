@@ -1908,7 +1908,7 @@ async function megaTruckGets(work, from, near) {
     }
 const megaNoWay = [];   // (places the truck did not get to with its pallet: the next one goes elsewhere)
 async function megaPalletDrop(work, from) {
-      const come = Math.atan2(-(work.z - from.z), work.x - from.x), h = (x, z) => pushGround(x, z), down = megaSetDown.filter(o => o.parent).map(o => o.position);
+      const come = Math.atan2(-(work.z - from.z), work.x - from.x), h = (x, z) => pushGround(x, z), down = megaSetDown.filter(o => o.parent).map(o => { const e = o.matrixWorld && o.userData && o.userData.flPallet && o.matrixWorld.elements, L = e && Math.hypot(e[0], e[2]); return { x: o.position.x, z: o.position.z, ux: L > 0.1 ? e[0] / L : 1, uz: L > 0.1 ? e[2] / L : 0, hl: FL_SIZE.loadHalf.x, hw: L > 0.1 ? FL_SIZE.loadHalf.z : FL_SIZE.loadHalf.x }; });   // (as each lies)
       const near = worldObstacles.filter(o => Math.hypot(o.x - work.x, o.z - work.z) < 62 + (o.r || 0));
       const gets = await megaTruckGets(work, from, near), up = FL_SIZE.load + MEGA_WAY.line, clear = up - FL_SIZE.back + 0.2;   // (up: where it lines up, with room to turn; clear all the way from there)
       let best = null;
@@ -1916,9 +1916,11 @@ async function megaPalletDrop(work, from) {
         for (let k = 0; k < 20; k++) {
           if (typeof flSliceAt === 'number' && performance.now() - flSliceAt > FL_SLICE_MS) await flBreath();   // (a few ms a frame)
           const a = k * Math.PI / 10, x = work.x + Math.cos(a) * r, z = work.z + Math.sin(a) * r;
-          if (down.some(p => Math.hypot(p.x - x, p.z - z) < 2.15) || megaNoWay.some(p => Math.hypot(p.x - x, p.z - z) < 1.8) || offLimits(x, z, 1.2) || inTownNoVehicles(x, z, 2)) continue;
+          if (down.some(p => Math.hypot(p.x - x, p.z - z) < 1.75) || megaNoWay.some(p => Math.hypot(p.x - x, p.z - z) < 1.8) || offLimits(x, z, 1.2) || inTownNoVehicles(x, z, 2)) continue;
           for (const t of [0, Math.PI / 4, -Math.PI / 4, Math.PI / 2, -Math.PI / 2]) {
-            const ry = come + t, f = flFwd(ry), sd = flSide(ry), at = (u, w) => [x + f.x * u + sd.x * w, z + f.z * u + sd.z * w];
+            const ry = come + t, f = flFwd(ry), sd = flSide(ry), me = { x, z, ux: f.x, uz: f.z, hl: FL_SIZE.loadHalf.x, hw: FL_SIZE.loadHalf.z };
+            if (down.some(p => vsInto(me, p, 0.15) > 0)) continue;   // (15 cm between two pallets)
+            const at = (u, w) => [x + f.x * u + sd.x * w, z + f.z * u + sd.z * w];
             // (even too, no kerb or bump under it: how far the ground is off one plane, over the whole pallet)
             const g = [-1, 0, 1].flatMap(u => [-0.85, 0, 0.85].map(w => [u, w / 0.85, h(...at(u, w))])), ys = g.map(q => q[2]), tilt = Math.max(...ys) - Math.min(...ys), mean = ys.reduce((n, y) => n + y, 0) / 9, gu = g.reduce((n, q) => n + q[0] * q[2], 0) / 6, gw = g.reduce((n, q) => n + q[1] * q[2], 0) / 6;
             const bump = Math.max(...g.map(q => Math.abs(q[2] - mean - gu * q[0] - gw * q[1]))), cost = r + tilt * 60 + bump * 200 + Math.abs(t);

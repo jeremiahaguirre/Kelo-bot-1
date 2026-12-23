@@ -1063,24 +1063,26 @@ async function tripExitVehicle(v) {
     }
 
 // Backing up in a straight line, facing the way it already faces
-async function tripReverse(v, to, speed = 1.3, own = []) {   // (own: what it backs out of, the pallet it has just set down)
+async function tripReverse(v, to, speed = 1.3, own = [], way = null) {   // (own: what it backs out of, the pallet it has just set down; way: { ms, at(share) -> { x, z, h, b } }, a planned path instead of the straight line)
       const rot = state.botRotY, from = { ...state.botPos };
       // Timed by the clock, not by steps, so a slow computer doesn't make it crawl
-      const len = Math.hypot(to.x - from.x, to.z - from.z), ms = Math.max(300, len / Math.abs(speed) * 1000);
-      const at = t => { const p = Math.min(1, t / ms); return { x: from.x + (to.x - from.x) * p, z: from.z + (to.z - from.z) * p, rotY: rot - Math.PI / 2 }; };
+      const len = way ? 0 : Math.hypot(to.x - from.x, to.z - from.z), ms = way ? way.ms : Math.max(300, len / Math.abs(speed) * 1000), pose = way ? way.at : p => ({ x: from.x + (to.x - from.x) * p, z: from.z + (to.z - from.z) * p, h: rot });
+      const at = t => { const q = pose(Math.min(1, t / ms)); return { x: q.x, z: q.z, rotY: q.h - Math.PI / 2 }; };
       // (it waits while something is in its way, js/vehiclesolid.js; false when that does not go away)
       const ran = typeof vsClock === 'function' ? vsClock(v, at, typeof lsClockOpts === 'function' ? await lsClockOpts(v, own) : undefined) : keloClock();
       let ok = true;
       for (;;) {
         if (ran.over && ran.over()) { ok = false; break; }
-        const p = Math.min(1, ran() / ms);
-        state.botPos = { x: from.x + (to.x - from.x) * p, z: from.z + (to.z - from.z) * p };
+        const p = Math.min(1, ran() / ms), q = pose(p);
+        state.botPos = { x: q.x, z: q.z };
         state.targetPos = { ...state.botPos };
-        state.botRotY = rot;
+        state.botRotY = q.h;
+        if (q.b !== undefined) tripRig.backing = q.b;   // (the trailer behind it goes as planned with it)
         if (p >= 1) break;
         await keloNextFrame();
       }
-      v.x = state.botPos.x; v.z = state.botPos.z; v.rotY = rot - Math.PI / 2;
+      if (way) { await keloNextFrame(); delete tripRig.backing; }
+      v.x = state.botPos.x; v.z = state.botPos.z; v.rotY = state.botRotY - Math.PI / 2;
       return ok;
     }
 
@@ -1162,19 +1164,7 @@ async function tripBackTrailer(tow, trailer, lineX, toZ, speed = 1) {
       const way = tripBackPath({ x: state.botPos.x, z: state.botPos.z, h: state.botRotY, tx: trailer.x, tz: trailer.z, b: trailer.rotY || 0 }, { hitch, tongue: Math.hypot(ball.x - trailer.x, ball.z - trailer.z), axle: hitch + 1.96, R: size.turnR }, lineX, toZ);
       const ms = way.length * TRIP_BACK.STEP / speed * 1000, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
       const at = p => { const k = Math.min(1, p) * (way.length - 1), i = Math.min(way.length - 2, Math.floor(k)), q = way[Math.max(0, i)], w = way[Math.max(0, i) + 1] || q, f = k - i; return { x: q.x + (w.x - q.x) * f, z: q.z + (w.z - q.z) * f, h: q.h + wrap(w.h - q.h) * f, b: q.b + wrap(w.b - q.b) * f }; };
-      const ran = typeof vsClock === 'function' ? vsClock(tow, t => { const q = at(t / ms); return { x: q.x, z: q.z, rotY: q.h - Math.PI / 2 }; }) : keloClock();
-      let ok = true;
-      for (;;) {
-        if (ran.over && ran.over()) { ok = false; break; }
-        const p = Math.min(1, ran() / ms), q = at(p);
-        state.botPos = { x: q.x, z: q.z }; state.targetPos = { x: q.x, z: q.z }; state.botRotY = q.h; tripRig.backing = q.b;
-        if (p >= 1) break;
-        await keloNextFrame();
-      }
-      await keloNextFrame();
-      delete tripRig.backing;
-      tow.x = state.botPos.x; tow.z = state.botPos.z; tow.rotY = state.botRotY - Math.PI / 2;
-      return ok;
+      return tripReverse(tow, null, speed, [], { ms, at });
     }
 function tripDeckPoints(cargo, trailer) {
       const rm = tripMesh(trailer), u = rm ? rm.userData : {};
@@ -1202,7 +1192,7 @@ async function tripLoad(cargo, trailer, label) {
           rm.updateMatrixWorld(true);
           const mid = rm.localToWorld(new THREE.Vector3(W.x, W.y, 0)), side = (state.botPos.x - mid.x) * Math.sin(b) + (state.botPos.z - mid.z) * Math.cos(b) < 0 ? -1 : 1, hand = new THREE.Vector3();
           const grip = () => { hand.set(0, TRIP_CRANK * side, 0.45 * side); return W.crank.localToWorld(hand); };
-          state.botPos = { ...state.botPos }; state.targetPos = { ...state.botPos }; state.botRotY = Math.atan2(mid.x - state.botPos.x, mid.z - state.botPos.z);
+          state.targetPos = { ...state.botPos }; state.botRotY = Math.atan2(mid.x - state.botPos.x, mid.z - state.botPos.z);
           const off = Math.max(5.6, Math.hypot(deck.x - cargo.x, deck.z - cargo.z));
           setKeloReach(grip, 60000);
           await tripSleep(700);

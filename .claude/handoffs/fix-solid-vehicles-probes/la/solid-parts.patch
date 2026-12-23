@@ -1,0 +1,10 @@
+--- scripts/solid-parts.cjs	2026-12-23 06:42:18.952078440 +0000
++++ b/scripts/solid-parts.cjs	2026-12-23 08:54:28.452069499 +0000
+@@ -43,6 +43,7 @@
+ };
+ // Drives between places by road and over the yard, in several vehicles; the driving itself is js/driving.js and js/manoeuvre.js
+ const drives = async ({ step, arg, wait, own }) => {
++  if (laExpansionOn()) arg.trips.forEach(t => { t[1] = t[1].map(s => (s === 'home' || s[1] > -97 || s[1] < -103 || s[0] < 70 ? s : [62, -106])); });
+   for (const [name, stops] of arg.trips) { const v = state.vehicles.find(q => q.name === name) || (state.belongings.push({ name, category: 'vehicle' }), registerVehicle(name)); if (!v) continue; renderVehicles3D();
+     for (let i = 0; i < 80 && !vehicleMeshes[v.id]; i++) await wait(100);
+     state.botPos = boardingSpot(v); state.targetPos = { ...state.botPos };

@@ -1534,6 +1534,7 @@ window.addEventListener('DOMContentLoaded', () => {
   // Look for a free moment a little after he wakes up; try again every 20 s until he has seen both
   const timer = setInterval(() => {
     if (!placesToNotice().length) { clearInterval(timer); return; }
-    noticeNewPlaces().catch(e => { state.isBusy = false; console.warn('notice places', e); });
+    // (while he is in LA the routine is paused and gives back nothing: js/latrip.js pauseWhileAway)
+    Promise.resolve(noticeNewPlaces()).catch(e => { state.isBusy = false; console.warn('notice places', e); });
   }, 20000);
 });

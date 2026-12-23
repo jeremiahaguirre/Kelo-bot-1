@@ -739,7 +739,7 @@ function solidYardClear() {
       if (solidYard.put) { worldObstacles = worldObstacles.filter(o => !o.drawn); solidYard.put = 0; }
     }
 function* solidYardSteps(p) {
-      const T = SOLID_YARD.TILE, Y = solidYard, own = solidOwn();
+      const T = SOLID_YARD.TILE, Y = solidYard, own = solidOwn().concat(solid.inOf ? [...solid.inOf] : []);
       if (typeof vehicleMeshes !== 'undefined') { const boxed = new Set(worldObstacles.map(o => o.parkedMachine)); for (const id in vehicleMeshes) if (vehicleMeshes[id] && boxed.has(id)) own.push(vehicleMeshes[id]); }   // (parked heavy machines have boxes of their own, js/machinepark.js; a farm tractor, a car or a bicycle has none and is drawn in here)
       let changed = false; const next = new Map();
       for (const [k, t] of Y.tiles) { if (Math.hypot((t.i + 0.5) * T - p.x, (t.j + 0.5) * T - p.z) < SOLID_YARD.FAR) next.set(k, t); else if (t.list.length) changed = true; }
@@ -761,6 +761,11 @@ function solidYardFrame() {
       if (state.riding || away) { solidYardClear(); Y.from = null; return; }   // (got out: looked at again at once, his way round the pickup he has just parked was a straight line through it)
       if (trip || solid.pass < 2) return;
       const now = performance.now(), p = state.botPos;
+      // (he stands in a heap or a wall that an old save, or its growing, put round him: his body may walk out of it, so it is no wall to
+      // his planner either until he is out. It was one, with no first step anywhere, and he stood in there for good)
+      if (!solid.inOf && (solid.put || state.walkBlocked && now - (Y.shutAt || -1e9) > 2000)) { solid.put = false; Y.shutAt = now; solidPutIn(p.x, p.z, keloFloorAt(p.x, p.z)); }
+      const inOf = solid.inOf ? [...solid.inOf].map(o => o.id).join() : '';
+      if (inOf !== (Y.inOf || '')) { Y.inOf = inOf; Y.from = null; Y.job = null; }
       if (!Y.job) { if (now - Y.at < SOLID_YARD.AGAIN_MS && Y.from && Math.hypot(p.x - Y.from.x, p.z - Y.from.z) < 6) return; Y.at = now; Y.from = { x: p.x, z: p.z }; Y.job = solidYardSteps(Y.from); }
       for (const t0 = performance.now(); performance.now() - t0 < 1;) {
         const r = Y.job.next(); if (!r.done) continue;

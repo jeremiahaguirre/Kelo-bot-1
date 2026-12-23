@@ -76,6 +76,6 @@
       for (const it of items) { if (under(it.o, g) || under(it.o, keloGroup) || !S.shown(it.o)) continue; const h = chordsIn(A, it); if (h) hit(['h', how, it.geo.uuid, it.i, Math.round(e[12] / 2), Math.round(e[14] / 2)].join('|'), () => ({ what: it.name || 'unnamed ' + it.geo.type, how: 'what he has ' + how, part: g.name || (g.userData && g.userData.itemName) || '', size: it.box.getSize(new THREE.Vector3()).toArray().map(r2), thing: h.where.toArray().map(r2) }), h.deep, ms, [r2(keloGroup.position.x), r2(keloGroup.position.y), r2(keloGroup.position.z)]); }
     }
   }
-  const frame = S.frame; S.frame = ms => { frame(ms); const t0 = S.real(); carried(ms); la(ms); S.cost += S.real() - t0; };
+  const frame = S.frame; S.frame = ms => { frame(ms); if (S.off) return; const t0 = S.real(); carried(ms); la(ms); S.cost += S.real() - t0; };
   const report = S.report; S.report = () => ({ ...report(), others: { people: P.watched, cars: P.cars, peopleMetres: Math.round(P.metres), townThings: seen } });
 })();

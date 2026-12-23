@@ -67,6 +67,7 @@ it('the header of the combine is no vehicle, and a save that made it one has it 
   const r = J(`const kind = n => (vehicleTypeFor(n) || {}).kind || null; state.farm = farmDefaultState(); state.vehicles = [{ id: 'h', name: FARM_IMPLEMENTS.header.ask, kind: 'combine' }, { id: 'c', name: FARM_MACHINES.combine.ask, kind: 'combine' }];
     const first = farmMachineOf('combine').id; farmHeaderNoVehicle(); return { header: kind(FARM_IMPLEMENTS.header.ask), combine: kind(FARM_MACHINES.combine.ask), first, left: state.vehicles.map(v => v.id), others: Object.values(FARM_IMPLEMENTS).filter(i => i.ask && vehicleTypeFor(i.ask)).length };`);
   assert.deepEqual(r, { header: null, combine: 'combine', first: 'c', left: ['c'], others: 0 });
+});
 it('short of a strip he only goes to a spot with room to turn: not 2.6 u beside the dryer\'s propane tank, where the tractor with the plough stood for good', async () => {
   const r = JSON.parse(await run(`(async () => { const kept = [farmDrive, farmLineUpPath, farmTurnPath, farmRoundPath, farmFollow, segmentClear, drvRiding, worldObstacles], to = [];
     try { state.farm = farmDefaultState(); state.farm.site = { ...FARM_SITE_CANDIDATES.find(s => s.id === 'east'), y: 1.3 }; state.riding = 't'; state.botPos = { x: 346, z: -75 };

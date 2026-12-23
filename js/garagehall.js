@@ -458,6 +458,7 @@ async function runGarageHallVisit(plan) {
               const m = vehicleMeshes[v.id], L = m && vehicleSizeOf(v), extra = L ? Math.max(0, Math.max(L.x, L.z) / 2 - 4) : 0;
               await wnDriveAlong(v, [{ x: bay.x, z: GARAGE_HALL.z + GARAGE_HALL.d / 2 + 1 }, { x: bay.x, z: bay.front.z + extra }], 7000, true);
               if (lift === 'floor') await trackPoseGo(v, 'work');
+              else if (service === 'hydraulics' && results.length && results.every(r => r !== false)) await trackBleed(v);   // (on the yard: under the hall's roof its box has no room)
               await hallTurnOut(v, home);
               await wnPark(v);
               delete v.hallStay;

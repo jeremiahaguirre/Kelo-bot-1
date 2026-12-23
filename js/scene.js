@@ -1127,13 +1127,14 @@ function outerLandColour(c, x, y, z) {
     }
 
 // A ground mesh over a grid of x and z lines (not necessarily even), heights and colours from fn
-function groundGridMesh(xs, zs, heightAt, colourAt, material) {
+// (sinkAt: how far a point is lowered out of sight; the light and the rock still see the ground as it really runs there)
+function groundGridMesh(xs, zs, heightAt, colourAt, material, sinkAt = null) {
       const n = xs.length * zs.length, pos = new Float32Array(n * 3), col = new Float32Array(n * 3), c = new THREE.Color();
       let i = 0;
       for (const z of zs) for (const x of xs) {
         const y = heightAt(x, z);
         pos[i * 3] = x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z;
-        colourAt(c, x, y, z);
+        colourAt(c, x, sinkAt ? y - sinkAt(x, z) : y, z);
         col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
         i++;
       }
@@ -1152,6 +1153,7 @@ function groundGridMesh(xs, zs, heightAt, colourAt, material) {
       geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
       geo.setIndex(n > 65535 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1));
       geo.computeVertexNormals();
+      if (sinkAt) for (let k = 0; k < n; k++) pos[k * 3 + 1] -= sinkAt(pos[k * 3], pos[k * 3 + 2]);
       geo.computeBoundingSphere();
       const mesh = new THREE.Mesh(geo, material);
       mesh.receiveShadow = true;
@@ -1215,7 +1217,9 @@ function buildFarLands3D(material) {
       // (sunk well down where a finer mesh covers it: a 60-unit cell between a sunken point in the pass or
       // the yard and a high ridge point would otherwise slope up through the pass, the gap between the
       // north yard's buildings and the garage hall's floor; FAR_LANDS_SINK keeps every such slope under)
-      farLandsMesh = groundGridMesh(xs, zs, (x, z) => outerTerrainHeight(x, z) - (under(x, z) ? FAR_LANDS_SINK : 0), outerLandColour, material);
+      // (sunk after its slopes are known: the flat ground at the seam took the hidden drop beside it for a cliff, and rock was
+      // smeared over it in long stripes, by the LA tunnel for one, BUG-242)
+      farLandsMesh = groundGridMesh(xs, zs, outerTerrainHeight, outerLandColour, material, (x, z) => (under(x, z) ? FAR_LANDS_SINK : 0));
       farLandsMesh.name = 'farLands';
       siteGroundShadows(farLandsMesh);
       scene.add(farLandsMesh);
@@ -3261,11 +3265,11 @@ function nextPathDirection(px, pz, target, dt = 0) {
     }
 
 // Hard guarantee: never end a step inside something solid
-function pushOutOfObstacles(pos, target) {
+function pushOutOfObstacles(pos, target, among = worldObstacles) {
       // (edging out of a pocket, sideways: walkSqueezeTo)
       const room = walkSqueezeTo && Math.hypot(walkSqueezeTo.x - pos.x, walkSqueezeTo.z - pos.z) < SQUEEZE_REACH ? SQUEEZE_RADIUS : KELO_RADIUS;
       for (let pass = 0; pass < 2; pass++) {
-        for (const o of worldObstacles) {
+        for (const o of among) {
           if (obstacleHoldsTarget(o, target)) {
             // Still keep him out of the thing itself
             const minD = o.r * 0.75;
@@ -3737,11 +3741,11 @@ function animateDiorama() {
           weldingSparks.visible = false;
           if (miningDebrisParticles) miningDebrisParticles.visible = false;
           forgeArcLight.intensity = 0;
-        } else if (state.currentLocKey === 'meadow' || state.microPose === 'crouch_inspect') {
+        } else if (state.currentLocKey === 'meadow' || state.microPose === 'crouch_inspect' || state.microPose === 'strap_low') {
           // Crouched down looking closely at something, head tilting, a hand reaching to touch it (js/kelo-clips.js)
           keloGroup.position.set(state.botPos.x, groundY, state.botPos.z);
           keloGroup.rotation.set(0, state.botRotY, 0);
-          keloAction('inspect');
+          keloAction(state.microPose === 'strap_low' ? 'strap' : 'inspect');
           weldingSparks.visible = false;
           if (miningDebrisParticles) miningDebrisParticles.visible = false;
           forgeArcLight.intensity = 0;

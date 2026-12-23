@@ -77,6 +77,7 @@ function storeShelfOwned() {
           || (typeof wreckPieceAtCrash === 'function' && wreckPieceAtCrash(i.name))
           || (typeof isSetUpMachine === 'function' && isSetUpMachine(i.name))
           || (typeof keptInChoreShelter === 'function' && keptInChoreShelter(i.name))
+          || (typeof gearIsItem === 'function' && gearIsItem(i.name))   // (by his door or with him: js/snowgear.js)
           || (typeof keptOnItsWheels === 'function' && keptOnItsWheels(i.name))
           || (typeof keptAtWeldStudio === 'function' && keptAtWeldStudio(i.name))) return false;
         if (typeof keptInWorkshop === 'function') {

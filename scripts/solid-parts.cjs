@@ -19,6 +19,7 @@ const floors = async ({ step, arg, wait }) => {
   const keys = Object.values(WORKSHOP_MACHINES).filter(d => d.at && (d.building || 'shop') === arg.building && arg.floors.includes(d.floor || 1)).map(d => d.key);
   const o = arg.building === 'shop' ? siteToWorld(workshopSite(), workshopSite().outside.x, workshopSite().outside.z, 0) : null;
   if (o) { state.botPos = { x: o.x, z: o.z }; state.targetPos = { ...state.botPos }; }
+  state.isPracticing = true;   // (at work: no snowman or errand on the way)
   const order = arg.mix ? keys.map((k, i) => [(i * 7) % keys.length, k]).sort((a, b) => a[0] - b[0]).map(q => q[1]) : keys;
   const stops = order.map(key => ({ key, floor: WORKSHOP_MACHINES[key].floor || 1, act: async () => { window.__solid.step = 'from ' + key; await wait(1500); return true; } }));
   // (five machines a visit: one he finds no way to ends that visit, not the round; what was not reached is a failure of its own)
@@ -57,7 +58,7 @@ const la = async ({ step, arg }) => {
 };
 module.exports = {
   la1: { play: la, arg: { half: 0 } }, la2: { play: la, arg: { half: 1 } },
-  life: { play: life }, day: { play: day, arg: { freeWill: true }, max: 60 }, day2: { play: day, arg: { freeWill: true }, max: 60, seed: 11, extra: true },
+  life: { play: life }, day: { play: day, arg: { freeWill: true }, game: 900 }, day2: { play: day, arg: { freeWill: true }, game: 900, seed: 11, extra: true },
   drive1: { play: drives, arg: { trips: [['Pickup truck', [[60, -20], [72, -100], [30, -8]]], ['Dump truck', [[60, -20], [72, -60]]]] } }, drive2: { play: drives, arg: { trips: [['Excavator', [[60, -20], [72, -60]]], ['Concrete mixer truck', [[60, -20], [30, -8]]], ['Mountain bike', [[10, 6], [-20, 6]]]] } },
   town1: { play: walks, arg: { box: [-40, 0, -48, 48] } }, town2: { play: walks, arg: { box: [0, 62, -48, 48] } },
   farm: { play: walks, arg: { box: [62, 400, -400, 400], from: { x: 66, z: 0 } } }, west: { play: walks, arg: { box: [-400, -40, -400, 400], from: { x: -42, z: 0 } } }, north: { play: walks, arg: { box: [-40, 90, -400, -20], from: { x: 20, z: -38 }, rects: 'northYard' } }, quarry: { play: walks, arg: { box: [-400, 400, -700, -20], from: { x: 60, z: -60 }, rects: 'quarry' } },

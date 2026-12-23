@@ -574,7 +574,7 @@ function exploreRoofScan(until) {
           const rec = exploreRoofPart(part, sign);
           rec.pass = I.pass;
           if (old) { rec.moves = old.moves + (old.at !== sign.at ? 1 : 0); rec.dirtyAt = old.dirtyAt; }
-          if (rec.moves < 3) rec.changed = (old ? old.changed : []).concat(exploreRoofDiff(old, rec));
+          if (rec.moves < 3) rec.changed = (old ? old.changed : []).concat(exploreRoofDiff(old, rec).map(({ x, z, r }) => ({ x, z, r })));   // (where they stood is enough: the things themselves may be gone)
           I.parts.set(part, rec);
         }
         const rec = I.parts.get(part);
@@ -582,6 +582,11 @@ function exploreRoofScan(until) {
         if (rec.changed.length && now - rec.dirtyAt >= EXPLORE_ROOF_REST_MS) { rec.dirtyAt = now; exploreRoofChanged(rec.changed); rec.changed = []; }
         if (performance.now() >= until) break;
       }
+    }
+
+// A whole city was thrown away (js/shaderwarm.js shaderWarmForget): its lists held it until the next full round
+function exploreRoofForget(...roots) {
+      for (const part of roots) { const rec = exploreRoofIndex.parts.get(part); if (rec) { exploreRoofIndex.parts.delete(part); if (rec.moves < 3) exploreRoofChanged(rec.meshes); } }
     }
 
 // The meshes standing over a box

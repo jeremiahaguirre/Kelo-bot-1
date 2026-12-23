@@ -197,7 +197,10 @@ function keloApplyIK(t, dt, ctx) {
       const toLocal = (w, out) => { const dx = w.x - P.x, dz = w.z - P.z; return out.set(dx * cy - dz * sy, w.y - P.y, dx * sy + dz * cy); };
       const trip = typeof indoorTrip !== 'undefined' && indoorTrip.active ? indoorTrip : null;
       const skating = Boolean(state.isSkating) && typeof keloSkatesOn !== 'undefined' && keloSkatesOn;
-      const sink = !trip && !skating && state.isWalking && typeof snowSink === 'function' ? snowSink(state.botPos) : 0;
+      // (on his snowshoes or skis he stands that much higher: js/snowgear.js)
+      const rise = !trip && !ctx.riding && typeof snowGearRise === 'function' ? snowGearRise() : 0;
+      if (rise) P.y += rise;
+      const sink = (!trip && !skating && state.isWalking && typeof snowSink === 'function' ? snowSink(state.botPos) : 0) - rise;
       // (climbing down a cab's steps, js/kelo-cab.js: the step he is on is his floor, not the ground under it)
       const onCabStep = typeof keloCab !== 'undefined' && Boolean(keloCab.out);
       const floorY = (onCabStep ? P.y : Number.isFinite(state.botAltitudeY) ? state.botAltitudeY : P.y) - sink + (skating ? 0.045 : 0);   // the floor his root stands on

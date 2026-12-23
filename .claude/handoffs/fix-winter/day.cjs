@@ -2,10 +2,10 @@
 const { serve, boot } = require('../../../scripts/perf-lib.cjs');
 const LEG = process.argv[3], CAP = +(process.argv[4] || 75000);
 (async () => {
-  const srv = await serve(process.argv[2]); const { browser, page, errors } = await boot(srv, { nodraw: true, width: 320, height: 200, level: 'low', settle: 2000 });
+  const srv = await serve(process.argv[2]); const { browser, page, errors } = await boot(srv, { nodraw: true, width: 320, height: 200, level: 'low', settle: 500, init: () => document.addEventListener('DOMContentLoaded', () => { window.keloDiscoverNearTick = () => {}; window.pickUpMail = window.choreBringHome = async () => false; }, true) });
   page.on('console', m => { if (m.text().startsWith('@@')) console.log(m.text().slice(2, 300)); });
-  await page.evaluate(async ([leg, cap, summer]) => {
-    if (summer) currentSeason = () => 'Summer'; const T0 = performance.now(), log = s => console.log('@@' + ((performance.now() - T0) / 1000).toFixed(0).padStart(4) + 's ' + s);
+  await page.evaluate(async ([leg, cap, summer, gear]) => {
+    currentSeason = () => (summer ? 'Summer' : 'Winter'); const T0 = performance.now(), log = s => console.log('@@' + ((performance.now() - T0) / 1000).toFixed(0).padStart(4) + 's ' + s);
     state.vehicles = leg === 'free' ? state.vehicles : []; if (leg !== 'free') { decideNextAction = async () => {}; }
     if (leg !== 'free') { buildProject = async () => false; buildMegaStage = async () => false; let ok = 0; for (let i = 0; i < 900 && ok < 20; i++) { ok = keloIsFree() ? ok + 1 : 0; await new Promise(r => setTimeout(r, 100)); } state.botPos = { x: -9.5, z: -6 }; state.targetPos = { x: -9.5, z: -6 }; state.vehicles = []; }
     const S = { jumps: [], sink: 0, deepS: 0, walkS: 0, stop: 0, stops: [] }; let prev = null, lt = 0, title = '', still = 0;
@@ -20,10 +20,10 @@ const LEG = process.argv[3], CAP = +(process.argv[4] || 75000);
       work: () => visit([{ floor: 1, stand: { x: 0, z: 3.4 } }]), north: () => { state.botPos = { x: 60, z: 4 }; state.targetPos = { ...state.botPos }; return visit([{ building: 'north', floor: 1, stand: { x: NB.aisles[0].x, z: 6 } }]); },
       snow: () => { state.toolInventory.push('A snow shovel'); return clearTheSnow(); }, mail: () => collectMail && collectMail(),
       free: async () => { const step = 60000; const iv = setInterval(() => { state.calendar.epoch -= step; }, 1000); for (;;) await new Promise(r => setTimeout(r, 1000)); } };
-    if (leg !== 'free') state.knowsSnow = true;
+    if (leg !== 'free') state.knowsSnow = true; if (gear && typeof gearPlaces === 'function') { state.toolInventory.push('A pair of snowshoes'); gearPlaces(); } setInterval(() => { const g = state.snowGear && state.snowGear.snowshoes; if (g && g.at !== S.g) { S.g = g.at; log('   snowshoes ' + g.at); } }, 200);
     const own = async () => { for (let i = 0; i < 40; i++) { while (!keloIsFree()) await new Promise(q => setTimeout(q, 50)); const q = await L[leg](); if (q && q !== false && !(q.reason === 'busy') && !(q.reason === 'not ready')) return q; log('retry after ' + JSON.stringify(q)); await new Promise(q => setTimeout(q, 1000)); } return 'never'; };
     let r; try { r = await Promise.race([own(), new Promise(q => setTimeout(() => q('CAP'), cap))]); } catch (e) { r = 'ERR ' + e.message; }
     log(`RESULT ${leg}: ${JSON.stringify(r)} | walked ${S.walkS.toFixed(0)}s, deep snow ${S.deepS.toFixed(0)}s, sunk on hard ground ${S.sink} frames | jumps ${S.jumps.length} ${S.jumps.slice(0, 8).join(' ; ')} | stops ${S.stops.length} ${S.stops.slice(0, 5).join(' ; ')}`);
-  }, [LEG, CAP, process.env.SUMMER]);
+  }, [LEG, CAP, process.env.SUMMER, process.env.GEAR]);
   console.log('page errors', errors.length, errors.slice(0, 2)); await browser.close(); srv.close();
 })().catch(e => { console.error(String(e).slice(0, 300)); process.exit(1); });

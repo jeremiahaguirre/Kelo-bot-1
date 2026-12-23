@@ -1935,7 +1935,8 @@ async function goBoating(originLabel = 'Out on the Lake') {
         // every straight row stays clear of its piles)
         const pier = typeof window !== 'undefined' && window.keloFerryPierBox && boatPierStanding() ? window.keloFerryPierBox : null;
         const maxX = pier ? Math.min(20, pier.x0 - 1) : 20;
-        const spots = Array.from({ length: 3 }, () => ({ x: randRange(-20, maxX), z: randRange(14, 32) }));
+        // (as far out from the shore as ever, the new one too)
+        const spots = Array.from({ length: 3 }, () => { const x = randRange(-20, maxX); return { x, z: Math.min(36, siteLakeZ(x, randRange(14, 32))) }; });
         if ((await driveVehicle(boat, spots[0], `Rowing the ${boat.name.replace(/^(an?|the)\s+/i, '')} out onto the lake`, { afloatOk: true })) === false) return false;
         for (const s of spots.slice(1)) {
           state.riding = boat.id;

@@ -128,6 +128,14 @@ const onice = async ({ step, wait, own, free, arg }) => {
   await free(); await step('he walks on it', async () => String(await own(() => iceOuting('the lake'))) + ' ' + String(state.speechBubble).slice(0, 80), 600000);
   await step('he said ' + said.slice(-12).join(' | ') + '; furthest out ' + JSON.stringify(zs.sort((a, b) => b[2] - a[2])[0]), async () => true, 1000); clearInterval(w);
 };
+// His airplane off the hangar's apron, over the new land and the lake, round and down again: never into the ground or a thing
+const flight = async ({ step, wait, own }) => {
+  const n = 'Home-built ultralight airplane'; state.belongings.push({ name: n, category: 'vehicle' }); const v = registerVehicle(n) || state.vehicles.find(q => q.name === n); renderVehicles3D(); for (let i = 0; i < 80 && !vehicleMeshes[v.id]; i++) await wait(100);
+  const start = { x: 34, z: -4 }, u = { x: 0, z: 1 }; Object.assign(v, { ...start, rotY: -Math.PI / 2, fuel: 100 }); renderVehicles3D(); state.botPos = boardingSpot(v); state.targetPos = { ...state.botPos };
+  const way = [], w = setInterval(() => { if (state.riding === v.id) way.push([state.botPos.x, state.botPos.z, vehicleMeshes[v.id].userData.alt || 0]); }, 100);
+  await step('the flight', () => own(async () => { state.isPracticing = true; try { return await flyPlaneCircuit(v, start, u); } finally { state.isPracticing = false; } }), 600000); clearInterval(w);
+  const up = way.find(q => q[2] > 0.3), end = way.at(-1); await step('off the ground at ' + (up && up.map(q => q.toFixed(1))) + ', highest ' + Math.max(...way.map(q => q[2])).toFixed(1) + ', down at ' + (end && end.map(q => q.toFixed(1))), async () => true, 1000);
+};
 const boattrip = async ({ step, wait, free }) => {
   const have = n => state.vehicles.find(q => q.name === n) || (state.belongings.push({ name: n, category: 'vehicle' }), registerVehicle(n));
   const v = have('Pickup truck'), t = have('Boat trailer'), b = have('Rowboat'); renderVehicles3D(); for (let i = 0; i < 80 && ![v, t, b].every(q => vehicleMeshes[q.id]); i++) await wait(100);
@@ -137,7 +145,7 @@ const boattrip = async ({ step, wait, free }) => {
   await step('he said: ' + window.__said().slice(-9).join(' | ') + ' ... he is at ' + state.botPos.x.toFixed(1) + ',' + state.botPos.z.toFixed(1), async () => true, 1000);
 };
 module.exports = {
-  boattrip: { play: boattrip, arg: {}, game: 1500 }, swim: { play: swim, arg: {}, game: 1200 }, onice: { play: onice, arg: { x: 22 }, game: 1500 }, onice2: { play: onice, arg: { x: 2.5 }, game: 1500 },
+  flight: { play: flight, arg: {}, game: 900 }, boattrip: { play: boattrip, arg: {}, game: 1500 }, swim: { play: swim, arg: {}, game: 1200 }, onice: { play: onice, arg: { x: 22 }, game: 1500 }, onice2: { play: onice, arg: { x: 2.5 }, game: 1500 },
   rigturn: { play: rigturn, arg: { at: [66, 5.2], goals: [[70, 5.2, Math.PI / 2]] } },
   shore: { play: shore, arg: {} }, shoredrive: { play: drives, arg: { trips: [['Pickup truck', [[53, 23], [42, 14], [70, 20], [24, 17], [72, -20]]]] } },
   la1: { play: la, arg: { half: 0 } }, la2: { play: la, arg: { half: 1 } },

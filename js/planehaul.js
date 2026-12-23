@@ -351,7 +351,7 @@ async function planeWingRack(H, n, toTrailer, next = null) {   // (next: the win
       planeCrane.wing = n; let done = false;
       try {
         state.speechBubble = toTrailer ? 'Up, over, and down into its rack. Gently.' : 'Up, over, and down onto its stand.'; renderAllUI();
-        done = await planeWingCarry(rig, wing, n, way, planeTSpot(-4.6, s * 2.9), toTrailer ? planeTSpot(0.1, s * 1.95) : onStand[0]);
+        done = await planeWingCarry(rig, wing, n, way, planeTSpot(-4.6, s * 2.9), toTrailer ? planeTSpot(0.1, s * 1.95) : onStand[0], toTrailer ? next && (() => planeRacks(next, 1)) : !next && t.wings[n === 'L' ? 'R' : 'L'] !== 'trailer' && (() => planeRacks(n === 'L' ? 'R' : 'L', 0)));
       } finally {
         if (done) t.wings[n] = toTrailer ? 'trailer' : 'stand:' + H;
         wing.userData.hung = null; planeCrane.wing = null; if (!done) planeCrane.sling = null; planeTripDress(); const T = planeTrailer(); delete vsShapes[T.v.id]; savePersistentBrainState();
@@ -359,7 +359,7 @@ async function planeWingRack(H, n, toTrailer, next = null) {   // (next: the win
       if (!done) return false;
       const on = () => (next ? planeHookSend(rig, next) : planeCraneSend(() => planeCraneGo(rig, { d: rig.park.d })));
       if (toTrailer) { if (!(await planeDeckUp(n, 0.1))) return false; await planeSling(n, false, ...onDeck); on(); return planeWingTie(n, true, true); }
-      await planeSling(n, false, ...onStand); on(); return planeRacks(n, 0);
+      await planeSling(n, false, ...onStand); on(); return next ? true : planeRacks(n, 0);   // (with a wing still to come this side's arms are folded while that one is carried)
     }
 
 // With its wings on it rolls over the empty stands beside it: they are 1.36 m high and begin 3.04 m out; out there nothing of it is lower than the

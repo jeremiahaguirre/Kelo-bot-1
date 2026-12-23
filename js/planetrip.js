@@ -398,12 +398,13 @@ function planeCraneReaches(rig, W) {
     }
 // The crane carries the wing along that way; false when the crane does not reach a point of it
 // (wait: where he keeps clear of it; next: his next place. He sets off for it so that he is there as the wing comes to rest, the remote in his hands)
-async function planeWingCarry(rig, wing, n, W, wait = null, next = null) {
+// (meanwhile: a job on the other side, away from the load, one hand on the remote)
+async function planeWingCarry(rig, wing, n, W, wait = null, next = null, meanwhile = null) {
       if (!planeCraneReaches(rig, W)) return false; planeCrane.over = null;
       let now = 0, walk = null; const left = () => W.T - now, need = () => Math.hypot(next.x - state.botPos.x, next.z - state.botPos.z) / PLANE_WALK + 0.8;
-      const beside = async () => { if (wait) await planeStepTo(wait); if (!next) return; while (left() > need()) await keloNextFrame(); await planeStepTo(next); };
+      const beside = async () => { if (wait) await planeStepTo(wait); if (meanwhile) await meanwhile(); if (!next) return; while (left() > need()) await keloNextFrame(); await planeStepTo(next); };
       const run = planeCraneRun(rig, W.T, t => { now = t; if (!walk) walk = beside(); const w = W.at(t); Object.assign(rig.pose, wsCranePoseAt(rig, { x: w.p.x, y: w.p.y + PLANE_SLING, z: w.p.z })); planeWingPose(wing, n, w.p, w.k1, w.k2, w.b); });
-      const ok = await run; await walk; return ok;
+      if (meanwhile) planeCrane.sent = run; const ok = await run; if (planeCrane.sent === run) planeCrane.sent = null; await walk; return ok;
     }
 // The hook over a point, then down to it (empty). High up as far as the hangar is not its own, over the lane 6 units up: that clears wings on the trailer
 // (4.5) with the slings that hang from it; down to the wing over the last bit
@@ -462,7 +463,7 @@ async function planeWingOff(H, n, next = null) {   // (next: the wing that comes
       if (!planeCraneReaches(rig, way)) return false;   // (asked before a pin is out)
       state.moodEmoji = '🏗️'; state.moodTitle = `Taking the ${side} wing off`; state.speechBubble = `The hook is on its way over the ${side} wing.`; renderAllUI();
       const hook = planeHookOver(rig, n);
-      await planePins(root, n, false, H, true);
+      if (planeCrane.lined !== n) await planePins(root, n, false, H, true); planeCrane.lined = null;   // (done while the wing before it was carried)
       if (!(await hook)) return false;
       await planeSling(n, true, ...planeSlingSpot(H, n, true));
       planeCrane.wing = n;
@@ -473,7 +474,7 @@ async function planeWingOff(H, n, next = null) {   // (next: the wing that comes
         delete vsShapes[v.id];
         await (next ? planeStoolNext(H, root, next) : planeStoolHome(H));
         state.speechBubble = 'Up she goes, slowly. Round... and over to its stand.'; renderAllUI();
-        done = await planeWingCarry(rig, wing, n, way, planeSpot(root, -3.2, s * 1.6), planeSlingSpot(H, n, false)[0]);
+        done = await planeWingCarry(rig, wing, n, way, planeSpot(root, -3.2, s * 1.6), planeSlingSpot(H, n, false)[0], next && (async () => { await planePins(root, next, false, H, true); planeCrane.lined = next; }));
       } finally {
         if (done) t.wings[n] = 'stand:' + H;
         wing.userData.hung = null; planeCrane.wing = null; if (!done) planeCrane.sling = null; planeTripDress(); savePersistentBrainState();

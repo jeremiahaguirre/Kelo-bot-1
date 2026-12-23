@@ -33,7 +33,8 @@ function lsInside(wx, wz) {
       const H = typeof NORTH_HANGAR !== 'undefined' ? NORTH_HANGAR : null;
       return Boolean((H && Math.abs(wx - H.x) < H.w / 2 && Math.abs(wz - H.z) < H.d / 2) || (typeof workshopAreaAt === 'function' && workshopAreaAt(wx, wz)) || (typeof inNorthBuilding === 'function' && inNorthBuilding(wx, wz)));
     }
-function lsPassed(r) { return r.o === keloGroup || (typeof solidDoor === 'function' && solidDoor(r.o)); }   // (a door's leaf has its own gate)
+function lsGone(o) { while (o.parent) o = o.parent; return o !== scene; }   // (taken out of the world: in the index till its next round)
+function lsPassed(r) { return lsGone(r.o) || r.o === keloGroup || (typeof solidDoor === 'function' && solidDoor(r.o)); }   // (a door's leaf has its own gate)
 function lsReady() { return typeof solid !== 'undefined' && solid.pass >= 2 && typeof solidNear === 'function' && !window.KELO_SOLID_OFF; }
 // The index goes round all things a little a frame, some seconds for all of them: one that is not where it was then (a lift's gate
 // that has slid open: it held the truck up to 30 s) is looked at anew at once. True when there was one
@@ -291,7 +292,7 @@ function lsPallets() {
       if (!lsReady()) return out;
       for (const o of solid.recs.keys()) { const p = lsPalletOf(o); if (p) seen.add(p); }
       for (const p of seen) {
-        if (!solidShown(p) || solidVehicle(p)) continue;
+        if (lsGone(p) || !solidShown(p) || solidVehicle(p)) continue;
         p.updateWorldMatrix(true, true); inv.copy(p.matrixWorld).invert(); B.makeEmpty();
         p.traverse(o => { if (o.isMesh && o.geometry && solidThere(o)) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); B.union(P.copy(o.geometry.boundingBox).applyMatrix4(m.multiplyMatrices(inv, o.matrixWorld))); } });
         if (B.isEmpty()) continue;

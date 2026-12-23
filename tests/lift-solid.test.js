@@ -61,6 +61,11 @@ test('a gate that has slid open since the last look round is not in its way', ()
   assert.ok(w.run('lsInDrawn([], 0)(_b)').max > 0); g.position.y = 6; w.ctx.scene.updateMatrixWorld(true);
   assert.equal(w.run('lsInDrawn([], 0)(_b)').max, 0);
 });
+test('what was taken out of the world a moment ago is in nobody\'s way', () => {
+  const w = world(), m = w.box(0.4, 1, 0.4, 1, 0.8, 0), p = new THREE.Group(); p.userData.isPallet = true; w.ctx.scene.add(p); w.box(1, 0.2, 1, 5, 0.1, 0, p); w.look(); w.ctx._b = body();
+  assert.ok(w.run('lsInDrawn([], 0)(_b)').max > 0); assert.equal(w.run('lsPallets()').length, 1);
+  w.ctx.scene.remove(m, p); assert.equal(w.run('lsInDrawn([], 0)(_b)').max, 0); assert.equal(w.run('lsPallets()').length, 0);
+});
 test('a crane stands while its load would go into a thing, and the work never hangs on it', () => {
   const w = world(), root = new THREE.Group(), arm = new THREE.Group(), trolley = new THREE.Group(), hook = new THREE.Group(); root.name = 'crane'; root.add(arm); arm.add(trolley); trolley.add(hook); w.ctx.scene.add(root);
   w.box(4, 0.2, 0.2, 2, 5, 0, arm); trolley.position.x = 3; w.box(1, 1, 1, 0, 1.5, 0, hook); w.box(1, 3, 1, 0, 1.5, -3, undefined, 'cupboard'); w.look();

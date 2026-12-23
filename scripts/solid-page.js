@@ -252,7 +252,7 @@
   function lifters() {
     const L = [];
     for (const v of state.vehicles || []) { const g = vehicleMeshes[v.id], u = g && g.userData; if (!u || !u.carriage || !u.load) continue; const on = u.load.children[0], at = new THREE.Vector3(FL_SIZE.load, 0, 0).applyMatrix4(g.matrixWorld);
-      L.push({ id: v.id, v, name: v.name + (on ? ' with its load' : ''), g, sig: [rd(u.carriage.position.y, 0.12), rd(u.mast && u.mast.rotation.z, 0.04), on ? on.uuid : ''].join(),
+      L.push({ id: v.id, v, name: v.name + (on ? ' with its load' : ''), g, sig: [rd(u.carriage.position.y, 0.015), rd(u.mast && u.mast.rotation.z, 0.01), on ? on.uuid : ''].join(),
         own: o => { while (o) { if (o.userData && (o.userData.isPallet || o.name === 'weldPallet' || o.userData.poCrate)) { const e = o.matrixWorld.elements; if (Math.hypot(e[12] - at.x, e[14] - at.z) < 1.3) return true; } o = o.parent; } return false; } }); }
     if (typeof pushTools !== 'undefined') for (const k in pushTools) { const M = pushTools[k]; if (M.group && M.group.parent) L.push({ id: 'push:' + k, name: k + (M.goods ? ' with ' + M.goods.rec.name : ''), g: M.group, sig: [M.model ? 1 : 0, M.goods && M.goods.group.parent === M.tilt ? M.goods.group.uuid : '', rd(M.tilt.rotation.x, 0.06)].join(), own: M.goods ? o => under2(o, M.goods.group) : null }); }
     for (const [n, r] of [['weld crane', typeof weldCrane !== 'undefined' && weldCrane], ['big jib crane', typeof northJibRig !== 'undefined' && northJibRig]]) if (r && r.arm) { const l = r.load || {}; L.push({ id: n, name: n, g: r.arm, foot: 0.05, sig: [rd(r.trolley.position.x, 0.12), rd(r.hook.position.y, 0.12), r.hook.children.length, l.holder ? l.holder.children.length : 0].join(), own: o => under2(o, r.root) }); }

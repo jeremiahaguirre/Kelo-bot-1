@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 07:12 UTC: whole touch count on trial/eightythird bcc19d17 against main, 131 parts ("all", without the 54 long vehicle trips), 0 page errors: he in things 410 s to 13 s without the part "swim" (his own swimming ring is counted there, on main too), vehicles 55 s to 0.7 s (the rowboat). Worse by at most 0.4 s: built3 0.6, yard3, lado-shop-sunsetThreads 0.3, built2 0.2, lawalk3 0.1. 22 steps finish only here, two only on main or changed: town2's shoreline (frozen lake, no fault), yard1 "beside a thing 94,-140" (Solid world #4 looks). To be repeated on the last join.
+
 - 2026-12-23 07:01 UTC: vehicles sheet 2: "Yes, all eight vehicles look right" (Jeremiah; the look, going live is a separate yes). Still open on them: cleaner lettering, helicopter boarding, Low frame time, full gates.
 
 - 2026-12-23 07:00 UTC: fix/item-models11 READY at f4384013 (trial/eightythird in it; its own full tests 3545/3545, smoke, old save; build:web and frame time not run): BUG-245, 246, 247, 241. Pop-check main against it: from nowhere 12 to 5, set down then gone 13 to 0, jumps 22 to 11. It goes live after the fixes update. Items and hands #1 goes on (fix/item-models12): what was not played, frame time, BUG-227, the far hands, BUG-281 (bed).

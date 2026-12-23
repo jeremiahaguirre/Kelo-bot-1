@@ -15,8 +15,8 @@ Measured, main / branch, one checker version each time
 - Frame time against trial/seventythird, High: LA about +1 % (6 runs as second build +2.3 % on average, 2 runs as first +0.3 %: the build loaded second always looks slower, so swap them), town -0.6 %. Low, LA: -2.4 %, one run. Medium not measured. Four browsers at most; look that the draws are alike.
 
 Next, in order (coordinator)
-1. BUG-265, asked of the coordinator (Jeremiah decides), nothing built: .claude/tasks.md has the figures. Proposal: a) the east level lowered until its lane can climb (about 2.1, not 2.9), so new farms go to the meadows; b) the west lane graded over its whole length (z window in farmLandAt, js/farmland.js), or a longer one with bends; c) m7b at the surveyed level (done, scripts/solid-parts-moves.cjs).
-2. The checker's start spots in the yard halls' door frames (yardWalk, roomAt in scripts/solid-parts-out.cjs).
+1. BUG-265: figures and plan in .claude/handoffs/fix-solid-la/BUG-265-plan.md. Build it only after Jeremiah's answer, passed on by the coordinator. m7b now lies at the surveyed level.
+2. Take "stalls south", "stalls north-east", "workshop north-east" out of the farm year's stops (scripts/solid-parts.cjs farmyear): they lie inside the barn and the shed. The checker's start spots in the yard halls' door frames (yardWalk, roomAt in scripts/solid-parts-out.cjs).
 3. The last small ones: orchard post 376.8,-220 (7.5 cm), barn corners 415,-94.5 and 385,-98/-107 (5 cm), station steps 121.7,-28 and the coaster's ramp (5 cm).
 
 Open

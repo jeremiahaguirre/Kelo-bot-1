@@ -11,7 +11,9 @@ const SKILL_WORDS = [
   { kind: 'truck', re: /\b(dump ?truck|truck)\b/i, verb: 'driving', noun: 'dump truck' },
   { kind: 'excavator', re: /\b(excavator|digger|backhoe)\b/i, verb: 'operating', noun: 'excavator' },
   { kind: 'boat', re: /\b(boat|canoe|kayak|raft|rowboat|sailboat|paddle ?board)\b/i, verb: 'boating', noun: 'boat' },
-  { kind: 'bike', re: /\b(bike|bicycle|scooter|skateboard)\b/i, verb: 'riding', noun: 'bike' },
+  // (one skill for both, as in every save so far: `of`)
+  { kind: 'scooter', re: /\b(e-?scooter|scooter)\b/i, verb: 'riding', noun: 'e-scooter', of: 'riding bike' },
+  { kind: 'bike', re: /\b(bike|bicycle|skateboard)\b/i, verb: 'riding', noun: 'bike' },
   { kind: 'snowmobile', re: /\b(snowmobile|snow ?machine)\b/i, verb: 'riding', noun: 'snowmobile' },
   { kind: 'telescope', re: /\btelescope\b/i, verb: 'stargazing with', noun: 'telescope' }
 ];
@@ -49,6 +51,11 @@ function gainSkill(key, label, amount = 6) {
       return s;
     }
 
+// What the vehicle is called on the card: the word of its kind, or its own name when that word belongs to another kind (the wrecker was "the dump truck") or a skateboard
+function skillNounFor(v, word, kind) {
+      return word.kind === kind && !/skateboard/i.test(v.name) ? word.noun : String(v.name).replace(/^(an?|the|my)\s+/i, '').split(/ with |[,:(]/)[0].trim().replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase());
+    }
+
 // What he could practise right now: vehicles he has, the telescope at night, his hobbies
 function skillCandidates() {
       const out = [];
@@ -61,7 +68,7 @@ function skillCandidates() {
         if (v.broken) return;
         // A snowmobile only counts when there's snow it can get to, by itself or on its trailer (js/trips.js)
         if (kind === 'snowmobile' && !(typeof snowmobileHasSnow === 'function' ? snowmobileHasSnow(v) : /winter/i.test(typeof currentSeason === 'function' ? currentSeason() : ''))) return;
-        out.push({ key: `${word.verb} ${word.noun}`, label: `${word.verb} the ${word.noun}`, vehicle: v, kind });
+        out.push({ key: word.of || `${word.verb} ${word.noun}`, label: `${word.verb} the ${skillNounFor(v, word, kind)}`, vehicle: v, kind });
       });
       const scope = typeof hasItem === 'function' ? hasItem(/telescope/i) : null;
       if (scope && typeof stargaze === 'function') out.push({ key: 'stargazing', label: 'stargazing with the telescope', telescope: scope });
@@ -138,7 +145,7 @@ async function practiseSkill(c, visitor = null) {
       const laps = 1 + Math.min(3, Math.floor(level / 3));
       try {
         state.currentLocKey = 'custom';
-        state.customPlaceName = `a practice run in the ${c.label.replace(/^\w+ the /, '')}`;
+        state.customPlaceName = `a practice run ${/^riding/.test(c.label) ? 'on' : 'in'} the ${c.label.replace(/^\w+ the /, '')}`;
         state.moodEmoji = c.kind === 'air' ? '🚁' : '🏁';
         state.moodTitle = `Practising ${c.label}`.slice(0, 80);
         state.speechBubble = level === 0 ? `Time to really learn ${c.label}.${who} I'll take it slow and get a feel for the controls.`

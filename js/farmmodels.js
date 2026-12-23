@@ -231,7 +231,8 @@ if (typeof ITEM_MODEL_RULES !== 'undefined') {
     [/four-?wheel-?drive articulated tractor|450 hp/, () => farmTractorModel(true)],
     [/row-?crop tractor|farm tractor/, () => farmTractorModel(false)],
     [/combine harvester/, () => farmCombineModel()],
-    [/grain truck/, () => farmGrainTruckModel()]
+    // (whole: one machine, not a list; from "... box and roll tarp" he was given a truck 40 cm long with a folded tarp beside it, js/items3d.js splitItemList)
+    [Object.assign(/grain truck/, { whole: true }), () => farmGrainTruckModel()]
   );
 }
 

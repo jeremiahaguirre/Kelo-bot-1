@@ -378,14 +378,14 @@ function skinClothOff(L, O, i, hx, hz, p) {
     }
 function skinClothFrame(R, mesh, dt = 1 / 60) {
       const C = _skC, q3 = C.at, o = mesh.userData.cloth, G = mesh.geometry, P = G.attributes.position, Nn = G.attributes.normal, nu = o.nu, nv = o.nv, w = nu + 1;
-      if (!C.M) { C.M = new THREE.Matrix4(); C.B = new THREE.Matrix4(); C.v = new THREE.Vector3(); }
+      if (!C.M) { C.M = new THREE.Matrix4(); C.L = new THREE.Matrix4(); C.B = new THREE.Matrix4(); C.v = new THREE.Vector3(); }
       if (o.geo !== G) { o.geo = G; o.base = P.array.slice(); o.at = 0; o.sum = NaN; }
       // his legs in his body's own space: hip, knee, ankle of the left, the right and the line between them
       const S = C.seg, sides = [[R.lLeg, R.lKnee, R.lFoot], [R.rLeg, R.rKnee, R.rFoot]];
-      R.body.updateMatrix(); C.B.copy(R.body.matrix).invert();
+      C.B.compose(R.body.position, R.body.quaternion, R.body.scale).invert();   // (worked out here, not by his joints' updateMatrix: that is before his feet are set down, and js/matrixfast.js would take it for where they stand)
       let sum = 0;
       for (let k = 0; k < 2; k++) {
-        C.M.copy(C.B); for (let j = 0; j < 3; j++) { const b = sides[k][j]; b.updateMatrix(); C.M.multiply(b.matrix); const e = C.M.elements, i = k * 9 + j * 3; S[i] = e[12]; S[i + 1] = e[13]; S[i + 2] = e[14]; sum += e[12] * 3.1 + e[13] * 7.7 + e[14] * 5.3; }
+        C.M.copy(C.B); for (let j = 0; j < 3; j++) { const b = sides[k][j]; C.M.multiply(C.L.compose(b.position, b.quaternion, b.scale)); const e = C.M.elements, i = k * 9 + j * 3; S[i] = e[12]; S[i + 1] = e[13]; S[i + 2] = e[14]; sum += e[12] * 3.1 + e[13] * 7.7 + e[14] * 5.3; }
       }
       const now = performance.now(), blend = now - o.at < 100 && o.at ? 1 - Math.exp(-dt * 16) : 1; o.at = now;
       sum += R.seat || 0; const still = Math.abs(sum - o.sum) < 1e-4; if (still && (o.calm = (o.calm || 0) + 1) > 40) return; if (!still) o.calm = 0;

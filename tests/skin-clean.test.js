@@ -29,7 +29,13 @@ describe('cloth on a seat', () => {
 it('a skin is not built with a notched ring or a part doubled on his other arm', () => {
   const lib = fs.readFileSync(path.join(__dirname, '..', 'tools/blender/kelo/skinlib.py'), 'utf8');
   assert.match(lib, /raise ValueError\('a tube that ends where it began/); assert.match(lib, /is mirrored onto/);
+});
+describe('his cloth in play', () => {
   it('nothing sorts the corners of his file anew: every part of it is marked as fitted (js/surfaces.js surfaceFitMesh)', () => {
     for (const id of ids) { const F = G.figure(id); F.group.traverse(o => { if (o.isMesh && (o.name === 'keloModel' || o.userData.cloth) && o.material.userData.surfaceKey) assert.ok(o.material.userData.ownUVs, `${id}: ${o.name} ${o.material.userData.slot}`); }); (F.R.cloths || []).forEach(m => assert.ok(m.material.userData.ownUVs, `${id}: a cloth`)); }
+  });
+  it('his cloth reads his joints and writes nothing to them: with it his feet were drawn 22 cm off for a frame (js/matrixfast.js)', () => {
+    for (const id of ids) { const F = G.figure(id), R = F.R; if (!R.cloths) continue; F.group.updateMatrixWorld(true); const J = ['body', 'lLeg', 'rLeg', 'lKnee', 'rKnee', 'lFoot', 'rFoot'], was = J.map(k => R[k].matrix.toArray().join()); G.ctx.__R = R;
+      R.lLeg.rotation.x = -0.7; R.rKnee.rotation.x = 0.5; R.body.position.x = 0.03; G.run('__R.cloths.forEach(m => skinClothFrame(__R, m))'); J.forEach((k, i) => assert.equal(R[k].matrix.toArray().join(), was[i], `${id}: ${k}`)); }
   });
 });

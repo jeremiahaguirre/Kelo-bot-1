@@ -3,7 +3,7 @@
 // of the helipad. Steel cladding, three roll-up doors, clerestory windows, high-bay lights,
 // painted floor lines and signs. Inside:
 //   - Floor 1, the fabrication shop: every kind of 3D printer, the CNC routers, two Haas mills, the
-//     Waldrich Coburg Taurus in its own double-height bay, his work bench, a weld bay and a
+//     a double-height bay (its gantry mill is in the north building now), his work bench, a weld bay and a
 //     hangar/assembly bay with its own big door.
 //   - Floor 2, reached by a FREIGHT ELEVATOR (a platform lift a truck fits on): the electronics line and
 //     (the car garage is in the north yard's hall, js/garagehall.js). Floor 2's machines are built only while he is up there.
@@ -465,6 +465,22 @@ function wsUV(geo, tile) {
       return geo;
     }
 
+// The panels' boxes as one shape, a little thinner than they are (so their own faces are not in their shade)
+function mergeDeckShade(list) {
+      const pos = [], idx = [];
+      list.forEach(m => {
+        const p = m.geometry.attributes.position, i = m.geometry.index, n = pos.length / 3;
+        m.geometry.computeBoundingBox();
+        const top = m.geometry.boundingBox.max.y;
+        for (let k = 0; k < p.count; k++) pos.push(p.getX(k) + m.position.x, (p.getY(k) >= top - 1e-4 ? p.getY(k) - 0.08 : p.getY(k)) + m.position.y, p.getZ(k) + m.position.z);
+        for (let k = 0; k < i.count; k++) idx.push(n + i.getX(k));
+      });
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setIndex(idx);
+      return g;
+    }
+
 function wsPanel(parent, w, h, d, mat, x, y, z, tile = 2.4) {
       const geo = wsUV(new THREE.BoxGeometry(w, h, d), tile);
       const m = new THREE.Mesh(geo, mat);
@@ -594,7 +610,7 @@ function buildWorkshop3D() {
         hvGrime(doorMat, { world: true, top: 1.2, dirt: 0.45, wear: 0.35, mottle: 0.1, scale: 0.35 });
       }
       const steel = mmMat('steel'), yellow = mmMat('yellow');
-      const glassMat = new THREE.MeshStandardMaterial({ color: 0x9cc7e6, roughness: 0.06, metalness: 0.3, transparent: true, opacity: 0.38, emissive: 0xffd9a0, emissiveIntensity: 0 });
+      const glassMat = new THREE.MeshStandardMaterial({ color: 0x9cc7e6, roughness: 0.16, metalness: 0.3, transparent: true, opacity: 0.38, emissive: 0xffd9a0, emissiveIntensity: 0 });
       wsWindowGlass.push(glassMat);
       // Real-size textures: one rib every 0.3 units, slats 0.3 apart
       rib.repeat.set(1, 1);
@@ -837,7 +853,7 @@ function buildWorkshop3D() {
         xs.forEach(x => mmBox(wsGroup, 0.22, WS_EAVE - 0.1, 0.22, mmMat('navy'), x, 0, z));
       });
       for (let x = -hx + 0.3; x <= hx - 0.2; x += W / 5) mmBox(wsGroup, 0.14, 0.5, D - 0.4, mmMat('navy'), x, WS_EAVE - 0.6, 0);
-      // A 10 t bridge crane over the high bay (the Taurus). The bay is 4 units (2.5 m) wide and runs the
+      // A 10 t bridge crane over the high bay. The bay is 4 units (2.5 m) wide and runs the
       // length of the building, so the runways run along z (hung from the floor-3 deck) and the bridge spans x.
       // Their north ends stop short of the stair landings (z 2.2 on): no head room under a crane there.
       const C10 = { rw: [-7.45, -4.35], z0: -7.1, z1: 2.05, y: WS_F3 - 1.6, railH: 0.25 };
@@ -923,6 +939,15 @@ function buildWorkshop3D() {
       const d3c = wsPanel(wsGroup, WS_IN.x - liftX0, 0.3, liftZ0 + WS_IN.z, deck3Mat, (liftX0 + WS_IN.x) / 2, WS_F3 - 0.3, (liftZ0 - WS_IN.z) / 2, 3.2);
       wsDeck3Meshes = [d3a, d3b, d3c];
       wsDeck3Meshes.forEach(m => { m.castShadow = false; if (typeof cutawayRoofMeshes !== 'undefined') cutawayRoofMeshes.push(m); });
+      // The decks' shade is a thing of its own, never seen: the decks over him are hidden while he works below, and with them went their
+      // shadow. The sun came in at the high windows of floor 3 and down on the machines of floor 1
+      {
+        const shade = new THREE.Mesh(mergeDeckShade([...wsDeckMeshes, ...wsDeck3Meshes]), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
+        shade.name = 'deck shade'; shade.castShadow = true; Object.assign(shade.userData, { castLocked: true, solidPass: 'only a shadow' });
+        [...wsDeckMeshes, ...wsDeck3Meshes].forEach(m => { m.userData.castLocked = true; });
+        wsGroup.add(shade);
+        wsGroup.userData.deckShade = shade;
+      }
       mmBox(wsGroup, D - 0.3, 0.5, 0.3, mmMat('navy'), 0, WS_F3 - 0.8, 0, { ry: Math.PI / 2 });
       [-6.0, -2.0, 2.0, 6.0].forEach(z => [-3.95, liftX0 - 0.1].forEach(x => mmBox(wsGroup, 0.22, WS_F3 - WS_F2 - 0.4, 0.22, mmMat('navy'), x, WS_F2, z)));
       const rail3 = (x0, z0, x1, z1) => {
@@ -1051,7 +1076,7 @@ function buildWorkshop3D() {
       floorWords(wsGroup, 'DRIVE-THROUGH', 1.8, 0.35, sdw.x, WS_F1, -hz + 1.4);
       // Area signs hanging inside
       const hang = (text, x, y, z, ry = 0, style = SIGN_STYLE.section) => { const s = makeSignMesh(text, { ...style, width: 2.6, height: 0.42 }); s.position.set(x, y, z); s.rotation.y = ry; wsGroup.add(s); return s; };
-      hang('HIGH BAY  •  TAURUS', -5.9, 7.4, -hz + 0.25);
+      hang('HIGH BAY', -5.9, 7.4, -hz + 0.25);
       hang('3D PRINTING', -2.1, 4.4, 1.6);   // (under the deck's beams, on rods from the deck)
       hang('CNC MACHINING', 2.5, 4.4, -3.1);
       hang('PPE REQUIRED BEYOND THIS POINT', 0.3, 3.6, hz - 0.108, Math.PI, SIGN_STYLE.safety);
@@ -1102,7 +1127,7 @@ function buildWorkshop3D() {
       buildWorkshopWing3D({ cladding, cladDark, plinth, floorMat, doorMat, trim, glassMat, roofMat, lensMat });
 
       wsMergeStatic(wsGroup, new Set([...wsFrontFade, ...wsDeckMeshes, ...wsDeck3Meshes, ...(typeof cutawayRoofMeshes !== 'undefined' ? cutawayRoofMeshes : [])]),
-        [wsLift, crane, rem10.holder, ...ventGroups, exhaustPuffs, ...Object.values(doors), ...Object.values(WORKSHOP_STATIONS).map(st => st.group).filter(Boolean), wsGroup.userData.ram]);
+        [wsLift, crane, rem10.holder, wsGroup.userData.deckShade, ...ventGroups, exhaustPuffs, ...Object.values(doors), ...Object.values(WORKSHOP_STATIONS).map(st => st.group).filter(Boolean), wsGroup.userData.ram]);
       wsFloor1 = mmGroup(wsGroup, 0, WS_F1, 0);
       wsFloor2 = mmGroup(wsGroup, 0, WS_F2, 0);
       wsFloor3 = mmGroup(wsGroup, 0, WS_F3, 0);
@@ -1150,7 +1175,7 @@ function wsFrameTick() {
     }
 
 // --- Bridge cranes: they move only when Kelo works them with the radio remote ------------------------
-// The overhead cranes (the 10 t over the Taurus, the hangar's 20 t, the big hangar's 20 t) share one rig:
+// The overhead cranes (the 10 t over the high bay, the hangar's 20 t, the big hangar's 20 t) share one rig:
 //   - the bridge travels ALONG its two runway rails (axis `run` of the building: 'x' or 'z'),
 //   - the trolley travels along the bridge (the other axis),
 //   - the hook block hangs `drop` below the trolley on its rope (the rope is drawn at that length).
@@ -1657,7 +1682,7 @@ function buildWorkshopHangar3D() {
       wsWallWithOpenings(top, 'x', hz, -hx, hx, 1.5, t, band, [], 1.28);
       wsWallWithOpenings(top, 'x', -hz, -hx, hx, 1.5, t, band, [], 1.28);
       [-hx, hx].forEach(x => wsWallWithOpenings(top, 'z', x, -hz, hz, 1.5, t, band, [], 1.28));
-      const glass = new THREE.MeshStandardMaterial({ color: 0x9cc7e6, roughness: 0.06, metalness: 0.3, transparent: true, opacity: 0.38, emissive: 0xffd28c, emissiveIntensity: 0 });
+      const glass = new THREE.MeshStandardMaterial({ color: 0x9cc7e6, roughness: 0.16, metalness: 0.3, transparent: true, opacity: 0.38, emissive: 0xffd28c, emissiveIntensity: 0 });
       wsWindowGlass.push(glass);
       mmBox(g, H.w - 3, 1.4, 0.04, glass, 0, 6.6, -hz);
       [-hx, hx].forEach(x => mmBox(g, 0.04, 1.4, H.d - 3, glass, x, 6.6, 0));
@@ -2000,6 +2025,7 @@ function wsBuildModel(def) {
       if (!def || !def.model || wsModels[def.key]) return wsModels[def.key] || null;
       let m;
       try { m = def.model(); } catch (e) { console.warn('workshop model', def.key, e); return null; }
+      m.traverse(o => { if (o.isMesh) o.receiveShadow = true; });   // (in the shade of the roof and walls, as mmFinish has it: the electronics benches do not come by it)
       if (typeof machineMergeStatic === 'function') { try { machineMergeStatic(m); } catch (e) { console.warn('machine merge', def.key, e); } }
       m.position.set(def.at.x, 0, def.at.z);
       m.rotation.y = def.at.ry || 0;
@@ -2137,8 +2163,19 @@ function wsUpdateLighting() {
       wsLights.forEach(l => { l.mesh.material.emissiveIntensity = l.outdoor ? (night ? 1.6 : 0.1 + 1.4 * duskDark) : (on ? 1.4 : 0.2); });
       // (the bay lights: on with the high-bays, a little softer with the roofs cut away, as at his house)
       (wsGroup.userData.lamps || []).forEach(p => { p.intensity = on ? p.userData.full * (state.roofCutaway ? 0.68 : 1) : 0; });
-      wsWindowGlass.forEach(m => { m.emissiveIntensity = 0.78 * duskDark; });
+      wsGlassLit = 0.78 * duskDark;
+      wsGlassFrame();
     }
+// Lit windows are for whoever stands outside in the dark: from in here a pane at night is dark, it shone like a lamp
+let wsGlassLit = 0, wsGlassSeen = 1;
+function wsGlassFrame() {
+      if (!wsGroup || !camera) return;
+      const p = camera.position, inside = wsGlassLit > 0 && p.y < WORKSHOP_PAD_Y + WS_EAVE && Boolean(workshopAreaAt(p.x, p.z));
+      wsGlassSeen = Math.max(0.04, Math.min(1, wsGlassSeen + (inside ? -0.08 : 0.08)));
+      const to = wsGlassLit * wsGlassSeen;
+      wsWindowGlass.forEach(m => { if (m.emissiveIntensity !== to) m.emissiveIntensity = to; });
+    }
+if (typeof keloEveryFrame === 'function') keloEveryFrame(wsGlassFrame);
 
 // The platform at height y above floor 1's top (0 = down, WS_F2 - WS_F1 = up)
 function wsUpdateLift(y) {
@@ -2431,7 +2468,7 @@ function wsObstacles(floor) {
       for (let z = lz0; z <= lz1 + 1e-6; z += 0.4) if (z < gap[0] || z > gap[1]) out.push({ x: lx0, z, r: 0.12, lift: true });
       for (let x = lx0 + 0.4; x <= WS_LIFT.x + WS_LIFT.w / 2 + 1e-6; x += 0.4) out.push({ x, z: lz0, r: 0.12, lift: true });
       if (floor === 1) {
-        // The deck columns, the Taurus bay edge, the stations
+        // The deck columns, the high bay's edge, the stations
         for (let z = -WS_IN.z + 1.45; z < WS_IN.z - 0.4; z += 3.5) out.push({ x: -3.8, z, r: 0.35 });
         ['weld', 'bench'].forEach(k => out.push(...wsStationCircles(k)));
         // The back wall between the shop and the wing, open at door 4
@@ -2597,6 +2634,17 @@ function goIntoWorkshop(plan) {
       return run;
     }
 
+// Where the work light hangs: between the machine and him, over the tallest bench (3.2) and well over his head. Over the machine's middle
+// it hung in the benches' frames, and at the wall it burnt a white spot into it
+const WS_TASK_LAMP = { y: 3.6, on: 5, cut: 2.8 };
+// (def: a tall one, the glass furnace, has its flue up there: the light hangs behind him then)
+function wsTaskLampSpot(at, stand, def) {
+      if (!stand) return at;
+      const k = def && def.size && def.size.h > 3.3 ? 1.8 : 0.5;
+      const x = at.x + (stand.x - at.x) * k, z = at.z + (stand.z - at.z) * k, in1 = (v, h) => (Math.abs(v) < h ? Math.max(1.2 - h, Math.min(h - 1.2, v)) : v);   // (1.2 off the shop's walls; the wing is beyond them)
+      return { x: in1(x, WS_IN.x), z: in1(z, WS_IN.z) };
+    }
+
 async function runWorkshopVisit(plan) {
       if (!wsGroup) buildWorkshop3D();
       const site = workshopSite();
@@ -2699,9 +2747,9 @@ async function runWorkshopVisit(plan) {
           const spotPos = def && def.at ? def.at : stand;
           if (spotPos) {
             // (at the welding table it is the lamp in the fume hood over the table, not one right over his head: there it burned a white spot into the top of his hood, brighter than the arc)
-            const weld = floor === 1 && Math.hypot(spotPos.x - WORKSHOP_STATIONS.weld.local.x, spotPos.z - WORKSHOP_STATIONS.weld.local.z) < 1.7 && typeof WELD_STUDIO !== 'undefined' && typeof weldStudio !== 'undefined' && weldStudio, high = weld ? 3.3 : 2.4;
-            taskLight.position.set(weld ? WELD_STUDIO.x - WORKSHOP_SITE.x - 0.3 : spotPos.x, wsFloorY(floor) + high, weld ? WELD_STUDIO.z - WORKSHOP_SITE.z - 0.1 : spotPos.z);
-            taskLight.intensity = (state.roofCutaway ? 1.8 : 3.2) * (weld ? 2.6 : 1);
+            const weld = floor === 1 && Math.hypot(spotPos.x - WORKSHOP_STATIONS.weld.local.x, spotPos.z - WORKSHOP_STATIONS.weld.local.z) < 1.7 && typeof WELD_STUDIO !== 'undefined' && typeof weldStudio !== 'undefined' && weldStudio, q = weld ? { x: WELD_STUDIO.x - WORKSHOP_SITE.x - 0.3, z: WELD_STUDIO.z - WORKSHOP_SITE.z - 0.1 } : wsTaskLampSpot(spotPos, stand, def);
+            taskLight.position.set(q.x, wsFloorY(floor) + (weld ? 3.3 : WS_TASK_LAMP.y), q.z);
+            taskLight.intensity = weld ? (state.roofCutaway ? 1.8 : 3.2) * 2.6 : state.roofCutaway ? WS_TASK_LAMP.cut : WS_TASK_LAMP.on;
           }
           const model = def ? workshopModel(def.key) : null;
           if (model) tripFace(siteToWorld(site, def.at.x, def.at.z, 0));

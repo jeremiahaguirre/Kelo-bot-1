@@ -170,7 +170,7 @@ const MAKER_CAPS = [
     name: noun => `A cast concrete ${noun}` },
   { key: 'haasvs1', mat: ['aluminium', 'steel'], maxCm: 50, forms: /bracket|plate|hub|knob|mount|bottle opener|block|part|spindle|pedal|compass|sundial/i, name: (noun, m) => `A Haas-machined ${m === 'steel' ? 'steel' : 'aluminium'} ${noun}` },
   { key: 'haasvs3', mat: ['aluminium', 'steel'], maxCm: 100, forms: /mold|mould|frame plate|plate|bracket|hub|mount|housing|block|part/i, name: (noun, m) => `A Haas-machined ${m === 'steel' ? 'steel' : 'aluminium'} ${noun}` },
-  { key: 'taurus', mat: ['aluminium', 'steel', 'metal'], maxCm: 400, forms: /propeller|spar|wing spar|turbine housing|gantry|beam|large plate/i, name: (noun, m) => `A Taurus-machined ${m === 'aluminium' ? 'aluminium' : m === 'steel' ? 'steel' : 'bronze'} ${noun}` },
+  { key: 'taurus', mat: ['aluminium', 'steel', 'metal'], maxCm: 400, forms: /propeller|spar|wing spar|turbine housing|gantry|beam|large plate/i, name: (noun, m) => `A gantry-milled ${m === 'aluminium' ? 'aluminium' : m === 'steel' ? 'steel' : 'bronze'} ${noun}` },
   { key: 'plasma', mat: ['steel'], maxCm: 120, forms: /gusset|bracket|sign|silhouette|plate|wall art|stencil|coaster|tag|cutout|plaque/i, name: noun => `A plasma-cut steel ${noun}` },
   // Sodick wire EDM: 400 x 300 x 250 mm travel, cuts any conductive plate to a profile
   { key: 'edm', mat: ['steel', 'stainless', 'aluminium', 'titanium', 'metal'], maxCm: 40, forms: /gear|punch|die|key\b|spline|sprocket|cam\b|bracket|tool|blade|bottle opener|template|plate|pawl|ratchet/i,

@@ -19,7 +19,7 @@ describe('the GM-2-5AX casting and its skid', () => {
     const onTable = box(m.userData.work.children[0]);
     const p = palletModel('big casting for the gantry mill'); p.scale.setScalar(FORKLIFT_SCALE); p.updateMatrixWorld(true);
     let cast = null; p.traverse(o => { if (o.name === 'casting') cast = o; });
-    const skidAll = box(p), onSkid = cast && box(cast);
+    const skidAll = box(p), onSkid = cast && box(cast.children[0]);   // (its metal, without the lifting eye)
     const plain = palletModel('sheet'); plain.scale.setScalar(FORKLIFT_SCALE);
     const before = { load: FL_SIZE.load, half: { ...FL_SIZE.loadHalf } };
     const restore = flUseLoad('big casting for the gantry mill');

@@ -838,6 +838,20 @@ function fcamFadeStart(o) {
   try { if (target !== was) renderer.setRenderTarget(target); renderer.compileAsync(probe, camera, scene).then(done, done); } catch (e) { done(); }
   finally { if (renderer.getRenderTarget() !== was) renderer.setRenderTarget(was); }
 }
+// A machine's look (js/machinelooks.js) is one mesh for every material: all of the part goes together, or its top was left standing in the air over a
+// body that had faded. (a few a look: the rest wait, and none shows before all are ready)
+const FCAM_KIN_A_LOOK = 6;
+function fcamFadeKin(o) {
+  if (!o.userData || !o.userData.mlLook || !o.parent) return null;
+  const kin = [];
+  o.parent.traverse(q => { if (q.isMesh && q.visible && q.geometry && q.geometry.attributes.position && q.geometry.attributes.position.count && fcamFadeable(q)) kin.push(q); });
+  return kin;
+}
+function fcamFadeKinStep(kin) {
+  let n = 0;
+  for (const q of kin) { const f = fcamFades.get(q); if (f) { f.hold = FCAM_FADE_HOLD_S; f.kin = kin; } else if (n < FCAM_KIN_A_LOOK) { n++; fcamFadeStart(q); fcamFades.get(q).kin = kin; } }
+}
+const fcamKinReady = kin => kin.every(q => { const f = fcamFades.get(q); return f && f.ready; });
 function fcamFadeEnd(o, f) {
   if (o.material === f.copy) o.material = f.own;
   [].concat(f.copy).forEach(m => m.dispose());
@@ -878,7 +892,9 @@ function fcamFadeStep(T, dt) {
         const f = fcamFades.get(c.o);
         if (!f && !c.solid) continue;
         if (!(fcamMeshHit(c, P, d, 0, L - near) < Infinity)) continue;
-        if (f) f.hold = FCAM_FADE_HOLD_S;
+        const kin = f ? f.kin : fcamFadeKin(c.o);
+        if (kin) { if (kin.look !== now) { kin.look = now; if (!f) begun++; fcamFadeKinStep(kin); } }
+        else if (f) f.hold = FCAM_FADE_HOLD_S;
         else if (fcamFadeable(c.o)) { begun++; fcamFadeStart(c.o); }
       }
     }
@@ -890,7 +906,7 @@ function fcamFadeStep(T, dt) {
     f.hold -= dt;
     const out = f.hold > 0;
     if (o.material !== f.copy && o.material !== f.own) { [].concat(f.copy).forEach(m => m.dispose()); fcamFades.delete(o); continue; }   // (something else dressed it anew)
-    if (!f.ready) { if (!out) f.hold = 0; continue; }
+    if (!f.ready || (f.kin && f.k <= 0 && out && !fcamKinReady(f.kin))) { if (!out) f.hold = 0; continue; }
     f.k = Math.max(0, Math.min(1, f.k + (out ? dt / FCAM_FADE_OUT_S : -dt / FCAM_FADE_BACK_S)));
     if (f.k <= 0 && !out) { fcamFadeEnd(o, f); continue; }
     if (o.material !== f.copy) o.material = f.copy;

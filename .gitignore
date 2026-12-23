@@ -6,6 +6,7 @@ dist/
 _site/
 tools/blender/buildings/__pycache__/
 tools/blender/workshop/__pycache__/
+tools/blender/workshop/machines/__pycache__/
 .aistudio/
 .build-outputs/
 .gradle/

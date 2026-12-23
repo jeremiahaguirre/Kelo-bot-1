@@ -11,7 +11,7 @@
 //   - ShopSaber IS 510: a heavy welded-steel sheet router with a vacuum table
 //   - Laguna SmartShop: an industrial router with a tool changer, for cabinets and signs
 //   - Haas VS-1 and VS-3: big vertical machining centres
-//   - Waldrich Coburg Taurus: a giant gantry mill in its own high bay
+//   - Haas GM-2-5AX (key taurus): a 5-axis gantry mill for big castings
 
 // --- Chips, dust and coolant ------------------------------------------------------------------------
 // A small pool of particles per machine while it cuts (they fly, fall and fade)
@@ -1525,58 +1525,54 @@ haasDef({
   products: ['A Haas-machined aluminium mold plate', 'A Haas-machined aluminium drone frame plate'], makes: [/mold|frame plate|plate/]
 });
 
-// --- Waldrich Coburg Taurus gantry mill -------------------------------------------------------------
+// --- Haas GM-2-5AX gantry mill -----------------------------------------------------------------------
+// (its key is the one it was first saved under, 'taurus': old saves keep its skill and jobs; where it stands and what it is: js/workshopnorth.js)
 registerWorkshopMachine({
-  key: 'taurus', name: 'Waldrich Coburg Taurus', short: 'Taurus gantry mill', kind: 'cnc', floor: 1, at: { x: -5.9, z: -2.3, ry: 0 }, size: { w: 3.6, h: 4.6, d: 7.8 }, color: 0x6b7f93,
-  emoji: '🏗️', skill: 'Gantry milling on the Taurus', stand: { x: -5.0, z: 1.95 }, mill: true,
-  model: () => taurusModel(7.4),
+  key: 'taurus', name: 'Haas GM-2-5AX', short: 'GM-2-5AX gantry mill', kind: 'cnc', floor: 1, at: { x: -5.9, z: -2.3, ry: 0 }, size: { w: 3.6, h: 4.6, d: 7.8 }, color: 0x6b7f93,
+  emoji: '🏗️', skill: 'Gantry milling on the GM-2-5AX', stand: { x: -5.0, z: 1.95 }, mill: true,
+  model: () => taurusModel(),
   standOff: 0.17,   // (between it and the casting on its skid at P/D A1 there are 0.95 units: he stands in the middle of that)
   wiki: ['Milling (machining)', 'Gantry crane'], words: [/taurus|waldrich|coburg|gantry mill/i],
-  learned: 'The Waldrich Coburg Taurus is a travelling-gantry milling machine for huge parts: ship propellers, turbine housings, aircraft spars. The work is fixtured on a long floor table, the bridge moves over it, and big face mills take heavy cuts under flood coolant.',
+  learned: 'A travelling-gantry milling machine is for huge parts: ship propellers, turbine housings, aircraft spars. The work is fixtured on a long table, the bridge moves over it, and big face mills take heavy cuts under flood coolant.',
   needs: ['bigCasting', 'faceMill', 'fixturePlate', 'coolant', 'earDefenders', 'safetyGlasses'],
-  products: ['A Taurus-machined bronze ship propeller', 'A Taurus-machined aluminium wing spar'], makes: [/propeller|spar|turbine housing/],
+  products: ['A gantry-milled bronze ship propeller', 'A gantry-milled aluminium wing spar'], makes: [/propeller|spar|turbine housing/],
   plan(job) {
     const key = this.key;
     const name = /spar|wing/i.test(job.make || '') ? this.products[1] : this.products[0];
+    if (typeof gmFormFor === 'function') gmFormFor(name);
     return {
-      title: `Machining ${wsWhat(name)} on the Taurus`, product: name, speech: 'The big one. The casting goes on the fixtures first.',
+      title: `Machining ${wsWhat(name)} on the gantry mill`, product: name, speech: 'The big one. The casting goes on the table first.',
       stops: [{
         key, act: async ctx => {
           const u = ctx.model.userData, m = ctx.model;
           await writeCam(ctx, this, name, strokePoints(PART_STROKES, 1.0, 2.6));
-          // (this key is the Haas GM-2-5AX in the north building now: the casting comes off its skid at P/D A1 onto
-          // the table with the pillar jib, which he works by its remote, js/workshopnorth.js northJibClampCasting;
-          // the Workshop's 10 t crane is never moved from here)
+          // (the casting comes off its skid at P/D A1 onto the table with the pillar jib, which he works by its remote,
+          // js/workshopnorth.js northJibClampCasting; the Workshop's 10 t crane is never moved from here)
           if (typeof northJibClampCasting === 'function' && !(await northJibClampCasting(ctx, u, m))) return false;
           await machineStep(ctx, 'Clamping the casting on the fixtures', 2400, null, 'Onto the fixture plates, bolted down.');
-          useWorkshopSupply('bigCasting', 1, 'Taurus job');
-          useWorkshopSupply('faceMill', 1, 'Taurus job');
-          useWorkshopSupply('coolant', 1, 'Taurus job');
-          const gz = u.gantry.position.z;   // (from where it stands parked)
-          await machineStep(ctx, 'Homing the gantry, probing the casting', 2000, k => { u.gantry.position.z = gz + (-u.len / 2 + 1.2 - gz) * Math.min(1, k * 2) + Math.sin(k * Math.PI) * 1.0; });
-          mmSetTower(u.tower, 'run');
-          const work = u.work;
-          await machineStep(ctx, `Milling ${wsWhat(name)}`, 10000, (k, t) => {
-            const pass = Math.floor(k * 6), pk = k * 6 - pass;
-            u.gantry.position.z = -1.4 + (pass % 2 ? 1 - pk : pk) * 3.2;
-            u.slide.position.x = -0.45 + pass * 0.18;
-            u.ram.position.y = -0.2 - 0.15;
-            u.cutter.rotation.y = t * 25;
-            work.children[0].scale.y = 1 - k * 0.25;
-            const tip = WS_SPRAY_A.set(u.slide.position.x, 0.98, u.gantry.position.z + 0.5);
-            wsSpray(m, tip, { color: 0xc9a227, metal: true, rate: 3, speed: 1.2, up: 1, size: 0.035, floor: 0.6, life: 0.8, max: 40 });
-            if (!u.coolMat) u.coolMat = new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.6, depthWrite: false });
-            wsSpray(m, WS_SPRAY_B.set(0, 0.4, 0).add(tip), { mat: u.coolMat, rate: 3, speed: 0.6, up: 0.1, size: 0.04, gravity: 6, floor: 0.65, life: 0.4, max: 80 });
+          useWorkshopSupply('bigCasting', 1, 'GM-2-5AX job');
+          useWorkshopSupply('faceMill', 1, 'GM-2-5AX job');
+          useWorkshopSupply('coolant', 1, 'GM-2-5AX job');
+          // (from where it stands parked: out over the casting, a touch of the probe on two blades, and up again)
+          const C = u.cut, xs = C.x0 + C.off, xe = C.x1 + C.off, up = C.y, ease = q => q * q * (3 - 2 * q), g0 = u.gantry.position.x + C.off, A = xs + 0.42, B = xe - 0.42;
+          const top = x => C.top - C.h + gmTopAt(u.work.children[0], (x - (xs + xe) / 2) / 1.6, -0.36) * 1.6 + 0.02;
+          await machineStep(ctx, 'Homing the gantry, probing the casting', 5000, k => {
+            const go = (a, b) => ease(Math.min(1, Math.max(0, (k - a) / (b - a)))), at = g0 + (A - g0) * go(0, 0.25) + (B - A) * go(0.42, 0.58);
+            const dip = Math.sin(Math.PI * go(0.25, 0.42)) + Math.sin(Math.PI * go(0.58, 0.75));
+            gmToolAt(u, at, up + (top(at) - up) * dip, C.z - 0.36 * 1.6 * (go(0, 0.25) - go(0.75, 1)));
           });
+          mmSetTower(u.tower, 'run');
+          const from = u.gantry.position.x + C.off;
+          await machineStep(ctx, `Milling ${wsWhat(name)}`, 10000, (k, t) => gmMillAt(m, k, t, from));
+          // (it goes on by itself while he is away: js/gmcasting.js gmTick)
+          if (typeof wsCycleRun !== 'undefined' && wsCycleRun && wsCycleRun.leave) return true;
           wsClearSpray(m);
           mmSetTower(u.tower, 'idle');
-          u.ram.position.y = -0.2;
-          work.children[0].scale.y = 1;
-          await machineStep(ctx, 'Measuring it with the laser tracker', 1500, null, 'Every blade within a tenth of a millimetre.');
+          await machineStep(ctx, 'Measuring it with the laser tracker', 1500, null, 'Every face within a tenth of a millimetre.');
           return true;
         }
       }],
-      finish: () => { addMadeThing(name, 'Taurus gantry mill', { emoji: '🏗️' }); machineSkill(key, 8); }
+      finish: () => { addMadeThing(name, 'GM-2-5AX gantry mill', { emoji: '🏗️' }); machineSkill(key, 8); }
     };
   }
 });

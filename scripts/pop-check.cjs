@@ -4,14 +4,32 @@
 const fs = require('fs'), path = require('path'), Module = require('module');
 const file = path.join(__dirname, 'solid-check.cjs'), src = fs.readFileSync(file, 'utf8');
 if (!src.includes("'solid-page.js'")) throw new Error('solid-check.cjs has changed: no solid-page.js in it');
-const m = new Module(file, module); m.filename = file; m.paths = Module._nodeModulePaths(__dirname);
-m._compile(src.replace("'solid-page.js'", "'pop-page.js'"), file);
-const { run } = m.exports, PARTS = require('./solid-parts.cjs'), { serve } = require('./perf-lib.cjs'), { chromium } = require('playwright');
-// More parts of its own: every machine's job a few at a time, and free will for ten game minutes with other dice each time
-const { job, KEYS } = { job: PARTS.jobs1.play, KEYS: ['sla', 'fdm', 'pcbmill', 'laser', 'garage', 'plasma', 'migtig', 'glassstudio', 'woodshop', 'woodturning', 'haasvs1', 'altmill', 'mjf', 'edm', 'polyjet', 'ded'] };
+const PARTS = require('./solid-parts.cjs');
+// More parts of its own: every machine's job a few at a time, and free will for ten game minutes with other dice each time (added before solid-check.cjs copies the list)
+const { job, KEYS } = { job: PARTS.jobs1.play, KEYS: ['sla', 'fdm', 'pcbmill', 'laser', 'garage', 'plasma', 'migtig', 'glassstudio', 'woodshop', 'woodturning', 'haasvs1', 'altmill', 'mjf', 'dmls', 'edm', 'polyjet', 'ded'] };
 KEYS.forEach(k => { PARTS['job-' + k] = { play: job, arg: { jobs: [k] }, extra: true }; });
+// whole-<key>: the job to its end: each time he leaves a machine running its time is over at once and he comes back for it. Measured: his nearer
+// palm to the door's handle while the door swings, his palms to what he reaches for as he pulls or pushes the build unit, cm
+const whole = async ({ step, arg, own, wait }) => {
+  const K = new THREE.Vector3(), P = new THREE.Vector3(), seen = { door: [], unit: [] }, palm = (h, o) => keloGroup.localToWorld(keloPalmLocal(h, o)), near = q => Math.round(Math.min(palm(keloLeftHand, P).distanceTo(q), palm(keloRightHand, P).distanceTo(q)) / 1.6 * 100);
+  const set = amDoorSet; amDoorSet = (u, a) => { if (keloReach.fn && Math.abs(a) > .05 && Math.abs(a) < 1.2) { const g = u.doorGrip; seen.door.push(near(u.doorLeaf.localToWorld(K.set(g.x, g.y, g.z)))); } return set(u, a); };
+  const slide = amSlideUnit; amSlideUnit = async (...q) => { let on = true; (async () => { await wait(900); while (on) { const r = keloReach.fn && keloReach.fn(), t = r && (r.isVector3 ? r : r.r || r.l); if (t && on) seen.unit.push(near(t)); await wait(200); } })(); try { return await slide(...q); } finally { on = false; } };
+  await JOB({ step, arg, own, wait });
+  const w = workshopState(), key = arg.jobs[0];
+  for (let i = 0; i < 9; i++) {
+    const rec = (w.cycles || []).find(c => c.key === key); if (!rec) break;
+    await wait(3000); rec.doneMs = rec.durMs; if (rec.alone) rec.startAt = Date.now() - rec.durMs - 1000;
+    await step('back to ' + (rec.stopKey || key), () => own(() => wsCollectCycle(rec)), 2600000);
+  }
+  const say = l => l.length ? `${l.sort((a, b) => a - b)[l.length >> 1]} median ${l.at(-1)} worst of ${l.length}` : 'none';
+  await step('hands', async () => `door ${say(seen.door)} | unit ${say(seen.unit)}`, 1000);
+};
+['dmls', 'sls', 'ebm', 'mjf', 'polyjet', 'binder'].forEach(k => { PARTS['whole-' + k] = { play: { toString: () => whole.toString().replace('JOB(', `(${job.toString()})(`) }, arg: { jobs: [k] }, game: 6500, extra: true }; });
 const live = async ({ step, wait }) => { for (let i = 0; i < 20; i++) await step('free will', () => wait(30000), 40000); };
 for (let i = 1; i <= 6; i++) PARTS['live' + i] = { play: live, arg: { freeWill: true }, seed: 100 + i * 17, max: 100, extra: true };
+const m = new Module(file, module); m.filename = file; m.paths = Module._nodeModulePaths(__dirname);
+m._compile(src.replace("'solid-page.js'", "'pop-page.js'").replace("  await page.evaluate(fs.readFileSync(path.join(__dirname, 'solid-page-out.js'), 'utf8'));", ''), file);
+const { run } = m.exports, { serve } = require('./perf-lib.cjs'), { chromium } = require('playwright');
 const SITE = path.resolve(process.env.SITE || path.join(__dirname, '..', '_site'));
 (async () => {
   const ask = process.argv[2] || 'all', todo = ask === 'all' ? Object.keys(PARTS).filter(n => !PARTS[n].extra) : ask.split(',').flatMap(a => (PARTS[a] ? [a] : Object.keys(PARTS).filter(n => n.startsWith(a)))), out = [];

@@ -158,8 +158,8 @@ function forkliftModel() {
 // Loads that travel on their own skid instead of a 1.2 x 1.0 m pallet (js/machinemodels.js castingSkidModel): the
 // GM-2-5AX's casting. Its size on the forks (world units: x along the forks, z across) and its weight (kg).
 // The finished part the jib sets back on that skid (js/workshopnorth.js northJibUnloadPart; the GM-2-5AX's products
-// are 'Taurus-machined ...') goes on it too; its weight is taken as the casting's (machining only takes metal off).
-const FL_SKID_LOADS = [{ re: /casting/i, supply: 'bigCasting', size: () => GM_SKID }, { re: /taurus-machined/i, supply: 'bigCasting', size: () => GM_SKID }];
+// are 'gantry-milled ...', once 'Taurus-machined ...') goes on it too; its weight is taken as the casting's (machining only takes metal off).
+const FL_SKID_LOADS = [{ re: /casting/i, supply: 'bigCasting', size: () => GM_SKID }, { re: /taurus-machined|gantry-milled/i, supply: 'bigCasting', size: () => GM_SKID }];
 function flSkidLoad(what) {
       const L = FL_SKID_LOADS.find(l => l.re.test(String(what || '')));
       if (!L || typeof GM_SKID === 'undefined') return null;

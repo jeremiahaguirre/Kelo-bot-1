@@ -321,6 +321,8 @@ function postStop(key, title, ms, anim, opts = {}) {
           if (opts.consume) for (const [k, n] of Object.entries(opts.consume)) useWorkshopSupply(k, n, title);
           let part = null;
           const host = m && (m.userData.inner || m);
+          const oven = key === 'furnace' && host && host.userData.doorTurn ? host.userData : null;
+          if (oven && opts.part) { ctx.say('Opening the furnace'); await amDoor(ctx, oven, true); }
           if (opts.part) await wshStepIn(ctx, key);
           if (host && opts.part) {
             part = amFindPart(host);
@@ -336,13 +338,14 @@ function postStop(key, title, ms, anim, opts = {}) {
           }
           // (opts.clean: the station that takes the last powder or gel off it, or a hot one. The part is in: his gloves
           // come off here, before he starts it, and he takes it out clean with bare hands)
+          if (oven && amDoorIsOpen(oven)) { ctx.say('Shutting the furnace'); await amDoor(ctx, oven, false); await wshStepIn(ctx, key); }
           if (opts.clean) await nitrileDone(ctx, key);
           // his hands on the part (or on the station) while it is worked; in a glove box, in its gloves at the ports,
           // working the part inside (the part itself is out of his reach behind the glass: 50-80 cm live)
           const P = new THREE.Vector3(), ports = m && AM_PORTS[key];
           let tt = 0;
           // (held: a waiting or checking clip no longer folds his arms away from it)
-          const free = ports ? wshHands(() => wshPair(wshWorld(m, ports[0][0] + Math.sin(tt * 2.1) * 0.015, ports[0][1], ports[0][2] - 0.02 - Math.abs(Math.sin(tt * 1.3)) * 0.02), wshWorld(m, ports[1][0] + Math.cos(tt * 1.7) * 0.015, ports[1][1], ports[1][2] - 0.02 - Math.abs(Math.cos(tt * 1.1)) * 0.02)))
+          const free = oven && oven.temp ? wshHands(() => ({ l: null, r: oven.temp.getWorldPosition(P) })) : ports ? wshHands(() => wshPair(wshWorld(m, ports[0][0] + Math.sin(tt * 2.1) * 0.015, ports[0][1], ports[0][2] - 0.02 - Math.abs(Math.sin(tt * 1.3)) * 0.02), wshWorld(m, ports[1][0] + Math.cos(tt * 1.7) * 0.015, ports[1][1], ports[1][2] - 0.02 - Math.abs(Math.cos(tt * 1.1)) * 0.02)))
             : part ? wshHands(() => { part.updateMatrixWorld(true); const c = new THREE.Box3().setFromObject(part).getCenter(P); const y = typeof keloGroup !== 'undefined' && keloGroup ? keloGroup.rotation.y : Math.PI, ax = Math.cos(y) * 0.06, az = -Math.sin(y) * 0.06; return { l: c.clone().add(new THREE.Vector3(-ax, 0.02, -az)), r: c.clone().add(new THREE.Vector3(ax, 0.02, az)) }; }) : () => {};
           const cake = part && opts.decake ? part.getObjectByName('amCake') : null;
           try { await machineStep(ctx, title, ms, (k, t) => { tt = t; if (anim) anim(u, k, t, part); if (cake) { cake.visible = k < 0.95; cake.scale.set(1 - k * 0.5, Math.max(0.01, 1 - k), 1 - k * 0.5); } }, opts.speech); } finally { free(); }
@@ -353,7 +356,9 @@ function postStop(key, title, ms, anim, opts = {}) {
           // (the last station: the finished part stays where it is, shown)
           if (part && opts.keep) { part.userData.amPart = false; part.userData.amKept = true; if (opts.after) opts.after(u); machineSkill(key, 3); return true; }
           if (part && part.parent && key === 'furnace') await gloveFor(ctx, 'heat', key, 'Still hot: the long gloves on.');
+          if (oven && part && part.parent) { await amDoor(ctx, oven, true); await wshStepIn(ctx, key); }
           if (part && part.parent) { if (!(await wshTake(part)) && part.parent) part.parent.remove(part); }
+          if (oven && amDoorIsOpen(oven)) await amDoor(ctx, oven, false);
           if (part && part.parent && !part.visible) part.parent.remove(part);
           if (opts.after) opts.after(u);
           machineSkill(key, 3);
@@ -425,9 +430,72 @@ function amDoorSet(u, a) {
       [h, t, leaf].forEach(o => o.updateMatrix());
       h.updateMatrixWorld(true);
     }
+// He goes along with the leaf, his hand on its handle, beside its free edge: how far it has swung comes from how far he has come, so his hand never
+// leaves it. Opening, he lets go of it past AM_DOOR_PUSH and it swings on by itself; shutting, he brings it all the way. Past its edge by side, in front
+// of its face by out (units), from the shut door to the open one. False: no room to walk round there (then as before, from where he stands).
+const AM_DOOR_PUSH = -1.2, AM_DOOR_SPEED = 1.7, AM_DOOR_BESIDE = { side: [0.42, 0.44], out: [0.62, 0.1] };
+function amDoorBeside(u, G, a) {
+      const g = u.doorGrip, B = AM_DOOR_BESIDE, k = Math.min(1, a / AM_DOOR_OPEN), was = u.doorTurn.userData.at || 0, L = (x, z) => G.worldToLocal(u.doorLeaf.localToWorld(new THREE.Vector3(x, g.y, z)));
+      amDoorSet(u, a);
+      const h = L(g.x, g.z), n = L(g.x, g.z + 1).sub(h).setY(0).normalize(), e = L(g.x + 1, g.z).sub(h).setY(0).normalize();
+      amDoorSet(u, was);
+      const side = B.side[0] + (B.side[1] - B.side[0]) * k, out = B.out[0] + (B.out[1] - B.out[0]) * k;
+      return { x: h.x + e.x * side + n.x * out, z: h.z + e.z * side + n.z * out, a };
+    }
+async function amDoorAlong(ctx, u, from, to) {
+      const G = amGroup(ctx), open = to !== 0;
+      if (!G || !ctx.walk || typeof ctx.world !== 'function' || typeof tripWalk !== 'function' || typeof indoorTrip === 'undefined' || !indoorTrip.active || typeof keloGroup === 'undefined' || !keloGroup) return false;
+      const N = 14, end = open ? AM_DOOR_PUSH : to, P = Array.from({ length: N + 1 }, (_, i) => amDoorBeside(u, G, from + (end - from) * i / N));
+      const clear = (a, b) => { if (typeof routeInsideOrNull !== 'function' || !ctx.site) return true; try { const r = routeInsideOrNull(ctx.site, a, b); return Boolean(r && r.length === 1); } catch (e) { return false; } };
+      for (let i = 0; i < N; i += 2) if (!clear(P[i], P[i + 2])) return false;
+      const here = () => G.worldToLocal(keloGroup.getWorldPosition(new THREE.Vector3())), grip = () => u.doorLeaf.localToWorld(new THREE.Vector3(u.doorGrip.x, u.doorGrip.y, u.doorGrip.z));
+      if (!open) {
+        // (round the free edge of the open leaf, which stands between him and its handle)
+        const h = G.worldToLocal(u.doorHinge.getWorldPosition(new THREE.Vector3())), r = Math.hypot(P[0].x - h.x, P[0].z - h.z), m = amDoorBeside(u, G, from * 0.55), k = r / Math.hypot(m.x - h.x, m.z - h.z);
+        await ctx.walk(h.x + (m.x - h.x) * k, h.z + (m.z - h.z) * k);
+      }
+      await ctx.walk(P[0].x, P[0].z);
+      const k0 = here();
+      if (Math.hypot(k0.x - P[0].x, k0.z - P[0].z) > 0.05) await amWalkLegs(ctx, [P[0]]);
+      const f = G.worldToLocal(grip()), q0 = here(), want = Math.atan2(f.x - q0.x, f.z - q0.z);
+      if (ctx.face) ctx.face(f.x, f.z);
+      for (let i = 0; i < 90 && typeof keloNextFrame === 'function' && Math.cos(keloGroup.rotation.y - want) < 0.999; i++) await keloNextFrame();
+      await ctx.wait(150);
+      const obj = typeof carriedObject !== 'undefined' && carriedObject && carriedObject.parent === keloGroup ? carriedObject : null, mine = open ? 'r' : 'l', other = open ? 'l' : 'r', K = new THREE.Vector3();
+      let keep = null, at = 0, gone = false, on = false;
+      if (obj && typeof keloPalmLocal === 'function') { keep = keloPalmLocal(other === 'l' ? keloLeftHand : keloRightHand, new THREE.Vector3()).clone(); obj.userData.armHold = { p: obj.position.clone(), q: obj.quaternion.clone() }; }
+      const D = [0]; for (let i = 1; i <= N; i++) D[i] = D[i - 1] + Math.hypot(P[i].x - P[i - 1].x, P[i].z - P[i - 1].z);
+      // (as far as he has come along his way round: never back)
+      const follow = () => {
+        if (!on) return;
+        const q = here(); let best = Infinity, d = at;
+        for (let i = 0; i < N; i++) {
+          const vx = P[i + 1].x - P[i].x, vz = P[i + 1].z - P[i].z, l = D[i + 1] - D[i] || 1, s = Math.max(0, Math.min(1, ((q.x - P[i].x) * vx + (q.z - P[i].z) * vz) / (l * l))), e = Math.hypot(P[i].x + vx * s - q.x, P[i].z + vz * s - q.z);
+          if (e < best) { best = e; d = D[i] + l * s; }
+        }
+        if (d > at) at = d;
+        amDoorSet(u, from + (end - from) * at / D[N]);
+      };
+      const free = wshHands(() => { follow(); return { [mine]: gone ? null : grip(), [other]: keep ? keloGroup.localToWorld(K.copy(keep)) : null }; });
+      const iv = setInterval(() => { const p = indoorTrip.path && indoorTrip.path[0]; if (!on || !p) return; const y = keloGroup.rotation.y; indoorTrip.back = (p.x - indoorTrip.pos.x) * Math.sin(y) + (p.z - indoorTrip.pos.z) * Math.cos(y) < 0; }, 50);
+      try {
+        await ctx.wait(550);
+        on = true;
+        indoorTrip.faceFn = () => { const q = grip(); return Math.atan2(q.x - indoorTrip.pos.x, q.z - indoorTrip.pos.z); };
+        await tripWalk(P.slice(1).map(q => ctx.world(q.x, q.z)), AM_DOOR_SPEED);
+        follow(); on = false;
+        const a0 = u.doorTurn.userData.at || 0;
+        if (open) { gone = true; await ctx.animate(900, k => amDoorSet(u, a0 + (to - a0) * k * (2 - k))); }
+        else if (Math.abs(a0 - to) > 1e-4) await ctx.animate(250, k => amDoorSet(u, a0 + (to - a0) * k));
+        amDoorSet(u, to);
+      } finally { on = false; clearInterval(iv); indoorTrip.faceFn = null; indoorTrip.back = false; free(); if (obj) delete obj.userData.armHold; }
+      await ctx.wait(300);
+      return true;
+    }
 async function amDoor(ctx, u, open) {
       if (!u || !u.doorTurn || amDoorIsOpen(u) === open) return;
       const g = u.doorGrip, G = amGroup(ctx), to = open ? (g.up ? AM_LID_OPEN : AM_DOOR_OPEN) : 0, from = u.doorTurn.userData.at || 0;
+      if (!g.up && await amDoorAlong(ctx, u, from, to)) return;
       const P = new THREE.Vector3(), grip = () => u.doorLeaf.localToWorld(P.set(g.x, g.y, g.z));
       if (G && ctx.walk && typeof keloGroup !== 'undefined' && keloGroup && !g.up) {
         // (beside the shut handle, on the side away from the hinges: the leaf swings away from him, his hand goes with it)
@@ -508,12 +576,13 @@ async function amStationCollect(ctx, title, name, size) {
       let part = amFindPart(host);
       if (!part) { part = amMark(wsPartOn(host, name, opts.size || size), name); host.add(part); }   // (after a reload)
       if (opts.offPlate) amOffPlate(part, host);
-      if (!hot) await wshStepIn(ctx, key);
-      if (hot && host.userData.door) await ctx.animate(700, k => { host.userData.door.rotation.y = -1.2 * k * k * (3 - 2 * k); });
+      if (hot && host.userData.doorTurn) await amDoor(ctx, host.userData, true);
+      await wshStepIn(ctx, key);
       await ctx.wait(300);
       await wshTake(part); if (part.parent) part.parent.remove(part);
       if (opts.after) opts.after(m.userData);
       machineSkill(key, 3);
+      if (hot && amDoorIsOpen(host.userData)) await amDoor(ctx, host.userData, false);
       if (hot) await amCoolDown(ctx);
     }
 // Collecting a big printer's build (js/machines.js wsCollectCycle, plan.collect): the machine idled, the build unit
@@ -551,7 +620,7 @@ async function amBigCollect(ctx, title, key, name, size = 0.14) {
         const G = amGroup(ctx), pk = u.unit.userData.amPark;
         G.add(piece);
         let lx = 0;
-        if (pk) { u.unit.updateMatrixWorld(true); const e = u.unit.localToWorld(new THREE.Vector3(1, 0, 0)).sub(u.unit.localToWorld(new THREE.Vector3(0, 0, 0))); const ed = G.worldToLocal(e.add(G.getWorldPosition(new THREE.Vector3()))); lx = (ed.x * pk.d.x + ed.z * pk.d.z > 0 ? -1 : 1) * 0.17; }
+        if (pk && !pk.across) { u.unit.updateMatrixWorld(true); const e = u.unit.localToWorld(new THREE.Vector3(1, 0, 0)).sub(u.unit.localToWorld(new THREE.Vector3(0, 0, 0))); const ed = G.worldToLocal(e.add(G.getWorldPosition(new THREE.Vector3()))); lx = (ed.x * pk.d.x + ed.z * pk.d.z > 0 ? -1 : 1) * 0.17; }
         piece.position.copy(G.worldToLocal(u.unit.localToWorld(new THREE.Vector3(lx, 0.67, 0))));
       } else {
         piece.position.copy(amOutAt(key, u));
@@ -760,20 +829,21 @@ async function amUnitToStation(ctx, unit) {
         }
         return true;
       }
-      // (parked beside the station's end, just behind its front, on the side with room for it: towed out into the
-      // aisle in front of that spot, he goes round it and pushes it back in)
-      const front = { x: spot.x + ez.x * (2 * S.hd + 0.15), z: spot.z + ez.z * (2 * S.hd + 0.15) };
+      // (its long side across the gap: towed to in front of it, turned there until its handle points out to the aisle,
+      // lined up and rolled straight in. The gap is hardly wider than the unit: its outline is what is kept clear)
+      const front = spot.stage || { x: spot.x, z: spot.z };
       let ok = await amPushUnit(ctx, unit, front.x, front.z, front.x, front.z, 'tow', { onward: true });
-      const c = ok ? amGroup(ctx).worldToLocal(unit.getWorldPosition(new THREE.Vector3())) : null;
-      // (no clear way round it to push it in: it is unpacked where it stands, out in the aisle)
-      if (ok && !spot.aisle) ctx.say('Going round the build unit');
-      if (ok && !spot.aisle && await amWalkRound(ctx, c, { x: c.x + ez.x * S.L, z: c.z + ez.z * S.L }, S.R, false)) {
-        ctx.say('Pushing the build unit in beside the station');
-        if (ctx.face) ctx.face(c.x, c.z);
-        ok = await amPushUnit(ctx, unit, spot.x + ez.x * S.L, spot.z + ez.z * S.L, spot.x, spot.z, 'push');
-        unit.userData.amAisle = ez;   // (the way out of its spot, for amUnitHome)
-        // (round its side to its front, between it and the aisle, to unpack it)
-        if (ok) { const u1 = amGroup(ctx).worldToLocal(unit.getWorldPosition(new THREE.Vector3())); await amWalkRound(ctx, u1, { x: u1.x + ez.x * S.L, z: u1.z + ez.z * S.L }, S.R); }
+      if (ok && !spot.aisle) {
+        ctx.say('Turning the build unit on its casters');
+        const c = unit.position;
+        if (await amTurnUnit(ctx, unit, spot.ry) && await amWalkRound(ctx, { x: c.x, z: c.z }, { x: c.x + ez.x * (S.hd + AM_SIDE_GAP), z: c.z + ez.z * (S.hd + AM_SIDE_GAP) }, S.R, false)) {
+          ctx.say('Pushing the build unit in beside the station');
+          if (ctx.face) ctx.face(c.x, c.z);
+          if (await amSlideUnit(ctx, unit, spot, 'push', S.hd, true, { x: -ez.x, z: -ez.z })) {
+            unit.userData.amPark = { stage: { x: spot.x + ez.x * spot.way, z: spot.z + ez.z * spot.way }, d: { x: -ez.x, z: -ez.z }, across: true };
+            amParked = { building: def.building || null, floor: def.floor || 1, x: unit.position.x, z: unit.position.z, ry: unit.rotation.y, hw: S.hw, hd: S.hd };
+          }
+        }
       }
       // (he turns to it, to unpack it)
       const cu = unit.position;
@@ -839,7 +909,12 @@ function amStationSpot(ctx, def, S = { hw: 0.25, hd: 0.225, half: 0.34 }, near =
       // (its long side across the gap)
       for (const sd of [1, -1]) {
         const p = at(sd * (w / 2 + S.hw + 0.05), d / 2 - S.hd);
-        if (amRoomAt(things, amRectOf(p.x, p.z, a, S.hw, S.hd), self) >= AM_ROOM) return p;
+        if (amRoomAt(things, amRectOf(p.x, p.z, a, S.hw, S.hd), self) < AM_ROOM) continue;
+        // (rolled straight in from where it is turned, out in front: clear all the way, every 2 cm)
+        const way = S.hd + S.half + 0.85;
+        let room = Infinity;
+        for (let s = 0; s <= way; s += 0.0125) room = Math.min(room, amRoomAt(things, amRectOf(p.x + ez.x * s, p.z + ez.z * s, a, S.hw, S.hd)));
+        if (room >= AM_ROOM - 1e-6) return { x: p.x, z: p.z, ry: a, way, stage: { x: p.x + ez.x * way, z: p.z + ez.z * way } };
       }
       // (turned: its own x along the row's depth; the middle of the room there, found along the end)
       const ry = Math.atan2(-ez.z, ez.x), back = d / 2 - S.hw - 0.02;
@@ -904,15 +979,19 @@ async function amTurnUnit(ctx, unit, ...rys) {
     }
 // Pushed (or pulled) sideways on its casters in a straight line to `to` (building coordinates), its turn kept: he
 // walks behind its end (ext: its half length that way), both hands flat on that end (pushed), or ahead of it with his
-// hand back on it (pulled). False when its outline would come within AM_ROOM of anything on the way
-async function amSlideUnit(ctx, unit, to, mode = 'push', ext = 0.5, room = true) {
+// hand back on it (pulled). False when its outline would come within AM_ROOM of anything on the way. dir (a unit vector):
+// the way it is to go in; what it stands off that line is steered out over the first AM_LINE_UP of the way
+const AM_LINE_UP = 0.7;
+async function amSlideUnit(ctx, unit, to, mode = 'push', ext = 0.5, room = true, dir = null) {
       const G = amGroup(ctx);
       if (!G || typeof keloGroup === 'undefined') return false;
-      const c0 = { x: unit.position.x, z: unit.position.z }, L = Math.hypot(to.x - c0.x, to.z - c0.z);
+      const c0 = { x: unit.position.x, z: unit.position.z }, L = dir ? (to.x - c0.x) * dir.x + (to.z - c0.z) * dir.z : Math.hypot(to.x - c0.x, to.z - c0.z);
       if (L < 0.01) return true;
-      const d = { x: (to.x - c0.x) / L, z: (to.z - c0.z) / L }, sg = mode === 'pull' ? 1 : -1, off = ext + AM_SIDE_GAP;
+      const d = dir || { x: (to.x - c0.x) / L, z: (to.z - c0.z) / L }, off0 = { x: to.x - c0.x - d.x * L, z: to.z - c0.z - d.z * L };
+      const pathAt = s => { const k = Math.min(1, s / AM_LINE_UP), e = dir ? k * k * (3 - 2 * k) : 0; return { x: c0.x + d.x * s + off0.x * e, z: c0.z + d.z * s + off0.z * e }; };
+      const sg = mode === 'pull' ? 1 : -1, off = ext + AM_SIDE_GAP;
       const def = WORKSHOP_MACHINES.mjfstation, S = amUnitSize(ctx, unit), ry = unit.rotation.y;
-      if (def && room) { const things = amFloorThings(ctx, def); for (let s = 0; s <= L + 1e-9; s += 0.0125) if (amRoomAt(things, amRectOf(c0.x + d.x * s, c0.z + d.z * s, ry, S.hw, S.hd)) < AM_ROOM - 1e-6) return false; }
+      if (def && room) { const things = amFloorThings(ctx, def); for (let s = 0; s <= L + 1e-9; s += 0.0125) { const q = pathAt(s); if (amRoomAt(things, amRectOf(q.x, q.z, ry, S.hw, S.hd)) < AM_ROOM - 1e-6) return false; } }
       const start = { x: c0.x + d.x * sg * off, z: c0.z + d.z * sg * off }, end = { x: to.x + d.x * sg * off, z: to.z + d.z * sg * off };
       const kelo = () => G.worldToLocal(keloGroup.getWorldPosition(new THREE.Vector3()));
       const k0 = kelo();
@@ -933,7 +1012,7 @@ async function amSlideUnit(ctx, unit, to, mode = 'push', ext = 0.5, room = true)
       let at = 0;
       const follow = () => {
         const k = kelo(), s = Math.max(at, Math.min(L, (k.x - start.x) * d.x + (k.z - start.z) * d.z));
-        at = s; unit.position.x = c0.x + d.x * s; unit.position.z = c0.z + d.z * s;
+        at = s; const q = pathAt(s); unit.position.x = q.x; unit.position.z = q.z;
       };
       const free = wshHands(() => { follow(); return hands(); });
       const iv = setInterval(follow, 16);
@@ -972,18 +1051,17 @@ async function amUnitHome(ctx, printer, unit) {
       const to = { x: A.s.x + A.x * (S.L + 0.5) + A.z * (S.half + 0.4), z: A.s.z + A.z * (S.L + 0.5) - A.x * (S.half + 0.4) };
       // (he takes its handle on the side it is going: the unit swings round on its casters to him there. He goes
       // round it to that side, never through it)
-      // (parked beside the station: its handle taken from the aisle side, it comes out the way it went in)
-      const dl = Math.hypot(to.x - c.x, to.z - c.z) || 1, out = unit.userData.amAisle || null, pk = unit.userData.amPark || null;
-      let dx = out ? out.x : (to.x - c.x) / dl, dz = out ? out.z : (to.z - c.z) / dl;
-      delete unit.userData.amAisle;
+      const dl = Math.hypot(to.x - c.x, to.z - c.z) || 1, pk = unit.userData.amPark || null;
+      let dx = (to.x - c.x) / dl, dz = (to.z - c.z) / dl;
       ctx.say('Taking the empty build unit back to the printer');
       if (pk) {
-        // (parked turned in the gap: pulled out sideways by its end to where it was turned, then taken by its handle)
+        // (parked in the gap: pulled out by its handle, or parked turned sideways by its end, to where it was turned)
         delete unit.userData.amPark;
         amParked = null;
-        ctx.say('Pulling the build unit out of the gap by its end');
-        if (await amSlideUnit(ctx, unit, pk.stage, 'pull', S.hw)) {
+        ctx.say(pk.across ? 'Pulling the build unit out by its handle' : 'Pulling the build unit out of the gap by its end');
+        if (await amSlideUnit(ctx, unit, pk.stage, 'pull', pk.across ? S.hd : S.hw)) {
           c.set(unit.position.x, c.y, unit.position.z);
+          ctx.say('Taking the empty build unit back to the printer');
           dx = Math.sin(unit.rotation.y); dz = Math.cos(unit.rotation.y);
         }
       }
@@ -1220,7 +1298,7 @@ const POST_ANIMS = {
   blast: (u, k, t, part) => { if (u.nozzle) { u.nozzle.rotation.y = Math.sin(t * 5) * 0.9; u.nozzle.position.x = Math.sin(t * 2.7) * 0.18; } if (part) part.rotation.y = t; wsPuff(u, 0xd6d3d1, t); },
   edm: (u, k, t, part) => { if (u.head) u.head.position.x = (u.headX || 0) - 0.18 + k * 0.36; if (u.spark) { u.spark.visible = Math.random() > 0.2; wsGlowSet(u.spark, Math.random()); } },
   bandsaw: (u, k, t) => { if (u.arm) u.arm.rotation.z = -0.25 * (1 - k); if (u.blade) u.blade.position.x = 0.4 + Math.sin(t * 40) * 0.01; },
-  furnace: (u, k) => { wsGlowSet(u.inside, k < 0.85 ? Math.min(1, k * 2) : (1 - k) * 6); if (u.door) u.door.rotation.y = k < 0.05 || k > 0.95 ? -1.2 : 0; },
+  furnace: (u, k) => { wsGlowSet(u.inside, k < 0.85 ? Math.min(1, k * 2) : (1 - k) * 6); },
   waterjet: (u, k, t, part) => { if (u.nozzle) { u.nozzle.rotation.z = Math.sin(t * 6) * 0.6; u.nozzle.position.x = Math.sin(t * 2) * 0.15; } if (part) part.rotation.y = t * 0.8; wsPuff(u, 0x93c5fd, t); },
   unpack: (u, k, t) => { if (u.brush) { u.brush.position.x = Math.sin(t * 5) * 0.15; u.brush.rotation.z = Math.sin(t * 9) * 0.4; } wsPuff(u, 0xf5f5f4, t); }
 };

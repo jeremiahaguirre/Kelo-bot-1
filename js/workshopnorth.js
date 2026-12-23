@@ -36,6 +36,8 @@ const NORTH_HANGAR_BAYS = [
   { key: 'park5', kind: 'parking', label: 'PARKING 5', x: 17, z: -12.4, w: 12, d: 5.6 }
 ];
 
+const NORTH_TRESTLE = { x: 7.6, z: -6.8 };   // the two trestles of a build bay, from its middle
+
 // Hall-local / hangar-local to world
 function hallToWorld(lx, lz) { return { x: GARAGE_HALL.x + lx, z: GARAGE_HALL.z + lz }; }
 function northHangarToWorld(lx, lz) { return { x: NORTH_HANGAR.x - lx, z: NORTH_HANGAR.z - lz }; }
@@ -447,7 +449,8 @@ function buildNorthHangar3D() {
         mmBox(cart, 0.9, 0.05, 0.6, 'red', 0, 0.35, 0);
         mmBox(cart, 0.9, 0.05, 0.6, 'red', 0, 0.9, 0);
         [-0.42, 0.42].forEach(x => mmBox(cart, 0.04, 0.95, 0.04, 'red', x, 0, 0.27));
-        [-3, 3].forEach(x => { mmBox(inside, 1.2, 0.08, 0.3, 'wood', b.x + x, 0.95, b.z - 2); [-0.5, 0.5].forEach(dx => mmBox(inside, 0.06, 0.95, 0.4, 'wood', b.x + x + dx, 0.1, b.z - 2)); });
+        // (at the bay's back, beside the airplane's tail: 3 out from its middle they stood where its struts and its trailer pass, 23 cm from the wheels)
+        [-NORTH_TRESTLE.x, NORTH_TRESTLE.x].forEach(x => { const z = b.z + NORTH_TRESTLE.z; mmBox(inside, 1.2, 0.08, 0.3, 'wood', b.x + x, 0.95, z); [-0.5, 0.5].forEach(dx => mmBox(inside, 0.06, 0.95, 0.4, 'wood', b.x + x + dx, 0.1, z)); });
         const plat = mmGroup(inside, b.x + (i ? 1 : -1) * (b.w / 2 - 1.6), 0.1, b.z + 3);
         mmBox(plat, 1.6, 0.06, 1.2, 'steel', 0, 1.8, 0);
         [[-0.75, -0.55], [0.75, -0.55], [-0.75, 0.55], [0.75, 0.55]].forEach(([x, z]) => mmBox(plat, 0.06, 1.8, 0.06, 'steel', x, 0, z));

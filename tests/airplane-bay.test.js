@@ -24,6 +24,12 @@ describe('the airplane out of bay 1', () => {
     // (the cylinder cart is higher than the struts' outer ends: outside the strip the wings sweep, z from the back of the wing out to the door)
     for (const list of ['PUSH_HOME', 'PUSH_POST']) { const c = get(list).cylindercart; assert.ok(Math.abs(c.x - bay.x) - 0.4 > SPAN || c.z + 0.6 < -18.25, `${list} cylinder cart at ${c.x}, ${c.z}`); }
   });
+  it('the trestles in the north yard\'s bays leave the struts, the trailer and the wing stands their room', () => {
+    const T = get('NORTH_TRESTLE'), b = get('NORTH_HANGAR_BAYS').find(q => q.key === 'build3'), S = get('PLANE_STAND');
+    assert.ok(T.x - 0.6 > STRUT, 'clear of the struts, and of the trailer between them');
+    assert.ok(Math.abs(T.z) - 0.2 > 1.75 * 1.6 || T.x - 0.6 > S.side + 0.48 * 1.6, 'clear of the wings on their stands');
+    assert.ok(T.x + 0.6 < b.w / 2 && Math.abs(T.z) + 0.2 < b.d / 2, 'in the bay');
+  });
   it('what stands loose there is in his way from outside too', () => {
     assert.match(run('buildWorkshopHangar3D.toString()'), /addObstacle\(wsHangarThings\(\)\.map/);
   });

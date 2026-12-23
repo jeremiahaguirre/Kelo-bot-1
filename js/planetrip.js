@@ -358,6 +358,7 @@ async function planeReturnCrane() {
 
 // The way of a wing between two of its places, as fast as the crane goes and no higher than it must. A, B: { p: the middle of the wing, k1, k2, up: how far it
 // has to rise there before it may go sideways }, b: the turn of its frame, out: the first bit sideways out of its fork. Times in seconds: { T, at(t) }
+const PLANE_WALK = 5;   // (units a second he walks at least)
 const PLANE_RISE = { on: 0.55 * 1.6, stand: 0.84 * 1.6, trailer: 0.94 * 1.6 };   // over the cabin's roof; over the stand's uprights (1.37 m); over the rack posts (2.14 m)
 function planeWingTrack(rig, A, B, b, out = null) {
       const V = WS_CRANE_SPEED, pose = w => wsCranePoseAt(rig, { x: w.x, y: w.y + PLANE_SLING, z: w.z }), O = out ? A.p.clone().add(out) : A.p, top = Math.max(A.p.y + A.up, B.p.y + B.up);
@@ -389,9 +390,13 @@ function planeCraneReaches(rig, W) {
       return true;
     }
 // The crane carries the wing along that way; false when the crane does not reach a point of it
-async function planeWingCarry(rig, wing, n, W) {
+// (wait: where he keeps clear of it; next: his next place. He sets off for it so that he is there as the wing comes to rest, the remote in his hands)
+async function planeWingCarry(rig, wing, n, W, wait = null, next = null) {
       if (!planeCraneReaches(rig, W)) return false; planeCrane.over = null;
-      return planeCraneRun(rig, W.T, t => { const w = W.at(t); Object.assign(rig.pose, wsCranePoseAt(rig, { x: w.p.x, y: w.p.y + PLANE_SLING, z: w.p.z })); planeWingPose(wing, n, w.p, w.k1, w.k2, w.b); });
+      let now = 0, walk = null; const left = () => W.T - now, need = () => Math.hypot(next.x - state.botPos.x, next.z - state.botPos.z) / PLANE_WALK + 0.8;
+      const beside = async () => { if (wait) await planeStepTo(wait); if (!next) return; while (left() > need()) await keloNextFrame(); await planeStepTo(next); };
+      const run = planeCraneRun(rig, W.T, t => { now = t; if (!walk) walk = beside(); const w = W.at(t); Object.assign(rig.pose, wsCranePoseAt(rig, { x: w.p.x, y: w.p.y + PLANE_SLING, z: w.p.z })); planeWingPose(wing, n, w.p, w.k1, w.k2, w.b); });
+      const ok = await run; await walk; return ok;
     }
 // The hook over a point, then down to it (empty). High up as far as the hangar is not its own, over the lane 6 units up: that clears wings on the trailer
 // (4.5) with the slings that hang from it; down to the wing over the last bit
@@ -460,9 +465,8 @@ async function planeWingOff(H, n, next = null) {   // (next: the wing that comes
         scene.attach(wing); wing.scale.setScalar(1.6); [1, 2, 3, 4].forEach(i => { const p = planePin(root, n, i); if (p) p.position.x = p.userData.homeX; });   // (the pins travel in their own lugs)
         delete vsShapes[v.id];
         await (next ? planeStoolNext(H, root, next) : planeStoolHome(H));
-        await planeStepTo(planeSpot(root, -3.2, s * 1.6));
         state.speechBubble = 'Up she goes, slowly. Round... and over to its stand.'; renderAllUI();
-        done = await planeWingCarry(rig, wing, n, way);
+        done = await planeWingCarry(rig, wing, n, way, planeSpot(root, -3.2, s * 1.6), planeSlingSpot(H, n, false)[0]);
       } finally {
         if (done) t.wings[n] = 'stand:' + H;
         wing.userData.hung = null; planeCrane.wing = null; if (!done) planeCrane.sling = null; planeTripDress(); savePersistentBrainState();
@@ -482,8 +486,7 @@ async function planeWingFit(H, n, next = null) {
       planeCrane.wing = n;
       let done = false;
       try {
-        await planeStepTo(planeSpot(root, -3.2, s * 1.6));
-        done = await planeWingCarry(rig, wing, n, way);
+        done = await planeWingCarry(rig, wing, n, way, planeSpot(root, -3.2, s * 1.6), planeSpot(root, PLANE_ROOT_SPOTS.back[0], s * PLANE_ROOT_SPOTS.back[1]));
         if (done) { planeWingHang(wing, root, planeNil.p, planeNil.q, 1, 1); done = await planePins(root, n, true, H); await (next ? planeStoolNext(H, root, next) : planeStoolHome(H)); }
       } finally {
         if (done) t.wings[n] = 'on';

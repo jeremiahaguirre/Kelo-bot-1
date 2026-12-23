@@ -331,8 +331,8 @@ async function planeWingRack(H, n, toTrailer, next = null) {   // (next: the win
       }
       planeCrane.wing = n; let done = false;
       try {
-        await planeStepTo(planeTSpot(-4.6, s * 2.9)); state.speechBubble = toTrailer ? 'Up, over, and down into its rack. Gently.' : 'Up, over, and down onto its stand.'; renderAllUI();
-        done = await planeWingCarry(rig, wing, n, way);
+        state.speechBubble = toTrailer ? 'Up, over, and down into its rack. Gently.' : 'Up, over, and down onto its stand.'; renderAllUI();
+        done = await planeWingCarry(rig, wing, n, way, planeTSpot(-4.6, s * 2.9), toTrailer ? planeTSpot(0.1, s * 1.95) : onStand[0]);
       } finally {
         if (done) t.wings[n] = toTrailer ? 'trailer' : 'stand:' + H;
         wing.userData.hung = null; planeCrane.wing = null; if (!done) planeCrane.sling = null; planeTripDress(); const T = planeTrailer(); delete vsShapes[T.v.id]; savePersistentBrainState();

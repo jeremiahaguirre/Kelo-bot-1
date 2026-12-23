@@ -141,6 +141,14 @@ function fuelDepotApron(g, y0) {
       const a = new THREE.Mesh(geo, floorMaterial('concrete', { color: 0x8f8a82 })); a.position.set(0, 0, z0); a.receiveShadow = true; a.name = 'depot_ground_slab'; a.userData.solidPass = 'the ground itself'; g.add(a);
       FUEL_DEPOT_FUELS.forEach(f => { const q = F.pumps[f], low = getIslandGroundHeight(q.x, q.z) - y0, h = Math.max(0.05, 0.02 - low + 0.1); const o = new THREE.Mesh(new THREE.BoxGeometry(2.2, h, 1.3), floorMaterial('concrete', { color: 0xaaa69d })); o.position.set(q.x - F.x, 0.02 - h / 2, q.z - F.z); o.receiveShadow = true; o.name = 'pump_foot'; g.add(o); });
     }
+// (no grass through its concrete: the apron and the floor inside the bund's walls, BUG-464)
+if (typeof grassFloorRects === 'function') {
+  const fuelDepotBaseGrass = grassFloorRects;
+  grassFloorRects = function () {
+      const F = FUEL_DEPOT, list = fuelDepotBaseGrass();
+      return fuelDepotGroup ? list.concat({ minX: F.x - F.bund.hw, maxX: F.x + F.bund.hw, minZ: F.z - F.bund.hd - 12, maxZ: F.z + F.bund.hd }) : list;
+    };
+}
 function buildFuelDepot3D() {
       if (fuelDepotGroup || typeof scene === 'undefined' || !scene || typeof THREE === 'undefined') return fuelDepotGroup;
       const U = 1.6, F = FUEL_DEPOT, g = new THREE.Group();

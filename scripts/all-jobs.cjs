@@ -45,7 +45,7 @@ const one = (page, key, job, cap) => page.evaluate(async ({ key, run, cap, prep 
   const C = window.__clock, r0 = C.real(); let out;
   window.__res = null; if (prep !== 'farm' && prep !== 'farmbare' && prep !== 'la' && !/^walk:|^drive:/.test(key) && !indoorTrip.active && !state.riding) __put(4, -9);
   const t0 = C.now, act = (0, eval)('(async () => (' + run + '))'); act().then(r => { window.__res = { r: r === undefined ? 'undefined' : typeof r === 'string' ? r : JSON.stringify(r) }; }, e => { window.__res = { r: 'ERROR ' + String(e && e.stack || e).slice(0, 220) }; });
-  while (!window.__res && C.now - t0 < cap * 1000 && C.real() - r0 < 700000) await C.go(1000 / 30);
+  while (!window.__res && C.now - t0 < cap * 1000 && C.real() - r0 < Math.max(700000, cap * 600)) await C.go(1000 / 30);
   out = { r: window.__res ? String(window.__res.r).slice(0, 160) : 'still at it', s: Math.round((C.now - t0) / 100) / 10, title: String(state.moodTitle || '').slice(0, 80), says: String(state.speechBubble || '').slice(0, 140), at: [state.botPos.x, state.botPos.z].map(v => +v.toFixed(0)).join(',') };
   let ok = Boolean(window.__res); if (ok) { let fr = null; free(60).then(v => { fr = v; }); while (fr === null) await C.go(1000 / 30); ok = fr; if (!fr) out.after = 'never free again'; } out.free = ok; return out;
 }, { key, run: job.run, cap, prep: job.prep });

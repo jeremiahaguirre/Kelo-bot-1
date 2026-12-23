@@ -385,6 +385,7 @@ function farm2StepSprite(s, dt, now, lv, night) {
       const G = FARM2_GAIT[s.kind] || FARM2_GAIT.dairy, U = FARM_U, big = s.kind !== 'hen';
       if (s.dead || s.boarded) { s.g += (0 - s.g) * Math.min(1, dt * 3); return 0; }
       let moved = 0;
+      if (s.held > Date.now()) { s.g += (0 - s.g) * Math.min(1, dt * 1.5); return 0; }   // (he has her by the halter: she stands for him, farm2Beside)
       s.t -= dt;
       // the next point: along the route first, then the spot it was heading for
       const wp = s.path.length > s.pi ? s.path[s.pi] : null;
@@ -440,8 +441,10 @@ function farm2Separate(list, dt) {
           const d = Math.sqrt(d2), push = Math.min(0.5 * U * dt, (gap - d) * 0.5);
           a.x -= dx / d * push; a.z -= dz / d * push; b.x += dx / d * push; b.z += dz / d * push;
         }
-        const dx = a.x - kx, dz = a.z - kz, d = Math.hypot(dx, dz), room = (ga.gap * 0.5 + 0.45) * U;
-        if (d < room && d > 1e-3) { const push = Math.min(0.8 * U * dt, room - d); a.x += dx / d * push; a.z += dz / d * push; }
+// (from him: by the nearest point of her from tail to muzzle, not by her middle: while he saw to one cow the others put their heads and flanks into him)
+        if (a.held > Date.now() || Math.abs(a.x - kx) > 6 || Math.abs(a.z - kz) > 6) continue;
+        const c = Math.cos(a.h), n = -Math.sin(a.h), L = U * a.sc, B = FARM2_BREEDS[a.kind], u = Math.max(-0.95 * L, Math.min(1.25 * L, (kx - a.x) * c + (kz - a.z) * n)), dx = a.x + c * u - kx, dz = a.z + n * u - kz, d = Math.hypot(dx, dz), room = (B && B.body ? B.body[1] : 0.35) * L + 0.62;
+        if (d < room) { const push = Math.min(0.9 * U * dt, room - d), ux = d > 1e-3 ? dx / d : n, uz = d > 1e-3 ? dz / d : -c; a.x += ux * push; a.z += uz * push; }
       }
     }
 // The animals as bodies in his way (js/solid.js): a cow is four rounds in a row, hips to neck

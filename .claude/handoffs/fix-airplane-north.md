@@ -13,7 +13,8 @@ Branch fix/airplane-north, code at ae17d0e, origin/trial/sixtyfifth merged (35aa
 - Pictures, same camera and hour: fix-airplane-north/shore-red-line.jpg, after-summer-above.jpg, after-line.jpg. The coordinator shows them to Jeremiah.
 
 ## Next: the shore
-1. Tests: full run on ae17d0e not finished yet when this was written (no failure in the log so far); see the next commit.
+1. Tests: full run on ae17d0e, clean checkout: 3254 of 3256. haul-no-jump (a fill in the old water) mended in c03a059, 4 of 4. OPEN:
+   tests/yard-slots.test.js:103, "the spot an old save's third pickup took live". Cause not looked for; perhaps the gravel or boat lane counting as road.
 2. Dark band with a hard edge on the land, upper right of after-summer-above.jpg (1200..1430, 30..220): NOT on trial/sixtyfifth at the same hour,
    but there on 35aad33 (this branch with the first shore), so it came with this branch. Shadow or ground: not found.
 3. Hard edges in the lake, lower right (1410,810 and 900,790): probably the ends of SEA_DEPTH_BOX (js/realism.js, z 42 and x 140), not checked.

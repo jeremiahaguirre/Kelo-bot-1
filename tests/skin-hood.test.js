@@ -20,7 +20,7 @@ describe('the welding hood on his skins', () => {
   });
   it('a tall head sinks a little under a low roof, the same however often he changes his skin there, and is up again outside', () => {
     G.run('globalThis.__low = 0.65; skinRoofOver = () => __low'); const A = G.figure('marshmallow'), y0 = A.R.head.position.y; G.ctx.__R = A.R; const ride = id => { A.R.hat = 1; delete A.R.roofed; G.run(`__R.group && __R.group.updateMatrixWorld(true); for (let i = 0; i < 120; i++) skinUnderRoof(KELO_SKIN_BY_ID['${id}'], __R)`); return A.R.head.position.y; };
-    A.R.group = A.R.group || A.group; const once = ride('marshmallow'); assert.ok(y0 - once > 0.03 && y0 - once < 0.065, `${y0} to ${once}`); for (let i = 0; i < 4; i++) assert.ok(Math.abs(ride('marshmallow') - once) < 1e-3);
+    A.R.group = A.R.group || A.group; const once = ride('marshmallow'); assert.ok(y0 - once > 0.03 && y0 - once < 0.101, `${y0} to ${once}`); for (let i = 0; i < 4; i++) assert.ok(Math.abs(ride('marshmallow') - once) < 1e-3);
     G.run('__low = 9; for (let i = 0; i < 240; i++) skinUnderRoof(KELO_SKIN_BY_ID.marshmallow, __R)'); assert.ok(Math.abs(A.R.head.position.y - y0) < 2e-3); assert.ok(Math.abs(A.R.head.scale.y - 1) < 2e-3);
   });
   it('the new hood is sized where it hangs too, and its knobs sit at his ears; the old one is scaled whole', () => {

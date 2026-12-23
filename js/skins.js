@@ -318,10 +318,10 @@ function skinUnderRoof(skin, R, dt = 1 / 60) {
         R.over = Math.max(0, top * (R.head.userData.tall || R.head.scale.y) - (h - 0.03)); R.topY = top || 1;
       } else if (!low && R.roofed) { if (!R.hooded) R.roofed.forEach(o => { o.visible = true; }); R.roofed = null; }
       const to = R.roofed ? R.over : 0;
-      const H = R.head, U = H.userData; if (to || U.duck) { // his neck sinks into his collar, at most 4 cm, and the rest is a tenth off the height of his head at most (kept with his head, which stays as he changes his skin)
+      const H = R.head, U = H.userData; if (to || U.duck) { // his neck sinks into his collar, at most 6 cm, and the rest is off the height of his head, 15 % at most (only the Lightning Bot, in the lowest cab) (kept with his head, which stays as he changes his skin)
         if (U.neckY === undefined) { U.neckY = H.position.y; U.tall = H.scale.y; U.duck = 0; }
         U.duck += (to - U.duck) * Math.min(1, dt * 6); if (!to && U.duck < 1e-3) U.duck = 0;
-        const sink = Math.min(0.064, U.duck); H.position.y = U.neckY - sink; H.scale.y = U.tall * (1 - Math.min(0.1, (U.duck - sink) / (R.topY || 1)));
+        const sink = Math.min(0.1, U.duck); H.position.y = U.neckY - sink; H.scale.y = U.tall * (1 - Math.min(0.15, (U.duck - sink) / (R.topY || 1)));
       }
       return low;
     }

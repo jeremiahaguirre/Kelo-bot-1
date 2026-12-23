@@ -22,7 +22,7 @@ it('over frames the bridge does the same things in the same order, one between p
   const r = JSON.parse(run(`(() => {
     let on = true, log = []; laExpansionOn = () => on;
     railBridgePreload = () => {}; railBridgeBuild3D = () => log.push('bridge'); railBridgeRemove3D = () => log.push('gone');
-    refreshRoadSurfaces3D = () => log.push('roads'); meadowLaSync = () => log.push('meadow'); siteMeadowTreesLaSync = () => log.push('trees'); siteRefreshValley = b => log.push(JSON.stringify(b));
+    refreshRoadSurfaces3D = () => log.push('roads'); meadowLaSync = () => log.push('meadow'); siteMeadowTreesLaSync = () => log.push('trees'); siteRefreshValley = b => log.push(JSON.stringify(b)); siteRefreshValleySteps = function* (b) { yield; log.push(JSON.stringify(b)); };
     const waits = []; setTimeout = f => { waits.push(f); return 1; };
     railBridgeSync(true); const once = log; log = [];
     railBridgeSync(true, true); const first = log.length; while (waits.length) waits.shift()(); const spread = log; log = [];

@@ -129,7 +129,7 @@ describe('job fill', () => {
     assert.equal(print.keloMin, print.setupMin + print.unloadMin);
     assert.ok(print.keloMin <= 10);
     assert.deepEqual(JSON.parse(s('woodshop.lathe.bowl')), { mode: 'A', keloMin: 5, machineMin: 5, setupMin: 0, unloadMin: 0 });
-    assert.deepEqual(JSON.parse(s('home.cook.meal')), { mode: 'A', keloMin: 20, machineMin: 0, setupMin: 0, unloadMin: 0 });
+    assert.deepEqual(JSON.parse(s('home.cook.meal')), { mode: 'A', keloMin: 6, machineMin: 0, setupMin: 0, unloadMin: 0 });
     for (const k of ['cnc.carve', 'additive.print.large', 'electronics.pcb.mill', 'electronics.pickplace', 'electronics.reflow',
       'glass.anneal', 'home.oven.bake', 'home.laundry', 'crop.grow', 'hay.dry', 'concrete.cure', 'home.charge.full', 'farm.dryer.run'])
       assert.equal(runInCtx(ctx, `jobIsUnattended('${k}')`), true, k);

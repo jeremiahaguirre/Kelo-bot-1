@@ -4,7 +4,9 @@
 const path = require('path'), fs = require('fs'), { serve, boot } = require('./perf-lib.cjs');
 const [SITE, OUT, LEVEL = 'high', HOUR = '12.5', NAMES = 'hall,lifts,elec,elecbench,wood,woodb,metal'] = process.argv.slice(2);
 // name: [area to start in, x, z (null: the area's own start), yaw, pitch]
-const VIEWS = { hall: ['hall', 94, -131, Math.PI, 0.12], lifts: ['hall', 94, -127, 2.0, 0.12], elec: ['f2', 52, -5, 2.4, 0.2], elecbench: ['f2', 53.5, -9.5, 0.9, 0.2], wood: ['n3', 39, -46, -2.2, 0.25], woodb: ['n3', 40, -52, -1.9, 0.25], metal: ['wing', 57, -23.5, 0.8, 0.2], wing: ['wing'], north1: ['n1'], north4: ['n4'] };
+const VIEWS = { hall: ['hall', 94, -131, Math.PI, 0.12], lifts: ['hall', 94, -127, 2.0, 0.12], elec: ['f2', 52, -5, 2.4, 0.2], elecbench: ['f2', 53.5, -9.5, 0.9, 0.2], wood: ['n3', 39, -46, -2.2, 0.25], woodb: ['n3', 40, -52, -1.9, 0.25], metal: ['wing', 57, -23.5, 0.8, 0.2], wing: ['wing'], north1: ['n1'], north4: ['n4'],
+  // (a crane: the area, then what it is called in the game, and where he stands from it: x, z, pitch)
+  njib: ['n1', 'njib', 3.6, 4.4, -0.2], wjib: ['wing', 'wjib', 3.4, 2.6, -0.2] };
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const srv = await serve(path.resolve(SITE)), { browser, page, errors } = await boot(srv, { level: LEVEL, nodraw: true, settle: 1500, width: +(process.env.W || 800), height: +(process.env.H || 450), seed: 7 });
@@ -16,6 +18,7 @@ const VIEWS = { hall: ['hall', 94, -131, Math.PI, 0.12], lifts: ['hall', 94, -12
   }, +HOUR);
   for (const name of NAMES.split(',')) {
     const r = await page.evaluate(async ([area, x, z, yaw, pitch]) => {
+      if (typeof x === 'string') { const c = x === 'njib' ? { x: NORTH_BUILDING.x + NORTH_JIB.x, z: NORTH_BUILDING.z + NORTH_JIB.z } : { x: WELD_STUDIO.x + WELD_CRANE.x, z: WELD_STUDIO.z + WELD_CRANE.z }, dx = z, dz = yaw; x = c.x + dx; z = c.z + dz; yaw = Math.atan2(-dx, -dz); }
       const starts = svGeo().starts, key = starts[area] ? area : Object.keys(starts).find(k => k.endsWith(area.slice(-1)) && /^n/.test(k)); if (!key) return { none: Object.keys(starts) };
       if (shopVisit.on) shopVisitExit(false); shopVisitStart(key); if (area === 'hall') { hallMachinesBuild(); wnShowInsides(true); }
       const v = shopVisit; if (x !== undefined) Object.assign(v, { x, z, yaw, pitch });

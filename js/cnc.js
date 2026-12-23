@@ -915,6 +915,13 @@ function routerPlan(def, job) {
       // false: the job does not start. The heavy part goes onto the pallet at the P/D at the end, as for any job.
       const pd = typeof wsHeavyPD === 'function' ? wsHeavyPD(key) : null;
       if (pd && typeof forkliftSheetToBed === 'function') {
+        // (after a reload: the sheet this job has used lies on the bed, js/machines.js runMachineJob)
+        plan.goOn = spent => {
+          const m = spent.has(mdf ? 'mdf' : 'plywood') && typeof workshopModel === 'function' ? workshopModel(key) : null, w = workshopState();
+          if (!m) return false;
+          if (!routerBedNoted(key)) { if (!w.bedSheets || typeof w.bedSheets !== 'object') w.bedSheets = {}; w.bedSheets[key] = { mdf: Boolean(mdf), x: 0, z: 0 }; }
+          return routerBedRestore(key, m);
+        };
         plan.afterLift = async () => {
           const m = typeof workshopModel === 'function' ? workshopModel(key) : null;
           if (!m) return false;

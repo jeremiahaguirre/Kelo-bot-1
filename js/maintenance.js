@@ -491,11 +491,21 @@ async function maintCarryToShop(v, names) {
       maintNote('parts-in-shop', { id: v && v.id, parts: names, at: to && to.name, botAt: [+state.botPos.x.toFixed(1), +state.botPos.z.toFixed(1)] });
       if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
     }
+// Used up: this machine's parts leave the ledger, and its list is done with. Called as the job is booked (the garage plans' finish),
+// so also for one gone on with after a reload: that one kept its parts
+// (the list is found before the parts come off, and is not synced: a sync then would ask for them again)
+function maintPartsUsed(v, service) {
+      if (!v || !service) return;
+      const req = maintFindList(v, service);
+      maintServiceLines(v, service).forEach(l => { const L = maintLedgerOf(l.key); L.owned = Math.max(0, L.owned - l.qty); });
+      if (req) req.used = true;
+      maintNote('parts-used', { id: v.id, service });
+    }
 // A garage job needs this machine's own parts in the shop; until then he sends the list and waits
 if (typeof runMachineJob === 'function') {
   const maintBaseRunJob = runMachineJob;
-  runMachineJob = async function (key, job = {}, originLabel) {
-      if (key === 'garage') {
+  runMachineJob = async function (key, job = {}, originLabel, again = null) {
+      if (key === 'garage' && !(again && again.at >= 0)) {   // (gone on with after a reload, begun: its parts are at the machine)
         const v = job.vehicle || (typeof garageVehicles === 'function' ? garageVehicles()[0] : null);
         const service = typeof garageServiceFor === 'function' ? garageServiceFor(job) : job.service;
         // (parts still in his care, a carry that did not get there: carried to the shop now)
@@ -516,13 +526,8 @@ if (typeof runMachineJob === 'function') {
           try { towed = await maintTowIn(v, service); } finally { state.isPracticing = false; }
           if (towed !== 'towed') return towed === 'no-tow' ? 'no-tow' : false;
         }
-        const r = await maintBaseRunJob(key, job, originLabel);
-        // used up: this machine's parts leave the ledger, and its list is done with
-        // (the list is found before the parts come off, and is not synced: a sync then would ask for them again)
-        if (r === true && v && service) { const req = maintFindList(v, service); maintServiceLines(v, service).forEach(l => { const L = maintLedgerOf(l.key); L.owned = Math.max(0, L.owned - l.qty); }); if (req) req.used = true; maintNote('parts-used', { id: v.id, service }); }
-        return r;
       }
-      return maintBaseRunJob(key, job, originLabel);
+      return maintBaseRunJob(key, job, originLabel, again);
     };
 }
 // (the garage's generic oil and filter give way to the machine's own; gloves and the rest stay)

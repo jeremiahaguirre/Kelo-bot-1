@@ -465,6 +465,22 @@ function wsUV(geo, tile) {
       return geo;
     }
 
+// The panels' boxes as one shape, a little thinner than they are (so their own faces are not in their shade)
+function mergeDeckShade(list) {
+      const pos = [], idx = [];
+      list.forEach(m => {
+        const p = m.geometry.attributes.position, i = m.geometry.index, n = pos.length / 3;
+        m.geometry.computeBoundingBox();
+        const top = m.geometry.boundingBox.max.y;
+        for (let k = 0; k < p.count; k++) pos.push(p.getX(k) + m.position.x, (p.getY(k) >= top - 1e-4 ? p.getY(k) - 0.08 : p.getY(k)) + m.position.y, p.getZ(k) + m.position.z);
+        for (let k = 0; k < i.count; k++) idx.push(n + i.getX(k));
+      });
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setIndex(idx);
+      return g;
+    }
+
 function wsPanel(parent, w, h, d, mat, x, y, z, tile = 2.4) {
       const geo = wsUV(new THREE.BoxGeometry(w, h, d), tile);
       const m = new THREE.Mesh(geo, mat);
@@ -923,6 +939,15 @@ function buildWorkshop3D() {
       const d3c = wsPanel(wsGroup, WS_IN.x - liftX0, 0.3, liftZ0 + WS_IN.z, deck3Mat, (liftX0 + WS_IN.x) / 2, WS_F3 - 0.3, (liftZ0 - WS_IN.z) / 2, 3.2);
       wsDeck3Meshes = [d3a, d3b, d3c];
       wsDeck3Meshes.forEach(m => { m.castShadow = false; if (typeof cutawayRoofMeshes !== 'undefined') cutawayRoofMeshes.push(m); });
+      // The decks' shade is a thing of its own, never seen: the decks over him are hidden while he works below, and with them went their
+      // shadow. The sun came in at the high windows of floor 3 and down on the machines of floor 1
+      {
+        const shade = new THREE.Mesh(mergeDeckShade([...wsDeckMeshes, ...wsDeck3Meshes]), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
+        shade.name = 'deck shade'; shade.castShadow = true; Object.assign(shade.userData, { castLocked: true, solidPass: 'only a shadow' });
+        [...wsDeckMeshes, ...wsDeck3Meshes].forEach(m => { m.userData.castLocked = true; });
+        wsGroup.add(shade);
+        wsGroup.userData.deckShade = shade;
+      }
       mmBox(wsGroup, D - 0.3, 0.5, 0.3, mmMat('navy'), 0, WS_F3 - 0.8, 0, { ry: Math.PI / 2 });
       [-6.0, -2.0, 2.0, 6.0].forEach(z => [-3.95, liftX0 - 0.1].forEach(x => mmBox(wsGroup, 0.22, WS_F3 - WS_F2 - 0.4, 0.22, mmMat('navy'), x, WS_F2, z)));
       const rail3 = (x0, z0, x1, z1) => {
@@ -1102,7 +1127,7 @@ function buildWorkshop3D() {
       buildWorkshopWing3D({ cladding, cladDark, plinth, floorMat, doorMat, trim, glassMat, roofMat, lensMat });
 
       wsMergeStatic(wsGroup, new Set([...wsFrontFade, ...wsDeckMeshes, ...wsDeck3Meshes, ...(typeof cutawayRoofMeshes !== 'undefined' ? cutawayRoofMeshes : [])]),
-        [wsLift, crane, rem10.holder, ...ventGroups, exhaustPuffs, ...Object.values(doors), ...Object.values(WORKSHOP_STATIONS).map(st => st.group).filter(Boolean), wsGroup.userData.ram]);
+        [wsLift, crane, rem10.holder, wsGroup.userData.deckShade, ...ventGroups, exhaustPuffs, ...Object.values(doors), ...Object.values(WORKSHOP_STATIONS).map(st => st.group).filter(Boolean), wsGroup.userData.ram]);
       wsFloor1 = mmGroup(wsGroup, 0, WS_F1, 0);
       wsFloor2 = mmGroup(wsGroup, 0, WS_F2, 0);
       wsFloor3 = mmGroup(wsGroup, 0, WS_F3, 0);
@@ -2598,6 +2623,9 @@ function goIntoWorkshop(plan) {
       return run;
     }
 
+// Where the work light hangs: over the machine, a little to his side (nearer the wall it burnt a white spot into the wall, nearer him one on his head)
+function wsTaskLampSpot(at, stand) { return stand ? { x: at.x + (stand.x - at.x) * 0.2, z: at.z + (stand.z - at.z) * 0.2 } : at; }
+
 async function runWorkshopVisit(plan) {
       if (!wsGroup) buildWorkshop3D();
       const site = workshopSite();
@@ -2699,7 +2727,8 @@ async function runWorkshopVisit(plan) {
           }
           const spotPos = def && def.at ? def.at : stand;
           if (spotPos) {
-            taskLight.position.set(spotPos.x, wsFloorY(floor) + 2.4, spotPos.z);
+            const q = wsTaskLampSpot(spotPos, stand);
+            taskLight.position.set(q.x, wsFloorY(floor) + 2.6, q.z);
             taskLight.intensity = state.roofCutaway ? 1.8 : 3.2;
           }
           const model = def ? workshopModel(def.key) : null;

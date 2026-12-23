@@ -4,7 +4,7 @@
 // HOUR=10,14,20,23 the hours, LEVEL=high|fast|balanced, DAY=200 the day of the year, SIZE=640x360, EYE=0 only the follow camera, ALL=1 keeps every picture,
 // CAM=x,y,z,tx,ty,tz also from a fixed place (building's own units), WHY=1 the cause for every marked one, MIN=0.004 the least burnt part, % of the picture, PRE=<js> run in the page first.
 // SPOTS=name:x:z:yaw,... he stands there in the open instead (world units; yaw degrees), PLAY=<part>: a part of scripts/solid-parts.cjs played, looked at every EVERY=2 s (FROM, TO).
-// Out: marks.json, marks.txt and a picture of each marked one. Marked: brighter than the game's own glow threshold (js/lighting.js bloom.threshold), him left out.
+// Out: marks.json, marks.txt and a picture of each marked one. Marked: brighter than the game's own glow threshold (js/lighting.js bloom.threshold), his own small glints left out.
 const { chromium } = require('playwright'), path = require('path'), fs = require('fs'); const { serve } = require('./perf-lib.cjs'), { CLOCK } = require('./solid-check.cjs');
 const [SITE, OUT, WHICH = 'all'] = process.argv.slice(2), E = process.env, [W, H] = (E.SIZE || '640x360').split('x').map(Number);
 // In the page: looks at the picture just drawn. Returns the burnt pieces, biggest first
@@ -63,7 +63,7 @@ const PAGE = () => {
     const look = async (name, set, fresh = !set) => {   // (twice where the light is new: the game picks what throws a shadow by the shadow camera of the frame before, js/chunks.js)
       const a = camera.aspect; camera.aspect = W / H; camera.updateProjectionMatrix(); const keep = set ? [camera.position.clone(), camera.quaternion.clone(), camera.fov, keloGroup.visible] : null; if (set) { set(); camera.updateProjectionMatrix(); camera.updateMatrixWorld(true); }
       const t0 = C.real(); if (fresh) __shade(); times.shadow += C.real() - t0; let b = __burnt(__hdr(W, H, fresh), W, H, 3.2).filter(q => 100 * q.n / W / H >= min); seen++; times.look += C.real() - t0;
-      const t1 = C.real(), mine = []; for (const p of b.slice(0, 5)) { p.what = __what(p.at[0], p.at[1], W, H); if (!/ Kelo-1/.test(p.what)) mine.push(p); } times.what += C.real() - t1; b = mine;
+      const t1 = C.real(), mine = []; for (const p of b.slice(0, 5)) { p.what = __what(p.at[0], p.at[1], W, H); if (/ Kelo-1/.test(p.what)) { if (100 * p.n / W / H < 0.02) continue; p.what = 'HIM ' + p.what; } mine.push(p); } times.what += C.real() - t1; b = mine;
       if (b.length || all) { renderer.setRenderTarget(null); const S = renderer.shadowMap; S.autoUpdate = false; world(); S.autoUpdate = true; __grab(W, H); await __save(name, __jpg()); }
       if (b.length) { const t2 = C.real(); for (const p of b.slice(0, 2)) await __mark({ name, pct: +(100 * p.n / W / H).toFixed(3), top: p.top, at: p.at, box: p.box, what: p.what, cause: why ? __cause(W, H, p) : '' }); times.cause += C.real() - t2; }
       if (set) { camera.position.copy(keep[0]); camera.quaternion.copy(keep[1]); camera.fov = keep[2]; keloGroup.visible = keep[3]; } camera.aspect = a; camera.updateProjectionMatrix(); camera.updateMatrixWorld(true);
@@ -91,7 +91,7 @@ const PAGE = () => {
           workshopTrip.active = !d.building; if (!d.building) { workshopTrip.floor = d.floor; roofs.forEach(r => wsSetOpacity(r, .1)); wsSetFrontFade(.12); wsSetDecksFor(d.floor); wsShowFloor1(true); wsBuildQueued(Infinity); } }
         workshopTrip.stop = { key: k, i: 0, n: 1, t0: performance.now() };
         if (d.building === 'north') { northMachineModel(k); const big = d.size && d.size.d > 4, sx = big ? Math.sin(d.at.ry || 0) : 0, sz = big ? Math.cos(d.at.ry || 0) : 0; const at = window.__lampAt ? window.__lampAt(k, d, st) : big ? { x: st.x + sx * 2.2, z: st.z + sz * 2.2 } : d.at; wnLampAt(d.floor, at); } else if (d.building === 'hall') hallMachineModel(k); else workshopModel(k);
-        task.intensity = d.building ? 0 : state.roofCutaway ? 1.8 : 3.2; task.position.set(d.at.x, wsFloorY(d.floor) + 2.4, d.at.z);
+        task.intensity = d.building ? 0 : state.roofCutaway ? 1.8 : 3.2; if (typeof wsTaskLampSpot === 'function') { const w = wsTaskLampSpot(d.at, st); task.position.set(w.x, wsFloorY(d.floor) + 2.6, w.z); } else task.position.set(d.at.x, wsFloorY(d.floor) + 2.4, d.at.z);
         { const t = C.real(); await settle(); times.settle += C.real() - t; } was = P;
         console.log('LC . ' + P + ' ' + k + ' ' + Math.round((C.real() - r0) / 1000) + ' s ' + JSON.stringify(Object.fromEntries(Object.entries(times).map(q => [q[0], Math.round(q[1] / 1000)]))));
         for (hour of hours) { { const t = C.real(); light(); wsUpdateLighting(); await go(4); times.light += C.real() - t; } await views(`${P} ${k} ${hour}h`, { x: q.x, y: q.y + (d.size ? Math.min(1.6, d.size.h / 2) : 1), z: q.z }); }

@@ -182,8 +182,16 @@ async function farmUnboard(v) {
       if (typeof vehClimbOut === 'function') await vehClimbOut(v); else state.botPos = boardingSpot(v);
       state.targetPos = { ...state.botPos };
     }
+// From the yard north of the town out to the east farm: down to Farm Road first and out along it. Straight there the bulldozer ran into the corner of
+// Workshop north, then into the plants, and no new farm got past its first day (2026-12-23). The places on the way, or none
+function farmRoadWay(from, to) {
+      const S = farmSite(), L = S && S.id !== 'west' && farmLanePoints()[0];
+      if (!L || typeof pathOffGrid !== 'function' || to.x < L[0] - 1 || from.x > PATH_MAX_X + 20 || !pathOffGrid(from)) return [];
+      return [{ x: PATH_MAX_X - 8, z: L[1] }, { x: L[0], z: L[1] }];
+    }
 async function farmDrive(v, target, speedK = 1, ms = 300000) {
       if (!(await farmBoard(v))) return false;
+      for (const q of farmRoadWay(state.botPos, target)) if (!(await farmDrive(v, q, speedK, ms)) || state.riding !== v.id) return false;
       const type = vehicleTypeFor(v.name);
       state.ridingSpeed = type.speed * speedK * Math.min(3, farmFastK());
       const from = { ...state.botPos };
@@ -436,7 +444,7 @@ const FARM_DRIVE_IN = { disc: [[32.75, 28], [32.75, 46]] };
 async function farmDriveInWay(me, key, goal) {
       let at = null, path = [];
       for (const [xm, dm] of FARM_DRIVE_IN[key]) {
-        const p = farmWorld(xm, dm), leg = await farmRoundWay(me, p, Math.PI, 'nose', at, FARM_ROUND_FINE);
+        const p = farmWorld(xm, dm), leg = (await farmRoundWay(me, p, Math.PI, 'nose', at)) || await farmRoundWay(me, p, Math.PI, 'nose', at, FARM_ROUND_FINE);
         if (!leg) return null;
         path = path.concat(path.length ? leg.slice(1) : leg); at = { ...p, h: Math.PI };
       }

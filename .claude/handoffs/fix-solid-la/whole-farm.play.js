@@ -6,13 +6,15 @@ const know = () => { for (const v of state.vehicles) { const k = (knowHowRule(v.
 const answer = async () => { let n = 0; for (const r of (state.requestsToUser || []).filter(q => q.category === 'joblist' && !q.declined)) { const L = r.lines.filter(l => (r.farm ? farmLineGot(l) : rwLineGot(l)) < l.qty); if (!L.length || !r.farm) continue; n += L.length; await farmOpenKit({ jobKit: { reqId: r.id, lines: L.map(l => [l.id, l.qty - farmLineGot(l)]) }, from: 'curiousWanderer', name: r.title, note: '', emoji: '📦', time: 'now' }, r); }
   if (typeof farmToHaul === 'function') { const H = farmToHaul(); for (const k in H) { farmAdd(k, H[k]); delete H[k]; } } know(); return n; };
 let t = farmStartGoal('test'); let last = ''; const miss = [];
+let on = true; (async () => { let n = 0, p = null; while (on) { await wait(60000); const q = { ...state.botPos }; tell('  he ' + q.x.toFixed(0) + ',' + q.z.toFixed(0) + ' > ' + state.targetPos.x.toFixed(0) + ',' + state.targetPos.z.toFixed(0) + ' ' + (state.riding ? (state.vehicles.find(v => v.id === state.riding) || {}).name : 'foot') + ' ' + state.moodTitle + ' ' + JSON.stringify(F.land)); } })();
 await step('the whole farm', () => own(async () => {
   for (let tries = 0, i = 0; i < 900; i++) { t = agendaGet('farm:main') || t; if (agendaClosed(t)) break; const key = FARM_PLAN[t.step][0]; if (key !== last) { tries = 0; last = key; tell('> ' + key); }
     state.isBusy = state.isBuilding = state.isPracticing = state.isSleeping = false; state.health = state.fullness = 100; if (state.energy !== undefined) state.energy = 100; for (const b of Object.values(F.buildings || {})) if (b.stage === 'curing' && b.pouredAt) b.pouredAt -= 40 * 86400000;
     for (const p of state.concretePours || []) if (p.pouredAt) p.pouredAt -= 40 * 86400000;
-    const a = Date.now(); let r; try { r = await farmRunPlan(t); } catch (e) { r = 'ERR ' + String(e.stack).slice(0, 300); } const w = t.wait || t.waiting, s = JSON.stringify(r) + (w ? ' ' + JSON.stringify(w).slice(0, 140) : ''); const got = await answer();
+    for (let q = 0; q < 900 && farmBusy; q++) { if (q % 60 === 0) tell('he is at ' + farmBusy + ', ' + state.moodTitle); await wait(1000); }
+    state.isBusy = state.isPracticing = false; const a = Date.now(); let r; try { r = await farmRunPlan(t); } catch (e) { r = 'ERR ' + String(e.stack).slice(0, 300); } const w = t.wait || t.waiting, s = JSON.stringify(r) + (w ? ' ' + JSON.stringify(w).slice(0, 140) : ''); const got = await answer();
     const done = FARM_PLAN[t.step] && FARM_PLAN[t.step][0] !== key; tries++; if (!done || tries > 1 || Date.now() - a > 60000) tell(key + ' ' + s + ' ' + ((Date.now() - a) / 1000).toFixed(0) + ' s' + (got ? ', kit ' + got : ''));
-    if (r === false) { for (let q = 0; q < 200 && (farmStrayVehicle() || state.riding || state.isBusy); q++) await wait(1000); await wait(3000); }
+    if (r === false) { tell('not now: ' + ['isBusy', 'isBuilding', 'isPracticing', 'isSleeping', 'isCollectingMail'].filter(k => state[k]).join() + ' farmBusy ' + farmBusy); await wait(4000); }
     if (!done && tries > 25) { miss.push(key); tell('GIVEN UP ' + key); return 'stuck at ' + key; }
     if (t.status === 'waiting') t.status = 'active'; if (w) { t.wait = t.waiting = null; } await wait(300); }
   return 'plan over, step ' + t.step + '/' + FARM_PLAN.length + ' ' + t.status + ', buildings ' + Object.values(F.buildings).filter(b => b.stage === 'done').length + ', vehicles ' + state.vehicles.length; }), 60000000);

@@ -218,7 +218,9 @@ function keloApplyIK(t, dt, ctx) {
       const swimActive = typeof keloSwimState === 'function' && keloSwimState().active;
       let want = 0;
       if (!swimActive && !skating && !ctx.riding && !ctx.resting && tilt < 0.08 && state.microPose !== 'collapsed') {
-        if (footMode) want = 1;
+        // (getting up off a high seat, his bed, his feet hang free until they come near the floor: he was pulled down to it)
+        const rising = typeof keloClip !== 'undefined' && keloClip.cur && keloClip.cur.phase === 'out' && keloClip.cur.A.hold && keloClip.root && keloClip.root.k > 0.1;
+        if (footMode && !rising) want = 1;
         else if (near('L') && near('R')) want = 1;
       }
       // in the air (a jump, js/motion.js) his legs are his own: the feet leave the ground and meet it again as drawn

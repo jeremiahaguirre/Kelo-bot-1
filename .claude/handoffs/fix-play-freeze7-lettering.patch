@@ -1,0 +1,59 @@
+diff --git a/js/picturebatch.js b/js/picturebatch.js
+index ed60ea73..f24e3273 100644
+--- a/js/picturebatch.js
++++ b/js/picturebatch.js
+@@ -28,8 +28,11 @@ class KeloPictureBatchLayers extends THREE.Layers {
+ }
+ 
+ const pictureBatchNames = new Set(['position', 'normal', 'uv', 'uv1', 'uv2', 'color']);
++// Words painted on a floor (js/signs.js floorWords): the only see-through thing that is joined. Paint lies on the floor and hides nothing,
++// so all of it can be drawn before everything else that is see-through (glass, smoke, water are always in front of it)
++function pictureBatchPaint(m) { return m.name === 'floorPaint' && !m.depthWrite && m.opacity === 1; }
+ function pictureBatchMaterial(m) {
+-      return Boolean(m) && !Array.isArray(m) && m.visible && !m.transparent && !(m.transmission > 0) && !m.wireframe && (m.onBeforeCompile === chunkDefaultBeforeCompile || (typeof floorJoins === 'function' && floorJoins(m)));
++      return Boolean(m) && !Array.isArray(m) && m.visible && (!m.transparent || pictureBatchPaint(m)) && !(m.transmission > 0) && !m.wireframe && (m.onBeforeCompile === chunkDefaultBeforeCompile || (typeof floorJoins === 'function' && floorJoins(m)));
+     }
+ function pictureBatchCan(o, c, now) {
+       if (!o.isMesh || o.isInstancedMesh || o.isBatchedMesh || o.isSkinnedMesh || o.morphTargetInfluences || o.renderOrder !== 0 || !o.frustumCulled || o.layers.twin) return false;
+@@ -103,7 +106,7 @@ function picturePlainHolds(m, n) {
+ 
+ function pictureBatchSame(r) {
+       const o = r.mesh, g = o.geometry, m = r.mat;
+-      if (o.material !== m || g !== r.geo || g.index !== r.index || (r.index && r.index.version !== r.indexVersion) || !m.visible || m.transparent) return false;
++      if (o.material !== m || g !== r.geo || g.index !== r.index || (r.index && r.index.version !== r.indexVersion) || !m.visible || (m.transparent && !pictureBatchPaint(m))) return false;
+       if (o.receiveShadow !== r.receive || o.renderOrder !== 0 || o.onBeforeRender !== chunkDefaultBeforeRender) return false;
+       if (r.plain !== null && !picturePlainHolds(m, r.plain)) return false;
+       const at = r.attrs, ver = r.versions;
+@@ -248,6 +251,7 @@ function* pictureBatchSteps(c, now) {
+         mesh.updateMatrix();
+         mesh.matrixAutoUpdate = false;
+         mesh.receiveShadow = first.receiveShadow;
++        if (first.material.transparent) mesh.renderOrder = -1;   // (pictureBatchPaint)
+         mesh.userData.castLocked = mesh.userData.noShadow = true; // its shadow comes from js/shadowbatch.js or the parts
+         mesh.raycast = () => {};
+         mesh.layers = new KeloPictureBatchLayers(b);
+diff --git a/tests/picture-batch.test.js b/tests/picture-batch.test.js
+index 280bfa34..21364db5 100644
+--- a/tests/picture-batch.test.js
++++ b/tests/picture-batch.test.js
+@@ -187,6 +187,20 @@ describe('joined pictures', () => {
+   };
+   it('what is hidden with its group is joined before it shows', () => floor(g => { g.visible = false; }, g => { g.visible = true; }));
+   it('what is on the layer nothing draws is joined before it shows', () => floor(g => g.traverse(o => o.layers.set(1)), g => g.traverse(o => o.layers.set(0))));
++  it('words painted on a floor are joined, drawn before other see-through things; glass is not joined', () => {
++    const paint = new THREE.MeshStandardMaterial({ map: new THREE.Texture(), transparent: true, depthWrite: false }), glass = new THREE.MeshStandardMaterial({ transparent: true, depthWrite: false, opacity: 0.4 });
++    paint.name = 'floorPaint';
++    const add = (m, i) => { const o = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.26), m); o.position.set(4 + i * 2, 0.01, 9); o.rotation.x = -Math.PI / 2; o.receiveShadow = true; w.scene.add(o); return o; };
++    const words = Array.from({ length: 13 }, (_, i) => add(paint, i * 0.5)), panes = [0, 1, 2, 3].map(i => add(glass, i));
++    w.scene.updateMatrixWorld(); join();
++    const b = words[0].layers.picturePart && words[0].layers.picturePart.batch;
++    assert.ok(b && words.every(o => o.layers.picturePart.batch === b), 'the thirteen words are one shape');
++    assert.equal(b.mesh.material, paint); assert.equal(b.mesh.renderOrder, -1);
++    assert.ok(panes.every(o => !o.layers.picturePart), 'glass draws itself');
++    same(w, 'as they were');
++    words[1].position.x += 1; same(w, 'one moved'); words[2].visible = false; same(w, 'one hidden');
++    paint.opacity = 0.5; same(w, 'fading: each by itself again');
++  });
+   it('something added after the joined shapes in the scene still casts', () => {
+     const m = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), new THREE.MeshStandardMaterial()); m.castShadow = true; w.scene.add(m); same(w, 'new object');
+   });

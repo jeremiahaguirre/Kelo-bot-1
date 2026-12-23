@@ -5,7 +5,7 @@
 // real built north building, every frame of every jib motion:
 //   - he takes the remote at the pillar first and has it in his hands for every motion; he walks to the skid to sling
 //     the casting, and to the machine to unhook it; the remote is back in its holder at the end and the jib parked;
-//   - the gantry is parked at the back of its rails before the load goes over the table;
+//   - the gantry is parked at the far end of its rails before the load goes over the table;
 //   - the hook and the load are never inside the GM-2-5AX's parts other than the table (and what is under it), nor in
 //     another machine or the jib's pillar, and nothing reaches deck 2;
 //   - the casting set down is exactly the block then drawn on the table (nothing appears, nothing jumps).
@@ -28,7 +28,7 @@ describe('the Clamping step: the casting onto the GM-2-5AX table with the jib', 
       state.workshop.pallets = [{ what: 'big casting for the gantry mill', x: sk.position.x, z: sk.position.z, ry: sk.rotation.y, floor: 1 }];
       let casting = null; sk.traverse(o => { if (o.name === 'casting') casting = o; });
       const tableShownBefore = u.work.visible;
-      u.gantry.position.z = 0.4;   // (left over the table: it must be parked first)
+      u.gantry.position.x = 0.4;   // (left over the table: it must be parked first)
       // what the load must stay out of: the GM-2-5AX's parts standing above the table top (the table, the rails and
       // the foundation are under it), the other machines on floor 1, the jib's pillar; deck 2's underside
       const tableTop = new THREE.Box3().setFromObject(u.work.children[0]).min.y;
@@ -48,7 +48,7 @@ describe('the Clamping step: the casting onto the GM-2-5AX table with the jib', 
       const check = () => {
         frames++;
         if (rig.operator !== 'kelo') bad.push('the jib moved without the remote in his hands');
-        if (gantryAtMove === null) { gantryAtMove = u.gantry.position.z; measureSolids(); }
+        if (gantryAtMove === null) { gantryAtMove = u.gantry.position.x; measureSolids(); }
         rig.root.updateMatrixWorld(true);
         const hook = new THREE.Box3(); rig.hook.traverse(o => { if (o.isMesh && o.visible && o !== casting && !(casting && casting.getObjectById(o.id))) hook.union(new THREE.Box3().setFromObject(o)); });
         const parts = [['the hook', hook]];
@@ -73,7 +73,7 @@ describe('the Clamping step: the casting onto the GM-2-5AX table with the jib', 
       const work = new THREE.Box3().setFromObject(u.work.children[0]);
       const box = b => b && [b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z].map(v => +v.toFixed(4));
       return JSON.stringify({ ok, log, bad: [...new Set(bad)], frames, tableShownBefore, shown: u.work.visible, gmTable: workshopState().gmTable,
-        landed: box(lastLoad), work: box(work), castingGone: !casting.parent, gantryAtMove, gantryHome: -u.len / 2 + 0.7,
+        landed: box(lastLoad), work: box(work), castingGone: !casting.parent, gantryAtMove, gantryHome: u.home,
         operator: rig.operator, parked: rig.remote.parked.visible, pose: rig.pose, park: rig.park, stand: rig.remote.stand, empty: state.workshop.pallets[0].empty,
         skidLeft: Boolean(sk.parent) });
     })()`));
@@ -83,7 +83,7 @@ describe('the Clamping step: the casting onto the GM-2-5AX table with the jib', 
     assert.equal(r.tableShownBefore, false, 'no casting drawn on the table before it is set there');
     assert.ok(r.shown && r.gmTable === 'casting' && r.castingGone, 'the casting is the one on the table now');
     r.landed.forEach((v, i) => assert.ok(Math.abs(v - r.work[i]) < 0.01, `set down where the table's block is drawn: ${r.landed} vs ${r.work}`));
-    assert.ok(Math.abs(r.gantryAtMove - r.gantryHome) < 1e-6, 'the gantry parked at the back before the jib moved');
+    assert.ok(Math.abs(r.gantryAtMove - r.gantryHome) < 1e-6, 'the gantry parked at the far end before the jib moved');
     const walks = r.log.filter(l => l[0] === 'walk');
     assert.deepEqual(walks[0].slice(1, 3), [r.stand.x, r.stand.z].map(v => +v.toFixed(2)), 'first to the remote');
     assert.equal(walks[0][3], null, 'remote still in its holder as he walks up');

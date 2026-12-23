@@ -1529,7 +1529,7 @@ haasDef({
 registerWorkshopMachine({
   key: 'taurus', name: 'Waldrich Coburg Taurus', short: 'Taurus gantry mill', kind: 'cnc', floor: 1, at: { x: -5.9, z: -2.3, ry: 0 }, size: { w: 3.6, h: 4.6, d: 7.8 }, color: 0x6b7f93,
   emoji: '🏗️', skill: 'Gantry milling on the Taurus', stand: { x: -5.0, z: 1.95 }, mill: true,
-  model: () => taurusModel(7.4),
+  model: () => taurusModel(),
   standOff: 0.17,   // (between it and the casting on its skid at P/D A1 there are 0.95 units: he stands in the middle of that)
   wiki: ['Milling (machining)', 'Gantry crane'], words: [/taurus|waldrich|coburg|gantry mill/i],
   learned: 'The Waldrich Coburg Taurus is a travelling-gantry milling machine for huge parts: ship propellers, turbine housings, aircraft spars. The work is fixtured on a long floor table, the bridge moves over it, and big face mills take heavy cuts under flood coolant.',
@@ -1552,25 +1552,31 @@ registerWorkshopMachine({
           useWorkshopSupply('bigCasting', 1, 'Taurus job');
           useWorkshopSupply('faceMill', 1, 'Taurus job');
           useWorkshopSupply('coolant', 1, 'Taurus job');
-          const gz = u.gantry.position.z;   // (from where it stands parked)
-          await machineStep(ctx, 'Homing the gantry, probing the casting', 2000, k => { u.gantry.position.z = gz + (-u.len / 2 + 1.2 - gz) * Math.min(1, k * 2) + Math.sin(k * Math.PI) * 1.0; });
+          // (from where it stands parked: out over the casting, a touch of the probe at each end, and up again)
+          const C = u.cut, xs = C.x0 + C.off, xe = C.x1 + C.off, up = C.y, ease = q => q * q * (3 - 2 * q), g0 = u.gantry.position.x + C.off;
+          await machineStep(ctx, 'Homing the gantry, probing the casting', 3000, k => {
+            const q = Math.min(1, k * 4), at = k < 0.25 ? g0 + (xs + 0.1 - g0) * ease(q) : xs + 0.1 + (xe - xs - 0.2) * ease(Math.min(1, Math.max(0, (k - 0.5) * 4)));
+            const dip = Math.max(0, Math.sin((k - 0.25) * 4 * Math.PI)) * (k < 0.5 || k > 0.75 ? 1 : 0);
+            gmToolAt(u, at, up + (C.top + 0.02 - up) * dip, C.z);
+          });
           mmSetTower(u.tower, 'run');
-          const work = u.work;
+          const LEAD = 0.125, work = u.work, from = { x: u.gantry.position.x + C.off };
           await machineStep(ctx, `Milling ${wsWhat(name)}`, 10000, (k, t) => {
-            const pass = Math.floor(k * 6), pk = k * 6 - pass;
-            u.gantry.position.z = -1.4 + (pass % 2 ? 1 - pk : pk) * 3.2;
-            u.slide.position.x = -0.45 + pass * 0.18;
-            u.ram.position.y = -0.2 - 0.15;
+            // (the first and last eighth: down to the metal and up from it; between, six passes side by side, the head leaning into its way)
+            const kk = Math.min(1, Math.max(0, (k - LEAD) / (1 - 2 * LEAD))), p6 = Math.min(5.9999, kk * 6), pass = Math.floor(p6), pk = p6 - pass, back = pass % 2, x = xs + (xe - xs) * (back ? 1 - pk : pk);
+            const lane = pass + (pass < 5 ? Math.max(0, pk - 0.75) / 0.25 : 0), z = C.z + (lane / 5 - 0.5) * (C.w - 0.16) * ease(Math.min(1, k / LEAD)), in_ = ease(Math.min(1, k / LEAD, (1 - k) / LEAD));
+            const cutY = C.top - C.h * 0.25 * kk, lean = 0.14 * Math.sin(pk * Math.PI) * (back ? 1 : -1);
+            gmToolAt(u, k < LEAD ? from.x + (xs - from.x) * ease(k / LEAD) : x, up + (cutY - up) * in_, z, lean * in_);
             u.cutter.rotation.y = t * 25;
-            work.children[0].scale.y = 1 - k * 0.25;
-            const tip = WS_SPRAY_A.set(u.slide.position.x, 0.98, u.gantry.position.z + 0.5);
-            wsSpray(m, tip, { color: 0xc9a227, metal: true, rate: 3, speed: 1.2, up: 1, size: 0.035, floor: 0.6, life: 0.8, max: 40 });
+            work.children[0].scale.y = 1 - kk * 0.25;
+            if (in_ < 1) return;
+            const tip = WS_SPRAY_A.set(x, cutY, z);
+            wsSpray(m, tip, { color: 0xc9a227, metal: true, rate: 3, speed: 1.2, up: 1, size: 0.035, floor: C.top - C.h, life: 0.8, max: 40 });
             if (!u.coolMat) u.coolMat = new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.6, depthWrite: false });
-            wsSpray(m, WS_SPRAY_B.set(0, 0.4, 0).add(tip), { mat: u.coolMat, rate: 3, speed: 0.6, up: 0.1, size: 0.04, gravity: 6, floor: 0.65, life: 0.4, max: 80 });
+            wsSpray(m, WS_SPRAY_B.set(0, 0.25, 0).add(tip), { mat: u.coolMat, rate: 3, speed: 0.6, up: 0.1, size: 0.04, gravity: 6, floor: C.top - C.h, life: 0.4, max: 80 });
           });
           wsClearSpray(m);
           mmSetTower(u.tower, 'idle');
-          u.ram.position.y = -0.2;
           work.children[0].scale.y = 1;
           await machineStep(ctx, 'Measuring it with the laser tracker', 1500, null, 'Every blade within a tenth of a millimetre.');
           return true;

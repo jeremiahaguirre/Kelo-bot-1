@@ -1573,62 +1573,65 @@ function haasVsModel(key) {
       return mmFinish(g, key, { doors, workLamp, head, spindle, tool, table, vise, tower, carousel, atcArm, streams, chips, startBtn, rack, plate: { y: T + 0.12, z: workZ }, workZ, w: doorW + 0.6, d: 2 * F, headY });
     }
 
-// --- Waldrich Coburg Taurus: a travelling-gantry mill. Two long rails, a bridge across them riding
-// on its legs, the cross slide and the ram with a big milling head, over a long floor table with a workpiece.
-function taurusModel(len = 7.4) {
-      const g = new THREE.Group();
-      const span = 3.0;
-      // Foundation, rails with their way covers and cable trough, the T-slot floor table
-      mmBox(g, span + 0.8, 0.12, len + 0.4, 'concrete', 0, 0, 0);
-      [-1, 1].forEach(s => {
-        mmRBox(g, 0.3, 0.35, len, 'wcGrey', s * span / 2, 0.12, 0, { r: 0.02 });
-        mmBox(g, 0.12, 0.04, len, 'chrome', s * span / 2, 0.47, 0);
-        for (let i = 0; i < 18; i++) mmBox(g, 0.26, 0.012, 0.02, 'steel', s * span / 2, 0.47, -len / 2 + 0.2 + i * (len - 0.4) / 17);
-        mmBox(g, 0.2, 0.15, len, 'blackAnod', s * (span / 2 + 0.28), 0.12, 0);
-      });
-      mmRBox(g, span - 0.9, 0.5, len - 1.2, 'castIron', 0, 0.12, 0, { r: 0.02 });
-      for (let i = 0; i < 6; i++) mmBox(g, 0.05, 0.02, len - 1.3, 'steel', -0.85 + i * 0.34, 0.62, 0);
-      for (let i = 0; i < 5; i++) mmBox(g, 0.03, 0.006, len - 1.3, 'black', -0.68 + i * 0.34, 0.62, 0);
-      // The workpiece (its first child is the casting the job scales as it is cut)
-      const work = mmGroup(g, 0, 0.64, 0.2);
-      mmBox(work, 1.2, 0.3, 3.2, 'brass', 0, 0, 0);   // (a bronze casting: the colour of its chips)
-      [-1, 1].forEach(s => mmBox(g, 1.5, 0.04, 0.2, 'yellow', 0, 0.64, 0.2 + s * 1.7));
-      // The gantry bridge
-      const gantry = mmGroup(g, 0, 0.5, -len / 2 + 1.2);
-      [-1, 1].forEach(s => {
-        mmRBox(gantry, 0.5, 3.3, 0.8, 'wcGrey', s * span / 2, 0, 0, { r: 0.04 });
-        mmRBox(gantry, 0.56, 0.2, 0.9, 'dark', s * span / 2, 0, 0, { r: 0.02 });
-        mmBox(gantry, 0.006, 1.6, 0.5, 'black', s * (span / 2 + 0.251), 0.5, 0);
-        mmHandle(gantry, 0.25, s * (span / 2 + 0.25), 1.3, 0.15, { ry: s * Math.PI / 2 });
-      });
-      mmRBox(gantry, span + 0.5, 0.75, 0.8, 'wcGrey', 0, 3.3, 0, { r: 0.05 });
-      mmBox(gantry, span + 0.5, 0.06, 0.82, 'anthracite', 0, 3.3, 0);
-      mmBox(gantry, span - 0.4, 0.05, 0.06, 'chrome', 0, 3.42, 0.42);
-      mmBox(gantry, span - 0.4, 0.05, 0.06, 'chrome', 0, 3.9, 0.42);
-      mmPlate(gantry, 0.4, 0.15, span / 2 - 0.2, 3.75, 0.405);
-      mmCable(gantry, [[span / 2 + 0.3, 3.0, -0.3], [span / 2 + 0.5, 1.6, -0.45], [span / 2 + 0.55, 0.0, -0.3]], 0.05, 'cable');
-      // Operator's platform riding along on one leg: grating, railing, control panel
-      const cab = mmGroup(gantry, span / 2 + 0.55, 1.4, 0);
-      mmBox(cab, 0.6, 0.06, 0.9, 'dark', 0, 0, 0);
-      [-0.4, 0, 0.4].forEach(z => mmBox(cab, 0.04, 0.95, 0.04, 'yellow', 0.28, 0.06, z));
-      [0.5, 0.95].forEach(y => mmBox(cab, 0.04, 0.04, 0.84, 'yellow', 0.28, y, 0));
-      mmBox(cab, 0.6, 0.004, 0.86, 'steel', 0, 0.06, 0);
-      mmRBox(cab, 0.32, 0.45, 0.08, 'anthracite', 0, 0.06, -0.3, { r: 0.015 });
-      mmBox(cab, 0.26, 0.16, 0.005, mmHmiMat(), 0, 0.3, -0.258);
-      mmEstop(cab, 0.1, 0.18, -0.26, 0, 1);
-      // Cross slide and the ram (moves along x, then down)
-      const slide = mmGroup(gantry, 0, 3.0, 0.45);
-      mmRBox(slide, 0.7, 0.9, 0.35, 'wcGrey', 0, 0, 0, { r: 0.03 });
-      mmCyl(slide, 0.09, 0.2, 'anthracite', 0, 1.0, -0.05);
-      const ram = mmGroup(slide, 0, -0.2, 0.05);
-      mmRBox(ram, 0.42, 2.1, 0.42, 'lightGrey', 0, -1.8, 0, { r: 0.03 });
-      const head = mmGroup(ram, 0, -1.85, 0);
-      mmRBox(head, 0.55, 0.3, 0.55, 'castIron', 0, 0, 0, { r: 0.04 });
-      const cutter = mmCyl(head, 0.2, 0.08, 'chrome', 0, -0.04, 0);
-      for (let i = 0; i < 8; i++) mmBox(cutter, 0.12, 0.6, 0.12, 'gold', Math.cos(i * 0.785) * 0.95, -0.1, Math.sin(i * 0.785) * 0.95);
-      mmCyl(head, 0.06, 0.12, 'steel', 0, 0.02, 0);
-      const tower = mmLightTower(gantry, -span / 2, 3.35, 0.3);
-      return mmFinish(g, 'taurus', { gantry, slide, ram, head, cutter, work, tower, len, span, plate: { y: 0.94, z: 0.2 }, w: span + 0.8, d: len + 0.4 });
+// --- Haas GM-2-5AX (the key is still 'taurus'): a 5-axis gantry mill at its real size, 1.6 units a metre, x along its length. Haas: table
+// 3.66 x 1.83 m, travels 3683 x 2222 x 998 mm, 1.905 m between the columns, a guard that travels with the bridge, 30 + 1 tools at its side, 10 t.
+// The bridge spans the short side and runs along the length on two rails beside the table; it carries the cross slide, that the ram, that the
+// head with its two turning axes. Its outside is the shipping size (5.74 x 3.63 x 3.48 m); the rest is est.
+const GM2 = { L: 5.74, D: 3.63, H: 3.48, tableL: 3.66, tableD: 1.83, tableY: 0.80, tz: 0.22, between: 1.905, col: 0.30, deep: 0.86, beamY: 2.3, beamH: 0.52, off: 0.62, home: -2.12, spotX: 0.45, casting: [1.62, 0.227, 1.49] };
+function taurusModel() {
+      const U = 1.6, S = GM2, g = new THREE.Group(), T = S.tableY, half = S.between / 2 + S.col / 2, zf = S.tz + half, zb = S.tz - half;
+      const box = (p, x0, x1, y0, y1, z0, z1, mat, round = 0) => (round ? mmRBox(p, (x1 - x0) * U, (y1 - y0) * U, (z1 - z0) * U, mat, (x0 + x1) / 2 * U, y0 * U, (z0 + z1) / 2 * U, { r: round * U }) : mmBox(p, (x1 - x0) * U, (y1 - y0) * U, (z1 - z0) * U, mat, (x0 + x1) / 2 * U, y0 * U, (z0 + z1) / 2 * U));
+      // the bed, the table with its slots, the rails beside it
+      box(g, -S.L / 2, S.L / 2, 0.06, 0.5, S.tz - 0.98, S.tz + 0.98, 'haas', 0.01);
+      box(g, -1.86, 1.86, 0.5, T - 0.1, S.tz - 0.8, S.tz + 0.8, 'dark');
+      box(g, -S.tableL / 2, S.tableL / 2, T - 0.1, T, S.tz - S.tableD / 2, S.tz + S.tableD / 2, 'castIron', 0.004);
+      for (let i = 0; i < 9; i++) box(g, -S.tableL / 2, S.tableL / 2, T, T + 0.001, S.tz - 0.72 + i * 0.18 - 0.009, S.tz - 0.72 + i * 0.18 + 0.009, 'black');
+      [zf, zb].forEach(z => { box(g, -S.L / 2, S.L / 2, 0.0, 0.3, z - 0.16, z + 0.16, 'haas', 0.01); box(g, -S.L / 2 + 0.05, S.L / 2 - 0.05, 0.3, 0.33, z - 0.03, z + 0.03, 'chrome'); });
+      // the workpiece (its first child is the casting the job scales as it is cut), between two fixture plates
+      const work = mmGroup(g, S.spotX * U, T * U, S.tz * U);
+      mmBox(mmGroup(work, 0, 0, 0), S.casting[0] * U, S.casting[1] * U, S.casting[2] * U, 'brass', 0, 0, 0);   // (in a frame of its own on the table: cut down from the top)
+      [-1, 1].forEach(s => box(g, S.spotX + s * 0.92 - 0.06, S.spotX + s * 0.92 + 0.06, T, T + 0.03, S.tz - 0.7, S.tz + 0.7, 'steel'));
+      // the bridge
+      const gantry = mmGroup(g, S.home * U, 0, 0), d = S.deep / 2;
+      [zf, zb].forEach(z => { box(gantry, -d, d, 0.34, 0.62, z - S.col / 2, z + S.col / 2, 'dark', 0.01); box(gantry, -d + 0.06, d - 0.06, 0.62, S.beamY, z - S.col / 2 + 0.01, z + S.col / 2 - 0.01, 'haas', 0.02); });
+      box(gantry, -0.34, 0.24, S.beamY, S.beamY + S.beamH, zb - S.col / 2, zf + S.col / 2, 'haas', 0.02);
+      [0.07, S.beamH - 0.07].forEach(y => box(gantry, 0.24, 0.27, S.beamY + y - 0.02, S.beamY + y + 0.02, zb, zf, 'chrome'));
+      // the guard that goes with it, before the front column; the tool changer behind the back one
+      box(gantry, -d, d + 0.35, 0.5, 1.9, S.D / 2 - 0.05, S.D / 2, 'haas', 0.01);
+      box(gantry, -0.2, d + 0.2, 1.0, 1.75, S.D / 2 - 0.045, S.D / 2 - 0.004, 'smoked');
+      box(gantry, -d, d, 0.5, 0.56, zf + S.col / 2 - 0.01, S.D / 2 - 0.02, 'dark');
+      box(gantry, -d + 0.04, d - 0.04, 0.9, 1.9, -S.D / 2, zb - S.col / 2 + 0.01, 'haas', 0.02);
+      const cab = mmGroup(gantry, 0, 0, 0);
+      box(cab, d + 0.02, d + 0.32, 1.05, 1.5, S.D / 2 - 0.09, S.D / 2 - 0.02, 'dark', 0.01);
+      // the cross slide, the ram, the head: turned about the upright (head), tilted (tilt), the cutter below
+      const slide = mmGroup(gantry, 0.27 * U, S.beamY * U, S.tz * U);
+      box(slide, 0, 0.14, -0.02, S.beamH + 0.04, -0.24, 0.24, 'haas', 0.01);
+      const ram = mmGroup(slide, (S.off - 0.27) * U, 0, 0);
+      box(ram, -0.2, 0.17, -0.02, S.H - S.beamY - 0.2, -0.17, 0.17, 'haas', 0.02);
+      const head = mmGroup(ram, 0, -0.02 * U, 0);
+      box(head, -0.16, 0.16, -0.12, 0, -0.16, 0.16, 'dark', 0.02);
+      [-1, 1].forEach(s => box(head, -0.07, 0.07, -0.36, -0.1, s * 0.165 - 0.035, s * 0.165 + 0.035, 'haas', 0.02));
+      const tilt = mmGroup(head, 0, -0.28 * U, 0);
+      box(tilt, -0.09, 0.09, -0.2, 0.12, -0.12, 0.12, 'anthracite', 0.02);
+      const cutter = mmGroup(tilt, 0, -0.2 * U, 0);
+      mmCyl(cutter, 0.032 * U, 0.06 * U, 'steel', 0, -0.03 * U, 0);
+      mmCyl(cutter, 0.05 * U, 0.10 * U, 'chrome', 0, -0.11 * U, 0);
+      for (let i = 0; i < 5; i++) mmBox(cutter, 0.014 * U, 0.02 * U, 0.02 * U, 'gold', Math.cos(i * 1.2566) * 0.047 * U, -0.16 * U, Math.sin(i * 1.2566) * 0.047 * U);
+      const tower = mmLightTower(gantry, -0.2 * U, (S.beamY + S.beamH) * U, zf * U);
+      const top = new THREE.Box3().setFromObject(tower), k = (S.H - S.beamY - S.beamH) * U / (top.max.y - top.min.y); tower.scale.multiplyScalar(k);
+      // (cut: where the bridge and the slide go over the casting; tip: the cutter's end below the ram's own zero with the head straight, reach: below the tilt)
+      const tip = (0.02 + 0.28 + 0.2 + 0.16) * U, reach = 0.36 * U;
+      return mmFinish(g, 'taurus', { gantry, slide, ram, head, tilt, cutter, work, tower, home: S.home * U, len: S.L * U, reach,
+        cut: { x0: (S.spotX - S.casting[0] / 2 - S.off) * U, x1: (S.spotX + S.casting[0] / 2 - S.off) * U, z: S.tz * U, w: S.casting[2] * U, top: (T + S.casting[1]) * U, h: S.casting[1] * U, y: S.beamY * U - tip, off: S.off * U },
+        plate: { x: S.spotX * U, y: (T + S.casting[1]) * U, z: S.tz * U }, w: S.L * U, d: S.D * U });
+    }
+// The bridge, slide and ram so that the cutter's end is at (x, z) of the table, y above its floor, tilted by a (radians, toward x)
+function gmToolAt(u, x, y, z, a = 0) {
+      const C = u.cut, L = u.reach;
+      u.tilt.rotation.z = a;
+      u.gantry.position.x = x - C.off - Math.sin(a) * L;
+      u.slide.position.z = z;
+      u.ram.position.y = y - C.y - (1 - Math.cos(a)) * L;
     }
 
 // The GM-2-5AX's casting (the 'taurus' key's bigCasting) and the skid it travels on. The casting is drawn as the

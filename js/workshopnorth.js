@@ -1105,7 +1105,7 @@ function northRowsMigrateSave() {
 if (WORKSHOP_MACHINES.taurus) Object.assign(WORKSHOP_MACHINES.taurus, {
   name: 'Haas GM-2-5AX', short: 'GM-2-5AX gantry mill', brand: 'Haas', skill: 'Gantry milling on the GM-2-5AX',
   words: [/gm-?2|gantry mill|5.?axis gantry|taurus/i],
-  learned: 'The Haas GM-2-5AX is a 5-axis gantry mill: the bridge carries the spindle over a 3.66 x 1.83 m table (travels 3.68 x 2.22 x 1.0 m) and the trunnion head tilts the cutter, so big aluminium parts are machined from five sides in one setup. It weighs 10 t and is rolled in on skates, never lifted overhead.',
+  learned: 'The Haas GM-2-5AX is a 5-axis gantry mill: the bridge carries the spindle over a 3.66 x 1.83 m table (travels 3.68 x 2.22 x 1.0 m) and its head turns and tilts the cutter, so big aluminium parts are machined from five sides in one setup. It weighs 10 t and is rolled in on skates, never lifted overhead.',
   // (the casting on its table is drawn only once the jib has set one there: workshopState().gmTable)
   onBuilt: m => { if (m && m.userData.work) m.userData.work.visible = northGmTableHas(); }
 });
@@ -1335,7 +1335,7 @@ function northTableSpot(model) {
     }
 // The whole Clamping lift (ctx: the GM-2-5AX stop's, wnContext; u: the machine model's parts). False (and the job
 // stops) when there is no casting on a skid at P/D A1, or no jib. He walks to the jib and takes its remote; with
-// the gantry parked at the back, the hook goes over the skid and down; he slings the casting by hand, it is lifted
+// the gantry parked at the far end, the hook goes over the skid and down; he slings the casting by hand, it is lifted
 // clear and slewed over the table, squared up with the tag line and set down; he unhooks it, the jib parks and he
 // puts the remote back.
 async function northJibClampCasting(ctx, u, model) {
@@ -1354,11 +1354,11 @@ async function northJibClampCasting(ctx, u, model) {
       if (kg > rig.ratedKg) { ctx.say('Too heavy for the jib', `The casting is ${kg} kg; the jib takes ${rig.ratedKg} kg.`); return false; }
       const R = rig.remote, casting = at.casting, U = 1.6, C = GM_CASTING;
       const local = w => ({ x: w.x - g.position.x, z: w.z - g.position.z });
-      // the gantry parked at the back of its rails first (it stands over the table otherwise)
-      const home = -u.len / 2 + 0.7;   // (right at the back: 1.2 left its head in the way of the hook)
-      if (u.gantry && Math.abs(u.gantry.position.z - home) > 1e-3) {
-        const z0 = u.gantry.position.z;
-        await machineStep(ctx, 'Parking the gantry at the back', 2000, k => { u.gantry.position.z = z0 + (home - z0) * k; });
+      // the gantry parked at the far end of its rails first (it stands over the table otherwise)
+      const home = u.home;   // (at the south end of its rails, off the table)
+      if (u.gantry && Math.abs(u.gantry.position.x - home) > 1e-3) {
+        const x0 = u.gantry.position.x;
+        await machineStep(ctx, 'Parking the gantry at the far end', 2000, k => { u.gantry.position.x = x0 + (home - x0) * k; });
       }
       let ok = false;
       try {
@@ -1436,7 +1436,7 @@ async function northJibClampCasting(ctx, u, model) {
 
 // --- The finished part off the GM-2-5AX's table onto its skid at P/D A1, with the jib --------------------------------
 // The Clamping lift the other way round (the empty skid the casting came on waits at A1): he takes the remote, the
-// gantry is parked at the back, the hook goes over the table; he slings the part at the machine, it is lifted clear,
+// gantry is parked at the far end, the hook goes over the table; he slings the part at the machine, it is lifted clear,
 // slewed over the skid and squared to it with the tag line, set down on its deck and unhooked there; the jib parks
 // and the remote goes back. The table is clear after (workshopState().gmTable deleted, no block drawn) and his
 // records say the skid carries the part (.part: the forklift takes it, a reload draws it). False when there is no
@@ -1454,10 +1454,10 @@ async function northJibUnloadPart(ctx, u, model, part) {
       const R = rig.remote, U = 1.6, C = GM_CASTING, Y = new THREE.Vector3(0, 1, 0);
       const local = q => ({ x: q.x - g.position.x, z: q.z - g.position.z });
       const yawOf = o => new THREE.Euler().setFromQuaternion(o.getWorldQuaternion(new THREE.Quaternion()), 'YXZ').y;
-      const home = -u.len / 2 + 0.7;
-      if (u.gantry && Math.abs(u.gantry.position.z - home) > 1e-3) {
-        const z0 = u.gantry.position.z;
-        await machineStep(ctx, 'Parking the gantry at the back', 2000, k => { u.gantry.position.z = z0 + (home - z0) * k; });
+      const home = u.home;
+      if (u.gantry && Math.abs(u.gantry.position.x - home) > 1e-3) {
+        const x0 = u.gantry.position.x;
+        await machineStep(ctx, 'Parking the gantry at the far end', 2000, k => { u.gantry.position.x = x0 + (home - x0) * k; });
       }
       let ok = false;
       try {

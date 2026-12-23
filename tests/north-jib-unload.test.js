@@ -34,7 +34,7 @@ describe('the finished part off the GM-2-5AX table onto its skid with the jib', 
       // the machined part on the table
       workshopState().gmTable = 'casting'; u.work.visible = true;
       const before = new THREE.Box3().setFromObject(u.work.children[0]);
-      u.gantry.position.z = 0.4;
+      u.gantry.position.x = 0.4;
       const tableTop = before.min.y, solids = [];
       const addSolids = (root, what, keep) => { root.updateMatrixWorld(true); root.traverse(o => { if (!o.isMesh) return;
         let p = o, skip = false; while (p) { if (p === u.work) { skip = true; break; } p = p.parent; } if (skip) return;
@@ -49,7 +49,7 @@ describe('the finished part off the GM-2-5AX table onto its skid with the jib', 
       const check = () => {
         frames++;
         if (rig.operator !== 'kelo') bad.push('the jib moved without the remote in his hands');
-        if (gantryAtMove === null) { gantryAtMove = u.gantry.position.z; measureSolids(); }
+        if (gantryAtMove === null) { gantryAtMove = u.gantry.position.x; measureSolids(); }
         rig.root.updateMatrixWorld(true);
         const load = rig.load;
         const hook = new THREE.Box3(); rig.hook.traverse(o => { if (o.isMesh && o.visible && !(load && (o === load || load.getObjectById(o.id)))) hook.union(new THREE.Box3().setFromObject(o)); });
@@ -80,12 +80,12 @@ describe('the finished part off the GM-2-5AX table onto its skid with the jib', 
       return JSON.stringify({ ok, log, bad: [...new Set(bad)], frames, shown: u.work.visible, gmTable: workshopState().gmTable === undefined ? null : workshopState().gmTable,
         before: box(before), first: box(firstLoad), onSkid: box(pb), skid: box(skidB), partOnHook: Boolean(rig.load),
         operator: rig.operator, parked: rig.remote.parked.visible, pose: rig.pose, park: rig.park, stand: rig.remote.stand, rec: state.workshop.pallets[0],
-        gantryAtMove, gantryHome: -u.len / 2 + 0.7, near: (() => { const n = northSkidNear(sk.position.x, sk.position.z); return n && { casting: Boolean(n.casting), part: Boolean(n.part) }; })() });
+        gantryAtMove, gantryHome: u.home, near: (() => { const n = northSkidNear(sk.position.x, sk.position.z); return n && { casting: Boolean(n.casting), part: Boolean(n.part) }; })() });
     })()`));
     assert.equal(r.ok, true, JSON.stringify(r.log.slice(-4)));
     assert.deepEqual(r.bad, [], r.bad.join('\n'));
     assert.ok(r.frames > 50, 'frames checked: ' + r.frames);
-    assert.ok(Math.abs(r.gantryAtMove - r.gantryHome) < 1e-6, 'the gantry parked at the back before the jib moved');
+    assert.ok(Math.abs(r.gantryAtMove - r.gantryHome) < 1e-6, 'the gantry parked at the far end before the jib moved');
     r.first.forEach((v, i) => assert.ok(Math.abs(v - r.before[i]) < 0.01, `lifted from where the table's block was drawn: ${r.first} vs ${r.before}`));
     assert.equal(r.shown, false, 'no block left drawn on the table');
     assert.equal(r.gmTable, null, 'the table is empty in his records');

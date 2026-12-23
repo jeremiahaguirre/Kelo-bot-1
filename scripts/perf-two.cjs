@@ -1,24 +1,29 @@
 // Two built sites against each other, both running, one standing still while the other is measured, in turns of 1.5 s: the
 // computer's own ups and downs hit both alike. JS ms of a frame and draws (picture + shadow), GL draws only counted.
 // WALK=1: he walks to and fro across the town meanwhile; then also what js/solid.js takes of a frame.
-//   node scripts/perf-two.cjs <siteA> <siteB> <high|balanced|fast> <area,area,...|floors> [turns]     SETTLE=ms
+// PIXELS=1: also ms to draw one picture to its last pixel, in turns (software GL here: compare only). WINTER=1: snow and ice.
+//   node scripts/perf-two.cjs <siteA> <siteB> <high|balanced|fast> <area,area,...|floors> [turns]     SETTLE=ms (the joined
+// pictures of a view take about 40 s to be ready in software GL)
 // areas as in scripts/perf-lib.cjs holdArea; floors: up and down the north building, floors 1 to 4, 1.5 s on each (every other
 // turn he has only just come onto the floor)
 const path = require('path'), { serve, boot, holdArea } = require('./perf-lib.cjs');
-const [A, B, LEVEL = 'high', AREAS = 'town', TURNS = '12'] = process.argv.slice(2), SETTLE = Number(process.env.SETTLE || 15000);
+const [A, B, LEVEL = 'high', AREAS = 'town', TURNS = '12'] = process.argv.slice(2), SETTLE = Number(process.env.SETTLE || 45000);
 const init = () => { const raf = window.requestAnimationFrame.bind(window), held = []; window.requestAnimationFrame = f => { if (window.__still) { held.push(f); return 0; } return raf(f); }; window.__go = on => { window.__still = !on; if (on) held.splice(0).forEach(f => raf(f)); }; };
 const med = v => { v = v.slice().sort((a, b) => a - b); return v[v.length >> 1]; };
 (async () => {
-  const S = await Promise.all([A, B].map(async d => { const srv = await serve(path.resolve(d)); return { srv, ...(await boot(srv, { level: LEVEL, nodraw: true, seed: 7, settle: 2000, init })) }; }));
+  const S = await Promise.all([A, B].map(async d => { const srv = await serve(path.resolve(d)); return { srv, ...(await boot(srv, { level: LEVEL, nodraw: true, seed: 7, ...(process.env.PIXELS ? { width: 480, height: 270 } : null), settle: 2000, init })) }; }));
   const both = f => Promise.all(S.map(f));
-  await both(s => s.page.evaluate(() => {
+  await both(s => s.page.evaluate(winter => {
     decideNextAction = async () => {}; agendaTick = goalsTick = runAutonomousLifeTick = runFamiliarRoutineTick = agendaLifeTick = () => false; noticeNewPlaces = async () => false; tryActivity = async () => false;
     const cal = ensureCalendar(); cal.epoch -= ((12 - worldNow().hour + 24) % 24) / 24 * WORLD_DAY_MS; applyTimeOfDay();
+    if (winter) { const wn = worldNow; worldNow = function () { return { ...wn.apply(this, arguments), season: 'Winter', dayOfYear: 20 }; }; SEASON_SNOW.value = 1; applySeasonLook('Winter'); applyIceLook(); if (!iceSheet.visible) throw new Error('no ice'); }
+    // (he stands at the same place in both, behind the town: in view in one of them only he was 78 draws more)
+    state.isBusy = true; state.botPos = { x: -20, z: -14 }; state.targetPos = { ...state.botPos };
     window.__walk = () => { const E = [{ x: -14, z: 4 }, { x: 17, z: 5 }]; let i = 0; state.isBusy = true; state.currentLocKey = 'custom'; setInterval(() => { if (Math.hypot(state.targetPos.x - state.botPos.x, state.targetPos.z - state.botPos.z) < 1.5 || !E.some(e => e.x === state.targetPos.x)) { i = 1 - i; state.targetPos = { ...E[i] }; } }, 200); };
     window.__solidMs = []; { let sum = 0; for (const n of ['solidFrame', 'solidYardFrame']) if (typeof window[n] === 'function') { const f = window[n]; window[n] = function (...q) { const t = performance.now(); try { return f.apply(this, q); } finally { sum += performance.now() - t; } }; if (typeof keloFrameHooks !== 'undefined') keloFrameHooks.forEach(h => { if (h.fn === f) h.fn = window[n]; }); } window.__solidTake = () => { const s = sum; sum = 0; return s; }; }
     let draws = 0, shadow = 0; window.__draw = () => { draws++; if (chunkShadowPhase) shadow++; }; window.__row = [];
     const an = animateDiorama; animateDiorama = function (...a) { const d = draws, h = shadow, t = performance.now(); try { return an.apply(this, a); } finally { window.__row.push([performance.now() - t, draws - d, shadow - h, window.__solidTake()]); } };
-  }));
+  }, Boolean(process.env.WINTER)));
   for (const area of AREAS.split(',')) {
     let floor = 11;
     const up = area === 'floors';
@@ -27,6 +32,11 @@ const med = v => { v = v.slice().sort((a, b) => a - b); return v[v.length >> 1];
     if (process.env.WALK) await both(s => s.page.evaluate(() => { if (!window.__walking) { window.__walking = true; window.__walk(); } }));
     await S[0].page.waitForTimeout(SETTLE);
     await both(s => s.page.evaluate(() => window.__go(false)));
+    if (process.env.PIXELS) {
+      const px = [[], []], one = s => s.page.evaluate(() => { const gl = renderer.getContext(), b = new Uint8Array(4); window.__nodraw = false; const t = performance.now(); renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, b); const ms = performance.now() - t; window.__nodraw = true; return [ms, renderer.info.render.calls]; });
+      for (let t = -2; t < 14; t++) for (const k of t % 2 ? [1, 0] : [0, 1]) { const r = await one(S[k]); if (t >= 0) px[k].push(r); }
+      console.log(LEVEL, area, 'picture to its last pixel:', px.map((l, k) => `${'AB'[k]} ${med(l.map(r => r[0])).toFixed(0)} ms (${l.at(-1)[1]} calls)`).join(', '), `B/A ${((med(px[1].map((b, i) => b[0] / px[0][i][0])) - 1) * 100).toFixed(1)}%`);
+    }
     const got = [[], []];
     for (let t = 0; t < +TURNS; t++) {
       if (up) floor = 11 + (t * 2 + (t >> 1)) % 4;

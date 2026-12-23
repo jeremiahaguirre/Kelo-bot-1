@@ -48,6 +48,13 @@ jobs:
             dist/latest-portable.json
           if-no-files-found: error
 
+      # Both apps in one zip under a name that never changes, so a website can always link to
+      # https://github.com/jeremiahaguirre/Kelo-bot-1/releases/latest/download/Kelo-1-World-Windows.zip
+      - name: Zip the installer and portable app (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: Compress-Archive -Path dist/*.exe -DestinationPath dist/Kelo-1-World-Windows.zip
+
       - name: Publish a release (tags only)
         if: startsWith(github.ref, 'refs/tags/v')
         env:
@@ -56,4 +63,4 @@ jobs:
         # latest.yml and the installer's .blockmap are what the installed app's updater reads
         # (desktop/shell-updater.js), latest-portable.json what the portable app reads: without them the apps
         # can't find the new version
-        run: gh release create "${GITHUB_REF_NAME}" dist/*.exe dist/*.blockmap dist/latest.yml dist/latest-portable.json --title "Kelo-1 World ${GITHUB_REF_NAME}" --notes "Windows installer and portable app for Kelo-1 World."
+        run: gh release create "${GITHUB_REF_NAME}" dist/*.exe dist/*.blockmap dist/latest.yml dist/latest-portable.json dist/Kelo-1-World-Windows.zip --title "Kelo-1 World ${GITHUB_REF_NAME}" --notes "Windows installer and portable app for Kelo-1 World."

@@ -1,0 +1,5 @@
+readyToOperate=()=>true;await settled();const v=await REG('A concrete mixer truck');await sleep(2500);await settled();v.x=17;v.z=-16;v.rotY=Math.PI/2;state.botPos={x:20.5,z:-16};state.targetPos={...state.botPos};await sleep(500);
+const on=drvNote;drvNote=function(w,e){log('note',w,JSON.stringify(e||{}).slice(0,260));return on.apply(this,arguments);};
+let n=0;keloFrameHooks.push({fn:()=>{if(state.riding===v.id&&++n%12===0){const m=vehicleMeshes[v.id];log(R(m.position.x,1),R(m.position.z,1),R(m.rotation.y),'path',(currentPath||[]).slice(0,4).map(p=>R(p.x,1)+'/'+R(p.z,1)).join(' '),inTownNoVehicles(m.position.x,m.position.z,0)?'TOWN':'',typeof manState!=='undefined'&&manState.traj?'MAN':'');}}});
+log('others',state.vehicles.map(o=>o.name+R(o.x)+','+R(o.z)).join(' '));
+const r=await driveVehicle(v,{x:-46.06,z:-6.74},'x',{rotY:3.08});log(String(r),R(v.x),R(v.z));

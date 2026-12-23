@@ -175,9 +175,10 @@ async function liftPalletHome(site, v) {
       const at = road.fail ? null : flSnap(road.poses[road.poses.length - 1], Math.PI / 2);
       const leg = at ? await forkliftLeg(site, at, end, [], false, flSiteHit(base, world, false)) : { fail: road.fail };
       if (leg.fail) { console.warn('forklift home from the lift:', leg.fail); return false; }
-      await forkliftDrivePoses(v, [here, ...road.poses], true);
+      const drive = async poses => { const ok = await forkliftDrivePoses(v, poses, true) !== false; if (!ok) { v.x = mesh.position.x; v.z = mesh.position.z; v.rotY = mesh.rotation.y; } return ok; };
+      if (!await drive([here, ...road.poses])) return false;
       tripMood('Forklift: in at the hangar door and back to its charger');
-      await forkliftDrivePoses(v, [road.poses[road.poses.length - 1], ...leg.poses], true);
+      if (!await drive([road.poses[road.poses.length - 1], ...leg.poses])) return false;
       await flMastTo(v, () => ({ h: 0, t: flLevelTilt(v) }), 300);
       v.plugged = true;
       forkliftChargerShow(v);

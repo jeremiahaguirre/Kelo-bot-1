@@ -117,6 +117,7 @@ function pictureBatchShow(r, on) {
       ix.addUpdateRange(r.start, r.count);
       ix.needsUpdate = true;
       b.shown += on ? 1 : -1;
+      batchRangeAfter(r);
       if (!on) { r.leftAt = performance.now(); if (r.stale) r.mesh.layers.pictureLeftAt = r.leftAt; pictureBatch.drops++; }   // (only hidden: still as it was joined)
     }
 // Asked for a joined object on the picture's walk: true = the joined shape draws it
@@ -160,6 +161,14 @@ function pictureBatchWork() {
       }
       S.buildMs += performance.now() - t0; S.worstBuildMs = Math.max(S.worstBuildMs, performance.now() - t0);
     }
+// What a part can be joined with: the same surface, shadows taken or not, and the same kinds of numbers for each corner
+function pictureBatchKey(o) {
+      const at = o.geometry.attributes;
+      return pictureBatchPlain(o.material) && at.normal && (!(o.material.map || o.material.normalMap) || (at.uv && at.uv.array instanceof Float32Array)) ? `plain|${picturePlainKey(o.material)}|${o.receiveShadow}` : `${o.material.uuid}|${o.receiveShadow}|${Object.keys(at).sort().map(k => k + at[k].itemSize + at[k].array.constructor.name + at[k].normalized).join()}`;
+    }
+// Between counting the parts and putting them in, frames go by, and models go on arriving (BUG-262: a part that had got a bigger
+// shape meanwhile ran over the end, "RangeError: offset is out of bounds"; one with another material was joined under the old one).
+// batchCounted and batchStill: js/shadowbatch.js.
 function* pictureBatchSteps(c, now) {
       const sets = new Map(), hidden = [], away = new Set();
       let verts = 0;
@@ -168,7 +177,7 @@ function* pictureBatchSteps(c, now) {
         const at = o.geometry.attributes, n = at.position.count;
         if (verts + n > PICTURE_BATCH.MAX_VERTS) return;
         verts += n;
-        const key = pictureBatchPlain(o.material) && at.normal && (!(o.material.map || o.material.normalMap) || (at.uv && at.uv.array instanceof Float32Array)) ? `plain|${picturePlainKey(o.material)}|${o.receiveShadow}` : `${o.material.uuid}|${o.receiveShadow}|${Object.keys(at).sort().map(k => k + at[k].itemSize + at[k].array.constructor.name + at[k].normalized).join()}`;
+        const key = pictureBatchKey(o);
         if (!sets.has(key)) sets.set(key, []);
         sets.get(key).push(o);
       };
@@ -178,9 +187,11 @@ function* pictureBatchSteps(c, now) {
       c.pictureTriedAt = c.pictureBuiltAt = now;
       yield false;
       const mid = c.box.getCenter(new THREE.Vector3()), nm = new THREE.Matrix3(), set = [];
-      for (const [key, list] of sets) {
+      for (const [key, all] of sets) {
+        // (as they are now: the sets before this one took their frames)
+        const list = all.filter(o => (pictureBatchCan(o, c, now) && pictureBatchKey(o) === key) || (o.layers.pictureLone = 0)), counted = list.map(batchCounted);
         if (list.length < PICTURE_BATCH.MIN_PARTS) continue;
-        const first = list[0], plain = key.startsWith('plain|');
+        const first = { material: list[0].material, receiveShadow: list[0].receiveShadow, geometry: { attributes: { ...list[0].geometry.attributes } } }, plain = key.startsWith('plain|');
         // (a plain material has no pictures of its own: only the shape and which way it faces matter)
         const names = plain ? (first.material.map || first.material.normalMap ? ['position', 'normal', 'uv'] : ['position', 'normal']) : Object.keys(first.geometry.attributes);
         let colours = null;
@@ -191,7 +202,8 @@ function* pictureBatchSteps(c, now) {
         names.forEach(n => { const a = first.geometry.attributes[n]; arrays[n] = new a.array.constructor(vn * a.itemSize); });
         const b = { chunk: c, set, parts: [], shown: 0, stale: 0, indices, mesh: null, ready: false };
         let vo = 0, io = 0;
-        for (const o of list) {
+        for (const [i, o] of list.entries()) {
+          if (!batchStill(o, counted[i]) || pictureBatchKey(o) !== key) { o.layers.pictureLone = 0; continue; }   // (it draws itself, and waits to be joined with the next)
           const g = o.geometry, at = g.attributes, cnt = at.position.count, e = o.matrixWorld.elements, start = io;
           const tx = e[12] - mid.x, ty = e[13] - mid.y, tz = e[14] - mid.z, N = nm.getNormalMatrix(o.matrixWorld).elements;
           names.forEach(n => {
@@ -212,11 +224,12 @@ function* pictureBatchSteps(c, now) {
             indices[io++] = vo + a; indices[io++] = vo + (flip ? w : q); indices[io++] = vo + (flip ? q : w);
           }
           const attrs = [at.position, ...names.filter(k => k !== 'position').map(k => at[k])];
-          const r = { mesh: o, batch: b, start, count: io - start, m: Array.from(e), mat: o.material, plain: plain ? picturePlainNoteOf(o.material) : null, receive: o.receiveShadow, geo: g, attrs, versions: attrs.map(a => a.version), index: g.index, indexVersion: g.index ? g.index.version : 0, on: !away.has(o), stale: false, seen: -1, leftAt: 0 };
+          const r = { mesh: o, batch: b, at: b.parts.length, start, count: io - start, m: Array.from(e), mat: o.material, plain: plain ? picturePlainNoteOf(o.material) : null, receive: o.receiveShadow, geo: g, attrs, versions: attrs.map(a => a.version), index: g.index, indexVersion: g.index ? g.index.version : 0, on: !away.has(o), stale: false, seen: -1, leftAt: 0 };
           b.parts.push(r);
           vo += cnt;
           yield false;
         }
+        if (!b.parts.length) continue;
         const geo = new THREE.BufferGeometry();
         names.forEach(n => { const a = first.geometry.attributes[n]; geo.setAttribute(n, new THREE.BufferAttribute(arrays[n], a.itemSize, a.normalized)); });
         if (plain) geo.setAttribute('color', new THREE.BufferAttribute(colours, 3));
@@ -234,6 +247,7 @@ function* pictureBatchSteps(c, now) {
         mesh.raycast = () => {};
         mesh.layers = new KeloPictureBatchLayers(b);
         b.mesh = mesh;
+        batchRange(b);
         set.push(b);
         yield false;
       }

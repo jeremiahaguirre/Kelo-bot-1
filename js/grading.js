@@ -398,8 +398,17 @@ async function gradeBackUp(v, to, label) {
       renderAllUI();
       const cum = [0];
       for (let i = 1; i < poses.length; i++) cum.push(cum[i - 1] + Math.hypot(poses[i].x - poses[i - 1].x, poses[i].z - poses[i - 1].z));
-      const len = cum[cum.length - 1], ms = len / GRADE_BACK_SPEED * 1500, r0 = state.botRotY - Math.PI / 2, ran = keloClock();
+      const len = cum[cum.length - 1], ms = len / GRADE_BACK_SPEED * 1500, r0 = state.botRotY - Math.PI / 2;
+      const at = t => {
+        const k = Math.min(1, t / ms), s = len * k * k * (3 - 2 * k);
+        let j = 0; while (j < poses.length - 2 && cum[j + 1] < s) j++;
+        const a = poses[j], b = poses[j + 1], u = Math.max(0, Math.min(1, (s - cum[j]) / Math.max(1e-6, cum[j + 1] - cum[j])));
+        return { x: a.x + (b.x - a.x) * u, z: a.z + (b.z - a.z) * u, rotY: a.ry + (b.ry - a.ry) * u };
+      };
+      const ran = typeof vsClock === 'function' ? vsClock(v, at) : keloClock();
+      let ok = true;
       for (let i = 0; ;) {
+        if (ran.over && ran.over()) { ok = false; break; }
         const k = Math.min(1, ran() / ms), s = len * k * k * (3 - 2 * k);
         while (i < poses.length - 2 && cum[i + 1] < s) i++;
         const a = poses[i], b = poses[i + 1], u = Math.max(0, Math.min(1, (s - cum[i]) / Math.max(1e-6, cum[i + 1] - cum[i]))), ry = a.ry + (b.ry - a.ry) * u;
@@ -413,7 +422,7 @@ async function gradeBackUp(v, to, label) {
       v.x = state.botPos.x; v.z = state.botPos.z; v.rotY = state.botRotY - Math.PI / 2;
       if (typeof burnFuel === 'function') burnFuel(v, len);
       if (typeof wearVehicle === 'function') wearVehicle(v, len);
-      return true;
+      return ok;
     }
 async function gradeRoadPasses(t, stage, say, opts = {}) {
       const v = rwGearOwned('grader');

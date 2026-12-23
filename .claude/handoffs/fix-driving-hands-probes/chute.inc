@@ -1,0 +1,2 @@
+const v=await REG('A concrete mixer truck');await sleep(1200);
+const to={x:178.96,z:-57.45},H=[-1,4.17,1.57,3.14,0];let n=0,ok=0,mx=0;const B0=performance.now();for(const [x,z] of [[118,-16],[132,-22],[125,-20],[150,-40]])for(const h of H){if(performance.now()-B0>50000)break;v.x=300;const r=fast(v,{x,z,h},to,200);n++;if(r.ok)ok++;mx=Math.max(mx,r.s);if(!r.ok||r.s>90||n<3)log(x,z,h,r.ok,r.gave,r.end,r.s+'s','\n  '+r.n.slice(0,20).join('\n  '),'\n'+r.tr.slice(0,30).join(' '));await sleep(0);}log('CHUTE',ok,'of',n,'longest',mx+' s');

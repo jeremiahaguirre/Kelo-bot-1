@@ -427,20 +427,21 @@ function laCarLightsTick(slots, cars, dark, dt, eye) {
     }
 
 // The background cars: each loop twice round as one route (lapLen: one lap), the cars spread along it
-function laBuildTraffic(W) {
+function* laBuildTraffic(W) {
       const level = typeof graphicsLevel === 'string' ? graphicsLevel : 'balanced';
       const g = new THREE.Group(); g.name = 'la-traffic';
       const cols = [0xdc2626, 0x2563eb, 0xf8fafc, 0x111827, 0x16a34a, 0xf59e0b, 0x6b7280, 0x7c3aed, 0x0ea5e9];
       const cars = [], lampKit = laCarLampKit();
       const shadowGeo = new THREE.CircleGeometry(1, 16).rotateX(-Math.PI / 2);
       const shadowMat = new THREE.MeshBasicMaterial({ color: 0x090d16, transparent: true, opacity: 0.34, depthWrite: false });
-      LA_TRAFFIC_LOOPS.forEach((loop, li) => {
+      for (const [li, loop] of LA_TRAFFIC_LOOPS.entries()) {
         const P = loop.pts.map(([x, y]) => laSheet(x, y)), mid = { x: (P[0].x + P[1].x) / 2, z: (P[0].z + P[1].z) / 2 };
         const poly = [mid, P[1], P[2], P[3], P[0], P[1], P[2], P[3], P[0], mid];
         const route = laDriveLane(W, poly, false, false);
         route.lapLen = route.path.len / 2;
         const count = level === 'fast' ? Math.ceil(loop.cars / 2) : loop.cars;
         for (let i = 0; i < count; i++) {
+          yield;   // (a car a step)
           const m = laCarModel(cols[(li * 3 + i) % cols.length]), L = m.userData.len;
           const sh = new THREE.Mesh(shadowGeo, shadowMat); sh.position.y = 0.04; sh.scale.set(L * 0.55, 1, 1.75); m.add(sh);
           g.add(m);
@@ -451,7 +452,7 @@ function laBuildTraffic(W) {
           laDrivePose(d);
           cars.push(d);
         }
-      });
+      }
       W.group.add(g);
       W.traffic = { cars, crossings: W.streets.crossings, others: [] };
       W.carSpots = laCarSpotPool(cars, LA_CAR_SPOTS[level] !== undefined ? LA_CAR_SPOTS[level] : LA_CAR_SPOTS.balanced);
@@ -462,4 +463,4 @@ function laBuildTraffic(W) {
       });
     }
 
-LA_BUILDERS.push(function laTraffic(W) { laBuildTraffic(W); });
+LA_BUILDERS.push(function* laTraffic(W) { yield* laBuildTraffic(W); });

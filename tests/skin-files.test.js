@@ -18,4 +18,9 @@ describe('the files of his skins', () => {
   it('the same one twice in a row stays', async () => {
     const G = await start(); await Promise.all([G.run("keloWearSoon('aegis')"), G.run("keloWearSoon('aegis')")]); assert.equal(worn(G), 'aegis'); assert.equal(kept(G), 'aegis');
   });
+  it('in the drawn body, his file late, he waits two seconds at most for shaders; from one skin to the next until they are there', async () => {
+    const G = await start(); G.run("var done = null; shaderWarmModel = () => new Promise(go => { done = go; }); buildKeloFigure = () => ({ group: new THREE.Group() }); { const E = equipKeloSkinLook; equipKeloSkinLook = (id, quiet) => E(id, quiet); }");
+    let on = false; const p = G.run("keloWearSoon('aegis')").then(() => { on = true; }); await new Promise(r => setTimeout(r, 2600)); assert.equal(on, false, 'he wears his file: no hurry'); G.run('done()'); await p; assert.equal(worn(G), 'aegis');
+    G.run("keloSkinFiles.clear(); equipKeloSkinLook('twirl', true);"); const t = Date.now(); await G.run("keloWearSoon('twirl')"); assert.ok(Date.now() - t < 2600, 'dressed all the same'); assert.equal(kept(G), 'twirl');
+  });
 });

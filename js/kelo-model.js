@@ -411,13 +411,15 @@ function keloSkinPutOn(file, skin, M, joints, R) {
 // Put a skin on as soon as its file and its shaders are there; the last one asked for wins
 async function keloWearSoon(id) {
       const turn = ++keloSkinWait.turn; keloSkinWait.id = id;
-      const mine = () => turn === keloSkinWait.turn, was = keloSkinBuilt ? keloSkinBuilt.skin : null;
+      const mine = () => turn === keloSkinWait.turn, was = keloSkinBuilt ? keloSkinBuilt.skin : null, drawn = !was || !keloSkinFile(was);
       let fig = null;
       try {
         const ok = await loadKeloSkinFile(id); await keloSkinPause();
         if (!mine()) return false;
         if (ok && typeof shaderWarmModel === 'function' && typeof buildKeloFigure === 'function' && typeof keloGroup !== 'undefined' && keloGroup && keloGroup.parent) {
-          fig = buildKeloFigure(id); keloSkinArc(fig.group); await keloSkinPause(); await shaderWarmModel(fig.group);
+          fig = buildKeloFigure(id); keloSkinArc(fig.group); await keloSkinPause();
+          // (in his own file's body he waits for all its shaders; in the drawn one, his file late on a slow line, two seconds at most: on a loaded machine it was over 40)
+          const warm = shaderWarmModel(fig.group); await (!drawn ? warm : Promise.race([warm, new Promise(go => setTimeout(go, 2000))]));
           if (!mine()) return false;
         }
         if (!ok && id !== 'classic') { if (typeof showToast === 'function') showToast(`${keloSkinDef(id).name} could not be loaded`); await keloWearSoon('classic'); return false; }

@@ -11,6 +11,13 @@ Done
 - Whole job, merged code, one run each: TIG torch to pool max 2.6 cm; MIG 0.8, stick 1.5.
 - Skins: Skins #9 session_014qc4kKL7ufYjc5e1fz45PS owns fix/skins; the coordinator passed on weldHoodFitAll. Keep commit 3eb50ef (fix/skins) in js/weldgloves.js. By eye the band hangs free on Copper, Ice King, Sunflower, Aurora, Taxi, Black Hole.
 Next, in order
+0. The coordinator's list on hood-tig-mig.jpg (2026-12-23 02:40 UTC), BEFORE Jeremiah sees it, then the same eight pictures and one by day:
+   a. Closed gloves are crumpled bags: four fingers and a thumb round torch and rod, as the open MIG hand has (js/weldgloves.js; the fist is closed round the handle, measured, but no finger can be told apart). Rod out from between thumb and fingers.
+   b. The yellow cuff edge ("welt" mesh of the glove) is torn into flaps: a clean hem round the sleeve.
+   c. The arc must be the brightest thing and light joint, gloves, hood front and table, falling off, no flicker, nothing blown out through the lens (WELD_ARC.light 1.8, soft, glow in js/weldlook.js; tests/weld-look.test.js holds the ceiling on white).
+   d. Round parts are ten-sided: make them round. Show the finished bead (ripples, heat colours). The dashed ring at the foot is meant to be part 1's finished bead with its heat tint (scripts/weld-look.cjs lays it).
+   e. The blue ball is part 4 of the test piece, lying on the stock plates; the blue block is the bench vise as far as I know (js/weldstudio.js, not checked again). Decide: real stock look, or away from the arc.
+0b. Skins #9: join on fix/skins e97e3030 sets WELD_HOOD.ear and weldRig.hood.position.y per skin and reads weldHoodMove.s and weldRig.hood.visible: keep these names, never copy WELD_HOOD.ear at load.
 1. (Whole jobs for all three are run, see above.) Run them again only after the next merge; TRACE=1 prints FAR lines with u, arm and stand where the torch is over 3 cm off.
 2. The cable: run scripts/solid-check.cjs on the welding parts, main against here.
 3. Frame cost, in turns with main on High and Low: PERF=1, SITE=<main's _site>. Not measured yet.

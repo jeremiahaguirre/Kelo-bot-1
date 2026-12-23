@@ -119,13 +119,20 @@ function shaderWarmHandOver({ texture, image, then }, send) {
 // each, about half a second of every start. Only what goes to the graphics card is that copy (the same dots, turned over as
 // three.js asks for it); the picture itself stays the file, for whoever draws from it. Where it cannot be read again: as before.
 const shaderWarmDecoded = new WeakMap(), shaderWarmCopies = [];
-function shaderWarmUnpack(image) {
-      if (typeof createImageBitmap !== 'function' || !image || !image.src || (typeof keloShaderWarmup !== 'undefined' && keloShaderWarmup.frame !== null)) return;
-      shaderWarmDecoded.set(image, 'soon');
-      fetch(image.src, { cache: 'force-cache' }).then(r => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))))
-        .then(b => createImageBitmap(b, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }))
-        .then(bitmap => { shaderWarmDecoded.set(image, { bitmap, flipY: true }); shaderWarmCopies.push([image, bitmap]); }, () => { shaderWarmDecoded.delete(image); });
+function shaderWarmUnpack(url) {   // (asked for with the file itself: the browser reads it once)
+      if (typeof createImageBitmap !== 'function' || !shaderWarmMayUnpack()) return null;
+      return fetch(url).then(r => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))))
+        .then(b => createImageBitmap(b, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' })).catch(() => null);
     }
+function shaderWarmUnpacked(image, copy) {
+      if (!copy || !image) return;
+      shaderWarmDecoded.set(image, 'soon');
+      copy.then(bitmap => {
+        shaderWarmDecoded.delete(image);
+        if (bitmap && shaderWarmMayUnpack()) { shaderWarmDecoded.set(image, { bitmap, flipY: true }); shaderWarmCopies.push([image, bitmap]); } else if (bitmap) bitmap.close();
+      });
+    }
+const shaderWarmMayUnpack = () => !(typeof keloShaderWarmup !== 'undefined' && keloShaderWarmup.frame !== null);
 function shaderWarmCopiesGone() { shaderWarmCopies.splice(0).forEach(([image, bitmap]) => { shaderWarmDecoded.delete(image); bitmap.close(); }); }
 function shaderWarmArrive(ms) {
       const t0 = performance.now();
@@ -140,21 +147,23 @@ if (typeof THREE !== 'undefined' && THREE.TextureLoader && THREE.ImageLoader) {
     if (files.setCache) files.setCache(this.cache);
     files.setCrossOrigin(this.crossOrigin);
     files.setPath(this.path);
+    const copy = shaderWarmUnpack((this.manager || THREE.DefaultLoadingManager).resolveURL((this.path || '') + url));
     files.load(url, image => {
       const it = { texture, image, then: onLoad };
-      shaderWarmUnpack(image);
+      shaderWarmUnpacked(image, copy);
       if (shaderWarmPlaying() && !steadyLightsInTheDark()) shaderWarmArrived.push(it); else shaderWarmHandOver(it, false);
     }, onProgress, onError);
     return texture;
   };
 }
-function shaderWarmSend(ms) {
+function shaderWarmSend(ms, last = false) {
       const P = shaderWarmPictures, t0 = performance.now();
       if (shaderWarmArrive(ms) >= ms) return;
       let later = 0;
       while (P.queue.length > later) {
         const t = P.queue.shift(), made = shaderWarmFirst.hold && shaderWarmDecoded.get(t.image);
-        if (made === 'soon') { P.queue.push(t); later++; continue; }
+        if (made === 'soon' && !last) {   // (its copy is still being made: the others first; at the very end nobody waits for it)
+          P.queue.push(t); later++; continue; }
         P.queued.delete(t);
         if (renderer.properties.get(t).__version === t.version) continue;
         const file = t.image;
@@ -583,7 +592,7 @@ async function shaderWarmStart() {
       try { shaderWarmRest(); } catch (e) { /* made on the first draw, as before */ }
       await inSlices(() => over() || shaderWarmLink(SHADER_WARM.START_MS));
       try { shaderWarmLookAt(); } catch (e) { /* sent when they are first drawn, as before */ }
-      await inSlices(() => { if (over()) return true; if (!shaderWarmCaughtUp()) return false; shaderWarmSend(SHADER_WARM.START_MS); return !shaderWarmPictures.queue.length; });
+      await inSlices(() => { if (over()) return true; if (!shaderWarmCaughtUp()) return false; shaderWarmSend(SHADER_WARM.START_MS, true); return !shaderWarmPictures.queue.length; });
     }
 
 // --- Steady light count ------------------------------------------------------------------------

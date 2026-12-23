@@ -276,7 +276,7 @@ function keloRoadRects() {
 const ROAD_COLOURS = { gravel: 0x8f8270, path: 0xa3927a, paved: 0x6f6b66 };
 let roadApronGround = null;
 function keloRoadColour(c, x, z) {
-      const r = keloRoadAt(x, z, 0.5) || keloRoadAt(x, z, 2.6);
+      const wide = keloRoadAt(x, z, 2.6), r = wide && (keloRoadAt(x, z, 0.5) || wide);   // (nothing within 2.6: nothing within 0.5)
       if (r && r.area) {   // (the shore's gravel has no kerb of its own: its gravel thins out into the grass over two units, raggedly)
         const d = roadCentreDistance(r, x, z) - r.w / 2 + 0.5 * Math.sin(x * 1.9 + z * 0.7) * Math.sin(z * 1.6 - x * 0.4);
         const on = 1 - Math.max(0, Math.min(1, (d - 0.5) / 1.8));
@@ -743,14 +743,18 @@ function* roadsCutSteps(a, W, H, box = null, U = roadUnderPoints()) {
       } }
       const low = new Set(), N = P.length / 7, at = new Uint32Array(N * 3), by = new Float64Array(N * 4);
       for (let i = 0, p = 0; i < N; i++, p += 7) { at[i * 3] = P[p]; at[i * 3 + 1] = P[p + 1]; at[i * 3 + 2] = P[p + 2]; by[i * 4] = P[p + 3]; by[i * 4 + 1] = P[p + 4]; by[i * 4 + 2] = P[p + 5]; by[i * 4 + 3] = P[p + 6]; }
+      // (a point whose three corners have not moved since it was last looked at is as right as it was: from the second sweep on nearly all)
+      const moved = new Int8Array(W * H).fill(-1);
       for (let sweep = 0; sweep < 40; sweep++) {
         let worst = 0;
         for (let i = 0; i < N; i++) {
-          const k = i * 3, w = i * 4, A = at[k] * 3 + 1, B = at[k + 1] * 3 + 1, C = at[k + 2] * 3 + 1, wa = by[w], wb = by[w + 1], wc = by[w + 2], over = a[A] * wa + a[B] * wb + a[C] * wc - by[w + 3];
+          const k = i * 3;
+          if (sweep && moved[at[k]] < sweep - 1 && moved[at[k + 1]] < sweep - 1 && moved[at[k + 2]] < sweep - 1) continue;
+          const w = i * 4, A = at[k] * 3 + 1, B = at[k + 1] * 3 + 1, C = at[k + 2] * 3 + 1, wa = by[w], wb = by[w + 1], wc = by[w + 2], over = a[A] * wa + a[B] * wb + a[C] * wc - by[w + 3];
           if (over <= 5e-4) continue;
           if (over > worst) worst = over;
           const f = over / (wa * wa + wb * wb + wc * wc);
-          a[A] -= wa * f; a[B] -= wb * f; a[C] -= wc * f; low.add(at[k]); low.add(at[k + 1]); low.add(at[k + 2]);
+          a[A] -= wa * f; a[B] -= wb * f; a[C] -= wc * f; moved[at[k]] = moved[at[k + 1]] = moved[at[k + 2]] = sweep; low.add(at[k]); low.add(at[k + 1]); low.add(at[k + 2]);
         }
         if (worst <= 1e-3) break;
         if (sweep % 4 === 3) yield;

@@ -39,7 +39,7 @@ const play = async ({ step, arg, wait, free }) => {
   const NOTES = []; { const dn = drvNote; drvNote = function (w, e) { if (/held|gave|fail|stuck|block/.test(w)) NOTES.push(w + ' ' + JSON.stringify(e || {}).replace(/"/g, '').slice(0, 110)); return dn.apply(this, arguments); }; }
   const why = () => ` << ${String(state.speechBubble).slice(0, 90)} | ${NOTES.splice(0).slice(-5).join(' ')} >>`;
   // (nothing of his own goes on any more: free for a while on end)
-  const quiet = async v => { for (let n = 0, i = 0; n < 15 && i < 900; i++) { n = keloIsFree() ? n + 1 : 0; await wait(200); } at(v); await wait(300); };
+  const quiet = async (v, ...to) => { for (let n = 0, i = 0; n < 15 && i < 900; i++) { n = keloIsFree() ? n + 1 : 0; await wait(200); } put(v, ...to); at(v); await wait(300); };
   const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   // (as in a job of his own: nothing else is begun meanwhile)
   if (/hall|hitch/.test(arg.job)) { const st = step; step = (w, f, m) => st(w, async () => { state.isPracticing = true; try { return await f(); } finally { state.isPracticing = false; } }, m); }
@@ -47,13 +47,13 @@ const play = async ({ step, arg, wait, free }) => {
     // from the street in front of the hall: into the bay, onto its lift's place, a moment's work there, out again and back to where it stood
     const v = await REG(arg.fleet[0]); buildGarageHall3D(); if (typeof hallMachinesBuild === 'function') hallMachinesBuild(); await wait(3000);
     if (arg.through) {
-      const bay = garageHallBays().find(b => b.key === 'g1'); put(v, bay.front.x - 14, -106, 0); await quiet(v);
+      const bay = garageHallBays().find(b => b.key === 'g1'); await quiet(v, bay.front.x - 14, -106, 0);
       let door = false, t; const f = { fn: () => { const m = vehicleMeshes[v.id].position; if (Math.abs(m.x - bay.x) < 1 && Math.abs(m.z - GARAGE_HALL.z) < 2) door = true; if (far(m, bay.back) < 1.5) t = true; } }; keloFrameHooks.push(f);
       await step(`${v.name} through the hall${arg.trailer ? ' with its trailer' : ''}`, async () => { const r = await garageHallVisit(v, null, bay, { through: true, trailer: Boolean(arg.trailer) }); return `${door && t && !state.riding ? 'driven through' : 'false: '} ${JSON.stringify(r)} in the bay ${door}, out at the back ${Boolean(t)}, now ${pose(v)}${why()}`; }, 400000);
       return;
     }
     const lift = garageLiftFor(v, arg.service), spot = hallLiftSpot(lift), to = hallToWorld(spot.x, spot.z), bay = garageHallBays().find(b => b.key === (lift === 'columns' ? 'g3' : lift === 'floor' ? 'g2' : 'g4'));
-    const from = { x: bay.front.x - 14, z: -106 }; put(v, from.x, from.z, 0); await quiet(v);
+    const from = { x: bay.front.x - 14, z: -106 }; await quiet(v, from.x, from.z, 0);
     await step(`${v.name} onto the ${lift}`, async () => {
       let stood = 99; wsCycleRun = { key: 'garage', job: { vehicle: v.id, service: arg.service } };
       const r = await runGarageHallVisit({ vehicle: v, stops: [{ act: async ctx => { stood = far(vehicleMeshes[v.id].position, to); if (lift === 'columns' && typeof hallColumnsRoll === 'function') await ctx.animate(2200, k => hallColumnsRoll(k)); await ctx.wait(2000); if (lift === 'columns' && typeof hallColumnsRoll === 'function') await ctx.animate(1800, k => hallColumnsRoll(1 - k)); return true; } }] });
@@ -62,18 +62,18 @@ const play = async ({ step, arg, wait, free }) => {
   }
   if (arg.job === 'hitch') {
     const tow = await REG(arg.fleet[0]), b = fuelDepotBowser, P = FUEL_DEPOT.bowserPark, r = b.rotation.y;
-    put(tow, P.x + Math.cos(r) * 14 + (arg.side || 0) * 0.5, P.z - Math.sin(r) * 14 + (arg.side || 0), r + (arg.turn || 0)); await quiet(tow);
+    await quiet(tow, P.x + Math.cos(r) * 14 + (arg.side || 0) * 0.5, P.z - Math.sin(r) * 14 + (arg.side || 0), r + (arg.turn || 0));
     await step('the fuel trailer onto the hitch', async () => { const ok = await fuelHitchUp(tow), m = vehicleMeshes[tow.id], [hx, hz] = fuelTowHitch(tow, m), [cx, cz] = fuelBowserCoupling(), d = Math.hypot(hx - cx, hz - cz); return `${ok && fuelBowserTow === tow.id && d < 0.15 ? 'hitched' : 'false:'} ${ok}, coupling ${d.toFixed(2)} off the hitch, ${pose(tow)}${why()}`; }, 300000);
     await step('towed off', async () => { const p = { x: b.position.x, z: b.position.z }, q = { x: tow.x, z: tow.z }; const ok = await fuelDriveTo(tow, { x: tow.x + Math.cos(r) * 20, z: tow.z - Math.sin(r) * 20 }, 'Towing the fuel trailer'); const went = far(p, b.position); fuelBowserTow = null; return `${went > 12 ? 'towed' : 'false:'} ${ok}, trailer moved ${went.toFixed(1)}, truck ${far(q, tow).toFixed(1)}${why()}`; }, 300000);
   }
   if (arg.job === 'dock') {
     scooterPushTriedAt = Date.now() + 1e9;   // (nor by itself: the part does it)
     const sc = findScooter(), D = SCOOTER_DOCK, there = () => far(sc, D) < 0.1 && Math.abs(Math.sin((sc.rotY || 0) - D.rotY)) < 0.05 && sc.plugged;
-    const [x, z] = arg.from; Object.assign(sc, { plugged: false, charge: 0 }); put(sc, D.x + x, D.z + z, 0.6);
-    await quiet(sc);
+    const [x, z] = arg.from; Object.assign(sc, { plugged: false, charge: 0 }); 
+    await quiet(sc, D.x + x, D.z + z, 0.6); Object.assign(sc, { plugged: false, charge: 0 });
     await step(`the flat e-scooter pushed home from ${x}, ${z}`, async () => { const ok = await scooterPushHome(sc); return `${ok && there() ? 'on its dock' : 'false:'} ${ok}, ${pose(sc)}, he ${far(state.botPos, sc).toFixed(2)} from it${why()}`; }, 240000);
-    await free(); Object.assign(sc, { plugged: false, charge: 100 }); scooterPushTriedAt = Date.now() + 1e9; put(sc, D.x + x, D.z + z, 0.6); await quiet(sc);
-    await step(`ridden home from ${x}, ${z}`, async () => { const ok = await scooterToDock(sc); return `${ok && there() ? 'on its dock' : 'false:'} ${ok}, ${pose(sc)}${why()}`; }, 240000);
+    await free(); Object.assign(sc, { plugged: false, charge: 100 }); scooterPushTriedAt = Date.now() + 1e9; await quiet(sc, arg.ride[0], arg.ride[1], 0.6); Object.assign(sc, { plugged: false, charge: 100 });
+    await step(`ridden home from ${arg.ride}`, async () => { const ok = await scooterToDock(sc); return `${ok && there() ? 'on its dock' : 'false:'} ${ok}, ${pose(sc)}${why()}`; }, 240000);
   }
 };
 // (m1: five trees one after the other; m11 to m15 each alone, to run side by side)
@@ -84,5 +84,5 @@ const one = (job, a) => ({ play, arg: { job, ...a }, extra: true, max: 900 }), H
   m4g: one('hall', { fleet: ['A concrete mixer truck'], service: 'brakes' }), m4h: one('hall', { fleet: ['A motor grader with a 14 ft moldboard'], service: 'brakes' }), m4i: one('hall', { fleet: ['A heavy wrecker tow truck'], service: 'brakes' }), m4j: one('hall', { fleet: ['A combine harvester'], service: 'brakes' }),
   m4e: one('hall', { fleet: ['A dump truck'], through: true }), m4f: one('hall', { fleet: ['A pickup truck'], through: true, trailer: true }),
   m5a: one('hitch', { fleet: ['A pickup truck'] }), m5b: one('hitch', { fleet: ['A pickup truck'], side: -3, turn: -0.4 }),
-  m6a: one('dock', { fleet: [], from: [5, 6] }), m6b: one('dock', { fleet: [], from: [-3, 8] }) };
+  m6a: one('dock', { fleet: [], from: [5, 6], ride: [30, -8] }), m6b: one('dock', { fleet: [], from: [-3, 8], ride: [18, 12] }) };
 module.exports = { ...TREES, ...HALL, m1: { play, arg: { job: 'trees', fleet: ['A crawler bulldozer with a six-way blade'] }, extra: true, max: 900 }, m2: { play, arg: { job: 'plane', fleet: ['An ultralight airplane'] }, extra: true, max: 900 }, m3: { play, arg: { job: 'boat', fleet: ['A rowboat', 'A canoe'] }, extra: true, max: 900 } };

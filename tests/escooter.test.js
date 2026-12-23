@@ -101,7 +101,8 @@ describe('escooter: stand-up e-scooter & outdoor house charging dock', () => {
     const ok = await runInCtx(ctx, `returnVehicleHome(sc0)`);
     const res = runInCtx(ctx, `({ walked, x: sc0.x, z: sc0.z, plugged: sc0.plugged, busy: state.isBusy, dock: SCOOTER_DOCK })`);
     assert.equal(ok, true);
-    assert.equal(res.walked.length, 2);                 // to the scooter, then home beside it
+    assert.equal(res.walked.length, 3);                 // to the scooter, then behind the dock in line with it, then in beside it
+    assert.ok(Math.abs(res.walked[1].x - res.walked[2].x) < 1e-9 && res.walked[1].z > res.walked[2].z + 2, 'straight in, not round into the post');
     assert.equal(res.walked[0].x, 29);
     assert.equal(res.x, res.dock.x);
     assert.equal(res.z, res.dock.z);

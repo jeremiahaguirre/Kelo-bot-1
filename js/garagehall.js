@@ -14,7 +14,15 @@ const hallTrip = { active: false, floor: 1 };    // he is at work in the hall (o
 const HALL_RAMP = 1.1;
 function hallFloorRise(x, z) {
       const dx = Math.abs(x - GARAGE_HALL.x) - GARAGE_HALL.w / 2, dz = Math.abs(z - GARAGE_HALL.z) - GARAGE_HALL.d / 2;
-      return dx > 0 || dz >= HALL_RAMP ? 0 : HALL_FLOOR_Y * (dz <= 0 ? 1 : 1 - dz / HALL_RAMP);
+      return dx > 0 || dz >= HALL_RAMP ? 0 : HALL_FLOOR_Y * (dz <= 0 ? 1 : 1 - dz / HALL_RAMP) + hallRunwayRise(x - GARAGE_HALL.x, z - GARAGE_HALL.z);
+    }
+// Wheels on the four-post lift stand on its runways, up their ramps from the bay's door (garage-lift4.glb, measured: 0.19 m up, 1.0 m either side,
+// the ramps from 2.5 to 3.6 m from the middle). They went through them.
+const HALL_RUNWAY = { up: 0.304, half: 1.6, end: 4.0, foot: 5.78 };
+function hallRunwayRise(lx, lz) {
+      const d = typeof WORKSHOP_MACHINES !== 'undefined' && WORKSHOP_MACHINES.lift4, R = HALL_RUNWAY; if (!d || !d.at) return 0;
+      const x = Math.abs(lx - d.at.x), z = lz - d.at.z;
+      return x > R.half || z < -R.end || z >= R.foot ? 0 : R.up * Math.min(1, (R.foot - z) / (R.foot - R.end));
     }
 if (typeof getIslandGroundHeight === 'function') {
   const hallBaseGround = getIslandGroundHeight;
@@ -160,7 +168,7 @@ async function hallLiftTo(ctx, h, ms = 2500) {
       const parts = m ? m.userData.carriages || m.userData.runways : wnBuilt.hall.userData.parts.columns;
       await ctx.animate(ms, k => {
         const y = from + (h - from) * k * k * (3 - 2 * k);
-        (Array.isArray(parts) ? parts : [parts]).forEach(p => garageMove(p, 'y', y / (m && m.userData.unit || 1)));
+        (Array.isArray(parts) ? parts : [parts]).forEach(p => garageMove(p, 'y', (wnTrip.lift === 'lift4' ? Math.max(0, y - HALL_RUNWAY.up) : y) / (m && m.userData.unit || 1)));
         wnTrip.liftH = y;
         // (looked up each frame: the vehicles are drawn anew now and then, js/vehicles.js renderVehicles3D)
         const mesh = v && vehicleMeshes[v.id];
@@ -169,7 +177,8 @@ async function hallLiftTo(ctx, h, ms = 2500) {
       wnTrip.liftH = h;
     }
 // (held where it is on the lift when something re-places the parked vehicles, renderVehicles3D)
-function hallHoldVehicle(mesh, y) { mesh.position.y = WORKSHOP_PAD_Y + HALL_FLOOR_Y + y; }
+// (y: its height over the floor; on the four-post its wheels stand on the runways also with the lift down)
+function hallHoldVehicle(mesh, y) { mesh.position.y = WORKSHOP_PAD_Y + HALL_FLOOR_Y + (wnTrip.lift === 'lift4' ? Math.max(HALL_RUNWAY.up, y) : y); }
 if (typeof renderVehicles3D === 'function') {
   const hallBaseRenderVehicles = renderVehicles3D;
   renderVehicles3D = function () {

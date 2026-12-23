@@ -46,6 +46,7 @@ test('what is painted on a surface is not a thing: a soft shadow, a mark, a pool
 // (on Medium and High only: they were a wall at the water's edge, and a ball in the way at a running plant)
 test('the foam at the shore, the morning mist and the dust over a plant are nothing to walk into', () => {
   const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'js', 'realism.js'), 'utf8');
+  assert.equal((JS('farmmodels.js').match(/userData\.mist = true; \w+\.userData\.solidPass = '/g) || []).length, 2, 'the field sprayer and the spreader');
   assert.match(src, /foamA\.userData\.solidPass = foamB\.userData\.solidPass = '/); assert.match(src, /m\.userData\.solidPass = 'morning mist'/); assert.match(src, /hazeGroup\.userData = \{[^}]*solidPass: '/);
   const w = world(), T = w.ctx.THREE, g = new T.Group(); g.userData.solidPass = 'dust in the air'; const ball = new T.Mesh(new T.SphereGeometry(2.8, 8, 6), new T.MeshBasicMaterial({ transparent: true, depthWrite: false })); ball.position.set(0, 3, 3); g.add(ball); w.ctx.scene.add(g);
   w.look(); w.put(0, -2); let p; for (let i = 1; i <= 100; i++) p = w.put(0, -2 + i * 0.05);

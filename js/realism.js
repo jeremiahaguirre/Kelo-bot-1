@@ -1431,9 +1431,9 @@ function grassFloorRects() {
 // --- Bare soil: worked crop fields and vegetable beds grow no grass ------------------------------------------
 // A field that has been ploughed, harrowed or seeded (on either farm site: the grain fields and the mixed
 // farm's vegetable plots) is bare brown soil between the crop rows, strip by strip while an operation runs.
-// Sod and stubble keep their grass; the orchard (its soil stays sod) and trees keep the grass under them.
+// So is a field of stubble after the harvest (wild flowers stood in it, BUG-285). Sod keeps its grass; the orchard (its soil stays sod) and trees keep the grass under them.
 // The kitchen garden's raised beds and any raised bed he has built are soil too.
-const BARE_SOIL_LOOKS = { ploughed: 1, harrowed: 2, seeded: 3 };
+const BARE_SOIL_LOOKS = { ploughed: 1, harrowed: 2, seeded: 3, stubble: 4 };
 function bareSoilFields(i) {
       const F = typeof state !== 'undefined' && state.farm;
       if (!F) return null;

@@ -861,6 +861,20 @@ function farmTrackSegs() {
 // The gravel as built, as [ax, az, bx, bz, width] (units): the lane as far as it is laid, then (once it is done) the
 // farm's tracks. One list for the mesh and for the grass, which keeps off it (js/realism.js grassBlockedAt);
 // kept until the site or the lane's progress changes, as the grass asks it for every cell it lays.
+// Where the lane leaves a gravel road's end it begins as wide as the road and square to it, and narrows to its own width (it met
+// Farm Road's 8 units with a step, BUG-285): { hw: half the road's width, nx, nz: straight across the road } or null
+const FARM_MOUTH = 7;
+function farmLaneMouth(x, z, dx, dz) {
+      for (const r of typeof KELO_ROADS === 'undefined' ? [] : KELO_ROADS) {
+        const n = r.pts.length, e = r.kind !== 'gravel' || r.area ? -1 : [0, n - 1].findIndex(i => Math.hypot(r.pts[i][0] - x, r.pts[i][1] - z) < 0.6);
+        if (e < 0) continue;
+        const a = r.pts[e ? n - 1 : 0], b = r.pts[e ? n - 2 : 1], ux = a[0] - b[0], uz = a[1] - b[1], l = Math.hypot(ux, uz) || 1;
+        if ((ux * dx + uz * dz) / l > 0.7 * Math.hypot(dx, dz)) return { hw: r.w / 2, nx: -uz / l, nz: ux / l };
+      }
+      return null;
+    }
+// Half the width of a stretch of gravel, `s` units from its beginning
+function farmGravelHalf(w, mouth, s) { return mouth ? w / 2 + (mouth.hw - w / 2) * (1 - farmSmooth(s / FARM_MOUTH)) : w / 2; }
 const farmGravelCache = { key: '', segs: [] };
 function farmGravelSegs() {
       const S = farmSite(), F = S && state.farm && state.farm.land;
@@ -874,7 +888,7 @@ function farmGravelSegs() {
         const [ax, az] = P[i - 1], [bx, bz] = P[i], len = Math.hypot(bx - ax, bz - az);
         if (run >= upto) break;
         const k = Math.min(1, (upto - run) / len);
-        segs.push([ax, az, ax + (bx - ax) * k, az + (bz - az) * k, 4.8]);
+        segs.push([ax, az, ax + (bx - ax) * k, az + (bz - az) * k, 4.8, i === 1 ? farmLaneMouth(ax, az, bx - ax, bz - az) : null]);
         run += len;
       }
       if (F.lane >= 1) segs.push(...farmTrackSegs());
@@ -887,9 +901,9 @@ function farmGravelAt(x, z, m) {
       if (farmSite() && state.farm.land.graded > 0.5 && farmInSite(x, z)) { const l = farmLocalOf(x, z); if (l.xm < FARM_STEAD.x1 && l.dm < FARM_STEAD.d1) return true; }
       const segs = farmGravelSegs();
       for (let i = 0; i < segs.length; i++) {
-        const [ax, az, bx, bz, w] = segs[i], dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1;
+        const [ax, az, bx, bz, w, mouth] = segs[i], dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1;
         const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2));
-        if (Math.hypot(x - ax - dx * t, z - az - dz * t) < w / 2 + (m || 0)) return true;
+        if (Math.hypot(x - ax - dx * t, z - az - dz * t) < farmGravelHalf(w, mouth, t * Math.sqrt(L2)) + (m || 0)) return true;
       }
       return false;
     }
@@ -914,26 +928,40 @@ function farmBuildLane() {
       const F = state.farm.land;
       if (F.lane <= 0) return;
       const segs = farmGravelSegs(), ramp = farmRampRoom(S) !== null, laneSegs = farmLanePoints().length - 1;
-      const pos = [], idx = [];
-      segs.forEach(([ax, az, bx, bz, w], at) => {
+      const pos = [], col = [], idx = [], c = new THREE.Color();
+      // (the same gravel as the roads', js/roads.js ROAD_STRIP_LOOK: worn in the middle, a darker verge that runs out at the gate)
+      const G = 0x9b907e, roads = typeof ROAD_STRIP_LOOK !== 'undefined' && typeof floorMaterial === 'function', verge = roads ? ROAD_SURFACE.verge : 0;
+      segs.forEach(([ax, az, bx, bz, w, mouth], at) => {
         // (up the ramp in small strips side by side, so that the ground does not come through where it bends; inside the fence the
         // graded ground is level: no need to look for it)
-        const fine = ramp && at < laneSegs, ACROSS = fine ? 8 : 1, flat = at >= laneSegs && F.graded >= 1, Y = flat ? getAnalyticalGroundHeight : farmShownGroundY;
-        const len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / (len || 1), uz = (bz - az) / (len || 1), nx = -uz * w / 2, nz = ux * w / 2;
-        const n = Math.max(1, Math.ceil(len / (fine ? 0.25 : 1.5))), base = pos.length / 3;
-        for (let k = 0; k <= n; k++) {
-          const x = ax + (bx - ax) * k / n, z = az + (bz - az) * k / n;
-          // (as good as on the ground, drawn over it by the material's offset: 0.04 up the wheels went into it)
-          for (let q = 0; q <= ACROSS; q++) { const u = 1 - 2 * q / ACROSS, px = x + nx * u, pz = z + nz * u; pos.push(px, Y(px, pz) + 0.015, pz); }
-          // (wound to face up: the other way round the faces were culled from above and the lane never showed)
-          if (k) for (let q = 0; q < ACROSS; q++) { const a0 = base + (k - 1) * (ACROSS + 1) + q, b0 = a0 + ACROSS + 1; idx.push(a0, b0, a0 + 1, a0 + 1, b0, b0 + 1); }
+        const lane = at < laneSegs, fine = ramp && lane, flat = !lane && F.graded >= 1,
+          // (never below the ground he stands on: under a road's end the drawn ground is cut away, js/roads.js roadsCutGround, and the lane
+          // began in a hollow 0.7 deep)
+          Y = flat ? getAnalyticalGroundHeight : (x, z) => Math.max(farmShownGroundY(x, z), getAnalyticalGroundHeight(x, z));
+        const len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / (len || 1), uz = (bz - az) / (len || 1), n = Math.max(1, Math.ceil(len / (fine ? 0.25 : 1.5)));
+        // the strips across: from, to (shares of half the width; past 1: the verge), colour
+        const strips = [], cut = (a, b, hex, k) => { for (let i = 0; i < k; i++) strips.push([a + (b - a) * i / k, a + (b - a) * (i + 1) / k, hex]); };
+        if (lane && verge) { cut(2, 1, 0x857c6b, 1); cut(1, 0.45, G, 2); cut(0.45, -0.45, 0x958a78, fine ? 4 : 1); cut(-0.45, -1, G, 2); cut(-1, -2, 0x857c6b, 1); } else cut(1, -1, G, fine ? 8 : 1);
+        for (const [from, to, hex] of strips) {
+          const base = pos.length / 3; c.setHex(hex);
+          for (let k = 0; k <= n; k++) {
+            const s = len * k / n, h = farmGravelHalf(w, mouth, s), e = verge * (laneSegs === 1 ? 1 - s / len : at ? 0 : 1), turn = mouth ? 1 - farmSmooth(s / FARM_MOUTH) : 0;
+            let nx = -uz, nz = ux, back = mouth && !k ? 0.5 : 0; if (turn) { nx += (mouth.nx - nx) * turn; nz += (mouth.nz - nz) * turn; const l = Math.hypot(nx, nz); nx /= l; nz /= l; }
+            // (its first row half a unit onto the road: no open line between the two)
+            // (as good as on the ground, drawn over it by the material's offset: 0.04 up the wheels went into it)
+            for (const u of [from, to]) { const o = Math.abs(u) > 1 ? Math.sign(u) * (h + e * (Math.abs(u) - 1)) : u * h, px = ax + (bx - ax) * k / n + nx * o - nz * back, pz = az + (bz - az) * k / n + nz * o + nx * back; pos.push(px, Y(px, pz) + 0.015, pz); col.push(c.r, c.g, c.b); }
+            // (wound to face up: the other way round the faces were culled from above and the lane never showed)
+            if (k) { const a0 = base + (k - 1) * 2, b0 = a0 + 2; idx.push(a0, b0, a0 + 1, a0 + 1, b0, b0 + 1); }
+          }
         }
       });
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
       g.setIndex(idx);
       g.computeVertexNormals();
-      farmLaneMesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0xa39a88, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 }));
+      const extra = { vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2 };
+      farmLaneMesh = new THREE.Mesh(g, roads ? floorMaterial('gravel', { color: 0xffffff, extra }) : new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, ...extra }));
       farmLaneMesh.name = 'farmLane';
       farmLaneMesh.receiveShadow = true;
       farmGroup.add(farmLaneMesh);

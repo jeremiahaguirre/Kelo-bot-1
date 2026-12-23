@@ -63,3 +63,16 @@ describe('no grass on the farm lane and tracks', () => {
     assert.equal(r.changed, true, 'the grass signature changes as the lane is laid');
   });
 });
+
+describe('the lane begins as wide as the road it leaves, and stubble grows no wild flowers (BUG-285)', () => {
+  it('8 u wide at Farm Road\'s end, its own 4.8 at the gate; the grass keeps off both', () => {
+    const ctx = ctxFor(0, 1), r = JSON.parse(runInCtx(ctx, `(() => { globalThis.KELO_ROADS = SITE.roads; farmGravelCache.key = '';
+      const [ax, az, bx, bz, w, m] = farmGravelSegs()[0], len = Math.hypot(bx - ax, bz - az), road = SITE.roads.find(q => q.id === 'farm_road');
+      return JSON.stringify({ road: road.w, from: m && farmGravelHalf(w, m, 0) * 2, to: farmGravelHalf(w, m, len) * 2, on: farmGravelAt(ax + m.nx * 3.8, az + m.nz * 3.8, 0), off: farmGravelAt(bx + m.nx * 3.8, bz + m.nz * 3.8, 0) }); })()`));
+    assert.deepEqual([r.from, r.to, r.on], [r.road, 4.8, true]);
+  });
+  it('a harvested field is bare to the grass, sod is not', () => {
+    const ctx = ctxFor(0, 1), at = soil => runInCtx(ctx, `state.farm.fields = [{ ...farmNewField('f1', 'South field', farmFieldRect(FARM_FIELDS_LAYOUT[0])), soil: '${soil}' }]; bareSoilAt(500, -60)`);
+    assert.equal(at('stubble'), true); assert.equal(at('sod'), false);
+  });
+});

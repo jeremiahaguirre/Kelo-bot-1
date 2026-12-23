@@ -30,7 +30,7 @@ const LATER = () => { const D = Date, off = +(sessionStorage.getItem('off') || 0
     const C = window.__clock, r0 = C.real(), g0 = C.now, says = [], L = window.__l = window.__l || { off: 0, frames: 0, first: [], again: [], ran: false }; let prev = '', shown = false, went = false, why = 'time', n = 0;
     while (C.real() - r0 < realMax) {
       const c = workshopState().cycles.find(q => /^(The line runs|Placing the components)/.test(q.title || '')), k = c ? 1 - wsCycleLeft(c) / c.durMs : -1, waits = workshopState().cycles.length && !workshopJobRunning && !indoorTrip.active && !state.isWalking && (!c || k < (went || !visit ? 0.98 : visit - 0.02));
-      await C.go(waits ? 200 : 1000 / 30);
+      await C.go(waits ? 1000 : 1000 / 30);
       if (++n % 3 === 0) { const s = state.moodTitle + ' | ' + __r + ' ' + workshopState().cycles.length; if (s !== prev) { prev = s; says.push(Math.round((C.now - g0) / 1000) + 's ' + s); } }
       if (c && k >= 0) { L.ran = true; const b = elFindBoard(), see = Boolean(wsFloor2 && wsFloor2.visible);
         if (see && b && b.userData.lineK !== undefined) { const kn = 1 - wsCycleLeft(c) / c.durMs, d = Math.abs(b.userData.lineK - kn) * c.durMs / 1000; L.frames++; if (!shown) L.first.push([+(kn * 100).toFixed(1) + ' %', 'board ' + (b.userData.lineK * 100).toFixed(1) + ' %']); if (d > L.off && kn < 1) L.off = +d.toFixed(3); }

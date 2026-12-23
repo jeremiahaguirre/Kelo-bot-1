@@ -6,7 +6,9 @@
 #            and load); 110 mm high, 0.36 m across the casters: est.
 #   toejack  5 t on the toe, the toe 27 mm off the floor at its lowest, 117 mm of stroke, 22.7 kg (Enerpac TJH5A); its outside is est.
 #   tug      a walk-behind electric tug for 2,000 kg, 493 wide, 940 long, 1,272 high (MasterMover TOW200); its shape is est.
-# Moving parts: skate_pad (turns), skate_caster_0..2 (swivel), jack_toe (goes up 117 mm), jack_lever (pumps, about x), tug_wheel_l/r (roll,
+#   pallettruck  a hand pallet truck with short forks, for the three small machines, which stand 162 mm off the floor: forks 800 long, 520
+#            across, 85 mm high at their lowest and 205 at their highest, the tiller's grip 1.2 m up (usual figures of the short-fork kind, est.)
+# Moving parts: pt_lift (forks and frame, go up 120 mm), pt_steer (wheels, turn with the tiller), pt_tiller (tips, about x), skate_pad (turns), skate_caster_0..2 (swivel), jack_toe (goes up 117 mm), jack_lever (pumps, about x), tug_wheel_l/r (roll,
 # about x), tug_tiller (tips, about x), tug_hook (its coupling, at the back: -z). mark_*: where hands and couplings go.
 import os, sys, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -104,6 +106,36 @@ for s in (-1, 1):
     t((s*.200, 1.160, .428), (s*.200, 1.240, .485), .009, dark, A, 12); t((s*.200, 1.240, .485), (s*.070, 1.200, .428), .009, dark, A, 12)
 b(-.05, .05, .905, .955, .325, .365, dark, A, .006)                     # the charger's lead goes in here
 empty('mark_tug_l', -.140, 1.160, .415, A); empty('mark_tug_r', .140, 1.160, .415, A); empty('mark_hook', 0, .110, -.440, H)
+
+# --- The short-fork hand pallet truck: he is behind its tiller (+z), the forks look at the machine (-z); its zero is at the forks' heel
+K = empty('pallettruck', 0, 0, 0)
+F = empty('pt_lift', 0, 0, 0, K)
+for s in (-1, 1):
+    c = s*.180
+    b(c-.080, c+.080, .073, .085, -.755, .010, red, F, .004)                                   # a fork: its top, two sides, a sloped nose
+    for e in (-1, 1): b(*sorted((c+e*.080, c+e*.074)), .035, .080, -.700, .010, red, F, .001)
+    t((c-.062, .066, -.755), (c+.062, .066, -.755), .019, red, F, 18); b(c-.066, c+.066, .055, .082, -.800, -.750, red, F, .010)
+    for e in (-1, 1): b(*sorted((c+e*.046, c+e*.040)), .032, .072, -.690, -.600, steel, F, .001)
+    b(c-.075, c+.075, .073, .300, -.004, .022, red, F, .004)                                   # up to the frame
+b(-.225, .225, .240, .380, .000, .030, red, F, .010); b(-.120, .120, .360, .430, .002, .110, red, F, .010)
+for s in (-1, 1): b(*sorted((s*.105, s*.093)), .200, .400, .020, .110, red, F, .003)
+W2 = empty('pt_steer', 0, 0, .130, K)
+for s in (-1, 1):
+    t((s*.022, .090, .130), (s*.075, .090, .130), .090, rubber, W2, 32); t((s*.020, .090, .130), (s*.077, .090, .130), .055, grey, W2, 24)
+t((-.095, .090, .130), (.095, .090, .130), .011, steel, W2, 12)
+b(-.060, .060, .186, .235, .085, .180, dark, W2, .006); t((0, .230, .130), (0, .330, .130), .034, grey, W2, 24)
+t((0, .325, .130), (0, .400, .130), .022, chrome, W2, 20)                                      # the pump and its ram, up into the frame
+for s in (-1, 1): b(*sorted((s*.050, s*.040)), .190, .285, .140, .215, dark, W2, .002)
+T2 = empty('pt_tiller', 0, .260, .195, W2)
+t((-.056, .260, .195), (.056, .260, .195), .013, steel, T2, 12); b(-.034, .034, .240, .330, .180, .218, dark, T2, .004)
+t((0, .300, .205), (0, 1.030, .400), .019, red, T2, 18)
+for s in (-1, 1):                                                                              # the loop he holds
+    t((0, 1.020, .397), (s*.130, 1.095, .417), .012, red, T2, 12); t((s*.130, 1.095, .417), (s*.150, 1.205, .446), .012, red, T2, 12)
+t((-.155, 1.205, .446), (.155, 1.205, .446), .016, rubber, T2, 18); t((.030, 1.060, .408), (.050, 1.185, .446), .007, black, T2, 10)
+empty('mark_pt_l', -.095, 1.205, .446, T2); empty('mark_pt_r', .095, 1.205, .446, T2)
+for s in (-1, 1):                                                                              # the rollers under the forks' ends
+    r = empty('pt_roller_' + ('l' if s < 0 else 'r'), s*.180, .037, -.645, K)
+    t((s*.180-.038, .037, -.645), (s*.180+.038, .037, -.645), .037, nylon, r, 24); t((s*.180-.046, .037, -.645), (s*.180+.046, .037, -.645), .008, steel, r, 10)
 
 groups = {}
 for o in bpy.context.scene.objects:

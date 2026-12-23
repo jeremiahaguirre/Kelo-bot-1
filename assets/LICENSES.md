@@ -145,7 +145,7 @@ Original work made for Kelo-1 in Blender 4.0 from `tools/blender/workshop/north_
 | `workshop/garage-*.glb` | the garage hall's machines (`tools/blender/workshop/garage.py`, `blender -b -P`): two-post and four-post lift, tire changer, wheel balancer, brake lathe, engine hoist, shop press, spray-cabinet parts washer, air compressor, air tools, MIG welder. Own work, CC0; real sizes in the script's head |
 | `workshop/weld_jib.glb` | the Welding Studio's pillar jib crane, from `tools/blender/workshop/weld_jib.py` (500 kg, 2 m jib: pillar, slewing arm, trolley and chain hoist, hook, radio remote) |
 | `workshop/weld-cart.glb` | the Welding Studio's MIG/TIG welder on its cart (`tools/blender/workshop/weld_cart.py`, Power MIG 215 MPi size) |
-| `workshop/machine-mover.glb` | what floor 2's machines are moved with: a rotating machine skate, a hydraulic toe jack and a walk-behind electric tug (`tools/blender/workshop/machine_mover.py`) |
+| `workshop/machine-mover.glb` | what floor 2's machines are moved with: a rotating machine skate, a hydraulic toe jack, a walk-behind electric tug and a hand pallet truck with short forks (`tools/blender/workshop/machine_mover.py`) |
 | `workshop/weld-tools.glb` | what he welds with: a WP-17 size TIG torch, a 250 A size MIG gun, electrode tongs, filler rods in their tray (`tools/blender/workshop/weld_tools.py`) |
 | `workshop/weld-bench.glb` | on the welding table: a 5 inch machinist's vise, a 4 1/2 inch angle grinder, a 400 ml spray can (`tools/blender/workshop/weld_bench.py`) |
 | `workshop/weld-hood.glb` | his welding hood at real size for his head (0.60 m wide over the knobs) and the hook it hangs on (`tools/blender/workshop/weld_hood.py`) |

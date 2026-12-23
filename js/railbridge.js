@@ -457,7 +457,7 @@ function railBridgeSync(on, overFrames = false) {
       if (typeof siteRefreshValley === 'function' && typeof KELO_ROADS !== 'undefined') {
         KELO_ROADS.filter(r => r.laOnly || r.laOff).forEach(r => {
           const xs = r.pts.map(p => p[0]), zs = r.pts.map(p => p[1]), h = r.w / 2 + 1;
-          steps.push(() => siteRefreshValley({ minX: Math.min(...xs) - h, maxX: Math.max(...xs) + h, minZ: Math.min(...zs) - h, maxZ: Math.max(...zs) + h }));
+          steps.push(() => (overFrames ? siteRefreshValleySteps : siteRefreshValley)({ minX: Math.min(...xs) - h, maxX: Math.max(...xs) + h, minZ: Math.min(...zs) - h, maxZ: Math.max(...zs) + h }));
         });
       }
       if (!overFrames) { steps.forEach(f => f()); return; }
@@ -467,7 +467,8 @@ function railBridgeSync(on, overFrames = false) {
       const next = () => {
         if (laExpansionOn() !== on || !(steps.length || part)) return;
         try {
-          if (part) { if (part.next().done) part = null; } else { const more = steps.shift()(); if (more && typeof more.next === 'function') part = more; }
+          // (its steps are small: as many as fit in 4 ms)
+          if (part) { for (const t0 = performance.now(); part && performance.now() - t0 < 4;) if (part.next().done) part = null; } else { const more = steps.shift()(); if (more && typeof more.next === 'function') part = more; }
         } catch (e) { part = null; console.warn('rail bridge', e); }
         setTimeout(next, part ? 16 : 30);
       };

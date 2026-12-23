@@ -311,7 +311,7 @@ function roadRows(r) {
 function roadLayout(r) {
       const S = ROAD_SURFACE, smp = roadRows(roadJoined(r)), cols = roadColumns(r), off = [cols[0].a, ...cols.map(c => c.b)];
       const n = smp.length, m = off.length, h = r.w / 2, x = new Float32Array(n * m), z = new Float32Array(n * m), g = new Float32Array(n * m), lift = new Float32Array(n * m);
-      const meets = (x, z) => KELO_ROADS.some(o => o.id !== r.id && !o.elevated && !o.apron && keloRoadActive(o) && roadWithin(o, x, z, o.w / 2 + 0.05));
+      const meets = (x, z) => KELO_ROADS.some(o => o.id !== r.id && !o.elevated && !(o.apron && r.apron) && keloRoadActive(o) && roadWithin(o, x, z, o.w / 2 + 0.05));
       for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) {
         const q = i * m + j, o = off[j];
         [x[q], z[q]] = roadPoint(smp, i, o); g[q] = getAnalyticalGroundHeight(x[q], z[q]);
@@ -431,6 +431,15 @@ function* roadSurfaceSteps() {
           });
         }
         if (r.kind !== 'paved') continue;
+
+        // Where the asphalt ends on gravel: a flush concrete beam across, as a real road has, so its edge stays a clean line
+        [0, n - 1].forEach(i => {
+          const p = rows[i], q = rows[i ? n - 2 : 1], l = Math.hypot(p.x - q.x, p.z - q.z) || 1, tx = (p.x - q.x) / l, tz = (p.z - q.z) / l, past = (o, d) => roadWithin(o, p.x + tx * d, p.z + tz * d, o.w / 2);
+          if (nearPaved.some(o => past(o, 1.2)) || !near.some(o => o.kind === 'gravel' && past(o, 1.2))) return;
+          const along = [-0.12, 0.42, 0.5], wide = Math.ceil(r.w / 0.7), first = lifts.length, w = h + 0.1;
+          along.forEach((d, a) => { for (let j = 0; j <= wide; j++) { const o = -w + 2 * w * j / wide, x = p.x + tx * d - tz * o, z = p.z + tz * d + tx * o; pushV(x, z, ground(x, z), a === 2 || j === 0 || j === wide ? S.lift.gravel + 0.002 : S.lift.paved + 0.004, 0xa29d94, UP); } });
+          for (let a = 0; a < 2; a++) for (let j = 0; j < wide; j++) { const A = first + a * (wide + 1) + j, B = A + wide + 1; parts.concrete.push(A, A + 1, B, A + 1, B + 1, B); }
+        });
 
         // Crosswalks and stop bars at town & yard intersections: paint, drawn over the asphalt at any distance (its own
         // material, a stronger depth offset), in pieces short enough to lie on it

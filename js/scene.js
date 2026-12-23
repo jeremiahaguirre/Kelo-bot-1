@@ -886,10 +886,10 @@ let siteValleyTiles = [], siteValleyMaterial = null;
 function siteValleyMeshes() { return siteValleyTiles.flatMap(t => t.levels).filter(Boolean); }
 function siteValleyTileGeometry(...a) { const steps = siteValleyTileSteps(...a); let r; do r = steps.next(); while (!r.done); return r.value; }
 // (row by row: a near tile took 25 to 90 ms in one frame as he went by)
-function* siteValleyTileSteps(x0, x1, z0, z1, step, heightAt, coarseBorder = false) {
+function* siteValleyTileSteps(x0, x1, z0, z1, step, groundAt, coarseBorder = false) {
       // (coarseBorder: the edge follows the ground sampled every 24 units, straight between, so the medium
       // and far levels of neighbouring tiles meet exactly; the near level keeps its true edge, under skirts)
-      const B = 24, edgeH = (x, z) => {
+      const cell = coarseBorder ? 24 : Math.max(3, step), heightAt = (x, z) => groundAt(x, z, cell), B = 24, edgeH = (x, z) => {
         if (x === x0 || x === x1) { const a = Math.floor((z - z0) / B) * B + z0, b = Math.min(z1, a + B), t = b > a ? (z - a) / (b - a) : 0; return heightAt(x, a) + (heightAt(x, b) - heightAt(x, a)) * t; }
         const a = Math.floor((x - x0) / B) * B + x0, b = Math.min(x1, a + B), t = b > a ? (x - a) / (b - a) : 0; return heightAt(a, z) + (heightAt(b, z) - heightAt(a, z)) * t;
       };
@@ -1025,10 +1025,11 @@ function siteValleyBuildTick() {
 function buildOuterLands3D() {
       const lvl = typeof graphicsLevel !== 'undefined' && graphicsLevel ? graphicsLevel : 'balanced';
       const fine = lvl === 'high' ? 3 : lvl === 'fast' ? 6 : 4, V = SITE.valley;   // (the island's own 0.6-unit mesh carries the town's fine detail)
-      const heightAt = (x, z) => {
+      const heightAt = (x, z, cell = 3) => {
         const inside = islandContains(x, z) || inGroundPatch(x, z);
         // Under the island (and the north patch) it only matters at the seam; deeper in, it drops well below so holes and the pit stay open
-        const nearSeam = islandContains(x, z) ? !islandContains(x, z, 3) : !inGroundPatch(x, z, 3);
+        // (a whole cell in from the edge: with a corner at 4 units in sunk by 8, a 12 or 24-unit cell drew a trench along the outside)
+        const nearSeam = islandContains(x, z) ? !islandContains(x, z, cell) : !inGroundPatch(x, z, cell);
         return inside ? getAnalyticalGroundHeight(x, z) - (nearSeam ? 0.4 : 8) : getAnalyticalGroundHeight(x, z);
       };
       const size = 0;   // (the old 340-unit square's size; the sea below still measures from it)

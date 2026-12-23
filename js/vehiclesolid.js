@@ -87,8 +87,8 @@ function vsBoxes(id, m) {
       let S = vsShapes[id];
       const now = performance.now();
       // (its model comes in after its stand-in: looked at again now and then)
-      if (S && S.m === m && now - S.at > 1500) { S.at = now; if (vsMeshCount(m) !== S.n) S = null; }
-      if (!S || S.m !== m) S = vsShapes[id] = { m, n: vsMeshCount(m), at: now, parts: vsMeasure(m), key: null, out: null, r: 0 };
+      if (S && S.m === m && now - S.at > (now - S.born < 60000 || state.riding === id ? 1500 : 5000)) { S.at = now; if (vsMeshCount(m) !== S.n) S = null; }
+      if (!S || S.m !== m) S = vsShapes[id] = { m, n: vsMeshCount(m), at: now, born: now, parts: vsMeasure(m), key: null, out: null, r: 0 };
       // (how its parts stand: numbers side by side with the last ones. Written out as text it was a fifth of what a drive cost here)
       const K = S.key || (S.key = []); let same = Boolean(S.out), k = 0;
       const is = (q, d) => { if (!(Math.abs(q - K[k]) < d)) { K[k] = q; same = false; } k++; };
@@ -231,13 +231,18 @@ function* vsTileSteps(i, j, recs) {
       let any = 0; for (const c of cells) any |= c;
       return any ? cells : null;
     }
-function vsSign(recs) { let s = recs.size; for (const r of recs) s += r.b[0] * 3.7 + r.b[2] * 7.1 + r.b[4] * 1.3 + r.b[3]; return s; }
+// (whole numbers: a sum of fractions came out another one when the same things were in another order, and the tile was made anew)
+function vsSign(recs) { let s = recs.size; for (const r of recs) s += Math.round((r.b[0] * 3.7 + r.b[2] * 7.1 + r.b[4] * 1.3 + r.b[3]) * 1000); return s; }
 function vsTileJob(i, j) {
       const x = i * VS_TILE, z = j * VS_TILE, recs = new Set([...vsRecsOver(x, z, x + VS_TILE, z + VS_TILE, getIslandGroundHeight(x + VS_TILE / 2, z + VS_TILE / 2))].filter(r => vsStill(r) && !vsDoorway(r))), sign = vsSign(recs), had = vsMap.tiles.get(vsKey(i, j));
       if (had && had.sign === sign) { had.at = performance.now(); return null; }
       return { i, j, sign, steps: vsTileSteps(i, j, recs) };
     }
-function vsTilePut(J, cells) { vsMap.tiles.set(vsKey(J.i, J.j), { i: J.i, j: J.j, sign: J.sign, cells, at: performance.now() }); vsMap.ver++; const k = vsKey(J.i, J.j); for (const b in vsNearG) vsNearG[b].todo.add(k); }
+function vsTilePut(J, cells) {
+      const had = vsMap.tiles.get(vsKey(J.i, J.j));
+      if (had && (had.cells === cells || (had.cells && cells && had.cells.every((c, n) => c === cells[n])))) { had.sign = J.sign; had.at = performance.now(); return; }   // (the same squares: nothing to tell)
+      vsMap.tiles.set(vsKey(J.i, J.j), { i: J.i, j: J.j, sign: J.sign, cells, at: performance.now() }); vsMap.ver++; const k = vsKey(J.i, J.j); for (const b in vsNearG) vsNearG[b].todo.add(k);
+    }
 const vsReady = () => typeof solid !== 'undefined' && typeof rayFastBuild === 'function' && solid.pass >= 2 && !window.KELO_SOLID_OFF;
 // The squares of a tile; one that was never made is made at once (it is under the vehicle's nose)
 function vsTile(i, j) {
@@ -247,7 +252,7 @@ function vsTile(i, j) {
       vsTilePut(J, r.value); return r.value;
     }
 // A little every frame: round the vehicle he drives, along its way, then the rest of the land he can drive on, over and over
-const VS_AGAIN_MS = 3000, VS_REST_MS = 20000, VS_REST_FRAMES = 4, VS_ASK_MS = 400;
+const VS_AGAIN_MS = 3000, VS_REST_MS = 20000, VS_REST_FRAMES = 4, VS_ASK_MS = 400, VS_LAND_MS = 0.25;   // (LAND: of a frame of a drive for the land that is not on its way)
 // What the first frame of a drive needs, got ready in small bits before: each vehicle's drawn body measured (one every few frames) and
 // the distances for its height. All in the frame he drove off it held the picture up for 20 to 30 ms
 const vsReadyNext = { n: 0, i: 0, busy: true };
@@ -271,8 +276,8 @@ function vsMapFrame() {
       if (rest && ++M.rest % VS_REST_FRAMES) return;
       // (a drive: the whole land once at its start, then what is round it and on its way; the rest a few at a time)
       if (ride !== M.ride) { M.ride = ride; M.gone = 0; if (ride) M.ask.length = 0; }
-      const ms = ride ? 0.8 : 0.5;
-      for (let n = 0; n < (rest ? 1 : 300) && performance.now() - t0 < ms; n++) {   // (and by number: a test's clock stands still during a frame)
+      const ms = ride ? 0.8 : 0.5, far = () => ride && (M.job ? M.job.far : M.ask.length && M.ask[0][2]) && performance.now() - t0 >= VS_LAND_MS;
+      for (let n = 0; n < (rest ? 1 : 300) && performance.now() - t0 < ms && !far(); n++) {   // (and by number: a test's clock stands still during a frame)
         if (!M.job) {
           if (!M.ask.length) { if (ride && vsMapSeen() && t0 - M.asked < VS_ASK_MS) return; M.asked = t0; vsAskTiles(); }
           const q = M.ask.shift(); if (!q) return;
@@ -280,6 +285,7 @@ function vsMapFrame() {
           if (T && t0 - T.at < (rest ? VS_REST_MS : VS_AGAIN_MS)) continue;
           M.job = vsTileJob(q[0], q[1]);
           if (!M.job) continue;
+          M.job.far = q[2];
           if (rest) M.round = false;   // (something came, went or was moved: the rest of the land is looked over at once)
         }
         const r = M.job.steps.next();
@@ -289,12 +295,12 @@ function vsMapFrame() {
 // Has all of the land been looked over since he got in?
 function vsMapSeen() { return vsMap.round && vsMap.gone >= Math.ceil((PATH_MAX_X - PATH_MIN_X) / VS_TILE) * Math.ceil((PATH_MAX_Z - PATH_MIN_Z) / VS_TILE); }
 function vsAskTiles() {
-      const M = vsMap, p = state.botPos, seen = new Set(), add = (x, z, n) => { const a = Math.floor(x / VS_TILE), b = Math.floor(z / VS_TILE); for (let i = a - n; i <= a + n; i++) for (let j = b - n; j <= b + n; j++) if (!seen.has(vsKey(i, j))) { seen.add(vsKey(i, j)); M.ask.push([i, j]); } };
+      const M = vsMap, p = state.botPos, seen = new Set(), add = (x, z, n, land = false) => { const a = Math.floor(x / VS_TILE), b = Math.floor(z / VS_TILE); for (let i = a - n; i <= a + n; i++) for (let j = b - n; j <= b + n; j++) if (!seen.has(vsKey(i, j))) { seen.add(vsKey(i, j)); M.ask.push([i, j, land]); } };
       add(p.x, p.z, 2);
       if (state.riding && typeof currentPath !== 'undefined') { let x = p.x, z = p.z, gone = 0; for (const q of currentPath) { const L = Math.hypot(q.x - x, q.z - z); for (let d = 0; d < L && gone + d < 60; d += 6) add(x + (q.x - x) * d / L, z + (q.z - z) * d / L, 1); gone += L; x = q.x; z = q.z; if (gone > 60) break; } }
       // (and 40 tiles of all the land, in turn)
       const nx = Math.ceil((PATH_MAX_X - PATH_MIN_X) / VS_TILE), nz = Math.ceil((PATH_MAX_Z - PATH_MIN_Z) / VS_TILE);
-      for (let k = state.riding && vsMapSeen() ? 36 : 0; k < 40; k++, M.gone++, M.at = (M.at + 1) % (nx * nz), M.round = M.round || !M.at) add(PATH_MIN_X + ((M.at % nx) + 0.5) * VS_TILE, PATH_MIN_Z + (Math.floor(M.at / nx) + 0.5) * VS_TILE, 0);
+      for (let k = state.riding && vsMapSeen() ? 36 : 0; k < 40; k++, M.gone++, M.at = (M.at + 1) % (nx * nz), M.round = M.round || !M.at) add(PATH_MIN_X + ((M.at % nx) + 0.5) * VS_TILE, PATH_MIN_Z + (Math.floor(M.at / nx) + 0.5) * VS_TILE, 0, true);
     }
 if (typeof keloEveryFrame === 'function') keloEveryFrame(vsMapFrame);
 // (a roll-up door's curtain rolls up within its own shape: wsDrop is how far it hangs down now, js/workshopbuilding.js wsDoorDrop)
@@ -472,7 +478,7 @@ if (typeof keloLocomote === 'function') {
       if (Math.abs(to.x - from.x) < 1e-7 && Math.abs(to.z - from.z) < 1e-7 && Math.abs(to.h - from.h) < 1e-7) return out;
       const pieces = vsPieces(v, from), around = vsAroundDrive(v, pieces, x0, z0), O = { pieces, around, slack: keep ? VS_PLANNED : 0 };
       // (alone, on the ground, and nothing drawn anywhere near by the grid of distances: the squares need no closer look at this step)
-      if (pieces.length === 1) { const me = drvRiding(), g = vehicleMeshes[v.id].position; if (me && !me.artic && Math.abs(g.y - getAnalyticalGroundHeight(g.x, g.z)) < 0.4 && vsPoseClear(v, x0, z0, h0, me, 1)) { O.drawn = vsNothing; vsDeep[v.id] = null; } }
+      if (pieces.length === 1) { const me = drvRiding(), g = vehicleMeshes[v.id].position; if (me && !me.artic && Math.abs(g.y - getAnalyticalGroundHeight(g.x, g.z)) < 0.4 && vsPoseClear(v, x0, z0, h0, me, Math.min(1, Math.hypot(to.x - x0, to.z - z0) + Math.abs(Math.atan2(Math.sin(to.h - h0), Math.cos(to.h - h0))) * me.len + (around.vehicles.length ? VS_NOSE : 0) + 0.05))) { O.drawn = vsNothing; vsDeep[v.id] = null; } }
       let hit = vsTry(v, from, to, O), nose = false;
       // (plain driving, and another vehicle stands before its nose: it stops with air between them, as a driver does, not at 3 cm)
       if (!hit && !keep && around.vehicles.length && !drvState.rev && !drvState.backoff && (to.x - from.x) * Math.sin(to.h) + (to.z - from.z) * Math.cos(to.h) > 0) {
@@ -502,8 +508,11 @@ if (typeof keloLocomote === 'function') {
 // Looking ahead along its way, as far as it takes to stop: how fast it may go here so that it comes to a stand before what is in the way,
 // as a driver does, and off again when that is gone (units a second; js/manoeuvre.js manApproach and manPose ask). The last bit it creeps:
 // whether the body really touches is the last check's to say.
-const VS_AHEAD = { STEP: 0.8, MORE: 2, KEEP: 0.6, CREEP: 0.9, EVERY: 4 };
-const vsAheadLast = { n: 0, cap: Infinity, free: Infinity, id: null, traj: null };
+const VS_AHEAD = { STEP: 0.8, MORE: 2, KEEP: 0.6, CREEP: 0.9, EVERY: 4, WHOLE: 4, ROOM: 8 };
+// (sure: found clear as far as this at the last look along the same way, less what it has gone since: only what is beyond is looked at,
+// the whole of it at every WHOLE-th look and whenever anything is in the way. others: the vehicles within ROOM more than it takes, as
+// long as nothing but his own moves)
+const vsAheadLast = { n: 0, cap: Infinity, free: Infinity, id: null, traj: null, sure: 0, looks: 0, x: 0, z: 0, path: null, list: null, lx: 0, lz: 0, lr: 0 };
 function* vsAheadPoses(p, h, me, look) {
       const M = typeof manState !== 'undefined' ? manState : null;
       if (M && M.traj && !M.traj.pending && M.traj.spin === undefined) {
@@ -527,19 +536,28 @@ function vsAheadCap(speed) {
       const v = vsRidden(), A = vsAheadLast, me = v && drvRiding(), T = typeof manState !== 'undefined' ? manState.traj : null;
       if (!v || !me || !vsReady() || typeof currentPath === 'undefined') { A.cap = Infinity; return Infinity; }
       if (A.id === v.id && A.traj === T && ++A.n % VS_AHEAD.EVERY) return A.cap;
+      const whole = A.id !== v.id || A.traj !== T || A.path !== currentPath[0] || A.free < Infinity || ++A.looks % VS_AHEAD.WHOLE === 0;
+      const alone = !vsScripted.size && !(typeof farmHaulRigs === 'function' && farmHaulRigs().some(q => q.going)) && !(typeof maintTow !== 'undefined' && maintTow);
       Object.assign(A, { id: v.id, traj: T, n: 0, cap: Infinity, free: Infinity });
       const p = state.botPos, look = speed * speed / (2 * VS_BRAKE) + VS_AHEAD.MORE + speed * 0.1, size = { len: me.len, half: me.half, cx: me.cx || 0 }, own = me.artic ? null : v;
-      const others = [], r0 = Math.hypot(me.len / 2, me.half) + look + 1;
-      for (const o of drvOtherVehicles(me)) if (Math.hypot(o.x - p.x, o.z - p.z) < r0 + Math.hypot(o.hl, o.hw)) others.push({ x: o.x, z: o.z, ux: Math.cos(o.a), uz: -Math.sin(o.a), hl: o.hl, hw: o.hw });
+      const others = [], r0 = Math.hypot(me.len / 2, me.half) + look + 1, sure = whole ? 0 : A.sure - Math.hypot(p.x - A.x, p.z - A.z) - VS_AHEAD.STEP;
+      if (whole || !alone || !A.list || r0 + Math.hypot(p.x - A.lx, p.z - A.lz) > A.lr) {
+        Object.assign(A, { lx: p.x, lz: p.z, lr: r0 + VS_AHEAD.ROOM });
+        A.list = drvOtherVehicles(me).filter(o => Math.hypot(o.x - p.x, o.z - p.z) < A.lr + Math.hypot(o.hl, o.hw));
+      }
+      for (const o of A.list) if (Math.hypot(o.x - p.x, o.z - p.z) < r0 + Math.hypot(o.hl, o.hw)) others.push({ x: o.x, z: o.z, ux: Math.cos(o.a), uz: -Math.sin(o.a), hl: o.hl, hw: o.hw });
       const known = vsKnown(own), hits = q => { let n = vsPoseHits(own, q.x, q.z, q.h, size, 0, known); const fx = Math.sin(q.h), fz = Math.cos(q.h), M = { x: q.x + fx * size.cx, z: q.z + fz * size.cx, ux: fx, uz: fz, hl: size.len / 2, hw: size.half }; for (const o of others) { const d = vsInto(M, o, 0); if (d > 0) n += 100 * Math.ceil(d * 4); } return n; };
-      let was = null;
+      let was = null, far = 0;
       for (const q of vsAheadPoses(p, state.botRotY || 0, me, look)) {
+        far = q.d;
+        if (q.d < sure && alone) continue;
         const n = hits(q);
         if (!n) continue;
         // (what it stands in already it may leave)
         if (was === null) was = hits({ x: p.x, z: p.z, h: state.botRotY || 0 });
         if (n > was) { A.free = q.d; break; }
       }
+      Object.assign(A, { sure: far, x: p.x, z: p.z, path: currentPath[0] });
       if (A.free < Infinity) A.cap = Math.max(VS_AHEAD.CREEP, Math.sqrt(2 * VS_BRAKE * Math.max(0, A.free - VS_AHEAD.STEP - VS_AHEAD.KEEP)));
       return A.cap;
     }

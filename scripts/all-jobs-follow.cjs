@@ -1,5 +1,5 @@
 // One job of scripts/all-jobs.cjs followed second by second: where he is, where to, what he says. For a job that fails there:
-//   node scripts/all-jobs-follow.cjs --site _site --out <dir> --key do:fuelDepotRefuel [--cap 70] [--step 2000] [--prep farm] [--eval '<js at the end>']
+//   node scripts/all-jobs-follow.cjs --site _site --out <dir> --key do:fuelDepotRefuel [--cap 70] [--step 2000] [--prep farm] [--day 140] [--hour 9] [--eval '<js at the end>']
 const fs = require('fs'), path = require('path'), { chromium } = require('playwright'), { serve } = require('./perf-lib.cjs'), { CLOCK } = require('./solid-check.cjs'), L = require('./all-jobs-list.cjs');
 const A = { site: '_site', jobs: '3', cap: '900', group: '5' }; for (let i = 2; i < process.argv.length; i += 2) A[process.argv[i].slice(2)] = process.argv[i + 1];
 if (!A.out) { console.error('--out <dir> is missing'); process.exit(2); }
@@ -45,6 +45,6 @@ const good = q => q && !/^(false|still at it|ERROR|PAGE|undefined$|null$|"?not[-
 const same = (a, b) => good(a) === good(b);
 
 (async()=>{ const srv=await serve(path.resolve(A.site)),base=`http://127.0.0.1:${srv.address().port}`,b=await chromium.launch();
- let p=await open(base,b,{day:200,hour:9,prep:A.prep||''}); const J=await p.evaluate(a=>__all(a),L.ACTS); if(A.prep==='la'){const k=A.key.slice(3);J['la:'+k]={ prep: 'la', run: `(async () => { walletEarn(3000, 'test', 'test'); if (typeof laLifeNow !== 'undefined') laLifeNow.arrivedInAct = false; const r = await LA_ACTIVITIES.find(q => q.key === ${JSON.stringify(k)}).run(laWorld); return r === undefined ? (laLifeNow.arrivedInAct ? 'done' : 'not there') : r; })()` };} const job=J[A.key];
+ let p=await open(base,b,{day:+A.day||200,hour:+A.hour||9,prep:A.prep||''}); const J=await p.evaluate(a=>__all(a),L.ACTS); if(A.prep==='la'){const k=A.key.slice(3);J['la:'+k]={ prep: 'la', run: `(async () => { walletEarn(3000, 'test', 'test'); if (typeof laLifeNow !== 'undefined') laLifeNow.arrivedInAct = false; const r = await LA_ACTIVITIES.find(q => q.key === ${JSON.stringify(k)}).run(laWorld); return r === undefined ? (laLifeNow.arrivedInAct ? 'done' : 'not there') : r; })()` };} const job=J[A.key];
  await p.evaluate(e=>{window.__trk=[];const C=window.__clock,t0=C.now;let l=null;setInterval(()=>{const q=state.botPos;window.__trk.push(((C.now-t0)/1000).toFixed(0)+' '+q.x.toFixed(1)+','+q.z.toFixed(1)+' -> '+state.targetPos.x.toFixed(1)+','+state.targetPos.z.toFixed(1)+(state.riding?' R':'')+(state.isWalking?' w':'')+(state.walkBlocked?' BLOCKED':'')+' '+state.moodTitle+' / '+String(state.speechBubble).slice(0,60));},+e);},A.step||2000);
  const r=await one(p,A.key,job,+A.cap); console.log((await p.evaluate(()=>window.__trk)).join('\n')); console.log(JSON.stringify(r)); console.log(p.errs.slice(0,5)); if(A.eval)console.log(await p.evaluate(A.eval)); await b.close(); srv.close(); })();

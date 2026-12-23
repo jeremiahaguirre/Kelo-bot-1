@@ -65,7 +65,7 @@ function farmLocalOf(x, z) {
     }
 // A spot on the west site (the mountain) and the same place on the east one (the meadows): the west site is a mirror, its x runs the
 // other way, so what was 40 m in from the yard's fence is 40 m in from it again. { x, z, rotY?, face? }: rotY is a vehicle's or an
-// animal's heading (nose along cos, -sin), face is his own (sin, cos). Nothing calls it yet (BUG-265: whether old west farms move is open).
+// animal's heading (nose along cos, -sin), face is his own (sin, cos). js/sitemigrate.js farmToMeadow moves the old farms with it.
 function farmWestToEast(p) {
       const W = FARM_SITE_CANDIDATES.find(s => s.id === 'west'), E = FARM_SITE_CANDIDATES.find(s => s.id === 'east'), turn = a => Math.atan2(Math.sin(a), Math.cos(a));
       const q = { x: E.minX + W.maxX - p.x, z: p.z + E.maxZ - W.maxZ };

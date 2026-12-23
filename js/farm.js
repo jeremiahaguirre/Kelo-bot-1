@@ -49,7 +49,8 @@ function farmMachineSpec(v) { return Object.values(FARM_MACHINES).find(M => M.re
 function farmParkingSlots() {
       if (!farmSite()) return null;
       const r = farmBuildingRect('shed');
-      const xs = [-16, -6, 4, 14].map(m => r.x + m * FARM_U * (farmSite().id === 'west' ? -1 : 1));
+      // (the last one 12.4 m out, not 14: the grain truck's nose stood 0.6 u inside the barn's wall there, measured 2026-12-23)
+      const xs = [-16, -6, 4, 12.4].map(m => r.x + m * FARM_U * (farmSite().id === 'west' ? -1 : 1));
       const z = r.z + r.hd + 6 * FARM_U;
       return xs.map(x => [x, z]);
     }

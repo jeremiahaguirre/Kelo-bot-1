@@ -15,7 +15,7 @@ Not reproduced: BUG-331, his hand as he waits for the train (latrain1, one run, 
 Open
 - BUG-331 surfboard, casting notice, fish tacos; BUG-383; BUG-359: not looked at.
 - BUG-363 the rest (farm lane, snowmobile trip, chop a tree): not looked at.
-- Not run to the end at the pump: low-loader and grain truck (the drive there was refused in the test's set-up, before this branch too for the low-loader); dozer, paver, crusher, screening plant by trailer: the pickup did not get to them in the test's set-up. Their trailer was filled right.
+- Not run to the end at the pump: low-loader (its drive was refused in the test's set-up, before this branch too); grain truck: he fuelled it from a can (45 to 50 %), no nozzle: in the test no side of its model was found at the filler heights looked at, cause not looked for; dozer, paver, crusher, screening plant by trailer: the pickup did not get to them in the test's set-up. Their trailer was filled right.
 - Jerry cans (snowmobile, boats, aircraft): poured as before, no cap. The farm's own diesel tank (js/farm.js farmFuelUp) still fills by itself: Solid LA and farm's file.
 - Combine: his body 39 cm in one frame at the start of one climb in (fuel-combine).
 - Seen, not from this branch as far as looked at: a pale sheet of lake inside the rowboat's hull out from the dock (play-check, High, day 200); grass growing through the depot's concrete apron.

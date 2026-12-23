@@ -1358,7 +1358,7 @@ function buildValleyScenery3D() {
       for (let i = 0; i < 70; i++) {
         const x = (Math.random() - 0.5) * 60;
         const z = -10 + Math.random() * 17;
-        if (!clearOf(x, z, 0.4)) continue;
+        if (!clearOf(x, z, 0.4) || (typeof workshopSlabTopAt === 'function' && workshopSlabTopAt(x, z) !== null)) continue;   // (nor out of the hangar's concrete apron: his airplane's wings stopped at them)
         // js/scatter.js draws them all as one instanced mesh
         if (typeof scatValleyFlowers === 'function') { flowerSpots.push({ x, z, color: petalColors[i % petalColors.length] }); continue; }
         const gy = getAnalyticalGroundHeight(x, z);

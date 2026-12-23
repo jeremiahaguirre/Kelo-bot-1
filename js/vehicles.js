@@ -433,7 +433,9 @@ function buildVehicleYard3D() {
       });
       // (two corners lie in the ways out, Main Street's and Workshop Road's: that post stands beside the road, not in it)
       const offRoad = (cx, cz) => { for (let d = 0; d <= 6; d += 0.4) for (const s of [Math.sign(cz - (y.minZ + y.maxZ) / 2), -Math.sign(cz - (y.minZ + y.maxZ) / 2)]) { const z = cz + s * d; if (!inVehicleYard(cx, z, -0.05) && !(typeof KELO_ROADS !== 'undefined' && KELO_ROADS.some(r => !r.walkOnly && r.kind !== 'path' && roadCentreDistance(r, cx, z) < (r.w || 5.6) / 2 + 0.5))) return [cx, z]; } return [cx, cz]; };
-      [[y.minX, y.minZ], [y.south.maxX, y.minZ], [y.minX, y.maxZ], [y.maxX, y.maxZ]].map(p => offRoad(...p)).forEach(([cx, cz], bi) => {
+      // (and none before the hangar's big door: his airplane, its trailer and the forklift come out there)
+      const HG = typeof WORKSHOP_HANGAR !== 'undefined' ? WORKSHOP_HANGAR : null, atDoor = x => HG && Math.abs(x - HG.x) < HG.door.w / 2;
+      [[y.minX, y.minZ], [y.south.maxX, y.minZ], [y.minX, y.maxZ], [y.maxX, y.maxZ]].filter(p => !atDoor(p[0])).map(p => offRoad(...p)).forEach(([cx, cz], bi) => {
         const cy = getAnalyticalGroundHeight(cx, cz);
         const bol = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.9, 8), bollardMat);
         bol.position.set(cx, cy + 0.45, cz);

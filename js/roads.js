@@ -603,7 +603,7 @@ function* roadSurfaceSteps() {
 // always had (sorted by place, two overlapping pieces changed places: a pixel or four a shade off). The mesh itself stays
 // whole and as it was for everyone else: whoever asks where a road's top is, and every other camera.
 // window.KELO_ROADS_WHOLE = true draws it the old way (for comparisons).
-const ROAD_SEEN_PIECE = 120, ROAD_SEEN_GAP = 240;   // triangles in a stretch (the list goes along each road, row by row); two so few apart are drawn as one: a draw costs more
+const ROAD_SEEN_PIECE = 120, ROAD_SEEN_GAP = 12, ROAD_SEEN_CUTS = 3;   // triangles in a piece (the list goes along each road, row by row); a gap of more pieces than this is worth a cut; so many cuts at most
 // (made when the first roads are drawn: this file is also read where there is no three.js, for its road data)
 let RoadSeenLayers = null;
 function roadSeenLayers(S, own) {
@@ -622,34 +622,53 @@ function* roadSeenSteps(m) {
       for (const n in G.attributes) geo.setAttribute(n, G.attributes[n]);
       geo.setIndex(G.index);
       for (const g of G.groups) for (let i = g.start, end = g.start + g.count; i < end; i += ROAD_SEEN_PIECE * 3) {
-        const c = { kind: g.materialIndex, start: i, count: Math.min(ROAD_SEEN_PIECE * 3, end - i), box: new THREE.Box3() };
+        const c = { kind: g.materialIndex, start: i, count: Math.min(ROAD_SEEN_PIECE * 3, end - i), box: new THREE.Box3(), open: false, seen: 0 };
         for (let q = 0; q < c.count; q++) c.box.expandByPoint(v.fromBufferAttribute(p, ix[i + q]));
         c.box.min.y -= 4; c.box.max.y += 4;   // (a dig or a fill moves its points up or down until it is laid anew)
         cells.push(c);
         if (cells.length % 30 === 0) yield;
       }
       geo.boundingSphere = G.boundingSphere;
-      const seen = new THREE.Mesh(geo, m.material), S = { mesh: m, geo, cells, frustum: new THREE.Frustum(), pv: new THREE.Matrix4(), ready: true };
+      const seen = new THREE.Mesh(geo, m.material), S = { mesh: m, seen, geo, cells, frustum: new THREE.Frustum(), pv: new THREE.Matrix4(), had: [], at: new Float64Array(16), gaps: [], look: 1, ready: true };
       seen.name = 'roadSurfacesInView'; seen.renderOrder = m.renderOrder; seen.receiveShadow = m.receiveShadow; seen.frustumCulled = false; seen.matrixAutoUpdate = false;
       seen.userData.castLocked = true; seen.userData.solidPass = 'the road mesh itself is the solid one';
       seen.raycast = () => {};
-      Object.defineProperty(seen, 'material', { get: () => m.material, set() {} });   // (always the roads' own)
       seen.layers = roadSeenLayers(S, m); m.layers = roadSeenLayers(S, m.layers);
       G.addEventListener('dispose', () => geo.dispose());
       m.add(seen);
       return S;
     }
-// Asked by the renderer as it comes to the companion: which stretches of its list are in view
+// Asked by the renderer as it comes to the companion: which stretches of its list are in view. One stretch for each kind of surface,
+// as the whole mesh has, from the first piece in view to the last; cut further only at the few widest gaps, where that spares
+// the graphics card a good deal (a draw costs the processor more than some hundred triangles cost the card)
 function roadSeenLook(S) {
-      S.frustum.setFromProjectionMatrix(S.pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth);
-      const L = []; let last = null;
-      for (const c of S.cells) {
+      if (typeof chunkShadowPhase !== 'undefined' && chunkShadowPhase) return false;   // (it casts no shadow)
+      if (S.seen.material !== S.mesh.material) S.seen.material = S.mesh.material;   // (a plain field: made a getter on this one mesh, every mesh's material took the renderer longer to read, 1 to 2 ms a frame)
+      const pv = S.pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), a = pv.elements, b = S.at, G = S.geo.groups;
+      let moved = false; for (let i = 0; i < 16; i++) if (a[i] !== b[i]) { moved = true; b[i] = a[i]; }
+      if (!moved) return G.length > 0;   // (the next pass of the same picture, or the lens stands still)
+      S.frustum.setFromProjectionMatrix(pv, camera.coordinateSystem, camera.reversedDepth);
+      const C = S.cells, gaps = S.gaps; let last = -1;
+      gaps.length = 0;
+      for (let i = 0; i < C.length; i++) {
+        const c = C[i]; c.open = false;
         if (!S.frustum.intersectsBox(c.box)) continue;
-        if (last && last.materialIndex === c.kind && c.start - (last.start + last.count) <= ROAD_SEEN_GAP * 3) last.count = c.start + c.count - last.start;
-        else L.push(last = { start: c.start, count: c.count, materialIndex: c.kind });
+        if (last < 0 || C[last].kind !== c.kind) c.open = true;
+        else if (i - last > ROAD_SEEN_GAP) gaps.push(i, i - last);
+        last = i; c.seen = S.look;
       }
-      S.geo.groups = L;
-      return L.length > 0;
+      for (let k = 0; k < ROAD_SEEN_CUTS && gaps.length; k++) {   // (the widest first)
+        let w = 0; for (let i = 2; i < gaps.length; i += 2) if (gaps[i + 1] > gaps[w + 1]) w = i;
+        C[gaps[w]].open = true; gaps.splice(w, 2);
+      }
+      let n = 0, g = null;
+      for (let i = 0; i < C.length; i++) {
+        const c = C[i]; if (c.seen !== S.look) continue;
+        if (c.open) { g = S.had[n] || (S.had[n] = { start: 0, count: 0, materialIndex: 0 }); g.start = c.start; g.materialIndex = c.kind; G[n++] = g; }
+        g.count = c.start + c.count - g.start;
+      }
+      G.length = n; S.look++;
+      return n > 0;
     }
 
 // --- The ground stays under the roads (BUG-236) --------------------------------------------------------

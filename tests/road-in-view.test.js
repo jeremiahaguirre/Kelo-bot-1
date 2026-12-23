@@ -46,7 +46,8 @@ describe('roads in view', () => {
       fewest = Math.min(fewest, drawn.size);
       const G2 = any ? seen.geometry.groups : []; for (let k = 1; k < G2.length; k++) assert.ok(G2[k].start >= G2[k - 1].start + G2[k - 1].count, 'in the order they always had');
     }
-    assert.ok(fewest < whole.length / 4, `${fewest} of ${whole.length}`);
+    // (three cuts at most, js/roads.js ROAD_SEEN_CUTS: some of what lies between two pieces in view goes along)
+    assert.ok(fewest < whole.length / 3, `${fewest} of ${whole.length}`);
   });
   it('another camera, and the old way, get the whole mesh and not the companion', () => {
     const { m, seen } = roads(), other = new THREE.PerspectiveCamera();
@@ -62,6 +63,7 @@ describe('roads in view', () => {
     const { m, seen } = roads(); m.updateMatrixWorld(true);
     const hits = new THREE.Raycaster(new THREE.Vector3(-138, 5, -100), new THREE.Vector3(0, -1, 0)).intersectObject(m, true);
     assert.ok(hits.length && hits.every(h => h.object === m));
-    m.material = [new THREE.MeshBasicMaterial(), new THREE.MeshBasicMaterial()]; assert.equal(seen.material, m.material);
+    m.material = [new THREE.MeshBasicMaterial(), new THREE.MeshBasicMaterial()]; look(0, 60, 0, 5, 0, 5); assert.ok(seen.layers.test(camera.layers)); assert.equal(seen.material, m.material);
+    assert.ok('value' in Object.getOwnPropertyDescriptor(seen, 'material'), 'a plain field: a getter here slows the drawing of everything');
   });
 });

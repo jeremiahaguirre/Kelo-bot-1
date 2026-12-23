@@ -429,6 +429,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-332 (Workshop work #27, trial 83, BLOCKS THE UPDATE) Follow shows 2 to 3 black pictures (at 15 a second) as he walks from the hood's hook to the welding table, 3 of 3 runs: the lens is inside something. Workshop work #28.
 - [ ] BUG-333 (coordinator, from the welding clips) The arc burns about 0.8 s before he looks at it; it is small and weak, in the evening nearly nothing; his near hand hangs open before the part; the bay is darker at 1 p.m. than at 8 p.m. Workshop work #28, before the clip goes to Jeremiah.
 - [ ] BUG-334 (Skins #10, trial 83 only, BLOCKS THE UPDATE) Washing the solar panels ends "cannot reach the brush" (js/solarwork.js solarFetchPole); main does it. Solid world #8, with every other place that asks for a spot closer than js/solid.js lets him.
+- [ ] BUG-335 (Solid LA and farm #8, trial 83) In the checker's made-up farm the grain truck and the combine stand in each other's bays and the truck does not get home (358 s, against the combine). In a real save too? Then it blocks the update. Solid LA and farm #8.
 - [ ] BUG-234 [seen, Skins B #1, on fix/skins and fix/skins-b only] skinlib bury() leaves a fully buried object in the file ("o.017"), and keloSkinPutOn then throws (js/kelo-model.js:348). Owner: Skins #5. CURED on fix/skins with a test (Skins #5).
 
 **On branches, not on main (fix before their merge)**

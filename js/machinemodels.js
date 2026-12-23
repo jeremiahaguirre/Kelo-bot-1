@@ -870,8 +870,9 @@ function powderBedCabinet(w, h, d, body, accent, opts = {}) {
       const door = mmDoor(g, x0, 0, F), leaf = door.doorLeaf, lx = winX - x0;
       mmBox(leaf, dw - 0.008, dh - 0.008, 0.05, body, dw / 2, dy + 0.004, -0.024);
       mmHinges(leaf, 0.02, dy + 0.12, dy + dh - 0.12, 0.008);
-      mmHandle(leaf, Math.min(0.4, dh * 0.6), dw - 0.045, dy + dh * 0.5, 0, { mat: 'steel' });
-      door.doorGrip = { x: dw - 0.045, y: dy + dh * 0.5, z: 0.035 };
+      const gy = opts.gripY || dy + dh * 0.5;   // (gripY: where the middle would be too low for his arm)
+      mmHandle(leaf, Math.min(0.4, dh * 0.6), dw - 0.045, gy, 0, { mat: 'steel' });
+      door.doorGrip = { x: dw - 0.045, y: gy, z: 0.035 };
       // The build chamber window
       const window = mmBox(leaf, winW, winH, 0.01, mmGlow('window'), lx, winY, 0.002);
       mmFrame(leaf, winW + 0.07, winH + 0.07, 0.035, lx, winY - 0.035, 0, 'plasticDark');
@@ -1052,7 +1053,7 @@ function waterjetBoothModel() {
 
 // ExOne-style binder jet: a grey cabinet with a yellow gantry, and the sintering furnace
 function binderJetModel() {
-      const c = powderBedCabinet(1.1, 1.45, 0.85, 'lightGrey', 'yellow', { powder: 'metalPowder', beam: 'laser' });
+      const c = powderBedCabinet(1.1, 1.45, 0.85, 'lightGrey', 'yellow', { powder: 'metalPowder', beam: 'laser', gripY: 0.868 });
       c.dot.visible = false;
       mmCyl(c.g, 0.07, 0.24, 'white', 0.62, 0.12, 0.2);
       mmCyl(c.g, 0.03, 0.04, 'blue', 0.62, 0.26, 0.2);
@@ -1080,17 +1081,19 @@ function heatFurnaceModel() {
       mmBox(g, 0.8, 0.02, 0.8, 'firebrick', 0, c0, F - 0.4);
       mmBox(g, 0.8, 0.02, 0.8, 'firebrick', 0, c0 + 0.78, F - 0.4);
       const inside = mmBox(g, 0.74, 0.74, 0.02, mmGlow('hot'), 0, c0 + 0.03, F - 0.78);
-      const door = mmGroup(g, -0.5, c0 - 0.08, F + 0.01);
-      mmRBox(door, 1.0, 0.96, 0.08, 'grey', 0.5, 0, 0.04, { r: 0.02 });
-      mmBox(door, 0.78, 0.78, 0.05, 'firebrick', 0.5, 0.09, -0.03);
-      mmCyl(door, 0.022, 0.5, 'chrome', 0.93, 0.48, 0.075);
-      [0.2, 0.76].forEach(y => mmCyl(door, 0.03, 0.12, 'steel', 0, y, 0.02, { seg8: true }));
+      // (he opens it by its handle, js/additive.js amDoor)
+      const door = mmDoor(g, -0.5, 0, F + 0.01), leaf = door.doorLeaf, dy = c0 - 0.08;
+      mmRBox(leaf, 1.0, 0.96, 0.08, 'grey', 0.5, dy, 0.04, { r: 0.02 });
+      mmBox(leaf, 0.78, 0.78, 0.05, 'firebrick', 0.5, dy + 0.09, -0.03);
+      mmCyl(leaf, 0.022, 0.5, 'chrome', 0.93, dy + 0.48, 0.075);
+      [0.2, 0.76].forEach(y => mmCyl(leaf, 0.03, 0.12, 'steel', 0, dy + y, 0.02, { seg8: true }));
+      door.doorGrip = { x: 0.93, y: dy + 0.48, z: 0.085 };
       mmRBox(g, 0.34, 0.3, 0.05, 'plasticDark', 0.5, H - 0.48, F + 0.02, { r: 0.01 });
       const temp = mmLabel(g, '20 C', 0.24, 0.09, 0.5, H - 0.29, F + 0.05, { bg: '#020617', fg: '#f87171' });
       mmButtons(g, 3, 0.42, H - 0.41, F + 0.045, { gap: 0.07, r: 0.014 });
       mmLabel(g, 'SINTER / HEAT TREAT', 0.7, 0.1, -0.3, H - 0.3, F + 0.004);
       mmVents(g, 0.6, 0.25, -W / 2 - 0.002, 0.7, bz, { ry: -Math.PI / 2, n: 5 });
-      return mmFinish(g, 'furnace', { inside, door, temp, plate: { y: c0 + 0.02, z: F - 0.2 }, w: W, d: D });
+      return mmFinish(g, 'furnace', { inside, ...door, temp, plate: { y: c0 + 0.02, z: F - 0.2 }, w: W, d: D });
     }
 
 // A robot cell for DED: safety fence, a six-axis arm with a deposition head, a positioner and a wire feeder

@@ -26,6 +26,11 @@ describe('the big machines\' looks', () => {
     R.traverse(o => { if (/^doorLeaf/.test(o.name)) (o.prims || []).forEach(q => { for (let i = 0; i < q.P.length; i += 3) d = Math.min(d, Math.hypot(q.P[i] - M.grip.at[0], q.P[i + 1] - M.grip.at[1], q.P[i + 2] - M.grip.at[2])); }); });
     assert.ok(d < 0.06, `handle ${d} m from his grip`);
     const h = M.doorHinge.at, a = -1.8;
+    if (M.lid) {   // (a lid on hinges along its back edge)
+      const b = -0.4;
+      assert.deepEqual(loose(shapes(R, (n, v) => { if (!/^(doorLeaf|lid)/.test(n)) return; const y = v.y - h[1], z = v.z - h[2]; v.y = h[1] + y * Math.cos(b) - z * Math.sin(b); v.z = h[2] + y * Math.sin(b) + z * Math.cos(b); })), []);
+      return;
+    }
     assert.deepEqual(loose(shapes(R, (n, v) => { if (!/^(doorLeaf|window)/.test(n)) return; const x = v.x - h[0], z = v.z - h[2]; v.x = h[0] + x * Math.cos(a) + z * Math.sin(a); v.z = h[2] - x * Math.sin(a) + z * Math.cos(a); })), [], 'open');
   });
   it('laid over a machine stretched to its size it is as built, and the parts he works stay the machine\'s own', () => {

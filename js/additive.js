@@ -321,6 +321,8 @@ function postStop(key, title, ms, anim, opts = {}) {
           if (opts.consume) for (const [k, n] of Object.entries(opts.consume)) useWorkshopSupply(k, n, title);
           let part = null;
           const host = m && (m.userData.inner || m);
+          const oven = key === 'furnace' && host && host.userData.doorTurn ? host.userData : null;
+          if (oven && opts.part) { ctx.say('Opening the furnace'); await amDoor(ctx, oven, true); }
           if (opts.part) await wshStepIn(ctx, key);
           if (host && opts.part) {
             part = amFindPart(host);
@@ -336,13 +338,14 @@ function postStop(key, title, ms, anim, opts = {}) {
           }
           // (opts.clean: the station that takes the last powder or gel off it, or a hot one. The part is in: his gloves
           // come off here, before he starts it, and he takes it out clean with bare hands)
+          if (oven && amDoorIsOpen(oven)) { ctx.say('Shutting the furnace'); await amDoor(ctx, oven, false); await wshStepIn(ctx, key); }
           if (opts.clean) await nitrileDone(ctx, key);
           // his hands on the part (or on the station) while it is worked; in a glove box, in its gloves at the ports,
           // working the part inside (the part itself is out of his reach behind the glass: 50-80 cm live)
           const P = new THREE.Vector3(), ports = m && AM_PORTS[key];
           let tt = 0;
           // (held: a waiting or checking clip no longer folds his arms away from it)
-          const free = ports ? wshHands(() => wshPair(wshWorld(m, ports[0][0] + Math.sin(tt * 2.1) * 0.015, ports[0][1], ports[0][2] - 0.02 - Math.abs(Math.sin(tt * 1.3)) * 0.02), wshWorld(m, ports[1][0] + Math.cos(tt * 1.7) * 0.015, ports[1][1], ports[1][2] - 0.02 - Math.abs(Math.cos(tt * 1.1)) * 0.02)))
+          const free = oven && oven.temp ? wshHands(() => ({ l: null, r: oven.temp.getWorldPosition(P) })) : ports ? wshHands(() => wshPair(wshWorld(m, ports[0][0] + Math.sin(tt * 2.1) * 0.015, ports[0][1], ports[0][2] - 0.02 - Math.abs(Math.sin(tt * 1.3)) * 0.02), wshWorld(m, ports[1][0] + Math.cos(tt * 1.7) * 0.015, ports[1][1], ports[1][2] - 0.02 - Math.abs(Math.cos(tt * 1.1)) * 0.02)))
             : part ? wshHands(() => { part.updateMatrixWorld(true); const c = new THREE.Box3().setFromObject(part).getCenter(P); const y = typeof keloGroup !== 'undefined' && keloGroup ? keloGroup.rotation.y : Math.PI, ax = Math.cos(y) * 0.06, az = -Math.sin(y) * 0.06; return { l: c.clone().add(new THREE.Vector3(-ax, 0.02, -az)), r: c.clone().add(new THREE.Vector3(ax, 0.02, az)) }; }) : () => {};
           const cake = part && opts.decake ? part.getObjectByName('amCake') : null;
           try { await machineStep(ctx, title, ms, (k, t) => { tt = t; if (anim) anim(u, k, t, part); if (cake) { cake.visible = k < 0.95; cake.scale.set(1 - k * 0.5, Math.max(0.01, 1 - k), 1 - k * 0.5); } }, opts.speech); } finally { free(); }
@@ -353,7 +356,9 @@ function postStop(key, title, ms, anim, opts = {}) {
           // (the last station: the finished part stays where it is, shown)
           if (part && opts.keep) { part.userData.amPart = false; part.userData.amKept = true; if (opts.after) opts.after(u); machineSkill(key, 3); return true; }
           if (part && part.parent && key === 'furnace') await gloveFor(ctx, 'heat', key, 'Still hot: the long gloves on.');
+          if (oven && part && part.parent) { await amDoor(ctx, oven, true); await wshStepIn(ctx, key); }
           if (part && part.parent) { if (!(await wshTake(part)) && part.parent) part.parent.remove(part); }
+          if (oven && amDoorIsOpen(oven)) await amDoor(ctx, oven, false);
           if (part && part.parent && !part.visible) part.parent.remove(part);
           if (opts.after) opts.after(u);
           machineSkill(key, 3);
@@ -571,12 +576,13 @@ async function amStationCollect(ctx, title, name, size) {
       let part = amFindPart(host);
       if (!part) { part = amMark(wsPartOn(host, name, opts.size || size), name); host.add(part); }   // (after a reload)
       if (opts.offPlate) amOffPlate(part, host);
-      if (!hot) await wshStepIn(ctx, key);
-      if (hot && host.userData.door) await ctx.animate(700, k => { host.userData.door.rotation.y = -1.2 * k * k * (3 - 2 * k); });
+      if (hot && host.userData.doorTurn) await amDoor(ctx, host.userData, true);
+      await wshStepIn(ctx, key);
       await ctx.wait(300);
       await wshTake(part); if (part.parent) part.parent.remove(part);
       if (opts.after) opts.after(m.userData);
       machineSkill(key, 3);
+      if (hot && amDoorIsOpen(host.userData)) await amDoor(ctx, host.userData, false);
       if (hot) await amCoolDown(ctx);
     }
 // Collecting a big printer's build (js/machines.js wsCollectCycle, plan.collect): the machine idled, the build unit
@@ -1283,7 +1289,7 @@ const POST_ANIMS = {
   blast: (u, k, t, part) => { if (u.nozzle) { u.nozzle.rotation.y = Math.sin(t * 5) * 0.9; u.nozzle.position.x = Math.sin(t * 2.7) * 0.18; } if (part) part.rotation.y = t; wsPuff(u, 0xd6d3d1, t); },
   edm: (u, k, t, part) => { if (u.head) u.head.position.x = (u.headX || 0) - 0.18 + k * 0.36; if (u.spark) { u.spark.visible = Math.random() > 0.2; wsGlowSet(u.spark, Math.random()); } },
   bandsaw: (u, k, t) => { if (u.arm) u.arm.rotation.z = -0.25 * (1 - k); if (u.blade) u.blade.position.x = 0.4 + Math.sin(t * 40) * 0.01; },
-  furnace: (u, k) => { wsGlowSet(u.inside, k < 0.85 ? Math.min(1, k * 2) : (1 - k) * 6); if (u.door) u.door.rotation.y = k < 0.05 || k > 0.95 ? -1.2 : 0; },
+  furnace: (u, k) => { wsGlowSet(u.inside, k < 0.85 ? Math.min(1, k * 2) : (1 - k) * 6); },
   waterjet: (u, k, t, part) => { if (u.nozzle) { u.nozzle.rotation.z = Math.sin(t * 6) * 0.6; u.nozzle.position.x = Math.sin(t * 2) * 0.15; } if (part) part.rotation.y = t * 0.8; wsPuff(u, 0x93c5fd, t); },
   unpack: (u, k, t) => { if (u.brush) { u.brush.position.x = Math.sin(t * 5) * 0.15; u.brush.rotation.z = Math.sin(t * 9) * 0.4; } wsPuff(u, 0xf5f5f4, t); }
 };

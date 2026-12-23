@@ -141,12 +141,13 @@ def keyswitch(x, y, z): cyl((x, y, z-.002), (x, y, z+.01), .014, 'chrome', seg=1
 def gauge(x, y, z, r=.035, face='z', needle=True):
     with at(x, y, z, ry={'z': 0, 'x': 90, '-x': -90}[face]):
         cyl((0, 0, -.012), (0, 0, .01), r, 'steel', seg=20, bev=.002); quad(0, 0, .0115, r*1.75, r*1.75, 'label:dial')
-def tower(x, y0, z, y1, r=.024):
-    """The status light: green, amber, red from below; the lights are the machine's own (tower0 red, tower1 amber, tower2 green)."""
+def tower(x, y0, z, y1, r=.024, own=True):
+    """The status light: green, amber, red from below; the lights are the machine's own (tower0 red, tower1 amber, tower2 green),
+    or, own=False, drawn here with the green one on."""
     n = (y1 - y0); cyl((x, y0-.004, z), (x, y0+.012, z), r*1.5, 'black'); cyl((x, y0, z), (x, y1-n*.62, z), r*.42, 'steel', fine=False); b = y1 - n*.62; k = (y1-.014-b)/3
     cyl((x, b-.012, z), (x, b, z), r, 'black')
     for i, nme in enumerate(('tower2', 'tower1', 'tower0')):
-        with part(nme): cyl((x, b+i*k, z), (x, b+(i+1)*k-.004, z), r, 'glow', seg=16, fine=False)
+        with part(nme if own else 'body'): cyl((x, b+i*k, z), (x, b+(i+1)*k-.004, z), r, 'glow' if own else ('lampGreen', 'orange', 'red')[i], seg=16, fine=False)
         cyl((x, b+(i+1)*k-.005, z), (x, b+(i+1)*k+.001, z), r*1.04, 'black', seg=16)
     cyl((x, y1-.014, z), (x, y1, z), r, 'black', r*.8, 16)
 def bottle(x, z, mat, r=.1, h=1.3, y=.03):

@@ -5,15 +5,15 @@
 // The file is in metres round the machine's spot on the floor, its meshes named <part>__<material>__<0|1 small>: a part of userData (a door, the
 // recoater...) or 'body'. Each is laid into its part's own space where the part rests, so a machine stretched to its size shows it unstretched.
 const ML_DIR = 'assets/models/workshop/machines/';
-const ML_KEYS = new Set(['dmls', 'sls', 'ebm', 'mjf', 'mjfstation']);
+const ML_KEYS = new Set(['dmls', 'sls', 'ebm', 'mjf', 'mjfstation', 'binder', 'polyjet', 'depowder', 'beadblast', 'furnace', 'edm']);
 const ML_TURNS = ['gauge'];      // (small parts that turn in place: they get a frame of their own that is not stretched)
-const ML_SEE = new Set(['dmls', 'sls', 'ebm', 'mjf']);   // (a window onto a modelled chamber)
+const ML_SEE = new Set(['dmls', 'sls', 'ebm', 'mjf', 'binder']);   // (a window onto a modelled chamber)
 const ML_FILES = {};             // key -> { scene, failed, promise }
 const ML_WAITING = [];           // machines standing without their look: { m, key, base, rest }
 
 // --- The labels: one picture for all machines ------------------------------------------------------------------------------------------
 const ML_SIGNS = { laser: ['#facc15', 'burst'], hot: ['#facc15', 'heat'], hand: ['#facc15', 'hand'], volt: ['#facc15', 'bolt'], gas: ['#facc15', 'bottle'], magnet: ['#facc15', 'magnet'], mask: ['#1d4ed8', 'mask'], glove: ['#1d4ed8', 'glove'], plate: 0, dial: 0, strip: 0, text: 0 };
-const ML_NAMES = { m290: ['EOS M 290', '#e5e7eb'], p110: ['FORMIGA P 110', '#1f2937'], q10: ['Q10plus', '#e5e7eb'], mjf5200: ['Jet Fusion 5200', '#e5e7eb'], station: ['Processing Station', '#e5e7eb'], innov: ['InnoventX', '#1f2937'], j850: ['J850 Prime', '#1f2937'], argon: ['ARGON', '#f8fafc'] };
+const ML_NAMES = { m290: ['EOS M 290', '#e5e7eb'], p110: ['FORMIGA P 110', '#1f2937'], q10: ['Q10plus', '#e5e7eb'], mjf5200: ['Jet Fusion 5200', '#e5e7eb'], station: ['Processing Station', '#e5e7eb'], innov: ['InnoventX', '#1f2937'], j850: ['J850 Prime', '#1f2937'], argon: ['ARGON', '#f8fafc'], sift: ['Fuse Sift', '#e5e7eb'], bnp: ['BNP 220P', '#1f2937'], lh: ['LH 120/12', '#1f2937'], alc: ['ALC400G', '#1f2937'] };
 const ML_CELLS = {};
 (function () { Object.keys(ML_SIGNS).forEach((k, i) => { ML_CELLS[k] = [i % 8, i >> 3, 1, 1]; }); Object.keys(ML_NAMES).forEach((k, i) => { ML_CELLS['name-' + k] = [(i % 2) * 4, 2 + (i >> 1), 4, 1]; }); })();
 let mlLabel = null;

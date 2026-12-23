@@ -14,7 +14,7 @@ const path = require('path'), R = path.join(__dirname, '..', '..', '..', 'script
     const wait = ms => new Promise(r => setTimeout(r, ms)); let on = true; window.__log = []; window.__over = false;
     const others = () => { const m = state.isPracticing; state.isPracticing = false; const f = keloIsFree(); state.isPracticing = m; return !f; }, free = async () => { state.isBusy = false; for (let i = 0; i < 600 && others(); i++) await wait(200); };
     const own = async f => { await free(); on = false; state.isPracticing = false; try { return await f(); } finally { for (let i = 0; i < 300 && state.isPracticing; i++) await wait(33); on = true; } };
-    const step = async (w, f) => { S.step = w; const a = C.now; let r; try { r = await f(); } catch (e) { r = 'error ' + e.message; } __log.push(`${Math.round((C.now - a) / 1000)} s ${w}: ${String(r).slice(0, 700)}`); return r; };
+    const step = async (w, f) => { S.step = w; const a = C.now; let r; try { r = await f(); } catch (e) { r = 'error ' + e.message; } __log.push(`${Math.round((C.now - a) / 1000)} s ${w}: ${String(r).slice(0, 3000)}`); return r; };
     window.__play({ wait, step, own, free, arg, S }).then(() => { window.__over = true; }, e => { __log.push('FAIL ' + e.message); window.__over = true; });
     // the smallest gap between its body and another vehicle's, from the drawn boxes, in cm; and how far it went off the roads' own grid
     const corners = b => [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([p, q]) => [b.x + b.ux * b.hl * p - b.uz * b.hw * q, b.z + b.uz * b.hl * p + b.ux * b.hw * q]), toBox = (b, [x, z]) => { const dx = x - b.x, dz = z - b.z; return Math.hypot(Math.max(0, Math.abs(dx * b.ux + dz * b.uz) - b.hl), Math.max(0, Math.abs(-dx * b.uz + dz * b.ux) - b.hw)); };

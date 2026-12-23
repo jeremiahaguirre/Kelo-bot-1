@@ -43,27 +43,57 @@ function lsFresh(recs) {
       for (const r of recs) if (r.i < 0 && solid.recs.has(r.o)) { const K = solid.recs.get(r.o); if (!solidSame(K.m, r.o.matrixWorld.elements)) { for (const s = solidLook(r.o); !s.next().done;); any = true; } }
       return any;
     }
-function lsInDrawn(own, floor) {
+// The faces round a body stay the same faces from one picture to the next, only the body has moved a hand's breadth: memo keeps them,
+// as they stand in the world. Every face within LS_ROUND of the whole body is looked up once and again when the body comes near that
+// room's edge; each box of the body has its own few of them, those within LS_BESIDE of it. Asked every time all the same: what stands
+// there now (the index makes a new record of a thing that was moved), whether it is shown, whether its shape is still the same.
+const LS_ROUND = 1.2, LS_BESIDE = 0.2, LS_T = 15, _lsT = new Float64Array(9);
+function lsInDrawn(own, floor, memo = lsMemo()) {
       return body => {
         const o = { max: 0, sum: 0, at: null, by: null };
         if (!lsReady()) return o;
         let X0 = Infinity, X1 = -Infinity, Z0 = Infinity, Z1 = -Infinity, Y0 = Infinity, Y1 = -Infinity;
         for (const b of body) { const r = b.hl + b.hw; if (b.x - r < X0) X0 = b.x - r; if (b.x + r > X1) X1 = b.x + r; if (b.z - r < Z0) Z0 = b.z - r; if (b.z + r > Z1) Z1 = b.z + r; if (b.y0 < Y0) Y0 = b.y0; if (b.y1 > Y1) Y1 = b.y1; }
-        const ask = () => solidNear(X0, Math.max(Y0, floor + LS_FOOT), Z0, X1, Y1, Z1, own).filter(r => !lsPassed(r));
+        Y0 = Math.max(Y0, floor + LS_FOOT);
+        let R = memo.room;
+        if (!R || X0 < R[0] || Y0 < R[1] || Z0 < R[2] || X1 > R[3] || Y1 > R[4] || Z1 > R[5]) { R = memo.room = [X0 - LS_ROUND, Math.max(Y0 - LS_ROUND, floor + LS_FOOT - 0.06), Z0 - LS_ROUND, X1 + LS_ROUND, Y1 + LS_ROUND, Z1 + LS_ROUND]; memo.recs.clear(); memo.boxes.length = 0; }
+        const ask = () => solidNear(...R, own).filter(r => !lsPassed(r));
         let near = ask();
         if (lsFresh(near)) near = ask();
-        if (near.length) for (const b of body) {
-          const y0 = Math.max(b.y0 + LS_THIN, floor + (lsInside(b.x, b.z) ? LS_FOOT : LS_KERB)), y1 = b.y1 - LS_THIN, hl = b.hl - LS_SLIP / 2, hw = b.hw - LS_SLIP;
+        const turn = ++memo.turn;
+        for (const r of near) {
+          let E = memo.recs.get(r); const g = r.geo.drawRange;
+          if (!E || E.tree !== solidTreeOf(r.geo) || E.from !== g.start || E.many !== g.count) {
+            const t = []; solidTriangles(r, ...R, q => { for (let i = 0; i < 9; i++) t.push(q[i]); for (let i = 0; i < 3; i++) t.push(Math.min(q[i], q[i + 3], q[i + 6]), Math.max(q[i], q[i + 3], q[i + 6])); });
+            E = { r, tree: solidTreeOf(r.geo), from: g.start, many: g.count, t: Float64Array.from(t), turn: 0 };
+            memo.recs.set(r, E);
+            for (const L of memo.boxes) if (L) lsBeside(L, E);
+          }
+          E.turn = turn;
+        }
+        // (a thing that moves beside it is a new one every picture: the old ones are not kept)
+        if (memo.recs.size > near.length * 2 + 40) { for (const [q, E] of memo.recs) if (E.turn !== turn) memo.recs.delete(q); memo.boxes.length = 0; }
+        for (let k = 0; k < body.length; k++) {
+          const b = body[k], y0 = Math.max(b.y0 + LS_THIN, floor + (lsInside(b.x, b.z) ? LS_FOOT : LS_KERB)), y1 = b.y1 - LS_THIN, hl = b.hl - LS_SLIP / 2, hw = b.hw - LS_SLIP;
           if (y1 <= y0 || hl <= 0 || hw <= 0) continue;
-          const ex = Math.abs(b.ux) * hl + Math.abs(b.uz) * hw, ez = Math.abs(b.uz) * hl + Math.abs(b.ux) * hw;
-          for (const r of near) {
-            const q = r.b; if (q[0] > b.x + ex || q[3] < b.x - ex || q[2] > b.z + ez || q[5] < b.z - ez || q[1] > y1 || q[4] < y0) continue;
-            solidTriangles(r, b.x - ex, y0, b.z - ez, b.x + ex, y1, b.z + ez, t => { const d = lsDepth(t, b, y0, y1, hl, hw); if (d > o.max) { o.max = o.sum = d; o.at = [b.x, b.z]; o.by = r; r.lsBox = b; } });
+          const ex = Math.abs(b.ux) * hl + Math.abs(b.uz) * hw, ez = Math.abs(b.uz) * hl + Math.abs(b.ux) * hw, x0 = b.x - ex, x1 = b.x + ex, z0 = b.z - ez, z1 = b.z + ez;
+          let L = memo.boxes[k];
+          if (!L || x0 < L.x0 || x1 > L.x1 || y0 < L.y0 || y1 > L.y1 || z0 < L.z0 || z1 > L.z1) {
+            L = memo.boxes[k] = { x0: x0 - LS_BESIDE, x1: x1 + LS_BESIDE, y0: y0 - LS_BESIDE, y1: y1 + LS_BESIDE, z0: z0 - LS_BESIDE, z1: z1 + LS_BESIDE, e: [], i: [] };
+            for (const E of memo.recs.values()) lsBeside(L, E);
+          }
+          for (let n = 0; n < L.i.length; n++) {
+            const E = L.e[n], i = L.i[n], t = E.t;
+            if (E.turn !== turn || t[i + 9] > x1 || t[i + 10] < x0 || t[i + 11] > y1 || t[i + 12] < y0 || t[i + 13] > z1 || t[i + 14] < z0) continue;
+            for (let j = 0; j < 9; j++) _lsT[j] = t[i + j];
+            const d = lsDepth(_lsT, b, y0, y1, hl, hw); if (d > o.max) { o.max = o.sum = d; o.at = [b.x, b.z]; o.by = E.r; E.r.lsBox = b; }
           }
         }
         return o;
       };
     }
+function lsMemo() { return { room: null, recs: new Map(), boxes: [], turn: 0 }; }
+function lsBeside(L, E) { const t = E.t; for (let i = 0; i < t.length; i += LS_T) if (t[i + 9] <= L.x1 && t[i + 10] >= L.x0 && t[i + 11] <= L.y1 && t[i + 12] >= L.y0 && t[i + 13] <= L.z1 && t[i + 14] >= L.z0) { L.e.push(E); L.i.push(i); } }
 // What it was stopped by, in his words
 function lsWhat(hit) { const n = hit && hit.name; return n && n !== 'something' ? `the ${String(n).replace(/^(an?|the)\s+/i, '').replace(/[:,(].*$/, '').toLowerCase()}` : 'something'; }
 
@@ -123,9 +153,8 @@ function lsPlace(node, fx, fz, out) {   // a measured node's boxes in the world,
     }
 function lsBoxes(mesh) {   // in the world, as its parts stand now
       const out = [];
-      mesh.updateWorldMatrix(true, true);
       const fx = Math.cos(mesh.rotation.y), fz = -Math.sin(mesh.rotation.y);
-      for (const [node] of lsParts(mesh)) lsPlace(node, fx, fz, out);
+      for (const [node] of lsParts(mesh)) { node.updateWorldMatrix(true, false); lsPlace(node, fx, fz, out); }
       return out;
     }
 
@@ -135,12 +164,12 @@ const lsHeld = { n: 0, log: [] };   // (for the checks: how often a move was not
 // The other vehicles round it (he himself is in its seat; what moves besides is measured as it is drawn)
 function lsVehicles(v, mesh) { const out = []; vsVehiclesNear(mesh.position.x, mesh.position.z, 8, new Set([v.id]), out); return { vehicles: out }; }
 function lsGate(v, mesh, door, own = []) {
-      const G = { stuck: 0, hit: null, k: 0 }, mine = [mesh, keloGroup, ...own.filter(Boolean)], at = () => ({ x: mesh.position.x, z: mesh.position.z, h: mesh.rotation.y + Math.PI / 2 });
+      const G = { stuck: 0, hit: null, k: 0 }, memo = lsMemo(), mine = [mesh, keloGroup, ...own.filter(Boolean)], at = () => ({ x: mesh.position.x, z: mesh.position.z, h: mesh.rotation.y + Math.PI / 2 });
       let from = at(), since = 0, body = null;
       G.before = () => { if (door) door.before(); from = at(); body = lsReady() ? [{ id: v.id, to: null, boxes: lsBoxes(mesh), hitch: null, pivot: null }] : null; };
       G.blocked = () => {
         if (door && door.blocked()) return true;
-        const hit = typeof vsTry === 'function' && body && lsReady() ? vsTry(v, from, at(), { pieces: body, around: lsVehicles(v, mesh), drawn: lsInDrawn(mine, mesh.position.y) }) : null, now = performance.now();
+        const hit = typeof vsTry === 'function' && body && lsReady() ? vsTry(v, from, at(), { pieces: body, around: lsVehicles(v, mesh), drawn: lsInDrawn(mine, mesh.position.y, memo) }) : null, now = performance.now();
         if (!hit) { G.hit = null; G.stuck = 0; since = 0; return false; }
         if (!since) {
           since = now; lsHeld.n++;
@@ -158,12 +187,12 @@ function lsGate(v, mesh, door, own = []) {
 // gone. After LS_GIVE_MS of standing it goes on all the same (the work never hangs on it), and that is written down (lsHeld)
 const LS_ARM_SLIP = 0.03;
 function lsArmGate(rig, floorY, own = []) {
-      const thin = [rig.chain, rig.rope].filter(Boolean), stop = new Set([rig.trolley, rig.hook, ...thin]), nodes = [rig.arm, rig.trolley, rig.hook], G = { stuck: 0, hit: null }, mine = [rig.root, keloGroup, ...own.filter(Boolean)];
+      const thin = [rig.chain, rig.rope].filter(Boolean), stop = new Set([rig.trolley, rig.hook, ...thin]), nodes = [rig.arm, rig.trolley, rig.hook], G = { stuck: 0, hit: null }, memo = lsMemo(), mine = [rig.root, keloGroup, ...own.filter(Boolean)];
       for (const n of nodes) { const sign = lsSignOf(n, stop), had = lsBodies.get(n); if (!had || had.sign !== sign) { const S = lsMeasureSteps(n, stop, 1.6); let r; while (!(r = S.next()).done); lsBodies.set(n, { sign, boxes: r.value }); } }
       const deep = () => { rig.arm.updateWorldMatrix(true, true); const out = []; for (const n of nodes) { const e = n.matrixWorld.elements, L = Math.hypot(e[0], e[2]) || 1; lsPlace(n, e[0] / L, e[2] / L, out); }
         // (it is let down onto a thing: a hand's breadth at its foot is that thing's top, no side of it)
         for (const b of out) if (b.y1 - b.y0 > 0.2) b.y0 += 0.08;
-        return lsInDrawn(mine, floorY)(out); };
+        return lsInDrawn(mine, floorY, memo)(out); };
       let was = null, since = 0, free = false;
       G.before = () => { if (was === null) was = lsReady() ? deep().max : 0; };
       G.blocked = () => {
@@ -182,10 +211,11 @@ function lsArmGate(rig, floorY, own = []) {
 // The hand truck, cylinder cart, pallet truck or barrow with its goods goes where he goes (js/pushtools.js pushFollow): right after the
 // last check on him (js/scene.js) the same for it. Would it come deeper into a thing drawn there, his step is taken back, both stand,
 // and his route goes on from there (js/pushroute.js R.before). The last straight up to its goods is not held: they are to touch
-const lsCart = { at: null, job: null, node: null, since: 0, free: false };
+const lsCart = { at: null, job: null, node: null, since: 0, free: false, memo: lsMemo() };
 function lsCartFrame() {
       const C = lsCart, M = typeof pushHeld !== 'undefined' ? pushHeld : null, p = keloGroup.position, trip = typeof indoorTrip !== 'undefined' && indoorTrip.active, now = { x: p.x, z: p.z, h: keloGroup.rotation.y };
       const last = C.at; C.at = M && M.tilt ? now : null;
+      if (!M && C.memo.room) C.memo = lsMemo();
       if (!M || !M.tilt || !last || trip || state.riding || !lsReady() || typeof vsMoved !== 'function') return false;
       const dh = Math.atan2(Math.sin(now.h - last.h), Math.cos(now.h - last.h)), d = Math.hypot(now.x - last.x, now.z - last.z);
       if ((d < 1e-5 && Math.abs(dh) < 1e-5) || d > 1) return false;
@@ -199,7 +229,7 @@ function lsCartFrame() {
       }
       if (typeof pushRoute !== 'undefined' && pushRoute && pushRoute.fixed) return false;
       const out = []; T.updateWorldMatrix(true, true); lsPlace(T, Math.sin(M.ry), Math.cos(M.ry), out);
-      const seen = lsInDrawn([M.group, keloGroup], keloFloorAt(p.x, p.z)), piece = [{ id: null, to: null, boxes: out, hitch: null, pivot: null }], D = seen(vsMoved(piece, last, now).flat());
+      const seen = lsInDrawn([M.group, keloGroup], keloFloorAt(p.x, p.z), C.memo), piece = [{ id: null, to: null, boxes: out, hitch: null, pivot: null }], D = seen(vsMoved(piece, last, now).flat());
       if (D.max <= LS_ARM_SLIP || D.max <= seen(out).max + 0.004) { C.since = 0; C.free = false; return false; }
       if (C.free) return false;
       const t = performance.now(); if (!C.since) { C.since = t; lsHeld.n++; if (lsHeld.log.length < 12) lsHeld.log.push(`${M.key} in ${solidPathOf(D.by.o)} ${D.by.b.map(q => q.toFixed(1)).join(' ')} deep ${D.max.toFixed(3)} at ${now.x.toFixed(2)} ${now.z.toFixed(2)}`); }
@@ -215,8 +245,8 @@ async function lsClockOpts(v, own = []) {
       const mesh = v && typeof vehicleMeshes !== 'undefined' && vehicleMeshes[v.id];
       if (!mesh || !FORKLIFT_RE.test(v.name || '') || !lsReady()) return undefined;
       await lsMeasure(mesh);
-      const mine = [mesh, keloGroup, ...own.filter(Boolean)];
-      return { get pieces() { return [{ id: v.id, to: null, boxes: lsBoxes(mesh), hitch: null, pivot: null }]; }, get around() { return lsVehicles(v, mesh); }, drawn: body => lsInDrawn(mine, mesh.position.y)(body) };
+      const mine = [mesh, keloGroup, ...own.filter(Boolean)], memo = lsMemo();
+      return { get pieces() { return [{ id: v.id, to: null, boxes: lsBoxes(mesh), hitch: null, pivot: null }]; }, get around() { return lsVehicles(v, mesh); }, drawn: body => lsInDrawn(mine, mesh.position.y, memo)(body) };
     }
 function solidPathOf(o) { const n = []; while (o && n.length < 4) { if (o.name) n.unshift(o.name); o = o.parent; } return n.join('/') || 'unnamed'; }
 

@@ -71,6 +71,40 @@ function mlParts(u) {
       return P;
     }
 
+// One mesh per part and material, small pieces and all. Labels share one picture: a part's labels are one mesh. Paints are one surface in many colours: a part's paints are one mesh, the colour in its corners, in one of two materials all machines share
+// (painted steel shines a little more in some colours: metalness up to 0.24, or over). What the paint itself throws back is kept the same.
+const ML_PAINTS = [{ like: 'white', metal: 0.14 }, { like: 'grey', metal: 0.33 }], ML_PAINT_ROUGH = 0.48;
+function mlPaint(mat) {
+      if (mat === 'hmi' || mat === 'glow' || mat.startsWith('label:')) return null;
+      const m = mmMat(mat);
+      if (m.userData.surfaceKey !== 'paint' || m.transparent || m.map || m.emissive.getHex()) return null;
+      const P = ML_PAINTS[m.metalness > 0.24 ? 1 : 0];
+      if (!P.mat) {
+        P.mat = mmMat(P.like).clone();
+        P.mat.color.setRGB(1, 1, 1, THREE.ColorManagement.workingColorSpace);
+        Object.assign(P.mat, { vertexColors: true, metalness: P.metal, roughness: ML_PAINT_ROUGH, name: 'machine paint' });
+        P.mat.userData = { ...mmMat(P.like).userData, shared: true, keepMap: true };
+      }
+      return { P, color: m.color.clone().multiplyScalar((1 - m.metalness) / (1 - P.metal)) };
+    }
+function mlJoined(list) {
+      let vn = 0, inn = 0;
+      list.forEach(({ g }) => { vn += g.attributes.position.count; inn += g.index ? g.index.count : g.attributes.position.count; });
+      const out = new THREE.BufferGeometry(), A = { position: new Float32Array(vn * 3), normal: new Float32Array(vn * 3), uv: new Float32Array(vn * 2) }, col = list[0].color ? new Float32Array(vn * 3) : null, ix = new (vn > 65535 ? Uint32Array : Uint16Array)(inn);
+      let vo = 0, io = 0;
+      list.forEach(({ g, color }) => {
+        const n = g.attributes.position.count, k = g.index ? g.index.count : n;
+        for (const a in A) A[a].set(g.attributes[a].array.subarray(0, n * g.attributes[a].itemSize), vo * g.attributes[a].itemSize);
+        if (col) for (let i = vo; i < vo + n; i++) { col[i * 3] = color.r; col[i * 3 + 1] = color.g; col[i * 3 + 2] = color.b; }
+        for (let i = 0; i < k; i++) ix[io++] = vo + (g.index ? g.index.array[i] : i);
+        vo += n; g.dispose();
+      });
+      for (const a in A) out.setAttribute(a, new THREE.BufferAttribute(A[a], a === 'uv' ? 2 : 3));
+      if (col) out.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      out.setIndex(new THREE.BufferAttribute(ix, 1));
+      return out;
+    }
+
 // Called as the machine is stood (js/workshopnorth.js northMachineModel): where its parts rest, and its look now or when the file is here
 function machineLook(m, key, def) {
       if (!m || !ML_KEYS.has(key)) return false;
@@ -101,10 +135,17 @@ function mlApply(job, src) {
         if (seen.has(name) || name === 'body' || name === 'tower' || (name.startsWith('door') && seen.has('doorLeaf'))) old.push([o, name]);
       });
       old.forEach(([o, name]) => {
-        if (P[name] === o) { if (!lit.has(name)) o.geometry = mlNothing(); return; }
-        if (o.children.length) { o.geometry = mlNothing(); return; }
+        if (P[name] === o) { if (!lit.has(name)) mlUnseen(o); return; }
+        if (o.children.length) { mlUnseen(o); return; }
         o.parent.remove(o); if (!o.userData.sharedGeometry && !o.geometry.userData.sharedGeometry) o.geometry.dispose();
       });
+      // (flat: labels and screens lie on a panel, whose shadow is theirs)
+      const stand = (host, n, g, mat, name) => {
+        const x = new THREE.Mesh(g, mat);
+        x.name = name; x.castShadow = casts && !n.fine && !n.flat && !mat.transparent; x.receiveShadow = false; x.matrixAutoUpdate = false;
+        Object.assign(x.userData, { mlLook: true, noShadow: n.fine || n.flat || !casts });
+        host.add(x);
+      }, joined = new Map();
       src.traverse(o => {
         if (!o.isMesh) return;
         const n = mlSplit(o.name), mat = o.material.name || n.mat, host = n.part === 'body' ? m : P[n.part];
@@ -123,11 +164,14 @@ function mlApply(job, src) {
           // (a chamber's window: dark glass, the chamber behind it seen through it)
           if (n.part === 'window' && ML_SEE.has(key)) Object.assign(host.material, { transparent: true, opacity: 0.5, depthWrite: false, roughness: 0.08 });
           return; }
-        const x = new THREE.Mesh(g, mlMat(mat));
-        x.name = o.name; x.castShadow = casts && !n.fine && !x.material.transparent; x.receiveShadow = false; x.matrixAutoUpdate = false;
-        Object.assign(x.userData, { mlLook: true, noShadow: n.fine || !casts });
-        host.add(x);
+        const label = mat.startsWith('label:'), paint = label ? null : mlPaint(mat);
+        n.flat = label || mat === 'hmi';
+        const M = paint ? paint.P.mat : mlMat(mat), k = n.part + '|' + M.uuid;   // (two names can be one material)
+        if (!joined.has(k)) joined.set(k, { host, n, mat: M, name: n.part + '__' + (label ? 'labels' : paint ? 'paint' + ML_PAINTS.indexOf(paint.P) : mat), list: [] });
+        if (!n.fine) joined.get(k).n = n;   // (its small pieces go along with the rest of it)
+        joined.get(k).list.push({ g, color: paint && paint.color });
       });
+      joined.forEach(q => stand(q.host, q.n, mlJoined(q.list), q.mat, q.name));
       ML_TURNS.forEach(k => {
         const o = P[k]; if (!o || !seen.has(k)) return;
         const h = new THREE.Group(), s = m.scale; h.position.copy(o.position); h.scale.set(1 / s.x, 1 / s.y, 1 / s.z);
@@ -137,6 +181,8 @@ function mlApply(job, src) {
       m.updateMatrixWorld(true);
       return true;
     }
+// (a part whose own shape is gone: it stays for what hangs on it, and is not sent to be drawn. Its material is its own: a job may still light it)
+function mlUnseen(o) { o.geometry = mlNothing(); if (!Array.isArray(o.material)) { o.material = o.material.clone(); o.material.visible = false; } }
 let mlEmpty = null;
 function mlNothing() { if (!mlEmpty) { mlEmpty = new THREE.BufferGeometry(); mlEmpty.setAttribute('position', new THREE.BufferAttribute(new Float32Array(0), 3)); mlEmpty.userData.sharedGeometry = true; } return mlEmpty; }
 

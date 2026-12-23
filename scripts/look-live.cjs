@@ -3,8 +3,8 @@
 //   npm run build:site && NODE_PATH=$(npm root -g) node scripts/look-live.cjs <siteDir> <outDir> round|door|unit|whole <key,key...>
 // round: he walks to each machine and stands at it. door: opens and shuts its door there, and says how near his hand was. unit: the Jet Fusion's build unit out, to the station and home. whole: its job to the end (each machine left running is done at once), a picture at every new
 // title, at the door half way and at the build unit under way. HOUR=22 the hour, LEVEL=fast|balanced|high, SIZE=960x540, SAY=<regex> only these titles,
-// SIDE=1 also from the side at his hands, MAX=<s> real time, FROM=<regex> no picture before this title,
-// STOP=<regex> ends there (after FROM).
+// SIDE=1 also from the side at his hands (or past him at the machine; -1 from his other side), MAX=<s> real time, FROM=<regex> no picture before this title,
+// STOP=<regex> ends there (after FROM). SHORT=1: the stations' own long steps (unpacking, blasting) a tenth as long. SEED=<n>: another run of the dice (7).
 const { chromium } = require('playwright'), path = require('path'), fs = require('fs'); const { serve } = require('./perf-lib.cjs'), { CLOCK } = require('./solid-check.cjs'), PARTS = require('./solid-parts.cjs');
 const [SITE, OUT, MODE, KEYS] = process.argv.slice(2), E = process.env, [W, H] = (E.SIZE || '960x540').split('x').map(Number);
 (async () => {
@@ -12,22 +12,23 @@ const [SITE, OUT, MODE, KEYS] = process.argv.slice(2), E = process.env, [W, H] =
   const page = await (await browser.newContext({ viewport: { width: W, height: H }, serviceWorkers: 'block' })).newPage(); page.on('pageerror', e => errors.push(String(e.message || e).slice(0, 200)));
   page.on('console', m => { if (m.text().startsWith('LL ')) console.log(m.text().slice(3)); });
   await page.route('**/*', r => (r.request().url().startsWith(base) ? r.continue() : r.fulfill({ status: 404, body: '' })));
-  await page.addInitScript(CLOCK, 7); await page.addInitScript(l => { localStorage.setItem('kelo-graphics', l); }, E.LEVEL || 'high');
+  await page.addInitScript(CLOCK, +(E.SEED || 7)); await page.addInitScript(l => { localStorage.setItem('kelo-graphics', l); }, E.LEVEL || 'high');
   let n = 0; await page.exposeFunction('__save', (name, d) => { fs.writeFileSync(path.join(OUT, String(n++).padStart(2, '0') + '-' + name.replace(/[^a-z0-9]+/gi, '-').slice(0, 50) + '.jpg'), Buffer.from(d.split(',')[1], 'base64')); });
   await page.goto(base + '/index.html', { timeout: 120000, waitUntil: 'load' });
   await page.evaluate('window.__job = ' + PARTS.jobs1.play.toString() + '; 0');
-  const r = await page.evaluate(async ({ MODE, KEYS, hour, W, H, say, from, side, max, stop }) => {
+  const r = await page.evaluate(async ({ MODE, KEYS, hour, W, H, say, from, side, max, stop, short }) => {
     const C = window.__clock, real = C.real, r0 = real(); window.alert = () => {}; shaderWarmFrame = () => {}; shaderWarmModel = async () => null; if (typeof shaderWarmLink === 'function') shaderWarmLink = () => true; const world = renderWorld; renderWorld = () => { renderer.info.render.frame++; }; decideNextAction = async () => {}; getStuckInSnow = () => {};
     let draw = null; await C.idle();
     while (C.now < 60000) { if (typeof state !== 'undefined') { state.isPracticing = true; if (typeof _busyStuckSince !== 'undefined') _busyStuckSince = 0; } await C.go(50); if (typeof renderer !== 'undefined' && renderer && !draw) { draw = renderer.render.bind(renderer); renderer.compile = () => new Set(); renderer.compileAsync = async () => {}; } }
     keloFrameHooks.forEach(h => { if (h.fn && h.fn.name === 'shaderWarmFrame') h.fn = () => {}; });
     const wn = worldNow; worldNow = function () { return { ...wn.apply(this, arguments), hour, isNight: hour < 6 || hour > 20 }; }; if (typeof applyTimeOfDay === 'function') applyTimeOfDay();
     await Promise.all(Object.values(ML_FILES).map(q => q.promise)); state.followCam = true; state.cameraMode = 'follow';
+    if (short) for (const c of Object.values(WS_STATION_CYCLES)) { c.hours /= 10; (c.steps || []).forEach(s => { s[1] /= 10; }); }
     const shots = []; let busy = null, on = !from, late = 0;
     const cam2 = new THREE.PerspectiveCamera(45, W / H, .05, 300), V = () => new THREE.Vector3();
     const snap = name => { if (on) shots.push(name); };
     const take = async () => { const names = shots.splice(0); renderer.setRenderTarget(null); const a = camera.aspect; camera.aspect = W / H; camera.updateProjectionMatrix();
-      const views = [['', camera]]; if (side && keloReach) { const p = keloGroup.localToWorld(V().set(1.5, 2.1, .5)), t = keloGroup.localToWorld(V().set(0, 1.35, .5)); cam2.position.copy(p); cam2.lookAt(t); cam2.updateMatrixWorld(true); views.push([' side', cam2]); }
+      const views = [['', camera]]; if (side && MODE !== 'round' && keloReach.fn) { const p = keloGroup.localToWorld(V().set(1.5, 2.1, .5)), t = keloGroup.localToWorld(V().set(0, 1.35, .5)); cam2.position.copy(p); cam2.lookAt(t); cam2.updateMatrixWorld(true); views.push([' side', cam2]); } else if (side) { cam2.position.copy(keloGroup.localToWorld(V().set(side * 2.4, 2.4, -.2))); cam2.lookAt(keloGroup.localToWorld(V().set(0, 1.2, 1.7))); cam2.updateMatrixWorld(true); views.push([' side', cam2]); }
       for (const [s, c] of views) { for (let i = 0; i < 2; i++) if (c === camera) world(); else draw(scene, c); const q = document.createElement('canvas'); q.width = W; q.height = H; q.getContext('2d').drawImage(renderer.domElement, 0, 0); await window.__save(names[0] + s, q.toDataURL('image/jpeg', .88)); }
       camera.aspect = a; camera.updateProjectionMatrix(); };
     // measured: his nearer palm to the handle the door swings by (as long as he reaches for it), cm; and how far the door was when he let go
@@ -38,7 +39,7 @@ const [SITE, OUT, MODE, KEYS] = process.argv.slice(2), E = process.env, [W, H] =
     const slide = amSlideUnit; amSlideUnit = async (...q) => { setTimeout(() => snap('unit ' + q[3]), 1500); return slide(...q); };
     let title = '', over = false; const watch = () => { const t = String(state.moodTitle || ''); if (t !== title) { title = t; if (on && stop && new RegExp(stop, 'i').test(t)) over = true; if (from && new RegExp(from, 'i').test(t)) on = true; if (on) console.log('LL ' + Math.round(C.now / 1000) + ' s  ' + t); if (!say || new RegExp(say, 'i').test(t)) setTimeout(() => { if (title === t) snap(t); }, 1300); } };
     const wait = ms => new Promise(q => setTimeout(q, ms)); let held = true, done = false, fail = null, res = [];
-    const own = async f => { state.isBusy = false; held = false; state.isPracticing = false; try { return await f(); } finally { for (let i = 0; i < 300 && state.isPracticing; i++) await wait(33); held = state.isPracticing = true; } };
+    const own = async f => { state.isBusy = false; held = false; state.isPracticing = false; const was = JSON.stringify({ running: workshopJobRunning && workshopJobRunning.key, building: state.isBuilding, sleeping: state.isSleeping, waits: Boolean(wsGoingWaits()), gloves: typeof gloveHomeNeeded === 'function' && gloveHomeNeeded(), holds: Boolean(carriedObject) }); try { const e = await f(); if (e === false || e === 'not-ready') console.log('LL it ended ' + e + ': ' + state.speechBubble + ' ' + was + ' now busy ' + state.isBusy + ' practising ' + state.isPracticing + ' sleeping ' + state.isSleeping); return e; } finally { for (let i = 0; i < 300 && state.isPracticing; i++) await wait(33); held = state.isPracticing = true; } };
     const step = async (w, f) => { const e = await f(); res.push(w + ': ' + JSON.stringify(e)); return e; };
     const unit = async ctx => { const inner = ctx.model.userData.inner || ctx.model, U = inner.userData.unit, G = amGroup(ctx), at = () => { U.updateMatrixWorld(true); return U.getWorldPosition(V()); }, a = at(), z0 = U.position.z; const out = G.worldToLocal(U.parent.localToWorld(V().set(U.position.x, 0, z0 + .72)));
       amAttachUpright(G, U); await amSlideUnit(ctx, U, out, 'pull', amUnitSize(ctx, U).hd, false); console.log('LL parked ' + (await amUnitToStation(ctx, U))); snap('unit parked'); await wait(300); await amUnitHome(ctx, inner, U); const b = at(); console.log('LL home again, ' + (a.distanceTo(b) / 1.6 * 100).toFixed(1) + ' cm from where it stood, in the printer ' + (U.parent === inner)); snap('unit home'); await wait(300); return true; };
@@ -49,6 +50,6 @@ const [SITE, OUT, MODE, KEYS] = process.argv.slice(2), E = process.env, [W, H] =
     while (!done && !over && real() - r0 < max * 1000) { if (held) _busyStuckSince = 0; await C.go(1000 / 30); if (held) state.isPracticing = true; look(); watch(); if (shots.length) await take(); }
     const hand = door.filter(q => q[2]).map(q => q[1]).sort((a, b) => a - b), all = door.map(q => q[1]).sort((a, b) => a - b), say2 = l => l.length ? `${l[l.length >> 1]} median ${l.at(-1)} worst of ${l.length}` : 'none';
     return { done, fail, res, door: 'in hand ' + say2(hand) + ' | whole swing ' + say2(all), swing: door.filter((q, i) => i % 6 === 0).map(q => q.join(':')).join(' '), game: Math.round(C.now / 1000) };
-  }, { MODE, KEYS: KEYS.split(','), hour: +(E.HOUR || 13), W, H, say: E.SAY || '', from: E.FROM || '', side: E.SIDE === '1', max: +(E.MAX || 540), stop: E.STOP || '' });
+  }, { MODE, KEYS: KEYS.split(','), hour: +(E.HOUR || 13), W, H, say: E.SAY || '', from: E.FROM || '', side: +(E.SIDE || 0), max: +(E.MAX || 540), stop: E.STOP || '', short: E.SHORT === '1' });
   console.log(JSON.stringify(r, null, 1)); console.log('page errors', errors.length, errors.slice(0, 3).join(' | '), Math.round((Date.now() - t0) / 1000) + ' s, pictures ' + n); await browser.close(); srv.close();
 })().catch(e => { console.error(String(e.stack || e).slice(0, 800)); process.exit(1); });

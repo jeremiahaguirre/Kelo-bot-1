@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 01:40 UTC: skins: the close look at all 30 is done and its flaws are cured (fix/skins 566a082; .claude/handoffs/fix-skins/close-look-before-after.jpg, looked at by the coordinator, sent to Jeremiah). Skins #9 does the last checks (frame cost, old saves, changing skins, phone, cab, welding hood) and the full gates.
+
 - 2026-12-23 01:32 UTC: Jeremiah approved the look of the first seven machines (sheet 1, fix/machine-looks 2e67d8c): "Yes", the level for all others. Not merged, not proven in a job yet. Way: js/machinelooks.js lays a Blender model at real size over the code machine, whose working parts stay.
 
 - 2026-12-23 01:27 UTC: trial/sixtyeighth = trial/sixtyseventh + fix/play-freeze6 (LA unlocking while he plays: worst frame 163 to 191 -> 75 to 87 ms, High, three pairs; its own gates 3261/0/0). Not gated as a join yet. Performance #9 goes on with fix/play-freeze7 (BUG-258 first).

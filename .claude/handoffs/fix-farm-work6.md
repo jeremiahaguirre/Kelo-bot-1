@@ -28,4 +28,4 @@ Open, seen: combine shuffles at the open gate up to 160 s; tractor clips cart 1.
 - The same, haul-from-road: truck held at (67,-5) "no-path", then left at (81,-83) after about 300 s on its way home; on foot true 233 s.
 - Not known: what holds the truck at (67,-5). Play check #7's hauls (478, 745 s) were on foot: on main no truck has got to the Post Office yet, 3 of 3 tries of mine failed (the first at three times the speed).
 - The parcel cure is complete as 5f458767407566e91ea5a684fc76d9ca5e5ea347 (fix/play-check7); BUG-442-haul-main.patch goes on top of it with git am, farm and mail tests pass.
-- fix/farm-work6 with the patch, mail-haul: was still running at the handoff; not read unless a line follows here.
+- fix/farm-work6 with the patch, mail-haul: haul 1  => {"type":"time","label":"getting to the farm truck"} stock 0 to haul {"seed_wheat":1000} truck 374.4,-88.2 its bay [374.4,-88.24000000000001,0] he 222,-11, MARK 1 x WRONG (54 s)

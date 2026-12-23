@@ -502,7 +502,7 @@ if (typeof keloLocomote === 'function') {
 // Looking ahead along its way, as far as it takes to stop: how fast it may go here so that it comes to a stand before what is in the way,
 // as a driver does, and off again when that is gone (units a second; js/manoeuvre.js manApproach and manPose ask). The last bit it creeps:
 // whether the body really touches is the last check's to say.
-const VS_AHEAD = { STEP: 0.8, MORE: 2, KEEP: 0.6, CREEP: 0.9, EVERY: 6, FAR: 6 };   // (beyond FAR every second pose: it is looked at again nearer by)
+const VS_AHEAD = { STEP: 0.8, MORE: 2, KEEP: 0.6, CREEP: 0.9, EVERY: 4 };
 const vsAheadLast = { n: 0, cap: Infinity, free: Infinity, id: null, traj: null };
 function* vsAheadPoses(p, h, me, look) {
       const M = typeof manState !== 'undefined' ? manState : null;
@@ -533,9 +533,7 @@ function vsAheadCap(speed) {
       for (const o of drvOtherVehicles(me)) if (Math.hypot(o.x - p.x, o.z - p.z) < r0 + Math.hypot(o.hl, o.hw)) others.push({ x: o.x, z: o.z, ux: Math.cos(o.a), uz: -Math.sin(o.a), hl: o.hl, hw: o.hw });
       const hits = q => { let n = vsPoseHits(own, q.x, q.z, q.h, size); const fx = Math.sin(q.h), fz = Math.cos(q.h), M = { x: q.x + fx * size.cx, z: q.z + fz * size.cx, ux: fx, uz: fz, hl: size.len / 2, hw: size.half }; for (const o of others) { const d = vsInto(M, o, 0); if (d > 0) n += 100 * Math.ceil(d * 4); } return n; };
       let was = null;
-      let nth = 0;
       for (const q of vsAheadPoses(p, state.botRotY || 0, me, look)) {
-        if (q.d > VS_AHEAD.FAR && ++nth % 2) continue;
         const n = hits(q);
         if (!n) continue;
         // (what it stands in already it may leave)

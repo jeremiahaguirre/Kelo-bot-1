@@ -235,6 +235,17 @@ function dubinsSample(a, word, R, step) {
 // planner takes over then).
 // opts.skip: a machine whose parked footprint doesn't count (it will have moved); opts.extra: obstacles that will be
 // there (that machine where it will stand)
+// Is anything drawn within r of (x, z) as high as this rig is? (js/vehiclesolid.js: the last check holds it at what is drawn. Street lamps and
+// trees are in no list: its run-in was laid past a lamp at (59.4, -41.4) with the nose in it, and the haul ended there.) By the grid of
+// distances, close by the squares themselves; beyond the grid only what is made (`make`: made now)
+const LL_DRAWN = 2.6;   // units either side of its line: half its width and half a unit of air
+function llDrawnNear(v, x, z, r, make) {
+      if (typeof vsReady !== 'function' || !vsReady() || typeof drvCell !== 'function') return false;
+      const high = vsHigh(v), i = drvCell(x, z), D = i >= 0 ? vsNearGrid(high) : null;
+      if (D && r + 0.54 < VS_FAR) { if (D[i] - 0.54 >= r) return false; if (D[i] + 0.54 < r) return true; }
+      if (i < 0 && make) vsLookAt([{ x, z }], r);
+      return vsDrawnNear(x, z, r, high);
+    }
 function articRoute(v, A, from, goal, opts = {}) { return articAtOnce(articRouteJob(v, A, from, goal, opts)); }
 // The same route a few milliseconds a frame (js/vehicles.js driveVehicle): in one go it held the picture 100 to 200 ms
 const articRouteSlow = (v, A, from, goal, opts = {}) => articInSlices(articRouteJob(v, A, from, goal, opts));
@@ -255,7 +266,7 @@ function* articRouteJob(v, A, from, goal, opts = {}) {
       // (its own parked footprint, still in the obstacles the moment he climbs in, and its load don't count)
       const own = o => o.parkedMachine && (o.parkedMachine === v.id || o.parkedMachine === v.load || (opts.skip && o.parkedMachine === opts.skip));
       const extra = opts.extra || [];
-      const cache = new Map();
+      const cache = new Map(), half = A.planWidth / 2, drawn = Math.min(half - 0.45, LL_DRAWN) - half;
       // (only what stands where any of its curves can go: no leg is longer than the longest way allowed)
       const far = D / 2 + 1.5 * D + (2 * Math.PI + 4) * R + A.planWidth, mx = (from.x + goal.x) / 2, mz = (from.z + goal.z) / 2;
       const near = (typeof worldObstacles !== 'undefined' ? worldObstacles : []).filter(o => !own(o) && Math.hypot(o.x - mx, o.z - mz) - (o.hw !== undefined ? Math.hypot(o.hw, o.hd) : o.r || 0) < far);
@@ -265,7 +276,9 @@ function* articRouteJob(v, A, from, goal, opts = {}) {
         if (r === undefined) {
           r = !(typeof drvBadGround === 'function' && drvBadGround(x, z)) &&
             !near.some(o => obstacleProbe(o, x, z).d < rad) &&
-            !extra.some(o => obstacleProbe(o, x, z).d < rad);
+            !extra.some(o => obstacleProbe(o, x, z).d < rad) &&
+            // (where it stands is its own room)
+            (Math.hypot(x - from.x, z - from.z) < 5 || !llDrawnNear(v, x, z, rad + drawn));
           cache.set(k, r);
         }
         return r;
@@ -799,6 +812,11 @@ async function llTieDown(ll, v, plain) {
 // headings tried) and unloaded the same way, backwards (he rides it down when K.ride). K.rec is the machine's
 // record on the rig (llRec), K.to the destination ({ x, z, name }), K.fail() what a stop part way returns (the
 // recovery tries again later; the caller is told). Returns 'carried' with the machine on the ground at K.to.
+// A straight run of n units from p along the heading h, clear of what is drawn beside it
+function llRunClear(ll, p, h, n) {
+      for (let k = 0; k <= n; k += 2.5) if (llDrawnNear(ll, p.x + Math.cos(h) * k, p.z - Math.sin(h) * k, LL_DRAWN + 0.2, true)) return false;
+      return true;
+    }
 async function llCarryRun(v, ll, K) {
       const R = K.rec, to = K.to, plain = K.plain, m = vehicleMeshes[ll.id], cm = vehicleMeshes[v.id];
       const loaded = ll.load === v.id;
@@ -934,11 +952,13 @@ async function llCarryRun(v, ll, K) {
       // by lowloaderGroundEnd's length. Live: the ramps' foot on the excavator's spot at the quarry, it came off 6.2 u
       // past it, had to drive back onto the ramps' foot and gave up, 'no-room-to-turn')
       const gl = K.atGround ? parkBody(v, cm).len / 2 + 0.8 * HV_U : 0;
-      for (const h of K.heads || [0, Math.PI]) {
+      // (clear of what is drawn there too; where no heading is, as before)
+      const heads = K.heads || [0, Math.PI];
+      for (const [h, look] of [...heads.map(h => [h, true]), ...heads.map(h => [h, false])]) {
         const fx2 = Math.cos(h), fz2 = -Math.sin(h), ft = { x: foot.x + fx2 * gl, z: foot.z + fz2 * gl };
         const d = { x: ft.x - fx2 * rampFoot, z: ft.z - fz2 * rampFoot }, w = { x: d.x - fx2 * (LL_RUN_IN - rampFoot), z: d.z - fz2 * (LL_RUN_IN - rampFoot) };
         // (and past the stop to the tractor's nose: LL_NOSE)
-        if ([0, 0.25, 0.5, 0.75, 1].every(k => openAt(d.x + (w.x - d.x) * k, d.z + (w.z - d.z) * k)) && [LL_NOSE / 2, LL_NOSE].every(k => openAt(d.x + fx2 * k, d.z + fz2 * k))) { dest = d; via = w; headRot = h; break; }
+        if ([0, 0.25, 0.5, 0.75, 1].every(k => openAt(d.x + (w.x - d.x) * k, d.z + (w.z - d.z) * k)) && [LL_NOSE / 2, LL_NOSE].every(k => openAt(d.x + fx2 * k, d.z + fz2 * k)) && (!look || llRunClear(ll, w, h, Math.hypot(d.x - w.x, d.z - w.z) + LL_NOSE))) { dest = d; via = w; headRot = h; break; }
       }
       if (!dest && K.mustOpen) { maintNote('lowloader-no-room', { id: v.id, at: [+foot.x.toFixed(1), +foot.z.toFixed(1)] }); state.speechBubble = `There's no straight open run for the low-loader by ${to.name}. The ${plain(v)} stays where it is.`; return K.fail(); }
       if (!dest) { const h = 0; dest = { x: foot.x - rampFoot, z: foot.z }; via = { x: dest.x - LL_RUN_IN, z: dest.z }; headRot = h; }
@@ -1150,7 +1170,7 @@ function llTurnCost(face, from, dest) {
 function llOffRunway(x, z) {
       return typeof onRunwayReserve !== 'function' || (typeof runwayJobActive !== 'undefined' && runwayJobActive) || !onRunwayReserve(x, z, 1);
     }
-async function llLoadPlace(v, ll, dest) {
+async function llLoadPlace(v, ll, dest, look = true) {
       const cm = vehicleMeshes[v.id], vb = typeof parkBody === 'function' ? parkBody(v, cm) : { len: 7, cx: 0 };
       const rampFoot = (LL_DECK_REAR - Math.cos(LL_RAMP.down) * LL_RAMP_LEN) * HV_U;
       // (open as the drive itself sees it, js/driving.js drvSpotBlocked: ground it can't use, anything solid, another
@@ -1177,6 +1197,7 @@ async function llLoadPlace(v, ll, dest) {
         // run-in ended 6 u short of a wall, the nose clipped it, and the rig gave up 3 u off its line, 'no-room-for-the-rig')
         const run = -rampFoot + 6 + LL_RUN_IN + LL_NOSE;
         for (let k = 2; k <= run; k += 3) for (const sd of me ? [0, -1, 1] : [0]) if (!open1(foot.x + fx * k + fz * sd * half, foot.z + fz * k - fx * sd * half)) return false;
+        if (look && !llRunClear(ll, { x: foot.x + fx * 2, z: foot.z + fz * 2 }, face, run - 2)) return false;
         const via = { x: spot.x + fx * 6, z: spot.z + fz * 6 };
         // (the loaded leg is planned from the run-in's end: farther off the route grid than the driving's grid exit
         // reaches (js/driving.js DRV_EXIT_LEAD), it has no way on. Live: loaded at (126.2,-161) facing east, the rig
@@ -1233,7 +1254,7 @@ async function llLoadPlace(v, ll, dest) {
         if (typeof keloNextFrame === 'function' && cands.length > 1) await keloNextFrame();
         if (L !== false && (!best || L + 2 * c.r + c.t < best.cost)) best = { x: c.x, z: c.z, rotY: c.rotY, back: c.back, move: c.move, cost: L + 2 * c.r + c.t };
       }
-      return best;
+      return best || (look ? llLoadPlace(v, ll, dest, false) : null);
     }
 // The empty rig back to its place once the machine is off and on its spot: he walks back to the cab and drives it
 // through its place (in straight from behind, as returnVehicleHome does). Not left standing at the site: the quarry

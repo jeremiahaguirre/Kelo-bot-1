@@ -557,6 +557,7 @@ function mergeStaticMeshes(root, skip = []) {
 function mergeStaticMeshesSoon(root, skip = [], delay = 1500) {
       setTimeout(() => {
         try {
+          if (root.userData.buildingShell && !root.visible) return;   // (its Blender model stands there already: nobody sees it again)
           const n = mergeStaticMeshes(root, typeof skip === 'function' ? skip() : skip);
           if (n && window.KELO_DEBUG) console.log(`Joined ${n} static parts`);
         } catch (e) { console.warn('mergeStaticMeshes failed:', e); }

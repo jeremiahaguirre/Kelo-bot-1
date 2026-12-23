@@ -2157,7 +2157,7 @@ function scheduleNextOrganicImpulse() {
           if (keloIsFree() && !hasQueuedFreeJob()) {
             if (state.unopenedNotesQueue.length > 0) {
               await processNextUnopenedVisitorNote();
-            } else {
+            } else if (!lifeStillOnTheWay()) {   // (only this timer of his waits: Nudge him, a note, rain and what his body needs do not)
               runAutonomousLifeTick();
             }
           }
@@ -3196,6 +3196,15 @@ function tryKey(key, fn) {
       return typeof tryActivity === 'function' ? tryActivity(key, fn) : fn();
     }
 
+// On his way to a place he picked himself: he gets there before the next idea (two minutes at most, for a way that is shut). Live he set
+// off from the NetNode for the overlook, turned round after 10 s to read about a wind chime, and so out and in again, three times
+const lifeWay = { x: NaN, z: NaN, at: 0 };
+function lifeStillOnTheWay(now = Date.now()) {
+      const t = state.targetPos, p = state.botPos;
+      if (!state.isWalking || !t || !p || Math.hypot(t.x - p.x, t.z - p.z) < 1.5) { lifeWay.x = NaN; return false; }
+      if (!(Math.hypot(t.x - lifeWay.x, t.z - lifeWay.z) < 0.5)) Object.assign(lifeWay, { x: t.x, z: t.z, at: now });
+      return now - lifeWay.at < 120000;
+    }
 function runAutonomousLifeTick() {
       // Finish the current thought, build, mail run, or queued follow-up before starting something new
       if (!keloIsFree() || hasQueuedFreeJob()) return;

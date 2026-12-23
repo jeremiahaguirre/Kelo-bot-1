@@ -253,7 +253,6 @@ async function garageTake(model, from, ctx = null, opts = null) {
       // (his hands off the machine's controls first: held there, they went to the rotor only as it left the lathe, 27 cm short, BUG-122)
       if (ctx && typeof ctx.idle === 'function') ctx.idle();
       await garageStepTo(ctx, from, model);
-      if (typeof keloHandoffStands === 'function') await keloHandoffStands();
       const part = model.clone(true), c = new THREE.Group();
       // (at the size it is drawn at: a machine's parts are in metres inside a group scaled 1.6, and a wheel shrank from
       // 1.09 to 0.68 units as he took it)
@@ -282,7 +281,6 @@ async function garageTake(model, from, ctx = null, opts = null) {
 async function garageSetDown(part, ctx = null) {
       if (!garageCanCarry() || typeof carriedObject === 'undefined' || !carriedObject) { if (part && part.isObject3D) part.visible = true; return; }
       await garageStepTo(ctx, part, carriedObject);
-      if (typeof keloHandoffStands === 'function') await keloHandoffStands();
       let to = part, shown = false;
       if (part && part.isObject3D) {
         part.updateMatrixWorld(true);

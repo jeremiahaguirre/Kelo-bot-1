@@ -249,7 +249,6 @@ async function laTake(obj, from, { served = false, back = false, put = null } = 
       const p0 = { x: indoorTrip.pos.x, y: indoorTrip.pos.y, z: indoorTrip.pos.z }, d = await laStepNear(from), at = from.clone();
       if (served && d > 0.62) { const k = 0.6 / d, q = indoorTrip.pos; at.x = q.x + (from.x - q.x) * k; at.z = q.z + (from.z - q.z) * k; }
       if (served) obj.userData.popOk = 'handed to him over the counter';
-      if (typeof keloHandoffStands === 'function') await keloHandoffStands();
       const down = !served && typeof garageBendTo === 'function' ? await garageBendTo(at, obj) : null;
       setCarriedObject(obj, 0, { from: at });
       if (put) put();

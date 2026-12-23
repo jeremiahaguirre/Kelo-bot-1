@@ -33,7 +33,9 @@ const KELO_LIE_BACK = /\b(cello|guitar|violin|viola|double bass|ukulele|banjo|ma
 // Whether he can do it properly now (standing, upright, not riding or asleep)
 function keloHandoffCan() {
       if (!keloGroup || !keloGroup.parent || typeof scene === 'undefined' || !scene) return false;
-      if (state.isWalking || state.riding || state.isSleeping || state.currentLocKey === 'bed' || state.microPose === 'collapsed') return false;
+      // (indoors his way is over a frame before he stops counting as walking: what he took just then was in his hands at once)
+      const trip = typeof indoorTrip !== 'undefined' && indoorTrip.active;
+      if (state.isWalking && !(trip && !indoorTrip.path) || state.riding || state.isSleeping || state.currentLocKey === 'bed' || state.microPose === 'collapsed') return false;
       if (typeof keloOnMovingPlatform === 'function' && keloOnMovingPlatform()) return false;
       return true;
     }
@@ -52,12 +54,6 @@ function keloHandoffSettled() {
         keloHand.waiters.push(res);
         setTimeout(res, KELO_HANDOFF.settleMs);
       });
-    }
-
-// Resolves once he stands: for a frame after his last step he still counts as walking, and what he took then was in his hands
-// at once, what he set down gone from them (a second at most)
-async function keloHandoffStands() {
-      for (let i = 0; i < 60 && state.isWalking; i++) await new Promise(r => setTimeout(r, 16));
     }
 
 // The thing's own height and how far its origin sits above its bottom (in its own scale, upright)

@@ -270,3 +270,17 @@ describe('The forklift is brought home from a big project\'s site (BUG-300)', ()
     assert.deepEqual(r, { away: true, chance: 0.5, loaded: false, busy: false, keys: ['forklift-home'], came: true, to: [true, true, true, 1], again: 1, home: false });
   });
 });
+
+describe('Back on the forklift on floor 2', () => {
+  const { run } = loadReal();
+  it('he is let into the seat as he climbs on, and is held off the truck again once he is down', async () => {
+    const r = JSON.parse(await run(`(async () => {
+      keloSitPose = () => 0; const seen = [], mesh = new THREE.Group(); mesh.userData.seat = { x: 0, y: 1, z: 0 }; mesh.position.set(59.35, 5.45, -4);
+      Object.assign(indoorTrip, { active: true, pos: { x: 58.2, y: 5.5, z: -4 }, rotY: 0, path: null, pose: null, seated: false });
+      wsAnimate = async (ms, fn) => { for (const k of [0, 0.5, 1]) { fn(k); seen.push([Boolean(indoorTrip.pose), indoorTrip.seated]); } };
+      await liftSeatMove(mesh, null, true); const on = [+indoorTrip.pos.x.toFixed(2), Boolean(indoorTrip.pose), indoorTrip.seated];
+      await liftSeatMove(mesh, { x: 58.2, y: 5.5, z: -4 }, false);
+      return JSON.stringify({ seen, on, off: [+indoorTrip.pos.x.toFixed(2), Boolean(indoorTrip.pose), indoorTrip.seated] }); })()`));
+    assert.deepEqual(r, { seen: [[true, true], [true, true], [true, true], [false, false], [false, false], [false, false]], on: [59.35, true, true], off: [58.2, false, false] });
+  });
+});

@@ -425,6 +425,7 @@ async function liftSeatMove(mesh, spot, on) {
       if (on) { wsSeatKelo(mesh); b = { x: p.x, y: p.y, z: p.z }; Object.assign(p, a); indoorTrip.rotY = r0; }
       const up = Math.max(a.y, b.y);
       indoorTrip.pose = on ? () => wsDrivePose() : null;
+      indoorTrip.seated = on;   // (climbing on he is in the truck's own shape: held out of it, js/solid.js, he stayed beside it and was in the seat at once as the lift started, 0.71 m)
       await wsAnimate(1100, k => { const e = k * k * (3 - 2 * k), h = on ? Math.min(1, e * 1.6) : Math.max(0, (e - 0.375) * 1.6); p.x = a.x + (b.x - a.x) * e; p.z = a.z + (b.z - a.z) * e; p.y = a.y + (b.y - a.y) * h; });
       if (!on) indoorTrip.pose = null;
       return up;

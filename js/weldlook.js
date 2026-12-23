@@ -10,7 +10,7 @@ const WELD_ARC = {
   soft: 0.34,                             // (units squared) nearer than half a unit it grows no further: the ceiling on plate, gloves and chest
   height: 0.08, ahead: 0.05,              // the light stands this far over the arc and ahead of it, clear of the torch: not only grazing the plate
   specular: 0.45,                         // the brightest glint it may leave on polished metal
-  under: { lean: 0.18, eye: 0.06, stand: 0.65 },       // a joint under an overhang: how far he leans to it, how high his eyes are over it, how far from it he stands
+  under: { lean: 0.18, eye: 0.06, stand: { tig: 0.62, mig: 0.55, stick: 0.58 } },       // a joint under an overhang: how far he leans to it, how high his eyes are over it, how far from it he stands
   // what each arc is like. gap: electrode to pool; glow: the glare round the point (units); push: the torch leaning back from the way it goes; work: toward him (a little away: he sees in under it);
   // sparks and spatter a second; flick: how much its light jumps
   tig: { gap: 0.0050, core: 0.0042, glow: 0.026, push: 0.26, work: -0.16, sparks: 0, spatter: 0, smoke: 0, flick: 0.015, colour: [0.80, 0.90, 1.0] },

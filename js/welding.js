@@ -1306,6 +1306,11 @@ async function weldGunDown() {
     }
 
 // Tacks at a few points of the seam, the left hand holding the piece (when leftAt is given) so it can't move
+// No arc before the torch is at the seam: struck on the way there it burned up to 20 cm from its pool, live (at most 3 s)
+async function weldTorchThere(u) {
+      const tip = new THREE.Vector3(), seam = new THREE.Vector3(), G = typeof keloWeldTipGlow !== 'undefined' && keloWeldTipGlow;
+      for (let i = 0; i < 60 && G && G.getWorldPosition(tip).distanceTo(weldSeamAt(u, seam)) > 0.07; i++) await weldWait(50);
+    }
 async function weldTacks(us) {
       weldRig.pose = { kind: 'weld', u: us[0] };
       setKeloFocus(weldLookAt);   // (from his own eyes: the pool)
@@ -1314,7 +1319,7 @@ async function weldTacks(us) {
       for (const u of us) {
         weldRig.pose.u = u;
         await weldWait(500);
-        await weldHoodDown();
+        await weldHoodDown(); await weldTorchThere(u);
         weldStrike(true);
         const p = weldSeamAt(u, new THREE.Vector3());
         weldSeamDir(u, d, _weldV2);
@@ -1330,6 +1335,7 @@ async function weldRunBead(ms, onU = () => {}, label = '') {
       setKeloFocus(weldLookAt);
       await weldWait(500);
       await weldHoodDown();
+      await weldTorchThere(0);
       weldStrike(true);
       const t0 = Date.now(), n = weldRippleCount(), d = new THREE.Vector3();
       let last = -1, lastSay = 0;
@@ -1557,7 +1563,7 @@ function weldFootSeam(m, box, under = []) {
 // Where he stands for one under an overhang (studio-local)
 // Where he stands to weld a seam: right before it, so that from his own eyes his hands are left and right of it, torch and rod in them (a step
 // to the side his sleeve stood before his hand and the torch seemed to hang beside it)
-function weldSeamStand(seam) { const p = seam(0.5, new THREE.Vector3()); return { x: p.x - WELD_STUDIO.x - 0.04, z: seam.over ? p.z - WELD_STUDIO.z + WELD_ARC.under.stand : WELD_SPOTS.fit.z, face: Math.PI, key: seam.over ? 'under' : 'seam' }; }
+function weldSeamStand(seam) { const p = seam(0.5, new THREE.Vector3()); return { x: p.x - WELD_STUDIO.x - 0.04, z: seam.over ? p.z - WELD_STUDIO.z + WELD_ARC.under.stand[weldProcessNowOn()] : WELD_SPOTS.fit.z, face: Math.PI, key: seam.over ? 'under' : 'seam' }; }
 // The front (+z) of a part's outline where keep(y) holds: { x0, x1, front(x) }, or null where it has nothing there
 function weldFootFront(m, keep) {
       const pts = [], v = new THREE.Vector3(), step = o => Math.max(1, Math.floor(o.geometry.attributes.position.count / 4000));

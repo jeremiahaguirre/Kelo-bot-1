@@ -405,6 +405,12 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-308 (Solid LA and farm #6) Plough, disc and drill still snap into their row when he sets them back (no room to turn on the apron); drill, header and sprayer are backed up to exactly. After the update. Solid LA and farm #6.
 - [ ] BUG-309 (Electronics floor #10, old models too) At the laser cutter his hands are up to 109 cm from their target for a few frames (median 3 cm). Electronics floor #10.
 - [ ] BUG-310 (Solid world #5, main 4.0 s, trial 1.7 s) At the boat's launch the trailer stands turned to the pickup, so the boat slides through pickup and trailer. Driving #32, after the update.
+- [ ] BUG-311 (Play check #2, live too) At the beach the rowboat glides 4 to 5 u over the sand onto its trailer by itself, he only stands there: winch, crank and rope wanted. Driving #32 with BUG-310.
+- [ ] BUG-312 (Play check #2, main not checked) LA, corner at (12112.7, 20): for a moment the camera sees only a house wall. Play check #2.
+- [ ] BUG-313 (Play check #2, live too) In Eyes the walls and roof of Workshop North are cut away, one looks out over the meadow. Play check #2.
+- [ ] BUG-314 (Play check #2, live too) A round glow on the NetNode's window panel at any hour. Machine looks #5.
+- [ ] BUG-315 (Play check #2, main not checked) On the phone a two-line title lies over the walking stick, the place in the card is cut off. Play check #2.
+- [ ] BUG-316 (Play check #2, main not checked) Titles that make no sense, e.g. "Experiment with the plan for an expert on analyst (journal)". Play check #2.
 - [ ] BUG-234 [seen, Skins B #1, on fix/skins and fix/skins-b only] skinlib bury() leaves a fully buried object in the file ("o.017"), and keloSkinPutOn then throws (js/kelo-model.js:348). Owner: Skins #5. CURED on fix/skins with a test (Skins #5).
 
 **On branches, not on main (fix before their merge)**

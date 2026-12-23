@@ -393,7 +393,7 @@ let forkliftBusy = false;
 async function forkliftAnim(ms, fn, drive = null) {
       // (one slow frame moves it on by a tenth of a second at the most: js/scene.js keloClock. A drive, { v, at(k) }, waits for
       // what stands in its way, js/vehiclesolid.js; false when that does not go away)
-      const ran = drive && typeof vsClock === 'function' ? vsClock(drive.v, t => drive.at(ms > 0 ? Math.min(1, t / ms) : 1)) : keloClock();
+      const ran = drive && typeof vsClock === 'function' ? vsClock(drive.v, t => drive.at(ms > 0 ? Math.min(1, t / ms) : 1), typeof lsClockOpts === 'function' ? await lsClockOpts(drive.v, drive.own) : undefined) : keloClock();
       for (;;) {
         if (ran.over && ran.over()) return false;
         const k = ms > 0 ? Math.min(1, ran() / ms) : 1;
@@ -789,7 +789,7 @@ function forkliftCreepPoses(from, to) {
     }
 // Drive it in at a walking pace with him in the seat. False, and it stays where it is, when it stands too far off
 // the line to steer in or another vehicle is in the way.
-async function forkliftCreepTo(v, to, speed = 1.1) {
+async function forkliftCreepTo(v, to, speed = 1.1, own = []) {   // (own: the pallet it goes in under)
       const poses = forkliftCreepPoses({ x: state.botPos.x, z: state.botPos.z, ry: state.botRotY - Math.PI / 2 }, to);
       if (!poses || state.riding !== v.id) return false;
       const m = vehicleMeshes[v.id];
@@ -817,7 +817,7 @@ async function forkliftCreepTo(v, to, speed = 1.1) {
         // (kept on the same turn of the circle as he had, so nothing eases round the long way)
         const ry = a.ry + (b.ry - a.ry) * u;
         state.botRotY = r0 + Math.atan2(Math.sin(ry - r0), Math.cos(ry - r0)) + Math.PI / 2;
-      }, { v, at });
+      }, { v, at, own });
       v.x = state.botPos.x; v.z = state.botPos.z; v.rotY = state.botRotY - Math.PI / 2;
       return went !== false;
     }
@@ -899,7 +899,7 @@ async function forkliftFetchPoCrate(originLabel = 'Fetching a crate from the Pos
           const box = typeof poCrateGroup !== 'undefined' ? poCrateGroup : null;
           if (box) await flMastTo(v, () => ({ h: flEntryH(v, box), t: flLevelTilt(v) }), 300);
           const level = box ? flFollow(v, box) : () => {};
-          try { await forkliftCreepTo(v, { ...pick, ry: C.ry }); } finally { level(); }
+          try { await forkliftCreepTo(v, { ...pick, ry: C.ry }, 1.1, [box]); } finally { level(); }
           const off = Math.hypot(v.x - pick.x, v.z - pick.z), turn = Math.abs(Math.atan2(Math.sin((v.rotY || 0) - C.ry), Math.cos((v.rotY || 0) - C.ry)));
           if (off > 0.6 || turn > 0.2) {
             state.speechBubble = 'I couldn\'t line the forklift up with the crate on the pad. I\'ll try again later.';

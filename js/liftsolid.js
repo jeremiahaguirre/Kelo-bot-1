@@ -135,6 +135,15 @@ function lsGate(v, mesh, door, own = []) {
       G.over = () => G.stuck > LS_GIVE_MS;
       return G;
     }
+// The same fine measure for the drives a script makes on the yard (js/vehiclesolid.js vsClock): in to a pallet, back from it, where
+// the squares of 16 cm took the pallet's edge for something in the way and it stood there a quarter of a minute (own: that pallet)
+async function lsClockOpts(v, own = []) {
+      const mesh = v && typeof vehicleMeshes !== 'undefined' && vehicleMeshes[v.id];
+      if (!mesh || !FORKLIFT_RE.test(v.name || '') || !lsReady()) return undefined;
+      await lsMeasure(mesh);
+      const mine = [mesh, keloGroup, ...own.filter(Boolean)];
+      return { get pieces() { return [{ id: v.id, to: null, boxes: lsBoxes(mesh), hitch: null, pivot: null }]; }, get around() { return lsVehicles(v, mesh); }, drawn: body => lsInDrawn(mine, mesh.position.y)(body) };
+    }
 function solidPathOf(o) { const n = []; while (o && n.length < 4) { if (o.name) n.unshift(o.name); o = o.parent; } return n.join('/') || 'unnamed'; }
 
 // --- For the planner ------------------------------------------------------------------------------------------

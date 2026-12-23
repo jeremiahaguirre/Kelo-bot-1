@@ -353,7 +353,6 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [x] BUG-43 (on main 2026-12-22) Driving grid rebuild 140-367 ms and long path searches. Driving #19.
 - [x] BUG-44 Building LA on arrival, 1.2 s in one go. LA branch.
 - [x] BUG-45 Graphics level change about 0.5 s, minimap 51 ms, render cost per frame. Performance render #1.
-- [ ] (no number yet, the coordinator gives it) [read in the code, Electronics floor #9; only on fix/item-models11, never on main] js/machines.js wsCollectCycle: the "else" (plan.failed, queue again) hung on `if (ok && !heavyPD)`, so a heavy part collected well was also taken for failed and queued to be made again. Owner: the successor of Item models #14. FIXED on fix/factory-line3 86ebcde (else on `if (ok)`), checked in tests/north-heavy-down.test.js; not seen live. Take the file from there.
 
 ## Menu merge (2026-12-18)
 - **2026-12-22 merge 8 (Jeremiah: "Put the update live"):** trial/fiftyfourth 4f77e4d3 merged as one: `fix/ways` eafafd9c and 5030c691, `fix/winter` 72c1ff55, `fix/item-models9` f09192aa, `fix/play-freeze4` 5fe0b5ee. npm test 3118 pass, 0 fail, 0 skipped on the trial. Known and open: freezes in the train tunnel (164), memory per LA trip (221), a second pallet pops up (222), dark LA shop windows (218), concrete path of his own live (117).

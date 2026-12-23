@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 04:28 UTC: trial/seventyninth b335b064 is DROPPED, do not merge it: its road part (fix/play-freeze7 6bb7621, roads in view) makes every frame slower on Low, town +19 to +21 %, north +7.4 % against main (one run each way); Performance #9 took it back. Base for all: trial/seventyeighth 0c28960b. It reads on Low against main: town +3.8 and about +8.5 % (over the limit, being checked with his way pinned), north about -0.3 %. Rule from now on: no READY for a speed change without its frame time measured.
+
 - 2026-12-23 04:27 UTC: Jeremiah added: "And just make the current location of the farm flat". Whether a farm that already stands on the mountain stays there with the land dug flat, or moves to the meadow next to it, is asked; until then no move of old saves and no digging. Ground of the west site today: 17 to 25 u at its front, about 90 u at its back (site z -390 to -740); the east meadows (z -356 to -6) end 34 u from it.
 
 - 2026-12-23 04:26 UTC: Jeremiah on the farm: "The whole farm should be on flat meadow". So the east meadows are the only site; saves with the farm on the mountain move there once on loading (as js/sitemigrate.js does), nothing lost; no mountain lane (BUG-265, Solid LA and farm #3, before the update). trial/seventyninth b335b064: both builds ok (81.1 / 61.5 MB), old save ok, smoke 161 models 0 errors on the second run (the first broke off, cause not looked at, other work ran beside it), full tests running.

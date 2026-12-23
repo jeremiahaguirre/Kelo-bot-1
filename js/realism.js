@@ -411,6 +411,21 @@ function envDrawInto(kept, from) {
       return kept;
     }
 
+// The way every later refresh of the light goes, gone once at the start (js/shaderwarm.js shaderWarmPasses): the sky drawn again
+// into the textures it already has, the same picture, and the photos' blend prepared before the photos are here. The first use
+// of a shader waits for every one the driver was given before it: when the photo came after the world's, 2 to 3.6 s in one frame
+function envShaderAhead() {
+      if (!pmremGenerator || !skyEnvScene || !envTarget) return;
+      SKY_STATE.envKey = SKY_STATE.skyKey = '';
+      updateEnvironment();
+      if (!envRefresh.cube || !THREE.HDRLoader) return;
+      if (!envScene) buildEnvScene();
+      renderer.setRenderTarget(envRefresh.cube);
+      renderer.compile(envScene, envRefresh.cam.children[0]);
+      const made = renderer.properties.get(envSphere.material).currentProgram;
+      if (made) made.getUniforms();
+    }
+
 // Re-render the lighting environment when the light has changed enough to notice
 function updateEnvironment() {
       if (!pmremGenerator || !skyEnvScene) return;

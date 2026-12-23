@@ -30,7 +30,7 @@ const SHADER_WARM = {
   LAMPS_MS: 6,             // spent a frame on every shader anew, for more lamps
   LINK_MS: 4,              // spent a frame on finishing prepared shaders before they are drawn
   TEXTURE_MS: 3,           // spent a frame on sending pictures to the graphics card before they are drawn (at least one)
-  START_MS: 12,            // the same before the first picture, in slices so the page stays alive
+  START_MS: 40,            // the same before the first picture, in slices so the page stays alive (12 left it waiting: the queue was done 2 s before)
   KEEP_MS: 60000,          // a new shader is kept at least this long
   REWALK_MS: 500           // a finished walk starts again after this long
 };
@@ -88,11 +88,11 @@ const shaderWarmPictures = { seen: new WeakMap(), queued: new WeakSet(), queue: 
 const SHADER_WARM_MAPS = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'bumpMap', 'aoMap', 'emissiveMap', 'alphaMap', 'lightMap', 'displacementMap'];
 // (thrown away, its shader is gone with it: should it be used again, it is prepared again)
 function shaderWarmUnseen(e) { shaderWarmPictures.seen.delete(e.target); }
-function shaderWarmTexturesOf(m) {
+function shaderWarmTexturesOf(m, early) {
       const P = shaderWarmPictures;
       if (!m || m.isNodeMaterial || P.seen.get(m) === m.version) return;
       const props = renderer.properties.get(m);
-      if (!props.uniforms) return;   // (its shader first: the pictures a dressed material adds are only known then)
+      if (!props.uniforms && early !== true) return;   // (its shader first: the pictures a dressed material adds are only known then)
       let all = true;
       const look = t => {
         if (!t || !t.isTexture || t.isRenderTargetTexture || t.isVideoTexture || P.queued.has(t)) return;
@@ -103,7 +103,7 @@ function shaderWarmTexturesOf(m) {
       };
       for (let i = 0; i < SHADER_WARM_MAPS.length; i++) look(m[SHADER_WARM_MAPS[i]]);
       for (const k in props.uniforms) { const u = props.uniforms[k]; if (u && u.value) look(u.value); }
-      if (all) { P.seen.set(m, m.version); if (m.addEventListener) m.addEventListener('dispose', shaderWarmUnseen); }   // (one and the same function: listed once)
+      if (all && props.uniforms) { P.seen.set(m, m.version); if (m.addEventListener) m.addEventListener('dispose', shaderWarmUnseen); }   // (one and the same function: listed once)
     }
 // Picture files that arrive while he plays, for things in plain sight already (the rail bridge's concrete, a floor's photo):
 // the next frame sent them all at once (the bridge: 8 in one, 147 ms). Each is sent on its own first, a few ms a frame, and
@@ -115,6 +115,18 @@ function shaderWarmHandOver({ texture, image, then }, send) {
       if (send) try { renderer.initTexture(texture); shaderWarmPictures.sent++; } catch (e) { /* sent when it is first drawn, as before */ }
       if (then) then(texture);
     }
+// Before the first picture a file is also unpacked beside the game: sending it as it is unpacks it on the game's own thread, 20 to 40 ms
+// each, about half a second of every start. Only what goes to the graphics card is that copy (the same dots, turned over as
+// three.js asks for it); the picture itself stays the file, for whoever draws from it. Where it cannot be read again: as before.
+const shaderWarmDecoded = new WeakMap(), shaderWarmCopies = [];
+function shaderWarmUnpack(image) {
+      if (typeof createImageBitmap !== 'function' || !image || !image.src || (typeof keloShaderWarmup !== 'undefined' && keloShaderWarmup.frame !== null)) return;
+      shaderWarmDecoded.set(image, 'soon');
+      fetch(image.src, { cache: 'force-cache' }).then(r => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))))
+        .then(b => createImageBitmap(b, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }))
+        .then(bitmap => { shaderWarmDecoded.set(image, { bitmap, flipY: true }); shaderWarmCopies.push([image, bitmap]); }, () => { shaderWarmDecoded.delete(image); });
+    }
+function shaderWarmCopiesGone() { shaderWarmCopies.splice(0).forEach(([image, bitmap]) => { shaderWarmDecoded.delete(image); bitmap.close(); }); }
 function shaderWarmArrive(ms) {
       const t0 = performance.now();
       while (shaderWarmArrived.length && performance.now() - t0 < ms) shaderWarmHandOver(shaderWarmArrived.shift(), true);
@@ -130,6 +142,7 @@ if (typeof THREE !== 'undefined' && THREE.TextureLoader && THREE.ImageLoader) {
     files.setPath(this.path);
     files.load(url, image => {
       const it = { texture, image, then: onLoad };
+      shaderWarmUnpack(image);
       if (shaderWarmPlaying() && !steadyLightsInTheDark()) shaderWarmArrived.push(it); else shaderWarmHandOver(it, false);
     }, onProgress, onError);
     return texture;
@@ -138,11 +151,14 @@ if (typeof THREE !== 'undefined' && THREE.TextureLoader && THREE.ImageLoader) {
 function shaderWarmSend(ms) {
       const P = shaderWarmPictures, t0 = performance.now();
       if (shaderWarmArrive(ms) >= ms) return;
-      while (P.queue.length) {
-        const t = P.queue.shift();
+      let later = 0;
+      while (P.queue.length > later) {
+        const t = P.queue.shift(), made = shaderWarmFirst.hold && shaderWarmDecoded.get(t.image);
+        if (made === 'soon') { P.queue.push(t); later++; continue; }
         P.queued.delete(t);
         if (renderer.properties.get(t).__version === t.version) continue;
-        try { renderer.initTexture(t); P.sent++; } catch (e) { /* sent when it is first drawn, as before */ }
+        const file = t.image;
+        try { if (made && made.flipY === t.flipY && !t.premultiplyAlpha) t.image = made.bitmap; renderer.initTexture(t); P.sent++; } catch (e) { /* sent when it is first drawn, as before */ } finally { if (t.image !== file) t.image = file; }
         if (performance.now() - t0 >= ms) return;
       }
     }
@@ -456,22 +472,63 @@ function shaderWarmLink(ms) {
 // Before the first picture (js/scene.js initDiorama3D). The first frames only run the game: they switch the lamps on for
 // the hour and finish the buildings, and a shader depends on both. Then every material is prepared as the first picture
 // will draw it (the steady light count, the post chain's target), the shaders are taken up in slices, and it is drawn.
-const shaderWarmFirst = { hold: false, frames: 0, last: 0, t0: 0 };
+const shaderWarmFirst = { hold: false, frames: 0, last: 0, t0: 0, sync: null };
 function shaderWarmHold() {
       if (window.KELO_SHADER_WARM_OFF || typeof renderer.compileAsync !== 'function') return shaderWarmRelease();
       Object.assign(shaderWarmFirst, { hold: true, frames: 0, last: 0, t0: performance.now() });
+      shaderWarmPasses();
+      shaderWarmAsk();
       setTimeout(shaderWarmRelease, 6000);
     }
 function shaderWarmRelease() {
       if (keloShaderWarmup.frame !== null) return;
       shaderWarmFirst.hold = false;
+      shaderWarmLampsKeep();
+      shaderWarmCopiesGone();
       keloShaderWarmup.ms = Math.round(performance.now() - keloShaderWarmup.t0);
       keloShaderWarmup.frame = renderer.info.render.frame;
+    }
+// What the picture passes through on its way to the screen (occlusion, bloom, colours, last picture for the lake) and the sky
+// photos' blend need no lamp and nothing of the world: asked for first, while the world is still being finished. The passes run
+// once as they will, but whatever they would draw is only prepared. (They were made one by one in the first picture)
+function shaderWarmPasses() {
+      const was = renderer.getRenderTarget(), own = Object.prototype.hasOwnProperty.call(renderer, 'render'), draw = renderer.render;
+      try {
+        if (typeof envShaderAhead === 'function') envShaderAhead();
+        renderer.render = (o, cam) => { if (o !== scene) renderer.compile(o, cam); };
+        if (typeof postComposer !== 'undefined' && postComposer) postComposer.render(0);
+        if (typeof lookAOPass !== 'undefined' && lookAOPass && (LOOK.water.strength[graphicsLevel] || 0) > 0) lookCopyPrev();
+      } catch (e) { /* made in the first picture, as before */ } finally {
+        if (own) renderer.render = draw; else delete renderer.render;
+        renderer.setRenderTarget(was);
+      }
+    }
+// How many lamps this home had at its last start (a new game's, on a first visit). A building finished after the shaders are asked
+// for brings its own, and every lit shader was then made again: 40 to 50 of them, in about every second start. The stand-ins
+// keep their places from the start; were there fewer in the end, the next start counts with that.
+const SHADER_WARM_LAMPS = { KEY: 'kelo1_start_lamps', NEW: { point: 15, spot: 0 }, MOST: 40 };
+function shaderWarmLampsWere() {
+      let L = null;
+      try { L = JSON.parse(localStorage.getItem(SHADER_WARM_LAMPS.KEY)); } catch (e) { /* as in a new game */ }
+      const ok = n => Number.isInteger(n) && n >= 0 && n <= SHADER_WARM_LAMPS.MOST;
+      L = L && ok(L.point) && ok(L.spot) ? L : SHADER_WARM_LAMPS.NEW;
+      for (const k of ['point', 'spot']) steadyLights.want[k] = Math.max(steadyLights.want[k], L[k]);
+    }
+function shaderWarmLampsKeep() {
+      try {
+        const n = { point: 0, spot: 0 };
+        steadyLights.known.forEach(l => { if (steadyLightsCounted(l, camera)) n[steadyLightsKind(l)]++; });
+        for (const k in n) if (n[k]) n[k] += STEADY_LIGHTS_ROOM;
+        localStorage.setItem(SHADER_WARM_LAMPS.KEY, JSON.stringify(n));
+      } catch (e) { /* the next start then begins as a new game's */ }
     }
 // Waits for three frames at an even pace (1.5 s at most), then prepares everything once
 function shaderWarmHoldFrame(now) {
       const F = shaderWarmFirst;
+      // (prepared once already: only what has come into the world since, so that the first picture does not have to)
       if (F.frames < 0) return;
+      // (the pictures that are there go to the graphics card meanwhile)
+      try { if (shaderWarmCaughtUp()) { shaderWarmLookAt(true); shaderWarmSend(SHADER_WARM.START_MS); } } catch (e) { /* sent when they are first drawn, as before */ }
       F.frames = now - F.last < 80 ? F.frames + 1 : 0;
       F.last = now;
       if (F.frames < 3 && now - F.t0 < 1500) return;
@@ -482,25 +539,51 @@ if (typeof renderWorld === 'function') {
   const shaderWarmDraw = renderWorld;
   renderWorld = function () { if (!shaderWarmFirst.hold) return shaderWarmDraw.apply(this, arguments); };
 }
-function shaderWarmStart() {
+function shaderWarmLookAt(early = false) { scene.traverseVisible(o => { if (o.material) [].concat(o.material).forEach(m => shaderWarmTexturesOf(m, early)); }); }
+// Whether the driver has caught up with the shaders it was given. A picture sent while it is still at them waits for them all,
+// and the game with it (0.6 to 1.9 s for one picture): until then the time goes to the models and the buildings
+function shaderWarmBehind() {
+      const F = shaderWarmFirst, gl = typeof renderer.getContext === 'function' ? renderer.getContext() : null;
+      if (!gl || !gl.fenceSync) return;
+      if (F.sync) gl.deleteSync(F.sync);
+      F.sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
+    }
+function shaderWarmCaughtUp() {
+      const F = shaderWarmFirst; if (!F.sync) return true;
+      const gl = renderer.getContext(); if (gl.getSyncParameter(F.sync, gl.SYNC_STATUS) !== gl.SIGNALED) return false;
+      gl.deleteSync(F.sync); F.sync = null; return true;
+    }
+// Every material as the picture will draw it, asked for the moment the world stands: the driver had nothing to do in the 1.5 s
+// until its frames run evenly
+function shaderWarmAsk() {
       const was = renderer.getRenderTarget();
-      const target = (typeof postComposer !== 'undefined' && postComposer) ? postComposer.readBuffer : null;
-      let ready;
       try {
+        shaderWarmLampsWere();
         steadyLightsFrame(camera);
-        renderer.setRenderTarget(target);
-        ready = renderer.compileAsync(scene, camera);
-      } finally { renderer.setRenderTarget(was); }
-      // (the pictures meanwhile, in slices too: the first picture sent 59 of them in one go, 606 ms)
-      const pictures = new Promise(done => {
-        try { scene.traverseVisible(o => { if (o.material) [].concat(o.material).forEach(shaderWarmTexturesOf); }); } catch (e) { /* sent when they are first drawn, as before */ }
-        const slice = () => { shaderWarmSend(SHADER_WARM.START_MS); if (shaderWarmPictures.queue.length && shaderWarmFirst.hold) setTimeout(slice, 0); else done(); };
-        slice();
-      });
-      return ready.then(() => new Promise(done => {
-        const slice = () => (shaderWarmLink(SHADER_WARM.START_MS) ? done() : setTimeout(slice, 0));
-        slice();
-      })).then(() => pictures);
+        renderer.setRenderTarget(typeof postComposer !== 'undefined' && postComposer ? postComposer.readBuffer : null);
+        renderer.compileAsync(scene, camera).catch(() => { /* made on the first draw, as before */ });
+      } catch (e) { /* the same */ } finally { renderer.setRenderTarget(was); shaderWarmBehind(); }
+    }
+// What has come or changed since, all of it now (the stand-ins make room for the lamps of the buildings finished meanwhile)
+function shaderWarmRest() {
+      const S = shaderWarm, cast = [];
+      steadyLightsFrame(camera);
+      S.stack.length = 0; S.walkDoneAt = -1e9;
+      do shaderWarmWalk(performance.now()); while (S.stack.length);
+      for (let n = 0; S.queue.length && n < 200; n++) { S.perFrame = 1e4; shaderWarmBuild(); }
+      S.perFrame = SHADER_WARM.PER_FRAME;
+      // (the shadows' too: 14 of them were made one by one in the first picture)
+      scene.traverseVisible(o => { if (o.castShadow) cast.push(o); });
+      shaderWarmDepth(cast, camera);
+      shaderWarmBehind();
+    }
+// Those in slices, then the pictures that came meanwhile, in slices too: the first picture sent 59 of them in one go, 606 ms
+async function shaderWarmStart() {
+      const inSlices = one => new Promise(done => { const slice = () => (one() ? done() : setTimeout(slice, 0)); slice(); }), over = () => !shaderWarmFirst.hold;
+      try { shaderWarmRest(); } catch (e) { /* made on the first draw, as before */ }
+      await inSlices(() => over() || shaderWarmLink(SHADER_WARM.START_MS));
+      try { shaderWarmLookAt(); } catch (e) { /* sent when they are first drawn, as before */ }
+      await inSlices(() => { if (over()) return true; if (!shaderWarmCaughtUp()) return false; shaderWarmSend(SHADER_WARM.START_MS); return !shaderWarmPictures.queue.length; });
     }
 
 // --- Steady light count ------------------------------------------------------------------------

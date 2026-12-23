@@ -1,13 +1,13 @@
 'use strict';
 
-// The roads in the player's view are drawn by areas (js/roads.js roadSeenSteps): the same triangles as the whole mesh has, those out
+// The roads in the player's view are drawn in stretches (js/roads.js roadSeenSteps): the same triangles as the whole mesh has, those out
 // of view left out and none in view missing; the whole mesh stays as it was for every other camera and for whoever reads it.
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 const THREE = require('three');
 const src = fs.readFileSync(path.join(__dirname, '../js/roads.js'), 'utf8');
-const i = src.indexOf('const ROAD_SEEN_CELL'), j = src.indexOf('// --- The ground stays under the roads (BUG-236)');
+const i = src.indexOf('const ROAD_SEEN_PIECE'), j = src.indexOf('// --- The ground stays under the roads (BUG-236)');
 assert.ok(i > 0 && j > i);
 
 const camera = new THREE.PerspectiveCamera(50, 1.6, 0.1, 400), window = {};
@@ -15,10 +15,10 @@ const ctx = vm.createContext({ THREE, camera, window, Map, Math });
 vm.runInContext(src.slice(i, j) + '\nthis.steps = roadSeenSteps;', ctx);
 
 function roads() {
-  // (strips of cells over 300 x 300 units in two kinds, the second over the first)
+  // (twelve roads over 300 x 300 units in two kinds, the second over the first: 100 rows of ten cells each, row by row)
   const pos = [], idx = [[], []], G = new THREE.BufferGeometry();
-  for (let k = 0; k < 2; k++) for (let s = 0; s < 12; s++) for (let t = 0; t < 100; t++) {
-    const x = s % 2 ? -150 + t * 3 : -140 + s * 25, z = s % 2 ? -140 + s * 25 : -150 + t * 3, a = pos.length / 3, w = s % 2 ? [3, 4] : [4, 3];
+  for (let k = 0; k < 2; k++) for (let s = 0; s < 12; s++) for (let t = 0; t < 100; t++) for (let c = 0; c < 10; c++) {
+    const x = s % 2 ? -150 + t * 3 : -140 + s * 25 + c * 0.4, z = s % 2 ? -140 + s * 25 + c * 0.4 : -150 + t * 3, a = pos.length / 3, w = s % 2 ? [3, 0.4] : [0.4, 3];
     pos.push(x, k * 0.1, z, x + w[0], k * 0.1, z, x, k * 0.1, z + w[1], x + w[0], k * 0.1, z + w[1]); idx[k].push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
   }
   G.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -34,7 +34,7 @@ describe('roads in view', () => {
   it('the companion has every triangle of the roads once, each in its own kind, on the same points', () => {
     const { G, seen } = roads();
     assert.deepEqual(list(seen.geometry, G.groups).sort(), list(G, G.groups).sort());
-    assert.equal(seen.geometry.attributes.position, G.attributes.position);
+    assert.equal(seen.geometry.attributes.position, G.attributes.position); assert.equal(seen.geometry.index, G.index);
   });
   it('nothing in view is missing, from anywhere, and what is far out of view is not drawn', () => {
     const { m, G, seen } = roads(), p = G.attributes.position, whole = list(G, G.groups); let fewest = Infinity, s = 3; const rnd = () => (s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
@@ -44,6 +44,7 @@ describe('roads in view', () => {
       for (const t of whole) if (!drawn.has(t) && t.split(':')[1].split(',').some(q => F.containsPoint(v.fromBufferAttribute(p, +q)))) assert.fail('in view and not drawn: ' + t);
       assert.equal(m.layers.test(camera.layers), false, 'not drawn twice');
       fewest = Math.min(fewest, drawn.size);
+      const G2 = any ? seen.geometry.groups : []; for (let k = 1; k < G2.length; k++) assert.ok(G2[k].start >= G2[k - 1].start + G2[k - 1].count, 'in the order they always had');
     }
     assert.ok(fewest < whole.length / 4, `${fewest} of ${whole.length}`);
   });

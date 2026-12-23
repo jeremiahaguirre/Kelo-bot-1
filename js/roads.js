@@ -598,11 +598,12 @@ function* roadSurfaceSteps() {
 
 // --- What of it is drawn --------------------------------------------------------------------------------
 // All the roads are one mesh, so all 55,000 triangles went to the graphics card in every picture, whatever was in view. The
-// player's own view gets them by areas instead: a companion with the same points (the very same buffers, so whatever moves a
-// road moves both), its triangles sorted by squares of ROAD_SEEN_CELL units, and only the squares in view are drawn. The mesh
-// itself stays whole and as it was for everyone else: whoever asks where a road's top is, and every other camera.
+// player's own view gets them in stretches instead: a companion with the same points and the same list of triangles (the very
+// same buffers, so whatever moves a road moves both), of which only the stretches in view are drawn, in the order they have
+// always had (sorted by place, two overlapping pieces changed places: a pixel or four a shade off). The mesh itself stays
+// whole and as it was for everyone else: whoever asks where a road's top is, and every other camera.
 // window.KELO_ROADS_WHOLE = true draws it the old way (for comparisons).
-const ROAD_SEEN_CELL = 16, ROAD_SEEN_GAP = 240;   // (two stretches so few triangles apart are drawn as one: a draw costs more)
+const ROAD_SEEN_PIECE = 120, ROAD_SEEN_GAP = 240;   // triangles in a stretch (the list goes along each road, row by row); two so few apart are drawn as one: a draw costs more
 class RoadSeenLayers extends THREE.Layers {
   constructor(seen, own) { super(); this.seen = seen; this.own = own; this.mask = own.layers ? own.layers.mask : own.mask; }
   test(layers) {
@@ -612,28 +613,16 @@ class RoadSeenLayers extends THREE.Layers {
   }
 }
 function* roadSeenSteps(m) {
-      const G = m.geometry, p = G.attributes.position, ix = G.index.array, C = ROAD_SEEN_CELL, out = new (ix.constructor)(ix.length), cells = [], geo = new THREE.BufferGeometry();
+      const G = m.geometry, p = G.attributes.position, ix = G.index.array, cells = [], geo = new THREE.BufferGeometry(), v = new THREE.Vector3();
       for (const n in G.attributes) geo.setAttribute(n, G.attributes[n]);
-      let work = 0;
-      for (const g of G.groups) {
-        const by = new Map();
-        for (let i = g.start; i < g.start + g.count; i += 3) {
-          if (++work % 3000 === 0) yield;
-          const x = (p.getX(ix[i]) + p.getX(ix[i + 1]) + p.getX(ix[i + 2])) / 3, z = (p.getZ(ix[i]) + p.getZ(ix[i + 1]) + p.getZ(ix[i + 2])) / 3, u = Math.floor(x / C) + 512, v = Math.floor(z / C) + 512;
-          // (squares near each other lie near each other in the list: what is in view is then a few long stretches)
-          let k = 0; for (let b = 0; b < 10; b++) k += ((u >> b & 1) + (v >> b & 1) * 2) * 4 ** b;
-          let l = by.get(k); if (!l) by.set(k, l = []); l.push(i);
-        }
-        let at = g.start;
-        for (const k of [...by.keys()].sort((a, b) => a - b)) {
-          if ((work += by.get(k).length) > 3000) { work = 0; yield; }
-          const c = { kind: g.materialIndex, start: at, count: 0, box: new THREE.Box3() }, v = new THREE.Vector3();
-          for (const i of by.get(k)) for (let q = 0; q < 3; q++) { out[at++] = ix[i + q]; c.box.expandByPoint(v.fromBufferAttribute(p, ix[i + q])); }
-          c.count = at - c.start; c.box.min.y -= 4; c.box.max.y += 4;   // (a dig or a fill moves its points up or down until it is laid anew)
-          cells.push(c);
-        }
+      geo.setIndex(G.index);
+      for (const g of G.groups) for (let i = g.start, end = g.start + g.count; i < end; i += ROAD_SEEN_PIECE * 3) {
+        const c = { kind: g.materialIndex, start: i, count: Math.min(ROAD_SEEN_PIECE * 3, end - i), box: new THREE.Box3() };
+        for (let q = 0; q < c.count; q++) c.box.expandByPoint(v.fromBufferAttribute(p, ix[i + q]));
+        c.box.min.y -= 4; c.box.max.y += 4;   // (a dig or a fill moves its points up or down until it is laid anew)
+        cells.push(c);
+        if (cells.length % 30 === 0) yield;
       }
-      geo.setIndex(new THREE.BufferAttribute(out, 1));
       geo.boundingSphere = G.boundingSphere;
       const seen = new THREE.Mesh(geo, m.material), S = { mesh: m, geo, cells, frustum: new THREE.Frustum(), pv: new THREE.Matrix4(), ready: true };
       seen.name = 'roadSurfacesInView'; seen.renderOrder = m.renderOrder; seen.receiveShadow = m.receiveShadow; seen.frustumCulled = false; seen.matrixAutoUpdate = false;

@@ -3,7 +3,7 @@
 // DONE are the files that have been gone through; the others may not get worse than they were when this test was written.
 const { it } = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const { read, shapes, loose } = require('./machine-attach.js'), DIR = path.join(__dirname, '../assets/models');
-const DONE = ['vehicles/paver', 'vehicles/crusher', 'vehicles/screenplant', 'vehicles/canoe', 'vehicles/kayak'];
+const DONE = ['vehicles/paver', 'vehicles/crusher', 'vehicles/screenplant', 'vehicles/canoe', 'vehicles/kayak', 'vehicles/balloon'];
 const HELD = { 'vehicles/kayak': /^paddle/ };   // (in his hands; js/gearmodels.js lays it on the deck when the boat is tied up)
 const YET = require('./vehicle-holds.json');
 for (const d of ['vehicles', 'la-vehicles']) for (const f of fs.readdirSync(path.join(DIR, d)).filter(f => f.endsWith('.glb'))) {

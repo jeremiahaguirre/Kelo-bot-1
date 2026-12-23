@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 06:39 UTC: Jeremiah on machines sheet 3: "Yes except for the vs-3 bright light for no reason". Looks of VS-1, VS-3 and GM-2-5AX approved (not going live); the VS-3's glare goes first at Machine looks #4, then a picture for Jeremiah.
+
 - 2026-12-23 06:33 UTC: full gates on trial/eightythird bcc19d17: 3537 of 3538, both builds, smoke 161 models, 0 errors, old save ok; the one that failed (tests/walk-results, from the scooter's dock) is cured by be8447bb, joined: 7df93c6a. The touch count over the whole game runs on bcc19d17. Full gates come once more on the final join.
 
 - 2026-12-23 06:29 UTC: the two-wheelers are done for the update (BUG-284, 1d0e48f7), trial/eightythird 515d5b64. BUG-245, 246, 247, 241 cured and seen live on fix/item-models11, for after the update.

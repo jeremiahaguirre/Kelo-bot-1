@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 07:54 UTC: BUG-299 is LIVE: with LA unlocked no motor vehicle gets to the north by Pass Road (heavy wrecker, towing in: "no way" on main 54cfb98c and on 330a140d). Driving #32 plays all 54 trips with LA on main against the trial with Airplane #9's cure (js/railbridge.js).
+
 - 2026-12-23 07:53 UTC: fix/item-models12 READY at b786d1fa (after fix/item-models11; 278 of 278 affected test files, -1.5 to +2.0 % frame time against 7df93c6a, full gates on the join): big machines, resin and board line played to the finished thing. BUG-281 is only half cured in trial/eightythird: getting UP his legs go through the mattress (one play); Items and hands #2 (fix/item-models13) brings the cure as fix/bed-up first, the update waits for it.
 
 - 2026-12-23 07:51 UTC: cause of BUG-298 found: with LA unlocked the railway is a wall on foot in the trial (js/solid.js); Solid world #5 cures it, the update waits. trial/eightythird 0d8b5538: BUG-297 joined (a168149; a new game seen live, the old save with 19 vehicles and farm machines not yet). The 54 trips on 330a140d (Driving #32): 44 finish, none lost, vehicles 3.7 s in things, 0 page errors; with LA unlocked running.

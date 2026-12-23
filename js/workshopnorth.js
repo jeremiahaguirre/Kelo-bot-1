@@ -1772,6 +1772,38 @@ function wnLampAt(floor, at) {
       lamp.intensity = lamp.userData.full * (state.roofCutaway ? 0.68 : 1);
     }
 
+// While he works in here himself the lamp goes along with him (BUG-336: it hung over the next machine the moment he set off, and he walked in
+// the dark): over his head on the way, on stair and lift too, and over to the machine as he comes up to where he stands at it
+const wnLampTrip = { at: null, stand: null, ran: null, t: 0 };
+const WN_LAMP_LAG = 0.55;   // seconds it takes to come after him
+function wnLampWith(floor, at, stand) {
+      const g = wnBuilt.north, lamp = g && g.userData.lamp;
+      if (!lamp) return;
+      Object.assign(wnLampTrip, { at: at || null, stand: stand || at || null });
+      if (!(lamp.intensity > 0)) wnLampTrip.ran = null;   // (just switched on: over him at once)
+      lamp.intensity = lamp.userData.full * (state.roofCutaway ? 0.68 : 1);
+      if (!wnLampTrip.ran) wnLampFrame();
+    }
+function wnLampGoal(x, y, z) {
+      const B = NORTH_BUILDING, h = Math.max(B.floors[0], y), T = wnLampTrip, q = wnLampSpot(x, z, h < B.floors[0] + 1 ? 1 : 2);
+      if (T.at) {
+        const k = Math.max(0, Math.min(1, (5 - Math.hypot(x - T.stand.x, z - T.stand.z)) / 4)), w = k * k * (3 - 2 * k);
+        q.x += (T.at.x - q.x) * w; q.z += (T.at.z - q.z) * w;
+      }
+      q.y = h + 4.4;
+      return q;
+    }
+function wnLampFrame() {
+      const g = wnBuilt.north, lamp = g && g.userData.lamp, p = indoorTrip.pos;
+      if (!lamp || !wnJobTrip.active || !indoorTrip.active || !p || !(lamp.intensity > 0)) { wnLampTrip.ran = null; return; }
+      if (typeof shopVisit !== 'undefined' && shopVisit.on && shopVisit.cutBld === 'north') return;   // (it is the visitor's: js/shopvisit.js)
+      const T = wnLampTrip, first = !T.ran, ran = first ? (T.ran = keloClock(), 0) : T.ran(), q = wnLampGoal(p.x - g.position.x, p.y - g.position.y, p.z - g.position.z);
+      const k = first ? 1 : 1 - Math.exp(-(ran - T.t) / 1000 / WN_LAMP_LAG);
+      T.t = ran;
+      lamp.position.set(lamp.position.x + (q.x - lamp.position.x) * k, q.y, lamp.position.z + (q.z - lamp.position.z) * k);
+    }
+if (typeof keloEveryFrame === 'function') keloEveryFrame(wnLampFrame);
+
 // The building's lights are on while he drives the forklift in it: the lamp over the truck on its floor (the floor
 // from the leg's height: upstairs legs carry it, floor-1 legs follow the ground), off again once it has left. His own
 // visit (wnJobTrip) puts the lamp where he works and keeps it.
@@ -1812,7 +1844,7 @@ async function wnTakeStair(site, cur, floor) {
       await tripWalk(northStairPath(wnJobTrip.floor, floor).slice(1).map(p => siteToWorld(site, p.x, p.z, p.y)));
       wnJobTrip.floor = floor;
       wnSetDecksFor(floor);
-      wnLampAt(floor, G.door);
+      wnLampWith(floor);
       return { x: G.door.x, z: G.door.z };
     }
 
@@ -1835,7 +1867,7 @@ async function wnRideLift(site, cur, floor) {
       await wnRideCab(floor, y => { indoorTrip.pos.y = y; });
       wnJobTrip.floor = floor;
       wnSetDecksFor(floor);
-      wnLampAt(floor, landing);
+      wnLampWith(floor);
       const y1 = B.floors[floor - 1];
       await tripWalk([siteToWorld(site, landing.x, landing.z, y1)]);
       return landing;
@@ -1926,7 +1958,7 @@ async function runNorthBuildingVisit(plan) {
         });
         Object.assign(wnJobTrip, { active: true, floor: 1 });
         wnSetDecksFor(1);
-        wnLampAt(1, { x: site.walkIn[2].x, z: site.walkIn[2].z - 4 });
+        wnLampWith(1);
         await tripWalk([outside, ...site.walkIn.map(p => siteToWorld(site, p.x, p.z, p.y))]);
         const hub = site.walkIn[site.walkIn.length - 1];
         cur = { x: hub.x, z: hub.z };
@@ -1940,7 +1972,7 @@ async function runNorthBuildingVisit(plan) {
           if (floor !== wnJobTrip.floor) cur = await wnChangeFloor(site, cur, floor);
           const stand = stop.stand || (def ? machineStand(def) : null);
           // (a big mill: over where he stands at its doors; over its middle the light hung inside its enclosure)
-          wnLampAt(floor, def && def.at && !(def.size && def.size.d > 4) ? def.at : stand);
+          wnLampWith(floor, def && def.at && !(def.size && def.size.d > 4) ? def.at : stand, stand);
           if (stand) {
             try { await wnWalkInside(site, cur, stand); } catch (e) { console.warn('north building walk', e.message); results.push(false); break; }
             cur = stand;

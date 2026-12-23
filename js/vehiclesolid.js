@@ -508,8 +508,9 @@ if (typeof keloLocomote === 'function') {
 // Looking ahead along its way, as far as it takes to stop: how fast it may go here so that it comes to a stand before what is in the way,
 // as a driver does, and off again when that is gone (units a second; js/manoeuvre.js manApproach and manPose ask). The last bit it creeps:
 // whether the body really touches is the last check's to say.
-const VS_AHEAD = { STEP: 0.8, MORE: 2, KEEP: 0.6, CREEP: 0.9, EVERY: 4, WHOLE: 4, ROOM: 8 };
-// (sure: found clear as far as this at the last look along the same way, less what it has gone since: only what is beyond is looked at,
+const VS_AHEAD = { STEP: 0.8, MORE: 2, KEEP: 0.6, CREEP: 0.9, EVERY: 4, WHOLE: 4, ROOM: 8, AIR: 0.5 };
+// (sure: found with AIR to spare on every side as far as this at the last look along the same way, less what it has gone since: only what
+// is beyond is looked at. Without the air the bicycle lost a trip: in a narrow place a pose a little further on is another pose,
 // the whole of it at every WHOLE-th look and whenever anything is in the way. others: the vehicles within ROOM more than it takes, as
 // long as nothing but his own moves)
 const vsAheadLast = { n: 0, cap: Infinity, free: Infinity, id: null, traj: null, sure: 0, looks: 0, x: 0, z: 0, path: null, list: null, lx: 0, lz: 0, lr: 0 };
@@ -547,10 +548,12 @@ function vsAheadCap(speed) {
       }
       for (const o of A.list) if (Math.hypot(o.x - p.x, o.z - p.z) < r0 + Math.hypot(o.hl, o.hw)) others.push({ x: o.x, z: o.z, ux: Math.cos(o.a), uz: -Math.sin(o.a), hl: o.hl, hw: o.hw });
       const known = vsKnown(own), hits = q => { let n = vsPoseHits(own, q.x, q.z, q.h, size, 0, known); const fx = Math.sin(q.h), fz = Math.cos(q.h), M = { x: q.x + fx * size.cx, z: q.z + fz * size.cx, ux: fx, uz: fz, hl: size.len / 2, hw: size.half }; for (const o of others) { const d = vsInto(M, o, 0); if (d > 0) n += 100 * Math.ceil(d * 4); } return n; };
-      let was = null, far = 0;
+      let was = null, far = 0, air = true;
+      const free = q => { if (!vsPoseClear(own, q.x, q.z, q.h, size, VS_AHEAD.AIR)) return false; const fx = Math.sin(q.h), fz = Math.cos(q.h), M = { x: q.x + fx * size.cx, z: q.z + fz * size.cx, ux: fx, uz: fz, hl: size.len / 2, hw: size.half }; return others.every(o => !(vsInto(M, o, VS_AHEAD.AIR) > 0)); };
       for (const q of vsAheadPoses(p, state.botRotY || 0, me, look)) {
-        far = q.d;
-        if (q.d < sure && alone) continue;
+        if (air && q.d < sure && alone) { far = q.d; continue; }
+        if (free(q)) { if (air) far = q.d; continue; }
+        air = false;
         const n = hits(q);
         if (!n) continue;
         // (what it stands in already it may leave)

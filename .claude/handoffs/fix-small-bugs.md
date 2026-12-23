@@ -1,0 +1,24 @@
+Follow GEMINI.md section 3 Blender rules and 4.5 owners.
+Branch fix/small-bugs (Small bugs #1), origin/trial/eightythird 08402417 merged in. For after the big update, on a yes of its own. BUG-347 and 348 went into the trial by cherry-pick.
+Done (seen live before and after unless said; pictures in fix-small-bugs/)
+- BUG-193 the wood bench's real tools (work-bench.glb, from fix/workshop-next); a guitar or drone lies on the top, not in it. bench.jpg. BUG-206 was in the trial already.
+- BUG-227 needs nothing: go-kart notching 13.8 cm at most over 1043 frames at true pace (rule 20).
+- BUG-285 js/farmland.js farmLaneMouth: the lane begins 8 u wide, the roads' gravel; it began in a hollow 0.7 deep. js/realism.js: no wild grass in stubble (an older test said it stays: changed). farm-lane.jpg
+- BUG-275 js/farmland.js farmGroundHeight, farmSinkOldGround; js/scene.js farLandsSkirt (also without a farm, z -1427). valley-east-seam.jpg
+- BUG-296 js/realism.js keloTown 0.1 in from the edge; js/scatter.js: grass laid anew when the snow lies. east-meadow-winter.jpg
+- BUG-314 js/materials.js paneNoLamps: the room's lamp stood on the panes. Seen with the lamp switched on by script, not in a visit. netnode-panes.jpg
+- BUG-339 js/look.js LOOK_SHADOW_OK: the same five shadow samples for every pixel. Seen at floor 1 and floor 4, not at the very side Machine looks #7 meant. shadow-edges.jpg
+- BUG-286 js/farmland.js farmWindbankShape: 43,494 m3 of bank for 43,462 left over, 5.5 m high at most, on the farm's own ground mesh. farm-windbreak-bank.jpg
+- BUG-271 js/machines.js wsMachineTaken: the second job waits, played whole (first job, refused, collected, second job). What somebody asked for once goes into the queue.
+- Frame time at the benches, both orders averaged: High 26.6 / 26.7 ms (trial), Low 21.7 / 21.9 (one order). At the farm not measured.
+Open findings
+- "The mountain" of trips (js/trips.js TRIP_PLACES) is a point inside the Workshop; trips on wheels end behind it. The real slopes start at z -260, outside TRIP_GRID. Jeremiah's or the coordinator's word.
+- Quarry shift and "from the start" end "machine out of reach" on main and in the trial (the low-loader stops short with the KX308).
+- The MJF build unit: "There isn't room to get the build unit through. I'll unpack it here", each time seen.
+- The farm's weeds are drawn nearly black in summer at noon, High (told Solid LA and farm #8).
+- The boat glides off the dock by itself, he makes no pushing movement.
+- Broadleaf trees where the bank grows are only set right at the next load (read, not seen).
+Commands
+- PORT=7801 LEVEL=high node scripts/hot-look.cjs _site &   then curl /run and /shot (its first lines say how)
+- node scripts/live-boat-dock.cjs "A canoe" <out prefix>; node scripts/live-build-step.cjs <out> gokart notch 0 6 9
+- node scripts/perf-bench-ab.cjs <trial _site> _site high 4   (alone; swap the order, the second one reads slower)

@@ -420,3 +420,4 @@ def finish(name, angle=50, share=False):
     if share: share_meshes()
     print('VKIT most triangles (script line):', ', '.join('%s %d' % (k.split(':')[1], n) for k, n in _count.most_common(16)))
     path = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../assets/models/vehicles/' + name + '.glb')); export(path); pack(path)
+    if os.path.getsize(path) >= 420*1024: raise SystemExit('VKIT TOO BIG %s: %d bytes, at most %d' % (name, os.path.getsize(path), 420*1024 - 1))

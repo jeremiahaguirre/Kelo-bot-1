@@ -6,7 +6,7 @@ Follow GEMINI.md section 3 Blender rules and 4.5 owners.
 - 4f60e874: a machine's boarding spot is asked only next to it. 7 ms a frame at home with 17 vehicles, 13 in LA with 9; main paid it too.
 - 88103349 (BUG-387): LA went through all of home for every picture (js/homeaway.js, js/matrixfast.js).
 - On 888cd09a against main, LA, 3 + 3 copies, both orders: standing Low -15 / -17 %, High -14 / -14 %; walking Low -33 / -29 %, High -26 / -28 %. By train there and home: 11,011 pictures worked out, nothing late or missing.
-- 0047910d (BUG-416): joined 2.5 s after things stand, not when the page is 15 s old (js/chunks.js). First 20 s at home, standing, 2 starts each: High +10 > -3 %, Low +12 > 0 % against main. STATE OF ITS CHECKS: see the last line.
+- 0047910d (BUG-416): joined 2.5 s after things stand, not when the page is 15 s old (js/chunks.js). First 20 s at home, standing, 2 starts each: High +10 > -3 %, Low +12 > 0 % against main. Joined parts against the real ones, 10 minutes, High and balanced, LA in and out twice: 504,656 parts, 0 wrong; affected tests 445 files pass.
 - BUG-424: 0 blinks at his hands in 3 whole meals, High, Follow.
 - Past the hall on 53cc1863 against main: driving within 3 % on both levels; standing there +2 % over eight runs.
 ## Next

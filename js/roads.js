@@ -76,11 +76,11 @@ const shoreGroundEdge = (() => {
       let g = null;
       const make = () => {
         g = new Float32Array(nx * nz);
-        const S = P.map((a, i) => { const b = P[(i + 1) % P.length], ex = b[0] - a[0], ez = b[1] - a[1]; return [a[0], a[1], ex, ez, 1 / (ex * ex + ez * ez || 1)]; });
+        const S = new Float64Array(P.length * 5); P.forEach((a, i) => { const b = P[(i + 1) % P.length], ex = b[0] - a[0], ez = b[1] - a[1]; S.set([a[0], a[1], ex, ez, 1 / (ex * ex + ez * ez || 1)], i * 5); });
         for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
           const x = x0 + i * D, z = z0 + j * D; let d = Infinity, inside = false;
-          for (const [ax, az, ex, ez, w] of S) {
-            const u = x - ax, v = z - az, t = Math.max(0, Math.min(1, (u * ex + v * ez) * w)), dx = u - ex * t, dz = v - ez * t, q = dx * dx + dz * dz; if (q < d) d = q;
+          for (let s = 0; s < S.length; s += 5) {
+            const ax = S[s], az = S[s + 1], ex = S[s + 2], ez = S[s + 3], w = S[s + 4], u = x - ax, v = z - az, t = Math.max(0, Math.min(1, (u * ex + v * ez) * w)), dx = u - ex * t, dz = v - ez * t, q = dx * dx + dz * dz; if (q < d) d = q;
             if ((az > z) !== (az + ez > z) && u < ex * v / ez) inside = !inside;
           }
           g[j * nx + i] = Math.sqrt(d) * (inside ? -1 : 1);
@@ -141,7 +141,7 @@ const KELO_ROADS = [
   { id: 'pass_road', name: 'Pass Road', kind: 'paved', w: 10.4, through: true, pts: [[66, -32], [63.5, -44], [62, -62], [62, -106]] },
   { id: 'yard_street', name: 'Yard Street', kind: 'paved', w: 10.4, through: true, pts: [[18, -106], [106, -106]] },
   { id: 'hangar_lane', name: 'Hangar Lane', kind: 'paved', w: 10.4, through: true, pts: [[68, -106], [68, -150]] },
-  { id: 'north_apron', name: 'North Apron', kind: 'paved', w: 10.4, through: true, pts: [[50, -150], [84, -150]] },
+  { id: 'north_apron', name: 'North Apron', kind: 'paved', w: 10.4, through: true, pts: [[50, -150], [94, -150]] },   // (to behind the garage hall's bay 2: the big trucks line up there for its back door)
   // Heavy machines (js/machinepark.js, js/driving.js): a lane from the Machine Park's west bays along the
   // south edge of the runway field's keep-off to the North Apron, and gravel turning pads where a
   // real-size machine had no room to turn: Yard Street's west end and two beside the Pass Road
@@ -182,8 +182,9 @@ function townFootpathAt(x, z) {
 function roadCentreDistance(r, x, z) {
       if (r.area) return shoreGroundEdge(x, z) + r.w / 2;
       let best = Infinity;
-      for (let i = 1; i < r.pts.length; i++) {
-        const [ax, az] = r.pts[i - 1], [bx, bz] = r.pts[i];
+      const P = r.pts;
+      for (let i = 1; i < P.length; i++) {
+        const a = P[i - 1], b = P[i], ax = a[0], az = a[1], bx = b[0], bz = b[1];
         const dx = bx - ax, dz = bz - az, len2 = dx * dx + dz * dz || 1;
         const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / len2));
         const d = Math.hypot(x - (ax + dx * t), z - (az + dz * t));
@@ -275,15 +276,16 @@ function keloRoadRects() {
 const ROAD_COLOURS = { gravel: 0x8f8270, path: 0xa3927a, paved: 0x6f6b66 };
 let roadApronGround = null;
 function keloRoadColour(c, x, z) {
-      const r = keloRoadAt(x, z, 0.5) || keloRoadAt(x, z, 2.6);
+      const wide = keloRoadAt(x, z, 2.6), r = wide && (keloRoadAt(x, z, 0.5) || wide);   // (nothing within 2.6: nothing within 0.5)
       if (r && r.area) {   // (the shore's gravel has no kerb of its own: its gravel thins out into the grass over two units, raggedly)
         const d = roadCentreDistance(r, x, z) - r.w / 2 + 0.5 * Math.sin(x * 1.9 + z * 0.7) * Math.sin(z * 1.6 - x * 0.4);
         const on = 1 - Math.max(0, Math.min(1, (d - 0.5) / 1.8));
         if (on > 0) c.lerp(roadApronGround || (roadApronGround = new THREE.Color(ROAD_COLOURS.gravel)), on * on * (3 - 2 * on));
         return on > 0;
       }
-      if (!r || r.elevated || roadCentreDistance(r, x, z) >= r.w / 2 + 0.5) return false;   // (the bridge and its ramps are drawn by js/railbridge.js)
-      const edge = Math.min(1, Math.max(0, (r.w / 2 + 0.5 - roadCentreDistance(r, x, z)) / 0.9));
+      const out = !r || r.elevated ? Infinity : roadCentreDistance(r, x, z);
+      if (out === Infinity || out >= r.w / 2 + 0.5) return false;   // (the bridge and its ramps are drawn by js/railbridge.js)
+      const edge = Math.min(1, Math.max(0, (r.w / 2 + 0.5 - out) / 0.9));
       if (edge <= 0) return false;
       const keep = c.clone();
       c.setHex(ROAD_COLOURS[r.kind] || ROAD_COLOURS.gravel);
@@ -731,23 +733,34 @@ function* roadsCutSteps(a, W, H, box = null, U = roadUnderPoints()) {
       const x0 = Math.max(xs[0], box ? box.minX : -Infinity), x1 = Math.min(xs[W - 1], box ? box.maxX : Infinity), z0 = Math.max(zs[0], box ? box.minZ : -Infinity), z1 = Math.min(zs[H - 1], box ? box.maxZ : Infinity);
       if (!(x1 >= x0 && z1 >= z0)) return 0;
       const find = (l, v) => { let lo = 0, hi = l.length - 2; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (l[m] <= v) lo = m; else hi = m - 1; } return lo; };
-      const P = [], under = ROAD_SURFACE.under;
+      const under = ROAD_SURFACE.under; let N = 0, most = 0, lq = 0, lr = 0;
+      for (let cq = Math.floor(x0 / ROAD_UNDER_CELL); cq <= Math.floor(x1 / ROAD_UNDER_CELL); cq++) for (let cr = Math.floor(z0 / ROAD_UNDER_CELL); cr <= Math.floor(z1 / ROAD_UNDER_CELL); cr++) { const l = U.cells.get(cq * 10007 + cr); if (l) most += l.length; }
+      if (!most) return 0;
+      let at = new Uint32Array(most * 3), by = new Float64Array(most * 4);
       for (let cq = Math.floor(x0 / ROAD_UNDER_CELL); cq <= Math.floor(x1 / ROAD_UNDER_CELL); cq++) for (let cr = Math.floor(z0 / ROAD_UNDER_CELL); cr <= Math.floor(z1 / ROAD_UNDER_CELL); cr++) { const l = U.cells.get(cq * 10007 + cr); if (!l) continue; yield; for (const i of l) {
         // (a point just past the mesh's edge counts at the edge: the road goes on over it)
         if (U.y[i] > 1e8) continue;
         const x = Math.max(x0, Math.min(x1, U.x[i])), z = Math.max(z0, Math.min(z1, U.z[i])); if (Math.abs(x - U.x[i]) + Math.abs(z - U.z[i]) > 0.6) continue;
-        const q = find(xs, x), r = find(zs, z), u = (x - xs[q]) / (xs[q + 1] - xs[q]), v = (z - zs[r]) / (zs[r + 1] - zs[r]), k = r * W + q;
-        if (u + v <= 1) P.push(k, k + 1, k + W, 1 - u - v, u, v, U.y[i] - under); else P.push(k + W + 1, k + W, k + 1, u + v - 1, 1 - u, 1 - v, U.y[i] - under);
+        if (!(xs[lq] <= x && (x < xs[lq + 1] || lq === W - 2))) lq = find(xs, x);
+        if (!(zs[lr] <= z && (z < zs[lr + 1] || lr === H - 2))) lr = find(zs, z);
+        const q = lq, r = lr, u = (x - xs[q]) / (xs[q + 1] - xs[q]), v = (z - zs[r]) / (zs[r + 1] - zs[r]), k = r * W + q;
+        if (N === most) { most *= 2; const A = new Uint32Array(most * 3), B = new Float64Array(most * 4); A.set(at); B.set(by); at = A; by = B; }   // (a point put in between two steps)
+        const a3 = N * 3, b4 = N++ * 4; by[b4 + 3] = U.y[i] - under;
+        if (u + v <= 1) { at[a3] = k; at[a3 + 1] = k + 1; at[a3 + 2] = k + W; by[b4] = 1 - u - v; by[b4 + 1] = u; by[b4 + 2] = v; } else { at[a3] = k + W + 1; at[a3 + 1] = k + W; at[a3 + 2] = k + 1; by[b4] = u + v - 1; by[b4 + 1] = 1 - u; by[b4 + 2] = 1 - v; }
       } }
       const low = new Set();
+      // (a point whose three corners have not moved since it was last looked at is as right as it was: from the second sweep on nearly all)
+      const moved = new Int8Array(W * H).fill(-1);
       for (let sweep = 0; sweep < 40; sweep++) {
         let worst = 0;
-        for (let i = 0; i < P.length; i += 7) {
-          const A = P[i] * 3 + 1, B = P[i + 1] * 3 + 1, C = P[i + 2] * 3 + 1, wa = P[i + 3], wb = P[i + 4], wc = P[i + 5], over = a[A] * wa + a[B] * wb + a[C] * wc - P[i + 6];
+        for (let i = 0; i < N; i++) {
+          const k = i * 3;
+          if (sweep && moved[at[k]] < sweep - 1 && moved[at[k + 1]] < sweep - 1 && moved[at[k + 2]] < sweep - 1) continue;
+          const w = i * 4, A = at[k] * 3 + 1, B = at[k + 1] * 3 + 1, C = at[k + 2] * 3 + 1, wa = by[w], wb = by[w + 1], wc = by[w + 2], over = a[A] * wa + a[B] * wb + a[C] * wc - by[w + 3];
           if (over <= 5e-4) continue;
           if (over > worst) worst = over;
           const f = over / (wa * wa + wb * wb + wc * wc);
-          a[A] -= wa * f; a[B] -= wb * f; a[C] -= wc * f; low.add(P[i]); low.add(P[i + 1]); low.add(P[i + 2]);
+          a[A] -= wa * f; a[B] -= wb * f; a[C] -= wc * f; moved[at[k]] = moved[at[k + 1]] = moved[at[k + 2]] = sweep; low.add(at[k]); low.add(at[k + 1]); low.add(at[k + 2]);
         }
         if (worst <= 1e-3) break;
         if (sweep % 4 === 3) yield;

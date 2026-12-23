@@ -158,14 +158,21 @@ function garageCanCarry() { return typeof setCarriedObject === 'function' && typ
 function garageTripVehicle() { return (typeof wnTrip !== 'undefined' && wnTrip.vehicle) || workshopTrip.vehicle; }
 // The side of the car on the lift nearest him, at wheel height (where a wheel or rotor comes off and goes back on)
 // (dy over its lowest point; the body itself, not its box: the mirrors stand out 20 cm past the wheels)
+const GARAGE_SIDE_LOOKS = [0, -0.04, 0.04, -0.08, 0.08, -0.15, 0.15, -0.25, 0.25];
 function garageCarSide(dy = 0.55) {
       const v = garageTripVehicle(), mesh = v && typeof vehicleMeshes !== 'undefined' && vehicleMeshes[v.id];
       if (!mesh || typeof keloGroup === 'undefined') return null;
       const b = new THREE.Box3().setFromObject(mesh);
       if (b.isEmpty()) return null;
       const p = b.clampPoint(new THREE.Vector3(keloGroup.position.x, b.min.y + dy, keloGroup.position.z), new THREE.Vector3());
-      const o = new THREE.Vector3(keloGroup.position.x, p.y, keloGroup.position.z), to = new THREE.Vector3(mesh.position.x, p.y, THREE.MathUtils.clamp(o.z, b.min.z + 0.5, b.max.z - 0.5));
-      const hit = new THREE.Raycaster(o, to.sub(o).normalize(), 0, 4).intersectObject(mesh, true).find(h => h.object.visible);
+      // (through a gap in the body at just that height: a little lower or higher then. The dump truck stood 3 cm higher once, nothing was found, and the
+      // oil's nozzle hung at his own chest for the whole refill)
+      let hit = null;
+      for (const up of GARAGE_SIDE_LOOKS) {
+        const o = new THREE.Vector3(keloGroup.position.x, p.y + up, keloGroup.position.z), to = new THREE.Vector3(mesh.position.x, o.y, THREE.MathUtils.clamp(o.z, b.min.z + 0.5, b.max.z - 0.5));
+        hit = new THREE.Raycaster(o, to.sub(o).normalize(), 0, 4).intersectObject(mesh, true).find(h => h.object.visible);
+        if (hit) break;
+      }
       if (hit) p.set(hit.point.x, hit.point.y, hit.point.z);
       return { x: p.x, y: p.y, z: p.z };
     }

@@ -1,0 +1,5 @@
+require('./probe.cjs')(process.argv[2], async () => { decideNextAction = async () => {}; await ensureLaLoaded(); laSetUnlocked(true,'test'); laLife = async () => {}; laTripTeleport(); __clock.hand=true; await __clock.wait(80); for(let i=0;i<4;i++){let k=0; while(!solidScanFrame(1e9)&&k<3)k++;} const o=[];
+ const U = r => { const c=[]; let q=r.o; while(q&&q!==scene&&c.length<4){c.push((q.name||q.type)); q=q.parent;} return c.join('<')+' '+r.b.map(v=>v.toFixed(1))+' mat '+((r.o.material&&r.o.material.color)?r.o.material.color.getHexString()+' op'+r.o.material.opacity+(r.o.material.transparent?'T':''):''); };
+ for (const [x0,z0,w,h] of [[152.7,58,7,7],[-239.4,77.5,7,7]]) { const rows=[]; const y=LA_CURB+0.05; for(let z=z0-h/2*1.6;z<z0+h/2;z+=0.4){let s=z.toFixed(1).padStart(7)+' ';for(let x=x0-w/2;x<x0+w/2;x+=0.4){const X=LA_ORIGIN.x+x,L=solidStill(X,z,y,0.5);s+=solidRoom(L,X,z,y,0.4).d<0.29?'#':'.';}rows.push(s);} o.push('x from '+(x0-w/2)+'\n'+rows.join('\n'));
+  const X=LA_ORIGIN.x+x0; const L=solidNear(X-1.5,y+0.4,z0-2.5,X+1.5,y+1.6,z0+1.5,[keloGroup]); o.push(L.slice(0,14).map(U).join('\n')); }
+ return o.join('\n'); });

@@ -1,0 +1,11 @@
+// node card.cjs <site> wall|mid : a thing on the forklift's way to the empty pallets; three tries; what the Workshop's card says
+const PARTS=require('./scripts/solid-parts.cjs'),{run}=require('./scripts/solid-check.cjs'),{serve}=require('./scripts/perf-lib.cjs'),{chromium}=require('playwright');
+const how=process.argv[3], b0=PARTS.l1.play.toString();
+const play=`async q=>{ const N=[],note=s=>N.push(Math.round(performance.now()/100)/10+' '+s); await (${b0})({...q,arg:{jobs:[]}});
+ const K=flStackSpot(),S=WORKSHOP_SITE,put=(x,z,w,d)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,1.6,d),new THREE.MeshStandardMaterial());o.name='red crate';o.position.set(x,1,z);scene.add(o);return o;}; let o=null,last='';
+ const v=theForklift(),m=vehicleMeshes[v.id]; const h={fn:()=>{const s=state.moodTitle+' | '+state.speechBubble;if(s!==last&&/orklift/.test(s)){last=s;note(s.slice(0,230));} if('${how}'==='mid'&&!o&&/empty pallet|stack/i.test(state.moodTitle)&&Math.hypot(m.position.x-S.x-K.x,m.position.z-S.z-K.z)<5.2)o=put(m.position.x+(S.x+K.x-m.position.x)*0.6,m.position.z+(S.z+K.z-m.position.z)*0.6,3,3);}};keloFrameHooks.push(h);
+ if('${how}'==='wall') o=put(S.x+K.x,S.z+K.z+3.4,5,1.2); await q.wait(6000);
+ for(let i=0;i<3;i++){ for(let k=0;k<600&&(!keloIsFree()||indoorTrip.active||forkliftBusy);k++)await q.wait(200); const r=await Promise.race([q.own(()=>forkliftEmptyReady('machine parts','E3')),q.wait(400000).then(()=>'TIME')]); note('TRY '+(i+1)+' '+r+' plan '+(workshopTrip.forkliftPlan&&workshopTrip.forkliftPlan.fail)+' CARD: '+flFetchText()); }
+ const w=workshopState(); let html=''; for(const f of Object.keys(window)) if(/^render.*[Ww]orkshop/.test(f)&&typeof window[f]==='function')try{window[f]();}catch(e){} html=[...document.querySelectorAll('.ui-row')].map(e=>e.textContent.trim()).filter(t=>/^Waiting for/.test(t)).join(' || '); note('ON THE PAGE: '+html); const r0=q.S.report; q.S.report=()=>({...r0(),N}); }`;
+Object.assign(PARTS.l1,{arg:{jobs:[]},game:1500,play:{toString:()=>play}});
+(async()=>{const srv=await serve(require('path').resolve(process.argv[2])),b=await chromium.launch();const r=await run(b,'http://127.0.0.1:'+srv.address().port,'l1');console.log(r.fail||'',r.errors);(r.N||[]).forEach(n=>console.log(n));await b.close();srv.close();})();

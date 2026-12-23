@@ -2967,6 +2967,8 @@ const PATH_SNOW_MS = 0.4, PATH_SNOW_AGAIN = 30000;   // of a frame; from one loo
 const pathSnow = { kind: null, at: 0, season: '', deep: 0, street: 0, doneAt: -Infinity };   // kind: 1 a street's thin snow, 2 deep
 function pathSnowLook() {
       const S = pathSnow;
+      // (nobody asks while he rides, pathSnowCosts: an eighth of the pace keeps it fresh for when he climbs out)
+      if (typeof state !== 'undefined' && state.riding && (S.skip = ((S.skip || 0) + 1) % 8)) return;
       if (typeof currentSeason !== 'function' || typeof inSnow !== 'function' || (typeof laIsAway === 'function' && laIsAway())) return;
       const now = performance.now(), season = currentSeason();
       if (S.season !== season) { S.season = season; S.at = 0; S.doneAt = -Infinity; }

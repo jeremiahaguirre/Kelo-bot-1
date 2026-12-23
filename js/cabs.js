@@ -393,7 +393,8 @@ function cabFrame(now) {
         if (!m || !m.parent) continue;
         const riding = state.riding === v.id;
         const near = riding || camera.position.distanceToSquared(m.position) < CAB_NEAR * CAB_NEAR;
-        if (m.userData.cab === undefined) { if (!near) continue; cabBuild(m, v); }
+        // (built as he walks up to it, not in the frame he gets in: that one has enough to do)
+        if (m.userData.cab === undefined) { if (!near && !(keloGroup && keloGroup.position.distanceToSquared(m.position) < CAB_NEAR * CAB_NEAR)) continue; cabBuild(m, v); if (!riding) return; }
         const cab = m.userData.cab;
         if (!cab) continue;
         // (a Blender cab has its own wheel, levers, pedals and dash: the code-made ones, and js/cabdetail.js's,

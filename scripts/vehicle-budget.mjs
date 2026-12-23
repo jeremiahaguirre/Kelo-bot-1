@@ -22,6 +22,7 @@ export const FINE = 72;                        // and one between the near list 
 const FAR_ERR = 0.4;                            // of a dot
 export const CAST = [{ least: 0.012, stand: 0.006 }, { least: 0.03, stand: 0.02 }, { least: 0.08, stand: 0.06 }];   // metres: the near list, FAR 0, FAR 1
 const WHOLE = /^(fabric_|load_tape)/, THIN = /^(hull_|deck_orange|coaming)/;            // skins with something a few millimetres behind or on them: left whole, or a quarter of that
+const UNDER = Number(process.env.UNDER || -2);        // nobody looks at a street car from lower than this (the sine of the angle); -2: from everywhere; BACKS=0: a skin another part closes, no backs
 const REACH = 0.6, DIRS = 72, CLEAR = /glass|^bits$|water|flame/;
 
 const COMP = { 5120: Int8Array, 5121: Uint8Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }, SIZE = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
@@ -134,7 +135,7 @@ async function budgetOnce(file, opts) {
       const t = T.subarray(i * 9, i * 9 + 9), nx = (t[4] - t[1]) * (t[8] - t[2]) - (t[5] - t[2]) * (t[7] - t[1]), ny = (t[5] - t[2]) * (t[6] - t[0]) - (t[3] - t[0]) * (t[8] - t[2]), nz = (t[3] - t[0]) * (t[7] - t[1]) - (t[4] - t[1]) * (t[6] - t[0]), l = Math.hypot(nx, ny, nz); if (l < 1e-12) continue;   // (no surface at all)
       const same = j => j === i; let nb = 0, all = 0;
       const at = spots(t), every = Math.max(1, Math.floor(at.length / 24));   // (many points on a big face: each takes its share of the directions)
-      hunt: for (let q = 0; q < at.length; q++) for (let w = q % every; w < SPHERE.length; w += every) { const s = at[q], d = SPHERE[w], f = (d[0] * nx + d[1] * ny + d[2] * nz) / l, side = f > 0 ? 1 : 2; if (Math.abs(f) < 0.05 || seen[i] & side) continue; const o = Math.sign(f) * 4e-4 / l; if (!tree.blocked(s[0] + nx * o, s[1] + ny * o, s[2] + nz * o, d[0], d[1], d[2], side === 1 ? REACH : 50, same)) { if (side === 2 && process.env.HIST) { nb++; continue; } seen[i] |= side; if (seen[i] === 3) break hunt; } }
+      hunt: for (let q = 0; q < at.length; q++) for (let w = q % every; w < SPHERE.length; w += every) { const s = at[q], d = SPHERE[w], f = (d[0] * nx + d[1] * ny + d[2] * nz) / l, side = f > 0 ? 1 : 2; if (side === 2 && process.env.BACKS === '0' || d[1] < UNDER || Math.abs(f) < 0.05 || seen[i] & side) continue; const o = Math.sign(f) * 4e-4 / l; if (!tree.blocked(s[0] + nx * o, s[1] + ny * o, s[2] + nz * o, d[0], d[1], d[2], side === 1 ? REACH : 50, same)) { if (side === 2 && process.env.HIST) { nb++; continue; } seen[i] |= side; if (seen[i] === 3) break hunt; } }
       if (nb) { seen[i] |= 2; (globalThis.H = globalThis.H || []).push([nb, l / 2, list[own[i]].g.name, seen[i]]); }
     }
     // (and where a joint is made of faces nobody sees, they stay: every part must still hold on to the next, tests/vehicle-holds.test.js)

@@ -1,6 +1,6 @@
 // Every vehicle file alone on a plate, dressed as in the game, all its sides on one picture.
 //   NODE_PATH=$(npm root -g) CAMS=name:yaw:elev:share[:x:y:z],... CELL=600x400 COLS=3 LEVEL=high|fast TAG=before node scripts/vehicle-sides.cjs <siteDir> <outDir> <name> [name ...]
-// name: a file of assets/models/vehicles, or la/<file> and item/<file> of la-vehicles and items. yaw 0 looks at its nose, 90 at its right side; x y z
+// name: a file of assets/models/vehicles, or la/<file>, item/<file>, chore/<file> of la-vehicles, items and buildings. yaw 0 looks at its nose, 90 at its right side; x y z
 // (metres, the file's own frame) is the point looked at, share the part of its half size that fills the picture. A camera whose name ends in ! is at night.
 const path = require('path'), fs = require('fs'); const { serve, boot } = require('./perf-lib.cjs');
 const [SITE, OUT, ...NAMES] = process.argv.slice(2), E = process.env, [W, H] = (E.CELL || '600x400').split('x').map(Number), COLS = Number(E.COLS || 3);
@@ -16,7 +16,10 @@ const CAMS = (E.CAMS || 'front:35:16:1,right:90:6:1,back:215:18:1,left:-90:6:1,a
         for (let i = 0; i < 100; i++) { vglbTick(); let ok = false; g.traverse(o => { if (o.userData.vglb) ok = true; }); if (ok) break; await wait(100); }
         scene.remove(g);
       } else {
-        const [dir, f] = name.split('/'); g = await new Promise((ok, no) => new THREE.GLTFLoader().load('assets/models/' + { la: 'la-vehicles', item: 'items' }[dir] + '/' + f + '.glb', x => ok(x.scene), undefined, no)); g.scale.setScalar(1.6);
+        const [dir, f] = name.split('/'), LA = dir === 'la' && { sedan: () => laCarModel(0xb91c1c), pickup: () => laCarModel(0x1d4ed8, { pickup: true }), 'city-bus': () => laBusModel(), 'food-truck': () => laFoodTruckModel(0xf97316, new THREE.MeshStandardMaterial({ color: 0xfff7dc, emissive: 0xffdf99 })), 'parked-sedan': () => { const q = new THREE.Group(); scene.add(q); laParkedCars({}, [{ x: 0, z: 0, r: 0, y: 0.001 }], q); return q; } }[f];
+        if (LA) { // (as the town builds them: the body, its wheels and lamps put together, js/lamotors.js)
+          if (typeof laCarModel !== 'function') await ensureLaLoaded(); g = LA(); scene.add(g); let ok = false; for (let i = 0; i < 100 && !ok; i++) { await wait(100); if (g.userData.blenderModel) ok = true; g.traverse(o => { if (o.userData.blenderModel) ok = true; }); } await wait(300); scene.remove(g);
+        } else g = await new Promise((ok, no) => new THREE.GLTFLoader().load('assets/models/' + { la: 'la-vehicles', item: 'items', chore: 'buildings' }[dir] + '/' + f + '.glb', x => ok(x.scene), undefined, no)); if (!LA) g.scale.setScalar(1.6);
       }
       if (typeof surfacePhotos !== 'undefined') for (let i = 0; i < 50 && Object.values(surfacePhotos).some(p => !p.ready && !p.failed); i++) await wait(100);
       applySkyForHour(11.5, 200); for (let i = 0; i < 100 && !envPhotosReady(SKY_STATE); i++) { SKY_STATE.envKey = ''; updateEnvironment(); await wait(100); }   // (the sky's photos: the light is the same every time)

@@ -9,8 +9,8 @@ from look import *
 import look
 FOLDER = 'la-vehicles'
 P, T, G, S, D = 'CarPaint', 'CarTrim', 'CarGlass', 'CarChrome', 'CarDark'
-colour(P, 0xb91c1c, .55, .28); colour(T, 0x15171b, .1, .55); colour(G, 0x1a2633, .45, .06); colour(S, 0xc9d0d6, .85, .22); colour(D, 0x0c0d0f, 0, .9)
-colour('CarTyre', 0x17181a, 0, .9); colour('CarRim', 0xb4bac2, .8, .3); colour('HeadLamp', 0xfff8e6, 0, .2); colour('BrakeLamp', 0x7a0d0d, 0, .3); colour('SigLamp', 0xffa31a, 0, .3)
+colour(P, 0xb91c1c, .55, .28); colour(T, 0x15171b, .1, .55); colour(G, 0x34444f, .75, .05); colour(S, 0xc9d0d6, .85, .22); colour(D, 0x0c0d0f, 0, .9)
+colour('CarTyre', 0x17181a, 0, .9); colour('CarRim', 0xb4bac2, .8, .3); colour('HeadLamp', 0xfff8e6, 0, .2); colour('BrakeLamp', 0xb41414, 0, .3); colour('SigLamp', 0xffa31a, 0, .3)
 colour('bedliner', 0x181a1e, 0, .95); colour('decal_plate', 0xf3f4f6, 0, .5); colour('decal_red', 0xb91c1c, 0, .4); colour('decal_blue', 0x1d4ed8, 0, .5)
 
 SIDE = [1]      # which side skin() draws now, for a kind() that is not the same on both (doors, a serving window)
@@ -46,7 +46,7 @@ def house(B, H, lv, kind):
 def car_wheel(R, w, rr, spokes=5, seg=26, m='CarRim', twin=True, plain=False):
     """Round the part's origin, its face to +z: a tyre with its shoulders and one groove, a cast rim with spokes over the brake disc."""
     h = w/2; sh = min(.03, w*.13)
-    lathe([(rr-.012, -h+.012), (rr+.02, -h), (R-sh, -h+.004), (R-.006, -h+sh)] + ([] if plain else [(R, -.012), (R-.012, -.010), (R-.012, .010), (R, .012)]) + [(R-.006, h-sh), (R-sh, h-.004), (rr+.02, h), (rr-.012, h-.012)], 'CarTyre', seg=seg, cap=False)
+    lathe([(rr-.012, -h+.012), (rr+.02, -h), (R-sh, -h+.004), (R-.006, -h+sh)] + ([(R, 0)] if plain else [(R, -.012), (R-.012, -.010), (R-.012, .010), (R, .012)]) + [(R-.006, h-sh), (R-sh, h-.004), (rr+.02, h), (rr-.012, h-.012)], 'CarTyre', seg=seg, cap=False)
     lathe([(rr+.006, h-.010), (rr+.002, h-.002), (rr-.016, h-.004), (rr-.030, h-.05), (rr-.034, -h+.03)], m, seg=seg, cap=False)
     lathe([(rr-.034, h-.115), (rr*.30, h-.105), (0, h-.105)], D, seg=max(10, seg//2), cap=False)
     if not plain: lathe([(rr*.80, h-.112), (rr*.80, h-.098), (rr*.42, h-.098)], 'CarChrome', seg=16, cap=False)
@@ -70,6 +70,7 @@ def door_mirror(x, y, z, m=P, w=.20, h=.13):
 OCT = [(-1, -.6), (-.6, -1), (.6, -1), (1, -.6), (1, .6), (.6, 1), (-.6, 1), (-1, .6)]
 def handle(x, y, z, m=P, l=.17):
     with wall(x, y, z): box(-l/2, l/2, -.013, .013, .006, .022, m, .004); box(-l/2-.01, -l/2+.02, -.016, .016, -.006, .010, m, 0); box(l/2-.02, l/2+.01, -.016, .016, -.006, .010, m, 0); quad(-l*.3, l*.3, -.024, .012, .0015, T)
+os.environ.setdefault('UNDER', '-0.5')      # (scripts/vehicle-budget.mjs: what only shows from under the road is not drawn)
 def end(name): finish(name, folder=FOLDER)
 def outline(front, xs, axles, R, clear, sill, hw, back, n=8, lo_front=None, lo_back=None):
     """The stations of skin(): front and back corners [(x, z)] from and to the middle, between them a side with its wheel arches."""
@@ -82,7 +83,7 @@ def route(part):
     """Everything that is not the car's own colour goes to another part (a car park's cars are drawn in two pieces: paint, and all the rest)."""
     was = look.put
     def put(bm, name, uv=False):
-        if name == P: return was(bm, name, uv)
+        if name == P or look._part[-1].name != 'Body': return was(bm, name, uv)
         look._part.append(part)
         try: was(bm, name, uv)
         finally: look._part.pop()

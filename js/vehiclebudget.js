@@ -94,6 +94,7 @@ function vehicleDots(r, o, cam, shadow = false) {
       const d = _vbAt.copy(g.boundingSphere.center).applyMatrix4(o.matrixWorld).distanceTo(_vbC.setFromMatrixPosition(cam.matrixWorld)) - g.boundingSphere.radius * k;
       return d <= 0 ? 1e9 : low * h * k * cam.projectionMatrix.elements[5] / 2 / d;
     }
+function vehicleDotsAt(r, cam, d) { const T = r.getRenderTarget(), h = T ? T.height : r.domElement.height; return d <= 0 ? 1e9 : (typeof graphicsLevel !== 'undefined' && graphicsLevel === 'fast' ? 0.45 : 1) * h * cam.projectionMatrix.elements[5] / 2 / d; }
 const _vbC = new THREE.Vector3();
 // Which list: 0 the near one. (A tenth of slack before it goes back to the finer one, so it never flutters at the edge)
 function vehicleListAt(dots, was, n, at = VEHICLE_FAR) {
@@ -103,7 +104,7 @@ function vehicleListAt(dots, was, n, at = VEHICLE_FAR) {
     }
 function vehicleDrawBefore(r, sc, cam, g) {
       const L = vehicleLists.get(g); if (!L || window.KELO_VEHICLE_BUDGET_OFF) return;
-      const dots = vehicleDots(r, this, cam) * (L.unit || 1);   // (unit: the shape itself is drawn in the town's units, js/lamotors.js)
+      const dots = (L.dots || vehicleDots)(r, this, cam) * (L.unit || 1);   // (unit: the shape itself is drawn in the town's units, js/lamotors.js)
       const P = L.picture || [L.near, ...L.far];
       this.keloList = vehicleListAt(dots, this.keloList || 0, P.length - 1, L.picture ? VEHICLE_PICTURE : VEHICLE_FAR);
       g.index = P[this.keloList];

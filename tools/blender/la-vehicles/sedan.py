@@ -41,11 +41,12 @@ def car(lite=False):
     deck(H, .052, (0, .5, 1) if lite else (0, .4, .75, 1), lambda x, f: P)
     # underneath: the floor and what closes the wheel wells
     box(-2.15, 2.15, .15, .27, -.60, .60, D, 0)
+    for x in (AX, -AX): cyl((x, R, -(.749 if lite else .690)), (x, R, .749 if lite else .690), .035, D, seg=8)      # the axles' ends, in the hubs
     for s in both(): box(-1.95, 1.95, .20, .80, .52, .60, D, 0)
     if lite:
         for s in both(): door_mirror(.90, .955, .815, D)
-        with on(empty('Wheel', (0, .6, 0))): car_wheel(R, .22, .235, 5, 16, 'CarRim', twin=False, plain=True)
-        end('parked-sedan'); return
+        with on(empty('Wheel', (AX, R, .74375))): car_wheel(R, .22, .235, 5, 16, 'CarRim', twin=False, plain=True)
+        os.environ['BACKS'] = '0'; end('parked-sedan'); del os.environ['BACKS']; return
     # the nose: bars in the grille and the intake, the badge, lamp frames, fog lamps, plate
     for y in (.590, .615, .640): box(2.355, 2.392 - .05*(y-.59), y-.005, y+.005, -.43, .43, S, 0)
     with wall(2.385, .620, 0, 'x'): lathe([(.050, -.03), (.050, .004), (.040, .010), (0, .011)], S, seg=14, cap=False)
@@ -55,6 +56,8 @@ def car(lite=False):
         with wall(-2.345, .40, .60, '-x'): box(-.09, .09, -.014, .014, -.03, .020, 'decal_red', 0)
     plate_on(2.387, .485, 'x'); plate_on(-2.392, .615, '-x')
     with wall(-2.355, .795, 0, '-x'): box(-.36, .36, -.012, .012, -.04, .004, S, 0)
+    for s in both():
+        with wall(-2.372, .765, .52, '-x'): box(-.055, .055, -.028, .028, -.05, .006, 'lamp_white', 0)
     for z in (-.55, .55): cyl((-2.25, .235, z), (-2.41, .235, z), .032, S, seg=10); cyl((-2.40, .235, z), (-2.412, .235, z), .024, D, seg=8)
     # the sides: handles, mirrors, a fuel flap; the roof's fin, the wipers, the seals along the roof
     for s in both():
@@ -64,10 +67,10 @@ def car(lite=False):
         with on(empty('Sig_' + ('R' if s > 0 else 'L'))):
             box(2.225, 2.332, .572, .597, .66, .775, 'SigLamp', 0); box(-2.335, -2.262, .672, .696, .70, .81, 'SigLamp', 0)
     with wall(-1.62, .745, .882): door(.13, .13, P, gap=.004, t=.004, latch=False, b=0)
-    for z0, z1 in ((.10, .66), (-.46, .08)): look_sweep([Vector((1.262, .952, z1-.02)), Vector((1.225, .985, z0+.02)), Vector((1.215, .985, z0))], .007, T, 4)
+    for z0, z1 in ((.10, .66), (-.46, .08)): look_sweep([Vector((1.262, .936, z1-.02)), Vector((1.236, .958, z0+.02)), Vector((1.230, .958, z0))], .007, T, 4)
     loft([[(-1.02, 1.42, -.02), (-1.02, 1.42, .02), (-.80, 1.425, .006), (-.80, 1.425, -.006)], [(-1.06, 1.478, -.004), (-1.06, 1.478, .004), (-1.02, 1.478, .002), (-1.02, 1.478, -.002)]], P)
-    with on(empty('Wheel', (0, .6, 0))): car_wheel(R, .22, .235)
+    with on(empty('Wheel', (AX, R, .74375))): car_wheel(R, .22, .235)
     end('sedan')
 which = os.environ.get('ONLY', 'sedan,parked').split(',')
 if 'sedan' in which: car()
-if 'parked' in which: look.put = PUT0 = look.put; car(True)
+if 'parked' in which: car(True)

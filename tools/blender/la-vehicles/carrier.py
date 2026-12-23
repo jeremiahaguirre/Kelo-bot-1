@@ -9,7 +9,7 @@ import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from carkit import *
 W, ST, S, D, BL = 'CarrierCab', 'CarrierSteel', 'CarrierChrome', 'CarrierDark', 'CarrierStripe'
-colour(W, 0xf1f5f9, .3, .34); colour(BL, 0x1e4f8a, .25, .36); colour(ST, 0x64748b, .65, .4); colour(S, 0xd8dee6, .88, .2); colour(D, 0x171a20, .25, .6); colour('CarrierHead', 0xfff8e6, 0, .2)
+colour(W, 0xf1f5f9, .3, .34); colour(BL, 0x2a69b4, .1, .4); colour(ST, 0x8794a5, .35, .45); colour(S, 0xd8dee6, .88, .2); colour(D, 0x171a20, .25, .6); colour('CarrierHead', 0xfff8e6, 0, .2)
 body = start(); AXL = (.875, -1.125, -8.875, -10.875); HB = .94
 # --- the tractor: hood, cab, sleeper in one skin with the front wheels' arches cut in
 st = outline([(1.84, 0), (1.835, .55), (1.80, .72), (1.70, .83)], [1.50, .43, .40, .02, -.02, -.10, -.14, -.74], (.875,), .375, .06, .50, lambda x: .88 + .12*max(0, min(1, (.45-x)/.12)), [(-.80, .99), (-.82, .93), (-.82, 0)], 9)
@@ -44,7 +44,7 @@ for s in both():
     cyl((-.52, .55, .86), (.34, .55, .86), .205, S, seg=20, b=.02)
     for x in (-.34, .14): lathe([(.207, -.022), (.212, -.022), (.212, .022), (.207, .022)], D, 'x', x, .55, .86, 20, cap=False)
     step(-.08, .78, .99, .40, .16, D); box(-.12, .12, .52, .70, .55, .70, D, 0)
-    west = 1.02; rail([(.40, 2.20, .90), (.50, 2.22, 1.12), (.50, 1.72, 1.12), (.40, 1.70, .94)], .013, S, .05, 5); box(.455, .515, 1.76, 2.18, 1.03, 1.21, D, .015); flat([(.4535, y, z) for y, z in ((1.79, 1.05), (1.79, 1.19), (2.15, 1.19), (2.15, 1.05))], S)
+    west = 1.02; rail([(.12, 2.20, .90), (.50, 2.22, 1.12), (.50, 1.72, 1.12), (.30, 1.70, .92)], .013, S, .05, 5); box(.455, .515, 1.76, 2.18, 1.03, 1.21, D, .015); flat([(.4535, y, z) for y, z in ((1.79, 1.05), (1.79, 1.19), (2.15, 1.19), (2.15, 1.05))], S)
     handle(.06, 1.46, .985, S, .14); rail([(-.06, 1.30, .985), (-.06, 1.30, 1.03), (-.06, 2.0, 1.02), (-.06, 2.0, .965)], .012, S, .03, 5)
     # quarter fenders over the drive wheels
     n = 7; loft([[(-1.125 + r*math.cos(t), .375 + r*math.sin(t), z) for r, z in ((.425, .70), (.425, 1.0), (.437, 1.0), (.437, .70))] for t in [math.radians(20 + 140*i/n) for i in range(n+1)]], D); box(-1.15, -1.10, .60, .80, .44, .72, D, 0)
@@ -59,7 +59,7 @@ def lay(top, t):
     for s in both():
         box(X0, X1, top-t, top+.10, 1.04, 1.10, BL, .008); box(X0, X1, top-t, top-t+.03, .94, 1.05, ST, 0)
         box(X0+.02, X1-.02, top-.035, top, .42, 1.045, ST, 0); box(X0+.02, X1-.02, top-.001, top+.035, .415, .435, ST, 0)
-        for i in range(27): x = X0 + .28 + i*.413; quad_up(x-.13, x+.13, .50, .62, top+.0025); quad_up(x-.13, x+.13, .80, .92, top+.0025)
+        for i in range(27): x = X0 + .28 + i*.413; quad_up(x-.13, x+.13, .50, .62, top+.0015); quad_up(x-.13, x+.13, .80, .92, top+.0015)
     for i in range(10): x = X0 + .10 + i*(X1-X0-.20)/9; box(x-.045, x+.045, top-t, top-.034, -1.045, 1.045, ST, 0)
 def quad_up(x0, x1, z0, z1, y): flat([(x0, y, z0), (x0, y, z1), (x1, y, z1), (x1, y, z0)], D)
 lay(1.0, .20); lay(2.84375, .18)
@@ -73,6 +73,7 @@ for s in both():
         with wall(-3.1 - i*2.5, 2.74, 1.10): lathe([(.05, -.01), (.05, .03), (.02, .035), (0, .035)], D, seg=8, cap=False)      # the straps' winches
     box(X0-.02, X0+.03, .52, .80, .60, 1.02, D, 0); box(X0-.034, X0-.018, .60, .72, .66, .80, 'lamp_red', 0); box(X0-.034, X0-.018, .60, .72, .82, .96, 'lamp_red', 0)
     box(-12.46, -10.2, .72, .78, .50, .80, S, 0)      # a ramp, slid in under the lower deck
+    for x in (-11.37, -1.71): box(x-.025, x+.025, .585, .635, .50, .99, D, 0)
     box(-11.38, -11.36, .20, .62, .70, .98, 'rubber', 0); box(-1.72, -1.70, .20, .62, .70, .98, 'rubber', 0)
     for x in (-8.875, -10.875): box(x-.42, x+.42, .40, .46, .44, .50, D, 0); box(x-.07, x+.07, .34, .50, .42, .52, D, 0)
 box(X0-.02, X0+.02, .50, .60, -1.0, 1.0, D, 0); plate_on(X0-.021, .55, '-x', 'KELO 3', .26, .10)

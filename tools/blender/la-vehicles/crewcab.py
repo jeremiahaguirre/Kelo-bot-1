@@ -34,8 +34,8 @@ Q = [(1.50, 0, .99, 0, G), (1.45, .50, .96, .45, G), (1.33, .86, .89, .735, P), 
 H = [(q[2], 1.895 - .010*(i < 2), q[3]) for i, q in enumerate(Q)]
 house([(q[0], 1.115, q[1]) for q in Q], H, (0, .125, .93, 1), lambda i, k: P if Q[i][4] == P else T if k < .125 or k > .93 else Q[i][4])
 deck(H, .062, (0, .4, .75, 1), lambda x, f: P)
-box(-.35, .55, 1.945, 1.957, -.50, .50, T, 0)      # the third lamp's bar and the ribs pressed in the roof
-for z in (-.36, .36): box(-.30, .62, 1.950, 1.962, z-.03, z+.03, P, 0)
+# the ribs pressed in the roof, the third lamp
+for z in (-.36, .36): box(-.30, .62, 1.936, 1.954, z-.03, z+.03, P, 0)
 box(-.505, -.470, 1.905, 1.935, -.16, .16, 'BrakeLamp', 0)
 # the bed: liner, walls, housings over the wheels, rails, the tailgate
 box(-2.86, XB-.02, RY-.09, RY, -.90, .90, 'bedliner', 0)
@@ -44,7 +44,7 @@ for s in both():
     box(-2.86, XB-.02, RY-.02, 1.225, .875, .90, 'bedliner', 0); box(-2.90, XB-.018, 1.222, 1.250, .872, .985, T, .008)
     prism([(-AX+.50, RY-.02), (-AX+.40, RY+.10), (-AX+.24, RY+.17), (-AX-.24, RY+.17), (-AX-.40, RY+.10), (-AX-.50, RY-.02)], .66, .89, 'bedliner', b=0)
 box(XB-.05, XB-.016, RY-.02, 1.225, -.89, .89, 'bedliner', 0); box(-2.872, -2.835, RY-.02, 1.225, -.89, .89, 'bedliner', 0); box(-2.905, -2.835, 1.215, 1.240, -.90, .90, T, .006)
-with wall(-2.90, 1.13, 0, '-x'): box(-.13, .13, -.035, .035, -.004, .010, T, .004)
+with wall(-2.880, 1.13, 0, '-x'): box(-.13, .13, -.035, .035, -.004, .010, T, .004)
 with wall(-2.90, .90, 0, '-x'): text('F 150', .13, 'decal_black', .003)
 with wall(-2.897, .76, 0, '-x'): quad(-.70, .70, -.008, .008, .003, D)
 # the grille, the bumpers, tow hooks, plates, fog lamps
@@ -66,15 +66,15 @@ for s in both():
     for c in (AX, -AX):
         n = 12; a = [math.pi*i/n for i in range(n+1)]; loft([[(c + r*math.cos(t), max(SILL-.01, R + r*math.sin(t)), z) for r, z in ((.472, .93), (.472, HW+.022), (.520, HW+.018), (.535, HW-.03))] for t in a], T, closed=False, cap=False)
     for x in (.28, -.42): handle(x, .985, HW-.004, S, .20)
-    door_mirror(1.12, 1.22, .955, T, .17, .24)
+    door_mirror(1.12, 1.20, .915, T, .17, .24)
     box(-.48, 1.28, .30, .345, .86, 1.03, T, .010)
     for x in (-.30, .40, 1.05): box(x-.03, x+.03, .335, .47, .84, .90, D, 0)
     for i in range(3): z = .915 + i*.035; box(-.44, 1.24, .344, .350, z-.008, z+.008, 'bit_steel', 0)
     with on(empty('Sig_' + ('R' if s > 0 else 'L'))): box(2.70, 2.872, .705, .755, .925, .985, 'SigLamp', 0); box(-2.915, -2.86, 1.02, 1.09, .885, .985, 'SigLamp', 0)
     box(-2.80, 2.70, .30, .50, .42, .52, D, 0); box(-2.70, 2.60, .45, .88, .60, .66, D, 0)      # frame rails, the inner sides of the wheel wells
 with wall(-2.35, 1.03, HW-.006): door(.17, .17, P, gap=.004, t=.004, latch=False, b=0)
-box(-.55, 2.60, .40, .60, -.62, .62, D, 0); cyl((-AX, R, -.62), (-AX, R, .62), .05, D, seg=8); lathe([(0, -.13), (.10, -.09), (.14, 0), (.10, .09), (0, .13)], D, x=-AX, y=R, seg=10)
-cyl((-2.55, .34, -.62), (-2.88, .33, -.68), .035, S, seg=8); box(-2.95, -2.70, .38, .45, -.04, .04, D, 0)
+box(-.55, 2.60, .40, .60, -.62, .62, D, 0); [cyl((x, R, -.79), (x, R, .79), .05, D, seg=8) for x in (AX, -AX)]; lathe([(0, -.13), (.10, -.09), (.14, 0), (.10, .09), (0, .13)], D, x=-AX, y=R, seg=10)
+cyl((-2.30, .36, -.50), (-2.56, .34, -.62), .035, D, seg=8); cyl((-2.55, .34, -.62), (-2.88, .33, -.68), .035, S, seg=8); box(-2.95, -2.70, .38, .45, -.04, .04, D, 0)
 for z0, z1 in ((.10, .74), (-.60, .02)): look_sweep([Vector((1.46, 1.185, z1-.02)), Vector((1.405, 1.225, z0+.02)), Vector((1.395, 1.225, z0))], .008, T, 4)
-with on(empty('Wheel', (0, .9, 0))): car_wheel(R, .235, .255, 6, twin=False)
+with on(empty('Wheel', (AX, R, .853))): car_wheel(R, .235, .255, 6, twin=False)
 end('pickup')

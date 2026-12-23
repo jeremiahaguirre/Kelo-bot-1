@@ -252,16 +252,28 @@ function laGlbWheels(root, scale, own, spots) {
       });
       return true;
     }
+// (a row's shadows: the list the picture has, one plainer)
+function laRowShadowBefore(r, o, cam, sun, g) { const L = vehicleLists.get(g); if (L) g.index = L.picture[Math.min(3, (this.keloList || 0) + 1)]; }
+function laRowShadowAfter(r, o, cam, sun, g) { const L = vehicleLists.get(g); if (L) g.index = L.near; }
+// Screen dots a unit of the nearest one of many (an InstancedMesh) for this camera
+const _laRow = new THREE.Vector3(), _laCam = new THREE.Vector3();
+function laRowDots(r, o, cam) {
+      if (!cam.isPerspectiveCamera) return vehicleDots(r, o, cam);
+      const M = o.instanceMatrix.array, g = o.geometry; _laCam.setFromMatrixPosition(cam.matrixWorld); let near = 1e9;
+      for (let i = 0; i < o.count; i++) near = Math.min(near, _laRow.set(M[i * 16 + 12], M[i * 16 + 13], M[i * 16 + 14]).applyMatrix4(o.matrixWorld).distanceToSquared(_laCam));
+      return vehicleDotsAt(r, cam, Math.sqrt(near) - g.boundingSphere.radius - g.boundingSphere.center.length());
+    }
 function laGlbNodeToSingleGeo(root, nodeName, scale) {
       const node = root && root.getObjectByName(nodeName);
       if (!node) return null;
-      const parts = [], shades = [];
+      const parts = [], shades = [], lists = [];
       node.updateWorldMatrix(true, true);
       const inv = new THREE.Matrix4().copy(node.matrixWorld).invert();
       const rel = new THREE.Matrix4();
       node.traverse(o => {
         if (!o.isMesh || !o.geometry) return;
-        const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+        const g = o.geometry.clone(), L = typeof vehicleLists !== 'undefined' ? vehicleLists.get(o.geometry) : null, all = L && L.picture ? L.picture.map(x => x.array) : null;
+        const own = o.geometry.index ? o.geometry.index.array : Uint32Array.from({ length: o.geometry.attributes.position.count }, (_, i) => i); lists.push(all || [own, own, own, own, own]);
         rel.multiplyMatrices(inv, o.matrixWorld);
         g.applyMatrix4(rel);
         g.scale(scale, scale, scale);
@@ -289,6 +301,11 @@ function laGlbNodeToSingleGeo(root, nodeName, scale) {
       out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
       out.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
       out.setAttribute('color', new THREE.BufferAttribute(col, 3));   // (read only by a material with vertexColors)
+      // (one list of triangles for each size on the screen, as the files have them: the nearest car of a row decides, laRowDots)
+      const starts = []; let at0 = 0; parts.forEach(p => { starts.push(at0); at0 += p.attributes.position.count; });
+      const picture = [0, 1, 2, 3, 4].map(k => { const n = lists.reduce((q, l) => q + l[k].length, 0), ix = total < 65535 ? new Uint16Array(n) : new Uint32Array(n); let at = 0; lists.forEach((l, q) => { for (const v of l[k]) ix[at++] = v + starts[q]; }); return new THREE.BufferAttribute(ix, 1); });
+      out.setIndex(picture[0]);
+      if (typeof vehicleLists !== 'undefined') vehicleLists.set(out, { near: picture[0], far: picture.slice(2), picture, unit: scale, dots: laRowDots });
       out.computeBoundingSphere();
       out.computeBoundingBox();
       return out;
@@ -498,6 +515,7 @@ function laParkedCars(W, spots, group) {
         if (typeof cab.computeBoundingSphere === 'function') cab.computeBoundingSphere();
         if (typeof cab.computeBoundingBox === 'function') cab.computeBoundingBox();
         cab.userData.blenderModel = 'parked-sedan.glb';
+        if (typeof vehicleDrawBefore === 'function') [...bodyMeshes, cab, frontWheels, rearWheels].forEach(m => { m.onBeforeRender = vehicleDrawBefore; m.onAfterRender = vehicleDrawAfter; m.onBeforeShadow = laRowShadowBefore; m.onAfterShadow = laRowShadowAfter; });
         // (glass, trim, lamps and rims by the colours at their corners; still the same four kinds of draws)
         const rims = laGlbNodeToSingleGeo(root, 'Wheel', U);
         if (rims) {

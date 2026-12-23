@@ -115,6 +115,7 @@ function setupMotorsContext() {
   loadScript(ctx, 'js/lacity.js');
   loadScript(ctx, 'js/lashops.js');
   loadScript(ctx, 'js/lamotors.js');
+  runInCtx(ctx, require('./la-seat.js'));
 
   runInCtx(ctx, `
     var recordedBoxes = [];
@@ -490,9 +491,9 @@ describe('Pacific Motors: laParkedCars frustum bounds & motors:lounge activity',
       }
     }
     assert.equal(res.tweenSamples.length, 2, 'both sit-down and stand-up must use laTween');
-    // Check smooth intermediate positions (no instant jump)
-    const sitMid = res.tweenSamples[0][2], sitStart = res.tweenSamples[0][0], sitEnd = res.tweenSamples[0][4];
-    assert.ok(sitMid.x > sitStart.x && sitMid.x < sitEnd.x, 'sit-down interpolates smoothly in X');
+    // His place is the seat's while he sits down, and where he stood while he gets up: the sit clip carries him between the two (tests/get-off-clear.test.js)
+    const [sit, up] = res.tweenSamples;
+    assert.ok(sit[0].x - up[0].x > 0.5 && sit[0].x === sit[4].x, `the seat ${sit[0].x}, before it ${up[0].x}`);
     assert.deepEqual([...res.roofCalls], [true, false]);
     assert.equal(res.finalPose, null);
     assert.equal(res.finalSpeech, '');

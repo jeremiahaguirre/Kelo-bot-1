@@ -42,6 +42,8 @@ const KELO_ROADS = [
   // pickup with a long trailer. One strip round in a U, its two sides meeting in the middle, its ends under Workshop Road.
   { id: 'shore_apron', name: 'Shore turning ground', kind: 'gravel', w: 14.6, through: true, apron: true, pts: shoreApronLine(53.5, 11.8, 7.1, 7) },
   { id: 'boat_lane', name: 'Boat launch lane', kind: 'gravel', w: 5.6, through: true, apron: true, pts: [[24, 7.2], [24, 20.6]] },
+  // (from the turning ground round to the lane, so a truck comes to it facing north with the trailer straight behind, ready to back down)
+  { id: 'boat_way', name: 'Way to the boat launch', kind: 'gravel', w: 5.6, through: true, apron: true, pts: [[24, 7.2], [24.37, 10.2], [25.45, 12.8], [27.16, 15.04], [29.4, 16.75], [32.0, 17.83], [34.8, 18.2], [44, 18.2]] },
   { id: 'workshop_road', name: 'Workshop Road', kind: 'gravel', w: 5.6, pts: [[31.2, 3.4], [33, 5.2], [56.5, 5.2], [65, 5.2]] },
   // The way over the range (pathPassRoute, js/scene.js). `through`: nothing parks on it (reparkOldVehicles).
   // (2026-12-15: on to (66, -32), where Pass Road's two lanes start clear of the Workshop's south-east corner)
@@ -311,12 +313,14 @@ function roadRows(r) {
 function roadLayout(r) {
       const S = ROAD_SURFACE, smp = roadRows(roadJoined(r)), cols = roadColumns(r), off = [cols[0].a, ...cols.map(c => c.b)];
       const n = smp.length, m = off.length, h = r.w / 2, x = new Float32Array(n * m), z = new Float32Array(n * m), g = new Float32Array(n * m), lift = new Float32Array(n * m);
-      const meets = (x, z) => KELO_ROADS.some(o => o.id !== r.id && !o.elevated && !(o.apron && r.apron) && keloRoadActive(o) && roadWithin(o, x, z, o.w / 2 + 0.05));
+      const meets = (x, z, kind) => KELO_ROADS.some(o => o.id !== r.id && (!kind || o.kind === kind) && !o.elevated && !(o.apron && r.apron) && keloRoadActive(o) && roadWithin(o, x, z, o.w / 2 + 0.05));
       for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) {
         const q = i * m + j, o = off[j];
         [x[q], z[q]] = roadPoint(smp, i, o); g[q] = getAnalyticalGroundHeight(x[q], z[q]);
         // (out flush at the edges, and at an end that meets no other road: no step up or down)
         lift[q] = Math.abs(o) > h + 1e-6 || ((i === 0 || i === n - 1) && !meets(x[q], z[q])) ? S.lift.edge : S.lift[r.kind];
+        // (asphalt that ends on gravel comes down to just over it: no step, and the gravel stays under it)
+        if ((i === 0 || i === n - 1) && r.kind === 'paved' && lift[q] > S.lift.gravel && !meets(x[q], z[q], 'paved')) lift[q] = S.lift.gravel + 0.007;
       }
       return { r, smp, cols, off, n, m, x, z, g, lift };
     }
@@ -436,8 +440,8 @@ function* roadSurfaceSteps() {
         [0, n - 1].forEach(i => {
           const p = rows[i], q = rows[i ? n - 2 : 1], l = Math.hypot(p.x - q.x, p.z - q.z) || 1, tx = (p.x - q.x) / l, tz = (p.z - q.z) / l, past = (o, d) => roadWithin(o, p.x + tx * d, p.z + tz * d, o.w / 2);
           if (nearPaved.some(o => past(o, 1.2)) || !near.some(o => o.kind === 'gravel' && past(o, 1.2))) return;
-          const along = [-0.12, 0.42, 0.5], wide = Math.ceil(r.w / 0.7), first = lifts.length, w = h + 0.1;
-          along.forEach((d, a) => { for (let j = 0; j <= wide; j++) { const o = -w + 2 * w * j / wide, x = p.x + tx * d - tz * o, z = p.z + tz * d + tx * o; pushV(x, z, ground(x, z), a === 2 || j === 0 || j === wide ? S.lift.gravel + 0.002 : S.lift.paved + 0.004, 0xa29d94, UP); } });
+          const along = [-0.06, 0.42, 0.6], wide = Math.ceil(r.w / 0.7), first = lifts.length, w = h + 0.1;
+          along.forEach((d, a) => { for (let j = 0; j <= wide; j++) { const o = -w + 2 * w * j / wide, x = p.x + tx * d - tz * o, z = p.z + tz * d + tx * o; pushV(x, z, ground(x, z), a === 2 || j === 0 || j === wide ? S.lift.edge : S.lift.gravel + 0.014 - a * 0.004, 0xa29d94, UP); } });
           for (let a = 0; a < 2; a++) for (let j = 0; j < wide; j++) { const A = first + a * (wide + 1) + j, B = A + wide + 1; parts.concrete.push(A, A + 1, B, A + 1, B + 1, B); }
         });
 

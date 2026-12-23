@@ -1380,7 +1380,11 @@ async function runHaulTrip(plan) {
       if (key === 'boat') {
         const L = BOAT_LAUNCH;
         // (up from the beach with the trailer straight behind him, facing north, then back down)
-        if ((await rigTow(tow, [0, 3, 6, 10].flatMap(up => [6, 3].map(run => ({ x: L.x, z: L.pullOutZ - up, h: Math.PI, run, cost: up + 6 - run }))), `Towing the ${cp} to the beach`)) === false) return tripStop(`I can't get over to the ${tp} from here, so the trip stops here.`);
+        // (first onto the gravel way south of the road, going west: off the road itself it had 13 units left to turn north in, between
+        // the hangar and the lake, and three trips in five ended there)
+        if ((await rigTow(tow, [44, 47, 41, 50].flatMap((x, i) => [18.2, 17, 19.4].map((z, k) => ({ x, z, h: -Math.PI / 2, run: 3, cost: i + k }))), `Towing the ${cp} to the beach`)) === false) return tripStop(`I can't get over to the ${tp} from here, so the trip stops here.`);
+        // (also close short of the road: he may have left his scooter at the head of the lane)
+        if ((await rigTow(tow, [0, 1, 2, 3, 4.5, 6, 10].flatMap(up => [6, 3, 2, 1].map(run => ({ x: L.x, z: L.pullOutZ - up, h: Math.PI, run, cost: up + 6 - run }))), `Towing the ${cp} to the beach`)) === false) return tripStop(`I can't get over to the ${tp} from here, so the trip stops here.`);
         state.speechBubble = 'Now back it down the beach, slowly, until the boat floats.';
         renderAllUI();
         await tripReverse(tow, { x: state.botPos.x, z: L.backZ }, 1.0);

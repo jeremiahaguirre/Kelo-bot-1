@@ -195,7 +195,7 @@ async function farmFuelUp(v) {
       const tank = farmState().buildings.fueltank;
       const M = farmMachineSpec(v), tankL = M ? M.tankL : 400, needL = Math.round((100 - fuelLeft(v)) / 100 * tankL);
       if (tank && tank.stage === 'done' && farmStock('diesel') >= Math.min(needL, 40)) {
-        const r = farmBuildingRect('fueltank'), spot = { x: r.x + r.hw + 3.5, z: r.z + 1 };
+        const r = farmBuildingRect('fueltank'), spot = { x: r.x + r.hw + 5.5, z: r.z + 1 };   // (the row-crop tractor is 3.6 to its side: at 3.5 it circled the tank and gave up)
         // (too empty to get there: a can from the tank by hand first, js/fueldepot.js, BUG-297)
         let canSrc = null, ride = null;
         if (state.riding !== v.id && typeof fuelReaches === 'function' && !fuelReaches(v, spot)) {
@@ -203,6 +203,7 @@ async function farmFuelUp(v) {
           if (!(await fuelCanFirst(v, 'diesel', spot, canSrc))) { farmFuelUp.why = farmRouteWait('carrying a can of diesel over'); return false; }
           ride = fuelCanRide(v);
         }
+        farmSay(`Driving the ${farmPlain(v.name).replace(/ with .*$/, '')} to the diesel tank`, '🚜');
         const there = await farmDrive(v, spot);
         if (ride) { ride(); if (canSrc.can) canSrc.can.visible = true; }
         if (!there) { farmFuelUp.why = farmRouteWait('reaching the diesel tank'); return false; }

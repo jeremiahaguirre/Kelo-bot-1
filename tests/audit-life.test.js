@@ -88,21 +88,21 @@ test('BUG-49: the watchdog leaves him his farm job while he waits for the livest
   assert.deepEqual(r, { during: [true, false], after: true });
 });
 
-test('BUG-52: a sleep in the farmhouse is the same sleep as in town: memories, length, waking, diary', async () => {
+test('BUG-305: with a farmhouse, in an old save where he had moved in too, he goes home to his own bed; the way lost, no sleep', async () => {
   const r = await scene(`
     state.knownNeeds = { sleep: true };
     farmState(); state.farm.home = 'farm'; state.farm.buildings.farmhouse = { stage: 'done' };
     farmSite = () => ({ id: 'east' }); farmBuildingRect = () => ({ x: 5, z: 5, hw: 2, hd: 2 });
     let sorted = 0; consolidateMemoriesOnSleep = async () => { sorted++; };
-    let there = false; farmGo = async () => there;
+    let there = false; const to = []; farmGo = async () => { to.push('farm'); return true; }; walkThere = async p => { to.push([p.x, p.z].join() === [TOWN_LOCATIONS.bed.x, TOWN_LOCATIONS.bed.z].join() ? 'his bed' : 'elsewhere'); return there; };
     state.health = 40;
     const lost = [await goToSleep(), sorted, state.health];
     there = true;
     const t0 = Date.now(), n = state.diaryEntries.length;
     const ok = await goToSleep();
-    return JSON.stringify({ lost, ok, sorted, min: Math.round((Date.now() - t0) / jobMinutesMs(1)), mood: state.moodTitle, wrote: state.diaryEntries.length - n, at: state.diaryEntries[0].location, health: state.health >= 98, rec: state.sleepRec, asleep: state.isSleeping });
+    return JSON.stringify({ to, lost, ok, sorted, min: Math.round((Date.now() - t0) / jobMinutesMs(1)), mood: state.moodTitle, wrote: state.diaryEntries.length - n, at: state.diaryEntries[0].location, health: state.health >= 98, rec: state.sleepRec, asleep: state.isSleeping });
   `);
-  assert.deepEqual(r, { lost: [false, 0, 40], ok: true, sorted: 1, min: 5, mood: 'Woke up rested in the farmhouse', wrote: 1, at: 'his farmhouse', health: true, rec: null, asleep: false });
+  assert.deepEqual(r, { to: ['his bed', 'his bed'], lost: [false, 0, 40], ok: true, sorted: 1, min: 5, mood: 'Woke up rested', wrote: 1, at: 'his bed', health: true, rec: null, asleep: false });
 });
 
 test('BUG-53: pointing somewhere waits until he is free, then he really goes; the newest place wins', async () => {

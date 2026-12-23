@@ -1,7 +1,7 @@
 # fix/solid-world8 (Solid world #10, 2026-12-23), from trial/eightythird
 
 ## The last count on part 1's final sha: how
-1. The checker is 50144421 (scripts/solid-*.cjs, solid-page.js, solid-page-out.js). If the trial has an older one: `mkdir /tmp/chk && git archive 50144421 scripts | tar x -C /tmp/chk && cp package.json /tmp/chk/` and run it from there. Never change it between two sides of a comparison: the first line of the output prints its version.
+1. The checker is dcf40575 (50144421 with the trial's new part joined; scripts/solid-*.cjs, solid-page.js, solid-page-out.js). If the trial has an older one: `mkdir /tmp/chk && git archive dcf40575 scripts | tar x -C /tmp/chk && cp package.json /tmp/chk/` and run it from there. Never change it between two sides of a comparison: the first line of the output prints its version.
 2. In a worktree of the final sha: npm ci, npm run build:site, copy _site away (a build under a running checker breaks it).
 3. Whole: `SITE=<copy> MAX=240 JOBS=3 TOP=40 LOG=1 NODE_PATH=$(npm root -g) node scripts/solid-check.cjs all out.json > out.log`, about 35 min with nothing beside it. "cut short by the clock" must say none; play a part that was cut again alone with MAX=900.
 4. `all` leaves out the parts named v, l and m. So also, MAX=900: v7,v10,v9,v5a,v5b,v6,v8,v1a,v1b,v2a,v2b,v3a,v3b,v3c,v4a,v4b,v4c,v4d,v11,v12,v13,v14,v15,v16,v17,v18,m5a,m5b,m6a,m6b,m7a,m7b,m7c and l1 to l17.

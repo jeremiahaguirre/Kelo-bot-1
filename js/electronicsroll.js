@@ -87,12 +87,12 @@ function lineRig(key, floor = 1, opts = {}) {
       return rig;
     }
 function lineRigSet(rig, p = rig.at) {
-      const q = lineRollAt(rig.key, p), up = rig.up * MV.stroke, L = rig.truck.userData.parts.pt_lift;
+      const q = lineRollAt(rig.key, p), up = rig.up * MV.stroke, L = rig.truck.userData.parts.pt_lift, o = rig.truck.parent === wsLift && wsLift ? wsLift.position : { x: 0, y: 0, z: 0 };
       rig.at = p;
-      rig.truck.position.set(q.heel.x, rig.y, q.heel.z); rig.truck.rotation.y = q.ry;
+      rig.truck.position.set(q.heel.x - o.x, rig.y - o.y, q.heel.z - o.z); rig.truck.rotation.y = q.ry;
       if (L) L.position.y = L.userData.home.y + up;
       if (!rig.on) return;
-      rig.machine.position.set(q.machine.x, rig.y + Math.max(0, up - MV.under) * WSH_U, q.machine.z); rig.machine.rotation.y = q.ry;
+      rig.machine.position.set(q.machine.x - o.x, rig.y - o.y + Math.max(0, up - MV.under) * WSH_U, q.machine.z - o.z); rig.machine.rotation.y = q.ry;
     }
 function lineRigDrop(rig) { [rig.truck, rig.machine].forEach(o => o && o.parent && o.parent.remove(o)); }
 // (the marks are his left and right as he stands behind it)
@@ -227,7 +227,10 @@ async function lineAlong(ctx, rig, at, key, leg, y) {
     }
 async function lineRide(ctx, rig, to) {
       if (to > 1) { await wsBuildUpperAhead(to); workshopShowFloor(to, true); }
-      await wsRideLift(to, [y => { indoorTrip.pos.y = y; rig.y = y - wsGroup.position.y; lineRigSet(rig); }]);
+      // (they hang on the platform for the ride)
+      const on = [rig.truck, rig.machine].filter(Boolean), hang = g => { on.forEach(o => g.add(o)); lineRigSet(rig); };
+      hang(wsLift);
+      try { await wsRideLift(to, [y => { indoorTrip.pos.y = y; rig.y = y - wsGroup.position.y; }]); } finally { rig.y = wsFloorY(to); hang(wsGroup); }
       workshopTrip.floor = to;
       await tripPause(1000);
     }

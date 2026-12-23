@@ -14,6 +14,8 @@ reset()
 # the machine's own width, depth to the front and to the back of its middle, height, with everything that sticks out (the GLBs' bounds)
 SIZE = {'pcbmill': (.704, .455, .435, 1.315), 'aoi': (1.004, .645, .635, 1.760), 'laser': (1.004, .410, .420, 1.215)}
 FLOOR, PLY, BT, BW, ROOM = .144, .012, .022, .045, .035
+# (the AOI's lid, 1.9 m up, stays on: he reaches 1.5 m. It has the room for the forks to lift the machine 3 cm and draw it out from under it)
+TOP = {'aoi': .085}
 ply = mat('ply', (.70, .45, .24), 0, .8); pine = mat('wood', (.58, .33, .12), 0, .8); steel = mat('steel', (.6, .64, .68), .9, .4); ink = mat('plasticDark', (.15, .16, .18), 0, .7)
 n = [0]
 def b(cx, cy, cz, sx, sy, sz, m, p, bev=.002):
@@ -37,7 +39,7 @@ def latch(p, x, y, z, axis):
     b(x, y, z, *s, steel, p, .002)
 for key, (w, f, k, h) in SIZE.items():
     g = empty('crate_' + key, 0, 0, 0)
-    x1 = w / 2 + ROOM; z1 = f + ROOM; z0 = -k - ROOM; top = FLOOR + h + ROOM; zc, dz = (z0 + z1) / 2, z1 - z0
+    x1 = w / 2 + ROOM; z1 = f + ROOM; z0 = -k - ROOM; top = FLOOR + h + TOP.get(key, ROOM); zc, dz = (z0 + z1) / 2, z1 - z0
     base = empty('base_' + key, 0, 0, 0, g); X = 2 * x1 + 2 * (PLY + BT); Z = dz + 2 * (PLY + BT)
     # the floor: runners, blocks, the ply it stands on; open from the side (x) and from the front
     for sz in (-1, 0, 1):

@@ -22,6 +22,8 @@ const LINE_POST_HOURS = 4, LINE_EMPTY_HOURS = 3;
 const LINE_UNDER = 0.1625 * WSH_U;      // its stand's side rails, what the tines bear on (smt_line.py stand)
 const LINE_CRATE_FLOOR = 0.144 * WSH_U;
 const LINE_PANELS = ['lid', 'front', 'side'];
+// (the AOI's lid stays on, 1.95 m up is over his reach: the machine comes out from under it)
+function linePanelsOff(key) { return key === 'aoi' ? 1 : 0; }
 const LINE_REACH = 0.62;                // from his middle to a panel in his hands
 const LINE_LANE = WORKSHOP_SITE.d / 2 + 4.2;
 const LINE_OUT = 4.5;                   // (it stops that far out from there first: the road's drive ends up to 1 u beside its line, and between the rails it has to be straight)
@@ -156,7 +158,7 @@ function lineCrateShow() {
         rt.box = new THREE.Box3().setFromObject(o);
         ['base', ...LINE_PANELS].forEach(n => { rt.parts[n] = o.getObjectByName(`${n}_${key}`); });
         LINE_PANELS.forEach(n => { const p = rt.parts[n]; p.userData.high = linePanelHigh(rt, n); scene.attach(p); g.attach(p); });
-        LINE_PANELS.slice(0, open).forEach((n, i) => { const p = rt.parts[n], at = lineLeanAt(rt, n, i); scene.attach(p); p.position.copy(at.pos); p.quaternion.copy(at.quat); g.attach(p); });
+        LINE_PANELS.slice(0, open).forEach((n, i) => { if (i < linePanelsOff(key)) return; const p = rt.parts[n], at = lineLeanAt(rt, n, i); scene.attach(p); p.position.copy(at.pos); p.quaternion.copy(at.quat); g.attach(p); });
         const b = rt.box, cx = (b.min.x + b.max.x) / 2, cz = (b.min.z + b.max.z) / 2 - 0.2;
         rt.obs = [obstacleBox(cx, cz, (b.max.x - b.min.x) / 2, (b.max.z - b.min.z) / 2 + 0.2, { footprint: true, placeR: -Infinity, poCrate: true })];
         addObstacle(rt.obs);
@@ -208,16 +210,16 @@ async function lineUncrate(key) {
       if (rt) await rt.promise;
       if (!rt || !rt.ready || lineCrateRt !== rt) return false;
       const b = rt.box, cx = (b.min.x + b.max.x) / 2, cz = (b.min.z + b.max.z) / 2;
-      const spot = { lid: { x: cx, z: b.max.z + 0.8, r: Math.PI }, front: { x: cx, z: b.max.z + 0.8, r: Math.PI }, side: { x: b.max.x + 0.8, z: cz, r: -Math.PI / 2 } };
+      const spot = { lid: { x: cx, z: b.max.z + 0.65, r: Math.PI }, front: { x: cx, z: b.max.z + 0.8, r: Math.PI }, side: { x: b.max.x + 0.8, z: cz, r: -Math.PI / 2 } };
       const word = { lid: 'lid', front: 'front', side: 'side' };
-      for (let i = c.open || 0; i < 3; i++) {
+      for (let i = Math.max(c.open || 0, linePanelsOff(key)); i < 3; i++) {
         const n = LINE_PANELS[i], p = rt.parts[n], at = spot[n];
-        lineSay(`Taking the ${word[n]} off the ${name}'s crate`, i ? null : 'Latches first, then the lid, the front and the side.');
+        lineSay(`Taking the ${word[n]} off the ${name}'s crate`, i > linePanelsOff(key) ? null : linePanelsOff(key) ? 'Latches first, then the front and the side. The lid stays on.' : 'Latches first, then the lid, the front and the side.');
         if (!(await lineWalk(at.x, at.z))) return false;
         await lineTurn(at.r);
         // the latches, then his hands to where he holds it
         const f = new THREE.Vector3(Math.sin(at.r), 0, Math.cos(at.r)), sd = new THREE.Vector3(f.z, 0, -f.x), hold = rt.parts[n === 'lid' ? 'front' : n], hw = (n === 'side' ? b.max.z - b.min.z : b.max.x - b.min.x) / 2;
-        const ly = n === 'lid' ? b.max.y - 0.09 * WSH_U : S.y + 1.0 * WSH_U, lw = Math.min(hw - 0.1, n === 'lid' ? hw - 0.2 : hw), face = hold.getWorldPosition(new THREE.Vector3());
+        const ly = n === 'lid' ? b.max.y - 0.09 * WSH_U : S.y + 1.0 * WSH_U, lw = Math.min(hw - 0.1, n === 'lid' ? hw - 0.2 : hw, 0.42 * WSH_U), face = hold.getWorldPosition(new THREE.Vector3());
         const L = side => new THREE.Vector3(face.x, ly, face.z).addScaledVector(sd, side * lw);
         let free = wshHands(() => wshPair(L(1), L(-1)));
         await keloTween(1300, () => {});
@@ -267,6 +269,14 @@ function lineTinesAt(v, load) {
       const y = load.getWorldPosition(new THREE.Vector3()).y, t = flLevelTilt(v);
       return { h: flMastForPoint(v, vehicleMeshes[v.id].userData.load, FL_ORIGIN, y + LINE_UNDER - LINE_TINE_GAP, t), t };
     }
+async function lineTake(v, load, onTouch) {
+      const u = vehicleMeshes[v.id].userData, face = load.getWorldPosition(new THREE.Vector3()).y + flUnder(load, v);
+      await flMastTo(v, () => { const t = flLevelTilt(v); return { h: Math.max(0, flMastForPoint(v, u.load, FL_ORIGIN, face, t)), t }; }, 400);
+      onTouch();
+      u.load.attach(load);
+      const h = u.carriage.position.y;
+      await flMastTo(v, () => ({ h: h + 0.05, t: flLevelTilt(v) }), 700);
+    }
 async function lineForkTrip(key) {
       const v = theForklift();
       if (!v || forkliftBusy || forkliftCharge(v) < 15) { if (v && !forkliftBusy) await forkliftToCharger(v, 'The forklift needs charging first'); return false; }
@@ -290,7 +300,8 @@ async function lineForkTrip(key) {
           try { await forkliftCreepTo(v, { ...pick, ry: C.ry }, 1.1, own); } finally { level(); }
           if (Math.hypot(v.x - pick.x, v.z - pick.z) > 0.15 || Math.abs(Math.atan2(Math.sin(v.rotY - C.ry), Math.cos(v.rotY - C.ry))) > 0.05) { lineSay(`The ${name} waits on the pad`, `I couldn't line the forklift up with the ${name}. I'll try again later.`); await forkliftGetOff(v); return false; }
           lineSay(`Lifting the ${name} off the crate's floor`);
-          await flTake(v, load, () => {
+          // (3 cm up and level, not more: the AOI's crate keeps its lid)
+          await lineTake(v, load, () => {
             state.poCrate = null; v.flCrate = lineWhat(key); v.flLine = key; v.flCrateBox = true; lineOnForksObj = load;
             rt.load = null; rt.is = `${key}:empty`; lineRecord().empty = { key, at: Date.now() };
             savePersistentBrainState();

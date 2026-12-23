@@ -499,10 +499,10 @@ const KELO_SKINS = [
       visor: { opacity: 0.06 }
     },
     idColor: '#ffb347',
-    shape: { ...KELO_SHAPE_CLASSIC, ears: 'none', antenna: false, mouth: false, cheeks: false,
+    shape: { ...KELO_SHAPE_CLASSIC, ears: 'none', antenna: false, cheeks: false,
       head: { kind: 'lathe', profile: skinBallHead(0.37, 0.02, 0.98), sx: 1.0, sz: 0.97 },
       face: { yc: 0.4, hy: 0.145, phi: 0.77 },
-      eyes: { y: 0.41, phi: 0.23, r: 0.046, lift: 0.027 },
+      eyes: { y: 0.41, phi: 0.23, r: 0.046, lift: 0.02, mouth: 0.75, mouthDy: 0.075 },
       torso: { kind: 'lathe', profile: [[0, -0.18], [0.262, -0.17], [0.285, -0.12], [0.282, 0.0], [0.27, 0.15], [0.265, 0.3], [0.258, 0.42], [0.232, 0.52], [0.17, 0.6], [0.1, 0.64], [0, 0.65]], sx: 1.07, sz: 0.92 },
       arm: { kind: 'capsule', shoulder: 0.107, upper: [0.112, 0.112], elbow: 0.096, fore: [0.112, 0.112] },
       leg: { kind: 'capsule', hip: 0.115, thigh: [0.122, 0.116], knee: 0.108, shin: [0.115, 0.118] },
@@ -808,7 +808,7 @@ const KELO_SKINS = [
         id: 'arctic_rescue', name: 'Snow Rescue', category: 'tech', priceCents: 249, currency: 'USD', rarity: 'rare',
         blurb: 'A mountain rescuer in a fat down jacket and a fur hood, with a flashing light and a first-aid pack.',
         palette: { shell: { color: 0xf8fafc, roughness: 0.28 }, cream: { color: 0xf97316, roughness: 0.38 }, cover: { color: 0x1e293b }, eye: { color: 0x38bdf8 }, eyeGlow: { color: 0x38bdf8 }, led: { color: 0xf97316 } },
-        shape: _shape({ kind: 'lathe', profile: skinBallHead(0.31, 0.04, 0.96), sx: 1.04, sz: 1.0 }, { ...KELO_SHAPE_CLASSIC.torso, sx: 1.24, sz: 1.05 }, { kind: 'capsule', shoulder: 0.118, upper: [0.116, 0.108], elbow: 0.088, fore: [0.1, 0.1] }, KELO_SHAPE_CLASSIC.leg, { kind: 'box', w: 0.17, h: 0.11, l: 0.28, toe: 0.06, sole: 0.04 }, { ears: 'none', antenna: false, face: { yc: 0.27, hy: 0.18, phi: 0.92 }, eyes: { y: 0.285, phi: 0.34, r: 0.058, lift: 0.02, mouthDy: 0.115 } }),
+        shape: _shape({ kind: 'lathe', profile: skinBallHead(0.31, 0.04, 0.96), sx: 1.04, sz: 1.0 }, { ...KELO_SHAPE_CLASSIC.torso, sx: 1.24, sz: 1.05 }, { kind: 'capsule', shoulder: 0.118, upper: [0.116, 0.108], elbow: 0.088, fore: [0.1, 0.1] }, KELO_SHAPE_CLASSIC.leg, { kind: 'box', w: 0.17, h: 0.11, l: 0.28, toe: 0.06, sole: 0.04 }, { ears: 'none', antenna: false, face: { yc: 0.27, hy: 0.18, phi: 0.92 }, eyes: { y: 0.285, phi: 0.34, r: 0.058, lift: 0.02, mouthDy: 0.115, cheek: 0.8, cheekOut: 0.05 } }),
         model: true, hood: [1.24, 1.12, 1.42], under: ['dress'],
         stuff() { const plain = (c, r = 0.6, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
           return { orange: plain(0xf26a1b, 0.62), red: plain(0xd3202a, 0.5), grey: plain(0x3c4654, 0.75), yellow: plain(0xf5c431, 0.6), fur: plain(0xcdb591, 1), lens: new THREE.MeshPhysicalMaterial({ color: 0xff8a2a, metalness: 0.5, roughness: 0.12, clearcoat: 1 }), glowglass: skinGlow(0xff8a1f, 1) }; },
@@ -956,7 +956,8 @@ const KELO_SKINS = [
         // air bubbles from the valve at his chin
         update(R) {
           const t = skinNow(), P = R.parts; if (!P) return;
-          for (let i = 0; i < 3; i++) { const p = P['bub' + i], h = p.userData.home, u = (t * 0.38 + i * 0.37) % 1; p.position.set(h.x - 0.05 * u + 0.02 * Math.sin(u * 14 + i * 2), h.y + 0.62 * u, h.z + 0.05 * u); p.scale.setScalar(Math.min(1, u * 6) * (0.6 + 0.6 * u) * (u > 0.93 ? (1 - u) / 0.07 : 1) + 0.001); }
+          // (three small ones every six seconds, one after the other, and then none: a single one hanging there looked like a fault)
+          for (let i = 0; i < 3; i++) { const p = P['bub' + i], h = p.userData.home, u = (t % 6 - i * 0.28) / 1.9; p.visible = u > 0 && u < 1; if (!p.visible) continue; p.position.set(h.x - 0.05 * u + 0.018 * Math.sin(u * 14 + i * 2), h.y + 0.62 * u, h.z + 0.05 * u); p.scale.setScalar(Math.min(1, u * 8) * (0.75 + 0.35 * u) * (u > 0.93 ? (1 - u) / 0.07 : 1) + 0.001); }
         }
       },
       // 10. Sunflower
@@ -1018,7 +1019,7 @@ const KELO_SKINS = [
         id: 'hollywood_noir', name: 'Detective', category: 'la', priceCents: 399, currency: 'USD', rarity: 'epic',
         blurb: 'A detective in a belted trench coat and a tilted hat, with a monocle and a big magnifying glass.',
         palette: { shell: { color: 0x2c3444, metalness: 0.35, roughness: 0.32 }, cream: { color: 0xf8fafc, roughness: 0.28 }, cover: { color: 0x020617 }, eye: { color: 0xe2e8f0 }, eyeGlow: { color: 0xf8fafc }, led: { color: 0xcbd5e1 } },
-        shape: _shape(KELO_SHAPE_CLASSIC.head, { ...KELO_SHAPE_CLASSIC.torso, sx: 1.12, sz: 0.96 }, { kind: 'capsule', shoulder: 0.102, upper: [0.094, 0.086], elbow: 0.08, fore: [0.084, 0.088] }, KELO_SHAPE_CLASSIC.leg, KELO_SHAPE_CLASSIC.boot, { ears: 'none', antenna: false }),
+        shape: _shape(KELO_SHAPE_CLASSIC.head, { ...KELO_SHAPE_CLASSIC.torso, sx: 1.12, sz: 0.96 }, { kind: 'capsule', shoulder: 0.102, upper: [0.094, 0.086], elbow: 0.08, fore: [0.084, 0.088] }, KELO_SHAPE_CLASSIC.leg, KELO_SHAPE_CLASSIC.boot, { ears: 'none', antenna: false, mouth: false }),
         model: true, hood: [1, 1, 1.04], under: ['dress'],
         stuff() { const plain = (c, r = 0.6, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
           return { coat: skinStuff('canvas', 0xb08d5c), coatcloth: skinStuff('canvas', 0xb08d5c, { side: THREE.DoubleSide }), felt: skinStuff('wool', 0x4a3a2c), trousers: plain(0x3a3d45, 0.8), leather: plain(0x5a341c, 0.5), gold: plain(0xe0b04a, 0.26, 0.9), red: new THREE.MeshStandardMaterial({ color: 0xb01c24, roughness: 0.5, side: THREE.DoubleSide }), polish: plain(0x17110d, 0.22),
@@ -1034,7 +1035,7 @@ const KELO_SKINS = [
         id: 'pacific_surfer', name: 'Surfer', category: 'la', priceCents: 299, currency: 'USD', rarity: 'rare',
         blurb: 'A surfer with sun-bleached hair, flowered shorts and sandals, and a surfboard on his back.',
         palette: { shell: { color: 0x17b6cf, roughness: 0.3 }, cream: { color: 0xf6ead0, roughness: 0.5, clearcoat: 0.2 }, cover: { color: 0x1c4560, metalness: 0.05, roughness: 0.6 }, joint: { color: 0x26343f }, rubber: { color: 0x20262c }, seam: { color: 0x0d4e5c }, frame: { color: 0xc9d2d8, metalness: 0.7, roughness: 0.35 }, glass: { color: 0x07141c }, eye: { color: 0xfef0a0 }, eyeGlow: { color: 0xfde047 }, led: { color: 0x22d3ee } },
-        shape: _shape({ ...KELO_SHAPE_CLASSIC.head, sx: 1.08 }, KELO_SHAPE_CLASSIC.torso, { kind: 'capsule', shoulder: 0.09, upper: [0.082, 0.07], elbow: 0.056, fore: [0.064, 0.05] }, { kind: 'capsule', hip: 0.112, thigh: [0.125, 0.14], knee: 0.076, shin: [0.084, 0.07] }, { kind: 'box', w: 0.09, h: 0.09, l: 0.17, toe: 0.04, sole: 0.03 }, { ears: 'none', antenna: false, face: { yc: 0.265, hy: 0.2, phi: 1.1 }, eyes: { y: 0.285, phi: 0.36, r: 0.056 } }),
+        shape: _shape({ ...KELO_SHAPE_CLASSIC.head, sx: 1.08 }, KELO_SHAPE_CLASSIC.torso, { kind: 'capsule', shoulder: 0.09, upper: [0.082, 0.07], elbow: 0.056, fore: [0.064, 0.05] }, { kind: 'capsule', hip: 0.112, thigh: [0.125, 0.14], knee: 0.076, shin: [0.084, 0.07] }, { kind: 'box', w: 0.09, h: 0.09, l: 0.17, toe: 0.04, sole: 0.03 }, { ears: 'none', antenna: false, face: { yc: 0.265, hy: 0.2, phi: 1.1 }, eyes: { y: 0.285, phi: 0.36, r: 0.056, cheek: 0.8, cheekOut: 0.05 } }),
         view: { yaw: 0.5, elev: 0.05 },
         model: true, under: ['dress'],
         stuff() {
@@ -1043,7 +1044,7 @@ const KELO_SKINS = [
           const board = skinTexture('surf-board', 256, 1024, (g, W, r) => { const G = g.createLinearGradient(0, 0, 0, 1024); [[0, '#ff4f8a'], [0.32, '#ff7a4a'], [0.55, '#ffc24a'], [0.72, '#ffe9b0'], [1, '#fff6e0']].forEach(([a, c]) => G.addColorStop(a, c)); g.fillStyle = G; g.fillRect(0, 0, W, 1024); for (let i = 0; i < 5; i++) { g.strokeStyle = ['#0e7d95', '#17b6cf', '#7fe0ea', '#17b6cf', '#0e7d95'][i]; g.lineWidth = 15; g.beginPath(); for (let x = -10; x <= W + 10; x += 8) g.lineTo(x, 800 + i * 20 + Math.sin(x / 26) * 14 - x * 0.25); g.stroke(); } flower(g, 88, 300, 62, '#ffffff', 0.3); flower(g, 172, 420, 48, '#fff0f4', 1); flower(g, 90, 520, 36, '#ffffff', 2); g.fillStyle = '#8a5a34'; g.fillRect(W / 2 - 3, 0, 6, 1024); });
           const plain = (color, roughness, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
           return { vest: plain(0x1376b8, 0.55), coral: plain(0xf0563f, 0.5), sun: plain(0xffcf3a, 0.45), string: plain(0xfaf3e2, 0.8), shellwhite: plain(0xfffaf0, 0.3), hair: plain(0xf2cf73, 0.62), mirror: new THREE.MeshPhysicalMaterial({ color: 0xff8a3a, metalness: 0.8, roughness: 0.08, clearcoat: 1 }),
-            shorts: Object.assign(skinStuff('cotton', 0xffffff), { map: shorts }), boardart: new THREE.MeshPhysicalMaterial({ map: board, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.05, side: THREE.DoubleSide }) };
+            shorts: Object.assign(skinStuff('cotton', 0xffffff), { map: shorts }), boardart: new THREE.MeshPhysicalMaterial({ map: board, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.05 }) };
         },
         // his board swings a little with his step, and slides up out of the way of a seat
         update(R) {
@@ -1190,7 +1191,7 @@ const KELO_SKINS = [
         id: 'nebula_violet', name: 'Wizard', category: 'cosmic', priceCents: 349, currency: 'USD', rarity: 'epic',
         blurb: 'An old wizard in a starry robe and a bent hat, with a long white beard and a crystal staff.',
         palette: { shell: { color: 0x6d28d9, metalness: 0.6, roughness: 0.26 }, cream: { color: 0xe9d5ff, roughness: 0.35 }, cover: { color: 0x2e1065 }, eye: { color: 0xf9a8d4 }, eyeGlow: { color: 0xf472b6 }, led: { color: 0xa78bfa } },
-        shape: _shape(KELO_SHAPE_CLASSIC.head, { ...KELO_SHAPE_CLASSIC.torso, sx: 1.1, sz: 0.93 }, { kind: 'capsule', shoulder: 0.1, upper: [0.09, 0.088], elbow: 0.084, fore: [0.12, 0.15] }, KELO_SHAPE_CLASSIC.leg, KELO_SHAPE_CLASSIC.boot, { ears: 'none', antenna: false }),
+        shape: _shape(KELO_SHAPE_CLASSIC.head, { ...KELO_SHAPE_CLASSIC.torso, sx: 1.1, sz: 0.93 }, { kind: 'capsule', shoulder: 0.1, upper: [0.09, 0.088], elbow: 0.084, fore: [0.12, 0.15] }, KELO_SHAPE_CLASSIC.leg, KELO_SHAPE_CLASSIC.boot, { ears: 'none', antenna: false, mouth: false }),
         model: true, wide: true, hood: [1.02, 1, 1.08], under: ['dress'],
         stuff() { const plain = (c, r = 0.6, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
           return { robe: plain(0x4a1f9e, 0.72), robecloth: skinStuff('wool', 0x4a1f9e, { side: THREE.DoubleSide }), purple: plain(0x2e1065, 0.6), gold: plain(0xe8b84a, 0.28, 0.85), white: plain(0xf4f1ea, 0.85), wood: plain(0x5b3a20, 0.8), led: skinGlow(0xfde58a, 1), pink: skinGlow(0xff6ad0, 1), green: skinGlow(0x5ef08a, 1) }; },

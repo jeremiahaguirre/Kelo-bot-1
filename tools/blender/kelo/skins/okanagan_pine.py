@@ -3,8 +3,8 @@ import os, sys; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(
 from clothes import *
 C, SX, SZ = CHEST, 1.0, 0.84; X90 = RX(PI / 2)
 put('body', 'khaki', [shell(C, 0.02, 0.615, SX, SZ, 0.007, 0.006, 21, rows=13, rings=((0.07, 0.03, 0.01),))]); put('body', 'pine', lathe(PELVIS, 32, 1.09, 0.88)); neck0(); shoulders(0.098, 'khaki', None, r0=0.105); put('body', 'leather', belt(C, SX, SZ, 0.05, 0.046, 0.014, 0.012)); put('body', 'gold', buckle(0.066, 0.056, facing(*on(C, SX, SZ, 0.05, 0, 0.027))))
-put('body', 'khaki', strap(C, SX, SZ, [(0.08, 0), (0.3, 0), (0.55, 0)], 0.034, 0.005, 0.009)); put('body', 'joint', [lathe([(0.01, -0.003), (0.01, 0.004), (0, 0.006)], 10, sub=1, M=facing(*on(C, SX, SZ, y, 0, 0.015)) @ X90) for y in (0.14, 0.22, 0.3, 0.38)])
-for s in (1, -1): put('body', 'khaki', pocket(0.105, 0.105, 0.013, facing(*on(C, SX, SZ, 0.4, s * 0.62, 0.01), s * -0.1))); put('body', 'leather', strap(C, SX, SZ, [(0.12, s * 1.2), (0.3, s * 1.08), (0.46, s * 1.0), (0.58, s * 1.25), (0.605, s * 1.9), (0.5, s * 2.5)], 0.05, 0.012, 0.014, 5))
+put('body', 'khaki', strap(C, SX, SZ, [(0.08, 0), (0.25, 0), (0.43, 0)], 0.034, 0.005, 0.009)); put('body', 'joint', [lathe([(0.01, -0.003), (0.01, 0.004), (0, 0.006)], 10, sub=1, M=facing(*on(C, SX, SZ, y, 0, 0.015)) @ X90) for y in (0.14, 0.22, 0.3, 0.38)])
+for s in (1, -1): put('body', 'khaki', pocket(0.105, 0.105, 0.013, facing(*on(C, SX, SZ, 0.4, s * 0.62, 0.01), s * -0.1))); put('body', 'leather', strap(C, SX, SZ, [(0.05, s * 1.24), (0.16, s * 1.17), (0.3, s * 1.08), (0.46, s * 1.0), (0.58, s * 1.25), (0.605, s * 1.9), (0.5, s * 2.5)], 0.05, 0.012, 0.014, 5))
 put('body', 'gold', [plate(star(0.047, 0.024, 6), 0.014, 0.003, 1, facing(*on(C, SX, SZ, 0.42, 0.62, 0.026))), torus(0.026, 0.005, 20, 5, M=facing(*on(C, SX, SZ, 0.42, 0.62, 0.033)) @ X90)])
 put('body', 'pine', [torus(0.122, 0.036, 34, 8, 1.06, 0.98, T(0, 0.625, 0.005) @ RX(0.12)), ball(0.036, 12, 8, 1, 1, 1, T(0, 0.585, 0.155))] + [thick(grid(3, 6, lambda u, v: ((u - 0.5) * (0.03 + 0.07 * v) + s * 0.055 * v, 0.585 - 0.15 * v, 0.175 + 0.045 * v - 0.02 * v * v)), 0.012, 0) for s in (1, -1)])
 # binoculars on his chest

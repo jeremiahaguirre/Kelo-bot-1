@@ -45,6 +45,6 @@ both('Knee', 'leather', lathe([(0.04, -0.28), (0.1, -0.28), (0.102, -0.292), (0.
 boots(0.112, 0.125, 0.19, 0.05, 0.17, 0.085, 'leather', sole='lead', trim=None); both('Foot', 'joint', ball(0.062, 18, 10)); W = lambda t: 0.112 * max(0, 1 - abs(2 * t - 1) ** 5) ** (1 / 2.6) * (0.74 + 0.26 * smooth(0.36, 0.7, t))
 both('Foot', 'brass', [weld(grid(16, 7, lambda u, v: (math.copysign(abs(cos(PI * u)) ** 0.62, cos(PI * u)) * (W(0.72 + 0.28 * v) + 0.007), 0.026 + abs(sin(PI * u)) ** 0.7 * (0.074 * max(0, 1 - (0.44 + 0.56 * v) ** 9) ** (1 / 3) + 0.006), -0.14 + 0.38 * (0.72 + 0.28 * v) + 0.006), False, T(0.004, -ANKLE, 0)))] + [cyl(0.011, 0.011, 0.02, 8, 0.002, T(0.004 + x, -ANKLE + 0.09, 0.13)) for x in ()])
 both('Foot', 'cover', tube([(0.1, 0.03, 0.03), (0.09, 0.085, 0.045), (0.0, 0.13, 0.055), (-0.085, 0.085, 0.045), (-0.092, 0.03, 0.03)], 0.013, 6, 4, 1.4, M=T(0.004, -ANKLE, 0)))
-for i in range(3): node('bub%d' % i, 'head', (-0.24, 0.13, 0.24)); put('bub%d' % i, 'bubble', ball((0.03, 0.022, 0.026)[i], 12, 8))
+for i in range(3): node('bub%d' % i, 'head', (-0.24, 0.13, 0.24)); put('bub%d' % i, 'bubble', ball((0.017, 0.012, 0.0145)[i], 16, 10))
 dress(keep=('suit',), sz=0.86)
 save('lake_emerald', real=('suit', 'copper'), clear=('bubble',))

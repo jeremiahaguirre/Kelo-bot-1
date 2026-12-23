@@ -379,7 +379,7 @@ function keloSkinPutOn(file, skin, M, joints, R) {
           geometry.userData.sized = true;
         }
         const mesh = keloMesh(geometry, m, { shadow: shadow === undefined ? !KELO_MODEL_NO_SHADOW.has(slot) && !m.isMeshBasicMaterial : shadow });
-        mesh.name = 'keloModel';
+        mesh.name = 'keloModel'; mesh.userData.slot = slot;
         const far = keloSkinFarOf(geometry); if (far) R.fars.push([mesh, geometry, far]);
         on.add(mesh);
       });

@@ -2,10 +2,6 @@
 # Same space, same rules as skinlib.py. Every edge of a shell is turned in under itself, so it lies on what is under it.
 import random
 from skinlib import *
-def outward(o):      # an open shape has no inside for Blender to find: its faces are turned away from its middle
-    P = o.data.polygons; c = sum((p.center for p in P), Vector()) / len(P)
-    if sum((p.center - c).dot(p.normal) * p.area for p in P) < 0: o.data.flip_normals()
-    return o
 def folds(seed, n=5, m=(1, 4), f=(8, 24)):      # a soft uneven surface: -1..1 at angle a, height y
     R = random.Random(seed); W = [(R.randint(*m) * R.choice((1, -1)), R.uniform(*f), R.uniform(0, 6.28), R.uniform(0.5, 1)) for _ in range(n)]
     return lambda a, y: sum(k * sin(i * a + g * y + p) for i, g, p, k in W) / n * 1.4
@@ -57,6 +53,12 @@ def fur(prof, sx, sz, y, n, L, w, seed=1, tilt=0.5, a0=0, a1=2 * PI, M=None):   
         a = a0 + (a1 - a0) * (i + R.uniform(-0.3, 0.3)) / n; p, q = on(prof, sx, sz, y + R.uniform(-1, 1) * w * 0.5, a, -0.004); l = L * R.uniform(0.75, 1.2); d = (q + Vector((0, tilt * R.uniform(0.2, 1.6), 0))).normalized()
         out.append(tube([p, p + d * l * 0.55, p + d * l + Vector((0, -l * 0.25, 0))], lambda v: w * (1 - v) ** 0.7, 5, 2, 0.8, M))
     return out
+def snug(L, base, prof, sx, sz):      # something laid on a turned shape, moved in or out so that it lies on the real surface under it, folds and all
+    f = cling(*base)
+    for o in L:
+        for v in o.data.vertices:
+            a = math.atan2(v.co.x, v.co.z); r = r_at(prof, v.co.y) / math.sqrt((sin(a) / sx) ** 2 + (cos(a) / sz) ** 2); p = f(v.co.y, a)[0]; k = math.hypot(p.x, p.z) - r; v.co.x += sin(a) * k; v.co.z += cos(a) * k
+    return L
 def coin(r, d=0.02, seg=22): return lathe([(r * 0.98, -d), (r, -0.002), (r * 0.9, 0.003), (r * 0.88, -0.003), (0, -0.003)], seg, sub=1, M=RX(PI / 2))      # a round badge, d deep, for flatlay: its picture (disc r * 0.9) lies in it at 0
 def cap(r, down=0.68, seg=20, n=10, sx=1, sz=1): e = math.acos(-down); return outward(lathe([(r * sin(e * i / n), r * cos(e * i / n)) for i in range(n, -1, -1)], seg, sx, sz, 1))      # the ball of a joint without the part inside the limb
 def laid(prof, sx, sz, A, B, lift=0.01, nu=4, sub=3, tuck=0.012, puff=0.0):      # a piece of cloth or leather between two lines of (y, phi) stations on a turned shape: a lapel, a yoke, a bib. Its edges are turned in
@@ -86,7 +88,7 @@ def dress(prof=CHEST, sx=1, sz=0.84, keep=(), lift=0.012, arms=(), back=False, a
 HX0, HZ0 = 1.1, 0.98
 def face0(rim='cream', skin='shell', phones=None):      # Classic's own head and face, for the skins that wear a hat over them
     put('head', skin, lathe(SKULL, 40, HX0, HZ0)); put('head', rim, patch(SKULL, HX0, HZ0, 0.275, 0.215, 1.12, lift=0.006, narrow=0.25, n=18, m=14)); put('head', 'glass', patch(SKULL, HX0, HZ0, 0.275, 0.185, 0.99, lift=0.0095, narrow=0.25, n=18, m=14))
-def neck0(slot='joint'): put('head', 'rubber', lathe([(0, -0.09), (0.112, -0.082), (0.09, -0.05), (0.078, -0.03), (0.078, 0.03), (0, 0.035)], 22, sub=1)); put('body', 'rubber', lathe([(0, 0.555), (0.215, 0.57), (0.11, 0.61), (0.079, 0.64), (0.079, 0.77), (0, 0.772)], 24, sub=1)); put('body', slot, [torus(0.079, 0.012, 24, 6, M=T(0, y, 0)) for y in (0.665, 0.7)])
+def neck0(slot='joint'): put('head', 'rubber', lathe([(0, -0.09), (0.112, -0.082), (0.09, -0.05), (0.078, -0.03), (0.078, 0.03), (0, 0.035)], 22, sub=1)); put('body', 'rubber', lathe([(0, 0.545), (0.14, 0.555), (0.1, 0.61), (0.079, 0.64), (0.079, 0.77), (0, 0.772)], 24, 1.0, 0.92, 1)); put('body', slot, [torus(0.079, 0.012, 24, 6, M=T(0, y, 0)) for y in (0.665, 0.7)])      # (its foot stays inside every chest)
 def flared(prof, folds_, amp, seg=36, sx=1, sz=1, M=None, y0=None, y1=None):      # a turned shape whose lower edge waves: a bell sleeve, a hem
     y0 = prof[0][1] if y0 is None else y0; y1 = prof[-1][1] if y1 is None else y1; o = lathe(prof, seg, sx, sz, 1)
     for v in o.data.vertices:

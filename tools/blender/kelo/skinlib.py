@@ -279,6 +279,8 @@ def save(name, real=(), out=None, clear=()):      # clear: slots one sees throug
     for k, o in M.items():
         if seen[k]: o['keep'] = 1      # (feathers and flames are seen from both sides)
     M = bury(M, clear); shade(M)
+    for (n, slot), o in M.items():      # (the big faces decide the shine at a rounded edge: a flat side stays flat right up to it)
+        if n not in cloths and slot not in LIT: mod(o, 'WEIGHTED_NORMAL', weight=50, keep_sharp=True)
     conv = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1))); objs, mats = {}, {}
     def empty(n):
         if n in objs: return objs[n]
@@ -376,9 +378,16 @@ def trunk(chest=CHEST, sx=1.0, sz=0.82, pelvis=PELVIS, slot='shell', hips='cover
     for y in seams: put('body', 'seam', torus(r_at(chest, y) + 0.001, 0.0045, 44, 4, sx, sz, T(0, y, 0)))
     if neck: put('body', 'rubber', lathe([(0, 0.58), (0.09, 0.6), (0.078, 0.65), (0.076, 0.75), (0, 0.76)], 22, sub=1)); put('body', 'joint', [torus(0.079, 0.013, 24, 6, M=T(0, y, 0)) for y in (0.64, 0.67, 0.7)])
 def patch(prof, sx, sz, yc, hy, phi, d=0.012, lift=0.006, narrow=0.2, n=18, m=14):      # a rounded panel lying on a turned shape, its rim turned in
+    # (rings round its middle, on the rounded profile the shape is turned from: on the straight one the rim wandered in and out of the shape and looked torn)
+    R = spline([(r, y, 0) for r, y in prof], 4); R = [(q.x, q.y) for q in R]; ring = [0, 0.3, 0.55, 0.76, 0.9, 0.97, 1.0]; seg = max(44, 2 * (n + m)); over = 1 + 0.35 * d / hy
     def f(u, v):
-        a, b = u * 2 - 1, v * 2 - 1; x, y = a * math.sqrt(1 - b * b / 2), b * math.sqrt(1 - a * a / 2); k = max(abs(a), abs(b)); p, q = on(prof, sx, sz, yc + y * hy, x * phi * (1 - narrow + narrow * y), lift if k < 0.999 else lift - d); return p
-    return weld(grid(n, m, f))
+        j = round(v * (len(ring))); k = ring[j] if j < len(ring) else over; a = u * 2 * PI; x, y = k * sin(a), k * cos(a)
+        return on(R, sx, sz, yc + y * hy, x * phi * (1 - narrow + narrow * y), lift if j < len(ring) else lift - d)[0]
+    return outward(weld(grid(seg, len(ring), f, True)))
+def outward(o):      # an open shape has no inside for Blender to find: its faces are turned away from its middle
+    P = o.data.polygons; c = sum((p.center for p in P), Vector()) / len(P)
+    if sum((p.center - c).dot(p.normal) * p.area for p in P) < 0: o.data.flip_normals()
+    return o
 # --- small things several skins wear --------
 def rivets(prof, sx, sz, y, n, r=0.013, a0=0, a1=2 * PI, k=8):      # a row of round heads on a turned shape
     out = []

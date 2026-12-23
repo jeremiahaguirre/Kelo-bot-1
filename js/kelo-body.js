@@ -342,6 +342,32 @@ function keloOnSurface(r, y, phi, sx, sz, lift = 0) {
       return { p, n };
     }
 
+// The curve a skin file's head is turned from (tools/blender/kelo/skinlib.py lathe): the same points, rounded
+const _keloRound = new WeakMap();
+function keloRoundProfile(P) {
+      if (_keloRound.has(P)) return _keloRound.get(P);
+      const out = [], n = P.length;
+      for (let i = 0; i < n - 1; i++) {
+        const a = P[Math.max(0, i - 1)], b = P[i], c = P[i + 1], d = P[Math.min(n - 1, i + 2)];
+        for (let k = 0; k < 6; k++) { const t = k / 6; out.push([0, 1].map(j => 0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t ** 3))); }
+      }
+      out.push(P[n - 1]); _keloRound.set(P, out); return out;
+    }
+// Lay a flat face part (eye, mouth, cheek) on his round head: at = { p, n }, where its middle is and the way it faces; every
+// corner keeps its place seen from there and goes `lift` off the head. turn(x, y): the part's own corner as it sits at `at`
+function keloLayOnHead(geo, profile, sx, sz, at, lift, turn) {
+      const P = geo.attributes.position, R = keloRoundProfile(profile), Y = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3().crossVectors(Y, at.n).normalize(), v = new THREE.Vector3();
+      const phi0 = Math.atan2(at.n.x * sx, at.n.z * sz);
+      for (let i = 0; i < P.count; i++) {
+        const [x, y] = turn ? turn(P.getX(i), P.getY(i)) : [P.getX(i), P.getY(i)], h = at.p.y + y, r = Math.max(0.02, keloProfileR(R, h));
+        const off = phi => { const q = keloOnSurface(r, h, phi, sx, sz, lift); v.copy(q.p).sub(at.p); return v.dot(X) - x; };
+        let a = phi0, b = phi0 + (x < 0 ? -0.1 : 0.1), fa = off(a), fb = off(b);
+        for (let k = 0; k < 6 && Math.abs(fb) > 1e-5 && fb !== fa; k++) { const c = Math.max(-1.5, Math.min(1.5, b - fb * (b - a) / (fb - fa))); a = b; fa = fb; b = c; fb = off(b); }
+        P.setZ(i, P.getZ(i) + v.dot(at.n));
+      }
+      P.needsUpdate = true; geo.computeBoundingSphere(); geo.computeBoundingBox(); return geo;
+    }
+
 // Stick a part on a surface, facing out along n
 function keloStick(obj, parent, p, n) {
       obj.position.copy(p);
@@ -373,7 +399,7 @@ const KELO_SHAPE_CLASSIC = {
   pack: { w: 0.28, h: 0.3, d: 0.1 },
   head: { kind: 'lathe', profile: [[0, 0.0], [0.12, 0.01], [0.215, 0.05], [0.278, 0.12], [0.303, 0.21], [0.31, 0.3], [0.302, 0.39], [0.272, 0.47], [0.215, 0.545], [0.125, 0.598], [0, 0.615]], sx: 1.1, sz: 0.98 },
   face: { yc: 0.275, hy: 0.215, phi: 1.12 },
-  eyes: { y: 0.3, phi: 0.37, r: 0.058 },
+  eyes: { y: 0.3, phi: 0.37, r: 0.058, cheek: 0.8, cheekOut: 0.08 },   // (cheekOut: how much further round than the eye; wholly on the screen, not half over its rim)
   ears: 'phones',
   arm: { kind: 'capsule', shoulder: 0.088, upper: [0.07, 0.058], elbow: 0.056, fore: [0.064, 0.05] },
   leg: { kind: 'capsule', hip: 0.095, thigh: [0.1, 0.082], knee: 0.075, shin: [0.085, 0.07] },
@@ -581,28 +607,33 @@ function buildKelo1Character3D(opts = {}) {
 
       // Big glowing eyes: an open oval with a sparkle, and a "^" arc for when he is happy
       const E = S.eyes, er = E.r || 0.058;
-      const eyeOval = new THREE.CircleGeometry(er, 24);
-      const eyeHalo = new THREE.CircleGeometry(er * 1.45, 24);
+      const eyeOval = new THREE.RingGeometry(0, er, 24, 3);
+      const eyeHalo = new THREE.RingGeometry(0, er * 1.45, 24, 3);
       const eyeArc = new THREE.TorusGeometry(er * 0.83, er * 0.24, 6, 16, Math.PI);
       const sparkle = new THREE.CircleGeometry(er * 0.28, 10);
       const eyeLift = E.lift || (Hd.kind === 'box' ? 0.016 : 0.011);
+      // (they lie on the round of his head: flat, they stood off it as discs, seen from the side. E.flat: a flat window or lens)
+      const onHead = Hd.kind !== 'box' && !E.flat, faceLift = E.faceLift === undefined ? eyeLift : E.faceLift;
+      const lay = (geo, at, lift, turn) => (onHead ? keloLayOnHead(geo.clone(), Hd.profile, HSX, HSZ, at, lift, turn) : geo);
       const makeEye = s => {
+        const at = Hd.kind === 'box'
+          ? { p: new THREE.Vector3(s * (E.x || 0.11), E.y, Hd.d / 2 + eyeLift), n: new THREE.Vector3(0, 0, 1) }
+          : keloOnSurface(keloProfileR(onHead ? keloRoundProfile(Hd.profile) : Hd.profile, E.y), E.y, s * E.phi, HSX, HSZ, eyeLift);
+        const c = Math.cos(s * (E.tilt || 0)), n = Math.sin(s * (E.tilt || 0)), kx = E.sx || 1, ky = E.sy || 1;
+        const bent = (geo, dx = 0, dy = 0) => lay(geo, at, eyeLift, (x, y) => { x = (x + dx) * kx; y = (y + dy) * ky; return [x * c - y * n, x * n + y * c]; });
         const eye = new THREE.Group();
         const open = new THREE.Group();
-        const halo = new THREE.Mesh(eyeHalo, M.eyeGlow);
+        const halo = new THREE.Mesh(bent(eyeHalo), M.eyeGlow);
         halo.position.z = -0.001;
-        open.add(halo, new THREE.Mesh(eyeOval, M.eye));
-        const sp = new THREE.Mesh(sparkle, M.shine);
+        open.add(halo, new THREE.Mesh(bent(eyeOval), M.eye));
+        const sp = new THREE.Mesh(bent(sparkle, -er * 0.31, er * 0.45), M.shine);
         sp.position.set(-er * 0.31, er * 0.45, 0.002);
         open.add(sp);
-        const arc = new THREE.Mesh(eyeArc, M.eye);
+        const arc = new THREE.Mesh(bent(eyeArc, 0, -er * 0.35), M.eye);
         arc.position.y = -er * 0.35;
         arc.visible = false;
         eye.add(open, arc);
         eye.userData = { open, arc, sparkle: sp, side: s };
-        const at = Hd.kind === 'box'
-          ? { p: new THREE.Vector3(s * (E.x || 0.11), E.y, Hd.d / 2 + eyeLift), n: new THREE.Vector3(0, 0, 1) }
-          : keloOnSurface(keloProfileR(Hd.profile, E.y), E.y, s * E.phi, HSX, HSZ, eyeLift);
         keloStick(eye, keloHead, at.p, at.n);
         // almond or tilted eyes: the eye group is squashed and turned (the face code animates the open eye inside it)
         if (E.sx || E.sy || E.tilt) { eye.rotateZ(s * (E.tilt || 0)); eye.scale.set(E.sx || 1, E.sy || 1, 1); }
@@ -612,20 +643,21 @@ function buildKelo1Character3D(opts = {}) {
       keloRightEye = makeEye(1);
       if (E.one) keloRightEye.visible = false;   // (a skin with a single eye: eyes.phi 0)
       // A small smile under the eyes (flipped into a frown when he is sad)
-      keloMouth = new THREE.Mesh(new THREE.TorusGeometry(0.04 * (E.mouth || 1), 0.009 * (E.mouth || 1), 5, 14, Math.PI), M.eye);
+      const mouthGeo = new THREE.TorusGeometry(0.04 * (E.mouth || 1), 0.009 * (E.mouth || 1), 5, 14, Math.PI);
       const mouthY = E.y - (E.mouthDy || 0.13);
-      const mouthAt = Hd.kind === 'box' ? { p: new THREE.Vector3(0, mouthY, Hd.d / 2 + eyeLift), n: new THREE.Vector3(0, 0, 1) } : keloOnSurface(keloProfileR(Hd.profile, mouthY) + 0.008, mouthY, 0, HSX, HSZ, 0.011);
+      const mouthAt = Hd.kind === 'box' ? { p: new THREE.Vector3(0, mouthY, Hd.d / 2 + eyeLift), n: new THREE.Vector3(0, 0, 1) } : onHead ? keloOnSurface(keloProfileR(keloRoundProfile(Hd.profile), mouthY), mouthY, 0, HSX, HSZ, faceLift) : keloOnSurface(keloProfileR(Hd.profile, mouthY) + 0.008, mouthY, 0, HSX, HSZ, 0.011);
+      keloMouth = new THREE.Mesh(lay(mouthGeo, mouthAt, faceLift, (x, y) => [-x, -y]), M.eye);   // (it is turned over below)
       keloStick(keloMouth, keloHead, mouthAt.p, mouthAt.n);
       if (S.mouth === false) keloMouth.visible = false;
       keloMouth.rotateZ(Math.PI);  // the arc's open side up: a smile
       // Rosy cheek lights
       keloCheeks = [-1, 1].map(s => {
-        const c = new THREE.Mesh(new THREE.CircleGeometry(0.04, 16), M.cheek);
-        const cy = E.y - (E.cheekDy || 0.095);
-        const at = Hd.kind === 'box' ? { p: new THREE.Vector3(s * ((E.x || 0.11) + 0.06), cy, Hd.d / 2 + eyeLift + 0.001), n: new THREE.Vector3(0, 0, 1) } : keloOnSurface(keloProfileR(Hd.profile, cy) + 0.0034, cy, s * (E.phi + 0.25), HSX, HSZ, 0.012);
+        const cy = E.y - (E.cheekDy || 0.095), out = E.cheekOut === undefined ? 0.25 : E.cheekOut, w = 1.35 * (E.cheek || 1), h = 0.8 * (E.cheek || 1);
+        const at = Hd.kind === 'box' ? { p: new THREE.Vector3(s * ((E.x || 0.11) + 0.06), cy, Hd.d / 2 + eyeLift + 0.001), n: new THREE.Vector3(0, 0, 1) } : onHead ? keloOnSurface(keloProfileR(keloRoundProfile(Hd.profile), cy), cy, s * (E.phi + out), HSX, HSZ, faceLift + 0.001) : keloOnSurface(keloProfileR(Hd.profile, cy) + 0.0034, cy, s * (E.phi + out), HSX, HSZ, 0.012);
+        const c = new THREE.Mesh(lay(new THREE.RingGeometry(0, 0.04, 20, 2), at, faceLift + 0.001, (x, y) => [x * w, y * h]), M.cheek);
         keloStick(c, keloHead, at.p, at.n);
         if (S.cheeks === false) c.visible = false;
-        c.scale.set(1.35 * (E.cheek || 1), 0.8 * (E.cheek || 1), 1);
+        c.scale.set(w, h, 1);
         return c;
       });
 

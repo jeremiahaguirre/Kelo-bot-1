@@ -7,7 +7,7 @@ for s in (1, -1): put('body', 'amber', tube([on(C, SX, SZ, y, s * p, 0.0)[0] for
 F = facing(*on(C, SX, SZ, 0.3, 0, 0.006)); put('body', 'shell', box(0.21, 0.2, 0.04, 0.02, 3, F)); put('body', 'amber', torus(0.074, 0.0055, 4, 5, 1.62, 1.52, F @ T(0, 0, 0.0195) @ X90 @ RY(PI / 4))); put('body', 'glass', box(0.162, 0.152, 0.012, 0.004, 1, F @ T(0, 0, 0.018)))
 for i, c in enumerate(('green', 'yellow', 'red', 'blue')): b = node('bar%d' % i, 'dress', tuple(F @ Vector((-0.054 + i * 0.036, -0.056, 0.0245)))); put(b, c, box(0.025, 0.11, 0.022, 0.003, 1, F.to_3x3().to_4x4() @ T(0, 0.055, -0.006)))
 # the pack: a paw print, two straps, a loop
-Z = -0.285; put('body', 'cover', soft(box(0.38, 0.36, 0.16, 0.05, 2, T(0, 0.33, Z)))); put('body', 'joint', [box(0.3, 0.26, 0.12, 0.02, 1, T(0, 0.33, Z + 0.06))]); put('body', 'amber', tube([(-0.05, 0.49, Z), (-0.045, 0.55, Z), (0.045, 0.55, Z), (0.05, 0.49, Z)], 0.0115, 8, 4))
+Z = -0.285; put('body', 'cover', soft(box(0.38, 0.36, 0.16, 0.05, 2, T(0, 0.33, Z)), 2)); put('body', 'joint', [box(0.3, 0.26, 0.12, 0.02, 1, T(0, 0.33, Z + 0.06))]); put('body', 'amber', tube([(-0.05, 0.49, Z), (-0.045, 0.55, Z), (0.045, 0.55, Z), (0.05, 0.49, Z)], 0.0115, 8, 4))
 put('body', 'shell', [ball(0.055, 20, 10, 1.15, 0.92, 0.3, T(0, 0.285, Z - 0.079))] + [ball(0.025, 14, 8, 0.85, 1.15, 0.45, T(x, y, Z - 0.0775)) for x, y in ((-0.075, 0.335), (-0.028, 0.372), (0.028, 0.372), (0.075, 0.335))])
 for s in (1, -1): put('body', 'cover', strap(C, SX, SZ, [(0.17, s * 2.35), (0.17, s * 1.75), (0.27, s * 1.25), (0.42, s * 1.05), (0.55, s * 1.25), (0.6, s * 1.9), (0.5, s * 2.5)], 0.042, 0.011, 0.006, 5))
 # --- arms and legs: round and white, pink caps, cuffs and bands

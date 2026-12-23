@@ -65,11 +65,10 @@ Jeremiah 2026-12-23: "I want the same attention to detail you are giving the ski
 ## Live (scripts/live-cabs.cjs, new build, one run each, 0 page errors; it now pauses his other errands and picks a goal he can drive to), at most: grader hands 1.3 cm, hip 1.2; dozer 1.0, 1.1; articulated tractor to its goal 1.7, 1.5; feet 0.0. Bike hands 6.5 cm, the old build 6.2: not new. Combine: boards and sits (0.0), 29 frames, the drive itself came back false. Rowboat: he cannot walk to where the script puts it (2, 18), the old build the same.
 - Tests: the 17 files affected against 1d46f27 and chores: no failure (549 pass); after the last LA build its 11 files again: 229 pass. Smoke 0 page errors. Full gates not run.
 ## Next
-1. Jeremiah's word on sheets 3 and 4.
-2. Low, heavy yard: +2.8 to +3.6 %.
-3. Not begun: his own stand-up e-scooter and the Kuber (js/lalife.js) are still drawn in code; forklift and ultralight belong to others.
-4. LA cars' draws: join a car's four wheels, or all sedans' (InstancedMesh), if a real card minds.
-5. Not seen live: LA traffic moving with the new wheels and indicators, mower and blower at work, a combine's or rowboat's drive.
+1. Jeremiah's word on sheets 4a to 4c and 5 (js/ and models stay as they are until then); the 11 vehicles' letters.
+2. E: when the big update is live, merge it (js/roads.js, js/vehiclesolid.js, js/driving.js: the update's; tests/machine-attach.js: this branch's), outlines against js/vehiclesolid.js (his scooter is 1.00 m long and 0.45 wide, was 0.97 and 0.42), everything proven once more, one sha.
+3. Not cured: the excavator's first plainer list (blotchy cover a little past 20 m on Low). Not seen: the scooter's bars in a bend, a Kuber's arrival, a drive of the combine (he boards, hands 0.1 cm; then "turn-gave-up, stuck" at the place the script puts it) or the rowboat (he cannot walk to it, as before). Page error "reading 'catch'" in LA with the check scripts, old build too, cause not looked into.
+4. Forklift and ultralight belong to others.
 ## Working notes
 - DRAFT=1 blender -b --python <script>: 2 seconds, no budget; look and test with that, then the whole build (one to two minutes each, at most three at once). Never commit a draft: tests/vehicle-budget.test.js fails on it.
 - Triangles printed by a draft: about 93 % remain; aim at 20,000 printed at most. A bevel under 8 mm on a small part costs 32 triangles nobody sees: b=0.

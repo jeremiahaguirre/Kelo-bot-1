@@ -16,6 +16,8 @@ Read with fix-machine-looks2.md and fix-machine-looks.md. Base: trial/eightythir
 - js/followcam.js (Workshop #28's file): the trial's new fade of what stands close to the lens began single meshes, so a machine would have faded in part; fcamFadeKeep takes the whole part on both ways. tests/follow-camera-fade.test.js. Not looked at live.
 - The affected-test picker does not pick tests/plain-clock-moves.test.js for a change in js/: run it by hand after any new motion.
 
+- Affected tests of the merge (72 files, base 4de343b) pass at f9cfc0d, plain-clock-moves and router-hose too. Full gates, smoke and an old save not run.
+
 ## Next
 1. B: the list of all machines (light, floating parts): lift2's post, hangars, yard plants, factory line, the LA lift's lamp; dust collector and floor 4's pipes with scripts/light-check.cjs (never run on them; in one picture the lamp shone white on the beam over the collector, that is the bulb's place, cause not proven).
 2. C: the machines still in the old look (flaws list in fix-machine-looks.md, 5, 11 to 14).

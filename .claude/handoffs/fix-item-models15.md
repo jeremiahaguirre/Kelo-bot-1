@@ -9,3 +9,15 @@ Follow GEMINI.md section 3 Blender rules and 4.5 owners.
 - E-scooter: trial's ride home kept, its cable put in by hand (js/vehicles.js scooterRideHome).
 ## Tools
 pop-check parts: buy (SHOP=, ITEMS=), snowman, parcel (PARCEL=). It says what an unnamed thing is made of, hidden or taken out. SEED= overrides the live parts' own dice: leave it out for live1 to live6, or they are all the same run.
+## Checked
+- Whole pop-check on one build, 1afe3c44: 209 parts, 62 km walked, 459443 frames of his hands, 0 page errors, 1377 finds of 161 kinds. Most, by their names, are floors, cabs and rooms shown or hidden for the lens; not every kind was looked into. What came after that build (auger, sold tag, paying at the counter) was played on its own: 0 hand finds; the auger's trip showed the Storehouse's shelf copies and belt screen.
+- Frame time against trial 11ab88b9 (JS ms, GL not drawn, 20 turns). High, three runs, both orders: town +4.6, +3.0, -2.4 %, mean +1.7; north floors +4.7, 0.0, +0.7 %, mean +1.8. The trial against itself: 0.0 and +2.1 %. Low, one run: town -4.0, floors -5.4 %.
+- Saves made on main (home and in LA) load: wallet, vehicle, edits there, 0 page errors.
+## Open
+1. Electronics floor's: the weather station's front panel (js/electronics.js), up to 33.4 m from his hands.
+2. Unplugging the e-scooter: right hand 38 cm off for 119 frames, once (live2 with its own dice). He stood in the right place; cause not found.
+3. Driving's: winching the rowboat on, left hand 21.5 cm for 11 frames (part boattrip).
+4. A glass bowl and a PolyJet print appear on the Storehouse belt instead of coming from his hands (back-/re-glassstudio, -polyjet).
+5. Not checked: the garage job (part job-garage returns false at once); collecting the woodshop piece (its job outlasts the part's 1500 s); whether the SLA print logged as failed is only the dice.
+## Commands
+NOCULL=1 JOBS=1 LOG=1 SITE=<site> SHOP=beachGear node scripts/pop-check.cjs buy out.json (SEED=31 for all but live1 to live6).

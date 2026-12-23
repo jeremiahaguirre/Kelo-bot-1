@@ -172,7 +172,10 @@ function laBuildCrowd(W) {
         for (let i = 0; i < walkers; i++) {
           const p = laMakePerson(i, 0.9 + ((i * 37) % 20) / 100);
           if (!p) break;
-          const n = nodes[(i * 97) % nodes.length];
+          // (two points of the ways can lie on one spot: each begins where nobody stands yet)
+          let k = i * 97; const held = q => W.crowd.people.some(o => Math.hypot(o.pos.x - q.x, o.pos.z - q.z) < LA_PERSON_GAP * 2 && Math.abs(o.pos.y - q.y) < 2);
+          while (k < i * 97 + nodes.length && held(nodes[k % nodes.length])) k++;
+          const n = nodes[k % nodes.length];
           p.pos = { x: n.x, y: n.y, z: n.z };
           p.node = n; p.path = []; p.speed = 1.25 + ((i * 13) % 7) / 14; p.wait = (i % 5) * 1.5; p.yaw = 0;
           p.root.position.set(n.x, n.y, n.z);   // (there from the first moment: they all stood in one heap in the middle of the map until their first step)

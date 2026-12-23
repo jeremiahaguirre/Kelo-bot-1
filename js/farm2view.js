@@ -399,7 +399,8 @@ function farm2StepSprite(s, dt, now, lv, night) {
           const turn = Math.sign(dh) * Math.min(Math.abs(dh), G.turn * dt);
           s.h += turn; moved += Math.abs(turn) * 0.35 * U;
           if (Math.abs(dh) < 0.6) {
-            const sp = (wp || dist > 12 * U ? G.walk : G.wander) * U * s.sc, k = Math.min(dist, sp * dt * (1 - Math.abs(dh) / 0.6 * 0.7));
+            // (on the way with the herd a calf trots to keep up: at a pace of her own size she was still walking when he gave the move up)
+            const sp = (wp || dist > 12 * U ? G.walk * Math.max(0.9, s.sc) : G.wander * s.sc) * U, k = Math.min(dist, sp * dt * (1 - Math.abs(dh) / 0.6 * 0.7));
             s.x += Math.cos(s.h) * k; s.z -= Math.sin(s.h) * k; moved += k;
           }
         }

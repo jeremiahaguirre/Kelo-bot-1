@@ -699,3 +699,18 @@ describe('farm hauler: one parked rig, never moved; smooth paths; the sale back-
     assert.ok(r.waitMin > 9.9 && r.waitMin < 10.1, `backs off ${r.waitMin.toFixed(2)} min`);
   });
 });
+
+// BUG-257: at half the pace for half the size a calf was still on her way when he gave the whole move up (after 300 s), and the herd turned back
+describe('a calf keeps up with the herd on the way (BUG-257)', () => {
+  const pace = (ctx, sc) => run(ctx, `(() => {
+    globalThis.getAnalyticalGroundHeight = () => 0;
+    const s = farm2NewSprite('a1', 'beef', 0, 0, 'pasture'); s.sc = ${sc}; s.h = 0; s.path = [{ x: 200, z: 0 }]; s.pi = 0; s.mode = 'walk';
+    for (let i = 0; i < 300; i++) farm2StepSprite(s, 1 / 30, i * 33, FARM2_LEVELS.fast, false);
+    return s.x / 10 / FARM_U;
+  })()`);
+  it('nearly as fast as a cow, on the whole way from pen to pasture', () => {
+    const ctx = setup(['js/farmland.js', 'js/farm2view.js']), cow = pace(ctx, 1), calf = pace(ctx, 0.45);
+    assert.ok(Math.abs(cow - 1.1) < 0.1, `cow ${cow} m/s`);
+    assert.ok(calf > cow * 0.85 && calf <= cow, `calf ${calf} m/s, cow ${cow}`);
+  });
+});

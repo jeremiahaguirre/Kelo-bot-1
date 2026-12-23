@@ -879,7 +879,7 @@ function farmGravelSegs() {
         const k = Math.min(1, (upto - run) / len);
         // (it leaves the road as wide as the road is and draws in over FARM_FLARE: a road of 8 met a lane of 4.8 with a step, BUG-285)
         const f = i === 1 && S.id !== 'west' ? Math.min(k, FARM_FLARE / len) : 0, at = q => [ax + (bx - ax) * q, az + (bz - az) * q];
-        if (f) segs.push([...at(0), ...at(f), 4.8, FARM_ROAD_W]);
+        if (f) segs.push([...at(-2.4 / len), ...at(f), 4.8, FARM_ROAD_W]);   // (from a little inside the road, which ends at a slant to it: grass showed in the corner)
         if (k > f) segs.push([...at(f), ...at(k), 4.8]);
         run += len;
       }
@@ -940,7 +940,9 @@ function farmBuildLane() {
       g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
       g.setIndex(idx);
       g.computeVertexNormals();
-      farmLaneMesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0xa39a88, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 }));
+      const over = { polygonOffset: true, polygonOffsetFactor: -2 };
+      // (the same gravel as the road it leaves, js/roads.js)
+      farmLaneMesh = new THREE.Mesh(g, typeof floorMaterial === 'function' ? floorMaterial('gravel', { color: 0x9b907e, extra: over }) : new THREE.MeshStandardMaterial({ color: 0x9b907e, roughness: 1, ...over }));
       farmLaneMesh.name = 'farmLane';
       farmLaneMesh.receiveShadow = true;
       farmGroup.add(farmLaneMesh);

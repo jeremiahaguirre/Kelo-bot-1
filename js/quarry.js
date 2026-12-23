@@ -137,6 +137,13 @@ function* siteRefreshMeshSteps(mesh, box) {
       return put;
     }
 
+// What he stands on at the weighbridge, or null: its concrete, and the deck on it (js/scene.js keloFloorAt; he waded through the plate)
+var quarryScale;   // { x, z, y }: where it is built, on ground so high (var: the floor is asked for while the scripts are still loading)
+function quarryFloorAt(x, z) {
+      const S = quarryScale; if (!S) return null;
+      const dx = Math.abs(x - S.x), dz = Math.abs(z - S.z);
+      return dx < 2.4 && dz < 14.4 ? S.y + 0.35 : dx < 3 && dz < 15 ? S.y + 0.25 : null;
+    }
 // --- 3D: stakes, the crusher, screens and stackers, stockpiles, the office and weighbridge ------------
 let quarryGroup = null, quarryPiles = {}, quarryCrusherJaw = null, quarryCrusherFly = null, quarryDust = null, quarryCrushing = false;
 function quarryMats() {
@@ -176,7 +183,7 @@ function quarryBuild3D() {
       }
       if (quarryGroup) quarryDispose3D(quarryGroup, M);
       quarryGroup = new THREE.Group(); quarryGroup.name = 'quarry';
-      quarryPiles = {};
+      quarryPiles = {}; quarryScale = null;
       quarryCrusherJaw = null; quarryCrusherFly = null;
       quarryDust = null;
       const quarryObs = [];
@@ -404,6 +411,7 @@ function quarryBuild3D() {
         const W = S.weighbridge, wy = gy(W.x, W.z);
         box(M.concrete, 30, 0.3, 6, W.x, wy + 0.1, W.z, 'Quarry weighbridge (18 m, 60 t)', Math.PI / 2);
         box(M.steel, 28.8, 0.1, 4.8, W.x, wy + 0.3, W.z, 'Weighbridge deck', Math.PI / 2);
+        quarryScale = { x: W.x, z: W.z, y: wy };
         const sign = typeof makeSignMesh === 'function' ? makeSignMesh('KELO-1 STONE QUARRY', { bg: '#78350f', fg: '#ffffff', width: 7, height: 1.2 }) : null;
         if (sign) { sign.position.set(W.x - 10, wy + 4.2, W.z + 5); quarryGroup.add(sign); }
         quarryShowStock();

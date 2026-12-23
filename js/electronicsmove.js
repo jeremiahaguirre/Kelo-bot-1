@@ -4,8 +4,8 @@
 // from the Post Office to the hangar, up on the freight elevator and on machinery skates to its place.
 //
 // A save WITHOUT state.workshop.line owns the whole line: nothing is asked, nothing is paid (every save made before this).
-// NOT SWITCHED ON: nothing sets state.workshop.line yet (lineNewGame is not called), so every game has the line. The trips
-// themselves (forklift, skates, tugger) are not written; .claude/handoffs/fix-factory-line2.md has what is left.
+// A new game starts with an empty record (lineNewGame, called by loadPersistentBrainState in js/agent.js where there is no save). The small machines'
+// trips: js/electronicscrate.js, js/electronicsroll.js; the heavy ones': js/electronicsheavytrip.js.
 //
 // Weights: the sources at the head of tools/blender/workshop/smt_line.py and fix-electronics-floor2-plan.md.
 // fork: the side the forks go in under (metres along the forks). The truck's own rating (js/forklift.js flRatedKgAt) at half
@@ -79,7 +79,7 @@ function lineAdvance(key, to) {
       savePersistentBrainState();
       return true;
     }
-// What a new game starts with (nothing calls this yet)
+// What a new game starts with
 function lineNewGame() { workshopState().line = {}; }
 // The machines a job waits for
 const LINE_JOBS = { pcbline: LINE_ORDER, pcbmill: ['pcbmill'], laser: ['laser'] };

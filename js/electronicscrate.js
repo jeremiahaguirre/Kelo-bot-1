@@ -5,7 +5,7 @@
 // the machine off the crate's floor by its frame, from the side, in at door 1 and down on the elevator's platform, over the forks
 // of the pallet truck he has brought down for it. From there it goes on in js/electronicsroll.js. The empty crate goes back
 // with the next thing that comes to the pad, or once it has stood there for LINE_EMPTY_HOURS and he is out of sight of it.
-// Only the three small machines yet (LINE_ROLL). NOT SWITCHED ON: nothing calls lineNewGame (js/electronicsmove.js).
+// The three small machines (LINE_ROLL); the heavy ones: js/electronicsheavytrip.js.
 //
 // Prices: used machines, from web search summaries of 2026-12-23, no listing was opened. Mill: an LPKF S103 (the S104's forerunner) with its
 // accessories asked at EUR 17,000. Laser: Speedy 100s of 2014 to 2022 asked at EUR 4,000 to 11,700. AOI: no price was found, est.

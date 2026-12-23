@@ -8,7 +8,7 @@
 // (js/electronicscrate.js), and takes it back there afterwards.
 // Where it is, in the save: state.workshop.line.truck = { at: 'park' | 'down' | 'lift' | 'up' | 'home' | 'back', key, leg }: leg, the corner of that way it
 // is past; down: floor 1, to the platform; up, home: floor 2, to the machine's place and back on to the platform; back: floor 1, to its place.
-// NOT SWITCHED ON: only lineBringIn uses it, and only in a game with a record of the line (lineNewGame, js/electronicsmove.js).
+// Only lineBringIn uses it, and only in a game with a record of the line (lineNewGame, js/electronicsmove.js).
 const MV = { axle: 0.645 * WSH_U, gap: 0.02 * WSH_U, stand: 0.826 * WSH_U, stroke: 0.12, under: 0.196 - 0.085, pace: 1.1 };
 // The way of each with it: [x, z of its rollers, the way he looks (degrees)], local; straight along its forks or a turn about its rollers.
 // Worked out with 3 cm to spare against everything that stands there (.claude/handoffs/fix-factory-line7/line-roll.cjs)

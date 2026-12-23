@@ -5,7 +5,7 @@
 // The machines stand 90 mm off the floor on feet at their corners, a skate's pad is 110 mm high: on skates a machine is 20 mm higher and its feet are clear.
 // Models: assets/models/workshop/machine-mover.glb (tools/blender/workshop/machine_mover.py: toejack, skatepair), metres.
 // (the oven's pairs run 0.33 m from its middle: at its place they come out through the elevator's north gate, 1.5 m wide)
-// NOT SWITCHED ON. The trip round it, from the carrier's set-down (HVY_DOWN) to its place, is js/electronicsheavytrip.js.
+// The trip round it, from the carrier's set-down (HVY_DOWN) to its place, is js/electronicsheavytrip.js.
 //
 // Metres, in the machine's own frame (x to its right, z to its front): up, how high the toe goes where it is not HV.up; foot, its feet's middles from the middle; under, how far in the pairs run; jack, how
 // far forward of the side's middle the toe goes, so that its lever ends at the front; reach, how far the tie bar is drawn out, so that the rod's hinge is 2 cm before

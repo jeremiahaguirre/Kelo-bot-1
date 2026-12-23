@@ -1540,7 +1540,7 @@ function loadPersistentBrainState() {
         try { raw = keloStore.getItem(BRAIN_KEY); } catch (e) { noteDamagedSave(BRAIN_KEY, null); throw e; }
         // A brand-new device has nothing to start over from: stamp it now, or its next load would wipe
         // the first session's map, Museum and shelves (freshWorldOnce below only runs with a save)
-        if (!raw) { try { keloStore.setItem(FRESH_WORLD_KEY, String(Date.now())); } catch (e) {} if (typeof siteMigrateOnce === 'function') siteMigrateOnce(false); showDamagedSaveDialog(); return; }
+        if (!raw) { try { keloStore.setItem(FRESH_WORLD_KEY, String(Date.now())); } catch (e) {} if (typeof siteMigrateOnce === 'function') siteMigrateOnce(false); if (typeof lineNewGame === 'function') lineNewGame(); showDamagedSaveDialog(); return; }
         const saved = parseSavedKey(BRAIN_KEY, raw);
         if (!saved) throw new Error('The saved game is damaged');
         // The big rarely-changing parts live under their own keys (older saves kept them in the main one)

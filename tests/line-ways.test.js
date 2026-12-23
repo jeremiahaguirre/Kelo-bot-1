@@ -90,6 +90,13 @@ describe('The board line comes in', () => {
     run('delete state.workshop.line;');
   });
 
+  it('a new game starts without the line; a save from before keeps all of it', () => {
+    const load = raw => J(`(() => { const get = keloStore.getItem; state.workshop = null; keloStore.getItem = k => k === BRAIN_KEY ? ${JSON.stringify(raw)} : null; try { loadPersistentBrainState(); } finally { keloStore.getItem = get; } return [Boolean(state.workshop && state.workshop.line), lineNext()]; })()`);
+    assert.deepEqual(load(null), [true, 'reflow'], 'no save: the oven first');
+    assert.deepEqual(load(JSON.stringify({ workshop: { known: {}, made: [], jobs: 3 } })), [false, null], 'a save without a record owns it');
+    assert.deepEqual(load(JSON.stringify({ workshop: { known: {}, line: { reflow: { at: 'placed' } } } })), [true, 'pnp'], 'a record goes on');
+  });
+
   it('a machine that is not in is not on floor 2 and its jobs wait; without a record nothing is any different', () => {
     run(`state.workshop = { known: {}, made: [], jobs: 0 };`);
     const on = () => J(`LINE_ORDER.filter(k => workshopMachinesOn(2).some(d => d.key === k))`), all = J('LINE_ORDER'), n = J('workshopMachinesOn(2).length');

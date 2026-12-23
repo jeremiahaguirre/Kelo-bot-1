@@ -1165,11 +1165,11 @@ function dedCellModel() {
       mmCyl(g, 0.09, 0.9, 'argon', -0.75, 0.48, 0.82);
       mmSphere(g, 0.09, 'argon', -0.75, 0.93, 0.82);
       mmCyl(g, 0.02, 0.06, 'brass', -0.75, 1.03, 0.82);
-      // Robot controller cabinet outside the fence (behind it)
-      mmRBox(g, 0.5, 1.1, 0.35, 'lightGrey', 0.55, 0, -1.2, { r: 0.02 });
-      mmHandle(g, 0.2, 0.75, 0.6, -1.025);
-      mmVents(g, 0.3, 0.2, 0.5, 0.25, -1.024, { n: 6 });
-      mmCable(g, [[0.4, 0.02, -1.1], [0.0, 0.01, -0.9], [-0.35, 0.02, -0.5]], 0.025, 'cable');
+      // Robot controller cabinet outside the fence
+      // (beside the cell, its door to the front like the cell's open side)
+      mmRBox(g, 0.35, 1.1, 0.5, 'lightGrey', 1.225, 0, 0.35, { r: 0.02 });
+      mmVents(g, 0.2, 0.2, 1.225, 0.25, 0.602, { n: 6 });
+      mmCable(g, [[1.1, 0.02, 0.12], [0.6, 0.01, -0.3], [-0.2, 0.02, -0.4]], 0.025, 'cable');
       mmScreen(g, 0.14, 0.1, 0.8, 1.2, 0.95, 0).rotation.x = -0.2;
       mmBox(g, 0.04, 1.15, 0.04, 'dark', 0.8, 0, 0.95);
       mmEstop(g, 0.8, 1.05, 0.97);

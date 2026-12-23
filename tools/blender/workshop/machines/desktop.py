@@ -195,8 +195,14 @@ def cure():
 
 # --- the bench: metres on the floor (2.75 x 0.8 units in the game: 1.72 x 0.5 m), its top at 0.6125 ----------------------------------------------
 def printbench():
-    W, D, T = .859375, .25, .6125
-    for i in range(5): box(-W + i*2*W/5 + (0 if i == 0 else 0), -W + (i+1)*2*W/5, T-.036, T, -D, D, 'bench', .0012)       # beech staves
+    # 3.72 x 0.62 m, 0.8 m high (js/additive.js DESK): drawn round its own middle, then set so that the origin is the middle of its free end
+    W, D, T = 1.859375, .31, .80
+    with at(-(3.62 - 1.425)/1.6, 0, 0): bench(W, D, T)
+def bench(W, D, T):
+    for i in range(10): box(-W + i*2*W/10, -W + (i+1)*2*W/10, T-.036, T, -D, D, 'bench', .0012)       # beech staves
+    for x in (-W/3, W/3):                                                          # (the legs between)
+        for sz in (-1, 1): box(x-.02, x+.02, .03, T-.034, sz*(D-.035)-.02, sz*(D-.035)+.02, 'anthracite', .003); foot(x, sz*(D-.035), .035, .022)
+        box(x-.015, x+.015, T-.075, T-.035, -(D-.05), D-.05, 'anthracite', .002); box(x-.015, x+.015, .105, .135, -(D-.05), D-.05, 'anthracite', .002)
     for sx in (-1, 1):
         for sz in (-1, 1):
             x, z = sx*(W-.035), sz*(D-.035); box(x-.02, x+.02, .03, T-.034, z-.02, z+.02, 'anthracite', .003); foot(x, z, .035, .022)
@@ -209,16 +215,22 @@ def printbench():
     for i, (m, c) in enumerate((('dark', 'black'), ('plasticGrey', 'black'), ('orange', 'black'))): lathe([(.036, 0), (.038, .004), (.038, .13), (.030, .148), (.014, .155), (.014, .165)], -.68+i*.09, .02, m, .149, 20); cyl((-.68+i*.09, .312, .02), (-.68+i*.09, .334, .02), .018, c, seg=14, fine=False); label('text', -.68+i*.09, .22, .0585, .045, .05)
     for i in range(3): box(.38+i*.078, .452+i*.078, .149, .355, -.13, .075, 'ply' if i % 2 else 'mdf', .003); label('text', .416+i*.078, .26, .0757, .05, .06)
     lathe([(.075, 0), (.08, .01), (.08, .2), (.03, .235), (.022, .24), (.022, .262)], -.34, -.03, 'white', .149, 24); cyl((-.34, .40, -.03), (-.34, .43, -.03), .026, 'red', seg=16, fine=False); label('text', -.34, .26, .0507, .09, .08)
+    up = T - .6125                                                                  # (what was laid out for a bench 0.61 m high)
     # the pegboard on its uprights, the power strip along its foot
-    for sx in (-1, 1): box(sx*(W-.02)-.0125, sx*(W-.02)+.0125, T-.075, 1.175, -D, -D+.025, 'anthracite', .002); box(min(sx*(W-.05), sx*(W-.0)), max(sx*(W-.05), sx*W), T-.072, T-.04, -D+.002, -D+.04, 'anthracite', .001)
-    box(-(W-.012), W-.012, T+.0125, 1.165, -D+.024, -D+.031, 'mdf', .001); box(-(W-.012), W-.012, 1.16, 1.177, -D+.001, -D+.032, 'anthracite', .002)
+    for sx in (-1, 1): box(sx*(W-.02)-.0125, sx*(W-.02)+.0125, T-.075, 1.175+up, -D, -D+.025, 'anthracite', .002); box(min(sx*(W-.05), sx*(W-.0)), max(sx*(W-.05), sx*W), T-.072, T-.04, -D+.002, -D+.04, 'anthracite', .001)
+    box(-(W-.012), W-.012, T+.0125, 1.165+up, -D+.024, -D+.031, 'mdf', .001); box(-(W-.012), W-.012, 1.16+up, 1.177+up, -D+.001, -D+.032, 'anthracite', .002)
     Z = -D+.031
-    for i in range(21):
-        for j in range(3): cyl((-.80+i*.08, 1.135-j*.17, Z-.001), (-.80+i*.08, 1.135-j*.17, Z+.0006), .0032, 'black', seg=6, fine=True)
+    for i in range(46):
+        for j in range(3): cyl((-1.8+i*.08, 1.135+up-j*.17, Z-.001), (-1.8+i*.08, 1.135+up-j*.17, Z+.0006), .0032, 'black', seg=6, fine=True)
+    for x in (-1.0, .35): strip(x, T, Z)
+    with at(1.10, up, 0): pegs(D, Z)
+def strip(X, T, Z):
+  with at(X, 0, 0):
     box(-.36, .12, T+.002, T+.034, Z-.001, Z+.03, 'plasticGrey', .004)
     for i in range(6): cbox(-.31+i*.066, T+.019, Z+.0302, .034, .02, .002, 'black', .001, fine=False)
     cbox(.095, T+.019, Z+.031, .02, .014, .006, 'red', .002, fine=False)
-    tube([(-.355, T+.018, Z+.014), (-.42, T+.016, Z+.02), (-.78, T+.012, Z+.02), (-.827, T+.02, Z+.02), (-.827, T-.1, Z-.005), (-.822, .2, -.236), (-.812, .012, -.24)], .0045, 'cable', 8, .05, fine=False)
+    tube([(-.355, T+.018, Z+.014), (-.42, T+.012, Z+.02), (-.44, T+.004, Z-.004), (-.44, T-.1, Z-.025), (-.43, .3, Z-.028), (-.42, .012, Z-.02)], .0045, 'cable', 8, .05, fine=False)
+def pegs(D, Z):
     # on its hooks: screwdrivers, two scrapers, side cutters, a brush, a reel of tape, calipers
     def hook(x, y): cyl((x, y, Z-.002), (x, y, Z+.03), .0025, 'steel', seg=6, fine=False)
     for i, m in enumerate(('red', 'orange', 'blue')):

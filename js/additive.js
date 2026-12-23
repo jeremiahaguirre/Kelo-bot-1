@@ -23,6 +23,10 @@ function madeName(prefix, material, make, fallback) {
     }
 
 // A product sitting on a build plate (in the machine's own space), scaled to fit
+// The machine drawn in metres stands at its real size: 1.6 units a metre (BUG-344: a unit a metre, 62 %). Its parts, its places and what a job
+// lays on it are in its own metres
+const WS_REAL = 1.6;
+function wsReal(m) { m.scale.setScalar(WS_REAL); return m; }
 function wsPartOn(model, name, size = 0.16, at = null) {
       const part = madePartModel(String(name).toLowerCase());
       const box = new THREE.Box3().setFromObject(part);
@@ -420,6 +424,8 @@ function amPieceLike(held, host) {
       const p = host.userData.plate || { y: 0.1 };
       c.position.set(p.x || 0, p.y || 0, p.z || 0);
       c.rotation.set(0, 0, 0);
+      // (at the size it has in his hands: the machine it goes into has a scale of its own)
+      host.updateWorldMatrix(true, false); c.scale.divide(host.getWorldScale(new THREE.Vector3()));
       return c;
     }
 // Cut off its build plate: the plate stays in the station where it lies (the last one there)
@@ -1262,7 +1268,7 @@ function amBenchStop({ clip = false, size = 0.14 } = {}) {
           if (!name) return true;
           // (as it came: the same piece he carries)
           const piece = amMark(amPieceLike(carriedObject, bench), name);
-          piece.position.set(0.12, 0.98, 0.2);
+          piece.position.set(...DESK_WORK);
           bench.add(piece);
           ctx.say('Setting it down on the bench');
           await wshPut(piece);
@@ -1380,35 +1386,43 @@ const PRINT_FAILS = {
 
 // --- The printers ------------------------------------------------------------------------------------
 // Positions are local to the Workshop (x across, z toward the front doors), floor 1.
-const DESK = { x: 2.225, z: 3.95, w: 2.75 }; // (its east end stops short of the lift's gate: folded, its leaves stood through the bench and the cure station)
-// the desktop printer bench (FDM, SLA, DLP, MSLA, wash and cure)
-// (he stands close to the bench's front edge, 0.26 units off it (closer stands inside the walk circles round
-// the bench, tests/workshop-access.test.js): the small Kelo's hands nearer the printers (at 0.85, 19-36 cm short live)
-const DESK_STAND = 0.66;
-
-function deskSpot(i) {
-      return { x: DESK.x - 1.125 + i * 0.46, z: DESK.z };
+// The desktop printers' bench along the lift's rail, its front to the aisle: 3.72 x 0.62 m, 0.8 m high (BUG-344). From its north end the six
+// machines in one row (their middles along it, z, and their widths), then the free end where he sets a print down and clips it: that end is the
+// 'printbench', its spot in the middle of it.
+const DESK = { x: 3.2, z0: -1.55, z1: 4.4, d: 0.992, top: 1.28, work: 3.62 };
+const DESK_ROW = [[-1.11, 0.76], [-0.305, 0.64], [0.44, 0.64], [1.185, 0.64], [1.86, 0.5], [2.475, 0.52]];
+const DESK_WORK = [0, DESK.top, 0.1];   // (where the print lies, in the bench's space: +z its front)
+// (he stands close to the bench's front edge, 0.26 units off it; closer stands inside the walk circles round it, tests/workshop-access.test.js)
+const DESK_STAND = DESK.d / 2 + 0.26;
+function deskSpot(i) { return { x: DESK.x, z: DESK_ROW[i][0] }; }
+// (a machine on it, in its own metres)
+function deskMachine(m) { m.position.y = DESK.top / WS_REAL; const g = new THREE.Group(); g.add(m); g.userData = { ...m.userData, inner: m }; return wsReal(g); }
+// The bench as drawn: the shop's workbench at its length and height, from its working end
+function deskBenchModel() {
+      const L = (DESK.z1 - DESK.z0) / WS_REAL, g = new THREE.Group(), b = workBenchModel(L, DESK.d / WS_REAL);
+      b.scale.set(WS_REAL, DESK.top / 0.98, WS_REAL); b.position.x = (DESK.z0 + DESK.z1) / 2 - DESK.work;
+      g.add(b); g.userData = { ...b.userData, top: DESK.top };
+      return g;
     }
 
 registerWorkshopMachine({
-  key: 'printbench', name: 'Desktop printer bench', kind: 'post', floor: 1, at: { x: DESK.x, z: DESK.z, ry: Math.PI }, size: { w: DESK.w, h: 1.4, d: 0.8 }, color: 0x8a6a45, stand: { x: DESK.x, z: DESK.z - DESK_STAND },
-  // (bench space, ry PI: +z is its front, toward where he stands; the desk printers along it at x 1.125 .. -0.255, the
-  // wash and cure at -0.715 and -1.175.) The print scraper lies in front of the FDM printer, the flush cutters in the
-  // middle, where he clips the supports off a resin print (Blender models, picked up and put back)
+  key: 'printbench', name: 'Desktop printer bench', kind: 'post', floor: 1, at: { x: DESK.x, z: DESK.work, ry: -Math.PI / 2 }, size: { w: 1.5, h: 2.45, d: DESK.d }, color: 0x8a6a45, stand: { x: DESK.x - DESK_STAND, z: DESK.work },
+  // (bench space, units, +z its front, +x along it to its free south end.) The print scraper lies in front of the FDM printer, the flush cutters
+  // by the free end, where he clips the supports off a resin print (Blender models, picked up and put back)
   model: () => {
-    const g = workBenchModel(DESK.w, 0.8);
+    const g = deskBenchModel();
     g.userData.machineKey = 'printbench';
-    wshBenchTool(g, 'print-scraper', { tip: [0.95, 0.98 + 0.009, 0.3], dir: [1, 0, 0] });
-    wshBenchTool(g, 'flush-cutter', { tip: [-0.12, 0.98 + 0.006, 0.3], dir: [1, 0, 0.2] });
+    wshBenchTool(g, 'print-scraper', { tip: [DESK_ROW[0][0] - DESK.work + 0.25, DESK.top + 0.009, 0.43], dir: [1, 0, 0] });
+    wshBenchTool(g, 'flush-cutter', { tip: [-0.35, DESK.top + 0.006, 0.36], dir: [1, 0, 0.2] });
     return g;
   }
 });
-
+    wshBenchTool(g, 'flush-cutter', { tip: [-0.12, 0.98 + 0.006, 0.3], dir: [1, 0, 0.2] });
 function deskPrinterDef(key, name, short, modelFn, i, extra) {
       const at = deskSpot(i);
       return registerWorkshopMachine({
-        key, name, short, kind: 'printer', floor: 1, at: { x: at.x, z: at.z, ry: Math.PI }, size: { w: 0.45, h: 0.6, d: 0.45 }, color: 0xf26b1d,
-        stand: { x: at.x, z: at.z - DESK_STAND }, model: () => { const m = modelFn(); m.position.y = 0.98; const g = new THREE.Group(); g.add(m); g.userData = { ...m.userData, inner: m }; return g; },
+        key, name, short, kind: 'printer', floor: 1, at: { x: at.x, z: at.z, ry: -Math.PI / 2 }, size: { w: DESK_ROW[i][1], h: 0.96, d: 0.72 }, color: 0xf26b1d,
+        stand: { x: at.x - DESK_STAND, z: at.z }, model: () => deskMachine(modelFn()),
         ...extra
       });
     }
@@ -1558,14 +1572,14 @@ deskPrinterDef('msla', 'Elegoo Saturn (MSLA/LCD)', 'MSLA printer', msslaPrinterM
 });
 
 registerWorkshopMachine({
-  key: 'wash', name: 'Form Wash (IPA)', short: 'wash station', kind: 'post', floor: 1, at: { x: deskSpot(4).x, z: DESK.z, ry: Math.PI }, size: { w: 0.35, h: 0.6, d: 0.35 },
-  stand: { x: deskSpot(4).x, z: DESK.z - DESK_STAND }, learnAs: 'wash', skill: 'Washing resin prints',
-  model: () => { const m = washStationModel(); m.position.y = 0.98; const g = new THREE.Group(); g.add(m); g.userData = { ...m.userData, inner: m }; return g; }
+  key: 'wash', name: 'Form Wash (IPA)', short: 'wash station', kind: 'post', floor: 1, at: { x: DESK.x, z: deskSpot(4).z, ry: -Math.PI / 2 }, size: { w: 0.5, h: 0.96, d: 0.56 },
+  stand: { x: DESK.x - DESK_STAND, z: deskSpot(4).z }, learnAs: 'wash', skill: 'Washing resin prints',
+  model: () => deskMachine(washStationModel())
 });
 registerWorkshopMachine({
-  key: 'cure', name: 'Form Cure (UV)', short: 'cure station', kind: 'post', floor: 1, at: { x: deskSpot(5).x, z: DESK.z, ry: Math.PI }, size: { w: 0.35, h: 0.5, d: 0.35 },
-  stand: { x: deskSpot(5).x, z: DESK.z - DESK_STAND }, learnAs: 'cure', skill: 'UV curing',
-  model: () => { const m = cureStationModel(); m.position.y = 0.98; const g = new THREE.Group(); g.add(m); g.userData = { ...m.userData, inner: m }; return g; }
+  key: 'cure', name: 'Form Cure (UV)', short: 'cure station', kind: 'post', floor: 1, at: { x: DESK.x, z: deskSpot(5).z, ry: -Math.PI / 2 }, size: { w: 0.52, h: 0.8, d: 0.56 },
+  stand: { x: DESK.x - DESK_STAND, z: deskSpot(5).z }, learnAs: 'cure', skill: 'UV curing',
+  model: () => deskMachine(cureStationModel())
 });
 
 // SLS: a nylon powder bed fused by a laser, cooled, then depowdered and bead blasted
@@ -1666,8 +1680,8 @@ registerWorkshopMachine({
   learnAs: 'edm', skill: 'Wire EDM', model: wireEdmModel
 });
 registerWorkshopMachine({
-  key: 'bandsaw', name: 'Horizontal bandsaw', short: 'bandsaw', kind: 'post', floor: 1, at: { x: -1.5, z: -6.95, ry: 0 }, size: { w: 0.9, h: 1.0, d: 0.45 },
-  learnAs: 'bandsaw', skill: 'Bandsaw cutting', model: bandsawModel
+  key: 'bandsaw', name: 'Horizontal bandsaw', short: 'bandsaw', kind: 'post', floor: 1, at: { x: -2.9, z: -6.97, ry: 0 }, size: { w: 1.51, h: 1.52, d: 0.72 }, stand: { x: -2.9, z: -6.2 },
+  learnAs: 'bandsaw', skill: 'Bandsaw cutting', model: () => wsReal(bandsawModel())
 });
 registerWorkshopMachine({
   key: 'furnace', name: 'Sintering / heat-treat furnace', short: 'furnace', kind: 'post', floor: 1, at: { x: -1.45, z: 6.7, ry: Math.PI }, size: { w: 0.95, h: 1.3, d: 0.85 }, stand: { x: -1.45, z: 5.7 },
@@ -1781,8 +1795,8 @@ registerWorkshopMachine({
   }
 });
 registerWorkshopMachine({
-  key: 'waterjet', name: 'Support-removal waterjet', short: 'waterjet', kind: 'post', floor: 1, at: { x: -1.45, z: 6.95, ry: Math.PI }, size: { w: 0.8, h: 1.4, d: 0.6 }, stand: { x: -1.45, z: 6.25 },
-  learnAs: 'waterjet', skill: 'Support removal', model: waterjetBoothModel
+  key: 'waterjet', name: 'Support-removal waterjet', short: 'waterjet', kind: 'post', floor: 1, at: { x: -1.45, z: 6.76, ry: Math.PI }, size: { w: 1.31, h: 2.18, d: 1.02 }, stand: { x: -1.45, z: 5.85 },
+  learnAs: 'waterjet', skill: 'Support removal', model: () => wsReal(waterjetBoothModel())
 });
 
 // Binder jetting: powder glued by a jetted binder, cured, depowdered as a fragile "green" part, sintered
@@ -1825,20 +1839,66 @@ registerWorkshopMachine({
   }
 });
 
+// The welding robot's part grows on a base plate (metres, in the cell's space), k: how much of it is there
+const DED_PLATE = { w: 0.16, t: 0.012 }, DED_TALL = 0.09;
+function dedGrow(part, k) {
+      const b = part.getObjectByName('dedBody');
+      if (!b) return;
+      const h = Math.max(0.001, DED_TALL * k); b.scale.y = h; b.position.y = DED_PLATE.t + h / 2;
+    }
+// Off its base plate at the metal band saw: the bow up by its end handle, the part laid in the vice with the plate just past the blade, the vice
+// shut, the switch; the bow comes down through it by its own weight; up again, the part out, the plate left in the vice
+const SAW_UP = 0.52;
+async function dedSawOff(ctx, name) {
+      const m = typeof workshopModel === 'function' ? workshopModel('bandsaw') : null, u = m && m.userData;
+      if (!u || !u.arm || !wshHolding() || !ctx.walk) return;
+      const P = new THREE.Vector3(), Q = new THREE.Vector3(), handle = () => { u.arm.updateWorldMatrix(true, false); return u.arm.localToWorld(P.set(0.86, 0.10, 0.02)); };
+      ctx.say('Taking it to the band saw', 'The base plate comes off now.');
+      await wshToStand(ctx, 'bandsaw');
+      m.children.filter(c => c.userData && c.userData.amOldPlate).forEach(c => m.remove(c));   // (the last one went into the scrap)
+      const part = amMark(amPieceLike(carriedObject, m), name);
+      part.position.set(0.0635, 0.73, 0.05 + 0.002 + DED_PLATE.t); part.rotation.set(-Math.PI / 2, 0, 0);
+      ctx.say('Opening the saw'); await sawBowOneHand(ctx, u, handle, SAW_UP);
+      m.add(part);
+      ctx.say('Clamping it in the vice'); await wshPut(part);
+      const wheel = wshHands(() => ({ l: null, r: wshWorld(m, 0.475, 0.69 + 0.05 * Math.sin(ctx.sawT || 0), -0.05 + 0.05 * Math.cos(ctx.sawT || 0), Q) }));
+      try { await ctx.wait(900); await ctx.animate(1500, k => { ctx.sawT = k * Math.PI * 4; }); } finally { wheel(); }
+      useWorkshopSupply('bandsawBlade', 1, 'Sawing the DED part off its base plate');
+      const at = wshHands(() => ({ l: null, r: wshWorld(m, 0.29, 0.47, 0.2, Q) }));
+      try { await machineStep(ctx, 'Sawing it off its base plate', 6000, (k, t) => { u.arm.rotation.z = SAW_UP * (1 - k); if (u.blade) u.blade.position.x = 0.4 + Math.sin(t * 40) * 0.01; }, 'Slow and steady, the saw does the work.'); } finally { at(); }
+      if (u.blade) u.blade.position.x = 0.4;
+      machineSkill('bandsaw', 3);
+      await sawBowOneHand(ctx, u, handle, SAW_UP);
+      amOffPlate(part, m);
+      ctx.say('Taking the part out of the vice');
+      await wshTake(part); if (part.parent) part.parent.remove(part);
+      await sawBowOneHand(ctx, u, handle, 0);
+    }
+// (the bow moved with one hand, the part in the crook of the other arm, as at a printer's door: amDoor)
+async function sawBowOneHand(ctx, u, handle, to) {
+      const obj = typeof carriedObject !== 'undefined' && carriedObject && carriedObject.parent === keloGroup ? carriedObject : null, K = new THREE.Vector3();
+      let keep = null;
+      if (obj && typeof keloPalmLocal === 'function') { keep = keloPalmLocal(keloLeftHand, new THREE.Vector3()).clone(); obj.userData.armHold = { p: obj.position.clone(), q: obj.quaternion.clone() }; }
+      const a0 = u.arm.rotation.z, free = wshHands(() => ({ r: handle(), l: keep ? keloGroup.localToWorld(K.copy(keep)) : null }));
+      try { await ctx.wait(700); await ctx.animate(1100, k => { u.arm.rotation.z = a0 + (to - a0) * k * k * (3 - 2 * k); }); } finally { free(); if (obj) delete obj.userData.armHold; }
+      await ctx.wait(200);
+    }
+
 // DED: a robot arm with a wire-fed deposition head lays down weld beads under argon; then machined on the Haas
 registerWorkshopMachine({
-  key: 'ded', name: 'DED robot cell', short: 'DED cell', kind: 'printer', floor: 1, at: { x: 2.6, z: 0.15, ry: 0 }, size: { w: 1.95, h: 1.7, d: 1.95 }, color: 0xf4b400,
-  emoji: '🤖', skill: 'Directed energy deposition', model: dedCellModel, stand: { x: 1.0, z: 0.3 },
+  key: 'ded', name: 'DED robot cell', short: 'DED cell', kind: 'printer', floor: 1, at: { x: -2.03, z: -2.36, ry: Math.PI / 2 }, size: { w: 3.28, h: 3.04, d: 3.2 }, color: 0xf4b400,
+  emoji: '🤖', skill: 'Directed energy deposition', model: () => wsReal(dedCellModel()), stand: { x: 0.16, z: -3.3 },
   wiki: ['Directed energy deposition'], learned: 'Directed energy deposition feeds metal wire (or powder) into a melt pool made by an arc or laser on a robot arm, under shielding gas, building big near-net shapes bead by bead. The rough part is then machined to size.',
   needs: ['dedWire', 'shieldGas', 'weldHelmet', 'heatGloves', 'cutGloves', 'endMills', 'coolant'], words: [/\bded\b|directed energy|robot arm|wire arc|waam/i],
   products: ['A DED-built stainless turbine blade', 'A DED-built stainless flange'], makes: [/turbine|flange|blade/],
   plan(job) {
     const key = this.key, name = madeName('DED-built', 'stainless', job.make, wsPick(this.products));
     // the part: a stainless flange blank, 125 mm across and 90 mm tall as deposited (about 8.5 kg: by hand), its bottom
-    // on the turntable's plate
+    // on its base plate (160 x 160 x 12 mm), clamped on the turntable; the band saw takes it off that (dedSawOff)
     const blank = model => {
       const part = amMark(new THREE.Group(), name), p = model.userData.plate;
-      mmCyl(part, 0.1, 0.144, 'steel', 0, 0.072, 0);
+      const b = mmBox(part, DED_PLATE.w, DED_PLATE.t, DED_PLATE.w, 'steel', 0, 0, 0); b.name = 'amPlate';
+      mmCyl(part, 0.1 / WS_REAL, DED_TALL, 'steel', 0, DED_PLATE.t + DED_TALL / 2, 0).name = 'dedBody';
       part.position.set(p.x, p.y, p.z);
       model.add(part);
       return part;
@@ -1859,6 +1919,7 @@ registerWorkshopMachine({
       await wshTake(part);
       if (part.parent) part.parent.remove(part);
       await amCoolDown(ctx);
+      await dedSawOff(ctx, name);
     };
     return {
       title: `Building ${wsWhat(name)} with the DED robot`, product: name, speech: 'Helmet down. That arc is bright.',
@@ -1870,7 +1931,7 @@ registerWorkshopMachine({
             useWorkshopSupply('shieldGas', 1, 'DED shielding gas');
             const old = amFindPart(ctx.model); if (old && old.parent) old.parent.remove(old);
             const part = blank(ctx.model);
-            part.scale.y = 0.01;
+            dedGrow(part, 0);
             mmSetTower(u.tower, 'run');
             await machineStep(ctx, `Depositing ${wsWhat(name)} bead by bead`, 9000, (k, t) => {
               const a = t * 2.4;
@@ -1880,7 +1941,7 @@ registerWorkshopMachine({
               u.wrist.rotation.z = 0.9;
               u.table.rotation.y = t * 1.2;
               part.rotation.y = t * 1.2;
-              part.scale.y = Math.max(0.01, k);
+              dedGrow(part, k);
               u.tip.visible = Math.random() > 0.1;
               wsGlowSet(u.tip, 0.7 + Math.random() * 0.3);
             });
@@ -1936,7 +1997,7 @@ registerWorkshopMachine({
       collect: async ctx => {
         const u = ctx.model.userData;
         const part = amFindPart(ctx.model) || blank(ctx.model);   // (made again after a reload)
-        part.scale.y = 1; part.rotation.y = 0;
+        dedGrow(part, 1); part.rotation.y = 0;
         wsGlowSet(u.tip, 0); u.tip.visible = false; mmSetTower(u.tower, 'idle');
         await offTable(ctx, part);
       },
@@ -1988,9 +2049,9 @@ registerWorkshopMachine({
 
 // LOM: sheets of paper glued and cut with a knife, one by one; the waste is cut into cubes and broken away
 registerWorkshopMachine({
-  key: 'lom', name: 'Mcor LOM printer', short: 'LOM printer', kind: 'printer', floor: 1, at: { x: -0.9, z: 4.35, ry: 0 }, size: { w: 0.9, h: 1.4, d: 0.65 }, color: 0xeef0f2,
-  emoji: '📄', skill: 'LOM printing', teaches: ['printbench'], stand: { x: -0.9, z: 4.8 },
-  model: () => { const g = new THREE.Group(); mmBox(g, 0.9, 0.85, 0.65, 'dark', 0, 0, 0); const m = lomPrinterModel(); m.position.y = 0.85; g.add(m); g.userData = { ...m.userData, inner: m }; return g; },
+  key: 'lom', name: 'Mcor LOM printer', short: 'LOM printer', kind: 'printer', floor: 1, at: { x: -1.76, z: 3.95, ry: Math.PI / 2 }, size: { w: 1.51, h: 2.3, d: 1.06 }, color: 0xeef0f2,
+  emoji: '📄', skill: 'LOM printing', teaches: ['printbench'], stand: { x: -0.82, z: 3.95 },
+  model: () => { const g = new THREE.Group(); mmBox(g, 0.9, 0.85, 0.65, 'dark', 0, 0, 0); const m = lomPrinterModel(); m.position.y = 0.85; g.add(m); g.userData = { ...m.userData, inner: m }; return wsReal(g); },
   wiki: ['Laminated object manufacturing'], learned: 'Laminated object manufacturing glues sheet after sheet of paper (or laminate) and cuts each outline with a knife or laser. The waste around the part is cross-hatched into cubes that are broken away afterwards: decubing.',
   needs: ['lomPaper', 'lomGlue', 'lomBlade'], words: [/\blom\b|laminated object|mcor|paper printer/i],
   products: ['A LOM-built paper architectural model', 'A LOM-built laminated mold pattern'], makes: [/architectural|pattern|paper/],
@@ -2037,12 +2098,12 @@ registerWorkshopMachine({
         },
         {
           // the block set down on the printer bench, the waste cubes broken away with his hands on it
-          key: 'printbench', stand: { x: DESK.x, z: DESK.z - DESK_STAND }, act: async ctx => {
+          key: 'printbench', act: async ctx => {
             const bench = ctx.model;
             let piece = null;
             if (wshHolding() && carriedObject.userData.amName) {
               piece = amMark(amPieceLike(carriedObject, bench), name);
-              piece.position.set(0.12, 0.98, 0.2);
+              piece.position.set(...DESK_WORK);
               bench.add(piece);
               ctx.say('Setting the block down on the bench');
               await wshPut(piece);

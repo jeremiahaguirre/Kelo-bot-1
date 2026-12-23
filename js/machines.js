@@ -803,7 +803,7 @@ function wsExtraNeeds(def, job = {}) {
       if (k === 'laser') extra.push('opticalLens');
       if (k === 'waterjet' && /lens|optic/i.test(make)) extra.push('opticalLens');
       if ((k === 'fdm' || k === 'haasvs1' || k === 'haasvs3' || k === 'avid4896' || k === 'shopsaber') && /carbon|drone|quadcopter/i.test(make)) extra.push('carbonSheet');
-      if (k === 'bandsaw') extra.push('bandsawBlade');
+      if (k === 'bandsaw' || k === 'ded') extra.push('bandsawBlade');   // (the robot's part is sawn off its base plate)
       if (k === 'garage') extra.push('jackStands');
       return extra;
     }

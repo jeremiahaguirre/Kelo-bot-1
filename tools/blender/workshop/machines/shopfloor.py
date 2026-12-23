@@ -1,6 +1,6 @@
 # Kelo-1 - five machines of the Workshop's floors 1 and 2 (CC0, own work; no maker's picture could be opened from here: shapes est. from how such
 # machines are built, no badges): the support-removal waterjet, the welding robot's cell (DED), the paper printer (LOM), the metal band saw, the laser cutter.
-# Metres at their real size, the origin their spot on the floor; js/machinelooks.js ML_FIT stands them as the drawn ones stand (a unit to the metre).
+# Metres at their real size, the origin their spot on the floor; at that size in the game but for the laser cutter (js/machinelooks.js ML_FIT).
 # The working parts rest where js/machinemodels.js has them (waterjetBoothModel, dedCellModel, lomPrinterModel, bandsawModel, laserCutterModel).
 #   blender -b -P tools/blender/workshop/machines/shopfloor.py [key ...]
 import os, sys
@@ -75,7 +75,7 @@ def rail(x0, x1, y0, y1, z0, z1, mat='black'):
 def ded():
     F = .95
     for (x, z) in ((-F, -F), (F, -F), (-F, F), (F, F), (0, -F), (-F, 0), (F, 0)):
-        box(x-.03, x+.03, 0, 1.62, z-.03, z+.03, 'yellow', .004); box(x-.075, x+.075, 0, .010, z-.055, z+.055, 'dark', .002)
+        box(x-.03, x+.03, 0, 1.62, z-.03, z+.03, 'yellow', .004); box(x-.075, x+.075, 0, .010, z-(.075 if z > .9 else .055), z+(.032 if z > .9 else .055), 'dark', .002)
         for sx in (-1, 1): cyl((x+sx*.055, .008, z), (x+sx*.055, .022, z), .009, 'steel', seg=6, fine=False)
         cbox(x, 1.622, z, .062, .008, .062, 'black', .002)
     def panel(a, b, z, side):                                                      # a mesh panel between two posts
@@ -142,13 +142,14 @@ def ded():
     tube([(-.58, .30, .43), (-.52, .33, .30), (-.50, .22, .0), (-.52, .16, -.22), (-.585, .12, -.33)], .015, 'cable', 10, .03, fine=False)
     bottle(-.78, .82, 'argon', .085, 1.12, .012); box(-.90, -.70, 0, .014, .72, .92, 'dark', .003); gauge(-.745, 1.21, .845, .026); cyl((-.78, 1.165, .82), (-.735, 1.195, .835), .010, 'brass', fine=False)
     box(-.93, -.78, .76, .785, .735, .745, 'steel', 0, fine=False); box(-.93, -.86, .76, .785, .80, .81, 'steel', 0, fine=False); tube([(-.74, 1.19, .82), (-.70, 1.10, .76), (-.68, .7, .70), (-.68, .30, .682)], .007, 'rubber', fine=False)
-    # controller behind the fence, its pendant and the panel at the front post
-    box(.30, .80, .06, 1.10, -1.375, -1.025, 'lightGrey', .010, 2); box(.31, .79, 0, .065, -1.36, -1.04, 'dark', .004); box(.325, .775, .10, 1.06, -1.027, -1.018, 'lightGrey', .004); louvre(.55, .24, -1.018, .30, .16, 8); handle(.735, .62, -1.018, .12, 'y', .03, .007, 'black')
-    for i, m in enumerate(('green', 'red', 'yellow')): button(.40+i*.05, .96, -1.018, m, .010)
-    label('volt', .66, .95, -1.0176, .07, .07)
-    for y in (.2, .95): hinge(.335, y, -1.016, .06)
-    tube([(.45, .08, -1.03), (.30, .03, -.99), (.0, .02, -.80), (-.35, .02, -.60), (-.52, .06, -.45)], .022, 'cable', 10, .05, fine=False)
-    box(.78, .82, 0, 1.12, .955, .985, 'dark', .003); box(.72, .88, 0, .010, .92, 1.02, 'dark', .002)
+    # the controller beside the cell, its door to the front (its cable under the fence to the robot's base); the panel at the front post
+    cx, cz = 1.225, .60                                                            # (its middle across, its front)
+    box(cx-.175, cx+.175, .06, 1.10, cz-.50, cz, 'lightGrey', .010, 2); box(cx-.165, cx+.165, 0, .065, cz-.49, cz-.01, 'dark', .004); box(cx-.155, cx+.155, .10, 1.06, cz-.002, cz+.007, 'lightGrey', .004); louvre(cx, .24, cz+.007, .20, .16, 8); handle(cx+.12, .62, cz+.007, .12, 'y', .03, .007, 'black')
+    for i, m in enumerate(('green', 'red', 'yellow')): button(cx-.11+i*.05, .96, cz+.007, m, .010)
+    label('volt', cx+.09, .95, cz+.0074, .07, .07)
+    for y in (.2, .95): hinge(cx-.145, y, cz+.009, .06)
+    tube([(cx-.165, .045, .22), (1.00, .03, .10), (.80, .025, -.18), (.2, .025, -.38), (-.15, .035, -.35), (-.22, .05, -.35)], .022, 'cable', 10, .05, fine=False)
+    box(.78, .82, 0, 1.12, .950, .980, 'dark', .003); box(.72, .88, 0, .010, .88, .985, 'dark', .002)
     with at(.8, 1.22, .985, rx=-12): screen(.17, .12, .012, .03)
     with at(.8, 1.07, .985): box(-.04, .04, -.05, .05, -.012, .002, 'dark', .003); estop(0, 0, 0, .017)
     tower(.95, 1.622, -.95, 1.90)

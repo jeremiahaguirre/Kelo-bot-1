@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 04:30 UTC: Solid LA and farm #3 handed off (LA 172.6 -> 5.0 s, home and farm 146.6 -> 8.8 s in things, 3494 of 3494 on 34b52e4); #4 on the NEW branch fix/farm-meadow c8baab6 (from fix/solid-la 4699e98; the head of fix/solid-la has the dropped trial/seventyninth in it, do not merge it) builds the farm on the flat meadow.
+
 - 2026-12-23 04:28 UTC: trial/seventyninth b335b064 is DROPPED, do not merge it: its road part (fix/play-freeze7 6bb7621, roads in view) makes every frame slower on Low, town +19 to +21 %, north +7.4 % against main (one run each way); Performance #9 took it back. Base for all: trial/seventyeighth 0c28960b. It reads on Low against main: town +3.8 and about +8.5 % (over the limit, being checked with his way pinned), north about -0.3 %. Rule from now on: no READY for a speed change without its frame time measured.
 
 - 2026-12-23 04:27 UTC: Jeremiah added: "And just make the current location of the farm flat". Whether a farm that already stands on the mountain stays there with the land dug flat, or moves to the meadow next to it, is asked; until then no move of old saves and no digging. Ground of the west site today: 17 to 25 u at its front, about 90 u at its back (site z -390 to -740); the east meadows (z -356 to -6) end 34 u from it.

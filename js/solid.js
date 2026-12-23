@@ -745,6 +745,16 @@ function* solidTileSteps(i, j, what) {
           });
           yield;
         }
+        // (where a floor ends more than a step over the one beside it, a porch, a dock, the weighbridge: its edge. Its face often lies between two
+        // squares' middles, and what is higher was taken for what he stands on: his way led slanting over the porch step's side, and he stood before it)
+        const lie = [g, keloFloorAt(x0, z0), keloFloorAt(x0 + W, z0), keloFloorAt(x0, z0 + W), keloFloorAt(x0 + W, z0 + W)];
+        if (Math.max(...lie) - Math.min(...lie) <= SOLID.FOOT) continue;
+        for (let u = Math.floor(x0 / C); u < (x0 + W) / C; u++) for (let v = Math.floor(z0 / C); v < (z0 + W) / C; v++) {
+          const k = u * 100003 + v; if (full.has(k)) continue;
+          const x = (u + 0.5) * C, z = (v + 0.5) * C, f = keloFloorAt(x, z) - SOLID.FOOT;
+          if (keloFloorAt(x + C, z) < f || keloFloorAt(x - C, z) < f || keloFloorAt(x, z + C) < f || keloFloorAt(x, z - C) < f) full.add(k);
+        }
+        yield;
       }
       for (const k of full) {
         const v = ((k % 100003) + 100003 + 50001) % 100003 - 50001, u = Math.round((k - v) / 100003), x = (u + 0.5) * C, z = (v + 0.5) * C;

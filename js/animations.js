@@ -505,7 +505,7 @@ function finishKeloPose(t) {
         for (let i = 0; i < KELO_STEP_UP.length; i++) up.left[i] = up.last[i];
         up.k = 1;
       } else if (leap) for (let i = 0; i < KELO_STEP_UP.length; i++) up.left[i] = up.own[i] + (up.last[i] - up.own[i]) / fresh;
-      if (riding || resting) up.k = 0;
+      if (riding) up.k = 0;   // (not as he gets into bed: his hips went 9 cm to the side in the frame he stopped beside it)
       const upK = smoothstep(up.k);
       for (let i = 0; i < KELO_STEP_UP.length; i++) {
         // (from what it was then over into what the step gives now: the step itself is gone in two frames as he stands)

@@ -118,7 +118,8 @@ test('his scooter left in the line of a walk: a step aside and past it', async (
 // (scene.js: 2 of its 10 are the step along the shore at the edge of the ice, iceShoreStep, as long as a step of his)
 // (liftsolid.js: lsCartFrame, right after that check, takes a step of his back when what he pushes would go into something)
 // (planehaul.js, planetrip.js: his steps along the trailer's deck and ramp and round a wing, eased, and the pickup he backs)
-const WRITERS = { 'assembly.js': 2, 'basements.js': 3, 'benchtools.js': 1, 'blasting.js': 1, 'farm.js': 2, 'farmland.js': 1, 'forklift.js': 3, 'garage.js': 1, 'garagehall.js': 2, 'grading.js': 1, 'interiors.js': 2, 'latrip.js': 3, 'liftsolid.js': 2, 'lowloader.js': 2, 'motion.js': 2, 'planehaul.js': 2, 'planetrip.js': 2, 'projects.js': 1, 'scene.js': 10, 'shopmaker.js': 1, 'sitemigrate.js': 1, 'town.js': 2, 'trips.js': 1, 'vehicles.js': 5, 'welding.js': 3, 'workshopbuilding.js': 5, 'workshopnorth.js': 7 };
+// (escooter.js: a step of 30 cm at its dock, to where the bar and the cable are within his reach, scooterStepTo)
+const WRITERS = { 'assembly.js': 2, 'basements.js': 3, 'benchtools.js': 1, 'blasting.js': 1, 'escooter.js': 2, 'farm.js': 2, 'farmland.js': 1, 'forklift.js': 3, 'garage.js': 1, 'garagehall.js': 2, 'grading.js': 1, 'interiors.js': 2, 'latrip.js': 3, 'liftsolid.js': 2, 'lowloader.js': 2, 'motion.js': 2, 'planehaul.js': 2, 'planetrip.js': 2, 'projects.js': 1, 'scene.js': 10, 'shopmaker.js': 1, 'sitemigrate.js': 1, 'town.js': 2, 'trips.js': 1, 'vehicles.js': 5, 'welding.js': 3, 'workshopbuilding.js': 5, 'workshopnorth.js': 7 };
 test('no new file moves him by itself', () => {
   const now = {};
   for (const f of fs.readdirSync(path.join(__dirname, '..', 'js')).filter(n => n.endsWith('.js') && n !== 'solid.js')) { const n = (JS(f).match(/state\.botPos(\.[xz])? [-+]?= /g) || []).length; if (n) now[f] = n; }
@@ -160,4 +161,12 @@ test('what stops him outdoors is known to his planner at once, however lately it
   assert.strictEqual(list(), 0, 'moved a second ago: not yet in the list');
   for (let i = 0; i < 40; i++) w.put(0, w.ctx.state.botPos.z + 0.05); assert.ok(w.ctx.state.botPos.z < 1.0);
   assert.ok(list() > 4);
+});
+test('a door that stands open across his way is known to his planner while it holds him, and forgotten after; one that moves is not', () => {
+  const w = world(), leaf = w.add(3, 2, 0.1, 0, 1.4); leaf.userData.solidDoor = true; w.look(); w.put(0, 0); w.ctx.solid.frames += 100;
+  const list = () => { for (let i = 0; i < 300; i++) w.ctx.solidYardFrame(); return w.ctx.worldObstacles.filter(o => o.drawn && o.z < 3).length; };
+  const press = n => { for (let i = 0; i < n; i++) w.put(0, w.ctx.state.botPos.z + 0.05); };
+  assert.strictEqual(list(), 0); press(25); assert.strictEqual(list(), 0, 'touched only now');
+  press(60); assert.ok(list() > 4, 'it holds him');
+  w.tick(7000); w.put(0, 0); assert.strictEqual(list(), 0, 'forgotten');
 });

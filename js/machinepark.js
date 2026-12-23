@@ -106,6 +106,12 @@ function parkMoveOld() {
       state.machineParkV = 5;
       if (typeof renderVehicles3D === 'function') renderVehicles3D();
     }
+// (right behind the loading of the save, before there is a picture: from a timer, on a busy start, they stood on their old places for
+// eight seconds and jumped before his eyes)
+if (typeof loadPersistentBrainState === 'function') {
+  const parkBaseLoad = loadPersistentBrainState;
+  loadPersistentBrainState = function (...a) { const r = parkBaseLoad.apply(this, a); try { parkMoveOld(); } catch (e) { console.warn('machinepark:', e); } return r; };
+}
 // Relocate any saved vehicle stuck inside or clipping the Workshop front glass wall back to its proper bay
 function parkUnstickFromWorkshop() {
       if (typeof state === 'undefined' || !state || !Array.isArray(state.vehicles)) return;

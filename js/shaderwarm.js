@@ -122,18 +122,18 @@ function shaderWarmHandOver({ texture, image, then }, send) {
 // each, about half a second of every start. Only what goes to the graphics card is that copy (the same dots, turned over as
 // three.js asks for it); the picture itself stays the file, for whoever draws from it. Where it cannot be read again: as before.
 const shaderWarmDecoded = new WeakMap(), shaderWarmCopies = [];
-function shaderWarmUnpack(url) {   // (asked for with the file itself: the browser reads it once)
-      if (typeof createImageBitmap !== 'function' || !shaderWarmMayUnpack()) return null;
-      return fetch(url).then(r => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))))
-        .then(b => createImageBitmap(b, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' })).catch(() => null);
-    }
-function shaderWarmUnpacked(image, copy) {
-      if (!copy || !image) return;
-      shaderWarmDecoded.set(image, 'soon');
-      copy.then(bitmap => {
-        shaderWarmDecoded.delete(image);
-        if (bitmap && shaderWarmMayUnpack()) { shaderWarmDecoded.set(image, { bitmap, flipY: true }); shaderWarmCopies.push([image, bitmap]); } else if (bitmap) bitmap.close();
-      });
+// (read once: the file's picture and its unpacked copy are both made from it)
+function shaderWarmUnpack(url, onImage, otherwise) {
+      if (typeof createImageBitmap !== 'function' || typeof URL.createObjectURL !== 'function' || !shaderWarmMayUnpack()) return otherwise();
+      fetch(url).then(r => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status))))).then(blob => {
+        const image = document.createElement('img'), at = URL.createObjectURL(blob);
+        shaderWarmDecoded.set(image, 'soon');
+        createImageBitmap(blob, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }).catch(() => null).then(bitmap => {
+          shaderWarmDecoded.delete(image);
+          if (bitmap && shaderWarmMayUnpack()) { shaderWarmDecoded.set(image, { bitmap, flipY: true }); shaderWarmCopies.push([image, bitmap]); } else if (bitmap) bitmap.close();
+        });
+        return new Promise((done, failed) => { image.onload = () => done(image); image.onerror = failed; image.src = at; }).finally(() => { image.onload = image.onerror = null; URL.revokeObjectURL(at); });
+      }).then(onImage, otherwise);
     }
 const shaderWarmMayUnpack = () => !(typeof keloShaderWarmup !== 'undefined' && keloShaderWarmup.frame !== null);
 function shaderWarmCopiesGone() { shaderWarmCopies.splice(0).forEach(([image, bitmap]) => { shaderWarmDecoded.delete(image); bitmap.close(); }); }
@@ -150,12 +150,11 @@ if (typeof THREE !== 'undefined' && THREE.TextureLoader && THREE.ImageLoader) {
     if (files.setCache) files.setCache(this.cache);
     files.setCrossOrigin(this.crossOrigin);
     files.setPath(this.path);
-    const copy = shaderWarmUnpack((this.manager || THREE.DefaultLoadingManager).resolveURL((this.path || '') + url));
-    files.load(url, image => {
+    const came = image => {
       const it = { texture, image, then: onLoad };
-      shaderWarmUnpacked(image, copy);
       if (shaderWarmPlaying() && !steadyLightsInTheDark()) shaderWarmArrived.push(it); else shaderWarmHandOver(it, false);
-    }, onProgress, onError);
+    };
+    shaderWarmUnpack((this.path || '') + url, came, () => files.load(url, came, onProgress, onError));
     return texture;
   };
 }

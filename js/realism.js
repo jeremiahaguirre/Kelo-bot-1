@@ -170,6 +170,8 @@ function updateShadowCasters() {
         // (castLocked: the builder already chose its shadows, e.g. ground and far trees that cast on High only)
         if (o.userData.castLocked) return;
         const m = Array.isArray(o.material) ? o.material[0] : o.material;
+        // (a pane throws no shadow, but stands in one: the moon shone through the roof and as a star in the windows' inside)
+        if (m && m.isMeshStandardMaterial && m.transparent && m.roughness < 0.2 && m.opacity > 0.1 && m.opacity < 0.9 && !o.userData.noShadow) o.receiveShadow = true;
         if (!m || m.isMeshBasicMaterial || m.isShaderMaterial || (m.transparent && m.opacity < 0.9) || o.userData.noShadow) return;
         if (o === terrainGroundMesh || (o.geometry && o.geometry.parameters && o.geometry.parameters.width >= 300)) return;
         o.receiveShadow = true;
@@ -1585,9 +1587,23 @@ function updateGrassTufts() {
     }
 
 // --- 15. Homeworld Shoreline Foam, Mist, Reeds, Fireflies, Rain Puddles & Dust Haze -----------------
+// Where the fireflies are at dusk: in the garden between the cafe and the NetNode, over the grass before his house, and along the
+// lake; each stays within 0.8 of its place. (Half of them flew in the NetNode and the shops, through the walls)
+function fireflyPlace(i) {
+  const u = 0.5 + 0.5 * Math.sin(i * 7.3), w = 0.5 + 0.5 * Math.cos(i * 5.1);
+  return i % 3 === 0 ? [-12 + u * 3.4, -2 + w * 7] : i % 3 === 1 ? [-4 + u * 6, -10 + w * 5] : [-16 + u * 34, 9 + w * 2.5];
+}
 (function initHomeRealismExtras() {
   if (typeof window === 'undefined' || typeof keloEveryFrame !== 'function') return;
   let built = false, foamA = null, foamB = null, mistGroup = null, reedMesh = null;
+  // A point of light, soft all round (they were bare squares)
+  function fireflyPicture() {
+    const c = document.createElement('canvas'); c.width = c.height = 32;
+    const x = c.getContext('2d'), g = x.createRadialGradient(16, 16, 0, 16, 16, 16);
+    g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.3, 'rgba(255,255,255,0.9)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = g; x.fillRect(0, 0, 32, 32);
+    return new THREE.CanvasTexture(c);
+  }
   let fireflies = null, fireflyData = [], puddleGroup = null, hazeGroup = null;
   let seasonPts = null, seasonData = [];
   const roadMats = [];
@@ -1642,14 +1658,13 @@ function updateGrassTufts() {
     const ffCount = 28;
     const ffPos = new Float32Array(ffCount * 3);
     for (let i = 0; i < ffCount; i++) {
-      const gx = (i % 2 === 0 ? -10 : 4) + (Math.sin(i * 7.3) * 9);
-      const gz = (i % 2 === 0 ? -2 : 6.5) + (Math.cos(i * 5.1) * 4);
+      const [gx, gz] = fireflyPlace(i);
       fireflyData.push({ bx: gx, bz: gz, phase: i * 0.9 });
       ffPos[i * 3] = gx; ffPos[i * 3 + 1] = 0.8; ffPos[i * 3 + 2] = gz;
     }
     const ffGeo = new THREE.BufferGeometry();
     ffGeo.setAttribute('position', new THREE.BufferAttribute(ffPos, 3));
-    const ffMat = new THREE.PointsMaterial({ color: 0xfef08a, size: 0.16, transparent: true, opacity: 0, depthWrite: false });
+    const ffMat = new THREE.PointsMaterial({ color: 0xfef08a, map: fireflyPicture(), size: 0.2, transparent: true, opacity: 0, depthWrite: false });
     fireflies = perfDriftBall(new THREE.Points(ffGeo, ffMat), 1.4);
     scene.add(fireflies);
 

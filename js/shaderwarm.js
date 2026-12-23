@@ -69,8 +69,11 @@ function shaderWarmWalk(now) {
         for (let i = 0; i < kids.length; i++) S.stack.push(kids[i]);
         if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite)) continue;
         if (o.isMesh && o.geometry && !o.layers.chunk) shaderWarmShapeNear(o);
-        if (S.queued.has(o)) continue;
         const m = o.material;
+        // (nothing to do for nearly all of them: a material is noted here only once its shader is made and its pictures are sent, and
+        // for that version of it; three looks into tables for every thing in the world were most of this walk)
+        if (m && shaderWarmPictures.seen.get(m) === m.version) continue;
+        if (S.queued.has(o)) continue;
         const need = Array.isArray(m) ? m.some(shaderWarmNeedsBuild) : shaderWarmNeedsBuild(m);
         if (need) { S.queued.add(o); S.queue.push(o); S.found++; S.calm = false; }
         if (Array.isArray(m)) m.forEach(shaderWarmTexturesOf); else shaderWarmTexturesOf(m);
@@ -83,6 +86,8 @@ function shaderWarmWalk(now) {
 // and again when it changed or a picture was still loading.
 const shaderWarmPictures = { seen: new WeakMap(), queued: new WeakSet(), queue: [], sent: 0 };
 const SHADER_WARM_MAPS = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'bumpMap', 'aoMap', 'emissiveMap', 'alphaMap', 'lightMap', 'displacementMap'];
+// (thrown away, its shader is gone with it: should it be used again, it is prepared again)
+function shaderWarmUnseen(e) { shaderWarmPictures.seen.delete(e.target); }
 function shaderWarmTexturesOf(m) {
       const P = shaderWarmPictures;
       if (!m || m.isNodeMaterial || P.seen.get(m) === m.version) return;
@@ -98,7 +103,7 @@ function shaderWarmTexturesOf(m) {
       };
       for (let i = 0; i < SHADER_WARM_MAPS.length; i++) look(m[SHADER_WARM_MAPS[i]]);
       for (const k in props.uniforms) { const u = props.uniforms[k]; if (u && u.value) look(u.value); }
-      if (all) P.seen.set(m, m.version);
+      if (all) { P.seen.set(m, m.version); if (m.addEventListener) m.addEventListener('dispose', shaderWarmUnseen); }   // (one and the same function: listed once)
     }
 // Picture files that arrive while he plays, for things in plain sight already (the rail bridge's concrete, a floor's photo):
 // the next frame sent them all at once (the bridge: 8 in one, 147 ms). Each is sent on its own first, a few ms a frame, and

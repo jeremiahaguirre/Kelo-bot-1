@@ -28,6 +28,12 @@ describe('the Machine Park', () => {
     for (const v of J(ctx, 'state.vehicles.map(v => ({ kind: v.kind, x: v.x, z: v.z }))')) if (own[v.kind]) assert.deepEqual([v.x, v.z], [own[v.kind], -161], v.kind);
     for (const g of gaps(ctx)) assert.ok(g.gap >= 2.3, `${g.who}: ${g.gap}`);
   });
+  it('gives every vehicle an id of its own, however fast they come', () => {
+    const ctx = park();
+    runInCtx(ctx, `{ const n = Date.now(); Date.now = () => n; Math.random = () => 0.5; }`);
+    runInCtx(ctx, `registerVehicle(${JSON.stringify(NAMES[0])}); registerVehicle(${JSON.stringify(NAMES[1])});`);
+    assert.equal(new Set(J(ctx, 'state.vehicles.map(v => v.id)')).size, 2);
+  });
   it('an old save: every machine on the old places comes to its new one, once, and none stands in another', () => {
     for (const turn of [0, 3, 5]) {
       const ctx = park();
@@ -39,6 +45,12 @@ describe('the Machine Park', () => {
       runInCtx(ctx, 'state.vehicles[0].x = 54.2; parkMoveOld();');
       assert.deepEqual(J(ctx, 'state.vehicles.map(v => v.x)').slice(1), was.slice(1)); assert.equal(runInCtx(ctx, 'state.vehicles[0].x'), 54.2, 'only once');
     }
+  });
+  it('an old save: they stand on their new places as soon as it is loaded, not seconds later in the picture', () => {
+    const ctx = park();
+    runInCtx(ctx, `for (const n of ${JSON.stringify(NAMES)}) registerVehicle(n); state.vehicles.forEach((v, i) => { v.x = [54.2, 60.6, 67, 73.4, 79.8, 8, 1.6, -4.8][i]; v.z = -161; }); state.machineParkV = 4; loadPersistentBrainState();`);
+    assert.equal(J(ctx, 'state.machineParkV'), 5);
+    for (const g of gaps(ctx)) assert.ok(g.gap >= 2.3, `${g.who}: ${g.gap}`);
   });
   it('one that is broken down, on the low-loader or left somewhere else stays where it is', () => {
     const ctx = park();

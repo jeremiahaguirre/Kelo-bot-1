@@ -63,6 +63,31 @@ function railCutAt(x, z, h) {
       return Math.max(0, h - allowed);
     }
 
+// --- Over the line on foot (BUG-298) ---
+// The ballast is a low bank with sloped shoulders, and it is his floor there: he steps up, over the sleepers and the rails, and down.
+// (Drawn as a box with upright sides it hung a hand over the ground, he walked under it, and as a solid thing it shut the way for good.)
+const RAIL_BED = { half: 2.1 * SITE.unitsPerMetre, shoulder: 1.3, deep: 0.5, bank: 1.4, sleepers: 0.1 };
+// How deep the ballast goes down at p: to the ground; where that is more than a bank he can walk over, the bed alone as before
+function railBedDepth(p, dir = 0) {
+      const o = RAIL_BED.half + RAIL_BED.shoulder, sx = Math.sin(dir), sz = Math.cos(dir);
+      const g = Math.min(getAnalyticalGroundHeight(p.x, p.z), getAnalyticalGroundHeight(p.x + sx * o, p.z + sz * o), getAnalyticalGroundHeight(p.x - sx * o, p.z - sz * o));
+      const d = p.y - g + 0.05;
+      return d <= RAIL_BED.bank ? Math.max(RAIL_BED.deep, d) : RAIL_BED.deep;
+    }
+// The top of that bank at (x, z), or null off it (js/scene.js keloFloorAt)
+function railFloorAt(x, z) {
+      if (!railShown || !railProfile || x < 100 || x > 190) return null;
+      const L = railProfile, n = L.length, B = RAIL_BED;
+      if (z > L[0].z + B.shoulder || z < L[n - 1].z) return null;
+      let lo = 0, hi = n - 1;   // (the line runs down in z: between which two of its points)
+      while (hi - lo > 1) { const m = (lo + hi) >> 1; if (L[m].z >= z) lo = m; else hi = m; }
+      const a = L[lo], b = L[hi], dx = b.x - a.x, dz = b.z - a.z, len = Math.hypot(dx, dz) || 1, f = Math.max(0, Math.min(1, (a.z - z) / (a.z - b.z || 1)));
+      const off = Math.abs((x - a.x) * dz - (z - a.z) * dx) / len;
+      if (off > B.half + B.shoulder || !a.bank || !b.bank) return null;
+      const out = Math.max(0, off - B.half, z - L[0].z), y = a.y + (b.y - a.y) * f, deep = a.bank + (b.bank - a.bank) * f;
+      return y - deep * out / B.shoulder + B.sleepers * Math.max(0, Math.min(1, (2.5 - off) / 0.4)) * (out ? 0 : 1);
+    }
+
 let railGroup = null, railShown = false, railLightMats = [], railTradeObstacle = null, railPlatformObstacles = [], railCrossings = [];
 
 // --- For the LA expansion's train (branch agent/la): the home station, the line and the Trade Counter ---
@@ -169,13 +194,15 @@ function railBuild3D() {
       // Ballast bed, sleepers and rails: instanced along the line with smooth slope pitch (no stair steps)
       const n = pts.length, dirs = pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)]; return Math.atan2(-(b.z - a.z), b.x - a.x); });
       const pitches = pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)]; return Math.atan2(b.y - a.y, Math.hypot(b.x - a.x, b.z - a.z) || 1); });
-      const bedGeo = new THREE.BoxGeometry(2.35, 0.5, 4.2 * PU), sleeperGeo = new THREE.BoxGeometry(0.25 * PU, 0.16, 2.6 * PU), railGeo = new THREE.BoxGeometry(2.35, 0.17, 0.1);
+      const bedGeo = new THREE.BoxGeometry(2.35, 1, RAIL_BED.half * 2), sleeperGeo = new THREE.BoxGeometry(0.25 * PU, 0.16, 2.6 * PU), railGeo = new THREE.BoxGeometry(2.35, 0.17, 0.1);
       const bed = new THREE.InstancedMesh(bedGeo, M.ballast, n), rails = new THREE.InstancedMesh(railGeo, M.rail, n * 2);
-      const sleepers = [];
+      const sleepers = [], deep = new THREE.Vector3(1, 1, 1);
+      { const b = bedGeo.attributes.position; if (b) for (let i = 0; i < b.count; i++) if (b.getY(i) < 0) b.setZ(i, b.getZ(i) + Math.sign(b.getZ(i)) * RAIL_BED.shoulder); bedGeo.translate(0, -0.5, 0); bedGeo.computeVertexNormals(); }
       const m = new THREE.Matrix4(), q = new THREE.Quaternion(), eul = new THREE.Euler(0, 0, 0, 'XYZ'), sc = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3();
       pts.forEach((p, i) => {
         q.setFromEuler(eul.set(0, dirs[i], pitches[i], 'XYZ'));
-        m.compose(v.set(p.x, p.y - 0.25, p.z), q, sc); bed.setMatrixAt(i, m);
+        const d = railBedDepth(p, dirs[i]); p.bank = p.y - Math.min(getAnalyticalGroundHeight(p.x, p.z), p.y) <= RAIL_BED.bank && d > RAIL_BED.deep ? d : 0;
+        m.compose(v.set(p.x, p.y, p.z), q, deep.set(1, d, 1)); bed.setMatrixAt(i, m);
         const ox = Math.sin(dirs[i]) * RAIL_GAUGE / 2, oz = Math.cos(dirs[i]) * RAIL_GAUGE / 2;
         m.compose(v.set(p.x + ox, p.y + 0.24, p.z + oz), q, sc); rails.setMatrixAt(i * 2, m);
         m.compose(v.set(p.x - ox, p.y + 0.24, p.z - oz), q, sc); rails.setMatrixAt(i * 2 + 1, m);
@@ -186,7 +213,7 @@ function railBuild3D() {
       }
       const sl = new THREE.InstancedMesh(sleeperGeo, M.sleeper, sleepers.length);
       sleepers.forEach(([x, y, z, r, p], i) => { q.setFromEuler(eul.set(0, r, p, 'XYZ')); m.compose(v.set(x, y, z), q, sc); sl.setMatrixAt(i, m); });
-      [bed, rails, sl].forEach(o => { o.receiveShadow = true; o.castShadow = o !== bed; railGroup.add(o); });
+      [bed, rails, sl].forEach(o => { o.userData.solidPass = 'the line: his floor goes over it (railFloorAt)'; o.receiveShadow = true; o.castShadow = o !== bed; railGroup.add(o); });
       const add = (geo, mat, x, y, z, ry = 0, label = '') => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.rotation.y = ry; o.castShadow = o.receiveShadow = true; o.userData.plantLabel = label; railGroup.add(o); return o; };
       const gy = (x, z) => getAnalyticalGroundHeight(x, z);
       // The tunnel portal: a concrete face with wing walls, and the dark bore

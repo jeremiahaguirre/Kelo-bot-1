@@ -62,3 +62,21 @@ describe('signs (BUG-235)', () => {
     assert.ok(!/function (makeSignMesh|mmLabel)\(/.test(src('scene.js') + src('machinemodels.js')));
   });
 });
+
+describe('a sign added while he plays', () => {
+  const src = fs.readFileSync(path.join(__dirname, '../js/signs.js'), 'utf8'), body = src.match(/const signSent = [\s\S]*?\n    }\n/)[0];
+  const make = (seen, version = 3) => {
+    const THREE = require('three'), sent = [], drawn = [], s = { canvas: {}, tex: { version, whole: 0, set needsUpdate(v) { this.whole++; this.version++; } } };
+    const renderer = { properties: { get: () => ({ __version: seen }) }, copyTextureToTexture: (from, to, region, at) => sent.push([from.image.width, from.image.height, at.x, at.y, to === s.tex]) };
+    const document = { createElement: () => ({ getContext: () => ({ drawImage: (...a) => drawn.push(a.slice(1)) }) }) };
+    return { s, sent, drawn, send: new Function('THREE', 'renderer', 'document', 'performance', 'SIGN', body + '\nreturn signSend;')(THREE, renderer, document, { now: () => 1000 }, { sheet: 2048 }) };
+  };
+  it('sends only its own piece of the sheet, to its own place (the sheet stands on its head on the card)', () => {
+    const w = make(3); w.send(w.s, 100, 40, 260, 72);
+    assert.deepEqual(w.sent, [[260, 72, 100, 2048 - 40 - 72, true]]); assert.deepEqual(w.drawn, [[100, 40, 260, 72, 0, 0, 260, 72]]); assert.equal(w.s.tex.whole, 0);
+  });
+  it('the whole sheet when the card has not got it as it was, and once for many signs together', () => {
+    const w = make(2); w.send(w.s, 0, 0, 40, 40); assert.equal(w.sent.length, 0); assert.equal(w.s.tex.whole, 1);
+    const m = make(3); for (let i = 0; i < 9; i++) m.send(m.s, i * 50, 40, 40, 40); assert.equal(m.sent.length, 4); assert.ok(m.s.tex.whole >= 1);
+  });
+});

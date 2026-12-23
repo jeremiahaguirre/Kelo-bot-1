@@ -139,11 +139,15 @@ function weldPieceOnTable(piece, scale = null, assembled = false, onPallet = fal
           o.userData.isLabel = false;
         }
       });
+      // (the lumps of weld a finished model has at its joints, js/materials.js, are no parts to cut and weld on: he took one off the stock and
+      // welded it on, a glowing ball. His own bead is laid ripple by ripple, js/weldlook.js)
+      piece.children.filter(o => o.userData && o.userData.weldBead).forEach(o => piece.remove(o));
       if (scale === null) weldCutParts(piece);
       const parts = piece.children.filter(o => !(o.userData && o.userData.isLabel));
       parts.forEach(o => { o.userData.home = { p: o.position.clone(), q: o.quaternion.clone() }; });
       parts.sort((a, b) => a.position.y - b.position.y);
       piece.userData.weldParts = parts;
+      if (!assembled && typeof weldStockLook === 'function') weldStockLook(piece);
       // (assembled: a piece welded before a reload, standing finished where he left it)
       if (assembled) { piece.userData.kgEach = weldKitKg(piece, parts); return piece; }
       piece.userData.kgEach = layWeldKit(piece, parts);
@@ -221,6 +225,7 @@ function clearBenchWorkpiece() {
         if (benchWorkpiece.parent) benchWorkpiece.parent.remove(benchWorkpiece);
         benchWorkpiece.traverse(o => {
           if (o.geometry) o.geometry.dispose();
+          if (o.userData.paint) o.userData.paint.dispose();
           if (o.material) {
             if (Array.isArray(o.material)) o.material.forEach(m => m && m.dispose());
             else o.material.dispose();

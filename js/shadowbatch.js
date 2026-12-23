@@ -64,10 +64,22 @@ function shadowBatchCan(o, c, now) {
     }
 
 // Is this part exactly as it was joined?
+// (a material is asked once in a shadow pass for all the parts that wear it: a dozen questions for each part were a third of this)
+const shadowBatchLooks = new WeakMap();
+function shadowBatchLook(m) {
+      if (!m || typeof m !== 'object') return { m, pass: -1, side: -1 };
+      let M = shadowBatchLooks.get(m);
+      if (!M) shadowBatchLooks.set(m, M = { m, pass: -1, side: -1 });
+      return M;
+    }
 function shadowBatchSame(r) {
       const o = r.mesh;
       if (o.geometry !== r.geo || r.geo.attributes.position !== r.pos || r.pos.version !== r.posVersion || r.geo.index !== r.index || (r.index && r.index.version !== r.indexVersion)) return false;
-      if (o.customDepthMaterial || shadowBatchSide(o.material) !== r.batch.side) return false;
+      if (o.customDepthMaterial) return false;
+      let M = r.look;
+      if (M === undefined || M.m !== o.material) M = r.look = shadowBatchLook(o.material);
+      if (M.pass !== shadowBatch.pass) { M.pass = shadowBatch.pass; M.side = shadowBatchSide(M.m); }
+      if (M.side !== r.batch.side) return false;
       const a = o.matrixWorld.elements, b = r.m;
       return a[12] === b[12] && a[13] === b[13] && a[14] === b[14] && a[0] === b[0] && a[1] === b[1] && a[2] === b[2] &&
         a[4] === b[4] && a[5] === b[5] && a[6] === b[6] && a[8] === b[8] && a[9] === b[9] && a[10] === b[10];
@@ -195,7 +207,7 @@ function* shadowBatchSteps(c, now) {
             const a = ia ? ia[i] : i, q = ia ? ia[i + 1] : i + 1, w = ia ? ia[i + 2] : i + 2;
             indices[io++] = vo + a; indices[io++] = vo + (flip ? w : q); indices[io++] = vo + (flip ? q : w);
           }
-          const r = { mesh: o, batch: b, at: b.parts.length, start, count: io - start, m: Array.from(e), geo: g, pos: p, posVersion: p.version, index: g.index, indexVersion: g.index ? g.index.version : 0, on: !away.has(o), stale: false, seen: -1, leftAt: 0 };
+          const r = { mesh: o, batch: b, at: b.parts.length, start, count: io - start, m: Array.from(e), geo: g, pos: p, posVersion: p.version, index: g.index, indexVersion: g.index ? g.index.version : 0, on: !away.has(o), stale: false, seen: -1, leftAt: 0, look: shadowBatchLook(o.material) };
           b.parts.push(r);
           vo += cnt;
           yield false;

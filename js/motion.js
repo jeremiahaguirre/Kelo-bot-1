@@ -25,7 +25,9 @@ const KELO_GAIT = {
 };
 // Vehicles: turn rate (rad/s), acceleration (units/s²) and how far they lean into a turn
 const KELO_VEHICLE_GAIT = {
-  land: { turnRate: 2.1, accel: 3.2, decel: 5.0, bank: 0.03, pivot: false },
+  // (on four wheels or tracks: out of the turn and hardly at all, for the whole of it is turned, its wheels too. It leaned in like a
+  // bicycle, up to 11 degrees: the pickup's inner tyres 16 cm in the ground, its flank in the edge of the hangar's apron)
+  land: { turnRate: 2.1, accel: 3.2, decel: 5.0, bank: -0.004, most: 0.02, pivot: false },
   snow: { turnRate: 2.4, accel: 3.6, decel: 5.0, bank: 0.06, pivot: false },
   water: { turnRate: 1.3, accel: 2.0, decel: 2.4, bank: 0.05, pivot: false },
   air: { turnRate: 1.1, accel: 2.4, decel: 3.0, bank: 0.06, pivot: true },
@@ -207,6 +209,11 @@ function keloLocomote(dist, dt, t) {
       if (pushed) return pushed;
       // Which way the path wants him to go: a point a little way along it, so corners are rounded
       const [dx, dz] = nextPathDirection(p.x, p.z, state.targetPos, dt);
+      // (his way is only being looked for, js/driving.js drvAskAhead: he stands and does not steer by the stand-in for it)
+      if (state.riding && typeof manState !== 'undefined' && manState.traj && manState.traj.ahead) {
+        m.speed = 0; m.acc = 0; m.yawRate = 0; m.lastX = p.x; m.lastZ = p.z; m.lastStep = [0, 0];
+        return [Math.sin(m.heading), Math.cos(m.heading), 0];
+      }
       let wantX = dx, wantZ = dz;
       const straight = state.riding && (state.ridingMode === 'water' || state.ridingMode === 'air');
       if (!straight) {
@@ -434,8 +441,8 @@ function keloVehicleBank(mesh, dt) {
       const moving = keloMotionSpeed(keloAnim.lastT || 0) > 0;
       const gait = keloGaitNow() || KELO_VEHICLE_GAIT.land;
       const speed = moving ? m.speed : 0, yawRate = moving ? m.yawRate : 0;
-      // A left turn (heading increasing) leans to the left
-      const want = Math.max(-0.2, Math.min(0.2, -yawRate * speed * gait.bank));
+      // A left turn (heading increasing) leans to the left, on two wheels
+      const most = gait.most || 0.2, want = Math.max(-most, Math.min(most, -yawRate * speed * gait.bank));
       m.bank = dampTo(m.bank, want, 4, dt);
       if (Math.abs(m.bank) < 1e-4) m.bank = 0;
       mesh.rotation.order = 'YXZ';

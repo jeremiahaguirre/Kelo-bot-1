@@ -64,11 +64,13 @@ function farmHaulPlace(P, s, rev) {
       const T = farmHaulPose(P, s, rev), tr = farmHaulV.truck, tl = farmHaulV.trailer;
       if (!tr) return T;
       const ht = Math.atan2(-(T.f.z - T.h.z), T.f.x - T.h.x), hl = Math.atan2(-(T.h.z - T.r.z), T.h.x - T.r.x);
-      // (each lies along the ground under it: level, the trailer went into the slope of the west lane)
-      const yf = farmHaulGroundY(T.f.x, T.f.z), yh = farmHaulGroundY(T.h.x, T.h.z), yr = farmHaulGroundY(T.r.x, T.r.z);
+      // (each stands on its wheels: the truck on its front axle and the rear one under the hitch, the trailer on the hitch and its own
+      // axles; laid from nose to tail it went into the top of the farm's ramp)
+      const D = FARM_HAUL_DIM, U = FARM_U, on = (a, b, k) => farmHaulGroundY(a.x + (b.x - a.x) * k, a.z + (b.z - a.z) * k);
+      const yh = farmHaulGroundY(T.h.x, T.h.z), up = Math.atan2(on(T.f, T.h, D.axle / D.hitch) - yh, (D.hitch - D.axle) * U), back = D.neckL + D.trailerAxle, ut = Math.atan2(yh - on(T.h, T.r, back / (D.neckL + D.trailerL)), back * U);
       tr.rotation.order = tl.rotation.order = 'YZX';
-      tr.position.set(T.f.x, yf, T.f.z); tr.rotation.set(0, ht, Math.atan2(yf - yh, Math.hypot(T.f.x - T.h.x, T.f.z - T.h.z) || 1));
-      tl.position.set(T.h.x, yh, T.h.z); tl.rotation.set(0, hl, Math.atan2(yh - yr, Math.hypot(T.h.x - T.r.x, T.h.z - T.r.z) || 1));
+      tr.position.set(T.f.x, yh + Math.tan(up) * D.hitch * U, T.f.z); tr.rotation.set(0, ht, up);
+      tl.position.set(T.h.x, yh, T.h.z); tl.rotation.set(0, hl, ut);
       tr.visible = true; tl.visible = true;
       return T;
     }
@@ -109,8 +111,10 @@ function farmHaulRigs() {
 function farmHaulInWay(ways) {
       const found = new Set(), all = []; if (!farmHaulSolidOn()) return [];
       vsVehiclesNear(0, 0, 1e6, new Set(FARM_HAUL_IDS), all);
+      // (one measured while it was not drawn has no body yet: by the room it takes where it is parked. Without this the first such vehicle, anywhere, called the hauler off for good)
+      for (const w of all) if (!w.boxes.length) { const v = state.vehicles.find(o => o.id === w.id); if (v) { const y = farmHaulGroundY(v.x, v.z); w.boxes = [{ ...parkRoomBox(parkRoomOf(v.kind), v.x, v.z, v.rotY || 0), y0: y, y1: y + 3 }]; } }
       for (const [P, rev, s0 = 0] of ways) for (let s = s0, L = farmHaulLen(P); s <= L; s += 1.5) {
-        const T = farmHaulPose(P, s, rev), near = all.filter(w => !found.has(w.id) && Math.hypot(w.boxes[0].x - T.h.x, w.boxes[0].z - T.h.z) < 45);
+        const T = farmHaulPose(P, s, rev), near = all.filter(w => w.boxes.length && !found.has(w.id) && Math.hypot(w.boxes[0].x - T.h.x, w.boxes[0].z - T.h.z) < 45);
         if (near.length) for (const w of vsTouches(farmHaulBody(P, s, rev), near, 0.4).keys()) found.add(w.id);
       }
       return [...found];
@@ -242,8 +246,8 @@ async function farmGateHaul(P, sNow, done) {
       try {
         if (!(await farmGo(farmGateLatch('in'), 240000))) return false;
         if (!farmGateOpen()) { farmSay('Opening the gate for the hauler', '🚪', 'Chain off, swing it in, and wave him through.'); await farmGateSwing(true); }
-        // (until the trailer's rear is through, or the drive is over)
-        while (!done() && sNow() - rig < sG + 3 * FARM_U) await farmPause(400);
+        // (until the trailer's rear is through and clear of the leaf, which swings in after it, or the drive is over)
+        while (!done() && sNow() - rig < sG + FARM_GATE_LEAF_LEN + 1.5) await farmPause(400);
       } finally { R.holders.delete('hauler'); }
       if (!R.holders.size && !R.busy && farmGateOpen()) {
         if (!(await farmGo(farmGateLatch('in'), 240000))) return false;

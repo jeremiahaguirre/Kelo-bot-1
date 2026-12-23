@@ -17,7 +17,6 @@ const ROOT = path.resolve(__dirname, '..');
 const KNOWN = {
   // not bugs: these functions come with other branches
   addWalkSurface: 'js/workshopbuilding.js, js/workshopnorth.js',
-  weldHoodFitAll: 'js/skins.js (js/weldhood.js of fix/weld-look)', WELD_HOOD: 'js/skins.js', weldHoodMove: 'js/skins.js',
 };
 
 // What the browser and the two scripts in <head> provide

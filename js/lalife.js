@@ -325,7 +325,7 @@ function laKuberMaterials() {
 // (weathered like the other cars) and brake-light material are its own; everything else is shared.
 function laKuberCar() {
       const K = LA_KUBER, S = LA_CAR_SPECS.coupe, Mk = laKuberMaterials(), g = new THREE.Group();
-      g.name = 'la-kuber';
+      g.name = 'la-kuber'; g.userData.solidMover = true;   // (solid to him while it drives, js/solid.js)
       const mats = { ...laCarMats(), glass: Mk.glass, body: laCarPaint(0x0ea5e9) };
       const hw = S.W / 2, belt = S.belt, roof = S.roof, d0 = K.door.x0, d1 = K.door.x1, rec = K.recline, sx = K.seat.x, top = K.seat.top;
       const box = (w, h, d, mat, x, y, z, o) => laBox(g, w, h, d, mat, x, y, z, o);
@@ -619,6 +619,7 @@ async function laKuberRide(id, W = laWorld) {
         // the roof's edge and lowers himself in, swings his legs in and sits back (js/kelo-clips.js 'coupe': it
         // glides him from where he stands to the seat); the door shuts
         await laKuberDoor(car, true);
+        indoorTrip.into = car;   // (js/solid.js: from the step in to the walk clear of its door)
         const step = laKuberAt(car, K.seat.x, kerbEdge, LA_CURB), seat = laKuberAt(car, K.seat.x, K.seat.z, 0);
         await laWalkLocal([step], 1.0);
         await laKuberTurn(car.rotation.y);
@@ -652,6 +653,7 @@ async function laKuberRide(id, W = laWorld) {
         indoorTrip.rotY = car.rotation.y;
         await laKuberSeatClip('out');
         await laWalkLocal([kerb], 1.0);
+        indoorTrip.into = null;
         await laKuberDoor(car, false);
         const L = laState(); L.kubers = (L.kubers || 0) + 1;
         state.moodTitle = `Walking to ${dest.name}`;
@@ -666,7 +668,7 @@ async function laKuberRide(id, W = laWorld) {
         if (/Kuber/.test(state.moodTitle || '')) state.moodTitle = '';
         laTrip.kuber = null;
         laTrip.kuberRoute = null;
-        indoorTrip.pose = null;
+        indoorTrip.pose = null; indoorTrip.into = null;
         d.rider = false;
         const di = W.kuberDrives ? W.kuberDrives.indexOf(d) : -1;
         if (di >= 0) W.kuberDrives.splice(di, 1);

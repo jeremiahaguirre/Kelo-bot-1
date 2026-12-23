@@ -94,6 +94,7 @@ function snowBareAt(x, z) {
       if (snowOnStreet(x, z)) return false;
       if (snowPavedAt(x, z) || workshopSlabTopAt(x, z) !== null) return true;
       for (const r of snowSlabs()) if (x > r[0] && x < r[1] && z > r[2] && z < r[3]) return true;
+      if (typeof railFloorAt === 'function' && railFloorAt(x, z) !== null) return true;   // (the railway's ballast, js/railway.js)
       return roadSurfaceTopAt(x, z) !== null;
     }
 // The thin sheet of a town street (js/snowwork.js), not the deep snow of the open ground?

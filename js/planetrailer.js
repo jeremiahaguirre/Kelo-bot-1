@@ -16,7 +16,7 @@ const PLANE_TRAILER_UP = -1.5, PLANE_TRAILER_JACK = 0.27;   // the ramp stood up
 
 // The drawn model: plain shapes that stand in until the file is there, and the pivots
 function planeTrailerModel() {
-      const T = PLANE_TRAILER, U = 1.6, b = group(), info = { trailerKey: 'aircraft trailer', deckY: T.deck * U, deckLen: T.len * U, width: T.width * U, tongue: T.tongue * U, hitchY: 0.4625 * U };
+      const T = PLANE_TRAILER, U = 1.6, b = group(), info = { trailerKey: 'aircraft trailer', deckY: T.deck * U, deckLen: T.len * U, width: T.width * U, tongue: T.tongue * U, axleX: -0.3 * U, hitchY: 0.4625 * U };
       const steel = 0x8d949b, box = (w, h, d, c, x, y, z, to = b) => to.add(at(mesh(new THREE.BoxGeometry(w * U, h * U, d * U), c, { metalness: 0.4 }), x * U, y * U, z * U));
       const part = (key, x, y, z, fill, to = b) => { const g = group(); g.position.set(x * U, y * U, z * U); if (fill) fill(g); to.add(g); g.userData.restPos = g.position.clone(); info[key] = g; return g; };
       box(T.len, 0.1, 2.48, 0x6b5540, 0, 0.59, 0);

@@ -143,6 +143,16 @@ describe('farm animals: the routes clear of buildings and fences (FARM-1)', () =
   });
 });
 
+describe('farm animals: he stands clear of the herd on its way', () => {
+  it('beside both gates, 3 m or more off the cows\' line, in no building and outside pen, pasture and run', () => {
+    const ctx = setup(['js/farmmodels.js', 'js/farm2models.js', 'js/farm2view.js']);
+    const r = JSON.parse(run(ctx, `(() => { const seg = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], k = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(p[0] - a[0] - dx * k, p[1] - a[1] - dy * k); };
+      const way = FARM2_SPOKES.pasture, boxes = Object.entries(FARM_BUILDINGS).filter(([k, B]) => B.at).map(([k, B]) => [k, B.at[0] - B.w / 2, B.at[0] + B.w / 2, B.at[1] - B.d / 2, B.at[1] + B.d / 2]).concat(['pen', 'run', 'pasture'].map(k => [k, FARM2_LAYOUT[k].x0, FARM2_LAYOUT[k].x1, FARM2_LAYOUT[k].d0, FARM2_LAYOUT[k].d1]));
+      return JSON.stringify(Object.entries(FARM2_HERD_SIDE).map(([k, p]) => ({ k, off: Math.min(...way.slice(1).map((b, i) => seg(p, way[i], b))), inside: boxes.filter(b => p[0] > b[1] - 0.6 && p[0] < b[2] + 0.6 && p[1] > b[3] - 0.6 && p[1] < b[4] + 0.6).map(b => b[0]) }))); })()`));
+    assert.equal(r.length, 2); r.forEach(q => { assert.ok(q.off >= 3, `${q.k}: ${q.off} m`); assert.deepEqual(q.inside, [], q.k); });
+  });
+});
+
 describe('farm animals: delivery is idempotent (review HIGH 2)', () => {
   it('each animal comes off the incoming list as it is delivered; a reload part way delivers only the rest', () => {
     const ctx = setup(['js/farmmodels.js', 'js/farm2models.js', 'js/farm2view.js', 'js/farmhaul.js']);
@@ -687,5 +697,20 @@ describe('farm hauler: one parked rig, never moved; smooth paths; the sale back-
     })()`);
     assert.equal(r.type, 'time');
     assert.ok(r.waitMin > 9.9 && r.waitMin < 10.1, `backs off ${r.waitMin.toFixed(2)} min`);
+  });
+});
+
+// BUG-257: at half the pace for half the size a calf was still on her way when he gave the whole move up (after 300 s), and the herd turned back
+describe('a calf keeps up with the herd on the way (BUG-257)', () => {
+  const pace = (ctx, sc) => run(ctx, `(() => {
+    globalThis.getAnalyticalGroundHeight = () => 0;
+    const s = farm2NewSprite('a1', 'beef', 0, 0, 'pasture'); s.sc = ${sc}; s.h = 0; s.path = [{ x: 200, z: 0 }]; s.pi = 0; s.mode = 'walk';
+    for (let i = 0; i < 300; i++) farm2StepSprite(s, 1 / 30, i * 33, FARM2_LEVELS.fast, false);
+    return s.x / 10 / FARM_U;
+  })()`);
+  it('nearly as fast as a cow, on the whole way from pen to pasture', () => {
+    const ctx = setup(['js/farmland.js', 'js/farm2view.js']), cow = pace(ctx, 1), calf = pace(ctx, 0.45);
+    assert.ok(Math.abs(cow - 1.1) < 0.1, `cow ${cow} m/s`);
+    assert.ok(calf > cow * 0.85 && calf <= cow, `calf ${calf} m/s, cow ${cow}`);
   });
 });

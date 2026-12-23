@@ -2,6 +2,7 @@
 // (scripts/solid-page.js: triangles, not the game's lists of obstacles). The clock goes on 1/30 s a frame however long the
 // frame takes to work out, and nothing is drawn, so a run is quick, the same every time and not hurried or slowed by the machine.
 //   npm run build:site && node scripts/solid-check.cjs [part,part|all] [out.json]     (SITE=<_site>, JOBS=3 side by side, TOP=40)
+// COST=1 (JOBS=1, nothing else running): also the longest frames, how much of each js/solid.js took, and at which step.
 // Every touch deeper than 3 cm: what, where, how deep, how long, how he was moved. Exit 1 when there is one.
 const { chromium } = require('playwright'), path = require('path'), fs = require('fs');
 const { serve } = require('./perf-lib.cjs'), PARTS = { ...require('./solid-parts.cjs'), ...require('./solid-parts-out.cjs') };
@@ -74,7 +75,7 @@ async function run(browser, base, name) {
   await page.evaluate(fs.readFileSync(path.join(__dirname, 'solid-page-out.js'), 'utf8'));
   await page.evaluate('window.__play = ' + part.play.toString() + '; 0');
   const boot = Date.now() - t0;
-  const r = await page.evaluate(async ({ STEP, realMax, gameMax, arg }) => {
+  const r = await page.evaluate(async ({ STEP, realMax, gameMax, arg, costs }) => {
     const S = window.__solid, C = window.__clock; S.real = C.real;
     exploreCameraUpdate = () => { const p = keloGroup.position; camera.position.set(p.x + 6, p.y + 7, p.z + 9); controls.target.set(p.x, p.y + 1, p.z); camera.lookAt(p.x, p.y + 1, p.z); return true; };
     keloFrameHooks.forEach(h => { if (h.fn && h.fn.name === 'shaderWarmFrame') h.fn = () => {}; });
@@ -88,12 +89,18 @@ async function run(browser, base, name) {
     const own = async f => { await free(); held = false; state.isPracticing = false; try { return await f(); } finally { for (let i = 0; i < 300 && state.isPracticing; i++) await wait(33); if (state.isPracticing) lost++; held = state.isPracticing = true; } };
     const step = async (what, f, max) => { S.step = what; const a = C.now, e = { what }; log.push(e); try { e.end = await Promise.race([f(), wait(max).then(() => 'time up')]); } catch (x) { e.end = 'error ' + (x && x.message); } if (e.end && typeof e.end === 'object') e.end = JSON.stringify(e.end); e.end = String(e.end).slice(0, +(window.__cut || 1600)); e.s = Math.round((C.now - a) / 1000); if (lost) { e.end += ', MARK ' + lost + ' x WRONG'; lost = 0; } };
     window.__play({ wait, free, step, own, arg, S }).then(() => { done = true; held = state.isPracticing = false; }, e => { done = true; held = state.isPracticing = false; fail = String(e && e.stack || e).slice(0, 400); });
+    const cost = []; let took = 0, whole = 0;
+    if (costs) {
+      for (const n of ['solidFrame', 'solidPlanFrame', 'solidYardFrame']) if (typeof window[n] === 'function') { const f = window[n], w = window[n] = function (...q) { const t = C.real(); try { return f.apply(this, q); } finally { took += C.real() - t; } }; keloFrameHooks.forEach(h => { if (h.fn === f) h.fn = w; }); }
+      const an = animateDiorama; animateDiorama = function (...a) { const t = C.real(); try { return an.apply(this, a); } finally { whole = C.real() - t; } };
+      let f0 = C.real(); const go = C.go; C.go = ms => { f0 = C.real(); return go(ms); }; performance.now = () => C.now + C.real() - f0;   // (within a frame the clock goes on as it really does)
+    }
     while (!done && C.real() - r0 < realMax && C.now - from < gameMax) {
       if (held) _busyStuckSince = 0;   // (the game's own watchdog takes a mark off that stands 45 s without a job it knows: not this one, nor from its time)
-      await C.go(STEP); if (held && !state.isPracticing) { lost++; state.isPracticing = true; } S.frame(STEP); if (++n % 15 === 0) trace.push([Math.round((C.now - from) / 100) / 10, +keloGroup.position.x.toFixed(4), +keloGroup.position.z.toFixed(4), C.drawn, S.step.slice(0, 30), String(state.moodTitle || '').slice(0, 30)]);
+      took = whole = 0; await C.go(STEP); if (costs && (whole > 40 || took > 8)) cost.push([+took.toFixed(1), Math.round(whole), Math.round((C.now - from) / 1000), S.step.slice(0, 40)]); if (held && !state.isPracticing) { lost++; state.isPracticing = true; } S.frame(STEP); if (++n % 15 === 0) trace.push([Math.round((C.now - from) / 100) / 10, +keloGroup.position.x.toFixed(4), +keloGroup.position.z.toFixed(4), C.drawn, S.step.slice(0, 30), String(state.moodTitle || '').slice(0, 30)]);
     }
-    return { done: done || C.now - from >= gameMax, whole: done, fail, log, trace, late: C.late.slice(0, 5), game: Math.round((C.now - from) / 1000), real: Math.round((C.real() - r0) / 1000), ...S.report() };
-  }, { STEP, realMax: 1000 * (+process.env.MAX || 900), gameMax: 1000 * (+process.env.GAME || part.game || 700), arg: part.arg || {} });
+    return { done: done || C.now - from >= gameMax, whole: done, fail, log, trace, cost, late: C.late.slice(0, 5), game: Math.round((C.now - from) / 1000), real: Math.round((C.real() - r0) / 1000), ...S.report() };
+  }, { STEP, realMax: 1000 * (+process.env.MAX || 900), gameMax: 1000 * (+process.env.GAME || part.game || 700), arg: part.arg || {}, costs: Boolean(process.env.COST) });
   await ctx.close();
   return { name, boot: Math.round(boot / 1000), errors, ...r };
 }
@@ -122,6 +129,7 @@ else if (require.main === module) (async () => {
     while (todo.length) { const n = todo.shift(); let r; try { r = await run(browser, base, n); } catch (e) { r = { name: n, fail: String(e.message || e).slice(0, 300), hits: [], errors: [], log: [] }; } out.push(r);
       const bad = r.hits.filter(h => !/^(seated|lying|boarding|on stairs)/.test(h.how));
       console.log(`${n}: ${bad.length} touches, ${bad.reduce((a, h) => a + h.s, 0).toFixed(1)} s in things, worst ${Math.max(0, ...bad.map(h => h.cm))} cm; ${r.game} game s in ${r.real} s, ${r.walked} m, machines ${Object.values(r.rolled || {}).reduce((a, b) => a + b, 0)} m, ${r.costMs} ms a frame to check; steps ${r.log.length}${r.done ? '' : ' (cut short)'}; page errors ${r.errors.length}${r.fail ? ' FAIL ' + r.fail : ''}`);
+      if (r.cost && process.env.COST) { const c = r.cost.sort((a, b) => b[0] - a[0]); console.log(`   js/solid.js over 8 ms in ${c.filter(q => q[0] > 8).length} frames, longest (its ms, the frame's, at s, step): ${c.slice(0, 6).map(q => q.join(' ')).join('; ')}; longest frame ${Math.max(0, ...c.map(q => q[1]))} ms`); }
       if (process.env.LOG) r.log.forEach(l => console.log(`   ${l.s} s ${l.what}: ${l.end}`)); }
     await browser.close();
   }));

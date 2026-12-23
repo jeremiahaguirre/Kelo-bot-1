@@ -757,6 +757,9 @@ function farm2FenceMesh(runs, opts = {}) {
         strands.forEach(h => { m.compose(p.set((ax + bx) / 2, y + h * U, (az + bz) / 2), q, s.set(len, 1, 1)); wm.setMatrixAt(n++, m); });
       });
       wm.count = n; farm2Bounds(wm, v3); g.add(wm);
+      // (where the wire is, piece on piece in one line joined: what his planner goes round, js/farm2view.js farm2FenceSolid)
+      const lines = g.userData.lines = [];
+      wires.forEach(([ax, az, bx, bz]) => { const l = lines[lines.length - 1]; if (l && Math.hypot(l[2] - ax, l[3] - az) < 0.01 && Math.abs((l[2] - l[0]) * (bz - az) - (l[3] - l[1]) * (bx - ax)) < 0.01) { l[2] = bx; l[3] = bz; } else lines.push([ax, az, bx, bz]); });
       return g;
     }
 

@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 12:28 UTC: trial/eightythird is 8c48f33d: BUG-336 cured (fix/north-lamp ff64c96, the north building's lamp goes with him; 0 of 39 walk pictures over 60 % black, before 3 of 36). BUG-333 stands on fix/weld-look2 8d4a896, joined after its clips and frame time. Electronics floor #11 proves the board job again on the new stairs before its sha.
+
 - 2026-12-23 12:24 UTC: full gates on 8c622bf6 (dock, camera, farm card): 3634/3634, both builds, smoke 0 errors, save loads; f99cd066 (stairs, solar brush) and d99b9e6b have only their nearest tests (47 pass). d99b9e6b takes in 92aa82c: since 0f9cb6e the oil corner of the Workshop stood empty on High (the joined copy had no pieces), found by Performance #9. The driving speed accepted before was measured with that fault: OPEN again. BUG-338: loading 1.5 s longer. The usage limit stopped nine machines from about 11:36 to 12:25; all told to carry on.
 
 - 2026-12-23 11:34 UTC: trial/eightythird is f99cd066: fix/solid-world6 1ddbdbf joined: BUG-334 cured (the solar job, mowing, snow, loading bay played to the end by Solid world #8; a painted shadow is no thing any more, in the game and in the checker), stairs a tread at a time (Workshop and north 0 s in things, before 0.8 and 0.4; he climbs slower). Nearest tests 36 pass; the full gates run on 8c622bf6, the head before it, and are repeated on the final join. NOT played: concrete plant, asphalt, fuel depot, watering. The count must be run again on both builds with this checker.

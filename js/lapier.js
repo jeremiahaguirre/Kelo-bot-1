@@ -146,7 +146,9 @@ async function laVisitPierEnd(W) {
       const P = W && W.pierEnd;
       if (!P || !await laGoTo('wheel', W)) return;
       state.moodTitle = 'Walking out to the end of the pier';
-      await laWalkPier(P.out);
+      // (round the wheel's east side: the straight line from its ticket spot ran through the turning gondolas)
+      const wc = W.wheel ? W.wheel.c : null, round = wc ? [{ x: wc.x + 10.5, z: wc.z + 4.5, y: P.Y }, { x: wc.x + 10.5, z: wc.z - 4, y: P.Y }] : [];
+      await laWalkPier(round.concat(P.out));
       laFacePier(-Math.PI / 2);
       state.moodTitle = 'Looking out to sea from the end of the pier';
       state.speechBubble = 'Nothing but ocean out there. And a sailboat!';
@@ -156,6 +158,6 @@ async function laVisitPierEnd(W) {
       if (Array.isArray(state.diaryEntries)) state.diaryEntries.unshift({ time: 'In LA', location: 'the pier, Los Angeles', mood: '🌊 At the end of the pier', vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
         text: 'Dear Diary, I walked right out to the end of the pier, past the old carousel, and looked through the binoculars. Sailboats, a lot of ocean, and the whole beach behind me.' });
       state.moodTitle = 'Walking back along the pier';
-      await laWalkPier(P.back);
+      await laWalkPier(P.back.concat(round.slice().reverse()));
     }
 LA_BUILDERS.push(function laPierEnd(W) { laBuildPierEnd(W); });

@@ -498,10 +498,13 @@ function finishKeloPose(t) {
       let leap = false;
       for (let i = 0; i < KELO_STEP_UP.length; i++) { const L = KELO_STEP_LEAP[i]; if (L && Math.abs(up.own[i] - up.was[i]) > L[0] + L[1] * dt) leap = true; }
       up.was.set(up.own);
-      if (up.walking !== walking || act <= 0.001 && up.act > 0.05 || leap) {
+      // (while one such moment is still young the next leap goes into it, from where he is, and it ends when it would have:
+      // begun again as his legs came to rest, his shoulders turned longer and swung a broom's head 34 cm in one frame)
+      const fresh = smoothstep(up.k);
+      if (up.walking !== walking || act <= 0.001 && up.act > 0.05 || leap && fresh <= 0.8) {
         for (let i = 0; i < KELO_STEP_UP.length; i++) up.left[i] = up.last[i];
         up.k = 1;
-      }
+      } else if (leap) for (let i = 0; i < KELO_STEP_UP.length; i++) up.left[i] = up.own[i] + (up.last[i] - up.own[i]) / fresh;
       if (riding || resting) up.k = 0;
       const upK = smoothstep(up.k);
       for (let i = 0; i < KELO_STEP_UP.length; i++) {

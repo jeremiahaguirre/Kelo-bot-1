@@ -184,7 +184,7 @@ function vsVehiclesNear(x, z, r, own, out) {
 // where a truck's top passes under a chute, a beam or a lamp's arm); made anew when a thing over a tile came, went or
 // was moved. A slab it drives on (flat and wide, no higher than a step) is ground, not a thing in the way.
 const VS_CELL = 0.25, VS_TILE = 8, VS_N = VS_TILE / VS_CELL, VS_HIGH = [0.45, 1.5, 3, 3.8, 4.6, 5.2, 5.8, 6.4, 7.2], VS_Q = VS_HIGH.length - 1, VS_TOP = VS_HIGH[VS_Q], VS_STILL = 240;
-const vsMap = { tiles: new Map(), job: null, jobKey: 0, ask: [], at: 0, ver: 0, round: false, rest: 0 };
+const vsMap = { tiles: new Map(), job: null, jobKey: 0, ask: [], at: 0, ver: 0, round: false, rest: 0, ride: false, gone: 0, asked: -1e9 };
 const vsKey = (i, j) => i * 100003 + j;
 function vsIsSlab(r) { const b = r.b; return b[4] - b[1] < 0.3 && Math.min(b[3] - b[0], b[5] - b[2]) > 2.5; }
 function vsVehicleMesh(o) { while (o) { if (o.userData && o.userData.vsVehicle) return true; o = o.parent; } return false; }
@@ -245,16 +245,17 @@ function vsTile(i, j) {
       vsTilePut(J, r.value); return r.value;
     }
 // A little every frame: round the vehicle he drives, along its way, then the rest of the land he can drive on, over and over
-const VS_AGAIN_MS = 3000, VS_REST_MS = 20000, VS_REST_FRAMES = 4;
+const VS_AGAIN_MS = 3000, VS_REST_MS = 20000, VS_REST_FRAMES = 4, VS_ASK_MS = 400;
 // What the first frame of a drive needs, got ready in small bits before: each vehicle's drawn body measured (one every few frames) and
 // the distances for its height. All in the frame he drove off it held the picture up for 20 to 30 ms
-const vsReadyNext = { n: 0, i: 0 };
+const vsReadyNext = { n: 0, i: 0, busy: true };
 function vsReadyFrame() {
-      const R = vsReadyNext, list = state.vehicles || []; if (!list.length || ++R.n % 6) return;
+      const R = vsReadyNext, list = state.vehicles || []; if (!list.length || ++R.n % (vsMap.round && !state.riding && !R.busy ? 30 : 4)) return;   // (seldom once all is known)
       const v = list[R.i++ % list.length], m = v && vehicleMeshes[v.id]; if (!m || typeof m.traverse !== 'function') return;
       if (v.id !== state.riding) vsBoxes(v.id, m);
       const type = typeof vehicleTypeFor === 'function' ? vehicleTypeFor(v.name) : null;
-      if (type && type.mode === 'land') vsNearGrid(vsHigh(v), 8);
+      if (type && type.mode === 'land') vsNearGrid(vsHigh(v), 2);   // (eight at once took 7 ms of one frame)
+      R.busy = false; for (const b in vsNearG) if (vsNearG[b].todo.size) R.busy = true;
     }
 function vsMapFrame() {
       if (!vsReady() || typeof PATH_MIN_X === 'undefined' || (typeof laIsAway === 'function' && laIsAway())) return;
@@ -266,10 +267,12 @@ function vsMapFrame() {
       // round went on at half a millisecond of every frame, for good. Once he is in the seat the tiles round it and along its way come first)
       const rest = !ride && M.round && !M.job;
       if (rest && ++M.rest % VS_REST_FRAMES) return;
-      const ms = ride ? 1.2 : 0.5;
+      // (a drive: the whole land once at its start, then what is round it and on its way; the rest a few at a time)
+      if (ride !== M.ride) { M.ride = ride; M.gone = 0; if (ride) M.ask.length = 0; }
+      const ms = ride ? 0.8 : 0.5;
       for (let n = 0; n < (rest ? 1 : 300) && performance.now() - t0 < ms; n++) {   // (and by number: a test's clock stands still during a frame)
         if (!M.job) {
-          if (!M.ask.length) vsAskTiles();
+          if (!M.ask.length) { if (ride && vsMapSeen() && t0 - M.asked < VS_ASK_MS) return; M.asked = t0; vsAskTiles(); }
           const q = M.ask.shift(); if (!q) return;
           const T = M.tiles.get(vsKey(q[0], q[1]));
           if (T && t0 - T.at < (rest ? VS_REST_MS : VS_AGAIN_MS)) continue;
@@ -281,13 +284,15 @@ function vsMapFrame() {
         if (r.done) { vsTilePut(M.job, r.value); M.job = null; }
       }
     }
+// Has all of the land been looked over since he got in?
+function vsMapSeen() { return vsMap.round && vsMap.gone >= Math.ceil((PATH_MAX_X - PATH_MIN_X) / VS_TILE) * Math.ceil((PATH_MAX_Z - PATH_MIN_Z) / VS_TILE); }
 function vsAskTiles() {
       const M = vsMap, p = state.botPos, seen = new Set(), add = (x, z, n) => { const a = Math.floor(x / VS_TILE), b = Math.floor(z / VS_TILE); for (let i = a - n; i <= a + n; i++) for (let j = b - n; j <= b + n; j++) if (!seen.has(vsKey(i, j))) { seen.add(vsKey(i, j)); M.ask.push([i, j]); } };
       add(p.x, p.z, 2);
       if (state.riding && typeof currentPath !== 'undefined') { let x = p.x, z = p.z, gone = 0; for (const q of currentPath) { const L = Math.hypot(q.x - x, q.z - z); for (let d = 0; d < L && gone + d < 60; d += 6) add(x + (q.x - x) * d / L, z + (q.z - z) * d / L, 1); gone += L; x = q.x; z = q.z; if (gone > 60) break; } }
       // (and 40 tiles of all the land, in turn)
       const nx = Math.ceil((PATH_MAX_X - PATH_MIN_X) / VS_TILE), nz = Math.ceil((PATH_MAX_Z - PATH_MIN_Z) / VS_TILE);
-      for (let k = 0; k < 40; k++, M.at = (M.at + 1) % (nx * nz), M.round = M.round || !M.at) add(PATH_MIN_X + ((M.at % nx) + 0.5) * VS_TILE, PATH_MIN_Z + (Math.floor(M.at / nx) + 0.5) * VS_TILE, 0);
+      for (let k = state.riding && vsMapSeen() ? 36 : 0; k < 40; k++, M.gone++, M.at = (M.at + 1) % (nx * nz), M.round = M.round || !M.at) add(PATH_MIN_X + ((M.at % nx) + 0.5) * VS_TILE, PATH_MIN_Z + (Math.floor(M.at / nx) + 0.5) * VS_TILE, 0);
     }
 if (typeof keloEveryFrame === 'function') keloEveryFrame(vsMapFrame);
 // (a roll-up door's curtain rolls up within its own shape: wsDrop is how far it hangs down now, js/workshopbuilding.js wsDoorDrop)
@@ -435,7 +440,7 @@ function vsTry(v, from, to, opts = {}) {
 const vsHeld = { by: null, since: 0, steps: 0, n: 0, noted: 0 };
 // (the plain driving stops VS_PAD before another machine. A planned manoeuvre may use most of that: the bike that had stopped nose to
 // tyre could not begin to back away, as its first turn took it a centimetre nearer)
-const VS_PLANNED = 0.04;
+const VS_PLANNED = 0.04, VS_NOSE = 0.5;
 const vsScripted = new Set();   // ids a script is moving now
 const VS_THERE = 3.9, VS_WAIT_MS = 8000, VS_DROP_MS = 1200, VS_BRAKE = 3.5;
 function vsRidden() {
@@ -454,10 +459,15 @@ if (typeof keloLocomote === 'function') {
       const out = vsBase(dist, dt, t), q = state.botPos, from = { x: x0, z: z0, h: h0 }, to = { x: q.x, z: q.z, h: state.botRotY || 0 };
       if (Math.abs(to.x - from.x) < 1e-7 && Math.abs(to.z - from.z) < 1e-7 && Math.abs(to.h - from.h) < 1e-7) return out;
       const pieces = vsPieces(v, from), around = vsAround(pieces, x0, z0, 1.5), O = { pieces, around, slack: keep ? VS_PLANNED : 0 };
-      const hit = vsTry(v, from, to, O);
+      let hit = vsTry(v, from, to, O), nose = false;
+      // (plain driving, and another vehicle stands before its nose: it stops with air between them, as a driver does, not at 3 cm)
+      if (!hit && !keep && around.vehicles.length && !drvState.rev && !drvState.backoff && (to.x - from.x) * Math.sin(to.h) + (to.z - from.z) * Math.cos(to.h) > 0) {
+        const a = vsTry(v, from, { x: to.x + Math.sin(to.h) * VS_NOSE, z: to.z + Math.cos(to.h) * VS_NOSE, h: to.h }, O);
+        if (a && a.id && !a.moving) { hit = a; nose = true; }
+      }
       if (!hit) { vsHeld.by = null; vsHeld.steps = 0; return out; }
       // (its turn alone is in the way: straight on; its way alone: no further, but it may still turn)
-      if (!keep) for (const way of [{ x: to.x, z: to.z, h: h0 }, { x: x0, z: z0, h: to.h }]) if (!vsTry(v, from, way, O)) {
+      if (!keep && !nose) for (const way of [{ x: to.x, z: to.z, h: h0 }, { x: x0, z: z0, h: to.h }]) if (!vsTry(v, from, way, O)) {
         q.x = way.x; q.z = way.z; state.botRotY = m.heading = way.h; m.lastX = q.x; m.lastZ = q.z; m.lastStep = [q.x - x0, q.z - z0];
         if (way.h === h0) { m.yawRate = 0; return [out[0], out[1], Math.hypot(q.x - x0, q.z - z0)]; }
         m.speed *= 0.5;

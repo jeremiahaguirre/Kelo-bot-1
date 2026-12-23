@@ -316,7 +316,7 @@ function laPolDoor(W, parent, x, y, z, ry = 0, opts = {}) {
       const leafThickness = 0.06;
       const buildLeaf = (side) => {
         const pivot = new THREE.Group();
-        pivot.userData.laKeep = true;
+        pivot.userData.laKeep = pivot.userData.solidDoor = true;   // (solid while it is shut: js/solid.js)
         const hingeX = isDouble ? side * (innerW / 2) : -innerW / 2;
         pivot.position.set(hingeX, 0, 0);
         const dir = isDouble ? -side : 1; // leaf extends from hinge toward center
@@ -361,8 +361,44 @@ function laPolDoor(W, parent, x, y, z, ry = 0, opts = {}) {
           }
         });
       };
-      return { group: g, leaves, setOpen, getOpen: () => curOpen };
+      const ctrl = { group: g, leaves, setOpen, getOpen: () => curOpen, w, leafW, slide: isSlide };
+      (W.polDoors = W.polDoors || []).push(ctrl);
+      return ctrl;
     }
+
+// A door opens for him when his way leads through it (the sliding ones by themselves, as they do in a shop front; a leaf on hinges
+// as he comes up to it), stays open while he is in it, and closes behind him. What laAnimateDoor opened by hand it leaves alone.
+const LA_DOOR = { ahead: 2.4, ms: 380, lensMs: 1500 };
+const _laDoorAt = new THREE.Vector3();
+// In the door's own frame (z = 0 the leaves, + outside): does the way from `at` along `path` go through it within LA_DOOR.ahead?
+function laDoorWanted(D, at, path, toDoor) {
+      const half = D.w / 2, a = toDoor(at.x, at.z);
+      if (Math.abs(a.x) < half + 0.3 && a.z < 0.9 && a.z > (D.slide ? -0.9 : -D.leafW - 0.5)) return true;
+      let x = a.x, z = a.z, left = LA_DOOR.ahead;
+      for (const q of path || []) {
+        const b = toDoor(q.x, q.z), bx = b.x, bz = b.z, L = Math.hypot(bx - x, bz - z);
+        if ((z > 0) !== (bz > 0)) { const k = z / (z - bz); return k * L <= left && Math.abs(x + (bx - x) * k) < half; }
+        if ((left -= L) <= 0) return false;
+        x = bx; z = bz;
+      }
+      return false;
+    }
+function laDoorsTick(W, dt) {
+      const at = indoorTrip.active && indoorTrip.pos;
+      for (const D of W.polDoors) {
+        if (!D.inv) { D.group.updateWorldMatrix(true, false); D.inv = D.group.matrixWorld.clone().invert(); D.at = new THREE.Vector3().setFromMatrixPosition(D.group.matrixWorld); D.to = (x, z) => _laDoorAt.set(x, D.at.y, z).applyMatrix4(D.inv); }
+        const near = at && Math.abs(at.x - D.at.x) < 9 && Math.abs(at.z - D.at.z) < 9;
+        if (!near && !D.auto) continue;
+        const now = performance.now(), want = near && Math.abs(at.y - D.at.y) < 1.5 && laDoorWanted(D, at, indoorTrip.path, D.to), open = D.getOpen();
+        if (want) { if (open < 1 && !D.hand) { D.auto = true; D.setOpen(open + dt * 1000 / LA_DOOR.ms); } D.since = now; continue; }
+        if (!D.auto || D.hand) continue;
+        // (once the lens that follows him is through as well)
+        if (now - D.since < LA_DOOR.lensMs && typeof fcamViewOn === 'function' && fcamViewOn()) { const c = D.to(fcamView.p.x, fcamView.p.z); if (Math.abs(c.x) < D.w && Math.abs(c.z) < 8) continue; }
+        D.setOpen(open - dt * 1000 / LA_DOOR.ms);
+        if (D.getOpen() === 0) D.auto = false;
+      }
+    }
+LA_BUILDERS.push(function laDoorTicks(W) { W.polDoors = W.polDoors || []; W.ticks.push((t, dt) => laDoorsTick(W, Math.min(0.1, dt))); });
 
 // Realistic recessed architectural window with sill, frame, mullions, reflective glass & night-lit interior glow
 function laPolWindow(W, parent, x, y, z, ry = 0, w = 2.6, h = 2.0, opts = {}) {
@@ -399,14 +435,17 @@ async function laAnimateDoor(shop, target, ms = 380) {
       const ctrl = shop && shop.doorCtrl;
       if (!ctrl) return;
       const start = ctrl.getOpen(), ran = keloClock();
-      if (Math.abs(target - start) < 0.02) { ctrl.setOpen(target); return; }
-      while (true) {
-        const u = Math.min(1, ran() / ms);
-        const ease = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
-        ctrl.setOpen(start + (target - start) * ease);
-        if (u >= 1) break;
-        await laWait(16);
-      }
+      ctrl.auto = false; ctrl.hand = (ctrl.hand || 0) + 1;
+      try {
+        if (Math.abs(target - start) < 0.02) { ctrl.setOpen(target); return; }
+        while (true) {
+          const u = Math.min(1, ran() / ms);
+          const ease = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+          ctrl.setOpen(start + (target - start) * ease);
+          if (u >= 1) break;
+          await laWait(16);
+        }
+      } finally { ctrl.hand--; }
     }
 
 // The door closes behind him, once the lens that follows him is out too (it was shut in, and cut across to him after a
@@ -769,9 +808,11 @@ function laEatTreat(item) {
     }
 
 // The roof of the building he is in is hidden so the camera sees him inside; back on as he leaves
+// (off for the lens only: roof and front are as solid as before, js/solid.js)
+function laShellShow(r, on) { for (const o of [r.roof, r.frontExtra]) if (o) { o.visible = on; o.userData.solidKept = !on; } }
 function laShowRoomOf(shop, inside) {
       const r = (laWorld.roofs || []).find(x => x.group === (shop.g || shop.frame));
-      if (r) { r.roof.visible = !inside; if (r.frontExtra) r.frontExtra.visible = !inside; }
+      if (r) laShellShow(r, !inside);
       laWorld.inside = inside ? shop.id : null;
       // the follow view looks down into the room while he is in it, then hands back to the usual view
       laTrip.room = inside ? shop : null; shop.shellKept = false;
@@ -802,7 +843,7 @@ function laRoomShellFrame() {
       if (kept === Boolean(s.shellKept)) return;
       s.shellKept = kept;
       if (!kept) laInteriorLight(s);
-      rs.slice(0, 1).forEach(r => { r.roof.visible = kept; if (r.frontExtra) r.frontExtra.visible = kept; });
+      rs.slice(0, 1).forEach(r => laShellShow(r, kept));
     }
 
 // A model of something he bought (for his hands and, at home, the Storehouse): the game's own item
@@ -1159,7 +1200,7 @@ function* laFinishInteriors(W) {
         const c = camera.position, k = indoorTrip.pos;
         W.interiors.forEach(g => {
           const p = g.userData.wp, dc = Math.hypot(p.x - c.x, p.z - c.z), dk = k ? Math.hypot(p.x - k.x, p.z - k.z) : 1e9;
-          g.visible = dc < 70 || dk < 30;
+          g.visible = dc < 70 || dk < 30; g.userData.solidKept = !g.visible;   // (still in his way: js/solid.js)
         });
       });
     }

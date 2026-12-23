@@ -17,7 +17,7 @@ function flFetchWaits(k) { return Date.now() < flFetch[k].until; }
 function flFetchDone(k, ok, why = '') {
       const F = flFetch[k];
       if (ok) Object.assign(F, { fails: 0, rests: 0, until: 0, why: '' });
-      else { F.why = String(why || ''); if (++F.fails >= FL_FETCH_TRIES) Object.assign(F, { fails: 0, rests: F.rests + 1, until: Date.now() + FL_FETCH_REST_MS }); }
+      else { F.why = typeof lsPlainWhy === 'function' ? lsPlainWhy(why) : String(why || ''); if (++F.fails >= FL_FETCH_TRIES) Object.assign(F, { fails: 0, rests: F.rests + 1, until: Date.now() + FL_FETCH_REST_MS }); }
       return Boolean(ok);
     }
 // A build waits for one until he has rested from it twice; then the parts go by hand, piece by piece (null: it does not wait)
@@ -268,7 +268,7 @@ async function forkliftEmptyReady(what, pdKey = null) {
       const ready = () => { const o = flOwnInBay(); if (!o) return false; const T = flBayStage(); o.userData.waitingAt = { x: T.x, z: T.z }; forkliftPartsPallet = o; return true; };
       if (inBay && !inBay.userData.rec.part) { const was = inBay.userData.rec.what; if (was !== FL_EMPTY && was !== what) flOwnStrip(inBay); return ready(); }
       if (flFetchWaits('shop')) return false;
-      const done = (ok, why = workshopTrip.forkliftPlan && workshopTrip.forkliftPlan.fail) => flFetchDone('shop', ok, why);
+      const done = (ok, why = (workshopTrip.forkliftPlan && workshopTrip.forkliftPlan.fail) || flStopped) => flFetchDone('shop', ok, why);
       if (inBay && !(await flPartAway(inBay))) return done(false);
       const pd = pdKey && northBuildingPD().find(q => q.key === pdKey), w = pd && northBuildingToWorld(pd.x, pd.z);
       const there = pd && flOwnAt(w.x, w.z, WORKSHOP_PAD_Y + NORTH_BUILDING.floors[(pd.floor || 1) - 1], 1.5);

@@ -109,3 +109,26 @@ test('round a curved seam the torch goes along only in part, so his arm reaches 
     weldTool.node = { userData: { up: new THREE.Vector3(0, 1, 0) } }; weldTorchAim(0.05, 'mig'); const q = weldAim.torch.clone(); weldTorchAim(0.95, 'mig'); weldTool.node = null; weldRig.seam = null; return JSON.stringify([seam, q.angleTo(weldAim.torch)]); })()`);
   const [seam, torch] = JSON.parse(turned); assert.ok(seam > 1.8, `the seam turns ${seam.toFixed(2)}`); assert.ok(torch < seam * 0.35, `the torch ${torch.toFixed(2)} of ${seam.toFixed(2)}`);
 });
+
+test('his wrists go with his forearms: a hand closed round torch or rod is never folded back into its own cuff', () => {
+  const ctx = setup(), out = JSON.parse(runInCtx(ctx, `(() => { const r = [];
+    for (const [fore, bar] of [[[0.12, -0.72, 0.68], [-0.42, -0.36, -0.83]], [[-0.07, -0.53, 0.84], [0.72, 0.3, -0.63]], [[0.03, -0.63, 0.77], [-0.78, -0.36, -0.51]]]) for (const side of ['left', 'right']) {
+      const F = new THREE.Vector3(...fore).normalize(), Z = new THREE.Vector3(...bar).normalize(); weldAim.drawn[side].copy(F); weldAim.fore[side].set(0, 0, 0);
+      const q = weldHandRound(side, Z, new THREE.Quaternion()), Y = new THREE.Vector3(0, 1, 0).applyQuaternion(q), H = new THREE.Vector3(0, 0, 1).applyQuaternion(q); r.push([Y.angleTo(F) * 57.3, H.angleTo(Z) * 57.3]); }
+    return JSON.stringify(r); })()`));
+  out.forEach(([wrist, slant]) => { assert.ok(wrist < 35, `wrist bent ${wrist.toFixed(0)} degrees`); assert.ok(slant < 25, `the bar ${slant.toFixed(0)} degrees aslant in his fist`); });
+});
+
+test('a part to be painted is bare steel while he welds it, and gets its own finish last, without a jump', () => {
+  const ctx = setup(), r = JSON.parse(runInCtx(ctx, `(() => { const m = new THREE.MeshStandardMaterial({ color: 0x38bdf8 }); m.userData.finish = 'painted'; const s = new THREE.MeshStandardMaterial({ color: 0x94a3b8 }); s.userData.finish = 'steel';
+    const g = new THREE.Group(), a = new THREE.Mesh(new THREE.BoxGeometry(), m), b = new THREE.Mesh(new THREE.BoxGeometry(), s); g.add(a, b); weldStockLook(g); const grey = a.material.color.getHSL({}).s, same = b.material === s; let most = 0, was = a.material.color.clone();
+    for (let i = 1; i <= 60; i++) { weldPaintTo(a, i / 60); const c = a.material.color; most = Math.max(most, Math.abs(c.r - was.r), Math.abs(c.g - was.g), Math.abs(c.b - was.b)); was = c.clone(); }
+    return JSON.stringify({ grey, same, most, done: a.material === m, left: weldPainted(g).length }); })()`));
+  assert.ok(r.grey < 0.12, `saturation ${r.grey}`); assert.ok(r.same); assert.ok(r.most < 0.03, `a step of ${r.most}`); assert.ok(r.done); assert.equal(r.left, 0);
+});
+
+test('the heat colours lie along a curved bead without gaps or doubles', () => {
+  const ctx = setup(), r = JSON.parse(runInCtx(ctx, `(() => { const R = [], rad = 0.3; for (let i = 0; i < 40; i++) { const t = i * WELD_BEAD.step / rad; R.push({ p: new THREE.Vector3(Math.sin(t) * rad, 0, Math.cos(t) * rad), q: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), t), frame: null }); }
+    const end = (i, sx, z) => { const g = weldTintGap(R, i, 1), b = weldTintBend(R, i, 1); return new THREE.Vector3(sx * 0.5 * g * (1 + b * z), 0, z * 0.056).applyQuaternion(R[i].q).add(R[i].p); }; let worst = 0; for (let i = 3; i < 36; i++) for (const z of [-0.5, 0, 0.5]) worst = Math.max(worst, end(i, 1, z).distanceTo(end(i + 1, -1, z))); return JSON.stringify(worst / 1.6 * 1000); })()`));
+  assert.ok(r < 0.1, `${r} mm between two strips`);
+});

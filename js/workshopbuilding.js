@@ -189,6 +189,7 @@ const WS_LIFT_GATE = 5.3;                // where he steps on and off the platfo
 // old one. Floor 1's is 1 m, between the desktop printers' bench and the mast (the support-removal waterjet stood there:
 // now by the south wall); floor 3's is 0.81 m, between the wood bench and the mast.
 const WS_LIFT_GAP = { 1: [4.5, 6.1], 2: [3.1, 5.8], 3: [4.8, 6.1] };
+const WS_LIFT_SIGN = 3.2;                // the signs over the gates, their middle: he (2.9) and what he brings pass under them
 function wsLiftGateZ(floor) { const g = WS_LIFT_GAP[floor] || WS_LIFT_GAP[1]; return (g[0] + g[1]) / 2; }
 const WS_DOORS = {
   vehicle: { x: 5.85, w: 4.15, h: 4.9 },
@@ -906,7 +907,7 @@ function buildWorkshop3D() {
       // 1.5 x 1.81 m is 6.1)
       for (let z = -hz + 1.6; z < hz - 0.5; z += 1.75) mmBox(wsGroup, liftX0 - deckX0 - 0.3, 0.32, 0.16, mmMat('navy'), (deckX0 + liftX0) / 2 + 0.15, WS_F2 - 0.62, z);
       mmBox(wsGroup, 0.2, 0.32, hz - 0.3 - liftZ0, mmMat('navy'), liftX0 - 0.1, WS_F2 - 0.62, (hz - 0.3 + liftZ0) / 2);   // (along the shaft, between its masts)
-      mmLabel(wsGroup, 'FLOOR LOAD  750 KG/M²', 1.6, 0.3, liftX0 - 0.255, WS_F2 + 2.2, wsLiftGateZ(2), { bg: '#facc15', fg: '#111827', ry: -Math.PI / 2 });
+      mmLabel(wsGroup, 'FLOOR LOAD  750 KG/M²', 1.6, 0.3, liftX0 - 0.255, WS_F2 + WS_LIFT_SIGN, wsLiftGateZ(2), { bg: '#facc15', fg: '#111827', ry: -Math.PI / 2 });
       // (the deck's corner by the freight elevator: two posts stood here, at z -6 and -2, inside door 4's shop-side
       // turning box, 0.9 m in front of the door and in no obstacle list. Now a beam under the deck's edge carries it
       // from door 4's header (bottom at its head, 4.95) to the freight elevator's north mast)
@@ -989,7 +990,7 @@ function buildWorkshop3D() {
         mmCyl(call, 0.035, 0.03, amberLampMat, -0.06, 1.35, 0, { axis: 'x' });
         mmLabel(call, String(i + 1), 0.22, 0.22, -0.06, 1.69, 0, { bg: '#111827', fg: '#facc15', ry: -Math.PI / 2 });
         // a big floor sign over the landing gate, facing the landing
-        mmLabel(wsGroup, `FLOOR ${i + 1}  •  FREIGHT ELEVATOR`, 1.6, 0.34, gx - 0.055, y + 2.55, wsLiftGateZ(i + 1), { bg: '#facc15', fg: '#111827', ry: -Math.PI / 2 });
+        mmLabel(wsGroup, `FLOOR ${i + 1}  •  FREIGHT ELEVATOR`, 1.6, 0.34, gx - 0.055, y + WS_LIFT_SIGN + 0.35, wsLiftGateZ(i + 1), { bg: '#facc15', fg: '#111827', ry: -Math.PI / 2 });
         // the landing gate: folds open on the floor where the lift is parked, slides shut when away
         const [g0, g1] = WS_LIFT_GAP[i + 1], gate = mmGroup(wsGroup, gx + 0.1, y, g0 - 0.1);
         // (wsKeep: kept out of the joined static parts: its leaves were joined shut, and he walked through them)
@@ -1001,7 +1002,8 @@ function buildWorkshop3D() {
         const leafMesh = new THREE.InstancedMesh(one.geometry, one.material, leaves.length);
         leafMesh.scale.copy(one.scale); leafMesh.castShadow = one.castShadow; leafMesh.receiveShadow = one.receiveShadow; leafMesh.frustumCulled = false; leafMesh.userData.wsKeep = true;
         gate.add(leafMesh);
-        mmBox(gate, 0.05, 0.05, g1 - g0 + 0.2, 'steel', 0, 1.95, (g1 - g0 + 0.2) / 2);
+        // (they run in a track in the floor: the bar they hung from, 1.22 m up, went through his head and through every machine)
+        mmBox(gate, 0.05, 0.012, g1 - g0 + 0.2, 'steel', 0, 0, (g1 - g0 + 0.2) / 2);
         wsLiftLandings.push({ floor: i + 1, gate, leaves, leafMesh, greenLampMat, amberLampMat });
       });
       wsGroup.userData.liftLandings = wsLiftLandings;
@@ -1019,7 +1021,7 @@ function buildWorkshop3D() {
       });
       [-1, 1].forEach(sz => mmBox(wsGroup, L.w + 0.64, 0.4, 0.4, yellow, L.x, WS_F3 + LH, mastZ(sz)));
       // (over floor 3's gate; it faced the front wall, 20 cm from it, where nobody can stand)
-      mmLabel(wsGroup, 'FREIGHT ELEVATOR  4,500 KG  •  FLOORS 1-2-3', 3.2, 0.3, liftX0 - 0.255, WS_F3 + 2.95, wsLiftGateZ(3), { bg: '#facc15', fg: '#111827', ry: -Math.PI / 2 });
+      mmLabel(wsGroup, 'FREIGHT ELEVATOR  4,500 KG  •  FLOORS 1-2-3', 3.2, 0.3, liftX0 - 0.255, WS_F3 + WS_LIFT_SIGN, wsLiftGateZ(3), { bg: '#facc15', fg: '#111827', ry: -Math.PI / 2 });
       wsLift = mmGroup(wsGroup, L.x, WS_F1, L.z);
       const plate = new THREE.Mesh(wsUV(new THREE.BoxGeometry(L.w, 0.14, L.d), 0.8), new THREE.MeshStandardMaterial({ color: 0x9aa3ad, roughness: 0.35, metalness: 0.85, map: wsConcreteTexture() }));
       plate.position.y = -0.07;

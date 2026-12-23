@@ -86,6 +86,14 @@ describe('Pallets upstairs in the Workshop (BUG-159)', () => {
     assert.deepEqual(r, [[2, 3, null, null], [2, 3, null, null], [null, 3, null, null], [null, 3, null, null]]);
   });
 
+  it('the circles laid round drawn things for his own walk are no walls for the truck, the listed things are', () => {
+    const r = J(`(() => {
+      const was = worldObstacles, S = WORKSHOP_SITE; worldObstacles = [...was, { x: S.x + 7.8, z: S.z + 12.5, r: -0.25, drawn: true }, { x: S.x - 30, z: S.z + 12.5, r: 0.5 }];
+      const l = flWorldObstacles({ id: 'x' }); worldObstacles = was; return { drawn: l.filter(o => o.drawn).length, rest: l.filter(o => o.r === 0.5 && Math.abs(o.x - S.x + 30) < 0.01).length };
+    })()`);
+    assert.deepEqual(r, { drawn: 0, rest: 1 });
+  });
+
   it('the way the planner gives begins at its first bend: the truck goes by that one too, not across the corner behind it', () => {
     const r = J(`(() => {
       const S = WORKSHOP_SITE, find = flRoadRoute, W = q => ({ x: S.x + flAxle(q).x, z: S.z + flAxle(q).z }), a = flSnap({ x: 6, z: 11.7 }, Math.PI), b = flSnap({ x: -20, z: 1 }, Math.PI / 2);

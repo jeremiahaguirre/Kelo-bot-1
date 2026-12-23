@@ -15,7 +15,7 @@ Branch fix/skins (Skins #8 -> #9). trial/sixtysixth a8861772 is merged in. Draft
 1. Read the affected run: it was started on the last model commit and had not ended when this was written; run `npm run test:affected` again.
 2. The coordinator's or Jeremiah's remarks on the sheet.
 3. Last checks, none of them done yet: frame cost Low, Medium, High against Classic (2.9 % at most before); an old save with a worn skin; a skin change at home and in LA; phone size; folding beside a wall; Wizard in a cab; full gates on a clean checkout, both builds; then READY with the sha.
-4. Workshop work #25's new welding hood on all 30, when they say its shape stands.
+4. The new welding hood stands (Workshop #25, fix/weld-look ad678c48; coordinator's order 2026-12-23): js/skins.js skinHeadwear uses `weldHoodFitAll(skin.hood || [1, 1, 1])` when that function exists, else the hood.scale.set of now. scripts/skin-wear.cjs: after waiting for hood.userData.shell set weldRig.hoodAngle (WELD_HOOD.up or 0) and hoodDown, then weldHoodFrame(0), not hood.rotation.x. Seen by them: the band hangs free on Furnace, Ice King, Sunflower, Northern Lights, Taxi, Black Hole (give each a skin.hood that makes it sit); Lightning Bot's coils and Dragon's horns go through the shell (hide or fold them while it is worn; the head's outline otherwise unchanged). Agree the numbers with session_014qc4kG9z7fu7E5NCXXYeVk. Nothing of this is done yet.
 
 ## Open findings
 - Not looked at: kneel and run sheets, hands in a cab, the other 20 skins waving, Diver's bubbles in a picture.

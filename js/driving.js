@@ -1205,6 +1205,15 @@ function drvOffGridPath(base, from, to, me) {
       currentPathPartial = false;
       return base(from, to);
     }
+// Through his farm's fence only by its gate, whatever he drives or tows: the farm's own way (js/farmland.js findPath) stops short of it, he opens it and
+// shuts it behind him. The ways above knew nothing of a shut gate: a dump truck stood pushing at it, or went through the wire, 2026-12-23.
+// { path } the farm's way; { to } first to where he stops before the gate, by the ways above (from there, and once through, it is planned again)
+function drvFarmGateWay(base, from, to, me) {
+      if (!me.v || me.kind === 'boat' || typeof farmFenceBetween !== 'function' || !farmFenceBetween(from, to)) return null;
+      const stop = farmGateStop('out', true, false);
+      if (farmInSite(from.x, from.z, 0)) return { path: base(from, stop) };
+      return Math.hypot(from.x - stop.x, from.z - stop.z) < 25 ? { path: base(from, to) } : { to: stop };
+    }
 if (typeof findPath === 'function') {
   const drvBaseFindPath = findPath;
   findPath = function (from, to) {
@@ -1215,6 +1224,8 @@ if (typeof findPath === 'function') {
       return drvAskAhead((a, b) => drvWay(a, b, me), from, to, me);
     };
   const drvWay = function (from, to, me) {
+      const gate = drvFarmGateWay(drvBaseFindPath, from, to, me);
+      if (gate) return gate.path || drvWay(from, gate.to, me);
       if (typeof pathOffGrid === 'function' && (pathOffGrid(from) || pathOffGrid(to))) {
         let chain = null;
         try { chain = me.v && me.kind !== 'boat' ? drvChainRoute(from, to, me) : null; } catch (e) { if (e === DRV_LATER) throw e; console.warn('driving.js road chain:', e); }

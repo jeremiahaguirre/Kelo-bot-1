@@ -3363,7 +3363,7 @@ function wsDoorAdd(o) {
       if (d.kind === 'roll') d.travel = Math.max(0.1, (d.top - 0.02) - d.show);
       WS_DOOR_LIST.push(d);
       if (d.part && d.part.userData) d.part.userData.solidDoor = true;   // (js/solid.js: shut it stops him, his way is planned through it)
-      if (d.kind === 'roll' && d.part && d.part.userData) d.part.userData.opensForVehicles = true;   // (js/vehiclesolid.js: the same for what drives up to it)
+      if (d.kind === 'roll' && d.part && d.part.userData) d.part.userData.opensForVehicles = true;   // (js/vehiclesolid.js: it waits for it as the curtain hangs at that moment, it is no wall)
       if (!wsDoorClock.hooked && typeof keloEveryFrame === 'function') {
         wsDoorClock.hooked = true;
         keloEveryFrame(now => wsDoorTick(now));

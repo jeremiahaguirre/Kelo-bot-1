@@ -143,7 +143,7 @@ function rigPlanJob(s, goal, me, opts = {}) {
       const fit = rigFit(me, load, solid, others), R = me.tracked ? Math.max(1.6, me.len * 0.32) : me.turnR;
       const start = { x: s.x, z: s.z, h: s.h, l: s.l === undefined ? s.h : s.l, g: 0, p: -1, rev: false, st: 0 }, h0 = fit(start);
       const clear = load ? null : rigClear(me, solid, others);
-      const deeper = manDeeper(s, me, manFootprint(me));
+      const deeper = manDeeper(s, me, manFootprint(me)), half = manHalfway(s, me);
       const ok = q => { if (clear && clear(q)) return true; if (clear && Math.hypot(q.x - s.x, q.z - s.z) >= 3) return false; const n = fit(q); return n === 0 || (n <= h0 && Math.hypot(q.x - s.x, q.z - s.z) < 3 && !(deeper && deeper(q.x, q.z, q.h))); };
       const nodes = [start], heap = [], best = new Map(), B = solid.box;
       // how far it is to the goal from every cell, round what is in the way
@@ -213,7 +213,7 @@ function rigPlanJob(s, goal, me, opts = {}) {
             for (let sub = 1; sub <= 3 && good; sub++) {
               const l = len / 3, h = q.h + d * st * l / R, w = { x: q.x + Math.sin(h) * l * d, z: q.z + Math.cos(h) * l * d, h };
               w.l = load ? rigLoadTurn(q, w, load) : h;
-              if (sub > 1) good = ok(w);
+              good = (!half || half((q.x + w.x) / 2, (q.z + w.z) / 2, q.h + (w.h - q.h) / 2)) && ok(w);   // (each third: js/manoeuvre.js manPlanJob)
               q = w;
             }
             if (!good) continue;
@@ -316,7 +316,8 @@ function rigToJob(me, s, goals, opts = {}) {
       const load = opts.load || null, others = opts.others || drvOtherVehicles(me), R = me.turnR, tries = [], todo = goals.slice();
       const solid = opts.solid || rigGround(me, s, s, goals), pad = opts.pad === undefined ? RIG_PAD : opts.pad;
       const fit = rigFit(me, load, solid, others, pad), bare = rigFit(me, load, solid, others), h0 = fit(s);
-      const ok = q => { const n = fit(q); return n === 0 || (n <= h0 && Math.hypot(q.x - s.x, q.z - s.z) < 4); };
+      const deeper = manDeeper(s, me, manFootprint(me));
+      const ok = q => { const n = fit(q); return n === 0 || (n <= h0 && Math.hypot(q.x - s.x, q.z - s.z) < 4 && !(deeper && deeper(q.x, q.z, q.h))); };
       // (a few poses along it first: most that don't fit are found out by those)
       const all = (p, f) => { for (const n of [16, 4, 1]) for (let i = n - 1; i < p.length; i += n) if (!f(p[i])) return false; return true; };
       const look = g => {
@@ -386,6 +387,7 @@ function rigJoins(from, route) {
 // the way, when not simply all of them. join: onto the route by a
 // forward curve first (a load on the hook: it never turns round on the spot). True when it stands on one of its goals
 async function rigDrive(v, target, rig) {
+      if (rig.seated) rig.seated();
       const me = () => drvRiding(), pose = () => ({ x: state.botPos.x, z: state.botPos.z, h: state.botRotY, l: rig.heading ? rig.heading() : undefined });
       const stop = async () => { state.targetPos = { ...state.botPos }; if (typeof currentPathKey !== 'undefined') currentPathKey = ''; await new Promise(r => setTimeout(r, 400)); };
       const began = Date.now(), far = () => Math.min(...rig.goals.map(g => Math.hypot(g.x - state.botPos.x, g.z - state.botPos.z)));

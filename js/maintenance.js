@@ -814,7 +814,9 @@ function maintTowRig(T, to) {
       // (along the yard's street first, then askew)
       for (const [h, cost] of [[Math.PI / 2, 0], [-Math.PI / 2, 0], [Math.PI / 4, 25], [-Math.PI / 4, 25], [Math.PI * 0.75, 25], [-Math.PI * 0.75, 25], [Math.PI, 40]])
         for (const run of [14, 9]) goals.push({ x: to.x + Math.sin(h) * on, z: to.z + Math.cos(h) * on, h, run, cost: cost + (14 - run) });
-      return { rig: { goals, load, join: true, heading: () => (T.back && T.lift ? Math.atan2(T.held.x - T.back.x, T.held.z - T.back.z) : (T.v.rotY || 0) + Math.PI / 2 + (T.rear ? Math.PI : 0)) } };
+      // (seated: what he walks round at the wheel-lift stands till he is in the cab. Taken away once it was lifted, his way
+      // to the door went through between truck and pickup, where the drawn arm held him, and the tow was given up)
+      return { rig: { goals, load, join: true, seated: () => { if (T.lift) maintLiftGround(false); }, heading: () => (T.back && T.lift ? Math.atan2(T.held.x - T.back.x, T.held.z - T.back.z) : (T.v.rotY || 0) + Math.PI / 2 + (T.rear ? Math.PI : 0)) } };
     }
 // While it tows, the tow machine is driven like an articulated rig (js/driving.js drvArticStep): forward only, never
 // turned round on the spot, its own front and the load's sides and back kept off everything
@@ -1099,7 +1101,6 @@ async function maintLiftTowRun(v, tow, to, controls, front, hitchOff, rear = fal
       await letGo();
       maintNote('lifted', { id: v.id, tow: tow.id });
       let there = false;
-      maintLiftGround(false);
       try {
         if (to) there = (await driveVehicle(tow, { x: to.x, z: to.z }, `Towing the ${plain(v)} to ${to.name} on the wheel-lift`, maintTowRig(T, to))) !== false;
         if (to) maintNote('tow-arrive', { id: v.id, there, towOff: +Math.hypot(tow.x - to.x, tow.z - to.z).toFixed(2), vOff: +Math.hypot(v.x - to.x, v.z - to.z).toFixed(2), lift: true });

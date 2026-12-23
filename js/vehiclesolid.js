@@ -235,7 +235,7 @@ function vsTileJob(i, j) {
       if (had && had.sign === sign) { had.at = performance.now(); return null; }
       return { i, j, sign, steps: vsTileSteps(i, j, recs) };
     }
-function vsTilePut(J, cells) { vsMap.tiles.set(vsKey(J.i, J.j), { i: J.i, j: J.j, sign: J.sign, cells, at: performance.now() }); vsMap.ver++; }
+function vsTilePut(J, cells) { vsMap.tiles.set(vsKey(J.i, J.j), { i: J.i, j: J.j, sign: J.sign, cells, at: performance.now() }); vsMap.ver++; const k = vsKey(J.i, J.j); for (const b in vsNearG) vsNearG[b].todo.add(k); }
 const vsReady = () => typeof solid !== 'undefined' && typeof rayFastBuild === 'function' && solid.pass >= 2 && !window.KELO_SOLID_OFF;
 // The squares of a tile; one that was never made is made at once (it is under the vehicle's nose)
 function vsTile(i, j) {
@@ -246,12 +246,23 @@ function vsTile(i, j) {
     }
 // A little every frame: round the vehicle he drives, along its way, then the rest of the land he can drive on, over and over
 const VS_AGAIN_MS = 3000;
+// What the first frame of a drive needs, got ready in small bits before: each vehicle's drawn body measured (one every few frames) and
+// the distances for its height. All in the frame he drove off it held the picture up for 20 to 30 ms
+const vsReadyNext = { n: 0, i: 0 };
+function vsReadyFrame() {
+      const R = vsReadyNext, list = state.vehicles || []; if (!list.length || ++R.n % 6) return;
+      const v = list[R.i++ % list.length], m = v && vehicleMeshes[v.id]; if (!m || typeof m.traverse !== 'function') return;
+      if (v.id !== state.riding) vsBoxes(v.id, m);
+      const type = typeof vehicleTypeFor === 'function' ? vehicleTypeFor(v.name) : null;
+      if (type && type.mode === 'land') vsNearGrid(vsHigh(v), 8);
+    }
 function vsMapFrame() {
       if (!vsReady() || typeof PATH_MIN_X === 'undefined' || (typeof laIsAway === 'function' && laIsAway())) return;
       const M = vsMap, t0 = performance.now(), ride = Boolean(state.riding);
       for (const id in vehicleMeshes) if (vehicleMeshes[id] && !vehicleMeshes[id].userData.vsVehicle) vehicleMeshes[id].userData.vsVehicle = true;
       if (typeof fuelDepotBowser !== 'undefined' && fuelDepotBowser) fuelDepotBowser.userData.vsVehicle = true;
       if (ride) solidScanFrame();
+      vsReadyFrame();
       const ms = ride ? 1.2 : 0.5;
       for (let n = 0; n < 300 && performance.now() - t0 < ms; n++) {   // (and by number: a test's clock stands still during a frame)
         if (!M.job) {
@@ -275,7 +286,7 @@ function vsAskTiles() {
       for (let k = 0; k < 40; k++, M.at = (M.at + 1) % (nx * nz)) add(PATH_MIN_X + ((M.at % nx) + 0.5) * VS_TILE, PATH_MIN_Z + (Math.floor(M.at / nx) + 0.5) * VS_TILE, 0);
     }
 if (typeof keloEveryFrame === 'function') keloEveryFrame(vsMapFrame);
-// (a roll-up door's curtain hangs only as far down as it is let down now, js/workshopbuilding.js wsDoorDrop; its box is the shut one)
+// (a roll-up door's curtain rolls up within its own shape: wsDrop is how far it hangs down now, js/workshopbuilding.js wsDoorDrop)
 function vsLowEdge(r) { const D = r.o.userData && r.o.userData.wsDrop; return D === undefined ? r.b[1] : Math.max(r.b[1], r.b[4] - D * (r.m[5] || 1)); }
 // Drawn things that moved a moment ago (a gate, a barrier, a door), as boxes: near (x, z), within r
 function vsMoversNear(x, z, r, out) {
@@ -311,6 +322,12 @@ function vsInDrawn(body, pad = 0) {
         }
       }
       return o;
+    }
+// Is it at a pose near the start s deeper in what is drawn than at s, as vsTry would find? The test for the planners, or null
+function vsDeeper(v, s) {
+      const m = vsMeshOf(v.id); if (!m || !m.isObject3D || !vsReady()) return null;
+      const out = vsBoxes(v.id, m).out, at = (x, z, h) => vsInDrawn(vsPlace(out, x, m.position.y, z, h - Math.PI / 2)).max, d0 = at(s.x, s.z, s.h);
+      return (x, z, h) => at(x, z, h) > (d0 > 0 ? d0 + 0.01 : 0);
     }
 // How deep a body (boxes in the world) is in each vehicle there: Map vehicle -> depth; only those it is in
 function vsTouches(body, vehicles, pad) {
@@ -394,13 +411,12 @@ function vsTry(v, from, to, opts = {}) {
       if (!v || !vsMeshOf(v.id)) return null;
       const pieces = opts.pieces || vsPieces(v, from), d = Math.hypot(to.x - from.x, to.z - from.z), dh = Math.atan2(Math.sin(to.h - from.h), Math.cos(to.h - from.h));
       let r = 0; for (const p of pieces) if (!p.to) for (const b of p.boxes) r = Math.max(r, Math.hypot(b.x - from.x, b.z - from.z) + b.hl);
-      const W = opts.around || vsAround(pieces, from.x, from.z, d + 1), pad = opts.pad === undefined ? VS_PAD : opts.pad;
+      const W = opts.around || vsAround(pieces, from.x, from.z, d + 1), pad = opts.pad === undefined ? VS_PAD : opts.pad, slack = opts.slack || 0, drawn = opts.drawn || vsInDrawn;   // (opts.drawn: to the face itself, indoors: js/liftsolid.js)
       const n = Math.min(40, Math.max(1, Math.ceil((d + Math.abs(dh) * r) / VS_SWEEP))), was = pieces.map(p => p.boxes).flat();
-      const drawn = opts.drawn || vsInDrawn;   // (opts.drawn: to the face itself, indoors: js/liftsolid.js)
       let last = W.vehicles.length ? vsTouches(was, W.vehicles, pad) : null, in0 = null;
       for (let i = 1; i <= n; i++) {
         const k = i / n, body = vsMoved(pieces, from, { x: from.x + (to.x - from.x) * k, z: from.z + (to.z - from.z) * k, h: from.h + dh * k }).flat();
-        if (last) { const now = vsTouches(body, W.vehicles, pad); for (const [w, q] of now) if (q > (last.get(w) || 0) + 1e-5) return { name: w.name, id: w.id || null, moving: Boolean(w.moving), depth: q }; last = now; }
+        if (last) { const now = vsTouches(body, W.vehicles, pad); for (const [w, q] of now) if (q > (last.get(w) || 0) + 1e-5 && q > slack) return { name: w.name, id: w.id || null, moving: Boolean(w.moving), depth: q }; last = now; }
         const D = drawn(body);
         if (D.max > 0) {
           if (!in0) { in0 = drawn(was); const K = vsDeep[v.id]; vsDeep[v.id] = in0.max > 0 ? { max: K ? Math.min(K.max, in0.max) : in0.max } : null; }
@@ -413,6 +429,9 @@ function vsTry(v, from, to, opts = {}) {
 
 // --- Every step he drives ----------------------------------------------------------------------------------
 const vsHeld = { by: null, since: 0, steps: 0, n: 0, noted: 0 };
+// (the plain driving stops VS_PAD before another machine. A planned manoeuvre may use most of that: the bike that had stopped nose to
+// tyre could not begin to back away, as its first turn took it a centimetre nearer)
+const VS_PLANNED = 0.04;
 const vsScripted = new Set();   // ids a script is moving now
 const VS_THERE = 3.9, VS_WAIT_MS = 8000, VS_DROP_MS = 1200, VS_BRAKE = 3.5;
 function vsRidden() {
@@ -430,7 +449,7 @@ if (typeof keloLocomote === 'function') {
       const keep = M && M.traj ? { traj: M.traj, i: M.i, s: M.s, v: M.v, pause: M.pause, gone: M.traj.roll ? M.traj.roll.gone : 0, turned: M.traj.turned, h: M.traj[0] && M.traj[0].h } : null;
       const out = vsBase(dist, dt, t), q = state.botPos, from = { x: x0, z: z0, h: h0 }, to = { x: q.x, z: q.z, h: state.botRotY || 0 };
       if (Math.abs(to.x - from.x) < 1e-7 && Math.abs(to.z - from.z) < 1e-7 && Math.abs(to.h - from.h) < 1e-7) return out;
-      const pieces = vsPieces(v, from), around = vsAround(pieces, x0, z0, 1.5), O = { pieces, around };
+      const pieces = vsPieces(v, from), around = vsAround(pieces, x0, z0, 1.5), O = { pieces, around, slack: keep ? VS_PLANNED : 0 };
       const hit = vsTry(v, from, to, O);
       if (!hit) { vsHeld.by = null; vsHeld.steps = 0; return out; }
       // (its turn alone is in the way: straight on; its way alone: no further, but it may still turn)
@@ -506,11 +525,12 @@ function vsStopped(v, hit, traj) {
       if (H.by !== who) { H.by = who; H.since = now; }
       H.n++;
       if (now - H.noted > 1500) { H.noted = now; drvNote('held', { by: hit.name, at: hit.at && hit.at.map(n => +n.toFixed(1)), moving: hit.moving, deep: +hit.depth.toFixed(2), man: Boolean(traj) }); }
-      const long = now - H.since;
+      const long = now - H.since, me0 = drvRiding(), there = Math.max(VS_THERE, me0 ? me0.len / 2 + (me0.cx || 0) : 0);   // (the mixer's nose is 5.8 u ahead of its middle: that at the place is there)
       if (hit.moving && long < VS_WAIT_MS) return;
       // (right by where it was going, and no pose to stand in there: it stops here, that is there. It backed off and came back till it gave up)
-      if (!traj && !manPoseGoal && !S.articFollow && !S.turnSpot && currentPath.length <= 1 && Math.hypot(state.targetPos.x - state.botPos.x, state.targetPos.z - state.botPos.z) < VS_THERE) {
+      if (!traj && !manPoseGoal && !S.articFollow && !S.turnSpot && currentPath.length <= 1 && Math.hypot(state.targetPos.x - state.botPos.x, state.targetPos.z - state.botPos.z) < there) {
         drvNote('near-enough', { d: +Math.hypot(state.targetPos.x - state.botPos.x, state.targetPos.z - state.botPos.z).toFixed(2), by: hit.name });
+        S.nearEnough = { id: state.riding, at: Date.now() };
         S.backoff = null; S.frontStuck = false; state.targetPos = { x: state.botPos.x, z: state.botPos.z };
         return;
       }
@@ -580,13 +600,12 @@ function vsDrawnNear(x, z, r, high = 3) {
 // cell's corner was missed, and a gap a hand wider than the machine was shut.)
 const VS_FAR = 4.2, vsNearG = {};
 function vsBitsFor(high) { let bits = 1; for (let q = 1; q < VS_Q; q++) if (high > VS_HIGH[q] + 0.02) bits |= 1 << q; return bits; }
-function vsNearGrid(high = 3) {
+function vsNearGrid(high = 3, upTo = Infinity) {   // (upTo: so many tiles and no more, for vsReadyFrame)
       if (!vsReady() || typeof PATH_COLS === 'undefined') return null;
       const bits = vsBitsFor(high), N = PATH_COLS * PATH_ROWS, C = PATH_CELL;
       let G = vsNearG[bits];
-      if (!G || G.d.length !== N) G = vsNearG[bits] = { d: new Float32Array(N).fill(VS_FAR), ver: new Map(), map: vsMap.ver };
-      else if (G.map === vsMap.ver) return G.d;
-      G.map = vsMap.ver;
+      if (!G || G.d.length !== N) G = vsNearG[bits] = { d: new Float32Array(N).fill(VS_FAR), ver: new Map(), todo: new Set(vsMap.tiles.keys()) };
+      if (!G.todo.size) return G.d;
       const box = (x0, z0, x1, z1) => [Math.max(0, Math.ceil((x0 - PATH_MIN_X) / C - 0.5)), Math.min(PATH_COLS - 1, Math.floor((x1 - PATH_MIN_X) / C - 0.5)), Math.max(0, Math.ceil((z0 - PATH_MIN_Z) / C - 0.5)), Math.min(PATH_ROWS - 1, Math.floor((z1 - PATH_MIN_Z) / C - 0.5))];
       // the squares of one tile told to the cells round them, inside the cells B
       const tell = (T, i, j, B) => {
@@ -598,9 +617,12 @@ function vsNearGrid(high = 3) {
           for (let r = Math.max(r0, B[2]); r <= Math.min(r1, B[3]); r++) { const dz = PATH_MIN_Z + (r + 0.5) * C - z; for (let c = Math.max(c0, B[0]), e = Math.min(c1, B[1]); c <= e; c++) { const dx = PATH_MIN_X + (c + 0.5) * C - x, d = Math.sqrt(dx * dx + dz * dz), k = r * PATH_COLS + c; if (d < G.d[k]) G.d[k] = d; } }
         }
       };
-      for (const [k, T] of vsMap.tiles) {
-        const had = G.ver.get(k);
-        if (had && had.sign === T.sign) continue;
+      for (const k of G.todo) {
+        if (upTo <= 0) break;
+        G.todo.delete(k);
+        const T = vsMap.tiles.get(k), had = G.ver.get(k);
+        if (!T || (had && had.sign === T.sign)) continue;
+        if (T.cells || (had && had.any)) upTo--;
         G.ver.set(k, { sign: T.sign, any: Boolean(T.cells) });
         const i = T.i, j = T.j, x0 = i * VS_TILE, z0 = j * VS_TILE, B = box(x0 - VS_FAR, z0 - VS_FAR, x0 + VS_TILE + VS_FAR, z0 + VS_TILE + VS_FAR);
         if (!had || !had.any) { if (T.cells) tell(T, i, j, B); continue; }

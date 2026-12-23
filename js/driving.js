@@ -47,7 +47,7 @@ function drvSize(v, m) {
       let d = drvDims[v.id];
       // (measured again when its real model has taken its stand-in's place: the compactor was planned 1 u too narrow for good)
       const shape = typeof vsBoxes === 'function' && m.isObject3D ? vsBoxes(v.id, m).n : 0;
-      if (d && d.shape !== shape) d = null;
+      if (d && shape && d.shape !== shape) d = null;
       if (!d) {
         const r = m.rotation.y; m.rotation.y = 0; m.updateMatrixWorld(true);
         const box = new THREE.Box3();
@@ -571,7 +571,10 @@ function drvFindPath(from, to) {
       // An articulated rig never turns round at a spot (it has no reverse legs): facing away from its way, a forward
       // route at its turning circle onto it (js/lowloader.js articLeadIn), then the way on. Live: the loaded rig with
       // the crusher was sent to turn spots past the grid's south edge and stopped there
-      if (me.artic && !drvState.edgeStart && out.length && state.riding && !drvState.articFollow && !drvState.noLeadIn && typeof articLeadIn === 'function') {
+      // (asked of where it stands, not of a leg that begins further on: the second leg of a way over the pass was asked with the heading
+      // it has now, and the dump truck went to a turning place it did not need, two circles, 40 u)
+      const here = Math.hypot(from.x - state.botPos.x, from.z - state.botPos.z) < 3;
+      if (me.artic && here && !drvState.edgeStart && out.length && state.riding && !drvState.articFollow && !drvState.noLeadIn && typeof articLeadIn === 'function') {
         const lead = drvArticLead(me, { x: from.x, z: from.z, h: state.botRotY || 0 }, out);
         // (still being looked for: it stands where it is till then, js/manoeuvre.js manPose, and asks for its way again)
         if (!lead) return [{ x: from.x, z: from.z }];
@@ -581,7 +584,7 @@ function drvFindPath(from, to) {
           return lead.map(p => ({ x: p.x, z: p.z })).concat(lead.rest);
         }
       }
-      if (!me.tracked && !me.artic && !drvState.edgeStart && out.length && state.riding) {
+      if (!me.tracked && !me.artic && here && !drvState.edgeStart && out.length && state.riding) {
         const w = out[0], d = Math.atan2(w.x - from.x, w.z - from.z) - (state.botRotY || 0), dd = Math.atan2(Math.sin(d), Math.cos(d));
         // (room for a forward loop onto the way, js/manoeuvre.js manLoop: it loops round from here instead)
         const loops = typeof manLoop === 'function' && typeof manRouteTarget === 'function' && Math.abs(dd) > 1.4 &&
@@ -1088,8 +1091,9 @@ function drvStep(m, err, p, dist, dt) {
         hold = now - S.holdSince < 8000;
         if (!hold && typeof currentPathKey !== 'undefined') currentPathKey = '';
       } else S.holdSince = 0;
+      // (not while it backs off from what held it: a bike with room again after 2.4 u went forward a step, had none, backed a step, for good)
       // a crawler (or nimble two-wheeler like the e-scooter/bicycle) pivots cleanly without awkward 3-point reverse legs
-      if ((me.tracked || me.kind === 'scooter' || me.kind === 'bike') && (S.turning ? false : drvRoom(p.x, p.z, me))) return { rev: false, rateCap: me.tracked ? 0.9 : 2.6, creep: 0, hold };
+      if ((me.tracked || me.kind === 'scooter' || me.kind === 'bike') && !S.turning && !S.backoff && !S.frontStuck && drvRoom(p.x, p.z, me)) return { rev: false, rateCap: me.tracked ? 0.9 : 2.6, creep: 0, hold };
       // At the spot chosen for turning round: plan again from here (it has room now)
       if (S.turnSpot && Math.hypot(p.x - S.turnSpot.x, p.z - S.turnSpot.z) < 1.6) { S.turnSpot = null; if (typeof currentPathKey !== 'undefined') currentPathKey = ''; drvNote('at-turn-spot'); }
       // A wheeled machine turns no tighter than its turning circle. A big change of direction is a
@@ -1110,6 +1114,9 @@ function drvStep(m, err, p, dist, dt) {
         return { rev: false, rateCap: 0.02, creep: 1.2, hold };
       }
       const big = Math.abs(err) > 0.85;
+      // (a crawler with room to swing its boom round turns where it stands, one track against the other: by legs forward and back, the
+      // excavator by the garage hall came at its place from 4 u aside and 25 degrees off, its boom in the hall's corner)
+      if (!S.turning && big && dist > 2 && me.tracked && typeof manSpinTo === 'function' && manSpinTo(p, m.heading, m.heading + err, me)) return { rev: false, rateCap: 0, creep: 0, hold: true };
       if (!S.turning && big && dist > 2 && typeof manTurnNow === 'function' && manTurnNow(p)) return { rev: false, rateCap: 0, creep: 0, hold: true };
       if (!S.turning && big && dist > 2) { S.turning = true; S.rev = false; S.legs = 0; S.stuckFlips = 0; S.legPad = DRV_LEG_PAD; S.legFrom = { x: p.x, z: p.z }; S.legHard = null; drvNote('turn-start', { err: +err.toFixed(2) }); }
       if (S.turning) {

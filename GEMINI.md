@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 09:22 UTC: trial/eightythird 6da97a4d: BUG-303 and 304 (142f0d72, js/oilchange.js, new with this update) joined: the oil change runs to its end, hands at most 14 cm off. ITEMS READY for a join of their own after the update, own yes: fix/item-models13 e28e4fda (Items and hands #2; contains 11 and 12): BUG-302 the can at the filler, one parcel at one size, gifts unwrapped by hand, MJF unit beside its station, fishing rod, rowing rings; 296 affected files pass; High town -6.1 %, north floors -5.7 %, Low town +1.0 %, north 0.0 %. Open: BUG-305 (sleeps outside the farmhouse door), 23 cm single frames at the pump's pipe and a small gift.
+
 - 2026-12-23 09:21 UTC: trial/eightythird 052835aa: aee27a5 (joined shadows ask a material once) and 58f5cde (door sensors) joined; the dump truck on Low is still +4.2 % ±1.2 at the same places (+3.6 % over all three series), over the 3 %. First suspect, also for BUG-321: the garage hall's oil change things (js/oilchange.js oilKitMake, oilStillOn) are made and joined once while he drives past, about 85 ms, and drawn as 60 to 80 loose pieces until then; main has neither. A series with the hall visited first runs.
 
 - 2026-12-23 09:19 UTC: BUG-321 BLOCKS the update: driving the pickup, trial against main, about +9 % Low and +10 % High with single frames up to 145 ms (dump truck 9 and 6 % lighter; both together Low +1.7, High +4.7 %). In drawing (renderWorld), in the trial without Driving #32's changes too. Their own branch costs +1.5 % Low, 0.0 % High (two copies of one build 2 % apart). Performance #9 looks for the join it came with.

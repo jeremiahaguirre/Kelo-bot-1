@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 07:42 UTC: trial/eightythird 330a140d: BUG-292 cured and joined (e22163d; a vehicle an arm's length beside its place, where no bay asks for a heading, is there: the pickup's trip 92 to 52 s). Driving #31 done, #32 runs (fix/solid-vehicles2): the 54 trips once more, then the same with LA unlocked against main, then BUG-277 and 287.
+
 - 2026-12-23 07:41 UTC: Airplane #8 done, #9 runs (fix/airplane-trailer b3927ce9, NOT READY): propeller and hands cured (0.015 to 0.183 m in what was replayed), the way over about 21 minutes instead of 33 (summed from pieces). BUG-299 first. PROCEDURE from now on: the touch count and the trips are also run with LA unlocked (LA=1 in scripts/solid-check.cjs, Solid world #5): BUG-298 and 299 only show there.
 
 - 2026-12-23 07:38 UTC: Play check #2 found BUG-298, new in trial 83 and blocking: with LA unlocked he cannot walk away from the concrete plant's west side. BUG-297 (empty vehicle) is cured in its tree and seen live in a new game, tests running.

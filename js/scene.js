@@ -1002,7 +1002,7 @@ function siteValleyBuildLevel(t, k, geo = null) {
     }
 let siteValleyJob = null;   // { t, steps, redo } (redo: the ground changed meanwhile, js/quarry.js siteRefreshValley)
 function* siteValleyJobSteps(t) {
-      for (let k = 2; k >= siteValleyWant(t).want; k--) {
+      for (let k = 2; k >= Math.min(1, siteValleyWant(t).want); k--) {
         if (t.levels[k]) continue;
         const geo = yield* siteValleyTileSteps(t.x0, t.x1, t.z0, t.z1, t.steps[k], siteValleyBuild.heightAt, k > 0);
         yield;
@@ -1011,7 +1011,12 @@ function* siteValleyJobSteps(t) {
         yield;
       }
     }
+let siteValleyFilled = true;
 function siteValleyBuildTick() {
+      if (!siteValleyFilled && !(typeof keloShaderWarmup !== 'undefined' && keloShaderWarmup.frame === null)) {
+        siteValleyFilled = true;
+        siteValleyTiles.forEach(t => { if (!t.levels[1]) siteValleyQueue.add(t); });
+      }
       if (!(siteValleyQueue.size || siteValleyJob) || !camera) return;
       const until = performance.now() + 4;
       while (performance.now() < until) {
@@ -1053,10 +1058,13 @@ function buildOuterLands3D() {
         siteValleyTiles.push({ x0, x1, z0, z1, steps, shown: -1, wantD: Infinity, levels: [null, null, null] });
       }
       siteValleyBuild = { heightAt: siteTileGround, group: outer };
-      // Far and middle levels of every tile up front; near level only where the camera starts
+      // The far level of every tile up front, the nearer ones only where the camera starts; the other tiles' middle level follows
+      // over frames as soon as the world is shown (siteValleyBuildTick), before the camera can have come near them
+      siteValleyFilled = false;
       siteValleyTiles.forEach(t => {
-        siteValleyBuildLevel(t, 2); siteValleyBuildLevel(t, 1);
-        if (camera && siteValleyWant(t).want === 0) siteValleyBuildLevel(t, 0);
+        const want = camera ? siteValleyWant(t).want : 1;
+        siteValleyBuildLevel(t, 2); if (want < 2) siteValleyBuildLevel(t, 1);
+        if (want === 0) siteValleyBuildLevel(t, 0);
       });
       scene.add(outer);
       siteValleyLodTick();
@@ -1363,7 +1371,7 @@ function buildValleyScenery3D() {
       for (let i = 0; i < 70; i++) {
         const x = (Math.random() - 0.5) * 60;
         const z = -10 + Math.random() * 17;
-        if (!clearOf(x, z, 0.4)) continue;
+        if (!clearOf(x, z, 0.4) || (typeof workshopSlabTopAt === 'function' && workshopSlabTopAt(x, z) !== null)) continue;   // (nor out of the hangar's concrete apron: his airplane's wings stopped at them)
         // js/scatter.js draws them all as one instanced mesh
         if (typeof scatValleyFlowers === 'function') { flowerSpots.push({ x, z, color: petalColors[i % petalColors.length] }); continue; }
         const gy = getAnalyticalGroundHeight(x, z);
@@ -1608,6 +1616,7 @@ function buildCafe3D() {
         const dark = typeof skyDarkness === 'function' ? skyDarkness() : 0;
         lampBulbMat.emissiveIntensity = 0.05 + dark * 1.5;
       };
+      if (typeof keloEveryFrame === 'function') keloEveryFrame(lampDusk);   // (not only while the first lamp is drawn: with that one out of view all kept the brightness of another hour)
       const lampSpots = [];
       [[-24, -5.0], [-15.2, -5.0], [-4, -5.0], [6, -5.0], [-26.6, 5.2], [-10, 5.2], [19.8, 4.6]].forEach(([lx, lz], li) => {
         const ly = getAnalyticalGroundHeight(lx, lz);

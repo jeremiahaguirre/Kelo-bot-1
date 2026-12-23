@@ -430,5 +430,5 @@ async function keloWearSoon(id) {
         if (was) dropKeloSkinFile(was); dropKeloSkinFile(id);   // (only the file of what he wears stays)
       }
     }
-// The first picture waits for the skin he wears (js/shaderwarm.js), three seconds at most
+// The first picture waits for the skin he wears, with the other models (js/shaderwarm.js shaderWarmStart), three seconds at most
 function keloSkinWaiting(ms) { return keloSkinWait.id !== null && ms < 3000; }

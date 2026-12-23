@@ -453,7 +453,9 @@ function buildVehicleYard3D() {
       });
       // (two corners lie in the ways out, Main Street's and Workshop Road's: that post stands beside the road, not in it)
       const offRoad = (cx, cz) => { for (let d = 0; d <= 6; d += 0.4) for (const s of [Math.sign(cz - (y.minZ + y.maxZ) / 2), -Math.sign(cz - (y.minZ + y.maxZ) / 2)]) { const z = cz + s * d; if (!inVehicleYard(cx, z, -0.05) && !(typeof KELO_ROADS !== 'undefined' && KELO_ROADS.some(r => !r.walkOnly && r.kind !== 'path' && roadCentreDistance(r, cx, z) < (r.w || 5.6) / 2 + 0.5))) return [cx, z]; } return [cx, cz]; };
-      [[y.minX, y.minZ], [y.south.maxX, y.minZ], [y.minX, y.maxZ], [y.maxX, y.maxZ]].map(p => offRoad(...p)).forEach(([cx, cz], bi) => {
+      // (and none before the hangar's big door: his airplane, its trailer and the forklift come out there)
+      const HG = typeof WORKSHOP_HANGAR !== 'undefined' ? WORKSHOP_HANGAR : null, atDoor = x => HG && Math.abs(x - HG.x) < HG.door.w / 2;
+      [[y.minX, y.minZ], [y.south.maxX, y.minZ], [y.minX, y.maxZ], [y.maxX, y.maxZ]].filter(p => !atDoor(p[0])).map(p => offRoad(...p)).forEach(([cx, cz], bi) => {
         const cy = getAnalyticalGroundHeight(cx, cz);
         const bol = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.9, 8), bollardMat);
         bol.position.set(cx, cy + 0.45, cz);
@@ -992,6 +994,7 @@ function vehicleRideFrame(now) {
                 );
                 ring.rotation.x = -Math.PI / 2;
                 ring.visible = false;
+                ring.userData.solidPass = true;   // (a ripple on the water is no thing: his own oars' rings held the boat, BUG-382)
                 scene.add(ring);
                 return { mesh: ring, age: 0, maxAge: 1.4, active: false };
               });
@@ -1387,9 +1390,10 @@ function boatStepOff(boat, p) {
     }
 // Into its berth from beside it: the last of the way and round until the stern is at the dock, rowed while he is
 // still in it (it was set on its bay and turned there at once), then onto the dock along the climb-out
-// The open water straight out from a berth, clear of the boats beside it
+// The open water straight out from a berth, clear of the boats beside it and of Ogopogo: with the oars out his boat is 3 u to each side, and
+// the canoe's bow lies 4.7 u out from its berth (7.5 out he caught it with an oar, backed off and came again, BUG-382)
 const BOAT_OFF_NEAR = 2.5;   // near enough to it to turn and back in
-function boatOffBerth(b) { return { x: b.x, z: Math.min(b.z + 7.5, BOAT_OGOPOGO.z0 - 4) }; }
+function boatOffBerth(b) { return { x: b.x, z: Math.min(b.z + 7.95, BOAT_OGOPOGO.z0 - 3.85) }; }
 // Where the boards begin, on the dry gravel
 function dockFoot() { return { x: DOCK_DECK.x, z: DOCK_WAY.z0 + 0.3 }; }
 // Does it lie at the dock, its stern to the boards?
@@ -1808,7 +1812,7 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       // (point by point along a planned forward route, taking the next point once within 8 units (the last within
       // 1.5); false if it stopped short of one)
       const articFollowPts = async pts => {
-        if (pts.length && typeof drvState !== 'undefined') drvState.articFollow = true;
+        if (pts.length && typeof drvState !== 'undefined') { drvState.articFollow = true; drvState.articWay = v.kind === 'lowloader' && typeof articDense === 'function' ? articDense(pts) : null; }
         try { for (const wp of pts) {
           state.targetPos = { x: wp.x, z: wp.z };
           let best = Infinity, bestAt = driveGameMs();
@@ -1820,7 +1824,7 @@ async function driveVehicleRun(v, target, label, opts = {}) {
             await new Promise(r => setTimeout(r, 100));
           }
           if (state.riding !== v.id || Math.hypot(wp.x - state.botPos.x, wp.z - state.botPos.z) >= (wp.last ? 1.5 : 8)) return false;
-        } } finally { if (typeof drvState !== 'undefined') drvState.articFollow = false; }
+        } } finally { if (typeof drvState !== 'undefined') { drvState.articFollow = false; drvState.articWay = null; } }
         return true;
       };
       // (its turning circle as it is now: wider with the trailer's telescope out, js/lowloader.js LL_ARTIC.sized)
@@ -2225,7 +2229,7 @@ function boatThings(x, z, r) {   // (what one model draws is one thing: { x0, x1
       }
       for (const v of state.vehicles) {   // (his other boats)
         const m = v.id !== state.riding && (vehicleTypeFor(v.name) || {}).mode === 'water' && vehicleMeshes[v.id]; if (!m || Math.hypot(m.position.x - x, m.position.z - z) > r + 4) continue;
-        const c = Math.abs(Math.cos(m.rotation.y)), s = Math.abs(Math.sin(m.rotation.y)), hx = 3.2 * c + 1.1 * s, hz = 3.2 * s + 1.1 * c; by.set(v.id, { x0: m.position.x - hx, x1: m.position.x + hx, z0: m.position.z - hz, z1: m.position.z + hz });
+        const c = Math.abs(Math.cos(m.rotation.y)), s = Math.abs(Math.sin(m.rotation.y)), L = Math.max(3.2, boatHalfLength(v.name)), hx = L * c + 1.1 * s, hz = L * s + 1.1 * c; by.set(v.id, { x0: m.position.x - hx, x1: m.position.x + hx, z0: m.position.z - hz, z1: m.position.z + hz });
       }
       return [...by.values()];
     }

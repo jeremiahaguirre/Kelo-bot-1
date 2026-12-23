@@ -1,5 +1,6 @@
 # The trailer his airplane travels on with its wings off (PLANE-1; js/planetrailer.js draws its moving parts).
 # blender -b --python tools/blender/vehicles/planetrailer.py  ->  assets/models/vehicles/planetrailer.glb
+# (built with look.py as in a8b6e555: the newer one, with its backs and plainer lists, makes 28,000 triangles and a file over the limit of it)
 #
 # After the open deck-over trailers light aircraft and gliders are moved on. Read: 195/50R13C trailer tyres are 525 mm high; a wing of the
 # Kitfox class weighs under 40 kg, the body with its engine about 200. The rest est. from pictures: a 7.0 x 2.4 m boarded deck over two
@@ -114,7 +115,8 @@ box(HX-.025, HX+.025, 1.09, 1.14, -1.145, 1.145, G, .004); box(HX-.02, HX+.02, .
 for s in (-1, 1): prism([(HX-.02, D+.002), (HX-.30, D+.002), (HX-.02, .95)], s*1.12-.006, s*1.12+.006, G, b=.002)
 for z0, z1 in ((-1.095, -.445), (-.395, .395), (.445, 1.095)):
     k = round((z1-z0)/.14); [cyl((HX, .875, z0+(i+.5)*(z1-z0)/k), (HX, 1.095, z0+(i+.5)*(z1-z0)/k), .005, 'steel', seg=3, cap=False) for i in range(k)]; [cyl((HX+.004, y, z0-.01), (HX+.004, y, z1+.01), .005, 'steel', seg=3, cap=False) for y in (.95, 1.02)]
-with wall(HX+.025, 1.005, 0, 'x'): quad(-.36, .36, -.075, .075, .002, 'decal_white'); text('KELO AIR', .085, 'decal_red', .0035)
+box(HX+.006, HX+.012, .926, 1.084, -.364, .364, G, 0)      # the sign's plate, on the wires of the mesh (BUG-455)
+with wall(HX+.012, 1.005, 0, 'x'): quad(-.36, .36, -.075, .075, .002, 'decal_white'); text('KELO AIR', .085, 'decal_red', .0035)
 with wall(HX-.026, 1.115, 0, '-x'): info(.12, .035)
 WX, WY = 3.10, D+.115
 box(WX-.10, WX+.36, D-.002, D+.010, -.33, .33, 'steel', .003); box(WX-.115, WX-.10, D+.005, D+.18, -.20, .20, 'steel', .003)      # the plate, turned up at the back for the hawse

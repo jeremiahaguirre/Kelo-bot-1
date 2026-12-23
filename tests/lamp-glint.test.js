@@ -27,3 +27,10 @@ test('a town room keeps the shade of its roof and front while they are hidden (B
     return JSON.stringify([s.castShadow, s.material.colorWrite, s.geometry.attributes.position.count / 3, b.min.toArray().concat(b.max.toArray()).map(v => +v.toFixed(3)), Boolean(interiorShade({ root, front: new THREE.Group(), roof: new THREE.Group() }))]); })()`);
   assert.deepEqual(JSON.parse(r), [true, false, 24, [-2, 0, -1.5, 2, 2.55, 1.55], false]);
 });
+
+test('the Workshop\'s hall lamp hangs over the floor he is on, never under it (BUG-324)', () => {
+  const [f1, f2, f3, eave] = JSON.parse(run('JSON.stringify([WS_F1, WS_F2, WS_F3, WS_EAVE])')), y = v => run(`wsBayLampY(${v})`);
+  assert.ok(y(f1) < f2 - 0.3, 'floor 1: under the deck'); assert.ok(y(f2) > f2 + 3 && y(f2) < f3 - 0.3); assert.ok(y(f3) > f3 + 3 && y(f3) < eave);
+  for (let v = f1, was = y(f1); v < f3; v += 0.1) { assert.ok(y(v) - was < 0.11, 'no jump on the lift'); was = y(v); }
+  assert.equal(y(f3 + 5), y(f3)); assert.equal(y(-2), y(f1));
+});

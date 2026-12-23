@@ -154,6 +154,7 @@ function interiorMaterials() {
         pastry: std(0xc98a3a, { roughness: 0.8 }), coffee: std(0x3b2414, { roughness: 0.3 }), fabric: std(0x334155, { roughness: 0.95 }),
         brassBox: std(0xb8934a, { roughness: 0.35, metalness: 0.85 }), cavity: std(0x0b0b0d, { roughness: 1 }),
         glassCase: new THREE.MeshStandardMaterial({ color: 0xdbeafe, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.28, depthWrite: false }),
+        pane: std(0x2b3640, { roughness: 0.45, emissive: 0xcfe0ee, emissiveIntensity: 0 }),   // (a window from inside: the day behind it, dark at night)
         led: new THREE.MeshBasicMaterial({ color: 0x4ade80 }), ledBlue: new THREE.MeshBasicMaterial({ color: 0x38bdf8 }),
         screenOff: new THREE.MeshBasicMaterial({ color: 0x0b1626 }), glow: new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false })
       };
@@ -253,7 +254,7 @@ function intRoomShell(g, S, F, floorMat, wallMat, trimMat) {
 
 // A window seen from inside: glass with a frame (z along the wall for side walls)
 function intWindow(g, M, side, S, along, y, w, h) {
-      const K = typeof bldKit === 'function' ? bldKit() : null, glass = K ? K.litGlass : M.ledBlue;
+      const glass = M.pane;   // (not the front's glass: that mirrored the sky's sun behind him, five times as bright as white, and glowed amber at night)
       const inX = S.w / 2 - 0.125, inZ = S.d / 2 - 0.125;
       if (side === 'back') {
         intBox(g, w, h, 0.01, glass, along, y, -inZ + 0.012);
@@ -543,6 +544,7 @@ function interiorLampFrame(now) {
       U.k = Math.max(0, Math.min(1, U.k + (on ? dt / INTERIOR_LAMP.up : -dt / INTERIOR_LAMP.down)));
       L.intensity = KELO_LIGHTING.lamps.townRoom.intensity * (U.power || 1) * U.k * U.k * (3 - 2 * U.k);
       L.visible = on || U.k > 0;
+      if (interiorMats) interiorMats.pane.emissiveIntensity = 0.04 + 0.6 * (1 - (typeof skyDarkness === 'function' ? skyDarkness() : 0));
       if (!L.visible) U.key = null;
     }
 if (typeof keloEveryFrame === 'function') keloEveryFrame(interiorLampFrame);

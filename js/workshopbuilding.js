@@ -1116,7 +1116,7 @@ function buildWorkshop3D() {
       const lampCfg = KELO_LIGHTING.lamps, hl = wsHangarLocal(), wbx = wsWingBounds();
       const bay = (cfg, x, y, z) => { const p = new THREE.PointLight(0xf1f5ff, 0, cfg.distance, cfg.decay); p.position.set(x, y, z); p.userData.full = cfg.intensity; wsGroup.add(p); return p; };
       wsGroup.userData.lamps = [
-        bay(lampCfg.workshopBay, 0, WS_F1 + 4.6, 0),
+        bay(lampCfg.workshopBay, 0, wsBayLampY(WS_F1), 0),
         bay(lampCfg.workshopBay, (wbx.x0 + wbx.x1) / 2, WS_F1 + 4.4, (wbx.z0 + wbx.z1) / 2),
         bay(lampCfg.hangarBay, (hl.x0 + hl.x1) / 2, WS_F1 + 8.6, (hl.z0 + hl.z1) / 2)
       ];
@@ -2166,6 +2166,17 @@ function wsUpdateLighting() {
       wsGlassLit = 0.78 * duskDark;
       wsGlassFrame();
     }
+// The hall's lamp hangs over the floor he is on: a lamp here shines through a deck, so floor 1's lit the glass studio's annealer from below
+// (BUG-324). It rides with him on lift and stairs, as high over him as it hangs over floor 1; nobody upstairs: over floor 1
+const WS_BAY_LAMP = 4.6;
+function wsBayLampY(y) { return WS_F1 + WS_BAY_LAMP + Math.max(0, Math.min(WS_F3, y) - WS_F1); }
+function wsBayLampFrame() {
+      const lamp = wsGroup && wsGroup.userData.lamps && wsGroup.userData.lamps[0];
+      if (!lamp) return;
+      const up = workshopTrip.active && keloGroup && Boolean(workshopAreaAt(keloGroup.position.x, keloGroup.position.z)), to = wsBayLampY(up ? keloGroup.position.y - WORKSHOP_PAD_Y : WS_F1);
+      if (Math.abs(lamp.position.y - to) > 0.01) lamp.position.y = to;
+    }
+if (typeof keloEveryFrame === 'function') keloEveryFrame(wsBayLampFrame);
 // Lit windows are for whoever stands outside in the dark: from in here a pane at night is dark, it shone like a lamp
 let wsGlassLit = 0, wsGlassSeen = 1;
 function wsGlassFrame() {

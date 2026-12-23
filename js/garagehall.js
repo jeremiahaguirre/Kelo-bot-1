@@ -80,7 +80,7 @@ function hallLampFrame() {
         lamp.distance = HALL_LAMP.distance;
       }
       if (others) { H.on = false; lamp.distance = C.distance; return; }   // (it is wanted over there: they have set it already)
-      const now = H.ran(), dt = (now - H.t) / 1000; H.t = now;
+      const ran = H.ran(), dt = (ran - H.t) / 1000; H.t = ran;
       H.k += Math.max(-dt / 0.6, Math.min(dt / 0.6, dark - H.k));
       if (p) { const e = 1 - Math.exp(-dt / HALL_LAMP.lag); H.x += (p.x - H.x) * e; H.z += (p.z - H.z) * e; }
       if (!p && H.k < 0.01) { H.on = false; lamp.intensity = 0; lamp.distance = C.distance; return; }

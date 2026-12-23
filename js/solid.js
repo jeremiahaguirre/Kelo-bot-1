@@ -724,6 +724,9 @@ function solidTileWhat(i, j, own) {   // the still things over a tile
       }
       return out;
     }
+// The floor there, the rail bridge's open spans too: while he is not up there they are the ground under them, and the end of the ramp was a
+// drop with a fence across it to him, he turned round before it (js/railbridge.js)
+function solidTopFloor(x, z) { const y = keloFloorAt(x, z), up = typeof railBridgeRawSurfaceAt === 'function' && typeof railBridgeGroup !== 'undefined' && railBridgeGroup ? railBridgeRawSurfaceAt(x, z) : null; return up !== null && up > y ? up : y; }
 function* solidTileSteps(i, j, what) {
       const T = SOLID_YARD.TILE, C = 0.25, out = [], full = new Set(), W = 2, mx = (i + 0.5) * T, mz = (j + 0.5) * T;
       for (const r of what) yield* solidTreeSteps(r.geo);
@@ -750,11 +753,12 @@ function* solidTileSteps(i, j, what) {
         // (only by something built whose top is about there, and each square's floor asked for once: on a hillside it looked at every square)
         const by = what.size ? [...what].filter(r => r.b[0] < x0 + W && r.b[3] > x0 && r.b[2] < z0 + W && r.b[5] > z0 && r.b[4] > g - 2 && r.b[1] < g + 2) : [];
         if (!by.length) continue;
-        const lie = [g, keloFloorAt(x0, z0), keloFloorAt(x0 + W, z0), keloFloorAt(x0, z0 + W), keloFloorAt(x0 + W, z0 + W)];
+        const lie = [solidTopFloor(x0 + W / 2, z0 + W / 2), solidTopFloor(x0, z0), solidTopFloor(x0 + W, z0), solidTopFloor(x0, z0 + W), solidTopFloor(x0 + W, z0 + W)];
         if (Math.max(...lie) - Math.min(...lie) <= SOLID.FOOT) continue;
-        const n = Math.round(W / C) + 2, at = new Float32Array(n * n), u0 = Math.round(x0 / C) - 1, v0 = Math.round(z0 / C) - 1;
-        for (let a = 0; a < n; a++) { for (let b = 0; b < n; b++) at[a * n + b] = keloFloorAt((u0 + a + 0.5) * C, (v0 + b + 0.5) * C); if (a % 3 === 2) yield; }
-        for (let a = 1; a < n - 1; a++) for (let b = 1; b < n - 1; b++) { const q = a * n + b, f = at[q] - SOLID.FOOT; if (at[q + n] < f || at[q - n] < f || at[q + 1] < f || at[q - 1] < f) full.add((u0 + a) * 100003 + v0 + b); }
+        // (low for two squares on end: a crack between two pieces of a floor is no edge)
+        const n = Math.round(W / C) + 4, at = new Float32Array(n * n), u0 = Math.round(x0 / C) - 2, v0 = Math.round(z0 / C) - 2;
+        for (let a = 0; a < n; a++) { for (let b = 0; b < n; b++) at[a * n + b] = solidTopFloor((u0 + a + 0.5) * C, (v0 + b + 0.5) * C); if (a % 3 === 2) yield; }
+        for (let a = 2; a < n - 2; a++) for (let b = 2; b < n - 2; b++) { const q = a * n + b, f = at[q] - SOLID.FOOT, low = d => at[q + d] < f && at[q + 2 * d] < f; if (low(n) || low(-n) || low(1) || low(-1)) full.add((u0 + a) * 100003 + v0 + b); }
         yield;
       }
       for (const k of full) {

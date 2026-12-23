@@ -306,7 +306,7 @@ function farmImplFrame(now) {
         const q = farmImplMeshes[C.key], car = state.vehicles.find(o => o.id === C.vid), vm = car && vehicleMeshes[car.id], b = q && vm && parkRoomBox(parkRoomOf(car.kind, car), vm.position.x, vm.position.z, vm.rotation.y), t = b && farmImplParked().find(o => o.key === C.key);
         if (!t || vsInto(b, t, 0.3) <= 0) farmImplState.coupling = null;
       }
-      for (const key in farmImplMeshes) farmImplMeshes[key].userData.vsVehicle = Boolean((F.hitch && F.hitch.impl === key && state.riding === F.hitch.vid) || (key === 'header' && F.headerOn && state.riding === (farmMachineOf('combine') || {}).id) || (farmImplState.coupling && farmImplState.coupling.key === key));   // (.coupling: the one he is backing up to, or has just set down, till he is clear of it)
+      for (const key in farmImplMeshes) farmImplMeshes[key].userData.vsVehicle = Boolean((F.hitch && F.hitch.impl === key && state.riding === F.hitch.vid) || (key === 'header' && F.headerOn && state.riding === (farmMachineOf('combine') || {}).id) || (farmImplState.coupling && farmImplState.coupling.key === key && (farmImplState.coupling.near || farmImplState.coupling.left)));   // (.coupling: the one he is backing up to, on the last lined-up way, or has just set down, till he is clear of it)
       const place = (key, vid, anchorKey) => {
         const m = farmImplMeshes[key], vm = typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[vid] : null;
         if (!m || !vm) return;
@@ -374,8 +374,12 @@ async function farmAtCoupling(v, key) {
       // (no way to line up from there: from a spot ahead and to one side, whence it backs round in one curve)
       const R = path === false && drvRiding().turnR, land = [...new Array(R ? 2 : 0)].map((_, i) => { const k = i ? 1 : -1, d = nose ? -R * 1.4 : R * 1.2; return { x: p.x + Math.sin(h) * d + Math.cos(h) * R * 1.2 * k, z: p.z + Math.cos(h) * d - Math.sin(h) * R * 1.2 * k }; });
       for (const q of land) { if (path || state.riding !== v.id) break; if (farmPathClear(drvRiding(), [{ ...q, h: h + Math.PI / 2 }, { ...q, h: h + Math.PI / 2 }]) && (await farmDrive(v, q))) path = way(); }
-      if (path) await farmFollow(v, p, path);
-      else if (R && !here() && !(await farmDrive(v, short)) && !here()) return false;
+      if (path) {
+        // (from here on it is his own, and he waits till the map of what is drawn there says so: on his way to it he went through the drill)
+        farmImplState.coupling.near = true;
+        const me = drvRiding(); for (let i = 0; i < 25 && typeof vsPoseHits === 'function' && vsPoseHits(v, p.x, p.z, h, me) > 0; i++) await new Promise(r => setTimeout(r, 200));
+        await farmFollow(v, p, path);
+      } else if (R && !here() && !(await farmDrive(v, short)) && !here()) return false;
       return !path || here();
     }
 // Away from the implement he set down, straight, till he is clear of it: a tractor forward, the combine back into its bay
@@ -408,6 +412,7 @@ async function farmUnhitch() {
         if (!(await farmAtCoupling(v, key))) return false;
         F.hitch = null;
         farmImplState.working = null;
+        if (farmImplState.coupling) farmImplState.coupling.near = true;
         farmRenderImplements();
         await farmClearOf(v, key);
       } finally { if (farmImplState.coupling && !farmImplState.coupling.left) farmImplState.coupling = null; }
@@ -1170,6 +1175,7 @@ async function farmWorkField(f, opKey) {
       if (opKey === 'harvest' && (await farmUnloadCombine(v, f, true)) === false) return farmRouteWait('delivering the last grain');
       if (O.machine === 'combine') {
         if (!(await farmAtCoupling(v, 'header'))) { farmImplState.coupling = null; return farmRouteWait('returning the header'); }
+        if (farmImplState.coupling) farmImplState.coupling.near = true;
         F.headerOn = false; farmRenderImplements();
         await farmClearOf(v, 'header');
       } else if ((await farmUnhitch()) === false) return farmRouteWait('returning the implement');

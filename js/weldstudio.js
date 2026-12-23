@@ -276,6 +276,10 @@ function updateWeldingStudio(t) {
       const step = Math.max(0, Math.min(0.1, t - (weldStudio.litAt === undefined ? t : weldStudio.litAt))); weldStudio.litAt = t;
       weldStudio.lit = Math.max(0, Math.min(1, (weldStudio.lit || 0) + (here ? step : -step) / 1.2));
       const on = Math.max(dark, weldStudio.lit);
+      // (at the hook of his hood, at the bay's east end, he stood in his own shadow, black before a black hood: the one lamp goes along with him, eased)
+      const hx = typeof keloGroup !== 'undefined' && keloGroup ? (keloGroup.position.x - WELD_STUDIO.x - 1.6) / 1.1 : 0, hk = weldStudio.lit > 0 ? Math.max(0, Math.min(1, hx)) : 0;
+      weldStudio.lampAt = (weldStudio.lampAt || 0) + (hk - (weldStudio.lampAt || 0)) * (1 - Math.exp(-2.5 * step)); const la = weldStudio.lampAt;
+      weldStudio.shopLight.position.set(0.5 + 3.5 * la, 2.35 + 0.85 * la, -0.9 + 0.4 * la);
       // (as bright in the picture in the evening as by day while he works there: the exposure is higher then, and the arc is to be the brightest thing)
       const ex = typeof weldExposure === 'function' ? Math.max(0.6, weldExposure()) : 0.6;
       weldStudio.shopLight.intensity = (0.4 + 1.6 * on) * KELO_LIGHTING.lamps.weldShop * (1 - weldStudio.lit * (1 - 0.6 / ex));

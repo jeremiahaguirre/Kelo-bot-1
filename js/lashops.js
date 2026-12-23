@@ -503,11 +503,30 @@ function laTillSound() {
         return true;
       } catch (e) { return false; }
     }
+// His right hand to a point (the card reader) while what he carries stays on his left arm, as he held it (it hung in the middle
+// between his hands, 22 to 24 cm off both). Returns what lets go again
+async function laReachCarrying(at) {
+      // (turned to it first: reaching round behind him as he turned, his hand was far out to the side)
+      for (let i = 0; i < 60 && Math.cos(keloGroup.rotation.y - indoorTrip.rotY) < 0.99; i++) await laWait(16);
+      const o = typeof carriedObject !== 'undefined' && carriedObject && carriedObject.parent === keloGroup ? carriedObject : null, u = o && o.userData;
+      const both = o && !u.inFist && !u.hangAt && !u.armHold && typeof keloPalmLocal === 'function' && !(typeof keloLongKind === 'function' && keloLongKind(o)) && !(typeof softInOneHand === 'function' && softInOneHand(o));
+      const keep = both ? keloPalmLocal(keloLeftHand, new THREE.Vector3()).clone() : null, l = new THREE.Vector3();
+      if (both) u.armHold = { p: o.position.clone(), q: o.quaternion.clone() };
+      const fn = () => ({ l: keep ? keloGroup.localToWorld(l.copy(keep)) : null, r: at });
+      if (typeof setKeloReach === 'function') setKeloReach(fn, 600000);
+      return async () => {
+        if (typeof clearKeloReach === 'function') clearKeloReach(fn);
+        if (!both) return;
+        await laWait(450);   // (his hand is back at it before both hold it again)
+        delete u.armHold;
+      };
+    }
 async function laShopVisit(shopId, wantId = null) {
       const W = laWorld, shop = W && W.shops && W.shops[shopId];
       if (!shop) return false;
       const S = (x, z, y) => { const p = laShopToLocal(shop, x, z); return { x: p.x, z: p.z, y: y !== undefined ? y : LA_CURB + 0.05 }; };
       laShowRoomOf(shop, true);
+      if (shop.hanger) { if (shop.hanger.parent) shop.hanger.parent.remove(shop.hanger); shop.hanger = null; }   // (cleared away since)
       state.moodTitle = `In ${shop.name}`;
       // in through the door (open real door leaf if present, then close behind him)
       await laWalkLocal([S(shop.door.x, shop.door.z + 1.2, LA_CURB)]);
@@ -575,13 +594,13 @@ async function laShopVisit(shopId, wantId = null) {
         laFace(laShopYaw(shop, c.faceY));
         const posLocal = laShopToLocal(shop, c.x, c.z + (c.faceY === 0 ? 1.1 : -1.1));
         const posTarget = new THREE.Vector3(posLocal.x + LA_ORIGIN.x, LA_CURB + 1.15, posLocal.z + LA_ORIGIN.z);
-        if (typeof setKeloReach === 'function') setKeloReach(() => ({ l: null, r: posTarget }));
+        const letGo = await laReachCarrying(posTarget);
         // at the till for the job's time (js/jobtimes.js la.shop.pay): scanned, bagged, card on the reader
         const payT0 = Date.now();
         await laWait(650);
         state.speechBubble = 'Card, please… there.';
         for (let k = 0; k < 20 && (typeof laJobLeft === 'function' ? laJobLeft('la.shop.pay', payT0) : 0) > 0; k++) await laWait(Math.min(3000, Math.max(50, (typeof laJobLeft === 'function' ? laJobLeft('la.shop.pay', payT0) : 0))));
-        if (typeof clearKeloReach === 'function') clearKeloReach();
+        await letGo();
         if (walletSpend(item.price, `${item.name} (${shop.name})`, 'la-shop')) {
           laTillSound();
           bought = { id: item.id, name: item.name, kind: item.kind, price: item.price, shop: shop.name, at: Date.now(), wear: item.wear || null, category: item.category || null };
@@ -700,7 +719,8 @@ async function laShopTryOn(shop, item, S) {
         // the hanger on the hook (he faces the side wall)
         laFace(yawOf(-Math.PI / 2));
         await laWait(350);
-        const hk = W(booth.hook.x, booth.hook.y, booth.hook.z);
+        const hk = W(booth.hook.x, booth.hook.y, booth.hook.z), middle = [S(booth.x, booth.z)];
+        await laStepNear(hk);   // (up to it, his hands get there: the hanger was 22 to 30 cm off them)
         setCarriedObject(null, 0, { to: new THREE.Vector3(hk.x, hk.y - H, hk.z), parent: inner, placed: () => {} });
         await laWait(1000);
         // the garment off the hanger and onto him
@@ -708,7 +728,9 @@ async function laShopTryOn(shop, item, S) {
         if (typeof setKeloReach === 'function') setKeloReach(() => ({ l: hk, r: hk }));
         await laWait(450);
         if (typeof clearKeloReach === 'function') clearKeloReach();
+        gn.userData.popOk = 'on him now';
         await laGarmentMove(gn, obj.getObjectByName('Hanger').parent, true);
+        await laWalkLocal(middle);
         laTrying = { shopId: shop.id, id: item.id, wear: item.wear };
         laDressKelo();
         // in the mirror
@@ -727,6 +749,7 @@ async function laShopTryOn(shop, item, S) {
         state.speechBubble = like ? `I like it. I'll keep it on.` : `Not quite me. It goes back.`;
         await laWait(900);
         laFace(yawOf(-Math.PI / 2));
+        await laStepNear(hk);
         await laWait(300);
         if (!like) {
           // off again and back on its hanger, the hanger off the hook
@@ -737,6 +760,7 @@ async function laShopTryOn(shop, item, S) {
         setCarriedObject(obj, 0, { from: new THREE.Vector3(hk.x, hk.y + (typeof keloHandoffMeasure === 'function' ? keloHandoffMeasure(obj).hoBottom * obj.scale.y : -H), hk.z) });
         await laWait(1100);
         // out of the booth
+        await laWalkLocal(middle);
         laFace(yawOf(0));
         await Promise.all([focus(W(booth.x - laM(0.55), laM(1.2), booth.front + laM(0.1)), 600, true), laCurtainTo(booth, true)]);
         await laWalkLocal([S(booth.x, booth.front + laM(0.9))]);
@@ -748,7 +772,7 @@ async function laShopTryOn(shop, item, S) {
           await laWalkLocal([S(booth.x, F.cross), ...cv.map(v => S(v.x, v.z)), S(c.x, c.z)]);
           laFace(yawOf(c.faceY));
           const till = W(c.x, LA_CURB + 1.15, c.z + (c.faceY === 0 ? 1.1 : -1.1));
-          await focus(till, 650, true);
+          { const letGo = await laReachCarrying(till); await focus(till, 650, false); await letGo(); }
           if (walletSpend(item.price, `${item.name} (${shop.name})`, 'la-shop')) {
             laTillSound();
             const bought = { id: item.id, name: item.name, kind: item.kind, price: item.price, shop: shop.name, at: Date.now(), wear: item.wear, category: item.category || null };
@@ -756,7 +780,8 @@ async function laShopTryOn(shop, item, S) {
             L.bag.push(bought); L.bought.unshift(bought); if (L.bought.length > 120) L.bought.length = 120;
             laTrying = null;
             laWearNow(bought);
-            setCarriedObject(null, 0, { to: W(c.x, laM(1.06), c.z + (c.faceY === 0 ? 0.9 : -0.9)) });
+            // (it stays on the counter till he comes in another time: it was tidied away in his sight)
+            setCarriedObject(null, 0, { to: W(c.x, laM(1.06), c.z + (c.faceY === 0 ? 0.9 : -0.9)), parent: inner, placed: o => { shop.hanger = o; } });
             state.speechBubble = `Thank you! I'm wearing it out.`;
             if (Array.isArray(state.diaryEntries)) state.diaryEntries.unshift({ time: 'In LA', location: shop.name + ', Los Angeles', mood: '🛍️ Bought something',
               vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '', text: `Dear Diary, at ${shop.name} in LA I tried on ${item.name} in the fitting room, liked it and bought it for ${walletMoney(item.price)} with money I earned myself. I wore it out of the shop.` });

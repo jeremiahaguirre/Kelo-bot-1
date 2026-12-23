@@ -145,6 +145,7 @@ function keloHandoffUp(obj, opts) {
       } else {
         // (in the world where it lies, turned the way he faces, its bottom on the spot)
         scene.add(obj);
+        obj.rotation.set(0, 0, 0);   // (measured square to him: a tee off a rail across the shop was held edge on, 30 cm off his hands)
         if (typeof keloCarrySize === 'function' && !obj.userData.realModelPending) keloCarrySize(obj);
         obj.rotation.set(0, keloGroup.rotation.y + (obj.userData.carryTurn || 0), 0);
         // (opts.turned: as it lies, eased round into his hands with the lift; a routed sheet flipped 90 degrees in a frame)

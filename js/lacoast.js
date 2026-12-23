@@ -1467,7 +1467,7 @@ function laBeachBikes(W, fx, z, Wd, D) {
       // the helmet shelf (0.9 m) in the back left corner, helmets facing the aisle
       const shelfTop = FL + 0.9 * U;
       laBox(inner, 0.7, 0.9 * U, 3.2, new THREE.MeshStandardMaterial({ color: 0x8a6a48, roughness: 0.8 }), wallX + 0.3, FL + 0.45 * U, -15.6);
-      for (let i = 0; i < 4; i++) slots.push({ kind: 'helmet', id: 'sb-helmet', color: [0x2563eb, 0xf43f5e, 0x10b981, 0xfacc15][i], x: wallX + 0.3, y: shelfTop, z: -14.4 - i * 0.8, ry: 0, rack: 'shelf' });
+      for (let i = 0; i < 4; i++) slots.push({ kind: 'helmet', id: 'sb-helmet', color: [0x2563eb, 0xf43f5e, 0x10b981, 0xfacc15][i], x: wallX + 0.42, y: shelfTop, z: -14.4 - i * 0.8, ry: 0, rack: 'shelf' });
       const stock = laGarmentStock(inner, slots);
       laBox(inner, 6.5, 1.1, 1.4, M.steel, 0, 0.55, -20.5);
       laBox(inner, Wd - 1.5, 4.5, 0.2, grey, 0, 2.25, -23.2);
@@ -1475,7 +1475,7 @@ function laBeachBikes(W, fx, z, Wd, D) {
       return { id: 'bikeRental', name: 'Surfside Bike & Skate Rental', g, stock, rackStock, door: { x: 4.5, z: 1.0 }, entryIn: { x: 4.5, z: -3.2 }, counter: { x: 4.5, z: -14.8, faceY: Math.PI },
         browse: [
           { x: -8.6, z: -9.5, faceY: -Math.PI / 2, via: [{ x: -8.6, z: -3.2 }], reach: { x: face + 0.2, y: FL + 0.75 * U, z: -9.5 }, items: ['sb-skate'] },
-          { x: -8.4, z: -15.4, faceY: -Math.PI / 2, via: [{ x: -8.6, z: -3.2 }], reach: { x: wallX + 0.3, y: shelfTop + 0.1 * U, z: -15.4 }, items: ['sb-helmet'] }],
+          { x: -8.4, z: -15.4, faceY: -Math.PI / 2, via: [{ x: -8.6, z: -3.2 }], reach: { x: wallX + 0.42, y: shelfTop + 0.1 * U, z: -15.4 }, items: ['sb-helmet'] }],
         catalog: [
           { id: 'sb-skate', name: 'Surfside skateboard', price: 85, kind: 'vehicle', model: 'Skateboard' },
           { id: 'sb-helmet', name: 'Youth bike helmet', price: 39, kind: 'thing', model: 'Helmet' }

@@ -1358,10 +1358,19 @@ async function woodWorkFill(ctx, ms, target, steps = WOOD_FILL_STEPS) {
         const [title, speech, kind] = steps[n % steps.length];
         const step = typeof woodToolWork === 'function' && WOOD_TOOL_FOR[kind] ? woodToolWork : null, say = n < steps.length ? speech : null, time = Math.max(1500, Math.min(WOOD_FILL_STEP_MS, ms - spent()));
         // (with the tool for it, off the bench and back; without one, a drawn bench, his hands alone)
+        if (!step) await woodStandBefore(ctx, target);
         if (!step || !(await step(ctx, title, say, kind, time, target))) await woodHandsWork(ctx, title, say, kind, Math.max(1500, Math.min(WOOD_FILL_STEP_MS, ms - spent())), target);
         n++;
       }
       return n;
+    }
+// Bare-handed work on a board on the bench: he stands before the board's middle, not where he last laid a tool back (his left hand was 32 cm short)
+async function woodStandBefore(ctx, target) {
+      const F = ctx.model && ctx.model.userData.glb;
+      if (!F || !ctx.def || !target || target === ctx.model || !target.parent || typeof woodAt !== 'function') return;
+      const c = F.worldToLocal(new THREE.Box3().setFromObject(target).getCenter(new THREE.Vector3())), at = woodAt(ctx.def, c.x, 0.45), to = woodAt(ctx.def, c.x, 0);
+      if (!Number.isFinite(at.x)) return;
+      await ctx.walk(at.x, at.z); ctx.face(to.x, to.z); await woodTurnedRound(ctx);
     }
 // One step: his hands on the nearest part of the target's top, along its length (its longer side, to his right
 // as he faces it), moving as the work does
@@ -1376,7 +1385,9 @@ async function woodHandsWork(ctx, title, speech, kind, ms, target, also = null) 
         const me = typeof keloGroup !== 'undefined' && keloGroup ? keloGroup.position : box.getCenter(c);
         const ry = typeof keloGroup !== 'undefined' && keloGroup ? keloGroup.rotation.y : 0;
         // (the point of its top nearest him, 0.1 in from the edge)
-        const px = Math.max(box.min.x + 0.1, Math.min(box.max.x - 0.1, me.x)), pz = Math.max(box.min.z + 0.1, Math.min(box.max.z - 0.1, me.z)), y = Math.min(box.max.y + 0.02, me.y + 1.5);   // (a tall piece on the bench: its side, no higher than his shoulders)
+        // (along it far enough in from its ends for both hands)
+        const wx = box.max.x - box.min.x, wz = box.max.z - box.min.z, ix = wx >= wz ? Math.min(0.28, wx * 0.45) : Math.min(0.1, wx * 0.5), iz = wx >= wz ? Math.min(0.1, wz * 0.5) : Math.min(0.28, wz * 0.45);
+        const px = Math.max(box.min.x + ix, Math.min(box.max.x - ix, me.x)), pz = Math.max(box.min.z + iz, Math.min(box.max.z - iz, me.z)), y = Math.min(box.max.y + 0.02, me.y + 1.5);   // (a tall piece on the bench: its side, no higher than his shoulders)
         let ax = box.max.x - box.min.x >= box.max.z - box.min.z ? 1 : 0, az = 1 - ax;
         if (ax * -Math.cos(ry) + az * Math.sin(ry) < 0) { ax = -ax; az = -az; }   // (along his right)
         const fx = px - me.x, fz = pz - me.z, fl = Math.hypot(fx, fz) || 1;

@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 12:29 UTC: machines sheet 4 (the five routers with ribbed dust hoses, fix/machine-looks3): seen by the coordinator, sent back before Jeremiah sees it (spoilboards too dark for MDF, ragged sun edges on SmartShop's side, pictures too dark, two gantries without detail). Full gates run on 8c48f33d.
+
 - 2026-12-23 12:28 UTC: trial/eightythird is 8c48f33d: BUG-336 cured (fix/north-lamp ff64c96, the north building's lamp goes with him; 0 of 39 walk pictures over 60 % black, before 3 of 36). BUG-333 stands on fix/weld-look2 8d4a896, joined after its clips and frame time. Electronics floor #11 proves the board job again on the new stairs before its sha.
 
 - 2026-12-23 12:24 UTC: full gates on 8c622bf6 (dock, camera, farm card): 3634/3634, both builds, smoke 0 errors, save loads; f99cd066 (stairs, solar brush) and d99b9e6b have only their nearest tests (47 pass). d99b9e6b takes in 92aa82c: since 0f9cb6e the oil corner of the Workshop stood empty on High (the joined copy had no pieces), found by Performance #9. The driving speed accepted before was measured with that fault: OPEN again. BUG-338: loading 1.5 s longer. The usage limit stopped nine machines from about 11:36 to 12:25; all told to carry on.

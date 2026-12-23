@@ -442,7 +442,7 @@ function vsTry(v, from, to, opts = {}) {
       let last = W.vehicles.length ? vsTouches(was, W.vehicles, pad) : null, in0 = null;
       for (let i = 1; i <= n; i++) {
         const k = i / n, body = vsMoved(pieces, from, { x: from.x + (to.x - from.x) * k, z: from.z + (to.z - from.z) * k, h: from.h + dh * k }).flat();
-        if (last) { const now = vsTouches(body, W.vehicles, pad); for (const [w, q] of now) if (q > (last.get(w) || 0) + 1e-5 && q > slack) return { name: w.name, id: w.id || null, moving: Boolean(w.moving), depth: q }; last = now; }
+        if (last) { const now = vsTouches(body, W.vehicles, pad); for (const [w, q] of now) if (q > (last.get(w) || 0) + 1e-5 && q > slack) return { name: w.name, id: w.id || null, moving: Boolean(w.moving), depth: q, who: w }; last = now; }
         const D = drawn(body);
         if (D.max > 0) {
           if (!in0) { in0 = drawn(was); const K = vsDeep[v.id]; vsDeep[v.id] = in0.max > 0 ? { max: K ? Math.min(K.max, in0.max) : in0.max } : null; }
@@ -487,9 +487,14 @@ if (typeof keloLocomote === 'function') {
       }
       if (!hit) { vsHeld.by = null; vsHeld.steps = 0; return out; }
       // (its turn alone is in the way: straight on; its way alone: no further, but it may still turn)
-      if (!keep && !nose) for (const way of [{ x: to.x, z: to.z, h: h0 }, { x: x0, z: z0, h: to.h }]) if (!vsTry(v, from, way, O)) {
+      // (afloat, straight away from what floats there he may always go: the oar's end brushed the buoy as he rowed off from it, and that
+      // held him, to and fro, for good, BUG-401)
+      const w0 = state.ridingMode === 'water' && hit.moving && hit.who, mid = w0 && w0.boxes[0], off = mid && (to.x - x0) * (x0 - mid.x) + (to.z - z0) * (z0 - mid.z) > 0;
+      const OFF = off ? { ...O, around: { ...around, vehicles: around.vehicles.filter(w => w !== w0) } } : O;   // (all the rest still counts)
+      if (!keep && !nose) for (const way of [{ x: to.x, z: to.z, h: h0 }, { x: x0, z: z0, h: to.h }]) if (!vsTry(v, from, way, way.h === h0 ? OFF : O)) {
         q.x = way.x; q.z = way.z; state.botRotY = m.heading = way.h; m.lastX = q.x; m.lastZ = q.z; m.lastStep = [q.x - x0, q.z - z0];
-        if (way.h === h0) { m.yawRate = 0; return [out[0], out[1], Math.hypot(q.x - x0, q.z - z0)]; }
+        // (a boat that only turns on the spot goes no way on by it: that is held too. He sat by the buoy for good with an oar at it, BUG-401)
+        if (way.h === h0) { m.yawRate = 0; const gone = Math.hypot(q.x - x0, q.z - z0); if (state.ridingMode !== 'water' || gone > 1e-4) return [out[0], out[1], gone]; }
         m.speed *= 0.5;
         vsStopped(v, hit, null);
         return [Math.sin(way.h), Math.cos(way.h), 0];

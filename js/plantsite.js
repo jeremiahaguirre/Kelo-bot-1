@@ -105,6 +105,7 @@ plantSpot = function (kind, what) {
       if (!m) return {};
       const O = plantOrigin(kind);
       const p = { x: O.x + m.x * PU, z: O.z + PLANT_LANE_Z + m.z * PU };
+      if (what === 'panel') p.y = aggregatePlantSite().y + PLANT_SLAB_TOP + m.y * PU;
       if (what === 'bay') { p.rotY = 0; if (kind === 'batch') p.x += PLANT_HOPPER_BACK; }
       return p;
     };

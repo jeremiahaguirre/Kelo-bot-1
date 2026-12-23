@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 13:42 UTC: farm after the update: fix/farm-work2 8093620 (BUG-308: tools stay where he sets them down, 0 jumps; BUG-285 done); open: disc and spray 15 to 18 % slower than the trial, a long search for the big tractor's way home. Solid LA and farm #9 goes on, on fix/farm-work3.
+
 - 2026-12-23 13:41 UTC: machines sheets 5 (desktop printers and bench) and 6 (waterjet, welding robot cell, paper printer, metal band saw, laser cutter) shown to Jeremiah (fix/machine-looks4, NOT READY). BUG-344: the desktop printers go to real size on a rack.
 
 - 2026-12-23 13:31 UTC: FULL GATES on trial/eightythird fef730f5: 3649/3649, both builds (82.7 and 62.6 MB), smoke 161 models 0 errors, save loads. ELECTRONICS READY fix/factory-line5 d56c9329 (replaces d964941c; 2122 affected tests), own yes after the update. BUG-317 decided by the coordinator: back doors on bays 2 and 3 of the garage hall, after the update (Driving #34; plan on fix/solid-vehicles4 fdf4b43). Still for the update: the boat trailer (Driving #34), the airplane's wing (Solid world #8), welding clips and frame time (Workshop #28), every-job check (Play check #4), LA, driving and loading (Performance #9), the trial's count (Solid world #8), then final gates and the whole-day play.

@@ -6,6 +6,7 @@
 - BUG-227: 16.3 cm at most at the oil change up to where it stops, 5.7 at the go-kart's notching. Far hands (part `hold`): paddle 5, rug 13.5, tote 7 cm; the backpack hangs from one hand by its loop, the other is free.
 - Gifts: the box as large as the thing, set down, lid off, thing taken out (js/items3d.js unboxInHands). Pictures looked at.
 ## Open, worst first
+- BUG-302 (new from the coordinator, not started): filling an empty vehicle from a can (js/fueldepot.js, fix/play-check a168149, soon in trial/eightythird) he has his back to the truck and does not pour. Wanted: he faces the filler, can in both hands, tips it, spout within 20 cm of the filler, sets it down after, as the card says.
 - ITEMS-1: the oil change stops part way, no fresh oil. Pan at (8.3, -6.09) to (-11.85, 10.9); obstacles near the pan: (7.64 to 8.55, -7.4) r 0.62. js/oilchange.js oilWay.
 - ITEMS-2: hand on the oil jug up to 40 cm off while it tips. A fixed grip per hand made it worse, taken back.
 - ITEMS-3: asleep at the farmhouse he stands outside its door.

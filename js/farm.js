@@ -2070,7 +2070,7 @@ async function farmDoSurvey(t) {
       farmBuildStakes();
       if (typeof setCarriedObject === 'function') setCarriedObject(null);
       const other = results.find(r => r.id !== best.id);
-      farmDiary('Chose the farm site', '🗺️', `I surveyed two places for the farm. ${best.name}: ${best.ha} ha, ${best.reliefM} m of relief, ${Math.round(best.cutM3 / 1000)}k m³ to cut and ${Math.round(best.fillM3 / 1000)}k to fill, ${best.laneM} m from ${farmRoadName()}. ${other ? `${other.name}: ${other.problems.length ? 'no good (' + other.problems.join(', ') + ')' : `${Math.round((other.cutM3 + other.fillM3) / 1000)}k m³ of earthwork and ${other.laneM} m of lane`}.` : ''} I picked the first. Not in town, not in the water, well off the runway field and the north yard. Stakes in at the corners.`);
+      farmDiary('Chose the farm site', '🗺️', `I surveyed two places for the farm. ${best.name}: ${best.ha} ha, ${best.reliefM} m of relief, ${Math.round(best.cutM3 / 1000)}k m³ to cut and ${Math.round(best.fillM3 / 1000)}k to fill${best.id === 'east' && best.cutM3 > best.fillM3 ? `, the ${Math.round((best.cutM3 - best.fillM3) / 1000)}k left over for a windbreak bank along the north and east fence` : ''}, ${best.laneM} m from ${farmRoadName()}. ${other ? `${other.name}: ${other.problems.length ? 'no good (' + other.problems.join(', ') + ')' : `${Math.round((other.cutM3 + other.fillM3) / 1000)}k m³ of earthwork and ${other.laneM} m of lane`}.` : ''} I picked the first. Not in town, not in the water, well off the runway field and the north yard. Stakes in at the corners.`);
       agendaStep(t.id, t.step + 1, '');
       return true;
     }
@@ -2134,7 +2134,7 @@ async function farmLandStep(key) {
           await farmPark(v);
           farmDiary(key === 'clear' ? 'Cleared the farm site' : 'Graded the farm level', key === 'clear' ? '🌲' : '🚜', key === 'clear'
             ? `${farmWildSpots.trees.length} trees down and bucked, ${farmWildSpots.stones.length} stones on the piles by the north fence. The land is bare now; I can see how big it really is.`
-            : `Days on the dozer and the grader: the knolls cut, the hollows filled, the whole ${farmSiteText()} one flat level. ${Math.round((F.site.survey.find(r => r.id === S.id) || {}).cutM3 / 1000 || 0)}k m³ moved.`);
+            : `Days on the dozer and the grader: the knolls cut, the hollows filled, the whole ${farmSiteText()} one flat level. ${Math.round((F.site.survey.find(r => r.id === S.id) || {}).cutM3 / 1000 || 0)}k m³ moved${S.id === 'east' ? ', and what was left over is a long green bank against the wind, outside the north and the east fence' : ''}.`);
           return true;
         }
         if (key === 'drain') {

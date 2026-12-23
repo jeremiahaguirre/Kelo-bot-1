@@ -30,6 +30,21 @@ describe('a leg off the grid for a machine', () => {
     assert.ok(r.way, JSON.stringify(r));
   });
 });
+describe('the way it chose is the way it stays on (BUG-419)', () => {
+  // a wall across, open at both ends: from north of its middle the north end is nearer, from south of it the south end
+  const side = (starts, wall = { x: 230, z: -100, hw: 0.3, hd: 20 }) => JSON.parse(run(`(() => { drvOtherVehicles = () => []; worldObstacles = [${JSON.stringify(wall)}]; if (typeof drvWideOn !== 'undefined') drvWideOn = null; const me = { half: 1.5, len: 6.5, v: { id: 'c' } }, out = [];
+    for (const [z, end] of ${JSON.stringify(starts)}) { const w = drvWideLeg({ x: 200, z }, { x: 260, z: end === undefined ? -100 : end }, me), m = w && w.reduce((a, q) => Math.abs(q.z + 100) > Math.abs(a + 100) ? q.z : a, -100); out.push(m === null ? null : m < -100 ? 'north' : 'south'); }
+    return JSON.stringify(out); })()`));
+  it('a few units the other way after a turn it does not change its mind', () => {
+    assert.deepEqual(side([[-98]]), ['south']); assert.deepEqual(side([[-102]]), ['north'], 'each on its own goes by the nearer end');
+    assert.deepEqual(side([[-98], [-102], [-97], [-103]]), ['south', 'south', 'south', 'south']);
+  });
+  it('but takes one a quarter shorter, and the new one when it does not get on where it stands', () => {
+    assert.deepEqual(side([[-98], [-109], [-118]], { x: 206, z: -100, hw: 0.3, hd: 24 }).slice(-1), ['north']);
+    assert.deepEqual(side([[-98], [-102], [-102], [-102]]), ['south', 'south', 'south', 'north']);
+  });
+  it('and for another place it looks afresh', () => { assert.deepEqual(side([[-98], [-102, -103]]), ['south', 'north']); });
+});
 describe('steep ground on the way (a farm on its raised level, a ditch round it)', () => {
   const at = bank => JSON.parse(run(`(() => { drvOtherVehicles = () => []; worldObstacles = []; drvOffGridGrade = (x, z) => ${bank}; const o = [];
     for (let i = 25; i < 32; i++) for (let j = -14; j < -10; j++) for (const q of drvSteepRounds(i, j)) o.push([q.x, q.z]); return JSON.stringify(o); })()`));

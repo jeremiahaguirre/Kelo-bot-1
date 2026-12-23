@@ -1113,7 +1113,7 @@ function boardingSpot(v) {
       // against the cafe; its door side, 1.9 u into the building, counted as reached at the building's door 6.8 u
       // away, and he was put on the deck from there)
       // (the airplane's struts and wires reach down on both sides: beside them, not in them)
-      const own = vehicleKindKey(v.name) === 'plane' && m ? [-1, 1].map(s => boardingSpotOwn(m, seat, s)) : null;
+      const own = m && typeof vehicleKindKey === 'function' && vehicleKindKey(v.name) === 'plane' ? [-1, 1].map(s => boardingSpotOwn(m, seat, s)) : null;
       const at = q => ({ x: v.x + Math.cos(a) * q.x + Math.sin(a) * q.z, z: v.z - Math.sin(a) * q.x + Math.cos(a) * q.z });
       const door = own && own[0] ? at(own[0]) : side(seat.z - 1.9);
       if (!boardingSpotInside(door)) return door;

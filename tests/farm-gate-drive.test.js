@@ -1,0 +1,31 @@
+'use strict';
+// js/driving.js drvFarmGateWay: a vehicle goes through the farm's fence only by its gate, which he opens; on one side of it nothing changes (BUG-354)
+const { it } = require('node:test');
+const assert = require('node:assert/strict');
+const { loadBundle } = require('./bundle-sandbox');
+
+const { run } = loadBundle();
+const way = (from, to, more = '') => JSON.parse(run(`(() => { state.farm = farmDefaultState(); state.farm.site = { ...FARM_SITE_CANDIDATES.find(s => s.id === 'east'), y: 1.3 };
+  Object.assign(state.farm.land, { cleared: 1, graded: 1, drained: 1, fenced: 1, lane: 1, stones: 1 }); worldObstacles = []; drvOtherVehicles = () => []; drvOffGridGrade = () => false;
+  const me = { half: 1.9, len: 9, turnR: 6, kind: 'dumptruck', v: { id: 'd' } }; let wide = 0; const w = drvWideLeg; drvWideLeg = (...a) => { wide++; return w(...a); };
+  farmGateRt.k = 0; ${more}; const from = ${JSON.stringify(from)}, to = ${JSON.stringify(to)}; state.riding = 'd'; state.botPos = { ...from }; drvRiding = () => me; drvForKelo = () => true; drvAskAhead = (f, a, b) => f(a, b);
+  const path = findPath(from, to), S = farmSite(), out = { path, wide, stop: farmGateStop('out', true, false), held: farmGateStop('in', true, false), wire: 0 }; drvWideLeg = w;
+  let a = from; for (const q of path) { for (let k = 1; k <= 100; k++) { const x = a.x + (q.x - a.x) * k / 100, z = a.z + (q.z - a.z) * k / 100, px = a.x + (q.x - a.x) * (k - 1) / 100, pz = a.z + (q.z - a.z) * (k - 1) / 100;
+    if (farmInSite(x, z, 0) !== farmInSite(px, pz, 0)) out.wire += farmGateOpen() && Math.abs(z - farmGatePoint().z) < 4 ? 0 : 1; } a = q; }
+  return JSON.stringify(out); })()`));
+const end = r => r.path[r.path.length - 1], at = (p, q) => Math.hypot(p.x - q.x, p.z - q.z) < 0.5;
+
+it('with the gate shut he stops short of it, coming in and going out, from near and from far', () => {
+  for (const me of ['', "me.artic = true; me.len = 20"]) {
+    const near = way({ x: 300, z: -24 }, { x: 352, z: -36 }, me), far = way({ x: 200, z: -24 }, { x: 352, z: -36 }, me), out = way({ x: 352, z: -36 }, { x: 200, z: -24 }, me);
+    for (const r of [near, far, out]) assert.equal(r.wire, 0, JSON.stringify(r));
+    assert.ok(at(end(near), near.stop) && at(end(far), far.stop) && at(end(out), out.held), JSON.stringify([near, far, out]));
+  }
+});
+it('with the gate open he drives through it', () => {
+  const r = way({ x: 300, z: -24 }, { x: 352, z: -36 }, 'farmGateRt.k = 1'), out = way({ x: 352, z: -36 }, { x: 200, z: -24 }, 'farmGateRt.k = 1');
+  assert.ok(at(end(r), { x: 352, z: -36 }) && at(end(out), out.stop) && !r.wire && !out.wire, JSON.stringify([r, out]));
+});
+it('both on one side of the fence: the wide way as before', () => {
+  for (const [a, b] of [[{ x: 330, z: -40 }, { x: 420, z: -60 }], [{ x: 180, z: -24 }, { x: 290, z: -40 }]]) assert.ok(way(a, b).wide > 0);
+});

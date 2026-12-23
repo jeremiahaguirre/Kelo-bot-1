@@ -401,12 +401,14 @@ function farmGateTick() {
       const R = farmGateRt;
       if (!R.want || R.busy) return;
       if (typeof state === 'undefined' || !state.farm || !farmSite() || farmGateOpen()) { R.want = null; return; }
+      // (sent somewhere on his own side meanwhile: no crossing. A machine just in and shut behind drove out again, 2026-12-23)
+      if (state.targetPos && state.farm.land.fenced >= 1 && !farmFenceBetween(state.botPos, state.targetPos)) { R.want = null; return; }
       const p = state.botPos, d = Math.hypot(p.x - R.want.at.x, p.z - R.want.at.z);
       if (d < 4) farmGateCross(R.want.dir);
     }
 // He walks (or drives) to p and waits until he is there (as farmGo, but it is the gate's own: farmGo waits while
 // he is at the gate)
-async function farmGateWalk(p, ms = 180000) {
+async function farmGateWalk(p, ms = 180000, there = null) {   // (there: he is far enough, wherever just)
       state.targetPos = { x: p.x, z: p.z };
       const t0 = Date.now();
       let last = { ...state.botPos }, still = Date.now(), near = { x: Infinity, z: Infinity };
@@ -414,6 +416,7 @@ async function farmGateWalk(p, ms = 180000) {
         // (his own for these few seconds: nothing else sends him off in the middle of it)
         if (state.targetPos.x !== p.x || state.targetPos.z !== p.z) state.targetPos = { x: p.x, z: p.z };
         const d = Math.hypot(p.x - state.botPos.x, p.z - state.botPos.z);
+        if (there && there()) return true;
         if (d < Math.max(0.7, typeof arrivalRadius === 'function' ? arrivalRadius(p) + 0.2 : 0.7)) {
           // (on foot he takes the last steps and stands before he swings it: still walking up to the latch, he had the leaf in his side)
           if (state.riding || d < 0.15 || Math.hypot(state.botPos.x - near.x, state.botPos.z - near.z) < 0.02) return true;
@@ -455,7 +458,9 @@ async function farmGateCross(dir) {
           back();
         }
         // through, and on until it is clear of the gate
-        if (ok) ok = await farmGateWalk(farmGateStop(far, Boolean(v), true));
+        // (clear of it by 13 m on the far side is enough: a pickup drove rounds for three minutes to stand on the very spot)
+        const G = farmGatePoint(), clear = v && (() => { const q = state.botPos; return farmInSite(q.x, q.z, 0) === (far === 'in') && Math.hypot(q.x - G.x, q.z - G.z) > 13 * FARM_U; });
+        if (ok) ok = await farmGateWalk(farmGateStop(far, Boolean(v), true), 180000, clear);
         R.holders.delete('kelo');
         if (!R.holders.size && farmGateOpen()) {
           if (v) await farmUnboard(v);
@@ -617,6 +622,8 @@ function farmCrossesFence(a, b) {
       if (!(state.farm.land.fenced > 0.99)) return false;
       return farmInSite(a.x, a.z, -0.5) !== farmInSite(b.x, b.z, -0.5) && !(farmGateOpen() && (farmNearGate(a.x, a.z) || farmNearGate(b.x, b.z)));
     }
+// One of them in the farm and the other out of it, with its fence all round: the way between them goes through the gate, open or shut
+function farmFenceBetween(a, b) { return Boolean(farmSite()) && state.farm.land.fenced >= 1 && farmInSite(a.x, a.z, 0) !== farmInSite(b.x, b.z, 0); }
 // Is this point on the farm side of the lane (the farm, or past the north yard's grid on the lane)?
 function farmPathRegion(p) {
       const S = farmSite();

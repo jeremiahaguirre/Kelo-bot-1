@@ -370,10 +370,7 @@ if (typeof airAltitude === 'function') {
       u.flyWant = want;
       const rate = balloon ? 1.6 : 3.2;
       const shown = airAltSteps(u, h => { const alt = u.alt || 0; u.alt = alt < want ? Math.min(want, alt + rate * h) : Math.max(want, alt - rate * 0.8 * h); });
-      if (u.flame) {
-        const roar = u.alt < want - 0.2 ? 2.4 : u.alt > 0.5 ? 1.2 : 0.6;
-        u.flame.scale.set(1, roar + Math.sin(t * 23) * 0.25 * roar, 1);
-      }
+      if (u.flame) balloonFlameTick(u, want, t);
       const bob = shown > 1 ? Math.sin(t * (balloon ? 0.8 : 1.3)) * (balloon ? 0.45 : 0.3) * Math.min(1, shown / 4) : 0;
       return (u.lift ?? 1) * (shown + bob);
     };

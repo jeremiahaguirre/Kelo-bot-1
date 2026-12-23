@@ -835,6 +835,8 @@ if (vehicleKeloPoseBase) {
       return vehicleKeloPoseBase(t);
     };
 }
+// How brightly a lamp on a vehicle glows, drawn or from its Blender file (the lens that is seen, whichever it is)
+function vehGlow(o, much) { if (!o) return; if (o.isMesh && o.material && o.material.emissive) o.material.emissiveIntensity = much; o.children.forEach(c => vehGlow(c, much)); }
 // The front wheels (and the wheel he holds, 5x) turn at a hand's pace: the steering speeds up and slows down
 // (VEH_STEER_ACC) up to VEH_STEER_RATE, and eases onto the angle it wants. The wanted angle jumps (a reverse leg flips
 // its sign; stopping drops it to 0) and an easing toward it started the wheel at full speed in one frame (his grip
@@ -888,17 +890,11 @@ function vehicleRideFrame(now) {
         // Stand-up e-scooter steered T-bar, kickstand, headlight/taillight & deck LEDs
         if (m.userData.standRide) {
           if (m.userData.steerPivot) m.userData.steerPivot.rotation.y = rs.steer * 0.65;
-          if (m.userData.kickstand) m.userData.kickstand.rotation.z = dampTo(m.userData.kickstand.rotation.z || 0, riding ? 1.15 : 0, 10, dt);
-          if (m.userData.taillight && m.userData.taillight.material) {
-            m.userData.taillight.material.emissiveIntensity = riding ? (rs.acc < -0.5 ? 2.2 : 0.9) : (v.plugged ? 0.35 : 0.15);
-          }
-          if (m.userData.headlight && m.userData.headlight.material) {
-            m.userData.headlight.material.emissiveIntensity = riding ? (isDark ? 2.4 : 1.0) : 0.1;
-          }
-          if (m.userData.deckLeds) {
-            const ledI = riding ? 1.1 : (v.plugged ? 0.45 + 0.35 * Math.sin(t * 3) : 0.15);
-            m.userData.deckLeds.forEach(l => { if (l.material) l.material.emissiveIntensity = ledI; });
-          }
+          if (m.userData.kickstand) m.userData.kickstand.rotation.z = dampTo(m.userData.kickstand.rotation.z || 0, riding ? -1.15 : 0, 10, dt);
+          vehGlow(m.userData.taillight, riding ? (rs.acc < -0.5 ? 2.2 : 0.9) : (v.plugged ? 0.35 : 0.15));
+          vehGlow(m.userData.headlight, riding ? (isDark ? 2.4 : 1.0) : 0.1);
+          const led = riding ? 1.1 : (v.plugged ? 0.45 + 0.35 * Math.sin(t * 3) : 0.15);
+          vehGlow(m.userData.ledL, led); vehGlow(m.userData.ledR, led);
         }
         if (mode === 'land' || mode === 'snow') {
           // Pitch with the ground under the axles, plus a little squat and dive
@@ -1094,11 +1090,7 @@ function airAltitude(m, v, t) {
       const want = u.landing ? 0 : (balloon ? CRUISE_ALTITUDE.balloon : CRUISE_ALTITUDE.helicopter);
       const rate = balloon ? 1.6 : 3.2; // units per second
       const shown = airAltSteps(u, h => { const alt = u.alt || 0; u.alt = alt < want ? Math.min(want, alt + rate * h) : Math.max(want, alt - rate * 0.8 * h); });
-      // The burner flares while the balloon climbs, and idles once it is up
-      if (u.flame) {
-        const roar = u.alt < want - 0.2 ? 2.4 : u.alt > 0.5 ? 1.2 : 0.6;
-        u.flame.scale.set(1, roar + Math.sin(t * 23) * 0.25 * roar, 1);
-      }
+      if (u.flame) balloonFlameTick(u, want, t);
       const bob = shown > 1 ? Math.sin(t * (balloon ? 0.8 : 1.3)) * (balloon ? 0.45 : 0.3) * Math.min(1, shown / 4) : 0;
       return (u.lift ?? 1) * (shown + bob);
     }

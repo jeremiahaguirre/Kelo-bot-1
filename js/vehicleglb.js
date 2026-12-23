@@ -37,6 +37,7 @@ const VGLB_MODELS = [
   { fn: 'rwGraderModel', file: 'grader.glb', args: 'js/heavymodels.js hvGraderModel, CAT140_DIM (Cat 140)' },
   { fn: 'mixerTruckModel', file: 'mixer.glb', args: 'js/plantmodels.js MIXER_DIM (Mack Granite GU813, McNeilus 10 yd drum)' },
   { fn: 'bicycleModel', file: 'bike.glb' },
+  { fn: 'electricScooterModel', file: 'scooter.glb' },
   { fn: 'snowmobileModel', file: 'snowmobile.glb' },
   { fn: 'rowboatModel', file: 'rowboat.glb', args: 'js/gearmodels.js ROWBOAT_SCALE (Lowe V1260 length): the oars are the drawn oarL/oarR' },
   { fn: 'canoeBoatModel', file: 'canoe.glb', args: 'js/gearmodels.js CANOE_DIM (Old Town Discovery 158): the paddle is the drawn paddle' },
@@ -45,7 +46,7 @@ const VGLB_MODELS = [
   { fn: 'hotAirBalloonModel', file: 'balloon.glb' },
   { fn: 'quarryCrusherModel', file: 'crusher.glb' },
   { fn: 'quarryScreenModel', file: 'screenplant.glb' },
-  { fn: 'lowloaderModel', file: 'lowloader.glb', args: 'the trailer and its telescopic well only (no body: the tractor stays drawn); wrapped in js/lowloader.js' },
+  { fn: 'lowloaderModel', file: 'lowloader.glb', args: 'the tractor with its cab, and the trailer with its telescopic well; wrapped in js/lowloader.js' },
   { fn: 'BUILD_MODELS.ultralight', file: 'ultralight.glb', args: 'staged: one node per build piece' }
 ];
 
@@ -80,9 +81,12 @@ function vglbLoadFile(file) {
       const shared = typeof realModelQueue !== 'undefined' && typeof startRealModelLoads === 'function' && typeof realModelLoadDone === 'function';
       rec.promise = new Promise(resolve => {
         const done = scene => { if (shared) realModelLoadDone(); resolve(scene); };
-        const job = () => vglbLoader.load(VGLB_DIR + file, gltf => {
+        const job = () => vglbLoader.load(VGLB_DIR + file, async gltf => {
           gltf.scene.updateMatrixWorld(true);
+          // (its plainer lists for further off and its shadow's shape: js/vehiclebudget.js. A file whose lists cannot be read is drawn whole)
+          const lists = typeof vehicleBudgetOpen === 'function' ? await vehicleBudgetOpen(gltf).catch(() => null) : null;
           if (typeof vehicleSurfaceFile === 'function') vehicleSurfaceFile(gltf.scene, file);
+          if (lists && lists.size) vehicleBudgetClose(gltf.scene, lists);
           const ready = warm => { rec.warm = warm; rec.scene = gltf.scene; done(rec.scene); };
           // (its shaders first, the drawn model stands there meanwhile: swapped in cold, a pickup held the game up 145 ms.
           // rec.warm keeps them for the next one)
@@ -238,7 +242,7 @@ function vglbApply(wrap, file, glbRoot) {
           copy.traverse(o => {
             o.userData.vglb = true;
             if (!o.isMesh) return;
-            o.castShadow = true;
+            o.castShadow = !(o.material && o.material.name === 'bits');   // (signs, knobs and lamps lie on what throws the shadow)
             o.receiveShadow = true;
             o.userData.realModel = true;       // applyMaterialLook leaves it alone
             o.userData.sharedGeometry = true;  // every copy shares it
@@ -246,6 +250,7 @@ function vglbApply(wrap, file, glbRoot) {
           });
           holder.add(copy);
         });
+        if (typeof vehicleBudgetDress === 'function') vehicleBudgetDress(g.node, holder);
         target.add(holder);
       });
       // (a drawn part that is itself a mesh, like the forklift's wheels, carries the GLB meshes as its
@@ -268,6 +273,7 @@ function vglbApply(wrap, file, glbRoot) {
       });
       wrap.userData.glbModel = file;
       vglbRemeasure(wrap);
+      if (typeof vehicleGrainWatch === 'function') vehicleGrainWatch(wrap);   // (js/vehiclesurfaces.js)
       return true;
     }
 
@@ -487,6 +493,7 @@ if (typeof rwDozerModel === 'function') rwDozerModel = vglbWrapBuilder(rwDozerMo
 if (typeof rwGraderModel === 'function') rwGraderModel = vglbWrapBuilder(rwGraderModel, () => 'grader.glb');
 if (typeof mixerTruckModel === 'function') mixerTruckModel = vglbWrapBuilder(mixerTruckModel, () => 'mixer.glb');
 if (typeof bicycleModel === 'function') bicycleModel = vglbWrapBuilder(bicycleModel, () => 'bike.glb');
+if (typeof electricScooterModel === 'function') electricScooterModel = vglbWrapBuilder(electricScooterModel, () => 'scooter.glb');
 if (typeof snowmobileModel === 'function') snowmobileModel = vglbWrapBuilder(snowmobileModel, () => 'snowmobile.glb');
 if (typeof rowboatModel === 'function') rowboatModel = vglbWrapBuilder(rowboatModel, () => 'rowboat.glb');
 if (typeof canoeBoatModel === 'function') canoeBoatModel = vglbWrapBuilder(canoeBoatModel, () => 'canoe.glb');

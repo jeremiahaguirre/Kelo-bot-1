@@ -423,7 +423,7 @@ Original work made for Kelo-1 in Blender 4.0 by `tools/blender/animals/build_all
 | `animals/songbird-meadowlark.glb` | 35 KB | CC0 1.0 (original work) | western meadowlark |
 
 ## LA street vehicles and Pacific Motors (`assets/models/la-vehicles/`)
-Original work made for Kelo-1 in Blender 4.0 by `tools/blender/la-vehicles/build_all.py` (CC0 1.0: no rights reserved). Wired into `js/lamotors.js`.
+Original work made for Kelo-1 in Blender 4.0 by the scripts in `tools/blender/la-vehicles/` (CC0 1.0: no rights reserved). Wired into `js/lamotors.js`.
 
 | File | Size | Licence | Used for |
 |---|---|---|---|

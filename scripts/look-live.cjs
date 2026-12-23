@@ -5,14 +5,14 @@
 // title, at the door half way and at the build unit under way. HOUR=22 the hour, LEVEL=fast|balanced|high, SIZE=960x540, SAY=<regex> only these titles,
 // SIDE=1 also from the side at his hands (or past him at the machine; -1 from his other side; 2 or -2 at his feet), MAX=<s> real time, FROM=<regex> no picture before this title,
 // STOP=<regex> ends there (after FROM). SHORT=1: the stations' own long steps (unpacking, blasting) a tenth as long. SEED=<n>: another run of the dice (7).
-const { chromium } = require('playwright'), path = require('path'), fs = require('fs'); const { serve } = require('./perf-lib.cjs'), { CLOCK } = require('./solid-check.cjs'), PARTS = require('./solid-parts.cjs');
+const { chromium } = require('playwright'), path = require('path'), fs = require('fs'); const { serve, levelOf } = require('./perf-lib.cjs'), { CLOCK } = require('./solid-check.cjs'), PARTS = require('./solid-parts.cjs');
 const [SITE, OUT, MODE, KEYS] = process.argv.slice(2), E = process.env, [W, H] = (E.SIZE || '960x540').split('x').map(Number);
 (async () => {
   fs.mkdirSync(OUT, { recursive: true }); const srv = await serve(path.resolve(SITE)), base = `http://127.0.0.1:${srv.address().port}`, browser = await chromium.launch(), t0 = Date.now(), errors = [];
   const page = await (await browser.newContext({ viewport: { width: W, height: H }, serviceWorkers: 'block' })).newPage(); page.on('pageerror', e => errors.push(String(e.message || e).slice(0, 200)));
   page.on('console', m => { if (m.text().startsWith('LL ')) console.log(m.text().slice(3)); });
   await page.route('**/*', r => (r.request().url().startsWith(base) ? r.continue() : r.fulfill({ status: 404, body: '' })));
-  await page.addInitScript(CLOCK, +(E.SEED || 7)); await page.addInitScript(l => { localStorage.setItem('kelo-graphics', l); }, E.LEVEL || 'high');
+  await page.addInitScript(CLOCK, +(E.SEED || 7)); await page.addInitScript(l => { localStorage.setItem('kelo-graphics', l); }, levelOf(E.LEVEL || 'high'));
   if (E.PRE) await page.addInitScript(E.PRE);   // (PRE: a script of one's own in the page, e.g. a light turned off to see which one it is)
   let n = 0; await page.exposeFunction('__save', (name, d) => { fs.writeFileSync(path.join(OUT, String(n++).padStart(2, '0') + '-' + name.replace(/[^a-z0-9]+/gi, '-').slice(0, 50) + '.jpg'), Buffer.from(d.split(',')[1], 'base64')); });
   await page.goto(base + '/index.html', { timeout: 120000, waitUntil: 'load' });

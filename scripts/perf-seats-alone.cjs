@@ -3,7 +3,7 @@
 // (10 to 75 %) of each block; the change is the median of the swaps' own changes. About a minute a seat, nothing else running.
 //   node scripts/perf-seats-alone.cjs <siteA> <siteB> [high|fast]   env: SWAPS (24), BLOCK (30 frames), SEATS=4 or 1,2,3,4,
 //   SETTLE (24000 ms: the parts are joined in steps over some 20 s at a seat, 1000 draws to 280)
-const path = require('path'), { chromium } = require('playwright'), { serve } = require('./perf-lib.cjs');
+const path = require('path'), { chromium } = require('playwright'), { serve, levelOf } = require('./perf-lib.cjs');
 const LEVEL = process.argv[4] || 'high', BLOCK = +(process.env.BLOCK || 30), SETTLE = +(process.env.SETTLE || 24000), SWAPS = +(process.env.SWAPS || 24);
 const S = [[0, 8, Math.PI], [0, -8, 0], [0, 0, -Math.PI / 2], [0, 0, Math.PI / 2]], SEATS = (process.env.SEATS || '1,2,3,4').split(',').map(n => n - 1);
 const mid = v => { v = [...v].sort((a, b) => a - b); v = v.slice(v.length * 0.1 | 0, v.length * 0.75 | 0); return v.reduce((a, b) => a + b, 0) / v.length; }, med = v => [...v].sort((a, b) => a - b)[v.length >> 1];
@@ -18,7 +18,7 @@ async function open(site) {
     window.requestAnimationFrame = f => window.__hold ? (q.push(f), 0) : raf(f); window.__go = () => { window.__hold = false; const w = q; q = []; w.forEach(f => raf(f)); };
     window.setInterval = (f, ms, ...a) => si(() => { if (!window.__hold) f(...a); }, ms);
     window.__n = 0; const pr = WebGL2RenderingContext.prototype; for (const m of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) pr[m] = () => { window.__n++; };
-  }, LEVEL);
+  }, levelOf(LEVEL));
   await page.goto(base + '/', { waitUntil: 'load', timeout: 60000 });
   await page.waitForFunction(() => typeof renderer !== 'undefined' && renderer && renderer.info.render.frame > 5 && typeof realModelQueue !== 'undefined' && realModelQueue.length === 0 && realModelLoading === 0, null, { timeout: 90000, polling: 250 });
   await page.evaluate(() => {

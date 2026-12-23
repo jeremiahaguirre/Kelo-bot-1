@@ -1,5 +1,5 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
-Branch fix/skins (Skins #9). trial/sixtyeighth 0d5b6863 is merged in. Draft PR 169. Jeremiah's words: CLAUDE.md, the Skins line.
+Branch fix/skins (Skins #9). trial/seventyfifth is merged in. Draft PR 169. Jeremiah's words: CLAUDE.md, the Skins line.
 
 ## Jeremiah (through the coordinator)
 - "and the skins look good, just make sure they are perfect". No new designs, only flaws out. Going live is a separate yes.
@@ -13,11 +13,13 @@ Branch fix/skins (Skins #9). trial/sixtyeighth 0d5b6863 is merged in. Draft PR 1
 - Flaw found and cured: capes, robe, coat, apron bunched up in play (js/surfaces.js surfaceFitMesh sorted their corners anew; now userData.ownUVs in js/kelo-model.js; test in tests/skin-clean.test.js).
 - Flaw found and cured: hats, horns, plumes, coils came through the roof of a cab: they fold, and what is still too high is away until he gets out (skinUnderRoof). Pickup and row-crop tractor, all 30 measured: 0 above the roof.
 - The coordinator's two (hips-and-stone-before-after.jpg): standing with his weight on one leg his hips went up to 4 cm aside while both legs stayed (live and on main too, Classic too): now the hip joints go with them and the legs lean back to his feet (js/animations.js keloHipsAt, tests/hips-carry.test.js; skin-poses.json taken anew). Black Hole: splinters and feet are chipped, heel and toe closed (the white heel was the flat sole seen through an open heel).
+- Phoenix: hips in the red of his thighs (they were closed, but nearly black, and read as a hole).
 - Welding hood of fix/weld-look d6187d9e, tried on a local merge: SKIN_WELD_HOOD [across, up, deep, height of the knobs] fits it to every head, SKIN_UNDER_HOOD hides what stands up. The Dragon's horns are a part of their own now, the Taxi's aerial hangs on its sign. weld-hood.jpg. It sets WELD_HOOD.ear. Workshop #25 knows.
 
 ## Next
-1. The coordinator's trial. Joining fix/weld-look: only GEMINI.md and .claude/tasks.md conflicted.
-2. With Workshop #25: Lightning Bot putting the hood on: it goes 29 cm into his head while it is turned in his hand, hands 24 cm off (js/weldhood.js, theirs; numbers sent). Surfer, Dancer, Dragon, Astronaut on the way on: not run.
+1. The coordinator's trial. Joining fix/weld-look: only GEMINI.md and .claude/tasks.md conflicted; take the line with weldHoodFitAll, WELD_HOOD and weldHoodMove out of KNOWN in tests/guard-names.test.js then (it fails until that is done).
+2. Coordinator: fix/solid-world2 changes bodyShift in js/animations.js too (BUG-256, Solid world #3). Once their cure is pushed: join both, prove with tests hips-carry, long-tools, indoor-corner-feet and scripts/arm-jumps.cjs on Classic and two skins; is BUG-268 (a foot jumps 35 cm on Workshop floor 1) better, the same or worse.
+3. With Workshop #25: Lightning Bot putting the hood on: it goes 29 cm into his head while it is turned in his hand, hands 24 cm off (js/weldhood.js, theirs; numbers sent). Surfer, Dancer, Dragon, Astronaut on the way on: not run.
 
 ## Open findings
 - In low cabs (row-crop tractor) the tallest heads go into the ceiling, not through the roof.

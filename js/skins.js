@@ -289,7 +289,7 @@ const SKIN_UNDER_HOOD = {
   explorer: ['aerialL', 'aerialR'], twirl: ['hornL', 'hornR'], kitbot: ['earL', 'earR']
 };
 function skinHeadwear(skin, R) {
-      const hood = typeof weldRig !== 'undefined' && weldRig.hood, hook = hood && weldRig.parts && weldRig.parts.hoodOnHook; if (hood && (R.hoodFor !== hood || R.hookFor !== hook)) { R.hoodFor = hood; R.hookFor = hook; const k = SKIN_WELD_HOOD[skin.id] || [1, 1, 1, 0.3]; if (typeof weldHoodFitAll === 'function') { WELD_HOOD.ear = hood.position.y = k[3]; weldHoodFitAll(k.slice(0, 3)); } else hood.scale.set(...(skin.hood || [1, 1, 1])); }   // (js/weldhood.js: the one on his head and the one on its hook)
+      const hood = typeof weldRig !== 'undefined' && weldRig.hood, hook = hood && weldRig.parts && weldRig.parts.hoodOnHook; if (hood && (R.hoodFor !== hood || R.hookFor !== hook)) { R.hoodFor = hood; R.hookFor = hook; const k = SKIN_WELD_HOOD[skin.id] || [1, 1, 1, 0.3]; if (typeof weldHoodFitAll === 'function' && typeof WELD_HOOD === 'object') { WELD_HOOD.ear = hood.position.y = k[3]; weldHoodFitAll(k.slice(0, 3)); } else hood.scale.set(...(skin.hood || [1, 1, 1])); }   // (js/weldhood.js: the one on his head and the one on its hook)
       const worn = typeof laDressed !== 'undefined' && laDressed.group; if (worn !== R.hatFor) { R.hatFor = worn; R.hatOn = Boolean(worn) && skinHatFit(R, worn); skinUnder(skin, R, worn); }
       const on = Boolean(hood && (hood.visible || typeof weldHoodMove !== 'undefined' && weldHoodMove.on && weldHoodMove.s > 2.5));
       if (on !== Boolean(R.hooded)) { R.hooded = on; if (R.parts) for (const n of SKIN_UNDER_HOOD[skin.id] || []) if (R.parts[n]) R.parts[n].visible = !on; if (R.antenna) R.antenna.visible = !on && R.S.antenna !== false; }

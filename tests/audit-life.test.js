@@ -67,7 +67,7 @@ test('BUG-48: fishing, cooking, a swim, a campfire, ice tests and stargazing do 
     PASTIME_SPOTS.stove = PASTIME_SPOTS.stove || { x: 0, z: 0 };
     pastimeStoveGroup = { userData: { pan: {}, food: { material: { color: { setHex() {} } } } } }; pastimeFire = {};
     const out = [];
-    state.belongings = [{ name: 'A telescope' }]; readyToOperate = () => true; fetchFromStorehouse = async () => {};
+    state.belongings = [{ name: 'A telescope' }, { name: 'A hand ice auger' }]; holdJobTool = async () => 'A hand ice auger'; readyToOperate = () => true; fetchFromStorehouse = async () => {};
     for (const f of [goSwimming, sitByCampfire, testTheIce, buildSnowmanActivity, stargaze]) out.push(await f());
     return JSON.stringify({ out, wrote: state.diaryEntries.length - diary, same: state.happiness === happy && state.calmLevel === calm, swim: Boolean(state.isSwimming), free: !state.isPracticing });
   `);

@@ -1311,7 +1311,7 @@ const POST_ANIMS = {
   depowder: (u, k, t, part) => { if (u.nozzle) { u.nozzle.rotation.y = Math.sin(t * 4) * 0.8; u.nozzle.position.x = Math.sin(t * 2.3) * 0.15; } wsPuff(u, 0xeeeeee, t); },
   blast: (u, k, t, part) => { if (u.nozzle) { u.nozzle.rotation.y = Math.sin(t * 5) * 0.9; u.nozzle.position.x = Math.sin(t * 2.7) * 0.18; } if (part) part.rotation.y = t; wsPuff(u, 0xd6d3d1, t); },
   edm: (u, k, t, part) => { if (u.head) u.head.position.x = (u.headX || 0) - 0.18 + k * 0.36; if (u.spark) { u.spark.visible = Math.random() > 0.2; wsGlowSet(u.spark, Math.random()); } },
-  bandsaw: (u, k, t) => { if (u.arm) u.arm.rotation.z = -0.25 * (1 - k); if (u.blade) u.blade.position.x = 0.4 + Math.sin(t * 40) * 0.01; },
+  bandsaw: (u, k, t) => { if (u.arm) u.arm.rotation.z = 0.25 * (1 - k); /* (the bow comes down through the stock: it rose out of the bed) */ if (u.blade) u.blade.position.x = 0.4 + Math.sin(t * 40) * 0.01; },
   furnace: (u, k) => { wsGlowSet(u.inside, k < 0.85 ? Math.min(1, k * 2) : (1 - k) * 6); },
   waterjet: (u, k, t, part) => { if (u.nozzle) { u.nozzle.rotation.z = Math.sin(t * 6) * 0.6; u.nozzle.position.x = Math.sin(t * 2) * 0.15; } if (part) part.rotation.y = t * 0.8; wsPuff(u, 0x93c5fd, t); },
   unpack: (u, k, t) => { if (u.brush) { u.brush.position.x = Math.sin(t * 5) * 0.15; u.brush.rotation.z = Math.sin(t * 9) * 0.4; } wsPuff(u, 0xf5f5f4, t); }

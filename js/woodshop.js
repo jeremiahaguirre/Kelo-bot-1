@@ -200,7 +200,7 @@ function woodGlb(file) {
     }
 // The Blender materials drawn with the Workshop's own finishes (js/machinemodels.js: weathered paint, cast
 // iron, brushed steel, wood grain), so the lathe looks like the machines round it in every light
-const WOOD_GLB_MATS = { cast_iron: 'castIron', lathe_paint: 'grey', steel: 'steel', machined_iron: 'alu', black_plastic: 'black', stop_red: 'red', brass: 'brass', hss: 'steel', flute_dark: 'dark', ash_handle: 'wood', bench_maple: 'bench', mdf_top: 'mdf', sanding_belt: 'paper', rack_navy: 'navy', booth_white: 'offWhite', booth_filter: 'powder', duct_steel: 'alu' };
+const WOOD_GLB_MATS = { cast_iron: 'castIron', lathe_paint: 'grey', steel: 'satinSteel', machined_iron: 'millIron', black_plastic: 'black', stop_red: 'red', brass: 'brass', hss: 'steel', flute_dark: 'dark', ash_handle: 'wood', bench_maple: 'bench', mdf_top: 'mdf', sanding_belt: 'paper', rack_navy: 'navy', booth_white: 'offWhite', booth_filter: 'powder', duct_steel: 'alu' };
 const woodOwnMats = {};
 function woodGlbMat(m) {
       const name = m && m.name;

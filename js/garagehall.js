@@ -583,7 +583,7 @@ function garageMigrateSave() {
 // (called once the save is loaded: js/main.js)
 
 // Their Blender materials as the Workshop's finishes (js/machinemodels.js mmMat)
-if (typeof WOOD_GLB_MATS !== 'undefined') Object.assign(WOOD_GLB_MATS, { shop_blue: 'blue', shop_red: 'red', shop_grey: 'grey', shop_dark: 'dark', shop_yellow: 'yellow', chrome: 'chrome', rubber: 'tire', screen: 'screen' });
+if (typeof WOOD_GLB_MATS !== 'undefined') Object.assign(WOOD_GLB_MATS, { shop_blue: 'blue', shop_red: 'red', shop_grey: 'grey', shop_dark: 'dark', shop_yellow: 'yellow', chrome: 'groundSteel', rubber: 'tire', screen: 'screen' });
 // The models load with the page; footprints, posts and stands come from the loaded models
 if (typeof window !== 'undefined' && typeof document !== 'undefined') garageHallMachineKeys().forEach(def => {
   if (!def.file) return;

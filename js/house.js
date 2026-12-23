@@ -711,6 +711,8 @@ function buildKeloHouse3D() {
       [-1, 1].forEach(sx => {
         for (let z = pz0 + 0.2; z < pz1; z += 0.25) rail.push([sx * half, z]);
         for (let x = half; x > gap + 0.1; x -= 0.25) rail.push([sx * x, pz1]);
+        // (and the upper step's sides, half a unit high: from beside it his way led slanting over them)
+        for (const z of [0.05, 0.25, 0.45]) rail.push([sx * 0.95, d / 2 + porchD + z]);
       });
       HOUSE.obstacles = walls.map(([x, z]) => ({ x: wx(x), z: wz(z), r: 0.32 }))
         .concat(furniture.map(([x, z, r]) => ({ x: wx(x), z: wz(z), r })), rail.map(([x, z]) => ({ x: wx(x), z: wz(z), r: -0.2 })));

@@ -620,7 +620,7 @@ async function amBigCollect(ctx, title, key, name, size = 0.14) {
         const G = amGroup(ctx), pk = u.unit.userData.amPark;
         G.add(piece);
         let lx = 0;
-        if (pk) { u.unit.updateMatrixWorld(true); const e = u.unit.localToWorld(new THREE.Vector3(1, 0, 0)).sub(u.unit.localToWorld(new THREE.Vector3(0, 0, 0))); const ed = G.worldToLocal(e.add(G.getWorldPosition(new THREE.Vector3()))); lx = (ed.x * pk.d.x + ed.z * pk.d.z > 0 ? -1 : 1) * 0.17; }
+        if (pk && !pk.across) { u.unit.updateMatrixWorld(true); const e = u.unit.localToWorld(new THREE.Vector3(1, 0, 0)).sub(u.unit.localToWorld(new THREE.Vector3(0, 0, 0))); const ed = G.worldToLocal(e.add(G.getWorldPosition(new THREE.Vector3()))); lx = (ed.x * pk.d.x + ed.z * pk.d.z > 0 ? -1 : 1) * 0.17; }
         piece.position.copy(G.worldToLocal(u.unit.localToWorld(new THREE.Vector3(lx, 0.67, 0))));
       } else {
         piece.position.copy(amOutAt(key, u));
@@ -829,20 +829,21 @@ async function amUnitToStation(ctx, unit) {
         }
         return true;
       }
-      // (parked beside the station's end, just behind its front, on the side with room for it: towed out into the
-      // aisle in front of that spot, he goes round it and pushes it back in)
-      const front = { x: spot.x + ez.x * (2 * S.hd + 0.15), z: spot.z + ez.z * (2 * S.hd + 0.15) };
+      // (its long side across the gap: towed to in front of it, turned there until its handle points out to the aisle,
+      // lined up and rolled straight in. The gap is hardly wider than the unit: its outline is what is kept clear)
+      const front = spot.stage || { x: spot.x, z: spot.z };
       let ok = await amPushUnit(ctx, unit, front.x, front.z, front.x, front.z, 'tow', { onward: true });
-      const c = ok ? amGroup(ctx).worldToLocal(unit.getWorldPosition(new THREE.Vector3())) : null;
-      // (no clear way round it to push it in: it is unpacked where it stands, out in the aisle)
-      if (ok && !spot.aisle) ctx.say('Going round the build unit');
-      if (ok && !spot.aisle && await amWalkRound(ctx, c, { x: c.x + ez.x * S.L, z: c.z + ez.z * S.L }, S.R, false)) {
-        ctx.say('Pushing the build unit in beside the station');
-        if (ctx.face) ctx.face(c.x, c.z);
-        ok = await amPushUnit(ctx, unit, spot.x + ez.x * S.L, spot.z + ez.z * S.L, spot.x, spot.z, 'push');
-        unit.userData.amAisle = ez;   // (the way out of its spot, for amUnitHome)
-        // (round its side to its front, between it and the aisle, to unpack it)
-        if (ok) { const u1 = amGroup(ctx).worldToLocal(unit.getWorldPosition(new THREE.Vector3())); await amWalkRound(ctx, u1, { x: u1.x + ez.x * S.L, z: u1.z + ez.z * S.L }, S.R); }
+      if (ok && !spot.aisle) {
+        ctx.say('Turning the build unit on its casters');
+        const c = unit.position;
+        if (await amTurnUnit(ctx, unit, spot.ry) && await amWalkRound(ctx, { x: c.x, z: c.z }, { x: c.x + ez.x * (S.hd + AM_SIDE_GAP), z: c.z + ez.z * (S.hd + AM_SIDE_GAP) }, S.R, false)) {
+          ctx.say('Pushing the build unit in beside the station');
+          if (ctx.face) ctx.face(c.x, c.z);
+          if (await amSlideUnit(ctx, unit, spot, 'push', S.hd, true, { x: -ez.x, z: -ez.z })) {
+            unit.userData.amPark = { stage: { x: spot.x + ez.x * spot.way, z: spot.z + ez.z * spot.way }, d: { x: -ez.x, z: -ez.z }, across: true };
+            amParked = { building: def.building || null, floor: def.floor || 1, x: unit.position.x, z: unit.position.z, ry: unit.rotation.y, hw: S.hw, hd: S.hd };
+          }
+        }
       }
       // (he turns to it, to unpack it)
       const cu = unit.position;
@@ -908,7 +909,12 @@ function amStationSpot(ctx, def, S = { hw: 0.25, hd: 0.225, half: 0.34 }, near =
       // (its long side across the gap)
       for (const sd of [1, -1]) {
         const p = at(sd * (w / 2 + S.hw + 0.05), d / 2 - S.hd);
-        if (amRoomAt(things, amRectOf(p.x, p.z, a, S.hw, S.hd), self) >= AM_ROOM) return p;
+        if (amRoomAt(things, amRectOf(p.x, p.z, a, S.hw, S.hd), self) < AM_ROOM) continue;
+        // (rolled straight in from where it is turned, out in front: clear all the way, every 2 cm)
+        const way = S.hd + S.half + 0.85;
+        let room = Infinity;
+        for (let s = 0; s <= way; s += 0.0125) room = Math.min(room, amRoomAt(things, amRectOf(p.x + ez.x * s, p.z + ez.z * s, a, S.hw, S.hd)));
+        if (room >= AM_ROOM - 1e-6) return { x: p.x, z: p.z, ry: a, way, stage: { x: p.x + ez.x * way, z: p.z + ez.z * way } };
       }
       // (turned: its own x along the row's depth; the middle of the room there, found along the end)
       const ry = Math.atan2(-ez.z, ez.x), back = d / 2 - S.hw - 0.02;
@@ -973,15 +979,19 @@ async function amTurnUnit(ctx, unit, ...rys) {
     }
 // Pushed (or pulled) sideways on its casters in a straight line to `to` (building coordinates), its turn kept: he
 // walks behind its end (ext: its half length that way), both hands flat on that end (pushed), or ahead of it with his
-// hand back on it (pulled). False when its outline would come within AM_ROOM of anything on the way
-async function amSlideUnit(ctx, unit, to, mode = 'push', ext = 0.5, room = true) {
+// hand back on it (pulled). False when its outline would come within AM_ROOM of anything on the way. dir (a unit vector):
+// the way it is to go in; what it stands off that line is steered out over the first AM_LINE_UP of the way
+const AM_LINE_UP = 0.7;
+async function amSlideUnit(ctx, unit, to, mode = 'push', ext = 0.5, room = true, dir = null) {
       const G = amGroup(ctx);
       if (!G || typeof keloGroup === 'undefined') return false;
-      const c0 = { x: unit.position.x, z: unit.position.z }, L = Math.hypot(to.x - c0.x, to.z - c0.z);
+      const c0 = { x: unit.position.x, z: unit.position.z }, L = dir ? (to.x - c0.x) * dir.x + (to.z - c0.z) * dir.z : Math.hypot(to.x - c0.x, to.z - c0.z);
       if (L < 0.01) return true;
-      const d = { x: (to.x - c0.x) / L, z: (to.z - c0.z) / L }, sg = mode === 'pull' ? 1 : -1, off = ext + AM_SIDE_GAP;
+      const d = dir || { x: (to.x - c0.x) / L, z: (to.z - c0.z) / L }, off0 = { x: to.x - c0.x - d.x * L, z: to.z - c0.z - d.z * L };
+      const pathAt = s => { const k = Math.min(1, s / AM_LINE_UP), e = dir ? k * k * (3 - 2 * k) : 0; return { x: c0.x + d.x * s + off0.x * e, z: c0.z + d.z * s + off0.z * e }; };
+      const sg = mode === 'pull' ? 1 : -1, off = ext + AM_SIDE_GAP;
       const def = WORKSHOP_MACHINES.mjfstation, S = amUnitSize(ctx, unit), ry = unit.rotation.y;
-      if (def && room) { const things = amFloorThings(ctx, def); for (let s = 0; s <= L + 1e-9; s += 0.0125) if (amRoomAt(things, amRectOf(c0.x + d.x * s, c0.z + d.z * s, ry, S.hw, S.hd)) < AM_ROOM - 1e-6) return false; }
+      if (def && room) { const things = amFloorThings(ctx, def); for (let s = 0; s <= L + 1e-9; s += 0.0125) { const q = pathAt(s); if (amRoomAt(things, amRectOf(q.x, q.z, ry, S.hw, S.hd)) < AM_ROOM - 1e-6) return false; } }
       const start = { x: c0.x + d.x * sg * off, z: c0.z + d.z * sg * off }, end = { x: to.x + d.x * sg * off, z: to.z + d.z * sg * off };
       const kelo = () => G.worldToLocal(keloGroup.getWorldPosition(new THREE.Vector3()));
       const k0 = kelo();
@@ -1002,7 +1012,7 @@ async function amSlideUnit(ctx, unit, to, mode = 'push', ext = 0.5, room = true)
       let at = 0;
       const follow = () => {
         const k = kelo(), s = Math.max(at, Math.min(L, (k.x - start.x) * d.x + (k.z - start.z) * d.z));
-        at = s; unit.position.x = c0.x + d.x * s; unit.position.z = c0.z + d.z * s;
+        at = s; const q = pathAt(s); unit.position.x = q.x; unit.position.z = q.z;
       };
       const free = wshHands(() => { follow(); return hands(); });
       const iv = setInterval(follow, 16);
@@ -1041,18 +1051,17 @@ async function amUnitHome(ctx, printer, unit) {
       const to = { x: A.s.x + A.x * (S.L + 0.5) + A.z * (S.half + 0.4), z: A.s.z + A.z * (S.L + 0.5) - A.x * (S.half + 0.4) };
       // (he takes its handle on the side it is going: the unit swings round on its casters to him there. He goes
       // round it to that side, never through it)
-      // (parked beside the station: its handle taken from the aisle side, it comes out the way it went in)
-      const dl = Math.hypot(to.x - c.x, to.z - c.z) || 1, out = unit.userData.amAisle || null, pk = unit.userData.amPark || null;
-      let dx = out ? out.x : (to.x - c.x) / dl, dz = out ? out.z : (to.z - c.z) / dl;
-      delete unit.userData.amAisle;
+      const dl = Math.hypot(to.x - c.x, to.z - c.z) || 1, pk = unit.userData.amPark || null;
+      let dx = (to.x - c.x) / dl, dz = (to.z - c.z) / dl;
       ctx.say('Taking the empty build unit back to the printer');
       if (pk) {
-        // (parked turned in the gap: pulled out sideways by its end to where it was turned, then taken by its handle)
+        // (parked in the gap: pulled out by its handle, or parked turned sideways by its end, to where it was turned)
         delete unit.userData.amPark;
         amParked = null;
-        ctx.say('Pulling the build unit out of the gap by its end');
-        if (await amSlideUnit(ctx, unit, pk.stage, 'pull', S.hw)) {
+        ctx.say(pk.across ? 'Pulling the build unit out by its handle' : 'Pulling the build unit out of the gap by its end');
+        if (await amSlideUnit(ctx, unit, pk.stage, 'pull', pk.across ? S.hd : S.hw)) {
           c.set(unit.position.x, c.y, unit.position.z);
+          ctx.say('Taking the empty build unit back to the printer');
           dx = Math.sin(unit.rotation.y); dz = Math.cos(unit.rotation.y);
         }
       }

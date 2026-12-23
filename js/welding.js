@@ -1271,6 +1271,7 @@ async function prepareWeldingStation(plan) {
         weldSay(null, 'And the clamp goes on the steel table, on bare metal, so the circuit is complete.');
         await weldReach(v => P.clamp.getWorldPosition(v), 700, { cable: 'clamp' });
         weldHold(P.clamp);
+        await weldWalkTo({ x: 1.34, z: WELD_SPOTS.front.z, face: Math.PI, key: 'clamp' });   // (a step to the table: from before the welder his hand stayed 28 cm short, live)
         await weldReach(v => weldLocal(WELD_CLAMP_SPOT.x, WELD_CLAMP_SPOT.y + 0.02, WELD_CLAMP_SPOT.z, v), 1500, { cable: 'clamp' });
         weldHold(null);
         s.hoses.clamp = true;

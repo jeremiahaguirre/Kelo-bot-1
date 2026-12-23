@@ -652,7 +652,7 @@ async function plantAtPanel(kind) {
       // to it, turning, or his hands stopped 24 cm short of the buttons)
       state.targetPos = { x: state.botPos.x, z: state.botPos.z };
       const p0 = { ...state.targetPos }, r0 = state.botRotY || 0, da = Math.atan2(Math.sin(yaw - r0), Math.cos(yaw - r0)), d = Math.hypot(c.x - p0.x, c.z - p0.z);
-      if (typeof keloTween === 'function' && d > 0.02 && d < 0.4) await keloTween(250 + Math.max(d * 1200, Math.abs(da) * 350), k => {
+      if (typeof keloTween === 'function' && d > 0.02 && d < 0.65) await keloTween(250 + Math.max(d * 1200, Math.abs(da) * 350), k => {
         const e = k * k * (3 - 2 * k);
         state.botPos = { x: p0.x + (c.x - p0.x) * e, z: p0.z + (c.z - p0.z) * e }; state.targetPos = { ...state.botPos };
         state.botRotY = r0 + da * e;

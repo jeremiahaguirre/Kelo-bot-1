@@ -29,4 +29,12 @@ describe('a trailer on its hitch', () => {
       assert.ok(r[0] < 0.02 && r[1] < 0.02, JSON.stringify([slope, r]));
     }
   });
+  it('in a long bend, the truck leaning, it follows as it does with the truck upright', () => {
+    const lag = lean => JSON.parse(run(`(() => { getIslandGroundHeight = () => 0; tripBall = (m, hx) => { const a = m.rotation.y, w = 0.74 * Math.sin(m.rotation.x); return { x: m.position.x + Math.cos(a) * hx + Math.sin(a) * w, y: 0.74, z: m.position.z - Math.sin(a) * hx + Math.cos(a) * w }; }; const G = () => new THREE.Group(), tm = G(), rm = G(); tm.userData = { hitchX: -3.86 }; rm.userData = { tongue: 4.1, axleX: -0.35, deckLen: 5 };
+      state.vehicles = [{ id: 'w', name: 'A pickup truck' }, { id: 'r', name: 'A boat trailer', x: 15, z: 8, rotY: Math.PI / 2 }]; vehicleMeshes.w = tm; vehicleMeshes.r = rm; state.riding = 'w'; state.tripState = { hitch: { tow: 'w', trailer: 'r' }, loads: {} };
+      const out = []; for (let i = 0; i <= 3000; i++) { const t = i * 0.01; tm.position.set(15 * Math.cos(t), 0, -15 * Math.sin(t)); tm.rotation.set(${lean}, t + Math.PI / 2, 0); tripFrame(); if (i % 500 === 0 && i) { const d = tm.rotation.y - rm.rotation.y; out.push(Math.atan2(Math.sin(d), Math.cos(d))); } } return JSON.stringify(out); })()`));
+    const flat = lag(0);
+    assert.ok(flat.every(d => d > 0.2 && d < 0.8), JSON.stringify(flat));
+    for (const lean of [0.12, -0.12]) { const r = lag(lean); assert.ok(r.every((d, i) => Math.abs(d - flat[i]) < 0.03), JSON.stringify([lean, flat, r])); }
+  });
 });

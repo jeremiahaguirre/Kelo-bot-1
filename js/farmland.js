@@ -1096,12 +1096,11 @@ function farmGateLeafObstacle() {
       }
       if ((had || worldObstacles.some(o => o.farmGateLeaf)) && typeof obstacleVersion !== 'undefined') obstacleVersion++;
     }
-// Survey stakes with orange flagging at the corners and the building sites (once surveyed)
-function farmBuildStakes() {
-      if (farmStakeMesh) { farmGroup.remove(farmStakeMesh); farmStakeMesh.geometry.dispose(); farmStakeMesh = null; }
+// Survey stakes with orange flagging at the corners and the building sites (once surveyed), each till what it marks is there
+function farmStakeSpots() {
       const F = state.farm, S = farmSite();
-      if (!S || !F.surveyed) return;
-      const spots = [[S.minX, S.minZ], [S.minX, S.maxZ], [S.maxX, S.minZ], [S.maxX, S.maxZ]];
+      if (!S || !F.surveyed) return [];
+      const spots = F.land && F.land.fenced >= 1 ? [] : [[S.minX, S.minZ], [S.minX, S.maxZ], [S.maxX, S.minZ], [S.maxX, S.maxZ]];
       Object.keys(FARM_BUILDINGS).forEach(k => {
         if (FARM_BUILDINGS[k].inside || (FARM_BUILDINGS[k].stage2 && !(F.mixed && F.mixed.laidOut))) return;
         const st = (F.buildings[k] || {}).stage;
@@ -1114,17 +1113,58 @@ function farmBuildStakes() {
       const worked = f => Boolean(f && (f.op || (f.soil && f.soil !== 'sod')));
       FARM_FIELDS_LAYOUT.filter(L => !worked(F.fields.find(f => f.id === L.id))).forEach(L => { const r = farmFieldRect(L); spots.push([r.x0, r.z0], [r.x1, r.z0], [r.x0, r.z1], [r.x1, r.z1]); });
       if (F.mixed && F.mixed.laidOut && typeof FARM2_LAYOUT !== 'undefined') {
-        [FARM2_LAYOUT.orchard, FARM2_LAYOUT.pasture, ...FARM2_LAYOUT.plots].filter(L => !worked((F.mixed.plots || []).find(f => f.id === L.id))).forEach(L => {
+        // (the orchard's and the pasture's stood there for good, among the trees and by the wire)
+        const O = F.mixed.orchard, P = F.mixed.pasture, planted = O && (O.trellisRows > 0 || Object.values(O.planted || {}).some(n => n > 0));
+        [...(planted ? [] : [FARM2_LAYOUT.orchard]), ...(P && P.fenced >= 1 ? [] : [FARM2_LAYOUT.pasture]), ...FARM2_LAYOUT.plots].filter(L => !worked((F.mixed.plots || []).find(f => f.id === L.id))).forEach(L => {
           const r = farmFieldRect(L);
           spots.push([r.x0, r.z0], [r.x1, r.z0], [r.x0, r.z1], [r.x1, r.z1]);
         });
       }
+      return spots;
+    }
+// A stake a machine reaches goes over, flat the way it drives, and stays down (state.farm.stakesDown: its place -> which way it lies). They are no wall
+// to a vehicle, for a man on foot they are: one of them held the bulldozer that graded the site for good (BUG-388)
+const FARM_STAKE_MS = 450, farmStakes = { spots: [], going: [], pass: false, at: 0, last: null };
+const farmStakeKey = ([x, z]) => `${x.toFixed(1)},${z.toFixed(1)}`;
+const _stakeM = new THREE.Matrix4(), _stakeQ = new THREE.Quaternion(), _stakeV = new THREE.Vector3(), _stakeA = new THREE.Vector3(), _stakeOne = new THREE.Vector3(1, 1, 1);
+function farmStakePose(i, h, u) {   // (h: the way it falls; u: 0 upright to 1 flat on the ground, turning about its foot)
+      const [x, z] = farmStakes.spots[i], a = u * Math.PI / 2;
+      _stakeQ.setFromAxisAngle(_stakeA.set(Math.cos(h), 0, -Math.sin(h)), a);
+      return _stakeM.compose(_stakeV.set(x, getAnalyticalGroundHeight(x, z) + 0.05 * u, z), _stakeQ, _stakeOne);
+    }
+function farmStakeFrame() {
+      const T = farmStakes, mesh = farmStakeMesh;
+      if (!mesh || !state.farm) return;
+      const p = state.botPos, me = state.riding && typeof drvRiding === 'function' && farmInSite(p.x, p.z, 40) ? drvRiding() : null, was = T.last, now = performance.now();
+      if (Boolean(me) !== T.pass) { T.pass = Boolean(me); if (me) mesh.userData.solidPass = 'a survey stake goes over under a machine'; else delete mesh.userData.solidPass; }   // (js/solid.js)
+      T.last = me ? { x: p.x, z: p.z } : null;
+      if (me) {
+        const h = state.botRotY || 0, sn = Math.sin(h), cs = Math.cos(h), back = was && (p.x - was.x) * sn + (p.z - was.z) * cs < -1e-4;
+        T.spots.forEach((q, i) => {
+          const dx = q[0] - p.x, dz = q[1] - p.z; if (Math.abs(dx) > 14 || Math.abs(dz) > 14) return;
+          const ahead = dx * sn + dz * cs - (me.cx || 0), lat = dx * cs - dz * sn; if (Math.abs(ahead) > me.len / 2 + 0.1 || Math.abs(lat) > me.half + 0.1) return;
+          const down = state.farm.stakesDown || (state.farm.stakesDown = {}), k = farmStakeKey(q); if (down[k] !== undefined) return;
+          down[k] = +(back ? h + Math.PI : h).toFixed(2); T.going.push({ i, h: down[k], ran: keloClock() });
+        });
+      }
+      if (T.going.length) {
+        for (const g of T.going) mesh.setMatrixAt(g.i, farmStakePose(g.i, g.h, Math.min(1, g.ran() / FARM_STAKE_MS) ** 2));
+        mesh.instanceMatrix.needsUpdate = true; farmInstancedBounds(mesh);
+        T.going = T.going.filter(g => g.ran() < FARM_STAKE_MS);
+      } else if (now - T.at > 1000) { T.at = now; if (farmStakeSpots().length !== T.spots.length) farmBuildStakes(); }   // (what one marks is done: it is pulled)
+    }
+if (typeof keloEveryFrame === 'function') keloEveryFrame(farmStakeFrame);
+function farmBuildStakes() {
+      if (farmStakeMesh) { farmGroup.remove(farmStakeMesh); farmStakeMesh.geometry.dispose(); farmStakeMesh = null; }
+      const spots = farmStakeSpots(), down = (state.farm && state.farm.stakesDown) || {};
+      Object.assign(farmStakes, { spots, going: [], pass: false });
+      if (!farmSite() || !state.farm.surveyed || !farmGroup) return;
       const geo = new THREE.BoxGeometry(0.06, 1.0, 0.06); geo.translate(0, 0.45, 0);
       const flag = new THREE.BoxGeometry(0.02, 0.12, 0.25); flag.translate(0, 0.9, 0.12);
       const merged = typeof joinGeometries === 'function' ? joinGeometries([geo, flag]) : geo;
-      const mesh = new THREE.InstancedMesh(merged, new THREE.MeshStandardMaterial({ color: 0xff6a1a, roughness: 0.7 }), spots.length);
-      const m = new THREE.Matrix4();
-      spots.forEach(([x, z], i) => { m.makeTranslation(x, getAnalyticalGroundHeight(x, z), z); mesh.setMatrixAt(i, m); });
+      const mesh = new THREE.InstancedMesh(merged, new THREE.MeshStandardMaterial({ color: 0xff6a1a, roughness: 0.7 }), Math.max(1, spots.length));
+      mesh.count = spots.length;
+      spots.forEach((q, i) => { const h = down[farmStakeKey(q)]; mesh.setMatrixAt(i, farmStakePose(i, h || 0, h === undefined ? 0 : 1)); });
       farmInstancedBounds(mesh);
       mesh.name = 'farmStakes';
       farmStakeMesh = mesh;

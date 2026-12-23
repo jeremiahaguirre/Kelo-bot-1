@@ -524,6 +524,8 @@ if (typeof WS_CYCLES !== 'undefined') {
   // (the enclosure's print too: a small part, about 2 game h, 'additive.print.small')
   WS_CYCLES.pcbline = { steps: [[/^Milling the traces/, 45 / 60], [/^Placing the components/, 10 / 60], [/^Reflow: /, 8 / 60], [/^Printing the enclosure/, 2]], alone: true, collect: 'Back for the board' };
   if (WS_CYCLES.laser) WS_CYCLES.laser.hours = 4 / 60;
+  // (one of the bench's two printers runs, and it is the enclosure he comes back for, not the board, BUG-357)
+  Object.assign(WORKSHOP_MACHINES.encbench, { called: 'enclosure printer', collectWords: 'Back for the enclosure' });
 }
 
 // --- The steps (shared by the line and the single-machine jobs) -------------------------------------

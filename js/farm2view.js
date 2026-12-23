@@ -177,10 +177,62 @@ function farm2BuildFences() {
       if (coop) {
         const R = FARM2_LAYOUT.run, c = [[R.x0, R.d0], [R.x0, R.d1], [R.x1, R.d1], [R.x1, R.d0], [R.x0, R.d0]].map(([a, b]) => farmWorld(a, b)), rr = [];
         for (let i = 0; i < 4; i++) rr.push([c[i].x, c[i].z, c[i + 1].x, c[i + 1].z]);
-        g.add(farm2FenceMesh(rr, { postM: 2, h: 1.5, strands: [0.2, 0.5, 0.8, 1.1, 1.4], wireColour: 0xb8bcc0, wireK: 1.2 }));
+        const p = farm2RunGateAt();
+        g.add(farm2FenceMesh(rr, { postM: 2, h: 1.5, strands: [0.2, 0.5, 0.8, 1.1, 1.4], wireColour: 0xb8bcc0, wireK: 1.2, gaps: [{ x: p.x, z: p.z, r: 1.4 }] }));
+        g.add(farm2RunGateModel(p));
       }
       farm2Dyn(g);
+      farm2FenceBoxes.length = 0;
+      for (const o of g.children) for (const [ax, az, bx, bz] of o.userData.lines || []) farm2FenceBoxes.push({ x: (ax + bx) / 2, z: (az + bz) / 2, hw: Math.abs(bx - ax) / 2 + 0.05, hd: Math.abs(bz - az) / 2 + 0.05, farmFence: true });
     }
+// The wire is in the list of what his walks are planned round, all of it: he only knows the drawn things about 30 units round him
+// (js/solid.js), and along the pasture's hundred metres he forgot one end on his way to the other and walked up and down for ever.
+// On foot only, as with those
+const farm2FenceBoxes = [], farm2FenceSeen = { list: null, n: 0, has: null, k: 0 };
+function farm2FenceSolidFrame() {
+      // (the list is only read through again when it is another one or longer or shorter, or once in 60 frames: all of it in every frame took 0.07 ms)
+      const L = farm2FenceSeen; if (L.list !== worldObstacles || L.n !== worldObstacles.length || ++L.k > 60) { L.list = worldObstacles; L.n = worldObstacles.length; L.k = 0; L.has = worldObstacles.find(o => o.farmFence); }
+      const want = farm2FenceBoxes.length && farm2V.fences && farm2V.fences.parent && !state.riding && !(typeof laIsAway === 'function' && laIsAway()), first = L.has;
+      if (want ? first === farm2FenceBoxes[0] : !first) return;
+      worldObstacles = worldObstacles.filter(o => !o.farmFence); if (want) worldObstacles.push(...farm2FenceBoxes);
+      obstacleVersion++;
+    }
+if (typeof keloEveryFrame === 'function') keloEveryFrame(farm2FenceSolidFrame);
+
+// The hen run's gate, one bay of its south-east side (2.1 m, wide enough for the barrow): a pipe frame with wire on it, hung on
+// the bay's left post. He pushes it open on his way through, right back against the fence (half open it stood across the way he takes behind it), and it
+// falls shut behind him, once he is out of its swing; the hens keep to their run
+const FARM2_RUN_GATE = { bay: 2.5, open: 3.04, near: 2.6, reach: 0.55 };
+const farm2RunGate = { leaf: null, at: null, a: 0, way: 1, hand: null };
+function farm2RunGateAt() {   // (the fence's own bays: farm2FenceMesh, posts 2 m apart)
+      const R = FARM2_LAYOUT.run, n = Math.max(1, Math.round((R.x1 - R.x0) / 2)), w = (R.x1 - R.x0) / n, k = Math.floor(FARM2_RUN_GATE.bay), mid = farmWorld(R.x0 + (k + 0.5) * w, R.d0), a = farmWorld(R.x0 + k * w, R.d0);
+      return { x: mid.x, z: mid.z, hx: Math.min(a.x, 2 * mid.x - a.x), hz: mid.z, len: w * FARM_U };
+    }
+function farm2RunGateModel(at) {
+      const L = at.len - 0.24, h0 = 0.16 * FARM_U, h1 = 1.42 * FARM_U, G = new THREE.Group(), parts = [[L, 0.07, 0.07, L / 2, h0, 0], [L, 0.07, 0.07, L / 2, h1, 0], [0.07, h1 - h0, 0.07, 0.035, (h0 + h1) / 2, 0], [0.07, h1 - h0, 0.07, L - 0.035, (h0 + h1) / 2, 0], [Math.hypot(L, h1 - h0), 0.05, 0.05, L / 2, (h0 + h1) / 2, Math.atan2(h1 - h0, L)]];
+      for (const k of [0.45, 0.75, 1.05]) parts.push([L, 0.03, 0.03, L / 2, k * FARM_U, 0]);
+      const m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), farmMat(FARM_PAINT.galv, { metalness: 0.6, roughness: 0.4 }), parts.length), M = new THREE.Matrix4(), q = new THREE.Quaternion(), Z = new THREE.Vector3(0, 0, 1);
+      parts.forEach(([w, h, d, x, y, r], i) => m.setMatrixAt(i, M.compose(new THREE.Vector3(x, y, 0), q.setFromAxisAngle(Z, r), new THREE.Vector3(w, h, d))));
+      m.castShadow = true; m.name = 'hen run gate'; G.add(m);
+      G.name = 'henRunGate'; G.userData.solidDoor = true;
+      G.position.set(at.hx + 0.12, getAnalyticalGroundHeight(at.x, at.z), at.hz);
+      Object.assign(farm2RunGate, { leaf: G, at, a: 0 });
+      return G;
+    }
+let farm2RunGateT = 0;
+function farm2RunGateFrame() {
+      const R = farm2RunGate, now = performance.now(), dt = Math.min(0.1, (now - farm2RunGateT) / 1000); farm2RunGateT = now;
+      if (!R.leaf || !R.leaf.parent || !state.botPos) return;
+      const k = state.botPos, dx = k.x - R.at.x, dz = k.z - R.at.z, near = (Math.abs(dx) < R.at.len / 2 + 0.6 && Math.abs(dz) < FARM2_RUN_GATE.near) || (Math.abs(R.a) >= 0.02 && dz * R.way < 0.4 && Math.hypot(k.x - R.leaf.position.x, dz) < R.at.len + FARM2_RUN_GATE.reach);
+      // (away from the side he comes from; it stays with that side until it is shut again)
+      if (Math.abs(R.a) < 0.02) { if (!near || !keloSim.walking || state.riding) { if (R.a) { R.a = 0; R.leaf.rotation.y = 0; } return; } R.way = dz > 0 ? 1 : -1; }
+      const want = near && !state.riding ? FARM2_RUN_GATE.open * R.way : 0, step = (want ? 5 : 2.2) * dt, was = R.a;
+      R.a += Math.max(-step, Math.min(step, want - R.a)); R.leaf.rotation.y = R.a;
+      const push = Boolean(want) && R.a !== was && Math.hypot(dx, dz) < 2;
+      if (push && !R.hand && typeof setKeloReach === 'function') { const v = new THREE.Vector3(); setKeloReach(R.hand = () => ({ l: null, r: v.set(R.leaf.position.x + Math.cos(R.a) * R.at.len * 0.6, R.leaf.position.y + 1.05 * FARM_U, R.leaf.position.z - Math.sin(R.a) * R.at.len * 0.6) }), 1500); }
+      if (!push && R.hand) { if (typeof clearKeloReach === 'function') clearKeloReach(R.hand); R.hand = null; }
+    }
+if (typeof keloEveryFrame === 'function') keloEveryFrame(farm2RunGateFrame);
 
 // --- Animals: where each one is, and how it gets anywhere (not saved: they carry on from where they are) -------------
 // Every move between the pen, the barn, the milk house and the pasture follows the gates and the lane round the
@@ -349,7 +401,8 @@ function farm2StepSprite(s, dt, now, lv, night) {
           const turn = Math.sign(dh) * Math.min(Math.abs(dh), G.turn * dt);
           s.h += turn; moved += Math.abs(turn) * 0.35 * U;
           if (Math.abs(dh) < 0.6) {
-            const sp = (wp || dist > 12 * U ? G.walk : G.wander) * U * s.sc, k = Math.min(dist, sp * dt * (1 - Math.abs(dh) / 0.6 * 0.7));
+            // (on the way with the herd a calf trots to keep up: at a pace of her own size she was still walking when he gave the move up)
+            const sp = (wp || dist > 12 * U ? G.walk * Math.max(0.9, s.sc) : G.wander * s.sc) * U, k = Math.min(dist, sp * dt * (1 - Math.abs(dh) / 0.6 * 0.7));
             s.x += Math.cos(s.h) * k; s.z -= Math.sin(s.h) * k; moved += k;
           }
         }
@@ -391,6 +444,23 @@ function farm2Separate(list, dt) {
         if (d < room && d > 1e-3) { const push = Math.min(0.8 * U * dt, room - d); a.x += dx / d * push; a.z += dz / d * push; }
       }
     }
+// The animals as bodies in his way (js/solid.js): a cow is four rounds in a row, hips to neck
+function farm2AnimalsSolid(x, z, reach, put) {
+      if (!farm2V.sprites.size || !farm2V.anim || !farmGroup || farmGroup.userData.near === false) return;
+      const U = FARM_U;
+      farm2V.sprites.forEach(s => {
+        if (s.kind === 'hen' || Math.abs(s.x - x) > reach + 3 || Math.abs(s.z - z) > reach + 3) return;
+        const B = FARM2_BREEDS[s.kind] || FARM2_BREEDS.dairy, r = B.body[1] * U * s.sc, y0 = s.y, y1 = s.y + (s.dead || s.lie > 0.5 ? 0.9 : 1.3) * U * s.sc, c = Math.cos(s.h), n = -Math.sin(s.h);
+        for (const k of [-0.62, -0.2, 0.25, 0.7]) put(farm2V.anim[s.kind].body, s.x + c * k * U * s.sc, s.z + n * k * U * s.sc, r, y0, y1);
+      });
+    }
+if (typeof solid !== 'undefined') solid.living.push(farm2AnimalsSolid);
+// Hens run out from under his feet
+function farm2HensAside(dt) {
+      const k = state.botPos; if (!k) return;
+      const room = 0.42 * FARM_U, far = room * 1.6;
+      farm2V.sprites.forEach(s => { if (s.kind !== 'hen' || s.dead) return; const dx = s.x - k.x, dz = s.z - k.z, d = Math.hypot(dx, dz); if (d >= far || d < 1e-3) return; const p = Math.min(3.5 * FARM_U * dt, far - d); s.x += dx / d * p; s.z += dz / d * p; s.h = Math.atan2(-dz, dx); });
+    }
 function farm2AnimalsFrame(now) {
       if (!farm2V.anim || !farm2Group || farmGroup.userData.near === false || !camera) return;
       const lv = farm2Level(), dtMs = now - farm2V.lastAnim;
@@ -410,6 +480,7 @@ function farm2AnimalsFrame(now) {
         if (s.ref && s.kind !== 'hen') { s.ref.x = Math.round(s.x * 10) / 10; s.ref.z = Math.round(s.z * 10) / 10; }
       });
       if (farm2V.big) farm2Separate(farm2V.big, dt);
+      farm2HensAside(dt);
       // (nudged by the others: still inside its own area, unless it is on its way somewhere)
       const Ar = farm2Areas();
       farm2V.sprites.forEach(s => {

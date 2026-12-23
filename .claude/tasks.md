@@ -499,7 +499,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-402 (Small bugs #3, live too) Boats glide backwards into the berth by themselves, oars in (boatTieUp); the rowboat's second oar swings out by itself. Small bugs #4.
 - [ ] BUG-403 (Small bugs #3, live too) Past x -124/146 he walks on top of the snow (js/seasons.js snowOffHomeMap): his feet sink in, speed unchanged.
 - [ ] BUG-404 (Small bugs #3, live too) Winter: a straight step in the snow at x 90 to 92, z -8 to -45 (js/scene.js siteTileGround).
-- [x] BUG-405 closed (Farm #11): the tractor went through the west wire only in the check's fast mode; 10 runs at normal speed touch nothing.
+- [ ] BUG-405 OPEN AGAIN (Solid LA and farm #12; normal speed too, not every run) The tractor goes through the farm's west wire (x 320), up to 2.3 s: the wire is one mesh 320 x 350 u and js/solid.js solidPut leaves out everything wider than 160 u unless marked solidWide (as BUG-421). Cure = the mark in js/farmland.js, part 2, with every farm job played again.
 - [ ] BUG-406 (Driving #36) The garage's column lifts roll by themselves to the console; he should roll them. Part 2.
 - [ ] BUG-407 (Driving #36; trial only, cured there, e5373415) Excavator hydraulics in the garage hall: the cab door opened on him and stayed open. 6 of 6 jobs end.
 - [ ] BUG-408 (Driving #36, live too) The low-loader's tyre job never ends: 24.6 u long, the hall is 23.5.
@@ -508,14 +508,34 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-411 (Play check #7, live too) A small jump (0.33 to 0.46 u) as he takes the airplane's tail.
 - [ ] BUG-412 (Farm #11; trial, main never gets there) The tractor goes through the fertilizer spreader as it leaves it; by the code Play check #4 could not reproduce it in its own replay (it brushes 1 to 2 squares of 25 cm on the way home between cart and spreader). Part 2; next with the farm's own save.
 - [ ] BUG-413 (Part 2 #1) The mixer clips the corner of a flat strip at (30.5,-4.6) for 0.2 s (main 32.5 s in things on that trip). Part 2, Driving #37.
-- [ ] BUG-414 (Machine looks #11) Frame time rose from 12 to 16 ms in some minutes on Workshop floor 3, seen once. The trial does not climb in 6 min (20.3 to 17.7 ms JS per frame); main and both at home being measured.
+- [x] BUG-414 closed (Machine looks #12): the frame time does not climb in 6 min on the trial or main; a slower leak is not ruled out.
 - [ ] BUG-415 The title "Fabricating a garage-fabricated steel" is cut off before the thing's name.
-- [ ] BUG-416 (Faster start #2; trial, BLOCKS part 1) High, first 60 s: more frames over 50 ms than main (3 starts each, big scatter), 5 new shaders at the first quarter turn.
+- [ ] BUG-416 (Faster start #2; trial, BLOCKS part 1) First minute on High: the same cause as BUG-428. JS a frame 4 to 10 s after the showing: main 26.1, before 33.5, with the cure 28.4 ms; about 2 ms stay (lead: 15 lamps in the lit shaders, main 9).
 - [x] BUG-417 closed (Play check #6): tedding parks 2 of 2 on 54b44a86 (523 and 462 s, main 461).
 - [ ] BUG-418 (Machine looks #11, by the numbers, live too) The garage parts washer's door sweeps through him, his hands are not on the handle (js/garage.js). Machine looks #12.
 - [ ] BUG-419 (Play check #6; trial only, for part 1) The compact tractor circles about 185 s between the implement rows before it parks (main 11 s): it plans afresh after every turn. Driving #37.
 - [ ] BUG-420 (Play check #6, seen once) The tedder jumps 5.5 u and a quarter turn as it is put back. Play check #4.
-- [ ] BUG-421 (Play check #8; trial, main has no js/solid.js) LA park on High: merged wood and steel wider than 160 are skipped (SOLID.WIDE), he walks through the oak thing (12046.4,284.8) and the steel bar (11890.3,224.2). Solid world #11.
+- [ ] BUG-421 (Play check #8, Solid world #11) LA: 84 merged meshes wider than 160 u are skipped by js/solid.js, about 40 with something at his height. Part 2.
+- [ ] BUG-422 (Play check #7, live too; cured for part 2, 2ad4d484) The garage hall's roll-up doors go up and down while he walks about inside. One sensor serves all roll-up doors: walk through every building before it goes live.
+- [ ] BUG-423 (Solid world #11; trial only, cured there, 214e2c14) The beach's foam lines and the dust haze were solid on Medium and High.
+- [ ] BUG-424 (Play check #4; trial only, BLOCKS part 1) The pan blinks while he cooks (fcamHands, js/followcam.js; stove part and gouge handle too). Workshop work #28.
+- [ ] BUG-425 (Play check #4) Ten field jobs on High, trial against main: planting and tilling end on neither (part 2, tools' room); fertilize open. Farm tools #1.
+- [x] BUG-426 closed (Play check #8): the dump truck's move out of the yard on loading an old save is meant (it blocked the forklift's way); truck, tow truck, paver, rowboat drive out and home.
+- [ ] BUG-427 (Solid world #11; trial only, cured there, 5baf4e8b, 85e62101) Dust, mist, steam and flames were solid.
+- [ ] BUG-428 (Machine looks #12, Faster start #2; trial, main less so; cured there, d356123f) Every frame dearer, +12.1 % on Workshop floor 3: shaders' stand-ins were made with Object.create(the real mesh), which gives each real mesh a hidden class of its own.
+- [ ] BUG-429 (Play check #8; trial only, BLOCKS part 1) On High, with the ferry pier built, a newly delivered mower stands in the pier's deck and he cannot reach it. Cure on fix/play-check8, not final.
+- [ ] BUG-430 (Solid LA and farm #12, live too) A trip by vehicle ends at the farm's shut gate; the combine never reaches the garage hall. Cured for part 2, e6c2c849.
+- [ ] BUG-431 (Driving #37) Hydraulics in the garage hall: he leans into the tandem roller (3.4 cm, 37 s), paver (5.6 cm, 14 s), soil roller (7.9 cm, 6 s). Part 2.
+- [ ] BUG-432 (Small bugs #4, Trips on High #1; live too) The dump truck's drive-through of the garage hall leaves out the back door and ends at (82,-46). Repairs work. Part 2: the back door for through trips.
+- [ ] BUG-433 (Solid world #11; trial only, BLOCKS part 1) LA on High: a car stops inside the one waiting round its right turn. Cure 92df01e8 (js/latraffic.js) being proven by LA touches #1. Walkers in walkers: the same on main, part 2.
+- [ ] BUG-434 (Play check #8; trial only, BLOCKS part 1) Wheeling the new mower home ends at the parked pickup (main walks through it). Cure on fix/play-check8, not final.
+- [ ] BUG-435 (Driving #37; trial only, BLOCKS part 1) The grain truck is not brought home: its way runs through the parked sprayer and plough.
+- [ ] BUG-436 (Farm tools #1; trial) Field jobs 4 to 6 min longer than main: lining up at the gate about 65 s, getting square to the tool 50 to 210 s (0.25 rad every 10 s). Part 2, goal at most 20 % over main.
+- [ ] BUG-437 (Small bugs #4) Scripts through perf-lib.cjs take LEVEL=low or medium, which are no levels: the game starts on balanced. They must refuse an unknown level.
+- [ ] BUG-438 (Solid LA and farm #12) He orders seed and fertilizer once, at the plan; short later he waits for good. Cure 28c11d4b (tests, not played), part 2.
+- [ ] BUG-439 (Farm tools #1; trial only, BLOCKS part 1) Mowing the hayfield is lost: the tractor stops short of the helper spot at the hay shed's wall; bringing the mower back fails too.
+- [ ] BUG-440 (Play check #7, live too) The farm truck fetching supplies stops at the Post Office (16,9): the delivered mower stands in its place. May go with BUG-429's new spot.
+- [ ] BUG-441 (Driving #37, live too) The grain truck is drawn as an ornament about 1 u long: splitItemList (js/items3d.js) takes "box and roll tarp" for two things. Real size 14.4 x 4.7 u needs its way, bay and loading: part 2, picture for Jeremiah.
 - [ ] BUG-234 [seen, Skins B #1, on fix/skins and fix/skins-b only] skinlib bury() leaves a fully buried object in the file ("o.017"), and keloSkinPutOn then throws (js/kelo-model.js:348). Owner: Skins #5. CURED on fix/skins with a test (Skins #5).
 
 **On branches, not on main (fix before their merge)**

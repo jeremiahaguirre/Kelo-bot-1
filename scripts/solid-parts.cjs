@@ -48,6 +48,19 @@ const drives = async ({ step, arg, wait, own }) => {
     state.botPos = boardingSpot(v); state.targetPos = { ...state.botPos };
     for (const [x, z] of stops) await step(name + ' to ' + x + ',' + z, () => own(() => { v.fuel = 100; return driveVehicle(v, { x, z }, 'a drive'); }), 200000); }
 };
+// Vehicles parked a moment ago, away from their bays: from the far side of each round to its door, and back (he got out, saw to the
+// boat, and his way back to the door was a straight line through the pickup)
+const parked = async ({ step, arg, wait }) => {
+  const have = n => state.vehicles.find(q => q.name === n) || (state.belongings.push({ name: n, category: 'vehicle' }), registerVehicle(n));
+  const to = async p => { state.isBusy = true; state.currentLocKey = 'custom'; state.customPlaceName = 'round it'; state.targetPos = { ...p }; await waitForArrival(40000); const d = Math.hypot(state.botPos.x - p.x, state.botPos.z - p.z); state.isBusy = false; return (d > 1.3 ? 'NOT REACHED by ' : '') + d.toFixed(1) + ' u'; };
+  // (open ground, 13 clear on every side: between the rocks at the foot of the hill nobody gets round a truck)
+  let open = null; for (let r = 0; r < 90 && !open; r += 3) for (let k = 0; k < 16 && !open; k++) { const p = { x: 40 + Math.cos(k * Math.PI / 8) * r, z: -12 + Math.sin(k * Math.PI / 8) * r }; if (p.z < -6 && worldObstacles.every(o => o.drawn || obstacleProbe(o, p.x, p.z).d > 13)) open = p; }
+  if (!open) throw new Error('no open ground'); await step('on open ground at ' + open.x.toFixed(0) + ',' + open.z.toFixed(0), async () => true, 1000);
+  for (const [names, rotY] of arg.sets) { const x = open.x, z = open.z, vs = names.map(have); vs.forEach((v, i) => { const back = i ? 7 : 0; Object.assign(v, { x: x - Math.cos(rotY) * back, z: z + Math.sin(rotY) * back, rotY }); }); renderVehicles3D(); for (let i = 0; i < 80 && !vs.every(v => vehicleMeshes[v.id]); i++) await wait(100);
+    const v = vs[0], door = boardingSpot(v), dx = door.x - v.x, dz = door.z - v.z, far = { x: v.x - dx * 1.7, z: v.z - dz * 1.7 };
+    state.botPos = { x: far.x, z: far.z + 0.01 }; state.targetPos = { ...state.botPos }; await wait(1200);
+    await step(names.join(' + ') + ': to its door', () => to(door), 60000); await step(names.join(' + ') + ': back to the far side', () => to(far), 60000); vs.forEach((q, i) => Object.assign(q, { x: open.x + 60 + i * 9, z: open.z - 60 })); renderVehicles3D(); await wait(500); }
+};
 // Bed, sofa, stove, fishing: what he does at home, by the game's own routines
 const life = async ({ step, wait, own }) => {
   const at = async (key, ms) => { state.isBusy = true; const p = TOWN_LOCATIONS[key]; state.currentLocKey = 'custom'; state.targetPos = { x: p.x, z: p.z }; const ok = await waitForArrival(90000); state.currentLocKey = key; await wait(ms); state.currentLocKey = 'custom'; state.isBusy = false; return ok; };
@@ -85,6 +98,7 @@ module.exports = {
   farm: { play: walks, arg: { box: [62, 400, -400, 400], from: { x: 66, z: 0 } } }, west: { game: 1300, play: walks, arg: { box: [-400, -40, -400, 400], from: { x: -42, z: 0 } } }, north: { play: walks, arg: { box: [-40, 90, -400, -20], from: { x: 20, z: -38 }, rects: 'northYard' } }, quarry: { game: 1300, play: walks, arg: { box: [-400, 400, -700, -20], from: { x: 60, z: -60 }, rects: 'quarry' } },
   shop1: { play: floors, arg: { building: 'shop', floors: [1] } }, shop1mix: { play: floors, arg: { building: 'shop', floors: [1], mix: true } }, shop23: { game: 1300, play: floors, arg: { building: 'shop', floors: [2, 3], mix: true } },
   north12: { game: 1300, play: floors, arg: { building: 'north', floors: [1, 2], mix: true } }, north34: { game: 1300, play: floors, arg: { building: 'north', floors: [3, 4], mix: true } }, hall: { play: floors, arg: { building: 'hall', floors: [1], mix: true } },
+  parked: { play: parked, arg: { sets: [[['Pickup truck', 'Boat trailer'], 0.4], [['Pickup truck'], 1.8], [['Farm tractor'], 2.2], [['Dump truck'], 0.2], [['Excavator'], 1.2], [['Stand-up electric scooter'], 0.9]] } },
   indoors: { play: indoors }, fishing: { play: fishing, arg: { day: 200 }, game: 1100 },
   farmspring: { play: farmyear, arg: { name: 'spring', day: 110, op: 'disc' } }, farmsummer: { play: farmyear, arg: { name: 'summer', day: 190, op: 'spray' } }, farmautumn: { play: farmyear, arg: { name: 'autumn', day: 275, op: 'harvest' } }, farmwinter: { play: farmyear, arg: { name: 'winter', day: 20 } },
   jobs1: { play: job, arg: { jobs: ['woodturning', 'laser'] } }, jobs2: { game: 1300, play: job, arg: { jobs: ['pcbmill', 'glassstudio'] } }, jobs3: { play: job, arg: { jobs: ['sls', 'fdm', 'sla'] } }

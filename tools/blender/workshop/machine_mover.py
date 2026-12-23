@@ -67,9 +67,9 @@ b(-.045, .045, .150, .160, -.060, -.040, steel, T, .002); b(-.030, .030, .226, .
 b(-.030, .030, .155, .238, -.060, -.050, steel, T, .002)
 L = empty('jack_lever', 0, .070, .125, J)
 b(-.018, .018, .058, .082, .118, .140, dark, L, .002)
-t((0, .070, .138), (0, .330, .560), .011, steel, L, 14); t((0, .262, .450), (0, .330, .560), .015, rubber, L, 16)
+t((0, .070, .138), (0, .568, .946), .011, steel, L, 14); t((0, .463, .776), (0, .568, .946), .015, rubber, L, 16)   # 0.95 m long, so that he pumps standing: est.
 b(-.004, .004, .076, .118, .096, .130, dark, L, .001)                 # the link to the pump's piston
-empty('mark_lever_grip', 0, .312, .531, L); empty('mark_jack_grip', 0, .232, .036, J); empty('mark_toe', 0, .027, -.115, T)
+empty('mark_lever_grip', 0, .516, .861, L); empty('mark_jack_grip', 0, .232, .036, J); empty('mark_toe', 0, .027, -.115, T)
 
 # --- The tug: he walks behind its tiller (+z), what it moves is coupled at its front (-z)
 G = empty('tug', 0, 0, 0)
@@ -136,6 +136,29 @@ empty('mark_pt_l', -.095, 1.205, .446, T2); empty('mark_pt_r', .095, 1.205, .446
 for s in (-1, 1):                                                                              # the rollers under the forks' ends
     r = empty('pt_roller_' + ('l' if s < 0 else 'r'), s*.180, .037, -.645, K)
     t((s*.180-.038, .037, -.645), (s*.180+.038, .037, -.645), .037, nylon, r, 24); t((s*.180-.046, .037, -.645), (s*.180+.046, .037, -.645), .008, steel, r, 10)
+
+# --- Two skates on a tie bar, for the heavy machines (oven, placer, DEK: 90 mm under them): the pair is rolled in and out from the machine's side
+# (from the machine's front: its own -x is the end he is at). The tie bar is a tube; pair_reach slides out of it along x (0 to -0.40 m) until the pull
+# rod's hinge is before the machine's front, pair_rod on it turns about z there: flat out as it is here, upright at -90 degrees. mark_pair_l/r: his hands
+def skate(p, x0, tag):
+    t((x0, .066, 0), (x0, .088, 0), .078, blue, p, 32)
+    for i in range(3):
+        a = math.radians(90 + 120*i); cx, cz = x0 + R*math.cos(a), R*math.sin(a)
+        for s in (-1, 1):
+            ox, oz = -math.sin(a)*.022*s, math.cos(a)*.022*s; t((x0+ox, .077, oz), (cx+ox, .077, cz+oz), .010, blue, p, 10)
+        t((cx, .068, cz), (cx, .086, cz), .040, blue, p, 24)
+        c = empty('pair_caster_%s%d' % (tag, i), cx, .068, cz, p); t((cx, .060, cz), (cx, .069, cz), .032, steel, c, 24)
+        for s in (-1, 1):
+            b(cx+s*.031-.002, cx+s*.031+.002, .020, .062, cz-.014, cz+.014, steel, c, .001); t((cx+s*.004, .027, cz), (cx+s*.027, .027, cz), .027, nylon, c, 24)
+        b(cx-.033, cx+.033, .056, .062, cz-.020, cz+.020, steel, c, .001); t((cx-.036, .027, cz), (cx+.036, .027, cz), .006, steel, c, 10)
+    t((x0, .088, 0), (x0, .102, 0), .084, steel, p, 36); t((x0, .102, 0), (x0, .110, 0), .080, rubber, p, 36)
+D = empty('skatepair', 0, 0, 0)
+skate(D, -.45, 'l'); skate(D, .45, 'r')
+t((-.560, .077, 0), (.372, .077, 0), .0125, blue, D, 18); t((-.575, .077, 0), (-.548, .077, 0), .017, steel, D, 18)      # the tie bar and its collar
+Q = empty('pair_reach', -.575, .077, 0, D); t((-.575, .077, 0), (-.120, .077, 0), .0085, chrome, Q, 14)
+V = empty('pair_rod', -.575, .077, 0, Q); t((-.575, .077, -.016), (-.575, .077, .016), .015, steel, V, 16)
+t((-.575, .077, 0), (-1.505, .077, 0), .0095, chrome, V, 14); t((-1.505, .077, -.150), (-1.505, .077, .150), .014, rubber, V, 18)
+empty('mark_pair_l', -1.505, .077, -.090, V); empty('mark_pair_r', -1.505, .077, .090, V)
 
 groups = {}
 for o in bpy.context.scene.objects:

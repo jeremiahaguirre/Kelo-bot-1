@@ -93,7 +93,7 @@ def mains(g, wall, at, u, y, socket, drop=None):
     wbox(g, wall, at, u, y, -0.002, 0.045, 0.15, 0.19, 'lightGrey', 0.005); wbox(g, wall, at, u, y + 0.035, 0.044, 0.049, 0.075, 0.075, 'yellow', 0.002)
     wtube(g, wall, at, u, y + 0.035, 0.048, 0.060, 0.022, 'red', seg=16); wbox(g, wall, at, u, y + 0.035, 0.058, 0.072, 0.012, 0.042, 'red', 0.002)
     a, b = W(wall, at, u, y - 0.085, 0.024), W(wall, at, u, y - 0.125, 0.024); tube('gland', a, b, 0.013, m=M('plasticDark'), parent=g, seg=10)
-    lead(g, b, socket)
+    lead(hookup(g), b, socket)
 def lead(g, a, socket, r=0.0075, key='rubber'):
     sx, sz = socket; mid = (a[0] * .6 + sx * .4, 0.09, a[2] * .6 + sz * .4)
     hose(g, [(a[0], a[1] + 0.012, a[2]), (a[0], (a[1] + 0.09) / 2 + 0.03, a[2]), mid, (sx, 0.085, sz)], r, key, seg=8)
@@ -108,10 +108,12 @@ def airline(g, wall, at, u, y, to):
     tube('bowl', c(-0.020), c(-0.085), 0.019, 0.016, M('smoked'), g, 14); tube('bowl_end', c(-0.082), c(-0.094), 0.017, 0.012, M('anthracite'), g, 14); tube('knob', c(0.020), c(0.052), 0.017, m=M('plasticDark'), parent=g, seg=14)
     wtube(g, wall, at, u, y, 0.058, 0.072, 0.018, 'steel', seg=16); pic(g, wall, at, u, y, 0.032, 0.032, 'dial', 0.0735)
     a = W(wall, at, u + 0.022, y, 0.038); e = W(wall, at, u + 0.055, y - 0.03, 0.038); sx, sz = to
-    hose(g, [a, e, (e[0], y / 2, e[2]), (sx, 0.17, sz), (sx, 0.08, sz)], 0.006, 'blue', seg=8); airsock(g, sx, sz)
+    hose(hookup(g), [a, e, (e[0], y / 2, e[2]), (sx, 0.17, sz), (sx, 0.08, sz)], 0.006, 'blue', seg=8); airsock(hookup(g), sx, sz)
 def nameplate(g, wall, at, u, y, kind, w=0.30): pic(g, wall, at, u, y, w, w / 6, kind)
 
-def hookup(g): return empty('hookup', 0, 0, 0, g)     # what stays in the room: the lead, the floor boxes, the air. Off while the machine travels (js/electronicsroll.js)
+def hookup(g):
+    # what stays in the room: the lead, the floor boxes, the air, one node a machine. Off while the machine travels (js/electronicsroll.js, js/electronicsheavy.js)
+    return next((c for c in g.children if c.name.startswith('hookup')), None) or empty('hookup', 0, 0, 0, g)
 
 def feet(g, w, d, y=0.09, inset=0.12):
     for sx in (-1, 1):

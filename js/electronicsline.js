@@ -132,7 +132,7 @@ function smtLoad(g, file, done, node = null) {
     }
 // A machine: a plain box of its size until its model is in (or if it never comes); its moving parts are there from the
 // start, empty, so a job that runs before the model has loaded only shows less
-// (bare: as it travels, without what stays in the room: its mains lead, floor box and air line, the model's node hookup)
+// (bare: as it travels, without what stays in the room: its mains lead, floor box and air line, the model's node hookup, and the oven's duct out through the wall)
 let smtBareNext = false;
 function smtBareModel(key) { smtBareNext = true; try { return WORKSHOP_MACHINES[key].model(); } finally { smtBareNext = false; } }
 function smtMachine(key, file, parts, extra = {}) {
@@ -144,7 +144,7 @@ function smtMachine(key, file, parts, extra = {}) {
       smtLoad(g, file, c => {
         g.remove(plain);
         g.add(c);
-        if (bare) { const o = c.getObjectByName('hookup'); if (o) o.parent.remove(o); }
+        if (bare) ['hookup', 'exhaust'].forEach(n => { const o = c.getObjectByName(n); if (o) o.parent.remove(o); });
         c.updateMatrixWorld(true);
         const keep = [];
         parts.forEach(p => { const o = c.getObjectByName(p); if (!o) return; g.remove(u[p]); u[p] = o; o.userData.home = o.position.clone(); keep.push(o); });

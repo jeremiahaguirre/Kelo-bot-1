@@ -221,10 +221,6 @@ const WORKSHOP_STATIONS = {
 // getAnalyticalGroundHeight (js/scene.js) asks this for every point: inside the footprint and its
 // apron the ground is flat at WORKSHOP_PAD_Y, and it blends back to the natural slope around it
 // (cutting into the foot of the eastern cliff behind it).
-function workshopRectDist(r, x, z) {
-      return { dx: Math.max(0, r.minX - x, x - r.maxX), dzN: Math.max(0, r.minZ - z), dzS: Math.max(0, z - r.maxZ) };
-    }
-
 // Is (x, z) on the level part itself (inside the pad, the lane or the north land)? There the hillside's own height
 // does not count, so js/scene.js getAnalyticalGroundHeight does not work it out (the forklift's planner asks millions
 // of times)
@@ -237,8 +233,17 @@ function workshopLevelAt(x, z) {
 // The height of the Workshop's land at (x, z) given the natural ground there (base). Inside the pad
 // or the lane it is flat; round the pad it blends back to the slope (a long cut slope into the cliff
 // to the north); off the end of the lane it shelves down to the lake bed as a beach.
+// (a point further from every piece than its slope reaches keeps its own ground: asked 300,000 times before the first picture,
+// mostly far away. The box round all of them with the widest slope says so at once)
+let workshopLandReach = null;
 function workshopLandAt(x, z, base) {
       const L = WORKSHOP_LAND;
+      let B = workshopLandReach;
+      if (!B || B.n !== WORKSHOP_LAND_RECTS.length) {
+        const R = WORKSHOP_LAND_RECTS, m = Math.max(1.2, L.blend, L.blendNorth, L.shore, ...R.map(r => Math.max(r.blend || 0, r.blendS || 0))), H = WORKSHOP_HANGAR, N = typeof NORTH_BUILDING !== 'undefined' ? NORTH_BUILDING.dockApron : null, all = [...R, L.apron, L.road, { minX: H.x - H.door.w / 2 - 1, maxX: H.x + H.door.w / 2 + 1, minZ: H.z, maxZ: H.z + H.d / 2 }, ...(N ? [N] : [])];
+        B = workshopLandReach = { n: R.length, minX: Math.min(...all.map(r => r.minX)) - m, maxX: Math.max(...all.map(r => r.maxX)) + m, minZ: Math.min(...all.map(r => r.minZ)) - m, maxZ: Math.max(...all.map(r => r.maxZ)) + m };
+      }
+      if (x < B.minX || x > B.maxX || z < B.minZ || z > B.maxZ) return base;
       // (under the apron, its threshold and the forklift road the ground comes up to just under the slab's
       // top, so Kelo, his vehicles and the plane stand on the slab, not 0.05-0.12 below it)
       const slab = workshopSlabTopAt(x, z);
@@ -248,9 +253,10 @@ function workshopLandAt(x, z, base) {
       const nR = z > -5 ? 4 : WORKSHOP_LAND_RECTS.length;   // (the pass's mouth eases over 8 units, so z > -15.6 is never touched)
       if (workshopLevelAt(x, z)) return L.y;
       for (let i = 0; i < nR && i < WORKSHOP_LAND_RECTS.length; i++) {
-        const r = WORKSHOP_LAND_RECTS[i], d = workshopRectDist(r, x, z);
-        const blend = d.dzS > 0 && r.blendS ? r.blendS : r.blend || (d.dzN > 0 ? L.blendNorth : d.dzS > 0 && r === L.lane ? L.shore : L.blend);
-        const out = Math.hypot(d.dx, d.dzN, d.dzS);
+        const r = WORKSHOP_LAND_RECTS[i], dx = Math.max(0, r.minX - x, x - r.maxX), dzN = Math.max(0, r.minZ - z), dzS = Math.max(0, z - r.maxZ);
+        const blend = dzS > 0 && r.blendS ? r.blendS : r.blend || (dzN > 0 ? L.blendNorth : dzS > 0 && r === L.lane ? L.shore : L.blend);
+        if (dx >= blend || dzN >= blend || dzS >= blend) continue;
+        const out = Math.hypot(dx, dzN, dzS);
         const t = Math.min(1, out / blend);
         k = Math.min(k, t * t * (3 - 2 * t));
       }
@@ -1380,21 +1386,21 @@ function wsMergeStatic(root, keep, keepTrees, least = 3) {
       const m4 = new THREE.Matrix4();
       byMat.forEach((list, mat) => {
         if (list.length < least) return;
-        const pos = [], nor = [], uv = [];
+        const pos = [], nor = [], uv = [], joined = L => { const all = new Float32Array(L.reduce((n, a) => n + a.length, 0)); let at = 0; for (const a of L) { all.set(a, at); at += a.length; } return all; };
         list.forEach(o => {
           const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
           m4.multiplyMatrices(inv, o.matrixWorld);
           g.applyMatrix4(m4);
-          pos.push(...g.attributes.position.array);
-          nor.push(...g.attributes.normal.array);
-          uv.push(...g.attributes.uv.array);
+          pos.push(g.attributes.position.array);
+          nor.push(g.attributes.normal.array);
+          uv.push(g.attributes.uv.array);
           g.dispose();
           o.parent.remove(o);
         });
         const geo = new THREE.BufferGeometry();
-        geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-        geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-        geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+        geo.setAttribute('position', new THREE.BufferAttribute(joined(pos), 3));
+        geo.setAttribute('normal', new THREE.BufferAttribute(joined(nor), 3));
+        geo.setAttribute('uv', new THREE.BufferAttribute(joined(uv), 2));
         const merged = new THREE.Mesh(geo, mat);
         merged.castShadow = list.some(o => o.castShadow);
         merged.receiveShadow = true;

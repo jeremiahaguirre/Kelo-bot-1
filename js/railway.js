@@ -197,7 +197,7 @@ function railBuild3D() {
       const bedGeo = new THREE.BoxGeometry(2.35, 1, RAIL_BED.half * 2), sleeperGeo = new THREE.BoxGeometry(0.25 * PU, 0.16, 2.6 * PU), railGeo = new THREE.BoxGeometry(2.35, 0.17, 0.1);
       const bed = new THREE.InstancedMesh(bedGeo, M.ballast, n), rails = new THREE.InstancedMesh(railGeo, M.rail, n * 2);
       const sleepers = [], deep = new THREE.Vector3(1, 1, 1);
-      { const b = bedGeo.attributes.position; for (let i = 0; i < b.count; i++) if (b.getY(i) < 0) b.setZ(i, b.getZ(i) + Math.sign(b.getZ(i)) * RAIL_BED.shoulder); bedGeo.translate(0, -0.5, 0); bedGeo.computeVertexNormals(); }
+      { const b = bedGeo.attributes.position; if (b) for (let i = 0; i < b.count; i++) if (b.getY(i) < 0) b.setZ(i, b.getZ(i) + Math.sign(b.getZ(i)) * RAIL_BED.shoulder); bedGeo.translate(0, -0.5, 0); bedGeo.computeVertexNormals(); }
       const m = new THREE.Matrix4(), q = new THREE.Quaternion(), eul = new THREE.Euler(0, 0, 0, 'XYZ'), sc = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3();
       pts.forEach((p, i) => {
         q.setFromEuler(eul.set(0, dirs[i], pitches[i], 'XYZ'));

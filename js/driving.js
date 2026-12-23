@@ -471,7 +471,7 @@ if (typeof nextPathDirection === 'function') {
 // over Pass Road was shut (js/railbridge.js judges by where he stood last)
 function drvFromLevel(from, ask) {
       const high = typeof railBridgeBot !== 'undefined' ? railBridgeBot : null;
-      if (!high || Math.hypot(from.x - state.botPos.x, from.z - state.botPos.z) < 12 || drvChainOnBridge(from)) return ask();
+      if (!high || Math.hypot(from.x - state.botPos.x, from.z - state.botPos.z) < 1 || drvChainOnBridge(from)) return ask();
       railBridgeBot = { x: from.x, z: from.z, y: getAnalyticalGroundHeight(from.x, from.z) };
       try { return ask(); } finally { railBridgeBot = high; }
     }

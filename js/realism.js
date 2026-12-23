@@ -161,10 +161,11 @@ function roundPointTexture() {
     }
 
 // Solid things cast shadows; tiny ones (and glass, labels, effects) don't bother
-function updateShadowCasters() {
+// (`only`: the parts about to be joined; a whole look round the world for each of 38 joins cost 47 ms at the start)
+function updateShadowCasters(only = null) {
       if (!scene) return;
       const min = graphics().castMin;
-      scene.traverse(o => {
+      (only && only.isObject3D ? only : scene).traverse(o => {
         if (!o.isMesh || shadowCastersChecked.has(o)) return;
         shadowCastersChecked.add(o);
         // (castLocked: the builder already chose its shadows, e.g. ground and far trees that cast on High only)
@@ -409,6 +410,21 @@ function envDrawInto(kept, from) {
       renderer.autoClear = autoClear;
       pmremGenerator.fromCubemap(R.cube.texture, kept);
       return kept;
+    }
+
+// The way every later refresh of the light goes, gone once at the start (js/shaderwarm.js shaderWarmPasses): the sky drawn again
+// into the textures it already has, the same picture, and the photos' blend prepared before the photos are here. The first use
+// of a shader waits for every one the driver was given before it: when the photo came after the world's, 2 to 3.6 s in one frame
+function envShaderAhead() {
+      if (!pmremGenerator || !skyEnvScene || !envTarget) return;
+      SKY_STATE.envKey = SKY_STATE.skyKey = '';
+      updateEnvironment();
+      if (!envRefresh.cube || !THREE.HDRLoader) return;
+      if (!envScene) buildEnvScene();
+      renderer.setRenderTarget(envRefresh.cube);
+      renderer.compile(envScene, envRefresh.cam.children[0]);
+      const made = renderer.properties.get(envSphere.material).currentProgram;
+      if (made) made.getUniforms();
     }
 
 // Re-render the lighting environment when the light has changed enough to notice

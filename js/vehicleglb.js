@@ -400,6 +400,7 @@ function vglbApplyStaged(root, file, glbRoot) {
         holder.userData.vglb = true;
         holder.matrixAutoUpdate = false;
         holder.matrix.copy(piece.matrix).invert();           // the node is in the model's frame, the piece in its own
+        holder.matrix.decompose(holder.position, holder.quaternion, holder.scale);   // (what works a place out from these, js/vehiclesolid.js vsRel, took the airplane for twice its size)
         const own = piece.isMesh ? piece.material : null;
         // the drawn piece (and any meshes inside it) keeps its place, geometry (the paint step reads its type) and
         // material, but draws nothing (each piece's geometry is its own)

@@ -1565,6 +1565,7 @@ async function flyBuiltAirplane(originLabel = 'Flying His Own Airplane') {
         state.moodTitle = 'Preflight check';
         state.speechBubble = 'Preflight walk-around: fuel, oil, controls, prop, tyres. All good. Clear prop!';
         renderAllUI();
+        if (site.inWorkshop && !(await planeClearWay(v, { x: v.x, z: v.z }, start))) return false;
         if (site.inWorkshop && (await pushPlane(v, start, 'Pushing his airplane out of the hangar')) === false) return false;
         // Nose down the strip (it already is, coming out of the hangar)
         if ((await turnPlaneTo(v, Math.atan2(-run.z, run.x), 'Lining his airplane up on the strip')) === false) return false;
@@ -1602,12 +1603,27 @@ function hangarExitFor(site) {
       return { x, z: d.z + 3.2 };
     }
 
+// What he left standing in the airplane's way (from: where it is, to: where it is pushed) drives off to the side first
+function planeWayInWay(v, from, to) {
+      const m = vehicleMeshes[v.id], e = m && typeof vsExtent === 'function' && vsExtent(v.id, m); if (!e) return [];
+      const L = Math.hypot(to.x - from.x, to.z - from.z), a = L > 0.1 ? Math.atan2(-(to.z - from.z), to.x - from.x) : v.rotY || 0, ux = Math.cos(a), uz = -Math.sin(a), long = Math.max(e.x1, -e.x0);
+      const lane = [{ x: (from.x + to.x) / 2, z: (from.z + to.z) / 2, ux, uz, hl: L / 2 + long + 0.3, hw: e.half + 0.3, y0: -50, y1: 50 }], near = [];
+      vsVehiclesNear(lane[0].x, lane[0].z, lane[0].hl + lane[0].hw, new Set([v.id]), near);
+      return [...vsTouches(lane, near, 0).keys()].map(w => w.id).filter(id => (state.vehicles || []).some(q => q.id === id));
+    }
+async function planeClearWay(v, from, to) {
+      if (typeof smMakeWay !== 'function' || typeof vsTouches !== 'function') return true;
+      const lane = (x, z, r) => { const L = Math.hypot(to.x - from.x, to.z - from.z) || 1, ux = (to.x - from.x) / L, uz = (to.z - from.z) / L, s = (x - from.x) * ux + (z - from.z) * uz, w = Math.abs(-(x - from.x) * uz + (z - from.z) * ux); return s < -8 - r || s > L + 5 + r || w > 8.5 + r; };
+      return smMakeWay(() => planeWayInWay(v, from, to), lane, 'my airplane');
+    }
+
 // Where he holds the airplane to push or turn it: at the tail, hands on the fuselage
-const PLANE_TAIL_HOLD = 6.5;
+const PLANE_TAIL_HOLD = 6.85;   // (its rudder ends at 6.27: he stood in it)
 // Where he holds it: behind the tail, or (when the hangar's back wall is in the way) a little closer in or to
 // one side of the tail; the hold he could walk to is kept for the whole push or turn (no jump between them)
 const planeHoldOf = new Map();
-const PLANE_HOLDS = [[PLANE_TAIL_HOLD, 0], [5.5, 0], [PLANE_TAIL_HOLD, 1.6], [PLANE_TAIL_HOLD, -1.6], [4.5, 1.9], [4.5, -1.9], [3.6, 2.4], [3.6, -2.4]];
+// (outside the tailplane, 2.1 out to each side and 4.24 to 6.27 back, or in front of it at the tail cone)
+const PLANE_HOLDS = [[PLANE_TAIL_HOLD, 0], [PLANE_TAIL_HOLD, 1.6], [PLANE_TAIL_HOLD, -1.6], [5.2, 2.6], [5.2, -2.6], [3.6, 0.95], [3.6, -0.95]];
 function planeTailSpot(v, rotY = v.rotY || 0) {
       const [back, side] = planeHoldOf.get(v.id) || PLANE_HOLDS[0];
       return { x: v.x - Math.cos(rotY) * back + Math.sin(rotY) * side, z: v.z + Math.sin(rotY) * back + Math.cos(rotY) * side };

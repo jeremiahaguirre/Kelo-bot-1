@@ -211,7 +211,7 @@ const MINIMAP_SLICE_MS = 3;
 const minimapWork = { steps: null, nextAt: 0 };
 function minimapBaseWork(now) {
       const W = minimapWork;
-      if (!minimap.canvas || !minimap.base) return;
+      if (!minimap.canvas || !minimap.base || (typeof shaderWarmFirst !== 'undefined' && shaderWarmFirst.hold)) return;   // (the other sheets once the world is shown)
       if (!W.steps) {
         if (now < W.nextAt) return;
         W.nextAt = now + 4000;

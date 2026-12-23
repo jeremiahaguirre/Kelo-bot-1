@@ -202,7 +202,7 @@ describe('canoe.glb and kayak.glb on the drawn canoe and kayak', () => {
         const measure = () => { w.updateMatrixWorld(true); const box = new THREE.Box3(); w.traverse(o => { if (vis(o)) box.expandByObject(o); }); return box; };
         let held = 0; w.userData.paddle.children.forEach(c => { if (c.name === 'vglb:paddle') held = c.children.length; });
         const parked = measure(), ps = parked.getSize(new THREE.Vector3());
-        w.updateMatrixWorld(true); const pp = new THREE.Box3().setFromObject(w.userData.paddle, true);
+        w.updateMatrixWorld(true); const pp = new THREE.Box3(); w.userData.paddle.traverse(o => { if (vis(o)) pp.expandByObject(o, true); });   // (what is seen of it: the drawn one is hidden)
         rowboatOarPose(w.userData, false);
         const inHands = measure().getSize(new THREE.Vector3());
         return { glb: w.userData.glbModel, held, on: w.userData.anchorOn || {}, parked: [ps.x, ps.y, ps.z], minY: parked.min.y, paddleMinY: pp.min.y, inHands: [inHands.x, inHands.z], D };

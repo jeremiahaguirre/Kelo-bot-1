@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 11:09 UTC: trial/eightythird is e1b85cf1: fix/farm-work fbc159f joined (109 nearest tests pass): the search for a way with a farm tool on held the page for up to 17.5 s, now 70 ms (measured by the machine, same answers). NOT its head ad00e36 (WIP BUG-308: tools set down where he leaves them; the big tractor can't leave the apron with disc or plough). Solid LA and farm #8 goes on (fix/farm-work2): BUG-325 first, then BUG-308. BUG-330's cure confirmed by Airplane #10 at its own spot, 2 of 2.
+
 - 2026-12-23 10:57 UTC: full gates on trial/eightythird ffab10d4: 3624/3624, both builds (82.6 and 62.6 MB), smoke 161 models 0 errors, a save loads. Its touch count against main's (same checker df6ad7972f) runs.
 
 - 2026-12-23 10:50 UTC: Solid world #8 (fix/solid-world6) goes on from #7 (fix/solid-world5 831281d4, nothing of the game waiting in it). Kelo's own touches still left: Workshop stairs 0.8 s, north stairs 0.4 s, climbing out of the mixer 0.2 s, one LA walk 0.1 s; (50,-26) with farm and quarry not played.

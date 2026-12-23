@@ -34,27 +34,40 @@ const SHORE_GROUND = {
   south: [[19.7, 12.7], [19.9, 15], [20.6, 17], [21.3, 18.3], [24.7, 21.9], [28, 24.5], [31.6, 26], [37.7, 27.6], [47.3, 29.4], [55, 30.7], [61.3, 30.1], [64.8, 28.7], [67.4, 25.4], [69.5, 21.1], [70.6, 16], [71.2, 10.9], [71.6, 5.2]],
   // (wheel ruts, where trucks go most: middle lines, one wheel 1.2 units either side)
   ruts: [[[61, 8], [54, 12], [45, 17.4], [35, 18], [28.4, 15.8], [25, 11], [24.2, 6]], [[24, 8], [23.9, 15], [24.1, 23]], [[63, 9], [62.4, 16], [56.5, 21.4], [48.5, 20.2], [43, 13], [37, 7]], [[34, 6.6], [43, 9.6], [52, 9], [60, 6.4]]],
-  // (between the hangar and the Workshop it goes on up to there, in rows of its own)
-  notch: { x0: 42.2, x1: 45.6, z: -6.4, cols: 7 },
+  // (between the hangar's slab, x 42.8, and the Workshop's plinth it goes on up to the threshold, in rows of its own, its sides upright)
+  notch: { x0: 42.78, x1: 45.6, z: -6.85, cols: 7 },
   cols: 59
 };
 const SHORE_GROUND_GRID = (() => {
       const G = SHORE_GROUND, W = G.north[0][0], E = G.north[G.north.length - 1][0], on = (L, x) => { let i = 1; while (i < L.length - 1 && x > L[i][0]) i++; const [a, b] = [L[i - 1], L[i]], t = (x - a[0]) / (b[0] - a[0]); return a[1] + (b[1] - a[1]) * t; };
       const lines = []; for (let x = W; x < E - 1e-6; x += Math.max(0.1, Math.min(0.5, 0.1 + 0.16 * Math.min(x - W, E - x)))) lines.push(x); lines.push(E);
+      const N = G.notch; lines.push(N.x0 - 0.004, N.x0, N.x1, N.x1 + 0.004); lines.sort((a, b) => a - b);
       const n = lines.length, m = G.cols + 1, X = new Float32Array(n * m), Z = new Float32Array(n * m);
       lines.forEach((x, i) => {
         // (by the water it goes on a little way under it: where the drawn line comes within a unit and a half of the shore)
         const a = on(G.north, x), s = on(G.south, x), w = siteShoreZ(x) + 0.7, k = siteSmooth((s - siteShoreZ(x) + 2.4) / 1.4), b = s + (w - s) * k;
         const side = 1 - siteSmooth(Math.min(x - W, E - x) / 5);
         for (let j = 0; j < m; j++) {
-          const t = Math.max(0, (j - G.notch.cols) / (m - 1 - G.notch.cols)), up = j < G.notch.cols && x > G.notch.x0 && x < G.notch.x1 ? 1 - j / G.notch.cols : 0, z = a + (b - a) * t + (G.notch.z - a) * up, q = i * m + j;
+          const t = Math.max(0, (j - G.notch.cols) / (m - 1 - G.notch.cols)), up = j < G.notch.cols && x >= N.x0 && x <= N.x1 ? 1 - j / G.notch.cols : 0, z = a + (b - a) * t + (G.notch.z - a) * up, q = i * m + j;
           const rag = 0.42 * Math.sin(z * 1.35 + 0.6) + 0.3 * Math.sin(z * 3.1 + x) + 0.16 * Math.sin(z * 6.7);
           X[q] = x + side * rag * siteSmooth((z - 6) / 3); Z[q] = z + (1 - k) * t * side * 0.35 * Math.sin(x * 4.3);
         }
       });
       const line = [], at = (i, j) => line.push([X[i * m + j], Z[i * m + j]]);
-      for (let i = 0; i < n; i += 3) at(i, 0); at(n - 1, 0);
-      for (let i = n - 1; i >= 0; i -= 3) at(i, m - 1);
+      // (only the points where it bends: a straight run between two of them passes the ones left out by at most 0.02)
+      const edge = (from, to, j) => {
+        let a = from; const d = Math.sign(to - from); at(a, j);
+        while (a !== to) {
+          let b = a + d;
+          for (let c = b + d; (to - c) * d >= 0; c += d) {
+            const ax = X[a * m + j], az = Z[a * m + j], ex = X[c * m + j] - ax, ez = Z[c * m + j] - az, l = Math.hypot(ex, ez); let far = 0;
+            for (let k = a + d; k !== c; k += d) far = Math.max(far, Math.abs((X[k * m + j] - ax) * ez - (Z[k * m + j] - az) * ex) / l);
+            if (far > 0.02) break; b = c;
+          }
+          at(a = b, j);
+        }
+      };
+      edge(0, n - 1, 0); edge(n - 1, 0, m - 1);
       return { n, m, x: X, z: Z, line };
     })();
 // How far (x, z) is outside the gravel's edge (negative on it): worked out once on a half-unit grid, on the first question

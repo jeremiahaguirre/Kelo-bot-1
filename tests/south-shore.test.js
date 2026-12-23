@@ -76,6 +76,15 @@ describe('The shore south of the Workshop', () => {
     const w = q(`(() => { let gap = 0; for (let x = 27; x < 62; x += 0.5) gap = Math.max(gap, shoreGroundEdge(x, siteShoreZ(x) - 0.1)); return gap; })()`);
     assert.ok(w < 0.3, `sand left before the water: ${w}`);
   });
+  it('where the ground counts as the shore gravel it is drawn, and none of it comes up through the hangar slab', () => {
+    const r = q(`(() => { const L = roadLayout(KELO_ROADS.find(r => r.area)), R = L.r, A = { minX: 23.4, maxX: 42.8, maxZ: 0 }, T = new Map(), key = (x, z) => Math.floor(x) * 1000 + Math.floor(z);
+      for (let i = 0; i < L.n - 1; i++) for (let j = 0; j < L.m - 1; j++) { const p = i * L.m + j, Q = [p, p + 1, p + L.m + 1, p + L.m].map(k => [L.x[k], L.z[k]]), xs = Q.map(v => v[0]), zs = Q.map(v => v[1]);
+        for (let a = Math.floor(Math.min(...xs)); a <= Math.floor(Math.max(...xs)); a++) for (let b = Math.floor(Math.min(...zs)); b <= Math.floor(Math.max(...zs)); b++) { const k = key(a, b); if (!T.has(k)) T.set(k, []); T.get(k).push([Q[0], Q[1], Q[2]], [Q[0], Q[2], Q[3]]); } }
+      const drawn = (x, z) => (T.get(key(x, z)) || []).some(t => { const s = t.map((a, i) => { const b = t[(i + 1) % 3]; return (b[0] - a[0]) * (z - a[1]) - (b[1] - a[1]) * (x - a[0]); }); return s.every(v => v >= -1e-5) || s.every(v => v <= 1e-5); });
+      const holes = [], slab = []; for (let x = 19.013; x < 72; x += 0.25) for (let z = -7.483; z < 31.5; z += 0.25) { const d = drawn(x, z); if (!d && roadCovers(R, x, z, 0.06)) holes.push([x, z]); if (d && x > A.minX && x < A.maxX - 0.05 && z < A.maxZ - 0.05) slab.push([x, z]); }
+      return { holes: holes.length, slab: slab.length, back: drawn(44, -6.8) }; })()`);
+    assert.deepStrictEqual(r, { holes: 0, slab: 0, back: true });
+  });
   // (north of z 2 it lies under the hangar's slab and the Workshop's plinth)
   it('the gravel lies on the ground without a gap and the turning circle and the launch stay free of parked trucks', () => {
     const r = q(`(() => { const L = roadLayout(KELO_ROADS.find(r => r.area)); let worst = 0, at = null; for (let i = 0; i < L.n - 1; i++) for (let j = 0; j < L.m - 1; j++) { const a = i * L.m + j, b = a + L.m + 1, x = (L.x[a] + L.x[b]) / 2, z = (L.z[a] + L.z[b]) / 2; const e = Math.abs((L.g[a] + L.g[b]) / 2 - getAnalyticalGroundHeight(x, z)); if (z > 2 && j >= SHORE_GROUND.notch.cols && e > worst) { worst = e; at = [x, z]; } } return { worst, at, ways: [[53.5, 20], [24, 15], [40, 18]].map(([x, z]) => onShoreWay(x, z)), free: onShoreWay(33, 11) }; })()`);

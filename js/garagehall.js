@@ -138,7 +138,7 @@ function hallFixedCircles() {
       const lift = HALL_LIFT_BAY, backZ = -GARAGE_HALL.d / 2 + 0.9;
       const S = wnBuilt.hall && wnBuilt.hall.userData.parts && wnBuilt.hall.userData.parts.stands, on = hallRolling && hallRolling.column;
       return [...HALL_COLUMNS_OUT.map(([dx, dz], i) => ({ x: (S ? S[i].position.x : lift.x + dx) + Math.sign(dx) * 0.45, z: S ? S[i].position.z : dz, r: 0.45 })).filter((c, i) => i !== on),
-        { x: lift.x - 3.2, z: -5.2, r: 0.4 },
+        { ...HALL_CONSOLE },
         ...oilCircles(), ...hallBenchCircles(),
         { x: 10, z: backZ - 0.2, r: 0.6 }, { x: 11, z: backZ - 0.2, r: 0.6 }];
     }

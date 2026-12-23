@@ -862,6 +862,9 @@ function farmTrackSegs() {
 // farm's tracks. One list for the mesh and for the grass, which keeps off it (js/realism.js grassBlockedAt);
 // kept until the site or the lane's progress changes, as the grass asks it for every cell it lays.
 const farmGravelCache = { key: '', segs: [] };
+const FARM_FLARE = 14, FARM_ROAD_W = 8;   // (Farm Road, js/sitedata.js)
+// How wide a stretch is at t (0..1) along it: [.., width, width at its start]
+function farmGravelW(s, t) { return s.length > 5 ? s[4] + (s[5] - s[4]) * (1 - t) * (1 - t) * (1 + 2 * t) : s[4]; }
 function farmGravelSegs() {
       const S = farmSite(), F = S && state.farm && state.farm.land;
       if (!F || !(F.lane > 0)) return [];
@@ -874,7 +877,10 @@ function farmGravelSegs() {
         const [ax, az] = P[i - 1], [bx, bz] = P[i], len = Math.hypot(bx - ax, bz - az);
         if (run >= upto) break;
         const k = Math.min(1, (upto - run) / len);
-        segs.push([ax, az, ax + (bx - ax) * k, az + (bz - az) * k, 4.8]);
+        // (it leaves the road as wide as the road is and draws in over FARM_FLARE: a road of 8 met a lane of 4.8 with a step, BUG-285)
+        const f = i === 1 && S.id !== 'west' ? Math.min(k, FARM_FLARE / len) : 0, at = q => [ax + (bx - ax) * q, az + (bz - az) * q];
+        if (f) segs.push([...at(0), ...at(f), 4.8, FARM_ROAD_W]);
+        if (k > f) segs.push([...at(f), ...at(k), 4.8]);
         run += len;
       }
       if (F.lane >= 1) segs.push(...farmTrackSegs());
@@ -887,9 +893,9 @@ function farmGravelAt(x, z, m) {
       if (farmSite() && state.farm.land.graded > 0.5 && farmInSite(x, z)) { const l = farmLocalOf(x, z); if (l.xm < FARM_STEAD.x1 && l.dm < FARM_STEAD.d1) return true; }
       const segs = farmGravelSegs();
       for (let i = 0; i < segs.length; i++) {
-        const [ax, az, bx, bz, w] = segs[i], dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1;
+        const [ax, az, bx, bz] = segs[i], dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1;
         const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2));
-        if (Math.hypot(x - ax - dx * t, z - az - dz * t) < w / 2 + (m || 0)) return true;
+        if (Math.hypot(x - ax - dx * t, z - az - dz * t) < farmGravelW(segs[i], t) / 2 + (m || 0)) return true;
       }
       return false;
     }
@@ -913,16 +919,17 @@ function farmBuildLane() {
       if (farmLaneMesh) { farmGroup.remove(farmLaneMesh); farmLaneMesh.geometry.dispose(); farmLaneMesh = null; }
       const F = state.farm.land;
       if (F.lane <= 0) return;
-      const segs = farmGravelSegs(), ramp = farmRampRoom(S) !== null, laneSegs = farmLanePoints().length - 1;
+      const segs = farmGravelSegs(), ramp = farmRampRoom(S) !== null, laneSegs = segs.length - (F.lane >= 1 ? farmTrackSegs().length : 0);
       const pos = [], idx = [];
-      segs.forEach(([ax, az, bx, bz, w], at) => {
+      segs.forEach((seg, at) => {
+        const [ax, az, bx, bz] = seg;
         // (up the ramp in small strips side by side, so that the ground does not come through where it bends; inside the fence the
         // graded ground is level: no need to look for it)
         const fine = ramp && at < laneSegs, ACROSS = fine ? 8 : 1, flat = at >= laneSegs && F.graded >= 1, Y = flat ? getAnalyticalGroundHeight : farmShownGroundY;
-        const len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / (len || 1), uz = (bz - az) / (len || 1), nx = -uz * w / 2, nz = ux * w / 2;
+        const len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / (len || 1), uz = (bz - az) / (len || 1);
         const n = Math.max(1, Math.ceil(len / (fine ? 0.25 : 1.5))), base = pos.length / 3;
         for (let k = 0; k <= n; k++) {
-          const x = ax + (bx - ax) * k / n, z = az + (bz - az) * k / n;
+          const x = ax + (bx - ax) * k / n, z = az + (bz - az) * k / n, w = farmGravelW(seg, k / n), nx = -uz * w / 2, nz = ux * w / 2;
           // (as good as on the ground, drawn over it by the material's offset: 0.04 up the wheels went into it)
           for (let q = 0; q <= ACROSS; q++) { const u = 1 - 2 * q / ACROSS, px = x + nx * u, pz = z + nz * u; pos.push(px, Y(px, pz) + 0.015, pz); }
           // (wound to face up: the other way round the faces were culled from above and the lane never showed)

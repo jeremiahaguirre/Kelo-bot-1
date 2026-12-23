@@ -47,3 +47,14 @@ it('the weeds give way, and a field that is worked has no survey stakes in it', 
   assert.match(src('farm.js'), /'farmWeeds:' \+ f\.id;[^\n]*\n\s*im\.userData\.solidPass = /);
   assert.match(src('farmland.js'), /FARM_FIELDS_LAYOUT\.filter\(L => !worked\(/);
 });
+
+it('an implement stays where he sets it down, is fetched from there, and is drawn up to the hitch instead of set on it (BUG-308)', async () => {
+  const r = await J(`${FARM} F.owned.plough = true; const m = farmImplMeshes.plough = { position: { x: 0, z: 0 }, rotation: { y: 0 } }, spot = farmImplParkSpot('plough'), h = farmImplFacing('plough');
+    F.hitch = { vid: 't', impl: 'plough' }; m.position.x = spot.x + 1.5; m.position.z = spot.z - 2; m.rotation.y = h - Math.PI / 2 + 0.2;
+    const goal = farmImplGoal('plough'); farmImplSetDown('plough'); F.hitch = null; const at = farmImplPose('plough'), c = farmCouplingPoint('plough');
+    const straight = { d: Math.hypot(c.x - at.x, c.z - at.z), h: Math.atan2(c.x - at.x, c.z - at.z) }; farmImplJoin('plough'); const j = { ...farmImplState.join }, left = Boolean(F.implAt.plough); farmImplState.join = null;
+    F.hitch = { vid: 't', impl: 'plough' }; m.position.x = spot.x; m.position.z = spot.z; m.rotation.y = h - Math.PI / 2; farmImplSetDown('plough'); const clean = !F.implAt.plough; F.hitch = null; delete farmImplMeshes.plough;
+    return { goal: Math.hypot(goal.x - spot.x, goal.z - spot.z), off: [at.x - spot.x, at.z - spot.z, manWrap(at.h - h)], turn: Math.abs(manWrap(straight.h - at.h)), join: [j.x - spot.x, j.z - spot.z], left, clean };`);
+  assert.equal(r.goal, 0); [1.5, -2, 0.2].forEach((q, i) => assert.ok(Math.abs(r.off[i] - q) < 0.002, JSON.stringify(r)));
+  assert.ok(r.turn < 1e-6); assert.ok(Math.abs(r.join[0] - 1.5) < 0.002 && Math.abs(r.join[1] + 2) < 0.002); assert.equal(r.left, false); assert.equal(r.clean, true);
+});

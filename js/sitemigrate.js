@@ -194,7 +194,7 @@ function farmToMeadow() {
         // `old` names what it stood in up there too (the machine shed's bays)
         const pens = FARM2_LAYOUT.plots.concat([FARM2_LAYOUT.orchard, FARM2_LAYOUT.pasture, FARM2_LAYOUT.pen, FARM2_LAYOUT.run]).map(L => { const q = farm2RectWorld(L); return { x: (q.x0 + q.x1) / 2, z: (q.z0 + q.z1) / 2, hw: (q.x1 - q.x0) / 2, hd: (q.z1 - q.z0) / 2 }; });
         const inBox = (b, q, pad) => vsInto(b, { x: q.x, z: q.z, ux: 1, uz: 0, hl: q.hw, hw: q.hd }, pad) > 0;
-        const tools = Object.keys(FARM_IMPLEMENTS).filter(k => F.owned[k] && FARM_IMPLEMENTS[k] && !/mill/.test(k) && !(F.hitch && F.hitch.impl === k)).map(farmImplParkSpot);
+        const tools = Object.keys(FARM_IMPLEMENTS).filter(k => F.owned[k] && FARM_IMPLEMENTS[k] && !/mill/.test(k) && !(F.hitch && F.hitch.impl === k)).map(farmImplPose);
         const roomAt = (b, old, ids, strict, gap = 0.6) => {
           if (here.some(q => !old.includes(q.key) && inBox(b, q, ids.length ? 0.4 : 0.2))) return false;
           if (all.some(o => !ids.includes(o.id) && vsInto(b, room(o), gap) > 0)) return false;

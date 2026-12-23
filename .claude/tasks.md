@@ -381,6 +381,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-284 (Forklift #9; in the joins from 82 on, not live) The e-scooter did not leave its dock (held by the charging post's side), he walked everywhere. CURED 551067db, in trial/eightythird: he wheels it back off the dock by hand first; 3 rides out and home. Left: his hand 22 cm off for a moment (rule 20), and all other two-wheelers from their real stands, main against 83.
 - [ ] BUG-285 (coordinator, seen in the farm's pictures) Wild meadow grass and flowers stand in the farm's gravel yard (round the gas tank) and in the middle of the crop field, and the lane meets the road with a hard step in width. Solid LA and farm, after part C.
 - [ ] BUG-286 (Solid LA and farm #4) The farm's survey says 49k m3 cut and 5k filled; the game does not show where the other 44k go. Haul it away or balance it.
+- [ ] BUG-287 (Driving #31 and coordinator, seen in the two clips) The pickup comes up close behind the parked grader, backs 4 u and only then goes round it; the mixer leaves the lane and drives over the grass past the parked pickup though the road is beside it. Driving, with BUG-277.
 - [ ] BUG-234 [seen, Skins B #1, on fix/skins and fix/skins-b only] skinlib bury() leaves a fully buried object in the file ("o.017"), and keloSkinPutOn then throws (js/kelo-model.js:348). Owner: Skins #5. CURED on fix/skins with a test (Skins #5).
 
 **On branches, not on main (fix before their merge)**

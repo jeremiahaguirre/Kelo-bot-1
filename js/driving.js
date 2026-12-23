@@ -1325,7 +1325,12 @@ function drvBlockedMove(p, nx, nz, sx, sz) {
       const me = drvRiding();
       if (!me) return false;
       const lead = me.len * 0.48, px = sz, pz = -sx;
-      const hasObs = typeof worldObstacles !== 'undefined' && typeof obstacleProbe === 'function';
+      // (the buildings its nose could reach, looked for once for the three points)
+      const fx = nx + sx * lead, fz = nz + sz * lead, near = typeof worldObstacles !== 'undefined' && typeof obstacleProbe === 'function' ? worldObstacles.filter(o => {
+        if (!o.building) return false;
+        const r = (o.hw !== undefined ? Math.hypot(o.hw, o.hd) : o.r || 0) + me.half * 0.5 + 1;
+        return Math.abs(o.x - fx) < r && Math.abs(o.z - fz) < r;
+      }) : [];
       for (const s of [-1, 0, 1]) {
         const ox = px * s * me.half * 0.5, oz = pz * s * me.half * 0.5;
         const wx0 = p.x + sx * lead + ox, wz0 = p.z + sz * lead + oz;
@@ -1338,8 +1343,8 @@ function drvBlockedMove(p, nx, nz, sx, sz) {
           if (now - drvState.lastStop > 1500) { drvState.lastStop = now; drvNote('stop-slope', { at: [nx, nz].map(n => +n.toFixed(1)) }); }
           return true;
         }
-        if (hasObs) {
-          const hit = worldObstacles.some(o => o.building && obstacleProbe(o, wx1, wz1).d < 0.3 && obstacleProbe(o, wx0, wz0).d >= 0.3);
+        if (near.length) {
+          const hit = near.some(o => obstacleProbe(o, wx1, wz1).d < 0.3 && obstacleProbe(o, wx0, wz0).d >= 0.3);
           if (hit) {
             const now = performance.now();
             drvState.frontStuck = true; drvStuckAt(wx1, wz1);

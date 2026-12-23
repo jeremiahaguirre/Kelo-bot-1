@@ -791,7 +791,9 @@ function tripUpTheMountain(plan, plain) {
         return { ...plan, route: [{ x: end.x, z: end.z }], length: Math.hypot(end.x - v.x, end.z - v.z) * TRIP_ROAD_BENDS };
       }
       if (key === 'snowmobile') {
-        if (!tripLoadOf(v) && lies(v) && lies(end) && lies(up)) return { ...plan, route: [{ x: up.x, z: up.z }], length: Math.hypot(up.x - v.x, up.z - v.z) * TRIP_ROAD_BENDS };
+        // (it may stand a few steps off the snow, on the beach or in a hall: 12 u are rolled over anything)
+        const snowBy = [0, 6, 12].some(r => [0, 1, 2, 3, 4, 5, 6, 7].some(k => lies({ x: v.x + Math.sin(k * Math.PI / 4) * r, z: v.z + Math.cos(k * Math.PI / 4) * r })));
+        if (!tripLoadOf(v) && snowBy && lies(end) && lies(up)) return { ...plan, route: [{ x: up.x, z: up.z }], length: Math.hypot(up.x - v.x, up.z - v.z) * TRIP_ROAD_BENDS };
         plan.dest = { ...plan.dest, label: 'out on the snow', mountain: false };
       }
       return null;

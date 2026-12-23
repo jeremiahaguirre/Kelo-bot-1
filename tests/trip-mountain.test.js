@@ -30,6 +30,9 @@ describe('the trips\' mountain is the real one (BUG-356)', () => {
   it('the snowmobile goes up the slope itself; the excavator is not offered the trip; the helicopter lands there', () => {
     const s = plan('A snowmobile', true), up = JSON.parse(run('JSON.stringify(SITE.overlook)'));
     assert.ok(s.ok && s.mode === 'direct' && s.to.x === up.x && s.to.z === up.z, s.why);
+    const beach = plan('A snowmobile', 'false', 'snowLies = p => p.z < -6;');
+    assert.ok(beach.ok && beach.mode === 'direct', 'a few steps from the snow: ' + beach.why);
+    assert.notEqual(plan('A snowmobile', false).label, 'up the mountain', 'no snow, and it is not called the mountain');
     assert.equal(plan('A KX308 excavator', false).ok, false);
     const h = plan('A helicopter', false, 'safeToFly = () => true;');
     assert.ok(h.ok && Math.hypot(h.land.x - up.x, h.land.z - up.z) < 14, h.why);

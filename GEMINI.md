@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 06:27 UTC: Machine looks #3 done, #4 runs (fix/machine-looks, handoff e1958e44): sheet 3 (Haas VS-1, VS-3, a new GM-2-5AX with its bridge over the short side) shown to Jeremiah, no answer yet. READY by itself stays 64e039e0 (13 machines), never the head. The three Haas looks: floor 1 High +0.5, Low +2.5 % (one run each way), full gates still to run.
+
 - 2026-12-23 06:22 UTC: fix/solid-vehicles ef85c3e READY and in trial/eightythird 94249f3a: 44 of 54 long trips (main 32, none lost), vehicles in things 3.7 s (main 327.9). Its two clips are uncut and at true speed, sent to Jeremiah. Left for the update: the dump truck's frame time (Driving #31: vsAheadCap, manApproach, vsMapFrame to about half).
 
 - 2026-12-23 06:21 UTC: fix/solid-world2 d5568863 READY and in trial/eightythird bcc19d17 (full gates and the touch count running): BUG-278 cured; the laser cutter's 246.9 s were its cut line drawn 62 cm too high, now 0; Workshop on High with c1e9b1f9 +2.4 / +0.6 % (both orders) against main. Next there: BUG-280, his arms.

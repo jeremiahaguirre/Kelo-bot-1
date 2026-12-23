@@ -75,7 +75,7 @@ function planeBodyOn(x) {   // its origin at x: { y, pitch }
 function planeHaulFrame() {
       const t = state.planeTrip; if (!t) return;
       const T = planeTrailer(), v = planeTripV(), vm = v && vehicleMeshes[v.id];
-      if (vm && t.prop && vm.userData.prop && state.riding !== v.id) vm.userData.prop.rotation.x = Math.PI / 2 * t.prop;
+      if (vm && vm.userData.prop && state.riding !== v.id && (t.prop || t.propA !== undefined)) vm.userData.prop.rotation.x = t.propA || 0;
       if (!T || !T.m || !T.m.userData.rack_L1) return;
       const u = T.m.userData;
       if (t.body === 'trailer' && vm) {
@@ -183,12 +183,17 @@ async function planeWingTie(n, on) {
       }
       return true;
     }
-// The propeller stood upright (1) or level again (0): beside the wings there is no room for it across
+// The propeller stood upright (1) or level again (0): beside the wings there is no room for it across. Its blades lie along its own y (level at a
+// quarter turn: js/buildmodels.js). He takes the blade that points up, or the one on his side when it is level, and stands on that side. Level all the way up the ramp:
+// upright its tip is 14 cm over the wheels' ground, lower than the ramp in front of them; and the rope runs where the lower blade would stand
 async function planeProp(to) {
-      const t = planeTripNow(), v = planeTripV(), root = planeRoot(v), from = t.prop || 0; if (from === to) return true;
-      const tip = () => { const a = Math.PI / 2 * (t.prop || 0); return planePoint(root, 1.86, 1.02 + 0.45 * Math.sin(a), -0.45 * Math.cos(a)); };
-      planeCrane.hand = 'r'; const ok = await planeWorkAt(planeSpot(root, 2.18, -0.42), tip, 1500, to ? 'Propeller upright.' : 'Propeller level again.', false, k => { t.prop = from + (to - from) * planeEase(k); });
-      planeHaulGaps.push(['prop', planeCrane.gap && +planeCrane.gap.toFixed(3)]); planeSaved({}); return ok;
+      const t = planeTripNow(), root = planeRoot(planeTripV()), prop = root.userData.prop; if ((t.prop || 0) === to) return true;
+      const a0 = t.propA ?? (t.prop ? 0 : prop.rotation.x), c = Math.cos(a0), n = Math.sin(a0), wrap = q => Math.atan2(Math.sin(q), Math.cos(q)), s = Math.abs(c) > 0.05 ? Math.sign(c) : -Math.sign(n) || 1;   // (s: which of the two blades)
+      const side = to && s * n > 0.05 ? 1 : -1, d = wrap((to ? (s > 0 ? 0 : Math.PI) : -s * Math.PI / 2) - a0), grip = () => { prop.updateWorldMatrix(true, false); return prop.localToWorld(new THREE.Vector3(0, s * 0.42, 0)); };
+      const climb = planeBodyHall() === 'trailer' && !planeHaulNow.deck; if (climb && !(await planeDeckUp('L', 2.75, [planeTSpot(2.75, -0.5)]))) return false;
+      t.propA = a0; planeCrane.hand = 'r';
+      const ok = await planeWorkAt(planeSpot(root, 2.18, side * 0.42), grip, 1500, to ? 'Propeller upright.' : 'Propeller level again.', false, k => { t.propA = prop.rotation.x = a0 + d * planeEase(k); });
+      planeHaulGaps.push(['prop', planeCrane.gap && +planeCrane.gap.toFixed(3)]); if (ok) { t.prop = to; if (!to) delete t.propA; } planeSaved({}); if (climb) await planeDeckDown('L', 2.75, [planeTSpot(2.75, -0.5)]); return ok;
     }
 // The winch's hook from the headboard to the airplane, on foot over the deck and down the ramp, or home again
 async function planeHook(on) {
@@ -210,7 +215,8 @@ async function planeHook(on) {
       }
       // (up on the deck the hook is an arm's length from the winch)
       if (!(await planeDeckUp('L', 2.75, [planeTSpot(2.75, -0.5)]))) return false;
-      await planeTWork(1.95, -0.55, on ? atHome : atBody, 900, on ? 'Hook out again.' : 'Hook off. The straps have it.', true); t.hook = on ? 'body' : null; planeSaved({});
+      if (on) await planeProp(0);
+      await planeTWork(1.95, -0.55, on ? atHome : atBody, 900, on ? 'Hook out again.' : 'Hook off. The straps have it.', true); t.hook = on ? 'body' : null; planeSaved({}); if (!on) await planeProp(1);
       return planeDeckDown('L', 2.75, [planeTSpot(2.75, -0.5)]);
     }
 // The winch pulls the body up the ramp onto the deck (up), or lets it down
@@ -366,7 +372,6 @@ function planeHaulStep(to) {
         if (!how.ramp) return step('ramp-down', () => planeRamp(1));
         const p = planeTSpot(PLANE_HAUL.start, 0);
         if (Math.hypot(v.x - p.x, v.z - p.z) > 0.12) return step('push-out', async () => (await pushPlane(v, p, 'Pushing his airplane out of the hangar', [planeTrailer().v.id])) !== false);
-        if (t.prop !== 1) return step('prop-up', () => planeProp(1));
         if (t.hook !== 'body') return step('hook-on', () => planeHook(true));
         return step('winch-up', () => planeWinch(true));
       }
@@ -377,6 +382,7 @@ function planeHaulStep(to) {
         if (!how.straps.tail && how.ramp) return step('tail-on', () => planeTailTie(true));
         if (!(tied('L') && tied('R'))) return step('wheels-on', async () => (await planeWheelTie('L', true)) && planeWheelTie('R', true));
         if (t.hook === 'body') return step('hook-off', () => planeHook(false));
+        if (t.prop !== 1) return step('prop-up', () => planeProp(1));
         if (how.ramp) return step('ramp-up', () => planeRamp(0));
       }
       if (!there) {
@@ -396,6 +402,7 @@ function planeHaulStep(to) {
       if (!on('line')) return go('line', 'Out of the hangar again, to let her down.');
       if (!how.ramp) return step('ramp-down', () => planeRamp(1));
       if (how.straps.tail) return step('tail-off', () => planeTailTie(false));
+      if (t.prop) return step('prop-level', () => planeProp(0));
       if (t.hook !== 'body') return step('hook-on', () => planeHook(true));
       if (tied('L') || tied('R') || how.chocks.L || how.chocks.R) return step('wheels-off', async () => (await planeWheelTie('L', false)) && planeWheelTie('R', false));
       return step('winch-down', () => planeWinch(false));

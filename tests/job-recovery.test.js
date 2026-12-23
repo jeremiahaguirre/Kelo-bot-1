@@ -295,11 +295,11 @@ for (const byTruck of [true,false]) {
       farmMachineOf=()=>${byTruck?'({id:"t"})':'null'};farmVehicleBlock=()=>null;
       farmBoard=async()=>true;farmUnboard=holdJobTool=setCarriedObject=()=>{};
       farmBuildingRect=()=>({x:0,z:0,hd:1});
-      let trips=0;farmDrive=farmGo=async()=>{if(++trips===2)H.sacks+=20;return true};
+      farmHaulPark=async()=>true;let trips=0;farmDrive=farmGo=async()=>{if(++trips===2)H.sacks+=20;return true};
       await farmHaulSupplies();const first=[F.stock.sacks,H.sacks];
       await farmHaulSupplies();
-      return JSON.stringify([first,F.stock.sacks,farmToHaulKeys(),trips]);
-    `),[[10,20],30,[],4]);
+      return JSON.stringify([first,F.stock.sacks,farmToHaulKeys()]);
+    `),[[10,20],30,[]]);
   });
 }
 

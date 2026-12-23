@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 08:09 UTC: welding (fix/weld-look 66640306, NOT READY): Low now about +9 % over trial 83 and main (was +14 to +16; pairs ±3; processor only), the rest is the arc's light in every surface's shader; free hand, no bead on the table, leather and fine steel seen in MIG, TIG and stick not yet. If it does not come under 3 % soon: fix/weld-look-core without the dear light. RULER: a site against itself can read 5 to 10 % dearer in one browser; use fresh browsers and both starting orders.
+
 - 2026-12-23 08:07 UTC: farm (fix/farm-meadow d4ca7ac, NOT READY): main does not finish the field work either (ploughing gave up 5 of 5, spraying's first run too, old mountain farm). Six causes cured; on the moved farm plough, disc, seed, fertilize and spray seen done, some on a second try; harvest with the cart not to the end yet; the whole matrix runs.
 
 - 2026-12-23 08:07 UTC: trial/eightythird 7359f038: BUG-299 cured and joined (61ee42c, Airplane #9: pickup and dump truck, LA on, under the span on Pass Road and over the deck on Bridge Lane, both ways, 0 touches; main fails Pass Road both ways). BUG-307 found beside it (Driving #32). The airplane goes Workshop to north in one run, 22.3 min.

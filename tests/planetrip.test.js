@@ -64,3 +64,12 @@ it('what he has put down is listed where it stands before the map of things in a
   const again = new Function('THREE', 'solid', 'solidLookAll', 'vsMap', 'VS_TILE', 'vsKey', `${run('String(planeMapAgain)')}; return planeMapAgain;`)({ Box3: class { setFromObject() { seen.push('box'); return { min: { x: 0, z: 0 }, max: { x: 0, z: 0 } }; } } }, { recs: new Map([[piece, {}]]) }, o => { assert.equal(o, piece); seen.push('listed'); }, { tiles: new Map([['0,0', {}]]), ask: { unshift() { seen.push('asked'); } } }, 8, (i, j) => `${i},${j}`);
   again(w); assert.deepEqual(seen, ['placed', 'listed', 'box', 'asked']);
 });
+it('the propeller, however a flight left it, is set upright from the side its blade is on, and on the deck he goes there straight', async () => {
+  for (const [a, side] of [[0.8, 1], [-0.8, -1], [2.3, -1], [-2.3, 1]]) {
+    const prop = { rotation: { x: a } }, trip = {}, walks = [], spots = [];
+    const go = new Function('THREE', 'planeTripNow', 'planeRoot', 'planeTripV', 'PLANE_HAUL', 'state', 'planeBodyHall', 'planeHaulNow', 'planeCrane', 'planeWorkAt', 'planeSpot', 'planeWalk', 'planeHaulGaps', 'planeEase', 'planeSaved', 'planeDeckUp', 'planeDeckDown', `${run('String(planeProp)')}; return planeProp;`)(
+      THREE, () => trip, () => ({ userData: { prop }, worldToLocal: v => v }), () => null, get('PLANE_HAUL'), { botPos: { x: 2.7, z: -0.5 } }, () => 'trailer', { deck: {} }, {}, async (spot, grip, ms, say, low, during) => { spots.push(spot); during(1); return true; }, (r, x, z) => ({ x, z }), async L => { walks.push(...L); }, [], k => k, () => {}, null, null);
+    assert.equal(await go(1), true); assert.equal(trip.prop, 1); assert.deepEqual(walks, spots); assert.equal(Math.sign(spots[0].z), side, `blade at ${a}`);
+    const up = Math.cos(prop.rotation.x) > 0 ? 1 : -1; assert.ok(Math.abs(Math.sin(prop.rotation.x) * up * side - Math.sin(get('PLANE_HAUL.lean'))) < 1e-6, 'it leans to his side');
+  }
+});

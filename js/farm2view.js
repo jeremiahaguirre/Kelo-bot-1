@@ -188,9 +188,11 @@ function farm2BuildFences() {
 // The wire is in the list of what his walks are planned round, all of it: he only knows the drawn things about 30 units round him
 // (js/solid.js), and along the pasture's hundred metres he forgot one end on his way to the other and walked up and down for ever.
 // On foot only, as with those
-const farm2FenceBoxes = [];
+const farm2FenceBoxes = [], farm2FenceSeen = { list: null, n: 0, has: null, k: 0 };
 function farm2FenceSolidFrame() {
-      const want = farm2FenceBoxes.length && farm2V.fences && farm2V.fences.parent && !state.riding && !(typeof laIsAway === 'function' && laIsAway()), first = worldObstacles.find(o => o.farmFence);
+      // (the list is only read through again when it is another one or longer or shorter, or once in 60 frames: all of it in every frame took 0.07 ms)
+      const L = farm2FenceSeen; if (L.list !== worldObstacles || L.n !== worldObstacles.length || ++L.k > 60) { L.list = worldObstacles; L.n = worldObstacles.length; L.k = 0; L.has = worldObstacles.find(o => o.farmFence); }
+      const want = farm2FenceBoxes.length && farm2V.fences && farm2V.fences.parent && !state.riding && !(typeof laIsAway === 'function' && laIsAway()), first = L.has;
       if (want ? first === farm2FenceBoxes[0] : !first) return;
       worldObstacles = worldObstacles.filter(o => !o.farmFence); if (want) worldObstacles.push(...farm2FenceBoxes);
       obstacleVersion++;

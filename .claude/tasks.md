@@ -464,6 +464,18 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-367 (Play check #5, live too) collectPrint gives false after 11 minutes of game time.
 - [ ] BUG-368 (Play check #5; BLOCKS part 1, main has it right) Winter: "cannot reach the shovel"; he stands at (-8.3,-10.1), drawn solid cells at (-8.4 to -8.6, -10.4 to -10.6).
 - [ ] BUG-369 (Machine looks #10, live too, cured on fix/machine-looks6) The LOM printer's paper block was drawn a metre wide while he broke it up, he stood in it; the annealer's and furnace's readings hung on two rods from the ceiling.
+- [ ] BUG-370 (Play check #5, main) "cannot reach the snow blower", one run; Solid world #10 reached it 10 of 10 times: not reproduced.
+- [ ] BUG-371 (Play check #4, live too) Harvest gives up after 25 to 37 s: "reaching the header", at (380,-90).
+- [ ] BUG-372 (Play check #5; cured on the trial, 83f5c2b0) The big builds' haul: he gave up when the next pallet's place was in the picture.
+- [ ] BUG-373 (Play check #4, live too) Plant and till: the field gets done, then "returning the implement" fails at (335,-137): crosswise at the tool's place, he leaves and is wedged between the tools and the ditch (js/farm.js farmAtCoupling).
+- [ ] BUG-374 (Farm #10; trial only, cured there, 0b8ab916) The farm's shut gate was not opened, vehicles pushed at it or went through the wire.
+- [ ] BUG-375 (Skins #11; cured on fix/skins3) Through his eyes in the pickup some skins show a hand without its forearm (js/eyecam.js).
+- [ ] BUG-376 (Faster start #1; trial only) Some town models arrive just after the start's showing (High about 0.1 s after it begins; Low 6 to 8 models in two of three sets); cure on fix/faster-start, part 2.
+- [ ] BUG-377 (Farm #10, live too) A machine stands 12 to 31 s now and then while a turn is searched that isn't there (js/rigplan.js).
+- [ ] BUG-378 (Driving #36; trial only, cured there, 73e6eb32) The bulldozer didn't come home: the second try for a turn came only when the first had failed within 12 ms.
+- [ ] BUG-379 (Solid world #10; trial only, cured there, 9c2e1ef7) At the west farm he stood in the cattle hauler's way at the gate he had opened. Still: the rig 28.5 s in lane and fence at the farm's OLD mountain place (main 186.9 s).
+- [ ] BUG-380 (Play check #4, live too) A farm tool set down crosswise jumps into its place (trial 4.4 u and 91 degrees, main 9.5 u and 83).
+- [ ] BUG-381 (Play check #6; trial only, BLOCKS part 1) The snowmobile sticks 1.3 u out of its yard bay (30.8,-5.4); main rides to (-170,-165) in 35 s.
 - [ ] BUG-234 [seen, Skins B #1, on fix/skins and fix/skins-b only] skinlib bury() leaves a fully buried object in the file ("o.017"), and keloSkinPutOn then throws (js/kelo-model.js:348). Owner: Skins #5. CURED on fix/skins with a test (Skins #5).
 
 **On branches, not on main (fix before their merge)**

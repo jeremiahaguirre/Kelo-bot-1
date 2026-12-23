@@ -161,10 +161,11 @@ function roundPointTexture() {
     }
 
 // Solid things cast shadows; tiny ones (and glass, labels, effects) don't bother
-function updateShadowCasters() {
+// (`only`: the parts about to be joined; a whole look round the world for each of 38 joins cost 47 ms at the start)
+function updateShadowCasters(only = null) {
       if (!scene) return;
       const min = graphics().castMin;
-      scene.traverse(o => {
+      (only && only.isObject3D ? only : scene).traverse(o => {
         if (!o.isMesh || shadowCastersChecked.has(o)) return;
         shadowCastersChecked.add(o);
         // (castLocked: the builder already chose its shadows, e.g. ground and far trees that cast on High only)

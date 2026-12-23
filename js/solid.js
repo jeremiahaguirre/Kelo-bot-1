@@ -308,15 +308,21 @@ function solidFree() {
 // Outdoors: what he walks up to is itself a solid thing (his bed, a wall, a machine): beside it is there. How near counts, for
 // js/scene.js arrivalRadius: the nearest spot he can stand on, and an arm's length (the planner's squares are 0.75 wide)
 function solidArrival(target) {
-      const N = solid.near, now = performance.now();
-      if (N && N.x === target.x && N.z === target.z && now - N.at < 2000) return N.r;
-      let r = 0;
-      if (solid.pass > 1 && !window.KELO_SOLID_OFF && !(indoorTrip.active && indoorTrip.pos) && !state.riding && Math.hypot(target.x - state.botPos.x, target.z - state.botPos.z) < 8) {
-        const y = keloFloorAt(target.x, target.z), list = solidAround(target.x, target.z, y, 2.4), free = (x, z) => solidRoom(list, x, z, y, SOLID.R).d >= SOLID.R && !solidWithin(list, x, z, y);
-        if (!free(target.x, target.z)) for (let d = 0.2; d <= 2 && !r; d += 0.2) for (let k = 0; k < 12 && !r; k++) if (free(target.x + Math.cos(k * Math.PI / 6) * d, target.z + Math.sin(k * Math.PI / 6) * d)) r = d + 0.7;
+      const now = performance.now(), here = Math.hypot(target.x - state.botPos.x, target.z - state.botPos.z);
+      let N = solid.near;
+      if (!N || N.x !== target.x || N.z !== target.z || now - N.at >= 2000) {
+        let r = 0;
+        if (solid.pass > 1 && !window.KELO_SOLID_OFF && !(indoorTrip.active && indoorTrip.pos) && !state.riding && here < 8) {
+          const y = keloFloorAt(target.x, target.z), list = solidAround(target.x, target.z, y, 2.4), free = (x, z) => solidRoom(list, x, z, y, SOLID.R).d >= SOLID.R && !solidWithin(list, x, z, y);
+          if (!free(target.x, target.z)) for (let d = 0.2; d <= 2 && !r; d += 0.2) for (let k = 0; k < 12 && !r; k++) if (free(target.x + Math.cos(k * Math.PI / 6) * d, target.z + Math.sin(k * Math.PI / 6) * d)) r = d;
+        }
+        const same = N && N.x === target.x && N.z === target.z;
+        N = solid.near = { x: target.x, z: target.z, at: now, r, best: same ? N.best : here, since: same ? N.since : now };
       }
-      solid.near = { x: target.x, z: target.z, at: now, r };
-      return r;
+      // (the arm's length only once he gets no nearer, or on the last piece of a way that does not lead all the way there, as to his bed:
+      // stopped 0.9 u from the wheel he was to kneel at, the tow was given up)
+      if (here < N.best - 0.05) { N.best = here; N.since = now; }
+      return N.r ? N.r + (typeof currentPathPartial !== 'undefined' && currentPathPartial && currentPath.length <= 1 ? 1 : now - N.since > 350 ? 0.7 : 0.1) : 0;
     }
 // Once a frame, js/scene.js: keloGroup stands where this frame wants him. Moves him (and his place in the state) to where he may stand.
 function solidFrame() {

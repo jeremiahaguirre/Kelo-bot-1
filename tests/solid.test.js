@@ -68,7 +68,8 @@ async function walk(w, secs) {
 }
 test('his bed: beside it is there, an open spot is not reached from afar', () => {
   const w = world('this.solidArrival = solidArrival;'); w.add(2, 1, 2, 0, 3); w.look(); w.tick(3000);
-  const r = w.ctx.solidArrival({ x: 0, z: 2.6 }); assert.ok(r > 0.9 && r < 1.8, String(r));
+  const near = w.ctx.solidArrival({ x: 0, z: 2.6 }); w.tick(500); const r = w.ctx.solidArrival({ x: 0, z: 2.6 });
+  assert.ok(near < r - 0.5, 'not an arm early while he still gets nearer: ' + near); assert.ok(r > 0.9 && r < 1.8, String(r));
   assert.strictEqual(w.ctx.solidArrival({ x: 0, z: 1 }), 0);
 });
 test('indoors his way goes round a drawn thing nobody listed', async () => {

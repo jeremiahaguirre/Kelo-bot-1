@@ -2353,7 +2353,12 @@ async function farmLandStep(key) {
           const P = farmLanePoints();
           for (let s = 1 + Math.floor(L.lane * 4); s <= 4; s++) {
             const f = s / 4, idx = Math.min(P.length - 1, Math.round(f * (P.length - 1)));
-            if (k <= 1 || s % k === 0 || s === 4) { if (!(await farmDrive(truck, { x: P[idx][0], z: P[idx][1] + 3 })) || !(await farmDrive(g, { x: P[idx][0], z: P[idx][1] }, 0.6))) return farmRouteWait('reaching the lane'); }
+            if (k <= 1 || s % k === 0 || s === 4) { 
+              // (the last stretch ends at the gate: on through it, the truck to one side in the yard, the grader behind it. The spots were in the
+              // fence and by its post, one on top of the other, and the lane was never finished, 2026-12-23)
+              const last = S.id !== 'west' && idx === P.length - 1, at = last ? farmWorld(9, FARM_GATE_DM) : { x: P[idx][0], z: P[idx][1] }, by = last ? farmWorld(20, FARM_GATE_DM + 9) : { x: at.x, z: at.z + 3 };
+              if (!(await farmDrive(truck, by)) || !(await farmDrive(g, at, 0.6))) return farmRouteWait('reaching the lane');
+            }
             await farmTimedWork(L, 'lane' + s, jobMinutesMs(5 + farmLaneLength() / FARM_U / 80));
             L.lane = f;
             farmRefreshGround(); farmBuildLane();

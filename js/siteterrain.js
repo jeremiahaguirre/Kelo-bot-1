@@ -48,6 +48,13 @@ function siteHillRise(d) {
       return (T.footDepth - 6) * T.footGrade + Math.min(70, Math.pow(d - T.footDepth, 1.18) * T.mountainK);
     }
 
+// Behind the east meadow, where his farm goes, the north foothills start a little further back: `dN` units in from their foot, there. The farm's
+// north quarter lay 13 u deep in the hillside, 44,000 m3 of earth to cut that went nowhere (BUG-286); 300 units in the hills are as they were
+function siteMeadowFoot(x, dN) {
+      const M = SITE.terrain.meadowFoot, k = dN > 0 && dN < M.over ? siteSmooth((x - M.minX) / M.ease) * (1 - siteSmooth((x - M.maxX) / M.ease)) * M.back : 0;
+      return k ? Math.max(0, dN - k) * M.over / (M.over - k) : dN;
+    }
+
 // The ground before anything is built or dug: valley floor, foothills, mountains and the lake bed
 function siteNaturalHeight(x, z) {
       const T = SITE.terrain, L = SITE.lake, R = SITE.runway;
@@ -59,7 +66,7 @@ function siteNaturalHeight(x, z) {
       // Foothills: west, north and east. North of the north yard the runway's gap keeps them low
       // (hills capped at about 4 m within 170 units of its centre line, easing to full height by 420)
       const dW = T.westFoot - x, dN = T.northFoot - z, dE = x - T.eastFoot;
-      let hN = siteHillRise(dN);
+      let hN = siteHillRise(siteMeadowFoot(x, dN));
       const approachEnd = R.maxZ - R.metres.length * SITE.unitsPerMetre - R.approach;
       const gapAcross = siteSmooth((Math.abs(x - R.centerX) - 170) / 250);
       const gapAlong = siteSmooth((approachEnd - z) / 120);   // past the approach the mountains close in

@@ -75,7 +75,7 @@ const W = +(process.env.W || 1280), H = +(process.env.H || 720), AT = (process.e
   const until = at => page.evaluate(async at => { for (let i = 0; i < 1500 && __u < at; i++) await __step(); return __u; }, at);
   const view = v => page.evaluate(async v => {
     window.__hold = null;
-    if (v === 'eyes') eyeCamStart(); else if (v === 'follow') { state.cameraMode = 'follow'; } else { state.cameraMode = 'explore'; }
+    if (v === 'eyes') eyeCamStart(); else if (v === 'follow') { state.cameraMode = 'follow'; state.isPracticing = true; } else { state.cameraMode = 'explore'; }
     window.__nodraw = true; for (let i = 0; i < 45; i++) await __step(); window.__own = ['explore', 'side', 'open', 'torch', 'beside'].includes(v) ? v : null; }, v);
   const shot = (name, own) => page.evaluate(async ([own, NC]) => {
     const cam = camera, keep = [cam.position.clone(), cam.quaternion.clone(), cam.fov];

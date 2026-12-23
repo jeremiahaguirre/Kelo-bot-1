@@ -848,7 +848,13 @@ function fcamFadeEnd(o, f) {
 const _fcamHand = [new THREE.Vector3(), new THREE.Vector3()];
 function fcamHands() {
   if (typeof state === 'undefined' || state.isWalking || state.riding || !state.isPracticing && !state.isBusy || typeof keloLeftHand === 'undefined' || !keloLeftHand || !keloRightHand) return [];
-  return [keloRightHand, keloLeftHand].map((h, i) => [0, 0.35, 0, h.getWorldPosition(_fcamHand[i])]);
+  // (and 20 cm outside each, seen from the lens: a post right beside them covers his forearm and cuts the picture in two)
+  const P = fcamView.p, out = [];
+  [keloRightHand, keloLeftHand].forEach((h, i) => {
+    const w = h.getWorldPosition(_fcamHand[i]), m = keloGroup.position, x = w.x - P.x, z = w.z - P.z, L = Math.hypot(x, z) || 1, s = (z * (w.x - m.x) - x * (w.z - m.z)) >= 0 ? 0.32 : -0.32;
+    out.push([0, 0.35, 0, w], [0, 0.35, 0, { x: w.x + z / L * s, y: w.y, z: w.z - x / L * s }]);
+  });
+  return out;
 }
 function fcamFadeStep(T, dt) {
   const now = performance.now();

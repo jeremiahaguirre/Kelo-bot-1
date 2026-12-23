@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 08:56 UTC: trial/eightythird 226c20d1: THE TOUCH COUNT WITH LA UNLOCKED on foot (Solid world #6, checker 410a7ab1e8, main 58f2e90c against the trial): he in things 96.0 to 0.4 s (railway 17.1/0, town1 5.9/0, town2 8.4/0, north 5.3/0, quarry 58.2/0, built1 0.8/0, built3 0.3/0.4), vehicles 0/0 (walks), not reached main 3, trial 1: the shoreline place stands 1 m deep in the new shore's lake, its place gets moved. Two pockets at the aggregate plant ((196,-68) the heap, (134,-12) the bunker) held him for good, NEW in the trial: cured and joined (fee8a10). House to train to LA and back works, one run. Full gates and the whole count run on 11b092ad.
+
 - 2026-12-23 08:44 UTC: the 54 vehicle trips with LA UNLOCKED (Driving #32, one run each): main 54cfb98c 23 of 54, trial 330a140d with BUG-299's cure 37 of 54; vehicles in things 275.8 to 14.0 s, he 12.4 to 7.6 s, 0 page errors. Two that main finishes and the trial does not BLOCK the update: mixer home (held at (112.9, -14.9)), heavy wrecker to (104,-110). BUG-307 not ready; BUG-277 and 287 cured on fix/solid-vehicles2, not joined.
 
 - 2026-12-23 08:42 UTC: trial/eightythird 11b092ad: "he gets to the place he set off for before the next idea of his own" joined (c0bda44d; only his own timer waits, Nudge him, notes, rain and needs do not). Play check #2 done, #3 runs (fix/play-check2 on the trial): plays with LA unlocked, then BUG-306, 312, 313, 315, 316.

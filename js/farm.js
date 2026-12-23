@@ -173,11 +173,21 @@ async function farmBoard(v) {
       if (typeof keloMotion !== 'undefined' && keloMotion) keloMotion.heading = state.botRotY;
       return true;
     }
+// What hangs on a machine stands there with it from the moment he gets out, for his way on foot too (js/solid.js counts a thing as standing only after it
+// has not moved for 8 s, a vehicle at once: his way from the combine led straight through its header, and he brushed it before he went round)
+function farmToolStands(v) {
+      const F = state.farm, key = F && F.hitch && F.hitch.vid === v.id ? F.hitch.impl : F && F.headerOn && v === farmMachineOf('combine') ? 'header' : null, m = key && farmImplMeshes[key];
+      if (!m || typeof solidYard === 'undefined' || typeof solidLookAll !== 'function') return;
+      m.updateMatrixWorld(true);
+      m.traverse(o => { if (!solid.recs.has(o) || o.isInstancedMesh) return; solidLookAll(o); const K = solid.recs.get(o); if (K) K.list.forEach(r => solidYard.known.add(r)); });
+      solidYard.from = null; solidYard.job = null;
+    }
 async function farmUnboard(v) {
       if (!v || state.riding !== v.id) return;
       v.x = Math.round(state.botPos.x * 100) / 100; v.z = Math.round(state.botPos.z * 100) / 100; v.rotY = state.botRotY - Math.PI / 2;   // (to the centimetre: to 10 it moved by itself as he got out)
       state.riding = null; state.ridingSpeed = 1; state.ridingMode = null;
       if (typeof renderVehicles3D === 'function') renderVehicles3D();
+      farmToolStands(v);
       // (climbs out beside the door along the climb, js/vehicles.js vehClimbOut: not set there at once)
       if (typeof vehClimbOut === 'function') await vehClimbOut(v); else state.botPos = boardingSpot(v);
       state.targetPos = { ...state.botPos };

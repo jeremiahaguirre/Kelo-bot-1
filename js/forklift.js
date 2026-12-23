@@ -215,9 +215,11 @@ function palletModel(what, opts = {}) {
         sk.scale.setScalar(1 / FORKLIFT_SCALE);   // (its callers scale it by FORKLIFT_SCALE: it is drawn real size)
         w.add(sk);
         w.userData.skid = sk;
+        w.userData.flPallet = true;
         return w;
       }
       const g = group(), P = FL_PALLET, D = FL_PALLET_DECK, geo = flPalletGeos();
+      g.userData.flPallet = true;   // (js/liftsolid.js)
       // (five deck boards along it, then three rows across: its three blocks, the board over them and the one under them)
       for (let i = 0; i < 5; i++) g.add(at(mesh(geo.board, 0xc89b62), 0, D - P.board / 2, (i - 2) * (P.w - 0.15) / 4));
       [-1, 0, 1].forEach(s => g.add(at(mesh(geo.row, 0xa47f55), s * (P.l - P.block) / 2, 0, 0)));
@@ -388,10 +390,12 @@ function forkliftChargeTick() {
 // --- Jobs -------------------------------------------------------------------------------------------
 let forkliftBusy = false;
 
-async function forkliftAnim(ms, fn) {
-      // (one slow frame moves it on by a tenth of a second at the most: js/scene.js keloClock)
-      const ran = keloClock();
+async function forkliftAnim(ms, fn, drive = null) {
+      // (one slow frame moves it on by a tenth of a second at the most: js/scene.js keloClock. A drive, { v, at(k) }, waits for
+      // what stands in its way, js/vehiclesolid.js; false when that does not go away)
+      const ran = drive && typeof vsClock === 'function' ? vsClock(drive.v, t => drive.at(ms > 0 ? Math.min(1, t / ms) : 1), typeof lsClockOpts === 'function' ? await lsClockOpts(drive.v, drive.own) : undefined) : keloClock();
       for (;;) {
+        if (ran.over && ran.over()) return false;
         const k = ms > 0 ? Math.min(1, ran() / ms) : 1;
         fn(k);
         if (k >= 1) return;
@@ -504,15 +508,17 @@ function flLoadCircles(at, ry) {
       return (d < 0.05 ? [0] : [-1, 0, 1]).map(k => ({ x: at.x + a.x * d * k, z: at.z + a.z * d * k, r, contents: true }));
     }
 async function flLegIn(site, from, pick, circles, hitFn = null) {
+      if (typeof lsTaking === 'function') lsTaking(pick);
       const f = flFwd(pick.ry), base = flPrep(circles), hit0 = hitFn || (q => forkliftPoseHit(q, base, false)), it = flLoadCircles(flLoadAt(pick), pick.ry);
       let leg = { fail: 'no way in' };
       for (const [d, solid] of [[FL_STRAIGHT_IN, true], [2.0, false], [0, false]]) {
         const pre = { x: pick.x - f.x * d, z: pick.z - f.z * d, ry: pick.ry }, hit = solid ? q => hit0(q) || flRectsHit(q, flEmptyRects(), it) : hit0;
+        if (hitFn) hit.floorY = hitFn.floorY;
         leg = await forkliftLeg(site, from, pre, [], false, hit);
         if (leg.fail || !d) { if (leg.fail) continue; return leg; }
         const ry = leg.poses[leg.poses.length - 1].ry, n = Math.round(d / 0.25), inn = [];
         for (let i = 1; i <= n; i++) inn.push({ x: pre.x + f.x * d * i / n, z: pre.z + f.z * d * i / n, ry });
-        const bad = inn.map(hit0).find(Boolean);
+        const drawn = typeof lsLeg === 'function' ? lsLeg(pre, pick, false, hitFn ? hitFn.floorY : null) : () => null, look = hit => inn.map(q => hit(q) || drawn(q)).find(Boolean), bad = look(hit0) && (typeof lsReady !== 'function' || !lsReady() || look(flTightly(hit0)));
         if (bad) { leg = { fail: bad }; continue; }
         return { poses: [...leg.poses, ...inn] };
       }
@@ -638,14 +644,16 @@ async function flStorePlan(site, v, from, to, pallet, what) {
       const base = flPrep(weldForkObstacles().filter(c => !(c.contents && Math.hypot(c.x - from.x, c.z - from.z) < 1.2)));
       const open = q => forkliftPoseHit(q, base, false), loaded = q => forkliftPoseHit(q, base, true);
       const straight = (a, b) => { const n = Math.max(1, Math.round(Math.hypot(b.x - a.x, b.z - a.z) / 0.25)), out = []; for (let i = 1; i <= n; i++) out.push({ x: a.x + (b.x - a.x) * i / n, z: a.z + (b.z - a.z) * i / n, ry: a.ry }); return out; };
-      const bad = (poses, hit) => { for (const q of poses) { const h = hit(q); if (h) return h; } return null; };
+      // (these short straights at a walking pace: with the narrow room to the sides and behind where the wide one is not there)
+      const fine = typeof lsReady === 'function' && lsReady(), far = fine ? 2.25 : 2.0;   // (the narrow room only where what is drawn is looked at too)
+      const all = (poses, hit) => { for (const q of poses) { const h = hit(q); if (h) return h; } return null; }, bad = (poses, hit) => all(poses, hit) && (fine ? all(poses, flTightly(hit)) : all(poses, hit));
       const backed = (p, d) => { const f = flFwd(p.ry); return { x: p.x - f.x * d, z: p.z - f.z * d, ry: p.ry }; };
-      const pick = flPoseForLoad(from, from.ry), off = backed(pick, 2.0);
+      const pick = flPoseForLoad(from, from.ry), off = backed(pick, from.dy ? far : 2.0);   // (off the racking: its load clear of the stack underneath before it comes down)
       const toPick = await flLegIn(site, start, pick, base, open);
       if (toPick.fail) return { fail: `to the pallet: ${toPick.fail}` };
       const out1 = [pick, ...straight(pick, off)], h1 = bad(out1, from.dy ? open : loaded);
       if (h1) return { fail: `backing off with the pallet: ${h1}` };
-      const drop = flPoseForLoad(to, to.ry), pre = backed(drop, 2.0);
+      const drop = flPoseForLoad(to, to.ry), pre = backed(drop, to.dy ? far : 2.0);
       const toPre = await forkliftLeg(site, off, pre, base, true);
       if (toPre.fail) return { fail: `with the pallet to its place: ${toPre.fail}` };
       const end = toPre.poses[toPre.poses.length - 1], inn = straight(end, { ...drop, ry: end.ry }), h2 = bad(inn, to.dy ? open : loaded);
@@ -672,6 +680,9 @@ async function flStorePlan(site, v, from, to, pallet, what) {
 // the hangar's away onto the racking when that has room; null when nothing can move
 function flStoreNext(what = null) {
       const rack = flRackState(), rec = flHangarRecord(), S = WORKSHOP_SITE;
+      // (one he had to leave on the way, forkliftRunPlan: first of all to a place of its own)
+      const left = ((state.workshop && state.workshop.pallets) || []).find(r => r && r.left && !r.floor && r !== rec && (!what || r.what === what) && Math.abs(Math.sin(2 * (r.ry || 0))) < 0.12), lo = left && forkliftPlacedPallets.find(o => o && o.parent === scene && Math.hypot(o.position.x - left.x, o.position.z - left.z) < 0.5), li = rack.indexOf(null);
+      if (lo && (li >= 0 || flHangarFree())) return { what: left.what, i: flHangarFree() ? -1 : li, rec: left, from: { key: 'left', x: left.x - S.x, z: left.z - S.z, ry: flHeading(left.ry || 0) * Math.PI / 2, dy: 0, y: wsGroup.position.y + WS_F1 }, to: flHangarFree() ? flHangarPlace() : flRackPlace(li), obj: lo, crate: left.crate, name: left.name };
       if (!rec) {
         if (!flHangarFree()) return null;
         const have = [0, 1].filter(i => rack[i] && flRackPallets[i] && flRackPallets[i].parent === scene && (!what || rack[i].what === what));
@@ -733,8 +744,10 @@ async function forkliftMovePallet(what = null) {
             if (to.dy) {
               rack[i] = { what: w, at: Date.now(), ...flCrateMark(next) }; flRackPallets[i] = obj;
               const k = forkliftPlacedPallets.indexOf(obj); if (k >= 0) forkliftPlacedPallets.splice(k, 1);
-            } else { rack[i] = null; flRackPallets[i] = null; Object.assign(rec, { store: true }, flCrateMark(next)); forkliftPlacedPallets.unshift(obj); }
+            } else { if (i >= 0) { rack[i] = null; flRackPallets[i] = null; } Object.assign(rec, { store: true }, flCrateMark(next)); if (!forkliftPlacedPallets.includes(obj)) forkliftPlacedPallets.unshift(obj); }
           };
+          // (left on the way: off the racking's books, it stands there; fetched first next time. It was in both, two after a reload)
+          plan.onLeft = rec => { const rack = flRackState(); if (from.dy) { rack[i] = null; flRackPallets[i] = null; } Object.assign(rec, { what: w, store: true, left: true }, flCrateMark(next)); if (!forkliftPlacedPallets.includes(obj)) forkliftPlacedPallets.unshift(obj); };
           if (to.dy) plan.legs.find(l => l.kind === 'lower').unrecorded = true;
           return plan;
         }, { what: `pallet of ${w}`, title: `Moving the pallet of ${w} with the forklift`.slice(0, 80), failSay: 'It stays where it is.' });
@@ -781,10 +794,18 @@ function forkliftCreepPoses(from, to) {
       }
       return out;
     }
+// Too far off the line's heading to steer in: first it turns about its front axle, as it does indoors, then in. The road's turning
+// planner looks at full lock in fixed steps and often had no plan that ends on the line, so it stood beside its pallet, across
+function flTurnIn(from, to) {
+      const d = Math.atan2(Math.sin(to.ry - from.ry), Math.cos(to.ry - from.ry)), n = Math.ceil(Math.abs(d) / 0.05), ax = flAxle(from);
+      if (!n) return null;
+      const turn = Array.from({ length: n + 1 }, (_, i) => flFromAxle(ax, from.ry + d * i / n)), last = turn[n], inn = forkliftCreepPoses({ ...last, ry: to.ry }, to);
+      return inn ? [...turn, ...inn.slice(1).map(p => ({ ...p, ry: p.ry + (last.ry - to.ry) }))] : null;
+    }
 // Drive it in at a walking pace with him in the seat. False, and it stays where it is, when it stands too far off
 // the line to steer in or another vehicle is in the way.
-async function forkliftCreepTo(v, to, speed = 1.1) {
-      const poses = forkliftCreepPoses({ x: state.botPos.x, z: state.botPos.z, ry: state.botRotY - Math.PI / 2 }, to);
+async function forkliftCreepTo(v, to, speed = 1.1, own = []) {   // (own: the pallet it goes in under)
+      const here = { x: state.botPos.x, z: state.botPos.z, ry: state.botRotY - Math.PI / 2 }, poses = forkliftCreepPoses(here, to) || flTurnIn(here, to);
       if (!poses || state.riding !== v.id) return false;
       const m = vehicleMeshes[v.id];
       if (m && typeof drvSize === 'function') {
@@ -793,10 +814,16 @@ async function forkliftCreepTo(v, to, speed = 1.1) {
         if (poses.some(p => pts.some(([a, b]) => { const h = p.ry + Math.PI / 2, x = p.x + Math.sin(h) * a + Math.cos(h) * b, z = p.z + Math.cos(h) * a - Math.sin(h) * b; return others.some(o => drvInBox(o, x, z, 0.15)); }))) return false;
       }
       const cum = [0];
-      for (let i = 1; i < poses.length; i++) cum.push(cum[i - 1] + Math.hypot(poses[i].x - poses[i - 1].x, poses[i].z - poses[i - 1].z));
+      for (let i = 1; i < poses.length; i++) cum.push(cum[i - 1] + Math.max(Math.hypot(poses[i].x - poses[i - 1].x, poses[i].z - poses[i - 1].z), Math.abs(poses[i].ry - poses[i - 1].ry) / FL_TURN_SPEED * speed));
       const len = cum[cum.length - 1], r0 = state.botRotY - Math.PI / 2;
       let i = 0;
-      await forkliftAnim(len / speed * 1500, k => {
+      const at = k => {
+        const s = len * k * k * (3 - 2 * k);
+        let j = 0; while (j < poses.length - 2 && cum[j + 1] < s) j++;
+        const a = poses[j], b = poses[j + 1], u = Math.max(0, Math.min(1, (s - cum[j]) / Math.max(1e-6, cum[j + 1] - cum[j])));
+        return { x: a.x + (b.x - a.x) * u, z: a.z + (b.z - a.z) * u, rotY: a.ry + (b.ry - a.ry) * u };
+      };
+      const went = await forkliftAnim(len / speed * 1500, k => {
         const s = len * k * k * (3 - 2 * k);   // (eased off the mark and to a stop)
         while (i < poses.length - 2 && cum[i + 1] < s) i++;
         const a = poses[i], b = poses[i + 1], u = Math.max(0, Math.min(1, (s - cum[i]) / Math.max(1e-6, cum[i + 1] - cum[i])));
@@ -805,9 +832,9 @@ async function forkliftCreepTo(v, to, speed = 1.1) {
         // (kept on the same turn of the circle as he had, so nothing eases round the long way)
         const ry = a.ry + (b.ry - a.ry) * u;
         state.botRotY = r0 + Math.atan2(Math.sin(ry - r0), Math.cos(ry - r0)) + Math.PI / 2;
-      });
+      }, { v, at, own });
       v.x = state.botPos.x; v.z = state.botPos.z; v.rotY = state.botRotY - Math.PI / 2;
-      return true;
+      return went !== false;
     }
 // From where it stands in the hangar, him in the seat, home to its charger by the indoor way (the road driver has no room to
 // turn by a pallet). He climbs out beside it there. False, and nothing has moved, when there is no clear way
@@ -887,7 +914,7 @@ async function forkliftFetchPoCrate(originLabel = 'Fetching a crate from the Pos
           const box = typeof poCrateGroup !== 'undefined' ? poCrateGroup : null;
           if (box) await flMastTo(v, () => ({ h: flEntryH(v, box), t: flLevelTilt(v) }), 300);
           const level = box ? flFollow(v, box) : () => {};
-          try { await forkliftCreepTo(v, { ...pick, ry: C.ry }); } finally { level(); }
+          try { await forkliftCreepTo(v, { ...pick, ry: C.ry }, 1.1, [box]); } finally { level(); }
           const off = Math.hypot(v.x - pick.x, v.z - pick.z), turn = Math.abs(Math.atan2(Math.sin((v.rotY || 0) - C.ry), Math.cos((v.rotY || 0) - C.ry)));
           if (off > 0.6 || turn > 0.2) {
             state.speechBubble = 'I couldn\'t line the forklift up with the crate on the pad. I\'ll try again later.';
@@ -1081,6 +1108,11 @@ function flAre(what) { return /[^s]s$/i.test(String(what || '').trim()) ? 'are' 
 // Jeremiah's margin rule (layout 1): no pose of the truck, its forks or its load comes within 0.31 m
 // (0.5 units) of a wall, door jamb, machine, rack or anything parked
 const FL_MARGIN = 0.5;              // a sub-assembly at least this heavy (a 38 lb go-kart engine, a 98 lb plane engine) comes on a pallet
+// Round walls and machines he keeps FL_MARGIN free. Where that leaves no way and what is drawn there has been looked at to the
+// face (js/liftsolid.js, LS_ROOM), FL_TIGHT will do: he creeps past, but touches nothing. Only while a pose is checked (flTightly)
+const FL_TIGHT = 0.12;
+let flMargin = FL_MARGIN;
+function flTightly(hit) { return q => { const m = flMargin; flMargin = FL_TIGHT; try { return hit(q); } finally { flMargin = m; } }; }
 
 function flFwd(ry) { return { x: Math.cos(ry), z: -Math.sin(ry) }; }
 function flSide(ry) { return { x: Math.sin(ry), z: Math.cos(ry) }; }
@@ -1211,7 +1243,7 @@ function flRectsHit(q, rects, list) {
         const dx = c.x - q.x, dz = c.z - q.z, u = dx * f.x + dz * f.z, v = dx * sd.x + dz * sd.z;
         for (const [u0, u1, hw] of rects) {
           const cu = Math.max(u0, Math.min(u1, u)), cv = Math.max(-hw, Math.min(hw, v));
-          if (Math.hypot(u - cu, v - cv) < c.r + FL_MARGIN - 1e-6) return `${c.contents ? (c.what || 'something parked') : 'a wall or a machine'} at (${c.x.toFixed(1)}, ${c.z.toFixed(1)})`;
+          if (Math.hypot(u - cu, v - cv) < c.r + flMargin - 1e-6) return `${c.contents ? (c.what || 'something parked') : 'a wall or a machine'} at (${c.x.toFixed(1)}, ${c.z.toFixed(1)})`;
         }
       }
       return null;
@@ -1223,7 +1255,7 @@ function forkliftPoseHit(q, circles, loaded) {
       if (loaded) rects.push(...flLoadedRects());
       const struck = flRectsHit(q, rects, circles.__near ? circles.__near(q) : circles);
       if (struck) return struck;
-      const M = FL_MARGIN, fc = flFloorCellsGet();
+      const M = flMargin, fc = flFloorCellsGet();
       const hwAll = Math.max(...rects.map(r => r[2])) + M, uLo = Math.min(...rects.map(r => r[0])) - M, uHi = Math.max(...rects.map(r => r[1])) + M;
       if (!flHullOnCells(fc, q.x, q.z, f, sd, uLo, uHi, hwAll)) for (const [r0, r1, rh] of rects) {
         const u0 = r0 - M, u1 = r1 + M, hw = rh + M;
@@ -1252,13 +1284,23 @@ const FL_SLICE_MS = 5;
 let flSliceAt = 0;
 async function flBreath() { await new Promise(r => setTimeout(r, 0)); flSliceAt = performance.now(); }
 async function forkliftLeg(site, from, to, circles, loaded, hitFn = null) {
+      const leg = await flLegTry(site, from, to, circles, loaded, hitFn, false);
+      if (!leg.fail || /square|grid/.test(leg.fail) || typeof lsReady !== 'function' || !lsReady()) return leg;
+      const close = await flLegTry(site, from, to, circles, loaded, hitFn, true);
+      return close;
+    }
+async function flLegTry(site, from, to, circles, loaded, hitFn, tight) {
       circles = flPrep(circles);
-      const hitAt = hitFn || (q => forkliftPoseHit(q, circles, loaded));
+      const hit1 = hitFn || (q => forkliftPoseHit(q, circles, loaded)), hitAt = tight ? hit1.tight || (hit1.tight = flTightly(hit1)) : hit1;
       const a0 = flAxle(from), a1 = flAxle(to), h0 = flHeading(from.ry), h1 = flHeading(to.ry);
       if (Math.abs(Math.atan2(Math.sin(from.ry - h0 * Math.PI / 2), Math.cos(from.ry - h0 * Math.PI / 2))) > 0.01 || Math.abs(Math.atan2(Math.sin(to.ry - h1 * Math.PI / 2), Math.cos(to.ry - h1 * Math.PI / 2))) > 0.01) return { fail: 'not square to the aisles' };
       const G = FL_GRID, i0 = Math.round(a0.x / G), j0 = Math.round(a0.z / G), i1 = Math.round(a1.x / G), j1 = Math.round(a1.z / G);
       if (Math.hypot(i0 * G - a0.x, j0 * G - a0.z) > 0.02 || Math.hypot(i1 * G - a1.x, j1 * G - a1.z) > 0.02) return { fail: 'not on the grid' };
       const pose = (i, j, ry) => flFromAxle({ x: i * G, z: j * G }, ry);
+      // (and what is drawn there, to a hand's breadth: js/liftsolid.js. By the leg's own ends, so not kept with the hit check)
+      const floorY = hitFn ? hitFn.floorY : null, solidOn = typeof lsLeg === 'function';
+      if (solidOn) await lsMake(from, to, floorY);
+      const drawn = solidOn ? lsLeg(from, to, loaded, floorY) : null, drawnAt = new Map(), drawnTurn = new Map();
       // (a state's key: i, j and the heading in one number)
       const key = (i, j, h) => ((i + 32768) * 65536 + (j + 32768)) * 4 + h;
       const unkey = k => { const h = k % 4, r = (k - h) / 4; return [Math.floor(r / 65536) - 32768, r % 65536 - 32768, h]; };
@@ -1268,7 +1310,9 @@ async function forkliftLeg(site, from, to, circles, loaded, hitFn = null) {
       const clear = (i, j, h) => {
         const k = key(i, j, h);
         if (!clearMemo.has(k)) clearMemo.set(k, !hitAt(pose(i, j, h * Math.PI / 2)));
-        return clearMemo.get(k);
+        if (!drawn || !clearMemo.get(k)) return clearMemo.get(k);
+        if (!drawnAt.has(k)) drawnAt.set(k, !drawn(pose(i, j, h * Math.PI / 2)));
+        return drawnAt.get(k);
       };
       // (the swing between heading s and s + 1: a left turn from s and a right turn from s + 1 sweep the same
       // poses, so it is checked once for both)
@@ -1280,11 +1324,17 @@ async function forkliftLeg(site, from, to, circles, loaded, hitFn = null) {
           for (let a = FL_TURN_STEP; a < Math.PI / 2 - 1e-6 && ok; a += FL_TURN_STEP) ok = !hitAt(pose(i, j, s * Math.PI / 2 + a));
           sweepMemo.set(k, ok);
         }
-        return sweepMemo.get(k);
+        if (!drawn || !sweepMemo.get(k)) return sweepMemo.get(k);
+        if (!drawnTurn.has(k)) {
+          let ok = true;
+          for (let a = FL_TURN_STEP; a < Math.PI / 2 - 1e-6 && ok; a += FL_TURN_STEP) ok = !drawn(pose(i, j, s * Math.PI / 2 + a));
+          drawnTurn.set(k, ok);
+        }
+        return drawnTurn.get(k);
       };
       const turnClear = (i, j, h, d) => sweepClear(i, j, d > 0 ? h : (h + 3) % 4) && clear(i, j, (h + d + 4) % 4);
-      if (!clear(i0, j0, h0)) return { fail: `where it stands: ${hitAt(from)}` };
-      if (!clear(i1, j1, h1)) return { fail: `at the end: ${hitAt(to)}` };
+      if (!clear(i0, j0, h0)) return { fail: `where it stands: ${hitAt(from) || drawn(from)}` };
+      if (!clear(i1, j1, h1)) return { fail: `at the end: ${hitAt(to) || drawn(to)}` };
       const step = G / FL_SPEED, back = step * 1.3, turnT = (Math.PI / 2) / FL_TURN_SPEED;
       const goal = key(i1, j1, h1);
       // (a binary heap on the estimated total time)
@@ -1358,8 +1408,11 @@ function forkliftBackOut(p, dist, circles, loaded, hitFn = null) {
       circles = flPrep(circles);
       const f = flFwd(p.ry), poses = [], n = Math.ceil(dist / 0.25);
       for (let i = 0; i <= n; i++) poses.push({ x: p.x - f.x * dist * i / n, z: p.z - f.z * dist * i / n, ry: p.ry });
-      for (const q of poses) { const hit = hitFn ? hitFn(q) : forkliftPoseHit(q, circles, loaded); if (hit) return { fail: hit, poses }; }
-      return { poses };
+      const drawn = typeof lsLeg === 'function' ? lsLeg(p, null, loaded, hitFn ? hitFn.floorY : null) : () => null;
+      const at = q => (hitFn ? hitFn(q) : forkliftPoseHit(q, circles, loaded)), way = hit => { for (const q of poses) { const h = hit(q) || drawn(q); if (h) return h; } return null; };
+      let fail = way(at);
+      if (fail && typeof lsReady === 'function' && lsReady()) fail = way(flTightly(at));
+      return fail ? { fail, poses } : { poses };
     }
 
 // Where the parts pallet is picked up: in parking bay 1 (where deliveries for the hangar are set down);
@@ -1444,7 +1497,36 @@ async function forkliftPartsPlan(site, v, p) {
     }
 
 // Drive a list of poses (the vehicle mesh on the Workshop's grid), Kelo-1 in the seat
+// Along the poses, past nothing: where the next bit is not free (js/liftsolid.js lsGate) it stands; what goes away again it waits
+// for, round what stays it plans anew from the last pose on the grid. false: no way on, and it stands where it stopped.
 async function forkliftDrivePoses(v, poses, outside = false, floorY = null, pace = 1) {
+      for (let tries = 0; ; tries++) {
+        const r = await flDriveAlong(v, poses, outside, floorY, pace);
+        if (!r) return true;
+        const by = lsWhat(r.hit);
+        state.speechBubble = `Forklift: ${by} is in the way. I look for a way round it.`;
+        if (tries >= 8) return false;
+        const way = await flWayRound(v, poses, r.i, r.here, floorY);
+        if (way) { poses = way; continue; }
+        await tripPause(2500);
+        poses = [r.here, ...poses.slice(r.i + 1)];
+      }
+    }
+async function flWayRound(v, poses, i, here, floorY) {
+      const S = WORKSHOP_SITE, G = FL_GRID, mesh = vehicleMeshes[v.id], loaded = Boolean(mesh.userData.load && mesh.userData.load.children.length), end = poses[poses.length - 1];
+      const square = p => Math.abs(Math.sin(2 * p.ry)) < 0.01, snap = p => { const q = flSnap(p, flHeading(p.ry) * Math.PI / 2); return { ...q, ry: p.ry + Math.atan2(Math.sin(q.ry - p.ry), Math.cos(q.ry - p.ry)) }; };
+      if (!square(end)) return null;
+      let j = i; while (j > 0 && !square(poses[j])) j--;
+      if (!square(poses[j])) return null;
+      wsContentsCache.t = -1e9;
+      const own = workshopTrip.flPallet, off = c => !own || Math.hypot(c.x - (own.position.x - S.x), c.z - (own.position.z - S.z)) > 0.3;
+      const base = wsObstacles(1).filter(off), world = flWorldPrep(flWorldObstacles(v)), hit = Number.isFinite(floorY) ? () => null : q => (workshopAreaAt(S.x + q.x, S.z + q.z) ? forkliftPoseHit(q, prep, loaded) : null), prep = flPrep(base);
+      if (Number.isFinite(floorY) || !world) return null;   // (upstairs: it waits)
+      const a = snap(poses[j]), b = snap(end), leg = await forkliftLeg(null, a, b, [], loaded, hit);
+      if (leg.fail) return null;
+      return [here, ...poses.slice(j, i + 1).reverse(), ...leg.poses.slice(1, -1), end];
+    }
+async function flDriveAlong(v, poses, outside, floorY, pace) {
       const mesh = vehicleMeshes[v.id], S = WORKSHOP_SITE;
       if (!mesh || poses.length < 2) return;
       // time per step: by distance, or by angle when it turns on the spot
@@ -1457,10 +1539,13 @@ async function forkliftDrivePoses(v, poses, outside = false, floorY = null, pace
       indoorTrip.pose = () => wsDrivePose();
       const route = typeof wsDoorRouteSet === 'function' ? wsDoorRouteSet(mesh, poses.map(p => ({ x: S.x + p.x, z: S.z + p.z }))) : null;
       if (route) await wsDoorDriveWait(route);
+      if (typeof lsMeasure === 'function') await lsMeasure(mesh);
+      const door = typeof wsDoorDriveGate === 'function' ? wsDoorDriveGate(mesh) : null, gate = typeof lsGate === 'function' ? lsGate(v, mesh, door, [workshopTrip.flPallet]) : door;
       let i = 0;
       await wsAnimate(total, k => {
         const now = k * total;
         while (i < t.length - 2 && t[i + 1] < now) i++;
+        while (i > 0 && t[i] > now) i--;   // (put back a step by the gate)
         const a = poses[i], b = poses[i + 1], u = Math.max(0, Math.min(1, (now - t[i]) / Math.max(1, t[i + 1] - t[i])));
         const d = Math.atan2(Math.sin(b.ry - a.ry), Math.cos(b.ry - a.ry));
         mesh.position.x = S.x + a.x + (b.x - a.x) * u;
@@ -1483,7 +1568,8 @@ async function forkliftDrivePoses(v, poses, outside = false, floorY = null, pace
         workshopTrip.forkliftPose = { x: workshopTrip.vehicleAt.x, z: workshopTrip.vehicleAt.z, ry: mesh.rotation.y };
         wsHoldVehicle(mesh);
         wsSeatKelo(mesh);
-      }, typeof wsDoorDriveGate === 'function' ? wsDoorDriveGate(mesh) : null).finally(() => { if (route) wsDoorRouteEnd(route); });
+      }, gate).finally(() => { if (route) wsDoorRouteEnd(route); });
+      return gate && gate.over && gate.over() ? { i, hit: gate.hit, here: { x: mesh.position.x - S.x, z: mesh.position.z - S.z, ry: mesh.rotation.y } } : null;
     }
 
 // The parts pallet for a sub-assembly, waiting in parking bay 1
@@ -1498,6 +1584,8 @@ async function forkliftCarryBuildParts(p, sub, planFn = forkliftPartsPlan, opts 
       if (typeof readyToOperate === 'function' && !readyToOperate(v.name, v)) return false;
       if (forkliftCharge(v) < 15) { state.speechBubble = opts.what ? `The forklift battery is low (${Math.round(forkliftCharge(v))}%), so the ${opts.what} ${flAre(opts.what) === 'are' ? 'wait' : 'waits'} until it has charged.` : 'The forklift battery is low, so I carry these by hand this time.'; return false; }
       const what = opts.what || `${String(sub.name || 'build').toLowerCase()} parts`;
+      const extra0 = FL_LOAD_EXTRA;
+      if (typeof lsTaking === 'function') lsTaking(null);
       forkliftBusy = true;
       try {
         const S = WORKSHOP_SITE, mesh = vehicleMeshes[v.id];
@@ -1527,6 +1615,7 @@ async function forkliftCarryBuildParts(p, sub, planFn = forkliftPartsPlan, opts 
         savePersistentBrainState();
         return Array.isArray(res) && res.length > 0 && res[res.length - 1] === true && res.every(r => r !== false);
       } finally {
+        FL_LOAD_EXTRA = extra0;
         forkliftBusy = false;
       }
     }
@@ -1623,10 +1712,10 @@ function flEaseFrom(poses, mesh) {
     }
 // The way in parted where its last straight begins (2 units or more from the end): [to there, from there]. With the load it
 // goes in to: as far as brings its middle where the forks carry it (never into the shanks)
-function flSplitIn(poses, load = null) {
+function flSplitIn(poses, load = null, least = 2) {
       const n = poses.length - 1, e = poses[n], f = flFwd(e.ry);
       let i = n, len = 0;
-      while (i > 0 && len < 2 - 1e-6) {
+      while (i > 0 && len < least - 1e-6) {
         const a = poses[i - 1], b = poses[i], u = (b.x - a.x) * f.x + (b.z - a.z) * f.z, w = Math.abs((b.x - a.x) * f.z - (b.z - a.z) * f.x);
         if (Math.abs(a.ry - e.ry) > 1e-6 || u <= 0 || w > 0.02) break;
         len += u; i--;
@@ -1663,7 +1752,15 @@ async function forkliftRunPlan(v, plan, p, what, say0) {
       const say = (...a) => say0(...a.map(t => flCarrierWords(what, t)));
       const pallet = flStagePallet(plan, what), mesh = vehicleMeshes[v.id], home = plan.floorY !== undefined ? plan.floorY : wsGroup.position.y + WS_F1;
       const mast = h => flMastTo(v, () => ({ h, t: h >= FL_CARRY_H ? 0.08 : h ? 0.03 : flLevelTilt(v) }), 300);
-      const drive = (poses, leg, pace) => forkliftDrivePoses(v, poses, leg.outside, leg.y, pace);
+      workshopTrip.flPallet = pallet;
+      // (no way on: he sets down what he carries, there, and the run ends)
+      const drive = async (poses, leg, pace) => {
+        if (await forkliftDrivePoses(v, poses, leg.outside, leg.y, pace) !== false) return;
+        const L = mesh.userData.load, at = L && L.children.includes(pallet) ? await flSetDown(v, pallet, mesh.position.y) : null;
+        if (at && !pallet.userData.own) { const list = (state.workshop.pallets = state.workshop.pallets || []), i = rec ? list.indexOf(rec) : -1; if (i >= 0) list.splice(i, 1); const now = { ...(rec || {}), what: (rec && rec.what) || what, x: at.x, z: at.z, ry: at.ry, at: Date.now(), ...(leg.floor ? { floor: leg.floor } : {}) }; if (plan.onLeft) plan.onLeft(now); list.unshift(now); rec = null; flPalletsTrim(list); }
+        v.x = mesh.position.x; v.z = mesh.position.z; v.rotY = mesh.rotation.y; savePersistentBrainState();
+        throw new Error('the forklift found no way on');
+      };
       let rec = null, high = false;
       v.plugged = false;
       forkliftChargerShow(v, plan.charger || forkliftChargerGroup);
@@ -1679,7 +1776,7 @@ async function forkliftRunPlan(v, plan, p, what, say0) {
           // (into a pallet, or over a beam with one: it stops short, sets the forks to the height, and creeps in)
           const raised = next.kind === 'lower' && Number.isFinite(next.y) && next.y - home > 0.1;
           if (leg.kind === 'drive' && (next.kind === 'lift' || raised)) {
-            const [far, near] = flSplitIn(leg.poses, next.kind === 'lift' ? pallet : null);
+            const [far, near] = flSplitIn(leg.poses, next.kind === 'lift' ? pallet : null, raised ? 2.5 : 2);   // (raised: clear of what stands under the beam)
             if (far.length > 1) await drive(far, leg);
             if (raised) await flMastTo(v, () => { const t = flLevelTilt(v); return { h: flMastForPoint(v, pallet, FL_ORIGIN, next.y + 0.12, t), t }; });
             else await flMastTo(v, () => ({ h: flEntryH(v, pallet), t: flLevelTilt(v) }), 300);
@@ -1841,6 +1938,7 @@ async function forkliftPalletPickPlan(site, v, spot, opts = {}) {
       const own = opts.pallet && opts.pallet.rotation && !(opts.pallet.userData || {}).forkUnder ? [0, Math.PI].map(a => flHeading(opts.pallet.rotation.y + a) * Math.PI / 2) : [];
       for (const ry of opts.ry || [...own, ...[Math.PI / 2, -Math.PI / 2, 0, Math.PI].filter(a => !own.some(b => Math.abs(Math.sin((a - b) / 2)) < 0.1))]) {
         const pick = flPoseForLoad(spot, ry);
+        if (typeof lsLoadRect === 'function' && opts.pallet) FL_LOAD_EXTRA = lsLoadRect(opts.pallet, pick);   // (its true size with what stands on it; put back when the run is over)
         const toPick = await flLegIn(site, start, pick, base);
         if (toPick.fail) { why = `to the pallet: ${toPick.fail}`; continue; }
         const out1 = forkliftBackOut(pick, 2.0, base, true);
@@ -1870,7 +1968,7 @@ async function forkliftNorthUpperPlan(site, v, pd, what, ctx) {
       const world1 = flWorldPrep([...others, northLiftCounterweight()]);
       const upHit = (loaded, extra = []) => {
         const prep = flWorldPrep([...northFloorObstacles(f), ...extra]), on = northFloorOn(f);
-        return q => forkliftWorldHit(q, prep, loaded, on);
+        return Object.assign(q => forkliftWorldHit(q, prep, loaded, on), { floorY: yF });
       };
       // in the car: heading west (forks first), the load's front 0.5 off the back of the car (on the grid)
       const carPose = loaded => {
@@ -1951,7 +2049,7 @@ async function forkliftNorthDownPlan(site, v, pdKey, what = 'part') {
       const yF = WORKSHOP_PAD_Y + B.floors[f - 1], y1 = typeof wsGroup !== 'undefined' && wsGroup ? wsGroup.position.y + WS_F1 : undefined;
       const upHit = loaded => {
         const prep = flWorldPrep(northFloorObstacles(f)), on = northFloorOn(f);
-        return q => forkliftWorldHit(q, prep, loaded, on);
+        return Object.assign(q => forkliftWorldHit(q, prep, loaded, on), { floorY: yF });
       };
       const carPose = loaded => {
         const hit = flSiteHit(base, world1, loaded);
@@ -2190,7 +2288,7 @@ async function forkliftSheetBedPlan(site, v, pdKey, bedY, what, sheet) {
       const world1 = flWorldPrep([...flWorldObstacles(v), northLiftCounterweight()]);
       const yF = WORKSHOP_PAD_Y + B.floors[f - 1];
       const upObst = northFloorObstacles(f);
-      const upHit = (loaded, list = upObst) => { const prep = flWorldPrep(list), on = northFloorOn(f); return q => forkliftWorldHit(q, prep, loaded, on); };
+      const upHit = (loaded, list = upObst) => { const prep = flWorldPrep(list), on = northFloorOn(f); return Object.assign(q => forkliftWorldHit(q, prep, loaded, on), { floorY: yF }); };
       const carPose = loaded => {
         const hit = flSiteHit(base, world1, loaded);
         const front = car.x0 + FL_MARGIN + (loaded ? flLoadFront() : FL_SIZE.forkTip) + 0.13;
@@ -2450,7 +2548,7 @@ function forkliftWorldHit(q, prep, loaded, onFloor = flPaved) {
           if (!onFloor(wx, wz) && !(ri >= 2 && onFloor === flPaved && getIslandGroundHeight(wx, wz) < getIslandGroundHeight(S.x + q.x, S.z + q.z) + 0.15)) return `off the paved ground at (${wx.toFixed(1)}, ${wz.toFixed(1)})`;
           // (the margin: within FL_MARGIN of an obstacle counts as touching it; obstacleProbe's d is the
           // distance outside it, so the footprint's edge samples cover the band round the truck)
-          for (const o of near) if (obstacleProbe(o, wx, wz).d < (a === 0 || a === nu || b === 0 || b === nv ? FL_MARGIN : 0)) return `${o.flWhat || (o.hw !== undefined ? 'a wall or building' : 'something in the way')} at (${wx.toFixed(1)}, ${wz.toFixed(1)})`;
+          for (const o of near) if (obstacleProbe(o, wx, wz).d < (a === 0 || a === nu || b === 0 || b === nv ? flMargin : 0)) return `${o.flWhat || (o.hw !== undefined ? 'a wall or building' : 'something in the way')} at (${wx.toFixed(1)}, ${wz.toFixed(1)})`;
         }
       }
       // (on a deck upstairs the ground under the building is not what it stands on)

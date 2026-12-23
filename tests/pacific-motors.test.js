@@ -174,6 +174,7 @@ function setupMotorsContext() {
     };
     globalThis.laProducts = function laProducts() {};
     globalThis.laMergeStatic = function laMergeStatic() {};
+    globalThis.laRunAll = steps => { let r; do r = steps.next(); while (!r.done); return r.value; };
     globalThis.laPlace = function laPlace(W, id, name, pt) { W.places[id] = { id, name, pt }; };
     globalThis.laShopActivity = function laShopActivity(id, weight) { W.shopActivities.push({ id, weight }); };
 
@@ -190,7 +191,7 @@ function setupMotorsContext() {
     };
     W.group.add(W.roomLight);
     laWorld = W;
-    laBuildMotors(W);
+    laRunAll(laBuildMotors(W));
   `);
   return ctx;
 }

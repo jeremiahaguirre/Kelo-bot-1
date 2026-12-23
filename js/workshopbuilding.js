@@ -124,7 +124,7 @@ const NORTH_BUILDING = {
   // and south walls; the drive (an assumption: a traction machine on top of the shaft, its counterweight
   // between the car and the west wall) is not from a Lödige sheet. The shaft keeps 0.3 units clear of the
   // floor-4 routers' row (which starts at the lift aisle's south edge) and of the stair.
-  lift: { x: -9.5, z: -15.9, w: 6.6, d: 7.4, kg: 20000, mps: 0.4, carH: 3.0, cw: 0.5 },
+  lift: { x: -9.5, z: -15.9, w: 6.6, d: 7.4, kg: 20000, mps: 0.4, carH: 2.5, cw: 0.5 },
   // Decks for floors 2 to 4: an assumed design to EN 1991-1-1 forklift class FL3 (net weight to 44 kN, a 25 kN
   // hoisting load, static axle load Qk 63 kN; from a secondary copy of Tables 6.5-6.6, not the standard)
   deck: { flClass: 'FL3', axleKN: 63, assumed: true },
@@ -353,7 +353,7 @@ function workshopMachinesOn(floor) {
 // Where he stands to work a machine (local), in front of it unless the machine says otherwise
 function machineStand(def) {
       if (def.stand) return def.stand;
-      const a = def.at.ry || 0, d = (def.size ? def.size.d : 1) / 2 + 0.6;
+      const a = def.at.ry || 0, d = (def.size ? def.size.d : 1) / 2 + (def.standOff === undefined ? 0.6 : def.standOff);
       return { x: def.at.x + Math.sin(a) * d, z: def.at.z + Math.cos(a) * d };
     }
 
@@ -3022,6 +3022,7 @@ function wsHitchTrailer(v, name = 'A utility trailer') {
       tb.getSize(ts);
       const truckLen = Math.max(ts.x, ts.z);
       m.userData.isWorkshop = true;
+      m.userData.vsVehicle = true;   // (it goes with the truck: nothing that stands in the truck's way)
       scene.add(m);
       workshopTrip.trailer = { mesh: m, hitchBack: truckLen / 2 + 0.2, len: size.x, centreBack: 0, axle: null, flip: false, size: { x: size.x, y: size.y, z: size.z } };
       wsTowTrailer(truck);
@@ -3363,6 +3364,7 @@ function wsDoorAdd(o) {
       if (d.kind === 'roll') d.travel = Math.max(0.1, (d.top - 0.02) - d.show);
       WS_DOOR_LIST.push(d);
       if (d.part && d.part.userData) d.part.userData.solidDoor = true;   // (js/solid.js: shut it stops him, his way is planned through it)
+      if (d.kind === 'roll' && d.part && d.part.userData) d.part.userData.opensForVehicles = true;   // (js/vehiclesolid.js: it waits for it as the curtain hangs at that moment, it is no wall)
       if (!wsDoorClock.hooked && typeof keloEveryFrame === 'function') {
         wsDoorClock.hooked = true;
         keloEveryFrame(now => wsDoorTick(now));
@@ -3585,14 +3587,13 @@ function wsDoorDriveGate(mesh, atBot) {
 // waits) until the door has opened. alive(): false ends it early. onAnim(t0, ms): its progress, for status cards.
 function wsDoorGatedAnimate(ms, fn, gate, alive, onAnim) {
       return new Promise(resolve => {
-        let el = 0, kPrev = 0, last = performance.now(), done = false;
+        const ran = keloClock();
+        let el = 0, kPrev = 0, last = 0, done = false;
         const step = () => {
           if (done) return;
-          const now = performance.now();
-          // (no more than KELO_CLOCK_MAX for one slow frame: it carries on from where it was, BUG-171)
-          let dt = Math.max(0, now - last);
-          if (!document.hidden) dt = Math.min(KELO_CLOCK_MAX, dt);
-          last = now;
+          const now = performance.now(), run = ran();   // (a slow frame counts for a tenth of a second: js/scene.js keloClock)
+          let dt = Math.max(0, run - last);
+          last = run;
           if (!(ms > 0)) dt = 1;
           let moved = false;
           while (!moved || dt > 0) {
@@ -3607,7 +3608,7 @@ function wsDoorGatedAnimate(ms, fn, gate, alive, onAnim) {
             if (k >= 1) break;
           }
           if (onAnim) onAnim(now - el, ms);
-          if (kPrev >= 1 || (alive && !alive())) { done = true; resolve(); return; }
+          if (kPrev >= 1 || (alive && !alive()) || (gate.over && gate.over())) { done = true; resolve(); return; }
           if (document.hidden) setTimeout(step, 50); else requestAnimationFrame(step);
         };
         step();

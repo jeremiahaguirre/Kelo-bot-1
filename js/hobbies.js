@@ -331,13 +331,13 @@ async function practiceHobby(hobby, originLabel = 'Practising a Hobby') {
           wall = { id: 'canvas-' + Date.now().toString(36), label: 'a canvas for his Museum' };
           spot = { x: MUSEUM_DOOR.x + 1.5, z: MUSEUM_DOOR.z, label: 'his Museum' };
         } else if (hobby.style === 'kite') {
-          spot = pick([{ x: -16, z: -1.5, label: 'the West Island Meadow' }, { x: 2, z: 8.6, label: 'the beach' }]);
+          spot = pick([{ x: -16, z: -1.5, label: 'the West Island Meadow' }, { x: 2, z: siteLakeZ(2, 8.6), label: 'the beach' }]);
         } else if (hobby.style === 'plant') {
           spot = { x: -22 - Math.random() * 6, z: 3 + Math.random() * 3, label: 'the wildflower patch west of town' };
         } else if (hobby.style === 'easel') {
-          spot = pick([{ x: 3, z: 8.4, label: 'the lakeshore' }, { x: -38, z: -17.5, label: 'the foot of the mountains' }]);
+          spot = pick([{ x: 3, z: siteLakeZ(3, 8.4), label: 'the lakeshore' }, { x: -38, z: -17.5, label: 'the foot of the mountains' }]);
         } else {
-          spot = pick([{ x: -16, z: -1.5, label: 'the meadow' }, { x: 4.2, z: 9.6, label: 'the lake edge' }, { x: -4, z: -2, label: 'the valley' }]);
+          spot = pick([{ x: -16, z: -1.5, label: 'the meadow' }, { x: 4.2, z: siteLakeZ(4.2, 9.6), label: 'the lake edge' }, { x: -4, z: -2, label: 'the valley' }]);
         }
 
         // Fetch the gear for this hobby (paint, kite, instrument...) from the Storehouse first

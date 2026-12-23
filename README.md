@@ -24,6 +24,7 @@ Download one of these files from the [latest release](https://github.com/jeremia
 
 - `Kelo-1-World-Setup`, the installer
 - `Kelo-1-World-Portable`, which runs without installing
+- `Kelo-1-World-Windows.zip`, both of them in one file
 
 The app is not code-signed, so Windows may show a "Windows protected your PC" message. Select **More info**, then **Run anyway**.
 

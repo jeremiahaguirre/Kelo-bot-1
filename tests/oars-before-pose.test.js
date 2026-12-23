@@ -55,3 +55,27 @@ describe('oars before his pose', () => {
     assert.ok(Math.abs(r - (0.1 - 0.2 * 5)) < 1e-9, String(r));
   });
 });
+
+describe('his hands on a turned steering wheel', () => {
+  it('go round with the rim as far as an arm does, then it slides through them, always on the rim', () => {
+    const { run } = loadBundle();
+    const r = JSON.parse(run(`(() => {
+      const wh = { userData: { rimR: 0.3 }, parent: {}, visible: true, rotation: { z: 0 }, updateMatrixWorld() {},
+        localToWorld(v) { const c = Math.cos(this.rotation.z), n = Math.sin(this.rotation.z); return v.set(v.x * c - v.y * n, v.x * n + v.y * c, v.z); } };
+      keloClip.cur = { A: { name: 'drive' }, phase: 'loop' }; keloClip.optsNow = { wheel: wh };
+      const out = [];
+      for (let k = -30; k <= 30; k++) {
+        vehWheelTurn({ o: wh, base: 0 }, k / 10);
+        const q = keloClipRideReach();
+        out.push({ turn: k / 10, l: Math.atan2(q.l.y, q.l.x), r: Math.atan2(q.r.y, q.r.x), rl: Math.hypot(q.l.x, q.l.y), rr: Math.hypot(q.r.x, q.r.y) });
+      }
+      return JSON.stringify(out);
+    })()`));
+    const mid = r.find(q => q.turn === 0), off = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+    for (const q of r) {
+      const want = -Math.max(-0.9, Math.min(0.9, q.turn));
+      for (const s of ['l', 'r']) assert.ok(Math.abs(off(q[s], mid[s]) - want) < 0.01, `turned ${q.turn}: ${s} hand went ${off(q[s], mid[s]).toFixed(2)}`);
+      assert.ok(Math.abs(q.rl - 0.3) < 0.01 && Math.abs(q.rr - 0.3) < 0.02, 'on the rim');
+    }
+  });
+});

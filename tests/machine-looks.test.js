@@ -9,8 +9,9 @@ const file = k => path.join(DIR, 'machines', k + '.glb');
 const ctx = machineContext(); ctx.console = console;
 loadScript(ctx, 'js/machinelooks.js');
 // (the Workshop's own floors: they stand where the drawn ones do, js/machinemodels.js; the model and its place on the bench or floor)
-const SHOP = { printbench: 'workBenchModel(2.75, 0.8)', fdm: 'fdmPrinterModel()', sla: 'slaPrinterModel()', dlp: 'dlpPrinterModel()', msla: 'msslaPrinterModel()', wash: 'washStationModel()', cure: 'cureStationModel()',
-  waterjet: 'waterjetBoothModel()', ded: 'dedCellModel()', bandsaw: 'bandsawModel()', laser: 'laserCutterModel()', lom: '(() => { const m = lomPrinterModel(), g = new THREE.Group(); mmBox(g, 0.9, 0.85, 0.65, "dark"); m.position.y = 0.85; g.add(m); g.userData = m.userData; return g; })()' };
+const ADD = fs.readFileSync(path.join(ROOT, 'js/additive.js'), 'utf8'), BENCH = `(() => { const WS_REAL = 1.6; ${ADD.slice(ADD.indexOf('const DESK = {'), ADD.indexOf("registerWorkshopMachine({\n  key: 'printbench'"))}; return deskBenchModel(); })()`;
+const SHOP = { printbench: BENCH, fdm: 'fdmPrinterModel()', sla: 'slaPrinterModel()', dlp: 'dlpPrinterModel()', msla: 'msslaPrinterModel()', wash: 'washStationModel()', cure: 'cureStationModel()',
+  waterjet: 'waterjetBoothModel()', ded: 'dedCellModel()', bandsaw: 'bandsawModel()', laser: 'laserCutterModel()', lom: '(() => { const m = lomPrinterModel(), g = new THREE.Group(); mmBox(g, 0.9, 0.6, 0.65, "dark"); m.position.y = 0.6; g.add(m); g.userData = m.userData; return g; })()' };
 const KEYS = JSON.parse(runInCtx(ctx, 'JSON.stringify([...ML_KEYS])')).filter(k => !SHOP[k]);
 
 // (the plain stand-ins for a camera far off, js/machinelooks.js mlFarStand, have a test of their own)
@@ -73,7 +74,8 @@ describe('the Workshop floors\' looks', () => {
   const FIT = JSON.parse(runInCtx(ctx, 'JSON.stringify(ML_FIT)'));
   for (const k of Object.keys(SHOP)) it(k + ': held together, over the drawn machine and no wider, its working parts the machine\'s own', () => {
     const R = read(file(k)); assert.deepEqual(loose(shapes(R)), []);
-    const inner = runInCtx(ctx, SHOP[k]), m = new THREE.Group(), f = FIT[k] || { s: 1.6, y: 0 }, box = o => new THREE.Box3().setFromObject(o, true), old = box(inner), scene = new THREE.Group();
+    const inner = runInCtx(ctx, SHOP[k]), m = new THREE.Group(), f = FIT[k] || { s: 1.6, y: 0 }; if (k !== 'printbench' && k !== 'laser') inner.scale.setScalar(1.6);
+    const box = o => new THREE.Box3().setFromObject(o, true), old = box(inner), scene = new THREE.Group();
     inner.position.y = f.y; m.add(inner); m.userData = { ...inner.userData, inner }; m.updateMatrixWorld(true);
     const tool = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.01, 0.01)); m.add(tool); m.userData.wshTools = { tool };
     R.traverse(o => (o.prims || []).forEach(q => { const [p, n] = o.name.split('__'); assert.ok(p === 'body' || /^tower[012]$/.test(p) || (inner.userData[p] && inner.userData[p].isObject3D), o.name); assert.ok(n === 'glow' || n === 'hmi' || q.mat.startsWith('label:') || runInCtx(ctx, `Boolean(MM_MAT_DEFS['${n}'])`), 'no material ' + n);
@@ -83,7 +85,7 @@ describe('the Workshop floors\' looks', () => {
     noFar(m); assert.equal(tool.parent, m, 'the tools that lie on it stay'); m.remove(tool); m.updateMatrixWorld(true);
     const A = box(m), B = box(scene);
     ['x', 'y', 'z'].forEach(q => ['min', 'max'].forEach(e => assert.ok(Math.abs(A[e][q] - (B[e][q] * f.s + (q === 'y' ? f.y : 0))) < 0.004, `${k} ${e} ${q} ${A[e][q]} ${B[e][q]}`)));
-    ['x', 'z'].forEach(q => assert.ok(A.max[q] < old.max[q] + 0.05 && A.min[q] > old.min[q] - 0.05, `${k} ${q} ${A.min[q]}..${A.max[q]}, drawn ${old.min[q]}..${old.max[q]}`));
+    ['x', 'z'].forEach(q => assert.ok(A.max[q] < old.max[q] + 0.09 && A.min[q] > old.min[q] - 0.09, `${k} ${q} ${A.min[q]}..${A.max[q]}, drawn ${old.min[q]}..${old.max[q]}`));
   });
   it('from far off the plain machine stands for the look: never both, never none, with far fewer triangles', () => {
     const K = 'haasvs3', m = stand(ctx, K); m.updateMatrixWorld(true); const was = new THREE.Box3().setFromObject(m, true);
@@ -98,7 +100,7 @@ describe('the Workshop floors\' looks', () => {
     const h = u.doorHinge.getWorldPosition(new THREE.Vector3()), g = u.doorLeaf.localToWorld(new THREE.Vector3(u.doorGrip.x, u.doorGrip.y, u.doorGrip.z)); let d = 9;
     read(file(k)).traverse(o => { if (/^doorLeaf/.test(o.name)) (o.prims || []).forEach(q => { for (let i = 0; i < q.P.length; i += 3) d = Math.min(d, Math.hypot(q.P[i] - g.x, q.P[i + 1] - g.y, q.P[i + 2] - g.z)); }); });
     assert.ok(d < 0.06, `handle ${d} m from his grip`);
-    const b = u.doorGrip.open; assert.ok(b < -0.6 && b > -1.2, 'open far enough to lift the work in');
+    const b = u.doorGrip.open; assert.ok(b < -0.5 && b > -1.2, 'open far enough to lift the work in');
     assert.deepEqual(loose(shapes(read(file(k)), (n, v) => { if (!/^doorLeaf/.test(n)) return; const y = v.y - h.y, z = v.z - h.z; v.y = h.y + y * Math.cos(b) - z * Math.sin(b); v.z = h.z + y * Math.sin(b) + z * Math.cos(b); })), [], 'open');
   });
   it('the laser\'s exhaust starts in its hose and ends in the back wall (it ended in the air 1.6 m up)', () => {

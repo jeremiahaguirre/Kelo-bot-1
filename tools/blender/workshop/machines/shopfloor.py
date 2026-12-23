@@ -21,37 +21,41 @@ def waterjet():
     W, D = .4, .3
     for sx in (-1, 1):
         for sz in (-1, 1): foot(sx*(W-.05), sz*(D-.05), .06, .026)
-    box(-W, W, .05, .60, -D, D, 'lightGrey', .008, 2)
-    grid(-W+.012, W-.012, .07, .585, D+.004, (.62,), (), 'lightGrey', .006, .012)
-    louvre(-.145, .22, D+.010, .34, .14, 8); handle(.02, .46, D+.010, .11, 'y', .03, .007, 'steel')
-    for y in (.16, .50): hinge(-W+.03, y, D+.014, .05)
-    gauge(.17, .50, D+.022, .036); gauge(.29, .50, D+.022, .036); button(.17, .39, D+.010, 'green'); button(.225, .39, D+.010, 'red'); estop(.30, .385, D+.008, .017)
-    label('text', .23, .27, D+.0108, .13, .10); label('glove', .20, .15, D+.0108, .06, .06); label('volt', .28, .15, D+.0108, .06, .06)
-    # the tub: its sloping floor, the chamber's grating at 0.86
-    prism([(-W, .60), (W, .60), (W, .87), (-W, .87)], -D, -D+.012, 'steel', 'z', 0); prism([(-W, .60), (W, .60), (W, .87), (-W, .87)], D-.012, D, 'steel', 'z', 0)
-    for s in (-1, 1): box(min(s*W, s*(W-.012)), max(s*W, s*(W-.012)), .60, .87, -D+.01, D-.01, 'steel', 0)
-    box(-W, W, .59, .605, -D, D, 'steel', .002); box(-W-.006, W+.006, .862, .876, -D-.006, D+.006, 'steel', .003)
-    box(-W+.012, W-.012, .80, .806, -D+.012, D-.012, 'castIron', 0)
-    for i in range(15): box(-W+.03+i*.053, -W+.036+i*.053, .846, .862, -D+.012, D-.012, 'steel', 0, fine=False)
-    for z in (-.18, 0, .18): box(-W+.012, W-.012, .848, .860, z-.003, z+.003, 'steel', 0, fine=False)
-    # the window box
-    for sx in (-1, 1):
-        for sz in (-1, 1): cbox(sx*(W-.014), 1.10, sz*(D-.014), .028, .46, .028, 'steel', .003)
-        box(min(sx*(W-.010), sx*(W-.004)), max(sx*(W-.010), sx*(W-.004)), .874, 1.33, -D+.026, D-.026, 'glass', 0)
-    box(-W+.026, W-.026, .874, 1.33, D-.010, D-.004, 'glass', 0); box(-W+.026, W-.026, .874, 1.33, -D+.002, -D+.012, 'steel', 0)
-    with part('doorLeaf'):                                                       # the lid, on hinges along the back edge
-        box(-W-.01, W+.01, 1.330, 1.36, -D-.01, D+.01, 'lightGrey', .008, 2); box(-.24, .24, 1.318, 1.331, -.22, -.17, 'offWhite', .003); box(-.25, .25, 1.322, 1.331, -.23, -.16, 'dark', .002)
-        handle(0, 1.342, D+.010, .16, 'x', .03, .007, 'black')
-    for x in (-.2, .2): hinge(x, 1.342, -D-.012, .07); box(x-.02, x+.02, 1.29, 1.342, -D-.012, -D+.004, 'steel', .001)
-    for s in (-1, 1):                                                            # the ports in the front pane, the long gloves hanging in
-        ring(s*.18, 1.025, D-.012, .052, .078, .034, 'steel'); ring(s*.18, 1.025, D+.012, .050, .060, .014, 'black')
-        with at(s*.18, 1.025, D-.008): cyl((0, 0, .01), (0, -.03, -.10), .056, 'rubber', .048, 18); cyl((0, -.03, -.10), (s*-.02, -.13, -.17), .048, 'rubber', .038, 16); ball(s*-.02, -.145, -.18, .042, 'rubber', 1.1, 12)
-        for q in range(6): cyl((s*.18+.069*math.cos(q*math.pi/3), 1.025+.069*math.sin(q*math.pi/3), D+.020), (s*.18+.069*math.cos(q*math.pi/3), 1.025+.069*math.sin(q*math.pi/3), D+.025), .0045, 'black', seg=6)
-    # hose from the pump up the back into the lid, the lance on its end
-    tube([(.33, .55, -D+.01), (.33, .56, -D-.03), (.34, .9, -D-.035), (.32, 1.10, -D-.035), (.20, 1.22, -D-.05), (.04, 1.29, -D-.045), (0, 1.29, -D-.02), (0, 1.29, -D+.01)], .010, 'cable', 8, .04, fine=False)
-    cyl((0, 1.29, -D-.012), (0, 1.29, -D+.02), .020, 'black', seg=16, fine=False); tube([(0, 1.29, -D+.01), (0, 1.29, -.10), (0, 1.305, -.03), (0, 1.300, 0), (0, 1.28, 0)], .009, 'steel', 8, .02, fine=False)
-    with part('nozzle'):
-        cyl((0, 1.19, 0), (0, 1.30, 0), .0065, 'steel', seg=10, fine=False); cyl((0, 1.245, 0), (0, 1.30, 0), .015, 'black', seg=14, fine=False); cyl((0, 1.165, 0), (0, 1.195, 0), .010, 'brass', .012, 12, fine=False); cyl((0, 1.156, 0), (0, 1.167, 0), .005, 'steel', seg=8, fine=False); box(-.004, .022, 1.262, 1.268, -.006, .006, 'red', .001, fine=False)
+    box(-W, W, .05, .35, -D, D, 'lightGrey', .008, 2)
+    grid(-W+.012, W-.012, .07, .335, D+.004, (.62,), (), 'lightGrey', .006, .012)
+    louvre(-.145, .13, D+.010, .34, .08, 5); handle(.02, .26, D+.010, .09, 'y', .03, .007, 'steel')
+    for y in (.12, .28): hinge(-W+.03, y, D+.014, .05)
+    gauge(.17, .285, D+.022, .036); gauge(.29, .285, D+.022, .036); button(.17, .205, D+.010, 'green'); button(.225, .205, D+.010, 'red'); estop(.30, .20, D+.008, .017)
+    label('text', .17, .125, D+.0108, .10, .08); label('glove', .27, .125, D+.0108, .05, .05); label('volt', .335, .125, D+.0108, .05, .05)
+    LOW = -.25                                                                    # (lower than a grown man's: his shoulder is 1.04 m up)
+    with at(0, LOW, 0):
+      # the tub: its sloping floor, the chamber's grating at 0.86
+      prism([(-W, .60), (W, .60), (W, .87), (-W, .87)], -D, -D+.012, 'steel', 'z', 0); prism([(-W, .60), (W, .60), (W, .87), (-W, .87)], D-.012, D, 'steel', 'z', 0)
+      for s in (-1, 1): box(min(s*W, s*(W-.012)), max(s*W, s*(W-.012)), .60, .87, -D+.01, D-.01, 'steel', 0)
+      box(-W, W, .59, .605, -D, D, 'steel', .002); box(-W-.006, W+.006, .862, .876, -D-.006, D+.006, 'steel', .003)
+      box(-W+.012, W-.012, .80, .806, -D+.012, D-.012, 'castIron', 0)
+      for i in range(15): box(-W+.03+i*.053, -W+.036+i*.053, .846, .862, -D+.012, D-.012, 'steel', 0, fine=False)
+      for z in (-.18, 0, .18): box(-W+.012, W-.012, .848, .860, z-.003, z+.003, 'steel', 0, fine=False)
+      # the window box
+      for sx in (-1, 1):
+          for sz in (-1, 1): cbox(sx*(W-.014), 1.10, sz*(D-.014), .028, .46, .028, 'steel', .003)
+          box(min(sx*(W-.010), sx*(W-.004)), max(sx*(W-.010), sx*(W-.004)), .874, 1.33, -D+.026, D-.026, 'glass', 0)
+      box(-W+.026, W-.026, .874, 1.33, -D+.002, -D+.012, 'steel', 0)
+      for x in (-.2, .2): hinge(x, 1.342, -D-.012, .07); box(x-.02, x+.02, 1.29, 1.342, -D-.012, -D+.004, 'steel', .001)
+      # hose from the pump up the back into the lid, the lance on its end
+      tube([(.33, .55, -D+.01), (.33, .56, -D-.03), (.34, .9, -D-.035), (.32, 1.10, -D-.035), (.20, 1.22, -D-.05), (.04, 1.29, -D-.045), (0, 1.29, -D-.02), (0, 1.29, -D+.01)], .010, 'cable', 8, .04, fine=False)
+      cyl((0, 1.29, -D-.012), (0, 1.29, -D+.02), .020, 'black', seg=16, fine=False); tube([(0, 1.29, -D+.01), (0, 1.29, -.10), (0, 1.305, -.03), (0, 1.300, 0), (0, 1.28, 0)], .009, 'steel', 8, .02, fine=False)
+      with part('nozzle'):
+          cyl((0, 1.19, 0), (0, 1.30, 0), .0065, 'steel', seg=10, fine=False); cyl((0, 1.245, 0), (0, 1.30, 0), .015, 'black', seg=14, fine=False); cyl((0, 1.165, 0), (0, 1.195, 0), .010, 'brass', .012, 12, fine=False); cyl((0, 1.156, 0), (0, 1.167, 0), .005, 'steel', seg=8, fine=False); box(-.004, .022, 1.262, 1.268, -.006, .006, 'red', .001, fine=False)
+      with part('doorLeaf'):                                                         # the hood: lid and front pane in one, on hinges along the back edge
+        box(-W-.01, W+.01, 1.330, 1.36, -D-.01, D+.012, 'lightGrey', .008, 2); box(-.24, .24, 1.318, 1.331, -.22, -.17, 'offWhite', .003); box(-.25, .25, 1.322, 1.331, -.23, -.16, 'dark', .002)
+        box(-W+.002, W-.002, .884, 1.332, D+.0005, D+.0065, 'glass', 0); box(-W+.002, W-.002, .880, .904, D-.0005, D+.012, 'steel', .003)
+        for s in (-1, 1): box(min(s*(W-.002), s*(W-.024)), max(s*(W-.002), s*(W-.024)), .884, 1.332, D-.0003, D+.010, 'steel', .003)
+        handle(0, .893, D+.010, .16, 'x', .03, .007, 'black')
+        for s in (-1, 1):                                                            # the ports in the front pane, the long gloves hanging in
+            ring(s*.18, 1.025, D+.001, .052, .078, .034, 'steel'); ring(s*.18, 1.025, D+.024, .050, .060, .014, 'black')
+            with at(s*.18, 1.025, D+.004): cyl((0, 0, .01), (0, -.03, -.10), .056, 'rubber', .048, 18); cyl((0, -.03, -.10), (s*-.02, -.13, -.17), .048, 'rubber', .038, 16); ball(s*-.02, -.145, -.18, .042, 'rubber', 1.1, 12)
+            for q in range(6): cyl((s*.18+.069*math.cos(q*math.pi/3), 1.025+.069*math.sin(q*math.pi/3), D+.033), (s*.18+.069*math.cos(q*math.pi/3), 1.025+.069*math.sin(q*math.pi/3), D+.038), .0045, 'black', seg=6)
     # the foot switch on its cable
     prism([(.33, 0), (.47, 0), (.47, .014), (.35, .030), (.33, .030)], .10, .24, 'black', 'x', .003); cyl((.105, .026, .36), (.235, .026, .36), .008, 'steel', seg=10, fine=False)
     with part('pedal'): prism([(.350, .032), (.468, .030), (.468, .038), (.350, .042)], .112, .228, 'yellow', 'x', .002)
@@ -156,14 +160,14 @@ def ded():
 
 # --- the paper printer on its cabinet -------------------------------------------------------------------------------------------------------------
 def lom():
-    H = .85
+    H = .60                                                                       # (its cabinet lower than a grown man's: his shoulder is 1.04 m up)
     for sx in (-1, 1):
         for sz in (-1, 1): caster(sx*.40, sz*.27, .035, sz > 0, top=.088)
     box(-.45, .45, .085, H-.02, -.325, .325, 'anthracite', .010, 2); box(-.455, .455, H-.022, H+.004, -.33, .33, 'dark', .005)
     for s, a, b in ((-1, -.44, -.004), (1, .004, .44)):
-        box(a, b, .10, .62, .322, .334, 'anthracite', .005); handle(s*-.05*-1, .50, .334, .12, 'y', .028, .006, 'steel')
-        for y in (.17, .55): hinge(a+.012 if s < 0 else b-.055, y, .336, .05)
-    box(-.44, .44, .635, .815, .322, .334, 'anthracite', .005); handle(0, .725, .334, .22, 'x', .028, .006, 'steel'); label('text', .33, .75, .3345, .12, .08)
+        box(a, b, .10, .405, .322, .334, 'anthracite', .005); handle(s*-.05*-1, .32, .334, .10, 'y', .028, .006, 'steel')
+        for y in (.15, .35): hinge(a+.012 if s < 0 else b-.055, y, .336, .05)
+    box(-.44, .44, .418, .565, .322, .334, 'anthracite', .005); handle(0, .49, .334, .22, 'x', .028, .006, 'steel'); label('text', .33, .50, .3345, .12, .08)
     # the machine: its bed box, the glass hood on a frame, the lid
     box(-.35, .35, H+.012, H+.29, -.25, .25, 'offWhite', .016, 3); box(-.345, .345, H, H+.014, -.245, .245, 'dark', .004)
     for (a, b, c, d) in ((-.35, .35, .215, .25), (-.35, .35, -.25, -.215), (-.35, -.30, -.216, .216), (.30, .35, -.216, .216)): box(a, b, H+.285, H+.326, c, d, 'offWhite', .005)
@@ -171,8 +175,10 @@ def lom():
     for sx in (-1, 1):
         for sz in (-1, 1): cbox(sx*.337, H+.435, sz*.237, .022, .23, .022, 'offWhite', .003)
         box(min(sx*.340, sx*.345), max(sx*.340, sx*.345), H+.324, H+.55, -.228, .228, 'glass', 0)
-    for z in (-.245, .240): box(-.327, .327, H+.324, H+.55, z, z+.005, 'glass', 0)
-    with part('doorLeaf'): box(-.36, .36, H+.550, H+.585, -.26, .26, 'offWhite', .010, 3); handle(0, H+.565, .26, .20, 'x', .025, .006, 'black')      # (the lid, on hinges at the back)
+    box(-.327, .327, H+.324, H+.55, -.245, -.240, 'glass', 0)
+    with part('doorLeaf'):                                                         # the hood: lid and front pane in one, on hinges at the back
+        box(-.36, .36, H+.550, H+.585, -.26, .26, 'offWhite', .010, 3); box(-.324, .324, H+.332, H+.552, .240, .245, 'glass', 0)
+        box(-.324, .324, H+.3275, H+.350, .236, .250, 'offWhite', .003); handle(0, H+.339, .250, .20, 'x', .025, .006, 'black')
     for x in (-.25, .25): hinge(x, H+.555, -.262, .05); box(x-.018, x+.018, H+.50, H+.555, -.262, -.246, 'offWhite', .001)
     grid(-.335, .02, H+.05, H+.24, .2505, (), (), 'offWhite', .006, .008); louvre(-.16, H+.145, .2545, .26, .10, 7)
     with at(.22, H+.20, .2525): screen(.14, .09, .010, .010)
@@ -216,8 +222,8 @@ def bandsaw():
     # hinge at the back left, the feed cylinder, the switches
     for z in (-.115, .0): prism([(-.42, .60), (-.29, .60), (-.32, .745), (-.38, .745)], z-.010, z+.010, 'blue', 'z', .004)
     cyl((-.35, .72, -.13), (-.35, .72, .015), .012, 'steel', seg=14, fine=False)
-    box(.24, .40, .30, .53, .150, .195, 'plasticDark', .006); button(.29, .47, .195, 'green'); button(.35, .47, .195, 'red'); estop(.32, .38, .193, .018); tube([(.32, .30, .17), (.32, .24, .16), (.28, .19, .12)], .006, 'cable', fine=False)
-    for x in (.25, .39): box(x-.01, x+.01, .50, .55, .145, .165, 'dark', .001)
+    box(.24, .40, .37, .60, .150, .197, 'plasticDark', .006); button(.29, .55, .197, 'green'); button(.35, .55, .197, 'red'); estop(.32, .45, .195, .018); tube([(.32, .37, .17), (.32, .28, .16), (.28, .19, .12)], .006, 'cable', fine=False)
+    for x in (.25, .39): box(x-.01, x+.01, .535, .59, .145, .165, 'dark', .001)
     label('hand', -.30, .57, .1905, .045, .045); label('glove', -.24, .57, .1905, .045, .045); label('text', .02, .57, .1905, .12, .04)
     cyl((-.12, .60, -.155), (-.12, .70, -.155), .020, 'black', seg=16, fine=False); cyl((-.12, .69, -.155), (-.12, .745, -.155), .008, 'groundSteel', seg=10, fine=False)
     with part('arm'):

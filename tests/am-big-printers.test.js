@@ -40,6 +40,7 @@ async function setup() {
   `);
   runInCtx(ctx, slice(gar, 'function garageCanCarry', '// The side of the car on the lift'));
   runInCtx(ctx, slice(gar, 'async function garageTake', '\n// A job stopped part way (he was called away'));
+  runInCtx(ctx, slice(add, 'const DESK = {', '\nconst DESK_ROW') + ';' + slice(add, 'const DESK_WORK', '\n'));
   runInCtx(ctx, slice(add, 'function wsPartOn', '// --- His hands on the work'));
   runInCtx(ctx, slice(add, '// --- His hands on the work', '// --- The desktop prints in his hands'));
   runInCtx(ctx, slice(add, '// The last stop: the print set down', '// A desktop print or a station left'));

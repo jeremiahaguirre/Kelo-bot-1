@@ -223,7 +223,7 @@ def bench(W, D, T):
     for i in range(46):
         for j in range(3): cyl((-1.8+i*.08, 1.135+up-j*.17, Z-.001), (-1.8+i*.08, 1.135+up-j*.17, Z+.0006), .0032, 'black', seg=6, fine=True)
     for x in (-1.0, .35): strip(x, T, Z)
-    with at(1.10, up, 0): pegs(D, Z)
+    with at(1.00, up, 0): pegs(D, Z)
 def strip(X, T, Z):
   with at(X, 0, 0):
     box(-.36, .12, T+.002, T+.034, Z-.001, Z+.03, 'plasticGrey', .004)

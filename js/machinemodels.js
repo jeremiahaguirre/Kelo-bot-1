@@ -1054,22 +1054,23 @@ function polyjetPrinterModel() {
 // Waterjet support-removal booth (PolyJet support comes off under a pressure washer)
 function waterjetBoothModel() {
       const g = new THREE.Group();
-      mmGloveBox(g, 0.8, 0.85, 0.6, 'grey', 0.5, { portX: 0.18 });
-      const nozzle = mmGroup(g, 0, 1.2, 0);
+      mmGloveBox(g, 0.8, 0.6, 0.6, 'grey', 0.5, { portX: 0.18 });
+      const nozzle = mmGroup(g, 0, 0.95, 0);
       mmCyl(nozzle, 0.012, 0.18, 'steel', 0, 0, 0);
       mmCyl(nozzle, 0.02, 0.05, 'plasticDark', 0, 0.1, 0);
-      // (its lid on hinges along the back edge, and the foot switch in front that he starts the jet with, js/additive.js)
-      const door = mmDoor(g, 0, 1.342, -0.31);
+      // (its hood, lid and front pane in one, on hinges along the back edge, its handle at the pane's foot: as high as he reaches; and the foot
+      // switch in front that he starts the jet with, js/additive.js)
+      const door = mmDoor(g, 0, 1.092, -0.31);
       mmRBox(door.doorLeaf, 0.82, 0.035, 0.62, 'lightGrey', 0, -0.017, 0.31, { r: 0.008 });
-      door.doorGrip = { x: 0, y: 0, z: 0.645, up: true, open: -0.9 };
+      door.doorGrip = { x: 0, y: -0.449, z: 0.648, up: true, open: -0.8, back: 1.2 };
       const pedal = mmGroup(g, 0.17, 0.024, 0.36);
       mmBox(pedal, 0.12, 0.01, 0.1, 'yellow', 0, 0.018, 0.05);
-      mmCable(g, [[0, 1.3, 0], [-0.15, 1.33, -0.1], [-0.3, 1.2, -0.2]], 0.012, 'cable');
+      mmCable(g, [[0, 1.05, 0], [-0.15, 1.08, -0.1], [-0.3, 0.95, -0.2]], 0.012, 'cable');
       // High-pressure pump underneath
-      mmVents(g, 0.4, 0.2, 0, 0.35, 0.301, { n: 6 });
-      mmRBox(g, 0.12, 0.12, 0.012, 'plasticDark', 0.28, 0.65, 0.3, { r: 0.006 });
-      mmCyl(g, 0.03, 0.02, 'white', 0.28, 0.67, 0.31, { axis: 'z' });
-      return mmFinish(g, 'waterjet', { nozzle, ...door, pedal, plate: { y: 0.864, z: 0.08 }, w: 0.8, d: 0.6 });
+      mmVents(g, 0.4, 0.2, 0, 0.2, 0.301, { n: 6 });
+      mmRBox(g, 0.12, 0.12, 0.012, 'plasticDark', 0.28, 0.4, 0.3, { r: 0.006 });
+      mmCyl(g, 0.03, 0.02, 'white', 0.28, 0.42, 0.31, { axis: 'z' });
+      return mmFinish(g, 'waterjet', { nozzle, ...door, pedal, plate: { y: 0.614, z: 0.08 }, w: 0.8, d: 0.6 });
     }
 
 // ExOne-style binder jet: a grey cabinet with a yellow gantry, and the sintering furnace
@@ -1186,7 +1187,7 @@ function lomPrinterModel() {
       // (the lid on hinges along its back edge, js/additive.js amDoor)
       const door = mmDoor(g, 0, 0.555, -0.262);
       mmRBox(door.doorLeaf, 0.72, 0.03, 0.52, 'lightGrey', 0, 0.005, 0.262, { r: 0.01 });
-      door.doorGrip = { x: 0, y: 0.01, z: 0.55, up: true, open: -0.9 };
+      door.doorGrip = { x: 0, y: -0.216, z: 0.537, up: true, open: -0.6 };   // (lid and front pane in one, the handle at its foot)
       const roll = mmCyl(g, 0.07, 0.5, 'paper', -0.42, 0.42, 0, { axis: 'z' });
       [-1, 1].forEach(s => mmBox(g, 0.04, 0.14, 0.02, 'dark', -0.42, 0.33, s * 0.26));
       const sheet = mmBox(g, 0.5, 0.004, 0.36, 'paper', 0, 0.33, 0);

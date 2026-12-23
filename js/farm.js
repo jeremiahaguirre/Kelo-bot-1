@@ -1190,6 +1190,12 @@ function farmFieldOpDone(f, opKey) {
       farmLog(`${O.label} done: ${f.name}`);
       farmRefreshFieldLook(f);
     }
+// Where the grain changes over: the carrier on the field road, the combine beside it in the stubble. (The carrier's spot was 3.8 m west of
+// the road's middle, by the first field inside the cattle pen's fence)
+function farmUnloadSpots(f) {
+      const road = farmWorld(FARM_FIELD_ROAD_XM, farmLocalOf((f.x0 + f.x1) / 2, (f.z0 + f.z1) / 2).dm), e = farmSite().id === 'west' ? -1 : 1;
+      return { spot: { x: road.x + e, z: road.z }, combine: { x: road.x + 12 * e, z: road.z + 3 } };
+    }
 // The combine's tank (8 t) goes into the grain cart at the field road (or straight into the truck)
 async function farmUnloadCombine(v, f, last = false) {
       const F = farmState();
@@ -1201,11 +1207,8 @@ async function farmUnloadCombine(v, f, last = false) {
       const capacity = carrier === cart ? 22 : 14;
       if (F.combineT > capacity) return false;
       if (F.cartT + F.combineT > capacity && !(await farmCartToDryer())) return false;
-      const road = farmWorld(FARM_FIELD_ROAD_XM, farmLocalOf((f.x0 + f.x1) / 2, (f.z0 + f.z1) / 2).dm);
-      // (the carrier on the road, the combine beside it in the stubble. The carrier's spot was 3.8 m west of the road's middle, by the
-      // first field inside the cattle pen's fence)
-      const e = farmSite().id === 'west' ? -1 : 1, spot = { x: road.x - 1.5 * e, z: road.z };
-      if (!(await farmDrive(v, { x: road.x + 10 * e, z: road.z + 3 }))) return false;
+      const { combine, spot } = farmUnloadSpots(f);
+      if (!(await farmDrive(v, combine))) return false;
       if (!(await farmFuelUp(carrier))) return false;
       if (carrier === cart && !(await farmHitch(cart, 'cart'))) return false;
       if (!(await farmDrive(carrier, spot))) return false;

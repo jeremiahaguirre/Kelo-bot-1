@@ -45,3 +45,16 @@ test('LOOK-4: the mirror draws of the world outside only what is behind a window
   assert.ok(r.wall.includes('PointLight') && !r.wall.includes('lamp post'), 'a dropped post keeps its lamp in the count');
   assert.ok(r.window.includes('past the back window') && !r.window.includes('up the street') && !r.window.includes('behind the wall'), r.window.join());
 });
+test('LOOK-1: leaf cards are cut soft on Medium and High, hard on Low, at the same place', () => {
+  assert.ok(require('three').ShaderChunk.alphatest_fragment.includes('smoothstep( alphaTest, alphaTest + fwidth( diffuseColor.a ), diffuseColor.a )'), "three.js's own soft cut, which js/scatter.js puts its middle on");
+  const r = ask(`const was = graphicsLevel, m = { alphaTest: 0, alphaToCoverage: false }, out = []; for (const l of ['fast', 'balanced', 'high', 'fast']) { graphicsLevel = l; scatCardEdge(m, 0.45); out.push([m.alphaToCoverage, m.alphaTest]); } graphicsLevel = was; return out;`);
+  assert.deepEqual(r, [[false, 0.45], [true, 0.45], [true, 0.45], [false, 0.45]]);
+});
+test('LOOK-2: a puff of smoke or dust thins out before what is behind it', () => {
+  const T = require('three'), r = ask(`const m = lookSoftPuff({}), s = { uniforms: {}, vertexShader: ${JSON.stringify(T.ShaderLib.sprite.vertexShader)}, fragmentShader: ${JSON.stringify(T.ShaderLib.sprite.fragmentShader)} }; m.onBeforeCompile(s); return { v: s.vertexShader.includes('vSoftAt = '), f: s.fragmentShader.includes('diffuseColor.a *= sGap'), u: Object.keys(s.uniforms), key: m.customProgramCacheKey() };`);
+  assert.ok(r.v && r.f && r.u.includes('lookPrev') && r.u.includes('lookSSR')); assert.equal(r.key, 'lookSoftPuff');
+});
+test("LOOK-3: the furnace's light shows only while its door is up", () => {
+  const r = ask(`const b = { parent: { userData: { door: { position: { y: 0.8 } } } }, visible: true, material: { uniforms: { up: { value: 1 } } } }, out = []; glassBeams.push(b); for (const k of [0, 0.5, 1]) { b.parent.userData.door.position.y = 0.8 + k * GLASS_DOOR_LIFT; glassBeamFrame(); out.push([b.visible, +b.material.uniforms.up.value.toFixed(2)]); } glassBeams.pop(); return out;`);
+  assert.deepEqual(r, [[false, 0], [true, 0.5], [true, 1]]);
+});

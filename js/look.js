@@ -703,6 +703,35 @@ const LOOK_WATER_U = { lookSunDir: { value: new THREE.Vector3(0, 1, 0) }, lookSu
 // --- 6c. Last frame's picture and distances, for the water's reflections --------------------------
 // After each frame on Medium/High: the AO pass's picture (linear light) and its depth go into one
 // half-size target (rgb = colour, a = distance along the view), with the camera matrices of that frame.
+// --- Smoke and dust without a hard line (LOOK-2) ---
+// A puff is a flat picture that faces the camera: where it goes through the ground or a wall its picture ended in a straight line. It thins out
+// over the last LOOK_SOFT units before what is behind it, by last frame's distances (the ones the water uses, so nothing more is drawn). On Low
+// there are none and a puff is as it was.
+const LOOK_SOFT = 0.7;
+function lookSoftPuff(m) {
+      m.onBeforeCompile = shader => {
+        ['lookPrev', 'lookPrevView', 'lookPrevProj', 'lookSSR'].forEach(k => { shader.uniforms[k] = LOOK_WATER_U[k]; });
+        shader.vertexShader = 'varying vec3 vSoftAt;\n' + shader.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\n\tvSoftAt = ( inverse( viewMatrix ) * mvPosition ).xyz;');
+        shader.fragmentShader = 'varying vec3 vSoftAt; uniform sampler2D lookPrev; uniform mat4 lookPrevView; uniform mat4 lookPrevProj; uniform float lookSSR;\n' + shader.fragmentShader.replace('#include <opaque_fragment>', `
+	if ( lookSSR > 0.0 ) {
+		vec4 sV = lookPrevView * vec4( vSoftAt, 1.0 ), sC = lookPrevProj * sV; vec2 sUv = sC.xy / sC.w * 0.5 + 0.5;
+		if ( sC.w > 0.0 && all( greaterThan( sUv, vec2( 0.0 ) ) ) && all( lessThan( sUv, vec2( 1.0 ) ) ) ) {
+			float sGap = texture2D( lookPrev, sUv ).a + sV.z;   // (far in front of the puff last frame: something that has moved on since)
+			diffuseColor.a *= sGap < - 1.0 ? 1.0 : smoothstep( 0.0, ${LOOK_SOFT.toFixed(2)}, sGap );
+		}
+	}
+	#include <opaque_fragment>`);
+      };
+      m.customProgramCacheKey = () => 'lookSoftPuff';
+      return m;
+    }
+// (the vehicles' dust, js/vehicles.js, once its puffs are made and before the first of them is drawn)
+let lookDustSoft = false;
+function lookSoftDust() {
+      if (lookDustSoft || typeof _vehDustPool === 'undefined' || !_vehDustPool.length) return;
+      lookDustSoft = true; _vehDustPool.forEach(p => { lookSoftPuff(p.mesh.material).needsUpdate = true; });
+    }
+if (typeof keloEveryFrame === 'function') keloEveryFrame(lookSoftDust);
 let lookPrevRT = null, lookPrevQuad = null;
 const lookPrevMat = new THREE.ShaderMaterial({
   uniforms: { tColor: { value: null }, tDepth: { value: null }, cNear: { value: 0.1 }, cFar: { value: 1000 } },
@@ -1166,6 +1195,7 @@ function lookApplyLevelExtras() {
         if (m.defines.KELO_BLEND !== (q.groundBlend || 0)) { m.defines.KELO_BLEND = q.groundBlend || 0; m.needsUpdate = true; }
       }
       if (typeof ambApplyLevel === 'function') ambApplyLevel();
+      if (typeof scatCardEdges === 'function') scatCardEdges();
     }
 
 // Settings: the picker's options read Low / Medium / High (values stay the same)

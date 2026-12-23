@@ -1010,7 +1010,7 @@ function makePlantPlume(parent, color, { count = 14, rise = 1.2, spread = 0.6, s
       const mat = new THREE.SpriteMaterial({ map: plantPuffTexture(), color, transparent: true, opacity, depthWrite: false });
       const sprites = [];
       for (let i = 0; i < count; i++) {
-        const s = new THREE.Sprite(mat.clone());
+        const s = new THREE.Sprite(lookSoftPuff(mat.clone()));
         s.visible = false;
         s.userData = { phase: i / count, plantLabel: label };
         parent.add(s);

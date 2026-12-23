@@ -10,6 +10,28 @@
 // orange and cools in colour as he works; batch, colour and gas are used up.
 
 // --- Models ---------------------------------------------------------------------------------------
+// The light that falls out of the furnace's port when its door goes up, seen in the haze of the hot shop (LOOK-3): one drawn cone, open at
+// both ends, soft at its sides and gone 1.5 m out; hidden while the door is shut
+const glassBeams = [];
+function glassHeatBeam() {
+      const L = 1.5, geo = new THREE.CylinderGeometry(0.46, 0.19, L, 28, 1, true).rotateX(Math.PI / 2).translate(0, 0, L / 2);
+      const mat = new THREE.ShaderMaterial({ uniforms: { up: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.FrontSide,
+        vertexShader: `varying float vZ; varying vec3 vN, vV; void main() { vZ = position.z / ${L.toFixed(2)}; vec4 mv = modelViewMatrix * vec4( position, 1.0 ); vN = normalMatrix * normal; vV = - mv.xyz; gl_Position = projectionMatrix * mv; }`,
+        fragmentShader: `uniform float up; varying float vZ; varying vec3 vN, vV; void main() {
+	float side = smoothstep( 0.0, 0.95, abs( dot( normalize( vN ), normalize( vV ) ) ) ), far = ( 1.0 - vZ ) * ( 1.0 - vZ ) * smoothstep( 0.0, 0.06, vZ );
+	gl_FragColor = vec4( vec3( 1.0, 0.46, 0.14 ) * ( 0.42 * up * side * far ), 1.0 );
+	#include <tonemapping_fragment>
+	#include <colorspace_fragment>
+}` });
+      const m = new THREE.Mesh(geo, mat); m.name = 'furnace light'; m.visible = false; m.castShadow = m.receiveShadow = false;
+      Object.assign(m.userData, { noShadow: true, castLocked: true, keepLook: true, noCollide: true });
+      if (typeof chunkDynamic !== 'undefined' && chunkDynamic.add) chunkDynamic.add(m);
+      glassBeams.push(m); return m;
+    }
+function glassBeamFrame() {
+      for (const b of glassBeams) { const d = b.parent && b.parent.userData.door, k = d ? Math.max(0, Math.min(1, (d.position.y - 0.8) / GLASS_DOOR_LIFT)) : 0; b.visible = k > 0.01; b.material.uniforms.up.value = k; }
+    }
+if (typeof keloEveryFrame === 'function') keloEveryFrame(glassBeamFrame);
 function glassFurnaceModel() {
       const g = new THREE.Group();
       // A firebrick box in a welded angle-iron frame, the steel top with its flue hood
@@ -29,6 +51,7 @@ function glassFurnaceModel() {
       mmBox(door, 0.5, 0.5, 0.05, 'steel', 0, 0, 0);
       mmBox(door, 0.42, 0.42, 0.02, 'firebrick', 0, 0.04, -0.03);
       mmCyl(door, 0.012, 0.25, 'chrome', 0, 0.1, 0.035, { axis: 'x' });
+      const beam = glassHeatBeam(); beam.position.set(0, 0.88, 0.7); g.add(beam);
       // Burner at the back with its gas train (valve, regulator, pipe down to the floor), thermocouple controller
       mmCyl(g, 0.05, 0.1, 'steel', 0.4, 0.95, -0.65, { axis: 'z' });
       mmCyl(g, 0.09, 0.05, 'blue', 0.4, 0.95, -0.72, { axis: 'z' });
@@ -37,7 +60,7 @@ function glassFurnaceModel() {
       mmRBox(g, 0.3, 0.22, 0.1, 'plasticDark', -0.45, 1.2, 0.65, { r: 0.012 });
       mmLabel(g, '2100 F', 0.2, 0.07, -0.45, 1.32, 0.703, { bg: '#020617', fg: '#f97316' });
       mmButtons(g, 3, -0.45, 1.25, 0.7, { gap: 0.05 });
-      return mmFinish(g, 'glassfurnace', { inside, door, plate: { y: 0.87, z: 0.6 }, w: 1.4, d: 1.2 });
+      return mmFinish(g, 'glassfurnace', { inside, door, beam, plate: { y: 0.87, z: 0.6 }, w: 1.4, d: 1.2 });
     }
 
 function gloryHoleModel() {

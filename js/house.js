@@ -547,7 +547,8 @@ function buildKeloHouse3D() {
       const seats = [-1, 1].map(s => cushion(cW / 2 - 0.26, 0.14, 0.7, cushionMat, cX + s * (cW / 4 - 0.06), floorY + 0.6, cZ + 0.08, seat));
       [-1, 1].forEach(s => cushion(cW / 2 - 0.3, 0.5, 0.14, cushionMat, cX + s * (cW / 4 - 0.06), floorY + 0.9, cZ - 0.2, { round: [0.1, 0.1, 0.07], rumple: 0.008 }));
       // He sits on the near cushion's middle (js/scene.js); it gives under him, and the frame's padding under it a little
-      HOUSE.sofaSeat = { x: HOUSE.x + cX + (cW / 4 - 0.06), z: HOUSE.z + cZ + 0.2, h: floorY + 0.67 - 0.05 };
+      HOUSE.sofaSeat = { x: HOUSE.x + cX + (cW / 4 - 0.06), z: HOUSE.z + cZ + 0.28, h: floorY + 0.67 - 0.05 };
+      HOUSE.sofaSide = { x: HOUSE.sofaSeat.x, z: HOUSE.z + cZ + 1.15 };   // straight before it, between it and the low table: where he stands before he sits down (js/scene.js walkGoalFor); from the pin he rose sideways over the cushions
       if (typeof softRestPlace === 'function') softRestPlace('sofa', house, [seats[1]], 0.12, () => !state.isWalking && (state.currentLocKey === 'couch' || keloClipHolds()) && Math.hypot(keloGroup.position.x - HOUSE.sofaSeat.x, keloGroup.position.z - HOUSE.sofaSeat.z) < 1.2);
       const pillow = cushion(0.38, 0.32, 0.12, fabricMat(0x0ea5e9), cX - cW / 2 + 0.45, floorY + 0.85, cZ - 0.08, { round: [0.12, 0.12, 0.06], rumple: 0.01, edge: 0.03 });
       pillow.rotation.z = 0.25;

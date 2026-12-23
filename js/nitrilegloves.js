@@ -27,7 +27,7 @@ function gloveStationModel() {
     }
 // (x, z, ry: beside the printers they are for)
 [
-  { key: 'gloves1', floor: 1, at: { x: 0.36, z: 3.98, ry: Math.PI }, learnAs: 'sla' },
+  { key: 'gloves1', floor: 1, at: { x: 0.3, z: 3.98, ry: Math.PI }, learnAs: 'sla' },
   { key: 'gloves2', floor: 2, at: { x: 3.3, z: -4.3, ry: 0 }, learnAs: 'pcbline' },
   { key: 'glovesN', floor: 2, building: 'north', at: { x: 11.6, z: 6.1, ry: -Math.PI / 2 }, learnAs: 'sls', noPD: true },
   { key: 'glovesN2', floor: 2, building: 'north', side: 'east', at: { x: 10.2, z: -6.5, ry: -Math.PI / 2 }, learnAs: 'polyjet', noPD: true },

@@ -33,6 +33,8 @@ Jeremiah 2026-12-23: "I want the same attention to detail you are giving the ski
 - Sheet 3 (.claude/handoffs/fix-machine-looks/sheet-3-before-after.jpg) sent to Jeremiah through the coordinator; no answer yet.
 
 ## Next, in this order
+Coordinator, 2026-12-23 (Jeremiah: faster, fewer tokens): report only READY, a blocker, a handoff or a sheet, 5 lines; affected tests only, the coordinator runs the full gates on the join; repeat no measurement; long output into a file; merge no trial until one is named (newest: trial/seventyeighth 0c28960b).
+Before READY of the Haas mills: floors 1 and 2 on Low once more, with Performance #9's scripts/perf-same.cjs, two copies, both orders; some reserve under 3 % wanted (now +2.5 and +2.4).
 1. Jeremiah's word on sheet 3; then READY of the Haas mills: merge main, full npm test, build:web, smoke, old save.
 2. The five routers, each its own machine (AltMill floor 3, the others floor 4); names are in the label picture already. Then the flaws below. Sheet 4.
 Speed: `node scripts/perf-same.cjs <A> <B> high|fast north 240 3`, both orders, nothing beside it, three browsers of each (at five some lose their picture). B against A: with ours as A a minus means OURS IS SLOWER. Floor 2: a copy with svTravel floor 12 and `(d.floor || 1) === 2`.

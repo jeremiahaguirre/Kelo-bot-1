@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 05:07 UTC: speed, Low town, standing, three browsers each, both orders, checked builds: trial/eightieth against main -1.1 % (+/- 1.9) and -0.5 % (+/- 1.5), so level. For about 8 s after the camera comes to a place the Explore camera measures the roofs (up to 2 ms a frame, on main too): measure only after 15 s; older town numbers had that in them. fix/play-freeze7 f96e30e (repaired roads in view, cheaper check of joined pictures, snow rounds) READY for the update after the fixes, -4.7 and -0.9 % against main in that scene.
+
 - 2026-12-23 05:06 UTC: fix/skins READY at ef46ef7a (trial/seventyseventh in it): 3800 of 3800, both builds, smoke, saves at home and in LA; cost against main: Classic +0.1 % High, +0.2 % Low, Dragon +1.9 / +2.3 % (software drawing). Left: Lightning Bot 5 cm into the tractor's ceiling and into the new welding hood on the way on. Goes live as its own update after the fixes, own yes from Jeremiah. Skins #9 rests until the fixes are live.
 
 - 2026-12-23 05:04 UTC: BUG-276 blocks the update: in the joins the forklift does not drive home from the freight lift. Electronics floor #9 cures it on fix/forklift-home (from trial/eightieth) and plays every forklift road trip against main. fix/factory-line3 343358b0: 3518 of 3519 (the broom, cured since), live board jobs pass, only that pallet trip fails.

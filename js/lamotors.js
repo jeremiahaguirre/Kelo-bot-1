@@ -348,11 +348,11 @@ function laGlbNodeToSingleGeo(root, nodeName, scale) {
         else g.normalizeNormals();
         // (each piece keeps its material's colour at its corners: many materials, one draw)
         const m = o.material && !Array.isArray(o.material) && o.material.clone ? o.material.clone() : null; if (m && typeof matchRendererEncoding === 'function') matchRendererEncoding(m);
-        shades.push({ rgb: m && m.color ? [m.color.r, m.color.g, m.color.b] : [1, 1, 1], at: g.attributes.color || null });
+        shades.push({ rgb: m && m.color ? [m.color.r, m.color.g, m.color.b] : [1, 1, 1], at: g.attributes.color || null, made: m ? [m.metalness, m.roughness, 0, 0] : [0, 0.6, 0, 0] });
         parts.push(g);
       });
       if (!parts.length) return null;
-      const out = laJoinGeos(parts.map((g, k) => ({ g, rgb: shades[k].rgb, at: shades[k].at, lists: lists[k] })));
+      const out = laJoinGeos(parts.map((g, k) => ({ g, rgb: shades[k].rgb, at: shades[k].at, lists: lists[k], made: shades[k].made })));
       // (the nearest car of a row decides for all, so it may stray half a dot, laRowDots)
       if (typeof vehicleLists !== 'undefined') vehicleLists.set(out, { near: out.lists[0], far: out.lists.slice(2), picture: out.lists, unit: scale * 0.7, dots: laRowDots });
       delete out.lists;
@@ -591,12 +591,13 @@ function laParkedCars(W, spots, group) {
         cab.userData.blenderModel = 'parked-sedan.glb';
         if (typeof vehicleDrawBefore === 'function') [...bodyMeshes, cab, frontWheels, rearWheels].forEach(m => { m.onBeforeRender = vehicleDrawBefore; m.onAfterRender = vehicleDrawAfter; m.onBeforeShadow = laRowShadowBefore; m.onAfterShadow = laRowShadowAfter; });
         // (a car is open underneath and in its wheel wells: both sides of its skin throw the shadow, or it falls apart into slivers)
-        [...mats, cab.material, wheelMat].forEach(m => { m.shadowSide = THREE.DoubleSide; });
+        mats.forEach(m => { m.shadowSide = THREE.DoubleSide; });
         // (glass, trim, lamps and rims by the colours at their corners; still the same four kinds of draws)
         const rims = laGlbNodeToSingleGeo(root, 'Wheel', U);
         if (rims) {
-          [cab.material, wheelMat].forEach(m => { m.color.setRGB(1, 1, 1); m.vertexColors = true; if (typeof matchRendererEncoding === 'function') matchRendererEncoding(m); m.needsUpdate = true; });   // (the corners' colours are linear)
-          cab.material.metalness = 0.1;   // (glass and lamps both: a half metal made the lamps dull)
+          cab.material.dispose(); wheelMat.dispose();
+          cab.material = laRestMaterial(null); frontWheels.material = rearWheels.material = laRestMaterial(null);   // (glass, chrome and rubber as on the cars that drive)
+          [cab, frontWheels].forEach(m => { m.material.shadowSide = THREE.DoubleSide; });
           [frontWheels, rearWheels].forEach(m => { m.geometry = rims; if (typeof m.computeBoundingSphere === 'function') m.computeBoundingSphere(); if (typeof m.computeBoundingBox === 'function') m.computeBoundingBox(); });
           wheelGeo.dispose();
         }

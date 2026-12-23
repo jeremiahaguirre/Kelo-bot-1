@@ -10,7 +10,6 @@ const ML_TURNS = ['gauge'];      // (small parts that turn in place: they get a 
 const ML_SEE = new Set(['dmls', 'sls', 'ebm', 'mjf']);   // (a window onto a modelled chamber)
 const ML_FILES = {};             // key -> { scene, failed, promise }
 const ML_WAITING = [];           // machines standing without their look: { m, key, base, rest }
-const ML_FINE = [], ML_FINE_DIST = 14;   // units: the small parts (screws, louvres) are left out from further away
 
 // --- The labels: one picture for all machines ------------------------------------------------------------------------------------------
 const ML_SIGNS = { laser: ['#facc15', 'burst'], hot: ['#facc15', 'heat'], hand: ['#facc15', 'hand'], volt: ['#facc15', 'bolt'], gas: ['#facc15', 'bottle'], magnet: ['#facc15', 'magnet'], mask: ['#1d4ed8', 'mask'], glove: ['#1d4ed8', 'glove'], plate: 0, dial: 0, strip: 0, text: 0 };
@@ -127,7 +126,6 @@ function mlApply(job, src) {
         x.name = o.name; x.castShadow = casts && !n.fine && !x.material.transparent; x.receiveShadow = false; x.matrixAutoUpdate = false;
         Object.assign(x.userData, { mlLook: true, noShadow: n.fine || !casts });
         host.add(x);
-        if (n.fine) ML_FINE.push({ x, m });
       });
       ML_TURNS.forEach(k => {
         const o = P[k]; if (!o || !seen.has(k)) return;
@@ -160,9 +158,6 @@ function mlTick() {
         try { mlApply(j, rec.scene); } catch (e) { console.warn('machine look', j.key, e); }
         break;
       }
-      if (typeof camera === 'undefined' || !camera) return;
-      const far = {};
-      for (const f of ML_FINE) { const k = f.m.uuid; if (far[k] === undefined) far[k] = f.m.getWorldPosition(mlAt).distanceTo(camera.position) < ML_FINE_DIST; f.x.visible = far[k]; }
     }
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {
   ML_KEYS.forEach(mlFile);

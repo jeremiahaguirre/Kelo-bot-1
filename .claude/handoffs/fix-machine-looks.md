@@ -2,6 +2,28 @@ Follow GEMINI.md section 3 Blender rules and 4.5 owners.
 Branch fix/machine-looks (Machine looks #1), from trial/sixtyseventh ae59a58. LOOK-7 and BUG-254 (machines' part).
 Jeremiah 2026-12-23: "I want the same attention to detail you are giving the skins to all machines and vehicles".
 
+## How it works
+- The machine drawn in code (js/machinemodels.js) stays and keeps its working parts, places and userData; js/machinelooks.js lays a Blender file over it, in metres round its spot, each part in its own space, so nothing is stretched. No file: the drawn machine stays. A key joins by ML_KEYS (and ML_SEE for a see-through chamber window).
+- Files: tools/blender/workshop/machines/<key>.py + machinelib.py -> assets/models/workshop/machines/<key>.glb. Places to build to: marks.json (`node scripts/machine-marks.cjs`; add the machine to FN there).
+- Mesh names <part>__<material>__<0|1 small>; materials are MM_MAT_DEFS keys, `hmi`, `glow` (the part's own light), `label:<kind>` (one label picture, ML_CELLS). Small parts cast no shadow; they are never hidden by distance (that took them out of js/picturebatch.js's joined shape and cost 300 draws).
+- Look at them: `NODE_PATH=$(npm root -g) CAMS=name:yaw:elev:share DOOR=1 NIGHT=1 node scripts/look-views.cjs _site <dir> <keys>` (stretched and dressed as in the game).
+- Held together: `node tests/machine-attach.js <files.glb>`; tests/machine-looks.test.js (STILL = groups still loose per file, only goes down).
+- Blender needs `apt-get install -y python3-numpy`.
+
+## Done
+- EOS M 290, Formiga P 110, Q10plus, Jet Fusion 5200 with its build unit, processing station; planer and mitre saw (BUG-254), jointer fence, table saw switch.
+- Sheet for Jeremiah: .claude/handoffs/fix-machine-looks/sheet-1-before-after.jpg (his word is not in).
+
+## Next
+1. The rest of the north printers: InnoventX, J850, depowder, bead blast, furnace, wire EDM; then the order in the coordinator's brief (mills, routers, desktop printers, DED, LOM, waterjet, bandsaw, laser (not floor 2's), dust collector, glass studio, wood, hall).
+2. STILL in tests/machine-looks.test.js: 19 files with loose parts. The code-drawn machines are not in that test yet.
+3. PolyJet, wire EDM and the others work in other parts' names: read marks.json first.
+
+## Not verified
+- In the running game: a whole job at each of the five (hands, door, build unit to the station), the follow camera at his height, pop-check, load freeze, old save, phone. Full gates not run.
+- Shapes and panel cuts are from memory of the makers' pictures, marked est.; no picture was open beside them.
+- A part set into a stretched station is stretched with it (wsPartOn on a scaled host, js/additive.js): there before this branch. The station's part lies at floor height inside its cabinet (no plate in mjfStationModel).
+
 ## Flaws, worst first (seen: each machine alone on a plate, scripts/machine-views.cjs; not yet seen in the game at night)
 1. Parts in the air (BUG-254): thickness planer hangs above its stand; mitre saw's side tables and saw head touch nothing; the pipe warmer's rod rail; glass safety: extinguisher, first-aid box, goggles and the gas meter's hook each alone in the air (their wall is not part of the model: to check in the shop); jointer's bed ends.
 2. The six powder and binder printers are one cabinet in six colours (same window, handle, swing screen and light tower): EOS M 290, Formiga, Q10, InnoventX. Stretched to size, so screens, buttons, hinges and bottles are stretched too. The InnoventX is a benchtop size machine, the Q10 a tall column cabinet, the M 290 a wide glass-fronted one.

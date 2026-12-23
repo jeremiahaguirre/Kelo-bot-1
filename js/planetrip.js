@@ -41,6 +41,29 @@ function planeRoot(v) {
       return planeCrane.at.get(m);
     }
 
+// The fuel line from each wing down to its quick coupling beside the cabin, in his reach (metres, z out): one half hangs on the wing, the other on
+// the airplane, so they part where the coupling is. Folded with the struts it lies flat along the wing
+const PLANE_HOSE = { at: [0.20, 1.27, 0.43], top: [0.20, 1.55, 0.47], body: [0.14, 1.02, 0.35], loop: [-0.20, 1.55, 0.95, 0.11] };   // (loop: on the rear strut where it is folded up, a webbing pull loop, so long)
+function planeHoses(root) {
+      if (root.userData.hoses) return; root.userData.hoses = {};
+      const V = (x, y, z) => new THREE.Vector3(x, y, z), rubber = new THREE.MeshStandardMaterial({ color: 0x1b1c1f, roughness: 0.75 }), brass = new THREE.MeshStandardMaterial({ color: 0xb9975b, roughness: 0.35, metalness: 0.85 });
+      const nut = (g, y0, y1, r) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, y1 - y0, 10), brass); m.position.y = (y0 + y1) / 2; g.add(m); };
+      for (const n of ['L', 'R']) {
+        const s = n === 'L' ? -1 : 1, H = PLANE_HOSE, c = V(H.at[0], H.at[1], s * H.at[2]), up = new THREE.Group(), down = new THREE.Group(), t = V(H.top[0], H.top[1], s * H.top[2]), d = c.clone().sub(t), e = V(H.body[0], H.body[1], s * H.body[2]).sub(c);
+        up.position.copy(t); down.position.copy(c);
+        up.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(0, 0, 0), d.clone().multiplyScalar(0.5).add(V(0, 0, s * 0.02)), d.clone().add(V(0, 0.03, 0)), d]), 10, 0.0075, 7), rubber));
+        const u = new THREE.Group(); u.position.copy(d); up.add(u); nut(u, 0, 0.045, 0.014); nut(down, -0.04, 0, 0.012);
+        down.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(0, -0.03, 0), V(0, -0.1, 0), e.clone().multiplyScalar(0.7).add(V(0, -0.02, s * 0.02)), e]), 12, 0.0075, 7), rubber));
+        up.name = 'fuel line ' + n; root.userData.wings[n].add(up); root.add(down); root.userData.hoses[n] = up; up.userData.s = s;
+        // the pull loop of the rear strut: it hangs from it, however the strut stands
+        const W = root.userData.wings[n], o = W.userData.struts[1], f = W.userData.fold || 0, g = new THREE.Group(), L = H.loop[3];
+        ultralightFoldStruts(W, 1); g.position.copy(V(H.loop[0], H.loop[1], s * H.loop[2]).applyMatrix4(o.matrix.clone().invert())); g.position.x = g.position.z = 0; ultralightFoldStruts(W, f);
+        [-1, 1].forEach(k => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.004, L, 0.025), rubber); m.position.set(k * 0.022, -L / 2, 0); g.add(m); }); const m = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.004, 0.025), rubber); m.position.y = -L; g.add(m);
+        o.add(g); up.userData.loop = g;
+      }
+    }
+function planeHoseFold(root) { const H = root.userData.hoses; if (H) for (const n of ['L', 'R']) { const r = -H[n].userData.s * (root.userData.wings[n].userData.fold || 0) * 1.5; if (H[n].rotation.x !== r) H[n].rotation.x = r; const g = H[n].userData.loop; g.quaternion.copy(g.parent.quaternion).invert(); } }
+
 // --- The stands: a pair in each hangar once he has the aircraft trailer they came with
 function planeWingStandModel() {
       const b = group(), U = 1.6, y = 0xf2b705, box = (w, h, d, x, py, z, c = y) => b.add(at(mesh(new THREE.BoxGeometry(w * U, h * U, d * U), c), x * U, py * U, z * U));
@@ -78,8 +101,9 @@ function planeWingHang(wing, parent, p, q, scale, fold) {
     }
 const planeNil = typeof THREE !== 'undefined' ? { p: new THREE.Vector3(), q: new THREE.Quaternion() } : null;
 function planeTripDress() {
-      const t = state.planeTrip; if (!t || !t.wings) return;
       const v = planeTripV(), root = planeRoot(v); if (!root) return;
+      planeHoses(root); planeHoseFold(root);
+      const t = state.planeTrip; if (!t || !t.wings) return;
       for (const n of ['L', 'R']) {
         const w = root.userData.wings[n], at = t.wings[n] || 'on';
         if (planeCrane.wing === n) continue;
@@ -146,19 +170,20 @@ async function planeWorkAt(spot, at, ms, say, low = false, during = null) {
       const p = at(), ry = Math.atan2(p.x - spot.x, p.z - spot.z), r0 = state.botRotY, d = Math.atan2(Math.sin(ry - r0), Math.cos(ry - r0));
       await keloTween(Math.max(150, Math.abs(d) * 350), k => { state.botRotY = r0 + d * k; });
       if (low === 'duck') planeDuck.on = true; else if (low) state.microPose = 'strap_low';
-      const fn = () => ({ l: null, r: at() }); setKeloReach(fn, ms + 5000);
-      await planeHandThere(at);
-      if (during) await keloTween(ms, during); else await sleepPace(ms);
+      // (a job that ended just before may let go of his hands or turn him: every frame they are where he works)
+      const fn = () => (planeCrane.hand === 'l' ? { l: at(), r: null } : { l: null, r: at() }), face = () => { if (keloReach.fn !== fn) setKeloReach(fn, ms + 12000); const e = Math.atan2(Math.sin(ry - state.botRotY), Math.cos(ry - state.botRotY)); if (Math.abs(e) > 0.05) { (planeCrane.turned = planeCrane.turned || []).push([say, +e.toFixed(2)]); state.botRotY = ry; } }; setKeloReach(fn, ms + 12000);
+      await planeHandThere(at, face);
+      await keloTween(ms, k => { face(); if (during) during(k); });
       planeCrane.gap = planeHandGap(at());
       clearKeloReach(fn); if (low === 'duck') planeDuck.on = false; else if (low) state.microPose = 'normal';
       return true;
     }
 // Nothing moves before his hand is on it (at few frames a second it is longer on its way): until it is there, or comes no closer for half a second
-async function planeHandThere(at) {
+async function planeHandThere(at, each = null) {
       let best = Infinity, still = 0, was = performance.now(); const t0 = was;
       while (performance.now() - t0 < 6000) {
-        await keloNextFrame(); const now = performance.now(), g = planeHandGap(at()); if (g === null) return;
-        if (g < best - 0.004) { best = g; still = 0; } else still += Math.min(100, now - was);
+        await keloNextFrame(); if (each) each(); const now = performance.now(), g = planeHandGap(at()); if (g === null) return;
+        if (g < best - 0.004) { best = g; still = 0; } else if (keloIK.reachWR > 0.97 || keloIK.reachWL > 0.97 || now - t0 > 4000) still += Math.min(100, now - was);   // (his arm on its way first)
         was = now; if (now - t0 > 350 && (g < 0.05 || still > 500)) return;
       }
     }
@@ -337,10 +362,11 @@ function planePinAt(pin) { return pin.getWorldPosition(new THREE.Vector3()); }
 
 // His places at the wing root (metres in the airplane's frame, z out to the side): behind the trailing edge; under the wing at the struts' feet and the
 // rear pin's pull handle (ducked: the wing is 1.58 m up, he is 1.64); in front of the leading edge on the stool, and beside it with the stool in his hand
-const PLANE_ROOT_SPOTS = { back: [-1.10, 0.66], front: [1.02, 0.50], frontBy: [1.50, 0.82], foot: [-0.40, 0.74], pull: [-0.36, 0.80] };
+const PLANE_ROOT_SPOTS = { back: [-1.10, 0.66], front: [1.02, 0.50], frontBy: [1.50, 0.82], foot: [-0.40, 0.74], pull: [-0.20, 0.61], fold: [-0.20, 0.95], line: [0.22, 0.66] };
 const PLANE_PULL = [0.044, -0.272, 0.046];   // (the grip of the rear pin's handle, from the pin: tools/blender/vehicles/ultralight.py)
 async function planePins(root, n, home, H = 'ws') {
       const s = n === 'L' ? -1 : 1, spot = k => planeSpot(root, PLANE_ROOT_SPOTS[k][0], s * PLANE_ROOT_SPOTS[k][1]), wing = root.userData.wings[n], gaps = [];
+      planeCrane.hand = n === 'L' ? 'r' : 'l';   // (mirrored: the hand away from the cabin)
       const work = async (i, where, low, say) => {
         const pin = planePin(root, n, i), grip = () => (i === 2 ? pin.localToWorld(new THREE.Vector3(PLANE_PULL[0], PLANE_PULL[1], s * PLANE_PULL[2])) : planePinAt(pin)), x0 = pin ? pin.userData.homeX ?? (pin.userData.homeX = pin.position.x) : 0, away = 0.09;
         const ok = await planeWorkAt(spot(where), () => (pin ? grip() : planePoint(root, 0, 1.6, s * 0.35)), 1400, say, low, k => { if (pin) pin.position.x = x0 + away * (home ? 1 - k : k); });
@@ -349,8 +375,8 @@ async function planePins(root, n, home, H = 'ws') {
       const front = async say => { const a = spot('front'), pin = planePinAt(planePin(root, n, 1)), by = spot('frontBy'), up = await planeStoolUp(H, a, by, Math.atan2(pin.x - a.x, pin.z - a.z)), ok = up && await work(1, 'front', false, say); await planeStoolDown(H, by); return ok; };
       const spars = async () => await work(2, 'pull', 'duck', home ? 'Rear spar pin in by its handle, safety clip on.' : 'Rear spar pin out, by its handle.') && await front( home ? 'Front spar pin in, clipped.' : 'Front spar pin out. The crane has it all now.');
       const struts = async () => await work(4, 'foot', true, home ? 'Rear strut on its lug, pin in.' : 'Pins out of the lift struts.') && await work(3, 'foot', true, home ? 'Front strut too. Clipped, and a tug on both.' : 'And the front one.');
-      const fold = async (a, b) => { const hand = () => { const o = wing.userData.struts[1]; return o.localToWorld(new THREE.Vector3(0, -0.6, 0)); }; await planeWorkAt(spot('pull'), hand, 1600, a < b ? 'Struts up against the wing, strapped flat.' : 'Struts down again.', 'duck', k => ultralightFoldStruts(wing, a + (b - a) * k * k * (3 - 2 * k))); };
-      const lines = async () => { const ok = await planeWorkAt([-0.02, 0.76].reduce((x, z) => planeSpot(root, x, s * z)), () => planePoint(root, 0.17, 1.56, s * 0.38), 1800, home ? 'Fuel coupling clicked home, lights plugged in, push rod on.' : 'Fuel tap shut, coupling off, plug out, push rod off.', 'duck'); gaps.push(['lines', planeCrane.gap && +planeCrane.gap.toFixed(3)]); return ok; };
+      const fold = async (a, b) => { const hand = () => root.userData.hoses[n].userData.loop.localToWorld(new THREE.Vector3(0, -PLANE_HOSE.loop[3], 0)); await planeWorkAt(spot('fold'), hand, 1600, a < b ? 'Struts up against the wing by their loop, strapped flat.' : 'Struts down again.', 'duck', k => { ultralightFoldStruts(wing, a + (b - a) * k * k * (3 - 2 * k)); planeHoseFold(root); }); gaps.push(['fold', planeCrane.gap && +planeCrane.gap.toFixed(3)]); };
+      const lines = async () => { const ok = await planeWorkAt(spot('line'), () => planePoint(root, PLANE_HOSE.at[0], PLANE_HOSE.at[1], s * PLANE_HOSE.at[2]), 1800, home ? 'Fuel coupling clicked home, lights plugged in, push rod on.' : 'Fuel tap shut, coupling off, plug out, push rod off.', 'duck'); gaps.push(['lines', planeCrane.gap && +planeCrane.gap.toFixed(3)]); return ok; };
       const ok = home ? await spars() && (await fold(1, 0), true) && await struts() && await lines() : await lines() && await struts() && (await fold(0, 1), true) && await spars();
       planeCrane.gaps = gaps;
       return ok;

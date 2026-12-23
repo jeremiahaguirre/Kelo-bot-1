@@ -25,3 +25,10 @@ describe('the airplane\'s trip', () => {
   it('the padded stand holds together and stands on the floor', () => { const L = shapes(read(STAND)); assert.equal(loose(L).length, 0); assert.ok(Math.abs(Math.min(...L.map(s => s.lo[1]))) < 0.004); });
   it('an old save without a trip: both wings are on', () => { assert.deepEqual(get('planeTripNow().wings'), { L: 'on', R: 'on' }); });
 });
+
+it('BUG-274: what stands in either hangar stands on its floor, and rolls over the doorway without a step', () => {
+  const r = get(`(() => { const H = WORKSHOP_HANGAR, N = NORTH_HANGAR, g = getIslandGroundHeight, line = (x, a, b) => { let m = 0, was = g(x, a); for (let i = 1; i <= 600; i++) { const y = g(x, a + (b - a) * i / 600); m = Math.max(m, Math.abs(y - was) / (Math.abs(b - a) / 600)); was = y; } return m; };
+    return { in: [g(H.x, H.z), g(30.4, -16.87), g(N.x, N.z), g(48.5, -129)], ws: line(30.4, -20, -1), rear: line(H.x + H.rearDoor.x, -20, -30), north: line(48.5, -130, -155), back: line(N.x, -120, -108) }; })()`);
+  for (const y of r.in) assert.ok(Math.abs(y - 0.17) < 1e-9, String(y));
+  for (const k of ['ws', 'rear', 'north', 'back']) assert.ok(r[k] < 0.13, `${k}: slope ${r[k]}`);
+});

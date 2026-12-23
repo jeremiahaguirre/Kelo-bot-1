@@ -24,9 +24,30 @@ function hallRunwayRise(lx, lz) {
       const x = Math.abs(lx - d.at.x), z = lz - d.at.z;
       return x > R.half || z < -R.end || z >= R.foot ? 0 : R.up * Math.min(1, (R.foot - z) / (R.foot - R.end));
     }
+// The two hangars the same (BUG-274: vehicles, trailers and his airplane stood 7.5 cm in their slabs): the floor's top inside, a slope in each doorway
+// (drawn: js/workshopnorth.js hangarSill), and the top of the Workshop hangar's apron. The height there, or null
+const HANGAR_SILL = 1.1, HANGAR_FLOOR = 0.12;
+function hangarStandAt(x, z) {
+      if (x < 5 || x > 65 || z > 12 || z < -150 || typeof WORKSHOP_HANGAR === 'undefined') return null;
+      if (z > -30) {
+        const H = WORKSHOP_HANGAR, dz = Math.abs(z - H.z) - H.d / 2;
+        if (dz <= 0) return Math.abs(x - H.x) <= H.w / 2 ? WORKSHOP_PAD_Y + HANGAR_FLOOR : null;
+        const slab = workshopSlabTopAt(x, z), R = H.rearDoor;
+        if (z < H.z && dz < HANGAR_SILL && R && Math.abs(x - H.x - R.x) <= R.w / 2) return WORKSHOP_PAD_Y + HANGAR_FLOOR + (slab === null ? -HANGAR_FLOOR : slab - WORKSHOP_PAD_Y - HANGAR_FLOOR) * dz / HANGAR_SILL;
+        return slab;
+      }
+      if (z > -100 || typeof NORTH_HANGAR === 'undefined') return workshopSlabTopAt(x, z);
+      const H = NORTH_HANGAR, dz = Math.abs(z - H.z) - H.d / 2, dx = Math.abs(x - H.x);
+      if (dz <= 0) return dx <= H.w / 2 ? WORKSHOP_PAD_Y + HANGAR_FLOOR : null;
+      return dz < HANGAR_SILL && dx <= (z < H.z ? H.door.w : H.backDoor) / 2 ? WORKSHOP_PAD_Y + HANGAR_FLOOR * (1 - dz / HANGAR_SILL) : null;
+    }
 if (typeof getIslandGroundHeight === 'function') {
   const hallBaseGround = getIslandGroundHeight;
-  getIslandGroundHeight = function (x, z) { const rise = hallFloorRise(x, z), y = hallBaseGround(x, z); return rise > 0 ? Math.max(y, WORKSHOP_PAD_Y + rise) : y; };
+  getIslandGroundHeight = function (x, z, fromY) {   // (fromY goes on: under the rail bridge it counts)
+    const rise = hallFloorRise(x, z), y = hallBaseGround(x, z, fromY);
+    if (rise > 0) return Math.max(y, WORKSHOP_PAD_Y + rise);
+    const stand = hangarStandAt(x, z); return stand !== null && stand > y ? stand : y;
+  };
 }
 function hallRampsDraw() {
       const g = wnBuilt.hall, G = GARAGE_HALL, a = Math.atan2(HALL_FLOOR_Y, HALL_RAMP);

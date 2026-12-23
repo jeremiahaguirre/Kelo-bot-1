@@ -1644,6 +1644,7 @@ function buildWorkshopHangar3D() {
         const rw = R.maxX - R.minX, z1 = H.z - hz, rd = z1 - R.minZ, cz = (R.minZ + R.maxZ) / 2 - 0.3 - H.z;
         wsPanel(g, rw, 0.06, rd, floorMat, (R.minX + R.maxX) / 2 - H.x, -0.01, (R.minZ + z1) / 2 - H.z, 3.2).castShadow = false;
         mmBox(g, rw - 1, 0.008, 0.12, yellow, (R.minX + R.maxX) / 2 - H.x, 0.052, cz);
+        if (H.rearDoor && typeof hangarSill === 'function') hangarSill(g, floorMat, H.rearDoor.x, -hz, -1, H.rearDoor.w, 0.05);
       }
       const t = 0.16;
       // Front: the big door; back and sides: windows high up; a dark band under the eaves

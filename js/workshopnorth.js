@@ -24,7 +24,7 @@ const GARAGE_HALL_BAYS = [
   { key: 'g4', kind: 'garage', label: 'BAY 4  •  TWO-POST AND FOUR-POST LIFTS', x: 12, w: 7.4 }
 ];
 const HALL_CABINETS = [[-7.0, 'red'], [-1.3, 'red'], [-0.2, 'blue']];   // the roll cabinets by the bench
-const NORTH_HANGAR = { x: 34, z: -128, w: 56, d: 32, h: 12.5, rise: 1.6, door: { w: 50, h: 10 }, craneY: 11 };
+const NORTH_HANGAR = { x: 34, z: -128, w: 56, d: 32, h: 12.5, rise: 1.6, door: { w: 50, h: 10 }, backDoor: 4.4, craneY: 11 };
 // The big hangar's floor (hangar-local, door at +z): build bays 3 and 4 (each 22 x 16, room for a
 // 10 m span aircraft or a full-size boat), a lane between them to the parking along the back wall
 const NORTH_HANGAR_BAYS = [
@@ -64,6 +64,13 @@ const wnRoofs = [];            // their see-through roofs (in cutawayRoofMeshes 
 const wnFade = { hall: {}, hangar: {} };    // wall materials that fade while he is inside (by side)
 let wnLightMat = null;
 
+// The slope in a hangar's doorway, concrete as its floor: w wide about c, from the floor's edge at z (local) down to y1, s: which way is out
+function hangarSill(g, mat, c, z, s, w, y1 = 0) {
+      const L = HANGAR_SILL, d = HANGAR_FLOOR - y1, a = Math.atan2(d, L), T = 0.06, m = new THREE.Mesh(wsUV(new THREE.BoxGeometry(w, T, L / Math.cos(a)), 3.2), mat);
+      m.position.set(c, (HANGAR_FLOOR + y1) / 2 - T / 2 * Math.cos(a), z + s * (L / 2 - T / 2 * Math.sin(a))); m.rotation.x = s * a; m.receiveShadow = true; g.add(m);
+      if (typeof addWalkSurface === 'function') addWalkSurface(m, w, L, T / 2);
+      return m;
+    }
 function wnShed(o) {
       const hx = o.w / 2, hz = o.d / 2, g = new THREE.Group();
       const rib = wsRibTexture(), slat = wsSlatTexture();
@@ -85,6 +92,7 @@ function wnShed(o) {
       // Front and back (along x) with their doors; the sides with a band of high windows
       // (noFront: built against another building's wall, which is its front)
       const lone = !o.noFront;
+      if (o.sills) { fronts.forEach(d => hangarSill(g, floorMat, d.c, hz, 1, d.w)); backs.filter(d => d.w > 2).forEach(d => hangarSill(g, floorMat, d.c, -hz, -1, d.w)); }
       if (lone) wsWallWithOpenings(g, 'x', hz, -hx, hx, wallH, t, mats.front.clad, fronts, 1.28);
       wsWallWithOpenings(g, 'x', -hz, -hx, hx, wallH, t, mats.back.clad, [...backs, ...(o.backWindows ? [{ c: o.backWindows.c, w: o.backWindows.w, ...win }] : [])], 1.28);
       // (side doors, c along local z, for a building entered from its sides as well; and more window bands
@@ -389,7 +397,7 @@ function buildNorthHangar3D() {
       if (wnBuilt.hangar || !scene) return;
       const H = NORTH_HANGAR, hx = H.w / 2, hz = H.d / 2;
       // a back door for people (and the forklift) on the south face, by the lane
-      const s = wnShed({ x: H.x, z: H.z, w: H.w, d: H.d, h: H.h, rise: H.rise, front: [0], back: [{ c: 0, w: 4.4, h: 4.9 }, { c: -14, w: 1.5, h: 3.1 }], doorW: H.door.w, doorH: H.door.h,
+      const s = wnShed({ x: H.x, z: H.z, w: H.w, d: H.d, h: H.h, rise: H.rise, front: [0], back: [{ c: 0, w: H.backDoor, h: 4.9 }, { c: -14, w: 1.5, h: 3.1 }], doorW: H.door.w, doorH: H.door.h, sills: true,
         sign: 'HANGAR 2  •  ASSEMBLY & PARKING', signW: 9, bollards: false, backWindows: { c: 14, w: 20 },
         backSign: 'KELO-1 WORKSHOP  •  NORTH YARD', backSignW: 13, backSignX: -4.5, backSignY: H.h - 1.5 - 3.4 });
       const g = s.g;

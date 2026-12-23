@@ -2129,7 +2129,7 @@ function wnUpdateView(now) {
 
 // The insides (equipment, carts, the crane's hook) only while the camera is close
 function wnShowInsides(on) {
-      [wnBuilt.hall, wnBuilt.hangar].forEach(g => { if (g && g.userData.inside) g.userData.inside.visible = on; });
+      [wnBuilt.hall, wnBuilt.hangar].forEach(g => { if (g && g.userData.inside) { g.userData.inside.visible = on; g.userData.inside.userData.solidKept = true; } });   // (still in the way when not drawn: the forklift plans its way through the hall from far off)
     }
 
 // --- Cutaway: roofs with the switch; while he is inside, the roof and the wall nearest the camera fade --

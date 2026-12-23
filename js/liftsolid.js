@@ -35,13 +35,22 @@ function lsInside(wx, wz) {
     }
 function lsPassed(r) { return r.o === keloGroup || (typeof solidDoor === 'function' && solidDoor(r.o)); }   // (a door's leaf has its own gate)
 function lsReady() { return typeof solid !== 'undefined' && solid.pass >= 2 && typeof solidNear === 'function' && !window.KELO_SOLID_OFF; }
+// The index goes round all things a little a frame, some seconds for all of them: one that is not where it was then (a lift's gate
+// that has slid open: it held the truck up to 30 s) is looked at anew at once. True when there was one
+function lsFresh(recs) {
+      let any = false;
+      for (const r of recs) if (r.i < 0 && solid.recs.has(r.o)) { const K = solid.recs.get(r.o); if (!solidSame(K.m, r.o.matrixWorld.elements)) { for (const s = solidLook(r.o); !s.next().done;); any = true; } }
+      return any;
+    }
 function lsInDrawn(own, floor) {
       return body => {
         const o = { max: 0, sum: 0, at: null, by: null };
         if (!lsReady()) return o;
         let X0 = Infinity, X1 = -Infinity, Z0 = Infinity, Z1 = -Infinity, Y0 = Infinity, Y1 = -Infinity;
         for (const b of body) { const r = b.hl + b.hw; if (b.x - r < X0) X0 = b.x - r; if (b.x + r > X1) X1 = b.x + r; if (b.z - r < Z0) Z0 = b.z - r; if (b.z + r > Z1) Z1 = b.z + r; if (b.y0 < Y0) Y0 = b.y0; if (b.y1 > Y1) Y1 = b.y1; }
-        const near = solidNear(X0, Math.max(Y0, floor + LS_FOOT), Z0, X1, Y1, Z1, own).filter(r => !lsPassed(r));
+        const ask = () => solidNear(X0, Math.max(Y0, floor + LS_FOOT), Z0, X1, Y1, Z1, own).filter(r => !lsPassed(r));
+        let near = ask();
+        if (lsFresh(near)) near = ask();
         if (near.length) for (const b of body) {
           const y0 = Math.max(b.y0 + LS_THIN, floor + (lsInside(b.x, b.z) ? LS_FOOT : LS_KERB)), y1 = b.y1 - LS_THIN, hl = b.hl - LS_SLIP / 2, hw = b.hw - LS_SLIP;
           if (y1 <= y0 || hl <= 0 || hw <= 0) continue;

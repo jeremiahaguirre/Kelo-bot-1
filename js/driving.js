@@ -1143,6 +1143,46 @@ function drvGrown(list, from, to, by) {
         return g > 0 ? (o.hw === undefined ? { ...o, r: o.r + g } : { ...o, hw: o.hw + g, hd: o.hd + g }) : o;
       });
     }
+// Straight from one place to the other, where its real body fits all along
+function* drvWideOpen(list, from, to, me, looks, bits) {
+      const keep = worldObstacles; let open;
+      worldObstacles = drvGrown(list, from, to, me.half + DRV_WIDE_BODY - KELO_RADIUS);
+      try { open = segmentClear(from.x, from.z, to.x, to.z, to); } finally { worldObstacles = keep; }
+      if (open && looks) {
+        open = !(yield* drvDrawnBeside(from, [to], me.half, bits, new Set())).some(o => o.steep && Math.abs((o.x - from.x) * (to.z - from.z) - (o.z - from.z) * (to.x - from.x)) < (me.half + 0.4) * Math.hypot(to.x - from.x, to.z - from.z));
+        const L = Math.hypot(to.x - from.x, to.z - from.z), h = Math.atan2(to.x - from.x, to.z - from.z), size = { len: me.len, half: me.half, cx: me.cx || 0 }, known = vsKnown(me.v);
+        for (let s = 1.5; s <= L && open; s += 0.6) { if (vsPoseHits(me.v, from.x + (to.x - from.x) * s / L, from.z + (to.z - from.z) * s / L, h, size, DRV_WIDE_BODY, known) > 0) open = false; if (s % 12 < 0.6) yield; }
+      }
+      return open;
+    }
+// The way it is on already. After every turn the way is looked for anew, and from places a few units apart it led now west, now east round the
+// farm's implements: the compact tractor circled between them for three minutes (BUG-419). It stays on the one it chose, from where it joins
+// it again, unless the new one is a quarter shorter; asked for the third time in one place it takes the new one (it did not get on)
+const DRV_WIDE_KEEP = { near: 12, shorter: 0.75, asks: 2, ms: 120000 };
+let drvWideOn = null;   // { id, to, way (with where it began), at, asks, t }
+const drvWayLen = (from, way) => way.reduce((d, p, i) => d + Math.hypot(p.x - (i ? way[i - 1] : from).x, p.z - (i ? way[i - 1] : from).z), 0);
+function* drvWideSame(from, to, me, way) {
+      const K = DRV_WIDE_KEEP, O = drvWideOn, id = me.v && me.v.id, now = performance.now(), fresh = () => { drvWideOn = way && way.length ? { id, to: { ...to }, way: [{ x: from.x, z: from.z }, ...way], at: { ...from }, asks: 0, t: now } : null; return way; };
+      if (!O || O.id !== id || Math.hypot(O.to.x - to.x, O.to.z - to.z) > 0.5 || now - O.t > K.ms || !way) return fresh();
+      O.t = now;
+      if (Math.hypot(O.at.x - from.x, O.at.z - from.z) > 1.5) { O.at = { ...from }; O.asks = 0; }
+      if (++O.asks > K.asks) return fresh();
+      let k = -1, d = K.near;
+      for (let i = 1; i < O.way.length; i++) {
+        const a = O.way[i - 1], b = O.way[i], L = Math.hypot(b.x - a.x, b.z - a.z) || 1, t = Math.max(0, Math.min(1, ((from.x - a.x) * (b.x - a.x) + (from.z - a.z) * (b.z - a.z)) / (L * L))), e = Math.hypot(a.x + (b.x - a.x) * t - from.x, a.z + (b.z - a.z) * t - from.z);
+        if (e < d) { d = e; k = i; }
+      }
+      if (k < 0) return fresh();
+      const rest = O.way.slice(k);
+      while (rest.length > 1 && Math.hypot(rest[0].x - from.x, rest[0].z - from.z) < 2) rest.shift();
+      if (drvWayLen(from, way) < K.shorter * drvWayLen(from, rest)) return fresh();
+      const list = worldObstacles.filter(o => !o.parkedMachine).concat(drvOtherVehicles(me).map(b => obstacleBox(b.x, b.z, b.hl, b.hw, { rot: b.a }))), looks = typeof vsReady === 'function' && vsReady();
+      const keep = worldObstacles, open = (a, b) => { worldObstacles = drvGrown(list, a, b, me.half + DRV_WIDE_BODY - KELO_RADIUS); try { return segmentClear(a.x, a.z, b.x, b.z, b); } finally { worldObstacles = keep; } };
+      for (let i = 1; i < rest.length; i++) if (!open(rest[i - 1], rest[i])) return fresh();   // (something came to stand on it)
+      if (!(yield* drvWideOpen(list, from, rest[0], me, looks, looks ? vsBitsFor(vsHigh(me.v)) : 0))) return fresh();
+      drvNote('wide-same', { pts: rest.length, len: Math.round(drvWayLen(from, rest)), other: Math.round(drvWayLen(from, way)) });
+      return rest.map(q => ({ ...q }));
+    }
 function* drvWideLegSteps(from, to, me) {
       const others = drvOtherVehicles(me).map(b => obstacleBox(b.x, b.z, b.hl, b.hw, { rot: b.a }));
       let list = worldObstacles.filter(o => !o.parkedMachine).concat(others), way = null;
@@ -1150,15 +1190,7 @@ function* drvWideLegSteps(from, to, me) {
       // (straight there, where its real body fits all along: a bend round what it clears anyway set the mixer askew beside the north yard's
       // fence, and it never got away from there)
       if (from.x !== to.x || from.z !== to.z) {
-        const keep = worldObstacles; let open;
-        worldObstacles = drvGrown(list, from, to, me.half + DRV_WIDE_BODY - KELO_RADIUS);
-        try { open = segmentClear(from.x, from.z, to.x, to.z, to); } finally { worldObstacles = keep; }
-        if (open && looks) {
-          open = !(yield* drvDrawnBeside(from, [to], me.half, bits, new Set())).some(o => o.steep && Math.abs((o.x - from.x) * (to.z - from.z) - (o.z - from.z) * (to.x - from.x)) < (me.half + 0.4) * Math.hypot(to.x - from.x, to.z - from.z));
-          const L = Math.hypot(to.x - from.x, to.z - from.z), h = Math.atan2(to.x - from.x, to.z - from.z), size = { len: me.len, half: me.half, cx: me.cx || 0 }, known = vsKnown(me.v);
-          for (let s = 1.5; s <= L && open; s += 0.6) { if (vsPoseHits(me.v, from.x + (to.x - from.x) * s / L, from.z + (to.z - from.z) * s / L, h, size, DRV_WIDE_BODY, known) > 0) open = false; if (s % 12 < 0.6) yield; }
-        }
-        if (open) { currentPathPartial = false; return [{ x: to.x, z: to.z }]; }
+        if (yield* drvWideOpen(list, from, to, me, looks, bits)) { currentPathPartial = false; return [{ x: to.x, z: to.z }]; }
       }
       // (where every way goes over steep ground, up onto a farm's level by no lane: as if it were not there)
       // (`roomy`: with room for its tail, but far round: only where the way with a hand's room is not much shorter. With LA open the roomy way from the
@@ -1195,8 +1227,9 @@ function* drvWideLegSteps(from, to, me) {
       if (way) drvNote('wide-leg', { pts: way.length, tight: true });
       return way;
     }
+function* drvWideLegKept(from, to, me) { const way = yield* drvWideSame(from, to, me, yield* drvWideLegSteps(from, to, me)); currentPathPartial = false; return way; }
 function drvWideLeg(from, to, me) {
-      const A = drvAhead, steps = drvWideLegSteps(from, to, me);
+      const A = drvAhead, steps = drvWideLegKept(from, to, me);
       if (A.on) {
         const n = q => `${q.x.toFixed(3)},${q.z.toFixed(3)}`, key = `leg|${state.riding}|${n(from)}|${n(to)}`, G = A.got.get(key);
         if (G) return G.path && G.path.map(q => ({ ...q }));

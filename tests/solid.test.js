@@ -160,3 +160,11 @@ test('what stops him outdoors is known to his planner at once, however lately it
   for (let i = 0; i < 40; i++) w.put(0, w.ctx.state.botPos.z + 0.05); assert.ok(w.ctx.state.botPos.z < 1.0);
   assert.ok(list() > 4);
 });
+test('a round over everything finds what was moved, given another shape, hidden and taken away since the last one, and nothing else changes its place', () => {
+  const w = world(), all = Array.from({ length: 40 }, (_, i) => w.add(1, 1, 1, i * 3, 5)); w.look();
+  const { solid, scene, THREE: T } = w.ctx, recs = all.map(o => solid.recs.get(o));
+  all[3].position.x += 0.4; all[17].geometry = new T.BoxGeometry(2, 1, 1); all[25].visible = false; scene.remove(all[31]);
+  scene.updateMatrixWorld(true); let n = 0; while (!w.ctx.solidScanFrame(1e9)) n++;
+  all.forEach((o, i) => { const K = solid.recs.get(o); if (i === 25 || i === 31) assert.equal(K, undefined, 'gone ' + i); else if (i === 3 || i === 17) assert.notEqual(K, recs[i], 'new ' + i); else assert.equal(K, recs[i], 'kept ' + i); });
+  assert.ok(Math.abs(solid.recs.get(all[3]).list[0].b[0] - 8.9) < 1e-6); assert.ok(Math.abs(solid.recs.get(all[17]).list[0].b[0] - 50) < 1e-6);
+});

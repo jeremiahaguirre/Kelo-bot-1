@@ -86,13 +86,19 @@ function* solidLook(o) {
 function* solidScan() {
       for (;;) {
         solid.pass++;
-        const st = [scene];
+        const st = [scene]; let n = 0;
         while (st.length) {
           const o = st.pop();
           if (!solidThere(o) || SOLID_COPIES.has(o.name) || o === keloGroup) continue;
-          if (o.isMesh && solidThing(o)) yield* solidLook(o);
+          let still = true;
+          if (o.isMesh && solidThing(o)) {
+            // (nearly all of them stand where they stood: seen here, as solidLook would, without a step of its own for each)
+            const K = solid.recs.get(o);
+            if (K !== undefined && K.v === 0 && !o.isInstancedMesh && K.geo === o.geometry && solidSame(K.m, o.matrixWorld.elements)) K.pass = solid.pass;
+            else { yield* solidLook(o); still = false; }
+          }
           for (let i = o.children.length - 1; i >= 0; i--) st.push(o.children[i]);
-          yield;
+          if (!still || ++n % 4 === 0) yield;
         }
         // (gone, or not drawn any more)
         for (const [o, K] of solid.recs) if (K.pass !== solid.pass) { K.list.forEach(solidOut); solid.recs.delete(o); }

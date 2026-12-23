@@ -98,6 +98,7 @@ function shaderWarmTexturesOf(m, early) {
       const look = t => {
         if (!t || !t.isTexture || t.isRenderTargetTexture || t.isVideoTexture || P.queued.has(t)) return;
         if (!t.version || !t.image || t.image.complete === false) { all = false; return; }
+        if (early === true && typeof t.image.getContext === 'function') { all = false; return; }   // (a drawn sheet may still get more on it: the signs' were sent five times)
         if (renderer.properties.get(t).__version === t.version) return;
         P.queued.add(t);
         P.queue.push(t);

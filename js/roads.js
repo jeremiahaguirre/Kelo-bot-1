@@ -733,16 +733,22 @@ function* roadsCutSteps(a, W, H, box = null, U = roadUnderPoints()) {
       const x0 = Math.max(xs[0], box ? box.minX : -Infinity), x1 = Math.min(xs[W - 1], box ? box.maxX : Infinity), z0 = Math.max(zs[0], box ? box.minZ : -Infinity), z1 = Math.min(zs[H - 1], box ? box.maxZ : Infinity);
       if (!(x1 >= x0 && z1 >= z0)) return 0;
       const find = (l, v) => { let lo = 0, hi = l.length - 2; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (l[m] <= v) lo = m; else hi = m - 1; } return lo; };
-      const P = [], under = ROAD_SURFACE.under;
+      const under = ROAD_SURFACE.under; let N = 0, most = 0, lq = 0, lr = 0;
+      for (let cq = Math.floor(x0 / ROAD_UNDER_CELL); cq <= Math.floor(x1 / ROAD_UNDER_CELL); cq++) for (let cr = Math.floor(z0 / ROAD_UNDER_CELL); cr <= Math.floor(z1 / ROAD_UNDER_CELL); cr++) { const l = U.cells.get(cq * 10007 + cr); if (l) most += l.length; }
+      if (!most) return 0;
+      let at = new Uint32Array(most * 3), by = new Float64Array(most * 4);
       for (let cq = Math.floor(x0 / ROAD_UNDER_CELL); cq <= Math.floor(x1 / ROAD_UNDER_CELL); cq++) for (let cr = Math.floor(z0 / ROAD_UNDER_CELL); cr <= Math.floor(z1 / ROAD_UNDER_CELL); cr++) { const l = U.cells.get(cq * 10007 + cr); if (!l) continue; yield; for (const i of l) {
         // (a point just past the mesh's edge counts at the edge: the road goes on over it)
         if (U.y[i] > 1e8) continue;
         const x = Math.max(x0, Math.min(x1, U.x[i])), z = Math.max(z0, Math.min(z1, U.z[i])); if (Math.abs(x - U.x[i]) + Math.abs(z - U.z[i]) > 0.6) continue;
-        const q = find(xs, x), r = find(zs, z), u = (x - xs[q]) / (xs[q + 1] - xs[q]), v = (z - zs[r]) / (zs[r + 1] - zs[r]), k = r * W + q;
-        if (u + v <= 1) P.push(k, k + 1, k + W, 1 - u - v, u, v, U.y[i] - under); else P.push(k + W + 1, k + W, k + 1, u + v - 1, 1 - u, 1 - v, U.y[i] - under);
+        if (!(xs[lq] <= x && (x < xs[lq + 1] || lq === W - 2))) lq = find(xs, x);
+        if (!(zs[lr] <= z && (z < zs[lr + 1] || lr === H - 2))) lr = find(zs, z);
+        const q = lq, r = lr, u = (x - xs[q]) / (xs[q + 1] - xs[q]), v = (z - zs[r]) / (zs[r + 1] - zs[r]), k = r * W + q;
+        if (N === most) { most *= 2; const A = new Uint32Array(most * 3), B = new Float64Array(most * 4); A.set(at); B.set(by); at = A; by = B; }   // (a point put in between two steps)
+        const a3 = N * 3, b4 = N++ * 4; by[b4 + 3] = U.y[i] - under;
+        if (u + v <= 1) { at[a3] = k; at[a3 + 1] = k + 1; at[a3 + 2] = k + W; by[b4] = 1 - u - v; by[b4 + 1] = u; by[b4 + 2] = v; } else { at[a3] = k + W + 1; at[a3 + 1] = k + W; at[a3 + 2] = k + 1; by[b4] = u + v - 1; by[b4 + 1] = 1 - u; by[b4 + 2] = 1 - v; }
       } }
-      const low = new Set(), N = P.length / 7, at = new Uint32Array(N * 3), by = new Float64Array(N * 4);
-      for (let i = 0, p = 0; i < N; i++, p += 7) { at[i * 3] = P[p]; at[i * 3 + 1] = P[p + 1]; at[i * 3 + 2] = P[p + 2]; by[i * 4] = P[p + 3]; by[i * 4 + 1] = P[p + 4]; by[i * 4 + 2] = P[p + 5]; by[i * 4 + 3] = P[p + 6]; }
+      const low = new Set();
       // (a point whose three corners have not moved since it was last looked at is as right as it was: from the second sweep on nearly all)
       const moved = new Int8Array(W * H).fill(-1);
       for (let sweep = 0; sweep < 40; sweep++) {

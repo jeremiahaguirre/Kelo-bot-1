@@ -385,6 +385,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-288 (Solid LA and farm #4, live too) Off the road map the pickup circles a spot just behind it instead of backing or turning to it. Driving, after the update, with BUG-263.
 - [ ] BUG-289 (Forklift #9, seen once on 83) On the ride from the dock to (36, -30) the scooter stopped at (20.8, -6.3): something drawn 2 cm in its way at (20.9, -7.1) by a building's corner, and no way after backing off. Driving, with BUG-277.
 - [ ] BUG-290 (Forklift #9, live too) Bikes and the skateboard are not brought home after a ride (returnVehicleHome says no; reason not looked into). Driving.
+- [ ] BUG-291 (Solid LA and farm #5, in the joins, not checked on main) Farm: the livestock hauler was called off by a crash over a vehicle without a measured body (the grain truck; guarded in js/farmhaul.js, root in js/vehiclesolid.js, Driving); field work with all implements owned fails, they stand too close for solid tractors. Owner: Solid LA and farm #5, before the update.
 - [ ] BUG-234 [seen, Skins B #1, on fix/skins and fix/skins-b only] skinlib bury() leaves a fully buried object in the file ("o.017"), and keloSkinPutOn then throws (js/kelo-model.js:348). Owner: Skins #5. CURED on fix/skins with a test (Skins #5).
 
 **On branches, not on main (fix before their merge)**

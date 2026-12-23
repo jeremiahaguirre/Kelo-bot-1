@@ -327,7 +327,8 @@ const KELO_CALM_TOP = { lArmX: 3.4, rArmX: 3.4, lElbowX: 3.4, rElbowX: 3.4, body
 const KELO_FOLD = { ArmX: -0.2, ArmY: 0.7, ArmZ: -0.08, ElbowX: -2.2 }, KELO_FOLD_BACK = 0.8, KELO_FOLD_SIDES = [['l', 1], ['r', -1]];
 // (broad skins hold them further out, or a forearm goes up to 8 cm into the chest; measured for each with scripts/arm-body.cjs)
 const KELO_FOLD_BROAD = { ArmX: -0.4, ArmY: -0.1, ArmZ: -0.02, ElbowX: 0.2 };
-const KELO_FOLD_SKIN = { copper_foundry: 1.5, explorer: 1, marshmallow: 1, kitbot: 1, titanium_pro: 1, aegis: 0.7, ember: 0.7, cobalt_racer: 0.6, clockwork: 0.6, spark: 0.6, cyber_synth: 0.6, nebula_violet: 0.6 };
+const KELO_FOLD_SKIN = { copper_foundry: 1.5, explorer: 1, marshmallow: 1, kitbot: 1, titanium_pro: 1, aegis: 0.7, ember: 0.7, cobalt_racer: 0.6, clockwork: 0.6, spark: 0.6, cyber_synth: 1, nebula_violet: 1,
+  arctic_rescue: 0.7, autumn_maple: 1.5, glacial_frost: 2, solar_flare: 1, okanagan_pine: 0.4, lake_emerald: 0.5, hollywood_noir: 0.5 };
 function finishKeloPose(t) {
       if (!keloBody) return;
       const a = keloAnim, dt = a.dt;

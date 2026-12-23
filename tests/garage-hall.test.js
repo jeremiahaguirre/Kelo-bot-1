@@ -77,6 +77,20 @@ describe('the garage hall', () => {
     const main = require('node:fs').readFileSync(require('node:path').join(__dirname, '../js/main.js'), 'utf8');
     assert.ok(main.indexOf('garageMigrateSave()') < 0 && main.indexOf('&& garageMigrateSave,') > main.indexOf('  loadPersistentBrainState();'), 'called after the load');
   });
+  it('the parts washer: its door turns on its hinge by the handle, he opens and shuts it from outside its swing and loads it from in front', async () => {
+    const r = JSON.parse(await run(`(async () => { const m = hallModels.partswasher, u = m.userData, V = () => new THREE.Vector3(), G = wnBuilt.hall, d = WORKSHOP_MACHINES.partswasher, grip = () => G.worldToLocal(u.doorLeaf.localToWorld(V().set(u.doorGrip.x, u.doorGrip.y, u.doorGrip.z)));
+      const box = () => { m.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(u.door, true); return [b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z]; };
+      amDoorSet(u, 0); const shut = box(), g0 = grip(), hinge = G.worldToLocal(u.doorHinge.getWorldPosition(V())), tip = Math.hypot(shut[3] - shut[0], shut[5] - shut[2]); amDoorSet(u, AM_DOOR_OPEN); const g1 = grip(), open = box(); amDoorSet(u, 0);
+      const said = [], keep = [amDoor, garageStep, machineStep, useWorkshopSupply, machineSkill], walks = []; amDoor = async (c, q, o) => { said.push(o ? 'open' : 'shut'); }; garageStep = async (c, p, t) => { const q = p(); said.push(t); walks.push(['load', q.y - G.position.y - HALL_FLOOR_Y, Math.hypot(q.x - G.position.x - d.at.x, 0)]); }; machineStep = async (c, t) => { said.push(t); }; useWorkshopSupply = () => true; machineSkill = () => {};
+      try { const f = vehicleSizeOf; vehicleSizeOf = () => ({ x: 7.5, y: 2.6, z: 2.9 }); const stop = WORKSHOP_MACHINES.garage.plan({ vehicle: { id: 't', kind: 'truck', name: 'A pickup' }, service: 'engine' }).stops.find(q => q.key === 'partswasher'); vehicleSizeOf = f;
+        await stop.act({ site: { group: G }, def: d, model: m, walk: async (x, z) => { walks.push([x, z]); }, face: () => {} }); } finally { [amDoor, garageStep, machineStep, useWorkshopSupply, machineSkill] = keep; }
+      return JSON.stringify({ shut, again: box(), g0, g1, hinge, tip, open, said, walks, stand: machineStand(d) }); })()`));
+    assert.ok(Math.abs(Math.hypot(r.g0.x - r.hinge.x, r.g0.z - r.hinge.z) - Math.hypot(r.g1.x - r.hinge.x, r.g1.z - r.hinge.z)) < 0.01, 'the handle goes round the hinge');
+    assert.ok(r.g0.x - r.hinge.x > 1.5 && r.g1.z - r.hinge.z > 1.4, 'from its right side out into the hall: ' + JSON.stringify([r.g0, r.g1, r.hinge]));
+    r.shut.forEach((v, i) => assert.ok(Math.abs(v - r.again[i]) < 1e-5, 'shut as it was'));
+    assert.deepEqual(r.said, ['open', 'Loading the spray cabinet', 'shut', 'Washing the parts in the spray cabinet']);
+    assert.ok(r.walks[1][1] > 0.8 && r.walks[1][1] < 1.6, 'his hands on the turntable: ' + r.walks[1][1]);
+  });
   it('a part he takes off a machine keeps its size (it shrank by the machine group\'s 1.6)', async () => {
     const r = JSON.parse(await run(`(async () => { const keep = [garageCanCarry, setCarriedObject, keloHandoffSettled, wshHands, garageBendTo]; let got = null;
       garageCanCarry = () => true; setCarriedObject = o => { got = o; }; keloHandoffSettled = async () => {}; wshHands = () => null; garageBendTo = async () => null;

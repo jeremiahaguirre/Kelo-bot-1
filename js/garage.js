@@ -50,9 +50,19 @@ function garageModel(key, drawn) {
       });
       // (shown only while a job has them there: a wheel on the machine, the rotor on the arbor, the engine on the hook)
       GARAGE_LOOSE.forEach(n => { if (u[n]) u[n].visible = false; });
+      if (key === 'partswasher' && u.door) Object.assign(u, garageDoorHung(u.door, { x: 1.005, y: 0.025, z: 0.045 }));
       const b = garageGlbSize(rec.scene);
       return mmFinish(g, key, { ...u, w: b.w, d: b.d });
     }
+
+// A machine's door on a hinge js/additive.js amDoor turns by its handle (grip: in the door's own space, metres)
+function garageDoorHung(door, grip) {
+      const hinge = new THREE.Group(), turn = new THREE.Group(), leaf = new THREE.Group();
+      hinge.position.copy(door.position); door.parent.add(hinge); hinge.add(turn); turn.add(leaf); leaf.add(door);
+      door.position.set(0, 0, 0);
+      return { doorHinge: hinge, doorTurn: turn, doorLeaf: leaf, doorGrip: grip };
+    }
+const PARTSWASHER_LOAD = new THREE.Vector3(0, 0.2, 0.42);   // (from its turntable's middle to the near side of what lies on it, units)
 
 const LIFT2 = { x: 12, z: 5.6 }, LIFT4 = { x: 12, z: -4.6 };      // bay 4: the two-post in front, the four-post behind it
 gh({ key: 'lift2', name: 'Two-post lift', short: 'two-post lift', at: { ...LIFT2, ry: 0 }, size: { w: 5.6, h: 5.8, d: 1 }, posts: [{ x: -2.5, z: 0, r: 0.4 }, { x: 2.5, z: 0, r: 0.4 }], skill: 'Using a two-post lift', model: () => twoPostLiftModel(4.5, 1.6), stand: { x: 9.6, z: 7.4 } });
@@ -522,7 +532,15 @@ registerWorkshopMachine({
       at('partswasher', null, async ctx => {
         const u = ctx.model.userData;
         useWorkshopSupply('solvent', 1, 'Parts washer');
-        if (u.door) await garageStep(ctx, () => garageNear(ctx.model), 'Loading the spray cabinet', 2200, k => { u.door.rotation.y = -1.9 * Math.sin(Math.min(1, k * 1.15) * Math.PI); });
+        // (the door by its handle, from beside it, clear of its swing, as the printers' doors: it went through him, his hands on the cabinet's face)
+        if (u.doorTurn) {
+          const S = machineStand(ctx.def), front = async () => { await ctx.walk(S.x, S.z); ctx.face(ctx.def.at.x, ctx.def.at.z); };
+          await amDoor(ctx, u, true);
+          await front();
+          await garageStep(ctx, Object.assign(() => u.basket.getWorldPosition(new THREE.Vector3()).add(PARTSWASHER_LOAD), { still: true }), 'Loading the spray cabinet', 2200);
+          await amDoor(ctx, u, false);
+          await front();
+        }
         await machineStep(ctx, 'Washing the parts in the spray cabinet', 3500, (k, t) => { if (u.basket) u.basket.rotation.y = t * 0.6; else if (u.brush) u.brush.rotation.z = 0.8 + Math.sin(t * 9) * 0.3; }, 'Hot wash on the timer.');
         machineSkill('partswasher', 3);
         return true;

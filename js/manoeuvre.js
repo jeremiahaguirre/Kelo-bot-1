@@ -561,7 +561,7 @@ function manDeeper(s, me, fp) {
 // went into the Workshop's corner between two clear ones. So what is drawn is looked at half way as well (a few lookups where all is
 // clear). Null without the drawn squares
 function manHalfway(s, me) {
-      if (typeof vsPoseHits !== 'function' || !vsReady() || me.len < MAN_CORNER_LEN) return null;
+      if (typeof vsPoseHits !== 'function' || !vsReady()) return null;   // (short ones too: they turn tighter, BUG-272, a loaded forklift among trees)
       const size = { len: me.len, half: me.half, cx: me.cx || 0 }, v = me.artic ? null : me.v;
       return (x, z, h) => Math.hypot(x - s.x, z - s.z) < 3 || vsPoseHits(v, x, z, h, size) === 0;
     }

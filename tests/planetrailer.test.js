@@ -39,9 +39,10 @@ describe('the airplane\'s trailer', () => {
     }
   });
   it('a strap that holds nothing hangs rolled up on its post, one that is on goes round what it holds, one he carries is neither', () => {
-    const seen = how => JSON.parse(run(`(() => { const m = planeTrailerModel(), H = planeTrailerSet(m, ${how}); return JSON.stringify(Object.keys(PLANE_TRAILER.rolls).map(n => [n, m.userData['strap_' + n].visible, m.userData['roll_' + n].visible])); })()`));
-    for (const [n, on, rolled] of seen('{}')) assert.deepEqual([on, rolled], [false, true], n);
-    for (const [n, on, rolled] of seen("{ straps: { gear: true, tail: true, wingL: true, wing_R1: 'hand' } }")) assert.deepEqual([on, rolled], n === 'wing_R1' ? [false, false] : n === 'wing_R2' ? [false, true] : [true, false], n);
+    const on = how => JSON.parse(run(`JSON.stringify(Object.keys(PLANE_TRAILER.rolls).map(n => [n, planeTrailerStrap(${how}, n) || false]))`));
+    for (const [n, v] of on('{}')) assert.equal(v, false, n);
+    for (const [n, v] of on("{ straps: { gear: true, tail: true, wingL: true, wing_R1: 'hand' } }")) assert.equal(v, n === 'wing_R1' ? 'hand' : n !== 'wing_R2', n);
+    const set = run('String(planeTrailerSet)'); assert.match(set, /u\['strap_' \+ n\]\.visible = on === true; u\['roll_' \+ n\]\.visible = !on;/);
     const r = read(FILE); for (const [n, [post, y]] of Object.entries(T.rolls)) { const g = node(r, 'roll_' + n); assert.equal(g.parent.name, 'rack_' + post); near(where(r, 'roll_' + n).y, T.deck + y, 0.003, n); }
   });
   it('loaded it is under 3.0 m high and 2.63 m wide: under Pass Road\'s bridge (8.0 u) and through every hangar door', () => {

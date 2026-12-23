@@ -3,6 +3,7 @@
 //   SITE=_site node scripts/weld-look.cjs <out dir> [tig|mig|stick] [hour] [high|balanced|fast] [eyes,follow,torch,explore,open,side]
 //   JOB=1: the whole piece without pictures (about 2 min): every part off the stock, set, tacked, welded, ground; his hands to their marks, and what jumps (TRACE=1: the frames round it)
 //   PERF=1: what a frame costs while he welds and with the arc out, seen from Follow (script ms with nothing drawn; ms of a drawn picture)
+//   (beside: all of him and the table from his free hand's side, about as far off as Follow; the clip for Jeremiah)
 //   (SEAM=1: part 2, a joint seen from above; without it part 3, a joint under an overhang; open: from the open side of the table, torch, rod and bead together)
 //   HOT=<port>: the scene stays open, the bead held where it is (__still = null: on again), and answers over http (try code in it, picture after picture)
 //   WHOLE=<s>: with CLIP and CLIP_VIEW=follow, the bead takes so many seconds and the clip begins before he strikes the arc (hood down, bead, hood up)
@@ -74,11 +75,11 @@ const W = +(process.env.W || 1280), H = +(process.env.H || 720), AT = (process.e
   const until = at => page.evaluate(async at => { for (let i = 0; i < 1500 && __u < at; i++) await __step(); return __u; }, at);
   const view = v => page.evaluate(async v => {
     window.__hold = null;
-    if (v === 'eyes') eyeCamStart(); else if (v === 'follow') { state.cameraMode = 'follow'; } else { state.cameraMode = 'explore'; }
-    window.__nodraw = true; for (let i = 0; i < 45; i++) await __step(); window.__own = ['explore', 'side', 'open', 'torch'].includes(v) ? v : null; }, v);
+    if (v === 'eyes') eyeCamStart(); else if (v === 'follow') { state.cameraMode = 'follow'; state.isPracticing = true; } else { state.cameraMode = 'explore'; }
+    window.__nodraw = true; for (let i = 0; i < 45; i++) await __step(); window.__own = ['explore', 'side', 'open', 'torch', 'beside'].includes(v) ? v : null; }, v);
   const shot = (name, own) => page.evaluate(async ([own, NC]) => {
     const cam = camera, keep = [cam.position.clone(), cam.quaternion.clone(), cam.fov];
-    if (own) { const p = weldRig.arcAt, k = keloGroup.position; if (own === 'open') { cam.position.set(p.x + 0.70, p.y + 0.28, p.z - 0.10); cam.fov = 45; cam.lookAt(p.x, p.y + 0.03, p.z); } else if (own === 'torch') { cam.position.set(p.x - 0.75, p.y + 0.40, p.z - 0.30); cam.fov = 45; cam.lookAt(p.x - 0.05, p.y + 0.02, p.z + 0.02); } else if (own === 'side') { cam.position.set(p.x + 0.42, p.y + 0.10, p.z - 0.18); cam.fov = 40; cam.lookAt(p.x, p.y, p.z); } else { cam.position.set(p.x + 0.75, p.y + 0.55, p.z - 1.1); cam.fov = 50; cam.lookAt(p.x, p.y + 0.14, p.z + 0.3); } cam.updateProjectionMatrix(); cam.updateMatrixWorld(); updateWeldArc(0.001); }
+    if (own) { const p = weldRig.arcAt, k = keloGroup.position; if (own === 'open') { cam.position.set(p.x + 0.70, p.y + 0.28, p.z - 0.10); cam.fov = 45; cam.lookAt(p.x, p.y + 0.03, p.z); } else if (own === 'torch') { cam.position.set(p.x - 0.75, p.y + 0.40, p.z - 0.30); cam.fov = 45; cam.lookAt(p.x - 0.05, p.y + 0.02, p.z + 0.02); } else if (own === 'beside') { cam.position.set(p.x + 1.9, p.y + 0.80, p.z + 0.35); cam.fov = 44; cam.lookAt(p.x - 0.05, p.y + 0.24, p.z + 0.42); } else if (own === 'side') { cam.position.set(p.x + 0.42, p.y + 0.10, p.z - 0.18); cam.fov = 40; cam.lookAt(p.x, p.y, p.z); } else { cam.position.set(p.x + 0.75, p.y + 0.55, p.z - 1.1); cam.fov = 50; cam.lookAt(p.x, p.y + 0.14, p.z + 0.3); } cam.updateProjectionMatrix(); cam.updateMatrixWorld(); updateWeldArc(0.001); }
     window.__nodraw = false; for (let i = 0; i < (window.__warm ? 1 : 3); i++) { if (postComposer) postComposer.render(); else renderer.render(scene, cam); } window.__warm = true;
     const u = renderer.domElement.toDataURL(NC ? 'image/jpeg' : 'image/png', 0.92); window.__nodraw = true; cam.position.copy(keep[0]); cam.quaternion.copy(keep[1]); cam.fov = keep[2]; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     return { u, bead: __u, title: state.moodTitle, light: +forgeArcLight.intensity.toFixed(2), ripples: weldRig.bead.ripples.length };

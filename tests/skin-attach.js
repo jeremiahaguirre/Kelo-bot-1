@@ -32,7 +32,7 @@ const POSES = {
   climb: { lArm: [-165, 0, -5], rArm: [-110, 0, 5], lElbow: [-20, 0, 0], rElbow: [-70, 0, 0], lLeg: [-15, 0, 0], rLeg: [-95, 0, 0], rKnee: [100, 0, 0], head: [-35, 0, 0] },
   sit: { ...two('Leg', [-90, 0, -4]), ...two('Knee', [90, 0, 0]) }, kneel: { lLeg: [-90, 0, 0], lKnee: [95, 0, 0], rKnee: [110, 0, 0], rLeg: [-10, 0, 0], rFoot: [40, 0, 0] },
   crouch: { ...two('Leg', [-115, 0, -8]), ...two('Knee', [130, 0, 0]), ...two('Foot', [-25, 0, 0]) }, asleep: { ...two('Arm', [-15, 0, -20]), head: [15, 35, 10] },
-  step: { lLeg: [-40, 0, 0], rLeg: [35, 0, 0], rKnee: [60, 0, 0], lFoot: [15, 0, 0], rFoot: [-20, 0, 0] }, look: { head: [30, -60, 0] }, lookUp: { head: [-40, 60, 12] }
+  step: { lLeg: [-40, 0, 0], rLeg: [35, 0, 0], rKnee: [60, 0, 0], lFoot: [15, 0, 0], rFoot: [-20, 0, 0] }, look: { head: [30, -60, 0] }, lookUp: { head: [-40, 60, 12] }, rowing: { head: [-12, 20, 0] }
 };
 function rig() {
   const loc = { protocol: 'https:', href: 'https://localhost/', hostname: 'localhost', pathname: '/', search: '' };

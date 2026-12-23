@@ -4,7 +4,7 @@ import random; from clothes import *
 C, SX, SZ = CHEST, 1.0, 0.84; H, HX, HZ = SKULL, 1.06, 1.0
 # --- the flight suit: chest, zip, collar, pockets, patches
 put('body', 'suit', [shell(C, 0.0, 0.615, SX, SZ, 0.006, 0.006, 3, rows=13, rings=((0.03, 0.03, 0.012), (0.09, 0.02, 0.006))), lathe(PELVIS, 34, 1.09, 0.86)])
-put('body', 'suit', lathe([(0.08, 0.59), (0.118, 0.6), (0.122, 0.625), (0.112, 0.665), (0.103, 0.668), (0.096, 0.63)], 28, 1.02, 0.95, 1)); put('body', 'rubber', lathe([(0, 0.6), (0.085, 0.61), (0.078, 0.75), (0, 0.76)], 20, sub=1)); put('body', 'joint', [torus(0.079, 0.013, 24, 6, M=T(0, y, 0)) for y in (0.68, 0.705)])
+put('body', 'suit', lathe([(0.08, 0.59), (0.118, 0.6), (0.122, 0.625), (0.112, 0.665), (0.103, 0.668), (0.096, 0.63)], 28, 1.02, 0.95, 1)); put('body', 'rubber', lathe([(0, 0.565), (0.1, 0.572), (0.085, 0.612), (0.078, 0.75), (0, 0.76)], 20, sub=1)); put('body', 'joint', [torus(0.079, 0.013, 24, 6, M=T(0, y, 0)) for y in (0.68, 0.705)])
 shoulders(0.1, 'suit', None, r0=0.105)
 put('body', 'frame', strap(C, SX, SZ, [(0.1, 0), (0.3, 0), (0.5, 0), (0.59, 0)], 0.014, 0.006, 0.01)); put('body', 'frame', box(0.012, 0.03, 0.008, 0.003, 1, facing(*on(C, SX, SZ, 0.53, 0, 0.018))))
 for s in (1, -1): put('body', 'suit', pocket(0.09, 0.075, 0.012, facing(*on(C, SX, SZ, 0.2, s * 0.62, 0.008), s * -0.12)))

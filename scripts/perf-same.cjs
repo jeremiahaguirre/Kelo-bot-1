@@ -84,6 +84,7 @@ function profile(L, frames) {
     const said = await Promise.all(S.map(s => begin(s.page, area)));
     // (the town 15 s: for the first eight the Explore camera measures the roofs, js/explore.js, up to 2 ms a frame, and one build is done with it before the other)
     await Promise.all(S.map(s => s.page.evaluate(([n, st]) => (async () => { __pictures(false); await __frames(n, st); __pictures(true); await __frames(100, st); })(), [area === 'town' || area === 'stand' ? 900 : 500, STEP])));   // (he sets off; then the first pictures of a place, its shaders and shadows)
+    if (process.env.LATER) await Promise.all(S.map(s => s.page.evaluate(([n, st]) => (async () => { for (let i = 0; i < n; i += 30) await __frames(30, st); })(), [+process.env.LATER, 1000 / 30])));   // (LATER=1200: 40 s more, pictures on, before it is measured)
     pin(); if (process.env.LOG) console.log(area, String(said[0]), 'ready', at(), 's');
     const P = process.env.PROF ? await Promise.all(S.map(async s => { const c = await s.page.context().newCDPSession(s.page); await c.send('Profiler.enable'); await c.send('Profiler.setSamplingInterval', { interval: 200 }); await c.send('Profiler.start'); return c; })) : [];
     const got = S.map(() => []);

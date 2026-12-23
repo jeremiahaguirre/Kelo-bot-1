@@ -1423,7 +1423,9 @@ function drvStep(m, err, p, dist, dt) {
       const me = drvRiding();
       if (!me) { drvState.rev = false; return state.riding && state.ridingMode === 'water' && typeof boatBackStep === 'function' ? boatBackStep(p) : null; }
       if (me.artic) return drvArticStep(m, err, p, dist, dt, me);
-      drvPassCorner(p, me);
+      // (a corner just ticked off: `err` is still the turn to it, the next step has the turn to what comes after. The excavator at the
+      // edge of the route grid spun to the corner beside it, then on to the next point, planned its way again, and so on for good, BUG-283)
+      if (drvPassCorner(p, me) && me.tracked) return { rev: false, rateCap: 0, creep: 0, hold: false };
       const S = drvState, now = performance.now();
       // (held or backing up at the town's edge, js/manoeuvre.js manTownGuard: marked so for the walk's watch, which counted it as stuck)
       if (S.pullOn && S.pullOn.town) S.pullOn = null;

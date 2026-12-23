@@ -63,6 +63,8 @@ const play = async ({ step, arg, wait, free, own: byHim, S: S0 }) => {
       put(WORKSHOP_SITE.x + 0.3, WORKSHOP_SITE.z + 9.3); await wshGlb('machine-mover').promise;
       await goIntoWorkshop({ title: 'Skates', stops: [{ floor: 1, stand: null, act: async ctx => { const rig = hvyRig(key, { ...HVY_DOWN }, { l: 'feet', r: 'feet' }); try { for (const [s, into] of [['l', true], ['r', true], ['r', false], ['l', false]]) { step = s + (into ? ' in' : ' out'); await hvySide(ctx, rig, s, into); } end = rig.on; } finally { hvyRigDrop(rig); } return true; } }] });
       const all = Object.entries(far).map(q => `${q[0]} ${(q[1] * 100).toFixed(0)} cm`).join(', '); return end && end.l === 'feet' && Object.values(far).every(g => g <= 0.2) && Object.values(seen).filter(n => n > 200).length === 4 ? true : `NOT GOOD at ${step}, hands ${all}, frames held ${JSON.stringify(seen)}`; },
+    // (what runs by itself is done, and he goes back for it)
+    collect: async () => { wsCycleTick = () => {}; const rec = workshopState().cycles[0]; if (!rec) return 'nothing runs'; rec.startAt = Date.now() - rec.durMs - 1000; wsCycleLive.delete(rec.id); let r = false; for (let k = 0; k < 60 && r === false; k++) { r = await wsCollectCycle(rec); if (r === false) await wait(500); } return r === 'running' || r; },
     job: key => { const w = workshopState(), def = WORKSHOP_MACHINES[key]; w.kept = w.kept || {}; w.known[def.learnAs || key] = w.known[key] = { at: Date.now(), from: [] }; for (const k of jobNeeds(def, {})) { const q = WORKSHOP_SUPPLIES[k]; if (q && !supplyOwned(k)) { state.toolInventory.push(q.ask); w.kept[q.ask.toLowerCase()] = 1; } } return runMachineJob(key, {}); },
   };
   if (!indoorTrip.active) seat(v);
@@ -91,6 +93,7 @@ const P = {
   l25: [['heavy', 'reflow', 'skated']], l26: [['heavy', 'reflow', 'platform']], l27: [['heavy', 'reflow', 'place']], l28: [['heavy', 'reflow', 'kithome']],
   l29: [['heavy', 'pnp']], l30: [['heavy', 'pnp', 'skated']], l31: [['heavy', 'pnp', 'platform']], l32: [['heavy', 'pnp', 'place']],
   l33: [['heavy', 'paste']], l34: [['heavy', 'paste', 'skated']], l35: [['heavy', 'paste', 'platform']], l36: [['heavy', 'paste', 'place']],
+  l37: [['job', 'pcbline'], ['collect']],
   l18: [['line', 'pcbmill']], l19: [['line', 'aoi']], l20: [['line', 'laser']],
   l10: [['weldpallet'], ['weld']], l16: [['weld']], l17: [['job', 'taurus']], l11: [['home', HYD], ['bring', HYD, 34, 2], ['home', WRAP]], l12: [['home', GAS], ['bring', GAS, 6, -14], ['home', STOCK]], l13: [['mega', 'observatory']], l14: [['mega', 'lighthouse']], l15: [['pd', 'A1'], ['pd', 'R1']]
 };

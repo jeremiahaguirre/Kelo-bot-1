@@ -304,7 +304,7 @@ function farmImplementModel(key) {
         });
         // the mist under the booms while spraying
         const mist = new THREE.Mesh(new THREE.BoxGeometry(0.6 * U, 0.4 * U, 22 * U), farmMat(0xeaf3f7, { transparent: true, opacity: 0.18, depthWrite: false }));
-        mist.position.set(-4.85 * U, 0.6 * U, 0); mist.visible = false; mist.userData.mist = true; g.add(mist);
+        mist.position.set(-4.85 * U, 0.6 * U, 0); mist.visible = false; mist.userData.mist = true; mist.userData.solidPass = 'spray in the air'; g.add(mist);
         parts.booms = booms; parts.mist = mist; parts.len = 5.2 * U;
       } else if (key === 'spreader') {
         fRod([0, 0.8 * U, 0], [-0.8 * U, 1.0 * U, 0], 0.06 * U, dark, g);
@@ -319,7 +319,7 @@ function farmImplementModel(key) {
           sp.userData.spinY = s; g.add(sp); return sp;
         });
         const dust = new THREE.Mesh(new THREE.ConeGeometry(6 * U, 0.4 * U, 18, 1, true), farmMat(0xf2f0e8, { transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide }));
-        dust.rotation.z = Math.PI / 2; dust.position.set(-5 * U, 0.8 * U, 0); dust.visible = false; dust.userData.mist = true; g.add(dust);
+        dust.rotation.z = Math.PI / 2; dust.position.set(-5 * U, 0.8 * U, 0); dust.visible = false; dust.userData.mist = true; dust.userData.solidPass = 'lime and dust in the air'; g.add(dust);
         parts.spinners = spinners; parts.mist = dust; parts.len = 2.5 * U;
       } else if (key === 'cart') {
         fRod([0, 0.8 * U, 0], [-1.8 * U, 0.9 * U, 0], 0.08 * U, dark, g);

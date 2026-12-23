@@ -2261,17 +2261,18 @@ function boatRoundPoint(from, to, things, wet) {
         for (const q of P) { if (q.done) continue; const d = c.d + Math.hypot(q.x - c.x, q.z - c.z) + 0.5; if (d < q.d && (c !== P[0] || Math.hypot(q.x - c.x, q.z - c.z) > 0.3) && clear(c, q)) { q.d = d; q.by = c; } }
       }
     }
-// Held, its bow at something: after two seconds he backs water, half its length, and rows on round it from there
-const BOAT_BACK = { MS: 2000, FAR: 3 };
+// Held, its bow at something: after two seconds he backs water, half its length, and rows on round it from there. Something astern too (its
+// stern or an oar at the buoy): straight ahead as far, without a turn (turning is what brought the oar to it, BUG-401)
+const BOAT_BACK = { MS: 2000, FAR: 3, TURN_MS: 600 };   // (TURN_MS: a bob of the buoy or a stroke of the oars at it is no reason to go the other way)
 function boatHeld(ms) {
-      const B = boatSteer; if (B.back) { B.back = null; return true; }   // (something astern too: ahead again)
+      const B = boatSteer; if (B.back) { if (ms < BOAT_BACK.TURN_MS) return false; B.back = B.back.ahead ? null : { id: state.riding, x: state.botPos.x, z: state.botPos.z, ahead: true }; return true; }
       if (ms < BOAT_BACK.MS) return false;
       B.back = { id: state.riding, x: state.botPos.x, z: state.botPos.z }; return true;
     }
 function boatBackStep(p) {
       const B = boatSteer, b = B.back; if (!b) return null;
       if (b.id !== state.riding || Math.hypot(p.x - b.x, p.z - b.z) >= BOAT_BACK.FAR) { B.back = null; B.at = -1e9; return null; }
-      return { rev: true, rateCap: 0.05, creep: 0.8, hold: false };
+      return { rev: !b.ahead, rateCap: 0, creep: 0.8, hold: false };
     }
 // Water under the whole of a boat that turns there (its corner by Ogopogo's east end lay over the rocks of the shore)
 function boatAfloatAt(x, z) { return [[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]].every(([a, b]) => getAnalyticalGroundHeight(x + a, z + b) < WATER_LEVEL - 0.45); }

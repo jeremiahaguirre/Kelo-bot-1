@@ -68,7 +68,7 @@ describe('workshop doors open and close (sensor roll-up doors, man-doors at the 
     const want = ['Workshop door 1', 'Workshop door 2', 'Workshop door 3', 'Workshop door 4', 'Workshop door 5', 'Workshop staff door',
       'Hangar big door', 'Hangar rear door'];
     for (const n of want) assert.ok(doors.some(d => d.name === n), n + ' is registered');
-    assert.equal(doors.filter(d => /^GARAGE HALL/.test(d.name)).length, 5, 'garage hall: 4 front doors and bay 1\'s back door');
+    assert.equal(doors.filter(d => /^GARAGE HALL/.test(d.name)).length, 6, 'garage hall: 4 front doors, the back doors of bays 1 and 2');
     assert.equal(doors.filter(d => /^HANGAR 2/.test(d.name)).length, 3, 'big hangar: front, back roll-up and back man-door');
     assert.equal(doors.filter(d => /^NORTH BUILDING/.test(d.name)).length, 4, 'north building: south and dock doors, the bay\'s two');
     const r = JSON.parse(run(`JSON.stringify(WS_DOOR_LIST.map(d => {

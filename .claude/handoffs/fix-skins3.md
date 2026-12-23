@@ -12,6 +12,14 @@ Branch fix/skins3 (Skins #11, on fix/skins2 a3ad0171). trial/eightythird 3c44fd4
 - solid-check life, day, shop1, seconds in things: Classic 0.1, Phoenix 0.7, Dragon 0.5, Lightning Bot 0.5; every step done. The scooter touch (5 cm, 0.5 s) is one and the same for the three; the Phoenix alone 4.2 cm, 0.1 s at the house.
 - Whole frame over Classic, High / Low %: Dragon 1.9 / 2.8, Phoenix 1.5 / 2.2, Lightning Bot 1.0 / 1.7. (Before the last trial merge.)
 
+## The coordinator's five points (after d779c340)
+- Start of the game, against the same trial 3c44fd44 without skins (scripts/skin-visit.cjs, software GL, files kept ten minutes): the site is 13 MB bigger on disk, a first visit is sent 14.57 instead of 14.22 MB until he can play; only the worn skin's file (Classic 334 KB, Phoenix 508 KB). Can play after, middle of 7: first visit 10.2 s with, 9.2 s without (quickest 5.93 and 5.92); second visit 8.5 and 8.4 s. Single visits lie 4 to 15 s apart, so a difference under about a second is not proven either way. On 20 Mbit (3 rounds): first 13.5 and 13.7 s; second visit in the Phoenix 11.5 against 7.7 s, too few rounds to be sure.
+- Jet Pilot before and after: fix-skins3-pilot.jpg (2x; front, side, looking back): no difference seen.
+- A change in LA: not the upload (1 ms). The welding light gave what he wears a shader of its own after he had it on, so the first picture waited (43 ms); now asked for beforehand (js/kelo-model.js keloSkinArc), and the figure made for the shaders is the one he puts on (equipKeloSkinLook's `fig`), not built twice. Longest frame of a change: Dragon 49, Phoenix under 41 ms; frames without a change reach 54 to 88.
+- Handed-over body against a freshly built one, all 30, 4618 parts: the same (but for three lights that pulse).
+- js/eyecam.js: forearms measured from their box, not the ball round them.
+- The five skins on the stairs up, seen from behind: no flaw.
+
 ## Not seen, open
-- A real graphics card, a real phone, Windows. The Dragon's change in LA is over 50 ms.
-- Through his eyes in the pickup some skins show a hand without its forearm: js/eyecam.js leaves out what is within 25 cm of the lens. Not changed.
+- A real graphics card, a real phone, Windows.
+- Join the trial again and run the gates when the coordinator says part 1 is live.

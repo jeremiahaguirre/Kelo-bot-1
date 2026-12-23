@@ -59,7 +59,7 @@ const parked = async ({ step, arg, wait }) => {
   for (const [names, rotY] of arg.sets) { const x = open.x, z = open.z, vs = names.map(have); vs.forEach((v, i) => { const back = i ? 7 : 0; Object.assign(v, { x: x - Math.cos(rotY) * back, z: z + Math.sin(rotY) * back, rotY }); }); renderVehicles3D(); for (let i = 0; i < 80 && !vs.every(v => vehicleMeshes[v.id]); i++) await wait(100);
     const v = vs[0], door = boardingSpot(v), dx = door.x - v.x, dz = door.z - v.z, far = { x: v.x - dx * 1.7, z: v.z - dz * 1.7 };
     state.botPos = { x: far.x, z: far.z + 0.01 }; state.targetPos = { ...state.botPos }; await wait(1200);
-    await step(names.join(' + ') + ': to its door', () => to(door), 60000); await step(names.join(' + ') + ': back to the far side', () => to(far), 60000); vs.forEach((q, i) => Object.assign(q, { x: open.x + 60 + i * 9, z: open.z - 60 })); renderVehicles3D(); await wait(500); }
+    await step(names.join(' + ') + ': to its door', () => to(door), 60000); await step(names.join(' + ') + ': back to the far side', () => to(far), 60000); vs.forEach((q, i) => Object.assign(q, { x: open.x + 60 + i * 14, z: open.z - 60 - 14 * arg.sets.findIndex(s => s[0] === names) })); renderVehicles3D(); await wait(500); }
 };
 // Bed, sofa, stove, fishing: what he does at home, by the game's own routines
 const life = async ({ step, wait, own }) => {

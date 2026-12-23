@@ -1742,10 +1742,10 @@ function wnSetDecksFor(floor) {
     }
 
 // The building's light over the floor he is on, above a local spot (null: off)
-// Where the light hangs for someone at a local spot: over it, 2.4 units in from the walls (floor 1: the bay's too)
+// Where the light hangs for someone at a local spot: over it, 2.4 units in from the walls, 3.6 in the bay (nearer it washed its side wall out) (floor 1: the bay's too)
 function wnLampSpot(lx, lz, floor) {
-      const B = NORTH_BUILDING, Y = B.bay, c = (v, a, b) => Math.max(a + 2.4, Math.min(b - 2.4, v));
-      if (floor === 1 && lz < Y.z1) return { x: c(lx, Y.x0, Y.x1), z: c(lz, Y.z0, Y.z1 + 2) };
+      const B = NORTH_BUILDING, Y = B.bay, c = (v, a, b, off = 2.4) => Math.max(a + off, Math.min(b - off, v));
+      if (floor === 1 && lz < Y.z1) return { x: c(lx, Y.x0, Y.x1, 3.6), z: c(lz, Y.z0, Y.z1 + 2) };
       return { x: c(lx, -B.w / 2, B.w / 2), z: c(lz, -B.d / 2, B.d / 2) };
     }
 // ...and while he works a machine: a good step behind him. Over the machine it hung inside a big mill, and an arm's length over the

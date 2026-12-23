@@ -92,7 +92,8 @@ const PAGE = () => {
         if (P !== was) { wnJobTrip.active = d.building === 'north'; if (d.building === 'north') { wnJobTrip.floor = d.floor; wnSetDecksFor(d.floor); } else { wnSetDecksFor(0); wnLampAt(null); } hallTrip.active = d.building === 'hall'; if (d.building === 'hall') { wnTrip.active = true; wnTrip.vehicle = null; wnShowInsides(true); } else wnTrip.active = false;
           workshopTrip.active = !d.building; if (!d.building) { workshopTrip.floor = d.floor; roofs.forEach(r => wsSetOpacity(r, .1)); wsSetFrontFade(.12); wsSetDecksFor(d.floor); wsShowFloor1(true); wsBuildQueued(Infinity); } }
         workshopTrip.stop = { key: k, i: 0, n: 1, t0: performance.now() };
-        if (d.building === 'north') { northMachineModel(k); wnLampAt(d.floor, typeof wnMachineLamp === 'function' ? wnMachineLamp(d, st, d.floor) : d.at); } else if (d.building === 'hall') hallMachineModel(k); else workshopModel(k);
+        if (d.building === 'north') { northMachineModel(k); wnLampAt(d.floor, typeof wnMachineLamp === 'function' ? wnMachineLamp(d, st, d.floor) : d.size && d.size.d > 4 ? { x: st.x + Math.sin(d.at.ry || 0) * 2.2, z: st.z + Math.cos(d.at.ry || 0) * 2.2 } : d.at);   // (else: as the builds before it had it)
+        } else if (d.building === 'hall') hallMachineModel(k); else workshopModel(k);
         task.intensity = d.building ? 0 : typeof WS_TASK_LAMP !== 'undefined' ? WS_TASK_LAMP.on : 3.2; if (typeof wsTaskLampSpot === 'function') { const w = wsTaskLampSpot(d.at, st, d); task.position.set(w.x, wsFloorY(d.floor) + (typeof WS_TASK_LAMP !== 'undefined' ? WS_TASK_LAMP.y : 2.6), w.z); } else task.position.set(d.at.x, wsFloorY(d.floor) + 2.4, d.at.z);
         { const t = C.real(); await settle(); times.settle += C.real() - t; } was = P;
         console.log('LC . ' + P + ' ' + k + ' ' + Math.round((C.real() - r0) / 1000) + ' s ' + JSON.stringify(Object.fromEntries(Object.entries(times).map(q => [q[0], Math.round(q[1] / 1000)]))));

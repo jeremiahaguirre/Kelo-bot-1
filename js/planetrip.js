@@ -203,8 +203,8 @@ async function planeWorkAt(spot, at, ms, say, low = false, during = null) {
       const p = at(), ry = Math.atan2(p.x - spot.x, p.z - spot.z), r0 = state.botRotY, d = Math.atan2(Math.sin(ry - r0), Math.cos(ry - r0));
       await keloTween(Math.max(150, Math.abs(d) * 350), k => { state.botRotY = r0 + d * k; });
       if (low === 'duck') planeDuck.on = true; else if (low) state.microPose = 'strap_low';
-      // (a job that ended just before may let go of his hands or turn him: every frame they are where he works)
-      const fn = () => { const o = planeCrane.sent && planeRemoteHands(); return planeCrane.hand === 'l' ? { l: at(), r: o ? o.r : null } : { l: o ? o.l : null, r: at() }; }, face = () => { if (keloReach.fn !== fn) setKeloReach(fn, ms + 12000); planeStay(spot); const e = Math.atan2(Math.sin(ry - state.botRotY), Math.cos(ry - state.botRotY)); if (Math.abs(e) > 0.05) { (planeCrane.turned = planeCrane.turned || []).push([say, +e.toFixed(2)]); state.botRotY = ry; } }; setKeloReach(fn, ms + 12000);
+      // (a job that ended just before, or a passing thought, may let go of his hands, turn him or stand him up: every frame he is as his work has him)
+      const fn = () => { const o = planeCrane.sent && planeRemoteHands(); return planeCrane.hand === 'l' ? { l: at(), r: o ? o.r : null } : { l: o ? o.l : null, r: at() }; }, face = () => { if (keloReach.fn !== fn) setKeloReach(fn, ms + 12000); if (low && low !== 'duck') state.microPose = 'strap_low'; state.currentLocKey = 'custom'; planeStay(spot); const e = Math.atan2(Math.sin(ry - state.botRotY), Math.cos(ry - state.botRotY)); if (Math.abs(e) > 0.05) { (planeCrane.turned = planeCrane.turned || []).push([say, +e.toFixed(2)]); state.botRotY = ry; } }; setKeloReach(fn, ms + 12000);
       await planeHandThere(at, face);
       await keloTween(ms, k => { face(); if (during) during(k); });
       planeCrane.gap = planeHandGap(at());

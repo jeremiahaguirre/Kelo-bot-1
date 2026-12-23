@@ -53,7 +53,7 @@ with part('doorLeaf'):
     box(-LX, LX, frame_y, y1, LZ0, LZ0+.075, 'lightGrey', .008, 2); box(-LX, LX, frame_y, y1, LZ1-.115, LZ1-.045, 'lightGrey', .008, 2)
     # (the pull stands on the front frame, at his hand's height)
     for x in (-.17, .17): tube([(x, y0+.02, LZ1), (x, y0+.06, LZ1+.016), (x, G[1], G[2])], .008, 'dark', 8, fine=False); ball(x, G[1], G[2], .0105, 'dark', seg=10, fine=False)
-    cyl((-.17, G[1], G[2]), (.17, G[1], G[2]), .0105, 'dark', seg=12, fine=False)
+    for a, b in ((-.17, .0), (.0, .17)): cyl((a, G[1], G[2]), (b, G[1], G[2]), .0105, 'dark', seg=12, fine=False)
     for x in (-.42, .42): box(x-.05, x+.05, y0+.002, y0+.05, h[2]-.012, h[2]+.012, 'steel', .003)
 for x in (-.42, .42): cyl((x-.08, h[1], h[2]-.004), (x+.08, h[1], h[2]-.004), .012, 'steel', seg=12, fine=False); [box(q-.018, q+.018, T-.004, h[1]+.006, h[2]-.022, h[2]+.012, 'steel', .003) for q in (x-.068, x+.068)]
 # the operator's screen on its short arm at the right front corner, the emergency stop, the status light

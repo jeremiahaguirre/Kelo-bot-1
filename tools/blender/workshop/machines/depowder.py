@@ -2,7 +2,7 @@
 # sold for it. A dark cabinet, the clear hood over its steel work deck, the fresh powder's cartridges beside; cuts and everything smaller est.
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from machinelib import *
-M = MARKS['depowder']; X0, X1, B, F = -.5075, .5075, -.305, .300; D = .975; P = [(-.2719, 1.1144), (.0906, 1.1144)]
+M = MARKS['depowder']; X0, X1, B, F = -.5075, .5075, -.305, .280; D = .975; P = [(-.2719, 1.1144), (.0906, 1.1144)]
 box(X0+.03, X1-.03, .035, .09, B+.03, F-.04, 'black', .006)
 for x in (X0+.08, X1-.08):
     for z in (B+.08, F-.10): caster(x, z, .030, z > 0, top=.075)

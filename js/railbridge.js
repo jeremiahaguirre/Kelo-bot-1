@@ -98,12 +98,13 @@ function railBridgeUp(p) { return !!railBridgeGroup && railBridgeRawSurfaceAt(p.
 // The way from one place to the other over the bridge's road, or null: neither is up there, or there is none that way
 function railBridgeWay(from, to) {
       if (railBridgePlan || !railBridgeGroup || railBridgeMotorRiding()) return null;
-      const up = railBridgeUp(from), low = !up && railBridgeInOpening(from.x, from.z);   // (low: he stands under it)
+      const up = railBridgeUp(from);
       if (!up && (railBridgeRawSurfaceAt(to.x, to.z) === null || railBridgeInOpening(to.x, to.z))) return null;
       const keep = currentPathPartial;
       const way = (a, b, over) => { railBridgePlan = over; try { const path = findPath(a, b); return currentPathPartial ? null : path; } finally { railBridgePlan = false; } };
-      let path = low ? null : way(from, to, true);
-      if (!path) {   // (by a ramp's foot, the likelier one first: down to the ground there, or up from it)
+      let path = up ? way(from, to, true) : null;
+      if (!path) {   // (by a ramp's foot, the likelier one first: down to the ground there, or up from it. By this one measure from wherever he
+        // stands on the ground: looking again on his way he turned round for the other foot, to and fro for good)
         const feet = railBridgeRamps().map(({ pts }) => { const [[ax, az], [bx, bz]] = pts.slice(-2), l = Math.hypot(bx - ax, bz - az); return { x: bx + (bx - ax) / l * 1.5, z: bz + (bz - az) / l * 1.5 }; });   // (1.5 u past its end)
         const far = f => Math.hypot(f.x - from.x, f.z - from.z) + Math.hypot(f.x - to.x, f.z - to.z);
         for (const f of feet.sort((a, b) => far(a) - far(b))) {

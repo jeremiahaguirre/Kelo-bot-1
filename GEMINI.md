@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 05:23 UTC: fix/vehicle-looks: the low-loader is done (3b6e40b, real cab in Blender, new trailer, 18,928 triangles; 519 tests that name it pass, he boards, drives and gets out live, hands at most 1.9 cm off the wheel). Vehicle looks #4 goes on: rollers, helicopter, pickup, the three trucks, then sheet 2.
+
 - 2026-12-23 05:19 UTC: trial/eightyfirst is 45f18ccf now (with 66ad7b75, the cheaper driving step). The two vehicle clips (passing the grader, passing the mixer and up the lane; 0.0 s in things, smallest gap 14 cm) looked at and sent to Jeremiah; in the first the pickup cuts the kerb corner (BUG-277).
 
 - 2026-12-23 05:16 UTC: trial/eightyfirst a1eccea2 = trial/eightieth + b88832cf (BUG-276, clean) + fix/solid-vehicles 28f6d4ae: the base for speed measurements of driving now.

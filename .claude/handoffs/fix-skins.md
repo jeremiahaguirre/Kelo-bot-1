@@ -12,9 +12,11 @@ Branch fix/skins (Skins #9). trial/seventyfifth is merged in. Draft PR 169. Jere
 - All 30 waving, the Diver's bubbles: seen. By a wall (0.29 m from his middle): wings, capes, tails fold, but horns, hats, cuffs go up to 10 cm in, a hand up to 25.
 - Flaw found and cured: capes, robe, coat, apron bunched up in play (js/surfaces.js surfaceFitMesh sorted their corners anew; now userData.ownUVs in js/kelo-model.js; test in tests/skin-clean.test.js).
 - Flaw found and cured: hats, horns, plumes, coils came through the roof of a cab: they fold, and what is still too high is away until he gets out (skinUnderRoof). Pickup and row-crop tractor, all 30 measured: 0 above the roof.
-- The coordinator's two (hips-and-stone-before-after.jpg): standing with his weight on one leg his hips went up to 4 cm aside while both legs stayed (live and on main too, Classic too): now the hip joints go with them and the legs lean back to his feet (js/animations.js keloHipsAt, tests/hips-carry.test.js; skin-poses.json taken anew). Black Hole: splinters and feet are chipped, heel and toe closed (the white heel was the flat sole seen through an open heel).
+- BUG-269 and Black Hole (hips-and-stone-before-after.jpg): standing with his weight on one leg his hips went up to 4 cm aside while both legs stayed (live and on main too, Classic too): now the hip joints go with them and the legs lean back to his feet (js/animations.js keloHipsAt, tests/hips-carry.test.js; skin-poses.json taken anew). Black Hole: splinters and feet are chipped, heel and toe closed (the white heel was the flat sole seen through an open heel).
 - Phoenix: hips in the red of his thighs (they were closed, but nearly black, and read as a hole).
 - Welding hood of fix/weld-look d6187d9e, tried on a local merge: SKIN_WELD_HOOD [across, up, deep, height of the knobs] fits it to every head, SKIN_UNDER_HOOD hides what stands up. The Dragon's horns are a part of their own now, the Taxi's aerial hangs on its sign. weld-hood.jpg. It sets WELD_HOOD.ear. Workshop #25 knows.
+
+- Gates on a clean checkout of d042a075 (trial/seventyfifth in it): npm test 3793 pass, 0 fail, 0 skipped; build:site, build:web; smoke 161 models, 0 page errors; a save from main 1a1996ea at home and in LA loads, 0 page errors. Files: 30, together 13.2 MB, the largest 558 KB.
 
 ## Next
 1. The coordinator's trial. Joining fix/weld-look: only GEMINI.md and .claude/tasks.md conflicted; take the line with weldHoodFitAll, WELD_HOOD and weldHoodMove out of KNOWN in tests/guard-names.test.js then (it fails until that is done).

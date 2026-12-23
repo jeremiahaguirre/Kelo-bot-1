@@ -14,7 +14,7 @@ const WELD_HOOD = {
   // the same on the biggest heads of js/skins.js (Lightning Bot's hood is 1.5 to 1.7 times his own, his arms are not): he stands a step back and upright,
   // holds it by its side, and lifts it on by the rims beside his cheeks. In between by size (weldHoodBig).
   // Found by a search over all of these in the game: his head clear of it to 4 cm, his palms within 19 cm
-  big: { from: 0.1, to: 0.6, spot: 0.256, come: 0.017, pitch: 0.98, before: 0.198, lean: 0.025, hold: [-0.078, -0.187, 0.104], rim: [0.229, -0.166, 0.044],
+  big: { from: 0.1, to: 0.6, spot: 0.256, front: 0.555, come: 0.017, pitch: 0.98, before: 0.198, lean: 0.025, hold: [-0.078, -0.187, 0.104], rim: [0.229, -0.166, 0.044],
     turn: { yaw: [0.127, 0.53], nod: [0.478, 0.839], go: [0.282, 0.802], out: [0, 0.352], back: [0.643, 1], side: 0.324, ahead: -0.01 } },
   crown: 1.33                             // where the shell's back edge is over the knobs with the shell down (radians from straight ahead)
 };
@@ -52,9 +52,20 @@ function weldHoodTip(g, a) { g.userData.tip = a; if (g.userData.shell) g.userDat
 // How far a hood is on its way from his own size (0) to the biggest (1)
 function weldHoodBig(g) { const B = WELD_HOOD.big, k = g.userData.fit || [1, 1, 1], t = Math.max(0, Math.min(1, (Math.max(...k) - 1 - B.from) / (B.to - B.from))); return t * t * (3 - 2 * t); }
 const weldHoodMix = (a, b, w) => (Array.isArray(a) ? a.map((v, i) => v + (b[i] - v) * w) : a + (b - a) * w);
+// Where he stands for the hook: further back with a big hood, and for a head with a snout (the Dragon's stood 20 cm in the hood while it still hung).
+// The head as it is drawn, looked at when he is on his way there
+const weldHoodStand = { at: -1e9, back: 0 };
+function weldHoodBack() {
+      const S = weldHoodStand, now = performance.now(), g = weldRig.parts && weldRig.parts.hoodOnHook; if (now - S.at < 2000 || !g || typeof keloHead === 'undefined' || !keloHead) return S.back;
+      S.at = now; const w = weldHoodBig(g); if (w <= 0) return S.back = 0;
+      keloHead.updateWorldMatrix(true, true); const inv = _whM.copy(keloHead.matrixWorld).invert().clone(), m = new THREE.Matrix4(); let z = 0;
+      const look = o => { if (o === weldRig.hood || o === keloAntenna || !o.visible) return; const P = o.isMesh && o.geometry && o.geometry.attributes.position; if (P) { m.multiplyMatrices(inv, o.matrixWorld); for (let i = 0; i < P.count; i++) z = Math.max(z, _whA.fromBufferAttribute(P, i).applyMatrix4(m).z); } o.children.forEach(look); };
+      look(keloHead); return S.back = w * (WELD_HOOD.big.spot + 1.5 * Math.max(0, z - WELD_HOOD.big.front));
+    }
+Object.defineProperty(WELD_HOOD_SPOT, 'z', { get: () => WELD_HOOD_SPOT.own - weldHoodBack() * Math.cos(WELD_HOOD_SPOT.face), enumerable: true });
 // Another head (js/skins.js): so much wider, higher and deeper than his own. Gear and shell each on its own axes, so the shell stays the same shape as it swings
 function weldHoodFit(g, k) { const u = g.userData; u.fit = k; [u.gear, u.shell].forEach(o => { if (o) o.scale.set(...k); }); }
-function weldHoodFitAll(k = [1, 1, 1]) { WELD_HOOD_SPOT.z = WELD_HOOD_SPOT.own - WELD_HOOD.big.spot * weldHoodBig({ userData: { fit: k } }) * Math.cos(WELD_HOOD_SPOT.face); [weldRig.hood, weldRig.parts && weldRig.parts.hoodOnHook].forEach(g => { if (g) weldHoodFit(g, k); }); }
+function weldHoodFitAll(k = [1, 1, 1]) { [weldRig.hood, weldRig.parts && weldRig.parts.hoodOnHook].forEach(g => { if (g) weldHoodFit(g, k); }); }
 
 // The one on his head
 function ensureWeldHood() {

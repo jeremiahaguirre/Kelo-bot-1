@@ -1441,8 +1441,9 @@ async function weldPaintParts(piece, onPallet = false) {
       const h = weldGrab(can, 'right');
       for (const o of list) {
         box.setFromObject(o); box.getCenter(c); box.getSize(sz);
-        const x = c.x - WELD_STUDIO.x - 0.2; await weldWalkTo(onPallet ? { x: Math.max(WELD_PALLET.x - 0.7, Math.min(WELD_PALLET.x + 0.7, x)), z: WELD_SPOTS.pallet.z, face: Math.PI, key: 'paint' } : { x: Math.max(-0.9, Math.min(1.1, x)), z: weldGrindStand(box.max.z - WELD_STUDIO.z + 0.12), face: Math.PI, key: 'paint' });
-        const ms = 2600, ran = keloClock(), at = v => { const k = Math.min(1, ran() / ms); return v.set(c.x + Math.sin(k * Math.PI * 5) * sz.x * 0.35, box.max.y - k * sz.y * 0.8 - 0.15, box.max.z + 0.30).sub(h.off); };
+        const x = c.x - WELD_STUDIO.x + 0.2;   // (the part before his right shoulder)
+        await weldWalkTo(onPallet ? { x: Math.max(WELD_PALLET.x - 0.7, Math.min(WELD_PALLET.x + 0.7, x)), z: WELD_SPOTS.pallet.z, face: Math.PI, key: 'paint' } : { x: Math.max(-0.9, Math.min(1.1, x)), z: weldGrindStand(box.max.z - WELD_STUDIO.z + 0.12), face: Math.PI, key: 'paint' });
+        const ms = 2600, ran = keloClock(), at = v => { const k = Math.min(1, ran() / ms); return v.set(c.x + Math.sin(k * Math.PI * 5) * sz.x * 0.35, Math.min(box.max.y - 0.15, weldStudio.gy + 1.55) - k * sz.y * 0.8, box.max.z + 0.30).sub(h.off); };
         weldRig.pose = { kind: 'reach', side: 'right', grip: 0.75, target: at };
         let k = 0, last = 0;
         while (k < 1) { // (colour only while the can is before it)

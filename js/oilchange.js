@@ -233,8 +233,8 @@ function oilStillOn() {
         const steps = oilStillSteps(root, key, look);
         if (typeof renderer === 'undefined' || !renderer) while (!steps.next().done);   // (no picture to hold up)
         else {
-          root.visible = !oilUnseen;
-          oilStillBusy = (async () => { for (let t = performance.now(); !steps.next().done;) if (performance.now() - t > 3) { await oilNextFrame(); t = performance.now(); } })()
+          // (its pieces are gathered in the first step, while it counts as seen: hidden before that, nothing was gathered and the corner stood empty)
+          oilStillBusy = (async () => { let t = performance.now(), done = steps.next().done; root.visible = !oilUnseen; while (!done) { if (performance.now() - t > 3) { await oilNextFrame(); t = performance.now(); } done = steps.next().done; } })()
             .catch(e => { console.warn('oil change things at rest', e); oilStill = null; oilStillOff(); }).then(() => { oilStillBusy = null; if (oilUnseen) oilStillOn(); });
           return;
         }

@@ -182,33 +182,6 @@ function farmDitchDepth(S, x, z, drained) {
       if (S.id === 'west' && z > S.maxZ - 6 * FARM_U && x < S.maxX - (FARM_FIELD_ROAD_XM - 3) * FARM_U) return 0;
       return 0.6 * FARM_U * k * k * (3 - 2 * k) * Math.min(1, drained * 1.05);
     }
-// Where the earth goes that the level leaves over (about 48,500 m3 cut, 5,100 filled: the rest was nowhere, BUG-286): a long bank against
-// the wind outside the north and the east fence, as he grades. All of it on the farm's own ground mesh (farmCoverage), nothing else there
-const FARM_WINDBANK = { from: 8, east: 78, north: 62 };
-let farmBankKept = { key: '', peak: 0 };
-// Its shape, 0 to 1: a rounded ridge along the two fences, round the corner, running out toward the lake and toward the plants
-function farmWindbankShape(S, x, z) {
-      const B = FARM_WINDBANK; if (S.id !== 'east' || (x <= S.maxX + B.from && z >= S.minZ - B.from) || x >= S.maxX + B.east || z <= S.minZ - B.north) return 0;
-      const e = Math.max(0, (x - S.maxX - B.from) / (B.east - B.from)), n = Math.max(0, (S.minZ - B.from - z) / (B.north - B.from)), t = Math.min(1, Math.pow(e ** 4 + n ** 4, 0.25));
-      return Math.sin(Math.PI * t) ** 2 * farmSmooth((S.maxZ - 24 - z) / 70) * farmSmooth((x - S.minX - 6) / 60);
-    }
-// How high it has to be for all of it (units; about 4.5 m): worked out once from the land as it was
-function farmWindbankPeak(S) {
-      const key = S.id + '|' + farmSiteY();
-      if (farmBankKept.key === key) return farmBankKept.peak;
-      farmBankKept = { key, peak: 0 };   // (nothing yet while the old land is asked for)
-      const was = state.farm.site; let q, v = 0;
-      state.farm.site = null; try { q = farmEarthOver(S, farmBankLevel(S, was)); } finally { state.farm.site = was; }
-      for (let x = S.minX + 4; x < S.maxX + 90; x += 8) for (let z = S.minZ - 76; z < S.maxZ; z += 8) v += farmWindbankShape(S, x, z) * 64;
-      return farmBankKept.peak = v > 0 ? Math.min(9, Math.max(0, q) * FARM_U ** 3 / v) : 0;
-    }
-function farmBankLevel(S, was) { return Number.isFinite(was.y) ? Math.min(was.y, farmTopLevel(S)) : FARM_Y; }
-// Cut less fill (m3) for the site at a level
-function farmEarthOver(S, level) {
-      let q = 0; const cell = 16, a = (cell / FARM_U) ** 2;
-      for (let x = S.minX + cell / 2; x < S.maxX; x += cell) for (let z = S.minZ + cell / 2; z < S.maxZ; z += cell) q += (getAnalyticalGroundHeight(x, z) - level) / FARM_U * a;
-      return q;
-    }
 // What the farm makes of the ground at (x, z) on top of everything else (js/scene.js
 // groundAboveNatural -> workshopPadAt); cheap when far away
 function farmLandAt(x, z, base) {
@@ -228,9 +201,7 @@ function farmLandAt(x, z, base) {
           h = h + (y - h) * w;
         }
       }
-      // (the windbreak bank grows with the grading)
-      const shape = F.graded > 0 ? farmWindbankShape(S, x, z) : 0, ridge = shape > 0 ? farmWindbankPeak(S) * shape * Math.min(1, F.graded) : 0;
-      if (x < S.minX - FARM_BLEND || x > S.maxX + FARM_BLEND || z < S.minZ - FARM_BLEND || z > S.maxZ + FARM_BLEND) return h + ridge;
+      if (x < S.minX - FARM_BLEND || x > S.maxX + FARM_BLEND || z < S.minZ - FARM_BLEND || z > S.maxZ + FARM_BLEND) return h;
       const k = farmGradeWeight(S, x, z, F.graded), bank = farmBankWeight(S, x, z), ramp = farmRampWeight(S, x, z), w = Math.min(bank, ramp);
       if (k > 0 && w > 0) {
         // (dead level inside the fence, but for the ditches: Jeremiah, 2026-12-23, "flat meadow"; the ramp is built up from the
@@ -238,7 +209,7 @@ function farmLandAt(x, z, base) {
         const y0 = SITE.plants.y, under = y0 + (h - y0) * Math.min(1, Math.max(0, 1 - (bank - ramp) / 0.1));
         h += (under + (farmSiteY() - under) * w - h) * k;
       }
-      return h + ridge - farmDitchDepth(S, x, z, F.drained);
+      return h - farmDitchDepth(S, x, z, F.drained);
     }
 if (typeof workshopPadAt === 'function') {
   const farmOrigPadAt = workshopPadAt;
@@ -733,8 +704,6 @@ function farmGroundColour(c, x, y, z) {
           c.lerp(stead ? farmGroundColours.yard : farmGroundColours.meadow, w);
         } else c.lerp(farmGroundColours.cut, w * 0.8);
       }
-      // (the windbreak bank is sown with grass)
-      if (F.graded > 0) { const b = farmWindbankShape(S, x, z); if (b > 0) c.lerp(farmGroundColours.meadow, 0.85 * Math.min(1, b * 4) * Math.min(1, F.graded)); }
       if (F.drained > 0 && farmDitchDepth(S, x, z, F.drained) > 0.25) c.lerp(farmGroundColours.ditch, 0.7);
       if (F.lane > 0 && farmOnRoad(x, z) && !farmInSite(x, z, -2)) c.lerp(farmGroundColours.lane, 0.85);
       return c;
@@ -792,8 +761,8 @@ function farmBuildGround() {
       const S = farmSite();
       if (!S || typeof groundGridMesh !== 'function' || !scene) return;
       const C = farmCoverage();
-      const xs = farmGroundLines(C.minX, C.maxX, Math.min(S.minX, S.id === 'west' ? S.minX : 100) - FARM_BLEND - 4, S.id === 'west' ? S.maxX + FARM_BLEND + 4 : C.maxX);   // (out over the windbreak bank)
-      const zs = farmGroundLines(C.minZ, C.maxZ, S.id === 'west' ? S.minZ - FARM_BLEND - 4 : C.minZ, C.maxZ);
+      const xs = farmGroundLines(C.minX, C.maxX, Math.min(S.minX, S.id === 'west' ? S.minX : 100) - FARM_BLEND - 4, Math.max(S.maxX, S.id === 'west' ? -100 : 0) + FARM_BLEND + 4);
+      const zs = farmGroundLines(C.minZ, C.maxZ, S.minZ - FARM_BLEND - 4, C.maxZ);
       const mat = (typeof siteValleyMaterial !== 'undefined' && siteValleyMaterial) || (scene.getObjectByName('outerLands') || {}).material || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
       const mesh = groundGridMesh(xs, zs, farmGroundHeight, farmGroundColour, mat);
       mesh.name = 'farmGround';

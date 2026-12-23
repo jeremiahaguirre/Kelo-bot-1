@@ -438,7 +438,7 @@ function weldHandRound(side, z, q, dt = 0) {
       return q.setFromRotationMatrix(_wlM.makeBasis(new THREE.Vector3().crossVectors(y, Z), y, Z));
     }
 // His free hand (MIG, stick): flat on the table beside the piece, palm down, the fingers away from him and a little toward the work. (It hung open in the air)
-const WELD_FLAT = { high: 0.045, grip: 0.06, toward: 0.35 };
+const WELD_FLAT = { high: 0.024, grip: 0.15, toward: 0.35 };   // (measured on the glove as drawn: palm and fingers 0.2 cm off the steel, the thumb on it)
 function weldHandFlat(q) {
       const f = new THREE.Vector3(-WELD_FLAT.toward, 0, -1).normalize(), up = _wlUp;
       return q.setFromRotationMatrix(_wlM.makeBasis(new THREE.Vector3().copy(up).negate(), new THREE.Vector3().copy(f).negate(), new THREE.Vector3().crossVectors(up, f)));

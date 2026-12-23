@@ -153,6 +153,7 @@ test('a bead lies between two parts, never on the table: also for one that stand
 });
 test('his free hand lies palm down, fingers away from him, thumb toward the work', () => {
   const ctx = setup(), r = JSON.parse(runInCtx(ctx, `JSON.stringify((() => { const q = weldHandFlat(new THREE.Quaternion()), v = (x, y, z) => new THREE.Vector3(x, y, z).applyQuaternion(q).toArray(); return { back: v(-1, 0, 0), fingers: v(0, -1, 0), thumb: v(0, 0, 1) }; })())`));
+  assert.deepEqual(JSON.parse(runInCtx(ctx, 'JSON.stringify([WELD_FLAT.high, WELD_FLAT.grip])')), [0.024, 0.15], 'on the table, not over it (measured live: change these only with a new measurement)');
   assert.ok(r.back[1] > 0.99); assert.ok(r.fingers[2] < -0.9 && Math.abs(r.fingers[1]) < 1e-6); assert.ok(r.thumb[0] < -0.9);
 });
 test('the shadow of his body in the arc light: what is worked out for each bar says where a direction meets it', () => {

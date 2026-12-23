@@ -426,6 +426,7 @@ if (typeof openRoadworkKit === 'function') {
       if (!req || !req.service) return maintBaseOpenKit(parcel);
       const got = [];
       (parcel.jobKit.lines || []).forEach(([id, qty]) => { const l = req.lines.find(x => x.id === id); if (!l) return; maintLedgerOf(l.key).carrying += qty; got.push(l.name); });
+      if (typeof finishMailDelivery === 'function') finishMailDelivery(parcel);   // (in his care now: a reload on the way to the shop counted them twice)
       req.listRev = Date.now();
       const v = (state.vehicles || []).find(x => x.id === req.svcVehicle);
       state.speechBubble = clipSaid(`The parts for the ${v ? plainItem(v.name).toLowerCase() : 'machine'}: ${got.join(', ')}. Thank you, ${parcel.from}! Off to the shop with them.`, 400);

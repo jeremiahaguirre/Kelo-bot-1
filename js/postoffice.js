@@ -129,7 +129,9 @@ function mailKitReady(parcel) {
         const req = kit && state.requestsToUser.find(r => r.id === kit.reqId);
         if (!req || !Array.isArray(req.lines)) return false;
         lines = kit.lines;
-        expected = req.lines.filter(l => l.supply ? RW_SUPPLIES[l.key] : RW_GEAR[l.key]);
+        // (a farm list's lines and the garage's have a kind of their own, l.fk, and are no roadwork gear: measured by that, no farm parcel was ever opened,
+        // the fence posts, the tractor and the seed lay at the Post Office for good)
+        expected = req.lines.filter(l => l.fk === 'supply' ? typeof FARM_SUPPLIES !== 'undefined' && FARM_SUPPLIES[l.key] : l.fk && l.fk !== 'rw' ? true : l.supply ? RW_SUPPLIES[l.key] : RW_GEAR[l.key]);
       } else if (parcel.kind === 'parts') {
         const kit = parcel.parts;
         if (!kit || typeof openPartsParcel !== 'function') return false;

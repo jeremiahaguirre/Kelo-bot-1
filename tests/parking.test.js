@@ -64,6 +64,14 @@ describe('parking: pickFreeParkingSlot, parkingSlotOccupied, homeBayFor', () => 
     assert.deepEqual([...selfSlot], [24.2, -4.6]);
   });
 
+  it('nothing is parked where the ferry pier comes to the shore, and what an old save has there is moved', () => {
+    const ctx = setup();
+    const far = runInCtx(ctx, `(() => { const others = YARD_SLOTS.map(([x, z], i) => ({ id: 'y' + i, kind: 'pickup', x, z, rotY: 0 })), got = []; for (let i = 0; i < 25; i++) { const [x, z] = overflowParkingSlot([[13, 8, 0]], { kind: 'bike', mode: 'land' }, others); others.push({ id: 'b' + i, kind: 'bike', x, z, rotY: 0 }); got.push([x, z]); } return JSON.stringify(got); })()`);
+    for (const [x, z] of JSON.parse(far)) assert.ok(!(x > 6 && x < 15 && z > 6), `a bicycle at ${x}, ${z}`);
+    assert.equal(runInCtx(ctx, `onPierFoot(10.3, 9.8)`), true); assert.equal(runInCtx(ctx, `onPierFoot(24.2, -4.6, 1.5)`), false); assert.equal(runInCtx(ctx, `onPierFoot(16.5, 9.8, 1.5)`), false);
+    assert.match(require('node:fs').readFileSync(require('node:path').join(__dirname, '../js/vehicles.js'), 'utf8').match(/function reparkOldVehicles[\s\S]*?\n    }\n/)[0], /onPierFoot\(v\.x, v\.z/);
+  });
+
   it('pickFreeParkingSlot falls back to overflowParkingSlot when all yard slots are occupied', () => {
     const ctx = setup();
     const state = getState(ctx);

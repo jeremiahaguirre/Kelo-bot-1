@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23: trial/seventythird 09ea754d, the coordinator's full gates: 3472 pass, 0 fail, 0 skipped; both builds (80.9 and 61.4 MB); smoke 161 models, 0 page errors; old save ok. Full gates on trial/seventyfifth e2f11e41 running.
+
 - 2026-12-23: Jeremiah approved the look of machines sheet 2 ("Yes"); going live is still a separate yes. Next: Haas VS-1, VS-3, GM-2-5AX as sheet 3 (Machine looks #2).
 
 - 2026-12-23 03:02 UTC: the slowdown is inside the limit on fix/solid-world2 7776ee2a (Solid world #3, processor time against main: High town +0.5 %, Workshop -1.5, north -2.1; Low -1.2, -3.6, -3.2; good to about 2 %; the graphics card is not measured, 18 to 43 % more triangles than main before play-freeze7). New js/matrixfast.js: only what moved gets a new matrix. Joined in trial/seventyfifth e2f11e41 = seventyfourth + this; full gates after those of seventythird. Still open for the update: touch count with the 0.3 s rest in js/solid.js, BUG-256, BUG-259, last vehicle checks (Driving #30), LA long frames. Machines sheet 2 (InnoventX, J850, Fuse Sift, bead blaster, furnace, wire EDM; fix/machine-looks 8dcaf2e) sent to Jeremiah. Airplane #3 archived, Airplane #4 on fix/airplane-trailer.

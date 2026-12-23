@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 05:31 UTC: BUG-276 still open: played as a job (l2, glass to floor 3) the forklift does not come home even with b88832cf; a second cause is being looked for. The checker's "finished" did not look where the truck is: from now on a forklift job counts as finished only with the truck on its charger. l14 (lighthouse) runs out of time in the join without Forklift #8's cure; the other nine jobs finish.
+
 - 2026-12-23 05:28 UTC: WHOLE TOUCH COUNT, main against trial/eightieth, checker b4eac06880, 0 page errors in both: vehicles in things 4221.4 s to 3.5 s; Kelo 831.1 to 453.1 s, of which 245.6 s is one spot (laser cutter gap) and 172 s water rings in the swim, counted falsely; about 35 s real is left elsewhere (boat trip 7.4, shop23 3.0, life 1.1, built3 14.1 where he is stuck). Steps finished 830 to 863, but a few walks finish only on main: BUG-278, blocks the update.
 
 - 2026-12-23 05:23 UTC: fix/vehicle-looks: the low-loader is done (3b6e40b, real cab in Blender, new trailer, 18,928 triangles; 519 tests that name it pass, he boards, drives and gets out live, hands at most 1.9 cm off the wheel). Vehicle looks #4 goes on: rollers, helicopter, pickup, the three trucks, then sheet 2.

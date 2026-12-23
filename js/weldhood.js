@@ -85,7 +85,7 @@ function weldHoodKey(g, i, k) {
         k.yaw = back; k.pitch = WELD_HOOD.tilt; k.tip = 0; k.q.setFromEuler(_whE.set(k.pitch, k.yaw, 0));
         k.p.copy(weldHookRest(_whA)).sub(weldHoodMark(g, 'strap', 0, _whB).applyQuaternion(k.q));
         if (i >= 1) k.p.y += 0.075;
-        if (i === 2) { k.p.y -= 0.17; k.p.addScaledVector(_whA.set(Math.sin(back), 0, Math.cos(back)), 0.14); }
+        if (i === 2) { k.p.y -= 0.17; k.p.addScaledVector(_whA.set(Math.sin(back), 0, Math.cos(back)), 0.09); }
         return k;
       }
       // (before his brow, upside round it: the headgear tipped forward out of the shell, the band's back high)

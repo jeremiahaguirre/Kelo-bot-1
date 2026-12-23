@@ -93,3 +93,18 @@ test('BUG-230: the bead does not run out on a piece of many parts, and a weld bl
   const r = JSON.parse(runInCtx(ctx, `(() => { weldRig.seam = (u, out) => out.set(u * 0.36, 1.46, 0); const n = weldRippleCount(), g = new THREE.Group(); [0.1, 0.3, 0.2].forEach((y, i) => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1), new THREE.MeshStandardMaterial()); m.position.y = y; m.userData = i === 2 ? { weldBead: true } : {}; g.add(m); }); getAnalyticalGroundHeight = () => 0; weldPieceOnTable(g, 1); return JSON.stringify({ n, parts: g.userData.weldParts.length, left: g.children.length, max: WELD_BEAD.max, step: WELD_BEAD.step / 1.6 * 1000 }); })()`));
   assert.ok(r.n * 8 < r.max, `${r.n} ripples a seam, room for ${r.max}`); assert.ok(r.step > 2 && r.step < 3.2, 'a dime every 2 to 3 mm'); assert.deepEqual([r.parts, r.left], [2, 2]);
 });
+
+test('his hand turns to the rod one way round: never from one side to the other between two frames (live the rod leapt 45 cm)', () => {
+  const ctx = setup();
+  const worst = runInCtx(ctx, `(() => { const rest = new THREE.Quaternion(), to = new THREE.Quaternion(), out = new THREE.Quaternion(), mem = new THREE.Quaternion(0, 0, 0, 0), was = new THREE.Quaternion(), ax = new THREE.Vector3(0.2, 1, 0.1).normalize(); let most = 0;
+    for (let i = 0; i <= 200; i++) { to.setFromAxisAngle(ax, 2.7 + 0.9 * i / 200); weldTurnBy(out, rest, to, i / 200, mem); if (i) most = Math.max(most, was.angleTo(out)); was.copy(out); } return JSON.stringify([most, was.angleTo(to)]); })()`);
+  const [most, end] = JSON.parse(worst); assert.ok(most < 0.05, `at most ${most.toFixed(2)} radians a frame`); assert.ok(end < 1e-3, 'and it gets there');
+});
+
+test('round a curved seam the torch goes along only in part, so his arm reaches the whole of it (live 12 cm off the pool)', () => {
+  const ctx = setup();
+  const turned = runInCtx(ctx, `(() => { keloGroup = new THREE.Group(); keloGroup.position.set(10, 0, 6.06); const at = (u, o) => o.set(10 + 0.28 * Math.sin((u - 0.5) * 2.4), 1.5, 5.3 + 0.28 * Math.cos((u - 0.5) * 2.4));
+    weldRig.seam = at; const a = new THREE.Vector3(), b = new THREE.Vector3(), o = new THREE.Vector3(); weldSeamDir(0.05, a, o); weldSeamDir(0.95, b, o); const seam = a.angleTo(b);
+    weldTool.node = { userData: { up: new THREE.Vector3(0, 1, 0) } }; weldTorchAim(0.05, 'mig'); const q = weldAim.torch.clone(); weldTorchAim(0.95, 'mig'); weldTool.node = null; weldRig.seam = null; return JSON.stringify([seam, q.angleTo(weldAim.torch)]); })()`);
+  const [seam, torch] = JSON.parse(turned); assert.ok(seam > 1.8, `the seam turns ${seam.toFixed(2)}`); assert.ok(torch < seam * 0.35, `the torch ${torch.toFixed(2)} of ${seam.toFixed(2)}`);
+});

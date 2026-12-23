@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 10:50 UTC: Solid world #8 (fix/solid-world6) goes on from #7 (fix/solid-world5 831281d4, nothing of the game waiting in it). Kelo's own touches still left: Workshop stairs 0.8 s, north stairs 0.4 s, climbing out of the mixer 0.2 s, one LA walk 0.1 s; (50,-26) with farm and quarry not played.
+
 - 2026-12-23 10:48 UTC: Workshop work #28 (fix/weld-look2) goes on from #27 (fix/weld-look c070936): BUG-332, BUG-333, then new clips. #27 played two old saves in the middle of a weld to the end, 0 page errors (one of them a stand-in; the money kept is not proven, the wallet was 0). main's touch count with checker df6ad7972f: 103 parts, 2590 touches, 2374.8 s: the measure for the trial's final count. Full gates run on trial/eightythird ffab10d4.
 
 - 2026-12-23 10:43 UTC: trial/eightythird is ffab10d4: BUG-330 cured (fix/solid-world5 56bc3c6): he is inside a thing only when it closes round him on all four sides and above; pickup, dump truck and forklift in the north yard with LA open boarded and driven, bridge walks 0 touches. Airplane #10 repeats its own run. Still blocking: BUG-329, 332, 333.

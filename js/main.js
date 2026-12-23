@@ -686,7 +686,7 @@ window.addEventListener('DOMContentLoaded', () => {
   if (typeof animateDiorama === 'function') {
     const _origAnimateDiorama = animateDiorama;
     animateDiorama = function animateDioramaWithFpsCap(now) {
-      if (typeof perfShouldSkipFrame === 'function' && perfShouldSkipFrame(now)) {
+      if ((typeof shaderWarmSkipFrame === 'function' && shaderWarmSkipFrame()) || (typeof perfShouldSkipFrame === 'function' && perfShouldSkipFrame(now))) {
         requestAnimationFrame(animateDiorama);
         return;
       }

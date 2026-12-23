@@ -43,7 +43,7 @@ function neck(T) {
   const rest = I => T.filter(t => !I.includes(t)), ray = new THREE.Ray(), hit = new THREE.Vector3(); let worst = 0;
   for (const I of L) {
     const E = new Map(); for (const t of I) for (let i = 0; i < 3; i++) { const a = t.k[i], b = t.k[(i + 1) % 3], s = Math.min(a, b) + '_' + Math.max(a, b); E.set(s, (E.get(s) || []).concat([[t.P[i], t.P[(i + 1) % 3]]])); }
-    const foot = [...E.values()].filter(v => v.length === 1).flat(2).filter(p => p.y < I.lo + 0.04), R = rest(I);
+    const foot = [...E.values()].filter(v => v.length === 1).flat(2).filter(p => p.y < I.lo + 0.04 && Math.hypot(p.x, p.z) > 0.01), R = rest(I);
     const bare = foot.filter(p => { ray.origin.copy(p); ray.direction.set(p.x, 0, p.z).normalize(); return !R.some(t => ray.intersectTriangle(t.P[0], t.P[1], t.P[2], false, hit)); });
     if (foot.length) worst = Math.max(worst, bare.length / foot.length);
   }

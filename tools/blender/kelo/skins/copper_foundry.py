@@ -4,7 +4,7 @@ from skinlib import *
 H = [(0, 0.0), (0.17, 0), (0.205, 0.02), (0.21, 0.13), (0.205, 0.26), (0.192, 0.285), (0, 0.29)]; HX, HZ = 1.05, 1.0
 B = [(0, -0.16), (0.17, -0.155), (0.26, -0.09), (0.315, 0.04), (0.33, 0.18), (0.31, 0.32), (0.25, 0.46), (0.19, 0.54), (0.17, 0.6), (0.17, 0.64), (0, 0.65)]; BX, BZ = 0.9, 1.08
 # --- the stove
-put('body', 'shell', lathe(B, 34, BX, BZ)); put('body', 'cream', [hoop(B, BX, BZ, y, 0.016, seg=40) for y in (-0.03, 0.42)] + [hoop(B, BX, BZ, 0.6, 0.02, 0.0, 32)] + rivets(B, BX, BZ, 0.0, 22, k=7) + rivets(B, BX, BZ, 0.452, 18, k=7))
+put('body', 'shell', lathe(B, 34, BX, BZ)); put('body', 'cream', [hoop(B, BX, BZ, y, 0.016, seg=40) for y in (-0.03, 0.42)] + [hoop(B, BX, BZ, 0.6, 0.02, 0.0, 32)] + rivets(B, BX, BZ, 0.0, 22, k=6) + rivets(B, BX, BZ, 0.452, 18, k=6))
 put('body', 'cover', lathe([(0, -0.2), (0.12, -0.195), (0.19, -0.16), (0.21, -0.11), (0, -0.09)], 30, 1.05, 0.95)); put('body', 'joint', [torus(0.115, 0.018, 26, 6, M=T(0, y, 0)) for y in (0.655, 0.69)] + [cyl(0.1, 0.1, 0.12, 24, M=T(0, 0.68, 0))])
 shoulders(0.1, 'cover', 'cream', x0=0.14, y0=0.52, r0=0.12)
 D = facing(*on(B, BX, BZ, 0.245, 0, 0.0))      # the fire door: a frame, coals, thick bars, hinges and a latch

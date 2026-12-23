@@ -448,7 +448,7 @@ def outward(o):      # an open shape has no inside for Blender to find: its face
     if sum((p.center - c).dot(p.normal) * p.area for p in P) < 0: o.data.flip_normals()
     return o
 # --- small things several skins wear --------
-def rivets(prof, sx, sz, y, n, r=0.013, a0=0, a1=2 * PI, k=8):      # a row of round heads on a turned shape
+def rivets(prof, sx, sz, y, n, r=0.013, a0=0, a1=2 * PI, k=7):      # a row of round heads on a turned shape
     out = []
     for i in range(n): p, q = on(prof, sx, sz, y, a0 + (a1 - a0) * (i + 0.5) / n, 0); out.append(lathe([(r, -r * 0.5), (r * 0.8, r * 0.4), (0, r * 0.62)], k, sub=1, M=facing(p, q) @ RX(PI / 2))); out[-1]['ang'] = 100
     return out

@@ -3,17 +3,17 @@ import os, sys; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(
 from skinlib import *
 X90 = RX(PI / 2); CY = 0.3
 H = [(0, -0.02), (0.2, -0.02), (0.235, 0.02), (0.245, 0.1), (0.25, 0.3), (0.245, 0.46), (0.22, 0.53), (0, 0.56)]; HX, HZ = 1.05, 1.0
-def spring(r, wire, y0, y1, turns, M=None): n = turns * 9; return tube([(sin(i / 9 * 2 * PI) * r, y0 + (y1 - y0) * i / n, cos(i / 9 * 2 * PI) * r) for i in range(n + 1)], wire, 5, 1, 1, M)
+def spring(r, wire, y0, y1, turns, M=None): n = turns * 8; return tube([(sin(i / 8 * 2 * PI) * r, y0 + (y1 - y0) * i / n, cos(i / 8 * 2 * PI) * r) for i in range(n + 1)], wire, 5, 1, 1, M)
 # --- the watch: a round case, a rolled rim, the dial open in the middle over its wheels
-W = T(0, CY, 0) @ X90; put('body', 'shell', lathe([(0, -0.165), (0.2, -0.16), (0.3, -0.12), (0.338, -0.05), (0.342, 0.03), (0.325, 0.09), (0.3, 0.115), (0.285, 0.115), (0.28, 0.085), (0, 0.08)], 52, sub=1, M=W)); node('dial', 'body'); put('dial', 'gold', torus(0.312, 0.021, 56, 8, M=W @ T(0, 0.108, 0))); put('body', 'gold', [torus(0.342, 0.012, 56, 6, M=W @ T(0, -0.005, 0))])
-put('body', 'gold', [lathe([(0.012, -0.01), (0.011, 0.006), (0, 0.009)], 8, sub=1, M=W @ RY(i / 20 * 2 * PI) @ T(0.334, 0.055, 0) @ RZ(-1.2)) for i in range(20)])
-def ringd(r0, r1, z, seg=56):      # the dial, its picture lying across it
+W = T(0, CY, 0) @ X90; put('body', 'shell', lathe([(0, -0.165), (0.2, -0.16), (0.3, -0.12), (0.338, -0.05), (0.342, 0.03), (0.325, 0.09), (0.3, 0.115), (0.285, 0.115), (0.28, 0.085), (0, 0.08)], 38, sub=1, M=W)); node('dial', 'body'); put('dial', 'gold', torus(0.312, 0.021, 56, 8, M=W @ T(0, 0.108, 0))); put('body', 'gold', [torus(0.342, 0.012, 56, 6, M=W @ T(0, -0.005, 0))])
+put('body', 'gold', [lathe([(0.012, -0.01), (0.011, 0.006), (0, 0.009)], 6, sub=1, M=W @ RY(i / 20 * 2 * PI) @ T(0.334, 0.055, 0) @ RZ(-1.2)) for i in range(20)])
+def ringd(r0, r1, z, seg=44):      # the dial, its picture lying across it
     o = grid(seg, 1, lambda u, v: (sin(u * 2 * PI) * (r0 + (r1 - r0) * v), cos(u * 2 * PI) * (r0 + (r1 - r0) * v), 0)); D = o.data
     for l, lp in zip(D.uv_layers.active.data, D.loops): c = D.vertices[lp.vertex_index].co; l.uv = (0.5 + c.x / 0.58, 0.5 + c.y / 0.58)
     weld(o, 1e-5, False)
     if sum(p.normal.z for p in D.polygons) < 0: D.flip_normals()
     return xf(o, T(0, CY, z))
-put('dial', 'dial', ringd(0.125, 0.287, 0.098), 'keep'); put('dial', 'gold', [torus(0.125, 0.009, 40, 6, M=T(0, CY, 0.1) @ X90)]); put('dial', 'cover', cyl(0.13, 0.13, 0.01, 36, 0, T(0, CY, 0.083) @ X90))
+put('dial', 'dial', ringd(0.125, 0.287, 0.098), 'keep'); put('dial', 'gold', [torus(0.125, 0.009, 30, 5, M=T(0, CY, 0.1) @ X90)]); put('dial', 'cover', cyl(0.13, 0.13, 0.01, 36, 0, T(0, CY, 0.083) @ X90))
 for i, (x, y, r, n, slot, z) in enumerate(((-0.035, 0.03, 0.072, 14, 'cream', 0.096), (0.057, -0.026, 0.05, 10, 'frame', 0.098), (-0.03, -0.068, 0.038, 8, 'shell', 0.1))): node('wheel%d' % i, 'dial', (x, CY + y, z)); put('wheel%d' % i, slot, [gear(r, n, 0.012, 4 if r > 0.045 else 0)]); put('wheel%d' % i, 'red', ball(0.009, 8, 6)); put('dial', 'frame', cyl(0.008, 0.008, 0.03, 8, 0, T(x, CY + y, z - 0.004) @ X90))
 node('hourhand', 'dial', (0, CY, 0.121)); node('minutehand', 'dial', (0, CY, 0.129))
 hand = lambda L, w: [plate([(-w * 0.5, -0.04), (w * 0.5, -0.04), (w * 0.45, L * 0.55), (w * 1.5, L * 0.7), (0, L), (-w * 1.5, L * 0.7), (-w * 0.45, L * 0.55)], 0.007, 0.002, 1), cyl(0.02, 0.02, 0.012, 16, 0.002, X90)]

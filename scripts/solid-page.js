@@ -4,6 +4,8 @@
 //           places his joints are drawn this frame. From 0.35 u over his soles up: what is lower he steps over. Not his
 //           head, feet, nor what he carries.
 //   arms    forearms and hands while he walks, a number of their own (S.arms), never in the seconds of his body.
+//   head    as wide as it is drawn, on foot, a number of its own too (S.head): his body ends at his shoulders, and what hangs or bars
+//           the way over them, a gate's rail in front of a lift, did not show.
 //   (not what is painted on a surface: soft shadows, marks, pools of light)
 //   things  every mesh drawn and every copy of an instanced one, by its own triangles (a tree of boxes per shape).
 // window.__solid: { hits, frames, ... }; __solid.frame(ms) once after every frame.
@@ -138,7 +140,7 @@
   // (the big sheets with no name: wide, and laid flat)
   function isGround(o) { const k = keep.get(o), g = o.geometry; return /Plane|Circle|Shape/.test(g.type) && k && k.box.max.x - k.box.min.x > 12 && k.box.max.z - k.box.min.z > 6 && (o.isMesh && Math.abs(o.matrixWorld.elements[9]) + Math.abs(o.matrixWorld.elements[5]) > 0); }
   // Which machine or place a thing without a name belongs to: the nearest one on this floor
-  function nearBy(c) { let best = null, d = 4; if (typeof WORKSHOP_MACHINES !== 'undefined' && typeof workshopModel === 'function') for (const k in WORKSHOP_MACHINES) { let m = null; try { m = workshopModel(k); } catch (e) { /* none */ } if (!m || !m.matrixWorld) continue; const e = m.matrixWorld.elements, q = Math.hypot(e[12] - c.x, e[14] - c.z) + Math.abs(e[13] - c.y) * 0.5; if (q < d) { d = q; best = k; } } return best ? ' near ' + best : ''; }
+  function nearBy(c) { let best = null, d = 4; if (typeof wsModels !== 'undefined' && wsModels) for (const k in wsModels) { const m = wsModels[k]; if (!m || !m.matrixWorld) continue; const e = m.matrixWorld.elements, q = Math.hypot(e[12] - c.x, e[14] - c.z) + Math.abs(e[13] - c.y) * 0.5; if (q < d) { d = q; best = k; } } return best ? ' near ' + best : ''; }
   const keep = new WeakMap(), baked = new WeakMap();
   function same2(o) { const k = keep.get(o); return k && k.geo === o.geometry && same(k.m.elements, o.matrixWorld.elements) ? k : null; }
   // The shape of an item where it stands: its own tree and the way into its own space, or (stretched) a tree in the world
@@ -219,6 +221,7 @@
       h.ms += ms; if (deep > h.deep) { h.deep = deep; h.part = part; h.at = [px, keloGroup.position.y, pz].map(v => +v.toFixed(2)); h.doing = String(state.moodTitle || '').slice(0, 60); }
     }
     arms(ms);
+    head(ms);
     vehicles(ms);
     last.y = keloGroup.position.y;
     S.cost += S.real() - t0;
@@ -226,6 +229,19 @@
   // His forearms and hands while he walks (at work they are meant to be on things): each frame with one of them over 3 cm deep in a thing once
   S.arms = { walking: 0, ms: 0, things: new Map() };
   const A1 = V(), A2 = V();
+  // His head, on foot, walking or standing: each frame with it over 3 cm deep in a thing once
+  S.head = { walking: 0, ms: 0, things: new Map() };
+  let skull = null; const H1 = V(), H2 = V();
+  function head(ms) {
+    if (state.riding || J.up.y < 0.6 || (typeof vehClimb !== 'undefined' && vehClimb) || (typeof indoorTrip !== 'undefined' && indoorTrip.active && (indoorTrip.seated || indoorTrip.into))) return;
+    if (!skull) { const B = new THREE.Box3(), inv = keloHead.matrixWorld.clone().invert(); keloHead.traverse(o => { if (o.isMesh && o.visible && o.geometry && o.geometry.attributes.position && !/antenna|hat|hood|visor|mask|glass|halo/i.test(o.name || '')) B.union(boxOf(o.geometry, inv.clone().multiply(o.matrixWorld))); }); if (B.isEmpty()) return; const c = B.getCenter(V()), z = B.getSize(V()), rr = Math.min(z.x, z.z) / 2 * 0.9; skull = { c, r: Math.min(rr, 0.3), up: Math.max(0, z.y / 2 - rr) }; S.head.r = +skull.r.toFixed(3); }
+    const k = Math.hypot(...keloHead.matrixWorld.elements.slice(4, 7)); keloHead.localToWorld(H1.copy(skull.c).setY(skull.c.y - skull.up)); keloHead.localToWorld(H2.copy(skull.c).setY(skull.c.y + skull.up)); H2.y += 1e-4;
+    S.head.walking += ms; let any = false; const held = typeof carriedObject !== 'undefined' && carriedObject;
+    for (const it of items) { const d = depth(it, H1, H2, skull.r * k); if (d <= S.tol || under2(it.o, keloGroup) || (held && under2(it.o, held))) continue;
+      let q = it.o, own = false; while (q && !own) { own = !q.visible || Boolean(q.userData && (q.userData.heldTool || q.userData.grips || q.userData.grip)) || /^(heatGlove|nitrileGlove|glass_tool_|glove)/.test(q.name || ''); q = q.parent; } if (own) continue;
+      any = true; const c = it.box.getCenter(new THREE.Vector3()), n = (it.name || 'unnamed ' + it.geo.type) + ' @' + c.x.toFixed(1) + ',' + c.y.toFixed(1) + ',' + c.z.toFixed(1), l = S.head.things.get(n) || { ms: 0, d: 0 }; l.ms += ms; if (d > l.d) { l.d = d; l.at = [keloGroup.position.x, keloGroup.position.y, keloGroup.position.z].map(v => +v.toFixed(2)); l.step = S.step; } S.head.things.set(n, l); }
+    if (any) S.head.ms += ms;
+  }
   function arms(ms) {
     if (state.riding || !(typeof indoorTrip !== 'undefined' && indoorTrip.active ? indoorTrip.path : typeof keloSim !== 'undefined' && keloSim.walking)) return;
     S.arms.walking += ms; let any = false; const held = typeof carriedObject !== 'undefined' && carriedObject;
@@ -273,6 +289,8 @@
       L.push({ id: v.id, v, name: v.name + (on ? ' with its load' : ''), g, sig: [rd(u.carriage.position.y, 0.015), rd(u.mast && u.mast.rotation.z, 0.01), on ? on.uuid : ''].join(),
         own: o => { while (o) { if (o.userData && (o.userData.isPallet || o.name === 'weldPallet' || o.userData.poCrate)) { const e = o.matrixWorld.elements; if (Math.hypot(e[12] - at.x, e[14] - at.z) < 1.3) return true; } o = o.parent; } return false; } }); }
     if (typeof pushTools !== 'undefined') for (const k in pushTools) { const M = pushTools[k]; if (M.group && M.group.parent) L.push({ id: 'push:' + k, name: k + (M.goods ? ' with ' + M.goods.rec.name : ''), g: M.group, sig: [M.model ? 1 : 0, M.goods && M.goods.group.parent === M.tilt ? M.goods.group.uuid : '', rd(M.tilt.rotation.x, 0.06)].join(), own: M.goods ? o => under2(o, M.goods.group) : null }); }
+    // (his mower and snow blower, while he has hold of them)
+    if (typeof choreMachines !== 'undefined') for (const k in choreMachines) { const M = choreMachines[k]; if (M && M.held && M.group && M.group.parent) L.push({ id: 'push:' + k, name: k, g: M.group, sig: '', own: null }); }
     for (const [n, r] of [['weld crane', typeof weldCrane !== 'undefined' && weldCrane], ['big jib crane', typeof northJibRig !== 'undefined' && northJibRig]]) if (r && r.arm) { const l = r.load || {}; L.push({ id: n, name: n, g: r.arm, foot: 0.05, sig: [rd(r.trolley.position.x, 0.12), rd(r.hook.position.y, 0.12), r.hook.children.length, l.holder ? l.holder.children.length : 0].join(), own: o => under2(o, r.root) }); }
     for (const [n, c] of [['north freight lift', typeof wnBuilt !== 'undefined' && wnBuilt.north && wnBuilt.north.userData.liftCab], ['Workshop freight lift', typeof wsLift !== 'undefined' && wsLift]]) if (c) L.push({ id: n, name: n, g: c, foot: 0.2, sig: '', own: o => o === wsGroup.userData.ram || (state.vehicles || []).some(v => under2(o, vehicleMeshes[v.id])) });
     return L;
@@ -316,5 +334,5 @@
   S.events = new Map();
   const event = (who, x, z, cm, ms, step) => { const now = S.frames; let e = S.events.get(who); if (!e || now - e.last > 30 || Math.hypot(x - e.x, z - e.z) > 6) { if (e) S.done.push(e); S.events.set(who, e = { who, x, z, ms: 0, cm: 0, last: -1, step }); } e.x = x; e.z = z; e.cm = Math.max(e.cm, cm); if (e.last !== now) { e.ms += ms; e.last = now; } };
   S.done = []; S.event = event;
-  S.report = () => ({ arms: { walking: +(S.arms.walking / 1000).toFixed(1), s: +(S.arms.ms / 1000).toFixed(2), things: [...S.arms.things].map(([what, l]) => ({ what, s: +(l.ms / 1000).toFixed(2), cm: +(l.d / U * 100).toFixed(1), at: l.at, step: l.step })).sort((a, b) => b.s - a.s).slice(0, 40) }, frames: S.frames, walked: +(S.walked / U).toFixed(0), rolled: Object.fromEntries(Object.entries(S.rolled).map(([k, d]) => [k, Math.round(d / U)])), costMs: +(S.cost / Math.max(1, S.frames)).toFixed(2), passed: S.skipNames, events: S.done.concat([...S.events.values()]).map(e => ({ who: e.who, at: [+e.x.toFixed(1), +e.z.toFixed(1)], s: +(e.ms / 1000).toFixed(2), cm: +(e.cm / U * 100).toFixed(1), step: e.step })), hits: [...S.hits.values()].map(h => ({ ...h, cm: +(h.deep / U * 100).toFixed(1), s: +(h.ms / 1000).toFixed(2) })) });
+  S.report = () => ({ arms: { walking: +(S.arms.walking / 1000).toFixed(1), s: +(S.arms.ms / 1000).toFixed(2), things: [...S.arms.things].map(([what, l]) => ({ what, s: +(l.ms / 1000).toFixed(2), cm: +(l.d / U * 100).toFixed(1), at: l.at, step: l.step })).sort((a, b) => b.s - a.s).slice(0, 40) }, head: { walking: +(S.head.walking / 1000).toFixed(1), s: +(S.head.ms / 1000).toFixed(2), things: [...S.head.things].map(([what, l]) => ({ what, s: +(l.ms / 1000).toFixed(2), cm: +(l.d / U * 100).toFixed(1), at: l.at, step: l.step })).sort((a, b) => b.s - a.s).slice(0, 40) }, frames: S.frames, walked: +(S.walked / U).toFixed(0), rolled: Object.fromEntries(Object.entries(S.rolled).map(([k, d]) => [k, Math.round(d / U)])), costMs: +(S.cost / Math.max(1, S.frames)).toFixed(2), passed: S.skipNames, events: S.done.concat([...S.events.values()]).map(e => ({ who: e.who, at: [+e.x.toFixed(1), +e.z.toFixed(1)], s: +(e.ms / 1000).toFixed(2), cm: +(e.cm / U * 100).toFixed(1), step: e.step })), hits: [...S.hits.values()].map(h => ({ ...h, cm: +(h.deep / U * 100).toFixed(1), s: +(h.ms / 1000).toFixed(2) })) });
 })();

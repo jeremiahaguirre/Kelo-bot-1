@@ -651,6 +651,11 @@ function fcamFrame(dt) {
   fcamFadeStep(T, dt);
 }
 
+// Some work is all in front of him: straight behind him his back hid the arc for the whole weld (BUG-333). While he welds the view stands this far round to the
+// open side of the table, so arc, torch and hood are seen; behind him again when he is done. (radians from right behind him; 0: right behind)
+const FCAM_WORK_SIDE = 0.95;
+function fcamWorkSide() { return typeof weldRig !== 'undefined' && weldRig.active && !state.isWalking && (weldRig.arc || weldRig.grinding || weldRig.pose && weldRig.pose.kind === 'weld') ? FCAM_WORK_SIDE : 0; }
+
 // Where the view belongs on foot (exploreCam.goal): behind him, at the length for indoors or out
 function fcamWalkGoal(dt) {
   const V = fcamView, g = exploreCam.goal, spot = g.target, now = performance.now();
@@ -666,7 +671,7 @@ function fcamWalkGoal(dt) {
   const W = V.wrote, since = Date.now() - fcamState.lastUserOrbitAt;
   if (W !== null && since < 400 && Math.abs(g.dist - W) > 1e-4) V.zoom = Math.max(FCAM_ZOOM[0], Math.min(FCAM_ZOOM[1], g.dist / V.base));
   const touched = since < FCAM_ORBIT_MS || Boolean(exploreCam.drag && exploreCam.drag.moved);
-  const heading = keloGroup.rotation.y, back = fcamBehind(V, spot, heading, dt);
+  const heading = keloGroup.rotation.y, behind = fcamBehind(V, spot, heading, dt), work = fcamWorkSide(), back = work ? fcamWrapAngle(heading + Math.PI + work) : behind;
   V.yaw = g.yaw;
   if (touched) { V.yawV = 0; V.turnTo = null; V.bias = 0; V.lift = 0; } else {
     if (back !== null) V.back = back;

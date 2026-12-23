@@ -33,3 +33,9 @@ test('BUG-332: a post right before the lens fades though it is beside the line t
   assert.ok(!close([0.35, 0, 1.2, 0.57, 5, 1.42]), 'the same post 2.7 units off'); assert.ok(!close([0.35, 0, 4.4, 0.57, 5, 4.62]), 'behind the lens');
   assert.ok(!close([0.6, 0, -8, 0.8, 5, 8]), 'a wall beside it'); assert.ok(!close([-9, 0, -9, 9, 9, 9]), "the house's shell"); assert.ok(!close([-3, 1.7, -3, 3, 1.9, 3.8]), 'a deck');
 });
+
+test('BUG-333: while he welds the view stands at his side, not behind his back; walking or done it is behind him', () => {
+  const i = src.indexOf('const FCAM_WORK_SIDE'), side = (rig, isWalking = false) => vm.runInNewContext(src.slice(i, src.indexOf('\n', src.indexOf('function fcamWorkSide'))) + '; fcamWorkSide()', { weldRig: rig, state: { isWalking } });
+  assert.ok(side({ active: true, arc: true }) > 0.7); assert.ok(side({ active: true, pose: { kind: 'weld' } }) > 0.7); assert.ok(side({ active: true, grinding: true }) > 0.7);
+  assert.equal(side({ active: true, pose: { kind: 'reach' } }), 0); assert.equal(side({ active: true, arc: true }, true), 0); assert.equal(side({ active: false, arc: true }), 0);
+});

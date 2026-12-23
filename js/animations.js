@@ -321,6 +321,8 @@ const KELO_STEP_UP = ['lArmX', 'rArmX', 'lArmZ', 'rArmZ', 'lElbowX', 'rElbowX', 
 const KELO_STEP_LEAP = KELO_STEP_UP.map(n => (/Arm|Elbow/.test(n) ? [0.25, 8] : /^body[XYZ]/.test(n) ? [0.06, 2] : n === 'bodyShift' ? [0.02, 0.5] : null));
 // The most his arms (rad/s) and back turn while he works standing inside: about 3 m/s at the hand (BUG-162)
 const KELO_CALM_TOP = { lArmX: 3.4, rArmX: 3.4, lElbowX: 3.4, rElbowX: 3.4, bodyX: 1.5 };
+// An arm folded in front of him, his hand on his belly (his left's own numbers; mirrored for his right). Any tighter and his forearm is inside him
+const KELO_FOLD = { ArmX: -0.35, ArmY: 1.2, ArmZ: -0.08, ElbowX: -1.95 }, KELO_FOLD_SIDES = [['l', 1], ['r', -1]];
 function finishKeloPose(t) {
       if (!keloBody) return;
       const a = keloAnim, dt = a.dt;
@@ -598,7 +600,8 @@ function finishKeloPose(t) {
           keloEmote = null;
         } else {
           const pose = KELO_EMOTES[em.name].pose(Math.min(e, em.dur), Math.max(0, r));
-          const upperOnly = walking || riding;
+          // (nor does it take his legs and hips while he sits, lies or is getting up: waking, his stretch lifted him off the mattress)
+          const upperOnly = walking || riding || (typeof keloClip !== 'undefined' && Boolean(keloClip.cur && keloClip.cur.A.hold));
           // (the arms that hold something stay with it: a wave took a hen up over his head)
           const busyArms = !holding ? null : Math.max(keloCarrySize(carriedObject).x, keloCarrySize(carriedObject).z) < 0.5 ? /^r(Arm|Elbow|Hand|Grip)/ : /^[lr](Arm|Elbow|Hand|Grip)/;
           for (const ch in pose) {
@@ -607,6 +610,15 @@ function finishKeloPose(t) {
             out[ch] = (out[ch] || 0) + (pose[ch] - (out[ch] || 0)) * em.w;
           }
         }
+      }
+
+      // --- Beside something close his arms give way: forearms up and folded in front of him, each as much as its side needs (js/solid.js)
+      const near = onFeet && !swimming && !skating && !holding && (walking || shuffle > 0.05) && typeof solidArmRoom === 'function' ? solidArmRoom(v) : null;
+      for (const [n, s] of KELO_FOLD_SIDES) {
+        const F = keloSpringTo(a[n + 'Fold'] || 0, a[n + 'FoldV'] || 0, near ? near[n] : 0, near && near[n] ? 11 : 8, dt), w = a[n + 'Fold'] = Math.max(0, F.x); a[n + 'FoldV'] = F.v;
+        if (w < 0.004) continue;
+        const swing = (out[n + 'ArmX'] || 0) * 0.15;   // (a little of the step stays in it)
+        for (const ch in KELO_FOLD) out[n + ch] += ((ch === 'ArmX' ? swing : 0) + KELO_FOLD[ch] * (/[YZ]$/.test(ch) ? s : 1) - out[n + ch]) * w;
       }
 
       // --- Feet stay level with the ground under him (on top of any heel-and-toe roll)

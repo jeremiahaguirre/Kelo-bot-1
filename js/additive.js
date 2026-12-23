@@ -459,7 +459,7 @@ function amDoorSet(u, a) {
 // of its face by out (units), from the shut door to the open one. False: no room to walk round there (then as before, from where he stands).
 const AM_DOOR_PUSH = -1.2, AM_DOOR_SPEED = 1.7, AM_DOOR_BESIDE = { side: [0.42, 0.44], out: [0.62, 0.1] };
 function amDoorBeside(u, G, a) {
-      const g = u.doorGrip, B = AM_DOOR_BESIDE, k = Math.min(1, a / AM_DOOR_OPEN), was = u.doorTurn.userData.at || 0, L = (x, z) => G.worldToLocal(u.doorLeaf.localToWorld(new THREE.Vector3(x, g.y, z)));
+      const g = u.doorGrip, B = g.beside || AM_DOOR_BESIDE, k = Math.min(1, a / AM_DOOR_OPEN), was = u.doorTurn.userData.at || 0, L = (x, z) => G.worldToLocal(u.doorLeaf.localToWorld(new THREE.Vector3(x, g.y, z)));
       amDoorSet(u, a);
       const h = L(g.x, g.z), n = L(g.x, g.z + 1).sub(h).setY(0).normalize(), e = L(g.x + 1, g.z).sub(h).setY(0).normalize();
       amDoorSet(u, was);

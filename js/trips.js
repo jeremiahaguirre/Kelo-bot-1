@@ -419,6 +419,7 @@ function pickupTruckModel() {
       return miniature(b, { seat: { x: 0.4, y: D.cushion - KELO_SIT_OFFSET, z: -0.5 }, hitchX: D.hitchX });
     }
 
+const TRIP_CRANK = 0.18;   // how long the winch's crank is
 function trailerModel(lower) {
       const tk = trailerKindOf(lower) || TRAILER_KINDS[0];
       const steel = tk.key === 'lowboy' ? 0xf59e0b : 0x475569, dark = 0x1f2937, wood = 0x8a5a2b;
@@ -432,12 +433,12 @@ function trailerModel(lower) {
         [-0.45, 0.45].forEach(z => b.add(at(mesh(new THREE.BoxGeometry(L * 0.8, 0.12, 0.16), wood, { roughness: 0.9 }), -0.2, y, z)));
         for (let x = -L / 2 + 0.4; x < L / 2; x += 1.1) b.add(at(mesh(new THREE.BoxGeometry(0.12, 0.12, W), steel, { metalness: 0.6 }), x, y - 0.12, 0));
         // (the winch on its post on the tongue, ahead of the bow: a drum across, a crank on each end of its shaft, the strap)
-        const wx = L / 2 + 0.75, wy = y + 0.5;
+        const wx = L / 2 + 1.15, wy = y + 0.5;
         b.add(rod([wx, 0.6, 0], [wx, wy, 0], 0.06, steel, { metalness: 0.6 }));
         const drum = at(mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.2, 12), dark), wx, wy, 0); drum.rotation.x = Math.PI / 2; b.add(drum);
         const crank = at(group(), wx, wy, 0);
-        crank.add(rod([0, 0, -0.3], [0, 0, 0.3], 0.025, 0x9ca3af, { metalness: 0.8 }));
-        [-1, 1].forEach(s => { crank.add(rod([0, 0, s * 0.3], [0, 0.26 * s, s * 0.3], 0.025, 0x9ca3af, { metalness: 0.8 })); crank.add(rod([0, 0.26 * s, s * 0.3], [0, 0.26 * s, s * 0.44], 0.035, 0x1f2937)); });
+        crank.add(rod([0, 0, -0.36], [0, 0, 0.36], 0.025, 0x9ca3af, { metalness: 0.8 }));
+        [-1, 1].forEach(s => { crank.add(rod([0, 0, s * 0.36], [0, TRIP_CRANK * s, s * 0.36], 0.025, 0x9ca3af, { metalness: 0.8 })); crank.add(rod([0, TRIP_CRANK * s, s * 0.36], [0, TRIP_CRANK * s, s * 0.52], 0.035, 0x1f2937)); });
         b.add(crank);
         const strap = mesh(new THREE.CylinderGeometry(0.02, 0.02, 1, 6), 0xf97316, { roughness: 0.8 }); strap.visible = false; strap.name = 'winch strap'; b.add(strap);
         winch = { x: wx, y: wy, crank, strap };
@@ -1181,7 +1182,7 @@ async function tripLoad(cargo, trailer, label) {
         if (W) {
           rm.updateMatrixWorld(true);
           const mid = rm.localToWorld(new THREE.Vector3(W.x, W.y, 0)), side = (state.botPos.x - mid.x) * Math.sin(b) + (state.botPos.z - mid.z) * Math.cos(b) < 0 ? -1 : 1, hand = new THREE.Vector3();
-          const grip = () => { hand.set(0, 0.26 * side, 0.37 * side); return W.crank.localToWorld(hand); };
+          const grip = () => { hand.set(0, TRIP_CRANK * side, 0.45 * side); return W.crank.localToWorld(hand); };
           state.botPos = { ...state.botPos }; state.targetPos = { ...state.botPos }; state.botRotY = Math.atan2(mid.x - state.botPos.x, mid.z - state.botPos.z);
           const off = Math.max(5.6, Math.hypot(deck.x - cargo.x, deck.z - cargo.z));
           setKeloReach(grip, 60000);
@@ -1259,7 +1260,7 @@ function tripWinchSide(cargo, trailer) {
       const over = { x: at.x + sx * 1.9 * k, z: at.z + sz * 1.9 * k }, rm = tripMesh(trailer), W = rm && rm.userData.winch, b = trailer.rotY || 0, f = tripFwd(b), px = trailer.x + f.x * (W ? W.x : 3), pz = trailer.z + f.z * (W ? W.x : 3);
       // (beside the winch, on the side he comes ashore on)
       const s = (over.x - px) * Math.sin(b) + (over.z - pz) * Math.cos(b) < 0 ? -1 : 1;
-      return { over, stand: { x: px + Math.sin(b) * 1.15 * s, z: pz + Math.cos(b) * 1.15 * s } };
+      return { over, stand: { x: px + Math.sin(b) * 0.72 * s, z: pz + Math.cos(b) * 0.72 * s } };
     }
 
 const TRIP_WINCH_SPEED = 0.6;   // units a second (0.4 m), by hand

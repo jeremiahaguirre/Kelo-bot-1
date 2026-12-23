@@ -1,16 +1,20 @@
 # fix/machine-looks3 (Machine looks #7, 2026-12-23)
-Read with fix-machine-looks2.md and fix-machine-looks.md. Base: trial/eightythird d99b9e6 is merged (through fix/north-lamp).
+Read with fix-machine-looks2.md and fix-machine-looks.md. Base: trial/eightythird 38eaac9 is merged (f9cfc0d).
 
 ## Done
 - BUG-336: ff64c96 on fix/north-lamp, alone on the trial, sent to the coordinator. The lamp follows him (wnLampWith, wnLampFrame, js/workshopnorth.js). lamp-walk.cjs measures it. Not walked live on floor 4; no old run at night or on Low; frame time not measured.
 - A, routers: sheet-4-front.jpg, sheet-4-back.jpg (studio light, look-views.cjs) and sheet-4-hall.jpg sent twice; the second time after the coordinator's four points. No answer yet.
-  - Whole jobs (build before the last colours): SmartShop on Low done; AltMill on High to the baffle set down, then the run's time limit; 0 page errors. Palms not measured live.
+  - Sheet 4 is with Jeremiah (coordinator, 12:39); no answer yet.
+  - Whole jobs on the build of 1cfa9c3 (before the merge of 38eaac9), to the end, 0 page errors: AltMill High, SmartShop Low. Palms 2 to 6 cm median, 10 worst (vacuuming); lifting the parts off is not in the numbers (no held reach is recorded there). scripts/look-live.cjs prints them for the routers. PRO4896, PRO60120 and IS 510 not played on this branch.
   - gantry_dress (routerlib.py): plates, bolts, cover edges, tray lips on IS 510 and SmartShop; est., no maker's picture can be reached from here.
   - js/routerhose.js: the ribbed hose is drawn straight in routerkit.glb and bent in routerHead only when the head moves; the port over the table; floor 4's pipes (routerDucts); the cordless vacuum. tests/router-hose.test.js.
   - tools/blender/workshop/machines: routerkit.py, dust.py (new collector, ML_KEYS 'dust'), routerlib.py tool_shelf (clamps, sanding block, the vacuum's hooks).
   - js/machinelooks.js mlApply removed whatever was put on a machine while its file was loading (vacuum, sanding block, a restored sheet): only the shapes that were drawn then go now.
   - Material aluAnod: satin, no white star under the lamp on beds and rails (seen by eye at 14 h, High).
-  - Ragged sun edge on white things in the north hall at 14 h: old, the trial has it on a white plate at the same spot; bias and normal bias change nothing. The soft filter's grain, by reading. Not cured; the coordinator was asked for a BUG number.
+  - Ragged sun edge on white things in the north hall at 14 h: old, the trial has it on a white plate at the same spot; bias and normal bias change nothing. The soft filter's grain, by reading. It is BUG-339, not ours now.
+
+- js/followcam.js (Workshop #28's file): the trial's new fade of what stands close to the lens began single meshes, so a machine would have faded in part; fcamFadeKeep takes the whole part on both ways. tests/follow-camera-fade.test.js. Not looked at live.
+- The affected-test picker does not pick tests/plain-clock-moves.test.js for a change in js/: run it by hand after any new motion.
 
 ## Next
 1. B: the list of all machines (light, floating parts): lift2's post, hangars, yard plants, factory line, the LA lift's lamp; dust collector and floor 4's pipes with scripts/light-check.cjs (never run on them; in one picture the lamp shone white on the beam over the collector, that is the bulb's place, cause not proven).

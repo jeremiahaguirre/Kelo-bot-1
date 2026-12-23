@@ -8,6 +8,9 @@ const play = async ({ step, arg, wait, free }) => {
   const put = (v, x, z, r) => { Object.assign(v, { x, z, rotY: r }); renderVehicles3D(); const m = vehicleMeshes[v.id]; m.position.x = x; m.position.z = z; m.rotation.y = r; };
   const at = v => { state.botPos = { ...boardingSpot(v) }; state.targetPos = { ...state.botPos }; };
   const pose = v => `${v.x.toFixed(1)}, ${v.z.toFixed(1)}, ${(v.rotY || 0).toFixed(2)}`;
+  // (nothing of his own goes on any more: free for a while on end)
+  const quiet = async (v, ...to) => { for (let n = 0, i = 0; n < 15 && i < 2000; i++) { n = keloIsFree() && !(typeof indoorTrip !== 'undefined' && indoorTrip.active) ? n + 1 : 0; await wait(200); } put(v, ...to); at(v); await wait(300); };
+  const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   await free();
   for (const n of arg.fleet) await REG(n);
   await wait(20000); await free();
@@ -32,15 +35,12 @@ const play = async ({ step, arg, wait, free }) => {
   if (arg.job === 'boat') {
     const v = await REG('A rowboat'), w = await REG('A canoe'), bay = homeBayFor(v);
     for (const other of [false, true]) { if (other && w) put(w, bay.x + 1.5, bay.z + 1.2, bay.rotY); else if (w) put(w, bay.x + 30, bay.z, 0);
-      put(v, bay.x - Math.cos(bay.rotY) * -5, bay.z + Math.sin(bay.rotY) * -5 + 3, bay.rotY + 2); state.botPos = { x: v.x, z: v.z }; state.targetPos = { ...state.botPos }; state.riding = v.id; state.ridingMode = 'water'; state.botRotY = v.rotY + Math.PI / 2; await wait(600);
-      await step('tied up' + (other ? ', another boat in its berth' : ''), async () => { await boatTieUp(v, bay); return pose(v) + ' berth ' + pose(bay); }, 120000); }
+      await quiet(v, bay.x - Math.cos(bay.rotY) * -5, bay.z + Math.sin(bay.rotY) * -5 + 3, bay.rotY + 2); state.botPos = { x: v.x, z: v.z }; state.targetPos = { ...state.botPos }; state.riding = v.id; state.ridingMode = 'water'; state.botRotY = v.rotY + Math.PI / 2; await wait(600);
+      await step('tied up' + (other ? ', another boat in its berth' : ''), async () => { await boatTieUp(v, bay); return `${far(v, bay) < 0.3 ? 'in its berth' : other && far(v, bay) < 8 ? 'waits beside the other' : 'false: not there'} ${pose(v)} berth ${pose(bay)}`; }, 120000); }
   }
   // Each of these answers "false: ..." when the thing itself has not been done, however little touched on the way
   const NOTES = []; { const dn = drvNote; drvNote = function (w, e) { if (/held|gave|fail|stuck|block/.test(w)) NOTES.push(w + ' ' + JSON.stringify(e || {}).replace(/"/g, '').slice(0, 110)); return dn.apply(this, arguments); }; }
   const why = () => ` << ${String(state.speechBubble).slice(0, 90)} | ${NOTES.splice(0).slice(-5).join(' ')} >>`;
-  // (nothing of his own goes on any more: free for a while on end)
-  const quiet = async (v, ...to) => { for (let n = 0, i = 0; n < 15 && i < 900; i++) { n = keloIsFree() ? n + 1 : 0; await wait(200); } put(v, ...to); at(v); await wait(300); };
-  const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   // (as in a job of his own: nothing else is begun meanwhile)
   if (/hall|hitch/.test(arg.job)) { const st = step; step = (w, f, m) => st(w, async () => { state.isPracticing = true; try { return await f(); } finally { state.isPracticing = false; } }, m); }
   if (arg.job === 'hall') {
@@ -92,12 +92,12 @@ const play = async ({ step, arg, wait, free }) => {
 // (m1: five trees one after the other; m11 to m15 each alone, to run side by side)
 const TREES = Object.fromEntries([1, 2, 3, 4, 5].map(only => ['m1' + only, { play, arg: { job: 'trees', only, fleet: ['A crawler bulldozer with a six-way blade'] }, extra: true, max: 300 }]));
 // m4: the garage hall (a two-post, b four-post, c columns, d floor, e and f through); m5: the fuel trailer's hitch; m6: the e-scooter's dock
-const one = (job, a) => ({ play, arg: { job, ...a }, extra: true, max: 900 }), HALL = {
+const one = (job, a) => ({ play, arg: { job, ...a }, extra: true, max: 900, game: 1500 }), HALL = {
   m4a: one('hall', { fleet: ['A pickup truck'], service: 'tires' }), m4b: one('hall', { fleet: ['A pickup truck'], service: 'oil' }), m4c: one('hall', { fleet: ['A dump truck'], service: 'brakes' }), m4d: one('hall', { fleet: ['A KX308 excavator'], service: 'hydraulics' }),
   m4g: one('hall', { fleet: ['A concrete mixer truck'], service: 'brakes' }), m4h: one('hall', { fleet: ['A motor grader with a 14 ft moldboard'], service: 'brakes' }), m4i: one('hall', { fleet: ['A heavy wrecker tow truck'], service: 'brakes' }), m4j: one('hall', { fleet: ['A combine harvester'], service: 'brakes' }),
   m4e: one('hall', { fleet: ['A dump truck'], through: true }), m4f: one('hall', { fleet: ['A pickup truck'], through: true, trailer: true }),
   m5a: one('hitch', { fleet: ['A pickup truck'] }), m5b: one('hitch', { fleet: ['A pickup truck'], side: -3, turn: -0.4 }),
-  m6a: one('dock', { fleet: [], from: [5, 6], ride: [30, -8] }), m6b: one('dock', { fleet: [], from: [-3, 8], ride: [18, 12] }) };
+  m6a: one('dock', { fleet: [], from: [5, 6], ride: [30, -4] }), m6b: one('dock', { fleet: [], from: [-3, 8], ride: [24, 10] }) };
 // m7: the livestock hauler, his vehicle left in its way (a in the yard, b on the lane), c both on the road, head on
 const RIG = { m7a: one('rig', { fleet: ['A pickup truck'], site: 'east', at: [48, 18], kind: 'beef' }), m7b: one('rig', { fleet: ['A pickup truck'], site: 'west', at: [66, 14], kind: 'beef' }), m7c: one('rigroad', { fleet: ['A pickup truck'], site: 'east', at: [30, 8], road: [200, -57.45], kind: 'beef' }) };
 for (const k in RIG) RIG[k].game = 1500;

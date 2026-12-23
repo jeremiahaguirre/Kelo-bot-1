@@ -1848,7 +1848,9 @@ async function returnVehicleHome(v) {
         const dock = type.kind === 'scooter' && typeof scooterWheelIn === 'function' && Math.hypot(bay.x - SCOOTER_DOCK.x, bay.z - SCOOTER_DOCK.z) < 0.1;
         if (dock) {
           const behind = scooterDockLine(3);
-          if (Math.hypot(v.x - bay.x, v.z - bay.z) > 4 && (await driveVehicle(v, behind, `Parking the ${v.name.replace(/^(an?|the)\s+/i, '')} at its dock`)) === false) return false;
+          // (straight behind it, or a little to one side when the way there is shut)
+          const near = p => Math.hypot(v.x - p.x, v.z - p.z) <= 6;
+          if (Math.hypot(v.x - bay.x, v.z - bay.z) > 4) for (const e of [0, 2.5, -2.5]) { await driveVehicle(v, { x: behind.x + e, z: behind.z }, `Parking the ${v.name.replace(/^(an?|the)\s+/i, '')} at its dock`); if (near(behind) || state.riding || v.broken) break; }
           if (Math.hypot(v.x - behind.x, v.z - behind.z) > 6 || !(await keloWalkUpTo(v)) || !(await scooterWheelIn(v))) return false;
           v.plugged = true;
           scooterDockShow(v);

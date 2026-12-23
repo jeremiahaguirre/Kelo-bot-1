@@ -1,8 +1,8 @@
 // Where the start goes, several built sites in turns: page to first picture, step by step.
 //   node scripts/start-probe.cjs <name=siteDir>[,<name=siteDir>...] [rounds] [high|balanced|fast]
-//   AFTER=3 seconds watched after the showing (30 for the longest frame)   WARM=1 a second start in the same browser (files and code cached)
+//   HOLD=1 he stays where he starts   AFTER=3 seconds watched after the showing (30 for the longest frame)   WARM=1 a second start in the same browser (files and code cached)
 //   FILES=1 every script's own top level (marks put between the bundle's files)   SIZE=390x844 a phone's window   SAVE=file.json localStorage of an old save
-//   NET=20 a line of so many Mbit a second, PING=40 ms   GL=1 the GL calls the page stands still in   STEPS=1 the slowest DOMContentLoaded handlers and timers   NODRAW=1 GL draws skipped   LIGHT=1 empty shaders as well: the game's own work, little scatter   PROF=file.cpuprofile up to the showing   OUT=file.json
+//   NET=20 a line of so many Mbit a second, PING=40 ms   THREADS=1 which threads are busy   GL=1 the GL calls the page stands still in   STEPS=1 the slowest DOMContentLoaded handlers and timers   NODRAW=1 GL draws skipped   LIGHT=1 empty shaders as well: the game's own work, little scatter   PROF=file.cpuprofile up to the showing, PROFAFTER=file from 4 s after it on   OUT=file.json
 const fs = require('fs'), path = require('path'), http = require('http'), zlib = require('zlib'), { chromium } = require('playwright');
 const SITES = process.argv[2].split(',').map(s => { const [name, dir] = s.split('='); return { name, dir: path.resolve(dir) }; });
 const ROUNDS = Number(process.argv[3] || 5), LEVEL = process.argv[4] || 'high', E = process.env, AFTER = Number(E.AFTER || 3);
@@ -28,7 +28,7 @@ function serve(site) {
 function inPage(o) {
   if (!localStorage.getItem('__probe')) { if (o.save) for (const k in o.save) localStorage.setItem(k, o.save[k]); localStorage.setItem('__probe', '1'); }
   localStorage.setItem('kelo-graphics', o.level); localStorage.setItem('kelo1_perf_level', 'high'); if (o.cap0) localStorage.setItem('kelo1_fps_cap', '0');
-  const now = () => performance.now(), S = window.__s = { files: [], steps: [], gl: [], frames: [], shown: 0, drawn: 0, even: 0 };
+  const now = () => performance.now(), S = window.__s = { files: [], steps: [], gl: [], frames: [], draws: 0, busy: [], after: [], work: [], shown: 0, drawn: 0, even: 0 };
   let prev = null; window.__ft = f => { const t = now(); if (prev) S.files.push([prev.f, t - prev.t]); else S.firstFile = t; prev = { f, t }; if (f === 'end') S.lastFile = t; };
   const say = (kind, f) => kind + ' ' + String(f).replace(/\s+/g, ' ').slice(0, 110);
   const timed = (kind, f) => typeof f !== 'function' ? f : function () { const t = now(); try { return f.apply(this, arguments); } finally { const d = now() - t; if (d > 8) S.steps.push([say(kind, f), d, t]); } };
@@ -39,8 +39,8 @@ function inPage(o) {
   }
   // (software drawing holds the page up for tens of seconds at High: from the showing on nothing is drawn, with NODRAW never)
   const pr = WebGL2RenderingContext.prototype, off = () => o.nodraw || S.shown;
-  for (const m of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) { const f = pr[m]; pr[m] = function (...a) { if (!off()) return f.apply(this, a); }; }
-  const ge = pr.getExtension; pr.getExtension = function (n) { const x = ge.call(this, n); if (x && /multi_draw/i.test(n) && !x.kept) { x.kept = true; for (const m of ['multiDrawElementsWEBGL', 'multiDrawArraysWEBGL']) { const f = x[m].bind(x); x[m] = (...a) => { if (!off()) f(...a); }; } } return x; };
+  for (const m of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) { const f = pr[m]; pr[m] = function (...a) { S.draws++; if (!off()) return f.apply(this, a); }; }
+  const ge = pr.getExtension; pr.getExtension = function (n) { const x = ge.call(this, n); if (x && /multi_draw/i.test(n) && !x.kept) { x.kept = true; for (const m of ['multiDrawElementsWEBGL', 'multiDrawArraysWEBGL']) { const f = x[m].bind(x); x[m] = (...a) => { S.draws++; if (!off()) f(...a); }; } } return x; };
   // (LIGHT: every shader becomes an empty one, so what is left is the game's own work: software drawing spends 0.2 s of processor time on each)
   if (o.light) { const src = pr.shaderSource; pr.shaderSource = function (s, x) { return src.call(this, s, /gl_Position/.test(x) ? '#version 300 es\nvoid main(){gl_Position=vec4(0.);}' : '#version 300 es\nprecision mediump float;out vec4 c;void main(){c=vec4(0.);}'); }; }
   if (o.gl) for (const m of Object.getOwnPropertyNames(pr)) {   // (the calls that stand still: whoever asks for an answer waits for everything sent before)
@@ -48,9 +48,15 @@ function inPage(o) {
     pr[m] = function (...a) { const t = now(), r = f.apply(this, a), d = now() - t; if (d > 100) { Error.stackTraceLimit = 40; S.gl.push([m, d, t, new Error().stack.split('\n').slice(2).map(x => (x.match(/at (?:Object\.|async |new )?([\w$.]+)/) || [])[1]).filter(x => x && x.length > 3 && !/^http|^\$|^WebGLRenderer\.<|^renderObject/.test(x)).slice(0, 12).join('<')]); } return r; };
   }
   const shownNow = () => { S.shown = now(); try { S.models = [realModelQueue.length, realModelLoading]; S.programs = renderer.info.programs.length; } catch (e) { /* not made yet */ } };
+  // (what the page itself works in a frame, whatever the drawing takes: all its frame callbacks together)
+  const raf = window.requestAnimationFrame; let busyAt = -1, busy = 0;
+  window.requestAnimationFrame = f => raf.call(window, at => { const t = now(); try { f(at); } finally { if (at !== busyAt) { if (S.shown && busyAt > 0) S.busy.push([busyAt - S.shown, busy]); busyAt = at; busy = 0; } busy += now() - t; } });
   let last = now(), even = 0;
   const tick = () => {
-    const t = now(), d = t - last; if (d > 50) S.frames.push([last, d]);
+    if (o.hold) try { if (!S.held && typeof decideNextAction === 'function') { S.held = true; decideNextAction = async () => {}; } if (S.held) { runAutonomousLifeTick = runFamiliarRoutineTick = doWhenFree = () => false; state.targetPos = { x: state.botPos.x, z: state.botPos.z }; } } catch (e) { /* not there yet */ }
+    const t = now(), d = t - last; if (d > 50) S.frames.push([last, d]); if (S.shown) { S.after.push(d); if (S.after.length % 40 === 0) {   // (what a frame has to do: draws, things in sight, of them with a shape, lamps, shaders)
+        let n = 0, m = 0, l = 0; scene.traverseVisible(o => { n++; if (o.isMesh) m++; if (o.isPointLight || o.isSpotLight) l++; });
+        S.work.push([t - S.shown, Math.round((S.draws - (S.was || 0)) / 40), n, m, l, renderer.info.programs.length]); } if (S.after.length % 40 === 0) S.was = S.draws; }
     try {
       if (!S.warm0 && keloShaderWarmup.t0) S.warm0 = keloShaderWarmup.t0;
       if (!S.drawn && keloShaderWarmup.frame !== null) { S.warm = keloShaderWarmup.ms; if (renderer.info.render.frame > keloShaderWarmup.frame) S.drawn = t; }
@@ -60,6 +66,13 @@ function inPage(o) {
     last = t; requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
+}
+// THREADS=1: processor time of each of the browser's threads from 2 s after the showing on, ms a second
+function threads() {
+  const out = {}; for (const pid of fs.readdirSync('/proc')) { if (!/^\d+$/.test(pid)) continue; let cmd; try { cmd = fs.readFileSync(`/proc/${pid}/cmdline`, 'utf8'); } catch (e) { continue; } if (!/chrom|headless/i.test(cmd) || /node/.test(cmd.split('\0')[0])) continue;
+    const kind = (cmd.match(/--type=([\w-]+)/) || [0, 'browser'])[1]; let ids = []; try { ids = fs.readdirSync(`/proc/${pid}/task`); } catch (e) { /* gone */ }
+    for (const t of ids) try { const q = fs.readFileSync(`/proc/${pid}/task/${t}/stat`, 'utf8'), n = q.slice(q.indexOf('(') + 1, q.lastIndexOf(')')), v = q.slice(q.lastIndexOf(')') + 2).split(' '); const k = `${kind}/${t === pid ? 'MAIN' : n.replace(/[\d/]+$/, '')}`; out[k] = (out[k] || 0) + (Number(v[11]) + Number(v[12])) * 10; } catch (e) { /* gone */ } }
+  return out;
 }
 async function start(ctx, base, site, kind) {
   const page = await ctx.newPage(); let errors = 0; page.on('pageerror', e => { errors++; if (E.SAY) console.log(String(e)); });
@@ -72,7 +85,10 @@ async function start(ctx, base, site, kind) {
     throw e;
   });
   if (cdp) fs.writeFileSync(`${E.PROF}.${site.name}`, JSON.stringify((await cdp.send('Profiler.stop')).profile));
+  if (E.PROFAFTER) { await page.waitForTimeout(4000); cdp = await ctx.newCDPSession(page); await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 1000 }); await cdp.send('Profiler.start'); }
+  if (E.THREADS) { await page.waitForTimeout(2000); const a = threads(), t = Date.now(); await page.waitForTimeout(8000); const b = threads(), d = (Date.now() - t) / 1000; console.log(`${site.name} threads, ms a second: ` + Object.keys(b).map(k => [k, Math.round((b[k] - (a[k] || 0)) / d)]).filter(x => x[1] > 4).sort((x, y) => y[1] - x[1]).map(x => x.join(' ')).join(', ')); }
   await page.waitForTimeout(AFTER * 1000);
+  if (E.PROFAFTER) fs.writeFileSync(`${E.PROFAFTER}.${site.name}`, JSON.stringify((await cdp.send('Profiler.stop')).profile));
   const r = await page.evaluate(() => {
     const S = window.__s, n = performance.getEntriesByType('navigation')[0], res = performance.getEntriesByType('resource');
     const js = res.find(x => /\/js\/kelo\.\w+\.js/.test(x.name)) || {}, by = res.filter(x => x.responseEnd < S.shown);
@@ -90,7 +106,7 @@ const med = a => { const s = a.filter(Number.isFinite).sort((x, y) => x - y); re
     const k = (i + r) % SITES.length, site = SITES[k], base = `http://127.0.0.1:${srvs[k].address().port}`;
     const browser = await chromium.launch({ args: ['--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1'] });   // (page.route would switch the browser's cache off)
     const ctx = await browser.newContext({ viewport: { width: W, height: H }, hasTouch: W < 600 });
-    await ctx.addInitScript(inPage, { level: LEVEL, save: SAVE, steps: Boolean(E.STEPS), gl: Boolean(E.GL), light: Boolean(E.LIGHT), nodraw: Boolean(E.NODRAW || E.LIGHT), cap0: Boolean(E.UNCAPPED) });
+    await ctx.addInitScript(inPage, { level: LEVEL, save: SAVE, steps: Boolean(E.STEPS), gl: Boolean(E.GL), light: Boolean(E.LIGHT), nodraw: Boolean(E.NODRAW || E.LIGHT), cap0: Boolean(E.UNCAPPED), hold: Boolean(E.HOLD) });
     all.push(await start(ctx, base, site, 'cold'));
     if (E.WARM) { await start(ctx, base, site, 'second'); all.push(await start(ctx, base, site, 'warm')); }   // (the code is only kept from the second start on)
     await browser.close();
@@ -102,7 +118,7 @@ const med = a => { const s = a.filter(Number.isFinite).sort((x, y) => x - y); re
     const R = all.filter(r => r.site === s.name && r.kind === kind); if (!R.length) continue;
     console.log([s.name + ' ' + kind, ...Object.values(COLS).map(f => Math.round(med(R.map(f))))].join(' | ') + `   shown: ${R.map(r => Math.round(r.shown)).join(' ')}  errors ${R.reduce((a, r) => a + r.errors, 0)}`);
   }
-  if (AFTER >= 20) for (const r of all) { const f = r.frames.filter(x => x[0] >= r.shown); console.log(`${r.site} ${r.kind}: after the showing, longest frames ms (s after it): ` + f.slice().sort((a, b) => b[1] - a[1]).slice(0, 8).map(x => `${Math.round(x[1])} (${((x[0] - r.shown) / 1000).toFixed(1)})`).join(', ') + `; over 50 ms: ${f.length}, over 100: ${f.filter(x => x[1] > 100).length}`); }
+  if (AFTER >= 5) for (const r of all) { const f = r.frames.filter(x => x[0] >= r.shown); console.log(`${r.site} ${r.kind}: after the showing, longest frames ms (s after it): ` + f.slice().sort((a, b) => b[1] - a[1]).slice(0, 8).map(x => `${Math.round(x[1])} (${((x[0] - r.shown) / 1000).toFixed(1)})`).join(', ') + `; over 50 ms: ${f.length}, over 100: ${f.filter(x => x[1] > 100).length}`); const q = [...r.after].sort((a, b) => a - b), at = p => Math.round(q[Math.floor(p * (q.length - 1))]); console.log(`   all ${q.length} frames: middle ${at(0.5)}, 90 % under ${at(0.9)}, 99 % under ${at(0.99)}, mean ${(q.reduce((a, d) => a + d, 0) / q.length).toFixed(1)} ms; own work from 4 s on: middle ${(l => l.length ? l[l.length >> 1].toFixed(1) : '-')(r.busy.filter(x => x[0] > 4000).map(x => x[1]).sort((a, b) => a - b))} ms; mean by quarters ${[0, 1, 2, 3].map(i => { const l = r.after.slice(i * q.length >> 2, (i + 1) * q.length >> 2); return (l.reduce((a, d) => a + d, 0) / l.length).toFixed(1); }).join(' ')}; draws, things in sight, shapes, lamps, shaders: ${r.work.filter((x, i) => i % Math.ceil(r.work.length / 4) === 0).map(x => x.slice(1).join('/')).join('  ')}`); }
   const table = (key, title, min) => { const names = new Map(); all.forEach(r => { const sum = {}; r[key].forEach(([n, d]) => { sum[n] = (sum[n] || 0) + d; }); for (const n in sum) { if (!names.has(n)) names.set(n, {}); (names.get(n)[r.site + ' ' + r.kind] ||= []).push(sum[n]); } });
     const cols = [...new Set(all.map(r => r.site + ' ' + r.kind))], rows = [...names].map(([n, v]) => [n, ...cols.map(c => Math.round(med(v[c] || [0])))]).filter(r => Math.max(...r.slice(1)) >= min).sort((a, b) => Math.max(...b.slice(1)) - Math.max(...a.slice(1)));
     console.log(title + ': ' + cols.join(' | ')); rows.slice(0, 32).forEach(r => console.log('  ' + r.slice(1).join(' | ') + '  ' + r[0])); };

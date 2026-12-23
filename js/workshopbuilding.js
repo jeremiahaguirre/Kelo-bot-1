@@ -1861,7 +1861,7 @@ function workshopHangarBays(kind) {
 // { x, y, z } its centre on the floor, { w, d } the marked bay (w across x), the crane's hook height,
 // and the door it rolls out through (centre, width, height, facing +z onto the helipad).
 // workshopAssemblyBay(2) is the second, smaller build bay.
-// Is (x, z) within `pad` of one of the Workshop's buildings (the shop, its north wing, the hangar, the
+// Is (x, z) within `pad` of one of the Workshop's buildings (the shop, its north wing, Workshop North, the hangar, the
 // north yard's garage hall and big hangar)? From the layout constants alone, so it answers at load time,
 // before any of them is built (the parking overflow runs then)
 function workshopBuildingAt(x, z, pad = 0) {
@@ -1869,6 +1869,7 @@ function workshopBuildingAt(x, z, pad = 0) {
       const rects = [
         { x: S.x, z: S.z, w: S.w, d: S.d },
         { x: S.x + WS_WING.x, z: S.z + WS_WING.z, w: WS_WING.w, d: WS_WING.d },
+        NORTH_BUILDING,   // (it was not on this list: with the yard full, the farm's compact tractor was parked inside it, out of his reach)
         WORKSHOP_HANGAR
       ];
       if (typeof GARAGE_HALL !== 'undefined') rects.push(GARAGE_HALL);

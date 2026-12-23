@@ -1,31 +1,29 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
-Branch fix/solid-la (Solid LA and farm #2). In it: trial/sixtyfifth 4770c749 (so sixty-fourth, solid-world). Main measured at 54cfb98c.
+Branch fix/solid-la (Solid LA and farm #3). In it: trial/seventythird 09ea754d. Main measured at 54cfb98c.
 
-Done
-- Checker: fix/solid-world2 5680fa1 (its three files) + our parts (solid-parts-out.cjs, solid-page-out.js: two lines in solid-check.cjs, both in the version hash). Asked of Solid world #2: take our lines into theirs.
-- LA doors (js/lashops.js laDoorsTick): open for him when his way leads through, shut behind him. The office tower's and the surf shop's never opened (main walks through the glass). Both reached now.
-- LA lifts (js/ladowntown.js): a real shaft cut through tower body, slabs, crown (laShaftCut); car and he move in one frame (tripRide). Sky Lounge 35.5 s -> 0.03 s; no exception in the checker.
-- LA people pass somebody standing only where the other side is free (laWalkSideFree; bus shelter): not measured yet.
-- Farm: the wire of pasture, pen and run in his plans (farm2FenceSolidFrame, on foot only), hen run gate folds back, narrow squares when nothing else leads out, the spot under a truck's tail, he stands beside the gates while the herd passes (FARM2_HERD_SIDE), latch spot 1.8 m in.
-- Tests: farm-fence-ways, farm-animals, la-towers, tower-rooms, solid-out.
+Done (code 34b52e4)
+- Merged sixtyeighth, seventyfirst, seventythird. js/solid.js: theirs, with our living bodies, ways round (solidWay), solidPutIn (in place of solid.loose) and solidOwn (indoorTrip.into and its userData.solidWith).
+- BUG-257: a calf keeps up with the herd on the way (js/farm2view.js). With a calf main gives up after 312 s, here out 229 s, in 216 s. The checker's farm chores run under farm2Locked, as in the game.
+- BUG-264: 26 of 26 ways in and out by the east gate, 13 starting places, with farmGo (east-gate.play.js). Raw waitForArrival ends at the gate: do not measure with it.
+- Pier: floors under his feet on the carousel and the wheel's platform (he waded 0.4 u deep), out of the gondola by its opening, clear of its bar, round the wheel to the pier's end. 0 touches there.
+- The e-scooter's dock: cured by Driving, 0 vehicle seconds in the winter day.
 
-- LA measured, one checker version, 50 parts, main / branch (build before the people's passing side and the latch spot): steps done 99 / 99 of 101, he 172.6 / 5.2 s in things, people standing 3253 / 0 s, 0 page errors.
-
-- Farm, yard, quarry, built places, boarding, winter, one checker version, 52 parts, main / branch (the branch's code as it is now): steps done 572 of 590 / 590 of 608 (18 not done on each; the branch has 18 more steps, most of them yard spots, which the checker leaves out on main for want of room there), he 139.8 / 9.5 s in things, vehicles at home 0.6 / 1.0 s (the e-scooter leaving its place, 21.4,4.4), 0 page errors, none cut short. No walk that main finishes is missing here. Not finished on either: stalls south, stalls north-east, workshop north-east (inside or against buildings, four seasons), the plant's office.
-- Winter lift, soles: main -6.3 to -5 cm, here -1.8 to -0.2.
+Measured, main / branch, one checker version each time
+- LA, 50 parts (64c809f, before the pier): finished 99 / 99 of 101, he 172.6 / 5.0 s, people standing 3253 / 0 s.
+- Farm, yard, quarry, built, boarding, winter, 53 parts (64c809f): finished 600 of 618 / 618 of 637, he 146.6 / 8.8 s (5.3 of them: the checker sets him down in a door frame of the yard's halls before the first step), vehicles 0.6 / 1.0 s.
+- "Feed the cattle" ended early once on 64c809f; on the merged build it finishes, 299 s, main 305 s. Cause of the miss not isolated.
+- Frame time against trial/seventythird, High: LA about +1 % (6 runs as second build +2.3 % on average, 2 runs as first +0.3 %: the build loaded second always looks slower, so swap them), town -0.6 %. Low, LA: -2.4 %, one run. Medium not measured. Four browsers at most; look that the draws are alike.
 
 Next, in order (coordinator)
-1. Merge trial/sixtyeighth 0d5b6863. Against sixtyseventh the conflicts were js/solid.js, scripts/solid-check.cjs, solid-parts.cjs, solid-parts-out.cjs. After it our counts must be measured again on the parts it touches.
-   Then full gates on a clean checkout, both builds, old saves (scripts/live-old-save.cjs, also IN_LA=1), READY. Affected tests passed before the merge (clock test cured after). "Herd out" is BUG-257, ours, after READY. Frame time: the steadier measure of Solid world #3, session_014qc4kKXDQHfSQ91a5EBEoY, not perf-two-builds.
-   Winter day (winterday, branch only): done unbroken, 720 game s, 33 things done, never stood waiting, he 2.6 s in things (snowman 12.5 cm, NetNode door 9 cm), scooter 0.8 s (38 cm at the Workshop, 32.2,3.9), 0 page errors.
-2. LA left over, 5.2 s: getting out of the Ferris wheel (his way out and the end of the pier pass its booth and bars at pier 11633,-22), the carousel's edge 5 cm, people under the pier arch at 11701,-21 (10 cm).
-3. Yard: he stands 1.2 s against a door frame at 48.6,-112 (9 cm).
+1. BUG-265, asked of the coordinator (Jeremiah decides), nothing built: .claude/tasks.md has the figures. Proposal: a) the east level lowered until its lane can climb (about 2.1, not 2.9), so new farms go to the meadows; b) the west lane graded over its whole length (z window in farmLandAt, js/farmland.js), or a longer one with bends; c) m7b at the surveyed level (done, scripts/solid-parts-moves.cjs).
+2. The checker's start spots in the yard halls' door frames (yardWalk, roomAt in scripts/solid-parts-out.cjs).
+3. The last small ones: orchard post 376.8,-220 (7.5 cm), barn corners 415,-94.5 and 385,-98/-107 (5 cm), station steps 121.7,-28 and the coaster's ramp (5 cm).
 
 Open
-- Skins #9 (fix/skins) changes laTopMeshes in js/lashops.js; we do not touch it: leave it alone, and keep theirs if git asks when the two meet.
-- "Herd out" ends after about 312 s with "moving the whole herd", on main as well.
-- The game's own view in the LA lift looks at the shut doors from outside the car (lift-shots.cjs, 0-game-view); main not looked at.
+- tests/kelo-cab.test.js "the vehicle waits, still, while he climbs in" has 1 ms of room on the real clock and fails now and then on a busy machine (not ours).
+- The game's own view in the LA lift looks at the shut doors from outside the car (lift-shots.cjs).
 
-Commands
-- One spot, a few lines of play: node .claude/handoffs/fix-solid-la/dbg.cjs <_site> <play.js> [la|east|west]
-- Main and branch, every part, 4 at once: both.sh <tag> <list> <site> 4 (paths at its top); then cmp.cjs <main> <branch>
+Commands (.claude/handoffs/fix-solid-la/)
+- One spot, a few lines of play: node dbg.cjs <_site> <play.js> [la|east|west]
+- Main and branch, every part, 4 at once: S=<scratch> bash both.sh <tag> <list, one part a line> <site> 4; then cmp.cjs <main> <branch>, places.cjs <folder> for the largest places
+- Frame time with LA: perf-same-la.cjs, copied beside the scripts of fix/solid-world2

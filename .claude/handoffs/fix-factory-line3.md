@@ -1,5 +1,5 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
-Branch fix/factory-line3, Electronics floor #9 (after #8). trial/sixtyfourth 41d2b2e3 and fix/item-models11 cbee879 (Item models #14's unfinished BUG-244 work, js/realplaces.js) are merged in. No PR, no AI attribution.
+Branch fix/factory-line3, Electronics floor #9 (after #8). trial/seventysixth c5a30f8d and fix/item-models11 cbee879 (Item models #14's unfinished BUG-244 work, js/realplaces.js) are merged in, so its checks cover both. No PR, no AI attribution.
 
 ## Part A, what is in it and what was seen
 - Real factory line on floor 2 (layout A), BUG-203 (pallet at the shelf's height), BUG-238 (a reload no longer does a step twice), the board and the front panel no longer vanish from the bench, the laser's cut is a thin line: see the commits up to cb2d296.
@@ -9,6 +9,10 @@ Branch fix/factory-line3, Electronics floor #9 (after #8). trial/sixtyfourth 41d
 - Old saves from main made by playing the board job to "Milling the traces" and to "Placing the components": both finish, one weather station each, 0 jumps, 0 page errors. A tire job in the garage hall, saved half way: finished, 0 page errors.
 - In those runs the line is shortened to 6 s, so its board moves in big steps when he leaves (up to 2.5 m in a frame); at the real pace it was at most 1.27 m/s (Electronics floor #8).
 
+- BUG-260 (js/machines.js): a heavy part collected well was taken for failed; check in tests/north-heavy-down.test.js.
+- liftPartsTrip is held busy (js/holds.js); a forklift stopped on its way home from the lift (js/liftpallets.js liftPalletHome) stays where it is, the empty pallet on its forks if it is not down yet. The stop itself was not played live.
+- Frame time, floor 2, processor only, scripts/perf-same.cjs, three browsers of each build, against trial/seventysixth: High seat 1 2.3 % slower, seat 2 1.5 % faster, seat 3 2.0 % slower, seat 4 1.8 % slower; Low seat 1 1.9 % faster, seat 2 level, seat 3 0.4 % faster, seat 4 0.6 % faster. The trial against itself (High) read 2.1, 3.6, 0.3 and 0.8 % slower. Same or fewer draws, 3 to 5 % more triangles; the graphics card is not measured. The older perf-seats-abba.cjs swings by up to 15 %: do not use it for a 3 % limit.
+
 ## Then part B, the delivery of the line for new games only (old saves own it), on fix/factory-line4
 Step 4 of fix-factory-line2.md (plan, read in the code). The Juki's way, as the coordinator decided: its skid inside the hangar door, then machinery skates, toe jacks, tugger, freight lift. js/electronicsmove.js has the weights, order, record and ways; lineNewGame() is switched on LAST. Skates, toe jacks and tugger have no models yet (skill kelo-blender-model). Room for the tugger and him beside the machine on the ways is not checked. Forklift #6 (session_014qc4kH4m8KEAzhiarWdB6Y) owns the forklift moves, flRoadRoute's change is ours. Workshop #24 changes js/machines.js runMachineJob (BUG-249).
 
@@ -17,4 +21,5 @@ Step 4 of fix-factory-line2.md (plan, read in the code). The Juki's way, as the 
 - node scripts/live-reload-inside.cjs [site]     (a reload in the middle of a job inside; SPOT=x,z saves him there by hand; OLD=1 as an older save)
 - FROM='[1,"pcbmill","Milling the traces"]' CYCLE_MS=570000 MAX_S=170 node scripts/live-smt-line.cjs     (the line at its real pace)
 - LEFT=2 node scripts/live-lift-pallet.cjs     (cartons off the shelf, the empty pallet home; RELOAD=regex)
-- node scripts/perf-seats-alone.cjs <main _site> <branch _site> high|fast     (four seats, about 5 min; SEATS=3; run it both ways round, nothing beside it)
+- LOG=1 node scripts/perf-same.cjs <trial _site> <branch _site> high|fast seat1,seat2,seat3,seat4     (about 20 min, nothing beside it)
+- ONLY=paste,pnp,reflow,aoi,pcbmill,laser FOUR=1 node scripts/machine-views.cjs _site <outDir> 0 1     (four large pictures of each line machine)

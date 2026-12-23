@@ -27,9 +27,10 @@ const floors = async ({ step, arg, wait }) => {
 };
 // The stairs alone: a machine on the one floor, one on the other, three times up and down
 const stairs = async ({ step, arg, wait }) => {
+  wsChooseFloorRoute = () => 'stairs';   // (up as well: by himself he takes the Workshop's lift up from where he stands)
   buildWorkshop3D(); const on = f => Object.values(WORKSHOP_MACHINES).filter(d => d.at && (d.building || 'shop') === arg.building && (d.floor || 1) === f).map(d => d.key)[0];
   if (arg.building === 'shop') { const o = siteToWorld(workshopSite(), workshopSite().outside.x, workshopSite().outside.z, 0); state.botPos = { x: o.x, z: o.z }; state.targetPos = { ...state.botPos }; }
-  const stops = [0, 1, 0, 1, 0, 1].map(i => arg.floors[i]).map(f => ({ key: on(f), floor: f, act: async () => { window.__solid.step = 'from floor ' + f; await wait(600); return true; } }));
+  const stops = arg.floors.map(f => ({ key: on(f), floor: f, act: async () => { window.__solid.step = 'from floor ' + f; await wait(600); return true; } }));
   await step('up and down ' + arg.floors, async () => { const r = await goIntoWorkshop({ title: 'The stairs', stops }), n = Array.isArray(r) ? r.filter(q => q === true).length : 0; return n === stops.length ? 'all ' + n : 'NOT REACHED: ' + n; }, 900000);
 };
 const job = async ({ step, arg, own }) => {
@@ -161,7 +162,7 @@ const boattrip = async ({ step, wait, free }) => {
 module.exports = {
   flight: { play: flight, arg: {}, game: 900 }, boattrip: { play: boattrip, arg: {}, game: 1500 }, swim: { play: swim, arg: {}, game: 1200 }, onice: { play: onice, arg: { x: 22 }, game: 1500 }, onice2: { play: onice, arg: { x: 2.5 }, game: 1500 },
   rigturn: { play: rigturn, arg: { at: [66, 5.2], goals: [[70, 5.2, Math.PI / 2]] } },
-  stairs: { play: stairs, arg: { building: 'shop', floors: [2, 3] } }, stairsnorth: { play: stairs, arg: { building: 'north', floors: [1, 2] } },
+  stairs: { play: stairs, arg: { building: 'shop', floors: [3, 1, 3, 2, 3, 1] } }, stairsnorth: { play: stairs, arg: { building: 'north', floors: [1, 2, 3, 4, 3, 2, 1] } },
   bridge1: { play: bridge, arg: { la: true, walks: [['over the deck west', [200, -96], [90, -94]], ['over the deck east', [90, -94], [200, -96]], ['under the deck north', [115, -80], [115, -108]], ['under the deck south', [115, -108], [115, -80]]] } },
   bridge2: { play: bridge, arg: { la: true, walks: [['up the east ramp', [285, -170], [200, -96]], ['down the east ramp', [200, -96], [285, -172]], ['up the west ramp', [-74, -94], [40, -94]], ['down the west ramp', [40, -94], [-74, -94]], ['under Pass Road span', [62, -80], [62, -110]]] } },
   bridge3: { play: bridge, arg: { la: true, walks: [['from town up onto the east ramp', [20, -50], [200, -96]]] } }, bridge4: { play: bridge, arg: { la: true, walks: [['from under the deck to the ramp over it', [109, -97], [90, -94]]] } },

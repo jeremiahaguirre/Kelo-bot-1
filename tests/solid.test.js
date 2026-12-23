@@ -36,6 +36,19 @@ test('what is low, high over him, soft or marked as passed does not stop him', (
   w.look(); w.put(0, 0); for (let i = 1; i <= 20; i++) w.put(0, i * 0.06);
   assert.ok(Math.abs(w.ctx.keloGroup.position.z - 1.2) < 1e-6);
 });
+// BUG-334: the soft dark patch drawn round his house (js/scatter.js) lies flat 0.67 over the ground beside it. Taken for a thing it kept him off his own wall
+test('what is painted on a surface is not a thing: a soft shadow, a mark, a pool of light', () => {
+  const w = world(), T = w.ctx.THREE, flat = m => { const o = new T.Mesh(new T.PlaneGeometry(4, 4).rotateX(-Math.PI / 2), m); o.position.set(0, 0.7, 1); w.ctx.scene.add(o); };
+  flat(new T.MeshBasicMaterial({ blending: T.MultiplyBlending, transparent: true, depthWrite: false })); flat(new T.MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true }));
+  w.look(); w.put(0, -2); let p; for (let i = 1; i <= 60; i++) p = w.put(0, -2 + i * 0.05);
+  assert.ok(Math.abs(p.z - 1) < 1e-6, `held at ${p.z}`);
+});
+test('a spot to work at that its thing keeps him off moves straight back from it, and no further than 0.6', () => {
+  const w = world(`this.spot = solidStandSpot;`); w.add(3, 2, 1, 0, 1); w.look();   // (its front at z 0.5)
+  assert.deepStrictEqual({ ...w.ctx.spot(0, 0, 0) }, { x: 0, z: 0 }, 'a free spot stays');
+  const p = w.ctx.spot(0, 0.4, 0); assert.ok(Math.abs(p.x) < 0.01 && p.z <= 0.5 - w.ctx.SOLID.R && p.z > 0, JSON.stringify(p));
+  assert.equal(w.ctx.spot(0, 1, 0), null, 'nowhere near: said so');
+});
 test('an old save in which he stands inside something: he walks out, not deeper in', () => {
   const w = world(); w.add(1, 2, 1, 0, 0); w.look(); w.put(0.4, 0);
   const at = w.ctx.keloGroup.position.x; w.put(at - 0.06, 0); assert.ok(w.ctx.keloGroup.position.x >= at - 0.061);
@@ -206,4 +219,15 @@ test('beside something at the height of his hands that arm gives way, the other 
   assert.strictEqual(one, 1); assert.strictEqual(other, 0);
   assert.deepStrictEqual(arms(0.6, 0.56, 1.8), [0, 0], 'knee-high'); assert.deepStrictEqual(arms(1.4, 1.2, 1.8), [0, 0], 'far off');
   assert.ok(Math.min(...arms(1.4, 0.56, 0)) > 0.9, 'turning');
+});
+test('a deck over low ground is no wall to his planner, a post on it is, and so is its side from below', () => {
+  const plan = post => {
+    const w = world('keloFloorAt = (x, z) => (Math.abs(x) <= 4 && z >= 1 && z <= 2.9 ? 0.2 : z > 1 ? -1.5 : 0);');
+    w.add(8, 0.15, 1.9, 0, 1.95, 0.125); if (post) w.add(0.4, 1, 0.4, 1, 2.2, 0.7); w.look(); w.put(0, -1);
+    for (let i = 0; i < 400; i++) w.ctx.solidYardFrame();
+    return w.ctx.worldObstacles.filter(o => o.drawn);
+  };
+  const on = l => l.filter(o => Math.abs(o.x) < 3.8 && o.z > 1.1 && o.z < 2.8);
+  assert.strictEqual(on(plan(false)).length, 0, 'the deck he walks on');
+  const l = on(plan(true)); assert.ok(l.length > 0 && l.every(o => Math.hypot(o.x - 1, o.z - 2.2) < 0.6), JSON.stringify(l));
 });

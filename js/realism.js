@@ -1628,6 +1628,7 @@ function fireflyPlace(i) {
     const mistMat = new THREE.MeshBasicMaterial({ color: 0xf1f5f9, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
     for (let i = 0; i < 4; i++) {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(24 + i * 4, 5.5).rotateX(-Math.PI / 2), mistMat);
+      m.userData.solidPass = 'morning mist';   // (it lay across the lake as solid as a wall: the rowboat stood behind it for good)
       m.position.set(-18 + i * 12, wl + 0.45 + i * 0.12, Math.max(...[-1, 0, 1].map(k => siteShoreZ(-18 + i * 12 + k * (12 + i * 2)))) + 6.5 + (i % 2) * 5);
       mistGroup.add(m);
     }

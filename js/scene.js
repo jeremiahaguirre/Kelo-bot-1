@@ -2535,6 +2535,7 @@ const footLake = { key: '', depth: null, cols: 0, rows: 0 };
 let footLakeOff = false;   // (looking again without the rule, when it leaves no way at all)
 function footLakeDepth(x, z) {
       if (z <= FOOT_LAKE_Z || x < PATH_MIN_X || x > PATH_MAX_X) return -1;   // (past the grid's sides: no rule)
+      if (footOnDock({ x, z })) return -1;
       const L = footLake, fills = (typeof state !== 'undefined' && state.landFills) || [];
       let key = fills.length;
       for (const f of fills) key += (f.volume || 0) * 1.37 + (f.done ? 0.5 : 0);
@@ -2548,12 +2549,14 @@ function footLakeDepth(x, z) {
       const c = u | 0, r = v | 0, fu = u - c, fv = v - r, i = r * L.cols + c, D = L.depth;
       return (D[i] * (1 - fu) + D[i + 1] * fu) * (1 - fv) + (D[i + L.cols] * (1 - fu) + D[i + L.cols + 1] * fu) * fv;
     }
+function footOnDock(p) { return typeof dockDeckTopAt === 'function' && dockDeckTopAt(p.x, p.z) !== null; }
 // How deep he may go on this walk (Infinity: no rule)
 function footWetLimit(from, to) {
       if (footLakeOff || (from.z <= FOOT_LAKE_Z && to.z <= FOOT_LAKE_Z) || (typeof state !== 'undefined' && state.riding) || (typeof laIsAway === 'function' && laIsAway())) return Infinity;
       const iced = typeof lakeFrozen === 'function' && lakeFrozen();
       if (iced && typeof iceKnownSafeNow === 'function' && iceKnownSafeNow()) return Infinity;
-      const lim = iced ? FOOT_ICE : FOOT_WET, at = footLakeDepth(from.x, from.z);
+      // (onto the dock and off it by its boards from the beach, never up or down its side out of the water)
+      const lim = iced ? FOOT_ICE : (footOnDock(to) || footOnDock(from)) && footLakeDepth(to.x, to.z) < 0 ? 0.12 : FOOT_WET, at = footLakeDepth(from.x, from.z);
       // (to a place on the ice he goes along the shore too, and out only close to it: footNearGoal)
       if (footLakeDepth(to.x, to.z) >= lim && !(iced && footLakeDepth(to.x, to.z) < FOOT_WET)) return Infinity;
       if (at < lim) return lim;
@@ -3311,9 +3314,10 @@ function pathSqueezeOut(from, to) {
 
 // Direction toward the next waypoint, recomputing the path when the target or the world changes
 function nextPathDirection(px, pz, target, dt = 0) {
-      // Boats and aircraft go straight; there is nothing to walk around out there
+      // Aircraft go straight, and boats but for what floats in their way
       if (state.riding && (state.ridingMode === 'water' || state.ridingMode === 'air')) {
-        const dx = target.x - px, dz = target.z - pz, len = Math.hypot(dx, dz) || 1;
+        const to = state.ridingMode === 'water' && typeof boatNextPoint === 'function' ? boatNextPoint(px, pz, target) : target;   // (round what floats there, js/vehicles.js)
+        const dx = to.x - px, dz = to.z - pz, len = Math.hypot(dx, dz) || 1;
         return [dx / len, dz / len];
       }
       pathTripTrack(px, pz, target);

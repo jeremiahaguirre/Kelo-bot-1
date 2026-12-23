@@ -65,6 +65,8 @@
       took = Boolean(H && H !== held && gone.length && (() => { H.updateWorldMatrix(true, true); const w = where(H), i = w ? gone.findIndex(b => same(w, b.w)) : -1; if (i >= 0) { gone.splice(i, 1); const j = come.findIndex(a => a.o === H); if (j >= 0) come.splice(j, 1); } return i >= 0; })());
       // (and what he held is the machine's own piece now, right where his hands were)
       if (held && !H && !held.parent && handAt) { const i = come.findIndex(a => same(a.w, handAt)); if (i >= 0) come.splice(i, 1); }
+      // (nor what he was just setting down: from hand to its place it is one drawn thing, there it becomes the machine's own piece)
+      for (const [o, w] of lastAt) if (!o.parent && !swapped.has(o)) { const i = come.findIndex(a => same(a.w, w)); if (i >= 0) { come.splice(i, 1); swapped.add(o); lost.add(o); } }
       // (the pieces of one thing built again in its place, in one frame: as a whole they fill the room they filled before)
       for (const p of new Set(come.map(a => all.get(a.o).p))) {
         const A = come.filter(a => all.get(a.o).p === p), B = gone.filter(b => prev.get(b.o).p === p);
@@ -100,12 +102,13 @@
       if (held && !held.parent && !H) { const w = handAt || { x: P.x, y: P.y, z: P.z, w: 0, h: 0, d: 0 }; note('gone from his hands', held, w, 0); }
       held = H;
     }
+    for (const o of wasHeld) if (o.parent) { const w = where(o); if (w) lastAt.set(o, w); }
     if (H) { wasHeld.add(H); handAt = where(H) || handAt; }
     for (const o of wasHeld) if (o !== H && !o.parent && !lost.has(o)) { lost.add(o); if (placedAt.has(o)) note('set down, then gone', o, placedAt.get(o), dist(P, placedAt.get(o))); } else if (o !== H && o.parent && !under(o)) { const w = where(o); if (w) placedAt.set(o, w); }
     places.clear(); for (const [o, w] of now) places.set(o, w);
     prev = all;
   };
-  const wasHeld = new Set(), lost = new Set(), placedAt = new Map(); let handAt = null;
+  const lastAt = new Map(), swapped = new Set(), wasHeld = new Set(), lost = new Set(), placedAt = new Map(); let handAt = null;
   function under(o) { for (let q = o; q; q = q.parent) if (q === keloGroup) return true; return false; }
   S.report = () => ({ hits: [...log.values()], walked: Math.round(walked / U), frames: n, known });
 })();

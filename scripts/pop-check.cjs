@@ -17,6 +17,7 @@ KEYS.forEach(k => { PARTS['job-' + k] = { play: job, arg: { jobs: [k] }, extra: 
 // back-<machine>: its job, then what runs by itself is done (its clock put forward) and he goes back for it, as often as it takes. re-<machine>: the
 // same with the page loaded anew in between, from the save, two hours later
 const forth = async ({ step, own, wait, arg }) => {
+  (async () => { for (;;) { await wait(1000); for (const c of workshopState().cycles) if (!c.alone && c.durMs - (c.doneMs || 0) > 12000) c.doneMs = c.durMs - 12000; } })();   // (long work by hand: its last 12 seconds)
   buildWorkshop3D(); state.placesNoticed = Object.assign(state.placesNoticed || {}, { workshop: Date.now(), plant: Date.now() }); wsCycleTick = () => {}; const w = workshopState();
   const s = workshopSite(), o = siteToWorld(s, s.outside.x, s.outside.z, 0); if (arg.re) { state.botPos = { x: o.x, z: o.z }; state.targetPos = { ...state.botPos }; await wait(4000); }
   for (let i = 0; i < 6 && w.cycles.length; i++) { const rec = w.cycles[0]; if (rec.alone) rec.startAt = Date.now() - rec.durMs - 1000; wsCycleLive.delete(rec.id);

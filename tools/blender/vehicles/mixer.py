@@ -134,7 +134,7 @@ box(-4.62, -4.05, 2.60, 2.63, .60, 1.04, S, 0); cyl((-4.10, 2.61, 1.0), (-4.42, 
 # --- Along the sides: the water tank with its glass, hose and valve on the right, spare chutes on the left, the driver's outside controls
 lathe([(0, -1.75), (.16, -1.75), (.24, -1.69), (.25, -1.66), (.25, -.34), (.24, -.31), (.16, -.25), (0, -.25)], 'water_tank', 'x', 0, 1.20, .90, 18, cap=False)
 for x in (-1.5, -.5): lathe([(.256, x-.025), (.256, x+.025)], S, 'x', 0, 1.20, .90, 18, cap=False); box(x-.04, x+.04, .92, 1.02, .42, .98, D, 0)
-with at(-1.0, 1.20, 1.150): text('WATER', .13, 'decal_white')
+with at(-1.0, 1.20, 1.150): text('WATER', .13, 'decal_white', r=.25)
 cyl((-.30, 1.05, 1.12), (-.30, 1.35, 1.12), .010, 'chrome'); [box(-.315, -.285, y-.01, y+.01, 1.0, 1.13, S, 0) for y in (1.07, 1.33)]
 # a spare chute on its hooks
 loft([[(-1.62 + 1.2*t , 1.08 + (r*math.cos(a)) + .06, -.72 - r*math.sin(a)) for r, L in ((.25, 1), (.235, -1)) for a in ([math.pi*i/8 for i in range(9)][::L])] for t in (0, 1)], G_)

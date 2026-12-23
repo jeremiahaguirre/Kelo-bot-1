@@ -49,7 +49,7 @@ for s in both():
     handle(.06, 1.46, .985, S, .14); rail([(-.06, 1.30, .985), (-.06, 1.30, 1.03), (-.06, 2.0, 1.02), (-.06, 2.0, .965)], .012, S, .03, 5)
     # quarter fenders over the drive wheels
     n = 7; loft([[(-1.125 + r*math.cos(t), .375 + r*math.sin(t), z) for r, z in ((.425, .70), (.425, 1.0), (.437, 1.0), (.437, .70))] for t in [math.radians(20 + 140*i/n) for i in range(n+1)]], D); box(-1.15, -1.10, .60, .80, .44, .72, D, 0)
-    with wall(-.70, 1.30, .985): text('PACIFIC AUTO', .055, 'decal_blue', .003)
+    with wall(-.41, 1.30, 1.0): text('PACIFIC AUTO', .055, 'decal_blue', .003)   # (on the sleeper's side: it stood in the skin and out behind it)
 # --- the frame of the tractor and the trailer: rails, cross members, the turntable
 for s in both(): box(-12.35, 1.70, .44, .64, .38, .54, D, 0)
 for i in range(9): x = -1.9 - i*1.25; box(x-.05, x+.05, .48, .62, -.40, .40, D, 0)

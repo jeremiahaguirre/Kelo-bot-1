@@ -253,8 +253,8 @@ def _way(P, arc):
         if not R or (q - R[-1]).length > 1e-4: R.append(q)
     if ring_ and (R[0] - R[-1]).length < 1e-4: R.pop()
     return R, ring_
-def text(t, h, m='decal_black', z=.003):
-    """Plain lettering on the open wall, h high, about its middle."""
+def text(t, h, m='decal_black', z=.003, r=0):
+    """Plain lettering on the open wall, h high, about its middle; r: the wall is a round tube of that radius lying along the words, and they follow it."""
     bm = bmesh.new(); x = -(sum(_abc[c][0] for c in t) + .16*(len(t)-1))/2; w = .08; k = -1 if _stack[-1].determinant() < 0 else 1      # (on a side that is drawn turned over it still reads from left to right)
     def face(q):
         f = bm.faces.new([bm.verts.new((k*h*(x+u), h*(v-.5), z)) for u, v in q]); f.normal_update()
@@ -268,7 +268,11 @@ def text(t, h, m='decal_black', z=.003):
             for i in range(n if closed else n-1): A, B = E[i], E[(i+1) % n]; face((A[0], A[1], B[1], B[0]))
         for x0, y0, x1, y1 in slants: d = w*math.hypot(x1-x0, y1-y0)/abs(y1-y0)*.96; face(((x0-d, y0), (x0+d, y0), (x1+d, y1), (x1-d, y1)))
         x += wide + .16
-    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=h*1e-4); put(bm, m)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=h*1e-4)
+    if r:
+        for y in (-.3, -.1, .1, .3): bmesh.ops.bisect_plane(bm, geom=bm.verts[:]+bm.edges[:]+bm.faces[:], plane_co=(0, h*y, 0), plane_no=(0, 1, 0))
+        for v in bm.verts: a = v.co.y/r; v.co = (v.co.x, (r+z)*math.sin(a), (r+z)*math.cos(a) - r)
+    put(bm, m)
 def stripes(w, h, n=6, a='decal_yellow', b='decal_black'):
     """Slanted warning stripes on the open wall."""
     quad(-w/2, w/2, -h/2, h/2, .0025, a); p = w/n

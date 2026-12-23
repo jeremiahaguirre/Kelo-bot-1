@@ -97,7 +97,7 @@ cyl(b0, b1, .112, P, r1=.057, seg=16)
 for t in (.02, .21, .40, .59, .78, .96): cyl(bp(t) - Vector((.012, 0, 0)), bp(t) + Vector((.012, 0, 0)), br(t)+.004, P, seg=16, cap=True)
 for t0, t1 in ((.62, .64), (.66, .74)): cyl(bp(t0), bp(t1), br(t0)+.0025, W, r1=br(t1)+.0025, seg=16)
 for s in both():
-    with at(bp(.31).x, bp(.31).y, br(.31)+.001): text('KELO 1', .085, 'decal_white')
+    with at(bp(.31).x, bp(.31).y, br(.31), ry=-math.degrees(math.asin(.055/(bp(1)-bp(0)).length)), rz=math.degrees(math.atan2(-(bp(1)-bp(0)).y, -(bp(1)-bp(0)).x))): text('KELO 1', .085, 'decal_white', r=br(.31))
 lathe([(.02, -.01), (.04, .0), (.04, .05), (.025, .068), (0, .07)], 'lamp_red', 'y', bp(.50).x, bp(.50).y+br(.5)-.005, 0, 12, cap=False)
 box(TX-.075, TX+.11, TY-.07, TY+.07, -.055, .055, A, .02); cyl((TX, TY, .05), (TX, TY, .185), .026, S); lathe([(.05, .055), (.045, .085), (.03, .095)], A, 'z', TX, TY, 0, 12)
 fin = lambda q, z=0: loft([[(x, y, z + s*.016) for x, y in q] for s in (-1, 1)], P, b=.007)

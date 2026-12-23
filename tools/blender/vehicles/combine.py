@@ -194,7 +194,7 @@ with on(auger):
     prism([(.22, .10), (3.1, .155), (3.1, .19), (.30, .30), (.18, .24)], -.012, .012, Y, b=0)
     lathe([(.166, AL-.02), (.185, AL), (.185, AL+.03), (.10, AL+.12), (0, AL+.13)], D, 'x', seg=18, cap=False)
     with wall(AL-.35, -.02, -.167, '-z'): lamp(.10, .06, .05)
-    with wall(2.4, .0, -.1685, '-z'): text('KELO 1', .17, 'decal_black', .002)
+    with wall(2.4, .0, -.1685, '-z'): text('KELO 1', .17, 'decal_black', .002, r=.1685)
 sp = empty('spout', (AL, -.3, 0), parent=auger)
 with on(sp): loft([[(w*math.cos(2*math.pi*k/14)+o, y, w*math.sin(2*math.pi*k/14)) for k in range(14)] for y, w, o in ((.30, .165, 0), (.08, .185, 0), (-.10, .165, .01), (-.30, .135, .02))], 'rubber', cap=False); lathe([(.178, .05), (.195, .05), (.195, .09), (.178, .09)], S, 'y', seg=14, ring=True)
 apart('wheel and console', 'wheel', 'console'); apart('wheel and seat', 'wheel', 'seat'); apart('seat and console', 'seat', 'console')

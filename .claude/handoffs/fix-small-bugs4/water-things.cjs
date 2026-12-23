@@ -4,7 +4,7 @@ const A = { site: '_site', seed: '1', trips: '4', cap: '400', boat: 'A rowboat',
 (async () => {
   const srv = await serve(path.resolve(A.site)), base = `http://127.0.0.1:${srv.address().port}`, b = await chromium.launch(), page = await (await b.newContext({ viewport: { width: 320, height: 200 }, serviceWorkers: 'block' })).newPage(), errs = [];
   page.on('pageerror', e => errs.push(String(e.stack || e).slice(0, 200)));
-  await page.route('**/*', r => (r.request().url().startsWith(base) ? r.continue() : r.fulfill({ status: 404, body: '' }))); await page.addInitScript(CLOCK, +A.seed); await page.addInitScript(l => { localStorage.setItem('kelo-graphics', l); localStorage.setItem('kelo1_perf_level', 'high'); }, A.level || 'low');   // (the buoy, the mist and the foam are not there at the level the checks play at, fast)
+  await page.route('**/*', r => (r.request().url().startsWith(base) ? r.continue() : r.fulfill({ status: 404, body: '' }))); await page.addInitScript(CLOCK, +A.seed); await page.addInitScript(l => { localStorage.setItem('kelo-graphics', l); localStorage.setItem('kelo1_perf_level', 'high'); }, A.level || 'balanced');   // (the buoy, the mist and the foam are not there at the level the checks play at, fast, the menu's Low)
   await page.goto(base + '/index.html', { timeout: 180000, waitUntil: 'load' });
   await page.evaluate(async ({ boat }) => {
     const C = window.__clock; window.alert = () => {}; renderWorld = () => { renderer.info.render.frame++; scene.updateMatrixWorld(); }; shaderWarmFrame = () => {}; shaderWarmModel = async () => null; if (typeof shaderWarmLink === 'function') shaderWarmLink = () => true;

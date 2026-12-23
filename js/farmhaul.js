@@ -49,7 +49,7 @@ function farmHaulAt(P, s, out) {
 function farmHaulEnsure3D() {
       if (farmHaulV.truck || typeof farmGroup === 'undefined' || !farmGroup || typeof farmHaulTruckModel !== 'function') return Boolean(farmHaulV.truck);
       farmHaulV.truck = farmHaulTruckModel(); farmHaulV.trailer = farmHaulTrailerModel();
-      [farmHaulV.truck, farmHaulV.trailer].forEach(m => { m.visible = false; m.userData.haulRig = true; m.userData.vsVehicle = m.userData.solidMover = true; m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } if (typeof chunkDynamic !== 'undefined') chunkDynamic.add(o); }); farmGroup.add(m); });
+      [farmHaulV.truck, farmHaulV.trailer].forEach((m, i) => { m.visible = false; m.userData.haulRig = true; m.userData.vehicleId = FARM_HAUL_IDS[i]; m.userData.vsVehicle = m.userData.solidMover = true; m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } if (typeof chunkDynamic !== 'undefined') chunkDynamic.add(o); }); farmGroup.add(m); });
       return true;
     }
 // Where the rig is: the truck at s along the leg; the trailer's hitch 4.4 m behind the truck's front and its

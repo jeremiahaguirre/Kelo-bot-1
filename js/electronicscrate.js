@@ -347,7 +347,7 @@ async function lineBringIn() {
           const key = J.key, at = key && lineStep(key), T = lineTruckAt();
           let ok;
           if (J.heavy) ok = await hvyBringIn(key);
-          else if (!key || (T.at === 'home' && at !== 'up')) ok = await lineTruckHome();
+          else if (!key || ((T.at === 'home' || T.at === 'back') && at !== 'up')) ok = await lineTruckHome();
           else if (at === 'post' && !theForklift().flLine && !(state.poCrate && state.poCrate.line === key)) ok = lineCratePut(key);
           else if (at === 'post' && state.poCrate && (state.poCrate.open || 0) < 3) ok = await lineUncrate(key);
           else if (at === 'post' && T.at !== 'lift') ok = await lineTruckDown(key);

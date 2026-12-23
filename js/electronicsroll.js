@@ -3,9 +3,11 @@
 // they stand on their feet 162 mm and more off the floor, so its forks (85 mm at their lowest, 205 at their highest) go in under them from
 // the front, and lift them 9 mm. Behind them, at the deck's edge, there is no room for him with a toe jack and skates.
 // Model: assets/models/workshop/machine-mover.glb (tools/blender/workshop/machine_mover.py), metres.
-// The truck has its place on floor 2, between the parts shelving and the elevator (LINE_TRUCK). He brings it down on the platform before the
-// forklift comes with a machine (js/electronicscrate.js), and takes it back there afterwards.
-// Where it is, in the save: state.workshop.line.truck = { at: 'park' | 'down' | 'lift' | 'up' | 'home', key, leg }: leg, the corner of that way it is past.
+// The truck has its place on floor 1 with the riggers' kit (js/electronicsheavytrip.js HVY_HOME; on floor 2, between the parts shelving and the elevator,
+// its tiller stood before the call button and in the oven's way). He puts it on the platform before the forklift comes with a machine
+// (js/electronicscrate.js), and takes it back there afterwards.
+// Where it is, in the save: state.workshop.line.truck = { at: 'park' | 'down' | 'lift' | 'up' | 'home' | 'back', key, leg }: leg, the corner of that way it
+// is past; down: floor 1, to the platform; up, home: floor 2, to the machine's place and back on to the platform; back: floor 1, to its place.
 // NOT SWITCHED ON: only lineBringIn uses it, and only in a game with a record of the line (lineNewGame, js/electronicsmove.js).
 const MV = { axle: 0.645 * WSH_U, gap: 0.02 * WSH_U, stand: 0.826 * WSH_U, stroke: 0.12, under: 0.196 - 0.085, pace: 1.1 };
 // The way of each with it: [x, z of its rollers, the way he looks (degrees)], local; straight along its forks or a turn about its rollers.
@@ -16,21 +18,26 @@ const LINE_ROLL = {
   pcbmill: [[4.58, 4.454, 270], [1.08, 4.454, 270], [1.08, 4.454, 225], [-3.02, 0.354, 225], [-3.02, 0.354, 270], [-3.52, 0.354, 270]],
   laser: [[4.624, 4.426, 270], [1.024, 4.426, 270], [1.024, 4.426, 225], [-1.576, 1.826, 225], [-1.576, 1.826, 270], [-3.576, 1.826, 270]]
 };
-// From its place to the platform, forks first toward the gate (.claude/handoffs/fix-factory-line8/truck-way.cjs); the end is where that machine's way begins
-const LINE_TRUCK = [[2.97, 6.954, 0], [2.97, 5.954, 0], [2.97, 5.954, 45], [2.87, 5.854, 45], [2.87, 5.854, -45], [4.27, 4.454, -45], [4.27, 4.454, -90], [4.58, 4.454, -90]];
+// Floor 1, from its place out through the open floor and in at the platform's north end; the end is where that machine's way begins
+const LINE_TRUCK = [[-7.3, -3.35, 270], [-1, -3.35, 270], [-1, -3.35, 90], [5.9, -3.35, 90]], LINE_TRUCK_IN = 1.0;
 function lineTruckWay(key) {
-      const w = LINE_TRUCK.map(([x, z, d]) => ({ x, z, h: d * Math.PI / 180 })), S = lineRollWay(key)[0], d = S.z - 4.454;
-      w[5].x -= d; w[5].z += d; w[6].x -= d; w[6].z += d; w[7].x = S.x; w[7].z += d;
-      return w;
+      const w = LINE_TRUCK.map(([x, z, d]) => ({ x, z, h: d * Math.PI / 180 })), S = lineRollWay(key)[0], c = w[3], h = Math.atan2(S.x - c.x, LINE_TRUCK_IN - c.z);
+      return [...w, { ...c, h }, { x: S.x, z: LINE_TRUCK_IN, h }, { x: S.x, z: LINE_TRUCK_IN, h: 0 }, { x: S.x, z: S.z, h: 0 }, { x: S.x, z: S.z, h: S.h - 2 * Math.PI }];
     }
-// Back to its place from the machine it has let down there: out from under it first, never over the platform (the same script)
+// Floor 2, from the machine it has let down there: out from under it first, forks first on to the platform (3 cm to spare, the boxes of .claude/handoffs/
+// fix-factory-line8/truck-way.cjs), to LINE_ABOARD; and floor 1 from there to its place
+const LINE_ABOARD = [6.4, 1.8, 135];
 const LINE_HOME = {
-  aoi: [[-1.304, -1.12, 270], [-1.304, -1.12, 225], [-0.13, 0.054, 225], [-0.13, 0.054, 180], [-0.13, 3.254, 180], [-0.13, 3.254, 90], [0.27, 3.254, 90], [0.27, 3.254, 45], [2.97, 5.954, 45], [2.97, 5.954, 0], [2.97, 6.954, 0]],
-  pcbmill: [[-1.93, 0.354, 270], [-1.93, 0.354, 225], [0.27, 2.554, 225], [0.27, 2.554, 180], [0.27, 3.254, 180], [0.27, 3.254, 45], [2.97, 5.954, 45], [2.97, 5.954, 0], [2.97, 6.954, 0]],
-  laser: [[-0.602, 1.826, 270], [-0.602, 1.826, 315], [-0.23, 1.454, 315], [-0.23, 1.454, 360], [-0.23, 3.154, 360], [-0.23, 3.154, 405], [2.97, 6.354, 405], [2.97, 6.354, 360], [2.97, 6.954, 360]]
+  aoi: [[-1.304, -1.12, 270], [-1.304, -1.12, 180], [-1.304, 0.092, 180], [-1.304, 0.092, 225], [2.004, 3.4, 225], [2.004, 3.4, 135], [1.804, 3.6, 135], [1.804, 3.6, 90], [4.6, 3.6, 90], [4.6, 3.6, 135], LINE_ABOARD],
+  pcbmill: [[-1, 0.354, 270], [-1, 0.354, 225], [1.7, 3.054, 225], [1.7, 3.054, 135], [1.154, 3.6, 135], [1.154, 3.6, 90], [4.6, 3.6, 90], [4.6, 3.6, 135], LINE_ABOARD],
+  laser: [[-0.602, 1.826, 270], [-0.602, 1.826, 315], [-0.1, 1.324, 315], [-0.1, 1.324, 360], [-0.1, 4.2, 360], [-0.1, 4.2, 450], [4, 4.2, 450], [4, 4.2, 495], [6.4, 1.8, 495]]
 };
+function lineBackWay() {
+      const [x, z, d] = LINE_ABOARD, P = LINE_TRUCK[0], h = Math.PI + 0.27, x1 = x + (P[1] - z) * Math.tan(0.27);
+      return [{ x, z, h: d * Math.PI / 180 }, { x, z, h }, { x: x1, z: P[1], h }, { x: x1, z: P[1], h: 1.5 * Math.PI }, { x: P[0], z: P[1], h: 1.5 * Math.PI }];
+    }
 function lineHomeWay(key) { const r = lineRollWay(key); return [r[r.length - 1], ...LINE_HOME[key].map(([x, z, d]) => ({ x, z, h: d * Math.PI / 180 }))]; }
-function lineWayOf(at, key) { return at === 'down' ? lineTruckWay(key) : at === 'home' ? lineHomeWay(key) : lineRollWay(key); }
+function lineWayOf(at, key) { return at === 'down' ? lineTruckWay(key) : at === 'back' ? lineBackWay() : at === 'home' ? lineHomeWay(key) : lineRollWay(key); }
 function mvF(h) { return { x: Math.sin(h), z: Math.cos(h) }; }
 // Where the machine's middle, the forks' heel and he are with the rollers at p = { x, z, h }
 function lineRollAt(key, p) {
@@ -75,7 +82,7 @@ function lineRig(key, floor = 1, opts = {}) {
       wsGroup.add(rig.truck);
       if (rig.machine) wsGroup.add(rig.machine);
       rig.truck.userData.solidWith = [rig.machine].filter(Boolean);
-      rig.y = wsFloorY(floor) - wsGroup.position.y;
+      rig.y = wsFloorY(floor);
       lineRigSet(rig);
       return rig;
     }
@@ -122,11 +129,12 @@ async function lineRigGo(rig, poses, site, y, onPose = null) {
     }
 // --- Where the truck and the machine stand between his trips ------------------------------------------------------
 let lineTruckObj = null, lineStandObj = null, lineRigOn = false;
-function lineTruckAt() { const l = lineRecord(), t = l && l.truck; return t && LINE_ROLL[t.key] && ['down', 'lift', 'up', 'home'].includes(t.at) ? t : { at: 'park' }; }
+function lineTruckAt() { const l = lineRecord(), t = l && l.truck; return t && LINE_ROLL[t.key] && ['down', 'lift', 'up', 'home', 'back'].includes(t.at) ? t : { at: 'park' }; }
 function lineTruckSet(t) { const l = lineRecord(); if (!l) return; l.truck = t; savePersistentBrainState(); }
 function lineStandUse(key, obj) { lineStandObj = obj; obj.userData.lineStand = `${key}:lift`; }
+function lineTruckUp(t = lineTruckAt()) { return t.at === 'up' || t.at === 'home'; }   // (on floor 2)
 // The platform on floor 1 is taken: a machine or its truck stands on it
-function linePlatformTaken() { const l = lineRecord(); return Boolean(l && (lineTruckAt().at === 'lift' || LINE_ORDER.some(k => lineStep(k) === 'lift') || hvyOnPlatform())); }
+function linePlatformTaken() { const l = lineRecord(); return Boolean(l && ((!lineTruckUp() && lineTruckPose().z > WS_LIFT.z - WS_LIFT.d / 2 - 0.4 && lineTruckPose().x > WS_LIFT.x - WS_LIFT.w / 2) || LINE_ORDER.some(k => lineStep(k) === 'lift') || hvyOnPlatform())); }
 function lineStandDrop() { [lineTruckObj, lineStandObj].forEach(o => o && o.parent && o.parent.remove(o)); lineTruckObj = lineStandObj = null; }
 // The rollers' pose for what the save says
 function lineTruckPose(t = lineTruckAt()) {
@@ -136,7 +144,7 @@ function lineTruckPose(t = lineTruckAt()) {
     }
 function lineShow() {
       if (!lineRecord() || !wsGroup || !wsFloor2 || lineRigOn) return;
-      const t = lineTruckAt(), key = LINE_ORDER.find(k => LINE_ROLL[k] && ['lift', 'up'].includes(lineStep(k))), at = lineTruckPose(t), q = lineRollAt(t.key || 'pcbmill', at), low = t.at === 'lift';
+      const t = lineTruckAt(), key = LINE_ORDER.find(k => LINE_ROLL[k] && ['lift', 'up'].includes(lineStep(k))), at = lineTruckPose(t), q = lineRollAt(t.key || 'pcbmill', at), low = !lineTruckUp(t);
       const put = (o, x, y, z, ry) => { (low ? wsGroup : wsFloor2).add(o); o.position.set(x, y + (low ? WS_F1 : 0), z); o.rotation.y = ry; };
       if (!lineTruckObj) lineTruckObj = moverPart('pallettruck');
       put(lineTruckObj, q.heel.x, 0, q.heel.z, q.ry);
@@ -160,10 +168,10 @@ if (typeof wsObstacles === 'function') {
   wsObstacles = function (floor) {
     const out = baseObstaclesLine(floor);
     if (!lineRecord() || lineRigOn || floor > 2) return out;
-    const t = lineTruckAt(), low = t.at === 'lift';
+    const t = lineTruckAt(), low = !lineTruckUp(t);
     if ((floor === 1) !== low) return out;
     const p = lineTruckPose(t), f = mvF(p.h), key = LINE_ORDER.find(k => LINE_ROLL[k] && ['lift', 'up'].includes(lineStep(k)));
-    [-1.35, -0.85, -0.35, 0.1].forEach(d => out.push({ x: p.x + f.x * d, z: p.z + f.z * d, r: 0.44, lift: low, contents: true, what: 'the pallet truck' }));
+    [-1.35, -0.85, -0.35, 0.1].forEach(d => out.push({ x: p.x + f.x * d, z: p.z + f.z * d, r: 0.44, lift: low && p.x > 3.5 && p.z > -2.4, contents: true, what: 'the pallet truck' }));
     if (key) { const m = lineRollAt(key, p), s = smtSize(key), r = Math.min(s.w, s.d) / 2, over = (Math.max(s.w, s.d) - 2 * r) / 2, sx = s.w > s.d ? Math.cos(m.ry) : Math.sin(m.ry), sz = s.w > s.d ? -Math.sin(m.ry) : Math.cos(m.ry); [-1, 1].forEach(k => out.push({ x: m.machine.x + sx * over * k, z: m.machine.z + sz * over * k, r, lift: low, contents: true, what: `the ${lineName(key)}` })); }
     return out;
   };
@@ -192,7 +200,7 @@ async function lineTrip(title, floor, act) {
       await goIntoWorkshop({ title, stops: [{ floor, stand: null, act: async ctx => {
         const t = lineTruckAt(), at = lineTruckPose(t), he = lineRollAt(t.key || 'pcbmill', at).he, step = LINE_ORDER.find(k => LINE_ROLL[k] && ['lift', 'up'].includes(lineStep(k)));
         // (the platform has to be there where his way goes over it)
-        if (floor === 2 && Math.abs((workshopTrip.liftY || 0) - (wsFloorY(2) - WS_F1)) > 0.01) ctx.stop.stand = await wsCallLift(ctx.site, { x: indoorTrip.pos.x - wsGroup.position.x, z: indoorTrip.pos.z - wsGroup.position.z });
+        if (Math.abs((workshopTrip.liftY || 0) - (wsFloorY(floor) - WS_F1)) > 0.01) ctx.stop.stand = await wsCallLift(ctx.site, { x: indoorTrip.pos.x - wsGroup.position.x, z: indoorTrip.pos.z - wsGroup.position.z });
         lineShow();
         await ctx.walk(he.x, he.z);
         const rig = lineRig(step || t.key || 'pcbmill', floor, { empty: !step, at, up: t.at === 'up' ? 1 : 0 });
@@ -215,7 +223,7 @@ async function lineTrip(title, floor, act) {
 async function lineAlong(ctx, rig, at, key, leg, y) {
       const way = lineWayOf(at, key), poses = [way[leg]], corner = [leg];
       for (let i = leg + 1; i < way.length; i++) lineRollPoses([way[i - 1], way[i]]).slice(1).forEach((p, j, a) => { poses.push(p); corner.push(j === a.length - 1 ? i : -1); });
-      if (poses.length > 1) await lineRigGo(rig, poses, ctx.site, y, n => { const c = corner[n]; if (c > 0 && lineRollAt(key, way[c]).he.x < 3.5 && way[c].x < 3.2) { if (at === 'up') lineAdvance(key, 'up'); lineTruckSet({ at, key, leg: c }); } });
+      if (poses.length > 1) await lineRigGo(rig, poses, ctx.site, y, n => { const c = corner[n]; if (c > 0 && (at === 'down' || at === 'back' || lineRollAt(key, way[c]).he.x < 3.5 && way[c].x < 3.2)) { if (at === 'up') lineAdvance(key, 'up'); lineTruckSet({ at, key, leg: c }); } });
     }
 async function lineRide(ctx, rig, to) {
       if (to > 1) { await wsBuildUpperAhead(to); workshopShowFloor(to, true); }
@@ -223,14 +231,12 @@ async function lineRide(ctx, rig, to) {
       workshopTrip.floor = to;
       await tripPause(1000);
     }
-// Empty: from its place on floor 2 (or where it was left) down on the platform to floor 1
+// Empty: from its place (or where it was left) on to the platform
 async function lineTruckDown(key) {
       const name = lineName(key), t = lineTruckAt();
-      return lineTrip(`Fetching the pallet truck for the ${name}`, 2, async (ctx, rig, y) => {
-        ctx.say('Bringing the pallet truck down from floor 2', `The ${name} goes up on it. It waits on the freight elevator.`);
+      return lineTrip(`Fetching the pallet truck for the ${name}`, 1, async (ctx, rig, y) => {
+        ctx.say('Taking the pallet truck to the freight elevator', `The ${name} goes up on it. It waits on the platform.`);
         await lineAlong(ctx, rig, 'down', key, t.at === 'down' ? t.leg || 0 : 0, y);
-        ctx.say('Freight elevator: down to floor 1 with the pallet truck');
-        await lineRide(ctx, rig, 1);
         lineTruckSet({ at: 'lift', key });
         return true;
       });
@@ -264,18 +270,26 @@ async function lineTakeUp(key) {
       });
     }
 async function lineHomeRun(ctx, rig, key, leg, y) {
-      ctx.say(leg ? 'Taking the pallet truck back to its place' : `Drawing the pallet truck out from under the ${lineName(key)}`);
-      if (!leg) { await lineRigGo(rig, lineHomeWay(key).slice(0, 2), ctx.site, y); lineTruckSet({ at: 'home', key, leg: 1 }); ctx.say('Taking the pallet truck back to its place'); }
+      ctx.say(leg ? 'Taking the pallet truck back to the freight elevator' : `Drawing the pallet truck out from under the ${lineName(key)}`);
+      if (!leg) { await lineRigGo(rig, lineHomeWay(key).slice(0, 2), ctx.site, y); lineTruckSet({ at: 'home', key, leg: 1 }); ctx.say('Taking the pallet truck back to the freight elevator'); }
       await lineAlong(ctx, rig, 'home', key, Math.max(1, leg), y);
+      ctx.say('Freight elevator: down to floor 1 with the pallet truck');
+      await lineRide(ctx, rig, 1);
+      lineTruckSet({ at: 'back', key, leg: 0 });
+      await lineBackRun(ctx, rig, key, 0, wsFloorY(1));
+    }
+async function lineBackRun(ctx, rig, key, leg, y) {
+      ctx.say('Taking the pallet truck back to its place');
+      await lineAlong(ctx, rig, 'back', key, leg, y);
       lineTruckSet({ at: 'park' });
     }
 async function lineTruckHome() {
       const t = lineTruckAt();
       if (t.at === 'park') return true;
-      // (brought down for nothing, or its machine gone: up again first)
-      return lineTrip('Taking the pallet truck back to its place', t.at === 'lift' ? 1 : 2, async (ctx, rig, y) => {
+      return lineTrip('Taking the pallet truck back to its place', lineTruckUp(t) ? 2 : 1, async (ctx, rig, y) => {
         if (t.at === 'home') { await lineHomeRun(ctx, rig, t.key, t.leg || 0, y); return true; }
-        if (t.at === 'lift') { ctx.say('Freight elevator: up to floor 2 with the pallet truck'); await lineRide(ctx, rig, 2); y = wsFloorY(2); }
+        if (t.at === 'back') { await lineBackRun(ctx, rig, t.key, t.leg || 0, y); return true; }
+        // (brought to the platform for nothing, or its machine gone: back the way it came)
         const w = lineTruckWay(t.key), from = t.at === 'lift' ? w.length - 1 : t.leg || 0;
         ctx.say('Taking the pallet truck back to its place');
         await lineRigGo(rig, lineRollPoses(w.slice(0, from + 1).reverse()), ctx.site, y);

@@ -40,15 +40,16 @@ describe('Floor 2\'s machines on their way in', () => {
       assert.ok(q.m.x - q.half > q.L.x - q.L.w / 2 + 0.2 && q.m.x + q.half < q.D.x + q.D.w / 2 - 0.2, 'between the elevator\'s rail and the door\'s jamb');
     });
     it(`${key}: the truck's ways only roll along its forks or turn, and join up`, () => {
-      const w = J(`({ down: lineTruckWay('${key}'), up: lineRollWay('${key}'), home: lineHomeWay('${key}') })`);
+      const w = J(`({ down: lineTruckWay('${key}'), up: lineRollWay('${key}'), home: lineHomeWay('${key}'), back: lineBackWay() })`);
       for (const [n, way] of Object.entries(w)) for (let i = 1; i < way.length; i++) {
         const a = way[i - 1], b = way[i], dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz); if (d < 1e-6) continue;
         assert.ok(Math.abs(b.h - a.h) < 1e-6 && Math.abs(dx * Math.cos(a.h) - dz * Math.sin(a.h)) < 0.012 * d, `${n}, leg ${i} runs along the forks`);
       }
       const same = (a, b) => Math.hypot(a.x - b.x, a.z - b.z) < 1e-6 && Math.abs(Math.sin((a.h - b.h) / 2)) < 1e-6;
       assert.ok(same(w.down[w.down.length - 1], w.up[0]), 'down ends where up begins');
-      assert.ok(same(w.up[w.up.length - 1], w.home[0]) && same(w.home[w.home.length - 1], w.down[0]), 'home begins at the machine and ends in its corner');
-      assert.ok(J(`lineHomeWay('${key}').every(p => lineRollAt('${key}', p).he.x < WS_LIFT.x - WS_LIFT.w / 2)`), 'home never over the platform');
+      assert.ok(same(w.up[w.up.length - 1], w.home[0]) && same(w.home[w.home.length - 1], w.back[0]) && same(w.back[w.back.length - 1], w.down[0]), 'home begins at the machine, goes on on floor 1 and ends in its corner');
+      const on = q => J(`(() => { const p = ${JSON.stringify(q)}, h = lineRollAt('${key}', p).he, L = WS_LIFT; return [h, { x: p.x + 0.26 * Math.sin(p.h), z: p.z + 0.26 * Math.cos(p.h) }].every(k => Math.abs(k.x - L.x) < L.w / 2 - 0.3 && Math.abs(k.z - L.z) < L.d / 2 - 0.3); })()`);
+      assert.ok(on(w.up[0]) && on(w.back[0]), 'he and the truck stand on the platform for the ride, up and down');
     });
   }
   it('it is paid for from his wallet, once, and only with the money for it', () => {
@@ -64,7 +65,7 @@ describe('Floor 2\'s machines on their way in', () => {
   });
   it('while it stands on the elevator nobody else rides it', () => {
     run("lineRecord().pcbmill = { at: 'lift' }; lineTruckSet({ at: 'lift', key: 'pcbmill' })");
-    assert.equal(run('linePlatformTaken()'), true); assert.equal(run('wsChooseFloorRoute({ x: 3, z: 4 }, 1, 2)'), 'stairs'); assert.equal(run('liftPalletNext()'), null);
+    assert.equal(run('linePlatformTaken()'), true); assert.ok(J(`[{ at: 'park' }, { at: 'back', key: 'pcbmill', leg: 0 }, { at: 'back', key: 'pcbmill', leg: 3 }].map(t => { const l = lineRecord(), w = l.truck, m = l.pcbmill; l.truck = t; l.pcbmill = { at: 'placed' }; const r = linePlatformTaken(); l.truck = w; l.pcbmill = m; return r; })`).join() === 'false,true,false', 'taken only while the truck stands on it'); assert.equal(run('wsChooseFloorRoute({ x: 3, z: 4 }, 1, 2)'), 'stairs'); assert.equal(run('liftPalletNext()'), null);
     assert.ok(J('wsObstacles(1).some(c => /pallet truck/.test(c.what || \'\'))'));
   });
   it('a game without a record of the line has nothing of this', () => {

@@ -46,7 +46,7 @@ function hvyPose(rig) {
 
 // rig = { key, at: { x, z, ry } its middle, on: { l, r } 'feet' or 'pads', jackAt, toe, machine, jack, pairs: { l, r } }, all in wsGroup's space
 function hvyRig(key, at, on, floor = 1) {
-      const rig = { key, at, on: { ...on }, jackAt: null, toe: HV.low, y: wsFloorY(floor) - wsGroup.position.y, machine: smtBareModel(key), jack: moverPart('toejack'), pairs: { l: moverPart('skatepair'), r: moverPart('skatepair') } };
+      const rig = { key, at, on: { ...on }, jackAt: null, toe: HV.low, y: wsFloorY(floor), machine: smtBareModel(key), jack: moverPart('toejack'), pairs: { l: moverPart('skatepair'), r: moverPart('skatepair') } };
       rig.machine.rotation.order = 'YXZ';
       [rig.machine, rig.jack, rig.pairs.l, rig.pairs.r].forEach(o => wsGroup.add(o));
       ['l', 'r'].forEach(s => { rig.pairs[s].visible = on[s] === 'pads'; hvyPairSet(rig, s, 0); hvyRodSet(rig, s, 0); });

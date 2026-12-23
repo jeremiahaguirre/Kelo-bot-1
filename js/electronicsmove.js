@@ -94,6 +94,11 @@ if (typeof workshopMachinesOn === 'function') {
     return floor === 2 && lineRecord() ? list.filter(d => linePlaced(d.key)) : list;
   };
 }
+// (whoever asks for its model before that gets none: asked for by name it was built and stood there in the way of the one before it)
+if (typeof wsBuildModel === 'function') {
+  const baseBuildModelLine = wsBuildModel;
+  wsBuildModel = function (def) { return def && LINE_MACHINES[def.key] && lineRecord() && !linePlaced(def.key) ? null : baseBuildModelLine(def); };
+}
 // And a job that needs it waits for it
 if (typeof machineReady === 'function') {
   const baseMachineReadyLine = machineReady;

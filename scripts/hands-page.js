@@ -3,7 +3,7 @@
   const S = window.__solid = { step: '', real: null }, rows = {}, U = 1.6, W = o => o.getWorldPosition(new THREE.Vector3()), cm = d => d / U * 100;
   const palm = (h, e) => { const w = W(h); return w.add(w.clone().sub(W(e)).normalize().multiplyScalar(KELO_PALM)); };
   let was = null, frames = 0;
-  S.gap = (k, d) => { const r = S.row(k); r.n = (r.n || 0) + 1; r.max = Math.max(r.max || 0, d); if (d > 20) r.over = (r.over || 0) + 1; };
+  S.gap = (k, d) => { const r = S.row(k); r.n = (r.n || 0) + 1; r.max = Math.max(r.max || 0, d); if (d > 20) { r.over = (r.over || 0) + 1; const s = +(window.__clock.now / 1000 - 60).toFixed(1); if (!r.spans) r.spans = []; const q = r.spans[r.spans.length - 1]; if (q && s - q[1] < 0.3) { q[1] = s; q[2] = Math.max(q[2], Math.round(d)); } else if (r.spans.length < 8) r.spans.push([s, s, Math.round(d)]); } };
   S.row = k => rows[S.step + ' | ' + k] || (rows[S.step + ' | ' + k] = {});
   const most = (k, d, at) => { const r = S.row(k); if (d > 20) r.over20 = (r.over20 || 0) + 1; if (!(d <= r.max)) { r.max = d; r.at = at; } };
   S.frame = () => {
@@ -26,6 +26,8 @@
         if (on && g && Number.isFinite(g.x)) S.gap('hand to handle ' + ph, cm(now[s].distanceTo(g)));
       }
     }
+    // in the seat: each hand on what it holds (wheel, stick, oar)
+    if (ph === 'loop' && state.riding && drive.t > 0) { const C = keloCabOf(vehicleMeshes[state.riding] || {}); if (C) for (const s of ['l', 'r']) if (C.hand[s]) S.gap('on the grip ' + s + (typeof boatClose !== 'undefined' && boatClose ? ' close' : ''), cm(now[s].distanceTo(W(C.hand[s])))); }
     // the fuel nozzle and the cap: his palm on them, how far they go in a frame, and the spout in the filler while it runs
     const H = typeof fuelHand !== 'undefined' && fuelHand.rig;
     if (H) {

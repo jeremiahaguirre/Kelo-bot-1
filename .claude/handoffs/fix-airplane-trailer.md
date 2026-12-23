@@ -57,6 +57,7 @@ Tail to the raised ramp: 10.9 cm (worked out from the models, not measured live)
 - Frame time against the trial ffab10d (scripts/perf-same.cjs, a ready airplane in both, 2 copies, both starting orders, processor only): High Workshop +0.5 %, north -0.8; Low -0.1, -0.2 (good to about 2 %); 0 page errors. The drive itself was not measured against the trial (it has no trailer trip); per frame it adds one lookup in a list.
 
 ## Open
+!! Do NOT join this branch with a head that has fix/solid-vehicles3 945a1d6's js/trips.js without the tripBall cure (above): the loaded rig then runs into the Workshop's corner on the way home. The cure is with Driving #34 for fix/solid-vehicles4.
 00. Final code (the commit before this note), each way one run: 19.7 and 20.6 minutes, 0 touches, hands within 18.1 cm. Affected list against the trial ba440679: 395 files, run while js/planehaul.js and js/planetrip.js still changed; their own tests repeated at the end.
 0. Full gates are the coordinator's.
 Frame time against the trial 226c20d (scripts/perf-same.cjs, processor only): High Workshop -2.9 %, north -0.4; Low 0.8, -0.1.

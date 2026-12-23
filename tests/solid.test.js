@@ -121,3 +121,12 @@ test('grass tufts and wild flowers, which have no name, are not in his way; a wa
     if (fx === 'splitting') assert.ok(p.z < 1.51, `through a solid thing: ${p.z}`); else assert.ok(p.z > 3.9, `held up by ${fx}: ${p.z}`);
   }
 });
+test('walking along a wall with room beside him he eases away from it; in a narrow passage he stays in the middle', () => {
+  const w = world(); w.add(20, 2, 0.1, 0, 0.36); w.look(); w.ctx.keloSim = w.ctx.keloSim || {}; w.ctx.keloSim.walking = true;
+  let p = w.put(-3, 0), most = 0;
+  for (let i = 0; i < 60; i++) { const z = w.ctx.state.botPos.z, x = w.ctx.state.botPos.x; p = w.put(x + 0.06, z); most = Math.max(most, Math.abs(p.z - z)); }
+  assert.ok(0.31 - p.z >= w.ctx.SOLID.EASE - 0.01, `still ${0.31 - p.z} from it`); assert.ok(most <= 0.0151 + 1e-6, `a hop of ${most}`);
+  const n = world(); n.add(20, 2, 0.1, 0, 0.39); n.add(20, 2, 0.1, 0, -0.39); n.look(); n.ctx.keloSim = n.ctx.keloSim || {}; n.ctx.keloSim.walking = true; n.put(-3, 0);
+  for (let i = 0; i < 80; i++) p = n.put(n.ctx.state.botPos.x + 0.06, n.ctx.state.botPos.z);
+  assert.ok(p.x > 1.7 && Math.abs(p.z) < 0.02, `${p.x}, ${p.z}`);
+});

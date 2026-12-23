@@ -42,6 +42,11 @@ PARTS.printer = { extra: true, game: 900, play: told(async ({ step, own, wait })
   await step('the parcel', () => own(() => pickUpMail('x')), 300000);
   await step('to its bench', () => own(async () => { for (let i = 0; i < 1500 && !p.setUp; i++) await wait(200); await wait(20000); return JSON.stringify([p.setUp, state.belongings.concat(state.toolInventory).filter(q => /3D printer/i.test(q.name || q)).length, Boolean(printerGroup), Boolean(carriedObject)]) + told(); }), 400000);
 }) };
+// gift: a wrapped gift (GIFT='A teddy bear') opened at the Post Office
+PARTS.gift = { extra: true, game: 500, arg: { gift: process.env.GIFT || 'A teddy bear' }, play: told(async ({ step, own, wait, arg }) => {
+  startProject = megaPlanOnMyOwn = async () => false; state.mailbox = []; await preloadRealModel(arg.gift); postMail({ kind: 'gift', from: 'his human', name: arg.gift, category: 'toy', emoji: '', note: '' });
+  await step('the gift', () => own(async () => { const r = await pickUpMail('x'); const h = carriedObject && carriedObject.userData.itemName; await wait(15000); return JSON.stringify([r, h]) + told(); }), 300000);
+}) };
 PARTS.scooter = { extra: true, game: 600, play: told(async ({ step, own, wait }) => {
   readyToOperate = () => true; scheduleReturnHome = () => {}; const v = findScooter(); renderVehicles3D(); await wait(1000);
   await step('off the dock', () => own(async () => (await driveVehicle(v, { x: 40, z: 6 }, 'Riding out')) + told() + [v.x, v.z, state.riding].join()), 200000);
@@ -51,6 +56,14 @@ PARTS.practice = { extra: true, game: 600, play: told(async ({ step, own, wait }
   readyToOperate = () => true; scheduleReturnHome = () => {}; startProject = async () => false; const v = findScooter(); renderVehicles3D(); await wait(12000);
   await step('practice', () => own(async () => { const r = await practiseSkill({ key: 'vehicle-scooter', label: 'riding the bike', kind: 'scooter', vehicle: v }); await wait(3000); return JSON.stringify([r, v.plugged, +Math.hypot(v.x - SCOOTER_DOCK.x, v.z - SCOOTER_DOCK.z).toFixed(2)]) + told(); }), 500000);
 }) };
+// hold: things he takes up off the floor, walks with and sets down (HOLD='A canoe paddle|...'): how far each palm is from it, the nearer and the farther, cm, at most as
+// he takes it up, stands, walks (the farther one counts only where both his hands are meant to be on it)
+PARTS.hold = { extra: true, game: 900, arg: { names: (process.env.HOLD || 'A canoe paddle|A rug|A camping backpack|A storage tote|A watering can|A guitar|A wooden crate').split('|') }, play: async ({ step, own, wait, arg, S }) => {
+  await Promise.all(arg.names.map(n => preloadRealModel(n))); const at = { x: 40, z: 6 }; state.botPos = { ...at }; state.targetPos = { ...at }; await wait(2000);
+  for (const n of arg.names) await step(n, async () => { const o = buildItemModel3D(n, { label: false }), M = {}; let what = 'up', on = true; const f0 = S.frame; S.frame = q => { f0(q); if (!on || carriedObject !== o || !S.palms) return; const [a, b] = S.palms(o), k = M[what] = M[what] || [0, 0]; k[0] = Math.max(k[0], Math.min(a, b)); k[1] = Math.max(k[1], Math.max(a, b)); };
+    what = 'up'; const f = keloGroup.rotation.y; setCarriedObject(o, 0, { from: { x: state.botPos.x + Math.sin(f) * 0.7, y: keloFloorAt(state.botPos.x, state.botPos.z), z: state.botPos.z + Math.cos(f) * 0.7 } }); for (let i = 0; i < 40 && !(keloHand.up && keloHand.up.attached); i++) { M.up = null; delete M.up; await wait(33); } await wait(900); what = 'stands'; await wait(1500); what = 'walks'; state.isBusy = true; state.currentLocKey = 'custom'; state.targetPos = { x: at.x + (state.botPos.x > at.x + 2 ? 0 : 5), z: at.z }; await waitForArrival(15000); what = 'stops'; await wait(1500); on = false; S.frame = f0; const u = o.userData, sz = keloCarrySize(o);
+    setCarriedObject(null, 0, {}); await wait(2500); return Object.entries(M).map(([k, v]) => k + ' ' + v.map(q => q.toFixed(1)).join('/')).join(', ') + ' ' + JSON.stringify([['inFist', 'hangAt', 'armHold', 'handles'].filter(k => u[k]), Boolean(keloLongKind(o)), sz && [sz.x, sz.y, sz.z].map(v => +(v / 1.6).toFixed(2))]); }, 60000);
+} };
 // NOCULL=1: with the Workshop's hiding of what a wall or a deck covers left off (js/workshopbuilding.js wsViewCull): what comes and goes then does so in his sight
 if (process.env.NOCULL) for (const k in PARTS) { const f = PARTS[k].play.toString(); PARTS[k].play = { toString: () => f.replace(/=> \{/, '=> { wsViewCull = () => {}; ') }; }
 const SITE = path.resolve(process.env.SITE || path.join(__dirname, '..', '_site'));

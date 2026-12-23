@@ -44,6 +44,7 @@
   const palm = h => h.localToWorld(new THREE.Vector3(0, -KELO_PALM, 0)), bx = new THREE.Box3(), q1 = new THREE.Vector3(), q2 = new THREE.Vector3(), HAND = 0.2 * U;
   const toThing = (o, p) => { let best = 1e9; o.traverseVisible(m => { if (!m.isMesh || faint(m.material)) return; if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); bx.copy(m.geometry.boundingBox); q1.copy(p); m.worldToLocal(q1); bx.clampPoint(q1, q2); best = Math.min(best, m.localToWorld(q2).distanceTo(p)); }); return best; };
   const far = (what, d) => { const cm = Math.round(d / U * 1000) / 10, P = keloGroup.position, k = 'hand|' + what + '|' + S.step + '|' + state.moodTitle, e = log.get(k) || { kind: 'hand', what, size: [0, 0, 0], m: 0, n: 0, step: S.step, title: state.moodTitle, first: +(performance.now() / 1000).toFixed(1), at: [], cm: 0, extra: '', inside: indoorTrip.active }; e.n++; if (cm > e.cm) { e.cm = cm; e.extra = cm + ' cm'; e.at = [P.x, P.y, P.z].map(v => +v.toFixed(1)); } log.set(k, e); };
+  S.palms = o => { o.updateWorldMatrix(true, true); return [toThing(o, palm(keloLeftHand)), toThing(o, palm(keloRightHand))].map(d => d / U * 100); };
   function hands() {
     const K = keloIK, H = carriedObject, g = goal; goal = null; if (!g && !H) return;
     const l = palm(keloLeftHand), r = palm(keloRightHand); known['frames his hands were measured'] = (known['frames his hands were measured'] || 0) + 1;

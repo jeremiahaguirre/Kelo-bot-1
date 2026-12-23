@@ -692,29 +692,55 @@ async function lookUpItemModel(name) {
       savePersistentBrainState();
     }
 
-// Opening a parcel: the wrapped box he carries pops its lid and the real item rises out of it
+// A gift box as large as what is in it (outside, world units): an open box and its lid with the ribbon and the bow
+function giftBoxFor(w, h, d) {
+      const g = new THREE.Group(), lid = new THREE.Group(), t = 0.02, P = 0xa855f7, Y = 0xfacc15, put = (to, sx, sy, sz, x, y, z, c) => { const m = mesh(new THREE.BoxGeometry(sx, sy, sz), c); m.position.set(x, y, z); to.add(m); };
+      put(g, w, t, d, 0, t / 2, 0, P);
+      for (const s of [-1, 1]) {
+        put(g, t, h - t, d, s * (w - t) / 2, h / 2, 0, P); put(g, w - 2 * t, h - t, t, 0, h / 2, s * (d - t) / 2, P);
+        put(g, 0.004, h - t, 0.06, s * (w / 2 + 0.002), h / 2, 0, Y); put(g, 0.06, h - t, 0.004, 0, h / 2, s * (d / 2 + 0.002), Y);
+      }
+      put(lid, w + 0.02, t, d + 0.02, 0, t / 2, 0, P); put(lid, w + 0.022, t, 0.06, 0, t / 2 + 0.002, 0, Y); put(lid, 0.06, t, d + 0.022, 0, t / 2 + 0.002, 0, Y);
+      const bow = mesh(new THREE.TorusGeometry(0.07, 0.025, 6, 12), Y); bow.position.y = t + 0.09; lid.add(bow);
+      lid.position.y = h; g.add(lid); g.userData.lid = lid;
+      return g;
+    }
+// Opening a parcel as anyone does: the box, as large as the thing in it, set down in front of him, its lid lifted off and laid beside it, the
+// thing taken out in both hands. (It shrank away in his hands while the thing grew out of nothing.) The empty box stands there until he has gone.
 async function unboxInHands(itemModel) {
       if (typeof setCarriedObject !== 'function') return;
-      const wrapper = new THREE.Group();
-      const box = giftBox();
-      wrapper.add(box);
-      setCarriedObject(wrapper);
-      wrapper.scale.setScalar(1); // only the box is scaled up, so the item keeps its own life size
-      box.scale.setScalar(1.4);
+      const Z = new THREE.Box3().setFromObject(itemModel), sz = Z.isEmpty() ? new THREE.Vector3(0.3, 0.2, 0.3) : Z.getSize(new THREE.Vector3()), fit = v => Math.max(0.3, v + 0.08);
+      const box = giftBoxFor(fit(sz.x), fit(sz.y), fit(sz.z)), lid = box.userData.lid;
+      setCarriedObject(box);
+      if (typeof keloHandoffSettled !== 'function' || typeof garageSetDown !== 'function' || !keloGroup) { setCarriedObject(itemModel); return; }
       // (he has it in his hands before he opens it: js/kelo-handoff.js)
-      if (typeof keloHandoffSettled === 'function') await keloHandoffSettled();
-      await new Promise(r => setTimeout(r, 900));
-      itemModel.userData.unboxBase = itemModel.scale.x;
-      itemModel.scale.setScalar(itemModel.userData.unboxBase * 0.01);
-      wrapper.add(itemModel);
-      await keloTween(540, t => {
-        box.scale.setScalar(Math.max(0.01, 1.4 * (1 - t)));
-        box.position.y = -t * 0.3;
-        box.rotation.z = t * 0.6;
-        itemModel.scale.setScalar(itemModel.userData.unboxBase * (0.01 + 0.99 * t));
-        itemModel.position.y = 0.25 * Math.sin(t * Math.PI);
-      });
-      wrapper.remove(box);
+      await keloHandoffSettled();
+      await new Promise(r => setTimeout(r, 500));
+      if (carriedObject !== box) return;
+      const f = keloGroup.rotation.y, floor = keloHandoffFloorY(), out = Math.min(0.95, 0.42 + fit(sz.z) / 2), at = { x: keloGroup.position.x + Math.sin(f) * out, y: floor, z: keloGroup.position.z + Math.cos(f) * out };
+      const down = await garageBendTo(at, box);
+      let there = null;
+      setCarriedObject(null, 0, { to: at, placed: o => { there = o; } });
+      await keloHandoffSettled();
+      if (!there) { if (down) await down(); setCarriedObject(itemModel); return; }
+      if (there.parent !== scene) scene.attach(there);
+      there.userData.popOk = 'the empty gift box, gone when he has left'; there.updateMatrixWorld(true);
+      // (in it from the start: seen once the lid is off)
+      itemModel.position.copy(there.position).sub(new THREE.Vector3((Z.min.x + Z.max.x) / 2 || 0, 0, (Z.min.z + Z.max.z) / 2 || 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), there.rotation.y)); itemModel.position.y = floor + 0.025 - (Z.isEmpty() ? 0 : Z.min.y); itemModel.rotation.y += there.rotation.y;
+      itemModel.userData.popOk = 'it was in the box'; scene.add(itemModel);
+      const h0 = lid.position.y, half = fit(sz.x) / 2, L = new THREE.Vector3(), R = new THREE.Vector3(), hands = () => ({ l: lid.localToWorld(L.set(half - 0.03, 0, 0)), r: lid.localToWorld(R.set(-half + 0.03, 0, 0)) });
+      if (typeof setKeloReach === 'function') setKeloReach(hands);
+      await new Promise(r => setTimeout(r, 700));
+      await keloTween(1100, t => { const e = smoothstep(t); lid.position.set(e * (2 * half + 0.08) * 0.75, h0 + Math.sin(e * Math.PI) * 0.3 * (1 - e * 0.4) - e * (h0 - 0.02), 0); });
+      if (typeof clearKeloReach === 'function') clearKeloReach(hands);
+      const p = itemModel.position; delete itemModel.userData.popOk;
+      setCarriedObject(itemModel, 0, { from: { x: p.x, y: p.y, z: p.z }, lies: true });
+      await keloHandoffSettled();
+      if (down) await down();
+      const iv = setInterval(() => {
+        const k = keloGroup.position; if (Math.hypot(k.x - at.x, k.z - at.z) < 12 || typeof farmHaulBoxUnseen === 'function' && !farmHaulBoxUnseen([at], 1, 2, true)) return;
+        clearInterval(iv); scene.remove(there); there.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+      }, 2000);
     }
 
 // "A crucible, borax flux & a graphite mold" -> three separate things side by side. Kept whole: kits and

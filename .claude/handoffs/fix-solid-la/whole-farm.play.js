@@ -9,7 +9,8 @@ const answer = async () => { let n = 0; for (const r of (state.requestsToUser ||
 let t = farmStartGoal('test'); let last = ''; const miss = [];
 let on = true; (async () => { let n = 0, p = null; while (on) { await wait(60000); const q = { ...state.botPos }; tell('  he ' + q.x.toFixed(0) + ',' + q.z.toFixed(0) + ' > ' + state.targetPos.x.toFixed(0) + ',' + state.targetPos.z.toFixed(0) + ' ' + (state.riding ? (state.vehicles.find(v => v.id === state.riding) || {}).name : 'foot') + ' ' + state.moodTitle + ' ' + JSON.stringify(F.land)); } })();
 await step('the whole farm', () => own(async () => {
-  for (let tries = 0, i = 0; i < 900; i++) { t = agendaGet('farm:main') || t; if (agendaClosed(t)) break; if (FROM && FARM_PLAN[t.step][0] === 'clear') { Object.assign(F.land, { cleared: 1, graded: 1, drained: 1, stones: 1 }); farmBuildLand3D(); t.step = FARM_PLAN.findIndex(q => q[0] === FROM); }
+  for (let tries = 0, i = 0; i < 900; i++) { t = agendaGet('farm:main') || t; if (agendaClosed(t)) break; if (FROM && FARM_PLAN[t.step][0] === 'clear') { Object.assign(F.land, { cleared: 1, graded: 1, drained: 1, stones: 1 }); for (const q of state.vehicles) if (farmInSite(q.x, q.z, 4)) { const h = homeBayFor(q); if (h) Object.assign(q, { x: h.x, z: h.z, rotY: h.rotY || 0 }); }
+      farmBuildLand3D(); t.step = FARM_PLAN.findIndex(q => q[0] === FROM); }
     const key = FARM_PLAN[t.step][0]; if (key !== last) { tries = 0; last = key; tell('> ' + key); }
     state.isBusy = state.isBuilding = state.isPracticing = state.isSleeping = false; state.health = state.fullness = 100; if (state.energy !== undefined) state.energy = 100; for (const b of Object.values(F.buildings || {})) if (b.stage === 'curing' && b.pouredAt) b.pouredAt -= 40 * 86400000;
     for (const p of state.concretePours || []) if (p.pouredAt) p.pouredAt -= 40 * 86400000;

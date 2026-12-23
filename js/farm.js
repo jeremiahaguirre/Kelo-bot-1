@@ -184,14 +184,16 @@ async function farmUnboard(v) {
     }
 // From the yard north of the town out to the east farm: down to Farm Road first and out along it. Straight there the bulldozer ran into the corner of
 // Workshop north, then into the plants, and no new farm got past its first day (2026-12-23). The places on the way, or none
-function farmRoadWay(from, to) {
+function farmRoadWay(from, to, home = false) {
       const S = farmSite(), L = S && S.id !== 'west' && farmLanePoints()[0];
+      // (and home again: lined up with the gate first. The grader came at it from beside, against its post)
+      if (L && home && farmInSite(from.x, from.z) && to.x < L[0] - 1) return [farmWorld(from.x < farmWorld(14, 0).x ? 22 : 14, FARM_GATE_DM), { x: L[0] - 12, z: L[1] }];
       if (!L || typeof pathOffGrid !== 'function' || to.x < L[0] - 1 || from.x > PATH_MAX_X + 20 || !(from.z < L[1] - 60 || pathOffGrid(from))) return [];
       return [{ x: PATH_MAX_X - 8, z: L[1] }, { x: L[0], z: L[1] }];
     }
-async function farmDrive(v, target, speedK = 1, ms = 300000) {
+async function farmDrive(v, target, speedK = 1, ms = 300000, straight = false) {   // (straight: a place on such a way itself)
       if (!(await farmBoard(v))) return false;
-      for (const q of farmRoadWay(state.botPos, target)) if (!(await farmDrive(v, q, speedK, ms)) || state.riding !== v.id) return false;
+      if (!straight) for (const q of farmRoadWay(state.botPos, target, !FARM_BAYS[v.kind])) if (!(await farmDrive(v, q, speedK, ms, true)) || state.riding !== v.id) return false;
       const type = vehicleTypeFor(v.name);
       state.ridingSpeed = type.speed * speedK * Math.min(3, farmFastK());
       const from = { ...state.botPos };
@@ -2357,7 +2359,9 @@ async function farmLandStep(key) {
               // (the last stretch ends at the gate: on through it, the truck to one side in the yard, the grader behind it. The spots were in the
               // fence and by its post, one on top of the other, and the lane was never finished, 2026-12-23)
               const last = S.id !== 'west' && idx === P.length - 1, at = last ? farmWorld(9, FARM_GATE_DM) : { x: P[idx][0], z: P[idx][1] }, by = last ? farmWorld(20, FARM_GATE_DM + 9) : { x: at.x, z: at.z + 3 };
-              if (!(await farmDrive(truck, by)) || !(await farmDrive(g, at, 0.6))) return farmRouteWait('reaching the lane');
+              // (a hand's width does not matter here: the grader stood 1 u beside its spot and tried again and again)
+              const there = async (v, q, speed) => (await farmDrive(v, q, speed)) || (state.riding === v.id && Math.hypot(state.botPos.x - q.x, state.botPos.z - q.z) < 3);
+              if (!(await there(truck, by)) || !(await there(g, at, 0.6))) return farmRouteWait('reaching the lane');
             }
             await farmTimedWork(L, 'lane' + s, jobMinutesMs(5 + farmLaneLength() / FARM_U / 80));
             L.lane = f;

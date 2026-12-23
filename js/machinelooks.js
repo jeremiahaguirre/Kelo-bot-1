@@ -154,6 +154,7 @@ function mlApply(job, src) {
         casts = casts || o.castShadow;
         if (seen.has(name) || name === 'body' || name === 'tower' || (name.startsWith('door') && seen.has('doorLeaf'))) old.push([o, name]);
       });
+      mlFarStand(m, old.map(q => q[0]).filter(o => !lit.has(Object.keys(P).find(k => P[k] === o))));
       old.forEach(([o, name]) => {
         if (P[name] === o) { if (!lit.has(name)) mlUnseen(o); return; }
         if (o.children.length) { mlUnseen(o); return; }
@@ -164,7 +165,7 @@ function mlApply(job, src) {
         const x = new THREE.Mesh(g, mat);
         // (in the walls' shade like the floor it stands on: the sun came through the roof onto every machine and burnt the white ones out)
         x.name = name; x.castShadow = casts && !n.fine && !n.flat && !mat.transparent; x.receiveShadow = true; x.matrixAutoUpdate = false;
-        Object.assign(x.userData, { mlLook: true, noShadow: n.fine || n.flat || !casts });
+        Object.assign(x.userData, { mlLook: true, mlNear: true, noShadow: n.fine || n.flat || !casts });
         host.add(x);
       }, joined = new Map();
       src.traverse(o => {
@@ -202,6 +203,60 @@ function mlApply(job, src) {
       m.updateMatrixWorld(true);
       return true;
     }
+// --- From far off --------------------------------------------------------------------------------------------------------------------------
+// The drawn machine it was (a tenth of the triangles) is kept in one shape per material and stands for the look while nobody can see the
+// difference: nobody is in its building and the camera is over ML_FAR units from it, or, in the north building, everybody is on another floor
+// (behind its deck). The two change by layer (0 seen, 1 not), as a machine behind a deck does (js/workshopbuilding.js wsSetModelLayer).
+const ML_FAR = 15, ML_FAR_LEAST = 0.05;
+function mlFarStand(m, list) {
+      const by = new Map(), inv = new THREE.Matrix4(), size = new THREE.Vector3();
+      m.updateMatrixWorld(true); inv.copy(m.matrixWorld).invert();
+      list.forEach(o => {
+        const mat = o.material, g0 = o.geometry;
+        if (!mat || Array.isArray(mat) || mat.transparent || !mat.visible || (mat.emissive && mat.emissive.getHex()) || !g0 || !g0.attributes.position || !g0.attributes.normal || !g0.attributes.position.count) return;
+        const g = new THREE.BufferGeometry(), n = g0.attributes.position.count;
+        ['position', 'normal'].forEach(k => g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(g0.attributes[k].array.subarray(0, n * 3)), 3)));
+        g.setAttribute('uv', new THREE.BufferAttribute(g0.attributes.uv ? new Float32Array(g0.attributes.uv.array.subarray(0, n * 2)) : new Float32Array(n * 2), 2));
+        if (g0.index) g.setIndex(g0.index.clone());
+        g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)); g.computeBoundingBox();
+        if (Math.max(...g.boundingBox.getSize(size).toArray()) < ML_FAR_LEAST) { g.dispose(); return; }   // (a screw, a button)
+        if (!by.has(mat)) by.set(mat, []);
+        by.get(mat).push({ g });
+      });
+      by.forEach((parts, mat) => {
+        const x = new THREE.Mesh(mlJoined(parts), mat);
+        x.name = 'far'; x.castShadow = false; x.receiveShadow = true; x.matrixAutoUpdate = false; x.layers.set(1);
+        Object.assign(x.userData, { mlLook: true, mlFar: true, noShadow: true, solidPass: 'the plain stand-in of a machine seen from far off' });
+        m.add(x);
+      });
+    }
+// (which of the two is not to be seen)
+function mlOther(o, m) { const u = o.userData; return m.userData.mlFar ? u.mlNear === true : u.mlFar === true; }
+const mlFarView = { at: 0 };
+// The floors of the north building somebody is on or on the way to: him, or the visitor's or the free camera inside it; null: nobody
+function mlNorthFloors() {
+      const B = NORTH_BUILDING, on = new Set(), look = p => {
+        if (!p || !inNorthBuilding(p.x, p.z)) return;
+        const y = p.y - WORKSHOP_PAD_Y; let f = 0; B.floors.forEach((t, i) => { if (y > t - 0.6) f = i; });
+        on.add(f + 1); if (y > B.floors[f] + 0.6) on.add(f + 2);   // (on the stair or the lift: the next one too)
+      };
+      if (typeof keloGroup !== 'undefined' && keloGroup) look(keloGroup.position);
+      if (!on.size && camera.position.y < WORKSHOP_PAD_Y + B.h) look(camera.position);
+      return on.size ? on : null;
+    }
+function mlFarTick() {
+      if (typeof camera === 'undefined' || !camera || typeof keloGroup === 'undefined') return;
+      const set = (m, far, hidden) => { if (Boolean(m.userData.mlFar) === far) return; m.userData.mlFar = far; wsSetModelLayer(m, hidden); }, c = camera.position, k = keloGroup && keloGroup.position;
+      const off = (x, z, w, d, h) => Math.hypot(Math.max(0, Math.abs(c.x - x) - w / 2), Math.max(0, Math.abs(c.z - z) - d / 2), Math.max(0, c.y - WORKSHOP_PAD_Y - h)) > ML_FAR;
+      if (typeof wnModels !== 'undefined') {
+        const B = NORTH_BUILDING, on = mlNorthFloors(), away = !on && off(B.x, B.z, B.w, B.d, B.h);
+        for (const key in wnModels) { const m = wnModels[key], d = WORKSHOP_MACHINES[key]; if (m && m.userData.look) set(m, on ? !on.has((d && d.floor) || 1) : away, wnDeckView.hidden.has(m)); }
+      }
+      if (typeof wsGroup !== 'undefined' && wsGroup) {
+        const S = WORKSHOP_SITE, away = !(k && workshopAreaAt(k.x, k.z)) && off(S.x, S.z, S.w, S.d, WS_EAVE);
+        for (const key in wsModels) { const m = wsModels[key], v = wsModelView.get(m); if (m && m.userData.look) set(m, away, Boolean(v && v.hidden)); }
+      }
+    }
 // (a part whose own shape is gone: it stays for what hangs on it, and is not sent to be drawn. Its material is its own: a job may still light it)
 function mlUnseen(o) { o.geometry = mlNothing(); if (!Array.isArray(o.material)) { o.material = o.material.clone(); o.material.visible = false; } }
 let mlEmpty = null;
@@ -229,5 +284,6 @@ function mlTick() {
     }
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {
   ML_KEYS.forEach(mlFile); mlFile('routerkit');
+  if (typeof keloEveryFrame === 'function') keloEveryFrame(now => { const t = typeof now === 'number' ? now : performance.now(); if (t - mlFarView.at > 150 || t < mlFarView.at) { mlFarView.at = t; mlFarTick(); } });
   if (typeof perfEvery === 'function') perfEvery(200, mlTick); else setInterval(mlTick, 200);
 }

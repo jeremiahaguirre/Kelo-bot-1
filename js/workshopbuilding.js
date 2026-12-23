@@ -2070,7 +2070,7 @@ function wsNoteModelView(m, floor) {
     }
 
 function wsSetModelLayer(m, hide) {
-      m.traverse(o => { if (hide) o.layers.set(1); else o.layers.set(0); });
+      m.traverse(o => { if (hide || (typeof mlOther === 'function' && mlOther(o, m))) o.layers.set(1); else o.layers.set(0); });   // (js/machinelooks.js: its look or its plain stand-in)
     }
 
 // The decks as world rectangles at their top surface (the building is never turned)

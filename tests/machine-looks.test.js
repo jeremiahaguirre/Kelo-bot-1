@@ -13,6 +13,8 @@ const SHOP = { printbench: 'workBenchModel(2.75, 0.8)', fdm: 'fdmPrinterModel()'
   waterjet: 'waterjetBoothModel()', ded: 'dedCellModel()', bandsaw: 'bandsawModel()', laser: 'laserCutterModel()', lom: '(() => { const m = lomPrinterModel(), g = new THREE.Group(); mmBox(g, 0.9, 0.85, 0.65, "dark"); m.position.y = 0.85; g.add(m); g.userData = m.userData; return g; })()' };
 const KEYS = JSON.parse(runInCtx(ctx, 'JSON.stringify([...ML_KEYS])')).filter(k => !SHOP[k]);
 
+// (the plain stand-ins for a camera far off, js/machinelooks.js mlFarStand, have a test of their own)
+const noFar = m => m.children.filter(o => o.userData.mlFar).forEach(o => m.remove(o));
 describe('the big machines\' looks', () => {
   it('the marks the Blender scripts build to are those of the machines in the code', () => {
     const now = {}; Object.keys(FN).forEach(k => { now[k] = { size: sizes()[k], ...marksOf(stand(ctx, k)) }; });
@@ -43,7 +45,7 @@ describe('the big machines\' looks', () => {
       const m = stand(ctx, k), u = { ...m.userData }, def = { at: { x: 0, z: 0, ry: 0 } };
       Object.assign(ctx, { __m: m, __d: def, __s: scene });
       runInCtx(ctx, `mlMat = () => new THREE.MeshBasicMaterial(); ML_FILES['${k}'] = { scene: __s }`);
-      assert.equal(runInCtx(ctx, `machineLook(__m, '${k}', __d)`), true, k);
+      assert.equal(runInCtx(ctx, `machineLook(__m, '${k}', __d)`), true, k); noFar(m);
       m.updateMatrixWorld(true);
       Object.keys(u).forEach(n => assert.equal(m.userData[n], u[n], k + ' ' + n));
       const box = o => new THREE.Box3().setFromObject(o, true), A = box(m), B = box(scene);
@@ -54,7 +56,7 @@ describe('the big machines\' looks', () => {
     runInCtx(ctx, `{ const q = {}; mlMat = n => { n = n.startsWith('label:') ? 'labels' : n; return q[n] || (q[n] = Object.assign(new THREE.MeshStandardMaterial(), { name: n })); }; Object.keys(MM_MAT_DEFS).forEach(n => { if (MM_SURFACE[n]) mmMat(n).userData.surfaceKey = MM_SURFACE[n]; }); }`);
     for (const k of KEYS) {
       const m = stand(ctx, k), seen = new Set(); m.traverse(o => { if (o.isMesh) o.castShadow = true; });
-      Object.assign(ctx, { __m: m, __d: { at: { x: 0, z: 0, ry: 0 } } }); runInCtx(ctx, `machineLook(__m, '${k}', __d)`);
+      Object.assign(ctx, { __m: m, __d: { at: { x: 0, z: 0, ry: 0 } } }); runInCtx(ctx, `machineLook(__m, '${k}', __d)`); noFar(m);
       m.traverse(o => {
         if (!o.isMesh) return;
         if (!o.geometry.attributes.position.count) { assert.equal(o.material.visible, false, k + ': an empty shape sent to be drawn'); return; }
@@ -78,10 +80,18 @@ describe('the Workshop floors\' looks', () => {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(q.P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(q.P.length), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(q.P.length / 3 * 2), 2)); g.setIndex(new THREE.BufferAttribute(q.I, 1));
       const x = new THREE.Mesh(g, new THREE.MeshBasicMaterial()); x.name = o.name; x.material.name = q.mat; o.updateMatrixWorld(true); g.applyMatrix4(o.matrixWorld); scene.add(x); }));
     Object.assign(ctx, { __m: m, __s: scene }); assert.equal(runInCtx(ctx, `mlMat = () => new THREE.MeshBasicMaterial(); ML_FILES['${k}'] = { scene: __s }; machineLook(__m, '${k}', { at: { x: 0, z: 0, ry: 0 } })`), true);
-    assert.equal(tool.parent, m, 'the tools that lie on it stay'); m.remove(tool); m.updateMatrixWorld(true);
+    noFar(m); assert.equal(tool.parent, m, 'the tools that lie on it stay'); m.remove(tool); m.updateMatrixWorld(true);
     const A = box(m), B = box(scene);
     ['x', 'y', 'z'].forEach(q => ['min', 'max'].forEach(e => assert.ok(Math.abs(A[e][q] - (B[e][q] * f.s + (q === 'y' ? f.y : 0))) < 0.004, `${k} ${e} ${q} ${A[e][q]} ${B[e][q]}`)));
     ['x', 'z'].forEach(q => assert.ok(A.max[q] < old.max[q] + 0.05 && A.min[q] > old.min[q] - 0.05, `${k} ${q} ${A.min[q]}..${A.max[q]}, drawn ${old.min[q]}..${old.max[q]}`));
+  });
+  it('from far off the plain machine stands for the look: never both, never none, with far fewer triangles', () => {
+    const K = 'haasvs3', m = stand(ctx, K); m.updateMatrixWorld(true); const was = new THREE.Box3().setFromObject(m, true);
+    Object.assign(ctx, { __m: m, __d: { at: { x: 0, z: 0, ry: 0 } }, wsSetModelLayer: (q, hide) => q.traverse(o => o.layers.set(hide || runInCtx(ctx, 'mlOther')(o, q) ? 1 : 0)) });
+    runInCtx(ctx, `machineLook(__m, '${K}', __d)`);
+    const tris = far => { m.userData.mlFar = far; ctx.wsSetModelLayer(m, false); const n = { near: 0, far: 0 }; m.traverse(o => { if (!o.isMesh || !(o.layers.mask & 1)) return; const t = o.geometry.index ? o.geometry.index.count / 3 : o.geometry.attributes.position.count / 3; if (o.userData.mlFar) n.far += t; else if (o.userData.mlNear) n.near += t; }); return n; };
+    const near = tris(false), far = tris(true); assert.ok(near.near > 30000 && near.far === 0, JSON.stringify(near)); assert.ok(far.near === 0 && far.far > 500 && far.far < near.near / 5, JSON.stringify(far));
+    const F = new THREE.Box3(); m.children.filter(o => o.userData.mlFar).forEach(o => { F.expandByObject(o, true); assert.equal(o.castShadow, false); assert.ok(o.userData.solidPass); }); ['x', 'y', 'z'].forEach(q => assert.ok(Math.abs(F.max[q] - was.max[q]) < 0.2 && Math.abs(F.min[q] - was.min[q]) < 0.2, `${q} ${F.min[q]}..${F.max[q]}, was ${was.min[q]}..${was.max[q]}`));
   });
   for (const k of ['waterjet', 'lom']) it(k + ': its lid is held shut and open, and the handle is where his hand goes', () => {
     const inner = runInCtx(ctx, SHOP[k]), u = inner.userData, base = new THREE.Group(); base.add(inner); base.updateMatrixWorld(true);

@@ -48,4 +48,23 @@ describe('The heavy machines and their skates', () => {
       }
     });
   }
+  it('the placer: its right pair comes out on a slant between its feet, clear of the left pair, the ESD bench and the oven, its pads under the raised side', () => {
+    const key = 'pnp', H = HVY[key], sz = J(`smtSize('${key}')`), W = sz.w / 3.2, D = sz.d / 3.2, at = J(`smtAt('${key}')`), T = J(`HVY_TRIP.${key}`), b = J("WORKSHOP_MACHINES.esd.at"), bs = J('WORKSHOP_MACHINES.esd.size'), o = J("smtAt('reflow')"), os = J("smtSize('reflow')");
+    const box = (x0, x1, z0, z1) => ({ x0, x1, z0, z1 }), far = (q, x, z) => Math.hypot(Math.max(q.x0 - x, 0, x - q.x1), Math.max(q.z0 - z, 0, z - q.z1)), m = (x, z, w, d) => box((x - w / 2 - at.x) / 1.6, (x + w / 2 - at.x) / 1.6, (z - d / 2 - at.z) / 1.6, (z + d / 2 - at.z) / 1.6);
+    const bench = m(b.x, b.z, bs.d, bs.w), oven = m(o.x, o.z, os.w, os.d), left = box(-H.under - 0.18, -H.under + 0.18, -HALF, HALF), feet = low(FILE[key], 0.088);
+    const p = J(`hvyPose({ key: '${key}', on: { l: 'pads', r: 'feet' }, jackAt: 'r', toe: HVY.${key}.up || HV.up })`), way = [[H.under, 0, 0], ...T.room.r.slant];
+    for (let i = 1; i < way.length; i++) for (let u = 0; u <= 1; u += 0.05) {
+      const [x, z, h] = way[i].map((v, k) => way[i - 1][k] + (v - way[i - 1][k]) * u), on = `leg ${i} at ${u.toFixed(2)}`, P = k => [x + Math.sin(h) * k, z + Math.cos(h) * k];
+      for (const k of [-0.45, 0.45]) {
+        const [a, c] = P(k);
+        for (const q of [bench, oven, left]) assert.ok(far(q, a, c) > 0.18, `${on}: ${far(q, a, c).toFixed(2)} m`);
+        for (const [fx, , fz] of feet) assert.ok(Math.hypot(fx - a, fz - c) > 0.18, `${on}: a foot`);
+        if (Math.abs(a) < W + 0.084 && Math.abs(c) < D + 0.084) for (const e of [-0.084, 0.084]) assert.ok(HV.feet + p.y + Math.tan(p.roll) * (a + e) > HV.pad, `${on}: a pad under it`);
+      }
+      const [hx, hz] = P(0.575 + H.reach + HV.rod * Math.cos(HV.tip) + 0.26); assert.ok(far(bench, hx, hz) > 0.19 && far(oven, hx, hz) > 0.19, `${on}: he has ${far(bench, hx, hz).toFixed(2)} m to the bench`);
+    }
+  });
+  it('each heavy machine has its whole way: pushed by hand to its very place, and room settings for both its sides', () => {
+    for (const key of ['reflow', 'pnp', 'paste']) { const T = J(`HVY_TRIP.${key}`), n = J(`lineWay('${key}').length`); assert.equal(T.by[T.by.length - 1][2], n - 1); assert.ok(T.room.l && T.room.r && T.wait && T.out && T.up); assert.ok(J(`LINE_BUY.${key}.usd`) > 0); }
+  });
 });

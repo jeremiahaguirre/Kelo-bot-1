@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 03:46 UTC: fix/solid-la (Solid LA and farm #3): "feed the cattle" finishes on the merged build (299 s, main 305 s, 0 s in things; cause of the one miss not isolated); LA's pier cured since the count; of the 8.8 s at home 5.3 are the checker setting him down in a door frame; left: orchard post, barn corners, station steps, 5 to 8 cm. LA frame time High +2.3 % in the usual order, +0.3 % swapped, about +1 %, within the noise; Low -2.4 % (one run). Full gates next. When comparing two builds always swap the order: the second one loaded reads slower.
+
 - 2026-12-23 03:41 UTC: Airplane #4 archived (handoff f9b22d9), Airplane #5 goes on on fix/airplane-trailer: trailer points (straps, sign, tyre), wings off (C), the trip (D), pictures, winter points, gates. #4's affected tests: one failure, its own, cured (149 of 149 in those files), the whole affected run not repeated; reeds moved off the gravel.
 
 - 2026-12-23 03:38 UTC: Solid world #3 archived (handoff 3b024830), Solid world #4 (session_014qc4kGK4KeevXpYdg5X3HU) goes on: A the broom, B LA long frames, C frame time since 070c8924, D bed, sofa, chairs in pictures, E gates, F BUG-268. The 0.3 s rest raised nothing: 494.0 -> 493.5 s over 21 parts, 424 s of it LA (cured on fix/solid-la). js/matrixfast.js: a hidden thing that is moved is right in the same frame. The coordinator runs the whole touch checker, main against trial/seventysixth, now.

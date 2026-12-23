@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 08:42 UTC: trial/eightythird 11b092ad: "he gets to the place he set off for before the next idea of his own" joined (c0bda44d; only his own timer waits, Nudge him, notes, rain and needs do not). Play check #2 done, #3 runs (fix/play-check2 on the trial): plays with LA unlocked, then BUG-306, 312, 313, 315, 316.
+
 - 2026-12-23 08:41 UTC: trial/eightythird d9b69df0: the Workshop's staff door joined (34ad9413: it swung into his way as he only walked past; built3 0.8 to 0.4 s, town2's hands 0.7 to 0.1 s). Solid world #5 done, #6 runs (fix/solid-world4): the touch count with LA unlocked, live main against the trial, first; then the pockets at the aggregate plant, the walk to the train, the arms' clip, a save with farm and quarry, the stairs.
 
 - 2026-12-23 08:35 UTC: DECISION welding goes into the update whole (fix/weld-look 7abdd5c, no core branch): only he, table, tools, part, gloves and hood carry the arc's light code. Low against trial 83 +1.0 % (cheaper quarter) to +4.8 % ±1.6 (mean), against main +0.7 to +4.8 % ±2.5: under 3 % is NOT proven, Performance #9 measures the scene in the closing series. Left before READY: BUG-293, the finer steel elsewhere, TIG and stick, clip.

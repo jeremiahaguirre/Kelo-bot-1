@@ -53,7 +53,7 @@ Tail to the raised ramp: 10.9 cm (worked out from the models, not measured live)
 - On trial d99b9e6 (new dock on the shore): out 1130 s = 18.8 min, home 1185 to 1190 = 19.8, 0 touches but that one; the shore flight 6.9 m or more from everything in the air.
 - fix/solid-vehicles3 (after the big update) hangs trailers anew: joined in a scratch copy, the rig failed 5 of 5 home in a bend. Cure (js/trips.js tripFrame, Driving's): aim the heading at the same tripBall() the trailer hangs on. With it 0 touches out and home. The trailer has its axleX for that.
 - Reload in the middle of loading a wing (Workshop) and on the road home: both trips finished by themselves, 0 touches. Old saves of main, half built and ready: same parts, steps and place, 0 page errors.
-- Affected tests against trial 0f9cb6e: 400 files, 0 failures (before the look's commits; see the last report for the final run).
+- Final build 4cbe3fa (trial ca486b2 merged), each way one run: 1176 s = 19.6 min out, 1181 = 19.7 home, 0 touches, hands within 18.2 cm. Affected tests against it: 404 files, 3513 passed, 0 failed.
 - Frame time against the trial ffab10d (scripts/perf-same.cjs, a ready airplane in both, 2 copies, both starting orders, processor only): High Workshop +0.5 %, north -0.8; Low -0.1, -0.2 (good to about 2 %); 0 page errors. The drive itself was not measured against the trial (it has no trailer trip); per frame it adds one lookup in a list.
 
 ## Open

@@ -231,6 +231,17 @@ describe('mega builds: stages in order, progress only from a built stage', () =>
     const n = JSON.parse(runInCtx(ctx, `JSON.stringify([P.materials.filter(m => m.haul).length, P.materials.filter(m => !m.haul).length, bulk.length, inArms.length])`));
     assert.deepEqual([n[2], n[3]], [n[0], n[1]]);
   });
+  it('BUG-366: what he brought stands on the work spot: he walks to the nearest free place beside it, near enough to work; a free spot is his goal itself', () => {
+    const ctx = setup();
+    const r = JSON.parse(runInCtx(ctx, `JSON.stringify((() => {
+      state.botPos = { x: 10, z: 0 };
+      pointBlocked = (x, z) => Math.abs(z) < 0.9 && Math.abs(x) < 5;   // (a bundle of 6 m bars, lying across it)
+      const q = megaFreeSpot({ x: 0, z: 0 }), at = { x: 0, z: 9 };
+      return { d: Math.hypot(q.x, q.z), shut: pointBlocked(q.x, q.z), most: MEGA_AT_SITE - 0.4, same: megaFreeSpot(at) === at };
+    })())`));
+    assert.ok(!r.shut && r.d <= r.most, JSON.stringify(r));
+    assert.equal(r.same, true);
+  });
   it('he does not build in the dark, asleep, or hungry: nothing is added', async () => {
     const ctx = setup();
     runInCtx(ctx, `{ const L = megaLongTerm(); L.lt.megaProgress.lighthouse = 1; L.api.saveLongTerm(L.lt, window.localStorage); }

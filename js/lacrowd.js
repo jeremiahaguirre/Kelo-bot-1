@@ -395,27 +395,30 @@ let laWalkSideFrame = -1;
 function laWalkSide(p) {
       const a = p.legFrom, b = p.path[0], had = p.keep === undefined ? -0.6 : p.keep;
       if (!a || !b || a === b || !p.root.visible || typeof solidStill !== 'function' || window.KELO_SOLID_OFF || !laWorld || solid.pass < (laWorld.solidFrom || Infinity) + 2) return -0.6;
-      const key = [a.x.toFixed(1), a.z.toFixed(1), b.x.toFixed(1), b.z.toFixed(1)].join(), K = laWalkSides.get(key);
-      if (K !== undefined) return K;
+      // (kept with the person for as long as they are on this stretch: the key written out for everybody in every frame cost more than the rest)
+      if (p.sideA === a && p.sideB === b) return p.sideK;
+      const key = [a.x.toFixed(1), a.z.toFixed(1), b.x.toFixed(1), b.z.toFixed(1)].join(), K = laWalkSides.get(key), kept = k => { p.sideA = a; p.sideB = b; p.freeS = undefined; return (p.sideK = k); };
+      if (K !== undefined) return kept(K);
       if (laWalkSideFrame === laCrowdFrame) return had;
       laWalkSideFrame = laCrowdFrame;
       const L = Math.hypot(b.x - a.x, b.z - a.z) || 1, ux = (b.x - a.x) / L, uz = (b.z - a.z) / L;
       // (the walker's own offset: cos(yaw), -sin(yaw) with yaw = atan2(ux, uz))
       for (const s of [-0.6, 0.6, -0.3, 0.3, 0, -1.0, 1.0, -1.4, 1.4]) {
-        if (laPersonClear({ x: a.x + uz * s, z: a.z - ux * s }, { x: b.x + uz * s, z: b.z - ux * s }, Math.max(a.y || 0, b.y || 0))) { laWalkSides.set(key, s); return s; }
+        if (laPersonClear({ x: a.x + uz * s, z: a.z - ux * s }, { x: b.x + uz * s, z: b.z - ux * s }, Math.max(a.y || 0, b.y || 0))) { laWalkSides.set(key, s); return kept(s); }
       }
       laWalkSides.set(key, -0.6);
-      return -0.6;
+      return kept(-0.6);
     }
 // Is the other side of this stretch free as well? (He steps out round somebody who stands there: not through the bus shelter)
 function laWalkSideFree(p, s) {
       const a = p.legFrom, b = p.path[0];
       if (!a || !b || a === b || typeof solidStill !== 'function' || window.KELO_SOLID_OFF || !laWorld || solid.pass < (laWorld.solidFrom || Infinity) + 2) return true;
-      const key = [a.x.toFixed(1), a.z.toFixed(1), b.x.toFixed(1), b.z.toFixed(1), s].join(), K = laWalkSides.get(key);
-      if (K !== undefined) return K;
+      if (p.sideA === a && p.sideB === b && p.freeS === s) return p.freeK;
+      const key = [a.x.toFixed(1), a.z.toFixed(1), b.x.toFixed(1), b.z.toFixed(1), s].join(), K = laWalkSides.get(key), kept = k => { if (p.sideA === a && p.sideB === b) { p.freeS = s; p.freeK = k; } return k; };
+      if (K !== undefined) return kept(K);
       const L = Math.hypot(b.x - a.x, b.z - a.z) || 1, ux = (b.x - a.x) / L, uz = (b.z - a.z) / L, free = laPersonClear({ x: a.x + uz * s, z: a.z - ux * s }, { x: b.x + uz * s, z: b.z - ux * s }, Math.max(a.y || 0, b.y || 0));
       laWalkSides.set(key, free);
-      return free;
+      return kept(free);
     }
 // LA's people, as bodies in his way (js/solid.js)
 function laPeopleSolid(x, z, reach, put) {

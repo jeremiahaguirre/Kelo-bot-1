@@ -117,7 +117,8 @@ test('his scooter left in the line of a walk: a step aside and past it', async (
 // one: does it have to? Walk him there (state.targetPos, tripWalk) instead. If it must, add it here with its reason.
 // (scene.js: 2 of its 10 are the step along the shore at the edge of the ice, iceShoreStep, as long as a step of his)
 // (liftsolid.js: lsCartFrame, right after that check, takes a step of his back when what he pushes would go into something)
-const WRITERS = { 'assembly.js': 2, 'basements.js': 3, 'benchtools.js': 1, 'blasting.js': 1, 'farm.js': 2, 'farmland.js': 1, 'forklift.js': 3, 'garage.js': 1, 'garagehall.js': 2, 'grading.js': 1, 'interiors.js': 2, 'latrip.js': 3, 'liftsolid.js': 2, 'lowloader.js': 2, 'motion.js': 2, 'projects.js': 1, 'scene.js': 10, 'shopmaker.js': 1, 'sitemigrate.js': 1, 'town.js': 2, 'trips.js': 1, 'vehicles.js': 5, 'welding.js': 3, 'workshopbuilding.js': 5, 'workshopnorth.js': 7 };
+// (escooter.js: a step of 30 cm at its dock, to where the bar and the cable are within his reach, scooterStepTo)
+const WRITERS = { 'assembly.js': 2, 'basements.js': 3, 'benchtools.js': 1, 'blasting.js': 1, 'escooter.js': 2, 'farm.js': 2, 'farmland.js': 1, 'forklift.js': 3, 'garage.js': 1, 'garagehall.js': 2, 'grading.js': 1, 'interiors.js': 2, 'latrip.js': 3, 'liftsolid.js': 2, 'lowloader.js': 2, 'motion.js': 2, 'projects.js': 1, 'scene.js': 10, 'shopmaker.js': 1, 'sitemigrate.js': 1, 'town.js': 2, 'trips.js': 1, 'vehicles.js': 5, 'welding.js': 3, 'workshopbuilding.js': 5, 'workshopnorth.js': 7 };
 test('no new file moves him by itself', () => {
   const now = {};
   for (const f of fs.readdirSync(path.join(__dirname, '..', 'js')).filter(n => n.endsWith('.js') && n !== 'solid.js')) { const n = (JS(f).match(/state\.botPos(\.[xz])? [-+]?= /g) || []).length; if (n) now[f] = n; }
@@ -167,4 +168,11 @@ test('a door that stands open across his way is known to his planner while it ho
   assert.strictEqual(list(), 0); press(25); assert.strictEqual(list(), 0, 'touched only now');
   press(60); assert.ok(list() > 4, 'it holds him');
   w.tick(7000); w.put(0, 0); assert.strictEqual(list(), 0, 'forgotten');
+});
+test('beside something at the height of his hands that arm gives way, the other does not; low or far off neither; turning on the spot both', () => {
+  const arms = (h, z, speed) => { const w = world('this.solidArmRoom = solidArmRoom;'); w.add(20, h, 0.4, 0, z); w.look(); w.put(0, 0); w.ctx.keloGroup.rotation.y = Math.PI / 2; w.ctx.solidArmRoom(speed); const r = w.ctx.solidArmRoom(speed); return [r.l, r.r]; };
+  const past = arms(1.4, 0.56, 1.8), one = Math.max(...past), other = Math.min(...past);   // (he walks along +x, its face 0.36 from his middle)
+  assert.strictEqual(one, 1); assert.strictEqual(other, 0);
+  assert.deepStrictEqual(arms(0.6, 0.56, 1.8), [0, 0], 'knee-high'); assert.deepStrictEqual(arms(1.4, 1.2, 1.8), [0, 0], 'far off');
+  assert.ok(Math.min(...arms(1.4, 0.56, 0)) > 0.9, 'turning');
 });

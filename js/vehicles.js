@@ -954,7 +954,7 @@ function vehicleRideFrame(now) {
                   new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })
                 );
                 ring.rotation.x = -Math.PI / 2;
-                ring.visible = false;
+                ring.visible = false; ring.userData.popOk = 'a ring behind the boat, drawn faint to nothing at both ends';
                 scene.add(ring);
                 return { mesh: ring, age: 0, maxAge: 1.4, active: false };
               });

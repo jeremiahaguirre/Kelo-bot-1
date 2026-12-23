@@ -101,7 +101,7 @@ function laCarLamps(g, mats, s, brakeMat) {
         const bl = laBox(g, 0.06, 0.22, 0.5, brakeMat, -L / 2 - 0.01, y + 0.05, sd * (hw - 0.45), { shadow: false }); bl.userData.laKeep = true;
         [L / 2 + 0.015, -L / 2 - 0.015].forEach(x => {
           const m = laBox(g, 0.06, 0.12, 0.22, laCarSigMat, x, y - 0.12, sd * (hw - 0.14), { shadow: false });
-          m.visible = false; m.userData.laKeep = true; (sd < 0 ? sigL : sigR).push(m);
+          m.visible = false; m.userData.laKeep = true; m.userData.popOk = 'a turn signal blinking'; (sd < 0 ? sigL : sigR).push(m);
         });
       });
       return { sigL, sigR };

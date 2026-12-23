@@ -93,8 +93,9 @@ const W = +(process.env.W || 1280), H = +(process.env.H || 720), AT = (process.e
   }
   if (CLIP) {   // (15 pictures a second of the game's own time)
     const v = process.env.CLIP_VIEW || 'eyes'; if (!process.env.WHOLE) await view(v); const n = Math.round(CLIP * 15), at = +(process.env.AT || 0.3); if (!process.env.WHOLE) await until(at);
-    for (let i = 0; i < n; i++) { await page.evaluate(() => { __nodraw = true; return __step(); }); const w = v === 'film' ? await page.evaluate(() => ({ suit: 'suit', walk: null, weld: 'beside' })[window.__phase] || null) : ['eyes', 'follow'].includes(v) ? null : v, q = await shot(`clip-${v}-${String(i).padStart(4, '0')}.jpg`, w); q.eye = w; if (i % 15 === 0) console.log(i, JSON.stringify(q)); }
-    require('child_process').execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', '15', '-i', path.join(OUT, `clip-${v}-%04d.jpg`), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '21', path.join(OUT, `clip-${PROC}-${v}.mp4`)]);
+    if (process.env.NOFADE) await page.evaluate(() => { fcamFadeable = () => false; });   // (NOFADE=1: nothing see-through where the film cuts from Follow to an eye of its own)
+    for (let i = 0; i < n; i++) { await page.evaluate(() => { __nodraw = true; return __step(); }); if (i < +(process.env.FROM || 0)) continue;   /* (FROM=<picture>: the ones before it are played, not drawn) */ const w = v === 'film' ? await page.evaluate(() => ({ suit: 'suit', walk: null, weld: 'beside' })[window.__phase] || null) : ['eyes', 'follow'].includes(v) ? null : v, q = await shot(`clip-${v}-${String(i).padStart(4, '0')}.jpg`, w); q.eye = w; if (i % 15 === 0) console.log(i, JSON.stringify(q)); }
+    require('child_process').execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', '15', '-start_number', String(+(process.env.FROM || 0)), '-i', path.join(OUT, `clip-${v}-%04d.jpg`), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '21', path.join(OUT, `clip-${PROC}-${v}.mp4`)]);
   } else for (const at of AT) for (const v of VIEWS.split(',')) {
     await until(at - 0.05); await view(v); const f = `${PROC}-${LEVEL}-${HOUR}-${v}-${at}.png`; console.log(f, JSON.stringify(await shot(f, ['eyes', 'follow'].includes(v) ? null : v)));  files.push(f);
   }

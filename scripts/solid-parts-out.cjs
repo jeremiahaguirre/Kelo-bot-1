@@ -58,3 +58,5 @@ module.exports = {
   ...parts('farmsnow', 10, farmWalk, { site: 'east', winter: true }),
   ...parts('dug', 2, builtWalk, { what: 'quarry' }), ...parts('built', 3, builtWalk, { what: 'landmarks' }), ...parts('yard', 4, yardWalk, {})
 };
+// (for a look at a single spot, .claude/handoffs/fix-solid-la/dbg.cjs; no parts, so not listed)
+Object.defineProperties(module.exports, { laEnter: { value: laEnter }, laPut: { value: laPut } });

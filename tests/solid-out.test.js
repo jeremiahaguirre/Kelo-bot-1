@@ -71,3 +71,15 @@ test('set down between the posts and rails of something (an old save), he walks 
   for (let i = 0; i < 90; i++) p = put(0, w.ctx.keloGroup.position.z - 0.05);
   assert.ok(p.z >= 2.05 + w.ctx.SOLID.R - 0.002, `went back in, ${p.z}`);
 });
+test('the doors of the LA shops and the office tower open for him on his way through, not as he walks past, and shut behind him', () => {
+  const src = JS('lashops.js'), a = src.indexOf('const LA_DOOR ='), b = src.indexOf('LA_BUILDERS.push(function laDoorTicks'); assert.ok(a > 0 && b > a);
+  let now = 0; const trip = { active: true, pos: { x: 0, y: 0, z: 0 }, path: null }, ctx = vm.createContext({ THREE, Math, performance: { now: () => now }, indoorTrip: trip }); vm.runInContext(src.slice(a, b) + '\nthis.tick = laDoorsTick;', ctx);
+  const group = new THREE.Group(); group.position.set(100, 0, 50); group.rotation.y = Math.PI / 2;   // (outside is +x)
+  let open = 0; const D = { group, w: 5.8, leafW: 2.8, slide: true, getOpen: () => open, setOpen: t => { open = Math.max(0, Math.min(1, t)); } }, W = { polDoors: [D] };
+  const go = (from, to) => { trip.pos = { x: from[0], y: 0, z: from[1] }; const L = Math.hypot(to[0] - from[0], to[1] - from[1]), n = Math.ceil(L / 0.063); let most = 0, at = 0; for (let i = 1; i <= n; i++) { now += 33; trip.pos.x = from[0] + (to[0] - from[0]) * i / n; trip.pos.z = from[1] + (to[1] - from[1]) * i / n; trip.path = [{ x: to[0], z: to[1] }]; ctx.tick(W, 0.033); most = Math.max(most, open); if (Math.abs(trip.pos.x - 100) < 0.4 + 0.063) at = at ? Math.min(at, open) : open; } trip.path = null; return [most, at]; };
+  assert.strictEqual(go([101.8, 40], [101.8, 60])[0], 0, 'walking past');
+  assert.deepStrictEqual(go([106, 50], [96, 50]), [1, 1], 'open before he is in it'); for (let i = 0; i < 60; i++) { now += 33; ctx.tick(W, 0.033); } assert.strictEqual(open, 0, 'shut behind him');
+  assert.deepStrictEqual(go([96, 50], [106, 50]), [1, 1], 'and out again'); D.hand = 1; open = 0; assert.strictEqual(go([106, 50], [96, 50])[0], 0, 'worked by the shop visit'); D.hand = 0;
+  // every door made by laPolDoor is in that list, its leaves are doors for js/solid.js
+  assert.match(src, /W\.polDoors = W\.polDoors \|\| \[\]\)\.push\(ctrl\)/); assert.match(src, /pivot\.userData\.laKeep = pivot\.userData\.solidDoor = true/);
+});

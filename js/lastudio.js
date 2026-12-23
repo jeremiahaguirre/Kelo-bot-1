@@ -777,6 +777,31 @@ function laCrewFigure(shirt) {
       return g;
     }
 
+// The slate is in the hands of one of the crew all the time: he waits beside the set with it, comes in with it before the lens,
+// and goes back. B: { slate, arm, who(): { root, person }, home, clap: { x, z, yaw }, at(x, z): the same spot for his figure, turn }
+function laSlateHold(B, x, z, yaw) {
+      const w = B.who(), p = B.at(x, z), s = B.slate;
+      w.root.position.x = p.x; w.root.position.z = p.z; w.root.rotation.y = yaw + B.turn;
+      s.position.x = x + Math.sin(yaw) * 0.52; s.position.z = z + Math.cos(yaw) * 0.52; s.rotation.y = yaw;
+      B.now = { x, z, yaw }; s.visible = true;
+    }
+function laSlateGo(B, where) {
+      if (!B) return Promise.resolve();
+      const to = B[where];
+      const a = B.now || B.home, d = Math.hypot(to.x - a.x, to.z - a.z);
+      if (d < 0.05 || typeof keloTween !== 'function') { laSlateHold(B, to.x, to.z, to.yaw); return Promise.resolve(); }
+      const way = Math.atan2(to.x - a.x, to.z - a.z), turn = (p, q, k) => p + Math.atan2(Math.sin(q - p), Math.cos(q - p)) * k, ms = 500 + d / 2.6 * 1000, t = 250 / ms, P = B.who().person;
+      const walks = on => { if (P && P.walk) { P.w = on; P.walk.weight = on; if (P.idle) P.idle.weight = 1 - on; } };
+      let last = 0;
+      return keloTween(ms, k => {
+        const m = Math.max(0, Math.min(1, (k - t) / (1 - 2 * t)));   // (he turns, goes, turns)
+        laSlateHold(B, a.x + (to.x - a.x) * m, a.z + (to.z - a.z) * m, k < 1 - t ? turn(a.yaw, way, Math.min(1, k / t)) : turn(way, to.yaw, (k - 1 + t) / t));
+        walks(k >= 1 ? 0 : Math.min(1, k / t, (1 - k) / t));
+        if (P && P.mixer && !B.crowd) P.mixer.update(Math.max(0, k - last) * ms / 1000);
+        last = k;
+      });
+    }
+
 // Shared architectural detail for a sound stage's elephant door (reference: 6.9 m x 7.5 m
 // Hollywood soundstage elephant door with steel frame, corrugated ribs, concrete access ramp & bollards)
 function laStageElephantDoor(parent, x, z, dir, M) {
@@ -1079,10 +1104,12 @@ function* laBuildStageTwo(W, st, H) {
       laSwapStudioProp(clapArm, clapParts, 'clapperboard.glb', 'ClapArm', null);
       yield;
       // the crew: director, camera operator, boom operator
-      const crew = { director: laCrewFigure(0x111827), camera: laCrewFigure(0x2563eb), boom: laCrewFigure(0x16a34a) };
+      const crew = { director: laCrewFigure(0x111827), camera: laCrewFigure(0x2563eb), boom: laCrewFigure(0x16a34a), slate: laCrewFigure(0x7c3aed) };
       const place = (c, x, z, ry) => { const p = laShopToLocal({ g }, x, z); c.position.set(p.x, sh.F, p.z); c.rotation.y = g.rotation.y + ry; W.group.add(c); };
       place(crew.director, -7.5, -5.0, Math.PI - 0.6); crew.director.userData.seated = true;
-      place(crew.camera, -2.5, -4.5, Math.PI); place(crew.boom, -5.2, -8.6, Math.PI);
+      place(crew.camera, -2.5, -4.5, Math.PI); place(crew.boom, -5.2, -8.6, Math.PI); place(crew.slate, -4.0, -7.1, 0);
+      slate.userData.bearer = { slate, crowd: true, turn: g.rotation.y, home: { x: -4.0, z: -7.1, yaw: 0 }, clap: { x: -0.9, z: -8.3, yaw: 0 }, at: (x, z) => laShopToLocal({ g }, x, z), who: () => ({ root: crew.slate.userData.person ? crew.slate.userData.person.root : crew.slate, person: crew.slate.userData.person }) };
+      laSlateHold(slate.userData.bearer, -4.0, -7.1, 0);
       yield;
       // lightAt sits at lighting-grid level (y = 10) instead of near the 20-unit ceiling; Fresnel spots supply theatrical key light
       return { id: 'stage2', name: 'Sound Stage 2', g, F: sh.F, H, w, d, lightAt: { x: 0, z: -12, y: 10 }, lightPower: 130, workMat, door: { x: 7.0, z: 0.8 }, entryIn: { x: 7.0, z: -2.0 }, marks, lights, spotLights, lightMat, beamMat, videoMat, cams, boom, slate, crew, redLamp: red, camH: 17, camOut: 4 };
@@ -1422,8 +1449,9 @@ async function laAudition(W) {
           await laWalkLocal([S(-of.Wd / 2 + 1.25, nz)]);
           laFace(laShopYaw(of, -Math.PI / 2));
           sides = note.holder.clone(true); sides.visible = true; sides.scale.set(1.0001, 1, 1);
-          setCarriedObject(sides, 0, { from: note.holder });
-          await laWait(1300);
+          const nb = new THREE.Box3().setFromObject(note.holder), pin = nb.getCenter(new THREE.Vector3()); pin.y = nb.min.y;
+          await laTake(sides, pin, { back: true, put: () => { note.holder.visible = false; } });   // (up to the board: from where he read it, it hung 26 cm off his hands)
+          await laWait(400);
           await laWalkLocal([S(-of.Wd / 2 + 1.6, -4.2)]);
         }
         state.speechBubble = role.isCallback
@@ -1732,6 +1760,7 @@ async function laMakeupOff(W) {
         state.moodTitle = 'Wiping off the make-up';
         // a wipe out of the pack (from its top), over each cheek, then left by the pack
         const wipe = laMakeupThing('wipe');
+        wipe.userData.popOk = 'drawn out of its pack';
         await laMakeupTake(wipe, laMakeupWorld(cs, Wp.x, Wp.y + LA_MAKEUP_SIZE.wipes[1] * LA_U, Wp.z));
         wipe.traverse(o => { if (o.geometry) o.geometry.dispose(); });
         let k = 0;
@@ -1942,11 +1971,11 @@ async function laShootStage(W, role) {
           setLights(true);
           await laCaption('Director: "Camera rolling… sound speeding."', 1800);
           setRolling(true);
-          if (st.slate) { st.slate.visible = true; st.slate.userData.arm.rotation.z = 0.52; }
+          if (st.slate) { st.slate.userData.arm.rotation.z = 0.52; await laSlateGo(st.slate.userData.bearer, 'clap'); }
           await laCaption(`Slate: "${role.title}", scene 1, take ${take}.`, 950);
           if (st.slate) st.slate.userData.arm.rotation.z = 0;
           await laCaption(`Slate: "${role.title}", scene 1, take ${take}.  *clap*`, 900);
-          if (st.slate) st.slate.visible = false;
+          if (st.slate) laSlateGo(st.slate.userData.bearer, 'home');
           await laCaption('Director: "…and ACTION!"', 1300);
           for (let i = 0; i < role.beats.length; i++) {
             const b = role.beats[i];
@@ -1987,7 +2016,7 @@ async function laShootStage(W, role) {
         setRolling(false);
         // (worn back to Costume & Make-up and taken off there; called off, it comes off with the trip)
         if (typeof laSetStageCostume === 'function' && laTrip.abort) laSetStageCostume(null);
-        if (st.slate) st.slate.visible = false;
+        if (st.slate) laSlateGo(st.slate.userData.bearer, 'home');
         if (st.cams[0] && st.cams[0].userData.baseZ !== undefined) st.cams[0].position.z = st.cams[0].userData.baseZ;
         if (st.boom && st.boom.userData.arm) st.boom.userData.arm.rotation.y = 0;
         indoorTrip.pose = null;
@@ -2134,10 +2163,12 @@ async function laShootBacklot(W, role) {
         [4, 0x2563eb, fx - 2.2 * dir, fz + 14.6 * dir],
         [4, 0x16a34a, fx + 6.6 * dir, fz + 9.6 * dir]
       ];
+      // (the first one there has the slate: his spot before the lens, and beside the set)
+      const bearer = { slate, turn: 0, home: { x: fx - 5.4 * dir, z: fz + 11.0 * dir, yaw: baseYaw }, clap: { x: fx - 1.0 * dir, z: fz + 10.08 * dir, yaw: baseYaw }, at: (x, z) => ({ x, z }), who: () => ({ root: bearer.fig, person: bearer.person }) };
       crewSpecs.forEach(([charIdx, shirt, cx, cz]) => {
-        let fig = null;
+        let fig = null, crewP = null;
         if (hasKenney) {
-          const p = laMakePerson(charIdx, 0.95);
+          const p = crewP = laMakePerson(charIdx, 0.95);
           if (p && p.root) {
             if (p.walk) p.walk.weight = 0;
             if (p.idle) p.idle.weight = 1;
@@ -2149,10 +2180,12 @@ async function laShootBacklot(W, role) {
           fig = laCrewFigure(shirt);
           fig.traverse(o => { if (o.isMesh && o.material) o.material.userData.laNoShare = true; });
         }
+        if (!bearer.fig) { bearer.fig = fig; bearer.person = crewP; }
         fig.position.set(cx, fy, cz);
         fig.rotation.y = Math.atan2(fx - cx, (fz + 5.8 * dir) - cz);
         shootGroup.add(fig);
       });
+      laSlateHold(bearer, bearer.home.x, bearer.home.z, baseYaw);
       W.group.add(shootGroup);
       laOnLayers(shootGroup);
 
@@ -2206,11 +2239,11 @@ async function laShootBacklot(W, role) {
           setLights(true);
           await laCaption('Director: "Camera rolling… sound speeding."', 1600);
           setRolling(true);
-          slate.visible = true; slate.userData.arm.rotation.z = 0.52;
+          slate.userData.arm.rotation.z = 0.52; await laSlateGo(bearer, 'clap');
           await laCaption(`Slate: "${role.title}" (Backlot), take ${take}.`, 900);
           slate.userData.arm.rotation.z = 0;
           await laCaption(`Slate: "${role.title}" (Backlot), take ${take}.  *clap*`, 850);
-          slate.visible = false;
+          laSlateGo(bearer, 'home');
           await laCaption('Director: "…and ACTION!"', 1200);
           for (let i = 0; i < role.beats.length; i++) {
             const b = role.beats[i];

@@ -184,6 +184,7 @@ const REAL_DIMENSIONS = {
   'items/welding-gloves.glb': [0.298, 0.249, 0.03],
   'items/tig-torch.glb': [0.202, 0.092, 0.028],
   'items/soft-pretzel.glb': [0.155, 0.121, 0.037],
+  'items/fish-tacos.glb': [0.2, 0.13, 0.075],
   'items/steel-railing.glb': [1.5, 1.07, 0.1],
   'items/timber-piling.glb': [3.0, 0.203, 0.203],
   'items/grade-stakes.glb': [0.621, 0.2, 0.165],
@@ -289,6 +290,10 @@ describe('real models: names', () => {
     'items/soft-pretzel.glb': {
       yes: ['Pretzel', 'Salted pretzel'],
       no: ['Pretzel sticks', 'A bag of pretzels']
+    },
+    'items/fish-tacos.glb': {
+      yes: ['fish tacos', 'A taco'],
+      no: ['A fish', 'A packet of taco seasoning']
     },
     'items/steel-railing.glb': {
       yes: ['7 steel railing sections (1.5 m)', '22 steel railing sections (1.5 m)'],

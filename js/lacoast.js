@@ -1843,6 +1843,28 @@ function laSurfboardModel() {
       return m;
     }
 
+// What he carries laid flat on the water across in front of him (js/kelo-handoff.js). A handle to move it by its middle comes
+// back: set { position, rotation }, then userData.go(); userData.top: the deck he lies on, .y the middle's height at rest
+async function laBoardOnWater() {
+      const b = carriedObject || laSurfboardModel();
+      setCarriedObject(null, 0, { placed: () => {} });
+      await keloHandoffSettled();
+      if (b.parent !== scene) scene.attach(b);   // (it could not be laid down: it lies there all the same)
+      b.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(b, true), g = new THREE.Group();
+      g.name = 'la-surfboard-afloat';
+      box.getCenter(g.position);
+      g.userData.board = b; g.userData.y = g.position.y;
+      g.updateMatrixWorld(true);
+      const rel = g.matrixWorld.clone().invert().multiply(b.matrixWorld);
+      g.userData.go = () => { g.updateMatrix(); b.matrix.multiplyMatrices(g.matrix, rel).decompose(b.position, b.quaternion, b.scale); b.updateMatrixWorld(true); };
+      // (the deck in the middle: its nose and tail are turned up)
+      const ray = new THREE.Raycaster(new THREE.Vector3(g.position.x, box.max.y + 1, g.position.z), new THREE.Vector3(0, -1, 0)); ray.layers.enableAll();
+      const hit = ray.intersectObject(b, true)[0];
+      g.userData.top = hit ? hit.point.y : box.max.y;
+      return g;
+    }
+
 // Rent a surfboard at Pacific Surf Co., walk out to the shallow surf, paddle & ride a wave, and return it
 async function laRentSurfboard(W) {
       const s = W && W.shops && W.shops.pacificSurf;
@@ -1854,8 +1876,9 @@ async function laRentSurfboard(W) {
       let inside = false, carrying = false, ride = null, rental = null;
       const dropRide = () => {
         if (!ride) return;
-        if (ride.parent) ride.parent.remove(ride);
-        ride.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+        const b = ride.userData.board;
+        if (b.parent) b.parent.remove(b);
+        b.traverse(o => { if (o.geometry) o.geometry.dispose(); });
         ride = null;
       };
       try {
@@ -1906,46 +1929,50 @@ async function laRentSurfboard(W) {
           { x: shallowX, z: zSurf, y: LA_SEA_Y - 0.06 }
         ]);
 
-        // put the board under Kelo, paddle out, then ride a wave back to the shallows
-        if (carrying && typeof setCarriedObject === 'function') { setCarriedObject(null); carrying = false; }
-        ride = laSurfboardModel();
-        ride.rotation.set(0, Math.PI / 2, 0);
-        ride.position.set(0, 0.02, 0);
-        keloGroup.add(ride);
-
+        // the board he carries goes down on the water in front of him, its nose out to sea, and that one he lies down on
+        const at = (x, z) => { indoorTrip.pos.x = x; indoorTrip.pos.z = z; }, ease = k => k * k * (3 - 2 * k), P0 = indoorTrip.pos;
+        state.moodTitle = 'Laying the board on the water';
+        laFace(Math.PI);
+        await laWait(700);
+        ride = await laBoardOnWater();
+        carrying = false;
+        const wz0 = ride.position.z, wx0 = ride.position.x, wx1 = waveX + LA_ORIGIN.x, top = ride.userData.top, BACK = 1.25, BELLY = 0.36;   // (his feet that far behind its middle as he lies on it)
+        // onto it from the side, then down on his front
         laFace(-Math.PI / 2);
+        await laWait(450);
+        const s0 = { x: P0.x, y: P0.y, z: P0.z };
+        await laTween(700, k => { const e = ease(k); at(s0.x + (wx0 + BACK - s0.x) * e, s0.z + (wz0 - s0.z) * e); P0.y = s0.y + (top - s0.y) * e + Math.sin(k * Math.PI) * 0.1; });
         state.moodTitle = 'Paddling out';
-        const wx0 = shallowX + LA_ORIGIN.x, wx1 = waveX + LA_ORIGIN.x, wz0 = zSurf + LA_ORIGIN.z;
-        await laTween(3000, k => {
-          const e = k * k * (3 - 2 * k);
-          indoorTrip.pos.x = wx0 + (wx1 - wx0) * e;
-          indoorTrip.pos.y = LA_SEA_Y + 0.04 + Math.sin(k * Math.PI * 5) * 0.05;
-          indoorTrip.pos.z = wz0;
-          if (ride) ride.rotation.x = Math.sin(k * Math.PI * 5) * 0.06;
-        });
+        indoorTrip.pose = () => keloAction('paddle');
+        await laTween(1100, k => { const e = ease(k); indoorTrip.lean = e * Math.PI / 2; P0.y = top + BELLY * e; });
+        // he and the board as one: its middle at (x, z), h over the still water, nose toward yaw, tipped by a and b
+        const onBoard = (x, z, h, yaw, a = 0, b = 0) => { const l = (indoorTrip.lean || 0) / (Math.PI / 2); ride.position.set(x, ride.userData.y + h, z); ride.rotation.set(a, yaw + Math.PI / 2, b, 'YXZ'); ride.userData.go(); laFace(yaw); at(x - Math.sin(yaw) * BACK * l, z - Math.cos(yaw) * BACK * l); P0.y = top + h + BELLY * l; };
+        await laTween(4200, k => onBoard(wx0 + (wx1 - wx0) * ease(k), wz0, Math.sin(k * Math.PI * 5) * 0.05, -Math.PI / 2, 0, Math.sin(k * Math.PI * 5) * 0.04));
+        // round to the shore, still lying on it
+        state.moodTitle = 'Waiting for a wave';
+        await laTween(2200, k => onBoard(wx1, wz0, Math.sin(k * Math.PI * 2) * 0.04, -Math.PI / 2 + Math.PI * ease(k)));
 
-        laFace(Math.PI / 2);
         state.moodTitle = 'Surfing at Pacific Beach';
         state.speechBubble = 'Here comes a good one — woohoo!';
-        indoorTrip.pose = () => keloAction('celebrate');
-        await laTween(4400, k => {
-          const e = 1 - Math.pow(1 - k, 1.8);
-          indoorTrip.pos.x = wx1 + (wx0 - wx1) * e;
-          indoorTrip.pos.y = LA_SEA_Y + 0.08 + Math.sin(k * Math.PI * 4) * 0.09;
-          indoorTrip.pos.z = wz0 + Math.sin(k * Math.PI) * 3.5;
-          if (ride) {
-            ride.rotation.z = Math.sin(k * Math.PI * 2) * 0.12;
-            ride.rotation.x = -0.06 + Math.cos(k * Math.PI * 4) * 0.05;
-          }
+        let up = false;
+        await laTween(5200, k => {
+          const e = 1 - Math.pow(1 - k, 1.8), u = ease(Math.min(1, k / 0.17));   // (up on his feet as it takes him)
+          if (!up && k > 0.05) { up = true; indoorTrip.pose = () => keloAction('surf'); }
+          indoorTrip.lean = (1 - u) * Math.PI / 2;
+          const still = 1 - ease(Math.max(0, (k - 0.85) / 0.15));                 // (it runs out flat in the shallows)
+          onBoard(wx1 + (wx0 - wx1) * e, wz0 + Math.sin(k * Math.PI) * 3.5, Math.sin(k * Math.PI * 4) * 0.09, Math.PI / 2, Math.sin(k * Math.PI * 2) * 0.12 * still, (0.06 - Math.cos(k * Math.PI * 4) * 0.05) * still * Math.min(1, k * 8));
         });
-        indoorTrip.pose = null;
-        indoorTrip.pos.x = wx0; indoorTrip.pos.y = LA_SEA_Y - 0.06; indoorTrip.pos.z = wz0;
-        dropRide();
+        indoorTrip.pose = null; indoorTrip.lean = 0;
+        // off it to the side, and it comes up off the water into his hands again
+        state.moodTitle = 'Picking up the board';
+        laFace(0);
+        const s1 = { x: P0.x, y: P0.y, z: P0.z }, foot = LA_SEA_Y - 0.06;
+        await laTween(700, k => { const e = ease(k); at(s1.x + (wx0 - s1.x) * e, s1.z + (wz0 - 0.62 - s1.z) * e); P0.y = s1.y + (foot - s1.y) * e + Math.sin(k * Math.PI) * 0.1; });
+        await laWait(300);
+        { const b = ride.userData.board; ride = null; carrying = true; setCarriedObject(b, 0, { lies: true }); await keloHandoffSettled(); }
 
         state.happiness = Math.min(100, (state.happiness || 0) + 8);
         state.calmLevel = Math.min(100, (state.calmLevel || 0) + 6);
-        const carryBack = rental ? await laGarmentModel('surfboard', rental.color) : laSurfboardModel();
-        if (typeof setCarriedObject === 'function') { setCarriedObject(carryBack, 0); carrying = true; }
 
         // walk back to Pacific Surf Co. and return the board
         await laWalkLocal([
@@ -1975,7 +2002,7 @@ async function laRentSurfboard(W) {
         laShowRoomOf(s, false);
         inside = false;
       } finally {
-        indoorTrip.pose = null;
+        indoorTrip.pose = null; indoorTrip.lean = 0;
         dropRide();
         if (carrying && typeof setCarriedObject === 'function') setCarriedObject(null);
         if (inside) laShowRoomOf(s, false);

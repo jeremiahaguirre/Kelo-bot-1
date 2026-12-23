@@ -289,6 +289,11 @@ function keloHandoffFrame(dt) {
           return true;
         });
       }
+      // (sitting down or getting up with a thing between his palms: they stay on it, his arms went out 27 cm wide of a plate of tacos)
+      { const c = typeof keloClip !== 'undefined' && keloClip.cur, o = typeof carriedObject !== 'undefined' ? carriedObject : null, free = !H.up && !H.after && !H.down && !H.release;
+        const on = Boolean(free && c && c.A.grp === 'seat' && c.phase !== 'loop' && !keloClip.riding && o && o.parent === keloGroup && keloHandoffWide(o));
+        H.seat = free && o && o.parent === keloGroup ? Math.max(0, Math.min(1, (H.seat || 0) + (on ? dt / 0.15 : -dt / 0.35))) : 0;
+        if (H.seat > 0) { keloHandoffSides(o, 0.1, 1); _hoReach.w = smoothstep(H.seat); } }
       if (!H.up && !H.down && H.waiters.length) { const w = H.waiters; H.waiters = []; w.forEach(f => f()); }
     }
 

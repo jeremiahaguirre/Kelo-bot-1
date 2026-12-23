@@ -392,6 +392,7 @@ async function laBoard(platformY, side) {
       // he shows the ticket at the door's validator (his hand to the yellow reader by the door)
       const reader = new THREE.Vector3(); laCarToWorld(car, d.x + 1.45, F + 1.2, side * (LA_CAR.w / 2 + 0.12), reader);
       const tap = () => ({ l: null, r: reader });
+      { const by = W(d.x + 1.3, F, side * (LA_CAR.w / 2 + 0.75)); by.y = platformY; await laWalk([by]); }   // (up to it: from before the door his hand stayed 65 cm short)
       laFace(Math.atan2(reader.x - indoorTrip.pos.x, reader.z - indoorTrip.pos.z));
       if (typeof setKeloReach === 'function') setKeloReach(tap);
       await laCaption('Validator: ✓ Free pass accepted', 1300);
@@ -400,7 +401,7 @@ async function laBoard(platformY, side) {
       if (typeof setCarriedObject === 'function' && carriedObject && carriedObject.userData.laTicket) setCarriedObject(null, 0, { stow: true });
       laKeepStub();
       laTrip.ticket = null;
-      await laWalk([sill, aisle, gapAisle, gapSeat], 1.5);
+      await laWalk([out, sill, aisle, gapAisle, gapSeat], 1.5);
       seat.taken = true;
       laTrip.seat = seat;
       laTrip.boardedAt = { car: pick.car, door: d.x, side };

@@ -105,7 +105,7 @@
       held = H;
     }
     for (const o of wasHeld) if (o.parent) { const w = where(o); if (w) lastAt.set(o, w); }
-    if (H) { wasHeld.add(H); handAt = where(H) || handAt; }
+    if (H) { wasHeld.add(H); placedAt.delete(H);   /* (taken up again: where it lay does not count any more) */ handAt = where(H) || handAt; }
     for (const o of wasHeld) if (o !== H && !o.parent && !lost.has(o)) { lost.add(o); if (placedAt.has(o)) note('set down, then gone', o, placedAt.get(o), dist(P, placedAt.get(o))); } else if (o !== H && o.parent && !under(o)) { const w = where(o); if (w) placedAt.set(o, w); }
     places.clear(); for (const [o, w] of now) places.set(o, w);
     prev = all;

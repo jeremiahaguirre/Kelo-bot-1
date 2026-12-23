@@ -38,7 +38,7 @@ const PARTS = {
   solarBegin: 'cleanTheSolarPanels, solarBringHome',  clearAirfield: 'flyBuiltAirplane',   decideNextAction: 'his own choice, the free play of scripts/play-check.cjs', buildNextSubAssembly: 'build:', runBuildTests: 'build:', choreBringHome: 'mowTheLawn, broken off', poCrateCarryByHand: 'forkliftFetchPoCrate', flEmptyBack: 'loadingBayRun', scooterPushHome: 'scooter with no charge',
   farmHaulSale: 'farm season', farmRunPlan: 'farm:from the start', farmRunSeason: 'farm:field', farm2Locked: 'farm2:', farm2RunPlan: 'farm2:from the start', farm2Learn: 'farm2:', farmHaulSuppliesTick: 'farmHaulSupplies', heavyHome: 'loadingBayRun', liftPalletTrip: 'loadingBayRun', trolleyBringHome: 'loadingBayRun', trolleyUnpack: 'loadingBayRun',
   llCarryRun: 'low-loader', runMachineJob: 'machine:', wsCollectCycle: 'machine:', noticeWiltingPlant: 'waterPlants', buildMegaStage: 'mega:', pushToolsHome: 'mowTheLawn', quarryRunPlan: 'quarry:from the start', quarryRunShift: 'quarry:shift', rwRunTask: 'road:', gearBringHome: 'clearTheSnow', researchTransport: 'trip:', takeTrip: 'trip:', tripBogDown: 'trip: in deep snow',
-  buildPlannedUpgrade: 'codeAnUpgrade', runRoutineStep: 'codeAnUpgrade', runUpgradeRoutine: 'codeAnUpgrade', boatRowAshore: 'goBoating'
+  printerErrandInWorkshop: 'setUpPrinter', buildPlannedUpgrade: 'codeAnUpgrade', runRoutineStep: 'codeAnUpgrade', runUpgradeRoutine: 'codeAnUpgrade', boatRowAshore: 'goBoating'
 };
 // (in the page) everything he owns, knows and has built, so nothing is refused for want of a tool
 async function prepare(prep, wait, put, opts) {

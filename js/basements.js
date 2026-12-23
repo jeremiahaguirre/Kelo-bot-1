@@ -348,7 +348,8 @@ function updateIndoorTrip(t) {
       state.botRotY = trip.rotY;
       state.botAltitudeY = pos.y;
       keloGroup.position.set(pos.x, pos.y - trip.crouch, pos.z);
-      keloGroup.rotation.set(0, trip.rotY, 0);
+      if (trip.lean) keloGroup.rotation.order = 'YXZ';
+      keloGroup.rotation.set(trip.lean || 0, trip.rotY, 0);   // (lean: down on his front on a surfboard, js/lacoast.js)
       // How far below the ground floor he is (shown in the panel; never moves him by itself)
       const site = trip.site;
       const below = site ? site.group.position.y - pos.y : 0;

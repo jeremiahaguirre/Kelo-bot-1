@@ -486,6 +486,17 @@ const KELO_CLIP_DEFS = {
     [1.75, { bodyX: -0.06, headZ: -0.1, headX: 0.15, rArmX: -0.6, rArmZ: -0.05, rElbowX: -1.5, reach: 0 }, 's'],   // nods
     [2.3, {}, 's']], base: 'first' },
   // Fishing: wind back over his shoulder, whip the cast out, follow through; wait; reel in
+  surfRide: { k: [   // (side on to the way he goes, knees bent, his arms out for balance)
+    [0, keloClipSquat(0.16, { yaw: -1.0, headY: 0.8, lArmX: -0.5, lArmZ: -1.15, rArmX: -0.3, rArmZ: 1.05, lElbowX: -0.3, rElbowX: -0.45, bodyX: 0.18, bodyZ: 0.06 })],
+    [0.9, keloClipSquat(0.22, { yaw: -1.08, headY: 0.85, lArmX: -0.7, lArmZ: -0.95, rArmX: -0.15, rArmZ: 1.3, lElbowX: -0.4, rElbowX: -0.3, bodyX: 0.24, bodyZ: -0.06 }), 's'],
+    [1.9, keloClipSquat(0.13, { yaw: -0.95, headY: 0.8, lArmX: -0.4, lArmZ: -1.3, rArmX: -0.45, rArmZ: 0.95, lElbowX: -0.25, rElbowX: -0.5, bodyX: 0.15, bodyZ: 0.05 }), 's'],
+    [2.6, keloClipSquat(0.16, { yaw: -1.0, headY: 0.8, lArmX: -0.5, lArmZ: -1.15, rArmX: -0.3, rArmZ: 1.05, lElbowX: -0.3, rElbowX: -0.45, bodyX: 0.18, bodyZ: 0.06 }), 's']] },
+  paddle: { k: [   // (he lies on his front: ahead is -2.7, straight down into the water -1.57, by his hip 0)
+    [0, { lArmX: -2.6, lArmZ: -0.3, lElbowX: -0.15, rArmX: -0.15, rArmZ: 0.3, rElbowX: -0.2, headX: -0.6, bodyX: -0.12, bodyZ: 0.05, lKneeX: 0.12, rKneeX: 0.05, lGrip: 0.2, rGrip: 0.2 }],
+    [0.65, { lArmX: -1.5, lArmZ: -0.35, lElbowX: -0.35, rArmX: -1.3, rArmZ: 1.25, rElbowX: -0.9, headX: -0.6, bodyX: -0.12, bodyZ: 0, lKneeX: 0.08, rKneeX: 0.08, lGrip: 0.2, rGrip: 0.2 }, 's'],
+    [1.3, { lArmX: -0.15, lArmZ: -0.3, lElbowX: -0.2, rArmX: -2.6, rArmZ: 0.3, rElbowX: -0.15, headX: -0.6, bodyX: -0.12, bodyZ: -0.05, lKneeX: 0.05, rKneeX: 0.12, lGrip: 0.2, rGrip: 0.2 }, 's'],
+    [1.95, { lArmX: -1.3, lArmZ: -1.25, lElbowX: -0.9, rArmX: -1.5, rArmZ: 0.35, rElbowX: -0.35, headX: -0.6, bodyX: -0.12, bodyZ: 0, lKneeX: 0.08, rKneeX: 0.08, lGrip: 0.2, rGrip: 0.2 }, 's'],
+    [2.6, { lArmX: -2.6, lArmZ: -0.3, lElbowX: -0.15, rArmX: -0.15, rArmZ: 0.3, rElbowX: -0.2, headX: -0.6, bodyX: -0.12, bodyZ: 0.05, lKneeX: 0.12, rKneeX: 0.05, lGrip: 0.2, rGrip: 0.2 }, 's']] },
   fishCast: { k: [
     [0, kpm(KP.stance, { rod: 0.55, bodyX: 0.05, headX: 0.1, lGrip: 0.9, rGrip: 0.9 })],
     [0.6, { rod: -0.55, rodZ: -0.35, bodyX: -0.12, bodyY: 0.25, headX: -0.1, lLegX: -0.15, rLegX: 0.15, rKneeX: 0.2 }, 's'],
@@ -699,6 +710,8 @@ const KELO_ACTS = {
   paint: { loop: ['paintDab', 'paintStroke', 'paintStroke', 'paintMix', 'paintLook'], hand: 'r' },
   fish: { in: 'fishCast', loop: ['fishWait', 'fishWaitSway'] },
   fishReel: { loop: ['fishReel'] },
+  surf: { loop: ['surfRide'], bi: 0.35 },
+  paddle: { loop: ['paddle'], bi: 0.4 },   // (on his front on a surfboard, his arms in turn through the water: js/lacoast.js)
   fishShow: { loop: ['fishShow'] },
   kite: { loop: ['kiteHold', 'kiteHold', 'kiteTug'] },
   drive: { in: 'getIn', loop: ['drive', 'drive', 'driveLook'], out: 'getOut', ride: 1, hold: 1, bi: 0.1 },

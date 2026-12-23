@@ -13,7 +13,7 @@ const REAL_MODELS = [
   { re: /chess/, file: 'chess-set.glb', metres: 0.5 },
   { re: /avocado/, file: 'avocado.glb', metres: 0.11 },
   { re: /olives?\b/, file: 'olive-dish.glb', metres: 0.3 },
-  { re: /^(?!.*(food|bones|tank|rod|net|hook|fishing|tackle|guide)).*(barramundi|salmon|\bfish\b|trout|\bcod\b|\bbass\b|perch|burbot|walleye|kokanee|\bpike\b|\bchar\b|whitefish|sturgeon)/, file: 'fish.glb', metres: 0.65, turn: Math.PI / 2 },
+  { re: /^(?!.*(tacos?|food|bones|tank|rod|net|hook|fishing|tackle|guide)).*(barramundi|salmon|\bfish\b|trout|\bcod\b|\bbass\b|perch|burbot|walleye|kokanee|\bpike\b|\bchar\b|whitefish|sturgeon)/, file: 'fish.glb', metres: 0.65, turn: Math.PI / 2 },
   { re: /teacup|tea ?cup|cup of tea|\bmug of tea\b/, file: 'teacup.glb', metres: 0.15 },
   { re: /water ?bottle|canteen/, file: 'water-bottle.glb', metres: 0.26 },
   { re: /boom ?box|\bradio\b|stereo|ghetto blaster|cassette player/, file: 'boombox.glb', metres: 0.5, turn: Math.PI },
@@ -139,6 +139,7 @@ const REAL_MODELS = [
   { re: /(leather )?work gloves/, file: 'items/leather-gloves.glb', metres: 0.253 },
   { re: /^(?!.*\blead\b).*(\btig torch\b|tig welding torch)/, file: 'items/tig-torch.glb', metres: 0.202 },
   { re: /^(?!.*(sticks?|\bbags?\b|chocolate)).*\bpretzels?\b/, file: 'items/soft-pretzel.glb', metres: 0.155 },
+  { re: /^(?!.*(sauce|seasoning|shells?|\bkit\b)).*\btacos?\b/, file: 'items/fish-tacos.glb', metres: 0.2 },
   // the oil change (js/maintenance.js) and the boardwalk's ice cream (js/lacoast.js)
   { re: /combination wrench(?!( |-)?(set|es))/, file: 'items/combination-wrench.glb', metres: 0.318 },
   { re: /(oil )?filter wrench/, file: 'items/filter-wrench.glb', metres: 0.34 },

@@ -40,7 +40,7 @@ const KELO_ROADS = [
   { id: 'netnode_lane', name: 'NetNode Lane', kind: 'path', w: 2.0, pts: [[4.65, -5.2], [4.65, 5.4]] },
   // The turning ground on the new land south of the Workshop (PLANE-1): compacted gravel, a full circle of 29 units for a
   // pickup with a long trailer. One strip round in a U, its two sides meeting in the middle, its ends under Workshop Road.
-  { id: 'shore_apron', name: 'Shore turning ground', kind: 'gravel', w: 14.6, through: true, apron: true, pts: shoreApronLine(53.5, 11.8, 7.1, 5.2) },
+  { id: 'shore_apron', name: 'Shore turning ground', kind: 'gravel', w: 14.6, through: true, apron: true, pts: shoreApronLine(53.5, 11.8, 7.1, 7) },
   { id: 'boat_lane', name: 'Boat launch lane', kind: 'gravel', w: 5.6, through: true, apron: true, pts: [[24, 7.2], [24, 20.6]] },
   { id: 'workshop_road', name: 'Workshop Road', kind: 'gravel', w: 5.6, pts: [[31.2, 3.4], [33, 5.2], [56.5, 5.2], [65, 5.2]] },
   // The way over the range (pathPassRoute, js/scene.js). `through`: nothing parks on it (reparkOldVehicles).
@@ -91,6 +91,7 @@ function townFootpathAt(x, z) {
 
 // Distance from (x, z) to a road's centre line
 function roadCentreDistance(r, x, z) {
+      if (r.apron && z < r.pts[0][1]) return Infinity;   // (the shore's gravel ends square, at the road it opens off to the north)
       let best = Infinity;
       for (let i = 1; i < r.pts.length; i++) {
         const [ax, az] = r.pts[i - 1], [bx, bz] = r.pts[i];
@@ -182,13 +183,13 @@ function keloRoadRects() {
 // The ground's colour on a road (the terrain material reads it to choose the gravel or path texture);
 // the edges blend into the grass over the last half unit
 const ROAD_COLOURS = { gravel: 0x8f8270, path: 0xa3927a, paved: 0x6f6b66 };
-const roadApronGround = new THREE.Color(ROAD_COLOURS.gravel);
+let roadApronGround = null;
 function keloRoadColour(c, x, z) {
       const r = keloRoadAt(x, z, 0.5) || keloRoadAt(x, z, 2.6);
       if (r && r.apron) {   // (the turning ground has no kerb of its own: its gravel thins out into the grass over two units, raggedly)
         const d = roadCentreDistance(r, x, z) - r.w / 2 + 0.5 * Math.sin(x * 1.9 + z * 0.7) * Math.sin(z * 1.6 - x * 0.4);
         const on = 1 - Math.max(0, Math.min(1, (d - 0.5) / 1.8));
-        if (on > 0) c.lerp(roadApronGround, on * on * (3 - 2 * on));
+        if (on > 0) c.lerp(roadApronGround || (roadApronGround = new THREE.Color(ROAD_COLOURS.gravel)), on * on * (3 - 2 * on));
         return on > 0;
       }
       if (!r || r.elevated || roadCentreDistance(r, x, z) >= r.w / 2 + 0.5) return false;   // (the bridge and its ramps are drawn by js/railbridge.js)
@@ -275,7 +276,7 @@ function roadJoined(r) {
       [0, 1].forEach(e => {
         const E = r.pts[e ? n - 1 : 0], d = dir(r.pts, e); let far = 0;
         for (const o of KELO_ROADS) {
-          if (o === r || o.elevated || !keloRoadActive(o)) continue;
+          if (o === r || o.elevated || o.apron || r.apron || !keloRoadActive(o)) continue;
           [0, 1].forEach(f => { const F = o.pts[f ? o.pts.length - 1 : 0]; if (Math.hypot(F[0] - E[0], F[1] - E[1]) > 0.6) return; const q = dir(o.pts, f), c = -(d[0] * q[0] + d[1] * q[1]); if (c < -0.2 || c > 0.9999) return; far = Math.max(far, Math.min(r.w, o.w) / 2 * Math.min(1, Math.sqrt((1 - c) / (1 + c)))); });
         }
         if (far > 0.05) { pts[e ? n - 1 : 0] = [E[0] + d[0] * far, E[1] + d[1] * far]; }
@@ -286,7 +287,7 @@ function roadJoined(r) {
 // within 4 mm of the straight line between two rows) and where another road is near
 function roadRows(r) {
       const S = ROAD_SURFACE, W = r.w / 2 + (r.kind === 'paved' ? S.shoulder : r.kind === 'gravel' ? S.verge : S.border), base = roadSamples(r, 3), G = getAnalyticalGroundHeight;
-      const others = KELO_ROADS.filter(o => o.id !== r.id && !o.elevated && keloRoadActive(o));
+      const others = KELO_ROADS.filter(o => o.id !== r.id && !o.elevated && !o.apron && keloRoadActive(o));   // (the shore's level aprons need no closer rows)
       const mid = (a, b) => { const l = Math.hypot(b.x - a.x, b.z - a.z); return { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, s: (a.s + b.s) / 2, seg: b.seg, v: false, nx: -(b.z - a.z) / l, nz: (b.x - a.x) / l, l }; };
       let rows = base;
       for (let pass = 0; pass < 5; pass++) {
@@ -310,7 +311,7 @@ function roadRows(r) {
 function roadLayout(r) {
       const S = ROAD_SURFACE, smp = roadRows(roadJoined(r)), cols = roadColumns(r), off = [cols[0].a, ...cols.map(c => c.b)];
       const n = smp.length, m = off.length, h = r.w / 2, x = new Float32Array(n * m), z = new Float32Array(n * m), g = new Float32Array(n * m), lift = new Float32Array(n * m);
-      const meets = (x, z) => KELO_ROADS.some(o => o.id !== r.id && !o.elevated && keloRoadActive(o) && roadWithin(o, x, z, o.w / 2 + 0.05));
+      const meets = (x, z) => KELO_ROADS.some(o => o.id !== r.id && !o.elevated && !o.apron && keloRoadActive(o) && roadWithin(o, x, z, o.w / 2 + 0.05));
       for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) {
         const q = i * m + j, o = off[j];
         [x[q], z[q]] = roadPoint(smp, i, o); g[q] = getAnalyticalGroundHeight(x[q], z[q]);
@@ -723,6 +724,7 @@ function buildValleyStreetLights3D() {
       KELO_ROADS.forEach(r => {
         if (!VALLEY_LIGHT_ROADS.has(r.id)) return;
         const step = spacingFor(r.id);
+        if (r.apron) return;   // (its lamps are the road's it opens off)
         const smp = roadSamples(r, 2.0);
         if (!smp.length) return;
         const totalS = smp[smp.length - 1].s;
@@ -737,7 +739,7 @@ function buildValleyStreetLights3D() {
           const off = r.w / 2 + 0.75;
           const x = p.x + p.nx * sd * off, z = p.z + p.nz * sd * off;
           if (typeof SITE !== 'undefined' && SITE.lake && z > SITE.lake.shoreZ - 0.5) continue;
-          if (KELO_ROADS.some(o => o !== r && roadCentreDistance(o, x, z) < o.w / 2 + 1.1)) continue;
+          if (KELO_ROADS.some(o => o !== r && !o.apron && roadCentreDistance(o, x, z) < o.w / 2 + 1.1)) continue;
           if (spots.some(sp => Math.hypot(sp.x - x, sp.z - z) < 9.5)) continue;
           // Inward direction toward road centre
           const dx = -p.nx * sd, dz = -p.nz * sd;

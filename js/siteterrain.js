@@ -11,26 +11,6 @@
 //     back into the slope over gentle banks.
 //   - South of the shore the lake bed drops away as it always did.
 
-// 0 to 1 smoothly as t goes 0 to 1
-function siteSmooth(t) { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); }
-
-// Where the lake starts at x: the old shore line, and the long curve of the land pushed out (SITE.southShore.line, smooth
-// through its points and never past them), its edge in small bays. (js/look.js siteShoreGlsl: the points joined straight)
-function siteShoreZ(x) {
-      const S = SITE.southShore, P = S.line, n = P.length;
-      if (!(x > S.west && x < S.east)) return SITE.lake.shoreZ;
-      if (!S.slope) {
-        const d = P.slice(1).map((p, i) => (p[1] - P[i][1]) / (p[0] - P[i][0]));
-        S.slope = P.map((p, i) => (i === 0 || i === n - 1 ? 0 : d[i - 1] * d[i] <= 0 ? 0 : 2 * d[i - 1] * d[i] / (d[i - 1] + d[i])));
-      }
-      let i = 0; while (x > P[i + 1][0]) i++;
-      const w = P[i + 1][0] - P[i][0], t = (x - P[i][0]) / w, u = 1 - t, m = S.slope;
-      const z = P[i][1] * (1 + 2 * t) * u * u + P[i + 1][1] * (3 - 2 * t) * t * t + w * (m[i] * t * u * u - m[i + 1] * t * t * u);
-      const k = S.bay * siteSmooth((x - S.west) / 14) * (1 - siteSmooth((x - S.east + 14) / 14));
-      return z + k * (Math.sin(x * 0.31 + 0.8) + 0.6 * Math.sin(x * 0.83 + 2.1) + 0.25 * Math.sin(x * 1.9));
-    }
-// A place on the beach or in the water of the old shore, as far from the water's edge as it was: z moved out with the shore at x
-function siteLakeZ(x, z) { return z + siteShoreZ(x) - SITE.lake.shoreZ; }
 // The same for shaders: the shore at world x (an expression in GLSL; north of z 4 no point is asked)
 function siteShoreGlsl(x, z) {
       const P = SITE.southShore.line, f = v => (v < 0 ? `( ${v.toFixed(3)} )` : v.toFixed(3));

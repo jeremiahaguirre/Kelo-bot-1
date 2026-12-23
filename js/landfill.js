@@ -112,7 +112,7 @@ function startLandFill(x = null, why = '') {
       if (fx > -5 && fx < 10) fx = fx < 2.5 ? -6 : 11;
       fx = Math.round(clampNumber(fx, WORLD_MIN_X + 4, WORLD_MAX_X - 4, -18) * 10) / 10;
       // and off the town's shore, which no truck may drive to: the reachable column nearest to it
-      if (landFillTipInTown({ x: fx, z: siteLakeZ(fx, 10.6), r: FILL_RADIUS })) fx = LAND_FILL_COLUMNS.reduce((a, b) => Math.abs(b - fx) < Math.abs(a - fx) ? b : a);
+      if (landFillTipInTown({ x: fx, z: 10.6, r: FILL_RADIUS })) fx = LAND_FILL_COLUMNS.reduce((a, b) => Math.abs(b - fx) < Math.abs(a - fx) ? b : a);
       const sameColumn = state.landFills.filter(f => f.done && Math.abs(f.x - fx) < 1);
       const fz = Math.max(siteLakeZ(fx, 10.6), ...sameColumn.map(f => f.z + FILL_RADIUS * 1.6));
       const f = { id: 'fill-' + Date.now().toString(36), x: fx, z: Math.round(fz * 10) / 10, r: FILL_RADIUS, volume: 0, done: false, startedAt: Date.now(), why: String(why).slice(0, 160) };

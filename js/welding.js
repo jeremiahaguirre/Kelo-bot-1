@@ -2072,6 +2072,7 @@ function updateWeldingRigAfterPose(t) {
       if (weldRig.active) weldArmsAsDrawn(dt, !state.isWalking || weldRig.held.length > 0);
       else if (weldLettingGo()) weldArmsAsDrawn(dt, false);
       if (weldRig.active) { weldTurned('right'); weldTurned('left'); }
+      if (weldRig.active && keloRightHand && typeof weldForesDrawn === 'function') weldForesDrawn();
       // Something in his hand follows his palm
       if (weldRig.inHand && keloRightHand) {
         keloGroup.updateMatrixWorld(true);

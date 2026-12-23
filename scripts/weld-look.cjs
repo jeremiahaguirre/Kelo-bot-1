@@ -4,6 +4,7 @@
 //   JOB=1: the whole piece without pictures (about 2 min): every part off the stock, set, tacked, welded, ground; his hands to their marks, and what jumps (TRACE=1: the frames round it)
 //   PERF=1: what a frame costs while he welds and with the arc out, seen from Follow (script ms with nothing drawn; ms of a drawn picture)
 //   (SEAM=1: part 2, a joint seen from above; without it part 3, a joint under an overhang; open: from the open side of the table, torch, rod and bead together)
+//   HOT=<port>: the scene stays open and answers over http (try code in it, picture after picture)
 //   AT=0.35,0.6 (shares of the bead), CLEAR=1 (one more from his eyes, between beads), CLIP=<s> (a clip of it, CLIP_VIEW=eyes, an mp4), W=, H=
 // Setup (said in every report): free will paused, his gear given and on, parts 1 and 2 laid as welded, he walks in and welds part 3 by the game's own code.
 const path = require('path'), fs = require('fs'), R = path.join(__dirname, '..'); const { serve, boot } = require('./perf-lib.cjs');
@@ -82,6 +83,9 @@ const W = +(process.env.W || 1280), H = +(process.env.H || 720), AT = (process.e
     return { u, bead: __u, title: state.moodTitle, light: +forgeArcLight.intensity.toFixed(2), ripples: weldRig.bead.ripples.length };
   }, [own, CLIP > 0]).then(r => { fs.writeFileSync(path.join(OUT, name), Buffer.from(r.u.split(',')[1], 'base64')); delete r.u; return r; });
   const files = [];
+  if (process.env.HOT) {   // (the scene stays open: POST a line of game code to try it in there, GET /<view> for a picture of it)
+    await until(AT[0] - 0.05); require('http').createServer((q, r) => { let b = ''; q.on('data', d => { b += d; }); q.on('end', async () => { try { if (q.method === 'POST') r.end(JSON.stringify(await page.evaluate(b)) + '\n'); else { const v = q.url.slice(1); await view(v); r.end(JSON.stringify(await shot(`hot-${PROC}-${v}.png`, ['eyes', 'follow'].includes(v) ? null : v)) + '\n'); } } catch (e) { r.end('ERR ' + String(e).slice(0, 600) + '\n'); } }); }).listen(+process.env.HOT); console.log('hot'); await new Promise(() => {});
+  }
   if (CLIP) {   // (15 pictures a second of the game's own time)
     const v = process.env.CLIP_VIEW || 'eyes'; await view(v); const n = Math.round(CLIP * 15), at = +(process.env.AT || 0.3); await until(at);
     for (let i = 0; i < n; i++) { await page.evaluate(() => { __nodraw = true; return __step(); }); const q = await shot(`clip-${v}-${String(i).padStart(4, '0')}.jpg`, ['eyes', 'follow'].includes(v) ? null : v); if (i % 15 === 0) console.log(i, JSON.stringify(q)); }

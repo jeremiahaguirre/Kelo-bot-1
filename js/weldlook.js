@@ -275,7 +275,7 @@ function weldSeamDir(u, d, out) {
       return d;
     }
 // How the torch stands at the seam: its electrode leaning back from the way it goes and toward him, the handle away from him
-const weldAim = { right: new THREE.Quaternion(), left: new THREE.Quaternion(), torch: new THREE.Quaternion(), rod: new THREE.Vector3(), rodTip: new THREE.Vector3(), w: { right: 0, left: 0 }, want: { right: false, left: false } };
+const weldAim = { right: new THREE.Quaternion(), left: new THREE.Quaternion(), torch: new THREE.Quaternion(), rod: new THREE.Vector3(), rodTip: new THREE.Vector3(), fore: { right: new THREE.Vector3(), left: new THREE.Vector3() }, drawn: { right: new THREE.Vector3(), left: new THREE.Vector3() }, w: { right: 0, left: 0 }, want: { right: false, left: false } };
 function weldTorchAim(u, kind, k = 1) {
       const n = weldTool.node, K = WELD_ARC[kind] || WELD_ARC.mig, d = _wlA, out = _wlB; weldSeamDir(u, d, out);
       // (round a curve his wrist follows it only in part: turned all the way with it his arm ran into its limit in the second half, 12 cm off the pool, live)
@@ -289,12 +289,22 @@ function weldTorchAim(u, kind, k = 1) {
       _wlQ.setFromRotationMatrix(_wlM2.multiply(_wlM.invert())); if (k >= 1) weldAim.torch.copy(_wlQ); else weldAim.torch.slerp(_wlQ, k);   // (turned over a moment: from tack to tack the way of a curved seam changes at once)
       (weldAim.electrode || (weldAim.electrode = new THREE.Vector3())).copy(L).applyQuaternion(weldAim.torch);
     }
-// A hand closed round a bar along z (world): its wrist toward the elbow
-function weldHandRound(side, z, q) {
-      const h = side === 'right' ? keloRightHand : keloLeftHand, s = side === 'right' ? keloRightArm : keloLeftArm;
-      const Z = new THREE.Vector3().copy(z).normalize(), Y = s.getWorldPosition(new THREE.Vector3()).sub(h.getWorldPosition(new THREE.Vector3())); Y.addScaledVector(Z, -Y.dot(Z));
-      if (Y.lengthSq() < 1e-6) Y.set(0, 1, 0); Y.normalize();
-      return q.setFromRotationMatrix(_wlM.makeBasis(new THREE.Vector3().crossVectors(Y, Z), Y, Z));
+// A hand closed round a bar along z (world): its wrist in line with his forearm as far as the bar lets it. The bar lies a little aslant through his
+// fist (up to WELD_GRIP.tilt) before his wrist bends. (The wrist went toward his shoulder instead: his elbow is far below that, so both hands were
+// folded back 110 to 160 degrees and stood inside their own cuffs, live)
+const WELD_GRIP = { tilt: 0.42, ease: 5 };
+// The way from his hand to his elbow. Read once he is drawn: when the hands are aimed his arms still hang at rest, before they are solved
+function weldForeWay(side, out) { const h = weldHandOf(side); return h && h.parent ? h.parent.getWorldPosition(out).sub(h.getWorldPosition(_wlD)).normalize() : out; }
+function weldForesDrawn() { weldForeWay('right', weldAim.drawn.right); weldForeWay('left', weldAim.drawn.left); }
+function weldHandRound(side, z, q, dt = 0) {
+      const Z = new THREE.Vector3().copy(z).normalize(), D = weldAim.drawn[side], F = new THREE.Vector3().copy(D);
+      // (eased: his elbow follows his hand, and his hand his elbow)
+      if (F.lengthSq() < 0.5) weldForeWay(side, F);
+      const was = weldAim.fore[side]; if (dt > 0 && was.lengthSq() > 0) F.lerpVectors(was, F, 1 - Math.exp(-WELD_GRIP.ease * dt)).normalize(); was.copy(F);
+      const along = Math.asin(Math.max(-1, Math.min(1, F.dot(Z)))), t = Math.max(-WELD_GRIP.tilt, Math.min(WELD_GRIP.tilt, along)), Y = F.addScaledVector(Z, -F.dot(Z));
+      if (Y.lengthSq() < 1e-6) Y.set(0, 1, 0).addScaledVector(Z, -Z.y); Y.normalize();
+      const y = new THREE.Vector3().copy(Y).multiplyScalar(Math.cos(t)).addScaledVector(Z, Math.sin(t)); Z.multiplyScalar(Math.cos(t)).addScaledVector(Y, -Math.sin(t));
+      return q.setFromRotationMatrix(_wlM.makeBasis(new THREE.Vector3().crossVectors(y, Z), y, Z));
     }
 const weldHandOf = side => (side === 'right' ? (typeof keloRightHand !== 'undefined' ? keloRightHand : null) : typeof keloLeftHand !== 'undefined' ? keloLeftHand : null);
 // From a to b by w, on round the way it began (mem: that way, kept while the turn lasts). Quaternion.slerp takes the shorter way each time it is asked:
@@ -322,8 +332,8 @@ function weldWristFrame(dt) {
       const P = weldRig.pose, still = Boolean(P && P.kind === 'reach' && P.side === 'left' && weldRig.hand.right && weldRig.hand.right.userData === 'tip'), weld = Boolean(P && (P.kind === 'weld' || still) && weldRig.holdingGun && weldTool.node), rod = weld && !still && weldRod.at === 'hand' && !weldRig.leftAt, kind = weldProcessNowOn();
       // (how each hand is when nothing turns it: read only while nothing does)
       ['right', 'left'].forEach(s => { const h = weldHandOf(s); if (!h) return; const r = h.userData.weldRest || (h.userData.weldRest = new THREE.Quaternion()); if (weldAim.w[s] <= 0) r.copy(h.quaternion); });
-      if (weld && !still) { weldTorchAim(P.u || 0, kind, weldAim.w.right > 0 ? 1 - Math.exp(-6 * dt) : 1); weldHandRound('right', _wlC.set(0, 0, 1).applyQuaternion(weldAim.torch), weldAim.right); }
-      if (rod) { weldRodAim(P.u || 0, weldAim.w.left > 0 ? dt : 0); weldHandRound('left', weldAim.rod, weldAim.left); }
+      if (weld && !still) { weldTorchAim(P.u || 0, kind, weldAim.w.right > 0 ? 1 - Math.exp(-6 * dt) : 1); weldHandRound('right', _wlC.set(0, 0, 1).applyQuaternion(weldAim.torch), weldAim.right, weldAim.w.right > 0 ? dt : 0); }
+      if (rod) { weldRodAim(P.u || 0, weldAim.w.left > 0 ? dt : 0); weldHandRound('left', weldAim.rod, weldAim.left, weldAim.w.left > 0 ? dt : 0); }
       const ease = (k, on) => { const was = weldAim.w[k]; weldAim.w[k] = on ? Math.min(1, was + dt / 0.6) : Math.max(0, was - dt / 0.95); if (was > 0 && weldAim.w[k] <= 0) { const h = weldHandOf(k); if (h) h.quaternion.copy(h.userData.weldRest); } };
       ease('right', weld); ease('left', rod);
       if (weldTool.host && weldAim.w.right <= 0) weldTool.host.quaternion.identity();

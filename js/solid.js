@@ -15,6 +15,9 @@
 const SOLID = { R: 0.3, EASE: 0.38, FOOT: 0.36, TOP: 1.62, PIECE: 0.09, SCAN_MS: 0.18, REST_MS: 300, REST_R: 12, CELL: 4, WIDE: 160, COPIES: 6000, PLAN_CELL: 0.2, PLAN_MS: 1.5, PLAN_AGAIN_MS: 2500 };
 const SOLID_COPIES = new Set(['chunkProxies', 'pictureBatches', 'shadowBatches', 'twins']);   // (the same things once more, for the graphics card)
 const SOLID_AIR = /sky|cloud|water|sea|surf|snow|rain|gull|fog|stars|moon|smoke|steam|spark|glow|beam|halo|shadow|flame|dust|debris/i;
+// Painted on a surface, not a thing: a soft shadow under a house or a tree, a mark, a pool of light. (The dark patch round his house lies flat
+// 0.67 over the ground beside it: it kept him off his own wall, and he could not reach the brush for the solar panel, BUG-334)
+function solidPaint(m) { return m.blending === THREE.MultiplyBlending || Boolean(m.transparent && m.depthWrite === false && m.polygonOffset); }
 const SOLID_PASS = [
   [/grass|tuft|meadow|flower|fern|reed|wheat|barley|canola|crop|underbrush|clover/i, 'soft plants bend aside'],
   [/^(outerLands|farLands|farmGround|choreGround|terrain|siteGround|northPatch|footprints|tracks?|road|streets?|paths?)\b/i, 'the ground itself'],
@@ -35,7 +38,7 @@ function solidThing(o) {
 function solidThingLook(o) {
       if (!o.isMesh || o.isSkinnedMesh || o.isBatchedMesh || !o.geometry || !o.geometry.attributes || !o.geometry.attributes.position) return false;
       const m = Array.isArray(o.material) ? o.material[0] : o.material;
-      if (!m || m.visible === false || m.blending === THREE.AdditiveBlending || m.side === THREE.BackSide || SOLID_AIR.test(o.name || '')) return false;
+      if (!m || m.visible === false || m.blending === THREE.AdditiveBlending || solidPaint(m) || m.side === THREE.BackSide || SOLID_AIR.test(o.name || '')) return false;
       if (m.userData && (m.userData.seasonal || m.userData.solidPass)) return false;   // (a tree's crown: twigs and needles give way, its trunk does not)
       if (o.userData.gravity !== undefined && o.userData.life !== undefined) return false;   // (drops and splinters in the air)
       if (/^(grass|flowers)$/.test(o.userData.fx || '')) return false;   // (the tufts and wild flowers round the camera have no name: they bent for nobody, and he went round them)
@@ -365,6 +368,18 @@ function solidFree() {
       // (down on any seat inside or in Los Angeles: held off it by the seat itself he sat in the air 40 cm beside a table's chair, BUG-259)
       const sits = typeof keloClip !== 'undefined' && SOLID_SEATS.has(keloClip.req);
       return Boolean(trip && (trip.ride || trip.rideTail > 0 || (trip.pose && !trip.path && (trip.seated || sits))));
+    }
+// Where he can stand for work at (x, z), facing face: there, or where the thing itself keeps him off it the nearest spot he may stand on,
+// straight back from it before any other (so that his hands still come to it). At most 0.6 u away; null: nowhere near
+function solidStandSpot(x, z, face = null) {
+      if (solid.pass < 2 || window.KELO_SOLID_OFF || (indoorTrip.active && indoorTrip.pos)) return { x, z };
+      const y = keloFloorAt(x, z), list = solidAround(x, z, y, 1.4), free = (a, b) => solidRoom(list, a, b, y, SOLID.R + 0.02).d >= SOLID.R + 0.02 && !solidWithin(list, a, b, y);
+      if (free(x, z)) return { x, z };
+      for (let d = 0.1; d <= 0.61; d += 0.1) {
+        const k0 = face === null ? 0 : face + Math.PI;
+        for (let i = 0; i < 12; i++) { const a = k0 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI / 6, p = { x: x + Math.sin(a) * d, z: z + Math.cos(a) * d }; if (free(p.x, p.z)) return p; }
+      }
+      return null;
     }
 // Outdoors: what he walks up to is itself a solid thing (his bed, a wall, a machine): beside it is there. How near counts, for
 // js/scene.js arrivalRadius: the nearest spot he can stand on, and an arm's length (the planner's squares are 0.75 wide)

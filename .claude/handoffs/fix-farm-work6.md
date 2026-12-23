@@ -23,3 +23,8 @@ Open, seen: combine shuffles at the open gate up to 160 s; tractor clips cart 1.
 ## Commands (D = .claude/handoffs/fix-solid-la, H = .claude/handoffs/fix-farm-work6; his farm: gunzip -c .claude/handoffs/fix-farm-work5/built.json.gz > farm.json)
 - SAVE=farm.json GAME=3500 MAX=1500 node $D/dbg.cjs <_site> $H/<play>: mail-haul, haul-from-road, seed-short, clear, wire-fertilize, hall, harvest1. sick, winter: add DAY=190 or 20 and the word east at the end, no SAVE.
 - node scripts/all-jobs.cjs --site <_site> --out <dir> --jobs 2 --group 1 --cap 1800 --only '^farm:field '
+## BUG-442 haul, last plays (normal speed, one run each)
+- Main 20039905 + 6eeb2829 + patch, mail-haul: parcel 22 s, tractor at (348.8,-86.0); haul 1 truck gives up (544 s), haul 2 on foot true 263 s, 1000 kg on the books. BUT the truck ended at (348.6,-85.8): in the tractor, by the numbers.
+- The same, haul-from-road: truck held at (67,-5) "no-path", then left at (81,-83) after about 300 s on its way home; on foot true 233 s.
+- Not known: what holds the truck at (67,-5); Play check #7's got through on High (478 s), these ran on Fast.
+- fix/farm-work6 with the patch, mail-haul: was still running at the handoff; not read unless a line follows here.

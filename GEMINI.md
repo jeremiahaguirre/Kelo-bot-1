@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 12:32 UTC: BUG-335 blocks nothing: only the checker's made-up farm, real saves park and drive right on the trial (43 s home, main 39 to 59). Its cure (checker only, 1fd5c46) is on trial/eightythird 849c785b; farmwest10 stays known and does not count.
+
 - 2026-12-23 12:29 UTC: machines sheet 4 (the five routers with ribbed dust hoses, fix/machine-looks3): seen by the coordinator, sent back before Jeremiah sees it (spoilboards too dark for MDF, ragged sun edges on SmartShop's side, pictures too dark, two gantries without detail). Full gates run on 8c48f33d.
 
 - 2026-12-23 12:28 UTC: trial/eightythird is 8c48f33d: BUG-336 cured (fix/north-lamp ff64c96, the north building's lamp goes with him; 0 of 39 walk pictures over 60 % black, before 3 of 36). BUG-333 stands on fix/weld-look2 8d4a896, joined after its clips and frame time. Electronics floor #11 proves the board job again on the new stairs before its sha.

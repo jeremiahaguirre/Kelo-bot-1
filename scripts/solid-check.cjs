@@ -86,7 +86,7 @@ async function run(browser, base, name) {
     let held = arg.freeWill !== true, lost = 0; const others = () => { const m = state.isPracticing; state.isPracticing = false; const f = keloIsFree(); state.isPracticing = m; return !f; };
     const free = async () => { state.isBusy = false; for (let i = 0; i < 600 && others(); i++) await wait(200); };
     const own = async f => { await free(); held = false; state.isPracticing = false; try { return await f(); } finally { for (let i = 0; i < 300 && state.isPracticing; i++) await wait(33); if (state.isPracticing) lost++; held = state.isPracticing = true; } };
-    const step = async (what, f, max) => { S.step = what; const a = C.now, e = { what }; log.push(e); try { e.end = await Promise.race([f(), wait(max).then(() => 'time up')]); } catch (x) { e.end = 'error ' + (x && x.message); } if (e.end && typeof e.end === 'object') e.end = JSON.stringify(e.end); e.end = String(e.end).slice(0, 80); e.s = Math.round((C.now - a) / 1000); if (lost) { e.end += ', MARK ' + lost + ' x WRONG'; lost = 0; } };
+    const step = async (what, f, max) => { S.step = what; const a = C.now, e = { what }; log.push(e); try { e.end = await Promise.race([f(), wait(max).then(() => 'time up')]); } catch (x) { e.end = 'error ' + (x && x.message); } if (e.end && typeof e.end === 'object') e.end = JSON.stringify(e.end); e.end = String(e.end).slice(0, +(window.__cut || 1600)); e.s = Math.round((C.now - a) / 1000); if (lost) { e.end += ', MARK ' + lost + ' x WRONG'; lost = 0; } };
     window.__play({ wait, free, step, own, arg, S }).then(() => { done = true; held = state.isPracticing = false; }, e => { done = true; held = state.isPracticing = false; fail = String(e && e.stack || e).slice(0, 400); });
     while (!done && C.real() - r0 < realMax && C.now - from < gameMax) {
       if (held) _busyStuckSince = 0;   // (the game's own watchdog takes a mark off that stands 45 s without a job it knows: not this one, nor from its time)
@@ -121,7 +121,7 @@ else if (require.main === module) (async () => {
     const browser = await chromium.launch();
     while (todo.length) { const n = todo.shift(); let r; try { r = await run(browser, base, n); } catch (e) { r = { name: n, fail: String(e.message || e).slice(0, 300), hits: [], errors: [], log: [] }; } out.push(r);
       const bad = r.hits.filter(h => !/^(seated|lying|boarding|on stairs)/.test(h.how));
-      console.log(`${n}: ${bad.length} touches, ${bad.reduce((a, h) => a + h.s, 0).toFixed(1)} s in things, worst ${Math.max(0, ...bad.map(h => h.cm))} cm; ${r.game} game s in ${r.real} s, ${r.walked} m, ${r.costMs} ms a frame to check; steps ${r.log.length}${r.done ? '' : ' (cut short)'}; page errors ${r.errors.length}${r.fail ? ' FAIL ' + r.fail : ''}`);
+      console.log(`${n}: ${bad.length} touches, ${bad.reduce((a, h) => a + h.s, 0).toFixed(1)} s in things, worst ${Math.max(0, ...bad.map(h => h.cm))} cm; ${r.game} game s in ${r.real} s, ${r.walked} m, machines ${Object.values(r.rolled || {}).reduce((a, b) => a + b, 0)} m, ${r.costMs} ms a frame to check; steps ${r.log.length}${r.done ? '' : ' (cut short)'}; page errors ${r.errors.length}${r.fail ? ' FAIL ' + r.fail : ''}`);
       if (process.env.LOG) r.log.forEach(l => console.log(`   ${l.s} s ${l.what}: ${l.end}`)); }
     await browser.close();
   }));

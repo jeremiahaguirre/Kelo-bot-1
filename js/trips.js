@@ -35,8 +35,9 @@ const TRIP_NOT_VEHICLE_RE = /\b((?<!jet )fuel(?! injected)|gas can|cans? of gas|
 // shore east of the yard, past the pond, and on the open ground west of the Workshop's north building. At (27, 6.6),
 // (33.5, 11.4) and (40, 11.4) the truck had to stand on the post office's pickup table for the first, and in the lake or
 // on the trailer in front for the others)
-const TRAILER_SLOTS = [[46.5, 10.8], [77, 10.8], [10, -72]];
-const TRAILER_OLD_SLOTS = [[27.0, 6.6], [33.5, 11.4], [40.0, 11.4]];
+// (2026-12-22: the one at (46.5, 10.8) lay on the shore's turning ground, js/roads.js: it is on the new land behind the other)
+const TRAILER_SLOTS = [[77, 16.6], [77, 10.8], [10, -72]];
+const TRAILER_OLD_SLOTS = [[27.0, 6.6], [33.5, 11.4], [40.0, 11.4], [46.5, 10.8]];
 const TRAILER_ROT_Y = Math.PI;
 
 // (the low-loader, js/lowloader.js, is a tractor unit with its own trailer: a machine he drives, not a trailer)
@@ -162,7 +163,7 @@ function tripHasHitch(tow) {
 
 // A coarse grid over the island, the range and the Workshop's north land (to 2 units past the shore):
 // ground height, snow, water, roads. Built fresh for each plan.
-const TRIP_GRID = { x0: WORLD_MIN_X, z0: WORLD_MIN_Z, step: 2, nx: Math.round((WORLD_MAX_X - WORLD_MIN_X) / 2) + 1, nz: Math.round((WORLD_MAX_Z + 2 - WORLD_MIN_Z) / 2) + 1 };
+const TRIP_GRID = { x0: WORLD_MIN_X, z0: WORLD_MIN_Z, step: 2, nx: Math.round((WORLD_MAX_X - WORLD_MIN_X) / 2) + 1, nz: Math.round((Math.max(WORLD_MAX_Z + 2, SITE.southShore.maxZ + 3) - WORLD_MIN_Z) / 2) + 1 };
 
 function tripOnRoad(x, z) {
       if (typeof inParkingArea === 'function' && inParkingArea(x, z, 1)) return true;
@@ -626,10 +627,11 @@ if (typeof updateVehicles === 'function') {
 // --- The trip planner ------------------------------------------------------------------------------
 const TRIP_PLACES = {
   mountain: { x: 50, z: -16, label: 'up on the snowy mountain' },
-  lake: { x: 14, z: 20, label: 'out on the lake' }
+  lake: { x: 14, z: 30, label: 'out on the lake' }
 };
-// Where a trailered boat is backed into the water: the beach below the vehicle yard
-const BOAT_LAUNCH = { x: 24, pullOutZ: -3.5, startZ: 3.0, backZ: 1.6, waterZ: 13.5 };
+// Where a trailered boat is backed into the water: the beach below the vehicle yard, down the gravel lane to it (js/roads.js
+// boat_lane). shoreZ: the water's edge there; the rest as far from it as they were from the old shore
+const BOAT_LAUNCH = { x: 24, pullOutZ: 11.7, startZ: 18.2, backZ: 16.8, waterZ: 28.7, shoreZ: 22.7 };
 const TRIP_RIDE_RANGE = 30; // how far he rides on its own ground before turning back
 const TOW_KINDS = { snowmobile: ['pickup', 'dump truck'], boat: ['pickup', 'dump truck'], excavator: ['dump truck'] };
 const TRIP_VERBS = { snowmobile: 'ride the snowmobile', boat: 'take the boat', excavator: 'take the excavator', bike: 'ride my bike', pickup: 'drive the pickup', 'dump truck': 'drive the dump truck', helicopter: 'fly the helicopter', balloon: 'fly the balloon' };
@@ -675,7 +677,8 @@ function vehicleLocationLabel(v) {
       }
       if (TRAILER_SLOTS.some(([x, z]) => Math.hypot(v.x - x, v.z - z) < 4)) return 'the trailer row by the yard';
       if (DOCK_SLOTS.some(([x, z]) => Math.hypot(v.x - x, v.z - z) < 3)) return 'the dock';
-      if (v.z > 9.2) return 'out on the lake';
+      if (v.z > 9.2 && v.z > siteShoreZ(v.x)) return 'out on the lake';
+      if (v.z > 9.2) return 'the shore south of the Workshop';
       if (v.z < valleyFootZ(v.x)) return 'up the mountain';
       const near = Object.values(TOWN_LOCATIONS).filter(l => l.building).sort((a, b) => Math.hypot(a.x - v.x, a.z - v.z) - Math.hypot(b.x - v.x, b.z - v.z))[0];
       return near ? `near the ${near.building}` : 'out in the valley';
@@ -1002,8 +1005,13 @@ async function tripExitVehicle(v) {
 async function tripReverse(v, to, speed = 1.3) {
       const rot = state.botRotY, from = { ...state.botPos };
       // Timed by the clock, not by steps, so a slow computer doesn't make it crawl
-      const len = Math.hypot(to.x - from.x, to.z - from.z), ms = Math.max(300, len / Math.abs(speed) * 1000), ran = keloClock();
+      const len = Math.hypot(to.x - from.x, to.z - from.z), ms = Math.max(300, len / Math.abs(speed) * 1000);
+      const at = t => { const p = Math.min(1, t / ms); return { x: from.x + (to.x - from.x) * p, z: from.z + (to.z - from.z) * p, rotY: rot - Math.PI / 2 }; };
+      // (it waits while something is in its way, js/vehiclesolid.js; false when that does not go away)
+      const ran = typeof vsClock === 'function' ? vsClock(v, at, typeof lsClockOpts === 'function' ? await lsClockOpts(v) : undefined) : keloClock();
+      let ok = true;
       for (;;) {
+        if (ran.over && ran.over()) { ok = false; break; }
         const p = Math.min(1, ran() / ms);
         state.botPos = { x: from.x + (to.x - from.x) * p, z: from.z + (to.z - from.z) * p };
         state.targetPos = { ...state.botPos };
@@ -1012,14 +1020,17 @@ async function tripReverse(v, to, speed = 1.3) {
         await keloNextFrame();
       }
       v.x = state.botPos.x; v.z = state.botPos.z; v.rotY = rot - Math.PI / 2;
+      return ok;
     }
 
 // Turning the vehicle to face a heading, a little at a time
 async function tripTurnTo(b) {
       const want = b + Math.PI / 2;
       let d = ((want - state.botRotY) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI;
-      const start = state.botRotY, ms = Math.max(200, Math.abs(d) * 600), ran = keloClock();
+      const start = state.botRotY, ms = Math.max(200, Math.abs(d) * 600), v = (state.vehicles || []).find(q => q.id === state.riding);
+      const ran = v && typeof vsClock === 'function' ? vsClock(v, t => ({ x: state.botPos.x, z: state.botPos.z, rotY: start + d * Math.min(1, t / ms) - Math.PI / 2 })) : keloClock();
       for (;;) {
+        if (ran.over && ran.over()) return false;
         const p = Math.min(1, ran() / ms);
         state.botRotY = start + d * p;
         state.targetPos = { ...state.botPos };
@@ -1087,13 +1098,15 @@ async function tripLoad(cargo, trailer, label) {
         if (Math.hypot(cargo.x - foot.x, cargo.z - foot.z) > 1.5) await tripDrive(cargo, [foot], `Creeping the ${plain} over to the ramp`);
         else await tripBoard(cargo);
         if (state.riding !== cargo.id) return false;   // (he could not get to it: nothing goes up the ramp)
-        await tripTurnTo(b);
+        if ((await tripTurnTo(b)) === false) { await tripExitVehicle(cargo); return false; }
         state.moodTitle = label || `Riding the ${plain} up the ramp`;
         state.speechBubble = 'Slow and steady up the ramp...';
         renderAllUI();
         tripRig.ramp = { cargoId: cargo.id, from: foot, to: deck };
         tripSetRiding(cargo, 0.3);
-        await tripReverse(cargo, deck, 0.9); // at a crawl, in a straight line up the ramp
+        const up = await tripReverse(cargo, deck, 0.9); // at a crawl, in a straight line up the ramp
+        // (something stands in its way: back down to the foot, and nothing is loaded)
+        if (up === false) { await tripReverse(cargo, foot, 0.9); tripRig.ramp = null; await tripExitVehicle(cargo); return false; }
         tripRig.ramp = null;
         state.riding = null; state.ridingSpeed = 1; state.ridingMode = null;
       }
@@ -1136,7 +1149,8 @@ async function tripUnload(cargo, trailer, waterAt = null) {
       state.speechBubble = 'Easy... easy... and down.';
       renderAllUI();
       tripRig.ramp = { cargoId: cargo.id, from: foot, to: deck };
-      await tripReverse(cargo, foot, 0.9);
+      // (something stands at the foot of the ramp: up again, and it stays on the trailer)
+      if ((await tripReverse(cargo, foot, 0.9)) === false) { await tripReverse(cargo, deck, 0.9); tripRig.ramp = null; await tripExitVehicle(cargo); ts.loads[trailer.id] = cargo.id; return false; }
       tripRig.ramp = null;
       tripRampDown(trailer, false);
       Object.assign(cargo, { x: foot.x, z: foot.z, rotY: b });
@@ -1377,7 +1391,11 @@ async function runHaulTrip(plan) {
       if (key === 'boat') {
         const L = BOAT_LAUNCH;
         // (up from the beach with the trailer straight behind him, facing north, then back down)
-        if ((await rigTow(tow, [0, 3, 6, 10].flatMap(up => [6, 3].map(run => ({ x: L.x, z: L.pullOutZ - up, h: Math.PI, run, cost: up + 6 - run }))), `Towing the ${cp} to the beach`)) === false) return tripStop(`I can't get over to the ${tp} from here, so the trip stops here.`);
+        // (first onto the gravel way south of the road, going west: off the road itself it had 13 units left to turn north in, between
+        // the hangar and the lake, and three trips in five ended there)
+        if ((await rigTow(tow, [44, 47, 41, 50].flatMap((x, i) => [18.2, 17, 19.4].map((z, k) => ({ x, z, h: -Math.PI / 2, run: 3, cost: i + k }))), `Towing the ${cp} to the beach`)) === false) return tripStop(`I can't get over to the ${tp} from here, so the trip stops here.`);
+        // (also close short of the road: he may have left his scooter at the head of the lane)
+        if ((await rigTow(tow, [0, 1, 2, 3, 4.5, 6, 10].flatMap(up => [6, 3, 2, 1].map(run => ({ x: L.x, z: L.pullOutZ - up, h: Math.PI, run, cost: up + 6 - run }))), `Towing the ${cp} to the beach`)) === false) return tripStop(`I can't get over to the ${tp} from here, so the trip stops here.`);
         state.speechBubble = 'Now back it down the beach, slowly, until the boat floats.';
         renderAllUI();
         await tripReverse(tow, { x: state.botPos.x, z: L.backZ }, 1.0);
@@ -1386,14 +1404,14 @@ async function runHaulTrip(plan) {
         const rear = tripDeckPoints(cargo, trailer);
         if ((await tripUnload(cargo, trailer, { x: rear.foot.x, z: Math.max(L.waterZ, rear.foot.z + 1) })) === false) return tripStop(`I couldn't float the ${cp} off.`);
         // 3. Out on the water and back
-        if ((await driveVehicle(cargo, { x: plan.dest.x, z: Math.max(14, plan.dest.z) }, `Rowing the ${cp} out on the lake`)) === false) return false;
+        if ((await driveVehicle(cargo, { x: plan.dest.x, z: Math.max(siteShoreZ(plan.dest.x) + 6.5, plan.dest.z) }, `Rowing the ${cp} out on the lake`)) === false) return false;
         state.speechBubble = pick(['Launched from my own trailer! The lake is huge from out here.', 'No dock needed: I backed it right in.', 'The water is so calm today.']);
         renderAllUI();
         await tripSleep(2500);
         if ((await driveVehicle(cargo, { x: rear.foot.x, z: Math.max(L.waterZ, rear.foot.z + 1) }, `Rowing the ${cp} back to the trailer`)) === false) return false;
         state.riding = null; state.ridingSpeed = 1; state.ridingMode = null;
         // he wades ashore beside the trailer (no jump from the boat to the beach)
-        if (!(await keloGoTo({ x: L.x + 2.2, z: 8.2 }))) return tripStop(`I can't get back up the beach to the ${trp} from here.`);
+        if (!(await keloGoTo({ x: L.x + 2.2, z: L.shoreZ + 0.7 }))) return tripStop(`I can't get back up the beach to the ${trp} from here.`);
         if ((await tripLoad(cargo, trailer)) === false) return tripStop(`I couldn't winch the ${cp} back onto the ${trp}.`);
         await tripStrap(trailer, true);
         if ((await tripDrive(tow, [{ x: L.x, z: L.pullOutZ }], `Pulling the ${cp} out of the water`)) === false) return tripStop(`I can't get over to the ${tp} from here, so the trip stops here.`);

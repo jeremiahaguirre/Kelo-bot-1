@@ -934,8 +934,7 @@ async function projectForkliftOut(p, plan, wip, to) {
           say(`Couldn't line the forklift up`, `I couldn't line the forklift up with the ${name}. It waits in the bay for now.`); return false;
         }
         // (the forks set to the load's width by hand, at the fork tips, if they are not already)
-        if (!(await projectSetForks(v, fit.side, ry0))) return false;
-        if (stopped()) return false;
+        if (!(await projectSetForks(v, fit.side, ry0)) || stopped()) return false;
         await projectSeat(v);
         const hIn = projectMastFor(v, fit.y);
         try {
@@ -1946,7 +1945,7 @@ async function megaForkPallet(p, fl, plain, work, words) {
         renderAllUI();
         await flMastTo(fl, () => ({ h: flEntryH(fl, pal), t: flEntryTilt(fl, pal) }), 300);
         const level = flFollow(fl, pal);
-        try { await forkliftCreepTo(fl, { ...pick, ry: MEGA_PALLET.ry }); } finally { level(); }
+        try { await forkliftCreepTo(fl, { ...pick, ry: MEGA_PALLET.ry }, 1.1, [pal]); } finally { level(); }
         const turn = Math.abs(Math.atan2(Math.sin((fl.rotY || 0) - MEGA_PALLET.ry), Math.cos((fl.rotY || 0) - MEGA_PALLET.ry)));
         if (Math.hypot(fl.x - pick.x, fl.z - pick.z) > 0.3 || turn > 0.1) { console.warn('pallet by the lane: the forklift stands', (fl.x - pick.x).toFixed(2), (fl.z - pick.z).toFixed(2), turn.toFixed(2)); return false; }
         await flTake(fl, pal, () => megaPalletTaken());

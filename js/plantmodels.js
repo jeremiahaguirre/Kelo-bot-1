@@ -374,6 +374,8 @@ function buildAggregatePlantGround() {
             if (d > -1.3) c = (pos.getY(i) > WATER_LEVEL + 0.02 ? new THREE.Color(0xd2bf93) : new THREE.Color(0x8a7a5c)).lerp(new THREE.Color(0xc8b48c), wob * 0.4);
             else if (walk) c = new THREE.Color(0xb3a58c).lerp(dark, wob / 4);
             else c = new THREE.Color(0x5d7d33).lerp(new THREE.Color(0x46662a), wob * 0.6).lerp(new THREE.Color(0x87884a), (1 - wob) * 0.3);
+            // (the grass thins out into the sand over two units: a hard line showed the ground's half-unit steps on a slanting shore)
+            if (d <= -1.3 && d > -3.4 && !walk) { const t = (d + 3.4) / 2.1; c.lerp(new THREE.Color(0xd2bf93), t * t * (3 - 2 * t)); }
           }
           if (typeof mottleGround === 'function') mottleGround(c, vx, vz, 0.05);
           col.setXYZ(i, c.r, c.g, c.b);
@@ -1408,7 +1410,7 @@ function aggregatePlantObstacles() {
       // lake but dry land is close) so no path past the plant cuts through the water
       const shore = [];
       const wet = (x, z) => getAnalyticalGroundHeight(x, z) < WATER_LEVEL + 0.02;
-      for (let x = 24; x <= WORLD_MAX_X + 1; x += 1.0) for (let z = 6; z <= PLANT_SHORE_Z + 3; z += 1.0) {
+      for (let x = 24; x <= WORLD_MAX_X + 1; x += 1.0) for (let z = 6; z <= SITE.southShore.maxZ + 3; z += 1.0) {
         if (!wet(x, z)) continue;
         if ([[1.5, 0], [-1.5, 0], [0, 1.5], [0, -1.5]].some(([dx, dz]) => !wet(x + dx, z + dz))) shore.push({ x, z, r: 0.55 });
       }

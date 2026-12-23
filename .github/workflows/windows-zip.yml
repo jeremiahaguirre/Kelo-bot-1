@@ -1,0 +1,38 @@
+# Adds Kelo-1-World-Windows.zip (the installer and the portable app together) to a release that
+# doesn't have it, so the showcase page's link releases/latest/download/Kelo-1-World-Windows.zip
+# always works. Build Windows app already attaches the zip to every release it makes from a tag.
+# This runs by itself whenever a release is published some other way (for example by hand on
+# GitHub), and can be run from the Actions tab ("Add Windows zip to the latest release" -> Run
+# workflow) for the newest release. It only adds the zip: the updater files are left as they are.
+name: Add Windows zip to the latest release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  zip:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Zip the release's installer and portable app
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          tag="$EVENT_TAG"
+          [ -n "$tag" ] || tag=$(gh release view -R "$REPO" --json tagName -q .tagName)
+          if gh release view "$tag" -R "$REPO" --json assets -q '.assets[].name' | grep -qx 'Kelo-1-World-Windows.zip'; then
+            echo "$tag already has the zip"; exit 0
+          fi
+          mkdir dl && cd dl
+          if ! gh release download "$tag" -R "$REPO" -p '*.exe'; then
+            echo "$tag has no Windows apps to zip"; exit 0
+          fi
+          ls -la
+          zip -j Kelo-1-World-Windows.zip *.exe
+          gh release upload "$tag" -R "$REPO" Kelo-1-World-Windows.zip --clobber

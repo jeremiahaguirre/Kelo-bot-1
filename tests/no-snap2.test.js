@@ -17,7 +17,7 @@ const SETUP = `
   const climbs = [], snaps = []; let climbing = false, bot = { ...spot };
   vehWaitClimb = async () => { const c = vehClimb; if (!c) return; climbing = true; climbs.push([c.dir, c.id, c.from, c.to]); state.botPos = { ...c.to }; vehClimb = null; climbing = false; };
   Object.defineProperty(state, 'botPos', { configurable: true, get: () => bot, set: p => { if (!climbing && Math.hypot(p.x - bot.x, p.z - bot.z) > 0.5) snaps.push([{ ...bot }, { ...p }]); bot = p; } });
-  keloTween = async (ms, fn) => fn(1); keloWalkUpTo = async () => true; keloAtVehicle = () => true; tripGoTo = async () => true;
+  keloTween = async (ms, fn) => fn(1); keloClock = () => { let t = 0; return () => (t += 1000); }; keloNextFrame = async () => {}; keloWalkUpTo = async () => true; keloAtVehicle = () => true; tripGoTo = async () => true;
 `;
 const at = (p, x, z) => Math.hypot(p.x - x, p.z - z) < 1e-6;
 
@@ -72,7 +72,7 @@ describe('in and out along the climb, never set there', () => {
   it('the dock: his feet on its boards, from its shore edge to the boat, not in them', () => {
     const { run } = loadBundle();
     const r = JSON.parse(run(`(() => { getIslandGroundHeight = () => -0.15; siteTileHeightAt = () => null; iceFloorAt = () => -Infinity; roadSurfaceTopAt = () => null;
-      const none = keloFloorAt(2.2, 8.6); dockGroup = {}; const on = keloFloorAt(2.2, 8.6), edge = keloFloorAt(2.2, 9.9), off = keloFloorAt(2.2, 10.2), side = keloFloorAt(7, 8.6);
+      const D = DOCK_DECK, z = D.z0 + 0.6, none = keloFloorAt(2.2, z); dockGroup = {}; const on = keloFloorAt(2.2, z), edge = keloFloorAt(2.2, D.z1 - 0.02), off = keloFloorAt(2.2, D.z1 + 0.28), side = keloFloorAt(7, z);
       return JSON.stringify({ none, on, edge, off, side }); })()`));
     assert.deepEqual(r, { none: -0.15, on: 0.225, edge: 0.225, off: -0.15, side: -0.15 });
   });

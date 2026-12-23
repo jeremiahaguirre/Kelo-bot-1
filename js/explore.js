@@ -59,7 +59,7 @@ function exploreGroundAt(x, z) {
       const water = typeof WATER_LEVEL === 'number' ? WATER_LEVEL : -0.18;
       if (islandContains(x, z)) return Math.max(water, getAnalyticalGroundHeight(x, z));
       const y = Math.max(water, outerTerrainHeight(x, z));
-      const coarse = !inRectXZ(NORTH_PATCH, x, z) && !siteInBox(SITE.valley, x, z);
+      const coarse = !inGroundPatch(x, z) && !siteInBox(SITE.valley, x, z);
       return coarse && !onRunwayField(x, z) ? y + Math.min(4, y * 0.15) : y;
     }
 
@@ -1495,7 +1495,7 @@ function exploreDescribeSpot(pt, short) {
       let ground;
       const ice = typeof iceThicknessCm === 'function' ? iceThicknessCm() : 0;
       if (z > 7.5 && h < water) ground = ice > 0 ? `frozen Okanagan Lake: ${ice} cm of ice over water about ${Math.max(1, Math.round(water - h))} m deep` : `Okanagan Lake, about ${Math.max(1, Math.round(water - h))} m deep here`;
-      else if (z > 8.2 && h < 0.6) ground = 'the sandy beach';
+      else if (z > siteShoreZ(x) - 1 && h < 0.6) ground = 'the sandy beach';
       else if (h > 2.6 || z < valleyFootZ(x)) ground = `the mountain, ${Math.round(h)} m up`;
       else if (x > 14 && z < -6) ground = 'the rise toward the Eastern Overlook';
       else ground = 'the valley meadow';

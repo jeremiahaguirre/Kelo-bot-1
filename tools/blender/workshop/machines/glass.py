@@ -368,7 +368,7 @@ def glasssafety():
     tube([(.33-.012, 1.300, -.009), (.33, 1.312, -.009), (.33+.012, 1.300, -.009)], .004, 'black', 6, .01, fine=False)
     # his long aramid gloves, the pair he wears at the furnace (assets/models/items/heat-gloves.glb), each by its loop, limp from its own weight: the one shows its palm, its fingers fallen forward, the other its back
     for x in (-.365, -.165): cyl((x, 1.362, B-.004), (x, 1.366, .004), .0045, 'steel', seg=10, fine=False); cyl((x, 1.366, .003), (x, 1.380, .009), .0045, 'steel', seg=10, fine=False); ball(x, 1.381, .009, .0062, 'steel', fine=False); cyl((x, 1.362, B), (x, 1.362, B+.003), .013, 'steel', seg=16, fine=False)
-    hung(1, -.365, 1.334, -.026, True, .62, -4, .010, .6); hung(-1, -.165, 1.330, -.028, False, .16, 5, .013, 2.1)
+    hung(1, -.365, 1.334, -.026, True, .50, -4, .007, .6); hung(-1, -.165, 1.330, -.028, False, .16, 5, .009, 2.1)
     # first aid
     box(.30, .52, .55, .73, B-.002, .010, 'green', .012, 2); box(.298, .522, .637, .643, B, .0115, 'dark', 0); cbox(.41, .643, .012, .05, .022, .010, 'steel', .002, fine=False); cbox(.41, .690, .0105, .060, .018, .002, 'white', 0, fine=False); cbox(.41, .690, .0105, .018, .060, .002, 'white', 0, fine=False)
 def hung(side, x, y, z, palm, curl, lean, slack, seed):
@@ -380,13 +380,18 @@ def hung(side, x, y, z, palm, curl, lean, slack, seed):
         a = J['accessors'][i]; v = J['bufferViews'][a['bufferView']]; c = {'SCALAR': 1, 'VEC3': 3}[a['type']]; f, w = {5123: ('H', 2), 5125: ('I', 4), 5126: ('f', 4)}[a['componentType']]; o = v.get('byteOffset', 0) + a.get('byteOffset', 0)
         q = struct.unpack_from('<%d%s' % (a['count']*c, f), D, o); return [q[k:k+c] for k in range(0, len(q), c)] if c > 1 else q
     L0, L1, X0 = .182, -.103, .126/1.6; mid = .015; turn = 1 if palm else -1
-    def fall(p, inner=0):
+    def fall(p, inner=0, out=0):
         u, w, v = p[0] - side*X0, p[1] - mid, (L0 - p[2])/(L0 - L1); c = max(0, 1 - v/.62)                      # across, thick, 0 at the hem to 1 at the fingertips; c: how much cuff
         half = .0735 - .034*min(1, v/.62); k = max(-1, min(1, u/half)); d = v*(L0 - L1)
-        fold = slack*c**.7*(math.cos(k*math.pi*1.5 + seed) + .45*math.sin(k*math.pi*2.6 + seed*2.3)) + .0035*math.sin(v*34 + seed + k*1.3)*max(0, 1 - abs(v - .60)/.16)
-        d += .024*c**1.5*k*k*(1 + .35*math.sin(seed)*k); u *= 1 - .30*c**1.3; w = (w*(.62 if c else .80) - inner*(1 if w > 0 else -1)) + fold
-        # the hand and the fingers: bent toward the palm the more the nearer the tip, each finger its own way, the wrist kinked to one side
-        s = max(0, d - .150); a = curl*(1 + .30*math.sin(seed*3 + u*70))*min(1, s/.13); m = a/2; w, d = w*math.cos(a) - s*math.sin(m) if s else w, (d - s) + s*math.cos(m) + (-w*math.sin(a) if s else 0) if s else d
+        fold = slack*c**.7*(math.cos(k*math.pi*1.1 + seed) + .3*math.sin(k*math.pi*2.0 + seed*2.3)) + .0035*math.sin(v*34 + seed + k*1.3)*max(0, 1 - abs(v - .60)/.16)
+        d += .024*c**1.5*k*k*(1 + .35*math.sin(seed)*k); u *= 1 - .30*c**1.3; w = w*(.62 if c else .80) + (out - inner)*(1 if w > 0 else -1) + fold; u *= 1 + out*12
+        # each finger by itself from where they part (they fan out), then all of the hand toward the palm, the more the nearer the tip
+        gap = .0106 + .12*max(0, d - .222); near = (abs(u) - gap)/.0052; w *= 1 - .93*math.exp(-near*near)*max(0, min(1, (d - .216)/.020))      # (the crease between two fingers, from the knuckles down)
+        if d > .222 and abs(u) < .045: u += math.copysign(.0034*min(1, (d - .222)/.025), abs(u) - gap)*(1 if u > 0 else -1)*max(0, 1 - abs(near)/3)
+        q = max(0, d - .250); f = 0 if abs(u) < .0106 + .12*max(0, d - .234) else math.copysign(1, u)
+        if q and abs(u) < .045: a = (.10 + .75*(.5 + .5*math.sin(seed*1.7 + f*2.1)))*min(1, q/.022)*curl**.5; w, d = w*math.cos(a) - q*math.sin(a/2), d - q + q*math.cos(a/2) - w*math.sin(a)
+        r = max(0, d - .150); a = curl*min(1, r/.13)
+        if r: w, d = w*math.cos(a) - r*math.sin(a/2), d - r + r*math.cos(a/2) - w*math.sin(a)
         u += .010*math.sin(seed)*max(0, (d - .10)/.18)**2
         l = math.radians(lean)*min(1, d/.20); u, d = u*math.cos(l) + d*math.sin(l), d*math.cos(l) - u*math.sin(l)*.6
         return (x + u*turn, y - d, z - w*turn)
@@ -399,7 +404,10 @@ def hung(side, x, y, z, palm, curl, lean, slack, seed):
                 for t in range(0, len(I), 3):
                     T = [P[i] for i in I[t:t+3]]
                     if (sum(p[0] for p in T) > 0) != (side > 0): continue
-                    f = [V.setdefault(tuple(round(a, 5) for a in p), None) or V.__setitem__(tuple(round(a, 5) for a in p), bm.verts.new(fall(p, inner))) or V[tuple(round(a, 5) for a in p)] for p in T]
+                    if kind == 'hide':                                                       # (open between the fingers)
+                        S = [abs(p[0] - side*X0) - .0106 - .12*(L0 - p[2] - .222) for p in T]
+                        if min(L0 - p[2] for p in T) > .2375 and min(S) < .0004 and max(S) > -.0004: continue
+                    f = [V.setdefault(tuple(round(a, 5) for a in p), None) or V.__setitem__(tuple(round(a, 5) for a in p), bm.verts.new(fall(p, inner, .0014 if kind == 'welt' else 0))) or V[tuple(round(a, 5) for a in p)] for p in T]
                     if len(set(f)) == 3 and not bm.faces.get(f): bm.faces.new(f if not inner else f[::-1])
                 ml._put(bm, 'webbing' if kind == 'welt' else 'aramid', False)
     top = y + .0375; tube([(x-.010, y-.016, z-.008), (x-.009, y+.012, z-.004), (x-.005, top-.004, z+.002), (x, top, z+.004), (x+.005, top-.004, z+.002), (x+.009, y+.012, z-.004), (x+.010, y-.016, z-.008)], .0032, 'webbing', 8, .008, fine=False)

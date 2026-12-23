@@ -141,6 +141,8 @@ function keloFloorAt(x, z) {
       const road = typeof roadSurfaceTopAt === 'function' ? roadSurfaceTopAt(x, z) : null;
       const dock = typeof dockDeckTopAt === 'function' ? dockDeckTopAt(x, z) : null;
       if (dock !== null && dock > y) y = dock;
+      const side = typeof boatClimbFloorAt === 'function' ? boatClimbFloorAt(x, z) : null;   // (over a boat's side: from its bottom boards to the dock, js/vehicles.js)
+      if (side !== null && side > y) y = side;
       const hall = typeof hallFloorAt === 'function' ? hallFloorAt(x, z) : null;
       if (hall !== null && hall > y) y = hall;
       const line = typeof railFloorAt === 'function' ? railFloorAt(x, z) : null;   // (the railway's bank, js/railway.js)
@@ -462,7 +464,8 @@ function buildAlpineTerrainAndMountains3D() {
       scene.add(sailboatGroup);
 
       ogopogoGroup = buildSeaDragon3D();
-      ogopogoGroup.position.set(6, -0.2, 27);   // (off the end of the ferry pier)
+      ogopogoGroup.position.set(6, -0.2, 31);   // (off the end of the ferry pier, and as far from the dock's berths as before the shore moved out: at 27 he swam
+      // right before them, and each boat crept past him for two minutes, BUG-348; js/vehicles.js BOAT_OGOPOGO is his water)
       scene.add(ogopogoGroup);
 
       // Soaring Alpine Bird Flock

@@ -268,14 +268,17 @@ const ROWBOAT_THWART_TOP = 0.1775;                  // the thwarts' tops over th
 const ROWBOAT_STOW = { tipX: -1.85, y: 0.13 + ROWBOAT_THWART_TOP + 0.045, z: 0.45 }; // shipped oars: blade tip x, shaft height (on the thwarts), z each side
 // The oars at the oarlocks (stowed = false: rowing, or ready to row) or shipped inside the hull (stowed = true: parked);
 // the same for the canoe's and kayak's paddle (in his hands, or laid in the boat)
+// (a share between 0 and 1: on the way in or out)
 function rowboatOarPose(u, stowed) {
+      const k = Number(stowed);
       [u && u.oarL, u && u.oarR, u && u.paddle].forEach(oar => {
         if (!oar) return;
         const d = oar.userData || {};
-        if (stowed && d.stowPos) { oar.position.copy(d.stowPos); oar.quaternion.copy(d.stowQuat); return; }
+        if (k >= 1 && d.stowPos) { oar.position.copy(d.stowPos); oar.quaternion.copy(d.stowQuat); return; }
         if (d.restPos) oar.position.copy(d.restPos);
         if (d.restQuat) oar.quaternion.copy(d.restQuat);
         else oar.rotation.set(0, 0, 0);
+        if (k > 0 && d.stowPos) { oar.position.lerp(d.stowPos, k); oar.quaternion.slerp(d.stowQuat, k); }
       });
     }
 function rowboatModel() {

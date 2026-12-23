@@ -9,6 +9,13 @@ Done
 - Farm: the wire of pasture, pen and run in his plans (farm2FenceSolidFrame, on foot only), hen run gate folds back, narrow squares when nothing else leads out, the spot under a truck's tail, he stands beside the gates while the herd passes (FARM2_HERD_SIDE), latch spot 1.8 m in.
 - Tests: farm-fence-ways, farm-animals, la-towers, tower-rooms, solid-out.
 
+- LA measured, one checker version, 50 parts, main / branch (build before the people's passing side and the latch spot): steps done 99 / 99 of 101, he 172.6 / 5.2 s in things, people standing 3253 / 0 s, 0 page errors.
+
+Next, in order
+1. Farm, yard, quarry, winter: the same comparison (FA) and winterday were running at this commit, results only in that machine's scratchpad: run again if not written here.
+2. LA left over, 5.2 s: getting out of the Ferris wheel (his way out and the end of the pier pass its booth and bars at pier 11633,-22), the carousel's edge 5 cm, people under the pier arch at 11701,-21 (10 cm).
+3. Affected tests: all passed but the clock test, cured after. Then full gates on a clean checkout, both builds, old saves (scripts/live-old-save.cjs, also IN_LA=1), frame time in turns with main on Low and High (scripts/perf-two-builds.cjs): none run.
+
 Open
 - "Herd out" ends after about 312 s with "moving the whole herd", on main as well.
 - The game's own view in the LA lift looks at the shut doors from outside the car (lift-shots.cjs, 0-game-view); main not looked at.

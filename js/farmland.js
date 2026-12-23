@@ -399,7 +399,14 @@ function farmGateHeld(from, dir) {
     }
 function farmGateTick() {
       const R = farmGateRt;
-      if (!R.want || R.busy) return;
+      if (R.busy) return;
+      // (driving past the spot before the shut gate on his way through it: here he stops. Only once a way was planned anew from near it did the gate know of
+      // him, the grain truck had rolled on by then and drove a circle of half a minute back to it)
+      if (!R.want && state.riding && state.ridingMode === 'land' && state.targetPos && state.farm && farmSite() && !farmGateOpen() && state.farm.land.fenced >= 1 && farmFenceBetween(state.botPos, state.targetPos)) {
+        const dir = farmInSite(state.botPos.x, state.botPos.z, 0) ? 'out' : 'in', at = farmGateStop(dir === 'in' ? 'out' : 'in', true, false);
+        if (Math.hypot(state.botPos.x - at.x, state.botPos.z - at.z) < 4) R.want = { dir, at, riding: true };
+      }
+      if (!R.want) return;
       if (typeof state === 'undefined' || !state.farm || !farmSite() || farmGateOpen()) { R.want = null; return; }
       // (sent somewhere on his own side meanwhile: no crossing. A machine just in and shut behind drove out again, 2026-12-23)
       if (state.targetPos && state.farm.land.fenced >= 1 && !farmFenceBetween(state.botPos, state.targetPos)) { R.want = null; return; }
@@ -439,6 +446,49 @@ async function farmGateBoard(v, speed) {
       if (typeof keloMotion !== 'undefined' && keloMotion) keloMotion.heading = state.botRotY;
       return true;
     }
+// The way through the gate for what he drives: one curve on to the gate's middle line and straight on, till it is clear of the posts. The planner's way
+// swung out to the farm stand first, and the grain truck, 14.4 u long, shunted there for good. Null: none is clear, the planner's way then
+function farmGateWay(v, far) {
+      const me = typeof drvRiding === 'function' && drvRiding();
+      if (!me || !me.v || me.artic || me.kind === 'boat' || typeof drvLineUpPath !== 'function' || typeof vsPoseHits !== 'function') return null;
+      const k = far === 'in' ? 1 : -1, S = farmGateSpot(-k), E = farmGateSpot(k), h1 = Math.atan2(E.x - S.x, E.z - S.z), G = farmGatePoint(), ux = Math.sin(h1), uz = Math.cos(h1);
+      const p = state.botPos, h0 = state.botRotY, s0 = (p.x - G.x) * ux + (p.z - G.z) * uz, end = me.len / 2 + Math.abs(me.cx || 0) + 3;
+      if (s0 > 0) return null;
+      if (typeof vsLookAt === 'function') vsLookAt([p, G, { x: G.x + ux * end, z: G.z + uz * end }], me.len);
+      const known = typeof vsKnown === 'function' ? vsKnown(v) : null, now = vsPoseHits(v, p.x, p.z, h0, me, 0, known), clear = path => path.every((q, i) => i % 2 || vsPoseHits(v, q.x, q.z, q.h, me, 0, known) <= now);
+      const on = from => { const L = end - from.s, n = Math.ceil(L / 0.35); return Array.from({ length: n }, (_, i) => ({ x: G.x + ux * (from.s + L * (i + 1) / n), z: G.z + uz * (from.s + L * (i + 1) / n), h: h1, rev: false })); };
+      // (on the line as far before the gate as it gets)
+      for (let s = s0 + 3; s <= 0; s += 1) {
+        const path = drvLineUpPath(p, h0, { x: G.x + ux * s, z: G.z + uz * s }, h1, me.turnR, q => !q[0].rev && q.length * 0.35 < 60 && clear(q));
+        if (!path) continue;
+        const rest = on({ s }); if (!clear(rest)) return null;
+        return Object.assign(path.concat(rest), { loop: true });
+      }
+      return null;
+    }
+// It came to the gate at a slant or facing away: lined up with it to and fro first (js/farmshunt.js; the grain truck drove a circle of a minute for it)
+async function farmGateShunt(v, far) {
+      const me = typeof drvRiding === 'function' && drvRiding();
+      if (!me || !me.v || me.artic || me.kind === 'boat' || typeof farmShuntPath !== 'function' || typeof vsPoseHits !== 'function') return null;
+      const k = far === 'in' ? 1 : -1, S = farmGateSpot(-k), E = farmGateSpot(k), h1 = Math.atan2(E.x - S.x, E.z - S.z), G = farmGatePoint(), before = me.len / 2 + 2.5, end = before - 0.5 + Math.abs(me.cx || 0);
+      const known = vsKnown(v), now = vsPoseHits(v, state.botPos.x, state.botPos.z, state.botRotY, me, 0, known);
+      const clear = (m, path) => path.every(q => vsPoseHits(v, q.x, q.z, q.h, me, 0, known) <= now && !(typeof drvOffGridGrade === 'function' && drvOffGridGrade(q.x, q.z)));
+      const path = await farmShuntPath(me, { x: G.x - Math.sin(h1) * before, z: G.z - Math.cos(h1) * before }, h1, 'nose', clear); if (!path) return null;
+      const L = before + end, n = Math.ceil(L / 0.35), rest = Array.from({ length: n }, (_, i) => ({ x: G.x + Math.sin(h1) * (L * (i + 1) / n - before), z: G.z + Math.cos(h1) * (L * (i + 1) / n - before), h: h1, rev: false }));
+      return clear(me, rest) ? Object.assign(path.concat(rest), { loop: true }) : null;
+    }
+async function farmGateThrough(v, far) {
+      const traj = farmGateWay(v, far) || (await farmGateShunt(v, far)); if (!traj || state.riding !== v.id) return;
+      const end = traj[traj.length - 1]; state.targetPos = { x: end.x, z: end.z };
+      Object.assign(manState, { traj, i: 0, s: 0, v: 0, pause: 0, goal: { x: end.x, z: end.z }, rider: v.id });
+      let last = { ...state.botPos }, still = Date.now();
+      try {
+        while (manState.traj === traj && state.riding === v.id && Date.now() - still < 8000) {
+          if (Math.hypot(state.botPos.x - last.x, state.botPos.z - last.z) > 0.3) { last = { ...state.botPos }; still = Date.now(); }
+          await new Promise(r => setTimeout(r, 100));
+        }
+      } finally { if (manState.traj === traj) manState.traj = null; }
+    }
 async function farmGateCross(dir) {
       const R = farmGateRt;
       if (R.busy) return false;
@@ -460,6 +510,7 @@ async function farmGateCross(dir) {
         // through, and on until it is clear of the gate
         // (clear of it by 13 m on the far side is enough: a pickup drove rounds for three minutes to stand on the very spot)
         const G = farmGatePoint(), clear = v && (() => { const q = state.botPos; return farmInSite(q.x, q.z, 0) === (far === 'in') && Math.hypot(q.x - G.x, q.z - G.z) > 13 * FARM_U; });
+        if (ok && v) await farmGateThrough(v, far);
         if (ok) ok = await farmGateWalk(farmGateStop(far, Boolean(v), true), 180000, clear);
         R.holders.delete('kelo');
         if (!R.holders.size && farmGateOpen()) {

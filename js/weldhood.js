@@ -11,10 +11,11 @@ const WELD_HOOD = {
   box: [0.60, 0.53, 0.45],                // its size (m), until the file is there
   // the turn in his hand (shares of that step): when it yaws, tips, goes to his brow, out to his side and back; how far aside, ahead and down (units)
   turn: { yaw: [0.05, 0.6], nod: [0.5, 0.95], go: [0.3, 1], out: [0, 0.35], back: [0.7, 1], side: 0.36, ahead: 0.08 },
-  // the same on the biggest heads of js/skins.js (Lightning Bot's hood is 1.5 to 1.7 times his own, his arms are not): he stands a little back, leans to it,
-  // holds it lower on its side, and lifts it on by the rims beside his cheeks. In between by size (weldHoodBig)
-  big: { from: 0.1, to: 0.6, spot: 0.15, come: 0.02, pitch: 0.76, before: 0.19, lean: 0.30, hold: [-0.056, -0.233, 0.103], rim: [0.229, -0.166, 0.044],
-    turn: { yaw: [0.08, 0.58], nod: [0.49, 0.87], go: [0.27, 0.8], out: [0, 0.37], back: [0.62, 1], side: 0.42, ahead: -0.02 } },
+  // the same on the biggest heads of js/skins.js (Lightning Bot's hood is 1.5 to 1.7 times his own, his arms are not): he stands a step back and upright,
+  // holds it by its side, and lifts it on by the rims beside his cheeks. In between by size (weldHoodBig).
+  // Found by a search over all of these in the game: his head clear of it to 4 cm, his palms within 19 cm
+  big: { from: 0.1, to: 0.6, spot: 0.256, come: 0.017, pitch: 0.98, before: 0.198, lean: 0.025, hold: [-0.078, -0.187, 0.104], rim: [0.229, -0.166, 0.044],
+    turn: { yaw: [0.127, 0.53], nod: [0.478, 0.839], go: [0.282, 0.802], out: [0, 0.352], back: [0.643, 1], side: 0.324, ahead: -0.01 } },
   crown: 1.33                             // where the shell's back edge is over the knobs with the shell down (radians from straight ahead)
 };
 const WELD_EXTRACTOR = { x: -0.80, y: 3.05, z: -1.69 };

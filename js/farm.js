@@ -543,6 +543,7 @@ async function farmOpenKit(parcel, req) {
         }
         if (l.fk === 'tool') { state.toolInventory.unshift(l.name); state.unstoredItems.push(l.name); got.push(farmPlain(l.name)); }
       });
+      if (typeof finishMailDelivery === 'function') finishMailDelivery(parcel);   // (counted: out of the mailbox at once, or a reload while he reads it counts it twice)
       req.listRev = Date.now();
       state.giftLog.unshift({ type: 'request', name: parcel.name, category: 'material', emoji: parcel.emoji, from: parcel.from, note: String(parcel.note || '').slice(0, 200), time: parcel.time, reaction: '' });
       if (state.giftLog.length > 30) state.giftLog.length = 30;

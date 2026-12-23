@@ -713,6 +713,15 @@ function vsPoseClear(v, x, z, h, size, pad = 0) {
       }
       return true;
     }
+function vsBoxClear(D, X, Z, ux, uz, hl, hw) {
+      const n = Math.max(1, Math.min(6, Math.round(hl / hw))), need = Math.hypot(hl / n, hw) + 0.01;
+      if (need + PATH_CELL * 0.71 >= VS_FAR) return false;
+      for (let q = 0; q < n; q++) {
+        const a = hl * ((2 * q + 1) / n - 1), x = X + ux * a, z = Z + uz * a, i = drvCell(x, z);
+        if (i < 0 || D[i] - Math.hypot(PATH_MIN_X + (i % PATH_COLS + 0.5) * PATH_CELL - x, PATH_MIN_Z + (Math.floor(i / PATH_COLS) + 0.5) * PATH_CELL - z) < need) return false;
+      }
+      return true;
+    }
 // How many drawn squares it stands in at a pose (its nose along (sin h, cos h)), with pad round it. size: { len, half, cx }, its outline.
 // Clear of everything by the grid of distances is seen with a few points along its middle; only close by the boxes are looked at
 // (known: { boxes, D }, vsKnown(v): asked once by who looks at many poses in one go)
@@ -732,6 +741,8 @@ function vsPoseHits(v, x, z, h, size, pad = 0, known = null) {
       for (const b of list) {
         // (its own x lies along the nose, its z to the right of it)
         const X = x + fx * b.x - fz * b.z, Z = z + fz * b.x + fx * b.z, ux = fx * b.ux - fz * b.uz, uz = fz * b.ux + fx * b.uz, hl = b.hl + E, hw = b.hw + E;
+        // (this box alone is clear by the grid of distances: none of its squares need be looked at)
+        if (vsBoxClear(D, X, Z, ux, uz, hl, hw)) continue;
         const ex = Math.abs(ux) * hl + Math.abs(uz) * hw, ez = Math.abs(uz) * hl + Math.abs(ux) * hw;
         for (let u = Math.floor((X - ex) / VS_CELL), u1 = Math.floor((X + ex) / VS_CELL); u <= u1; u++) for (let w = Math.floor((Z - ez) / VS_CELL), w1 = Math.floor((Z + ez) / VS_CELL); w <= w1; w++) {
           const i = Math.floor(u / VS_N), j = Math.floor(w / VS_N);

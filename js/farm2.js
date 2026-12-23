@@ -238,7 +238,7 @@ async function farm2RunPlan(t) {
         }
         if (key === 'machinelist') {
           if (!farmListRequest('mixed-machines')) farm2SendList('mixed-machines', 'Farm list: compact tractor and implements', '🚜', 'A compact tractor for the orchard and the plots, the hay line (mower-conditioner, tedder, rake, round and square balers, a hay wagon), the garden implements, an airblast sprayer, a TMR mixer and a roller mill for the feed.', farm2MachineListLines());
-          if (!farmListDone('mixed-machines')) { agendaWait(t.id, { type: 'delivery', label: 'the compact tractor and the implements', test: 'farmPlanCheck' }); return 'waiting'; }
+          if (!farmListDone('mixed-machines') || heavyArrivalsDue()) { agendaWait(t.id, { type: 'delivery', label: 'the compact tractor and the implements', test: 'farmPlanCheck' }); return 'waiting'; }
           const v = farmMachineOf('compact');
           if (v && !state.knowHow[(knowHowRule(v.name) || {}).key]) doWhenFree(() => learnToUse(v.name, 'Learning the Compact Tractor'), { key: 'learn:' + v.name });
           farmDiary('The mixed-farm machines are here', '🚜', 'The compact tractor with its loader, the mower-conditioner, the tedder, the wheel rake, both balers, the hay wagon, the tiller, the planter, the cultivator, the digger, the orchard sprayer, the TMR mixer and the roller mill. A whole second fleet.');
@@ -396,7 +396,7 @@ function farm2PlanBlocker(t) {
         if (!hasItem(/stock tank/i)) return { type: 'delivery', label: 'the stock tank for the pasture' };
         return null;
       }
-      if (key === 'machinelist' && farmListRequest('mixed-machines') && !farmListDone('mixed-machines')) return { type: 'delivery', label: 'the compact tractor and the implements' };
+      if (key === 'machinelist' && farmListRequest('mixed-machines') && (!farmListDone('mixed-machines') || heavyArrivalsDue())) return { type: 'delivery', label: 'the compact tractor and the implements' };
       if (key === 'orchard') {
         const T = farm2OrchardTrees(), O = X.orchard;
         if (farmStock('trees_apple') < 1 && O.planted.apple < T.apple) return { type: 'delivery', label: 'the apple trees' };

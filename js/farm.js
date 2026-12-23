@@ -2066,7 +2066,7 @@ async function farmRunPlan(t) {
         }
         if (key === 'machinelist') {
           if (!farmListRequest('machines')) farmSendList('machines', 'Farm list: machines and implements', '🚜', 'A tractor for every implement, a combine with a draper header, a grain cart and a grain truck, and a stone mill for flour. Used is fine; they will live in the shed.', farmMachineListLines());
-          if (!farmListDone('machines')) { agendaWait(t.id, { type: 'delivery', label: 'the tractor, the combine and the implements', test: 'farmPlanCheck' }); return 'waiting'; }
+          if (!farmListDone('machines') || heavyArrivalsDue()) { agendaWait(t.id, { type: 'delivery', label: 'the tractor, the combine and the implements', test: 'farmPlanCheck' }); return 'waiting'; }
           farmDiary('My machines are here', '🚜', 'The tractor, the combine with its draper header, the grain truck, the plough, the disc, the seed drill, the sprayer, the spreader, the grain cart and the mill. All in the shed. I have to learn to drive each of them properly.');
           state.vehicles.filter(v => FARM_VEHICLE_KINDS.has((vehicleTypeFor(v.name) || {}).kind)).forEach(v => { if (!state.knowHow[(knowHowRule(v.name) || {}).key]) doWhenFree(() => learnToUse(v.name, 'Learning the Farm Machines'), { key: 'learn:' + v.name }); });
           agendaStep(t.id, t.step + 1, '');
@@ -2303,7 +2303,7 @@ function farmPlanBlocker(t) {
         if (['frame', 'walls', 'roof'].includes(b.stage) && !farmPartsHere(k)) return { type: 'delivery', label: `the parts for the ${B.label.toLowerCase()}` };
         return null;
       }
-      if (key === 'machinelist' && farmListRequest('machines') && !farmListDone('machines')) return { type: 'delivery', label: 'the tractor, the combine and the implements' };
+      if (key === 'machinelist' && farmListRequest('machines') && (!farmListDone('machines') || heavyArrivalsDue())) return { type: 'delivery', label: 'the tractor, the combine and the implements' };
       if (key === 'inputlist' && farmListRequest('inputs-first') && !farmListDone('inputs-first')) return { type: 'delivery', label: 'the seed, fertilizer and fuel' };
       return null;
     }

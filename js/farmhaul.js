@@ -770,6 +770,36 @@ function farmHaulSuppliesTick() {
       farmHaulSupplies().catch(e => { farmHaulLater(''); console.warn('farm supplies', e); }).finally(async () => { farmBusy = null; state.isPracticing = false; if (state.riding) await farmUnboard(state.vehicles.find(x => x.id === state.riding)); });
     }
 
+// --- Big machines he ordered (BUG-446) ------------------------------------------------------------------------------
+// The tractor, the combine, the grain truck, the bulldozer... stood there from one frame to the next, the dump truck 18 u from him. Now a machine the size of
+// a truck is his at once, but it is set down in its place only while nobody looks there and he is not near: the dealer brought it. state.arrivals, saved
+const HEAVY_ARRIVAL = new Set(['farmtractor', 'farmbigtractor', 'farmcompact', 'combine', 'graintruck', 'truck', 'excavator', 'dozer', 'grader', 'mixer', 'paver', 'soilroller', 'tandemroller', 'wrecker']);
+const HEAVY_ARRIVAL_FAR = 45;   // u from him, about 28 m
+function heavyArrivalSeen(name, type) {
+      if (!farmHaulSee || typeof camera === 'undefined' || !camera) return false;
+      const [x, z] = pickFreeParkingSlot(parkingSlotsFor(type, name), type, name), p = state.botPos;
+      return !farmHaulBoxUnseen([{ x: x - 5, z: z - 5 }, { x: x + 5, z: z + 5 }], 3, 6, true) || Boolean(p && Math.hypot(p.x - x, p.z - z) < HEAVY_ARRIVAL_FAR);
+    }
+if (typeof registerVehicle === 'function') {
+  const arriveNow = registerVehicle;
+  registerVehicle = function (name) {
+      const type = vehicleTypeFor(name);
+      if (!type || !HEAVY_ARRIVAL.has(type.kind) || !heavyArrivalSeen(name, type)) return arriveNow(name);
+      (Array.isArray(state.arrivals) ? state.arrivals : (state.arrivals = [])).push(name);
+      return null;
+    };
+  heavyArrivalTick.now = arriveNow;
+}
+function heavyArrivalsDue() { return Array.isArray(state.arrivals) && state.arrivals.length > 0; }
+function heavyArrivalTick() {
+      const L = state.arrivals; if (!Array.isArray(L) || !L.length) return;
+      const i = L.findIndex(n => { const t = vehicleTypeFor(n); return !t || !heavyArrivalSeen(n, t); });
+      if (i < 0) return;
+      const [name] = L.splice(i, 1);
+      if (heavyArrivalTick.now(name) && typeof showToast === 'function') showToast(`🚚 Delivered: ${name.replace(/^(an?|the)\s+/i, '')}. It stands in its place.`);
+      savePersistentBrainState();
+    }
+
 // --- The dead: collected by the deadstock truck while that part of the farm is out of view -------------------------
 function farmHaulDeadstockTick() {
       if (typeof farm2Started !== 'function' || !farm2Started()) return;
@@ -794,7 +824,7 @@ function farmHaulDeadstockTick() {
 window.addEventListener('DOMContentLoaded', () => {
   setTimeout(() => {
     try {
-      const tick = () => { try { farmHaulSuppliesTick(); farmHaulDeadstockTick(); } catch (e) { console.warn('farm haul tick', e); } };
+      const tick = () => { try { farmHaulSuppliesTick(); farmHaulDeadstockTick(); heavyArrivalTick(); } catch (e) { console.warn('farm haul tick', e); } };
       if (typeof perfEvery === 'function') perfEvery(5000, tick); else setInterval(tick, 5000);
     } catch (e) { console.warn('farm haul init', e); }
   }, 1200);

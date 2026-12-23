@@ -103,7 +103,7 @@ function shaderWarmTexturesOf(m) {
       };
       for (let i = 0; i < SHADER_WARM_MAPS.length; i++) look(m[SHADER_WARM_MAPS[i]]);
       for (const k in props.uniforms) { const u = props.uniforms[k]; if (u && u.value) look(u.value); }
-      if (all) { P.seen.set(m, m.version); m.addEventListener('dispose', shaderWarmUnseen); }   // (one and the same function: listed once)
+      if (all) { P.seen.set(m, m.version); if (m.addEventListener) m.addEventListener('dispose', shaderWarmUnseen); }   // (one and the same function: listed once)
     }
 // Picture files that arrive while he plays, for things in plain sight already (the rail bridge's concrete, a floor's photo):
 // the next frame sent them all at once (the bridge: 8 in one, 147 ms). Each is sent on its own first, a few ms a frame, and

@@ -186,3 +186,4 @@ module.exports = {
 Object.assign(module.exports, require('./solid-parts-vehicles.cjs'));
 Object.assign(module.exports, require('./solid-parts-moves.cjs'));
 Object.assign(module.exports, require('./solid-parts-lifts.cjs'));
+Object.assign(module.exports, require('./solid-parts-airplane.cjs'));

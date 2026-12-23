@@ -779,7 +779,10 @@ function tripIndoors(x, z) {
 // walks up from there; a snowmobile goes up the slope itself when snow lies all the way. Null: neither (no snow under the
 // snowmobile, or it is on its trailer), so the plan below looks for snow a truck can haul it to, and is not called the mountain
 function tripUpTheMountain(plan, plain) {
-      const v = plan.vehicle, key = plan.key, up = SITE.overlook, end = up.roadEnd, lies = p => typeof snowLies === 'function' && snowLies(p);
+      const v = plan.vehicle, key = plan.key, up = SITE.overlook, end = up.roadEnd;
+      // (js/seasons.js snowLies ends at the old map's edge, z -232: past it the height tells, as the drawn snow does)
+      const past = p => typeof snowOffHomeMap === 'function' && snowOffHomeMap(p) && p.x < SITE.valley.maxX && !['la', 'leaving-la'].includes(typeof laTripPhase === 'function' ? laTripPhase() : '');
+      const lies = p => typeof snowLies === 'function' && (snowLies(p) || (past(p) && getAnalyticalGroundHeight(p.x, p.z) > SNOW_LINE[currentSeason()]));
       if (key === 'excavator') return { ...plan, ok: false, why: `There is no road up the mountain for the ${plain}, and it is much too far to crawl.` };
       if (tripOnWheels(v)) {
         const snow = lies(end);

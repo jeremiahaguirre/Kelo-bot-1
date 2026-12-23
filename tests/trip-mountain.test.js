@@ -6,8 +6,8 @@ const { loadBundle } = require('./bundle-sandbox');
 
 const { run } = loadBundle();
 describe('the trips\' mountain is the real one (BUG-356)', () => {
-  const plan = (name, snow, extra = '') => JSON.parse(run(`(() => { const sl = snowLies, sw = snowWorn; snowLies = () => ${snow}; snowWorn = () => false; ${extra} state.knowHow = state.knowHow || {};
-    const p = planTrip({ id: 'v', name: ${JSON.stringify(name)}, x: 27, z: 0, rotY: 0, charge: 100, fuel: 100 }, 'mountain'); snowLies = sl; snowWorn = sw;
+  const plan = (name, snow, extra = '') => JSON.parse(run(`(() => { const sl = snowLies, sw = snowWorn; const cs = currentSeason; currentSeason = () => ${snow} ? 'Winter' : 'Summer'; snowLies = () => ${snow}; snowWorn = () => false; ${extra} state.knowHow = state.knowHow || {};
+    const p = planTrip({ id: 'v', name: ${JSON.stringify(name)}, x: 27, z: 0, rotY: 0, charge: 100, fuel: 100 }, 'mountain'); snowLies = sl; snowWorn = sw; currentSeason = cs;
     return JSON.stringify({ ok: p.ok, mode: p.mode, why: p.why, label: p.dest.label, to: p.route && p.route[p.route.length - 1], walk: p.walkTo || null, land: p.landing || null }); })()`));
   it('it lies on the north slopes, in no building and off the runway field and the quarry', () => {
     const m = JSON.parse(run(`JSON.stringify([TRIP_PLACES.mountain.z < SITE.terrain.northFoot, siteNaturalHeight(TRIP_PLACES.mountain.x, TRIP_PLACES.mountain.z) > 5, tripIndoors(TRIP_PLACES.mountain.x, TRIP_PLACES.mountain.z), onRunwayField(TRIP_PLACES.mountain.x, TRIP_PLACES.mountain.z, 2), siteInBox(SITE.quarry, TRIP_PLACES.mountain.x, TRIP_PLACES.mountain.z, 4)])`));
@@ -30,7 +30,7 @@ describe('the trips\' mountain is the real one (BUG-356)', () => {
   it('the snowmobile goes up the slope itself; the excavator is not offered the trip; the helicopter lands there', () => {
     const s = plan('A snowmobile', true), up = JSON.parse(run('JSON.stringify(SITE.overlook)'));
     assert.ok(s.ok && s.mode === 'direct' && s.to.x === up.x && s.to.z === up.z, s.why);
-    const beach = plan('A snowmobile', 'false', 'snowLies = p => p.z < -6;');
+    const beach = plan('A snowmobile', 'false', "currentSeason = () => 'Winter'; snowLies = p => p.z < -6 && !snowOffHomeMap(p);");
     assert.ok(beach.ok && beach.mode === 'direct', 'a few steps from the snow: ' + beach.why);
     assert.notEqual(plan('A snowmobile', false).label, 'up the mountain', 'no snow, and it is not called the mountain');
     assert.equal(plan('A KX308 excavator', false).ok, false);

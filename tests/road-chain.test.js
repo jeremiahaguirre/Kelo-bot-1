@@ -46,9 +46,9 @@ describe('road chain off the grid', () => {
   it('the real rail bridge: a goal in the yard beside it gets no way over the deck, one on the deck does, and from the deck to the yard none straight off it (BUG-307)', () => {
     const { run } = loadBundle();
     const r = JSON.parse(run(`(() => { globalThis.laExpansionOn = () => true; railBridgeBot = null; const g = drvChainGraph(), up = (x, z) => { const q = drvChainNearest({ x, z }, g, DRV_CHAIN_OFF); return q && !!q.sg.r.elevated; };
-      const out = {}; for (const [n, x, z] of [['yard', 90, -106], ['yard north', 100, -104], ['valley side', 96, -84], ['deck', 90, -94], ['deck edge', 90, -98], ['ramp', 200, -96], ['lane', -76, -96], ['link', 283, -168]]) out[n] = up(x, z);
+      const out = {}; for (const [n, x, z] of [['yard', 90, -106], ['yard north', 100, -104], ['valley side', 96, -84], ['deck', 90, -94], ['deck edge', 90, -98], ['over the rail', 116, -94], ['under the span', 62, -94], ['ramp', 200, -96], ['lane', -76, -96], ['link', 283, -168]]) out[n] = up(x, z);
       return JSON.stringify(out); })()`));
-    assert.deepEqual(r, { yard: null, 'yard north': null, 'valley side': null, deck: true, 'deck edge': true, ramp: true, lane: false, link: false });
+    assert.deepEqual(r, { yard: null, 'yard north': null, 'valley side': null, deck: true, 'deck edge': true, 'over the rail': true, 'under the span': null, ramp: true, lane: false, link: false });
   });
   it('with LA off (the roads are not there) and for a goal far from every road: none', () => {
     const { run } = loadBundle();

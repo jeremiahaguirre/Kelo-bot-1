@@ -782,7 +782,10 @@ function drvChainLevel(r, x, z) {
 // the bridge from there, but at its ends, where the roads on the ground join it. (A goal in the yard 12 u from the deck was given a
 // way over the bridge, and the pickup went through the parapet and down 6.6 u in one step, BUG-307)
 function drvChainOnBridge(p) {
-      return typeof railBridgeRawSurfaceAt === 'function' && railBridgeRawSurfaceAt(p.x, p.z) !== null && (!railBridgeInOpening(p.x, p.z) || railBridgeOnTop(p.x, p.z));
+      if (typeof railBridgeRawSurfaceAt !== 'function' || railBridgeRawSurfaceAt(p.x, p.z) === null) return false;
+      if (!railBridgeInOpening(p.x, p.z) || railBridgeOnTop(p.x, p.z)) return true;
+      // (a place over the rail and the platforms, nothing known of its height: no vehicle gets there below, so the deck is meant)
+      return typeof RAIL_BRIDGE !== 'undefined' && p.x > RAIL_BRIDGE.deck.x0 && p.x < RAIL_BRIDGE.deck.x1 && railBridgeFromY(p.x, p.z) === null;
     }
 // The nearest point on a road (on his level) to p, within reach, with the segment it lies on
 function drvChainNearest(p, g, reach) {
@@ -791,7 +794,7 @@ function drvChainNearest(p, g, reach) {
       g.segs.forEach(sg => {
         if (up !== null && up !== !!sg.r.elevated) return;
         const q = drvChainProject(p, sg, g.nodes);
-        if (q.d <= reach && (!best || q.d < best.d) && drvChainLevel(sg.r, q.x, q.z)) best = { ...q, sg };
+        if (q.d <= reach && (!best || q.d < best.d) && (up || drvChainLevel(sg.r, q.x, q.z))) best = { ...q, sg };
       });
       return best;
     }

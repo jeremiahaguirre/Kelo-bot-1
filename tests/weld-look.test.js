@@ -200,3 +200,8 @@ test('BUG-333: hood all the way down, torch there and his eyes on the seam befor
     assert.ok(r.at > -0.04, `${name}: the hood stands at ${r.at} when the arc may start`); assert.ok(r.held >= 0.89, `${name}: ${r.held} s`);
   }
 });
+
+test('BUG-333: the arc is no part of a square of the map (js/chunks.js), so it is drawn from its first frame, wherever it burns', () => {
+  const ctx = setup(), own = runInCtx(ctx, 'weldArcParts().group.frustumCulled'), chunks = require('node:fs').readFileSync(require('node:path').join(__dirname, '../js/chunks.js'), 'utf8');
+  assert.equal(own, false); assert.match(chunks, /function chunkIsDynamic\(o\) \{\s+if \([^\n]*o\.frustumCulled === false\) return true;/);
+});

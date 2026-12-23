@@ -533,7 +533,7 @@ function buildWeldingRig3D() {
       weldRig.sparks = weldSparksMake(g);
       weldArcParts(); weldLensMake();
       // Fumes rising to the extractor hood
-      weldRig.fumes = Array.from({ length: 14 }, () => {
+      weldRig.fumes = Array.from({ length: 18 }, () => {
         const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: weldGlowTexture('rgba(200,200,200,0.5)', 'rgba(170,170,170,0.25)', 'rgba(150,150,150,0)'), transparent: true, depthWrite: false, opacity: 0 }));
         s.userData.life = 1;
         s.visible = false;
@@ -2277,9 +2277,12 @@ function updateWeldArc(dt) {
           const far = weldRig.seam ? 0.20 : 0, low = weldRig.seam ? tableY : pool.y; if (!weldRig.seam || !(weldRig.work && weldRig.work.pallet)) weldRig.spatter.dots.push({ x: pool.x + Math.cos(a) * (r + far), y: low + 0.0006, z: pool.z + Math.abs(Math.sin(a)) * (r + far * 0.6) * 0.7, r: 0.0010 + Math.random() * 0.0014, born: weldRig.clock });
         }
         // A little smoke curls up toward the extractor hood (none from TIG)
-        if (Math.random() < dt * K.smoke) {
+        // (one after the other at an even pace: one thin plume, not a puff here and there)
+        weldRig.smokeDue = Math.min(1.5, (weldRig.smokeDue || 0) + dt * K.smoke * (0.85 + 0.3 * Math.random()));
+        if (weldRig.smokeDue >= 1) {
+          weldRig.smokeDue--;
           const f = weldRig.fumes.find(s => s.userData.life >= 1);
-          if (f) { f.userData.life = 0; f.position.copy(pool); f.position.y += 0.03; f.visible = true; f.userData.vx = (Math.random() - 0.5) * 0.05; }
+          if (f) { f.userData.life = 0; f.position.copy(pool); f.position.y += 0.03; f.visible = true; f.userData.vx = (Math.random() - 0.5) * 0.02; }
         }
       } else if (weldRig.active) {
         // Grinding: a stream of sparks thrown off the disc, away from his face: along his facing, spread a little
@@ -2300,8 +2303,8 @@ function updateWeldArc(dt) {
         const L = f.userData.life += dt / 2.2, m = weldLocal(WELD_FUME_MOUTH.x, WELD_FUME_MOUTH.y, WELD_FUME_MOUTH.z, _weldV).sub(f.position), far = m.length(), go = (0.45 + 0.9 * L) * dt, k = Math.min(1, L * 1.6);
         if (far < 0.12) { f.userData.life = 1; f.visible = false; return; }
         m.multiplyScalar(k * go / far); f.position.add(m); f.position.y += (1 - k) * go; f.position.x += f.userData.vx * (1 - k) * dt + Math.sin(L * 9 + f.userData.vx * 200) * 0.05 * dt;
-        f.scale.setScalar(0.035 + Math.min(L, 0.6) * 0.24);
-        f.material.opacity = 0.42 * Math.sin(Math.PI * Math.min(1, L)); f.material.color.setScalar(2.2 - 1.2 * L);   // (lit by the arc it comes from, or it is grey before a grey wall)
+        f.scale.set(0.05 + Math.min(L, 0.6) * 0.24, 0.16 + Math.min(L, 0.6) * 0.26, 1);
+        f.material.opacity = 0.26 * Math.sin(Math.PI * Math.min(1, L)); f.material.color.setScalar(2.2 - 1.2 * L);   // (lit by the arc it comes from, or it is grey before a grey wall)
       });
     }
 

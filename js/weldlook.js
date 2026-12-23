@@ -19,8 +19,8 @@ const WELD_ARC = {
   // what each arc is like. gap: electrode to pool; glow: the glare round the point (units); push: the torch leaning back from the way it goes; work: toward him (a little away: he sees in under it);
   // sparks and spatter a second; flick: how much its light jumps
   tig: { gap: 0.0050, core: 0.0085, glow: 0.13, push: 0.26, work: -0.16, sparks: 0, spatter: 0, smoke: 0, flick: 0.03, colour: [0.90, 0.95, 1.0] },
-  mig: { gap: 0.0080, core: 0.0095, glow: 0.16, push: 0.26, work: -0.12, sparks: 170, spatter: 1.5, smoke: 5, flick: 0.26, colour: [0.91, 0.95, 1.0] },
-  stick: { lean: [0.10, 0.75], gap: 0.0060, core: 0.0100, glow: 0.15, push: -0.05, work: 0.05, sparks: 210, spatter: 3, smoke: 6.5, flick: 0.26, colour: [0.95, 0.93, 0.88] }
+  mig: { gap: 0.0080, core: 0.0095, glow: 0.16, push: 0.26, work: -0.12, sparks: 170, spatter: 1.5, smoke: 7.5, flick: 0.26, colour: [0.91, 0.95, 1.0] },
+  stick: { lean: [0.10, 0.75], gap: 0.0060, core: 0.0100, glow: 0.15, push: -0.05, work: 0.05, sparks: 210, spatter: 3, smoke: 8, flick: 0.26, colour: [0.95, 0.93, 0.88] }
 };
 const WELD_BEAD = { r: 0.0062, h: 0.0030, step: 0.0042, max: 1100, cool: 6.5 };   // a ripple's radius and height, how far apart, seconds from orange to grey
 const WELD_LENS = { dark: [0.27, 0.48, 0.31], light: [0.66, 0.88, 0.70], shell: 0.012 };   // what the hood lets through (linear): arc on, arc off; its inside
@@ -125,7 +125,8 @@ const weldArcLook = { group: null, core: null, glow: null, pool: null, on: false
 function weldArcParts() {
       const A = weldArcLook;
       if (A.group) return A;
-      const g = A.group = new THREE.Group(); g.name = 'weldArc'; scene.add(g);
+      const g = A.group = new THREE.Group(); g.name = 'weldArc'; g.frustumCulled = false; scene.add(g);   // (js/chunks.js leaves such a one alone: filed under the square of the map it was made in,
+      // the world's middle, it was not drawn for the first third of a second of every first arc, table and wall already lit, BUG-333)
       const bright = o => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false, fog: false, ...o });
       A.core = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 1, 1, 12), bright({ color: 0xffffff }));
       // (drawn after the hood's lens: through it the arc is still the one bright thing)

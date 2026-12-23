@@ -58,8 +58,9 @@ const W = +(process.env.W || 1280), H = +(process.env.H || 720), AT = (process.e
       window.__phase = 'weld'; await weldRunBead(ms, u => { window.__u = u; }, `${plan.info.name} welding part ${SEAM + 1} of 4`); window.__u = 2; await wait(1e6); return true;
     }).then(r => { window.__trip = r; }, e => { window.__trip = 'error ' + e.stack; });
   }, [PROC, HOUR, Boolean(process.env.JOB), +(process.env.SEAM || 2), +(process.env.WHOLE || 0), Boolean(process.env.DRESS), !process.env.JOB && !process.env.PERF]);
-  const wait = async (f, a, ms = 300000) => { const e = Date.now() + ms; while (!(await page.evaluate(f, a))) { if (Date.now() > e) throw new Error('waited too long: ' + f); await new Promise(q => setTimeout(q, 100)); } };   // (from out here: the page's clock may stand still)
-  await wait(() => window.__go || window.__trip !== null, null, 300000); if (await page.evaluate(() => window.__trip)) throw new Error('did not weld: ' + await page.evaluate(() => window.__trip));
+  const told = setInterval(() => page.evaluate(() => [window.__go, window.__phase, window.__trip, state.moodTitle, workshopTrip.active, Math.round(performance.now() / 1000), weldArcSeen.busy].join(' | ')).then(t => console.log('...', t), () => {}), 20000); told.unref();   // (what he is doing while one waits)
+  const wait = async (f, a, ms = 900000) => { const e = Date.now() + ms; while (!(await page.evaluate(f, a))) { if (Date.now() > e) throw new Error('waited too long: ' + f); await new Promise(q => setTimeout(q, 100)); } };   // (from out here: the page's clock may stand still)
+  await wait(() => window.__go || window.__trip !== null); if (await page.evaluate(() => window.__trip)) throw new Error('did not weld: ' + await page.evaluate(() => window.__trip));
   if (process.env.JOB) {
     await wait(() => window.__done !== undefined || window.__trip !== null, null, 400000); const o = await page.evaluate(() => ({ h: __h, j: __j, steps: __steps, done: window.__done, trip: __trip, ripples: weldRig.bead.ripples.length, reach: window.__reach, focus: Boolean(keloFocus.fn), rod: weldRod.at }));
     for (const [k, a] of Object.entries(o.h)) { a.sort((x, y) => x - y); console.log(k, a.length, 'median', a[a.length >> 1].toFixed(1), 'cm max', a[a.length - 1].toFixed(1)); }
@@ -78,6 +79,7 @@ const W = +(process.env.W || 1280), H = +(process.env.H || 720), AT = (process.e
   }
   // (from here the game's clock is stepped by hand, two frames a step: the bead waits for the pictures, however long each takes to draw)
   await page.evaluate(() => { window.__nodraw = true; window.__step = async () => { for (let i = 0; i < 2; i++) { if (window.__still) __ms = (__still[1] += 1000 / 30) / __still[0]; await __frames(1); } }; });
+  clearInterval(told);
   const until = at => page.evaluate(async at => { for (let i = 0; i < 1500 && __u < at; i++) await __step(); return __u; }, at);
   const view = v => page.evaluate(async v => {
     window.__hold = null;

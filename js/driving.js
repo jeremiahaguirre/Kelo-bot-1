@@ -1083,7 +1083,7 @@ function drvPassRound(pass) {
 // BUG-354.) What stands closer than that to either end keeps its distance there. In slices, as the grid's search. Null: no such way
 // What is drawn there and in no list (the plants' lamp posts, the meadows' boulders: the last check, js/vehiclesolid.js, stops it at them)
 // is looked for along the way found, taken into the list, and the way looked for again.
-const DRV_WIDE_TAIL = 0.3, DRV_WIDE_HAND = 0.5, DRV_WIDE_BODY = 0.15, DRV_WIDE_WINDOWS = [6, 40, 160], DRV_WIDE_LOOKS = 12;
+const DRV_WIDE_ROUND = 1.3, DRV_WIDE_TAIL = 0.3, DRV_WIDE_HAND = 0.5, DRV_WIDE_BODY = 0.15, DRV_WIDE_WINDOWS = [6, 40, 160], DRV_WIDE_LOOKS = 12;
 // The drawn things of one tile of the map, as small rounds, one a square unit
 function drvDrawnRounds(i, j, bits) {
       const T = vsMap.tiles.get(vsKey(i, j)), at = new Map();
@@ -1149,7 +1149,12 @@ function* drvWideLegSteps(from, to, me) {
         if (open) { currentPathPartial = false; return [{ x: to.x, z: to.z }]; }
       }
       // (where every way goes over steep ground, up onto a farm's level by no lane: as if it were not there)
+      // (`roomy`: with room for its tail, but far round: only where the way with a hand's room is not much shorter. With LA open the roomy way from the
+      // East Road to the plant led 300 u round all the plants and from the next place straight over: the mixer turned to and fro till it was stuck)
+      const L0 = Math.hypot(to.x - from.x, to.z - from.z), len = q => q.reduce((d, p, i) => d + Math.hypot(p.x - (i ? q[i - 1] : from).x, p.z - (i ? q[i - 1] : from).z), 0);
+      let roomy = null;
       for (const [room, steep] of [[DRV_WIDE_TAIL * me.len, true], [DRV_WIDE_HAND, true], [DRV_WIDE_TAIL * me.len, false], [DRV_WIDE_HAND, false]]) {
+        if (!steep && roomy) break;
         if (!steep && !list.some(o => o.steep)) break;
         for (let n = 0; n < DRV_WIDE_LOOKS; n++) {
           const grown = drvGrown(steep ? list : list.filter(o => !o.steep), from, to, me.half + room - KELO_RADIUS), seen = f => { const keep = worldObstacles; worldObstacles = grown; try { return f(); } finally { worldObstacles = keep; } };
@@ -1164,11 +1169,15 @@ function* drvWideLegSteps(from, to, me) {
           if (!found) break;
           way = found;
           const more = looks ? yield* drvDrawnBeside(from, way, me.half + DRV_WIDE_HAND, bits, had) : [];
-          if (!more.some(o => steep || !o.steep)) { currentPathPartial = false; drvNote('wide-leg', { room: +room.toFixed(1), steep: steep ? undefined : 'over', pts: way.length, looks: n + 1 }); return way; }
+          if (!more.some(o => steep || !o.steep)) {
+            if (roomy && len(roomy) <= DRV_WIDE_ROUND * len(way) + 15) break;
+            if (!roomy && steep && room > DRV_WIDE_HAND && len(way) > DRV_WIDE_ROUND * L0 + 15) { roomy = way; break; }
+            currentPathPartial = false; drvNote('wide-leg', { room: +room.toFixed(1), steep: steep ? undefined : 'over', pts: way.length, looks: n + 1 }); return way; }
           list = list.concat(more);
           yield;
         }
       }
+      if (roomy) { currentPathPartial = false; drvNote('wide-leg', { room: 'roomy', pts: roomy.length }); return roomy; }
       // (none wholly clear: the last one found, still clear of all that is listed; or none)
       currentPathPartial = false;
       if (way) drvNote('wide-leg', { pts: way.length, tight: true });
@@ -1205,14 +1214,27 @@ function drvOffGridPath(base, from, to, me) {
       currentPathPartial = false;
       return base(from, to);
     }
+// Through his farm's fence only by its gate, whatever he drives or tows: the farm's own way (js/farmland.js findPath) stops short of it, he opens it and
+// shuts it behind him. The ways above knew nothing of a shut gate: a dump truck stood pushing at it, or went through the wire, 2026-12-23.
+// { path } the farm's way; { to } first to where he stops before the gate, by the ways above (from there, and once through, it is planned again)
+function drvFarmGateWay(base, from, to, me) {
+      if (!me.v || me.kind === 'boat' || typeof farmFenceBetween !== 'function' || !farmFenceBetween(from, to)) return null;
+      const stop = farmGateStop('out', true, false);
+      if (farmInSite(from.x, from.z, 0)) return { path: base(from, stop) };
+      return Math.hypot(from.x - stop.x, from.z - stop.z) < 25 ? { path: base(from, to) } : { to: stop };
+    }
 if (typeof findPath === 'function') {
   const drvBaseFindPath = findPath;
   findPath = function (from, to) {
       const me = drvRiding();
       if (!me || !drvForKelo(from)) return drvBaseFindPath(from, to);
+      // (on its planned curve, js/driving.js drvArticTrack: straight to the next point of it. The grid's way there wound off it by 2 u)
+      if (me.artic && drvState.articWay) { currentPathPartial = false; return [{ x: to.x, z: to.z }]; }
       return drvAskAhead((a, b) => drvWay(a, b, me), from, to, me);
     };
   const drvWay = function (from, to, me) {
+      const gate = drvFarmGateWay(drvBaseFindPath, from, to, me);
+      if (gate) return gate.path || drvWay(from, gate.to, me);
       if (typeof pathOffGrid === 'function' && (pathOffGrid(from) || pathOffGrid(to))) {
         let chain = null;
         try { chain = me.v && me.kind !== 'boat' ? drvChainRoute(from, to, me) : null; } catch (e) { if (e === DRV_LATER) throw e; console.warn('driving.js road chain:', e); }
@@ -1400,7 +1422,8 @@ function drvArticStep(m, err, p, dist, dt, me) {
       const R = me.turnR, reach = dist >= 2 * R * Math.abs(Math.sin(err)) - 0.5;
       // (on a planned route, js/lowloader.js articRoute, the points are on curves it can drive: it turns toward
       // them, never the other way, or a moment's lag would send it off round the wrong side)
-      const steerErr = Math.abs(err) > 0.3 && !reach && !S.articFollow ? -Math.sign(err) * Math.PI / 2 : err;
+      // (on such a route its curve itself is what it steers by)
+      const steerErr = S.articWay ? drvArticTrack(S.articWay, p, m) : Math.abs(err) > 0.3 && !reach && !S.articFollow ? -Math.sign(err) * Math.PI / 2 : err;
       if (!S.articNoted && Math.abs(steerErr - err) > 1e-9) { S.articNoted = true; drvNote('artic-swing-wide', { err: +err.toFixed(2), dist: +dist.toFixed(1) }); }
       if (Math.abs(steerErr - err) < 1e-9) S.articNoted = false;
       const clip = m.speed > 0.02 || !hold ? drvArticClipped(me, p, m.heading) : null;
@@ -1410,6 +1433,17 @@ function drvArticStep(m, err, p, dist, dt, me) {
         if (now - S.clipSince > 8000) { S.clipSince = 0; drvNote('artic-no-room'); if (typeof walkGiveUp === 'function') walkGiveUp('no-room-for-the-rig'); }
       } else S.clipSince = 0;
       return { rev: false, rateCap: m.speed / R, creep: Math.abs(steerErr) > 0.3 && dist > 1.5 ? 0.6 : 0, hold, steerErr };
+    }
+// How far to steer to keep on a planned curve W { pts: [{ x, z, h }] a unit apart, i }: its bend there, how far the heading is off it and how far
+// the rig stands beside it. (Only aimed at the next point, 8 to 16 u ahead, it left the curve by 2 u and met the Workshop's corner)
+const DRV_TRACK_GAIN = 2.5, DRV_TRACK_REACH = 7;   // (GAIN: js/motion.js turns a vehicle by so much a second for each radian)
+function drvArticTrack(W, p, m) {
+      const P = W.pts, far = q => (q.x - p.x) ** 2 + (q.z - p.z) ** 2, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+      for (let i = W.i, e = Math.min(P.length - 1, W.i + 12), best = far(P[W.i]); i <= e; i++) if (far(P[i]) < best) { best = far(P[i]); W.i = i; }
+      const q = P[W.i], n = P[Math.min(P.length - 1, W.i + 3)], bend = wrap(n.h - q.h) / Math.max(1, Math.hypot(n.x - q.x, n.z - q.z));
+      const beside = (p.x - q.x) * Math.cos(q.h) - (p.z - q.z) * Math.sin(q.h);   // (to the side its heading grows toward)
+      W.off = Math.max(W.off || 0, Math.abs(beside));
+      return bend * m.speed / DRV_TRACK_GAIN + wrap(q.h - m.heading) - Math.atan(beside / DRV_TRACK_REACH);
     }
 // The first of the rig's corners (the tractor's front, the trailer's sides and back) that is on ground it can't
 // use or inside something solid, as [x, z], or null

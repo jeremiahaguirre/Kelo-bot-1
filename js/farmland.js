@@ -1132,6 +1132,18 @@ function farmStakePose(i, h, u) {   // (h: the way it falls; u: 0 upright to 1 f
       _stakeQ.setFromAxisAngle(_stakeA.set(Math.cos(h), 0, -Math.sin(h)), a);
       return _stakeM.compose(_stakeV.set(x, getAnalyticalGroundHeight(x, z) + 0.05 * u, z), _stakeQ, _stakeOne);
     }
+// What hangs on his machine, the implement on the hitch or the header, and its drawn box in its own frame (once each, as it is folded for the road:
+// a sprayer's open boom goes over a stake)
+const farmStakeBoxes = {};
+function farmStakeTow() {
+      const F = state.farm, v = F.hitch && F.hitch.vid === state.riding ? F.hitch.impl : F.headerOn && typeof farmMachineOf === 'function' && (farmMachineOf('combine') || {}).id === state.riding ? 'header' : null;
+      const m = v && typeof farmImplMeshes !== 'undefined' && farmImplMeshes[v]; if (!m) return null;
+      if (!farmStakeBoxes[v]) {
+        m.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(m.matrixWorld).invert(), B = farmStakeBoxes[v] = new THREE.Box3(), one = new THREE.Box3();
+        const see = o => { if (o.visible === false) return; if (o.isMesh) B.union(one.setFromBufferAttribute(o.geometry.attributes.position).applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld))); o.children.forEach(see); }; see(m);
+      }
+      return { m, b: farmStakeBoxes[v] };
+    }
 function farmStakeFrame() {
       const T = farmStakes, mesh = farmStakeMesh;
       if (!mesh || !state.farm) return;
@@ -1139,10 +1151,12 @@ function farmStakeFrame() {
       if (Boolean(me) !== T.pass) { T.pass = Boolean(me); if (me) mesh.userData.solidPass = 'a survey stake goes over under a machine'; else delete mesh.userData.solidPass; }   // (js/solid.js)
       T.last = me ? { x: p.x, z: p.z } : null;
       if (me) {
-        const h = state.botRotY || 0, sn = Math.sin(h), cs = Math.cos(h), back = was && (p.x - was.x) * sn + (p.z - was.z) * cs < -1e-4;
+        const h = state.botRotY || 0, sn = Math.sin(h), cs = Math.cos(h), back = was && (p.x - was.x) * sn + (p.z - was.z) * cs < -1e-4, tow = farmStakeTow();
         T.spots.forEach((q, i) => {
-          const dx = q[0] - p.x, dz = q[1] - p.z; if (Math.abs(dx) > 14 || Math.abs(dz) > 14) return;
-          const ahead = dx * sn + dz * cs - (me.cx || 0), lat = dx * cs - dz * sn; if (Math.abs(ahead) > me.len / 2 + 0.1 || Math.abs(lat) > me.half + 0.1) return;
+          const dx = q[0] - p.x, dz = q[1] - p.z; if (Math.abs(dx) > 24 || Math.abs(dz) > 24) return;
+          const ahead = dx * sn + dz * cs - (me.cx || 0), lat = dx * cs - dz * sn; if (Math.abs(ahead) > me.len / 2 + 0.1 || Math.abs(lat) > me.half + 0.1) {
+            if (!tow) return; const l = tow.m.worldToLocal(_stakeV.set(q[0], tow.m.position.y, q[1])), b = tow.b; if (l.x < b.min.x - 0.1 || l.x > b.max.x + 0.1 || l.z < b.min.z - 0.1 || l.z > b.max.z + 0.1) return;
+          }
           const down = state.farm.stakesDown || (state.farm.stakesDown = {}), k = farmStakeKey(q); if (down[k] !== undefined) return;
           down[k] = +(back ? h + Math.PI : h).toFixed(2); T.going.push({ i, h: down[k], ran: keloClock() });
         });

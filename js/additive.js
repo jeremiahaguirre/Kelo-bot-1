@@ -1970,8 +1970,8 @@ if (typeof PRINTER_SPOT !== 'undefined' && typeof PRINTER_STAND !== 'undefined')
 
 if (typeof buildPrinterStation3D === 'function') {
   const basePrinterStation = buildPrinterStation3D;
-  buildPrinterStation3D = function () {
-    basePrinterStation();
+  buildPrinterStation3D = function (bare) {
+    basePrinterStation(bare);
     // Standing on the Workshop floor, facing the aisle he works from
     if (printerGroup && !printerGroup.userData.inWorkshop) {
       printerGroup.userData.inWorkshop = true;
@@ -1981,29 +1981,52 @@ if (typeof buildPrinterStation3D === 'function') {
   };
 }
 
+// (its bench stands there before he comes in with it: put there while nobody is near)
+if (typeof perfEvery === 'function') perfEvery(5000, () => {
+  if (!printerName() || printerState().setUp || typeof camera === 'undefined' || !camera || typeof keloGroup === 'undefined' || !keloGroup) return;
+  // (called away before it was set up, or the page was closed: he goes on with it)
+  if (!setUpPrinter.at || Date.now() - setUpPrinter.at > 90000) { doWhenFree(() => setUpPrinter('Setting Up the 3D Printer'), { key: 'printer-setup' }); setUpPrinter.at = Date.now(); }
+  if (!printerGroup && [camera, keloGroup].every(o => Math.hypot(o.position.x - PRINTER_SPOT.x, o.position.z - PRINTER_SPOT.z) > 22)) buildPrinterStation3D(true);
+});
+
+let printerBenchCtx = null;   // (the stop's, while he is at the bench)
 // Run one of printer.js's own errands (setting it up, a print) inside the Workshop
 function printerErrandInWorkshop(base, args, after) {
       if (typeof goIntoWorkshop !== 'function' || workshopTrip.active || typeof wsGroup === 'undefined' || !wsGroup) return base(...args);
       if (state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return Promise.resolve(false);
-      let result = false;
+      let result = false, inside = false;
+      // (at work from the first step there: something else had taken him on the way, with the printer in his arms)
+      state.isPracticing = true;
       return goIntoWorkshop({
         stops: [{
           stand: { x: PRINTER_BAY.x, z: PRINTER_BAY.standZ },
           act: async ctx => {
             ctx.face(PRINTER_BAY.x, PRINTER_BAY.z);
+            printerBenchCtx = ctx; inside = true;
+            state.isPracticing = false;   // (the errand marks him itself)
             const run = base(...args);
             if (after) after('start');
-            result = await run;
+            try { result = await run; } finally { printerBenchCtx = null; }
             if (after) after('end', result);
             return result !== false;
           }
         }]
-      }).then(() => result);
+      }).finally(() => { if (!inside) state.isPracticing = false; }).then(() => result);
     }
 
 if (typeof setUpPrinter === 'function') {
   const baseSetUpPrinter = setUpPrinter;
-  setUpPrinter = function (originLabel) {
+  setUpPrinter = async function (originLabel) {
+    if (!printerName() || printerState().setUp || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
+    // (in his arms already, or from where he laid it down, or off its shelf: never a new one at the bench)
+    if (!printerInArms() && typeof holdJobTool === 'function') {
+      state.isPracticing = true;
+      try { if (!(await holdJobTool(PRINTER_RE, 'normal')) || !printerInArms()) return false; } finally { state.isPracticing = false; }
+      printerKeep(printerName());
+    }
+    state.moodTitle = 'Carrying his new 3D printer to the Workshop';
+    state.speechBubble = 'A 3D printer! It gets its own bench in my Workshop.';
+    if (typeof renderAllUI === 'function') renderAllUI();
     return printerErrandInWorkshop(baseSetUpPrinter, [originLabel], (phase) => {
       if (phase === 'start') {
         state.customPlaceName = 'the printer bench in his Workshop';

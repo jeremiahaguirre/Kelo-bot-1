@@ -392,18 +392,55 @@ function printedThingModel(lower) {
     }
 
 // --- The printer in the world --------------------------------------------------------------------
-function buildPrinterStation3D() {
-      if (!scene || printerGroup || !printerState().setUp) return;
+// (bare: the bench as it waits for him to bring the printer, BUG-245)
+function buildPrinterStation3D(bare = false) {
+      if (!scene || printerGroup || !(bare || printerState().setUp)) return;
       printerGroup = printerStationModel();
       printerGroup.scale.setScalar(PRINTER_SCALE);
       printerGroup.position.set(PRINTER_SPOT.x, getAnalyticalGroundHeight(PRINTER_SPOT.x, PRINTER_SPOT.z), PRINTER_SPOT.z);
       printerGroup.traverse(o => { if (o.isMesh) o.castShadow = true; });
-      printerGroup.userData.itemName = printerName() || 'A 3D printer';
+      printerGroup.userData.itemName = bare ? 'A workbench' : printerName() || 'A 3D printer';
+      if (bare) printerGroup.userData.printer.visible = false;
       scene.add(printerGroup);
       worldObstacles.push({ x: PRINTER_SPOT.x, z: PRINTER_SPOT.z, r: 0.85 });
       // Clipping lets a print appear layer by layer
       if (renderer) renderer.localClippingEnabled = true;
       refreshPrinterSpool();
+    }
+// Out of his arms onto the bench: the bench's own printer shows as his hands let go of the one he brought. ctx: the stop's, in the Workshop
+async function printerOntoBench(ctx = null) {
+      const G = printerGroup, own = G && G.userData.printer, o = typeof carriedObject !== 'undefined' ? carriedObject : null;
+      if (!own || own.visible) return;
+      if (o && typeof keloHandoffSettled === 'function') {
+        await keloHandoffSettled();
+        if (typeof garageStepTo === 'function') await garageStepTo(ctx, own, o);
+        for (let i = 0; i < 40 && state.isWalking; i++) await new Promise(r => setTimeout(r, 50));   // (still on his feet: walking he would put it away, not set it down)
+        G.updateMatrixWorld(true);
+        const b = new THREE.Box3().setFromObject(own), c = b.getCenter(new THREE.Vector3()), r0 = own.rotation.y;
+        let turn = 0;
+        setCarriedObject(null, 0, { to: { x: c.x, y: b.min.y, z: c.z }, placed: q => { const f = new THREE.Vector3(0, 0, 1).transformDirection(q.matrixWorld), g = new THREE.Vector3(0, 0, 1).transformDirection(own.matrixWorld); turn = Math.atan2(f.x, f.z) - Math.atan2(g.x, g.z); keloHandoffDispose(q); own.rotation.y = r0 + turn; own.visible = true; } });
+        await keloHandoffSettled();
+        // (it stands the way he carried it, its front to the wall: turned round to face him, his hands on its sides)
+        turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+        if (Math.abs(turn) > 0.05 && typeof keloTween === 'function' && typeof setKeloReach === 'function') {
+          const y = (b.min.y + b.max.y) / 2, k = keloGroup.rotation.y, w = (b.max.x - b.min.x) / 2, side = s => ({ x: c.x + Math.cos(k) * w * s, y, z: c.z - Math.sin(k) * w * s }), hold = () => ({ l: side(-1), r: side(1) });
+          setKeloReach(hold, 6000);
+          try { await keloTween(1600, e => { own.rotation.y = r0 + turn * (1 - e * e * (3 - 2 * e)); }); } finally { clearKeloReach(hold); own.rotation.y = r0; }
+        }
+      }
+      own.visible = true;
+      G.userData.itemName = printerName() || 'A 3D printer';
+    }
+// The one from the parcel (or off its shelf, or from where he laid it) is in his arms now, and stays the same thing up to its bench
+function printerInArms() {
+      const o = typeof carriedObject !== 'undefined' ? carriedObject : null;
+      return Boolean(o && isPrinterName(o.userData.itemName));
+    }
+function printerKeep(item) {
+      const o = typeof carriedObject !== 'undefined' ? carriedObject : null;
+      if (!o || !(isPrinterName(o.userData.itemName) || o.children.some(q => isPrinterName(q.userData.itemName)))) return;
+      Object.assign(o.userData, { itemName: item, jobTool: true, onFoot: true });
+      carriedUntil = 0;
     }
 
 // Show the loaded spool (in its colour, as full as it is) on the holder
@@ -423,6 +460,7 @@ function receivePrinterThing(item) {
         const p = printerState();
         // It doesn't go on a shelf: he sets it up on the bench by the Welding Studio
         state.unstoredItems = state.unstoredItems.filter(n => n !== item);
+        if (!p.setUp) printerKeep(item);
         if (!p.setUp) doWhenFree(() => setUpPrinter('Setting Up the 3D Printer'), { key: 'printer-setup' });
       } else if (FILAMENT_RE.test(item)) {
         const spool = addSpool(item);
@@ -437,7 +475,7 @@ async function setUpPrinter(originLabel = 'Setting Up the 3D Printer') {
       if (!name || p.setUp || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
       state.isPracticing = true;
       try {
-        if (typeof setCarriedObject === 'function') setCarriedObject(buildItemModel3D(name, { label: false }));
+        if (typeof setCarriedObject === 'function' && !printerInArms()) setCarriedObject(buildItemModel3D(name, { label: false }));
         state.currentLocKey = 'custom';
         state.customPlaceName = 'the bench by the Welding Studio';
         state.targetPos = { ...PRINTER_STAND };
@@ -447,12 +485,12 @@ async function setUpPrinter(originLabel = 'Setting Up the 3D Printer') {
         renderAllUI();
         if (!(await walkThere(PRINTER_STAND, 'my 3D printer'))) return false;
         state.botRotY = Math.PI;
-        await new Promise(r => setTimeout(r, 2500));
-        if (typeof setCarriedObject === 'function') setCarriedObject(null);
+        buildPrinterStation3D(true);
+        await printerOntoBench(typeof printerBenchCtx !== 'undefined' ? printerBenchCtx : null);
+        await new Promise(r => setTimeout(r, 1500));   // (levelled and plugged in)
         p.setUp = true;
         p.setUpAt = Date.now();
         state.unstoredItems = state.unstoredItems.filter(n => n !== name);
-        buildPrinterStation3D();
         if (typeof renderStorehouseShelves3D === 'function') renderStorehouseShelves3D();
         loadSpool();
         const hasFilament = totalFilament() > 0;
@@ -976,7 +1014,7 @@ window.addEventListener('DOMContentLoaded', () => {
     if (p.setUp) {
       buildPrinterStation3D();
       loadSpool();
-    }
+    } else if (printerName()) buildPrinterStation3D(true);
     sendWelcomePrinter();
   }, 0);
 });

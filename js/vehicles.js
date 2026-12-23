@@ -1915,7 +1915,9 @@ async function travelTo(target, label) {
       const usable = v => !v.broken && (typeof readyToOperate !== 'function' || readyToOperate(v.name, v, { quiet: true })) && (typeof safeToFly !== 'function' || safeToFly(v))
         && (v.kind !== 'scooter' || typeof scooterRangeOk !== 'function' || scooterRangeOk(v, target)) // charge for there and back to the dock
         && (typeof canDriveThere !== 'function' || canDriveThere(v, target)); // its terrain all the way (js/trips.js)
-      const ride = dist > 14 && (state.vehicles.find(v => v.kind === 'scooter' && usable(v))
+      // (both arms full of something big: on foot, a printer is not carried on a scooter)
+      const full = typeof carriedObject !== 'undefined' && carriedObject && carriedObject.userData.onFoot;
+      const ride = dist > 14 && !full && (state.vehicles.find(v => v.kind === 'scooter' && usable(v))
         || state.vehicles.find(v => v.kind === 'air' && usable(v))
         || state.vehicles.find(v => v.kind === 'bike' && usable(v))
         || (typeof inSnow === 'function' && inSnow(target) ? state.vehicles.find(v => v.kind === 'snowmobile' && usable(v)) : null));

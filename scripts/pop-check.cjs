@@ -4,34 +4,10 @@
 const fs = require('fs'), path = require('path'), Module = require('module');
 const file = path.join(__dirname, 'solid-check.cjs'), src = fs.readFileSync(file, 'utf8');
 if (!src.includes("'solid-page.js'")) throw new Error('solid-check.cjs has changed: no solid-page.js in it');
-// The same run every time: a fixed day, dice of its own for everything, and a clock that stands still while anything is still coming in, from the first moment
-const EVEN = `
-  { let r = seed * 7 + 1; const rnd = () => (r = (r * 48271) % 2147483647) / 2147483647;
-    crypto.getRandomValues = a => { for (let i = 0; i < a.length; i++) a[i] = Math.floor(rnd() * 4294967296); return a; };
-    crypto.randomUUID = () => 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => Math.floor(rnd() * 16).toString(16));
-    window.requestIdleCallback = f => window.setTimeout(() => f({ didTimeout: false, timeRemaining: () => 8 }), 20); window.cancelIdleCallback = i => window.clearTimeout(i);
-    let wait = 0, due = []; const till = p => { wait++; const off = () => { wait--; }; p.then(off, off); return p; };
-    // (what comes in is handed on in the order it was asked for, once all of it is there: the network's own order is never the same twice)
-    const turn = p => new Promise((ok, no) => { const e = { go: null }; due.push(e); till(p).then(v => { e.go = () => ok(v); }, x => { e.go = () => no(x); }); });
-    const F = window.fetch.bind(window); window.fetch = (...a) => turn(F(...a).then(q => { for (const k of ['json', 'text', 'arrayBuffer', 'blob']) { const o = q[k].bind(q); q[k] = () => turn(o()); } return q; }));
-    const B = window.createImageBitmap; if (B) window.createImageBitmap = (...a) => turn(B.apply(window, a));
-    const D = window.HTMLImageElement.prototype, src = Object.getOwnPropertyDescriptor(D, 'src');
-    Object.defineProperty(D, 'src', { ...src, set(v) { if (v) till(new Promise(k => { this.addEventListener('load', k, { once: true }); this.addEventListener('error', k, { once: true }); st(k, 5000); })); src.set.call(this, v); } });
-    const X = XMLHttpRequest.prototype.send; XMLHttpRequest.prototype.send = function (...a) { till(new Promise(k => this.addEventListener('loadend', k, { once: true }))); return X.apply(this, a); };
-    const R = ReadableStreamDefaultReader.prototype.read; ReadableStreamDefaultReader.prototype.read = function (...a) { return turn(R.apply(this, a)); };
-    C.waits = () => wait;
-    C.quiet = async () => { for (let ok = 0, n = 0; ok < 3 && n < 20000; n++) { if (wait > 0) { ok = 0; await C.wait(1); continue; } if (due.length) { ok = 0; const d = due; due = []; for (const e of d) { if (e.go) e.go(); else due.push(e); await null; } } else ok++; await breathe(); } };
-    const go = C.go; C.go = async ms => { await C.quiet(); await go(ms); };
-  }`;
 const swap = (t, a, b) => { if (t.split(a).length !== 2) throw new Error('solid-check.cjs has changed: ' + a.slice(0, 60)); return t.replace(a, () => b); };
-let text = swap(src, "'solid-page.js'", "'pop-page.js'");
-text = swap(text, 'D0 = RD.now()', 'D0 = 1797940800000');   // (22 December 2026, noon in Kelowna's winter)
-text = swap(text, '  (async function pump()', EVEN + '\n  (async function pump()');
-// (the start: the same steps too, and the page itself says when it is loaded)
-text = swap(text, 'const r = real(); await C.go(Math.min(50, Math.max(4, r - last))); last = r;', "if (document.readyState !== 'complete') { await C.wait(5); continue; } await C.go(1000 / 30); C.ready = (C.ready || 0) + 1; if (C.ready > 30 && typeof renderer !== 'undefined' && renderer && renderer.info.render.frame > 5 && typeof realModelQueue !== 'undefined' && realModelQueue.length === 0 && realModelLoading === 0) C.hand = true;");
-// (asked from out here: a page whose clock stands still answers no polling of its own)
-text = text.replace(/  await page\.waitForFunction\([^\n]*\n/, () => "  for (let i = 0; ; i++) { if (await page.evaluate(() => window.__clock.hand)) break; if (i > 900) throw new Error('not loaded after 90 s'); await new Promise(r => setTimeout(r, 100)); }\n");
-if (text.includes('waitForFunction')) throw new Error('solid-check.cjs has changed: waitForFunction');
+// (one list of parts for both; what stands in what, solid-page-out.js, is not asked here)
+const text = swap(swap(swap(src, "path.join(__dirname, 'solid-page.js')", "path.join(__dirname, 'pop-page.js')"), "PARTS = { ...require('./solid-parts.cjs'),", "PARTS = Object.assign(require('./solid-parts.cjs'), {").replace("...require('./solid-parts-out.cjs') };", "...require('./solid-parts-out.cjs') });"), "path.join(__dirname, 'solid-page-out.js')", "require('os').devNull");
+// (the day, the dice and the clock are solid-check.cjs's own: the same run every time)
 const m = new Module(file, module); m.filename = file; m.paths = Module._nodeModulePaths(__dirname);
 m._compile(text, file);
 const { run, CLOCK } = m.exports, PARTS = require('./solid-parts.cjs'), { serve } = require('./perf-lib.cjs'), { chromium } = require('playwright');
@@ -40,6 +16,21 @@ const { job, KEYS } = { job: PARTS.jobs1.play, KEYS: ['sla', 'fdm', 'pcbmill', '
 KEYS.forEach(k => { PARTS['job-' + k] = { play: job, arg: { jobs: [k] }, extra: true }; });
 const live = async ({ step, wait }) => { for (let i = 0; i < 20; i++) await step('free will', () => wait(30000), 40000); };
 for (let i = 1; i <= 6; i++) PARTS['live' + i] = { play: live, arg: { freeWill: true }, seed: 100 + i * 17, max: 100, extra: true };
+// (what his card said meanwhile, for the log)
+const MOODS = "const moods = []; keloFrameHooks.push({ fn: () => { const t = state.moodTitle; if (moods.length && moods[moods.length - 1].endsWith(t)) return; moods.push(Math.round(performance.now() / 1000) + ' ' + t); } }); const told = () => ' : ' + moods.splice(0).slice(0, 26).join(' / ');";
+const told = f => ({ toString: () => f.toString().replace('=> {', '=> { ' + MOODS) });
+// BUG-245: the parcel with the printer opened at the Post Office, up to the printer on its bench. BUG-246: the e-scooter from its dock and home again
+PARTS.printer = { extra: true, game: 900, play: told(async ({ step, own, wait }) => {
+  buildWorkshop3D(); startProject = megaPlanOnMyOwn = async () => false; state.placesNoticed = Object.assign(state.placesNoticed || {}, { workshop: Date.now() }); const s0 = setUpPrinter; setUpPrinter = async (...a) => { moods.push('SET UP begun'); const r = await s0(...a); moods.push('SET UP ' + r); return r; }; const p = printerState(); p.welcomeSent = true; state.mailbox = [];
+  postMail({ kind: 'gift', from: 'his human', name: 'A 3D printer', category: 'tool', emoji: '', note: '' });
+  await step('the parcel', () => own(() => pickUpMail('x')), 300000);
+  await step('to its bench', () => own(async () => { for (let i = 0; i < 1500 && !p.setUp; i++) await wait(200); await wait(20000); return JSON.stringify([p.setUp, state.belongings.concat(state.toolInventory).filter(q => /3D printer/i.test(q.name || q)).length, Boolean(printerGroup), Boolean(carriedObject)]) + told(); }), 400000);
+}) };
+PARTS.scooter = { extra: true, game: 600, play: told(async ({ step, own, wait }) => {
+  readyToOperate = () => true; scheduleReturnHome = () => {}; const v = findScooter(); renderVehicles3D(); await wait(1000);
+  await step('off the dock', () => own(async () => (await driveVehicle(v, { x: 6, z: -8 }, 'Riding out')) + told() + [v.x, v.z, state.riding].join()), 200000);
+  await step('home again', () => own(async () => { await wait(3000); const r = await returnVehicleHome(v); await wait(3000); return JSON.stringify([r, v.plugged, +Math.hypot(v.x - SCOOTER_DOCK.x, v.z - SCOOTER_DOCK.z).toFixed(2)]) + told(); }), 300000);
+}) };
 const SITE = path.resolve(process.env.SITE || path.join(__dirname, '..', '_site'));
 module.exports = { CLOCK, run };
 if (require.main === module) (async () => {

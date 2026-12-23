@@ -90,30 +90,34 @@
     return true;
   }
   // --- the things drawn. Left out: what only copies others (merged pictures), the sky, light and water, him and what he holds
+  const homeKids = new Set();   // (LA: place())
   const COPIES = new Set(['chunkProxies', 'pictureBatches', 'shadowBatches', 'twins']);
   const AIR = /sky|cloud|water|sea|surf|snowfall|rain|gull|fog|stars|moon|smoke|steam|spark|glow|beam|halo|shadow|flame|dust|debris/i;
   // Drawn, and meant to be walked through, each with its reason
   const PASS = [
     [/grass|tuft|meadow|flower|fern|reed|wheat|barley|canola|hay ?field|crop|farm2?plants?|underbrush|clover/i, 'soft plants bend aside'],
-    [/^(outerLands|farLands|choreGround|terrain|siteGround|northPatch|footprints|tracks?|road|streets?|paths?)\b/i, 'the ground itself: he walks on it, and wades where snow lies on it'],
+    [/^(outerLands|farLands|farmGround|choreGround|terrain|siteGround|northPatch|footprints|tracks?|road|streets?|paths?)\b/i, 'the ground itself: he walks on it, and wades where snow lies on it'],
     [/curtain|strip ?door|welding ?screen/i, 'a curtain gives way'],
   ];
   const path = o => { const p = []; let q = o; while (q && q !== scene && p.length < 5) { const n = q.name || (q.userData && (q.userData.itemName || q.userData.key || q.userData.heldTool)); if (n) p.push(String(n).slice(0, 40)); q = q.parent; } return p.join(' < '); };
   let items = [], listAt = -1e9;
   const _b = new THREE.Box3(), _m = new THREE.Matrix4(), _s = new THREE.Sphere();
   function boxOf(geo, m) { if (!geo.boundingBox) geo.computeBoundingBox(); return new THREE.Box3().copy(geo.boundingBox).applyMatrix4(m); }
+  function allBox(o) { const B = new THREE.Box3(), e = o.instanceMatrix.array, g = o.geometry, v = new THREE.Vector3(); if (!g.boundingSphere) g.computeBoundingSphere(); const w = o.matrixWorld.elements, big = Math.hypot(w[0], w[1], w[2]), r0 = g.boundingSphere.radius + g.boundingSphere.center.length(); for (let i = 0; i < o.count; i++) { const q = i * 16, sc = Math.max(Math.hypot(e[q], e[q + 1], e[q + 2]), Math.hypot(e[q + 4], e[q + 5], e[q + 6]), Math.hypot(e[q + 8], e[q + 9], e[q + 10])) * big, r = r0 * sc; if (sc < 1e-6) continue; v.set(e[q + 12], e[q + 13], e[q + 14]).applyMatrix4(o.matrixWorld); B.expandByPoint(new THREE.Vector3(v.x - r, v.y - r, v.z - r)); B.expandByPoint(new THREE.Vector3(v.x + r, v.y + r, v.z + r)); } return B; }
   const same = (a, b) => { for (let i = 0; i < 16; i++) if (a[i] !== b[i]) return false; return true; };
   function gather(x, z, reach) {
     const out = [], own = new Set([keloGroup]);
     if (typeof carriedObject !== 'undefined' && carriedObject) own.add(carriedObject);
     if (typeof keloHeldTool !== 'undefined' && keloHeldTool.obj) own.add(keloHeldTool.obj);
     (function go(o) {
-      if (!o.visible || COPIES.has(o.name) || own.has(o)) return;
+      if (!o.visible || COPIES.has(o.name) || own.has(o) || homeKids.has(o)) return;
       if (o.isMesh && o.geometry && o.geometry.attributes.position && !o.isSkinnedMesh && !o.isBatchedMesh) {
         const mt = Array.isArray(o.material) ? o.material[0] : o.material;
         const air = !mt || mt.visible === false || mt.blending === THREE.AdditiveBlending || mt.side === THREE.BackSide || (mt.opacity < 0.05) || AIR.test(o.name || '');
         if (!air) {
           let k = same2(o); if (!k) { k = { m: o.matrixWorld.clone(), box: o.isInstancedMesh ? null : boxOf(o.geometry, o.matrixWorld), geo: o.geometry }; keep.set(o, k); }
+          // (all its copies far off: one look at the box round them. A moved copy has a new version)
+          if (o.isInstancedMesh) { const ver = o.instanceMatrix.version + ':' + o.count; if (k.ver !== ver) { k.ver = ver; k.all = allBox(o); } const A = k.all; if (A.min.x > x + reach || A.max.x < x - reach || A.min.z > z + reach || A.max.z < z - reach) { for (const c of o.children) go(c); return; } }
           if (o.isInstancedMesh) { const e = o.instanceMatrix.array; const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); const gr = g.boundingSphere.radius;
             for (let i = 0; i < o.count; i++) { const wx = o.matrixWorld.elements, lx = e[i * 16 + 12], ly = e[i * 16 + 13], lz = e[i * 16 + 14], px = wx[0] * lx + wx[4] * ly + wx[8] * lz + wx[12], pz = wx[2] * lx + wx[6] * ly + wx[10] * lz + wx[14];
               const sc = Math.max(Math.hypot(e[i * 16], e[i * 16 + 1], e[i * 16 + 2]), Math.hypot(e[i * 16 + 4], e[i * 16 + 5], e[i * 16 + 6]), Math.hypot(e[i * 16 + 8], e[i * 16 + 9], e[i * 16 + 10])) * Math.hypot(wx[0], wx[1], wx[2]), rr = (gr + g.boundingSphere.center.length()) * sc + reach;
@@ -124,7 +128,7 @@
       }
       for (const c of o.children) go(c);
     })(scene);
-    for (const it of out) { it.name = path(it.o); const p = PASS.find(q => q[0].test(it.name)), mt = Array.isArray(it.o.material) ? it.o.material[0] : it.o.material; let up = it.o, said = null; while (up && !said) { said = up.userData && (up.userData.solidPass || (up.userData.natureModel === 'reeds' && 'reeds bend aside') || (/^(grass|flowers)$/.test(up.userData.fx) && 'soft plants bend aside')); up = up.parent; } if (p) it.pass = p[1]; else if (said || mt.userData.solidPass) it.pass = said || mt.userData.solidPass; else if (mt.userData.seasonal) it.pass = "a tree's crown: twigs and needles give way"; else if (it.i < 0 && isGround(it.o)) it.pass = 'the ground itself: he walks on it, and wades where snow lies on it'; }
+    for (const it of out) { it.name = path(it.o); const p = PASS.find(q => q[0].test(it.name)), mt = Array.isArray(it.o.material) ? it.o.material[0] : it.o.material; let up = it.o, said = null; while (up && !said) { said = up.userData && (up.userData.solidPass || (up.userData.natureModel === 'reeds' && 'reeds bend aside') || (/^(grass|flowers)$/.test(up.userData.fx) && 'soft plants bend aside')); up = up.parent; } if (p) it.pass = p[1]; else if (it.o.userData.gravity !== undefined && it.o.userData.life !== undefined) it.pass = 'drops and splinters in the air'; else if (/^(grass|flowers)$/.test(it.o.userData.fx || '')) it.pass = 'soft plants bend aside'; else if (said || mt.userData.solidPass) it.pass = said || mt.userData.solidPass; else if (mt.userData.seasonal) it.pass = "a tree's crown: twigs and needles give way"; else if (it.i < 0 && isGround(it.o)) it.pass = 'the ground itself: he walks on it, and wades where snow lies on it'; }
     return out.filter(it => { if (it.pass) S.skipNames[it.name] = it.pass; return !it.pass; });
   }
   // (the big sheets with no name: wide, and laid flat)
@@ -155,7 +159,7 @@
     if (inside(T, mid)) return r + (d < r - 1e-6 ? d : r);
     return d < r - 1e-6 ? r - d : 0;
   }
-  Object.assign(S, { build, triangles, treeOf, nearest, inside, gather, shapeOf, treeFor, depth, path, visit });
+  Object.assign(S, { build, triangles, treeOf, nearest, inside, gather, shapeOf, treeFor, depth, path, visit, into, segHitsTri, shown: o => { while (o) { if (!o.visible) return false; o = o.parent; } return true; } });
   // --- who moved him: the last writers of state.botPos (their stack is only read when he touches something)
   let writer = null; Error.stackTraceLimit = 12;
   { let bp = state.botPos; Object.defineProperty(state, 'botPos', { configurable: true, enumerable: true, get: () => bp, set: v => { bp = v; writer = new Error(); } }); }
@@ -176,11 +180,18 @@
     for (const [n, a, b, r] of [['thigh', J.lh, J.lk, R_THIGH], ['thigh', J.rh, J.rk, R_THIGH], ['shin', J.lk, J.lf, R_SHIN], ['shin', J.rk, J.rf, R_SHIN]]) { const p = a.clone(), q = b.clone(); if (cut(p, q, y)) out.push([n, p, q, r]); }
     return out;
   };
+  // In LA the whole valley is 12,000 units off: what stands there is brought up to date once a second, and not looked through
+  let homeAt = -1e9;
+  function place(x) {
+    const away = x > 6000; if (!away) { if (homeKids.size) homeKids.clear(); scene.updateMatrixWorld(); return; }
+    if (S.frames - homeAt >= 30 || S.frames < homeAt) { homeAt = S.frames; scene.updateMatrixWorld(); homeKids.clear(); for (const c of scene.children) { let n = 0, near = false; c.traverse(o => { if (near || !(o.isMesh || o.isPoints || o.isLine || o.isSprite)) return; n++; if (o.isInstancedMesh || o.matrixWorld.elements[12] > 6000) near = true; }); if (n && !near && c !== keloGroup) homeKids.add(c); } return; }
+    for (const c of scene.children) if (!homeKids.has(c)) c.updateMatrixWorld();
+  }
   S.frame = ms => {
     const t0 = S.real(); S.frames++;
     if (typeof keloGroup === 'undefined' || !keloGroup || keloGroup.visible === false) return;
     const px = keloGroup.position.x, pz = keloGroup.position.z, moved = last.x === null ? 0 : Math.hypot(px - last.x, pz - last.z); last.x = px; last.z = pz; if (moved < 3) S.walked += moved;
-    scene.updateMatrixWorld();
+    place(px);
     if (S.frames - listAt >= 8 || moved > 0.5) { items = gather(px, pz, 1.6); listAt = S.frames; }
     const body = S.body(), ride = state.riding && typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[state.riding] : null;
     const bent = Math.max(J.lh.y, J.rh.y) - Math.min(J.lf.y, J.rf.y) < KELO_LEG_Y * 0.72, lying = J.up.y < 0.6;
@@ -193,7 +204,7 @@
       if (ride && under(it.o, ride)) continue;
       { let q = it.o, held = false; while (q && !held) { held = Boolean(q.userData && (q.userData.heldTool || q.userData.grips || q.userData.grip)) || /^(heatGlove|glass_tool_|glove)/.test(q.name || ''); q = q.parent; } if (held && Math.hypot(it.box.getCenter(new THREE.Vector3()).x - px, it.box.getCenter(new THREE.Vector3()).z - pz) < 2) continue; }   // (worn, or in his hands)
       if ((typeof carriedObject !== 'undefined' && carriedObject && under(it.o, carriedObject)) || under(it.o, keloGroup)) continue;
-      const trip = typeof indoorTrip !== 'undefined' && indoorTrip.active, how = ride ? 'riding' : trip && indoorTrip.seated ? 'seated' : trip && part === 'shin' && Math.abs(keloGroup.position.y - (last.y ?? keloGroup.position.y)) > 0.004 ? 'on stairs' : typeof vehClimb !== 'undefined' && vehClimb && under(it.o, vehicleMeshes[vehClimb.id]) ? 'boarding' : lying ? 'lying' : bent && moved < 0.01 ? 'seated' : moved < 0.002 ? 'standing' : trip && indoorTrip.path ? 'indoor walk' : keloSim.walking && !trip ? 'outdoor walk' : trip ? 'indoor script' : 'script ' + who();
+      const trip = typeof indoorTrip !== 'undefined' && indoorTrip.active, how = ride ? 'riding' : trip && indoorTrip.seated ? 'seated' : trip && part === 'shin' && Math.abs(keloGroup.position.y - (last.y ?? keloGroup.position.y)) > 0.004 ? 'on stairs' : (typeof vehClimb !== 'undefined' && vehClimb && under(it.o, vehicleMeshes[vehClimb.id])) || (trip && indoorTrip.into && under(it.o, indoorTrip.into)) ? 'boarding' : lying ? 'lying' : bent && (moved < 0.01 || (trip && !indoorTrip.path)) ? 'seated' : moved < 0.002 ? 'standing' : trip && indoorTrip.path ? 'indoor walk' : keloSim.walking && !trip ? 'outdoor walk' : trip ? 'indoor script' : 'script ' + who();
       const site = trip && indoorTrip.site ? indoorTrip.site.key || indoorTrip.site.name : '', nm = it.name || 'unnamed ' + it.geo.type + ' in ' + (path(it.o.parent) || 'the scene');
       const c = it.box.getCenter(new THREE.Vector3()), key = [nm, it.geo.uuid, it.i, how, Math.round(px / 2), Math.round(pz / 2)].join('|');
       let h = S.hits.get(key); if (!h) S.hits.set(key, h = { what: nm + (it.name ? '' : nearBy(c)), kind: it.geo.type, mat: ((Array.isArray(it.o.material) ? it.o.material[0] : it.o.material).name || ''), size: it.box.getSize(new THREE.Vector3()).toArray().map(v => +v.toFixed(2)), copy: it.i, chain: (() => { const c = []; let q = it.o; while (q && q !== scene && c.length < 6) { c.push((q.name || q.type) + Object.keys(q.userData).slice(0, 6).join('+')); q = q.parent; } const m = Array.isArray(it.o.material) ? it.o.material[0] : it.o.material; return c.join('<') + ' #' + (m.color ? m.color.getHexString() : '') + ' op' + m.opacity + ' ' + m.type; })(), how, part, at: [px, keloGroup.position.y, pz].map(v => +v.toFixed(2)), thing: [c.x, c.y, c.z].map(v => +v.toFixed(2)), deep: 0, ms: 0, doing: '', step: S.step, floor: site });

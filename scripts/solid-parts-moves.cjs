@@ -1,6 +1,6 @@
 // Moves a script plays (js/scriptmoves.js), for scripts/solid-check.cjs: the dozer at trees, his airplane pushed and swung round,
 // a boat tied up beside another, the garage hall, the fuel trailer's hitch, the e-scooter's dock. m1 to m6.
-const play = async ({ step, arg, wait, free }) => {
+const play = async ({ step, arg, wait, free, own }) => {
   readyToOperate = () => true; if (typeof lakeFrozen === 'function') lakeFrozen = () => false; getStuckInSnow = async () => {}; checkSnowStuck = () => {}; scheduleReturnHome = () => {};
   // (he can drive them all and has seen the places on the way: he does not stop to learn or to look)
   state.placesNoticed = Object.assign(state.placesNoticed || {}, { workshop: Date.now(), plant: Date.now() });
@@ -9,7 +9,7 @@ const play = async ({ step, arg, wait, free }) => {
   const at = v => { state.botPos = { ...boardingSpot(v) }; state.targetPos = { ...state.botPos }; };
   const pose = v => `${v.x.toFixed(1)}, ${v.z.toFixed(1)}, ${(v.rotY || 0).toFixed(2)}`;
   // (nothing of his own goes on any more: free for a while on end)
-  const quiet = async (v, ...to) => { for (let n = 0, i = 0; n < 15 && i < 2000; i++) { n = keloIsFree() && !(typeof indoorTrip !== 'undefined' && indoorTrip.active) ? n + 1 : 0; await wait(200); } if (/hall|hitch/.test(arg.job)) state.isPracticing = true; put(v, ...to); at(v); await wait(300); };
+  const quiet = async (v, ...to) => { await free(); put(v, ...to); at(v); await wait(300); };
   const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   await free();
   for (const n of arg.fleet) await REG(n);
@@ -41,8 +41,6 @@ const play = async ({ step, arg, wait, free }) => {
   // Each of these answers "false: ..." when the thing itself has not been done, however little touched on the way
   const NOTES = []; { const dn = drvNote; drvNote = function (w, e) { if (/held|gave|fail|stuck|block/.test(w)) NOTES.push(w + ' ' + JSON.stringify(e || {}).replace(/"/g, '').slice(0, 110)); return dn.apply(this, arguments); }; }
   const why = () => ` << ${String(state.speechBubble).slice(0, 90)} | ${NOTES.splice(0).slice(-5).join(' ')} >>`;
-  // (as in a job of his own: nothing else is begun meanwhile)
-  if (/hall|hitch/.test(arg.job)) { const st = step; step = (w, f, m) => st(w, async () => { state.isPracticing = true; try { return await f(); } finally { state.isPracticing = false; } }, m); }
   if (arg.job === 'hall') {
     // from the street in front of the hall: into the bay, onto its lift's place, a moment's work there, out again and back to where it stood
     const v = await REG(arg.fleet[0]); buildGarageHall3D(); if (typeof hallMachinesBuild === 'function') hallMachinesBuild(); await wait(3000);
@@ -71,9 +69,9 @@ const play = async ({ step, arg, wait, free }) => {
     const sc = findScooter(), D = SCOOTER_DOCK, there = () => far(sc, D) < 0.1 && Math.abs(Math.sin((sc.rotY || 0) - D.rotY)) < 0.05 && sc.plugged;
     const [x, z] = arg.from; Object.assign(sc, { plugged: false, charge: 0 }); 
     await quiet(sc, D.x + x, D.z + z, 0.6); Object.assign(sc, { plugged: false, charge: 0 });
-    await step(`the flat e-scooter pushed home from ${x}, ${z}`, async () => { const ok = await scooterPushHome(sc); return `${ok && there() ? 'on its dock' : 'false:'} ${ok}, ${pose(sc)}, he ${far(state.botPos, sc).toFixed(2)} from it${why()}`; }, 240000);
+    await step(`the flat e-scooter pushed home from ${x}, ${z}`, async () => { const ok = await own(() => scooterPushHome(sc)); return `${ok && there() ? 'on its dock' : 'false:'} ${ok}, ${pose(sc)}, he ${far(state.botPos, sc).toFixed(2)} from it${why()}`; }, 240000);
     await free(); Object.assign(sc, { plugged: false, charge: 100 }); scooterPushTriedAt = Date.now() + 1e9; await quiet(sc, arg.ride[0], arg.ride[1], 0.6); Object.assign(sc, { plugged: false, charge: 100 });
-    await step(`ridden home from ${arg.ride}`, async () => { const ok = await scooterToDock(sc); return `${ok && there() ? 'on its dock' : 'false:'} ${ok}, ${pose(sc)}${why()}`; }, 240000);
+    await step(`ridden home from ${arg.ride}`, async () => { const ok = await own(() => scooterToDock(sc)); return `${ok && there() ? 'on its dock' : 'false:'} ${ok}, ${pose(sc)}${why()}`; }, 240000);
   }
   if (/^rig/.test(arg.job)) {
     // the farm on the east site, fenced, its buildings up; the livestock hauler comes with two heifers
@@ -81,9 +79,9 @@ const play = async ({ step, arg, wait, free }) => {
     for (const k of Object.keys(F.buildings)) F.buildings[k] = { stage: 'done', prog: 1 };
     farmBuildLand3D(); try { farmRenderBuildings(); } catch (e) {} farm2Ensure3D(); farmHaulEnsure3D();
     const g = farmGatePoint(), v = await REG(arg.fleet[0]), W = farmWorld(arg.at[0], arg.at[1]), here = () => { state.botPos = { x: W.x - 9, z: W.z + 7 }; state.targetPos = { ...state.botPos }; };
-    await quiet(v, ...(arg.job === 'rig' ? [W.x, W.z] : arg.road), arg.rotY || 0); if (arg.job === 'rig') { state.isPracticing = state.isBusy = true; here(); } await wait(9000);
-    if (arg.job === 'rig') await step(`the hauler brings two heifers, his ${plainItem(v.name).toLowerCase()} in its way`, async () => { farm2State().incoming.push({ kind: arg.kind, qty: 2 }); state.isPracticing = state.isBusy = true; here(); await wait(500);
-      const r = await farmHaulVisit({ unload: [{ kind: arg.kind, qty: 2 }] }), n = r && r.cattle ? r.cattle.length : 0; for (let i = 0; i < 600 && farmHaulBusy; i++) await wait(500); state.isPracticing = state.isBusy = false;
+    await quiet(v, ...(arg.job === 'rig' ? [W.x, W.z] : arg.road), arg.rotY || 0); if (arg.job === 'rig') here(); await wait(9000);
+    if (arg.job === 'rig') await step(`the hauler brings two heifers, his ${plainItem(v.name).toLowerCase()} in its way`, async () => { farm2State().incoming.push({ kind: arg.kind, qty: 2 }); here(); await wait(500);
+      const r = await farmHaulVisit({ unload: [{ kind: arg.kind, qty: 2 }] }), n = r && r.cattle ? r.cattle.length : 0; for (let i = 0; i < 600 && farmHaulBusy; i++) await wait(500); 
       return `${n === 2 && !farmHaulBusy ? 'delivered and away' : 'false:'} ${n} in the pen, gone ${!farmHaulBusy}, his ${pose(v)}${why()}`; }, 900000);
     else await step('he drives to the farm as the hauler leaves it', async () => { farmHaulV.trailer.userData.parked = false; if (typeof farmGateSwing === 'function') farmGateSwing(true); const legs = farmHaulLegs(), P = farmHaulOutPath(legs); let out = null; const L = farmHaulDrive(P, false, 4.2).then(r => { out = r; });
       const ok = await driveVehicle(v, W, 'Driving to the farm'); for (let i = 0; i < 600 && out === null; i++) await wait(500); void L; return `${ok !== false && far(v, W) < 6 && out ? 'both got there' : 'false:'} he ${ok} ${far(v, W).toFixed(1)} off, hauler ${out} ${pose(v)}${why()}`; }, 900000);

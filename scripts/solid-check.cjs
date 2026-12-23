@@ -4,32 +4,52 @@
 //   npm run build:site && node scripts/solid-check.cjs [part,part|all] [out.json]     (SITE=<_site>, JOBS=3 side by side, TOP=40)
 // Every touch deeper than 3 cm: what, where, how deep, how long, how he was moved. Exit 1 when there is one.
 const { chromium } = require('playwright'), path = require('path'), fs = require('fs');
-const { serve } = require('./perf-lib.cjs'), PARTS = require('./solid-parts.cjs');
+const { serve } = require('./perf-lib.cjs'), PARTS = { ...require('./solid-parts.cjs'), ...require('./solid-parts-out.cjs') };
 const SITE = path.resolve(process.env.SITE || path.join(__dirname, '..', '_site')), STEP = 1000 / 30;
 const CLOCK = seed => {
-  let s = seed >>> 0; Math.random = () => { s = (s + 0x6D2B79F5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  // (every frame has dice of its own: one number more or less drawn in a frame, a new shape's id for one, changes nothing after it)
+  let s = seed >>> 0, turn = 0, drawn = 0; Math.random = () => { drawn++; s = (s + 0x6D2B79F5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   try { localStorage.setItem('kelo-graphics', 'fast'); localStorage.setItem('kelo1_fps_cap', '0'); } catch (e) {}
   // (always the same day and hour: the season, the light and what he feels like doing hang on them)
-  const RD = Date, real = performance.now.bind(performance), st = window.setTimeout.bind(window), D0 = RD.UTC(2026, 11, 22, 17, 0); let now = 0, last = real(), id = 1; const timers = new Map(); let frames = [];
-  const C = window.__clock = { hand: false, get now() { return now; }, real, wait: ms => new Promise(r => st(r, ms)) };
+  const RD = Date, real = performance.now.bind(performance), st = window.setTimeout.bind(window), D0 = RD.UTC(2026, 11, 22, 17, 0); let now = 0, id = 1; const timers = new Map(); let frames = [];
+  const C = window.__clock = { get now() { return now; }, get drawn() { return drawn; }, real, late: [], trace: [], get asked() { return asked; }, wait: ms => new Promise(r => st(r, ms)) };
   // (within a frame it goes on by 8 thousandths of a millisecond a look: work that may only take so long of a frame stops as it does live)
   let looks = 0; performance.now = () => now + Math.min(12, looks++ * 0.008);
   window.Date = class extends RD { constructor(...a) { if (a.length) super(...a); else super(D0 + now); } static now() { return Math.floor(D0 + now); } };
   window.setTimeout = (f, d, ...a) => { timers.set(id, { at: now + Math.max(1, +d || 0), f, a }); return id++; };
   window.setInterval = (f, d, ...a) => { const e = Math.max(4, +d || 0); timers.set(id, { at: now + e, f, a, e }); return id++; };
   window.clearTimeout = window.clearInterval = i => { timers.delete(i); };
+  window.requestIdleCallback = f => window.setTimeout(() => f({ didTimeout: false, timeRemaining: () => 8 }), 1); window.cancelIdleCallback = window.clearTimeout;
   window.requestAnimationFrame = f => { frames.push([id, f]); return id++; }; window.cancelAnimationFrame = i => { frames = frames.filter(q => q[0] !== i); };
   const call = (f, a) => { try { if (typeof f === 'function') f(...a); } catch (e) { st(() => { throw e; }, 0); } };
-  const ch = new MessageChannel(); let woke = null; ch.port1.onmessage = () => { const w = woke; woke = null; if (w) w(); }; const breathe = C.breathe = () => new Promise(r => { woke = r; ch.port2.postMessage(0); });
-  // (the loading takes as long as it takes: the play begins at the same moment of the clock and with the same dice every time)
-  C.begin = async at => { while (now < at) await C.go(Math.min(50, at - now)); s = seed >>> 0; };
+  const ch = new MessageChannel(); const woke = []; ch.port1.onmessage = () => { const w = woke.shift(); if (w) w(); }; const breathe = () => new Promise(r => { woke.push(r); ch.port2.postMessage(0); });
+  // What comes from outside (files, pictures, scripts) takes no time on this clock: it stands still until all that was asked for is
+  // there, and hands it over in the order it was asked for
+  let out = 0, open = 0, asked = 0, line = Promise.resolve(); const names = new Map();
+  const under = (what, p) => { const k = ++asked; out++; names.set(k, what); const end = () => { if (names.delete(k)) out--; }; p.then(end, end); return p; };
+  // (one at a time: what the page does with the one, unpacking it, is over before it gets the next)
+  const over = async () => { do { await breathe(); await breathe(); while (open) await C.wait(1); await breathe(); } while (open); };
+  const inLine = (what, p) => { const before = line; const q = under(what, (async () => { let v, bad = null; try { v = await p; } catch (e) { bad = { e }; } await before; if (bad) throw bad.e; return v; })()); line = q.then(over, over); return q; };
+  const wf = window.fetch.bind(window); window.fetch = (u, o) => inLine(String(u && u.url || u), (async () => { const r = await wf(u, o), body = [101, 204, 205, 304].includes(r.status) ? null : await ab.call(r), q = new Response(body, { status: r.status || 200, statusText: r.statusText, headers: r.headers }); Object.defineProperty(q, 'url', { value: r.url }); return q; })());
+  const RP = Response.prototype, ab = RP.arrayBuffer; for (const m of ['arrayBuffer', 'blob', 'json', 'text']) { const f = RP[m]; RP[m] = function () { open++; const p = f.call(this), end = () => { open--; }; p.then(end, end); return under(m, p); }; }
+  if (window.createImageBitmap) { const f = window.createImageBitmap.bind(window); window.createImageBitmap = (...a) => inLine('bitmap', f(...a)); }
+  const there = e => new Promise(r => { e.addEventListener('load', r, { once: true }); e.addEventListener('error', r, { once: true }); });
+  { const d = Object.getOwnPropertyDescriptor(HTMLScriptElement.prototype, 'src'); Object.defineProperty(HTMLScriptElement.prototype, 'src', { ...d, set(v) { if (v) under(String(v), there(this)); d.set.call(this, v); } }); }
+  // (a picture tells the page itself when it is there: so one is only asked for when the one before it has come)
+  { const d = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src'); Object.defineProperty(HTMLImageElement.prototype, 'src', { ...d, set(v) { if (!v) return d.set.call(this, v); const before = line, q = under(String(v).slice(0, 80), before.then(() => { const p = there(this); d.set.call(this, v); return p; })); line = q.then(over, over); } }); }
+  { const X = XMLHttpRequest.prototype, f = X.send; X.send = function (...a) { under('xhr', new Promise(r => this.addEventListener('loadend', r, { once: true }))); return f.apply(this, a); }; }
+  // (what the browser tells the page when it pleases: the size of a panel once, on this clock; the rest never)
+  window.ResizeObserver = class { constructor(f) { this.f = f; } observe(e) { window.setTimeout(() => this.f([{ target: e, contentRect: e.getBoundingClientRect() }], this), 1); } unobserve() {} disconnect() {} };
+  window.IntersectionObserver = class { observe() {} unobserve() {} disconnect() {} takeRecords() { return []; } };
+  if (window.speechSynthesis) window.speechSynthesis.addEventListener = () => {};
+  { const pr = WebGL2RenderingContext.prototype, f = pr.getExtension; pr.getExtension = function (n) { return n === 'KHR_parallel_shader_compile' ? null : f.call(this, n); }; }   // (how soon a shader is ready is the machine's affair)
+  C.idle = async () => { for (;;) { await breathe(); if (!out) { await breathe(); if (!out) return; } const t = real(); while (out) { await C.wait(1); if (real() - t > 30000) { C.late.push(...names.values()); names.clear(); out = 0; } } } };
   C.go = async ms => {   // on by ms: the timers that are due, in their order, then the frame
-    const to = now + ms;
-    for (let n = 0; n < 400; n++) { let k = null, b = null; for (const [i, t] of timers) if (t.at <= to && (!b || t.at < b.at)) { k = i; b = t; } if (!b) break; now = Math.max(now, b.at); if (b.e) b.at = now + b.e; else timers.delete(k); call(b.f, b.a); await null; }
+    const to = now + ms; s = Math.imul(++turn, 0x9E3779B1) + seed >>> 0;
+    for (let n = 0; n < 400; n++) { let k = null, b = null; for (const [i, t] of timers) if (t.at <= to && (!b || t.at < b.at)) { k = i; b = t; } if (!b) break; now = Math.max(now, b.at); if (b.e) b.at = now + b.e; else timers.delete(k); call(b.f, b.a); await null; if (out) await C.idle(); looks = 0; }
     now = to; looks = 0; const fr = frames; frames = []; for (const [, f] of fr) call(f, [now]);
-    await breathe();
+    await C.idle();
   };
-  (async function pump() { for (;;) { if (!C.hand) { const r = real(); await C.go(Math.min(50, Math.max(4, r - last))); last = r; } await C.wait(C.hand ? 50 : 8); } })();
 };
 async function run(browser, base, name) {
   const part = PARTS[name], t0 = Date.now(), errors = [];
@@ -39,36 +59,60 @@ async function run(browser, base, name) {
   await page.addInitScript(CLOCK, +process.env.SEED || part.seed || 7);
   await page.addInitScript(() => { const pr = WebGL2RenderingContext.prototype; for (const m of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements', 'texSubImage2D', 'texImage2D', 'generateMipmap']) pr[m] = function () {}; });
   await page.goto(base + '/index.html', { timeout: 120000, waitUntil: 'load' });
-  await page.waitForFunction(() => typeof renderer !== 'undefined' && renderer && renderer.info.render.frame > 5 && typeof realModelQueue !== 'undefined' && realModelQueue.length === 0 && realModelLoading === 0, null, { timeout: 180000, polling: 200 });
+  // The loading, on the same clock: nothing of the game has gone on yet. No picture is made, so no shaders to get ready and no camera to find a place for
+  await page.evaluate(async ({ arg, BEGIN }) => {
+    const C = window.__clock; window.alert = () => {}; shaderWarmFrame = () => {}; shaderWarmModel = async () => null; if (typeof shaderWarmLink === 'function') shaderWarmLink = () => true; window.renderWorld = renderWorld = () => {};
+    if (arg.freeWill !== true) { decideNextAction = async () => {}; getStuckInSnow = () => {}; }   // (nor does deep snow send him off to learn about snowshoes)
+    if (arg.day) ensureCalendar().startDayOfYear = arg.day;   // (the season it is played in)
+    let still = null; await C.idle();   // (what the page asked for before its first frame)
+    // (at work from the first frame on: he had set off to look at the concrete plant during the loading, and that walk went on right through the play)
+    while (C.now < BEGIN) { if (arg.freeWill !== true && typeof state !== 'undefined') { state.isPracticing = true; if (typeof _busyStuckSince !== 'undefined') _busyStuckSince = 0; } await C.go(50); C.trace.push([(C.now - BEGIN) / 1000, state.botPos ? +state.botPos.x.toFixed(4) : 0, state.botPos ? +state.botPos.z.toFixed(4) : 0, C.drawn, 'loading', C.asked + ' asked']); if (typeof renderer !== 'undefined' && renderer && still !== renderer) { still = renderer; renderer.render = () => { renderer.info.render.frame++; }; renderer.compile = () => new Set(); renderer.compileAsync = async () => {}; } }
+    if (!still) throw new Error('no game after the loading');
+  }, { arg: part.arg || {}, BEGIN: 60000 });
   await page.evaluate(fs.readFileSync(path.join(__dirname, 'solid-page.js'), 'utf8'));
+  await page.evaluate(fs.readFileSync(path.join(__dirname, 'solid-page-out.js'), 'utf8'));
   await page.evaluate('window.__play = ' + part.play.toString() + '; 0');
   const boot = Date.now() - t0;
   const r = await page.evaluate(async ({ STEP, realMax, gameMax, arg }) => {
-    const S = window.__solid, C = window.__clock; S.real = C.real; window.alert = () => {};
-    window.renderWorld = renderWorld = () => {}; renderer.render = () => {}; renderer.compile = () => new Set(); renderer.compileAsync = async () => {};
-    shaderWarmFrame = () => {}; shaderWarmModel = async () => {}; exploreCameraUpdate = () => { const p = keloGroup.position; camera.position.set(p.x + 6, p.y + 7, p.z + 9); controls.target.set(p.x, p.y + 1, p.z); camera.lookAt(p.x, p.y + 1, p.z); return true; };   // (no picture is made: no shaders to get ready, no camera to find a place for)
+    const S = window.__solid, C = window.__clock; S.real = C.real;
+    exploreCameraUpdate = () => { const p = keloGroup.position; camera.position.set(p.x + 6, p.y + 7, p.z + 9); controls.target.set(p.x, p.y + 1, p.z); camera.lookAt(p.x, p.y + 1, p.z); return true; };
     keloFrameHooks.forEach(h => { if (h.fn && h.fn.name === 'shaderWarmFrame') h.fn = () => {}; });
-    if (arg.freeWill !== true) { decideNextAction = async () => {}; getStuckInSnow = () => {}; }   // (nor does deep snow send him off to learn about snowshoes)
-    C.hand = true; await C.wait(80); await C.begin(90000);
-    const from = C.now, r0 = C.real(), log = []; let done = false, fail = null;
+    const from = C.now, r0 = C.real(), log = [], trace = C.trace; let done = false, fail = null, n = 0;
     const wait = ms => new Promise(r => setTimeout(r, ms));
-    const free = async () => { for (let i = 0; i < 600 && !keloIsFree(); i++) await wait(200); };
-    const step = async (what, f, max) => { S.step = what; const a = C.now, e = { what }; log.push(e); try { e.end = await Promise.race([f(), wait(max).then(() => 'time up')]); } catch (x) { e.end = 'error ' + (x && x.message); } if (e.end && typeof e.end === 'object') e.end = JSON.stringify(e.end); e.end = String(e.end).slice(0, +(window.__cut || 1600)); e.s = Math.round((C.now - a) / 1000); };
-    window.__play({ wait, free, step, arg, S }).then(() => { done = true; }, e => { done = true; fail = String(e && e.stack || e).slice(0, 400); });
+    // state.isPracticing, the mark of being at work, as on a real job: no snowman, no errand of his own on the way. It is on from the
+    // loading to the end, but for what he does by a routine of the game's own (own): that begins the moment the mark is taken off,
+    // sets its own marks, and has it on again after it
+    let held = arg.freeWill !== true, lost = 0; const others = () => { const m = state.isPracticing; state.isPracticing = false; const f = keloIsFree(); state.isPracticing = m; return !f; };
+    const free = async () => { state.isBusy = false; for (let i = 0; i < 600 && others(); i++) await wait(200); };
+    const own = async f => { await free(); held = false; state.isPracticing = false; try { return await f(); } finally { for (let i = 0; i < 300 && state.isPracticing; i++) await wait(33); if (state.isPracticing) lost++; held = state.isPracticing = true; } };
+    const step = async (what, f, max) => { S.step = what; const a = C.now, e = { what }; log.push(e); try { e.end = await Promise.race([f(), wait(max).then(() => 'time up')]); } catch (x) { e.end = 'error ' + (x && x.message); } if (e.end && typeof e.end === 'object') e.end = JSON.stringify(e.end); e.end = String(e.end).slice(0, +(window.__cut || 1600)); e.s = Math.round((C.now - a) / 1000); if (lost) { e.end += ', MARK ' + lost + ' x WRONG'; lost = 0; } };
+    window.__play({ wait, free, step, own, arg, S }).then(() => { done = true; held = state.isPracticing = false; }, e => { done = true; held = state.isPracticing = false; fail = String(e && e.stack || e).slice(0, 400); });
     while (!done && C.real() - r0 < realMax && C.now - from < gameMax) {
-      // (a model still coming in: the clock waits for it, as nobody would see him walk through what is not there yet)
-      for (let i = 0; i < 300 && (realModelLoading > 0 || realModelQueue.length); i++) { await C.wait(3); await C.go(1); }
-      await C.go(STEP); S.frame(STEP);
+      if (held) _busyStuckSince = 0;   // (the game's own watchdog takes a mark off that stands 45 s without a job it knows: not this one, nor from its time)
+      await C.go(STEP); if (held && !state.isPracticing) { lost++; state.isPracticing = true; } S.frame(STEP); if (++n % 15 === 0) trace.push([Math.round((C.now - from) / 100) / 10, +keloGroup.position.x.toFixed(4), +keloGroup.position.z.toFixed(4), C.drawn, S.step.slice(0, 30), String(state.moodTitle || '').slice(0, 30)]);
     }
-    return { done: done || C.now - from >= gameMax, whole: done, fail, log, game: Math.round((C.now - from) / 1000), real: Math.round((C.real() - r0) / 1000), ...S.report() };
-  }, { STEP, realMax: 1000 * (+process.env.MAX || part.max || 400), gameMax: 1000 * (+process.env.GAME || part.game || 700), arg: part.arg || {} });
+    return { done: done || C.now - from >= gameMax, whole: done, fail, log, trace, late: C.late.slice(0, 5), game: Math.round((C.now - from) / 1000), real: Math.round((C.real() - r0) / 1000), ...S.report() };
+  }, { STEP, realMax: 1000 * (+process.env.MAX || 900), gameMax: 1000 * (+process.env.GAME || part.game || 700), arg: part.arg || {} });
   await ctx.close();
   return { name, boot: Math.round(boot / 1000), errors, ...r };
 }
 // The same measure on both sides: totals of different versions or parts are never compared
-const version = () => { const h = require('crypto').createHash('sha256'); ['solid-check.cjs', 'solid-page.js', 'solid-parts.cjs'].forEach(f => h.update(fs.readFileSync(path.join(__dirname, f)))); return h.digest('hex').slice(0, 10); };
+const version = () => { const h = require('crypto').createHash('sha256'); ['solid-check.cjs', 'solid-page.js', 'solid-page-out.js', 'solid-parts.cjs', 'solid-parts-out.cjs'].forEach(f => h.update(fs.readFileSync(path.join(__dirname, f)))); return h.digest('hex').slice(0, 10); };
 module.exports = { CLOCK, run, version };
-if (require.main === module) (async () => {
+// node scripts/solid-check.cjs --compare a.json b.json: what the one build finishes and the other does not, the seconds in things side by side, and where two runs part
+function compare(a, b) {
+  const L = f => new Map(JSON.parse(fs.readFileSync(f, 'utf8')).map(r => [r.name, r])), A = L(a), B = L(b), ok = l => l && l.end !== undefined && !/NOT REACHED|MARK \d+ x WRONG|time up|^error|^false|^waiting|^not-ready|^no visit|^\{|^undefined/.test(l.end), sec = r => (r.hits || []).filter(h => !/^(seated|lying|boarding|on stairs)/.test(h.how)).reduce((q, h) => { q[h.vehicle ? 1 : 0] += h.s; return q; }, [0, 0]), T = [0, 0, 0, 0, 0, 0];
+  for (const [n, p] of A) { const q = B.get(n); if (!q) { console.log(n + ': only in the first'); continue; }
+    const s = sec(p), u = sec(q), d = [p, q].map(r => r.log.filter(ok).length); [s[0], u[0], s[1], u[1], d[0], d[1]].forEach((v, i) => { T[i] += v; });
+    const P = p.trace || [], Q = q.trace || []; let i = 0; while (i < P.length && i < Q.length && P[i][0] === Q[i][0] && P[i][1] === Q[i][1] && P[i][2] === Q[i][2]) i++;
+    console.log(`${n}: he ${s[0].toFixed(1)} / ${u[0].toFixed(1)} s, vehicles ${s[1].toFixed(1)} / ${u[1].toFixed(1)} s, steps finished ${d[0]} / ${d[1]} of ${p.log.length} / ${q.log.length}, ${p.walked} / ${q.walked} m; ${i >= P.length && i >= Q.length ? 'the same way to the end' : 'part at ' + JSON.stringify(P[i]) + ' / ' + JSON.stringify(Q[i])}`);
+    const by = r => { const m = new Map(); r.log.forEach(l => { const k = l.what; m.set(k, m.get(k) || ok(l)); }); return m; }, x = by(p), y = by(q);
+    for (const [k, v] of x) if (v && !y.get(k)) console.log(`   only the first finishes: ${k} (second: ${(q.log.find(l => l.what === k) || { end: 'not come to' }).end})`);
+    for (const [k, v] of y) if (v && !x.get(k)) console.log(`   only the second finishes: ${k} (first: ${(p.log.find(l => l.what === k) || { end: 'not come to' }).end})`); }
+  console.log(`TOTAL he ${T[0].toFixed(1)} / ${T[1].toFixed(1)} s, vehicles ${T[2].toFixed(1)} / ${T[3].toFixed(1)} s, steps finished ${T[4]} / ${T[5]}`);
+}
+if (require.main === module && process.argv[2] === '--compare') compare(process.argv[3], process.argv[4]);
+else if (require.main === module) (async () => {
   const ask = process.argv[2] || 'all', names = ask === 'all' ? Object.keys(PARTS).filter(n => !PARTS[n].extra) : ask.split(',').flatMap(a => (PARTS[a] ? [a] : Object.keys(PARTS).filter(n => n.startsWith(a))));
   console.log(`checker ${version()}, parts ${names.join(',')}, seed ${process.env.SEED || 'each its own'}, site ${SITE}`);
   const srv = await serve(SITE), base = `http://127.0.0.1:${srv.address().port}`, out = [], todo = names.slice(), t0 = Date.now();
@@ -88,7 +132,7 @@ if (require.main === module) (async () => {
   const ev = out.flatMap(r => (r.events || []).map(e => ({ part: r.name, ...e }))), evs = f => { const l = ev.filter(f); return `${l.length} events, ${l.reduce((a, e) => a + e.s, 0).toFixed(1)} s`; };
   console.log(`EVENTS (one mover, one place, one moment) he: ${evs(e => e.who === 'he')}; vehicles: ${evs(e => e.who !== 'he')}`);
   ev.sort((a, b) => b.s * b.cm - a.s * a.cm).slice(0, 12).forEach(e => console.log(`   ${e.who} at ${e.at}: ${e.s} s, ${e.cm} cm, ${e.part}: ${e.step}`));
-  const lost = out.flatMap(r => (r.fail ? [`${r.name}: ${r.fail}`] : []).concat(r.log.filter(l => /NOT REACHED|time up|^error|^false/.test(l.end || '')).map(l => `${r.name}: ${l.what}: ${l.end}`)));
+  const lost = out.flatMap(r => (r.fail ? [`${r.name}: ${r.fail}`] : []).concat(r.log.filter(l => /NOT REACHED|MARK \d+ x WRONG|time up|^error|^false|^waiting|^not-ready|^no visit|^\{/.test(l.end || '')).map(l => `${r.name}: ${l.what}: ${l.end}`)));
   console.log(`${lost.length} steps not done${lost.length ? ':' : ''}`); lost.slice(0, 40).forEach(l => console.log('   ' + l)); console.log('cut short by the clock: ' + (out.filter(r => !r.done).map(r => r.name).join(', ') || 'none'));
   { const o = {}; all.forEach(h => { if (/^(seated|lying|boarding|on stairs)/.test(h.how)) (o[h.how] = o[h.how] || [0, 0], o[h.how][0]++, o[h.how][1] += h.s); }); console.log('not counted: ' + Object.entries(o).map(([k, v]) => `${k} ${v[0]} touches ${v[1].toFixed(1)} s`).join('; ')); }
   list.slice(0, +process.env.TOP || 40).forEach(q => console.log(`${q.cm} cm ${q.s.toFixed(1)} s  ${q.what} ${q.size.join('x')}  he at ${q.at}  it at ${q.thing}  [${[...q.hows].join(', ')}] ${q.step}`));

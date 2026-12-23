@@ -2817,7 +2817,7 @@ const WS_STAIR_X1 = -7.35;
 const WS_STAIR_X2 = -6.55;
 const WS_STAIR_Z0 = 6.9;
 const WS_STAIR_Z1 = 3.0;
-const WS_STAIR_HEAD = 7.1;   // his line along the head of the stairs, midway between the rails' ends and the front wall
+const WS_STAIR_HEAD = 7.02;   // his line along the head of the stairs, midway between the rails' ends (6.65) and the front glass (7.42)
 
 function wsStairEntry(floor) {
       if (floor === 2) return { x: -3.43, z: 6.85 };
@@ -3324,6 +3324,7 @@ function wsDoorAdd(o) {
       if (d.kind === 'roll') d.travel = Math.max(0.1, (d.top - 0.02) - d.show);
       WS_DOOR_LIST.push(d);
       if (d.part && d.part.userData) d.part.userData.solidDoor = true;   // (js/solid.js: shut it stops him, his way is planned through it)
+      if (d.kind === 'roll' && d.part && d.part.userData) d.part.userData.opensForVehicles = true;   // (js/vehiclesolid.js: it waits for it as the curtain hangs at that moment, it is no wall)
       if (!wsDoorClock.hooked && typeof keloEveryFrame === 'function') {
         wsDoorClock.hooked = true;
         keloEveryFrame(now => wsDoorTick(now));

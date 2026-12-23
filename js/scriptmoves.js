@@ -134,27 +134,6 @@ function smAhead(v, g) {
         return need;
       };
     }
-// The roll-up doors a drive goes through (pts) are no wall to it while it is on its way: it waits for the curtain as that hangs at the moment
-// (js/vehiclesolid.js vsDoorway). To all other drives, and to the planners, a shut door stays what it is. The squares there are made anew a
-// little a frame. Give back what it returned with on = false
-async function smDoors(pts, on, list) {
-      if (typeof vsReady !== 'function' || !vsReady() || typeof WS_DOOR_LIST === 'undefined') return [];
-      const p = new THREE.Vector3(), jobs = [], doors = list || WS_DOOR_LIST.filter(d => {
-        if (d.kind !== 'roll' || !d.host || !d.part) return false;
-        d.host.localToWorld(p.set(d.along === 'x' ? d.c : d.p, 0, d.along === 'x' ? d.p : d.c));
-        return pts.some((b, i) => { if (!i) return false; const a = pts[i - 1], dx = b.x - a.x, dz = b.z - a.z, t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(a.x + dx * t - p.x, a.z + dz * t - p.z) < 2; });
-      });
-      for (const d of doors) {
-        const u = d.part.userData; u.smRoutes = Math.max(0, (u.smRoutes || 0) + (on ? 1 : -1)); if (u.smRoutes) u.opensForVehicles = true; else delete u.opensForVehicles;
-        d.host.localToWorld(p.set(d.along === 'x' ? d.c : d.p, 0, d.along === 'x' ? d.p : d.c));
-        const r = d.w / 2 + 0.5; for (let i = Math.floor((p.x - r) / VS_TILE); i <= (p.x + r) / VS_TILE; i++) for (let j = Math.floor((p.z - r) / VS_TILE); j <= (p.z + r) / VS_TILE; j++) jobs.push([i, j]);
-      }
-      for (const [i, j] of jobs) {
-        const J = vsTileJob(i, j); if (!J) continue;
-        for (let t0 = performance.now(), n = 0; ; n++) { const q = J.steps.next(); if (q.done) { vsTilePut(J, q.value); break; } if (n % 8 === 7 || performance.now() - t0 > 2) { await keloNextFrame(); t0 = performance.now(); } }
-      }
-      return doors;
-    }
 function smLetGo(x, z, r) {
       if (typeof vsReady !== 'function' || !vsReady()) return;
       for (let i = Math.floor((x - r) / VS_TILE); i <= (x + r) / VS_TILE; i++) for (let j = Math.floor((z - r) / VS_TILE); j <= (z + r) / VS_TILE; j++) {

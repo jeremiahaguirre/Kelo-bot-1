@@ -2210,7 +2210,6 @@ async function wnDriveAlong(v, pts, ms, reverse = false) {
       const total = pts.reduce((s, p, i) => s + Math.hypot(p.x - (i ? pts[i - 1].x : from.x), p.z - (i ? pts[i - 1].z : from.z)), 0) || 1;
       // (the doors on its way open as it sets off: js/workshopbuilding.js wsDoorRouteSet)
       const route = mesh && typeof wsDoorRouteSet === 'function' ? wsDoorRouteSet(mesh, [from, ...pts].map(p => ({ x: p.x, z: p.z }))) : null;
-      const doors = typeof smDoors === 'function' ? await smDoors([from, ...pts], true) : null;
       try {
       if (route) await wsDoorDriveWait(route);
       for (const p of pts) {
@@ -2237,7 +2236,7 @@ async function wnDriveAlong(v, pts, ms, reverse = false) {
         if (!go()) { solid.say(); return false; }
         from = { x: p.x, z: p.z };
       }
-      } finally { if (route) wsDoorRouteEnd(route); if (doors && doors.length) smDoors(null, false, doors); }
+      } finally { if (route) wsDoorRouteEnd(route); }
     }
 
 // Into the cab from beside it (false, and nothing happens, when he is not there)
@@ -2358,9 +2357,7 @@ async function garageHallVisit(v, service, bay, job = {}) {
           state.moodTitle = `Driving the ${nm} through the garage hall`;
           // (where its body has room between what stands along the walls: the middle, or a little beside it)
           const lane = x => [G.z + G.d / 2 + 1, G.z, G.z - G.d / 2 - 1, bay.back.z].map(z => ({ x, z, rotY: Math.PI / 2 }));
-          const own = typeof smDoors === 'function' ? await smDoors(lane(bay.x), true) : null;
           const off = typeof smFree === 'function' ? [0, 0.25, -0.25, 0.5, -0.5, 0.75].find(o => !smLane(v, lane(bay.x + o))) || 0 : 0, x = bay.x + off;
-          if (own && own.length) await smDoors(null, false, own);
           await wnDriveAlong(v, [{ x, z: bay.front.z }, { x, z: G.z + G.d / 2 + 1 }, { x, z: G.z - G.d / 2 - 1 }, { x, z: bay.back.z }], 10000).then(r => { if (r !== false) results.push(true); });
           await wnPark(v);
           return results.length ? results : false;

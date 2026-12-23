@@ -15,7 +15,7 @@ function world() {
     // a post, r half its width, drawn into the squares in the bands \`bits\`
     function post(x, z, r = 0.12, bits = 255) { for (let u = Math.floor((x - r) / VS_CELL); u <= Math.floor((x + r) / VS_CELL); u++) for (let v = Math.floor((z - r) / VS_CELL); v <= Math.floor((z + r) / VS_CELL); v++) {
       const i = Math.floor(u / VS_N), j = Math.floor(v / VS_N), k = vsKey(i, j); let T = vsMap.tiles.get(k); if (!T) vsMap.tiles.set(k, T = { i, j, sign: 0, cells: new Uint8Array(VS_N * VS_N) });
-      T.cells[(v - j * VS_N) * VS_N + u - i * VS_N] |= bits; T.sign++; vsMap.ver++; } }`, ctx);
+      T.cells[(v - j * VS_N) * VS_N + u - i * VS_N] |= bits; T.sign++; vsMap.ver++; for (const b in vsNearG) vsNearG[b].todo.add(k); } }`, ctx);
   ctx.run = js => vm.runInContext(js, ctx);
   return ctx;
 }
@@ -31,6 +31,11 @@ describe('the planners ask the same squares as the last check', () => {
     const w = world(); w.run('post(3.1, 2.2); post(5.6, 2.2); vsNearGrid(3)');
     w.run('vsMap.tiles.clear(); vsMap.ver++; post(5.6, 2.2); vsMap.tiles.get(vsKey(0, 0)).sign = 99');
     assert.ok(w.run('vsNearGrid(3)[drvCell(3.1, 2.2)]') > 2, 'the first post is gone'); assert.ok(w.run('vsNearGrid(3)[drvCell(5.6, 2.2)]') < 0.6);
+  });
+  it('built a few tiles at a time it is the same as all at once', () => {
+    const js = 'for (let i = 0; i < 40; i++) post(Math.sin(i) * 25, Math.cos(i * 2.3) * 25);', a = world(), b = world(); a.run(js); b.run(js);
+    for (let i = 0; i < 60; i++) b.run('vsNearGrid(3, 1)');
+    assert.equal(a.run('vsNearGrid(3).join()'), b.run('vsNearGrid(3).join()')); assert.equal(b.run('vsNearGrid(3, 0) && vsNearG[vsBitsFor(3)].todo.size'), 0);
   });
   it('a pose the quick look calls clear has no square in the body, at 4,000 poses', () => {
     const w = world(); w.run('post(3.1, 2.2); post(-4, 6); post(0.5, -7); post(-6.3, -3.2, 0.4)');
@@ -91,5 +96,14 @@ describe('the plant\'s barrier', () => {
     const run = s => { for (let i = 0; i < s * 30; i++) { now += 1000 / 30; vm.runInContext('plantBarrierFrame()', ctx); } return vm.runInContext('[plantBarrier.up, plantBarrier.arm.rotation.x]', ctx); };
     assert.equal(run(5)[0], 0, 'shut'); ctx.state.vehicles[0].z = 8; assert.ok(run(0.3)[0] < 1, 'not in one frame'); const up = run(6); assert.equal(up[0], 1); assert.ok(Math.abs(up[1]) > 1.2, 'up');
     ctx.state.vehicles[0].z = 40; assert.equal(run(6)[0], 0, 'down again'); ctx.state.riding = null; ctx.state.vehicles[0].z = 8.5; assert.equal(run(5)[0], 0, 'one parked 12.5 u off does not open it');
+  });
+});
+
+describe('a plan never begins with a move the last check refuses', () => {
+  it('near its start: deeper in what is drawn than it stands is no, sliding off is yes', () => {
+    const w = world(); w.run('post(1.72, 3)');   // (its flank is at 1.6: beside it, not in it by the check, in it by the planners\' margin)
+    w.run('vsMeshOf = () => ({ isObject3D: true, position: { y: 0 } }); vsBoxes = () => ({ out: [{ x: 0, z: 0, ux: 1, uz: 0, hl: 4, hw: 1.5, y0: 0.3, y1: 2 }] }); getIslandGroundHeight = () => 0; vsTile = (i, j) => { const T = vsMap.tiles.get(vsKey(i, j)); return T ? T.cells : null; };');
+    const r = JSON.parse(w.run('JSON.stringify((() => { const d = vsDeeper({ id: "a" }, { x: 0, z: 0, h: 0 }); return [d(0, 0, 0), d(0.3, 0, 0), d(-0.3, 0, 0), d(0, -0.5, 0), d(0, 0, 0.1)]; })())'));
+    assert.deepEqual(r, [false, true, false, false, true]);
   });
 });

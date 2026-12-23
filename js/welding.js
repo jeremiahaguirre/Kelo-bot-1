@@ -399,11 +399,35 @@ function makeWeldCable(radius, color, sag = 0.25) {
 // edge to the welder, as one lays it out. (It hung straight from hand to welder, through his arm and his front: 17 s of a job, BUG-233.)
 function weldLeadWay(A, B) {
       const L = weldLocal(0, 0, 0), x = B.x - L.x, z = B.z - L.z, y = B.y - L.y, top = L.y + WELD_TOP + 0.022;
-      if (Math.abs(x) > 1.3 || z > 1.15 || z < -0.7 || y < WELD_TOP - 0.05) return null;   // (on its hook, or at the floor pallet)
+      if (Math.abs(x) > 1.25 || z > 1.55 || z < -0.7 || y < 0.5) return weldLeadFloor(A, B, L);   // (on its hook, or at the floor pallet)
       const at = (px, py, pz) => new THREE.Vector3(L.x + px, py, L.z + pz), back = Math.min(0.12, z - 0.12), side = Math.max(-1.0, Math.min(0.9, x - 0.12));
       const way = [at(1.31, A.y + 0.30, 0.16), at(1.24, top - 0.02, -0.02), at(1.08, top, -0.10), at(0.62, top, -0.24), at(0.05, top, -0.34)];
       if (side < -0.1) way.push(at(side * 0.7 - 0.12, top, -0.26));
-      way.push(at(side - 0.02, (top + B.y) / 2, Math.max(-0.45, back - 0.12)));   // (up to his hand, over the clamp at the edge)
+      // (up to his hand, over the clamp at the edge; with his hand down beside him it comes over the table's front edge to it, not through the table and him)
+      const low = wgStep((WELD_TOP + 0.12 - y) / 0.3), mix = (a, b) => a + (b - a) * low;
+      way.push(at(mix(side - 0.02, Math.min(0.9, x) - 0.03), mix((top + B.y) / 2, top), mix(Math.max(-0.45, back - 0.12), Math.min(0.56, z - 0.1))));
+      if (low > 0.02) way.push(at(mix(side - 0.01, Math.min(0.95, x) - 0.02), mix((top + 2 * B.y) / 3, top - 0.06), mix(back, Math.min(0.76, z - 0.04))));
+      return way;
+    }
+// A lead lies where it lies: from one way to another it slides over, in about half a second, its two ends always where they are plugged in and held
+const WELD_LEAD_PTS = 28;
+function weldLeadEase(c, curve, A, B) {
+      const now = performance.now(), dt = Math.min(0.1, (now - (c.at || 0)) / 1000), want = curve.getSpacedPoints(WELD_LEAD_PTS), was = c.pts; c.at = now; let far = 0;
+      if (was && c.endA.distanceTo(A) + c.endB.distanceTo(B) < 0.6) {
+        const k = 1 - Math.exp(-6 * dt), da = A.clone().sub(c.endA), db = B.clone().sub(c.endB);
+        want.forEach((p, i) => { const u = i / WELD_LEAD_PTS; if (i > 0 && i < WELD_LEAD_PTS) { was[i].addScaledVector(da, Math.pow(1 - u, 3)).addScaledVector(db, u * u * u); far = Math.max(far, was[i].distanceTo(p)); p.lerpVectors(was[i], p, k); } });
+      }
+      c.pts = want; (c.endA || (c.endA = new THREE.Vector3())).copy(A); (c.endB || (c.endB = new THREE.Vector3())).copy(B); c.moving = far > 0.004; c.curve = new THREE.CatmullRomCurve3(want, false, 'centripetal');
+    }
+// Away from the table: down to the floor by the cart, along it, and up to his hand on the outside of it: never across him
+function weldLeadFloor(A, B, L) {
+      if (!weldRig.holdingGun || typeof keloGroup === 'undefined' || !keloGroup) return null;
+      const f = L.y + 0.05, K = keloGroup.position, out = new THREE.Vector3(B.x - K.x, 0, B.z - K.z), l = out.length(); if (l > 1.2) return null; if (l < 0.05) out.set(-Math.cos(keloGroup.rotation.y), 0, Math.sin(keloGroup.rotation.y)); else out.divideScalar(l);
+      const down = new THREE.Vector3(A.x, f, A.z + 0.35), foot = new THREE.Vector3(B.x + out.x * 0.34, f, B.z + out.z * 0.34), way = [down], d = new THREE.Vector3().subVectors(foot, down), n = d.length(); d.y = 0; d.normalize();
+      // (he between the two: round him, on the side his hand is on)
+      const t = (K.x - down.x) * d.x + (K.z - down.z) * d.z, px = down.x + d.x * t, pz = down.z + d.z * t, off = Math.hypot(px - K.x, pz - K.z);
+      if (t > 0.2 && t < n && off < 0.55) { const s = (out.x * -d.z + out.z * d.x) >= 0 ? 1 : -1; way.push(new THREE.Vector3(K.x - d.z * s * 0.6, f, K.z + d.x * s * 0.6)); }
+      way.push(foot, new THREE.Vector3(B.x + out.x * 0.24, (f + B.y) / 2, B.z + out.z * 0.24));
       return way;
     }
 function updateWeldCable(c) {
@@ -411,7 +435,7 @@ function updateWeldCable(c) {
       const A = c.a(new THREE.Vector3()), B = c.b(new THREE.Vector3());
       const key = `${A.x.toFixed(3)},${A.y.toFixed(3)},${A.z.toFixed(3)},${B.x.toFixed(3)},${B.y.toFixed(3)},${B.z.toFixed(3)}`;
       c.mesh.visible = true;
-      if (key === c.key) return;
+      if (key === c.key && !c.moving) return;
       c.key = key;
       const floor = (weldStudio ? weldStudio.gy : 0) + 0.03 + c.radius;
       const len = A.distanceTo(B);
@@ -423,8 +447,9 @@ function updateWeldCable(c) {
       const q2 = b1.clone().lerp(mid, 0.5); q2.y = Math.max(floor, q2.y - c.sag * 0.25 * len);
       const over = c.way && c.way(A, B);
       const curve = over ? new THREE.CatmullRomCurve3([A, a1, ...over, b1, B], false, 'centripetal') : new THREE.CatmullRomCurve3([A, a1, q1, mid, q2, b1, B]);
+      if (c.way) weldLeadEase(c, curve, A, B);
       c.mesh.geometry.dispose();
-      c.mesh.geometry = new THREE.TubeGeometry(curve, Math.max(16, Math.round((over ? curve.getLength() * 16 : len * 30))), c.radius, 6, false);
+      c.mesh.geometry = new THREE.TubeGeometry(c.way ? c.curve : curve, Math.max(16, Math.round((over ? curve.getLength() * 16 : len * 30))), c.radius, 6, false);
       c.mesh.position.set(0, 0, 0);
     }
 

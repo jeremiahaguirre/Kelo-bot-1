@@ -1,6 +1,6 @@
 // SAVE = a farm he built himself (its plan just over). The whole first season as he does it himself: farmRunSeason over and over, waits for weather, spring and
-// ripening passed over by the calendar, supplies given at once. FAST: every so-many-th strip is driven, the ways are real. One line a step.
-const FAST = 10, F = farmState(), t0 = Date.now(), T = () => ((performance.now() - p0) / 60000).toFixed(1), p0 = performance.now(), tell = s => console.log('~' + T() + ' min ' + s);
+// ripening passed over by the calendar, supplies given at once. FAST: every so-many-th strip is driven, the ways are real. One line a step. (FAST must be odd: with an even number he starts every driven strip on the same side.)
+const FAST = 5, F = farmState(), t0 = Date.now(), T = () => ((performance.now() - p0) / 60000).toFixed(1), p0 = performance.now(), tell = s => console.log('~' + T() + ' min ' + s);
 window.farmFastFactor = FAST; farmWeatherWait = () => null; farmFieldWorkable = () => ({ ok: true });
 for (const k in state.vehicles) { const v = state.vehicles[k], r = knowHowRule(v.name); if (r) state.knowHow[r.key] = state.knowHow[r.key] || { at: Date.now(), done: true, learned: true }; v.wear = 0; tell('vehicle ' + v.name.slice(0, 34) + ' ' + v.x.toFixed(1) + ',' + v.z.toFixed(1) + ' fuel ' + (v.fuel ?? '')); }
 const jk = jobKnown; jobKnown = k => k === 'farming' || jk(k);

@@ -145,24 +145,35 @@ function buildPuddles() {
 // shader mixes by world position, at sizes that never fall in step, so nothing repeats to the eye: ICE_BIG where snow has
 // drifted (red), where the ice froze clear and black (green), which of the fine pictures shows (blue), a wobble (alpha);
 // ICE_FINE the grain of the drifts (red), cracks (green), frozen-in bubbles (blue). Both close on themselves at their edges.
+// Worked out at once when there is ice to see (applyIceLook), else a piece a frame once the world is shown: 0.1 s of every start
+const iceBig = { steps: null, tex: null };
+function iceBigReady(all) {
+      while (iceBig.steps) { if (iceBig.steps.next().done) { iceBig.steps = null; iceBig.tex.needsUpdate = true; } if (!all) return; }
+    }
+if (typeof keloEveryFrame === 'function') keloEveryFrame(() => { if (iceBig.steps && !(typeof keloShaderWarmup !== 'undefined' && keloShaderWarmup.frame === null)) iceBigReady(false); });
 function iceBigTexture() {
-      const N = 256, data = new Uint8Array(N * N * 4), rnd = iceRandom(29);
+      const data = new Uint8Array(256 * 256 * 4), tex = new THREE.DataTexture(data, 256, 256, THREE.RGBAFormat);
+      tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true;
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      iceBig.tex = tex; iceBig.steps = iceBigSteps(data);
+      return tex;
+    }
+function* iceBigSteps(data) {
+      const N = 256, rnd = iceRandom(29);
       for (let ch = 0; ch < 4; ch++) {
         const sum = new Float32Array(N * N); let lo = Infinity, hi = -Infinity;
         for (let o = 0, cells = 5, amp = 1; o < 5; o++, cells *= 2, amp *= 0.55) {
           // (drifts lie along the wind: half as many cells one way)
           const cx = cells, cy = ch === 0 ? cells * 2 : cells, g = Float32Array.from({ length: cx * cy }, rnd);
-          const line = (n, c) => Array.from({ length: n }, (_, i) => { const u = i / n * c, a = Math.floor(u), t = u - a; return [a % c, (a + 1) % c, t * t * (3 - 2 * t)]; });
-          const X = line(N, cx), Y = line(N, cy);
-          for (let j = 0; j < N; j++) { const [a, b, v] = Y[j]; for (let i = 0; i < N; i++) { const [p, q, u] = X[i]; sum[j * N + i] += amp * ((g[a * cx + p] * (1 - u) + g[a * cx + q] * u) * (1 - v) + (g[b * cx + p] * (1 - u) + g[b * cx + q] * u) * v); } }
+          const line = (n, c) => { const A = new Uint16Array(n), B = new Uint16Array(n), T = new Float64Array(n); for (let i = 0; i < n; i++) { const u = i / n * c, a = Math.floor(u), t = u - a; A[i] = a % c; B[i] = (a + 1) % c; T[i] = t * t * (3 - 2 * t); } return [A, B, T]; };
+          const [P, Q, U] = line(N, cx), [Ya, Yb, V] = line(N, cy);
+          for (let j = 0; j < N; j++) { const a = Ya[j] * cx, b = Yb[j] * cx, v = V[j], row = j * N; for (let i = 0; i < N; i++) { const p = P[i], q = Q[i], u = U[i]; sum[row + i] += amp * ((g[a + p] * (1 - u) + g[a + q] * u) * (1 - v) + (g[b + p] * (1 - u) + g[b + q] * u) * v); } }
+          yield;
         }
         for (const v of sum) { if (v < lo) lo = v; if (v > hi) hi = v; }
         for (let k = 0; k < N * N; k++) data[k * 4 + ch] = Math.round((sum[k] - lo) / (hi - lo) * 255);
+        yield;
       }
-      const tex = new THREE.DataTexture(data, N, N, THREE.RGBAFormat);
-      tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true;
-      tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.needsUpdate = true;
-      return tex;
     }
 function iceRandom(seed) { return () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }; }
 function iceFineTexture() {
@@ -253,6 +264,7 @@ function applyIceLook() {
       if (weatherApplied.ice === cm) return;
       weatherApplied.ice = cm;
       if (iceSheet) {
+        if (cm > 0) iceBigReady(true);
         iceSheet.visible = cm > 0;
         // Thin new ice is dark and see-through; thick ice is white and solid
         const k = Math.min(1, cm / 25);

@@ -32,6 +32,15 @@ test('blocked coop and treatment leave supplies, health and feed intact',async()
   `),['time','time',0,100,1,'lameness',50,[]]);
 });
 
+test('a sick cow in the barn is brought out to the pen, he stands at her side, and she goes back after; let down on the way, she is no calving cow for good',async()=>{
+  assert.deepEqual(await scenario(`
+    const a={id:'t',name:'Test',kind:'dairy',health:50,sick:'lameness'}, s={kind:'dairy',area:'barn',path:[],pi:0,x:20,z:20,y:0,h:0,sc:1,lie:0,held:0}, seen=[];
+    F.stock={vetkit:1}; state.botPos={x:18,z:18}; farm2Sprite=()=>s; farm2Place3D=()=>{ s.area=a.inPen?'pen':'barn'; seen.push(s.area); }; farm2BesideHer=async()=>{ seen.push('beside '+s.area); return ()=>seen.push('let go'); };
+    const ok=await farm2Treat(a); a.sick='lameness'; farm2BesideHer=async()=>null; const no=await farm2Treat(a);
+    return JSON.stringify([ok,seen,Boolean(a.inPen),no.type,a.sick]);
+  `),[true,['pen','beside pen','let go','barn','pen','barn'],false,'time','lameness']);
+});
+
 test('blocked second leg of layer mash leaves the inputs in stock',async()=>{
   assert.deepEqual(await scenario(`
     X.flock.n=10; X.feeder=0; F.stock={premix:100,oyster:100}; F.bins.corn={t:1};

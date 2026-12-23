@@ -425,9 +425,72 @@ function amDoorSet(u, a) {
       [h, t, leaf].forEach(o => o.updateMatrix());
       h.updateMatrixWorld(true);
     }
+// He goes along with the leaf, his hand on its handle, beside its free edge: how far it has swung comes from how far he has come, so his hand never
+// leaves it. Opening, he lets go of it past AM_DOOR_PUSH and it swings on by itself; shutting, he brings it all the way. Past its edge by side, in front
+// of its face by out (units), from the shut door to the open one. False: no room to walk round there (then as before, from where he stands).
+const AM_DOOR_PUSH = -1.2, AM_DOOR_SPEED = 1.7, AM_DOOR_BESIDE = { side: [0.42, 0.44], out: [0.62, 0.1] };
+function amDoorBeside(u, G, a) {
+      const g = u.doorGrip, B = AM_DOOR_BESIDE, k = Math.min(1, a / AM_DOOR_OPEN), was = u.doorTurn.userData.at || 0, L = (x, z) => G.worldToLocal(u.doorLeaf.localToWorld(new THREE.Vector3(x, g.y, z)));
+      amDoorSet(u, a);
+      const h = L(g.x, g.z), n = L(g.x, g.z + 1).sub(h).setY(0).normalize(), e = L(g.x + 1, g.z).sub(h).setY(0).normalize();
+      amDoorSet(u, was);
+      const side = B.side[0] + (B.side[1] - B.side[0]) * k, out = B.out[0] + (B.out[1] - B.out[0]) * k;
+      return { x: h.x + e.x * side + n.x * out, z: h.z + e.z * side + n.z * out, a };
+    }
+async function amDoorAlong(ctx, u, from, to) {
+      const G = amGroup(ctx), open = to !== 0;
+      if (!G || !ctx.walk || typeof ctx.world !== 'function' || typeof tripWalk !== 'function' || typeof indoorTrip === 'undefined' || !indoorTrip.active || typeof keloGroup === 'undefined' || !keloGroup) return false;
+      const N = 14, end = open ? AM_DOOR_PUSH : to, P = Array.from({ length: N + 1 }, (_, i) => amDoorBeside(u, G, from + (end - from) * i / N));
+      const clear = (a, b) => { if (typeof routeInsideOrNull !== 'function' || !ctx.site) return true; try { const r = routeInsideOrNull(ctx.site, a, b); return Boolean(r && r.length === 1); } catch (e) { return false; } };
+      for (let i = 0; i < N; i += 2) if (!clear(P[i], P[i + 2])) return false;
+      const here = () => G.worldToLocal(keloGroup.getWorldPosition(new THREE.Vector3())), grip = () => u.doorLeaf.localToWorld(new THREE.Vector3(u.doorGrip.x, u.doorGrip.y, u.doorGrip.z));
+      if (!open) {
+        // (round the free edge of the open leaf, which stands between him and its handle)
+        const h = G.worldToLocal(u.doorHinge.getWorldPosition(new THREE.Vector3())), r = Math.hypot(P[0].x - h.x, P[0].z - h.z), m = amDoorBeside(u, G, from * 0.55), k = r / Math.hypot(m.x - h.x, m.z - h.z);
+        await ctx.walk(h.x + (m.x - h.x) * k, h.z + (m.z - h.z) * k);
+      }
+      await ctx.walk(P[0].x, P[0].z);
+      const k0 = here();
+      if (Math.hypot(k0.x - P[0].x, k0.z - P[0].z) > 0.05) await amWalkLegs(ctx, [P[0]]);
+      const f = G.worldToLocal(grip()), q0 = here(), want = Math.atan2(f.x - q0.x, f.z - q0.z);
+      if (ctx.face) ctx.face(f.x, f.z);
+      for (let i = 0; i < 90 && typeof keloNextFrame === 'function' && Math.cos(keloGroup.rotation.y - want) < 0.999; i++) await keloNextFrame();
+      await ctx.wait(150);
+      const obj = typeof carriedObject !== 'undefined' && carriedObject && carriedObject.parent === keloGroup ? carriedObject : null, mine = open ? 'r' : 'l', other = open ? 'l' : 'r', K = new THREE.Vector3();
+      let keep = null, at = 0, gone = false, on = false;
+      if (obj && typeof keloPalmLocal === 'function') { keep = keloPalmLocal(other === 'l' ? keloLeftHand : keloRightHand, new THREE.Vector3()).clone(); obj.userData.armHold = { p: obj.position.clone(), q: obj.quaternion.clone() }; }
+      const D = [0]; for (let i = 1; i <= N; i++) D[i] = D[i - 1] + Math.hypot(P[i].x - P[i - 1].x, P[i].z - P[i - 1].z);
+      // (as far as he has come along his way round: never back)
+      const follow = () => {
+        if (!on) return;
+        const q = here(); let best = Infinity, d = at;
+        for (let i = 0; i < N; i++) {
+          const vx = P[i + 1].x - P[i].x, vz = P[i + 1].z - P[i].z, l = D[i + 1] - D[i] || 1, s = Math.max(0, Math.min(1, ((q.x - P[i].x) * vx + (q.z - P[i].z) * vz) / (l * l))), e = Math.hypot(P[i].x + vx * s - q.x, P[i].z + vz * s - q.z);
+          if (e < best) { best = e; d = D[i] + l * s; }
+        }
+        if (d > at) at = d;
+        amDoorSet(u, from + (end - from) * at / D[N]);
+      };
+      const free = wshHands(() => { follow(); return { [mine]: gone ? null : grip(), [other]: keep ? keloGroup.localToWorld(K.copy(keep)) : null }; });
+      const iv = setInterval(() => { const p = indoorTrip.path && indoorTrip.path[0]; if (!on || !p) return; const y = keloGroup.rotation.y; indoorTrip.back = (p.x - indoorTrip.pos.x) * Math.sin(y) + (p.z - indoorTrip.pos.z) * Math.cos(y) < 0; }, 50);
+      try {
+        await ctx.wait(550);
+        on = true;
+        indoorTrip.faceFn = () => { const q = grip(); return Math.atan2(q.x - indoorTrip.pos.x, q.z - indoorTrip.pos.z); };
+        await tripWalk(P.slice(1).map(q => ctx.world(q.x, q.z)), AM_DOOR_SPEED);
+        follow(); on = false;
+        const a0 = u.doorTurn.userData.at || 0;
+        if (open) { gone = true; await ctx.animate(900, k => amDoorSet(u, a0 + (to - a0) * k * (2 - k))); }
+        else if (Math.abs(a0 - to) > 1e-4) await ctx.animate(250, k => amDoorSet(u, a0 + (to - a0) * k));
+        amDoorSet(u, to);
+      } finally { on = false; clearInterval(iv); indoorTrip.faceFn = null; indoorTrip.back = false; free(); if (obj) delete obj.userData.armHold; }
+      await ctx.wait(300);
+      return true;
+    }
 async function amDoor(ctx, u, open) {
       if (!u || !u.doorTurn || amDoorIsOpen(u) === open) return;
       const g = u.doorGrip, G = amGroup(ctx), to = open ? (g.up ? AM_LID_OPEN : AM_DOOR_OPEN) : 0, from = u.doorTurn.userData.at || 0;
+      if (!g.up && await amDoorAlong(ctx, u, from, to)) return;
       const P = new THREE.Vector3(), grip = () => u.doorLeaf.localToWorld(P.set(g.x, g.y, g.z));
       if (G && ctx.walk && typeof keloGroup !== 'undefined' && keloGroup && !g.up) {
         // (beside the shut handle, on the side away from the hinges: the leaf swings away from him, his hand goes with it)

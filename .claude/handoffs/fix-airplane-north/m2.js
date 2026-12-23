@@ -1,0 +1,16 @@
+const R=v=>Math.round(v*10)/10, L=[];
+const seen=[];scene.updateMatrixWorld(true);
+scene.traverse(o=>{if(!o.isMesh||!o.visible||o.isInstancedMesh)return;const b=new THREE.Box3().setFromObject(o);if(b.isEmpty()||b.max.x-b.min.x>90)return;if(b.max.x>15&&b.min.x<95&&b.max.z>7.6&&b.min.z<50&&b.min.y<20){let n=o,p='';while(n&&n!==scene){if(n.name)p=n.name+'/'+p;n=n.parent}seen.push(`${p||'?'}[${[b.min.x,b.max.x,b.min.z,b.max.z,b.max.y].map(R)}]`)}});
+L.push('things in the strip '+seen.length+': '+[...new Set(seen)].slice(0,40).join(' '));
+const big=[];scene.traverse(o=>{if(o.isMesh&&o.visible){const b=new THREE.Box3().setFromObject(o);if(b.max.x-b.min.x>90&&b.min.z<40&&b.max.z>8&&b.min.y<30)big.push((o.name||'?')+'['+[b.min.x,b.max.x,b.min.z,b.max.z,b.min.y,b.max.y].map(R)+(o.isInstancedMesh?' inst'+o.count:'')+']')}});L.push('wide: '+big.join(' ').slice(0,1500));
+const col=worldObstacles.filter(o=>o.x>15&&o.x<95&&o.z>6&&o.z<50).map(o=>[R(o.x),R(o.z),R(o.hw||o.r),R(o.hd||0)].join(','));L.push('colliders there: '+col.join(' | '));
+const yard=worldObstacles.filter(o=>o.x>55&&o.x<120&&o.z>-175&&o.z<-95||o.x>0&&o.x<62&&o.z<-140&&o.z>-175).map(o=>[R(o.x),R(o.z),R(o.hw||o.r),R(o.hd||0),o.under?'under':'',o.overhead?'over':''].join(','));L.push('yard: '+yard.join(' | ').slice(0,1800));
+L.push('hall '+JSON.stringify(GARAGE_HALL)+' field '+JSON.stringify(RUNWAY_FIELD));
+L.push('pad edge (level to) per x: '+[20,24,28,32,40,50,60,64,68,72,76,80,84,88].map(x=>{let z=0;while(z<45&&getAnalyticalGroundHeight(x,z)>-0.18)z+=0.25;return x+':'+z}).join(' '));
+L.push('trailer slots '+(typeof TRAILER_SLOTS!=='undefined'?JSON.stringify(TRAILER_SLOTS):'')+' dock '+JSON.stringify(typeof DOCK_DECK!=='undefined'?DOCK_DECK:0));
+L.push('pickup spec '+JSON.stringify(typeof vehicleSpec==='function'?0:0)+(typeof manDims==='function'?JSON.stringify(manDims('pickup')):''));
+const shots={};const cam=new THREE.PerspectiveCamera(50,16/9,0.5,2500);const rt=[renderer.domElement.width,renderer.domElement.height];
+const shot=(n,p,t)=>{cam.position.set(...p);cam.up.set(0,1,0);cam.lookAt(...t);cam.updateMatrixWorld();renderer.setSize(1280,720,false);renderer.render(scene,cam);shots[n]=renderer.domElement.toDataURL('image/png')};
+shot(TAG+'-above',[40,75,70],[42,0,2]);shot(TAG+'-ground-west',[14,4,24],[45,1,4]);shot(TAG+'-ground-door',[33,4,-6],[42,0,30]);
+renderer.setSize(rt[0],rt[1],false);
+return {log:L.join('\n'),shots};

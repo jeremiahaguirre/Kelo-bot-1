@@ -75,10 +75,11 @@ describe('haul: the truck is never spun round where it stands', () => {
 });
 
 describe('lake fill: the truck tips from a spot where all of it stands on drivable ground', () => {
+  // (the fill in front of the new beach, z 25.3: one saved in the old water is moved there, js/landfill.js activeLandFill)
   it('drives to the open pose found round the fill (js/manoeuvre.js manOpenPoseNear), nose away from the water', async () => {
     const ctx = haulCtx();
     const r = await runInCtx(ctx, `(async () => {
-      state.landFills = [{ id: 'f', x: 24, z: 10.6, r: 2, volume: 0, done: false }];
+      state.landFills = [{ id: 'f', x: 24, z: 25.3, r: 2, volume: 0, done: false }];
       var asked = null;
       manOpenPoseNear = (v, p, rMin, rMax, headingOf) => { asked = { p: { x: p.x, z: p.z }, rMin, rMax, h: headingOf(22, 2) }; return { x: 22, z: 2, h: headingOf(22, 2) }; };
       var went = null;
@@ -87,11 +88,11 @@ describe('lake fill: the truck tips from a spot where all of it stands on drivab
       await dumpIntoLake(t, 4);
       return { asked, went };
     })()`);
-    assert.equal(JSON.stringify(r.asked.p), JSON.stringify({ x: 24, z: 10.6 }));
+    assert.equal(JSON.stringify(r.asked.p), JSON.stringify({ x: 24, z: 25.3 }));
     assert.ok(r.asked.rMin >= 2 + 3.5, 'clear of the fill by half the truck: ' + r.asked.rMin);
     assert.equal(r.went.x, 22); assert.equal(r.went.z, 2);
     // (nose away from the fill: the heading points from the fill to the spot)
-    assert.ok(Math.abs(r.asked.h - Math.atan2(22 - 24, 2 - 10.6)) < 1e-9);
+    assert.ok(Math.abs(r.asked.h - Math.atan2(22 - 24, 2 - 25.3)) < 1e-9);
     assert.ok(Math.abs(r.went.rotY - (r.asked.h - Math.PI / 2)) < 1e-9);
   });
 });

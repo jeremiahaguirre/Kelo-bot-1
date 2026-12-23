@@ -1,0 +1,37 @@
+// js/matrixfast.js: the same places as three.js itself, whatever is moved, hung elsewhere, taken off, asked for by itself or kept by hand
+const test = require('node:test'), assert = require('node:assert'), fs = require('fs'), path = require('path'), vm = require('vm');
+const src = fs.readFileSync(path.join(__dirname, '..', 'js', 'matrixfast.js'), 'utf8');
+const load = async () => { const T = await import('three'); const { Object3D } = T; if (!Object3D.prototype.updateMatrixWorld.__plain) { const plain = Object3D.prototype.updateMatrixWorld, up = Object3D.prototype.updateWorldMatrix; const w = {}; vm.runInNewContext(src, { THREE: T, window: w, Float64Array }); Object3D.prototype.updateMatrixWorld.__plain = { plain, up, w }; } return T; };
+// Every world matrix, worked out from scratch out of positions and turns only
+const truth = (T, o, up, out) => { const m = o.matrixAutoUpdate ? new T.Matrix4().compose(o.position, o.quaternion, o.scale) : o.matrix.clone(); const w = up ? new T.Matrix4().multiplyMatrices(up, m) : m; out.set(o, w); o.children.forEach(c => truth(T, c, w, out)); return out; };
+const same = (T, root, what) => { for (const [o, w] of truth(T, root, null, new Map())) assert.deepStrictEqual(Array.from(o.matrixWorld.elements), Array.from(w.elements), what); };
+test('the same places as three.js, through a thousand random changes', async () => {
+  const T = await load(); let s = 5; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, root = new T.Scene(), all = [root], pick = () => all[Math.floor(r() * all.length)], off = [];
+  const add = () => { const o = new (r() < 0.2 ? T.PerspectiveCamera : T.Group)(); o.position.set(r(), r(), r()); if (r() < 0.2) { o.matrixAutoUpdate = false; o.updateMatrix(); } pick().add(o); all.push(o); };
+  for (let i = 0; i < 60; i++) add();
+  const under = (a, b) => { while (b) { if (a === b) return true; b = b.parent; } return false; };
+  for (let k = 0; k < 1000; k++) {
+    for (let n = 0; n < 1 + r() * 4; n++) {
+      const o = pick(), d = r();
+      if (d < 0.3) { o.position.x += r(); if (!o.matrixAutoUpdate) o.updateMatrix(); } else if (d < 0.45) { o.rotation.y += r(); if (!o.matrixAutoUpdate) o.updateMatrix(); } else if (d < 0.5) { o.scale.setScalar(0.5 + r()); if (!o.matrixAutoUpdate) o.updateMatrix(); }
+      else if (d < 0.6) { const q = pick(); if (o !== root && !under(o, q)) q.add(o); } else if (d < 0.7 && o !== root && o.parent) { off.push([o, o.parent]); o.parent.remove(o); }
+      else if (d < 0.8 && off.length) { const [a, p] = off.pop(); if (!under(a, p)) p.add(a); } else if (d < 0.95) o.getWorldPosition(new T.Vector3()); else if (d < 0.97) o.updateMatrix(); else if (!o.matrixAutoUpdate) o.matrix.makeTranslation(r(), 0, 0); else o.updateWorldMatrix(r() < 0.5, true);
+    }
+    const o = pick(); let q = o; while (q.parent) q = q.parent;
+    if (q === root) { o.updateWorldMatrix(true, false); assert.deepStrictEqual(Array.from(o.matrixWorld.elements), Array.from(truth(T, root, null, new Map()).get(o).elements), 'asked for by itself, step ' + k); }
+    root.updateMatrixWorld(); same(T, root, 'step ' + k);
+  }
+});
+test('what did not move is not worked out again; a matrix step of its own always is', async () => {
+  const T = await load(), root = new T.Scene(), a = new T.Group(), b = new T.Group(), own = new T.Group(); root.add(a); a.add(b); root.add(own); let n = 0; own.updateMatrix = function () { this.position.y = ++n; T.Object3D.prototype.updateMatrix.call(this); };
+  root.updateMatrixWorld(); const m = T.Matrix4.prototype, f = m.multiplyMatrices; let c = 0; m.multiplyMatrices = function (...q) { c++; return f.apply(this, q); };
+  try { root.updateMatrixWorld(); assert.strictEqual(c, 1, 'only the one with its own step'); assert.strictEqual(own.matrixWorld.elements[13], 2); a.position.x = 3; root.updateMatrixWorld(); assert.strictEqual(c, 4); assert.strictEqual(b.matrixWorld.elements[12], 3); } finally { m.multiplyMatrices = f; }
+});
+test('hidden things: right when asked, when shown and by the tenth time; new ones and those hidden for a far camera at once', async () => {
+  const T = await load(), root = new T.Scene(), a = new T.Group(), b = new T.Group(), far = new T.Group(), x = m => m.matrixWorld.elements[12]; root.add(a, far); a.add(b); a.visible = false; far.visible = false; far.userData.solidKept = true; b.position.x = 1;
+  root.updateMatrixWorld(); assert.strictEqual(x(b), 1, 'new');
+  a.position.x = 5; far.position.x = 2; root.updateMatrixWorld(); assert.strictEqual(x(b), 6, 'moved while hidden: with all its parts, in the same frame'); assert.strictEqual(x(far), 2);
+  b.position.x = 2; let n = 0; do { root.updateMatrixWorld(); n++; } while (x(b) !== 7 && n < 20); assert.ok(n <= 10, 'a part of it by the tenth time'); b.position.x = 1;
+  for (let i = 0; i < 12; i++) { a.position.x = i; root.updateMatrixWorld(); assert.strictEqual(b.getWorldPosition(new T.Vector3()).x, i + 1); }
+  for (let i = 0; i < 12; i++) { a.visible = false; a.position.x = 20 + i; root.updateMatrixWorld(); a.visible = true; root.updateMatrixWorld(); assert.strictEqual(x(b), 21 + i, 'shown'); }
+});

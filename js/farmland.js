@@ -607,7 +607,7 @@ function farmGroundColour(c, x, y, z) {
     }
 function farmSinkOldGround() {
       const C = farmCoverage(), m = 4;
-      const meshes = [typeof farLandsMesh !== 'undefined' ? farLandsMesh : null, typeof northPatchMesh !== 'undefined' ? northPatchMesh : null, ...(typeof siteValleyMeshes === 'function' ? siteValleyMeshes() : [scene.getObjectByName('outerLands')])].filter(m => m && m.geometry);
+      const meshes = [typeof farLandsMesh !== 'undefined' ? farLandsMesh : null, typeof northPatchMesh !== 'undefined' ? northPatchMesh : null, typeof shorePatchMesh !== 'undefined' ? shorePatchMesh : null, ...(typeof siteValleyMeshes === 'function' ? siteValleyMeshes() : [scene.getObjectByName('outerLands')])].filter(m => m && m.geometry);
       meshes.forEach(mesh => {
         if (farmSunk.has(mesh)) return;
         const pos = mesh.geometry.attributes.position;

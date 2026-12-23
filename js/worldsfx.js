@@ -160,7 +160,9 @@
         surfAtt = wsfxDistAtten(LA_ORIGIN.x + wsfxSurfSpot.x, 0, LA_ORIGIN.z + wsfxSurfSpot.z, 35, 160);
       } else surfAtt = wsfxDistAtten(LA_ORIGIN.x + LA_BEACH_EDGE - 12, 0, LA_ORIGIN.z, 35, 160);
     } else if (!inLA && typeof SITE !== 'undefined' && SITE.lake) {
-      surfAtt = wsfxDistAtten(0, 0, SITE.lake.shoreZ + 6, 12, 48) * 0.45;
+      // (the water nearest the listener: the shore bends out south of the Workshop)
+      const sx = typeof camera !== 'undefined' && camera && camera.position ? Math.max(0, Math.min(84, camera.position.x)) : 0;
+      surfAtt = wsfxDistAtten(sx, 0, (typeof siteShoreZ === 'function' ? siteShoreZ(sx) : SITE.lake.shoreZ) + 6, 12, 48) * 0.45;
     }
     const waveSwell = 0.6 + 0.4 * Math.sin(t * 0.85);
     let fountAtt = 0;

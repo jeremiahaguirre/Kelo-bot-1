@@ -82,12 +82,12 @@ describe('parking: pickFreeParkingSlot, parkingSlotOccupied, homeBayFor', () => 
     const ctx = setup();
     const state = getState(ctx);
     state.vehicles = [
-      { id: 'b1', name: 'kayak', kind: 'boat', x: 2.2, z: 13.2 },
-      { id: 'b2', name: 'canoe', kind: 'boat', x: 2.2, z: 13.2 }
+      { id: 'b1', name: 'kayak', kind: 'boat', x: 2.2, z: 18.2 },
+      { id: 'b2', name: 'canoe', kind: 'boat', x: 2.2, z: 18.2 }
     ];
     // b1 is at DOCK_SLOTS[0], but b2 is colliding at the exact same spot, so homeBayFor(b1) moves b1 to DOCK_SLOTS[1]
     const bay = runInCtx(ctx, `homeBayFor(state.vehicles[0])`);
-    assert.deepEqual({ ...bay }, { x: 5.4, z: 13.2, rotY: -Math.PI / 2 });
+    assert.deepEqual({ ...bay }, { x: 5.4, z: 18.2, rotY: -Math.PI / 2 });
   });
 });
 
@@ -120,6 +120,6 @@ describe('the boats at the dock', () => {
     const { run } = loadBundle();
     const r = JSON.parse(run(`(() => { state.vehicles = [{ id: 'a', name: 'A rowboat', kind: 'boat', x: 2.2, z: 11.6, rotY: BOAT_ROT_Y }, { id: 'b', name: 'A canoe', kind: 'boat', x: -12, z: 24, rotY: 1 }];
       reparkOldVehicles(); reparkOldVehicles(); return JSON.stringify(state.vehicles.map(v => [v.x, v.z, v.rotY])); })()`));
-    assert.deepEqual(r, [[2.2, 13.2, -Math.PI / 2], [-12, 24, 1]]);
+    assert.deepEqual(r, [[2.2, 18.2, -Math.PI / 2], [-12, 24, 1]]);
   });
 });

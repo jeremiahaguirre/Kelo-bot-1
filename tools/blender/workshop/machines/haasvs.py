@@ -70,7 +70,7 @@ def build(key, name, tl):
     cw = M['size']['h'] > 4 and 1.25 or 1.0; cf, cb = zb+.3125, zb-1.375
     for s in (-1, 1):
         a, b = sorted((s*cw, s*.36)); box(a, b, .06, H-.05, cf-.30, cf, 'haas', .014, 2); a, b = sorted((s*cw, s*(cw-.05))); box(a, b, .06, H-.05, cb, cf-.29, 'haas', .010, 2)
-        box(*sorted((s*.36, s*.33)), .30, H-.06, cf-.5, cf-.01, 'dark', 0); box(*sorted((s*.42, s*.52)), .45, H-.45, cf-.004, cf+.040, 'steel', .004); box(*sorted((s*.44, s*.50)), .45, H-.45, cf+.038, cf+.052, 'chrome', .002)
+        box(*sorted((s*.36, s*.33)), .30, H-.06, cf-.5, cf-.01, 'dark', 0); box(*sorted((s*.42, s*.52)), .45, H-.45, cf-.004, cf+.040, 'steel', .004); box(*sorted((s*.44, s*.50)), .45, H-.45, cf+.038, cf+.052, 'groundSteel', .002)
         a, b = sorted((s*(cw-.01), s*(X-.02))); box(a, b, .235, h-.115, zb+.005, zb+.05, 'haas', .006)
     box(-cw+.02, cw-.02, .06, H-.05, cb, cb+.05, 'haas', .010); box(-.36, .36, .06, .55, cf-.35, cf-.01, 'haas', .006); box(-cw, cw, H-.055, H, cb, cf, 'anthracite', .012, 2); box(-.36, .36, H-.40, H-.05, cf-.35, cf-.004, 'haas', .006)
     grid(-cw+.02, cw-.02, .10, H-.08, cb-.002, (.5,), (.33, .66), 'haas', .008, .016, .006); louvre(-.45, H-.75, cb-.012, .5, .4, 10, '-z')

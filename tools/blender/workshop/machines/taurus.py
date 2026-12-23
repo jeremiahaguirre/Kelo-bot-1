@@ -68,7 +68,7 @@ with part('gantry'):
     # the beam: a box casting with ribs, two ways and the ball screw on its front, end caps, the name on the outside
     box(hx-.34, hx+.24, BY, BY+BH, zb-.15, zf+.15, 'haas', .020, 2)
     for z in (zb-.152, zf+.152): box(hx-.31, hx+.21, BY+.03, BY+BH-.03, z-.008, z+.008, 'anthracite', .010, 2)
-    for y in (.075, BH-.075): box(hx+.235, hx+.262, BY+y-.030, BY+y+.030, zb+.02, zf-.02, 'steel', .003); box(hx+.260, hx+.285, BY+y-.016, BY+y+.016, zb+.03, zf-.03, 'chrome', .003)
+    for y in (.075, BH-.075): box(hx+.235, hx+.262, BY+y-.030, BY+y+.030, zb+.02, zf-.02, 'steel', .003); box(hx+.260, hx+.285, BY+y-.016, BY+y+.016, zb+.03, zf-.03, 'groundSteel', .003)
     cyl((hx+.262, BY+BH/2, zb+.05), (hx+.262, BY+BH/2, zf-.05), .016, 'chrome', seg=12, fine=False); [box(hx+.235, hx+.30, BY+BH/2-.05, BY+BH/2+.05, z-.04, z+.04, 'castIron', .005) for z in (zb+.06, zf-.06)]
     cyl((hx+.262, BY+BH/2, zb+.03), (hx+.262, BY+BH/2, zb-.24), .055, 'dark', seg=20)
     for k in range(6): z = zb+.15+k*(zf-zb-.3)/5; box(hx-.352, hx-.335, BY+.05, BY+BH-.05, z-.012, z+.012, 'haas', .004)

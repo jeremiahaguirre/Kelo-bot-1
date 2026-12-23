@@ -32,6 +32,8 @@ const MM_MAT_DEFS = {
   steel: { color: 0x9aa3ad, roughness: 0.32, metalness: 0.85 },
   alu: { color: 0xc9ced4, roughness: 0.3, metalness: 0.8 },
   chrome: { color: 0xe5e7eb, roughness: 0.15, metalness: 0.95 },
+  // a guide rail as it comes off the grinder: bright, not a mirror (a flat chrome one threw the bay's lamp back 20 times as bright as white)
+  groundSteel: { color: 0xc6cbd0, roughness: 0.36, metalness: 0.9 },
   yellow: { color: 0xf4b400, roughness: 0.5, metalness: 0.15 },
   orange: { color: 0xf26b1d, roughness: 0.48, metalness: 0.1 },
   red: { color: 0xc62828, roughness: 0.5, metalness: 0.15 },

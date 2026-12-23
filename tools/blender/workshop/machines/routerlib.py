@@ -24,7 +24,7 @@ class Router:
                 z = s.bz0 + D*(i+.5)/slots; box(s.bx0+.02, s.bx1-.02, s.by-.012, s.by+.0010, z-.017, z+.017, 'alu', 0, fine=False); box(s.bx0+.02, s.bx1-.02, s.by-.010, s.by+.0014, z-.005, z+.005, 'black', 0, fine=True)
     def rail(s, z, y0, w, out, teeth='castIron'):
         """A linear rail on the side beam's top with its bolts, the gear rack along its outside, stops at the ends."""
-        box(s.X0+.06, s.X1-.06, y0-.004, s.ry-.006, z-.010, z+.010, 'chrome', .002, fine=False)
+        box(s.X0+.06, s.X1-.06, y0-.004, s.ry-.006, z-.010, z+.010, 'groundSteel', .002, fine=False)
         for k in range(int((s.X1-s.X0-.2)/.12)): x = s.X0+.12+k*.12; cyl((x, s.ry-.012, z), (x, s.ry-.0045, z), .005, 'dark', seg=6, fine=True)
         zz = z+out*(w/2-.004); box(s.X0+.05, s.X1-.05, y0-.052, y0-.026, *sorted((zz-out*.004, zz+out*.014)), teeth, .002, fine=False)
         for x in (s.X0+.04, s.X1-.04): box(x-.015, x+.015, y0-.004, y0+.045, z-.025, z+.025, 'rubber', .004)

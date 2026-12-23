@@ -1616,6 +1616,7 @@ function buildCafe3D() {
         const dark = typeof skyDarkness === 'function' ? skyDarkness() : 0;
         lampBulbMat.emissiveIntensity = 0.05 + dark * 1.5;
       };
+      if (typeof keloEveryFrame === 'function') keloEveryFrame(lampDusk);   // (not only while the first lamp is drawn: with that one out of view all kept the brightness of another hour)
       const lampSpots = [];
       [[-24, -5.0], [-15.2, -5.0], [-4, -5.0], [6, -5.0], [-26.6, 5.2], [-10, 5.2], [19.8, 4.6]].forEach(([lx, lz], li) => {
         const ly = getAnalyticalGroundHeight(lx, lz);

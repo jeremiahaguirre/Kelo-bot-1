@@ -303,11 +303,13 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 07:15 UTC: trial/eightythird is now a590fdfd: Solid world #4's last work joined (71ad57c7): BUG-280, he folds a forearm in front of him beside close things (frames with a hand in a thing: Workshop floor 1 main 452 of 3526, new 77 of 3785; north floors 1 and 2 86 to 5; town 105 to 77), BUG-281, into bed and out on the mattress. Full gates running. Solid world #5 (fix/solid-world3) looks at the arms from the follow camera and on other skins, then the rest.
+
 - 2026-12-23 07:14 UTC: Solid LA and farm #5 done, #6 runs (fix/farm-meadow 785f9ee6, NOT READY): move of old farms and the hauler work live; field work (BUG-291) fails, the update waits for it; then the move's 8 saves once more, pictures, full gates.
 
 - 2026-12-23 07:12 UTC: trial/eightythird is now a028a5c7 (Driving #31's frame time cure a3ac93f joined, no conflict; full gates running). Driving #31's own measure for the dump truck: Low +3.3 and +3.7 %, High -2.9 and +1.2 % against main, scatter 2 to 5 %, and Low +4.4 % standing: not settled, Performance #9 judges it on this join.
 
-- 2026-12-23 07:12 UTC: whole touch count on trial/eightythird bcc19d17 against main, 131 parts ("all", without the 54 long vehicle trips), 0 page errors: he in things 410 s to 13 s without the part "swim" (his own swimming ring is counted there, on main too), vehicles 55 s to 0.7 s (the rowboat). Worse by at most 0.4 s: built3 0.6, yard3, lado-shop-sunsetThreads 0.3, built2 0.2, lawalk3 0.1. 22 steps finish only here, two only on main or changed: town2's shoreline (frozen lake, no fault), yard1 "beside a thing 94,-140" (Solid world #4 looks). To be repeated on the last join.
+- 2026-12-23 07:12 UTC: whole touch count on trial/eightythird bcc19d17 against main, 131 parts ("all", without the 54 long vehicle trips), 0 page errors: he in things 410 s to 13 s without the part "swim" (the ripples on the water round him are counted there, on main too), vehicles 55 s to 0.7 s (the rowboat). Worse by at most 0.4 s: built3 0.6, yard3, lado-shop-sunsetThreads 0.3, built2 0.2, lawalk3 0.1. 22 steps finish only here, two only on main or changed: town2's shoreline (frozen lake, no fault), yard1 "beside a thing 94,-140" (Solid world #4 looks). To be repeated on the last join.
 
 - 2026-12-23 07:01 UTC: vehicles sheet 2: "Yes, all eight vehicles look right" (Jeremiah; the look, going live is a separate yes). Still open on them: cleaner lettering, helicopter boarding, Low frame time, full gates.
 

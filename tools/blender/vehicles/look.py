@@ -58,6 +58,13 @@ def _calls():
     f = sys._getframe(2)
     while f.f_back and f.f_code.co_filename == __file__: f = f.f_back
     return [f]
+_alias = [{}]
+@contextmanager
+def same(**k):
+    """Here these materials are drawn as others (fewer draws on a small part): same(steel='frame_dark')."""
+    _alias.append(k)
+    try: yield
+    finally: _alias.pop()
 def put(bm, name, uv=False):
     m = C @ _stack[-1]; bm.transform(m); _count[' '.join('%s:%d' % (f.f_code.co_name, f.f_lineno) for f in _calls())] += sum(len(f.verts) - 2 for f in bm.faces)
     if m.determinant() < 0: bmesh.ops.reverse_faces(bm, faces=bm.faces)
@@ -65,7 +72,7 @@ def put(bm, name, uv=False):
         c = PAL[name][0]; lin = lambda q: q/12.92 if q <= .04045 else ((q + .055)/1.055)**2.4; L = bm.verts.layers.float_color.new('Color'); rgb = [lin(((c >> k) & 255)/255) for k in (16, 8, 0)] + [1]
         for v in bm.verts: v[L] = rgb
         name = 'bits'
-    name = SAME.get(name, name)
+    name = SAME.get(name, name); name = _alias[-1].get(name, name)
     me = bpy.data.meshes.new('t'); bm.to_mesh(me); bm.free()
     if name == 'bits' and (_part[-1].name, name) not in _bm: t = _bm.setdefault((_part[-1].name, name), bmesh.new()); t.verts.layers.float_color.new('Color')
     _bm.setdefault((_part[-1].name, name), bmesh.new()).from_mesh(me)

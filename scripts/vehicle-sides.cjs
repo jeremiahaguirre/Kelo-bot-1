@@ -19,6 +19,7 @@ const CAMS = (E.CAMS || 'front:35:16:1,right:90:6:1,back:215:18:1,left:-90:6:1,a
         const [dir, f] = name.split('/'); g = await new Promise((ok, no) => new THREE.GLTFLoader().load('assets/models/' + { la: 'la-vehicles', item: 'items' }[dir] + '/' + f + '.glb', x => ok(x.scene), undefined, no)); g.scale.setScalar(1.6);
       }
       if (typeof surfacePhotos !== 'undefined') for (let i = 0; i < 50 && Object.values(surfacePhotos).some(p => !p.ready && !p.failed); i++) await wait(100);
+      applySkyForHour(11.5, 200); for (let i = 0; i < 100 && !envPhotosReady(SKY_STATE); i++) { SKY_STATE.envKey = ''; updateEnvironment(); await wait(100); }   // (the sky's photos: the light is the same every time)
       const pivot = new THREE.Group(); g.position.set(0, 0, 0); g.rotation.set(0, 0, 0); pivot.add(g); h.add(pivot); pivot.updateMatrixWorld(true);
       if (g.userData.mini) { const k = g.userData.mini.getWorldScale(new THREE.Vector3()).x; g.scale.multiplyScalar(1 / k); pivot.updateMatrixWorld(true); }   // (a builder hands out a miniature: full size)
       const shown = o => { for (let q = o; q; q = q.parent) if (!q.visible) return false; return true; }, b = new THREE.Box3(); let tris = 0, draws = 0, drawn = 0;

@@ -1295,6 +1295,9 @@ async function wsCycleStep(ctx, cyc, title, anim) {
           stopIdx, stopKey: stop.key || run.key, floor: planStop && planStop.floor || 1, collect: cyc.collect || null
         };
         if (cyc.alone && run.fail) rec.fail = run.fail;   // (it goes wrong while he is away: he finds it when he collects)
+        // (and the one just collected is over: still in the list as he set the next machine going, a reload before he was out of the building
+        // sent him back to collect it again, and there were two parts and the material gone twice, BUG-238)
+        if (run.prevRec) w.cycles = w.cycles.filter(c => c !== run.prevRec);
         w.cycles.push(rec);
         // (its own record stands for the job from here on)
         if (run.ledger && run.ledger === w.going) wsGoingEnd(run.ledger);

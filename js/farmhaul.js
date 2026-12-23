@@ -780,23 +780,20 @@ function heavyArrivalSeen(name, type) {
       const [x, z] = pickFreeParkingSlot(parkingSlotsFor(type, name), type, name), p = state.botPos;
       return !farmHaulBoxUnseen([{ x: x - 5, z: z - 5 }, { x: x + 5, z: z + 5 }], 3, 6, true) || Boolean(p && Math.hypot(p.x - x, p.z - z) < HEAVY_ARRIVAL_FAR);
     }
-if (typeof registerVehicle === 'function') {
-  const arriveNow = registerVehicle;
-  registerVehicle = function (name) {
+// (in the place of registerVehicle where something he ordered is delivered: js/agent.js, js/farm.js, js/roadworks.js)
+function vehicleArrives(name) {
       const type = vehicleTypeFor(name);
-      if (!type || !HEAVY_ARRIVAL.has(type.kind) || !heavyArrivalSeen(name, type)) return arriveNow(name);
+      if (!type || !HEAVY_ARRIVAL.has(type.kind) || !heavyArrivalSeen(name, type)) return registerVehicle(name);
       (Array.isArray(state.arrivals) ? state.arrivals : (state.arrivals = [])).push(name);
       return null;
-    };
-  heavyArrivalTick.now = arriveNow;
-}
+    }
 function heavyArrivalsDue() { return Array.isArray(state.arrivals) && state.arrivals.length > 0; }
 function heavyArrivalTick() {
       const L = state.arrivals; if (!Array.isArray(L) || !L.length) return;
       const i = L.findIndex(n => { const t = vehicleTypeFor(n); return !t || !heavyArrivalSeen(n, t); });
       if (i < 0) return;
       const [name] = L.splice(i, 1);
-      if (heavyArrivalTick.now(name) && typeof showToast === 'function') showToast(`🚚 Delivered: ${name.replace(/^(an?|the)\s+/i, '')}. It stands in its place.`);
+      if (registerVehicle(name) && typeof showToast === 'function') showToast(`🚚 Delivered: ${name.replace(/^(an?|the)\s+/i, '')}. It stands in its place.`);
       savePersistentBrainState();
     }
 

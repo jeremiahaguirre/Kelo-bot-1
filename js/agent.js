@@ -3118,7 +3118,7 @@ async function receiveItem(name, category, from, note = '', extra = {}) {
       state.giftLog.unshift(entry);
       if (state.giftLog.length > 30) state.giftLog.length = 30;
       extra.onReceived?.();
-      if (typeof registerVehicle === 'function' && vehicleTypeFor(item)) registerVehicle(item);
+      if (typeof registerVehicle === 'function' && vehicleTypeFor(item)) (typeof vehicleArrives === 'function' ? vehicleArrives : registerVehicle)(item);
       if (typeof receiveFuel === 'function') receiveFuel(item);
       if (typeof receivePrinterThing === 'function') receivePrinterThing(item);
       if (typeof receiveChoreTool === 'function') receiveChoreTool(item);

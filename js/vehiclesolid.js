@@ -88,11 +88,13 @@ function vsBoxes(id, m) {
       const now = performance.now();
       // (its model comes in after its stand-in: looked at again now and then)
       if (S && S.m === m && now - S.at > 1500) { S.at = now; if (vsMeshCount(m) !== S.n) S = null; }
-      if (!S || S.m !== m) S = vsShapes[id] = { m, n: vsMeshCount(m), at: now, parts: vsMeasure(m), key: '', out: null, r: 0 };
-      let key = '';
-      for (const p of S.parts) if (p.node !== m) { const o = p.node; key += `${o.rotation.x.toFixed(3)},${o.rotation.y.toFixed(3)},${o.rotation.z.toFixed(3)},${o.position.x.toFixed(2)},${o.position.y.toFixed(2)},${o.position.z.toFixed(2)};`; }
-      if (S.out && S.key === key) return S;
-      S.key = key; S.out = []; S.r = 0;
+      if (!S || S.m !== m) S = vsShapes[id] = { m, n: vsMeshCount(m), at: now, parts: vsMeasure(m), key: null, out: null, r: 0 };
+      // (how its parts stand: numbers side by side with the last ones. Written out as text it was a fifth of what a drive cost here)
+      const K = S.key || (S.key = []); let same = Boolean(S.out), k = 0;
+      const is = (q, d) => { if (!(Math.abs(q - K[k]) < d)) { K[k] = q; same = false; } k++; };
+      for (const p of S.parts) if (p.node !== m) { const r = p.node.rotation, q = p.node.position; is(r.x, 5e-4); is(r.y, 5e-4); is(r.z, 5e-4); is(q.x, 5e-3); is(q.y, 5e-3); is(q.z, 5e-3); }
+      if (same) return S;
+      S.out = []; S.r = 0;
       const sc = (m.scale && m.scale.x) || 1;
       for (const p of S.parts) {
         const e = vsRel(p.node, m, vsM).elements, L = Math.hypot(e[0], e[2]);
@@ -250,7 +252,7 @@ const VS_AGAIN_MS = 3000, VS_REST_MS = 20000, VS_REST_FRAMES = 4, VS_ASK_MS = 40
 // the distances for its height. All in the frame he drove off it held the picture up for 20 to 30 ms
 const vsReadyNext = { n: 0, i: 0, busy: true };
 function vsReadyFrame() {
-      const R = vsReadyNext, list = state.vehicles || []; if (!list.length || ++R.n % (vsMap.round && !state.riding && !R.busy ? 30 : 4)) return;   // (seldom once all is known)
+      const R = vsReadyNext, list = state.vehicles || []; if (!list.length || ++R.n % (vsMap.round && !R.busy ? (state.riding ? 12 : 30) : 4)) return;   // (seldom once all is known)
       const v = list[R.i++ % list.length], m = v && vehicleMeshes[v.id]; if (!m || typeof m.traverse !== 'function') return;
       if (v.id !== state.riding) vsBoxes(v.id, m);
       const type = typeof vehicleTypeFor === 'function' ? vehicleTypeFor(v.name) : null;
@@ -452,6 +454,7 @@ const vsHeld = { by: null, since: 0, steps: 0, n: 0, noted: 0 };
 const VS_PLANNED = 0.04, VS_NOSE = 0.5;
 const vsScripted = new Set();   // ids a script is moving now
 const VS_THERE = 3.9, VS_WAIT_MS = 8000, VS_DROP_MS = 1200, VS_BRAKE = 3.5;
+const VS_NONE = { max: 0, sum: 0, at: null }, vsNothing = () => VS_NONE;
 function vsRidden() {
       if (!state.riding || typeof vehicleMeshes === 'undefined') return null;
       if (typeof flyAloft === 'function' && flyAloft()) return null;
@@ -468,6 +471,8 @@ if (typeof keloLocomote === 'function') {
       const out = vsBase(dist, dt, t), q = state.botPos, from = { x: x0, z: z0, h: h0 }, to = { x: q.x, z: q.z, h: state.botRotY || 0 };
       if (Math.abs(to.x - from.x) < 1e-7 && Math.abs(to.z - from.z) < 1e-7 && Math.abs(to.h - from.h) < 1e-7) return out;
       const pieces = vsPieces(v, from), around = vsAroundDrive(v, pieces, x0, z0), O = { pieces, around, slack: keep ? VS_PLANNED : 0 };
+      // (alone, on the ground, and nothing drawn anywhere near by the grid of distances: the squares need no closer look at this step)
+      if (pieces.length === 1) { const me = drvRiding(), g = vehicleMeshes[v.id].position; if (me && !me.artic && Math.abs(g.y - getAnalyticalGroundHeight(g.x, g.z)) < 0.4 && vsPoseClear(v, x0, z0, h0, me, 1)) { O.drawn = vsNothing; vsDeep[v.id] = null; } }
       let hit = vsTry(v, from, to, O), nose = false;
       // (plain driving, and another vehicle stands before its nose: it stops with air between them, as a driver does, not at 3 cm)
       if (!hit && !keep && around.vehicles.length && !drvState.rev && !drvState.backoff && (to.x - from.x) * Math.sin(to.h) + (to.z - from.z) * Math.cos(to.h) > 0) {
@@ -497,7 +502,7 @@ if (typeof keloLocomote === 'function') {
 // Looking ahead along its way, as far as it takes to stop: how fast it may go here so that it comes to a stand before what is in the way,
 // as a driver does, and off again when that is gone (units a second; js/manoeuvre.js manApproach and manPose ask). The last bit it creeps:
 // whether the body really touches is the last check's to say.
-const VS_AHEAD = { STEP: 0.8, MORE: 2, KEEP: 0.6, CREEP: 0.9, EVERY: 4 };
+const VS_AHEAD = { STEP: 0.8, MORE: 2, KEEP: 0.6, CREEP: 0.9, EVERY: 6, FAR: 6 };   // (beyond FAR every second pose: it is looked at again nearer by)
 const vsAheadLast = { n: 0, cap: Infinity, free: Infinity, id: null, traj: null };
 function* vsAheadPoses(p, h, me, look) {
       const M = typeof manState !== 'undefined' ? manState : null;
@@ -528,7 +533,9 @@ function vsAheadCap(speed) {
       for (const o of drvOtherVehicles(me)) if (Math.hypot(o.x - p.x, o.z - p.z) < r0 + Math.hypot(o.hl, o.hw)) others.push({ x: o.x, z: o.z, ux: Math.cos(o.a), uz: -Math.sin(o.a), hl: o.hl, hw: o.hw });
       const hits = q => { let n = vsPoseHits(own, q.x, q.z, q.h, size); const fx = Math.sin(q.h), fz = Math.cos(q.h), M = { x: q.x + fx * size.cx, z: q.z + fz * size.cx, ux: fx, uz: fz, hl: size.len / 2, hw: size.half }; for (const o of others) { const d = vsInto(M, o, 0); if (d > 0) n += 100 * Math.ceil(d * 4); } return n; };
       let was = null;
+      let nth = 0;
       for (const q of vsAheadPoses(p, state.botRotY || 0, me, look)) {
+        if (q.d > VS_AHEAD.FAR && ++nth % 2) continue;
         const n = hits(q);
         if (!n) continue;
         // (what it stands in already it may leave)
@@ -676,6 +683,17 @@ function vsPlanBoxes(v) {
       return out;
     }
 function vsHigh(v) { const B = vsPlanBoxes(v); return B ? B.high : 3; }
+// Is all of it clear at a pose with pad to spare, by the grid of distances alone: a few lookups. (No: not known, look closely)
+function vsPoseClear(v, x, z, h, size, pad = 0) {
+      const boxes = vsPlanBoxes(v), D = vsNearGrid(boxes ? boxes.high : 3); if (!D) return false;
+      const fx = Math.sin(h), fz = Math.cos(h), L = size.len, n = Math.max(1, Math.round(L / (2 * size.half))), need = Math.hypot(L / n / 2, size.half) + VS_EDGE + 0.05 + pad;
+      if (need + PATH_CELL * 0.71 >= VS_FAR) return false;
+      for (let q = 0; q < n; q++) {
+        const a = (size.cx || 0) - L / 2 + L * (q + 0.5) / n, X = x + fx * a, Z = z + fz * a, i = drvCell(X, Z);
+        if (i < 0 || D[i] - Math.hypot(PATH_MIN_X + (i % PATH_COLS + 0.5) * PATH_CELL - X, PATH_MIN_Z + (Math.floor(i / PATH_COLS) + 0.5) * PATH_CELL - Z) < need) return false;
+      }
+      return true;
+    }
 // How many drawn squares it stands in at a pose (its nose along (sin h, cos h)), with pad round it. size: { len, half, cx }, its outline.
 // Clear of everything by the grid of distances is seen with a few points along its middle; only close by the boxes are looked at
 function vsPoseHits(v, x, z, h, size, pad = 0) {

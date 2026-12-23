@@ -1,5 +1,5 @@
 // ARG: { name, trips: [[x,z,rot?]..], secs }: how close it stands to other machines at the end of each trip, and which small moves from there are free
-window.__cut = 14000; const v = await REG(arg.name); await wait(3000); await free(); at(v); await wait(600);
+window.__cut = 90000; const v = await REG(arg.name); await wait(3000); await free(); at(v); await wait(600);
 const L = [], dn = drvNote; drvNote = function (w, e) { if (!/^(route|loop-none|manoeuvre-planning)/.test(w)) L.push(`${(performance.now() / 1000).toFixed(1)}s ${state.botPos.x.toFixed(2)},${state.botPos.z.toFixed(2)},${(state.botRotY || 0).toFixed(2)} ${w} ${JSON.stringify(e || {}).slice(0, 160)}`); return dn.apply(this, arguments); };
 const look = w => { const m = vehicleMeshes[v.id], me = drvRiding() || drvSize(v, m), p = state.riding ? { x: state.botPos.x, z: state.botPos.z, h: state.botRotY } : { x: m.position.x, z: m.position.z, h: m.rotation.y + Math.PI / 2 }; L.push(`${w} pose ${p.x.toFixed(2)},${p.z.toFixed(2)},${p.h.toFixed(2)} len ${me.len.toFixed(2)} half ${me.half.toFixed(2)} cx ${(me.cx || 0).toFixed(2)} R ${me.turnR}`);
   const try1 = (a, dh) => { const h = p.h + dh, r = vsTry(v, p, { x: p.x + Math.sin(p.h) * a, z: p.z + Math.cos(p.h) * a, h }); return r ? `${r.name.slice(0, 20)} ${r.depth.toFixed(3)}` : 'free'; };

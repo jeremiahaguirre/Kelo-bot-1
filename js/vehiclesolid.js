@@ -506,10 +506,10 @@ function vsStopped(v, hit, traj) {
       if (H.by !== who) { H.by = who; H.since = now; }
       H.n++;
       if (now - H.noted > 1500) { H.noted = now; drvNote('held', { by: hit.name, at: hit.at && hit.at.map(n => +n.toFixed(1)), moving: hit.moving, deep: +hit.depth.toFixed(2), man: Boolean(traj) }); }
-      const long = now - H.since;
+      const long = now - H.since, me0 = drvRiding(), there = Math.max(VS_THERE, me0 ? me0.len / 2 + (me0.cx || 0) : 0);   // (the mixer's nose is 5.8 u ahead of its middle: that at the place is there)
       if (hit.moving && long < VS_WAIT_MS) return;
       // (right by where it was going, and no pose to stand in there: it stops here, that is there. It backed off and came back till it gave up)
-      if (!traj && !manPoseGoal && !S.articFollow && !S.turnSpot && currentPath.length <= 1 && Math.hypot(state.targetPos.x - state.botPos.x, state.targetPos.z - state.botPos.z) < VS_THERE) {
+      if (!traj && !manPoseGoal && !S.articFollow && !S.turnSpot && currentPath.length <= 1 && Math.hypot(state.targetPos.x - state.botPos.x, state.targetPos.z - state.botPos.z) < there) {
         drvNote('near-enough', { d: +Math.hypot(state.targetPos.x - state.botPos.x, state.targetPos.z - state.botPos.z).toFixed(2), by: hit.name });
         S.backoff = null; S.frontStuck = false; state.targetPos = { x: state.botPos.x, z: state.botPos.z };
         return;

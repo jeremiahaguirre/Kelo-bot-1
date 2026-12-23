@@ -1002,7 +1002,7 @@ function siteValleyBuildLevel(t, k, geo = null) {
     }
 let siteValleyJob = null;   // { t, steps, redo } (redo: the ground changed meanwhile, js/quarry.js siteRefreshValley)
 function* siteValleyJobSteps(t) {
-      for (let k = 2; k >= siteValleyWant(t).want; k--) {
+      for (let k = 2; k >= Math.min(1, siteValleyWant(t).want); k--) {
         if (t.levels[k]) continue;
         const geo = yield* siteValleyTileSteps(t.x0, t.x1, t.z0, t.z1, t.steps[k], siteValleyBuild.heightAt, k > 0);
         yield;
@@ -1011,7 +1011,12 @@ function* siteValleyJobSteps(t) {
         yield;
       }
     }
+let siteValleyFilled = true;
 function siteValleyBuildTick() {
+      if (!siteValleyFilled && !(typeof keloShaderWarmup !== 'undefined' && keloShaderWarmup.frame === null)) {
+        siteValleyFilled = true;
+        siteValleyTiles.forEach(t => { if (!t.levels[1]) siteValleyQueue.add(t); });
+      }
       if (!(siteValleyQueue.size || siteValleyJob) || !camera) return;
       const until = performance.now() + 4;
       while (performance.now() < until) {
@@ -1053,10 +1058,13 @@ function buildOuterLands3D() {
         siteValleyTiles.push({ x0, x1, z0, z1, steps, shown: -1, wantD: Infinity, levels: [null, null, null] });
       }
       siteValleyBuild = { heightAt: siteTileGround, group: outer };
-      // Far and middle levels of every tile up front; near level only where the camera starts
+      // The far level of every tile up front, the nearer ones only where the camera starts; the other tiles' middle level follows
+      // over frames as soon as the world is shown (siteValleyBuildTick), before the camera can have come near them
+      siteValleyFilled = false;
       siteValleyTiles.forEach(t => {
-        siteValleyBuildLevel(t, 2); siteValleyBuildLevel(t, 1);
-        if (camera && siteValleyWant(t).want === 0) siteValleyBuildLevel(t, 0);
+        const want = camera ? siteValleyWant(t).want : 1;
+        siteValleyBuildLevel(t, 2); if (want < 2) siteValleyBuildLevel(t, 1);
+        if (want === 0) siteValleyBuildLevel(t, 0);
       });
       scene.add(outer);
       siteValleyLodTick();

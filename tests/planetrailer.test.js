@@ -38,6 +38,12 @@ describe('the airplane\'s trailer', () => {
       assert.ok(s.lo[1] > T.deck + 0.57 || s.lo[0] > wx + 0.2 || s.hi[0] < wx - 0.2 || Math.min(Math.abs(s.lo[2]), Math.abs(s.hi[2])) > PLANE.wheelOut, s.name + ' in the landing gear');
     }
   });
+  it('a strap that holds nothing hangs rolled up on its post, one that is on goes round what it holds, one he carries is neither', () => {
+    const seen = how => JSON.parse(run(`(() => { const m = planeTrailerModel(), H = planeTrailerSet(m, ${how}); return JSON.stringify(Object.keys(PLANE_TRAILER.rolls).map(n => [n, m.userData['strap_' + n].visible, m.userData['roll_' + n].visible])); })()`));
+    for (const [n, on, rolled] of seen('{}')) assert.deepEqual([on, rolled], [false, true], n);
+    for (const [n, on, rolled] of seen("{ straps: { gear: true, tail: true, wingL: true, wing_R1: 'hand' } }")) assert.deepEqual([on, rolled], n === 'wing_R1' ? [false, false] : n === 'wing_R2' ? [false, true] : [true, false], n);
+    const r = read(FILE); for (const [n, [post, y]] of Object.entries(T.rolls)) { const g = node(r, 'roll_' + n); assert.equal(g.parent.name, 'rack_' + post); near(where(r, 'roll_' + n).y, T.deck + y, 0.003, n); }
+  });
   it('loaded it is under 3.0 m high and 2.63 m wide: under Pass Road\'s bridge (8.0 u) and through every hangar door', () => {
     const top = T.wingY + 1.66, wide = Math.max(2.55, 2 * PLANE.tailHalf); assert.ok(top < 3.0 && T.deck + PLANE.height < top); assert.ok(wide <= 2.63); assert.ok(top * 1.6 < 8.0 - 3.0);
   });

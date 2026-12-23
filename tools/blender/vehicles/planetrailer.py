@@ -8,7 +8,7 @@
 # posts that swing in over the deck once the body is on it: a padded cradle each for the wing's leading edge, a pad higher up for its underside.
 #
 # Origin: the middle of the deck, on the ground; metres, x forward. The airplane stands on it with its own origin at PLANE_X (js: PLANE_TRAILER.at).
-# Nodes: wheel_*, ramp (its hinge; drawn level, along -x), rack_L1 L2 R1 R2 (drawn swung in, turned about their posts), winch_drum, winch_hook,
+# Nodes: wheel_*, ramp (its hinge; drawn level, along -x), rack_L1 L2 R1 R2 (drawn swung in, turned about their posts), roll_* on them (the straps, rolled up), winch_drum, winch_hook,
 # jack (drawn down), toolbox_lid, chock_1..4, strap_gear_L R, strap_tail, strap_wing_L1 L2 R1 R2; mark_* where things take hold.
 import os, sys, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -17,6 +17,7 @@ import look
 
 D, HW, XF, XR = .64, 1.24, 3.5, -3.5          # deck top, half width, its ends
 PLANE_X, AXLES, WR, WW, WZ = .47, (.04, -.64), .2625, .195, .98
+ROLL_Y = (.42, .98)          # the pegs on the posts, over the deck
 RACKS, POST_Z, CRADLE, WING_Z = (1.62, -1.55), 1.13, .66, (.485, .64)      # posts; the leading edge over the deck; the wing's top and underside
 colour('floorboards', 0x6b5540, 0, .8); colour('paint_galv', 0x8d949b, .55, .5); colour('load_tape', 0xd9541e, 0, .8); colour('seat_pad', 0x20242a, 0, .9); colour('rim', 0xb9bdc2, .6, .4)
 SAME.pop('alu', None)
@@ -28,6 +29,12 @@ def box(x0, x1, y0, y1, z0, z1, m, b=.008, seg=1):
 _hose = look.hose
 def hose(pts, r, m='rubber', seg=4, n=2): _hose(pts, r, m, seg, n)
 body = begin()
+def text(t, h, m='decal_black', z=.003):
+    '''look.py text(), its curves drawn in three steps instead of one: an O is an O.'''
+    c = bpy.data.curves.new('t', 'FONT'); c.body = t; c.size = h * 1.38; c.align_x = 'CENTER'; c.align_y = 'CENTER'; c.resolution_u = 3; c.fill_mode = 'FRONT'; o = bpy.data.objects.new('t', c); bpy.context.scene.collection.objects.link(o)
+    bpy.context.view_layer.update(); me = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.dissolve_limit(bm, angle_limit=.05, verts=bm.verts, edges=bm.edges)
+    for v in bm.verts: v.co.z = z
+    bpy.data.objects.remove(o); bpy.data.meshes.remove(me); put(bm, m)
 
 # --- the frame: two main rails, cross members, the edge channel, the boards
 for s in (-1, 1):
@@ -136,7 +143,7 @@ with on(empty('winch_hook', (HK, WY, 0))):
 box(HX-.055, HX-.018, .86, .98, .50, .57, 'black', .004); box(HX-.050, HX-.030, .90, 1.03, .513, .557, 'lever_yellow', .006)
 with wall(HX-.050, .985, .535, '-x'): quad(-.008, .008, .008, .024, .002, 'bit_green'); quad(-.008, .008, -.022, -.006, .002, 'decal_red')
 SX, SY = 3.32, D+.27
-with at(SX, SY, -.78, ry=-90): tyre_on(WR, WW*.95, .168, 1, 0, 14)
+with on(empty('ctl_spare', (SX, SY, -.78), ry=math.radians(-90))): tyre_on(WR, WW, .168, 1, 0, 24)      # (in the road wheels' own frame: tyre and rim are theirs, kept in the file once)
 cyl((SX-.06, SY, -.78), (HX, SY, -.78), .014, 'steel'); box(HX-.022, HX-.008, SY-.05, SY+.05, -.98, -.56, G, .002); box(HX-.02, HX+.02, SY-.02, SY+.02, -1.12, -.42, G, .003); box(SX-.052, SX-.035, SY-.05, SY+.05, -.83, -.73, 'steel', .003); cyl((SX-.075, SY, -.78), (SX-.05, SY, -.78), .024, 'steel', seg=6)
 
 # --- rear: hinge eyes for the ramp, its latch posts, lamps, plate
@@ -188,8 +195,9 @@ for n_, s in (('L', -1), ('R', 1)):
             # the pad for the underside
             box(-.10, .10, U-.10, U+.10, *sorted((inb(.700), inb(.712))), Y, .004); box(-.095, .095, U-.095, U+.095, *sorted((inb(.648), inb(.701))), 'seat_pad', .012)
             [box(.085, .136, K+.06, K+.075, *sorted((inb(a), inb(b))), Y, 0) for a, b in ((.425, .44), (.685, .70))]          # the ears the wing's strap hooks on
+            for y in ROLL_Y: cyl((-.02, y, 0), (-.082, y, 0), .008, Y, seg=6); cyl((-.080, y, 0), (-.080, y + .022, 0), .006, Y, seg=5)      # the pegs a rolled up strap hangs on
             box(.018, .030, .55, .75, -.012, .012, 'black', .003); rail([(.02, .57, 0), (.055, .57, 0), (.055, .73, 0), (.02, .73, 0)], .007, 'black', .02)
-# --- what ties him down: straps (shown once they are on), rings in the deck, chocks
+# --- what ties him down: straps (shown once they are on; until then they hang rolled up on the posts: roll_*), rings in the deck, chocks
 def ring_at(x, z, turn=0):
     with at(x, D, z, ry=turn): box(-.045, .045, -.001, .005, -.03, .03, 'steel', .002); rail([(-.03, .006, -.012), (-.03, .008, .035), (.03, .008, .035), (.03, .006, -.012)], .0065, 'steel', .02, 3, 1); box(-.036, .036, .003, .013, -.018, -.004, 'steel', .002)
 GX, GZ, GR = PLANE_X + .55, .85, .19
@@ -211,6 +219,14 @@ def ratchet(p, d, side):
     for b in (-.026, .026): plate([q(-.05, b, -.002), q(.05, b, -.002), q(.055, b, .020), q(0, b, .034), q(-.05, b, .018)], .004, 'steel')
     for a, c, r in ((-.036, .008, .006), (.0, .018, .010), (.036, .008, .006)): cyl(q(a, -.028, c), q(a, .028, c), r, 'steel', seg=5)
     plate([q(.0, -.022, .030), q(.0, .022, .030), q(.105, .022, .040), q(.105, -.022, .040)], .006, 'black')
+def roll(name, post, y):
+    '''A strap rolled up on its peg, its buckle on the outside of the roll, its end hanging down.'''
+    with on(empty(name, (-.052, y, 0), parent=bpy.data.objects['rack_' + post])):
+        a, b = -.018, .018; lathe([(.012, a), (.034, a), (.036, a + .003), (.038, a), (.058, a), (.058, b), (.038, b), (.036, b - .003), (.034, b), (.012, b)], 'load_tape', 'x', 0, 0, 0, 16, ring=True)
+        band([(0, .02, .0585), (0, -.03, .0595), (0, -.09, .054), (0, -.15, .056), (0, -.20, .050)], (1, 0, 0), t=.003)
+        ratchet((0, -.055, -.028), (0, -.45, 1), (1, 0, 0))
+for n_ in ('L1', 'L2', 'R1', 'R2'): roll('roll_wing_' + n_, n_, ROLL_Y[1])
+for n_, p in (('gear_L', 'L1'), ('gear_R', 'R1'), ('tail', 'R2')): roll('roll_' + n_, p, ROLL_Y[0])
 for n_, s in (('L', -1), ('R', 1)):
     with on(empty('strap_gear_' + n_, (GX, D, s*GZ))):      # over the tyre, fore and aft down to its rings
         r = GR + .003; c = Vector((0, GR, 0)); a0, a1 = (Vector((RING_X[0]-GX, .035, 0)), Vector((RING_X[1]-GX, .035, 0)))

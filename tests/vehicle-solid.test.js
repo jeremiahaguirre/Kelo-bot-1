@@ -47,6 +47,16 @@ describe('the last check before a vehicle moves', () => {
     assert.equal(w.go(v, { x: 0, z: 0, h: E }, { x: 0.2, z: 0, h: E }).id, 'b');
     let x = 0; for (; x > -4; x -= 0.1) assert.equal(w.go(v, { x, z: 0, h: E }, { x: x - 0.1, z: 0, h: E }), null, 'out at ' + x);
   });
+  it('exactly at a drawn wall it may still go along it, back and turn away: a hair into it is no touch, but never more than that', () => {
+    const w = world(), v = w.car('a', 0, 0, 0);
+    // (a wall from x 10 on: how deep a body's boxes are in it)
+    const go = (a, b) => { Object.assign(w, { _v: v, _a: a, _b: b, _d: body => { const q = body.map(o => Math.max(0, o.x + Math.abs(o.ux) * o.hl + Math.abs(o.uz) * o.hw - 10)); return { max: Math.max(...q), sum: q.reduce((x, y) => x + y, 0), at: [10, 0] }; } }); return vm.runInContext('vsTry(_v, _a, _b, { drawn: _d })', w); };
+    const N = 0, side = 10 - 1.3;   // (heading north or south: its side, 1.3, at the wall)
+    assert.equal(go({ x: side, z: 0, h: N }, { x: side + 0.0005, z: 0.3, h: N }), null, 'along it');
+    assert.equal(go({ x: side, z: 0, h: N }, { x: side + 0.0005, z: -0.3, h: N }), null, 'back');
+    assert.ok(go({ x: side, z: 0, h: N }, { x: side + 0.05, z: 0, h: N }), 'not into it');
+    let x = side; for (let i = 0; i < 200; i++) if (!go({ x, z: 0, h: N }, { x: x + 0.002, z: 0, h: N })) x += 0.002; assert.ok(x - side < 0.0101, 'nor by small steps: ' + (x - side));
+  });
   it('counts a mirror, a boom where it is now, and passes under one that is up', () => {
     const w = world(), v = w.car('a', 0, 0, 0); w.car('m', 10, 3.4, 0, 7, 2.6, [{ key: 'mirror', len: 0.3, high: 0.4, wid: 0.5, x: 0, y: 1.9, z: -1.5 }]);
     assert.equal(w.go(v, { x: 0, z: 0.4, h: E }, { x: 12, z: 0.4, h: E }).id, 'm', 'its mirror');

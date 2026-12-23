@@ -37,6 +37,9 @@ function onCratePadWay(x, z, pad = 0) {
       if (x > A.minX - pad && x < A.maxX + pad && z > A.minZ - pad && z < A.maxZ + pad) return true;
       return Math.hypot(x - C.turn.x, z - C.turn.z) < C.turn.r + pad;
     }
+// Where the ferry pier comes to the shore (js/longterm-world.js: x 8.1 to 12.9 from z 7.95): kept free before it is built too. The bicycle stood
+// there, in the finished pier, and he could not get to it any more
+function onPierFoot(x, z, pad = 0) { return x > 7.5 - pad && x < 13.5 + pad && z > 7.3 - pad; }
 // Helicopters need room for their rotors: a helipad past the yard. Balloons launch from the meadow.
 const AIR_SLOTS = [[SITE.helipad.x, SITE.helipad.z]];   // (map 2026: the helipad's own site, js/sitedata.js SITE.helipad; it was at 38.5, -2)
 // (map 2026: the balloon field is the open west meadow, js/sitedata.js SITE.balloonField; the spots it
@@ -168,6 +171,7 @@ function overflowParkingSlot(slots, type, others) {
             if (typeof mapLayoutCovers === 'function' && mapLayoutCovers(x, z, 1.5)) continue;
             if (typeof keloRoadAt === 'function' && ((keloRoadAt(x, z) || {}).through || (typeof onShoreWay === 'function' && onShoreWay(x, z)))) continue;
             if (onCratePadWay(x, z, 1.5)) continue;
+            if (onPierFoot(x, z, 2)) continue;
             if (onScooterDock(x, z, 1.5)) continue;
             if (typeof onRunwayReserve === 'function' && onRunwayReserve(x, z, 1.5)) continue;
             // (and clear of the Workshop's buildings: this runs on load before their walls exist as obstacles,
@@ -516,6 +520,7 @@ function reparkOldVehicles() {
           // (or on a yard bay that is no longer one, 2026-12-15)
           || (!water && type.mode === 'land' && YARD_OLD_SLOTS.some(([ox, oz]) => Math.hypot(v.x - ox, v.z - oz) < 1.2)
             && !YARD_SLOTS.some(([sx, sz]) => Math.hypot(v.x - sx, v.z - sz) < 1.2))
+          || (!water && type.mode !== 'air' && onPierFoot(v.x, v.z, 1.5))
           // (or the e-scooter on a dock spot it had before, or anything else left on its dock now)
           || (type.kind === 'scooter' ? SITE.scooterDock.old.some(([ox, oz]) => Math.hypot(v.x - ox, v.z - oz) < 1.2) : !water && onScooterDock(v.x, v.z, 0.3))
           || (type.mode === 'air' && BALLOON_OLD_SLOTS.some(([bx, bz]) => Math.hypot(v.x - bx, v.z - bz) < 0.5));
@@ -1292,6 +1297,9 @@ function driveGameMs() {
     }
 const DRIVE_NEAR_UNPOSED = 2.4;
 const ARTIC_NEAR = 150;   // units: within this of a posed stop, an articulated rig's forward route into the pose is planned (js/lowloader.js articRoute: up to 160)   // units: near enough to a goal with no heading, rather than turning round for it
+// (at the farm's gate he gets out, opens it and drives through, js/farmland.js farmGateCross: his target is his own spot meanwhile, and the drive took
+// that for the end of it. He was back in the seat before the gate was open, and no combine ever got from the farm to the garage hall)
+function driveAtGate() { return typeof keloSeeingTo === 'function' && keloSeeingTo(); }   // (js/holds.js)
 function waitForDriveArrival(maxMs = 600000, stallMs = 40000, onCheck = null) {
       return new Promise(resolve => {
         const t0 = driveGameMs();
@@ -1302,6 +1310,7 @@ function waitForDriveArrival(maxMs = 600000, stallMs = 40000, onCheck = null) {
         let best = Infinity, lastAt = t0, last = { x: state.botPos.x, z: state.botPos.z };
         const check = () => {
           const tp = state.targetPos, p = state.botPos, now = driveGameMs();
+          if (driveAtGate()) { best = Infinity; lastAt = now; last = { x: p.x, z: p.z }; setTimeout(check, 500); return; }
           const d = Math.hypot(tp.x - p.x, tp.z - p.z);
           const near = Math.max(0.6, typeof arrivalRadius === 'function' ? arrivalRadius(tp) + 0.15 : 0);
           const manoeuvring = state.riding && typeof manState !== 'undefined' && !!manState.traj;
@@ -1683,7 +1692,8 @@ async function drivePassing(v, wp, last = false) {
       const mesh = vehicleMeshes[v.id], me = typeof drvSize === 'function' && mesh ? drvSize(v, mesh) : null, wide = Math.max(8, ((me && me.turnR) || 0) + 1);
       state.targetPos = { x: wp.x, z: wp.z };
       let best = Infinity, bestAt = driveGameMs();
-      while (state.riding === v.id && vehFramesRunning()) {
+      while ((state.riding === v.id || driveAtGate()) && vehFramesRunning()) {
+        if (driveAtGate()) { best = Infinity; bestAt = driveGameMs(); await new Promise(r => setTimeout(r, 250)); continue; }
         const d = Math.hypot(wp.x - state.botPos.x, wp.z - state.botPos.z), now = driveGameMs();
         if (d < (last ? Math.max(2, arrivalNear(state.targetPos)) : wide) || (best < wide && d > best + 3)) return true;
         if (d < best - 0.4) { best = d; bestAt = now; }
@@ -2028,10 +2038,10 @@ async function returnVehicleHome(v) {
       if (typeof tripLoadOf === 'function' && tripLoadOf(v)) return false;
       const bay = homeBayFor(v);
       if (!bay || Math.hypot(v.x - bay.x, v.z - bay.z) < (type.kind === 'scooter' ? 0.2 : 2.2)) return false;
-      if (type.mode === 'land' && typeof canDriveThere === 'function' && !canDriveThere(v, bay)) return false;
       returningVehicleHome = true;
       state.isBusy = true;
       try {
+        if (type.mode === 'land' && typeof canDriveWay === 'function' && !(await canDriveWay(v, bay, true))) return false;
         // (an articulated rig drives through its place: in straight from behind it, js/lowloader.js LL_RUN_IN,
         // and it is never turned on the spot into it)
         const A = type.articulated, ax = Math.cos(bay.rotY || 0), az = -Math.sin(bay.rotY || 0);
@@ -2073,13 +2083,13 @@ async function travelTo(target, label) {
       const dist = Math.hypot(target.x - state.botPos.x, target.z - state.botPos.z);
       // Only something he knows how to use and that has fuel/charge in it (otherwise he walks)
       const usable = v => !v.broken && (typeof readyToOperate !== 'function' || readyToOperate(v.name, v, { quiet: true })) && (typeof safeToFly !== 'function' || safeToFly(v))
-        && (v.kind !== 'scooter' || typeof scooterRangeOk !== 'function' || scooterRangeOk(v, target)) // charge for there and back to the dock
-        && (typeof canDriveThere !== 'function' || canDriveThere(v, target)); // its terrain all the way (js/trips.js)
-      const ride = dist > 14 && (state.vehicles.find(v => v.kind === 'scooter' && usable(v))
-        // (not one that stands further off than where he is going: he walked 110 u to the helicopter to throw an umbrella away 47 u from him)
-        || state.vehicles.find(v => v.kind === 'air' && Math.hypot(v.x - state.botPos.x, v.z - state.botPos.z) < dist * 0.7 && usable(v))
-        || state.vehicles.find(v => v.kind === 'bike' && usable(v))
-        || (typeof inSnow === 'function' && inSnow(target) ? state.vehicles.find(v => v.kind === 'snowmobile' && usable(v)) : null));
+        && (v.kind !== 'scooter' || typeof scooterRangeOk !== 'function' || scooterRangeOk(v, target)); // charge for there and back to the dock
+      const kinds = dist > 14 ? ['scooter', 'air', 'bike', ...(typeof inSnow === 'function' && inSnow(target) ? ['snowmobile'] : [])] : [];
+      let ride = null;
+      // its terrain all the way (js/trips.js)
+      // (no aircraft that stands further off than where he is going: he walked 110 u to the helicopter to throw an umbrella away 47 u from him)
+      const near = v => v.kind !== 'air' || Math.hypot(v.x - state.botPos.x, v.z - state.botPos.z) < dist * 0.7;
+      for (const v of kinds.flatMap(k => state.vehicles.filter(o => o.kind === k))) if (near(v) && usable(v) && (typeof canDriveWay !== 'function' || await canDriveWay(v, target))) { ride = v; break; }
       // (one he could not get to: he walks instead)
       if (ride && (await driveVehicle(ride, target, label)) !== false) {
         state.targetPos = { x: state.botPos.x, z: state.botPos.z };
@@ -2254,7 +2264,8 @@ function boatRoundPoint(from, to, things, wet) {
       for (const t of list) for (const R of BOAT_BY.round) for (const x of [t.x0 - R, t.x1 + R]) for (const z of [t.z0 - R, t.z1 + R]) if (wet(x, z) && !list.some(q => boatInBox({ x, z }, q, q.m))) P.push({ x, z, d: Infinity });
       for (;;) {
         let c = null; for (const q of P) if (!q.done && q.d < Infinity && (!c || q.d < c.d)) c = q;
-        if (!c) return to;
+        // (no way: between the trailer and the beach he rowed at the trailer over and over. Out to open water first, the nearest to where he is bound)
+        if (!c) { let best = null; for (const r of [6, 10, 14]) for (let a = 0; a < 16; a++) { const q = { x: from.x + Math.cos(a * Math.PI / 8) * r, z: from.z + Math.sin(a * Math.PI / 8) * r }; if (!wet(q.x, q.z) || !clear(from, q)) continue; const d = r + 2 * Math.hypot(to.x - q.x, to.z - q.z) + (clear(q, to) ? 0 : 40); if (!best || d < best.d) best = { ...q, d }; } return best ? { x: best.x, z: best.z } : to; }
         if (c === P[1]) { while (c.by !== P[0]) c = c.by; return { x: c.x, z: c.z }; }
         c.done = true;
         for (const q of P) { if (q.done) continue; const d = c.d + Math.hypot(q.x - c.x, q.z - c.z) + 0.5; if (d < q.d && (c !== P[0] || Math.hypot(q.x - c.x, q.z - c.z) > 0.3) && clear(c, q)) { q.d = d; q.by = c; } }

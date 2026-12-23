@@ -432,6 +432,9 @@ function vsAroundDrive(v, pieces, x, z) {
     }
 // What stops the move, or null: { name, id, moving, depth }. (Swept: in steps no part of it moves further than 0.4 u in)
 const VS_SWEEP = 0.4, VS_SLIP = 0.1;
+// (less than this into what is drawn, 6 mm, is no touch: exactly beside the Workshop's corner every way counted as 0.2 to 0.9 mm into it, on, back and
+// turning, and the pickup stood there for good. Never more than this either, for one that was not in it)
+const VS_GRAIN = 0.01;
 const vsDeep = {};   // vehicle id -> how deep it is in what is drawn there: it may come out of it, and not get deeper (by more than VS_SLIP, the squares' grain)
 function vsTry(v, from, to, opts = {}) {
       if (!v || !vsMeshOf(v.id)) return null;
@@ -444,9 +447,9 @@ function vsTry(v, from, to, opts = {}) {
         const k = i / n, body = vsMoved(pieces, from, { x: from.x + (to.x - from.x) * k, z: from.z + (to.z - from.z) * k, h: from.h + dh * k }).flat();
         if (last) { const now = vsTouches(body, W.vehicles, pad); for (const [w, q] of now) if (q > (last.get(w) || 0) + 1e-5 && q > slack) return { name: w.name, id: w.id || null, moving: Boolean(w.moving), depth: q, who: w }; last = now; }
         const D = drawn(body);
-        if (D.max > 0) {
-          if (!in0) { in0 = drawn(was); const K = vsDeep[v.id]; vsDeep[v.id] = in0.max > 0 ? { max: K ? Math.min(K.max, in0.max) : in0.max } : null; }
-          if (!in0.max || D.max > Math.min(vsDeep[v.id].max + VS_SLIP, Math.max(in0.max, 0) + 0.03) || D.sum > in0.sum * 1.3 + 0.5) return { name: 'something', id: null, moving: false, depth: D.max, at: D.at, by: D.by || null };
+        if (D.max > VS_GRAIN) {
+          if (!in0) { in0 = drawn(was); const K = vsDeep[v.id]; vsDeep[v.id] = in0.max > VS_GRAIN ? { max: K ? Math.min(K.max, in0.max) : in0.max } : null; }
+          if (in0.max <= VS_GRAIN || D.max > Math.min(vsDeep[v.id].max + VS_SLIP, Math.max(in0.max, 0) + 0.03) || D.sum > in0.sum * 1.3 + 0.5) return { name: 'something', id: null, moving: false, depth: D.max, at: D.at, by: D.by || null };
         }
       }
       if (!in0) vsDeep[v.id] = null;

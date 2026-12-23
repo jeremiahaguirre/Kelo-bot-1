@@ -26,6 +26,9 @@ const GARAGE_HALL_BAYS = [
 // (the big trucks come in by bay 2's back door, Jeremiah 2026-12-23: with LA open the rail bridge's ramp leaves 8.8 m before the front doors. So the
 // column lifts work there, on their wheels, and the bench and the roll cabinets that stood before that wall are between the bays)
 const HALL_LIFT_BAY = GARAGE_HALL_BAYS.find(b => b.kind === 'lift');
+// The column lifts' control console: beside the lane, not in it (0.8 further in, the grader and the combine were held by it and never got onto
+// the lifts, BUG-445)
+const HALL_CONSOLE = { x: HALL_LIFT_BAY.x - 4, z: -5.2, r: 0.4 };
 const HALL_BENCH = { x: 8, z: -3.5, ry: -Math.PI / 2 };
 const HALL_CABINETS = [[8, -5.8, -Math.PI / 2, 'red'], [0, -7.2, Math.PI / 2, 'red'], [0, -12.1, 0, 'blue']];   // the roll cabinets (x, z, turned)
 function hallBenchCircles() {
@@ -356,7 +359,7 @@ function buildGarageHall3D() {
       });
       hallColumnsRoll(0, parts);
       // a control console on the first column's cable
-      const con = mmGroup(inside, lift.x - 3.2, 0.1, -5.2);
+      const con = mmGroup(inside, HALL_CONSOLE.x, 0.1, HALL_CONSOLE.z);
       mmBox(con, 0.5, 1.2, 0.35, yellow, 0, 0, 0);
       mmBox(con, 0.4, 0.3, 0.05, 'screen', 0, 0.95, 0.18);
       mmEstop(con, 0.15, 0.8, 0.18);
@@ -404,7 +407,7 @@ function buildGarageHall3D() {
       // What stands inside: the columns of the lift, the bench, cabinets, shelves, drums
       const H = (lx, lz, r) => { const p = hallToWorld(lx, lz); return { x: p.x, z: p.z, r, workshop: true, north: true }; };
       addObstacle(...HALL_COLUMNS_OUT.map(([dx, dz]) => H(lift.x + dx + Math.sign(dx) * 0.45, dz, 0.45)),
-        H(lift.x - 3.2, -5.2, 0.4),
+        H(HALL_CONSOLE.x, HALL_CONSOLE.z, HALL_CONSOLE.r),
         ...hallBenchCircles().map(c => H(c.x, c.z, c.r)),
         H(10, backZ - 0.2, 0.6), H(11, backZ - 0.2, 0.6), H(-14.9, 1.4, 0.7), H(-14.9, 2.6, 0.7), H(wash.x - 3.0, -3.5, 0.7),
         // the oil drums, the filter shelf, the drain pan and the oil dolly (js/oilchange.js)

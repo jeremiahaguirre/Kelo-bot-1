@@ -269,14 +269,21 @@ function laCrowdTick(W, dt) {
             const n = p.path[0], dx = n.x - p.pos.x, dz = n.z - p.pos.z, d = Math.hypot(dx, dz);
             // Kelo-1 just ahead: wait for him
             const ax = kx - p.pos.x, az = kz - p.pos.z, ad = Math.hypot(ax, az);
-            let blocked = ad < 1.8 && d > 0.01 && (ax * dx + az * dz) / d > 0.2;
+            let aside = false, blocked = ad < 1.8 && d > 0.01 && (ax * dx + az * dz) / d > 0.2;
             // at the kerb of a signalled crossing: wait for the green going this way (js/latraffic.js)
             if (!blocked && !p.crossOk) { if (typeof laWalkSignalOk !== 'function' || laWalkSignalOk(W, p.pos.x, p.pos.z, n.x, n.z)) p.crossOk = true; else blocked = true; }
             // a car across their way (one that set off, or a Kuber at the kerb): not into its side
+            p.car = null;
+            if (p.letT > 0) { p.letT -= dt; blocked = true; p.car = p.letCar; }
             if (!blocked && d > 0.01 && p.root.visible && typeof laCarAtStep === 'function') {
               const px = p.root.position.x, pz = p.root.position.z, car = laCarAtStep(W, px + dx / d * 0.9, pz + dz / d * 0.9);
-              if (car && !laCarAtStep(W, px, pz)) blocked = true;
+              if (car && (!laCarAtStep(W, px, pz) || (car.v > 0.05 && Math.hypot(px + dx / d * 0.9 - car.pos.x, pz + dz / d * 0.9 - car.pos.z) < Math.hypot(px - car.pos.x, pz - car.pos.z)))) {
+                blocked = true;
+                p.car = car;
+              }
             }
+            // (it stands there for them, and they for it, for good: on round its bumper, or a step back and it goes first)
+            if (p.car && (p.letT > 0 || (p.car.v < 0.05 && (p.car.why === 'person' || p.car.why === 'crossing')))) aside = laStepRoundCar(p.car, p, dt);
             // someone just ahead on the same side of the sidewalk: slow to their pace (wait); someone standing
             // still there (they will not move on): after a moment, step out and pass them on the other side
             let still = false;
@@ -309,9 +316,9 @@ function laCrowdTick(W, dt) {
                 }
               }
             }
-            p.walking = !blocked;
+            p.walking = !blocked; p.aside = aside;
           }
-          if (p.wait > 0 || !p.path.length) p.walking = false;
+          if (p.wait > 0 || !p.path.length) p.walking = p.aside = false;
           // (keep to the right of the sidewalk's middle line, so two passing never meet head on)
           // (and clear of what stands there: laWalkSide)
           const keep = p.path.length ? laWalkSide(p) : p.keep === undefined ? -0.6 : p.keep; p.keep = keep;
@@ -327,7 +334,7 @@ function laCrowdTick(W, dt) {
           }
           p.root.position.set(p.pos.x + Math.cos(p.yaw) * p.sideNow, p.pos.y, p.pos.z - Math.sin(p.yaw) * p.sideNow);
           p.root.rotation.y = p.yaw;
-          const want = p.walking ? 1 : 0;
+          const want = p.walking || p.aside ? 1 : 0;
           p.w += (want - p.w) * Math.min(1, dt * 6);
           if (p.walk) p.walk.weight = p.w;
           if (p.idle) p.idle.weight = 1 - p.w;
@@ -364,6 +371,24 @@ function laCrowdTick(W, dt) {
           p.root.position.x += dx * k; p.root.position.z += dz * k;
         }
       }
+    }
+// Someone before or beside a car that waits for them: a slow step straight away from it (0.5 m/s), not into anything that stands
+// there. Before its bumper until they can go on past it; beside it until they are out of its way, and then it goes first. True when they moved
+function laStepRoundCar(car, p, dt) {
+      const c = Math.cos(car.car.rotation.y), s = Math.sin(car.car.rotation.y), px = p.root.position.x, pz = p.root.position.z, ox = px - car.pos.x, oz = pz - car.pos.z;
+      const along = ox * c - oz * s, across = ox * s + oz * c, step = 0.8 * dt, ahead = Math.abs(along) > car.len / 2, k = Math.sign(ahead ? along : across) || 1;
+      if (!ahead) {
+        // (as far as a car needs that turns their way; one that drives has them step back no further than an arm's length from it)
+        const waits = car.v < 0.05; if (waits && car.why !== 'red light') { p.letT = 1.5; p.letCar = car; }
+        if (Math.abs(across) > (waits ? 4.6 : 2.8)) return false;
+      } else if (p.letT > 0) return false;
+      const mx = (ahead ? c : s) * k, mz = (ahead ? -s : c) * k, y = p.pos.y;
+      if (typeof solidStill === 'function' && !window.KELO_SOLID_OFF) {
+        const X = LA_ORIGIN.x + px, Z = LA_ORIGIN.z + pz, q = { x: X + mx * (step + 0.1), z: Z + mz * (step + 0.1) }, list = solidStill(X, Z, y, 0.6);
+        if (list.length && !solidClear(list, { x: X, z: Z }, q, y, LA_PERSON_R)) return false;
+      }
+      p.pos.x += mx * step; p.pos.z += mz * step;
+      return true;
     }
 // --- What stands there is solid to them too, by the one index (js/solid.js) ---------------------------------------
 // Until the index has been round LA once (js/latrip.js: behind the black)

@@ -189,6 +189,7 @@ const WS_LIFT_GATE = 5.3;                // where he steps on and off the platfo
 // old one. Floor 1's is 1 m, between the desktop printers' bench and the mast (the support-removal waterjet stood there:
 // now by the south wall); floor 3's is 0.81 m, between the wood bench and the mast.
 const WS_LIFT_GAP = { 1: [4.5, 6.1], 2: [3.1, 5.8], 3: [4.8, 6.1] };
+const WS_LIFT_SIGN = 3.2;                // the signs over the gates, their middle: he (2.9) and what he brings pass under them
 function wsLiftGateZ(floor) { const g = WS_LIFT_GAP[floor] || WS_LIFT_GAP[1]; return (g[0] + g[1]) / 2; }
 const WS_DOORS = {
   vehicle: { x: 5.85, w: 4.15, h: 4.9 },
@@ -906,7 +907,7 @@ function buildWorkshop3D() {
       // 1.5 x 1.81 m is 6.1)
       for (let z = -hz + 1.6; z < hz - 0.5; z += 1.75) mmBox(wsGroup, liftX0 - deckX0 - 0.3, 0.32, 0.16, mmMat('navy'), (deckX0 + liftX0) / 2 + 0.15, WS_F2 - 0.62, z);
       mmBox(wsGroup, 0.2, 0.32, hz - 0.3 - liftZ0, mmMat('navy'), liftX0 - 0.1, WS_F2 - 0.62, (hz - 0.3 + liftZ0) / 2);   // (along the shaft, between its masts)
-      mmLabel(wsGroup, 'FLOOR LOAD  750 KG/M²', 1.6, 0.3, liftX0 - 0.255, WS_F2 + 2.2, wsLiftGateZ(2), { bg: '#facc15', fg: '#111827', ry: -Math.PI / 2 });
+      mmLabel(wsGroup, 'FLOOR LOAD  750 KG/M²', 1.6, 0.3, liftX0 - 0.255, WS_F2 + WS_LIFT_SIGN, wsLiftGateZ(2), { bg: '#facc15', fg: '#111827', ry: -Math.PI / 2 });
       // (the deck's corner by the freight elevator: two posts stood here, at z -6 and -2, inside door 4's shop-side
       // turning box, 0.9 m in front of the door and in no obstacle list. Now a beam under the deck's edge carries it
       // from door 4's header (bottom at its head, 4.95) to the freight elevator's north mast)
@@ -989,7 +990,7 @@ function buildWorkshop3D() {
         mmCyl(call, 0.035, 0.03, amberLampMat, -0.06, 1.35, 0, { axis: 'x' });
         mmLabel(call, String(i + 1), 0.22, 0.22, -0.06, 1.69, 0, { bg: '#111827', fg: '#facc15', ry: -Math.PI / 2 });
         // a big floor sign over the landing gate, facing the landing
-        mmLabel(wsGroup, `FLOOR ${i + 1}  •  FREIGHT ELEVATOR`, 1.6, 0.34, gx - 0.055, y + 2.55, wsLiftGateZ(i + 1), { bg: '#facc15', fg: '#111827', ry: -Math.PI / 2 });
+        mmLabel(wsGroup, `FLOOR ${i + 1}  •  FREIGHT ELEVATOR`, 1.6, 0.34, gx - 0.055, y + WS_LIFT_SIGN + 0.35, wsLiftGateZ(i + 1), { bg: '#facc15', fg: '#111827', ry: -Math.PI / 2 });
         // the landing gate: folds open on the floor where the lift is parked, slides shut when away
         const [g0, g1] = WS_LIFT_GAP[i + 1], gate = mmGroup(wsGroup, gx + 0.1, y, g0 - 0.1);
         // (wsKeep: kept out of the joined static parts: its leaves were joined shut, and he walked through them)
@@ -1001,7 +1002,8 @@ function buildWorkshop3D() {
         const leafMesh = new THREE.InstancedMesh(one.geometry, one.material, leaves.length);
         leafMesh.scale.copy(one.scale); leafMesh.castShadow = one.castShadow; leafMesh.receiveShadow = one.receiveShadow; leafMesh.frustumCulled = false; leafMesh.userData.wsKeep = true;
         gate.add(leafMesh);
-        mmBox(gate, 0.05, 0.05, g1 - g0 + 0.2, 'steel', 0, 1.95, (g1 - g0 + 0.2) / 2);
+        // (they run in a track in the floor: the bar they hung from, 1.22 m up, went through his head and through every machine)
+        mmBox(gate, 0.05, 0.012, g1 - g0 + 0.2, 'steel', 0, 0, (g1 - g0 + 0.2) / 2);
         wsLiftLandings.push({ floor: i + 1, gate, leaves, leafMesh, greenLampMat, amberLampMat });
       });
       wsGroup.userData.liftLandings = wsLiftLandings;
@@ -1019,7 +1021,7 @@ function buildWorkshop3D() {
       });
       [-1, 1].forEach(sz => mmBox(wsGroup, L.w + 0.64, 0.4, 0.4, yellow, L.x, WS_F3 + LH, mastZ(sz)));
       // (over floor 3's gate; it faced the front wall, 20 cm from it, where nobody can stand)
-      mmLabel(wsGroup, 'FREIGHT ELEVATOR  4,500 KG  •  FLOORS 1-2-3', 3.2, 0.3, liftX0 - 0.255, WS_F3 + 2.95, wsLiftGateZ(3), { bg: '#facc15', fg: '#111827', ry: -Math.PI / 2 });
+      mmLabel(wsGroup, 'FREIGHT ELEVATOR  4,500 KG  •  FLOORS 1-2-3', 3.2, 0.3, liftX0 - 0.255, WS_F3 + WS_LIFT_SIGN, wsLiftGateZ(3), { bg: '#facc15', fg: '#111827', ry: -Math.PI / 2 });
       wsLift = mmGroup(wsGroup, L.x, WS_F1, L.z);
       const plate = new THREE.Mesh(wsUV(new THREE.BoxGeometry(L.w, 0.14, L.d), 0.8), new THREE.MeshStandardMaterial({ color: 0x9aa3ad, roughness: 0.35, metalness: 0.85, map: wsConcreteTexture() }));
       plate.position.y = -0.07;
@@ -3302,10 +3304,10 @@ window.addEventListener('DOMContentLoaded', () => {
 // drive waits to set off, until it is high enough (at most WS_DOOR.waitMax): a door that starts next to him
 // can't be up in time otherwise (found by walking him and the vehicles through every door, 2026-12-16).
 const WS_DOOR_LIST = [];
-const WS_DOOR = { roll: 3.2, swingS: 1.0, swing: 1.5, hold: 3000, senseMs: 100, moved: 1500, beam: 0.5, beamStill: 0.15, manOut: 3.4, manIn: 2.0, manStand: 1.9, aheadWalk: 5, aheadDrive: 9, waitWalk: 1.0, waitDrive: 6, waitMax: 4000, keloTop: 3.3, headroom: 0.15 };
+const WS_DOOR = { roll: 3.2, swingS: 1.0, swing: 1.5, hold: 3000, senseMs: 100, moved: 1500, beam: 0.5, beamStill: 0.15, manOut: 3.4, manIn: 2.0, manStand: 1.9, aheadWalk: 5, leadWalk: 1.9, aheadDrive: 9, waitWalk: 1.0, waitDrive: 6, waitMax: 4000, keloTop: 3.3, headroom: 0.15 };
 const WS_DOOR_LENS = { off: null, on: null };
 const _wsdA = new THREE.Vector3(), _wsdB = new THREE.Vector3(), _wsdC = new THREE.Vector3();
-const wsDoorClock = { last: 0, scanAt: 0, hooked: false };
+const wsDoorClock = { last: 0, scanAt: 0, hooked: false, wayAt: -1e9 };   // (wayAt: when he last had a way of his own to walk)
 
 function wsDoorLensMats() {
       if (!WS_DOOR_LENS.off) {
@@ -3694,6 +3696,12 @@ function wsDoorPassedBy(d) {
       return !to(state.targetPos) && !(typeof walkGoalFor === 'function' && to(walkGoalFor(state.targetPos)));
     }
 
+// The way he walks now, indoors or out, or null when it is not known (a script moves him, or he pushes a tool along a way of its own)
+function wsDoorWayOf() {
+      if (typeof indoorTrip !== 'undefined' && indoorTrip.active) return indoorTrip.path && indoorTrip.path.length ? indoorTrip.path : null;
+      if (typeof keloSim === 'undefined' || !keloSim.walking || typeof currentPath === 'undefined' || !currentPath.length || state.riding) return null;
+      return typeof pushRouteHeld === 'function' && pushRouteHeld() ? null : currentPath;
+    }
 // What one body does to the sensors: Kelo (r his half-width), or a vehicle (box its footprint)
 function wsDoorSee(obj, r, kelo, now, box) {
       if (!obj || obj.visible === false) return;
@@ -3722,12 +3730,25 @@ function wsDoorSee(obj, r, kelo, now, box) {
           if (Math.abs(h.across) < WS_DOOR.manStand || (moving && Math.abs(h.across) < Math.abs(t.across))) { d.seenAt = now; d.byKelo = true; }
           continue;
         }
+        // (in a seat it is the vehicle that is seen)
+        if (kelo && state.riding && vehicleMeshes[state.riding]) continue;
         // (a vehicle by its footprint's corners, so its nose counts and a parked one beside the doorway doesn't)
         let aMin = h.along - r, aMax = h.along + r, gap = Math.max(0, Math.abs(h.across) - r);
         if (box) { const f = wsDoorFoot(d, obj, box, _wsdFoot); aMin = f.aMin; aMax = f.aMax; gap = f.gap; }
         if (aMax > -d.w / 2 && aMin < d.w / 2 && gap < (moving ? WS_DOOR.beam : WS_DOOR.beamStill)) { d.seenAt = now; continue; }   // in the doorway
+        if (kelo && !moving) d.from = undefined;
         if (!moving || aMax < -(d.w / 2 + 1.5) || aMin > d.w / 2 + 1.5 || gap > d.reach) continue;
         const t = wsDoorLocal(d, _wsdB, _wsdThen);
+        if (kelo) {
+          // On foot it opens only for a way that goes through it: the one he walks (wsDoorLookAhead), or, moved by a script or behind a
+          // tool he pushes, the line he is on. (Seen from up to 14 u off, the garage hall's doors went up and down all the while he
+          // worked in there, BUG-422)
+          const off = Math.abs(h.across), by = Math.abs(t.across) - off;
+          // (a move of its own, not the end of a walk nor a step to and fro at his work: more than a unit nearer than where it began)
+          if (now - wsDoorClock.wayAt < WS_DOOR.moved || d.from === undefined || off > d.from) d.from = off;
+          if (by > 1e-4 && d.from - off > 1.2 && gap < Math.max(WS_DOOR.aheadWalk, WS_DOOR.leadWalk * d.travel) && Math.abs(h.along + (h.along - t.along) * off / by) < d.w / 2 + r) d.seenAt = now;
+          continue;
+        }
         if (Math.abs(h.across) < Math.abs(t.across) || gap < 2.5) d.seenAt = now;   // coming toward it, or close
       }
     }
@@ -3746,7 +3767,8 @@ function wsDoorRouteEnd(route) {
     }
 // Opens the roll-up doors that the route pts (from i0, starting at x, z) crosses within len; with need, the first
 // of them whose opening isn't yet that high above where it is now (null when all are)
-function wsDoorAhead(x, y, z, pts, i0, len, r, now, need) {
+// (lead: a door further along than lead times its height, and than WS_DOOR.aheadWalk, waits: he is not near enough to it yet)
+function wsDoorAhead(x, y, z, pts, i0, len, r, now, need, lead = 0) {
       let ax = x, az = z, left = len, low = null;
       for (let j = i0; j < pts.length && left > 0; j++) {
         const bx = pts[j].x, bz = pts[j].z, seg = Math.hypot(bx - ax, bz - az);
@@ -3763,6 +3785,7 @@ function wsDoorAhead(x, y, z, pts, i0, len, r, now, need) {
           if (h.across === t.across || (h.across > 0) === (t.across > 0)) continue;
           const along = h.along + (t.along - h.along) * (h.across / (h.across - t.across));
           if (Math.abs(along) >= d.w / 2 + r) continue;
+          if (lead && len - left + Math.min(seg, left) * (h.across / (h.across - t.across)) > Math.max(WS_DOOR.aheadWalk, lead * d.travel)) continue;
           d.seenAt = now;
           // (the opening is free only once the door is fully open: its collider, wsDoorCollider)
           if (need && !low && d.open < 1) low = d;
@@ -3801,8 +3824,18 @@ async function wsDoorDriveWait(route) {
     }
 
 function wsDoorLookAhead(k, now) {
-      if (k && typeof indoorTrip !== 'undefined' && indoorTrip.path && indoorTrip.path.length && indoorTrip.pos)
-        wsDoorAhead(indoorTrip.pos.x, indoorTrip.pos.y || 0, indoorTrip.pos.z, indoorTrip.path, 0, WS_DOOR.aheadWalk, 0.4, now);
+      // (a tall door takes longer to go up: it is asked from further off, so that he need not stand and wait for it)
+      const way = k && wsDoorWayOf(), at = way && (way === indoorTrip.path ? indoorTrip.pos : k.position);
+      if (at) wsDoorAhead(at.x, at.y || 0, at.z, way, 0, 16, 0.4, now, 0, WS_DOOR.leadWalk);
+      // (a walk that ends right before a door is one that goes through it: into the building from the spot outside, out of it from the spot in
+      // front of its middle inside. The way through begins only there, and he stood and waited for the door)
+      if (at) { const inside = way === indoorTrip.path, to = inside ? way[way.length - 1] : state.targetPos;
+        for (const d of WS_DOOR_LIST) {
+          if (d.kind === 'man') continue;
+          const g = wsDoorLocal(d, _wsdD.set(to.x, at.y || 0, to.z), _wsdHere), a = Math.abs(g.across);
+          if (g.y > -1.5 && g.y < 4 && (inside ? g.across < 0 && a < 1.9 && Math.abs(g.along) < 0.6 : g.across > 0 && a < 3.2 && Math.abs(g.along) < d.w / 2)
+            && Math.hypot(at.x - to.x, at.z - to.z) + a < Math.max(WS_DOOR.aheadWalk, WS_DOOR.leadWalk * d.travel)) d.seenAt = now;
+        } }
       const R = wsDoorRoute;
       if (!R || !R.mesh.parent) return;
       R.mesh.getWorldPosition(_wsdA);
@@ -3829,6 +3862,7 @@ function wsDoorTick(now) {
         const k = typeof keloGroup !== 'undefined' ? keloGroup : null;
         wsDoorRound.on = true; wsDoorRound.n++;
         try {
+        if (k && (wsDoorWayOf() || now < wsDoorClock.wayAt)) wsDoorClock.wayAt = now;
         if (k) wsDoorSee(k, 0.4, true, now, null);
         if (typeof vehicleMeshes !== 'undefined') for (const id in vehicleMeshes) {
           const m = vehicleMeshes[id];

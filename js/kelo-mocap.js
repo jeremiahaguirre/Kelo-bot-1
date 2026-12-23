@@ -228,8 +228,9 @@ function keloMcPose(a, dt, v, cycW, turnW, walking, yawRate) {
       // The stride eases toward the one that speed wants, and the phase moves with the ground he
       // covers (not the clock): speeding up or slowing down mid-step, the planted foot still keeps
       // pace with his hips
-      const want = Math.max(v, 0.05) / f;
-      a.mcStride = a.mcStride ? dampTo(a.mcStride, want, 4, dt) : want;
+      const flight = typeof keloFlightNow === 'function' && walking ? keloFlightNow() : null;
+      const want = flight ? flight.stride : Math.max(v, 0.05) / f;   // (on stairs so many treads: js/kelo-ik.js)
+      a.mcStride = a.mcStride ? dampTo(a.mcStride, want, flight ? 12 : 4, dt) : want;
       const stride = a.mcStride;
       f = Math.max(0.15, Math.min(3.8, v / stride));
       const back = Boolean(a.back) || typeof keloMotion !== 'undefined' && Boolean(keloMotion.back);
@@ -247,7 +248,7 @@ function keloMcPose(a, dt, v, cycW, turnW, walking, yawRate) {
         M.t = (M.t || 0) + dt;
         const sd = keloMcFind(S.dist, M.d);
         M.s = Math.max(sd, Math.min(S.lift, M.s + dt * (S.n - 1) / S.dur * 1.5));
-        if (!M.done && (M.s >= S.n - 1.01 || M.d >= S.dist[S.n - 1])) {
+        if (!M.done && (M.s >= S.n - 1.01 || M.d >= S.dist[S.n - 1] || flight)) {
           // hand over to the cycle at the matching phase: his left foot landed a moment ago
           M.done = true;
           // (where in its stance the cycle has that foot as far back as the clip leaves it)

@@ -68,8 +68,11 @@ function profile(L, frames) {
   for (const j of [0, 1]) { const d = [...new Set([...a.keys(), ...b.keys()])].map(k => [k, (a.get(k) || Z)[j], (b.get(k) || Z)[j]]).sort((p, q) => (q[2] - q[1]) - (p[2] - p[1])), row = q => `${q[0]} ${q[1].toFixed(2)}>${q[2].toFixed(2)}`; console.log(j ? '  by themselves, more:' : '  with what they call, more:', d.slice(0, 45).map(row).join(', ')); console.log('    less:', d.slice(-15).reverse().map(row).join(', ')); }
 }
 (async () => {
-  // (a build that broke off leaves the loose scripts and no bundle: it runs, and is slower than what anybody plays)
-  for (const d of [A, B]) if (!require('fs').readdirSync(path.join(d, 'js')).some(f => /^kelo\.[0-9a-f]+\.js$/.test(f))) { console.error('NOT A FINISHED BUILD: ' + d + ' has no js/kelo.<hash>.js'); process.exit(2); }
+  // (a build that broke off leaves the loose scripts and no bundle: it runs, and is slower than what anybody plays. So: one kelo.*.js and one
+  // kelo-la.*.js in each, as many script files in the one as in the other, and the bundles' names on top of every result)
+  const js = [A, B].map(d => require('fs').readdirSync(path.join(d, 'js')).filter(f => f.endsWith('.js'))), own = js.map(l => l.filter(f => /^kelo(-la)?\.[0-9a-f]+\.js$/.test(f)));
+  [A, B].forEach((d, i) => console.log(`${'AB'[i]}: ${path.basename(path.resolve(d))}, ${own[i].join(' ')}, ${js[i].length} script files`));
+  if (own.some(l => l.length !== 2) || js[0].length !== js[1].length) { console.error('NOT TWO FINISHED BUILDS: each needs its two bundles, and both the same number of script files'); process.exit(2); }
   const t0 = Date.now(), at = () => Math.round((Date.now() - t0) / 1000), N = +COPIES;
   // (several browsers of each build: one and the same build takes 1 to 2 % more or less in one browser than in the next)
   const S = await Promise.all(Array.from({ length: N * 2 }, (_, i) => open(i % 2 ? B : A, i % 2 ? process.env.PREB : process.env.PREA).then(async s => { const js = i % 2 ? process.env.INB : process.env.INA; if (js) await s.page.evaluate(js + '; 0'); return s; })));

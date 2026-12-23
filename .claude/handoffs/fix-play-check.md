@@ -1,3 +1,31 @@
+# fix/play-check3 (Play check #4) -> next machine: the farm tools go on and off square (BUG-380, 412, 420; plant lost)
+
+State: no cure in js. js/farm.js and js/farm2.js are the trial's (eightyfourth ae0a7ad merged in). Everything else of this branch is on the trial already. Files: fix-play-check/tools-row/.
+
+**One cause, measured:** farmAtCoupling (js/farm.js) ends with "near enough" (2.2 u, any heading) when farmRoundPath finds no square way. Then the tool jumps to its place, or to the hitch, in one step:
+- set down: tiller 5.6 u 162 deg, mower 6.6 u 132 deg, tedder 5.1 u 90 deg (BUG-420), main 9.5 u 83 deg;
+- hitched: spreader 7.6 u 127 deg, tractor crosswise at (338.8,-52.1) heading -0.64 (trial 54b44a8, Farm #11's save and wire.play.js).
+- "Through the spreader, 2.4 m, 3 s" (BUG-412) NOT reproduced: the solid check of that run lists no contact. Home from cart or spreader he squeezes between the two (8 u apart), 1 to 2 squares touched.
+- PLANT is lost at "returning the implement" (889 s on c9af7a6), same cause.
+
+**Why no square way:** the stage 2 row (dm 78) has 6 m to the packing shed (dm 84) and hay shed (86). It is NOT the ditch, as I first reported. Tools 2.4 m apart. The west passage round the machine shed, between ditch and the farm tractor's bay, jams at (325,-85). The lane before the bins is shut at its east end by the dryer (dm 70 to 79) and its auger. The compact's bay [48, 96.2] is entered from the west only by 2.5 m beside the well.
+
+**Tried (ten returns: tiller, planter, cultivator, digger, airblast, two starts each, tools-row/samp.sh):**
+| Layout | Returns | Whole jobs |
+|---|---|---|
+| C: row dm 75.5 | no jump; 3 not brought back, 4 of 10 also parked | not played |
+| E: also 3.3 m apart (7.6, 10.9, 14.2, 17.4) | no jump; 1 not back, 7 parked | not played |
+| I: E + mower dm 75.5, airblast 76, bay [27, 99] | 10 of 10 back, square, parked | disc, seed true; till, plant, cultivate, dig, spray cannot leave the bay (orchard); feed cattle, mow lost |
+| L: I with mower at 78, bay [27, 97], farm tractor's bay [11.5, 51.4] (row-L.patch) | not sampled | till 688, plant 678, cultivate 631 true; dig, spray lost on the return; disc, seed, mow, feed cattle lost at the start |
+Feed cattle (766 s) and mow (500 s) are true on 3c44fd4 from the same start (fix/farm-work5's all-jobs-list.cjs).
+Also no good: more runs along the lane in farmAtCoupling (tedder then fails), waypoints in farmPark, the coupled tool as an obstacle in farmPathClear (no change).
+
+**Next:** 1. Layout I with the bay at [27, 97] and the mower at 78, farm tractor's bay as on the trial: never played as a whole, my best guess. 2. Then refuse a slant in farmAtCoupling: near enough only within 0.3 u and 10 degrees (coordinator), once every tool has a square way. 3. Cart and spreader: a way in from the north, or a place with room before it. 4. Hay tools: room.js finds no square way for rake, baler, square baler and bale wagon at 0 to 4 m; they need another place. 5. farm-tool-row.test.js is ready for layout I (limits 7.9 m, 3 m, bay 4 m: at [27, 97] the hay shed is 3 m off, adapt).
+Always play the whole jobs (whole2.sh): ten good returns proved nothing for them. The planner's result depends on the load of the machine, so four pages at most.
+
+Other open: keloWalkTime's tightest walks from far away not played; the pan blinked 39 times while cooking on the trial, not on main (fcamHands, Workshop's; also stove and gouge handle), not reported before now.
+
+---
 # fix/play-check2 (Play check #3), from trial/eightythird 11b092a; main compared: e0fcc1d
 
 scripts/play-check.cjs: how to run it is in its first lines; `--site <main checkout>/_site` plays main. The --do scripts are in fix-play-check/. "One run" unless a number is given. #2's table of finds is in the history of this file.

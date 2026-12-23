@@ -694,7 +694,10 @@ const TRIP_PLACES = {
 // boat_lane). shoreZ: the water's edge there; the rest as far from it as they were from the old shore
 const BOAT_LAUNCH = { x: 27, pullOutZ: 11.7, startZ: 19.9, trailerZ: 26.4, waterZ: 30.4, shoreZ: 24.4 };   // (3 u east of where it was: room there for a long straight pull, the trailer out of the lake and off the yard's fence)
 const BOAT_LANDING = [{ x: 32.5, z: 36 }, { x: 32.5, z: 30 }];   // (rowed in: out past the trailer, then nose to the beach on its shallow side)
-const TRIP_RIDE_RANGE = 30; // how far he rides on its own ground before turning back
+const TRIP_RIDE_RANGE = 30; // how far he rides on its own ground before turning back (on snow, and once hauled there)
+// What has wheels takes him across the whole valley: with 30 units (19 m) his bike's place decided whether he got to the mountain at all,
+// from the shore 47 units away "it can't get there" (BUG-347; the e-scooter and the trucks the same). The fuel is worked out from the way
+const TRIP_WHEELS_RANGE = 240;
 const TOW_KINDS = { snowmobile: ['pickup', 'dump truck'], boat: ['pickup', 'dump truck'], excavator: ['dump truck'] };
 const TRIP_VERBS = { snowmobile: 'ride the snowmobile', boat: 'take the boat', excavator: 'take the excavator', bike: 'ride my bike', pickup: 'drive the pickup', 'dump truck': 'drive the dump truck', helicopter: 'fly the helicopter', balloon: 'fly the balloon' };
 
@@ -746,6 +749,10 @@ function vehicleLocationLabel(v) {
       return near ? `near the ${near.building}` : 'out in the valley';
     }
 
+// In a building, or so close that nothing on wheels stands there
+function tripIndoors(x, z) {
+      return Boolean((typeof workshopBuildingAt === 'function' && workshopBuildingAt(x, z, 2.5)) || (typeof townBuildingAt === 'function' && townBuildingAt(x, z, 2.5)));
+    }
 // Plan a trip: which vehicle does which leg, what it needs, and why
 function planTrip(v, to) {
       const key = vehicleKindKey(v.name);
@@ -784,10 +791,10 @@ function planTrip(v, to) {
       const startAt = tripLoadOf(v) || v;
       const start = tripCellAt(cells, startAt.x, startAt.z);
       // The reachable spot closest to where he wants to be, within a fair ride (fuel for there and back)
-      const goalOf = (flood, near = dest, range = Infinity) => {
+      const goalOf = (flood, near = dest, range = Infinity, may = null) => {
         let best = null, bestScore = Infinity;
         cells.forEach((c, k) => {
-          if (!Number.isFinite(flood.dist[k]) || flood.dist[k] > range) return;
+          if (!Number.isFinite(flood.dist[k]) || flood.dist[k] > range || (may && !may(c))) return;
           const score = Math.hypot(c.x - near.x, c.z - near.z) - (key === 'snowmobile' ? Math.min(c.h, 12) * 0.25 : 0);
           if (score < bestScore) { bestScore = score; best = c; }
         });
@@ -796,7 +803,10 @@ function planTrip(v, to) {
       // 1. Can it get there by itself?
       if (key !== 'boat') {
         const own = tripFlood(cells, key, [start]);
-        const goal = goalOf(own, dest, TRIP_RIDE_RANGE);
+        // (on wheels: to open ground, not to a point inside the Workshop, which stands where the slope of the old map was)
+        const wheels = key !== 'snowmobile' && key !== 'excavator', open = c => !tripIndoors(c.x, c.z);
+        if (wheels) { let to = null, d0 = Infinity; cells.forEach(c => { const d = Math.hypot(c.x - dest.x, c.z - dest.z); if (d < d0 && !c.water && open(c)) { d0 = d; to = c; } }); if (to && tripIndoors(dest.x, dest.z)) Object.assign(dest, { x: to.x, z: to.z }); }
+        const goal = goalOf(own, dest, wheels ? TRIP_WHEELS_RANGE : TRIP_RIDE_RANGE, wheels ? open : null);
         const path = goal && tripPathTo(cells, own, goal);
         const len = path ? tripLength(tripSimplify(path)) : 0;
         const startsOnIt = key === 'snowmobile' ? start.snow : !(key === 'bike' && start.snow);
@@ -1400,7 +1410,7 @@ async function takeTrip(name, to = null, why = '', originLabel = 'Taking a Trip'
         return 'cannot';
       }
       if (plan.mode === 'balloon') return typeof flyBalloon === 'function' ? flyBalloon(originLabel) : false;
-      if (plan.mode === 'boat-dock') return goBoating(originLabel);
+      if (plan.mode === 'boat-dock') return goBoating(originLabel, v);
       // The first time, he finds out the hard way that a snowmobile won't go on dry ground
       if (plan.mode === 'haul' && plan.key === 'snowmobile' && !ts.bogged.snowmobile && !tripLoadOf(v) && !plan.learn.includes(v.name) && fuelLeft(v) > 0) {
         await tripBogDown(v, originLabel);
@@ -1481,6 +1491,18 @@ async function runDirectTrip(plan) {
       const trailer = tripLoadOf(v);
       const home = trailer ? null : { x: v.x, z: v.z };
       if (trailer) { await tripStrap(trailer, false); if ((await tripUnload(v, trailer)) === false) return tripStop(`I couldn't get up to the ${plain} on its trailer, so the trip waits.`); }
+      // On wheels he drives as anywhere else, by the roads and round what stands there (js/driving.js). The points of the trip's own grid lead
+      // through walls: he stood 45 s at each he could not get to, ten minutes on the way home from the mountain (BUG-347)
+      if (!trailer && plan.key !== 'snowmobile' && plan.key !== 'excavator') {
+        const to = plan.route[plan.route.length - 1], rotY = v.rotY || 0;
+        // (false is also: stopped a little short, at the town's edge for one; then he has been there all the same and drives home)
+        if ((await driveVehicle(v, to, `Riding the ${plain} ${plan.dest.label}`, { stayIn: true })) === false && Math.hypot(v.x - home.x, v.z - home.z) < 3) return tripStop(`I can't get over to the ${plain} from here, so the trip waits.`);
+        const there = Math.hypot(v.x - to.x, v.z - to.z) < 10;
+        state.speechBubble = there ? `Made it, all on the right ground for the ${plain}.` : `This is as near as the ${plain} goes. Good enough for a look round.`;
+        renderAllUI();
+        await tripSleep(2500);
+        return (await driveVehicle(v, home, `Bringing the ${plain} home`, { rotY, seated: state.riding === v.id })) === false && Math.hypot(v.x - home.x, v.z - home.z) > 12 ? tripStop(`I couldn't get the ${plain} all the way home. I'll fetch it later.`) : true;
+      }
       const back = [...plan.route].reverse();
       if ((await tripDrive(v, plan.route, `Riding the ${plain} ${plan.dest.label}`)) === false) return tripStop(`I can't get over to the ${plain} from here, so the trip waits.`);
       state.speechBubble = plan.key === 'snowmobile' ? 'Woohoo! This is what it was made for.' : `Made it, all on the right ground for the ${plain}.`;

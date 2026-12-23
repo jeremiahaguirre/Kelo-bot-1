@@ -1,0 +1,42 @@
+// In the page, for scripts/hands-check.cjs: every frame how far his body and his hands go, and how far a hand is from what it holds or reaches for. cm of the real world (1.6 u = 1 m).
+(() => {
+  const S = window.__solid = { step: '', real: null }, rows = {}, U = 1.6, W = o => o.getWorldPosition(new THREE.Vector3()), cm = d => d / U * 100;
+  const palm = (h, e) => { const w = W(h); return w.add(w.clone().sub(W(e)).normalize().multiplyScalar(KELO_PALM)); };
+  let was = null, frames = 0;
+  S.gap = (k, d) => { const r = S.row(k); r.n = (r.n || 0) + 1; r.max = Math.max(r.max || 0, d); if (d > 20) r.over = (r.over || 0) + 1; };
+  S.row = k => rows[S.step + ' | ' + k] || (rows[S.step + ' | ' + k] = {});
+  const most = (k, d, at) => { const r = S.row(k); if (d > 20) r.over20 = (r.over20 || 0) + 1; if (!(d <= r.max)) { r.max = d; r.at = at; } };
+  S.frame = () => {
+    frames++; keloGroup.updateWorldMatrix(true, true);
+    const cur = keloClip.cur, drive = cur && cur.A.name === 'drive' ? cur : null, ph = drive ? drive.phase : state.riding ? 'riding' : 'afoot';
+    const now = { p: keloGroup.position.clone(), l: palm(keloLeftHand, keloLeftElbow), r: palm(keloRightHand, keloRightElbow), ride: state.riding, ph };
+    const m = state.riding && vehicleMeshes[state.riding]; now.v = m ? m.position.clone() : null;
+    if (was) {
+      const mv = now.p.clone().sub(was.p), ve = now.v && was.v ? now.v.clone().sub(was.v) : new THREE.Vector3(), u = drive ? +(drive.t / drive.clip.d).toFixed(2) : 0;
+      most('body ' + ph, cm(mv.clone().sub(ve).length()), was.ph + '>' + ph + ' u' + u);
+      for (const s of ['l', 'r']) most('hand ' + s + ' ' + ph, cm(now[s].clone().sub(was[s]).sub(mv).length()), was.ph + '>' + ph + ' u' + u);
+    }
+    if (drive && ph !== 'loop') {
+      const C = ph === 'in' ? keloCabOf(vehicleMeshes[state.riding] || {}) : keloCab.last; if (C && C.grab) {
+        const s = C.door || (C.side > 0 ? 'l' : 'r'), u = ph === 'in' ? C.climbU || 0 : (keloCab.out && keloCab.out.u) || 0, on = Boolean(keloCab.holding);   // (from when his hand has got there until it lets go)
+        const g = C.bar ? (ph === 'in' ? keloCabGrabPoint(C, s, new THREE.Vector3()) : keloCabBarPoint(C.bar[0], C.bar[1], s, new THREE.Vector3())) : C.grab.isVector3 ? C.grab : W(C.grab);
+        // (TENTHS: by tenths of the climb, hand / shoulder to the handle, his height, where along the way)
+        if (g) { const T = S.row('tenths ' + ph), q = Math.min(19, Math.floor(u * 20)), sh = W(s === 'l' ? keloLeftArm : keloRightArm); (T.t = T.t || {})[q * 5] = [cm(now[s].distanceTo(g)), cm(sh.distanceTo(g)), cm(now.p.y - g.y)].map(Math.round).join('/'); }
+        if (g) S.row('held ' + ph).n = (S.row('held ' + ph).n || 0) + (on ? 1 : 0);
+        if (on && g && Number.isFinite(g.x)) S.gap('hand to handle ' + ph, cm(now[s].distanceTo(g)));
+      }
+    }
+    // the fuel nozzle and the cap: his palm on them, how far they go in a frame, and the spout in the filler while it runs
+    const H = typeof fuelHand !== 'undefined' && fuelHand.rig;
+    if (H) {
+      const z = W(H.nozzle); now.z = z; S.since = S.last === H.nozzle.parent ? (S.since || 0) + 1 : 0; S.last = H.nozzle.parent;
+      if (H.nozzle.parent !== H.home) S.gap('nozzle in his hand', cm(now.l.distanceTo(z)));
+      if (fuelHand.cap && fuelHand.cap.position.distanceTo(S.cap || (S.cap = fuelHand.cap.position.clone())) > 1e-4) S.gap('cap in his hand', cm(now.r.distanceTo(W(fuelHand.cap)))); S.cap = fuelHand.cap ? fuelHand.cap.position.clone() : null;
+      if (was && was.z) most('nozzle a frame', cm(z.distanceTo(was.z)), H.nozzle.parent === scene ? 'at the filler' : H.nozzle.parent === keloGroup ? 'carried' : 'at the pump');
+      const p = H.pts; if (p) { const a = H.home.localToWorld(p[p.length - 1].clone()); S.gap('hose end to the nozzle', cm(a.distanceTo(z))); let l = 0; for (let i = 1; i < p.length; i++) l += p[i].distanceTo(p[i - 1]); const r = S.row('hose length'); r.max = Math.max(r.max || 0, cm(l)); }
+    }
+    if (S.more) S.more(now, was, cm); was = now;
+  };
+  const go = window.__clock.go; window.__clock.go = async ms => { const r = await go(ms); S.frame(); return r; };
+  S.report = () => ({ hits: Object.entries(rows).map(([k, r]) => ({ k, ...r })), frames });
+})();

@@ -415,7 +415,7 @@ function cabFrame(now) {
 // code-made cab is built). His hands and feet there are js/kelo-cab.js's.
 function cabGlbInterior(m) {
       const w = m.userData.anchors ? m : (m.children || []).find(c => c.userData && c.userData.anchors);
-      return Boolean(w && w.userData.anchors && w.userData.anchors.hpoint);
+      return Boolean(w && w.userData.anchors && w.userData.anchors.hpoint && !w.userData.cabDrawn);   // (cabDrawn: marks on a cab drawn in code, js/heavymodels.js hvCabMarks: its wheel and dash stay)
     }
 
 function cabUpdate(m, v, cab, riding, dt, now) {

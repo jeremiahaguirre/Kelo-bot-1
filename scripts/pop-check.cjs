@@ -5,8 +5,9 @@ const fs = require('fs'), path = require('path'), Module = require('module');
 const file = path.join(__dirname, 'solid-check.cjs'), src = fs.readFileSync(file, 'utf8');
 if (!src.includes("'solid-page.js'")) throw new Error('solid-check.cjs has changed: no solid-page.js in it');
 const m = new Module(file, module); m.filename = file; m.paths = Module._nodeModulePaths(__dirname);
-m._compile(src.replace("'solid-page.js'", "'pop-page.js'"), file);
-const { run } = m.exports, PARTS = require('./solid-parts.cjs'), { serve } = require('./perf-lib.cjs'), { chromium } = require('playwright');
+// (solid-page-out.js belongs to solid-page.js: with this page's side it stopped every part at once; and the parts are solid-check.cjs's own list)
+m._compile(src.replace("'solid-page.js'", "'pop-page.js'").replace("page.evaluate(fs.readFileSync(path.join(__dirname, 'solid-page-out.js'), 'utf8'))", '0') + '\nmodule.exports.PARTS = PARTS;', file);
+const { run } = m.exports, PARTS = m.exports.PARTS, { serve } = require('./perf-lib.cjs'), { chromium } = require('playwright');
 // More parts of its own: every machine's job a few at a time, and free will for ten game minutes with other dice each time
 const { job, KEYS } = { job: PARTS.jobs1.play, KEYS: ['sla', 'fdm', 'pcbmill', 'laser', 'garage', 'plasma', 'migtig', 'glassstudio', 'woodshop', 'woodturning', 'haasvs1', 'altmill', 'mjf', 'edm', 'polyjet', 'ded'] };
 KEYS.forEach(k => { PARTS['job-' + k] = { play: job, arg: { jobs: [k] }, extra: true }; });

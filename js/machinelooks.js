@@ -210,7 +210,7 @@ const ML_FAR = 15, ML_FAR_LEAST = 0.05, ML_PALETTE = { n: 16, mat: null, at: new
 function mlPaletteMat() {
       const P = ML_PALETTE; if (P.mat) return P.mat;
       const tex = () => { const t = new THREE.DataTexture(new Uint8Array(P.n * P.n * 4).fill(255), P.n, P.n); t.magFilter = t.minFilter = THREE.NearestFilter; return t; };
-      P.color = tex(); P.color.colorSpace = THREE.SRGBColorSpace; P.shine = tex();
+      P.color = tex(); P.color.colorSpace = THREE.ColorManagement.enabled ? THREE.SRGBColorSpace : THREE.NoColorSpace; P.shine = tex();
       P.mat = new THREE.MeshStandardMaterial({ map: P.color, roughnessMap: P.shine, metalnessMap: P.shine, roughness: 1, metalness: 1, name: 'machine far' });
       Object.assign(P.mat.userData, { keepMap: true, shared: true });
       return P.mat;
@@ -218,7 +218,7 @@ function mlPaletteMat() {
 // Where a material's colour, roughness and metalness stand in the picture; null: it is full (the shape keeps the material itself)
 function mlPaletteAt(m) {
       if (m.side !== THREE.FrontSide || m.vertexColors || (m.map && !m.userData.surfaceKey)) return null;
-      const P = ML_PALETTE, c = m.color.getHex(THREE.SRGBColorSpace), v = [m.roughness, m.metalness].map(x => Math.round(Math.min(1, Math.max(0, x)) * 255)), k = c + '|' + v;
+      const P = ML_PALETTE, c = m.color.getHex(), v = [m.roughness, m.metalness].map(x => Math.round(Math.min(1, Math.max(0, x)) * 255)), k = c + '|' + v;
       if (!P.at.has(k)) {
         const i = P.at.size; if (i >= P.n * P.n) return null;
         mlPaletteMat();

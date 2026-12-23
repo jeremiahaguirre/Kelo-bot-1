@@ -1002,13 +1002,13 @@ async function tripExitVehicle(v) {
     }
 
 // Backing up in a straight line, facing the way it already faces
-async function tripReverse(v, to, speed = 1.3) {
+async function tripReverse(v, to, speed = 1.3, own = []) {   // (own: what it backs out of, the pallet it has just set down)
       const rot = state.botRotY, from = { ...state.botPos };
       // Timed by the clock, not by steps, so a slow computer doesn't make it crawl
       const len = Math.hypot(to.x - from.x, to.z - from.z), ms = Math.max(300, len / Math.abs(speed) * 1000);
       const at = t => { const p = Math.min(1, t / ms); return { x: from.x + (to.x - from.x) * p, z: from.z + (to.z - from.z) * p, rotY: rot - Math.PI / 2 }; };
       // (it waits while something is in its way, js/vehiclesolid.js; false when that does not go away)
-      const ran = typeof vsClock === 'function' ? vsClock(v, at, typeof lsClockOpts === 'function' ? await lsClockOpts(v) : undefined) : keloClock();
+      const ran = typeof vsClock === 'function' ? vsClock(v, at, typeof lsClockOpts === 'function' ? await lsClockOpts(v, own) : undefined) : keloClock();
       let ok = true;
       for (;;) {
         if (ran.over && ran.over()) { ok = false; break; }

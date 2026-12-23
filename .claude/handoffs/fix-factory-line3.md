@@ -1,5 +1,5 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
-Branch fix/factory-line3, Electronics floor #9 (after #8). trial/eightieth 190e282d and fix/item-models11 cbee879 (Item models #14's unfinished BUG-244 work, js/realplaces.js) are merged in, so its checks cover both. No PR, no AI attribution.
+Branch fix/factory-line3, Electronics floor #9 (after #8). trial/eightysecond and fix/item-models11 cbee879 (Item models #14's unfinished BUG-244 work, js/realplaces.js) are merged in, so its checks cover both. No PR, no AI attribution.
 
 ## Part A, what is in it and what was seen
 - Real factory line on floor 2 (layout A), BUG-203 (pallet at the shelf's height), BUG-238 (a reload no longer does a step twice), the board and the front panel no longer vanish from the bench, the laser's cut is a thin line: see the commits up to cb2d296.
@@ -13,7 +13,7 @@ Branch fix/factory-line3, Electronics floor #9 (after #8). trial/eightieth 190e2
 - liftPartsTrip is held busy (js/holds.js); a forklift stopped on its way home from the lift (js/liftpallets.js liftPalletHome) stays where it is, the empty pallet on its forks if it is not down yet. The stop itself was not played live.
 - Frame time, floor 2, processor only, scripts/perf-same.cjs, three browsers of each build, against trial/seventysixth: High seat 1 2.3 % slower, seat 2 1.5 % faster, seat 3 2.0 % slower, seat 4 1.8 % slower; Low seat 1 1.9 % faster, seat 2 level, seat 3 0.4 % faster, seat 4 0.6 % faster. The trial against itself (High) read 2.1, 3.6, 0.3 and 0.8 % slower. Same or fewer draws, 3 to 5 % more triangles; the graphics card is not measured. The older perf-seats-abba.cjs swings by up to 15 %: do not use it for a 3 % limit.
 
-- The forklift's way home from the lift broke with the new road planner (trial/seventysixth on): flRoadPoses dropped the way's first bend and cut the Workshop's corner. Every bend is kept now (js/forklift.js, BUG-276; the cure alone on trial/eightieth is commits b88832cf and 25c8bdab, merged in here; with the first alone the truck facing away still stayed outside); 16 of 16 starts have a way, live the empty pallet stands in bay 1 and the truck at its charger. Test in tests/lift-pallets.test.js.
+- BUG-276, the forklift's way home, four causes, cured in b88832cf, 25c8bdab, 8cedd0cb and 1c6a337f (joinable without the line): the route's first bend was dropped; facing away it got a turning spot and took that for no road; the circles for Kelo's walk counted as walls for the truck; where the road route has no room to swing it uses its own planner (js/liftpallets.js); and after a Post Office crate the reverse knows that crate. Tests in tests/lift-pallets.test.js; scripts/solid-parts-lifts.cjs counts a job done only with the truck on its charger. l14 (mega lighthouse) belongs to Forklift #8.
 - Open, on 86ebcde too: he moves 0.71 m in one frame (50 to 70 ms) at "The pallet is empty: down with it" (scripts/live-lift-pallet.cjs LEFT=2), cause not looked for.
 
 ## Close pictures of the six line machines (.claude/handoffs/factory-line-views/, four views each), flaws seen, not cured

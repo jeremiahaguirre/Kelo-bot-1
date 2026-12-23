@@ -277,7 +277,9 @@ async function liftPalletHome(site, v) {
       const here = { ...local(mesh.position), ry: mesh.rotation.y }, start = flSnap(here, flHeading(here.ry) * Math.PI / 2);
       const door = flSnap(local(workshopAssemblyBay(1).outside), Math.PI / 2), end = flSnap(local(C), flHeading(C.rotY) * Math.PI / 2), w = q => ({ x: S.x + flAxle(q).x, z: S.z + flAxle(q).z });
       tripMood(on ? 'Forklift: round to the hangar door with the empty pallet' : 'Forklift: round to the hangar door, empty');
-      const road = flRoadPoses(v, start, w(start), w(door), flAxle(door), Math.PI / 2, q => forkliftWorldHit(q, world, on), world);
+      let road = flRoadPoses(v, start, w(start), w(door), flAxle(door), Math.PI / 2, q => forkliftWorldHit(q, world, on), world);
+      // (the road planner knows it by its width only and may bend where it has no room to swing: then its own planner, square by square)
+      if (road.fail) { const leg = await forkliftLeg(site, start, door, [], on, q => forkliftWorldHit(q, world, on)); if (!leg.fail) road = leg; else console.warn('forklift home from the lift, its own way:', leg.fail); }
       const at = road.fail ? null : flSnap(road.poses[road.poses.length - 1], Math.PI / 2);
       const put = at && on ? await liftEmptyLegs(site, at, end, base, flSiteHit(base, world, true)) : null;
       const leg = !at ? { fail: road.fail } : put || await forkliftLeg(site, at, end, [], false, flSiteHit(base, world, false));

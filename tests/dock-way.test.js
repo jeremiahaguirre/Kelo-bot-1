@@ -73,7 +73,7 @@ describe('trips on wheels (BUG-347)', () => {
     assert.deepEqual(r, [false, false, true, true, false, false]);
   });
   it('the bike gets to the mountain from the shore as from the yard; so does the e-scooter', () => {
-    const r = JSON.parse(run(`(() => { const out = [], sl = snowLies; snowLies = () => false; state.knowHow = state.knowHow || {}; for (const name of ['A mountain bike', 'Stand-up electric scooter']) for (const [x, z] of [[24.8, -29.8], [10.3, 9.8]]) { const p = planTrip({ id: 'v', name, x, z, rotY: 0, charge: 100 }, 'mountain'); out.push([p.ok, p.mode, p.why, Math.round(p.length || 0)]); } snowLies = sl; return JSON.stringify(out); })()`));
+    const r = JSON.parse(run(`(() => { const out = [], sl = snowLies; currentSeason = () => 'Summer'; snowLies = () => false; state.knowHow = state.knowHow || {}; for (const name of ['A mountain bike', 'Stand-up electric scooter']) for (const [x, z] of [[24.8, -29.8], [10.3, 9.8]]) { const p = planTrip({ id: 'v', name, x, z, rotY: 0, charge: 100 }, 'mountain'); out.push([p.ok, p.mode, p.why, Math.round(p.length || 0)]); } snowLies = sl; return JSON.stringify(out); })()`));
     for (const [ok, mode, why, len] of r) { assert.ok(ok, why); assert.equal(mode, 'direct'); assert.ok(len > 4); }
   });
 });

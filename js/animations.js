@@ -322,7 +322,7 @@ const KELO_STEP_LEAP = KELO_STEP_UP.map(n => (/Arm|Elbow/.test(n) ? [0.25, 8] : 
 // The most his arms (rad/s) and back turn while he works standing inside: about 3 m/s at the hand (BUG-162)
 const KELO_CALM_TOP = { lArmX: 3.4, rArmX: 3.4, lElbowX: 3.4, rElbowX: 3.4, bodyX: 1.5 };
 // An arm folded in front of him, his hand on his belly (his left's own numbers; mirrored for his right). Any tighter and his forearm is inside him
-const KELO_FOLD = { ArmX: -0.2, ArmY: 0.7, ArmZ: -0.08, ElbowX: -2.2 }, KELO_FOLD_BACK = 1.3, KELO_FOLD_SIDES = [['l', 1], ['r', -1]];
+const KELO_FOLD = { ArmX: -0.2, ArmY: 0.7, ArmZ: -0.08, ElbowX: -2.2 }, KELO_FOLD_BACK = 0.8, KELO_FOLD_SIDES = [['l', 1], ['r', -1]];
 // (broad skins hold them further out, or a forearm goes up to 8 cm into the chest; measured for each with scripts/arm-body.cjs)
 const KELO_FOLD_BROAD = { ArmX: -0.4, ArmY: -0.1, ArmZ: -0.02, ElbowX: 0.2 };
 const KELO_FOLD_SKIN = { copper_foundry: 1.5, explorer: 1, marshmallow: 1, kitbot: 1, titanium_pro: 1, aegis: 0.7, ember: 0.7, cobalt_racer: 0.6, clockwork: 0.6, spark: 0.6, cyber_synth: 0.6, nebula_violet: 0.6 };
@@ -619,7 +619,7 @@ function finishKeloPose(t) {
       const near = onFeet && !swimming && !skating && !holding && (walking || shuffle > 0.05) && typeof solidArmRoom === 'function' ? solidArmRoom(v) : null;
       const broad = (typeof keloSkinBuilt !== 'undefined' && keloSkinBuilt && KELO_FOLD_SKIN[keloSkinBuilt.skin]) || 0;
       for (const [n, s] of KELO_FOLD_SIDES) {
-        const F = keloSpringTo(a[n + 'Fold'] || 0, a[n + 'FoldV'] || 0, near ? near[n] : 0, near && near[n] ? 11 : 8, dt), w = a[n + 'Fold'] = Math.max(0, F.x); a[n + 'FoldV'] = F.v;
+        const F = keloSpringTo(a[n + 'Fold'] || 0, a[n + 'FoldV'] || 0, near ? near[n] : 0, near && near[n] ? 8.5 : 8, dt), w = a[n + 'Fold'] = Math.max(0, F.x); a[n + 'FoldV'] = F.v;
         if (w < 0.004) continue;
         const swing = (out[n + 'ArmX'] || 0) * 0.15;   // (a little of the step stays in it)
         // (half way the elbow is drawn back: bending with the upper arm still, his hand swung a forearm's length out in front, into the bench)

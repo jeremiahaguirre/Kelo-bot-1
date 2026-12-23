@@ -2668,7 +2668,13 @@ function pathOffGrid(p) {
       return p.x < PATH_MIN_X + 0.5 || p.x > PATH_MAX_X - 0.5 || p.z < PATH_MIN_Z + 0.5 || p.z > PATH_MAX_Z - 0.5;
     }
 function pathGridEdge(p) {
-      return { x: Math.max(PATH_MIN_X + 0.6, Math.min(PATH_MAX_X - 0.6, p.x)), z: Math.max(PATH_MIN_Z + 0.6, Math.min(PATH_MAX_Z - 0.6, p.z)) };
+      const e = { x: Math.max(PATH_MIN_X + 0.6, Math.min(PATH_MAX_X - 0.6, p.x)), z: Math.max(PATH_MIN_Z + 0.6, Math.min(PATH_MAX_Z - 0.6, p.z)) };
+      // (in a fence there: along the edge to the nearest open spot. Level with the north yard's fence every walk to beyond it gave up)
+      if (pointBlocked(e.x, e.z, p)) for (let d = PATH_CELL; d < 9; d += PATH_CELL) for (const s of [-1, 1]) {
+        const q = e.x !== p.x ? { x: e.x, z: e.z + s * d } : { x: e.x + s * d, z: e.z };
+        if (!pathOffGrid(q) && !pointBlocked(q.x, q.z, p)) return q;
+      }
+      return e;
     }
 // Paths only see obstacles, not the ground's slope, so between the valley and the land over the range
 // (the Workshop's north yard, the runway field) they go by the pass: up the east road behind the

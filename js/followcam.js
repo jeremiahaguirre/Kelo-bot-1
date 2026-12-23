@@ -240,8 +240,7 @@ function fcamGeo(g) {
 }
 // This frame's meshes: { o, solid, box (world), inv (world to its own) }
 let fcamNear = [];
-function fcamLook(list) {
-  fcamNear = [];
+function fcamLook(list, near = fcamNear = []) {
   for (const o of list) {
     let c = fcamMeshes.get(o);
     const e = o.matrixWorld.elements, many = o.isInstancedMesh || o.isBatchedMesh;
@@ -261,7 +260,7 @@ function fcamLook(list) {
       fcamMeshes.set(o, c);
     }
     c.solid = fcamSolid(o);
-    fcamNear.push(c);
+    near.push(c);
   }
 }
 // Does the line o + t d, t0 <= t <= t1, meet the box at B[k..k+5]?
@@ -885,6 +884,40 @@ function fcamHands() {
   });
   return out;
 }
+// What stands right before the lens fades too, between it and him or not: on the way round behind him it passed the welding bay's crane post a hand's
+// breadth off, and for three pictures there was nothing but its dark side (BUG-332). A look over the whole picture, from where the lens is and from
+// where it will be in a moment: a thing that is met FCAM_CLOSE near by enough of it. Never a wall, a deck or a house's shell: through those one saw outside.
+const FCAM_CLOSE = 1.5, FCAM_CLOSE_COLS = 9, FCAM_CLOSE_ROWS = [-0.8, 0, 0.8], FCAM_CLOSE_HITS = 3;
+const fcamCloseD = { x: 0, y: 0, z: 0 };
+// (and what he carries: it is on him, so not among the things round him; a board over his shoulder reaches back to the lens)
+const fcamHeld = [];
+function fcamCarried() {
+  fcamHeld.length = 0;
+  const o = typeof carriedObject !== 'undefined' ? carriedObject : null;
+  if (!o || !o.parent) return fcamHeld;
+  const list = []; o.traverseVisible(m => { if (m.isMesh && !m.isSkinnedMesh && m.geometry && m.geometry.attributes.position && m.material) list.push(m); });
+  if (list.length && list.length < 40) fcamLook(list, fcamHeld);
+  return fcamHeld;
+}
+function fcamShell(b) { const x = b[3] - b[0], z = b[5] - b[2], long = Math.max(x, z), thin = Math.min(x, z); return long > 12 || (long > 4 && thin < 0.7) || (long > 4 && b[4] - b[1] < 0.5); }
+function fcamCloseBy(P, at, out) {
+  let fx = at.x - P.x, fy = at.y - P.y, fz = at.z - P.z; const L = Math.hypot(fx, fy, fz), h = Math.hypot(fx, fz);
+  if (h < 1e-3) return;
+  const R = FCAM_CLOSE, near = fcamNear.concat(fcamHeld).filter(c => c.box[0] < P.x + R && c.box[3] > P.x - R && c.box[1] < P.y + R && c.box[4] > P.y - R && c.box[2] < P.z + R && c.box[5] > P.z - R && !fcamShell(c.box));
+  if (!near.length) return;
+  const rx = -fz / h, rz = fx / h; fx /= L; fy /= L; fz /= L;
+  const ux = -rz * fy, uy = rz * fx - rx * fz, uz = rx * fy, th = Math.tan(camera.fov * Math.PI / 360), tw = th * camera.aspect * 1.1, D = fcamCloseD;
+  for (const c of near) {
+    let n = 0;
+    for (let i = 0; i < FCAM_CLOSE_COLS; i++) for (const r of FCAM_CLOSE_ROWS) {
+      const a = (i / (FCAM_CLOSE_COLS - 1) * 2 - 1) * tw, b = r * th, l = Math.hypot(1, a, b);
+      D.x = (fx + rx * a + ux * b) / l; D.y = (fy + uy * b) / l; D.z = (fz + rz * a + uz * b) / l;
+      if (fcamMeshHit(c, P, D, 0, R) < Infinity) n++;
+    }
+    if (n >= FCAM_CLOSE_HITS) out.add(c);
+  }
+}
+const fcamCloseSet = new Set();
 function fcamFadeStep(T, dt) {
   const now = performance.now();
   for (const [o, until] of fcamOpened) if (now > until || !fcamFades.has(o)) fcamOpened.delete(o);
@@ -894,6 +927,9 @@ function fcamFadeStep(T, dt) {
     // (and where both will be a moment from now: what is about to come between is faded by the time it does)
     const lead = p => (W && gone < 0.5 ? { x: V.p.x + (V.p.x - W.p.x) / gone * 0.3 * p, y: V.p.y, z: V.p.z + (V.p.z - W.p.z) / gone * 0.3 * p, tx: T.x + (T.x - W.t.x) / gone * 0.3 * p, tz: T.z + (T.z - W.t.z) / gone * 0.3 * p } : { x: V.p.x, y: V.p.y, z: V.p.z, tx: T.x, tz: T.z });
     let begun = 0;
+    const close = fcamCloseSet, soon = lead(1); close.clear(); fcamCarried();
+    fcamCloseBy(V.p, fcamPivot, close); fcamCloseBy(soon, { x: soon.tx, y: fcamPivot.y, z: soon.tz }, close);
+    for (const c of close) { const f = fcamFades.get(c.o); if (f) f.hold = FCAM_FADE_HOLD_S; else if (c.solid && begun < 2 && fcamFadeable(c.o)) { begun++; fcamFadeStart(c.o); } }
     V.fadeWas = { at: now, p: { ...V.p }, t: { x: T.x, z: T.z } };
     for (const [dy, near, ahead, hand] of [[0.35, 0.7, 0], [-0.3, 0.7, 0], [-1.1, 0.8, 0], [0.35, 0.7, 1], [-0.3, 0.7, 1], ...fcamHands()]) {
       const P = lead(ahead); if (hand) { P.tx = hand.x; P.tz = hand.z; }

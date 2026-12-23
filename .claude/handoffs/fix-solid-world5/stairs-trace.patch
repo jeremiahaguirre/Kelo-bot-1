@@ -1,0 +1,16 @@
+--- scripts/solid-parts.cjs	2026-12-23 10:30:02.496167564 +0000
++++ /tmp/claude-0/s/200940997134/scratchpad/parts-trace.cjs	2026-12-23 10:30:02.495213293 +0000
+@@ -29,8 +29,11 @@
+ const stairs = async ({ step, arg, wait }) => {
+   buildWorkshop3D(); const on = f => Object.values(WORKSHOP_MACHINES).filter(d => d.at && (d.building || 'shop') === arg.building && (d.floor || 1) === f).map(d => d.key)[0];
+   if (arg.building === 'shop') { const o = siteToWorld(workshopSite(), workshopSite().outside.x, workshopSite().outside.z, 0); state.botPos = { x: o.x, z: o.z }; state.targetPos = { ...state.botPos }; }
+-  const stops = [0, 1, 0, 1, 0, 1].map(i => arg.floors[i]).map(f => ({ key: on(f), floor: f, act: async () => { window.__solid.step = 'from floor ' + f; await wait(600); return true; } }));
+-  await step('up and down ' + arg.floors, async () => { const r = await goIntoWorkshop({ title: 'The stairs', stops }), n = Array.isArray(r) ? r.filter(q => q === true).length : 0; return n === stops.length ? 'all ' + n : 'NOT REACHED: ' + n; }, 900000);
++  const stops = [0, 1, 0].map(i => arg.floors[i]).map(f => ({ key: on(f), floor: f, act: async () => { window.__solid.step = 'from floor ' + f; await wait(600); return true; } }));
++  const S = window.__solid, f0 = S.frame, tr = []; let ly = 0, items = [], n = 0;
++  S.frame = ms => { f0(ms); const P = keloGroup.position, up = P.y - ly; ly = P.y; if (!(indoorTrip.active && indoorTrip.path) || Math.abs(up) > 0.5) return; if (n++ % 6 === 0) items = S.gather(P.x, P.z, 1.2); if (Math.abs(up) < 0.002) return;
++    const b = S.body(), yaw = keloGroup.rotation.y; b.forEach(([w, p, q, r], i) => { if (w === 'trunk') return; let d = 0; for (const it of items) if (S.shown(it.o)) d = Math.max(d, S.depth(it, p, q, r)); if (d > 0.05) { const L = v => [((v.x - P.x) * Math.sin(yaw) + (v.z - P.z) * Math.cos(yaw)).toFixed(2), (v.y - P.y).toFixed(2)].join('/'), sd = p.distanceTo(b[1][1]) < 0.01 || (b[3] && p.distanceTo(b[3][1]) < 0.01) ? 'L' : 'R', F = keloIK[sd], g = a => a && a.toFixed(2), ph = keloAnim.ikPhase; tr.push([up > 0 ? 'up' : 'dn', w, i, L(p), L(q), 'd' + d.toFixed(2), 'L' + (keloIK.L.planted ? 'p' : 's'), 'R' + (keloIK.R.planted ? 'p' : 's'), ph ? g(ph.uL) + ',' + g(ph.uR) + ',' + g(ph.sf) : '-', 'v' + g(keloAnim.speed || 0), 'drop' + g(keloIK.drop), 'at', g(P.x), g(P.y), g(P.z), 'yaw' + g(yaw), 'floor' + g(indoorTrip.pos.y), 'land' + g(F.landY), 'lift' + g(F.liftY), 'ly' + g(F.ly), 'path', JSON.stringify(indoorTrip.path.slice(0, 3).map(q => [g(q.x), g(q.y), g(q.z)]))].join(' ')); } }); };
++  await step('up and down ' + arg.floors, async () => { const r = await goIntoWorkshop({ title: 'The stairs', stops }), n = Array.isArray(r) ? r.filter(q => q === true).length : 0; return tr.length + ' ' + tr.join('|'); }, 900000);
+ };
+ const job = async ({ step, arg, own }) => {
+   buildWorkshop3D(); state.placesNoticed = Object.assign(state.placesNoticed || {}, { workshop: Date.now(), plant: Date.now() });

@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 10:38 UTC: BUG-323 (white glare on window panes; 2d048f78 in trial/eightythird) ACCEPTED: pairs of every Workshop and north floor by day and at 22 h, his house, LA shop, greenhouse, pickup, lake, High and Low, looked at by Machine looks #6; the coordinator looked at the High sheet: only the white stars go, a few lamp streaks get softer. Not looked at: cab glass from the driver's seat, Medium. Shown to Jeremiah (one pair of the welding studio). The update no longer waits for this.
+
 - 2026-12-23 10:36 UTC: airplane: take-off clip SHOWN TO JEREMIAH (fix/airplane-trailer2, not live): grass strip 800 x 150 m by the north yard, tail up first, 50 m of roll, real 58 km/h, lands on the same strip; from the Workshop along the shore, 38 m of roll. Still to come: a propeller that blurs, whole trips' times on the merged trial (needs BUG-330's cure), READY.
 
 - 2026-12-23 10:34 UTC: the first welding clips (fix/weld-look, .claude/handoffs/fix-weld-look/) looked at picture by picture and NOT yet shown to Jeremiah: gloves, hood and its swing are good; BUG-332 (black pictures in Follow, blocks the update) and BUG-333 (weak arc, he looks at it too late, open hand, dark bay by day) first.

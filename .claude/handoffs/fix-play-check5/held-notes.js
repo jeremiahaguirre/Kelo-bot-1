@@ -1,0 +1,1 @@
+(()=>{const L=window.__log=[],C=window.__clock,t0=C.now,o=drvNote;window.__at=null;drvNote=function(k,d){if(/held/.test(k)){if(d.at)window.__at=d.at;if(L.length<30)L.push('## '+((C.now-t0)/1000).toFixed(1)+' '+k+' '+JSON.stringify(d)+' at '+state.botPos.x.toFixed(2)+','+state.botPos.z.toFixed(2))}return o.apply(this,arguments)}})()

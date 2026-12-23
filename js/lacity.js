@@ -1047,7 +1047,8 @@ function laBuildStreetFurniture(W) {
       const sight = ['sunsetThreads', 'brightByte', 'casaLuz', 'starLane'].map(k => laLot(k)).filter(Boolean);
       const clearSight = (x, z) => !sight.some(l => Math.abs(x - l.cx) < laM(8) && z > l.z1 && z < l.z1 + laM(35));
       // (none before a shop's door: a bench there stands 5 to the side of it. Bright Byte's had its litter bin right in the way in)
-      const beside = (x, z) => { const l = sight.find(q => Math.abs(x - q.cx) < 5 && z > q.z1 && z < q.z1 + laM(35)); return l ? l.cx + (x < l.cx ? -5 : 5) : x; };
+      const mo = laLot('motors'), cars = mo && { x: mo.x0 + 46, z: mo.z0 };
+      const beside = (x, z) => { const l = sight.find(q => Math.abs(x - q.cx) < 5 && z > q.z1 && z < q.z1 + laM(35)), d = l ? l.cx : cars && Math.abs(x - cars.x) < 5 && Math.abs(z - cars.z) < 5 ? cars.x : null; return d === null ? x : d + (x < d ? -5 : 5); };
       // (on the outer edge of the sidewalk, away from the line people walk)
       hs.forEach(s => [-1, 1].forEach(sd => {
         for (let x = s.a + 9; x < s.b - 4; x += laM(24)) { const z = s.z + sd * (H + SW - 0.6), at = beside(x, z); if (clear(at, z)) spots.push({ x: at, z, r: sd > 0 ? 0 : Math.PI }); }

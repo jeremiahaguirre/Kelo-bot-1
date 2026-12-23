@@ -1808,7 +1808,7 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       // (point by point along a planned forward route, taking the next point once within 8 units (the last within
       // 1.5); false if it stopped short of one)
       const articFollowPts = async pts => {
-        if (pts.length && typeof drvState !== 'undefined') drvState.articFollow = true;
+        if (pts.length && typeof drvState !== 'undefined') { drvState.articFollow = true; drvState.articWay = v.kind === 'lowloader' && typeof articDense === 'function' ? articDense(pts) : null; }
         try { for (const wp of pts) {
           state.targetPos = { x: wp.x, z: wp.z };
           let best = Infinity, bestAt = driveGameMs();
@@ -1820,7 +1820,7 @@ async function driveVehicleRun(v, target, label, opts = {}) {
             await new Promise(r => setTimeout(r, 100));
           }
           if (state.riding !== v.id || Math.hypot(wp.x - state.botPos.x, wp.z - state.botPos.z) >= (wp.last ? 1.5 : 8)) return false;
-        } } finally { if (typeof drvState !== 'undefined') drvState.articFollow = false; }
+        } } finally { if (typeof drvState !== 'undefined') { drvState.articFollow = false; drvState.articWay = null; } }
         return true;
       };
       // (its turning circle as it is now: wider with the trailer's telescope out, js/lowloader.js LL_ARTIC.sized)

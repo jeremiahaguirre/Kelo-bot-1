@@ -279,7 +279,7 @@ function farmImplSetDown(key) {
 // Coupled: the last bit it is off the pin it is drawn up to the machine, not set there at once
 function farmImplJoin(key) {
       const m = farmImplMeshes[key];
-      farmImplState.join = m ? { key, x: m.position.x, z: m.position.z, r: m.rotation.y, at: Date.now() } : null;
+      farmImplState.join = m ? { key, x: m.position.x, z: m.position.z, r: m.rotation.y, at: keloClock() } : null;
       if (farmState().implAt) delete farmState().implAt[key];
     }
 async function farmImplJoined() { for (let i = 0; i < 40 && farmImplState.join; i++) await new Promise(r => setTimeout(r, 100)); }
@@ -381,7 +381,7 @@ function farmImplFrame(now) {
         vm.updateMatrixWorld(true);
         const p = anchor.getWorldPosition(new THREE.Vector3());
         const yaw = vm.rotation.y;
-        const J = farmImplState.join && farmImplState.join.key === key ? farmImplState.join : null, t = J ? Math.min(1, (Date.now() - J.at) / 1500) : 1, k = t * t * (3 - 2 * t);
+        const J = farmImplState.join && farmImplState.join.key === key ? farmImplState.join : null, t = J ? Math.min(1, J.at() / 1500) : 1, k = t * t * (3 - 2 * t);
         if (J) { p.x = J.x + (p.x - J.x) * k; p.z = J.z + (p.z - J.z) * k; if (t >= 1) farmImplState.join = null; }
         m.position.set(p.x, getAnalyticalGroundHeight(p.x, p.z), p.z);
         m.rotation.set(0, J ? J.r + manWrap(yaw - J.r) * k : yaw, 0);

@@ -364,8 +364,6 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-250 [read, Workshop #23] The north building's model and both jib cranes without the colour cure of BUG-225. Owner: Workshop #24, fix/workshop-truck2. FIXED there.
 - [ ] BUG-252 [seen live, Solid world #2] The busy watchdog took fishing for stuck after 45 s: he walked off and caught his fish at the NetNode. Owner: Workshop #24, fix/workshop-truck2. FIXED there, for every activity (js/holds.js).
 - [ ] LOOK-1 to 4 [Jeremiah's list of graphics methods, 2026-12-22; docs/GRAPHICS-METHODS.md; after BUG-230 to 233, no owner yet] 1 smoother leaves (alpha to coverage, Medium and High); 2 soft edges on smoke and dust; 3 one drawn light beam as a trial at the glass furnace; 4 a true wall mirror, only if he wants one. Each with before and after pictures and frame time on three levels.
-- [ ] BUG-243 [live, Driving #27, only on fix/driving-hands2 f01c5426] js/rigplan.js:276 uses `deeper`, which does not exist there: page error on some wrecker and mixer drives; the full gates did not find it. Owner: Driving #27. f01c5426 goes into no trial before.
-- [ ] BUG-234 [seen, Skins B #1, on fix/skins and fix/skins-b only] skinlib bury() leaves a fully buried object in the file ("o.017"), and keloSkinPutOn then throws (js/kelo-model.js:348). Owner: Skins #5.
 
 **On branches, not on main (fix before their merge)**
 - [x] BUG-107 (on main 2026-12-22) [live, fix/garage-yard] The engine job refuses at once, "couldn't get into the Workshop just now" (last 2 of 2 runs, cause not found). Owner: Workshop #14. The live check's own fault, engine job runs to the end; fix/garage-yard bdb0ba4b.

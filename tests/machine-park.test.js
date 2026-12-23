@@ -28,6 +28,12 @@ describe('the Machine Park', () => {
     for (const v of J(ctx, 'state.vehicles.map(v => ({ kind: v.kind, x: v.x, z: v.z }))')) if (own[v.kind]) assert.deepEqual([v.x, v.z], [own[v.kind], -161], v.kind);
     for (const g of gaps(ctx)) assert.ok(g.gap >= 2.3, `${g.who}: ${g.gap}`);
   });
+  it('gives every vehicle an id of its own, however fast they come', () => {
+    const ctx = park();
+    runInCtx(ctx, `{ const n = Date.now(); Date.now = () => n; const L = [0.5, 0.5, 0.5, 0.7]; Math.random = () => (L.length ? L.shift() : 0.9); }`);
+    runInCtx(ctx, `registerVehicle(${JSON.stringify(NAMES[0])}); registerVehicle(${JSON.stringify(NAMES[1])});`);
+    assert.equal(new Set(J(ctx, 'state.vehicles.map(v => v.id)')).size, 2);
+  });
   it('an old save: every machine on the old places comes to its new one, once, and none stands in another', () => {
     for (const turn of [0, 3, 5]) {
       const ctx = park();

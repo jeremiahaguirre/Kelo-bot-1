@@ -234,7 +234,9 @@ function registerVehicle(name) {
       const rotY = slot[2] !== undefined ? slot[2] : (type.mode === 'water' ? BOAT_ROT_Y : 0);
       // New vehicles arrive with a little fuel, enough to get to the pump, as from a dealer (BUG-297; aircraft and the
       // balloon empty: js/knowhow.js); electric scooters arrive charged at the dock
-      const v = { id: 'veh-' + Date.now() + '-' + Math.floor(Math.random() * 1000), name, kind: type.kind, x, z, rotY, load: 0, fuel: type.mode === 'air' ? 0 : VEHICLE_FUEL_NEW, wear: 0 };
+      // (two vehicles that came in the same millisecond could draw the same number: each was taken for the other when it was parked)
+      let id; do id = 'veh-' + Date.now() + '-' + Math.floor(Math.random() * 1000); while (state.vehicles.some(o => o.id === id));
+      const v = { id, name, kind: type.kind, x, z, rotY, load: 0, fuel: type.mode === 'air' ? 0 : VEHICLE_FUEL_NEW, wear: 0 };
       if (type.kind === 'scooter') { v.charge = 100; v.plugged = true; }
       state.vehicles.push(v);
       state.unstoredItems = state.unstoredItems.filter(n => n !== name);

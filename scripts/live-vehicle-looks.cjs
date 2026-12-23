@@ -1,5 +1,5 @@
-// The new vehicles seen at work, one part a run: he mows, blows snow, rides his e-scooter, LA's cars drive and a Kuber takes him along. Pictures and distances.
-//   NODE_PATH=$(npm root -g) node scripts/live-vehicle-looks.cjs <siteDir> <outDir> mower|blower|scooter|traffic|kuber [...]
+// The new vehicles seen at work, one part a run: he mows, blows snow, rides his e-scooter, drives the combine, rows the boat, LA's cars drive and a Kuber takes him along. Pictures and distances.
+//   NODE_PATH=$(npm root -g) node scripts/live-vehicle-looks.cjs <siteDir> <outDir> mower|blower|scooter|traffic|kuber|combine|rowboat [...]
 const { serve, boot } = require('./perf-lib.cjs'), path = require('path'), fs = require('fs'); const [SITE, OUT, ...PARTS] = process.argv.slice(2);
 const tools = () => {
   window.wait = ms => new Promise(r => setTimeout(r, ms)); window.W3 = o => o.getWorldPosition(new THREE.Vector3());
@@ -39,6 +39,26 @@ const scooter = async () => {
   if (L.length) { const p = W3(m()), y = m().rotation.y; pics.push(snap(round(p, 4.6, -y + .6, 2.0), near(p)), snap(round(p, 4.2, -y + 2.5, 1.7), near(p))); } const d = await Promise.race([drive, wait(60000)]), why = { d, fail: state.lastDriveFail, say: state.speechBubble, wentU: +Math.hypot(m().position.x - o.x, m().position.z - o.z).toFixed(1) }; stop = true;
   if (!L.length) return { err: 'never rode', glb, why }; return { glb, why, frames: L.length, handsCmMid: [mid(L), mid(R)], handsCmMost: [most(L), most(R)], solesCmMost: most(F), steerDeg: +(steer * 57.3).toFixed(1), turnedDeg: +(turnedBy * 57.3).toFixed(0), rateMost: +rate.toFixed(2), standDeg: +(stand * 57.3).toFixed(0), pics };
 };
+// (the combine on the open meadow, the rowboat from the dock: he walks up, gets in, drives, gets out; hands and hip against the marks, jumps on the way in and out)
+const ride = async part => {
+  currentSeason = () => 'Summer'; if (typeof lakeFrozen === 'function') lakeFrozen = () => false; readyToOperate = () => true; scheduleReturnHome = () => {}; if (typeof practiseSkill === 'function') practiseSkill = async () => false;
+  for (let i = 0; i < 100 && !keloIsFree(); i++) await wait(100); const boat = part === 'rowboat', name = boat ? 'A rowboat' : 'Combine Harvester'; state.toolInventory.push(name); const v = registerVehicle(name); if (!v) return { err: 'no ' + name }; v.fuel = 100; const k = typeof knowHowRule === 'function' && knowHowRule(name); if (k) (state.knowHow = state.knowHow || {})[k.key] = { at: 1 }; renderVehicles3D();
+  const m = () => vehicleMeshes[v.id]; let glb = false; for (let i = 0; i < 400 && !glb; i++) { if (m()) m().traverse(o => { if (o.userData.vglb || /^vglb/.test(o.name)) glb = true; }); await wait(100); } let to = null; console.log('LIVE model in ' + glb);
+  if (!boat) { for (const [x, z] of [[120, -40], [140, -80], [110, 10], [150, -140], [130, -200], [90, 40]]) { for (const [dx, dz] of [[0, 45], [45, 0], [0, -45], [-45, 0]]) { const y = Math.atan2(-dz, dx); Object.assign(v, { x, z, rotY: y }); renderVehicles3D(); const q = { x: x + dx, z: z + dz }; try { if (await canDriveThere(v, q)) { to = q; break; } } catch (e) {} } if (to) break; } if (!to) return { err: 'nowhere to drive' };
+    const b = boardingSpot(v); state.botPos = { x: b.x + 6, z: b.z + 3 }; state.targetPos = { ...state.botPos }; await wait(1500); }
+  console.log('LIVE from ' + v.x + ',' + v.z + ' to ' + JSON.stringify(to));
+  const from = { x: v.x, z: v.z }, H = { l: [], r: [] }, hip = [], pics = [], jump = { d: 0 }; let stop = false, last = null, lastT = 0;
+  const see = t => { if (stop) return; scene.updateMatrixWorld(); const g = m(), on = state.riding === v.id, c = keloClip.cur, C = boat ? null : keloCabOf(g), loop = c && c.phase === 'loop', P = keloGroup.position.clone();
+    if (on && loop && /^(row|drive)$/.test(c.A.name)) { const G = boat ? [_kcRide.l, _kcRide.r] : [C.hand.l && W3(C.hand.l), C.hand.r && W3(C.hand.r)]; if (G[0]) H.l.push(palm(keloLeftHand, keloLeftElbow).distanceTo(G[0]) / 1.6 * 100); if (G[1]) H.r.push(palm(keloRightHand, keloRightElbow).distanceTo(G[1]) / 1.6 * 100); if (C) hip.push(W3(keloLeftLeg).add(W3(keloRightLeg)).multiplyScalar(.5).distanceTo(W3(C.hp)) / 1.6 * 100); }
+    const veh = g.position.clone(); if (last && t - lastT < 200) { const d = P.clone().sub(last.P).sub(veh.clone().sub(last.veh)).length() / 1.6 * 100; if (d > jump.d) Object.assign(jump, { d: +d.toFixed(1), ms: Math.round(t - lastT), clip: c && c.A.name + ':' + c.phase, on }); } last = { P, veh }; lastT = t; requestAnimationFrame(see); }; requestAnimationFrame(see);
+  const drive = boat ? goBoating() : driveVehicle(v, to, 'live check'), trip = () => Math.hypot(m().position.x - from.x, m().position.z - from.z), shot = (a, r, up) => { const p = W3(m()); return snap(round(p, r, -m().rotation.y + a, up), [p.x, p.y + (boat ? .8 : 2.6), p.z]); };
+  for (let i = 0; i < 2400 && !(state.riding === v.id && H.l.length > 30 && trip() > (boat ? 4 : 12)); i++) await wait(50);
+  console.log('LIVE riding ' + (state.riding === v.id) + ' frames ' + H.l.length + ' gone ' + trip().toFixed(1) + ' ' + state.speechBubble);
+  if (state.riding === v.id) boat ? pics.push(shot(.7, 6.5, 2.6), shot(2.5, 6.5, 2.4)) : pics.push(shot(.6, 14, 4.4), shot(.18, 7.2, 3.6)); const far = trip();
+  const d = await Promise.race([drive, wait(part === 'rowboat' ? 200000 : 90000).then(() => 'still under way')]); for (let i = 0; i < 100 && keloClip.cur && /^(row|drive)$/.test(keloClip.cur.A.name); i++) await wait(100); await wait(800); stop = true; pics.push(snap(round(W3(keloGroup), 7, 1.2, 3), near(W3(keloGroup))));
+  if (!H.l.length) return { err: 'never drove', glb, d, fail: state.lastDriveFail, say: state.speechBubble, pics }; const ground = keloFloorAt(state.botPos.x, state.botPos.z);
+  return { glb, result: d, from, to, wentM: +(Math.max(far, trip()) / 1.6).toFixed(0), frames: H.l.length, handsCmMid: [mid(H.l), mid(H.r)], handsCmMost: [most(H.l), most(H.r)], hipCmMost: hip.length ? most(hip) : null, biggestStepCm: jump, out: state.riding === null || state.riding === undefined, he: [state.botPos.x, state.botPos.z].map(q => +q.toFixed(1)), offGroundCm: +((keloGroup.position.y - ground) / 1.6 * 100).toFixed(1), fail: state.lastDriveFail, say: state.speechBubble, pics };
+};
 const toLA = async () => {
   await ensureLaLoaded(); laLife = async () => {}; laSetUnlocked(true, 'test'); const cal = ensureCalendar(); cal.epoch -= ((12 - worldNow().hour + 24) % 24) / 24 * WORLD_DAY_MS; applyTimeOfDay(); let ok = false; for (let i = 0; i < 720 && !ok; i++) { ok = laTripTeleport(); if (!ok) await wait(250); } await wait(6000); return ok;
 };
@@ -60,8 +80,8 @@ const kuber = async () => {
 };
 (async () => {
   fs.mkdirSync(OUT, { recursive: true }); await Promise.all(PARTS.map(async part => {
-    const srv = await serve(path.resolve(SITE)), { browser, page, errors } = await boot(srv, { level: 'balanced', nodraw: true, settle: 1500, seed: 7 }); await page.evaluate(tools);
-    let r; try { if (part === 'traffic' || part === 'kuber') await page.evaluate(toLA); r = await page.evaluate({ mower: chore, blower: chore, scooter, traffic, kuber }[part], part); } catch (e) { r = { err: String(e.message || e).slice(0, 400) }; }
+    const srv = await serve(path.resolve(SITE)), { browser, page, errors } = await boot(srv, { level: 'balanced', nodraw: true, settle: 1500, seed: 7 }); await page.evaluate(tools); page.on('console', m => { if (/^LIVE/.test(m.text())) console.log(part, m.text()); });
+    let r; try { if (part === 'traffic' || part === 'kuber') await page.evaluate(toLA); r = await page.evaluate({ mower: chore, blower: chore, scooter, traffic, kuber, combine: ride, rowboat: ride }[part], part); } catch (e) { r = { err: String(e.message || e).slice(0, 400) }; }
     (r.pics || []).forEach((u, i) => fs.writeFileSync(path.join(OUT, `${part}-${i}.jpg`), Buffer.from(u.split(',')[1], 'base64'))); delete r.pics; console.log(part, JSON.stringify(r), 'page errors', errors.length, errors.slice(0, 2).join(' | ')); await browser.close(); srv.close();
   }));
 })().catch(e => { console.error(e); process.exit(1); });

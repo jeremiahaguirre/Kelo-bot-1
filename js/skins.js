@@ -267,10 +267,33 @@ function skinGloves(R) {
       const P = R.parts; if (!P || !P.cuffL || typeof weldGloves === 'undefined') return;
       for (const [k, g] of [['cuffL', weldGloves.left], ['cuffR', weldGloves.right]]) P[k].visible = !(g && g.at === 'on') && !(R.sleeved || []).includes(P[k]);
     }
+// The welding hood of js/weldhood.js on each head: how much wider, higher and deeper than on Classic's, and how high its knobs sit in his head, so that the
+// band lies round it, the lens is before his eyes and nothing comes through (measured: scripts/skin-hood.cjs)
+const SKIN_WELD_HOOD = {
+  aegis: [0.84, 1.06, 1.02, 0.39], arctic_rescue: [1.02, 1.17, 1.2, 0.28], aurora_borealis: [1.03, 0.76, 0.91, 0.35],
+  autumn_maple: [1.03, 1.12, 1.18, 0.28], carbon_stealth: [0.87, 1.06, 1.12, 0.29], clockwork: [0.83, 0.82, 1.02, 0.3],
+  cobalt_racer: [0.73, 0.85, 1.19, 0.23], copper_foundry: [0.69, 0.76, 0.81, 0.15], cyber_synth: [1.09, 1.03, 1.02, 0.29],
+  ember: [1.17, 1.09, 1.67, 0.33], explorer: [1.2, 1.15, 1.4, 0.28], glacial_frost: [0.65, 0.88, 0.85, 0.12], hollywood_noir: [0.92, 1, 1.02, 0.3],
+  kitbot: [1.13, 1.15, 1.23, 0.29], kuber_vip: [0.88, 0.85, 0.87, 0.12], lake_emerald: [0.96, 1.1, 1.29, 0.27], marshmallow: [0.98, 0.94, 1.12, 0.39],
+  nebula: [0.95, 1.12, 1.16, 0.36], nebula_violet: [0.92, 0.97, 1.01, 0.3], obsidian_star: [0.85, 1.2, 0.9, 0.36],
+  okanagan_pine: [0.91, 1, 1.01, 0.3], pacific_surfer: [1.16, 1.3, 1.34, 0.28], solar_flare: [1, 1, 1.36, 0.3], spark: [1.46, 1.48, 1.69, 0.38],
+  sunflower_field: [0.85, 0.94, 0.81, 0.33], sunset_studio: [0.97, 0.95, 1.5, 0.14], titanium_pro: [0.9, 0.97, 1.08, 0.3],
+  twirl: [1.09, 1.33, 1.35, 0.29], venice_pastel: [1.1, 0.97, 1.01, 0.33]
+};
+// What stands up from his head and is not there while the hood goes on, is worn and comes off
+const SKIN_UNDER_HOOD = {
+  ember: ['horns'], spark: ['coilL', 'coilR', 'arc0', 'arc1', 'arc2', 'sign'], aegis: ['plume'], nebula: ['pole', 'ring'],
+  clockwork: ['hat'], okanagan_pine: ['hat'], autumn_maple: ['crest'], glacial_frost: ['crown'],
+  sunflower_field: ['petals0', 'petals1'], sunset_studio: ['reels', 'reel0', 'reel1'], hollywood_noir: ['hat'], kuber_vip: ['sign'],
+  aurora_borealis: ['antlers', 'crown'], solar_flare: ['crest0', 'crest1', 'crest2'], nebula_violet: ['hat'], obsidian_star: ['crown'],
+  explorer: ['aerialL', 'aerialR'], twirl: ['hornL', 'hornR'], kitbot: ['earL', 'earR']
+};
 function skinHeadwear(skin, R) {
-      const hood = typeof weldRig !== 'undefined' && weldRig.hood, hook = hood && weldRig.parts && weldRig.parts.hoodOnHook; if (hood && (R.hoodFor !== hood || R.hookFor !== hook)) { R.hoodFor = hood; R.hookFor = hook; const k = skin.hood || [1, 1, 1]; if (typeof weldHoodFitAll === 'function') weldHoodFitAll(k); else hood.scale.set(...k); }   // (js/weldhood.js: the one on his head and the one on its hook)
+      const hood = typeof weldRig !== 'undefined' && weldRig.hood, hook = hood && weldRig.parts && weldRig.parts.hoodOnHook; if (hood && (R.hoodFor !== hood || R.hookFor !== hook)) { R.hoodFor = hood; R.hookFor = hook; const k = SKIN_WELD_HOOD[skin.id] || [1, 1, 1, 0.3]; if (typeof weldHoodFitAll === 'function') { WELD_HOOD.ear = hood.position.y = k[3]; weldHoodFitAll(k.slice(0, 3)); } else hood.scale.set(...(skin.hood || [1, 1, 1])); }   // (js/weldhood.js: the one on his head and the one on its hook)
       const worn = typeof laDressed !== 'undefined' && laDressed.group; if (worn !== R.hatFor) { R.hatFor = worn; R.hatOn = Boolean(worn) && skinHatFit(R, worn); skinUnder(skin, R, worn); }
-      return Number(Boolean(hood && hood.visible || R.hatOn));
+      const on = Boolean(hood && (hood.visible || typeof weldHoodMove !== 'undefined' && weldHoodMove.on && weldHoodMove.s > 2.5));
+      if (on !== Boolean(R.hooded)) { R.hooded = on; if (R.parts) for (const n of SKIN_UNDER_HOOD[skin.id] || []) if (R.parts[n]) R.parts[n].visible = !on; if (R.antenna) R.antenna.visible = !on && R.S.antenna !== false; }
+      return Number(on || R.hatOn);
     }
 // Every frame, for the skin he wears: what leans, what hangs, then the skin's own moving parts
 function skinFrame(skin, R, dt = 1 / 60) {

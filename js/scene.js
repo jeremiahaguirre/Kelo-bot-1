@@ -117,7 +117,10 @@ function siteTileHeightAt(x, z) {
         const G = m && m.visible && m.geometry.userData.siteGrid;
         if (!G) continue;
         const a = m.geometry.attributes.position.array, W = G.W, H = G.H;
-        const q = Math.max(0, Math.min(W - 2, Math.floor((x - G.x0) / G.step))), r = Math.max(0, Math.min(H - 2, Math.floor((z - G.z0) / G.step)));
+        let q = Math.max(0, Math.min(W - 2, Math.floor((x - G.x0) / G.step))), r = Math.max(0, Math.min(H - 2, Math.floor((z - G.z0) / G.step)));
+        // (a line moved onto the home ground's edge, siteTileLines: the cell beside it)
+        if (q > 0 && x < a[q * 3]) q--; else if (q < W - 2 && x > a[(q + 1) * 3]) q++;
+        if (r > 0 && z < a[r * W * 3 + 2]) r--; else if (r < H - 2 && z > a[(r + 1) * W * 3 + 2]) r++;
         const i00 = r * W + q, i01 = i00 + 1, i10 = i00 + W, i11 = i10 + 1;
         const xa = a[i00 * 3], xb = a[i01 * 3], za = a[i00 * 3 + 2], zb = a[i10 * 3 + 2];
         const u = Math.max(0, Math.min(1, (x - xa) / (xb - xa))), v = Math.max(0, Math.min(1, (z - za) / (zb - za)));
@@ -882,6 +885,19 @@ function outerNaturalHeight(x, z) {
 const SITE_TILE = 120;
 let siteValleyTiles = [], siteValleyMaterial = null;
 function siteValleyMeshes() { return siteValleyTiles.flatMap(t => t.levels).filter(Boolean); }
+// The lines of a tile's corners, one of them right on each edge of the home ground and the patches that runs through it: between a corner sunk
+// under the home ground and the next one out, the tile lay 10 to 20 cm too low for a metre past the edge (a straight step in the snow at x 90)
+function siteTileLines(a, b, step, axis) {
+      const v = rangeSteps(a, b, step), edges = axis === 'X' ? [ISLAND_MIN_X, ISLAND_MAX_X] : [-ISLAND_HALF_Z, ISLAND_HALF_Z];
+      for (const r of [NORTH_PATCH, SHORE_PATCH]) edges.push(r['min' + axis], r['max' + axis]);
+      const set = new Set();
+      for (const e of edges) {
+        if (e <= a || e >= b || v.includes(e)) continue;
+        let k = 1; for (let i = 2; i < v.length - 1; i++) if (Math.abs(v[i] - e) < Math.abs(v[k] - e)) k = i;
+        if (k < v.length - 1 && !set.has(k) && v[k - 1] < e && v[k + 1] > e) { v[k] = e; set.add(k); }
+      }
+      return v;
+    }
 function siteValleyTileGeometry(...a) { const steps = siteValleyTileSteps(...a); let r; do r = steps.next(); while (!r.done); return r.value; }
 // (row by row: a near tile took 25 to 90 ms in one frame as he went by)
 function* siteValleyTileSteps(x0, x1, z0, z1, step, groundAt, coarseBorder = false) {
@@ -891,7 +907,7 @@ function* siteValleyTileSteps(x0, x1, z0, z1, step, groundAt, coarseBorder = fal
         if (x === x0 || x === x1) { const a = Math.floor((z - z0) / B) * B + z0, b = Math.min(z1, a + B), t = b > a ? (z - a) / (b - a) : 0; return heightAt(x, a) + (heightAt(x, b) - heightAt(x, a)) * t; }
         const a = Math.floor((x - x0) / B) * B + x0, b = Math.min(x1, a + B), t = b > a ? (x - a) / (b - a) : 0; return heightAt(a, z) + (heightAt(b, z) - heightAt(a, z)) * t;
       };
-      const xs = rangeSteps(x0, x1, step), zs = rangeSteps(z0, z1, step), W = xs.length, H = zs.length, n = W * H;
+      const xs = siteTileLines(x0, x1, step, 'X'), zs = siteTileLines(z0, z1, step, 'Z'), W = xs.length, H = zs.length, n = W * H;
       // the grid, then a skirt: each border vertex again, a little lower
       const border = [];
       for (let q = 0; q < W; q++) border.push(q);

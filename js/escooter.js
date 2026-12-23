@@ -138,7 +138,7 @@ async function scooterCableTo(sc, on) {
       try {
         if (!(await walkThere(P, 'the charging cable')) || !(await choreStand(P.x, P.z, Math.PI / 2, 0.12))) return false;
         // (his walk stops up to 30 cm short of it by the post: a last small step, so that both ends of the cable are within his reach)
-        { const b = { ...state.botPos }, f = Math.min(1, 0.6 / (Math.hypot(P.x - b.x, P.z - b.z) || 1)); await keloTween(500, k => { state.botPos.x = b.x + (P.x - b.x) * f * k; state.botPos.z = b.z + (P.z - b.z) * f * k; state.targetPos = { ...state.botPos }; }); }
+        await scooterStepTo(P);
         if (typeof keloDoing === 'function') keloDoing('inspect');
         await new Promise(r => setTimeout(r, 900));
         setKeloReach(hold, 60000);

@@ -15,7 +15,7 @@ function world() {
     // a post, r half its width, drawn into the squares in the bands \`bits\`
     function post(x, z, r = 0.12, bits = 255) { for (let u = Math.floor((x - r) / VS_CELL); u <= Math.floor((x + r) / VS_CELL); u++) for (let v = Math.floor((z - r) / VS_CELL); v <= Math.floor((z + r) / VS_CELL); v++) {
       const i = Math.floor(u / VS_N), j = Math.floor(v / VS_N), k = vsKey(i, j); let T = vsMap.tiles.get(k); if (!T) vsMap.tiles.set(k, T = { i, j, sign: 0, cells: new Uint8Array(VS_N * VS_N) });
-      T.cells[(v - j * VS_N) * VS_N + u - i * VS_N] |= bits; T.sign++; vsMap.ver++; } }`, ctx);
+      T.cells[(v - j * VS_N) * VS_N + u - i * VS_N] |= bits; T.sign++; vsMap.ver++; for (const b in vsNearG) vsNearG[b].todo.add(k); } }`, ctx);
   ctx.run = js => vm.runInContext(js, ctx);
   return ctx;
 }
@@ -31,6 +31,11 @@ describe('the planners ask the same squares as the last check', () => {
     const w = world(); w.run('post(3.1, 2.2); post(5.6, 2.2); vsNearGrid(3)');
     w.run('vsMap.tiles.clear(); vsMap.ver++; post(5.6, 2.2); vsMap.tiles.get(vsKey(0, 0)).sign = 99');
     assert.ok(w.run('vsNearGrid(3)[drvCell(3.1, 2.2)]') > 2, 'the first post is gone'); assert.ok(w.run('vsNearGrid(3)[drvCell(5.6, 2.2)]') < 0.6);
+  });
+  it('built a few tiles at a time it is the same as all at once', () => {
+    const js = 'for (let i = 0; i < 40; i++) post(Math.sin(i) * 25, Math.cos(i * 2.3) * 25);', a = world(), b = world(); a.run(js); b.run(js);
+    for (let i = 0; i < 60; i++) b.run('vsNearGrid(3, 1)');
+    assert.equal(a.run('vsNearGrid(3).join()'), b.run('vsNearGrid(3).join()')); assert.equal(b.run('vsNearGrid(3, 0) && vsNearG[vsBitsFor(3)].todo.size'), 0);
   });
   it('a pose the quick look calls clear has no square in the body, at 4,000 poses', () => {
     const w = world(); w.run('post(3.1, 2.2); post(-4, 6); post(0.5, -7); post(-6.3, -3.2, 0.4)');

@@ -318,7 +318,7 @@ function manPlanJob(s, goal, me, opts = {}, share = null) {
               const l = MAN_STEP / 3;
               h += d * st * l / R;
               x += Math.sin(h) * l * d; z += Math.cos(h) * l * d;
-              if (sub === 3 || sub === 2) ok = okPose(x, z, h);
+              ok = okPose(x, z, h);   // (each third of it: with the first left out the mixer's flank met the Workshop's corner between two clear poses)
             }
             if (!ok) continue;
             const ci = drvCell(x, z);
@@ -760,6 +760,7 @@ function manStart(s, goal, me, opts, to, next = null) {
       // (the search itself begins with the next frame: this one has had the route search and the loop)
       const job = opts.aims ? rigCornerJob(s, opts.aims, me, opts) : manPlanJob(s, goal, me, opts, share);
       const hold = [{ x: s.x, z: s.z, h: s.h, rev: false }];
+      if (typeof keloSim !== 'undefined') job.frame = keloSim.lastT;   // (not in the second step of this same frame either: manPose)
       hold.pending = job; hold.from = s; hold.goal = goal; hold.next = roll ? null : next; hold.roll = roll;   // (next plans from where it was when it began to roll: set back there it jumped 2.4 u)
       drvNote('manoeuvre-planning');
       return begin(hold);

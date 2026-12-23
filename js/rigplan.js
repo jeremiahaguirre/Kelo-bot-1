@@ -213,7 +213,7 @@ function rigPlanJob(s, goal, me, opts = {}) {
             for (let sub = 1; sub <= 3 && good; sub++) {
               const l = len / 3, h = q.h + d * st * l / R, w = { x: q.x + Math.sin(h) * l * d, z: q.z + Math.cos(h) * l * d, h };
               w.l = load ? rigLoadTurn(q, w, load) : h;
-              if (sub > 1) good = ok(w);
+              good = ok(w);   // (each third: js/manoeuvre.js manPlanJob)
               q = w;
             }
             if (!good) continue;

@@ -5,6 +5,8 @@ const FLEET = ['A dump truck', 'A pickup truck', 'A KX308 excavator', 'A concret
 const LL = 'A low-loader: a heavy-haul tractor unit with a detachable-gooseneck lowboy trailer';
 const play = async ({ step, arg, wait, free }) => {
   readyToOperate = () => true; if (typeof lakeFrozen === 'function') lakeFrozen = () => false; getStuckInSnow = async () => {}; checkSnowStuck = () => {}; scheduleReturnHome = () => {};
+  // (no errand of his own between the drives: a new place to look at, a practice ride, the internet cafe. One in some runs, none in others)
+  noticeNewPlaces = async () => {}; browseInternet = async () => {}; if (typeof practiseSkill === 'function') practiseSkill = async () => false;
   if (typeof plantReadyForService === 'function') plantReadyForService = async () => true;
   state.placesNoticed = Object.assign(state.placesNoticed || {}, { workshop: Date.now(), plant: Date.now() }); state.knowHow = state.knowHow || {};
   const REG = async n => { let v = state.vehicles.find(o => o.name === n); if (!v) { state.toolInventory.push(n); v = registerVehicle(n); } if (!v) return null; const r = typeof knowHowRule === 'function' && knowHowRule(n); if (r) state.knowHow[r.key] = { at: 1 }; renderVehicles3D(); for (let i = 0; i < 100 && !vehicleMeshes[v.id]; i++) await wait(100); v.fuel = 100; return v; };

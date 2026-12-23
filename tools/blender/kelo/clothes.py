@@ -12,7 +12,7 @@ def shell(prof, y0, y1, sx=1, sz=1, off=0.012, fold=0.0, seed=1, gap=None, rings
         j = round(v * nv); y = y0 + (y1 - y0) * max(0, min(1, (j - 1) / rows)); i = round(u * nu); edge = j in (0, nv) or (not closed and i in (0, nu)); q = g(y)
         a = u * 2 * PI + PI if closed else q + (2 * PI - 2 * q) * max(0, min(1, (i - 1) / (nu - 2)))
         r = r_at(prof, y) + off + fold * F(a, y) * min(1, 0.35 + 2 * min(v, 1 - v) * 2) + sum(w * math.exp(-((y - c) / b) ** 2) * (0.75 + 0.25 * sin(2 * a + c * 90)) for c, b, w in rings) + (more(a, y) if more else 0)
-        if edge: r -= tuck
+        if edge: r = r * 0.35 if closed and j == 0 else r - tuck      # (shut below, round what comes out of it)
         return (sin(a) * r * sx, y, cos(a) * r * sz)
     return outward(grid(nu, nv, p, closed, M))
 def sleeve(r0, r1, y0, y1, fold=0.004, seed=1, rings=(), seg=18, rows=11, puff=0.0, top=None, **k):      # a leg or an arm of cloth on a bone, from y0 (r0) down to y1 (r1)
@@ -22,7 +22,8 @@ def sleeve(r0, r1, y0, y1, fold=0.004, seed=1, rings=(), seg=18, rows=11, puff=0
         def f(u, v):
             j = round(v * n); a = u * 2 * PI + PI
             if j > rows: b = (j - rows) / (up + 1) * PI / 2; return (sin(a) * top * cos(b), top * sin(b), cos(a) * top * cos(b))      # (the upper half of the ball)
-            y = y1 * (1 - max(0, j - 1) / (rows - 1)); q = 1 - smooth(0, 1, -y / (top * 0.95)); r = r1 + (r0 - r1) * (1 - y / y1); r = r + (top - r) * q + (1 - q) * (fold * F(a, y) + sum(w * math.exp(-((y - c) / b) ** 2) * (0.75 + 0.25 * sin(2 * a + c * 90)) for c, b, w in rings)) - (0.012 if j == 0 else 0)
+            y = y1 * (1 - max(0, j - 1) / (rows - 1)); q = 1 - smooth(0, 1, -y / (top * 0.95)); r = r1 + (r0 - r1) * (1 - y / y1); r = r + (top - r) * q + (1 - q) * (fold * F(a, y) + sum(w * math.exp(-((y - c) / b) ** 2) * (0.75 + 0.25 * sin(2 * a + c * 90)) for c, b, w in rings)) 
+            if j == 0: r *= 0.35      # (shut: a hem one looks into shows the limb coming out of cloth, not through to the other side)
             return (sin(a) * r, y, cos(a) * r)
         return outward(grid(seg, n, f, True))
     n = 12; P = [(r1 + (r0 - r1) * i / n + puff * sin(PI * i / n), y1 + (y0 - y1) * i / n) for i in range(n + 1)]

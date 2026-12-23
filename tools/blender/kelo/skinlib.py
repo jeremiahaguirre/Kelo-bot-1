@@ -217,6 +217,37 @@ def bury(M, clear=(), rays=48):      # what can never be seen goes: a face from 
             for v in f: near.setdefault(key(V[v]), []).append(i)
         for (p, q), L2 in sorted(cross.items(), key=lambda e: len(e[1])):
             if p in lives and q in lives and root(p) != root(q): up[root(p)] = root(q); back = set(sum(map(list, L2), [])); dead -= back; dead -= bridge({i for i in back if part[i] == p}, dead, F, V, near) | bridge({i for i in back if part[i] == q}, dead, F, V, near)
+        # what went may have been the link between two pieces that stay (an arm inside a cuff, a chest inside a pullover): the shortest strip of it comes back
+        over = {}
+        for L2 in cross.values():
+            for i, j in L2: over.setdefault(i, []).append(j); over.setdefault(j, []).append(i)
+        for _ in range(60):
+            rest = [i for i in range(at) if i not in dead]; isl = dict(zip(rest, welded(V, [F[i] for i in rest]))); up = {q: q for q in isl.values()}; n = {}
+            for i in over:
+                if i in isl:
+                    for j in over[i]:
+                        if j in isl and j > i: k = (isl[i], isl[j]); n[k] = n.get(k, 0) + 1
+            for (i, j), c in n.items():
+                if c >= 4: up[root(i)] = root(j)
+            many = {}
+            for i in rest: many.setdefault(root(isl[i]), []).append(i)
+            if len(many) < 2: break
+            way = set()
+            for q in sorted(many.values(), key=len)[:-1]:
+                seen, todo, frm = set(q), list(q), {}
+                while todo:
+                    i = todo.pop(0); found = None
+                    for j in [j for v in F[i] for j in near[key(V[v])]] + over.get(i, []):
+                        if j in seen: continue
+                        seen.add(j); frm[j] = i
+                        if j not in dead: found = i; break
+                        todo.append(j)
+                    if found is not None:
+                        while found in frm: way.add(found); found = frm[found]
+                        break
+            if not way: break
+            for i in list(way): way |= {j for v in F[i] for j in near[key(V[v])] if part[j] == part[i]}      # (a strip, not a thread: it is still there when the shape is trimmed)
+            dead -= way
         at = 0
         for slot, o in L:
             me = o.data; k = len(me.polygons); D = [i - at for i in dead if at <= i < at + k]; at += k; gone += len(D)

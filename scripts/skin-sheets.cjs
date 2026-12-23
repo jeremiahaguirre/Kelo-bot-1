@@ -33,6 +33,13 @@ const SPOT = (process.env.SPOT || '-2.75,27.65').split(',').map(Number), SIZE = 
       return f;
     };
     for (const n in poses) { const p = poses[n]; S.poses[n] = { ...p, j: p.j.map(r => new THREE.Euler(...r)), body: new THREE.Vector3(...p.body) }; }
+    // a step in eight pictures (walk0 to walk7, from one leg forward to the other and back) and a wave (wave0 to wave7): things that move, seen moving
+    const J = KELO_JOINTS.map(q => q[0]), twin = n => J.indexOf((n[0] === 'l' ? 'r' : 'l') + n.slice(1)), W = S.poses.walk, T = S.poses.stand;
+    for (let i = 0; i < 8; i++) {
+      const k = (1 + Math.cos(i / 8 * Math.PI * 2)) / 2;
+      S.poses['walk' + i] = { ...W, at: i * 125, body: W.body.clone(), j: W.j.map((e, q) => { const o = W.j[twin(J[q])] || e; return new THREE.Euler(e.x * k + o.x * (1 - k), e.y * k - o.y * (1 - k), e.z * k - o.z * (1 - k)); }) };
+      S.poses['wave' + i] = { ...T, at: i * 125, body: T.body.clone(), j: T.j.map((e, q) => (J[q] === 'rArm' ? new THREE.Euler(-0.25, 0, 2.35) : J[q] === 'rElbow' ? new THREE.Euler(-0.5, 0, 0.45 * Math.sin(i / 8 * Math.PI * 2)) : e.clone())) };
+    }
     for (const s of KELO_SKINS) if (s.model && !await loadKeloSkinFile(s.id)) throw new Error('no file for ' + s.id);
     S.at = at; keloGroup.visible = false;
     return KELO_SKINS.map(s => s.id);
@@ -74,7 +81,7 @@ S.turn = Math.atan2(sunLight.position.x - sunLight.target.position.x, sunLight.p
         const f = S.figs[id] || (S.figs[id] = S.build(id));
         const dy = FLOOR && pose === 'sit' ? -0.41 : P.dy; f.group.position.set(at.x, gy + dy, at.z); f.group.rotation.set(0, turn, 0);
         const R = f.rig; KELO_JOINTS.forEach(([n], k) => R[n].rotation.copy(P.j[k])); R.body.position.copy(P.body); setKeloGrip(R.lHand, P.grip[0]); setKeloGrip(R.rHand, P.grip[1]);
-        scene.add(f.group); f.group.visible = true; try { if (f.update) f.update(5); } catch (e) { errs.push(id + ' ' + e.message); }
+        scene.add(f.group); f.group.visible = true; S.now = 100000 + (P.at || 0); try { if (f.update) f.update(P.at ? 0.125 : 5); } catch (e) { errs.push(id + ' ' + e.message); }
         f.group.updateMatrixWorld(true);
         if (FLOOR) { S.block.visible = pose === 'sit'; const h = dy + 0.93; S.block.scale.y = h; S.block.rotation.y = turn; S.block.position.set(at.x - Math.sin(turn) * 0.12, gy + h / 2, at.z - Math.cos(turn) * 0.12); }
         const c = new THREE.Vector3(at.x, gy + 1.32, at.z); let d = 7.6;

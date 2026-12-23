@@ -662,6 +662,10 @@ const KELO_SKINS = [
       const t = skinNow(), run = skinStride(R), P = R.parts, f = R.tight, q = R.seat; if (!P) return;
       P.plume.rotation.set(-0.16 * run - 0.3 * f - 0.75 * R.hat + 0.035 * Math.sin(t * 1.7), 0, 0.05 * Math.sin(t * 1.3)); P.plume.scale.set(1, 1 - 0.55 * R.hat, 1 - 0.48 * f - 0.3 * R.hat * (1 - f)); P.snout.scale.z = 1 - 0.35 * R.hat;
       P.shield.position.set(0, P.shield.userData.home.y + 0.3 * q, P.shield.userData.home.z + 0.05 * f); P.shield.scale.set(1 - 0.12 * f, 1 - 0.2 * f - 0.16 * q, 1 - 0.3 * f); P.sword.rotation.z = 0.34 * f; P.sword.scale.setScalar(1 - 0.16 * f);
+      // the shield hangs over the cape: where the cape swings out behind a leg it lifts the shield's lower end, and never comes through it
+      const cape = R.cloths && R.cloths[0], h = P.shield.position; let lift = 0;
+      if (cape) { const A = cape.geometry.attributes.position.array, k = P.shield.scale; for (let i = 0; i < A.length; i += 3) { const x = A[i] / k.x, y = (A[i + 1] - h.y) / k.y; if (y > -0.1 || y < -0.54 || Math.abs(x) > 0.27 * (0.56 + y) / 0.4) continue; const back = h.z - 0.115 * k.z - A[i + 2]; if (back > 0) lift = Math.max(lift, back / -(A[i + 1] - h.y)); } }
+      P.shield.rotation.x = Math.atan(lift) * (1 - q);   // (on a seat it is drawn up behind his helm, and the cape lies on the seat)
     }
   },
   {

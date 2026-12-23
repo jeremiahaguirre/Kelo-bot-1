@@ -36,6 +36,7 @@ def coarser(P, I, most, N, Q, bend=BEND, off=(0.08, 0.012, 0.012)):      # P: co
         q = [at[i] for i in c]
         for a, b in ((0, 1), (1, 2), (2, 0)): k = (min(q[a], q[b]), max(q[a], q[b])); rim[k] = rim.get(k, 0) + 1
     edge = {i for k, n in rim.items() if n == 1 for i in k}
+    hem = most if most > 0.001 else most / 6      # (close by, 0.1 mm: two parts that go into each other may only do so by the edge that was left)
     border = {k: [] for k, n in rim.items() if n == 1}      # an open edge keeps its outline: each stretch of it with the corners left out along it, which stay within `most` of it
     # (without this the hem of a sleeve crept inwards until a flat plate with a three-cornered hole closed it)
     def bend_(u, v):      # the open edge u - v goes, and u's other open edge now runs on to v: (that other end, what lies along it), or None if the outline would change
@@ -44,7 +45,7 @@ def coarser(P, I, most, N, Q, bend=BEND, off=(0.08, 0.012, 0.012)):      # P: co
         w = W[0]; L = border[k] + border[(min(u, w), max(u, w))] + [u]; a, e = X[v], sub(X[w], X[v]); ee = dot(e, e)
         for i in L:
             d = sub(X[i], a); t = max(0, min(1, dot(d, e) / ee)) if ee else 0; q = (d[0] - e[0] * t, d[1] - e[1] * t, d[2] - e[2] * t)
-            if dot(q, q) > most * most: return None
+            if dot(q, q) > hem * hem: return None
         return w, L
     age = [0] * len(X); heap = []
     def near(i): return {at[c] for t in on[i] for c in T[t]} - {i}

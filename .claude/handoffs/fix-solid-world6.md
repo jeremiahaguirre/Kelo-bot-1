@@ -7,10 +7,12 @@ NOT run: full gates, frame time, a real old save (B was a new game with farm and
 How the stairs work: js/kelo-ik.js keloFlight...: a flight is read off its drawn treads (js/solid.js triangles) once; a step is so many treads, the pace (js/basements.js indoorPace) and stride (js/kelo-mocap.js) follow, keloFlightFoot puts each foot on a tread. The Workshop's flights stand 0.3 u back (WS_STAIR_...). The checker has no "on stairs" exception any more.
 Shared step: js/chores.js choreGo/choreStand move a spot its thing keeps him off (solidStandSpot, at most 0.6 u).
 
+Next, worst first (the coordinator's order): climbing off a vehicle at (32.1,-0.7), 1.6 s; LA's coaster 1.0 s; shop23's lift gate 0.4 s; the six LA places; the flight's last 0.2 s. The coordinator repeats the whole count and LA=1 in its own session.
+
 Left
 1. flight 0.2 s (was 0.6): in the preflight walk-around he goes through two wing struts at (35.98,-4.32) and (36.53,-3.47). js/solid.js has no entry for the airplane there (solidNear gives 2 things, hit false). In a probe a new airplane had no entry after 9 s standing: standing still, the scan runs once in 30 frames. Tried and NOT the cure for the flight: once in 3 frames; solidStirFrame during a round. Next look: is its mesh made anew as pushPlane (js/assembly.js) ends? Airplane #10's branch fix/airplane-trailer2 changes the flight's places; play it there too.
 2. boattrip 1.8 s, vehicles only: the trailer jackknifes backing down the beach. Driving #34 has it.
-3. Whole count on 89dd795e: see the end of this note. LA=1 not run. E (an hour by himself) not begun.
+3. Whole count on 89dd795e: see the end of this note. LA=1 not run. E (an hour by in its own session) not begun.
 4. drive2's 0.2 s (the bollard, C): not looked at.
 5. The soft shadow under his house is drawn 0.67 above the ground beside it (js/scatter.js scatBuildContact).
 6. Slower than main, looked at (scripts/all-jobs.cjs, one run each): fetch 36 / 35 s, equal. Filling from a can 27 / 8 s: the dump truck now parks in the north yard, 170 u off; he only walks. Throwing away 95 / 36 s: he fetched the helicopter 110 u off, because canDriveThere looks along a straight line and refuses the scooter from its dock; now 21 s, on foot. The straight line itself is not cured (js/trips.js).

@@ -1,0 +1,9 @@
+const path=require('path'),{serve,boot}=require('./scripts/perf-lib.cjs');
+(async()=>{const srv=await serve(path.resolve(process.argv[2])),{browser,page,errors}=await boot(srv,{level:'high',nodraw:true,seed:7,settle:500});
+const r=await page.evaluate(async()=>{decideNextAction=async()=>{};agendaTick=goalsTick=runAutonomousLifeTick=runFamiliarRoutineTick=agendaLifeTick=()=>false;noticeNewPlaces=async()=>false;tryActivity=async()=>false;inSnow=()=>false;const wait=ms=>new Promise(q=>setTimeout(q,ms));buildWorkshop3D();for(let i=0;i<100&&!keloIsFree();i++)await wait(100);state.isBusy=state.isPracticing=false;
+if(!theForklift()){state.belongings.push({name:'An electric forklift',category:'vehicle'});registerVehicle('An electric forklift');}const v=theForklift();v.charge=95;(state.knowHow=state.knowHow||{}).forklift={at:Date.now(),from:'p',how:''};renderVehicles3D();await wait(6000);const b=boardingSpot(v);state.botPos={x:b.x,z:b.z};state.targetPos={...state.botPos};
+let cost=0,drive=false;const F=[],G=[];const g0=lsGate;lsGate=function(...a){const G=g0(...a);for(const k of['before','blocked']){const f=G[k];G[k]=()=>{const t=performance.now();try{return f();}finally{cost+=performance.now()-t;drive=true;}};}return G;};
+let cc=0;const c0=lsCartFrame;lsCartFrame=()=>{const t=performance.now();try{return c0();}finally{cc+=performance.now()-t;}};
+const an=animateDiorama;animateDiorama=function(...a){const t=performance.now();try{return an.apply(this,a);}finally{if(drive)F.push([cost,performance.now()-t]);G.push(cc);cost=0;cc=0;drive=false;}};
+const ok=await forkliftMovePallet();const q=(l,p)=>{l=l.slice().sort((a,b)=>a-b);return +(l[Math.floor(l.length*p)]||0).toFixed(3);};return{ok,frames:F.length,check:[.5,.95,.99,.999].map(p=>q(F.map(f=>f[0]),p)),frame:[.5,.95].map(p=>q(F.map(f=>f[1]),p)),cartIdle:[.5,.99].map(p=>q(G,p))};});
+console.log(JSON.stringify(r),errors.length);await browser.close();srv.close();})();

@@ -152,6 +152,20 @@ describe('Post Office crate: lining up (BUG-73)', () => {
     }
     assert.equal(r.far, null); assert.equal(r.across, null);
   });
+  it('left across its line by the road ride, it turns about its front axle first, then goes in: no jump, dead straight at the end', () => {
+    const { run } = loadBundle();
+    const r = JSON.parse(run(`JSON.stringify((() => {
+      const to = { x: 20, z: -1.2, ry: Math.PI };
+      return [1.7, -1.44, 2.9].map(dh => {
+        const from = { x: 20 + FL_PAD_LINE_UP, z: -1.4, ry: Math.PI + dh }, a = flAxle(from), p = flTurnIn(from, to);
+        if (!p) return { dh, none: true };
+        let step = 0, turn = 0; for (let i = 1; i < p.length; i++) { const A = flAxle(p[i - 1]), B = flAxle(p[i]); step = Math.max(step, Math.hypot(A.x - B.x, A.z - B.z)); turn = Math.max(turn, Math.abs(p[i].ry - p[i - 1].ry)); }
+        const z = p[p.length - 1], still = p.filter(q => Math.abs(Math.sin((q.ry - to.ry) / 2)) > 0.2).every(q => { const A = flAxle(q); return Math.hypot(A.x - a.x, A.z - a.z) < 1e-6; });
+        return { dh, step, turn, still, end: Math.hypot(z.x - to.x, z.z - to.z) + Math.abs(Math.sin((z.ry - to.ry) / 2)), start: Math.hypot(p[0].x - from.x, p[0].z - from.z) };
+      });
+    })())`));
+    for (const o of r) assert.ok(!o.none && o.still && o.step < 0.2 && o.turn < 0.09 && o.end < 1e-6 && o.start < 1e-6, JSON.stringify(o));
+  });
   it('lined up 0.4 u and 0.08 rad off, it still lifts the crate in line', async () => {
     const { run } = loadBundle();
     const r = JSON.parse(await run(`(async () => { ${SETUP}

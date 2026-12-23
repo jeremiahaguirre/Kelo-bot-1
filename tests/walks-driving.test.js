@@ -42,8 +42,9 @@ test('wading: no deep water without getting to the shore, and back to the sand w
     waitForArrival = async () => { if (n++ < ${reached}) { state.botPos = { ...state.targetPos }; return true; } return false; };
     if (${reached} === 1) { const f = waitForArrival; let k = 0; waitForArrival = async () => (++k > 3 ? (state.botPos = { ...state.targetPos }, true) : f()); }
     const ok = await wadeIntoLake();
-    globalThis.__w = JSON.stringify({ ok, z: state.botPos.z, deep: said.includes('The water is getting deeper...'), busy: state.isPracticing });
+    globalThis.__w = JSON.stringify({ ok, z: state.botPos.z === 0 ? 0 : +(state.botPos.z - siteShoreZ(state.botPos.x)).toFixed(6), deep: said.includes('The water is getting deeper...'), busy: state.isPracticing });
   })()`).then(() => JSON.parse(ctx.__w));
   assert.deepEqual(await wade(0), { ok: false, z: 0, deep: false, busy: false });
-  assert.deepEqual(await wade(1), { ok: true, z: 8.3, deep: true, busy: false });
+  // (back on the sand: 0.8 from where the lake begins at that place, as at the old straight shore, z 8.3)
+  assert.deepEqual(await wade(1), { ok: true, z: 0.8, deep: true, busy: false });
 });

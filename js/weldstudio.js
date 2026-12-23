@@ -243,10 +243,11 @@ function buildWeldingStudio3D() {
       box(0.5, 0.35, 0.4, darkPaint, -1.5, 0.2, -0.15);
       [[0.02, 0.1, 0.4], [0.06, -0.08, 0.3], [-0.08, 0.02, 0.45]].forEach(([dx, dz, l], i) => box(0.04, l, 0.04, steel, -1.5 + dx, 0.45, -0.15 + dz, 0.2 * (i - 1), 0, 0.3 * (i - 1)));
 
-      // --- Fire extinguisher by the open side
-      cyl(0.08, 0.08, 0.5, red, -1.72, 0.3, 1.5, 12);
-      cyl(0.03, 0.03, 0.08, blackSteel, -1.72, 0.59, 1.5, 8);
-      hose([[-1.69, 0.6, 1.5], [-1.64, 0.45, 1.57], [-1.64, 0.2, 1.58]], 0.01, rubber);
+      // --- Fire extinguisher, against the outside of the side curtain: at its end it left 34 cm to the curtain's post, on
+      // the way to the table (BUG-231)
+      cyl(0.08, 0.08, 0.5, red, -2.14, 0.3, 0.5, 12);
+      cyl(0.03, 0.03, 0.08, blackSteel, -2.14, 0.59, 0.5, 8);
+      hose([[-2.11, 0.6, 0.5], [-2.06, 0.45, 0.57], [-2.06, 0.2, 0.58]], 0.01, rubber);
 
       // The old sign keeps its name
       // (in the Workshop its name hangs on the wall behind it, js/workshopbuilding.js: this second one hung in the air)

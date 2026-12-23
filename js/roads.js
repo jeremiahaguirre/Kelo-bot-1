@@ -20,6 +20,91 @@ const ROAD_CURB_H = 0.24;   // kerb height: 0.15 m at 1.6 units a metre (it was 
 const MAIN_STREET = { z: -7.4, w: 4.4, x0: -34, x1: 14.8 };   // (it turns south into the yard short of the Disposal Pit)
 // Real widths (1.6 units a metre): two-lane roads 6.5 m (10.4 units, two 3.25 m lanes), single lanes 3.5 m
 // (5.6), turning pads as laid out
+function shoreApronLine(x, z, r, zEnd) {
+      const pts = [[x - r, zEnd]];
+      for (let i = 0; i <= 26; i++) { const a = Math.PI * i / 26; pts.push([x - r * Math.cos(a), z + r * Math.sin(a)]); }
+      pts.push([x + r, zEnd]);
+      return pts;
+    }
+// The gravel on the new land south of the Workshop, all of what Jeremiah drew round in red on 2026-12-23 ("make the red line area
+// all gravel"): from the hangar's concrete and the Workshop's front down to the water, its west and east ends ragged. It is one
+// closed surface like a road (roadLayout), its rows north to south: `north` and `south` say where they begin and end, [x, z].
+const SHORE_GROUND = {
+  north: [[19.7, 12.7], [20.2, 9.6], [20.9, 6.6], [21.7, 2.4], [23, 0.9], [24, 0.25], [43.5, 0.25], [46, 1.2], [61, 1.2], [62.5, 3], [64, 5.2], [71.6, 5.2]],
+  south: [[19.7, 12.7], [19.9, 15], [20.6, 17], [21.3, 18.3], [24.7, 21.9], [28, 24.5], [31.6, 26], [37.7, 27.6], [47.3, 29.4], [55, 30.7], [61.3, 30.1], [64.8, 28.7], [67.4, 25.4], [69.5, 21.1], [70.6, 16], [71.2, 10.9], [71.6, 5.2]],
+  // (wheel ruts, where trucks go most: middle lines, one wheel 1.2 units either side)
+  ruts: [[[61, 8], [54, 12], [45, 17.4], [35, 18], [28.4, 15.8], [25, 11], [24.2, 6]], [[24, 8], [23.9, 15], [24.1, 23]], [[63, 9], [62.4, 16], [56.5, 21.4], [48.5, 20.2], [43, 13], [37, 7]], [[34, 6.6], [43, 9.6], [52, 9], [60, 6.4]]],
+  // (between the hangar and the Workshop it goes on up to there, in rows of its own)
+  notch: { x0: 42.2, x1: 45.6, z: -6.4, cols: 7 },
+  cols: 59
+};
+const SHORE_GROUND_GRID = (() => {
+      const G = SHORE_GROUND, W = G.north[0][0], E = G.north[G.north.length - 1][0], on = (L, x) => { let i = 1; while (i < L.length - 1 && x > L[i][0]) i++; const [a, b] = [L[i - 1], L[i]], t = (x - a[0]) / (b[0] - a[0]); return a[1] + (b[1] - a[1]) * t; };
+      const lines = []; for (let x = W; x < E - 1e-6; x += Math.max(0.1, Math.min(0.5, 0.1 + 0.16 * Math.min(x - W, E - x)))) lines.push(x); lines.push(E);
+      const n = lines.length, m = G.cols + 1, X = new Float32Array(n * m), Z = new Float32Array(n * m);
+      lines.forEach((x, i) => {
+        // (by the water it goes on a little way under it: where the drawn line comes within a unit and a half of the shore)
+        const a = on(G.north, x), s = on(G.south, x), w = siteShoreZ(x) + 0.7, k = siteSmooth((s - siteShoreZ(x) + 2.4) / 1.4), b = s + (w - s) * k;
+        const side = 1 - siteSmooth(Math.min(x - W, E - x) / 5);
+        for (let j = 0; j < m; j++) {
+          const t = Math.max(0, (j - G.notch.cols) / (m - 1 - G.notch.cols)), up = j < G.notch.cols && x > G.notch.x0 && x < G.notch.x1 ? 1 - j / G.notch.cols : 0, z = a + (b - a) * t + (G.notch.z - a) * up, q = i * m + j;
+          const rag = 0.42 * Math.sin(z * 1.35 + 0.6) + 0.3 * Math.sin(z * 3.1 + x) + 0.16 * Math.sin(z * 6.7);
+          X[q] = x + side * rag * siteSmooth((z - 6) / 3); Z[q] = z + (1 - k) * t * side * 0.35 * Math.sin(x * 4.3);
+        }
+      });
+      const line = [], at = (i, j) => line.push([X[i * m + j], Z[i * m + j]]);
+      for (let i = 0; i < n; i += 3) at(i, 0); at(n - 1, 0);
+      for (let i = n - 1; i >= 0; i -= 3) at(i, m - 1);
+      return { n, m, x: X, z: Z, line };
+    })();
+// How far (x, z) is outside the gravel's edge (negative on it): worked out once on a half-unit grid, on the first question
+const shoreGroundEdge = (() => {
+      const P = SHORE_GROUND_GRID.line, D = 0.5, M = 5, xs = P.map(p => p[0]), zs = P.map(p => p[1]), x0 = Math.min(...xs) - M, z0 = Math.min(...zs) - M, nx = Math.ceil((Math.max(...xs) + M - x0) / D) + 1, nz = Math.ceil((Math.max(...zs) + M - z0) / D) + 1;
+      let g = null;
+      const make = () => {
+        g = new Float32Array(nx * nz);
+        const S = P.map((a, i) => { const b = P[(i + 1) % P.length], ex = b[0] - a[0], ez = b[1] - a[1]; return [a[0], a[1], ex, ez, 1 / (ex * ex + ez * ez || 1)]; });
+        for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+          const x = x0 + i * D, z = z0 + j * D; let d = Infinity, inside = false;
+          for (const [ax, az, ex, ez, w] of S) {
+            const u = x - ax, v = z - az, t = Math.max(0, Math.min(1, (u * ex + v * ez) * w)), dx = u - ex * t, dz = v - ez * t, q = dx * dx + dz * dz; if (q < d) d = q;
+            if ((az > z) !== (az + ez > z) && u < ex * v / ez) inside = !inside;
+          }
+          g[j * nx + i] = Math.sqrt(d) * (inside ? -1 : 1);
+        }
+      };
+      return (x, z) => {
+        const u = (x - x0) / D, v = (z - z0) / D; if (!(u >= 0 && v >= 0 && u < nx - 1 && v < nz - 1)) return Infinity;
+        if (!g) make();
+        const i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * nx + i;
+        return (g[k] * (1 - a) + g[k + 1] * a) * (1 - b) + (g[k + nx] * (1 - a) + g[k + nx + 1] * a) * b;
+      };
+    })();
+// What each corner of it is coloured: broad light and dark places, the ruts, and the wet band the lake keeps dark
+let shoreGroundHues = null;
+function shoreGroundHue() {
+      if (shoreGroundHues) return shoreGroundHues;
+      const { n, m, x, z } = SHORE_GROUND_GRID, out = shoreGroundHues = new Uint32Array(n * m), c = new THREE.Color(), wet = new THREE.Color(0x5b5348), rut = new THREE.Color(0x7d7363);
+      const R = SHORE_GROUND.ruts.map(P => new THREE.CatmullRomCurve3(P.map(([a, b]) => new THREE.Vector3(a, 0, b))).getPoints(P.length * 7));
+      for (let q = 0; q < n * m; q++) {
+        const X = x[q], Z = z[q]; let deep = 0;
+        for (const P of R) for (let i = 1; i < P.length; i++) {
+          const a = P[i - 1], ex = P[i].x - a.x, ez = P[i].z - a.z, t = ((X - a.x) * ex + (Z - a.z) * ez) / (ex * ex + ez * ez || 1); if (t < 0 || t > 1) continue;
+          const d = Math.hypot(X - a.x - ex * t, Z - a.z - ez * t); if (d > 2.6) continue;
+          deep = Math.max(deep, Math.exp(-(((d - 1.2) / 0.42) ** 2)) * (0.65 + 0.35 * Math.sin(X * 0.7 + Z * 0.5)));
+        }
+        const broad = Math.sin(X * 0.21 + 1.3 * Math.sin(Z * 0.13)) * Math.sin(Z * 0.27 - 0.8 * Math.sin(X * 0.17)) + 0.5 * Math.sin(X * 0.57 - Z * 0.43);
+        c.setHex(0x978c7a).multiplyScalar(1 + 0.045 * broad); c.lerp(rut, 0.55 * deep);
+        c.lerp(wet, 0.8 * siteSmooth((Z - siteShoreZ(X) + 2.1 + 0.3 * Math.sin(X * 0.31) + 0.15 * Math.sin(X * 0.83)) / 2));
+        out[q] = c.getHex();
+      }
+      return out;
+    }
+// The ways across it that stay free (nothing parks there): the turning circle for a pickup with a long trailer, a strip round in a
+// U of 29 units, and the way round to the boat launch, so a truck comes to it facing north with the trailer straight behind
+const SHORE_WAYS = [{ w: 14.6, pts: shoreApronLine(53.5, 11.8, 7.1, 7) }, { w: 5.6, pts: [[24, 7.2], [24, 20.6]] },
+  { w: 5.6, pts: [[24, 7.2], [24.37, 10.2], [25.45, 12.8], [27.16, 15.04], [29.4, 16.75], [32, 17.83], [34.8, 18.2], [44, 18.2]] }];
+function onShoreWay(x, z, pad = 0) { return z > 7 - pad && SHORE_WAYS.some(r => roadWithin(r, x, z, r.w / 2 + pad)); }
 const KELO_ROADS = [
   // Walk-only (Jeremiah, 2026-12-15: no vehicles in the home town): vehicles go round on the Town bypass
   { id: 'main_street', name: 'Main Street', kind: 'gravel', w: MAIN_STREET.w, walkOnly: true,
@@ -55,7 +140,9 @@ const KELO_ROADS = [
   { id: 'pass_pad_north', name: 'Pass Road turning pad', kind: 'gravel', w: 9, through: true, pts: [[68, -58], [75, -58]] },
   { id: 'pass_pad_south', name: 'Pass foot turning pad', kind: 'gravel', w: 7, through: true, pts: [[68.5, -19], [75, -19]] },
   // Map 2026: the valley's roads to the new sites (js/sitedata.js SITE.roads)
-  ...SITE.roads
+  ...SITE.roads,
+  // (`area`: its shape is SHORE_GROUND_GRID, `pts` its edge, roadCentreDistance counts from that. Last: where another road crosses it, that one is the answer)
+  { id: 'shore_ground', name: 'Shore gravel', kind: 'gravel', w: 5.6, area: true, pts: SHORE_GROUND_GRID.line }
 ];
 
 // Is (x, z) in the town no vehicle drives or parks in (SITE.townNoVehicles; pad grows it)? `small`: a
@@ -80,6 +167,7 @@ function townFootpathAt(x, z) {
 
 // Distance from (x, z) to a road's centre line
 function roadCentreDistance(r, x, z) {
+      if (r.area) return shoreGroundEdge(x, z) + r.w / 2;
       let best = Infinity;
       for (let i = 1; i < r.pts.length; i++) {
         const [ax, az] = r.pts[i - 1], [bx, bz] = r.pts[i];
@@ -160,6 +248,7 @@ function laOnlyGroundAt(x, z, pad = 0) {
 function keloRoadRects() {
       const out = [];
       KELO_ROADS.forEach(r => {
+        if (r.area) { const { n, m, x, z } = SHORE_GROUND_GRID; for (let i = 6; i < n; i += 6) { const a = (i - 6) * m, b = i * m; out.push({ minX: x[a], maxX: x[b], minZ: Math.max(z[a], z[b]), maxZ: Math.min(z[a + m - 1], z[b + m - 1]) }); } return; }
         for (let i = 1; i < r.pts.length; i++) {
           const [ax, az] = r.pts[i - 1], [bx, bz] = r.pts[i], h = r.w / 2;
           out.push({ minX: Math.min(ax, bx) - h, maxX: Math.max(ax, bx) + h, minZ: Math.min(az, bz) - h, maxZ: Math.max(az, bz) + h });
@@ -171,9 +260,16 @@ function keloRoadRects() {
 // The ground's colour on a road (the terrain material reads it to choose the gravel or path texture);
 // the edges blend into the grass over the last half unit
 const ROAD_COLOURS = { gravel: 0x8f8270, path: 0xa3927a, paved: 0x6f6b66 };
+let roadApronGround = null;
 function keloRoadColour(c, x, z) {
-      const r = keloRoadAt(x, z, 0.5);
-      if (!r || r.elevated) return false;   // (the bridge and its ramps are drawn by js/railbridge.js)
+      const r = keloRoadAt(x, z, 0.5) || keloRoadAt(x, z, 2.6);
+      if (r && r.area) {   // (the shore's gravel has no kerb of its own: its gravel thins out into the grass over two units, raggedly)
+        const d = roadCentreDistance(r, x, z) - r.w / 2 + 0.5 * Math.sin(x * 1.9 + z * 0.7) * Math.sin(z * 1.6 - x * 0.4);
+        const on = 1 - Math.max(0, Math.min(1, (d - 0.5) / 1.8));
+        if (on > 0) c.lerp(roadApronGround || (roadApronGround = new THREE.Color(ROAD_COLOURS.gravel)), on * on * (3 - 2 * on));
+        return on > 0;
+      }
+      if (!r || r.elevated || roadCentreDistance(r, x, z) >= r.w / 2 + 0.5) return false;   // (the bridge and its ramps are drawn by js/railbridge.js)
       const edge = Math.min(1, Math.max(0, (r.w / 2 + 0.5 - roadCentreDistance(r, x, z)) / 0.9));
       if (edge <= 0) return false;
       const keep = c.clone();
@@ -223,12 +319,13 @@ function roadPoint(smp, i, o) {
 const CURB_ROADS = new Set(['west_road', 'east_road', 'pass_road', 'yard_street', 'hangar_lane', 'north_apron']);
 // Which road lies on top where two meet: paved over stone paths over gravel, then the later in the list
 const ROAD_RANK = { gravel: 0, path: 1, paved: 2 };
-function roadOver(a, b) { const d = ROAD_RANK[a.kind] - ROAD_RANK[b.kind]; return d ? d > 0 : KELO_ROADS.indexOf(a) > KELO_ROADS.indexOf(b); }
+function roadOver(a, b) { const d = ROAD_RANK[a.kind] - ROAD_RANK[b.kind]; return d ? d > 0 : a.area || b.area ? !a.area : KELO_ROADS.indexOf(a) > KELO_ROADS.indexOf(b); }
 
 // Is (x, z) under road r's drawn surface, `inset` in from its edge? (As drawn: it stops square at its ends and cuts the
 // outside of a bend, where roadWithin goes round.)
 function roadCovers(r, x, z, inset = 0.05) {
       const h = r.w / 2 - inset; if (!roadWithin(r, x, z, h)) return false;
+      if (r.area) return true;
       const P = r.pts, last = P.length - 1;
       for (let i = 1; i <= last; i++) {
         const ax = P[i - 1][0], az = P[i - 1][1], dx = P[i][0] - ax, dz = P[i][1] - az, t = ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1);
@@ -257,7 +354,7 @@ function roadJoined(r) {
       [0, 1].forEach(e => {
         const E = r.pts[e ? n - 1 : 0], d = dir(r.pts, e); let far = 0;
         for (const o of KELO_ROADS) {
-          if (o === r || o.elevated || !keloRoadActive(o)) continue;
+          if (o === r || o.elevated || o.area || r.area || !keloRoadActive(o)) continue;
           [0, 1].forEach(f => { const F = o.pts[f ? o.pts.length - 1 : 0]; if (Math.hypot(F[0] - E[0], F[1] - E[1]) > 0.6) return; const q = dir(o.pts, f), c = -(d[0] * q[0] + d[1] * q[1]); if (c < -0.2 || c > 0.9999) return; far = Math.max(far, Math.min(r.w, o.w) / 2 * Math.min(1, Math.sqrt((1 - c) / (1 + c)))); });
         }
         if (far > 0.05) { pts[e ? n - 1 : 0] = [E[0] + d[0] * far, E[1] + d[1] * far]; }
@@ -268,7 +365,7 @@ function roadJoined(r) {
 // within 4 mm of the straight line between two rows) and where another road is near
 function roadRows(r) {
       const S = ROAD_SURFACE, W = r.w / 2 + (r.kind === 'paved' ? S.shoulder : r.kind === 'gravel' ? S.verge : S.border), base = roadSamples(r, 3), G = getAnalyticalGroundHeight;
-      const others = KELO_ROADS.filter(o => o.id !== r.id && !o.elevated && keloRoadActive(o));
+      const others = KELO_ROADS.filter(o => o.id !== r.id && !o.elevated && !o.area && keloRoadActive(o));   // (the shore's level gravel needs no closer rows)
       const mid = (a, b) => { const l = Math.hypot(b.x - a.x, b.z - a.z); return { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, s: (a.s + b.s) / 2, seg: b.seg, v: false, nx: -(b.z - a.z) / l, nz: (b.x - a.x) / l, l }; };
       let rows = base;
       for (let pass = 0; pass < 5; pass++) {
@@ -287,17 +384,25 @@ function roadRows(r) {
       }
       return rows;
     }
+function shoreGroundLayout(r) {
+      const S = ROAD_SURFACE, { n, m, x, z } = SHORE_GROUND_GRID, g = new Float32Array(n * m), lift = new Float32Array(n * m), smp = [], off = Array.from({ length: m }, (_, j) => (j - (m - 1) / 2) * 0.5);
+      for (let i = 0; i < n; i++) { smp.push({ x: x[i * m + (m >> 1)], z: z[i * m + (m >> 1)], s: 0, nx: 0, nz: 1 }); for (let j = 0; j < m; j++) { const q = i * m + j; g[q] = getAnalyticalGroundHeight(x[q], z[q]); lift[q] = i && j && i < n - 1 && j < m - 1 ? S.lift.gravel : S.lift.edge; } }
+      return { r, smp, cols: off.slice(1).map((b, j) => ({ a: off[j], b, k: 'gravel' })), off, n, m, x, z, g, lift, hue: shoreGroundHue() };
+    }
 // A road laid out on the ground: its samples along (rows) and its strips' edges across (bounds), the ground's height at
 // each crossing and how far over it the surface lies. Also what the ground under it is kept below.
 function roadLayout(r) {
+      if (r.area) return shoreGroundLayout(r);
       const S = ROAD_SURFACE, smp = roadRows(roadJoined(r)), cols = roadColumns(r), off = [cols[0].a, ...cols.map(c => c.b)];
       const n = smp.length, m = off.length, h = r.w / 2, x = new Float32Array(n * m), z = new Float32Array(n * m), g = new Float32Array(n * m), lift = new Float32Array(n * m);
-      const meets = (x, z) => KELO_ROADS.some(o => o.id !== r.id && !o.elevated && keloRoadActive(o) && roadWithin(o, x, z, o.w / 2 + 0.05));
+      const meets = (x, z, kind) => KELO_ROADS.some(o => o.id !== r.id && (!kind || o.kind === kind) && !o.elevated && keloRoadActive(o) && roadWithin(o, x, z, o.w / 2 + 0.05));
       for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) {
         const q = i * m + j, o = off[j];
         [x[q], z[q]] = roadPoint(smp, i, o); g[q] = getAnalyticalGroundHeight(x[q], z[q]);
         // (out flush at the edges, and at an end that meets no other road: no step up or down)
         lift[q] = Math.abs(o) > h + 1e-6 || ((i === 0 || i === n - 1) && !meets(x[q], z[q])) ? S.lift.edge : S.lift[r.kind];
+        // (asphalt that ends on gravel comes down to just over it: no step, and the gravel stays under it)
+        if ((i === 0 || i === n - 1) && r.kind === 'paved' && lift[q] > S.lift.gravel && !meets(x[q], z[q], 'paved')) lift[q] = S.lift.gravel + 0.007;
       }
       return { r, smp, cols, off, n, m, x, z, g, lift };
     }
@@ -362,7 +467,7 @@ function* roadSurfaceSteps() {
             if (C.k === 'track' && !(clear[i - 1] && clear[i])) hex = ROAD_STRIP_LOOK.mat[1];
             else if (C.k === 'line' && !(isClear(i - 1, sd) && isClear(i, sd))) hex = ROAD_STRIP_LOOK.mat[1];
             else if (C.k === 'centre' && !(clear[i - 1] && clear[i] && ((rows[i - 1].s + rows[i].s) / 2) % (S.dash[0] + S.dash[1]) < S.dash[0])) hex = ROAD_STRIP_LOOK.mat[1];
-            const row = k => { const q = k * m + j, a = pushV(L.x[q], L.z[q], L.g[q], L.lift[q], hex, normal(q)); pushV(L.x[q + 1], L.z[q + 1], L.g[q + 1], L.lift[q + 1], hex, normal(q + 1)); return a; };
+            const row = k => { const q = k * m + j, a = pushV(L.x[q], L.z[q], L.g[q], L.lift[q], L.hue ? L.hue[q] : hex, normal(q)); pushV(L.x[q + 1], L.z[q + 1], L.g[q + 1], L.lift[q + 1], L.hue ? L.hue[q + 1] : hex, normal(q + 1)); return a; };
             if (prev < 0 || was !== hex) prev = row(i - 1);
             const b = row(i);
             // (in a loop tighter than the road is wide the inside folds back: its faces still look up)
@@ -374,6 +479,7 @@ function* roadSurfaceSteps() {
         }
         // The skirt: down into the ground along both sides and across the ends, so nothing of it hangs in the air
         const skirt = (q0, q1, hex, part) => {
+          if (L.hue) hex = L.hue[q0];
           const dx = L.x[q1] - L.x[q0], dz = L.z[q1] - L.z[q0], l = Math.hypot(dx, dz) || 1, N = [-dz / l * 0.3, 0.95, dx / l * 0.3];
           const a = pushV(L.x[q0], L.z[q0], L.g[q0], L.lift[q0], hex, N), b = pushV(L.x[q1], L.z[q1], L.g[q1], L.lift[q1], hex, N);
           const d = pushV(L.x[q0], L.z[q0], L.g[q0], L.lift[q0] - S.skirt, hex, N), e = pushV(L.x[q1], L.z[q1], L.g[q1], L.lift[q1] - S.skirt, hex, N);
@@ -417,6 +523,15 @@ function* roadSurfaceSteps() {
           });
         }
         if (r.kind !== 'paved') continue;
+
+        // Where the asphalt ends on gravel: a flush concrete beam across, as a real road has, so its edge stays a clean line
+        [0, n - 1].forEach(i => {
+          const p = rows[i], q = rows[i ? n - 2 : 1], l = Math.hypot(p.x - q.x, p.z - q.z) || 1, tx = (p.x - q.x) / l, tz = (p.z - q.z) / l, past = (o, d) => roadWithin(o, p.x + tx * d, p.z + tz * d, o.w / 2);
+          if (nearPaved.some(o => past(o, 1.2)) || !near.some(o => o.kind === 'gravel' && past(o, 1.2))) return;
+          const along = [-0.06, 0.42, 0.6], wide = Math.ceil(r.w / 0.7), first = lifts.length, w = h + 0.1;
+          along.forEach((d, a) => { for (let j = 0; j <= wide; j++) { const o = -w + 2 * w * j / wide, x = p.x + tx * d - tz * o, z = p.z + tz * d + tx * o; pushV(x, z, ground(x, z), a === 2 || j === 0 || j === wide ? S.lift.edge : S.lift.gravel + 0.014 - a * 0.004, 0xa29d94, UP); } });
+          for (let a = 0; a < 2; a++) for (let j = 0; j < wide; j++) { const A = first + a * (wide + 1) + j, B = A + wide + 1; parts.concrete.push(A, A + 1, B, A + 1, B + 1, B); }
+        });
 
         // Crosswalks and stop bars at town & yard intersections: paint, drawn over the asphalt at any distance (its own
         // material, a stronger depth offset), in pieces short enough to lie on it
@@ -470,6 +585,7 @@ function* roadSurfaceSteps() {
       const extra = { vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 };
       const m = new THREE.Mesh(geo, kinds.map(k => floorMaterial(k === 'paint' ? 'asphalt' : k, { color: 0xffffff, extra: k === 'paint' ? { ...extra, polygonOffsetFactor: -4, polygonOffsetUnits: -8 } : extra, ...(k === 'concrete' ? { size: null } : null) })));
       m.name = 'roadSurfaces';
+      m.renderOrder = -1;   // (first of all solid things: the ground hidden under the roads and the shore's gravel is then never shaded)
       m.receiveShadow = true;
       m.userData.castLocked = true;   // (flat on the ground: its shadow would only fall on itself)
       m.matrixAutoUpdate = false;
@@ -545,7 +661,7 @@ function roadsCutDrawn(box) {
       };
       if (typeof terrainGroundMesh !== 'undefined' && terrainGroundMesh) { const g = terrainGroundMesh.geometry; done(g, g.parameters.widthSegments + 1, g.parameters.heightSegments + 1); }
       if (typeof siteValleyMeshes === 'function') siteValleyMeshes().forEach(m => { const G = m.geometry.userData.siteGrid; if (G) done(m.geometry, G.W, G.H, G); });
-      if (typeof northPatchMesh !== 'undefined' && northPatchMesh) { const g = northPatchMesh.geometry, p = g.attributes.position; let W = 1; while (W < p.count && p.getZ(W) === p.getZ(0)) W++; done(g, W, p.count / W); }
+      if (typeof northPatchMesh !== 'undefined') for (const m of [northPatchMesh, shorePatchMesh]) if (m) { const g = m.geometry, p = g.attributes.position; let W = 1; while (W < p.count && p.getZ(W) === p.getZ(0)) W++; done(g, W, p.count / W); }
       if (typeof siteValleyJob !== 'undefined' && siteValleyJob) siteValleyJob.redo = true;   // (a tile being made: once more)
     }
 // The ground itself moved in this box (a dig, a fill, the Workshop's pad, the railway's cut): the roads there lie on it again,
@@ -727,6 +843,7 @@ function buildValleyStreetLights3D() {
       KELO_ROADS.forEach(r => {
         if (!VALLEY_LIGHT_ROADS.has(r.id)) return;
         const step = spacingFor(r.id);
+        if (r.area) return;   // (its lamps are the road's it opens off)
         const smp = roadSamples(r, 2.0);
         if (!smp.length) return;
         const totalS = smp[smp.length - 1].s;
@@ -745,7 +862,7 @@ function buildValleyStreetLights3D() {
           const x = p.x + p.nx * sd * off, z = p.z + p.nz * sd * off;
           if (lampInYardMouth(x, z)) continue;
           if (typeof SITE !== 'undefined' && SITE.lake && z > SITE.lake.shoreZ - 0.5) continue;
-          if (KELO_ROADS.some(o => o !== r && roadCentreDistance(o, x, z) < o.w / 2 + 1.1)) continue;
+          if (KELO_ROADS.some(o => o !== r && !o.area && roadCentreDistance(o, x, z) < o.w / 2 + 1.1)) continue;
           if (spots.some(sp => Math.hypot(sp.x - x, sp.z - z) < 9.5)) continue;
           // Inward direction toward road centre
           const dx = -p.nx * sd, dz = -p.nz * sd;

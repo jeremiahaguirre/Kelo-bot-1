@@ -192,10 +192,12 @@ function weldMark(name, out = new THREE.Vector3()) {
     }
 
 // Where he stands for each part of the job (studio-local x, z) and which way he faces
+const WELD_HOOD_SPOT = { x: 3.10, z: -0.30, face: Math.PI };   // (js/weldhood.js WELD_HOOD.hook, 0.87 m before the column)
 const WELD_SPOTS = {
   front: { x: 1.65, z: 1.08, face: Math.PI },        // the welder's front panel, sockets, hooks
   side: { x: 2.36, z: -0.34, face: -Math.PI / 2 },   // the cylinder, regulator, gas inlet, wire door
   gloves: { x: 1.65, z: 0.92, face: Math.PI },       // a step closer: his gloves lie on top of the welder
+  hood: WELD_HOOD_SPOT,                              // the hook on the column
   weld: { x: 0.0, z: 1.25, face: Math.PI }           // at the table, a step in from his usual spot
 };
 // The joint he welds (studio-local), at the front of the table where he can reach it
@@ -265,27 +267,7 @@ function weldMesh(geo, mat, parent, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0)
       return m;
     }
 
-// The welding hood: a black shell on a headgear that pivots at his headphone ears, with a dark lens
-function buildWeldHoodModel() {
-      const g = new THREE.Group();
-      const shellMat = weldMat(0x1b1d22, 0.45, 0.1, { side: THREE.DoubleSide });
-      const shell = weldMesh(new THREE.SphereGeometry(0.44, 26, 16, Math.PI / 2 - 1.12, 2.24, 0.42, 2.0), shellMat, g);
-      shell.scale.set(1.06, 0.86, 1);
-      // A stripe of his amber down the middle, for luck
-      const stripe = weldMesh(new THREE.SphereGeometry(0.445, 6, 10, Math.PI / 2 - 0.05, 0.1, 0.42, 0.62), weldMat(0xffb547, 0.4, 0.2, { side: THREE.DoubleSide }), g);
-      stripe.scale.copy(shell.scale);
-      // The lens: a frame and an auto-darkening filter that goes dark when the arc strikes
-      weldMesh(new THREE.BoxGeometry(0.24, 0.12, 0.03), weldMat(0x0b0c0e, 0.5), g, 0, 0.0, 0.43);
-      const lens = weldMesh(new THREE.BoxGeometry(0.19, 0.08, 0.012), weldMat(0x2c5d3c, 0.08, 0.4, { emissive: 0x0b2a16, emissiveIntensity: 0.4 }), g, 0, 0.0, 0.447);
-      // Headgear: pivot knobs over each ear and the side arms to the shell
-      [-1, 1].forEach(s => {
-        weldMesh(new THREE.CylinderGeometry(0.04, 0.04, 0.03, 12), weldMat(0x2b2d30, 0.5), g, s * 0.47, 0, 0.0, 0, 0, Math.PI / 2);
-        weldMesh(new THREE.BoxGeometry(0.02, 0.05, 0.2), weldMat(0x2b2d30, 0.5), g, s * 0.455, 0, 0.09, 0, -s * 0.35, 0);
-      });
-      g.userData.lens = lens;
-      return g;
-    }
-
+// (his welding hood: js/weldhood.js buildWeldHoodModel)
 // A MIG gun: handle, trigger, swan neck and copper nozzle. Origin at the nozzle tip; 'back' is where the lead goes in.
 function buildWeldGunModel() {
       const g = new THREE.Group();
@@ -466,7 +448,6 @@ function buildWeldingRig3D() {
       P.clamp = buildWeldClampModel();
       g.add(P.clamp);
       P.hoodOnHook = buildWeldHoodModel();
-      P.hoodOnHook.scale.setScalar(0.8);
       g.add(P.hoodOnHook);
       P.gloves = buildWeldGlovesModel();
       g.add(P.gloves);
@@ -734,11 +715,10 @@ function syncWeldRig() {
         weldRig.group.add(P.spool);
       }
       if (P.spool && weldRig.inHand !== P.spool) { P.spool.visible = Boolean(s.wire); at(P.spool, 'spool'); }
-      // Hood on its hook, gloves on top of the welder
-      if (weldRig.inHand !== P.hoodOnHook) {
+      // Hood on its hook (hoodAt 'cart': its name from when that was on the cart), gloves on top of the welder
+      if (!weldHoodMove.on) {
         P.hoodOnHook.visible = s.hoodAt === 'cart';
-        at(P.hoodOnHook, 'hoodHook', -0.06, -0.1, 0);
-        P.hoodOnHook.rotation.set(0.25, -Math.PI / 2, 0);
+        weldHoodHang(P.hoodOnHook);
       }
       if (weldRig.inHand !== P.gloves) {
         P.gloves.visible = s.glovesAt === 'cart' && !weldGloves.left;   // (a plain pair only until the real ones are loaded)
@@ -750,18 +730,6 @@ function syncWeldRig() {
       if (s.glovesAt === 'cart' || s.glovesAt === 'hands') weldGlovesLoad();
       if (!weldGloves.busy && weldGloves.left && (weldGloves.left.at === 'on') !== (s.glovesAt === 'hands')) weldGlovesSettle(s.glovesAt);
       Object.values(C).forEach(c => { c.key = ''; });
-    }
-
-// The hood on his head: pivots at his headphone ears (js/kelo-body.js head rig)
-function ensureWeldHood() {
-      if (weldRig.hood || typeof keloHead === 'undefined' || !keloHead) return;
-      const pivot = new THREE.Group();
-      pivot.position.set(0, 0.3, 0);
-      pivot.add(buildWeldHoodModel());
-      pivot.rotation.x = weldRig.hoodAngle;
-      pivot.visible = false;
-      keloHead.add(pivot);
-      weldRig.hood = pivot;
     }
 
 // --- Moving him through the steps ---------------------------------------------------------------------
@@ -1275,8 +1243,8 @@ async function prepareWeldingStation(plan) {
       await weldReach(v => weldMark('knobs', v), 1300);
       // 9. Hood and gloves: fetched the first time, then they live on the cart
       if (s.hoodAt !== 'cart' && s.hoodAt !== 'head' && gear.hood.name) {
-        await weldFetch(gear.hood.name, 'front');
-        await weldPutCarried(weldMark('hoodHook').add(_weldV2.set(-0.06, -0.1, 0)), obj => { weldTakeOver(obj); s.hoodAt = 'cart'; syncWeldRig(); });
+        await weldFetch(gear.hood.name, 'hood');
+        await weldPutCarried(weldHookRest(new THREE.Vector3()).add(_weldV2.set(0, -0.72, 0.12)), obj => { const from = obj && obj.matrixWorld.clone(); s.hoodAt = 'cart'; syncWeldRig(); if (from) { from.compose(_weldV.setFromMatrixPosition(from).setY(_weldV.y + 0.44), P.hoodOnHook.quaternion, P.hoodOnHook.scale); weldEase(P.hoodOnHook, 600, from); } weldTakeOver(obj); });
       }
       if (s.glovesAt !== 'cart' && s.glovesAt !== 'hands' && gear.gloves.name) {
         await weldFetch(gear.gloves.name, 'front');
@@ -1289,14 +1257,9 @@ async function prepareWeldingStation(plan) {
         syncWeldRig();
       }
       if (s.hoodAt === 'cart') {
+        await weldWalkTo('hood');
         weldSay('Putting on my welding hood', 'Hood on, flipped up for now. It comes down before the arc, every time.');
-        await weldReach(v => P.hoodOnHook.getWorldPosition(v), 800);
-        weldHold(P.hoodOnHook);
-        await weldReach(v => keloHead.localToWorld(v.set(0, 0.45, 0.25)), 900);
-        weldHold(null);
-        s.hoodAt = 'head';
-        weldRig.hoodAngle = -1.75;
-        syncWeldRig();
+        await weldHoodCarry(1);
       }
       savePersistentBrainState();
       return true;
@@ -1639,16 +1602,12 @@ async function finishWeldingSession(plan) {
           weldRig.valveTurning = 0;
           s.valveOpen = false;
         }
-        await weldWalkTo('front');
         if (s.hoodAt === 'head') {
-          weldSay('Hanging up my hood', 'Hood back on its hook on the cart, gloves on top of the welder.');
-          await weldReach(v => keloHead.localToWorld(v.set(0, 0.45, 0.25)), 700);
-          weldHold(P.hoodOnHook);
-          s.hoodAt = 'cart';
-          if (weldRig.hood) weldRig.hood.visible = false;
-          await weldReach(v => weldMark('hoodHook', v).add(_weldV2.set(-0.06, -0.1, 0)), 1000);
-          weldHold(null);
+          await weldWalkTo('hood');
+          weldSay('Hanging up my hood', 'Hood back on its hook, gloves on top of the welder.');
+          await weldHoodCarry(-1);
         }
+        await weldWalkTo('front');
         if (s.glovesAt === 'hands') {
           // (pulled off by the fingertips, one after the other, and laid on top of the welder)
           weldSay('Taking my gloves off', 'Gloves off, back on top of the welder.');
@@ -1669,7 +1628,7 @@ async function finishWeldingSession(plan) {
         weldRig.seam = null; weldRig.leftAt = null; weldRig.grinding = false; weldRig.work = null;
         weldGrinderToRest();
         weldRig.arc = false;
-        weldRig.hoodDown = false;
+        weldRig.hoodDown = false; weldHoodMove.on = false; if (s.hoodAt === 'head') s.hoodAt = 'cart';   // (cut short: it is on its hook)
         weldRig.active = false;
         clearWeldBead();
         syncWeldRig();
@@ -1957,6 +1916,7 @@ function poseKeloForWelding(t) {
         return;
       }
       if (pose.kind === 'glove') { weldGlovePose(pose, dt, gy); return; }
+      if (pose.kind === 'hood') { weldHoodPose(pose, dt); return; }
       if (pose.kind === 'crane') {
         // Working the crane's remote in his left hand, his eyes on what hangs on it
         weldArmEase('right', dt); weldArmEase('left', dt);
@@ -2092,7 +2052,7 @@ function updateWeldingRigAfterPose(t) {
       if (weldRig.inHand && keloRightHand) {
         keloGroup.updateMatrixWorld(true);
         weldPalmWorld(weldRig.inHand.position, keloRightHand);
-        if (weldRig.inHand === P.hoodOnHook || weldRig.inHand === P.regulator) weldRig.inHand.rotation.set(0, keloGroup.rotation.y, 0);
+        if (weldRig.inHand === P.regulator) weldRig.inHand.rotation.set(0, keloGroup.rotation.y, 0);
       }
       if (weldRig.held.length) { keloGroup.updateMatrixWorld(true); weldHeldFollow(); }
       if (weldRig.active && keloHead) weldRig.eyeY = keloHead.localToWorld(_weldD.set(0, 0.3, 0.1)).y;   // (as drawn)
@@ -2100,17 +2060,7 @@ function updateWeldingRigAfterPose(t) {
       if (weldRig.holdingGun && weldTool.node) { weldTool.node.updateWorldMatrix(true, false); weldTool.drawn.copy(weldTool.node.matrixWorld); }
       weldGlovesFrame(dt);
       Object.values(weldRig.cables).forEach(c => { try { updateWeldCable(c); } catch (e) { c.a = c.b = null; c.mesh.visible = false; } });
-      // The hood flips: up, or down for the arc
-      if (weldRig.hood) {
-        const want = weldRig.hoodDown ? 0 : -1.75;
-        weldRig.hoodAngle += (want - weldRig.hoodAngle) * (1 - Math.exp(-(weldRig.hoodDown ? 22 : 8) * dt));
-        weldRig.hood.rotation.x = weldRig.hoodAngle;
-        const lens = weldRig.hood.children[0] && weldRig.hood.children[0].userData.lens;
-        if (lens) {
-          lens.material.color.setHex(weldRig.arc ? 0x050806 : 0x2c5d3c);
-          lens.material.emissiveIntensity = weldRig.arc ? 0 : 0.4;
-        }
-      }
+      weldHoodFrame(dt);   // (the hood: on its way, up, or down for the arc; js/weldhood.js)
       // Wire door, valve wheel, gauges
       if (weldStudio.door) weldStudio.door.rotation.y += ((weldRig.doorOpen ? -1.5 : 0) - weldStudio.door.rotation.y) * (1 - Math.exp(-6 * dt));
       if (P.cylinder && weldRig.valveTurning) P.cylinder.userData.wheel.rotation.y += weldRig.valveTurning * dt * 4;
@@ -2214,8 +2164,7 @@ if (typeof ITEM_MODEL_RULES !== 'undefined') ITEM_MODEL_RULES.unshift(
   [/welding (hood|helmet|mask)|auto-?darkening/, () => {
     const g = new THREE.Group();
     const h = buildWeldHoodModel();
-    h.scale.setScalar(0.42);
-    h.position.y = 0.16;
+    h.position.y = 0.44;
     g.add(h);
     return realSize(g);
   }],

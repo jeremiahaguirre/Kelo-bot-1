@@ -18,7 +18,7 @@ const WELD_CART_AT = { x: 1.65, z: 0.35 };
 const WELD_CART = { w: 0.4464, d: 0.944, h: 0.608, shelf: 0.3344, front: 0.2352, hinge: { x: 0.2264, y: 0.6384, z: -0.16 } };
 const WELD_CART_MARKS = {
   gunSocket: [-0.128, 0.66, 0.26], workSocket: [0.128, 0.66, 0.26], gasInlet: [0.176, 0.86, -0.744], bottle: [0.06, 0.112, -0.888],
-  spool: [0.1312, 0.672, -0.5], hoodHook: [-0.2944, 0.9, 0.1], gunHook: [-0.2944, 0.84, -0.12], regulatorHook: [0.224, 1.176, -1.0352],
+  spool: [0.1312, 0.672, -0.5], gunHook: [-0.2944, 0.84, -0.12], regulatorHook: [0.224, 1.176, -1.0352],
   clampRest: [0.096, 0.2144, 0.12], glovesRest: [0, 0.95, 0], knobs: [-0.0888, 0.84, 0.27]
 };
 function weldCartBuild() {
@@ -143,18 +143,9 @@ function buildWeldingStudio3D() {
       const floorMat = new THREE.MeshStandardMaterial({ map: scorchedConcreteTexture(), roughness: 0.92 });
       floorMat.map.anisotropy = 4;
 
-      // --- Interior welding bay safety mat + articulated overhead fume extractor hood & flex duct
+      // --- Interior welding bay safety mat
       const matSlab = add(new THREE.BoxGeometry(3.3, 0.025, 2.1), floorMat, 0.25, 0.012, 0.0);
       matSlab.castShadow = false;
-      // Overhead fume extractor hood & articulated ducting above the welding table
-      const hoodMat = finish(std(0x334155, 0.4, 0.6), 'steel');
-      const hoodCone = add(new THREE.CylinderGeometry(0.18, 0.46, 0.32, 4), hoodMat, 0, 2.15, 0, 0, Math.PI / 4, 0);
-      hoodCone.castShadow = false;
-      hose([[0, 2.31, 0], [0, 2.75, -0.35], [0, 3.05, -0.95]], 0.11, blackSteel);
-      const hoodLight = new THREE.Mesh(new THREE.PlaneGeometry(0.45, 0.45), new THREE.MeshStandardMaterial({ color: 0xfef9c3, emissive: 0xfef08a, emissiveIntensity: 1.1 }));
-      hoodLight.rotation.x = Math.PI / 2;
-      hoodLight.position.set(0, 1.98, 0);
-      g.add(hoodLight);
       // Anti-fatigue rubber mat where Kelo stands to weld
       box(1.4, 0.02, 0.6, rubber, 0, 0.01, 1.15).castShadow = false;
 
@@ -221,16 +212,6 @@ function buildWeldingStudio3D() {
       cyl(0.015, 0.015, 0.4, steel, -1.45, 0.92, 0.6, 10, 0, 0, Math.PI / 2);   // (the shaft its wheels are on)
       [-0.17, 0.17].forEach(dx => cyl(0.09, 0.09, 0.03, std(0x8a8a86, 0.95), -1.45 + dx, 0.92, 0.6, 14, 0, 0, Math.PI / 2));
 
-      // --- Fume extractor: a wall bracket, two arm sections with joints, and a hood over the table
-      const arm = new THREE.Group();
-      box(0.12, 0.2, 0.12, std(0xd8d4c8, 0.6), 0, 0, 0, 0, 0, 0, arm);
-      cyl(0.06, 0.06, 1.0, std(0xd8d4c8, 0.6), 0, 0.05, 0.5, 10, Math.PI / 2 - 0.25, 0, 0, arm);
-      add(new THREE.SphereGeometry(0.075, 8, 6), blackSteel, 0, -0.07, 1.0, 0, 0, 0, arm);
-      cyl(0.055, 0.055, 0.7, std(0xd8d4c8, 0.6), 0, -0.3, 1.15, 10, 0.5, 0, 0, arm);
-      add(new THREE.ConeGeometry(0.2, 0.22, 14, 1, true), std(0xc9c4b6, 0.55, 0.2), 0, -0.68, 1.3, 0, 0, 0, arm).material.side = THREE.DoubleSide;
-      arm.position.set(-0.3, 2.45, -2.0);
-      g.add(arm);
-
       // --- Steel stock: a cantilever rack on the left wall with bars and tube, and an offcut bin
       [-1.7, -0.6].forEach(z => {
         box(0.08, 1.9, 0.08, frame, -1.8, 0.95, z);
@@ -263,6 +244,8 @@ function buildWeldingStudio3D() {
         box(0.9, 0.06, 0.14, darkPaint, x, 2.53, -1.0);
         box(0.85, 0.02, 0.1, glow, x, 2.5, -1.0).castShadow = false;
       });
+      // --- The fume arm over the table and the hook for his hood, on the columns behind (js/weldhood.js)
+      if (typeof weldStudioFixtures === 'function') weldStudioFixtures(g, inWorkshop ? null : darkPaint, glow);
       const shopLight = new THREE.PointLight(0xffc98a, 0, 8, 2);
       shopLight.position.set(0.5, 2.35, -0.9);
       g.add(shopLight);

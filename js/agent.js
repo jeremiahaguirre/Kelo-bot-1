@@ -151,10 +151,10 @@ const TOWN_LOCATIONS = {
     "building": "Driftwood Lake Edge",
     "icon": "🌊",
     "x": 4.2,
-    "z": 15.1,
+    "z": 11.5,
     "showPin": true,
     "pinColor": "from-sky-500/90 to-blue-600/90",
-    "groundY": -0.23773104548453716
+    "groundY": -0.09
   },
   "meadow": {
     "id": "meadow",

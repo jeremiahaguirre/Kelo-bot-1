@@ -218,14 +218,54 @@ def info(w=.12, h=.07, m='decal_white'):
     """A small plate of print."""
     quad(-w/2, w/2, -h/2, h/2, .003, m)
     for i in range(3): quad(-w*.42, w*(.4 - .22*(i == 2)), h*(.24-i*.24)-.004, h*(.24-i*.24)+.004, .0042, 'decal_black')
+def _letters():
+    """The one letter shape of all vehicles, as on number plates: every stroke .16 of the height wide, round letters truly round. Each: its width, its
+    strokes [(x, y) or (x, y, radius of the corner)] (closed when the last point is the first), its slanting strokes (x0, y0, x1, y1), cut level."""
+    l, b, c, u = .08, .08, .5, .92; r = .52; q = .22; O = [(l, b, q), (r, b, q), (r, u, q), (l, u, q), (l, b, q)]
+    return {
+        'A': (.68, [[(.2, .3), (.48, .3)]], [(.1, 0, .34, 1), (.58, 0, .34, 1)]), 'B': (.6, [[(l, c), (l, u), (r-.02, u, .21), (r-.02, c, .21), (l, c)], [(l, c), (r, c, .21), (r, b, .21), (l, b), (l, c)]], []),
+        'C': (.6, [[(r, .69), (r, u, q), (l, u, q), (l, b, q), (r, b, q), (r, .31)]], []), 'D': (.6, [[(l, b), (r, b, .26), (r, u, .26), (l, u), (l, b)]], []), 'E': (.54, [[(.54, u), (l, u), (l, b), (.54, b)], [(l, c), (.48, c)]], []),
+        'F': (.54, [[(.54, u), (l, u), (l, 0)], [(l, c-.02), (.48, c-.02)]], []), 'G': (.6, [[(r, .69), (r, u, q), (l, u, q), (l, b, q), (r, b, q), (r, .47), (.32, .47)]], []), 'H': (.6, [[(l, 0), (l, 1)], [(r, 0), (r, 1)], [(l, c), (r, c)]], []),
+        'I': (.16, [[(l, 0), (l, 1)]], []), 'J': (.52, [[(.44, 1), (.44, b, q), (l, b, q), (l, .3)]], []), 'K': (.64, [[(l, 0), (l, 1)]], [(.16, .38, .53, 1), (.27, .55, .54, 0)]), 'L': (.52, [[(l, 1), (l, b), (.52, b)]], []),
+        'M': (.76, [[(l, 0), (l, 1)], [(.68, 0), (.68, 1)]], [(.10, 1, .38, .22), (.66, 1, .38, .22)]), 'N': (.62, [[(l, 0), (l, 1)], [(.54, 0), (.54, 1)]], [(.09, 1, .53, 0)]), 'O': (.6, [O], []), 'P': (.6, [[(l, 0), (l, u), (r, u, .23), (r, .44, .23), (l, .44)]], []),
+        'Q': (.6, [O], [(.34, .3, .56, 0)]), 'R': (.62, [[(l, 0), (l, u), (r, u, .23), (r, .46, .23), (l, .46)]], [(.32, .46, .54, 0)]), 'S': (.6, [[(r, .71), (r, u, .21), (l, u, .21), (l, c, .21), (r, c, .21), (r, b, .21), (l, b, .21), (l, .29)]], []),
+        'T': (.6, [[(0, u), (.6, u)], [(.3, 0), (.3, u)]], []), 'U': (.6, [[(l, 1), (l, b, q), (r, b, q), (r, 1)]], []), 'V': (.66, [], [(.09, 1, .33, 0), (.57, 1, .33, 0)]), 'W': (.92, [], [(.09, 1, .27, 0), (.46, 1, .27, 0), (.46, 1, .65, 0), (.83, 1, .65, 0)]),
+        'X': (.64, [], [(.1, 0, .54, 1), (.54, 0, .1, 1)]), 'Y': (.64, [[(.32, 0), (.32, .45)]], [(.09, 1, .32, .4), (.55, 1, .32, .4)]), 'Z': (.58, [[(.02, u), (.56, u)], [(.02, b), (.56, b)]], [(.12, .1, .46, .9)]),
+        '0': (.6, [O], []), '1': (.36, [[(.28, 0), (.28, 1)]], [(.06, .74, .24, 1)]), '2': (.58, [[(l, .70), (l, u, .21), (.5, u, .21), (.5, .62, .14), (.42, .5)], [(.02, b), (.58, b)]], [(.12, .1, .43, .54)]),
+        '3': (.58, [[(l, .72), (l, u, .2), (.49, u, .2), (.49, c, .2), (.24, c)], [(.24, c), (.5, c, .21), (.5, b, .21), (l, b, .2), (l, .28)]], []), '4': (.62, [[(.44, 0), (.44, 1)], [(.03, .28), (.62, .28)]], [(.12, .28, .41, 1)]), '5': (.58, [[(.52, u), (.1, u), (.1, .56), (.5, .56, .22), (.5, b, .22), (l, b, .2), (l, .27)]], []),
+        '6': (.6, [[(r, .72), (r, u, .2), (l, u, q), (l, b, q), (r, b, q), (r, .55, q), (l, .55, .1)]], []), '7': (.56, [[(0, u), (.54, u)]], [(.18, 0, .45, .9)]), '8': (.6, [[(.1, c, .2), (.5, c, .2), (.5, u, .2), (.1, u, .2), (.1, c, .2)], [(l, b, .2), (r, b, .2), (r, c, .2), (l, c, .2), (l, b, .2)]], []),
+        '9': (.6, [[(l, .28), (l, b, .2), (r, b, q), (r, u, q), (l, u, q), (l, .45, q), (r, .45, .1)]], []), '.': (.16, [[(l, 0), (l, .16)]], []), '-': (.36, [[(0, c), (.36, c)]], []), ' ': (.26, [], []) }
+_abc = _letters()
+def _way(P, arc=4):
+    """The middle line of a stroke with its corners rounded, and whether it closes."""
+    ring_ = len(P) > 2 and P[0][:2] == P[-1][:2]; P = P[:-1] if ring_ else P; n = len(P); Q = []
+    for i, p in enumerate(P):
+        v = Vector(p[:2]); r = p[2] if len(p) > 2 else 0
+        if r and (ring_ or 0 < i < n-1):
+            a, c = Vector(P[i-1][:2]) - v, Vector(P[(i+1) % n][:2]) - v; r = min([r] + [e.length/(2 if len(P[j]) > 2 and (ring_ or 0 < j < n-1) else 1) for e, j in ((a, (i-1) % n), (c, (i+1) % n))]); a, c = a.normalized(), c.normalized()
+            o = v + (a + c)*r; Q += [o - c*r*math.cos(t) - a*r*math.sin(t) for t in (math.pi/2*k/arc for k in range(arc+1))]      # (corners are square)
+        else: Q.append(v)
+    R = []
+    for q in Q:
+        if not R or (q - R[-1]).length > 1e-4: R.append(q)
+    if ring_ and (R[0] - R[-1]).length < 1e-4: R.pop()
+    return R, ring_
 def text(t, h, m='decal_black', z=.003):
     """Plain lettering on the open wall, h high, about its middle."""
-    c = bpy.data.curves.new('t', 'FONT'); c.body = t; c.size = h * 1.38; c.align_x = 'CENTER'; c.align_y = 'CENTER'; c.resolution_u = 1; c.fill_mode = 'FRONT'; o = bpy.data.objects.new('t', c); bpy.context.scene.collection.objects.link(o)
-    bpy.context.view_layer.update(); me = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.dissolve_limit(bm, angle_limit=.05, verts=bm.verts, edges=bm.edges)
-    k = -1 if _stack[-1].determinant() < 0 else 1      # (on a side that is drawn turned over it still reads from left to right)
-    for v in bm.verts: v.co = (v.co.x * k, v.co.y, z)
-    if k < 0: bmesh.ops.reverse_faces(bm, faces=bm.faces)
-    bpy.data.objects.remove(o); bpy.data.meshes.remove(me); put(bm, m)
+    bm = bmesh.new(); x = -(sum(_abc[c][0] for c in t) + .16*(len(t)-1))/2; w = .08; k = -1 if _stack[-1].determinant() < 0 else 1      # (on a side that is drawn turned over it still reads from left to right)
+    def face(q):
+        f = bm.faces.new([bm.verts.new((k*h*(x+u), h*(v-.5), z)) for u, v in q]); f.normal_update()
+        if f.normal.z < 0: f.normal_flip()
+    for c in t:
+        wide, strokes, slants = _abc[c]
+        for P in strokes:
+            Q, closed = _way(P); n = len(Q); E = []
+            for i, q in enumerate(Q):
+                a = (q - Q[i-1]).normalized() if closed or i else None; b = (Q[(i+1) % n] - q).normalized() if closed or i < n-1 else None; a = a or b; b = b or a; s = (a + b).normalized(); o = Vector((-s.y, s.x))*w/max(.5, s.dot(a)); E.append((q+o, q-o))
+            for i in range(n if closed else n-1): A, B = E[i], E[(i+1) % n]; face((A[0], A[1], B[1], B[0]))
+        for x0, y0, x1, y1 in slants: d = w*math.hypot(x1-x0, y1-y0)/abs(y1-y0)*.96; face(((x0-d, y0), (x0+d, y0), (x1+d, y1), (x1-d, y1)))
+        x += wide + .16
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=h*1e-4); put(bm, m)
 def stripes(w, h, n=6, a='decal_yellow', b='decal_black'):
     """Slanted warning stripes on the open wall."""
     quad(-w/2, w/2, -h/2, h/2, .0025, a); p = w/n
@@ -454,7 +494,8 @@ def finish(name, angle=50, share=False):
         w = o.modifiers.new('w', 'WEIGHTED_NORMAL'); w.keep_sharp = True; w.weight = 60
     _bm.clear(); bpy.context.view_layer.update()
     if share: share_meshes()
-    print('VKIT most triangles (script line):', ', '.join('%s %d' % (k.split(':')[1], n) for k, n in _count.most_common(16)))
+    print('VKIT triangles', sum(_count.values())); print('VKIT most triangles (script line):', ', '.join('%s %d' % (k.split(':')[1], n) for k, n in _count.most_common(16)))
     path = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../assets/models/vehicles/' + name + '.glb')); export(path); pack(path)
+    if os.environ.get('DRAFT'): return      # (a quick look while working: never committed)
     subprocess.run(['node', os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../scripts/vehicle-budget.mjs')), path], check=True)      # (what nobody sees left out, plainer lists for further off, the shadow's shapes)
     if os.path.getsize(path) >= 560*1024: raise SystemExit('VKIT TOO BIG %s: %d bytes, at most %d' % (name, os.path.getsize(path), 560*1024 - 1))

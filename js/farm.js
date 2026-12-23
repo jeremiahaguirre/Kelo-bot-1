@@ -195,8 +195,18 @@ async function farmFuelUp(v) {
       const tank = farmState().buildings.fueltank;
       const M = farmMachineSpec(v), tankL = M ? M.tankL : 400, needL = Math.round((100 - fuelLeft(v)) / 100 * tankL);
       if (tank && tank.stage === 'done' && farmStock('diesel') >= Math.min(needL, 40)) {
-        const r = farmBuildingRect('fueltank'), spot = { x: r.x + r.hw + 3.5, z: r.z + 1 };
-        if (!(await farmDrive(v, spot))) { farmFuelUp.why = farmRouteWait('reaching the diesel tank'); return false; }
+        const r = farmBuildingRect('fueltank'), spot = { x: r.x + r.hw + 5.5, z: r.z + 1 };   // (the row-crop tractor is 3.6 to its side: at 3.5 it circled the tank and gave up)
+        // (too empty to get there: a can from the tank by hand first, js/fueldepot.js, BUG-297)
+        let canSrc = null, ride = null;
+        if (state.riding !== v.id && typeof fuelReaches === 'function' && !fuelReaches(v, spot)) {
+          canSrc = fuelCanSource('diesel', true);
+          if (!(await fuelCanFirst(v, 'diesel', spot, canSrc))) { farmFuelUp.why = farmRouteWait('carrying a can of diesel over'); return false; }
+          ride = fuelCanRide(v);
+        }
+        farmSay(`Driving the ${farmPlain(v.name).replace(/ with .*$/, '')} to the diesel tank`, '🚜');
+        const there = await farmDrive(v, spot);
+        if (ride) { ride(); if (canSrc.can) canSrc.can.visible = true; }
+        if (!there) { farmFuelUp.why = farmRouteWait('reaching the diesel tank'); return false; }
         farmSay(`Fuelling the ${farmPlain(v.name).replace(/ with .*$/, '')}`, '⛽', `Nozzle in, ${needL} L of diesel from the farm tank.`);
         await farmPause(jobMinutesMs(1 + Math.min(needL, farmStock('diesel')) / 60));
         const got = farmUse('diesel', needL);
@@ -205,7 +215,7 @@ async function farmFuelUp(v) {
         return v.fuel > 5;
       }
       if (fuelLeft(v) > 5) return true;
-      if (typeof requestFuel === 'function') requestFuel('diesel', `The ${farmPlain(v.name)} is out of diesel and the farm tank is ${tank && tank.stage === 'done' ? 'empty' : 'not set up yet'}.`);
+      if (typeof requestFuel === 'function') requestFuel('diesel', `The ${farmPlain(v.name)} is out of diesel and the farm tank is ${tank && tank.stage === 'done' ? 'empty' : 'not set up yet'}.`, v);
       return false;
     }
 
@@ -1989,7 +1999,7 @@ function farmVehicleBlock(v) {
       const tank = (farmState().buildings.fueltank || {}).stage === 'done' && farmStock('diesel') > 40;
       if (fuelLeft(v) <= 5 && !tank && !(typeof fuelCanFor === 'function' && fuelCanFor('diesel'))) {
         // ask (again): a wait on diesel with no request open would never end (requestFuel skips it if one is open)
-        if (typeof requestFuel === 'function') requestFuel('diesel', `The ${farmPlain(v.name)} is out of diesel and the farm has no fuel tank yet.`);
+        if (typeof requestFuel === 'function') requestFuel('diesel', `The ${farmPlain(v.name)} is out of diesel and the farm has no fuel tank yet.`, v);
         return { type: 'supply', label: `diesel for the ${farmPlain(v.name).replace(/ with .*$/, '')}` };
       }
       return null;

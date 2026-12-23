@@ -1,7 +1,7 @@
 // Kelo-bot-1 — js/knowhow.js
 // Loaded after disposal.js. Tools and vehicles only work as intended:
 //   - before he uses something for the first time he reads up on it at the NetNode cafe
-//   - vehicles arrive with an empty tank and burn fuel as he drives; he asks for the right fuel
+//   - vehicles arrive with a little fuel in the tank and burn it as he drives; he asks for the right fuel
 //     (diesel, gasoline, jet fuel, propane for the balloon) and fills them up when it comes
 //   - a telescope only shows stars, and only at night
 // Bikes and rowboats need know-how but no fuel.
@@ -90,11 +90,11 @@ function readyToOperate(name, v = null, { quiet = false } = {}) {
           if (rule.fuel === 'charge') {
             state.speechBubble = `The ${plain}'s battery is empty. It needs to recharge at the house dock.`;
             renderAllUI();
-            if (typeof scooterToDock === 'function') scooterToDock(v, 'Recharging the e-scooter');
+            if (typeof scooterToDock === 'function') doWhenFree(() => scooterToDock(v, 'Recharging the e-scooter'), { key: 'charge:' + v.id });
           } else {
             state.speechBubble = `The ${plain} won't start: its tank is empty. It runs on ${rule.fuel}.`;
             renderAllUI();
-            requestFuel(rule.fuel, `My ${plain} is out of ${rule.fuel}, so it won't go anywhere.`);
+            requestFuel(rule.fuel, `My ${plain} is out of ${rule.fuel}, so it won't go anywhere.`, v);
           }
         }
         return false;
@@ -151,7 +151,7 @@ function burnFuel(v, distance) {
       v.fuel = Math.max(0, Math.round((fuelLeft(v) - distance * fuelPerUnit(v)) * 10000) / 10000);   // (real-size rates take thousandths of a per cent a unit)
       if (v.fuel <= 0) {
         state.speechBubble = `The ${v.name.replace(/^(an?|the)\s+/i, '')} coughed and stopped. Out of ${fuel}.`;
-        requestFuel(fuel, `I ran my ${v.name.replace(/^(an?|the)\s+/i, '')} until the tank was empty.`);
+        requestFuel(fuel, `I ran my ${v.name.replace(/^(an?|the)\s+/i, '')} until the tank was empty.`, v);
       }
     }
 

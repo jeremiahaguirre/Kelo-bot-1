@@ -59,6 +59,7 @@ describe('fuel depot', () => {
 
   it('a road vehicle is driven to its pump and filled from the tank, litre for litre', async () => {
     const r = await run(ctx(), `
+      state.knowHow = { truck: 1 };   // (he has learned to drive it)
       const t = { id: 't', name: 'Dump truck', x: 30, z: 0, rotY: 0, fuel: 20 }; state.vehicles.push(t);
       const ok = await fuelDepotRefuel(t);
       const P = FUEL_DEPOT.pumps.diesel;
@@ -93,6 +94,69 @@ describe('fuel depot', () => {
     // litres out of the tank (a 400 L excavator tank, VEHICLE_FUEL.excavator): 70 % is 280 L + up to 20 L kept in
     // the trailer, then 50 % is 200 L by cans (ten 20 L trips)
     assert.ok(r.tank <= 30000 - 280 - 200 && r.tank >= 30000 - 280 - 20 - 200 - 0.5, 'tank ' + r.tank);
+  });
+});
+
+// BUG-297: he climbed into an empty vehicle to drive it to the pump, sat there, climbed out, and again, for minutes
+describe('an empty tank is known before he climbs in', () => {
+  // (the game's own drive does not move an empty vehicle; the walks and the cans are written down in order)
+  const empty = c => (runInCtx(c, `
+    state.activityCooldowns = {}; state.knowHow = { truck: 1, pickup: 1, excavator: 1, snowmobile: 1 };
+    if (!GEAR_KNOWHOW.some(r => r.key === 'pickup')) GEAR_KNOWHOW.push({ key: 'pickup', re: /pickup/i, label: 'a pickup', fuel: 'gasoline' });
+    var doing = [], baseSay = fuelSay; fuelSay = (t, s) => { if (t) doing.push(t); baseSay(t, s); };
+    var drive0 = driveVehicle; driveVehicle = async (v, p, l) => { drives.push({ v: v.name, fuel: fuelLeft(v) }); if (!(fuelLeft(v) > 0)) return true; v.x = p.x; v.z = p.z; state.botPos = boardingSpot(v); return true; };
+    var jobs = []; doWhenFree = (fn, o) => { if (jobs.some(j => j.key === o.key)) return false; jobs.push({ fn, key: o.key }); return true; };
+    var runJobs = async () => { const j = jobs.splice(0); for (const x of j) await x.fn(); return j.length; };
+    coolDownActivity = (k, ms = 900000) => { state.activityCooldowns[k] = Date.now() + ms; };
+    activityCoolingDown = k => (state.activityCooldowns[k] || 0) > Date.now();
+  `), c);
+  for (const [name, fuel, tank] of [['A pickup truck', 'gasoline', 80], ['A dump truck', 'diesel', 350]]) it(`${name}: a can by hand first, then the pump`, async () => {
+    const r = await run(empty(ctx()), `
+      const t = { id: 't', name: '${name}', x: 30, z: 0, rotY: 0, fuel: 0 }; state.vehicles.push(t);
+      const ok = await fuelDepotRefuel(t);
+      return { ok, pct: Math.round(fuelLeft(t)), drives, doing, tank: fuelDepotLevel('${fuel}') };
+    `);
+    assert.equal(r.ok, true); assert.equal(r.pct, 100);
+    assert.equal(r.drives.length, 1); assert.ok(r.drives[0].fuel > 0, 'he never climbs in with an empty tank');
+    assert.ok(r.doing.findIndex(d => /^Pouring/.test(d)) < r.doing.findIndex(d => /^Driving/.test(d)) && r.doing.some(d => /^Pouring/.test(d)), r.doing.join(' | '));
+    assert.equal(r.tank, 30000 - tank);
+  });
+  it('a snowmobile is filled by the can where it stands, never driven to the pump', async () => {
+    const r = await run(empty(ctx()), `
+      const t = { id: 's', name: 'A snowmobile', x: 30, z: 0, rotY: 0, fuel: 0 }; state.vehicles.push(t);
+      return { ok: await fuelDepotRefuel(t), pct: Math.round(fuelLeft(t)), drives: drives.length, at: [t.x, t.z] };
+    `);
+    assert.deepEqual(r, { ok: true, pct: 100, drives: 0, at: [30, 0] });
+  });
+  it('one that cannot be filled is left alone for a while, whoever asks; no fuel at all: one request', async () => {
+    const r = await run(empty(ctx()), `
+      const t = { id: 't', name: 'A dump truck', x: 30, z: 0, rotY: 0, fuel: 0 }; state.vehicles.push(t);
+      waitForArrival = async () => false;              // (he cannot get to the pump)
+      fuelDepotTick(); const first = await runJobs();
+      let more = 0; for (let i = 0; i < 20; i++) { readyToOperate(t.name, t); fuelDepotTick(); more += await runJobs(); }
+      state.activityCooldowns = {}; fuelRestUntil = 0; fuelDepotState().diesel = 0;
+      for (let i = 0; i < 20; i++) { readyToOperate(t.name, t); fuelDepotTick(); more += await runJobs(); }
+      return { first, more, drives: drives.length, asks: state.requestsToUser.map(q => q.requestedGear) };
+    `);
+    assert.deepEqual(r, { first: 1, more: 0, drives: 0, asks: ['A tanker load of diesel (25,000 L)'] });
+  });
+  it('many empty ones: one, then something else for a while; the one a job waits for goes at once', async () => {
+    const r = await run(empty(ctx()), `
+      for (let i = 0; i < 6; i++) state.vehicles.push({ id: 't' + i, name: 'A dump truck', x: 30 + i * 9, z: 0, rotY: 0, fuel: 0 });
+      let auto = 0; for (let i = 0; i < 20; i++) { fuelDepotTick(); auto += await runJobs(); }
+      // (one queued while he was at the first is left too)
+      fuelRestUntil = 0; fuelDepotTick(); fuelRestUntil = Date.now() + 1000; await runJobs(); fuelRestUntil = Date.now() + FUEL_REST_MS;
+      const v = state.vehicles[4]; readyToOperate(v.name, v); await runJobs();
+      return { auto, full: state.vehicles.filter(x => fuelLeft(x) > 99).length, wanted: Math.round(fuelLeft(v)) };
+    `);
+    assert.deepEqual(r, { auto: 1, full: 2, wanted: 100 });
+  });
+  it('a new vehicle comes with enough in the tank for the way to the pump; an aircraft and the balloon empty', async () => {
+    const r = await run(empty(ctx()), `
+      const out = {}; for (const n of ['A dump truck', 'A snowmobile', 'A helicopter']) { state.belongings = (state.belongings || []).concat({ name: n, category: 'vehicle' }); const v = registerVehicle(n); out[n] = v && v.fuel; if (v && /truck/.test(n)) out[n + ' far'] = fuelReaches(Object.assign({}, v, { x: 400, z: 0 }), FUEL_DEPOT.pumps.diesel); }
+      return out;
+    `);
+    assert.deepEqual(r, { 'A dump truck': 12, 'A dump truck far': true, 'A snowmobile': 12, 'A helicopter': 0 });
   });
 });
 

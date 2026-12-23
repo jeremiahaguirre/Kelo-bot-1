@@ -419,7 +419,9 @@ function plantBarrierFrame() {
       const now = B.clock(), dt = Math.min(100, Math.max(0, now - B.last)) / 1000, at = B.arm.position; B.last = now;
       const drives = v => state.riding === v.id || (typeof vsScripted !== 'undefined' && vsScripted.has(v.id));
       const near = (state.vehicles || []).some(v => { const m = vehicleMeshes[v.id], p = m ? m.position : v, d = Math.hypot(p.x - at.x, p.z - (at.z - 4)); return d < (drives(v) ? PLANT_BARRIER_NEAR : 9); });
-      const want = near ? 1 : 0; if (B.up === want) return;
+      // (and for the livestock hauler, whose way to the farm goes through here: js/farmhaul.js; its trailer is 15 units long)
+      const hauler = typeof farmHaulRigs === 'function' && farmHaulRigs().some(q => { const p = q.m.position, h = q.m.rotation.y; return Math.hypot(p.x - Math.cos(h) * 7 - at.x, p.z + Math.sin(h) * 7 - (at.z - 4)) < (q.going ? PLANT_BARRIER_NEAR : 14); });
+      const want = near || hauler ? 1 : 0; if (B.up === want) return;
       B.up = want > B.up ? Math.min(1, B.up + dt / PLANT_BARRIER_S) : Math.max(0, B.up - dt / PLANT_BARRIER_S);
       B.arm.rotation.x = PLANT_BARRIER_UP * (B.up * B.up * (3 - 2 * B.up));
     }

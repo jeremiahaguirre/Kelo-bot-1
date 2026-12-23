@@ -9,7 +9,7 @@ const play = async ({ step, arg, wait, free }) => {
   const at = v => { state.botPos = { ...boardingSpot(v) }; state.targetPos = { ...state.botPos }; };
   const pose = v => `${v.x.toFixed(1)}, ${v.z.toFixed(1)}, ${(v.rotY || 0).toFixed(2)}`;
   // (nothing of his own goes on any more: free for a while on end)
-  const quiet = async (v, ...to) => { for (let n = 0, i = 0; n < 15 && i < 2000; i++) { n = keloIsFree() && !(typeof indoorTrip !== 'undefined' && indoorTrip.active) ? n + 1 : 0; await wait(200); } put(v, ...to); at(v); await wait(300); };
+  const quiet = async (v, ...to) => { for (let n = 0, i = 0; n < 15 && i < 2000; i++) { n = keloIsFree() && !(typeof indoorTrip !== 'undefined' && indoorTrip.active) ? n + 1 : 0; await wait(200); } if (/hall|hitch/.test(arg.job)) state.isPracticing = true; put(v, ...to); at(v); await wait(300); };
   const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   await free();
   for (const n of arg.fleet) await REG(n);

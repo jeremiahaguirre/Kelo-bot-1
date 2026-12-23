@@ -72,6 +72,15 @@ test('his bed: beside it is there, an open spot is not reached from afar', () =>
   assert.ok(near < r - 0.5, 'not an arm early while he still gets nearer: ' + near); assert.ok(r > 0.9 && r < 1.8, String(r));
   assert.strictEqual(w.ctx.solidArrival({ x: 0, z: 1 }), 0);
 });
+test('on a trip he gets onto the seat he sits down on (BUG-259), and is held off it when he only stands and works', () => {
+  for (const [act, on] of [['sit', true], ['eat', true], ['sitGround', true], ['inspect', false]]) {
+    const w = world('var keloClip = { req: null };'); w.add(0.5, 0.9, 0.5, 0, 0.8); w.look(); w.put(0, 0);
+    Object.assign(w.ctx.indoorTrip, { active: true, pos: { x: 0, y: 0, z: 0 }, pose: () => {}, path: null, seated: false });
+    w.ctx.keloClip.req = act; w.ctx.indoorTrip.pos.z = 0.8;
+    const p = w.put(0, 0.8);
+    assert.strictEqual(Math.abs(p.z - 0.8) < 1e-6, on, `${act}: at ${p.z}`);
+  }
+});
 test('indoors his way goes round a drawn thing nobody listed', async () => {
   const w = world(); w.add(3, 1.5, 0.6, 0, 0); w.look(); w.ctx.solid.frames = 1000; const site = hall(w);
   await walk(w, 1);

@@ -1357,7 +1357,7 @@ async function flLegTry(site, from, to, circles, loaded, hitFn, tight) {
         return (Math.abs(i1 - i) + Math.abs(j1 - j)) * step + turns * turnT;
       };
       hpush([est(i0, j0, h0), 0, i0, j0, h0]);
-      const best = new Map([[key(i0, j0, h0), 0]]), prev = new Map();
+      const best = new Map([[key(i0, j0, h0), 0]]), prev = new Map(), shut = [];
       let found = false, n = 0;
       while (heap.length && n++ < 400000) {
         // (a long search gives the page its frames back, by the clock: 2000 steps in one go held the picture up to 0.15 s)
@@ -1373,12 +1373,17 @@ async function flLegTry(site, from, to, circles, loaded, hitFn, tight) {
           // (the way there first: a swing's 17 poses are only checked when the turn would be a shorter way)
           const nk = key(ni, nj, nh), ng = g + c;
           if (best.has(nk) && best.get(nk) <= ng) continue;
-          if (!(how === 'f' || how === 'b' ? clear(ni, nj, nh) : turnClear(i, j, h, how === 'l' ? 1 : -1))) continue;
+          if (!(how === 'f' || how === 'b' ? clear(ni, nj, nh) : turnClear(i, j, h, how === 'l' ? 1 : -1))) { if (how === 'f') shut.push([est(ni, nj, nh), ni, nj, nh]); continue; }
           best.set(nk, ng); prev.set(nk, [k, how]);
           hpush([ng + est(ni, nj, nh), ng, ni, nj, nh]);
         }
       }
-      if (!found) return { fail: 'no way through wide enough for the forklift to drive and turn' };
+      if (!found) {
+        // (and what is in the way: nearest to where it was to go, a thing that was put there before a wall)
+        const at = shut.sort((a, b) => a[0] - b[0]).filter((q, n) => n % Math.ceil(shut.length / 60) === 0).map(([, i, j, h]) => { const q = pose(i, j, h * Math.PI / 2); return hitAt(q) || (drawn && drawn(q)); }).filter(Boolean);
+        const by = at.find(q => !/^(a wall|the wall|off the|ground)/.test(q)) || at[0];
+        return { fail: `no way through wide enough for the forklift to drive and turn${by ? `: ${by}` : ''}` };
+      }
       const chain = [];
       for (let k = goal; k !== key(i0, j0, h0); k = prev.get(k)[0]) chain.unshift([k, prev.get(k)[1]]);
       const poses = [from];
@@ -1499,13 +1504,14 @@ async function forkliftPartsPlan(site, v, p) {
 // Drive a list of poses (the vehicle mesh on the Workshop's grid), Kelo-1 in the seat
 // Along the poses, past nothing: where the next bit is not free (js/liftsolid.js lsGate) it stands; what goes away again it waits
 // for, round what stays it plans anew from the last pose on the grid. false: no way on, and it stands where it stopped.
+let flStopped = '';   // what the last run gave up at, half way (for the card)
 async function forkliftDrivePoses(v, poses, outside = false, floorY = null, pace = 1) {
       for (let tries = 0; ; tries++) {
         const r = await flDriveAlong(v, poses, outside, floorY, pace);
         if (!r) return true;
         const by = lsWhat(r.hit);
         state.speechBubble = `Forklift: ${by} is in the way. I look for a way round it.`;
-        if (tries >= 8) return false;
+        if (tries >= 8) { flStopped = `${by} is in the way`; return false; }
         const way = await flWayRound(v, poses, r.i, r.here, floorY);
         if (way) { poses = way; continue; }
         await tripPause(2500);
@@ -1579,6 +1585,7 @@ let forkliftPartsPallet = null;
 // carried; false (he says why) when the forklift isn't there, isn't ready, or the way isn't clear.
 // (opts.what: the load's words instead of "<sub> parts"; opts.before: stops walked first, as in goIntoWorkshop)
 async function forkliftCarryBuildParts(p, sub, planFn = forkliftPartsPlan, opts = {}) {
+      flStopped = '';
       const v = theForklift();
       if (!v || forkliftBusy || typeof goIntoWorkshop !== 'function' || typeof vehicleMeshes === 'undefined' || !vehicleMeshes[v.id]) return false;
       if (typeof readyToOperate === 'function' && !readyToOperate(v.name, v)) return false;
@@ -1597,7 +1604,7 @@ async function forkliftCarryBuildParts(p, sub, planFn = forkliftPartsPlan, opts 
             const plan = await planFn(ctx.site, v, p);
             workshopTrip.forkliftPlan = plan;
             if (plan.fail) {
-              ctx.say('The forklift does not fit that way', `I can't get the forklift through with the ${what}: ${plan.fail}. ${opts.failSay || "I'll carry them by hand."}`);
+              ctx.say('The forklift does not fit that way', `I can't get the forklift through with the ${what}: ${typeof lsPlainWhy === 'function' ? lsPlainWhy(plan.fail) : plan.fail}. ${opts.failSay || "I'll carry them by hand."}`);
               return false;
             }
             await forkliftRunPlan(v, plan, p, what, ctx.say);
@@ -1849,7 +1856,8 @@ async function forkliftRunPlan(v, plan, p, what, say0) {
       v.charge = Math.max(0, Math.round((forkliftCharge(v) - plan.used) * 100) / 100);
       // (a run that stops loaded outside, forkliftPalletPickPlan: the caller drives on and sets the pallet down)
       if (plan.keepLoaded) return true;
-      v.plugged = true;
+      // (a run that ends beside its pallet, js/northpallets.js: it goes on from there, and knows where its charger is)
+      if (plan.waits) v.waits = { x: plan.waits.x, z: plan.waits.z, ry: plan.waits.ry }; else { delete v.waits; v.plugged = true; }
       forkliftChargerShow(v, plan.charger || forkliftChargerGroup);
       if (typeof gainSkill === 'function') gainSkill('vehicle-forklift', 'Driving the forklift', 3);
       state.diaryEntries.unshift(flCarrierEntry(what, { time: 'In the hangar', location: plan.place || 'his Workshop', mood: `🏗️ Forklifted the ${what}`.slice(0, 80),
@@ -2590,12 +2598,17 @@ function flPosesAlong(start, points, endRy, hit) {
 // The game's own route for the forklift between two world points (as if he were driving it)
 function flRoadRoute(v, from, to) {
       if (typeof drvFindPath !== 'function') return null;
-      const was = { riding: state.riding, mode: state.ridingMode };
+      const was = { riding: state.riding, mode: state.ridingMode, ry: state.botRotY, spot: drvState.turnSpot };
+      const there = p => Boolean(p && p.length && Math.hypot(p[p.length - 1].x - to.x, p[p.length - 1].z - to.z) < 1);
       state.riding = v.id; state.ridingMode = 'land';
       let path = null;
-      try { path = drvFindPath(from, to); } catch (e) { path = null; }
-      state.riding = was.riding; state.ridingMode = was.mode;
-      return path && path.length && Math.hypot(path[path.length - 1].x - to.x, path[path.length - 1].z - to.z) < 1 ? path : null;
+      try {
+        path = drvFindPath(from, to);
+        // (facing away from the way, a vehicle that cannot turn where it stands is sent to a spot where it can, and the
+        // way ends there; these poses turn on the spot, so it is asked again facing another way)
+        for (let i = 0; i < 4 && !there(path) && drvLastRoute && drvLastRoute.turnSpot; i++) { state.botRotY = i * Math.PI / 2; path = drvFindPath(from, to); }
+      } catch (e) { path = null; } finally { state.riding = was.riding; state.ridingMode = was.mode; state.botRotY = was.ry; drvState.turnSpot = was.spot; }
+      return there(path) ? path : null;
     }
 
 // The game's route between two world points made into checked poses. Where a pose touches something
@@ -2609,7 +2622,8 @@ function flRoadPoses(v, startPose, fromW, toW, endAxleLocal, endRy, hit, prep) {
         for (let i = 0; i < stops.length - 1; i++) {
           const r = flRoadRoute(v, stops[i], stops[i + 1]);
           if (!r) return { fail: 'no road route for the forklift' };
-          pts.push(...r.slice(1));
+          // (every point: the way begins at its first bend, not where the truck stands. Without that one it cut the Workshop's corner)
+          pts.push(...r);
         }
         const local = [...pts.map(q => ({ x: q.x - S.x, z: q.z - S.z })), endAxleLocal];
         const res = flPosesAlong(startPose, local, endRy, hit);
@@ -2936,7 +2950,7 @@ async function forkliftNorthPlan(site, v, p) {
           const out2 = forkliftBackOut(drop, 2.0 + FL_MARGIN + 0.25, [], false, hit(false));
           if (out2.fail) continue;
           const withPallet = flWorldPrep([...others, { x: S.x + at.x, z: S.z + at.z, r: FL_SIZE.loadHalf.x, flWhat: 'the parts pallet' }]);
-          const home = await forkliftLeg(site, out2.poses[out2.poses.length - 1], start, [], false, q => forkliftWorldHit(q, withPallet, false, flNorthFloor));
+          const home = await forkliftLeg(site, out2.poses[out2.poses.length - 1], typeof flAwayFrom === 'function' ? flAwayFrom(v, start) : start, [], false, q => forkliftWorldHit(q, withPallet, false, flNorthFloor));
           if (home.fail) { why = `back to the charger: ${home.fail}`; continue; }
           return { start, here, stage, from: 'parking 4 in the big hangar', drop: at, floorY: WORKSHOP_PAD_Y + 0.12, charger: forkliftNorthChargerGroup, place: 'his big hangar',
             story: 'I drove the big hangar\'s own forklift from its charger, picked the pallet up, set it down beside the build and plugged the forklift back in', legs: [
@@ -2957,7 +2971,7 @@ async function forkliftNorthPlan(site, v, p) {
 // Workshop's driving seat and pose, without a trip into the Workshop); afterwards he steps off beside it
 async function forkliftNorthCarry(p, sub, planFn = forkliftNorthPlan, opts = {}) {
       const v = theNorthForklift();
-      forkliftNorthCarry.why = null;
+      forkliftNorthCarry.why = null; flStopped = '';
       if (!v || !v.setUp || forkliftBusy || typeof vehicleMeshes === 'undefined' || !vehicleMeshes[v.id]) { forkliftNorthCarry.why = 'not set up, busy, or not drawn'; return false; }
       if (typeof readyToOperate === 'function' && !readyToOperate(v.name, v)) { forkliftNorthCarry.why = 'he has not learned to drive it'; return false; }
       if (forkliftCharge(v) < 15) { forkliftNorthCarry.why = 'battery low'; return false; }
@@ -2986,7 +3000,7 @@ async function forkliftNorthCarry(p, sub, planFn = forkliftNorthPlan, opts = {})
         say('Forklift 2: working out the way', `Working out a clear way for the big hangar's forklift with the ${what}.`);
         const plan = await planFn(null, v, p);
         workshopTrip.forkliftPlan = plan;
-        if (plan.fail) { say('The forklift does not fit that way', `I can't get the forklift through with the ${what}: ${plan.fail}. ${opts.failSay || "I'll carry them by hand."}`); return false; }
+        if (plan.fail) { say('The forklift does not fit that way', `I can't get the forklift through with the ${what}: ${typeof lsPlainWhy === 'function' ? lsPlainWhy(plan.fail) : plan.fail}. ${opts.failSay || "I'll carry them by hand."}`); return false; }
         await forkliftRunPlan(v, plan, p, what, say);
         return true;
       } finally {

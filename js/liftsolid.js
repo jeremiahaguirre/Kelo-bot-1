@@ -94,8 +94,38 @@ function lsInDrawn(own, floor, memo = lsMemo()) {
     }
 function lsMemo() { return { room: null, recs: new Map(), boxes: [], turn: 0 }; }
 function lsBeside(L, E) { const t = E.t; for (let i = 0; i < t.length; i += LS_T) if (t[i + 9] <= L.x1 && t[i + 10] >= L.x0 && t[i + 11] <= L.y1 && t[i + 12] >= L.y0 && t[i + 13] <= L.z1 && t[i + 14] >= L.z0) { L.e.push(E); L.i.push(i); } }
-// What it was stopped by, in his words
-function lsWhat(hit) { const n = hit && hit.name; return n && n !== 'something' ? `the ${String(n).replace(/^(an?|the)\s+/i, '').replace(/[:,(].*$/, '').toLowerCase()}` : 'something'; }
+// --- What is in the way, in his words -------------------------------------------------------------------------------
+// A thing drawn at a place of the world: the vehicle, the pallet with what is on it, the machine or station, a plain name of its own;
+// else where it lies. (o: the shape itself, when it is known)
+function lsNameAt(wx, wz, o = null) {
+      const S = WORKSHOP_SITE, x = wx - S.x, z = wz - S.z, art = n => (/^(an? |the |his |some)/i.test(n) ? n.replace(/^an? /i, 'the ') : `the ${n}`), near = (l, r) => l.map(q => [q, Math.hypot(q.x - wx, q.z - wz)]).filter(q => q[1] < r).sort((a, b) => a[1] - b[1]).map(q => q[0])[0];
+      if (!o && lsReady()) { const y = lsFloorAt(wx, wz); o = (solidNear(wx - 0.1, y + LS_FOOT, wz - 0.1, wx + 0.1, y + LS_HIGH[4], wz + 0.1, [keloGroup]).filter(r => !lsPassed(r) && !solidVehicle(r.o)).sort((a, b) => (a.b[3] - a.b[0]) * (a.b[5] - a.b[2]) - (b.b[3] - b.b[0]) * (b.b[5] - b.b[2]))[0] || {}).o || null; }
+      for (let q = o; q; q = q.parent) { const v = (state.vehicles || []).find(w => vehicleMeshes[w.id] === q); if (v) return art(v.name.toLowerCase()); }
+      const pal = near((state.workshop && state.workshop.pallets) || [], 1.3), p = o && lsPalletOf(o), rec = p && p.userData.rec;
+      if (rec && rec.what) return /pallet/.test(rec.what) ? art(rec.what) : `the pallet of ${rec.what}`;
+      if (pal && pal.what && (!o || p)) return /pallet/.test(pal.what) ? art(pal.what) : `the pallet of ${pal.what}`;
+      if (p) return 'the pallet';
+      const M = typeof workshopMachinesOn === 'function' ? workshopMachinesOn(1).map(d => [d, Math.min(...machineCircles(d).map(c => Math.hypot(c.x - x, c.z - z) - c.r))]).sort((a, b) => a[1] - b[1])[0] : null;
+      if (M && M[1] < 0.15) return art(M[0].short || M[0].name);
+      for (let q = o; q && q !== scene; q = q.parent) { const n = String(q.name || '').replace(/_/g, ' ').trim(); if (/^[A-Z]?[a-z]+( [a-z]+){0,3}$/.test(n) && !/^(mesh|group|part|body|root|scene|object|drawn|model)$/i.test(n)) return art(n.toLowerCase()); }
+      for (const k of ['weld', 'bench']) if (wsStationCircles(k).some(c => Math.hypot(c.x - x, c.z - z) < c.r + 0.15)) return art(WORKSHOP_STATIONS[k].label);
+      return M && M[1] < 3 ? `something beside ${art(M[0].short || M[0].name)}` : null;
+    }
+// What it was stopped by
+function lsWhat(hit) {
+      const n = hit && hit.name; if (n && n !== 'something') return `the ${String(n).replace(/^(an?|the)\s+/i, '').replace(/[:,(].*$/, '').toLowerCase()}`;
+      return (hit && hit.at && lsNameAt(hit.at[0], hit.at[1], hit.by && hit.by.o)) || 'something';
+    }
+// A plan's reason, "to the stack: at the end: something drawn at (3.2, -14.1)", as he says it: "the red crate is in the way to the
+// stack". The numbers are for the log; those of the ways outside are the world's, the others the Workshop's
+function lsPlainWhy(why) {
+      const parts = String(why || '').split(': '), last = parts.pop(), m = /^(.*) at \((-?[\d.]+), (-?[\d.]+)\)$/.exec(last), road = m && /^(a wall or building|something in the way|off the paved ground|ground steeper)/.test(m[1]);
+      const where = parts.filter(p => !/^(where it stands|at the end|no way through)/.test(p))[0] || '', on = where && ` ${/^backing/.test(where) ? 'while ' : ''}${where}`;
+      if (!m) return where ? `${last}${/^no way through/.test(last) ? on : ` (${where})`}` : last;
+      if (/^(off the paved|ground steeper)/.test(m[1])) return `${/^off/.test(m[1]) ? 'the way leaves the paved ground' : 'the ground is too steep'}${on}`;
+      const x = +m[2] + (road ? 0 : WORKSHOP_SITE.x), z = +m[3] + (road ? 0 : WORKSHOP_SITE.z), vague = /^(something|a wall or|what stands)/.test(m[1]), name = vague ? lsNameAt(x, z) || (/^a wall/.test(m[1]) ? 'the wall' : 'something') : m[1];
+      return `${name} is in the way${on}`;
+    }
 
 // --- Its own body, measured finely ----------------------------------------------------------------------------
 // js/vehiclesolid.js measures a vehicle in slices of 0.6 u and three heights: enough on a road, but indoors a slice that holds the
@@ -247,6 +277,22 @@ async function lsClockOpts(v, own = []) {
       await lsMeasure(mesh);
       const mine = [mesh, keloGroup, ...own.filter(Boolean)], memo = lsMemo();
       return { get pieces() { return [{ id: v.id, to: null, boxes: lsBoxes(mesh), hitch: null, pivot: null }]; }, get around() { return lsVehicles(v, mesh); }, drawn: body => lsInDrawn(mine, mesh.position.y, memo)(body) };
+    }
+// Is there room in what is drawn for the truck, with a load on its forks and pad all round, at each of those poses of its origin in
+// the world? (a way outside it is to be sure of beforehand: the lists of obstacles know a tree's trunk, not the bough at its mast's height)
+async function lsRoomAt(v, poses, pad = 0.12) {
+      const mesh = v && typeof vehicleMeshes !== 'undefined' && vehicleMeshes[v.id]; if (!mesh || !lsReady()) return true;
+      await lsMeasure(mesh);
+      const c = Math.cos(mesh.rotation.y), s = Math.sin(mesh.rotation.y), p = mesh.position, H = FL_SIZE.loadHalf, own = [mesh, keloGroup, typeof megaPallet !== 'undefined' && megaPallet ? megaPallet.obj : null].filter(Boolean);
+      const body = lsBoxes(mesh).filter(b => !b.part || b.part !== mesh.userData.load).map(b => ({ u: (b.x - p.x) * c - (b.z - p.z) * s, w: (b.x - p.x) * s + (b.z - p.z) * c, y0: b.y0 - p.y, y1: b.y1 - p.y, hl: b.hl, hw: b.hw }));
+      body.push({ u: FL_SIZE.load, w: 0, y0: 0.2, y1: LS_LOAD_H, hl: H.x, hw: H.z });
+      for (const q of poses) {
+        const f = flFwd(q.ry), g = flSide(q.ry), y = getIslandGroundHeight(q.x, q.z);
+        const at = body.map(b => ({ x: q.x + f.x * b.u + g.x * b.w, z: q.z + f.z * b.u + g.z * b.w, ux: f.x, uz: f.z, hl: b.hl + pad, hw: b.hw + pad, y0: y + b.y0, y1: y + b.y1 }));
+        if (lsInDrawn(own, y)(at).max > 0) return false;
+        if (performance.now() - flSliceAt > FL_SLICE_MS) await flBreath();
+      }
+      return true;
     }
 function solidPathOf(o) { const n = []; while (o && n.length < 4) { if (o.name) n.unshift(o.name); o = o.parent; } return n.join('/') || 'unnamed'; }
 

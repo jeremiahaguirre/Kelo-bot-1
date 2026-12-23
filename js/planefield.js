@@ -23,6 +23,13 @@ const PLANE_FIELDS = {
     out: [[48.5, -149], [59, -160], [59, -178], [10, -193]],              // (round the parked trailer, 36.4, -168, and the pickup before it)
     home: [[10, -194], [59, -179], [59, -166], [48.5, -153.2]],
     marks: true
+  },
+  // from the big hangar's other build bay to the same strip, on the near side of the parked pickup (he took off before the door, after 7.6 m)
+  north4: {
+    name: 'the runway field', hall: 'north', from: [19.5, -147.2], round: -1,
+    strip: { x: 10, z: -206, ux: 0, uz: -1, from: -10, to: 170, w: 22 },
+    out: [[19.5, -150], [12, -161], [8, -172], [10, -193]],
+    home: [[10, -194], [8, -174], [12, -163], [19.5, -153.2]]
   }
 };
 // How it flies from a field: 45 km/h to lift off, 58 in the air, the climb and the glide of a real one

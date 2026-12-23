@@ -59,3 +59,8 @@ test('bay 3 taken and the trailer on the shore strip: he does not fly, and says 
     const [a, b] = R.map(q => JSON.parse(q)); assert.equal(a[0], 'no-strip'); assert.match(a[1], /strip/); assert.equal(b[0], true);
   });
 });
+test('from bay 4 of the big hangar too: over the ground to the field first, the same strip, back before its own bay', () => {
+  const o = fly([{ name: 'a', x: -100, z: -120 }], 0, '{ x: 19.5, z: -147.2 }');
+  assert.ok(o.done && !o.airOnGround, JSON.stringify(o)); assert.ok(o.roll >= 40 && o.roll <= 60, `a roll of ${o.roll} m`);
+  assert.ok(o.gapParked > 1.5 * 1.6, `parked rig: ${o.gapParked / 1.6} m`); assert.ok(Math.abs(o.end[0] - 19.5) < 0.1 && Math.abs(o.end[1] + 153.2) < 0.1, `ends at ${o.end}`);
+});

@@ -80,3 +80,11 @@ it('the half-done trip he is offered to finish is not begun anew when it is over
     try { const now = assemblyWork(), late = assemblyWork(); now(); apart = false; delete state.planeTrip.to; const back = late(); return [calls, back]; } finally { [planeApart, builtAirplane, planeGear, planeMove] = K; delete state.planeTrip; } })()`);
   assert.deepEqual(r, [['ws'], false]);
 });
+
+it('the crane gets there while he works: his hands do not change over in the middle of it', async () => {
+  const crane = { sent: {}, hand: 'r' }, seen = []; let fn = null;
+  const work = new Function('state', 'planeCrane', 'renderAllUI', 'planeStepTo', 'keloTween', 'planeDuck', 'planeRemoteHands', 'keloReach', 'setKeloReach', 'planeStay', 'planeHandThere', 'planeHandGap', 'clearKeloReach', `${run('String(planeWorkAt)')}; return planeWorkAt;`)(
+    { botRotY: 0, microPose: 'normal' }, crane, () => {}, async () => true, async (ms, f) => { for (const k of [0, 0.5, 1]) { if (k && fn) crane.sent = null; f(k); if (fn) seen.push(fn()); } }, {}, () => ({ l: 'remote', r: 'remote' }), { fn: null }, f => { fn = f; }, () => {}, async () => { seen.push(fn()); }, () => 0, () => { fn = null; });
+  await work({ x: 0, z: 0 }, () => ({ x: 0, y: 1, z: 1 }), 900, null);
+  assert.ok(seen.length >= 3); for (const h of seen) assert.equal(h.l, 'remote');
+});

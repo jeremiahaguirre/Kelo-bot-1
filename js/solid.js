@@ -407,7 +407,7 @@ function solidFrame() {
 
 // How much each of his arms has to give way as he walks past something (BUG-280: a hand went through the print bench's top on every walk
 // along it): 0 swings as ever, 1 folded in front of him. One arm's room is what is beside it at the height of a hand, here and a step ahead.
-const SOLID_ARM = { AT: 0.32, LOW: 0.78, FREE: 0.27, SPAN: 0.13, STEP: 0.42 }, solidArm = { l: 0, r: 0, n: 0 };
+const SOLID_ARM = { AT: 0.32, LOW: 0.78, FREE: 0.27, SPAN: 0.13, STEP: 0.55 }, solidArm = { l: 0, r: 0, n: 0 };
 function solidArmRoom(speed) {
       if (++solidArm.n % 2) return solidArm;
       solidArm.l = solidArm.r = 0;

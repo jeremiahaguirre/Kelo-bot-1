@@ -230,7 +230,7 @@ async function planeProp(to) {
       const a0 = t.propA ?? (t.prop ? PLANE_HAUL.lean : prop.rotation.x), c = Math.cos(a0), n = Math.sin(a0), wrap = q => Math.atan2(Math.sin(q), Math.cos(q)), mine = root.worldToLocal(new THREE.Vector3(state.botPos.x, 0, state.botPos.z)).z > 0 ? 1 : -1, s = Math.abs(c) > 0.05 ? Math.sign(c) : mine * Math.sign(n) || 1;   // (s: which of the two blades)
       const side = to && Math.abs(n) > 0.05 ? Math.sign(s * n) : mine, d = wrap((to ? (s > 0 ? 0 : Math.PI) + side * PLANE_HAUL.lean : s * side * Math.PI / 2) - a0), grip = () => { prop.updateWorldMatrix(true, false); return prop.localToWorld(new THREE.Vector3(0, s * 0.42, 0)); };
       const climb = planeBodyHall() === 'trailer' && !planeHaulNow.deck; if (climb && !(await planeDeckUp('L', 2.75, [planeTSpot(2.75, -0.5)]))) return false;
-      t.propA = a0; planeCrane.hand = 'r';
+      t.propA = a0; planeCrane.hand = side > 0 ? 'l' : 'r';
       if (planeHaulNow.deck) await planeWalk([planeSpot(root, 2.18, side * 0.30)]);   // (up on the deck straight there, over the rope: a flight leaves it at any angle, and to a blade on the far side the way finder knows no way up here)
       const ok = await planeWorkAt(planeSpot(root, 2.18, side * 0.30), grip, 1500, to ? 'Propeller upright.' : 'Propeller level again.', false, k => { t.propA = prop.rotation.x = a0 + d * planeEase(k); });
       planeHaulGaps.push(['prop', planeCrane.gap && +planeCrane.gap.toFixed(3)]); if (ok) { t.prop = to; if (!to) delete t.propA; } planeSaved({}); if (climb) await planeDeckDown('L', 2.75, [planeTSpot(2.75, -0.5)]); return ok;

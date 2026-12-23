@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 06:00 UTC MERGED (Jeremiah: "Yes put it live"): fix/page-windows 68e93d9a (BUG-273), index.html one line and a test; main has 3119 tests now. Every trial from 82 on must hold this line too.
+
 - 2026-12-23 05:58 UTC: E, the 54 longer vehicle trips, same checker e7d53fbd18, one run each: main finishes 32, fix/solid-vehicles 44, none that main finishes is lost; vehicles in things 327.9 s to 4.0 s, he 27.4 to 7.4 s, 0 page errors. BUG-282 (vehicles leant into turns like bicycles) cured there.
 
 - 2026-12-23 05:56 UTC: BUG-276 cured, 1c6a337f, in trial/eightythird 2d5fe8a4 now: all eleven forklift job sets finish, truck home on its charger after l2 and l6. BUG-278: the farm's two walks finish on 83 (the barrier); left built3 and the shoreline.

@@ -109,6 +109,20 @@ function mlJoined(list) {
       return out;
     }
 
+// The laser cutter's exhaust: from its hose up under the ceiling and out through the Workshop's back wall, hung on two rods, a hood outside.
+// In the machine's own space (it stands square to the wall); top: the pipe's middle over the floor, above the windows
+const ML_DUCT = { x: 0.3, z: -0.625, from: 1.56, r: 0.07, top: 4.45, bend: 0.2, ceiling: 7.3 };
+function mlLaserDuct(m, def) {
+      if (typeof wsGroup === 'undefined' || !wsGroup || typeof WS_IN === 'undefined') return;
+      const D = ML_DUCT, mat = mmMat('duct'), wall = -WS_IN.z - 0.07 - def.at.z, g = mmGroup(m), tube = (r, h, x, y, z, along) => { const q = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 22), mat); q.position.set(x, y, z); if (along) q.rotation.x = Math.PI / 2; q.castShadow = q.receiveShadow = true; g.add(q); return q; };
+      g.name = 'laser duct';
+      const y1 = D.top - D.bend, z1 = D.z - D.bend, len = z1 - wall;
+      tube(D.r, y1 - D.from, D.x, (y1 + D.from) / 2, D.z); tube(D.r, len, D.x, D.top, wall + len / 2, true);
+      const e = new THREE.Mesh(new THREE.TorusGeometry(D.bend, D.r, 14, 10, Math.PI / 2), mat); e.rotation.y = -Math.PI / 2; e.position.set(D.x, y1, z1); e.castShadow = e.receiveShadow = true; g.add(e);
+      [D.from, D.from + 1.2, y1].forEach(y => tube(D.r + 0.006, 0.03, D.x, y, D.z)); [z1, wall + len / 2, wall + 0.012].forEach((z, i) => tube(D.r + (i === 2 ? 0.04 : 0.006), i === 2 ? 0.024 : 0.03, D.x, D.top, z, true));
+      [0.2, 0.8].forEach(k => { const z = z1 - len * k; tube(D.r + 0.004, 0.02, D.x, D.top, z, true); mmCyl(g, 0.006, D.ceiling - D.top - D.r, 'steel', D.x, (D.ceiling + D.top + D.r) / 2, z); });
+      if (!wsGroup.getObjectByName('laser duct hood')) { const h = mmGroup(wsGroup, def.at.x + D.x, wsFloorY(def.floor) + D.top, -WS_IN.z - 0.15); h.name = 'laser duct hood'; mmBox(h, 0.26, 0.24, 0.02, 'duct', 0, -0.12, -0.01); mmBox(h, 0.22, 0.02, 0.16, 'duct', 0, 0.09, -0.09); [-0.1, 0.1].forEach(x => mmBox(h, 0.02, 0.16, 0.14, 'duct', x, -0.07, -0.08)); mmBox(h, 0.2, 0.18, 0.02, 'duct', 0, -0.07, -0.16); }
+    }
 // Called as the machine is stood (js/workshopnorth.js northMachineModel): where its parts rest, and its look now or when the file is here
 function machineLook(m, key, def) {
       if (!m || !ML_KEYS.has(key)) return false;
@@ -122,6 +136,7 @@ function machineLook(m, key, def) {
       rest.body = toM;
       const drawn = new Set(); m.traverse(o => { if (o.isMesh) drawn.add(o); }); Object.values(m.userData.wshTools || {}).forEach(t => { if (t && t.isObject3D) t.traverse(o => drawn.delete(o)); });   // (what is put on it while the file is on its way is not its body: his tools on their hooks, the sheet on the bed)
       const job = { m, key, rest, P, drawn }, rec = mlFile(key);
+      if (key === 'laser') mlLaserDuct(m, def);
       if (rec.scene) return mlApply(job, rec.scene);
       if (!rec.failed) ML_WAITING.push(job);
       return false;

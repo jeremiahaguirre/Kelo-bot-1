@@ -167,6 +167,13 @@ function wshWorld(model, x, y, z, out = new THREE.Vector3()) {
       model.updateMatrixWorld(true);
       return model.localToWorld(out.set(x, y, z));
     }
+// His foot on a pedal (its middle in the pedal's own space 5 cm before it): returns the release (js/kelo-ik.js keloFootOn)
+function wshFootOn(pedal) {
+      if (typeof keloFootOn === 'undefined') return () => {};
+      const p = new THREE.Vector3(), fn = () => { pedal.updateWorldMatrix(true, false); return pedal.localToWorld(p.set(0, 0.02, 0.05)); };
+      keloFootOn.fn = fn;
+      return () => { if (keloFootOn.fn === fn) keloFootOn.fn = null; };
+    }
 // Which side of a model he stands on (+1: its +z side, -1: its -z side): his front edge of a bench
 function wshSide(model) {
       if (typeof keloGroup === 'undefined' || !keloGroup) return 1;
@@ -325,8 +332,8 @@ function postStop(key, title, ms, anim, opts = {}) {
           if (opts.consume) for (const [k, n] of Object.entries(opts.consume)) useWorkshopSupply(k, n, title);
           let part = null;
           const host = m && (m.userData.inner || m);
-          const oven = key === 'furnace' && host && host.userData.doorTurn ? host.userData : null;
-          if (oven && opts.part) { ctx.say('Opening the furnace'); await amDoor(ctx, oven, true); }
+          const oven = (key === 'furnace' || key === 'waterjet') && host && host.userData.doorTurn ? host.userData : null, lid = key === 'waterjet';
+          if (oven && opts.part) { ctx.say(lid ? 'Lifting the lid' : 'Opening the furnace'); await amDoor(ctx, oven, true); }
           if (opts.part) await wshStepIn(ctx, key);
           const hood = key === 'cure' && host && host.userData.lid ? host : null;   // (the cure's hood: off, the part on the turntable, on again)
           if (hood && opts.part) await amCover(ctx, hood, true);
@@ -344,7 +351,7 @@ function postStop(key, title, ms, anim, opts = {}) {
           }
           // (opts.clean: the station that takes the last powder or gel off it, or a hot one. The part is in: his gloves
           // come off here, before he starts it, and he takes it out clean with bare hands)
-          if (oven && amDoorIsOpen(oven)) { ctx.say('Shutting the furnace'); await amDoor(ctx, oven, false); await wshStepIn(ctx, key); }
+          if (oven && amDoorIsOpen(oven)) { ctx.say(lid ? 'Shutting the lid' : 'Shutting the furnace'); await amDoor(ctx, oven, false); await wshStepIn(ctx, key); }
           if (hood) await amCover(ctx, hood, false);
           if (opts.clean) await nitrileDone(ctx, key);
           // his hands on the part (or on the station) while it is worked; in a glove box, in its gloves at the ports,
@@ -354,8 +361,9 @@ function postStop(key, title, ms, anim, opts = {}) {
           // (held: a waiting or checking clip no longer folds his arms away from it)
           const free = oven && oven.temp ? wshHands(() => ({ l: null, r: oven.temp.getWorldPosition(P) })) : ports ? wshHands(() => wshPair(wshWorld(m, ports[0][0] + Math.sin(tt * 2.1) * 0.015, ports[0][1], ports[0][2] - 0.02 - Math.abs(Math.sin(tt * 1.3)) * 0.02), wshWorld(m, ports[1][0] + Math.cos(tt * 1.7) * 0.015, ports[1][1], ports[1][2] - 0.02 - Math.abs(Math.cos(tt * 1.1)) * 0.02)))
             : part ? wshHands(() => { part.updateMatrixWorld(true); const c = new THREE.Box3().setFromObject(part).getCenter(P); const y = typeof keloGroup !== 'undefined' && keloGroup ? keloGroup.rotation.y : Math.PI, ax = Math.cos(y) * 0.06, az = -Math.sin(y) * 0.06; return { l: c.clone().add(new THREE.Vector3(-ax, 0.02, -az)), r: c.clone().add(new THREE.Vector3(ax, 0.02, az)) }; }) : () => {};
+          const offFoot = u.pedal ? wshFootOn(u.pedal) : () => {};   // (the jet runs while his foot is on its switch)
           const cake = part && opts.decake ? part.getObjectByName('amCake') : null;
-          try { await machineStep(ctx, title, ms, (k, t) => { tt = t; if (anim) anim(u, k, t, part); if (cake) { cake.visible = k < 0.95; cake.scale.set(1 - k * 0.5, Math.max(0.01, 1 - k), 1 - k * 0.5); } }, opts.speech); } finally { free(); }
+          try { await machineStep(ctx, title, ms, (k, t) => { tt = t; if (anim) anim(u, k, t, part); if (cake) { cake.visible = k < 0.95; cake.scale.set(1 - k * 0.5, Math.max(0.01, 1 - k), 1 - k * 0.5); } }, opts.speech); } finally { free(); offFoot(); if (u.pedal) u.pedal.rotation.x = 0; }
           if (cake && cake.parent) cake.parent.remove(cake);
           if (wshLeaving()) { await nitrileDone(ctx); return true; }   // (it runs by itself with the part inside: he comes back for it)
           // (cut off its build plate: the plate stays in the station, the part comes out alone)
@@ -503,8 +511,9 @@ async function amDoorAlong(ctx, u, from, to) {
     }
 async function amDoor(ctx, u, open) {
       if (!u || !u.doorTurn || amDoorIsOpen(u) === open) return;
-      const g = u.doorGrip, G = amGroup(ctx), to = open ? (g.up ? AM_LID_OPEN : AM_DOOR_OPEN) : 0, from = u.doorTurn.userData.at || 0;
+      const g = u.doorGrip, G = amGroup(ctx), to = open ? (g.up ? g.open || AM_LID_OPEN : AM_DOOR_OPEN) : 0, from = u.doorTurn.userData.at || 0;
       if (!g.up && await amDoorAlong(ctx, u, from, to)) return;
+      if (g.up && ctx.def) await wshStepIn(ctx, ctx.def.key);   // (a deep lid: from the usual spot its handle left his hand after 3 degrees)
       const P = new THREE.Vector3(), grip = () => u.doorLeaf.localToWorld(P.set(g.x, g.y, g.z));
       if (G && ctx.walk && typeof keloGroup !== 'undefined' && keloGroup && !g.up) {
         // (beside the shut handle, on the side away from the hinges: the leaf swings away from him, his hand goes with it)
@@ -635,13 +644,13 @@ async function amBigCollect(ctx, title, key, name, size = 0.14) {
         piece.position.copy(amOutAt(key, u));
         inner.add(piece);
       }
-      if (key !== 'mjf' && u.doorTurn) { ctx.say(key === 'polyjet' ? 'Lifting the lid' : 'Opening the chamber door'); await amDoor(ctx, u, true); }
+      if (key !== 'mjf' && u.doorTurn) { ctx.say(u.doorGrip.up ? 'Lifting the lid' : 'Opening the chamber door'); await amDoor(ctx, u, true); }
       ctx.say(key === 'mjf' ? 'Digging the part out of the build unit' : key === 'polyjet' ? 'Taking the part off the tray' : 'Lifting it out');
       if (key !== 'mjf') await wshStepIn(ctx, key);
       await ctx.wait(400);
       await wshTake(piece);
       if (piece.parent) piece.parent.remove(piece);
-      if (amDoorIsOpen(u)) { ctx.say(key === 'polyjet' ? 'Shutting the lid' : 'Shutting the chamber door'); await amDoor(ctx, u, false); ctx.say('Taking it to the next station'); }
+      if (amDoorIsOpen(u)) { ctx.say(u.doorGrip.up ? 'Shutting the lid' : 'Shutting the chamber door'); await amDoor(ctx, u, false); ctx.say('Taking it to the next station'); }
       if (key === 'mjf' && u.unit && !parked && u.unit.parent === inner) {
         const z1 = u.unit.position.z;
         await ctx.animate(1600, k => { u.unit.position.z = z1 + (MJF_BAY_Z - z1) * k * k * (3 - 2 * k); });
@@ -1313,7 +1322,7 @@ const POST_ANIMS = {
   edm: (u, k, t, part) => { if (u.head) u.head.position.x = (u.headX || 0) - 0.18 + k * 0.36; if (u.spark) { u.spark.visible = Math.random() > 0.2; wsGlowSet(u.spark, Math.random()); } },
   bandsaw: (u, k, t) => { if (u.arm) u.arm.rotation.z = 0.25 * (1 - k); /* (the bow comes down through the stock: it rose out of the bed) */ if (u.blade) u.blade.position.x = 0.4 + Math.sin(t * 40) * 0.01; },
   furnace: (u, k) => { wsGlowSet(u.inside, k < 0.85 ? Math.min(1, k * 2) : (1 - k) * 6); },
-  waterjet: (u, k, t, part) => { if (u.nozzle) { u.nozzle.rotation.z = Math.sin(t * 6) * 0.6; u.nozzle.position.x = Math.sin(t * 2) * 0.15; } if (part) part.rotation.y = t * 0.8; wsPuff(u, 0x93c5fd, t); },
+  waterjet: (u, k, t, part) => { if (u.nozzle) { u.nozzle.rotation.z = Math.sin(t * 6) * 0.6; u.nozzle.position.x = Math.sin(t * 2) * 0.15; } if (part) part.rotation.y = t * 0.8; if (u.pedal) u.pedal.rotation.x = 0.06 * smoothstep((t - 0.3) / 0.3); if (t > 0.6) wsPuff(u, 0x93c5fd, t); },
   unpack: (u, k, t) => { if (u.brush) { u.brush.position.x = Math.sin(t * 5) * 0.15; u.brush.rotation.z = Math.sin(t * 9) * 0.4; } wsPuff(u, 0xf5f5f4, t); }
 };
 
@@ -1996,12 +2005,23 @@ registerWorkshopMachine({
             useWorkshopSupply('lomPaper', 1, 'LOM build');
             useWorkshopSupply('lomGlue', 1, 'LOM build');
             useWorkshopSupply('lomBlade', 1, 'LOM build');
+            // the lid up, the paper's end laid over the bed with both hands, the lid down, and the green button
+            if (u.doorTurn) {
+              ctx.say('Lifting the lid');
+              await amDoor(ctx, u, true);
+              const L = new THREE.Vector3(), R2 = new THREE.Vector3(), z0 = u.sheet.position.x, free = wshHands(() => { u.sheet.updateMatrixWorld(true); return wshPair(u.sheet.localToWorld(L.set(-0.3, 1, 0.42)), u.sheet.localToWorld(R2.set(0.3, 1, 0.42))); });
+              try { await machineStep(ctx, 'Laying the paper over the bed', 2200, k => { u.sheet.position.x = z0 - 0.1 * (1 - k); u.roll.rotation.y = k; }); } finally { u.sheet.position.x = z0; free(); }
+              ctx.say('Shutting the lid');
+              await amDoor(ctx, u, false);
+              const on = wshHands(() => ({ l: null, r: wshWorld(ctx.model.userData.inner, 0.13, 0.075, 0.262, L) }));
+              try { await ctx.wait(1100); } finally { on(); }
+            }
             const block = mmBox(u.stack, 0.3, 1, 0.22, 'paper', 0, 0, 0);
             block.userData.lomBlock = true;
             block.scale.y = 0.001;
             await machineStep(ctx, `Gluing and cutting sheet after sheet`, 8000, (k, t) => {
               const f = k * 20, lk = f - Math.floor(f);
-              u.roll.rotation.x = t * 2;
+              u.roll.rotation.y = t * 2;   // (round its own axle, laid along z: by x it tumbled end over end)
               u.sheet.visible = lk < 0.3;
               u.gantry.position.x = Math.sin(lk * Math.PI * 2) * 0.12;
               u.knife.position.z = Math.cos(lk * Math.PI * 2) * 0.1;

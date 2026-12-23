@@ -111,6 +111,8 @@ def airline(g, wall, at, u, y, to):
     hose(g, [a, e, (e[0], y / 2, e[2]), (sx, 0.17, sz), (sx, 0.08, sz)], 0.006, 'blue', seg=8); airsock(g, sx, sz)
 def nameplate(g, wall, at, u, y, kind, w=0.30): pic(g, wall, at, u, y, w, w / 6, kind)
 
+def hookup(g): return empty('hookup', 0, 0, 0, g)     # what stays in the room: the lead, the floor boxes, the air. Off while the machine travels (js/electronicsroll.js)
+
 def feet(g, w, d, y=0.09, inset=0.12):
     for sx in (-1, 1):
         for sz in (-1, 1):
@@ -490,8 +492,8 @@ def mill():
     for s in (-1, 1): box('hinge', s * 0.22, H - 0.001 + 0.004, hz - 0.012, 0.08, 0.006, 0.060, M('steel'), g, bevel=0.001); tube('hinge_pin', (s * 0.22 - 0.04, H + 0.006, hz), (s * 0.22 + 0.04, H + 0.006, hz), 0.006, m=M('steel'), parent=g, seg=8)
     # behind: the service panel, mains, 6 bar of air, plate
     panel(g, '-z', b, -0.30, 0.30, T + 0.20, T + 0.54, t=0.005, key='lightGrey'); louvre(g, '-z', b - 0.005, 0.0, T + 0.46, 0.30, 0.09, 6); pic(g, '-z', b - 0.005, 0.16, T + 0.31, 0.10, 0.075, 'p-lpkf'); pic(g, '-z', b - 0.005, 0.07, T + 0.31, 0.05, 0.05, 'w-volt')
-    wbox(g, '-z', b, -0.22, T + 0.11, -0.002, 0.004, 0.06, 0.05, 'black', 0.001); wtube(g, '-z', b, -0.22, T + 0.10, 0.002, 0.026, 0.012, 'plasticDark'); lead(g, (-0.22, T + 0.075, b - 0.016), (-0.20, b + 0.09)); tube('plugdown', (-0.22, T + 0.10, b - 0.016), (-0.22, T + 0.070, b - 0.016), 0.010, m=M('plasticDark'), parent=g, seg=8)
-    wtube(g, '-z', b, -0.10, T + 0.11, -0.002, 0.022, 0.009, 'brass'); hose(g, [(-0.10, T + 0.11, b - 0.018), (-0.10, T + 0.06, b - 0.026), (-0.09, 0.42, b - 0.02), (-0.05, 0.16, b + 0.06), (-0.05, 0.08, b + 0.07)], 0.005, 'blue', seg=8); airsock(g, -0.05, b + 0.07)
+    wbox(g, '-z', b, -0.22, T + 0.11, -0.002, 0.004, 0.06, 0.05, 'black', 0.001); wtube(g, '-z', b, -0.22, T + 0.10, 0.002, 0.026, 0.012, 'plasticDark'); up = hookup(g); lead(up, (-0.22, T + 0.075, b - 0.016), (-0.20, b + 0.09)); tube('plugdown', (-0.22, T + 0.10, b - 0.016), (-0.22, T + 0.070, b - 0.016), 0.010, m=M('plasticDark'), parent=up, seg=8)
+    wtube(g, '-z', b, -0.10, T + 0.11, -0.002, 0.022, 0.009, 'brass'); hose(up, [(-0.10, T + 0.11, b - 0.018), (-0.10, T + 0.06, b - 0.026), (-0.09, 0.42, b - 0.02), (-0.05, 0.16, b + 0.06), (-0.05, 0.08, b + 0.07)], 0.005, 'blue', seg=8); airsock(up, -0.05, b + 0.07)
     empty('mark_bed', 0, bed, 0.22, g)
     join_all(); export('smt-mill')
 
@@ -552,8 +554,8 @@ def laser():
     empty('mark_panel', W / 2 - 0.05, T + 0.345, 0.16, g); empty('mark_bed', 0, bed, 0.22, g)
     panel(g, '-z', b, -0.44, 0.06, T + 0.03, T + 0.42, 'lightGrey', t=0.004, locks=2, hinges=-1); panel(g, '-z', b, 0.08, 0.46, T + 0.03, T + 0.42, 'lightGrey', t=0.004); louvre(g, '-z', b - 0.004, 0.27, T + 0.33, 0.26, 0.11, 7); louvre(g, '-z', b - 0.004, -0.19, T + 0.33, 0.26, 0.11, 7)
     pic(g, '-z', b - 0.004, 0.20, T + 0.20, 0.10, 0.075, 'p-trotec'); pic(g, '-z', b - 0.004, 0.31, T + 0.20, 0.055, 0.055, 'w-volt'); pic(g, '-z', b - 0.004, -0.19, T + 0.20, 0.055, 0.055, 'w-laser')
-    wbox(g, '-z', b - 0.004, 0.33, T + 0.10, -0.002, 0.004, 0.06, 0.05, 'black', 0.001); wtube(g, '-z', b - 0.004, 0.33, T + 0.09, 0.002, 0.026, 0.012, 'plasticDark'); tube('plugdown', (0.33, T + 0.09, b - 0.020), (0.33, T + 0.055, b - 0.020), 0.010, m=M('plasticDark'), parent=g, seg=8); lead(g, (0.33, T + 0.06, b - 0.020), (0.33, b + 0.09))
-    hose(g, [(0.10, 0.32, -0.205), (0.12, 0.31, -0.24), (0.20, 0.235, -0.26), (0.30, 0.225, -0.30), (0.33, 0.15, b + 0.10), (0.35, 0.04, b + 0.11)], 0.006, seg=8)
+    wbox(g, '-z', b - 0.004, 0.33, T + 0.10, -0.002, 0.004, 0.06, 0.05, 'black', 0.001); wtube(g, '-z', b - 0.004, 0.33, T + 0.09, 0.002, 0.026, 0.012, 'plasticDark'); up = hookup(g); tube('plugdown', (0.33, T + 0.09, b - 0.020), (0.33, T + 0.055, b - 0.020), 0.010, m=M('plasticDark'), parent=up, seg=8); lead(up, (0.33, T + 0.06, b - 0.020), (0.33, b + 0.09))
+    hose(up, [(0.10, 0.32, -0.205), (0.12, 0.31, -0.24), (0.20, 0.235, -0.26), (0.30, 0.225, -0.30), (0.33, 0.15, b + 0.10), (0.35, 0.04, b + 0.11)], 0.006, seg=8)
     join_all(); export('smt-laser')
 
 def aoi():
@@ -563,7 +565,7 @@ def aoi():
     box('pc', 0.28, 0.42, 0.1, 0.19, 0.415, 0.42, M('black'), g, bevel=0.006); louvre(g, 'z', 0.31, 0.28, 0.34, 0.13, 0.16, 8); wtube(g, 'z', 0.31, 0.28, 0.565, -0.002, 0.005, 0.009, 'steel'); box('drive', 0.28, 0.51, 0.311, 0.14, 0.030, 0.006, M('plasticDark'), g, bevel=0.001); tube('pcled', (0.32, 0.565, 0.309), (0.32, 0.565, 0.3125), 0.003, m=M('lampGreen'), parent=g, seg=8)
     # its cables: two up into the machine, one to the socket
     for k, x in enumerate((0.25, 0.30)): wtube(g, '-z', -0.11, x, 0.50 - k * 0.04, -0.002, 0.012, 0.009, 'plasticDark'); hose(g, [(x, 0.50 - k * 0.04, -0.115), (x, 0.50 - k * 0.04, -0.16), (x + 0.02, 0.60, b + 0.13), (x + 0.02, 0.72, b + 0.030), (x + 0.02, T + 0.02, b - 0.015), (x + 0.02, T + 0.07, b - 0.018), (x + 0.02, T + 0.075, b + 0.004)], 0.006, seg=8)
-    hose(g, [(0.33, 0.30, -0.105), (0.33, 0.295, -0.16), (0.31, 0.235, -0.24), (0.31, 0.23, b + 0.18), (0.30, 0.16, b + 0.05), (0.27, 0.075, b + 0.09), (0.27, 0.04, b + 0.09)], 0.006, seg=8)
+    up = hookup(g); hose(up, [(0.33, 0.30, -0.105), (0.33, 0.295, -0.16), (0.31, 0.235, -0.24), (0.31, 0.23, b + 0.18), (0.30, 0.16, b + 0.05), (0.27, 0.075, b + 0.09), (0.27, 0.04, b + 0.09)], 0.006, seg=8)
     box('base', 0, T + 0.06, 0, W, 0.12, D, M('offWhite'), g, bevel=0.012)
     for s in (-1, 1): box('side', s * (W / 2 - 0.02), T + 0.34, 0, 0.04, 0.45, D - 0.04, M('offWhite'), g, bevel=0.006)
     box('back', 0, T + 0.34, -F + 0.035, W - 0.07, 0.45, 0.05, M('offWhite'), g)
@@ -600,7 +602,7 @@ def aoi():
     for s, w in ((-1, '-x'), (1, 'x')): panel(g, w, s * W / 2, -0.52, 0.40, T + 0.16, T + 0.53, t=0.004, locks=2, hinges=-1); louvre(g, w, s * (W / 2 + 0.004), -0.30, T + 0.44, 0.30, 0.09, 6)
     c2 = b + 0.010
     panel(g, '-z', c2, -0.42, 0.42, T + 0.14, T + 0.54, t=0.006, locks=2, hinges=-1); louvre(g, '-z', c2 - 0.006, -0.20, T + 0.42, 0.26, 0.12, 7); louvre(g, '-z', c2 - 0.006, 0.20, T + 0.42, 0.26, 0.12, 7); pic(g, '-z', c2 - 0.006, -0.10, T + 0.25, 0.10, 0.075, 'p-mirtec'); pic(g, '-z', c2 - 0.006, 0.02, T + 0.25, 0.055, 0.055, 'w-volt')
-    wbox(g, '-z', b, -0.30, T + 0.07, -0.002, 0.004, 0.06, 0.05, 'black', 0.001); wtube(g, '-z', b, -0.30, T + 0.065, 0.002, 0.026, 0.012, 'plasticDark'); tube('plugdown', (-0.30, T + 0.065, b - 0.016), (-0.30, T + 0.030, b - 0.016), 0.010, m=M('plasticDark'), parent=g, seg=8); lead(g, (-0.30, T + 0.035, b - 0.016), (-0.28, b + 0.09)); box('fsock', 0.27, 0.026, b + 0.09, 0.12, 0.052, 0.09, M('plasticDark'), g, bevel=0.006)
+    wbox(g, '-z', b, -0.30, T + 0.07, -0.002, 0.004, 0.06, 0.05, 'black', 0.001); wtube(g, '-z', b, -0.30, T + 0.065, 0.002, 0.026, 0.012, 'plasticDark'); tube('plugdown', (-0.30, T + 0.065, b - 0.016), (-0.30, T + 0.030, b - 0.016), 0.010, m=M('plasticDark'), parent=up, seg=8); lead(up, (-0.30, T + 0.035, b - 0.016), (-0.28, b + 0.09)); box('fsock', 0.27, 0.026, b + 0.09, 0.12, 0.052, 0.09, M('plasticDark'), up, bevel=0.006)
     # its screen on a foot on the top, the picture of the board it looks at
     my = H + 0.21; box('scrfoot', 0.24, H + 0.004, 0.30, 0.20, 0.012, 0.16, M('plasticDark'), g, bevel=0.003); box('scrneck', 0.24, H + 0.10, 0.285, 0.04, 0.20, 0.022, M('plasticDark'), g, bevel=0.003); box('scr_case', 0.24, my, 0.315, 0.40, 0.30, 0.038, M('plasticDark'), g, bevel=0.006); pic(g, 'z', 0.334, 0.24, my, 0.364, 0.264, 'scr-aoi')
     hose(g, [(0.24, H + 0.14, 0.275), (0.24, H + 0.07, 0.235), (0.26, H + 0.012, 0.18), (0.29, H + 0.008, -0.10), (0.30, H + 0.006, b + 0.10), (0.30, H - 0.02, b + 0.004)], 0.005, seg=6)

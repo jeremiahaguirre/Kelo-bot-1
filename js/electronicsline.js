@@ -132,8 +132,11 @@ function smtLoad(g, file, done, node = null) {
     }
 // A machine: a plain box of its size until its model is in (or if it never comes); its moving parts are there from the
 // start, empty, so a job that runs before the model has loaded only shows less
+// (bare: as it travels, without what stays in the room: its mains lead, floor box and air line, the model's node hookup)
+let smtBareNext = false;
+function smtBareModel(key) { smtBareNext = true; try { return WORKSHOP_MACHINES[key].model(); } finally { smtBareNext = false; } }
 function smtMachine(key, file, parts, extra = {}) {
-      const g = new THREE.Group(), s = smtSize(key), plain = mmGroup(g, 0, 0, 0), u = g.userData;
+      const bare = smtBareNext, g = new THREE.Group(), s = smtSize(key), plain = mmGroup(g, 0, 0, 0), u = g.userData;
       mmBox(plain, s.w, s.h, s.d, 'lightGrey', 0, 0, 0);
       parts.forEach(p => { u[p] = mmGroup(g, 0, 0, 0); u[p].userData.home = new THREE.Vector3(); });
       const line = key in SMT_X;
@@ -141,6 +144,7 @@ function smtMachine(key, file, parts, extra = {}) {
       smtLoad(g, file, c => {
         g.remove(plain);
         g.add(c);
+        if (bare) { const o = c.getObjectByName('hookup'); if (o) o.parent.remove(o); }
         c.updateMatrixWorld(true);
         const keep = [];
         parts.forEach(p => { const o = c.getObjectByName(p); if (!o) return; g.remove(u[p]); u[p] = o; o.userData.home = o.position.clone(); keep.push(o); });

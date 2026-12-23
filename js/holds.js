@@ -12,6 +12,7 @@ const KELO_ACTIVITIES = {
   'cratepad.js': 'poCrateCarryByHand',
   'disposal.js': 'disposeItem',
   'emptypallets.js': 'flEmptyBack',
+  'electronicscrate.js': 'lineBringIn',
   'escooter.js': 'scooterPushHome',
   'farm.js': 'farmHaulSale farmRunPlan farmRunSeason',
   'farm2.js': 'farm2Locked farm2RunPlan',

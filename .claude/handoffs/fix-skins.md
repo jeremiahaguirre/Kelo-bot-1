@@ -1,5 +1,5 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
-Branch fix/skins (Skins #9). trial/seventyfifth is merged in. Draft PR 169. Jeremiah's words: CLAUDE.md, the Skins line.
+Branch fix/skins (Skins #9). trial/seventyseventh is merged in. Draft PR 169. Jeremiah's words: CLAUDE.md, the Skins line.
 
 ## Jeremiah (through the coordinator)
 - "and the skins look good, just make sure they are perfect". No new designs, only flaws out. Going live is a separate yes.
@@ -16,16 +16,19 @@ Branch fix/skins (Skins #9). trial/seventyfifth is merged in. Draft PR 169. Jere
 - Phoenix: hips in the red of his thighs (they were closed, but nearly black, and read as a hole).
 - Welding hood of fix/weld-look d6187d9e, tried on a local merge: SKIN_WELD_HOOD [across, up, deep, height of the knobs] fits it to every head, SKIN_UNDER_HOOD hides what stands up. The Dragon's horns are a part of their own now, the Taxi's aerial hangs on its sign. weld-hood.jpg. It sets WELD_HOOD.ear. Workshop #25 knows.
 
-- Gates on a clean checkout of d042a075 (trial/seventyfifth in it): npm test 3793 pass, 0 fail, 0 skipped; build:site, build:web; smoke 161 models, 0 page errors; a save from main 1a1996ea at home and in LA loads, 0 page errors. Files: 30, together 13.2 MB, the largest 558 KB.
+- After the first READY: trial/seventyseventh merged (BUG-256, the broom). hips-carry, long-tools, indoor-corner-feet pass; arm-jumps alike on Classic, Wizard, Lightning Bot.
+- Cured: the cloth called updateMatrix on his joints in the middle of a frame, js/matrixfast.js took that for true and drew his foot up to 22 cm off for a frame. Never call updateMatrix on his joints from outside.
+- Cured, on main too: index.html line 1209 </form> for </div>: preview, unlock window and all toasts were inside the hidden settings window (tests/page-windows.test.js). preview-phone.jpg: 390 x 844, day and night.
+- In low cabs a tall head sinks up to 4 cm and a tenth (skinUnderRoof): in the row-crop tractor only the Lightning Bot still goes 5 cm into the ceiling. By a wall: horns, hat, crest reach less far; where js/solid.js of trial/seventyseventh lets him stand (0.72 m from the house) six skins are clear of it, all four ways.
+- Cost again: Classic's file against the drawn body of main 0.1 % (High), 0.2 % (Low); Dragon 1.9 % High, 2.3 % Low (34 rounds; 3.3 in a run of 13); two builds in turns, three browsers each, trial/seventyfifth against here, JS of a frame: High -5.9, -6.9, -0.6 %, Low +1.5, -3.7, +3.1 %.
+- First READY: gates on a clean checkout of d042a075 (trial/seventyfifth in it): npm test 3793 pass, 0 fail, 0 skipped; build:site, build:web; smoke 161 models, 0 page errors; a save from main 1a1996ea at home and in LA loads, 0 page errors. Files: 30, together 13.2 MB, the largest 558 KB.
 
 ## Next
 1. The coordinator's trial. Joining fix/weld-look: only GEMINI.md and .claude/tasks.md conflicted; take the line with weldHoodFitAll, WELD_HOOD and weldHoodMove out of KNOWN in tests/guard-names.test.js then (it fails until that is done).
-2. Coordinator: fix/solid-world2 changes bodyShift in js/animations.js too (BUG-256, Solid world #3). Once their cure is pushed: join both, prove with tests hips-carry, long-tools, indoor-corner-feet and scripts/arm-jumps.cjs on Classic and two skins; is BUG-268 (a foot jumps 35 cm on Workshop floor 1) better, the same or worse.
-   Tried on 2026-12-23 with their 3b024830 (session ended, broom cure not pushed): merges without a conflict; hips-carry and indoor-corner-feet pass, long-tools fails on the broom as on theirs. arm-jumps, 10 stops, feet in cm: theirs {"walking":39.8,"stopping":22.5,"standing":0}, joined {"walking":39.4,"stopping":22.5,"standing":0} (Wizard {"walking":39.4,"stopping":22.5,"standing":17.9}, Lightning Bot {"walking":39.4,"stopping":22.5,"standing":0}); hands {"walking":10.2,"stopping":5.5,"standing":0.2} against {"walking":10.2,"stopping":5,"standing":0.2}.
+2. BUG-268 is Solid world #4's (session_014qc4kGK4KeevXpYdg5X3HU): the hips do not change it (foot 39.4 cm walking, 22.5 stopping).
 3. With Workshop #25: Lightning Bot putting the hood on: it goes 29 cm into his head while it is turned in his hand, hands 24 cm off (js/weldhood.js, theirs; numbers sent). Surfer, Dancer, Dragon, Astronaut on the way on: not run.
 
 ## Open findings
-- In low cabs (row-crop tractor) the tallest heads go into the ceiling, not through the roof.
 - Near their limits: Clockwork from afar (28500 triangles), Furnace (558 of 560 KB).
 - js/lashops.js laTopMeshes changed for square chests: Solid LA and farm #2 told.
 - Not seen: a real graphics card, a real phone, Windows.

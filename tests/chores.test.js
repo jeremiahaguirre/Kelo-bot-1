@@ -149,19 +149,22 @@ test('a chore holds him to its end: not free, and the busy watchdog leaves his f
   assert.match(job, /choreRunning/);
 });
 
-test('a new mower and blower wait clear of the finished ferry pier and of each other, with room for him behind the bar', () => {
-  const P = run('JSON.parse(JSON.stringify([chorePostPose("mower"), chorePostPose("blower"), ...["mower", "blower"].flatMap(k => [choreHoldSpot(chorePostPose(k), 1.5), choreHoldSpot(chorePostPose(k))])]))'), [mower, blower, ...stands] = P;
-  // (js/longterm-world.js: 4.8 wide at x 10.5, from z 7.95 out into the lake; drawn and solid on Medium and High only, BUG-429)
-  const src = fs.readFileSync(path.join(ROOT, 'js/longterm-world.js'), 'utf8'), [, len, w, x, z0] = src.match(/fpLen = ([\d.]+), fpW = ([\d.]+), fpTop = [\d.]+, fpX = ([\d.]+), fpZ = ([\d.]+) \+ fpLen/).map(Number);
-  const inPier = (p, r) => p.x > x - w / 2 - 0.1 - r && p.x < x + w / 2 + 0.1 + r && p.z > z0 - r && p.z < z0 + len + r;
-  for (const p of stands) assert.ok(!inPier(p, 0.3), `he stands clear of the pier at ${p.x}, ${p.z}`);
-  for (const p of [mower, blower]) assert.ok(!inPier(p, 0.6), `the machine at ${p.x}, ${p.z} too`);
-  // (each as drawn from its bar forward, 2.8 u long, 1.0 wide)
-  const inIt = (M, p, r) => p.x > M.x - 0.1 - r && p.x < M.x + 2.8 + r && Math.abs(p.z - M.z) < 0.5 + r;
-  for (const p of stands.slice(2)) assert.ok(!inIt(mower, p, 0.3), 'behind the blower he is not in the mower');
-  for (const p of stands.slice(0, 2)) assert.ok(!inIt(blower, p, 0.3), 'nor the other way round');
-  // the way home does not lead into a yard bay, and a mark something is parked on is left out
-  for (const [px, pz] of run('JSON.parse(JSON.stringify(CHORE_YARD_WAY))')) for (const [bx, bz] of run('JSON.parse(JSON.stringify(YARD_SLOTS))')) assert.ok(Math.abs(px - bx) > 4.3 || Math.abs(pz - bz) > 2.3, `(${px}, ${pz}) is clear of the bay at ${bx}, ${bz}`);
-  const marks = v => run(`(() => { const was = state.vehicles; state.vehicles = ${JSON.stringify(v)}; const r = CHORE_YARD_WAY.map(choreMarkFree); state.vehicles = was; return JSON.stringify(r); })()`);
-  assert.equal(marks([{ id: 'p', kind: 'pickup', x: 24.2, z: -4.6, rotY: 0 }]), '[true,true]'); assert.equal(marks([{ id: 't', kind: 'truck', x: 25.6, z: 0.9, rotY: 0 }]), '[true,false]');
+test('a new mower and blower wait clear of the ferry pier, every road and yard bay, doors and each other, with room for him behind the bar', () => {
+  const [mower, blower, ...stands] = JSON.parse(run('JSON.stringify([chorePostPose("mower"), chorePostPose("blower"), ...["mower", "blower"].flatMap(k => [choreHoldSpot(chorePostPose(k), 1.5), choreHoldSpot(chorePostPose(k))])])'));
+  // (as drawn, measured in the game, from its bar, facing west: ahead, behind, half its width)
+  const box = (M, [ahead, back, half]) => [M.x - ahead, M.x + back, M.z - half, M.z + half], boxes = [box(mower, [2.73, 0.03, 0.49]), box(blower, [1.83, 0.03, 0.45])];
+  assert.equal(mower.ry, -Math.PI / 2); assert.equal(blower.ry, -Math.PI / 2);
+  const off = (b, p) => Math.hypot(Math.max(b[0] - p.x, 0, p.x - b[1]), Math.max(b[2] - p.z, 0, p.z - b[3]));
+  for (const p of stands) for (const b of boxes) assert.ok(off(b, p) > 0.3 || p.x > b[1], `at ${p.x}, ${p.z} he is in no machine`);
+  for (const p of stands.slice(2)) assert.ok(off(boxes[0], p) > 0.3, 'behind the blower he is clear of the mower');
+  // the pier's foot, once it is built, drawn and solid on Medium and High only (js/longterm-world.js)
+  const src = fs.readFileSync(path.join(ROOT, 'js/longterm-world.js'), 'utf8'), pierZ = Number(src.match(/fpZ = ([\d.]+) \+ fpLen/)[1]);
+  const truck = JSON.parse(run('JSON.stringify(farmPostOfficeSpot())')), slots = JSON.parse(run('JSON.stringify(YARD_SLOTS)'));
+  for (const b of boxes) {
+    assert.ok(b[3] < pierZ - 1, 'clear of the pier');
+    // the farm truck: 20 ft of box and its cab, from its place before the door eastward
+    assert.ok(b[3] < truck.z - 4 && slots.every(([x, z]) => off(b, { x, z }) > 5), 'clear of the farm truck and the yard bays');
+    for (let x = b[0]; x <= b[1]; x += 0.2) for (let z = b[2]; z <= b[3]; z += 0.2) assert.ok(run(`(r => !r || Boolean(r.walkOnly) || r.kind === 'path')(keloRoadAt(${x}, ${z}))`), `no vehicle drives at ${x.toFixed(1)}, ${z.toFixed(1)}`);
+    assert.ok(off(b, JSON.parse(run('JSON.stringify(TOWN_LOCATIONS.storehouse)'))) > 1.5, 'clear of the Storehouse\'s door');
+  }
 });

@@ -64,10 +64,10 @@ function keptInChoreShelter(name) { return Boolean(choreToolOf(name)) || ROOF_KI
 // --- The machines -------------------------------------------------------------------------------------
 function choreFloor(x, z) { return typeof keloFloorAt === 'function' ? keloFloorAt(x, z) : getIslandGroundHeight(x, z); }
 function choreBayPose(key) { return { x: CHORE_BAY[key], z: CHORE_BAR_Z, ry: Math.PI }; }
-// A new one waits on the promenade east of the Post Office's door, its handle toward him as he comes out
-// (east of the ferry pier, whose deck reaches the shore at x 8.1 to 12.9 once he has built it: at 12.4 the mower lay in it and he waded round the pier's
-// end and never got to its bar, BUG-429. The blower one row nearer the lake, or he had to stand in the mower to get behind it)
-function chorePostPose(key) { return key === 'mower' ? { x: 15, z: 8.3, ry: Math.PI / 2 } : { x: 17.5, z: 10.4, ry: Math.PI / 2 }; }
+// A new one waits behind the Post Office, at the east end of Main Street, facing home. (On the shore before its door it stood in the farm truck's place, BUG-440,
+// and, with the ferry pier built, in the pier's deck: he waded round the pier's end and never got to its bar, BUG-429.) Off every road, clear of the
+// Storehouse's door, and room behind each bar
+function chorePostPose(key) { return { x: 13.6, z: key === 'mower' ? -9.1 : -10.7, ry: -Math.PI / 2 }; }
 
 function choreMachinePlace(M, x, z, ry) {
       const fx = Math.sin(ry), fz = Math.cos(ry), T = M.tool, [a, b] = T.axleZ;
@@ -100,8 +100,8 @@ function choreMachineSync(key) {
       if (!own) { delete T[key]; choreMachineObstacle(M, false); return; }
       const saved = T[key];
       const ok = saved && [saved.x, saved.z, saved.ry].every(Number.isFinite);
-      // (never fetched yet, or left where the ferry pier's foot is: an old save's stands where a new one does)
-      const post = !saved || saved.at !== 'shelter' && (!ok || saved.at === 'post' || saved.x > 7.5 && saved.x < 13.5 && saved.z > 7.5);
+      // (never fetched yet, or on the shore side, where they were delivered before: an old save's stands where a new one does)
+      const post = !saved || saved.at !== 'shelter' && (!ok || saved.at === 'post' || saved.z > 5);
       const P = post ? chorePostPose(key) : saved.at === 'shelter' ? choreBayPose(key) : saved;
       if (post) T[key] = { at: 'post', ...P };
       choreMachinePlace(M, P.x, P.z, P.ry);
@@ -626,12 +626,6 @@ function choreTidyUp(M) {
       renderAllUI();
     }
 
-// Marks on its way through the vehicle yard, and whether nothing is parked on one
-const CHORE_YARD_WAY = [[23.4, 7.9], [23.4, -1.8]];
-function choreMarkFree([x, z]) {
-      const spot = parkRoomBox([1.6, 1.6, 0], x, z, 0);
-      return !state.vehicles.some(v => Number.isFinite(v.x) && v.id !== state.riding && vsInto(spot, parkRoomBox(parkRoomOf(v.kind, v), v.x, v.z, v.rotY), 0) > 0);
-    }
 // A new machine at the Post Office: he wheels it home to the shelter
 async function choreBringHome(key) {
       const M = choreMachines[key], T = choreState().tools;
@@ -645,16 +639,12 @@ async function choreBringHome(key) {
       try {
         choreSay(`The ${plain} is here! I'll wheel it home.`, `Bringing the ${plain} home`, '📦');
         if (!(await choreGrab(M))) return { ok: false, reason: 'cannot reach it' };
-        // round the Post Office's east side (NetNode Lane is too narrow to turn a mower into), along Main Street and in
-        // at the shelter's south end (west before the pickup's bay, z -2.9 to -6.3: the way led into it and he stopped there with the mower, BUG-429)
-        // (a mark something is parked on is left out: the way finder goes round it. No way at all: back to where it stood, and later again)
-        const from = M.z > 5, way = [...(from ? CHORE_YARD_WAY.filter(choreMarkFree) : []), ...(from ? [[8, -7.4]] : []), [CHORE_BAY[key], -8.2]];
-        let through = true;
-        for (const [x, z] of way) if (!(await choreGo(x, z, 0.4))) { through = false; break; }
-        if (!through || !(await chorePark(M))) {
+        // along Main Street and in at the shelter's south end. No way there: back to where it stood, and later again (BUG-434)
+        const fresh = T[key].at === 'post';
+        if (!(await choreGo(CHORE_BAY[key], -8.2, 0.4)) || !(await chorePark(M))) {
           choreSay(`I can't get the ${plain} through just now. I'll try again later.`);
-          const back = !through && from && chorePostPose(key), h = back && choreHoldSpot(back);
-          if (back && await choreGo(h.x, h.z, 0.5)) choreRelease(M, 'post');
+          const h = choreHoldSpot(chorePostPose(key));
+          if (fresh && await choreGo(h.x, h.z, 0.5)) choreRelease(M, 'post');
           return { ok: false, reason: 'way blocked' };
         }
         choreSay(`There. The ${plain} has its own place now.`, `Put the ${plain} in the shelter`, '🏡');

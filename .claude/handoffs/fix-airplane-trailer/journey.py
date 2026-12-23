@@ -2,7 +2,7 @@
 import sys
 from PIL import Image, ImageDraw, ImageFont
 D, out = sys.argv[1:3]
-N = [('01-a-wing-off-by-the-crane', 'The hangar crane takes a wing off'), ('02-the-pin-by-its-handle', 'He pulls the wing pins'), ('03-the-trailer-backed-round', 'The trailer backs up to the hangar'), ('04-pushed-out', 'The body rolled out'),
+N = [('01-a-wing-off-by-the-crane', 'The hangar crane takes a wing off'), ('02-the-pin-by-its-handle', 'He pulls the wing pins'), ('03-the-trailer-backed-round', 'The trailer backs up to the hangar'), ('04-pushed-out', 'Both wings off, the body goes out'),
      ('05-hook-on', 'The trailer\'s winch hooked on'), ('06-up-the-ramp-on-the-winch', 'Winched up the ramp'), ('07-strap-over-the-wheel', 'Wheels strapped down'), ('08-the-wing-into-its-rack', 'Trailer backed in, wings loaded by crane'),
      ('09-out-of-the-hangar', 'Out of the Workshop hangar'), ('10-over-Pass-Road', 'On Pass Road'), ('11-under-the-bridge', 'Under the bridge'), ('12-backed-into-the-big-hangar', 'Backed into the north hangar'),
      ('13-down-the-ramp-again', 'Let down the ramp'), ('14-wings-on-again', 'Wings on again'), ('15-off-from-the-field', 'Off from the field'), ('16-home-in-its-bay', 'Back in its bay')]

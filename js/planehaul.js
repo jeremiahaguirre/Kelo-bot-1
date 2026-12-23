@@ -247,7 +247,7 @@ function planeFromTail(v) {
     }
 async function planeHook(on) {
       const t = planeTripNow(), root = planeRoot(planeTripV()); if ((t.hook === 'body') === on) return true;
-      const T = PLANE_TRAILER, grip = () => keloGroup.localToWorld(keloPalmLocal(keloRightHand, new THREE.Vector3())), S = t.body === 'trailer' ? t.bodyX : PLANE_HAUL.start, by = [S + 1.5, -0.72], foot = planeTSpot(-6.2, -0.75), head = planeTSpot(2.47, -0.42), wide = planeTSpot(-4.3, -1.0);   // (wide: past its engine)
+      const T = PLANE_TRAILER, grip = () => keloGroup.localToWorld(keloPalmLocal(keloRightHand, new THREE.Vector3())), S = t.body === 'trailer' ? t.bodyX : PLANE_HAUL.start, by = [S + 1.28, -0.65], foot = planeTSpot(-6.2, -0.75), head = planeTSpot(2.47, -0.42), wide = planeTSpot(-4.3, -1.0);   // (wide: past its engine)
       planeHaulNow.climb = null; planeHookHeld(true);
       const atBody = () => planePoint(root, ...PLANE_HAUL.hook), atHome = () => planeT(T.hook[0] - 0.06, T.hook[1], 0);
       if (S < -4) {

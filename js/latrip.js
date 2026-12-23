@@ -257,6 +257,18 @@ async function laTween(ms, fn) {
       if (laTrip.abort) throw new Error('aborted');
     }
 
+// Down on to a seat, and up off it: his place is the seat's at once, and the sit clip carries him there (its root channel, js/kelo-clips.js
+// keloClipRoot), his hips back and down as his knees bend. Moved along by hand as well he sank through the seat's edge on straight legs
+async function laTakeSeat(to) {
+      indoorTrip.pos.x = to.x; indoorTrip.pos.y = to.y; indoorTrip.pos.z = to.z;
+      indoorTrip.pose = () => keloAction('sit');
+      await laTween(1300, () => {});
+    }
+async function laLeaveSeat(to) {
+      indoorTrip.pose = null;
+      indoorTrip.pos.x = to.x; indoorTrip.pos.y = to.y; indoorTrip.pos.z = to.z;
+      await laTween(1350, () => {});
+    }
 // --- Riding: the train moves and he moves with it (in the frame that draws them) ----------------------
 // How far along a run of D units the train is after tau seconds, and how long the run takes, at its real
 // acceleration and braking (LA_TRAIN_ACCEL) and line speed (LA_TRAIN_SPEED). profile: 'stop' arrives (at line
@@ -1447,7 +1459,9 @@ laOnReady(() => setTimeout(() => {
       } catch (e) {}
       try {
         const res = laState().resume;
-        if (laUnlocked() && res && res.at && Date.now() - res.at < 2 * 3600 * 1000) {
+        // (LA's code came in because he is setting off right now: that note is this trip's own. Taken for an old one, he went to
+        // LA a second time the moment he was home)
+        if (res && laTrip.busy) { /* on his way */ } else if (laUnlocked() && res && res.at && Date.now() - res.at < 2 * 3600 * 1000) {
           // (once, when he is next free: he is often busy already by the time LA's code is in. The note goes as the trip
           // starts, or when it is too old, so that no later reload sends him off again)
           const forget = () => { const L = laState(); if (L.resume && L.resume.at === res.at) { L.resume = null; savePersistentBrainState(); } };

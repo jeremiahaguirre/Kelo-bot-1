@@ -39,7 +39,7 @@ describe('the casting office: real furniture, and his sides', () => {
     const spec = { board: [2.52, 1.3, 0.047], chair: [0.532, 0.802, 0.53], table: [1.83, 0.74, 0.76], camera: [0.802, 1.533, 0.844] };
     Object.entries(spec).forEach(([k, v]) => { sz[k].size.forEach((m, i) => assert.ok(Math.abs(m - v[i]) < 0.005, `${k} ${'xyz'[i]} ${m.toFixed(3)} m`)); assert.ok(Math.abs(sz[k].min[1]) < 0.001, `${k} rests on its bottom`); P[k].size.forEach((m, i) => assert.ok(Math.abs(m - sz[k].size[i]) < 0.005, `${k} stand-in`)); });
     assert.ok(Math.abs(sz.table.size[1] - 0.74) < 0.005 && Math.abs(sz.table.size[0] - 1.83) < 0.005, 'a 6 ft folding table, 29 in high');
-    // (he sits at 0.69 game units: laEaseChair's seat; the chair's seat top is 0.43 m)
+    // (he sits at 0.69 game units: laTakeSeat's seat; the chair's seat top is 0.43 m)
     assert.ok(/LA_CURB \+ 0\.05 \+ 0\.69 - \(KELO_LEG_Y - KELO_THIGH_R\)/.test(src) && Math.abs(0.43 * U - 0.69) < 0.005, 'the seat he sits on is the chair\'s');
   });
   it('a notice for every role, pinned on the cork, apart, every one in his reach', () => {

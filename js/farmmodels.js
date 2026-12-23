@@ -376,6 +376,15 @@ function farmImplementModel(key) {
 // Each model is centred on its footprint with its door side to the south (+z), in units. Parts are
 // tagged by stage (frame, walls, roof, fit); farmApplyBuildingLook shows a stage's parts in order as
 // its progress goes 0 -> 1. The foundation is his concrete pour (state.concretePours).
+const FARM_PORCH = { deep: 2.4, tread: 0.36, top: 0.25 + 0.2 * FARM_U, step: (0.25 + 0.2 * FARM_U) / 2 };   // the farmhouse's: metres deep, its step's tread; tops in units over the yard
+// The porch and its step as a floor he walks on (js/scene.js keloFloorAt), or null
+function farmPorchFloorAt(x, z) {
+      const F = typeof state !== 'undefined' && state.farm, S = F && F.site, H = F && F.buildings && F.buildings.farmhouse;
+      if (!S || !H || H.stage !== 'done' || x < S.minX || x > S.maxX || z < S.minZ || z > S.maxZ) return null;
+      const r = farmBuildingRect('farmhouse'), dz = z - r.z - r.hd;
+      if (Math.abs(x - r.x) > r.hw * 0.8 || dz < 0 || dz > (FARM_PORCH.deep + FARM_PORCH.tread) * FARM_U) return null;
+      return getAnalyticalGroundHeight(r.x, r.z) + (dz <= FARM_PORCH.deep * FARM_U ? FARM_PORCH.top : FARM_PORCH.step);
+    }
 function farmBuildingModel(key) {
       const U = FARM_U, B = FARM_BUILDINGS[key], g = new THREE.Group();
       const W = B.w * U, D = B.d * U;
@@ -398,6 +407,8 @@ function farmBuildingModel(key) {
         put('walls', fBox(1.0 * U, 2.1 * U, 0.06 * U, farmMat(0x6b3a2a, { roughness: 0.6 }), 0, fy + 1.05 * U, D / 2 + 0.1 * U));
         // porch across the front
         put('fit', fBox(W * 0.8, 0.2 * U, 2.4 * U, farmMat(0x8b7356, { roughness: 0.85 }), 0, fy + 0.1 * U, D / 2 + 1.2 * U));
+        // (a step along its front: its top is 0.57 over the yard, 0.36 is as high as he steps, so he stood before its edge, BUG-447)
+        put('fit', fBox(W * 0.8, FARM_PORCH.step, FARM_PORCH.tread * U, farmMat(0x8b7356, { roughness: 0.85 }), 0, FARM_PORCH.step / 2, D / 2 + (FARM_PORCH.deep + FARM_PORCH.tread / 2) * U));
         [-0.38, -0.13, 0.13, 0.38].forEach(f => put('fit', fBox(0.15 * U, 2.6 * U, 0.15 * U, trim, f * W, fy + 1.4 * U, D / 2 + 2.3 * U)));
         put('fit', fBox(W * 0.82, 0.15 * U, 2.6 * U, farmMat(FARM_PAINT.roof, { roughness: 0.8 }), 0, fy + 2.75 * U, D / 2 + 1.25 * U));
         // the gable roof

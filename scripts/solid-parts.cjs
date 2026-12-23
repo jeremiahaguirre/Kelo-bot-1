@@ -91,6 +91,12 @@ const la = async ({ step, arg, own }) => {
   await ensureLaLoaded(); laSetUnlocked(true, 'test'); laLife = async () => {}; if ((await own(async () => laTripTeleport())) === false || !laWorld) throw new Error('no way into LA'); const ids = Object.keys(laWorld.places).filter((k, i) => i % 2 === arg.half);
   for (const id of ids) await step('LA, to ' + id, () => laGoTo(id, laWorld, { walkOnly: true }), 400000);
 };
+// The road bridge over the LA railway on foot (BUG-318): over its deck, up and down its ramps, under its spans; without LA the same ground
+const bridge = async ({ step, arg, wait, free }) => {
+  if (arg.la) { state.unlockedFeatures = { ...(state.unlockedFeatures || {}), laExpansion: { at: Date.now(), via: 'test' } }; await ensureLaLoaded(); laSetUnlocked(true, 'test'); await wait(5000); }
+  for (const [n, a, b] of arg.walks) { await free(); state.botPos = { x: a[0], z: a[1] }; state.targetPos = { ...state.botPos }; await wait(1000); await step(n, async () => {
+    state.isBusy = true; state.currentLocKey = 'custom'; state.customPlaceName = 'a walk'; state.targetPos = { x: b[0], z: b[1] }; const t = performance.now(), ok = await waitForArrival(120000), left = Math.hypot(state.botPos.x - b[0], state.botPos.z - b[1]); state.isBusy = false; return (left < 1.2 ? 'there' : 'NOT REACHED: ' + ok + ', ' + left.toFixed(1) + ' short') + ' in ' + ((performance.now() - t) / 1000).toFixed(0) + ' s, at height ' + keloFloorAt(state.botPos.x, state.botPos.z).toFixed(1); }, 150000); }
+};
 // The new land south of the Workshop: across it and along its beach on foot (the pickup: shoredrive)
 const shore = async ({ step, free }) => {
   state.botPos = { x: 40, z: 5.2 }; state.targetPos = { ...state.botPos };
@@ -148,6 +154,10 @@ const boattrip = async ({ step, wait, free }) => {
 module.exports = {
   flight: { play: flight, arg: {}, game: 900 }, boattrip: { play: boattrip, arg: {}, game: 1500 }, swim: { play: swim, arg: {}, game: 1200 }, onice: { play: onice, arg: { x: 22 }, game: 1500 }, onice2: { play: onice, arg: { x: 2.5 }, game: 1500 },
   rigturn: { play: rigturn, arg: { at: [66, 5.2], goals: [[70, 5.2, Math.PI / 2]] } },
+  bridge1: { play: bridge, arg: { la: true, walks: [['over the deck west', [200, -96], [90, -94]], ['over the deck east', [90, -94], [200, -96]], ['under the deck north', [115, -80], [115, -108]], ['under the deck south', [115, -108], [115, -80]]] } },
+  bridge2: { play: bridge, arg: { la: true, walks: [['up the east ramp', [285, -170], [200, -96]], ['down the east ramp', [200, -96], [285, -172]], ['up the west ramp', [-74, -94], [40, -94]], ['down the west ramp', [40, -94], [-74, -94]], ['under Pass Road span', [62, -80], [62, -110]]] } },
+  bridge3: { play: bridge, arg: { la: true, walks: [['from under the deck to the ramp over it', [126, -98], [90, -94]]] } },
+  bridgeoff: { play: bridge, arg: { walks: [['LA off, west', [200, -96], [90, -94]], ['LA off, east', [90, -94], [200, -96]]] } },
   shore: { play: shore, arg: {} }, shoredrive: { play: drives, arg: { trips: [['Pickup truck', [[53, 23], [42, 14], [70, 20], [24, 17], [72, -20]]]] } },
   la1: { play: la, arg: { half: 0 } }, la2: { play: la, arg: { half: 1 } },
   life: { play: life }, day: { play: day, arg: { freeWill: true }, game: 900 }, day2: { play: day, arg: { freeWill: true }, game: 900, seed: 11, extra: true },

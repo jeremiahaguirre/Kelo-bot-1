@@ -22,7 +22,7 @@ const HVY_TRIP = {
     room: { l: { far: 0.5, put: [0.62, 0], upright: 0.98 }, r: { far: 0.7, put: [-0.30, 0.52], upright: 0.98,
       slant: [[0.14, 0, -0.05], [0.10, 0.08, -0.16], [0.08, 0.16, -0.21], [0.10, 0.96, -0.21], [0.08, 1.12, -0.21], [0.02, 1.20, -0.31], [-0.06, 1.28, -0.31], [-0.08, 1.60, -0.31], [-0.45, 2.20, -0.55], [-1.20, 3.20, -0.64]] } } },
   // (off the platform before him from its right side, then from its front)
-  paste: { up: { x: 5.86, z: 3.93, ry: 0 }, leg: 0, by: [['back', -1.33, 1.379], ['right', -0.88, 2.2], ['front', 0, 4]], wait: 2.9, out: 2.2, room: { l: { upright: 0.98 }, r: { upright: 0.98 } } }
+  paste: { up: { x: 5.86, z: 3.93, ry: 0 }, leg: 0, by: [['back', -1.33, 1.379], ['right', -0.88, 2.2], ['front', 0, 4]], wait: 2.9, out: 2.6, room: { l: { upright: 0.98 }, r: { upright: 0.98 } } }
 };
 // On floor 1 there is room on both sides; the lever up when the jack is out, so that he walks past it
 const HVY_ROOM1 = { l: { upright: 0.98 }, r: { upright: 0.98 } };

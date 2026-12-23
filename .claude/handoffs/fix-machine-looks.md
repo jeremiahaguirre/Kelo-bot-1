@@ -7,16 +7,17 @@ Jeremiah 2026-12-23: "I want the same attention to detail you are giving the ski
 - Files: tools/blender/workshop/machines/<key>.py + machinelib.py -> assets/models/workshop/machines/<key>.glb. Places to build to: marks.json (`node scripts/machine-marks.cjs`; add the machine to FN there).
 - Mesh names <part>__<material>__<0|1 small>; materials are MM_MAT_DEFS keys, `hmi`, `glow` (the part's own light), `label:<kind>` (one label picture, ML_CELLS). Small parts cast no shadow; they are never hidden by distance (that took them out of js/picturebatch.js's joined shape and cost 300 draws).
 - Look at them: `NODE_PATH=$(npm root -g) CAMS=name:yaw:elev:share DOOR=1 NIGHT=1 node scripts/look-views.cjs _site <dir> <keys>` (stretched and dressed as in the game).
-- Held together: `node tests/machine-attach.js <files.glb>`; tests/machine-looks.test.js (STILL = groups still loose per file, only goes down).
+- Held together: `node tests/machine-attach.js <files.glb>`; tests/machine-looks.test.js.
 - Blender needs `apt-get install -y python3-numpy`.
 
 ## Done
 - EOS M 290, Formiga P 110, Q10plus, Jet Fusion 5200 with its build unit, processing station; planer and mitre saw (BUG-254), jointer fence, table saw switch.
+- All wood and garage hall files: no loose part left (19 files repaired with brackets, shafts, clips), held at zero by the test.
 - Sheet for Jeremiah: .claude/handoffs/fix-machine-looks/sheet-1-before-after.jpg (Jeremiah through the coordinator, 2026-12-23, asked if this is the level for all other machines: "Yes". The look, not the merge.)
 
 ## Next
 1. The rest of the north printers: InnoventX, J850, depowder, bead blast, furnace, wire EDM; then the order in the coordinator's brief (mills, routers, desktop printers, DED, LOM, waterjet, bandsaw, laser (not floor 2's), dust collector, glass studio, wood, hall).
-2. STILL in tests/machine-looks.test.js: 19 files with loose parts. The code-drawn machines are not in that test yet.
+2. The code-drawn machines (js/machinemodels.js, js/glassstudio.js) are not in the held-together test yet.
 3. PolyJet, wire EDM and the others work in other parts' names: read marks.json first.
 
 ## Speed

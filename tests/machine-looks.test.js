@@ -1,6 +1,6 @@
 'use strict';
 // The big machines' real looks (js/machinelooks.js, tools/blender/workshop/machines/): over the working machine, at its real size, nothing in the
-// air at rest or with its door open (BUG-254), the handle where his hand goes. And the woodshop's and hall's files: no more loose parts than listed.
+// air at rest or with its door open (BUG-254), the handle where his hand goes. And the woodshop's and hall's files the same.
 const { describe, it } = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const { FN, machineContext, stand, marksOf, sizes, THREE } = require('../scripts/machine-marks.cjs'), { runInCtx, loadScript } = require('./harness');
 const { read, shapes, loose } = require('./machine-attach');
@@ -44,12 +44,11 @@ describe('the big machines\' looks', () => {
   });
 });
 
-// (files whose parts still hang loose, LOOK-7: how many groups. The number only goes down)
-const STILL = { 'wood-bandsaw': 2, 'wood-bench': 2, 'wood-clamprack': 19, 'wood-drillpress': 1, 'wood-dust': 1, 'wood-lathe': 1, 'wood-lumberrack': 7, 'wood-routertable': 1, 'wood-sanders': 3, 'wood-spraybooth': 2,
-  'garage-airtools': 2, 'garage-compressor': 3, 'garage-hallmig': 1, 'garage-hoist': 1, 'garage-lift2': 2, 'garage-lift4': 2, 'garage-partswasher': 2, 'garage-press': 2, 'garage-tirechanger': 1 };
+// (the clamp rack hangs on its wall by its board)
+const HELD = { 'wood-clamprack': s => s.name === 'board' };
 describe('the woodshop and the garage hall: every part holds on to the next (BUG-254)', () => {
   const files = ['jointer', 'planer', 'table-saw', 'mitre-saw', ...fs.readdirSync(DIR).filter(f => /^(wood|garage)-.*\.glb$/.test(f)).map(f => f.slice(0, -4))].filter(f => !['wood-board', 'wood-hand-tools'].includes(f));
-  for (const f of files) it(f, () => { const L = loose(shapes(read(path.join(DIR, f + '.glb')))); assert.ok(L.length <= (STILL[f] || 0), JSON.stringify(L)); });
+  for (const f of files) it(f, () => { assert.deepEqual(loose(shapes(read(path.join(DIR, f + '.glb'))), HELD[f]), []); });
   it('the mitre saw with its head up, down and between', () => {
     for (const a of [-0.55, -0.4, 0, 0.1]) { const R = read(path.join(DIR, 'mitre-saw.glb')); R.traverse(o => { if (o.name === 'arm') o.rotation.x = a; }); assert.deepEqual(loose(shapes(R)), [], 'arm ' + a); }
   });

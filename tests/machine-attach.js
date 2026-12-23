@@ -34,6 +34,14 @@ function hits(A, B) {   // an edge of A through B, or a corner of A within TOUCH
   for (let i = 0; i < 3; i++) { const j = (i + 1) % 3; if (Math.abs(d[i]) <= TOUCH && inB(A[i])) return true; if (d[i] * d[j] < 0) { const t = d[i] / (d[i] - d[j]); if (inB(A[i].map((c, k) => c + (A[j][k] - c) * t))) return true; } }
   return false;
 }
+function edges(A, B) {   // an edge of A within TOUCH of an edge of B (two flat faces laid crosswise on each other)
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
+    const p = A[i], q = B[j], d1 = sub(A[(i + 1) % 3], p), d2 = sub(B[(j + 1) % 3], q), r = sub(p, q), a = dot(d1, d1), e = dot(d2, d2), f = dot(d2, r), c = dot(d1, r), b = dot(d1, d2), D = a * e - b * b, cl = v => Math.max(0, Math.min(1, v));
+    if (a < 1e-14 || e < 1e-14) continue; let s = D > 1e-14 ? cl((b * f - c * e) / D) : 0, t = (b * s + f) / e; if (t < 0) { t = 0; s = cl(-c / a); } else if (t > 1) { t = 1; s = cl((b - c) / a); }
+    if (Math.hypot(...[0, 1, 2].map(k => r[k] + d1[k] * s - d2[k] * t)) <= TOUCH) return true;
+  }
+  return false;
+}
 function inside(p, S) {   // (a ray up through its triangles)
   if (![0, 1, 2].every(k => p[k] >= S.lo[k] && p[k] <= S.hi[k])) return false; let c = 0; const x = p[0] + 1.3e-5, z = p[2] + 1.7e-5;
   for (const t of S.T) { if (x < t.lo[0] || x > t.hi[0] || z < t.lo[2] || z > t.hi[2] || p[1] > t.hi[1]) continue; const [a, b, d] = t, D = (b[2] - d[2]) * (a[0] - d[0]) + (d[0] - b[0]) * (a[2] - d[2]); if (Math.abs(D) < 1e-14) continue; const u = ((b[2] - d[2]) * (x - d[0]) + (d[0] - b[0]) * (z - d[2])) / D, v = ((d[2] - a[2]) * (x - d[0]) + (a[0] - d[0]) * (z - d[2])) / D; if (u >= 0 && v >= 0 && u + v <= 1 && u * a[1] + v * b[1] + (1 - u - v) * d[1] > p[1]) c++; }
@@ -41,7 +49,7 @@ function inside(p, S) {   // (a ray up through its triangles)
 }
 function joined(a, b) {
   if (!near(a, b)) return false; const A = a.T.filter(t => near(t, b)), B = b.T.filter(t => near(t, a));
-  for (const s of A) for (const t of B) if (near(s, t) && (hits(s, t) || hits(t, s))) return true;
+  for (const s of A) for (const t of B) if (near(s, t) && (hits(s, t) || hits(t, s) || edges(s, t))) return true;
   return inside(a.T[0][0], b) || inside(b.T[0][0], a);
 }
 // the groups that hold on to nothing: [{ name, at (cm), n }]; held(shape): it hangs on something that is not in this file

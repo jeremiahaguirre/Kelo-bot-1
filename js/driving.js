@@ -1095,7 +1095,13 @@ function drvDrawnRounds(i, j, bits) {
       }
       return [...at.values()];
     }
-// Those within `keep` of the way, with all that is drawn in their tiles; `had`: the tiles told before
+// The ground there too steep to drive on (a ditch's banks, the lake's shore), the same way
+function drvSteepRounds(i, j) {
+      const out = [];
+      for (let x = i * VS_TILE + 0.5; x < (i + 1) * VS_TILE; x++) for (let z = j * VS_TILE + 0.5; z < (j + 1) * VS_TILE; z++) if (pathOffGrid({ x, z }) && drvOffGridGrade(x, z)) out.push({ x, z, r: 0.7, steep: true });
+      return out;
+    }
+// Those within `keep` of the way, with all that is drawn in their tiles, and the steep ground; `had`: the tiles told before
 function* drvDrawnBeside(from, way, keep, bits, had) {
       const out = [];
       let a = from;
@@ -1107,7 +1113,8 @@ function* drvDrawnBeside(from, way, keep, bits, had) {
             const J = vsMap.tiles.has(vsKey(i, j)) ? null : vsTileJob(i, j);
             if (J) { let r = J.steps.next(); while (!r.done) { yield; r = J.steps.next(); } vsTilePut(J, r.value); }
             if (had.has(vsKey(i, j))) continue;
-            const rounds = drvDrawnRounds(i, j, bits);
+            const rounds = drvDrawnRounds(i, j, bits).concat(drvSteepRounds(i, j));
+            yield;
             if (!rounds.some(o => { const t = Math.max(0, Math.min(L, (o.x - a.x) * dx + (o.z - a.z) * dz)); return Math.hypot(o.x - a.x - dx * t, o.z - a.z - dz * t) < keep + o.r; })) continue;
             had.add(vsKey(i, j)); out.push(...rounds);
           }
@@ -1135,15 +1142,17 @@ function* drvWideLegSteps(from, to, me) {
         worldObstacles = drvGrown(list, from, to, me.half + DRV_WIDE_BODY - KELO_RADIUS);
         try { open = segmentClear(from.x, from.z, to.x, to.z, to); } finally { worldObstacles = keep; }
         if (open && looks) {
-          yield* drvDrawnBeside(from, [to], me.half + DRV_WIDE_HAND, bits, new Set());
+          open = !(yield* drvDrawnBeside(from, [to], me.half, bits, new Set())).some(o => o.steep && Math.abs((o.x - from.x) * (to.z - from.z) - (o.z - from.z) * (to.x - from.x)) < (me.half + 0.4) * Math.hypot(to.x - from.x, to.z - from.z));
           const L = Math.hypot(to.x - from.x, to.z - from.z), h = Math.atan2(to.x - from.x, to.z - from.z), size = { len: me.len, half: me.half, cx: me.cx || 0 }, known = vsKnown(me.v);
           for (let s = 1.5; s <= L && open; s += 0.6) { if (vsPoseHits(me.v, from.x + (to.x - from.x) * s / L, from.z + (to.z - from.z) * s / L, h, size, DRV_WIDE_BODY, known) > 0) open = false; if (s % 12 < 0.6) yield; }
         }
         if (open) { currentPathPartial = false; return [{ x: to.x, z: to.z }]; }
       }
-      for (const room of [DRV_WIDE_TAIL * me.len, DRV_WIDE_HAND]) {
+      // (where every way goes over steep ground, up onto a farm's level by no lane: as if it were not there)
+      for (const [room, steep] of [[DRV_WIDE_TAIL * me.len, true], [DRV_WIDE_HAND, true], [DRV_WIDE_TAIL * me.len, false], [DRV_WIDE_HAND, false]]) {
+        if (!steep && !list.some(o => o.steep)) break;
         for (let n = 0; n < DRV_WIDE_LOOKS; n++) {
-          const grown = drvGrown(list, from, to, me.half + room - KELO_RADIUS), seen = f => { const keep = worldObstacles; worldObstacles = grown; try { return f(); } finally { worldObstacles = keep; } };
+          const grown = drvGrown(steep ? list : list.filter(o => !o.steep), from, to, me.half + room - KELO_RADIUS), seen = f => { const keep = worldObstacles; worldObstacles = grown; try { return f(); } finally { worldObstacles = keep; } };
           let found = seen(() => segmentClear(from.x, from.z, to.x, to.z, to)) ? [{ x: to.x, z: to.z }] : null;
           for (const pad of found ? [] : DRV_WIDE_WINDOWS) {
             yield;
@@ -1155,7 +1164,7 @@ function* drvWideLegSteps(from, to, me) {
           if (!found) break;
           way = found;
           const more = looks ? yield* drvDrawnBeside(from, way, me.half + DRV_WIDE_HAND, bits, had) : [];
-          if (!more.length) { currentPathPartial = false; drvNote('wide-leg', { room: +room.toFixed(1), pts: way.length, looks: n + 1 }); return way; }
+          if (!more.some(o => steep || !o.steep)) { currentPathPartial = false; drvNote('wide-leg', { room: +room.toFixed(1), steep: steep ? undefined : 'over', pts: way.length, looks: n + 1 }); return way; }
           list = list.concat(more);
           yield;
         }
@@ -1196,48 +1205,6 @@ function drvOffGridPath(base, from, to, me) {
       currentPathPartial = false;
       return base(from, to);
     }
-// The way a parked vehicle would take to a place, asked before he gets in: by the very planner that drives it (canDriveWay,
-// js/trips.js, judged the straight line there, over the town and the hills, and vehicles stayed out for good, BUG-263, 290). The search
-// goes on a slice a frame. The way ([{ x, z }]; one to a turning place counts), null: there is none, undefined: nobody can tell yet
-const DRV_ASK_MS = 3, DRV_ASK_ROUNDS = 12;
-let drvWayAsk = null;
-async function drvPlanFor(v, to) {
-      const A = drvAhead, got = new Map(), m = typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[v.id] : null;
-      if (!drvWayAsk || !m || drvSize(v, m).artic) return undefined;
-      // (as if he sat in it, for the length of a slice; everything a question leaves behind is put back)
-      const seated = f => {
-        const M = typeof manState !== 'undefined' ? manState : null, S = state, was = { riding: S.riding, ridingMode: S.ridingMode, botPos: S.botPos, botRotY: S.botRotY, speechBubble: S.speechBubble };
-        const D = { ...drvState }, man = M && { ...M }, partial = currentPathPartial, last = drvLastRoute, obs = worldObstacles, a = [A.on, A.got, A.job], notes = drvLog.slice();
-        Object.assign(S, { riding: v.id, ridingMode: 'land', botPos: { x: v.x, z: v.z }, botRotY: (v.rotY || 0) + Math.PI / 2 });
-        for (const k in drvState) delete drvState[k];
-        Object.assign(drvState, { rev: false, holdSince: 0, lastStop: 0 });
-        // (its own parked box, and what is drawn round him as he stands there, itself among it: neither is there while he drives, js/solid.js solidYardFrame)
-        if (obs.some(o => o.drawn || o.parkedMachine === v.id)) worldObstacles = obs.filter(o => !o.drawn && o.parkedMachine !== v.id);
-        Object.assign(A, { on: true, got, job: null }); currentPathPartial = false;
-        try { return f(); } finally {
-          Object.assign(S, was); for (const k in drvState) delete drvState[k]; Object.assign(drvState, D);
-          if (M) { for (const k in M) if (!(k in man)) delete M[k]; Object.assign(M, man); }
-          currentPathPartial = partial; drvLastRoute = last; worldObstacles = obs; [A.on, A.got, A.job] = a; drvLog.length = 0; drvLog.push(...notes);
-        }
-      };
-      let job = null;
-      for (let n = 0; n < DRV_ASK_ROUNDS;) {
-        const r = seated(() => {
-          if (job) {
-            const t0 = performance.now(); let q;
-            drvState.edgeStart = job.edgeStart;
-            do q = job.steps.next(); while (!q.done && performance.now() - t0 < DRV_ASK_MS);
-            if (q.done) { got.set(job.key, { path: q.value, partial: currentPathPartial, last: drvLastRoute }); job = null; n++; }
-            return null;
-          }
-          try { const way = drvWayAsk({ x: v.x, z: v.z }, { x: to.x, z: to.z }, drvRiding()); return { way: currentPathPartial || !way || !way.length ? null : way.map(q => ({ x: q.x, z: q.z })) }; }
-          catch (e) { if (e !== DRV_LATER) throw e; job = A.job; return null; }
-        });
-        if (r) return r.way;
-        await new Promise(r => setTimeout(r, 0));
-      }
-      return undefined;
-    }
 if (typeof findPath === 'function') {
   const drvBaseFindPath = findPath;
   findPath = function (from, to) {
@@ -1270,7 +1237,6 @@ if (typeof findPath === 'function') {
       try { return drvGridRoute(from, to) || drvBaseFindPath(from, to); }
       catch (e) { if (e === DRV_LATER) throw e; console.warn('driving.js route:', e); return drvBaseFindPath(from, to); }
     };
-  drvWayAsk = drvWay;
 }
 
 // --- While it moves (js/motion.js keloLocomote asks each step) ---------------------------------------

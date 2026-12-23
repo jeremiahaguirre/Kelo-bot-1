@@ -407,7 +407,8 @@ function manLoop(s, goal, me, share = null) {
 // Steering at the next point only once the last one was reached, the mixer's nose (7.3 u ahead of him) swung past the
 // corner by the Disposal Pit into the end of Main Street and it stopped there for good (BUG-127). Its ground is
 // js/rigplan.js rigGround: with the walking grid's 0.73 u round every wall no curve at all fits that corner.
-const MAN_CORNER_LEN = 6;        // machines at least this long (3.75 m): the pickup swung out to the far side of a crossing first (BUG-277)
+const MAN_CORNER_LEN = 8;        // machines at least this long (5 m)
+const MAN_CURVE_LEN = 7;         // the curve before a corner from this length on (4.4 m): the pickup swung out to the far side of a crossing first (BUG-277)
 const MAN_CORNER_TURN = 0.35;    // corners sharper than this (20 degrees)
 const MAN_CORNER_SPEED = 4;      // units a second (9 km/h)
 const MAN_CORNER_ON = 7;         // the curve ends where the way goes on straight for this far
@@ -424,7 +425,7 @@ function manAlong(p, route, ahead) {
       return null;
     }
 function manCorner(p, heading, speed, me) {
-      if (manState.traj || !me || me.tracked || me.artic || me.len < MAN_CORNER_LEN || typeof currentPath === 'undefined' || currentPath.length < 2 || typeof rigGround !== 'function') return false;
+      if (manState.traj || !me || me.tracked || me.artic || me.len < MAN_CURVE_LEN || typeof currentPath === 'undefined' || currentPath.length < 2 || typeof rigGround !== 'function') return false;
       if ((typeof pathOffGrid === 'function' && pathOffGrid(p)) || (typeof maintTow !== 'undefined' && maintTow && maintTow.following && maintTow.tow && maintTow.tow.id === state.riding)) return false;
       const K = manCornerLast, R = me.turnR, dc = Math.hypot(currentPath[0].x - p.x, currentPath[0].z - p.z), gone = Math.hypot(p.x - K.x, p.z - K.z);
       if (dc > 2 * R + 8) return false;

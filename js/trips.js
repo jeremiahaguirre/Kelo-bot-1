@@ -707,7 +707,8 @@ const TRIP_PLACES = {
 };
 // Where a trailered boat is backed into the water: the beach below the vehicle yard, down the gravel lane to it (js/roads.js
 // boat_lane). shoreZ: the water's edge there; the rest as far from it as they were from the old shore
-const BOAT_LAUNCH = { x: 27, pullOutZ: 11.7, startZ: 19.9, trailerZ: 26.4, waterZ: 30.4, shoreZ: 24.4, landing: [{ x: 32.5, z: 36 }, { x: 32.5, z: 30 }] };   // (3 u east of where it was: room there for a long straight pull, the trailer out of the lake and off the yard's fence)
+const BOAT_LAUNCH = { x: 27, pullOutZ: 11.7, startZ: 19.9, trailerZ: 26.4, waterZ: 30.4, shoreZ: 24.4 };   // (3 u east of where it was: room there for a long straight pull, the trailer out of the lake and off the yard's fence)
+const BOAT_LANDING = [{ x: 32.5, z: 36 }, { x: 32.5, z: 30 }];   // (rowed in: out past the trailer, then nose to the beach on its shallow side)
 const TRIP_RIDE_RANGE = 30; // how far he rides on its own ground before turning back
 const TOW_KINDS = { snowmobile: ['pickup', 'dump truck'], boat: ['pickup', 'dump truck'], excavator: ['dump truck'] };
 const TRIP_VERBS = { snowmobile: 'ride the snowmobile', boat: 'take the boat', excavator: 'take the excavator', bike: 'ride my bike', pickup: 'drive the pickup', 'dump truck': 'drive the dump truck', helicopter: 'fly the helicopter', balloon: 'fly the balloon' };
@@ -1589,7 +1590,7 @@ async function runHaulTrip(plan) {
         await tripSleep(2500);
         // (in beside the trailer, on its shallow side: behind it the lake is over his head, he had to turn back for air, and came ashore on the
         // far side of the trailer from the winch)
-        for (const q of L.landing) if ((await driveVehicle(cargo, q, `Rowing the ${cp} back to the trailer`, state.riding === cargo.id ? { seated: true } : {})) === false) return false;
+        for (const q of BOAT_LANDING) if ((await driveVehicle(cargo, q, `Rowing the ${cp} back to the trailer`, state.riding === cargo.id ? { seated: true } : {})) === false) return false;
         // over the shallower side, and wades ashore beside the trailer (no jump from the boat
         // to the beach. He dropped through its floor to the lake bed, walked out through the hull and stood where it was then winched over him)
         const way = tripWinchSide(cargo, trailer);

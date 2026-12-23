@@ -102,6 +102,7 @@ const med = a => { const s = a.filter(Number.isFinite).sort((x, y) => x - y); re
     const R = all.filter(r => r.site === s.name && r.kind === kind); if (!R.length) continue;
     console.log([s.name + ' ' + kind, ...Object.values(COLS).map(f => Math.round(med(R.map(f))))].join(' | ') + `   shown: ${R.map(r => Math.round(r.shown)).join(' ')}  errors ${R.reduce((a, r) => a + r.errors, 0)}`);
   }
+  if (AFTER >= 20) for (const r of all) { const f = r.frames.filter(x => x[0] >= r.shown); console.log(`${r.site} ${r.kind}: after the showing, longest frames ms (s after it): ` + f.slice().sort((a, b) => b[1] - a[1]).slice(0, 8).map(x => `${Math.round(x[1])} (${((x[0] - r.shown) / 1000).toFixed(1)})`).join(', ') + `; over 50 ms: ${f.length}, over 100: ${f.filter(x => x[1] > 100).length}`); }
   const table = (key, title, min) => { const names = new Map(); all.forEach(r => { const sum = {}; r[key].forEach(([n, d]) => { sum[n] = (sum[n] || 0) + d; }); for (const n in sum) { if (!names.has(n)) names.set(n, {}); (names.get(n)[r.site + ' ' + r.kind] ||= []).push(sum[n]); } });
     const cols = [...new Set(all.map(r => r.site + ' ' + r.kind))], rows = [...names].map(([n, v]) => [n, ...cols.map(c => Math.round(med(v[c] || [0])))]).filter(r => Math.max(...r.slice(1)) >= min).sort((a, b) => Math.max(...b.slice(1)) - Math.max(...a.slice(1)));
     console.log(title + ': ' + cols.join(' | ')); rows.slice(0, 32).forEach(r => console.log('  ' + r.slice(1).join(' | ') + '  ' + r[0])); };

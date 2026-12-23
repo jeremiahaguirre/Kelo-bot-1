@@ -830,7 +830,7 @@ function drvChainRoute(from, to, me) {
       // (from one of these roads out there to a place on the grid that none of them passes: along them to where they meet the grid, and on
       // from there by the grid's planner. Straight for it, the pickup left the bridge through its parapet, BUG-307)
       // (and to a place off the grid no other way either: from the ramp's foot straight for the yard, the dump truck cut through the wall)
-      const inward = !exit && (!onGrid || drvChainOnBridge(from));
+      const inward = !exit && ((!onGrid && !DRV_TOWN_SMALL.has(me && me.kind)) || drvChainOnBridge(from));   // (a bike crosses the open ground)
       if (!exit && !inward) return null;
       const N = g.nodes.length, S = N, T = N + 1, adj = g.adj.map(a => a.slice());
       adj.push([], []);

@@ -59,7 +59,7 @@ function planeStand(H, n) {
         const g = new THREE.Group(), m = planeWingStandModel(), P = planeStandAt(H, n);
         m.scale.multiplyScalar(1 / (m.userData.mini || m).getWorldScale(new THREE.Vector3()).x);   // (a builder hands out a miniature)
         g.add(m); g.name = `wing stand ${H} ${n}`;
-        g.position.set(P.x, H === 'ws' ? WORKSHOP_PAD_Y + 0.12 : getIslandGroundHeight(P.x, P.z), P.z); g.rotation.y = P.b; scene.add(g); g.updateMatrixWorld(true);
+        g.position.set(P.x, WORKSHOP_PAD_Y + 0.12, P.z); g.rotation.y = P.b; scene.add(g); g.updateMatrixWorld(true);
         planeCrane.stands[key] = g;
       }
       return planeCrane.stands[key];
@@ -147,11 +147,20 @@ async function planeWorkAt(spot, at, ms, say, low = false, during = null) {
       await keloTween(Math.max(150, Math.abs(d) * 350), k => { state.botRotY = r0 + d * k; });
       if (low === 'duck') planeDuck.on = true; else if (low) state.microPose = 'strap_low';
       const fn = () => ({ l: null, r: at() }); setKeloReach(fn, ms + 5000);
-      await sleepPace(500);
+      await planeHandThere(at);
       if (during) await keloTween(ms, during); else await sleepPace(ms);
       planeCrane.gap = planeHandGap(at());
       clearKeloReach(fn); if (low === 'duck') planeDuck.on = false; else if (low) state.microPose = 'normal';
       return true;
+    }
+// Nothing moves before his hand is on it (at few frames a second it is longer on its way): until it is there, or comes no closer for half a second
+async function planeHandThere(at) {
+      let best = Infinity, still = 0, was = performance.now(); const t0 = was;
+      while (performance.now() - t0 < 6000) {
+        await keloNextFrame(); const now = performance.now(), g = planeHandGap(at()); if (g === null) return;
+        if (g < best - 0.004) { best = g; still = 0; } else still += Math.min(100, now - was);
+        was = now; if (now - t0 > 350 && (g < 0.05 || still > 500)) return;
+      }
     }
 // Under the wing he stands with his knees bent: the top of him stays 5 cm under it
 const planeDuck = { on: false, k: 0, down: 0.115 * 1.6 };
@@ -187,7 +196,7 @@ function planeStool(H) {
         const g = new THREE.Group(), m = planeStoolModel(), P = planeStandAt(H, 'L'), h = PLANE_HALLS[H];
         m.scale.multiplyScalar(1 / (m.userData.mini || m).getWorldScale(new THREE.Vector3()).x);
         g.add(m); g.name = 'step stool ' + H; scene.add(g);
-        const y = H === 'ws' ? WORKSHOP_PAD_Y + 0.12 : getIslandGroundHeight(P.x, P.z);
+        const y = WORKSHOP_PAD_Y + 0.12;
         const s = planeStools[H] = { g, H, held: false, on: true, home: { x: P.x, z: P.z - h.out * 3.7, y, r: 0 } };
         g.position.set(s.home.x, y, s.home.z);
       }

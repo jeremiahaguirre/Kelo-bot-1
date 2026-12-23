@@ -11,6 +11,7 @@ for (let i = 0; i < 100 && !(planeRoot(v) && planeRoot(v).userData.glbModel); i+
 for (let i = 0; i < 200 && !free(); i++) await wait(200);
 if (!free()) return { log: ['NOT FREE', state.moodTitle, state.speechBubble, [...keloHolds].map(h => h.name)] };
 const root = planeRoot(v), sgn = (S === 'L' ? 1 : -1) * (H === 'ws' ? 1 : -1), o = PLANE_HALLS[H].out; log.push(['plane', v.x, v.z, +(v.rotY || 0).toFixed(2), Boolean(root && root.userData.glbModel), 'free', free(), sec()]);
+const whoCarries = setCarriedObject; setCarriedObject = function (o, ...a) { if (o) log.push(['CARRY', sec(), o.userData.itemName || o.name, new Error().stack.split('\n').slice(2, 6).map(l => l.trim().split(' ')[1]).join(' < ')]); return whoCarries(o, ...a); };
 const holder = keloHeldRun('live run', async () => {
   state.isPracticing = true;
   const shot = (k, from, to) => { const c = new THREE.PerspectiveCamera(55, 16 / 9, 0.1, 400); c.position.set(...from); c.lookAt(...to); renderer.render(scene, c); shots[`${H}-${S}-${k}`] = renderer.domElement.toDataURL(); };
@@ -21,6 +22,6 @@ const holder = keloHeldRun('live run', async () => {
   const film = setInterval(() => { const k = state.speechBubble; if (planeCrane.wing && n < 16 && k !== was) { was = k; setTimeout(() => at('s' + String(n++).padStart(2, '0')), 2600); } else if (planeCrane.wing && n < 16 && /Up she|Slings round/.test(k) && Math.random() < 0.12) at('s' + String(n++).padStart(2, '0')); }, 1000);
   log.push(['off', await planeWingOff(H, S), planeCrane.gaps, { ...state.planeTrip.wings }, sec(), state.speechBubble]); at('stand');
   log.push(['on', await planeWingFit(H, S), planeCrane.gaps, { ...state.planeTrip.wings }, sec(), state.speechBubble]); at('zz-on'); clearInterval(film); done = true; await planeReturnCrane();
-  log.push({ jump, him, busy: state.isPracticing, holds: keloHolds.size }); state.isPracticing = false;
+  log.push({ jump, him, others: (state.vehicles || []).filter(q => vehicleMeshes[q.id]).map(q => [q.name.slice(0, 18), +q.x.toFixed(1), +q.z.toFixed(1), +vehicleMeshes[q.id].getWorldPosition(new THREE.Vector3()).y.toFixed(3), +keloFloorAt(q.x, q.z).toFixed(3)]), busy: state.isPracticing, holds: keloHolds.size }); state.isPracticing = false;
 });
 await holder(); return { log, shots };

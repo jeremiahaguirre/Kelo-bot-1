@@ -301,10 +301,10 @@ buildAggregatePlantGround = function () {
       const arrow = (x, z, ry) => { k.box(M.paint, 3.2, 0.02, 0.5, x, y + 0.11, z, 'One-way arrow', ry); k.box(M.paint, 1.2, 0.02, 0.5, x + Math.cos(ry) * 1.2 - Math.sin(ry) * 0.5, y + 0.11, z - Math.sin(ry) * 1.2 - Math.cos(ry) * 0.5, 'One-way arrow', ry + 0.7); };
       arrow(146, -36, Math.PI / 2); arrow(210, -57.45 + 3.8, 0); arrow(292, -40, -Math.PI / 2); arrow(250, -22, Math.PI); arrow(160, -22, Math.PI);
       // The weighbridge: an 18 m x 3 m steel deck flush with the lane, its scale house and the readout
-      const W = P.weighbridge;
-      k.box(M.concrete, W.l + 1.2, 0.3, W.w + 1.2, W.x, y - 0.12, W.z, 'Weighbridge pit (concrete)');
-      k.box(M.galv, W.l, 0.08, W.w, W.x, y + 0.02, W.z, 'Weighbridge deck (18 m, 60 t)');
-      for (let x = W.x - W.l / 2 + 1.6; x < W.x + W.l / 2; x += 3.2) k.box(M.dark, 0.12, 0.02, W.w, x, y + 0.055, W.z, 'Weighbridge deck plate joint');
+      const W = P.weighbridge, over = m => { const c = m.clone(); c.polygonOffset = true; c.polygonOffsetFactor = -6; c.polygonOffsetUnits = -16; return c; }, steel = over(M.galv), joint = over(M.dark);   // (before the lane's own offset, js/roads.js)
+      k.box(M.concrete, W.l + 1.2, 0.3, W.w + 1.2, W.x, y - 0.1, W.z, 'Weighbridge pit (concrete)');
+      k.box(steel, W.l, 0.08, W.w, W.x, y + 0.055, W.z, 'Weighbridge deck (18 m, 60 t)');   // (its top 3 cm over the lane)
+      for (let x = W.x - W.l / 2 + 1.6; x < W.x + W.l / 2; x += 3.2) k.box(joint, 0.12, 0.02, W.w, x, y + 0.09, W.z, 'Weighbridge deck plate joint');
       k.box(M.cabin, 5, 2.6 * PU, 3.6, W.x, y + 1.3 * PU, W.z - 8.8, 'Scale house');
       k.box(M.dark, 5.4, 0.2, 4, W.x, y + 2.6 * PU + 0.1, W.z - 8.8, 'Scale house roof');
       k.box(M.glass, 3, 1.2 * PU, 0.08, W.x, y + 1.6 * PU, W.z - 6.96, 'Scale house window (over the weighbridge)');

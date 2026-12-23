@@ -27,6 +27,13 @@ test('what did not move is not worked out again; a matrix step of its own always
   root.updateMatrixWorld(); const m = T.Matrix4.prototype, f = m.multiplyMatrices; let c = 0; m.multiplyMatrices = function (...q) { c++; return f.apply(this, q); };
   try { root.updateMatrixWorld(); assert.strictEqual(c, 1, 'only the one with its own step'); assert.strictEqual(own.matrixWorld.elements[13], 2); a.position.x = 3; root.updateMatrixWorld(); assert.strictEqual(c, 4); assert.strictEqual(b.matrixWorld.elements[12], 3); } finally { m.multiplyMatrices = f; }
 });
+test('what looks after its own matrix is worked out again when that matrix is another, and only then, with what hangs on it', async () => {
+  const T = await load(), root = new T.Scene(), up = new T.Group(), a = new T.Group(), b = new T.Group(); root.add(up); up.add(a); a.add(b); a.matrixAutoUpdate = false; a.matrix.makeTranslation(1, 0, 0); b.position.x = 1; root.updateMatrixWorld(); root.updateMatrixWorld();
+  const m = T.Matrix4.prototype, f = m.multiplyMatrices; let c = 0; m.multiplyMatrices = function (...q) { c++; return f.apply(this, q); };
+  try { for (let i = 0; i < 12; i++) root.updateMatrixWorld(); assert.strictEqual(c, 0, 'nothing moved'); } finally { m.multiplyMatrices = f; }
+  a.matrix.elements[12] = 3; root.updateMatrixWorld(); same(T, root, 'a number written into it, unsaid'); assert.strictEqual(b.matrixWorld.elements[12], 4);
+  up.position.x = 2; root.updateMatrixWorld(); same(T, root, 'what it hangs on moved'); a.visible = false; a.matrix.elements[12] = 7; root.updateMatrixWorld(); same(T, root, 'hidden');
+});
 test('hidden things: right when asked, when shown and by the tenth time; new ones and those hidden for a far camera at once', async () => {
   const T = await load(), root = new T.Scene(), a = new T.Group(), b = new T.Group(), far = new T.Group(), x = m => m.matrixWorld.elements[12]; root.add(a, far); a.add(b); a.visible = false; far.visible = false; far.userData.solidKept = true; b.position.x = 1;
   root.updateMatrixWorld(); assert.strictEqual(x(b), 1, 'new');

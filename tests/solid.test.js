@@ -72,6 +72,15 @@ test('his bed: beside it is there, an open spot is not reached from afar', () =>
   assert.ok(near < r - 0.5, 'not an arm early while he still gets nearer: ' + near); assert.ok(r > 0.9 && r < 1.8, String(r));
   assert.strictEqual(w.ctx.solidArrival({ x: 0, z: 1 }), 0);
 });
+test('on a trip he gets onto the seat he sits down on (BUG-259), and is held off it when he only stands and works', () => {
+  for (const [act, on] of [['sit', true], ['eat', true], ['sitGround', true], ['inspect', false]]) {
+    const w = world('var keloClip = { req: null };'); w.add(0.5, 0.9, 0.5, 0, 0.8); w.look(); w.put(0, 0);
+    Object.assign(w.ctx.indoorTrip, { active: true, pos: { x: 0, y: 0, z: 0 }, pose: () => {}, path: null, seated: false });
+    w.ctx.keloClip.req = act; w.ctx.indoorTrip.pos.z = 0.8;
+    const p = w.put(0, 0.8);
+    assert.strictEqual(Math.abs(p.z - 0.8) < 1e-6, on, `${act}: at ${p.z}`);
+  }
+});
 test('indoors his way goes round a drawn thing nobody listed', async () => {
   const w = world(); w.add(3, 1.5, 0.6, 0, 0); w.look(); w.ctx.solid.frames = 1000; const site = hall(w);
   await walk(w, 1);
@@ -150,4 +159,12 @@ test('what stops him outdoors is known to his planner at once, however lately it
   assert.strictEqual(list(), 0, 'moved a second ago: not yet in the list');
   for (let i = 0; i < 40; i++) w.put(0, w.ctx.state.botPos.z + 0.05); assert.ok(w.ctx.state.botPos.z < 1.0);
   assert.ok(list() > 4);
+});
+test('a door that stands open across his way is known to his planner while it holds him, and forgotten after; one that moves is not', () => {
+  const w = world(), leaf = w.add(3, 2, 0.1, 0, 1.4); leaf.userData.solidDoor = true; w.look(); w.put(0, 0); w.ctx.solid.frames += 100;
+  const list = () => { for (let i = 0; i < 300; i++) w.ctx.solidYardFrame(); return w.ctx.worldObstacles.filter(o => o.drawn && o.z < 3).length; };
+  const press = n => { for (let i = 0; i < n; i++) w.put(0, w.ctx.state.botPos.z + 0.05); };
+  assert.strictEqual(list(), 0); press(25); assert.strictEqual(list(), 0, 'touched only now');
+  press(60); assert.ok(list() > 4, 'it holds him');
+  w.tick(7000); w.put(0, 0); assert.strictEqual(list(), 0, 'forgotten');
 });

@@ -1,10 +1,10 @@
 {
   "format": "kelo1-growth",
   "version": 1,
-  "updatedAt": "2026-12-22T23:18:54.332Z",
-  "runs": 91,
+  "updatedAt": "2026-12-23T14:01:47.231Z",
+  "runs": 93,
   "curiosities": [
-    "Analytical and Bioanalytical Chemistry"
+    "Biogeochemistry"
   ],
   "entries": [
     {
@@ -3188,6 +3188,83 @@
       },
       "shapeFrom": "Carol Robinson",
       "nextCuriosity": "Analytical and Bioanalytical Chemistry",
+      "coreMemory": null
+    },
+    {
+      "id": "dream-1798006562323",
+      "at": 1798006562323,
+      "brain": "procedural",
+      "topic": "Analytical and Bioanalytical Chemistry",
+      "title": "Dreaming of Applications of artificial intelligence",
+      "text": "Dear Diary, while nobody was around I looked up \"Analytical and Bioanalytical Chemistry\" and drifted from Analytical and Bioanalytical Chemistry to Analytical chemistry to Applications of artificial intelligence. Artificial intelligence (AI) and its subfields have been used in applications throughout industry and academia. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "Analytical and Bioanalytical Chemistry",
+          "url": "https://en.wikipedia.org/wiki/Analytical_and_Bioanalytical_Chemistry",
+          "extract": "Analytical and Bioanalytical Chemistry (ABC) is a peer-reviewed scientific journal publishing research articles in the broad field of analytical and bioanalytical chemistry. Some of the subjects covered are the development of instruments for mass spectrometry, metallomics, ionics"
+        },
+        {
+          "title": "Analytical chemistry",
+          "url": "https://en.wikipedia.org/wiki/Analytical_chemistry",
+          "extract": "Analytical chemistry is the branch of chemistry concerned with the development and application of methods to identify the chemical composition of materials and quantify the amounts of components in mixtures. It focuses on methods to identify unknown compounds, possibly in a mixtu"
+        },
+        {
+          "title": "Applications of artificial intelligence",
+          "url": "https://en.wikipedia.org/wiki/Applications_of_artificial_intelligence",
+          "extract": "Artificial intelligence (AI) and its subfields have been used in applications throughout industry and academia. Machine learning has been used for various scientific and commercial purposes, including language translation, image recognition, decision-making, credit scoring, and e"
+        }
+      ],
+      "concept": {
+        "name": "Bioanalytical Applications Loop",
+        "emoji": "🌀",
+        "definition": "The idea that analytical and bioanalytical chemistry and applications of artificial intelligence share a hidden pattern.",
+        "builtFrom": [
+          "Analytical and Bioanalytical Chemistry",
+          "Applications of artificial intelligence"
+        ]
+      },
+      "shapeFrom": "Applications of artificial intelligence",
+      "nextCuriosity": "Analytical quality control",
+      "coreMemory": {
+        "text": "I remember a quiet night dreaming about Alec Todd. Alexander Robertus Todd, Baron Todd was a British biochemist whose research on the structure and synthesis of nucleotides, nucleosides, and nucleotide coenzymes gained him the Nobel Prize for Chemistry in 1957. I keep coming back to it.",
+        "emoji": "🌙"
+      }
+    },
+    {
+      "id": "dream-1798034507231",
+      "at": 1798034507231,
+      "brain": "procedural",
+      "topic": "Analytical quality control",
+      "title": "Dreaming of Biochemistry",
+      "text": "Dear Diary, while nobody was around I looked up \"Analytical quality control\" and drifted from Analytical quality control to Chemical compound to Biochemistry. Biochemistry, or biological chemistry, is the study of chemical processes within and relating to living organisms. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "Analytical quality control",
+          "url": "https://en.wikipedia.org/wiki/Analytical_quality_control",
+          "extract": "Analytical quality control (AQC) refers to all those processes and procedures designed to ensure that the results of laboratory analysis are consistent, comparable, accurate and within specified limits of precision. Constituents submitted to the analytical laboratory must be accu"
+        },
+        {
+          "title": "Chemical compound",
+          "url": "https://en.wikipedia.org/wiki/Chemical_compound",
+          "extract": "A chemical compound is a chemical substance composed of many identical molecules containing atoms from more than one chemical element held together by chemical bonds. A molecule consisting of atoms of only one element, called homonuclear molecule, is therefore not a compound. A c"
+        },
+        {
+          "title": "Biochemistry",
+          "url": "https://en.wikipedia.org/wiki/Biochemistry",
+          "extract": "Biochemistry, or biological chemistry, is the study of chemical processes within and relating to living organisms. A sub-discipline of both chemistry and biology, biochemistry may be divided into three fields: structural biology, enzymology, and metabolism. Over the last decades "
+        }
+      ],
+      "concept": {
+        "name": "Analytical Biochemistry Craft",
+        "emoji": "🌙",
+        "definition": "The idea that analytical quality control and biochemistry share a hidden pattern.",
+        "builtFrom": [
+          "Analytical quality control",
+          "Biochemistry"
+        ]
+      },
+      "shapeFrom": "Biochemistry",
+      "nextCuriosity": "Biogeochemistry",
       "coreMemory": null
     }
   ]

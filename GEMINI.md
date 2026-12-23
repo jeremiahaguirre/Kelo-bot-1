@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 07:21 UTC: fix/machine-looks 80c36e1 (trial/eightythird in it): the three Haas mills built, the GM-2's casting is a ship's propeller, machines take a shadow now (the sun came through the roof and washed the VS-3 out). Not shown to Jeremiah yet: a white star still glares beside the VS-3's spindle head; Machine looks #4 cures it, then checks every machine's lights, then the routers. Full tests 3588 of 3590 before two cures, not run whole again.
+
 - 2026-12-23 07:17 UTC: Play check #1's first report (about 45 minutes of game time watched on trial 83, 0 page errors): the white welding ball is still there without fix/weld-look, so the update does NOT go without the welding (whole branch at most +3 %, else a core branch fix/weld-look-core with what takes ball and haze away). New: BUG-292 to 296; 292 and 293 before the update.
 
 - 2026-12-23 07:15 UTC: trial/eightythird is now a590fdfd: Solid world #4's last work joined (71ad57c7): BUG-280, he folds a forearm in front of him beside close things (frames with a hand in a thing: Workshop floor 1 main 452 of 3526, new 77 of 3785; north floors 1 and 2 86 to 5; town 105 to 77), BUG-281, into bed and out on the mattress. Full gates running. Solid world #5 (fix/solid-world3) looks at the arms from the follow camera and on other skins, then the rest.

@@ -853,7 +853,11 @@ function drvChainRoute(from, to, me) {
       let out = [...head, ...pts];
       if (inward) {
         currentPathPartial = false;
-        const gate = out[out.length - 1], tail = off(to) ? drvEdgeRoute(gate, to, me) : drvFindPath(gate, to);
+        // (planned as from the ground: by his height up on the bridge the way under its span over Pass Road is shut)
+        const gate = out[out.length - 1], high = typeof railBridgeBot !== 'undefined' ? railBridgeBot : null;
+        let tail = null;
+        if (high) railBridgeBot = { x: gate.x, z: gate.z, y: getAnalyticalGroundHeight(gate.x, gate.z) };
+        try { tail = off(to) ? drvEdgeRoute(gate, to, me) : drvGridRoute(gate, to); } finally { if (high) railBridgeBot = high; }
         if (!tail || currentPathPartial) { currentPathPartial = false; return null; }
         out.push(...tail);
       } else {

@@ -55,3 +55,13 @@ test("the depot's colliders are the model's footprint, each with its bounding ra
   assert.ok(Math.abs(Math.min(...xs) - (r.F.x - 9.6)) < 0.01 && Math.abs(Math.max(...xs) - (r.F.x + 9.6)) < 0.01);
   assert.ok(Math.abs(Math.max(...zs) - (r.F.z + 6.4)) < 0.01);
 });
+
+test('the plates and screens: a box drawn in two pieces, not six, with the same sides, each in its own material', () => {
+  const THREE = require('three'), src = fs.readFileSync(path.join(ROOT, 'js/fueldepot.js'), 'utf8');
+  const face = new Function('THREE', src.match(/function fuelDepotFaceBox[\s\S]*?\n    }/)[0] + '\nreturn fuelDepotFaceBox;')(THREE);
+  const sides = (g, matOf) => { const p = g.attributes, out = []; g.groups.forEach(q => { for (let i = q.start; i < q.start + q.count; i += 3) out.push(matOf(q.materialIndex) + ' ' + [0, 1, 2].map(k => { const v = g.index.getX(i + k); return ['position', 'normal', 'uv'].map(n => Array.from(p[n].array.slice(v * p[n].itemSize, (v + 1) * p[n].itemSize))).join('|'); }).join(' ')); }); return out.sort(); };
+  const now = face(1.6, 0.8, 0.3);
+  assert.strictEqual(now.groups.length, 2);
+  assert.deepStrictEqual(sides(now, i => ['dark', 'face'][i]), sides(new THREE.BoxGeometry(1.6, 0.8, 0.3), i => (i === 4 ? 'face' : 'dark')));
+  assert.ok(!/\[dark, dark/.test(src), 'no box here with a material for each side');
+});

@@ -134,13 +134,13 @@ function farmPlain(s) { return String(s || '').replace(/^(an?|the)\s+/i, ''); }
 // He walks (or rides) to a spot and waits until he is there (long trips: up to `ms`)
 // (measured to where he was sent, not to state.targetPos: a walk that gives up resets that to where he stands,
 // and he is sent again a couple of times before the step gives up)
-async function farmGo(target, ms = 240000) {
+async function farmGo(target, ms = 240000, within = 0) {   // (within: only a place on the way, so near is there)
       const goal = { x: target.x, z: target.z };
       state.targetPos = { ...goal };
       const t0 = Date.now();
       let last = { ...state.botPos }, still = Date.now(), resent = 0;
       let paused = 0;
-      const near = Math.max(0.7, typeof arrivalRadius === 'function' ? arrivalRadius(goal) + 0.2 : 0.7);
+      const near = Math.max(0.7, within, typeof arrivalRadius === 'function' ? arrivalRadius(goal) + 0.2 : 0.7);
       while (Date.now() - t0 - paused < ms) {
         // (at the gate: he is opening or shutting it on his way; this trip goes on once he is through)
         if (typeof farmGateRt !== 'undefined' && farmGateRt.busy) { await new Promise(r => setTimeout(r, 250)); paused += 250; last = { ...state.botPos }; still = Date.now(); continue; }
@@ -194,15 +194,16 @@ function farmRoadWay(from, to, home = false) {
       const stop = farmGateStop('out', true, false), inside = farmGateStop('in', true, true), through = to.x > inside.x ? [inside] : [];
       if (from.x > PATH_MAX_X + 20) return !farmInSite(from.x, from.z) && farmInSite(to.x, to.z) && from.x > stop.x + 3 ? [stop, ...through] : [];
       if (!(from.z < L[1] - 60 || pathOffGrid(from))) return [];
-      return [{ x: PATH_MAX_X - 8, z: L[1] }, stop, ...through];
+      return [{ x: PATH_MAX_X - 8, z: L[1], near: 7 }, stop, ...through];
     }
-async function farmDrive(v, target, speedK = 1, ms = 300000, straight = false) {   // (straight: a place on such a way itself)
+async function farmDrive(v, target, speedK = 1, ms = 300000, straight = 0) {   // (straight: a place on such a way itself, and how near will do)
       if (!(await farmBoard(v))) return false;
-      if (!straight) for (const q of farmRoadWay(state.botPos, target, !FARM_BAYS[v.kind])) if (!(await farmDrive(v, q, speedK, ms, true)) || state.riding !== v.id) return false;
+      // (nearer than that the grader shunted to and fro at the corner of the yard road for a spot it only had to pass)
+      if (!straight) for (const q of farmRoadWay(state.botPos, target, !FARM_BAYS[v.kind])) if (!(await farmDrive(v, q, speedK, ms, q.near || 3)) || state.riding !== v.id) return false;
       const type = vehicleTypeFor(v.name);
       state.ridingSpeed = type.speed * speedK * Math.min(3, farmFastK());
       const from = { ...state.botPos };
-      const ok = await farmGo(target, ms);
+      const ok = await farmGo(target, ms, straight);
       if (state.riding !== v.id) return false;
       const dist = Math.hypot(state.botPos.x - from.x, state.botPos.z - from.z);
       v.x = state.botPos.x; v.z = state.botPos.z; v.rotY = state.botRotY - Math.PI / 2;

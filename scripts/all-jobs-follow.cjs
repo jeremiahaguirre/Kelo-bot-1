@@ -1,7 +1,7 @@
 // One job of scripts/all-jobs.cjs followed second by second: where he is, where to, what he says. For a job that fails there:
 //   node scripts/all-jobs-follow.cjs --site _site --out <dir> --key do:fuelDepotRefuel [--cap 70] [--step 2000] [--prep farm] [--day 140] [--hour 9] [--eval '<js at the end>']
 const fs = require('fs'), path = require('path'), { chromium } = require('playwright'), { serve } = require('./perf-lib.cjs'), { CLOCK } = require('./solid-check.cjs'), L = require('./all-jobs-list.cjs');
-const A = { site: '_site', jobs: '3', cap: '900', group: '5' }; for (let i = 2; i < process.argv.length; i += 2) A[process.argv[i].slice(2)] = process.argv[i + 1];
+const A = { level: 'fast', site: '_site', jobs: '3', cap: '900', group: '5' }; for (let i = 2; i < process.argv.length; i += 2) A[process.argv[i].slice(2)] = process.argv[i + 1];
 if (!A.out) { console.error('--out <dir> is missing'); process.exit(2); }
 fs.mkdirSync(A.out, { recursive: true }); const file = path.join(A.out, 'results.json'), R = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file)) : {};
 const PAGE = () => {
@@ -21,7 +21,7 @@ const PAGE = () => {
 async function open(base, b, o) {
   const page = await (await b.newContext({ viewport: { width: 320, height: 200 }, serviceWorkers: 'block' })).newPage(); page.errs = [];
   page.on('pageerror', e => page.errs.push(String(e.stack || e).slice(0, 200))); page.on('console', m => { if (m.type() === 'warning' || m.type() === 'error') { const t = m.text(); if (!/404|GPU stall|WebGL|THREE\./.test(t)) page.errs.push('said: ' + t.slice(0, 160)); } });
-  await page.route('**/*', r => (r.request().url().startsWith(base) ? r.continue() : r.fulfill({ status: 404, body: '' }))); await page.addInitScript(CLOCK, 7);
+  await page.route('**/*', r => (r.request().url().startsWith(base) ? r.continue() : r.fulfill({ status: 404, body: '' }))); await page.addInitScript(CLOCK, 7); await page.addInitScript(l => { localStorage.setItem('kelo-graphics', l); }, o.level || A.level);
   await page.goto(base + '/index.html', { timeout: 180000, waitUntil: 'load' }); await page.evaluate(PAGE);
   // (a bare name in the list, findVehicle, is found as the game's own scripts see it)
   await page.evaluate('window.__prepare = ' + L.prepare.toString() + '; window.__all = ' + L.allJobs.toString() + '; 0');

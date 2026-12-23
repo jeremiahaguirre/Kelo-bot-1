@@ -1,0 +1,1 @@
+(async () => { const L = farmState().land; Object.assign(L, { cleared: 1, graded: 1, drained: 1, fenced: 0.985, lane: 0 }); farmBuildLand3D(); await wait(1000); const r = await again(() => farmLandStep('fence')); return JSON.stringify(r) + ' fenced ' + L.fenced; })()

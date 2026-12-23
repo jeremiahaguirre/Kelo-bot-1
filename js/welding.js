@@ -410,14 +410,37 @@ function weldLeadWay(A, B) {
       return way;
     }
 // A lead lies where it lies: from one way to another it slides over, in about half a second, its two ends always where they are plugged in and held
-const WELD_LEAD_PTS = 28;
+// (one tube, its points moved: made anew every frame it cost over a millisecond)
+const WELD_LEAD_PTS = 48, WELD_LEAD_SIDES = 10;
 function weldLeadEase(c, curve, A, B) {
-      const now = performance.now(), dt = Math.min(0.1, (now - (c.at || 0)) / 1000), want = curve.getSpacedPoints(WELD_LEAD_PTS), was = c.pts; c.at = now; let far = 0;
-      if (was && c.endA.distanceTo(A) + c.endB.distanceTo(B) < 0.6) {
-        const k = 1 - Math.exp(-6 * dt), da = A.clone().sub(c.endA), db = B.clone().sub(c.endB);
-        want.forEach((p, i) => { const u = i / WELD_LEAD_PTS; if (i > 0 && i < WELD_LEAD_PTS) { was[i].addScaledVector(da, Math.pow(1 - u, 3)).addScaledVector(db, u * u * u); far = Math.max(far, was[i].distanceTo(p)); p.lerpVectors(was[i], p, k); } });
+      const N = WELD_LEAD_PTS, now = performance.now(), dt = Math.min(0.1, (now - (c.at || 0)) / 1000), first = !c.pts; c.at = now;
+      if (first) { const V = n => Array.from({ length: n }, () => new THREE.Vector3()); Object.assign(c, { pts: V(N + 1), want: V(N + 1), raw: V(73), len: new Float32Array(73), endA: A.clone(), endB: B.clone() }); }
+      const R = c.raw, L = c.len, W = c.want, P = c.pts; for (let i = 0; i < 73; i++) { curve.getPoint(i / 72, R[i]); L[i] = i ? L[i - 1] + R[i].distanceTo(R[i - 1]) : 0; }
+      for (let i = 0, j = 0; i <= N; i++) { const l = L[72] * i / N; while (j < 71 && L[j + 1] < l) j++; W[i].lerpVectors(R[j], R[j + 1], Math.min(1, (l - L[j]) / Math.max(1e-6, L[j + 1] - L[j]))); }
+      let far = 0;
+      if (first || c.endA.distanceTo(A) + c.endB.distanceTo(B) > 0.6) W.forEach((p, i) => P[i].copy(p));
+      else {
+        const k = 1 - Math.exp(-6 * dt), da = _weldLeadA.subVectors(A, c.endA), db = _weldLeadB.subVectors(B, c.endB);
+        for (let i = 0; i <= N; i++) { const u = i / N, p = P[i]; if (i === 0 || i === N) { p.copy(W[i]); continue; } p.addScaledVector(da, (1 - u) * (1 - u) * (1 - u)).addScaledVector(db, u * u * u); far = Math.max(far, p.distanceTo(W[i])); p.lerp(W[i], k); }
       }
-      c.pts = want; (c.endA || (c.endA = new THREE.Vector3())).copy(A); (c.endB || (c.endB = new THREE.Vector3())).copy(B); c.moving = far > 0.004; c.curve = new THREE.CatmullRomCurve3(want, false, 'centripetal');
+      c.endA.copy(A); c.endB.copy(B); c.moving = far > 0.004; weldLeadTube(c);
+    }
+const _weldLeadA = new THREE.Vector3(), _weldLeadB = new THREE.Vector3(), _weldLeadT = new THREE.Vector3(), _weldLeadN = new THREE.Vector3(), _weldLeadM = new THREE.Vector3();
+function weldLeadTube(c) {
+      const N = WELD_LEAD_PTS, K = WELD_LEAD_SIDES, P = c.pts, ring = K + 1; let g = c.tube;
+      if (!g) {
+        g = c.tube = new THREE.BufferGeometry(); const uv = new Float32Array((N + 1) * ring * 2), ix = [], dyn = () => { const a = new THREE.BufferAttribute(new Float32Array((N + 1) * ring * 3), 3); a.setUsage(THREE.DynamicDrawUsage); return a; };
+        for (let i = 0; i <= N; i++) for (let j = 0; j <= K; j++) { uv[(i * ring + j) * 2] = i / N; uv[(i * ring + j) * 2 + 1] = j / K; if (i < N && j < K) { const a = i * ring + j; ix.push(a, a + ring, a + 1, a + ring, a + ring + 1, a + 1); } }
+        g.setAttribute('position', dyn()); g.setAttribute('normal', dyn()); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(ix); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e4); g.userData.surfaceUV = 'lead';
+        c.mesh.geometry.dispose(); c.mesh.geometry = g; c.mesh.position.set(0, 0, 0);
+        c.cos = Array.from({ length: ring }, (_, j) => Math.cos(j / K * Math.PI * 2)); c.sin = c.cos.map((_, j) => Math.sin(j / K * Math.PI * 2));
+      }
+      const T = _weldLeadT, n = _weldLeadN, m = _weldLeadM, pos = g.attributes.position.array, nor = g.attributes.normal.array; n.set(0, 1, 0); let q = 0;
+      for (let i = 0; i <= N; i++) {
+        T.subVectors(P[Math.min(N, i + 1)], P[Math.max(0, i - 1)]).normalize(); n.addScaledVector(T, -n.dot(T)); if (n.lengthSq() < 1e-4) { n.set(1, 0, 0).addScaledVector(T, -T.x); } n.normalize(); m.crossVectors(T, n);
+        for (let j = 0; j <= K; j++) { const cs = c.cos[j], sn = c.sin[j]; const x = n.x * cs + m.x * sn, y = n.y * cs + m.y * sn, z = n.z * cs + m.z * sn; nor[q] = x; pos[q++] = P[i].x + x * c.radius; nor[q] = y; pos[q++] = P[i].y + y * c.radius; nor[q] = z; pos[q++] = P[i].z + z * c.radius; }
+      }
+      g.attributes.position.needsUpdate = g.attributes.normal.needsUpdate = true;
     }
 // Away from the table: down to the floor by the cart, along it, and up to his hand on the outside of it: never across him
 function weldLeadFloor(A, B, L) {
@@ -447,9 +470,9 @@ function updateWeldCable(c) {
       const q2 = b1.clone().lerp(mid, 0.5); q2.y = Math.max(floor, q2.y - c.sag * 0.25 * len);
       const over = c.way && c.way(A, B);
       const curve = over ? new THREE.CatmullRomCurve3([A, a1, ...over, b1, B], false, 'centripetal') : new THREE.CatmullRomCurve3([A, a1, q1, mid, q2, b1, B]);
-      if (c.way) weldLeadEase(c, curve, A, B);
+      if (c.way) { weldLeadEase(c, curve, A, B); return; }
       c.mesh.geometry.dispose();
-      c.mesh.geometry = new THREE.TubeGeometry(c.way ? c.curve : curve, Math.max(16, Math.round((over ? curve.getLength() * 16 : len * 30))), c.radius, 6, false);
+      c.mesh.geometry = new THREE.TubeGeometry(curve, Math.max(16, Math.round(len * 30)), c.radius, 6, false);
       c.mesh.position.set(0, 0, 0);
     }
 
@@ -1783,7 +1806,10 @@ function weldSolveArm(side, target, endFn) {
       };
       const search = p0 => {
         let p = p0, best = err(p);
+        // (from the last frame's angles he is nearly there: steps no bigger than what is missing asks for, or half of each frame's work went into looking far away)
+        const most = Math.max(0.03, Math.sqrt(best) * 4);
         for (const step of [0.2, 0.1, 0.05, 0.025, 0.012]) {
+          if (step > most) continue;
           for (let pass = 0, better = true; better && pass < 5; pass++) {
             better = false;
             for (let i = 0; i < 3; i++) {

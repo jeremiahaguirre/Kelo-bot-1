@@ -132,3 +132,11 @@ test('the heat colours lie along a curved bead without gaps or doubles', () => {
     const end = (i, sx, z) => { const g = weldTintGap(R, i, 1), b = weldTintBend(R, i, 1); return new THREE.Vector3(sx * 0.5 * g * (1 + b * z), 0, z * 0.056).applyQuaternion(R[i].q).add(R[i].p); }; let worst = 0; for (let i = 3; i < 36; i++) for (const z of [-0.5, 0, 0.5]) worst = Math.max(worst, end(i, 1, z).distanceTo(end(i + 1, -1, z))); return JSON.stringify(worst / 1.6 * 1000); })()`));
   assert.ok(r < 0.1, `${r} mm between two strips`);
 });
+
+test("the torch's lead: its ends where they are plugged in and held, round and whole, and it slides from one way to another", () => {
+  const ctx = setup(), r = JSON.parse(runInCtx(ctx, `(() => { let now = 0; performance.now = () => now; const c = { radius: 0.016, mesh: new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial()) }, V = (...a) => new THREE.Vector3(...a), A = V(0, 0, 0), B = V(2, 0.5, 0), way = z => new THREE.CatmullRomCurve3([A, V(0.5, 0.2, z), V(1.5, 0.2, z), B], false, 'centripetal');
+    weldLeadEase(c, way(0), A, B); const g = c.mesh.geometry, P = g.attributes.position, out = { most: 0, ends: 0, thick: 0 }; let was = c.pts.map(p => p.clone());
+    for (let f = 0; f < 90; f++) { now += 16.7; weldLeadEase(c, way(1), A, B); c.pts.forEach((p, i) => { out.most = Math.max(out.most, p.distanceTo(was[i])); was[i].copy(p); }); out.ends = Math.max(out.ends, c.pts[0].distanceTo(A), c.pts[48].distanceTo(B)); }
+    for (let i = 0; i <= 48; i++) for (let j = 0; j < 11; j++) out.thick = Math.max(out.thick, Math.abs(V().fromBufferAttribute(P, i * 11 + j).distanceTo(c.pts[i]) - 0.016)); out.there = Math.max(...c.pts.map(p => p.z)); out.moving = c.moving; out.same = c.mesh.geometry === g; return JSON.stringify(out); })()`));
+  assert.ok(r.most < 0.12, `${r.most} in a frame`); assert.ok(r.ends < 1e-6); assert.ok(r.thick < 1e-6); assert.ok(r.there > 0.95); assert.ok(!r.moving); assert.ok(r.same);
+});

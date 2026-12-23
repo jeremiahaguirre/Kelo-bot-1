@@ -1019,12 +1019,12 @@ function vehicleRideFrame(now) {
         // Rotors and propellers: spool up in the air, wind down on the ground
         const u = m.userData;
         if (u.rotor || u.tailRotor || u.prop) {
-          const want = riding && (mode === 'air' || u.prop) ? 1 : 0;
+          const want = riding && (mode === 'air' || u.prop) ? (u.fixedWing && typeof planeThrottle === 'function' ? planeThrottle(u) : 1) : 0;
           rs.rotor = dampTo(rs.rotor, want, want > rs.rotor ? 0.9 : 0.35, dt);
           if (rs.rotor < 0.002) rs.rotor = 0;
           if (u.rotor) u.rotor.rotation.y += rs.rotor * 14 * dt;
           if (u.tailRotor) u.tailRotor.rotation.z += rs.rotor * 20 * dt;
-          if (u.prop) u.prop.rotation.x += rs.rotor * 54 * dt;
+          if (u.prop) { u.prop.rotation.x += rs.rotor * 54 * dt; if (u.fixedWing && typeof planePropLook === 'function') planePropLook(u, rs.rotor, dt); }
           // Realistic rotor downwash / runway prop-wash when low to the ground or lake
           if (riding && rs.rotor > 0.45 && (u.alt || 0) < 6.5) {
             rs.washTimer = (rs.washTimer || 0) + dt;

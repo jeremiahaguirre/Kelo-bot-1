@@ -112,6 +112,45 @@ async function planeFieldClear(v, field, start) {
       return smMakeWay(inWay, off, 'my airplane');
     }
 
+// --- The propeller: the blades while it turns slowly, a faint see-through disc above that (the eye no longer sees a blade by itself), and back
+const PLANE_PROP = { from: 0.18, full: 0.42, seen: 0.5, shadow: 0.22 };   // (revs as a share of full; how strong the disc and its shadow are)
+// How far the throttle is open: the disc, the wash and the sound follow the revs
+function planeThrottle(u) {
+      const f = u.flight, plan = f && f.plan; if (!plan || !plan.V) return f ? 1 : 0.34;
+      return !f.lined ? (f.held > 1 ? 0.9 : 0.4) : f.s > plan.sTouch - 25 ? 0.36 : f.s > plan.sTouch - planeFinalLen(plan.F) ? 0.55 : f.phase === 'cruise' ? 0.85 : 1;
+    }
+let planePropMaps = null;
+function planePropTextures() {
+      if (planePropMaps) return planePropMaps;
+      const N = 128, draw = px => { const c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), d = g.createImageData(N, N); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const X = (x + 0.5) / N * 2 - 1, Y = (y + 0.5) / N * 2 - 1; px(Math.hypot(X, Y), Math.atan2(Y, X), d.data, (y * N + x) * 4); } g.putImageData(d, 0, 0); return new THREE.CanvasTexture(c); };
+      // (denser toward the hub, where the blades cover more of the round, a soft edge, and two broad lighter fans that turn slowly: the shimmer)
+      const look = draw((r, a, D, i) => { const e = Math.max(0, Math.min(1, (1 - r) / 0.05)), k = e * Math.min(1, 0.34 + 0.2 / Math.max(0.2, r)) * (0.72 + 0.28 * Math.cos(2 * a)); D[i] = 205; D[i + 1] = 190; D[i + 2] = 168; D[i + 3] = 255 * k; });
+      look.colorSpace = THREE.SRGBColorSpace;
+      return (planePropMaps = { look });
+    }
+function planePropLook(u, revs, dt) {
+      const prop = u.prop, k0 = Math.max(0, Math.min(1, (revs - PLANE_PROP.from) / (PLANE_PROP.full - PLANE_PROP.from))), k = k0 * k0 * (3 - 2 * k0);
+      let P = prop.userData.look;
+      if (!P) {
+        if (!k || !prop.parent) return;
+        const blades = [], box = new THREE.Box3(), at = new THREE.Matrix4(), home = new THREE.Matrix4(); let r = 0; prop.updateMatrixWorld(true); home.copy(prop.matrixWorld).invert();
+        prop.traverse(o => { if (!o.isMesh || o.userData.vglbHidden || !o.visible) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); box.copy(o.geometry.boundingBox).applyMatrix4(at.multiplyMatrices(home, o.matrixWorld)); const R = Math.max(box.max.y, -box.min.y, box.max.z, -box.min.z); if (R > 0.35) { blades.push(o); r = Math.max(r, R); } });
+        if (!blades.length) return;
+        blades.forEach(o => { o.material = o.material.clone(); o.userData.sharedMat = false; });
+        const T = planePropTextures(), disc = new THREE.Mesh(new THREE.CircleGeometry(r, 40).rotateY(Math.PI / 2), new THREE.MeshLambertMaterial({ map: T.look, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
+        disc.customDepthMaterial = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide });
+        // (only every fifth point of it throws a shadow, soft and faint on the ground; the renderer sets a depth material's own alpha map aside)
+        disc.customDepthMaterial.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('void main() {', `void main() {\n if (fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453) > ${PLANE_PROP.shadow}) discard;`); };
+        disc.customDepthMaterial.customProgramCacheKey = () => 'propeller-disc';
+        disc.name = 'propeller disc'; disc.position.copy(prop.position); disc.castShadow = true; disc.userData.castLocked = true; disc.visible = false; prop.parent.add(disc);
+        P = prop.userData.look = { blades, disc, k: -1, a: 0 };
+      }
+      if (k) { P.a += dt * 2.3; P.disc.rotation.x = P.a; P.disc.material.opacity = PLANE_PROP.seen * k * (0.93 + 0.07 * Math.sin(P.a * 5.1)); }
+      if (k === P.k) return;
+      P.k = k; P.disc.visible = k > 0;
+      for (const o of P.blades) { o.visible = k < 0.99; o.castShadow = k < 0.6; const m = o.material, see = k > 0; if (m.transparent !== see) { m.transparent = see; m.needsUpdate = true; } m.opacity = 1 - k; }
+    }
+
 // --- The strip in the grass: mown, and the ruts of the way to it. One still sheet over the ground
 let planeStripMesh = null;
 const PLANE_RUT = { half: 0.72, w: 0.42 };   // (the main wheels run 0.9 m apart; the tail wheel in the middle)

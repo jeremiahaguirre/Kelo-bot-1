@@ -472,12 +472,16 @@ function vglbHangStaged(root, file, glbRoot, parts) {
     }
 // A finished build needs its pieces no longer: what does not move against its neighbours is one mesh a material (the airplane was 230 draws).
 // What turns or comes off keeps its own: a wheel, the propeller, a control or pin, a wing, a strut that folds
+let vglbClearGlass = null;   // (a new airplane's windows: clear, not the tinted, dusty glass of a road machine's cab, js/heavykit.js: behind that he was hard to see)
+function vglbClear(m) { return Boolean(m && m.transparent && m.opacity < 0.6); }   // (clear glass lets the sun in: with the shadow of a solid sheet he sat in the dark)
 function vglbJoinWhole(root) {
       const own = new Set([...Object.values(root.userData.wings || {}), root.userData.prop].filter(Boolean)), sets = new Map(), inv = new THREE.Matrix4();
       Object.values(root.userData.wings || {}).forEach(g => (g.userData.struts || []).forEach(o => own.add(o)));
       root.updateMatrixWorld(true);
       root.traverse(o => {
         if (!o.isMesh || !o.userData.vglb || !o.geometry.index) return;
+        if (o.material.name === 'hv-glass') o.material = vglbClearGlass || (vglbClearGlass = Object.assign(new THREE.MeshStandardMaterial({ color: 0xeaf4f8, roughness: 0.05, metalness: 0, transparent: true, opacity: 0.1, depthWrite: false, envMapIntensity: 1.2, side: THREE.DoubleSide }), { name: 'clear-glass' }));
+        if (vglbClear(o.material)) { o.castShadow = false; o.userData.castLocked = true; }
         let on = o.parent;
         while (on !== root && !own.has(on) && !on.userData.wheelRadius && !on.name.startsWith('vglb:ctl_')) on = on.parent;
         const m = o.material, key = [on.uuid, o.userData.sharedMat ? 'drawn' + m.transparent + m.opacity + m.side : m.name, m.color.getHex()].join();
@@ -501,8 +505,8 @@ function vglbJoinWhole(root) {
         const g = new THREE.BufferGeometry();
         g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setIndex(new THREE.BufferAttribute(I, 1));
         const one = new THREE.Mesh(g, list[0].material);
-        one.name = list[0].name; one.castShadow = one.receiveShadow = true;
-        Object.assign(one.userData, { vglb: true, realModel: true, sharedMat: list[0].userData.sharedMat });
+        one.name = list[0].name; one.receiveShadow = true; one.castShadow = !vglbClear(list[0].material);
+        Object.assign(one.userData, { vglb: true, ...(one.castShadow ? {} : { castLocked: true }), realModel: true, sharedMat: list[0].userData.sharedMat });
         list.forEach(o => o.parent.remove(o));
         on.add(one);
       }

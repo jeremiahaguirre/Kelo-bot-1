@@ -392,12 +392,12 @@ function vsTry(v, from, to, opts = {}) {
       if (!v || !vsMeshOf(v.id)) return null;
       const pieces = opts.pieces || vsPieces(v, from), d = Math.hypot(to.x - from.x, to.z - from.z), dh = Math.atan2(Math.sin(to.h - from.h), Math.cos(to.h - from.h));
       let r = 0; for (const p of pieces) if (!p.to) for (const b of p.boxes) r = Math.max(r, Math.hypot(b.x - from.x, b.z - from.z) + b.hl);
-      const W = opts.around || vsAround(pieces, from.x, from.z, d + 1), pad = opts.pad === undefined ? VS_PAD : opts.pad;
+      const W = opts.around || vsAround(pieces, from.x, from.z, d + 1), pad = opts.pad === undefined ? VS_PAD : opts.pad, slack = opts.slack || 0;
       const n = Math.min(40, Math.max(1, Math.ceil((d + Math.abs(dh) * r) / VS_SWEEP))), was = pieces.map(p => p.boxes).flat();
       let last = W.vehicles.length ? vsTouches(was, W.vehicles, pad) : null, in0 = null;
       for (let i = 1; i <= n; i++) {
         const k = i / n, body = vsMoved(pieces, from, { x: from.x + (to.x - from.x) * k, z: from.z + (to.z - from.z) * k, h: from.h + dh * k }).flat();
-        if (last) { const now = vsTouches(body, W.vehicles, pad); for (const [w, q] of now) if (q > (last.get(w) || 0) + 1e-5) return { name: w.name, id: w.id || null, moving: Boolean(w.moving), depth: q }; last = now; }
+        if (last) { const now = vsTouches(body, W.vehicles, pad); for (const [w, q] of now) if (q > (last.get(w) || 0) + 1e-5 && q > slack) return { name: w.name, id: w.id || null, moving: Boolean(w.moving), depth: q }; last = now; }
         const D = vsInDrawn(body);
         if (D.max > 0) {
           if (!in0) { in0 = vsInDrawn(was); const K = vsDeep[v.id]; vsDeep[v.id] = in0.max > 0 ? { max: K ? Math.min(K.max, in0.max) : in0.max } : null; }
@@ -410,6 +410,9 @@ function vsTry(v, from, to, opts = {}) {
 
 // --- Every step he drives ----------------------------------------------------------------------------------
 const vsHeld = { by: null, since: 0, steps: 0, n: 0, noted: 0 };
+// (the plain driving stops VS_PAD before another machine. A planned manoeuvre may use most of that: the bike that had stopped nose to
+// tyre could not begin to back away, as its first turn took it a centimetre nearer)
+const VS_PLANNED = 0.04;
 const vsScripted = new Set();   // ids a script is moving now
 const VS_THERE = 3.9, VS_WAIT_MS = 8000, VS_DROP_MS = 1200, VS_BRAKE = 3.5;
 function vsRidden() {
@@ -427,7 +430,7 @@ if (typeof keloLocomote === 'function') {
       const keep = M && M.traj ? { traj: M.traj, i: M.i, s: M.s, v: M.v, pause: M.pause, gone: M.traj.roll ? M.traj.roll.gone : 0, turned: M.traj.turned, h: M.traj[0] && M.traj[0].h } : null;
       const out = vsBase(dist, dt, t), q = state.botPos, from = { x: x0, z: z0, h: h0 }, to = { x: q.x, z: q.z, h: state.botRotY || 0 };
       if (Math.abs(to.x - from.x) < 1e-7 && Math.abs(to.z - from.z) < 1e-7 && Math.abs(to.h - from.h) < 1e-7) return out;
-      const pieces = vsPieces(v, from), around = vsAround(pieces, x0, z0, 1.5), O = { pieces, around };
+      const pieces = vsPieces(v, from), around = vsAround(pieces, x0, z0, 1.5), O = { pieces, around, slack: keep ? VS_PLANNED : 0 };
       const hit = vsTry(v, from, to, O);
       if (!hit) { vsHeld.by = null; vsHeld.steps = 0; return out; }
       // (its turn alone is in the way: straight on; its way alone: no further, but it may still turn)

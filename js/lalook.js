@@ -146,7 +146,7 @@ function laLookGrassMeshes(W, cap) {
         const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.9, side: THREE.DoubleSide });
         mat.onBeforeCompile = scatGrassShader;
         const m = new THREE.InstancedMesh(geo, mat, n);
-        m.userData = { cap: n, noShadow: true };
+        m.userData = { cap: n, noShadow: true, solidPass: 'soft plants bend aside' };   // (js/solid.js: a flower stopped the bike)
         m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
         m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
         m.castShadow = false;

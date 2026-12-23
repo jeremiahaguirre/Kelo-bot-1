@@ -1536,6 +1536,19 @@ async function driveSpin(v, h) {
 // Where it has no room to turn on its spot (the garage hall's yard) it turns a few units out and goes in straight (BUG-213)
 async function driveSpinFirst(v, target, h) {
       const mesh = vehicleMeshes[v.id], me = mesh && typeof manSpinPlace === 'function' && typeof drvSize === 'function' ? drvSize(v, mesh) : null;
+      // (close by, past the grid's edge: the whole way in one plan, js/manoeuvre.js manCrawl)
+      const far = typeof pathOffGrid === 'function' && (pathOffGrid(state.botPos) || pathOffGrid(target)), plan = me && me.tracked && far && typeof manCrawl === 'function' ? manCrawl({ x: state.botPos.x, z: state.botPos.z, h: state.botRotY }, target, h, me) : null;
+      if (plan) {
+        for (const q of plan) {
+          if (state.riding !== v.id) return;
+          if (q.spin !== undefined) { state.targetPos = { ...state.botPos }; await driveSpin(v, q.spin); if (Math.abs(manWrap(state.botRotY - q.spin)) > 0.1) return; continue; }
+          state.targetPos = { x: q.x, z: q.z };
+          manSpinRun(state.botPos, q, q.rev ? 1 : -1);
+          await driveManoeuvre(v, 60000);
+          if (Math.hypot(state.botPos.x - q.x, state.botPos.z - q.z) > 1) return;
+        }
+        return;
+      }
       const at = me && me.tracked ? manSpinPlace(state.botPos, target, h, me) : null;
       if (!at) return;
       state.targetPos = { x: at.x, z: at.z };

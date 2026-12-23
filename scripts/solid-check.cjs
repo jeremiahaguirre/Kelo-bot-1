@@ -61,7 +61,7 @@ async function run(browser, base, name) {
       await C.go(STEP); S.frame(STEP);
     }
     return { done: done || C.now - from >= gameMax, whole: done, fail, log, game: Math.round((C.now - from) / 1000), real: Math.round((C.real() - r0) / 1000), ...S.report() };
-  }, { STEP, realMax: 1000 * (+process.env.MAX || 400), gameMax: 1000 * (+process.env.GAME || part.game || 700), arg: part.arg || {} });
+  }, { STEP, realMax: 1000 * (+process.env.MAX || part.max || 400), gameMax: 1000 * (+process.env.GAME || part.game || 700), arg: part.arg || {} });
   await ctx.close();
   return { name, boot: Math.round(boot / 1000), errors, ...r };
 }

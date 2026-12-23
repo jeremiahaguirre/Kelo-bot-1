@@ -9,6 +9,7 @@ const WELD_ARC = {
   light: 2.7,                             // the arc's light at exposure 1 (candela): divided by the exposure, the same in the picture at every hour
   soft: 0.20,                             // (units squared) nearer than a third of a unit it grows no further: the ceiling on plate, gloves and chest
   scatter: 0.55,                          // how much of it bare metal throws back all round (ground and rolled steel is no mirror: lit from beside, table and work stayed black)
+  reach: 9,                               // as far as the lamp itself goes (js/scene.js)
   height: 0.08, ahead: 0.05,              // the light stands this far over the arc and ahead of it, clear of the torch: not only grazing the plate
   follow: 0.15,                           // how much of a curved seam's turning the torch goes along with
   specular: 0.45,                         // the brightest glint it may leave on polished metal
@@ -25,60 +26,63 @@ const WELD_BEAD = { r: 0.0062, h: 0.0030, step: 0.0042, max: 1100, cool: 6.5 }; 
 const WELD_LENS = { dark: [0.27, 0.48, 0.31], light: [0.66, 0.88, 0.70], shell: 0.012 };   // what the hood lets through (linear): arc on, arc off; its inside
 
 // --- The arc's light: softened near it, and stopped by his body and the table (hard shadows without a shadow map) ---------
-// [0] where it burns, 1 when lit; [1] the table's rectangle; [2] its top; then his body in 7 round bars (two points each, w the radius)
-const weldArcU = new Float32Array(17 * 4), WELD_ARC_MARK = 2.001;   // (its decay marks the light in the shader; the others have 2 or less)
+// [0] where it burns, 1 when lit; [1] the table's rectangle; [2] its top, then the light's colour; then his body in WELD_BARS round bars, four each: its two
+// ends as seen from the arc (w of the first: its radius) and what a direction is multiplied by to say where along the bar it points. All of that is worked out
+// here once a frame: a point of a surface has a few multiplications left (it was 8 % of the whole picture, measured, whether anything was welded or not)
+const WELD_BARS = 6, WELD_ARC_N = 3 + WELD_BARS * 4, weldArcU = new Float32Array(WELD_ARC_N * 4), WELD_ARC_MARK = 2.001;   // (its decay marks the light in the shader; the others have 2 or less)
 const WELD_ARC_OK = (function weldPatchLight() {
       const C = typeof THREE !== 'undefined' && THREE.ShaderChunk, L = C && THREE.ShaderLib, at = 'getPointLightInfo( pointLight, geometryPosition, directLight );';
-      if (!C || !L || !L.physical || !(C.lights_fragment_begin || '').includes(at) || !C.lights_fragment_end || !(C.fog_pars_fragment || '').includes('vKeloWorld')) return false;
+      if (!C || !L || !L.physical || !(C.lights_fragment_begin || '').includes(at) || !C.lights_fragment_begin.includes('IncidentLight directLight;') || !C.lights_fragment_end || !(C.fog_pars_fragment || '').includes('vKeloWorld')) return false;
       C.lights_pars_begin += `
 #ifdef STANDARD
-uniform vec4 keloArc[ 17 ];
-float keloArcBar( vec3 p, vec3 q, vec4 a, vec4 b ) { // (js/weldlook.js: how near the way p-q comes to the bar a-b, in its radii)
-	vec3 u = q - p, v = b.xyz - a.xyz, w = p - a.xyz;
-	float A = dot( u, u ), B = dot( u, v ), D = dot( v, v ), E = dot( u, w ), F = dot( v, w ), G = A * D - B * B;
-	float s = G > 1e-6 ? clamp( ( B * F - D * E ) / G, 0.0, 1.0 ) : 0.0, t = clamp( ( B * s + F ) / max( D, 1e-6 ), 0.0, 1.0 );
-	s = clamp( ( B * t - E ) / max( A, 1e-6 ), 0.0, 1.0 );
-	return length( w + u * s - v * t ) / a.w;
-}
+uniform vec4 keloArc[ ${WELD_ARC_N} ];
 float keloArcLit( vec3 P ) {
-	vec3 q = keloArc[ 0 ].xyz, d = q - P; float r2 = dot( d, d ), k = r2 / ( r2 + ${WELD_ARC.soft.toFixed(3)} );
-	if ( P.y < keloArc[ 2 ].x - 0.02 && q.y > keloArc[ 2 ].x ) { vec2 c = ( P + d * ( keloArc[ 2 ].x - P.y ) / max( d.y, 1e-4 ) ).xz; if ( c.x > keloArc[ 1 ].x && c.x < keloArc[ 1 ].y && c.y > keloArc[ 1 ].z && c.y < keloArc[ 1 ].w ) return 0.0; }
-	vec3 p = P + d * min( 0.5, 0.10 / max( sqrt( r2 ), 1e-3 ) ); // (from a hand's breadth off the surface: he does not shade his own front)
-	// (a way that passes nowhere near him meets none of the bars: his chest is the third pair, all of him within 1.4 of it, live)
-	vec3 h = keloArc[ 5 ].xyz - p, e = q - p; h -= e * clamp( dot( h, e ) / max( dot( e, e ), 1e-6 ), 0.0, 1.0 ); if ( dot( h, h ) > 2.1 ) return k;
-	for ( int i = 0; i < 7; i ++ ) { vec4 a = keloArc[ 3 + i * 2 ]; if ( a.w > 0.0 ) k *= smoothstep( 0.92, 1.06, keloArcBar( p, q, a, keloArc[ 4 + i * 2 ] ) ); }
+	vec3 d = P - keloArc[ 0 ].xyz; float r2 = dot( d, d ), r = sqrt( r2 ), k = r2 / ( r2 + ${WELD_ARC.soft.toFixed(3)} );
+	if ( P.y < keloArc[ 2 ].x - 0.02 && d.y < 0.0 && keloArc[ 0 ].y > keloArc[ 2 ].x ) { vec2 c = keloArc[ 0 ].xz + d.xz * ( ( keloArc[ 2 ].x - keloArc[ 0 ].y ) / min( d.y, - 1e-4 ) ); if ( c.x > keloArc[ 1 ].x && c.x < keloArc[ 1 ].y && c.y > keloArc[ 1 ].z && c.y < keloArc[ 1 ].w ) return 0.0; }
+	d /= max( r, 1e-3 ); r -= min( 0.5 * r, 0.10 ); // (up to a hand's breadth before the surface: he does not shade his own front)
+	for ( int i = 0; i < ${WELD_BARS}; i ++ ) { // (how near the way there comes to the bar, in its radii)
+		vec4 a = keloArc[ 3 + i * 4 ]; float x = dot( d, keloArc[ 5 + i * 4 ].xyz ), y = dot( d, keloArc[ 6 + i * 4 ].xyz );
+		vec3 c = a.xyz + keloArc[ 4 + i * 4 ].xyz * clamp( y / max( x + y, 1e-4 ), 0.0, 1.0 ); c -= d * clamp( dot( c, d ), 0.0, r );
+		k *= smoothstep( 0.846, 1.124, dot( c, c ) * a.w );
+	}
 	return k;
 }
 #endif`;
-      // (worked out once for a point, before the lamps: written into their loop it stood in every surface's shader fifteen times over, once a lamp, and cost
-      // a tenth of the picture whether anything was welded or not)
       C.lights_fragment_begin = C.lights_fragment_begin.replace(at, at + `
 		#ifdef STANDARD
-		if ( pointLight.decay > 2.0005 ) { directLight.color *= keloArcK; keloArcBack = directLight.color * saturate( dot( geometryNormal, directLight.direction ) ); }
+		directLight.color *= pointLight.decay > 2.0005 ? keloArcK : 1.0;
 		#endif`).replace('IncidentLight directLight;', `IncidentLight directLight;
 #ifdef STANDARD
-	float keloArcK = 1.0; vec3 keloArcBack = vec3( 0.0 );
-	if ( keloArc[ 0 ].w > 0.0 && dot( geometryNormal, ( viewMatrix * vec4( keloArc[ 0 ].xyz - vKeloWorld, 0.0 ) ).xyz ) > -0.2 ) keloArcK = keloArcLit( vKeloWorld );
+	float keloArcK = 1.0; if ( keloArc[ 0 ].w > 0.0 ) keloArcK = keloArcLit( vKeloWorld );
 #endif`);
+      // (bare metal throws it back all round; and its glint on polished metal has a ceiling)
       C.lights_fragment_end += `
 #ifdef STANDARD
-	reflectedLight.directDiffuse += keloArcBack * material.specularColorBlended * ( metalnessFactor * ${WELD_ARC.scatter.toFixed(2)} * RECIPROCAL_PI );
-	if ( keloArc[ 0 ].w > 0.0 && distance( vKeloWorld, keloArc[ 0 ].xyz ) < 3.0 ) { vec3 kS = reflectedLight.directSpecular; reflectedLight.directSpecular = kS / ( 1.0 + kS * ${(1 / WELD_ARC.specular).toFixed(2)} ); }
+	if ( keloArc[ 0 ].w > 0.0 ) {
+		vec3 kD = keloArc[ 0 ].xyz - vKeloWorld; kD.y += ${(WELD_ARC.height - 0.03).toFixed(3)}; float kR = dot( kD, kD ), kW = saturate( 1.0 - kR * kR * ${(1 / Math.pow(WELD_ARC.reach, 4)).toExponential(4)} );
+		reflectedLight.directDiffuse += keloArc[ 2 ].yzw * material.specularColorBlended * ( saturate( dot( geometryNormal, ( viewMatrix * vec4( kD, 0.0 ) ).xyz ) / max( sqrt( kR ), 1e-3 ) ) * keloArcK * kW * kW / max( kR, 0.01 ) * metalnessFactor * ${WELD_ARC.scatter.toFixed(2)} * RECIPROCAL_PI );
+		vec3 kS = reflectedLight.directSpecular; reflectedLight.directSpecular = kS / ( 1.0 + kS * ( kR < 9.0 ? ${(1 / WELD_ARC.specular).toFixed(2)} : 0.0 ) );
+	}
 #endif`;
       ['standard', 'physical'].forEach(k => { if (L[k]) L[k].uniforms.keloArc = { value: weldArcU }; });
       return true;
     })();
 const _wlA = new THREE.Vector3(), _wlB = new THREE.Vector3(), _wlC = new THREE.Vector3(), _wlD = new THREE.Vector3(), _wlQ = new THREE.Quaternion(), _wlQ2 = new THREE.Quaternion(), _wlM = new THREE.Matrix4(), _wlM2 = new THREE.Matrix4(), _wlS = new THREE.Vector3();
-// His body for its shadow: head, chest, two arms in two bars each, and his legs as one
+// His body for its shadow: head, chest, two arms in two bars each (his legs stand in the shadow of the table)
 function weldArcBody() {
-      const put = (i, a, b, r) => { const o = (3 + i * 2) * 4; weldArcU[o] = a.x; weldArcU[o + 1] = a.y; weldArcU[o + 2] = a.z; weldArcU[o + 3] = r; weldArcU[o + 4] = b.x; weldArcU[o + 5] = b.y; weldArcU[o + 6] = b.z; };
+      // (bar i from a to b, r thick: from the arc's own place q; X and Y so that a direction d meets the bar's line at y / (x + y) of its length)
+      const U = weldArcU, put = (i, a, b, r) => {
+        const o = (3 + i * 4) * 4, ax = a.x - U[0], ay = a.y - U[1], az = a.z - U[2]; let bx = b.x - U[0], by = b.y - U[1], bz = b.z - U[2];
+        let nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx; if (nx * nx + ny * ny + nz * nz < 1e-8) { bx += 1e-3; bz += 1e-3; nx = ay * bz - az * by; ny = az * bx - ax * bz; nz = ax * by - ay * bx; }
+        const xx = by * nz - bz * ny, xy = bz * nx - bx * nz, xz = bx * ny - by * nx, yx = ny * az - nz * ay, yy = nz * ax - nx * az, yz = nx * ay - ny * ax, xs = 1 / (ax * xx + ay * xy + az * xz || 1e-9), ys = 1 / (bx * yx + by * yy + bz * yz || 1e-9);
+        U[o] = ax; U[o + 1] = ay; U[o + 2] = az; U[o + 3] = 1 / (r * r); U[o + 4] = bx - ax; U[o + 5] = by - ay; U[o + 6] = bz - az; U[o + 8] = xx * xs; U[o + 9] = xy * xs; U[o + 10] = xz * xs; U[o + 12] = yx * ys; U[o + 13] = yy * ys; U[o + 14] = yz * ys;
+      };
       const near = typeof keloGroup !== 'undefined' && keloGroup && keloHead && keloGroup.position.distanceTo(_wlD.fromArray(weldArcU)) < 5;
-      if (!near) { for (let i = 0; i < 7; i++) weldArcU[(3 + i * 2) * 4 + 3] = 0; return; }
+      if (!near) { for (let i = 0; i < WELD_BARS; i++) weldArcU[(3 + i * 4) * 4 + 3] = 1e9; return; }
       keloHead.localToWorld(_wlA.set(0, 0.16, 0)); keloHead.localToWorld(_wlB.set(0, 0.34, 0)); put(0, _wlA, _wlB, 0.30);
       keloBody.localToWorld(_wlA.set(0, 0.10, 0)); keloBody.localToWorld(_wlB.set(0, 0.78, 0)); put(1, _wlA, _wlB, 0.24);
       let i = 2;
       for (const [s, e, h] of [[keloRightArm, keloRightElbow, keloRightHand], [keloLeftArm, keloLeftElbow, keloLeftHand]]) { s.getWorldPosition(_wlA); e.getWorldPosition(_wlB); put(i++, _wlA, _wlB, 0.075); h.localToWorld(_wlA.set(0, -0.03, 0)); put(i++, _wlB, _wlA, 0.07); }
-      keloBody.getWorldPosition(_wlA); _wlB.copy(keloGroup.position); put(6, _wlA, _wlB, 0.17);
     }
 
 // --- The arc itself ---------------------------------------------------------------------------------------------------
@@ -129,7 +133,7 @@ function weldArcShow(pool, tip, kind, dir, dt, over = false) {
         forgeArcLight.position.copy(pool); forgeArcLight.position.y += over ? -WELD_ARC.height * 0.4 : WELD_ARC.height;
         if (over) forgeArcLight.position.addScaledVector(_wlA, WELD_ARC.height); if (dir) forgeArcLight.position.addScaledVector(dir, WELD_ARC.ahead);
         forgeArcLight.color.setRGB(0.80, 0.89, 1.0);
-        forgeArcLight.intensity = WELD_ARC.light / ex * A.flick;
+        const I = forgeArcLight.intensity = WELD_ARC.light / ex * A.flick; weldArcU[9] = 0.80 * I; weldArcU[10] = 0.89 * I; weldArcU[11] = I;
       }
       weldArcU[0] = pool.x; weldArcU[1] = pool.y + 0.03; weldArcU[2] = pool.z; weldArcU[3] = 1;
       weldArcBody();

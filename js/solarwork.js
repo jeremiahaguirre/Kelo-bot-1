@@ -700,7 +700,8 @@ async function solarBringHome() {
         if (!(await choreStand(19.2, SOLAR_POST.z, Math.PI, 0.3))) return blocked;
         await solarShoulder(true);
         state.ridingSpeed = 0.7;
-        for (const [x, z] of [[23.4, -1.5], [23.4, -4.8], [8, -7.4], [-2.0, -7.2]]) if (!(await choreGo(x, z, 0.4))) return blocked;
+        // (past the yard's bays, not through the west one: with the pickup in it he stood before it and gave up, BUG-364)
+        for (const [x, z] of [[8, -7.4], [-2.0, -7.2]]) if (!(await choreGo(x, z, 0.4))) return blocked;
         const out = solarSpot(7.2, W.ladder);
         if (!(await choreStand(out.x, out.z, Math.PI, 0.3))) return blocked;
         await solarShoulder(false);

@@ -40,6 +40,10 @@ function onCratePadWay(x, z, pad = 0) {
 // Where the ferry pier comes to the shore (js/longterm-world.js: x 8.1 to 12.9 from z 7.95): kept free before it is built too. The bicycle stood
 // there, in the finished pier, and he could not get to it any more
 function onPierFoot(x, z, pad = 0) { return x > 7.5 - pad && x < 13.5 + pad && z > 7.3 - pad; }
+// The yard before the garage hall's doors and behind bay 1's and 2's back doors (js/workshopnorth.js GARAGE_HALL, 90, -127), and the haul way along it:
+// nothing is parked there. With the airplane on the helipad the helicopter stood before bay 1: neither the dump truck nor the low-loader got by, BUG-432
+const HALL_YARD = { x0: 62, x1: 112, z0: -166, z1: -84 };
+function onHallYard(x, z, pad = 0) { const Y = HALL_YARD; return x > Y.x0 - pad && x < Y.x1 + pad && z > Y.z0 - pad && z < Y.z1 + pad; }
 // Helicopters need room for their rotors: a helipad past the yard. Balloons launch from the meadow.
 const AIR_SLOTS = [[SITE.helipad.x, SITE.helipad.z]];   // (map 2026: the helipad's own site, js/sitedata.js SITE.helipad; it was at 38.5, -2)
 // (map 2026: the balloon field is the open west meadow, js/sitedata.js SITE.balloonField; the spots it
@@ -165,13 +169,14 @@ function overflowParkingSlot(slots, type, others) {
             if (Math.abs(dx) !== ring && Math.abs(dz) !== ring) continue;
             const x = Math.round((anchor[0] + dx * spacing) * 10) / 10;
             const z = Math.round((anchor[1] + dz * spacing) * 10) / 10;
-            if (typeof PATH_MIN_X === 'number' && (x < PATH_MIN_X + 2 || x > PATH_MAX_X - 2 || z < PATH_MIN_Z + 2 || z > PATH_MAX_Z - 2)) continue;
+            if (type && type.mode === 'air' ? !airSpotClear(x, z) : typeof PATH_MIN_X === 'number' && (x < PATH_MIN_X + 2 || x > PATH_MAX_X - 2 || z < PATH_MIN_Z + 2 || z > PATH_MAX_Z - 2)) continue;
             if (parkSpotWet(x, z, baseRot, spacing)) continue;
             if (typeof townBuildingAt === 'function' && townBuildingAt(x, z, 1.5)) continue;
             if (typeof mapLayoutCovers === 'function' && mapLayoutCovers(x, z, 1.5)) continue;
             if (typeof keloRoadAt === 'function' && ((keloRoadAt(x, z) || {}).through || (typeof onShoreWay === 'function' && onShoreWay(x, z)))) continue;
             if (onCratePadWay(x, z, 1.5)) continue;
             if (onPierFoot(x, z, 2)) continue;
+            if (onHallYard(x, z, 2)) continue;
             if (onScooterDock(x, z, 1.5)) continue;
             if (typeof onRunwayReserve === 'function' && onRunwayReserve(x, z, 1.5)) continue;
             // (and clear of the Workshop's buildings: this runs on load before their walls exist as obstacles,
@@ -183,6 +188,16 @@ function overflowParkingSlot(slots, type, others) {
         }
       }
       return [anchor[0] + spacing, anchor[1], baseRot];
+    }
+// Room for a helicopter to stand beside its pad: level, no road, nothing in the way. (The pad lies off the walking grid, and every spot by it was
+// refused: with the airplane on the pad the helicopter stood 130 u off, in the low-loader's way, BUG-432)
+function airSpotClear(x, z) {
+      const h = getAnalyticalGroundHeight(x, z), R = PAD_RADIUS;
+      for (let a = 0; a < 8; a++) for (const r of [R * 0.6, R + 0.4]) {
+        const px = x + Math.cos(a * Math.PI / 4) * r, pz = z + Math.sin(a * Math.PI / 4) * r;
+        if (Math.abs(getAnalyticalGroundHeight(px, pz) - h) > 0.35 || (typeof keloRoadAt === 'function' && keloRoadAt(px, pz))) return false;
+      }
+      return typeof worldObstacles === 'undefined' || !worldObstacles.some(o => !o.parkedMachine && !o.drawn && Math.hypot(o.x - x, o.z - z) < R + (o.hw !== undefined ? Math.hypot(o.hw, o.hd) : Math.abs(o.r || 0)));
     }
 // An overflow spot for a land vehicle (not a heavy machine, which has its own bays): room for a pickup,
 // the longest of them (7.47 by 2.8 units, facing +x, 3.95 behind its point), with 0.25 to spare, clear of
@@ -523,6 +538,9 @@ function reparkOldVehicles() {
           || (!water && type.mode !== 'air' && onPierFoot(v.x, v.z, 1.5))
           // (or the e-scooter on a dock spot it had before, or anything else left on its dock now)
           || (type.kind === 'scooter' ? SITE.scooterDock.old.some(([ox, oz]) => Math.hypot(v.x - ox, v.z - oz) < 1.2) : !water && onScooterDock(v.x, v.z, 0.3))
+          // (or a helicopter before the garage hall's doors, and the quarry's two plants where they were parked until 2026-12-23, BUG-432, 343)
+          || (type.kind === 'air' && onHallYard(v.x, v.z))
+          || (typeof QM_PARK_OLD !== 'undefined' && QM_PARK_OLD[type.kind] && Math.hypot(v.x - QM_PARK_OLD[type.kind][0], v.z - QM_PARK_OLD[type.kind][1]) < 1.2)
           || (type.mode === 'air' && BALLOON_OLD_SLOTS.some(([bx, bz]) => Math.hypot(v.x - bx, v.z - bz) < 0.5));
         const minSep = type.mode === 'air' ? PAD_RADIUS : (typeof PARK_HEAVY !== 'undefined' && PARK_HEAVY.has(type.kind) ? 3.2 : 1.8);
         const stacked = state.vehicles.slice(0, idx).some(o => Math.hypot(o.x - v.x, o.z - v.z) < minSep);

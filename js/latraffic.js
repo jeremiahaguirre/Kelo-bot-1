@@ -153,6 +153,23 @@ function laDriveAhead(d, o, p, ax, az) {
         if (gap - 2.5 <= 0.02) laDriveLimit(d, v, gap - 2.5, 0, 'car ahead');
         // (and room to stop behind it at its usual braking, should it stop as hard as a car can)
         laDriveLimit(d, d.v, along - d.len / 2 - o.len / 2 - 2.5 + vo * vo / (2 * d.spec.brakeHard), 0, 'car ahead');
+      } else laDriveAheadRound(d, o, dx, dz);
+    }
+// Going round a corner the car in front stands beside its line until it has turned itself: it looks along its curve, as for people.
+// (One waited just round the corner for somebody crossing, and the next drove into it.) Only one that is further on, by the way it heads.
+function laDriveAheadRound(d, o, dx, dz) {
+      const v = d.v, see = d.len / 2 + o.len / 2 + 4.5 + v * v / (2 * d.spec.brake);
+      if (Math.abs(dx) > see || Math.abs(dz) > see) return;
+      const Z = d.route.zones, path = d.route.path; let turning = false;
+      for (let i = 0; i < Z.length; i++) if (d.s < Z[i].s1 && d.s + see > Z[i].s0) { turning = true; break; }
+      const fx = Math.cos(o.car.rotation.y), fz = -Math.sin(o.car.rotation.y);
+      if (!turning || dx * fx + dz * fz <= 0) return;
+      for (let k = 2; k <= see; k += 1) {
+        const q = laPathAt(path, Math.min(path.len, d.s + k), laDriveTmpC), qx = q.x, qz = q.z;
+        if (Math.hypot(o.pos.x - qx, o.pos.z - qz) > 2.2) continue;
+        const r = laPathAt(path, Math.min(path.len, d.s + k + 1), laDriveTmpC), l = Math.hypot(r.x - qx, r.z - qz) || 1;
+        if (((r.x - qx) * fx + (r.z - qz) * fz) / l < 0.5) continue;
+        laDriveLimit(d, v, k - d.len / 2 - o.len / 2 - 2.5 + (o.v || 0) ** 2 / (2 * d.spec.brakeHard), 0, 'car ahead'); return;
       }
     }
 function laDriveLaneBusy(d, list, p, ax, az) {

@@ -195,6 +195,16 @@ function skinMerge(list) {
 // A colour run along v (root to tip), as a shared picture; a: how solid, 0..1, at each stop
 function skinRamp(key, stops) { const t = skinTexture('ramp-' + key, 8, 128, (g, N) => { const G = g.createLinearGradient(0, 128, 0, 0); stops.forEach(([at, c]) => G.addColorStop(at, c)); g.fillStyle = G; g.fillRect(0, 0, 8, 128); }); if (t.generateMipmaps) { t.anisotropy = 1; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; } return t; }   // (nothing fine in it: one plain read)
 // Something that glows in the colours of a picture, whatever the light
+// Fur: fine strands drawn root (below) to tip, cut out of the picture, so rows of them lie over one another with a soft edge
+const skinFur = (key, root, mid, tip) => { const map = skinTexture(key, 1024, 256, (g, N, r) => {
+  const H = 256; g.clearRect(0, 0, N, H); g.fillStyle = mid; g.globalAlpha = 0.012; g.fillRect(0, 0, N, H); g.globalAlpha = 1;   // (the holes keep the fur's colour, or its edges turn black from afar)
+  const run = g.createLinearGradient(0, H, 0, 0); run.addColorStop(0, root); run.addColorStop(0.45, mid); run.addColorStop(1, tip);
+  g.fillStyle = run; g.fillRect(0, H * 0.72, N, H * 0.28);
+  for (let i = 0; i < 900; i++) {
+    const x = r() * N, c = Math.sin(x / N * Math.PI * 2 * 23) * 9, l = H * (0.6 + 0.4 * r()) * (0.86 + 0.14 * Math.cos(x / N * Math.PI * 2 * 23)), w = 1.5 + 2.2 * r(), b = c + (r() - 0.5) * 16;
+    for (const o of [0, N, -N]) { g.fillStyle = run; g.beginPath(); g.moveTo(x + o - w, H); g.quadraticCurveTo(x + o - w * 0.8, H - l * 0.55, x + o + b, H - l); g.quadraticCurveTo(x + o + w * 0.8, H - l * 0.55, x + o + w, H); g.fill(); g.fillStyle = i % 3 ? 'rgba(60,40,20,0.10)' : 'rgba(255,250,235,0.16)'; g.fill(); }
+  }
+}); map.wrapT = THREE.ClampToEdgeWrapping; return new THREE.MeshStandardMaterial({ map, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 1 }); };   // (no root showing again past the tips)
 const skinLit = (map, extra = {}) => new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide, ...extra });
 // A tube through points (his body's or head's space)
 const skinPipe = (pts, r, mat, seg = 20, radial = 8) => keloMesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), seg, r, radial, false), mat);
@@ -325,12 +335,14 @@ function skinClothFrame(R, mesh, dt = 1 / 60) {
         C.M.copy(C.B); for (let j = 0; j < 3; j++) { const b = sides[k][j]; b.updateMatrix(); C.M.multiply(b.matrix); const e = C.M.elements, i = k * 9 + j * 3; S[i] = e[12]; S[i + 1] = e[13]; S[i + 2] = e[14]; sum += e[12] * 3.1 + e[13] * 7.7 + e[14] * 5.3; }
       }
       const now = performance.now(), blend = now - o.at < 100 && o.at ? 1 - Math.exp(-dt * 16) : 1; o.at = now;
-      const still = Math.abs(sum - o.sum) < 1e-4; if (still && (o.calm = (o.calm || 0) + 1) > 40) return; if (!still) o.calm = 0;
+      sum += R.seat || 0; const still = Math.abs(sum - o.sum) < 1e-4; if (still && (o.calm = (o.calm || 0) + 1) > 40) return; if (!still) o.calm = 0;
       o.sum = sum;
       for (let i = 0; i < 9; i++) S[18 + i] = (S[i] + S[9 + i]) / 2;
       const g = o.gap === undefined ? 0.02 : o.gap, L = R.S.leg, rT = Math.max(L.thigh[0], L.hip) + g, rS = Math.max(L.shin[0], L.shin[1], L.knee) + g + (o.legs || 0);
       const step = Math.min(1, Math.abs(R.lLeg.rotation.x - R.rLeg.rotation.x)), swing = (o.swing === undefined ? 0.12 : o.swing) * step, base = o.base, A = P.array, floor = Math.min(S[7], S[16]) - R.ankleY + 0.02;
       const legs = C.legs; skinClothLegs(C, S, rT, rS, base.subarray(w * 3), w);   // (the side a column hangs on, by its first row below the waist)
+      // on a seat what hangs behind him lies down on it, it does not go through it (his feet stand well before his hips: crouched, he has no seat under him)
+      const ahead = Math.min(S[8] - S[2], S[17] - S[11]), down = keloSmooth(0.3, 0.9, R.seat || 0) * keloSmooth(0.15, 0.35, ahead), bench = Math.min(S[1], S[10]) - L.hip - 0.02, under = i => (down && base[i * 3 + 2] < 0 ? floor + Math.max(0, bench - floor) * down : floor);
       const row = o.row || (o.row = new Float32Array(w * 3)), tie = (i, k) => { // no further from its neighbour than the cloth is wide there
         const a = i * 3, b = k * 3, c = (o.j * w + i) * 3, d = (o.j * w + k) * 3, far = 1.12 * Math.hypot(base[c] - base[d], base[c + 1] - base[d + 1], base[c + 2] - base[d + 2]), x = row[a] - row[b], y = row[a + 1] - row[b + 1], z = row[a + 2] - row[b + 2], l = Math.hypot(x, y, z);
         if (l > far) { const q = far / l; row[a] = row[b] + x * q; row[a + 1] = row[b + 1] + y * q; row[a + 2] = row[b + 2] + z * q; }
@@ -345,7 +357,7 @@ function skinClothFrame(R, mesh, dt = 1 / 60) {
             q3[0] = x; q3[1] = y; q3[2] = z; skinClothOff(legs, C.out, i, base[a], base[a + 2], q3); x = q3[0]; y = q3[1]; z = q3[2];
             const ux = x - px, uy = y - py, uz = z - pz, ul = Math.hypot(ux, uy, uz) || 1; x = px + ux / ul * len; y = py + uy / ul * len; z = pz + uz / ul * len;
           }
-          if (y < floor) y = floor;
+          const low = under(i); if (y < low) y = low;
           row[i * 3] = x; row[i * 3 + 1] = y; row[i * 3 + 2] = z;
         }
         // the columns hold each other: smoothed along the row, then the edges are kept by the middle
@@ -355,7 +367,7 @@ function skinClothFrame(R, mesh, dt = 1 / 60) {
           for (let i = 0; i < nu; i++) { const at = i * 3 + k, me = row[at]; if (i || o.closed) row[at] = me * 0.5 + (was + row[at + 3]) * 0.25; was = me; }
           if (o.closed) row[end + k] = row[k];
         }
-        for (let i = 0; i <= nu; i++) { const at = i * 3; q3[0] = row[at]; q3[1] = row[at + 1]; q3[2] = row[at + 2]; skinClothOff(legs, C.out, i, base[(j * w + i) * 3], base[(j * w + i) * 3 + 2], q3); row[at] = q3[0]; row[at + 1] = Math.max(q3[1], floor); row[at + 2] = q3[2]; }   // (smoothing drew some of them back in)
+        for (let i = 0; i <= nu; i++) { const at = i * 3; q3[0] = row[at]; q3[1] = row[at + 1]; q3[2] = row[at + 2]; skinClothOff(legs, C.out, i, base[(j * w + i) * 3], base[(j * w + i) * 3 + 2], q3); row[at] = q3[0]; row[at + 1] = Math.max(q3[1], under(i)); row[at + 2] = q3[2]; }   // (smoothing drew some of them back in)
         if (!o.closed) { for (let i = mid + 1; i <= nu; i++) tie(i, i - 1); for (let i = mid - 1; i >= 0; i--) tie(i, i + 1); }
         for (let i = 0; i < w * 3; i++) { const a = j * w * 3 + i; A[a] += (row[i] - A[a]) * blend; }
       }
@@ -690,7 +702,7 @@ const KELO_SKINS = [
     stuff(M) {
       const worlds = skinTexture('worlds', 512, 512, (g, N, r) => { // the ringed planet's bands (lower half), a blue world, a red one
         const wave = (y0, h, cols, amp) => { for (let i = 0; i < cols.length; i++) { const y = N - y0 - h * (i + 1) / cols.length, k = 1 + i % 3; g.fillStyle = cols[i]; g.beginPath(); g.moveTo(0, y - 2); for (let x = 0; x <= N; x += 8) g.lineTo(x, y + amp * Math.sin(x / N * Math.PI * 2 * k + i * 1.7)); g.lineTo(N, N - y0); g.lineTo(0, N - y0); g.fill(); } };
-        g.save(); g.beginPath(); g.rect(0, 256, N, 256); g.clip(); g.fillStyle = '#8a3fc0'; g.fillRect(0, 256, N, 256); for (const y of [...Array(15).keys()].reverse()) { g.fillStyle = ['#5a2a9c', '#9a4fd8', '#e07ad0', '#ffb07a', '#ffd9a0', '#ff8ac0', '#7a3fc8'][y % 7]; g.beginPath(); const Y = 256 + 256 * (y + 1) / 15; g.moveTo(0, 256); for (let x = 0; x <= N; x += 6) g.lineTo(x, Y + 3.4 * Math.sin(x / N * 6.283 * (2 + y % 3) + y * 1.9)); g.lineTo(N, 256); g.fill(); }
+        g.save(); g.beginPath(); g.rect(0, 256, N, 256); g.clip(); g.fillStyle = '#8a3fc0'; g.fillRect(0, 256, N, 256); for (const y of [...Array(15).keys()].reverse()) { g.fillStyle = ['#5a2a9c', '#9a4fd8', '#e07ad0', '#ffb07a', '#ffd9a0', '#ff8ac0', '#7a3fc8'][y % 7]; g.beginPath(); const Y = 256 + 256 * (y + 1) / 15; g.moveTo(0, 256); for (let x = 0; x <= N + 5; x += 6) g.lineTo(x, Y + 3.4 * Math.sin(x / N * 6.283 * (2 + y % 3) + y * 1.9)); g.lineTo(N, 256); g.fill(); }
         for (let i = 0; i < 70; i++) { g.strokeStyle = `rgba(255,255,255,${0.08 + r() * 0.2})`; g.lineWidth = 0.6 + r() * 1.4; const x = r() * N, y = 262 + r() * 244; g.beginPath(); g.moveTo(x, y); g.bezierCurveTo(x + 20, y + 3, x + 40, y - 3, x + 60 + r() * 40, y); g.stroke(); }
         g.fillStyle = '#ff5a8a'; g.beginPath(); g.ellipse(330, 420, 34, 13, 0, 0, 7); g.fill(); g.strokeStyle = '#ffe0c0'; g.lineWidth = 2; g.stroke(); g.restore();
         g.fillStyle = '#1b5fd0'; g.fillRect(0, 128, N, 128); for (let i = 0; i < 46; i++) { g.fillStyle = i % 3 ? '#3fa64a' : '#c9b060'; g.beginPath(); g.ellipse(r() * N, 142 + r() * 96, 10 + r() * 26, 5 + r() * 10, r() * 3, 0, 7); g.fill(); } for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(255,255,255,${0.35 + r() * 0.4})`; g.beginPath(); g.ellipse(r() * N, 134 + r() * 116, 16 + r() * 30, 2 + r() * 4, 0, 0, 7); g.fill(); } g.fillStyle = '#f4fbff'; g.fillRect(0, 128, N, 9); g.fillRect(0, 247, N, 9);
@@ -811,7 +823,7 @@ const KELO_SKINS = [
         shape: _shape({ kind: 'lathe', profile: skinBallHead(0.31, 0.04, 0.96), sx: 1.04, sz: 1.0 }, { ...KELO_SHAPE_CLASSIC.torso, sx: 1.24, sz: 1.05 }, { kind: 'capsule', shoulder: 0.118, upper: [0.116, 0.108], elbow: 0.088, fore: [0.1, 0.1] }, KELO_SHAPE_CLASSIC.leg, { kind: 'box', w: 0.17, h: 0.11, l: 0.28, toe: 0.06, sole: 0.04 }, { ears: 'none', antenna: false, face: { yc: 0.27, hy: 0.18, phi: 0.92 }, eyes: { y: 0.285, phi: 0.34, r: 0.058, lift: 0.02, mouthDy: 0.115, cheek: 0.8, cheekOut: 0.05 } }),
         model: true, hood: [1.24, 1.12, 1.42], under: ['dress'],
         stuff() { const plain = (c, r = 0.6, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
-          return { orange: plain(0xf26a1b, 0.62), red: plain(0xd3202a, 0.5), grey: plain(0x3c4654, 0.75), yellow: plain(0xf5c431, 0.6), fur: plain(0xcdb591, 1), lens: new THREE.MeshPhysicalMaterial({ color: 0xff8a2a, metalness: 0.5, roughness: 0.12, clearcoat: 1 }), glowglass: skinGlow(0xff8a1f, 1) }; },
+          return { orange: plain(0xf26a1b, 0.62), red: plain(0xd3202a, 0.5), grey: plain(0x3c4654, 0.75), yellow: plain(0xf5c431, 0.6), ruff: skinFur('ruff', '#a58b66', '#d2ba94', '#f8efdc'), lens: new THREE.MeshPhysicalMaterial({ color: 0xff8a2a, metalness: 0.5, roughness: 0.12, clearcoat: 1 }), glowglass: skinGlow(0xff8a1f, 1) }; },
         live: ['glowglass'],
         // the warning light turns, one flash a turn; the pack sits tight
         update(R) { const t = skinNow(), P = R.parts; if (!P) return; P.beam.rotation.y = t * 5; if (R.lamp === undefined) { R.lamp = null; R.head.traverse(o => { if (o.isMesh && o.material.userData.slot === 'glowglass') R.lamp = o.material; }); } if (R.lamp) R.lamp.color.setHex(0xff8a1f).multiplyScalar(0.55 + 0.75 * Math.pow(Math.max(0, Math.cos(t * 5)), 6)); }

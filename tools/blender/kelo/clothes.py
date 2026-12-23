@@ -15,7 +15,16 @@ def shell(prof, y0, y1, sx=1, sz=1, off=0.012, fold=0.0, seed=1, gap=None, rings
         if edge: r -= tuck
         return (sin(a) * r * sx, y, cos(a) * r * sz)
     return outward(grid(nu, nv, p, closed, M))
-def sleeve(r0, r1, y0, y1, fold=0.004, seed=1, rings=(), seg=18, rows=11, puff=0.0, **k):      # a leg or an arm of cloth on a bone, from y0 (r0) down to y1 (r1)
+def sleeve(r0, r1, y0, y1, fold=0.004, seed=1, rings=(), seg=18, rows=11, puff=0.0, top=None, **k):      # a leg or an arm of cloth on a bone, from y0 (r0) down to y1 (r1)
+    # top: the ball it turns on, grown out of the cloth in one piece (a ball set into a sleeve cut it along a ragged line)
+    if top:
+        F = folds(seed); seg = max(seg, 26); up = 8; n = rows + up + 1
+        def f(u, v):
+            j = round(v * n); a = u * 2 * PI + PI
+            if j > rows: b = (j - rows) / (up + 1) * PI / 2; return (sin(a) * top * cos(b), top * sin(b), cos(a) * top * cos(b))      # (the upper half of the ball)
+            y = y1 * (1 - max(0, j - 1) / (rows - 1)); q = 1 - smooth(0, 1, -y / (top * 0.95)); r = r1 + (r0 - r1) * (1 - y / y1); r = r + (top - r) * q + (1 - q) * (fold * F(a, y) + sum(w * math.exp(-((y - c) / b) ** 2) * (0.75 + 0.25 * sin(2 * a + c * 90)) for c, b, w in rings)) - (0.012 if j == 0 else 0)
+            return (sin(a) * r, y, cos(a) * r)
+        return outward(grid(seg, n, f, True))
     n = 12; P = [(r1 + (r0 - r1) * i / n + puff * sin(PI * i / n), y1 + (y0 - y1) * i / n) for i in range(n + 1)]
     return shell(P, y1, y0, off=0, fold=fold, seed=seed, rings=rings, seg=seg, rows=rows, **k)
 def band(P, N, w, t, closed=False, M=None):      # a flat strap through points P, lying with its back on the surface whose normals are N

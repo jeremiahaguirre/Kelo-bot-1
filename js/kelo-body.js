@@ -608,11 +608,11 @@ function buildKelo1Character3D(opts = {}) {
       // Big glowing eyes: an open oval with a sparkle, and a "^" arc for when he is happy
       const E = S.eyes, er = E.r || 0.058;
       const eyeArc = new THREE.TorusGeometry(er * 0.83, er * 0.24, 6, 16, Math.PI);
-      const sparkle = new THREE.CircleGeometry(er * 0.28, 10);
+      const sparkle = new THREE.CircleGeometry(er * 0.28, 20);
       const eyeLift = E.lift || (Hd.kind === 'box' ? 0.016 : 0.011);
       // (they lie on the round of his head: flat, they stood off it as discs, seen from the side. E.flat: a flat window or lens)
       const onHead = Hd.kind !== 'box' && !E.flat, faceLift = E.faceLift === undefined ? eyeLift : E.faceLift;
-      const round = r => (onHead ? new THREE.RingGeometry(0, r, 24, 3) : new THREE.CircleGeometry(r, 24)), eyeOval = round(er), eyeHalo = round(er * 1.45);
+      const round = r => (onHead ? new THREE.RingGeometry(0, r, 32, 3) : new THREE.CircleGeometry(r, 32)), eyeOval = round(er), eyeHalo = round(er * 1.45);
       const lay = (geo, at, lift, turn) => (onHead ? keloLayOnHead(geo.clone(), Hd.profile, HSX, HSZ, at, lift, turn) : geo);
       const makeEye = s => {
         const at = Hd.kind === 'box'
@@ -653,7 +653,7 @@ function buildKelo1Character3D(opts = {}) {
       keloCheeks = [-1, 1].map(s => {
         const cy = E.y - (E.cheekDy || 0.095), out = E.cheekOut === undefined ? 0.25 : E.cheekOut, w = 1.35 * (E.cheek || 1), h = 0.8 * (E.cheek || 1);
         const at = Hd.kind === 'box' ? { p: new THREE.Vector3(s * ((E.x || 0.11) + 0.06), cy, Hd.d / 2 + eyeLift + 0.001), n: new THREE.Vector3(0, 0, 1) } : onHead ? keloOnSurface(keloProfileR(keloRoundProfile(Hd.profile), cy), cy, s * (E.phi + out), HSX, HSZ, faceLift + 0.001) : keloOnSurface(keloProfileR(Hd.profile, cy) + 0.0034, cy, s * (E.phi + out), HSX, HSZ, 0.012);
-        const c = new THREE.Mesh(lay(new THREE.RingGeometry(0, 0.04, 20, 2), at, faceLift + 0.001, (x, y) => [x * w, y * h]), M.cheek);
+        const c = new THREE.Mesh(lay(new THREE.RingGeometry(0, 0.04, 26, 2), at, faceLift + 0.001, (x, y) => [x * w, y * h]), M.cheek);
         keloStick(c, keloHead, at.p, at.n);
         if (S.cheeks === false) c.visible = false;
         c.scale.set(w, h, 1);

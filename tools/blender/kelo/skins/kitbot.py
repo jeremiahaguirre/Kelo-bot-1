@@ -2,7 +2,7 @@
 import os, sys; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from clothes import *
 C, SX, SZ = CHEST, 1.08, 0.88; X90 = RX(PI / 2)
-trunk(C, SX, SZ, PELVIS, 'shell', 'shell', None, True, ()); put('body', 'amber', torus(0.212, 0.0135, 40, 7, 1.05, 0.82, T(0, 0.032, 0))); put('body', 'amber', torus(0.128, 0.02, 32, 8, 1.05, 0.95, T(0, 0.628, 0)))
+trunk(C, SX, SZ, PELVIS, 'shell', 'shell', None, True, ()); put('body', 'amber', torus(0.21, 0.0165, 44, 8, 1.08, 0.88, T(0, 0.058, 0))); put('body', 'amber', torus(0.128, 0.02, 32, 8, 1.05, 0.95, T(0, 0.628, 0)))
 for s in (1, -1): put('body', 'amber', tube([on(C, SX, SZ, y, s * p, 0.0)[0] for y, p in ((0.1, 0.95), (0.22, 0.86), (0.36, 0.86), (0.48, 1.0), (0.56, 1.3))], 0.0065, 6, 5))      # piping
 F = facing(*on(C, SX, SZ, 0.3, 0, 0.006)); put('body', 'shell', box(0.21, 0.2, 0.04, 0.02, 3, F)); put('body', 'amber', torus(0.074, 0.0055, 4, 5, 1.62, 1.52, F @ T(0, 0, 0.0195) @ X90 @ RY(PI / 4))); put('body', 'glass', box(0.162, 0.152, 0.012, 0.004, 1, F @ T(0, 0, 0.018)))
 for i, c in enumerate(('green', 'yellow', 'red', 'blue')): b = node('bar%d' % i, 'dress', tuple(F @ Vector((-0.054 + i * 0.036, -0.056, 0.0245)))); put(b, c, box(0.025, 0.11, 0.022, 0.003, 1, F.to_3x3().to_4x4() @ T(0, 0.055, -0.006)))

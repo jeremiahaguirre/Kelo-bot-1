@@ -20,7 +20,7 @@ shoulders(0.075, 'space', None, x0=0.17, y0=0.55, r0=0.085); put('body', 'space'
 R0 = 0.375; C = T(0, 0.33, 0); H = [(R0 * sin(PI * i / 24), 0.33 - R0 * cos(PI * i / 24)) for i in range(25)]
 put('head', 'world', world(R0, 0, C @ RX(0.12), 44, 26), 'keep'); put('head', 'glass', patch(H, 1, 1, 0.35, 0.2, 0.8, 0.02, 0.006, 0.12, 24, 16))
 def rimf(t): a = t * 2 * PI; x, y = cos(a), sin(a); k = (abs(x) ** 4 + abs(y) ** 4) ** -0.25; X, Y = x * k, y * k; X, Y = X * math.sqrt(1 - min(1, abs(Y)) ** 2 / 2), Y * math.sqrt(1 - min(1, abs(X)) ** 2 / 2); return on(H, 1, 1, 0.35 + Y * 0.205, X * 0.82 * (0.88 + 0.12 * Y), 0.007)[0]
-put('head', 'amber', tube([rimf(i / 40) for i in range(41)], 0.0125, 6, 1))
+put('head', 'amber', loop([rimf(i / 40) for i in range(40)], 0.0125, 6))
 put('head', 'gold', lathe([(0, 0.68), (0.05, 0.69), (0.035, 0.715), (0.012, 0.73), (0.01, 0.8), (0, 0.8)], 18, sub=1)); node('pole', 'head', (0, 0.83, 0)); put('pole', 'led', [facet(xf(lathe([(0, -0.085 * k), (0.017, 0), (0, 0.085 * k)], 4, sub=1), M)) for k, M in ((1, Matrix()), (1, RZ(PI / 2)), (1, X90), (0.6, RZ(PI / 4)), (0.6, RZ(-PI / 4)))])
 # the ring: a wide flat band of dust and ice
 def ringband(r0, r1, seg=72): return grid(seg, 1, lambda u, v: (sin(u * 2 * PI) * (r0 + (r1 - r0) * v), 0, cos(u * 2 * PI) * (r0 + (r1 - r0) * v)))
@@ -31,7 +31,7 @@ for l, c in zip(o.data.uv_layers.active.data, [o.data.vertices[lp.vertex_index].
 put('spiral', 'swirl', o, 'keep')
 for i, (r, s, row) in enumerate(((0.66, 0.052, 1), (0.6, 0.036, 2), (0.74, 0.03, 1))): node('moon%d' % i, 'body', (0, (0.52, 0.2, 0.86)[i], 0)); put('moon%d' % i, 'world', world(s, row, T(r, 0, 0), 16, 10), 'keep')
 # --- arms: a blue world on the right shoulder, a red one with a ring of its own on the left
-both('Arm', 'space', [ball(0.078, 20, 12), capsule(0.062, 0.05, UPPER - 0.01, -0.01, 0.006, 20)]); put('rArm', 'world', world(0.142, 1, T(0.045, 0.045, 0) @ RZ(-0.4), 30, 18), 'keep'); put('lArm', 'world', world(0.142, 2, T(-0.045, 0.045, 0) @ RZ(0.4), 30, 18), 'keep')
+both('Arm', 'space', [ball(0.078, 20, 12), capsule(0.062, 0.05, UPPER - 0.01, -0.01, 0.006, 20)]); put(node('earth', 'rArm'), 'world', world(0.142, 1, T(0.045, 0.045, 0) @ RZ(-0.4), 30, 18), 'keep'); put(node('mars', 'lArm'), 'world', world(0.142, 2, T(-0.045, 0.045, 0) @ RZ(0.4), 30, 18), 'keep')      # (parts of their own: what is put on the right arm is mirrored onto the left one, and the blue world stood inside the red one)
 both('Arm', 'gold', [torus(0.163, 0.0075, 40, 6, M=T(0.045, 0.045, 0) @ RZ(-0.75)), torus(0.054, 0.009, 22, 6, M=T(0, -0.325, 0))]); both('Arm', 'gold', [tube([T(0.045, 0.045, 0) @ RZ(-0.75) @ Vector((0, 0, s * 0.13)), T(0.045, 0.045, 0) @ RZ(-0.75) @ Vector((0, 0, s * 0.165))], 0.008, 6, 1) for s in (1, -1)])
 both('Elbow', 'gold', ball(0.054, 20, 12)); FA = [(0.047, -0.3), (0.053, -0.2), (0.063, -0.09), (0.05, -0.02)]; both('Elbow', 'space', lathe([(0, -0.302)] + FA + [(0, -0.005)], 24)); ona = lambda y, a: Vector((sin(a) * (r_at(FA, y) + 0.005), y, cos(a) * (r_at(FA, y) + 0.005)))
 both('Elbow', 'led', line([(-0.09, 0.6), (-0.14, 0.1), (-0.2, 0.7), (-0.25, 0.2)], ona)); both('Elbow', 'gold', torus(0.049, 0.01, 22, 6, M=T(0, -0.288, 0))); both('Hand', 'gold', ball(0.036, 16, 10))

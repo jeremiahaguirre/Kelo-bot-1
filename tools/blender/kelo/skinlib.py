@@ -76,6 +76,7 @@ def rounded(o, sides): o['ang'] = 100 if sides < 5 else 80 if sides < 9 else 40;
 def torus(R, r, seg=28, tube=6, sx=1, sz=1, M=None): return rounded(grid(seg, tube, lambda u, v: ((R + r * cos(v * 2 * PI)) * sin(u * 2 * PI) * sx, r * sin(v * 2 * PI), (R + r * cos(v * 2 * PI)) * cos(u * 2 * PI) * sz), True, M), tube)
 def tube(P, r, seg=8, sub=4, flat=1, M=None):      # through points; r: one radius or f(t); closed ends
     C = spline(P, sub); n = len(C) - 1; R = r if callable(r) else (lambda t: r); fr = []; up = None
+    if len(P) > 4 and (C[0] - C[-1]).length < R(0) + R(1): raise ValueError('a tube that ends where it began has a notch there: use loop()')
     for i, c in enumerate(C):
         t = (C[min(n, i + 1)] - C[max(0, i - 1)]).normalized()
         if up is None: up = Vector((1, 0, 0)) if abs(t.x) < 0.9 else Vector((0, 1, 0))
@@ -253,15 +254,36 @@ def shade(M, far=0.22, rays=20):      # contact shading: how much of the sky eac
         tree = BVHTree.FromPolygons(V, F)
         for n, o in L:
             W = world(n); a = o.data.color_attributes.new('Col', 'BYTE_COLOR', 'POINT')
+            G, hid = [], set()
             for v in o.data.vertices:
-                p, z = W @ v.co, (W.to_3x3() @ v.normal).normalized(); x = z.orthogonal().normalized(); y = z.cross(x); s = 0
-                for d in dirs:
-                    h = tree.ray_cast(p + z * 0.004, x * d.x + y * d.y + z * d.z, far)[3]
-                    if h is not None: s += (1 - h / far) * 1.0
-                g = max(0.3, 1 - 1.05 * s / rays); a.data[v.index].color = (g, g, g, 1)
+                got = []
+                for side in (1, -1) if n in cloths else (1,):      # (a cloth hangs free: the side that looks away from him counts)
+                    p, z = W @ v.co, (W.to_3x3() @ v.normal).normalized() * side; x = z.orthogonal().normalized(); y = z.cross(x); s = under = 0
+                    for d in dirs:
+                        w = x * d.x + y * d.y + z * d.z; _, m, _, h = tree.ray_cast(p + z * 0.004, w, far)
+                        if h is not None: s += (1 - h / far) * 1.0; under += m.dot(w) > 0 or h < 0.016
+                    got.append(max(0.3, 1 - 1.05 * s / rays))
+                    if under > rays * 0.6 and n not in cloths: hid.add(v.index)
+                G.append(0.62 + 0.38 * max(got) if o.get('ruff') else max(got))
+            # a corner that lies inside something set on this surface (under a button, a buckle) is dark, and on a coarse surface it blackened the whole face round it: it takes the shade of the open corners next to it
+            near, at = {}, {}
+            for v in o.data.vertices: at.setdefault(key(v.co), []).append(v.index)
+            for e in o.data.edges: i, j = e.vertices; near.setdefault(i, []).append(j); near.setdefault(j, []).append(i)
+            V = o.data.vertices; todo = [i for i in hid if any((V[i].co - V[j].co).length > 0.03 for j in near.get(i, ()))]
+            for _ in range(6):
+                new = {}
+                for i in todo:
+                    L2 = [G[j] for q in at[key(V[i].co)] for j in near.get(q, ()) if j not in hid]
+                    if L2: new[i] = sum(L2) / len(L2)
+                if not new: break
+                for i, g in new.items(): G[i] = g; hid.discard(i)
+                todo = [i for i in todo if i not in new]
+            for i, g in enumerate(G): a.data[i].color = (g, g, g, 1)
 
 def save(name, real=(), out=None, clear=()):      # clear: slots one sees through
     M, mine = {}, {p[2].name for p in puts}
+    both_sides = {n for n, *_ in puts}; twice = [n for n in both_sides if twins.get(n) in both_sides]
+    if twice: raise ValueError('%s is mirrored onto %s, which has parts of its own: give them nodes of their own' % (twice, [twins[n] for n in twice]))
     for o in [x for x in COL.objects if x.name not in mine]: bpy.data.objects.remove(o)      # (shapes only measured on)
     from far import LIT
     for n, slot, o, uv, ang in puts:
@@ -283,6 +305,7 @@ def save(name, real=(), out=None, clear=()):      # clear: slots one sees throug
     M = {k: join(v) for k, v in M.items()}
     for k, o in M.items():
         if seen[k]: o['keep'] = 1      # (feathers and flames are seen from both sides)
+        if k[1] == 'ruff': o['ruff'] = 1      # (light falls through fur: its roots are not black)
     M = bury(M, clear); shade(M)
     for (n, slot), o in M.items():      # (the big faces decide the shine at a rounded edge: a flat side stays flat right up to it)
         if n not in cloths and slot not in LIT: mod(o, 'WEIGHTED_NORMAL', weight=50, keep_sharp=True)
@@ -353,7 +376,7 @@ def capsule(rt, rb, L, y0=0, bulge=0.008, seg=22):
     return lathe(p, seg, sub=1)
 def shoulders(R=0.088, slot='shell', ring='amber', x0=0.17, y0=0.565, r0=0.1):      # a sleeve from inside the chest to round the ball of each arm
     for s in (1, -1):
-        put('body', slot, tube([(s * x0, y0, 0), (s * (SH[0] - 0.1), SH[1] - 0.01, 0), (s * (SH[0] - 0.045), SH[1], 0)], lambda t: r0 + (R * 0.93 - r0) * t, 24, 3)); put('body', 'joint', torus(R * 0.86, 0.012, 28, 6, M=T(s * (SH[0] - 0.042), SH[1], 0) @ RZ(PI / 2)))
+        put('body', slot, tube([(s * x0, y0, 0), (s * (SH[0] - 0.1), SH[1] - 0.01, 0), (s * (SH[0] - 0.045), SH[1], 0)], lambda t: r0 + (R * 0.93 - r0) * t, 24, 3)); put('body', 'joint', torus(max(R * 0.86, math.sqrt(max(0, R * R - 0.0018)) - 0.004), 0.012, 28, 6, M=T(s * (SH[0] - 0.042), SH[1], 0) @ RZ(PI / 2)))
         if ring: put('body', ring, torus(R * 0.98, 0.008, 28, 6, M=T(s * (SH[0] - 0.062), SH[1], 0) @ RZ(PI / 2)))
 def ribs(r, ys, slot='joint'): return [torus(r, r * 0.16, 22, 6, M=T(0, y, 0)) for y in ys]
 def arms(ball_r=0.088, upper=(0.07, 0.058), elbow=0.056, fore=(0.064, 0.05), slots=('shell', 'shell', 'shell'), cuff='amber', limbs=True):

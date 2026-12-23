@@ -2,6 +2,8 @@
 //   npm run build:site && node scripts/skin-sheets.cjs <siteDir> <outDir> [level] [skin ids, comma separated]
 // FLOOR=1: on a plain floor in daylight, nothing else in the picture (Jeremiah's sheets); he sits on a plain block.
 // VIEWS=front,side,...  LIGHTS=day,night,rain  SIZE=200 (a picture's width)  COLS=10  PNG=1 (to compare two builds: scripts/skin-same.py)
+// PORT=8123: stays open and takes one JSON order a request, so a rebuilt skin is on a picture in seconds:
+//   curl -s localhost:8123 -d '{"ids":["twirl"],"cams":"name:stand:0.4:0.1:head:0.3:2","lights":"day","out":"<dir>","fresh":true}'   (fresh: read their files again from assets/)
 // The game is loaded and running, then its frame loop is held still; his poses are the game's own
 // (scripts/skin-poses.json, made by `node tests/skin-fit.js --poses`), put on a figure of every skin on open ground south of the town (SPOT=x,z). Drawn by the game's own renderer
 // and scene (without the bloom pass).
@@ -13,6 +15,7 @@ const SPOT = (process.env.SPOT || '-2.75,27.65').split(',').map(Number), SIZE = 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const srv = await serve(path.resolve(SITE_DIR));
+  const models = path.join(__dirname, '..', 'assets', 'models', 'kelo', 'skins');
   const { browser, page, errors } = await boot(srv, { level: LEVEL, nodraw: true, width: SIZE, height: Math.round(SIZE * 1.3), settle: 1500, seed: 7 });
   const info = await page.evaluate(async ([at, poses]) => {
     decideNextAction = async () => {};
@@ -34,11 +37,11 @@ const SPOT = (process.env.SPOT || '-2.75,27.65').split(',').map(Number), SIZE = 
     S.at = at; keloGroup.visible = false;
     return KELO_SKINS.map(s => s.id);
   }, [{ x: SPOT[0], z: SPOT[1] }, JSON.parse(fs.readFileSync(path.join(__dirname, 'skin-poses.json'), 'utf8'))]);
-  const ids = IDS ? IDS.split(',') : info;
   const V = { shoulder: ['stand', 0.45, 0.12, 'shoulder'], shoulderup: ['up', 0.45, 0.05, 'shoulder'], run: ['run', 1.1, 0.08], front: ['stand', 0.0, 0.06], angle: ['stand', 0.6, 0.12], side: ['stand', 1.571, 0.06], back: ['stand', 3.14, 0.1], face: ['stand', 0.3, 0.05, 'head'], hands: ['stand', 0.5, 0.2, 'hand'], walk: ['walk', 1.1, 0.08], walkfront: ['walk', 0.3, 0.08], sitfront: ['sit', 0.25, 0.15], sit: ['sit', 0.8, 0.1], reach: ['reach', 0.5, 0.05], crouch: ['crouch', 0.8, 0.1], kneel: ['kneel', 0.9, 0.1], up: ['up', 0.4, 0.05], sitback: ['sit', 2.6, 0.2], feet: ['stand', 0.6, 0.35, 'feet'], far: ['stand', 0.4, 0.15, 'far'] };
+  const shoot = async (ids, CAMS, LIGHTS, out, COLS) => {
   // CAMS=name:pose:yaw:height angle:joint:dy:distance,...  any close camera, in place of VIEWS (joint: a bone of his, as head, pack, body, rHand; dy above it)
-  const cams = list('CAMS', '').map(c => c.split(':')); for (const [n, pose, yaw, elev, joint, dy, d] of cams) V[n] = [pose, Number(yaw), Number(elev), [joint, Number(dy), Number(d)]];
-  for (const light of ['day', 'night', 'rain'].filter(l => list('LIGHTS', 'day').includes(l))) for (const view of cams.length ? cams.map(c => c[0]) : list('VIEWS', 'angle,side,back,face,walk,sit,reach,up,crouch')) {
+  const cams = CAMS.split(',').filter(Boolean).map(c => c.split(':')); for (const [n, pose, yaw, elev, joint, dy, d] of cams) V[n] = [pose, Number(yaw), Number(elev), [joint, Number(dy), Number(d)]];
+  for (const light of ['day', 'night', 'rain'].filter(l => LIGHTS.split(',').includes(l))) for (const view of cams.length ? cams.map(c => c[0]) : list('VIEWS', 'angle,side,back,face,walk,sit,reach,up,crouch')) {
     const t = Date.now();
     const url = await page.evaluate(async ({ light, view, v, ids, COLS, SIZE, PNG, FLOOR }) => {
       const S = window.__S, [pose, yaw, elev, zoom] = v, P = S.poses[pose], W = SIZE, H = Math.round(SIZE * 1.3);
@@ -61,7 +64,7 @@ S.turn = Math.atan2(sunLight.position.x - sunLight.target.position.x, sunLight.p
         S.block = new THREE.Mesh(new THREE.BoxGeometry(0.46, 1, 0.46), new THREE.MeshStandardMaterial({ color: 0xd8d6cf, roughness: 0.9 })); S.block.castShadow = true;
         for (const m of [S.floor, S.block]) { m.receiveShadow = true; scene.add(m); }
       }
-      const cv = document.createElement('canvas'), rows = Math.ceil(ids.length / COLS); cv.width = COLS * W; cv.height = rows * (H + 16);
+      const cv = document.createElement('canvas'), rows = Math.ceil(ids.length / COLS); COLS = Math.min(COLS, ids.length); cv.width = COLS * W; cv.height = rows * (H + 16);
       const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = '#111'; g.font = '12px sans-serif';
       renderer.shadowMap.enabled = true; window.__nodraw = false;
       const errs = [];
@@ -74,7 +77,7 @@ S.turn = Math.atan2(sunLight.position.x - sunLight.target.position.x, sunLight.p
         f.group.updateMatrixWorld(true);
         if (FLOOR) { S.block.visible = pose === 'sit'; const h = dy + 0.93; S.block.scale.y = h; S.block.rotation.y = turn; S.block.position.set(at.x - Math.sin(turn) * 0.12, gy + h / 2, at.z - Math.cos(turn) * 0.12); }
         const c = new THREE.Vector3(at.x, gy + 1.32, at.z); let d = 7.6;
-        if (Array.isArray(zoom)) { R[zoom[0]].getWorldPosition(c); c.y += zoom[1]; d = zoom[2]; } else if (zoom === 'head') { R.head.getWorldPosition(c); c.y += 0.32; d = 3.0; } else if (zoom === 'hand') { R.rHand.getWorldPosition(c); d = 1.5; } else if (zoom === 'feet') { c.y = gy + 0.25; d = 2.2; } else if (zoom === 'shoulder') { R.rArm.getWorldPosition(c); d = 2.3; } else if (zoom === 'far') d = 26;
+        if (Array.isArray(zoom)) { (R[zoom[0]] && R[zoom[0]].getWorldPosition ? R[zoom[0]] : R.parts[zoom[0]]).getWorldPosition(c); c.y += zoom[1]; d = zoom[2]; } else if (zoom === 'head') { R.head.getWorldPosition(c); c.y += 0.32; d = 3.0; } else if (zoom === 'hand') { R.rHand.getWorldPosition(c); d = 1.5; } else if (zoom === 'feet') { c.y = gy + 0.25; d = 2.2; } else if (zoom === 'shoulder') { R.rArm.getWorldPosition(c); d = 2.3; } else if (zoom === 'far') d = 26;
         else if (pose !== 'stand') c.y = gy + 1.2 + P.dy * 0.6;
         camera.fov = 26; camera.aspect = W / H; camera.near = 0.05; camera.updateProjectionMatrix();
         camera.position.set(c.x + Math.sin(yaw + turn) * Math.cos(elev) * d, c.y + Math.sin(elev) * d, c.z + Math.cos(yaw + turn) * Math.cos(elev) * d); camera.lookAt(c); camera.updateMatrixWorld(true);
@@ -85,9 +88,23 @@ S.turn = Math.atan2(sunLight.position.x - sunLight.target.position.x, sunLight.p
       window.__nodraw = true;
       return { url: PNG ? cv.toDataURL('image/png') : cv.toDataURL('image/jpeg', 0.86), errs, light: [renderer.toneMappingExposure, scene.environmentIntensity, sunLight.intensity, sunLight.position.y - (sunLight.target ? sunLight.target.position.y : 0), scene.environment && scene.environment.uuid.slice(0, 4)].map(v => typeof v === 'number' ? +v.toFixed(3) : v) };
     }, { light, view, v: V[view], ids, COLS, SIZE, PNG: Boolean(process.env.PNG), FLOOR: Boolean(process.env.FLOOR) });
-    fs.writeFileSync(path.join(OUT, `${light}-${view}.${process.env.PNG ? 'png' : 'jpg'}`), Buffer.from(url.url.split(',')[1], 'base64'));
+    fs.writeFileSync(path.join(out, `${light}-${view}.${process.env.PNG ? 'png' : 'jpg'}`), Buffer.from(url.url.split(',')[1], 'base64'));
     console.log(light, view, ((Date.now() - t) / 1000).toFixed(0) + ' s', 'light ' + url.light.join(' '), url.errs.join(' | '));
   }
+  };
+  const port = Number(process.env.PORT || 0);
+  if (port) {
+    let turn = Promise.resolve(); for (const q of ['SIGTERM', 'SIGINT']) process.on(q, () => { browser.close().finally(() => process.exit(0)); });
+    require('http').createServer((rq, res) => { let b = ''; rq.on('data', d => { b += d; }); rq.on('end', () => { turn = turn.then(async () => {
+      try {
+        const o = JSON.parse(b), out = o.out || OUT, ids = o.ids || info; fs.mkdirSync(out, { recursive: true });
+        if (o.fresh) { for (const id of ids) fs.copyFileSync(path.join(models, id + '.glb'), path.join(path.resolve(SITE_DIR), 'assets', 'models', 'kelo', 'skins', id + '.glb')); await page.evaluate(async ids => { for (const id of ids) { keloSkinFiles.delete(id); delete window.__S.figs[id]; if (!await loadKeloSkinFile(id)) throw new Error('no file for ' + id); } }, ids); }
+        await shoot(ids, o.cams || '', o.lights || 'day', out, o.cols || Math.min(COLS, ids.length)); res.end('ok, page errors ' + errors.length + '\n');
+      } catch (e) { res.end('failed ' + (e.message || e) + '\n'); }
+    }); }); }).listen(port, '127.0.0.1', () => console.log('open on', port));
+    return;
+  }
+  await shoot(IDS ? IDS.split(',') : info, process.env.CAMS || '', process.env.LIGHTS || 'day', OUT, COLS);
   console.log('page errors', errors.length, errors.slice(0, 3).join(' | '));
   await browser.close(); srv.close();
 })().catch(e => { console.error(e); process.exit(1); });

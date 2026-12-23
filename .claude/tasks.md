@@ -411,7 +411,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-314 (Play check #2, live too) A round glow on the NetNode's window panel at any hour. Machine looks #5.
 - [ ] BUG-315 (CURED on trial/eightythird 7f007319; Play check #2, main not checked) On the phone a two-line title lies over the walking stick, the place in the card is cut off. Play check #2.
 - [ ] BUG-316 (CURED on trial/eightythird 7f007319; Play check #2, main not checked) Titles that make no sense, e.g. "Experiment with the plan for an expert on analyst (journal)". Play check #2.
-- [ ] BUG-317 (also the dump truck INTO the garage hall: only 5 to 6 u between the hall's front and the rail bridge, too little to turn: a layout decision; mixers cross the end of the railway bed by the plants, no crossing there; Driving #32, live too) With LA unlocked these find no end on either build: hauling the excavator from (104.7,-110) (no room to load beside the bridge), towing in, mixer to (20,-30), grader to (20,-140). Driving #32, after the update.
+- [ ] BUG-317 (IN PART 1 since Jeremiah 2026-12-23 "Wait for the back doors": one back door, on bay 2, Driving #36) (also the dump truck INTO the garage hall: only 5 to 6 u between the hall's front and the rail bridge, too little to turn: a layout decision; mixers cross the end of the railway bed by the plants, no crossing there; Driving #32, live too) With LA unlocked these find no end on either build: hauling the excavator from (104.7,-110) (no room to load beside the bridge), towing in, mixer to (20,-30), grader to (20,-140). Driving #32, after the update.
 - [ ] BUG-318 (CURED on trial/eightythird 47e3d2b0; trial 83 only, BLOCKS the update) On foot with LA unlocked, from the rail bridge's east ramp (200,-96) over the deck to (90,-94): main 17 s, trial 11b092ad 57 s and not reached. Solid world #6.
 - [ ] BUG-319 (CURED on trial/eightythird d23980db; the hook was the hanging plate) Follow view at the weld table: a rack post stands before his arms and is not faded; the parked jib crane's hook brushes him at studio x 3.44, z 0.35 (WELD_CRANE_PARK). Workshop work #27, after the clip.
 - [ ] BUG-320 (CURED on fix/factory-line4 fd16cc14, not live; Electronics floor #10, fix/factory-line3 and 4 only) The board moves 2.5 m in one frame as he leaves the line. Electronics floor #10.
@@ -465,7 +465,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-368 (Play check #5; BLOCKS part 1, main has it right) Winter: "cannot reach the shovel"; he stands at (-8.3,-10.1), drawn solid cells at (-8.4 to -8.6, -10.4 to -10.6).
 - [ ] BUG-369 (Machine looks #10, live too, cured on fix/machine-looks6) The LOM printer's paper block was drawn a metre wide while he broke it up, he stood in it; the annealer's and furnace's readings hung on two rods from the ceiling.
 - [ ] BUG-370 (Play check #5, main) "cannot reach the snow blower", one run; Solid world #10 reached it 10 of 10 times: not reproduced.
-- [ ] BUG-371 (Play check #4, live too) Harvest gives up after 25 to 37 s: "reaching the header", at (380,-90).
+- [x] BUG-371 (the CHECK's fault: combine put in the grain truck's bay; harvest is done on the trial in 1136 s) Harvest gives up after 25 to 37 s: "reaching the header", at (380,-90).
 - [ ] BUG-372 (Play check #5; cured on the trial, 83f5c2b0) The big builds' haul: he gave up when the next pallet's place was in the picture.
 - [ ] BUG-373 (Play check #4, live too) Plant and till: the field gets done, then "returning the implement" fails at (335,-137): crosswise at the tool's place, he leaves and is wedged between the tools and the ditch (js/farm.js farmAtCoupling).
 - [ ] BUG-374 (Farm #10; trial only, cured there, 0b8ab916) The farm's shut gate was not opened, vehicles pushed at it or went through the wire.
@@ -475,7 +475,26 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-378 (Driving #36; trial only, cured there, 73e6eb32) The bulldozer didn't come home: the second try for a turn came only when the first had failed within 12 ms.
 - [ ] BUG-379 (Solid world #10; trial only, cured there, 9c2e1ef7) At the west farm he stood in the cattle hauler's way at the gate he had opened. Still: the rig 28.5 s in lane and fence at the farm's OLD mountain place (main 186.9 s).
 - [ ] BUG-380 (Play check #4, live too) A farm tool set down crosswise jumps into its place (trial 4.4 u and 91 degrees, main 9.5 u and 83).
-- [ ] BUG-381 (Play check #6; trial only, BLOCKS part 1) The snowmobile sticks 1.3 u out of its yard bay (30.8,-5.4); main rides to (-170,-165) in 35 s.
+- [ ] BUG-381 (Play check #6; trial only, cured there, 5d8fd40b) The snowmobile sticks 1.3 u out of its yard bay (30.8,-5.4); main rides to (-170,-165) in 35 s.
+- [ ] BUG-382 (Play check #5; trial only, cured there, 27fc3ba8) Boat trips never landed: the oars' rings counted as solid, boats planned too short (js/vehicles.js). Home in 56 to 113 s (main 29.5).
+- [ ] BUG-383 (Items #4) Unplugging the e-scooter, right hand 38 cm off for 119 frames, once; cause not found.
+- [ ] BUG-384 (Items #4) Winching the rowboat, left hand 21.5 cm off for 11 frames (cf277860 in part 2 may cure it).
+- [ ] BUG-385 (Items #4) A glass bowl and a PolyJet print appear on the Storehouse belt, not from his hands.
+- [ ] BUG-386 (Items #4) The weather station's front panel 33.4 m from his hand. Electronics #17.
+- [ ] BUG-387 (Performance #9; trial only, BLOCKS part 1) LA on High is dearer than main while he stands after arriving: +10.6/+7.4 % with the js/homeaway.js cure, single runs swing 10 %; walking 12 to 14 % cheaper. Being decided by 3+3 runs in turns.
+- [ ] BUG-388 (Play check #6; trial only, cured there, 16e50a7e) A new farm's survey stakes held the bulldozer; now a machine lays them flat (js/farmland.js), with its implement's width too (a9980ed8).
+- [x] BUG-389 struck (Play check #5): the check had put the truck in a spot no game does.
+- [ ] BUG-390 (Play check #5, Airplane #10; trial only, cured there, 0878af13) His airplane did not get out of the hangar: it was taken for twice its size (js/vehicleglb.js); cylinder cart, trestles, bollard out of its way.
+- [ ] BUG-391 (Play check #5, live too) Paving with his own asphalt gives up: main at (54,-33), the trial at (-46,-2).
+- [ ] BUG-392 (Small bugs #3, live too; cured on fix/small-bugs3) The garden basket is never bitten into.
+- [ ] BUG-393 (Small bugs #3, live too; cured on fix/small-bugs3) The cafe order is said, and the crumb falls, after 6 s.
+- [ ] BUG-394 (Small bugs #3, live too; cured on fix/small-bugs3) "a okanagan".
+- [ ] BUG-395 (Small bugs, live too) The time tree chopping takes (was called 363 on fix/small-bugs2).
+- [ ] BUG-396 (Electronics #17, live too) The freight elevator's landing gates: top rail 1.22 m and signs across the opening, his head and every machine go through. Part 2, Electronics #17.
+- [ ] BUG-397 (Farm #11, live too; cured on fix/farm-work5) After a reload the combine's header is taken for a second combine.
+- [x] BUG-398 closed: a new farm's lane at the WEST site fails, but no player can choose that site, and farms there move to the meadow on loading (7 old saves checked).
+- [ ] BUG-399 (Faster start #2; trial only since 431e4922, BLOCKS part 1) The follow camera has not settled at the first picture: 4.4 to 8.7 m off, it glides, roofs come on 0.5 to 0.8 s late in 4 of 6 starts.
+- [ ] BUG-400 (Farm #11; cured on fix/farm-work5, 30144777) The plough gives up on the middle field, nose to the dryer's propane tank. Whether main ploughs it is being played: if so it goes into part 1.
 - [ ] BUG-234 [seen, Skins B #1, on fix/skins and fix/skins-b only] skinlib bury() leaves a fully buried object in the file ("o.017"), and keloSkinPutOn then throws (js/kelo-model.js:348). Owner: Skins #5. CURED on fix/skins with a test (Skins #5).
 
 **On branches, not on main (fix before their merge)**

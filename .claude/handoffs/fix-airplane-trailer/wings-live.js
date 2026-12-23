@@ -1,9 +1,10 @@
 // OUT=<dir> node .claude/handoffs/fix-airplane-north/live.cjs .claude/handoffs/fix-airplane-trailer/wings-live.js 8961 : a wing off by the crane, then on again; pictures
 const wait = ms => new Promise(r => setTimeout(r, ms)), log = [], shots = {}, t0 = performance.now();
+const drawWorld = renderWorld; renderWorld = () => {};   // (only the pictures are drawn: his clock runs a tenth of a second a frame at most)
 readyToOperate = () => true; decideNextAction = async () => {}; checkSnowStuck = () => {}; scheduleReturnHome = () => {};
-buildWorkshop3D();
+pilotTrained = () => true; state.knowHow = Object.assign(state.knowHow || {}, { airplane: { at: 1 } }); buildWorkshop3D();
 const bom = bomFromTemplate('ultralight'); bom.subs.forEach(s => { s.built = true; (s.steps || []).forEach(q => { q.done = true; }); });
-const p = { id: 'plane-live', bom, status: 'complete', progress: {}, fuelGal: 10, createdAt: 1 }; (state.buildProjects = state.buildProjects || []).push(p); siteFor(p); finishBuild(p.id);
+const p = { id: 'plane-live', bom, status: 'complete', progress: {}, fuelGal: 10, createdAt: 1 }; (state.buildProjects = state.buildProjects || []).push(p); siteFor(p); for (let i = 0; i < 150 && !keloIsFree(); i++) await wait(200); for (let i = 0; i < 40 && !planeTripV(); i++) { log.push(String(finishBuild(p.id))); await wait(500); }
 const v = planeTripV(); renderVehicles3D(); for (let i = 0; i < 100 && !(planeRoot(v) && planeRoot(v).userData.glbModel); i++) { renderVehicles3D(); await wait(100); }
 for (let i = 0; i < 100 && !keloIsFree(); i++) await wait(200);
 const root = planeRoot(v); log.push(['plane', v.x, v.z, +(v.rotY || 0).toFixed(2), root && root.userData.glbModel, 'free', keloIsFree()]);

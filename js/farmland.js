@@ -617,6 +617,8 @@ function farmCrossesFence(a, b) {
       if (!(state.farm.land.fenced > 0.99)) return false;
       return farmInSite(a.x, a.z, -0.5) !== farmInSite(b.x, b.z, -0.5) && !(farmGateOpen() && (farmNearGate(a.x, a.z) || farmNearGate(b.x, b.z)));
     }
+// One of them in the farm and the other out of it, with its fence all round: the way between them goes through the gate, open or shut
+function farmFenceBetween(a, b) { return Boolean(farmSite()) && state.farm.land.fenced >= 1 && farmInSite(a.x, a.z, 0) !== farmInSite(b.x, b.z, 0); }
 // Is this point on the farm side of the lane (the farm, or past the north yard's grid on the lane)?
 function farmPathRegion(p) {
       const S = farmSite();

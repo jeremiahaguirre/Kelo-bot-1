@@ -188,8 +188,13 @@ function farmRoadWay(from, to, home = false) {
       const S = farmSite(), L = S && S.id !== 'west' && farmLanePoints()[0];
       // (and home again: lined up with the gate first. The grader came at it from beside, against its post)
       if (L && home && farmInSite(from.x, from.z) && to.x < L[0] - 1) return [farmWorld(from.x < farmWorld(14, 0).x ? 22 : 14, FARM_GATE_DM), { x: L[0] - 12, z: L[1] }];
-      if (!L || typeof pathOffGrid !== 'function' || to.x < L[0] - 1 || from.x > PATH_MAX_X + 20 || !(from.z < L[1] - 60 || pathOffGrid(from))) return [];
-      return [{ x: PATH_MAX_X - 8, z: L[1] }, { x: L[0], z: L[1] }];
+      if (!L || typeof pathOffGrid !== 'function' || to.x < L[0] - 1) return [];
+      // (to where he stops to open the gate, not nearer: at the lane's own end the dump truck stood too close to back away from it, the gate stayed
+      // shut and the lane was never finished. Then straight through before he turns off to where he is going; from beside the gate, on to the lane first)
+      const stop = farmGateStop('out', true, false), inside = farmGateStop('in', true, true), through = to.x > inside.x ? [inside] : [];
+      if (from.x > PATH_MAX_X + 20) return !farmInSite(from.x, from.z) && farmInSite(to.x, to.z) && from.x > stop.x + 3 ? [stop, ...through] : [];
+      if (!(from.z < L[1] - 60 || pathOffGrid(from))) return [];
+      return [{ x: PATH_MAX_X - 8, z: L[1] }, stop, ...through];
     }
 async function farmDrive(v, target, speedK = 1, ms = 300000, straight = false) {   // (straight: a place on such a way itself)
       if (!(await farmBoard(v))) return false;

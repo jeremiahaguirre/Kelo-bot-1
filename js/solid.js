@@ -18,6 +18,8 @@ const SOLID_AIR = /sky|cloud|water|sea|surf|snow|rain|gull|fog|stars|moon|smoke|
 // Painted on a surface, not a thing: a soft shadow under a house or a tree, a mark, a pool of light. (The dark patch round his house lies flat
 // 0.67 over the ground beside it: it kept him off his own wall, and he could not reach the brush for the solar panel, BUG-334)
 function solidPaint(m) { return m.blending === THREE.MultiplyBlending || Boolean(m.transparent && m.depthWrite === false && m.polygonOffset); }
+// Mist, smoke, steam, foam, flame, spray, dust: see-through, leaving no depth, and either lit by nothing or a ball. (No glass in the game is either)
+function solidMist(m, g) { return Boolean(m.transparent && m.depthWrite === false && (m.isMeshBasicMaterial || /^Sphere/.test(g.type))); }
 const SOLID_PASS = [
   [/grass|tuft|meadow|flower|fern|reed|wheat|barley|canola|crop|underbrush|clover/i, 'soft plants bend aside'],
   [/^(outerLands|farLands|farmGround|choreGround|terrain|siteGround|northPatch|footprints|tracks?|road|streets?|paths?)\b/i, 'the ground itself'],
@@ -38,7 +40,7 @@ function solidThing(o) {
 function solidThingLook(o) {
       if (!o.isMesh || o.isSkinnedMesh || o.isBatchedMesh || !o.geometry || !o.geometry.attributes || !o.geometry.attributes.position) return false;
       const m = Array.isArray(o.material) ? o.material[0] : o.material;
-      if (!m || m.visible === false || m.blending === THREE.AdditiveBlending || solidPaint(m) || m.side === THREE.BackSide || SOLID_AIR.test(o.name || '')) return false;
+      if (!m || m.visible === false || m.blending === THREE.AdditiveBlending || solidPaint(m) || solidMist(m, o.geometry) || m.side === THREE.BackSide || SOLID_AIR.test(o.name || '')) return false;
       if (m.userData && (m.userData.seasonal || m.userData.solidPass)) return false;   // (a tree's crown: twigs and needles give way, its trunk does not)
       if (o.userData.gravity !== undefined && o.userData.life !== undefined) return false;   // (drops and splinters in the air)
       if (/^(grass|flowers)$/.test(o.userData.fx || '')) return false;   // (the tufts and wild flowers round the camera have no name: they bent for nobody, and he went round them)

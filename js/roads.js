@@ -141,7 +141,7 @@ const KELO_ROADS = [
   { id: 'pass_road', name: 'Pass Road', kind: 'paved', w: 10.4, through: true, pts: [[66, -32], [63.5, -44], [62, -62], [62, -106]] },
   { id: 'yard_street', name: 'Yard Street', kind: 'paved', w: 10.4, through: true, pts: [[18, -106], [106, -106]] },
   { id: 'hangar_lane', name: 'Hangar Lane', kind: 'paved', w: 10.4, through: true, pts: [[68, -106], [68, -150]] },
-  { id: 'north_apron', name: 'North Apron', kind: 'paved', w: 10.4, through: true, pts: [[50, -150], [84, -150]] },
+  { id: 'north_apron', name: 'North Apron', kind: 'paved', w: 10.4, through: true, pts: [[50, -150], [94, -150]] },   // (to behind the garage hall's bay 2: the big trucks line up there for its back door)
   // Heavy machines (js/machinepark.js, js/driving.js): a lane from the Machine Park's west bays along the
   // south edge of the runway field's keep-off to the North Apron, and gravel turning pads where a
   // real-size machine had no room to turn: Yard Street's west end and two beside the Pass Road

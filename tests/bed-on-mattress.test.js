@@ -4,7 +4,7 @@
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const { createGameContext, runInCtx, loadScript } = require('./harness');
 const ctx = createGameContext(['js/sitedata.js', 'js/agent.js'], { THREE: require('../node_modules/three'), location: { protocol: 'https:', href: 'https://localhost/', hostname: 'localhost', pathname: '/', search: '' } });
-['js/kelo-body.js', 'js/kelo-clips.js'].forEach(f => loadScript(ctx, f));
+['js/kelo-body.js', 'js/skins.js', 'js/animations.js', 'js/kelo-clips.js'].forEach(f => loadScript(ctx, f));
 // (root and tilt: 1 where the clip began, 0 where it ends; in bed lies low, out of it the other way round)
 const hips = (name, t) => JSON.parse(runInCtx(ctx, `(() => { const v = new Float32Array(KELO_CLIP_N), m = new Uint8Array(KELO_CLIP_N), at = c => (m[KELO_CLIP_IDX[c]] ? v[KELO_CLIP_IDX[c]] : 0); keloClipSample(KELO_CLIPS.${name}, ${t}, false, v, m);
   const up = '${name}' === 'lieDown' ? at('tilt') : 1 - at('tilt'), in_ = '${name}' === 'lieDown' ? 1 - at('root') : at('root'); return JSON.stringify(0.84 * in_ + KELO_LEG_Y * Math.sin(up * Math.PI / 2) + at('lift')); })()`));

@@ -6,8 +6,8 @@
 // wheel is turned. That is worked out on the graphics card from the wheel's own place, so it costs the game nothing;
 // the hub stays exactly where it was (heights, driving and collisions are unchanged).
 const VEHICLE_SURFACES = [
-  [/^tyre/, 'rubber'], [/^(belt|track_rubber|bedliner|grip_black|oar_grip|rubber)$/, 'rubber'], [/^(seat_cloth|seat_web)$/, 'canvas'], [/^(seat|seat_passenger|saddle|armpad|seat_pad)$/, 'vinyl'], [/^leather_rim$/, 'leather'],
-  [/^wicker\w*$/, 'wicker'], [/^tarp$/, 'canvas'], [/^(fabric_\w+|load_tape)$/, 'nylon'], [/^cable$/, 'steel'], [/^(floor_slats|floorboards|gunwale_wood|thwart|oar_wood|paddle_wood)$/, 'oak'],
+  [/^tyre/, 'rubber'], [/^(belt|track_rubber|bedliner|grip_black|oar_grip|rubber|hose_blue|mat_black)$/, 'rubber'], [/^(seat_cloth|seat_web)$/, 'canvas'], [/^(seat|seat_passenger|saddle|armpad|seat_pad)$/, 'vinyl'], [/^leather_rim$/, 'leather'],
+  [/^wicker\w*$/, 'wicker'], [/^brass$/, 'brass'], [/^tarp$/, 'canvas'], [/^(fabric_\w+|load_tape)$/, 'nylon'], [/^cable$/, 'steel'], [/^(floor_slats|floorboards|gunwale_wood|thwart|oar_wood|paddle_wood)$/, 'oak'],
   [/^(alu|rim|hub)$/, 'aluminium'], [/^(steel|exhaust_steel|track|wear_steel|auger_steel|drum_steel|oarlock_steel|chain|screen_mesh|deck_tread)$/, 'steel'], [/^(iron|cast_iron|chassis_dark|frame_dark)$/, 'castiron'],
   [/^(paint_\w+|frame_teal|hull_\w+|stripe\w*|rim_cream|rim_grey|rim_yellow|chute_grey|drum_white|drum_stripe|anthracite|water_tank|console_grey|knob_\w+|lever_\w+|plate|hazard_black|shock_yellow)$/, 'paint'], [/^(black|trim_black|door_trim|boot|dark|button|interior|gunwale_vinyl|coaming|deck_orange|floor|paddle_blade|paddle_shaft)$/, 'plastic']
 ];

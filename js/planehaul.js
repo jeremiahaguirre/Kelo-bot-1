@@ -10,7 +10,7 @@
 // a quarter circle onto the lane (the body is loaded there: 'line'), and straight on back into the bay ('bay'). Forwards it goes the same way.
 const PLANE_YARD = {
   ws: { park: [42.5, 22.9], front: 1, line: 6, bay: -16 },         // (front: which way along x the parked trailer looks; line, bay: z of its middle)
-  north: { park: [36.4, -166], front: -1, line: -156, bay: -129.8 }
+  north: { park: [36.4, -168], front: -1, line: -156, bay: -129.8 }
 };
 const PLANE_HAUL = { turn: 10, start: -6.3, on: PLANE_TRAILER.at, wheels: [0.55, -3.485], hook: [0.80, 0.365, 0], back: 1.96, speed: 1.1, winch: 0.16 };
 const planeHaulNow = { hook: null, deck: null, key: '', m: null, ways: {}, climb: 0 };
@@ -25,25 +25,31 @@ function planeTSpot(x, z) { const p = planeT(x, 0, z); return { x: p.x, z: p.z }
 // --- The way in a yard: [{ s, x, z, b, tx, tz, th }] the trailer's middle and turn, the pickup's place and heading (state.botRotY), every 0.1 units
 function planeYardWay(H) {
       if (planeHaulNow.ways[H]) return planeHaulNow.ways[H];
-      const Y = PLANE_YARD[H], h = PLANE_HALLS[H], X = h.lane(), R = PLANE_HAUL.turn, L = PLANE_TRAILER.tongue * 1.6, out = [], d = 0.1;
-      const s1 = Math.abs(Y.park[0] - X) - R, s2 = s1 + R * Math.PI / 2, zc = Y.park[1] - h.out * R, s3 = s2 + Math.abs(zc - Y.line), s4 = s2 + Math.abs(zc - Y.bay);
-      let th = null;
-      for (let i = 0; i <= Math.round(s4 / d); i++) {
-        const s = Math.min(s4, i * d), k = Math.max(0, Math.min(1, (s - s1) / (s2 - s1))) * Math.PI / 2;
-        // (its front looks along x at first, out of the hangar at the end)
-        const fx = Y.front * Math.cos(k), fz = h.out * Math.sin(k);
-        const x = s <= s1 ? Y.park[0] - Y.front * s : X + Y.front * R * (1 - Math.sin(k)), z = s <= s1 ? Y.park[1] : s <= s2 ? zc + h.out * R * Math.cos(k) : zc - h.out * (s - s2);
-        const bx = x + fx * L, bz = z + fz * L, w = Math.atan2(fx, fz);
-        if (th === null) th = w;
-        else {   // the ball drags the pickup's back end along: its rear axle rolls, it does not slide
-          const q = out[out.length - 1], vx = bx - q.bx, vz = bz - q.bz; th -= (vx * Math.cos(th) - vz * Math.sin(th)) / PLANE_HAUL.back;
-        }
-        out.push({ s, x, z, b: Math.atan2(-fz, fx), bx, bz, th });
-      }
-      return (planeHaulNow.ways[H] = { pts: out, park: 0, line: s3, bay: s4 });
+      const Y = PLANE_YARD[H]; return (planeHaulNow.ways[H] = planeWayFrom(H, { x: Y.park[0], z: Y.park[1], b: Y.front > 0 ? 0 : Math.PI }, null));
     }
-function planeYardAt(H, s) {
-      const P = planeYardWay(H).pts, f = Math.max(0, Math.min(P.length - 1, s / 0.1)), i = Math.min(P.length - 2, Math.floor(f)), k = f - i, a = P[i], c = P[i + 1], mix = (p, q) => p + (q - p) * k, turn = (p, q) => p + Math.atan2(Math.sin(q - p), Math.cos(q - p)) * k;
+// From any place it was towed to: straight back to where its line meets the lane, round a quarter circle or so there, and into the bay. null: no room for that
+function planeWayFrom(H, from, th) {
+      const Y = PLANE_YARD[H], out = PLANE_HALLS[H].out, X = PLANE_HALLS[H].lane(), L = PLANE_TRAILER.tongue * 1.6, d = 0.1, dx = -Math.cos(from.b), dz = Math.sin(from.b), far = (X - from.x) / dx;
+      if (!(far > 0) || Math.abs(dx) < 0.3) return null;
+      const C = { x: X, z: from.z + dz * far }, turn = Math.acos(Math.max(-1, Math.min(1, -dz * out))), tan = Math.tan(turn / 2), R = Math.min(PLANE_HAUL.turn, (far - 0.05) / tan); if (R < 7.5) return null;
+      const s1 = far - R * tan, s2 = s1 + R * turn, zc = C.z - out * R * tan, s3 = s2 + (zc - Y.line) * out, s4 = s2 + (zc - Y.bay) * out, P = [];
+      const p1 = { x: from.x + dx * s1, z: from.z + dz * s1 }, a0 = Math.atan2(dz, dx), w = Math.atan2(Math.sin(Math.atan2(-out, 0) - a0), Math.cos(Math.atan2(-out, 0) - a0)), sg = Math.sign(w);
+      for (let i = 0; i <= Math.round(s4 / d); i++) {
+        const s = Math.min(s4, i * d); let x, z, a;
+        if (s <= s1) { x = from.x + dx * s; z = from.z + dz * s; a = a0; }
+        else if (s <= s2) { a = a0 + sg * (s - s1) / R; x = p1.x + sg * R * (Math.sin(a) - Math.sin(a0)); z = p1.z - sg * R * (Math.cos(a) - Math.cos(a0)); }
+        else { x = X; z = zc - out * (s - s2); a = Math.atan2(-out, 0); }
+        const fx = -Math.cos(a), fz = -Math.sin(a), bx = x + fx * L, bz = z + fz * L;   // (its front looks away from where it goes)
+        if (th === null) th = Math.atan2(fx, fz);
+        else if (P.length) {   // the ball drags the pickup's back end along: its rear axle rolls, it does not slide
+          const q = P[P.length - 1], vx = bx - q.bx, vz = bz - q.bz; th -= (vx * Math.cos(th) - vz * Math.sin(th)) / PLANE_HAUL.back;
+        }
+        P.push({ s, x, z, b: Math.atan2(-fz, fx), bx, bz, th });
+      }
+      return { pts: P, park: 0, line: s3, bay: s4 };
+    }
+function planeYardAt(H, s, W = planeYardWay(H)) {
+      const P = W.pts, f = Math.max(0, Math.min(P.length - 1, s / 0.1)), i = Math.min(P.length - 2, Math.floor(f)), k = f - i, a = P[i], c = P[i + 1], mix = (p, q) => p + (q - p) * k, turn = (p, q) => p + Math.atan2(Math.sin(q - p), Math.cos(q - p)) * k;
       const b = turn(a.b, c.b), th = turn(a.th, c.th), L = PLANE_TRAILER.tongue * 1.6, x = mix(a.x, c.x), z = mix(a.z, c.z), bx = x + Math.cos(b) * L, bz = z - Math.sin(b) * L, hx = tripHitchX(planeTow());
       return { x, z, b, th, tx: bx - Math.sin(th) * hx, tz: bz - Math.cos(th) * hx };
     }
@@ -52,6 +58,11 @@ function planeYardS(H) {
       const T = planeTrailer(); if (!T) return null;
       let best = null, d = 1.2; for (const p of planeYardWay(H).pts) { const e = Math.hypot(p.x - T.v.x, p.z - T.v.z) + 2 * Math.abs(Math.atan2(Math.sin((T.v.rotY || 0) - p.b), Math.cos((T.v.rotY || 0) - p.b))); if (e < d) { d = e; best = p.s; } }
       return best;
+    }
+// Brought near by road but not onto that way: the way back from there
+function planeYardJoin(H) {
+      const T = planeTrailer(), tow = planeTow(), b = T.v.rotY || 0, h = state.riding === tow.id ? state.botRotY : (tow.rotY || 0) + Math.PI / 2, Y = PLANE_YARD[H]; if (Math.hypot(T.v.x - Y.park[0], T.v.z - Y.park[1]) > 32) return null;
+      return planeWayFrom(H, { x: T.v.x, z: T.v.z, b }, b + Math.PI / 2 + Math.atan2(Math.sin(h - b - Math.PI / 2), Math.cos(h - b - Math.PI / 2)));
     }
 function planeTrailerHall() { const T = planeTrailer(); return T && T.v.z < -80 ? 'north' : 'ws'; }
 
@@ -164,7 +175,7 @@ async function planeTailTie(on) {
 // Both straps over a wing in its racks
 async function planeWingTie(n, on) {
       const how = planeHow(), s = n === 'L' ? -1 : 1;
-      for (const [i, x] of [[1, 2.15], [2, -2.05]]) {
+      for (const [i, x] of [[1, 2.02], [2, -1.12]]) {
         const key = `wing_${n}${i}`; if (Boolean(how.straps[key]) === on) continue;
         if (!(await planeDeckUp(n, x))) return false;
         await planeTWork(x, s * 1.02, () => planeT(PLANE_TRAILER.posts[i - 1] + 0.10, 1.50, s * 0.74), 1900, on ? 'Strap over the wing, down to the rack. Snug.' : 'Wing strap off.'); how.straps[key] = on; planeSaved({});
@@ -205,10 +216,11 @@ async function planeHook(on) {
 // The winch pulls the body up the ramp onto the deck (up), or lets it down
 async function planeWinch(up) {
       const t = planeTripNow(), v = planeTripV(), T = planeTrailer(), a = t.body === 'trailer' ? t.bodyX : PLANE_HAUL.start, b = up ? PLANE_HAUL.on : PLANE_HAUL.start;
-      if (!(await planeStepTo(planeTSpot(3.82, -0.85)))) return false;
+      // (on whichever side of the tongue the pickup leaves room)
+      let s = -1; if (!(await planeStepTo(planeTSpot(3.82, -0.85)))) { s = 1; if (!(await planeStepTo(planeTSpot(3.82, 0.85)))) return false; }
       tripStateNow().loads[T.v.id] = v.id; t.body = 'trailer'; t.bodyX = a;
       const L = Math.abs(b - a);
-      const ok = await planeTWork(3.82, -0.85, () => planeT(3.50, 1.08, -0.62), L / PLANE_HAUL.winch * 1000, up ? 'Winch in, slowly. Up the ramp she comes.' : 'Winch out, slowly. Down she rolls.', false, k => { t.bodyX = a + (b - a) * planeEase(k); });
+      const ok = await planeTWork(3.82, s * 0.85, () => planeT(3.50, 1.08, s * 0.62), L / PLANE_HAUL.winch * 1000, up ? 'Winch in, slowly. Up the ramp she comes.' : 'Winch out, slowly. Down she rolls.', false, k => { t.bodyX = a + (b - a) * planeEase(k); });
       if (!ok) return false;
       if (!up) { planeHaulFrame(); const p = planeTSpot(b, 0); delete tripStateNow().loads[T.v.id]; Object.assign(v, { x: p.x, z: p.z, rotY: T.v.rotY || 0 }); t.body = planeTrailerHall(); delete t.bodyX; }
       delete vsShapes[v.id]; planeSaved({}); return true;
@@ -232,8 +244,10 @@ async function planeHitched() {
       planeHow().jack = 0; planeSaved({}); return true;
     }
 // Along the yard's way to s: the trailer on its line, the pickup where the ball takes it. False: something stands in the way for good
-async function planeYardGo(H, s1, say) {
-      const T = planeTrailer(), tow = planeTow(), s0 = planeYardS(H); if (s0 === null) return false;
+async function planeYardGo(H, to, say) {
+      const T = planeTrailer(), tow = planeTow(); let W = planeYardWay(H), s0 = planeYardS(H);
+      if (s0 === null) { if (!(W = to === 'park' ? null : planeYardJoin(H))) return false; s0 = 0; }
+      const s1 = W[to];
       if (Math.abs(s1 - s0) < 0.15) return true;
       if (!(await planeHitched()) || !(await tripBoard(tow, 'Moving the airplane trailer'))) return false;
       planeSay(s1 > s0 ? 'Backing the airplane trailer up' : 'Pulling the airplane trailer out', say);
@@ -241,10 +255,10 @@ async function planeYardGo(H, s1, say) {
       const V = PLANE_HAUL.speed, len = Math.abs(s1 - s0), ms = (len / V + 1.2) * 1000, dir = Math.sign(s1 - s0);
       // (eased in and out over 1.2 s; from where it really stands onto its line within the first two units)
       const go = m => { const q = m / 1000, e = 1.2, full = len / V + e; if (q >= full) return len; return q < e ? V * q * q / (2 * e) : q > full - e ? len - V * (full - q) ** 2 / (2 * e) : V * (q - e / 2); };
-      const w0 = planeYardAt(H, s0), off = { x: T.v.x - w0.x, z: T.v.z - w0.z, b: Math.atan2(Math.sin((T.v.rotY || 0) - w0.b), Math.cos((T.v.rotY || 0) - w0.b)), h: Math.atan2(Math.sin(state.botRotY - w0.th), Math.cos(state.botRotY - w0.th)) };
+      const w0 = planeYardAt(H, s0, W), off = { x: T.v.x - w0.x, z: T.v.z - w0.z, b: Math.atan2(Math.sin((T.v.rotY || 0) - w0.b), Math.cos((T.v.rotY || 0) - w0.b)), h: Math.atan2(Math.sin(state.botRotY - w0.th), Math.cos(state.botRotY - w0.th)) };
       const L = PLANE_TRAILER.tongue * 1.6, hx = tripHitchX(tow);
       const pose = m => {
-        const g = go(m), w = planeYardAt(H, s0 + dir * g), k = Math.max(0, 1 - g / Math.min(3, len)), e = k * k * (3 - 2 * k), x = w.x + off.x * e, z = w.z + off.z * e, b = w.b + off.b * e, th = w.th + off.h * e;
+        const g = go(m), w = planeYardAt(H, s0 + dir * g, W), k = Math.max(0, 1 - g / Math.min(3, len)), e = k * k * (3 - 2 * k), x = w.x + off.x * e, z = w.z + off.z * e, b = w.b + off.b * e, th = w.th + off.h * e;
         return { b, th, tr: { x, z }, x: x + Math.cos(b) * L - Math.sin(th) * hx, z: z - Math.sin(b) * L - Math.cos(th) * hx, rotY: th - Math.PI / 2 };
       };
       const ran = vsClock(tow, pose); let ok = true;
@@ -266,8 +280,14 @@ async function planeOut() {
 async function planeRoad(H) {
       const tow = planeTow(), Y = PLANE_YARD[H], L = PLANE_TRAILER.tongue * 1.6, hx = tripHitchX(tow); if (!(await planeHitched())) return false;
       planeSay('Towing his airplane', H === 'north' ? 'Over the pass to the north yard, wide in the bends. Under the bridge there is room: the wings are off.' : 'Home over the pass, wide in the bends.');
-      const x = Y.park[0] + Y.front * (L - hx), h = Y.front * Math.PI / 2;
-      return rigTow(tow, [0, 2, 4, 6].flatMap((d, i) => [14, 10, 7].map((run, j) => ({ x: x + Y.front * d, z: Y.park[1], h, run, cost: i * 2 + j * 3 }))), 'Towing his airplane over the pass');
+      // (leg by leg, so that each bend is one planned curve for the long trailer: on the road's own middle it cut the corner by the plant)
+      const up = H === 'north', runs = (list, x, z, h) => list.flatMap((run, j) => [0, 1, -1].map(d => ({ x: x + d, z, h, run, cost: j * 3 + Math.abs(d) }))), here = () => ({ x: state.riding === tow.id ? state.botPos.x : tow.x, z: state.riding === tow.id ? state.botPos.z : tow.z });
+      const legs = up ? [[66, -14, Math.PI, [26, 20, 14]], [68, -136, Math.PI, [12, 8]]] : [[68, -134, 0, [14, 10]], [62.2, -84, 0, [12, 8, 5]], [66, -20, 0, [12, 8]]];
+      for (const [lx, lz, lh, run] of legs) { const past = up ? here().z < lz + 4 : here().z > lz - 4; if (!past && !(await rigTow(tow, runs(run, lx, lz, lh), 'Towing his airplane over the pass'))) return false; }
+// (the end: crosswise in front of the lane with the trailer nearly straight behind; at the Workshop on Workshop Road, looking east, from a round over the shore)
+      const ends = up ? [0, 2, 4, 6].flatMap((d, i) => [25, 21, 17].map((run, j) => ({ x: 36.4 - L + hx - d, z: -168, h: -Math.PI / 2, run, cost: i * 2 + j * 3 })))
+        : [58, 61, 55].flatMap((x, i) => [7.6, 8.6, 6.6].flatMap((z, k) => [18, 14, 11].map((run, j) => ({ x, z, h: Math.PI / 2, run, cost: i * 2 + k + j * 3 }))));
+      return rigTow(tow, ends, 'Towing his airplane over the pass');
     }
 
 // --- A wing from its stand into the trailer's racks, or back, by the crane of the hangar it is in
@@ -284,7 +304,7 @@ async function planeWingRack(H, n, toTrailer) {
       const way = planeWingShift(H, n, toTrailer), side = n === 'L' ? 'left' : 'right'; planeSay(toTrailer ? `Lifting the ${side} wing onto the trailer` : `Lifting the ${side} wing off the trailer`, `Hook over the ${side} wing.`, '🏗️');
       if (!planeCraneReaches(rig, way) || !(await planeHookTo(rig, way[0].p))) { state.speechBubble = 'The crane does not reach that far. The trailer has to stand better.'; return false; }
       if (toTrailer) { const g = planeStand(H, n), by = (x, z) => { const p = g.localToWorld(new THREE.Vector3(x * 1.6, 0, z * 1.6)); return { x: p.x, z: p.z }; }; await planeWorkAt(by(0, s * 0.95), () => g.localToWorld(new THREE.Vector3(0, 1.3 * 1.6, s * 0.10 * 1.6)), 2000, 'Slings round the wing and up to the hook.'); }
-      else await planeTWork(0.1, s * 1.55, () => planeT(0.1, 1.35, s * 0.85), 2000, 'Slings round the wing and up to the hook.');
+      else { if (!(await planeDeckUp(n, 0.1))) return false; await planeTWork(0.1, s * 1.02, () => planeT(0.1, 1.55, s * 0.76), 2000, 'Slings round the wing and up to the hook.'); await planeDeckDown(n, 0.1); }
       planeCrane.wing = n; let done = false;
       try {
         await planeStepTo(planeTSpot(-4.6, s * 2.9)); state.speechBubble = toTrailer ? 'Up, over, and down into its rack. Gently.' : 'Up, over, and down onto its stand.'; renderAllUI();
@@ -305,12 +325,12 @@ function planeSite(H) {
     }
 function planeBodyHall() { const t = planeTripNow(), v = planeTripV(); if (t.body === 'trailer') return 'trailer'; return v && v.z < -80 ? 'north' : 'ws'; }
 function planeHaulStep(to) {
-      const t = planeTripNow(), at = planeBodyHall(), W = ['L', 'R'], how = planeHow(), w = n => t.wings[n], H = planeTrailerHall(), way = planeYardWay(H), s = planeYardS(H), v = planeTripV();
-      const on = p => s !== null && Math.abs(s - way[p]) < 0.6, step = (key, run) => ({ key, run }), go = (p, say) => step('yard-' + p, async () => (await planeYardGo(H, way[p], say)) && planeOut());
+      const t = planeTripNow(), at = planeBodyHall(), W = ['L', 'R'], how = planeHow(), w = n => t.wings[n], H = planeTrailerHall(), way = planeYardWay(H), s = planeYardS(H), v = planeTripV(), near = s !== null || Boolean(planeYardJoin(H));
+      const on = p => s !== null && Math.abs(s - way[p]) < 0.6, step = (key, run) => ({ key, run }), go = (p, say) => step('yard-' + p, async () => (await planeYardGo(H, p, say)) && planeOut());
       const crane = async f => { const ok = await f(); await planeReturnCrane(); return ok; };
       if (at === to) {
         const off = W.filter(n => w(n) !== 'on');
-        if (tripStateNow().hitch && tripStateNow().hitch.trailer === planeTrailer().v.id && H === to && !on('park')) return step('park', async () => (await planeYardGo(H, way.park, 'Trailer out of the way, back to its place.')) && planeOut());
+        if (tripStateNow().hitch && tripStateNow().hitch.trailer === planeTrailer().v.id && H === to && !on('park')) return step('park', async () => (await planeYardGo(H, 'park', 'Trailer out of the way, back to its place.')) && planeOut());
         if (planeHow().jack === 0 && on('park')) return step('unhitch', async () => { await planeOut(); await planeTWork(4.4, -0.70, () => planeT(4.42, 0.93, -0.05), 1600, 'Jockey wheel down, coupler off the ball.', false, k => { how.jack = k; }); how.jack = 1; tripUnhitch(); planeSaved({}); return true; });
         if (Math.hypot(v.x - planeSite(to).x, v.z - planeSite(to).z) > 0.4) return step('push-in', async () => { const S = planeSite(to); return (await pushPlane(v, { x: S.x, z: S.z }, 'Pushing his airplane back into the hangar', [planeTrailer().v.id])) !== false; });
         if (off.length) return step('wing-on-' + off[0], () => crane(async () => { for (const n of off) if (!(await planeWingFit(to, n))) return false; return true; }));
@@ -321,8 +341,8 @@ function planeHaulStep(to) {
         const off = W.filter(n => w(n) === 'on');
         if (off.length) return step('wing-off-' + off[0], () => crane(async () => { for (const n of off) if (!(await planeWingOff(at, n))) return false; return true; }));
         if (H !== at) return step('fetch-trailer', () => planeRoad(at));
-        if (s === null) return step('trailer-to-yard', () => planeRoad(at));
-        if (!on('line')) return step('yard-line', async () => (await planeLaneFree(at)) && (await planeYardGo(H, way.line, 'Back... back... round onto the hangar\'s lane.')) && planeOut());
+        if (!near) return step('trailer-to-yard', () => planeRoad(at));
+        if (!on('line')) return step('yard-line', async () => (await planeLaneFree(at)) && (await planeYardGo(H, 'line', 'Back... back... round onto the hangar\'s lane.')) && planeOut());
         if (!how.ramp) return step('ramp-down', () => planeRamp(1));
         const p = planeTSpot(PLANE_HAUL.start, 0);
         if (Math.hypot(v.x - p.x, v.z - p.z) > 0.12) return step('push-out', async () => (await pushPlane(v, p, 'Pushing his airplane out of the hangar', [planeTrailer().v.id])) !== false);
@@ -345,12 +365,12 @@ function planeHaulStep(to) {
           return step('wing-load-' + stands[0], () => crane(async () => { for (const n of stands) if (!(await planeWingRack(H, n, true))) return false; return true; }));
         }
         for (const n of W) if (!how.straps[`wing_${n}1`] || !how.straps[`wing_${n}2`]) return step('wing-tie-' + n, () => planeWingTie(n, true));
-        if (s !== null && !on('park')) return step('pull-out', () => planeYardGo(H, way.park, 'Out of the hangar and round, nice and wide.'));
+        if (s !== null && !on('park')) return step('pull-out', () => planeYardGo(H, 'park', 'Out of the hangar and round, nice and wide.'));
         return step('road', () => planeRoad(to));
       }
       if (trail.length) {
-        if (s === null) return step('road', () => planeRoad(to));
-        if (!on('bay')) return step('back-in', async () => (await planeLaneFree(to)) && (await planeYardGo(H, way.bay, 'Round, and back into the hangar, under the crane.')) && planeOut());
+        if (!near) return step('road', () => planeRoad(to));
+        if (!on('bay')) return step('back-in', async () => (await planeLaneFree(to)) && (await planeYardGo(H, 'bay', 'Round, and back into the hangar, under the crane.')) && planeOut());
         return step('wing-unload-' + trail[0], () => crane(async () => { for (const n of trail) if (!(await planeWingRack(H, n, false))) return false; return true; }));
       }
       if (!on('line')) return go('line', 'Out of the hangar again, to let her down.');

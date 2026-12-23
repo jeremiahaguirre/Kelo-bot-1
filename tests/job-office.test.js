@@ -8,15 +8,16 @@ async function shift(index, interruption = '') {
   const { run, ctx } = loadBundle();
   Object.assign(ctx, { index, interruption, LA_BUILDERS: [] });
   run(fs.readFileSync(require.resolve('../js/ladowntown.js'), 'utf8'));
+  run(require('./la-seat.js'));
   return JSON.parse(await run(`(async () => {
-    const office = { desks: [{ x: 1, z: 2, chairZ: 3, seatH: 1 }] };
+    const office = { desks: [{ x: 1, z: 2, chairZ: 3, side: [[2, 4], [2, 3]], seatH: 1 }] };
     const life = {}, pay = [];
     let elapsed = 0, walks = 0, room;
     Object.assign(globalThis, {
       laLifeNow: {}, laGoTo: async () => interruption !== 'blocked', laShowRoomOf: (_, on) => room = on,
       laShopToLocal: (_, x, z) => ({x,z}), laWalkLocal: async () => walks++,
       LA_CURB: 0, LA_ORIGIN: {x:0,z:0}, laFace: () => {}, laShopYaw: () => 0,
-      laWait: async ms => {
+      laTween: async () => {}, laWait: async ms => {
         if (!pay.length) elapsed += ms;
         if (interruption) laLifeNow[interruption] = true;
       },

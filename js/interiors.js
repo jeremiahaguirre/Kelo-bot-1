@@ -1057,7 +1057,7 @@ if (interiorBaseWait) {
       }
       if (v && v.leaving) await Promise.race([v.done, tripPause(20000)]);
       // (his mail run used to give up after 15 s on the way; he finishes the walk and goes in)
-      const ms = key === 'post_office' ? Math.max(timeoutMs, 45000) : timeoutMs, until = Date.now() + ms;
+      const least = key === 'post_office' ? Math.max(timeoutMs, 45000) : timeoutMs, ms = typeof keloWalkTime === 'function' ? keloWalkTime(state.targetPos, least) : least, until = Date.now() + ms;
       await interiorBaseWait(ms);
       // (arriving counts at the edge of the pin; he goes in once he is at the door)
       while (!(v = interiorEnsureVisit(key)) && Date.now() < until && interiorKeyForTarget(state.targetPos) === key) await tripPause(250);

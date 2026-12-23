@@ -82,7 +82,7 @@
   },
   "control": {
    "what": "work: at the operator's panel, facing it",
-   "x": 3.15,
+   "x": 2.9,
    "y": 0.0,
    "z": -14.62
   },
@@ -130,7 +130,7 @@
   },
   "panel": {
    "what": "hands: the buttons of the operator's panel",
-   "x": 3.15,
+   "x": 2.9,
    "y": 1.1,
    "z": -14.135
   },
@@ -267,7 +267,7 @@
    "piece": "panel_solid",
    "round": false,
    "w": 0.62,
-   "x": 3.15,
+   "x": 2.9,
    "y0": 0.0,
    "y1": 1.402,
    "z": -13.999

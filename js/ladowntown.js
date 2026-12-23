@@ -1317,11 +1317,11 @@ async function laParkVisit(W) {
       laFace(Math.PI / 2);
       indoorTrip.pos.y = 0.45 + 0.2 - 0.3;
       indoorTrip.pose = () => keloAction('sitGround');
-      state.moodTitle = 'Listening to the busker in the park';
-      state.speechBubble = 'A busker is playing. I could sit here all afternoon.';
+      state.moodTitle = 'Sitting in Oceanfront Park';
+      state.speechBubble = 'Grass, sea air and nobody in a hurry. I could sit here all afternoon.';
       await laWait(7000);
       if (typeof laJobFill === 'function') await laJobFill('la.park', t0, async k => {
-        state.speechBubble = ['Another song.', 'Clapping along.', 'The sun on the terraces.', ''][k % 4];
+        state.speechBubble = ['The palms are moving in the wind.', 'I can hear the city from here.', 'The sun on the terraces.', ''][k % 4];
         await laWait(6000 + Math.random() * 5000);
       });
       indoorTrip.pose = null;

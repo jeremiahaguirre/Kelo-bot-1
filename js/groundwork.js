@@ -41,7 +41,7 @@ const GROUND_JOBS = {
     learned: 'Dig a hole about twice as wide as the roots, set the seed or sapling in at the right depth, firm the soil back around it, and water it in well.',
     tools: [
       { re: /shovel|spade|trowel/i, ask: 'A garden trowel', why: 'to dig the planting hole' },
-      { re: /watering can|garden hose|\bhose\b/i, ask: 'A watering can', why: 'to water the new planting in' }
+      { re: /watering can|(garden|water(ing)?) hose|^(an? )?hose$/i, ask: 'A watering can', why: 'to water the new planting in' }
     ],
     materials: []
   }

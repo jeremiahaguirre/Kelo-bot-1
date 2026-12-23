@@ -2,7 +2,7 @@
 //   node scripts/start-probe.cjs <name=siteDir>[,<name=siteDir>...] [rounds] [high|balanced|fast]
 //   AFTER=3 seconds watched after the showing (30 for the longest frame)   WARM=1 a second start in the same browser (files and code cached)
 //   FILES=1 every script's own top level (marks put between the bundle's files)   SIZE=390x844 a phone's window   SAVE=file.json localStorage of an old save
-//   GL=1 the GL calls the page stands still in   STEPS=1 the slowest DOMContentLoaded handlers and timers   NODRAW=1 GL draws skipped   LIGHT=1 empty shaders as well: the game's own work, little scatter   PROF=file.cpuprofile up to the showing   OUT=file.json
+//   NET=20 a line of so many Mbit a second, PING=40 ms   GL=1 the GL calls the page stands still in   STEPS=1 the slowest DOMContentLoaded handlers and timers   NODRAW=1 GL draws skipped   LIGHT=1 empty shaders as well: the game's own work, little scatter   PROF=file.cpuprofile up to the showing   OUT=file.json
 const fs = require('fs'), path = require('path'), http = require('http'), zlib = require('zlib'), { chromium } = require('playwright');
 const SITES = process.argv[2].split(',').map(s => { const [name, dir] = s.split('='); return { name, dir: path.resolve(dir) }; });
 const ROUNDS = Number(process.argv[3] || 5), LEVEL = process.argv[4] || 'high', E = process.env, AFTER = Number(E.AFTER || 3);
@@ -64,6 +64,7 @@ function inPage(o) {
 async function start(ctx, base, site, kind) {
   const page = await ctx.newPage(); let errors = 0; page.on('pageerror', e => { errors++; if (E.SAY) console.log(String(e)); });
   let cdp = null;
+  if (E.NET) { const c = await ctx.newCDPSession(page), b = Number(E.NET) * 125000; await c.send('Network.enable'); await c.send('Network.emulateNetworkConditions', { offline: false, latency: Number(E.PING || 40), downloadThroughput: b, uploadThroughput: b / 4 }); }
   if (E.PROF) { cdp = await ctx.newCDPSession(page); await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 500 }); await cdp.send('Profiler.start'); }
   await page.goto(base + '/index.html', { waitUntil: 'commit' });
   await page.waitForFunction(() => window.__s && window.__s.shown, null, { timeout: 40000, polling: 200 }).catch(async e => {
@@ -101,6 +102,7 @@ const med = a => { const s = a.filter(Number.isFinite).sort((x, y) => x - y); re
     const R = all.filter(r => r.site === s.name && r.kind === kind); if (!R.length) continue;
     console.log([s.name + ' ' + kind, ...Object.values(COLS).map(f => Math.round(med(R.map(f))))].join(' | ') + `   shown: ${R.map(r => Math.round(r.shown)).join(' ')}  errors ${R.reduce((a, r) => a + r.errors, 0)}`);
   }
+  if (AFTER >= 20) for (const r of all) { const f = r.frames.filter(x => x[0] >= r.shown); console.log(`${r.site} ${r.kind}: after the showing, longest frames ms (s after it): ` + f.slice().sort((a, b) => b[1] - a[1]).slice(0, 8).map(x => `${Math.round(x[1])} (${((x[0] - r.shown) / 1000).toFixed(1)})`).join(', ') + `; over 50 ms: ${f.length}, over 100: ${f.filter(x => x[1] > 100).length}`); }
   const table = (key, title, min) => { const names = new Map(); all.forEach(r => { const sum = {}; r[key].forEach(([n, d]) => { sum[n] = (sum[n] || 0) + d; }); for (const n in sum) { if (!names.has(n)) names.set(n, {}); (names.get(n)[r.site + ' ' + r.kind] ||= []).push(sum[n]); } });
     const cols = [...new Set(all.map(r => r.site + ' ' + r.kind))], rows = [...names].map(([n, v]) => [n, ...cols.map(c => Math.round(med(v[c] || [0])))]).filter(r => Math.max(...r.slice(1)) >= min).sort((a, b) => Math.max(...b.slice(1)) - Math.max(...a.slice(1)));
     console.log(title + ': ' + cols.join(' | ')); rows.slice(0, 32).forEach(r => console.log('  ' + r.slice(1).join(' | ') + '  ' + r[0])); };

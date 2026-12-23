@@ -1480,7 +1480,9 @@ laOnReady(() => setTimeout(() => {
       } catch (e) {}
       try {
         const res = laState().resume;
-        if (laUnlocked() && res && res.at && Date.now() - res.at < 2 * 3600 * 1000) {
+        // (LA's code came in because he is setting off right now: that note is this trip's own. Taken for an old one, he went to
+        // LA a second time the moment he was home)
+        if (res && laTrip.busy) { /* on his way */ } else if (laUnlocked() && res && res.at && Date.now() - res.at < 2 * 3600 * 1000) {
           // (once, when he is next free: he is often busy already by the time LA's code is in. The note goes as the trip
           // starts, or when it is too old, so that no later reload sends him off again)
           const forget = () => { const L = laState(); if (L.resume && L.resume.at === res.at) { L.resume = null; savePersistentBrainState(); } };

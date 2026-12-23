@@ -110,3 +110,18 @@ describe('BUG-221: a world thrown away is let go of', () => {
     assert.deepEqual([go(ctx, 'still'), go(ctx, 'sight.la'), go(ctx, 'sight.rooms'), go(ctx, 'sight.open.length'), go(ctx, 'sight.on')], [true, null, null, 0, false]);
   });
 });
+
+describe('the round for shaders looks once at what is finished (js/shaderwarm.js shaderWarmWalk)', () => {
+  it('a new, a changed and a thrown-away material are found, a finished one costs one look', () => {
+    const run = game();
+    run(`var P = new Map(), asked = 0; renderer.properties.get = o => { asked++; let p = P.get(o); if (!p) P.set(o, p = {}); return p; };
+      var a = box(), b = box(); a.layers.chunk = b.layers.chunk = 1; scene.add(a, b); var ready = m => P.set(m, { currentProgram: {}, uniforms: {} });
+      var t = 1e6, walk = () => { shaderWarm.queue.length = 0; shaderWarm.queued = new WeakSet(); t += 1e4; do shaderWarmWalk(t); while (shaderWarm.stack.length); return shaderWarm.queue.length; };`);
+    assert.equal(run('walk()'), 2, 'both are new');
+    run('ready(a.material); ready(b.material); walk(); asked = 0;');
+    assert.deepEqual([run('walk()'), run('asked')], [0, 0], 'finished: nothing asked of the renderer');
+    run('a.material = new THREE.MeshStandardMaterial();'); assert.equal(run('walk()'), 1, 'another material');
+    run('ready(a.material); walk(); a.material.needsUpdate = true; P.delete(a.material);'); assert.equal(run('walk()'), 1, 'the same one changed');
+    run('ready(a.material); walk(); a.material.dispose(); P.delete(a.material);'); assert.equal(run('walk()'), 1, 'thrown away and used again');
+  });
+});

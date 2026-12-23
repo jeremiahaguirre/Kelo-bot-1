@@ -763,18 +763,30 @@ function manStart(s, goal, me, opts, to, next = null) {
       if (roll) s = roll.to;
       if (roll && manFailedHere(s, goal)) { drvNote('manoeuvre-skip'); return false; }
       const begin = traj => { Object.assign(manState, { traj, i: 0, s: 0, v: 0, pause: 0, goal: to, rider: state.riding }); return true; };
-      const share = {}, loop = manLoop(s, goal, me, share);
-      if (loop && !roll) return begin(loop);
-      // (found at once, from where it will stand: it rolls out to there first. Begun at once it jumped there, 2.3 u, BUG-212)
-      if (loop) {
-        const wait = [{ x: s.x, z: s.z, h: s.h, rev: false }];
-        return begin(Object.assign(wait, { roll, from: s, goal, next: null, ready: { done: true, traj: loop }, pending: { step: () => wait.ready } }));
+      const share = {}, search = () => (opts.aims ? rigCornerJob(s, opts.aims, me, opts) : manPlanJob(s, goal, me, opts, share));
+      // (still rolling: the loop in the next frame, what the search needs in the one after, then the search. All of it in the frame that
+      // had looked for the way as well was one frame of 97 to 111 ms in the middle of the mixer's drive)
+      if (roll) {
+        let looked = false, job = null;
+        const hold = [{ x: s.x, z: s.z, h: s.h, rev: false }];
+        hold.pending = { step: ms => {
+          // (found at once, from where it will stand: it rolls out to there first. Begun at once it jumped there, 2.3 u, BUG-212)
+          if (!looked) { looked = true; const loop = manLoop(s, goal, me, share); return loop ? { done: true, traj: loop } : { done: false }; }
+          if (!job) { job = search(); return { done: false }; }
+          return job.step(ms);
+        } };
+        if (typeof keloSim !== 'undefined') hold.pending.frame = keloSim.lastT;
+        Object.assign(hold, { from: s, goal, next: null, roll });   // (next plans from where it was when it began to roll: set back there it jumped 2.4 u)
+        drvNote('manoeuvre-planning');
+        return begin(hold);
       }
+      const loop = manLoop(s, goal, me, share);
+      if (loop) return begin(loop);
       // (the search itself begins with the next frame: this one has had the route search and the loop)
-      const job = opts.aims ? rigCornerJob(s, opts.aims, me, opts) : manPlanJob(s, goal, me, opts, share);
+      const job = search();
       const hold = [{ x: s.x, z: s.z, h: s.h, rev: false }];
       if (typeof keloSim !== 'undefined') job.frame = keloSim.lastT;   // (not in the second step of this same frame either: manPose)
-      hold.pending = job; hold.from = s; hold.goal = goal; hold.next = roll ? null : next; hold.roll = roll;   // (next plans from where it was when it began to roll: set back there it jumped 2.4 u)
+      hold.pending = job; hold.from = s; hold.goal = goal; hold.next = next;
       drvNote('manoeuvre-planning');
       return begin(hold);
     }

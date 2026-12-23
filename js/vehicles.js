@@ -37,6 +37,9 @@ function onCratePadWay(x, z, pad = 0) {
       if (x > A.minX - pad && x < A.maxX + pad && z > A.minZ - pad && z < A.maxZ + pad) return true;
       return Math.hypot(x - C.turn.x, z - C.turn.z) < C.turn.r + pad;
     }
+// Where the ferry pier comes to the shore (js/longterm-world.js: x 8.1 to 12.9 from z 7.95): kept free before it is built too. The bicycle stood
+// there, in the finished pier, and he could not get to it any more
+function onPierFoot(x, z, pad = 0) { return x > 7.5 - pad && x < 13.5 + pad && z > 7.3 - pad; }
 // Helicopters need room for their rotors: a helipad past the yard. Balloons launch from the meadow.
 const AIR_SLOTS = [[SITE.helipad.x, SITE.helipad.z]];   // (map 2026: the helipad's own site, js/sitedata.js SITE.helipad; it was at 38.5, -2)
 // (map 2026: the balloon field is the open west meadow, js/sitedata.js SITE.balloonField; the spots it
@@ -142,10 +145,6 @@ function parkSpotWet(x, z, rot, spacing) {
       const pts = [[0, 0], [h, h], [h, -h], [-h, h], [-h, -h], [0, -2.6], [0, 2.6], [0, -4.2], [0, 4.2]];
       return pts.some(([a, b]) => getAnalyticalGroundHeight(x + c * a + sn * b, z - sn * a + c * b) < WATER_LEVEL + 0.1);
     }
-// Is (x, z) within pad of where the ferry pier stands or will (js/longterm-world.js keloFerryPierBox, and a walker's width before its foot)?
-// With the yard full the mountain bike was parked there, and stood in the pier's deck out of his reach once that was built, BUG-448
-const FERRY_PIER_SITE = { x0: 7.5, x1: 13.5, z0: 6.5, z1: 24.6 };
-function onFerryPierSite(x, z, pad = 0) { const P = FERRY_PIER_SITE; return x > P.x0 - pad && x < P.x1 + pad && z > P.z0 - pad && z < P.z1 + pad; }
 function overflowParkingSlot(slots, type, others) {
       const anchor = slots && slots.length ? slots[slots.length - 1] : [21.4, -4.6, 0];
       const baseRot = anchor[2] !== undefined ? anchor[2] : (type && type.mode === 'water' ? BOAT_ROT_Y : 0);
@@ -172,8 +171,8 @@ function overflowParkingSlot(slots, type, others) {
             if (typeof mapLayoutCovers === 'function' && mapLayoutCovers(x, z, 1.5)) continue;
             if (typeof keloRoadAt === 'function' && ((keloRoadAt(x, z) || {}).through || (typeof onShoreWay === 'function' && onShoreWay(x, z)))) continue;
             if (onCratePadWay(x, z, 1.5)) continue;
+            if (onPierFoot(x, z, 2)) continue;
             if (onScooterDock(x, z, 1.5)) continue;
-            if (onFerryPierSite(x, z, typeof PARK_HEAVY !== 'undefined' && type && PARK_HEAVY.has(type.kind) ? 8 : 1.5)) continue;
             if (typeof onRunwayReserve === 'function' && onRunwayReserve(x, z, 1.5)) continue;
             // (and clear of the Workshop's buildings: this runs on load before their walls exist as obstacles,
             // and an overflow slot once put a second forklift through the hangar's east wall)
@@ -203,7 +202,7 @@ function overflowBoxClear(x, z, others) {
       for (let px = a[0]; px <= a[2] + 1e-9; px += (a[2] - a[0]) / 8) for (let pz = a[1]; pz <= a[3] + 1e-9; pz += (a[3] - a[1]) / 3) {
         // (the shore's gravel is a yard as well as a road: free but for the ways across it)
         const road = typeof keloRoadAt === 'function' && keloRoadAt(px, pz); if (road && (!road.area || onShoreWay(px, pz))) return false;
-        if (onCratePadWay(px, pz) || onScooterDock(px, pz) || onFerryPierSite(px, pz)) return false;
+        if (onCratePadWay(px, pz) || onScooterDock(px, pz)) return false;
         if (typeof getAnalyticalGroundHeight === 'function' && getAnalyticalGroundHeight(px, pz) < WATER_LEVEL + 0.1) return false;
         if (typeof townBuildingAt === 'function' && townBuildingAt(px, pz, 0.3)) return false;
         if (typeof mapLayoutCovers === 'function' && mapLayoutCovers(px, pz, 0.3)) return false;
@@ -509,8 +508,6 @@ function reparkOldVehicles() {
           || (typeof mapLayoutCovers === 'function' && mapLayoutCovers(v.x, v.z, 1.5))
           // (or inside Workshop North, where the overflow of a full yard put it until 2026-12-23; its own forklift lives there)
           || (type.mode !== 'air' && type.kind !== 'forklift' && typeof NORTH_BUILDING !== 'undefined' && Math.abs(v.x - NORTH_BUILDING.x) < NORTH_BUILDING.w / 2 + 0.5 && Math.abs(v.z - NORTH_BUILDING.z) < NORTH_BUILDING.d / 2 + 0.5)
-          // (or where the ferry pier is built, BUG-448)
-          || (!water && type.mode !== 'air' && onFerryPierSite(v.x, v.z, 1.5))
           // (or on the LA line's rails, where nothing could drive on or off and the train went through it)
           || (v.z < -20 && typeof laExpansionOn === 'function' && laExpansionOn() && sitePolylineDistance(SITE.railCorridor.pts, v.x, v.z) < 5)
           // (or on the haul road and the north yard's roads, the only way over the range: road machines once
@@ -523,6 +520,7 @@ function reparkOldVehicles() {
           // (or on a yard bay that is no longer one, 2026-12-15)
           || (!water && type.mode === 'land' && YARD_OLD_SLOTS.some(([ox, oz]) => Math.hypot(v.x - ox, v.z - oz) < 1.2)
             && !YARD_SLOTS.some(([sx, sz]) => Math.hypot(v.x - sx, v.z - sz) < 1.2))
+          || (!water && type.mode !== 'air' && onPierFoot(v.x, v.z, 1.5))
           // (or the e-scooter on a dock spot it had before, or anything else left on its dock now)
           || (type.kind === 'scooter' ? SITE.scooterDock.old.some(([ox, oz]) => Math.hypot(v.x - ox, v.z - oz) < 1.2) : !water && onScooterDock(v.x, v.z, 0.3))
           || (type.mode === 'air' && BALLOON_OLD_SLOTS.some(([bx, bz]) => Math.hypot(v.x - bx, v.z - bz) < 0.5));

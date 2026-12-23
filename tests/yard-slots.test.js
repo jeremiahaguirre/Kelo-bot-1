@@ -25,7 +25,6 @@ function load() {
   const v = src('js/vehicles.js');
   vm.runInContext(v.match(/const VEHICLE_YARD = [^;]*;/)[0] + v.match(/const YARD_SLOTS = [^;]*;/)[0]
     + v.match(/const YARD_OLD_SLOTS = [^;]*;/)[0] + v.match(/function inVehicleYard[\s\S]*?\n    }\n/)[0]
-    + v.match(/const FERRY_PIER_SITE = [^;]*;/)[0] + v.match(/function onFerryPierSite[^\n]*\n/)[0]
     + v.match(/const OVERFLOW_BOX = [^;]*;/)[0] + v.match(/function overflowBoxClear[\s\S]*?\n    }\n/)[0]
     + v.match(/function onCratePadWay[\s\S]*?\n    }\n/)[0] + v.match(/function onScooterDock[\s\S]*?\n    }\n/)[0], ctx);
   return vm.runInContext('({ Y: VEHICLE_YARD, inYard: inVehicleYard, old: YARD_OLD_SLOTS, slots: YARD_SLOTS, C: SITE.poCratePad, D: SITE.scooterDock, way: onCratePadWay, onDock: onScooterDock, roadAt: keloRoadAt, clear: overflowBoxClear })', ctx);

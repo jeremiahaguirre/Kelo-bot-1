@@ -432,6 +432,9 @@ function vsAroundDrive(v, pieces, x, z) {
     }
 // What stops the move, or null: { name, id, moving, depth }. (Swept: in steps no part of it moves further than 0.4 u in)
 const VS_SWEEP = 0.4, VS_SLIP = 0.1;
+// (less than this into what is drawn, 6 mm, is no touch: exactly beside the Workshop's corner every way counted as 0.2 to 0.9 mm into it, on, back and
+// turning, and the pickup stood there for good. Never more than this either, for one that was not in it)
+const VS_GRAIN = 0.01;
 const vsDeep = {};   // vehicle id -> how deep it is in what is drawn there: it may come out of it, and not get deeper (by more than VS_SLIP, the squares' grain)
 function vsTry(v, from, to, opts = {}) {
       if (!v || !vsMeshOf(v.id)) return null;
@@ -444,9 +447,9 @@ function vsTry(v, from, to, opts = {}) {
         const k = i / n, body = vsMoved(pieces, from, { x: from.x + (to.x - from.x) * k, z: from.z + (to.z - from.z) * k, h: from.h + dh * k }).flat();
         if (last) { const now = vsTouches(body, W.vehicles, pad); for (const [w, q] of now) if (q > (last.get(w) || 0) + 1e-5 && q > slack) return { name: w.name, id: w.id || null, moving: Boolean(w.moving), depth: q, who: w }; last = now; }
         const D = drawn(body);
-        if (D.max > 0) {
-          if (!in0) { in0 = drawn(was); const K = vsDeep[v.id]; vsDeep[v.id] = in0.max > 0 ? { max: K ? Math.min(K.max, in0.max) : in0.max } : null; }
-          if (!in0.max || D.max > Math.min(vsDeep[v.id].max + VS_SLIP, Math.max(in0.max, 0) + 0.03) || D.sum > in0.sum * 1.3 + 0.5) return { name: 'something', id: null, moving: false, depth: D.max, at: D.at, by: D.by || null };
+        if (D.max > VS_GRAIN) {
+          if (!in0) { in0 = drawn(was); const K = vsDeep[v.id]; vsDeep[v.id] = in0.max > VS_GRAIN ? { max: K ? Math.min(K.max, in0.max) : in0.max } : null; }
+          if (in0.max <= VS_GRAIN || D.max > Math.min(vsDeep[v.id].max + VS_SLIP, Math.max(in0.max, 0) + 0.03) || D.sum > in0.sum * 1.3 + 0.5) return { name: 'something', id: null, moving: false, depth: D.max, at: D.at, by: D.by || null };
         }
       }
       if (!in0) vsDeep[v.id] = null;
@@ -473,11 +476,11 @@ if (typeof keloLocomote === 'function') {
       const v = vsRidden();
       if (!v) { vsHeld.by = null; return vsBase(dist, dt, t); }
       const p = state.botPos, m = keloMotion, x0 = p.x, z0 = p.z, h0 = state.botRotY || 0, M = typeof manState !== 'undefined' ? manState : null;
-      kept = M && M.traj ? { traj: M.traj, i: M.i, s: M.s, v: M.v, pause: M.pause, gone: M.traj.roll ? M.traj.roll.gone : 0, turned: M.traj.turned, h: M.traj[0] && M.traj[0].h } : null;
+      const kept = M && M.traj ? { traj: M.traj, i: M.i, s: M.s, v: M.v, pause: M.pause, gone: M.traj.roll ? M.traj.roll.gone : 0, turned: M.traj.turned, h: M.traj[0] && M.traj[0].h } : null;
       const out = vsBase(dist, dt, t);
       // (his way was only being looked for, and in this step it was found: this is plain driving. Taken for a step along the stand-in for the
-      // way, the step back from what held him was refused for the hand's breadth its turn swung out, the stand-in was put back and the way
-      // looked for again, for good: the pickup stood by the bollard at (45, 1.5) till it gave up, BUG-448)
+      // way, a step back from what held him was refused as soon as its turn swung out, the stand-in was put back and the way looked for again,
+      // for good, till he gave up)
       const keep = kept && kept.traj.pending && M.traj !== kept.traj ? null : kept;
       const q = state.botPos, from = { x: x0, z: z0, h: h0 }, to = { x: q.x, z: q.z, h: state.botRotY || 0 };
       if (Math.abs(to.x - from.x) < 1e-7 && Math.abs(to.z - from.z) < 1e-7 && Math.abs(to.h - from.h) < 1e-7) return out;

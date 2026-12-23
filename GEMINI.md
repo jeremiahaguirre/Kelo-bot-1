@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 06:49 UTC: Vehicle looks #4 done, #5 runs (fix/vehicle-looks 3332b0eb): sheet 2 (both rollers, helicopter, pickup, low-loader, dump truck, grain truck, mixer) shown to Jeremiah, no answer yet. Full gates and an old save not run on it; frame time High level, Low yard not settled. The branch holds trial/seventyninth: at the join js/roads.js must be the trial's, not its own. READY by itself stays dfbb93fe (the first six).
+
 - 2026-12-23 06:42 UTC: Jeremiah: "Check all machines" (after the VS-3's light): Machine looks #4 checks every machine in the game for glare and for light without a lamp or a reason, day and night, High and Low. Skins #9 rested and is archived (fix/skins 020098da READY, handoff in the branch; a Skins #10 joins it when its own update comes). In its slot: Play check #1 (fix/play-check, from trial/eightythird) plays the coming update as Jeremiah sees it and reports what is wrong; scripts/play-check.cjs is to be run before every update.
 
 - 2026-12-23 06:39 UTC: Jeremiah on machines sheet 3: "Yes except for the vs-3 bright light for no reason". Looks of VS-1, VS-3 and GM-2-5AX approved (not going live); the VS-3's glare goes first at Machine looks #4, then a picture for Jeremiah.

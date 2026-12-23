@@ -1997,6 +1997,11 @@ async function megaForkPallet(p, fl, plain, work, words) {
         }
         await down();
         await back(there ? MEGA_WAY.line : 2.4);   // (all the way to where it lined up: there it can turn, further in it cannot)
+        // (and there it turns about and faces the way out, when that is free: left to the road's planner it went back into the lane to turn)
+        if (there && state.riding === fl.id && typeof lsRoomAt === 'function') {
+          const here = { x: state.botPos.x, z: state.botPos.z, ry: state.botRotY - Math.PI / 2 }, out = here.ry + Math.PI, g = flFwd(out), a = flFromAxle(flAxle(here), out), to = { x: a.x + g.x * 2.6, z: a.z + g.z * 2.6, ry: out }, way = flTurnIn(here, to);
+          if (way && await lsRoomAt(fl, way)) await forkliftCreepTo(fl, to, 1.1, [pal]);
+        }
         return there;
       } finally {
         megaPalletMoving = false;

@@ -1,0 +1,6 @@
+# key dx dz -> teleport near, play, shot
+k=$1
+curl -s -m 60 localhost:7802/run --data-binary "const d=readyDeed('$k'),s=d.spot();if(state.isBusy){state.botPos.x+=9;state.targetPos={...state.botPos};for(let i=0;i<30&&state.isBusy;i++)await new Promise(r=>setTimeout(r,200));}state.botPos={x:s.x+($2),z:s.z+($3)};state.targetPos={...state.botPos};keloSimSnap();window.__t=performance.now();window.__log=[];window.__ok=null;const go=doReadyDeed(d,'Test');go.then(r=>{window.__ok=r;__log.push('done '+r+' '+Math.round((performance.now()-__t)/1000))});const t0=Date.now();while(Date.now()-t0<45000&&state.moodTitle!==d.title&&__ok===null)await new Promise(r=>setTimeout(r,300));await new Promise(r=>setTimeout(r,2500));return ['$k',state.moodTitle,state.speechBubble,currentPlaceLabel(),state.botPos.x.toFixed(1),state.botPos.z.toFixed(1),'yaw',(state.botRotY).toFixed(2),state.microPose,__ok]"
+
+P=$(curl -s -m 40 localhost:7802/run --data-binary "const a=state.botRotY,p=state.botPos,y=getIslandGroundHeight(p.x,p.z);return [p.x+Math.sin(a+0.9)*5,y+2.6,p.z+Math.cos(a+0.9)*5,p.x+Math.sin(a)*0.6,y+1,p.z+Math.cos(a)*0.6]" | tr -d '[]')
+curl -s -m 50 "localhost:7802/shot?out=$PWD/p/d-$k.jpg&eye=$(echo $P|cut -d, -f1-3)&at=$(echo $P|cut -d, -f4-6)&fov=55&wait=600" >/dev/null

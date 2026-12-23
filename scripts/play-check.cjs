@@ -14,6 +14,7 @@ const fs = require('fs'), path = require('path'), { execFileSync } = require('ch
 const { serve } = require('./perf-lib.cjs'), { CLOCK } = require('./solid-check.cjs');
 const A = { site: '_site', game: '600', every: '6', size: '640x400', level: 'balanced', seed: '7', from: '0' };
 for (let i = 2; i < process.argv.length; i++) { const k = process.argv[i].slice(2), v = process.argv[i + 1]; if (v === undefined || v.startsWith('--')) A[k] = true; else { A[k] = v; i++; } }
+require('./perf-lib.cjs').levelOf(A.level);   // (an unknown name is refused, not played as balanced)
 if (A.do && A.do !== true && fs.existsSync(A.do)) A.do = fs.readFileSync(A.do, 'utf8');   // (--do may also name a file)
 if (!A.out) { console.error('--out <dir> is missing'); process.exit(2); }
 (async () => {

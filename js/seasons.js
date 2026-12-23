@@ -27,14 +27,15 @@ function snowOffHomeMap(p) {
       if (typeof WORLD_MIN_X === 'undefined') return false;
       return p.x < WORLD_MIN_X - 60 || p.x > WORLD_MAX_X + 60 || p.z < WORLD_MIN_Z - 60;
     }
-// Past the home map's edges but still in the valley, where the snow is drawn too: he walked on top of it there (BUG-403). His feet
-// sink in as at home; his pace, his ways and the getting stuck stay the home map's.
+// The drawn snow past the home map (quarry, plants, farm: js/realism.js lays it there): his feet go into it and leave prints as at home. Only
+// the look: his pace, his snowshoes and every trip go by inSnow, which stays at home (wading out there would make each winter trip longer)
 function snowFar(p) {
-      if (typeof SITE === 'undefined' || !SITE.far || (typeof laTripPhase === 'function' && ['la', 'leaving-la'].includes(laTripPhase()))) return false;
-      return snowOffHomeMap(p) && p.x > SITE.far.minX && p.x < SITE.far.maxX && p.z > SITE.far.minZ;
-    }
-function snowFarDeep(p) {
-      return snowFar(p) && siteSnowHolds(p.x, p.z) >= 0.5 && getAnalyticalGroundHeight(p.x, p.z) > SNOW_LINE[currentSeason()] && !snowUnderRoof(p) && !snowBareAt(p.x, p.z);
+      if (typeof SEASON_SNOW === 'undefined' || SEASON_SNOW.value < 0.5 || typeof laTripPhase === 'function' && ['la', 'leaving-la'].includes(laTripPhase())) return false;
+      if (!snowOffHomeMap(p) || !siteInBox(SITE.valley, p.x, p.z) || siteSnowHolds(p.x, p.z) < 0.5 || snowUnderRoof(p) || snowBareAt(p.x, p.z)) return false;
+      if (typeof groundPaved === 'function' && groundPaved(p.x, p.z)) return false;
+      const y = getAnalyticalGroundHeight(p.x, p.z), at = (a, b) => Math.abs(getAnalyticalGroundHeight(p.x + a, p.z + b) - y);
+      if (at(1, 0) > 0.7 || at(0, 1) > 0.7) return false;                    // (rock faces: none stays on them)
+      return typeof keloFloorAt !== 'function' || Math.abs(keloFloorAt(p.x, p.z) - y) < 0.06;   // (a slab, a deck, the ice: he stands on that)
     }
 // A strip of snow narrower than this between clear ground on both sides (the lake's edge along the promenade, z 8) is a trodden rim,
 // not deep snow: he waded to his shins there right beside bare ground (BUG-453)
@@ -183,7 +184,7 @@ const snowAhead = { x: 0, z: 0 };
 function snowSink(p) { return snowStep.on && p === state.botPos ? snowStep.v : snowDepthFor(p); }
 function snowDepthFor(p) {
       // (a street's sheet lies on the road he walks on: his soles are on the road, the snow round his feet)
-      if (state.riding || snowWorn() || !(inDeepSnow(p) || snowFarDeep(p))) return 0;
+      if (state.riding || snowWorn() || !(inDeepSnow(p) || snowFar(p))) return 0;
       return SNOW_SINK;
     }
 

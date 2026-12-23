@@ -11,7 +11,8 @@ const SKILL_WORDS = [
   { kind: 'truck', re: /\b(dump ?truck|truck)\b/i, verb: 'driving', noun: 'dump truck' },
   { kind: 'excavator', re: /\b(excavator|digger|backhoe)\b/i, verb: 'operating', noun: 'excavator' },
   { kind: 'boat', re: /\b(boat|canoe|kayak|raft|rowboat|sailboat|paddle ?board)\b/i, verb: 'boating', noun: 'boat' },
-  { kind: 'bike', re: /\b(bike|bicycle|scooter|skateboard)\b/i, verb: 'riding', noun: 'bike' },
+  { kind: 'scooter', re: /\bscooter\b/i, verb: 'riding', noun: 'e-scooter' },
+  { kind: 'bike', re: /\b(bike|bicycle|skateboard)\b/i, verb: 'riding', noun: 'bike' },
   { kind: 'snowmobile', re: /\b(snowmobile|snow ?machine)\b/i, verb: 'riding', noun: 'snowmobile' },
   { kind: 'telescope', re: /\btelescope\b/i, verb: 'stargazing with', noun: 'telescope' }
 ];
@@ -61,7 +62,9 @@ function skillCandidates() {
         if (v.broken) return;
         // A snowmobile only counts when there's snow it can get to, by itself or on its trailer (js/trips.js)
         if (kind === 'snowmobile' && !(typeof snowmobileHasSnow === 'function' ? snowmobileHasSnow(v) : /winter/i.test(typeof currentSeason === 'function' ? currentSeason() : ''))) return;
-        out.push({ key: `${word.verb} ${word.noun}`, label: `${word.verb} the ${word.noun}`, vehicle: v, kind });
+        // (called what it is: a pickup was "the dump truck", the e-scooter "the bike", BUG-360; the skill itself is shared by its kind)
+        const noun = String(v.name).replace(/^(an?|the|my)\s+/i, '').toLowerCase().slice(0, 40) || word.noun;
+        out.push({ key: `${word.verb} ${word.noun}`, label: `${word.verb}${kind === 'boat' ? ' in' : ''} the ${noun}`, noun, vehicle: v, kind });
       });
       const scope = typeof hasItem === 'function' ? hasItem(/telescope/i) : null;
       if (scope && typeof stargaze === 'function') out.push({ key: 'stargazing', label: 'stargazing with the telescope', telescope: scope });
@@ -138,7 +141,7 @@ async function practiseSkill(c, visitor = null) {
       const laps = 1 + Math.min(3, Math.floor(level / 3));
       try {
         state.currentLocKey = 'custom';
-        state.customPlaceName = `a practice run in the ${c.label.replace(/^\w+ the /, '')}`;
+        state.customPlaceName = `a practice run ${/^(bike|scooter|snowmobile)$/.test(c.kind) ? 'on' : 'in'} the ${c.noun}`;
         state.moodEmoji = c.kind === 'air' ? '🚁' : '🏁';
         state.moodTitle = `Practising ${c.label}`.slice(0, 80);
         state.speechBubble = level === 0 ? `Time to really learn ${c.label}.${who} I'll take it slow and get a feel for the controls.`
@@ -152,7 +155,7 @@ async function practiseSkill(c, visitor = null) {
           if (typeof fuelLeft === 'function' && typeof fuelNeededBy === 'function' && fuelNeededBy(v) && fuelLeft(v) <= 0) break;
         }
         // And back to where it lives (the e-scooter wheeled in at its dock: ridden there it was left standing across it, and he got stuck between it and the post)
-        const dock = v.kind === 'scooter' && typeof scooterRideHome === 'function' && Math.hypot(home.x - SCOOTER_DOCK.x, home.z - SCOOTER_DOCK.z) < 2.5, way = `Bringing the ${c.label.replace(/^\w+ the /, '')} home`;
+        const dock = v.kind === 'scooter' && typeof scooterRideHome === 'function' && Math.hypot(home.x - SCOOTER_DOCK.x, home.z - SCOOTER_DOCK.z) < 2.5, way = `Bringing the ${c.noun} home`;
         if (!(typeof fuelNeededBy === 'function' && fuelNeededBy(v) && fuelLeft(v) <= 0) && (await (dock ? scooterRideHome(v, way) : driveVehicle(v, home, way))) === false) { renderAllUI(); return false; }
         // (it stays where it stopped: set on to its old place it jumped up to 1.5 u before his eyes. Too far off, it goes home by itself: js/vehicles.js returnVehicleHome)
         const s = gainSkill(c.key, c.label, 6 + laps * 2);

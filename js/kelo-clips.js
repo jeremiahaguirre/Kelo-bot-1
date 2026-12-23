@@ -672,6 +672,7 @@ const KELO_ACTS = {
   read: { in: 'sitDown', loop: ['readSit'], out: 'standUp', grp: 'seat', hold: 1 },   // (js/reading.js)
   type: { in: 'sitDown', loop: ['typeBurst', 'typeBurst', 'typePause'], out: 'standUp', grp: 'seat', hold: 1, add: KP.chair },
   eat: { in: 'sitDown', loop: ['eatBite', 'eatChew', 'eatBite', 'eatSip'], out: 'standUp', grp: 'seat', hold: 1, add: KP.chair },
+  eatStand: { loop: ['eatBite', 'eatChew', 'eatBite', 'eatChew'], add: { lArmX: -0.05, lElbowX: -0.3 } },   // (on his feet, what he eats in his right hand, his left arm down; js/needs.js)
   typeStand: { loop: ['typeBurst', 'typeBurst', 'typePause'] },
   sitGround: { in: 'sitDownGround', loop: ['shoreIdle', 'shoreLook'], out: 'standUpGround', hold: 1 },
   sleep: { in: 'lieDown', loop: ['sleepBreathe', 'sleepBreathe', 'sleepShift'], out: 'wakeBed', hold: 1, bi: 0.1 },

@@ -151,6 +151,8 @@ describe('escooter: stand-up e-scooter & outdoor house charging dock', () => {
   it('is wheeled back off its dock by hand before he rides it: the last check holds one ridden straight off at the post', () => {
     const src = require('fs').readFileSync(require('path').join(__dirname, '../js/escooter.js'), 'utf8'), veh = require('fs').readFileSync(require('path').join(__dirname, '../js/vehicles.js'), 'utf8');
     assert.ok(veh.indexOf('await scooterRollOut(v)') > 0 && veh.indexOf('await scooterRollOut(v)') < veh.indexOf('state.riding = v.id;'));
+    // (turned the way he goes first, then the bar: turning with it in his hand, that was up to 49 cm off it, BUG-383)
+    const out = src.slice(src.indexOf('async function scooterRollOut')); assert.match(out, /choreStand\(P\.x, P\.z, Math\.atan2\(bx, bz\)/); assert.match(out, /state\.targetPos = \{ x: k\.x \+ bx \* far, z: k\.z \+ bz \* far \}/); assert.ok(out.indexOf('choreStand(P.x') < out.indexOf('choreReach(hold)'));
     const sc = { x: 21.4, z: 5.15 }, ctx = { state: { botPos: { x: 20.8, z: 4.7 } }, Math };
     require('vm').createContext(ctx);
     require('vm').runInContext(src.slice(src.indexOf('function scooterBackFrame'), src.indexOf('if (typeof keloEveryFrame', src.indexOf('function scooterBackFrame'))).replace(/$/, '\nvar scooterBacking = null;'), ctx);

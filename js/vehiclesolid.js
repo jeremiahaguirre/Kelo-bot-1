@@ -250,7 +250,7 @@ const VS_AGAIN_MS = 3000, VS_REST_MS = 20000, VS_REST_FRAMES = 4;
 // the distances for its height. All in the frame he drove off it held the picture up for 20 to 30 ms
 const vsReadyNext = { n: 0, i: 0 };
 function vsReadyFrame() {
-      const R = vsReadyNext, list = state.vehicles || []; if (!list.length || ++R.n % 6) return;
+      const R = vsReadyNext, list = state.vehicles || []; if (!list.length || ++R.n % (vsMap.round && !state.riding ? 30 : 6)) return;   // (seldom once all is known)
       const v = list[R.i++ % list.length], m = v && vehicleMeshes[v.id]; if (!m || typeof m.traverse !== 'function') return;
       if (v.id !== state.riding) vsBoxes(v.id, m);
       const type = typeof vehicleTypeFor === 'function' ? vehicleTypeFor(v.name) : null;

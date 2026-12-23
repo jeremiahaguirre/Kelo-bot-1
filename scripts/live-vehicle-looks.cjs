@@ -56,7 +56,7 @@ const kuber = async () => {
   const find = () => { let c = null; scene.traverse(o => { if (o.name === 'la-kuber') c = o; }); return c; }; for (const q of far) { ride = laKuberRide(q.id); await wait(700); if ((car = find())) { went = q; break; } } if (!car) return { err: 'no Kuber came', far: far.length, here: at };
   const shot = (a, r = 6, up = 2.6) => { const p = W3(car); return snap(round(p, r, -car.rotation.y + a, up), [p.x, p.y + .9, p.z]); }; let open = false, sat = false; const lid = [];
   for (let i = 0; i < 1500 && !(open && sat); i++) { await wait(60); if (!open && car.userData.kuber.door.rotation.y > .9) { open = true; pics.push(shot(1.2)); } if (!sat && laTrip.kuber) { await wait(2500); sat = true; pics.push(shot(.75), shot(2.3)); } }
-  if (sat) { const h = new THREE.Box3().setFromObject(keloHead); lid.push(h.max.y - W3(car).y); } return { to: went.id, m: Math.round(went.d / 1.6), glb: car.userData.blenderModel, open, sat, headTopU: lid.map(v => +v.toFixed(2)), rodeOk: await Promise.race([ride, wait(45000).then(() => 'still riding')]), pics };
+  if (sat) { const h = new THREE.Box3().setFromObject(keloHead); lid.push(h.max.y - W3(car).y); } const sign = () => { const o = []; car.traverse(m => { const n = /^Sign_(\w+)/.exec(m.name || ''); if (n && !/_rest$/.test(n[1]) && m.visible) o.push(n[1]); }); return car.userData.kuber.hired + ' ' + o; }, riding = sign(); return { to: went.id, m: Math.round(went.d / 1.6), glb: car.userData.blenderModel, open, sat, headTopU: lid.map(v => +v.toFixed(2)), rodeOk: await Promise.race([ride, wait(45000).then(() => 'still riding')]), sign: [riding, sign()], pics };
 };
 (async () => {
   fs.mkdirSync(OUT, { recursive: true }); await Promise.all(PARTS.map(async part => {

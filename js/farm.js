@@ -1679,7 +1679,7 @@ async function farmHaulSale(crop, t, load = {}) {
           F.truckT = t;
           const lane = farmLanePoints()[0];
           if (!(await farmDrive(truck, { x: lane[0] + 2, z: lane[1] + 3 }))) return false;
-          farmSay('Delivering grain', '🚚', `Weighing and transferring ${t} t to the buyer's semi at Yard Street.`);
+          farmSay('Delivering grain', '🚚', `Weighing and transferring ${t} t to the buyer's semi at ${farmRoadName()}.`);
           await farmTimedWork(load, 'deliver', jobMinutesMs(3 + t / 3));
           F.truckT = 0;
           load.delivered = true;
@@ -1744,7 +1744,7 @@ function farmStartGoal(why = '') {
       F.goalRef = t.id;
       // his long goals (js/goals.js, the brain upgrade) carry the same goal, stage by stage
       farmGoalAdopt();
-      farmDiary('A big idea: a farm', '🚜', `I have been thinking about where food comes from. Not the café: the ground. I want to build a real farm on the empty benchland past the north yard: clear it, fence it, put up a shed, bins, a barn and a house, get a tractor and a combine, and grow wheat, canola and corn. It will take many days. I put it on my list in ${FARM_PLAN.length} steps.`);
+      farmDiary('A big idea: a farm', '🚜', `I have been thinking about where food comes from. Not the café: the ground. I want to build a real farm on the empty meadows past the plants: clear it, fence it, put up a shed, bins, a barn and a house, get a tractor and a combine, and grow wheat, canola and corn. It will take many days. I put it on my list in ${FARM_PLAN.length} steps.`);
       return t;
     }
 let farmBusy = null;
@@ -1762,7 +1762,7 @@ async function farmRunPlan(t) {
       try {
         if (key === 'survey') return await farmDoSurvey(t);
         if (key === 'landlist') {
-          const req = farmSendList('land', 'Farm list: the land, fence and lane', '🚧', `The site is ${farmSiteText()}. To make it a farm: clear it, grade it level, ditch it, fence it and build a lane down to Yard Street. Here is everything that takes.`, farmLandListLines());
+          const req = farmSendList('land', 'Farm list: the land, fence and lane', '🚧', `The site is ${farmSiteText()}. To make it a farm: clear it, grade it level, ditch it, fence it and build a lane down to ${farmRoadName()}. Here is everything that takes.`, farmLandListLines());
           farmSay('Farm list: the land', '📮', req ? `I sent the list for the land: ${req.lines.length} lines. The dozer and the grader first.` : 'I already have what the land work takes.');
           agendaStep(t.id, t.step + 1, '');
           return true;
@@ -1807,13 +1807,15 @@ async function farmRunPlan(t) {
           farmMakeFields();
           farmStartSeason('The farm is built: now the first crop');
           agendaDone(t.id, `The farm is built: ${Object.keys(F.buildings).filter(k => F.buildings[k].stage === 'done').length} buildings, three fields, the machines in the shed. Now the first growing season.`);
-          farmDiary('The farm is built', '🚜', 'From bare benchland to a farm: cleared, graded, ditched and fenced, a lane to Yard Street, the shed, the tank, the bins, the dryer, the barn, the house, the workshop and the stand. Tomorrow I start ploughing.');
+          farmDiary('The farm is built', '🚜', `From bare land to a farm: cleared, graded, ditched and fenced, a lane to ${farmRoadName()}, the shed, the tank, the bins, the dryer, the barn, the house, the workshop and the stand. Tomorrow I start ploughing.`);
           return true;
         }
         return false;
       } finally { farmBusy = null; state.isPracticing = false; state.microPose = 'normal'; if (typeof setCarriedObject === 'function') setCarriedObject(null); if (state.riding) await farmUnboard(state.vehicles.find(x => x.id === state.riding)); }
     }
 function farmPlanCheck() { return true; }
+// The road its lane leaves from
+function farmRoadName() { const S = farmSite(); return S && S.id === 'west' ? 'Helipad Lane' : 'Farm Road'; }
 function farmSiteText() { const S = farmSite(); if (!S) return 'not chosen yet'; return `${S.name}, ${Math.round(farmHa(S.maxX - S.minX, S.maxZ - S.minZ) * 10) / 10} ha (${Math.round((S.maxX - S.minX) / FARM_U)} × ${Math.round((S.maxZ - S.minZ) / FARM_U)} m)`; }
 async function farmDoSurvey(t) {
       const F = farmState();
@@ -1822,8 +1824,8 @@ async function farmDoSurvey(t) {
       if (!best) { farmDiary('No land for a farm', '🗺️', `I surveyed ${results.map(r => r.name).join(' and ')} but neither works: ${results.map(r => r.problems.join(', ')).join('; ')}.`); return 'no-site'; }
       const R = FARM_SITE_CANDIDATES.find(c => c.id === best.id);
       F.site = { ...R, y: best.y, surveyedAt: Date.now(), survey: results };
-      // walk out to it: up the pass, through the north yard, onto the bench
-      farmSay('Surveying the farm site', '🗺️', `Out past the north yard with the survey kit: ${best.ha} ha, about ${Math.round((best.cutM3 + best.fillM3) / 1000)}k m³ of earth to move, ${best.laneM} m of lane to Yard Street.`);
+      // walk out to it
+      farmSay('Surveying the farm site', '🗺️', `Out to ${best.name} with the survey kit: ${best.ha} ha, about ${Math.round((best.cutM3 + best.fillM3) / 1000)}k m³ of earth to move, ${best.laneM} m of lane to ${farmRoadName()}.`);
       farmBuildLand3D();
       const lane = farmLanePoints();
       if (typeof holdJobTool === 'function') await holdJobTool(/total station|survey/i, 'normal');
@@ -1837,7 +1839,7 @@ async function farmDoSurvey(t) {
       farmBuildStakes();
       if (typeof setCarriedObject === 'function') setCarriedObject(null);
       const other = results.find(r => r.id !== best.id);
-      farmDiary('Chose the farm site', '🗺️', `I surveyed two places for the farm. ${best.name}: ${best.ha} ha, ${best.reliefM} m of relief, ${Math.round(best.cutM3 / 1000)}k m³ to cut and ${Math.round(best.fillM3 / 1000)}k to fill, ${best.laneM} m from Yard Street. ${other ? `${other.name}: ${other.problems.length ? 'no good (' + other.problems.join(', ') + ')' : `${Math.round((other.cutM3 + other.fillM3) / 1000)}k m³ of earthwork and ${other.laneM} m of lane`}.` : ''} I picked the first. Not in town, not in the water, well off the runway field and the north yard. Stakes in at the corners.`);
+      farmDiary('Chose the farm site', '🗺️', `I surveyed two places for the farm. ${best.name}: ${best.ha} ha, ${best.reliefM} m of relief, ${Math.round(best.cutM3 / 1000)}k m³ to cut and ${Math.round(best.fillM3 / 1000)}k to fill, ${best.laneM} m from ${farmRoadName()}. ${other ? `${other.name}: ${other.problems.length ? 'no good (' + other.problems.join(', ') + ')' : `${Math.round((other.cutM3 + other.fillM3) / 1000)}k m³ of earthwork and ${other.laneM} m of lane`}.` : ''} I picked the first. Not in town, not in the water, well off the runway field and the north yard. Stakes in at the corners.`);
       agendaStep(t.id, t.step + 1, '');
       return true;
     }
@@ -1863,7 +1865,7 @@ async function farmLandStep(key) {
           const done = Math.floor(L[prop] * sweeps + 1e-6);
           farmSay(key === 'clear' ? 'Clearing the farm site' : 'Grading the farm site', key === 'clear' ? '🌲' : '🚜', key === 'clear'
             ? 'Pushing over the pines and aspens with the dozer, bucking them with the saw, picking the glacier stones onto piles by the north fence.'
-            : `Cutting the knolls and filling the hollows to one level (${Math.round(farmSiteY() / FARM_U)} m above the north yard; the cut fills the hollows), the grader trimming behind.`);
+            : `Cutting the knolls and filling the hollows to one level (${Math.round(farmSiteY() / FARM_U)} m above the valley's roads), the grader trimming behind.`);
           for (let i = done; i < sweeps; i++) {
             const z = S.maxZ - (i + 0.5) * D / sweeps;
             const a = { x: i % 2 ? S.maxX - 4 : S.minX + 4, z }, b = { x: i % 2 ? S.minX + 4 : S.maxX - 4, z };
@@ -1876,8 +1878,8 @@ async function farmLandStep(key) {
           }
           await farmPark(v);
           farmDiary(key === 'clear' ? 'Cleared the farm site' : 'Graded the farm level', key === 'clear' ? '🌲' : '🚜', key === 'clear'
-            ? `${farmWildSpots.trees.length} trees down and bucked, ${farmWildSpots.stones.length} stones on the piles by the north fence. The bench is bare now; I can see how big it really is.`
-            : `Days on the dozer and the grader: the knolls cut, the hollows filled, the whole ${farmSiteText()} one level with a little fall to the ditches. ${Math.round((F.site.survey.find(r => r.id === S.id) || {}).cutM3 / 1000 || 0)}k m³ moved.`);
+            ? `${farmWildSpots.trees.length} trees down and bucked, ${farmWildSpots.stones.length} stones on the piles by the north fence. The land is bare now; I can see how big it really is.`
+            : `Days on the dozer and the grader: the knolls cut, the hollows filled, the whole ${farmSiteText()} one flat level. ${Math.round((F.site.survey.find(r => r.id === S.id) || {}).cutM3 / 1000 || 0)}k m³ moved.`);
           return true;
         }
         if (key === 'drain') {
@@ -1935,7 +1937,7 @@ async function farmLandStep(key) {
         }
         if (key === 'lane') {
           const g = gear[0][1], truck = gear[1][1];
-          farmSay('Building the farm lane', '🛣️', `Cutting the lane down from the farm to Yard Street, ${Math.round(farmLaneLength() / FARM_U)} m, then 20 cm of crushed gravel, graded and crowned.`);
+          farmSay('Building the farm lane', '🛣️', `Cutting the lane down from the farm to ${farmRoadName()}, ${Math.round(farmLaneLength() / FARM_U)} m, then 20 cm of crushed gravel, graded and crowned.`);
           const P = farmLanePoints();
           for (let s = 1 + Math.floor(L.lane * 4); s <= 4; s++) {
             const f = s / 4, idx = Math.min(P.length - 1, Math.round(f * (P.length - 1)));
@@ -1946,7 +1948,7 @@ async function farmLandStep(key) {
           }
           farmUse('gravel', farmStock('gravel'));
           await farmPark(g); await farmPark(truck);
-          farmDiary('Built the farm lane', '🛣️', `The lane is in: ${Math.round(farmLaneLength() / FARM_U)} m of gravel from the end of Yard Street up to the farm gate, and the farm roads inside: the yard, and the field road between the three fields. A truck can come and go now.`);
+          farmDiary('Built the farm lane', '🛣️', `The lane is in: ${Math.round(farmLaneLength() / FARM_U)} m of gravel from the end of ${farmRoadName()} up to the farm gate, and the farm roads inside: the yard, and the field road between the three fields. A truck can come and go now.`);
           return true;
         }
         return false;
@@ -2079,7 +2081,7 @@ window.addEventListener('DOMContentLoaded', () => setTimeout(() => { try { farmR
 // --- For the AI and the Brain tab ---------------------------------------------------------------------
 function farmSummaryForAI() {
       const F = state.farm;
-      if (!F || !F.startedAt) return 'no farm yet (you could build a big grain farm on the benchland past the north yard: it is a long project on your agenda)';
+      if (!F || !F.startedAt) return 'no farm yet (you could build a big grain farm on the meadows past the plants: it is a long project on your agenda)';
       const b = Object.keys(F.buildings).filter(k => F.buildings[k].stage === 'done').map(k => FARM_BUILDINGS[k].label.toLowerCase());
       const fields = F.fields.map(f => `${f.name.toLowerCase()} ${f.crop ? `${f.crop} ${(farmCropStage(f) || {}).name || ''}` : f.soil}`).join(', ');
       return `farm at ${farmSiteText()}; land cleared ${Math.round(F.land.cleared * 100)}%, graded ${Math.round(F.land.graded * 100)}%, fenced ${Math.round(F.land.fenced * 100)}%; buildings done: ${b.join(', ') || 'none'}; fields: ${fields || 'not laid out'}; bins: ${farmBinSummary() || 'empty'}; flour ${Math.round(F.flour || 0)} kg; earned $${F.earnings}; home: ${F.home || 'town house'}`;

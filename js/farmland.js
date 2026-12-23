@@ -1,7 +1,7 @@
 // Kelo-bot-1 — js/farmland.js
 // Loaded after farmdata.js. The farm's land: where it is (chosen and surveyed by him, never in town,
 // never in water, never on the runway field or the north yard, checked with the shared offLimits
-// helper), the ground (graded flat in a sweep, drained by ditches, a lane cut down from Yard Street),
+// helper), the ground (graded flat in a sweep, drained by ditches, a lane up from the valley's roads),
 // its 3D ground mesh with the old meshes sunk under it, the wild trees and stones he clears, the
 // fence and gates, the farm roads, and how he walks and drives there (paths on the farm).
 //
@@ -14,6 +14,8 @@
 const FARM_SITE_CANDIDATES = SITE.farmSites.map(f => ({ ...f }));
 const FARM_Y = 0.3;          // the lowest level he would grade to (map 2026: the east meadows run down to the lake, so just above the water) (each site's own level is chosen by the survey: farmSiteY)
 const FARM_BLEND = 30;       // the cut and fill banks round it
+const FARM_CLIMB = 1 / 8;    // the steepest a lane may be for a loaded truck
+const FARM_RAMP_ROUND = 6;   // the ramp from the plants' level pad up to the farm: rounded over this much at its foot and at its top
 const FARM_GATE_DM = 10;     // the gate and the farm lane: 10 m in from the south fence
 const FARM_FIELD_ROAD_XM = 74;
 const FARM_HEADLAND_DM = 3;  // the south headland track (between the south fence and the South field, which starts 6 m in)
@@ -45,7 +47,12 @@ function farmGateM() {
 function farmGatePoint(inside = 0) { const g = farmGateM(); return farmWorld(g.xm + g.in * inside, g.dm); }
 
 // The level a site is graded to: its own (cut balanced against fill), from the survey
-function farmSiteY() { const S = farmSite(); return S && Number.isFinite(S.y) ? S.y : FARM_Y; }
+// (never higher than its lane can climb: farms on the meadows from before 2026-12-23 were saved at 2.9, over a 1 m step at the plants' edge)
+function farmSiteY() { const S = farmSite(); return S && Number.isFinite(S.y) ? Math.min(S.y, farmTopLevel(S)) : FARM_Y; }
+// The room between the plants' level pad and the fence, where the lane climbs (units); null for a site that is not beside the plants
+function farmRampRoom(S) { const P = SITE.plants, d = S.minX - P.maxX; return d > 0 && d < FARM_BLEND && S.minZ < P.maxZ && S.maxZ > P.minZ ? d : null; }
+// The highest level that ramp reaches at 1 in 8
+function farmTopLevel(S) { const d = farmRampRoom(S); return d === null ? Infinity : Math.floor((SITE.plants.y + FARM_CLIMB * (d - FARM_RAMP_ROUND)) * 10) / 10; }
 function farmSite() { return (typeof state !== 'undefined' && state.farm && state.farm.site) || null; }
 function farmWorld(xm, dm) {
       const S = farmSite() || FARM_SITE_CANDIDATES[0];
@@ -126,10 +133,26 @@ function farmGradeWeight(S, x, z, graded) {
       const front = S.maxZ + FARM_BLEND + 12 - (depth + 24) * graded;
       return farmSmooth((z - front) / 24 + 0.5);
     }
-// The bank weight: 1 inside the site, easing to 0 over FARM_BLEND outside it
-function farmEdgeWeight(S, x, z) {
+// The bank weight: 1 inside the site, easing to 0 over FARM_BLEND outside it (sooner beside the plants)
+function farmBankWeight(S, x, z) {
       const dx = Math.max(0, S.minX - x, x - S.maxX), dz = Math.max(0, S.minZ - z, z - S.maxZ);
       return 1 - farmSmooth(Math.hypot(dx, dz) / FARM_BLEND);
+    }
+function farmEdgeWeight(S, x, z) { return Math.min(farmBankWeight(S, x, z), farmRampWeight(S, x, z)); }
+// Beside the plants, whose pad stays level: an even ramp from the pad's edge to the fence (1 away from there)
+function farmRampWeight(S, x, z) {
+      const room = farmRampRoom(S), P = SITE.plants;
+      if (room === null) return 1;
+      const q = Math.hypot(Math.max(0, P.minX - x, x - P.maxX), Math.max(0, P.minZ - z, z - P.maxZ));
+      return q >= room ? 1 : farmRampAt(q, room);
+    }
+// How far up the ramp is, 0 to 1, `q` units from its foot: straight, rounded at both ends
+function farmRampAt(q, room) {
+      const c = FARM_RAMP_ROUND, g = 1 / (room - c);
+      if (q <= 0) return 0;
+      if (q < c) return g * q * q / (2 * c);
+      if (q > room - c) return 1 - g * (room - q) ** 2 / (2 * c);
+      return g * (q - c / 2);
     }
 // The drainage ditches: 3 m in from the fence on all four sides (the culvert carries the lane over the
 // west one at the gate), 0.6 m deep at the middle when finished
@@ -166,10 +189,12 @@ function farmLandAt(x, z, base) {
         }
       }
       if (x < S.minX - FARM_BLEND || x > S.maxX + FARM_BLEND || z < S.minZ - FARM_BLEND || z > S.maxZ + FARM_BLEND) return h;
-      const w = farmGradeWeight(S, x, z, F.graded) * farmEdgeWeight(S, x, z);
-      if (w > 0) {
-        const swell = 0.18 * Math.sin(x * 0.019 + 1.1) * Math.cos(z * 0.017);
-        h = h + (farmSiteY() + swell - h) * w;
+      const k = farmGradeWeight(S, x, z, F.graded), bank = farmBankWeight(S, x, z), ramp = farmRampWeight(S, x, z), w = Math.min(bank, ramp);
+      if (k > 0 && w > 0) {
+        // (dead level inside the fence, but for the ditches: Jeremiah, 2026-12-23, "flat meadow"; the ramp is built up from the
+        // plants' level pad, not from the rise under it, which would make it steeper)
+        const y0 = SITE.plants.y, under = y0 + (h - y0) * Math.min(1, Math.max(0, 1 - (bank - ramp) / 0.1));
+        h += (under + (farmSiteY() - under) * w - h) * k;
       }
       return h - farmDitchDepth(S, x, z, F.drained);
     }
@@ -204,17 +229,18 @@ function farmSurveySite(R) {
         ys.push(y); mn = Math.min(mn, y); mx = Math.max(mx, y);
         steep = Math.max(steep, Math.abs(getAnalyticalGroundHeight(x + 4, z) - y) / 4);
       }
-      // The level that balances the cut against the fill (the mean), never below FARM_Y
-      const level = Math.max(FARM_Y, Math.round(ys.reduce((s, y) => s + y, 0) / ys.length * 10) / 10);
+      // The level that balances the cut against the fill (the mean), never below FARM_Y nor higher than its lane can climb
+      const level = Math.min(farmTopLevel(R), Math.max(FARM_Y, Math.round(ys.reduce((s, y) => s + y, 0) / ys.length * 10) / 10));
       let cut = 0, fill = 0;
       const a = (cell / FARM_U) ** 2;
       ys.forEach(y => { const dy = (y - level) / FARM_U; if (dy > 0) cut += dy * a; else fill -= dy * a; });
       const lane = R.id === 'west' ? Math.hypot(R.minX - 182, R.maxZ - 16 + 170) : Math.hypot(R.minX - 312, -24 - (R.maxZ - 16));   // (from where its lane leaves the valley's roads)
       const problems = farmSiteProblems(R);
       const ha = farmHa(R.maxX - R.minX, R.maxZ - R.minZ);
-      // the lane has to climb from the yard (y 0.05) to the farm's level: steeper than 1 in 8 is no good for a loaded truck
-      const climb = (level - 0.05) / Math.max(1, lane);
-      if (climb > 0.3) problems.push('too steep a climb for the lane');
+      // the lane has to climb from the valley's roads (y 0.05) to the farm's level: beside the plants on the farm's own bank, from the
+      // edge of their pad to the fence; else over its own length
+      const room = farmRampRoom(R), climb = room === null ? (level - 0.05) / Math.max(1, lane) : (level - SITE.plants.y) / (room - FARM_RAMP_ROUND);
+      if (climb > FARM_CLIMB + 1e-9) problems.push('too steep a climb for the lane');
       return { id: R.id, name: R.name, y: level, ha: Math.round(ha * 10) / 10, cutM3: Math.round(cut), fillM3: Math.round(fill), reliefM: Math.round((mx - mn) / FARM_U), steep: Math.round(steep * 100) / 100,
         laneM: Math.round(lane / FARM_U), climb: Math.round(climb * 100) / 100, problems, score: problems.length ? -1 : 1e7 / (cut + fill + 1) - lane / FARM_U * 2 };
     }
@@ -550,7 +576,7 @@ if (typeof findPath === 'function') {
         return [...farmPathInside(from, inGate), gate, ...lane.slice(i).reverse().map(p => ({ ...p })), { x: to.x, z: to.z }];
       }
       if (b) {
-        // valley -> farm: to the end of Yard Street on the valley's grid, then the lane and the gate
+        // valley -> farm: to the lane's start on the valley's grid, then the lane and the gate
         const first = farmOrigFindPath(from, lane[0]);
         if (shut && farmInSite(to.x, to.z, side)) return shortOf([...first, ...laneOut], 'in');
         const tail = farmInSite(to.x, to.z, side) ? [gate, ...farmPathInside(inGate, to)] : [{ x: to.x, z: to.z }];

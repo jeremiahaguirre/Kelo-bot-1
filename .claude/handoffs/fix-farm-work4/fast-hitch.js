@@ -1,0 +1,1 @@
+farmHitch = async (v, key) => { const F = farmState(); v.x = 403.84; v.z = -133.69; v.rotY = 1.53 - Math.PI / 2; state.botPos = { x: v.x, z: v.z }; state.targetPos = { ...state.botPos }; state.botRotY = 1.53; keloGroup.position.x = v.x; keloGroup.position.z = v.z; F.hitch = { vid: v.id, impl: key }; await farmBoard(v); state.botRotY = 1.53; return true; }; 0

@@ -16,6 +16,7 @@ const setup = ({ CYCLE_MS, ELMIN, job, fresh, from }) => {
   if (fresh) {
     const w = workshopState(); w.kept = w.kept || {};
     [job, 'esd'].forEach(k => { const d = WORKSHOP_MACHINES[k]; w.known[k] = { at: Date.now(), from: [] }; if (d.needs || d.needsFor) for (const s of jobNeeds(d, {})) { const S = WORKSHOP_SUPPLIES[s]; if (S && !supplyOwned(s)) { state.toolInventory.push(S.ask); w.kept[S.ask.toLowerCase()] = 1; } } });
+    wsHeavyForJob(WORKSHOP_MACHINES[job], {}).forEach(h => { wsUpstairs()[h.name.toLowerCase()] = 1; });   // (up already)
     if (typeof smtOwnAll === 'function') smtOwnAll();
     if (from) { const [i, k, title] = from, hr = hm; w.cycles.push({ id: 'cyc-probe', key: job, job: { make: 'a weather station' }, product: 'A homemade weather station', title, alone: true, startAt: Date.now() - hr, durMs: hr / 2, doneMs: 0, stopIdx: i, stopKey: k, floor: 2, collect: 'Back for the board' }); }
     const o = siteToWorld(workshopSite(), workshopSite().outside.x, workshopSite().outside.z, 0); state.botPos = { x: o.x, z: o.z }; state.targetPos = { ...state.botPos }; keloGroup.position.x = o.x; keloGroup.position.z = o.z;

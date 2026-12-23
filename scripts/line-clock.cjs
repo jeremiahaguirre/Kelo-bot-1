@@ -1,7 +1,7 @@
 // A job of Workshop floor 2 at its real pace, to its end, on the checker's clock (scripts/solid-check.cjs CLOCK: every frame worked out, none
 // hurried): how far the board moves in a frame, whether it stands where the line's clock says, his jumps, his hands (scripts/live-smt-line.cjs setup).
 //   node scripts/line-clock.cjs [job]     env: SITE; VISIT=0.5: he goes to look at floor 2 when the line is that far; RELOAD=0.3: the game is loaded again
-//   there, with SITE2 on that other build: an old save; ONLY=1: ends when the line has run; FROM as in live-smt-line.cjs, its cycle just begun; MAX real s (600)
+//   there, with SITE2 on that other build: an old save; ONLY=1: ends when the line has run; FROM as in live-smt-line.cjs, its cycle just begun; MAX real s (600); TIMES=2: the job again straight after its end
 const path = require('path'), { chromium } = require('playwright'), { serve } = require('./perf-lib.cjs'), { CLOCK } = require('./solid-check.cjs'), { setup } = require('./live-smt-line.cjs');
 const LATER = () => { const D = Date, off = +(sessionStorage.getItem('off') || 0); if (off) window.Date = class extends D { constructor(...a) { if (a.length) super(...a); else super(D.now() + off); } static now() { return D.now() + off; } }; };
 (async () => {
@@ -39,15 +39,18 @@ const LATER = () => { const D = Date, off = +(sessionStorage.getItem('off') || 0
       if (only && L.ran && !c) { why = 'line over'; break; }
       if (__r !== 'run' && !workshopState().cycles.length && !workshopJobRunning && !indoorTrip.active) { why = 'end'; break; }
     }
-    return { why, says, L, g: __g, j: __j, b: __b, game: Math.round((C.now - g0) / 1000), real: Math.round((C.real() - r0) / 1000), made: (workshopState().made || []).slice(0, 2).map(m => m.name), cyc: workshopState().cycles.map(c => [c.title, c.stopKey]) };
+    return { why, says, L, g: __g, j: __j, b: __b, game: Math.round((C.now - g0) / 1000), real: Math.round((C.real() - r0) / 1000), made: (workshopState().made || []).slice(0, 2).map(m => m.name), r: __r, cyc: workshopState().cycles.map(c => [c.title, c.stopKey]) };
   }, o);
   const say = r => { r.says.forEach(s => console.log(s)); const o = Object.entries(r.g).map(([k, a]) => { a.sort((x, y) => x - y); return [k.slice(0, 44), a.length, ...[0.5, 0.95, 1].map(q => +a[Math.min(a.length - 1, Math.floor(a.length * q))].toFixed(0))]; }).filter(x => x[1] > 4);
-    console.log(`${r.why}: ${r.game} game s in ${r.real} s; cycles ${JSON.stringify(r.cyc)}; made ${JSON.stringify(r.made)}`);
+    console.log(`${r.why} ${r.r}: ${r.game} game s in ${r.real} s; cycles ${JSON.stringify(r.cyc)}; made ${JSON.stringify(r.made)}`);
     console.log(`line: ${r.L.frames} frames seen, board off the clock at most ${r.L.off} s; ${JSON.stringify(r.L.first)}`);
     console.log(`board at most ${r.b.max} m/s (${r.b.at}) ${JSON.stringify(r.b.list.slice(0, 8))}\nhis jumps ${r.j.n}, at most ${r.j.max} m/s (${r.j.at}) ${JSON.stringify(r.j.list.slice(0, 6))}`);
     console.log(`hands over 20 cm of ${o.length} steps [step, frames, median, 95 %, most]: ${o.filter(x => x[4] > 20).map(x => x.join(' ')).join('; ')}`); };
   const o = { visit: +(E.VISIT || 0), reload: +(E.RELOAD || 0), only: Boolean(E.ONLY), realMax: 1000 * +(E.MAX || 600) };
   let r = await play(o); say(r);
+  for (let i = 1; i < +(E.TIMES || 1) && r.why === 'end'; i++) {
+    console.log('AGAIN'); await p.evaluate(job => { const busy = JSON.stringify({ busy: state.isBusy, practising: state.isPracticing, riding: state.riding, holds: Boolean(carriedObject) }); window.__r = 'run'; runMachineJob(job, {}).then(r => { __r = String(r) + (r === true || r === 'running' ? '' : ' (' + state.speechBubble + ') before it ' + busy); }, e => { __r = 'ERR ' + e.message; }); }, job);
+    r = await play(o); say(r); }
   if (r.why === 'reload') { await load(false); await p.evaluate(() => { __r = 'reloaded'; }); r = await play({ ...o, reload: 0 }); say(r); }
   console.log('page errors', errs.length, errs.slice(0, 3).join(' | ')); await br.close(); srv.close(); if (srv2) srv2.close();
 })();

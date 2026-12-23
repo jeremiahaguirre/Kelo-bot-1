@@ -162,7 +162,7 @@ def annealer():
     grid(-W+.015, W-.015, .125, .605, D-.006, (.333, .70), (), 'lightGrey', .006, .014)
     box(-W, W, .62, .858, -D, D, 'satinSteel', .008, 2); box(-W+.002, W-.002, .612, .624, -D+.004, D-.004, 'dark', 0)
     # the floor of the chamber: soft brick round the glowing middle, a kiln shelf on posts
-    for a, b, c, d in ((-W+.01, W-.01, .30, D-.008), (-W+.01, W-.01, -D+.008, -.30), (-W+.01, -.64, -.30, .30), (.64, W-.01, -.30, .30)): box(a, b, .85, .880, c, d, 'fireclay', .003)
+    for a, b, c, d in ((-W+.002, W-.002, .30, D-.002), (-W+.002, W-.002, -D+.002, -.30), (-W+.002, -.64, -.30, .30), (.64, W-.002, -.30, .30)): box(a, b, .85, .8855, c, d, 'fireclay', .003)
     with part('inside'):
         cave(-.64, .64, .862, .880, -.30, .30, 'glow', ('y1',))
     for x in (-.50, 0, .50):

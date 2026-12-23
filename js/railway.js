@@ -314,10 +314,10 @@ function railRemove3D() {
       railShown = false;
     }
 // The ground along the corridor is redrawn when the cutting comes or goes
-function railRefreshGround() {
+function railRefreshGround(overFrames = false) {
       if (typeof siteRefreshValley !== 'function') return;
       const P = SITE.railCorridor.portal;
-      siteRefreshValley({ minX: P.x - 90, maxX: P.x + 90, minZ: P.z - 40, maxZ: P.z + 280 });
+      return (overFrames ? siteRefreshValleySteps : siteRefreshValley)({ minX: P.x - 90, maxX: P.x + 90, minZ: P.z - 40, maxZ: P.z + 280 });
     }
 // On or off: follow the store's unlock (checked every couple of seconds; cheap)
 // overFrames: in play, the bridge's part a piece a frame (js/railbridge.js: 233 ms in one)
@@ -327,9 +327,10 @@ function railSync(overFrames = false) {
       if (on === railShown || railComing) return;
       if (on && overFrames === true) {
         // (its height, the cutting's ground, the track: a frame each)
-        const steps = [railBuildProfile, railRefreshGround, railBuild3D, () => { if (typeof railBridgeSync === 'function') railBridgeSync(true, true); }];
+        const steps = [railBuildProfile, () => railRefreshGround(true), railBuild3D, () => { if (typeof railBridgeSync === 'function') railBridgeSync(true, true); }];
         railComing = true;
-        const next = () => { try { steps.shift()(); } catch (e) { console.warn('railway', e); } if (steps.length) setTimeout(next, 30); else railComing = false; };
+        let part = null;
+        const next = () => { try { if (part) { for (const t0 = performance.now(); part && performance.now() - t0 < 4;) if (part.next().done) part = null; } else { const more = steps.shift()(); if (more && typeof more.next === 'function') part = more; } } catch (e) { part = null; console.warn('railway', e); } if (part || steps.length) setTimeout(next, part ? 16 : 30); else railComing = false; };
         next();
         return;
       }

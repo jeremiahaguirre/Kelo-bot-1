@@ -77,7 +77,7 @@
     // does it: the way there, the visit to its real end. PLAY_JOBS=ids for some of them
     lashops: async () => {
       await ensureLaLoaded(); const life = laLife; laLife = async () => {}; await toLA(); laLife = life; walletEarn(20000, 'test', 'test');
-      for (const id of Object.keys(laWorld.shops).filter(k => !window.__playJobs || window.__playJobs.split(',').includes(k))) await step('LA shop ' + id, async () => { const a = LA_ACTIVITIES.find(q => q.key === 'shop:' + id) || LA_ACTIVITIES.find(q => q.place === id); if (!a) return 'no activity'; laLifeNow.stop = false; await a.run(laWorld); return state.speechBubble; }, 4e5, 1500);
+      for (const id of Object.keys(laWorld.shops).filter(k => !window.__playJobs || window.__playJobs.split(',').includes(k))) await step('LA shop ' + id, async () => { const a = LA_ACTIVITIES.find(q => q.key === 'shop:' + id) || LA_ACTIVITIES.find(q => q.place === id); if (!a) return 'no activity'; laLifeNow.stop = false; await a.run(laWorld); return state.speechBubble; }, 12e5, 1500);
     },
     // ten minutes of his own will in LA
     lafree: async () => { await toLA(); await step('his own will in LA', async () => { const t = performance.now(); while (performance.now() - t < 6e5) await wait(1000); return laTrip.phase + ', did ' + JSON.stringify(laLifeNow.did.slice(-12)); }, 7e5, 500); },

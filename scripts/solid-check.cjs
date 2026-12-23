@@ -1,7 +1,7 @@
 // Plays the built game on a clock of its own and measures, every frame, whether his DRAWN body stands in something DRAWN
 // (scripts/solid-page.js: triangles, not the game's lists of obstacles). The clock goes on 1/30 s a frame however long the
 // frame takes to work out, and nothing is drawn, so a run is quick, the same every time and not hurried or slowed by the machine.
-//   npm run build:site && node scripts/solid-check.cjs [part,part|all] [out.json]     (SITE=<_site>, JOBS=3 side by side, TOP=40)
+//   npm run build:site && node scripts/solid-check.cjs [part,part|all] [out.json]     (SITE=<_site>, JOBS=3 side by side, TOP=40, LA=1: with LA unlocked, its station and railway)
 // COST=1 (JOBS=1, nothing else running): also the longest frames, how much of each js/solid.js took, and at which step.
 // Every touch deeper than 3 cm: what, where, how deep, how long, how he was moved. Exit 1 when there is one.
 const { chromium } = require('playwright'), path = require('path'), fs = require('fs');
@@ -61,16 +61,16 @@ async function run(browser, base, name) {
   await page.addInitScript(() => { const pr = WebGL2RenderingContext.prototype; for (const m of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements', 'texSubImage2D', 'texImage2D', 'generateMipmap']) pr[m] = function () {}; });
   await page.goto(base + '/index.html', { timeout: 120000, waitUntil: 'load' });
   // The loading, on the same clock: nothing of the game has gone on yet. No picture is made, so no shaders to get ready and no camera to find a place for
-  await page.evaluate(async ({ arg, BEGIN }) => {
+  await page.evaluate(async ({ arg, BEGIN, la }) => {
     const C = window.__clock; window.alert = () => {}; shaderWarmFrame = () => {}; shaderWarmModel = async () => null; if (typeof shaderWarmLink === 'function') shaderWarmLink = () => true; window.renderWorld = renderWorld = () => {};
     if (arg.freeWill !== true) { decideNextAction = async () => {}; getStuckInSnow = () => {}; }   // (nor does deep snow send him off to learn about snowshoes)
     if (arg.freeWill !== true) state.placesNoticed = Object.assign(state.placesNoticed || {}, { workshop: Date.now(), plant: Date.now() });   // (he knows them: he left a drive to go and look at what he had just found)
     if (arg.day) ensureCalendar().startDayOfYear = arg.day;   // (the season it is played in)
     let still = null; await C.idle();   // (what the page asked for before its first frame)
     // (at work from the first frame on: he had set off to look at the concrete plant during the loading, and that walk went on right through the play)
-    while (C.now < BEGIN) { if (arg.freeWill !== true && typeof state !== 'undefined') { state.isPracticing = true; if (typeof _busyStuckSince !== 'undefined') _busyStuckSince = 0; } await C.go(50); C.trace.push([(C.now - BEGIN) / 1000, state.botPos ? +state.botPos.x.toFixed(4) : 0, state.botPos ? +state.botPos.z.toFixed(4) : 0, C.drawn, 'loading', C.asked + ' asked']); if (typeof renderer !== 'undefined' && renderer && still !== renderer) { still = renderer; renderer.render = () => { renderer.info.render.frame++; }; renderer.compile = () => new Set(); renderer.compileAsync = async () => {}; } }
+    while (C.now < BEGIN) { if (la && typeof state !== 'undefined' && !(state.unlockedFeatures || {}).laExpansion) state.unlockedFeatures = { ...(state.unlockedFeatures || {}), laExpansion: { at: Date.now(), via: 'test' } }; if (arg.freeWill !== true && typeof state !== 'undefined') { state.isPracticing = true; if (typeof _busyStuckSince !== 'undefined') _busyStuckSince = 0; } await C.go(50); C.trace.push([(C.now - BEGIN) / 1000, state.botPos ? +state.botPos.x.toFixed(4) : 0, state.botPos ? +state.botPos.z.toFixed(4) : 0, C.drawn, 'loading', C.asked + ' asked']); if (typeof renderer !== 'undefined' && renderer && still !== renderer) { still = renderer; renderer.render = () => { renderer.info.render.frame++; }; renderer.compile = () => new Set(); renderer.compileAsync = async () => {}; } }
     if (!still) throw new Error('no game after the loading');
-  }, { arg: part.arg || {}, BEGIN: 60000 });
+  }, { arg: part.arg || {}, BEGIN: 60000, la: Boolean(process.env.LA || (part.arg || {}).la) });
   await page.evaluate(fs.readFileSync(path.join(__dirname, 'solid-page.js'), 'utf8'));
   await page.evaluate(fs.readFileSync(path.join(__dirname, 'solid-page-out.js'), 'utf8'));
   await page.evaluate('window.__play = ' + part.play.toString() + '; 0');
@@ -122,7 +122,7 @@ function compare(a, b) {
 if (require.main === module && process.argv[2] === '--compare') compare(process.argv[3], process.argv[4]);
 else if (require.main === module) (async () => {
   const ask = process.argv[2] || 'all', names = ask === 'all' ? Object.keys(PARTS).filter(n => !PARTS[n].extra) : ask.split(',').flatMap(a => (PARTS[a] ? [a] : Object.keys(PARTS).filter(n => n.startsWith(a))));
-  console.log(`checker ${version()}, parts ${names.join(',')}, seed ${process.env.SEED || 'each its own'}, site ${SITE}`);
+  console.log(`checker ${version()}, parts ${names.join(',')}, seed ${process.env.SEED || 'each its own'}${process.env.LA ? ', LA on' : ''}, site ${SITE}`);
   const srv = await serve(SITE), base = `http://127.0.0.1:${srv.address().port}`, out = [], todo = names.slice(), t0 = Date.now();
   await Promise.all(Array.from({ length: Math.min(+process.env.JOBS || 3, todo.length) }, async () => {
     const browser = await chromium.launch();

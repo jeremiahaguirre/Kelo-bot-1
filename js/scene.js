@@ -143,6 +143,8 @@ function keloFloorAt(x, z) {
       if (dock !== null && dock > y) y = dock;
       const hall = typeof hallFloorAt === 'function' ? hallFloorAt(x, z) : null;
       if (hall !== null && hall > y) y = hall;
+      const line = typeof railFloorAt === 'function' ? railFloorAt(x, z) : null;   // (the railway's bank, js/railway.js)
+      if (line !== null && line > y) y = line;
       // (the drawn ground stays under a road, js/roads.js; a hair of the bare ground between the road's own corners is not
       // stood on, but a heap on the road, or the bridge over it, is)
       return road !== null && road > y - 0.05 ? road : y;

@@ -3413,6 +3413,21 @@ function keloSimSnap() {
       s.has = true;
     }
 
+// A step that would come onto ice he does not trust, on a walk to somewhere ashore: along the shore instead, where it is
+// shallowest. (His way kept to the shore, but a step a hair over the edge ended the whole walk, 48 u short of the Workshop.)
+// null: his goal is out there itself, or he has gone along like this for a long while and gets no farther: he stops at the edge
+const iceShore = { x: NaN, z: NaN, n: 0 };
+function iceShoreStep(p, sx, sz, step, goal) {
+      if (typeof waterDepthAt !== 'function' || waterDepthAt(goal) >= 0.06) return null;
+      if (iceShore.x !== goal.x || iceShore.z !== goal.z) Object.assign(iceShore, { x: goal.x, z: goal.z, n: 0 });
+      if (++iceShore.n > 600) return null;
+      let best = null, least = 0.12;
+      for (const a of [0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.57, -1.57]) {
+        const c = Math.cos(a), s = Math.sin(a), q = { x: p.x + (sx * c - sz * s) * step, z: p.z + (sx * s + sz * c) * step }, d = waterDepthAt(q);
+        if (d < least - 1e-6) { least = d; best = q; }
+      }
+      return best;
+    }
 // One step of his walking (or driving): the A* path, steering, braking, sliding along obstacles
 function keloWalkStep(h, st) {
       const trip = typeof indoorTrip !== 'undefined' ? indoorTrip : null;
@@ -3441,7 +3456,9 @@ function keloWalkStep(h, st) {
       if (typeof iceStepBlocked === 'function' && iceStepBlocked(state.botPos)) {
         state.botPos.x -= sx * step;
         state.botPos.z -= sz * step;
-        state.targetPos = { x: state.botPos.x, z: state.botPos.z };
+        const on = iceShoreStep(state.botPos, sx, sz, step, state.targetPos);
+        if (on) { state.botPos.x = on.x; state.botPos.z = on.z; }
+        else state.targetPos = { x: state.botPos.x, z: state.botPos.z };
       }
       // Exhausted legs give way now and then (js/needs.js); he stops while he picks himself up
       if (typeof maybeStumble === 'function' && maybeStumble(st)) {

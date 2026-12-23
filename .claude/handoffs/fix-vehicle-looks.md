@@ -1,7 +1,6 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
-Branch fix/vehicle-looks (Vehicle looks #1), from trial/seventyfirst 2ad2422. LOOK-6, BUG-254 (vehicles' part), BUG-255.
+Branch fix/vehicle-looks (Vehicle looks #1, #2), trial/seventyninth b335b06 merged. READY: the first six, BUG-255 and the budget at dfbb93fe, full gates there on a clean checkout: 3642 pass, 0 fail, both builds, smoke and old save 0 page errors. LOOK-6, BUG-254 (vehicles' part).
 Jeremiah 2026-12-23: "I want the same attention to detail you are giving the skins to all machines and vehicles".
-
 ## How it works
 - tools/blender/vehicles/look.py is the detail kit on top of vkit.py: shapes (box, prism, loft, lathe, rail, hose...), what machines have (door, louvre, lamp, seat, steering, lever, ram, crawler, belt, conveyor, grating, railing, wheel with tread, sign, text), boat hulls. `begin()`, `on(empty)`, `at(...)`, `both()` (left side mirrored, lettering still reads right), `finish(name)`.
 - Small coloured things (decal_, knob_, lever_, lamp_, bit_, screen) become one mesh a part, `bits`, coloured at its corners: one draw, no shadow. Metals that look alike are one material (SAME); `same(steel='frame_dark')` for a small part. A lone flat face: flat() / quad().
@@ -11,11 +10,9 @@ Jeremiah 2026-12-23: "I want the same attention to detail you are giving the ski
 - Outline: node scripts/vehicle-outline.cjs <old.glb|dir> <new.glb|dir> <name> (the slices of js/vehiclesolid.js). A long triangle counts in every band of height it spans.
 - Held together: node tests/machine-attach.js <files> (copied from fix/machine-looks, plus one line for `bits`: expect a merge conflict, keep this one). tests/vehicle-holds.test.js: DONE = none loose; tests/vehicle-holds.json = how many the others had, may not rise. Take a finished one out of the json and add it to DONE.
 - The seat must be the only thing in material `seat` (it slides for him). Marks, ctl_ pivots and node names stay as in the old script.
-
 ## Done (sheet 1: .claude/handoffs/fix-vehicle-looks/sheet-1-before-after.jpg, its look approved, see above)
 - Paver, crusher, screening plant, kayak, canoe, balloon (wicker is a new surface in js/surfaces.js).
 - BUG-255: js/heavykit.js hvRimGeos, disc and barrel faced inward; every code-drawn wheel had a hole.
-
 ## The budget (every further vehicle follows it)
 - scripts/vehicle-budget.mjs <file.glb>, run by look.py finish() (about a minute): 1 faces nobody can see go out (joints that need them keep them, tests/vehicle-holds.test.js); 2 only fronts are drawn: backs that can be seen get faces of their own; 3 three plainer lists over the same corners from 36, 16 and 7 dots a metre, at most 0.4 dot off; 4 which shapes throw a shadow. js/vehiclebudget.js reads it: the list is chosen at every draw by the camera that draws; one shadow shape a part, only in the shadow pass. o.geometry is always the near shape: colliders, rays and outlines do not depend on the lens.
 - Limits: 19,000 triangles near (aim at 15,000), 560 KB, middle list at most 0.7 of near (tests/vehicle-budget.test.js). Skins with something a few mm on or behind them: name in WHOLE or THIN in the script. What moves against the body is a node of its own.
@@ -23,20 +20,17 @@ Jeremiah 2026-12-23: "I want the same attention to detail you are giving the ski
 - Proof of the look: scripts/vehicle-same.cjs <old site> <new site> <out> <names>. Cost: scripts/vehicle-views-cost.cjs high|fast <site>... (his parked vehicles, whole pictures).
 - Measured 2026-12-23, software drawing, 960x540, against the trial without this work (same places): High yard +0.1 %, heavy yard +0.2 %, quarry +2.9 %, boathouse -0.6 %, balloon +0.3 %; Low yard -2.2 %, heavy +0.3 %, quarry -1.3 %, boathouse +2.3 %, balloon -1.1 %. Against live: quarry, boathouse, balloon -6.3 to +2.2 % on High and Low; in the yards live parks other vehicles in the picture, so no fair number. The six filling the view: High +7 %, Low +4 % (was +49 %).
 - Changed to the eye: the sun now comes in through cab glass (glass threw a black shadow).
-
 ## Next
-1. Low-loader: its tractor is drawn in code (js/lowloader.js, 42,764 triangles with the trailer, 91 draws). Idea, not tried: a `body` node with its own real tractor in lowloader.glb. Trailer plain, winch and ramps thin.
+1. Low-loader (read, nothing made yet): its tractor is drawn by js/lowloader.js lowloaderModel lines 54 to 96. Add to tools/blender/vehicles/lowloader.py on look.py's kit: `body`, `door`, wheels at x 3.0 (r 0.55) and dual axles at -1.2 and -2.55; keep sizes (x 3.8 to -11.6, cab 0.5 to 2.0, z 1.22, roof 3.1), seat (1.0, 2.03, -0.5), kingpin -0.6, fifth wheel 1.22 high; the drawn body is hidden as soon as the file has a `body` (js/vehicleglb.js vglbApply), so the trailer axles need nodes too. Tests: lowloader-*, maintenance, articroute.
 2. Roller, tandem roller, helicopter, pickup, dump truck / mixer / grain truck (BUG-254: the cab step hangs in the air; each its own cab), combine, snowmobile, grader. Then a sheet.
 3. The rest: tractors, dozer, excavator (loose grousers), bike (reflector and cranks loose), rowboat (stern and rim thin), LA: sedans, bus, food truck (flat black windows, boxes; the wheels come from code), car carrier, e-bike, scooter. Chore mower and snow blower (assets/models/buildings/chore-*.glb) not looked at yet.
 4. LA vehicles: let their loader read the budget's lists.
-
 ## Checked
 - Checker old and new alike: quarry, boardwork1 (new part: paver, rollers, grader), board1, board2: 0 touches from these models. boardwork2 (combine, grain truck, snowmobile, helicopter, tractor) never run.
 - Seats, grips, marks and sizes: the vehicle files' tests, 160 of 160.
 
 - Paddles rest on the boats (tests/vehicle-rest.test.js); flames from both coils, climbing and in bursts, none parked (tests/balloon-flame.test.js).
 - With trial/seventyninth: paver driven once round its yard (checker part `paver`), 107 u, 0 touches; old save of live loads, 0 page errors; smoke 0 page errors; Low at phone size by eye.
-
 ## Not verified
 - A real graphics card, a real phone; paving with the paver; his hands on the new levers seen live; the flame in a live flight (seen on the model alone).
 - Details beyond the data sheets are estimated (said at the top of each script).

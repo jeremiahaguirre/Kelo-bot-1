@@ -348,8 +348,9 @@ function keloApplyIK(t, dt, ctx) {
           // the first bit of the swing lets go of the planted spot (from where the swing really began)
           const p0 = Math.min(0.95, F.liftP || 0);
           let rel = smoothstep((p - p0) / ((1 - p0) * (0.3 + 0.7 * Math.min(1, p0 / 0.3))));
-          // (at 5 u a second at most: as a turn on the spot ran into a walk, the step was half over in one frame and his foot 22 cm on, BUG-268)
-          rel = F.rel = Math.min(rel, (F.rel || 0) + 5 * dt / Math.max(0.02, Math.hypot(A.x - F.liftX, A.z - F.liftZ)));
+          // (over 4 frames at the least as he sets off: as a turn on the spot ran into a walk, the step was half over in one frame and his
+          // foot 22 cm on, BUG-268. At a walk the step itself is as quick as that and has its own time)
+          rel = F.rel = Math.min(rel, (F.rel || 0) + dt * (14 + 46 * smoothstep(((a.speed || 0) - 0.5) / 0.8)));
           T.set(F.liftX + (A.x - F.liftX) * rel, g + KELO_IK.ankle + clear, F.liftZ + (A.z - F.liftZ) * rel);
           if (!lockXZ) T.set(A.x, g + KELO_IK.ankle + clear, A.z);
           F.pitch = F.pitch * (1 - k) + (F.landPitch || 0) * k;

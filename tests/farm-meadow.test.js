@@ -58,3 +58,8 @@ it('the dozer that clears the land pushes the trees over and is not held by them
   assert.equal(r.during, true); assert.equal(r.after, false); assert.equal(r.down, true); assert.equal(r.aside, 3);
   if (r.way) { assert.equal(r.way.length, 2); assert.ok(Math.abs(r.way[1].x - r.stop.x) < 1e-6 && Math.abs(r.way[1].z - r.stop.z) < 1e-6, 'he stops where he opens the gate'); assert.deepEqual(r.beside, [r.stop]); assert.equal(r.inside.length, 0); }
 });
+it('the farm on the east meadow is no hillside: little earth to move, as much to fill as to cut (BUG-286), and the hills as they were 300 units in', () => {
+  const r = J(`state.farm = farmDefaultState(); const q = farmSurveySite(FARM_SITE_CANDIDATES.find(s => s.id === 'east')); return { cut: q.cutM3, fill: q.fillM3, relief: q.reliefM, in300: siteMeadowFoot(480, 300), west: siteMeadowFoot(100, 90), foot: siteMeadowFoot(480, 90) };`);
+  assert.ok(r.cut < 10000 && r.fill < 10000 && Math.abs(r.cut - r.fill) < 2500, JSON.stringify(r)); assert.ok(r.relief <= 3);
+  assert.equal(r.in300, 300); assert.equal(r.west, 90); assert.equal(r.foot, 0);
+});

@@ -12,6 +12,7 @@ const tools = () => {
   };
   window.round = (p, r, yaw, up) => [p.x + Math.cos(yaw) * r, p.y + up, p.z + Math.sin(yaw) * r]; window.near = p => [p.x, p.y + 1.1, p.z];
   window.most = a => +Math.max(...a).toFixed(1); window.mid = a => +a.slice().sort((x, y) => x - y)[a.length >> 1].toFixed(1);
+  if (typeof noticeNewPlaces === 'function') noticeNewPlaces = async () => {};   // (a found place calls him away)
   decideNextAction = async () => {}; agendaTick = goalsTick = runAutonomousLifeTick = runFamiliarRoutineTick = agendaLifeTick = () => false; isBrainPaused = true;
   { const cal = ensureCalendar(); cal.epoch -= ((11.5 - worldNow().hour + 24) % 24) / 24 * WORLD_DAY_MS; applyTimeOfDay(); }
 };
@@ -27,15 +28,16 @@ const chore = async key => {
   const moved = Math.hypot(M.x - p0.x, M.z - p0.z) / 1.6; M.on = false; choreRelease(M); return { frames: L.length, movedM: +moved.toFixed(1), handsCmMid: [mid(L), mid(R)], handsCmMost: [most(L), most(R)], framesOver20cm: L.filter((l, i) => Math.max(l, R[i]) > 20).length, firstOver: L.findIndex((l, i) => Math.max(l, R[i]) > 20), pics };
 };
 const scooter = async () => {
+  currentSeason = () => 'Summer';   // (no errand about the snow on the way)
   for (let i = 0; i < 100 && !keloIsFree(); i++) await wait(100); const v = findScooter() || registerVehicle('Stand-up electric scooter') || findScooter(); if (!v) return { err: 'no scooter' }; v.charge = 100; const m = () => vehicleMeshes[v.id]; for (let i = 0; i < 300 && !(m() && m().userData.gripL); i++) await wait(100);
   let glb = false; for (let i = 0; i < 200 && !glb; i++) { m().traverse(o => { if (o.name === 'vglb:steerPivot') glb = true; }); await wait(50); }
-  const L = [], R = [], F = [], pics = []; let stop = false, steer = 0, rate = 0, yaw0 = null, turnedBy = 0;
+  const L = [], R = [], F = [], pics = []; let stop = false, steer = 0, rate = 0, stand = 0, yaw0 = null, turnedBy = 0;
   const see = () => { if (stop) return; const c = keloClip.cur; if (state.riding === v.id && c && c.A.name === 'scoot' && c.phase === 'loop') { const g = m(); scene.updateMatrixWorld(); L.push(Math.min(palm(keloLeftHand, keloLeftElbow).distanceTo(W3(g.userData.gripL)), palm(keloLeftHand, keloLeftElbow).distanceTo(W3(g.userData.gripR))) / 1.6 * 100); R.push(Math.min(palm(keloRightHand, keloRightElbow).distanceTo(W3(g.userData.gripR)), palm(keloRightHand, keloRightElbow).distanceTo(W3(g.userData.gripL))) / 1.6 * 100);
-    F.push(Math.abs(Math.min(W3(keloLeftFoot).y, W3(keloRightFoot).y) - KELO_IK.ankle - g.userData.mini.localToWorld(new THREE.Vector3(-.06, .215, 0)).y) / 1.6 * 100); steer = Math.max(steer, Math.abs(g.userData.steerPivot.rotation.y)); rate = Math.max(rate, Math.abs(keloMotion.yawRate)); if (yaw0 === null) yaw0 = g.rotation.y; turnedBy = Math.max(turnedBy, Math.abs(g.rotation.y - yaw0)); } requestAnimationFrame(see); }; see();
+    F.push(Math.abs(Math.min(W3(keloLeftFoot).y, W3(keloRightFoot).y) - KELO_IK.ankle - g.userData.mini.localToWorld(new THREE.Vector3(-.06, .215, 0)).y) / 1.6 * 100); steer = Math.max(steer, Math.abs(g.userData.steerPivot.rotation.y)); stand = Math.min(stand, g.userData.kickstand.rotation.z); rate = Math.max(rate, Math.abs(keloMotion.yawRate)); if (yaw0 === null) yaw0 = g.rotation.y; turnedBy = Math.max(turnedBy, Math.abs(g.rotation.y - yaw0)); } requestAnimationFrame(see); }; see();
   let to = null; for (const [x, z] of [[-30, 6], [30, 6], [6, -30], [-18, -18], [18, -18], [0, -14], [-14, 0], [14, 0]]) { const q = { x: v.x + x, z: v.z + z }; try { if (await canDriveThere(v, q)) { to = q; break; } } catch (e) {} } if (!to) return { err: 'nowhere to ride' };
   const drive = driveVehicle(v, to, 'live check'); const o = { x: v.x, z: v.z }; for (let i = 0; i < 900 && !(L.length > 40 && Math.hypot(m().position.x - o.x, m().position.z - o.z) > 9); i++) await wait(50);
   if (L.length) { const p = W3(m()), y = m().rotation.y; pics.push(snap(round(p, 4.6, -y + .6, 2.0), near(p)), snap(round(p, 4.2, -y + 2.5, 1.7), near(p))); } const d = await Promise.race([drive, wait(60000)]), why = { d, fail: state.lastDriveFail, say: state.speechBubble, wentU: +Math.hypot(m().position.x - o.x, m().position.z - o.z).toFixed(1) }; stop = true;
-  if (!L.length) return { err: 'never rode', glb, why }; return { glb, why, frames: L.length, handsCmMid: [mid(L), mid(R)], handsCmMost: [most(L), most(R)], solesCmMost: most(F), steerDeg: +(steer * 57.3).toFixed(1), turnedDeg: +(turnedBy * 57.3).toFixed(0), rateMost: +rate.toFixed(2), standDeg: +(m().userData.kickstand.rotation.z * 57.3).toFixed(0), pics };
+  if (!L.length) return { err: 'never rode', glb, why }; return { glb, why, frames: L.length, handsCmMid: [mid(L), mid(R)], handsCmMost: [most(L), most(R)], solesCmMost: most(F), steerDeg: +(steer * 57.3).toFixed(1), turnedDeg: +(turnedBy * 57.3).toFixed(0), rateMost: +rate.toFixed(2), standDeg: +(stand * 57.3).toFixed(0), pics };
 };
 const toLA = async () => {
   await ensureLaLoaded(); laLife = async () => {}; laSetUnlocked(true, 'test'); const cal = ensureCalendar(); cal.epoch -= ((12 - worldNow().hour + 24) % 24) / 24 * WORLD_DAY_MS; applyTimeOfDay(); let ok = false; for (let i = 0; i < 240 && !ok; i++) { ok = laTripTeleport(); if (!ok) await wait(250); } await wait(6000); return ok;

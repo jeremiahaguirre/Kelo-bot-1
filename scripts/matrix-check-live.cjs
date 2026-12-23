@@ -71,12 +71,25 @@ async function begin(page, area) {
       for (const c of o.children) look(c, w); };
     // right after three.js has brought everything up to date and before a picture's own hooks move on: at the end of the scene's own round
     const was = THREE.Object3D.prototype.updateMatrixWorld; let n = 0;
-    scene.updateMatrixWorld = function (f) { was.call(this, f); if (++n % 6 && !expect) return; R.pictures++; this.children.forEach(c => look(c, this.matrixWorld)); if (expect) { const e = expect; expect = null; if (!e()) { R.late++; } } };
+    const outer = renderer.render; let full = null; R.missing = 0; R.first = {}; renderer.render = function (sc, cam) { if (sc === scene) full = scene.children.slice(); return outer.apply(this, arguments); };
+    let phase = '';
+    scene.updateMatrixWorld = function (f) { was.call(this, f); R.all = (R.all || 0) + 1;
+      // (nothing that belongs into this picture left out: at home the whole scene, in LA whatever has something to do with it)
+      if (full && this.children !== full) { const on = new Set(this.children), la = camera.layers.mask === 1 << LA_LAYER; for (const o of full) if (!on.has(o) && o.parent === scene && (!la || homeAwayNeeded(o))) { R.missing++; note(o, 'missing ' + laTrip.phase); } }
+      if (laTrip.phase !== phase) { phase = laTrip.phase; R.first[phase] = (R.first[phase] || 0) + 1; } else if (++n % (laTrip.phase === 'la' || laTrip.phase === 'home' ? 6 : 2) && !expect) return; R.pictures++; this.children.forEach(c => look(c, this.matrixWorld)); if (expect) { const e = expect; expect = null; if (!e()) { R.late++; } } };
     const far = o => o.matrixWorld.elements[12]; let k = 0; const extra = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial()); if (typeof LA_LAYER !== 'undefined') extra.layers.enable(LA_LAYER);
     window.__stir = () => { const v = ++k, hosts = [scene, keloGroup, scene.children.find(o => o.isGroup && o.children.length > 40 && (laTrip.phase !== 'la' || o.layers.mask & 32 || homeAwayNeeded(o)))].filter(Boolean), h = hosts[v % hosts.length]; R.turns++;
       if (v % 2) { extra.position.set(v, 1, 2); h.add(extra); h.updateWorldMatrix(true, false); const want = extra.position.clone().applyMatrix4(h.matrixWorld).x; expect = () => Math.abs(far(extra) - extra.position.clone().applyMatrix4(h.matrixWorld).x) < 1e-3; } else if (extra.parent) extra.parent.remove(extra); };
   });
   const run = async (what, n) => { for (let i = 0; i < n; i++) await s.page.evaluate(async i => { __stir(); if (i % 8 === 3 && laTrip.phase !== 'la') { const v = registerVehicle('A pickup truck'); renderVehicles3D(); window.__pv = v; } if (i % 8 === 6 && window.__pv) { state.vehicles = state.vehicles.filter(q => q !== window.__pv); renderVehicles3D(); } await __frames(12, 1000 / 30); }, i); console.log(what, JSON.stringify(await s.page.evaluate('__m')).slice(0, 700)); };
-  await run('home', 60); await begin(s.page, 'la'); await s.page.evaluate('__pictures(true)'); await run('LA', 90);
-  await s.page.evaluate(() => { laTripAbortHome(); }).catch(e => console.log('leave', String(e).slice(0, 100))); await run('home again', 60);
+  const tell = async what => console.log(what, JSON.stringify(await s.page.evaluate('({ ...__m, carries: Boolean(carriedObject && carriedObject.visible), phase: laTrip.phase })')).slice(0, 900));
+  const until = async (phase, most) => { for (let i = 0; i < most && await s.page.evaluate('laTrip.phase') !== phase; i++) await s.page.evaluate(() => __frames(30, 1000 / 30)); await tell('till ' + phase); };
+  await run('home', 60);
+  // there by train as he does it, a shop's doors in LA, and home again by train
+  await s.page.evaluate(() => { window.__hold1 = () => {}; clearInterval(window.__iv); state.isPracticing = state.isBusy = false; laSetUnlocked(true, 'test'); laLife = async () => {}; window.__trip = 'none'; (async () => { for (let i = 0; i < 200 && laTrip.phase === 'home'; i++) { state.isPracticing = state.isBusy = false; const r = await laTripStart('check'); __trip = 'there ' + r; if (!r) await new Promise(q => setTimeout(q, 500)); } })().catch(e => { __trip = 'error ' + e.message; }); });
+  await until('la', 900); console.log('   ', await s.page.evaluate('__trip'));
+  await s.page.evaluate(() => { const ids = ['casaLuz', 'starLane'].filter(k => laWorld.places[k]); window.__walk = 0; (async () => { for (let i = 0; i < 6; i++) { await laGoTo(ids[i % 2], laWorld, {}); __walk++; } })().catch(e => { __walk = 'error ' + e.message; }); });
+  await run('LA', 120); console.log('    shops', await s.page.evaluate('__walk'));
+  await s.page.evaluate(() => { __trip = 'none'; laTripReturn().then(r => { __trip = 'back ' + r; }, e => { __trip = 'error ' + e.message; }); });
+  await until('home', 900); console.log('   ', await s.page.evaluate('__trip')); await run('home again', 60);
   console.log('page errors', s.errors.length, s.errors[0] || ''); await s.browser.close(); s.srv.close(); })().catch(e => { console.error(e); process.exit(1); });

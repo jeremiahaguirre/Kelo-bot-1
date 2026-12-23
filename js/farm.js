@@ -199,9 +199,17 @@ async function farmPark(v) {
       if (!v) return;
       const s = parkingSlotsFor(vehicleTypeFor(v.name), v.name)[0];
       farmSay(`Putting the ${farmPlain(v.name).replace(/ with .*$/, '')} away`, '🚜');
-      const parked = await farmDrive(v, { x: s[0], z: s[1] });
+      const way = await farmBayWay(v, s), parked = way ? await farmFollow(v, { x: s[0], z: s[1] }, way) : await farmDrive(v, { x: s[0], z: s[1] });
       await farmUnboard(v);
       return parked;
+    }
+// From the yard near its bay the quickest way in, of one curve and straights (or null: he drives there as ever). The general search
+// (js/rigplan.js) looked at 50,000 poses for the big tractor's from where he sets the disc down, and he stood there meanwhile
+async function farmBayWay(v, s) {
+      const me = state.riding === v.id && drvRiding(), goal = { x: s[0], z: s[1] }, h = (s[2] || 0) + Math.PI / 2;
+      if (!me || !farmSite() || Math.hypot(goal.x - state.botPos.x, goal.z - state.botPos.z) > 45) return null;
+      const ways = []; for (const how of ['nose', 'back']) { const w = await farmRoundWay(me, goal, h, how); if (w) ways.push(w); }
+      return ways.sort((a, b) => farmWayCost(a) - farmWayCost(b))[0] || null;
     }
 // Ready to go: know-how, and diesel (filled at the farm's own tank when it is there)
 async function farmFuelUp(v) {
@@ -416,7 +424,24 @@ const FARM_WAY_SHORT = 140;   // (poses, 0.35 u apart: 30 m)
 // (and with it on, out of its row to open ground and, backwards, in again: from spot to spot, [xm, dm, faces the field road, else south].
 // Out of the apron there is one way, between the farmhouse and the fuel tank, 20 cm wider than the disc, and the big tractor did not find it by itself)
 const FARM_RUN_OUT = { disc: [[32.75, 28, 0], [44, 11, 1]], plough: [[32.75, 28, 0], [44, 11, 1]], sprayer: [[44, 11, 1]] };
-const FARM_RUN_IN = { disc: [[30, 13, 3], [44, 11]], drill: [[42, 12], [48, 13]], plough: [[30, 13, 3], [44, 11]], sprayer: [[67, 21, 3], [44, 11], [50, 10]], cart: [[7.2, 15.8], [7.2, 17.5], [13.4, 13.3], [7.2, 13.3]], spreader: [[17, 11], [21, 11], [25, 11]] };   // (from where he backs it in, with it behind him: the first that has a clear way; a 3: facing the gate, along the lane past the way in, and round into it in one curve)
+const FARM_RUN_IN = { disc: [[32, 13, 3], [44, 11]], drill: [[42, 12], [48, 13]], plough: [[30, 13, 3], [44, 11]], sprayer: [[67, 21, 3], [44, 11], [50, 10]], cart: [[7.2, 15.8], [7.2, 17.5], [13.4, 13.3], [7.2, 13.3]], spreader: [[17, 11], [21, 11], [25, 11]] };   // (from where he backs it in, with it behind him: the first that has a clear way; a 3: facing the gate, along the lane past the way in, and round into it in one curve)
+// (to the sprayer, to fetch it: from ahead of its tongue, heading for the ditch, he turns in and has 6 u to back)
+const FARM_FETCH_FROM = { sprayer: [[33, 13.5, 4], [44, 11], [50, 10]] };
+// (the disc: nose first up the gap into the apron, a point after the other, facing the sheds, and only the last quarter turn backwards into its
+// place. Backed in from the lane it was 60 u of backing, over a minute)
+const FARM_DRIVE_IN = { disc: [[32.75, 28], [32.75, 46]] };
+async function farmDriveInWay(me, key, goal) {
+      let at = null, path = [];
+      for (const [xm, dm] of FARM_DRIVE_IN[key]) {
+        const p = farmWorld(xm, dm), leg = await farmRoundWay(me, p, Math.PI, 'nose', at, FARM_ROUND_FINE);
+        if (!leg) return null;
+        path = path.concat(path.length ? leg.slice(1) : leg); at = { ...p, h: Math.PI };
+      }
+      const last = await farmRoundWay(me, goal, goal.h, 'back', at);
+      if (!last) return null;
+      path = path.concat(last.slice(1)); path.loop = true;
+      return path;
+    }
 // Up to an implement: there first, then lined up with it, a tractor backing, the combine
 // nose on to its header. A long tractor that has turned in as near as it can is there too (the pin reaches 2.2 u)
 async function farmAtCoupling(v, key) {
@@ -452,26 +477,27 @@ async function farmAtCoupling(v, key) {
       const way = async () => { const me = riding(); return me && far(p) < 90 && plan(me, null); };
       // No way from here: from a spot he knows of, or from the open ground ahead of it, or to one side, whence it backs round in one curve
       const R = (riding() || {}).turnR || 6, ahead = (d, side) => ({ x: p.x + Math.sin(h) * d + Math.cos(h) * side, z: p.z + Math.cos(h) * d - Math.sin(h) * side }), k = nose ? -1 : 1;
-      const spots = ((putting || key === 'sprayer') && FARM_RUN_IN[key] ? FARM_RUN_IN[key].map(q => ({ ...farmWorld(q[0], q[1]), a: q[2] ? -farmImplFacing('disc') : null })) : []).concat([short, ahead(k * R * 1.5, 0), ahead(k * R * 1.4, -R * 1.2), ahead(k * R * 1.4, R * 1.2)]);
+      if (putting && FARM_DRIVE_IN[key] && far(p) < 90) { const me = riding(), path = me && await farmDriveInWay(me, key, { ...p, h }); if (path && (await go(path))) return true; }
+      const spots = ((putting ? FARM_RUN_IN : FARM_FETCH_FROM)[key] || []).map(q => ({ ...farmWorld(q[0], q[1]), a: q[2] === 4 ? 0 : q[2] ? -farmImplFacing('disc') : null })).concat([short, ahead(k * R * 1.5, 0), ahead(k * R * 1.4, -R * 1.2), ahead(k * R * 1.4, R * 1.2)]);
       // (short ways first, any after: a planned curve goes at a walking pace, 0.6 m/s backwards, up to a spot he just drives)
       for (const most of [FARM_WAY_SHORT, Infinity]) {
-        const ok = path => path && path.length - most0 < most, last = async () => { const path = await way(); return ok(path) && (await go(path)); };
+        const ok = (path, any) => path && (any || path.length - most0 < most), last = async any => { const path = await way(); return ok(path, any) && (await go(path)); };
         if (await last()) return true;
         for (const q of spots) {
           if (state.riding !== v.id) break;
           // (turned so that there is a way on from it: he drove round and round a spot with the sprayer on, and came to the lane facing
           // where he could not turn in)
-          const turns = [];
+          const turns = [], any = q.a !== null && q.a !== undefined;   // (a spot he knows he can back in from: however long the way is)
           for (const a of typeof q.a === 'number' ? [q.a] : [h, h - Math.PI / 2, h + Math.PI / 2, h + Math.PI]) {
             const me = riding();
-            if (me && farmPathClear(me, [{ ...q, h: a }, { ...q, h: a }]) && ok(await plan(me, { ...q, h: a }))) turns.push(a);
+            if (me && farmPathClear(me, [{ ...q, h: a }, { ...q, h: a }]) && ok(await plan(me, { ...q, h: a }), any)) turns.push(a);
           }
           if (!turns.length) continue;
           for (const a of turns) {
             const me = riding(), line = me && far(q) < 60 && await farmRoundWay(me, q, a, 'nose', null, typeof q.a === 'number' ? FARM_ROUND_FINE : FARM_ROUND);
-            if (line && line.length < most * 1.5 && (await farmFollow(v, q, line)) !== false && (await last())) return true;
+            if (line && line.length < most * 1.5 && (await farmFollow(v, q, line)) !== false && (await last(any))) return true;
           }
-          if (far(q) > 20) { await farmDrive(v, q, 1, 45000); if (await last()) return true; }
+          if (far(q) > 20) { await farmDrive(v, q, 1, 45000); if (await last(any)) return true; }
         }
       }
       // (set down only where it belongs, and straight: askew in the yard it would be in everybody's way. Fetched, it may be a little off the pin)
@@ -1192,6 +1218,8 @@ function farmStripRoom(v, a, dir) {
 // (how 'strip': dir is the way it faces, 1 or -1 along x, and it backs to the start; 'back': dir is the heading, and it backs up to goal,
 // the curve backing too where that is shorter; 'nose': on to goal forwards)
 const FARM_ROUND = [0, 3, 6, 12, 18, 26, 36], FARM_ROUND_FINE = [0, 1.5, 3, 4.5, 6, 7.5, 9, 10.5, 12, 13.5, 15, 16.5, 18, 21, 24];   // (fine: into a gap little wider than the disc)
+// (backwards he goes 0.9 u/s, forwards on such a way 2.4, and he stops where it changes: js/manoeuvre.js manPose)
+function farmWayCost(path) { return path.reduce((n, q, i) => n + (q.rev ? 2.7 : 1) + (i && q.rev !== path[i - 1].rev ? 12 : 0), 0); }
 // (at once, or, for him at work, a few ms a frame)
 function farmRoundPath(me, goal, dir, how = 'strip', from = null) { const G = farmRoundSteps(me, goal, dir, how, from); for (;;) { const q = G.next(); if (q.done) return q.value; } }
 async function farmRoundWay(me, goal, dir, how = 'strip', from = null, lens = FARM_ROUND) {
@@ -1216,7 +1244,7 @@ function* farmRoundSteps(me, goal, dir, how, start = null, lens = FARM_ROUND) { 
         const curve = drvLineUpPath(from, h0, q, h1, me.turnR, path => (how !== 'strip' || !path[0].rev) && farmPathClear(me, path));
         if (!curve) continue;
         // (not the first way there is: the quickest of the next ones too, backwards counting double)
-        const path = [...first, ...curve, ...last], cost = path.reduce((n, q) => n + (q.rev ? 2 : 1), 0); path.loop = true;
+        const path = [...first, ...curve, ...last], cost = farmWayCost(path); path.loop = true;
         if (!best || cost < best.cost) best = { path, cost };
         if (++found >= 8) break;
       } }

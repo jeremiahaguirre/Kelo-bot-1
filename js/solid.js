@@ -679,7 +679,7 @@ const SOLID_YARD = { R: -0.25, TILE: 8, NEAR: 18, FAR: 34, AGAIN_MS: 4000, STILL
 const solidYard = { tiles: new Map(), job: null, at: 0, put: 0, known: new WeakSet(), doors: new Map() };
 function solidDoorLets(r) {   // (one that is no obstacle to his planner: true)
       const door = solidDoorOf(r.o), D = door && solidYard.doors.get(door);
-      return Boolean(door) && !(D && D.on && solid.frames - r.moved >= 30 && performance.now() - D.at < 6000);
+      return Boolean(door) && !(D && D.on && solid.frames - r.moved >= 12 && performance.now() - D.at < 6000);
     }
 function solidTileWhat(i, j, own) {   // the still things over a tile
       const T = SOLID_YARD.TILE, C = SOLID.CELL, out = new Set();
@@ -723,12 +723,12 @@ function solidYardKnow(r) {
       if (Y.known.has(r) || r.i === undefined || r.round) return;   // (somebody he meets is no still thing)
       const door = solidDoorOf(r.o);
       if (door) {
-        // (a door opens for him, so it is no wall to his planner. But one that stands open across his way and holds him, half a second and
-        // more, is one where it stands, until 6 s after he last ran against it: he stood before the Workshop's own door leaf and gave up)
+        // (a door opens for him, so it is no wall to his planner. But one that stands open across his way and holds him, an eighth of a second
+        // and more, is one where it stands, until 6 s after he last ran against it: he stood before the Workshop's own door leaf and gave up)
         const now = performance.now(), D = Y.doors.get(door);
-        if (solid.frames - r.moved < 30) return;
+        if (solid.frames - r.moved < 12) return;
         if (!D || now - D.at > 1000 && !D.on) { Y.doors.set(door, { from: now, at: now, on: false }); return; }
-        D.at = now; if (D.on || now - D.from < 500) return;
+        D.at = now; if (D.on || now - D.from < 120) return;
         D.on = true; Y.from = null; Y.job = null; return;
       }
       Y.known.add(r); Y.from = null; Y.job = null;

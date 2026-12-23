@@ -19,7 +19,8 @@ Branch fix/airplane-north, code at ae17d0e, origin/trial/sixtyfifth merged (35aa
 3. Hard edges in the lake, lower right (1410,810 and 900,790): probably the ends of SEA_DEPTH_BOX (js/realism.js, z 42 and x 140), not checked.
 4. The asphalt (east_road, starts 65, 5.2) ends in a slanted edge on the gravel: a straight cut with a kerb or feathered gravel (js/roads.js roadJoined).
 5. Boat trip: home in 1 of 4 runs, must be every time. After winching he stands at (26.3, 19.3), door at (21.6, 16.4); findPath goes straight
-   through the parked pickup, which is not in worldObstacles. Reported for Solid world #2; that the last check stops him is not traced.
+   through the parked pickup, which is not in worldObstacles. With Solid world #2; that the last check stops him
+   is not traced. FIRST try it with af6da38 (fix/solid-vehicles, Driving #29: he counted as arrived 0.9 u early, solidArrival).
    On trial/sixtyfifth it failed too, earlier, in the 1 run I made ("can't get over to the Rowboat").
 6. 0.2 s touch at (-4, 3), 7.6 cm, in one of the shore runs; 0 in the run on ae17d0e.
 7. Not done: frame time against main (High, Low), smoke and old save on ae17d0e, build:web, ice edge and swimming live, take-off run

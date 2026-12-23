@@ -927,10 +927,12 @@ function manPose(dt) {
         else if (r.done) {
           if (r.failed) manRememberFailed(T.from, T.goal);
           M.traj = null;
-          // (found at once that there is none: the route he has stands, or what else there was to try)
+          // (none: what else there was to try, a turn onto the route where the bay itself cannot be turned into; else the route he has stands.
+          // However long the search took: tried only when it failed within one slice, that hung on how fast the machine is, and the
+          // bulldozer gave up at (68, -143) wherever the search took longer than 12 ms)
           if (T.roll) { M.tried = ''; if (typeof currentPathKey !== 'undefined') currentPathKey = ''; return null; }
           if (r.quick) { if (!T.next || !T.next()) return null; }
-          else { if (typeof currentPathKey !== 'undefined') currentPathKey = ''; return null; }
+          else if (!T.next || !T.next()) { if (typeof currentPathKey !== 'undefined') currentPathKey = ''; return null; }
         }
         return still;
       }

@@ -692,7 +692,7 @@ if (typeof updateVehicles === 'function') {
 // --- The trip planner ------------------------------------------------------------------------------
 const TRIP_PLACES = {
   mountain: { x: 50, z: -16, label: 'up on the snowy mountain' },
-  lake: { x: 14, z: 30, label: 'out on the lake' }
+  lake: { x: 14, z: 37, label: 'out on the lake' }   // (past Ogopogo's water, js/vehicles.js BOAT_OGOPOGO: at z 30 he swam into the boat while it lay there)
 };
 // Where a trailered boat is backed into the water: the beach below the vehicle yard, down the gravel lane to it (js/roads.js
 // boat_lane). shoreZ: the water's edge there; the rest as far from it as they were from the old shore

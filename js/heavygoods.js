@@ -479,10 +479,11 @@ async function heavyMakeRoom(name) {
     }
 // Out to a job with it (from inside another activity): takes the truck, fetches it from where it stands, wheels it to
 // (x, z) and sets it down there. Its thing when it stands there; null when he could not (it is never in his arms).
-async function heavyBring(name, x, z) {
+// (hauling: some of it is out there already because he is bringing it there, by forklift; else what is out waits to be brought back)
+async function heavyBring(name, x, z, hauling = false) {
       if (!(await heavyMakeRoom(name))) return null;
       const low = String(name).toLowerCase(), same = heavyThings.filter(q => q.rec.name.toLowerCase() === low && q.group.parent), H = same.find(q => Math.hypot(q.rec.x - x, q.rec.z - z) < HEAVY_NEAR && q.rec.at === 'site') || same[0];
-      if (!H || H.rec.out || !(heavyMoves(H.rec) || heavyLoadOf(H.rec.name))) return null;
+      if (!H || (H.rec.out && !hauling) || !(heavyMoves(H.rec) || heavyLoadOf(H.rec.name))) return null;
       if (H.rec.at === 'site' && Math.hypot(H.rec.x - x, H.rec.z - z) < HEAVY_NEAR) return H;
       const M = pushTools[H.by], plain = H.rec.name.replace(/^(an?|the|some)\s+/i, ''), w = heavyWeigh(H.rec.name), part = heavyLoadOf(H.rec.name);
       if (M.goods && M.goods !== H) return null;
@@ -493,7 +494,9 @@ async function heavyBring(name, x, z) {
         const place = heavyPlaceNear(H, x, z);
         if (!(await pushToolTake(H.by))) return null;
         const P = await place;
-        if (!P || (M.goods !== H && !(await heavyPick(H, P))) || !(await heavySetDown(P, 'site'))) return null;
+        if (!P || (M.goods !== H && !(await heavyPick(H, P)))) return null;
+        // (it stands there: that the truck did not come all the way out from under it changes nothing about that)
+        if (!(await heavySetDown(P, 'site')) && !(M.goods !== H && H.rec.at === 'site' && Math.hypot(H.rec.x - P.x, H.rec.z - P.z) < 0.6)) return null;
         savePersistentBrainState();
         return H;
       } finally { pushToolLetGo(); }

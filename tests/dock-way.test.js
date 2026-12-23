@@ -63,6 +63,9 @@ describe('the berths and the way out of the boat (BUG-348)', () => {
     const [B, off] = JSON.parse(run('JSON.stringify([BOAT_OGOPOGO, boatOffBerth({ x: 2.2, z: 18.2 }).z])'));
     assert.equal((B.z0 + B.z1) / 2, z); assert.ok(B.z0 - off > 3.3 + 0.5);
   });
+  it('the place on the lake a boat off its trailer goes to is out of that water (it lay there and he swam into it)', () => {
+    assert.equal(run('boatInBox(TRIP_PLACES.lake, BOAT_OGOPOGO, 3.3) || !boatAfloatAt(TRIP_PLACES.lake.x, TRIP_PLACES.lake.z)'), false);
+  });
 });
 describe('trips on wheels (BUG-347)', () => {
   it('an airplane does not go by road', () => {

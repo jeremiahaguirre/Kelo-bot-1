@@ -105,6 +105,20 @@ class Router:
             for z in (-.055, .055): box(c+.010, c+.026, by-.06, by+h+.025, s.cz+z-.009, s.cz+z+.009, 'aluAnod', .002, fine=False)
             if cover: box(c-.010, c+.070, by+h+.030, min(by+h+.17, s.gt-.10), s.cz-.115, s.cz+.02, cover, .008, 2)
             else: s.motor(c+.040, by+h+.032, s.cz-.06, .036, .10, 'y', 'black')
+    def gantry_dress(s, by, h, xb, xf, za, zb, t, cover):
+        """What an industrial gantry has on it: the chain's open tray with bright lips, a folded cover's edge along the beam's top, a wiper strip under it,
+        plates bolted on the uprights (a tube-steel bridge on plate uprights, 25 mm rails: dealers' listings; colours and bolts est.)."""
+        g = s.gx; y = by+h
+        for x in (g-.078, g+.018): box(x-.0015, x+.0015, y+.002, y+.034, za+.06, zb-.06, 'aluAnod', 0, fine=False)
+        box(xf-.024, xf+.003, y-.003, y+.010, za+.05, zb-.05, cover, .002, fine=False); box(xf-.002, xf+.004, by+.001, by+.011, za+.05, zb-.05, 'aluAnod', .001, fine=False)
+        box(xb-.003, xb+.020, y-.003, y+.010, za+.05, zb-.05, cover, .002, fine=False)
+        for z, o in ((za, -1), (zb, 1)):
+            a = z+o*(t-.001); q = z+o*(t+.007)
+            prism([(g-.080, by+.018), (g+.062, by+.018), (g+.062, by+h-.018), (g-.080, by+h-.018)], *sorted((a, q)), 'aluAnod', 'z', .003, 1, False)
+            for x in (g-.062, g-.009, g+.044):
+                for v in (by+.038, by+h-.038): cyl((x, v, q-o*.001), (x, v, q+o*.006), .009, 'steel', seg=6, fine=False)
+            for x in (g-.05, g+.03):   # (toward the bed: the bolts through the upright into the beam's flange)
+                for v in (by-.030, by-.055): cyl((x, v, z-o*(t-.001)), (x, v, z-o*(t+.006)), .008, 'steel', seg=6, fine=False)
     def beam_rails(s, by, h, x, zi0, zi1):
         for y in (by+.025, by+h-.025): box(x-.001, x+.019, y-.010, y+.010, zi0, zi1, 'aluAnod', .002, fine=False)
         box(x-.001, x+.015, by+h/2-.010, by+h/2+.010, zi0, zi1, 'castIron', .002, fine=False)

@@ -14,7 +14,7 @@ const ML_WAITING = [];           // machines standing without their look: { m, k
 // --- The labels: one picture for all machines ------------------------------------------------------------------------------------------
 const ML_SIGNS = { laser: ['#facc15', 'burst'], hot: ['#facc15', 'heat'], hand: ['#facc15', 'hand'], volt: ['#facc15', 'bolt'], gas: ['#facc15', 'bottle'], magnet: ['#facc15', 'magnet'], mask: ['#1d4ed8', 'mask'], glove: ['#1d4ed8', 'glove'], plate: 0, dial: 0, strip: 0, text: 0 };
 const ML_NAMES = { m290: ['EOS M 290', '#e5e7eb'], p110: ['FORMIGA P 110', '#1f2937'], q10: ['Q10plus', '#e5e7eb'], mjf5200: ['Jet Fusion 5200', '#e5e7eb'], station: ['Processing Station', '#e5e7eb'], innov: ['InnoventX', '#1f2937'], j850: ['J850 Prime', '#1f2937'], argon: ['ARGON', '#f8fafc'], sift: ['Fuse Sift', '#e5e7eb'], bnp: ['BNP 220P', '#1f2937'], lh: ['LH 120/12', '#1f2937'], alc: ['ALC400G', '#1f2937'],
-  vs1: ['HAAS VS-1', '#e5e7eb'], vs3: ['HAAS VS-3', '#e5e7eb'], gm2: ['HAAS GM-2-5AX', '#e5e7eb'], pro48: ['PRO4896', '#e5e7eb'], pro60: ['PRO60120', '#e5e7eb'], altmill: ['AltMill 4x8', '#e5e7eb'], is510: ['IS 510', '#e5e7eb'], smart: ['SmartShop II', '#e5e7eb'] };
+  vs1: ['HAAS VS-1', '#e5e7eb'], vs3: ['HAAS VS-3', '#e5e7eb'], gm2: ['HAAS GM-2-5AX', '#e5e7eb'], pro48: ['PRO4896', '#e5e7eb'], pro60: ['PRO60120', '#e5e7eb'], altmill: ['AltMill 4x8', '#e5e7eb'], is510: ['IS 510', '#e5e7eb'], smart: ['SmartShop II', '#1f2937'] };
 const ML_CELLS = {}, ML_ROWS = 12;   // (8 cells across, 12 down)
 (function () { Object.keys(ML_SIGNS).forEach((k, i) => { ML_CELLS[k] = [i % 8, i >> 3, 1, 1]; }); Object.keys(ML_NAMES).forEach((k, i) => { ML_CELLS['name-' + k] = [(i % 2) * 4, 2 + (i >> 1), 4, 1]; }); })();
 let mlLabel = null;

@@ -29,8 +29,8 @@ g = s.gx; h = .22; by = s.cy-.10; T = s.gt-.13
 with part('gantry'):
     for z, o in ((za, -1), (zb, 1)):
         for d in (-.16, .16): box(g+d-.045, g+d+.045, s.ry-.012, s.ry+.024, z-.032, z+.032, 'dark', .004)
-        prism([(g-.21, s.ry+.022), (g+.21, s.ry+.022), (g+.20, s.ry+.12), (g+.085, by-.14), (g+.085, by+h), (g-.115, by+h), (g-.115, by-.14), (g-.20, s.ry+.12)], z-.036, z+.036, 'black', 'z', .010, 2, False)
+        prism([(g-.21, s.ry+.022), (g+.21, s.ry+.022), (g+.20, s.ry+.12), (g+.085, by-.14), (g+.085, by+h), (g-.115, by+h), (g-.115, by-.14), (g-.20, s.ry+.12)], z-.036, z+.036, 'anthracite', 'z', .010, 2, False)
         box(g-.10, g+.07, s.ry+.16, by-.02, *sorted((z+o*.034, z+o*.044)), K, .008, 2, False); cyl((g, s.ry-.054, z+o*.050), (g, s.ry+.050, z+o*.050), .014, 'steel', seg=14); box(g-.05, g+.05, s.ry+.045, s.ry+.125, *sorted((z+o*.030, z+o*.075)), 'black', .006)
     box(g-.105, g+.085, by, by+h, za+.034, zb-.034, 'black', .008, 2, False); s.beam_rails(by, h, g+.085, za+.045, zb-.045)
-    box(g-.128, g-.100, by-.01, by+h+.004, za+.05, zb-.05, K, .010, 2, False); box(g-.1295, g-.127, by+.012, by+.024, za+.07, zb-.07, 'red', 0, fine=False); s.chain_z(g-.030, by+h+.004, za+.06, zb-.06); quad(g-.1292, by+h*.58, s.z0+.45, .60, .15, 'label:name-smart', '-x')
+    box(g-.128, g-.100, by-.01, by+h+.004, za+.05, zb-.05, K, .010, 2, False); box(g-.1295, g-.127, by+.012, by+.024, za+.07, zb-.07, 'red', 0, fine=False); s.chain_z(g-.030, by+h+.004, za+.06, zb-.06); s.gantry_dress(by, h, g-.105, g+.085, za, zb, .036, K); quad(g-.1292, by+h*.58, s.z0+.45, .60, .15, 'label:name-smart', '-x')
 s.carriage(by, h, g+.090, 'black', K); s.spindle(); s.bit(); s.shoe(.10); s.pendant(mat='black'); save('laguna')

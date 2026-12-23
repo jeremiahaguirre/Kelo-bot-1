@@ -33,6 +33,6 @@ with part('gantry'):
         prism([(g-.205, s.ry+.022), (g+.205, s.ry+.022), (g+.205, s.ry+.13), (g+.085, by-.08), (g+.085, by+h), (g-.105, by+h), (g-.105, by-.08), (g-.205, s.ry+.13)], z-.035, z+.035, W, 'z', .008, 2, False)
         box(g-.195, g+.195, s.ry+.045, s.ry+.115, *sorted((z+o*.034, z+o*.050)), 'white', .006, 2, False); label('hand', g+.10, s.ry+.08, z+.0505 if o > 0 else z-.0505, .05, .05, 'z' if o > 0 else '-z'); cyl((g, s.ry-.054, z+o*.050), (g, s.ry+.060, z+o*.050), .014, 'steel', seg=14)
         s.motor(g-.08, by+h-.004, z-o*.0, .040, .10, 'y', 'black')
-    box(g-.105, g+.085, by, by+h, za+.033, zb-.033, W, .010, 2, False); s.beam_rails(by, h, g+.085, za+.045, zb-.045); s.chain_z(g-.030, by+h+.004, za+.06, zb-.06); quad(g-.1062, by+h/2, s.z0+.40, .60, .15, 'label:name-is510', '-x')
+    box(g-.105, g+.085, by, by+h, za+.033, zb-.033, W, .010, 2, False); s.beam_rails(by, h, g+.085, za+.045, zb-.045); s.chain_z(g-.030, by+h+.004, za+.06, zb-.06); s.gantry_dress(by, h, g-.105, g+.085, za, zb, .035, 'white'); quad(g-.1062, by+h/2, s.z0+.40, .60, .15, 'label:name-is510', '-x')
     box(g-.150, g-.104, by+.02, by+h-.02, s.z0-.75, s.z0-.35, 'white', .008, 2)
 s.carriage(by, h, g+.090, W, 'white'); s.spindle(); s.bit(); s.shoe(.10); s.pendant(mat='navy'); save('shopsaber')

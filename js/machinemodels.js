@@ -50,7 +50,7 @@ const MM_MAT_DEFS = {
   rubber: { color: 0x16181b, roughness: 0.9, metalness: 0 },
   wood: { color: 0xc89b62, roughness: 0.8, metalness: 0 },
   ply: { color: 0xd9b27c, roughness: 0.8, metalness: 0 },
-  mdf: { color: 0xa47f55, roughness: 0.92, metalness: 0 },
+  mdf: { color: 0xc9a679, roughness: 0.92, metalness: 0 },
   bench: { color: 0x8a6a45, roughness: 0.75, metalness: 0 },
   concrete: { color: 0x9a9a94, roughness: 0.95, metalness: 0 },
   firebrick: { color: 0xb5651d, roughness: 0.95, metalness: 0 },

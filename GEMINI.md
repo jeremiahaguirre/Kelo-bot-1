@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 09:25 UTC: THE WHOLE TOUCH COUNT, 132 parts, live main 58f2e90c against trial 11b092ad, checker 2de756990d both, one run each: he in things 818.5 to 11.2 s, vehicles 3345.0 to 2.4 s, steps finished 837 to 877, 0 page errors on both. Lost: one step, the shoreline place (stands too deep in the new shore's lake, Solid world #6 moves it). Worse than main by 0.1 to 0.5 s in five parts (drive2, lawalk3, lado-shop-sunsetThreads 0.5, built3, yard3 0.3). Left: shop23 2.8 s (stairs), boat launch 1.8 s (BUG-310), day 0.9, north12 0.7, flight 0.6, others under 0.5. The 54 long vehicle trips are counted apart (Driving #32). Welding and farm are not in this count; full gates run on 6da97a4d.
+
 - 2026-12-23 09:24 UTC: JEREMIAH: "Yes" to "Do the nine vehicles on sheet 3 and the six circuit board machines look right to you?": the LOOK of vehicles sheet 3 (fix/vehicle-looks) and of the six circuit board machines (fix/factory-line4) is approved. Going live is a separate yes for each, after the big update.
 
 - 2026-12-23 09:22 UTC: trial/eightythird 6da97a4d: BUG-303 and 304 (142f0d72, js/oilchange.js, new with this update) joined: the oil change runs to its end, hands at most 14 cm off. ITEMS READY for a join of their own after the update, own yes: fix/item-models13 e28e4fda (Items and hands #2; contains 11 and 12): BUG-302 the can at the filler, one parcel at one size, gifts unwrapped by hand, MJF unit beside its station, fishing rod, rowing rings; 296 affected files pass; High town -6.1 %, north floors -5.7 %, Low town +1.0 %, north 0.0 %. Open: BUG-305 (sleeps outside the farmhouse door), 23 cm single frames at the pump's pipe and a small gift.

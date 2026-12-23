@@ -835,6 +835,9 @@ async function plasmaCut(ctx, name) {
       const watch = wshHands(() => ({ r: u.screen.getWorldPosition(new THREE.Vector3()), l: u.estop.getWorldPosition(new THREE.Vector3()) }), false);
       // (the torch travels from its home to the first point, and back again after: it never jumps)
       const travel = async (x, z) => { const p = plasmaToolAt(u); await ctx.animate(1200, k => { const e = k * k * (3 - 2 * k); plasmaToolTo(u, p.x + (x - p.x) * e, p.z + (z - p.z) * e); }); };
+      // (his eyes on the torch before the arc is lit, while it cuts and till it is home again: he looked at the screen, BUG-333)
+      const lookV = new THREE.Vector3(), look = () => u.torch.getWorldPosition(lookV), before = typeof keloFocus !== 'undefined' ? keloFocus.fn : null;
+      if (typeof setKeloFocus === 'function') setKeloFocus(look);
       try {
         await travel(PLASMA_CUT_X + pts[0].x, PLASMA_Z + pts[0].z);
         await machineStep(ctx, `Cutting ${wsWhat(name)} out of the plate`, 7000, (k, t) => {
@@ -851,7 +854,7 @@ async function plasmaCut(ctx, name) {
         wsGlowSet(u.arc, 0);
         wsClearSpray(m);
         await travel(PLASMA_HOME.x, PLASMA_HOME.z);
-      } finally { watch(); u.arc.visible = false; wsGlowSet(u.arc, 0); wsClearSpray(m); }
+      } finally { watch(); u.arc.visible = false; wsGlowSet(u.arc, 0); wsClearSpray(m); if (typeof keloFocus !== 'undefined' && keloFocus.fn === look) keloFocus.fn = before; }
       showKerf(pts.length);
       // the part, cut free inside the outer kerf (its window cut out too), lifted out of the skeleton
       await walk(PLASMA_CUT_X);

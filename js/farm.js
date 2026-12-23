@@ -2427,7 +2427,15 @@ function farmAfterGroundChange() {
       farmBuildFence(); farmBuildLane(); farmBuildStakes();
       (state.concretePours || []).filter(p => /^farm:/.test(p.forBuild || '')).forEach(p => { if (typeof renderConcretePour === 'function') renderConcretePour(p, 1); });
     }
+// A save in which the combine's header became a vehicle of its own (js/farmdata.js FARM_MACHINES.combine): it is the implement again
+function farmHeaderNoVehicle() {
+      const V = state.vehicles || [], bad = V.filter(v => v && v.kind === 'combine' && FARM_IMPLEMENTS.header.re.test(v.name || ''));
+      if (!bad.length) return;
+      state.vehicles = V.filter(v => !bad.includes(v));
+      const F = state.farm; if (F && F.hitch && bad.some(v => v.id === F.hitch.vid)) F.hitch = null;
+    }
 function farmInit3D() {
+      farmHeaderNoVehicle();
       const F = farmState();
       if (!farmSite()) return;
       farmBuildLand3D();

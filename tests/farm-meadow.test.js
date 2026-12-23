@@ -58,6 +58,16 @@ it('the dozer that clears the land pushes the trees over and is not held by them
   assert.equal(r.during, true); assert.equal(r.after, false); assert.equal(r.down, true); assert.equal(r.aside, 3);
   if (r.way) { assert.equal(r.way.length, 2); assert.ok(Math.abs(r.way[1].x - r.stop.x) < 1e-6 && Math.abs(r.way[1].z - r.stop.z) < 1e-6, 'he stops where he opens the gate'); assert.deepEqual(r.beside, [r.stop]); assert.equal(r.inside.length, 0); }
 });
+it('the farm on the east meadow is no hillside: little earth to move, as much to fill as to cut (BUG-286), and the hills as they were 300 units in', () => {
+  const r = J(`state.farm = farmDefaultState(); const q = farmSurveySite(FARM_SITE_CANDIDATES.find(s => s.id === 'east')); return { cut: q.cutM3, fill: q.fillM3, relief: q.reliefM, in300: siteMeadowFoot(480, 300), west: siteMeadowFoot(100, 90), foot: siteMeadowFoot(480, 90) };`);
+  assert.ok(r.cut < 10000 && r.fill < 10000 && Math.abs(r.cut - r.fill) < 2500, JSON.stringify(r)); assert.ok(r.relief <= 3);
+  assert.equal(r.in300, 300); assert.equal(r.west, 90); assert.equal(r.foot, 0);
+});
+it('the header of the combine is no vehicle, and a save that made it one has it back as an implement; the combine stays', () => {
+  const r = J(`const kind = n => (vehicleTypeFor(n) || {}).kind || null; state.farm = farmDefaultState(); state.vehicles = [{ id: 'h', name: FARM_IMPLEMENTS.header.ask, kind: 'combine' }, { id: 'c', name: FARM_MACHINES.combine.ask, kind: 'combine' }];
+    const first = farmMachineOf('combine').id; farmHeaderNoVehicle(); return { header: kind(FARM_IMPLEMENTS.header.ask), combine: kind(FARM_MACHINES.combine.ask), first, left: state.vehicles.map(v => v.id), others: Object.values(FARM_IMPLEMENTS).filter(i => i.ask && vehicleTypeFor(i.ask)).length };`);
+  assert.deepEqual(r, { header: null, combine: 'combine', first: 'c', left: ['c'], others: 0 });
+});
 it('short of a strip he only goes to a spot with room to turn: not 2.6 u beside the dryer\'s propane tank, where the tractor with the plough stood for good', async () => {
   const r = JSON.parse(await run(`(async () => { const kept = [farmDrive, farmLineUpPath, farmTurnPath, farmRoundPath, farmFollow, segmentClear, drvRiding, worldObstacles], to = [];
     try { state.farm = farmDefaultState(); state.farm.site = { ...FARM_SITE_CANDIDATES.find(s => s.id === 'east'), y: 1.3 }; state.riding = 't'; state.botPos = { x: 346, z: -75 };

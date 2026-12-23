@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 07:25 UTC: Machine looks #4 done, #5 runs (fix/machine-looks a1763ec; READY stays 80c36e1): first the last glare on the VS-3, then a light check over every machine (scripts/light-check.cjs, "Check all machines"), then the routers.
+
 - 2026-12-23 07:22 UTC: Play check #1 done, #2 runs (fix/play-check): cures BUG-297 first (an empty vehicle keeps him busy for minutes, live too), then plays on: a whole day, boat, Post Office, LA on foot, north floors 1, 2, 4.
 
 - 2026-12-23 07:21 UTC: fix/machine-looks 80c36e1 (trial/eightythird in it): the three Haas mills built, the GM-2's casting is a ship's propeller, machines take a shadow now (the sun came through the roof and washed the VS-3 out). Not shown to Jeremiah yet: a white star still glares beside the VS-3's spindle head; Machine looks #4 cures it, then checks every machine's lights, then the routers. Full tests 3588 of 3590 before two cures, not run whole again.

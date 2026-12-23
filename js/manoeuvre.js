@@ -256,6 +256,7 @@ function manPlanJob(s, goal, me, opts = {}, share = null) {
       };
       // (a machine parked a little over an edge may move off it: near the start a pose may touch no more than it did)
       const h0 = manPoseHits(s.x, s.z, s.h, me, hard, others, fp);
+      const half = manHalfway(s, me);
       const deeper = manDeeper(s, me, fp), okPose = (x, z, h) => { const n = manPoseHits(x, z, h, me, hard, others, fp); return n === 0 || (n <= h0 && Math.hypot(x - s.x, z - s.z) < 3 && !(deeper && deeper(x, z, h))); };
       // (true once the search can begin)
       const prepare = until => {
@@ -316,6 +317,7 @@ function manPlanJob(s, goal, me, opts = {}, share = null) {
             let x = n.x, z = n.z, h = n.h, ok = true;
             for (let sub = 1; sub <= 3 && ok; sub++) {
               const l = MAN_STEP / 3;
+              if (half && !half(x + Math.sin(h + d * st * l / R / 2) * l / 2 * d, z + Math.cos(h + d * st * l / R / 2) * l / 2 * d, h + d * st * l / R / 2)) { ok = false; break; }
               h += d * st * l / R;
               x += Math.sin(h) * l * d; z += Math.cos(h) * l * d;
               ok = okPose(x, z, h);   // (each third of it: with the first left out the mixer's flank met the Workshop's corner between two clear poses)
@@ -554,6 +556,14 @@ function manDeeper(s, me, fp) {
       if (typeof TOWN_NO_VEHICLES === 'undefined' || me.len < MAN_CORNER_LEN) return drawn;
       const d0 = manTownDepth(s.x, s.z, s.h, me, fp);
       return (x, z, h) => manTownDepth(x, z, h, me, fp) > d0 + 0.02 || Boolean(drawn && drawn(x, z, h));
+    }
+// Between two poses that are looked at, the tail of a long truck swings a foot sideways, 8 u behind its middle: the wrecker's back corner
+// went into the Workshop's corner between two clear ones. So what is drawn is looked at half way as well (a few lookups where all is
+// clear). Null without the drawn squares
+function manHalfway(s, me) {
+      if (typeof vsPoseHits !== 'function' || !vsReady() || me.len < MAN_CORNER_LEN) return null;
+      const size = { len: me.len, half: me.half, cx: me.cx || 0 }, v = me.artic ? null : me.v;
+      return (x, z, h) => Math.hypot(x - s.x, z - s.z) < 3 || vsPoseHits(v, x, z, h, size) === 0;
     }
 // How far it gets, steered along `route` as the plain driving steers it, before its body is further into the town than
 // it is now: units, Infinity if it stays out for `far`

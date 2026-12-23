@@ -80,7 +80,7 @@ function buildScooterDock3D() {
       beacon.position.set(0, 1.05, postZ + 0.1);
       g.add(bar, beacon);
 
-      // One charging cable from the post, its plug in the holder on the post or in the deck's port, on the side he comes from (BUG-246:
+      // One charging cable from the post, its plug in the holder on the post or in the port at the foot of the stem, on the side he comes from (BUG-246:
       // it is his hand that takes it from the one to the other, scooterCableTo)
       const holder = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.1, 0.08), dark);
       holder.position.set(-0.125, 0.62, postZ + 0.03);
@@ -118,7 +118,7 @@ function scooterDockShow(v) {
     }
 // The plug on its way from the holder on the post (0) to the scooter's port (1), the cable hanging from the post to it
 function scooterPlugAt(k) {
-      const z = scooterDockGroup.userData.postZ, a = [-0.185, 0.62, z + 0.03], b = [-0.17, 0.17, -0.2], out = Math.sin(Math.PI * k);
+      const z = scooterDockGroup.userData.postZ, a = [-0.185, 0.62, z + 0.03], b = [-0.08, 0.41, -0.48], out = Math.sin(Math.PI * k);
       return new THREE.Vector3(a[0] + (b[0] - a[0]) * k - 0.16 * out, a[1] + (b[1] - a[1]) * k + 0.05 * out, a[2] + (b[2] - a[2]) * k);
     }
 function scooterCableAt(k) {
@@ -132,11 +132,17 @@ function scooterCableAt(k) {
 // He kneels between the post and the scooter, takes the plug and puts it in (or takes it out and hangs it up). False when he cannot get there
 async function scooterCableTo(sc, on) {
       const g = scooterDockGroup, u = g && g.userData, D = SCOOTER_DOCK, to = on ? 1 : 0;
-      if (!u || !u.plug || u.k === to || u.moving || typeof maintLiftTake !== 'function' || typeof keloTween !== 'function' || !keloGroup) return true;
-      const hold = () => ({ l: null, r: g.localToWorld(u.plug.position.clone()) }), P = { x: D.x - 0.66, z: D.z - 0.52, face: Math.PI / 2, low: true, hands: hold };
+      if (!u || !u.plug || u.k === to || u.moving || typeof choreStand !== 'function' || typeof keloTween !== 'function' || !keloGroup) return true;
+      const hold = () => ({ l: null, r: g.localToWorld(u.plug.position.clone()) }), P = { x: D.x - 0.56, z: D.z - 0.4 };
       u.moving = true;
       try {
-        if (!(await maintLiftTake(P, 'the charging cable'))) return false;
+        if (!(await walkThere(P, 'the charging cable')) || !(await choreStand(P.x, P.z, Math.PI / 2, 0.12))) return false;
+        // (his walk stops up to 30 cm short of it by the post: a last small step, so that both ends of the cable are within his reach)
+        { const b = { ...state.botPos }, f = Math.min(1, 0.6 / (Math.hypot(P.x - b.x, P.z - b.z) || 1)); await keloTween(500, k => { state.botPos.x = b.x + (P.x - b.x) * f * k; state.botPos.z = b.z + (P.z - b.z) * f * k; state.targetPos = { ...state.botPos }; }); }
+        if (typeof keloDoing === 'function') keloDoing('inspect');
+        await new Promise(r => setTimeout(r, 900));
+        setKeloReach(hold, 60000);
+        await new Promise(r => setTimeout(r, 700));
         await keloTween(1300, k => scooterCableAt(on ? k * k * (3 - 2 * k) : 1 - k * k * (3 - 2 * k)));
         scooterCableAt(to);
         sc.plugged = Boolean(on);
@@ -144,7 +150,7 @@ async function scooterCableTo(sc, on) {
         scooterDockShow(sc);
         await new Promise(r => setTimeout(r, 250));
         return true;
-      } finally { await maintLiftLeave(P); u.moving = false; }
+      } finally { clearKeloReach(hold); if (typeof keloDoing === 'function') keloDoing(null); await new Promise(r => setTimeout(r, 700)); u.moving = false; }
     }
 
 // A ride is only taken with charge for it and for the way back to the dock afterwards (burnFuel uses

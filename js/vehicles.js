@@ -1884,19 +1884,7 @@ async function returnVehicleHome(v) {
         const opts = A ? { rotY: bay.rotY, via: { x: bay.x - ax * A.runIn, z: bay.z - az * A.runIn } } : undefined;
         // (the e-scooter: ridden to behind its dock and wheeled in from there by hand, js/escooter.js; it was left beside it, or stood behind the post)
         const dock = type.kind === 'scooter' && typeof scooterWheelIn === 'function' && Math.hypot(bay.x - SCOOTER_DOCK.x, bay.z - SCOOTER_DOCK.z) < 0.1;
-        if (dock) {
-          const behind = scooterDockLine(3);
-          // (straight behind it, or a little to one side when the way there is shut)
-          const near = p => Math.hypot(v.x - p.x, v.z - p.z) <= 6;
-          if (Math.hypot(v.x - bay.x, v.z - bay.z) > 4) for (const e of [0, 2.5, -2.5]) { await driveVehicle(v, { x: behind.x + e, z: behind.z }, `Parking the ${v.name.replace(/^(an?|the)\s+/i, '')} at its dock`); if (near(behind) || state.riding || v.broken) break; }
-          if (Math.hypot(v.x - behind.x, v.z - behind.z) > 6 || !(await keloWalkUpTo(v)) || !(await scooterWheelIn(v))) return false;
-          state.moodTitle = 'Plugging the e-scooter in';
-          if (!(await scooterCableTo(v, true))) return false;
-          v.plugged = true;
-          scooterDockShow(v);
-          renderVehicles3D();
-          return true;
-        }
+        if (dock) return await scooterHomeByHand(v);
         if ((await driveVehicle(v, { x: bay.x, z: bay.z }, `Parking the ${v.name.replace(/^(an?|the)\s+/i, '')} at its bay`, opts)) === false) return false;
         if (Math.hypot(v.x - bay.x, v.z - bay.z) < 2.2 && (!A || Math.abs(Math.atan2(Math.sin((v.rotY || 0) - bay.rotY), Math.cos((v.rotY || 0) - bay.rotY))) < 0.2)) {
           // (as it stands when it stopped a little crooked: set straight it turned on the spot before his eyes)

@@ -152,8 +152,10 @@ async function practiseSkill(c, visitor = null) {
           if (typeof fuelLeft === 'function' && typeof fuelNeededBy === 'function' && fuelNeededBy(v) && fuelLeft(v) <= 0) break;
         }
         // And back to where it lives
-        if (!(typeof fuelNeededBy === 'function' && fuelNeededBy(v) && fuelLeft(v) <= 0) && (await driveVehicle(v, home, `Bringing the ${c.label.replace(/^\w+ the /, '')} home`)) === false) { renderAllUI(); return false; }
-        if (Math.hypot(v.x - home.x, v.z - home.z) < 1.5) { v.x = home.x; v.z = home.z; if (typeof renderVehicles3D === 'function') renderVehicles3D(); }
+        // (the e-scooter: wheeled onto its dock by hand; and nothing is moved the last metre by itself, BUG-246)
+        const dock = c.kind === 'scooter' || v.kind === 'scooter' ? typeof scooterHomeByHand === 'function' && Math.hypot(home.x - SCOOTER_DOCK.x, home.z - SCOOTER_DOCK.z) < 0.4 : false;
+        if (dock) { if (fuelLeft(v) > 0 && !(await scooterHomeByHand(v))) { renderAllUI(); return false; } }
+        else if (!(typeof fuelNeededBy === 'function' && fuelNeededBy(v) && fuelLeft(v) <= 0) && (await driveVehicle(v, home, `Bringing the ${c.label.replace(/^\w+ the /, '')} home`)) === false) { renderAllUI(); return false; }
         const s = gainSkill(c.key, c.label, 6 + laps * 2);
         state.speechBubble = s.level <= 1 ? `That was hard, but I did it! ${c.label[0].toUpperCase() + c.label.slice(1)} is a real skill.`
           : `That went well. I'm at level ${s.level} at ${c.label} now.`;

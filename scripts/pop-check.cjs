@@ -31,6 +31,10 @@ PARTS.scooter = { extra: true, game: 600, play: told(async ({ step, own, wait })
   await step('off the dock', () => own(async () => (await driveVehicle(v, { x: 40, z: 6 }, 'Riding out')) + told() + [v.x, v.z, state.riding].join()), 200000);
   await step('home again', () => own(async () => { await wait(3000); const r = await returnVehicleHome(v); await wait(3000); return JSON.stringify([r, v.plugged, +Math.hypot(v.x - SCOOTER_DOCK.x, v.z - SCOOTER_DOCK.z).toFixed(2)]) + told(); }), 300000);
 }) };
+PARTS.practice = { extra: true, game: 600, play: told(async ({ step, own, wait }) => {
+  readyToOperate = () => true; scheduleReturnHome = () => {}; startProject = async () => false; const v = findScooter(); renderVehicles3D(); await wait(12000);
+  await step('practice', () => own(async () => { const r = await practiseSkill({ key: 'vehicle-scooter', label: 'riding the bike', kind: 'scooter', vehicle: v }); await wait(3000); return JSON.stringify([r, v.plugged, +Math.hypot(v.x - SCOOTER_DOCK.x, v.z - SCOOTER_DOCK.z).toFixed(2)]) + told(); }), 500000);
+}) };
 const SITE = path.resolve(process.env.SITE || path.join(__dirname, '..', '_site'));
 module.exports = { CLOCK, run };
 if (require.main === module) (async () => {

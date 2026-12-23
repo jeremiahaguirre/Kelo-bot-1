@@ -604,14 +604,19 @@ function* roadSurfaceSteps() {
 // whole and as it was for everyone else: whoever asks where a road's top is, and every other camera.
 // window.KELO_ROADS_WHOLE = true draws it the old way (for comparisons).
 const ROAD_SEEN_PIECE = 120, ROAD_SEEN_GAP = 240;   // triangles in a stretch (the list goes along each road, row by row); two so few apart are drawn as one: a draw costs more
-class RoadSeenLayers extends THREE.Layers {
-  constructor(seen, own) { super(); this.seen = seen; this.own = own; this.mask = own.layers ? own.layers.mask : own.mask; }
-  test(layers) {
-    const S = this.seen, mine = S.ready && layers === camera.layers && !window.KELO_ROADS_WHOLE;
-    if (this.own === S.mesh) return mine && (S.mesh.layers.mask & layers.mask) !== 0 && roadSeenLook(S);   // (the companion)
-    return !mine && (this.mask & layers.mask) !== 0;
-  }
-}
+// (made when the first roads are drawn: this file is also read where there is no three.js, for its road data)
+let RoadSeenLayers = null;
+function roadSeenLayers(S, own) {
+      if (!RoadSeenLayers) RoadSeenLayers = class extends THREE.Layers {
+        constructor(seen, from) { super(); this.seen = seen; this.own = from; this.mask = from.layers ? from.layers.mask : from.mask; }
+        test(layers) {
+          const R = this.seen, mine = R.ready && layers === camera.layers && !window.KELO_ROADS_WHOLE;
+          if (this.own === R.mesh) return mine && (R.mesh.layers.mask & layers.mask) !== 0 && roadSeenLook(R);   // (the companion)
+          return !mine && (this.mask & layers.mask) !== 0;
+        }
+      };
+      return new RoadSeenLayers(S, own);
+    }
 function* roadSeenSteps(m) {
       const G = m.geometry, p = G.attributes.position, ix = G.index.array, cells = [], geo = new THREE.BufferGeometry(), v = new THREE.Vector3();
       for (const n in G.attributes) geo.setAttribute(n, G.attributes[n]);
@@ -629,7 +634,7 @@ function* roadSeenSteps(m) {
       seen.userData.castLocked = true; seen.userData.solidPass = 'the road mesh itself is the solid one';
       seen.raycast = () => {};
       Object.defineProperty(seen, 'material', { get: () => m.material, set() {} });   // (always the roads' own)
-      seen.layers = new RoadSeenLayers(S, m); m.layers = new RoadSeenLayers(S, m.layers);
+      seen.layers = roadSeenLayers(S, m); m.layers = roadSeenLayers(S, m.layers);
       G.addEventListener('dispose', () => geo.dispose());
       m.add(seen);
       return S;

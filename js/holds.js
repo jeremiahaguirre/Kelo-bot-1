@@ -4,6 +4,7 @@
 // watchdog never takes its flags for stale while he stands at it, however long that is. tests/busy-holds.test.js fails for one
 // that sets a flag and is not here. (Los Angeles has a hold of its own: laTrip)
 const KELO_ACTIVITIES = {
+  'additive.js': 'printerErrandInWorkshop setUpPrinter',
   'agent.js': 'decideNextAction synthesizeUnboundedExperience visitLookSpot',
   'assembly.js': 'buildNextSubAssembly clearAirfield flyBuiltAirplane learnToFly researchBuild runBuildTests',
   'chores.js': 'choreBringHome mowTheLawn',

@@ -1991,7 +1991,7 @@ if (typeof perfEvery === 'function') perfEvery(5000, () => {
 
 let printerBenchCtx = null;   // (the stop's, while he is at the bench)
 // Run one of printer.js's own errands (setting it up, a print) inside the Workshop
-function printerErrandInWorkshop(base, args, after) {
+async function printerErrandInWorkshop(base, args, after) {
       if (typeof goIntoWorkshop !== 'function' || workshopTrip.active || typeof wsGroup === 'undefined' || !wsGroup) return base(...args);
       if (state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return Promise.resolve(false);
       let result = false, inside = false;

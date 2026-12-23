@@ -306,20 +306,30 @@ function skinRoofOver() {
       return m.userData.skinRoof;
     }
 // What stands up from his head lies down there as under a hat, and what is still too high then is not there until he gets out
-function skinUnderRoof(skin, R) {
+function skinUnderRoof(skin, R, dt = 1 / 60) {
       const h = skinRoofOver(), low = h < 1.4, L = SKIN_UNDER_HOOD[skin.id] || [];
       if (low && !R.roofed && R.hat > 0.95) {
         R.roofed = []; const inv = R.head.updateWorldMatrix(true, true) || new THREE.Matrix4().copy(R.head.matrixWorld).invert(), M = new THREE.Matrix4(), b = new THREE.Box3(); if (R.antenna && R.antenna.visible && R.S.antenna !== false) R.roofed.push(R.antenna);
         for (const n of L) { const P = R.parts && R.parts[n]; if (!P || !P.visible) continue; let top = 0; P.traverse(o => { if (!o.isMesh) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); top = Math.max(top, b.copy(o.geometry.boundingBox).applyMatrix4(M.multiplyMatrices(inv, o.matrixWorld)).max.y); }); if (top * R.head.scale.y > h - 0.04) R.roofed.push(P); }
         R.roofed.forEach(o => { o.visible = false; });
+        // what is left of a tall head: how far it is still too high (effects and what he put on left out)
+        let top = 0; const fx = new Set((skin.effects || []).map(n => R.parts && R.parts[n])), own = o => { for (let p = o; p && p !== R.head; p = p.parent) if (!p.visible || fx.has(p) || p.name === 'weldHood' || typeof laDressed !== 'undefined' && p === laDressed.group) return false; return true; };
+        R.head.traverse(o => { if (!o.isMesh || !own(o)) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); top = Math.max(top, b.copy(o.geometry.boundingBox).applyMatrix4(M.multiplyMatrices(inv, o.matrixWorld)).max.y); });
+        R.over = Math.max(0, top * R.head.scale.y - (h - 0.03)); R.topY = top || 1;
       } else if (!low && R.roofed) { if (!R.hooded) R.roofed.forEach(o => { o.visible = true; }); R.roofed = null; }
+      const to = R.roofed ? R.over : 0;
+      if (to || R.duck) { // his neck sinks into his collar, at most 4 cm, and the rest is a tenth off the height of his head at most
+        if (R.neckY === undefined) { R.neckY = R.head.position.y; R.tall = R.head.scale.y; R.duck = 0; }
+        R.duck += (to - R.duck) * Math.min(1, dt * 6); if (!to && R.duck < 1e-3) R.duck = 0;
+        const sink = Math.min(0.064, R.duck); R.head.position.y = R.neckY - sink; R.head.scale.y = R.tall * (1 - Math.min(0.1, (R.duck - sink) / R.topY));
+      }
       return low;
     }
 // Every frame, for the skin he wears: what leans, what hangs, then the skin's own moving parts
 function skinFrame(skin, R, dt = 1 / 60) {
       const live = R.group === keloGroup, near = (k, to) => { R[k] = R[k] === undefined ? to : R[k] + (to - R[k]) * (1 - Math.exp(-dt * 6)); };
       if (R.lLeg) { // (held for a moment after, so that they do not go open and shut as he shifts)
-        let seat = skinSeated(R); const now = performance.now(); if (seat > 0.6) R.satAt = now; else if (live && now - R.satAt < 1500) seat = 1; near('seat', seat); near('tight', live && (skinIndoors() || skinBeside()) ? 1 : seat); } near('hat', live ? Math.max(skinHeadwear(skin, R), Number(skinUnderRoof(skin, R))) : 0); if (live) skinGloves(R);
+        let seat = skinSeated(R); const now = performance.now(); if (seat > 0.6) R.satAt = now; else if (live && now - R.satAt < 1500) seat = 1; near('seat', seat); near('tight', live && (skinIndoors() || skinBeside()) ? 1 : seat); } near('hat', live ? Math.max(skinHeadwear(skin, R), Number(skinUnderRoof(skin, R, dt))) : 0); if (live) skinGloves(R);
       if (R.leans) for (const [g, arm, k] of R.leans) { g.quaternion.copy(R[arm].quaternion).invert(); if (k < 1) { const q = g.quaternion; q.set(q.x * k, q.y * k, q.z * k, q.w * k + (1 - k) * (q.w < 0 ? -1 : 1)).normalize(); } }
       if (R.cloths) for (const m of R.cloths) skinClothFrame(R, m, dt);
       if (skin.update) skin.update(R, dt);
@@ -608,7 +618,6 @@ const KELO_SKINS = [
     update(R, dt = 1 / 60) {
       const t = skinNow(), P = R.parts; if (!P) return;
       const cab = state.riding && R.seat > 0.3 ? 1 : 0, low = R.roof = R.roof === undefined ? cab : R.roof + (cab - R.roof) * Math.min(1, dt * 6); P.sign.scale.y = 1 - 0.92 * low;   // (under the roof of a cab the coils go right in and the sign lies flat)
-      const duck = R.roofed ? 1 : 0; if (R.duck === undefined) { R.duck = duck; R.tall = R.head.scale.y; } R.duck += (duck - R.duck) * Math.min(1, dt * 6); R.head.scale.y = R.tall * (1 - 0.08 * R.duck);   // (his big head is higher than some cabs: a touch lower in there)
       const n = Math.floor(t * 14), pick = Math.abs(Math.floor(Math.sin(n * 127.1) * 43758.5)) % 4, lit = R.hat < 0.5 && R.tight < 0.4;   // (one time in four it rests)
       for (const [k, s] of [['L', -1], ['R', 1]]) { const e = P['ear' + k], c = P['coil' + k], h = 0.22 * R.tight + 0.17 * low; e.position.x = e.userData.home.x - s * 0.065 * R.tight; c.position.set(c.userData.home.x - s * 0.295 * h, c.userData.home.y - 0.955 * h, c.userData.home.z); }   // (the ear discs sink in, the coils slide down their posts)
       for (const [k, s] of [['L', -1], ['R', 1]]) P['fin' + k].rotation.set(0, s * (0.3 + 0.06 * Math.sin(t * 1.8) + skinStride(R) * 0.25) * (1 - R.tight), -s * 1.35 * R.tight);
@@ -660,6 +669,7 @@ const KELO_SKINS = [
         P['tip' + n].rotation.set(0, s * (0.16 * b + 0.12 * f), s * (0.07 * b - 1.0 * f));
         P['frill' + n].rotation.y = s * (0.12 * Math.sin(t * 1.3) * (1 - f) + 0.4 * f);
       }
+      P.horns.scale.z = 1 - 0.42 * f;   // (they do not reach so far behind him by a wall)
       const hang = f * (1 - q);
       for (let i = 0; i < 5; i++) P['tail' + i].rotation.set(((i ? 0.17 : -0.75) * (1 - hang) + (i ? 0.03 : -1.42) * hang) * (1 - q) + (i ? 0 : -0.1) * q, (0.13 + 0.1 * run) * Math.sin(t * 1.6 - i * 0.6) * (1 - f) + 0.72 * q, 0);
       const c = t % 11, fire = keloSmooth(8.4, 8.8, c) * (1 - keloSmooth(10, 10.6, c)) * (1 - R.tight) * (1 - R.hat);
@@ -1227,7 +1237,7 @@ const KELO_SKINS = [
             P['wing' + n].rotation.set(0.05 - 0.05 * f, s * (0.5 + 0.14 * b - 0.36 * f), s * (0.08 * b + 0.04 - 0.1 * f)); P['wing' + n].scale.x = 1 - 0.5 * f;
             P['tip' + n].rotation.set(0, s * (0.12 * b + 0.1 * f), s * (0.06 * b - 1.35 * f));
           }
-          for (let i = 0; i < 3; i++) { const g = P['crest' + i]; const q = 1 - R.hat * 0.72; g.scale.set(1, (1 + 0.07 * Math.sin(t * 7 + i * 2.1)) * q, q); g.rotation.set(-0.7 * R.hat, 0, 0.05 * Math.sin(t * 4.3 + i)); }
+          for (let i = 0; i < 3; i++) { const g = P['crest' + i]; const q = 1 - R.hat * 0.72; g.scale.set(1, (1 + 0.07 * Math.sin(t * 7 + i * 2.1)) * q, q * (1 - 0.3 * R.tight)); g.rotation.set(-0.7 * R.hat, 0, 0.05 * Math.sin(t * 4.3 + i)); }
           const q = R.seat; P.tail.scale.setScalar(1 - 0.35 * q); P.tail.rotation.set((0.28 - 0.3 * run - 0.9 * f) * (1 - q) + 2.15 * q + 0.04 * Math.sin(t * 1.4), 0, 0.06 * Math.sin(t * 1.1));
         }
       },
@@ -1259,7 +1269,7 @@ const KELO_SKINS = [
         update(R) {
           const t = skinNow(), run = skinStride(R), P = R.parts, f = R.tight, h = R.hat; if (!P) return;
           P.beard.rotation.set(-0.5 * h - 0.12 * run + 0.03 * Math.sin(t * 1.6), 0, 0.05 * Math.sin(t * 1.1) * (1 + run)); P.beard.scale.y = 1 - 0.35 * h;
-          P.hat.rotation.set(0.02 * Math.sin(t * 1.2), 0, 0.03 * Math.sin(t * 0.9) * (1 + run)); P.hat.scale.set(1 - 0.18 * h, 1 - 0.2 * f - 0.72 * h, 1 - 0.18 * h);
+          P.hat.rotation.set(0.02 * Math.sin(t * 1.2), 0, 0.03 * Math.sin(t * 0.9) * (1 + run)); P.hat.scale.set(1 - 0.18 * h - 0.12 * f * (1 - h), 1 - 0.2 * f - 0.72 * h, 1 - 0.18 * h - 0.12 * f * (1 - h));
           P.staff.rotation.z = -0.4 * f; P.staff.position.y = P.staff.userData.home.y + 0.3 * R.seat; P.staff.scale.setScalar(1 - 0.12 * f - 0.2 * R.seat);
         }
       },

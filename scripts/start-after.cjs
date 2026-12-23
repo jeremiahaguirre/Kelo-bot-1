@@ -1,6 +1,6 @@
 // Does anything come in late? The moment the picture is shown is kept: a picture straight ahead and with the camera turned at once, and all that
 // is there to be seen; then for some seconds what is seen that was not, and the same pictures again.
-//   node scripts/start-after.cjs <name=siteDir>[,<name=siteDir>...] <outDir> [high|balanced|fast] [seconds]      SAVE=file.json localStorage of an old save   SIZE=390x844   SHOTS=0 only the list   SLOW=4 the page's own thread so many times slower
+//   node scripts/start-after.cjs <name=siteDir>[,<name=siteDir>...] <outDir> [high|balanced|fast] [seconds]      SAVE=file.json localStorage of an old save   SIZE=390x844   SHOTS=0 only the list   HOLD=1 he stays where he is (the lens alone is judged)   SLOW=4 the page's own thread so many times slower
 const path = require('path'), fs = require('fs'), { chromium } = require('playwright'), { serve } = require('./perf-lib.cjs');
 const [SITES, OUT, LEVEL = 'high', SECS = '20'] = process.argv.slice(2), E = process.env, [W, H] = (E.SIZE || '640x400').split('x').map(Number);
 const SAVE = E.SAVE ? JSON.parse(fs.readFileSync(E.SAVE, 'utf8')) : null;
@@ -43,6 +43,7 @@ function inPage(o) {
     walk(scene); if (first) scene.traverse(q => known.add(q));
   }
   const tick = () => {
+    if (o.hold) try { if (!S.held && typeof decideNextAction === 'function') { S.held = true; decideNextAction = async () => {}; } if (S.held) { runAutonomousLifeTick = runFamiliarRoutineTick = doWhenFree = () => false; state.targetPos = { x: state.botPos.x, z: state.botPos.z }; } } catch (e) { /* not there yet */ }
     try {
       if (!S.shown && keloShaderWarmupDone() && renderer.domElement.style.opacity === '1') {
         S.shown = performance.now(); S.models = [realModelQueue.length, realModelLoading]; S.programs = renderer.info.programs.length; S.lens = typeof shaderWarmFirst !== 'undefined' && [shaderWarmFirst.lens, shaderWarmFirst.lensMs];
@@ -60,7 +61,7 @@ function inPage(o) {
   for (const s of SITES.split(',')) {
     const [name, dir] = s.split('='), srv = await serve(path.resolve(dir)), browser = await chromium.launch({ args: ['--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1'] }), errors = [];
     const page = await (await browser.newContext({ viewport: { width: W, height: H }, hasTouch: W < 600 })).newPage(); page.on('pageerror', e => errors.push(String(e)));
-    await page.addInitScript(inPage, { level: LEVEL, save: SAVE, shots: E.SHOTS !== '0' });
+    await page.addInitScript(inPage, { level: LEVEL, save: SAVE, shots: E.SHOTS !== '0', hold: Boolean(E.HOLD) });
     if (E.SLOW) { const c = await page.context().newCDPSession(page); await c.send('Emulation.setCPUThrottlingRate', { rate: Number(E.SLOW) }); }   // (a slower machine)
     await page.goto(`http://127.0.0.1:${srv.address().port}/index.html`, { waitUntil: 'commit' });
     await page.waitForFunction(() => window.__a && (window.__a.err || window.__a.turns.length === 4), null, { timeout: 90000, polling: 200 });

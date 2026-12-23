@@ -255,6 +255,7 @@ function planeStoolModel() {
       return miniature(b, {});
     }
 if (typeof vglbWrapBuilder === 'function') planeStoolModel = vglbWrapBuilder(planeStoolModel, () => 'stepstool.glb');
+const PLANE_STOOL_LIFT = 0.55;
 const planeStools = {};   // hall -> { g, H, held, on (it stands there, he may step on it) }
 function planeStool(H) {
       if (!planeStools[H]) {
@@ -278,12 +279,12 @@ function planeStoolRise(x, z) {
       return up;
     }
 if (typeof keloFloorAt === 'function') { const planeFloorBase = keloFloorAt; keloFloorAt = function (x, z) { const y = planeFloorBase(x, z), up = planeStoolRise(x, z); return up > 0 ? y + up : y; }; }
-// Hanging from his right hand by the hole, its top against his leg's outside
+// Hanging from his right hand by the hole, its top against his leg's outside, its feet away from him (turned a quarter it hung through his thigh)
 const planeHoldV = { a: null, b: null };
 function planeStoolHeldPose() {
       const V = planeHoldV; V.a = V.a || new THREE.Vector3(); V.b = V.b || new THREE.Vector3();
       keloGroup.updateMatrixWorld(true);
-      const p = keloGroup.localToWorld(keloPalmLocal(keloRightHand, V.a)), ry = state.botRotY, q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry + Math.PI / 2, Math.PI / 2, 'YXZ'));
+      const p = keloGroup.localToWorld(keloPalmLocal(keloRightHand, V.a)), ry = keloGroup.rotation.y, q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, Math.PI / 2, 'YXZ'));
       const o = V.b.set(PLANE_STOOL.hole[0], PLANE_STOOL.hole[1], 0).applyQuaternion(q);
       return { p: p.clone().sub(o), q };
     }
@@ -296,18 +297,25 @@ function planeStoolFrame() {
       }
     }
 function planeStoolGrip(s) { s.g.updateMatrixWorld(true); return s.g.localToWorld(new THREE.Vector3(PLANE_STOOL.hole[0], PLANE_STOOL.hole[1], 0)); }
+// Between his side and before him it goes in a curve, round his hip
+function planeStoolRound(k) { const a = keloGroup.rotation.y, d = 0.3 * Math.sin(Math.PI * k); return new THREE.Vector3((Math.cos(a) + Math.sin(a)) * d, 0, (Math.cos(a) - Math.sin(a)) * d); }
 // Down onto the floor at p, turned r (he stands beside it), or up from there (back: true)
 async function planeStoolSet(s, p, r) {
-      state.microPose = 'strap_low'; const from = planeStoolHeldPose(), q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), r), to = new THREE.Vector3(p.x, p.y, p.z);
+      const from = planeStoolHeldPose(), q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), r), to = new THREE.Vector3(p.x, p.y, p.z);
       s.held = false; const fn = () => ({ l: null, r: planeStoolGrip(s) }); setKeloReach(fn, 6000);
-      await keloTween(1000, k => { const e = k * k * (3 - 2 * k); s.g.position.lerpVectors(from.p, to, e); s.g.quaternion.slerpQuaternions(from.q, q, e); });
+      const over = to.clone(), ease = k => k * k * (3 - 2 * k); over.y += PLANE_STOOL_LIFT;
+      await keloTween(650, k => { s.g.position.lerpVectors(from.p, over, ease(k)).add(planeStoolRound(k)); s.g.quaternion.slerpQuaternions(from.q, q, ease(k)); });   // (out before him while he stands, then down with him: straight down it went through his knees)
+      state.microPose = 'strap_low'; await keloTween(650, k => { s.g.position.lerpVectors(over, to, ease(k)); });
       s.g.rotation.set(0, r, 0); s.on = true; clearKeloReach(fn); state.microPose = 'normal';
+      await sleepPace(300);   // (up from his knees before he steps onto it)
     }
 async function planeStoolTake(s) {
       s.on = false; state.microPose = 'strap_low'; const fn = () => ({ l: null, r: planeStoolGrip(s) }); setKeloReach(fn, 6000);
       await sleepPace(500);
       const p0 = s.g.position.clone(), q0 = s.g.quaternion.clone();
-      await keloTween(900, k => { const e = k * k * (3 - 2 * k), P = planeStoolHeldPose(); if (k > 0.35) state.microPose = 'normal'; if (k > 0.6) clearKeloReach(fn); s.g.position.lerpVectors(p0, P.p, e); s.g.quaternion.slerpQuaternions(q0, P.q, e); });
+      const over = p0.clone(), ease = k => k * k * (3 - 2 * k); over.y += PLANE_STOOL_LIFT; state.microPose = 'normal';
+      await keloTween(600, k => { s.g.position.lerpVectors(p0, over, ease(k)); });
+      await keloTween(600, k => { const P = planeStoolHeldPose(); if (k > 0.5) clearKeloReach(fn); s.g.position.lerpVectors(over, P.p, ease(k)).add(planeStoolRound(k)); s.g.quaternion.slerpQuaternions(q0, P.q, ease(k)); });
       clearKeloReach(fn); state.microPose = 'normal'; s.held = true;
     }
 // He fetches it from where it stands, sets it at `at` (from `from`, beside it) and steps up. planeStoolDown: down again, and it goes along
@@ -315,7 +323,7 @@ async function planeStoolUp(H, at, from, r) {
       const s = planeStool(H);
       if (!s.held && s.on && Math.hypot(s.g.position.x - at.x, s.g.position.z - at.z) < 0.05) return (await planeStepTo(from)) && planeStepTo(at);   // (put there before)
       if (!s.held) {
-        const g = s.g.position, d = Math.hypot(state.botPos.x - g.x, state.botPos.z - g.z) || 1, side = { x: g.x + (state.botPos.x - g.x) / d * 0.85, z: g.z + (state.botPos.z - g.z) / d * 0.85 };
+        const g = s.g.position, d = Math.hypot(state.botPos.x - g.x, state.botPos.z - g.z) || 1, side = { x: g.x + (state.botPos.x - g.x) / d * 1.0, z: g.z + (state.botPos.z - g.z) / d * 1.0 };
         if (!(await planeStepTo(side))) return false;
         await planeFace(g); await planeStoolTake(s);
       }
@@ -326,7 +334,7 @@ async function planeStoolUp(H, at, from, r) {
 async function planeStoolDown(H, from) { const s = planeStool(H); await planeStepTo(from); await planeFace(s.g.position); await planeStoolTake(s); return true; }
 async function planeStoolHome(H) {
       const s = planeStools[H]; if (!s || !s.held) return;
-      const h = s.home; if (!(await planeStepTo({ x: h.x, z: h.z - PLANE_HALLS[H].out * 0.95 }))) { const p = { x: state.botPos.x + Math.sin(state.botRotY) * 0.8, z: state.botPos.z + Math.cos(state.botRotY) * 0.8 }; await planeStoolSet(s, { ...p, y: h.y }, 0); return; }
+      const h = s.home; if (!(await planeStepTo({ x: h.x, z: h.z - PLANE_HALLS[H].out * 1.05 }))) { const p = { x: state.botPos.x + Math.sin(state.botRotY) * 0.8, z: state.botPos.z + Math.cos(state.botRotY) * 0.8 }; await planeStoolSet(s, { ...p, y: h.y }, 0); return; }
       await planeFace(h); await planeStoolSet(s, h, h.r);
     }
 async function planeFace(p) {
@@ -355,6 +363,7 @@ async function planeTakeCrane(H) {
       if (rig.operator) return rig;
       state.moodEmoji = '🏗️'; state.moodTitle = 'At the hangar crane'; state.speechBubble = 'Remote out of its holder. The crane is mine.'; renderAllUI();
       const s = rig.remote.stand, p = rig.parent.localToWorld(new THREE.Vector3(s.x, 0, s.z));
+      if (typeof planeRoundRig === 'function') await planeRoundRig(p);
       if (!(await planeStepTo({ x: p.x, z: p.z }))) return null;
       await wsCraneTakeRemote(rig); planeRemoteWear(rig);
       return rig;
@@ -425,7 +434,7 @@ function planePinAt(pin) { return pin.getWorldPosition(new THREE.Vector3()); }
 
 // His places at the wing root (metres in the airplane's frame, z out to the side): behind the trailing edge; under the wing at the struts' feet and the
 // rear pin's pull handle (ducked: the wing is 1.58 m up, he is 1.64); in front of the leading edge on the stool, and beside it with the stool in his hand
-const PLANE_ROOT_SPOTS = { back: [-1.10, 0.66], front: [1.02, 0.50], frontBy: [1.50, 0.82], foot: [-0.40, 0.74], pull: [-0.20, 0.61], fold: [-0.20, 0.95], line: [-0.08, 0.64] };   // (the line once the struts are up: they come down where he stands)
+const PLANE_ROOT_SPOTS = { back: [-1.10, 0.66], front: [1.05, 0.50], frontBy: [1.56, 0.90], foot: [-0.48, 0.74], pull: [-0.20, 0.66], fold: [-0.52, 0.95], line: [-0.08, 0.64] };   // (the line once the struts are up: they come down where he stands; he folds them from behind the rear one)
 const PLANE_PULL = [0.044, -0.272, 0.046];   // (the grip of the rear pin's handle, from the pin: tools/blender/vehicles/ultralight.py)
 async function planePins(root, n, home, H = 'ws', lines0 = false) {   // (lines0: the fuel line alone, while the hook is on its way)
       const s = n === 'L' ? -1 : 1, spot = k => planeSpot(root, PLANE_ROOT_SPOTS[k][0], s * PLANE_ROOT_SPOTS[k][1]), wing = root.userData.wings[n], gaps = [];
@@ -450,7 +459,8 @@ async function planePins(root, n, home, H = 'ws', lines0 = false) {   // (lines0
 function planeSlingSpot(H, n, on) {
       const root = planeRoot(planeTripV()), s = n === 'L' ? -1 : 1;
       if (on) return [planeSpot(root, -1.22, s * 2.4), () => planePoint(root, -0.98, 1.42, s * 2.4)];
-      const g = planeStand(H, n), p = g.localToWorld(new THREE.Vector3(0, 0, s * 0.80 * 1.6)); return [{ x: p.x, z: p.z }, Object.assign(() => g.localToWorld(new THREE.Vector3(0, 1.22 * 1.6, s * 0.30 * 1.6)), { lean: true })];
+      // (from the airplane's side: to the far one he walked through the wing as it came down)
+      const g = planeStand(H, n), p = g.localToWorld(new THREE.Vector3(0, 0, -s * 0.80 * 1.6)); return [{ x: p.x, z: p.z }, Object.assign(() => g.localToWorld(new THREE.Vector3(0, 1.22 * 1.6, -s * 0.30 * 1.6)), { lean: true })];
     }
 // The hook on its way to where a wing hangs or stands now, while he does something else
 function planeHookSend(rig, n) { planeCrane.over = n; const w = planeRoot(planeTripV()).userData.wings[n]; w.updateWorldMatrix(true, false); const p = planeWingMiddle(n, { p: w.getWorldPosition(new THREE.Vector3()), q: w.getWorldQuaternion(new THREE.Quaternion()) }); return planeCraneSend(() => planeHookTo(rig, p)); }

@@ -265,7 +265,7 @@
   }
   // --- what lifts and carries: the forklift with its forks as high as they are and what lies on them; the pallet truck, hand truck,
   // cylinder cart and barrow with their load; the cranes' arms with what hangs on them; the freight lifts' cars. Its shape is taken
-  // anew whenever a part of it has moved (sig). Its own: what it stands on or hangs from, and the pallet the forks are in just now.
+  // anew whenever a part of it has moved (sig; his airplane's when a wing goes off or on). Its own: what it stands on or hangs from, and the pallet the forks are in just now.
   const rd = (v, k) => Math.round((v || 0) / k);
   function lifters() {
     const L = [];
@@ -282,7 +282,7 @@
   function vehicles(ms) {
     if (typeof vehicleMeshes === 'undefined') return;
     const LL = lifters(), has = new Set(LL.map(l => l.id));
-    for (const l of (state.vehicles || []).concat(bowser, rig).filter(v => !has.has(v.id)).map(v => ({ v, id: v.id, name: v.name, g: meshOf(v.id), sig: '' })).concat(LL)) {
+    for (const l of (state.vehicles || []).concat(bowser, rig).filter(v => !has.has(v.id)).map(v => ({ v, id: v.id, name: v.name, g: meshOf(v.id), sig: /airplane/i.test(v.name || '') && state.planeTrip && state.planeTrip.wings ? Object.values(state.planeTrip.wings).join() : '' })).concat(LL)) {
       const v = l.v || l, g = l.g; if (!g || !g.visible || !g.parent) continue;
       const e = g.matrixWorld.elements; let L = vlast.get(g); if (!L) vlast.set(g, L = { m: Array.from(e), n: 0, items: [], at: -99, C: null });
       let far = 0; for (const i of [0, 2, 12, 13, 14]) far = Math.max(far, Math.abs(e[i] - L.m[i])); const gone = Math.hypot(e[12] - L.m[12], e[14] - L.m[14]); if (gone > 0.002 && gone < 3) S.rolled[l.id] = (S.rolled[l.id] || 0) + gone; L.m = Array.from(e); if (L.sig !== undefined && L.sig !== l.sig) { far = 1; L.C = null; L.at = -99; } L.sig = l.sig; if (far < 0.002) continue;

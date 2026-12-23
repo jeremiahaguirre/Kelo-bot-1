@@ -40,3 +40,21 @@ require('node:test').test('the step stool in his hand is not on the map of what 
 require('node:test').test('the crane remote he carries is marked as nothing that stands in a vehicle\'s way', () => {
   assert.match(require('fs').readFileSync(require('path').join(__dirname, '../js/workshopbuilding.js'), 'utf8'), /const inHand = wsCraneRemoteMesh\(\);[^]{0,120}inHand\.userData\.vsVehicle = true/);
 });
+
+it('the step stool hangs clear of his legs, its top beside his thigh and its feet away from him, whichever way he faces', () => {
+  for (const ry of [0, 1.1, -2.4]) {
+    const palm = new THREE.Vector3(0.404, 1.065, 0.28), g = new THREE.Group(); g.rotation.y = ry; g.position.set(5, 0.17, -3); g.updateMatrixWorld(true);
+    const pose = new Function('THREE', 'keloGroup', 'keloRightHand', 'keloPalmLocal', 'PLANE_STOOL', 'planeHoldV', 'state', `${run('String(planeStoolHeldPose)')}; return planeStoolHeldPose();`)(THREE, g, {}, (h, v) => v.copy(palm), get('PLANE_STOOL'), { a: null, b: null }, { botRotY: ry + 1 });
+    const S = get('PLANE_STOOL'); let near = Infinity, low = Infinity;
+    for (const x of [-0.32, 0.32]) for (const y of [0, S.up]) for (const z of [-0.24, 0.24]) { const c = g.worldToLocal(new THREE.Vector3(x, y, z).applyQuaternion(pose.q).add(pose.p)); near = Math.min(near, c.x); low = Math.min(low, c.y); }
+    assert.ok(near > 0.12 + 0.144 + 0.05, `clear of his thigh: ${near}`); assert.ok(low > 0.3, `off the floor: ${low}`);
+  }
+});
+it('he takes the slings at a stand from the airplane\'s side: to the far side he walked through the wing as it came down', () => {
+  const src = run('String(planeSlingSpot)'), spot = (n, b) => {
+    const g = new THREE.Group(); g.position.set(n === 'L' ? 36.1 : 24.7, 0.17, -16.6); g.rotation.y = b; g.updateMatrixWorld(true);
+    return new Function('THREE', 'planeRoot', 'planeTripV', 'planeStand', 'planeSpot', 'planePoint', `${src}; return planeSlingSpot;`)(THREE, () => null, () => null, () => g)('ws', n, false)[0];
+  };
+  const b = run('planeStandAt("ws", "L").b');
+  assert.ok(Math.abs(spot('L', b).x - 30.4) < 36.1 - 30.4 && Math.abs(spot('R', b).x - 30.4) < 30.4 - 24.7);
+});

@@ -2176,7 +2176,7 @@ async function goBoating(originLabel = 'Out on the Lake') {
         const maxX = pier ? Math.min(20, pier.x0 - 1) : 20;
         // (as far out from the shore as ever, the new one too)
         // (none where Ogopogo swims to and fro, js/scene.js, or right beside something: he would wait there, or run up to it)
-        const spots = Array.from({ length: 3 }, () => { for (;;) { const x = randRange(-20, maxX), p = { x, z: Math.min(36, siteLakeZ(x, randRange(14, 32))) }; if (!boatInBox(p, BOAT_OGOPOGO, 3) && !boatThings(p.x, p.z, 4).length) return p; } });
+        const spots = Array.from({ length: 3 }, () => { let p; for (let i = 0; i < 40; i++) { const x = randRange(-20, maxX); p = { x, z: Math.min(36, siteLakeZ(x, randRange(14, 32))) }; if (!boatInBox(p, BOAT_OGOPOGO, 3) && !boatThings(p.x, p.z, 4).length) break; } return p; });
         if ((await driveVehicle(boat, spots[0], `Rowing the ${boat.name.replace(/^(an?|the)\s+/i, '')} out onto the lake`, { afloatOk: true })) === false) return false;
         for (const s of spots.slice(1)) {
           state.riding = boat.id;

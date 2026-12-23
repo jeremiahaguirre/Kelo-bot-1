@@ -1,0 +1,21 @@
+// node farm-load.cjs <new _site> <saves folder> [name,...]   Loads each save of farm-saves.cjs on the new build: what the farm state lost or changed, and how far anything stands off its ground (cm)
+const { chromium } = require('playwright'), fs = require('fs'), path = require('path'), R = path.join(__dirname, '../../../scripts/'), { serve } = require(R + 'perf-lib.cjs');
+const [,, SITE, IN, ONLY] = process.argv;
+(async () => {
+  const srv = await serve(path.resolve(SITE)), b = await chromium.launch(); let bad = 0;
+  for (const n of (ONLY ? ONLY.split(',') : fs.readdirSync(IN).filter(f => f.endsWith('.json')).map(f => f.slice(0, -5)))) { const store = JSON.parse(fs.readFileSync(`${IN}/${n}.json`)), errs = [], p = await (await b.newContext({ viewport: { width: 320, height: 200 } })).newPage(); p.on('pageerror', e => errs.push(e.message));
+    await p.addInitScript(s => { if (!sessionStorage.getItem('put')) { for (const k in s) localStorage.setItem(k, s[k]); sessionStorage.setItem('put', '1'); } const pr = WebGL2RenderingContext.prototype; for (const m of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) pr[m] = () => {}; }, store);
+    await p.goto(`http://127.0.0.1:${srv.address().port}/`, { timeout: 120000 }); await p.waitForFunction(() => typeof renderer !== 'undefined' && renderer && renderer.info.render.frame > 10, null, { timeout: 120000 }); await p.waitForTimeout(9000);
+    const r = await p.evaluate(store => { const key = Object.keys(store).find(k => { try { return JSON.parse(store[k]).farm; } catch (e) { return false; } }), old = key ? JSON.parse(store[key]) : null, F = state.farm, G = getAnalyticalGroundHeight, lost = [], o = { site: F.site && F.site.id, y: F.site && F.site.y, level: F.site ? farmSiteY() : null };
+      const eq = (a, c, w, d = 0) => { if (a && typeof a === 'object' && c && typeof c === 'object' && d < 7) { for (const k in a) eq(a[k], c[k], w + '.' + k, d + 1); } else if (typeof a === 'number' && typeof c === 'number' ? Math.abs(a - c) > 1e-6 : JSON.stringify(a) !== JSON.stringify(c)) lost.push(w + ' ' + JSON.stringify(a)?.slice(0, 40) + ' > ' + JSON.stringify(c)?.slice(0, 40)); };
+      if (old) { eq(old.farm, F, 'farm'); eq(old.wallet && old.wallet.balance, state.wallet.balance, 'money'); eq((old.vehicles || []).map(v => [v.name, v.x, v.z, v.rotY]), state.vehicles.map(v => [v.name, v.x, v.z, v.rotY]), 'vehicles'); } else o.noSave = true;
+      o.changed = lost.length; o.what = lost.slice(0, 8);
+      const S = F.site, cm = v => +(v / 1.6 * 100).toFixed(1), off = {}, put = (k, v) => { off[k] = Math.max(off[k] ?? 0, Math.abs(cm(v))); };
+      if (S) { let a = 1e9, c = -1e9; for (let x = S.minX + 9; x <= S.maxX - 9; x += 6) for (let z = S.minZ + 9; z <= S.maxZ - 9; z += 6) { const h = farmShownGroundY(x, z); a = Math.min(a, h); c = Math.max(c, h); } o.flatShownCm = cm(c - a);
+        for (const k in farmBuildingMeshes) { const g = farmBuildingMeshes[k]; put('buildings', g.position.y - G(g.position.x, g.position.z) - (FARM_BUILDINGS[k].inside ? 0.15 : 0)); }
+        if (typeof farm2V !== 'undefined') for (const s of farm2V.sprites.values()) if (Number.isFinite(s.y)) put('animals', s.y - G(s.x, s.z)); }
+      for (const v of state.vehicles) { const m = vehicleMeshes[v.id]; if (m && (!S || farmInSite(v.x, v.z, 4))) put('vehicles', m.position.y - vehicleGroundY(v)); }
+      o.off = off; o.he = [+state.botPos.x.toFixed(1), +state.botPos.z.toFixed(1), farmOnRoad(state.botPos.x, state.botPos.z)]; o.heOff = cm(keloGroup.position.y - getIslandGroundHeight(keloGroup.position.x, keloGroup.position.z)); { const q = keloGroup.position; o.heY = [q.y, G(q.x, q.z), getIslandGroundHeight(q.x, q.z), typeof keloFloorAt === 'function' ? keloFloorAt(q.x, q.z) : null, siteTileHeightAt(q.x, q.z), farmShownGroundY(q.x, q.z)].map(v => v === null ? null : +v.toFixed(3)); o.pose = state.microPose + ' ' + state.moodTitle + ' riding ' + state.riding; } o.buildings = Object.keys(farmBuildingMeshes).length; return o; }, store);
+    console.log(n, JSON.stringify(r), 'page errors', errs.length, errs.slice(0, 2).join('|')); bad += errs.length; await p.context().close(); }
+  await b.close(); srv.close(); process.exit(bad ? 1 : 0);
+})();

@@ -37,3 +37,15 @@ it('a vehicle he left on the meadow is taken home before the land is worked; the
     return { a: a && a.name, b: b && b.name, c: c && c.name, dozer: rwGearOwned('dozer') === dozer };`);
   assert.deepEqual(r, { a: null, b: 'A pickup truck', c: null, dozer: true });
 });
+
+it('a spot of the west farm turned into the same place of the east one: same metres in the farm, headings mirrored', () => {
+  const r = J(`state.farm = farmDefaultState(); const W = FARM_SITE_CANDIDATES.find(s => s.id === 'west'), E = FARM_SITE_CANDIDATES.find(s => s.id === 'east'), out = [];
+    const on = (S, f) => { state.farm.site = { ...S, y: 1 }; return f(); }, L = [[0, 0], [30, 14], [74, 100], [196, 212], [12.5, 170]];
+    for (const [xm, dm] of L) { const p = on(W, () => farmWorld(xm, dm)), q = farmWestToEast(p), l = on(E, () => farmLocalOf(q.x, q.z)); out.push(Math.hypot(l.xm - xm, l.dm - dm)); }
+    // (a nose pointing from one place to another still points from the one to the other)
+    let turn = 0; for (const a of [0, 0.7, 2, -2.5, 3.1]) { const p = on(W, () => farmWorld(50, 50)), n = { x: p.x + Math.cos(a) * 5, z: p.z - Math.sin(a) * 5 }, q = farmWestToEast({ ...p, rotY: a, face: a + Math.PI / 2 }), m = farmWestToEast(n);
+      turn = Math.max(turn, Math.hypot(q.x + Math.cos(q.rotY) * 5 - m.x, q.z - Math.sin(q.rotY) * 5 - m.z), Math.hypot(q.x + Math.sin(q.face) * 5 - m.x, q.z + Math.cos(q.face) * 5 - m.z)); }
+    const rect = FARM_FIELDS_LAYOUT.map(F => { const w = on(W, () => farmFieldRect(F)), e = on(E, () => farmFieldRect(F)), a = farmWestToEast({ x: w.x0, z: w.z0 }), b = farmWestToEast({ x: w.x1, z: w.z1 }); return Math.abs(Math.min(a.x, b.x) - e.x0) + Math.abs(Math.max(a.x, b.x) - e.x1) + Math.abs(a.z - e.z0) + Math.abs(b.z - e.z1); });
+    return { off: Math.max(...out), turn, rect: Math.max(...rect) };`);
+  assert.ok(r.off < 1e-6 && r.turn < 1e-6 && r.rect < 1e-6, JSON.stringify(r));
+});

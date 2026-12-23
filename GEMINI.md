@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 02:16 UTC: cause of the extra triangles (High, town: main 571k, trial/sixtyeighth 685k), found by Performance #9: about 85k are empty triangles of the joined shapes since fix/play-freeze5 (cure written, not pushed or measured yet), 24k the finer road rows since trial/sixtysecond (only touched if still over 3 %; the look of BUG-236 stays). In LA long frames mostly in js/solid.js on the way to the office tower (times not usable yet): Solid world #3. Fresh pictures of all 30 skins sent to Jeremiah; Skins #9 has two flaws from them: hips beside the legs when standing, white flat faces at the back of Black Hole.
+
 - 2026-12-23 02:03 UTC: trial/sixtyninth db209b8a = sixtyeighth + fix/play-freeze7 to 37cc440 (BUG-258: a search with no way 15.2 -> 5.2 ms mean, 562 reachable goals of 660 the same route); 21 nearest tests pass, full gates not run on it yet. New BUG-259.
 
 - 2026-12-23 02:02 UTC: frame time can be told apart now (scripts/perf-same.cjs, fix/solid-world2, spread 0.6 to 2.2 %). main against fix/solid-world2 4e05705: High town +7.2 %, Workshop +1.6 %, north +6.6 %; Low +2.8, +0.8, +7.7 %: OVER the 3 % limit, the update stays on hold. Most of it was in trial/sixtysixth already; js/solid.js is about a third; triangles a frame 19 to 42 % above main. Split: Solid world #3 js/solid.js and the processor side, Performance #9 the triangles. LA and farm half measured (fix/solid-la 16ea54ee): LA 172.6 -> 5.2 s, farm, yard, winter 139.8 -> 9.5 s in things, no walk that main finishes missing; not ready (merge of trial/sixtyeighth, gates, old saves), Solid LA and farm #3.

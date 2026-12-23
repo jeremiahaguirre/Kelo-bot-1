@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 09:51 UTC: FULL GATES on trial/eightythird beae2115 (last vehicle changes, BUG-319, the bicycle): 3609/3609, both builds (82.5 and 62.5 MB), smoke 161 models 0 errors, old save ok. BUG-318's cause found by Solid world #7: he planned the rail bridge's deck as the ground under it (live too); cured on fix/solid-world5: 28 s west, 29 s east (main 34 s); shoreline place moved to (4.2, 11.5), dry; both being proven with the solid ramp walls, sha to come.
+
 - 2026-12-23 09:39 UTC: trial/eightythird 72adbb9c: BUG-321's cure joined (Performance #9, e4f50d95 cherry-picked from fix/play-freeze7, js/oilchange.js: the oil change things are made in small steps while he plays, hidden till joined). Pickup, hall not visited before, one run each, longest frame by the hall: Low 104 to under 70 ms, High 121 to 86 ms. Speed READY only with the series now running: dump truck and pickup, Low and High, 8 copies a build and level.
 
 - 2026-12-23 09:38 UTC: FULL GATES on trial/eightythird 6da97a4d (welding, farm on the meadow, oil change in it): 3601/3601, both builds (82.5 and 62.5 MB), smoke 161 models 0 errors, old save ok. Running now on beae2115 (with the bicycle, BUG-319 and the last vehicle changes); once more on the final join.

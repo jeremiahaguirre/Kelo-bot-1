@@ -1,5 +1,6 @@
 // Every vehicle file alone on a plate, dressed as in the game, all its sides on one picture.
 // (js/planetrailer.js: HOW='{"ramp":1,"racks":1}' sets the airplane's trailer first; the rest as scripts/vehicle-sides.cjs)
+// (ultralight: his airplane, finished; POSE=<js file>: run on the model `g` before the pictures, e.g. its wings off)
 //   NODE_PATH=$(npm root -g) CAMS=name:yaw:elev:share[:x:y:z],... CELL=600x400 COLS=3 LEVEL=high|fast TAG=before node scripts/vehicle-sides.cjs <siteDir> <outDir> <name> [name ...]
 // name: a file of assets/models/vehicles, or la/<file> and item/<file> of la-vehicles and items. yaw 0 looks at its nose, 90 at its right side; x y z
 // (metres, the file's own frame) is the point looked at, share the part of its half size that fills the picture. A camera whose name ends in ! is at night.
@@ -10,13 +11,15 @@ const CAMS = (E.CAMS || 'front:35:16:1,right:90:6:1,back:215:18:1,left:-90:6:1,a
   fs.mkdirSync(OUT, { recursive: true }); const srv = await serve(path.resolve(SITE)); const { browser, page, errors } = await boot(srv, { level: E.LEVEL || 'high', nodraw: true, settle: 800, seed: 7 });
   await page.evaluate(() => { renderWorld = () => {}; });
   page.on('console', m => { if (/vehicleglb/.test(m.text())) console.log(m.text().slice(0, 200)); });
+  if (E.POSE) await page.evaluate(`window.__pose = async g => { ${fs.readFileSync(E.POSE, 'utf8')} }; 0`);
   for (const name of NAMES) {
     const r = await page.evaluate(async ({ name, CAMS, W, H, COLS, HOW }) => {
       const wait = ms => new Promise(r => setTimeout(r, ms)), file = name + '.glb', spec = VGLB_MODELS.find(m => m.file === file), h = new THREE.Scene(); let g;
       if (spec) {
-        const make = eval(spec.fn); g = make(...({ tractor4wd: [true], tandemroller: [true] }[name] || [])); g.position.set(SITE.town.minX, 500, SITE.town.maxZ); scene.add(g); vglbLoadFile(file);
+        const make = name === 'ultralight' ? () => finishedBuildVehicle('ultralight') : eval(spec.fn); g = make(...({ tractor4wd: [true], tandemroller: [true] }[name] || [])); g.position.set(SITE.town.minX, 500, SITE.town.maxZ); scene.add(g); vglbLoadFile(file);
         for (let i = 0; i < 100; i++) { vglbTick(); let ok = false; g.traverse(o => { if (o.userData.vglb) ok = true; }); if (ok) break; await wait(100); }
         scene.remove(g); if (HOW && g.userData.how) planeTrailerSet(g, HOW);
+        if (window.__pose) await window.__pose(g);
       } else {
         const [dir, f] = name.split('/'); g = await new Promise((ok, no) => new THREE.GLTFLoader().load('assets/models/' + { la: 'la-vehicles', item: 'items' }[dir] + '/' + f + '.glb', x => ok(x.scene), undefined, no)); g.scale.setScalar(1.6);
       }

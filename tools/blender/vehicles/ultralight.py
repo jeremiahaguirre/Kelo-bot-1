@@ -115,6 +115,104 @@ def half_h(p):
     return p['params']['height'] / 2
 black = mat('black', 0x15171a, rough=0.7)
 I4 = Matrix.Identity(4)
+# --- Where a wing comes off (js/buildmodels.js ultralightWing; est. after the Kitfox's folding wing): each spar ends in a tongue held in a fork
+# on the cabin's cross tube by one pin; each lift strut ends in a fork on a lug at the bottom longeron; the fuel hose has a quick coupling,
+# the flaperon a push rod's eye, the lights a plug. Everything hangs in the node of a piece that is there anyway: the body's half stays on the body.
+STRUTS, STRUT_CUT, STRUT_PIN = ('wings_56', 'wings_57', 'wings_58', 'wings_59'), .085, .055
+def wing_roots():
+    N = lambda n: bpy.data.objects[n]
+    alu, steel, red = mat('alu', 0xb9bdc2, metal=.8, rough=.35), mat('steel', 0x7b828b, metal=.7, rough=.4), mat('knob_red', 0xc62121, rough=.45)
+    rubber, brass, hose, yellow = mat('rubber', 0x17181a, rough=.9), mat('brass', 0xb08d3c, metal=.8, rough=.35), mat('hose_blue', 0x3f86c9, rough=.6), mat('lever_yellow', 0xf2c200, rough=.4)
+    def pin(name, at, half, piece, s=1):
+        """A clevis pin along x with its head, a safety clip and a red streamer, on its own node (pulled out along x)."""
+        c = empty('ctl_' + name, at, parent=N(piece)); cyl('p', .0065, 2 * half + .02, (0, 0, 0), steel, 'x', c, 10); cyl('h', .012, .006, (half + .012, 0, 0), steel, 'x', c, 12)
+        torus('r', .012, .0018, (half + .016, -.010, 0), steel, 'x', c, 8, 3); torus('c', .010, .0016, (-half - .006, -.006, 0), steel, 'x', c, 8, 3)
+        box('f', (.003, .070, .018), (half + .016, -.054, 0), red, c)
+    # the airfoil, read from the wing's own skin
+    skin = data['parts']['covering'][10]; pos = skin['pos']; AF = sorted({(round(pos[i], 4), round(pos[i+1], 4)) for i in range(0, len(pos), 3)})
+    lo, hi = min(x for x, y in AF), max(x for x, y in AF); chordY = lambda x: 1.576 + (x - lo) / (hi - lo) * .02
+    top, bot = [q for q in AF if q[1] > 1.612 or q[0] == hi and q[1] > 1.6], [q for q in AF if q[1] <= 1.612]
+    def height(line, x):
+        for (x0, y0), (x1, y1) in zip(line, line[1:]):
+            if x0 <= x <= x1: return y0 + (y1 - y0) * (x - x0) / max(1e-6, x1 - x0)
+        return line[0][1] if x < line[0][0] else line[-1][1]
+    # what used to hang in the air is held: the bungees between the legs, the flaperons' hinges, the fin's post, the panel, the pitot tube
+    at_ = lambda q, t: Vector(piece_point(q, half_h(q) * (2 * t - 1)))
+    for k, s in ((0, -1), (1, 1)):
+        for leg in (2 * k, 2 * k + 1): q = data['parts']['gear'][leg]; a = at_(q, 0); b = at_(q, 1); rod('hold', tuple(a.lerp(b, (.5 - abs(a.z)) / (abs(b.z) - abs(a.z)))), tuple(Vector(piece_point(data['parts']['gear'][6 + k], 0))), .012, steel, N('gear_%d' % (6 + k)), 8)
+        for z in (1.40, 2.95, 4.45): profile('hinge', [(-.50, 1.622), (-.50, 1.604), (-.60, 1.592), (-.62, 1.600), (-.60, 1.612)], .008, alu, N('wings_%d' % (54 + k)), zc=s * z)
+        rod('arm', (.875, 1.12, s * .27), (.80, 1.12, s * .357), .010, alu, N('instruments_0'), 8)
+    rod('post', (-3.462, .84, 0), (-3.462, 1.00, 0), .012, steel, N('tail_20'), 8); box('postfoot', (.030, .022, .070), (-3.462, .868, 0), steel, N('tail_20'))
+    rod('pitot', (.795, 1.600, -3.4), (.87, 1.587, -3.4), .008, alu, N('instruments_5'), 8)
+    XS = (.62, -.20); CY, SY_ = 1.566, 1.635
+    # over the cabin: a clear skylight between the wings, on two bows, closed down to the windscreen and the roof's tube behind
+    L = [(hi, 1.549)] + top[::-1] + [(lo, 1.549)]; Z = .332; bm = bmesh.new()
+    rows = [[bm.verts.new(g2b(x, y - .002, z)) for x, y in L] for z in (-Z, 0, Z)]
+    for a, b in zip(rows, rows[1:]):
+        for i in range(len(L) - 1): bm.faces.new((a[i], a[i+1], b[i+1], b[i])).smooth = True
+    me = bpy.data.meshes.new('skylight'); bm.to_mesh(me); bm.free(); me.materials.append(drawn); o = bpy.data.objects.new('skylight', me); _link(o); o.parent = N('covering_2')
+    for z in (-Z, Z):
+        for a, b in zip(L, L[1:]): rod('bow', (a[0], a[1] - .004, z), (b[0], b[1] - .004, z), .007, alu, N('covering_2'), 6)
+    for x, y in ((hi, 1.553), (lo, 1.553)): rod('sill', (x, y, -Z), (x, y, Z), .007, alu, N('covering_2'), 6)
+    for k, s in ((0, -1), (1, 1)):
+        root = N('covering_%d' % (10 + k)); zr = .3785
+        # (the ribs, the leading edge's sheet and the tank keep a few millimetres under the fabric)
+        for n in ['wings_%d' % (50 + k), 'fuel_%d' % k] + ['wings_%d' % (4 + k + 2 * i) for i in range(17)]:
+            for o in N(n).children:
+                if o.type == 'MESH':
+                    for v in o.data.vertices: v.co.z = 1.650 + (v.co.z - 1.650) * (.95 if n[-2:] not in ('50', '51') and n[0] == 'w' else .90)
+        # the skin: fabric drawn tight over the ribs, 2 mm outside them (it lay in the same place as they and the leading edge, and flickered), a little hollow between them behind the leading edge's sheet
+        [bpy.data.objects.remove(o) for o in list(root.children) if o.name.startswith('covering_%d_piece' % (10 + k))]
+        ribs = [.46 + i * (4.875 - .38 - .12) / 16 for i in range(17)]; zs = [.38] + sorted(ribs + [(a + b) / 2 for a, b in zip(ribs, ribs[1:])]) + [4.875]
+        bm = bmesh.new(); TT = [(x + (.002 if i == 0 else 0), y + .002) for i, (x, y) in enumerate(top[::-1])]; BB = [(x, y - .002) for x, y in bot if lo < x < hi]
+        tops = [[bm.verts.new(g2b(x, y - (.005 if j % 2 == 0 and 0 < j < len(zs) - 1 and x < .5 and i < len(TT) - 1 else 0), s * z)) for i, (x, y) in enumerate(TT)] for j, z in enumerate(zs)]
+        ends = [[bm.verts.new(g2b(x, y, s * z)) for x, y in BB] for z in (zs[0], zs[-1])]
+        for a, b in zip(tops, tops[1:]):
+            for i in range(len(TT) - 1): bm.faces.new((a[i], a[i+1], b[i+1], b[i]))
+        for i in range(len(BB) - 1): bm.faces.new((ends[0][i], ends[0][i+1], ends[1][i+1], ends[1][i]))
+        for i, e_ in ((len(TT) - 1, 0), (0, len(BB) - 1)): bm.faces.new([t[i] for t in tops] + [ends[1][e_], ends[0][e_]])
+        for t, e_ in ((tops[0], ends[0]), (tops[-1], ends[1])): bm.faces.new(t[::-1] + e_[::-1] if t is tops[0] else t + e_)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        for f in bm.faces: f.smooth = abs(f.normal.y) < .5
+        me = bpy.data.meshes.new('skin'); bm.to_mesh(me); bm.free(); me.materials.append(drawn); o = bpy.data.objects.new('skin', me); _link(o); o.parent = root
+        # the wing's end: a closed aluminium rib with pressed holes, and the fairing strip that covers the gap over the cabin's edge
+        inset = [(x, y - .004) for x, y in top[::-1]] + [(x, y + .004) for x, y in bot]
+        profile('rib', inset, .004, alu, root, zc=s * zr)
+        for x, q in ((.42, .036), (.21, .040), (0, .038), (-.33, .020)):
+            y = (height(top, x) + height(bot, x)) / 2; cyl('hole', q, .003, (x, y, s * (zr - .0025)), rubber, 'z', root, 16); torus('lip', q, .004, (x, y, s * (zr - .003)), alu, 'z', root, 16, 4)
+        for x in [lo + .08 + i * (hi - lo - .16) / 8 for i in range(9)]:
+            for line, d in ((top, -.013), (bot, .013)): cyl('rivet', .0038, .003, (x, height(line, x) + d, s * (zr - .003)), steel, 'z', root, 5)
+        bm = bmesh.new(); T_ = top[::-1]; a = [bm.verts.new(g2b(x, y + .0035, s * .383)) for x, y in T_]; b = [bm.verts.new(g2b(x, y + .0035, s * .330)) for x, y in T_]
+        a2 = [bm.verts.new(g2b(x, y - .0005, s * .383)) for x, y in T_]; b2 = [bm.verts.new(g2b(x, y - .0005, s * .330)) for x, y in T_]
+        for i in range(len(T_) - 1):
+            for f in ((a[i], a[i+1], b[i+1], b[i]), (a2[i], b2[i], b2[i+1], a2[i+1]), (b[i], b[i+1], b2[i+1], b2[i])): bm.faces.new(f)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces); me = bpy.data.meshes.new('strip'); bm.to_mesh(me); bm.free(); me.materials.append(drawn); o = bpy.data.objects.new('strip', me); _link(o); o.parent = root
+        # fuel: a brass coupling and its short hose in the wing, the other half on the body's line; a plug for the lights
+        fy = height(bot, .25) + .030; cyl('nip', .010, .030, (.25, fy, s * (zr - .012)), brass, 'z', root, 12); cyl('nut', .016, .012, (.25, fy, s * (zr - .006)), brass, 'z', root, 6)
+        fl = N('fuel_%d' % (2 + k)); cyl('q', .013, .030, (.25, fy, s * .342), brass, 'z', fl, 12); torus('g', .0135, .003, (.25, fy, s * .336), steel, 'z', fl, 14, 5); rod('u', (.25, fy, s * .330), (.262, fy - .045, s * .335), .007, hose, fl, 7)
+        cyl('plug', .009, .022, (.10, fy + .006, s * (zr - .010)), rubber, 'z', root, 10); torus('pl', .010, .002, (.10, fy + .006, s * (zr - .012)), alu, 'z', root, 12, 4)
+        # the flaperon's horn with the eye of its push rod
+        fp = N('covering_%d' % (12 + k)); profile('horn', [(-.64, 1.600), (-.58, 1.600), (-.60, 1.548), (-.62, 1.548)], .005, alu, fp, zc=s * 1.262); torus('eye', .009, .003, (-.61, 1.556, s * 1.262), steel, 'z', fp, 12, 5)
+        for i, x in enumerate(XS):
+            n = 2 * i + k      # wings_0, 1: the front spar left and right, 2, 3: the rear one
+            # the body: a fork of two plates welded on the cross tube's end, and the carry-through tube between left and right
+            ct = N('fuselage_%d' % (64 + i))
+            for d in (-.024, .024): box('fork', (.006, .115, .032), (x + d, 1.6075, s * .352), steel, ct, bevel=.0015, segs=1); cyl('boss', .013, .010, (x + d * 1.14, SY_, s * .352), steel, 'x', ct, 12)
+            box('foot', (.054, .008, .040), (x, 1.587, s * .350), steel, ct, bevel=.0015, segs=1)
+            # the wing: the spar's root sleeve, its collar and the tongue in the fork
+            sp = N('wings_%d' % n); cyl('sleeve', .030, .060, (x, SY_, s * .405), alu, 'z', sp, 18); cyl('collar', .036, .006, (x, SY_, s * .3745), steel, 'z', sp, 18)
+            box('tongue', (.040, .034, .040), (x, SY_, s * .357), steel, sp, bevel=.003, segs=1)
+            pin('pin_%s%d' % ('LR'[k], i + 1), (x, SY_, s * .352), .030, 'wings_%d' % n)
+            # the lift strut's foot
+            st = 56 + 2 * i + k; q = data['parts']['wings'][st]; A, B = Vector(piece_point(q, -half_h(q))), Vector(piece_point(q, half_h(q)))
+            if A.y > B.y: raise SystemExit('VKIT strut %d is upside down' % st)
+            d = (B - A).normalized(); P = A + d * STRUT_PIN; lon = N('fuselage_%d' % (1 + 6 * k)); sn = N('wings_%d' % st)
+            box('lug', (.014, .050, abs(P.z) - .345 + .012), (P.x, P.y - .008, s * ((.345 + abs(P.z) + .012) / 2)), steel, lon, bevel=.003, segs=1)
+            for e_ in (-.0125, .0125): rod('fork', (P.x + e_, P.y, P.z), tuple(A + d * (STRUT_CUT + .03) + Vector((e_, 0, 0))), .0075, steel, sn, 8)
+            rod('cap', tuple(A + d * (STRUT_CUT - .004)), tuple(A + d * (STRUT_CUT + .05)), .025, alu, sn, 14)
+            pin('pin_%s%d' % ('LR'[k], i + 3), tuple(P), .020, 'wings_%d' % st)
+            # its head under the spar
+            box('head', (.050, .020, .060), (B.x, B.y - .002, B.z), alu, sn, bevel=.004, segs=1)
 for sub, lst in data['parts'].items():
     for i, p in enumerate(lst):
         nm = '%s_%d' % (sub, i)
@@ -135,7 +233,10 @@ for sub, lst in data['parts'].items():
             else:
                 empty('mark_' + cn, (-0.03, half_h(p), 0), parent=c)   # the pad's rear face
         else:
+            if nm in STRUTS:      # its foot is a fork on a pin: the tube starts past it
+                m = mat4(p['matrix']); m = m @ Matrix.Translation((0, STRUT_CUT / 2, 0)); p = {**p, 'matrix': [m[r][c] for c in range(4) for r in range(4)], 'params': {**p['params'], 'height': p['params']['height'] - STRUT_CUT}}
             build(p, I4, e, nm + '_piece', True)
+wing_roots()
 empty('seat', (data['seat']['x'], data['seat']['y'], data['seat']['z']))
 # anchors for his body: H-point (0.1 m over the cushion, the seat's top), eyes, heels on the floor tubes (the bottom
 # longerons under the seat), the cabin door on the left (its middle, half way up the cabin window)
@@ -148,5 +249,10 @@ empty('mark_eye', (SX - 0.03, CUSH + 0.82, 0))
 empty('mark_floor_heel', (SX + 0.45, FLOOR, 0))
 empty('mark_door', (0.1, win['matrix'][13] - 0.17, -0.37))
 join_parts()
-export(os.path.abspath(os.path.join(os.path.dirname(__file__), '../../../assets/models/vehicles/ultralight.glb')))
+OUT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../assets/models/vehicles/ultralight.glb'))
+export(OUT)
+import look
+look.pack(OUT)
+from once import once
+once(OUT, 520)
 render(os.environ.get('RENDER_DIR', '/tmp') + '/ultralight.png', views=('front3q', 'side'))

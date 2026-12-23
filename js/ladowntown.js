@@ -938,11 +938,14 @@ async function laSkyLiftRide(L, up) {
       const ya = up ? L.y0 : L.y1, yb = up ? L.y1 : L.y0;
       await laLiftDoors(L, false, up ? 'lobby' : 'top');
       const P = laLiftProfile(Math.abs(yb - ya) / LA_U);
-      await laTween(P.T * 1000, k => {
+      if (laTrip.abort) throw new Error('aborted');
+      // (js/basements.js tripRide: the car and he move in the frame that draws them; he was a frame behind it, 10 cm at full speed)
+      await tripRide(P.T * 1000, (e, k) => {
         const m = laLiftAt(P, k * P.T), y = ya + Math.sign(yb - ya) * m * LA_U;
         L.cab.position.y = y;
         indoorTrip.pos.y = y;
       });
+      if (laTrip.abort) throw new Error('aborted');
       await laLiftDoors(L, true, up ? 'top' : 'lobby');
     }
 

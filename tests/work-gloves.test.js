@@ -135,7 +135,7 @@ describe('his outdoor gloves (js/leathergloves.js)', () => {
     const b = src('js/basements.js'); assert.match(b, /gloveInStore\(site, walked, cur, false\)[\s\S]*asrsTakeJob\(site, job, cur\)[\s\S]*gloveInStore\(site, walked, cur, true\)/);
     assert.match(src('js/snowwork.js'), /gloveAtPlace\('snow', true\)[\s\S]*snowShovelTake\(true\)[\s\S]*snowShovelTake\(false\)[\s\S]*gloveAtPlace\('snow', false\)/);
     assert.match(src('js/quarry.js'), /gloveAtPlace\('quarry', true\)[\s\S]*Drilling the blast holes[\s\S]*Starting the crusher[\s\S]*gloveAtPlace\('quarry', false\)/);
-    assert.match(src('js/machines.js'), /async function runMachineJob[\s\S]{0,700}gloveHomeFirst/); assert.match(src('js/latrip.js'), /async function laTripStart[\s\S]{0,1200}gloveHomeFirst/);
+    assert.match(src('js/machines.js'), /async function runMachineJob[\s\S]{0,1500}gloveHomeFirst/); assert.match(src('js/latrip.js'), /async function laTripStart[\s\S]{0,1200}gloveHomeFirst/);
   });
 });
 

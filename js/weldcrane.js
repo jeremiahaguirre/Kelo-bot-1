@@ -73,7 +73,7 @@ function weldCraneGlbLoad(onReady) {
           const shared = typeof realModelQueue !== 'undefined' && typeof startRealModelLoads === 'function' && typeof realModelLoadDone === 'function';
           rec.promise = new Promise(resolve => {
             const done = sc => { if (shared) realModelLoadDone(); resolve(sc); };
-            const job = () => new THREE.GLTFLoader().load(WELD_CRANE.file, gltf => { rec.scene = gltf.scene; done(rec.scene); }, undefined, () => { rec.failed = true; done(null); });
+            const job = () => new THREE.GLTFLoader().load(WELD_CRANE.file, gltf => { rec.scene = keloModelColors(gltf.scene); done(rec.scene); }, undefined, () => { rec.failed = true; done(null); });
             if (shared) { realModelQueue.push(job); startRealModelLoads(); } else job();
           });
         }

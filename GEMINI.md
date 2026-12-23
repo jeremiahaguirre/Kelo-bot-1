@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 08:35 UTC: DECISION welding goes into the update whole (fix/weld-look 7abdd5c, no core branch): only he, table, tools, part, gloves and hood carry the arc's light code. Low against trial 83 +1.0 % (cheaper quarter) to +4.8 % ±1.6 (mean), against main +0.7 to +4.8 % ±2.5: under 3 % is NOT proven, Performance #9 measures the scene in the closing series. Left before READY: BUG-293, the finer steel elsewhere, TIG and stick, clip.
+
 - 2026-12-23 08:34 UTC: trial/eightythird fb596ae5: BUG-298 AND BUG-301 cured and joined (Solid world #5, e54145ef): with LA unlocked he walks over the railway, his floor goes over the ballast (js/railway.js railFloorAt), both ways, held 0 times, 0 s in things (47 and 45 s in winter; main 51 and 73). A flood fill of the home map finds no other such wall, only 10 or 11 small pockets, most at the aggregate plant. scripts/solid-check.cjs 410a7ab1e8 has LA=1 and a part "railway"; the count with LA on, main against the trial, is theirs next.
 
 - 2026-12-23 08:27 UTC: trial/eightythird 5e533c59: butterflies and fireflies, and the scooter's card joined (cherry-picks of cf0caa4, f784c83). Still open in fix/play-check: 12d03af3 (a walk of his own is finished before the next idea; tests running). Play check #2 is near its limit; BUG-306 and the play with LA unlocked go to #3.

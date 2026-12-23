@@ -434,6 +434,8 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-337 (Driving #33) The excavator's trailer trip: the lowboy's deck (7.6 x 2.6 u) is far too small for it (11.3 x 3.9 u), he hitches and turns back; the snowmobile's haul is never planned; from the canoe to the dock his body is 12 cm in the deck's edge for 0.3 s. Driving #34.
 - [ ] BUG-338 (Performance #9, trial 83) The first picture comes 1.5 s later than on main (High, built sites, 3 starts each: 11.2 against 12.7 s); 0.7 s of it is the game file starting up. Blocks the update. Performance #9.
 - [ ] BUG-339 (Machine looks #7, old fault) North building, floor 4, 14 h, High: the edge of the sun on a white side is grainy and ragged (shadow of the wall and its window posts; a larger bias changed nothing, the map is 4096 already).
+- [ ] BUG-340 (Play check #4, trial 83, BLOCKS the update) Fuel depot, dump truck at 20 %: main ends in 84 s, the trial gives up after 53 s, "something is in the way" at (-7, -149). Driving #34.
+- [ ] BUG-341 (Play check #4, trial 83, BLOCKS the update) Asphalt plant: he gives up at the new panel ("controls-out-of-reach", (248, -75)); main gets past it and fails later ("truck-out-of-reach"). Play check #4.
 - [ ] BUG-234 [seen, Skins B #1, on fix/skins and fix/skins-b only] skinlib bury() leaves a fully buried object in the file ("o.017"), and keloSkinPutOn then throws (js/kelo-model.js:348). Owner: Skins #5. CURED on fix/skins with a test (Skins #5).
 
 **On branches, not on main (fix before their merge)**

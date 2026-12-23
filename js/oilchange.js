@@ -159,14 +159,15 @@ function oilBusy() { return Boolean(oilJob || (typeof trackJob !== 'undefined' &
 // Plain painted or metal things are one piece: each point keeps its own colour, roughness and metal (rm)
 function oilStillPlain(m) {
       if (m.type !== 'MeshStandardMaterial' || m.transparent || m.map || m.bumpMap || m.roughnessMap || m.metalnessMap || m.aoMap || m.emissiveMap || m.alphaTest || m.wireframe || m.flatShading || m.emissive.getHex() || Object.prototype.hasOwnProperty.call(m, 'onBeforeCompile')) return null;
-      return `plain|${m.envMapIntensity}|${m.normalMap ? [m.normalMap.uuid, m.normalScale.x, m.normalScale.y, m.normalMapType].join() : ''}`;   // (with the same fine grain)
+      return `plain|${m.side}|${m.envMapIntensity}|${m.normalMap ? [m.normalMap.uuid, m.normalScale.x, m.normalScale.y, m.normalMapType].join() : ''}`;   // (with the same fine grain)
     }
 function oilStillShader(sh) {
       sh.vertexShader = 'attribute vec2 rm;\nvarying vec2 vOilRm;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvOilRm = rm;');
       sh.fragmentShader = 'varying vec2 vOilRm;\n' + sh.fragmentShader.replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vOilRm.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vOilRm.y;');
     }
-// How its materials look now: another graphics level gives them other textures, and the still copy is made anew
-function oilStillLook() { let k = ''; const seen = new Set(); oilKit.root.traverse(o => { const m = o.isMesh && o.material; if (!m || Array.isArray(m) || seen.has(m)) return; seen.add(m); k += [m.uuid, m.version, m.roughness, m.metalness, m.envMapIntensity, m.color && m.color.getHex(), m.map && m.map.uuid, m.normalMap && m.normalMap.uuid, m.normalScale && m.normalScale.x, m.roughnessMap && m.roughnessMap.uuid].join() + ';'; }); return k; }
+// How its materials and shapes look now: another graphics level gives them other textures, its surfaces are laid out at real size a while after it
+// is made (another shape, js/surfaces.js surfaceFitMesh), and the still copy is made anew
+function oilStillLook() { let k = ''; const seen = new Set(); oilKit.root.traverse(o => { const m = o.isMesh && o.material; if (!m) return; k += o.geometry.id + ','; if (Array.isArray(m) || seen.has(m)) return; seen.add(m); k += [m.uuid, m.version, m.side, m.roughness, m.metalness, m.envMapIntensity, m.color && m.color.getHex(), m.map && m.map.uuid, m.normalMap && m.normalMap.uuid, m.normalScale && m.normalScale.x, m.roughnessMap && m.roughnessMap.uuid].join() + ';'; }); return k; }
 function oilStillKey() {
       let k = '';
       oilKit.root.traverseVisible(o => { if (o.isMesh) { const e = o.matrixWorld.elements; k += `${o.id}:${e[0].toFixed(2)},${e[2].toFixed(2)},${e[12].toFixed(2)},${e[13].toFixed(2)},${e[14].toFixed(2)};`; } });
@@ -205,7 +206,7 @@ function* oilStillSteps(root, key, look) {
           const geo = new THREE.BufferGeometry();
           geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setIndex(new THREE.BufferAttribute(idx, 1));
           let mat = list[0].material;
-          if (col) { geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setAttribute('rm', new THREE.BufferAttribute(rm, 2)); mat = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, envMapIntensity: mat.envMapIntensity, normalMap: mat.normalMap, normalScale: mat.normalScale.clone(), normalMapType: mat.normalMapType }); mat.onBeforeCompile = oilStillShader; mat.customProgramCacheKey = () => 'oilStill'; }
+          if (col) { geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setAttribute('rm', new THREE.BufferAttribute(rm, 2)); mat = new THREE.MeshStandardMaterial({ vertexColors: true, side: mat.side, envMapIntensity: mat.envMapIntensity, normalMap: mat.normalMap, normalScale: mat.normalScale.clone(), normalMapType: mat.normalMapType }); mat.onBeforeCompile = oilStillShader; mat.customProgramCacheKey = () => 'oilStill'; }
           // (its own: three.js mixes up one material shared by things that take shadows and things that do not)
           else if (!shade && !mat.isMeshBasicMaterial) { const own = mat.clone(); if (mat.defines) own.defines = { ...mat.defines }; if (Object.prototype.hasOwnProperty.call(mat, 'onBeforeCompile')) { own.onBeforeCompile = mat.onBeforeCompile; own.customProgramCacheKey = mat.customProgramCacheKey; } mat = own; }
           if (shade) mat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });

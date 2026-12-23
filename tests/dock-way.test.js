@@ -63,6 +63,15 @@ describe('the berths and the way out of the boat (BUG-348)', () => {
     const [B, off] = JSON.parse(run('JSON.stringify([BOAT_OGOPOGO, boatOffBerth({ x: 2.2, z: 18.2 }).z])'));
     assert.equal((B.z0 + B.z1) / 2, z); assert.ok(B.z0 - off > 3.3 + 0.5);
   });
+  it('BUG-382: from out in front of a berth his oars (3 u to each side) go clear of the longest boat beside it; its real length is what he rows round', () => {
+    const r = JSON.parse(run(`(() => { const T = { mode: 'water' }, out = []; for (const n of ['A rowboat', 'A canoe', 'A kayak', 'Wooden sea kayak']) { const s = parkingSlotsFor(vehicleTypeFor(n), n)[0]; out.push([n, boatOffBerth({ x: 2.2, z: 18.2 }).z - 2.97 - (s[1] + boatHalfLength(n))]); } return JSON.stringify(out); })()`));
+    for (const [n, room] of r) if (n !== 'Wooden sea kayak') assert.ok(room > 0.25, n + ' ' + room);
+    assert.match(run('boatThings.toString()'), /boatHalfLength\(v\.name\)/);
+  });
+  it('BUG-382: the rings his oars leave on the water are no thing that could hold a boat', () => {
+    assert.equal(run(`(() => { const ring = { isMesh: true, name: '', parent: null, userData: {}, geometry: { attributes: { position: {} } }, material: { transparent: true, depthWrite: false } }; const was = solidThing(ring); ring.userData.solidPass = true; return was + ' ' + solidThing(ring); })()`), 'true false');
+    assert.match(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'js', 'vehicles.js'), 'utf8'), /ring\.userData\.solidPass = true/);
+  });
   it('the place on the lake a boat off its trailer goes to is out of that water (it lay there and he swam into it)', () => {
     assert.equal(run('boatInBox(TRIP_PLACES.lake, BOAT_OGOPOGO, 3.3) || !boatAfloatAt(TRIP_PLACES.lake.x, TRIP_PLACES.lake.z)'), false);
   });

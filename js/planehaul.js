@@ -146,8 +146,8 @@ async function planeDeckDown(n, x, outBy) {
       planeHaulNow.deck = null; planeHaulNow.climb = null; return true;
     }
 const planeHaulGaps = [];
-async function planeTWork(x, z, at, ms, say, low = false, during = null) {
-      planeCrane.hand = 'r'; const ok = await planeWorkAt(planeTSpot(x, z), at, ms, say, low, during);
+async function planeTWork(x, z, at, ms, say, low = false, during = null, hand = 'r') {
+      planeCrane.hand = hand; const ok = await planeWorkAt(planeTSpot(x, z), at, ms, say, low, during);
       planeHaulGaps.push([say, planeCrane.gap && +planeCrane.gap.toFixed(3)]); return ok;
     }
 const planeEase = k => k * k * (3 - 2 * k);
@@ -191,10 +191,10 @@ async function planeDeckRound(on) {
       const hook = async s => {
         if ((t.hook === 'body') !== on) return;
         const T = PLANE_TRAILER, body = [[1.95, s * 0.55], () => planePoint(planeRoot(planeTripV()), ...PLANE_HAUL.hook), on ? 'Hook off. The straps have it.' : 'Hook on its front cross tube.'], home = [[2.5, s * 0.5], () => planeT(T.hook[0] - 0.06, T.hook[1], 0), on ? 'Hook home.' : 'Hook out again.'];
-        const [a, b] = on ? [body, home] : [home, body], hand = s > 0 ? keloLeftHand : keloRightHand, grip = () => keloGroup.localToWorld(keloPalmLocal(hand, new THREE.Vector3())), kept = planeCrane.hand; planeCrane.hand = s > 0 ? 'l' : 'r'; planeHookHeld(true);   // (the hand on the winch's side: in the other the rope went through him)
-        await planeWalk([planeTSpot(2.75, s * 0.75), planeTSpot(...a[0])]); await planeTWork(...a[0], a[1], 700, a[2], true);
-        planeHaulNow.hook = grip; t.hook = 'hand'; await planeWalk([planeTSpot(...b[0])]); await planeTWork(...b[0], b[1], 700, b[2], true); planeHaulNow.hook = null;
-        t.hook = on ? null : 'body'; planeHookHeld(false); planeCrane.hand = kept; planeSaved({}); await planeWalk([planeTSpot(2.75, s * 0.75)]);
+        const [a, b] = on ? [body, home] : [home, body], hand = s > 0 ? keloLeftHand : keloRightHand, grip = () => keloGroup.localToWorld(keloPalmLocal(hand, new THREE.Vector3())), side = s > 0 ? 'l' : 'r'; planeHookHeld(true);   // (the hand on the winch's side: in the other the rope went through him)
+        await planeWalk([planeTSpot(2.75, s * 0.75), planeTSpot(...a[0])]); await planeTWork(...a[0], a[1], 700, a[2], true, null, side);
+        planeHaulNow.hook = grip; t.hook = 'hand'; await planeWalk([planeTSpot(...b[0])]); await planeTWork(...b[0], b[1], 700, b[2], true, null, side); planeHaulNow.hook = null;
+        t.hook = on ? null : 'body'; planeHookHeld(false); planeSaved({}); await planeWalk([planeTSpot(2.75, s * 0.75)]);
       };
       if (on) await planeProp(1); else await hook(-1);
       await planeWheelTie('L', on); await planeWheelTie('R', on);
@@ -247,19 +247,19 @@ function planeFromTail(v) {
     }
 async function planeHook(on) {
       const t = planeTripNow(), root = planeRoot(planeTripV()); if ((t.hook === 'body') === on) return true;
-      const T = PLANE_TRAILER, grip = () => keloGroup.localToWorld(keloPalmLocal(keloRightHand, new THREE.Vector3())), S = t.body === 'trailer' ? t.bodyX : PLANE_HAUL.start, by = [S + 1.5, -0.72], foot = planeTSpot(-6.2, -0.75), head = planeTSpot(2.47, -0.42);
+      const T = PLANE_TRAILER, grip = () => keloGroup.localToWorld(keloPalmLocal(keloRightHand, new THREE.Vector3())), S = t.body === 'trailer' ? t.bodyX : PLANE_HAUL.start, by = [S + 1.5, -0.72], foot = planeTSpot(-6.2, -0.75), head = planeTSpot(2.47, -0.42), wide = planeTSpot(-4.3, -1.0);   // (wide: past its engine)
       planeHaulNow.climb = null; planeHookHeld(true);
       const atBody = () => planePoint(root, ...PLANE_HAUL.hook), atHome = () => planeT(T.hook[0] - 0.06, T.hook[1], 0);
       if (S < -4) {
         if (!(await planeStepTo(on ? planeTSpot(-6.2, -1.3) : planeTSpot(-6.2, -1.3)))) return false;
         planeHaulNow.deck = planeTrailer();
-        if (on) { await planeWalk([planeTSpot(-5.3, -1.0), planeTSpot(-3.0, -0.55), head]); await planeTWork(2.47, -0.42, atHome, 700, 'Winch in free spool, hook in hand.', true); }
+        if (on) { await planeWalk([planeTSpot(-5.3, -1.0), wide, planeTSpot(-3.0, -0.55), head]); await planeTWork(2.47, -0.42, atHome, 700, 'Winch in free spool, hook in hand.', true); }
         else { await planeWalk([planeTSpot(-4.8, -1.15), planeTSpot(...by)]); await planeTWork(...by, atBody, 900, 'Hook off.', true); }
         planeHaulNow.hook = grip; t.hook = 'hand';
-        await planeWalk(on ? [planeTSpot(-3.0, -0.72), planeTSpot(...by)] : [planeTSpot(-3.0, -0.60), head]);
+        await planeWalk(on ? [planeTSpot(-3.0, -0.72), wide, planeTSpot(...by)] : [wide, planeTSpot(-3.0, -0.60), head]);
         planeHaulNow.hook = null; t.hook = on ? 'body' : null;
         await planeTWork(...(on ? by : [2.47, -0.42]), on ? atBody : atHome, 900, on ? 'Hook on its front cross tube.' : 'Rope wound in, hook home.', true);
-        planeSaved({}); await planeWalk(on ? [planeTSpot(-4.8, -1.15), planeTSpot(-6.2, -1.3)] : [planeTSpot(-3.0, -0.55), planeTSpot(-5.3, -1.0), planeTSpot(-6.2, -1.3)]);
+        planeSaved({}); await planeWalk(on ? [planeTSpot(-4.8, -1.15), planeTSpot(-6.2, -1.3)] : [planeTSpot(-3.0, -0.55), wide, planeTSpot(-5.3, -1.0), planeTSpot(-6.2, -1.3)]);
         planeHookHeld(false); planeHaulNow.deck = null; return true;
       }
       return planeDeckRound(!on);   // (up on the deck)

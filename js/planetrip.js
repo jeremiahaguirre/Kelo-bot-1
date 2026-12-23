@@ -434,7 +434,7 @@ function planePinAt(pin) { return pin.getWorldPosition(new THREE.Vector3()); }
 
 // His places at the wing root (metres in the airplane's frame, z out to the side): behind the trailing edge; under the wing at the struts' feet and the
 // rear pin's pull handle (ducked: the wing is 1.58 m up, he is 1.64); in front of the leading edge on the stool, and beside it with the stool in his hand
-const PLANE_ROOT_SPOTS = { back: [-1.10, 0.66], front: [1.05, 0.50], frontBy: [1.56, 0.90], foot: [-0.48, 0.74], pull: [-0.20, 0.66], fold: [-0.52, 0.95], line: [-0.08, 0.64] };   // (the line once the struts are up: they come down where he stands; he folds them from behind the rear one)
+const PLANE_ROOT_SPOTS = { back: [-1.10, 0.66], front: [1.05, 0.50], frontBy: [1.56, 0.90], foot: [-0.48, 0.74], pull: [-0.20, 0.66], fold: [-0.43, 0.95], line: [-0.08, 0.64] };   // (the line once the struts are up: they come down where he stands; he folds them from behind the rear one)
 const PLANE_PULL = [0.044, -0.272, 0.046];   // (the grip of the rear pin's handle, from the pin: tools/blender/vehicles/ultralight.py)
 async function planePins(root, n, home, H = 'ws', lines0 = false) {   // (lines0: the fuel line alone, while the hook is on its way)
       const s = n === 'L' ? -1 : 1, spot = k => planeSpot(root, PLANE_ROOT_SPOTS[k][0], s * PLANE_ROOT_SPOTS[k][1]), wing = root.userData.wings[n], gaps = [];

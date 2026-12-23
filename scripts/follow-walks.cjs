@@ -53,7 +53,7 @@ const [OUT, NAME, HOUR = '13', LEVEL = 'high'] = process.argv.slice(2), MOST = +
     return 'ok ' + __end;
   }, [WALKS[NAME], HOUR]);
   clearInterval(told); console.log(NAME, info); if (!/^ok/.test(info)) { await browser.close(); srv.close(); return; }
-  let inside = 0, near = 0, most = 0, fillMost = 0, bad = 0, n = 0; const t0 = Date.now();
+  let inside = 0, near = 0, most = 0, fillMost = 0, bad = 0, n = 0; const last = []; const t0 = Date.now();
   for (; n < MOST; n++) {
     const r = await page.evaluate(async RAYS => {
       __nodraw = true; await __step(); if (__end !== null || __leg >= __n) return null; let b = 0, u = null;
@@ -63,12 +63,13 @@ const [OUT, NAME, HOUR = '13', LEVEL = 'high'] = process.argv.slice(2), MOST = +
       for (let x = 0; x < 12; x++) for (let y = 0; y < 7; y++) { R.setFromCamera(v.set((x + 0.5) / 6 - 1, 1 - (y + 0.5) / 3.5), camera); R.near = camera.near; R.far = 1.5; const h = R.intersectObjects(list, false)[0]; if (h) { const e = cnt.get(h.object) || [0, 9]; e[0]++; e[1] = Math.min(e[1], h.distance); cnt.set(h.object, e); } }
       const top = [...cnt].sort((p, q) => q[1][0] - p[1][0])[0], nm = o => { const a = []; for (; o && o !== scene; o = o.parent) a.push(o.name || o.type); return a.slice(0, 4).join('<'); };
       const P = camera.position, inside = Object.keys(WORKSHOP_MACHINES).filter(k => { const m = workshopModel(k); if (!m || !m.parent) return false; const B = __boxes[k] || (__boxes[k] = new THREE.Box3().setFromObject(m)); return B.containsPoint(P); });
-      return { inside: inside.join(), cam: P.toArray().map(v => +v.toFixed(2)), him: keloGroup.position.toArray().map(v => +v.toFixed(2)), reach: +fcamView.reach.toFixed(2), head: +P.distanceTo(keloHead.getWorldPosition(new THREE.Vector3())).toFixed(2), b, u, f: top ? top[1][0] / 84 : 0, d: top ? +top[1][1].toFixed(2) : 0, who: top ? nm(top[0]) : '', leg: __leg, what: state.moodTitle, fades: fcamFades.size, far: +camera.position.distanceTo(keloGroup.position).toFixed(1) };
+      return { inside: inside.join(), cam: P.toArray().map(v => +v.toFixed(2)), him: keloGroup.position.toArray().map(v => +v.toFixed(2)), reach: +fcamView.reach.toFixed(2), head: +P.distanceTo(keloHead.getWorldPosition(new THREE.Vector3())).toFixed(2), b, u, f: top ? top[1][0] / 84 : 0, d: top ? +top[1][1].toFixed(2) : 0, who: top ? nm(top[0]) : '', leg: __leg, what: state.moodTitle, v: ((V, f = v => v === undefined ? null : +(+v).toFixed(2)) => ({ s: [f(V.s.x), f(V.s.y), f(V.s.z)], yaw: f(V.yaw), room: f(V.room), short: V.short, round: V.round, stuck: f(V.stuckT), cuts: V.cuts, boxed: Boolean(V.boxed), open: [...fcamOpened.keys()].map(nm) }))(fcamView), fades: fcamFades.size, far: +camera.position.distanceTo(keloGroup.position).toFixed(1) };
     }, Boolean(process.env.RAYS));
     if (!r) break;
     if (r.u) fs.writeFileSync(path.join(OUT, String(n).padStart(4, '0') + '.jpg'), Buffer.from(r.u.split(',')[1], 'base64')); delete r.u;
     most = Math.max(most, r.b); fillMost = Math.max(fillMost, r.f); if (r.b > 0.6 || r.f > 0.6) bad++;
-    if (r.inside) inside++; if (r.head < 1.5) near++; if (r.b > 0.45 || r.f > 0.3 || r.inside || r.head < 1.5) console.log(n, JSON.stringify(r));
+    last.push(n + ' ' + JSON.stringify(r)); if (last.length > 25) last.shift(); if (r.inside && !inside) console.log('BEFORE it was in the box:\n  ' + last.join('\n  '));   // (what the lens did in the moments before)
+    delete r.v; if (r.inside) inside++; if (r.head < 1.5) near++; if (r.b > 0.45 || r.f > 0.3 || r.inside || r.head < 1.5) console.log(n, JSON.stringify(r));
   }
   console.log(`${NAME}: ${n} pictures, black at most ${(most * 100).toFixed(0)} %, one near thing at most ${(fillMost * 100).toFixed(0)} %, over 60 %: ${bad}; lens in a machine's box ${inside}, within 1.5 u of his head ${near}; page errors ${errors.length}; ${Math.round((Date.now() - t0) / 1000)} s`);
   await browser.close(); srv.close();

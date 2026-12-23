@@ -44,6 +44,32 @@ describe('The board line comes in', () => {
     });
   });
 
+  it('the tug with him behind it, or he alone, has room beside the machine all the way', () => {
+    const boxes = J(`Object.fromEntries(workshopMachinesOn(2).map(d => { const t = Math.abs(Math.sin(d.at.ry || 0)) > 0.7, w = t ? d.size.d : d.size.w, h = t ? d.size.w : d.size.d; return [d.key, [d.at.x - w / 2, d.at.x + w / 2, d.at.z - h / 2, d.at.z + h / 2]]; }))`);
+    const { order, K, L, gap, IN } = J(`({ order: LINE_ORDER, K: LIFT_SHELF, L: WS_LIFT, gap: WS_LIFT_GAP[2], IN: WS_IN })`);
+    const lx = L.x - L.w / 2, rail = K.zPost - 0.07;
+    const fixed = [[-9, -3.9, -9, 9], [-9, 9, -9, -IN.z], [-9, 9, IN.z, 9], [IN.x, 9, -9, 9], [lx - 0.2, lx, rail, gap[0]], [lx - 0.2, lx, gap[1], IN.z], [lx - 0.2, IN.x, rail, L.z - L.d / 2],
+      ...[-6, -2, 2, 6].map(z => [lx - 0.31, lx - 0.09, z - 0.11, z + 0.11]), [-4.06, -3.84, -6.11, -5.89], [lx - 0.32, lx, 6.14, 6.46]];
+    const always = Object.keys(boxes).filter(k => !order.includes(k));
+    assert.ok(always.length >= 7, 'the benches are there');
+    order.forEach((key, n) => {
+      const O = [...fixed, ...[...always, ...order.slice(0, n)].map(k => boxes[k])], push = J(`LINE_PUSH['${key}']`), legs = J(`lineWay('${key}')`).length - 1;
+      assert.equal(push[push.length - 1][3], legs, `${key}: pushed to its place`);
+      let from = 0;
+      for (const q of push) {
+        assert.ok(q[3] > from, `${key}: one after the other`);
+        const pts = J(`Array.from({ length: 121 }, (_, i) => { const at = lineAt('${key}', ${from} + (${q[3]} - ${from}) * i / 120), R = LINE_ROOM['${q[0]}'], c = linePushSpot('${key}', at, ${JSON.stringify(q)}, R.l / 2 + 0.01); return [c.x, c.z, c.ry, R.w / 2, R.l / 2]; })`);
+        for (const [x, z, a, hw, hd] of pts) {
+          const c = Math.cos(a), s = Math.sin(a), ex = Math.abs(c) * hw + Math.abs(s) * hd, ez = Math.abs(s) * hw + Math.abs(c) * hd;
+          const bad = O.find(b => { const cx = (b[0] + b[1]) / 2 - x, cz = (b[2] + b[3]) / 2 - z, bw = (b[1] - b[0]) / 2, bd = (b[3] - b[2]) / 2;
+            return Math.abs(cx) < ex + bw && Math.abs(cz) < ez + bd && Math.abs(cx * c - cz * s) < hw + Math.abs(c) * bw + Math.abs(s) * bd && Math.abs(cx * s + cz * c) < hd + Math.abs(s) * bw + Math.abs(c) * bd; });
+          assert.ok(!bad, `${key}, ${q[0]} at its ${q[1]}, ${x.toFixed(2)} ${z.toFixed(2)}: ${bad}`);
+        }
+        from = q[3];
+      }
+    });
+  });
+
   it('on the forks only within the truck\'s own rating; the Juki is over it both ways round and within the lift\'s', () => {
     const r = J(`LINE_ORDER.map(k => ({ k, ...LINE_MACHINES[k], d: SMT_SIZE[k].d, w: SMT_SIZE[k].w, may: flRatedKgAt(LINE_MACHINES[k].fork / 2), other: flRatedKgAt(SMT_SIZE[k].d / 2) }))`);
     r.forEach(m => { assert.ok(m.fork === m.d || m.fork === m.w, m.k); assert.equal(m.kg > m.may, Boolean(m.rolls), `${m.k}: ${m.kg} kg, may ${m.may}`); });

@@ -34,6 +34,30 @@ const LINE_WAYS = {
   pcbmill: [[5.86, 3.93, 0], [-2.38, 3.77, 0], [-2.38, 1.93, 0], [-3.1, 0.57, 90]],
   laser: [[5.86, 3.93, 0], [-2.14, 3.77, 0], [-2.14, 2.01, 10], [-2.14, 2.01, 80], [-2.3, 1.85, 90], [-3.1, 1.85, 90]]
 };
+// Who moves it along that way and from which of its sides (front: its own +z), in turn: the tug with him behind its tiller, or he
+// alone with his hands where the tug has no room. [who, side, units off that side's middle, up to where: leg and part of it].
+// Worked out against the same boxes, 2 cm to spare, and that he and the tug get from one side to the next round the machine.
+const LINE_PUSH = {
+  reflow: [['tug', 'back', -0.64, 1.375], ['tug', 'right', -0.8, 2.204], ['tug', 'left', -0.4, 5]],
+  pnp: [['tug', 'left', 0, 0.333], ['he', 'left', -1.13, 0.711], ['tug', 'back', 0.88, 3.975], ['tug', 'front', -0.44, 6]],
+  paste: [['tug', 'back', -0.66, 1.287], ['tug', 'right', -0.88, 2.212], ['tug', 'front', 0, 4]],
+  aoi: [['he', 'right', 0, 2.08], ['tug', 'front', 0, 6]],
+  pcbmill: [['tug', 'front', 0, 0.183], ['tug', 'right', 0, 2.511], ['tug', 'front', 0, 4]],
+  laser: [['tug', 'front', 0, 0.188], ['tug', 'right', 0, 2.886], ['tug', 'front', 0, 6]]
+};
+const LINE_SIDES = { front: 0, right: Math.PI / 2, back: Math.PI, left: -Math.PI / 2 };
+// The tug coupled on, to his back: units across and from the machine out; and he alone at it
+const LINE_ROOM = { tug: { w: 0.493 * 1.6, l: 1.41 * 1.6 }, he: { w: 0.5 * 1.6, l: 0.55 * 1.6 } };
+// Where the machine is at `s` of its way (whole legs and part of the next), and who is at it there
+function lineAt(key, s) {
+      const way = lineWay(key), n = way.length - 1, i = Math.max(0, Math.min(n - 1, Math.floor(s))), t = Math.max(0, Math.min(1, s - i)), p = way[i], q = way[i + 1];
+      return { x: p.x + (q.x - p.x) * t, z: p.z + (q.z - p.z) * t, ry: p.ry + (q.ry - p.ry) * t };
+    }
+// The point `out` units off the side he or the tug is on, and the way it looks out from there (local)
+function linePushSpot(key, at, push, out) {
+      const [, side, off] = push, s = smtSize(key), a = at.ry + LINE_SIDES[side], d = (side === 'front' || side === 'back' ? s.d : s.w) / 2 + out;
+      return { x: at.x + Math.sin(a) * d + Math.cos(a) * off, z: at.z + Math.cos(a) * d - Math.sin(a) * off, ry: a };
+    }
 function lineWay(key) { const a = smtAt(key); return [...LINE_WAYS[key].map(([x, z, d]) => ({ x, z, ry: d * Math.PI / 180 })), { x: a.x, z: a.z, ry: a.ry }]; }
 
 function lineRecord() { const w = state.workshop, l = w && w.line; return l && typeof l === 'object' && !Array.isArray(l) ? l : null; }

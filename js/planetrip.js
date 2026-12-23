@@ -284,7 +284,7 @@ async function planeTakeCrane(H) {
       if (rig.operator) return rig;
       state.moodEmoji = '🏗️'; state.moodTitle = 'At the hangar crane'; state.speechBubble = 'Remote out of its holder. The crane is mine.'; renderAllUI();
       const s = rig.remote.stand, p = rig.parent.localToWorld(new THREE.Vector3(s.x, 0, s.z));
-      if (!(await keloGoTo({ x: p.x, z: p.z }, 40000))) return null;
+      if (!(await planeStepTo({ x: p.x, z: p.z }))) return null;
       await wsCraneTakeRemote(rig); planeRemoteWear(rig);
       return rig;
     }
@@ -292,7 +292,7 @@ async function planeReturnCrane() {
       const rig = planeCrane.rig; if (!rig || !rig.operator) return;
       await planeCraneGo(rig, { d: rig.park.d });
       const s = rig.remote.stand, p = rig.parent.localToWorld(new THREE.Vector3(s.x, 0, s.z));
-      await keloGoTo({ x: p.x, z: p.z }, 40000);
+      await planeStepTo({ x: p.x, z: p.z });
       planeRemoteTaken(rig); await wsCraneReturnRemote(rig);
     }
 
@@ -361,7 +361,7 @@ async function planeWingOff(H, n) {
       const rig = await planeTakeCrane(H); if (!rig) return false;
       const side = n === 'L' ? 'left' : 'right', wing = root.userData.wings[n], way = planeWingWay(H, n, root), s = n === 'L' ? -1 : 1;
       state.moodEmoji = '🏗️'; state.moodTitle = `Taking the ${side} wing off`; state.speechBubble = `Hook over the ${side} wing.`; renderAllUI();
-      await keloGoTo(planeSpot(root, -2.0, s * 2.4), 30000);
+      await planeStepTo(planeSpot(root, -2.0, s * 2.4));
       if (!planeCraneReaches(rig, way) || !(await planeHookTo(rig, way[0].p))) return false;   // (asked before a pin is out)
       await planeWorkAt(planeSpot(root, -1.35, s * 2.4), () => planePoint(root, -0.86, 1.60, s * 2.4), 2200, 'Two wide slings round it, up to the hook. Snug, no more.');
       planeCrane.wing = n;
@@ -372,7 +372,7 @@ async function planeWingOff(H, n) {
         scene.attach(wing); wing.scale.setScalar(1.6); [1, 2, 3, 4].forEach(i => { const p = planePin(root, n, i); if (p) p.position.x = p.userData.homeX; });   // (the pins travel in their own lugs)
         delete vsShapes[v.id];
         await planeStoolHome(H);
-        await keloGoTo(planeSpot(root, -3.2, s * 1.6), 30000);
+        await planeStepTo(planeSpot(root, -3.2, s * 1.6));
         state.speechBubble = 'Up she goes, slowly. Round... and over to its stand.'; renderAllUI();
         done = await planeWingCarry(rig, wing, n, way);
       } finally {
@@ -393,7 +393,7 @@ async function planeWingFit(H, n) {
       planeCrane.wing = n;
       let done = false;
       try {
-        await keloGoTo(planeSpot(root, -3.2, s * 1.6), 30000);
+        await planeStepTo(planeSpot(root, -3.2, s * 1.6));
         done = await planeWingCarry(rig, wing, n, way);
         if (done) { planeWingHang(wing, root, planeNil.p, planeNil.q, 1, 1); done = await planePins(root, n, true, H); await planeStoolHome(H); }
       } finally {

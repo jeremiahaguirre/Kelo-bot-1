@@ -1,5 +1,5 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
-Branch fix/airplane-trailer (Airplane #5), main a6d9b44 merged (not newer). Job: PLANE-1 (.claude/tasks.md). Measures: fix-airplane-north-plan.md. Pictures: fix-airplane-trailer/.
+Branch fix/airplane-trailer (Airplane #6), trial/seventyeighth 0c28960b and fix/shore-holes cc2d58ae merged. Job: PLANE-1 (.claude/tasks.md). Measures: fix-airplane-north-plan.md. Pictures: fix-airplane-trailer/.
 
 ## Done
 - B2 trailer (52a0995): empty straps hang rolled up on pegs (planeTrailerStrap: true on, 'hand' he carries it, else rolled up), a real O, spare wheel 24 sides; 418 KB of 420. planetrailer-points.jpg.
@@ -7,14 +7,24 @@ Branch fix/airplane-trailer (Airplane #5), main a6d9b44 merged (not newer). Job:
   (once.py writes doubles once). A finished airplane's fixed parts are joined (js/vehicleglb.js vglbJoinWhole, 100 draws, the file had 233). wings-off.jpg, wings-load.jpg.
 - D, first part (1ea273c, js/planetrip.js, NOT CALLED by the game yet): stands (wingstand.glb), planeTripDress (where state.planeTrip.wings says, every frame), planeWingOff / planeWingFit(H, 'L'|'R'), H 'ws' or 'north'.
 
-- Seen live (wings-live.js): the left wing off its pins and onto its stand, wing-in-slings.png, wing-on-stand.png. NOT yet seen: back on again.
-  That run says 'on: false' after the rear spar pin, and the wing's origin once moved 72.5 u between two looks (30 ms apart). Cause not found. In the same run he was not free at the start
-  (another activity of his, NetNode and the bike, ran beside it), so repeat it with him really free before looking for a fault in planetrip.js.
+- E (Airplane #6): fix/shore-holes cc2d58ae (gravel sliver through the slab, bare strip at the threshold; 111 points to 0; affected 403 of 403 files).
+- Step stool (stepstool.glb, tools/blender/vehicles/stepstool.py; planeStool, planeStoolUp / Down / Home): carried by its hand hole, he stands on it (keloFloorAt), back home after. Pull handle on the rear spar pin (ultralight.py, 419 of 420 KB): on the stool his head would be inside the wing there.
+- Crane remote as a belly box on its strap (planeRemoteWear), hands on it while the crane runs. planeHandThere: no pin moves before his hand is on it. planeStepTo: no 1 u snap. Ducked under the wing (planeDuck).
+- 'on: false' and the other activity: the old script only set isPracticing; after 45 s the watchdog takes that for stale, and a start-of-game tour was running. planeWingOff / Fit are in js/holds.js now, the scripts wait until he is free or say NOT FREE.
+- wing-in-slings.png was no proof (a closed door).
+- His floor in the Workshop's hangar: keloFloorAt was 0.05, the slab is 0.17 (he walked 7.5 cm in it): js/scene.js hallFloorAt has WORKSHOP_HANGAR now.
+- Tail to the raised ramp: 10.9 cm at the same height, 17.6 cm corner to corner (from the two models, worked out).
+
+- LIVE, he really free, 0 page errors (wings-live.js): Workshop left and north right: off true, on true, wings back on 'on'. Largest step of the wing 0.13 and 0.19 u between two looks (72.5 before). Hand to pin, metres, off / on: Workshop front spar 0.052 / 0.118,
+  rear spar 0.188 / 0.181, struts 0.015 to 0.086; north 0.071 / 0.12, 0.238 / 0.18, 0.015 to 0.122; fuel line 1.13 / 0.29 (not good yet). Off and on takes 5 to 6 minutes. Pictures: wing-off-and-on.jpg, wing-off-north.jpg.
+  After that run: planeStepTo for the walks to the remote and the tail too (he snapped 0.5 to 0.7 u there): tests pass, not run live.
 
 ## Next
-C2. Hands on the pins, measured (metres from hand to pin; at most 0.20): strut pins 0.034 and 0.016 (new spot, set). The spar pins at 1.64 m are too high from the floor: rear 0.30 at best (spot -0.45, 0.60), front 0.29 (0.25, 0.75, but the
-  wheel and the leg are there) or 0.35 in front. Proposal: a small step stool (0.25 m) he sets in front of and behind the wing, where his head is clear of it (wing's underside 1.575 m, the top of him 1.64 m).
-D. The rest (first the wing on again, both sides, both hangars), worked out, not tried. Everything is on ONE straight line, the bay's middle x (ws 30.4, north 48.5; the airplane stands at z -16.87 in the Workshop's bay, live), f = out of the door (ws +z, north -z), the airplane's nose out:
+C2. FIRST: the airplane stands at y 0.05 in both hangars, the slab is at 0.17: its wheels are 7.5 cm in the floor. Raise it there (planeTripDress, a ramp over the threshold; trailer and pickup need the same when they back in; the other vehicles: ask the coordinator, Driving's file).
+  The root is js/vehicles.js wheelFloorAt, which does not know hallFloorAt (asked the coordinator who changes it).
+  The pins go up by 7.5 cm with it: measure his hands again (spots.js, metres, before that): Workshop left: front spar 0.045, rear by its handle 0.189, struts 0.015 and 0.091, fuel line 0.626 (too far: other spot or hand);
+  north right: 0.844 (hand not there), 0.24, 0.015, 0.126, line 1.197. In an earlier run his 3D printer was in his arms in the middle of the job: the scripts log CARRY with who gave it.
+D. The rest (also open: Workshop right, north left; a sawhorse stands by the north wing stand), worked out, not tried. Everything is on ONE straight line, the bay's middle x (ws 30.4, north 48.5; the airplane stands at z -16.87 in the Workshop's bay, live), f = out of the door (ws +z, north -z), the airplane's nose out:
   1. ask for the trailer and a pickup (Post Office, TRAILER_KINDS ask; the ask should name the wing stands), a parking place for it (TRAILER_SLOTS are for short ones; the new gravel x 60 to 70, z 20 is a guess), smMakeWay/planeClearWay for the lane;
   2. both wings to the stands; 3. pickup hitched (tripHitchUp), towed (rigTow) to the line, heading out, trailer's middle about z 6 (ws: pickup's front then z 21.5, ground level to z 22 at x 30, measured);
   4. body pushed out (pushPlane) to the ramp's foot (8.96 u behind the trailer's middle), ramp down, hook to the nose, winch, hook off, chocks, straps, propeller upright, ramp up, posts in;
@@ -27,11 +37,11 @@ D. The rest (first the wing on again, both sides, both hangars), worked out, not
 E. Full gates, old saves (parked, half built, half taken apart). Ask the coordinator for the join; not trial/seventysixth.
 
 ## Unverified
-Half-built saves in the running game; frame times; straps put on by hand; the whole affected test run since a6d9b44; solidity and walking round the stands; the crane in the north hangar.
+js/scene.js hallFloorAt with WORKSHOP_HANGAR: other jobs in that hangar not run; half-built saves in the running game; frame times; straps put on by hand; the whole affected test run since a6d9b44; solidity and walking round the stands; the crane in the north hangar.
 
 ## Commands
-- export NODE_PATH=$(npm root -g); apt-get install -y python3-numpy; blender -b --python tools/blender/vehicles/<planetrailer|ultralight|wingstand>.py; node tests/machine-attach.js <glb>
+- export NODE_PATH=$(npm root -g); apt-get install -y python3-numpy; blender -b --python tools/blender/vehicles/<planetrailer|ultralight|wingstand|stepstool>.py; node tests/machine-attach.js <glb>
 - node --test tests/planetrip.test.js tests/plane-wings.test.js tests/planetrailer.test.js tests/vehicle-glb.test.js tests/airplane-bay.test.js
-- npm run build:site; OUT=<dir> node .claude/handoffs/fix-airplane-north/live.cjs .claude/handoffs/fix-airplane-trailer/wings-live.js 8961 (a wing off and on; about 6 minutes, in the background; spots.js there measures his hands from several places)
+- npm run build:site; OUT=<dir> node .claude/handoffs/fix-airplane-north/live.cjs <wings-live.js or spots.js with 'HALL' replaced by 'ws' or 'north' and 'SIDE' by 'L' or 'R'> 8961 (wings-live: a wing off and on, 6 minutes, in the background, two at a time at most; spots: only the pins, 2 minutes)
 - POSE=<js run on the model g> TAG=x CELL=800x520 COLS=2 CAMS='roof:60:28:0.32:0.2:1.6:0.3' node scripts/planetrailer-sides.cjs _site <dir> ultralight (or planetrailer, HOW='{"racks":1}')
 - LOG=1 JOBS=2 node scripts/solid-check.cjs planebay,planebayfull out.json

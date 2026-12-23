@@ -566,7 +566,7 @@ function vsAheadCap(speed) {
     }
 if (typeof manApproach === 'function') {
   const vsBaseApproach = manApproach;
-  manApproach = function (p) { return Math.min(vsBaseApproach(p), vsAheadCap(keloMotion.speed || 0)); };
+  manApproach = function (p) { return Math.min(vsBaseApproach(p), vsAheadCap(keloMotion.speed || 0), state.ridingMode === 'water' && typeof boatCap === 'function' ? boatCap(p) : Infinity); };
 }
 // Held: it waits for what moves; for what stands there it drops the manoeuvre, or backs off, and plans anew with it in the list
 function vsStopped(v, hit, traj) {
@@ -575,6 +575,7 @@ function vsStopped(v, hit, traj) {
       H.n++;
       if (now - H.noted > 1500) { H.noted = now; drvNote('held', { by: hit.name, at: hit.at && hit.at.map(n => +n.toFixed(1)), moving: hit.moving, deep: +hit.depth.toFixed(2), man: Boolean(traj) }); }
       const long = now - H.since, me0 = drvRiding(), there = Math.max(VS_THERE, me0 ? me0.len / 2 + (me0.cx || 0) : 0) + VS_NOSE;   // (the mixer's nose is 5.8 u ahead of its middle: that at the place is there)
+      if (state.ridingMode === 'water' && typeof boatHeld === 'function') { if (boatHeld(long)) H.since = now; return; }   // (js/vehicles.js: he backs water)
       if (hit.moving && long < VS_WAIT_MS) return;
       // (right by where it was going, and no pose to stand in there: it stops here, that is there. It backed off and came back till it gave up)
       if (!traj && !manPoseGoal && !S.articFollow && !S.turnSpot && currentPath.length <= 1 && Math.hypot(state.targetPos.x - state.botPos.x, state.targetPos.z - state.botPos.z) < there) {

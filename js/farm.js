@@ -99,13 +99,28 @@ async function farmTimedWork(owner, key, ms) {
       await jobPhase(owner.work, 'done', ms, farmPause);
       delete owner.work;
     }
+// What the card says now; the function it returns puts that back (without saying it out loud a second time)
+function farmCard() {
+      const was = {};
+      for (const k of ['currentLocKey', 'customPlaceName', 'moodEmoji', 'moodTitle', 'speechBubble']) was[k] = state[k];
+      return () => {
+        Object.assign(state, was);
+        if (typeof keloVoice !== 'undefined' && keloVoice) keloVoice.lastBubbleRaw = String(state.speechBubble ?? '');
+        if (typeof renderAllUI === 'function') renderAllUI();
+      };
+    }
+// Says what he does now. The function it returns gives the card back what it said before, for a short act in the middle of
+// something longer (a gate, fuel, a hitch); once something else is on the card it leaves that alone.
 function farmSay(title, emoji, speech) {
+      const before = farmCard();
       state.currentLocKey = 'custom';
       state.customPlaceName = 'his farm';
       state.moodEmoji = emoji || '🌾';
       state.moodTitle = String(title).slice(0, 80);
       if (speech) state.speechBubble = clipSaid(String(speech), 400);
       if (typeof renderAllUI === 'function') renderAllUI();
+      const mine = state.moodTitle;
+      return () => { if (state.moodTitle === mine) before(); };
     }
 function farmDiary(title, emoji, text) {
       state.diaryEntries.unshift({ time: 'On His Farm', location: 'his farm', mood: `${emoji || '🌾'} ${title}`.slice(0, 80),
@@ -183,6 +198,7 @@ async function farmDrive(v, target, speedK = 1, ms = 300000) {
 async function farmPark(v) {
       if (!v) return;
       const s = parkingSlotsFor(vehicleTypeFor(v.name), v.name)[0];
+      farmSay(`Putting the ${farmPlain(v.name).replace(/ with .*$/, '')} away`, '🚜');
       const parked = await farmDrive(v, { x: s[0], z: s[1] });
       await farmUnboard(v);
       return parked;
@@ -205,15 +221,16 @@ async function farmFuelUp(v) {
           if (!(await fuelCanFirst(v, 'diesel', spot, canSrc))) { farmFuelUp.why = farmRouteWait('carrying a can of diesel over'); return false; }
           ride = fuelCanRide(v);
         }
-        farmSay(`Driving the ${farmPlain(v.name).replace(/ with .*$/, '')} to the diesel tank`, '🚜');
+        const back = farmSay(`Driving the ${farmPlain(v.name).replace(/ with .*$/, '')} to the diesel tank`, '🚜');
         const there = await farmDrive(v, spot);
         if (ride) { ride(); if (canSrc.can) canSrc.can.visible = true; }
-        if (!there) { farmFuelUp.why = farmRouteWait('reaching the diesel tank'); return false; }
-        farmSay(`Fuelling the ${farmPlain(v.name).replace(/ with .*$/, '')}`, '⛽', `Nozzle in, ${needL} L of diesel from the farm tank.`);
+        if (!there) { back(); farmFuelUp.why = farmRouteWait('reaching the diesel tank'); return false; }
+        const fuelled = farmSay(`Fuelling the ${farmPlain(v.name).replace(/ with .*$/, '')}`, '⛽', `Nozzle in, ${needL} L of diesel from the farm tank.`);
         await farmPause(jobMinutesMs(1 + Math.min(needL, farmStock('diesel')) / 60));
         const got = farmUse('diesel', needL);
         v.fuel = Math.min(100, Math.round((fuelLeft(v) + got / tankL * 100) * 10) / 10);
         farmLog(`Fuelled ${farmPlain(v.name)}: ${Math.round(got)} L`);
+        fuelled(); back();
         return v.fuel > 5;
       }
       if (fuelLeft(v) > 5) return true;
@@ -410,9 +427,10 @@ async function farmHitch(v, key) {
       try {
         // back up to it
         if (!(await farmAtCoupling(v, key))) return false;
-        farmSay(`Hitching the ${FARM_IMPLEMENTS[key].label.toLowerCase()}`, '🔗', 'Lower the arms, pin the hitch, lock the top link, hoses and the PTO shaft on.');
+        const back = farmSay(`Hitching the ${FARM_IMPLEMENTS[key].label.toLowerCase()}`, '🔗', 'Lower the arms, pin the hitch, lock the top link, hoses and the PTO shaft on.');
         await farmPause(jobMinutesMs(2));
         F.hitch = { vid: v.id, impl: key };
+        back();
       } finally { farmImplState.coupling = null; }
       return true;
     }
@@ -421,6 +439,7 @@ async function farmUnhitch() {
       if (!F.hitch) return;
       const v = state.vehicles.find(x => x.id === F.hitch.vid), key = F.hitch.impl;
       if (!v) return false;
+      const back = farmSay(`Putting the ${FARM_IMPLEMENTS[key].label.toLowerCase()} back`, '🔗');
       try {
         if (!(await farmAtCoupling(v, key))) return false;
         F.hitch = null;
@@ -428,7 +447,7 @@ async function farmUnhitch() {
         if (farmImplState.coupling) farmImplState.coupling.near = true;
         farmRenderImplements();
         await farmClearOf(v, key);
-      } finally { if (farmImplState.coupling && !farmImplState.coupling.left) farmImplState.coupling = null; }
+      } finally { back(); if (farmImplState.coupling && !farmImplState.coupling.left) farmImplState.coupling = null; }
     }
 
 // --- Parts lists through the Post Office (the roadworks list card) ----------------------------------
@@ -1149,6 +1168,7 @@ async function farmWorkField(f, opKey) {
         spray: f.pest ? `${f.pest} in the ${f.name.toLowerCase()}: insecticide at label rate, booms low, no wind.` : 'Booms out, 24 m wide, nozzles low: the weeds before they shade the crop.',
         harvest: `Combining the ${FARM_CROPS[f.crop] ? FARM_CROPS[f.crop].label.toLowerCase() : 'grain'}: reel turning, header just off the ground.`
       }[opKey] || (O.say ? O.say(f) : ''));
+      const was = farmCard(), title = state.moodTitle, card = () => { if (state.moodTitle !== title) was(); };   // (back on the card after a trip to the tank or the bins)
       // motion.js cruises at 8.4 units/sec times ridingSpeed. Braking,
       // poor ground and detours can add time to the nominal working pace.
       const passMs = farmPassMs(f, opKey);
@@ -1169,6 +1189,7 @@ async function farmWorkField(f, opKey) {
       try {
         const k = farmFastK();
         if (opKey === 'harvest' && F.combineT >= 7.5 && !(await farmUnloadCombine(v, f))) return farmRouteWait('unloading the combine');
+        card();
         for (let i = 0; i < n; i++) {
           if (f.op.done[i]) continue;
           // Finish the current strip safely, then wait before starting another.
@@ -1203,12 +1224,14 @@ async function farmWorkField(f, opKey) {
           farmStripDone(f, opKey, i, n, v);
           farmBurnLitres(v, O.lpha * ha / n);
           savePersistentBrainState();
-          if (fuelLeft(v) < 4) { farmSay('Low on diesel', '⛽', `The ${farmPlain(v.name)} is nearly dry. Back to the tank.`); if (!(await farmFuelUp(v))) return { type: 'supply', label: 'diesel' }; }
+          if (fuelLeft(v) < 4) { farmSay('Low on diesel', '⛽', `The ${farmPlain(v.name)} is nearly dry. Back to the tank.`); if (!(await farmFuelUp(v))) return { type: 'supply', label: 'diesel' }; card(); }
           if (opKey === 'harvest' && (F.combineT || 0) >= 7.5 && (await farmUnloadCombine(v, f)) === false) return farmRouteWait('unloading the combine');
+          card();
         }
       } finally { farmJobActive = false; farmImplState.working = null; }
       if (opKey === 'harvest' && (await farmUnloadCombine(v, f, true)) === false) return farmRouteWait('delivering the last grain');
       if (O.machine === 'combine') {
+        farmSay('Taking the header off', '🔗', 'Back to its stand with the header, unlatch it and back away.');
         if (!(await farmAtCoupling(v, 'header'))) { farmImplState.coupling = null; return farmRouteWait('returning the header'); }
         if (farmImplState.coupling) farmImplState.coupling.near = true;
         F.headerOn = false; farmRenderImplements();
@@ -1316,6 +1339,7 @@ async function farmCartToDryer() {
       if (destination === 'bins' && (needsDryer || (F.buildings.bins || {}).stage !== 'done')) return false;
       const dr = farmBuildingRect(destination);
       if (carrier === cart && !(await farmHitch(cart, 'cart'))) return false;
+      farmSay(`Hauling the grain to the ${destination}`, '🚜');
       if (!(await farmDrive(carrier, { x: dr.x + 1.2 * FARM_U + 5, z: dr.z + dr.hd + 3.5 * FARM_U + 2 }))) return false;
       farmSay('Unloading the grain', '🌾', destination === 'dryer' ? 'Unloading into the dryer pit.' : 'Dry grain straight into the bins.');
       F.cartUnloading = true;
@@ -1805,6 +1829,7 @@ async function farmSellAndMill() {
       // the stand
       if ((F.buildings.stand || {}).stage === 'done') {
         const r = farmBuildingRect('stand');
+        farmSay('Going to the farm stand', '🧺');
         if (!(await farmGo({ x: r.x + r.hw + 2, z: r.z + r.hd + 1.5 }, 240000))) return farmRouteWait('reaching the farm stand');
         farmSay('Stocking the farm stand', '🧺', `Flour ${farmRetailPrice('flour')} a bag, wheat berries ${farmRetailPrice('wheat')}, canola seed, feed corn. An honesty box for when I'm out in the fields.`);
         await farmPause(jobMinutesMs(2 + Object.values(F.bins).filter(b => b.t > 0).length + (F.flour ? 1 : 0)));
@@ -1883,6 +1908,7 @@ async function farmHaulSale(crop, t, load = {}) {
           }
           F.truckT = t;
           const lane = farmLanePoints()[0];
+          farmSay('Hauling grain to the buyer', '🚚', `${t} t of ${crop} down the lane to ${farmRoadName()}.`);
           if (!(await farmDrive(truck, { x: lane[0] + 2, z: lane[1] + 3 }))) return false;
           farmSay('Delivering grain', '🚚', `Weighing and transferring ${t} t to the buyer's semi at ${farmRoadName()}.`);
           await farmTimedWork(load, 'deliver', jobMinutesMs(3 + t / 3));

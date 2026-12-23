@@ -4,6 +4,7 @@
 //           places his joints are drawn this frame. From 0.35 u over his soles up: what is lower he steps over. Not his
 //           head, feet, nor what he carries.
 //   arms    forearms and hands while he walks, a number of their own (S.arms), never in the seconds of his body.
+//   (not what is painted on a surface: soft shadows, marks, pools of light)
 //   things  every mesh drawn and every copy of an instanced one, by its own triangles (a tree of boxes per shape).
 // window.__solid: { hits, frames, ... }; __solid.frame(ms) once after every frame.
 (() => {
@@ -114,7 +115,7 @@
       if (!o.visible || COPIES.has(o.name) || own.has(o) || homeKids.has(o)) return;
       if (o.isMesh && o.geometry && o.geometry.attributes.position && !o.isSkinnedMesh && !o.isBatchedMesh) {
         const mt = Array.isArray(o.material) ? o.material[0] : o.material;
-        const air = !mt || mt.visible === false || mt.blending === THREE.AdditiveBlending || mt.side === THREE.BackSide || (mt.opacity < 0.05) || AIR.test(o.name || '');
+        const air = !mt || mt.visible === false || mt.blending === THREE.AdditiveBlending || mt.blending === THREE.MultiplyBlending || (mt.transparent && mt.depthWrite === false && mt.polygonOffset) || mt.side === THREE.BackSide || (mt.opacity < 0.05) || AIR.test(o.name || '');
         if (!air) {
           let k = same2(o); if (!k) { k = { m: o.matrixWorld.clone(), box: o.isInstancedMesh ? null : boxOf(o.geometry, o.matrixWorld), geo: o.geometry }; keep.set(o, k); }
           // (all its copies far off: one look at the box round them. A moved copy has a new version)

@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 05:08 UTC: speed while driving (Driving #30, 4d31abf, three browsers each) against main: Low -0.6 %, High +4.5 % (limit 3, NOT met; one more cure is in, measured again after the clips). Longest frame at setting off about main's level. BUG-272: the planner refused its own way by 3 mm between two poses, cured on fix/solid-vehicles with a test; Forklift #8 has a cure too (fix/solid-forklift2 26747bef: blocks 20 of 20 before it, both lighthouse runs going again), one of the two stays. fix/skins: Lightning Bot under the tractor's roof cured (5 cm to 0.1), three tests, no full gates since.
+
 - 2026-12-23 05:07 UTC: speed, Low town, standing, three browsers each, both orders, checked builds: trial/eightieth against main -1.1 % (+/- 1.9) and -0.5 % (+/- 1.5), so level. For about 8 s after the camera comes to a place the Explore camera measures the roofs (up to 2 ms a frame, on main too): measure only after 15 s; older town numbers had that in them. fix/play-freeze7 f96e30e (repaired roads in view, cheaper check of joined pictures, snow rounds) READY for the update after the fixes, -4.7 and -0.9 % against main in that scene.
 
 - 2026-12-23 05:06 UTC: fix/skins READY at ef46ef7a (trial/seventyseventh in it): 3800 of 3800, both builds, smoke, saves at home and in LA; cost against main: Classic +0.1 % High, +0.2 % Low, Dragon +1.9 / +2.3 % (software drawing). Left: Lightning Bot 5 cm into the tractor's ceiling and into the new welding hood on the way on. Goes live as its own update after the fixes, own yes from Jeremiah. Skins #9 rests until the fixes are live.

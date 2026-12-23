@@ -21,10 +21,10 @@ class Router:
             for i in range(1, m): z = s.bz0+D*i/m; box(s.bx0+.03, s.bx1-.03, s.by-.004, s.by+.0012, z-.004, z+.004, 'grey', 0, fine=True)
         else:
             for i in range(slots):
-                z = s.bz0 + D*(i+.5)/slots; box(s.bx0+.02, s.bx1-.02, s.by-.012, s.by+.0010, z-.017, z+.017, 'alu', 0, fine=False); box(s.bx0+.02, s.bx1-.02, s.by-.010, s.by+.0014, z-.005, z+.005, 'black', 0, fine=True)
+                z = s.bz0 + D*(i+.5)/slots; box(s.bx0+.02, s.bx1-.02, s.by-.012, s.by+.0010, z-.017, z+.017, 'aluAnod', 0, fine=False); box(s.bx0+.02, s.bx1-.02, s.by-.010, s.by+.0014, z-.005, z+.005, 'black', 0, fine=True)
     def rail(s, z, y0, w, out, teeth='castIron'):
         """A linear rail on the side beam's top with its bolts, the gear rack along its outside, stops at the ends."""
-        box(s.X0+.06, s.X1-.06, y0-.004, s.ry-.006, z-.010, z+.010, 'groundSteel', .002, fine=False)
+        box(s.X0+.06, s.X1-.06, y0-.004, s.ry-.006, z-.010, z+.010, 'aluAnod', .002, fine=False)
         for k in range(int((s.X1-s.X0-.2)/.12)): x = s.X0+.12+k*.12; cyl((x, s.ry-.012, z), (x, s.ry-.0045, z), .005, 'dark', seg=6, fine=True)
         zz = z+out*(w/2-.004); box(s.X0+.05, s.X1-.05, y0-.052, y0-.026, *sorted((zz-out*.004, zz+out*.014)), teeth, .002, fine=False)
         for x in (s.X0+.04, s.X1-.04): box(x-.015, x+.015, y0-.004, y0+.045, z-.025, z+.025, 'rubber', .004)
@@ -102,9 +102,9 @@ class Router:
             box(c-.004, c+.012, by-.02, by+h+.035, s.cz-.115, s.cz+.115, mat, .004, 2)
             for y in (by+.025, by+h-.025):
                 for z in (-.08, .08): box(bx, c-.002, y-.022, y+.022, s.cz+z-.026, s.cz+z+.026, 'dark', .003)
-            for z in (-.055, .055): box(c+.010, c+.026, by-.06, by+h+.025, s.cz+z-.009, s.cz+z+.009, 'groundSteel', .002, fine=False)
+            for z in (-.055, .055): box(c+.010, c+.026, by-.06, by+h+.025, s.cz+z-.009, s.cz+z+.009, 'aluAnod', .002, fine=False)
             if cover: box(c-.010, c+.070, by+h+.030, min(by+h+.17, s.gt-.10), s.cz-.115, s.cz+.02, cover, .008, 2)
             else: s.motor(c+.040, by+h+.032, s.cz-.06, .036, .10, 'y', 'black')
     def beam_rails(s, by, h, x, zi0, zi1):
-        for y in (by+.025, by+h-.025): box(x-.001, x+.019, y-.010, y+.010, zi0, zi1, 'groundSteel', .002, fine=False)
+        for y in (by+.025, by+h-.025): box(x-.001, x+.019, y-.010, y+.010, zi0, zi1, 'aluAnod', .002, fine=False)
         box(x-.001, x+.015, by+h/2-.010, by+h/2+.010, zi0, zi1, 'castIron', .002, fine=False)

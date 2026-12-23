@@ -35,6 +35,8 @@ const MM_MAT_DEFS = {
   // a guide rail as it comes off the grinder: bright, not a mirror (a flat chrome one threw the bay's lamp back 20 times as bright as white)
   groundSteel: { color: 0xc6cbd0, roughness: 0.36, metalness: 0.9 },
   // spiral duct of zinc-coated sheet, dull grey: bright aluminium threw the lamp back four times as bright as white
+  // anodised profiles and rails lying flat under the hall's lamp: a satin skin (bright aluminium threw the lamp back as a white star)
+  aluAnod: { color: 0xaab0b7, roughness: 0.62, metalness: 0.5 },
   duct: { color: 0xb4babf, roughness: 0.56, metalness: 0.65 },
   yellow: { color: 0xf4b400, roughness: 0.5, metalness: 0.15 },
   orange: { color: 0xf26b1d, roughness: 0.48, metalness: 0.1 },
@@ -121,7 +123,7 @@ const MM_FINISH = {
 Object.keys(MM_FINISH).forEach(k => { if (!MM_FINISH[k][0]) delete MM_FINISH[k]; });
 
 // ...and what it is really made of (js/surfaces.js): the same surfaces his own things have, at their real size on the machine
-const MM_SURFACE = { steel: 'steel', alu: 'aluminium', plateAlu: 'aluminium', blackAnod: 'aluminium', copper: 'copper', brass: 'brass', gold: 'brass', castIron: 'castiron', bronzeCast: 'castiron', ironCast: 'castiron', bronzeMilled: 'machined', ironMilled: 'machined', rubber: 'rubber', tire: 'rubber', black: 'plastic',
+const MM_SURFACE = { steel: 'steel', alu: 'aluminium', aluAnod: 'aluminium', plateAlu: 'aluminium', blackAnod: 'aluminium', copper: 'copper', brass: 'brass', gold: 'brass', castIron: 'castiron', bronzeCast: 'castiron', ironCast: 'castiron', bronzeMilled: 'machined', ironMilled: 'machined', rubber: 'rubber', tire: 'rubber', black: 'plastic',
   wood: 'pine', ply: 'plywood', mdf: 'mdf', bench: 'oak', concrete: 'concrete', firebrick: 'firebrick', powder: 'powder', metalPowder: 'powder', tiPowder: 'powder', paper: 'paper', greyResin: 'plastic', pei: 'plastic', stripe: 'paint', hazard: 'paint' };
 ['white', 'grey', 'haas', 'haasRed', 'dark', 'yellow', 'orange', 'red', 'blue', 'navy', 'green', 'sienci', 'teal', 'wcGrey', 'argon', 'oxygen'].forEach(k => { MM_SURFACE[k] = 'paint'; });
 // After a machine is built: join its static parts per material, so a detailed machine still costs a

@@ -6,7 +6,7 @@ def avid(key, name, legs, braced):
     s = Router(key); X0, X1, Z0, Z1 = s.X0, s.X1, s.Z0, s.Z1; bt = s.by-.030
     def ext(x0, x1, y0, y1, z0, z1, axis, n=2):
         """An aluminium profile: a slot line or more along each side that shows."""
-        box(x0, x1, y0, y1, z0, z1, 'alu', .003, fine=False)
+        box(x0, x1, y0, y1, z0, z1, 'aluAnod', .003, fine=False)
         for i in range(n):
             f = (i+.5)/n
             if axis == 'x':
@@ -51,7 +51,7 @@ def avid(key, name, legs, braced):
             screws([(g+a, by+b) for a in (-.055, .045) for b in (.04, .15)], z+.0072); s.motor(g-.13, s.ry+.03, z+(.0 if o < 0 else -.0)-o*.055, .043, .12, 'y', 'black'); cyl((g-.13, s.ry-.055, z+o*.046), (g-.13, s.ry+.022, z+o*.046), .012, 'steel', seg=14)
             box(g-.165, g-.095, s.ry+.022, s.ry+.032, *sorted((z-o*.10, z+o*.060)), 'black', .002)
         ext(g-.070, g+.055, by, by+.19, zi0-.0, zi1+.0, 'z', 4)
-        for y in (by+.025, by+.165): box(g+.054, g+.074, y-.010, y+.010, zi0+.03, zi1-.03, 'groundSteel', .002, fine=False)
+        for y in (by+.025, by+.165): box(g+.054, g+.074, y-.010, y+.010, zi0+.03, zi1-.03, 'aluAnod', .002, fine=False)
         box(g+.054, g+.070, by+.085, by+.105, zi0+.03, zi1-.03, 'castIron', .002, fine=False)
         s.chain_z(g-.015, by+.195, zi0+.02, zi1-.02); quad(g-.0712, by+.095, s.z0+.45, .56, .14, 'label:name-'+name, '-x')
     with part('carriage'):
@@ -59,7 +59,7 @@ def avid(key, name, legs, braced):
         for y in (by+.025, by+.165):
             for z in (-.08, .08): box(g+.060, c-.002, y-.022, y+.022, s.cz+z-.026, s.cz+z+.026, 'dark', .003)
         s.motor(c-.010+.05, by+.222, s.cz-.06, .036, .10, 'y', 'black')
-        for z in (-.055, .055): box(c+.010, c+.026, by-.06, by+.215, s.cz+z-.009, s.cz+z+.009, 'groundSteel', .002, fine=False)
+        for z in (-.055, .055): box(c+.010, c+.026, by-.06, by+.215, s.cz+z-.009, s.cz+z+.009, 'aluAnod', .002, fine=False)
     with part('zSlide'):
         x, z = s.sx, s.sz; c = s.cx; y0, y1 = s.sy0+.05, max(s.sy1+.05, by+.05)
         box(c+.024, c+.040, y0-.02, max(y1, s.cy+.02), z-.085, z+.085, 'alu', .003)

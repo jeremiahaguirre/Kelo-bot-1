@@ -117,6 +117,29 @@ function interiorSetup(key, root, parts) {
       }
     }
 
+// The front's and the roof's shade, a thing never seen: both are hidden while he is in, and with them went their shadow. The sun came
+// through roof and wall into the room, on the Post Office's window panel as a star 400 times as bright as white (BUG-314)
+function interiorShade(room) {
+      const pos = [], P = new THREE.Vector3(), back = new THREE.Matrix4(), M = new THREE.Matrix4();
+      room.root.updateMatrixWorld(true);
+      back.copy(room.root.matrixWorld).invert();
+      [room.front, room.roof].forEach(g => g.traverse(o => {
+        const m = o.isMesh && !o.isInstancedMesh && !o.isBatchedMesh && [].concat(o.material)[0], p = m && o.geometry.attributes.position;
+        if (!p || !p.count || (m.transparent && m.opacity < 0.9)) return;
+        const i = o.geometry.index, n = i ? i.count : p.count;
+        M.multiplyMatrices(back, o.matrixWorld);
+        for (let k = 0; k < n; k++) { P.fromBufferAttribute(p, i ? i.getX(k) : k).applyMatrix4(M); pos.push(P.x, P.y, P.z); }
+      }));
+      if (!pos.length) return null;
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      const shade = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
+      shade.name = 'room shade'; shade.castShadow = true;
+      Object.assign(shade.userData, { castLocked: true, solidPass: 'only a shadow' });
+      shade.raycast = () => {};
+      return shade;
+    }
+
 // --- The furnished rooms (built the first time he goes in) --------------------------------------
 let interiorMats = null;
 function interiorMaterials() {
@@ -471,6 +494,8 @@ function interiorBuildInside(key) {
       g.userData.interiorPart = 'inside';
       g.visible = false;
       room.root.add(g);
+      const shade = interiorShade(room);
+      if (shade) g.add(shade);
       // (the chair he sits on moves: joined by itself, and kept out of the rest)
       if (room.parts.chair) { try { if (typeof mergeStaticMeshes === 'function') mergeStaticMeshes(room.parts.chair); } catch (e) { console.warn('interior merge', e); } room.parts.chair.userData.seatOut = 1; }
       // The fixed furniture becomes one mesh per material (screens, the box door and lights stay apart)
@@ -483,7 +508,7 @@ function interiorBuildInside(key) {
 // One lamp for the three rooms, the Storehouse and the Museum's ground floor (he is in one at a time), shown only during a visit: it takes the place of one of
 // the stand-ins js/shaderwarm.js keeps, so the number of lights, and with it every shader, stays as it was.
 // It comes up and goes down over about half a second.
-const INTERIOR_LAMP = { cafe: 0xffd9a8, cyber: 0xdfeaff, post_office: 0xfff0d8, storehouse: 0xf1f5ff, museum: 0xfff3e0, up: 0.5, down: 0.35, power: { cyber: 2.6, storehouse: 2.4, museum: 0.9 } };   // power: NetNode's walls, floor and desks are near black, the same lamp left the room in the dark
+const INTERIOR_LAMP = { cafe: 0xffd9a8, cyber: 0xdfeaff, post_office: 0xfff0d8, storehouse: 0xf1f5ff, museum: 0xfff3e0, up: 0.5, down: 0.35, power: { cyber: 1, storehouse: 2.4, museum: 0.9 }, decay: { cyber: 1 } };   // power: NetNode's walls, floor and desks are near black, the same lamp left the room in the dark
 let interiorLamp = null;
 function interiorLampKey() {
       const v = interiorVisitNow, room = v && interiorRooms[v.key];
@@ -513,6 +538,7 @@ function interiorLampFrame(now) {
         L.distance = Math.hypot(w, d) * 1.1;
         L.color.setHex(INTERIOR_LAMP[key] || 0xffffff);
         U.power = INTERIOR_LAMP.power[key] || 1;
+        L.decay = INTERIOR_LAMP.decay[key] || KELO_LIGHTING.lamps.townRoom.decay;
       }
       U.k = Math.max(0, Math.min(1, U.k + (on ? dt / INTERIOR_LAMP.up : -dt / INTERIOR_LAMP.down)));
       L.intensity = KELO_LIGHTING.lamps.townRoom.intensity * (U.power || 1) * U.k * U.k * (3 - 2 * U.k);

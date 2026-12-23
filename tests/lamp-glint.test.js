@@ -18,3 +18,12 @@ test('a pane takes shade and throws none', () => {
     try { updateShadowCasters(); return JSON.stringify(all.map(m => [m.receiveShadow, m.castShadow])); } finally { [scene, graphics] = keep; } })()`);
   assert.deepEqual(JSON.parse(r), [[true, false], [false, false], [false, false], [true, true]]);
 });
+
+test('a town room keeps the shade of its roof and front while they are hidden (BUG-314)', () => {
+  const r = run(`(() => { const box = (w, h, d, x, y, z, o = {}) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial(o)); m.position.set(x, y, z); return m; };
+    const root = new THREE.Group(), front = new THREE.Group(), roof = new THREE.Group(); root.position.set(5, 1, 7); root.scale.setScalar(2); root.add(front, roof);
+    roof.add(box(4, 0.1, 3, 0, 2.5, 0)); front.add(box(4, 1.5, 0.1, 0, 0.75, 1.5), box(2, 1, 0.1, 0, 2, 1.5, { transparent: true, opacity: 0.3 }));
+    const s = interiorShade({ root, front, roof }); s.geometry.computeBoundingBox(); const b = s.geometry.boundingBox;
+    return JSON.stringify([s.castShadow, s.material.colorWrite, s.geometry.attributes.position.count / 3, b.min.toArray().concat(b.max.toArray()).map(v => +v.toFixed(3)), Boolean(interiorShade({ root, front: new THREE.Group(), roof: new THREE.Group() }))]); })()`);
+  assert.deepEqual(JSON.parse(r), [true, false, 24, [-2, 0, -1.5, 2, 2.55, 1.55], false]);
+});

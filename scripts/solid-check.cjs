@@ -4,7 +4,7 @@
 //   npm run build:site && node scripts/solid-check.cjs [part,part|all] [out.json]     (SITE=<_site>, JOBS=3 side by side, TOP=40)
 // Every touch deeper than 3 cm: what, where, how deep, how long, how he was moved. Exit 1 when there is one.
 const { chromium } = require('playwright'), path = require('path'), fs = require('fs');
-const { serve } = require('./perf-lib.cjs'), PARTS = require('./solid-parts.cjs');
+const { serve } = require('./perf-lib.cjs'), PARTS = { ...require('./solid-parts.cjs'), ...require('./solid-parts-out.cjs') };
 const SITE = path.resolve(process.env.SITE || path.join(__dirname, '..', '_site')), STEP = 1000 / 30;
 const CLOCK = seed => {
   // (every frame has dice of its own: one number more or less drawn in a frame, a new shape's id for one, changes nothing after it)
@@ -70,6 +70,7 @@ async function run(browser, base, name) {
     if (!still) throw new Error('no game after the loading');
   }, { arg: part.arg || {}, BEGIN: 60000 });
   await page.evaluate(fs.readFileSync(path.join(__dirname, 'solid-page.js'), 'utf8'));
+  await page.evaluate(fs.readFileSync(path.join(__dirname, 'solid-page-out.js'), 'utf8'));
   await page.evaluate('window.__play = ' + part.play.toString() + '; 0');
   const boot = Date.now() - t0;
   const r = await page.evaluate(async ({ STEP, realMax, gameMax, arg }) => {
@@ -96,7 +97,7 @@ async function run(browser, base, name) {
   return { name, boot: Math.round(boot / 1000), errors, ...r };
 }
 // The same measure on both sides: totals of different versions or parts are never compared
-const version = () => { const h = require('crypto').createHash('sha256'); ['solid-check.cjs', 'solid-page.js', 'solid-parts.cjs'].forEach(f => h.update(fs.readFileSync(path.join(__dirname, f)))); return h.digest('hex').slice(0, 10); };
+const version = () => { const h = require('crypto').createHash('sha256'); ['solid-check.cjs', 'solid-page.js', 'solid-page-out.js', 'solid-parts.cjs', 'solid-parts-out.cjs'].forEach(f => h.update(fs.readFileSync(path.join(__dirname, f)))); return h.digest('hex').slice(0, 10); };
 module.exports = { CLOCK, run, version };
 // node scripts/solid-check.cjs --compare a.json b.json: what the one build finishes and the other does not, the seconds in things side by side, and where two runs part
 function compare(a, b) {

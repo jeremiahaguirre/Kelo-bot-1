@@ -56,7 +56,7 @@ for i in range(17): z = -.535 + i*.0669; prism([(3.67, z-.014), (3.687, z), (3.6
 with wall(3.662, 2.108, 0, 'x'): quad(-.10, .10, -.028, .028, .002, 'decal_red'); quad(-.08, .08, -.006, .006, .004, 'decal_white')
 lathe([(0, .05), (.012, .05), (.03, 0), (.03, -.02)], 'chrome', 'y', 3.60, 2.18, 0, 8, cap=False)
 for s in both():
-    with at(2.62, 1.70, .853, ry=-7.2): 
+    with at(2.62, 1.70, .853, ry=7.2): 
         door(.80, .56, P, hinge=0); louvre(.50, .22, 6, 'chrome')
     # the fender: a wing over the wheel that runs down to the bumper in front and into the step behind
     n = 9; ro = .70

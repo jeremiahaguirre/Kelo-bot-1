@@ -353,7 +353,8 @@ function farm2ShowEggs(m, n) {
     }
 function farm2EggTrayFrame() {
       const G = farm2CoopGear, X = state.farm && state.farm.mixed; if (!G.tray || !G.tray.parent || !X || !X.flock || G.busy) return;
-      const n = Math.min(FARM2_EGG_TRAY.cells, X.flock.nestEggs || 0); if (n !== G.shown && farm2ShowEggs(G.tray, n)) G.shown = n;
+      const c = camera.position, t = G.tray.position, n = Math.hypot(c.x - t.x, c.z - t.z) > 45 ? 0 : Math.min(FARM2_EGG_TRAY.cells, X.flock.nestEggs || 0);   // (an egg is under a pixel from there, and each a draw of its own)
+      if (n !== G.shown && farm2ShowEggs(G.tray, n)) G.shown = n;
     }
 // In his hands, in a group that tips forward
 function farm2InHands(name, from = null) {

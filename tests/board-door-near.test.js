@@ -1,0 +1,51 @@
+'use strict';
+
+// js/boarding.js boardFrame: a machine's door opens as he comes up to its boarding spot to get in. The spot is dear to work out
+// and was asked for every machine with a door, every frame he walked anywhere.
+const { describe, it } = require('node:test');
+const assert = require('node:assert/strict');
+const { loadBundle } = require('./bundle-sandbox');
+
+const SETUP = `
+  const NAMES = ['A dump truck', 'A crawler bulldozer with a six-way blade', 'A motor grader with a 14 ft moldboard', 'A KX308 excavator'];
+  state.vehicles = NAMES.map((name, i) => ({ id: 'v' + i, name, kind: vehicleKindKey(name), x: 300 + i * 40, z: 300, rotY: i, fuel: 100 }));
+  state.riding = null; state.isWalking = true;
+  let asked = 0; const spot = boardingSpot; boardingSpot = v => { asked++; return spot(v); };
+  state.vehicles.forEach((v, i) => {
+    const m = new THREE.Group(); m.position.set(v.x, 0, v.z); m.rotation.y = v.rotY;
+    const door = new THREE.Group(); m.add(door); Object.assign(m.userData, { door, seat: { x: 1.5, z: 0 } });
+    vehicleMeshes[v.id] = m; drvDims[v.id] = { v, kind: v.kind, len: 8 + i * 2, wid: 4, half: 2, turnR: 6, cx: 0, shape: 0 };
+  });
+  drvSize = v => drvDims[v.id];
+  let now = 1e6; const frame = () => { now += 100; boardFrame(now); };
+  const door = v => Math.abs(vehicleMeshes[v.id].userData.door.rotation.y);
+`;
+
+describe('the door of a machine he walks up to', () => {
+  it('opens for him exactly when it did before: his way ends at its spot, and he is 2.2 from that', async () => {
+    const { run } = loadBundle();
+    const r = JSON.parse(await run(`(async () => { ${SETUP}
+      let seed = 7, opened = 0, wrong = 0, n = 0; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+      for (const v of state.vehicles) for (let k = 0; k < 400; k++) {
+        const b = spot(v), a = rnd() * 6.283, d = rnd() * 3.2, e = rnd() * 6.283, f = rnd() * 0.45;
+        state.botPos = { x: b.x + Math.cos(a) * d, z: b.z + Math.sin(a) * d }; state.targetPos = { x: b.x + Math.cos(e) * f, z: b.z + Math.sin(e) * f };
+        const want = Math.hypot(state.targetPos.x - b.x, state.targetPos.z - b.z) < 0.3 && Math.hypot(state.botPos.x - b.x, state.botPos.z - b.z) < 2.2;
+        vehicleMeshes[v.id].userData.door.rotation.y = 0; frame(); n++;
+        if (want) opened++; if (want !== door(v) > 0) wrong++;
+      }
+      return JSON.stringify({ n, opened, wrong });
+    })()`));
+    assert.ok(r.opened > 200, JSON.stringify(r)); assert.equal(r.wrong, 0, JSON.stringify(r));
+  });
+  it('is wide open by the time he stands there, and nobody asks for a spot while he walks elsewhere', async () => {
+    const { run } = loadBundle();
+    const r = JSON.parse(await run(`(async () => { ${SETUP}
+      const v = state.vehicles[1], b = spot(v); state.targetPos = { ...b }; let far = 0, near = 0;
+      asked = 0;
+      for (let d = 30; d > 0; d -= 0.15) { state.botPos = { x: b.x + d, z: b.z }; const was = asked; frame(); if (d > 2.6) far += asked - was; else near = Math.max(near, asked - was); }
+      return JSON.stringify({ far, near, open: door(v), full: BOARD_OPEN, others: state.vehicles.filter(o => o !== v).map(door) });
+    })()`));
+    assert.equal(r.far, 0, JSON.stringify(r)); assert.equal(r.near, 1, 'only the machine beside him: ' + JSON.stringify(r));
+    assert.equal(r.open, r.full); assert.deepEqual(r.others, [0, 0, 0]);
+  });
+});

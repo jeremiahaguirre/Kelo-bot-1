@@ -145,6 +145,17 @@ const PLANT_MODEL_DATA = {
     "z": -14.6
    },
    {
+    "d": 0.363,
+    "label": "Batching panel (weigh hoppers, mixer, discharge gate)",
+    "piece": "panel_solid",
+    "round": false,
+    "w": 0.62,
+    "x": 3.15,
+    "y0": 0,
+    "y1": 1.402,
+    "z": -13.999
+   },
+   {
     "d": 0.8,
     "label": "Mixer support leg (north side of the load lane)",
     "piece": "portal_leg1_solid",
@@ -271,10 +282,10 @@ const PLANT_MODEL_DATA = {
     "z": 0
    },
    "control": {
-    "what": "work: the batch control room door",
-    "x": 3.38,
+    "what": "work: at the operator's panel, facing it",
+    "x": 3.15,
     "y": 0,
-    "z": -16.6
+    "z": -14.62
    },
    "ladder_bin_foot": {
     "what": "climb: the aggregate bin walkway",
@@ -317,6 +328,12 @@ const PLANT_MODEL_DATA = {
     "x": 1.1,
     "y": 6.97,
     "z": 0.6
+   },
+   "panel": {
+    "what": "hands: the buttons of the operator's panel",
+    "x": 3.15,
+    "y": 1.1,
+    "z": -14.135
    },
    "plume_mix": {
     "what": "fx: dust and vapour from the mixer",
@@ -522,6 +539,17 @@ const PLANT_MODEL_DATA = {
     "z": -7
    },
    {
+    "d": 0.62,
+    "label": "Plant panel (burner, feeders, drum, silo gate)",
+    "piece": "panel_solid",
+    "round": false,
+    "w": 0.363,
+    "x": 5.199,
+    "y0": 0,
+    "y1": 1.402,
+    "z": -11.2
+   },
+   {
     "d": 0.8,
     "label": "Hot storage silo leg (north side of the load lane)",
     "piece": "silo_leg1_solid",
@@ -620,8 +648,8 @@ const PLANT_MODEL_DATA = {
     "z": -15.8
    },
    "control": {
-    "what": "work: the control cab (foot of its steps)",
-    "x": 6.7,
+    "what": "work: at the operator's panel, facing it",
+    "x": 5.82,
     "y": 0,
     "z": -11.2
    },
@@ -672,6 +700,12 @@ const PLANT_MODEL_DATA = {
     "x": 1,
     "y": 10.45,
     "z": 0.6
+   },
+   "panel": {
+    "what": "hands: the buttons of the operator's panel",
+    "x": 5.335,
+    "y": 1.1,
+    "z": -11.2
    },
    "screen": {
     "what": "work: the scalping screen and the charging belt's head",

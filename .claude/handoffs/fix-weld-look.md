@@ -9,7 +9,16 @@ Done by #27
 - MIG and stick: his free hand lies flat on the table (WELD_FLAT, weldHandFlat). The first part gets no bead (it only stands on the table); a part beside another is welded along that one's edge (weldFootSeam).
 - Gloves: split leather (surface suede, wgCreased: creases and soot in the points' colours). Brushed metal in js/surfaces.js drawn finer, and round on turned pieces: whole game; seen on brake lathe, wood lathe, Haas VS-1, High and Low (only the wood lathe's bed changes to the eye); a corner of the kitchen without steel in it.
 - BUG-293: the plate that waits for the crane lies where he stands at the cylinder. The crane reaches free floor in two places only: that one, and the strip every way he walks goes through. So he steps up onto it (weldStepUp): seen live, play-check part l16, 28 to 42 s.
-Open: the carried part 23 to 30 cm off his hand at "Fitting part 2" of the heavy job; an arc away from the table (weldRig.loose) not seen; the work clamp's step only seen from afar; fix/workshop-next 08fcaf6c with BUG-227; the parked jib hook (tell Forklift #9).
+- BUG-319 (sha 53e6141, 93 test files, 1275 pass): js/followcam.js fcamHands: while he stands at a job, what is before his hands or 20 cm beside them fades too; seen live. js/weldcrane.js stop "clear": he goes to the pallet by the welder's side; before he walked under the plate on the hook (12.5 cm, 0.4 s). The parked hook was never the matter: WELD_CRANE_PARK as it was. New and small: the welder's cart 4.6 cm for 0.2 s (l16).
+- 579392a is joined in trial/eightythird; everything after it is not yet.
+Open, in this order
+1. Clips for Jeremiah. Day: `W=960 H=540 DRESS=1 WHOLE=7 CLIP=36 CLIP_VIEW=film SEAM=1 SITE=<site> node scripts/weld-look.cjs <out> mig 13 high` (gloves, hood, arc, hood up; alone on the machine, two at once time out), then cut to 15 to 20 s with ffmpeg. Evening, 5 s: CLIP_VIEW=beside, hour 20. LOOK at a sheet of it first. Do not write W=... and $W/... in one command: the shell puts the 960 into the path.
+2. Old saves: `node scripts/live-weld-oldsave.cjs <main _site> <new _site>`. Seen so far: a save from main (f08d3c3 or later) in the middle of part 2 loads with money, tools and the pending piece intact, and he welds on up to part 3 of 3; cut off there by the script's own limit (now 700 s), so NOT yet seen finished. The second load, a save without weldSetup, only seen loading.
+3. The carried part 23 to 30 cm off his hand at "Fitting part 2" of the heavy job (rule 20 cm).
+4. An arc away from the table (weldRig.loose); the work clamp's step from close by.
+5. fix/workshop-next 08fcaf6c with BUG-227 (the go-kart's notching, 20.7 cm for a moment).
+Told the coordinator, not ours: two hall lamps mirrored in the window as white glare over the studio in Follow, in the trial too, also with the arc out.
+Lessons: a picture far cheaper than before means a shader that does not compile, look at it; a unit test on made-up numbers was green while the post stood solid live; ask scripts for the picture's own pixels before believing a thumbnail.
 
 # What #26 left
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.

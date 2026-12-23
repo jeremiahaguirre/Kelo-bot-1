@@ -44,7 +44,7 @@ if (!A.out) { console.error('--out <dir> is missing'); process.exit(2); }
     };
     shaderWarmFrame = () => {}; shaderWarmModel = async () => null; if (typeof shaderWarmLink === 'function') shaderWarmLink = () => true;
     await C.idle();
-    const free = decideNextAction, tick = runAutonomousLifeTick; if (act) { decideNextAction = async () => {}; runAutonomousLifeTick = () => {}; }
+    const free = decideNextAction, tick = runAutonomousLifeTick; window.__free0 = free; window.__tick0 = tick; if (act) { decideNextAction = async () => {}; runAutonomousLifeTick = () => {}; }
     // (the season from the first frame on, or the snow would still be melting in the pictures)
     if (day) ensureCalendar().startDayOfYear = (ensureCalendar().startDayOfYear + +day - worldNow().dayOfYear + DAYS_PER_YEAR) % DAYS_PER_YEAR;
     while (C.now < 60000) await C.go(50);

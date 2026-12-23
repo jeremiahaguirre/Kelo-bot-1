@@ -1988,6 +1988,7 @@ function planeFlightStep(m, v, u) {
       // (nose down on its main wheels as the tail comes up: they stay on the grass)
       u.alt = Math.max(0, p.y - floor) + (plan.V && f.shownPitch < 0 ? Math.sin(-f.shownPitch) * F.wheelX * Math.max(0, 1 - p.alt) : 0);
       if (u.mini) u.mini.rotation.z = f.shownPitch;
+      if (plan.V && typeof planeControls === 'function') planeControls(v, u, f);
       return u.alt;
     }
 

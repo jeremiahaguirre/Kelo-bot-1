@@ -119,6 +119,15 @@ function planeThrottle(u) {
       const f = u.flight, plan = f && f.plan; if (!plan || !plan.V) return f ? 1 : 0.34;
       return !f.lined ? (f.held > 1 ? 0.9 : 0.4) : f.s > plan.sTouch - 25 ? 0.36 : f.s > plan.sTouch - planeFinalLen(plan.F) ? 0.55 : f.phase === 'cruise' ? 0.85 : 1;
     }
+// The stick and the throttle in his hands: back in the climb, over in the turn, the lever forward with the revs
+const PLANE_STICK = { back: 0.55, over: 0.3, most: 0.2, lever: 0.45 }, _pfE = new THREE.Euler(), _pfQ = new THREE.Quaternion();
+function planeControls(v, u, f) {
+      const root = planeRoot(v), C = root && root.userData.controls; if (!C) return;
+      const put = (o, x, z) => { if (o && o.userData.restQuaternion) o.quaternion.copy(o.userData.restQuaternion).multiply(_pfQ.setFromEuler(_pfE.set(x, 0, z))); }, lim = a => Math.max(-PLANE_STICK.most, Math.min(PLANE_STICK.most, a));
+      const k = 0.08, S = f.stick || (f.stick = { x: 0, z: 0, t: 0 }), climb = f.phase === 'roll' ? -0.12 : f.shownPitch || 0;
+      S.x += (lim((f.shownBank || 0) * PLANE_STICK.over) - S.x) * k; S.z += (lim(climb * PLANE_STICK.back) - S.z) * k; S.t += (planeThrottle(u) - S.t) * k;
+      put(C.stick, S.x, S.z); put(C.throttle, 0, -PLANE_STICK.lever * (S.t - 0.4));
+    }
 let planePropMaps = null;
 function planePropTextures() {
       if (planePropMaps) return planePropMaps;

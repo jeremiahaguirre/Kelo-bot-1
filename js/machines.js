@@ -117,7 +117,7 @@ function wsThing(name) {
 
 // "An SLA-printed resin miniature figure" -> "a resin miniature figure", for plain job titles
 function wsWhat(name) {
-      const t = plainItem(name).replace(/^\S+-(printed|built|machined|routed|milled|cut|jetted)\s+/i, '');
+      const t = plainItem(name).replace(/^\S+-(printed|built|machined|routed|milled|cut|jetted|fabricated)\s+/i, '');
       const low = /^[A-Z][a-z]+\b(?!-)/.test(t) ? t[0].toLowerCase() + t.slice(1) : t;
       return (/^[aeiou]/i.test(low) ? 'an ' : 'a ') + low;
     }

@@ -1184,6 +1184,18 @@ async function putAwayItems() {
           if (!items.length && !returns.length) { doWhenFree(putAwayItems, { key: 'putaway', delayMs: 60000 }); return false; }
           doWhenFree(putAwayItems, { key: 'putaway', delayMs: 3000 });
         }
+        // One walk a thing (or the two he holds): of several, only the first was in his hands, the others came onto the belt out of the air
+        // (BUG-385). What he holds first; for the rest he comes again
+        const inHand = typeof carriedObject !== 'undefined' && carriedObject && carriedObject.userData ? [carriedObject.userData.madeItem, carriedObject.userData.itemName].filter(Boolean) : [];
+        if (typeof jobToolInHand === 'function' && jobToolInHand()) inHand.push(jobToolInHand());
+        let later = false;
+        if (!pair && items.length + returns.length > 1) {
+          const same = n => inHand.some(h => h.toLowerCase() === n.toLowerCase()), item = items.find(same), back = returns.find(c => same(c.name));
+          if (item === undefined && back) { items = []; returns = [back]; }
+          else if (items.length) { items = [item === undefined ? items[0] : item]; returns = []; }
+          else returns = [returns[0]];
+          later = true;
+        }
         const names = [...items, ...returns.map(c => c.name)];
         // Where each one will sit (worked out now, so nothing shifts while he walks): a copy he took out
         // goes back to its own slot, each new one to the lowest empty slot
@@ -1220,6 +1232,7 @@ async function putAwayItems() {
         if (typeof goIndoors === 'function') await goIndoors('storehouse', jobs);
         placed.forEach(p => shelve(p)());
         if (typeof setCarriedObject === 'function') setCarriedObject(null);
+        if (later && storehouseHasPutAway() && typeof doWhenFree === 'function') doWhenFree(putAwayItems, { key: 'putaway', delayMs: 20000 });   // (something else in between, if he likes)
         renderStorehouseShelves3D();
         if (items.length) {
           const listText = items.length > 3 ? `${items.slice(0, 3).join(', ')} and ${items.length - 3} more` : items.join(', ');

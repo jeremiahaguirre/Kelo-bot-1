@@ -16,21 +16,31 @@ Jeremiah 2026-12-23: "I want the same attention to detail you are giving the ski
 - Sheet for Jeremiah: .claude/handoffs/fix-machine-looks/sheet-1-before-after.jpg (Jeremiah through the coordinator, 2026-12-23, asked if this is the level for all other machines: "Yes". The look, not the merge.)
 
 ## Next
-1. The rest of the north printers: InnoventX, J850, depowder, bead blast, furnace, wire EDM; then the order in the coordinator's brief (mills, routers, desktop printers, DED, LOM, waterjet, bandsaw, laser (not floor 2's), dust collector, glass studio, wood, hall).
+1. The rest of the north printers, the same way and level: InnoventX, J850, depowder, bead blast, sinter furnace, wire EDM (marks.json has their places; add the key to ML_KEYS). Then the Haas VS-1, VS-3, GM-2-5AX, the routers, and the rest of the coordinator's list (not floor 2's laser). A sheet after every five or so.
 2. The code-drawn machines (js/machinemodels.js, js/glassstudio.js) are not in the held-together test yet.
-3. PolyJet, wire EDM and the others work in other parts' names: read marks.json first.
+3. The wood and hall files hold together now, but are still thin (flaw 14).
+4. Once before READY: merge main, full npm test, build:web, smoke, old save from main.
 
-## Speed
-- North floor 2 seen from inside, on High, after 40 s of drawing (js/picturebatch.js and shadowbatch.js settled): 1002 calls, base 1004; all 201 overlay meshes are in the batches. Before they settle the count is higher (1201 falling to 1002): measure with WARM.
-- Low 230 ms (base 247), High 1068 ms (base 1109), one view, software GL. Balanced and other seats not measured.
+## Measured (2026-12-23, software GL)
+- Draw calls: north floor 2 from inside, High, after 40 s of drawing: 1002, base 1004; all 201 overlay meshes are in js/picturebatch.js / shadowbatch.js. The first 582 / 911 was read before they settled (new: 1201 falling to 1002). Use WARM.
+- One view: Low 230 ms (base 247), High 1068 ms (base 1109). Loading on High, 2 loads each: 3 and 4 frames over 100 ms (base 5 and 6), worst 144 ms (base 150).
+- Whole jobs on the game's own clock (`node scripts/pop-check.cjs whole-dmls,whole-mjf`, heavy stock taken as upstairs, each cycle's waiting cut to nothing): both end `true`, 0 page errors. M 290: 50 kinds of pops, 129 times (base 52, 133). None of those listed is new from the looks.
+- Jet Fusion build unit: palm to its handle 18 cm median, 20 worst of 11.
+- Affected tests: 385 files passed at 2e67d8c. After that only tests/machine-looks and the wood, hall and north woodshop tests were run (77 pass).
+
+## Open findings
+- His hand at the M 290's chamber door while it swings: 41 cm median, 131 worst (base 47 and 131). The handle is where his grip is (test); it is the job code's (js/additive.js amDoor lets go past his reach). Not a look: for the coordinator to number.
+- pop-check's `job-<key>` parts and its page were broken (solid-check.cjs had moved on); repaired here.
+- A part set into a stretched station is stretched with it (wsPartOn, js/additive.js), and the processing station's part lies at floor height inside its cabinet (no plate in mjfStationModel): both older than this branch.
 
 ## Not verified
-- In the running game: a whole job at each of the five (hands, door, build unit to the station), the follow camera at his height, pop-check, load freeze, old save, phone. Full gates not run.
-- Shapes and panel cuts are from memory of the makers' pictures, marked est.; no picture was open beside them.
-- A part set into a stretched station is stretched with it (wsPartOn on a scaled host, js/additive.js): there before this branch. The station's part lies at floor height inside its cabinet (no plate in mjfStationModel).
+- Seen by eye in the running game: nothing yet. All pictures are of the machine alone on a plate. The follow camera at his height, night in the building, the build unit rolled back into its bay (only at the next Jet Fusion job), the other three machines' jobs.
+- Balanced, other seats, a real graphics card, phone, Windows, old save, full gates.
+- Pop counts for the whole Jet Fusion job against the base (the base run was cut off at the station).
+- Shapes and panel cuts are from memory of the makers' pictures, marked est.
 
 ## Flaws, worst first (seen: each machine alone on a plate, scripts/machine-views.cjs; not yet seen in the game at night)
-1. Parts in the air (BUG-254): thickness planer hangs above its stand; mitre saw's side tables and saw head touch nothing; the pipe warmer's rod rail; glass safety: extinguisher, first-aid box, goggles and the gas meter's hook each alone in the air (their wall is not part of the model: to check in the shop); jointer's bed ends.
+1. [the wood and hall files are cured] Parts in the air (BUG-254): thickness planer hangs above its stand; mitre saw's side tables and saw head touch nothing; the pipe warmer's rod rail; glass safety: extinguisher, first-aid box, goggles and the gas meter's hook each alone in the air (their wall is not part of the model: to check in the shop); jointer's bed ends.
 2. The six powder and binder printers are one cabinet in six colours (same window, handle, swing screen and light tower): EOS M 290, Formiga, Q10, InnoventX. Stretched to size, so screens, buttons, hinges and bottles are stretched too. The InnoventX is a benchtop size machine, the Q10 a tall column cabinet, the M 290 a wide glass-fronted one.
 3. HP 5200 and its processing station: two plain boxes with black lids; no build unit trolley detail, no loading panels.
 4. J850: a box with a glass lid, no head carriage rails, cartridges are six flat strips.

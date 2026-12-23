@@ -30,6 +30,16 @@ describe('the oil change', () => {
     assert.equal(r.tires, 'floor', 'no lift for a machine without wheels, whatever the job (BUG-186)');
     assert.equal(run(`garageHallWanted({ kind: 'dozer' }, { service: 'oil' })`), false);
   });
+  it('beside a machine on the floor his feet are far enough out for what comes over his head, his hands still in reach (BUG-407)', () => {
+    const r = J(`(() => { const G = wnBuilt.hall.position, F = G.y + HALL_FLOOR_Y, spot = hallLiftSpot('floor'), out = {}, was = oilJob;
+      for (const [name, over] of [['flat', 0], ['cab over it', 0.14], ['far over it', 1.4]]) {
+        const v = { id: 'side-' + name, kind: 'excavator', name: 'Excavator' }, m = new THREE.Group(), box = (w, h, y) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, 6), new THREE.MeshBasicMaterial()); b.position.y = y; m.add(b); };
+        box(3, 1.2, 0.6); box(3 + 2 * over, 1.6, 2.2); m.position.set(G.x + spot.x, F, G.z + spot.z); scene.add(m); vehicleMeshes[v.id] = m; oilJob = { v, hyd: true, done: {} };
+        try { const S = oilSpec(v); out[name] = { hand: S.plug.x - S.stand.x, head: spot.x - 1.5 - over - S.stand.x, same: Math.abs(S.stand.z - S.plug.z) }; } finally { oilJob = was; scene.remove(m); delete vehicleMeshes[v.id]; }
+      } return out; })()`);
+    assert.ok(Math.abs(r.flat.hand - 0.55) < 0.06, JSON.stringify(r)); assert.ok(r['cab over it'].head > 0.54 && r['cab over it'].hand < 0.75, JSON.stringify(r));
+    assert.ok(r['far over it'].hand < 0.91, 'never out of reach: ' + JSON.stringify(r)); for (const q of Object.values(r)) assert.ok(q.same < 1e-6);
+  });
   it('the pan is its real size on the floor, and the wrenches and filters lie on it, clear of each other', () => {
     const r = J(`(() => { const K = oilKit, P = K.pan, box = o => { o.updateWorldMatrix(true, true); return new THREE.Box3().setFromObject(o, true); }, q = b => [b.min.x, b.max.x, b.min.y, b.max.y, b.min.z, b.max.z];
       oilPut(P, { x: 0, z: 0, h: -Math.PI / 2 }); const o = { pan: q(box(K.M.pan)), fl: wnBuilt.hall.position.y + HALL_FLOOR_Y, on: {} };

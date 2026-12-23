@@ -119,6 +119,12 @@ function railHomeStairs(platformX, platformY, z0) {
       for (let k = n - 1; k >= 1; k--) points.push({ x: platformX, z: z0 + (k - 0.5) * RAIL_STAIR_TREAD, y: platformY - k * rise });
       return { n, rise, tread: RAIL_STAIR_TREAD, g, run, points };
     }
+// The posts of a handrail down those stairs, top first: { z, foot (the ground it stands on), top (the rail's height there) }
+function railStairPosts(info, z0, PU) {
+      const S = info.stairs, railY = z => info.platformY - S.rise * (z - z0) / S.tread + 0.9 * PU, out = [{ z: z0 - 0.1, foot: info.platformY, top: railY(z0 - 0.1) }];
+      for (let k = S.n - 1; k >= 1; k -= 2) { const z = z0 + (k - 0.5) * S.tread; out.splice(1, 0, { z, foot: info.platformY - k * S.rise, top: railY(z) }); }
+      return out;
+    }
 // Where a line south from (x, z) meets East Road, `inside` units in from its north edge (his walk from the stairs
 // ends 1 unit in; the footway stops at the edge)
 function railHomeRoadEdge(x, z, inside = 1.0) {
@@ -266,12 +272,14 @@ function railBuild3D() {
           const top = I.platformY - k * ST.rise, bottom = ST.g - 0.4;
           add(new THREE.BoxGeometry(4 * PU, top - bottom, ST.tread), M.concrete, I.platformX, (top + bottom) / 2, z0 + (k - 0.5) * ST.tread, 0, 'Valley Station: stairs from East Road');
         }
-        // handrails both sides, 0.9 m over the step nosings, along the pitch
-        const pitch = Math.atan2(ST.rise, ST.tread), len = Math.hypot(ST.run + ST.tread, ST.n * ST.rise);
-        [-1.85 * PU, 1.85 * PU].forEach(ox => {
-          const hr = add(new THREE.BoxGeometry(0.08, 0.08, len), M.canopy, I.platformX + ox, (I.platformY + ST.g) / 2 + 0.9 * PU, z0 + (ST.run + ST.tread) / 2 - ST.tread / 2, 0, 'Stair handrail');
-          hr.rotation.x = pitch;
-        });
+        // handrails both sides, 0.9 m over the step nosings, along the pitch, on posts that stand on the platform and on every
+        // other step, the bottom one always (they were two bare rods in the air, BUG-353)
+        for (const ox of [-1.85 * PU, 1.85 * PU]) {
+          const R0 = railStairPosts(I, z0, PU), a = R0[0], b = R0[R0.length - 1], x = I.platformX + ox, over = 0.12;
+          R0.forEach(p => add(new THREE.BoxGeometry(0.08, p.top - p.foot + 0.02, 0.08), M.canopy, x, (p.top + p.foot - 0.02) / 2, p.z, 0, 'Stair handrail post'));
+          const pitch = Math.atan2(a.top - b.top, b.z - a.z), len = Math.hypot(a.top - b.top, b.z - a.z) + 2 * over;
+          [0, 0.45 * PU].forEach(d => { add(new THREE.BoxGeometry(d ? 0.05 : 0.09, d ? 0.05 : 0.09, len), M.canopy, x, (a.top + b.top) / 2 - d, (a.z + b.z) / 2, 0, 'Stair handrail').rotation.x = pitch; });
+        }
         // the paving from the stairs' foot to East Road (the stairs come down north of the road, clear of it)
         const F = I.footway, fy = gy(I.platformX, (F.z0 + F.z1) / 2);
         add(new THREE.BoxGeometry(F.w, 0.3, F.z1 - F.z0), M.concrete, I.platformX, fy - 0.1, (F.z0 + F.z1) / 2, 0, 'Valley Station: footway to East Road');

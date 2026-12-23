@@ -119,8 +119,8 @@ Kelo = Kelo's own minutes. Machine = minutes the machine (or nature) runs: the s
 | farm.prune.row | 4 min | - | A |
 | farm.pick.row | 5 min | - | A |
 | farm.handharvest.strip | 3 min | - | A |
-| firewood.fell | 10 min | - | A |
-| firewood.split.load | 15 min | - | A |
+| firewood.fell | 5 min | - | A |
+| firewood.split.load | 5 min | - | A |
 | veg.bed.grow | 0 min (set-up 0, unload 0) | 60 d | U |
 | mine.dig.session | 15 min | - | A |
 | blast.rock | 20 min | - | A |

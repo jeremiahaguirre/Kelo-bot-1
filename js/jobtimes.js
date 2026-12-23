@@ -112,8 +112,8 @@ const JOB_TIMES = Object.freeze({
   'farm.prune.row': 4,
   'farm.pick.row': 5,
   'farm.handharvest.strip': 3,
-  'firewood.fell': 10,                // fell and limb one tree
-  'firewood.split.load': 15,          // buck and split 0.1 m3 by hand
+  'firewood.fell': 5,                 // fell and limb one tree
+  'firewood.split.load': 5,           // buck and split 0.1 m3 by hand
   'veg.bed.grow': 60 * JOB_MIN_D,     // a vegetable bed, sowing to harvest (on its own)
   'mine.dig.session': 15,             // five cuts: 1 min each in soil, 3 in rock
   'blast.rock': 20,                   // drill, charge, clear the area, fire

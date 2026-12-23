@@ -1,0 +1,8 @@
+const D=(process.env.CHK||'/home/user/chk/scripts')+'/'; const {chromium}=require('playwright'); const P=require(D+'solid-parts-out.cjs'); const chk=require(D+'solid-check.cjs'); const {serve}=require(D+'perf-lib.cjs');
+const [site,level]=process.argv.slice(2); process.env.LEVEL=level; process.env.SEED='7';
+const src=P.latown2.play.toString(), pre=src.slice(src.indexOf('await ensureLaLoaded'),src.indexOf('await step('));
+const body=`await ensureLaLoaded();const out=[],f0=laCrowdTick;let n=0;const look=(w)=>{const C=laWorld&&laWorld.crowd;if(!C||!C.people)return;C.people.forEach((p,i)=>C.people.forEach((o,j)=>{if(j<=i)return;const a=p.root.position,b=o.root.position,d=Math.hypot(a.x-b.x,a.z-b.z);if(d<0.7&&Math.abs(a.y-b.y)<1.5&&!(p.fixed&&o.fixed)&&out.length<40)out.push([w,n,i,p.idleOnly?'idle':p.fixed?'fixed':'walker',j,o.idleOnly?'idle':o.fixed?'fixed':'walker',d.toFixed(2),a.x.toFixed(1),a.y.toFixed(2),a.z.toFixed(1),(p.wait||0).toFixed(1)].join(' '))}))};
+laCrowdTick=function(W,dt){n++;if(W.crowd&&W.crowd.ready&&!W.seen0){W.seen0=1;look('before the first step')}f0(W,dt);if(n%60===0)look('t')};let go=true;(async()=>{while(go){if(!n)0;await wait(1000);look('sec')}})();
+`+pre+`await step('who',async()=>{await wait(8000);go=false;return laWorld.nav.nodes.length+' nodes\\n'+out.join('\\n')},60000);`;
+P.latown2.play=new Function('return async ({ step, arg, wait, free, own, S }) => {'+body+'}')(); P.latown2.arg={};
+(async()=>{const s=await serve(site),b=await chromium.launch();const r=await chk.run(b,'http://127.0.0.1:'+s.address().port,'latown2');console.log(r.fail||'',r.log.map(l=>l.end).join('\n'));await b.close();process.exit()})();

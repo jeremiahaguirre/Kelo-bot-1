@@ -9,8 +9,12 @@ A and B BUILT (new farms, farms already in the east); C (old farms on the mounta
 - Numbers: farm year and farm work (8 parts) main / branch 117.4 / 0.5 s (the 0.5 cured after), steps 114 / 115 of 118; m7a, m7c 45 and 126 / 0 s; combine, forklift in and out 0 touches; frame time at the finished east farm +2.5 % High, +2.5 % Low (both orders averaged, +/- about 1).
 - Commands: farm-shots.cjs (pictures), perf-same-farm.cjs, lane-drive, stray, new-farm .play.js with dbg.cjs.
 - Open, not ours: the dark seam at the valley's east edge x 680 and the pickup that circles a spot behind it off the road map (both on main too; reported).
+READY reported at 326e966: 3517 of 3517, both builds, smoke, old saves at home and in LA. After it only the checker and this note changed.
+Unverified: a whole new farm from survey to harvest in one go; Medium, a graphics card; LA on together with the farm; an aircraft left on the meadow. The survey says 49k m3 cut, 5k filled; the game does not show where the rest goes.
 ## After it
-5. yardWalk (scripts/solid-parts-out.cjs) sets him down in door frames of the yard's halls (48.6,-112; 92.3,-114): 5.3 of the 8.8 s at home. 6. Last touches: orchard post 376.8,-220 (7.5 cm), barn corners 415,-94.5 and 385,-98/-107, station steps 121.7,-28, coaster ramp (5 cm).
+5. DONE: yardWalk (4 parts 0 s; halls are built whole only when he is near, so the checker looks again there, S.off); no outdoor start inside the Workshop. Orchard post and barn corners: farmeast 1 to 10 all 0 s.
+6. Left: station steps 121.7,-28 and the coaster ramp (5 cm), not looked at; board2: 0.2 s in the excavator's door at 55.5,-160.7; yard1: a spot beside 94,-140 not reached (20 u off), not looked at.
+7. For Solid world (reported): put outdoors at the Workshop's door he hangs on its open leaf (53.45, 1.37) for good; seen only when the checker put him inside, not in play.
 ## Done, main / branch, one checker version each time
 - LA, 50 parts (64c809f): finished 99 / 99 of 101, he 172.6 / 5.0 s in things, people standing 3253 / 0 s. Farm, yard, quarry, built, boarding, winter, 53 parts: finished 600 of 618 / 618 of 637, he 146.6 / 8.8 s.
 - e17f11b, 10 parts (hauler west, boarding, farm chores, winter day, pier, one LA walk): he 79.2 / 1.3 s, vehicles 186.2 / 8.8 s, all of the 8.8 in m7b; 0 page errors. m7b: main delivers 2, here 0.

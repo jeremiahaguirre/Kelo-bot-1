@@ -184,7 +184,7 @@ function vsVehiclesNear(x, z, r, own, out) {
 // where a truck's top passes under a chute, a beam or a lamp's arm); made anew when a thing over a tile came, went or
 // was moved. A slab it drives on (flat and wide, no higher than a step) is ground, not a thing in the way.
 const VS_CELL = 0.25, VS_TILE = 8, VS_N = VS_TILE / VS_CELL, VS_HIGH = [0.45, 1.5, 3, 3.8, 4.6, 5.2, 5.8, 6.4, 7.2], VS_Q = VS_HIGH.length - 1, VS_TOP = VS_HIGH[VS_Q], VS_STILL = 240;
-const vsMap = { tiles: new Map(), job: null, jobKey: 0, ask: [], at: 0, ver: 0 };
+const vsMap = { tiles: new Map(), job: null, jobKey: 0, ask: [], at: 0, ver: 0, round: false, rest: 0 };
 const vsKey = (i, j) => i * 100003 + j;
 function vsIsSlab(r) { const b = r.b; return b[4] - b[1] < 0.3 && Math.min(b[3] - b[0], b[5] - b[2]) > 2.5; }
 function vsVehicleMesh(o) { while (o) { if (o.userData && o.userData.vsVehicle) return true; o = o.parent; } return false; }
@@ -245,7 +245,7 @@ function vsTile(i, j) {
       vsTilePut(J, r.value); return r.value;
     }
 // A little every frame: round the vehicle he drives, along its way, then the rest of the land he can drive on, over and over
-const VS_AGAIN_MS = 3000;
+const VS_AGAIN_MS = 3000, VS_REST_MS = 20000, VS_REST_FRAMES = 4;
 // What the first frame of a drive needs, got ready in small bits before: each vehicle's drawn body measured (one every few frames) and
 // the distances for its height. All in the frame he drove off it held the picture up for 20 to 30 ms
 const vsReadyNext = { n: 0, i: 0 };
@@ -263,15 +263,20 @@ function vsMapFrame() {
       if (typeof fuelDepotBowser !== 'undefined' && fuelDepotBowser) fuelDepotBowser.userData.vsVehicle = true;
       if (ride) solidScanFrame();
       vsReadyFrame();
+      // (all of the land is on the map and nothing drives: one look every few frames is enough, a parked vehicle costs nothing. The
+      // round went on at half a millisecond of every frame, for good. Once he is in the seat the tiles round it and along its way come first)
+      const rest = !ride && M.round && !M.job;
+      if (rest && ++M.rest % VS_REST_FRAMES) return;
       const ms = ride ? 1.2 : 0.5;
-      for (let n = 0; n < 300 && performance.now() - t0 < ms; n++) {   // (and by number: a test's clock stands still during a frame)
+      for (let n = 0; n < (rest ? 1 : 300) && performance.now() - t0 < ms; n++) {   // (and by number: a test's clock stands still during a frame)
         if (!M.job) {
           if (!M.ask.length) vsAskTiles();
           const q = M.ask.shift(); if (!q) return;
           const T = M.tiles.get(vsKey(q[0], q[1]));
-          if (T && t0 - T.at < VS_AGAIN_MS) continue;
+          if (T && t0 - T.at < (rest ? VS_REST_MS : VS_AGAIN_MS)) continue;
           M.job = vsTileJob(q[0], q[1]);
           if (!M.job) continue;
+          if (rest) M.round = false;   // (something came, went or was moved: the rest of the land is looked over at once)
         }
         const r = M.job.steps.next();
         if (r.done) { vsTilePut(M.job, r.value); M.job = null; }
@@ -283,7 +288,7 @@ function vsAskTiles() {
       if (state.riding && typeof currentPath !== 'undefined') { let x = p.x, z = p.z, gone = 0; for (const q of currentPath) { const L = Math.hypot(q.x - x, q.z - z); for (let d = 0; d < L && gone + d < 60; d += 6) add(x + (q.x - x) * d / L, z + (q.z - z) * d / L, 1); gone += L; x = q.x; z = q.z; if (gone > 60) break; } }
       // (and 40 tiles of all the land, in turn)
       const nx = Math.ceil((PATH_MAX_X - PATH_MIN_X) / VS_TILE), nz = Math.ceil((PATH_MAX_Z - PATH_MIN_Z) / VS_TILE);
-      for (let k = 0; k < 40; k++, M.at = (M.at + 1) % (nx * nz)) add(PATH_MIN_X + ((M.at % nx) + 0.5) * VS_TILE, PATH_MIN_Z + (Math.floor(M.at / nx) + 0.5) * VS_TILE, 0);
+      for (let k = 0; k < 40; k++, M.at = (M.at + 1) % (nx * nz), M.round = M.round || !M.at) add(PATH_MIN_X + ((M.at % nx) + 0.5) * VS_TILE, PATH_MIN_Z + (Math.floor(M.at / nx) + 0.5) * VS_TILE, 0);
     }
 if (typeof keloEveryFrame === 'function') keloEveryFrame(vsMapFrame);
 // (a roll-up door's curtain rolls up within its own shape: wsDrop is how far it hangs down now, js/workshopbuilding.js wsDoorDrop)

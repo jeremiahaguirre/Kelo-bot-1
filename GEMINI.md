@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 09:39 UTC: trial/eightythird 72adbb9c: BUG-321's cure joined (Performance #9, e4f50d95 cherry-picked from fix/play-freeze7, js/oilchange.js: the oil change things are made in small steps while he plays, hidden till joined). Pickup, hall not visited before, one run each, longest frame by the hall: Low 104 to under 70 ms, High 121 to 86 ms. Speed READY only with the series now running: dump truck and pickup, Low and High, 8 copies a build and level.
+
 - 2026-12-23 09:38 UTC: FULL GATES on trial/eightythird 6da97a4d (welding, farm on the meadow, oil change in it): 3601/3601, both builds (82.5 and 62.5 MB), smoke 161 models 0 errors, old save ok. Running now on beae2115 (with the bicycle, BUG-319 and the last vehicle changes); once more on the final join.
 
 - 2026-12-23 09:38 UTC: electronics floor READY at fix/factory-line4 fd16cc14 (Electronics floor #10 done; 62 affected files pass; own yes after the update): BUG-320 cured, the board moves at most 0.29 m/s at the real pace (coming back to floor 2 half way only by unit test). Electronics floor #11 runs (fix/factory-line5): merges the newest trial and proves it, then BUG-290, 289, 270, 271, then every job of floor 2 watched once.

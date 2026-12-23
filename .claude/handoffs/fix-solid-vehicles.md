@@ -10,7 +10,9 @@ Follow GEMINI.md section 3 Blender rules and 4.5 owners.
 - BUG-289: the e-scooter from its dock was held at the Workshop's corner (20.9, -7.1) in 6 of 10 different rides: the straight line of its way passed the corner by 6 cm. Cured (js/driving.js drvFindPathSteps `air`, only machines under 4 u long: 0.3 u of air round the body, else 0.15, else as before): 10 rides out and 10 home, no stop. SEED changes nothing in scene.cjs: vary the places, and keep its battery at 100 (two rides there and back empty it, then it stays at the dock).
 - An empty body (measured before anything was drawn) is measured again (vsBoxes): from Solid LA and farm #5, the grain truck.
 - E on trial 83 joined and these two: 44 of 54, none lost.
-- Next: BUG-277, that backing, then B: BUG-266, 267, 263, then fix/driving-next3.
+- BUG-292: 0.7 u beside its place the pickup planned loops round to it for up to 40 s. Cured (js/driving.js drvStep, drvBeside: slower than 0.5 u/s, within 1.2 u, no heading asked, wheeled: near enough). v5a 92 s > 52 s; 13 parts played, all others the same ends and seconds.
+- NEXT for Driving #32: BUG-277 (kerb corner; main too), 287 (backs 4 u behind the grader before it goes round; the mixer over the grass), 288, 263, 290, then 266, 267, then fix/driving-next3. Vehicle looks #5 (fix/vehicle-looks, .claude/handoffs/fix-vehicle-looks/outlines-sheet-3.txt) made outlines wider, mirrors up to 33 cm: play E again when that branch is joined.
+- How it was compared: main's sites and mine side by side with `git worktree`, `npm run build:site` in each, _site copied away; tab by comparing the logs' ends (solid-check.cjs --compare a.json b.json). E in full takes 6 to 8 min with JOBS=4 and is the same every time.
 # Handoff: Driving #30 (2026-12-23), branch fix/solid-vehicles, code head 0e951b00. READY but for the frame-time verdict (below)
 Holds trial/seventyeighth and all of #29's work. No AI lines, no force-push, only this branch. Main compared with: 54cfb98c.
 ## State

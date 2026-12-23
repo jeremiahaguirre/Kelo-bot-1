@@ -74,6 +74,18 @@ describe('Pallets upstairs in the Workshop (BUG-159)', () => {
     assert.deepEqual(r, ['move', 'up machine parts 2']);
   });
 
+  it('facing away from the way home it still gets a road route, not a spot to turn at; he faces as before after it', () => {
+    const r = J(`(() => {
+      const find = drvFindPath, out = [], v = { id: 'x' }, to = { x: 33, z: -6 };
+      const ask = open => { drvFindPath = (a, b) => { const ok = open(state.botRotY); drvLastRoute = { turnSpot: !ok }; if (!ok) drvState.turnSpot = { x: 65, z: 4 }; return ok ? [a, b] : [{ x: 65, z: 4 }]; };
+        state.botRotY = 3; drvState.turnSpot = null; state.riding = null; const p = flRoadRoute(v, { x: 59, z: 4 }, to); out.push([p && p.length, state.botRotY, drvState.turnSpot, state.riding]); };
+      ask(() => true); ask(ry => Math.abs(ry - Math.PI) < 0.01); ask(() => false);
+      drvFindPath = () => { state.botRotY = 9; throw new Error('x'); }; state.botRotY = 3; out.push([flRoadRoute(v, to, to), state.botRotY, drvState.turnSpot, state.riding]);
+      drvFindPath = find; drvLastRoute = null; return out;
+    })()`);
+    assert.deepEqual(r, [[2, 3, null, null], [2, 3, null, null], [null, 3, null, null], [null, 3, null, null]]);
+  });
+
   it('the way the planner gives begins at its first bend: the truck goes by that one too, not across the corner behind it', () => {
     const r = J(`(() => {
       const S = WORKSHOP_SITE, find = flRoadRoute, W = q => ({ x: S.x + flAxle(q).x, z: S.z + flAxle(q).z }), a = flSnap({ x: 6, z: 11.7 }, Math.PI), b = flSnap({ x: -20, z: 1 }, Math.PI / 2);

@@ -70,7 +70,7 @@ function annealerModel() {
       mmRBox(lid, 1.6, 0.36, 0.9, 'offWhite', 0, 0, 0.45, { r: 0.02 });
       mmHandle(lid, 0.5, 0, 0.06, 0.9, { axis: 'x' });
       [-0.5, 0.5].forEach(x => mmCyl(g, 0.025, 0.1, 'steel', x, 0.9, -0.45, { axis: 'x' }));
-      mmRBox(g, 0.3, 0.2, 0.05, 'plasticDark', 0.55, 0.5, 0.46, { r: 0.012 });
+      mmRBox(g, 0.3, 0.2, 0.05, 'plasticDark', 0.55, 0.5, 0.45, { r: 0.012 });
       const temp = mmLabel(g, 'ANNEAL 900 F', 0.26, 0.08, 0.55, 0.64, 0.479, { bg: '#020617', fg: '#f87171' });
       mmButtons(g, 3, 0.55, 0.55, 0.485, { gap: 0.05 });
       mmVents(g, 0.5, 0.15, -0.4, 0.45, 0.451, { n: 4 });

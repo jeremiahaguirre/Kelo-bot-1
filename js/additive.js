@@ -367,8 +367,8 @@ function postStop(key, title, ms, anim, opts = {}) {
           const free = oven && oven.temp ? wshHands(() => ({ l: null, r: oven.temp.getWorldPosition(P) })) : ports ? wshHands(() => wshPair(wshWorld(m, ports[0][0] + Math.sin(tt * 2.1) * 0.015, ports[0][1], ports[0][2] - 0.02 - Math.abs(Math.sin(tt * 1.3)) * 0.02), wshWorld(m, ports[1][0] + Math.cos(tt * 1.7) * 0.015, ports[1][1], ports[1][2] - 0.02 - Math.abs(Math.cos(tt * 1.1)) * 0.02)))
             : part ? wshHands(() => { part.updateMatrixWorld(true); const c = new THREE.Box3().setFromObject(part).getCenter(P); const y = typeof keloGroup !== 'undefined' && keloGroup ? keloGroup.rotation.y : Math.PI, ax = Math.cos(y) * 0.06, az = -Math.sin(y) * 0.06; return { l: c.clone().add(new THREE.Vector3(-ax, 0.02, -az)), r: c.clone().add(new THREE.Vector3(ax, 0.02, az)) }; }) : () => {};
           const offFoot = u.pedal ? wshFootOn(u.pedal) : () => {};   // (the jet runs while his foot is on its switch)
-          const cake = part && opts.decake ? part.getObjectByName('amCake') : null;
-          try { await machineStep(ctx, title, ms, (k, t) => { tt = t; if (anim) anim(u, k, t, part); if (cake) { cake.visible = k < 0.95; cake.scale.set(1 - k * 0.5, Math.max(0.01, 1 - k), 1 - k * 0.5); } }, opts.speech); } finally { free(); offFoot(); if (u.pedal) u.pedal.rotation.x = 0; }
+          const cake = part && opts.decake ? part.getObjectByName('amCake') : null, full = cake && cake.scale.clone();
+          try { await machineStep(ctx, title, ms, (k, t) => { tt = t; if (anim) anim(u, k, t, part); if (cake) { cake.visible = k < 0.95; cake.scale.copy(full).multiply(P.set(1 - k * 0.5, Math.max(0.01, 1 - k), 1 - k * 0.5)); } }, opts.speech); } finally { free(); offFoot(); if (u.pedal) u.pedal.rotation.x = 0; }
           if (cake && cake.parent) cake.parent.remove(cake);
           if (wshLeaving()) { await nitrileDone(ctx); return true; }   // (it runs by itself with the part inside: he comes back for it)
           // (cut off its build plate: the plate stays in the station, the part comes out alone)
@@ -1411,7 +1411,7 @@ const DESK = { x: 3.2, z0: -1.55, z1: 4.4, d: 0.992, top: 1.28, work: 3.62 };
 const DESK_ROW = [[-1.11, 0.76, 0.72], [-0.305, 0.63, 0.63], [0.44, 0.64, 0.63], [1.185, 0.64, 0.63], [1.86, 0.49, 0.52], [2.475, 0.52, 0.54]];
 const DESK_WORK = [0, DESK.top, 0.1];   // (where the print lies, in the bench's space: +z its front)
 // (he stands close to the bench's front edge, 0.26 units off it; closer stands inside the walk circles round it, tests/workshop-access.test.js)
-const DESK_STAND = DESK.d / 2 + 0.26;
+const DESK_STAND = DESK.d / 2 + 0.34;   // (at 0.26 his chest was up to 5 cm in the DLP printer as he filled its tank)
 // (each to the bench's front edge, where he reaches it)
 function deskSpot(i) { return { x: DESK.x - DESK.d / 2 + 0.02 + DESK_ROW[i][2] / 2, z: DESK_ROW[i][0] }; }
 // (a machine on it, in its own metres)
@@ -1524,7 +1524,7 @@ function resinPlan(def, job, prefix, products, label) {
               // the cover up, his hands at the tank while he fills it, the cover shut again
               const inner = ctx.model.userData.inner;
               await amCover(ctx, inner, true);
-              const free = wshHands(() => ({ l: wshWorld(inner, -0.11, 0.24, 0.1), r: wshWorld(inner, 0.11, 0.24, 0.1) }));
+              const free = wshHands(() => ({ l: wshWorld(inner, -0.11, 0.24, 0.14), r: wshWorld(inner, 0.11, 0.24, 0.14) }));
               try { await machineStep(ctx, 'Shaking the resin, filling the tank', 2000, () => {}, 'Shake the resin well, fill the tank to the line.'); } finally { free(); }
               await amCover(ctx, inner, false);
               useWorkshopSupply('resin', 1, `${label} print`);
@@ -2134,10 +2134,10 @@ registerWorkshopMachine({
               ctx.say('Setting the block down on the bench');
               await wshPut(piece);
             }
-            const cake = piece && piece.getObjectByName('amCake'), C = new THREE.Vector3();
+            const cake = piece && piece.getObjectByName('amCake'), C = new THREE.Vector3(), full = cake && cake.scale.clone();   // (its own size: set to 1 it was a metre of paper)
             const free = piece ? wshHands(() => { const c = new THREE.Box3().setFromObject(piece).getCenter(C); return { l: c.clone().add(new THREE.Vector3(-0.08, 0.03, 0)), r: c.clone().add(new THREE.Vector3(0.08, 0.03, 0)) }; }, false) : () => {};
             try {
-              await machineStep(ctx, 'Decubing: breaking away the waste cubes', 3000, k => { if (cake) { cake.visible = k < 0.95; cake.scale.set(1 - k * 0.4, Math.max(0.01, 1 - k), 1 - k * 0.4); } }, 'Snap, snap... the part is in here somewhere.');
+              await machineStep(ctx, 'Decubing: breaking away the waste cubes', 3000, k => { if (cake) { cake.visible = k < 0.95; cake.scale.copy(full).multiply(C.set(1 - k * 0.4, Math.max(0.01, 1 - k), 1 - k * 0.4)); } }, 'Snap, snap... the part is in here somewhere.');
             } finally { free(); }
             if (cake && cake.parent) cake.parent.remove(cake);
             if (piece) piece.userData.amPart = false;   // (finished: not the next job's print)

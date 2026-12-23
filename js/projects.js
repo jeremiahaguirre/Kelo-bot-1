@@ -1966,7 +1966,7 @@ async function megaForkPallet(p, fl, plain, work, words) {
       if (!to) return false;
       megaPalletMoving = true;
       const on = () => m.userData.load.children.includes(pal), down = async () => { await megaPalletDown(fl, pal); megaSetDown.push(pal); };
-      const back = async d => { const g = flFwd(m.rotation.y); state.ridingSpeed = 0.5; const level = flFollow(fl, pal); try { await tripReverse(fl, { x: state.botPos.x - g.x * d, z: state.botPos.z - g.z * d }, 1.2); } finally { level(); } };
+      const back = async d => { const g = flFwd(m.rotation.y); state.ridingSpeed = 0.5; const level = flFollow(fl, pal); try { await tripReverse(fl, { x: state.botPos.x - g.x * d, z: state.botPos.z - g.z * d }, 1.2, [pal]); } finally { level(); } };
       try {
         const line = { x: pick.x - f.x * FL_PAD_LINE_UP, z: pick.z - f.z * FL_PAD_LINE_UP };
         if ((await driveVehicle(fl, line, 'Driving the forklift to the pallet by the lane', { rotY: MEGA_PALLET.ry, stayIn: true })) === false || p.status !== 'gathering') return false;

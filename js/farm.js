@@ -1081,7 +1081,10 @@ async function farmApproachStrip(v, a, dir) {
       const round = me && (traj === false || Math.hypot(a.x - state.botPos.x, a.z - state.botPos.z) < 60) && farmRoundPath(me, a, dir);
       if (round && (await follow(round))) return true;
       // From elsewhere: to a point short of the strip, where there is one with a clear way on to it, then lined up
-      const lead = !me ? null : [16, 11].map(d => ({ x: a.x - dir * d, z: a.z })).find(q => farmInSite(q.x - dir * me.len, q.z) && segmentClear(q.x, q.z, a.x, a.z, a));
+      // (with room to turn there: 2.6 u from the dryer's propane tank the tractor with the plough stood nose to it and got away no more,
+      // 'a clear approach to the field' at every first try on the middle field, 2026-12-23)
+      const leads = !me ? [] : [16, 11].map(d => ({ x: a.x - dir * d, z: a.z })).filter(q => farmInSite(q.x - dir * me.len, q.z) && segmentClear(q.x, q.z, a.x, a.z, a));
+      const lead = leads.find(q => farmTurnRoom(q, me.turnR)) || null, tight = leads.length > 0 && !lead;
       const lineUp = async () => {
         const now = riding(); let line = now && farmLineUpPath(now, a, dir);
         // (it stood across the end of the strip, 4 m from the fence, and set off on it like that: 'a clear run across the field', over and
@@ -1104,9 +1107,10 @@ async function farmApproachStrip(v, a, dir) {
         }
         return false;
       };
-      const across = traj === false || Boolean(round) || (state.botPos.x - a.x) * dir > 40;
+      const across = tight || traj === false || Boolean(round) || (state.botPos.x - a.x) * dir > 40;
       return across ? (await inside()) || outside() : (await outside()) || inside();
     }
+function farmTurnRoom(q, R) { return !worldObstacles.some(o => obstacleProbe(o, q.x, q.z).d < R); }
 const FARM_APPROACH_FROM = [[30, 0], [30, 14], [24, -14], [40, 22], [40, -22]];   // (units: on along the strip, and beside it)
 // Where a strip starts: so far in that what hangs behind the machine has room between the crop and the pens, the milk house or the fence.
 // (At the field's very edge the plough and the drill stood in the milk house, and no way there was clear.) At most 24 u: the sprayer is 16 m long

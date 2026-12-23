@@ -4,6 +4,7 @@
 //   smClock(v, pose, skip)      vsClock that leaves out what belongs to the move (the one who pushes it, the truck it is rolled up to)
 //   smPlay(v, ms, pose, each)   a short move as a tween on that clock
 //   smGate(v)                   the same as a gate for a drive along points (js/workshopbuilding.js wsDoorGatedAnimate)
+//   smAhead(v, g)              a thing it pushes over or shoves before it (a tree): how far that has to be ahead so that it never is in it
 //   smLetGo(x, z, r)            the squares round there made anew at once: a thing there has just been taken in hand
 // What stands there for good is seen before the move begins, so it takes another way or says so; what moves is waited for.
 // A pose is { x, z, rotY }, rotY as the model's rotation.y.
@@ -86,6 +87,36 @@ function smGate(v, skip) {
 function smBoth(a, b) {
       if (!a || !b) return a || b;
       return { before() { a.before(); b.before(); }, blocked() { return a.blocked() || b.blocked(); } };
+    }
+// g is pushed by v: () at each step, once g has been turned and set down, how much further along (fx, fz) it has to be so that no part of it
+// is in v's body as that stands now. g is looked at by points along its faces' edges, below the height of v and as it stood at the start
+function smAhead(v, g) {
+      const m = smReady(v) && vsMeshOf(v.id);
+      if (!m || !g || !g.isObject3D || typeof vsBoxes !== 'function') return null;
+      const boxes = vsBoxes(v.id, m).out.map(b => ({ x: b.x, z: b.z, ex: Math.abs(b.ux) * b.hl + Math.abs(b.uz) * b.hw, ez: Math.abs(b.uz) * b.hl + Math.abs(b.ux) * b.hw, y0: b.y0, y1: b.y1 }));
+      const top = Math.max(...boxes.map(b => b.y1)) + 2, seen = new Set(), pts = [], p = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], inv = new THREE.Matrix4(), rel = new THREE.Matrix4(), q = new THREE.Vector3();
+      g.updateMatrixWorld(true); inv.copy(g.matrixWorld).invert();
+      const size = g.getWorldScale(new THREE.Vector3()).y || 1;
+      g.traverse(o => {
+        const P = o.isMesh && !o.isInstancedMesh && o.visible && o.geometry && o.geometry.attributes.position; if (!P) return;
+        const I = o.geometry.index, n = I ? I.count : P.count; rel.multiplyMatrices(inv, o.matrixWorld);
+        for (let i = 0; i + 2 < n; i += 3) {
+          for (let k = 0; k < 3; k++) p[k].fromBufferAttribute(P, I ? I.getX(i + k) : i + k).applyMatrix4(rel);
+          if (Math.min(p[0].y, p[1].y, p[2].y) * size > top) continue;
+          for (let k = 0; k < 3; k++) { const a = p[k], b = p[(k + 1) % 3], N = Math.max(1, Math.ceil(a.distanceTo(b) * size / 0.2)); for (let j = 0; j < N; j++) { q.lerpVectors(a, b, j / N); if (q.y * size > top) continue; const key = Math.round(q.x * size / 0.1) + ',' + Math.round(q.y * size / 0.1) + ',' + Math.round(q.z * size / 0.1); if (!seen.has(key)) { seen.add(key); pts.push(q.clone()); } } }
+        }
+      });
+      return (at, fx, fz) => {
+        g.updateMatrixWorld(true);
+        let need = 0;
+        for (const s of pts) {
+          q.copy(s).applyMatrix4(g.matrixWorld);
+          const dx = q.x - at.x, dz = q.z - at.z, l = dx * fx + dz * fz, w = -dx * fz + dz * fx, y = q.y - m.position.y;
+          if (l < 0) continue;
+          for (const b of boxes) if (y > b.y0 && y < b.y1 && Math.abs(w - b.z) < b.ez && l > b.x && b.x + b.ex + 0.05 - l > need) need = b.x + b.ex + 0.05 - l;
+        }
+        return need;
+      };
     }
 function smLetGo(x, z, r) {
       if (typeof vsReady !== 'function' || !vsReady()) return;

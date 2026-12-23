@@ -12,12 +12,13 @@ const play = async ({ step, arg, wait, free }) => {
   if (arg.job === 'trees') {
     const d = await REG(arg.fleet[0]), b = parkBody(d, vehicleMeshes[d.id]), back = b.len / 2 + b.cx + 0.9;
     const list = valleyTrees.filter(t => !t.removed && !t.hosting && Math.abs(getIslandGroundHeight(t.x - 8, t.z) - getIslandGroundHeight(t.x + 3, t.z)) < 1.5).map(t => ({ t, n: valleyTrees.filter(o => o !== t && !o.removed && Math.hypot(o.x - t.x, o.z - t.z) < 9).length })).sort((p, q) => q.n - p.n);
-    // (from a side where the dozer itself stands clear of the other trees)
-    const clear = (t, x, z) => valleyTrees.every(o => o === t || o.removed || Math.hypot(o.x - x, o.z - z) > 6);
+    // (from a side where the dozer itself stands clear of the other trees and of all else (it was set down on a parked trolley),
+    // and on dry, level land, where it could have driven to)
+    const clear = (t, x, z) => [[0, 0], [4, 0], [-4, 0], [0, 4], [0, -4]].every(([p, q]) => getIslandGroundHeight(x + p, z + q) > WATER_LEVEL + 0.1 && Math.abs(getIslandGroundHeight(x + p, z + q) - getIslandGroundHeight(t.x, t.z)) < 1) && worldObstacles.every(o => o === t.obstacle || obstacleProbe(o, x, z).d > 3.6) && valleyTrees.every(o => o === t || o.removed || Math.hypot(o.x - x, o.z - z) > 6);
     let n = 0;
-    for (const { t, n: near } of list) { if (n >= 5) break; if (t.removed) continue; const a = [0, 1, 2, 3, 4, 5, 6, 7].map(k => k * Math.PI / 4).find(q => clear(t, t.x - Math.cos(q) * back, t.z - Math.sin(q) * back)); if (a === undefined) continue; n++;
+    for (const { t, n: near } of list) { if (n >= 5) break; if (t.removed) continue; const a = [0, 1, 2, 3, 4, 5, 6, 7].map(k => k * Math.PI / 4).find(q => clear(t, t.x - Math.cos(q) * back, t.z - Math.sin(q) * back)); if (a === undefined) continue; n++; if (arg.only !== undefined && arg.only !== n) continue;
       const dx = Math.cos(a), dz = Math.sin(a); put(d, t.x - dx * back, t.z - dz * back, Math.atan2(-dz, dx) + 0.1); at(d); await wait(1500);
-      await step(`tree at ${t.x.toFixed(0)}, ${t.z.toFixed(0)}, ${near} close by`, async () => { let why = ''; const dn = drvNote; drvNote = function (w, e) { if (w === 'tree-held') why = JSON.stringify(e); return dn.apply(this, arguments); }; const r = await blastFellTree(t, d, dx, dz, dz, -dx, 3); if (r !== 'held') removeValleyTree(t.id, t.x, t.z); drvNote = dn; return `${r} ${pose(d)} ${why}`; }, 120000); }
+      await step(`tree at ${t.x.toFixed(0)}, ${t.z.toFixed(0)}, ${near} close by`, async () => { let why = ''; const dn = drvNote; drvNote = function (w, e) { if (w === 'tree-held') why = JSON.stringify(e); return dn.apply(this, arguments); }; const r = await blastFellTree(t, d, dx, dz, dz, -dx, 3); if (r !== 'held') removeValleyTree(t.id, t.x, t.z); drvNote = dn; if (r === false) { const q = boardingSpot(d), k = state.botPos; why = `he at ${k.x.toFixed(2)}, ${k.z.toFixed(2)}, the cab's side ${q.x.toFixed(2)}, ${q.z.toFixed(2)}${boardingSpotInside(q) ? ' (inside something)' : ''}`; } return `${r === undefined ? 'pushed over' : r} ${pose(d)} ${why}`; }, 120000); }
   }
   if (arg.job === 'plane') {
     const v = await REG(arg.fleet[0]), a = { x: 28, z: 14 };
@@ -33,4 +34,6 @@ const play = async ({ step, arg, wait, free }) => {
       await step('tied up' + (other ? ', another boat in its berth' : ''), async () => { await boatTieUp(v, bay); return pose(v) + ' berth ' + pose(bay); }, 120000); }
   }
 };
-module.exports = { m1: { play, arg: { job: 'trees', fleet: ['A crawler bulldozer with a six-way blade'] }, extra: true, max: 900 }, m2: { play, arg: { job: 'plane', fleet: ['An ultralight airplane'] }, extra: true, max: 900 }, m3: { play, arg: { job: 'boat', fleet: ['A rowboat', 'A canoe'] }, extra: true, max: 900 } };
+// (m1: five trees one after the other; m11 to m15 each alone, to run side by side)
+const TREES = Object.fromEntries([1, 2, 3, 4, 5].map(only => ['m1' + only, { play, arg: { job: 'trees', only, fleet: ['A crawler bulldozer with a six-way blade'] }, extra: true, max: 300 }]));
+module.exports = { ...TREES, m1: { play, arg: { job: 'trees', fleet: ['A crawler bulldozer with a six-way blade'] }, extra: true, max: 900 }, m2: { play, arg: { job: 'plane', fleet: ['An ultralight airplane'] }, extra: true, max: 900 }, m3: { play, arg: { job: 'boat', fleet: ['A rowboat', 'A canoe'] }, extra: true, max: 900 } };

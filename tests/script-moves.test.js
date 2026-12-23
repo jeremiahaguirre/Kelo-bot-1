@@ -58,3 +58,21 @@ it('the gate for a drive along points: shut at another vehicle, open away from i
   w.t += 16000; assert.equal(go(1.5), true); assert.equal(g.over(), true);
   assert.equal(go(0), false); assert.equal(g.over(), false);
 });
+
+it('a tree it pushes over goes over about its foot and on before the blade, never into the dozer', () => {
+  const w = world(), v = w.car('a', 0, 0), tree = new THREE.Group();
+  w.vehicleMeshes.a.children[0].position.y = 1;   // (a blade down to the ground)
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.4, 10, 8)); trunk.position.y = 5; tree.add(trunk); tree.position.set(4.6, 0, 0); tree.rotation.y = 1;
+  new THREE.Scene().add(tree);
+  const ahead = w.ask('smAhead(v, tree)', { v, tree }), q0 = tree.quaternion.clone(), axis = new THREE.Vector3(0, 0, -1), box = new THREE.Box3();
+  assert.equal(ahead({ x: 0, z: 0 }, 1, 0), 0, 'not touched yet');
+  let on = 0;
+  for (let k = 0; k <= 1.0001; k += 0.02) {
+    const far = k * 1.9;
+    tree.quaternion.setFromAxisAngle(axis, k * Math.PI / 2).multiply(q0); tree.position.x = 4.6 + on;
+    const more = ahead({ x: far, z: 0 }, 1, 0); assert.ok(more < 0.35, `no jump: ${more} at ${k}`); on += more; tree.position.x += more;
+    assert.ok(ahead({ x: far, z: 0 }, 1, 0) < 1e-6);
+  }
+  tree.updateMatrixWorld(true); box.setFromObject(tree);
+  assert.ok(on > 0.5, `shoved on by ${on}`); assert.ok(box.min.x > 1.9 + 3.5, `its foot ahead of the blade: ${box.min.x}`);
+});

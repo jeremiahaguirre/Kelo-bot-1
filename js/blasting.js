@@ -435,19 +435,41 @@ async function blastByHand(tr) {
 // He climbs out again beside the cab.
 async function blastFellTree(tr, dozer, dx, dz, sx = 0, sz = 0, off = 0) {
       const g = tr.group, m = vehicleMeshes[dozer.id];
-      const x0 = dozer.x, z0 = dozer.z, push = 0.7, shove = 1.2;
+      const x0 = dozer.x, z0 = dozer.z, push = 0.7;
       const inCab = !state.riding;
       // (into the cab from beside it only: he walks up first, or the tree waits)
       if (inCab && typeof keloWalkUpTo === 'function' && !(await keloWalkUpTo(dozer))) return keloCantReach(dozer);
       // it turns on its tracks to face the trunk first (the model's nose is +x: rotation.y = atan2(-dz, dx))
-      const rFrom = Number.isFinite(dozer.rotY) ? dozer.rotY : 0, rTo = Math.atan2(-dz, dx);
-      const rTurn = ((rTo - rFrom + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
-      // (js/scriptmoves.js: the tree is what it pushes, everything else is in its way. Held by what stands there before it has touched
-      // the trunk, he gets down again and takes the axe to it)
+      const rFrom = Number.isFinite(dozer.rotY) ? dozer.rotY : 0;
+      let rTurn = 0, shove = 1.2;
+      const aim = t => { const c = Math.cos(t), s = Math.sin(t); [dx, dz] = [line[0] * c - line[1] * s, line[0] * s + line[1] * c]; rTurn = ((Math.atan2(-dz, dx) - rFrom + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI; };
+      const line = [dx, dz];
+      aim(0);
+      // (js/scriptmoves.js: the tree is what it pushes, everything else is in its way. With another trunk close beside, the blade takes the tree
+      // a little off its middle, or shoves it less far. No room at all: he gets down again)
       const pose = (k, p) => ({ x: x0 + dx * p, z: z0 + dz * p, rotY: rFrom + rTurn * Math.min(1, k * 3) });
       if (g && typeof smLetGo === 'function') { g.userData.vsVehicle = true; smLetGo(tr.x, tr.z, 3); }
-      const held = typeof smFree === 'function' ? smFree(dozer, [pose(1, 0), pose(1, push + shove)], ['kelo']) : null;
-      if (held) { drvNote('tree-held', { tree: [+tr.x.toFixed(1), +tr.z.toFixed(1)], by: held.name, at: held.at && held.at.map(n => +n.toFixed(1)), deep: +held.depth.toFixed(2) }); if (g) { delete g.userData.vsVehicle; smLetGo(tr.x, tr.z, 3); } return 'held'; }
+      if (typeof smFree === 'function') {
+        let held = null;
+        search: for (shove of [1.2, 0.6, 0.1]) for (const t of [0, 0.06, -0.06, 0.12, -0.12, 0.18, -0.18, 0.24, -0.24]) {
+          aim(t);
+          const hit = smFree(dozer, [pose(1, 0), pose(1, push + shove)], ['kelo']);
+          held = held || hit;
+          if (!hit) { held = null; break search; }
+        }
+        if (held) { drvNote('tree-held', { tree: [+tr.x.toFixed(1), +tr.z.toFixed(1)], by: held.name, at: held.at && held.at.map(n => +n.toFixed(1)), deep: +held.depth.toFixed(2) }); if (g) { delete g.userData.vsVehicle; smLetGo(tr.x, tr.z, 3); } return 'held'; }
+      }
+      // (the tree goes over about its foot and is pushed on by the blade: never a part of it in the dozer)
+      const ahead = typeof smAhead === 'function' ? smAhead(dozer, g) : null, q0 = g && g.quaternion ? g.quaternion.clone() : null, p0 = g && g.position ? g.position.clone() : null;
+      const over = q0 ? new THREE.Quaternion() : null, axis = q0 ? new THREE.Vector3(dz, 0, -dx) : null;
+      let on = 0;
+      const fell = (a, side, down) => {
+        if (!g || !p0) return;
+        if (q0) g.quaternion.copy(over.setFromAxisAngle(axis, a)).multiply(q0);
+        g.position.set(p0.x + dx * on + sx * side, p0.y - down, p0.z + dz * on + sz * side);
+        const more = ahead ? ahead({ x: x0 + dx * far, z: z0 + dz * far }, dx, dz) : 0;
+        if (more > 0) { on += more; g.position.x += dx * more; g.position.z += dz * more; }
+      };
       let gone = 0, far = 0;   // gone: it has turned to the trunk; far: how far it has pushed
       // the script's clock waits for what is in the way; one that never goes leaves the dozer where it is, the tree falls all the same
       const drive = async (ms, p, fn) => {
@@ -480,16 +502,15 @@ async function blastFellTree(tr, dozer, dx, dz, sx = 0, sz = 0, off = 0) {
           const a = Math.max(0, (k - 0.33) / 0.67) ** 2 * Math.PI / 2;
           face(own); gone = 0;
           at(x0 + dx * lean(own), z0 + dz * lean(own)); far = lean(own);
-          if (g) { g.rotation.z = -a * dx; g.rotation.x = a * dz; }
+          fell(a, 0, 0);
         });
         state.speechBubble = 'Timber! Blade down, roots out, and off to the side with it.';
-        const gx = g && g.position ? g.position.x : 0, gz = g && g.position ? g.position.z : 0, gy = g && g.position ? g.position.y : 0;
         const ease = k => k * k * (3 - 2 * k);
         gone = 1;
         await drive(1500, k => (free ? push + shove * ease(k) : far), (k, own) => {
           const e = ease(k);
           if (free) { far = push + shove * ease(own); at(x0 + dx * far, z0 + dz * far); }
-          if (g && g.position) { g.position.x = gx + sx * off * e; g.position.z = gz + sz * off * e; g.position.y = gy - 1.5 * Math.max(0, k - 0.5) * 2; }
+          fell(Math.PI / 2, off * e, 1.5 * Math.max(0, k - 0.5) * 2);
         });
         await new Promise(r => setTimeout(r, 400));
       } finally {

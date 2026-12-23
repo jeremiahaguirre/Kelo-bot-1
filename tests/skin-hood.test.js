@@ -18,6 +18,11 @@ describe('the welding hood on his skins', () => {
     const roof = (id, h) => { const F = G.figure(id); G.ctx.__R = F.R; F.R.hat = 1; F.group.updateMatrixWorld(true); G.ctx.__h = h; G.run(`skinRoofOver = () => __h; skinUnderRoof(KELO_SKIN_BY_ID['${id}'], __R)`); const gone = under[id].filter(n => !F.R.parts[n].visible); G.run(`__h = 9; skinUnderRoof(KELO_SKIN_BY_ID['${id}'], __R)`); assert.ok(under[id].every(n => F.R.parts[n].visible), id); return gone; };
     assert.deepEqual(roof('ember', 0.77), ['horns']); assert.deepEqual(roof('ember', 1.35), []); assert.deepEqual(roof('ember', 9), []); assert.deepEqual(roof('nebula_violet', 0.77), ['hat']);
   });
+  it('a tall head sinks a little under a low roof, the same however often he changes his skin there, and is up again outside', () => {
+    G.run('globalThis.__low = 0.65; skinRoofOver = () => __low'); const A = G.figure('marshmallow'), y0 = A.R.head.position.y; G.ctx.__R = A.R; const ride = id => { A.R.hat = 1; delete A.R.roofed; G.run(`__R.group && __R.group.updateMatrixWorld(true); for (let i = 0; i < 120; i++) skinUnderRoof(KELO_SKIN_BY_ID['${id}'], __R)`); return A.R.head.position.y; };
+    A.R.group = A.R.group || A.group; const once = ride('marshmallow'); assert.ok(y0 - once > 0.03 && y0 - once < 0.065, `${y0} to ${once}`); for (let i = 0; i < 4; i++) assert.ok(Math.abs(ride('marshmallow') - once) < 1e-3);
+    G.run('__low = 9; for (let i = 0; i < 240; i++) skinUnderRoof(KELO_SKIN_BY_ID.marshmallow, __R)'); assert.ok(Math.abs(A.R.head.position.y - y0) < 2e-3); assert.ok(Math.abs(A.R.head.scale.y - 1) < 2e-3);
+  });
   it('the new hood is sized where it hangs too, and its knobs sit at his ears; the old one is scaled whole', () => {
     G.ctx.__R = G.figure('copper_foundry').R; G.run('globalThis.__hood = new THREE.Group(); weldRig = { hood: __hood, parts: {} }; skinHeadwear(KELO_SKIN_BY_ID.kitbot, __R)');
     assert.deepEqual(J('__hood.scale.toArray()'), J('KELO_SKIN_BY_ID.kitbot.hood'));

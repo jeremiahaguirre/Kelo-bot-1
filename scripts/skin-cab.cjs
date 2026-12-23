@@ -8,7 +8,7 @@ const path = require('path'), fs = require('fs'); const { serve, boot } = requir
     if (!ids.length) ids = KELO_SKINS.map(s => s.id); const cv = document.createElement('canvas'); cv.width = S * ids.length; cv.height = S * cars.length; const g = cv.getContext('2d');
     for (const [row, name] of cars.entries()) {
       const v = state.vehicles.find(q => q.name === name) || registerVehicle(name); for (let i = 0; i < 200 && !(vehicleMeshes[v.id] && keloCabOf(vehicleMeshes[v.id])); i++) await wait(100); const m = vehicleMeshes[v.id];
-      Object.assign(state.botPos, { x: v.x, z: v.z }); state.targetPos = { x: v.x, z: v.z }; state.isBusy = true; state.riding = v.id; state.ridingMode = 'land'; state.ridingSpeed = 1; await wait(6000);
+      Object.assign(state.botPos, { x: v.x, z: v.z }); state.targetPos = { x: v.x, z: v.z }; state.isBusy = true; state.riding = v.id; state.ridingMode = 'land'; state.ridingSpeed = 1; for (let i = 0; i < 100 && !(keloClip.cur && keloClip.cur.phase === 'loop'); i++) await wait(200); await wait(1500);
       for (const [col, id] of ids.entries()) {
         state.skins = { owned: [id], equipped: id, purchases: [] }; await keloWearSoon(id); for (let i = 0; i < 100 && keloSkinBuilt.skin !== id; i++) await wait(50); await wait(900);
         const R = keloSkinRig; keloGroup.updateMatrixWorld(true); m.updateMatrixWorld(true); const c = keloHead.getWorldPosition(new V()), ray = new THREE.Raycaster(c.clone().setY(c.y + 6), new V(0, -1, 0), 0, 6), hit = ray.intersectObject(m, true).find(h => { for (let p = h.object; p; p = p.parent) if (!p.visible || p === keloGroup) return false; return true; }), roof = hit ? hit.point.y : 99, p = new V(); let top = -99;

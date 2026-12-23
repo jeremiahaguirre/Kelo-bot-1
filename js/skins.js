@@ -309,19 +309,19 @@ function skinRoofOver() {
 function skinUnderRoof(skin, R, dt = 1 / 60) {
       const h = skinRoofOver(), low = h < 1.4, L = SKIN_UNDER_HOOD[skin.id] || [];
       if (low && !R.roofed && R.hat > 0.95) {
-        R.roofed = []; const inv = R.head.updateWorldMatrix(true, true) || new THREE.Matrix4().copy(R.head.matrixWorld).invert(), M = new THREE.Matrix4(), b = new THREE.Box3(); if (R.antenna && R.antenna.visible && R.S.antenna !== false) R.roofed.push(R.antenna);
-        for (const n of L) { const P = R.parts && R.parts[n]; if (!P || !P.visible) continue; let top = 0; P.traverse(o => { if (!o.isMesh) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); top = Math.max(top, b.copy(o.geometry.boundingBox).applyMatrix4(M.multiplyMatrices(inv, o.matrixWorld)).max.y); }); if (top * R.head.scale.y > h - 0.04) R.roofed.push(P); }
+        R.roofed = []; const inv = R.head.updateWorldMatrix(true, true) || new THREE.Matrix4().copy(R.head.matrixWorld).invert(), M = new THREE.Matrix4(), b = new THREE.Box3(); if (R.antenna && R.S.antenna !== false) R.roofed.push(R.antenna);
+        for (const n of L) { const P = R.parts && R.parts[n]; if (!P || !P.visible) continue; let top = 0; P.traverse(o => { if (!o.isMesh) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); top = Math.max(top, b.copy(o.geometry.boundingBox).applyMatrix4(M.multiplyMatrices(inv, o.matrixWorld)).max.y); }); if (top * (R.head.userData.tall || R.head.scale.y) > h - 0.04) R.roofed.push(P); }
         R.roofed.forEach(o => { o.visible = false; });
         // what is left of a tall head: how far it is still too high (effects and what he put on left out)
         let top = 0; const fx = new Set((skin.effects || []).map(n => R.parts && R.parts[n])), own = o => { for (let p = o; p && p !== R.head; p = p.parent) if (!p.visible || fx.has(p) || p.name === 'weldHood' || typeof laDressed !== 'undefined' && p === laDressed.group) return false; return true; };
         R.head.traverse(o => { if (!o.isMesh || !own(o)) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); top = Math.max(top, b.copy(o.geometry.boundingBox).applyMatrix4(M.multiplyMatrices(inv, o.matrixWorld)).max.y); });
-        R.over = Math.max(0, top * R.head.scale.y - (h - 0.03)); R.topY = top || 1;
+        R.over = Math.max(0, top * (R.head.userData.tall || R.head.scale.y) - (h - 0.03)); R.topY = top || 1;
       } else if (!low && R.roofed) { if (!R.hooded) R.roofed.forEach(o => { o.visible = true; }); R.roofed = null; }
       const to = R.roofed ? R.over : 0;
-      if (to || R.duck) { // his neck sinks into his collar, at most 4 cm, and the rest is a tenth off the height of his head at most
-        if (R.neckY === undefined) { R.neckY = R.head.position.y; R.tall = R.head.scale.y; R.duck = 0; }
-        R.duck += (to - R.duck) * Math.min(1, dt * 6); if (!to && R.duck < 1e-3) R.duck = 0;
-        const sink = Math.min(0.064, R.duck); R.head.position.y = R.neckY - sink; R.head.scale.y = R.tall * (1 - Math.min(0.1, (R.duck - sink) / R.topY));
+      const H = R.head, U = H.userData; if (to || U.duck) { // his neck sinks into his collar, at most 4 cm, and the rest is a tenth off the height of his head at most (kept with his head, which stays as he changes his skin)
+        if (U.neckY === undefined) { U.neckY = H.position.y; U.tall = H.scale.y; U.duck = 0; }
+        U.duck += (to - U.duck) * Math.min(1, dt * 6); if (!to && U.duck < 1e-3) U.duck = 0;
+        const sink = Math.min(0.064, U.duck); H.position.y = U.neckY - sink; H.scale.y = U.tall * (1 - Math.min(0.1, (U.duck - sink) / (R.topY || 1)));
       }
       return low;
     }

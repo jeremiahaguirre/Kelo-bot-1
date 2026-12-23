@@ -458,6 +458,12 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-361 (Driving #35, trial only) Farm cultivate, dig, plant, orchard spray gave up: the compact tractor parked inside Workshop North (cured, 5fdb545), then stopped at the farm's steep bank (cure written).
 - [ ] BUG-362 (Driving #35, live too) Quarry shift ends "machine out of reach": the low-loader stops short with the KX308.
 - [ ] BUG-363 (small, live too) The rowboat and canoe glide off the dock without a push from him; the farm lane: the grader has no room beside the truck (js/farm.js, Solid LA and farm #9); the snowmobile trip 186 s against 108 (Driving #35); chop a tree takes 1391 s of game time.
+- [ ] BUG-364 (Play check #5, played alone, live too) solarBringHome: "way blocked"; main stops at (19,1) after 25 s, the trial at (25,-7) after 32 s.
+- [ ] BUG-365 (Vehicle looks #8, Driving #36; BLOCKS part 1) The excavator's haul hangs on where it starts: js/lowloader.js plans through things that are drawn but in no list, a street lamp at (59.4,-41.4), trees at (-53.1,-106.6).
+- [ ] BUG-366 (Play check #5, live too) The footbridge can't be built: steel out, bolts fetched, then he stands 3 m short of the site (-131.4,-110) and gives up (js/projects.js megaWalkTo, or the steel in his way; not looked into). Play check #5 after part 1, then every big build to its end.
+- [ ] BUG-367 (Play check #5, live too) collectPrint gives false after 11 minutes of game time.
+- [ ] BUG-368 (Play check #5; BLOCKS part 1, main has it right) Winter: "cannot reach the shovel"; he stands at (-8.3,-10.1), drawn solid cells at (-8.4 to -8.6, -10.4 to -10.6).
+- [ ] BUG-369 (Machine looks #10, live too, cured on fix/machine-looks6) The LOM printer's paper block was drawn a metre wide while he broke it up, he stood in it; the annealer's and furnace's readings hung on two rods from the ceiling.
 - [ ] BUG-234 [seen, Skins B #1, on fix/skins and fix/skins-b only] skinlib bury() leaves a fully buried object in the file ("o.017"), and keloSkinPutOn then throws (js/kelo-model.js:348). Owner: Skins #5. CURED on fix/skins with a test (Skins #5).
 
 **On branches, not on main (fix before their merge)**

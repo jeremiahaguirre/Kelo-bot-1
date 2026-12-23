@@ -13,7 +13,9 @@ Owners: js/scriptmoves.js, js/roads.js, js/farmhaul.js ours. Others as in GEMINI
 One run a part, the same checker (merged one of fix/solid-vehicles bd39287d) on both, 2026-12-23: 25 parts (m11 to m15, m3, m4a to m4j, m5a, m5b, m6a, m6b, m7a, m7c, v6, v9, v10), 32 steps.
 - main eb2928ac: 30 of 32 done (its two rides home end beside the dock), vehicles 89.5 s in things in 54 events, he 31.2 s.
 - branch 57e0ebb8: 32 of 32 done, vehicles 0.5 s in 5 events (0.4 s of it the pickup in its own trailer's tongue in the hall, m4f, on main too), he 0.4 s.
-GATES
+- Gates on a clean checkout of e99eb663: 3443 of 3443 tests, 0 skipped; site and mobile bundles build; smoke 161 models, 0 page errors, 0 local 4xx; an old save of main loads, progress kept, 0 page errors. Seven parts run again on it (m11, m4c, m4g, m5a, m6a, m7a, m7c): all done, vehicles 0 s.
+- Frame, JS only, software machine, medians: balanced standing 14.6 ms (main 12.1), driving 14.1 (12.6); level with fix/solid-vehicles (14.3 standing against 13.6 here), so the cost is there before this branch. Low: level with fix/solid-vehicles, not compared with main. High not measured.
+- Pictures: rear door and sign, bay 3's door, the dock seen; the hall's whole front not seen (the picture script does not draw it, on main neither).
 ## Open
 - The 4WD tractor (7.15 u wide) fits no bay of the hall.
 - Farm, js/farmland.js (its machine's session is closed, told to the coordinator): on foot from town he can get caught in the fence line at the east gate, (320, -19), going for the latch at (318, -18); the west lane falls 10 u in the last 30 before its gate and bends 53 degrees at it, so the 22 u rig goes into slope and fence there (m7b, not in the numbers).

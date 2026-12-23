@@ -363,6 +363,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-266 (Driving #30) The 4WD tractor (7.15 u wide) fits no bay of the garage hall.
 - [ ] BUG-267 (Driving #30) The low-loader's telescope pull-out (js/lowloader.js) and the excavator's boom swing (js/earthworks.js excavatorCycle) do not ask the last check.
 - [ ] BUG-268 [Solid world #3, 2026-12-23, main not measured] walking on Workshop floor 1, a foot moves up to 35 cm in one frame (22 at a stop). Same file as BUG-256 (js/animations.js).
+- [ ] BUG-269 [Skins #9, 2026-12-23, on main too, Classic too] his body goes up to 4 cm aside as he shifts his weight, both legs stay: the hips part from the legs. (cured on fix/skins, tests/hips-carry.test.js; js/animations.js, js/kelo-cab.js; not on main yet)
 - [ ] BUG-234 [seen, Skins B #1, on fix/skins and fix/skins-b only] skinlib bury() leaves a fully buried object in the file ("o.017"), and keloSkinPutOn then throws (js/kelo-model.js:348). Owner: Skins #5. CURED on fix/skins with a test (Skins #5).
 
 **On branches, not on main (fix before their merge)**

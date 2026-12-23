@@ -371,7 +371,7 @@ function farmImplFrame(now) {
         (U.wheels || []).forEach(w => { w.rotation.z -= d / 0.56; });
         m.traverse(o => { if (o.userData.wheelRadius) o.rotation.z -= d / o.userData.wheelRadius; });
         (U.spinners || []).forEach(s => { s.rotation.y += (work ? 0.6 : 0) * s.userData.spinY; });
-        if (U.reel) U.reel.rotation.z -= work ? 0.08 : 0.01;
+        if (U.reel && (work || state.riding === vid)) U.reel.rotation.z -= work ? 0.08 : 0.01;   // (not with nobody in the cab: it came round into him as he walked by)
         if (U.fan) U.fan.rotation.y += work ? 0.5 : 0;
         if (U.booms) U.booms.forEach(b => { const want = work ? 0 : -b.userData.fold.side * Math.PI / 2 * 0.98; b.rotation.y += (want - b.rotation.y) * 0.04; });
         if (U.mist) U.mist.visible = work;
@@ -2156,14 +2156,16 @@ async function farmLandStep(key) {
           const v = gear[key === 'grade' && L.graded > 0.5 && gear[1] ? 1 : 0][1];
           const done = Math.floor(L[prop] * sweeps + 1e-6);
           farmSay(key === 'clear' ? 'Clearing the farm site' : 'Grading the farm site', key === 'clear' ? '🌲' : '🚜', key === 'clear'
-            ? 'Pushing over the pines and aspens with the dozer, bucking them with the saw, picking the glacier stones onto piles by the north fence.'
+            ? 'Pushing over the pines and aspens with the dozer, taking their limbs off with the saw, then pushing the logs and the glacier stones out past the east fence.'
             : `Cutting the knolls and filling the hollows to one level (${Math.round(farmSiteY() / FARM_U)} m above the valley's roads), the grader trimming behind.`);
           if (key === 'clear') farmFellStart(v);
           for (let i = done; i < sweeps; i++) {
             const z = S.maxZ - (i + 0.5) * D / sweeps;
             const a = { x: i % 2 ? S.maxX - 4 : S.minX + 4, z }, b = { x: i % 2 ? S.minX + 4 : S.maxX - 4, z };
-            if (k <= 1 || i % k === 0 || i === sweeps - 1) { if (!(await farmDrive(v, a)) || !(await farmDrive(v, b, 0.7))) return farmRouteWait('crossing the site'); }
-            await farmTimedWork(L, key + i, jobMinutesMs(key === 'clear' ? 12 : 8));
+            // (the fast mode of the tests skips strips)
+            if (key === 'clear') { if ((k <= 1 || i % k === 0 || i === sweeps - 1) && !(await farmClearStrip(v, i, jobMinutesMs(5)))) return farmRouteWait('crossing the site'); }
+            else if (k <= 1 || i % k === 0 || i === sweeps - 1) { if (!(await farmDrive(v, a)) || !(await farmDrive(v, b, 0.7))) return farmRouteWait('crossing the site'); }
+            if (key !== 'clear') await farmTimedWork(L, key + i, jobMinutesMs(8));
             L[prop] = Math.min(1, (i + 1) / sweeps);
             farmBurnLitres(v, 30 * 0.6);
             if (key === 'clear') { L.stones = L[prop]; farmRefreshWild(); }
@@ -2171,7 +2173,7 @@ async function farmLandStep(key) {
           }
           await farmPark(v);
           farmDiary(key === 'clear' ? 'Cleared the farm site' : 'Graded the farm level', key === 'clear' ? '🌲' : '🚜', key === 'clear'
-            ? `${farmWildSpots.trees.length} trees down and bucked, ${farmWildSpots.stones.length} stones on the piles by the north fence. The land is bare now; I can see how big it really is.`
+            ? `${farmWildSpots.trees.length} trees down and limbed, ${farmWildSpots.stones.length} stones out of the ground, all in heaps along the east fence. The land is bare now; I can see how big it really is.`
             : `Days on the dozer and the grader: the knolls cut, the hollows filled, the whole ${farmSiteText()} one flat level. ${Math.round((F.site.survey.find(r => r.id === S.id) || {}).cutM3 / 1000 || 0)}k m³ moved.`);
           return true;
         }

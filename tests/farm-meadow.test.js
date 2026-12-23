@@ -52,9 +52,9 @@ it('a spot of the west farm turned into the same place of the east one: same met
 it('the dozer that clears the land pushes the trees over and is not held by them, and after it they are solid again; a machine from the town comes out by Farm Road', () => {
   const r = J(`state.farm = farmDefaultState(); state.farm.site = { ...FARM_SITE_CANDIDATES.find(s => s.id === 'east'), y: 1.3 };
     const mesh = { name: 'farmTrunks', userData: { spots: [] } }; farmWildMeshes = [mesh]; farmFellStart({ id: 'd' }); const during = Boolean(mesh.userData.solidPass); farmFellStop(); const after = Boolean(mesh.userData.solidPass);
-    const t = { fell: { ran: () => 5000, ox: 3, oz: 0, dx: 1, dz: 0 } }, v = new THREE.Vector3(0, 0, 0), q = new THREE.Quaternion(); const down = farmFellPose(t, false, v, q); farmWildMeshes = null;
+    const down = farmWildPose({ key: 't0', strip: 0, slot: 0, t: { x: 400, z: -20, s: 1, fell: { ran: () => 5000, ox: 3, oz: 0, dx: 1, dz: 0 } } }); farmWildMeshes = null;
     const L = farmLanePoints()[0], way = typeof farmRoadWay === 'function' ? farmRoadWay({ x: 60, z: -161 }, { x: 324, z: -28 }) : null, inside = typeof farmRoadWay === 'function' ? farmRoadWay({ x: 400, z: -100 }, { x: 500, z: -28 }) : null;
-    return { during, after, down, aside: v.x, L, way, inside, stop: farmGateStop('out', true, false), beside: farmRoadWay({ x: 316, z: -36 }, { x: 324, z: -28 }) };`);
+    return { during, after, down: down.tilt === 1, aside: down.x - 400, L, way, inside, stop: farmGateStop('out', true, false), beside: farmRoadWay({ x: 316, z: -36 }, { x: 324, z: -28 }) };`);
   assert.equal(r.during, true); assert.equal(r.after, false); assert.equal(r.down, true); assert.equal(r.aside, 3);
   if (r.way) { assert.equal(r.way.length, 2); assert.ok(Math.abs(r.way[1].x - r.stop.x) < 1e-6 && Math.abs(r.way[1].z - r.stop.z) < 1e-6, 'he stops where he opens the gate'); assert.deepEqual(r.beside, [r.stop]); assert.equal(r.inside.length, 0); }
 });
@@ -67,6 +67,26 @@ it('the header of the combine is no vehicle, and a save that made it one has it 
   const r = J(`const kind = n => (vehicleTypeFor(n) || {}).kind || null; state.farm = farmDefaultState(); state.vehicles = [{ id: 'h', name: FARM_IMPLEMENTS.header.ask, kind: 'combine' }, { id: 'c', name: FARM_MACHINES.combine.ask, kind: 'combine' }];
     const first = farmMachineOf('combine').id; farmHeaderNoVehicle(); return { header: kind(FARM_IMPLEMENTS.header.ask), combine: kind(FARM_MACHINES.combine.ask), first, left: state.vehicles.map(v => v.id), others: Object.values(FARM_IMPLEMENTS).filter(i => i.ask && vehicleTypeFor(i.ask)).length };`);
   assert.deepEqual(r, { header: null, combine: 'combine', first: 'c', left: ['c'], others: 0 });
+});
+it('nothing he clears off the land goes by itself: every tree and stone of a strip ends in its deck outside the east fence, none in another, none twice; a farm cleared before keeps its piles', () => {
+  const r = J(`state.farm = farmDefaultState(); const S = state.farm.site = { ...FARM_SITE_CANDIDATES.find(s => s.id === 'east'), y: 1.3 }, L = state.farm.land; farmWildLayout();
+    const all = farmWildList(), before = all.every(q => { const p = farmWildPose(q); return p.x === q.t.x && p.tilt === 0; });
+    L.cleared = 1; const old = all.every(q => farmWildPose(q) === null); L.deckFrom = 0; const P = all.map(q => ({ q, ...farmWildPose(q) }));
+    const mid = p => p.q.stone ? p : { x: p.x + Math.sin(p.a) * 1.1 * p.q.t.s, z: p.z + Math.cos(p.a) * 1.1 * p.q.t.s, h: p.h }; let near = 9; const M = P.map(mid);
+    for (let i = 0; i < M.length; i++) for (let j = 0; j < i; j++) near = Math.min(near, Math.hypot(M[i].x - M[j].x, M[i].z - M[j].z, M[i].h - M[j].h));
+    L.lie = { t3: [500, -40, 1, 1] }; const lying = farmWildPose(all[3]);
+    return { n: all.length, before, old, out: Math.min(...M.map(m => m.x)) - S.maxX, far: Math.max(...M.map(m => m.x)) - S.maxX, side: Math.max(...M.map((m, i) => Math.abs(m.z - farmDeckAt(P[i].q.strip).z))), near, lying, most: Math.max(...all.filter(q => !q.stone).map(q => q.slot)) + 1 };`);
+  assert.ok(r.n > 200 && r.before && r.old, JSON.stringify(r)); assert.ok(r.out > 3 && r.far < 25 && r.side < 3.2 && r.near > 0.45, JSON.stringify(r)); assert.equal(r.lying.x, 500); assert.equal(r.lying.limbs, 0);
+});
+it('the blade: a standing tree goes over and then lies there, saved; a limbed log rides along in the heap; one already on the deck does not fall again where its tree stood', () => {
+  const r = J(`state.farm = farmDefaultState(); state.farm.site = { ...FARM_SITE_CANDIDATES.find(s => s.id === 'east'), y: 1.3 }; const L = state.farm.land; farmWildLayout(); farmWildMeshes = [];
+    const strip = farmWildOf(0).filter(q => !q.stone), [a, b] = strip, ride0 = drvRiding, clock0 = keloClock; let ms = 0; keloClock = () => { const t = ms; return () => ms - t; }; drvRiding = () => ({ len: 8.7, half: 2.65 });
+    state.riding = 'd'; farmFellStart({ id: 'd' }); L.deckFrom = 0; b.t.decked = true; state.botRotY = Math.PI / 2; const over = q => { state.botPos = { x: q.t.x - 3, z: q.t.z }; farmFellFrame(); };
+    over(b); const again = Boolean(b.t.fell); over(a); const fell = Boolean(a.t.fell); ms = 2000; farmFellFrame(); const lie = L.lie[a.key].slice(); lie[3] = L.lie[a.key][3] = 1;
+    farmFelling.strip = 0; farmFelling.blade = []; state.botPos = { x: lie[0] - 3, z: lie[1] }; farmFellFrame(); ms = 4000; const one = farmWildPose(a); state.botPos.x += 50; const two = farmWildPose(a), on = farmFelling.blade.map(q => q.key), gone = !L.lie[a.key];
+    farmFellStop(); const down = L.lie[a.key]; drvRiding = ride0; keloClock = clock0; farmWildMeshes = null; state.riding = null; delete b.t.decked;
+    return { again, fell, lie, on: on.includes(a.key), gone, moved: two.x - one.x, down, limbs: farmWildPose(a).limbs };`);
+  assert.equal(r.again, false); assert.equal(r.fell, true); assert.equal(r.lie.length, 4); assert.ok(r.on && r.gone && Math.abs(r.moved - 50) < 1e-6, JSON.stringify(r)); assert.equal(r.down[3], 1); assert.equal(r.limbs, 0);
 });
 it('short of a strip he only goes to a spot with room to turn: not 2.6 u beside the dryer\'s propane tank, where the tractor with the plough stood for good', async () => {
   const r = JSON.parse(await run(`(async () => { const kept = [farmDrive, farmLineUpPath, farmTurnPath, farmRoundPath, farmFollow, segmentClear, drvRiding, worldObstacles], to = [];

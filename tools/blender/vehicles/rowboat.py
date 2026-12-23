@@ -47,13 +47,13 @@ TT = boat_ts(26); GP = [0, .26, .53, .80, 1.07, 1.33, math.pi/2]      # where th
 for s in (1, -1):
     G = [[(q[0], q[1], s*q[2]) for a, b in zip(GP, GP[1:]) for q in (P(t, a, .009), P(t, b, 0 if b < 1.5 else .004))] for t in TT]
     cells(G, lambda i, j: 'hull_teal' if j < 1 else 'hull_white', lambda q: (0, q.y - .30, q.z))
-bm = bmesh.new(); R = [[bm.verts.new(P(t, math.pi*j/14, .020)) for j in range(15)] for t in [-.99] + TT[1:-1] + [.9975]]
+bm = bmesh.new(); R = [[bm.verts.new(P(t, math.pi*j/14, .020)) for j in range(15)] for t in [-.99] + TT[1:]]
 for a, c in zip(R, R[1:]):
     for j in range(14): bm.faces.new((a[j], a[j+1], c[j+1], c[j]))
 put(bm, 'hull_inside')
 for k in range(10):
     x = -1.62 + k*.33; t0, t1 = (x-.011)/L2, (x+.011)/L2; gs = [.03 + (math.pi-.06)*j/12 for j in range(13)]
-    loft([[P(t0, g, .0212), P(t1, g, .0212), P(t1, g, .034), P(t0, g, .034)] for g in gs], W)
+    loft([[P(t0, g, .0235), P(t1, g, .0235), P(t1, g, .036), P(t0, g, .036)] for g in gs], W)
 # --- Keel, stem, transom with its cap and quarter knees, breasthook, ring
 kl = lambda t: at_(t)[1] - at_(t)[3]
 loft([[(t*L2, kl(t)-.004, -.016), (t*L2, kl(t)-.004, .016), (t*L2, kl(t)+.03, .016), (t*L2, kl(t)+.03, -.016)] for t in [-.99 + 1.93*i/16 for i in range(17)]], W)
@@ -86,7 +86,7 @@ for x in (-.9*S, .5*S):
     box(x-.02, x+.02, FY-.002, y0+.004, -.03, .03, W, 0)
     for s in both():
         w = half(x, TOP, o); g = at_(x/L2)[2]; h = at_(x/L2)[1]; prism([(w-.16, TOP-.002), (w-.0, TOP-.002), (g-.024, h-.01), (g-.050, h-.01), (w-.05, TOP+.05)], x-.012, x+.012, W, 'x', b=0)
-for s in (1, -1): y = TOP - TH + .006; loft([[(x, y+dy, s*(half(x, y, .018)-dz)) for dy, dz in ((-.014, -.004), (.014, -.004), (.014, .020), (-.014, .020))] for x in [-1.45 + 2.55*i/14 for i in range(15)]], W)
+for s in (1, -1): y = TOP - TH + .006; loft([[(x, y+dy, s*(half(x, y, .018)-dz)) for dy, dz in ((-.014, .004), (.014, .004), (.014, .026), (-.014, .026))] for x in [-1.45 + 2.55*i/14 for i in range(15)]], W)
 box(-.72-.6-.09, -.72-.6-.05, FY-.002, FY+.08, -.25, .25, W, .008)      # the foot brace
 for z in (-.18, .18): prism([(-1.41, FY), (-1.41, FY+.06), (-1.50, FY)], z-.012, z+.012, W, b=0)
 

@@ -78,7 +78,12 @@ function railBridgeMotorRiding() {
 // ground beside the spans as before; their routes take the deck, tests/rail-bridge-walk.test.js).
 function railBridgeColliderOnTop(x, z) {
       const B = RAIL_BRIDGE;
-      if (railBridgeMotorRiding()) return railBridgeOnTop(x, z);
+      // (a motor vehicle on the ground beside the span over Pass Road is under it too: that span's parapet shut the whole road
+      // north of it, and no truck nor the airplane on its trailer got a way through, live 2026-12-23)
+      if (railBridgeMotorRiding()) {
+        const low = Math.abs(z - B.z) > B.w / 2 && (B.spans || []).some(s => x > s.o0 - 2 && x < s.o1 + 2) && !(railBridgeBot && railBridgeBot.y > RAIL_BRIDGE_LAYER && Math.hypot(state.botPos.x - railBridgeBot.x, state.botPos.z - railBridgeBot.z) < 12);
+        return low ? false : railBridgeOnTop(x, z);
+      }
       if (Math.abs(z - B.z) > B.w / 2 && railBridgeOpenings().some(([a, b]) => x > a - 2 && x < b + 2)) return false;
       return railBridgeOnTop(x, z);
     }

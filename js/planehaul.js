@@ -318,6 +318,20 @@ async function planeWingRack(H, n, toTrailer) {
       return done && planeRacks(n, 0);
     }
 
+// With its wings on it rolls over the empty stands beside it: they are 1.36 m high, the wing's underside is at 1.54 m. The last check knows heights only
+// in bands and saw both in the same one: what goes over a stand is asked for in the band above
+function planeOverStands(body) {
+      const S = Object.values(planeCrane.stands), floor = WORKSHOP_PAD_Y + 0.12, top = floor + PLANE_STAND.top * 1.6;
+      return body.map(b => (b.y0 < top || !S.some(g => Math.abs(g.position.x - b.x) < b.hl + 3 && Math.abs(g.position.z - b.z) < b.hl + 3) ? b : { ...b, y0: floor + 3.05, y1: Math.max(b.y1, floor + 3.2) }));
+    }
+if (typeof smAround === 'function') {
+  const smAroundBeforePlane = smAround;
+  smAround = function (v, skip) {
+      const W = smAroundBeforePlane(v, skip), mine = planeTripV(); if (mine && v && v.id === mine.id && Object.keys(planeCrane.stands).length) W.drawn = body => vsInDrawn(planeOverStands(body));
+      return W;
+    };
+}
+
 // --- Where it is and what comes next
 function planeSite(H) {
       const n = H === 'north' ? 3 : 1, bay = workshopAssemblyBay(n), fp = buildFootprint('ultralight'), o = PLANE_HALLS[H].out, over = Math.max(0, fp.length - (bay.d || fp.length)) / 2;
@@ -331,7 +345,7 @@ function planeHaulStep(to) {
       if (at === to) {
         const off = W.filter(n => w(n) !== 'on');
         if (tripStateNow().hitch && tripStateNow().hitch.trailer === planeTrailer().v.id && H === to && !on('park')) return step('park', async () => (await planeYardGo(H, 'park', 'Trailer out of the way, back to its place.')) && planeOut());
-        if (planeHow().jack === 0 && on('park')) return step('unhitch', async () => { await planeOut(); await planeTWork(4.4, -0.70, () => planeT(4.42, 0.93, -0.05), 1600, 'Jockey wheel down, coupler off the ball.', false, k => { how.jack = k; }); how.jack = 1; tripUnhitch(); planeSaved({}); return true; });
+        if (planeHow().jack === 0 && on('park')) return step('unhitch', async () => { await planeOut(); await planeTWork(4.5, 0.84, () => planeT(4.50, 0.90, 0.42), 1600, 'Jockey wheel down, coupler off the ball.', false, k => { how.jack = k; }); how.jack = 1; tripUnhitch(); planeSaved({}); return true; });
         if (Math.hypot(v.x - planeSite(to).x, v.z - planeSite(to).z) > 0.4) return step('push-in', async () => { const S = planeSite(to); return (await pushPlane(v, { x: S.x, z: S.z }, 'Pushing his airplane back into the hangar', [planeTrailer().v.id])) !== false; });
         if (off.length) return step('wing-on-' + off[0], () => crane(async () => { for (const n of off) if (!(await planeWingFit(to, n))) return false; return true; }));
         if (t.prop) return step('prop-level', () => planeProp(0));

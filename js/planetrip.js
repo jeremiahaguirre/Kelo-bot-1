@@ -8,7 +8,7 @@
 // Metres in the airplane's own frame (x forward, y up, z to its right), units in the world.
 
 const PLANE_WING = { lead: [0.80, 1.655], mid: 2.627, hold: [0.125, 1.65, 2.55] };   // its leading edge (x, the middle of its thickness), half way along; the slings' middle
-const PLANE_STAND = { edge: 0.60, side: 5.5 };                                      // the leading edge on a stand (metres); units from the middle of the bay
+const PLANE_STAND = { edge: 0.60, side: 5.7, top: 1.37 };                                      // the leading edge on a stand (metres); units from the middle of the bay
 // The two hangars: the crane, the lane the airplane and the trailer go in and out on, where the stands are along it
 const PLANE_HALLS = {
   ws: { rig: 'hangar20T', out: 1, standZ: -16.6, lane: () => workshopAssemblyBay(1).x },

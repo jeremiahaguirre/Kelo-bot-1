@@ -251,7 +251,7 @@ async function gmEyeMove(ctx, m, out) {
       ctx.say(out ? 'Taking the lifting eye out' : 'Putting the lifting eye in', out ? 'The eye comes out of its hole, or the cutter meets it.' : 'The eye goes back into its hole for the lift.');
       await tripWalk([spot(from).stand], 1.2); tripFace(spot(from).face);
       let fn = gmHands(at, from === hole ? GM_BY : 0.5);
-      await ctx.wait(900);
+      await ctx.wait(1500);   // (his hands on it first)
       await go(700, out ? over : laid.clone().add(lift), up);
       keloGroup.attach(e);
       clearKeloReach(fn); setKeloReach(fn, 120000, { held: true });

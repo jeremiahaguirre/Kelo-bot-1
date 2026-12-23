@@ -7,6 +7,7 @@ const W = { day: 20 }, N = { hour: 23 };
 const ACTS = {
   visitLookSpot: ['(lookSpot = { x: 40, z: 15 }, visitLookSpot())'], synthesizeUnboundedExperience: ['synthesizeUnboundedExperience("a walk to look at the lake")'],
   learnToFly: ['(async () => { await researchBuild("a small airplane"); await free(); const p = (state.buildProjects || []).find(q => q.bom && q.bom.vehicle === "plane"); if (!p) return "no plane build"; p.status = "complete"; return learnToFly(); })()'], researchBuild: ['researchBuild("a wooden canoe")'], flyBuiltAirplane: ['flyBuiltAirplane()'],
+  planeMove: ['(async () => { if (!builtAirplane()) { const bom = bomFromTemplate("ultralight"); bom.subs.forEach(s => { s.built = true; (s.steps || []).forEach(q => { q.done = true; }); }); const p = { id: "plane-job", bom, status: "complete", progress: {}, fuelGal: 10, createdAt: 1 }; (state.buildProjects = state.buildProjects || []).push(p); siteFor(p); await finishBuild(p.id); } for (const n of ["An aircraft trailer with a winch and wing racks", "A pickup truck with a tow hitch"]) if (!state.vehicles.some(v => v.name === n)) registerVehicle(n).fuel = 100; renderVehicles3D(); await free(); return planeMove("north"); })()'],
   mowTheLawn: ['mowTheLawn()'], cleanTheSolarPanels: ['(async () => { choreState().roofKit = "wall"; solarSync(); await wait(4000); return cleanTheSolarPanels(); })()'], solarBringHome: ['(async () => { choreState().roofKit = "post"; solarSync(); await wait(4000); return solarBringHome(); })()'],
   chatWithCompanion: ['chatWithCompanion()'], petCompanion: ['petCompanion()'], playFetch: ['playFetch()'], dropPetTreat: ['dropPetTreat()'],
   walkToNetNodeAndLookUp: ['walkToNetNodeAndLookUp("how bridges stand up", "a visitor")'], disposeItem: ['disposeItem("A broken umbrella")'],
@@ -35,6 +36,7 @@ const ACTS = {
 };
 // Pieces of other jobs: they run inside the ones named
 const PARTS = {
+  planeHaul: 'planeMove', planeWingOff: 'planeMove', planeWingFit: 'planeMove',
   solarBegin: 'cleanTheSolarPanels, solarBringHome',  clearAirfield: 'flyBuiltAirplane',   decideNextAction: 'his own choice, the free play of scripts/play-check.cjs', buildNextSubAssembly: 'build:', runBuildTests: 'build:', choreBringHome: 'mowTheLawn, broken off', poCrateCarryByHand: 'forkliftFetchPoCrate', flEmptyBack: 'loadingBayRun', scooterPushHome: 'scooter with no charge',
   farmHaulSale: 'farm season', farmRunPlan: 'farm:from the start', farmRunSeason: 'farm:field', farm2Locked: 'farm2:', farm2RunPlan: 'farm2:from the start', farm2Learn: 'farm2:', farmHaulSuppliesTick: 'farmHaulSupplies', heavyHome: 'loadingBayRun', liftPalletTrip: 'loadingBayRun', trolleyBringHome: 'loadingBayRun', trolleyUnpack: 'loadingBayRun',
   llCarryRun: 'low-loader', runMachineJob: 'machine:', wsCollectCycle: 'machine:', noticeWiltingPlant: 'waterPlants', buildMegaStage: 'mega:', pushToolsHome: 'mowTheLawn', quarryRunPlan: 'quarry:from the start', quarryRunShift: 'quarry:shift', rwRunTask: 'road:', gearBringHome: 'clearTheSnow', researchTransport: 'trip:', takeTrip: 'trip:', tripBogDown: 'trip: in deep snow',

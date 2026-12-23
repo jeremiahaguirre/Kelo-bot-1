@@ -425,13 +425,22 @@ function trailerModel(lower) {
       const L = tk.deckLen, W = tk.width, y = tk.deckY;
       const b = group();
       const tongue = L / 2 + 1.6;
+      let winch = null;
       // Frame rails and a deck (bunks for a boat, a plank deck otherwise)
       [-W / 2 + 0.08, W / 2 - 0.08].forEach(z => b.add(at(mesh(new THREE.BoxGeometry(L, 0.16, 0.12), steel, { metalness: 0.6 }), 0, y - 0.12, z)));
       if (tk.key === 'boat trailer') {
         [-0.45, 0.45].forEach(z => b.add(at(mesh(new THREE.BoxGeometry(L * 0.8, 0.12, 0.16), wood, { roughness: 0.9 }), -0.2, y, z)));
         for (let x = -L / 2 + 0.4; x < L / 2; x += 1.1) b.add(at(mesh(new THREE.BoxGeometry(0.12, 0.12, W), steel, { metalness: 0.6 }), x, y - 0.12, 0));
-        b.add(rod([L / 2 - 0.2, y - 0.1, 0], [L / 2 - 0.2, y + 0.9, 0], 0.06, steel, { metalness: 0.6 }));
-        b.add(at(mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.3, 10), dark), L / 2 - 0.2, y + 0.8, 0));
+        // (the winch on its post on the tongue, ahead of the bow: a drum across, a crank on each end of its shaft, the strap)
+        const wx = L / 2 + 0.75, wy = y + 0.5;
+        b.add(rod([wx, 0.6, 0], [wx, wy, 0], 0.06, steel, { metalness: 0.6 }));
+        const drum = at(mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.2, 12), dark), wx, wy, 0); drum.rotation.x = Math.PI / 2; b.add(drum);
+        const crank = at(group(), wx, wy, 0);
+        crank.add(rod([0, 0, -0.3], [0, 0, 0.3], 0.025, 0x9ca3af, { metalness: 0.8 }));
+        [-1, 1].forEach(s => { crank.add(rod([0, 0, s * 0.3], [0, 0.26 * s, s * 0.3], 0.025, 0x9ca3af, { metalness: 0.8 })); crank.add(rod([0, 0.26 * s, s * 0.3], [0, 0.26 * s, s * 0.44], 0.035, 0x1f2937)); });
+        b.add(crank);
+        const strap = mesh(new THREE.CylinderGeometry(0.02, 0.02, 1, 6), 0xf97316, { roughness: 0.8 }); strap.visible = false; strap.name = 'winch strap'; b.add(strap);
+        winch = { x: wx, y: wy, crank, strap };
       } else {
         b.add(at(mesh(new THREE.BoxGeometry(L, 0.08, W), tk.key === 'lowboy' ? 0x52525b : wood, { roughness: 0.9 }), 0, y, 0));
         if (tk.key === 'lowboy') b.add(at(mesh(new THREE.BoxGeometry(1.4, 0.7, W), steel, { metalness: 0.5 }), L / 2 + 0.4, y + 0.3, 0)); // gooseneck
@@ -448,9 +457,9 @@ function trailerModel(lower) {
       b.add(rod([tongue - 0.6, 0.7, 0.18], [tongue - 0.6, 0.06, 0.18], 0.04, dark));
       // Tail lights
       [-W / 2 + 0.1, W / 2 - 0.1].forEach(z => b.add(at(mesh(new THREE.BoxGeometry(0.05, 0.12, 0.2), 0xef4444, { emissive: 0xef4444, emissiveIntensity: 0.4 }), -L / 2 - 0.02, y - 0.05, z)));
-      // Loading ramps, folded up until he lowers them
+      // Loading ramps, folded up until he lowers them (none on a boat trailer: they stood in the boat's way into the water)
       const ramp = group();
-      [-0.45, 0.45].forEach(z => ramp.add(at(mesh(new THREE.BoxGeometry(2.0, 0.06, 0.4), 0x9ca3af, { metalness: 0.6 }), -1.0, 0, z)));
+      if (tk.key !== 'boat trailer') [-0.45, 0.45].forEach(z => ramp.add(at(mesh(new THREE.BoxGeometry(2.0, 0.06, 0.4), 0x9ca3af, { metalness: 0.6 }), -1.0, 0, z)));
       ramp.position.set(-L / 2, y, 0);
       ramp.rotation.z = -1.4;
       b.add(ramp);
@@ -458,7 +467,7 @@ function trailerModel(lower) {
       const straps = group();
       straps.visible = false;
       b.add(straps);
-      return miniature(b, { trailerKey: tk.key, deckY: y + 0.05, deckLen: L, width: W, tongue, ramp, straps });
+      return miniature(b, { trailerKey: tk.key, deckY: y + 0.05, deckLen: L, width: W, tongue, ramp, straps, winch });
     }
 
 function ratchetStrapsModel() {
@@ -546,6 +555,26 @@ function tripPlaceTrailer(tr, m, x, z, b) {
       tr.x = x; tr.z = z; tr.rotY = b;
     }
 
+// The strap from the winch to the bow eye, tight, and the crank as far round as the strap that is on the drum
+const tripWinchV = new THREE.Vector3(), tripWinchW = new THREE.Vector3(), TRIP_BOW = { x: 2.85, y: 0.75 }, TRIP_DRUM = 0.35;
+function tripWinchFrame(sl, cm) {
+      const rm = sl.winch, W = rm.userData.winch;
+      cm.updateMatrixWorld(true); rm.updateMatrixWorld(true);
+      tripWinchV.set(TRIP_BOW.x, TRIP_BOW.y, 0); cm.localToWorld(tripWinchV); rm.worldToLocal(tripWinchV);
+      tripWinchW.set(W.x - tripWinchV.x, W.y - tripWinchV.y, -tripWinchV.z);
+      const L = tripWinchW.length();
+      if (sl.first === undefined) sl.first = L;
+      W.strap.visible = true;
+      W.strap.position.set((W.x + tripWinchV.x) / 2, (W.y + tripWinchV.y) / 2, tripWinchV.z / 2);
+      W.strap.scale.set(1, Math.max(0.01, L), 1);
+      if (L > 1e-6) W.strap.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tripWinchW.multiplyScalar(1 / L));
+      W.crank.rotation.z = (sl.first - L) / TRIP_DRUM;
+    }
+// Is it on a trailer, or on its way up or down one?
+function tripOnTrailer(v) {
+      const ts = state.tripState, sl = tripRig.slide;
+      return Boolean((sl && sl.deck && sl.cargoId === v.id) || (ts && ts.loads && Object.values(ts.loads).includes(v.id)));
+    }
 function tripFrame() {
       const ts = state.tripState;
       if (!ts) return;
@@ -563,14 +592,28 @@ function tripFrame() {
           tripPlaceTrailer(tr, rm, hitch.x - Math.cos(b) * L, hitch.z + Math.sin(b) * L, b);
         }
       }
+      // (he is out of the truck: the trailer stands on both its ends' ground still, it jumped up 19 cm on the beach)
+      else if (h) { const tr = state.vehicles.find(v => v.id === h.trailer), rm = tr && tripMesh(tr); if (rm) tripPlaceTrailer(tr, rm, tr.x, tr.z, tr.rotY || 0); }
       // Winching a boat on or floating it off: it slides between the deck and the water
       const sl = tripRig.slide;
       if (sl) {
         const cm = tripMesh(state.vehicles.find(v => v.id === sl.cargoId));
         if (cm) {
-          const p = sl.p;
-          cm.position.set(sl.from.x + (sl.to.x - sl.from.x) * p, sl.from.y + (sl.to.y - sl.from.y) * p, sl.from.z + (sl.to.z - sl.from.z) * p);
+          // (winched: round onto the trailer's line first, then straight up it)
+          const w = sl.lineAt ? 0.2 : 0, p = w ? Math.max(0, (sl.p - w) / (1 - w)) : sl.p;
+          if (w && sl.p < w) { const k = sl.p / w; cm.position.set(sl.from.x + (sl.lineAt.x - sl.from.x) * k, sl.from.y, sl.from.z + (sl.lineAt.z - sl.from.z) * k); }
+          else if (w) cm.position.set(sl.lineAt.x + (sl.to.x - sl.lineAt.x) * p, sl.from.y + (sl.to.y - sl.from.y) * p, sl.lineAt.z + (sl.to.z - sl.lineAt.z) * p);
+          else cm.position.set(sl.from.x + (sl.to.x - sl.from.x) * p, sl.from.y + (sl.to.y - sl.from.y) * p, sl.from.z + (sl.to.z - sl.from.z) * p);
           cm.rotation.set(0, sl.b, 0);
+          // (on the trailer's own slope till the water carries it)
+          if (sl.deck) {
+            const d = Math.hypot(cm.position.x - sl.deck.x, cm.position.z - sl.deck.z), line = sl.deck.y - d * Math.tan(sl.pitch), afloat = WATER_LEVEL - 0.05;
+            cm.position.y = Math.max(line, afloat);
+            cm.rotation.x = 0;
+            // (lifted off, it comes level only as far as its bow stays clear of the bunks)
+            cm.rotation.z = Math.atan(Math.max(0, Math.tan(sl.pitch) - Math.max(0, afloat - line) / 2.6));
+          }
+          if (sl.winch) tripWinchFrame(sl, cm);
         }
       }
       // Anything strapped on a trailer sits on its deck and goes where it goes
@@ -631,7 +674,7 @@ const TRIP_PLACES = {
 };
 // Where a trailered boat is backed into the water: the beach below the vehicle yard, down the gravel lane to it (js/roads.js
 // boat_lane). shoreZ: the water's edge there; the rest as far from it as they were from the old shore
-const BOAT_LAUNCH = { x: 24, pullOutZ: 11.7, startZ: 18.2, backZ: 16.8, waterZ: 28.7, shoreZ: 22.7 };
+const BOAT_LAUNCH = { x: 27, pullOutZ: 11.7, startZ: 19.9, trailerZ: 26.4, waterZ: 30.4, shoreZ: 24.4 };   // (3 u east of where it was: room there for a long straight pull, the trailer out of the lake and off the yard's fence)
 const TRIP_RIDE_RANGE = 30; // how far he rides on its own ground before turning back
 const TOW_KINDS = { snowmobile: ['pickup', 'dump truck'], boat: ['pickup', 'dump truck'], excavator: ['dump truck'] };
 const TRIP_VERBS = { snowmobile: 'ride the snowmobile', boat: 'take the boat', excavator: 'take the excavator', bike: 'ride my bike', pickup: 'drive the pickup', 'dump truck': 'drive the dump truck', helicopter: 'fly the helicopter', balloon: 'fly the balloon' };
@@ -1073,6 +1116,46 @@ function tripRampDown(trailer, down) {
       if (rm && rm.userData.ramp) rm.userData.ramp.rotation.z = down ? Math.asin(Math.min(0.9, (rm.userData.deckY || 0.7) / 2)) : -1.4;
     }
 
+// Backing with a trailer on: pushed from behind, every angle at the hitch grows by itself (41 degrees between trailer and pickup were 130 at the
+// water's edge, the boat's bow over the truck bed, BUG-310). A driver steers against it, all the way: a turn of the wheel puts just that
+// angle at the hitch that brings the trailer back onto the line. Worked out before he sets off: the truck's poses { x, z, h } down to where
+// the trailer's middle is at toZ, on the line x = lineX, facing north. s: { x, z, h, tx, tz, b }, B: { hitch, tongue, axle, R }
+const TRIP_BACK = { STEP: 0.1, LINE: 0.25, LINE_MAX: 0.35, TURN: 1.6, FOLD_MAX: 0.6, WHEEL: 2.2 };
+function tripBackPath(s, B, lineX, toZ) {
+      const K = TRIP_BACK, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), hold = (v, m) => Math.max(-m, Math.min(m, v)), out = [{ x: s.x, z: s.z, h: s.h }];
+      let { x, z, tx, tz, b } = s, a = s.h - Math.PI / 2;
+      for (let n = 0; tz < toZ && n < 400; n++) {
+        const off = wrap(b - Math.PI / 2 + hold(K.LINE * (tx - lineX), K.LINE_MAX)), fold = wrap(a - b);
+        const turn = hold(K.WHEEL * (hold(K.TURN * off, K.FOLD_MAX) - fold), 1 / B.R), f = tripFwd(a);
+        const px = x + f.x * (B.axle - K.STEP), pz = z + f.z * (B.axle - K.STEP);
+        a = wrap(a + turn * K.STEP);
+        const g = tripFwd(a);
+        x = px - g.x * B.axle; z = pz - g.z * B.axle;
+        const hx = x + g.x * B.hitch, hz = z + g.z * B.hitch;
+        b = Math.atan2(-(hz - tz), hx - tx);
+        const q = tripFwd(b);
+        tx = hx - q.x * B.tongue; tz = hz - q.z * B.tongue;
+        out.push({ x, z, h: a + Math.PI / 2, b, fold: wrap(a - b) });
+      }
+      return out;
+    }
+async function tripBackTrailer(tow, trailer, lineX, toZ, speed = 1) {
+      const rm = tripMesh(trailer), hitch = tripHitchX(tow), size = drvSize(tow, tripMesh(tow));
+      const way = tripBackPath({ x: state.botPos.x, z: state.botPos.z, h: state.botRotY, tx: trailer.x, tz: trailer.z, b: trailer.rotY || 0 }, { hitch, tongue: (rm && rm.userData.tongue) || 4, axle: hitch + 1.96, R: size.turnR }, lineX, toZ);
+      const ms = way.length * TRIP_BACK.STEP / speed * 1000, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+      const at = p => { const k = Math.min(1, p) * (way.length - 1), i = Math.min(way.length - 2, Math.floor(k)), q = way[Math.max(0, i)], w = way[Math.max(0, i) + 1] || q, f = k - i; return { x: q.x + (w.x - q.x) * f, z: q.z + (w.z - q.z) * f, h: q.h + wrap(w.h - q.h) * f }; };
+      const ran = typeof vsClock === 'function' ? vsClock(tow, t => { const q = at(t / ms); return { x: q.x, z: q.z, rotY: q.h - Math.PI / 2 }; }) : keloClock();
+      let ok = true;
+      for (;;) {
+        if (ran.over && ran.over()) { ok = false; break; }
+        const p = Math.min(1, ran() / ms), q = at(p);
+        state.botPos = { x: q.x, z: q.z }; state.targetPos = { x: q.x, z: q.z }; state.botRotY = q.h;
+        if (p >= 1) break;
+        await keloNextFrame();
+      }
+      tow.x = state.botPos.x; tow.z = state.botPos.z; tow.rotY = state.botRotY - Math.PI / 2;
+      return ok;
+    }
 function tripDeckPoints(cargo, trailer) {
       const rm = tripMesh(trailer), u = rm ? rm.userData : {};
       const b = trailer.rotY || 0, f = tripFwd(b), back = (u.deckLen || 4.8) / 2 + 2.4;
@@ -1093,7 +1176,18 @@ async function tripLoad(cargo, trailer, label) {
         state.moodTitle = `Winching the ${plain} onto the trailer`;
         state.speechBubble = 'Hook on the bow eye... crank, crank, crank.';
         renderAllUI();
-        await tripSlide(cargo, { x: cargo.x, z: cargo.z, y: WATER_LEVEL }, deck, b, 4000);
+        // (he turns the crank, his hand on it, and the boat comes as the strap winds up; it slid 5 u up the sand by itself, BUG-311)
+        const rm = tripMesh(trailer), W = rm && rm.userData.winch;
+        if (W) {
+          rm.updateMatrixWorld(true);
+          const mid = rm.localToWorld(new THREE.Vector3(W.x, W.y, 0)), side = (state.botPos.x - mid.x) * Math.sin(b) + (state.botPos.z - mid.z) * Math.cos(b) < 0 ? -1 : 1, hand = new THREE.Vector3();
+          const grip = () => { hand.set(0, 0.26 * side, 0.37 * side); return W.crank.localToWorld(hand); };
+          state.botPos = { ...state.botPos }; state.targetPos = { ...state.botPos }; state.botRotY = Math.atan2(mid.x - state.botPos.x, mid.z - state.botPos.z);
+          const off = Math.max(5.6, Math.hypot(deck.x - cargo.x, deck.z - cargo.z));
+          setKeloReach(grip, 60000);
+          await tripSleep(700);
+          try { await tripSlide(cargo, { x: cargo.x, z: cargo.z, y: WATER_LEVEL }, deck, b, Math.hypot(deck.x - cargo.x, deck.z - cargo.z) / TRIP_WINCH_SPEED * 1000, { deck, pitch: rm.rotation.z, winch: rm, lineAt: { x: deck.x - f.x * off, z: deck.z - f.z * off } }); } finally { clearKeloReach(grip); }
+        } else await tripSlide(cargo, { x: cargo.x, z: cargo.z, y: WATER_LEVEL }, deck, b, 4000);
       } else {
         if (Math.hypot(cargo.x - foot.x, cargo.z - foot.z) > 1.5) await tripDrive(cargo, [foot], `Creeping the ${plain} over to the ramp`);
         else await tripBoard(cargo);
@@ -1132,7 +1226,7 @@ async function tripUnload(cargo, trailer, waterAt = null) {
         state.moodTitle = `Floating the ${plain} off the trailer`;
         state.speechBubble = 'Unhook the winch strap... and off she floats.';
         renderAllUI();
-        await tripSlide(cargo, deck, { x: waterAt.x, z: waterAt.z, y: WATER_LEVEL - 0.05 }, b, 3500);
+        await tripSlide(cargo, deck, { x: waterAt.x, z: waterAt.z, y: WATER_LEVEL - 0.05 }, b, 5000, { deck, pitch: (tripMesh(trailer) || { rotation: { z: 0 } }).rotation.z });
         Object.assign(cargo, { x: waterAt.x, z: waterAt.z, rotY: b });
         renderVehicles3D();
         return true;
@@ -1158,21 +1252,23 @@ async function tripUnload(cargo, trailer, waterAt = null) {
       return true;
     }
 
-// Where he climbs out of the boat (over: beside its hull, where the water is shallower) and where he winches it in from (stand: p, or as much
-// further from the line it is drawn along as it reaches to the side, swinging round to the trailer's line on the way)
-function tripWinchSide(cargo, trailer, p) {
-      const at = { x: state.botPos.x, z: state.botPos.z }, dx = trailer.x - at.x, dz = trailer.z - at.z, len = Math.hypot(dx, dz) || 1, nx = -dz / len, nz = dx / len;
-      const off = (p.x - at.x) * nx + (p.z - at.z) * nz, s = off < 0 ? -1 : 1, more = Math.max(0, 3.7 - Math.abs(off)) * s;
-      const a = cargo.rotY || 0, sx = Math.sin(a), sz = Math.cos(a), deep = k => getAnalyticalGroundHeight(at.x + sx * 1.9 * k, at.z + sz * 1.9 * k), k = deep(-1) > deep(1) ? -1 : 1;
-      return { over: { x: at.x + sx * 1.9 * k, z: at.z + sz * 1.9 * k }, stand: { x: p.x + nx * more, z: p.z + nz * more } };
+// Where he climbs out of the boat (over: beside its hull, where the water is shallower) and where he winches it in from (stand: by
+// the crank, ahead of the bow, where the boat does not swing)
+function tripWinchSide(cargo, trailer) {
+      const at = { x: state.botPos.x, z: state.botPos.z }, a = cargo.rotY || 0, sx = Math.sin(a), sz = Math.cos(a), deep = k => getAnalyticalGroundHeight(at.x + sx * 1.9 * k, at.z + sz * 1.9 * k), k = deep(-1) > deep(1) ? -1 : 1;
+      const over = { x: at.x + sx * 1.9 * k, z: at.z + sz * 1.9 * k }, rm = tripMesh(trailer), W = rm && rm.userData.winch, b = trailer.rotY || 0, f = tripFwd(b), px = trailer.x + f.x * (W ? W.x : 3), pz = trailer.z + f.z * (W ? W.x : 3);
+      // (beside the winch, on the side he comes ashore on)
+      const s = (over.x - px) * Math.sin(b) + (over.z - pz) * Math.cos(b) < 0 ? -1 : 1;
+      return { over, stand: { x: px + Math.sin(b) * 1.15 * s, z: pz + Math.cos(b) * 1.15 * s } };
     }
 
-async function tripSlide(cargo, from, to, b, ms) {
+const TRIP_WINCH_SPEED = 0.6;   // units a second (0.4 m), by hand
+async function tripSlide(cargo, from, to, b, ms, how = null) {   // (how: { deck, pitch, winch }, a boat on its trailer's slope)
       // (brought round to the trailer's line as it goes, the shorter way: it lay the way he rowed in, and turned end for
       // end in one frame)
       const cm0 = tripMesh(cargo), r0 = cm0 ? cm0.rotation.y : b, dr = Math.atan2(Math.sin(b - r0), Math.cos(b - r0));
-      const turned = p => b - dr * (1 - Math.min(1, p / 0.6));
-      tripRig.slide = { cargoId: cargo.id, from, to, b: r0, p: 0 };
+      const turned = p => b - dr * (1 - Math.min(1, p / (how && how.lineAt ? 0.2 : 0.6)));
+      tripRig.slide = { cargoId: cargo.id, from, to, b: r0, p: 0, ...how };
       const ran = keloClock();
       for (;;) {
         tripRig.slide.p = Math.min(1, ran() / ms);
@@ -1180,6 +1276,7 @@ async function tripSlide(cargo, from, to, b, ms) {
         if (tripRig.slide.p >= 1) break;
         await keloNextFrame();
       }
+      if (how && how.winch && how.winch.userData.winch) how.winch.userData.winch.strap.visible = false;
       tripRig.slide = null;
     }
 
@@ -1402,32 +1499,36 @@ async function runHaulTrip(plan) {
         // (up from the beach with the trailer straight behind him, facing north, then back down)
         // (first onto the gravel way south of the road, going west: off the road itself it had 13 units left to turn north in, between
         // the hangar and the lake, and three trips in five ended there)
-        if ((await rigTow(tow, [44, 47, 41, 50].flatMap((x, i) => [18.2, 17, 19.4].map((z, k) => ({ x, z, h: -Math.PI / 2, run: 3, cost: i + k }))), `Towing the ${cp} to the beach`)) === false) return tripStop(`I can't get over to the ${tp} from here, so the trip stops here.`);
+        if ((await rigTow(tow, [47, 50, 44, 53].flatMap((x, i) => [18.2, 17, 19.4].map((z, k) => ({ x, z, h: -Math.PI / 2, run: 3, cost: i + k }))), `Towing the ${cp} to the beach`)) === false) return tripStop(`I can't get over to the ${tp} from here, so the trip stops here.`);
+        // (a long straight pull first: behind a short one the trailer stood at 41 degrees to him, BUG-310)
         // (also close short of the road: he may have left his scooter at the head of the lane)
-        if ((await rigTow(tow, [0, 1, 2, 3, 4.5, 6, 10].flatMap(up => [6, 3, 2, 1].map(run => ({ x: L.x, z: L.pullOutZ - up, h: Math.PI, run, cost: up + 6 - run }))), `Towing the ${cp} to the beach`)) === false) return tripStop(`I can't get over to the ${tp} from here, so the trip stops here.`);
+        if ((await rigTow(tow, [1, 3, 4.5, 6, 8, 10].flatMap(up => [12, 10, 8, 6, 4, 3, 2].map(run => ({ x: L.x, z: L.pullOutZ - up, h: Math.PI, run, cost: up * 0.3 + 150 * Math.exp(-run / 4) }))), `Towing the ${cp} to the beach`)) === false) return tripStop(`I can't get over to the ${tp} from here, so the trip stops here.`);
         state.speechBubble = 'Now back it down the beach, slowly, until the boat floats.';
         renderAllUI();
-        await tripReverse(tow, { x: state.botPos.x, z: L.backZ }, 1.0);
+        await tripBackTrailer(tow, trailer, L.x, L.trailerZ, 1.0);
         await tripExitVehicle(tow);
         await tripStrap(trailer, false);
-        const rear = tripDeckPoints(cargo, trailer);
-        if ((await tripUnload(cargo, trailer, { x: rear.foot.x, z: Math.max(L.waterZ, rear.foot.z + 1) })) === false) return tripStop(`I couldn't float the ${cp} off.`);
-        // 3. Out on the water and back
-        if ((await driveVehicle(cargo, { x: plan.dest.x, z: Math.max(siteShoreZ(plan.dest.x) + 6.5, plan.dest.z) }, `Rowing the ${cp} out on the lake`)) === false) return false;
+        // (straight off along the trailer's own line)
+        const rear = tripDeckPoints(cargo, trailer), out = Math.max(L.waterZ, rear.foot.z + 1) - trailer.z, afloat = { x: trailer.x + (rear.foot.x - trailer.x) / (rear.foot.z - trailer.z) * out, z: trailer.z + out };
+        if ((await tripUnload(cargo, trailer, afloat)) === false) return tripStop(`I couldn't float the ${cp} off.`);
+        // 3. Out on the water and back (first a few strokes astern: its bow is at the trailer, and turning there it ran into it)
+        const g = tripFwd(trailer.rotY || 0), astern = (await tripBoard(cargo, `Rowing the ${cp} out on the lake`)) !== false && state.riding === cargo.id;
+        if (astern) await tripReverse(cargo, { x: state.botPos.x - g.x * 5, z: state.botPos.z - g.z * 5 }, 1.2);
+        if ((await driveVehicle(cargo, { x: plan.dest.x, z: Math.max(siteShoreZ(plan.dest.x) + 6.5, plan.dest.z) }, `Rowing the ${cp} out on the lake`, astern ? { seated: true } : {})) === false) return false;
         state.speechBubble = pick(['Launched from my own trailer! The lake is huge from out here.', 'No dock needed: I backed it right in.', 'The water is so calm today.']);
         renderAllUI();
         await tripSleep(2500);
-        if ((await driveVehicle(cargo, { x: rear.foot.x, z: Math.max(L.waterZ, rear.foot.z + 1) }, `Rowing the ${cp} back to the trailer`)) === false) return false;
+        if ((await driveVehicle(cargo, afloat, `Rowing the ${cp} back to the trailer`)) === false) return false;
         // over the shallower side, and wades ashore beside the trailer (no jump from the boat
         // to the beach. He dropped through its floor to the lake bed, walked out through the hull and stood where it was then winched over him)
-        const way = tripWinchSide(cargo, trailer, { x: L.x + 2.2, z: L.shoreZ + 0.7 });
+        const way = tripWinchSide(cargo, trailer);
         state.riding = null; state.ridingSpeed = 1; state.ridingMode = null;
         vehClimbStart(cargo, 'out', state.botPos, way.over); await vehWaitClimb();
         state.targetPos = { ...state.botPos };
         if (!(await keloGoTo(way.stand))) return tripStop(`I can't get back up the beach to the ${trp} from here.`);
         if ((await tripLoad(cargo, trailer)) === false) return tripStop(`I couldn't winch the ${cp} back onto the ${trp}.`);
         await tripStrap(trailer, true);
-        if ((await tripDrive(tow, [{ x: L.x, z: L.pullOutZ }], `Pulling the ${cp} out of the water`)) === false) return tripStop(`I can't get over to the ${tp} from here, so the trip stops here.`);
+        if ((await tripBoard(tow, `Pulling the ${cp} out of the water`)) === false || state.riding !== tow.id || (await tripReverse(tow, { x: state.botPos.x + Math.sin(state.botRotY) * 7, z: state.botPos.z + Math.cos(state.botRotY) * 7 }, 1.5)) === false) return tripStop(`I can't get over to the ${tp} from here, so the trip stops here.`);
       } else {
         if ((await rigTow(tow, [0, 1, 2, 3, 4, 5, 6, 7].map(i => ({ x: plan.drop.x, z: plan.drop.z, h: i * Math.PI / 4, run: 6 })), `Towing the ${cp} on the ${trp}`)) === false && state.riding !== tow.id) return tripStop(`I can't get over to the ${tp} from here, so the trip stops here.`);
         // Didn't make it to where its ground starts: don't unload it on the wrong ground, take it home

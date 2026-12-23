@@ -1458,6 +1458,7 @@ async function weldGrind(seams, msEach, onPallet = false) {
         }
       }
       weldRig.grinding = false;
+      await weldDrawn(0.5);   // (the disc runs down, a look at the ground weld, then the hood up)
       weldRig.hoodDown = false;
       weldRig.seam = null;
       // Back on its rest on the table

@@ -670,7 +670,8 @@ function farm2SolvePoses() {
 // Built facing +x with the front of the truck at x = 0 (the whole rig runs back along -x). Sizes: a 3/4-ton
 // crew-cab pickup about 5.9 m long and 2.0 m wide; the trailer box 7.3 m long, 2.1 m wide, 2.1 m tall, its floor
 // 0.4 m up, the gooseneck over the truck's rear axle. The rear gate swings open (userData.gate).
-const FARM_HAUL_DIM = { truckL: 5.9, hitch: 4.4, trailerL: 7.3, neckL: 2.2, rigL: 4.4 + 2.2 + 7.3 };
+// (axle: the truck's front axle from its nose, the rear one is under the hitch; trailerAxle: the middle of the trailer's two from its front wall)
+const FARM_HAUL_DIM = { truckL: 5.9, axle: 1.0, hitch: 4.4, trailerL: 7.3, neckL: 2.2, trailerAxle: 4.85, rigL: 4.4 + 2.2 + 7.3 };
 function farmHaulTruckModel() {
       const U = FARM_U, g = new THREE.Group(), D = FARM_HAUL_DIM;
       const paint = farmMat(0x8c2a2a, { roughness: 0.45, metalness: 0.35 }), glass = farmMat(0x1d2a33, { roughness: 0.15, metalness: 0.6 }), dark = farmMat(0x222222, { roughness: 0.8 });

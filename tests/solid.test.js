@@ -161,3 +161,11 @@ test('what stops him outdoors is known to his planner at once, however lately it
   for (let i = 0; i < 40; i++) w.put(0, w.ctx.state.botPos.z + 0.05); assert.ok(w.ctx.state.botPos.z < 1.0);
   assert.ok(list() > 4);
 });
+test('a door that stands open across his way is known to his planner while it holds him, and forgotten after; one that moves is not', () => {
+  const w = world(), leaf = w.add(3, 2, 0.1, 0, 1.4); leaf.userData.solidDoor = true; w.look(); w.put(0, 0); w.ctx.solid.frames += 100;
+  const list = () => { for (let i = 0; i < 300; i++) w.ctx.solidYardFrame(); return w.ctx.worldObstacles.filter(o => o.drawn && o.z < 3).length; };
+  const press = n => { for (let i = 0; i < n; i++) w.put(0, w.ctx.state.botPos.z + 0.05); };
+  assert.strictEqual(list(), 0); press(25); assert.strictEqual(list(), 0, 'touched only now');
+  press(60); assert.ok(list() > 4, 'it holds him');
+  w.tick(7000); w.put(0, 0); assert.strictEqual(list(), 0, 'forgotten');
+});

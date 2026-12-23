@@ -1890,7 +1890,7 @@ function megaPalletTaken(away = false) {
 // spot; the forks pointing the way he comes (ry). { x, z, ry } of the pallet, or null
 // Where the loaded truck gets to round a site, from the road (or, with none near, from the side it comes from): squares of 1 u, each with
 // room for its width and some over. Its places lie behind trees too, and a straight one it could not get to left it standing between them
-const MEGA_WAY = { r: 30, half: 1.5, turn: 2.0, line: 3.2 };   // (line: from there it goes straight in)
+const MEGA_WAY = { r: 30, half: 1.5, turn: 3.2, line: 4.5 };   // (line: from there it goes straight in; turn: there, with its load, it can turn about whichever way it came)
 async function megaTruckGets(work, from, near) {
       // (what it can drive on: no water, nothing steep, not the town where nothing drives; a road is no place for a pallet, but the way to one)
       const land = typeof drvTerrain === 'function' && typeof drvCell === 'function' ? drvTerrain() : null, shut = (x, z) => { const c = land ? drvCell(x, z) : -1; return inTownNoVehicles(x, z, 1) || (land ? c < 0 || Boolean(land[c]) : Boolean(offLimits(x, z, 1.2))); };
@@ -1990,7 +1990,7 @@ async function megaForkPallet(p, fl, plain, work, words) {
           to = await megaPalletDrop(work, MEGA_PALLET);
         }
         await down();
-        await back(2.4);
+        await back(there ? MEGA_WAY.line : 2.4);   // (all the way to where it lined up: there it can turn, further in it cannot)
         return there;
       } finally {
         megaPalletMoving = false;

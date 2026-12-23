@@ -238,7 +238,7 @@ function vglbApply(wrap, file, glbRoot) {
           copy.traverse(o => {
             o.userData.vglb = true;
             if (!o.isMesh) return;
-            o.castShadow = true;
+            o.castShadow = !(o.material && o.material.name === 'bits');   // (signs, knobs and lamps lie on what throws the shadow)
             o.receiveShadow = true;
             o.userData.realModel = true;       // applyMaterialLook leaves it alone
             o.userData.sharedGeometry = true;  // every copy shares it

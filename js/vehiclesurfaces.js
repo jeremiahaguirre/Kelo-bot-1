@@ -22,6 +22,8 @@ const TYRE_GIVE = { air: 0.05, bike: 0.018, solid: 0.012 };
 const _vsP = new THREE.Vector3(), _vsQ = new THREE.Quaternion(), _vsS = new THREE.Vector3();
 function vehicleSurfaceFile(root, file) {
       root.updateMatrixWorld(true); let seed = 0;
+      // (the files keep their normals as signed bytes, tools/blender/vehicles/look.py pack: floats again, as every other model's)
+      root.traverse(o => { const n = o.isMesh && o.geometry.attributes.normal; if (!n || n.array instanceof Float32Array) return; const f = new Float32Array(n.count * 3); for (let i = 0; i < n.count; i++) { const x = n.getX(i), y = n.getY(i), z = n.getZ(i), l = Math.hypot(x, y, z) || 1; f[i * 3] = x / l; f[i * 3 + 1] = y / l; f[i * 3 + 2] = z / l; } o.geometry.setAttribute('normal', new THREE.BufferAttribute(f, 3)); });
       root.traverse(o => {
         const m = o.isMesh && !Array.isArray(o.material) && o.material; if (!m || !m.isMeshStandardMaterial || m.map || m.normalMap || m.transparent) return;
         const key = vehicleSurfaceOf(m.name); if (!key || !SURFACES[key]) return;

@@ -59,7 +59,7 @@ describe('H7: the Workshop Run and Queue buttons make a named item', () => {
 function weldSetup() {
   const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/itemuse.js']);
   runInCtx(ctx, `function savePersistentBrainState() {} function renderAllUI() {} function showToast() {}`);
-  for (const f of ['js/basements.js', 'js/storehouse.js', 'js/workshop.js', 'js/weldstudio.js', 'js/welding.js', 'js/weldlook.js']) loadScript(ctx, f);
+  for (const f of ['js/basements.js', 'js/storehouse.js', 'js/workshop.js', 'js/weldstudio.js', 'js/welding.js', 'js/weldlook.js', 'js/weldhood.js']) loadScript(ctx, f);
   // no 3D, no walking: the table is always reached, the weld itself is stubbed per test
   runInCtx(ctx, `
     var MUSEUM_DOOR = undefined;
@@ -162,7 +162,7 @@ describe('H4: no Storehouse trip from inside another indoor trip', () => {
   it('weld gear on a shelf is fetched before the Workshop visit, never during it', async () => {
     const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/itemuse.js']);
     runInCtx(ctx, `function savePersistentBrainState() {} function renderAllUI() {} function showToast() {}`);
-    for (const f of ['js/basements.js', 'js/storehouse.js', 'js/workshop.js', 'js/weldstudio.js', 'js/welding.js', 'js/weldlook.js']) loadScript(ctx, f);
+    for (const f of ['js/basements.js', 'js/storehouse.js', 'js/workshop.js', 'js/weldstudio.js', 'js/welding.js', 'js/weldlook.js', 'js/weldhood.js']) loadScript(ctx, f);
     const state = getState(ctx);
     const gas = 'A 75/25 argon-CO2 shielding gas cylinder', wire = 'A spool of ER70S-6 MIG wire';   // (the cylinder is never on a shelf, BUG-175)
     state.belongings = [{ name: gas, category: 'tool' }, { name: wire, category: 'tool' }];

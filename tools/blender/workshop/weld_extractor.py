@@ -61,7 +61,7 @@ for s in (1, -1):
 tube('axle', tuple(V(el) + side * 1.12), tuple(V(el) - side * 1.12), 0.012, m=steel, parent=g, seg=12)
 for p in (mix(sh, el, 0.24), mix(el, wr, 0.80)): tube('yoke', tuple(V(p) + side * 1.05), tuple(V(p) - side * 1.05), 0.010, m=steel, parent=g, seg=10)
 # the hood: neck, damper knob, bell with a rolled rim, wall inside; the lamp's ring; a handle round it
-lathe('bell', n0, mouth, [(0, r + 0.004), (0.22, r + 0.004), (0.50, 0.118), (0.88, 0.160), (0.97, 0.165), (1.0, 0.162), (0.98, 0.157), (0.88, 0.153), (0.50, 0.111), (0.24, r - 0.003), (0.05, r - 0.003), (0.05, 0.001)], red, g)
+lathe('bell', n0, mouth, [(-0.10, r - 0.004), (-0.10, r + 0.009), (0.20, r + 0.009), (0.50, 0.118), (0.88, 0.160), (0.97, 0.165), (1.0, 0.162), (0.98, 0.157), (0.88, 0.153), (0.50, 0.111), (0.20, r - 0.004), (-0.10, r - 0.004)], red, g)
 lathe('lamp_ring', mix(n0, mouth, 0.80), mix(n0, mouth, 0.92), [(0, 0.146), (0, 0.118), (1, 0.128), (1, 0.1555), (0, 0.146)], lamp, g)
 for i in range(3):
     e = i * math.pi / 3; ax = (V(mouth) - V(n0)).normalized(); u = ax.cross(V((0, 0, 1))).normalized(); w = ax.cross(u); d = (u * math.cos(e) + w * math.sin(e)) * 0.121; c = V(mix(n0, mouth, 0.84)); tube('grille', tuple(c + d), tuple(c - d), 0.0022, m=steel, parent=g, seg=6)

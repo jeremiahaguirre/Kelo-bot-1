@@ -27,8 +27,12 @@ def head_points():
         for p in j['meshes'][nd['mesh']]['primitives']:
             a = j['accessors'][p['attributes']['POSITION']]; v = j['bufferViews'][a['bufferView']]
             assert a['componentType'] == 5126 and not any(k in nd for k in ('translation', 'rotation', 'scale', 'matrix'))
-            st = v.get('byteStride', 12); out.append(np.ndarray((a['count'], 3), '<f4', bn, v.get('byteOffset', 0) + a.get('byteOffset', 0), (st, 4)).copy())
-    p = np.vstack(out).astype(float); p[:, 1] -= EAR
+            st = v.get('byteStride', 12); out.append(np.ndarray((a['count'], 3), '<f4', bn, v.get('byteOffset', 0) + a.get('byteOffset', 0), (st, 4)).astype(float))
+            i = j['accessors'][p['indices']]; v = j['bufferViews'][i['bufferView']]; ty = {5121: 'u1', 5123: '<u2', 5125: '<u4'}[i['componentType']]
+            t = out[-1][np.ndarray((i['count'],), ty, bn, v.get('byteOffset', 0) + i.get('byteOffset', 0))].reshape(-1, 3, 3)
+            for a in range(7):   # (points all over its skin, not only the corners)
+                for b in range(7 - a): out.append(t[:, 0] * (a / 6) + t[:, 1] * (b / 6) + t[:, 2] * ((6 - a - b) / 6))
+    p = np.vstack(out); p[:, 1] -= EAR
     return p
 HEAD = head_points()
 
@@ -169,7 +173,7 @@ for i in range(72):
         if abs(det) < 1e-12: continue
         t = (p[0] * -e[1] + p[1] * e[0]) / det; u = (d[0] * p[1] - d[1] * p[0]) / det
         if t > 0 and -1e-6 <= u <= 1 + 1e-6: far = max(far, t)
-    far += 0.0032 + 0.0055 * ss(0.62, 0.80, d[1]); band.append((d[0] * far, band_y(d[1] * far), d[1] * far))
+    far += 0.0032 + 0.0060 * ss(0.44, 0.62, d[1]); band.append((d[0] * far, band_y(d[1] * far), d[1] * far))
 flat = lambda w, h, o=0.0: [(o - w / 2, -h / 2), (o + w / 2, -h / 2), (o + w / 2, h / 2), (o - w / 2, h / 2)]
 sweep('band', band, flat(0.0026, 0.022), band_m, gear, up=(0, 1, 0), smooth=True)
 front = [band[i % 72] for i in range(-10, 11)]; sweep('brow_pad', front, flat(0.0062, 0.030, -0.0037), pad_m, gear, closed=False, up=(0, 1, 0))

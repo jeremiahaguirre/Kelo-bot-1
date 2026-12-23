@@ -66,7 +66,7 @@ function weldStudioFixtures(g, post, glow) {
 // Where the strap lies on the hook (world)
 const weldHookRest = out => weldLocal(WELD_HOOD.hook.x, WELD_HOOD.hook.y, WELD_HOOD.hook.z + 0.335 * WELD_U, out);
 // A mark of the hood in the hood's own space (units, shell tipped by tip): what the file says, or its measure
-const WELD_HOOD_MARK = { strap: [0, 0.18805, 0.076], pad: [0, 0.1347, 0.1684], l: [-0.085, -0.2679, 0.1332], r: [0.085, -0.2679, 0.1332], m: [0, -0.2679, 0.1332] };
+const WELD_HOOD_MARK = { strap: [0, 0.1893, 0.076], pad: [0, 0.1347, 0.1689], l: [-0.085, -0.2679, 0.1332], r: [0.085, -0.2679, 0.1332], m: [0, -0.2679, 0.1332] };
 function weldHoodMark(g, n, tip, out) {
       const m = WELD_HOOD_MARK[n], k = g.userData.fit; out.set(m[0] * k[0], m[1] * k[1], m[2] * k[2]).multiplyScalar(WELD_U);
       return n === 'strap' || n === 'pad' ? out : out.applyAxisAngle(_whC.set(1, 0, 0), tip);

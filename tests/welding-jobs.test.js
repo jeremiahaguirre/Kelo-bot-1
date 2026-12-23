@@ -14,7 +14,7 @@ const THREE = require('../node_modules/three');
 function setup(extra = []) {
   const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/itemuse.js'], { THREE });
   runInCtx(ctx, `function savePersistentBrainState() {} function renderAllUI() {} function showToast() {}`);
-  for (const f of ['js/basements.js', 'js/storehouse.js', 'js/workshop.js', 'js/weldstudio.js', 'js/welding.js', 'js/weldlook.js', ...extra]) loadScript(ctx, f);
+  for (const f of ['js/basements.js', 'js/storehouse.js', 'js/workshop.js', 'js/weldstudio.js', 'js/welding.js', 'js/weldlook.js', 'js/weldhood.js', ...extra]) loadScript(ctx, f);
   runInCtx(ctx, `
     var MUSEUM_DOOR = undefined;
     scene = new THREE.Scene();

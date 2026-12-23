@@ -7,7 +7,7 @@
 const { test } = require('node:test'), assert = require('node:assert/strict'), { createGameContext, runInCtx } = require('./harness'), THREE = require('../node_modules/three');
 
 function setup() {
-  const ctx = createGameContext(['js/workshop.js', 'js/welding.js', 'js/weldlook.js'], { THREE, MAP_LAYOUT: { weld: { x: 10, z: 5 } } });
+  const ctx = createGameContext(['js/workshop.js', 'js/welding.js', 'js/weldlook.js', 'js/weldhood.js'], { THREE, MAP_LAYOUT: { weld: { x: 10, z: 5 } } });
   runInCtx(ctx, `
     var WELD_STUDIO = { x: 10, z: 5 }; var scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, 16 / 9, 0.1, 100);
     var weldStudio = { group: new THREE.Group(), gy: 0 }; var renderer = { toneMappingExposure: 0.6 }, postComposer = null, forgeArcLight = new THREE.PointLight(0xffffff, 0);

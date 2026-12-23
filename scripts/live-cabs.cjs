@@ -18,7 +18,7 @@ server.listen(PORT, async () => {
   await p.goto(`http://localhost:${PORT}/?keloadult=1`, { waitUntil: 'load', timeout: 120000 }); await p.waitForTimeout(15000);
   if (process.env.DISCO) await p.evaluate(ms => { window.DISCO = ms; }, +process.env.DISCO);
   await p.evaluate(() => {
-    decideNextAction = async () => {}; agendaTick = goalsTick = runAutonomousLifeTick = runFamiliarRoutineTick = agendaLifeTick = () => false; isBrainPaused = true;   // (no errand of his own takes him away on the walk to the door, BUG-306)
+    if (typeof noticeNewPlaces === 'function') noticeNewPlaces = async () => {}; if (typeof practiseSkill === 'function') practiseSkill = async () => false; decideNextAction = async () => {}; agendaTick = goalsTick = runAutonomousLifeTick = runFamiliarRoutineTick = agendaLifeTick = () => false; isBrainPaused = true;   // (no errand of his own takes him away on the walk to the door, BUG-306)
     // (the pedal IK's moment: his root, the foot and the target as it left them, to compare with the record)
     { const base = keloApplyPedals; window.PEDAL_AT = null;
       keloApplyPedals = function (dt, ctx, legs, toLocal) { base(dt, ctx, legs, toLocal); if (!keloIK.pedalT) return;

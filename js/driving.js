@@ -778,10 +778,18 @@ function drvChainLevel(r, x, z) {
       if (typeof railBridgeInOpening !== 'function' || typeof railBridgeOnTop !== 'function' || !railBridgeInOpening(x, z)) return true;
       return railBridgeOnTop(x, z) === !!r.elevated;
     }
+// Is p up on the rail bridge's road, its deck or a ramp? Its parapets run all along: a place beside it is not reached from it, nor
+// the bridge from there, but at its ends, where the roads on the ground join it. (A goal in the yard 12 u from the deck was given a
+// way over the bridge, and the pickup went through the parapet and down 6.6 u in one step, BUG-307)
+function drvChainOnBridge(p) {
+      return typeof railBridgeRawSurfaceAt === 'function' && railBridgeRawSurfaceAt(p.x, p.z) !== null && (!railBridgeInOpening(p.x, p.z) || railBridgeOnTop(p.x, p.z));
+    }
 // The nearest point on a road (on his level) to p, within reach, with the segment it lies on
 function drvChainNearest(p, g, reach) {
+      const up = typeof railBridgeRawSurfaceAt === 'function' ? drvChainOnBridge(p) : null;
       let best = null;
       g.segs.forEach(sg => {
+        if (up !== null && up !== !!sg.r.elevated) return;
         const q = drvChainProject(p, sg, g.nodes);
         if (q.d <= reach && (!best || q.d < best.d) && drvChainLevel(sg.r, q.x, q.z)) best = { ...q, sg };
       });
@@ -817,7 +825,7 @@ function drvChainRoute(from, to, me) {
       // the grid can take it to (the grid planner drives that part)
       const entry = drvChainNearest(from, g, onGrid ? (me ? me.half + 1 : 2) : DRV_CHAIN_OFF);
       if (entry) hook(S, entry);
-      else if (onGrid) g.nodes.map((n, i) => [i, Math.hypot(n.x - from.x, n.z - from.z)]).filter(([i]) => !pathOffGrid(g.nodes[i]))
+      else if (onGrid) g.nodes.map((n, i) => [i, Math.hypot(n.x - from.x, n.z - from.z)]).filter(([i]) => !pathOffGrid(g.nodes[i]) && !g.nodes[i].r.elevated)
         .sort((a, b) => a[1] - b[1]).slice(0, 4).forEach(([i, d]) => adj[S].push([i, d * 1.5]));
       else return null;
       // (the same road both ways: from S to T straight along it)

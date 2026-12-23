@@ -5,7 +5,7 @@ const THREE = require('../node_modules/three');
 const src = fs.readFileSync(path.join(__dirname, '../js/followcam.js'), 'utf8'), from = src.indexOf('const fcamFades ='), to = src.indexOf('// (the view is not over his shoulder now');
 describe('the follow camera\'s fading', () => {
   it('all meshes of a machine\'s part fade together, and come back together', () => {
-    const ctx = vm.createContext({ THREE, console, Map, WeakMap, performance: { now: () => ctx.t }, t: 1000, fcamOpened: new Map(), fcamMeshes: new Map(), fcamNear: [], EXPLORE_ARM_AXES: [], fcamView: { p: { x: 0, y: 0, z: 0 } }, camera: { fov: 56, aspect: 16 / 9 }, fcamPivot: { x: 0, y: 0, z: 5 } });
+    const ctx = vm.createContext({ THREE, console, Map, WeakMap, performance: { now: () => ctx.t }, t: 1000, fcamOpened: new Map(), fcamMeshes: new Map(), fcamNear: [], EXPLORE_ARM_AXES: [], fcamView: { p: { x: 0, y: 0, z: 0 } }, camera: { fov: 56, aspect: 16 / 9 }, fcamPivot: { x: 0, y: 0, z: 5 }, state: {}, keloGroup: { position: { x: 0, y: -1, z: 5 }, rotation: { y: 0 } } });
     const K = [...src.matchAll(/^const (FCAM_FADE\w+)[^\n]*/gm)].map(m => m[0]).join('\n');
     vm.runInContext(K + '\nfunction fcamMeshHit(c) { return c.hit ? 1 : Infinity; }\n' + src.slice(from, to) + '\nthis.F = { fcamFades, fcamFadeStep };', ctx);
     const unit = new THREE.Group(), M = Array.from({ length: 9 }, () => { const o = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial()); o.userData.mlLook = true; unit.add(o); return o; }), own = M.map(o => o.material);

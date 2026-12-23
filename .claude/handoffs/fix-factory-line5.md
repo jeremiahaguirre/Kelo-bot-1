@@ -1,6 +1,9 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners. No PR, no AI attribution.
 Branch fix/factory-line5, Electronics floor #11 (after #10, .claude/handoffs/fix-factory-line4.md), holds trial/eightythird ca486b2. Going live is Jeremiah's own yes, after the big update. The look of the six machines is approved: do not change it.
 
+## First for the next machine
+The delivery of the line for new games, see Open at the end and .claude/handoffs/fix-factory-line2.md step 4.
+
 ## How to check it
 - `node scripts/line-clock.cjs [job]` (head of the file: VISIT, RELOAD, SITE2, SKIP, TIMES, FROM): a floor 2 job on the checker's clock, 20 to 50 times quicker than real. Measures the board against the line's clock, his jumps, his hands.
 - Pictures: scripts/play-check.cjs with --do; --cam 0.2,2.2,2.3 looks from beside him.
@@ -20,7 +23,7 @@ Branch fix/factory-line5, Electronics floor #11 (after #10, .claude/handoffs/fix
 - BUG-270: fails here, he leaves the build unit in the aisle; cured by 16519611 on fix/machine-looks (two whole jobs there).
 - BUG-271: no lost job. runMachineJob refuses while his hands are full; asked by doWhenFree, as the game does, the second job runs to its end.
 - BUG-289: cured, 4 rides out and 4 home. BUG-290: Driving writes it (cause: canDriveThere looks at the straight line home; 11 of 16 rides left out, snow or town).
-- BUG-344, js/followcam.js, with 8c622bf in it: as he lays the board on the line's first belt (50.1, 5.4, -10.6), Follow, Balanced, 1280x720, the view goes through the inside of the AOI machine for about 2 s, then stands close in his face as he sets off for the printer.
+- BUG-352 (Workshop #28 has it), js/followcam.js, with 8c622bf in it: as he lays the board on the line's first belt (50.1, 5.4, -10.6), Follow, Balanced, 1280x720, the view goes through the inside of the AOI machine for about 2 s, then stands close in his face as he sets off for the printer. Seen on d56c9329. Replay: the clip's command above with --scenes .claude/handoffs/fix-factory-line5/bug-352-scenes.json (dice: --seed 7, as it is by itself); only that moment is drawn.
 
 ## Open
 - The delivery of the line for new games (.claude/handoffs/fix-factory-line3.md part B): the coordinator gave the word on 2026-12-23. Nothing begun. js/electronicsmove.js has the record, order and ways; skates, toe jacks and tugger need models (kelo-blender-model), the trips are not written, lineNewGame() is switched on last.

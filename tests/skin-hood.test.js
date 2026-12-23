@@ -14,6 +14,10 @@ describe('the welding hood on his skins', () => {
     G.run('if (typeof __hood === "undefined") { globalThis.weldRig = null; globalThis.__hood = new THREE.Group(); }');
     wear(false); assert.ok(see().every(Boolean)); assert.equal(wear(true), 1); assert.ok(see().every(v => !v)); wear(false); assert.ok(see().every(Boolean));
   });
+  it('under a cab\'s roof what is too high is away, what fits stays, and all of it is back when he gets out', () => {
+    const roof = (id, h) => { const F = G.figure(id); G.ctx.__R = F.R; F.R.hat = 1; F.group.updateMatrixWorld(true); G.ctx.__h = h; G.run(`skinRoofOver = () => __h; skinUnderRoof(KELO_SKIN_BY_ID['${id}'], __R)`); const gone = under[id].filter(n => !F.R.parts[n].visible); G.run(`__h = 9; skinUnderRoof(KELO_SKIN_BY_ID['${id}'], __R)`); assert.ok(under[id].every(n => F.R.parts[n].visible), id); return gone; };
+    assert.deepEqual(roof('ember', 0.77), ['horns']); assert.deepEqual(roof('ember', 1.35), []); assert.deepEqual(roof('ember', 9), []); assert.deepEqual(roof('nebula_violet', 0.77), ['hat']);
+  });
   it('the new hood is sized where it hangs too, and its knobs sit at his ears; the old one is scaled whole', () => {
     G.ctx.__R = G.figure('copper_foundry').R; G.run('globalThis.__hood = new THREE.Group(); weldRig = { hood: __hood, parts: {} }; skinHeadwear(KELO_SKIN_BY_ID.kitbot, __R)');
     assert.deepEqual(J('__hood.scale.toArray()'), J('KELO_SKIN_BY_ID.kitbot.hood'));

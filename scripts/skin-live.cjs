@@ -1,9 +1,9 @@
-// node scripts/skin-live.cjs <siteDir> <out.jpg> <bed|cab|bike> [skin]: he walks through his own front door to bed, drives the pickup, or rides
+// node scripts/skin-live.cjs <siteDir> <out.jpg> <bed|cab|bike> [skin]: he walks through his own front door to bed, drives the pickup (VEH=another vehicle's name), or rides
 // the rented cruiser in LA, by the game's own code; how far his wings are folded (R.tight) on the way, and pictures at the moments that count
 const path = require('path'), fs = require('fs'); const { serve, boot } = require('./perf-lib.cjs');
 (async () => {
   const [, , site, file, what, id = 'solar_flare'] = process.argv, srv = await serve(path.resolve(site)); const { browser, page, errors } = await boot(srv, { level: 'balanced', nodraw: true, width: 420, height: 420, settle: 1500, seed: 7 });
-  const out = await page.evaluate(async ([what, id, MS]) => {
+  const out = await page.evaluate(async ([what, id, MS, VEH]) => {
     decideNextAction = async () => {}; scheduleReturnHome = () => {}; const wait = ms => new Promise(r => setTimeout(r, ms)), log = [], shots = []; const free = async () => { for (let i = 0; i < 300 && !(keloIsFree() && !indoorTrip.active); i++) await wait(200); return keloIsFree() && !indoorTrip.active; }; log.push('free: ' + await free());
     state.skins = { owned: [id], equipped: id, purchases: [] }; await keloWearSoon(id); const cv = document.createElement('canvas'); cv.width = 1260; cv.height = 420; const g = cv.getContext('2d');
     const shoot = (name, yaw, dist, up) => { if (shots.length > 2 || shots.includes(name)) return; const c = keloBody.getWorldPosition(new THREE.Vector3()), cam = new THREE.PerspectiveCamera(38, 1, 0.05, 400), a = keloGroup.rotation.y + yaw; cam.layers.mask = camera.layers.mask; c.y += 0.3;
@@ -15,8 +15,9 @@ const path = require('path'), fs = require('fs'); const { serve, boot } = requir
       const s = { x: H.x, z: H.z + H.d / 2 + 9 }; Object.assign(state.botPos, s); state.targetPos = { ...s }; keloGroup.position.set(s.x, getIslandGroundHeight(s.x, s.z), s.z); await wait(1200); shoot('outside', 0.6, 4.5, 0.8); let lay = 0;
       log.push('sleep: ' + await end(async () => { let r = false; for (let i = 0; i < 40 && !r; i++) { r = await goToSleep(); if (!r) await wait(1000); } return r; }, async () => { note(`${(d() / 1.6).toFixed(1)} m from his walls`); if (d() < 0.2 && d() > -0.6) shoot('in the doorway', 2.8, 2.6, 0.7); if (state.currentLocKey === 'bed' && !lay) lay = performance.now(); if (lay && performance.now() - lay > 6000) { shoot('in bed', 0.9, 3, 2); return true; } }, 70000)); state.isSleeping = false;
     } else if (what === 'cab') {
-      let v = state.vehicles.find(q => /pickup/i.test(q.name)); if (!v) { v = registerVehicle('Pickup Truck'); v.fuel = 100; }
+      let v = state.vehicles.find(q => q.name === VEH); if (!v) { v = registerVehicle(VEH); v.fuel = 100; }
       for (let i = 0; i < 300 && !(vehicleMeshes[v.id] && keloCabOf(vehicleMeshes[v.id])); i++) { await wait(100); } log.push(v && v.name); const s = { x: v.x + 4, z: v.z + 4 }; Object.assign(state.botPos, s); keloGroup.position.set(s.x, getIslandGroundHeight(s.x, s.z), s.z); await wait(800); shoot('beside it', 0.6, 4.5, 0.8); let sat = 0;
+      { const f = skinRoofOver; skinRoofOver = () => { const t = performance.now(), h = f(), d = performance.now() - t; if (d > 1) log.push(`roof ${h.toFixed(2)} looked at in ${d.toFixed(1)} ms`); return h; }; }
       log.push('drive: ' + await end(async () => { let r = false; for (let i = 0; i < 90 && !r; i++) { if (keloIsFree() && !state.riding) r = await driveVehicle(v, { x: v.x + 40, z: v.z + 25 }, 'a drive'); if (!r) await wait(1000); } return r; }, async () => { note(state.riding ? 'riding' : 'on foot'); if (state.riding === v.id && !sat && keloClip.cur && keloClip.cur.phase === 'loop') sat = performance.now(); if (sat && performance.now() - sat > 1500) { shoot('driving, from the side', 1.5, 3.4, 0.5); shoot('driving, from the front', 0.35, 4.4, 1.0); return true; } }, MS));
     } else {
       await ensureLaLoaded(); laSetUnlocked(true, 'test'); laSceneEnter(); state.wallet = state.wallet || {}; walletCanAfford = () => true; walletSpend = () => true; const W = laWorld, S = W.shops.bikeRental; let on = 0;
@@ -24,6 +25,6 @@ const path = require('path'), fs = require('fs'); const { serve, boot } = requir
       log.push('bike: ' + await end(() => laRentBike(W), async () => { const C = typeof laCruise !== 'undefined' ? laCruise : null, riding = C && C.w > 0.9; note(riding ? 'on the saddle' : W.inside ? 'in the shop' : 'on foot'); if (riding && !on) on = performance.now(); if (on && performance.now() - on > 2500) { shoot('riding, from the side', 1.4, 4.2, 0.6); shoot('riding, from behind', 2.7, 4.2, 0.9); return true; } }, 90000));
     }
     return { url: cv.toDataURL('image/jpeg', 0.86), log };
-  }, [what, id, Number(process.env.MS || 80000)]);
+  }, [what, id, Number(process.env.MS || 80000), process.env.VEH || 'Pickup Truck']);
   fs.writeFileSync(file, Buffer.from(out.url.split(',')[1], 'base64')); console.log(what, out.log.join(' | ')); console.log('page errors', errors.length, errors.slice(0, 3)); await browser.close(); srv.close();
 })().catch(e => { console.error(String(e).slice(0, 500)); process.exit(1); });

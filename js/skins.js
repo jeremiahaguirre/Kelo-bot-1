@@ -295,11 +295,31 @@ function skinHeadwear(skin, R) {
       if (on !== Boolean(R.hooded)) { R.hooded = on; if (R.parts) for (const n of SKIN_UNDER_HOOD[skin.id] || []) if (R.parts[n]) R.parts[n].visible = !on; if (R.antenna) R.antenna.visible = !on && R.S.antenna !== false; }
       return Number(on || R.hatOn);
     }
+// Under the roof of a cab: how far it is over his head's joint (the vehicle's own model, looked at once), 9 with none
+function skinRoofOver() {
+      const m = state.riding && typeof vehicleMeshes !== 'undefined' && vehicleMeshes[state.riding], C = m && typeof keloCabOf === 'function' && keloCabOf(m); if (!C || C.basket || !C.hp) return 9;
+      const now = performance.now(); if (m.userData.skinRoof === undefined || m.userData.skinRoof === 9 && now > m.userData.skinRoofAt) {   // (none: looked for again in a while, its model can still be on its way)
+        m.userData.skinRoofAt = now + 2000;
+        m.updateMatrixWorld(true); const at = C.wrap.localToWorld(keloCabSeatRoot(C, new THREE.Vector3())); at.y += KELO_HIP_Y + KELO_NECK_Y + 0.1;
+        const own = o => { for (let p = o; p; p = p.parent) if (!p.visible || p === keloGroup) return false; return true; }, hit = new THREE.Raycaster(at, new THREE.Vector3(0, 1, 0), 0, 2).intersectObject(m, true).find(h => own(h.object)); m.userData.skinRoof = hit ? hit.distance + 0.1 : 9;
+      }
+      return m.userData.skinRoof;
+    }
+// What stands up from his head lies down there as under a hat, and what is still too high then is not there until he gets out
+function skinUnderRoof(skin, R) {
+      const h = skinRoofOver(), low = h < 1.4, L = SKIN_UNDER_HOOD[skin.id] || [];
+      if (low && !R.roofed && R.hat > 0.95) {
+        R.roofed = []; const inv = R.head.updateWorldMatrix(true, true) || new THREE.Matrix4().copy(R.head.matrixWorld).invert(), M = new THREE.Matrix4(), b = new THREE.Box3(); if (R.antenna && R.antenna.visible && R.S.antenna !== false) R.roofed.push(R.antenna);
+        for (const n of L) { const P = R.parts && R.parts[n]; if (!P || !P.visible) continue; let top = 0; P.traverse(o => { if (!o.isMesh) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); top = Math.max(top, b.copy(o.geometry.boundingBox).applyMatrix4(M.multiplyMatrices(inv, o.matrixWorld)).max.y); }); if (top * R.head.scale.y > h - 0.04) R.roofed.push(P); }
+        R.roofed.forEach(o => { o.visible = false; });
+      } else if (!low && R.roofed) { if (!R.hooded) R.roofed.forEach(o => { o.visible = true; }); R.roofed = null; }
+      return low;
+    }
 // Every frame, for the skin he wears: what leans, what hangs, then the skin's own moving parts
 function skinFrame(skin, R, dt = 1 / 60) {
       const live = R.group === keloGroup, near = (k, to) => { R[k] = R[k] === undefined ? to : R[k] + (to - R[k]) * (1 - Math.exp(-dt * 6)); };
       if (R.lLeg) { // (held for a moment after, so that they do not go open and shut as he shifts)
-        let seat = skinSeated(R); const now = performance.now(); if (seat > 0.6) R.satAt = now; else if (live && now - R.satAt < 1500) seat = 1; near('seat', seat); near('tight', live && (skinIndoors() || skinBeside()) ? 1 : seat); } near('hat', live ? skinHeadwear(skin, R) : 0); if (live) skinGloves(R);
+        let seat = skinSeated(R); const now = performance.now(); if (seat > 0.6) R.satAt = now; else if (live && now - R.satAt < 1500) seat = 1; near('seat', seat); near('tight', live && (skinIndoors() || skinBeside()) ? 1 : seat); } near('hat', live ? Math.max(skinHeadwear(skin, R), Number(skinUnderRoof(skin, R))) : 0); if (live) skinGloves(R);
       if (R.leans) for (const [g, arm, k] of R.leans) { g.quaternion.copy(R[arm].quaternion).invert(); if (k < 1) { const q = g.quaternion; q.set(q.x * k, q.y * k, q.z * k, q.w * k + (1 - k) * (q.w < 0 ? -1 : 1)).normalize(); } }
       if (R.cloths) for (const m of R.cloths) skinClothFrame(R, m, dt);
       if (skin.update) skin.update(R, dt);
@@ -588,6 +608,7 @@ const KELO_SKINS = [
     update(R, dt = 1 / 60) {
       const t = skinNow(), P = R.parts; if (!P) return;
       const cab = state.riding && R.seat > 0.3 ? 1 : 0, low = R.roof = R.roof === undefined ? cab : R.roof + (cab - R.roof) * Math.min(1, dt * 6); P.sign.scale.y = 1 - 0.92 * low;   // (under the roof of a cab the coils go right in and the sign lies flat)
+      const duck = R.roofed ? 1 : 0; if (R.duck === undefined) { R.duck = duck; R.tall = R.head.scale.y; } R.duck += (duck - R.duck) * Math.min(1, dt * 6); R.head.scale.y = R.tall * (1 - 0.08 * R.duck);   // (his big head is higher than some cabs: a touch lower in there)
       const n = Math.floor(t * 14), pick = Math.abs(Math.floor(Math.sin(n * 127.1) * 43758.5)) % 4, lit = R.hat < 0.5 && R.tight < 0.4;   // (one time in four it rests)
       for (const [k, s] of [['L', -1], ['R', 1]]) { const e = P['ear' + k], c = P['coil' + k], h = 0.22 * R.tight + 0.17 * low; e.position.x = e.userData.home.x - s * 0.065 * R.tight; c.position.set(c.userData.home.x - s * 0.295 * h, c.userData.home.y - 0.955 * h, c.userData.home.z); }   // (the ear discs sink in, the coils slide down their posts)
       for (const [k, s] of [['L', -1], ['R', 1]]) P['fin' + k].rotation.set(0, s * (0.3 + 0.06 * Math.sin(t * 1.8) + skinStride(R) * 0.25) * (1 - R.tight), -s * 1.35 * R.tight);

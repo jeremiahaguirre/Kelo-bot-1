@@ -103,6 +103,7 @@ test('milk and eggs produced during processing stay available for the next batch
     farmStock=()=>100; farm2Done=()=>true; farmDayNow=()=>1;
     farmUse=farm2StoreAdd=farmLog=farmSay=holdJobTool=setCarriedObject=()=>{};
     farmPause=async ms=>{waits.push(ms);if(waits.length===1)x.tankL+=3;else x.flock.nestEggs++;};
+    farm2InHands=()=>({}); farm2ShowEggs=()=>true; realModelsPending=()=>null; farm2EggSpot=()=>({x:0,z:0}); farm2StandAt=async()=>true; farm2GatherEggs=async(flat,eggs,ms)=>farmPause(ms);   // (no models drawn here: only the time)
     await farm2BottleMilk(); await farm2CollectEggs();
     return [x.tankL,x.flock.nestEggs,...waits];
   })()`);

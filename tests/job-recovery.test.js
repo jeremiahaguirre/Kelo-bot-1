@@ -35,7 +35,7 @@ test('blocked coop and treatment leave supplies, health and feed intact',async()
 test('blocked second leg of layer mash leaves the inputs in stock',async()=>{
   assert.deepEqual(await scenario(`
     X.flock.n=10; X.feeder=0; F.stock={premix:100,oyster:100}; F.bins.corn={t:1};
-    let visits=0; farmGo=async()=>++visits===1;
+    let visits=0; farmGo=async()=>++visits===1; farm2InHands=()=>({});   // (no models drawn here)
     const r=await farm2FeedHens();
     return JSON.stringify([r.type,visits,X.feeder,F.bins.corn.t,F.stock.premix,F.stock.oyster]);
   `),['time',2,0,1,100,100]);

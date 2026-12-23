@@ -1,12 +1,12 @@
 // How near his forearms and hands come to what stands there while he walks (cm; 0: in it): a part of scripts/solid-check.cjs, each frame every other vertex of forearm and
-// hand against every triangle within reach. The closest moments, by thing.   node scripts/arm-gap.cjs <site> [part=shop1] [only things whose path has this] [cm=6]
+// hand against every triangle within reach. The closest moments, by thing.   node scripts/arm-gap.cjs <site> [part=shop1] [only things whose path has this] [cm=6]   (FROM=35 TO=36: only those seconds; COPIES=1: the merged pictures of many things too)
 const path = require('path'), { chromium } = require('playwright'), { serve } = require('./perf-lib.cjs'), { run } = require('./solid-check.cjs');
 const [SITE, PART = 'shop1', LIKE = '', NEAR = '6'] = process.argv.slice(2);
-const watch = ([like, near]) => window.addEventListener('load', () => {
+const watch = ([like, near, from, to, copiesToo]) => window.addEventListener('load', () => {
   const R = window.__gap = { frames: 0, l: {} }, an = animateDiorama, box = new THREE.Box3(), b2 = new THREE.Box3(), v = new THREE.Vector3(), q = new THREE.Vector3(), T = new THREE.Triangle(), M = new THREE.Matrix4(); let t0 = null, list = [], at = null;
   const way = o => { const p = []; while (o && o !== scene) { if (o.name) p.push(o.name); o = o.parent; } return p.join(' < ') || 'unnamed'; };
-  const copies = /^(shadowBatches|pictureBatches|twins|chunkProxies)$/, mine = o => { while (o) { if (o === keloGroup) return true; o = o.parent; } return false; };
-  animateDiorama = function (...a) { const r = an.apply(this, a); if (!window.__solid || !indoorTrip.active || !indoorTrip.path) return r; const C = window.__clock; if (t0 === null) t0 = 60000; R.frames++; scene.updateMatrixWorld();
+  const copies = copiesToo ? /^(shadowBatches|chunkProxies)$/ : /^(shadowBatches|pictureBatches|twins|chunkProxies)$/, mine = o => { while (o) { if (o === keloGroup) return true; o = o.parent; } return false; };
+  animateDiorama = function (...a) { const r = an.apply(this, a); if (!window.__solid || !indoorTrip.active || !indoorTrip.path) return r; const C = window.__clock; if (t0 === null) t0 = 60000; if (C.now - t0 < from * 1000 || C.now - t0 > to * 1000) return r; R.frames++; scene.updateMatrixWorld();
     let hit = false; const K = keloGroup.position, reach = near / 100 * 1.6;
     if (!at || at.distanceTo(K) > 0.5) { at = K.clone(); list = []; scene.traverseVisible(o => { if (!o.isMesh || !o.geometry.attributes.position || copies.test(o.name) || o.parent && copies.test(o.parent.name) || mine(o) || o.material && (o.material.transparent && o.material.opacity < 0.3)) return; const g = o.geometry; if (!g.boundingBox) g.computeBoundingBox(); for (let i = 0; i < (o.isInstancedMesh ? Math.min(o.count, 4000) : 1); i++) { if (o.isInstancedMesh) { o.getMatrixAt(i, M); M.premultiply(o.matrixWorld); } else M.copy(o.matrixWorld); b2.copy(g.boundingBox).applyMatrix4(M); if (b2.min.x < K.x + 1.8 && b2.max.x > K.x - 1.8 && b2.min.z < K.z + 1.8 && b2.max.z > K.z - 1.8 && b2.max.y > K.y + 0.4 && b2.min.y < K.y + 2.6) { const w = way(o); if (!like || w.includes(like)) list.push({ o, w, m: M.clone(), b: b2.clone() }); } } }); }
     for (const [side, E] of [['left', keloLeftElbow], ['right', keloRightElbow]]) { const pts = []; box.makeEmpty(); E.traverseVisible(m => { const p = m.isMesh && m.geometry.attributes.position; if (!p) return; for (let i = 0; i < p.count; i += Math.max(2, p.count >> 6)) { const w = new THREE.Vector3().fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld); pts.push(w); box.expandByPoint(w); } }); box.expandByScalar(reach);
@@ -16,7 +16,7 @@ const watch = ([like, near]) => window.addEventListener('load', () => {
 });
 (async () => {
   const srv = await serve(path.resolve(SITE)), browser = await chromium.launch(); let got = null;
-  const with_ = { newContext: async o => { const c = await browser.newContext(o); await c.addInitScript(watch, [LIKE, +NEAR]); const close = c.close.bind(c); c.close = async () => { got = await c.pages()[0].evaluate(() => window.__gap).catch(e => ({ frames: String(e), l: {} })); return close(); }; return c; } };
+  const with_ = { newContext: async o => { const c = await browser.newContext(o); await c.addInitScript(watch, [LIKE, +NEAR, +process.env.FROM || 0, +process.env.TO || 1e9, Boolean(process.env.COPIES)]); const close = c.close.bind(c); c.close = async () => { got = await c.pages()[0].evaluate(() => window.__gap).catch(e => ({ frames: String(e), l: {} })); return close(); }; return c; } };
   const r = await run(with_, `http://127.0.0.1:${srv.address().port}`, PART); console.log(`${PART}: ${got.frames} frames walking indoors, in ${got.touch || 0} of them a forearm or hand within 0.5 cm of something or in it, steps ${r.log.map(l => l.end).join('; ').slice(0, 200)}, page errors ${r.errors.length}${r.fail || ''}`);
   Object.entries(got.l).sort((a, b) => a[1].cm - b[1].cm).slice(0, 30).forEach(([k, l]) => console.log(`${l.cm.toFixed(1)} cm  ${k} ${l.size}  ${l.n} frames, at ${l.s.toFixed(1)} s, he at ${l.at}, ${l.step}`));
   await browser.close(); srv.close();

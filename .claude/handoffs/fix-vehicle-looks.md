@@ -67,9 +67,11 @@ Jeremiah 2026-12-23: "I want the same attention to detail you are giving the ski
 ## Kuber's cabin, HIRED, the excavator, the trial (#7, 12:30 UTC)
 - coupe.py: the driver's seat back leans 22 degrees; Kelo's own stays at 36 (more upright his antenna meets the roof); headrests on the backs, a rear bench in two halves, a shelf with two speakers, the loose belt rods gone. Sign_FREE and Sign_HIRED are two parts: js/lalife.js laKuberRide turns the sign as his door opens and once he is out and it is shut (agreed with Play check #4). Seen live: HIRED in the ride. FREE after it: by the test only.
 - Excavator: scripts/vehicle-budget.mjs SHEEN (painted panels: how a face is turned counts four times). Dots off by more than 48, Low, 24 and 30 m: about half of before; +700 triangles; the near shape is the same.
-- trial/eightythird 849c785 merged. js/roads.js, js/scene.js as in the trial (roads in stretches went out with their test: slower on Low).
+- trial/eightythird ca486b2 merged. js/roads.js, js/scene.js as in the trial (roads in stretches went out with their test: slower on Low).
 - "reading 'catch'": js/plants.js called noticeNewPlaces().catch, which gives nothing back while he is away in LA (js/latrip.js pauses it). Cured in the trial (Promise.resolve), not in it: 0 errors there.
 - The white and yellow star by the mower: js/mining.js showGlint, the glint over something buried, 6 s.
+- Frame time against the plain trial, software drawing, share of the whole picture. High: bus +1.4, +1.5 (16 rounds, both orders; 6 rounds had said +0.4 and +2.4), trucks +1.4, dealer +1.6, carrier +1.5, lot +1.7. Low: +1.6, +0.7, +0.6, +0.1, -1.4. Heavy yard: Low -13.5 and -6.5, High -5.9 %. (Both runs before the join of ca486b2, the bus after it.)
+- An old save made on the plain trial loads (0 page errors, nothing lost); smoke: 161 models, 0 page errors.
 ## Next
 1. Jeremiah's word on sheets 4a to 4c and 5 (shapes stay as they are until then); the 11 vehicles' letters.
 2. Not seen: the scooter's bars in a sharp bend, a Kuber's arrival, a drive of the combine (he boards, hands 0.1 cm; then "turn-gave-up, stuck" where the script puts it) or the rowboat (he cannot walk to it, as before).

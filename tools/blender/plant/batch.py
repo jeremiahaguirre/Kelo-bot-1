@@ -245,7 +245,7 @@ for i, (m, nm) in enumerate(((green, 'beacon_green'), (amber, 'beacon_amber'))):
     cyl('beacon', 0.12, 0.25, (0, 0, 0), m, 'y', bnode, 12)
 # (he works the plant from the panel beside the cabin: from there he looks along the belt to the mixer and the truck)
 red = mat('panel_red', 0xb91c1c, rough=0.45)
-control_panel('panel', 'Batching panel (weigh hoppers, mixer, discharge gate)', 3.15, -14.0, math.pi,
+control_panel('panel', 'Batching panel (weigh hoppers, mixer, discharge gate)', 2.9, -14.0, math.pi,
               dict(body=white, dark=dark, galv=galv, glass=glass, green=green, amber=amber, red=red, yellow=yellow))
 
 finish('batch', {

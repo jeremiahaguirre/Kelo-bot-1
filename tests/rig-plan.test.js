@@ -121,7 +121,7 @@ describe('places to park', () => {
 describe('a planned path held up on the way', () => {
   it('waits with the truck at a shut door, and goes on from there without a jump when it opens', () => {
     const ctx = load(), sc = src('scene.js');
-    runInCtx(ctx, sc.slice(sc.indexOf('function keloWalkStep('), sc.indexOf('// Run the steps this frame owes')));
+    runInCtx(ctx, sc.slice(sc.indexOf('const keloLastSteps'), sc.indexOf('// Run the steps this frame owes')));
     const r = get(ctx, `keloSim = { walking: false }; arrivalRadius = () => 0.1; shut = false;
       wsDoorKeloStepBlocked = () => shut;
       keloLocomote = (d, dt) => { const P = manPose(dt), p = state.botPos, x = p.x, z = p.z; p.x = P.x; p.z = P.z; const l = Math.hypot(p.x - x, p.z - z) || 1e-9; return [(p.x - x) / l, (p.z - z) / l, l]; };

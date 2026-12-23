@@ -150,7 +150,7 @@ const PLANT_MODEL_DATA = {
     "piece": "panel_solid",
     "round": false,
     "w": 0.62,
-    "x": 3.15,
+    "x": 2.9,
     "y0": 0,
     "y1": 1.402,
     "z": -13.999
@@ -283,7 +283,7 @@ const PLANT_MODEL_DATA = {
    },
    "control": {
     "what": "work: at the operator's panel, facing it",
-    "x": 3.15,
+    "x": 2.9,
     "y": 0,
     "z": -14.62
    },
@@ -331,7 +331,7 @@ const PLANT_MODEL_DATA = {
    },
    "panel": {
     "what": "hands: the buttons of the operator's panel",
-    "x": 3.15,
+    "x": 2.9,
     "y": 1.1,
     "z": -14.135
    },
@@ -547,7 +547,7 @@ const PLANT_MODEL_DATA = {
     "x": 5.199,
     "y0": 0,
     "y1": 1.402,
-    "z": -11.2
+    "z": -10.15
    },
    {
     "d": 0.8,
@@ -651,7 +651,7 @@ const PLANT_MODEL_DATA = {
     "what": "work: at the operator's panel, facing it",
     "x": 5.82,
     "y": 0,
-    "z": -11.2
+    "z": -10.15
    },
    "drum": {
     "what": "work: the drum (riding rings, trunnions, flights)",
@@ -705,7 +705,7 @@ const PLANT_MODEL_DATA = {
     "what": "hands: the buttons of the operator's panel",
     "x": 5.335,
     "y": 1.1,
-    "z": -11.2
+    "z": -10.15
    },
    "screen": {
     "what": "work: the scalping screen and the charging belt's head",

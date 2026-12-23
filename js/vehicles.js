@@ -586,7 +586,7 @@ function updateVehicles(t) {
       const seat = stand ? (m.userData.deck || m.userData.seat) : m.userData.seat;
       const drop = stand ? 0 : keloSitPose(typeof KELO_SIT_OFFSET === 'number' ? KELO_SIT_OFFSET : 0.3, 1.3);
       const houseYaw = m.userData.house ? m.userData.house.rotation.y : 0;
-      const pitch = rsSync && rsSync.pitchSet ? rsSync.pitch : 0;
+      const flies = m.userData.flight, pitch = flies ? flies.shownPitch || 0 : rsSync && rsSync.pitchSet ? rsSync.pitch : 0;
       if (seat) {
         const a = m.rotation.y + houseYaw;
         const pitchLift = Math.sin(pitch) * seat.x;
@@ -607,7 +607,7 @@ function updateVehicles(t) {
         keloGroup.position.z += Math.cos(a) * lean;
       }
       keloGroup.rotation.order = 'YXZ';
-      keloGroup.rotation.set(stand ? pitch * 0.45 : pitch * 0.65, state.botRotY + houseYaw, bank);
+      keloGroup.rotation.set(flies ? -pitch : stand ? pitch * 0.45 : pitch * 0.65, state.botRotY + houseYaw, bank);
       // (rotors and propellers spool up and down in vehicleRideFrame)
       if (typeof vehicleRideFrame !== 'function') {
         if (m.userData.rotor) m.userData.rotor.rotation.y = t * 14;

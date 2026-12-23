@@ -1,5 +1,5 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
-Branch fix/solid-la (Solid LA and farm #3), code 0843946: trial/seventyninth b335b064 merged clean (syntax only checked after that merge). Main measured at 54cfb98c.
+Branch fix/farm-meadow (from fix/solid-la 4699e98, base trial/seventyeighth 0c28960b; trial/seventyninth is NOT in it: its road part made every frame slower and was taken back). Main measured at 54cfb98c.
 ## Next: BUG-265, before everything else, the update waits for it. NOTHING of it is built
 Jeremiah, passed on by the coordinator 2026-12-23: "The whole farm should be on flat meadow". The coordinator's order:
 1. farmSurveySite (js/farmland.js:199): count the climb over lane + the farm's own bank (FARM_BLEND 30 u); east taken (level 2.9), west no candidate any more, for new farms. The site graded flat as designed, its lane drivable by hauler, combine and forklift.

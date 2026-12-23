@@ -259,6 +259,9 @@ async function farm2Learn(v) {
 
 // --- Feeding: his own hay and grain, mixed -------------------------------------------------------------------------
 function farm2Spot(key, dx = 0, dz = 0) { const r = farmBuildingRect(key); return { x: r.x + dx * FARM_U, z: r.z + r.hd + 2.5 * FARM_U + dz * FARM_U }; }
+// With the mixer from the hay to the mill. The row of tools stands across the way south, and there is no room to turn between it and the hay shed (he
+// stood there backing to and fro till the time was up, 2026-12-23): on round the shed's back, out to the field road, and to the front of the machine shed
+function farm2MillWay() { const H = farmBuildingRect('hayshed'), W = farmBuildingRect('workshop'); return [{ x: H.x - H.hw - 6, z: H.z }, { x: H.x, z: H.z - H.hd - 5 }, { x: W.x, z: W.z + 30 }]; }
 // (outside the pen's east gate, on the field road: the feed alley side)
 function farm2PenSpot() { const p = farmWorld(FARM2_LAYOUT.pen.x1 + 2.5, 44); return { x: p.x, z: p.z }; }
 // Where he stands while the herd goes by: beside the pen's east gate and beside the pasture's, 3.5 m off the way they walk
@@ -289,7 +292,7 @@ async function farm2FeedCattle() {
         farmSay('Loading the mixer', '🌾', `Bale spear on the loader: ${Math.ceil(hayUse / 450)} round bale${hayUse > 450 ? 's' : ''} into the TMR mixer, the knives cutting it short.`);
         await farmPause(jobMinutesMs(1 + Math.ceil(hayUse / 450)));
         farmSay('Driving the mixer to the mill', '🚜');
-        if (!(await farmDrive(tractor, farm2Spot('workshop', 0, -3)))) return farmRouteWait('reaching the roller mill');
+        for (const q of farm2MillWay()) if (!(await farmDrive(tractor, q))) return farmRouteWait('reaching the roller mill');
         farmSay('Rolling the grain', '🌽', `${Math.round(cornUse)} kg of my corn and ${Math.round(wheatUse)} kg of wheat through the roller mill, then mineral, all on the mixer's scale.`);
         await farmPause(jobMinutesMs(1 + (cornUse + wheatUse) / 100));
         farmSay('Driving the feed to the cows', '🚜');

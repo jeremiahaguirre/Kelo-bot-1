@@ -432,6 +432,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-335 (Solid LA and farm #8, trial 83) In the checker's made-up farm the grain truck and the combine stand in each other's bays and the truck does not get home (358 s, against the combine). In a real save too? Then it blocks the update. Solid LA and farm #8.
 - [ ] BUG-336 (Workshop work #28, north building) The one hall lamp jumps to the next machine as he sets off (js/workshopnorth.js wnLampAt): he walks 3 to 4 s in the dark, at 1 p.m. too. Machine looks #7, own branch fix/north-lamp, for the big update.
 - [ ] BUG-337 (Driving #33) The excavator's trailer trip: the lowboy's deck (7.6 x 2.6 u) is far too small for it (11.3 x 3.9 u), he hitches and turns back; the snowmobile's haul is never planned; from the canoe to the dock his body is 12 cm in the deck's edge for 0.3 s. Driving #34.
+- [ ] BUG-338 (Performance #9, trial 83) The first picture comes 1.5 s later than on main (High, built sites, 3 starts each: 11.2 against 12.7 s); 0.7 s of it is the game file starting up. Blocks the update. Performance #9.
 - [ ] BUG-234 [seen, Skins B #1, on fix/skins and fix/skins-b only] skinlib bury() leaves a fully buried object in the file ("o.017"), and keloSkinPutOn then throws (js/kelo-model.js:348). Owner: Skins #5. CURED on fix/skins with a test (Skins #5).
 
 **On branches, not on main (fix before their merge)**

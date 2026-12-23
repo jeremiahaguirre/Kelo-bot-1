@@ -18,3 +18,13 @@ test('on his way he takes up nothing new; there, or after two minutes of a shut 
   })())`));
   assert.deepEqual(r, { setsOff: true, under: true, there: false, again: true, shut: false, elsewhere: true, stands: false });
 });
+
+test('only his own timer waits for that: "Nudge him" (runAutonomousLifeTick itself) goes first', () => {
+  const r = JSON.parse(loadBundle().run(`JSON.stringify((() => {
+    state.botPos = { x: 0, z: 0 }; state.targetPos = { x: 60, z: 0 }; state.isWalking = true;
+    let asked = 0; hasQueuedFreeJob = () => false; keloIsFree = () => true; state.unstoredItems = [];
+    agendaMailWaiting = () => false; agendaLifeTick = () => { asked++; return true; };
+    runAutonomousLifeTick(); return { asked, onTheWay: lifeStillOnTheWay() };
+  })())`));
+  assert.deepEqual(r, { asked: 1, onTheWay: true });
+});

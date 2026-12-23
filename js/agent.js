@@ -2157,7 +2157,7 @@ function scheduleNextOrganicImpulse() {
           if (keloIsFree() && !hasQueuedFreeJob()) {
             if (state.unopenedNotesQueue.length > 0) {
               await processNextUnopenedVisitorNote();
-            } else {
+            } else if (!lifeStillOnTheWay()) {   // (only this timer of his waits: Nudge him, a note, rain and what his body needs do not)
               runAutonomousLifeTick();
             }
           }
@@ -3208,7 +3208,6 @@ function lifeStillOnTheWay(now = Date.now()) {
 function runAutonomousLifeTick() {
       // Finish the current thought, build, mail run, or queued follow-up before starting something new
       if (!keloIsFree() || hasQueuedFreeJob()) return;
-      if (lifeStillOnTheWay()) return;
       // Tidy first: new things he is still holding go to the Storehouse
       // (and what he took down to use goes back on its own shelf)
       if (typeof putAwayItems === 'function' && (typeof storehouseHasPutAway === 'function' ? storehouseHasPutAway() : state.unstoredItems.length)) {

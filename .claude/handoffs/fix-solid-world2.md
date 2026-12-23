@@ -15,6 +15,7 @@ Done, measured
 
 Next, in order
 1. BUG-280's rest: as he sets off from a bench he faces (fold comes 0.2 s late), the Workshop's door leaf (town2). The arms as a number of their own in scripts/solid-check.cjs (ask before changing its version).
+   Then two walks from the coordinator's count of trial/eightythird bcc19d17 (not looked at yet): part yard1 "beside a thing 94,-140" NOT REACHED, 20.5 u short (main reaches it); "map weld" (town2, north) ends 2.1 u from it, main 0.4: does he still weld from there? That count: he in things 410 s on main, 13 s now; most left shop23 2.8, boattrip 2.8, north12 0.7.
 2. The checker: the "swim" ripples (RingGeometry round him) are water, leave them out by what they are; allowed since the count of trial 80 is through, name the new version.
 3. BUG-268: a foot up to 35 to 40 cm in one frame while he turns on the spot (keloAnim.turn, w 1) and where a settle ends as he sets off (settleFade). main 26. Skins #9 has hips in the same function (fix/skins d042a075, keloHipsAt).
 4. Stairs of Workshop floors 2 and 3; hands at the annealer after stepping back 11 cm (limit 20); two equal runs of the whole checker.

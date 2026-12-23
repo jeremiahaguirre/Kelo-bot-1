@@ -98,3 +98,12 @@ describe('the plant\'s barrier', () => {
     ctx.state.vehicles[0].z = 40; assert.equal(run(6)[0], 0, 'down again'); ctx.state.riding = null; ctx.state.vehicles[0].z = 8.5; assert.equal(run(5)[0], 0, 'one parked 12.5 u off does not open it');
   });
 });
+
+describe('a plan never begins with a move the last check refuses', () => {
+  it('near its start: deeper in what is drawn than it stands is no, sliding off is yes', () => {
+    const w = world(); w.run('post(1.72, 3)');   // (its flank is at 1.6: beside it, not in it by the check, in it by the planners\' margin)
+    w.run('vsMeshOf = () => ({ isObject3D: true, position: { y: 0 } }); vsBoxes = () => ({ out: [{ x: 0, z: 0, ux: 1, uz: 0, hl: 4, hw: 1.5, y0: 0.3, y1: 2 }] }); getIslandGroundHeight = () => 0; vsTile = (i, j) => { const T = vsMap.tiles.get(vsKey(i, j)); return T ? T.cells : null; };');
+    const r = JSON.parse(w.run('JSON.stringify((() => { const d = vsDeeper({ id: "a" }, { x: 0, z: 0, h: 0 }); return [d(0, 0, 0), d(0.3, 0, 0), d(-0.3, 0, 0), d(0, -0.5, 0), d(0, 0, 0.1)]; })())'));
+    assert.deepEqual(r, [false, true, false, false, true]);
+  });
+});

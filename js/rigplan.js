@@ -316,7 +316,8 @@ function rigToJob(me, s, goals, opts = {}) {
       const load = opts.load || null, others = opts.others || drvOtherVehicles(me), R = me.turnR, tries = [], todo = goals.slice();
       const solid = opts.solid || rigGround(me, s, s, goals), pad = opts.pad === undefined ? RIG_PAD : opts.pad;
       const fit = rigFit(me, load, solid, others, pad), bare = rigFit(me, load, solid, others), h0 = fit(s);
-      const ok = q => { const n = fit(q); return n === 0 || (n <= h0 && Math.hypot(q.x - s.x, q.z - s.z) < 4); };
+      const deeper = manDeeper(s, me, manFootprint(me));
+      const ok = q => { const n = fit(q); return n === 0 || (n <= h0 && Math.hypot(q.x - s.x, q.z - s.z) < 4 && !(deeper && deeper(q.x, q.z, q.h))); };
       // (a few poses along it first: most that don't fit are found out by those)
       const all = (p, f) => { for (const n of [16, 4, 1]) for (let i = n - 1; i < p.length; i += n) if (!f(p[i])) return false; return true; };
       const look = g => {

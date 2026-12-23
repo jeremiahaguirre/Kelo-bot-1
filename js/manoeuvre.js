@@ -546,11 +546,14 @@ function manTownDepth(x, z, h, me, fp) {
       return deep;
     }
 // A planned move may go on for its first units over the margins it stands in at the start s, but a long machine never further
-// into the town than it stands (BUG-128: up to 0.55 u). The test for that, or null for the others
+// into the town than it stands (BUG-128: up to 0.55 u), and nobody deeper into what is drawn there, by the last check's own measure
+// (js/vehiclesolid.js vsDeeper: a plan that began a hair nearer to the Workshop's corner was held 27 times, and made again each time).
+// The test for that, or null for the others
 function manDeeper(s, me, fp) {
-      if (typeof TOWN_NO_VEHICLES === 'undefined' || me.len < MAN_CORNER_LEN) return null;
+      const drawn = typeof vsDeeper === 'function' && me.v && !me.artic ? vsDeeper(me.v, s) : null;
+      if (typeof TOWN_NO_VEHICLES === 'undefined' || me.len < MAN_CORNER_LEN) return drawn;
       const d0 = manTownDepth(s.x, s.z, s.h, me, fp);
-      return (x, z, h) => manTownDepth(x, z, h, me, fp) > d0 + 0.02;
+      return (x, z, h) => manTownDepth(x, z, h, me, fp) > d0 + 0.02 || Boolean(drawn && drawn(x, z, h));
     }
 // How far it gets, steered along `route` as the plain driving steers it, before its body is further into the town than
 // it is now: units, Infinity if it stays out for `far`

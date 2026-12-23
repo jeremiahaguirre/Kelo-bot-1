@@ -323,6 +323,12 @@ function vsInDrawn(body, pad = 0) {
       }
       return o;
     }
+// Is it at a pose near the start s deeper in what is drawn than at s, as vsTry would find? The test for the planners, or null
+function vsDeeper(v, s) {
+      const m = vsMeshOf(v.id); if (!m || !m.isObject3D || !vsReady()) return null;
+      const out = vsBoxes(v.id, m).out, at = (x, z, h) => vsInDrawn(vsPlace(out, x, m.position.y, z, h - Math.PI / 2)).max, d0 = at(s.x, s.z, s.h);
+      return (x, z, h) => at(x, z, h) > (d0 > 0 ? d0 + 0.01 : 0);
+    }
 // How deep a body (boxes in the world) is in each vehicle there: Map vehicle -> depth; only those it is in
 function vsTouches(body, vehicles, pad) {
       const out = new Map();

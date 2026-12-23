@@ -14,9 +14,9 @@ const HVY_KIT = ['jack', 'l', 'r', 'tug'];
 // room: how the jack comes in there (m), put: where he stands to set it down, [outward, to the front] of it
 const HVY_TRIP = {
   reflow: { up: { x: 5.54, z: 4.41, ry: 0 }, leg: 1, by: [['back', -1.1, 1.45], ['right', 0, 2.2], ['left', 0, 5]], wait: 2.9, out: 3.3, gate: true,
-    room: { l: { far: 0.25, put: [0.48, 0] }, r: { far: 0.55, inward: 0.3, put: [-0.28, 0.40] } } }
+    room: { l: { far: 0.25, put: [0.62, 0] }, r: { far: 0.55, inward: 0.3, put: [-0.30, 0.52] } } }
 };
-const HT = { hold: 0.26, tug: 0.415, hook: 0.44, wheel: 0.15, face: 0.42, lid: 0.425, lidZ: -0.10, upright: -0.50, pace: 1.1, drag: 1.3, carry: 0.74, ahead: 0.36 };
+const HT = { hold: 0.26, hip: 0.37, hipBack: 0.05, tug: 0.415, hook: 0.44, wheel: 0.15, face: 0.42, lid: 0.425, lidZ: -0.10, upright: -0.98, pace: 1.1, drag: 1.3, carry: 0.74, ahead: 0.36 };
 const HVY_ASIDE = { f: 'lift', x: 7.25, z: 5.3, h: Math.PI };
 let hvyRt = null, hvyHook = null, hvyHeld = {}, hvyActs = false;
 if (typeof keloEveryFrame === 'function') keloEveryFrame(() => { if (hvyHook) hvyHook(); });
@@ -90,6 +90,11 @@ if (typeof buildWorkshop3D === 'function') {
     return r;
   };
 }
+// Whatever stands on the platform goes with it, whoever calls it (at rest it hangs on the platform itself)
+if (typeof wsUpdateLift === 'function') {
+  const baseLiftHvy = wsUpdateLift;
+  wsUpdateLift = function (...a) { const r = baseLiftHvy.apply(this, a); if (hvyActs && hvyRt && !Object.keys(hvyHeld).length && hvyOnPlatform()) hvyShow(); return r; };
+}
 // He and the forklift go round them
 function hvyCircles(floor) {
       const out = [], key = hvyKey(), up = hvyLiftUp(), lf = Math.abs(up) < 0.05 ? 1 : Math.abs(up - (wsFloorY(2) - WS_F1 - wsGroup.position.y)) < 0.05 || Math.abs(up - (wsFloorY(2) - WS_F1)) < 0.05 ? 2 : 0;
@@ -101,7 +106,7 @@ function hvyCircles(floor) {
       HVY_KIT.forEach(n => {
         const p = hvyKitAt(n);
         if (hvyHeld[n] || !on(p.f)) return;
-        const d = hvyDir(p.h), row = n === 'tug' ? [-0.3, 0.05] : n === 'jack' ? [0] : [-0.45, 0, 0.45, 0.62 + (p.q || 0)], r = n === 'tug' ? 0.27 : n === 'jack' ? 0.17 : 0.18;
+        const d = hvyDir(p.h), row = n === 'tug' ? [-0.3, 0.05] : n === 'jack' ? [0] : [-0.45, 0, 0.45, 0.62 + (p.q || 0)], r = n === 'tug' ? 0.40 : n === 'jack' ? 0.17 : 0.18;
         row.forEach(k => put(p.x + d.x * k * WSH_U, p.z + d.z * k * WSH_U, r * WSH_U, p.f, n === 'tug' ? 'the tug' : n === 'jack' ? 'the toe jack' : 'the skates'));
       });
       return out;
@@ -121,7 +126,7 @@ function hvyHe(n, p) { const d = hvyDir(p.h), k = hvyGrip(n, p) + HT.hold * WSH_
 function hvyMarks(n) { const o = n === 'tug' ? hvyRt.tug : hvyRt.pairs[n], M = o.userData.marks; return { o, l: n === 'tug' ? M.tug_l : M.pair_l, r: n === 'tug' ? M.tug_r : M.pair_r }; }
 function hvyBoth(n) { const m = hvyMarks(n), a = new THREE.Vector3(), b = new THREE.Vector3(); return () => { m.o.updateMatrixWorld(true); m.l.getWorldPosition(a); m.r.getWorldPosition(b); return wshPair(a, b); }; }
 // (behind him one hand has it, the one it is behind)
-function hvyBehind(n) { const m = hvyMarks(n), a = new THREE.Vector3(), b = new THREE.Vector3(); return () => { m.o.updateMatrixWorld(true); m.l.getWorldPosition(a); m.r.getWorldPosition(b); return { l: null, r: wshPair(a, b).r }; }; }
+function hvyBehind(n) { const m = hvyMarks(n), a = new THREE.Vector3(), b = new THREE.Vector3(); return () => { m.o.updateMatrixWorld(true); m.l.getWorldPosition(a); m.r.getWorldPosition(b); const k = keloGroup.position; return { l: null, r: Math.hypot(a.x - k.x, a.z - k.z) < Math.hypot(b.x - k.x, b.z - k.z) ? a : b }; }; }
 function hvyPut(n, p, f, tip) { if (n === 'tug') { hvyTugPose(hvyRt.tug, p, f); if (hvyKitAt('jack').f === 'tug') hvyJackPose(hvyRt.jack, { f: 'tug' }, { ...p, f }); } else hvyPairPose(hvyRt.pairs[n], p, f, tip); }
 // Along poses, whatever it is where his feet have got to: he(p) = { x, z, face }, set(p)
 async function hvyRoll(ctx, poses, he, set, onPose = null, pace = HT.pace) {
@@ -162,13 +167,18 @@ async function hvyTow(ctx, n, via, to) {
         await hvyFace(ctx, p.h);
         // behind him: the handle at his back, the thing on its wheels after it
         const len = hvyGrip(n, p) + (tug ? HT.wheel * WSH_U : 0), W = tug ? HT.wheel * WSH_U : 0, d0 = hvyDir(p.h), B = { x: p.x - d0.x * W, z: p.z - d0.z * W };
+        // (as he sets off it comes from behind him to his right hip, and back behind him before he turns round)
+        let side = 0;
         hvyHook = () => {
-          const e = hvyHere(), g = hvyDir(indoorTrip.rotY), G = { x: e.x - g.x * HT.hold * WSH_U, z: e.z - g.z * HT.hold * WSH_U }, dx = G.x - B.x, dz = G.z - B.z, d = Math.hypot(dx, dz) || 1;
+          const e = hvyHere(), g = hvyDir(keloGroup.rotation.y), bk = (HT.hold - (HT.hold - (tug ? 0.22 : HT.hipBack)) * Math.max(0, side * 2 - 1)) * WSH_U, sd = (tug ? 0.42 : HT.hip) * Math.min(1, side * 2) * WSH_U, G = { x: e.x - g.x * bk - g.z * sd, z: e.z - g.z * bk + g.x * sd }, dx = G.x - B.x, dz = G.z - B.z, d = Math.hypot(dx, dz) || 1;
           B.x = G.x - dx / d * len; B.z = G.z - dz / d * len;
           p.h = Math.atan2(dx, dz); p.x = B.x + dx / d * W; p.z = B.z + dz / d * W;
           show();
         };
+        const slide = to => { const s0 = side; return ctx.animate(700, k => { side = s0 + (to - s0) * hvyEase(k); }); };
+        await slide(1);
         for (const [x, z] of via) await ctx.walk(x, z);
+        await slide(0);
         hvyHook();
         hvyHook = null;
         free(); free = wshHands(hvyBoth(n));
@@ -189,15 +199,15 @@ async function hvyJackCarry(ctx, to, stand) {
       const where = p => { if (p.f !== 'tug') return { pos: new THREE.Vector3(p.x, hvyY(p.f), p.z), ry: p.h, yaw: p.yaw || 0, pitch: p.yaw ? -HV.low0 : HT.upright };
         const T = hvyKitAt('tug'), d = hvyDir(T.h), k = HT.lidZ * u; return { pos: new THREE.Vector3(T.x + d.x * k, hvyY(T.f) + HT.lid * u, T.z + d.z * k), ry: T.h, yaw: 0, pitch: HT.upright }; };
       // beside the tug, on the side where there is room; before the jack elsewhere
-      const besideTug = T => { const d = hvyDir(T.h), k = HT.lidZ * u, side = T.x > 6.5 ? -1 : 1, s = Math.abs(d.z) > 0.5 ? { x: side, z: 0 } : { x: 0, z: 1 }; return { x: T.x + d.x * k + s.x * 0.62 * u, z: T.z + d.z * k + s.z * 0.62 * u }; };
-      const a = where(from), A = grip(a.pos, a.ry), sa = from.f === 'tug' ? besideTug(tug) : from.at || { x: from.x + 0.46 * u, z: from.z };
+      const besideTug = T => { const d = hvyDir(T.h), k = HT.lidZ * u, side = T.x > 6.5 ? -1 : 1, s = Math.abs(d.z) > 0.5 ? { x: side, z: 0 } : { x: 0, z: 1 }; return { x: T.x + d.x * k + s.x * 0.74 * u, z: T.z + d.z * k + s.z * 0.74 * u }; };
+      const a = where(from), A = grip(a.pos, a.ry), sa = from.f === 'tug' ? besideTug(tug) : from.at || { x: from.x + 0.60 * u, z: from.z };
       const put = (g, ry, yaw, pitch) => { hvyParent(o, 0, 0, 0, 1); P.copy(G).applyAxisAngle(up, ry); o.position.copy(g).sub(P); o.rotation.set(0, ry, 0); hvyJackLever(o, yaw, pitch); };
-      const inHands = () => { const e = hvyHere(), d = hvyDir(indoorTrip.rotY); return { g: new THREE.Vector3(e.x + d.x * HT.ahead * u, wsFloorY(workshopTrip.floor) - wsGroup.position.y + HT.carry * u, e.z + d.z * HT.ahead * u), ry: indoorTrip.rotY }; };
+      const inHands = () => { const e = hvyHere(), d = hvyDir(keloGroup.rotation.y); return { g: new THREE.Vector3(e.x + d.x * HT.ahead * u, wsFloorY(workshopTrip.floor) - wsGroup.position.y + HT.carry * u, e.z + d.z * HT.ahead * u), ry: keloGroup.rotation.y }; };
       const l = new THREE.Vector3(), r = new THREE.Vector3(), hands = () => { o.updateMatrixWorld(true); l.set(-0.03, 0.232, 0.036).multiplyScalar(u).applyMatrix4(o.matrixWorld); r.set(0.03, 0.232, 0.036).multiplyScalar(u).applyMatrix4(o.matrixWorld); return wshPair(l, r); };
-      const bend = v => { indoorTrip.pose = () => keloSquat(indoorTrip.crouch); indoorTrip.crouchTarget = v; };
+      // (down on his knees and leaning in, as js/projects.js has him at a stack on the floor)
+      let deep = 1; const bend = v => { if (v) deep = v; indoorTrip.pose = () => { keloSquat(indoorTrip.crouch); if (keloBody) keloBody.rotation.x = 0.7 * Math.min(1, indoorTrip.crouch / deep); }; indoorTrip.crouchTarget = v; };
       await ctx.walk(sa.x, sa.z); await hvyFace(ctx, Math.atan2(A.x - hvyHere().x, A.z - hvyHere().z));
-      const low = from.f === 'tug' ? 0.1 : 0.55;
-      bend(low * u); await tripPause(700);
+      bend(from.f === 'tug' ? 0.5 : 0.95); await tripPause(700);
       const free = wshHands(hands);
       hvyHeld.jack = true;
       try {
@@ -210,7 +220,7 @@ async function hvyJackCarry(ctx, to, stand) {
         await ctx.walk(sb.x, sb.z); await hvyFace(ctx, Math.atan2(Bg.x - hvyHere().x, Bg.z - hvyHere().z));
         hvyHook = null;
         const e0 = inHands(), t1 = hvyTurnBy(e0.ry, b.ry);
-        bend((to.f === 'tug' ? 0.1 : 0.55) * u);
+        bend(to.f === 'tug' ? 0.5 : 0.95);
         await ctx.animate(1700, k => { const e = hvyEase(k); put(e0.g.clone().lerp(Bg, e), e0.ry + t1 * e, b.yaw * e, HT.upright + (b.pitch - HT.upright) * e); });
         const h = HVY_HOME.jack;
         hvyKitSet('jack', to.home ? null : to.f === 'tug' ? { f: 'tug' } : { f: to.f, x: b.pos.x, z: b.pos.z, h: b.ry, yaw: b.yaw, at: { ...stand } }); void h;
@@ -219,7 +229,7 @@ async function hvyJackCarry(ctx, to, stand) {
     }
 // The jack before side s of the machine as it stands, ready for hvySide
 async function hvyJackTo(ctx, key, s) {
-      const m = hvyMachine(key), T = HVY_TRIP[key], up = m.f === 2, Q = up && T.room ? T.room[s] : {}, k = s === 'l' ? -1 : 1, far = Q.far === undefined ? HV.far : Q.far, w = smtSize(key).w / 2 / WSH_U, p = hvySite(m, k * (w + HV.face), HVY[key].jack + far), out = Q.put || [-0.28, 0.40];
+      const m = hvyMachine(key), T = HVY_TRIP[key], up = m.f === 2, Q = up && T.room ? T.room[s] : {}, k = s === 'l' ? -1 : 1, far = Q.far === undefined ? HV.far : Q.far, w = smtSize(key).w / 2 / WSH_U, p = hvySite(m, k * (w + HV.face), HVY[key].jack + far), out = Q.put || [-0.30, 0.52];
       const h = m.ry + k * Math.PI / 2, st = hvySite(m, k * (w + HV.face + out[0]), HVY[key].jack + far + out[1]), is = hvyKitAt('jack');
       if (is.f === m.f && Math.hypot(is.x - p.x, is.z - p.z) < 0.05) return;
       await hvyJackCarry(ctx, { f: m.f, x: p.x, z: p.z, h, yaw: -k * Math.PI / 2 }, st);
@@ -233,7 +243,7 @@ async function hvyOneSide(ctx, key, s, into) {
         const p = rt.pairs[s].position, h = m.ry;
         lineRecord().kit = lineRecord().kit || {};
         lineRecord().kit[s] = into ? { f: 'under' } : { f: up && T.gate ? 'lift' : m.f, x: p.x, z: p.z, h, q: HVY[key].reach };
-        const j = rt.jack.position, k = s === 'l' ? -1 : 1, Q = (rt.room && rt.room[s]) || {}, out = Q.put || [-0.28, 0.40], w = smtSize(key).w / 2 / WSH_U, far = Q.far === undefined ? HV.far : Q.far;
+        const j = rt.jack.position, k = s === 'l' ? -1 : 1, Q = (rt.room && rt.room[s]) || {}, out = Q.put || [-0.30, 0.52], w = smtSize(key).w / 2 / WSH_U, far = Q.far === undefined ? HV.far : Q.far;
         lineRecord().kit.jack = { f: m.f, x: j.x, z: j.z, h: m.ry + k * Math.PI / 2, yaw: -k * Math.PI / 2, at: hvySite(m, k * (w + HV.face + out[0]), HVY[key].jack + far + out[1]) };
         hvyMachineSet(key, { [s]: into ? 'pads' : 'feet' });
       } finally { hvyOn = null; hvyHeld = {}; rt.floor = m.f; hvyShow(); }
@@ -292,8 +302,8 @@ async function hvyNextStep(ctx) {
           }
           const t = hvyTugAt(key, m);
           if (Math.hypot(K('tug').x - t.x, K('tug').z - t.z) > 0.05) {
-            if (K('jack').f !== 'tug' && !K('jack').side) { ctx.say('Putting the toe jack aside'); await hvyJackCarry(ctx, { f: 1, x: 2.2, z: -6.6, h: 0 }, { x: 2.2, z: -5.9 }); hvyKitSet('jack', { ...K('jack'), side: true, at: { x: 2.2, z: -5.9 } }); return true; }
-            ctx.say(`Fetching the electric tug for the ${name}`); await hvyTow(ctx, 'tug', [[2.4, -4.6], [2.6, -8.7], [t.x, -10], [t.x, -12.2]], { f: 1, ...t }); return true;
+            if (K('jack').f !== 'tug' && !K('jack').side) { ctx.say('Putting the toe jack aside'); await hvyJackCarry(ctx, { f: 1, x: 2.2, z: -6.6, h: 0 }, { x: 2.2, z: -5.64 }); hvyKitSet('jack', { ...K('jack'), side: true, at: { x: 2.2, z: -5.64 } }); return true; }
+            ctx.say(`Fetching the electric tug for the ${name}`); await hvyPushTug(ctx, hvyTugWay(K('tug'), [[-4.9, -4.6], [-4.6, -3.9], [2.6, -4.4], [2.6, -9.6], [t.x, -9.6], [t.x, t.z]], t.h)); return true;
           }
           if (K('jack').f !== 'tug') { ctx.say("Putting the toe jack on the tug's lid"); await hvyJackCarry(ctx, { f: 'tug' }); return true; }
           ctx.say(`Pushing the ${name} on to the freight elevator with the tug`, 'Slowly. It rolls straight in.');
@@ -313,6 +323,7 @@ async function hvyNextStep(ctx) {
         }
         // at its place: the tug aside, the gate open, the jack, the pairs out, right side first
         const L = async () => { if (Math.abs(hvyLiftUp() - (wsFloorY(2) - WS_F1)) > 0.02) { ctx.stop.stand = await wsCallLift(ctx.site, hvyHere()); hvyShow(); } };
+        if (workshopTrip.floor === 1) { await ctx.walk(5.0, 5.7); ctx.say('Freight elevator: up to floor 2'); await hvyLiftTo(ctx, 2); return true; }
         await L();
         if (K('tug').f === 'lift' && K('tug').x < 7) { ctx.say('Parking the tug at the side of the platform'); const t = K('tug'), a = Math.atan2(t.x - HVY_ASIDE.x, t.z - HVY_ASIDE.z); await hvyPushTug(ctx, hvyTurns([{ ...t }, { ...t, h: a }, { ...HVY_ASIDE, h: a }, { ...HVY_ASIDE }])); return true; }
         const s = m.r === 'pads' ? 'r' : m.l === 'pads' ? 'l' : null;
@@ -333,6 +344,7 @@ async function hvyNextStep(ctx) {
       }
       // the kit home
       if (!hvyKitOut()) return false;
+      if (workshopTrip.floor === 1 && HVY_KIT.some(n => K(n).f === 2)) { await ctx.walk(5.0, 5.7); ctx.say('Freight elevator: up to floor 2'); await hvyLiftTo(ctx, 2); return true; }
       if (HVY_KIT.some(n => K(n).f === 2 || (K(n).f === 'lift' && workshopTrip.floor === 2))) {
         if (K('jack').f === 2) { ctx.say("Putting the toe jack on the tug's lid"); await hvyJackCarry(ctx, { f: 'tug' }); return true; }
         await ctx.walk(5.5, 5.6);
@@ -343,9 +355,21 @@ async function hvyNextStep(ctx) {
       }
       ctx.say('Taking the skates, the tug and the toe jack back to their place');
       ['l', 'r', 'tug'].forEach(n => { if (K(n).f === 'lift') lineRecord().kit[n].f = 1; });
-      for (const n of ['l', 'r', 'tug']) if (lineRecord().kit[n]) { const H = HVY_HOME[n], e = hvyHe(n, { ...H, q: K(n).q || 0 }); await hvyTow(ctx, n, n === 'tug' ? [[5.4, -3.6], [-3.4, -3.2], [e.x + 0.2, H.z + 1.0], [e.x + 0.5, H.z]] : [[2.4, 5.3], [0.6, -1], [-3.0, -4.4], [e.x + 0.3, H.z]], { ...H, home: true }); return true; }
-      if (K('jack').f !== 1 || lineRecord().kit.jack) { const H = HVY_HOME.jack; await hvyJackCarry(ctx, { ...H, home: true }, { x: H.x + 0.46 * WSH_U, z: H.z }); }
+      if (lineRecord().kit.tug && !lineRecord().kit.l && !lineRecord().kit.r) { const H = HVY_HOME.tug; await hvyPushTug(ctx, hvyTugWay(K('tug'), [[K('tug').x, H.z], [H.x, H.z]], H.h)); hvyKitSet('tug', null); return true; }
+      for (const n of ['l', 'r']) if (lineRecord().kit[n]) { const H = HVY_HOME[n], e = hvyHe(n, { ...H, q: K(n).q || 0 }); await hvyTow(ctx, n, [[2.4, 5.3], [0.6, -1], [-3.0, -4.4], [e.x + 0.3, H.z]], { ...H, home: true }); return true; }
+      if (K('jack').f !== 1 || lineRecord().kit.jack) { const H = HVY_HOME.jack; await hvyJackCarry(ctx, { ...H, home: true }, { x: H.x + 0.60 * WSH_U, z: H.z }); }
       return true;
+    }
+// The tug's way through points: straight on hook first, or back the way he stands, a turn on the spot between
+function hvyTugWay(p, pts, h) {
+      const way = [{ x: p.x, z: p.z, h: p.h }];
+      for (const [x, z] of pts) {
+        const a = way[way.length - 1], go = Math.atan2(x - a.x, z - a.z), t = Math.abs(hvyTurnBy(a.h, go)) < 0.15 ? a.h : go + Math.PI;
+        if (Math.abs(hvyTurnBy(a.h, t)) > 0.01) way.push({ x: a.x, z: a.z, h: t });
+        way.push({ x, z, h: t });
+      }
+      const e = way[way.length - 1]; if (Math.abs(hvyTurnBy(e.h, h)) > 0.001) way.push({ x: e.x, z: e.z, h });
+      return hvyTurns(way);
     }
 // The tug before him along poses, saved at the end
 async function hvyPushTug(ctx, poses) {
@@ -357,7 +381,8 @@ async function hvyPushTug(ctx, poses) {
 async function hvyBringIn(key) {
       let done = false;
       await wshGlb('machine-mover').promise;
-      const up = key && hvyMachine(key).f === 2 || !key && HVY_KIT.some(n => hvyKitAt(n).f === 2);
+      // (what stands on the platform goes up with him from floor 1: at floor 2's call button the pallet truck is in his way)
+      const down = hvyOnPlatform() && hvyLiftUp() < 0.02, up = !down && (key ? hvyMachine(key).f === 2 : HVY_KIT.some(n => hvyKitAt(n).f === 2));
       await goIntoWorkshop({ title: key ? `Bringing the ${lineName(key)} to floor 2` : 'Putting the skates and the tug away', stops: [{ floor: up ? 2 : 1, stand: null, act: async ctx => {
         hvyActs = true; hvyShow();
         try { for (let n = 0; n < 40 && hvyPending(); n++) { if (!(await hvyNextStep(ctx))) break; hvyShow(); } done = !hvyPending(); }

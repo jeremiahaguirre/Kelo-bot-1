@@ -14,6 +14,8 @@ const play = async ({ step, arg, wait, free, S: S0 }) => {
     store: () => forkliftMovePallet(), up3: async () => { await forkliftMovePallet('glass batch'); await idle(); return forkliftDeliverUpstairs(); },
     pd: (key, what = 'machine parts') => forkliftSupplyDelivery(key, what, null), down: (key, what = 'machine parts') => forkliftNorthPartDown(key, what),
     casting: () => forkliftSupplyDelivery('A1', 'big casting for the gantry mill', null),
+    // (the casting that was brought is used up: the next job brings its own to the same place, there is only one)
+    gone: async () => { const is = q => /casting/i.test(String(q && q.what || '')), roots = []; scene.traverse(o => { if (o.name === 'casting_skid') { let q = o; while (q.parent && q.parent !== scene) q = q.parent; if (!roots.includes(q)) roots.push(q); } }); for (const o of roots) { scene.remove(o); const k = forkliftPlacedPallets.indexOf(o); if (k >= 0) forkliftPlacedPallets.splice(k, 1); } const w = state.workshop || {}; const had = (w.pallets || []).length; w.pallets = (w.pallets || []).filter(q => !is(q)); wsContentsCache.t = -1e9; await wait(8000); return roots.length === 1 && had - w.pallets.length === 1 ? true : 'taken off ' + roots.length + ' ' + (had - w.pallets.length); },
     sheet: () => forkliftSupplyDelivery('R1', 'plywood sheet stock', null, { sheet: {} }), bed: () => forkliftSheetToBed('R1'),
     crate: async () => { poCratePadPut('machine parts'); await wait(500); await idle(); return forkliftFetchPoCrate(); },
     haul: () => { const b = workshopAssemblyBay(3); return forkliftCarryBuildParts({ id: 'hv', bom: { name: 'Test plane' }, site: { x: b.x, z: b.z, inWorkshop: true, bay: 3 } }, { name: 'Engine' }, forkliftHaulPlan); },
@@ -41,7 +43,7 @@ const play = async ({ step, arg, wait, free, S: S0 }) => {
 };
 const HYD = 'A cast iron fire hydrant', GAS = 'A cylinder of argon gas', STOCK = 'A bundle of steel bar stock', WRAP = 'A roll of bale net wrap';
 const P = {
-  l1: [['store'], ['store']], l2: [['up3']], l3: [['pd', 'E3'], ['down', 'E3']], l4: [['casting'], ['job', 'taurus']], l5: [['sheet'], ['bed']], l6: [['crate']], l7: [['haul']], l8: [['north']], l9: [['bay']],
+  l1: [['store'], ['store']], l2: [['up3']], l3: [['pd', 'E3'], ['down', 'E3']], l4: [['casting'], ['gone'], ['job', 'taurus']], l5: [['sheet'], ['bed']], l6: [['crate']], l7: [['haul']], l8: [['north']], l9: [['bay']],
   l10: [['weldpallet'], ['weld']], l16: [['weld']], l17: [['job', 'taurus']], l11: [['home', HYD], ['bring', HYD, 34, 2], ['home', WRAP]], l12: [['home', GAS], ['bring', GAS, 6, -14], ['home', STOCK]], l13: [['mega', 'observatory']], l14: [['mega', 'lighthouse']], l15: [['pd', 'A1'], ['pd', 'R1']]
 };
 module.exports = Object.fromEntries(Object.entries(P).map(([k, jobs]) => [k, { play, arg: { jobs }, extra: true, game: 4000 }]));

@@ -63,6 +63,7 @@ async function begin(page, area) {
 // node scripts/matrix-check-live.cjs <site> <site> [level]: in every picture, at home, in LA and home again, everything that is drawn stands where its own numbers say, worked out from
 // scratch; meanwhile vehicles come and go, what he carries, things hung into the scene and into a part of it for a moment, all to be right in the very next picture
 (async () => { const s = await open(B); await s.page.evaluate('__pictures(true)');
+  await s.page.evaluate(async () => { await ensureLaLoaded(); });
   await s.page.evaluate(() => { const R = window.__m = { pictures: 0, things: 0, wrong: 0, late: 0, turns: 0, who: {} }, a = new THREE.Matrix4(), M = new Map(); let expect = null;
     const note = (o, w) => { let r = o; while (r.parent && r.parent !== scene) r = r.parent; const k = w + ' ' + (o.name || o.type) + ' < ' + (r.name || Object.keys(r.userData)[0] || r.type); R.who[k] = (R.who[k] || 0) + 1; };
     const look = (o, up) => { if (!o.visible) return; const own = o.matrixWorldAutoUpdate === false || Object.prototype.hasOwnProperty.call(o, 'updateMatrixWorld') || o.updateMatrixWorld !== THREE.Object3D.prototype.updateMatrixWorld || o.isCamera || o.isLight; if (own) return;

@@ -318,7 +318,9 @@ function keloSettleStep(a, out, dt) {
     }
 
 // What a walking step moves above his hips
-const KELO_STEP_UP = ['lArmX', 'rArmX', 'lArmZ', 'rArmZ', 'lElbowX', 'rElbowX', 'bodyX', 'bodyY', 'bodyZ', 'headX', 'headY', 'headZ'];
+const KELO_STEP_UP = ['lArmX', 'rArmX', 'lArmZ', 'rArmZ', 'lElbowX', 'rElbowX', 'bodyX', 'bodyY', 'bodyZ', 'headX', 'headY', 'headZ', 'bodyShift'];
+// More than this in one frame is a leap, not a step (at rest, and for every second of the frame): his arms, his back, his hips to the side
+const KELO_STEP_LEAP = KELO_STEP_UP.map(n => (/Arm|Elbow/.test(n) ? [0.25, 8] : /^body[XYZ]/.test(n) ? [0.06, 2] : n === 'bodyShift' ? [0.02, 0.5] : null));
 // The most his arms (rad/s) and back turn while he works standing inside: about 3 m/s at the hand (BUG-162)
 const KELO_CALM_TOP = { lArmX: 3.4, rArmX: 3.4, lElbowX: 3.4, rElbowX: 3.4, bodyX: 1.5 };
 function finishKeloPose(t) {
@@ -494,13 +496,17 @@ function finishKeloPose(t) {
       // Changed in one frame his back swung 13 degrees and his hands 17 cm as he reached for a machine, BUG-162)
       // (and the other way round: off again before it had run out, between two legs of a way, they were there in one frame, 17 to 26 cm)
       // (and when his speed falls away in a frame and with it a run becomes a stroll: 40 cm at the hand)
-      let leap = 0;
-      for (let i = 0; i < 6; i++) { leap = Math.max(leap, Math.abs(up.own[i] - up.was[i])); }
+      // (his back twisted 10 to 15 degrees and his hips went 12 cm to the side in one frame, and his hands with them, BUG-256)
+      let leap = false;
+      for (let i = 0; i < KELO_STEP_UP.length; i++) { const L = KELO_STEP_LEAP[i]; if (L && Math.abs(up.own[i] - up.was[i]) > L[0] + L[1] * dt) leap = true; }
       up.was.set(up.own);
-      if (up.walking !== walking || act <= 0.001 && up.act > 0.05 || leap > 0.25 + 8 * dt) {
+      // (while one such moment is still young the next leap goes into it, from where he is, and it ends when it would have:
+      // begun again as his legs came to rest, his shoulders turned longer and swung a broom's head 34 cm in one frame)
+      const fresh = smoothstep(up.k);
+      if (up.walking !== walking || act <= 0.001 && up.act > 0.05 || leap && fresh <= 0.8) {
         for (let i = 0; i < KELO_STEP_UP.length; i++) up.left[i] = up.last[i];
         up.k = 1;
-      }
+      } else if (leap) for (let i = 0; i < KELO_STEP_UP.length; i++) up.left[i] = up.own[i] + (up.last[i] - up.own[i]) / fresh;
       if (riding || resting) up.k = 0;
       const upK = smoothstep(up.k);
       for (let i = 0; i < KELO_STEP_UP.length; i++) {

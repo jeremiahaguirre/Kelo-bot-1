@@ -261,7 +261,6 @@ function vsMapFrame() {
       const M = vsMap, t0 = performance.now(), ride = Boolean(state.riding);
       for (const id in vehicleMeshes) if (vehicleMeshes[id] && !vehicleMeshes[id].userData.vsVehicle) vehicleMeshes[id].userData.vsVehicle = true;
       if (typeof fuelDepotBowser !== 'undefined' && fuelDepotBowser) fuelDepotBowser.userData.vsVehicle = true;
-      if (ride) solidScanFrame();
       vsReadyFrame();
       // (all of the land is on the map and nothing drives: one look every few frames is enough, a parked vehicle costs nothing. The
       // round went on at half a millisecond of every frame, for good. Once he is in the seat the tiles round it and along its way come first)

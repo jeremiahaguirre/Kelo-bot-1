@@ -46,7 +46,7 @@ let chunkFrameMs = 0;
 // The renderer asks every object's layers.test(camera.layers) first, for the main view (projectObject)
 // and again for the shadow map (with the same camera), so a chunk decides both here.
 class KeloChunkLayers extends THREE.Layers {
-  constructor(chunk, mask) { super(); this.mask = mask; this.chunk = chunk; this.gen = -1; this.sig = NaN; this.busyAt = 0; this.nofog = false; this.shadowPart = null; this.shadowLeftAt = 0; this.picturePart = null; this.pictureLeftAt = 0; this.twin = null; }
+  constructor(chunk, mask) { super(); this.mask = mask; this.chunk = chunk; this.gen = -1; this.sig = NaN; this.sigMask = mask; this.sigCast = null; this.busyAt = 0; this.changedAt = 0; this.nofog = false; this.shadowPart = null; this.shadowLeftAt = 0; this.shadowLone = 0; this.picturePart = null; this.pictureLone = 0; this.pictureLeftAt = 0; this.twin = null; }
   test(layers) {
     if ((this.mask & layers.mask) === 0) return false;
     const c = this.chunk;
@@ -74,7 +74,7 @@ function chunkGet(key) {
       let c = chunkMap.get(key);
       if (!c) {
         c = { key, entries: [], box: new THREE.Box3(), viewBox: new THREE.Box3(), inView: true, inRange: true, shadow: true, dist: 0,
-          gen: 0, proxy: null, proxyOn: false, changedAt: performance.now(), mergeable: true, shadowJoined: null, shadowTriedAt: 0, pictureJoined: null, pictureTriedAt: 0, pictureOut: 0 };
+          gen: 0, proxy: null, proxyOn: false, changedAt: performance.now(), mergeable: true, shadowJoined: null, shadowTriedAt: 0, shadowBuiltAt: 0, pictureJoined: null, pictureTriedAt: 0, pictureBuiltAt: 0 };
         chunkMap.set(key, c);
       }
       return c;
@@ -189,7 +189,24 @@ function chunkMeshSig(o) {
       const e = o.matrixWorld.elements, m = Array.isArray(o.material) ? o.material[0] : o.material, g = o.geometry;
       const pv = g && g.attributes && g.attributes.position ? g.attributes.position.version : 0;
       return e[12] * 1.31 + e[13] * 2.17 + e[14] * 3.11 + e[0] * 5.3 + e[1] * 4.1 + e[2] * 7.1 + e[5] * 11.3 + e[8] * 6.7 + e[10] * 9.7 +
-        (m ? m.id * 0.013 + (m.visible ? 13 : 0) + (m.transparent ? 17 : 0) : 0) + (g ? g.id * 0.017 : 0) + pv * 0.19 + o.layers.mask * 0.7 + (o.castShadow ? 19 : 0) + (o.receiveShadow ? 23 : 0);
+        (m ? m.id * 0.013 + (m.visible ? 13 : 0) + (m.transparent ? 17 : 0) : 0) + (g ? g.id * 0.017 : 0) + pv * 0.19 + (o.receiveShadow ? 23 : 0);
+    }
+
+// Every mesh of a chunk, and whether it is shown now. (One that is switched off itself, a helper or a collider, is not one of them)
+function chunkEachMesh(c, f) {
+      let fresh = false;
+      const walk = (o, shown) => {
+        // (what was added while hidden has no KeloChunkLayers yet: chunkCheck looks at what shows)
+        if (o.isMesh && !shown && !(o.layers instanceof KeloChunkLayers)) { chunkTag(o, c); fresh = true; }
+        if (o.isMesh && o.visible) f(o, shown && (o.layers.mask & 1) !== 0);
+        const kids = o.children;
+        for (let i = 0; i < kids.length; i++) if (kids[i].visible || !kids[i].isMesh) walk(kids[i], shown && kids[i].visible);
+      };
+      c.entries.forEach(e => { let shown = true, top = null; for (let a = e.obj; a; a = a.parent) { top = a; if (!a.visible) shown = false; } if (top !== scene) return;
+        fresh = false;
+        walk(e.obj, shown);
+        if (fresh) { e.box.setFromObject(e.obj); chunkRefreshBox(c); }
+      });
     }
 
 // The rolling check: a few hundred meshes a frame. A mesh that changed is marked busy (left out of
@@ -220,9 +237,16 @@ function chunkCheck(now) {
           if (s !== L.sig) {
             // (a leafy top swaying in the wind, wind.js: kept out of merges, but its few tenths of a unit
             // don't need the box measured again; CHUNK_MARGIN covers them)
-            if (L.sig === L.sig) { L.busyAt = now; if (chunkJob && chunkJob.c === c) chunkJobDrop(); if (!m.userData.windBase) moved = true; if (inProxy) stale = true; }
+            if (L.sig === L.sig) { L.busyAt = L.changedAt = now; if (chunkJob && chunkJob.c === c) chunkJobDrop(); if (!m.userData.windBase) moved = true; if (inProxy) stale = true; }
             L.sig = s;
           }
+          // (its shadow switched on or off, as the small things' is by how near the lens is (js/realism.js): nothing to the picture)
+          if (m.castShadow !== L.sigCast) {
+            if (L.sigCast !== null) { L.busyAt = now; if (inProxy) stale = true; if (chunkJob && chunkJob.c === c) chunkJobDrop(); }
+            L.sigCast = m.castShadow;
+          }
+          // (put on another layer: only hidden, or shown again, as it was. A merge it is in would still show it)
+          if (L.mask !== L.sigMask) { L.sigMask = L.mask; if (inProxy) stale = true; if (chunkJob && chunkJob.c === c) chunkJobDrop(); }
         });
         // A merged part that is hidden now (it, or a group above it) would still show in the merge
         if (c.proxy && e.merged !== undefined && e.mergedGen === c.gen && merged < e.merged) stale = true;

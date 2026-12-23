@@ -23,6 +23,7 @@ const ALLOWED = [
   ['scene.js', 'this.oldTime', 'the scene clock: his walk, the driving and his pose each limit what a frame counts for'],
   ['followcam.js', 'W.at', 'how fast the camera goes since its last look: a measurement'],
   ['farm2view.js', 't.doneAt', 'world days'],
+  ['farm2view.js', 'farm2RunGateT', 'a frame length, at most a tenth of a second'],
   ['chores.js', 'WORLD_DAY_MS', 'world days'],
   ['solarwork.js', 'WORLD_DAY_MS', 'world days'],
   ['plants.js', '', 'the age of a batch, world time'],

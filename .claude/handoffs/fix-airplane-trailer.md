@@ -12,6 +12,9 @@ Branch fix/airplane-trailer (Airplane #4), from trial/seventyfifth e2f11e4, main
 - 0. Only this: the lakeside reeds follow the new shore and stay off the gravel (js/realism.js).
 
 ## Next
+B2. The coordinator's points on the trailer, not done: a strap with nothing in it must not stand up as a hoop (planeTrailerSet hides them unless asked, only the pictures showed them empty; wanted: rolled up on the post
+  or flat over the cradle, he puts them on himself); the O of KELO is a diamond (look.py text() has resolution_u = 1); the spare's tyre is angular close up (tyre_on(..., 0, 14)). The file has 2 KB left of its 420.
+  In D: the whole chain once live, 12 to 16 pictures of it for Jeremiah, looked at first. Order: C, D, 0, E. Join base: ask the coordinator (not trial/seventysixth). Performance #9 changes the end of roadSurfaceSteps in js/roads.js.
 0. Shore, still open: hard dark edge gravel to snow; thin dark line from the gravel's west corner over the ice; ice on Low against main (at most +3 %). Also seen: foamA/foamB (js/realism.js) lie at the old z 8.6.
 C. Wings that come off (nothing written yet). Pieces of a wing in js/buildmodels.js ultralightModel, left and right in turn (even = left, z negative): all of `wings`; `covering` 12 to 15; `fuel` 0, 1
   (tanks; the lines 2, 3 stay on the body); `electrical` 2 (left), 3 (right); the last of `instruments` (pitot, left). Put them into userData.wings.L / .R, groups at the origin, so the lists, the paint and

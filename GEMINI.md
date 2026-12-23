@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 10:48 UTC: Workshop work #28 (fix/weld-look2) goes on from #27 (fix/weld-look c070936): BUG-332, BUG-333, then new clips. #27 played two old saves in the middle of a weld to the end, 0 page errors (one of them a stand-in; the money kept is not proven, the wallet was 0). main's touch count with checker df6ad7972f: 103 parts, 2590 touches, 2374.8 s: the measure for the trial's final count. Full gates run on trial/eightythird ffab10d4.
+
 - 2026-12-23 10:43 UTC: trial/eightythird is ffab10d4: BUG-330 cured (fix/solid-world5 56bc3c6): he is inside a thing only when it closes round him on all four sides and above; pickup, dump truck and forklift in the north yard with LA open boarded and driven, bridge walks 0 touches. Airplane #10 repeats its own run. Still blocking: BUG-329, 332, 333.
 
 - 2026-12-23 10:40 UTC: trial/eightythird is 839e029f: fix/play-check3 f5d561a joined (64 nearest tests pass; full gates not yet run on it). BUG-327: main has it too (159 s before a plain wall); now a real panel at both plants, he faces it, hands on its buttons (mostly 3.4 cm, worst 13.6 cm). BUG-326: he stood 51 s after every Kuber ride until the empty car had left town: gone. Not seen live: the second time at the asphalt panel, his park card. The update waits for BUG-329, 330, 332, 333, Performance #9's ten minutes, then the final join and its checks.

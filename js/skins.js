@@ -324,18 +324,21 @@ const SKIN_SEAT = {
   'ultralight.glb': { spark: [0.05, 0, 1, 0.96] }
 };
 // On his feet at a machine or by a wall: the points of the worn head that stand out from Classic's [x, y, z, how far from the middle of his head, how far Classic's reaches there, folds].
-// Looked at eight times a second against the real faces near his head (js/solid.js): what goes deeper into something than Classic's would, he stands back from
-// indoors, 20 cm at most, and leans away from, that much and no more
-const skinPoints = { key: '', list: [], far: 0 }, skinAway = { at: 0, ahead: 0, aside: 0, fold: 0, x: 0, z: 0, from: null }, SKIN_LEAN_MAX = 0.16, SKIN_STEP_MAX = 0.32, SKIN_HEAD_UP = 0.98;   // (from his hips to the middle of his head)
+// Looked at eight times a second against the real faces near his head (js/solid.js): what goes deeper into something than Classic's would, he keeps out of,
+// that much and no more: what is under his face he lifts his chin over, from the rest he stands back indoors, 20 cm at most, then he leans, and at last his head is a little smaller
+const skinPoints = { key: '', list: [], far: 0 }, skinAway = { at: 0, ahead: 0, aside: 0, fold: 0, x: 0, z: 0, lift: 0, size: 1, from: null }, SKIN_LIFT_MAX = 0.55, SKIN_LEAN_MAX = 0.16, SKIN_STEP_MAX = 0.32, SKIN_HEAD_UP = 0.98;   // (from his hips to the middle of his head)
 function skinHeadPoints(skin, R) {
       const key = skin.id + (R.tight > 0.5), K = skinPoints; if (K.key === key) return K; K.key = key; K.list = []; K.far = 0; if (skin.id === 'classic') return K;
       const C = KELO_SHAPE_CLASSIC.head, top = C.profile[C.profile.length - 1][1], reach = (x, y, z) => { let a = 0, b = 0.7; for (let i = 0; i < 9; i++) { const m = (a + b) / 2, h = y * m + 0.27; if (h > 0 && h < top && Math.hypot(x * m / C.sx, z * m / C.sz) < keloProfileR(C.profile, h)) a = m; else b = m; } return a; };
       const best = new Map(), fold = new Set((SKIN_UNDER_HOOD[skin.id] || []).map(n => R.parts && R.parts[n])), fx = new Set((skin.effects || []).map(n => R.parts && R.parts[n])), M = new THREE.Matrix4(), v = new THREE.Vector3(); R.head.updateWorldMatrix(true, true); const inv = R.head.matrixWorld.clone().invert();
       R.head.traverseVisible(o => { if (!o.isMesh) return; let folds = 0; for (let p = o; p && p !== R.head; p = p.parent) { if (fx.has(p) || p === R.antenna || p.name === 'weldHood' || typeof laDressed !== 'undefined' && p === laDressed.group) return; if (fold.has(p)) folds = 1; }
         const P = o.geometry.attributes.position; M.multiplyMatrices(inv, o.matrixWorld); for (let i = 0, step = Math.ceil(P.count / 3000); i < P.count; i += step) { v.fromBufferAttribute(P, i).applyMatrix4(M); v.y -= 0.27; const l = v.length() || 1, k = (Math.round(v.x / l * 4) * 9 + Math.round(v.y / l * 4)) * 9 + Math.round(v.z / l * 4) + folds * 1000, b = best.get(k); if (!b || l > b[3]) best.set(k, [v.x, v.y, v.z, l, 0, folds]); } });
-      best.forEach(q => { q[4] = reach(q[0] / q[3], q[1] / q[3], q[2] / q[3]); if (q[3] > q[4] + 0.02) { K.list.push(q); K.far = Math.max(K.far, q[3]); } }); return K;
+      best.forEach(q => { q[4] = reach(q[0] / q[3], q[1] / q[3], q[2] / q[3]); if (q[3] > q[4] + 0.02) { K.list.push(q); K.far = Math.max(K.far, q[3]); } });
+      const most = f => Math.max(0, ...K.list.filter(q => !q[5]).map(f)); K.snout = most(q => (Math.abs(q[0]) < 0.15 && q[1] < 0.15 ? q[2] : 0)) - most(q => (q[1] < 0.15 ? Math.abs(q[0]) : 0)) > 0.08; return K;
     }
-const _skW = { c: null, tri: [] };
+const _skW = { c: null, tri: [], cells: [], wide: [] };
+// (which of 6 x 12 x 12 squares of a cube round his head a direction goes through)
+function skinWay(x, y, z) { const X = Math.abs(x), Y = Math.abs(y), Z = Math.abs(z); let f, u, v, m; if (X >= Y && X >= Z) { f = x > 0 ? 0 : 1; u = y; v = z; m = X; } else if (Y >= Z) { f = y > 0 ? 2 : 3; u = x; v = z; m = Y; } else { f = z > 0 ? 4 : 5; u = x; v = y; m = Z; } m = 6 / (m || 1); return (f * 12 + Math.min(11, (u * m + 6) | 0)) * 12 + Math.min(11, (v * m + 6) | 0); }
 // Standing at a thing indoors: the trip whose place he may step back in, and where he stood as he came (A.from)
 function skinStands() {
       const A = skinAway, t = typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.pos && !indoorTrip.into && !(indoorTrip.path && indoorTrip.path.length) && !(typeof solidFree === 'function' && solidFree()) ? indoorTrip : null, F = A.from;
@@ -344,36 +347,44 @@ function skinStands() {
 function skinStepBack(dt) {
       const t = skinStands(), A = skinAway, F = A.from; if (!t || !(A.x || A.z)) return; const x = A.x - F.dx, z = A.z - F.dz, l = Math.hypot(x, z); if (l < 1e-4) return;
       // (no further than his hands can stay by what they hold)
-      const K = keloIK, short = (arm, on, w, at) => on && w > 0.5 ? arm.getWorldPosition(_skW.c || (_skW.c = new THREE.Vector3())).distanceTo(at) - (KELO_UPPER_ARM + KELO_FOREARM + KELO_PALM) : 0; if (Math.max(short(keloLeftArm, K.hasReachL, K.reachWL, K.reachPosL), short(keloRightArm, K.hasReachR, K.reachWR, K.reachPosR)) > 0.1) return;
-      const k = Math.min(1, 0.5 * dt / l); F.dx += x * k; F.dz += z * k; t.pos.x += x * k; t.pos.z += z * k;
+      const K = typeof keloIK !== 'undefined' ? keloIK : {}, short = (arm, on, w, at) => on && w > 0.5 ? arm.getWorldPosition(_skW.c || (_skW.c = new THREE.Vector3())).distanceTo(at) - (KELO_UPPER_ARM + KELO_FOREARM + KELO_PALM) : 0; if (Math.max(short(keloLeftArm, K.hasReachL, K.reachWL, K.reachPosL), short(keloRightArm, K.hasReachR, K.reachWR, K.reachPosR)) > 0.2) return;
+      const k = Math.min(1, 0.8 * dt / l); F.dx += x * k; F.dz += z * k; t.pos.x += x * k; t.pos.z += z * k;
     }
 function skinStandAway(skin, R) {
-      const A = skinAway, now = performance.now(); if (now - A.at < 120) return A; A.at = now; const rest = () => { A.ahead *= 0.7; A.aside *= 0.7; if (Math.abs(A.ahead) + Math.abs(A.aside) < 0.004) A.ahead = A.aside = 0; return A; };
+      const A = skinAway, now = performance.now(); if (now - A.at < 120) return A; A.at = now; const rest = () => { if (keloReach.fn && skinStands() && (A.lift || A.size < 1 || A.ahead || A.aside)) return A;   // (his hands on it: he stays as he stands until he lets go)
+        A.ahead *= 0.7; A.aside *= 0.7; A.lift = A.lift < 0.01 ? 0 : A.lift * 0.93; A.size = A.size > 0.995 ? 1 : A.size + (1 - A.size) * 0.07; if (Math.abs(A.ahead) + Math.abs(A.aside) < 0.004) A.ahead = A.aside = 0; return A; };
       if (typeof solidNear !== 'function' || R.group !== keloGroup || R.hooded || Math.abs(keloGroup.rotation.x) > 0.3 || Math.abs(keloGroup.rotation.z) > 0.3) return rest(); const K = skinHeadPoints(skin, R); if (!K.list.length) return rest();
-      const c = _skW.c || (_skW.c = new THREE.Vector3()), T = _skW.tri, e = keloHead.matrixWorld.elements, far = K.far * Math.hypot(e[0], e[1], e[2]) + 0.03; c.set(0, 0.27, 0).applyMatrix4(keloHead.matrixWorld); T.length = 0;
-      for (const q of solidNear(c.x - far, c.y - far, c.z - far, c.x + far, c.y + far, c.z + far, solidOwn())) { if (q.round || solidDoor(q.o)) continue; solidTriangles(q, c.x - far, c.y - far, c.z - far, c.x + far, c.y + far, c.z + far, t => { if (T.length < 27000) for (let i = 0; i < 9; i++) T.push(t[i] - (i % 3 === 0 ? c.x : i % 3 === 1 ? c.y : c.z)); }); }
+      const c = _skW.c || (_skW.c = new THREE.Vector3()), T = _skW.tri, e = keloHead.matrixWorld.elements, far = K.far * Math.hypot(e[0], e[1], e[2]) + 0.05, wide = far + 0.4; c.set(0, 0.27, 0).applyMatrix4(keloHead.matrixWorld); T.length = 0; const cells = _skW.cells, big = _skW.wide; for (let i = 0; i < 864; i++) if (cells[i]) cells[i].length = 0; else cells[i] = []; big.length = 0;
+      const take = t => {
+        const o = T.length, ax = t[0] - c.x, ay = t[1] - c.y, az = t[2] - c.z, bx = t[3] - c.x, by = t[4] - c.y, bz = t[5] - c.z, dx = t[6] - c.x, dy = t[7] - c.y, dz = t[8] - c.z, near = Math.min(ax * ax + ay * ay + az * az, bx * bx + by * by + bz * bz, dx * dx + dy * dy + dz * dz); if (near > (far + 0.5) * (far + 0.5)) { if (Math.max(Math.abs(ax - bx), Math.abs(ay - by), Math.abs(az - bz), Math.abs(ax - dx), Math.abs(ay - dy), Math.abs(az - dz)) < 0.4) return; }
+        T.push(ax, ay, az, bx - ax, by - ay, bz - az, dx - ax, dy - ay, dz - az); const e1 = (bx - ax) ** 2 + (by - ay) ** 2 + (bz - az) ** 2, e2 = (dx - ax) ** 2 + (dy - ay) ** 2 + (dz - az) ** 2, e3 = (dx - bx) ** 2 + (dy - by) ** 2 + (dz - bz) ** 2;
+        if (Math.max(e1, e2, e3) > 0.015 * near) { big.push(o); return; } const p = skinWay(ax, ay, az), q = skinWay(bx, by, bz), w = skinWay(dx, dy, dz); cells[p].push(o); if (q !== p) cells[q].push(o); if (w !== p && w !== q) cells[w].push(o);
+      };
+      for (const q of solidNear(c.x - wide, c.y - wide, c.z - wide, c.x + wide, c.y + wide, c.z + wide, solidOwn())) if (!q.round && !solidDoor(q.o)) solidTriangles(q.i < 0 && q.o ? { geo: q.geo, m: q.o.matrixWorld.elements } : q, c.x - far, c.y - far, c.z - far, c.x + far, c.y + far, c.z + far, take);   // (a blade, a drill's arm: where it is now, not where it was looked at last)
       if (!T.length) return rest();
-      const yaw = keloGroup.rotation.y, S = Math.sin(yaw), Co = Math.cos(yaw); let fw = 0, bk = 0, lf = 0, rt = 0, touch = false;
+      const yaw = keloGroup.rotation.y, S = Math.sin(yaw), Co = Math.cos(yaw); let fw = 0, bk = 0, lf = 0, rt = 0, up = 0, touch = false;
       for (const q of K.list) {
-        const x = e[0] * q[0] + e[4] * q[1] + e[8] * q[2], y = e[1] * q[0] + e[5] * q[1] + e[9] * q[2], z = e[2] * q[0] + e[6] * q[1] + e[10] * q[2], out = 1 + 0.03 / q[3]; let best = out;
-        for (let i = 0; i < T.length; i += 9) { // (the first face on the way out to the point)
-          const ax = T[i], ay = T[i + 1], az = T[i + 2], ex = T[i + 3] - ax, ey = T[i + 4] - ay, ez = T[i + 5] - az, gx = T[i + 6] - ax, gy = T[i + 7] - ay, gz = T[i + 8] - az, hx = y * gz - z * gy, hy = z * gx - x * gz, hz = x * gy - y * gx, d = ex * hx + ey * hy + ez * hz; if (d < 1e-10 && d > -1e-10) continue;
+        const x = e[0] * q[0] + e[4] * q[1] + e[8] * q[2], y = e[1] * q[0] + e[5] * q[1] + e[9] * q[2], z = e[2] * q[0] + e[6] * q[1] + e[10] * q[2], out = 1 + 0.05 / q[3]; let best = out;
+        for (const L of [cells[skinWay(x, y, z)], big]) for (const i of L) { // (the first face on the way out to the point)
+          const ax = T[i], ay = T[i + 1], az = T[i + 2], ex = T[i + 3], ey = T[i + 4], ez = T[i + 5], gx = T[i + 6], gy = T[i + 7], gz = T[i + 8], hx = y * gz - z * gy, hy = z * gx - x * gz, hz = x * gy - y * gx, d = ex * hx + ey * hy + ez * hz; if (d < 1e-10 && d > -1e-10) continue;
           const u = -(ax * hx + ay * hy + az * hz) / d; if (u < 0 || u > 1) continue; const rx = -(ay * ez - az * ey), ry = -(az * ex - ax * ez), rz = -(ax * ey - ay * ex), w = (x * rx + y * ry + z * rz) / d; if (w < 0 || u + w > 1) continue; const s = (gx * rx + gy * ry + gz * rz) / d; if (s > 0 && s < best) best = s;
         }
         if (best >= out) continue; touch = true; const deep = 1 - Math.max(best, q[4] / q[3]) + 0.01; if (deep <= 0.01) continue; if (q[5]) { A.fold = now + 1500; continue; }
-        const a = -(x * S + z * Co) * deep, b = -(x * Co - z * S) * deep; if (a > fw) fw = a; if (a < bk) bk = a; if (b > lf) lf = b; if (b < rt) rt = b;
+        const on = x * S + z * Co, a = -on * deep, b = -(x * Co - z * S) * deep; if (K.snout && on > 0.15 && y < 0.12 && skinSits.lift < SKIN_LIFT_MAX - 0.02) { up = Math.max(up, deep * q[3] / on); if (deep * q[3] < 0.1) continue; } if (a > fw) fw = a; if (a < bk) bk = a; if (b > lf) lf = b; if (b < rt) rt = b;
       }
-      if (!touch) return rest(); let a = fw - bk > 0.004 ? fw + bk : 0, b = lf - rt > 0.004 ? lf + rt : 0; if (!a && !b) return A;
+      if (!touch) return rest(); if (up) A.lift = Math.min(SKIN_LIFT_MAX, skinSits.lift + up * 0.7 + 0.03); let a = fw - bk > 0.004 ? fw + bk : 0, b = lf - rt > 0.004 ? lf + rt : 0; if (!a && !b) return A;
       // first a step: what is still to go of the last one counts; what is over the longest step he leans
       const trip = skinStands(); if (trip) { const P = trip.pos, F = A.from; let x = P.x - F.x + a * S + b * Co, z = P.z - F.z + a * Co - b * S; const l = Math.hypot(x, z); if (l > SKIN_STEP_MAX) { x *= SKIN_STEP_MAX / l; z *= SKIN_STEP_MAX / l; } A.x = x; A.z = z; const dx = F.x + x - P.x, dz = F.z + z - P.z; a -= dx * S + dz * Co; b -= dx * Co - dz * S; }
-      let l = skinSits.ahead + (Math.abs(a) > 0.004 ? a / SKIN_HEAD_UP : 0), q = skinSits.aside + (Math.abs(b) > 0.004 ? b / SKIN_HEAD_UP : 0); const w = Math.max(1, Math.hypot(l, q) / SKIN_LEAN_MAX); A.ahead = l / w; A.aside = q / w; return A;
+      let l = skinSits.ahead + (Math.abs(a) > 0.004 ? a / SKIN_HEAD_UP : 0), q = skinSits.aside + (Math.abs(b) > 0.004 ? b / SKIN_HEAD_UP : 0); const w = Math.max(1, Math.hypot(l, q) / SKIN_LEAN_MAX); A.ahead = l / w; A.aside = q / w; if (w > 1.01 || Math.hypot(a, b) > 0.08) A.size = Math.max(0.8, skinSits.size - 0.08); return A;
     }
-const skinSits = { ahead: 0, aside: 0, turn: 1, size: 1 }, SKIN_SITS_UP = [0, 0, 1, 1];
+const skinSits = { ahead: 0, aside: 0, turn: 1, size: 1, lift: 0 }, SKIN_SITS_UP = [0, 0, 1, 1];
+// At the end of the frame, his pose finished (js/animations.js finishKeloPose): how near his head came to anything
+function skinLook() { if (state.riding || !keloSkinRig || !keloSkinBuilt || performance.now() - skinAway.at < 120) return; keloHead.updateWorldMatrix(true, false); skinStandAway(keloSkinDef(keloSkinBuilt.skin), keloSkinRig); }
 function skinSeatFor(C = state.riding && typeof keloCabRiding === 'function' ? keloCabRiding() : null) { const f = C && C.model.userData.glbModel; return f && keloSkinBuilt && SKIN_SEAT[f] && SKIN_SEAT[f][keloSkinBuilt.skin] || SKIN_SITS_UP; }
 // Every frame before his hands are put on the wheel (js/kelo-ik.js keloApplyReach): his hips, hands and feet stay where they are, his eyes on the road
 function skinSit(dt) {
-      const C = state.riding && typeof keloCabRiding === 'function' ? keloCabRiding() : null; let to = SKIN_SITS_UP; if (C && (C.climbU === undefined || C.climbU > 0.75)) to = skinSeatFor(C); else if (keloSkinRig && keloSkinBuilt && !state.riding) { const A = skinStandAway(keloSkinDef(keloSkinBuilt.skin), keloSkinRig); skinStepBack(dt); if (A.ahead || A.aside) to = [A.ahead, A.aside, 1, 1]; }
-      const S = skinSits, k = 1 - Math.exp(-4 * dt), go = (n, v) => { S[n] += (v - S[n]) * k; if (Math.abs(S[n] - v) < 1e-4) S[n] = v; }; go('ahead', to[0]); go('aside', to[1]); go('turn', to[2]); go('size', to[3] || 1);
+      const C = state.riding && typeof keloCabRiding === 'function' ? keloCabRiding() : null; let to = SKIN_SITS_UP; if (C && (C.climbU === undefined || C.climbU > 0.75)) to = skinSeatFor(C); else if (keloSkinRig && keloSkinBuilt && !state.riding) { const A = skinAway; skinStepBack(dt); if (A.ahead || A.aside || A.lift || A.size < 1) to = [A.ahead, A.aside, 1, A.size, A.lift]; }
+      const S = skinSits, k = 1 - Math.exp(-(C ? 4 : 9) * dt), go = (n, v) => { S[n] += (v - S[n]) * k; if (Math.abs(S[n] - v) < 1e-4) S[n] = v; }; go('ahead', to[0]); go('aside', to[1]); go('turn', to[2]); go('size', to[3] || 1); go('lift', to[4] || 0); if (S.lift) keloHead.rotation.x -= S.lift;
       if (S.turn < 1) keloHead.rotation.y *= S.turn;
       if (S.ahead) { keloBody.rotation.x += S.ahead; keloHead.rotation.x -= S.ahead; } if (S.aside) { keloBody.rotation.z -= S.aside; keloHead.rotation.z += S.aside; }
       const U = keloHead.userData; if (S.size < 1 || U.size) { const s = keloHead.scale, k = S.size / (U.size || 1); s.x *= k; s.y *= k; s.z *= k; if (U.tall) U.tall *= k; U.size = S.size < 1 ? S.size : 0; }   // (kept with his head, which stays as he changes his skin)

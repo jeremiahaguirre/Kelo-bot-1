@@ -392,6 +392,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-295 (Play check #1, live too) Workshop North floor 3: the sun in the window whitens the picture for a moment as the camera swings (47.2, -55.4). Machine looks #4 (light check).
 - [ ] BUG-296 (Play check #1, live too and worse there) Winter: a dashed dark line across the snow in the east meadow near (88, -25). Performance #9 (js/roads.js) or floors.
 - [ ] BUG-297 (Play check #1, live too) An empty vehicle keeps him busy for minutes: he climbs in "to drive to the pump", does not move, climbs out, and again (170 s with one new pickup, all of 380 s and 410 s between two empty trucks). New vehicles come with fuel 0. js/knowhow.js:88, js/fueldepot.js:558. Play check #2, before the update.
+- [ ] BUG-298 (Play check #2, new in trial 83, BLOCKS THE UPDATE, one run each) With LA unlocked he does not get away on foot from the concrete plant's west side: from (126.7, -67.9) to the gasoline pump he walks to and fro along the station platform's east wall and under the road bridge (x 126 to 130, z -71 to -94) and never arrives; main is there in 34 s. Cause: Play check #2 looks, then Solid world #5.
 - [ ] BUG-234 [seen, Skins B #1, on fix/skins and fix/skins-b only] skinlib bury() leaves a fully buried object in the file ("o.017"), and keloSkinPutOn then throws (js/kelo-model.js:348). Owner: Skins #5. CURED on fix/skins with a test (Skins #5).
 
 **On branches, not on main (fix before their merge)**

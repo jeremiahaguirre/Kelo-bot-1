@@ -20,6 +20,7 @@ function trip() {
   `);
   loadScript(ctx, 'js/latrain.js');
   loadScript(ctx, 'js/latrip.js');
+  runInCtx(ctx, require('node:fs').readFileSync(require('node:path').join(__dirname, '../js/shaderwarm.js'), 'utf8').match(/function shaderWarmProxy\(obj\) \{[\s\S]*?\n {4}\}/)[0]);   // (its stand-ins)
   runInCtx(ctx, `
     var disposed = 0, W0 = null, seenHalf = false;
     laTransitionFlash = () => {}; laLowShadows = () => false; laSetBounds = () => {};

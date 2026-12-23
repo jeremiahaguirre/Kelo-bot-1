@@ -3275,9 +3275,12 @@ function pathSqueezeOut(from, to) {
       const near = worldObstacles.filter(o => !obstacleHoldsTarget(o, to) && obstacleProbe(o, from.x, from.z).d < SQUEEZE_REACH + 1)
         .map(o => ({ o, d0: obstacleProbe(o, from.x, from.z).d }));
       const M = Math.ceil(SQUEEZE_REACH / SQUEEZE_CELL), W = 2 * M + 1, at = i => ({ x: from.x + (i % W - M) * SQUEEZE_CELL, z: from.z + (((i / W) | 0) - M) * SQUEEZE_CELL });
-      const clear = (p, R) => near.every(n => obstacleProbe(n.o, p.x, p.z).d >= Math.min(R, n.d0 - 0.02));
+      // (what js/solid.js lists as drawn is as near as his body really comes: no thinner past that. He was sent between a stack's legs, and stood)
+      const clear = (p, R) => near.every(n => obstacleProbe(n.o, p.x, p.z).d >= Math.min(n.o.drawn ? KELO_RADIUS : R, n.d0 - 0.02));
+      // (with all of his room, but for the first step: close by a wall he had it all along that wall, and stood there, BUG-322)
+      const whole = (p, R) => near.every(n => { const d = obstacleProbe(n.o, p.x, p.z).d; return d >= R || (d >= n.d0 - 0.02 && Math.hypot(p.x - from.x, p.z - from.z) < 0.6); });
       // every spot he can get to from here with this much room, nearest first
-      const flood = R => {
+      const flood = (R, clear) => {
         const came = new Int32Array(W * W).fill(-2), start = M * W + M, list = [start];
         came[start] = -1;
         for (let k = 0; k < list.length; k++) {
@@ -3290,8 +3293,8 @@ function pathSqueezeOut(from, to) {
         }
         return { came, list };
       };
-      if (flood(KELO_RADIUS).list.some(i => { const p = at(i); return Math.hypot(p.x - from.x, p.z - from.z) > 2.5; })) return null;
-      const { came, list } = flood(SQUEEZE_RADIUS), tried = [];
+      if (flood(KELO_RADIUS, whole).list.some(i => { const p = at(i); return Math.hypot(p.x - from.x, p.z - from.z) > 2.5; })) return null;
+      const { came, list } = flood(SQUEEZE_RADIUS, clear), tried = [];
       for (const i of list) {
         const p = at(i);
         if (near.some(n => obstacleProbe(n.o, p.x, p.z).d < KELO_RADIUS + PATH_MARGIN) || tried.some(t => Math.hypot(t.x - p.x, t.z - p.z) < 1)) continue;
@@ -3301,7 +3304,11 @@ function pathSqueezeOut(from, to) {
           const steps = [];
           for (let k = i; k !== -1; k = came[k]) steps.unshift(at(k));
           walkSqueezeTo = p;
-          return [...steps.filter((s, k) => k && (k % 2 === 0 || k === steps.length - 1)), ...on];
+          // (straight from corner to corner: step by step on the grid he turned at every hand's breadth, 7 s for 3.4 u)
+          const line = (a, b) => { const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.07); for (let q = 1; q <= n; q++) if (!clear({ x: a.x + (b.x - a.x) * q / n, z: a.z + (b.z - a.z) * q / n }, SQUEEZE_RADIUS)) return false; return true; };
+          const way = [];
+          for (let k = 0; k < steps.length - 1;) { let e = steps.length - 1; while (e > k + 1 && !line(steps[k], steps[e])) e--; way.push(steps[e]); k = e; }
+          return [...way, ...on];
         }
         if (tried.length >= 4) break;
       }

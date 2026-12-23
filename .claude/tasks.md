@@ -422,6 +422,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-325 (Play check #3, trial 83) The card stays "Shutting the gate" all the way from the farm to the station: farmGateCross (js/farmland.js) should give the title back. Solid LA and farm #7.
 - [ ] BUG-326 (Play check #3; main not compared) At the bank's machine in LA he stands 57 s under "Walking to the bank" (12110.7, 156.9). Play check #4.
 - [ ] BUG-327 (Play check #3; main not compared) At the concrete plant he stands 135 s before a plain wall, arms down, while the card says weighing, mixing, loading (177, -84.3). Play check #4.
+- [ ] BUG-328 (coordinator, live) Two publishers race on every push to main: "Publish website" (the built site) and GitHub's own "pages build and deployment" (the plain source files). In 9 of the last 75 pushes the plain files finished last and stayed live until the next push: hundreds of separate files, fonts and styles from other servers, slower to load; whether the Windows app finds its update then is not checked. Cure: repo Settings, Pages, Source: "GitHub Actions" (only Jeremiah can). Until then after every push: check that index.html names js/kelo.<hash>.js, else `gh workflow run pages.yml --ref main`.
 - [ ] BUG-234 [seen, Skins B #1, on fix/skins and fix/skins-b only] skinlib bury() leaves a fully buried object in the file ("o.017"), and keloSkinPutOn then throws (js/kelo-model.js:348). Owner: Skins #5. CURED on fix/skins with a test (Skins #5).
 
 **On branches, not on main (fix before their merge)**

@@ -24,7 +24,7 @@ async function open(base, b, o) {
   // (a bare name in the list, findVehicle, is found as the game's own scripts see it)
   await page.evaluate('window.__prepare = ' + L.prepare.toString() + '; window.__all = ' + L.allJobs.toString() + '; 0');
   await page.evaluate(async ({ day, hour, prep, fresh }) => {
-    const C = window.__clock; window.alert = () => {}; renderWorld = () => { renderer.info.render.frame++; }; shaderWarmFrame = () => {}; shaderWarmModel = async () => null; if (typeof shaderWarmLink === 'function') shaderWarmLink = () => true;
+    const C = window.__clock; window.alert = () => {}; renderWorld = () => { renderer.info.render.frame++; scene.updateMatrixWorld(); }; shaderWarmFrame = () => {}; shaderWarmModel = async () => null; if (typeof shaderWarmLink === 'function') shaderWarmLink = () => true;
     await C.idle(); decideNextAction = async () => {}; runAutonomousLifeTick = () => {};
     ensureCalendar().startDayOfYear = (ensureCalendar().startDayOfYear + day - worldNow().dayOfYear + DAYS_PER_YEAR) % DAYS_PER_YEAR; ensureCalendar().epoch -= ((hour - worldNow().hour + 24) % 24) / 24 * WORLD_DAY_MS;
     while (C.now < 15000) await C.go(50); window.__done = 0; (async () => { await free(60); await __prepare(prep, wait, __put, { fresh });
@@ -45,6 +45,6 @@ const good = q => q && !/^(false|still at it|ERROR|PAGE|undefined$|null$|"?not[-
 const same = (a, b) => good(a) === good(b);
 
 (async()=>{ const srv=await serve(path.resolve(A.site)),base=`http://127.0.0.1:${srv.address().port}`,b=await chromium.launch();
- let p=await open(base,b,{day:200,hour:9,prep:A.prep||''}); const J=await p.evaluate(a=>__all(a),L.ACTS), job=J[A.key];
+ let p=await open(base,b,{day:200,hour:9,prep:A.prep||''}); const J=await p.evaluate(a=>__all(a),L.ACTS); if(A.prep==='la'){const k=A.key.slice(3);J['la:'+k]={ prep: 'la', run: `(async () => { walletEarn(3000, 'test', 'test'); if (typeof laLifeNow !== 'undefined') laLifeNow.arrivedInAct = false; const r = await LA_ACTIVITIES.find(q => q.key === ${JSON.stringify(k)}).run(laWorld); return r === undefined ? (laLifeNow.arrivedInAct ? 'done' : 'not there') : r; })()` };} const job=J[A.key];
  await p.evaluate(e=>{window.__trk=[];const C=window.__clock,t0=C.now;let l=null;setInterval(()=>{const q=state.botPos;window.__trk.push(((C.now-t0)/1000).toFixed(0)+' '+q.x.toFixed(1)+','+q.z.toFixed(1)+' -> '+state.targetPos.x.toFixed(1)+','+state.targetPos.z.toFixed(1)+(state.riding?' R':'')+(state.isWalking?' w':'')+(state.walkBlocked?' BLOCKED':'')+' '+state.moodTitle+' / '+String(state.speechBubble).slice(0,60));},+e);},A.step||2000);
  const r=await one(p,A.key,job,+A.cap); console.log((await p.evaluate(()=>window.__trk)).join('\n')); console.log(JSON.stringify(r)); console.log(p.errs.slice(0,5)); if(A.eval)console.log(await p.evaluate(A.eval)); await b.close(); srv.close(); })();

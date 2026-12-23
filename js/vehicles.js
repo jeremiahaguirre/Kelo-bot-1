@@ -50,7 +50,6 @@ const PAD_RADIUS = 4.8;
 // (2026-12-22: the dock and its berths moved out with the shore, DOCK_OUT; they were at z 8 and 13.2)
 const DOCK_OUT = 5.0;
 const DOCK_SLOTS = [[2.2, 18.2], [5.4, 18.2], [-1.0, 18.2]];
-const DOCK_CANOE_OUT = 0.8;
 const BOAT_ROT_Y = -Math.PI / 2;
 
 // Keep trees and rocks off the yard (js/scene.js asks before placing scenery)
@@ -66,7 +65,7 @@ function onScooterDock(x, z, pad = 0) {
     }
 
 function parkingSlotsFor(type, name = '') {
-      if (type.mode === 'water') return /canoe/i.test(name) ? DOCK_SLOTS.map(([x, z]) => [x, z + DOCK_CANOE_OUT]) : DOCK_SLOTS;
+      if (type.mode === 'water') { const out = Math.max(0, Math.round((boatHalfLength(name) - 3.04) * 10) / 10); return out ? DOCK_SLOTS.map(([x, z]) => [x, z + out]) : DOCK_SLOTS; }
       if (type.mode === 'air') return /balloon/i.test(name) ? BALLOON_SLOTS : AIR_SLOTS;
       if (type.kind === 'scooter') return typeof scooterDockSlots === 'function' ? scooterDockSlots() : [[-4.2, -10.8, Math.PI / 2]];
       return YARD_SLOTS;
@@ -85,6 +84,9 @@ function vehicleTypeFor(name) {
       if (t === undefined) K.by.set(name, t = vehicleTypeSort(name));
       return t && t.trailer ? { ...t } : t;   // (a trailer's is its own each time, as before)
     }
+// Half a boat's length, as drawn: its berth is that far out, so that its stern lies at the boards and not over them (the sea kayak he
+// builds himself, 17 ft, lay 0.9 over the dock and he stood in it, BUG-348)
+function boatHalfLength(name) { return /canoe/i.test(name || '') ? 3.84 : /sea kayak/i.test(name || '') ? 4.17 : 3.01; }
 function vehicleTypeSort(name) {
       // Trailers and pickups are vehicles; fuel, straps and other accessories named after one are not (js/trips.js)
       const sorted = typeof tripVehicleType === 'function' ? tripVehicleType(name) : undefined;
@@ -104,7 +106,8 @@ const PARK_ROOM = { truck: [12.85, 5.05, 0.34], pickup: [7.75, 3.4, -0.2], excav
 const PARK_GAP = 0.2;   // (what is kept between two of them: the yard's two pickup bays are 0.25 u apart)
 const PARK_WALK = 2.3;  // (and between two heavy machines: he walks in between to climb in, js/scene.js 0.73 u either side of him)
 function parkRoomOf(kind, v) {
-      const m = v && typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[v.id] : null, E = m && typeof vsExtent === 'function' ? vsExtent(v.id, m) : null;
+      // (the boat he is out in: measured with its oars laid in, as it lies at the dock; with them out it fitted none of its berths)
+      const m = v && typeof vehicleMeshes !== 'undefined' && !(kind === 'boat' && state.riding === v.id) ? vehicleMeshes[v.id] : null, E = m && typeof vsExtent === 'function' ? vsExtent(v.id, m) : null;
       if (E) return [E.x1 - E.x0, E.half * 2, (E.x0 + E.x1) / 2];
       return PARK_ROOM[kind] || [7.5, 3, 0];
     }
@@ -117,7 +120,10 @@ function parkRoomBox(room, x, z, rot) {
 function parkingSlotOccupied(x, z, type, others, rotY) {
       const minDist = type && type.mode === 'air' ? PAD_RADIUS : 1.2, kind = type && type.kind;
       const same = (state.vehicles || []).find(v => v.kind === kind && typeof vehicleMeshes !== 'undefined' && vehicleMeshes[v.id]);
-      const mine = type ? parkRoomBox(parkRoomOf(kind, same), x, z, rotY) : null;
+      // (a boat's berth names no turn: it lies with its stern to the dock. Taken as lying across, two of the three berths were never free
+      // beside a boat, and the canoe and the kayak lay past the dock's end, 6 u from its boards, BUG-348)
+      const turn = rotY === undefined && type && type.mode === 'water' ? BOAT_ROT_Y : rotY;
+      const mine = type ? parkRoomBox(parkRoomOf(kind, same), x, z, turn) : null;
       const heavy = k => typeof PARK_HEAVY !== 'undefined' && PARK_HEAVY.has(k);
       return others.some(o => {
         if (!o || !Number.isFinite(o.x)) return false;
@@ -489,9 +495,13 @@ function reparkOldVehicles() {
         // (also anything left where a town building now stands, or on the balloon field's old spot)
         // (a boat by the dock from a save made before the berths moved out, its stern inside the dock: out to a berth)
         // (and a boat left where the land south of the Workshop reaches now, 2026-12-22: siteShoreZ)
-        const stale = water ? v.z > 8.5 && (v.z < 10.5 || v.z < siteShoreZ(v.x) + 2.5 || (v.z < DOCK_DECK.z1 + 2.7 && Math.abs(v.x - DOCK_DECK.x) < DOCK_DECK.len / 2 + 1.5)) : Math.hypot(v.x - STOREHOUSE.x, v.z - STOREHOUSE.z) < 7
+        // (or a boat beside the dock and not at one of its berths: the canoe and the kayak of older saves, BUG-348)
+        const adrift = water && !parkingSlotsFor(type, v.name).some(([sx, sz]) => Math.hypot(v.x - sx, v.z - sz) < 1.2) && Math.abs(v.x - DOCK_DECK.x) < 14 && v.z > DOCK_DECK.z0 && v.z < DOCK_DECK.z1 + 6;
+        const stale = water ? adrift || v.z > 8.5 && (v.z < 10.5 || v.z < siteShoreZ(v.x) + 2.5 || (v.z < DOCK_DECK.z1 + 2.7 && Math.abs(v.x - DOCK_DECK.x) < DOCK_DECK.len / 2 + 1.5)) : Math.hypot(v.x - STOREHOUSE.x, v.z - STOREHOUSE.z) < 7
           || (typeof townBuildingAt === 'function' && Boolean(townBuildingAt(v.x, v.z, 1.5)))
           || (typeof mapLayoutCovers === 'function' && mapLayoutCovers(v.x, v.z, 1.5))
+          // (or inside Workshop North, where the overflow of a full yard put it until 2026-12-23; its own forklift lives there)
+          || (type.mode !== 'air' && type.kind !== 'forklift' && typeof NORTH_BUILDING !== 'undefined' && Math.abs(v.x - NORTH_BUILDING.x) < NORTH_BUILDING.w / 2 + 0.5 && Math.abs(v.z - NORTH_BUILDING.z) < NORTH_BUILDING.d / 2 + 0.5)
           // (or on the LA line's rails, where nothing could drive on or off and the train went through it)
           || (v.z < -20 && typeof laExpansionOn === 'function' && laExpansionOn() && sitePolylineDistance(SITE.railCorridor.pts, v.x, v.z) < 5)
           // (or on the haul road and the north yard's roads, the only way over the range: road machines once
@@ -630,7 +640,7 @@ function updateVehicles(t) {
         if (m.userData.tailRotor) m.userData.tailRotor.rotation.z = t * 20;
       }
       // Climbing in, hands on the wheel / T-bar grips / oar grips, glancing about, and climbing out again
-      if (type && type.mode === 'water') keloAction('row', { oarL: m.userData.oarL, oarR: m.userData.oarR });
+      if (type && type.mode === 'water') keloAction('row', boatShipped === v.id ? {} : { oarL: m.userData.oarL, oarR: m.userData.oarR });
       else if (stand) keloAction('scoot', { gripL: m.userData.gripL, gripR: m.userData.gripR });
       else keloAction('drive', { wheel: keloSteeringWheelOf(m) });
     }
@@ -734,10 +744,16 @@ function boatPaddleStroke(paddle, p, amp, kayak) {
       if (!kayak) paddle.position.y += 0.5 * (1 + Math.cos(p)) * PADDLE_CANOE.lift * amp;
     }
 // The oars' (or the paddle's) stroke for this frame, from the boat's speed
+// The boat whose oars or paddle lie inside the hull while he is in it: out of its berth and into it he glides between the other boats,
+// 1 u off on either side, and the oars reach out 3 (BUG-348: they caught on the canoe, and he sat there)
+let boatShipped = null;
+const BOAT_SHIP_S = 0.9;   // the oars in, or out
 function boatOarFrame(v, u, rs, riding, moving, speedAbs, dt) {
-      const wantAmp = riding && moving ? Math.min(1, speedAbs / 1.1) : 0;
+      const inside = riding && boatShipped !== v.id ? 0 : 1;
+      rs.oarIn = rs.oarIn === undefined ? inside : rs.oarIn + Math.max(-dt / BOAT_SHIP_S, Math.min(dt / BOAT_SHIP_S, inside - rs.oarIn));
+      const wantAmp = riding && moving && rs.oarIn <= 0 ? Math.min(1, speedAbs / 1.1) : 0;
       rs.oarAmp = dampTo(rs.oarAmp, wantAmp, wantAmp > rs.oarAmp ? 5 : 4, dt);
-      if (rs.oarAmp > 0.005) {
+      if (rs.oarAmp > 0.005 && rs.oarIn <= 0) {
         const strokeRate = 1.6 + Math.min(2.4, speedAbs * 1.1);
         rs.rowPhase = (rs.rowPhase + dt * strokeRate * Math.PI) % (Math.PI * 2);
         const p = rs.rowPhase;
@@ -751,7 +767,7 @@ function boatOarFrame(v, u, rs, riding, moving, speedAbs, dt) {
       } else if (typeof rowboatOarPose === 'function') {
         // at the oarlocks while he is in the boat; shipped inside the hull when it is parked (js/gearmodels.js,
         // fix/std-blender-vehicles)
-        rowboatOarPose(u, !riding);
+        rowboatOarPose(u, rs.oarIn * rs.oarIn * (3 - 2 * rs.oarIn));
       } else {
         if (u.oarL) u.oarL.rotation.set(0, 0, 0);
         if (u.oarR) u.oarR.rotation.set(0, 0, 0);
@@ -1139,6 +1155,23 @@ function boardingSpot(v) {
       if (!boardingSpotInside(other)) return other;
       return boardingSpotOpen(v, door);
     }
+// Where he gets off v, `to` being the place beside its door: there, or where something drawn stands (the yard's bollards are in no list of
+// obstacles: he was set down in one) the nearest place he may stand on, on the same side, as far from the vehicle and within his reach of it
+function vehOutSpot(v, from, to) {
+      if (typeof solidAround !== 'function' || typeof keloFloorAt !== 'function' || solid.pass < 2 || vehicleTypeFor(v.name)?.mode === 'water') return to;
+      const y = keloFloorAt(to.x, to.z), own = vehicleMeshes[v.id], R = SOLID.R + 0.08, its = o => { while (o) { if (o === own) return true; o = o.parent; } return false; };
+      const list = solidAround(to.x, to.z, y, 2.6).filter(r => !its(r.o)), dx = to.x - v.x, dz = to.z - v.z, D = Math.hypot(dx, dz);
+      // (and the second half of his way down to it, when there is such a place)
+      const free = (x, z, way) => way.every(k => { const a = from.x + (x - from.x) * k, b = from.z + (z - from.z) * k; return solidRoom(list, a, b, y, R).d >= R && !solidWithin(list, a, b, y); });
+      for (const way of [[1, 0.92, 0.84, 0.76, 0.68, 0.6, 0.5], [1]]) {
+        if (free(to.x, to.z, way)) return to;
+        for (let r = 0.1; r <= 1.6; r += 0.1) for (let k = 0; k < 16; k++) {
+          const q = { x: to.x + Math.cos(k * Math.PI / 8) * r, z: to.z + Math.sin(k * Math.PI / 8) * r }, d = Math.hypot(q.x - v.x, q.z - v.z);
+          if (d >= D - 0.15 && d <= Math.max(D, KELO_MOUNT_REACH) && (q.x - v.x) * dx + (q.z - v.z) * dz > 0 && !boardingSpotInside(q) && free(q.x, q.z, way)) return q;
+        }
+      }
+      return to;
+    }
 // The nearest place to the one 1.9 u beside the seat (s: -1 or 1, its side) where his body is clear of what is drawn of the vehicle itself, in
 // the vehicle's own frame; worked out once for its model. He got out of the airplane and stood in its wing's struts, 12 cm deep
 const _boardOwn = new WeakMap();
@@ -1313,7 +1346,10 @@ function keloAtVehicle(v) {
 // Walk up to it (a blocked or timed-out walk is tried again, a few times). True once he is beside it.
 async function keloWalkUpTo(v, timeoutMs = 60000, tries = 3) {
       for (let i = 0; i < tries && !keloAtVehicle(v); i++) {
-        state.targetPos = boardingSpot(v);
+        // (up the boards from the beach: straight at it from the side he stood in the water by the dock, 0.8 under its edge)
+        const spot = boardingSpot(v), dock = p => dockDeckTopAt(p.x, p.z) !== null;
+        if (dock(spot) && !dock(state.botPos)) { state.targetPos = dockFoot(); await waitForArrival(timeoutMs); }
+        state.targetPos = spot;
         await waitForArrival(timeoutMs);
       }
       // (his snowshoes first, js/snowgear.js: then back to its door)
@@ -1347,11 +1383,38 @@ function keloCantReach(v) {
 function boatStepOff(boat, p) {
       const d = Math.hypot(p.x - state.botPos.x, p.z - state.botPos.z);
       if (d <= KELO_MOUNT_REACH) return true;
-      return dockDeckTopAt(p.x, p.z) !== null && d <= (/canoe/i.test(boat.name) ? 3.84 : 3.01) + 1.1;
+      return dockDeckTopAt(p.x, p.z) !== null && d <= boatHalfLength(boat.name) + 1.1;
     }
 // Into its berth from beside it: the last of the way and round until the stern is at the dock, rowed while he is
 // still in it (it was set on its bay and turned there at once), then onto the dock along the climb-out
+// The open water straight out from a berth, clear of the boats beside it
+const BOAT_OFF_NEAR = 2.5;   // near enough to it to turn and back in
+function boatOffBerth(b) { return { x: b.x, z: Math.min(b.z + 7.5, BOAT_OGOPOGO.z0 - 4) }; }
+// Where the boards begin, on the dry gravel
+function dockFoot() { return { x: DOCK_DECK.x, z: DOCK_WAY.z0 + 0.3 }; }
+// Does it lie at the dock, its stern to the boards?
+function boatAtBerth(b) { return Math.abs(b.x - DOCK_DECK.x) < DOCK_DECK.len / 2 + 1 && b.z > DOCK_DECK.z1 && b.z < DOCK_DECK.z1 + 5; }
+// He shoves off from the dock with the oars laid in, straight out past the boats on either side; then he puts them out and rows
+async function boatShoveOff(boat) {
+      await boatSwingTo(boat, { ...boatOffBerth(boat), rotY: boat.rotY });
+      boatShipped = null;
+    }
 async function boatTieUp(boat, bay) {
+      // (the oars in first: they swept the next boat's bow as he turned)
+      boatShipped = boat.id;
+      if (typeof keloTween === 'function') await keloTween(BOAT_SHIP_S * 1000 + 100, () => {});
+      // (from out in front of it he turns there, clear of the boats on either side, and backs straight in)
+      if (Math.hypot(bay.x - state.botPos.x, bay.z - state.botPos.z) > 3) await boatSwingTo(boat, { x: bay.x, z: Math.max(state.botPos.z, boatOffBerth(bay).z), rotY: bay.rotY });
+      await boatSwingTo(boat, bay);
+      state.riding = null; state.ridingSpeed = 1; state.ridingMode = null;
+      if (typeof renderVehicles3D === 'function') renderVehicles3D();
+      await vehClimbOut(boat);
+      boatShipped = null;
+      state.targetPos = { ...state.botPos };
+      // (ashore along the boards, not off the side of the dock into the water)
+      if (dockDeckTopAt(state.botPos.x, state.botPos.z) !== null) await keloGoTo(dockFoot());
+    }
+async function boatSwingTo(boat, bay) {
       const from = { x: state.botPos.x, z: state.botPos.z, r: state.botRotY };
       const want = bay.rotY + Math.PI / 2, turn = Math.atan2(Math.sin(want - from.r), Math.cos(want - from.r));
       const ms = Math.max(600, Math.abs(turn) * 900 + Math.hypot(bay.x - from.x, bay.z - from.z) * 700);
@@ -1360,10 +1423,6 @@ async function boatTieUp(boat, bay) {
       const set = k => { const p = at(k); state.botPos = { x: p.x, z: p.z }; state.botRotY = p.rotY + Math.PI / 2; state.targetPos = { ...state.botPos }; };
       if (typeof smPlay === 'function') await smPlay(boat, ms, at, set); else if (typeof keloTween === 'function') await keloTween(ms, set); else set(1);
       boat.x = state.botPos.x; boat.z = state.botPos.z; boat.rotY = state.botRotY - Math.PI / 2;
-      state.riding = null; state.ridingSpeed = 1; state.ridingMode = null;
-      if (typeof renderVehicles3D === 'function') renderVehicles3D();
-      await vehClimbOut(boat);
-      state.targetPos = { ...state.botPos };
     }
 // Shore spots round the lake from p: in 16 directions, the first dry ground (nearest first)
 function boatShoreSpots(p) {
@@ -1391,9 +1450,11 @@ async function boatRowAshore(boat, dockAt = null) {
         const spots = boatShoreSpots(state.botPos);
         const goal = dockAt && i % 3 === 0 ? dockAt : (spots[(i >> 1) % Math.max(1, spots.length)] || dockAt);
         if (goal) {
-          state.targetPos = vehicleDestination(boat, type, goal);
+          // (to the water in front of the berth: with the oars out there is no room between the boats)
+          const off = goal === dockAt ? boatOffBerth(dockAt) : goal;
+          state.targetPos = vehicleDestination(boat, type, off);
           await waitForArrival(60000);
-          if (goal === dockAt && Math.hypot(state.botPos.x - dockAt.x, state.botPos.z - dockAt.z) <= 1) { await boatTieUp(boat, { rotY: BOAT_ROT_Y, ...dockAt }); return true; }
+          if (goal === dockAt && Math.hypot(state.botPos.x - off.x, state.botPos.z - off.z) <= BOAT_OFF_NEAR) { await boatTieUp(boat, { rotY: BOAT_ROT_Y, ...dockAt }); return true; }
         }
         const near = boatShoreSpots(state.botPos)[0];
         const land = near && Math.hypot(near.x - state.botPos.x, near.z - state.botPos.z) <= KELO_MOUNT_REACH ? near : null;
@@ -1438,8 +1499,23 @@ var vehDriveRunning = null;
 const VEH_CLIMB_MS = 3000;
 var vehClimb = null;   // { id, dir: 'in' | 'out', from, to, t0 }
 function vehClimbStart(v, dir, from, to) {
+      if (dir === 'out') to = vehOutSpot(v, from, to);
       vehClimb = { id: v.id, dir, from: { x: from.x, z: from.z }, to: { x: to.x, z: to.z }, t0: driveGameMs(), seen: false };
       state.targetPos = { x: from.x, z: from.z };
+    }
+// What he has under him between a boat and the dock or the shore while he climbs over its side: a step from the one to the other. With
+// nothing there he went down to the lake's bed on the way, his head under water, and up again (BUG-348)
+const BOAT_BOARDS = 0.12;   // a boat's bottom boards over the water
+function boatClimbFloorAt(x, z) {
+      const c = vehClimb; if (!c) return null;
+      if (c.boat === undefined) { const v = (state.vehicles || []).find(q => q.id === c.id); c.boat = Boolean(v && (vehicleTypeFor(v.name) || {}).mode === 'water'); }
+      if (!c.boat) return null;
+      const [b, s] = c.dir === 'out' ? [c.from, c.to] : [c.to, c.from], dx = s.x - b.x, dz = s.z - b.z, L2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - b.x) * dx + (z - b.z) * dz) / L2));
+      if (Math.hypot(x - b.x - dx * t, z - b.z - dz * t) > 1) return null;
+      const deck = dockDeckTopAt(s.x, s.z), top = deck !== null ? deck : Math.max(WATER_LEVEL, getAnalyticalGroundHeight(s.x, s.z)), low = WATER_LEVEL + BOAT_BOARDS;
+      // (up onto the dock's edge by the time he is over it)
+      const edge = deck !== null ? Math.max(0.2, Math.min(1, (b.z - DOCK_DECK.z1 - 0.35) / Math.max(0.1, b.z - s.z))) : 1, k = Math.min(1, t / edge);
+      return low + (top - low) * k * k * (3 - 2 * k);
     }
 // How far along the climb is: the clip's own progress while its phase is the climb's, else by time
 function vehClimbU(c) {
@@ -1677,6 +1753,7 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       if (!seated && !(await keloWalkUpTo(v))) return keloCantReach(v);
       state.riding = v.id;
       // (its own parked box out of the world at once, js/machinepark.js)
+      boatShipped = type.mode === 'water' && !seated && boatAtBerth(v) ? v.id : null;
       if (typeof parkReleaseOnMount === 'function') parkReleaseOnMount(v);
       state.ridingSpeed = type.speed;
       state.ridingMode = type.mode;
@@ -1697,6 +1774,7 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       // (an aircraft held on the ground while he climbs in: it rose 78 cm under him in the basket, Kelo #12)
       if (air && mesh) Object.assign(mesh.userData, { alt: 0, landing: true, lift: 1 });
       await vehWaitClimb();
+      if (boatShipped === v.id && state.riding === v.id) await boatShoveOff(v);
       vehOdoStart(v);
       const upAt = driveGameMs();
       if (air && mesh) {
@@ -1918,6 +1996,18 @@ function boatAfloatCheck(v) {
     }
 
 let returningVehicleHome = false;
+// The e-scooter home: ridden to behind its dock, wheeled in from there by hand and plugged in (js/escooter.js)
+async function scooterRideHome(v, label) {
+      const behind = scooterDockLine(3);
+      // (straight behind it, or a little to one side when the way there is shut)
+      const near = p => Math.hypot(v.x - p.x, v.z - p.z) <= 6;
+      if (Math.hypot(v.x - SCOOTER_DOCK.x, v.z - SCOOTER_DOCK.z) > 4) for (const e of [0, 2.5, -2.5]) { await driveVehicle(v, { x: behind.x + e, z: behind.z }, label); if (near(behind) || state.riding || v.broken) break; }
+      if (!near(behind) || !(await keloWalkUpTo(v)) || !(await scooterWheelIn(v))) return false;
+      v.plugged = true;
+      scooterDockShow(v);
+      renderVehicles3D();
+      return true;
+    }
 async function returnVehicleHome(v) {
       if (!v || returningVehicleHome || state.riding || v.broken) return false;   // (broken down: js/maintenance.js)
       // (a low-loader with a machine on its deck stays where its haul stopped: it is never driven home loaded; the
@@ -1945,15 +2035,7 @@ async function returnVehicleHome(v) {
         // (the e-scooter: ridden to behind its dock and wheeled in from there by hand, js/escooter.js; it was left beside it, or stood behind the post)
         const dock = type.kind === 'scooter' && typeof scooterWheelIn === 'function' && Math.hypot(bay.x - SCOOTER_DOCK.x, bay.z - SCOOTER_DOCK.z) < 0.1;
         if (dock) {
-          const behind = scooterDockLine(3);
-          // (straight behind it, or a little to one side when the way there is shut)
-          const near = p => Math.hypot(v.x - p.x, v.z - p.z) <= 6;
-          if (Math.hypot(v.x - bay.x, v.z - bay.z) > 4) for (const e of [0, 2.5, -2.5]) { await driveVehicle(v, { x: behind.x + e, z: behind.z }, `Parking the ${v.name.replace(/^(an?|the)\s+/i, '')} at its dock`); if (near(behind) || state.riding || v.broken) break; }
-          if (Math.hypot(v.x - behind.x, v.z - behind.z) > 6 || !(await keloWalkUpTo(v)) || !(await scooterWheelIn(v))) return false;
-          v.plugged = true;
-          scooterDockShow(v);
-          renderVehicles3D();
-          return true;
+          return await scooterRideHome(v, `Parking the ${v.name.replace(/^(an?|the)\s+/i, '')} at its dock`);
         }
         if ((await driveVehicle(v, { x: bay.x, z: bay.z }, `Parking the ${v.name.replace(/^(an?|the)\s+/i, '')} at its bay`, opts)) === false) return false;
         if (Math.hypot(v.x - bay.x, v.z - bay.z) < 2.2 && (!A || Math.abs(Math.atan2(Math.sin((v.rotY || 0) - bay.rotY), Math.cos((v.rotY || 0) - bay.rotY))) < 0.2)) {
@@ -2123,9 +2205,9 @@ function boatPierStanding() {
         return Boolean(lt && ((lt.megaProgress && lt.megaProgress.ferry_pier > 0) || (lt.megaCompleted || []).includes('ferry_pier')));
       } catch (e) { return false; }
     }
-// Where Ogopogo swims to and fro, js/scene.js: 6 u each way about (6, 27), itself 5.7 u to each side. All of it is in the way, wherever it
+// Where Ogopogo swims to and fro, js/scene.js: 6 u each way about (6, 31), itself 5.7 u to each side. All of it is in the way, wherever it
 // is just now: it swam into the boat's side
-const BOAT_OGOPOGO = { x0: -5.7, x1: 17.7, z0: 26, z1: 28 };
+const BOAT_OGOPOGO = { x0: -5.7, x1: 17.7, z0: 30, z1: 32 };
 // Round what floats or stands in the water ahead (Ogopogo, a moored boat, a buoy, a pile): boats go straight, and rowed up to it, stopped
 // and never came on. The next point to row for: the target itself, or the first corner of the shortest way round it
 const BOAT_AHEAD = 16, BOAT_BY = { near: 3.3, round: [3.7, 6] }, boatSteer = { at: -1e9, id: null, key: '', p: null, back: null, things: null };
@@ -2201,8 +2283,8 @@ function boatNextPoint(x, z, target) {
       Object.assign(B, { at: now, id: state.riding, key, p: p === target ? null : p, things });
       return p;
     }
-async function goBoating(originLabel = 'Out on the Lake') {
-      const boat = findVehicle('boat');
+async function goBoating(originLabel = 'Out on the Lake', which = null) {
+      const boat = which || findVehicle('boat');   // (a trip by canoe is by canoe: it was the first boat he had, always)
       if (!boat || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
       if (typeof lakeFrozen === 'function' && lakeFrozen()) {
         state.speechBubble = 'The lake is frozen solid. The boat stays at the dock until spring.';
@@ -2211,6 +2293,7 @@ async function goBoating(originLabel = 'Out on the Lake') {
       if (typeof readyToOperate === 'function' && !readyToOperate(boat.name, boat)) return false;
       // A boat on its trailer in the yard is towed to the water first (js/trips.js)
       if (typeof boatOnLand === 'function' && boatOnLand(boat)) return takeTrip(boat.name, 'lake', 'I want to go out on the lake.', originLabel);
+      const dockBay = homeBayFor(boat);   // (its own berth, before he leaves it)
       let boatStuck = false;   // (out on the lake with no way ashore: he stays aboard)
       state.isPracticing = true;
       try {
@@ -2231,11 +2314,11 @@ async function goBoating(originLabel = 'Out on the Lake') {
         }
         state.speechBubble = pick(['The island looks so small from out here.', 'I can see Ogopogo\'s ripples!', 'The water is so calm today.']);
         renderAllUI();
-        const dockBay = homeBayFor(boat);
         const dock = dockBay ? [dockBay.x, dockBay.z] : DOCK_SLOTS[0];
         const dockAt = { x: dock[0], z: dock[1] };
         let docked = false;
-        for (let i = 0; i < 3 && !docked; i++) { state.targetPos = { ...dockAt }; docked = await waitForArrival(60000); }
+        const off = boatOffBerth(dockAt);   // (and home the same way: to the water in front of it, then in)
+        for (let i = 0; i < 3 && !docked; i++) { state.targetPos = { ...off }; docked = await waitForArrival(60000) || Math.hypot(state.botPos.x - off.x, state.botPos.z - off.z) <= BOAT_OFF_NEAR; }
         if (docked) {
           await boatTieUp(boat, { x: dock[0], z: dock[1], rotY: dockBay ? dockBay.rotY : BOAT_ROT_Y });
         } else if (!(await boatRowAshore(boat, dockAt))) {
@@ -2274,6 +2357,9 @@ function waterDepthAt(p) {
 // Checked a few times a second: walking (not riding a boat) into water over his head
 function checkDeepWater() {
       if (state.riding || state.isSleeping) return;
+      // Over the side of a boat, or on the dock's boards: the water is under him, not over his head (BUG-348: "I can't breathe" half way
+      // out of his rowboat, each time)
+      if (vehClimb || (typeof keloFloorAt === 'function' && keloFloorAt(state.botPos.x, state.botPos.z) > WATER_LEVEL)) return;
       // After swimming lessons he floats instead (js/pastimes.js); before them, deep water is deep water
       if (typeof canSwim === 'function' && canSwim()) return;
       // Standing on lake ice that holds him (js/weather.js)

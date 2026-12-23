@@ -1,6 +1,6 @@
 'use strict';
 // The LA line's train at real size (a two-car Stadler FLIRT-type unit, 22.4 m cars) and the platforms it
-// stops at: the whole train and every door fit both platforms, and it stops clear of the level crossings.
+// stops at: the whole train and every door fit both platforms, and it stops clear of the buffer stop at the track's end.
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -19,7 +19,7 @@ const T = 2 * CAR.len + CAR.gap;
 const R = {
   laStop: literal(sitedata, /laStop: (\{[^}]*\})/),
   platform: literal(sitedata, /\bplatform: (\{[^}]*\}),\s*\/\/ the north station/),
-  crossing: literal(sitedata, /crossing: (\{[^}]*\})\s*\/\/ where it crosses the east road/)
+  end: literal(sitedata, /\bend: (\{ x: 116[^}]*\})/)
 };
 // (Helipad Lane's level crossing at z -112 is retired, 2026-12-15: the road goes over the rail bridge, js/railbridge.js)
 // door centres along the train, from the train's middle (+ toward the front)
@@ -52,8 +52,8 @@ describe('LA train: real size', () => {
   });
 });
 
-describe('LA train: platforms and crossings', () => {
-  it('Valley Station (home): the train and its doors fit the platform, clear of both crossings and North Yard', () => {
+describe('LA train: platforms and the end of the track', () => {
+  it('Valley Station (home): the train and its doors fit the platform, clear of the buffer stop and North Yard', () => {
     const S = R.laStop, p0 = S.z - S.len / 2, p1 = S.z + S.len / 2;   // the train stops with its middle at S.z
     assert.ok(T <= S.len, `train ${T} u on a ${S.len} u platform`);
     doorsFromMiddle().forEach(d => {
@@ -61,12 +61,12 @@ describe('LA train: platforms and crossings', () => {
       assert.ok(z - CAR.doorW / 2 >= p0 && z + CAR.doorW / 2 <= p1, `door at z ${z} on the platform`);
     });
     const rear = S.z + T / 2 + NOSE, front = S.z - T / 2 - NOSE;
-    assert.ok(rear < R.crossing.z - 2, `rear ${rear} clear of the East Road crossing ${R.crossing.z}`);
-    assert.ok(!/crossing\(116, /.test(src('js/railway.js')), 'no level crossing north of Valley Station');
+    assert.ok(rear < R.end.stop - 0.4, `its back at ${rear}, the buffer stop's beam at ${R.end.stop}`);
+    assert.ok(!/crossing\(116, /.test(src('js/railway.js')), 'no level crossing');
     const north = R.platform.z + R.platform.len / 2;
     assert.ok(p0 > north, `a gap between Valley Station (${p0}) and North Yard (${north})`);
-    // the ramp from East Road still lands south of the platform, short of the crossing
-    assert.ok(p1 <= R.crossing.z - 4);
+    // the platform ends north of the track's end
+    assert.ok(p1 <= R.end.stop);
   });
   it('LA Station: the train and its doors fit its platforms', () => {
     const K = literal(lamap, /const LA_K = ([\d.]+);/);

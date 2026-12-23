@@ -34,7 +34,7 @@ const SHADER_WARM = {
   MODELS_MS: 3500,         // the first picture waits this long at most, from when the world stands, for the models on their way
   SETTLE_MS: 1000,
   HIDDEN_MS: 250,          // between two frames of the hidden world
-  LENS: { STEP_MS: 50, STEPS: 120, MS: 150 },   // (3 to 6 s of its easing, 0.15 s of work at most)
+  LENS: { STEP_MS: 50, STEPS: 200, STILL: 40, MS: 150 },   // (still for 2 s of its own time: it waits 1.4 s before it lets itself out; 0.15 s of work at most)
   KEEP_MS: 60000,          // a new shader is kept at least this long
   REWALK_MS: 500           // a finished walk starts again after this long
 };
@@ -508,11 +508,12 @@ function shaderWarmHold() {
 function shaderWarmLensThere() {
       if (typeof exploreCameraUpdate !== 'function' || typeof exploreCam === 'undefined' || !exploreCam.ready || state.cameraMode !== 'follow') return 0;
       const L = SHADER_WARM.LENS, t0 = performance.now(), was = camera.position.clone(); let n = 0, still = 0;
-      while (n < L.STEPS && still < 4 && performance.now() - t0 < L.MS) {
+      while (n < L.STEPS && still < L.STILL && performance.now() - t0 < L.MS) {
         const fly = exploreCam.fly;
         if (fly && !fly.follow) break;           // (a place the viewer picked)
         if (fly) fly.ran = () => fly.ms;
         const at = exploreCam.lastMs = performance.now() - L.STEP_MS;
+        if (typeof fcamView !== 'undefined') { fcamView.roofAt -= L.STEP_MS; fcamView.biasAt -= L.STEP_MS; }   // (it looks for a roof and for the open side by the clock)
         if (!exploreCameraUpdate() || exploreCam.lastMs === at) break;   // (another view has the lens: a trip, a room in LA)
         if (fly && !exploreCam.fly) {
           const c = exploreCam.cur; if (typeof fcamLetGo === 'function') fcamLetGo();

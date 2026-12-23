@@ -1891,10 +1891,10 @@ function megaPalletTaken(away = false) {
 // Where the loaded truck gets to round a site, from the road (or, with none near, from the side it comes from): squares of 1 u, each with
 // room for its width and some over. Its places lie behind trees too, and a straight one it could not get to left it standing between them
 const MEGA_WAY = { r: 30, half: 1.5, turn: 3.2, line: 4.5 };   // (line: from there it goes straight in; turn: there, with its load, it can turn about whichever way it came)
-async function megaTruckGets(work, from, near) {
+async function megaTruckGets(work, from, near, down) {
       // (what it can drive on: no water, nothing steep, not the town where nothing drives; a road is no place for a pallet, but the way to one)
       const land = typeof drvTerrain === 'function' && typeof drvCell === 'function' ? drvTerrain() : null, shut = (x, z) => { const c = land ? drvCell(x, z) : -1; return inTownNoVehicles(x, z, 1) || (land ? c < 0 || Boolean(land[c]) : Boolean(offLimits(x, z, 1.2))); };
-      const R = MEGA_WAY.r, N = 2 * R + 1, state0 = new Uint8Array(N * N), at = (i, j) => [work.x + i - R, work.z + j - R], open = (i, j) => { const k = j * N + i; if (!state0[k]) { const [x, z] = at(i, j); state0[k] = Math.hypot(i - R, j - R) > R || shut(x, z) || near.some(o => obstacleProbe(o, x, z).d < MEGA_WAY.half) ? 1 : 2; } return state0[k] === 2; };
+      const R = MEGA_WAY.r, N = 2 * R + 1, state0 = new Uint8Array(N * N), at = (i, j) => [work.x + i - R, work.z + j - R], open = (i, j) => { const k = j * N + i; if (!state0[k]) { const [x, z] = at(i, j); state0[k] = Math.hypot(i - R, j - R) > R || shut(x, z) || near.some(o => obstacleProbe(o, x, z).d < MEGA_WAY.half) || down.some(q => Math.hypot(q.x - x, q.z - z) < MEGA_WAY.half + 0.9) ? 1 : 2; } return state0[k] === 2; };
       const roads = typeof drvRoads === 'function' && typeof drvCell === 'function' ? drvRoads() : null, got = new Set(), todo = [];
       const start = test => { for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { const [x, z] = at(i, j); if (test(x, z, i, j) && open(i, j)) { got.add(j * N + i); todo.push([i, j]); } } };
       if (roads) start((x, z) => { const c = drvCell(x, z); return c >= 0 && Boolean(roads[c]); });
@@ -1907,10 +1907,10 @@ async function megaTruckGets(work, from, near) {
       return (x, z) => { const i = Math.round(x - work.x) + R, j = Math.round(z - work.z) + R; return got.size === 0 || Math.hypot(i - R, j - R) > R || got.has(j * N + i); };
     }
 const megaNoWay = [];   // (places the truck did not get to with its pallet: the next one goes elsewhere)
-async function megaPalletDrop(work, from) {
+async function megaPalletDrop(work, from, fl = null) {   // (fl: the truck it goes with, whose own shape is to fit there)
       const come = Math.atan2(-(work.z - from.z), work.x - from.x), h = (x, z) => pushGround(x, z), down = megaSetDown.filter(o => o.parent).map(o => { const e = o.matrixWorld && o.userData && o.userData.flPallet && o.matrixWorld.elements, L = e && Math.hypot(e[0], e[2]); return { x: o.position.x, z: o.position.z, ux: L > 0.1 ? e[0] / L : 1, uz: L > 0.1 ? e[2] / L : 0, hl: FL_SIZE.loadHalf.x, hw: L > 0.1 ? FL_SIZE.loadHalf.z : FL_SIZE.loadHalf.x }; });   // (as each lies)
       const near = worldObstacles.filter(o => Math.hypot(o.x - work.x, o.z - work.z) < 62 + (o.r || 0));
-      const gets = await megaTruckGets(work, from, near), up = FL_SIZE.load + MEGA_WAY.line, clear = up - FL_SIZE.back + 0.2;   // (up: where it lines up, with room to turn; clear all the way from there)
+      const gets = await megaTruckGets(work, from, near, down), up = FL_SIZE.load + MEGA_WAY.line, clear = up - FL_SIZE.back + 0.2;   // (up: where it lines up, with room to turn; clear all the way from there)
       let best = null;
       for (let r = 3.6; r <= 52 && !(best && best.cost < r); r += 1.2) {
         for (let k = 0; k < 20; k++) {
@@ -1927,8 +1927,14 @@ async function megaPalletDrop(work, from) {
             if (tilt > 0.3 || bump > 0.03 || (best && cost >= best.cost)) continue;
             // (room for it, for the truck behind it and for its way in)
             let ok = true;
-            for (let u = -clear; ok && u <= 1.2; u += 0.8) for (const w of [-1.08, 0, 1.08]) { const [qx, qz] = at(u, w); if (near.some(o => obstacleProbe(o, qx, qz).d < 0.25) || down.some(p => Math.hypot(p.x - qx, p.z - qz) < 1.1)) { ok = false; break; } }
-            if (ok) { const [lx, lz] = at(-up, 0); ok = gets(lx, lz) && !near.some(o => obstacleProbe(o, lx, lz).d < MEGA_WAY.turn); }
+            for (let u = -clear; ok && u <= 1.2; u += 0.8) for (const w of [-1.08, 0, 1.08]) { const [qx, qz] = at(u, w); if (near.some(o => obstacleProbe(o, qx, qz).d < 0.25)) { ok = false; break; } }
+            if (ok) { const [mx, mz] = at(-clear / 2, 0), lane = { x: mx, z: mz, ux: f.x, uz: f.z, hl: clear / 2, hw: FL_SIZE.halfW + 0.05 }; ok = !down.some(p => vsInto(lane, p, 0.2) > 0); }   // (past the pallets that stand there, as they lie)
+            if (ok) { const [lx, lz] = at(-up, 0); ok = gets(lx, lz) && !near.some(o => obstacleProbe(o, lx, lz).d < MEGA_WAY.turn) && !down.some(q => Math.hypot(q.x - lx, q.z - lz) < MEGA_WAY.turn + 0.9); }   // (the pallets that stand there already, too)
+            // (and in what is drawn: the whole way in, and turned about where it lines up)
+            if (ok && fl && typeof lsRoomAt === 'function') {
+              const way = Array.from({ length: 11 }, (_, i) => { const [px, pz] = at(-FL_SIZE.load - MEGA_WAY.line * i / 10, 0); return { x: px, z: pz, ry }; }), end = way[10], ax = flAxle(end);
+              ok = await lsRoomAt(fl, [...way, ...Array.from({ length: 11 }, (_, i) => flFromAxle(ax, ry + (i + 1) * Math.PI / 6))]);
+            }
             if (ok) best = { x, z, ry, cost };
           }
         }
@@ -1956,7 +1962,7 @@ async function megaForkPallet(p, fl, plain, work, words) {
       const F = f => ({ x: MEGA_PALLET.x - f.x * FL_SIZE.load, z: MEGA_PALLET.z - f.z * FL_SIZE.load }), f = flFwd(MEGA_PALLET.ry), pick = F(f);
       const m = vehicleMeshes[fl.id], pal = megaPallet && megaPallet.obj;
       // (where it goes first: with no place for it there it is not fetched)
-      let to = m && pal ? await megaPalletDrop(work, MEGA_PALLET) : null;
+      let to = m && pal ? await megaPalletDrop(work, MEGA_PALLET, fl) : null;
       if (!to) return false;
       megaPalletMoving = true;
       const on = () => m.userData.load.children.includes(pal), down = async () => { await megaPalletDown(fl, pal); megaSetDown.push(pal); };
@@ -1987,7 +1993,7 @@ async function megaForkPallet(p, fl, plain, work, words) {
           if (there) break;
           console.warn('pallet to the site: no way for the forklift', `to ${to.x.toFixed(1)}, ${to.z.toFixed(1)}`, 'from', state.botPos.x.toFixed(1), state.botPos.z.toFixed(1));
           megaNoWay.push({ x: to.x, z: to.z });
-          to = await megaPalletDrop(work, MEGA_PALLET);
+          to = await megaPalletDrop(work, MEGA_PALLET, fl);
         }
         await down();
         await back(there ? MEGA_WAY.line : 2.4);   // (all the way to where it lined up: there it can turn, further in it cannot)

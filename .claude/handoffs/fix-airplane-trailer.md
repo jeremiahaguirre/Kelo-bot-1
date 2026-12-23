@@ -42,16 +42,28 @@ Tail to the raised ramp: 10.9 cm (worked out from the models, not measured live)
 - Reload on the merged build: there, with a wing in the slings while loading: trip finished by itself, 0 touches. Home, on the road under the bridge: hung (the pickup's saved place was its last stop, 45 u behind; then no room for the next bend). Cured (planeHaulFrame keeps the pickup's place; planeRoad skips a bend within 14 u), played from there to the hangar's back-in.
 - One touch of 0.35 m printed in the last 11 s of one run (wings just on, 0.9 m beside the middle at (49.9, -130.1), nothing moving); likely the map of drawn things running late, NOT proven.
 
+## Airplane #10 (branch fix/airplane-trailer2; trial/eightythird merged up to ffab10d, BUG-330)
+- The flight, js/planefield.js (PLANE_FIELDS: strip, ways out and home; PLANE_FIELD_FLIGHT: how it flies; one plan: taxi, 1.8 s lined up, roll, flight, landing, taxi). The field: 800 x 150 m, flat, empty. North: strip on the field's centre line x 10, from z -206; 50 m of roll, tail up first, lift-off at 45 km/h, 58 in the air (was 22), 41 m of braking. Played (fly.js, rays): in the air nothing nearer than 16.7 m; on the ground 3.3 m to the parked trailer, 1.95 to the door's wall, 1.0 m in the bay as before.
+  Workshop: along the shore to the east, 37.7 m of roll (all the flat ground there), out and in over the lake; in the air 9.3 m or more. Hangar door as before, 0.44 m. The airplane trailer parked on the shore stands on that strip: he then does not fly from there and says why ('no-strip').
+  All he flies past is 6 m under or beside the wing tips (flyRaiseFloor side, PLANE_FIELD_FLIGHT.clear). The runway being built on the field: no flying ('runway-work'); once built he uses it. The mown strip and the ruts: buildPlaneStrip, one mesh, hidden in winter.
+- Look: the propeller at speed is a faint disc (planePropLook; revs planeThrottle), one draw, faint shadow; clear glass (vglbClearGlass) that throws no shadow. js/cabs.js cabGlbInterior: the made-up cab stood inside the airplane's own (a second stick and lever, his hands 12 to 37 cm off); hands now 1.2 to 2.6 cm from the real ones, taxi to cruise.
+- Road: rigTow(..., road) drives a planned curve by its bends (rigPace, js/rigplan.js; T.pace in manPose, js/manoeuvre.js), up to 20 km/h: 57 s out (60 before, 80 on the new trial without it), 82 home (109). Pulling ahead in the yard 7 km/h.
+- Whole trips on ffab10d merged, LA on: 1152 s = 19.2 min out, 1195 s = 19.9 home (20 s of them his walk there first), 0 touches, hands within 18.2 cm. 16 to 17 is not reached: the crane already goes 40 / 20 / 8 m/min with soft starts; the rest is handwork.
+  Under the bridge 2.87 m over the load, ramps and abutments 1.23 m or more beside it, tightest 0.71 m on the east road. The 0.35 m touch near (49.9, -130.1) did not come back in 4 whole trips and 2 reloaded ones.
+- Reload in the middle of loading a wing (Workshop) and on the road home: both trips finished by themselves, 0 touches. Old saves of main, half built and ready: same parts, steps and place, 0 page errors.
+- Affected tests against trial 0f9cb6e: 400 files, 0 failures (before the look's commits; see the last report for the final run).
+- Frame time against the trial ffab10d (scripts/perf-same.cjs, a ready airplane in both, 2 copies, both starting orders, processor only): High Workshop +0.5 %, north -0.8; Low -0.1, -0.2 (good to about 2 %); 0 page errors. The drive itself was not measured against the trial (it has no trailer trip); per frame it adds one lookup in a list.
+
 ## Open
 00. Final code (the commit before this note), each way one run: 19.7 and 20.6 minutes, 0 touches, hands within 18.1 cm. Affected list against the trial ba440679: 395 files, run while js/planehaul.js and js/planetrip.js still changed; their own tests repeated at the end.
-0. Next: Driving #32's solid ramp walls of the rail bridge come into the trial; then the loaded rig under it once more (haul.cjs with SET 'at', AT='park', UNTIL=back-in, MEASURE=1, both ways, and bridge.cjs). Full gates are the coordinator's.
+0. Full gates are the coordinator's.
 Frame time against the trial 226c20d (scripts/perf-same.cjs, processor only): High Workshop -2.9 %, north -0.4; Low 0.8, -0.1.
-1. The road home takes 109 s against 60 (three planned bends, slow on the shore's loop).
 2. haul.cjs prints 'him' 0.26 u in one frame at hook-home: a step down, seen as one, not looked at further.
 
 ## Commands
 - export NODE_PATH=$(npm root -g); npm run build:site
 - D=.claude/handoffs/fix-airplane-trailer; OUT=<dir> FROM=ws TO=north [SET='<js>'] [UNTIL=<step>] [PICS=1] [STRIP=1] [MEASURE=1] [LA=1] [FLY=1] [MAX=<s>] node $D/haul.cjs 8981 (background; two at a time; each step printed with its seconds, hands, jumps, touches)
+- The flight: runfly.sh <out> <port> <dbg.js> (SITE=, FROM=ws TO=ws SETF=ws-fly.txt for the shore); dbg: fly-shots.js (pictures, gaps, wheels), hands2.js (hands), clip.js (the clip's frames). The road alone: roadrun.sh. (The scripts name a scratch folder: set S.)
 - TALK=1 prints what he says with its second, DBG=<file> runs your lines in the page before the trip, LA=1 MAX=1500 [CARS=..] [SITE=..] node $D/bridge.cjs <port>
 - SET to begin in the middle: $D/start.txt (line, bay, park; in either hangar)
 - Pins only (1 to 2 minutes): $D/spots.js with 'HALL' and 'SIDE' replaced, through fix-airplane-north/live.cjs. A wing off and on: wings-live.js the same way.

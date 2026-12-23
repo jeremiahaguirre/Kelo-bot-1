@@ -3270,6 +3270,9 @@ function pushOutOfObstacles(pos, target, among = worldObstacles) {
       const room = walkSqueezeTo && Math.hypot(walkSqueezeTo.x - pos.x, walkSqueezeTo.z - pos.z) < SQUEEZE_REACH ? SQUEEZE_RADIUS : KELO_RADIUS;
       for (let pass = 0; pass < 2; pass++) {
         for (const o of among) {
+          // (the small circles drawn things leave in the list are for his planner: his body is kept off the things themselves by the
+          // last check, js/solid.js. Standing among them, in an old save, they pushed him back from every side and he never got out)
+          if (o.drawn) continue;
           if (obstacleHoldsTarget(o, target)) {
             // Still keep him out of the thing itself
             const minD = o.r * 0.75;

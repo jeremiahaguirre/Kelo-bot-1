@@ -386,7 +386,7 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
         assert.ok(fs.existsSync(full), full);
         const { json, size } = readGlb(full);
         assert.ok(json.asset && json.asset.version === '2.0');
-        assert.ok(size < 420 * 1024, `${file} is ${Math.round(size / 1024)} KB`);
+        assert.ok(size < 560 * 1024, `${file} is ${Math.round(size / 1024)} KB`);
         assert.ok(triangles(json) < 20000, `${file} has ${triangles(json)} triangles`);
         (json.images || []).forEach(img => assert.ok(img.bufferView !== undefined, 'textures are embedded, not fetched'));
       });
@@ -824,7 +824,7 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
   it('the ultralight has one node per drawn build piece, in build order, at the real size', () => {
     const full = path.join(DIR, 'ultralight.glb');
     const { json, size } = readGlb(full);
-    assert.ok(size < 420 * 1024, `${Math.round(size / 1024)} KB`);
+    assert.ok(size < 560 * 1024, `${Math.round(size / 1024)} KB`);
     const sc = sceneOf(json);
     const dump = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/blender/vehicles/ultralight_parts.json'), 'utf8'));
     for (const [sub, list] of Object.entries(dump.parts)) {
@@ -1099,7 +1099,7 @@ describe('lowloader.glb: the trailer and its telescopic well', () => {
   };
   it('has the trailer, both stages and the ramps on the drawn pivots, the ramps on the rear stage', () => {
     const { json, size } = readGlb(full);
-    assert.ok(size < 420 * 1024 && triangles(json) < 20000);
+    assert.ok(size < 560 * 1024 && triangles(json) < 20000);
     const sc = sceneOf(json);
     assert.equal(sc.byName.body, undefined, 'no body: the drawn tractor stays');
     const want = { trailer: [-0.6, 0, 0], deck_ext1: [-7.6, 0, 0], deck_ext2: [-7.6, 0, 0], ramps: [-11.6, 0.85, 0] };

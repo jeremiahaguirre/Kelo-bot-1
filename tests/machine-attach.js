@@ -20,7 +20,9 @@ function shapes(root, place = null) {
     for (let i = 0; i < n; i++) { v.set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); const k = [v.x, v.y, v.z].map(q => Math.round(q * 2e4)).join(); let q = ids.get(k); if (q === undefined) { ids.set(k, q = up.length); up.push(q); v.applyMatrix4(o.matrixWorld); if (place) place(o.name, v); C.push([v.x, v.y, v.z]); } at.push(q); }
     const r = i => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }, V = i => at[I ? I[i] : i], m = I ? I.length : n, by = new Map();
     for (let i = 0; i < m; i += 3) { up[r(V(i))] = r(V(i + 1)); up[r(V(i + 1))] = r(V(i + 2)); }
-    for (let i = 0; i < m; i += 3) { const k = r(V(i)); if (!by.has(k)) by.set(k, []); const t = [C[V(i)], C[V(i + 1)], C[V(i + 2)]]; t.lo = [0, 1, 2].map(q => Math.min(t[0][q], t[1][q], t[2][q])); t.hi = [0, 1, 2].map(q => Math.max(t[0][q], t[1][q], t[2][q])); by.get(k).push(t); }
+    // (a thin sheet's back is a face of its own over the same three corners, scripts/vehicle-budget.mjs: one wall, not two)
+    const once = new Set();
+    for (let i = 0; i < m; i += 3) { const f3 = [V(i), V(i + 1), V(i + 2)].sort((a, b) => a - b).join(); if (once.has(f3)) continue; once.add(f3); const k = r(V(i)); if (!by.has(k)) by.set(k, []); const t = [C[V(i)], C[V(i + 1)], C[V(i + 2)]]; t.lo = [0, 1, 2].map(q => Math.min(t[0][q], t[1][q], t[2][q])); t.hi = [0, 1, 2].map(q => Math.max(t[0][q], t[1][q], t[2][q])); by.get(k).push(t); }
     // (a vehicle's `bits`: signs and lettering are flat pictures 3 to 5 mm off their wall; its knobs and lamps are bodies and have to hold on)
     const flat = T => { const e = cr(sub(T[0][1], T[0][0]), sub(T[0][2], T[0][0])), L = Math.hypot(...e) || 1; return T.every(t => t.every(p => Math.abs(dot(sub(p, T[0][0]), e)) / L < 5e-4)); };
     by.forEach(T => (mat === 'bits' && flat(T)) || out.push({ name: o.name, T, lo: [0, 1, 2].map(q => Math.min(...T.map(t => t.lo[q]))), hi: [0, 1, 2].map(q => Math.max(...T.map(t => t.hi[q]))) }));
@@ -60,7 +62,7 @@ function loose(S, held = () => false) {
   for (let i = 0; i < X.length; i++) for (let j = i + 1; j < X.length && S[X[j]].lo[0] <= S[X[i]].hi[0] + TOUCH; j++) if (r(X[i]) !== r(X[j]) && joined(S[X[i]], S[X[j]])) up[r(X[i])] = r(X[j]);
   const ok = new Set(); S.forEach((s, i) => { if (s.lo[1] <= 0.006 || held(s)) ok.add(r(i)); });
   const by = new Map(); S.forEach((s, i) => { if (!ok.has(r(i))) { if (!by.has(r(i))) by.set(r(i), []); by.get(r(i)).push(s); } });
-  return [...by.values()].map(g => ({ name: [...new Set(g.map(s => s.name))].slice(0, 3).join('+'), n: g.length, at: [0, 1, 2].map(k => Math.round(50 * (Math.min(...g.map(s => s.lo[k])) + Math.max(...g.map(s => s.hi[k]))))) }));
+  return [...by.values()].map(g => ({ name: [...new Set(g.map(s => s.name))].slice(0, 3).join('+'), n: g.length, names: new Set(g), at: [0, 1, 2].map(k => Math.round(50 * (Math.min(...g.map(s => s.lo[k])) + Math.max(...g.map(s => s.hi[k]))))) }));
 }
 module.exports = { read, shapes, loose, THREE };
 if (require.main === module) for (const f of process.argv.slice(2)) { const S = shapes(read(f)), t = Date.now(), L = loose(S); console.log(path.basename(f), S.length, 'shapes', L.length ? L.map(l => `${l.name} x${l.n} @${l.at}`).join(' | ').slice(0, 900) : 'all held', Date.now() - t + ' ms'); }

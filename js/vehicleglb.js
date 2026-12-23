@@ -80,9 +80,12 @@ function vglbLoadFile(file) {
       const shared = typeof realModelQueue !== 'undefined' && typeof startRealModelLoads === 'function' && typeof realModelLoadDone === 'function';
       rec.promise = new Promise(resolve => {
         const done = scene => { if (shared) realModelLoadDone(); resolve(scene); };
-        const job = () => vglbLoader.load(VGLB_DIR + file, gltf => {
+        const job = () => vglbLoader.load(VGLB_DIR + file, async gltf => {
           gltf.scene.updateMatrixWorld(true);
+          // (its plainer lists for further off and its shadow's shape: js/vehiclebudget.js. A file whose lists cannot be read is drawn whole)
+          const lists = typeof vehicleBudgetOpen === 'function' ? await vehicleBudgetOpen(gltf).catch(() => null) : null;
           if (typeof vehicleSurfaceFile === 'function') vehicleSurfaceFile(gltf.scene, file);
+          if (lists && lists.size) vehicleBudgetClose(gltf.scene, lists);
           const ready = warm => { rec.warm = warm; rec.scene = gltf.scene; done(rec.scene); };
           // (its shaders first, the drawn model stands there meanwhile: swapped in cold, a pickup held the game up 145 ms.
           // rec.warm keeps them for the next one)
@@ -246,6 +249,7 @@ function vglbApply(wrap, file, glbRoot) {
           });
           holder.add(copy);
         });
+        if (typeof vehicleBudgetDress === 'function') vehicleBudgetDress(g.node, holder);
         target.add(holder);
       });
       // (a drawn part that is itself a mesh, like the forklift's wheels, carries the GLB meshes as its

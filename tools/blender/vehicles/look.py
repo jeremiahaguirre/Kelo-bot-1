@@ -2,7 +2,7 @@
 # Metres in the GAME frame (x forward, y up, z right). Everything is drawn into the part that is open (`with on(empty):`, the body at first) in a
 # material named from PAL (js/vehiclesurfaces.js gives those names their real surface); finish() makes one mesh per part and material, its edges
 # rounded by weighted normals, so a bevel costs one row of faces. `decal_*` materials are signs and lettering, 3 mm off their wall.
-import bpy, bmesh, math, os, re, sys
+import bpy, bmesh, math, os, re, subprocess, sys
 from collections import Counter
 from contextlib import contextmanager
 from mathutils import Matrix, Vector
@@ -437,4 +437,5 @@ def finish(name, angle=50, share=False):
     if share: share_meshes()
     print('VKIT most triangles (script line):', ', '.join('%s %d' % (k.split(':')[1], n) for k, n in _count.most_common(16)))
     path = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../assets/models/vehicles/' + name + '.glb')); export(path); pack(path)
-    if os.path.getsize(path) >= 420*1024: raise SystemExit('VKIT TOO BIG %s: %d bytes, at most %d' % (name, os.path.getsize(path), 420*1024 - 1))
+    subprocess.run(['node', os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../scripts/vehicle-budget.mjs')), path], check=True)      # (what nobody sees left out, plainer lists for further off, the shadow's shapes)
+    if os.path.getsize(path) >= 560*1024: raise SystemExit('VKIT TOO BIG %s: %d bytes, at most %d' % (name, os.path.getsize(path), 560*1024 - 1))

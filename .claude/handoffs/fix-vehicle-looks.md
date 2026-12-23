@@ -5,7 +5,7 @@ Jeremiah 2026-12-23: "I want the same attention to detail you are giving the ski
 ## How it works
 - tools/blender/vehicles/look.py is the detail kit on top of vkit.py: shapes (box, prism, loft, lathe, rail, hose...), what machines have (door, louvre, lamp, seat, steering, lever, ram, crawler, belt, conveyor, grating, railing, wheel with tread, sign, text), boat hulls. `begin()`, `on(empty)`, `at(...)`, `both()` (left side mirrored, lettering still reads right), `finish(name)`.
 - Small coloured things (decal_, knob_, lever_, lamp_, bit_, screen) become one mesh a part, `bits`, coloured at its corners: one draw, no shadow. Metals that look alike are one material (SAME); `same(steel='frame_dark')` for a small part. A lone flat face: flat() / quad().
-- Files: normals as signed bytes (pack; js/vehiclesurfaces.js makes them floats again on loading). finish() refuses 420 KB and more. Budget about 15,000 to 17,000 triangles; it prints which script lines cost most.
+- Files: normals as signed bytes (pack; js/vehiclesurfaces.js makes them floats again on loading). finish() refuses 560 KB and more. Budget about 15,000 to 17,000 triangles; it prints which script lines cost most.
 - Needs `apt-get install -y python3-numpy`. Build: blender -b --python tools/blender/vehicles/<name>.py
 - Pictures: NODE_PATH=$(npm root -g) CAMS=name:yaw:elev:share[:x:y:z],... CELL=900x600 COLS=2 node scripts/vehicle-sides.cjs <site> <out> <name>. Rebuild the site when js/ changed; a new .glb can be copied into it.
 - Outline: node scripts/vehicle-outline.cjs <old.glb|dir> <new.glb|dir> <name> (the slices of js/vehiclesolid.js). A long triangle counts in every band of height it spans.

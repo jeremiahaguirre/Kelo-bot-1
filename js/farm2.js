@@ -23,9 +23,10 @@ if (typeof VEHICLE_TYPES !== 'undefined') VEHICLE_TYPES.unshift({ kind: 'farmcom
 if (typeof VEHICLE_KIND_WORDS !== 'undefined') VEHICLE_KIND_WORDS.farmcompact = 'compact tractor';
 if (typeof VEHICLE_TERRAIN !== 'undefined') VEHICLE_TERRAIN.farmcompact = { max: 0.55, road: 0.6, text: 'orchard alleys, the plots, the yard and the lane' };
 FARM_VEHICLE_KINDS.add('farmcompact');
-// The compact tractor lives on the open strip between the grain bins and the hens' run, by the hay shed. (Its bay was beside the
-// hay shed's east wall, inside the first grain bin: 385.3 to 393.4 against the bin's 385.6, measured 2026-12-23)
-const FARM2_COMPACT_BAY = [48, 96.2];
+// The compact tractor lives on the open strip behind the hay shed, straight up the gap from its tools. (Between the grain bins and the
+// hens' run, by the well, it had 2.5 m to get in: from the row of tools it went all the way round the machine shed and jammed at the
+// ditch, 2026-12-23. Before that its bay was in the first grain bin.)
+const FARM2_COMPACT_BAY = [27, 97];
 if (typeof parkingSlotsFor === 'function') {
   const farm2OrigSlots = parkingSlotsFor;
   parkingSlotsFor = function (type, name = '') {
@@ -38,11 +39,14 @@ if (typeof parkingSlotsFor === 'function') {
 }
 // Stage 2 implements stand in a row north of the machine shed; the roller mill sits in the workshop corner
 // (each by its own width, 0.6 m between them: 3.6 m apart the tedder, the rake and the baler stood in one another)
-const FARM2_IMPL_ROW = { tiller: 10.4, planter: 12.8, cultivator: 15.2, digger: 17.4, airblast: 20.8, mower: 24.4, tedder: 30.5, rake: 37, baler: 42.3, squarebaler: 45.2, balewagon: 49.4, mixer: 52.5 };
+const FARM2_IMPL_ROW = { tiller: 7.6, planter: 10.9, cultivator: 14.2, digger: 17.4, airblast: 20.8, mower: 24.4, tedder: 30.5, rake: 37, baler: 42.3, squarebaler: 45.2, balewagon: 49.4, mixer: 52.5 };
+// (the compact tractor's tools and the mower nearer the machine shed: 6 m before the packing shed's wall there was no lining up square
+// to them, he set the tiller down crosswise and it jumped round 4 u (BUG-380); nearer still and the sprayer stands in the shed's wall)
+const FARM2_IMPL_DM = { tiller: 75.5, planter: 75.5, cultivator: 75.5, digger: 75.5, airblast: 76 };
 function farm2ImplSpot(key) {
       if (key === 'rollermill') { const w = farmBuildingRect('workshop'); return { x: w.x - 1.5 * FARM_U * (farmSite().id === 'west' ? -1 : 1), z: w.z - 2 * FARM_U, rot: 0 }; }
       const keys = Object.keys(FARM_IMPLEMENTS).filter(k => FARM_IMPLEMENTS[k].stage2 && k !== 'rollermill'), i = Math.max(0, keys.indexOf(key));
-      const p = farmWorld(FARM2_IMPL_ROW[key] || 8 + i * 3.6, 78);
+      const p = farmWorld(FARM2_IMPL_ROW[key] || 8 + i * 3.6, FARM2_IMPL_DM[key] || 78);
       return { x: p.x, z: p.z, rot: 0 };
     }
 if (typeof farmImplParkSpot === 'function') {

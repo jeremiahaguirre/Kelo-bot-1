@@ -3,7 +3,7 @@
 // the hay shed, the orchard's corner about as much, and he gave the job up there (BUG-405). A small search as js/manoeuvre.js has it for the valley (its grid
 // ends before the farm): short arcs ahead and back at full lock left, straight or full lock right, each looked at with farmPathClear (js/farm.js, the raised
 // tool too; `clear`: another look, outside the farm), and from every few places the one curve (drvLineUpPath) that may finish it. A slice a frame; the machine stands still meanwhile.
-const FARM_SHUNT = { step: 1.4, cell: 0.7, bins: 24, turn: 4, back: 1.15, most: 2600, reach: 30, ms: 8, tryEvery: 5, ends: [2.6, 1.4, 0], off: 6 };
+const FARM_SHUNT = { step: 1.4, cell: 0.7, bins: 24, turn: 4, back: 1.15, most: 14000, reach: 30, ms: 8, tryEvery: 5, ends: [2.6, 1.4, 0], off: 6 };
 // The poses of one move from p: way 1 ahead or -1 back, lock -1, 0 or 1
 function farmShuntMove(p, way, lock, R, L) {
       const n = Math.max(1, Math.ceil(L / 0.35)), flip = way < 0 ? Math.PI : 0, a0 = p.h + flip, out = [];

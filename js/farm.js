@@ -418,6 +418,8 @@ async function farmAtCoupling(v, key) {
       const h = farmImplFacing(key), way = () => { const me = typeof drvRiding === 'function' && drvRiding(); return me && farmRoundPath(me, p, h, nose ? 'nose' : 'back'); };
       let path = way();
       // (no way to line up from there: from a spot ahead and to one side, whence it backs round in one curve)
+      // (a three-point turn where one curve does not fit, js/farmshunt.js)
+      if (path === false && drvRiding()) path = await farmShuntPath(drvRiding(), p, h, nose ? 'nose' : 'back');
       const R = path === false && drvRiding().turnR, land = [...new Array(R ? 2 : 0)].map((_, i) => { const k = i ? 1 : -1, d = nose ? -R * 1.4 : R * 1.2; return { x: p.x + Math.sin(h) * d + Math.cos(h) * R * 1.2 * k, z: p.z + Math.cos(h) * d - Math.sin(h) * R * 1.2 * k }; });
       for (const q of land) { if (path || state.riding !== v.id) break; if (farmPathClear(drvRiding(), [{ ...q, h: h + Math.PI / 2 }, { ...q, h: h + Math.PI / 2 }]) && (await farmDrive(v, q))) path = way(); }
       if (path) {
@@ -425,6 +427,13 @@ async function farmAtCoupling(v, key) {
         farmImplState.coupling.near = true;
         const me = drvRiding(); for (let i = 0; i < 25 && typeof vsPoseHits === 'function' && vsPoseHits(v, p.x, p.z, h, me) > 0; i++) await new Promise(r => setTimeout(r, 200));
         await farmFollow(v, p, path);
+        // (there is there only when it stands square: held up on its curve it drove to the spot as it came, a quarter turn off, and the tool jumped round to
+        // it, 6 u. From where it stands now the way is looked for again)
+        const square = () => state.riding === v.id && Math.hypot(state.botPos.x - p.x, state.botPos.z - p.z) < 0.8 && Math.abs(manWrap(state.botRotY - h)) < 0.12;
+        for (let i = 0; i < 4 && !square() && state.riding === v.id; i++) {
+          const again = way() || (await farmShuntPath(drvRiding(), p, h, nose ? 'nose' : 'back')) || (i < 3 && (await farmDrive(v, land.length ? land[i % land.length] : short)) && way());
+          if (again) await farmFollow(v, p, again);
+        }
       } else if (R && !here() && !(await farmDrive(v, short)) && !here()) return false;
       return !path || here();
     }
@@ -537,7 +546,7 @@ async function farmOpenKit(parcel, req) {
         if (l.fk === 'machine' || l.fk === 'rw') {
           const ask = l.name;
           state.belongings.unshift({ name: ask, category: 'vehicle', emoji: '🚜', from: parcel.from });
-          if (typeof registerVehicle === 'function') registerVehicle(ask);
+          if (typeof registerVehicle === 'function') (typeof vehicleArrives === 'function' ? vehicleArrives : registerVehicle)(ask);
           got.push(farmPlain(ask));
           return;
         }
@@ -871,11 +880,13 @@ if (typeof goToSleep === 'function') {
 // --- Field work ---------------------------------------------------------------------------------------
 // Strips run east-west across a field, one implement width each; he drives them in alternate
 // directions, turning on the headlands. Each strip done changes the soil (and the crop) behind him.
+// (in the orchard he drives the alleys, js/farm2view.js draws the rows 3.5 m apart: as strips of a field the lanes lay on the trees themselves, BUG-405)
 function farmStrips(f, opKey) {
+      if (f.use === 'orchard') return FARM2_LAYOUT.orchard.rows.apple + FARM2_LAYOUT.orchard.rows.cherry;
       const I = FARM_IMPLEMENTS[FARM_OPS[opKey].impl], w = I.widthM * FARM_U;
       return Math.max(1, Math.ceil((f.z1 - f.z0) / w));
     }
-function farmStripZ(f, n, i) { return f.z1 - (i + 0.5) * (f.z1 - f.z0) / n; }
+function farmStripZ(f, n, i) { return f.use === 'orchard' ? f.z1 - (i + 1) * FARM2_LAYOUT.orchard.rowM * FARM_U : f.z1 - (i + 0.5) * (f.z1 - f.z0) / n; }
 function farmOpUses(f, opKey) {
       if (!f) return [];
       const ha = farmFieldHa(f);
@@ -997,7 +1008,7 @@ function farmTurnPath(me, goal, dir) {
 // The animals' fenced ground and the orchard, those he is not in
 function farmPens(from) {
       const X = state.farm && state.farm.mixed; if (!X || !X.laidOut || typeof farm2RectWorld !== 'function') return [];
-      const L = [FARM2_LAYOUT.pen, FARM2_LAYOUT.run, FARM2_LAYOUT.orchard]; if (X.pasture && X.pasture.fenced > 0) L.push(FARM2_LAYOUT.pasture);
+      const L = [FARM2_LAYOUT.pen, FARM2_LAYOUT.run]; if (!(state.farm.hitch && state.farm.hitch.impl === 'airblast')) L.push(FARM2_LAYOUT.orchard);   /* (with its own sprayer on it is where he works) */ if (X.pasture && X.pasture.fenced > 0) L.push(FARM2_LAYOUT.pasture);
       return L.map(farm2RectWorld).filter(q => !(from.x > q.x0 && from.x < q.x1 && from.z > q.z0 && from.z < q.z1)).map(q => ({ x: (q.x0 + q.x1) / 2, z: (q.z0 + q.z1) / 2, a: 0, hl: (q.x1 - q.x0) / 2, hw: (q.z1 - q.z0) / 2 }));
     }
 // Is a path of poses clear for the machine and the raised tool behind it, all the way?
@@ -1091,6 +1102,7 @@ async function farmApproachStrip(v, a, dir) {
         // (it stood across the end of the strip, 4 m from the fence, and set off on it like that: 'a clear run across the field', over and
         // over, on main too, 2026-12-23)
         if (line === false) line = farmRoundPath(now, a, dir);
+        if (line === false) line = await farmShuntPath(now, a, dir * Math.PI / 2);   // (nor one curve: a three-point turn, js/farmshunt.js)
         return line === false ? false : line ? follow(line) : farmDrive(v, a, 1);
       };
       const near = () => riding() && Math.hypot(state.botPos.x - a.x, state.botPos.z - a.z) < 40;

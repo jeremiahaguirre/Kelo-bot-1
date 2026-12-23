@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 07:01 UTC: vehicles sheet 2: "Yes, all eight vehicles look right" (Jeremiah; the look, going live is a separate yes). Still open on them: cleaner lettering, helicopter boarding, Low frame time, full gates.
+
 - 2026-12-23 07:00 UTC: fix/item-models11 READY at f4384013 (trial/eightythird in it; its own full tests 3545/3545, smoke, old save; build:web and frame time not run): BUG-245, 246, 247, 241. Pop-check main against it: from nowhere 12 to 5, set down then gone 13 to 0, jumps 22 to 11. It goes live after the fixes update. Items and hands #1 goes on (fix/item-models12): what was not played, frame time, BUG-227, the far hands, BUG-281 (bed).
 
 - 2026-12-23 06:58 UTC: Airplane #7 done, #8 runs (fix/airplane-trailer 5741457f, NOT READY): the whole trip Workshop to north hangar with flight and landing ran once from end to end, every step finished; the way home in pieces, 0 touches in the pieces, not known for the long run. Open: propeller lies level (hand 0.85 m off), 33 minutes long on the slow machine, reload in the middle, old saves, frame time, the strip of pictures. js/railbridge.js now lets motor vehicles on the ground under the span over Pass Road (test changed on purpose; other trips there still to be proven).

@@ -11,7 +11,7 @@ Done
 - Whole job, merged code, one run each: TIG torch to pool max 2.6 cm; MIG 0.8, stick 1.5.
 - Skins: Skins #9 session_014qc4kKL7ufYjc5e1fz45PS owns fix/skins; the coordinator passed on weldHoodFitAll. Keep commit 3eb50ef (fix/skins) in js/weldgloves.js. By eye the band hangs free on Copper, Ice King, Sunflower, Aurora, Taxi, Black Hole.
 Next, in order
-1. JOB=1 for mig and stick if not above. Stick was 7.8 cm off once BEFORE the change of distance: TRACE=1 prints FAR lines with u, arm and stand.
+1. (Whole jobs for all three are run, see above.) Run them again only after the next merge; TRACE=1 prints FAR lines with u, arm and stand where the torch is over 3 cm off.
 2. The cable: run scripts/solid-check.cjs on the welding parts, main against here.
 3. Frame cost, in turns with main on High and Low: PERF=1, SITE=<main's _site>. Not measured yet.
 4. Floor pallet and a heavy joint (HEAVY=1 scripts/live-weld.cjs), stick by day, an arc elsewhere than the table (weldRig.loose), the first time he fetches the hood from the Storehouse and hangs it up (js/welding.js weldFetch 'hood', weldEase): none seen with this code.

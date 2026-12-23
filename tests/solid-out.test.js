@@ -83,3 +83,15 @@ test('the doors of the LA shops and the office tower open for him on his way thr
   // every door made by laPolDoor is in that list, its leaves are doors for js/solid.js
   assert.match(src, /W\.polDoors = W\.polDoors \|\| \[\]\)\.push\(ctrl\)/); assert.match(src, /pivot\.userData\.laKeep = pivot\.userData\.solidDoor = true/);
 });
+test('the bar of his gondola is his with it: a thing named in solidWith does not send him round it', () => {
+  const w = world(), cab = w.add(1, 2, 1, 5, 0), bar = w.add(3, 2, 0.1, 0, 2); w.look(); const T = w.ctx.trip; w.walk([{ x: 0, z: 0.01 }]);
+  cab.userData.solidWith = [bar]; T.into = cab; let wide = 0;
+  assert.strictEqual(w.walk([{ x: 0, z: 4 }], p => { wide = Math.max(wide, Math.abs(p.x)); }), 'there'); assert.ok(wide < 0.05, `went ${wide} aside`);
+});
+test('the Ferris wheel: he stands outside the swing of the bar, his way out keeps clear of the cab, and the rides have floors under his feet', () => {
+  const src = JS('lacoast.js'), m = src.match(/LA_WHEEL_SWING = ([\d.]+), LA_WHEEL_STAND = \{ x: ([\d.]+), z: ([\d.]+) \}/).slice(1).map(Number), [swing, x, z] = m;
+  assert.ok(Math.hypot(x + 1.3, z - 0.95) > 2.6 + 0.3, 'the bar, 2.6 long on its hinge at -1.3, does not reach him');
+  const at = x * (0.95 + 0.3) / (z + 0.3); assert.ok(1.2 - at > 0.3, `at the opening he is ${at} from the middle, its post at 1.2`);
+  const end = [-1.3 + Math.cos(swing) * 2.5, 0.95 + Math.sin(swing) * 2.5]; assert.ok(Math.hypot(end[0] - x, end[1] - z) < 1.5, 'his hand stays on it to the end of the swing');
+  assert.match(src, /laCyl\(PF, 7\.2, 7\.2, 0\.4, M\.proxy, cc\.x/); assert.match(src, /laBox\(PF, 6\.0, 0\.1, 4\.4, M\.proxy, wc\.x/);
+});

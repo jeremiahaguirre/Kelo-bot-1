@@ -7,6 +7,6 @@ one() { W=${W:-640} H=${H:-360} PERFAB=1 SEAM=1 HOT=$1 SITE=$2 node scripts/weld
 up() { until curl -s --data-binary 1 localhost:$1 > /dev/null; do sleep 1; done; }
 for ((i = 0; i < N; i++)); do
   if ((i % 2)); then one 7102 "$B"; up 7102; one 7101 "$A"; up 7101; else one 7101 "$A"; up 7101; one 7102 "$B"; up 7102; fi
-  echo "round $((i + 1)), started first: $( ((i % 2)) && echo B || echo A)"; node scripts/weld-perf-parts.mjs 7101,7102 $P
+  echo "round $((i + 1)), started first: $( ((i % 2)) && echo B || echo A)"; PIC=$T node scripts/weld-perf-parts.mjs 7101,7102 $P; echo "pictures: $T/perf-7101.png perf-7102.png"
   for j in $(jobs -p); do for c in $(pgrep -P $j); do kill -9 $c 2>/dev/null; done; kill -9 $j 2>/dev/null; done; wait 2>/dev/null; sleep 1
 done

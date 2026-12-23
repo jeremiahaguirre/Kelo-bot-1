@@ -493,7 +493,11 @@ async function planeToField() {
       const gear = planeGear(); if (!gear) { if (!planeApart()) return true; planeSay('Waiting for the trailer', 'My airplane is in pieces and I need its trailer and the pickup to go on.'); return 'not-ready'; }
       if (planeApart() && t.to && t.to !== 'north' && !(await planeHaul(t.to))) return false;
       if (planeBodyHall() === 'north' && !planeApart()) return true;
-      if (!planeApart() && !planeBayFree('north')) { planeSay('No room in the big hangar', 'Bay 3 in the big hangar is taken, so today I fly from here.'); return true; }
+      if (!planeApart() && !planeBayFree('north')) {
+        // (the trailer parked in front of the hangar stands on the strip along the shore, js/planefield.js)
+        if (planeTrailerHall() === 'ws' && Math.hypot(planeTrailer().v.x - PLANE_YARD.ws.park[0], planeTrailer().v.z - PLANE_YARD.ws.park[1]) < 12) { planeSay('No strip free today', 'Bay 3 in the big hangar is taken, and here the trailer stands on my strip along the shore. I fly when the bay is free again.'); return 'no-strip'; }
+        planeSay('No room in the big hangar', 'Bay 3 in the big hangar is taken, so today I fly from here.'); return true;
+      }
       return planeHaul('north');
     }
 // After a flight from the field: it stays there, or comes home. He says why

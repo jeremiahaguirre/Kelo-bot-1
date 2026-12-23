@@ -49,3 +49,13 @@ test('from the Workshop: 38 m along the shore, out over the lake and in again', 
     if (process.env.SHOW) console.log('shore', JSON.stringify(o));
   }
 });
+test('the trailer on the road: fast on the straight, slow by the bend, braked in time for it and for the end', () => {
+  const V = JSON.parse(run(`(() => { const T = []; for (let i = 0; i <= 150; i++) T.push({ x: 0, z: i * 0.4, h: 0, rev: false }); for (let i = 1; i <= 32; i++) { const a = i * 0.05; T.push({ x: 8 * (1 - Math.cos(a)), z: 60 + 8 * Math.sin(a), h: a, rev: false }); } const e = T[T.length - 1]; for (let i = 1; i <= 100; i++) T.push({ x: e.x + i * 0.4 * Math.sin(e.h), z: e.z + i * 0.4 * Math.cos(e.h), h: e.h, rev: false }); return JSON.stringify(rigPace(T, 9)); })()`));
+  assert.equal(Math.max(...V), 9); const bend = V.slice(158, 178); assert.ok(Math.max(...bend) < 3.3 && Math.min(...bend) > 2.8, `in the bend ${bend}`); assert.ok(V[V.length - 1] <= 0.25);
+  for (let i = 1; i < V.length; i++) assert.ok(V[i - 1] ** 2 - V[i] ** 2 <= 2 * 1.2 * 0.41 + 0.07, `brakes too hard at ${i}: ${V[i - 1]} to ${V[i]}`);
+});
+test('bay 3 taken and the trailer on the shore strip: he does not fly, and says why; without the trailer there he flies from the shore', () => {
+  return Promise.all([22.9, 60].map(z => run(`(async () => { const K = [planeBayFree, planeTrailer, planeGear, planeBodyHall, planeApart, planeSay]; let said = ''; planeBayFree = () => false; planeGear = () => true; planeBodyHall = () => 'ws'; planeApart = () => false; planeSay = (a, b) => { said = b; }; planeTrailer = () => ({ v: { x: 42.5, z: ${z}, rotY: 0 } }); const p = planeToField(); [planeBayFree, planeTrailer, planeGear, planeBodyHall, planeApart, planeSay] = K; return JSON.stringify([await p, said]); })()`))).then(R => {
+    const [a, b] = R.map(q => JSON.parse(q)); assert.equal(a[0], 'no-strip'); assert.match(a[1], /strip/); assert.equal(b[0], true);
+  });
+});

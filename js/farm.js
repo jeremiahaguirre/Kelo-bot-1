@@ -439,13 +439,6 @@ async function farmAtCoupling(v, key) {
       if (path === false && drvRiding()) path = await farmShuntPath(drvRiding(), p, h, nose ? 'nose' : 'back');
       const R = path === false && drvRiding().turnR, land = [...new Array(R ? 2 : 0)].map((_, i) => { const k = i ? 1 : -1, d = nose ? -R * 1.4 : R * 1.2; return { x: p.x + Math.sin(h) * d + Math.cos(h) * R * 1.2 * k, z: p.z + Math.cos(h) * d - Math.sin(h) * R * 1.2 * k }; });
       for (const q of land) { if (path || state.riding !== v.id) break; if (farmPathClear(drvRiding(), [{ ...q, h: h + Math.PI / 2 }, { ...q, h: h + Math.PI / 2 }]) && (await farmDrive(v, q))) path = way(); }
-      // (nor from there: from further off along the lane before it, on the one side or the other. The square baler was set down as he came, and jumped 5.5 u round)
-      if (path === false && !nose) for (const k of [1, -1]) {
-        if (path || state.riding !== v.id) break;
-        const q = { x: p.x + Math.sin(h) * 3.5 + Math.cos(h) * 15 * k, z: p.z + Math.cos(h) * 3.5 - Math.sin(h) * 15 * k };
-        if (!farmInSite(q.x, q.z, -4) || !segmentClear(q.x, q.z, p.x + Math.sin(h) * 3.5, p.z + Math.cos(h) * 3.5, q)) continue;
-        await farmDrive(v, q, 1, 60000); if (state.riding === v.id) path = way() || (await farmShuntPath(drvRiding(), p, h, 'back'));
-      }
       if (path) {
         // (from here on it is his own, and he waits till the map of what is drawn there says so: on his way to it he went through the drill)
         farmImplState.coupling.near = true;

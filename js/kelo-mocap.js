@@ -21,6 +21,7 @@ const KELO_MC = {
   segAngle: 1.4     // a bigger turn is split into steps-round of about this much
 };
 let keloMcClips = null;
+const KELO_MC_BACK = ['bodyX', 'bodyY', 'bodyZ', 'shift'];
 const keloMcI = {};   // channel name -> row
 const _keloMcAcc = new Float32Array(32), _keloMcTmp = new Float32Array(32);
 const keloMcWrap = x => Math.atan2(Math.sin(x), Math.cos(x));
@@ -232,6 +233,9 @@ function keloMcPose(a, dt, v, cycW, turnW, walking, yawRate) {
       const want = flight ? flight.stride : Math.max(v, 0.05) / f;   // (on stairs so many treads: js/kelo-ik.js)
       a.mcStride = a.mcStride ? dampTo(a.mcStride, want, flight ? 12 : 4, dt) : want;
       const stride = a.mcStride;
+      // (and on the landings between two flights, where he stops to turn)
+      a.flightT = flight ? 0 : (a.flightT === undefined ? 9 : a.flightT) + dt;
+      a.flightW = dampTo(a.flightW || 0, a.flightT < 4 ? 1 : 0, a.flightT < 4 ? 6 : 2, dt);
       f = Math.max(0.15, Math.min(3.8, v / stride));
       const back = Boolean(a.back) || typeof keloMotion !== 'undefined' && Boolean(keloMotion.back);
       a.phase += Math.PI * 2 * f * dt * (back ? -1 : 1);   // (backing: the same steps the other way round)
@@ -282,7 +286,12 @@ function keloMcPose(a, dt, v, cycW, turnW, walking, yawRate) {
         T[I.lift] = Math.sqrt(k) * KELO_MC.bounce * L;
         T[I.shift] = L;
         T[I.lArmX] = T[I.rArmX] = T[I.lElbowX] = T[I.rElbowX] = Math.sqrt(k) * KELO_MC.arms;
+        // (on stairs his back is the walk's: the stroll leans back and 6 degrees to one side all the way, and between two flights
+        // his head was in the next one's side, BUG-443)
+        const up = c === C.stroll ? a.flightW : 0;
+        if (up > 0.001) { for (const i of KELO_MC_BACK) T[I[i]] *= 1 - up; }
         keloMcAdd(P, c, u * c.n, w * cw, true, T);
+        if (up > 0.001) { T.fill(0); for (const i of KELO_MC_BACK) T[I[i]] = i === 'shift' ? L : 1; keloMcAdd(P, C.walk, u * C.walk.n, w * cw * up, true, T); }
       }
       // Turning as he walks: what veering changes, by how far he turns per stride
       const turnPer = Math.max(-0.35, Math.min(0.35, (yawRate || 0) / f));

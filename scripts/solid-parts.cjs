@@ -27,9 +27,10 @@ const floors = async ({ step, arg, wait }) => {
 };
 // The stairs alone: a machine on the one floor, one on the other, three times up and down
 const stairs = async ({ step, arg, wait }) => {
+  wsChooseFloorRoute = () => 'stairs';   // (up as well: by himself he takes the Workshop's lift up from where he stands)
   buildWorkshop3D(); const on = f => Object.values(WORKSHOP_MACHINES).filter(d => d.at && (d.building || 'shop') === arg.building && (d.floor || 1) === f).map(d => d.key)[0];
   if (arg.building === 'shop') { const o = siteToWorld(workshopSite(), workshopSite().outside.x, workshopSite().outside.z, 0); state.botPos = { x: o.x, z: o.z }; state.targetPos = { ...state.botPos }; }
-  const stops = [0, 1, 0, 1, 0, 1].map(i => arg.floors[i]).map(f => ({ key: on(f), floor: f, act: async () => { window.__solid.step = 'from floor ' + f; await wait(600); return true; } }));
+  const stops = arg.floors.map(f => ({ key: on(f), floor: f, act: async () => { window.__solid.step = 'from floor ' + f; await wait(600); return true; } }));
   await step('up and down ' + arg.floors, async () => { const r = await goIntoWorkshop({ title: 'The stairs', stops }), n = Array.isArray(r) ? r.filter(q => q === true).length : 0; return n === stops.length ? 'all ' + n : 'NOT REACHED: ' + n; }, 900000);
 };
 const job = async ({ step, arg, own }) => {
@@ -158,10 +159,13 @@ const boattrip = async ({ step, wait, free }) => {
   await free(); await step('the boat trip', async () => { state.calendar = { epoch: Date.now(), startDayOfYear: 195, startHour: 10 }; await wait(500); const p = planTrip(b, 'lake'); state.isBusy = true; let ok = false; const said = [], w = setInterval(() => { const q = String(state.speechBubble).slice(0, 60); if (said.at(-1) !== q) said.push(q); }, 100); window.__said = () => said; try { ok = await runHaulTrip(p, 'a row'); } finally { state.isBusy = false; clearInterval(w); } return (ok === true ? 'done' : 'NOT REACHED: ' + ok + ' ' + state.speechBubble).slice(0, 60) + '; ' + [v, t, b].map(lie); }, 1500000);
   await step('he said: ' + window.__said().slice(-9).join(' | ') + ' ... he is at ' + state.botPos.x.toFixed(1) + ',' + state.botPos.z.toFixed(1), async () => true, 1000);
 };
+// Off its charging dock with the e-scooter, come to from the post's side too: he ran past it with a leg in the post and its cable
+const dock = async ({ step, wait, own }) => { await wait(3000); const v = findScooter(); const D = SCOOTER_DOCK; for (const [n, dx, dz] of [['a', 2.6, -.75], ['b', 1.6, -2.4], ['c', 0, -3], ['d', -1.6, -2.6], ['e', 3, 1]]) { Object.assign(v, { x: D.x, z: D.z, rotY: D.rotY, plugged: true, charge: 90, fuel: 90 }); scooterDockShow(v); await wait(800); state.botPos = { x: D.x + dx, z: D.z + dz }; state.targetPos = { ...state.botPos }; await wait(800); await step('dock from ' + n, () => own(() => driveVehicle(v, { x: 40, z: 5 }, 'a ride')), 120000); await wait(1500); } };
 module.exports = {
   flight: { play: flight, arg: {}, game: 900 }, boattrip: { play: boattrip, arg: {}, game: 1500 }, swim: { play: swim, arg: {}, game: 1200 }, onice: { play: onice, arg: { x: 22 }, game: 1500 }, onice2: { play: onice, arg: { x: 2.5 }, game: 1500 },
   rigturn: { play: rigturn, arg: { at: [66, 5.2], goals: [[70, 5.2, Math.PI / 2]] } },
-  stairs: { play: stairs, arg: { building: 'shop', floors: [2, 3] } }, stairsnorth: { play: stairs, arg: { building: 'north', floors: [1, 2] } },
+  dock: { play: dock, arg: {} },
+  stairs: { play: stairs, arg: { building: 'shop', floors: [3, 1, 3, 2, 3, 1] } }, stairsnorth: { play: stairs, arg: { building: 'north', floors: [1, 2, 3, 4, 3, 2, 1] } },
   bridge1: { play: bridge, arg: { la: true, walks: [['over the deck west', [200, -96], [90, -94]], ['over the deck east', [90, -94], [200, -96]], ['under the deck north', [115, -80], [115, -108]], ['under the deck south', [115, -108], [115, -80]]] } },
   bridge2: { play: bridge, arg: { la: true, walks: [['up the east ramp', [285, -170], [200, -96]], ['down the east ramp', [200, -96], [285, -172]], ['up the west ramp', [-74, -94], [40, -94]], ['down the west ramp', [40, -94], [-74, -94]], ['under Pass Road span', [62, -80], [62, -110]]] } },
   bridge3: { play: bridge, arg: { la: true, walks: [['from town up onto the east ramp', [20, -50], [200, -96]]] } }, bridge4: { play: bridge, arg: { la: true, walks: [['from under the deck to the ramp over it', [109, -97], [90, -94]]] } },

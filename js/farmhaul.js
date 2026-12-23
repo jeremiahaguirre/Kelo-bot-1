@@ -245,14 +245,15 @@ async function farmGateHaul(P, sNow, done) {
       R.holders.add('hauler');
       try {
         if (!(await farmGo(farmGateLatch('in'), 240000))) return false;
-        if (!farmGateOpen()) { farmSay('Opening the gate for the hauler', '🚪', 'Chain off, swing it in, and wave him through.'); await farmGateSwing(true); }
+        if (!farmGateOpen()) { const back = farmSay('Opening the gate for the hauler', '🚪', 'Chain off, swing it in, and wave him through.'); await farmGateSwing(true); back(); }
         // (until the trailer's rear is through and clear of the leaf, which swings in after it, or the drive is over)
         while (!done() && sNow() - rig < sG + FARM_GATE_LEAF_LEN + 1.5) await farmPause(400);
       } finally { R.holders.delete('hauler'); }
       if (!R.holders.size && !R.busy && farmGateOpen()) {
         if (!(await farmGo(farmGateLatch('in'), 240000))) return false;
-        farmSay('Shutting the gate behind the hauler', '🚪', 'Swing it to and chain it.');
+        const back = farmSay('Shutting the gate behind the hauler', '🚪', 'Swing it to and chain it.');
         await farmGateSwing(false);
+        back();
       }
       return true;
     }
@@ -523,6 +524,7 @@ async function farmHaulVisit(job) {
         // (he sees it out through the gate and shuts it after it)
         let outS = 0;
         const outNow = () => { if (farmHaulV.run && farmHaulV.run.P === outP) outS = Math.max(outS, farmHaulV.run.s); else if (outS > 0 && farmHaulV.lastS != null) outS = Math.max(outS, farmHaulV.lastS); return outS; };
+        if (has3D) farmSay('Seeing the hauler out', '🚚');
         if (has3D && !(await farmGateHaul(outP, outNow, () => outDone))) farmHaulV.run = null;
         void leave;
         return gotIn;
@@ -552,6 +554,7 @@ async function farmHaulHens(n, T) {
       while (left > 0 && trips < 8) {
         const k = Math.min(10, left);
         trips++;
+        farmSay('Fetching the hens', '🐔');
         if (!(await farmGo(from, 240000)) && !(await farmGo(from, 240000))) break;
         if (typeof holdJobTool === 'function') await holdJobTool(/crate|box|basket/i, 'normal', { here: true, from: { x: T.r.x, y: getIslandGroundHeight(T.r.x, T.r.z) + 1.1, z: T.r.z } });
         farmSay('Carrying hens', '🐔', `A crate of ${k} hens out of the trailer, across the yard to the run.`);
@@ -603,6 +606,7 @@ async function farm2ShipDepartures() {
       const X = farm2State(), ids = X.departures.filter(q => q.why !== 'dead').map(q => q.id);
       if (!ids.length) return true;
       if (!(await farmGo(farm2PenSpot(), 240000))) return farmRouteWait('reaching the livestock pen');
+      farmSay('Waiting for the hauler', '🚚', 'The hauler is coming for the animals I sold.');
       const r = await farmHaulVisit({ load: ids });
       return r ? true : { type: 'time', label: 'the hauler (coming another time)', until: Date.now() + 10 * 60000 / farmFastK() };
     }
@@ -630,6 +634,7 @@ async function farmHaulSupplies() {
         if (!(await farmDrive(truck, po))) { await farmUnboard(truck); return { type: 'time', label: 'getting to the Post Office' }; }
         farmSay('Loading farm supplies', '🚚', `At the Post Office: ${what.slice(0, 4).join(', ')}${what.length > 4 ? ` and ${what.length - 4} more` : ''} into the truck.`);
         await farmPause(jobMinutesMs(2 + keys.length));
+        farmSay('Driving the supplies to the farm', '🚚');
         const back = await farmDrive(truck, { x: shed.x, z: shed.z + shed.hd + 3 * FARM_U });
         await farmUnboard(truck);
         // (still in the truck, wherever it got to: on the books once it is at the shed)

@@ -46,6 +46,7 @@ function laBridgePlan(hall, floorY) {
       P(S2.xLand0 + 1.5, z2, S2.yLand);
       for (let i = 1; i <= S2.n2; i++) P(S2.xLand1 + (i - 0.5) * tread, z2, S2.yLand - i * r2);
       P(S2.xFoot + 1.5, z2, floorY);
+      P(S2.xFoot + 0.9, z2 + stairW / 2 + 1.2, floorY);   // (and to the side of it: his next way, to the hall's doors, cut over the bottom step's corner)
       return { sx, zb, y0, Yd, tread, stairW, riseA, deck, T, M, S2, lift2, up, base: up[0], foot: up[up.length - 1], clearUnder: Yd - deck.depth };
     }
 

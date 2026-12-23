@@ -192,6 +192,8 @@ async function scooterRollOut(sc) {
       if (typeof smFree === 'function' && smFree(sc, [0.3, 0.8, 1.4, 2, far].map(at), ['kelo'])) return true;
       // (beside the bar, on the side he boards it from)
       const P = { x: sc.x - bx * 0.5 - Math.sin(D.rotY) * 0.62, z: sc.z - bz * 0.5 - Math.cos(D.rotY) * 0.62 };
+      // (by way of its tail, clear of the charging post: straight to the bar from the far side a leg went through the post and its cable)
+      if (typeof choreGo === 'function' && Math.hypot(state.botPos.x - P.x, state.botPos.z - P.z) > 0.6) await choreGo(P.x + bx * 1.3, P.z + bz * 1.3, 0.45, 60000);
       if (!(await choreStand(P.x, P.z, Math.atan2(-bx, -bz), 0.35))) return true;
       // (his walk stops up to 30 cm off it: a last small step, so that the bar is within his reach as he turns, 23 cm off before)
       if (typeof keloTween === 'function') await scooterStepTo(P);

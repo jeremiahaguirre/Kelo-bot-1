@@ -2748,11 +2748,18 @@ let pathRoadMask = null;
 function pathRoadCells() {
       if (pathRoadMask) return pathRoadMask;
       pathRoadMask = new Uint8Array(PATH_COLS * PATH_ROWS);
+      // (piece by piece of each road, only the cells round that piece: every cell against every piece took 60 to 100 ms, in the
+      // frame of his first walk)
       KELO_ROAD_BOXES.forEach(b => {
-        const c0 = Math.max(0, Math.floor((b.minX - PATH_MIN_X) / PATH_CELL)), c1 = Math.min(PATH_COLS - 1, Math.floor((b.maxX - PATH_MIN_X) / PATH_CELL));
-        const r0 = Math.max(0, Math.floor((b.minZ - PATH_MIN_Z) / PATH_CELL)), r1 = Math.min(PATH_ROWS - 1, Math.floor((b.maxZ - PATH_MIN_Z) / PATH_CELL));
-        for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
-          if (roadCentreDistance(b.r, PATH_MIN_X + (c + 0.5) * PATH_CELL, PATH_MIN_Z + (r + 0.5) * PATH_CELL) < b.r.w / 2) pathRoadMask[r * PATH_COLS + c] = 1;
+        const w = b.r.w / 2, P = b.r.pts;
+        for (let i = 1; i < P.length; i++) {
+          const [ax, az] = P[i - 1], [bx, bz] = P[i], dx = bx - ax, dz = bz - az, len2 = dx * dx + dz * dz || 1;
+          const c0 = Math.max(0, Math.floor((Math.max(b.minX, Math.min(ax, bx) - w) - PATH_MIN_X) / PATH_CELL)), c1 = Math.min(PATH_COLS - 1, Math.floor((Math.min(b.maxX, Math.max(ax, bx) + w) - PATH_MIN_X) / PATH_CELL));
+          const r0 = Math.max(0, Math.floor((Math.max(b.minZ, Math.min(az, bz) - w) - PATH_MIN_Z) / PATH_CELL)), r1 = Math.min(PATH_ROWS - 1, Math.floor((Math.min(b.maxZ, Math.max(az, bz) + w) - PATH_MIN_Z) / PATH_CELL));
+          for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+            const x = PATH_MIN_X + (c + 0.5) * PATH_CELL, z = PATH_MIN_Z + (r + 0.5) * PATH_CELL, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / len2));
+            if (Math.hypot(x - (ax + dx * t), z - (az + dz * t)) < w) pathRoadMask[r * PATH_COLS + c] = 1;
+          }
         }
       });
       return pathRoadMask;

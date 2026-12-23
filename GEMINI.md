@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 03:52 UTC: speed of trial/seventysixth against main, four runs each, both orders (Performance #9): High town +2.6, Workshop -2.2, north -0.9 % on the mean; Low town +3.5, Workshop -0.1, north +4.3 % (north over in every run). So NOT within 3 % on Low. Lead: more objects for three.js to walk (projectObject, update), the frame hooks, drvGridRoute 0.25 ms. Welding (Workshop #26, fix/weld-look 641c521): new pictures looked at, hands, hood, arc light, round parts right; open: leather reads as wool, whole jobs live, solid check, frame cost, gates.
+
 - 2026-12-23 03:46 UTC: fix/solid-la (Solid LA and farm #3): "feed the cattle" finishes on the merged build (299 s, main 305 s, 0 s in things; cause of the one miss not isolated); LA's pier cured since the count; of the 8.8 s at home 5.3 are the checker setting him down in a door frame; left: orchard post, barn corners, station steps, 5 to 8 cm. LA frame time High +2.3 % in the usual order, +0.3 % swapped, about +1 %, within the noise; Low -2.4 % (one run). Full gates next. When comparing two builds always swap the order: the second one loaded reads slower.
 
 - 2026-12-23 03:41 UTC: Airplane #4 archived (handoff f9b22d9), Airplane #5 goes on on fix/airplane-trailer: trailer points (straps, sign, tyre), wings off (C), the trip (D), pictures, winter points, gates. #4's affected tests: one failure, its own, cured (149 of 149 in those files), the whole affected run not repeated; reeds moved off the gravel.

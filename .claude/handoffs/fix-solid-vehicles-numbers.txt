@@ -1,0 +1,76 @@
+drive1 main veh 18.0s he 0.0s err 0 | here veh 0.0s he 0.0s err 0
+          Pickup truck to 60,-20                             ok true 21s ?m               | ok true 22s ?m
+          Pickup truck to 72,-100                            NO false 21s ?m              | ok true 27s ?m
+          Pickup truck to 30,-8                              NO false 31s ?m              | ok true 35s ?m
+          Dump truck to 60,-20                               ok true 21s ?m               | ok true 37s ?m
+          Dump truck to 72,-60                               ok true 11s ?m               | ok true 15s ?m
+drive2 main veh 43.8s he 0.0s err 0 | here veh 0.3s he 0.1s err 0
+          Excavator to 60,-20                                NO false 0s ?m               | NO false 0s ?m
+          Excavator to 72,-60                                NO false 0s ?m               | NO false 0s ?m
+          Concrete mixer truck to 60,-20                     ok true 62s ?m               | ok true 77s ?m
+          Concrete mixer truck to 30,-8                      NO false 29s ?m              | ok true 66s ?m
+          Mountain bike to 10,6                              NO false 28s ?m              | NO false 24s ?m
+          Mountain bike to -20,6                             NO false 28s ?m              | NO false 8s ?m
+v1a main veh 3.4s he 0.0s err 0 | here veh 0.0s he 0.0s err 0
+          A pickup truck to 34,12                            NO false 6s 0m               | ok true 18s 15m
+          A pickup truck to 72,-100                          NO false 6s 0m               | ok true 47s 111m
+          A pickup truck to 104,-100                         NO false 6s 0m               | ok true 10s 21m
+          A pickup truck to 21,0                             NO false 6s 0m               | ok true 47s 140m
+          A pickup truck home                                NO false 0s 0m               | NO false 0s 0m
+v1b main veh 12.0s he 0.0s err 0 | here veh 0.0s he 0.0s err 0
+          A dump truck to 102,-98                            ok true 59s 159m             | ok true 23s 55m
+          A dump truck to 60,-20                             ok true 51s 125m             | ok true 32s 97m
+          A dump truck home                                  NO false 0s 0m               | NO false 0s 0m
+v2a main veh 42.9s he 0.0s err 0 | here veh 0.0s he 0.0s err 0
+          A concrete mixer truck to 60,-20                   ok true 62s 241m             | ok true 77s 266m
+          A concrete mixer truck to 104,-110                 ok true 39s 69m              | ok true 31s 77m
+   LONGER A concrete mixer truck to 20,-30                   ok true 49s 102m             | ok true 64s 130m
+          A concrete mixer truck home                        NO false 7s 0m               | ok true 105s 231m
+v2b main veh 37.8s he 0.0s err 0 | here veh 0.5s he 0.0s err 0
+          A heavy wrecker tow truck to 30,-8                 NO false 83s 175m            | NO false 81s 172m
+          A heavy wrecker tow truck to 100,-100              NO false 3s 0m               | ok true 76s 128m
+          A heavy wrecker tow truck home                     NO false 24s 28m             | ok true 82s 133m
+v3a main veh 11.6s he 0.0s err 0 | here veh 0.0s he 0.0s err 0
+          A crawler bulldozer with a six-way blade to 72,-14 ok true 12s 16m              | ok true 15s 14m
+          A crawler bulldozer with a six-way blade home      ok true 29s 18m              | ok true 37s 13m
+v3b main veh 0.4s he 0.0s err 0 | here veh 2.0s he 0.0s err 0
+          A motor grader with a 14 ft moldboard to 72,-100   ok true 14s 38m              | ok true 14s 39m
+          A motor grader with a 14 ft moldboard to 20,-140   NO false 44s 41m             | ok true 65s 69m
+   LONGER A motor grader with a 14 ft moldboard home         ok true 10s 10m              | ok true 40s 42m
+v3c main veh 0.0s he 0.0s err 0 | here veh 0.0s he 0.0s err 0
+          A single-drum vibratory soil compactor to 40,-106  ok true 25s 48m              | ok true 23s 49m
+          A single-drum vibratory soil compactor home        ok true 39s 58m              | ok true 32s 59m
+v4a main veh 0.0s he 0.0s err 0 | here veh 0.0s he 0.0s err 0
+   LONGER A tandem vibratory asphalt roller to 72,-140       ok true 11s 14m              | ok true 17s 45m
+   LONGER A tandem vibratory asphalt roller home             ok true 25s 26m              | ok true 30s 49m
+v4b main veh 0.0s he 0.0s err 0 | here veh 0.0s he 0.0s err 0
+          A tracked asphalt paver with a heated screed to 72 NO false 0s 0m               | NO false 0s 0m
+          A tracked asphalt paver with a heated screed home  NO false 0s 0m               | NO false 0s 0m
+v4c main veh 28.8s he 0.0s err 0 | here veh 0.1s he 0.0s err 0
+          A 180 hp row-crop tractor with 3-point hitch and P ok true 26s 38m              | ok true 30s 41m
+          A 180 hp row-crop tractor with 3-point hitch and P ok true 34s 49m              | ok true 26s 49m
+v4d main veh 0.0s he 0.1s err 0 | here veh 0.0s he 0.0s err 0
+          A mountain bike to 30,-4                           NO false 21s 31m             | ok true 35s 39m
+   LONGER A mountain bike to -10,6                           ok true 55s 74m              | ok true 80s 110m
+          A mountain bike home                               NO false 0s 0m               | NO false 0s 0m
+v5a main veh 20.8s he 0.0s err 0 | here veh 0.2s he 0.0s err 0
+          A pickup truck to 72,-100                          ok true 51s 122m             | ok true 56s 109m
+   LONGER A pickup truck to 21,0                             ok true 32s 107m             | ok true 56s 123m
+          A pickup truck to 60,-34                           ok true 45s 96m              | ok true 60s 100m
+v5b main veh 45.9s he 0.0s err 0 | here veh 0.0s he 0.0s err 0
+   LONGER A concrete mixer truck to 72,-100                  ok true 84s 296m             | ok true 113s 331m
+          A concrete mixer truck to 30,-8                    NO false 42s 119m            | NO false 86s 109m
+v6 main veh 8.5s he 0.3s err 0 | here veh 0.0s he 0.0s err 0
+   LONGER towed in                                           ok towed 152s 189m           | ok towed 138s 223m
+          the wrecker home                                   ok true 61s 104m             | ok true 45s 111m
+v7 main veh 29.2s he 3.6s err 0 | here veh 0.0s he 0.0s err 0
+          hauled                                             ok true 422s 940m            | ok true 453s 928m
+v8 main veh 0.3s he 6.0s err 0 | here veh 0.0s he 0.0s err 0
+          boat trip                                          NO turned-back 65s 36m       | NO turned-back 60s 49m
+v9 main veh 46.1s he 17.3s err 0 | here veh 0.0s he 0.5s err 0
+          the fuel trailer to the excavator                  ok true 201s 301m            | ok true 227s 322m
+v10 main veh 0.2s he 0.0s err 0 | here veh 0.9s he 0.0s err 0
+   LONGER A pickup truck into the garage hall and out        ok [true,true,tru 536s 58m   | ok [true] 82s 89m
+          A dump truck into the garage hall and out          NO undefined undefineds ?m   | ok [true] 120s 122m
+main 29 of 54 finished, vehicles 349.6 s, he 27.4 s in things
+here 42 of 54 finished, vehicles 4.1 s, he 0.6 s in things

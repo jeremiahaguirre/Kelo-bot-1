@@ -31,7 +31,7 @@ function drawn(w) {
       draws++;
       const g = o.geometry, p = g.attributes.position, ix = g.index, n = ix ? ix.count : p.count, side = (m => [m.roughness, m.metalness, m.side, m.emissive.getHex(), m.map ? m.map.id : 0, o.receiveShadow].join('/'))(o.material), textured = Boolean(o.material.map), col = o.material.color, vc = o.material.vertexColors ? g.attributes.color : null, N = new THREE.Matrix3().getNormalMatrix(o.matrixWorld), nv = new THREE.Vector3(), flip = o.matrixWorld.determinant() < 0;
       for (let i = 0; i < n; i += 3) {
-        let q = [0, 1, 2].map(k => { v.fromBufferAttribute(p, ix ? ix.getX(i + k) : i + k).applyMatrix4(o.matrixWorld); const at = ix ? ix.getX(i + k) : i + k; nv.fromBufferAttribute(g.attributes.normal, at).applyMatrix3(N).normalize(); return [v.x, v.y, v.z, nv.x, nv.y, nv.z, textured ? g.attributes.uv.getX(at) : 0, textured ? g.attributes.uv.getY(at) : 0, col.r * (vc ? vc.getX(at) : 1), col.g * (vc ? vc.getY(at) : 1), col.b * (vc ? vc.getZ(at) : 1)].map(c => (Math.round(c * 1000) + 0) / 1000).join(','); });
+        let q = [0, 1, 2].map(k => { v.fromBufferAttribute(p, ix ? ix.getX(i + k) : i + k).applyMatrix4(o.matrixWorld); const at = ix ? ix.getX(i + k) : i + k; nv.fromBufferAttribute(g.attributes.normal, at).applyMatrix3(N).normalize(); return [v.x, v.y, v.z, nv.x, nv.y, nv.z, textured && g.attributes.uv ? g.attributes.uv.getX(at) : 0, textured && g.attributes.uv ? g.attributes.uv.getY(at) : 0, col.r * (vc ? vc.getX(at) : 1), col.g * (vc ? vc.getY(at) : 1), col.b * (vc ? vc.getZ(at) : 1)].map(c => (Math.round(c * 1000) + 0) / 1000).join(','); });
         if (q[0] === q[1] && q[1] === q[2]) continue; // an emptied triangle draws nothing
         if (flip) q = [q[0], q[2], q[1]];
         while (q[0] > q[1] || q[0] > q[2]) q.push(q.shift()); // the same triangle whichever corner comes first
@@ -124,6 +124,30 @@ describe('joined pictures', () => {
     mats[1].emissive.set(0x112233); same(w, 'the other one, a picture later');
     mats[0].color.set(0x884422); mats[1].emissive.set(0); w.tick(5000); same(w, 'both as they were');
     assert.ok(parts.every(isJoined), 'and joined again');
+  });
+  // BUG-262, "A per-frame update failed: RangeError: offset is out of bounds": a chunk is joined over many frames, and models go on
+  // arriving meanwhile. A part whose shape or material is another one by the time it is its turn stays out, and joins later.
+  const arrives = {
+    'a bigger shape': o => { o.geometry = new THREE.SphereGeometry(0.5, 40, 30); },
+    'a smaller shape': o => { o.geometry = new THREE.PlaneGeometry(1, 1); },
+    'a shape without texture coordinates': o => { const g = new THREE.BoxGeometry(1, 2, 1); g.deleteAttribute('uv'); o.geometry = g; },
+    'more corners in the same shape': o => { const g = o.geometry, b = new THREE.SphereGeometry(0.5, 40, 30); for (const n in b.attributes) g.setAttribute(n, b.attributes[n]); g.setIndex(b.index); },
+    'another material': o => { o.material = new THREE.MeshStandardMaterial({ color: 0x00ffff, roughness: 0.1 }); },
+    'another way to take shadows': o => { o.receiveShadow = !o.receiveShadow; }
+  };
+  for (const [what, change] of Object.entries(arrives)) it(`${what} arriving at any step of the joining is drawn right, and nothing fails`, () => {
+    for (const which of [0, 1, 5, 11]) for (let at = 0; at < 34; at += 3) {
+      const tex = new THREE.Texture(), one = new THREE.MeshStandardMaterial({ map: tex }), two = new THREE.MeshStandardMaterial({ color: 0x884422 }), parts = [];
+      for (let i = 0; i < 12; i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), i % 2 ? one : two); m.position.set(2 + i, 3, 8); w.scene.add(m); parts.push(m); }
+      w.scene.updateMatrixWorld(); w.tick(60000); w.chunkFrame(w.now()); w.tick(60000);
+      let steps = 0; w.drift(3);
+      for (let i = 0; i < 400; i++) { w.tick(20); if (w.shadowBatch.job && steps++ === at) change(parts[which]); w.pictureBatchFrame(w.now()); }
+      w.drift(0); assert.ok(steps > at, 'it was being joined then: ' + steps);
+      same(w, `${what}, part ${which}, step ${at}`);
+      // (left out: it counts as waiting, so that it goes in when the chunk is joined again)
+      assert.ok(isJoined(parts[which]) || parts[which].layers.pictureLone === 0 || what !== 'a bigger shape', `part ${which}, step ${at}: waits`);
+      parts.forEach(m => w.scene.remove(m));
+    }
   });
   for (const at of [1, 4, 8, 11, 13]) it(`a shared material that changes while its parts are being joined (step ${at}): each part is compared with the colour it was joined in`, () => {
     const { mats } = shared(); w.chunkFrame(1e6); w.tick(60000);

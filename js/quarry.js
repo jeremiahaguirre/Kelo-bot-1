@@ -104,8 +104,10 @@ function* siteRefreshMeshSteps(mesh, box) {
         if (x < box.minX || x > box.maxX || z < box.minZ || z > box.maxZ) continue;
         if (G.coarse && (x === G.x0 || x === G.x1 || z === G.z0 || z === G.z1)) continue;   // (coarse edges stay matched to their neighbours)
         const y = getAnalyticalGroundHeight(x, z);
-        at.setY(i, y);
-        siteLandColour(c, x, y, z);
+        // (as the tile was made: sunk under the island and the patches by the same rule, js/scene.js)
+        const t = typeof siteTileGround === 'function' ? siteTileGround(x, z, G.coarse ? 24 : Math.max(3, G.step)) : y;
+        at.setY(i, t);
+        siteLandColour(c, x, t, z);
         const cut = quarryNaturalNoCut(x, z) - siteNaturalHeight(x, z);
         if (cut > 0.3) {
           // a fresh rock face where the cut stands steep, crushed stone on the benches and the floor

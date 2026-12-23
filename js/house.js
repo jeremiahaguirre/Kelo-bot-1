@@ -232,7 +232,7 @@ function buildKeloHouse3D() {
         const near = Math.hypot(p.x - wx(0), p.z - wz(d / 2)) < 2.8 && (state.currentLocKey !== 'bed' || (typeof keloSim !== 'undefined' && keloSim.walking));   // (on his way to bed it stands open still: it shut on him in the doorway)
         const now = performance.now(), dt = doorLastMs === null ? 1 / 60 : Math.min(0.1, (now - doorLastMs) / 1000);
         doorLastMs = now;
-        doorOpen += ((near ? 1 : 0) - doorOpen) * (1 - Math.exp(-5 * dt));
+        doorOpen = doorEase(doorOpen, near ? 1 : 0, 5 * dt);
         leaves.forEach(l => { l.position.x = l.userData.side * (leafW / 2 + doorOpen * (leafW - 0.06)); });
       };
       // (every frame, not only when the camera has the door in view: it is solid to him while it is shut, js/solid.js)

@@ -392,7 +392,7 @@ function buildStorehouse3D() {
         const near = Math.hypot(p.x - cx, p.z - (cz + STOREHOUSE_OUTSIDE_Z * S)) < 4.5 || storehouseInUse();
         const now = performance.now(), dt = shDoorLast === null ? 1 / 60 : Math.min(0.1, (now - shDoorLast) / 1000);
         shDoorLast = now;
-        shDoorOpen += ((near ? 1 : 0) - shDoorOpen) * (1 - Math.exp(-5 * dt));
+        shDoorOpen = doorEase(shDoorOpen, near ? 1 : 0, 5 * dt);
         shutterDoor.scale.y = Math.max(0.06, 1 - shDoorOpen * 0.94);
       };
       if (typeof keloEveryFrame === 'function') keloEveryFrame(shutterFrame);   // (also when it is out of the picture: shut, it stops him)

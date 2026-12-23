@@ -359,7 +359,7 @@ registerWorkshopMachine({
       if ((service === 'oil' || hyd) && !(await oilBegin(v, hyd))) { ctx.say(hyd ? 'No hydraulic repair now' : 'No oil change now', "I can't get to the drain on this one, or my tools aren't here yet."); return false; }
       useWorkshopSupply('gloves', 1, 'Garage work');
       if (lift === 'floor') { await garageStep(ctx, low, 'Key out, parking brake on', 1200, null, 'It stays on the floor: a column lift takes a machine by its wheels, and this one has none.'); machineSkill(liftKey, 2); await nitrile(ctx); return true; }
-      await garageStep(ctx, low, ...(lift === 'lift2' ? ['Lift arms under the jacking points', 1800, null, 'Pads under the pinch welds, all four.'] : lift === 'lift4' ? ['Chocks behind the wheels', 1800, null, 'On the runways, brake on, chocked front and back.'] : ['Rolling the column lifts to the wheels', 2200, null, 'Forks under every tyre, all four columns paired to the console.']));
+      await garageStep(ctx, low, ...(lift === 'lift2' ? ['Lift arms under the jacking points', 1800, null, 'Pads under the pinch welds, all four.'] : lift === 'lift4' ? ['Chocks behind the wheels', 1800, null, 'On the runways, brake on, chocked front and back.'] : ['Rolling the column lifts to the wheels', 3000, hallColumnsIn() ? null : k => hallColumnsRoll(k), 'Forks under every tyre, all four columns paired to the console.']));
       if (service === 'battery') { machineSkill(liftKey, 2); await nitrile(ctx); return true; }   // (its hood is at his height on the floor)
       // (gone on with, the new filter on already: the rest is done on the floor)
       if ((service === 'oil' || hyd) && oilUnderDone(oilJob)) { machineSkill(liftKey, 2); await nitrile(ctx); return true; }
@@ -613,7 +613,7 @@ registerWorkshopMachine({
     // Down it comes (unless it already is)
     at(liftKey, side, async ctx => {
       if (service !== 'oil' && service !== 'engine' && service !== 'hydraulics') await liftTo(ctx, 0, 2200);
-      if (lift !== 'floor') await garageStep(ctx, low, lift === 'lift2' ? 'Swinging the arms out' : lift === 'lift4' ? 'Taking the chocks away' : 'Rolling the columns back', 900);
+      if (lift !== 'floor') await garageStep(ctx, low, lift === 'lift2' ? 'Swinging the arms out' : lift === 'lift4' ? 'Taking the chocks away' : 'Rolling the columns back', lift === 'columns' ? 3000 : 900, lift === 'columns' ? k => hallColumnsRoll(1 - k) : null);
       await nitrileOff(ctx);
       return true;
     });

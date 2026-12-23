@@ -10,8 +10,8 @@ const { createGameContext, runInCtx, getState } = require('./harness');
 const LOG = [];   // (what happened over all the reloads of one job)
 function setup(saved = null, { stopAt = null, alone = false } = {}) {
   const ctx = createGameContext([
-    'js/sitedata.js', 'js/agent.js', 'js/itemuse.js', 'js/signs.js', 'js/machinemodels.js', 'js/workshopbuilding.js', 'js/machines.js', 'js/additive.js', 'js/cnc.js',
-    'js/electronics.js', 'js/garage.js', 'js/garagehall.js', 'js/glassstudio.js', 'js/woodshop.js'
+    'js/sitedata.js', 'js/agent.js', 'js/itemuse.js', 'js/signs.js', 'js/machinemodels.js', 'js/workshopbuilding.js', 'js/realplaces.js', 'js/machines.js', 'js/additive.js', 'js/cnc.js',
+    'js/electronicsline.js', 'js/electronics.js', 'js/garage.js', 'js/garagehall.js', 'js/glassstudio.js', 'js/woodshop.js'
   ], { THREE, performance: { now: () => Date.now() * 200 }, setInterval: () => 0, setTimeout: (fn, ms) => setTimeout(fn, Math.min(ms || 0, 1)) });
   Object.assign(ctx, { savedState: saved, STOP: stopAt, ALONE: alone, note: q => { LOG.push(q); } });
   runInCtx(ctx, `

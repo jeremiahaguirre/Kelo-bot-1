@@ -105,8 +105,10 @@ test('an overflow spot holds a whole pickup clear of the bays, other parked vehi
   // a spot 3.6 on from the last bay (the old overflow spacing) would put a pickup into it
   assert.ok(!clear(slots[1][0] + 3.6, slots[1][1], []), 'into the east bay');
   assert.ok(!clear(slots[0][0] - 3.6, slots[0][1], []), 'into the west bay and Main Street');
-  assert.ok(clear(35.6, 9.8, []), 'the spot an old save\'s third pickup took live (2026-12-15)');
-  assert.ok(!clear(35.6, 9.8 + 2.4, [{ x: 35.6, z: 9.8, rotY: 0 }]), 'beside a parked pickup with less than its margin');
+  // (2026-12-23: 35.6, 9.8, the spot of 2026-12-15, has its nose over the turning ground of the new shore; one that stands there stays)
+  assert.ok(!clear(35.6, 9.8, []), 'its nose over the shore\'s turning ground');
+  assert.ok(clear(35.2, 9.8, []), 'just west of the turning ground');
+  assert.ok(!clear(35.2, 9.8 + 2.4, [{ x: 35.2, z: 9.8, rotY: 0 }]), 'beside a parked pickup with less than its margin');
   assert.ok(!clear(37.0, 0.1 + 2.0, []), 'on the forklift\'s turning circle');
   assert.ok(!clear(45, 5.2, []), 'on Workshop Road');
 });

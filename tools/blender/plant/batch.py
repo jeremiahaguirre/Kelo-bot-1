@@ -81,7 +81,10 @@ for z in (-2.75, 2.75):
     beam('portal_tie', (-1.75, FRONT_Y - 0.15, z), (1.75, FRONT_Y - 0.15, z), 0.3, 0.3, blue, po)
 for x in (-1.75, 1.75):
     beam('portal_beam', (x, FRONT_Y - 0.15, -2.75), (x, FRONT_Y - 0.15, 2.75), 0.25, 0.3, blue, po)
-    detail(beam('portal_brace', (x, 0.5, -2.75), (x, FRONT_Y - 0.4, -0.6), 0.1, 0.1, blue, po))
+    # (knee braces up in the corners. One long brace from the north leg's foot to the beam's middle stood across the trucks' way:
+    # the mixer truck's drum, 1.35 m to the side, went through it)
+    for s in (-1, 1):
+        detail(beam('portal_brace', (x, FRONT_Y - 1.1, s * 2.75), (x, FRONT_Y - 0.25, s * 1.9), 0.1, 0.1, blue, po))
 mark('bay', 0, 0, 0, 'drive: a mixer truck stops here, its hopper under the mixer\'s chute')
 
 # --- Twin-shaft mixer (2.0 m3, 2 x 37 kW), discharge gate and chute ---------------------------------------

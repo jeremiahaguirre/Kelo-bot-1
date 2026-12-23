@@ -67,7 +67,7 @@ async function flNorthMovePlan(v, o, to, words) {
         if (toPre.fail) { why = why || `with it to ${words.place}: ${toPre.fail}`; continue; }
         const e = last(toPre), inn = [], there = to.stack ? open : all;
         for (let i = 1; i <= 11; i++) inn.push({ x: e.x + (drop.x - e.x) * i / 11, z: e.z + (drop.z - e.z) * i / 11, ry: e.ry });
-        const bad = inn.map(hit(there, true)).find(Boolean);
+        const at = hit(there, true), bad = inn.map(at).find(Boolean) && (typeof lsReady === 'function' && lsReady() ? inn.map(flTightly(at)).find(Boolean) : true) && inn.map(at).find(Boolean);   // (as on the way in to take it: the narrow room where the wide one is not there)
         if (bad) { why = why || `in to ${words.place}: ${bad}`; continue; }
         const away = forkliftBackOut(drop, 2.0 + FL_MARGIN + 0.25, [], false, hit(there, false));
         if (away.fail) { why = why || `backing off it: ${away.fail}`; continue; }

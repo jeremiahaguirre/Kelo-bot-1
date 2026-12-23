@@ -1,0 +1,7 @@
+window.__cut = 60000;
+for (let i = 0; i < 100 && !vsReady(); i++) await wait(200); await wait(9000);
+for (const [x0, z0, x1, z1, st] of arg.boxes) { let out = ''; for (let i = Math.floor(x0 / 8); i <= x1 / 8; i++) for (let j = Math.floor(z0 / 8); j <= z1 / 8; j++) vsTile(i, j); const V = drvOtherVehicles(null);
+  for (let z = z0; z < z1; z += st * 2) { let l = z.toFixed(1).padStart(6) + ' '; for (let x = x0; x < x1; x += st) { let b = 0; for (let dz = 0; dz < st * 2; dz += 0.25) for (let dx = 0; dx < st; dx += 0.25) { const u = Math.floor((x + dx) / 0.25), v = Math.floor((z + dz) / 0.25), i = Math.floor(u / VS_N), j = Math.floor(v / VS_N), T = vsTile(i, j); if (T) b |= T[(v - j * VS_N) * VS_N + u - i * VS_N]; } const pi = drvCell(x, z); l += b & 1 ? "#" : b & 2 ? '2' : b & 4 ? '3' : b & 8 ? '4' : V.some(q => drvInBox(q, x, z, 0)) ? 'V' : drvBadGround(x, z) ? 't' : '.'; } out += l + '\n'; }
+  await say([x0, z0, x1, z1, st].join(), '\n' + out); }
+await say('homes', '\n' + state.vehicles.map(v => { const h = homeBayFor(v), m = vehicleMeshes[v.id], d = drvSize(v, m); return `${v.name}: at ${v.x},${v.z} ${(v.rotY||0).toFixed(2)} home ${h && [h.x, h.z, h.rotY]} len ${d.len.toFixed(1)} half ${d.half.toFixed(2)} cx ${d.cx.toFixed(1)} R ${d.turnR.toFixed(1)}`; }).join('\n'));
+await say('bowser', JSON.stringify([fuelDepotBowser && fuelDepotBowser.position, fuelDepotBowser && fuelDepotBowser.rotation.y, FUEL_DEPOT.bowserPark]));

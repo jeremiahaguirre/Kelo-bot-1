@@ -282,21 +282,23 @@ async function liftPalletHome(site, v) {
       const put = at && on ? await liftEmptyLegs(site, at, end, base, flSiteHit(base, world, true)) : null;
       const leg = !at ? { fail: road.fail } : put || await forkliftLeg(site, at, end, [], false, flSiteHit(base, world, false));
       if (leg.fail) { console.warn('forklift home from the lift:', leg.fail); return false; }
-      await forkliftDrivePoses(v, [here, ...road.poses], true);
+      // (stopped on the way: the truck stands where it is, the empty pallet still on its forks unless it is down already)
+      const drive = async poses => { const ok = await forkliftDrivePoses(v, poses, true) !== false; if (!ok) { v.x = mesh.position.x; v.z = mesh.position.z; v.rotY = mesh.rotation.y; } return ok; };
+      if (!await drive([here, ...road.poses])) return false;
       const last = road.poses[road.poses.length - 1];
       if (put) {
         tripMood(`Forklift: in at the hangar door, the empty pallet to ${put.place}`);
-        await forkliftDrivePoses(v, [last, ...put.inn], true);
+        if (!await drive([last, ...put.inn])) return false;
         tripMood(`Forklift: setting the empty pallet down in ${put.place}`);
         await flSetDown(v, load, wsGroup.position.y + WS_F1);
         liftEmptyStands(v, load, put);
-        await forkliftDrivePoses(v, put.out);
+        if (!await drive(put.out)) return false;
         await flMastTo(v, () => ({ h: FL_EMPTY_H, t: 0.03 }), 300);
         tripMood('Forklift: back to its charger');
-        await forkliftDrivePoses(v, put.home);
+        if (!await drive(put.home)) return false;
       } else {
         tripMood('Forklift: in at the hangar door and back to its charger');
-        await forkliftDrivePoses(v, [last, ...leg.poses], true);
+        if (!await drive([last, ...leg.poses])) return false;
       }
       await flMastTo(v, () => ({ h: 0, t: flLevelTilt(v) }), 300);
       v.plugged = true;

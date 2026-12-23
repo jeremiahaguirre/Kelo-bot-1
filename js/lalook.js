@@ -146,7 +146,7 @@ function laLookGrassMeshes(W, cap) {
         const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.9, side: THREE.DoubleSide });
         mat.onBeforeCompile = scatGrassShader;
         const m = new THREE.InstancedMesh(geo, mat, n);
-        m.userData = { cap: n, noShadow: true };
+        m.userData = { cap: n, noShadow: true, solidPass: 'soft plants bend aside' };   // (js/solid.js: a flower stopped the bike)
         m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
         m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
         m.castShadow = false;
@@ -414,7 +414,7 @@ function laPromenadeFlagSpots(pr) {
       for (let i = 0; i < 4; i++) out.push({ x: pr.x0 + 0.6, z: -120 + i * 80 });
       return out;
     }
-function laLookFlags(W) {
+function* laLookFlags(W) {
       if (!graphics().flags || typeof FOLIAGE_WIND === 'undefined') return;
       const spots = [];
       ['towerA', 'towerB', 'towerC', 'towerD'].forEach(k => { const L = laLot(k); if (L) spots.push({ x: L.x0 + (L.x1 - L.x0) * 0.25, z: L.z0 + (L.z1 - L.z0) * 0.25, roof: true }); });
@@ -442,9 +442,10 @@ function laLookFlags(W) {
       clothMat.customProgramCacheKey = () => 'la-flag';
       const poleMat = new THREE.MeshStandardMaterial({ color: 0xd9dde0, roughness: 0.35, metalness: 0.7 });
       const cloths = [];
-      spots.forEach(s => {
+      for (const s of spots) {
+        yield;
         const y0 = s.roof ? laLookRoofY(W, s.x, s.z) : laGroundLocal(s.x, s.z) + LA_CURB;
-        if (y0 === null) return;
+        if (y0 === null) continue;
         // real size: a 3 x 1.6 m flag on a 6 m roof pole (or a 9 m street pole); the home cloth is 1.5 x 0.8 units
         const H = s.pole || laM(6), k = laM(3) / 1.5;
         const mast = new THREE.Group();
@@ -459,7 +460,7 @@ function laLookFlags(W) {
         mast.add(pole, cloth);
         group.add(mast);
         cloths.push(cloth);
-      });
+      }
       group.userData.fx = 'flags';
       group.userData.laKeep = true;
       group.traverse(o => o.layers.enable(LA_LAYER));
@@ -604,10 +605,12 @@ LA_BUILDERS.push(function* laLookBuild(W) {
       laLookBakeHeights(W);
       yield;
       laLookJoinTrees(W);
+      yield;
       W.laLook.extraPalms = laLookExtraPalms(W);
       yield;
       laLookContact(W);
-      laLookFlags(W);
+      yield;
+      yield* laLookFlags(W);
       yield;
       laLookPuddles(W);
       const prevDispose = W.dispose;

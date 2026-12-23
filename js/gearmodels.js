@@ -475,13 +475,15 @@ function canoeBoatModel() {
       [-1, 1].forEach(e => b.add(at(mesh(gRBox(0.14, 0.03, 0.12, 0.01), 0x111827), e * (D.len / 2 - 0.2), D.keel + D.bowH - 0.04, 0)));
       // the paddle: T-grip on top, the blade in the water on the -z side (the rowboat's oarR side). Built along its own
       // x (the shaft), turned to the stroke by its rest rotation, so its meshes measure tight in either pose
-      const { dir, width, thick } = paddleCanoeAxes(), G = new THREE.Vector3(D.seatX + 0.3, D.keel + D.seatY + 0.5, -0.08);
+      const { dir, width, thick } = paddleCanoeAxes(), G = new THREE.Vector3(D.seatX + 0.3, D.keel + D.seatY + 0.6, -0.1);
       const paddle = at(group(), G.x, G.y, G.z), wood = 0xc8a06a;
       paddle.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(dir, thick, width));
       paddle.add(rod([0, 0, 0], [D.paddle - D.blade + 0.02, 0, 0], 0.015, wood));
       paddle.add(rod([0, 0, -0.06], [0, 0, 0.06], 0.016, wood));
       paddle.add(at(mesh(new THREE.BoxGeometry(D.blade, 0.012, D.bladeW), wood), D.paddle - D.blade / 2, 0, 0));
-      paddle.userData.restPos = paddle.position.clone();
+      // (held a hand lower than it is built: its grip was before his face)
+      paddle.userData.builtPos = paddle.position.clone();
+      paddle.userData.restPos = paddle.position.clone().add(new THREE.Vector3(0, -0.1, 0.02));
       paddle.userData.restQuat = paddle.quaternion.clone();
       // stowed: beside his knee, its grip on the edge of his seat and its blade on the floor ahead (flat on the floor the grip
       // was out of his reach)

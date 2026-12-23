@@ -1136,6 +1136,7 @@ function llTransportWanted(v, target, opts) {
       if (!v || !target || !Number.isFinite(target.x) || !Number.isFinite(target.z) || (opts && opts.ownPower)) return false;
       if (typeof DRV_TRACKED === 'undefined' || !DRV_TRACKED.has(v.kind) || v.broken || llHauling === v.id) return false;
       if (typeof state !== 'undefined' && state.riding === v.id) return false;
+      if (v.llHaul && v.llHaul.onLowloader) return true;   // (still chained on the deck: it never drives off it by itself, however near)
       return Math.hypot(target.x - v.x, target.z - v.z) > LL_TRANSPORT_MIN;
     }
 async function lowloaderTransport(v, to, job) {
@@ -1230,7 +1231,7 @@ function llTurnCost(face, from, dest) {
 function llOffRunway(x, z) {
       return typeof onRunwayReserve !== 'function' || (typeof runwayJobActive !== 'undefined' && runwayJobActive) || !onRunwayReserve(x, z, 1);
     }
-async function llLoadPlace(v, ll, dest, look = true) {
+async function llLoadPlace(v, ll, dest, look = true, plain = false) {
       const cm = vehicleMeshes[v.id], vb = typeof parkBody === 'function' ? parkBody(v, cm) : { len: 7, cx: 0 };
       const rampFoot = (LL_DECK_REAR - Math.cos(LL_RAMP.down) * LL_RAMP_LEN) * HV_U;
       // (open as the drive itself sees it, js/driving.js drvSpotBlocked: ground it can't use, anything solid, another
@@ -1277,7 +1278,7 @@ async function llLoadPlace(v, ll, dest, look = true) {
         if (!route) return 1;
         const hx = Math.cos(c.rotY || 0), hz = -Math.sin(c.rotY || 0), r = (vb.half || 1.5 * HV_U), at = [];
         for (let t = -vb.len / 2; t <= vb.len / 2 + 1e-6; t += r) at.push({ x: c.x + hx * ((vb.cx || 0) + t), z: c.z + hz * ((vb.cx || 0) + t), r });
-        const pts = await articRouteSlow(ll, LL_LOAD_ARTIC, { x: ll.x, z: ll.z, h: (ll.rotY || 0) + Math.PI / 2 }, { x: q.via.x, z: q.via.z, h: q.face + Math.PI / 2 }, { skip: v.id, extra: at });
+        const pts = await articRouteSlow(ll, plain ? LL_ARTIC : LL_LOAD_ARTIC, { x: ll.x, z: ll.z, h: (ll.rotY || 0) + Math.PI / 2 }, { x: q.via.x, z: q.via.z, h: q.face + Math.PI / 2 }, { skip: v.id, extra: at });
         return pts.length ? pts.length * 8 + (pts.tight ? LL_TIGHT_COST : 0) : false;
       };
       // The place with the least rig route plus twice the machine's own drive to it: a long winding route for the rig
@@ -1314,7 +1315,9 @@ async function llLoadPlace(v, ll, dest, look = true) {
         if (typeof keloNextFrame === 'function' && cands.length > 1) await keloNextFrame();
         if (L !== false && (!best || L + 2 * c.r + c.t < best.cost)) best = { x: c.x, z: c.z, rotY: c.rotY, back: c.back, move: c.move, cost: L + 2 * c.r + c.t };
       }
-      return best || (look ? llLoadPlace(v, ll, dest, false) : null);
+      // (no way twice as wide as the rig to any of them: then one it fits along with its whole body, which articRoute looks at. The paver
+      // in the machine park was refused at once, for the lane north of the Workshop is no wider: BUG-283)
+      return best || (look && !plain && LL_ARTIC ? llLoadPlace(v, ll, dest, true, true) : null) || (look && !plain ? llLoadPlace(v, ll, dest, false) : null);
     }
 // The empty rig back to its place once the machine is off and on its spot: he walks back to the cab and drives it
 // through its place (in straight from behind, as returnVehicleHome does). Not left standing at the site: the quarry

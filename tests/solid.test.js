@@ -115,3 +115,21 @@ test('no new file moves him by itself', () => {
 test('the check runs once a frame, after his place is known and before he is drawn', () => {
   const s = JS('scene.js'), at = s.indexOf('solidFrame()'); assert.ok(at > s.indexOf('updateIndoorTrip(t)') && at < s.indexOf('finishKeloPose(t)'));
 });
+test('a pickup he has just parked goes into the list his way is planned by; a machine with its own box does not go in twice', () => {
+  for (const boxed of [false, true]) {
+    const w = world('this.vehicleMeshes = typeof vehicleMeshes === "undefined" ? {} : vehicleMeshes;'), m = w.add(6, 1.6, 2, 3, 0); w.ctx.vehicleMeshes = { p: m }; w.look();
+    w.ctx.keloGroup.position.set(-2, 0, 0); w.ctx.state.botPos = { x: -2, z: 0 }; w.ctx.performance.now = () => Date.now(); w.tick(5000);
+    m.position.x = 4; w.look(); w.ctx.solid.frames += 12;   // (it stood still 12 frames ago)
+    if (boxed) w.ctx.worldObstacles.push({ x: 4, z: 0, r: 1, parkedMachine: 'p' });
+    w.ctx.state.riding = 'p'; w.ctx.solidYardFrame(); w.ctx.state.riding = null;
+    for (let i = 0; i < 400; i++) w.ctx.solidYardFrame();
+    const n = w.ctx.worldObstacles.filter(o => o.drawn).length; if (boxed) assert.strictEqual(n, 0); else assert.ok(n > 10, `${n} circles`);
+  }
+});
+test('what stops him outdoors is known to his planner at once, however lately it came there', () => {
+  const w = world(), m = w.add(3, 2, 0.4, 0, 9); w.look(); w.put(0, 0); m.position.z = 1.4; w.look(); w.ctx.solid.frames += 60;
+  const list = () => { for (let i = 0; i < 300; i++) w.ctx.solidYardFrame(); return w.ctx.worldObstacles.filter(o => o.drawn && o.z < 3).length; };
+  assert.strictEqual(list(), 0, 'moved a second ago: not yet in the list');
+  for (let i = 0; i < 40; i++) w.put(0, w.ctx.state.botPos.z + 0.05); assert.ok(w.ctx.state.botPos.z < 1.0);
+  assert.ok(list() > 4);
+});

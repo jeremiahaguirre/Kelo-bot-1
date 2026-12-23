@@ -415,7 +415,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-318 (trial 83 only, BLOCKS the update) On foot with LA unlocked, from the rail bridge's east ramp (200,-96) over the deck to (90,-94): main 17 s, trial 11b092ad 57 s and not reached. Solid world #6.
 - [ ] BUG-319 Follow view at the weld table: a rack post stands before his arms and is not faded; the parked jib crane's hook brushes him at studio x 3.44, z 0.35 (WELD_CRANE_PARK). Workshop work #27, after the clip.
 - [ ] BUG-320 (Electronics floor #10, fix/factory-line3 and 4 only) The board moves 2.5 m in one frame as he leaves the line. Electronics floor #10.
-- [ ] BUG-321 (trial 83 only, BLOCKS the update; Driving #32) Driving the pickup is 9 % (Low) to 10 % (High) slower than live, single frames of 97 to 145 ms (main 49 to 77), north of the pass about (65,-66) to (66,-85), in renderWorld, not in the driving. Performance #9.
+- [ ] BUG-321 (CAUSE: js/oilchange.js makes and joins its things as he first comes near the garage hall; cure under way; trial 83 only, BLOCKS the update; Driving #32) Driving the pickup is 9 % (Low) to 10 % (High) slower than live, single frames of 97 to 145 ms (main 49 to 77), north of the pass about (65,-66) to (66,-85), in renderWorld, not in the driving. Performance #9.
 - [ ] BUG-234 [seen, Skins B #1, on fix/skins and fix/skins-b only] skinlib bury() leaves a fully buried object in the file ("o.017"), and keloSkinPutOn then throws (js/kelo-model.js:348). Owner: Skins #5. CURED on fix/skins with a test (Skins #5).
 
 **On branches, not on main (fix before their merge)**

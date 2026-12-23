@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 09:26 UTC: the slower driving explained (Performance #9): js/oilchange.js makes and joins its things once, as he first comes near the garage hall. With the hall visited before the drive the dump truck on Low is -0.4 % ±1.0 at the same places, whole trip +1.1 % ±1.0. The pickup's long frames (61, 68, 104 ms) fall on the same place and moment (20 new shapes, 71 buffers), one more is a shader for the north crane (85 ms); proof for the pickup and for High to come. Cure: build them ahead in slices, warm the shader.
+
 - 2026-12-23 09:25 UTC: THE WHOLE TOUCH COUNT, 132 parts, live main 58f2e90c against trial 11b092ad, checker 2de756990d both, one run each: he in things 818.5 to 11.2 s, vehicles 3345.0 to 2.4 s, steps finished 837 to 877, 0 page errors on both. Lost: one step, the shoreline place (stands too deep in the new shore's lake, Solid world #6 moves it). Worse than main by 0.1 to 0.5 s in five parts (drive2, lawalk3, lado-shop-sunsetThreads 0.5, built3, yard3 0.3). Left: shop23 2.8 s (stairs), boat launch 1.8 s (BUG-310), day 0.9, north12 0.7, flight 0.6, others under 0.5. The 54 long vehicle trips are counted apart (Driving #32). Welding and farm are not in this count; full gates run on 6da97a4d.
 
 - 2026-12-23 09:24 UTC: JEREMIAH: "Yes" to "Do the nine vehicles on sheet 3 and the six circuit board machines look right to you?": the LOOK of vehicles sheet 3 (fix/vehicle-looks) and of the six circuit board machines (fix/factory-line4) is approved. Going live is a separate yes for each, after the big update.

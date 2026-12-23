@@ -3,7 +3,7 @@
 # Their outer sizes are those of tools/blender/workshop/garage.py (the makers' figures are listed there); the working parts (door, basket, tip) turn
 # about the points that file gives them. Metres, the origin their spot on the floor.
 #   blender -b -P tools/blender/workshop/machines/hall.py [key ...]
-import bmesh, math, os, sys
+import bmesh, bpy, math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import machinelib as ml
 from machinelib import *
@@ -14,6 +14,14 @@ def hoop(prof, x, z, mat, y=0, seg=24):
     for a, b in zip(rows, rows[1:] + rows[:1]):
         for s in range(seg): bm.faces.new((a[s], b[s], b[(s+1) % seg], a[(s+1) % seg]))
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces); ml._put(bm, mat, False)
+
+def fewer(swaps):
+    """Small things of a material hardly told from another take that one: each material is a picture of its own to draw (the hall was 5 % dearer on High)."""
+    for part, was, now in swaps:
+        for f in (0, 1):
+            t = ml._parts.pop((part, was, f), None)
+            if not t: continue
+            me = bpy.data.meshes.new('t'); t.to_mesh(me); t.free(); ml._parts.setdefault((part, now, f), bmesh.new()).from_mesh(me); bpy.data.meshes.remove(me)
 
 # --- the spray cabinet: a hot tank below, the turntable over it, three spray pipes round the parts, a sealed door ------------------------------------------
 def partswasher():
@@ -236,4 +244,6 @@ def brakelathe():
 
 ALL = dict(partswasher=partswasher, hallmig=hallmig, brakelathe=brakelathe)
 ask = [a for a in sys.argv if a in ALL] or list(ALL)
-for k in ask: ml._parts.clear(); ALL[k](); ml.save(k)
+FEWER = dict(partswasher=[('body', 'chrome', 'steel'), ('door', 'chrome', 'steel'), ('body', 'duct', 'steel'), ('body', 'castIron', 'dark'), ('body', 'black', 'dark'), ('body', 'lampAmber', 'yellow')],
+             hallmig=[('body', 'copper', 'brass'), ('body', 'lampGreen', 'green')])
+for k in ask: ml._parts.clear(); ALL[k](); fewer(FEWER.get(k, ())); ml.save(k)

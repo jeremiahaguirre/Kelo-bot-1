@@ -589,10 +589,67 @@ function* roadSurfaceSteps() {
       m.receiveShadow = true;
       m.userData.castLocked = true;   // (flat on the ground: its shadow would only fall on itself)
       m.matrixAutoUpdate = false;
+      if (typeof camera !== 'undefined') yield* roadSeenSteps(m);
       scene.add(m);
       roadSurfaceMesh = m; roadLaid.clear();
       roadSurfaceLa = typeof laExpansionOn === 'function' && laExpansionOn();
       return m;
+    }
+
+// --- What of it is drawn --------------------------------------------------------------------------------
+// All the roads are one mesh, so all 55,000 triangles went to the graphics card in every picture, whatever was in view. The
+// player's own view gets them in stretches instead: a companion with the same points and the same list of triangles (the very
+// same buffers, so whatever moves a road moves both), of which only the stretches in view are drawn, in the order they have
+// always had (sorted by place, two overlapping pieces changed places: a pixel or four a shade off). The mesh itself stays
+// whole and as it was for everyone else: whoever asks where a road's top is, and every other camera.
+// window.KELO_ROADS_WHOLE = true draws it the old way (for comparisons).
+const ROAD_SEEN_PIECE = 120, ROAD_SEEN_GAP = 240;   // triangles in a stretch (the list goes along each road, row by row); two so few apart are drawn as one: a draw costs more
+// (made when the first roads are drawn: this file is also read where there is no three.js, for its road data)
+let RoadSeenLayers = null;
+function roadSeenLayers(S, own) {
+      if (!RoadSeenLayers) RoadSeenLayers = class extends THREE.Layers {
+        constructor(seen, from) { super(); this.seen = seen; this.own = from; this.mask = from.layers ? from.layers.mask : from.mask; }
+        test(layers) {
+          const R = this.seen, mine = R.ready && layers === camera.layers && !window.KELO_ROADS_WHOLE;
+          if (this.own === R.mesh) return mine && (R.mesh.layers.mask & layers.mask) !== 0 && roadSeenLook(R);   // (the companion)
+          return !mine && (this.mask & layers.mask) !== 0;
+        }
+      };
+      return new RoadSeenLayers(S, own);
+    }
+function* roadSeenSteps(m) {
+      const G = m.geometry, p = G.attributes.position, ix = G.index.array, cells = [], geo = new THREE.BufferGeometry(), v = new THREE.Vector3();
+      for (const n in G.attributes) geo.setAttribute(n, G.attributes[n]);
+      geo.setIndex(G.index);
+      for (const g of G.groups) for (let i = g.start, end = g.start + g.count; i < end; i += ROAD_SEEN_PIECE * 3) {
+        const c = { kind: g.materialIndex, start: i, count: Math.min(ROAD_SEEN_PIECE * 3, end - i), box: new THREE.Box3() };
+        for (let q = 0; q < c.count; q++) c.box.expandByPoint(v.fromBufferAttribute(p, ix[i + q]));
+        c.box.min.y -= 4; c.box.max.y += 4;   // (a dig or a fill moves its points up or down until it is laid anew)
+        cells.push(c);
+        if (cells.length % 30 === 0) yield;
+      }
+      geo.boundingSphere = G.boundingSphere;
+      const seen = new THREE.Mesh(geo, m.material), S = { mesh: m, geo, cells, frustum: new THREE.Frustum(), pv: new THREE.Matrix4(), ready: true };
+      seen.name = 'roadSurfacesInView'; seen.renderOrder = m.renderOrder; seen.receiveShadow = m.receiveShadow; seen.frustumCulled = false; seen.matrixAutoUpdate = false;
+      seen.userData.castLocked = true; seen.userData.solidPass = 'the road mesh itself is the solid one';
+      seen.raycast = () => {};
+      Object.defineProperty(seen, 'material', { get: () => m.material, set() {} });   // (always the roads' own)
+      seen.layers = roadSeenLayers(S, m); m.layers = roadSeenLayers(S, m.layers);
+      G.addEventListener('dispose', () => geo.dispose());
+      m.add(seen);
+      return S;
+    }
+// Asked by the renderer as it comes to the companion: which stretches of its list are in view
+function roadSeenLook(S) {
+      S.frustum.setFromProjectionMatrix(S.pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth);
+      const L = []; let last = null;
+      for (const c of S.cells) {
+        if (!S.frustum.intersectsBox(c.box)) continue;
+        if (last && last.materialIndex === c.kind && c.start - (last.start + last.count) <= ROAD_SEEN_GAP * 3) last.count = c.start + c.count - last.start;
+        else L.push(last = { start: c.start, count: c.count, materialIndex: c.kind });
+      }
+      S.geo.groups = L;
+      return L.length > 0;
     }
 
 // --- The ground stays under the roads (BUG-236) --------------------------------------------------------

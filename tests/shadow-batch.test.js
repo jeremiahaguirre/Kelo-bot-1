@@ -96,6 +96,20 @@ describe('joined shadows', () => {
     same(w, 'before'); change(); same(w, 'first pass'); same(w, 'second pass');
     w.tick(5000); same(w, 'later');
   });
+  // (also run with js/matrixfast.js, which passes hidden things by: tests/joined-matrix-fast.test.js)
+  it('hidden, moved while nobody sees it, shown again: right in the very first picture; picked up, carried about and set down too', () => {
+    const root = new THREE.Group(), hand = new THREE.Group(); w.scene.add(root, hand); root.add(group);
+    for (const turn of [1, 2, 3]) {
+      same(w, 'before'); group.visible = false; same(w, 'hidden');
+      group.position.x += 3; root.position.z += turn; door.position.y += 0.5; same(w, 'moved while hidden'); same(w, 'and once more');
+      group.visible = true; same(w, 'shown'); same(w, 'the next one');
+      hand.position.set(turn, 1, 2); hand.add(boxes[turn]); same(w, 'picked up');
+      hand.position.x += 4; hand.rotation.y += 1; same(w, 'carried');
+      hand.visible = false; hand.position.x += 2; same(w, 'carried out of sight'); hand.visible = true; same(w, 'in sight again');
+      w.scene.add(boxes[turn]); boxes[turn].position.set(4 + turn, 0.5, 6); same(w, 'set down'); w.tick(3000); same(w, 'left there');
+      for (let i = 0; i < 300; i++) { w.tick(100); w.chunkFrame(w.now()); w.shadowBatchFrame(w.now()); } same(w, 'joined again');
+    }
+  });
   it('a door that closes again goes back into the joined shape', () => {
     const base = same(w).joined;
     group.rotation.y = 1; same(w, 'open'); w.tick(200); group.rotation.y = 0; same(w, 'just closed');

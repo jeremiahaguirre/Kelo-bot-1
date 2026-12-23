@@ -2424,8 +2424,11 @@ function walkGoalFor(target, from = state.botPos) {
       const x = Math.round(target.x * 100), z = Math.round(target.z * 100), sum = Math.round(obstacleSignatureSum() * 1000);
       if (C.goal && C.x === x && C.z === z && C.ver === obstacleVersion && C.n === worldObstacles.length && C.sum === sum) return C.goal;
       let goal = { x: target.x, z: target.z };
-      const box = worldObstacles.find(o => o.hw !== undefined && obstacleProbe(o, target.x, target.z).d < KELO_RADIUS);
-      if (box) goal = boxEdgeSpot(box, target, from || target);
+      // (his bed is as solid as a wall: he gets in from beside it. Sent to its middle he stopped at its foot and slid over the footboard, BUG-259)
+      const bed = typeof HOUSE !== 'undefined' && HOUSE.bedSide && Math.hypot(target.x - TOWN_LOCATIONS.bed.x, target.z - TOWN_LOCATIONS.bed.z) < 0.05;
+      const box = !bed && worldObstacles.find(o => o.hw !== undefined && obstacleProbe(o, target.x, target.z).d < KELO_RADIUS);
+      if (bed) goal = { x: HOUSE.bedSide.x, z: HOUSE.bedSide.z };
+      else if (box) goal = boxEdgeSpot(box, target, from || target);
       walkGoalCache = { x, z, ver: obstacleVersion, n: worldObstacles.length, sum, goal };
       return goal;
     }
@@ -2960,18 +2963,23 @@ function* pathLegSteps(from, to, pad, fine = PATH_CELL, yes = false) {
 // deep snow counts as long as it takes him (js/seasons.js snowWalkFactor, with what he wears). What lies on each cell is
 // looked at a few hundred cells a frame and kept (a look costs about 5 us, the grid has some 50,000 cells); looked at
 // again now and then, for what he has cleared or what fell since.
-const PATH_SNOW_MS = 0.4, PATH_SNOW_AGAIN = 30000;   // of a frame; from one look over the grid to the next
+// (the first look of a season 0.4 ms of a frame; the later ones, which mostly find what was there, 0.12 with a short rest between them:
+// as fresh as before, some 40 s for a round, without 0.4 ms in every frame of ten seconds and none in the next thirty)
+const PATH_SNOW_MS = 0.4, PATH_SNOW_MS_LATER = 0.12, PATH_SNOW_AGAIN = 5000;
 const pathSnow = { kind: null, at: 0, season: '', deep: 0, street: 0, doneAt: -Infinity };   // kind: 1 a street's thin snow, 2 deep
 function pathSnowLook() {
       const S = pathSnow;
+      // (nobody asks while he rides, pathSnowCosts: an eighth of the pace keeps it fresh for when he climbs out)
+      if (typeof state !== 'undefined' && state.riding && (S.skip = ((S.skip || 0) + 1) % 8)) return;
       if (typeof currentSeason !== 'function' || typeof inSnow !== 'function' || (typeof laIsAway === 'function' && laIsAway())) return;
       const now = performance.now(), season = currentSeason();
       if (S.season !== season) { S.season = season; S.at = 0; S.doneAt = -Infinity; }
       if (!S.at && now - S.doneAt < PATH_SNOW_AGAIN) return;
+      const most = S.doneAt > -Infinity && !(typeof state !== 'undefined' && state.riding) ? PATH_SNOW_MS_LATER : PATH_SNOW_MS;   // (while he rides only every eighth frame looks, at the full pace)
       const N = PATH_COLS * PATH_ROWS, p = { x: 0, z: 0 };
       if (!S.kind) S.kind = new Uint8Array(N);
       for (; S.at < N; S.at++) {
-        if ((S.at & 3) === 3 && performance.now() - now > PATH_SNOW_MS) { S.at++; return; }
+        if ((S.at & 3) === 3 && performance.now() - now > most) { S.at++; return; }
         p.x = PATH_MIN_X + (S.at % PATH_COLS + 0.5) * PATH_CELL; p.z = PATH_MIN_Z + (((S.at / PATH_COLS) | 0) + 0.5) * PATH_CELL;
         const k = !inSnow(p) ? 0 : typeof snowKind === 'function' && snowKind(p.x, p.z) === 'street' ? 1 : 2;
         S.kind[S.at] = k;
@@ -3735,7 +3743,7 @@ function animateDiorama() {
           if (miningDebrisParticles) miningDebrisParticles.visible = false;
           forgeArcLight.intensity = 0;
         } else if (state.currentLocKey === 'couch' && !(typeof carriedObject !== 'undefined' && carriedObject) && typeof HOUSE !== 'undefined' && HOUSE.sofaSeat
-          && Math.hypot(state.botPos.x - TOWN_LOCATIONS.couch.x, state.botPos.z - TOWN_LOCATIONS.couch.z) < 0.5) {
+          && Math.hypot(state.botPos.x - TOWN_LOCATIONS.couch.x, state.botPos.z - TOWN_LOCATIONS.couch.z) < 0.9) {   // (before the seat, the low table keeps him 0.55 from the pin)
           // On his sofa, looking out the front windows: he lowers himself onto the cushion, which gives (js/softrest.js)
           keloGroup.position.set(HOUSE.sofaSeat.x, HOUSE.sofaSeat.h - (KELO_LEG_Y - KELO_THIGH_R), HOUSE.sofaSeat.z);
           keloGroup.rotation.set(0, 0, 0);

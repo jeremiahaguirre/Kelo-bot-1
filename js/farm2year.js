@@ -329,7 +329,7 @@ async function farm2FeedCattle() {
 // --- The hens by hand: feed out of the sack into the hopper on the coop's wall, eggs out of the tray under the nest boxes ----------------------
 // (he stood 2.5 m off the coop with hanging arms and empty hands, 87 and 104 seconds, BUG-294)
 // The hopper hangs between the door and the window; the tray lies along the foot of the nest-box bank on the west wall (js/farm2models.js)
-const FARM2_HOPPER = { h: 0.12, stand: 0.8 }, FARM2_EGG_TRAY = { h: 0.66, out: 0.6, stand: 0.56, cells: 20 };   // (metres: their foot over the coop's ground, how far he stands off)
+const FARM2_HOPPER = { h: 0.12, stand: 0.8 }, FARM2_EGG_TRAY = { h: 0.66, out: 0.6, stand: 0.4, cells: 20 };   // (metres: their foot over the coop's ground, how far he stands off)
 function farm2CoopAt(x, z) { const r = farmBuildingRect('coop'), y = getAnalyticalGroundHeight(r.x, r.z); return { x: r.x + x, z: r.z + z, y, r }; }
 function farm2HopperSpot() { const r = farmBuildingRect('coop'); return { x: r.x, z: r.z + r.hd + FARM2_HOPPER.stand * FARM_U, face: Math.PI }; }
 function farm2EggSpot() { const r = farmBuildingRect('coop'); return { x: r.x - r.hw - (FARM2_EGG_TRAY.out + FARM2_EGG_TRAY.stand) * FARM_U, z: r.z, face: Math.PI / 2 }; }
@@ -389,14 +389,15 @@ async function farm2PourFeed(sack, ms) {
         }
       } finally { on = false; if (typeof pcGrain !== 'undefined' && pcGrain && pcGrain.source === src) pcGrain.source = null; if (typeof clearKeloReach === 'function') clearKeloReach(reach); T.rotation.x = 0; T.position.set(0, 0, 0); }
     }
-// One egg after another out of the tray into the flat on his other hand: down, picked up, over, laid in
+// One egg after another out of the tray into the flat on his other hand: down, picked up, over, laid in. (He stands close, and takes them
+// where they lie before him: 56 cm off and 35 cm to either side his hand stopped up to 37 cm short of them)
 async function farm2GatherEggs(flat, eggs, ms) {
       const G = farm2CoopGear, clock = keloClock(), S = farm2EggSpot(), lie = Math.min(FARM2_EGG_TRAY.cells, eggs), full = Math.min(30, eggs), trips = Math.max(1, Math.round(ms / 2600)), y = farm2CoopAt(0, 0).y + (FARM2_EGG_TRAY.h + 0.2) * FARM_U;
       const A = new THREE.Vector3(), B = new THREE.Vector3(), H = new THREE.Vector3(), egg = new THREE.Mesh(new THREE.SphereGeometry(0.0215 * FARM_U, 10, 8), new THREE.MeshStandardMaterial({ color: 0xb5714a, roughness: 0.55 }));
       egg.scale.set(1.3, 1, 1); egg.castShadow = true; scene.add(egg); G.busy = true;
       const hand = () => {
         const t = Math.min(0.9999, clock() / ms) * trips, i = Math.floor(t), k = t - i, e = q => q * q * (3 - 2 * q);
-        A.set(S.x + (FARM2_EGG_TRAY.stand - 0.16) * FARM_U, y, S.z + (((i * 7) % 9) / 8 - 0.5) * 0.7 * FARM_U); flat.obj.getWorldPosition(B); B.y += 0.1 * FARM_U; B.x += 0.02;
+        A.set(S.x + (FARM2_EGG_TRAY.stand - 0.04) * FARM_U, y, S.z + (((i * 7) % 9) / 8 - 0.5) * 0.3 * FARM_U); flat.obj.getWorldPosition(B); B.y += 0.1 * FARM_U; B.x += 0.02;
         const f = k < 0.34 ? 1 - e(k / 0.34) : k < 0.52 ? 0 : k < 0.84 ? e((k - 0.52) / 0.32) : 1; H.lerpVectors(A, B, f); H.y += Math.sin(Math.PI * f) * 0.12 * FARM_U;
         egg.visible = k >= 0.48 && k < 0.96;
         const got = (i + (k >= 0.48 ? 1 : 0)) / trips, in_ = (i + (k >= 0.96 ? 1 : 0)) / trips; farm2ShowEggs(flat.item, Math.round(full * in_)); if (G.tray) farm2ShowEggs(G.tray, Math.round(lie * (1 - got)));

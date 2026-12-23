@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 05:32 UTC: speed while driving the dump truck, trial/eightieth + 28f6d4ae against main, same start, two copies, both orders: Low +9.9 and +6.2 %, High +1.4 and +3.8 % (limit 3): STILL A BLOCKER. The earlier -0.6 % was a mean of three vehicles with different starts, not valid. Next: 66ad7b75 (in trial/eightyfirst) and Performance #9's cheaper check of joined pictures (about 1 ms a frame), taken into the update without the roads in view.
+
 - 2026-12-23 05:31 UTC: BUG-276 still open: played as a job (l2, glass to floor 3) the forklift does not come home even with b88832cf; a second cause is being looked for. The checker's "finished" did not look where the truck is: from now on a forklift job counts as finished only with the truck on its charger. l14 (lighthouse) runs out of time in the join without Forklift #8's cure; the other nine jobs finish.
 
 - 2026-12-23 05:28 UTC: WHOLE TOUCH COUNT, main against trial/eightieth, checker b4eac06880, 0 page errors in both: vehicles in things 4221.4 s to 3.5 s; Kelo 831.1 to 453.1 s, of which 245.6 s is one spot (laser cutter gap) and 172 s water rings in the swim, counted falsely; about 35 s real is left elsewhere (boat trip 7.4, shop23 3.0, life 1.1, built3 14.1 where he is stuck). Steps finished 830 to 863, but a few walks finish only on main: BUG-278, blocks the update.

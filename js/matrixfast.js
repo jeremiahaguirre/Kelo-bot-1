@@ -38,9 +38,9 @@
     return true;
   };
   const hang = (K, up) => { if (K.up !== up) { K.up = up; K.seen = -1; if (up === null) K.moved = 0; } };
-  // (what is hidden is passed by, with all it holds: it is brought up to date when it is shown again, whenever it is asked where it
-  // is, and every tenth time for whoever only reads its numbers. Not what hangs on something that
-  // moves, a mark in his hand, nor what is hidden for a far camera only: js/solid.js reads that)
+  // (in what is hidden and stands still nobody looks for parts that moved: they are brought up to date when it is shown again, whenever
+  // one is asked where it is, and every tenth time for whoever only reads its numbers. The hidden thing itself, moved or carried, is
+  // up to date with all its parts in every frame. What is hidden for a far camera only is as if it were seen: js/solid.js reads that)
   let whole = true, turn = 0;
   const below = (K, f) => {
     const c = K.children, k = K.kids, n = c.length;
@@ -49,7 +49,7 @@
       let C = k[i];
       if (C === undefined || C.o !== c[i]) k[i] = C = know(c[i]);
       if (C.up !== K) hang(C, K);
-      if (!whole && !f && C.moved && C.seen === K.moved && !C.o.visible && C.o.userData.solidKept !== true) continue;
+      if (!whole && !f && C.moved && !C.asks && C.seen === K.moved && !C.o.visible && C.o.userData.solidKept !== true) { if (place(C, false)) below(C, true); continue; }
       if (C.asks) C.o.updateMatrixWorld(f); else { const g = place(C, f) || f; if (C.children.length) below(C, g); else if (C.kids.length) C.kids.length = 0; }
     }
   };

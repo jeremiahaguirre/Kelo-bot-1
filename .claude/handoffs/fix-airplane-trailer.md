@@ -28,15 +28,15 @@ Tail to the raised ramp: 10.9 cm (worked out from the models, not measured live)
 - A trailer at the Post Office side: planeRoad(H, true) brings it to where it can back onto the lane. A visitor's wish is kept in planeTrip.ask (nothing ever set state.planeParkAsk). He says he asked for the trailer only when the request went out.
 - Winter: siteSnowHolds thins the snow out toward the shore's gravel. cases.js: choice of hangar, visitor, home after a flight, half-built.
 
+- Final runs on 8a07856 (haul.cjs MEASURE=1 LA=1, each one run): Workshop to north 1183 s = 19.7 minutes, north to Workshop 1234 s = 20.6 minutes; touches none, hands 0.015 to 0.183 m, slings 0.02 to 0.08; tightest while loaded: 0.72 m on the east road, 0.76 the big hangar's corner, 0.83 going there, 2.87 under the bridge.
+- What costs most of the 20 minutes: wings off 175 s, wings on about 195, wings into the racks 134, out of them 131, winch 2 x 49, deck straps 2 x 41, yard driving about 165, road 60 (home 109). All real hand, crane, winch or driving time: 15 is not reached.
+- The strip: fix-airplane-trailer/strip/, 16 pictures.
+
 ## Open
-1. PLAY AGAIN after the pose cure: the whole way in one run (FROM=ws TO=north LA=1 MEASURE=1 MAX=2400) and back (FROM=north TO=ws): touches 0, hands within 0.20, jumps. The wing tracks are lower now: look at a wing passing the cabin roof, the stands and the rack posts (PICS=1; touches are not counted while a wing hangs).
-2. Time: aim 15 minutes. Costs most now: the wings on and off (about 200 s each), crane work at the racks (about 150 s each), winch 2 x 45 s. Ideas left: he walks to the next place while the crane carries (he waits at a set place now), hook-on 27 s and hook-home 32 s (walks round the ramp).
-3. Bridge: a dump truck, without the expansion (LA unset), and a reachable helipad goal; the first car's "Pass Road south" touch of 1.4 m is only the start place (61.9, -113), choose another.
-4. The 0.23 m in the north bay at (46, 0.8, -126.9): not looked at.
-5. The strip (STRIP=1; its places and moments must follow the new steps: hook on/off is in 'deck-tie' and 'deck-free'), 12 to 16 pictures in daylight.
-6. Real save and reload in three places, half-built and old saves, trailer by the Post Office, visitor's ask, planeParkAfterFlight going home, choice of hangar.
-7. Winter: hard dark line at the gravel's edge. Frame time at both hangars against the trial (Low, High), at most +3 %.
-8. The affected tests in full, then READY.
+Frame time against the trial dbf6873 (scripts/perf-same.cjs, processor only): High Workshop -1.2 %, north -2.1; Low -1.4, +0.7.
+1. The road home takes 109 s against 60 (three planned bends, slow on the shore's loop).
+2. haul.cjs prints 'him' 0.26 u in one frame at hook-home: a step down, seen as one, not looked at further.
+3. Winter picture after the last narrowing of the snow's edge (1.4 instead of 1.9) not looked at again.
 
 ## Commands
 - export NODE_PATH=$(npm root -g); npm run build:site

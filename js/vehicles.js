@@ -474,6 +474,8 @@ function reparkOldVehicles() {
         const stale = water ? v.z > 8.5 && (v.z < 10.5 || (v.z < 12.6 && Math.abs(v.x - DOCK_DECK.x) < DOCK_DECK.len / 2 + 1.5)) : Math.hypot(v.x - STOREHOUSE.x, v.z - STOREHOUSE.z) < 7
           || (typeof townBuildingAt === 'function' && Boolean(townBuildingAt(v.x, v.z, 1.5)))
           || (typeof mapLayoutCovers === 'function' && mapLayoutCovers(v.x, v.z, 1.5))
+          // (or on the LA line's rails, where nothing could drive on or off and the train went through it)
+          || (v.z < -20 && typeof laExpansionOn === 'function' && laExpansionOn() && sitePolylineDistance(SITE.railCorridor.pts, v.x, v.z) < 5)
           // (or on the haul road and the north yard's roads, the only way over the range: road machines once
           // parked on the plant's west strip, and anything left in the yard where its roads now run)
           || (!water && type.mode !== 'air' && typeof keloRoadAt === 'function' && Boolean((keloRoadAt(v.x, v.z) || {}).through))
@@ -1264,14 +1266,12 @@ function boatStepOff(boat, p) {
 async function boatTieUp(boat, bay) {
       const from = { x: state.botPos.x, z: state.botPos.z, r: state.botRotY };
       const want = bay.rotY + Math.PI / 2, turn = Math.atan2(Math.sin(want - from.r), Math.cos(want - from.r));
-      const tween = typeof keloTween === 'function' ? keloTween : async (ms, fn) => fn(1);
-      await tween(Math.max(600, Math.abs(turn) * 900 + Math.hypot(bay.x - from.x, bay.z - from.z) * 700), k => {
-        const e = k * k * (3 - 2 * k);
-        state.botPos = { x: from.x + (bay.x - from.x) * e, z: from.z + (bay.z - from.z) * e };
-        state.botRotY = from.r + turn * e;
-        state.targetPos = { ...state.botPos };
-      });
-      boat.x = bay.x; boat.z = bay.z; boat.rotY = bay.rotY;
+      const ms = Math.max(600, Math.abs(turn) * 900 + Math.hypot(bay.x - from.x, bay.z - from.z) * 700);
+      const at = k => { const e = k * k * (3 - 2 * k); return { x: from.x + (bay.x - from.x) * e, z: from.z + (bay.z - from.z) * e, rotY: from.r + turn * e - Math.PI / 2 }; };
+      // (another boat in the way: it waits, and is tied up where it lies when that does not go, js/scriptmoves.js)
+      const set = k => { const p = at(k); state.botPos = { x: p.x, z: p.z }; state.botRotY = p.rotY + Math.PI / 2; state.targetPos = { ...state.botPos }; };
+      if (typeof smPlay === 'function') await smPlay(boat, ms, at, set); else if (typeof keloTween === 'function') await keloTween(ms, set); else set(1);
+      boat.x = state.botPos.x; boat.z = state.botPos.z; boat.rotY = state.botRotY - Math.PI / 2;
       state.riding = null; state.ridingSpeed = 1; state.ridingMode = null;
       if (typeof renderVehicles3D === 'function') renderVehicles3D();
       await vehClimbOut(boat);
@@ -1815,8 +1815,7 @@ function boatAfloatCheck(v) {
         if (vehDriveRunning || driveGameMs() - t0 < BOAT_AFLOAT_WAIT_MS) { setTimeout(check, 500); return; }
         const bay = typeof homeBayFor === 'function' ? homeBayFor(v) : null;
         boatRowAshore(v, bay ? { x: bay.x, z: bay.z } : null)
-          .then(ok => { if (ok && bay && Math.hypot(v.x - bay.x, v.z - bay.z) < 2.5) v.rotY = bay.rotY !== undefined ? bay.rotY : v.rotY; })
-          .catch(e => console.warn('boat: row ashore', e))
+                    .catch(e => console.warn('boat: row ashore', e))
           .finally(() => { state.isPracticing = false; });
       };
       setTimeout(check, 500);
@@ -1838,7 +1837,7 @@ async function returnVehicleHome(v) {
       if (typeof maintTow !== 'undefined' && maintTow && maintTow.v && maintTow.v.id === v.id) return false;
       if (typeof tripLoadOf === 'function' && tripLoadOf(v)) return false;
       const bay = homeBayFor(v);
-      if (!bay || Math.hypot(v.x - bay.x, v.z - bay.z) < 2.2) return false;
+      if (!bay || Math.hypot(v.x - bay.x, v.z - bay.z) < (type.kind === 'scooter' ? 0.2 : 2.2)) return false;
       if (type.mode === 'land' && typeof canDriveThere === 'function' && !canDriveThere(v, bay)) return false;
       returningVehicleHome = true;
       state.isBusy = true;
@@ -1847,10 +1846,23 @@ async function returnVehicleHome(v) {
         // and it is never turned on the spot into it)
         const A = type.articulated, ax = Math.cos(bay.rotY || 0), az = -Math.sin(bay.rotY || 0);
         const opts = A ? { rotY: bay.rotY, via: { x: bay.x - ax * A.runIn, z: bay.z - az * A.runIn } } : undefined;
+        // (the e-scooter: ridden to behind its dock and wheeled in from there by hand, js/escooter.js; it was left beside it, or stood behind the post)
+        const dock = type.kind === 'scooter' && typeof scooterWheelIn === 'function' && Math.hypot(bay.x - SCOOTER_DOCK.x, bay.z - SCOOTER_DOCK.z) < 0.1;
+        if (dock) {
+          const behind = scooterDockLine(3);
+          // (straight behind it, or a little to one side when the way there is shut)
+          const near = p => Math.hypot(v.x - p.x, v.z - p.z) <= 6;
+          if (Math.hypot(v.x - bay.x, v.z - bay.z) > 4) for (const e of [0, 2.5, -2.5]) { await driveVehicle(v, { x: behind.x + e, z: behind.z }, `Parking the ${v.name.replace(/^(an?|the)\s+/i, '')} at its dock`); if (near(behind) || state.riding || v.broken) break; }
+          if (Math.hypot(v.x - behind.x, v.z - behind.z) > 6 || !(await keloWalkUpTo(v)) || !(await scooterWheelIn(v))) return false;
+          v.plugged = true;
+          scooterDockShow(v);
+          renderVehicles3D();
+          return true;
+        }
         if ((await driveVehicle(v, { x: bay.x, z: bay.z }, `Parking the ${v.name.replace(/^(an?|the)\s+/i, '')} at its bay`, opts)) === false) return false;
         if (Math.hypot(v.x - bay.x, v.z - bay.z) < 2.2 && (!A || Math.abs(Math.atan2(Math.sin((v.rotY || 0) - bay.rotY), Math.cos((v.rotY || 0) - bay.rotY))) < 0.2)) {
           // (as it stands when it stopped a little crooked: set straight it turned on the spot before his eyes)
-          if (type.kind === 'scooter' || Math.abs(Math.atan2(Math.sin((v.rotY || 0) - bay.rotY), Math.cos((v.rotY || 0) - bay.rotY))) < 0.03) v.rotY = bay.rotY;
+          if (Math.abs(Math.atan2(Math.sin((v.rotY || 0) - bay.rotY), Math.cos((v.rotY || 0) - bay.rotY))) < 0.03) v.rotY = bay.rotY;
           if (type.kind === 'scooter') {
             v.plugged = true;
             if (typeof scooterDockShow === 'function') scooterDockShow(v);

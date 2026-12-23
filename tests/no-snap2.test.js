@@ -17,7 +17,7 @@ const SETUP = `
   const climbs = [], snaps = []; let climbing = false, bot = { ...spot };
   vehWaitClimb = async () => { const c = vehClimb; if (!c) return; climbing = true; climbs.push([c.dir, c.id, c.from, c.to]); state.botPos = { ...c.to }; vehClimb = null; climbing = false; };
   Object.defineProperty(state, 'botPos', { configurable: true, get: () => bot, set: p => { if (!climbing && Math.hypot(p.x - bot.x, p.z - bot.z) > 0.5) snaps.push([{ ...bot }, { ...p }]); bot = p; } });
-  keloTween = async (ms, fn) => fn(1); keloWalkUpTo = async () => true; keloAtVehicle = () => true; tripGoTo = async () => true;
+  keloTween = async (ms, fn) => fn(1); keloClock = () => { let t = 0; return () => (t += 1000); }; keloNextFrame = async () => {}; keloWalkUpTo = async () => true; keloAtVehicle = () => true; tripGoTo = async () => true;
 `;
 const at = (p, x, z) => Math.hypot(p.x - x, p.z - z) < 1e-6;
 

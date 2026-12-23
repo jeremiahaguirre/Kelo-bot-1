@@ -683,7 +683,7 @@ const GLASS_SPOTS = {
   benchFront: { x: -3.75, z: -1.6 },
   // the blowpipe laid across the bench's rails (bench frame, metres): its end at the back, the piece out over the front rail
   laid: { butt: [0.25, 0.76, -0.9], dir: [0, 0, 1] },
-  annealerLid: { x: -2.3, z: -5.6 }
+  annealerLid: { x: -2.3, z: -5.42 }   // (an arm's length off: the lid's handle stands out before the front, his chest was in it)
 };
 
 registerWorkshopMachine({

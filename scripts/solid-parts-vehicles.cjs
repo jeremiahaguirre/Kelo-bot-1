@@ -1,9 +1,9 @@
 // The vehicles' share of scripts/solid-parts.cjs: every kind driven with the whole fleet parked round it, and every move a script
-// makes (tow, low-loader, trailer, bowser, garage hall, forklift). play runs in the page: { wait, free, step(what, fn, longest ms), arg }.
+// makes (tow, low-loader, trailer, bowser, garage hall, forklift). play runs in the page: { wait, free, own, step(what, fn, longest ms), arg }.
 const FLEET = ['A dump truck', 'A pickup truck', 'A KX308 excavator', 'A concrete mixer truck', 'A crawler bulldozer with a six-way blade', 'A motor grader with a 14 ft moldboard', 'A single-drum vibratory soil compactor',
   'A tandem vibratory asphalt roller', 'A tracked asphalt paver with a heated screed', 'A heavy wrecker tow truck', 'A 180 hp row-crop tractor with 3-point hitch and PTO', 'A helicopter', 'A rowboat', 'A boat trailer', 'A snowmobile', 'A mountain bike'];
 const LL = 'A low-loader: a heavy-haul tractor unit with a detachable-gooseneck lowboy trailer';
-const play = async ({ step, arg, wait, free }) => {
+const play = async ({ step, arg, wait, free, own }) => {
   readyToOperate = () => true; if (typeof lakeFrozen === 'function') lakeFrozen = () => false; getStuckInSnow = async () => {}; checkSnowStuck = () => {}; scheduleReturnHome = () => {};
   // (no errand of his own between the drives: a new place to look at, a practice ride, the internet cafe. One in some runs, none in others)
   noticeNewPlaces = async () => {}; browseInternet = async () => {}; if (typeof practiseSkill === 'function') practiseSkill = async () => false;
@@ -27,7 +27,7 @@ const play = async ({ step, arg, wait, free }) => {
   const D = (v, x, z, rotY) => { v.fuel = 100; v.wear = 0; return driveVehicle(v, { x, z }, 'a drive', rotY === undefined ? {} : { rotY }); };
   // (as whoever asks for it in the game, js/maintenance.js runWorkshopJob, js/machines.js: he is at work till it is done. Without it
   // an errand of his own, the internet cafe, walked him off in the middle of a tow)
-  const busy = async f => { state.isPracticing = true; try { return await f(); } finally { state.isPracticing = false; } };
+  const busy = f => f();   // (the checker holds the mark now, scripts/solid-check.cjs; own: what the game begins by itself when he is free)
   // what held it on the way: name@place xN
   const HELD = {}; if (typeof drvNote === 'function') { const dn = drvNote; drvNote = function (w, e) { const k = w === 'held' || w === 'script-held' ? `${e.by}@${e.at || [Math.round(state.botPos.x), Math.round(state.botPos.z)]}${e.man ? 'M' : ''}` : /gave-up|blocked|skip|failed/.test(w) ? w : null; if (k) HELD[k] = (HELD[k] || 0) + 1; return dn.apply(this, arguments); }; }
   // how far the ways are and whether he gets there: [name, ok, metres, seconds]
@@ -35,14 +35,14 @@ const play = async ({ step, arg, wait, free }) => {
     const v = await REG(n); if (!v) { await step('no ' + n, async () => 'none'); continue; }
     await free(); at(v); await wait(600);
     for (const s of stops) { await free(); const t0 = Date.now(); let m = 0, l = null; const f = { fn: () => { const p = vehicleMeshes[v.id].position; if (l) m += Math.hypot(p.x - l[0], p.z - l[1]); l = [p.x, p.z]; } }; keloFrameHooks.push(f);
-      await step(n + (s === 'home' ? ' home' : ' to ' + s), async () => { const ok = s === 'home' ? await returnVehicleHome(v) : await busy(() => D(v, ...s)); const h = Object.entries(HELD).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, n]) => k + 'x' + n).join(' '); for (const k in HELD) delete HELD[k]; return `${ok} ${Math.round(m)} u at ${v.x.toFixed(1)}, ${v.z.toFixed(1)} | ${h}`; }, 400000); keloFrameHooks.splice(keloFrameHooks.indexOf(f), 1); void t0; }
+      await step(n + (s === 'home' ? ' home' : ' to ' + s), async () => { const ok = s === 'home' ? await own(() => returnVehicleHome(v)) : await busy(() => D(v, ...s)); const h = Object.entries(HELD).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, n]) => k + 'x' + n).join(' '); for (const k in HELD) delete HELD[k]; return `${ok} ${Math.round(m)} u at ${v.x.toFixed(1)}, ${v.z.toFixed(1)} | ${h}`; }, 400000); keloFrameHooks.splice(keloFrameHooks.indexOf(f), 1); void t0; }
   }
   const J = {
     tow: async () => { const v = await REG(arg.v || 'A pickup truck'), tow = await REG('A heavy wrecker tow truck'); const h = homeBayFor(tow); put(tow, [h.x, h.z, h.rotY]); put(v, arg.from); v.broken = { service: 'battery', part: 'battery', at: Date.now() }; at(tow); await wait(500);
-      await step('towed in', () => busy(() => maintTowIn(v, 'battery')), 900000); await free(); await step('the wrecker home', () => returnVehicleHome(tow), 400000); },
+      await step('towed in', () => busy(() => maintTowIn(v, 'battery')), 900000); await free(); await step('the wrecker home', () => own(() => returnVehicleHome(tow)), 400000); },
     haul: async () => { const ex = await REG(arg.v || 'A KX308 excavator'), ll = await REG(arg.ll); if (arg.from) put(ex, arg.from); at(ex); await wait(500); void ll; await step('hauled', () => busy(() => D(ex, ...arg.to)), 1500000); },
-    boat: async () => { const b = await REG('A rowboat'), t = await REG('A boat trailer'), p = await REG('A pickup truck'); stowBoatOnTrailer(b); renderVehicles3D(); void t; const pl = planTrip(b, null); (pl.missing || []).forEach(m => state.toolInventory.push(m.item)); ['tow strap', 'A trailer hitch with a ball mount', 'A set of ratchet straps', 'A set of tow chains'].forEach(n => state.toolInventory.push(n)); at(p); await step('boat trip', () => takeTrip(b, null, ''), 1500000); },
-    bowser: async () => { const ex = await REG('A KX308 excavator'); if (arg.from) put(ex, arg.from); ex.fuel = 20; at(ex); await step('the fuel trailer to the excavator', () => fuelDepotRefuel(ex), 1500000); },
+    boat: async () => { const b = await REG('A rowboat'), t = await REG('A boat trailer'), p = await REG('A pickup truck'); stowBoatOnTrailer(b); renderVehicles3D(); void t; const pl = planTrip(b, null); (pl.missing || []).forEach(m => state.toolInventory.push(m.item)); ['tow strap', 'A trailer hitch with a ball mount', 'A set of ratchet straps', 'A set of tow chains'].forEach(n => state.toolInventory.push(n)); at(p); await step('boat trip', () => own(() => takeTrip(b, null, '')), 1500000); },
+    bowser: async () => { const ex = await REG('A KX308 excavator'); if (arg.from) put(ex, arg.from); ex.fuel = 20; at(ex); await step('the fuel trailer to the excavator', () => own(() => fuelDepotRefuel(ex)), 1500000); },
     hall: async () => { buildGarageHall3D(); for (const n of arg.vs) { const v = await REG(n), bay = garageHallBays().find(b => b.key === 'g2'); put(v, [bay.front.x + 14, bay.front.z + 6, 0]); at(v); await wait(500); await step(n + ' into the garage hall and out', () => busy(() => garageHallVisit(v, 'oil', bay, {})), 900000); await free(); put(v, arg.away); } },
   };
   if (arg.job) await J[arg.job]();

@@ -63,3 +63,12 @@ test('new spots for a shed, a cabin and a greenhouse: dry under them and where h
       out.push([Math.max(...at.map(waterDepthAt)), waterDepthAt(s), at.every(q => walkReaches(q))]); } return out;`);
   for (const [stand, mid, way] of r) { assert.ok(stand < 0 && mid < 0, `${stand} ${mid}`); assert.equal(way, true); }
 });
+test('a step over the edge of the ice turns along the shore and does not end the walk; a goal out on the ice does', () => {
+  const r = ask(`lakeFrozen = () => true; iceKnownSafeNow = () => false; const out = [];
+    for (const x of [-24.4, 6]) { let z = 7; while (z < 12 && waterDepthAt({ x, z }) < 0.118) z += 0.005; const p = { x, z }, goal = { x: x + 20, z: 2 };
+      let q = p, far = 0; for (let i = 0; i < 60; i++) { const n = iceShoreStep(q, 0.6, 0.8, 0.05, goal); if (!n) break; far = Math.max(far, Math.hypot(n.x - q.x, n.z - q.z)); q = n; if (waterDepthAt(q) >= 0.12) return ['on the ice']; }
+      out.push([far, waterDepthAt(q) < waterDepthAt(p), iceShoreStep(p, 0, 1, 0.05, { x, z: z + 4 })]); }
+    let n = 0; const g = { x: 1, z: 2 }, e = { x: -24.4, z: 8 }; while (n < 2000 && iceShoreStep(e, 0, 1, 0.05, g)) n++; out.push(n); return out;`);
+  assert.equal(r[2], 600);   // (in the end he stops: no walking up and down the shore for ever)
+  for (const [far, up, onIce] of r.slice(0, 2)) { assert.ok(far > 0.04 && far < 0.0501); assert.equal(up, true); assert.equal(onIce, null); }
+});

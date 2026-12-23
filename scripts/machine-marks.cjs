@@ -6,16 +6,17 @@ const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '.
 const { createGameContext, runInCtx } = require('../tests/harness'), THREE = require('../node_modules/three');
 const src = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const FN = { edm: 'wireEdmModel', mjfstation: 'mjfStationModel', mjf: 'mjfPrinterModel', binder: 'binderJetModel', dmls: 'dmlsPrinterModel', ebm: 'ebmPrinterModel',
-  beadblast: 'beadBlastModel', depowder: 'depowderStationModel', sls: 'slsPrinterModel', polyjet: 'polyjetPrinterModel', furnace: 'heatFurnaceModel' };
+  beadblast: 'beadBlastModel', depowder: 'depowderStationModel', sls: 'slsPrinterModel', polyjet: 'polyjetPrinterModel', furnace: 'heatFurnaceModel', haasvs1: "haasVsModel('haasvs1')", haasvs3: "haasVsModel('haasvs3')" };
+const make = key => FN[key].endsWith(')') ? FN[key] : FN[key] + '()';
 function machineContext() {
   const ctx = createGameContext(['js/signs.js', 'js/machinemodels.js'], { THREE });
   runInCtx(ctx, 'function perfEvery() {}');
   return ctx;
 }
-const sizes = () => Object.fromEntries([...src('js/workshopnorth.js').matchAll(/\['(\w+)', ([\d.]+), ([\d.]+), ([\d.]+)/g)].map(m => [m[1], { w: +m[2], d: +m[3], h: +m[4] }]));
+const sizes = () => ({ haasvs3: { w: 10.1875, d: 6.78125, h: 4.24375 }, ...Object.fromEntries([...src('js/workshopnorth.js').matchAll(/\['(\w+)', ([\d.]+), ([\d.]+), ([\d.]+)/g)].map(m => [m[1], { w: +m[2], d: +m[3], h: +m[4] }])) });   // (the VS-3 stands in its own bay: HAAS_VS)
 // the code model as northMachineModel stands it, but unturned on the origin
 function stand(ctx, key) {
-  const m = runInCtx(ctx, FN[key] + '()'), S = sizes()[key], b = new THREE.Box3().setFromObject(m), s = b.getSize(new THREE.Vector3());
+  const m = runInCtx(ctx, make(key)), S = sizes()[key], b = new THREE.Box3().setFromObject(m), s = b.getSize(new THREE.Vector3());
   m.scale.set(S.w * 1.6 / s.x, S.h * 1.6 / s.y, S.d * 1.6 / s.z); m.updateMatrixWorld(true);
   const c = new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3()); m.position.set(-c.x, 0, -c.z); m.updateMatrixWorld(true);
   return m;
@@ -26,7 +27,7 @@ function marksOf(m) {
     if (!o || !o.isObject3D) return; const p = o.getWorldPosition(new THREE.Vector3()), b = new THREE.Box3().setFromObject(o);
     out[k] = { at: [r(p.x), r(p.y), r(p.z)], box: b.isEmpty() ? null : [r(b.min.x), r(b.max.x), r(b.min.y), r(b.max.y), r(b.min.z), r(b.max.z)], mesh: Boolean(o.isMesh) };
   };
-  Object.entries(u).forEach(([k, v]) => one(k, v));
+  Object.entries(u).forEach(([k, v]) => (Array.isArray(v) ? v.forEach((o, i) => one(k + i, o)) : one(k, v)));
   if (u.doorGrip) { const g = u.doorLeaf.localToWorld(new THREE.Vector3(u.doorGrip.x, u.doorGrip.y, u.doorGrip.z)); out.grip = { at: [r(g.x), r(g.y), r(g.z)] }; }
   if (u.plate) { const g = (u.chamber || u.tray || m).localToWorld(new THREE.Vector3(u.plate.x || 0, u.plate.y || 0, u.plate.z || 0)); out.plate = { at: [r(g.x), r(g.y), r(g.z)] }; }
   out.scale = m.scale.toArray().map(v => +v.toFixed(4)); out.origin = m.position.toArray().map(r);

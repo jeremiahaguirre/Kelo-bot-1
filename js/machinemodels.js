@@ -1521,7 +1521,8 @@ function haasVsModel(key) {
       mmBox(chips, 1.2, 0.004, 0.5, coolMat, 0, 0.001, 0);
       chips.visible = false;
       // The work light (its glow found by its colour, js/cnc.js haasCut)
-      mmBox(g, w * 0.6, 0.05, 0.08, mmMat('lampGreen'), 0, h - 0.3, F - 0.5).material = (() => { const m = mmGlow('window'); m.emissive.setHex(0xf8fafc); m.emissiveIntensity = 1.0; return m; })();
+      const workLamp = mmBox(g, w * 0.6, 0.05, 0.08, mmMat('lampGreen'), 0, h - 0.3, F - 0.5);
+      workLamp.material = (() => { const m = mmGlow('window'); m.emissive.setHex(0xf8fafc); m.emissiveIntensity = 1.0; return m; })();
       // The side-mount tool changer (50 + 1 tools) at the left of the column: the carousel and its arm
       const atc = mmGroup(g, -colW / 2 - 0.9, 2.6, zb + 0.75);
       mmCyl(atc, 0.75, 0.16, 'grey', 0, 0, 0, { axis: 'z' });
@@ -1569,7 +1570,7 @@ function haasVsModel(key) {
       mmRBox(g, side - 0.2, 1.6, 0.6, 'lightGrey', w / 2 + side / 2 + 0.1, 0.9, zb + 0.6, { r: 0.02 });
       mmBox(g, 0.12, 0.9, 0.12, 'steel', w / 2 + side - 0.4, 0, zb + 0.6);
       const tower = mmLightTower(g, w / 2 - 0.3, h, F - 0.4);
-      return mmFinish(g, key, { doors, head, spindle, tool, table, vise, tower, carousel, atcArm, streams, chips, startBtn, rack, plate: { y: T + 0.12, z: workZ }, workZ, w: doorW + 0.6, d: 2 * F, headY });
+      return mmFinish(g, key, { doors, workLamp, head, spindle, tool, table, vise, tower, carousel, atcArm, streams, chips, startBtn, rack, plate: { y: T + 0.12, z: workZ }, workZ, w: doorW + 0.6, d: 2 * F, headY });
     }
 
 // --- Waldrich Coburg Taurus: a travelling-gantry mill. Two long rails, a bridge across them riding

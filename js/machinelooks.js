@@ -5,7 +5,7 @@
 // The file is in metres round the machine's spot on the floor, its meshes named <part>__<material>__<0|1 small>: a part of userData (a door, the
 // recoater...) or 'body'. Each is laid into its part's own space where the part rests, so a machine stretched to its size shows it unstretched.
 const ML_DIR = 'assets/models/workshop/machines/';
-const ML_KEYS = new Set(['dmls', 'sls', 'ebm', 'mjf', 'mjfstation', 'binder', 'polyjet', 'depowder', 'beadblast', 'furnace', 'edm']);
+const ML_KEYS = new Set(['dmls', 'sls', 'ebm', 'mjf', 'mjfstation', 'binder', 'polyjet', 'depowder', 'beadblast', 'furnace', 'edm', 'haasvs1', 'haasvs3']);
 const ML_TURNS = ['gauge'];      // (small parts that turn in place: they get a frame of their own that is not stretched)
 const ML_SEE = new Set(['dmls', 'sls', 'ebm', 'mjf', 'binder']);   // (a window onto a modelled chamber)
 const ML_FILES = {};             // key -> { scene, failed, promise }
@@ -13,8 +13,9 @@ const ML_WAITING = [];           // machines standing without their look: { m, k
 
 // --- The labels: one picture for all machines ------------------------------------------------------------------------------------------
 const ML_SIGNS = { laser: ['#facc15', 'burst'], hot: ['#facc15', 'heat'], hand: ['#facc15', 'hand'], volt: ['#facc15', 'bolt'], gas: ['#facc15', 'bottle'], magnet: ['#facc15', 'magnet'], mask: ['#1d4ed8', 'mask'], glove: ['#1d4ed8', 'glove'], plate: 0, dial: 0, strip: 0, text: 0 };
-const ML_NAMES = { m290: ['EOS M 290', '#e5e7eb'], p110: ['FORMIGA P 110', '#1f2937'], q10: ['Q10plus', '#e5e7eb'], mjf5200: ['Jet Fusion 5200', '#e5e7eb'], station: ['Processing Station', '#e5e7eb'], innov: ['InnoventX', '#1f2937'], j850: ['J850 Prime', '#1f2937'], argon: ['ARGON', '#f8fafc'], sift: ['Fuse Sift', '#e5e7eb'], bnp: ['BNP 220P', '#1f2937'], lh: ['LH 120/12', '#1f2937'], alc: ['ALC400G', '#1f2937'] };
-const ML_CELLS = {};
+const ML_NAMES = { m290: ['EOS M 290', '#e5e7eb'], p110: ['FORMIGA P 110', '#1f2937'], q10: ['Q10plus', '#e5e7eb'], mjf5200: ['Jet Fusion 5200', '#e5e7eb'], station: ['Processing Station', '#e5e7eb'], innov: ['InnoventX', '#1f2937'], j850: ['J850 Prime', '#1f2937'], argon: ['ARGON', '#f8fafc'], sift: ['Fuse Sift', '#e5e7eb'], bnp: ['BNP 220P', '#1f2937'], lh: ['LH 120/12', '#1f2937'], alc: ['ALC400G', '#1f2937'],
+  vs1: ['HAAS VS-1', '#e5e7eb'], vs3: ['HAAS VS-3', '#e5e7eb'], gm2: ['HAAS GM-2-5AX', '#e5e7eb'], pro48: ['PRO4896', '#e5e7eb'], pro60: ['PRO60120', '#e5e7eb'], altmill: ['AltMill 4x8', '#e5e7eb'], is510: ['IS 510', '#e5e7eb'], smart: ['SmartShop II', '#e5e7eb'] };
+const ML_CELLS = {}, ML_ROWS = 12;   // (8 cells across, 12 down)
 (function () { Object.keys(ML_SIGNS).forEach((k, i) => { ML_CELLS[k] = [i % 8, i >> 3, 1, 1]; }); Object.keys(ML_NAMES).forEach((k, i) => { ML_CELLS['name-' + k] = [(i % 2) * 4, 2 + (i >> 1), 4, 1]; }); })();
 let mlLabel = null;
 function mlDrawLabels(c, P) {
@@ -43,7 +44,7 @@ function mlDrawLabels(c, P) {
     }
 function mlLabelMat() {
       if (mlLabel) return mlLabel;
-      const cv = document.createElement('canvas'); cv.width = cv.height = 1024;
+      const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 128 * ML_ROWS;
       mlDrawLabels(cv.getContext('2d'), 128);
       const t = new THREE.CanvasTexture(cv);
       t.anisotropy = 8;
@@ -65,7 +66,7 @@ function mlSplit(name) { const [part, mat, fine] = String(name).split('__'); ret
 function mlMat(name) { return name === 'hmi' ? mmHmiMat() : name.startsWith('label:') ? mlLabelMat() : mmMat(name); }
 function mlParts(u) {
       const P = {};
-      Object.entries(u).forEach(([k, v]) => { if (v && v.isObject3D) P[k] = v; });
+      Object.entries(u).forEach(([k, v]) => { if (v && v.isObject3D) P[k] = v; else if (Array.isArray(v)) v.forEach((o, i) => { if (o && o.isObject3D) P[k + i] = o; }); });
       if (P.tower && P.tower.userData.lights) P.tower.userData.lights.forEach((l, i) => { P['tower' + i] = l; });
       return P;
     }
@@ -111,7 +112,7 @@ function mlApply(job, src) {
         let g = o.geometry.clone(); g.userData = {};
         if (mat.startsWith('label:')) {
           const q = ML_CELLS[mat.slice(6)] || ML_CELLS.text, uv = g.attributes.uv, a = 2 / 1024;
-          for (let i = 0; i < uv.count; i++) uv.setXY(i, q[0] / 8 + a + uv.getX(i) * (q[2] / 8 - 2 * a), 1 - (q[1] + q[3]) / 8 + a + (1 - uv.getY(i)) * (q[3] / 8 - 2 * a));
+          for (let i = 0; i < uv.count; i++) uv.setXY(i, q[0] / 8 + a + uv.getX(i) * (q[2] / 8 - 2 * a), 1 - (q[1] + q[3]) / ML_ROWS + a + (1 - uv.getY(i)) * (q[3] / ML_ROWS - 2 * a));
         } else if (mat !== 'hmi') {
           if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
           const s = mat !== 'glow' && mmMat(mat).userData.surfaceKey;

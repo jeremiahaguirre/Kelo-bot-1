@@ -60,9 +60,12 @@ Jeremiah 2026-12-23: "I want the same attention to detail you are giving the ski
 
 ## Next, in this order
 Coordinator (Jeremiah: faster, fewer tokens): report only READY, a blocker, a handoff or a sheet; repeat no measurement; long output into a file. NEVER merge trial/seventyninth b335b064 or anything holding it. tests/machine-attach.js: the copy of fix/vehicle-looks wins at the join.
-1. The rest of the light check above; the lamp under north floor 3's ducts.
-2. Frame time against trial 83, north floors 1 and 2, High and Low, both orders, limit 3 %: the shade and the lamps' shader touch everything, so town and LA too. Then full gates once: READY for the 13 and the three mills.
-3. Routers in the running game, one whole router job live (hands, sheet, dust shoe), night, Low; sheet 4 (before from trial/eightythird). Then the flaws below, worst first.
+Coordinator, 2026-12-23 (the VS-3 is approved by them and goes to Jeremiah). Merge trial/eightythird ba440679 first: welding is in it, js/weldlook.js has an arc light of its own, check it beside KELO_LAMP_GLINT.
+1. The shared light (js/lighting.js, js/realism.js). They want it as commits of its own; it is NOT: it lies in aad322d and later commits with other files (history is not rewritten; tell them, or take it out and put it back as one commit). Final setting, before and after at the same spot, clock and level: town at night, wet road, his house, Workshop floor 1, LA street, day and night. Nothing duller but the stars: lamp glints on wet asphalt and paint must still be seen. Frame time for it alone at most +1 %, High and Low, both orders. No new shader variants (not checked).
+2. Home, yard, quarry, LA indoors: light without a lamp; BUG-314 with it (a round glow on the NetNode's window panel at any hour, finds-2.jpg in .claude/handoffs/fix-play-check on fix/play-check); then machines at work, and Low; the lamp under north floor 3's ducts.
+3. A short list for Jeremiah, one line a machine: what was wrong, cured, or left and why. Lift2's post: find the cause (hide the lamps one by one; the script said the sun, 100 %).
+4. The three new routers in the running game, a job on each (hands, sheet, dust shoe), night, Low; then sheet 4 (before from trial/eightythird).
+5. Frame time of the mills' and all machines' shade, north floors 1 and 2 against the trial, both orders, limit 3 %; full gates once: READY for the 13 and the three mills. Then the flaws below, worst first.
 Speed: `node scripts/perf-same.cjs <A> <B> high|fast north 240 3`, both orders, nothing beside it. Before READY: full gates once.
 
 ## Not verified

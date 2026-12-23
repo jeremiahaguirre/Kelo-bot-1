@@ -21,7 +21,10 @@ const TRAILER_KINDS = [
   { key: 'boat trailer', re: /\b(boat|canoe|kayak)\b.*\btrailer\b|\btrailer\b.*\b(boat|canoe|kayak)\b/i, carries: 'boat',
     ask: 'A boat trailer', label: 'boat trailer', deckLen: 5.0, width: 1.9, deckY: 0.62 },
   { key: 'lowboy', re: /low-?boy|low-?bed|low ?loader|equipment trailer|float trailer/i, carries: 'excavator',
-    ask: 'A lowboy trailer for hauling the excavator', label: 'lowboy trailer', deckLen: 7.6, width: 2.6, deckY: 0.55 }
+    ask: 'A lowboy trailer for hauling the excavator', label: 'lowboy trailer', deckLen: 7.6, width: 2.6, deckY: 0.55 },
+  // (his airplane with its wings off: js/planetrailer.js)
+  { key: 'aircraft trailer', re: /\b(air ?planes?|aircraft|ultralights?|planes?)\b.*\btrailer\b|\btrailer\b.*\b(air ?planes?|aircraft|ultralights?|planes?)\b/i, carries: 'airplane',
+    ask: 'An aircraft trailer with a winch and wing racks', label: 'aircraft trailer', deckLen: 11.2, width: 4.08, deckY: 1.024 }
 ];
 const PICKUP_RE = /\bpick-?up\b/i;
 const TRIP_TYPE_TRAILER = { kind: 'trailer', mode: 'tow', speed: 0, scale: 2.6, seatY: 0.4 };
@@ -421,6 +424,7 @@ function pickupTruckModel() {
 
 function trailerModel(lower) {
       const tk = trailerKindOf(lower) || TRAILER_KINDS[0];
+      if (tk.key === 'aircraft trailer' && typeof planeTrailerModel === 'function') return planeTrailerModel();
       const steel = tk.key === 'lowboy' ? 0xf59e0b : 0x475569, dark = 0x1f2937, wood = 0x8a5a2b;
       const L = tk.deckLen, W = tk.width, y = tk.deckY;
       const b = group();

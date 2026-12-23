@@ -155,6 +155,7 @@ Original work made for Kelo-1 in Blender 4.0 from the scripts in `tools/blender/
 
 | File | Used for |
 |---|---|
+| `vehicles/planetrailer.glb` | the trailer his airplane travels on (js/planetrailer.js) |
 | `vehicles/pickup.glb` | Kelo-1's pickup truck |
 | `vehicles/tractor.glb` | row-crop farm tractor |
 | `vehicles/tractor4wd.glb` | 4WD articulated farm tractor |

@@ -7,7 +7,7 @@
 // the hub stays exactly where it was (heights, driving and collisions are unchanged).
 const VEHICLE_SURFACES = [
   [/^tyre/, 'rubber'], [/^(belt|track_rubber|bedliner|grip_black|oar_grip|rubber)$/, 'rubber'], [/^(seat_cloth|seat_web)$/, 'canvas'], [/^(seat|seat_passenger|saddle|armpad|seat_pad)$/, 'vinyl'], [/^leather_rim$/, 'leather'],
-  [/^tarp$/, 'canvas'], [/^(fabric_\w+|load_tape)$/, 'nylon'], [/^cable$/, 'steel'], [/^(floor_slats|floorboards|gunwale_wood|thwart|oar_wood|paddle_wood)$/, 'oak'],
+  [/^wicker\w*$/, 'wicker'], [/^tarp$/, 'canvas'], [/^(fabric_\w+|load_tape)$/, 'nylon'], [/^cable$/, 'steel'], [/^(floor_slats|floorboards|gunwale_wood|thwart|oar_wood|paddle_wood)$/, 'oak'],
   [/^(alu|rim|hub)$/, 'aluminium'], [/^(steel|exhaust_steel|track|wear_steel|auger_steel|drum_steel|oarlock_steel|chain|screen_mesh|deck_tread)$/, 'steel'], [/^(iron|cast_iron|chassis_dark|frame_dark)$/, 'castiron'],
   [/^(paint_\w+|frame_teal|hull_\w+|stripe\w*|rim_cream|rim_grey|rim_yellow|chute_grey|drum_white|drum_stripe|anthracite|water_tank|console_grey|knob_\w+|lever_\w+|plate|hazard_black|shock_yellow)$/, 'paint'], [/^(black|trim_black|door_trim|boot|dark|button|interior|gunwale_vinyl|coaming|deck_orange|floor|paddle_blade|paddle_shaft)$/, 'plastic']
 ];
@@ -22,6 +22,8 @@ const TYRE_GIVE = { air: 0.05, bike: 0.018, solid: 0.012 };
 const _vsP = new THREE.Vector3(), _vsQ = new THREE.Quaternion(), _vsS = new THREE.Vector3();
 function vehicleSurfaceFile(root, file) {
       root.updateMatrixWorld(true); let seed = 0;
+      // (the files keep their normals as signed bytes, tools/blender/vehicles/look.py pack: floats again, as every other model's)
+      root.traverse(o => { const n = o.isMesh && o.geometry.attributes.normal; if (!n || n.array instanceof Float32Array) return; const f = new Float32Array(n.count * 3); for (let i = 0; i < n.count; i++) { const x = n.getX(i), y = n.getY(i), z = n.getZ(i), l = Math.hypot(x, y, z) || 1; f[i * 3] = x / l; f[i * 3 + 1] = y / l; f[i * 3 + 2] = z / l; } o.geometry.setAttribute('normal', new THREE.BufferAttribute(f, 3)); });
       root.traverse(o => {
         const m = o.isMesh && !Array.isArray(o.material) && o.material; if (!m || !m.isMeshStandardMaterial || m.map || m.normalMap || m.transparent) return;
         const key = vehicleSurfaceOf(m.name); if (!key || !SURFACES[key]) return;

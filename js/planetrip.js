@@ -100,6 +100,11 @@ function planeWingHang(wing, parent, p, q, scale, fold) {
       if ((wing.userData.fold || 0) !== fold) ultralightFoldStruts(wing, fold);
     }
 const planeNil = typeof THREE !== 'undefined' ? { p: new THREE.Vector3(), q: new THREE.Quaternion() } : null;
+// The map of what is drawn (js/vehiclesolid.js) looks again there: a wing back on the airplane or in the racks was on it as a loose thing for minutes
+function planeMapAgain(w) {
+      if (typeof vsMap === 'undefined') return; const b = new THREE.Box3().setFromObject(w), at = q => Math.floor(q / VS_TILE);
+      for (let i = at(b.min.x); i <= at(b.max.x); i++) for (let j = at(b.min.z); j <= at(b.max.z); j++) { const T = vsMap.tiles.get(vsKey(i, j)); if (T) { T.at = -1e9; vsMap.ask.unshift([i, j, false]); } }
+    }
 function planeTripDress() {
       const v = planeTripV(), root = planeRoot(v); if (!root) return;
       planeHoses(root); planeHoseFold(root);
@@ -113,7 +118,7 @@ function planeTripDress() {
           const tr = trailerFor('airplane'), m = tr && vehicleMeshes[tr.id]; if (!m || !m.userData.mini) continue;
           const P = planeWingOnTrailer(n); planeWingHang(w, m.userData.mini, P.p.multiplyScalar(1.6), P.q, 1.6, 1);
         } else { const P = planeWingOnStand(at.slice(6), n); planeWingHang(w, scene, P.p, P.q, 1.6, 1); }
-        w.userData.hung = key; if (v) delete vsShapes[v.id];
+        w.userData.hung = key; if (v) delete vsShapes[v.id]; planeMapAgain(w);
       }
     }
 if (typeof updateVehicles === 'function') {
@@ -126,7 +131,7 @@ const PLANE_SLING = 2.6;   // units from the hook to the middle of the wing
 const PLANE_BANDS = [[0.84, 1.655], [0.35, 1.545], [-0.30, 1.545], [-0.90, 1.585]];   // round it: over the leading edge, along the underside, up behind the flaperon
 function planeSlingsDraw(wing, on = 1) {   // (on: 0 they hang from the hook, gathered up; 1 round the wing)
       if (!planeCrane.slings) {
-        const g = planeCrane.slings = new THREE.Group(); g.name = 'wing slings';
+        const g = planeCrane.slings = new THREE.Group(); g.name = 'wing slings'; g.userData.vsVehicle = true;   // (cloth on the hook, nothing a vehicle runs into: not on the map of what stands there)
         for (let i = 0; i < 10; i++) { const r = mesh(new THREE.BoxGeometry(0.075, 1, 0.012), 0x1f6fb2, { roughness: 0.9 }); g.add(r); }
         scene.add(g);
       }

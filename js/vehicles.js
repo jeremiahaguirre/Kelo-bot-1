@@ -1130,11 +1130,41 @@ function boardingSpot(v) {
       // the driver's side, unless that is inside a building: then the other side (the e-scooter's dock stands
       // against the cafe; its door side, 1.9 u into the building, counted as reached at the building's door 6.8 u
       // away, and he was put on the deck from there)
-      const door = side(seat.z - 1.9);
+      // (the airplane's struts and wires reach down on both sides: beside them, not in them)
+      const own = m && typeof vehicleKindKey === 'function' && vehicleKindKey(v.name) === 'plane' ? [-1, 1].map(s => boardingSpotOwn(m, seat, s)) : null;
+      const at = q => ({ x: v.x + Math.cos(a) * q.x + Math.sin(a) * q.z, z: v.z - Math.sin(a) * q.x + Math.cos(a) * q.z });
+      const door = own && own[0] ? at(own[0]) : side(seat.z - 1.9);
       if (!boardingSpotInside(door)) return door;
-      const other = side(seat.z + 1.9);
+      const other = own && own[1] ? at(own[1]) : side(seat.z + 1.9);
       if (!boardingSpotInside(other)) return other;
       return boardingSpotOpen(v, door);
+    }
+// The nearest place to the one 1.9 u beside the seat (s: -1 or 1, its side) where his body is clear of what is drawn of the vehicle itself, in
+// the vehicle's own frame; worked out once for its model. He got out of the airplane and stood in its wing's struts, 12 cm deep
+const _boardOwn = new WeakMap();
+function boardingSpotOwn(m, seat, s) {
+      let K = _boardOwn.get(m), n = 0; m.traverse(o => { if (o.isMesh) n++; });
+      if (!K || K.n !== n) { K = { n }; _boardOwn.set(m, K); }
+      if (K[s] !== undefined || typeof solidNearest !== 'function') return K[s] || null;
+      m.updateMatrixWorld(true);
+      const inv = new THREE.Matrix4().copy(m.matrixWorld).invert(), M = new THREE.Matrix4(), P = new THREE.Vector3(), tris = [], y0 = SOLID.FOOT, y1 = SOLID.TOP;
+      m.traverse(o => {
+        const g = o.isMesh && o.visible && !o.isInstancedMesh && o.geometry, pos = g && g.attributes.position;
+        if (!pos) return;
+        M.multiplyMatrices(inv, o.matrixWorld);
+        for (let i = 0, c = g.index ? g.index.count : pos.count; i + 2 < c; i += 3) {
+          const t = []; for (let j = 0; j < 3; j++) { P.fromBufferAttribute(pos, g.index ? g.index.getX(i + j) : i + j).applyMatrix4(M); t.push(P.x, P.y, P.z); }
+          if (Math.max(t[1], t[4], t[7]) > y0 && Math.min(t[1], t[4], t[7]) < y1) tris.push(t);
+        }
+      });
+      const R = SOLID.R + 0.08, free = (x, z) => tris.every(t => { if (Math.min(t[0], t[3], t[6]) > x + R || Math.max(t[0], t[3], t[6]) < x - R || Math.min(t[2], t[5], t[8]) > z + R || Math.max(t[2], t[5], t[8]) < z - R) return true; const q = solidNearest(t, x, z, y0, y1); return !q || q.d >= R; });
+      const c = { x: seat.x, z: seat.z + s * 1.9 }; let best = null;
+      for (let r = 0; r <= 2.4 && !best; r += 0.1) for (let k = 0; k < (r ? 32 : 1) && !best; k++) {
+        const q = { x: c.x + Math.cos(k * Math.PI / 16) * r, z: c.z + Math.sin(k * Math.PI / 16) * r };
+        if ((q.z - seat.z) * s > 0.6 && Math.hypot(q.x, q.z) < KELO_MOUNT_REACH - 0.2 && free(q.x, q.z)) best = q;
+      }
+      K[s] = best;
+      return best;
     }
 // Is that place in the forklift's own body, or nearer to it than he is thick? (its charger stands so near that the only spot
 // clear of everything else was inside the truck)
@@ -1961,7 +1991,9 @@ async function travelTo(target, label) {
       const kinds = dist > 14 ? ['scooter', 'air', 'bike', ...(typeof inSnow === 'function' && inSnow(target) ? ['snowmobile'] : [])] : [];
       let ride = null;
       // its terrain all the way (js/trips.js)
-      for (const v of kinds.flatMap(k => state.vehicles.filter(o => o.kind === k))) if (usable(v) && (typeof canDriveWay !== 'function' || await canDriveWay(v, target))) { ride = v; break; }
+      // (no aircraft that stands further off than where he is going: he walked 110 u to the helicopter to throw an umbrella away 47 u from him)
+      const near = v => v.kind !== 'air' || Math.hypot(v.x - state.botPos.x, v.z - state.botPos.z) < dist * 0.7;
+      for (const v of kinds.flatMap(k => state.vehicles.filter(o => o.kind === k))) if (near(v) && usable(v) && (typeof canDriveWay !== 'function' || await canDriveWay(v, target))) { ride = v; break; }
       // (one he could not get to: he walks instead)
       if (ride && (await driveVehicle(ride, target, label)) !== false) {
         state.targetPos = { x: state.botPos.x, z: state.botPos.z };

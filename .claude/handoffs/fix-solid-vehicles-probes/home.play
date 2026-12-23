@@ -1,0 +1,4 @@
+// from places all over: is it brought home, by the real drive
+for (const [n, places] of arg.homes) { const v = await REG(n); await free(); const bay = homeBayFor(v);
+  for (const p of places) { put(v, [p[0], p[1], p[2] || 0]); v.fuel = 100; at(v); await wait(600);
+    await step(`${n} home from ${p[0]}, ${p[1]}`, async () => { const old = canDriveThere(v, bay), t0 = __clock.now; const ok = await own(() => returnVehicleHome(v)); return `${ok} ${Math.hypot(v.x - bay.x, v.z - bay.z).toFixed(1)} u off its bay (straight line said ${old}) snow ${snowLies(p[0] ? { x: p[0], z: p[1] } : bay)}`; }, 300000); await free(); if (Math.hypot(v.x - bay.x, v.z - bay.z) > 2.5) put(v, [bay.x, bay.z, bay.rotY]); } }

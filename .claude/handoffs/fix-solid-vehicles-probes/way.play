@@ -1,0 +1,13 @@
+const places = [[-20,6],[10,6],[30,-4],[24.2,-4.6],[60,-20],[40,-24],[72,-100],[20,-140],[72,-140],[40,-106],[104,-110],[-40,-24],[-60,-40],[-30,-60],[0,-30],[90,-60],[-98,-124],[-150,-100],[150,-60],[34,12],[60,-34],[20,-30]];
+const names = ['A dump truck','A pickup truck','A concrete mixer truck','A crawler bulldozer with a six-way blade','A motor grader with a 14 ft moldboard','A heavy wrecker tow truck','A 180 hp row-crop tractor with 3-point hitch and PTO','A KX308 excavator','A mountain bike'];
+for (const n of names) { const v = await REG(n); await wait(300); const bay = homeBayFor(v); await free();
+  await step(n, async () => { const out = []; const was = { ...v }, bp = { ...state.botPos }, br = state.botRotY;
+    for (const [x, z] of places) {
+      Object.assign(v, { x, z }); vehicleMeshes[v.id].position.set(x, getIslandGroundHeight(x, z), z); vehicleMeshes[v.id].updateMatrixWorld(true);
+      const t1 = __clock.real(); const old = canDriveThere(v, bay); const oms = __clock.real() - t1;
+      state.riding = v.id; state.ridingMode = 'land'; state.botPos = { x, z }; const n0 = drvLog ? drvLog.length : 0; drvState.blockedFor = null; currentPathPartial = false; const t0 = __clock.real(); let way = null, e0 = '';
+      try { way = findPath({ x, z }, { x: bay.x, z: bay.z }); } catch (e) { e0 = String(e && e.message || e); }
+      const ms = __clock.real() - t0; const part = currentPathPartial; state.riding = null; const l = way && way[way.length - 1]; const end = l ? Math.hypot(l.x - bay.x, l.z - bay.z) : -1; const snow = way ? way.filter(q => snowLies(q)).length : 0;
+      out.push(`${x},${z} ${old ? 'Y' : 'n'}${oms.toFixed(0)} way ${e0 || (part ? 'PARTIAL' : l ? (end < 3 ? 'yes' : 'ends ' + end.toFixed(0) + ' off') : 'none')} ${way ? way.length : 0}p snow${snow} ${ms.toFixed(0)}ms`); await wait(33); }
+    Object.assign(v, { x: was.x, z: was.z }); state.botPos = bp; state.botRotY = br; drvState.turnSpot = null; renderVehicles3D(); return `bay ${bay.x.toFixed(1)},${bay.z.toFixed(1)}\n ` + out.join('\n '); }, 100000);
+  await wait(500); }

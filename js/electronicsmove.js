@@ -84,3 +84,26 @@ function lineNewGame() { workshopState().line = {}; }
 // The machines a job waits for
 const LINE_JOBS = { pcbline: LINE_ORDER, pcbmill: ['pcbmill'], laser: ['laser'] };
 function lineMissingFor(job) { return (LINE_JOBS[job] || []).filter(k => !linePlaced(k)); }
+
+// A machine that is not in yet is not there: not built on floor 2, nothing to walk round, not in the shop visit. (Without a
+// record, so in every game up to now, both of these answer as they always did.)
+if (typeof workshopMachinesOn === 'function') {
+  const baseMachinesOnLine = workshopMachinesOn;
+  workshopMachinesOn = function (floor) {
+    const list = baseMachinesOnLine(floor);
+    return floor === 2 && lineRecord() ? list.filter(d => linePlaced(d.key)) : list;
+  };
+}
+// And a job that needs it waits for it
+if (typeof machineReady === 'function') {
+  const baseMachineReadyLine = machineReady;
+  machineReady = function (key, job = {}, opts = {}) {
+    const missing = lineRecord() ? lineMissingFor(key) : [];
+    if (!missing.length) return baseMachineReadyLine(key, job, opts);
+    if (!opts.quiet) {
+      state.speechBubble = `The ${WORKSHOP_MACHINES[missing[0]].name} isn't in its place on floor 2 yet. That job waits.`;
+      renderAllUI();
+    }
+    return false;
+  };
+}

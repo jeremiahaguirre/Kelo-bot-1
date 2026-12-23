@@ -89,4 +89,23 @@ describe('The board line comes in', () => {
     assert.equal(run('lineNext()'), 'paste');
     run('delete state.workshop.line;');
   });
+
+  it('a machine that is not in is not on floor 2 and its jobs wait; without a record nothing is any different', () => {
+    run(`state.workshop = { known: {}, made: [], jobs: 0 };`);
+    const on = () => J(`LINE_ORDER.filter(k => workshopMachinesOn(2).some(d => d.key === k))`), all = J('LINE_ORDER'), n = J('workshopMachinesOn(2).length');
+    assert.deepEqual(on(), all);
+    run(`machineKnown = () => true; missingSupplies = () => [];`);
+    assert.equal(run(`machineReady('laser', {}, { quiet: true })`), true);
+    run('lineNewGame();');
+    assert.deepEqual(on(), []);
+    assert.equal(J('workshopMachinesOn(2).length'), n - all.length, 'the benches stay');
+    assert.equal(run(`machineReady('laser', {}, { quiet: true })`), false);
+    assert.equal(run(`machineReady('fdm', {}, { quiet: true })`), true, 'the other machines do not wait');
+    run(`lineAdvance('laser', 'placed');`);
+    assert.deepEqual(on(), ['laser']);
+    assert.equal(run(`machineReady('laser', {}, { quiet: true })`), true);
+    assert.equal(run(`machineReady('pcbline', {}, { quiet: true })`), false);
+    run('delete state.workshop.line;');
+    assert.deepEqual(on(), all);
+  });
 });

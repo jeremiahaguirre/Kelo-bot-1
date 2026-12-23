@@ -32,6 +32,7 @@ const SHADER_WARM = {
   TEXTURE_MS: 3,           // spent a frame on sending pictures to the graphics card before they are drawn (at least one)
   START_MS: 40,            // the same before the first picture, in slices so the page stays alive (12 left it waiting: the queue was done 2 s before)
   MODELS_MS: 3500,         // the first picture waits this long at most, from when the world stands, for the models on their way
+  HIDDEN_MS: 250,          // between two frames of the hidden world
   KEEP_MS: 60000,          // a new shader is kept at least this long
   REWALK_MS: 500           // a finished walk starts again after this long
 };
@@ -483,7 +484,14 @@ function shaderWarmLink(ms) {
 // Before the first picture (js/scene.js initDiorama3D). The first frames only run the game: they switch the lamps on for
 // the hour and finish the buildings, and a shader depends on both. Then every material is prepared as the first picture
 // will draw it (the steady light count, the post chain's target), the shaders are taken up in slices, and it is drawn.
-const shaderWarmFirst = { hold: false, frames: 0, last: 0, t0: 0, sync: null };
+const shaderWarmFirst = { hold: false, frames: 0, last: 0, t0: 0, sync: null, ran: -1e9 };
+// A frame nobody sees: while the world is still hidden four a second are enough for the lamps and the buildings to settle (40 to 70 ran,
+// 10 to 15 ms each, half a second and more of every start)
+function shaderWarmSkipFrame() {
+      const F = shaderWarmFirst, now = performance.now();
+      if (!F.hold || now - F.ran >= SHADER_WARM.HIDDEN_MS) { F.ran = now; return false; }
+      return true;
+    }
 function shaderWarmHold() {
       if (window.KELO_SHADER_WARM_OFF || typeof renderer.compileAsync !== 'function') return shaderWarmRelease();
       Object.assign(shaderWarmFirst, { hold: true, frames: 0, last: 0, t0: performance.now() });
@@ -541,7 +549,7 @@ function shaderWarmHoldFrame(now) {
       if (F.frames < 0) return;
       // (the pictures that are there go to the graphics card meanwhile)
       try { if (shaderWarmCaughtUp()) { shaderWarmLookAt(true); shaderWarmSend(SHADER_WARM.START_MS); } } catch (e) { /* sent when they are first drawn, as before */ }
-      F.frames = now - F.last < 80 ? F.frames + 1 : 0;
+      F.frames = now - F.last < SHADER_WARM.HIDDEN_MS + 80 ? F.frames + 1 : 0;
       F.last = now;
       if (F.frames < 3 && now - F.t0 < 1500) return;
       F.frames = -1;
@@ -594,7 +602,14 @@ async function shaderWarmStart() {
       const inSlices = one => new Promise(done => { const slice = () => (one() ? done() : setTimeout(slice, 0)); slice(); }), over = () => !shaderWarmFirst.hold;
       // (the models asked for by now come in first: the house changed before his eyes. A slow line is not waited for longer than this)
       const F = shaderWarmFirst, coming = () => [typeof buildingModelQueue !== 'undefined' ? buildingModelQueue.length + buildingModelLoading : 0, typeof realModelQueue !== 'undefined' ? realModelQueue.length + realModelLoading : 0].some(Boolean);
-      await inSlices(() => over() || !coming() || performance.now() - F.t0 > SHADER_WARM.MODELS_MS);
+      let looked = 0;
+      await inSlices(() => {
+        const now = performance.now();
+        if (over() || !coming() || now - F.t0 > SHADER_WARM.MODELS_MS) return true;
+        // (the pictures that are there go meanwhile)
+        try { if (shaderWarmCaughtUp()) { if (now - looked > 150) { looked = now; shaderWarmLookAt(true); } shaderWarmSend(SHADER_WARM.START_MS / 2); } } catch (e) { /* sent when they are first drawn, as before */ }
+        return false;
+      });
       try { shaderWarmRest(); } catch (e) { /* made on the first draw, as before */ }
       await inSlices(() => over() || shaderWarmLink(SHADER_WARM.START_MS));
       try { shaderWarmLookAt(); } catch (e) { /* sent when they are first drawn, as before */ }

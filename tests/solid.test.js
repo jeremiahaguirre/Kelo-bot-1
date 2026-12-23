@@ -72,6 +72,15 @@ test('his bed: beside it is there, an open spot is not reached from afar', () =>
   assert.ok(near < r - 0.5, 'not an arm early while he still gets nearer: ' + near); assert.ok(r > 0.9 && r < 1.8, String(r));
   assert.strictEqual(w.ctx.solidArrival({ x: 0, z: 1 }), 0);
 });
+test('on a trip he gets onto the seat he sits down on (BUG-259), and is held off it when he only stands and works', () => {
+  for (const [act, on] of [['sit', true], ['eat', true], ['sitGround', true], ['inspect', false]]) {
+    const w = world('var keloClip = { req: null };'); w.add(0.5, 0.9, 0.5, 0, 0.8); w.look(); w.put(0, 0);
+    Object.assign(w.ctx.indoorTrip, { active: true, pos: { x: 0, y: 0, z: 0 }, pose: () => {}, path: null, seated: false });
+    w.ctx.keloClip.req = act; w.ctx.indoorTrip.pos.z = 0.8;
+    const p = w.put(0, 0.8);
+    assert.strictEqual(Math.abs(p.z - 0.8) < 1e-6, on, `${act}: at ${p.z}`);
+  }
+});
 test('indoors his way goes round a drawn thing nobody listed', async () => {
   const w = world(); w.add(3, 1.5, 0.6, 0, 0); w.look(); w.ctx.solid.frames = 1000; const site = hall(w);
   await walk(w, 1);
@@ -108,7 +117,8 @@ test('his scooter left in the line of a walk: a step aside and past it', async (
 // one: does it have to? Walk him there (state.targetPos, tripWalk) instead. If it must, add it here with its reason.
 // (scene.js: 2 of its 10 are the step along the shore at the edge of the ice, iceShoreStep, as long as a step of his)
 // (liftsolid.js: lsCartFrame, right after that check, takes a step of his back when what he pushes would go into something)
-const WRITERS = { 'assembly.js': 2, 'basements.js': 3, 'benchtools.js': 1, 'blasting.js': 1, 'farm.js': 2, 'farmland.js': 1, 'forklift.js': 3, 'garage.js': 1, 'garagehall.js': 2, 'grading.js': 1, 'interiors.js': 2, 'latrip.js': 3, 'liftsolid.js': 2, 'lowloader.js': 2, 'motion.js': 2, 'projects.js': 1, 'scene.js': 10, 'shopmaker.js': 1, 'sitemigrate.js': 1, 'town.js': 2, 'trips.js': 1, 'vehicles.js': 5, 'welding.js': 3, 'workshopbuilding.js': 5, 'workshopnorth.js': 7 };
+// (escooter.js: a step of 30 cm at its dock, to where the bar and the cable are within his reach, scooterStepTo)
+const WRITERS = { 'assembly.js': 2, 'basements.js': 3, 'benchtools.js': 1, 'blasting.js': 1, 'escooter.js': 2, 'farm.js': 2, 'farmland.js': 1, 'forklift.js': 3, 'garage.js': 1, 'garagehall.js': 2, 'grading.js': 1, 'interiors.js': 2, 'latrip.js': 3, 'liftsolid.js': 2, 'lowloader.js': 2, 'motion.js': 2, 'projects.js': 1, 'scene.js': 10, 'shopmaker.js': 1, 'sitemigrate.js': 1, 'town.js': 2, 'trips.js': 1, 'vehicles.js': 5, 'welding.js': 3, 'workshopbuilding.js': 5, 'workshopnorth.js': 7 };
 test('no new file moves him by itself', () => {
   const now = {};
   for (const f of fs.readdirSync(path.join(__dirname, '..', 'js')).filter(n => n.endsWith('.js') && n !== 'solid.js')) { const n = (JS(f).match(/state\.botPos(\.[xz])? [-+]?= /g) || []).length; if (n) now[f] = n; }
@@ -150,4 +160,12 @@ test('what stops him outdoors is known to his planner at once, however lately it
   assert.strictEqual(list(), 0, 'moved a second ago: not yet in the list');
   for (let i = 0; i < 40; i++) w.put(0, w.ctx.state.botPos.z + 0.05); assert.ok(w.ctx.state.botPos.z < 1.0);
   assert.ok(list() > 4);
+});
+test('a door that stands open across his way is known to his planner while it holds him, and forgotten after; one that moves is not', () => {
+  const w = world(), leaf = w.add(3, 2, 0.1, 0, 1.4); leaf.userData.solidDoor = true; w.look(); w.put(0, 0); w.ctx.solid.frames += 100;
+  const list = () => { for (let i = 0; i < 300; i++) w.ctx.solidYardFrame(); return w.ctx.worldObstacles.filter(o => o.drawn && o.z < 3).length; };
+  const press = n => { for (let i = 0; i < n; i++) w.put(0, w.ctx.state.botPos.z + 0.05); };
+  assert.strictEqual(list(), 0); press(25); assert.strictEqual(list(), 0, 'touched only now');
+  press(60); assert.ok(list() > 4, 'it holds him');
+  w.tick(7000); w.put(0, 0); assert.strictEqual(list(), 0, 'forgotten');
 });

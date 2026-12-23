@@ -75,7 +75,8 @@ const play = async ({ step, arg, wait, free, own }) => {
   }
   if (/^rig/.test(arg.job)) {
     // the farm on the east site, fenced, its buildings up; the livestock hauler comes with two heifers
-    const F = farmState(); F.site = Object.assign({}, FARM_SITE_CANDIDATES.find(c => c.id === arg.site)); F.land = { cleared: 1, graded: 1, drained: 1, fenced: 1, lane: 1, stones: 1 };
+    const F = farmState(); { F.site = null; const c = FARM_SITE_CANDIDATES.find(c => c.id === arg.site); F.site = Object.assign({}, c, { y: farmSurveySite(c).y }); }   // (at the level his own survey gives it: without one it lay at 0.3, under a hillside)
+    F.land = { cleared: 1, graded: 1, drained: 1, fenced: 1, lane: 1, stones: 1 };
     for (const k of Object.keys(F.buildings)) F.buildings[k] = { stage: 'done', prog: 1 };
     farmBuildLand3D(); try { farmRenderBuildings(); } catch (e) {} farm2Ensure3D(); farmHaulEnsure3D();
     const g = farmGatePoint(), v = await REG(arg.fleet[0]), W = farmWorld(arg.at[0], arg.at[1]), here = () => { state.botPos = { x: W.x - 9, z: W.z + 7 }; state.targetPos = { ...state.botPos }; };

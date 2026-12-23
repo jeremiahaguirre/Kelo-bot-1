@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 07:30 UTC: trial/eightythird dbf6873a: joined after a590fdfd: dd99ad9 (a new sign sends only its own piece of the sheet, 41 to 5 ms) and 36bc918 (BUG-289, the e-scooter was held at the Workshop's corner in 6 of 10 different rides, now none in 10 out and 10 home; the root of the farm hauler's crash, BUG-291; 54 long trips: 44 finish, none lost). Full gates again on the last join.
+
 - 2026-12-23 07:27 UTC: full gates on trial/eightythird a590fdfd: 3543/3543 tests, both builds (81.2 and 61.5 MB), smoke 161 models, 0 page errors, an old save loads. Still to join before the update: the welding, the farm (field work), BUG-292, 293, 297.
 
 - 2026-12-23 07:25 UTC: Machine looks #4 done, #5 runs (fix/machine-looks a1763ec; READY stays 80c36e1): first the last glare on the VS-3, then a light check over every machine (scripts/light-check.cjs, "Check all machines"), then the routers.

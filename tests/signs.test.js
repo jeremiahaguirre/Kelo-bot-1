@@ -34,7 +34,7 @@ describe('signs (BUG-235)', () => {
   const up = list.filter(q => !q.floor), names = l => JSON.stringify(l.slice(0, 40).map(q => [q.text, q.covered, +(q.close || 0).toFixed(4), q.carried, +(q.off || 0).toFixed(3), q.loose, q.by]));
   it('they are all there: the section names, the doors, the machines, the floors', () => {
     assert.ok(list.length > 90, 'signs ' + list.length);
-    for (const t of ['WELDING  •  PLASMA CUTTING', 'WORK BENCH', '3D PRINTING', 'ELECTRONICS', 'HIGH BAY  •  TAURUS', 'CNC MACHINING', 'HANGAR & ASSEMBLY', "KELO-1'S WORKSHOP", 'ASSEMBLY BAY']) assert.ok(list.some(q => q.text === t), t);
+    for (const t of ['WELDING  •  PLASMA CUTTING', 'WORK BENCH', '3D PRINTING', 'ELECTRONICS', 'HIGH BAY', 'CNC MACHINING', 'HANGAR & ASSEMBLY', "KELO-1'S WORKSHOP", 'ASSEMBLY BAY']) assert.ok(list.some(q => q.text === t), t);
     assert.deepEqual(list.filter(q => !q.placed), []);
   });
   it('each one is carried: its board, arms or rods end on a wall, a beam, a ceiling or the sign over it (within 1 cm)', () => {

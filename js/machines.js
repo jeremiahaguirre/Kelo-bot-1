@@ -92,7 +92,7 @@ const WORKSHOP_SUPPLIES = {
 // What each kind of thing is for (js/itemuse.js): the most specific rules go first
 if (typeof ITEM_KINDS !== 'undefined') {
   const rules = [
-    { kind: 'made part', label: 'a part he made in his Workshop, for builds and repairs', re: /\b(FDM|SLA|DLP|MSLA|SLS|DMLS|MJF|PolyJet|binder-jetted|DED|EBM|LOM)-(printed|built)\b|\b(Haas|Taurus|Avid|AltMill|ShopSaber|Laguna|PCB|plasma|wire-EDM)-(machined|routed|milled|cut)\b/i, uses: ['build', 'fix', 'display'], per: 1, unit: 'build' },
+    { kind: 'made part', label: 'a part he made in his Workshop, for builds and repairs', re: /\b(FDM|SLA|DLP|MSLA|SLS|DMLS|MJF|PolyJet|binder-jetted|DED|EBM|LOM)-(printed|built)\b|\b(Haas|Taurus|gantry|Avid|AltMill|ShopSaber|Laguna|PCB|plasma|wire-EDM)-(machined|routed|milled|cut)\b/i, uses: ['build', 'fix', 'display'], per: 1, unit: 'build' },
     { kind: 'homemade gadget', label: 'a gadget he built in his Workshop', re: /homemade (weather station|FM radio|radio|robot-friend controller|game console)/i, uses: ['gadget', 'listen', 'play', 'measure'] }
   ];
   Object.entries(WORKSHOP_SUPPLIES).forEach(([key, s]) => {
@@ -193,7 +193,7 @@ const WS_CYCLES = {
   // Haas VS-1/VS-3: a small aluminium part, facing plus profile and pockets, a cycle of about 30 min
   haasvs1: { step: /^Cutting with flood coolant/, hours: 0.5, alone: true, collect: 'Opening the doors, blowing the chips off' },
   haasvs3: { step: /^Cutting with flood coolant/, hours: 0.5, alone: true, collect: 'Opening the doors, blowing the chips off' },
-  // Waldrich Coburg Taurus: roughing and finishing a big casting, about 6 h
+  // GM-2-5AX gantry mill: roughing and finishing a big casting, about 6 h
   // (JOB_TIMES taurus: 30 game min, unattended; Jeremiah's short times, 2026-12-21)
   taurus: { step: /^Milling /, hours: 0.5, alone: true, collect: 'Stopping the gantry and checking the part' },
   // LPKF ProtoMat: milling the traces of a small two-layer board, about 45 min
@@ -780,7 +780,7 @@ function supplyOwned(key) {
     }
 
 // Things he made himself ("An SLA-printed resin miniature") are never mistaken for supplies
-const MADE_THING_RE = /\b(FDM|SLA|DLP|MSLA|SLS|DMLS|MJF|PolyJet|binder-jetted|DED|EBM|LOM)-(printed|built)\b|\b(Haas|Taurus|Avid|AltMill|ShopSaber|Laguna|PCB|plasma|wire-EDM)-(machined|routed|milled|cut)\b|\bhomemade\b|3-?D-printed|\bgarage-fabricated\b|\bwelded (steel|aluminium|stainless)\b|\bcast concrete\b/i;
+const MADE_THING_RE = /\b(FDM|SLA|DLP|MSLA|SLS|DMLS|MJF|PolyJet|binder-jetted|DED|EBM|LOM)-(printed|built)\b|\b(Haas|Taurus|gantry|Avid|AltMill|ShopSaber|Laguna|PCB|plasma|wire-EDM)-(machined|routed|milled|cut)\b|\bhomemade\b|3-?D-printed|\bgarage-fabricated\b|\bwelded (steel|aluminium|stainless)\b|\bcast concrete\b/i;
 function isMadeThing(name) {
       return MADE_THING_RE.test(String(name || ''));
     }

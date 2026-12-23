@@ -142,7 +142,8 @@ function mlApply(job, src) {
       // (flat: labels and screens lie on a panel, whose shadow is theirs)
       const stand = (host, n, g, mat, name) => {
         const x = new THREE.Mesh(g, mat);
-        x.name = name; x.castShadow = casts && !n.fine && !n.flat && !mat.transparent; x.receiveShadow = false; x.matrixAutoUpdate = false;
+        // (in the walls' shade like the floor it stands on: the sun came through the roof onto every machine and burnt the white ones out)
+        x.name = name; x.castShadow = casts && !n.fine && !n.flat && !mat.transparent; x.receiveShadow = !mat.transparent; x.matrixAutoUpdate = false;
         Object.assign(x.userData, { mlLook: true, noShadow: n.fine || n.flat || !casts });
         host.add(x);
       }, joined = new Map();

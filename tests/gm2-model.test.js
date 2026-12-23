@@ -35,4 +35,32 @@ describe('the GM-2-5AX at its real size', () => {
     assert.ok(n > 400 && jump < 5, `no jump: ${jump.toFixed(1)} cm a frame at most, ${at}`);
     assert.ok(air < 0.1 && deep > -0.1, `the cutter's end on the metal as it is cut: ${air.toFixed(2)} cm over, ${deep.toFixed(2)} in it`);
   });
+  it('the Blender casting: uncovered by the cutter where it has been, all milled at the end, the cutter never in the finished metal', async () => {
+    const fs = require('node:fs'), path = require('node:path'), { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');
+    const b = fs.readFileSync(path.join(__dirname, '../assets/models/workshop/machines/castings.glb')), L = loadReal();
+    L.ctx.__file = (await new Promise((ok, no) => new GLTFLoader().parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), '', ok, no))).scene;
+    const r = JSON.parse(L.run(`JSON.stringify((() => { gmShapes(__file); wsSpray = () => {}; const out = {};
+      for (const form of ['propeller', 'bar']) { workshopState().gmForm = form; const m = taurusModel(), u = m.userData, metal = u.work.children[0], D = metal.userData, P = D.cut.geometry.attributes.position, tip = new THREE.Vector3(), rows = [];
+        const box = new THREE.Box3().setFromObject(D.raw), s = box.getSize(new THREE.Vector3());
+        for (let i = 0; i <= 200; i++) { gmMillAt(m, i / 200, 0); m.updateMatrixWorld(true); tip.set(0, -0.16 * 1.6, 0); u.cutter.localToWorld(tip); metal.worldToLocal(tip); tip.divideScalar(1.6);
+          let top = -1; for (let q = 0; q < P.count; q++) if (Math.hypot(P.getX(q) - tip.x, P.getZ(q) - tip.z) < 0.05) top = Math.max(top, P.getY(q));
+          rows.push([i / 200, tip.y - top, top, D.raw.geometry.drawRange.count, D.cut.geometry.drawRange.count]); }
+        out[form] = { rows, raw: GM_SHAPES[form].raw.keys.length * 3, cut: GM_SHAPES[form].cut.keys.length * 3, size: [s.x, s.y, s.z].map(v => v / 1.6), C: GM_CASTING, was: [gmMetal('propeller', 1).userData.cut.visible, gmMetal('propeller', 1).userData.raw.visible] }; }
+      return out; })())`));
+    for (const f of ['propeller', 'bar']) {
+      const { rows, raw, cut, size, C } = r[f], on = rows.filter(q => q[0] > 0.13 && q[0] < 0.87 && q[2] >= 0);
+      assert.ok(on.length > 40 && on.every(q => q[1] > -0.004), f + ': the cutter not in the finished metal: ' + Math.min(...on.map(q => q[1])));
+      assert.ok(on.map(q => q[1]).sort((a, b) => a - b)[on.length >> 1] < 0.03, f + ': and near it: ' + on.map(q => q[1]).sort((a, b) => a - b)[on.length >> 1]);
+      assert.deepEqual([rows[0][3], rows[0][4], rows.at(-1)[3], rows.at(-1)[4]], [raw, 0, 0, cut], f + ': as cast at first, all milled at last');
+      rows.forEach((q, i) => i && assert.ok(q[3] <= rows[i - 1][3] && q[4] >= rows[i - 1][4], 'never cast again'));
+      assert.ok(size[2] <= C.d + 0.03 && size[0] <= C.w + 0.03, f + ' ' + size);
+      assert.deepEqual(r[f].was, [true, false]);
+    }
+  });
+  it('what it made is called after what it is, in an older save too, and the old name still counts as his work', () => {
+    const r = JSON.parse(run(`JSON.stringify((() => { const s = gmNewWords({ belongings: [{ name: 'A Taurus-machined bronze ship propeller' }], itemDesigns: { 'a taurus-machined bronze ship propeller': { a: 1 } }, workshop: { cycles: [{ key: 'taurus', product: 'A Taurus-machined aluminium wing spar' }] }, log: ['Milled it on the Taurus'] });
+      return { s, made: WORKSHOP_MACHINES.taurus.products, re: ['A Taurus-machined bronze ship propeller', ...WORKSHOP_MACHINES.taurus.products].map(n => MADE_THING_RE.test(n)), fl: ['Taurus-machined bronze ship propeller', 'gantry-milled bronze ship propeller'].map(n => Boolean(flSkidLoad(n))), forms: [...WORKSHOP_MACHINES.taurus.products, 'A gantry-milled steel beam'].map(gmFormOf) }; })())`));
+    assert.deepEqual(r.s, { belongings: [{ name: 'A gantry-milled bronze ship propeller' }], itemDesigns: { 'a gantry-milled bronze ship propeller': { a: 1 } }, workshop: { cycles: [{ key: 'taurus', product: 'A gantry-milled aluminium wing spar' }] }, log: ['Milled it on the GM-2-5AX'] });
+    assert.ok(r.made.every(n => !/taurus/i.test(n))); assert.deepEqual(r.re, [true, true, true]); assert.deepEqual(r.fl, [true, true]); assert.deepEqual(r.forms, ['propeller', 'bar', 'bar']);
+  });
 });

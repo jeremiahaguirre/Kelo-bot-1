@@ -1,6 +1,7 @@
 // The north building's machines as they stand in the game (their real size, their look), each alone on a plate, from any side.
 //   NODE_PATH=$(npm root -g) CAMS=name:yaw:elev:fov-share[:x:y:z],... SIZE=640x480 DOOR=1 node scripts/look-views.cjs <siteDir> <outDir> <key> [key ...]
 // yaw 0 looks at its front, x y z (metres from its spot) the point looked at, share the part of the machine that fills the picture; DOOR=1 opens it; NIGHT=1.
+// MILL=0.5 FORM=propeller|bar: the gantry mill's casting on its table, that far milled.
 const path = require('path'), fs = require('fs'); const { serve, boot } = require('./perf-lib.cjs');
 const [SITE, OUT, ...KEYS] = process.argv.slice(2), E = process.env, [W, H] = (E.SIZE || '640x480').split('x').map(Number);
 const CAMS = (E.CAMS || 'front:28:16:1,left:-40:14:1').split(',').map(s => { const [n, ...v] = s.split(':'); return { n, v: v.map(Number) }; });
@@ -8,8 +9,10 @@ const CAMS = (E.CAMS || 'front:28:16:1,left:-40:14:1').split(',').map(s => { con
   fs.mkdirSync(OUT, { recursive: true }); const srv = await serve(path.resolve(SITE)); const { browser, page, errors } = await boot(srv, { level: E.LEVEL || 'high', nodraw: true, settle: 800 });
   await page.evaluate(async () => { renderWorld = () => {}; if (typeof ML_FILES !== 'undefined') await Promise.all(Object.values(ML_FILES).map(r => r.promise)); });
   for (const k of KEYS) {
-    const r = await page.evaluate(({ k, CAMS, W, H, door, night }) => {
+    const r = await page.evaluate(({ k, CAMS, W, H, door, night, mill, form }) => {
+      if (mill !== null) workshopState().gmForm = form;
       delete wnModels[k]; const m = northMachineModel(k), def = WORKSHOP_MACHINES[k], u = m.userData, h = new THREE.Scene();
+      if (mill !== null && u.work) { u.work.visible = true; gmEyeLay(m); gmMillAt(m, mill, 0); wsClearSpray(m); }
       if (door && u.doorTurn) amDoorSet(u, u.doorGrip.up ? AM_LID_OPEN : AM_DOOR_OPEN);
       m.removeFromParent(); m.position.x -= def.at.x; m.position.z -= def.at.z; const g = new THREE.Group(); g.add(m); g.rotation.y = -(def.at.ry || 0); g.position.y = -m.position.y; h.add(g);
       h.background = new THREE.Color(night ? 0x0b1020 : 0xb8c6d2); h.environment = scene.environment; h.environmentIntensity = night ? .12 : 1;
@@ -24,7 +27,7 @@ const CAMS = (E.CAMS || 'front:28:16:1,left:-40:14:1').split(',').map(s => { con
         c.position.copy(t).addScaledVector(new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)), R * 3.9 * share); c.lookAt(t); renderer.render(h, c); renderer.render(h, c);
         const q = document.createElement('canvas'); q.width = W; q.height = H; q.getContext('2d').drawImage(renderer.domElement, 0, 0); out[n] = q.toDataURL('image/jpeg', .92); });
       window.__nodraw = true; return { out, tris: Math.round(tris), draws, look: u.look || null };
-    }, { k, CAMS, W, H, door: E.DOOR === '1', night: E.NIGHT === '1' });
+    }, { k, CAMS, W, H, door: E.DOOR === '1', night: E.NIGHT === '1', mill: E.MILL ? +E.MILL : null, form: E.FORM || 'propeller' });
     Object.entries(r.out).forEach(([n, d]) => fs.writeFileSync(path.join(OUT, k + '-' + n + '.jpg'), Buffer.from(d.split(',')[1], 'base64'))); delete r.out; console.log(k, JSON.stringify(r));
   }
   console.log('errors', errors.length, errors.slice(0, 2).join('|')); await browser.close(); srv.close();

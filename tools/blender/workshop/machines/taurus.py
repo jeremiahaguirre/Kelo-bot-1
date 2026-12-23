@@ -17,7 +17,7 @@ for i in range(n+1):
     a = tz-.915+(.018+i*.18-.099 if i else 0); c = tz-.915+(i*.18+.081 if i < n else 1.83)
     if i == 0: a = tz-.915; c = tz-.915+.081
     else: a = tz-.915+.081+(i-1)*.18+.018*1; c = tz-.915+.081+i*.18 if i < n else tz+.915
-    box(-1.828, 1.828, T-.03, T, a+(.0 if i else .002), c-(0 if i < n else .002), 'steel', .001)
+    box(-1.828, 1.828, T-.03, T, a+(.0 if i else .002), c-(0 if i < n else .002), 'castIron', .001)
 for s in (-1, 1):
     z = tz+s*.905   # (the trough and auger lie under the table's edge, inside the rails)
     box(-1.95, 2.45, .20, .215, z-.10, z+.10, 'steel', 0); cyl((-1.95, .29, z), (2.45, .29, z), .022, 'steel', seg=10, fine=False)
@@ -29,10 +29,15 @@ for s in (-1, 1):
 for s in (-1, 1):
     x = .45+s*.92; box(x-.06, x+.06, T-.002, T+.03, tz-.70, tz+.70, 'steel', .004)
     for z in (tz-.55, tz-.18, tz+.18, tz+.55): cyl((x, T+.028, z), (x, T+.075, z), .012, 'steel', seg=8, fine=False); cyl((x, T+.028, z), (x, T+.046, z), .022, 'dark', seg=6, fine=False)
+# the way up to the table at its open end, inside the rails: four rises of 20 cm (est.), tread plate on a frame, a yellow edge to each (js/gmcasting.js GM_STEPS)
+for i, (x0, x1) in enumerate(((2.60, 2.84), (2.36, 2.60), (2.12, 2.36), (1.86, 2.12))):
+    y = .20*(i+1); box(x0-.004, x1+.012, y-.030, y, tz-.34, tz+.34, 'castIron', .003); box(x1-.022, x1+.014, y-.032, y+.002, tz-.34, tz+.34, 'yellow', .003, fine=False)
+    box(x1-.012, x1-.004, y-.20+(.0 if i else .01), y-.028, tz-.33, tz+.33, 'anthracite', 0)
+    for s in (-1, 1): box(x0, x1, .02, y-.028, *sorted((tz+s*.325, tz+s*.34)), 'anthracite', .002)
 # --- the rails: ground beams with linear ways, racks and bellows' end plates; yellow stops
 for z, s in ((zf, 1), (zb, -1)):
-    box(-L/2, L/2, 0, .26, z-.15, z+.15, 'haas', .010, 2); box(-L/2+.04, L/2-.04, .255, .285, z-.11, z+.11, 'steel', .003)
-    for q in (-.075, .075): box(-L/2+.06, L/2-.06, .28, .325, z+q-.018, z+q+.018, 'chrome', .004)
+    box(-L/2, L/2, 0, .26, z-.15, z+.15, 'haas', .010, 2); box(-L/2+.04, L/2-.04, .255, .285, z-.11, z+.11, 'castIron', .003)
+    for q in (-.075, .075): box(-L/2+.06, L/2-.06, .28, .325, z+q-.018, z+q+.018, 'steel', .004)
     box(-L/2+.06, L/2-.06, .28, .305, z-.012, z+.012, 'castIron', .002)
     for e in (-1, 1): a, b = sorted((e*(L/2-.05), e*(L/2-.002))); box(a, b, .25, .42, z-.13, z+.13, 'yellow', .006); cyl((e*(L/2-.05), .36, z), (e*(L/2-.11), .36, z), .03, 'rubber', seg=14)
     for x in [-2.5+i*.625 for i in range(9)]: box(x-.004, x+.004, .03, .235, z+s*.146, z+s*.152, 'dark', 0, fine=True)

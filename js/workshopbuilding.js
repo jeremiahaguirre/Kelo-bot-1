@@ -3,7 +3,7 @@
 // of the helipad. Steel cladding, three roll-up doors, clerestory windows, high-bay lights,
 // painted floor lines and signs. Inside:
 //   - Floor 1, the fabrication shop: every kind of 3D printer, the CNC routers, two Haas mills, the
-//     Waldrich Coburg Taurus in its own double-height bay, his work bench, a weld bay and a
+//     a double-height bay (its gantry mill is in the north building now), his work bench, a weld bay and a
 //     hangar/assembly bay with its own big door.
 //   - Floor 2, reached by a FREIGHT ELEVATOR (a platform lift a truck fits on): the electronics line and
 //     (the car garage is in the north yard's hall, js/garagehall.js). Floor 2's machines are built only while he is up there.
@@ -837,7 +837,7 @@ function buildWorkshop3D() {
         xs.forEach(x => mmBox(wsGroup, 0.22, WS_EAVE - 0.1, 0.22, mmMat('navy'), x, 0, z));
       });
       for (let x = -hx + 0.3; x <= hx - 0.2; x += W / 5) mmBox(wsGroup, 0.14, 0.5, D - 0.4, mmMat('navy'), x, WS_EAVE - 0.6, 0);
-      // A 10 t bridge crane over the high bay (the Taurus). The bay is 4 units (2.5 m) wide and runs the
+      // A 10 t bridge crane over the high bay. The bay is 4 units (2.5 m) wide and runs the
       // length of the building, so the runways run along z (hung from the floor-3 deck) and the bridge spans x.
       // Their north ends stop short of the stair landings (z 2.2 on): no head room under a crane there.
       const C10 = { rw: [-7.45, -4.35], z0: -7.1, z1: 2.05, y: WS_F3 - 1.6, railH: 0.25 };
@@ -1051,7 +1051,7 @@ function buildWorkshop3D() {
       floorWords(wsGroup, 'DRIVE-THROUGH', 1.8, 0.35, sdw.x, WS_F1, -hz + 1.4);
       // Area signs hanging inside
       const hang = (text, x, y, z, ry = 0, style = SIGN_STYLE.section) => { const s = makeSignMesh(text, { ...style, width: 2.6, height: 0.42 }); s.position.set(x, y, z); s.rotation.y = ry; wsGroup.add(s); return s; };
-      hang('HIGH BAY  •  TAURUS', -5.9, 7.4, -hz + 0.25);
+      hang('HIGH BAY', -5.9, 7.4, -hz + 0.25);
       hang('3D PRINTING', -2.1, 4.4, 1.6);   // (under the deck's beams, on rods from the deck)
       hang('CNC MACHINING', 2.5, 4.4, -3.1);
       hang('PPE REQUIRED BEYOND THIS POINT', 0.3, 3.6, hz - 0.108, Math.PI, SIGN_STYLE.safety);
@@ -1150,7 +1150,7 @@ function wsFrameTick() {
     }
 
 // --- Bridge cranes: they move only when Kelo works them with the radio remote ------------------------
-// The overhead cranes (the 10 t over the Taurus, the hangar's 20 t, the big hangar's 20 t) share one rig:
+// The overhead cranes (the 10 t over the high bay, the hangar's 20 t, the big hangar's 20 t) share one rig:
 //   - the bridge travels ALONG its two runway rails (axis `run` of the building: 'x' or 'z'),
 //   - the trolley travels along the bridge (the other axis),
 //   - the hook block hangs `drop` below the trolley on its rope (the rope is drawn at that length).
@@ -2431,7 +2431,7 @@ function wsObstacles(floor) {
       for (let z = lz0; z <= lz1 + 1e-6; z += 0.4) if (z < gap[0] || z > gap[1]) out.push({ x: lx0, z, r: 0.12, lift: true });
       for (let x = lx0 + 0.4; x <= WS_LIFT.x + WS_LIFT.w / 2 + 1e-6; x += 0.4) out.push({ x, z: lz0, r: 0.12, lift: true });
       if (floor === 1) {
-        // The deck columns, the Taurus bay edge, the stations
+        // The deck columns, the high bay's edge, the stations
         for (let z = -WS_IN.z + 1.45; z < WS_IN.z - 0.4; z += 3.5) out.push({ x: -3.8, z, r: 0.35 });
         ['weld', 'bench'].forEach(k => out.push(...wsStationCircles(k)));
         // The back wall between the shop and the wing, open at door 4

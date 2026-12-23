@@ -86,7 +86,12 @@ const MM_MAT_DEFS = {
   cable: { color: 0x15171a, roughness: 0.7, metalness: 0 },
   plateAlu: { color: 0xd6d9dc, roughness: 0.35, metalness: 0.75 },
   pei: { color: 0x2a2620, roughness: 0.75, metalness: 0.3 },
-  gold: { color: 0xc8a24a, roughness: 0.32, metalness: 0.85 }
+  gold: { color: 0xc8a24a, roughness: 0.32, metalness: 0.85 },
+  // as it comes out of the sand, and fresh from the cutter (js/gmcasting.js): aluminium bronze, grey iron
+  bronzeCast: { color: 0x6d6557, roughness: 0.8, metalness: 0.5 },
+  ironCast: { color: 0x5c5f62, roughness: 0.8, metalness: 0.5 },
+  bronzeMilled: { color: 0xe6c793, roughness: 0.6, metalness: 0.85 },
+  ironMilled: { color: 0xc6cace, roughness: 0.6, metalness: 0.85 }
 };
 // Glowing things change brightness while a machine runs, so each machine gets its own copy
 const MM_GLOW_DEFS = {
@@ -112,7 +117,7 @@ const MM_FINISH = {
 Object.keys(MM_FINISH).forEach(k => { if (!MM_FINISH[k][0]) delete MM_FINISH[k]; });
 
 // ...and what it is really made of (js/surfaces.js): the same surfaces his own things have, at their real size on the machine
-const MM_SURFACE = { steel: 'steel', alu: 'aluminium', plateAlu: 'aluminium', blackAnod: 'aluminium', copper: 'copper', brass: 'brass', gold: 'brass', castIron: 'castiron', rubber: 'rubber', tire: 'rubber', black: 'plastic',
+const MM_SURFACE = { steel: 'steel', alu: 'aluminium', plateAlu: 'aluminium', blackAnod: 'aluminium', copper: 'copper', brass: 'brass', gold: 'brass', castIron: 'castiron', bronzeCast: 'castiron', ironCast: 'castiron', bronzeMilled: 'machined', ironMilled: 'machined', rubber: 'rubber', tire: 'rubber', black: 'plastic',
   wood: 'pine', ply: 'plywood', mdf: 'mdf', bench: 'oak', concrete: 'concrete', firebrick: 'firebrick', powder: 'powder', metalPowder: 'powder', tiPowder: 'powder', paper: 'paper', greyResin: 'plastic', pei: 'plastic', stripe: 'paint', hazard: 'paint' };
 ['white', 'grey', 'haas', 'haasRed', 'dark', 'yellow', 'orange', 'red', 'blue', 'navy', 'green', 'sienci', 'teal', 'wcGrey', 'argon', 'oxygen'].forEach(k => { MM_SURFACE[k] = 'paint'; });
 // After a machine is built: join its static parts per material, so a detailed machine still costs a
@@ -1577,7 +1582,7 @@ function haasVsModel(key) {
 // 3.66 x 1.83 m, travels 3683 x 2222 x 998 mm, 1.905 m between the columns, a guard that travels with the bridge, 30 + 1 tools at its side, 10 t.
 // The bridge spans the short side and runs along the length on two rails beside the table; it carries the cross slide, that the ram, that the
 // head with its two turning axes. Its outside is the shipping size (5.74 x 3.63 x 3.48 m); the rest is est.
-const GM2 = { L: 5.74, D: 3.63, H: 3.48, tableL: 3.66, tableD: 1.83, tableY: 0.80, tz: 0.22, between: 1.905, col: 0.30, deep: 0.86, beamY: 2.3, beamH: 0.52, off: 0.62, home: -2.12, spotX: 0.45, casting: [1.62, 0.227, 1.49] };
+const GM2 = { L: 5.74, D: 3.63, H: 3.48, tableL: 3.66, tableD: 1.83, tableY: 0.80, tz: 0.22, between: 1.905, col: 0.30, deep: 0.86, beamY: 2.3, beamH: 0.52, off: 0.62, home: -2.12, spotX: 0.45, casting: [1.444, 0.227, 1.444] };
 function taurusModel() {
       const U = 1.6, S = GM2, g = new THREE.Group(), T = S.tableY, half = S.between / 2 + S.col / 2, zf = S.tz + half, zb = S.tz - half;
       const box = (p, x0, x1, y0, y1, z0, z1, mat, round = 0) => (round ? mmRBox(p, (x1 - x0) * U, (y1 - y0) * U, (z1 - z0) * U, mat, (x0 + x1) / 2 * U, y0 * U, (z0 + z1) / 2 * U, { r: round * U }) : mmBox(p, (x1 - x0) * U, (y1 - y0) * U, (z1 - z0) * U, mat, (x0 + x1) / 2 * U, y0 * U, (z0 + z1) / 2 * U));
@@ -1587,9 +1592,9 @@ function taurusModel() {
       box(g, -S.tableL / 2, S.tableL / 2, T - 0.1, T, S.tz - S.tableD / 2, S.tz + S.tableD / 2, 'castIron', 0.004);
       for (let i = 0; i < 9; i++) box(g, -S.tableL / 2, S.tableL / 2, T, T + 0.001, S.tz - 0.72 + i * 0.18 - 0.009, S.tz - 0.72 + i * 0.18 + 0.009, 'black');
       [zf, zb].forEach(z => { box(g, -S.L / 2, S.L / 2, 0.0, 0.3, z - 0.16, z + 0.16, 'haas', 0.01); box(g, -S.L / 2 + 0.05, S.L / 2 - 0.05, 0.3, 0.33, z - 0.03, z + 0.03, 'chrome'); });
-      // the workpiece (its first child is the casting the job scales as it is cut), between two fixture plates
+      // the workpiece (js/gmcasting.js: the metal, cut as the job goes, and its lifting eye), between two fixture plates
       const work = mmGroup(g, S.spotX * U, T * U, S.tz * U);
-      mmBox(mmGroup(work, 0, 0, 0), S.casting[0] * U, S.casting[1] * U, S.casting[2] * U, 'brass', 0, 0, 0);   // (in a frame of its own on the table: cut down from the top)
+      work.add(gmMetal()); work.add(gmEyeMesh());
       [-1, 1].forEach(s => box(g, S.spotX + s * 0.92 - 0.06, S.spotX + s * 0.92 + 0.06, T, T + 0.03, S.tz - 0.7, S.tz + 0.7, 'steel'));
       // the bridge
       const gantry = mmGroup(g, S.home * U, 0, 0), d = S.deep / 2;
@@ -1634,24 +1639,17 @@ function gmToolAt(u, x, y, z, a = 0) {
       u.ram.position.y = y - C.y - (1 - Math.cos(a)) * L;
     }
 
-// The GM-2-5AX's casting (the 'taurus' key's bigCasting) and the skid it travels on. The casting is drawn as the
-// block on the machine's table (its work box, measured on the built model: 1.49 x 1.62 m, 0.227 m deep); the skid
-// is sized to that footprint (a standard 1.2 x 1.0 m pallet is smaller than the casting): two hardwood runners
+// The GM-2-5AX's casting (the 'taurus' key's bigCasting; its shape: js/gmcasting.js) and the skid it travels on: metres,
+// the room the propeller casting takes and the skid under it (a standard 1.2 x 1.0 m pallet is smaller): two hardwood runners
 // along the forks (est. 100 x 150 mm, the forks go in between them) and deck boards across them (est. 25 mm).
 // World units (1.6 to the metre), origin on the floor under the middle; the casting is the child named 'casting'
-// (the jib takes it off: js/cnc.js), its origin at its bottom middle.
-const GM_CASTING = { w: 1.49, d: 1.62, h: 0.227 };
+// (the jib takes it off: js/workshopnorth.js), its origin at its bottom middle.
+const GM_CASTING = { w: 1.444, d: 1.444, h: 0.227 };
 const GM_SKID = { w: 1.49, d: 1.62, runner: [0.1, 0.15], deckT: 0.025 };
-function gmCastingMesh() {
-      const U = 1.6, c = new THREE.Group();
-      c.name = 'casting';
-      mmBox(c, GM_CASTING.w * U, GM_CASTING.h * U, GM_CASTING.d * U, 'brass', 0, 0, 0);   // (the colour of the chips it throws, cnc.js)
-      return c;
-    }
 // The skid is the real-size Blender model (tools/blender/buildings/casting_skid.py, casting-skid.glb, node 'skid':
 // the same runners and deck); the boxes below are drawn until it has loaded, or if it fails.
 const CASTING_SKID_FILE = 'casting-skid.glb';
-function castingSkidModel(withCasting = true) {
+function castingSkidModel(withCasting = true, form = undefined) {
       const U = 1.6, g = new THREE.Group(), S = GM_SKID, top = (S.runner[1] + S.deckT) * U;
       g.name = 'casting_skid';
       const drawn = new THREE.Group();
@@ -1671,7 +1669,7 @@ function castingSkidModel(withCasting = true) {
         g.add(copy);
         g.userData.model = copy;
       }).catch(() => {});
-      if (withCasting) { const c = gmCastingMesh(); c.position.y = top; g.add(c); }
+      if (withCasting) { const c = gmCastingMesh(0, form || gmForm()); c.position.y = top; g.add(c); }
       g.userData.skidTop = top;
       return g;
     }
@@ -2250,7 +2248,7 @@ function madePartModel(lower) {
       const shaped = typeof imMadeShapeModel === 'function' ? imMadeShapeModel(l) : null;
       if (shaped) return shaped;
       const g = new THREE.Group();
-      const metal = /steel|stainless|titanium|aluminium|aluminum|bronze|brass|copper|cast(ing)?\b|metal|dmls|ebm|ded|machined|haas|taurus|plasma|binder/.test(l);
+      const metal = /steel|stainless|titanium|aluminium|aluminum|bronze|brass|copper|cast(ing)?\b|metal|dmls|ebm|ded|machined|haas|taurus|gantry-milled|plasma|binder/.test(l);
       const mat = /titanium|ebm/.test(l) ? 'tiPowder' : /alumin/.test(l) ? 'alu' : metal ? 'steel'
         : /resin|sla|dlp|msla|polyjet/.test(l) ? 'greyResin' : /nylon|sls|mjf|pa12/.test(l) ? 'powder' : /paper|lom/.test(l) ? 'paper' : /plywood|sign/.test(l) ? 'ply' : /mdf/.test(l) ? 'mdf' : 'orange';
       if (/sign/.test(l)) {
@@ -2336,6 +2334,6 @@ function pcbBoardModel() {
 if (typeof ITEM_MODEL_RULES !== 'undefined') {
   ITEM_MODEL_RULES.unshift(
     [/homemade (weather station|fm radio|radio|robot-friend controller|game console)/, (lower) => realSize(gadgetModel(lower))],
-    [/\b(fdm|sla|dlp|msla|sls|dmls|mjf|polyjet|binder-jetted|ded|ebm|lom)-(printed|built)\b|\b(haas|taurus|avid|altmill|shopsaber|laguna|pcb|plasma)-(machined|routed|milled|cut)\b/, (lower) => realSize(madePartModel(lower))]
+    [/\b(fdm|sla|dlp|msla|sls|dmls|mjf|polyjet|binder-jetted|ded|ebm|lom)-(printed|built)\b|\b(haas|taurus|gantry|avid|altmill|shopsaber|laguna|pcb|plasma)-(machined|routed|milled|cut)\b/, (lower) => realSize(madePartModel(lower))]
   );
 }

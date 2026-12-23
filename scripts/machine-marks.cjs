@@ -9,7 +9,7 @@ const FN = { edm: 'wireEdmModel', mjfstation: 'mjfStationModel', mjf: 'mjfPrinte
   beadblast: 'beadBlastModel', depowder: 'depowderStationModel', sls: 'slsPrinterModel', polyjet: 'polyjetPrinterModel', furnace: 'heatFurnaceModel', haasvs1: "haasVsModel('haasvs1')", haasvs3: "haasVsModel('haasvs3')", taurus: 'taurusModel' };
 const make = key => FN[key].endsWith(')') ? FN[key] : FN[key] + '()';
 function machineContext() {
-  const ctx = createGameContext(['js/signs.js', 'js/machinemodels.js'], { THREE });
+  const ctx = createGameContext(['js/signs.js', 'js/machinemodels.js', 'js/gmcasting.js'], { THREE });
   runInCtx(ctx, 'function perfEvery() {}');
   return ctx;
 }

@@ -13,6 +13,7 @@ const [SITE, OUT, MODE, KEYS] = process.argv.slice(2), E = process.env, [W, H] =
   page.on('console', m => { if (m.text().startsWith('LL ')) console.log(m.text().slice(3)); });
   await page.route('**/*', r => (r.request().url().startsWith(base) ? r.continue() : r.fulfill({ status: 404, body: '' })));
   await page.addInitScript(CLOCK, +(E.SEED || 7)); await page.addInitScript(l => { localStorage.setItem('kelo-graphics', l); }, E.LEVEL || 'high');
+  if (E.PRE) await page.addInitScript(E.PRE);   // (PRE: a script of one's own in the page, e.g. a light turned off to see which one it is)
   let n = 0; await page.exposeFunction('__save', (name, d) => { fs.writeFileSync(path.join(OUT, String(n++).padStart(2, '0') + '-' + name.replace(/[^a-z0-9]+/gi, '-').slice(0, 50) + '.jpg'), Buffer.from(d.split(',')[1], 'base64')); });
   await page.goto(base + '/index.html', { timeout: 120000, waitUntil: 'load' });
   await page.evaluate('window.__job = ' + PARTS.jobs1.play.toString() + '; 0');
@@ -36,6 +37,8 @@ const [SITE, OUT, MODE, KEYS] = process.argv.slice(2), E = process.env, [W, H] =
     // (once a frame, after it: the door that moved last)
     const set = amDoorSet; let moved = null, last = 0; amDoorSet = (u, a) => { moved = u; return set(u, a); };
     const look = () => { const u = moved, a = u ? u.doorTurn.userData.at || 0 : 0; if (!u || a === last) return; const jump = Math.abs(a - last) > .5; if (keloReach.fn && !jump) { keloGroup.updateMatrixWorld(true); const g = u.doorGrip, q = u.doorLeaf.localToWorld(K.set(g.x, g.y, g.z)), r = keloReach.fn(), k = Math.min(...[r && r.isVector3 && r, r && r.r, r && r.l].filter(Boolean).map(t => t.distanceTo(q)).concat(99)) < .05; door.push([+a.toFixed(2), near(q), k ? 1 : 0]); if ((Math.abs(a) > .75) !== (Math.abs(last) > .75)) snap('door ' + (k ? 'in hand' : 'let go')); } last = a; };
+    // measured at the gantry mill: his palms to what he has hold of (the hook, the lifting eye), cm, from half a second after he reached for it
+    const holds = {}; if (typeof gmHands === 'function') { const gh = gmHands; gmHands = (...q) => { const fn = gh(...q), t0 = C.now, name = String(state.moodTitle || ''); const L = holds[name] = holds[name] || []; const f = () => { if (keloReach.fn !== fn) return; if (C.now - t0 > 500) { keloGroup.updateMatrixWorld(true); const r = fn(), d = Math.max(Math.min(palm(keloLeftHand).distanceTo(r.l), palm(keloLeftHand).distanceTo(r.r)), Math.min(palm(keloRightHand).distanceTo(r.l), palm(keloRightHand).distanceTo(r.r))); L.push(Math.round(d / 1.6 * 100)); if (L.at(-1) > 20) console.log('LL   his hand ' + L.at(-1) + ' cm off, ' + ((C.now - t0) / 1000).toFixed(1) + ' s after he reached: ' + name); } setTimeout(f, 60); }; f(); return fn; }; }
     const slide = amSlideUnit; amSlideUnit = async (...q) => { setTimeout(() => snap('unit ' + q[3]), 1500); return slide(...q); };
     let title = '', over = false; const watch = () => { const t = String(state.moodTitle || ''); if (t !== title) { title = t; if (on && stop && new RegExp(stop, 'i').test(t)) over = true; if (from && new RegExp(from, 'i').test(t)) on = true; if (on) console.log('LL ' + Math.round(C.now / 1000) + ' s  ' + t); if (!say || new RegExp(say, 'i').test(t)) setTimeout(() => { if (title === t) snap(t); }, 1300); } };
     const wait = ms => new Promise(q => setTimeout(q, ms)); let held = true, done = false, fail = null, res = [];
@@ -50,7 +53,7 @@ const [SITE, OUT, MODE, KEYS] = process.argv.slice(2), E = process.env, [W, H] =
     play().then(() => { done = true; }, e => { done = true; fail = String(e && e.stack || e).slice(0, 400); });
     while (!done && !over && real() - r0 < max * 1000) { if (held) _busyStuckSince = 0; await C.go(1000 / 30); if (held) state.isPracticing = true; look(); watch(); if (shots.length) await take(); }
     const hand = door.filter(q => q[2]).map(q => q[1]).sort((a, b) => a - b), all = door.map(q => q[1]).sort((a, b) => a - b), say2 = l => l.length ? `${l[l.length >> 1]} median ${l.at(-1)} worst of ${l.length}` : 'none';
-    return { done, fail, res, door: 'in hand ' + say2(hand) + ' | whole swing ' + say2(all), swing: door.filter((q, i) => i % 6 === 0).map(q => q.join(':')).join(' '), game: Math.round(C.now / 1000) };
+    return { done, fail, res, holds: Object.fromEntries(Object.entries(holds).map(([k, l]) => { l.sort((a, b) => a - b); return [k, `${l[l.length >> 1]} median ${l.at(-1)} worst of ${l.length}`]; })), door: 'in hand ' + say2(hand) + ' | whole swing ' + say2(all), swing: door.filter((q, i) => i % 6 === 0).map(q => q.join(':')).join(' '), game: Math.round(C.now / 1000) };
   }, { MODE, KEYS: KEYS.split(','), hour: +(E.HOUR || 13), W, H, say: E.SAY || '', from: E.FROM || '', side: +(E.SIDE || 0), max: +(E.MAX || 540), stop: E.STOP || '', short: E.SHORT === '1' });
   console.log(JSON.stringify(r, null, 1)); console.log('page errors', errors.length, errors.slice(0, 3).join(' | '), Math.round((Date.now() - t0) / 1000) + ' s, pictures ' + n); await browser.close(); srv.close();
 })().catch(e => { console.error(String(e.stack || e).slice(0, 800)); process.exit(1); });

@@ -3,8 +3,8 @@
 // The GM-2-5AX job's Clamping step (js/cnc.js, js/workshopnorth.js northJibClampCasting): the casting comes off its
 // skid at P/D A1 onto the machine's table with the pillar jib, which Kelo works by its radio remote. Measured on the
 // real built north building, every frame of every jib motion:
-//   - he takes the remote at the pillar first and has it in his hands for every motion; he walks to the skid to sling
-//     the casting, and to the machine to unhook it; the remote is back in its holder at the end and the jib parked;
+//   - he takes the remote at the pillar first and has it in his hands for every motion; he walks to the skid to hook
+//     the casting on, and to the machine to unhook it; the remote is back in its holder at the end and the jib parked;
 //   - the gantry is parked at the far end of its rails before the load goes over the table;
 //   - the hook and the load are never inside the GM-2-5AX's parts other than the table (and what is under it), nor in
 //     another machine or the jib's pillar, and nothing reaches deck 2;
@@ -14,7 +14,7 @@ const assert = require('node:assert/strict');
 const { loadReal } = require('./north-real');
 
 describe('the Clamping step: the casting onto the GM-2-5AX table with the jib', () => {
-  it('he works the jib by its remote, slings the casting, and it lands on the table clear of the machine', async () => {
+  it('he works the jib by its remote, hooks the casting on, and it lands on the table clear of the machine', async () => {
     const { run } = loadReal();
     const r = JSON.parse(await run(`(async () => {
       const g = wnBuilt.north, B = NORTH_BUILDING, rig = northJibRig, model = northMachineModel('taurus'), u = model.userData;
@@ -61,6 +61,10 @@ describe('the Clamping step: the casting onto the GM-2-5AX table with the jib', 
       };
       wsAnimate = async (ms, fn) => { const n = Math.max(8, Math.ceil(ms / 250)); for (let i = 0; i <= n; i++) { fn(i / n, i / n * ms / 1000); check(); } };
       machineStep = async (c, title, ms, anim) => { log.push(['step', title]); if (anim) anim(1, ms / 1000); return true; };
+      keloGroup = new THREE.Group(); scene.add(keloGroup);
+      tripWalk = async pts => { indoorTrip.pos = { ...pts[pts.length - 1] }; keloGroup.position.set(indoorTrip.pos.x, indoorTrip.pos.y, indoorTrip.pos.z); };
+      // (where he stands as he takes hold of a thing, and how far from him it is, metres)
+      const gh = gmHands; gmHands = (at, out) => { const p = at(), q = indoorTrip.pos; log.push(['hands', +(Math.hypot(p.x - q.x, p.z - q.z) / 1.6).toFixed(2), +((p.y - q.y) / 1.6).toFixed(2)]); return gh(at, out); };
       tripFace = () => {};
       setCarriedObject = (o, ms, opts) => { log.push(['carry', o ? o.name : null]); carriedObject = o; if (!o && opts && opts.placed) opts.placed(new THREE.Group()); };
       keloHandoffSettled = async () => {};
@@ -88,8 +92,9 @@ describe('the Clamping step: the casting onto the GM-2-5AX table with the jib', 
     assert.deepEqual(walks[0].slice(1, 3), [r.stand.x, r.stand.z].map(v => +v.toFixed(2)), 'first to the remote');
     assert.equal(walks[0][3], null, 'remote still in its holder as he walks up');
     assert.ok(walks.slice(1).every(w => w[3] === 'kelo'), 'the remote in his hands for the rest of the lift');
-    assert.ok(r.log.some(l => l[0] === 'say' && /slinging/i.test(l[1])) && r.log.some(l => l[0] === 'say' && /unhooking/i.test(l[1])), 'he slings and unhooks it');
-    assert.ok(r.log.filter(l => l[0] === 'reach').length >= 2, 'reaching to sling it and to unhook it');
+    assert.ok(r.log.some(l => l[0] === 'say' && /^hooking the/i.test(l[1])) && r.log.some(l => l[0] === 'say' && /unhooking/i.test(l[1])), 'he hooks it on and off');
+    const hands = r.log.filter(l => l[0] === 'hands');
+    assert.ok(hands.length >= 4 && hands.every(h => h[1] <= 0.62 && h[2] > 0 && h[2] < 0.7), 'his hands at the hook and the lifting eye, near enough for his arms: ' + JSON.stringify(hands));
     assert.equal(r.operator, null); assert.ok(r.parked, 'the remote back in its holder');
     assert.deepEqual(r.pose, r.park, 'the jib parked');
     assert.ok(r.skidLeft && r.empty, 'the empty skid stays at P/D A1 (and in his records as empty)');

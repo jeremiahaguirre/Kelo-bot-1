@@ -1539,7 +1539,7 @@ registerWorkshopMachine({
   plan(job) {
     const key = this.key;
     const name = /spar|wing/i.test(job.make || '') ? this.products[1] : this.products[0];
-    gmFormFor(name);
+    if (typeof gmFormFor === 'function') gmFormFor(name);
     return {
       title: `Machining ${wsWhat(name)} on the gantry mill`, product: name, speech: 'The big one. The casting goes on the table first.',
       stops: [{

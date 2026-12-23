@@ -949,6 +949,18 @@ function* siteValleyTileSteps(x0, x1, z0, z1, step, groundAt, coarseBorder = fal
       geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
       geo.setIndex(total > 65535 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1));
       geo.computeVertexNormals();
+      // (a corner beside one sunk under the home ground took part of its slope from there: a row of them leaned, and the winter snow, thinner the
+      // steeper the ground, showed a green line along x 90. Such a corner gets the ground's own slope)
+      if (groundAt === siteTileGround) {
+        const sunk = (q, r) => { const x = xs[q], z = zs[r]; return islandContains(x, z) || inGroundPatch(x, z); }, nm = geo.attributes.normal, v = new THREE.Vector3(), d = Math.min(1.5, step / 2);
+        for (let r = 0; r < H; r++) for (let q = 0; q < W; q++) {
+          if (sunk(q, r)) continue;
+          let by = false; for (let j = Math.max(0, r - 1); j <= Math.min(H - 1, r + 1) && !by; j++) for (let k = Math.max(0, q - 1); k <= Math.min(W - 1, q + 1) && !by; k++) by = sunk(k, j);
+          if (!by) continue;
+          const x = xs[q], z = zs[r], g = getAnalyticalGroundHeight;
+          v.set(g(x - d, z) - g(x + d, z), 2 * d, g(x, z - d) - g(x, z + d)).normalize(); nm.setXYZ(r * W + q, v.x, v.y, v.z);
+        }
+      }
       // (the skirt shares its edge's normal, so it lights like the ground above it)
       const nr = geo.attributes.normal;
       border.forEach((k, j) => nr.setXYZ(n + j, nr.getX(k), nr.getY(k), nr.getZ(k)));

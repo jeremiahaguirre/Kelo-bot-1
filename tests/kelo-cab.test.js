@@ -562,7 +562,8 @@ describe('Kelo in every real cab (js/kelo-cab.js on the GLB anchors)', () => {
       }
       const inF = out.filter(f => f.boarding);
       // (no climb clip ever comes: it waits one second at most)
-      state.riding = null; frame('off'); state.riding = 'truck'; const now0 = Date.now(), dn = Date.now; keloClip.cur = null;
+      // (on a clock that stands still: with the real one a busy machine lost the millisecond between the two looks)
+      state.riding = null; frame('off'); state.riding = 'truck'; const now0 = Date.now(), dn = Date.now; keloClip.cur = null; Date.now = () => now0;
       const w0 = keloCabBoarding(); Date.now = () => now0 + KELO_CAB_BOARD_WAIT + 1; const w1 = keloCabBoarding(); Date.now = dn;
       return JSON.stringify({ preBoarding, preMoved, w0, w1, nIn: inF.length, movedIn: Math.max(...inF.map(f => f.moved)), yawIn: Math.abs(state.botRotY - yaw0), after: out.filter(f => !f.boarding && f.phase === 'loop').reduce((a, f) => a + f.moved, 0) });
     })()`));

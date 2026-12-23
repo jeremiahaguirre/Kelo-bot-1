@@ -1,0 +1,42 @@
+== check off (A) against on (B), same build
+truck truck off after 201 frames, null ready 46 s
+  each copy: A -1.2 %, 0.7 % | B 0.4 %, -1.3 %
+high truck: B against A -0.2 % (+/- 1.3); median 19.12 / 19.08 ms, mean 19.23 / 19.16, worst 32 / 34; solid.js mean 0.147 / 0.145, worst 5.2 / 3.4; draws 819 / 817, triangles 646k / 645k; he at most 0.11 u apart
+page errors 0; 99 s
+== low the same
+truck truck off after 284 frames, null ready 41 s
+  each copy: A -0.6 %, -0.4 % | B 2.0 %, -1.5 %
+fast truck: B against A 0.7 % (+/- 1.8); median 17.40 / 17.58 ms, mean 17.79 / 17.89, worst 32 / 33; solid.js mean 0.149 / 0.142, worst 3.0 / 2.9; draws 699 / 699, triangles 407k / 407k; he at most 0.09 u apart
+page errors 0; 78 s
+== 72nd (A) against here (B), truck, high
+truck truck off after 90 frames, null ready 51 s
+  each copy: A -1.3 %, 0.4 % | B -2.0 %, -0.5 %
+high truck: B against A -0.9 % (+/- 1.1); median 21.89 / 21.44 ms, mean 22.48 / 22.38, worst 51 / 47; solid.js mean 0.478 / 0.157, worst 3.7 / 3.2; draws 822 / 819, triangles 657k / 646k; he at most 7.22 u apart
+page errors 0; 110 s
+== low
+truck truck off after 91 frames, null ready 45 s
+  each copy: A 3.8 %, -0.2 % | B -1.2 %, -3.9 %
+fast truck: B against A -4.3 % (+/- 2.4); median 20.61 / 19.65 ms, mean 21.33 / 20.43, worst 38 / 38; solid.js mean 0.495 / 0.153, worst 3.6 / 3.1; draws 702 / 699, triangles 419k / 407k; he at most 7.22 u apart
+page errors 0; 89 s
+== standing high
+town undefined ready 50 s
+  each copy: A -1.0 %, 0.4 % | B 0.5 %, -2.2 %
+high town: B against A -0.6 % (+/- 1.5); median 16.62 / 16.50 ms, mean 16.88 / 16.80, worst 31 / 28; solid.js mean 0.295 / 0.290, worst 2.2 / 2.0; draws 436 / 436, triangles 602k / 602k; he at most 1.87 u apart
+workshop bandsaw,cure,ded,dlp,fdm,gloves1 ready 103 s
+  each copy: A -2.0 %, 0.0 % | B 0.9 %, -2.5 %
+high workshop: B against A 0.2 % (+/- 2.0); median 20.72 / 20.58 ms, mean 20.97 / 21.10, worst 37 / 35; solid.js mean 0.203 / 0.208, worst 2.4 / 2.8; draws 1188 / 1156, triangles 773k / 773k; he at most 0.21 u apart
+north glovesCutN,haasvs1,haasvs3,taurus ready 161 s
+  each copy: A -2.4 %, -1.9 % | B 1.9 %, -1.5 %
+high north: B against A 2.4 % (+/- 1.7); median 16.05 / 16.53 ms, mean 16.77 / 17.13, worst 49 / 42; solid.js mean 0.222 / 0.221, worst 2.7 / 2.3; draws 480 / 480, triangles 604k / 604k; he at most 0.21 u apart
+page errors 0; 201 s
+== standing low
+town undefined ready 41 s
+  each copy: A -0.8 %, 1.6 % | B -2.3 %, 0.9 %
+fast town: B against A -1.1 % (+/- 2.0); median 17.39 / 17.15 ms, mean 17.91 / 17.72, worst 33 / 33; solid.js mean 0.299 / 0.271, worst 2.3 / 2.2; draws 368 / 369, triangles 367k / 367k; he at most 6.33 u apart
+workshop bandsaw,cure,ded,dlp,fdm,gloves1 ready 86 s
+  each copy: A -2.3 %, 1.4 % | B -1.4 %, 0.3 %
+fast workshop: B against A -0.1 % (+/- 2.1); median 19.58 / 19.74 ms, mean 20.35 / 20.32, worst 50 / 40; solid.js mean 0.207 / 0.222, worst 2.7 / 5.5; draws 1046 / 1077, triangles 492k / 492k; he at most 0.18 u apart
+north glovesCutN,haasvs1,haasvs3,taurus ready 132 s
+  each copy: A -0.2 %, 0.1 % | B 0.2 %, -0.3 %
+fast north: B against A -0.0 % (+/- 0.3); median 14.57 / 14.47 ms, mean 15.12 / 15.12, worst 28 / 28; solid.js mean 0.224 / 0.226, worst 2.6 / 2.2; draws 441 / 440, triangles 295k / 295k; he at most 0.15 u apart
+page errors 0; 157 s

@@ -1,4 +1,4 @@
-// What is drawn, walked over and worked on in LA while he stands: build A against build B, a frame. FLEET=file node scripts/la-draws.cjs <A> <B> high
+// What is drawn, walked over and worked on in LA while he stands: build A against build B, a frame. FLEET=file node scripts/la-draws.cjs <A> <B> high; FLOOR=f3: on that floor of the Workshop instead
 // Which of two built sites takes longer for a frame, to about 1 %: both on the checker's clock (scripts/solid-check.cjs CLOCK), he does the same walk, the camera
 // stands still, frame k of one against frame k of the other, several browsers of each, 2 frames in turn, one working at a time (nothing else may run). Give it a build against itself first.
 // PROF=1: which functions take more of a frame in B than in A, with all they call and by themselves, ms a frame (copies 1 is enough)
@@ -62,12 +62,14 @@ async function begin(page, area) {
 
 
 
-(async () => { const R = []; for (const site of [A, B]) { const s = await open(site); await s.page.evaluate(require('fs').readFileSync(process.env.FLEET, 'utf8') + '; 0'); await begin(s.page, 'lastand');
+(async () => { const R = []; for (const site of [A, B]) { const s = await open(site); await s.page.evaluate(require('fs').readFileSync(process.env.FLEET, 'utf8') + '; 0'); if (process.env.FLOOR) await s.page.evaluate(f => { window.__hold = null; buildWorkshop3D(); shopVisitStart(f); const w = workshopSite(), o = siteToWorld(w, w.outside.x, w.outside.z, 0); state.isBusy = true; state.botPos = { x: o.x, z: o.z }; state.targetPos = { ...state.botPos }; }, process.env.FLOOR); else await begin(s.page, 'lastand');
   await s.page.evaluate(st => (async () => { __pictures(false); await __frames(500, st); __pictures(true); await __frames(300, st); })(), STEP);
-  R.push(await s.page.evaluate(async st => { const D = {}, W = {}, V = {}, nm = o => { const l = []; for (let q = o; q && q !== scene; q = q.parent) l.push(q.name || (q.geometry ? q.geometry.type : '') || Object.keys(q.userData)[0] || q.type); return (l.length > 2 ? [l[0], l[l.length - 2], l[l.length - 1]] : l).join('<').slice(0, 90); };
+  R.push(await s.page.evaluate(async st => { const D = {}, W = {}, V = {}, nm = o => { const l = []; for (let q = o; q && q !== scene; q = q.parent) l.push(q.name || (q.geometry ? q.geometry.type : '') || Object.keys(q.userData)[0] || q.type); return (l.length > 2 ? [l[0], l[l.length - 2], l[l.length - 1]] : l).join('<').slice(0, 90) + (o.userData.signText ? ' (words)' : ''); };
     const pr = renderer.renderBufferDirect; renderer.renderBufferDirect = function (cam, sc, g, m, o) { const k = (cam === camera ? '' : cam.isOrthographicCamera && !cam.isShadow ? '[ortho] ' : '[shadow] ') + nm(o); D[k] = (D[k] || 0) + 1; return pr.apply(this, arguments); };
     const l = homeAwayList; homeAwayList = function (a) { const out = l(a); for (const o of out) { let n = 0; o.traverseVisible(() => n++); const k = o.name || Object.keys(o.userData)[0] || o.type; W[k] = (W[k] || 0) + n; } return out; };
+    { const count = o => { if (!o.visible) return 0; let n = 1; for (const c of o.children) n += count(c); return n; }; if (typeof laTrip === 'undefined' || laTrip.phase !== 'la') scene.children.forEach(o => { const k = 'home ' + (o.name || Object.keys(o.userData).slice(0, 2).join('+') || o.type); W[k] = (W[k] || 0) + count(o) * 60; }); console.log(camera.position); }
     const hooks = keloFrameHooks.map(h => { const f = h.fn, n = f.name; h.fn = function (...a) { const t = __clock.real(); try { return f.apply(this, a); } finally { V[n] = (V[n] || 0) + __clock.real() - t; } }; });
-    await __frames(60, st); for (const o of [D, W, V]) for (const k in o) o[k] /= 60; return { D, W, V }; }, STEP)); await s.browser.close(); s.srv.close(); }
+    await __frames(60, st); for (const o of [D, W, V]) for (const k in o) o[k] /= 60; return { D, W, V, cam: camera.position.toArray().map(v => +v.toFixed(1)) }; }, STEP)); await s.browser.close(); s.srv.close(); }
+  console.log('camera', JSON.stringify(R.map(r => r.cam)));
   for (const [w, min] of [['D', 0.4], ['W', 1], ['V', 0.03]]) { const [a, b] = R.map(r => r[w]); console.log(w, 'in all', [a, b].map(o => Object.values(o).reduce((x, y) => x + y, 0).toFixed(1)).join(' > ')); [...new Set([...Object.keys(a), ...Object.keys(b)])].map(k => [k, a[k] || 0, b[k] || 0]).filter(q => Math.abs(q[2] - q[1]) >= min).sort((p, q) => Math.abs(q[2] - q[1]) - Math.abs(p[2] - p[1])).slice(0, 34).forEach(q => console.log(`   ${q[0]}  ${q[1].toFixed(2)} > ${q[2].toFixed(2)}`)); }
 })().catch(e => { console.error(e); process.exit(1); });

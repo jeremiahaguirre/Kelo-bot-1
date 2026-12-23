@@ -47,6 +47,8 @@ async function begin(page, area) {
   }
   // the town, and he stands at one and the same spot (with a walk of his own he took other stretches in one build than in the other)
   if (area === 'stand') { await holdArea(page, 'town'); return page.evaluate(() => { clearInterval(window.__iv); const P = { x: 17, z: 5 }; state.isBusy = true; state.riding = null; state.currentLocKey = 'custom'; state.botPos = { ...P }; state.targetPos = { ...P }; window.__iv = setInterval(() => { state.targetPos = { ...P }; }, 200); }); }
+  // (f1, f2, f3, n1...: a visitor stands on that floor of the Workshop, he waits outside)
+  if (/^(f|n)\d$/.test(area)) return page.evaluate(f => { window.__hold = null; clearInterval(window.__iv); buildWorkshop3D(); shopVisitStart(f); const w = workshopSite(), o = siteToWorld(w, w.outside.x, w.outside.z, 0), P = { x: o.x, z: o.z }; state.isBusy = true; state.riding = null; state.currentLocKey = 'custom'; state.botPos = { ...P }; state.targetPos = { ...P }; window.__iv = setInterval(() => { state.targetPos = { ...P }; }, 200); return f + ' ' + camera.position.toArray().map(v => v.toFixed(1)); }, area);
   if (area === 'town') { await holdArea(page, 'town'); return page.evaluate(() => { const E = [{ x: -14, z: 4 }, { x: 17, z: 5 }]; let i = 0; state.isBusy = true; state.currentLocKey = 'custom'; state.botPos = { ...E[1] }; state.targetPos = { ...E[0] }; window.__iv = setInterval(() => { if (Math.hypot(state.targetPos.x - state.botPos.x, state.targetPos.z - state.botPos.z) < 1.5) { i = 1 - i; state.targetPos = { ...E[i] }; } }, 200); }); }
   return page.evaluate(north => {
     window.__hold = null; clearInterval(window.__iv); buildWorkshop3D(); shopVisitStart('f1');

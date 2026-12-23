@@ -784,6 +784,45 @@ function laSlateHold(B, x, z, yaw) {
       w.root.position.x = p.x; w.root.position.z = p.z; w.root.rotation.y = yaw + B.turn;
       s.position.x = x + Math.sin(yaw) * 0.52; s.position.z = z + Math.cos(yaw) * 0.52; s.rotation.y = yaw;
       B.now = { x, z, yaw }; s.visible = true;
+      if (w.person && w.person.mixer && !w.person.holds) laPersonHolds(w.person, s);
+    }
+// Both hands of a person on the two side edges of a thing that goes with them (the slate hung before him, his arms at his sides):
+// after every step of their animation each arm is bent, upper arm and forearm, till its palm is there
+const LA_PALM = 0.15;   // (units: wrist to the middle of the hand)
+function laPersonHolds(P, thing) {
+      const bone = n => P.root.getObjectByName(n), arms = ['L', 'R'].map(k => ({ up: bone('upperarm' + k), low: bone('forearm' + k), hand: bone('hand' + k) }));
+      P.holds = thing;
+      if (arms.some(a => !a.up || !a.low || !a.hand)) return;
+      const v = () => new THREE.Vector3(), s = v(), e = v(), h = v(), t = v(), d = v(), pole = v(), a = v(), b = v(), box = new THREE.Box3(), q = new THREE.Quaternion(), pq = new THREE.Quaternion(), rq = new THREE.Quaternion();
+      // (the bone turned in the world so that what lay along `from` lies along `to`)
+      const aim = (o, from, to) => { q.setFromUnitVectors(from.normalize(), to.normalize()); o.parent.getWorldQuaternion(pq); o.quaternion.premultiply(pq).premultiply(q).premultiply(pq.invert()); o.updateMatrixWorld(true); };
+      let edge = null;
+      const pose = () => {
+        if (!thing.visible || !thing.parent) return;
+        P.root.updateWorldMatrix(true, true); thing.updateWorldMatrix(true, true);
+        if (!edge) {   // (the board without its arm, in its own frame)
+          const inv = thing.matrixWorld.clone().invert(); box.makeEmpty();
+          thing.traverseVisible(o => { if (o.isMesh && o.geometry.attributes.position) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); box.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld).applyMatrix4(inv)); } });
+          if (box.isEmpty()) return;
+          edge = { w: Math.min(0.3, (box.max.x - box.min.x) / 2), y: box.min.y + (box.max.y - box.min.y) * 0.3, z: (box.min.z + box.max.z) / 2 };
+        }
+        for (const A of arms) {
+          A.up.getWorldPosition(s); A.low.getWorldPosition(e); A.hand.getWorldPosition(h);
+          thing.worldToLocal(t.copy(s)); const side = Math.sign(t.x) || 1;
+          thing.localToWorld(t.set(side * edge.w, edge.y, edge.z));
+          const l1 = s.distanceTo(e), l2 = e.distanceTo(h) + LA_PALM, D = Math.min((l1 + l2) * 0.995, Math.max(0.05, s.distanceTo(t)));
+          d.copy(t).sub(s).normalize();
+          // (the elbow down and a little out and back)
+          thing.getWorldQuaternion(rq); pole.set(side * 0.5, -1, -0.3).applyQuaternion(rq); pole.addScaledVector(d, -pole.dot(d)).normalize();
+          const c = Math.max(-1, Math.min(1, (l1 * l1 + D * D - l2 * l2) / (2 * l1 * D)));
+          a.copy(e).sub(s); b.copy(d).multiplyScalar(c).addScaledVector(pole, Math.sqrt(1 - c * c)); aim(A.up, a, b);
+          A.low.getWorldPosition(e); A.hand.getWorldPosition(h);
+          a.copy(h).sub(e); b.copy(t).sub(e); aim(A.low, a, b);
+        }
+      };
+      const step = P.mixer.update.bind(P.mixer);
+      P.mixer.update = dt => { const r = step(dt); pose(); return r; };
+      pose();
     }
 function laSlateGo(B, where) {
       if (!B) return Promise.resolve();

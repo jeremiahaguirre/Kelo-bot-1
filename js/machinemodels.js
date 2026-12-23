@@ -57,6 +57,7 @@ const MM_MAT_DEFS = {
   bench: { color: 0x8a6a45, roughness: 0.75, metalness: 0 },
   concrete: { color: 0x9a9a94, roughness: 0.95, metalness: 0 },
   firebrick: { color: 0xb5651d, roughness: 0.95, metalness: 0 },
+  fireclay: { color: 0xcbb08a, roughness: 0.95, metalness: 0 },   // (insulating firebrick: pale buff, not house brick)
   powder: { color: 0xe8e6df, roughness: 1, metalness: 0 },
   metalPowder: { color: 0x8e9298, roughness: 0.8, metalness: 0.6 },
   tiPowder: { color: 0x7b7f86, roughness: 0.75, metalness: 0.65 },
@@ -118,7 +119,7 @@ const MM_FINISH = {
   red: ['painted', {}, { metalness: 0.15 }], blue: ['painted'], navy: ['painted'], green: ['painted'], sienci: ['painted'], teal: ['painted'], wcGrey: ['painted'],
   steel: ['steel'], alu: ['steel', { texture: 'brushed' }, { roughness: 0.28, metalness: 0.8 }], copper: ['copper'], brass: ['brass'],
   wood: ['wood'], ply: ['wood'], mdf: ['wood', {}, { roughness: 0.9 }], bench: ['wood'],
-  concrete: ['stone', { repeat: 2 }, { roughness: 0.95 }], firebrick: ['brick', {}, { roughness: 0.95 }],
+  concrete: ['stone', { repeat: 2 }, { roughness: 0.95 }], firebrick: ['brick', {}, { roughness: 0.95 }], fireclay: ['stone', { repeat: 2 }, { roughness: 0.95 }],
   argon: ['painted'], oxygen: ['painted'], rubber: [null], tire: [null],
   offWhite: ['painted', {}, { metalness: 0.12 }], lightGrey: ['painted'], anthracite: ['painted', {}, { roughness: 0.48 }],
   blackAnod: ['steel', { texture: 'brushed' }, { roughness: 0.38, metalness: 0.6 }], castIron: ['iron'], plateAlu: ['steel', { texture: 'brushed' }, { roughness: 0.3, metalness: 0.75 }]
@@ -127,7 +128,7 @@ Object.keys(MM_FINISH).forEach(k => { if (!MM_FINISH[k][0]) delete MM_FINISH[k];
 
 // ...and what it is really made of (js/surfaces.js): the same surfaces his own things have, at their real size on the machine
 const MM_SURFACE = { steel: 'steel', millIron: 'steel', satinSteel: 'steel', alu: 'aluminium', aluAnod: 'aluminium', plateAlu: 'aluminium', blackAnod: 'aluminium', copper: 'copper', brass: 'brass', gold: 'brass', castIron: 'castiron', bronzeCast: 'castiron', ironCast: 'castiron', bronzeMilled: 'machined', ironMilled: 'machined', rubber: 'rubber', tire: 'rubber', black: 'plastic',
-  wood: 'pine', ply: 'plywood', mdf: 'mdf', bench: 'oak', concrete: 'concrete', firebrick: 'firebrick', powder: 'powder', metalPowder: 'powder', tiPowder: 'powder', paper: 'paper', greyResin: 'plastic', pei: 'plastic', stripe: 'paint', hazard: 'paint' };
+  wood: 'pine', ply: 'plywood', mdf: 'mdf', bench: 'oak', concrete: 'concrete', firebrick: 'firebrick', fireclay: 'firebrick', powder: 'powder', metalPowder: 'powder', tiPowder: 'powder', paper: 'paper', greyResin: 'plastic', pei: 'plastic', stripe: 'paint', hazard: 'paint' };
 ['white', 'grey', 'haas', 'haasRed', 'dark', 'yellow', 'orange', 'red', 'blue', 'navy', 'green', 'sienci', 'teal', 'wcGrey', 'argon', 'oxygen'].forEach(k => { MM_SURFACE[k] = 'paint'; });
 // After a machine is built: join its static parts per material, so a detailed machine still costs a
 // handful of draw calls. Its moving parts (whatever its userData points at, one level into objects and

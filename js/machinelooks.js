@@ -5,7 +5,7 @@
 // The file is in metres round the machine's spot on the floor, its meshes named <part>__<material>__<0|1 small>: a part of userData (a door, the
 // recoater...) or 'body'. Each is laid into its part's own space where the part rests, so a machine stretched to its size shows it unstretched.
 const ML_DIR = 'assets/models/workshop/machines/';
-const ML_KEYS = new Set(['dmls', 'sls', 'ebm', 'mjf', 'mjfstation', 'binder', 'polyjet', 'depowder', 'beadblast', 'furnace', 'edm', 'haasvs1', 'haasvs3', 'taurus', 'avid4896', 'avid60120', 'altmill', 'shopsaber', 'laguna', 'dust', 'printbench', 'fdm', 'sla', 'dlp', 'msla', 'wash', 'cure', 'waterjet', 'ded', 'lom', 'bandsaw', 'laser']);
+const ML_KEYS = new Set(['dmls', 'sls', 'ebm', 'mjf', 'mjfstation', 'binder', 'polyjet', 'depowder', 'beadblast', 'furnace', 'edm', 'haasvs1', 'haasvs3', 'taurus', 'avid4896', 'avid60120', 'altmill', 'shopsaber', 'laguna', 'dust', 'printbench', 'fdm', 'sla', 'dlp', 'msla', 'wash', 'cure', 'waterjet', 'ded', 'lom', 'bandsaw', 'laser', 'glassfurnace', 'gloryhole', 'annealer', 'marver', 'glassbench', 'pipewarmer']);
 // (the desktop machines' files stand on their bench's top, js/additive.js DESK; the laser cutter is still drawn a unit to the metre, 62 %: floor 2 gets its real sizes in one go)
 const ML_FIT = { laser: { s: 1, y: 0 } }; ['fdm', 'sla', 'dlp', 'msla', 'wash', 'cure'].forEach(k => { ML_FIT[k] = { s: 1.6, y: 1.28 }; });
 const ML_TURNS = ['gauge'];      // (small parts that turn in place: they get a frame of their own that is not stretched)
@@ -133,7 +133,7 @@ function machineLook(m, key, def) {
       const rest = {}, inv = new THREE.Matrix4();
       Object.entries(P).forEach(([k, o]) => { const M = new THREE.Matrix4(); for (let a = o; a && a !== m; a = a.parent) { a.updateMatrix(); M.premultiply(a.matrix); } rest[k] = inv.copy(M).invert().multiply(toM).clone(); });
       rest.body = toM;
-      const drawn = new Set(); m.traverse(o => { if (o.isMesh) drawn.add(o); }); Object.values(m.userData.wshTools || {}).forEach(t => { if (t && t.isObject3D) t.traverse(o => drawn.delete(o)); });   // (what is put on it while the file is on its way is not its body: his tools on their hooks, the sheet on the bed)
+      const drawn = new Set(); m.traverse(o => { if (o.isMesh) drawn.add(o); }); Object.values({ ...m.userData.wshTools, ...m.userData.glassTools }).forEach(t => { if (t && t.isObject3D) t.traverse(o => drawn.delete(o)); });   // (what is put on it while the file is on its way is not its body: his tools on their hooks, the sheet on the bed)
       const job = { m, key, rest, P, drawn }, rec = mlFile(key);
       if (key === 'laser') mlLaserDuct(m, def);
       if (rec.scene) return mlApply(job, rec.scene);

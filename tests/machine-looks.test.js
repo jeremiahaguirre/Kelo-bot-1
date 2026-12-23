@@ -12,6 +12,10 @@ loadScript(ctx, 'js/machinelooks.js');
 const ADD = fs.readFileSync(path.join(ROOT, 'js/additive.js'), 'utf8'), BENCH = `(() => { const WS_REAL = 1.6; ${ADD.slice(ADD.indexOf('const DESK = {'), ADD.indexOf("registerWorkshopMachine({\n  key: 'printbench'"))}; return deskBenchModel(); })()`;
 const SHOP = { printbench: BENCH, fdm: 'fdmPrinterModel()', sla: 'slaPrinterModel()', dlp: 'dlpPrinterModel()', msla: 'msslaPrinterModel()', wash: 'washStationModel()', cure: 'cureStationModel()',
   waterjet: 'waterjetBoothModel()', ded: 'dedCellModel()', bandsaw: 'bandsawModel()', laser: 'laserCutterModel()', lom: '(() => { const m = lomPrinterModel(), g = new THREE.Group(); mmBox(g, 0.9, 0.6, 0.65, "dark"); m.position.y = 0.6; g.add(m); g.userData = m.userData; return g; })()' };
+// (floor 3's glass studio, js/glassstudio.js)
+runInCtx(ctx, fs.readFileSync(path.join(ROOT, 'js/glassstudio.js'), 'utf8'));
+const GLASS = { glassfurnace: 'glassFurnaceModel()', gloryhole: 'gloryHoleModel()', annealer: 'annealerModel()', marver: 'marverModel()', glassbench: 'glassBenchModel()', pipewarmer: 'pipeWarmerModel()' };
+Object.assign(SHOP, GLASS);
 const KEYS = JSON.parse(runInCtx(ctx, 'JSON.stringify([...ML_KEYS])')).filter(k => !SHOP[k]);
 
 // (the plain stand-ins for a camera far off, js/machinelooks.js mlFarStand, have a test of their own)
@@ -86,6 +90,15 @@ describe('the Workshop floors\' looks', () => {
     const A = box(m), B = box(scene);
     ['x', 'y', 'z'].forEach(q => ['min', 'max'].forEach(e => assert.ok(Math.abs(A[e][q] - (B[e][q] * f.s + (q === 'y' ? f.y : 0))) < 0.004, `${k} ${e} ${q} ${A[e][q]} ${B[e][q]}`)));
     ['x', 'z'].forEach(q => assert.ok(A.max[q] < old.max[q] + 0.09 && A.min[q] > old.min[q] - 0.09, `${k} ${q} ${A.min[q]}..${A.max[q]}, drawn ${old.min[q]}..${old.max[q]}`));
+  });
+  it('the glass studio: the furnace\'s door held raised, the annealer\'s lid held open, clear of the wall behind and over a vase', () => {
+    const lift = runInCtx(ctx, 'GLASS_DOOR_LIFT'), Sf = shapes(read(file('glassfurnace')), (n, v) => { if (/^door__/.test(n)) v.y += lift; }); assert.deepEqual(loose(Sf), [], 'raised');
+    const low = Math.min(...Sf.filter(s => /^door__/.test(s.name)).map(s => s.lo[1])); assert.ok(low > 1.21, `the port is free under the door (${low})`);
+    const u = runInCtx(ctx, 'annealerModel()').userData, h = u.lid.position, b = -0.4, turn = (n, v) => { if (!/^lid__/.test(n)) return; const y = v.y - h.y, z = v.z - h.z; v.y = h.y + y * Math.cos(b) - z * Math.sin(b); v.z = h.z + y * Math.sin(b) + z * Math.cos(b); };
+    const Sa = shapes(read(file('annealer')), turn); assert.deepEqual(loose(Sa), [], 'open');
+    const at = JSON.parse(runInCtx(ctx, 'JSON.stringify(WORKSHOP_MACHINES.annealer.at)')).z, wall = -7.35, back = Math.min(...Sa.map(s => s.lo[2])) * 1.6 + at; assert.ok(back > wall, `the open lid ${back} before the wall ${wall}`);
+    // (the tallest piece on the shelf under the shut lid)
+    const S = shapes(read(file('annealer'))), roof = Math.min(...S.filter(s => /^lid__copper/.test(s.name)).map(s => s.lo[1])), vase = runInCtx(ctx, 'GLASS_SHAPES.vase.h'); assert.ok(0.95 - 0.1 / 1.6 + vase < roof - 0.02, `${0.95 - 0.1 / 1.6 + vase} under ${roof}`);
   });
   it('from far off the plain machine stands for the look: never both, never none, with far fewer triangles', () => {
     const K = 'haasvs3', m = stand(ctx, K); m.updateMatrixWorld(true); const was = new THREE.Box3().setFromObject(m, true);

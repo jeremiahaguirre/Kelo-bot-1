@@ -14,6 +14,7 @@ const CAMS = (E.CAMS || 'front:28:16:1,left:-40:14:1').split(',').map(s => { con
       const def = WORKSHOP_MACHINES[k]; if (def.building === 'north') delete wnModels[k]; else if (def.building === 'hall') delete hallModels[k]; else { buildWorkshop3D(); wsDropModel(k); }
       const m = workshopModel(k), u = m.userData, h = new THREE.Scene(), up = u.inner && u.inner !== m && u.inner.position.y > 0.9 ? u.inner.position.y : 0;   // (a desktop machine stands on its bench: the plate is the bench's top)
       if (mill !== null && u.work) { u.work.visible = true; gmEyeLay(m); gmMillAt(m, mill, 0); wsClearSpray(m); }
+      if (door && k === 'glassfurnace') u.door.position.y += GLASS_DOOR_LIFT; if (door && k === 'annealer') u.lid.rotation.x = -.4;
       if (door && u.doorTurn) amDoorSet(u, u.doorGrip.up ? AM_LID_OPEN : AM_DOOR_OPEN);
       m.removeFromParent(); m.position.x -= def.at.x; m.position.z -= def.at.z; const g = new THREE.Group(); g.add(m); g.rotation.y = -(def.at.ry || 0); g.position.y = -m.position.y - up; h.add(g);
       h.background = new THREE.Color(night ? 0x0b1020 : 0xb8c6d2); h.environment = scene.environment; h.environmentIntensity = night ? .12 : 1;

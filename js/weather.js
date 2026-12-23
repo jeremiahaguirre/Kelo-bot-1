@@ -650,9 +650,8 @@ async function testTheIce(originLabel = 'Testing the Ice') {
         state.moodTitle = 'Drilling a test hole in the ice';
         state.speechBubble = 'Brrrrr... through the ice...';
         renderAllUI();
-        await new Promise(r => setTimeout(r, 3500));
-        state.microPose = 'normal';
-        // The hole stays there for the rest of the winter's visit: dark water in a ring of ice shavings
+        // The hole stays there for the rest of the winter's visit: dark water in a ring of ice shavings, both
+        // growing while he drills (it was there at once when he had done)
         if (iceHoleMesh) scene.remove(iceHoleMesh);
         const hx = spot.x, hz = spot.z + 1.0;
         const water = new THREE.Mesh(new THREE.CircleGeometry(0.16, 18), new THREE.MeshStandardMaterial({ color: 0x0b2f4a, roughness: 0.05, metalness: 0.2 }));
@@ -663,7 +662,12 @@ async function testTheIce(originLabel = 'Testing the Ice') {
         iceHoleMesh = new THREE.Group();
         iceHoleMesh.add(water, shavings);
         iceHoleMesh.position.set(hx, ICE_Y + 0.008, hz);
+        const grow = k => { const w = Math.max(0.005, Math.min(1, k * 1.6)); water.scale.setScalar(w); shavings.scale.setScalar(w); };
+        grow(0);
         scene.add(iceHoleMesh);
+        await keloTween(3500, grow);
+        grow(1);
+        state.microPose = 'normal';
         const cm = iceThicknessCm();
         state.iceLastTest = { winter: winterId(), cm, at: Date.now() };
         if (cm >= ICE_SAFE_CM) {
@@ -837,6 +841,71 @@ function weatherClearSnowman() {
       mats.forEach(m => m.dispose());
       weatherSnowmanMesh = null;
     }
+// He makes it: each ball rolled up out of the snow, growing as he pushes it along, the two smaller ones lifted onto the first; then
+// the coals, the carrot and the scarf, each put on by hand (it stood there whole at once). False if he could not get there
+const WEATHER_SNOWMAN = { r: [0.52, 0.38, 0.27], y: [0.45, 1.18, 1.72], roll: 3.4 };
+function weatherSnowmanBall(r, mat) {
+      // (packed by hand: not quite round)
+      const g = new THREE.SphereGeometry(r, 22, 16), p = g.attributes.position;
+      if (p && p.count) for (let i = 0; i < p.count; i++) { const x = p.getX(i) / r, y = p.getY(i) / r, z = p.getZ(i) / r, k = 1 + 0.02 * Math.sin(5 * x + 2 * y) * Math.cos(4 * z + y) + 0.012 * Math.sin(11 * y + 3 * x); p.setXYZ(i, x * r * k, y * r * k, z * r * k); }
+      if (g.computeVertexNormals) g.computeVertexNormals();
+      const b = new THREE.Mesh(g, mat); b.castShadow = true;
+      const o = new THREE.Group(); o.name = 'rolled ball'; o.userData.ownSize = true; o.add(b);
+      return o;
+    }
+async function weatherSnowmanMake(sx, sz) {
+      const S = WEATHER_SNOWMAN, ground = (x, z) => typeof getAnalyticalGroundHeight === 'function' ? getAnalyticalGroundHeight(x, z) : 0, sy = ground(sx, sz);
+      weatherClearSnowman();
+      const snow = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.9 }), coal = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.7 });
+      const carrot = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.6 }), wool = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.8 });
+      const sm = weatherSnowmanMesh = new THREE.Group();
+      sm.position.set(sx, sy, sz); scene.add(sm);
+      const mine = () => weatherSnowmanMesh === sm;   // (melted or cleared meanwhile: he leaves it)
+      // (his hands take and set things down only once he stands)
+      const stands = async () => { for (let k = 0; k < 40 && typeof keloHandoffCan === 'function' && !keloHandoffCan(); k++) await new Promise(r => setTimeout(r, 50)); };
+      const V = new THREE.Vector3();
+      for (let i = 0; i < 3 && mine(); i++) {
+        const R = S.r[i], stop = i ? sx - S.r[0] - 0.5 - R : sx, end = { x: stop - R - 0.36, z: sz }, from = { x: end.x - S.roll, z: sz };
+        if (!(await walkThere(from, 'fresh snow'))) return false;
+        const ball = weatherSnowmanBall(R, snow), x0 = state.botPos.x, len = Math.max(0.5, end.x - x0), low = i ? 0 : R - S.y[0];
+        let r = 0, on = true;
+        // (before his hands, its middle its own size and a forearm ahead of him; it turns as far as it has come)
+        const put = () => { const k = Math.max(0.004, Math.min(1, (state.botPos.x - x0) / len)); r = R * Math.pow(k, 0.7); ball.scale.setScalar(r / R); const x = Math.min(stop, state.botPos.x + r + 0.36); ball.position.set(x, ground(x, sz) + r - low * k, state.botPos.z); ball.rotation.z = -(x - x0) / Math.max(0.15, r); };
+        put(); scene.add(ball);
+        const hook = { fn: () => { if (on) put(); }, failed: false }; if (typeof keloFrameHooks !== 'undefined') keloFrameHooks.push(hook);
+        const hands = () => { const p = ball.position; return { l: new THREE.Vector3(p.x - r * 0.75, p.y + r * 0.6, p.z - Math.min(0.2, r * 0.6)), r: new THREE.Vector3(p.x - r * 0.75, p.y + r * 0.6, p.z + Math.min(0.2, r * 0.6)) }; };
+        let ok = false;
+        try { if (typeof setKeloReach === 'function') setKeloReach(hands, 60000); ok = await walkThere(end, 'the snowman'); } finally { on = false; if (typeof keloFrameHooks !== 'undefined' && keloFrameHooks.includes(hook)) keloFrameHooks.splice(keloFrameHooks.indexOf(hook), 1); if (typeof clearKeloReach === 'function') clearKeloReach(hands); }
+        if (!ok || !mine()) { if (ball.parent) ball.parent.remove(ball); return false; }
+        const keep = o => { sm.attach(o); o.position.set(0, S.y[i], 0); o.scale.setScalar(1); };
+        if (!i) { await keloTween(300, k => { ball.scale.setScalar(r / R + (1 - r / R) * k); ball.position.lerp(V.set(sx, sy + S.y[0], sz), k); }); keep(ball); continue; }
+        // up off the snow and onto the one below
+        await stands();
+        setCarriedObject(ball, 0, { from: { x: ball.position.x, y: ball.position.y - r, z: ball.position.z } });
+        await keloHandoffSettled();
+        if (!(await walkThere({ x: sx - S.r[0] - 0.42, z: sz }, 'the snowman')) || !mine()) return false;
+        await stands();
+        await new Promise(done => { setCarriedObject(null, 0, { to: { x: sx, y: sy + S.y[i] - R, z: sz }, placed: o => { if (mine()) keep(o); else if (o.parent) o.parent.remove(o); done(); } }); setTimeout(done, 3000); });
+        await keloHandoffSettled();
+      }
+      if (!mine()) return false;
+      // the face looks at him, where he stands (-x)
+      const face = new THREE.Group(); face.rotation.y = -Math.PI / 2; face.userData.popOk = 'out of his fist, where he presses it in'; sm.add(face);
+      const part = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.userData.popOk = 'out of his fist, where he presses it in'; return m; };
+      const nose = part(new THREE.ConeGeometry(0.04, 0.2, 10), carrot, 0, 1.71, 0.33); nose.rotation.x = Math.PI / 2;
+      const scarf = part(new THREE.TorusGeometry(0.27, 0.05, 8, 24), wool, 0, 1.48, 0); scarf.rotation.x = Math.PI / 2;
+      const bits = [part(new THREE.SphereGeometry(0.035, 10, 8), coal, -0.09, 1.78, 0.25), part(new THREE.SphereGeometry(0.035, 10, 8), coal, 0.09, 1.78, 0.25), nose, scarf];
+      for (const o of bits) {
+        const both = o === scarf, at = face.localToWorld(o.position.clone()), L = face.localToWorld(new THREE.Vector3(0.24, 1.5, 0.2)), Rr = face.localToWorld(new THREE.Vector3(-0.24, 1.5, 0.2)), reach = () => both ? { l: L, r: Rr } : { l: null, r: at };
+        if (typeof setKeloReach === 'function') setKeloReach(reach, 20000);
+        await new Promise(r => setTimeout(r, 800));
+        if (mine()) face.add(o);
+        await new Promise(r => setTimeout(r, 400));
+        if (typeof clearKeloReach === 'function') clearKeloReach(reach);
+        if (!mine()) return false;
+      }
+      return true;
+    }
 async function buildSnowmanActivity(originLabel = 'Winter Fun') {
       if (currentSeason() !== 'Winter' || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
       const run = async () => {
@@ -850,30 +919,7 @@ async function buildSnowmanActivity(originLabel = 'Winter Fun') {
         state.speechBubble = 'The snow is packing together nicely—time to build a snowman!';
         renderAllUI();
         if (!(await walkThere({ x: sx - 1.2, z: sz }, 'my front yard'))) return false;
-        if (typeof scene !== 'undefined' && scene) {
-          weatherClearSnowman();
-          const sm = new THREE.Group();
-          const snow = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.9 });
-          const coal = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.7 });
-          const carrot = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.6 });
-          const scarf = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.8 });
-          [[0.52, 0.45], [0.38, 1.18], [0.27, 1.72]].forEach(([r, y]) => {
-            const b = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), snow);
-            b.position.y = y; b.castShadow = true; sm.add(b);
-          });
-          [-0.09, 0.09].forEach(ex => {
-            const eye = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 6), coal);
-            eye.position.set(ex, 1.78, 0.24); sm.add(eye);
-          });
-          const nose = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.2, 6), carrot);
-          nose.rotation.x = Math.PI / 2; nose.position.set(0, 1.71, 0.32); sm.add(nose);
-          const sc = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.05, 6, 14), scarf);
-          sc.rotation.x = Math.PI / 2; sc.position.y = 1.48; sm.add(sc);
-          const sy = typeof getAnalyticalGroundHeight === 'function' ? getAnalyticalGroundHeight(sx, sz) : 0;
-          sm.position.set(sx, sy, sz);
-          scene.add(sm);
-          weatherSnowmanMesh = sm;
-        }
+        if (typeof scene !== 'undefined' && scene && !(await weatherSnowmanMake(sx, sz))) return false;
         state.happiness = Math.min(100, (state.happiness || 0) + 10);
         state.calmLevel = Math.min(100, (state.calmLevel || 0) + 8);
         state.changedLatelySummary = 'Built a snowman with a red scarf in his snowy front yard.';

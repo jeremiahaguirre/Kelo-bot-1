@@ -26,13 +26,23 @@
   const where = o => { box.setFromObject(o); if (box.isEmpty()) return null; box.getCenter(c); box.getSize(sz); return { x: c.x, y: c.y, z: c.z, w: sz.x, h: sz.y, d: sz.z }; };
   // (where a thing that was taken out of its parent this moment stood in it)
   const was = (o, p) => { const q = o.parent; if (q === p) return where(o); if (q) return null; o.parent = p; try { return where(o); } finally { o.parent = q; o.updateMatrixWorld(true); } };
-  const name = o => { const r = []; for (let q = o; q && q !== scene && r.length < 3; q = q.parent) { const s = q.userData && (q.userData.itemName || q.userData.buildingModel || q.userData.what) || q.name; if (s) r.push(String(s).slice(0, 40)); } return r.join(' < ') || (o.isMesh ? `mesh ${o.geometry.type} ${o.material && o.material.name || ''} ${o.material && o.material.color ? '#' + o.material.color.getHexString() : ''}` : `group of ${o.children.length}`); };
+  const name = o => { const r = []; for (let q = o; q && q !== scene && r.length < 3; q = q.parent) { const s = q.userData && (q.userData.itemName || q.userData.buildingModel || q.userData.what) || q.name; if (s) r.push(String(s).slice(0, 40)); } return r.join(' < ') || (o.isMesh ? `mesh ${o.geometry.type} ${o.material && o.material.name || ''} ${o.material && o.material.color ? '#' + o.material.color.getHexString() : ''}` : `group of ${o.children.length} (${inIt(o)})`); };
+  // (a thing without a name: what it is made of, the first few of its parts, so that it can be found in the code)
+  const inIt = o => { const r = []; o.traverse(q => { if (q.isMesh && r.length < 3 && q.material) { const m = Array.isArray(q.material) ? q.material[0] : q.material; r.push((q.geometry.type || '').replace('Geometry', '').slice(0, 8) + (m.name ? ' ' + m.name : '') + (m.color ? ' #' + m.color.getHexString() : '')); } }); return r.join(', '); };
   const dist = (P, q) => { const dx = Math.max(0, Math.abs(P.x - q.x) - q.w / 2), dz = Math.max(0, Math.abs(P.z - q.z) - q.d / 2), dy = Math.max(0, Math.abs(P.y + 1 - q.y) - q.h / 2 - 1); return dy > 2.6 || Math.max(q.w, q.d) > 16 ? 1e9 : Math.hypot(dx, dy, dz); };   // (another floor; a whole chunk of the land drawn as one)
   const known = {}, T0 = performance.now(), LOADING = 10000;
   // (known by name, userData.popOk: why it may come and go; counted apart)
   const ok = o => { for (let q = o; q && q !== scene; q = q.parent) if (q.userData && q.userData.popOk) return q.userData.popOk; return null; };
+  // (known by what it is: a town room opened for the lens as he goes in and shut behind him, js/interiors.js interiorShow; lamps and screens going on and
+  // off; the Workshop's machines loading behind its walls while he is out of doors)
+  const lampsOnly = o => { let n = 0, all = true; o.traverse(q => { if (q.isMesh) { n++; const m = Array.isArray(q.material) ? q.material[0] : q.material; if (!m || !m.isMeshBasicMaterial) all = false; } }); return n > 0 && all; };
+  const known1 = (o, w) => {
+    if (typeof interiorRooms !== 'undefined') for (const k in interiorRooms) { const r = interiorRooms[k]; if (r && (o === r.inside || o === r.front || o === r.roof)) return 'a room opened or shut as he goes in or out'; }
+    if (lampsOnly(o)) return 'lamps and screens on or off';
+    if (!indoorTrip.active && typeof WORKSHOP_SITE !== 'undefined' && Math.abs(w.x - WORKSHOP_SITE.x) < WORKSHOP_SITE.w / 2 - 0.3 && w.z < WORKSHOP_SITE.z + WORKSHOP_SITE.d / 2 - 0.3 && w.z > WORKSHOP_SITE.z + WS_WING.z - WS_WING.d / 2 + 0.3 && Math.hypot(w.x - keloGroup.position.x, w.z - keloGroup.position.z) > 5) return 'behind the Workshop\'s walls, he is out of doors';
+    return null; };
   function note(kind, o, w, d, extra = '') {
-    const why = performance.now() - T0 < LOADING ? 'models in for their stand-ins, the first seconds' : ok(o); if (why) { known[why] = (known[why] || 0) + 1; return; }
+    const why = performance.now() - T0 < LOADING ? 'models in for their stand-ins, the first seconds' : ok(o) || (/hands|jumps/.test(kind) ? null : known1(o, w)); if (why) { known[why] = (known[why] || 0) + 1; return; }
     const s = [w.w, w.h, w.d].map(v => +(v / U).toFixed(2)), k = kind + '|' + name(o).replace(/\d+/g, '#') + '|' + S.step, e = log.get(k) || { kind, what: name(o), size: s, m: 99, n: 0, step: S.step, title: state.moodTitle, first: +(performance.now() / 1000).toFixed(1), at: [w.x, w.y, w.z].map(v => +v.toFixed(1)), extra, inside: typeof indoorTrip !== 'undefined' && indoorTrip.active };
     e.n++; e.m = Math.min(e.m, +(d / U).toFixed(1)); log.set(k, e);
   }
@@ -83,7 +93,7 @@
         if (wasHeld.has(a.o)) continue;               // (he set it down)
         note('appears', a.o, a.w, dist(P, a.w));
       }
-      for (const b of gone) note('vanishes', b.o, b.w, dist(P, b.w));
+      for (const b of gone) note('vanishes', b.o, b.w, dist(P, b.w), b.o.parent ? 'hidden' : 'taken out');
     }
     // jumps: only things standing by themselves in the scene (parts of a machine move as they like)
     const now = new Map();

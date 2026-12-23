@@ -56,6 +56,11 @@ PARTS.practice = { extra: true, game: 600, play: told(async ({ step, own, wait }
   readyToOperate = () => true; scheduleReturnHome = () => {}; startProject = async () => false; const v = findScooter(); renderVehicles3D(); await wait(12000);
   await step('practice', () => own(async () => { const r = await practiseSkill({ key: 'vehicle-scooter', label: 'riding the bike', kind: 'scooter', vehicle: v }); await wait(3000); return JSON.stringify([r, v.plugged, +Math.hypot(v.x - SCOOTER_DOCK.x, v.z - SCOOTER_DOCK.z).toFixed(2)]) + told(); }), 500000);
 }) };
+PARTS.snowman = { extra: true, game: 300, play: told(async ({ step, own, wait }) => {
+  startProject = megaPlanOnMyOwn = async () => false; currentSeason = () => 'Winter'; state.knowsSnow = true; await wait(1500);
+  await step('the snowman', () => own(async () => { const r = await buildSnowmanActivity('test'); await wait(1500); return r + ' ' + (weatherSnowmanMesh ? weatherSnowmanMesh.children.length : 0) + ' parts' + told(); }), 250000);
+  await step('the ice', () => own(async () => { const r = await testTheIce('test'); await wait(1500); return r + told(); }), 250000);
+}) };
 // buy: everything on sale in an LA shop, one after the other, each looked for, taken off its display, paid and carried out (SHOP=beachGear, ITEMS='st-tee|st-cap': only these)
 { const { laEnter, laPut } = require('./solid-parts-out.cjs');
   PARTS.buy = { extra: true, game: 1300, arg: { shop: process.env.SHOP || 'beachGear', items: process.env.ITEMS || '.' }, play: new Function('return async ({ step, arg, wait, own, S }) => {' + laEnter + laPut + 'laJobLeft = () => 0; const sh = laWorld.shops[arg.shop]; if (sh.stock) await sh.stock.loaded; for (const c of sh.catalog.filter(c => new RegExp(arg.items).test(c.id))) { put(arg.shop); indoorTrip.pose = null; walletState().balance = 5000; await wait(500); await step("buys " + c.name, async () => { const n = sh.stock ? sh.stock.slots.filter(s => s.taken).length : 0, r = await laShopVisit(arg.shop, c.id); return (r ? "done" : "NOT BOUGHT") + ", off the shelf " + (sh.stock ? sh.stock.slots.filter(s => s.taken).length - n : "-"); }, 300000); } }')() }; }

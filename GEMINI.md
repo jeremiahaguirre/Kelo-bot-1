@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 08:00 UTC: trial/eightythird 820dfe09: BUG-281's other half joined (fix/bed-up c855ddc, Items and hands #2): getting up, the shin was 39.8 cm in the mattress, now never (three plays before and after); getting in unchanged. Items and hands #2 is on BUG-303.
+
 - 2026-12-23 07:57 UTC: Performance #9, dump truck, trial 83 (a590fdfd) against main, 4 runs of 8 copies: driving, whole frame, same places Low +3.6 % (±1.4), High +1.1 % (±1.4); standing Low -2.6 %, High -2.5 %, draws equal (the +4.4 % seen before came from the test's parking). High is through; for Low they make three functions cheaper (shadowBatchSame, vsMapFrame, solidScanFrame while riding), then Low once more.
 
 - 2026-12-23 07:54 UTC: BUG-299 is LIVE: with LA unlocked no motor vehicle gets to the north by Pass Road (heavy wrecker, towing in: "no way" on main 54cfb98c and on 330a140d). Driving #32 plays all 54 trips with LA on main against the trial with Airplane #9's cure (js/railbridge.js).

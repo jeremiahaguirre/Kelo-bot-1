@@ -68,12 +68,15 @@ function profile(L, frames) {
   for (const j of [0, 1]) { const d = [...new Set([...a.keys(), ...b.keys()])].map(k => [k, (a.get(k) || Z)[j], (b.get(k) || Z)[j]]).sort((p, q) => (q[2] - q[1]) - (p[2] - p[1])), row = q => `${q[0]} ${q[1].toFixed(2)}>${q[2].toFixed(2)}`; console.log(j ? '  by themselves, more:' : '  with what they call, more:', d.slice(0, 45).map(row).join(', ')); console.log('    less:', d.slice(-15).reverse().map(row).join(', ')); }
 }
 (async () => {
+  // (a build that broke off leaves the loose scripts and no bundle: it runs, and is slower than what anybody plays)
+  for (const d of [A, B]) if (!require('fs').readdirSync(path.join(d, 'js')).some(f => /^kelo\.[0-9a-f]+\.js$/.test(f))) { console.error('NOT A FINISHED BUILD: ' + d + ' has no js/kelo.<hash>.js'); process.exit(2); }
   const t0 = Date.now(), at = () => Math.round((Date.now() - t0) / 1000), N = +COPIES;
   // (several browsers of each build: one and the same build takes 1 to 2 % more or less in one browser than in the next)
   const S = await Promise.all(Array.from({ length: N * 2 }, (_, i) => open(i % 2 ? B : A, i % 2 ? process.env.PREB : process.env.PREA).then(async s => { const js = i % 2 ? process.env.INB : process.env.INA; if (js) await s.page.evaluate(js + '; 0'); return s; })));
   for (const area of AREAS.split(',')) {
     const said = await Promise.all(S.map(s => begin(s.page, area)));
-    await Promise.all(S.map(s => s.page.evaluate(([n, st]) => (async () => { __pictures(false); await __frames(n, st); __pictures(true); await __frames(100, st); })(), [area === 'town' || area === 'stand' ? 100 : 500, STEP])));   // (he sets off; then the first pictures of a place, its shaders and shadows)
+    // (the town 15 s: for the first eight the Explore camera measures the roofs, js/explore.js, up to 2 ms a frame, and one build is done with it before the other)
+    await Promise.all(S.map(s => s.page.evaluate(([n, st]) => (async () => { __pictures(false); await __frames(n, st); __pictures(true); await __frames(100, st); })(), [area === 'town' || area === 'stand' ? 900 : 500, STEP])));   // (he sets off; then the first pictures of a place, its shaders and shadows)
     pin(); if (process.env.LOG) console.log(area, String(said[0]), 'ready', at(), 's');
     const P = process.env.PROF ? await Promise.all(S.map(async s => { const c = await s.page.context().newCDPSession(s.page); await c.send('Profiler.enable'); await c.send('Profiler.setSamplingInterval', { interval: 200 }); await c.send('Profiler.start'); return c; })) : [];
     const got = S.map(() => []);

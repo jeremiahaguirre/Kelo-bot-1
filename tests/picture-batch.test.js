@@ -171,6 +171,14 @@ describe('joined pictures', () => {
       for (let i = 0; i < 300; i++) { w.tick(100); w.chunkFrame(w.now()); w.pictureBatchFrame(w.now()); } same(w, 'joined again');
     }
   });
+  it('every finish a joined plain material is known by is looked at: none may change unseen', () => {
+    const src = read('picturebatch.js'), list = src.slice(src.indexOf('const PICTURE_PLAIN_KEYS = ['), src.indexOf('];', src.indexOf('const PICTURE_PLAIN_KEYS = ['))).match(/'(\w+)'/g).map(k => k.slice(1, -1));
+    const ctx = vm.createContext({ THREE, chunkDefaultBeforeRender: THREE.Material.prototype.onBeforeRender, chunkDefaultBeforeCompile: THREE.Material.prototype.onBeforeCompile, pictureProgramKey: THREE.Material.prototype.customProgramCacheKey });
+    const part = n => { const i = src.indexOf('function ' + n + '('); return src.slice(i, src.indexOf('\nfunction ', i + 10)); };
+    vm.runInContext(part('picturePlainNote').split('\n')[0] + '\n' + part('picturePlainSame').split('\n    }\n')[0] + '\n}', ctx);
+    assert.ok(list.length > 20);
+    for (const k of list) { const m = new THREE.MeshStandardMaterial(), n = ctx.picturePlainNote(m); assert.ok(k in n, k + ' is noted'); const was = n[k]; n[k] = was === 'x' ? 'y' : 'x'; assert.equal(ctx.picturePlainSame(m, n), false, k); n[k] = was; assert.equal(ctx.picturePlainSame(m, n), true, 'and as it was, ' + k); }
+  });
   it('a door that closes again goes back into the joined shape', () => {
     const base = same(w).joined;
     group.rotation.y = 1; same(w, 'open'); w.tick(200); group.rotation.y = 0; same(w, 'just closed');

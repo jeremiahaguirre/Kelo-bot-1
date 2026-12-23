@@ -2210,7 +2210,7 @@ function wsLiftHomeFrame(now) {
 async function wsCallLift(site, cur) {
       const f = workshopTrip.floor;
       if (Math.abs(workshopTrip.liftY - (wsFloorY(f) - WS_F1)) < 0.02) return cur;
-      const x = WS_LIFT.x - WS_LIFT.w / 2 - 0.55, z = WS_LIFT_GAP[f][1] + 0.5, at = { x, z: z - 0.65 };
+      const x = WS_LIFT.x - WS_LIFT.w / 2 - 0.55, z = WS_LIFT_GAP[f][1] + 0.5, at = { x: x - 0.2, z: z - 0.65 };   // (a little west of the button: straight before it his thigh went into the mast and a deck column as he turned)
       await wsWalkTo(site, cur, at);
       tripFace(siteToWorld(site, x, z, 0));
       tripMood('Calling the freight elevator', "It's on another floor. I'll press the button.");

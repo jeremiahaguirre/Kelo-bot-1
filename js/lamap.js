@@ -834,7 +834,7 @@ function* laBuildStation(W) {
         // from getting off the train to the street outside, and back
         toPlaza: [laW(side.x1 - 2.2, hcz + 6, PY), laW(hx1 + 1.0, hcz, PY), laW(hcx, hcz, PY), laW(hx0 + 0.6, hcz, PY), laW(hx0 - 0.4, hcz, PY), laW(hx0 - 2.2, hcz, 0.15), street],
         fromPlaza: [laW(hx0 - 2.2, hcz, 0.15), laW(hx0 - 0.4, hcz, PY), laW(hcx, hcz + 2, PY)],
-        toPlatform: [laW(hcx, hcz, PY), laW(hx1 - 0.6, hcz, PY), laW(hx1 + 1.2, hcz, PY)],
+        toPlatform: [laW(hcx, hcz, PY), laW(hx1 - 0.6, hcz, PY), laW(hx1 + 1.2, hcz, PY), laW(waitL.x - 1.86, hcz - 2.5, PY)],   // (round the platform's bench: straight to the edge he walked with a leg in it)
         hall: { x0: hx0, x1: hx1, z0: hz0, z1: hz1, h: HH }
       };
       // (js/roomsight.js: its north and south walls and its roof are solid, the street's and the platform's sides glass)

@@ -1,149 +1,94 @@
-# The tandem vibratory asphalt roller (js/roadworks.js rwRollerModel(true), kind 'tandemroller').
+# The tandem vibratory asphalt roller (js/roadworks.js rwRollerModel(true), kind 'tandemroller'), a Cat CB2.7.
 # blender -b --python tools/blender/vehicles/tandemroller.py  ->  assets/models/vehicles/tandemroller.glb
 #
-# Sizes (metres; 1.6 units a metre). Reference: Cat CB2.7 utility compactor (cat.com: drums 1200 mm wide;
-# Hawthorne Cat: drums 720 mm across; Warren Cat CB2.7 GC: wheelbase 70.9 in = 1.80 m; Cat dealers: 2.52-2.60 m
-# long, 1.31 m wide, GC ROPS 2.595 m). Real size: drums 0.72 m across on pivots 1.80 m apart, 2.56 m over the
-# drum frames, 1.31 m over the drum frames (it was 3.4 m x 1.42 m with 0.775 m drums 2.5 m apart). The canopy's
-# underside stays at 2.72 m (2.80 m top, 0.2 m over the real ROPS) so seated adult Kelo fits (est.).
+# Sizes (metres; 1.6 units a metre). Cat CB2.7 utility compactor (cat.com: drums 1200 mm wide; Hawthorne Cat: drums 720 mm across; Warren Cat CB2.7 GC:
+# wheelbase 70.9 in = 1.80 m; Cat dealers: 2.52-2.60 m long, 1.31 m wide, GC ROPS 2.595 m). The canopy's underside is at 2.72 m (0.2 m over the real
+# one) so seated adult Kelo fits (est.); the cushion is 0.40 m over the 1.23 m platform.
+# What it is made of (looks: look.py, rollerkit.py; shapes est. from the maker's pictures): each drum in its fork under a frame with spray bar and
+# scrapers, the water tank in front, the engine's hood behind, the joint between them, an open platform with rails, steps and a four-post canopy.
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from vkit import *
-import math
+from rollerkit import *
 
+body = begin()
 U = 1.6
-reset()
-paint = mat('paint_yellow', 0xf2b705, metal=0.12, rough=0.38)
-dark = mat('frame_dark', 0x1f2937, metal=0.3, rough=0.6)
-drumm = mat('drum_steel', 0x9ca3af, metal=0.75, rough=0.35)
-water = mat('water_tank', 0x3b82f6, metal=0.1, rough=0.4)
-steel = mat('steel', 0x6b7280, metal=0.7, rough=0.4)
-black = mat('black', 0x15171a, rough=0.7)
-seatm = mat('seat', 0x26292e, rough=0.85)
-lamp = mat('lamp_white', 0xfff6d8, rough=0.2, emit=0xfff0c8, emit_strength=0.6)
-amber = mat('lamp_amber', 0xf59e0b, rough=0.3, emit=0xf59e0b, emit_strength=0.6)
-red = mat('lamp_red', 0xd81e1e, rough=0.3, emit=0xef4444, emit_strength=0.5)
+DX, DR, DW, FL, RF = .9, .36, 1.2, 1.23, 2.72
+SX, CUSH = .45/U, 2.61/U
+colour('water_tank', 0xd9dcd6, 0, .5); SAME['seat_passenger'] = 'black'
+for nm, k in (('drum_F', 1), ('drum_R', -1)):
+    with on(empty(nm, (k*DX, DR, 0))): drum(DR, DW, 5, 40, .08, .022)
 
-DX, DR, DW = 0.9, 0.36, 1.2   # pivots 1.80 m apart (wheelbase), 0.72 m across
-body = empty('body')
+for k in (1, -1):      # (front and back alike, the back one turned round)
+    with at(ry=0 if k > 0 else 180):
+        for s in both():
+            # the fork's leg down to the hub, its rubber mount and cover
+            prism([(DX-.33, .86), (DX+.33, .86), (DX+.35, .72), (DX+.14, .27), (DX+.07, .22), (DX-.07, .22), (DX-.14, .27), (DX-.35, .72)], .612, .640, Y, b=.006)
+            lathe([(.115, .638), (.115, .648), (.10, .654), (0, .654)], D, x=DX, y=DR, seg=16, cap=False); 
+            with at(DX, DR, .6475): ring(.085, 6, .010, S, 0, .0065)
+            with wall(DX-.18, .74, .640): bolts([(-.08, .05), (.08, .05), (.28, .05), (.44, .05)], .012)
+        # scrapers on their arms, the spray bar with its nozzles
+        for x, r0, e in ((1.252, 30, 1), (.548, -30, -1)):
+            with at(x, .47, 0, rz=r0): box(-.008, .008, -.05, .04, -.58, .58, 'rubber', 0); box(-.012, .012, .02, .07, -.58, .58, D, 0)
+            for z in (-.5, .5): plate([(x-.02, .50, z), (x+.02, .50, z), (DX+.33*e+.02, .80, z), (DX+.33*e-.03, .80, z)], .014, D)
+        cyl((DX+.27, .765, -.615), (DX+.27, .765, .615), .014, 'rubber', seg=6)
+        for i in range(6): cyl((DX+.27, .765, -.5+i*.2), (DX+.25, .735, -.5+i*.2), .010, S, r1=.006, seg=5)
+# --- In front the water tank in its frame, lamps, the filler
+q = [(.54, .79), (1.27, .79), (1.285, .84), (1.285, .92), (1.22, 1.07), (1.10, 1.15), (.54, 1.15)]
+loft([[(x, y, z) for x, y in q] for z in (-.61, .61)], Y, b=.012)
+with wall(1.285, .88, 0, 'x'): stripes(.5, .07, 6)
+for s in both():
+    with at(1.246, .996, .46, rz=24):
+        with wall(0, 0, 0, 'x'): lamp(.15, .085, .03)
+    with wall(.92, .97, .61): door(.44, .22, Y, hinge=0)
+    with wall(.92, .97, .624): text('CB2.7', .075)
+lathe([(.075, -.01), (.075, .03), (.06, .045), (0, .045)], B, 'y', 1.135, 1.13, -.36, 14, cap=False)
+rail([(1.10, 1.14, .18), (1.10, 1.20, .18), (1.10, 1.20, .42), (1.10, 1.14, .42)], .010, B, .02)
 
-for name, x in (('drum_F', DX), ('drum_R', -DX)):
-    e = empty(name, (x, DR, 0))
-    cyl(name + '_shell', DR, DW, (0, 0, 0), drumm, 'z', e, 36)
-    for s in (-1, 1):
-        cyl(name + '_cap%d' % s, DR * 0.5, 0.05, (0, 0, s * (DW / 2 + 0.02)), dark, 'z', e, 16)
-        cyl(name + '_edge%d' % s, DR * 1.004, 0.03, (0, 0, s * (DW / 2 - 0.015)), steel, 'z', e, 36)
-        for i in range(5):
-            a = 2 * math.pi * i / 5
-            box(name + '_web%d_%d' % (s, i), (0.03, DR * 0.35, 0.02), (math.cos(a) * DR * 0.7, math.sin(a) * DR * 0.7, s * (DW / 2 + 0.005)), dark, e, rot=(0, 0, a))
-    # the drum's frame: side plates, top, scrapers, the water spray bar
-    sgn = 1 if x > 0 else -1
-    for s in (-1, 1):
-        profile(name + '_yoke%d' % s, [(x - 0.3, 0.18), (x + 0.3, 0.18), (x + 0.36, 0.45), (x + 0.3, 0.82), (x - 0.3, 0.82), (x - 0.36, 0.45)], 0.03, paint, body, zc=s * (DW / 2 + 0.035), bevel=0.01)
-        cyl(name + '_mount%d' % s, 0.12, 0.03, (x, DR, s * (DW / 2 + 0.04)), dark, 'z', body, 14)
-    box(name + '_top', (0.72, 0.12, DW + 0.1), (x, 0.84, 0), paint, body, bevel=0.03)
-    box(name + '_scraper', (0.04, 0.05, DW), (x + sgn * 0.365, 0.3, 0), dark, body, rot=(0, 0, sgn * 0.6))
-    cyl(name + '_spraybar', 0.02, DW, (x + sgn * 0.31, 0.62, 0), water, 'z', body, 8)
-    for s in (-1, 1):
-        box(name + '_lamp%d' % s, (0.03, 0.06, 0.1), (x + sgn * 0.33, 0.86, s * 0.5), lamp if sgn > 0 else red, body)
+# --- The middle: both half frames, the joint between them with its pin and rams, tanks under the platform
+box(-.52, .02, .62, 1.12, -.46, .46, Y, .015); box(.20, .56, .62, 1.12, -.40, .40, D, .012); box(.18, .56, 1.08, 1.16, -.52, .52, D, .006)
+for y in (.66, .98): box(.0, .22, y-.03, y+.03, -.16, .16, D, .010)
+cyl((.11, .56, 0), (.11, 1.10, 0), .06, S, seg=14)
+for s in both(): ram((-.06, .75, .30), (.27, .75, .33), .03, .6); hose([(.0, 1.02, .28), (.10, 1.08, .36), (.22, 1.02, .30)], .012)
+for s in both():
+    with wall(-.25, .87, .46): door(.40, .36, Y, hinge=0)
+    with wall(-.33, .93, .4745): sign(.085)
+    with wall(-.33, .80, .4745): info(.12, .06)
 
-# the main frame between the drums, the engine bay (rear) and the water tank, the articulation joint
-box('mainframe', (0.9, 0.5, 0.9), (0, 0.82, 0), paint, body, bevel=0.05)
-box('engine_cover', (0.9, 0.45, 1.05), (-0.55, 1.3, 0), paint, body, bevel=0.06)
-for i in range(5):
-    box('louvre%d' % i, (0.5, 0.01, 0.05), (-0.55, 1.527, -0.3 + i * 0.15), black, body)
-box('water_tank', (0.62, 0.32, 1.0), (-0.40, 1.69, 0), water, body, bevel=0.06)   # front face at x -0.09, behind the seat back
-cyl('tank_cap', 0.08, 0.05, (-0.40, 1.87, 0.3), black, 'y', body, 12)
-cyl('articulation', 0.1, 0.4, (0.5, 0.7, 0), steel, 'y', body, 12)
-cyl('exhaust', 0.045, 0.55, (-0.9, 1.75, 0.38), steel, 'y', body, 10)
-# --- The driver's place. Cat CB2.7 layout (est. from Cat CB2.7 pictures; no dimensioned sheet): an open platform under
-# a two-post-a-side ROPS canopy (no glass), a 15 in wheel on a narrow steering pedestal at the front (his knees go either
-# side of it), the propel lever (vibration switch on its handle) and the throttle switch on the right armrest, the
-# park-brake knob on the pedestal; no foot pedals (hydrostatic drive). The cushion is 0.40 m over the 1.23 m platform
-# (it was 0.19 m) and its back stands clear of the water tank (it cut 0.07 m into it); seated adult Kelo's head is at
-# about 2.66 m, the canopy's underside at 2.72 m (CB2.7 GC ROPS height 2.595 m per Cat dealers; this frame is the
-# canopy is 0.2 m over the real one so he fits, est.).
-FLOOR = 1.23
-SX, CUSH = 0.45 / U, 2.61 / U
-HX, HY, HZ = SX - 0.1, CUSH + 0.1, 0.0
-box('platform', (1.2, 0.06, 1.1), (0.4, FLOOR - 0.03, 0), dark, body)
-box('seat_cushion', (0.45, 0.12, 0.45), (SX, CUSH - 0.06, 0), seatm, body, bevel=0.05)
-box('seat_back', (0.1, 0.5, 0.45), (SX - 0.25, CUSH + 0.28, 0), seatm, body, bevel=0.04, rot=(0, 0, 0.12))
-box('seat_base', (0.32, CUSH - 0.12 - FLOOR, 0.32), (SX, (FLOOR + CUSH - 0.12) / 2, 0), dark, body)
-box('armrest_R', (0.42, 0.12, 0.13), (SX + 0.02, CUSH + 0.08, 0.33), dark, body, bevel=0.02)
-box('armrest_pad', (0.24, 0.03, 0.1), (SX - 0.06, CUSH + 0.155, 0.33), seatm, body)
-A = math.radians(55)
-SWX, SWY, SWZ, WRIM = HX + 0.45, HY + 0.38, HZ, 0.19
-sw = empty('ctl_steering', (SWX, SWY, SWZ), rz=-A)
-torus('rim', WRIM, 0.016, (0, 0, 0), black, axis='x', parent=sw, major=24, minor=6)
-for ang in (90, 210, 330):
-    rod('spoke%d' % ang, (0, 0, 0), (0, WRIM * math.sin(math.radians(ang)), WRIM * math.cos(math.radians(ang))), 0.012, black, sw)
-cyl('hub', 0.05, 0.05, (0.01, 0, 0), black, 'x', sw, 14)
-rod('column', (0.04, 0, 0), (0.33, 0, 0), 0.03, black, sw)   # into the pedestal top
-for nm, ang in (('grip_L', 150), ('grip_R', 30)):
-    empty('mark_' + nm, (0, WRIM * math.sin(math.radians(ang)), WRIM * math.cos(math.radians(ang))), parent=sw)
-# the steering pedestal under the column's lower end, a small display on its rear face
-PX, PT = SWX + 0.33 * math.cos(A), SWY - 0.33 * math.sin(A) + 0.03
-box('pedestal', (0.26, PT - FLOOR, 0.2), (PX + 0.03, (FLOOR + PT) / 2, 0), dark, body, bevel=0.02)
-box('display', (0.02, 0.1, 0.14), (PX - 0.11, PT - 0.12, 0), mat('screen', 0x0b1220, rough=0.2), body)
-pl = empty('ctl_propel', (SX + 0.2, CUSH + 0.14, 0.33))
-rod('propel_stalk', (0, 0, 0), (0, 0.08, 0), 0.012, steel, pl)
-box('propel_grip', (0.09, 0.06, 0.05), (0.01, 0.11, 0), black, pl, bevel=0.012)
-box('vibe_switch', (0.025, 0.012, 0.025), (0.035, 0.145, 0), mat('switch_yellow', 0xf2c200, rough=0.4), pl)
-empty('mark_propel_grip', (0.01, 0.11, 0), parent=pl)
-tq = empty('ctl_throttle', (SX + 0.12, CUSH + 0.14, 0.38))
-box('throttle_rocker', (0.04, 0.02, 0.025), (0, 0.01, 0), mat('button', 0x9aa4ab, rough=0.4), tq)
-pb = empty('ctl_parkbrake', (PX - 0.1, PT - 0.25, 0.08))
-box('parkbrake_knob', (0.04, 0.04, 0.04), (-0.02, 0, 0), mat('knob_yellow', 0xf2c200, rough=0.4), pb)
-# two steps a side, side rails (grab handles), a grab handle outside the front-left post, the ROPS and two mirrors
-for s in (-1, 1):
-    box('step%d' % s, (0.3, 0.04, 0.14), (0.2, 0.55, s * 0.58), steel, body)   # between the drum frames, inside the 1.31 m
-    box('step2%d' % s, (0.3, 0.04, 0.14), (0.2, 0.89, s * 0.58), steel, body)
-    box('step_hanger%d' % s, (0.04, 0.68, 0.04), (0.37, 0.87, s * 0.62), black, body)
-    box('handrail%d' % s, (0.7, 0.03, 0.03), (0.35, FLOOR + 0.42, s * 0.58), black, body)
-    for x in (0.03, 0.67):
-        rod('handrail_post%d_%.2f' % (s, x), (x, FLOOR, s * 0.58), (x, FLOOR + 0.405, s * 0.58), 0.012, black, body)
-RY0, RY1 = 1.07, 2.72
-for x in (-0.25, 0.85):
-    for z in (-0.55, 0.55):
-        box('rops%.2f_%.2f' % (x, z), (0.07, RY1 - RY0, 0.07), (x, (RY0 + RY1) / 2, z), black, body)
-box('canopy', (1.3, 0.08, 1.3), (0.3, RY1 + 0.04, 0), paint, body, bevel=0.03)
-cyl('beacon', 0.06, 0.1, (0.3, RY1 + 0.13, 0), amber, 'y', body, 12)
-rod('grab_handle', (0.85, 1.4, -0.62), (0.85, 2.0, -0.62), 0.016, black, body)
-for y in (1.4, 2.0):
-    rod('grab_post%.2f' % y, (0.85, y, -0.62), (0.85, y, -0.585), 0.012, black, body)
-for s in (-1, 1):
-    rod('mirror_arm%d' % s, (0.885, RY1 - 0.1, s * 0.55), (0.92, RY1 - 0.1, s * 0.58), 0.012, black, body)
-    box('mirror%d' % s, (0.03, 0.15, 0.1), (0.94, RY1 - 0.2, s * 0.59), black, body)   # inside the 1.31 m
-# anchors for his body: H-point, eyes, heels, the steps, the grab handles
-empty('mark_hpoint', (HX, HY, HZ))
-empty('mark_eye', (HX + 0.07, HY + 0.72, HZ))
-empty('mark_floor_heel', (HX + 0.5, FLOOR, HZ))
-# (his feet on the floor either side of the pedestal: straight ahead of his hips they and his shins stood in it)
-for nm, z in (('L', -0.21), ('R', 0.21)):
-    empty('mark_foot_' + nm, (HX + 0.56, FLOOR, z))
-empty('mark_step_1', (0.2, 0.57, -0.58))
-empty('mark_step_2', (0.2, 0.91, -0.58))
-empty('mark_grab_L', (0.85, 1.7, -0.62))
-empty('mark_rail_L', (0.35, FLOOR + 0.435, -0.58))
-empty('mark_rail_R', (0.35, FLOOR + 0.435, 0.58))
+# --- Behind him the engine's hood: doors, louvres, radiator, exhaust, the tail lamps
+h = [(-1.275, .79), (-.50, .79), (-.30, 1.10), (-.30, 1.62), (-.88, 1.62), (-1.08, 1.56), (-1.26, 1.24), (-1.285, 1.10), (-1.285, .84)]; W = .50
+loft([[(x, y - (.03 if y > 1.5 and i else 0), z) for x, y in h] for z, i in ((-W, 1), (-W+.04, 0), (W-.04, 0), (W, 1))], Y)
+for s in both():
+    box(-1.27, -.52, .79, .90, W-.01, .61, Y, .012)
+    with wall(-.72, 1.27, W): door(.62, .52, Y); 
+    with wall(-.72, 1.30, W+.012): louvre(.40, .22, 6, D)
+    with wall(-1.276, .97, .40, '-x'): box(-.04, .04, -.075, .075, -.004, .010, B, .004); box(-.03, .03, .004, .062, .006, .020, 'lamp_red', .004); box(-.03, .03, -.062, -.004, .006, .020, 'lamp_amber', .004)
+with wall(-1.284, .99, 0, '-x'): mesh_grille(.58, .22, 8, 5, B)
+with wall(-.62, 1.62, -.05, 'y'): louvre(.36, .56, 6, D)
+exhaust(-.86, 1.60, .36, .46, .034, 'exhaust_steel'); lathe([(.05, 0), (.05, .03), (.04, .04), (0, .04)], B, 'y', -.86, 1.615, -.36, 12, cap=False)
 
-empty('seat', (0.45 / U, (2.61 - 0.3) / U, 0))
-# nothing in the driver's place cuts anything else (the column into the pedestal, the levers on the armrest are their
-# mountings), and nothing but the platform's own fittings is inside the operator's space under the canopy
-bpy.context.view_layer.update()
-cab = ['seat_cushion', 'seat_back', 'seat_base', 'pedestal', 'display', 'armrest_R', 'armrest_pad', 'platform']
-ctls = [o.name for o in bpy.data.objects if o.name.startswith('ctl_')]
-assert_apart('steering wheel', ['rim', 'spoke90', 'spoke210', 'spoke330', 'hub'], cab + [c for c in ctls if c != 'ctl_steering'])
-assert_apart('steering column', 'column', [c for c in cab if c != 'pedestal'] + [c for c in ctls if c != 'ctl_steering'])
-assert_apart('propel', ['ctl_propel', 'ctl_throttle'], ['seat_cushion', 'seat_back', 'armrest_pad', 'pedestal'])
-assert_apart('seat', ['seat_cushion', 'seat_back', 'seat_base'], ['water_tank', 'tank_cap', 'engine_cover', 'pedestal', 'armrest_R'])
-inside = set(cab + ['ctl_parkbrake'])
-ctl = set(m.name for c in ctls for m in meshes_of(c))
-others = [o for o in bpy.data.objects if o.type == 'MESH' and o.name not in inside and o.name not in ctl]
-space = box('cab_space', (0.84, RY1 - FLOOR - 0.02, 1.0), (0.38, (FLOOR + RY1) / 2, 0), dark)   # seat back to the front posts
-assert_apart('operator space', space, others)
-bpy.data.objects.remove(space)
-join_parts()
-export(os.path.abspath(os.path.join(os.path.dirname(__file__), '../../../assets/models/vehicles/tandemroller.glb')))
-render('/tmp/claude-0/s/295402358821/scratchpad/renders/tandemroller.png', views=('front3q', 'rear3q'))
+# --- The platform: chequer plate, its rails, steps up both sides, the canopy
+box(-.29, 1.0, FL-.075, FL-.006, -.60, .60, D, .010); box(-.28, .99, FL-.008, FL, -.59, .59, S, 0); box(-.27, .0, FL-.12, FL-.07, -.45, .45, D, 0); box(.55, .98, FL-.11, FL-.07, -.5, .5, D, 0)
+for i in range(6):
+    for j in range(10): x, z = -.18+i*.2, -.52+j*.115; a = .025 if (i+j) % 2 else -.025; flat([(x-.022, FL+.0014, z-a-.005), (x-.022, FL+.0014, z-a+.005), (x+.022, FL+.0014, z+a+.005), (x+.022, FL+.0014, z+a-.005)], 'bit_tread')
+for s in both():
+    rail([(.02, FL-.01, .58), (.02, FL+.418, .58), (.70, FL+.418, .58), (.70, FL-.01, .58)], .017, S, .06); rail([(.02, FL+.21, .58), (.70, FL+.21, .58)], .012, S)
+    for y in (.57, .91): step(.2, y, .575, .31, .14)
+    for x in (.039, .361): box(x-.006, x+.006, .53, FL-.02, .585, .625, D, 0)
+    for x in (-.25, .85):
+        box(x-.033, x+.033, 1.06 if x < 0 else FL-.04, RF+.01, .517, .583, B, .012); box(x-.045, x+.045, FL-.002, FL+.012, .505, .60, B, 0)
+        if x < 0: box(x-.03, x+.03, 1.0, 1.10, .44, .56, D, .004)
+    box(-.27, .87, RF-.045, RF+.004, .53, .57, B, .006)
+    with wall(.93, RF-.05, .42, 'x'): lamp(.13, .075, .04)
+    with wall(-.33, RF-.05, .42, '-x'): lamp(.13, .075, .04)
+    box(.90, .96, RF-.045, RF+.01, .395, .445, B, 0); box(-.36, -.30, RF-.045, RF+.01, .395, .445, B, 0)
+    rail([(.87, 1.40, .57), (.85, 1.40, .62), (.85, 2.0, .62), (.87, 2.0, .57)], .013, S, .03)
+    mirror([(.875, 2.62, .56), (.94, 2.62, .59), (.94, 2.52, .59)], .11, .20)
+box(.83, .87, RF-.045, RF+.004, -.53, .53, B, .006); box(-.27, -.23, RF-.045, RF+.004, -.53, .53, B, .006)
+loft([[(-.35+i, RF+h, -.655+i), (.95-i, RF+h, -.655+i), (.95-i, RF+h, .655-i), (-.35+i, RF+h, .655-i)] for i, h in ((.015, .0), (.0, .012), (.0, .045), (.025, .065), (.13, .082))], Y)
+lathe([(.055, 0), (.055, .02), (.042, .03)], B, 'y', .3, RF+.078, 0, 12); lathe([(.042, .025), (.042, .065), (.03, .09), (0, .094)], 'lamp_amber', 'y', .3, RF+.078, 0, 12, cap=False)
+
+PX, PT = station(SX, CUSH, FL, .33, 'face')
+extinguisher(-.13, FL, .46); box(-.29, -.17, FL+.19, FL+.23, .43, .49, B, 0)
+empty('mark_step_1', (.2, .57, -.58)); empty('mark_step_2', (.2, .91, -.58)); empty('mark_grab_L', (.85, 1.7, -.62))
+for nm, s in (('L', -1), ('R', 1)): empty('mark_rail_' + nm, (.35, FL+.435, s*.58))
+finish('tandemroller', share=True)

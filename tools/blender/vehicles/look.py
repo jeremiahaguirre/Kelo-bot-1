@@ -56,7 +56,7 @@ def tag(name):
     finally: _tag.pop()
 def _calls():
     f = sys._getframe(2)
-    while f.f_back and f.f_code.co_filename.endswith(('look.py', 'truckkit.py')): f = f.f_back
+    while f.f_back and f.f_code.co_filename.endswith(('look.py', 'truckkit.py', 'rollerkit.py')): f = f.f_back
     return [f]
 _alias = [{}]
 @contextmanager
@@ -105,6 +105,25 @@ def loft(rings, m, cap=True, closed=True, b=0, seg=1):
     if cap and closed: bm.faces.new(R[0]); bm.faces.new(R[-1])
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces); _bevel(bm, b, seg); put(bm, m)
+def cells(G, kind, out):
+    """A skin over a grid of points G[i][j], every cell in the material kind(i, j) names (None: open): body panels with their joints and windows in one shape.
+    out(q): which way is outside at the point q."""
+    by = {}
+    for i in range(len(G)-1):
+        for j in range(len(G[0])-1):
+            m = kind(i, j)
+            if m: by.setdefault(m, []).append((i, j))
+    for m, L in by.items():
+        bm = bmesh.new(); V = {}
+        def v(i, j):
+            if (i, j) not in V: V[(i, j)] = bm.verts.new(G[i][j])
+            return V[(i, j)]
+        for i, j in L: bm.faces.new((v(i, j), v(i, j+1), v(i+1, j+1), v(i+1, j)))
+        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5); bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=1e-5)
+        for f in bm.faces:
+            f.normal_update()
+            if f.normal.dot(Vector(out(f.calc_center_median()))) < 0: f.normal_flip()
+        put(bm, m)
 def plate(pts, t, m, b=0):
     """A flat plate from its outline in space, t thick, half to each side."""
     P = [Vector(p) for p in pts]; n = sum(((P[i]-P[0]).cross(P[i+1]-P[0]) for i in range(1, len(P)-1)), Vector()).normalized() * t / 2

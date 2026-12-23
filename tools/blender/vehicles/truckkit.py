@@ -59,7 +59,7 @@ def cab(K, split=False, visor=None, lamps=True, back=(.42, .55)):
         for y0, y1, z0, z1 in ((-.01, .022, -ZW+.07, ZW-.07), (H-.03, H+.01, -ZW+.07, ZW-.07), (0, H, -ZW+.07, -ZW+.095), (0, H, ZW-.095, ZW-.07)): box(.002, .010, y0, y1, z0, z1, 'black', 0)
         if split: box(-.012, .012, 0, H, -.018, .018, 'black', 0)
         for z in (-.55, .28): cyl((.012, .0, z), (.016, .42, z+.32), .007, 'black', seg=4); plate([(.014, .24, z+.18), (.014, .25, z+.165), (.014, .59, z+.465), (.014, .58, z+.48)], .008, 'black')
-    r0, r1 = X0 - .05, X1 - S + .07
+    r0, r1 = X0 - .05, X1 - S + .07; P = getattr(K, 'cap', P)
     loft([[(r0+i, ROOF+h, -ZW-.004+i*.7), (r1-i, ROOF+h, -ZW-.004+i*.7), (r1-i, ROOF+h, ZW+.004-i*.7), (r0+i, ROOF+h, ZW+.004-i*.7)] for i, h in ((.02, .0), (.0, .015), (.0, .06), (.035, .10), (.22, .135))], P)
     box(X0+.03, X1-S-.02, ROOF-.022, ROOF+.004, -ZW+.07, ZW-.07, 'console_grey', 0)
     if visor:
@@ -76,7 +76,7 @@ def flat_disc(y, z, r, m, x=0, n=12): flat([(x, y + r*math.sin(2*math.pi*k/n), z
 
 def inside(K, R=.255, shift='pad', hoist=None, header=True):
     """The driver's place: two seats, dash, gauges, column, pedals and the marks for his hands and feet, about the H-point (SAE J1100 style, est.)."""
-    X1, FL, BELT, HX, HY, HZ, ZW = K.X1, K.FL, K.BELT, K.HX, K.HY, K.HZ, K.ZW; cush = HY - .1; sx = HX + .07
+    X1, FL, BELT, HX, HY, HZ, ZW = K.X1, K.FL, K.BELT, K.HX, K.HY, K.HZ, K.ZW; cush = HY - .1; sx = getattr(K, 'SX', HX + .07); pad = getattr(K, 'pad', .08)
     seat(sx, cush, HZ, 'seat', base=FL - cush); seat(sx, cush, -HZ, 'seat_passenger', belt=False); box(sx-.2, sx+.2, FL-.005, cush-.10, -HZ-.18, -HZ+.18, 'black', 0)
     box(sx-.35, sx-.25, cush+.48, cush+.74, HZ-.14, HZ+.14, 'seat', .03); box(sx-.35, sx-.25, cush+.48, cush+.74, -HZ-.14, -HZ+.14, 'seat_passenger', .03)
     D = [(X1-.01, BELT+.02), (X1-.24, BELT+.075), (X1-.33, BELT+.05), (X1-.35, BELT-.02), (X1-.28, BELT-.20), (X1-.01, BELT-.24)]
@@ -99,12 +99,12 @@ def inside(K, R=.255, shift='pad', hoist=None, header=True):
             with wall(0, 0, 0, '-x'): quad(-.09, .09, -.028, .028, .002, 'decal_black'); [quad(-.09, .09, v-.004, v+.004, .006, 'bit_steel') for v in (-.014, .0, .014)]
     A = math.radians(50); WX, WY = HX + .515, HY + .40
     sw = empty('ctl_steering', (WX, WY, HZ), rz=-A)
-    with on(sw): steering(R, .017, column=.10, seg=17); cyl((.09, 0, 0), (.36, 0, 0), .034, "black", seg=10)
+    with on(sw): steering(R, .017, column=.10, seg=17); cyl((.09, 0, 0), (.36 if X1 - HX < 1.1 else (X1-.28-WX)/math.cos(A), 0, 0), .034, "black", seg=10)
     for nm, a in (('grip_L', 150), ('grip_R', 30)): empty('mark_' + nm, (0, R*math.sin(math.radians(a)), R*math.cos(math.radians(a))), parent=sw)
-    br = empty('ctl_brake', (min(HX+.95, X1-.09), HY-.07, HZ-.05))
-    with on(br): cyl((0, .10, 0), (-.08, -.34, 0), .013, 'steel'); box(-.105, -.085, -.42, -.31, -.06, .06, 'rubber', .006)
-    empty('mark_pedal_brake', (-.11, -.36, 0), parent=br)
-    th = empty('ctl_throttle', (HX+.79, FL+.02, HZ+.17), rz=.6)
+    br = empty('ctl_brake', (getattr(K, 'BRX', min(HX+.95, X1-.09)), HY-.07, HZ-.05))
+    with on(br): cyl((0, .10, 0), (-pad, -.34, 0), .013, 'steel'); box(-pad-.025, -pad-.005, -.42, -.31, -.06, .06, 'rubber', .006)
+    empty('mark_pedal_brake', (-pad-.03, -.36, 0), parent=br)
+    th = empty('ctl_throttle', (getattr(K, 'TX', HX+.79), FL+.02, HZ+.17), rz=.6)
     with on(th): box(-.02, .25, .005, .028, -.045, .045, 'rubber', .006); box(-.03, .03, -.022, .01, -.035, .035, 'steel', 0)
     empty('mark_pedal_throttle', (.15, .05, 0), parent=th)
     pb = empty('ctl_parkbrake', (X1-.33, BELT-.005, HZ+.36))
@@ -129,7 +129,7 @@ def west_coast_mirror(K, y0=2.05, y1=2.75, z=1.50, x=None):
 def tank(x0, x1, y, z, r, steps=(), m='alu', straps=2):
     """A round fuel tank along the frame with its straps and cap; steps: heights of treads bolted to its outside."""
     lathe([(0, x0), (r*.9, x0), (r, x0+.03), (r, x1-.03), (r*.9, x1), (0, x1)], m, 'x', 0, y, z, 16, cap=False); s = 1 if z > 0 else -1
-    for i in range(straps): x = x0 + (x1-x0)*(.14 + .72*i/(straps-1)); lathe([(r+.006, x-.025), (r+.006, x+.025)], 'black', 'x', 0, y, z, 16, cap=False); box(x-.03, x+.03, y-.05, y+.20, min(s*.45, z), max(s*.45, z), 'frame_dark', 0)
+    for i in range(straps): x = x0 + (x1-x0)*(.14 + .72*i/(straps-1)); lathe([(r+.006, x-.025), (r+.006, x+.025)], 'black', 'x', 0, y, z, 16, cap=False); box(x-.03, x+.03, y-.05, y+.20, min(s*.41, z), max(s*.41, z), 'frame_dark', 0)
     lathe([(.05, 0), (.05, .08), (0, .085)], 'chrome', 'y', x0+.10, y+r*.94, z+s*r*.12, 10)
 def steps_on(x0, x1, z, hang, ys, d=.20):
     """Open treads between two hanger plates that reach in to `hang` (the tank or the frame) and up to the cab sill."""

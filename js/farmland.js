@@ -164,9 +164,10 @@ function farmDitchDepth(S, x, z, drained) {
       const c = 3 * FARM_U, half = 1.2 * FARM_U;
       const k = 1 - Math.min(1, Math.abs(e - c) / half);
       if (k <= 0) return 0;
-      // (no ditch under the lane where it crosses at the gate: the culvert)
+      // (no ditch under the lane where it crosses at the gate: the culvert, as long as the gate is wide and on past where he stands
+      // at its latch: 6 units off he stepped down into the ditch's end to open it)
       const gate = farmGatePoint();
-      if (Math.hypot(x - gate.x, z - gate.z) < 6) return 0;
+      if (Math.hypot(x - gate.x, z - gate.z) < 9) return 0;
       // (nor under the west site's headland track, which runs where the south ditch would: piped there)
       if (S.id === 'west' && z > S.maxZ - 6 * FARM_U && x < S.maxX - (FARM_FIELD_ROAD_XM - 3) * FARM_U) return 0;
       return 0.6 * FARM_U * k * k * (3 - 2 * k) * Math.min(1, drained * 1.05);
@@ -848,7 +849,7 @@ function farmBuildLane() {
         const n = Math.max(1, Math.ceil(len / 1.5)), base = pos.length / 3;
         for (let k = 0; k <= n; k++) {
           const x = ax + (bx - ax) * k / n, z = az + (bz - az) * k / n;
-          pos.push(x + nx, farmShownGroundY(x + nx, z + nz) + 0.04, z + nz, x - nx, farmShownGroundY(x - nx, z - nz) + 0.04, z - nz);
+          pos.push(x + nx, farmShownGroundY(x + nx, z + nz) + 0.015, z + nz, x - nx, farmShownGroundY(x - nx, z - nz) + 0.015, z - nz);   // (as good as on it, drawn over it by the material's offset: 0.04 up the wheels went into it)
           // (wound to face up: the other way round the faces were culled from above and the lane never showed)
           if (k) { const a0 = base + (k - 1) * 2; idx.push(a0, a0 + 2, a0 + 1, a0 + 1, a0 + 2, a0 + 3); }
         }

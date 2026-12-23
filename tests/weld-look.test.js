@@ -180,3 +180,11 @@ test('one coarse shadow in place of the rounded parts, and plain parts joined in
   assert.equal(r.joined, r.tris); assert.ok(r.shadow < r.tris / 4 && r.shadow > 40, String(r.shadow)); assert.equal(r.kids, 2); assert.deepEqual(r.casts, [false, true, true]);
   assert.deepEqual(r.a, [[0x20, 0x40, 0x60], [255, 102, 0]]); assert.deepEqual(r.b, [[0xc0, 0xa0, 0x20], [255, 179, 230]]);
 });
+test('the arc light in the shaders: KELO_ARC is asked for before it is compared (WebGL does not compile it otherwise), and only what is within reach has it', () => {
+  const ctx = setup(), r = JSON.parse(runInCtx(ctx, `JSON.stringify(['lights_pars_begin', 'lights_fragment_begin', 'lights_fragment_end'].map(k => THREE.ShaderChunk[k]))`));
+  // (the preprocessor's own way through it: with and without the define)
+  const run = (src, D) => { const st = [true], out = []; for (const l of src.split('\n')) { const t = l.trim(), m = /^#\s*(if|ifdef|ifndef|elif|else|endif)\b(.*)/.exec(t), on = st.every(Boolean); if (!m) { if (on) out.push(l); continue; } if (m[1] === 'endif') { st.pop(); continue; } if (m[1] === 'else') { const w = st.pop(); st.push(!w); continue; }
+    if (/KELO_ARC/.test(l)) { const guarded = /defined\( KELO_ARC \)/.test(l); if (!guarded && on) assert.ok('KELO_ARC' in D, 'compared though not defined: ' + l); st.push(guarded ? 'KELO_ARC' in D : D.KELO_ARC > 1); } else st.push(true); } return out.join('\n'); };
+  r.forEach((src, i) => { if (!/keloArc/.test(src)) return assert.ok(typeof src === 'string'); assert.ok(!/keloArc/.test(run(src, {})), 'nothing of it without the define: ' + i); assert.ok(run(src, { KELO_ARC: 2 }).length > run(src, { KELO_ARC: 1 }).length - 1); });
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../js/weldlook.js'), 'utf8'); (src.match(/#if[^\n]*KELO_ARC > 1/g) || []).forEach(l => assert.ok(l === '#if KELO_ARC > 1', l));
+});

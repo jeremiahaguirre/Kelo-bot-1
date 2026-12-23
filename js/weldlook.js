@@ -33,41 +33,74 @@ const WELD_BARS = 6, WELD_ARC_N = 3 + WELD_BARS * 4, weldArcU = new Float32Array
 const WELD_ARC_OK = (function weldPatchLight() {
       const C = typeof THREE !== 'undefined' && THREE.ShaderChunk, L = C && THREE.ShaderLib, at = 'getPointLightInfo( pointLight, geometryPosition, directLight );';
       if (!C || !L || !L.physical || !(C.lights_fragment_begin || '').includes(at) || !C.lights_fragment_begin.includes('IncidentLight directLight;') || !C.lights_fragment_end || !(C.fog_pars_fragment || '').includes('vKeloWorld')) return false;
+      // (only what stands within its reach has this in its shader, weldArcSee: KELO_ARC 2, he and everything at the table; 1, the floor: the table's shadow alone.
+      // The lamp lights the rest of the hall as any lamp does)
       C.lights_pars_begin += `
-#ifdef STANDARD
+#if defined( STANDARD ) && defined( KELO_ARC )
 uniform vec4 keloArc[ ${WELD_ARC_N} ];
 float keloArcLit( vec3 P ) {
 	vec3 d = P - keloArc[ 0 ].xyz; float r2 = dot( d, d ), r = sqrt( r2 ), k = r2 / ( r2 + ${WELD_ARC.soft.toFixed(3)} );
 	if ( P.y < keloArc[ 2 ].x - 0.02 && d.y < 0.0 && keloArc[ 0 ].y > keloArc[ 2 ].x ) { vec2 c = keloArc[ 0 ].xz + d.xz * ( ( keloArc[ 2 ].x - keloArc[ 0 ].y ) / min( d.y, - 1e-4 ) ); if ( c.x > keloArc[ 1 ].x && c.x < keloArc[ 1 ].y && c.y > keloArc[ 1 ].z && c.y < keloArc[ 1 ].w ) return 0.0; }
+	#if KELO_ARC > 1
 	d /= max( r, 1e-3 ); r -= min( 0.5 * r, 0.10 ); // (up to a hand's breadth before the surface: he does not shade his own front)
 	for ( int i = 0; i < ${WELD_BARS}; i ++ ) { // (how near the way there comes to the bar, in its radii)
 		vec4 a = keloArc[ 3 + i * 4 ]; float x = dot( d, keloArc[ 5 + i * 4 ].xyz ), y = dot( d, keloArc[ 6 + i * 4 ].xyz );
 		vec3 c = a.xyz + keloArc[ 4 + i * 4 ].xyz * clamp( y / max( x + y, 1e-4 ), 0.0, 1.0 ); c -= d * clamp( dot( c, d ), 0.0, r );
 		k *= smoothstep( 0.846, 1.124, dot( c, c ) * a.w );
 	}
+	#endif
 	return k;
 }
 #endif`;
       C.lights_fragment_begin = C.lights_fragment_begin.replace(at, at + `
-		#ifdef STANDARD
+		#if defined( STANDARD ) && defined( KELO_ARC )
 		directLight.color *= pointLight.decay > 2.0005 ? keloArcK : 1.0;
 		#endif`).replace('IncidentLight directLight;', `IncidentLight directLight;
-#ifdef STANDARD
+#if defined( STANDARD ) && defined( KELO_ARC )
 	float keloArcK = 1.0; if ( keloArc[ 0 ].w > 0.0 ) keloArcK = keloArcLit( vKeloWorld );
 #endif`);
       // (bare metal throws it back all round; and its glint on polished metal has a ceiling)
       C.lights_fragment_end += `
-#ifdef STANDARD
+#if defined( STANDARD ) && defined( KELO_ARC )
+#if KELO_ARC > 1
 	if ( keloArc[ 0 ].w > 0.0 ) {
 		vec3 kD = keloArc[ 0 ].xyz - vKeloWorld; kD.y += ${(WELD_ARC.height - 0.03).toFixed(3)}; float kR = dot( kD, kD ), kW = saturate( 1.0 - kR * kR * ${(1 / Math.pow(WELD_ARC.reach, 4)).toExponential(4)} );
 		reflectedLight.directDiffuse += keloArc[ 2 ].yzw * material.specularColorBlended * ( saturate( dot( geometryNormal, ( viewMatrix * vec4( kD, 0.0 ) ).xyz ) / max( sqrt( kR ), 1e-3 ) ) * keloArcK * kW * kW / max( kR, 0.01 ) * metalnessFactor * ${WELD_ARC.scatter.toFixed(2)} * RECIPROCAL_PI );
 		vec3 kS = reflectedLight.directSpecular; reflectedLight.directSpecular = kS / ( 1.0 + kS * ( kR < 9.0 ? ${(1 / WELD_ARC.specular).toFixed(2)} : 0.0 ) );
 	}
+#endif
 #endif`;
       ['standard', 'physical'].forEach(k => { if (L[k]) L[k].uniforms.keloArc = { value: weldArcU }; });
       return true;
     })();
 const _wlA = new THREE.Vector3(), _wlB = new THREE.Vector3(), _wlC = new THREE.Vector3(), _wlD = new THREE.Vector3(), _wlQ = new THREE.Quaternion(), _wlQ2 = new THREE.Quaternion(), _wlM = new THREE.Matrix4(), _wlM2 = new THREE.Matrix4(), _wlS = new THREE.Vector3();
+// The arc's light in the shaders of what is under root (how: see above). Long before an arc is struck; a thing already drawn goes on as it is until its new
+// shader is there (js/shaderwarm.js), so no frame waits for one
+const weldArcSeen = { busy: false, at: 0, turn: 0 };
+async function weldArcSee(root, how = 2) {
+      if (!WELD_ARC_OK || !root || weldArcSeen.busy) return;
+      const has = m => Boolean(m.defines && 'KELO_ARC' in m.defines), on = m => { m.defines = { ...m.defines, KELO_ARC: how }; }, wants = m => m && m.isMeshStandardMaterial && !has(m), late = [];
+      root.traverse(o => {
+        if (!o.isMesh || !o.material) return; let built = false;
+        [].concat(o.material).forEach(m => { if (!wants(m)) return; if (typeof renderer === 'undefined' || !renderer || !renderer.properties || renderer.properties.get(m).currentProgram === undefined) { on(m); m.needsUpdate = true; } else built = true; });
+        if (built) late.push(o);
+      });
+      if (!late.length) return;
+      weldArcSeen.busy = true;
+      try {
+        if (typeof shaderWarmTurned === 'function') await shaderWarmTurned(late, wants, on, m => { const d = { ...m.defines }; delete d.KELO_ARC; m.defines = d; });
+        late.forEach(o => [].concat(o.material).forEach(m => { if (wants(m)) { on(m); m.needsUpdate = true; } }));
+      } finally { weldArcSeen.busy = false; }
+    }
+// Looked through now and then while he is about: a new body, a loaded model, the next piece
+function weldArcSeeFrame(dt) {
+      const S = weldArcSeen; S.at -= dt; if (S.at > 0 || weldRig.arc || S.busy || !weldStudio) return; S.at = 0.5;
+      const k = S.turn = (S.turn + 1) % 5;
+      if (k < 4) { weldArcSee([typeof keloGroup !== 'undefined' ? keloGroup : null, weldRig.group, weldStudio.group, typeof benchWorkpiece !== 'undefined' ? benchWorkpiece : null][k]); return; }
+      if (S.floor || typeof workshopSite !== 'function' || typeof floorShader !== 'function') return; const site = workshopSite(), g = site && site.group; if (!g) return;
+      const b = new THREE.Box3(), x = WELD_STUDIO.x, z = WELD_STUDIO.z + 1; g.traverse(o => { if (S.floor || !o.isMesh || [].concat(o.material)[0].onBeforeCompile !== floorShader) return; b.setFromObject(o); if (b.min.x < x && b.max.x > x && b.min.z < z && b.max.z > z && Math.abs(b.max.y - weldStudio.gy) < 0.15) S.floor = o; });
+      if (S.floor) weldArcSee(S.floor, 1);
+    }
 // Bar i from a to b, r thick: from the arc's own place; X and Y so that a direction d meets the bar's line at y / (x + y) of its length
 function weldArcBar(i, a, b, r) {
       const U = weldArcU, o = (3 + i * 4) * 4, ax = a.x - U[0], ay = a.y - U[1], az = a.z - U[2]; let bx = b.x - U[0], by = b.y - U[1], bz = b.z - U[2];

@@ -2183,7 +2183,7 @@ function updateWeldingRigAfterPose(t) {
       const dt = weldLastT === null ? 1 / 60 : Math.max(0, Math.min(0.1, t - weldLastT));
       weldLastT = t;
       weldRig.clock += dt;
-      weldStepUp(dt);
+      weldStepUp(dt); if (typeof weldArcSeeFrame === 'function') weldArcSeeFrame(dt);
       const P = weldRig.parts;
       // (also while he walks with a part in his right hand: the walk clip and the spring move that arm after it was
       // posed, and the set-down started from a palm recorded before the walk, behind his body, up to 25 cm off live)

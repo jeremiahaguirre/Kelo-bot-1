@@ -4,6 +4,7 @@
 // The game runs by itself on a clock of its own (scripts/solid-check.cjs), so the same call plays the same again: a find is seen from close by with
 // the same call and --from 312 --to 330 --every 0.5 (pictures only there). --game: seconds of the game's clock (a world day is 12 hours of it).
 // --do: what a player would ask for, run once he is free (his own decisions are off until it ends, then on again); it may use wait(ms) and put(x, z).
+// --stop: ends when --do is done, not at --game.
 // --part: a part of scripts/solid-check.cjs (solid-parts*.cjs: shop1mix, north12, jobs1, boattrip, farmspring, latown1...) seen by the game's own camera.
 // --save / --keep: all of localStorage from / to a file (so a save from main plays on here). --big: every picture as a file of its own too.
 // --cam x,y,z: to look closer, from there off him; --cam x,y,z,tx,ty,tz: from a fixed place (the game's own camera goes on underneath).
@@ -33,7 +34,7 @@ if (!A.out) { console.error('--out <dir> is missing'); process.exit(2); }
   const part = A.part ? require('./solid-parts.cjs')[A.part] || require('./solid-parts-out.cjs')[A.part] || require('./solid-parts-lifts.cjs')[A.part] : null;
   if (A.part && !part) throw new Error('no part ' + A.part); if (part) { A.do = 'part'; await page.evaluate('window.__play = ' + part.play.toString() + '; 0'); }
   else if (A.do) await page.evaluate('window.__act = async (wait, put) => {' + A.do + '\n}; 0');
-  await page.evaluate(async ({ hour, day, mode, act, arg, cam }) => {
+  await page.evaluate(async ({ hour, day, mode, act, arg, cam, stop }) => {
     const C = window.__clock; window.alert = () => {}; window.__notes = []; window.__ms = [0, 0, 0]; window.__pic = false;
     // Only the pictures are drawn. The light of the sky is a picture of its own (PMREM) and is always made: without it every shade was black.
     // Shaders are got ready on the first draw, not ahead of it.
@@ -61,10 +62,10 @@ if (!A.out) { console.error('--out <dir> is missing'); process.exit(2); }
           const step = async (what, f, max) => { window.__step = what; let e; try { e = await Promise.race([f(), wait(max).then(() => 'time up')]); } catch (x) { e = 'error ' + (x && x.message); } window.__notes.push('STEP ' + what + ': ' + (typeof e === 'object' ? JSON.stringify(e) : e)); return e; };
           try { const S = window.__solid = new Proxy({ step: '' }, { get: (o, k) => (k in o || typeof k === 'symbol' || k === 'then' ? o[k] : () => {}) }); await window.__play({ wait, free, step, own, arg, S }); r = 'the part is over'; } catch (e) { r = 'error ' + (e && e.stack); } clearInterval(hold); held = state.isPracticing = false; window.__over = true;
         } else try { r = await window.__act(wait, put); } catch (e) { r = 'error ' + (e && e.stack); }
-        window.__did = String(typeof r === 'object' ? JSON.stringify(r) : r).slice(0, 300); decideNextAction = free; runAutonomousLifeTick = tick; })();
+        window.__did = String(typeof r === 'object' ? JSON.stringify(r) : r).slice(0, 300); if (stop) window.__over = true; decideNextAction = free; runAutonomousLifeTick = tick; })();
     }
     window.__from = C.now; window.__last = null; window.__still = 0;
-  }, { hour: A.hour, day: A.day, mode: A.mode, act: A.do, arg: part && part.arg || {}, cam: A.cam ? A.cam.split(',').map(Number) : null });
+  }, { hour: A.hour, day: A.day, mode: A.mode, stop: Boolean(A.stop), act: A.do, arg: part && part.arg || {}, cam: A.cam ? A.cam.split(',').map(Number) : null });
   if (!A.ui) await page.addStyleTag({ content: 'body *{visibility:hidden!important} canvas.the-game{visibility:visible!important}' });
   await page.evaluate(() => { renderer.domElement.classList.add('the-game'); });
   const booted = Date.now(), end = Math.min(+A.game, A.to ? +A.to : 1e9), pics = []; let next = +A.from, sheet = 0;
@@ -76,7 +77,7 @@ if (!A.out) { console.error('--out <dir> is missing'); process.exit(2); }
   for (let n = 0; ;) {
     const r = await page.evaluate(async ({ to }) => {
       const C = window.__clock, notes = [], sec = () => ((C.now - window.__from) / 1000), r0 = C.real();
-      while (sec() < to && C.real() - r0 < 20000) {
+      while (sec() < to && C.real() - r0 < 20000 && !window.__over) {
         await C.go(1000 / 30); const q = keloGroup.position, l = window.__last;
         if (l) { const d = Math.hypot(q.x - l.x, q.z - l.z), dy = Math.abs(q.y - l.y); if ((d > 0.3 && d > 2 * (l.d || 0) + 0.15) || dy > 0.4) notes.push(`${sec().toFixed(1)} JUMP ${d.toFixed(2)} flat ${dy.toFixed(2)} high, from ${l.x.toFixed(1)},${l.z.toFixed(1)} to ${q.x.toFixed(1)},${q.z.toFixed(1)} riding ${state.riding ? state.riding.name || 1 : '-'} | ${state.moodTitle}`);
           if (d > 0.003) { if (window.__still > 40) notes.push(`${sec().toFixed(1)} STOOD ${window.__still.toFixed(0)} s at ${q.x.toFixed(1)},${q.z.toFixed(1)} | ${state.moodTitle}`); window.__still = 0; } else window.__still += 1 / 30; }
@@ -84,7 +85,7 @@ if (!A.out) { console.error('--out <dir> is missing'); process.exit(2); }
         while (window.__notes.length) notes.push(sec().toFixed(1) + ' ' + window.__notes.shift().slice(0, 300));
         if (window.__did) { notes.push(`${sec().toFixed(1)} DONE ${window.__did}`); window.__did = ''; }
       }
-      window.__ms[0] += C.real() - r0; if (sec() < to) return { notes, more: true }; const r1 = C.real();
+      window.__ms[0] += C.real() - r0; if (sec() < to && !window.__over) return { notes, more: true }; const r1 = C.real();
       window.__pic = true; if (renderer.shadowMap) renderer.shadowMap.needsUpdate = true; await C.go(1000 / 30); window.__pic = false; window.__ms[1] += C.real() - r1; window.__ms[2]++;
       const w = worldNow(), q = keloGroup.position; window.__last = { x: q.x, y: q.y, z: q.z, d: window.__last ? Math.max(window.__last.d, Math.hypot(q.x - window.__last.x, q.z - window.__last.z)) : 0 };
       return { notes, over: Boolean(window.__over), t: sec(), text: `${sec().toFixed(1)}s ${Math.floor(w.hour)}:${String(Math.floor(w.hour % 1 * 60)).padStart(2, '0')} ${q.x.toFixed(1)},${q.y.toFixed(1)},${q.z.toFixed(1)}${state.riding ? ' [' + (state.riding.name || 'ride') + ']' : ''} ${String(state.moodTitle || '')}` };

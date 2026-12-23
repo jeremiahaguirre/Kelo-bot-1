@@ -3517,6 +3517,14 @@ function iceShoreStep(p, sx, sz, step, goal) {
       }
       return best;
     }
+// He is told he is there up to 0.6 u and more (js/postoffice.js arrivalNear) before he stands still, and turns to his work, the stove, a machine: the last steps are then
+// taken turned to it. They turned him the way he was still walking, and there he stayed, his back or side to what he did.
+const keloLastSteps = { x: null, z: null };
+function keloFacedWork(dist) {
+      const m = keloMotion, t = state.targetPos, same = keloLastSteps.x === t.x && keloLastSteps.z === t.z;
+      keloLastSteps.x = t.x; keloLastSteps.z = t.z;
+      return same && !state.riding && state.isWalking && m.heading !== null && m.simStep === keloSim.step - 1 && Number.isFinite(state.botRotY) && Math.abs(state.botRotY - m.heading) > 1e-6 && dist < (typeof arrivalNear === 'function' ? arrivalNear(t) : 0.6) + 0.02 ? state.botRotY : null;
+    }
 // One step of his walking (or driving): the A* path, steering, braking, sliding along obstacles
 function keloWalkStep(h, st) {
       const trip = typeof indoorTrip !== 'undefined' ? indoorTrip : null;
@@ -3527,6 +3535,7 @@ function keloWalkStep(h, st) {
         && !(typeof pushRouteOn === 'function' && pushRouteOn())) { keloSim.walking = false; state.isWalking = false; return; }
       // Getting up off a seat, the bed or the ground finishes before he walks off (js/kelo-clips.js)
       if (typeof keloClipHolds === 'function' && keloClipHolds()) { keloSim.walking = false; state.isWalking = false; return; }
+      const faced = keloFacedWork(dist);
       keloSim.walking = true;
       state.isWalking = true;
       const fx = state.botPos.x, fz = state.botPos.z;
@@ -3535,6 +3544,7 @@ function keloWalkStep(h, st) {
       const man = typeof manState !== 'undefined' && manState.traj ? { traj: manState.traj, i: manState.i, s: manState.s } : null;
       const hold = () => { if (man) Object.assign(manState, man, { v: 0 }); };
       const [sx, sz, step] = keloLocomote(dist, h, st);
+      if (faced !== null) state.botRotY = faced;
       // A shut door's leaf: he stops against it, and it opens for him (js/workshopbuilding.js wsDoorKeloStepBlocked)
       if (typeof wsDoorKeloStepBlocked === 'function' && wsDoorKeloStepBlocked(fx, fz)) {
         state.botPos.x = fx;

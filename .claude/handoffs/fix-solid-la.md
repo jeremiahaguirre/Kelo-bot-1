@@ -1,5 +1,5 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
-Branch fix/farm-meadow, origin/trial/eightythird 94249f3 merged in (never fix/solid-la's head or trial/seventyninth). NOT READY: field work, see Next 1. Main measured at 42b6a39.
+Branch fix/farm-meadow, origin/trial/eightythird a028a5c7 merged in (never fix/solid-la's head or trial/seventyninth). READY reported at d738fe9c (3552 of 3552 at 1a683a82, after it js/plants.js one line; both builds, smoke, old saves at home and in LA). Main measured at 42b6a39.
 ## Part C, old mountain farms move to the meadow (Jeremiah, 2026-12-23: "Move it to the meadow"): BUILT, Solid LA #5
 - js/sitemigrate.js farmMigrateSave (called in js/main.js right after loading) > farmToMeadow. The site's id is the stamp; worked out first, put back whole when anything throws (then the farm stays up there and the next load tries again). farmLeftovers: pours left behind by a half-written save, a compact tractor saved in its old bay in the grain bin.
 - tests/farm-move.test.js: 7. Live, 8 saves from main (farm-saves.cjs, now also westherd, westpour, westthings, eastherd) with farm-moved.cjs: 0 differences in buildings, land, fields, plots, herd, hens, orchard, hay, stock, implements, money, vehicles; fields 0 m off; second load the same; 0 page errors. Measured at 82dacce; the bays and implement rows have moved since: run it again.
@@ -12,8 +12,11 @@ Branch fix/farm-meadow, origin/trial/eightythird 94249f3 merged in (never fix/so
 - Old bays: sitemigrate.js farmLeftovers / farmInOldBay sets machines saved there in their own bay at load.
 - Checks: tests/farm-fieldwork.test.js; live: field-all.sh (jobs on stdin: save, start implement, ops), field-work.play.js, hitch-all.play.js (PLAY=hitch-all), what-here.play.js (what a vehicle is held by at a spot).
 ## Next
-1. After the update: room for plough, disc and drill so they too are set down without a jump (as the sprayer: tongue to open ground, a straight run in).
-2. BUG-285 second half (the lane meets the road with a hard step in width), a whole farm from survey to harvest, BUG-286, the leftovers below. Not tried: LA done, a combine or the hauler under way when saved.
+1. Plough, disc and drill set down without a jump, and the sprayer and spreader hitched without one: h2 runs of hitch-all show up to 13 u. The apron between shed (56 m) and row (42 m) is too shallow to turn with a 9 m drill behind; the ones that work have a straight run in from open ground (sprayer, header) or are drawn through from the lane (cart, spreader). At hitching, farmRoundPath finds no way once the implement is solid to him (farmPathClear, vsPoseHits); see hitch-all's heading at the hitch.
+2. A first try in the field still fails now and then ("a clear approach to the field"), the game's second try does it: seed, first strip or second, cause not looked at.
+3. BUG-285 second half: the lane meets the road with a hard step in width (js/farmland.js farmGravelSegs, farmLaneMesh); the crop field's wild grass: bare soil keeps it off already (js/realism.js bareSoilAt), sod does not; not looked at live.
+4. A whole new farm from survey to harvest in one go, BUG-286, the leftovers below. Not tried: LA done, a combine or the hauler under way when saved; frame time of the field work changes.
+- Pictures for Jeremiah: fix-solid-la/pictures/ (farm-shots.cjs with SAVE=; set the save's calendar to July, startDayOfYear 190, or it is winter).
 - GEMINI.md's farm lines hold only the short status; run-saved.sh plays several files side by side on one save (paths at its top are the old scratch folder); drive-spots.play.js drives one tractor from spot to spot.
 ## BUG-265, the farm on flat meadow (Jeremiah, 2026-12-23: "The whole farm should be on flat meadow", "And just make the current location of the farm flat")
 A and B BUILT (new farms, farms already in the east); C: above.

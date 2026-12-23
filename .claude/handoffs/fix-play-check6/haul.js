@@ -1,0 +1,3 @@
+(async () => { const v = state.vehicles.find(q => q.name === 'A snowmobile'), at = () => v.x.toFixed(1) + ',' + v.z.toFixed(1), out = ['from ' + at()], C = window.__clock, t0 = C.now, tm = () => ((C.now - t0) / 1000).toFixed(0) + 's';
+const leg = async (n, x, z) => { state.isPracticing = true; let r; try { r = await driveVehicle(v, { x, z }, 'Riding the snowmobile: ' + n); } finally { state.isPracticing = false; } out.push(n + ' ' + r + ' at ' + at() + ' short ' + Math.hypot(v.x - x, v.z - z).toFixed(1) + ' ' + tm()); console.log('TRK LEG ' + out[out.length - 1]); return r; };
+await leg('to the road end', -170, -165); await free(); const h = await returnVehicleHome(v); out.push('home ' + h + ' at ' + at() + ' ' + tm()); return out.join(' | '); })()

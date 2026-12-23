@@ -1229,6 +1229,7 @@ async function amOffThePlate(ctx, model, title) {
       const ok = await wshTake(part);
       if (part.parent) part.parent.remove(part);
       if (u.platform) { await amCover(ctx, inner, false); u.platform.position.y = 0.26; }
+      if (ok) ctx.say(u.platform ? 'Carrying the wet print to the wash' : 'Carrying the print to the bench');   // (the card said he was still taking it off while he walked)
       return ok;
     }
 // Collecting a print or a station left running (js/machines.js wsCollectCycle, plan.collect)
@@ -1244,6 +1245,7 @@ async function amCollect(ctx, title, rec) {
         if (key === 'cure') await amCover(ctx, m.userData.inner || m, true);
         if (part) { await wshTake(part); if (part.parent) part.parent.remove(part); }
         if (key === 'cure') await amCover(ctx, m.userData.inner || m, false);
+        if (wshHolding()) ctx.say(key === 'wash' ? 'Carrying the washed print to the cure' : 'Carrying the cured print to the bench');
         return;
       }
       if (AM_RESIN.includes(key)) await nitrileFor(ctx, key, 'Wet resin on it: gloves on first.');

@@ -2764,6 +2764,8 @@ async function runWorkshopVisit(plan) {
           if (plan.leave && plan.leave()) break;
           const floor = stop.floor || 1;
           workshopTrip.stop = { key: stop.key || null, i: plan.stops.indexOf(stop), origIdx: stop.origIdx, n: plan.stops.length, t0: performance.now() };
+          // (on his way with what the stop before made: the card does not go on naming that stop's work)
+          if (workshopTrip.stop.i > 0 && typeof wshHolding === 'function' && wshHolding() && !/^(\[Step [^\]]*\] )?(Carrying|Taking it to) /.test(state.moodTitle || '')) tripMood('Taking it to the next station');
           if (floor !== workshopTrip.floor && !veh) cur = await wsChangeFloor(site, cur, floor);
           const def = stop.key ? WORKSHOP_MACHINES[stop.key] : null;
           const stand = stop.stand || (def ? machineStand(def) : null);

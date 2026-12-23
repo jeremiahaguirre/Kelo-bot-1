@@ -437,7 +437,7 @@ if (typeof WORKSHOP_MACHINES !== 'undefined' && WORKSHOP_MACHINES.migtig && !WOR
       return {
         title: `Fabricating ${wsWhat(name)}`, product: name, speech: 'Measure the vehicle, cut the steel, tack it, weld it.',
         stops: [
-          { floor: 1, key: 'plasma', act: async ctx => { await plasmaCut(ctx, 'steel parts'); return true; } }
+          { floor: 1, key: 'plasma', act: async ctx => { await plasmaCut(ctx, 'set of parts'); return true; } }
         ],
         // The welding itself is a job at the welding table, with his hands, hood and gun (makerWeldRun): the thing is made
         // when that is done, not here

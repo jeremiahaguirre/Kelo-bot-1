@@ -168,5 +168,7 @@ async function nitrileFor(ctx, key, why = '') {
     }
 async function nitrileDone(ctx, key = null) {
       if (!nitrileWorn()) return;
-      if (await nitrileOff(ctx) && key) await wshToStand(ctx, key);
+      const was = String(state.moodTitle || ''), off = await nitrileOff(ctx);
+      if (off && /^Left /.test(was)) ctx.say(was);   // (a machine left running: that is what he goes out from, not from the bin)
+      if (off && key) await wshToStand(ctx, key);
     }

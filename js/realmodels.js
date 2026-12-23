@@ -20,6 +20,8 @@ const REAL_MODELS = [
   { re: /^(?!.*(digital|dslr|\bslr\b|mirrorless|camcorder|action|gopro|security|web ?cam|phone|compact|point.and|\bfpv\b|film|roll|bag|strap|tripod|lens|drone)).*\bcamera\b/, file: 'antique-camera.glb', metres: 1.6 },
   { re: /toy car|model car\b|matchbox car|race car toy|remote.control car|\brc car\b/, file: 'toy-car.glb', metres: 0.2 },
   { re: /^(?!.*\b(toy|model|cable|street|tram|rail|dump|keys?|battery|wash|seat|charger|wax|jack|remote|rc)\b).*\b(car|automobile|sedan)\b/, file: 'car.glb', metres: 4.5 },
+  { re: /mirrored sunglasses/, file: 'items/mirror-sunglasses.glb', metres: 0.148 },   // (as off the shelf at Coastal Beach Gear, js/lacoast.js; so is the umbrella)
+  { re: /striped beach umbrella/, file: 'items/rolled-beach-umbrella.glb', metres: 1.066 },
   { re: /sunglasses|shades\b/, file: 'sunglasses.glb', metres: 0.145 },
   // chair.glb (lounge chairs only) and armchair.glb share a lounge-chair shape: at 1.06 m wide the seat is a real 0.45 m high (it
   // was 0.35 m at 0.83) and the back 0.88 m

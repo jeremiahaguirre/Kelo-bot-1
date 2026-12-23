@@ -594,7 +594,7 @@ async function laShopVisit(shopId, wantId = null) {
           if (item.kind === 'vehicle') await laTake(laItemModel({ name: 'A set of car keys', model: 'Car keys' }), posTarget, { served: true });
           await laWait(900);
           if (item.kind === 'food' && typeof setCarriedObject === 'function') setCarriedObject(null, 0, { stow: true });
-          if (item.kind === 'wear') laWearNow(bought);
+          if (item.kind === 'wear') await laPutOn(bought);
         } else if (typeof setCarriedObject === 'function') setCarriedObject(null);
       } else {
         state.speechBubble = picks.length ? 'Just looking today.' : shop.catalog.some(c => walletCanAfford(c.price)) ? 'Nothing here I still need.' : `Nothing I can afford here right now (${walletMoney(walletBalance())}).`;
@@ -936,6 +936,22 @@ function laWearNow(it) {
       if (it.wear) L.wearing[it.wear.slot] = it.id;
       laDressKelo();
     }
+// What he has just bought and holds goes up to where it is worn, by his hands, and is on him from there (it was on his head
+// at once, and in his hands still until the door)
+async function laPutOn(it) {
+      const held = typeof carriedObject !== 'undefined' ? carriedObject : null, slot = it.wear && it.wear.slot, up = { head: 0.5, eyes: 0.32, ears: 0.3, neck: 0 }[slot];
+      if (!held || up === undefined || typeof keloHead === 'undefined' || !keloHead || typeof setCarriedObject !== 'function') return laWearNow(it);
+      let on = false;
+      const wear = () => { if (!on) { on = true; laWearNow(it); } };
+      keloHead.updateMatrixWorld(true);
+      await new Promise(done => {
+        const to = keloHead.localToWorld(new THREE.Vector3(0, up, slot === 'eyes' ? 0.36 : 0.3));
+        held.userData.popOk = 'on him now';
+        setCarriedObject(null, 0, { to, placed: o => { if (o.parent) o.parent.remove(o); wear(); done(); } });
+        setTimeout(done, 3000);
+      });
+      wear();
+    }
 let laDressed = { group: null, sig: '' }, laStageCostume = null;
 function laSetStageCostume(wearList) {
       laStageCostume = Array.isArray(wearList) && wearList.length ? wearList : null;
@@ -1042,6 +1058,12 @@ function laWearableMesh(w) {
         const dome = new THREE.Mesh(new THREE.SphereGeometry(0.27, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), col);
         dome.position.y = 0.6; g.add(dome);
         laBox(g, 0.34, 0.025, 0.22, col, 0, 0.6, 0.3);
+      } else if (w.kind === 'sunvisor') {
+        // (a cloth band round his head and a peak, as the one off the shelf)
+        const band = new THREE.Mesh(new THREE.CylinderGeometry(0.285, 0.285, 0.075, 28, 1, true), new THREE.MeshStandardMaterial({ color: 0xfaf2e6, roughness: 0.9, side: THREE.DoubleSide }));
+        band.position.y = 0.5; g.add(band);
+        const peak = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.012, 24, 1, false, -Math.PI / 2, Math.PI), col);
+        peak.scale.z = 0.95; peak.position.set(0, 0.475, 0.16); peak.rotation.x = 0.12; g.add(peak);
       } else if (w.kind === 'sunglasses') {
         const lens = new THREE.MeshStandardMaterial({ color: 0x0b0b0b, roughness: 0.1, metalness: 0.5 });
         [-1, 1].forEach(s => laBox(g, 0.13, 0.08, 0.02, lens, s * 0.09, 0.34, 0.31));

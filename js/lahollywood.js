@@ -110,16 +110,19 @@ const LA_GARMENT_FILES = { tee: 'hanger-tee.glb', jacket: 'hanger-jacket.glb', f
   drone: 'camera-drone.glb', phones: 'headphones.glb', watch: 'smartwatch.glb', console: 'game-console.glb', speaker: 'bluetooth-speaker.glb',
   vase: 'ceramic-vase.glb', lantern: 'lantern.glb', planter: 'terracotta-planter.glb', throw: 'throw-blanket.glb', rug: 'rug.glb',
   globe: 'snow-globe.glb', magnet: 'star-magnet.glb', mug: 'mug.glb', clapper: 'clapperboard.glb', postcards: 'postcards.glb',
-  seat: 'waiting-chair.glb', bin: 'trash-can.glb', cabinet: 'arcade-cabinet.glb' };
+  seat: 'waiting-chair.glb', bin: 'trash-can.glb', cabinet: 'arcade-cabinet.glb',
+  ball: 'beach-ball.glb', bucket: 'sand-bucket.glb', towel: 'beach-towel.glb', cooler: 'cooler.glb', umbrella: 'rolled-beach-umbrella.glb', umbrellaUp: 'beach-umbrella.glb', shades: 'mirror-sunglasses.glb', cap: 'ball-cap.glb', visor: 'sun-visor.glb' };
 const LA_GARMENT_SIZE = { tee: { w: 0.6, h: 0.666 }, jacket: { w: 0.583, h: 0.766 }, folded: { w: 0.23, h: 0.03, d: 0.3 }, wetsuit: { w: 0.52, h: 1.384 }, surfboard: { w: 0.56, h: 0.23, d: 2.74 }, boogie: { w: 0.55, h: 0.055, d: 1.23 }, wax: { w: 0.09, h: 0.026, d: 0.09 }, skate: { w: 0.203, h: 0.142, d: 0.80 }, helmet: { w: 0.21, h: 0.15, d: 0.29 }, cruiser: { w: 0.671, h: 0.996, d: 1.67 },
   drone: { w: 0.192, h: 0.057, d: 0.212 }, phones: { w: 0.067, h: 0.194, d: 0.188 }, watch: { w: 0.244, h: 0.012, d: 0.042 }, console: { w: 0.072, h: 0.03, d: 0.16 }, speaker: { w: 0.072, h: 0.076, d: 0.2 },
   vase: { w: 0.164, h: 0.26, d: 0.16 }, lantern: { w: 0.15, h: 0.302, d: 0.15 }, planter: { w: 0.2, h: 0.194, d: 0.2 }, throw: { w: 0.45, h: 0.1, d: 0.32 }, rug: { w: 1.58, h: 0.012, d: 0.9 },
   globe: { w: 0.096, h: 0.108, d: 0.096 }, magnet: { w: 0.06, h: 0.007, d: 0.06 }, mug: { w: 0.122, h: 0.095, d: 0.082 }, clapper: { w: 0.206, h: 0.022, d: 0.179 }, postcards: { w: 0.194, h: 0.005, d: 0.156 },
-  seat: { w: 0.532, h: 0.802, d: 0.53 }, bin: { w: 0.362, h: 0.65, d: 0.304 }, cabinet: { w: 0.7, h: 1.8, d: 0.86 } };   // metres, as exported
+  seat: { w: 0.532, h: 0.802, d: 0.53 }, bin: { w: 0.362, h: 0.65, d: 0.304 }, cabinet: { w: 0.7, h: 1.8, d: 0.86 },
+  ball: { w: 0.4, h: 0.4, d: 0.4 }, bucket: { w: 0.18, h: 0.257, d: 0.176 }, towel: { w: 0.775, h: 0.16, d: 0.16 }, cooler: { w: 0.46, h: 0.321, d: 0.31 }, umbrella: { w: 0.138, h: 1.066, d: 0.107 }, umbrellaUp: { w: 1.802, h: 2.025, d: 1.802 }, shades: { w: 0.148, h: 0.052, d: 0.146 }, cap: { w: 0.255, h: 0.14, d: 0.181 }, visor: { w: 0.275, h: 0.04, d: 0.17 } };   // metres, as exported
+const LA_BEACH_KINDS = ['ball', 'bucket', 'towel', 'cooler', 'umbrella', 'umbrellaUp', 'shades', 'cap', 'visor'];
 // (the kinds that sit on what holds them, origin at their base: not hung from a hook)
-const LA_STOCK_SITS = new Set(['folded', 'wax', 'skate', 'helmet', 'cruiser', 'drone', 'phones', 'watch', 'console', 'speaker', 'vase', 'lantern', 'planter', 'throw', 'rug', 'globe', 'magnet', 'mug', 'clapper', 'postcards', 'seat', 'bin', 'cabinet']);
+const LA_STOCK_SITS = new Set(['folded', 'wax', 'skate', 'helmet', 'cruiser', 'drone', 'phones', 'watch', 'console', 'speaker', 'vase', 'lantern', 'planter', 'throw', 'rug', 'globe', 'magnet', 'mug', 'clapper', 'postcards', 'seat', 'bin', 'cabinet', ...LA_BEACH_KINDS]);
 // (the shop decor and souvenirs: their sizes are w across x, d along z)
-const LA_DECOR_KINDS = new Set(['vase', 'lantern', 'planter', 'throw', 'rug', 'globe', 'magnet', 'mug', 'clapper', 'postcards', 'seat', 'bin', 'cabinet']);
+const LA_DECOR_KINDS = new Set(['vase', 'lantern', 'planter', 'throw', 'rug', 'globe', 'magnet', 'mug', 'clapper', 'postcards', 'seat', 'bin', 'cabinet', ...LA_BEACH_KINDS]);
 const laGarmentGlbCache = new Map();
 let laGarmentLoader = null;
 function laGarmentGlb(kind) { const p = laFetchGarmentGlb(kind); return typeof laAfterBuild === 'function' ? laAfterBuild(p) : p; }

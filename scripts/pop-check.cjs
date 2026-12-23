@@ -56,6 +56,9 @@ PARTS.practice = { extra: true, game: 600, play: told(async ({ step, own, wait }
   readyToOperate = () => true; scheduleReturnHome = () => {}; startProject = async () => false; const v = findScooter(); renderVehicles3D(); await wait(12000);
   await step('practice', () => own(async () => { const r = await practiseSkill({ key: 'vehicle-scooter', label: 'riding the bike', kind: 'scooter', vehicle: v }); await wait(3000); return JSON.stringify([r, v.plugged, +Math.hypot(v.x - SCOOTER_DOCK.x, v.z - SCOOTER_DOCK.z).toFixed(2)]) + told(); }), 500000);
 }) };
+// buy: everything on sale in an LA shop, one after the other, each looked for, taken off its display, paid and carried out (SHOP=beachGear)
+{ const { laEnter, laPut } = require('./solid-parts-out.cjs');
+  PARTS.buy = { extra: true, game: 1300, arg: { shop: process.env.SHOP || 'beachGear' }, play: new Function('return async ({ step, arg, wait, own, S }) => {' + laEnter + laPut + 'laJobLeft = () => 0; const sh = laWorld.shops[arg.shop]; if (sh.stock) await sh.stock.loaded; for (const c of sh.catalog) { put(arg.shop); indoorTrip.pose = null; walletState().balance = 5000; await wait(500); await step("buys " + c.name, async () => { const n = sh.stock ? sh.stock.slots.filter(s => s.taken).length : 0, r = await laShopVisit(arg.shop, c.id); return (r ? "done" : "NOT BOUGHT") + ", off the shelf " + (sh.stock ? sh.stock.slots.filter(s => s.taken).length - n : "-"); }, 300000); } }')() }; }
 // hold: things he takes up off the floor, walks with and sets down (HOLD='A canoe paddle|...'): how far each palm is from it, the nearer and the farther, cm, at most as
 // he takes it up, stands, walks (the farther one counts only where both his hands are meant to be on it)
 PARTS.hold = { extra: true, game: 900, arg: { names: (process.env.HOLD || 'A canoe paddle|A rug|A camping backpack|A storage tote|A watering can|A guitar|A wooden crate').split('|') }, play: async ({ step, own, wait, arg, S }) => {

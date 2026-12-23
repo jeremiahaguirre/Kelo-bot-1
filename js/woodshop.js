@@ -688,6 +688,7 @@ function woodBoardMake() {
       if (!mesh) return null;
       const board = new THREE.Group();
       board.name = 'A maple board';
+      mesh.geometry = mesh.geometry.clone();   // (its own box, woodBoardStage)
       board.add(mesh); mesh.rotation.set(0, 0, 0); mesh.scale.set(1, 1, 1);
       const d = woodBoardDims(0); mesh.position.set(-d.L / 2, 0, -d.W / 2);   // (its own origin: the middle of its underside)
       board.scale.setScalar(WOOD_U);
@@ -723,6 +724,9 @@ function woodBoardStage(B, stage) {
       const inf = B.mesh.morphTargetInfluences;
       if (!inf) return;
       for (let i = 0; i < inf.length; i++) inf[i] = Math.max(0, Math.min(1, stage - i)) - Math.max(0, Math.min(1, stage - i - 1));
+      // (its box is the board's as it is now: three.js counts every stage of it into one, 1.52 m for a 0.91 m board, and his hands were placed by that)
+      const d = woodBoardDims(stage), g = B.mesh.geometry;
+      (g.boundingBox = g.boundingBox || new THREE.Box3()).min.set(0, 0, 0); g.boundingBox.max.set(d.L, d.T, d.W);
     }
 const WOOD_IN = 0.0254;
 function woodBoardDims(stage) {
@@ -930,7 +934,8 @@ async function woodMillPass(ctx, key, title, ms, speech) {
       if (square !== hands) { clearKeloReach(square); setKeloReach(hands, ms + 20000, { held: true }); }
       // the pass, in a few pushes: between them he steps along with the board (his hands stay on it), so it is never
       // fed further than his arms reach from where he stands
-      const segs = M.chop || M.sand ? 1 : 6;
+      // (16 cm a push at most: the planer's 1.43 m in six was 24 cm each, his right hand 23 cm behind at the end of one)
+      const segs = M.chop || M.sand ? 1 : Math.max(6, Math.ceil(fa.distanceTo(fb) / 0.165));
       // (square to the machine, facing its -z, not its middle: he stands off to one side of it)
       const cur = def && def.stand ? { x: def.stand.x, z: def.stand.z } : null, look = { x: -Math.sin(ry) * WOOD_U, z: -Math.cos(ry) * WOOD_U };
       const P = M.push && u.push ? u.push : null;

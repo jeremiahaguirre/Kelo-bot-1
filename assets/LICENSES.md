@@ -239,6 +239,8 @@ at real sizes, with plain PBR colours and no textures. Original work for this pr
 | `items/beach-ball.glb` | 18 KB | `beach-ball.py` | CC0 1.0 (original work) | beach ball |
 | `items/cooler.glb` | 6 KB | `cooler.py` | CC0 1.0 (original work) | cooler, ice chest |
 | `items/beach-umbrella.glb` | 9 KB | `beach-umbrella.py` | CC0 1.0 (original work) | beach umbrella, parasol |
+| `items/rolled-beach-umbrella.glb` | 43 KB | `rolled-beach-umbrella.py` | CC0 1.0 (original work) | the striped beach umbrella as sold, rolled up |
+| `items/mirror-sunglasses.glb` | 30 KB | `mirror-sunglasses.py` | CC0 1.0 (original work) | mirrored sunglasses |
 | `items/sand-bucket.glb` | 15 KB | `sand-bucket.py` | CC0 1.0 (original work) | sand bucket and spade |
 | `items/postcards.glb` | 6 KB | `postcards.py` | CC0 1.0 (original work) | postcards |
 | `items/surf-wax.glb` | 8 KB | `surf-wax.py` | CC0 1.0 (original work) | surf wax |

@@ -92,8 +92,23 @@ function planeHaulFrame() {
     }
 if (typeof updateVehicles === 'function') {
   const updateVehiclesBeforeHaul = updateVehicles;
-  updateVehicles = function (t) { updateVehiclesBeforeHaul(t); try { planeHaulFrame(); } catch (e) { /* never break the frame */ } };
+  updateVehicles = function (t) { updateVehiclesBeforeHaul(t); try { planeHallLight(); planeHaulFrame(); } catch (e) { /* never break the frame */ } };
 }
+// The big hangar's high-bay lamps are on while he is in there. Their light is the one real lamp the north building keeps for the place he works at (he is never
+// in both, js/workshopnorth.js wnLampAt), hung over the build bay he is at (2.5 times the smaller hangar's: twice the hall, two rows of fittings): no lamp more in the scene
+let planeHallLit = false;
+function planeHallLight() {
+      const g = typeof wnBuilt !== 'undefined' && wnBuilt.north, lamp = g && g.userData.lamp; if (!lamp || !state.botPos) return;
+      const H = NORTH_HANGAR, p = state.botPos, L = KELO_LIGHTING.lamps, taken = (typeof wnJobTrip !== 'undefined' && wnJobTrip.active) || (typeof shopVisit !== 'undefined' && shopVisit && shopVisit.active);
+      if (!taken && Math.abs(p.x - H.x) < H.w / 2 && Math.abs(p.z - H.z) < H.d / 2) {
+        const b = p.x > H.x ? workshopAssemblyBay(3) : workshopAssemblyBay(4), at = b || H;
+        lamp.position.set(at.x - g.position.x, 9 - g.position.y, at.z - g.position.z); lamp.distance = L.hangarBay.distance; lamp.decay = L.hangarBay.decay; lamp.intensity = 2.5 * L.hangarBay.intensity * (state.roofCutaway ? 0.68 : 1);
+        if (wnLightMat) wnLightMat.emissiveIntensity = 1.4; planeHallLit = true;
+      } else if (planeHallLit) {
+        planeHallLit = false; lamp.distance = L.workshopBay.distance; lamp.decay = L.workshopBay.decay; if (!taken) lamp.intensity = 0;
+        if (typeof wsUpdateLighting === 'function') wsUpdateLighting();
+      }
+    }
 // He walks on its deck and its ramp, and steps up at its side where he climbs on (planeHaulNow.climb: the x he does it at)
 function planeDeckFloor(x, z) {
       const T = state.planeTrip && planeHaulNow.deck; if (!T || !T.m) return null;

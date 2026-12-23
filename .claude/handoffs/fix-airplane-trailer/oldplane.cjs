@@ -1,0 +1,17 @@
+// A save of main with the airplane half built (HALF) or ready, loaded here: node oldplane.cjs <mainSite> <newSite> half|ready
+const path = require('path'), { chromium } = require('playwright'), { serve } = require('../../../scripts/perf-lib.cjs');
+(async () => {
+  const [a, b] = await Promise.all(process.argv.slice(2, 4).map(d => serve(path.resolve(d)))), half = process.argv[4] === 'half', br = await chromium.launch(), errs = [];
+  const open = async (srv, store) => { const base = `http://127.0.0.1:${srv.address().port}`, p = await (await br.newContext({ viewport: { width: 480, height: 300 } })).newPage(); p.on('pageerror', e => errs.push(e.message));
+    await p.route('**/*', r => (r.request().url().startsWith(base) ? r.continue() : r.fulfill({ status: 404, body: '' })));
+    await p.addInitScript(s => { if (s && !sessionStorage.getItem('put')) { for (const k in s) localStorage.setItem(k, s[k]); sessionStorage.setItem('put', '1'); } const g = WebGL2RenderingContext.prototype; for (const m of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) g[m] = () => {}; }, store || null);
+    await p.goto(base + '/', { waitUntil: 'load', timeout: 120000 }); await p.waitForFunction(() => typeof renderer !== 'undefined' && renderer && renderer.info.render.frame > 20, null, { timeout: 120000 }); await p.waitForTimeout(9000); return p; };
+  const facts = p => p.evaluate(() => { const q = state.buildProjects.find(o => o.id === 'old-plane'), v = state.vehicles.find(o => /ultralight/i.test(o.name)); return JSON.stringify({ status: q && q.status, built: q && q.bom.subs.map(s => (s.built ? 1 : 0)).join(''), steps: q && q.bom.subs.map(s => (s.steps || []).filter(t => t.done).length).join(), bay: q && q.site && q.site.bay, plane: v && [v.name, +v.x.toFixed(1), +v.z.toFixed(1), +v.rotY.toFixed(2)], drawn: v && vehicleMeshes[v.id] ? vehicleMeshes[v.id].position.toArray().map(n => +n.toFixed(2)) : null }); });
+  const p1 = await open(a);
+  await p1.evaluate(async half => { decideNextAction = async () => {}; const bom = bomFromTemplate('ultralight'), n = half ? Math.ceil(bom.subs.length / 2) : bom.subs.length; bom.subs.slice(0, n).forEach(s => { s.built = true; (s.steps || []).forEach(q => { q.done = true; }); });
+    const p = { id: 'old-plane', bom, status: half ? 'building' : 'complete', progress: {}, fuelGal: half ? 0 : 10, createdAt: 1 }; (state.buildProjects = state.buildProjects || []).push(p); siteFor(p); if (!half) for (let i = 0; i < 40 && !state.vehicles.some(o => /ultralight/i.test(o.name)); i++) { finishBuild(p.id); await new Promise(r => setTimeout(r, 300)); } savePersistentBrainStateNow(); }, half);
+  await p1.waitForTimeout(2500); await p1.evaluate(() => savePersistentBrainStateNow()); console.log('main', await facts(p1));
+  const store = await p1.evaluate(() => Object.fromEntries(Object.keys(localStorage).map(k => [k, localStorage.getItem(k)]))); await p1.close();
+  const p2 = await open(b, store); console.log('new ', await facts(p2)); console.log('new trip', await p2.evaluate(() => JSON.stringify({ trip: state.planeTrip, built: Boolean(builtAirplane()), hall: builtAirplane() ? planeBodyHall() : null, apart: planeApart(), next: builtAirplane() && planeTrailer() ? planeHaulStep('north').key : 'no trailer', gear: builtAirplane() ? planeGear() : null })));
+  console.log('page errors', errs.length, errs.slice(0, 3)); await br.close(); process.exit(0);
+})().catch(e => { console.log('ERR', e.message); process.exit(1); });

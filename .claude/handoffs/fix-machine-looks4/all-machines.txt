@@ -30,7 +30,7 @@ Floor 3  drill press, router table, sanders    fine now on the drill press: the 
          woodworking bench                  the hand plane's wheel hung in the air: cured
          AltMill, jointer, planer, band saw, mitre saw, lathe, racks, spray booth    fine
          dust collection                    fine, one tiny glint of the lamp on the cone
-Floor 4  four routers, dust collector       fine (High)
+Floor 4  four routers, dust collector       fine
 
 GARAGE HALL
 Lifts, tire changer, balancer, brake lathe, hoist, press, washer, compressor, air tools, MIG welder    fine by day; the two-post lift's bright rod is cured
@@ -48,4 +48,4 @@ Tower lifts                     the lamp burnt a white spot into the wall: dimme
 Arcade machines                 fine
 Bank machine                    only seen from behind
 
-NOT CHECKED: machines while they work (only a filament and a resin print were played), farm implements, inside the farm buildings, the factory line at work, LA's other rooms, inside the hangars, floor 4 and the hall on Low.
+NOT CHECKED: machines while they work (only a filament and a resin print were played), farm implements, inside the farm buildings, the factory line at work, LA's other rooms, inside the hangars.

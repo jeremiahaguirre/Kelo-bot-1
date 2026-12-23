@@ -1,5 +1,5 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
-Branch fix/machine-looks (Machine looks #1), from trial/sixtyseventh ae59a58. LOOK-7 and BUG-254 (machines' part).
+Branch fix/machine-looks (Machine looks #1, #2), from trial/sixtyseventh ae59a58, trial/sixtyninth merged. LOOK-7, BUG-254 (machines' part), BUG-261.
 Jeremiah 2026-12-23: "I want the same attention to detail you are giving the skins to all machines and vehicles".
 
 ## How it works
@@ -10,45 +10,47 @@ Jeremiah 2026-12-23: "I want the same attention to detail you are giving the ski
 - Held together: `node tests/machine-attach.js <files.glb>`; tests/machine-looks.test.js.
 - Blender needs `apt-get install -y python3-numpy`.
 
-## Done
-- EOS M 290, Formiga P 110, Q10plus, Jet Fusion 5200 with its build unit, processing station; planer and mitre saw (BUG-254), jointer fence, table saw switch.
-- All wood and garage hall files: no loose part left (19 files repaired with brackets, shafts, clips), held at zero by the test.
-- Sheet for Jeremiah: .claude/handoffs/fix-machine-looks/sheet-1-before-after.jpg (Jeremiah through the coordinator, 2026-12-23, asked if this is the level for all other machines: "Yes". The look, not the merge.)
+## Done (#1)
+- EOS M 290, Formiga P 110, Q10plus, Jet Fusion 5200 with its build unit, processing station; planer and mitre saw (BUG-254), jointer fence, table saw switch. All wood and garage hall files: no loose part (held at zero by the test). Sheet 1: Jeremiah 2026-12-23 "Yes" to the level (the look, not the merge).
 
-## Next
-1. The rest of the north printers, the same way and level: InnoventX, J850, depowder, bead blast, sinter furnace, wire EDM (marks.json has their places; add the key to ML_KEYS). Then the Haas VS-1, VS-3, GM-2-5AX, the routers, and the rest of the coordinator's list (not floor 2's laser). A sheet after every five or so.
-2. The code-drawn machines (js/machinemodels.js, js/glassstudio.js) are not in the held-together test yet.
-3. The wood and hall files hold together now, but are still thin (flaw 14).
-4. Once before READY: merge main, full npm test, build:web, smoke, old save from main.
+## Done (#2, 2026-12-23, trial/sixtyninth merged)
+- InnoventX, J850, Fuse Sift, BNP 220P, LH 120/12, ALC400G. Sheet 2 (.claude/handoffs/fix-machine-looks/sheet-2-before-after.jpg) went to the coordinator for Jeremiah: NO ANSWER YET. Pictures from the running game: in-the-game-1.jpg.
+- Haas VS-1 and VS-3 (haasvs.py builds both; `doors` array and `workLamp` are parts now). Not on a sheet yet.
+- BUG-261: js/additive.js amDoorAlong: the leaf's angle comes from how far he has walked round it, hand on the handle, let go past AM_DOOR_PUSH. Palm to handle, median / worst cm: M 290 2 / 6 and Formiga 2 / 4 (open and shut), J850 lid 2 / 3 (both), Q10plus 2 / 11, InnoventX 2 / 8, furnace 2 / 2 (opening only). InnoventX handle raised to 72 cm (gripY).
+- The furnace's door is opened and shut by him (it moved by itself): postStop, amStationCollect.
+- js/followcam.js: a machine's part fades as a whole (the build unit's steel top stood in the air over its faded body while he towed it): fcamFadeKin, tests/follow-camera-fade.test.js.
+- Label picture 1024 x 1536 (ML_ROWS); names for GM-2, PRO4896, PRO60120, AltMill, IS 510, SmartShop are in it already, not used yet.
 
-## Measured (2026-12-23, software GL)
-- Draw calls: north floor 2 from inside, High, after 40 s of drawing: 1002, base 1004; all 201 overlay meshes are in js/picturebatch.js / shadowbatch.js. The first 582 / 911 was read before they settled (new: 1201 falling to 1002). Use WARM.
-- One view: Low 230 ms (base 247), High 1068 ms (base 1109). Loading on High, 2 loads each: 3 and 4 frames over 100 ms (base 5 and 6), worst 144 ms (base 150).
-- Whole jobs on the game's own clock (`node scripts/pop-check.cjs whole-dmls,whole-mjf`, heavy stock taken as upstairs, each cycle's waiting cut to nothing): both end `true`, 0 page errors. M 290: 50 kinds of pops, 129 times (base 52, 133). None of those listed is new from the looks.
-- Jet Fusion build unit: palm to its handle 18 cm median, 20 worst of 11.
-- Affected tests: 385 files passed at 2e67d8c. After that only tests/machine-looks and the wood, hall and north woodshop tests were run (77 pass).
+## Look at it in the game: scripts/look-live.cjs (even clock, the game's follow camera)
+`node scripts/look-live.cjs <site> <out> round|door|unit|whole <keys>`; HOUR=22, LEVEL=fast|high, SIDE=1, SAY/FROM/STOP=<regex>. door about 60 s a machine; whole dmls or haasvs1 2 to 5 min.
 
-## Open findings
-- His hand at the M 290's chamber door while it swings: 41 cm median, 131 worst (base 47 and 131). The handle is where his grip is (test); it is the job code's (js/additive.js amDoor lets go past his reach). Not a look: for the coordinator to number.
-- pop-check's `job-<key>` parts and its page were broken (solid-check.cjs had moved on); repaired here.
-- A part set into a stretched station is stretched with it (wsPartOn, js/additive.js), and the processing station's part lies at floor height inside its cabinet (no plate in mjfStationModel): both older than this branch.
+## Next, in this order
+1. SPEED ON HIGH IS OVER THE LIMIT: +4.4 % (+/- 1.3) a frame on north floor 1 against trial/sixtyninth + #1 (site built at 8f01a0b), draws 496 / 496, triangles 731k / 827k. Low +0.6 % (+/- 1.7), draws 451 / 453. Measured by scripts/perf-same.cjs from fix/solid-world2 with that branch's perf-lib.cjs in a copy of scripts/: `perf-same.cjs <A> <B> high north 160 2`, nothing else running, about 80 s. It does not draw for real, so it is the page's own work, cause NOT found; to try first: fewer meshes (the Haas have 64 each, looks add about 350), PROF=1 says which functions. Not run: A against A, other floors.
+   (scripts/perf-two-builds.cjs is no good for this: Low gave +20 % once and -26 % the next time, by what happened to be joined.)
+2. Haas GM-2-5AX (key taurus): the drawn machine is the old Taurus stretched, its bridge runs the wrong way. Real one: table 3.66 x 1.83 m, travels 3683 x 2223 x 998 mm (Haas), the bridge spans the short side and travels along the length. Needs a new code model, not only a look: gantry.position.z is used in js/cnc.js (job), js/workshopnorth.js northJibClampCasting and unclamp (parking), tests north-jib-clamp, north-jib-unload, workshop-cranes, north-casting-skid.
+3. The five routers, each its own machine; then the flaws list below. Sheet 3.
+4. Before READY: merge main, full npm test, build:web, smoke, old save from main.
+
+## New findings, not cured, not numbered
+- "No way wide enough for the build unit": with only the unit moved (look-live unit) he does not get it parked at the processing station. The same on the build before #2. Not checked whether it parks in the whole job. It does roll back into its bay, 0.0 cm off.
+- A second Jet Fusion job straight after the first ended false before it began (look-live whole mjf,mjf); cause not looked for (stock used up?).
 
 ## Not verified
-- Seen by eye in the running game: nothing yet. All pictures are of the machine alone on a plate. The follow camera at his height, night in the building, the build unit rolled back into its bay (only at the next Jet Fusion job), the other three machines' jobs.
-- Balanced, other seats, a real graphics card, phone, Windows, old save, full gates.
-- Pop counts for the whole Jet Fusion job against the base (the base run was cut off at the station).
-- Shapes and panel cuts are from memory of the makers' pictures, marked est.
+- The furnace, EDM, blaster, Sift, J850 and InnoventX in a whole job with their new looks; VS-3's job; planer, mitre saw and the new EDM in the running game; Balanced; a real graphics card, phone, Windows, old save, full gates.
+- Whole jobs run to the end, 0 page errors: Jet Fusion (six printers' build), VS-1.
+- Makers' sites are blocked here: sizes are published ones (search results), shapes, colours and cuts est. InnoventX is 1208 x 935 x 1434 mm, 500 kg (Desktop Metal): a floor-standing machine with a small build box, not a benchtop one. The Haas outside sizes are est.
+- AFFECTED
 
 ## Flaws, worst first (seen: each machine alone on a plate, scripts/machine-views.cjs; not yet seen in the game at night)
 1. [the wood and hall files are cured] Parts in the air (BUG-254): thickness planer hangs above its stand; mitre saw's side tables and saw head touch nothing; the pipe warmer's rod rail; glass safety: extinguisher, first-aid box, goggles and the gas meter's hook each alone in the air (their wall is not part of the model: to check in the shop); jointer's bed ends.
-2. The six powder and binder printers are one cabinet in six colours (same window, handle, swing screen and light tower): EOS M 290, Formiga, Q10, InnoventX. Stretched to size, so screens, buttons, hinges and bottles are stretched too. The InnoventX is a benchtop size machine, the Q10 a tall column cabinet, the M 290 a wide glass-fronted one.
-3. HP 5200 and its processing station: two plain boxes with black lids; no build unit trolley detail, no loading panels.
-4. J850: a box with a glass lid, no head carriage rails, cartridges are six flat strips.
-5. Depowdering station and support waterjet: a plain block with a glass box; the glove ports are tubes without a front plate. Same body twice.
-6. Bead blaster: lid, window and hopper do not meet; no door, no light, no gun hose that hangs.
-7. Sinter furnace: plain box, no hinges to speak of, no thermocouple, vent or cable.
-8. Wire EDM: three loose blocks (body, control, reservoir), no wire path, no doors on the tank, no filters.
-9. VS-1, VS-3: good outline, white and empty: panels without seams, no chip auger, coolant tank, pipes or lamps. GM-2-5AX: beam and posts are bare boxes.
+2. [cured] The six powder and binder printers are one cabinet in six colours (same window, handle, swing screen and light tower): EOS M 290, Formiga, Q10, InnoventX. Stretched to size, so screens, buttons, hinges and bottles are stretched too. The InnoventX is a benchtop size machine, the Q10 a tall column cabinet, the M 290 a wide glass-fronted one.
+3. [cured] HP 5200 and its processing station: two plain boxes with black lids; no build unit trolley detail, no loading panels.
+4. [cured] J850: a box with a glass lid, no head carriage rails, cartridges are six flat strips.
+5. [depowdering cured, waterjet not] Depowdering station and support waterjet: a plain block with a glass box; the glove ports are tubes without a front plate. Same body twice.
+6. [cured] Bead blaster: lid, window and hopper do not meet; no door, no light, no gun hose that hangs.
+7. [cured] Sinter furnace: plain box, no hinges to speak of, no thermocouple, vent or cable.
+8. [cured] Wire EDM: three loose blocks (body, control, reservoir), no wire path, no doors on the tank, no filters.
+9. [VS-1, VS-3 cured, GM-2 not] VS-1, VS-3: good outline, white and empty: panels without seams, no chip auger, coolant tank, pipes or lamps. GM-2-5AX: beam and posts are bare boxes.
 10. The five routers are one model in five sizes: each real one has its own gantry, legs and spindle.
 11. DLP, MSLA and SLA are one model with three covers; Form Wash's basket hangs beside its arm; Form Cure is a box under an orange bubble.
 12. DED cell: fence is one yellow sheet; the robot is boxes. LOM: glass box on a black block. Metal bandsaw: no blade, no vice screw, no bow pivot. Laser: lid is a flat board above the bed. Dust collector: inlet pipe ends in the air.

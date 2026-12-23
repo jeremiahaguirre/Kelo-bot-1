@@ -12,9 +12,15 @@ Jeremiah 2026-12-23: "I want the same attention to detail you are giving the ski
 - Held together: node tests/machine-attach.js <files> (copied from fix/machine-looks, plus one line for `bits`: expect a merge conflict, keep this one). tests/vehicle-holds.test.js: DONE = none loose; tests/vehicle-holds.json = how many the others had, may not rise. Take a finished one out of the json and add it to DONE.
 - The seat must be the only thing in material `seat` (it slides for him). Marks, ctl_ pivots and node names stay as in the old script.
 
-## Done (sheet 1: .claude/handoffs/fix-vehicle-looks/sheet-1-before-after.jpg, sent to the coordinator, no answer yet)
+## Done (sheet 1: .claude/handoffs/fix-vehicle-looks/sheet-1-before-after.jpg, its look approved, see above)
 - Paver, crusher, screening plant, kayak, canoe, balloon (wicker is a new surface in js/surfaces.js).
 - BUG-255: js/heavykit.js hvRimGeos, disc and barrel faced inward; every code-drawn wheel had a hole.
+
+## Asked by the coordinator on sheet 1 (2026-12-23, none of it started)
+Jeremiah through the coordinator: "Yes, this is the level for all vehicles" (the look, LA ones too; not going live). A sheet after about every six.
+1. Kayak: parked, the paddle hangs in the air. Shaft on the coaming or a blade under the deck cord (the parked pose is js/gearmodels.js rowboatOarPose, not the file); the canoe's the same way. tests/vehicle-holds.test.js lets it pass through HELD ('vehicles/kayak': /^paddle/): test the parked pose, a loose thing rests at two places.
+2. Balloon: the flame is a flat cone off the middle (drawn in js/gearmodels.js hotAirBalloonModel, scaled by js/flight.js). A real flame from both burners' middles (the file has them at x -0.15 and 0.15): narrow, blue at the coil, yellow above, soft, see-through, only while it burns, no new lamp.
+3. Merge trial/seventyfifth e2f11e41 before measuring. Frame time Low and High at the yard, quarry and boathouse, at most 3 % over the live game; the six on Low; the paver driven once in the checker.
 
 ## FIRST: the 3 % limit is at risk
 - scripts/vehicle-frame.cjs, the six remade ones filling the view and nothing else drawn (software GL, 2026-12-23, medians of 40 frames, old and new in turns): High 116.7 -> 173.8 ms, Low 103.5 -> 153.9 ms; calls 145 -> 164, triangles with shadows 41,094 -> 145,224. No normal view of the game measured yet: do that first (scripts/perf-areas.cjs leaves drawing out, so not with that one).

@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 05:06 UTC: fix/skins READY at ef46ef7a (trial/seventyseventh in it): 3800 of 3800, both builds, smoke, saves at home and in LA; cost against main: Classic +0.1 % High, +0.2 % Low, Dragon +1.9 / +2.3 % (software drawing). Left: Lightning Bot 5 cm into the tractor's ceiling and into the new welding hood on the way on. Goes live as its own update after the fixes, own yes from Jeremiah. Skins #9 rests until the fixes are live.
+
 - 2026-12-23 05:04 UTC: BUG-276 blocks the update: in the joins the forklift does not drive home from the freight lift. Electronics floor #9 cures it on fix/forklift-home (from trial/eightieth) and plays every forklift road trip against main. fix/factory-line3 343358b0: 3518 of 3519 (the broom, cured since), live board jobs pass, only that pallet trip fails.
 
 - 2026-12-23 05:03 UTC: fix/farm-meadow: new farms on the east meadows at level 1.3 u, 0.0 cm of height difference inside the fence (22.5 before), lane about 1 in 8; hauler, pickup, forklift and combine in and out with 0 touches (main 45 and 126 s in the hauler parts). In work: old mountain farms move there, farm year against main, old saves live, frame time, pictures.

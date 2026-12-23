@@ -96,18 +96,35 @@ function weldGlovePart(m, s, W = WELD_GLOVE) {
         if (best >= 0) { fin[q] = best; F[q * 4] = bk; F[q * 4 + 1] = bl; }
       });
       const sewn = name === 'hide' && wgSewn(idx, same, L, fin, F, D), off = name === 'welt' && !W.look ? wgHemOff(L, W) : null;
+      const split = !W.look && !/nitrile/.test(name), nap = split && typeof SURFACES !== 'undefined' ? SURFACES.leather.tile / SURFACES.suede.tile : 1;   // (laid out for grain leather; welding gloves are split leather, matt, with a short nap)
       const geo = new THREE.BufferGeometry(), dyn = a => { const b = new THREE.BufferAttribute(a, 3); b.setUsage(THREE.DynamicDrawUsage); return b; };
       geo.setAttribute('position', dyn(new Float32Array(c * 3))); geo.setAttribute('normal', dyn(new Float32Array(c * 3)));
-      if (uv) { const a = new Float32Array(c * 2); src.forEach((i, q) => { a[q * 2] = uv.getX(i); a[q * 2 + 1] = uv.getY(i); }); geo.setAttribute('uv', new THREE.BufferAttribute(a, 2)); }
+      if (uv) { const a = new Float32Array(c * 2); src.forEach((i, q) => { a[q * 2] = uv.getX(i) * nap; a[q * 2 + 1] = uv.getY(i) * nap; }); geo.setAttribute('uv', new THREE.BufferAttribute(a, 2)); }
       geo.userData.surfaceUV = 'glove';   // (laid out already: js/surfaces.js would swap the shape for a copy of its own)
       geo.setIndex(idx); geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 0.6);
       const thin = /nitrile/.test(name), color = thin ? 0x2257b8 : /hide/.test(name) ? 0x802b1a : /cuff/.test(name) ? 0x2b2421 : 0xd9ad52;
-      const mat = W.look ? workGloveMat(W, name) : thin ? weldMat(color, 0.42, 0, { side: THREE.DoubleSide }) : /welt/.test(name) || typeof surfaceMaterial !== 'function' ? weldMat(color, 0.8, 0, { side: THREE.DoubleSide }) : surfaceMaterial('leather', color, { side: THREE.DoubleSide });
+      const mat = W.look ? workGloveMat(W, name) : thin ? weldMat(color, 0.42, 0, { side: THREE.DoubleSide }) : /welt/.test(name) || typeof surfaceMaterial !== 'function' ? weldMat(color, 0.8, 0, { side: THREE.DoubleSide }) : wgCreased(geo, L, fin, F, name);
       const mesh = new THREE.Mesh(geo, mat); mesh.name = name; mesh.castShadow = true; mesh.receiveShadow = true; mesh.userData.realModel = true;
       const half = new Float32Array(c * 2); for (let q = 0; q < c; q++) { const a = wgHalf(W.half, L[q * 3 + 1]); half[q * 2] = a[0]; half[q * 2 + 1] = a[1]; }
       // (their shadow: a coarser skin over the same points, each finger by itself; the hem casts none of its own)
       if (!thin && !W.look && typeof weldCoarse === 'function') { mesh.castShadow = false; mesh.userData.noShadow = true; if (name !== 'welt') { const low = new THREE.BufferGeometry(); low.setAttribute('position', geo.attributes.position); low.setIndex(weldCoarse(c, (i, v) => v.set(L[i * 3] + (fin[i] + 1) * 10, L[i * 3 + 1], L[i * 3 + 2]), idx, 0.02)); low.boundingSphere = geo.boundingSphere; mesh.add(weldShadowMesh(low)); } }
       return { mesh, tuck: name === 'hide', L, fin, F, half, same, idx, n: c, off, sewn };
+    }
+// Split leather in the glove's colour, with what wear leaves on it: a dark crease across the palm side of each joint, soot on the fingertips,
+// the folds of the cuff a little darker than its ridges (in the points' own colours: no picture more, no draw more)
+const wgHide = new Map();
+function wgCreased(geo, L, fin, F, name) {
+      const n = L.length / 3, C = new Float32Array(n * 3), line = (d, w) => Math.exp(-Math.pow(d / w, 2));
+      for (let i = 0; i < n; i++) {
+        const h = L[i * 3], y = L[i * 3 + 1], z = L[i * 3 + 2], k = fin[i], l = F[i * 4 + 1]; let v = 1;
+        if (k >= 0) v -= (h < 0 ? 0.34 : 0.16) * (line(l - (k === 3 ? 0.030 : 0.036), 0.0045) + 0.8 * line(l - 0.004, 0.006)) + 0.22 * wgStep((l - 0.052) / 0.03);
+        else if (name === 'cuff') v -= 0.16 * (0.5 - 0.5 * Math.sin(y * 150 + 2.4 * Math.sin(z * 24)));
+        else v -= (h < 0 ? 0.22 : 0.10) * line(y + 0.05 + 0.25 * Math.abs(z), 0.007) + 0.20 * line(y - 0.004, 0.012);
+        C[i * 3] = C[i * 3 + 1] = C[i * 3 + 2] = Math.max(0.4, v);
+      }
+      geo.setAttribute('color', new THREE.BufferAttribute(C, 3)); const color = /hide/.test(name) ? 0x802b1a : 0x2b2421; let m = wgHide.get(color);
+      if (!m) { m = new THREE.MeshStandardMaterial({ color, side: THREE.DoubleSide }); surfaceDress(m, 'suede'); m.vertexColors = true; m.userData.keepLook = true; wgHide.set(color, m); }
+      return m;
     }
 // A glove whose fingers are pieces of their own, sewn in (the welding gloves): each goes whole with its finger, its round root turning in the
 // knuckle as in a socket, and stays round in a closed fist. False for one skin over all (the others): those bend by where a point lies

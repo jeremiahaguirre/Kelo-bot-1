@@ -1604,6 +1604,8 @@ async function weldPieceParts(plan, work, beadMs, onProgress, say) {
         await weldWalkTo(work.pallet ? atPallet : 'fit');
         await weldSetDown(h, home, 900, m.userData.home.q);
         }
+        // (the first one only stands on the table: a bead is for where two parts meet. Before, he welded its foot to his table)
+        if (i === 0 && n > 1) { await weldWait(400); continue; }
         // Where it meets the piece: a short seam along the front of its foot, on the side facing him
         box.setFromObject(m); box.getCenter(c); box.getSize(sz);
         const seam = weldFootSeam(m, box, parts.slice(0, i));
@@ -1626,7 +1628,7 @@ async function weldPieceParts(plan, work, beadMs, onProgress, say) {
         await weldRodUp();
         if (!from) await weldWalkTo(from = weldSeamStand(seam));
         weldSay(`${info.name} welding part ${i + 1} of ${n}`, say);
-        await weldRunBead(beadMs / n, u => onProgress((i + u) / n), `${info.name} welding part ${i + 1} of ${n}`);
+        await weldRunBead(beadMs / Math.max(1, n - 1), u => onProgress(n > 1 ? (i - 1 + u) / (n - 1) : u), `${info.name} welding part ${i + 1} of ${n}`);
         // (done with this seam before he walks: still in the welding pose he reached for the pallet's seam from the table, 24 cm off, live)
         weldRig.pose = null;
         for (let k = 0; k < 40 && weldRig.duck > 0.01; k++) await weldWait(50);   // (up out of his crouch first)
@@ -1652,14 +1654,22 @@ async function weldPieceParts(plan, work, beadMs, onProgress, say) {
 // (under: the parts already there. What it stands on may be narrower than it is, a box on a post: then the joint runs along the
 // front of that, not along the edge of the box in the air)
 function weldFootSeam(m, box, under = []) {
-      const own = weldFootFront(m, y => y < box.min.y + 0.03), low = under.map(o => weldFootFront(o, y => Math.abs(y - box.min.y) < 0.035)).filter(f => f && own && f.x0 < own.x1 && f.x1 > own.x0);
-      const y = box.min.y, bed = low.sort((a, b) => b.front((b.x0 + b.x1) / 2) - a.front((a.x0 + a.x1) / 2))[0];
+      const near = (o, y) => weldFootFront(o, v => Math.abs(v - y) < 0.035), deep = (a, b) => b.front((b.x0 + b.x1) / 2) - a.front((a.x0 + a.x1) / 2);
+      let y = box.min.y, own = weldFootFront(m, v => v < y + 0.03); const meets = f => f && own && f.x0 < own.x1 && f.x1 > own.x0;
+      let bed = under.map(o => near(o, y)).filter(meets).sort(deep)[0];
+      // (it stands beside the others, not on one: along the edge of the one it touches, never along the table)
+      if (!bed) for (const o of under) {
+        const b = _weldBox.setFromObject(o); if (b.max.y < box.min.y + 0.03 || b.min.y > box.max.y || b.max.x < box.min.x - 0.01 || b.min.x > box.max.x + 0.01 || b.max.z < box.min.z - 0.01 || b.min.z > box.max.z + 0.01) continue;
+        const at = Math.min(b.max.y, box.max.y), f = weldFootFront(m, v => v > at - 0.06 && v < at + 0.06) || weldSilhouette(box), g = near(o, at) || weldSilhouette(b); if (g.x0 >= f.x1 || g.x1 <= f.x0) continue;
+        y = at; own = f; bed = g; break;
+      }
       const x0 = own ? Math.max(own.x0, bed ? bed.x0 : -Infinity) : box.min.x, x1 = own ? Math.min(own.x1, bed ? bed.x1 : Infinity) : box.max.x, cx = (x0 + x1) / 2, half = Math.max(0.02, Math.min(0.18, (x1 - x0) * 0.35));
       const front = x => (!own ? box.max.z : bed ? Math.min(own.front(x), bed.front(x)) : own.front(x));
       const seam = (u, out = new THREE.Vector3()) => { const x = cx + (u - 0.5) * 2 * half; return out.set(x, y, front(x) + 0.004); };
-      seam.over = Boolean(bed && own.front(cx) > bed.front(cx) + 0.008);
+      seam.over = Boolean(bed && own.front(cx) > bed.front(cx) + 0.008 && y === box.min.y);
       return seam;
     }
+const _weldBox = new THREE.Box3(), weldSilhouette = b => { const z = b.max.z; return { x0: b.min.x, x1: b.max.x, front: () => z }; };   // (a part with no points of its own at that height: straight sides)
 // Where he stands for one under an overhang (studio-local)
 // Where he stands to weld a seam: right before it, so that from his own eyes his hands are left and right of it, torch and rod in them (a step
 // to the side his sleeve stood before his hand and the torch seemed to hang beside it)
@@ -2079,7 +2089,7 @@ function poseKeloForWelding(t) {
         const e = weldMoveHand('right', tipTarget, weldTipAt, 'tip');
         pose.err = e;
         // Left hand: holding the piece in place while he tacks it (his hand is the clamp), or steadying on the table
-        keloLeftHand.userData.grip = weldRod.at === 'hand' ? 0.95 : weldRig.leftAt ? 0.75 : 0.2;
+        keloLeftHand.userData.grip = weldRod.at === 'hand' ? 0.95 : weldRig.leftAt ? 0.75 : WELD_FLAT.grip;
         // (at the floor pallet the table is far behind the piece: he steadies on the piece itself, where he held it)
         const leftWant = weldRig.leftAt ? weldRig.leftAt(new THREE.Vector3()) : weldRod.at === 'hand' ? weldRodHand(_weldD2) : weldRig.steadyAt ? _weldD2.copy(weldRig.steadyAt) : weldFreeHand(pose.u || 0, _weldD2);
         pose.errL = weldMoveHand('left', leftWant, weldLeftPalm);
@@ -2197,7 +2207,7 @@ function updateWeldingRigAfterPose(t) {
 // His other hand with nothing to hold: on the table beside the work, ahead of the bead, where he sees it
 function weldFreeHand(u, out) {
       const p = weldSeamAt(u, new THREE.Vector3()), d = new THREE.Vector3(), o = new THREE.Vector3(); weldSeamDir(u, d, o);
-      out.copy(p).addScaledVector(d, 0.24).addScaledVector(o, 0.12); out.x = Math.min(out.x, WELD_STUDIO.x + 0.42); out.z = Math.min(out.z, WELD_STUDIO.z + 0.66); out.y = weldLocal(0, WELD_TOP + 0.035, 0, o).y;
+      out.copy(p).addScaledVector(d, 0.24).addScaledVector(o, 0.12); out.x = Math.min(out.x, WELD_STUDIO.x + 0.42); out.z = Math.min(out.z, WELD_STUDIO.z + 0.66); out.y = weldLocal(0, WELD_TOP + WELD_FLAT.high, 0, o).y;
       return out;
     }
 // (weldRig.loose: { at, kind, floor } a torch lit elsewhere, js/scene.js: the same arc, one place for it all)

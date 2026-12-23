@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 08:14 UTC: trial/eightythird d283d310: fix/solid-world3 9ce1459 joined (arms out of his own chest on all skins, at most 1.8 cm folded; walks to beyond the north yard's fence arrive, main fails there; BUG-268 biggest foot move in a frame 34.9 to 18.9 cm; checker 2de756990d: lake ripples out, arms a line of their own: count main and the last join with it). Out of bed is fix/bed-up's; replayed on the join: no leg in the mattress, 0 page errors. Machine looks #5: the VS-3's star was a mirror-chrome rail, cured; hidden decks threw no shade on floor 1, cured; now one change in js/lighting.js, a lamp's glint never sharper than its real size.
+
 - 2026-12-23 08:11 UTC: Vehicle looks #5 done (fix/vehicle-looks 1d46f27c; the rowboat's bow cured, looked at), #6 runs: heavy yard on High from +5.7 to under 3 %, live drives of combine, grader, dozer, bike, rowboat, then the LA vehicles, e-bike, scooter, mower, snow blower (sheet 4). TRAP: scripts/affected-tests.mjs in a shallow clone needs --base, otherwise it picks 0 tests and looks like a pass.
 
 - 2026-12-23 08:09 UTC: welding (fix/weld-look 66640306, NOT READY): Low now about +9 % over trial 83 and main (was +14 to +16; pairs ±3; processor only), the rest is the arc's light in every surface's shader; free hand, no bead on the table, leather and fine steel seen in MIG, TIG and stick not yet. If it does not come under 3 % soon: fix/weld-look-core without the dear light. RULER: a site against itself can read 5 to 10 % dearer in one browser; use fresh browsers and both starting orders.

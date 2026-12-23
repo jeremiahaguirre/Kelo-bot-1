@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 09:37 UTC: trial/eightythird beae2115: THE LAST VEHICLE CHANGES JOINED (fix/solid-vehicles2 3eee742a, Driving #32: BUG-277, 287, 307, the rail bridge's walls solid). The 54 long trips on ba440679 with it, one run each: without LA 44 of 54, none lost, vehicles 5.0 s, he 0.5 s; with LA 39 (main 23), nothing main finishes is missing, vehicles 10.2 s (main 275.8), he 0.6 s (12.4), 0 page errors. Left with LA for BUG-317: no room for the dump truck to turn between the garage hall and the bridge (main neither); mixers cross the end of the railway bed.
+
 - 2026-12-23 09:35 UTC: items READY at fix/item-models13 1f6d2e64 (trial 6da97a4d merged, 306 affected files pass), own yes after the update: BUG-305 cured (tired at the farmhouse he walks home and sleeps in his own bed, old saves too, played), pump pipe 15 cm at worst, small gift under 20 cm. BUG-321's cause proven on Low and High: js/oilchange.js, the shader at (66,-91) is its own too, not the north crane's; cure written, not tested.
 
 - 2026-12-23 09:32 UTC: airplane, fix/airplane-trailer 615c804 replaces 5a3037d (Airplane #9): the big hangar's lamps are on while he is in there (no new lamp), main's old saves with a half built and a ready airplane load, 0 touches, frame time against 226c20d High -2.9 and -0.4 %, Low +0.8 and -0.1 %. Wanted by the coordinator before it goes live: a real take-off run of 40 to 60 m on the open field (now 5.3 m before the hangar door, wing 2.55 m over the parked trailer), and the empty waiting cut (19.7 and 20.6 min, aim about 16).

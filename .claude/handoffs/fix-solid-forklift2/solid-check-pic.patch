@@ -1,0 +1,16 @@
+--- a/scripts/solid-check.cjs
++++ b/scripts/solid-check-pic.cjs
+@@ -55,3 +55,3 @@
+   const part = PARTS[name], t0 = Date.now(), errors = [];
+-  const ctx = await browser.newContext({ viewport: { width: 320, height: 180 }, serviceWorkers: 'block' }), page = await ctx.newPage();
++  const ctx = await browser.newContext({ viewport: { width: 960, height: 600 }, serviceWorkers: 'block' }), page = await ctx.newPage();
+   page.on('pageerror', e => errors.push(String(e.message || e).slice(0, 200)));
+@@ -59,3 +59,2 @@
+   await page.addInitScript(CLOCK, +process.env.SEED || part.seed || 7);
+-  await page.addInitScript(() => { const pr = WebGL2RenderingContext.prototype; for (const m of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements', 'texSubImage2D', 'texImage2D', 'generateMipmap']) pr[m] = function () {}; });
+   await page.goto(base + '/index.html', { timeout: 120000, waitUntil: 'load' });
+@@ -69,3 +68,3 @@
+     // (at work from the first frame on: he had set off to look at the concrete plant during the loading, and that walk went on right through the play)
+-    while (C.now < BEGIN) { if (arg.freeWill !== true && typeof state !== 'undefined') { state.isPracticing = true; if (typeof _busyStuckSince !== 'undefined') _busyStuckSince = 0; } await C.go(50); C.trace.push([(C.now - BEGIN) / 1000, state.botPos ? +state.botPos.x.toFixed(4) : 0, state.botPos ? +state.botPos.z.toFixed(4) : 0, C.drawn, 'loading', C.asked + ' asked']); if (typeof renderer !== 'undefined' && renderer && still !== renderer) { still = renderer; renderer.render = () => { renderer.info.render.frame++; }; renderer.compile = () => new Set(); renderer.compileAsync = async () => {}; } }
++    while (C.now < BEGIN) { if (arg.freeWill !== true && typeof state !== 'undefined') { state.isPracticing = true; if (typeof _busyStuckSince !== 'undefined') _busyStuckSince = 0; } await C.go(50); C.trace.push([(C.now - BEGIN) / 1000, state.botPos ? +state.botPos.x.toFixed(4) : 0, state.botPos ? +state.botPos.z.toFixed(4) : 0, C.drawn, 'loading', C.asked + ' asked']); if (typeof renderer !== 'undefined' && renderer && still !== renderer) { still = renderer; window.__real = renderer.render.bind(renderer); renderer.render = () => { renderer.info.render.frame++; }; renderer.compile = () => new Set(); renderer.compileAsync = async () => {}; } }
+     if (!still) throw new Error('no game after the loading');

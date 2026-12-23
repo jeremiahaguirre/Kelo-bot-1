@@ -103,6 +103,20 @@ test('what he pushes is taken back with him, and he may turn away', () => {
 
 // --- In the whole bundle ---
 const { loadBundle } = require('./bundle-sandbox');
+test('what is in the way is said in plain words, by its name and without numbers', () => {
+  const { run } = loadBundle();
+  const r = JSON.parse(run(`JSON.stringify((() => {
+    const S = WORKSHOP_SITE, M = workshopMachinesOn(1)[0], c = machineCircles(M)[0]; state.workshop = { ...(state.workshop || {}), pallets: [{ what: 'glass batch', x: S.x + 1, z: S.z + 2 }] };
+    const o = { name: 'test crate', parent: null }, hit = { name: 'something', at: [S.x + 40, S.z + 40], by: { o } };
+    return { machine: [lsPlainWhy('to the stack: at the end: a wall or a machine at (' + c.x.toFixed(1) + ', ' + c.z.toFixed(1) + ')'), M.short || M.name], pallet: lsPlainWhy('to parking bay 1: what stands on its pallet at (1.0, 2.0)'), named: lsPlainWhy('backing off it: the parts pallet at (3.0, 4.0)'),
+      wide: lsPlainWhy('to the stack: no way through wide enough for the forklift to drive and turn'), road: lsPlainWhy('on the haul road: a wall or building at (900.0, 900.0)'), plain: lsPlainWhy('they are all in use'), none: lsPlainWhy(undefined), drawn: lsWhat(hit), vehicle: lsWhat({ name: 'A pickup truck' }) };
+  })())`));
+  assert.ok(r.machine[0].toLowerCase().includes(r.machine[1].toLowerCase()) && / is in the way to the stack$/.test(r.machine[0]), r.machine.join(' | '));
+  assert.equal(r.pallet, 'the pallet of glass batch is in the way to parking bay 1'); assert.equal(r.named, 'the parts pallet is in the way while backing off it');
+  assert.equal(r.wide, 'no way through wide enough for the forklift to drive and turn to the stack'); assert.equal(r.road, 'the wall is in the way on the haul road');
+  assert.equal(r.plain, 'they are all in use'); assert.equal(r.none, ''); assert.equal(r.drawn, 'the test crate'); assert.equal(r.vehicle, 'the pickup truck');
+  assert.ok(!/\d\.\d/.test(JSON.stringify([r.machine[0], r.pallet, r.named, r.road])));
+});
 test("a roll-up door is a doorway to what drives; its curtain counts only as far down as it hangs", () => {
   const { run } = loadBundle();
   const r = JSON.parse(run(`JSON.stringify((() => {

@@ -134,6 +134,27 @@ function smAhead(v, g) {
         return need;
       };
     }
+// The roll-up doors a drive goes through (pts) are no wall to it while it is on its way: it waits for the curtain as that hangs at the moment
+// (js/vehiclesolid.js vsDoorway). To all other drives, and to the planners, a shut door stays what it is. The squares there are made anew a
+// little a frame. Give back what it returned with on = false
+async function smDoors(pts, on, list) {
+      if (typeof vsReady !== 'function' || !vsReady() || typeof WS_DOOR_LIST === 'undefined') return [];
+      const p = new THREE.Vector3(), jobs = [], doors = list || WS_DOOR_LIST.filter(d => {
+        if (d.kind !== 'roll' || !d.host || !d.part) return false;
+        d.host.localToWorld(p.set(d.along === 'x' ? d.c : d.p, 0, d.along === 'x' ? d.p : d.c));
+        return pts.some((b, i) => { if (!i) return false; const a = pts[i - 1], dx = b.x - a.x, dz = b.z - a.z, t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(a.x + dx * t - p.x, a.z + dz * t - p.z) < 2; });
+      });
+      for (const d of doors) {
+        const u = d.part.userData; u.smRoutes = Math.max(0, (u.smRoutes || 0) + (on ? 1 : -1)); if (u.smRoutes) u.opensForVehicles = true; else delete u.opensForVehicles;
+        d.host.localToWorld(p.set(d.along === 'x' ? d.c : d.p, 0, d.along === 'x' ? d.p : d.c));
+        const r = d.w / 2 + 0.5; for (let i = Math.floor((p.x - r) / VS_TILE); i <= (p.x + r) / VS_TILE; i++) for (let j = Math.floor((p.z - r) / VS_TILE); j <= (p.z + r) / VS_TILE; j++) jobs.push([i, j]);
+      }
+      for (const [i, j] of jobs) {
+        const J = vsTileJob(i, j); if (!J) continue;
+        for (let t0 = performance.now(), n = 0; ; n++) { const q = J.steps.next(); if (q.done) { vsTilePut(J, q.value); break; } if (n % 8 === 7 || performance.now() - t0 > 2) { await keloNextFrame(); t0 = performance.now(); } }
+      }
+      return doors;
+    }
 function smLetGo(x, z, r) {
       if (typeof vsReady !== 'function' || !vsReady()) return;
       for (let i = Math.floor((x - r) / VS_TILE); i <= (x + r) / VS_TILE; i++) for (let j = Math.floor((z - r) / VS_TILE); j <= (z + r) / VS_TILE; j++) {
@@ -141,6 +162,34 @@ function smLetGo(x, z, r) {
         let q; do q = J.steps.next(); while (!q.done);
         vsTilePut(J, q.value);
       }
+    }
+
+// What he left in the way of something big that comes (the hauler, the train) he drives off to the side first. inWay(): the ids that stand in
+// it now; clear(x, z, r): a body of radius r there is out of it; go(p, ms): how he gets there. False when one cannot be moved
+async function smMakeWay(inWay, clear, who, go) {
+      for (let n = 0; n < 4; n++) {
+        const ids = inWay(); if (!ids.length) return true;
+        const v = (state.vehicles || []).find(o => o.id === ids[0]), m = v && vsMeshOf(v.id); if (!m || state.riding || v.broken || typeof driveVehicle !== 'function') return false;
+        const label = `Making way for ${who}`, bx = vsBoxes(v.id, m), tos = [];
+        state.moodTitle = label; state.speechBubble = `The ${String(v.name).replace(/^(an?|the)\s+/i, '').replace(/[:,(].*$/, '').toLowerCase()} stands in the way of ${who}: I'll move it over first.`;
+        if (typeof renderAllUI === 'function') renderAllUI();
+        // (straight on or straight back before anything to the side: between rails or walls it has no room to turn)
+        const turn = q => { const e = Math.abs(Math.sin(q * Math.PI / 6 + (v.rotY || 0))); return Math.round(e * 4); };
+        for (const q of [...Array(12).keys()].sort((a, b) => turn(a) - turn(b))) for (let r = 7; r <= 40; r += 3) {
+          const x = v.x + Math.cos(q * Math.PI / 6) * r, z = v.z + Math.sin(q * Math.PI / 6) * r, y = getIslandGroundHeight(x, z), body = vsPlace(bx.out, x, y, z, v.rotY || 0), near = [];
+          if (Math.abs(y - getIslandGroundHeight(v.x, v.z)) > 1.5 || y < WATER_LEVEL + 0.1 || !clear(x, z, bx.r) || vsInDrawn(body, 0.6).max > 0) continue;
+          vsVehiclesNear(x, z, 12, new Set([v.id]), near); if (!vsTouches(body, near, 1).size) { tos.push({ x, z }); break; }
+        }
+        let gone = false;
+        for (const to of tos.slice(0, 4)) {
+          if (go) await go(boardingSpot(v), 120000);
+          await driveVehicle(v, to, label);
+          if (v.broken || state.riding) break;
+          if (!inWay().includes(v.id)) { gone = true; break; }
+        }
+        if (!gone) return !inWay().length;
+      }
+      return !inWay().length;
     }
 
 // --- The livestock hauler (js/farmhaul.js) is as solid to the others as any vehicle

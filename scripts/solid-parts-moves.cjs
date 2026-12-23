@@ -80,10 +80,10 @@ const play = async ({ step, arg, wait, free }) => {
     const F = farmState(); F.site = Object.assign({}, FARM_SITE_CANDIDATES.find(c => c.id === arg.site)); F.land = { cleared: 1, graded: 1, drained: 1, fenced: 1, lane: 1, stones: 1 };
     for (const k of Object.keys(F.buildings)) F.buildings[k] = { stage: 'done', prog: 1 };
     farmBuildLand3D(); try { farmRenderBuildings(); } catch (e) {} farm2Ensure3D(); farmHaulEnsure3D();
-    const g = farmGatePoint(), v = await REG(arg.fleet[0]), W = farmWorld(arg.at[0], arg.at[1]), here = () => { state.botPos = { x: g.x + 4, z: g.z + 6 }; state.targetPos = { ...state.botPos }; };
-    await quiet(v, ...(arg.job === 'rig' ? [W.x, W.z] : arg.road), arg.rotY || 0); if (arg.job === 'rig') here(); await wait(9000);
-    if (arg.job === 'rig') await step(`the hauler brings two heifers, his ${plainItem(v.name).toLowerCase()} in its way`, async () => { farm2State().incoming.push({ kind: arg.kind, qty: 2 }); state.isPracticing = true;
-      const r = await farmHaulVisit({ unload: [{ kind: arg.kind, qty: 2 }] }), n = r && r.cattle ? r.cattle.length : 0; for (let i = 0; i < 600 && farmHaulBusy; i++) await wait(500); state.isPracticing = false;
+    const g = farmGatePoint(), v = await REG(arg.fleet[0]), W = farmWorld(arg.at[0], arg.at[1]), here = () => { state.botPos = { x: W.x - 9, z: W.z + 7 }; state.targetPos = { ...state.botPos }; };
+    await quiet(v, ...(arg.job === 'rig' ? [W.x, W.z] : arg.road), arg.rotY || 0); if (arg.job === 'rig') { state.isPracticing = state.isBusy = true; here(); } await wait(9000);
+    if (arg.job === 'rig') await step(`the hauler brings two heifers, his ${plainItem(v.name).toLowerCase()} in its way`, async () => { farm2State().incoming.push({ kind: arg.kind, qty: 2 }); state.isPracticing = state.isBusy = true; here(); await wait(500);
+      const r = await farmHaulVisit({ unload: [{ kind: arg.kind, qty: 2 }] }), n = r && r.cattle ? r.cattle.length : 0; for (let i = 0; i < 600 && farmHaulBusy; i++) await wait(500); state.isPracticing = state.isBusy = false;
       return `${n === 2 && !farmHaulBusy ? 'delivered and away' : 'false:'} ${n} in the pen, gone ${!farmHaulBusy}, his ${pose(v)}${why()}`; }, 900000);
     else await step('he drives to the farm as the hauler leaves it', async () => { farmHaulV.trailer.userData.parked = false; if (typeof farmGateSwing === 'function') farmGateSwing(true); const legs = farmHaulLegs(), P = farmHaulOutPath(legs); let out = null; const L = farmHaulDrive(P, false, 4.2).then(r => { out = r; });
       const ok = await driveVehicle(v, W, 'Driving to the farm'); for (let i = 0; i < 600 && out === null; i++) await wait(500); void L; return `${ok !== false && far(v, W) < 6 && out ? 'both got there' : 'false:'} he ${ok} ${far(v, W).toFixed(1)} off, hauler ${out} ${pose(v)}${why()}`; }, 900000);

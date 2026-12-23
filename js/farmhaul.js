@@ -117,24 +117,10 @@ function farmHaulInWay(ways) {
     }
 // Before the hauler is let in he drives what he left in its way off to the side. False when one cannot be moved: it comes another time
 async function farmHaulClearWay(ways) {
-      for (let n = 0; n < 4; n++) {
-        const ids = farmHaulInWay(ways); if (!ids.length) return true;
-        const v = (state.vehicles || []).find(o => o.id === ids[0]); if (!v || state.riding || typeof driveVehicle !== 'function') return false;
-        farmSay('Making way for the hauler', '🚚', `The ${typeof plainItem === 'function' ? plainItem(v.name).toLowerCase() : v.name} stands in its way: I'll move it over first.`);
-        const m = vehicleMeshes[v.id], was = { x: v.x, z: v.z }, bx = m ? vsBoxes(v.id, m).out : null; let to = null;
-        for (let r = 7; bx && !to && r <= 40; r += 3) for (let k = 0; k < 12 && !to; k++) {
-          const x = v.x + Math.cos(k * Math.PI / 6) * r, z = v.z + Math.sin(k * Math.PI / 6) * r, y = getIslandGroundHeight(x, z), body = vsPlace(bx, x, y, z, v.rotY || 0), near = [];
-          if (Math.abs(y - getIslandGroundHeight(v.x, v.z)) > 1.5 || vsInDrawn(body, 0.6).max > 0) continue;
-          vsVehiclesNear(x, z, 12, new Set([v.id]), near); if (vsTouches(body, near, 1).size) continue;
-          // (any way round it ends up standing: clear of the hauler's way by its own length)
-          const free = ways.every(([P, , s0 = 0]) => { const q = { x: 0, z: 0 }; for (let s = s0, L = farmHaulLen(P); s <= L; s += 2) { farmHaulAt(P, s, q); if (Math.hypot(q.x - x, q.z - z) < vsBoxes(v.id, m).r + 2.4) return false; } return true; });
-          if (free) to = { x, z };
-        }
-        // (through the farm's gate, if there is one between them)
-        if (to && typeof farmGo === 'function') await farmGo(boardingSpot(v), 120000);
-        if (!to || (await driveVehicle(v, to, 'Making way for the hauler')) === false || Math.hypot(v.x - was.x, v.z - was.z) < 2) return !farmHaulInWay(ways).length;
-      }
-      return !farmHaulInWay(ways).length;
+      if (typeof smMakeWay !== 'function') return true;
+      // (any way round it ends up standing: clear of the hauler's way by its own length)
+      const clear = (x, z, r) => ways.every(([P, , s0 = 0]) => { const q = { x: 0, z: 0 }; for (let s = s0, L = farmHaulLen(P); s <= L; s += 2) { farmHaulAt(P, s, q); if (Math.hypot(q.x - x, q.z - z) < r + 2.4) return false; } return true; });
+      return smMakeWay(() => farmHaulInWay(ways), clear, 'the hauler', typeof farmGo === 'function' ? farmGo : null);
     }
 // Nobody watching (no pop-in). The farm's things are drawn when the camera is within 420 units of the site box
 // grown by 60 (js/farm.js farmVisibilityFrame): past that nothing of the farm shows, so nothing can pop. Within it,

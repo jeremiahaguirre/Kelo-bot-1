@@ -450,7 +450,7 @@ function maintTowSpot(v, tow, service) {
       if (v && typeof garageHallBays === 'function') {
         // (the bay the job uses for this service: js/garagehall.js garageLiftFor)
         const lift = typeof garageLiftFor === 'function' ? garageLiftFor(v, service) : 'columns';
-        const bays = garageHallBays(), b = bays.find(x => x.key === (lift === 'columns' ? 'g3' : lift === 'floor' ? 'g2' : 'g4')) || bays[0];
+        const bays = garageHallBays(), b = bays.find(x => x.key === (lift === 'columns' || lift === 'floor' ? 'g2' : 'g4')) || bays[0];
         if (b && b.front) return { x: b.front.x, z: b.front.z + Math.max(2.0, lead - 3.0), name: 'the garage hall' };
       }
       if (typeof WORKSHOP_SITE !== 'undefined' && typeof WS_DOORS !== 'undefined' && WS_DOORS.vehicle) {

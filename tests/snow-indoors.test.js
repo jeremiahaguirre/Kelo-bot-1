@@ -25,7 +25,7 @@ test('no snow on the floor of any building: normal pace, nothing to sink into', 
   assert.deepEqual(r.bad, []);
   // (and outside, behind it, the snow lies as before)
   // (not the ones with a road, a bay or an apron behind them)
-  assert.deepEqual(r.open.filter(k => !/^(workshop|north)/.test(k)), []);
+  assert.deepEqual(r.open.filter(k => !/^(workshop|north|garageHall)/.test(k)), []);
 });
 
 test('his porch is dry, the street in front of it is not', () => {

@@ -34,6 +34,7 @@ const SHADER_WARM = {
   MODELS_MS: 3500,         // the first picture waits this long at most, from when the world stands, for the models on their way
   SETTLE_MS: 1000,
   HIDDEN_MS: 250,          // between two frames of the hidden world
+  LENS: { STEP_MS: 50, STEPS: 200, STILL: 40, MS: 150 },   // (still for 2 s of its own time: it waits 1.4 s before it lets itself out; 0.15 s of work at most)
   KEEP_MS: 60000,          // a new shader is kept at least this long
   REWALK_MS: 500           // a finished walk starts again after this long
 };
@@ -500,8 +501,34 @@ function shaderWarmHold() {
       shaderWarmAsk();
       setTimeout(shaderWarmRelease, 6000);
     }
+// The lens takes its place behind him before anybody sees it. It eases there over 1 to 2 s of frames, and of the hidden ones there are
+// only a few: it was 4 to 9 m off at the showing and came in through two buildings while the picture faded in, their roofs off
+// (main: 2 to 4 m). The same steps a frame takes, one after the other, until it stands still.
+// Far from town (a save from the station, the quarry) it even flew to him: there it begins above him, and settles from there.
+function shaderWarmLensThere() {
+      if (typeof exploreCameraUpdate !== 'function' || typeof exploreCam === 'undefined' || !exploreCam.ready || state.cameraMode !== 'follow') return 0;
+      const L = SHADER_WARM.LENS, t0 = performance.now(), was = camera.position.clone(); let n = 0, still = 0;
+      while (n < L.STEPS && still < L.STILL && performance.now() - t0 < L.MS) {
+        const fly = exploreCam.fly;
+        if (fly && !fly.follow) break;           // (a place the viewer picked)
+        if (fly) fly.ran = () => fly.ms;
+        const at = exploreCam.lastMs = performance.now() - L.STEP_MS;
+        if (typeof fcamView !== 'undefined') { fcamView.roofAt -= L.STEP_MS; fcamView.biasAt -= L.STEP_MS; }   // (it looks for a roof and for the open side by the clock)
+        if (!exploreCameraUpdate() || exploreCam.lastMs === at) break;   // (another view has the lens: a trip, a room in LA)
+        if (fly && !exploreCam.fly) {
+          const c = exploreCam.cur; if (typeof fcamLetGo === 'function') fcamLetGo();
+          camera.position.copy(c.target).add(exploreOffset(c, new THREE.Vector3())); controls.target.copy(c.target);
+        }
+        n++; still = was.distanceTo(camera.position) < 0.004 ? still + 1 : 0; was.copy(camera.position);
+      }
+      camera.updateMatrixWorld();
+      if (typeof lookRoof !== 'undefined') lookRoof.at = 0;   // (the roofs are asked anew from where it stands now)
+      shaderWarmFirst.lensMs = Math.round(performance.now() - t0);
+      return n;
+    }
 function shaderWarmRelease() {
       if (keloShaderWarmup.frame !== null) return;
+      if (shaderWarmFirst.hold) try { shaderWarmFirst.lens = shaderWarmLensThere(); } catch (e) { /* it eases there in sight, as before */ }
       // (the shadows are drawn before the lamps are counted, with the count of the last time the scene was looked at: six shaders for 21
       // lamps in the first picture, when there were 15; the same as js/latrip.js does in the tunnel)
       if (shaderWarmFirst.hold) try { steadyLightsFrame(camera); renderer.compile(new THREE.Group(), camera, scene); } catch (e) { /* counted by the picture itself, as before */ }
@@ -551,6 +578,8 @@ function shaderWarmHoldFrame(now) {
       // (prepared once already: only what has come into the world since, so that the first picture does not have to)
       if (F.frames < 0) return;
       // (the pictures that are there go to the graphics card meanwhile)
+      // (at once, too: what is near the lens comes first, and that should be where he is)
+      if (!F.lens) try { F.lens = shaderWarmLensThere(); } catch (e) { F.lens = -1; }
       try { if (shaderWarmCaughtUp()) { shaderWarmLookAt(true); shaderWarmSend(SHADER_WARM.START_MS); } } catch (e) { /* sent when they are first drawn, as before */ }
       F.frames = now - F.last < SHADER_WARM.HIDDEN_MS + 80 ? F.frames + 1 : 0;
       F.last = now;

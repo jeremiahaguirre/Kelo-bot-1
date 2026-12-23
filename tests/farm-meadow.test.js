@@ -58,3 +58,12 @@ it('the dozer that clears the land pushes the trees over and is not held by them
   assert.equal(r.during, true); assert.equal(r.after, false); assert.equal(r.down, true); assert.equal(r.aside, 3);
   if (r.way) { assert.equal(r.way.length, 2); assert.ok(Math.abs(r.way[1].x - r.stop.x) < 1e-6 && Math.abs(r.way[1].z - r.stop.z) < 1e-6, 'he stops where he opens the gate'); assert.deepEqual(r.beside, [r.stop]); assert.equal(r.inside.length, 0); }
 });
+it('short of a strip he only goes to a spot with room to turn: not 2.6 u beside the dryer\'s propane tank, where the tractor with the plough stood for good', async () => {
+  const r = JSON.parse(await run(`(async () => { const kept = [farmDrive, farmLineUpPath, farmTurnPath, farmRoundPath, farmFollow, segmentClear, drvRiding, worldObstacles], to = [];
+    try { state.farm = farmDefaultState(); state.farm.site = { ...FARM_SITE_CANDIDATES.find(s => s.id === 'east'), y: 1.3 }; state.riding = 't'; state.botPos = { x: 346, z: -75 };
+      drvRiding = () => ({ len: 7.87, half: 2.04, turnR: 4.88 }); farmTurnPath = () => null; farmRoundPath = () => false; farmLineUpPath = () => null; farmFollow = async () => true; segmentClear = () => true; farmDrive = async (v, q) => { to.push([q.x, q.z]); return true; };
+      const go = async obs => { worldObstacles = obs; to.length = 0; await farmApproachStrip({ id: 't' }, { x: 444.8, z: -129.71 }, 1); return to[0]; };
+      return JSON.stringify({ tank: await go([{ x: 430.24, z: -129.36, hw: 0.96, hd: 2.4 }]), open: await go([]) }); }
+    finally { [farmDrive, farmLineUpPath, farmTurnPath, farmRoundPath, farmFollow, segmentClear, drvRiding, worldObstacles] = kept; state.riding = null; } })()`));
+  assert.ok(r.open[0] < 444.8, 'in the open: short of it ' + r.open); assert.ok(r.tank[0] > 444.8, 'beside the tank: into the field first ' + r.tank);
+});

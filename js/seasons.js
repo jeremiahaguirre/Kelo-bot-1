@@ -89,7 +89,7 @@ function snowSlabs() {
       add(F.x, F.z - 6, F.bund.hw, F.bund.hd + 6);                                // the fuel depot and the trucks' apron north of it
       // the two halls' aprons (the garage hall's doors are to the south, the big hangar's to the north)
       add(G.x, G.z + g + 3.5, G.w / 2 + 1, 3.5);
-      add(G.x + GARAGE_HALL_BAYS[0].x, G.z - g - 3.5, G.door.w / 2 + 1.5, 3.5);
+      add(G.x + HALL_BACK_APRON.x, G.z - g - 3.5, HALL_BACK_APRON.w / 2, 3.5);
       add(H.x, H.z - h - 3, H.door.w / 2 + 2, 3);
       add(H.x, H.z + h + 2.25, 4, 2.25);
       add(H.x + 8.5, H.z + h + 0.8, 6.5, 0.8);

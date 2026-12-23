@@ -68,7 +68,7 @@ describe('workshop doors open and close (sensor roll-up doors, man-doors at the 
     const want = ['Workshop door 1', 'Workshop door 2', 'Workshop door 3', 'Workshop door 4', 'Workshop door 5', 'Workshop staff door',
       'Hangar big door', 'Hangar rear door'];
     for (const n of want) assert.ok(doors.some(d => d.name === n), n + ' is registered');
-    assert.equal(doors.filter(d => /^GARAGE HALL/.test(d.name)).length, 5, 'garage hall: 4 front doors and bay 1\'s back door');
+    assert.equal(doors.filter(d => /^GARAGE HALL/.test(d.name)).length, 6, 'garage hall: 4 front doors, the back doors of bays 1 and 2');
     assert.equal(doors.filter(d => /^HANGAR 2/.test(d.name)).length, 3, 'big hangar: front, back roll-up and back man-door');
     assert.equal(doors.filter(d => /^NORTH BUILDING/.test(d.name)).length, 4, 'north building: south and dock doors, the bay\'s two');
     const r = JSON.parse(run(`JSON.stringify(WS_DOOR_LIST.map(d => {
@@ -198,6 +198,35 @@ describe('workshop doors open and close (sensor roll-up doors, man-doors at the 
       assert.ok(r.keloClear <= 0.05, `closed with Kelo standing 0.3 in front (clear ${r.keloClear.toFixed(2)})`);
     });
   }
+
+  // (Jeremiah's snow fell into the garage hall all night: its doors opened for him from up to 14 units off, whatever he did in there)
+  it('BUG-422: on foot a door opens for a way that goes through it, and for no other', () => {
+    const r = JSON.parse(run(`JSON.stringify((() => { const out = {}, hall = WS_DOOR_LIST.filter(x => /^GARAGE HALL/.test(x.name)), opened = () => hall.filter(d => d.open > 0 || d.want).length;
+      const go = (pts, known, sp = INDOOR_WALK_SPEED * 0.016) => { let i = 0, p = pts[0].clone(), waits = 0, most = 0, low = 99; place(keloGroup, p); step(); const T = indoorTrip; T.active = known; T.pos = p; T.path = known ? pts.slice(1).map(q => ({ x: q.x, y: q.y, z: q.z })) : null;
+        while (i < pts.length - 1) { const q = pts[i + 1], L = Math.hypot(q.x - p.x, q.z - p.z); if (known && wsDoorWalkWait(T)) { waits++; if (waits > 600) break; step(); most = Math.max(most, opened()); continue; }
+          if (L < sp) { p.copy(q); i++; if (known) T.path.shift(); } else { p.x += (q.x - p.x) / L * sp; p.z += (q.z - p.z) / L * sp; } place(keloGroup, p); step(); most = Math.max(most, opened());
+          for (const d of hall) { const h = wsDoorLocal(d, p, {}); if (Math.abs(h.across) < 0.1 && Math.abs(h.along) < d.w / 2) low = Math.min(low, wsDoorClearHeight(d)); } }
+        T.active = false; T.path = null; return { most, waits, low }; };
+      const d = hall[0], b = hall[1], P = doorPt, pier = (b.c - d.c) / 2;   // (between two doors)
+      for (const known of [true, false]) {
+        const k = known ? 'way' : 'script'; resetDoors(); out[k + ' about'] = go(known ? [P(d, 6, -9), P(d, 6, -3), P(d, -1, -2.6), P(b, 4, -2.8), P(b, 0, -8), P(d, 0, -9), P(d, 5.5, -4), P(d, 0, -5)] : [P(d, pier, -9), P(d, pier, -2.6), P(d, 0, -2.6), P(b, 0, -2.6), P(b, 0, -9)], known);
+        resetDoors(); out[k + ' out'] = go([P(d, 0, -9), P(d, 0, 6)], known); out[k + ' shut'] = (() => { for (let i = 0; i < 700; i++) step(); return opened(); })(); }
+      resetDoors(); place(keloGroup, P(d, 0, -4)); step(); for (let i = 0; i < 300; i++) { place(keloGroup, P(d, Math.sin(i / 20), -4 + 0.4 * Math.sin(i / 9))); keloGroup.userData.wsDoorP && step(); } out.work = opened();
+      // up to the door from outside, to go in: open by the time he is there; past it, or to a place beside it: shut
+      const walk = (from, to) => { resetDoors(); const p = P(d, ...from), q = P(d, ...to); let most = 0; keloSim.walking = true; state.riding = null; state.targetPos = { x: q.x, z: q.z }; place(keloGroup, p); step();
+        for (;;) { const L = Math.hypot(q.x - p.x, q.z - p.z); if (L < 0.2) break; p.x += (q.x - p.x) / L * 0.07; p.z += (q.z - p.z) / L * 0.07; currentPath = [{ x: q.x, z: q.z }]; place(keloGroup, p); step(); most = Math.max(most, opened()); } keloSim.walking = false; currentPath = []; return [d.open, most]; };
+      out.up = walk([3, 14], [0, 1.6]); out.past = walk([-45, 2.5], [45, 2.5]); out.beside = walk([pier, 12], [pier, 2]);
+      // out again: first to the spot inside the door, then through it
+      resetDoors(); go([P(d, 2, -14), P(d, 0, -1.4)], true); out.leave = d.open;
+      // standing in the opening it stays open over him
+      resetDoors(); go([P(d, 0, -6), P(d, 0, 0)], true); for (let i = 0; i < 900; i++) step(); out.under = wsDoorClearHeight(d);
+      // in a vehicle's seat the vehicle is seen, as before
+      resetDoors(); const m = truck(2.4, 2.6, 8); m.rotation.y = d.along === 'x' ? 0 : Math.PI / 2; for (let a = -14; a < -4.5; a += 3 * 0.016) { place(m, P(d, 0, a)); step(); } out.drive = d.open; resetDoors();
+      return out; })())`));
+    for (const k of ['way', 'script']) { assert.equal(r[k + ' about'].most, 0, k + ': a door opened as he went about inside'); assert.equal(r[k + ' out'].most, 1, k + ': only his own door'); assert.ok(r[k + ' out'].low >= KELO_TOP, `${k}: ${r[k + ' out'].low} over him`); assert.equal(r[k + ' shut'], 0, k + ': shut after him'); }
+    assert.equal(r.up[0], 1, 'up as he gets to it ' + r.up); assert.equal(r.leave, 1, 'up as he comes to go out ' + r.leave); assert.equal(r.past[1], 0, 'past it'); assert.equal(r.beside[1], 0, 'to a place beside it');
+    assert.ok(r['way out'].waits <= 3, 'he waits ' + r['way out'].waits + ' frames'); assert.ok(r.under >= KELO_TOP, 'over him in the opening ' + r.under); assert.ok(r.drive > 0.5, 'for a vehicle ' + r.drive); assert.equal(r.work, 0, 'open for one at work 4 u from it');
+  });
 
   it('a door seen at a time later than the clock (the clock set back) closes on time', () => {
     const r = JSON.parse(run(`JSON.stringify((() => {

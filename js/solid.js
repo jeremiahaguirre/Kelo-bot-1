@@ -749,6 +749,16 @@ function* solidTileSteps(i, j, what) {
           });
           yield;
         }
+        // (where a floor ends more than a step over the one beside it, a porch, a dock, the weighbridge: its edge. Its face often lies between two
+        // squares' middles, and what is higher was taken for what he stands on: his way led slanting over the porch step's side, and he stood before it)
+        const lie = [g, keloFloorAt(x0, z0), keloFloorAt(x0 + W, z0), keloFloorAt(x0, z0 + W), keloFloorAt(x0 + W, z0 + W)];
+        if (Math.max(...lie) - Math.min(...lie) <= SOLID.FOOT) continue;
+        for (let u = Math.floor(x0 / C); u < (x0 + W) / C; u++) for (let v = Math.floor(z0 / C); v < (z0 + W) / C; v++) {
+          const k = u * 100003 + v; if (full.has(k)) continue;
+          const x = (u + 0.5) * C, z = (v + 0.5) * C, f = keloFloorAt(x, z) - SOLID.FOOT;
+          if (keloFloorAt(x + C, z) < f || keloFloorAt(x - C, z) < f || keloFloorAt(x, z + C) < f || keloFloorAt(x, z - C) < f) full.add(k);
+        }
+        yield;
       }
       for (const k of full) {
         const v = ((k % 100003) + 100003 + 50001) % 100003 - 50001, u = Math.round((k - v) / 100003), x = (u + 0.5) * C, z = (v + 0.5) * C;
@@ -794,7 +804,24 @@ function* solidYardSteps(p) {
         next.set(k, { i, j, sign, list: r.value });
         if (r.value.length || (had && had.list.length)) changed = true;
       }
+      const swung = solidDoorSwings(p), sign = swung.reduce((q, o) => q + o.x * 3.7 + o.z * 7.1, 0);
+      if (swung.length) next.set('doors', { i: Math.floor(p.x / T), j: Math.floor(p.z / T), sign, list: swung }); else next.delete('doors');
+      if (sign !== ((Y.tiles.get('doors') || {}).sign || 0)) changed = true;
       return { next, changed };
+    }
+// Where a staff door's leaf stands once it has swung open: it opens as he comes by, across a way planned along the shut one, and he
+// brushed its end. So his planner goes round the open leaf, whether it is open yet or not; the doorway beside it stays free
+function solidDoorSwings(p) {
+      const out = [], v = new THREE.Vector3();
+      if (typeof WS_DOOR_LIST === 'undefined' || typeof wsDoorLeafLocal !== 'function') return out;
+      for (const d of WS_DOOR_LIST) {
+        if (d.kind !== 'man' || !d.part || !d.part.parent) continue;
+        const L = d.part, up = L.parent, a = -WS_DOOR.swing * (L.userData.wsOut || 1), at = s => v.set(L.position.x + Math.cos(a) * s, L.position.y, L.position.z - Math.sin(a) * s).applyMatrix4(up.matrixWorld);
+        at(0); if (Math.hypot(v.x - p.x, v.z - p.z) > SOLID_YARD.NEAR || Math.abs(v.y - keloFloorAt(p.x, p.z)) > 1.5) continue;
+        const B = wsDoorLeafLocal(d); if (!B) continue;
+        for (let s = 0.35, e = B.max.x; s < e + 0.24; s += 0.25) { at(Math.min(s, e)); out.push({ x: v.x, z: v.z, r: SOLID_YARD.R, drawn: true }); }
+      }
+      return out;
     }
 function solidYardFrame() {
       const Y = solidYard, trip = typeof indoorTrip !== 'undefined' && indoorTrip.active, away = typeof laIsAway === 'function' && laIsAway();

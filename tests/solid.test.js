@@ -172,6 +172,7 @@ test('his scooter left in the line of a walk: a step aside and past it', async (
 
 // Files that put him somewhere themselves (state.botPos = ...). All of them go through the one check in the frame loop. A new
 // one: does it have to? Walk him there (state.targetPos, tripWalk) instead. If it must, add it here with its reason.
+// (workshopbuilding.js, the fifth: workshopAfterLoad, a save from inside starts at the building's door, before the first frame)
 // (scene.js: 2 of its 10 are the step along the shore at the edge of the ice, iceShoreStep, as long as a step of his)
 // (liftsolid.js: lsCartFrame, right after that check, takes a step of his back when what he pushes would go into something)
 // (planehaul.js, planetrip.js: his steps along the trailer's deck and ramp and round a wing, eased, and the pickup he backs)
@@ -256,4 +257,21 @@ test('out of a vehicle that towed one: the trailer behind it is listed where it 
   const at = x => w.ctx.solidNear(x - 0.5, 0.4, 13, x + 0.5, 1.6, 15, []).length;
   w.ctx.state.riding = null; w.put(3.5, 0);
   assert.equal(at(-1), 0, 'gone from where it was'); assert.equal(at(6), 1, 'there where it is');
+});
+test('the edge of a floor more than a step high is known to his planner, that of a low one is not (the porch\'s upper step, the weighbridge)', () => {
+  const edge = high => {
+    const w = world(`keloFloorAt = (x, z) => (Math.abs(x) <= 1 && z >= 2 && z <= 4 ? ${high} : 0);`);
+    w.add(2, high, 2, 0, 3); w.look(); w.put(0, -1); for (let i = 0; i < 400; i++) w.ctx.solidYardFrame();
+    return w.ctx.worldObstacles.filter(o => o.drawn);
+  };
+  const l = edge(0.52), by = (x, z) => l.some(o => Math.hypot(o.x - x, o.z - z) < 0.3);
+  for (const p of [[-1, 3], [1, 3], [0, 2], [0, 4]]) assert.ok(by(...p), 'known at ' + p);
+  assert.ok(!by(0, 3), 'its middle is free'); assert.strictEqual(edge(0.28).length, 0, 'a low one he steps up on to');
+});
+test('a staff door\'s leaf is known to his planner where it will stand open, shut as it is; the doorway beside it is free', () => {
+  const w = world(`var WS_DOOR = { swing: 1.5 }, host = new THREE.Group(), leaf = new THREE.Group(); scene.add(host); host.add(leaf); leaf.position.set(-0.75, 0, 2); leaf.userData.wsOut = 1;
+    var WS_DOOR_LIST = [{ kind: 'man', part: leaf }, { kind: 'roll', part: leaf }]; function wsDoorLeafLocal() { return { max: { x: 1.42 } }; }`);
+  w.add(0.2, 1, 0.2, 9, 9); w.look(); w.put(0, -1); for (let i = 0; i < 400; i++) w.ctx.solidYardFrame();
+  const l = w.ctx.worldObstacles.filter(o => o.drawn && Math.abs(o.x) < 3);
+  assert.ok(l.length >= 5 && l.every(o => o.x < -0.6 && o.z > 2.3), JSON.stringify(l)); assert.ok(Math.max(...l.map(o => o.z)) > 3.35, 'to its very end');
 });

@@ -189,6 +189,7 @@ const WS_LIFT_GATE = 5.3;                // where he steps on and off the platfo
 // old one. Floor 1's is 1 m, between the desktop printers' bench and the mast (the support-removal waterjet stood there:
 // now by the south wall); floor 3's is 0.81 m, between the wood bench and the mast.
 const WS_LIFT_GAP = { 1: [4.5, 6.1], 2: [3.1, 5.8], 3: [4.8, 6.1] };
+const WS_LIFT_SIGN = 3.2;                // the signs over the gates, their middle: he (2.9) and what he brings pass under them
 function wsLiftGateZ(floor) { const g = WS_LIFT_GAP[floor] || WS_LIFT_GAP[1]; return (g[0] + g[1]) / 2; }
 const WS_DOORS = {
   vehicle: { x: 5.85, w: 4.15, h: 4.9 },
@@ -365,6 +366,10 @@ function machineStand(def) {
 
 // Circles he walks around inside (long machines get a row of them)
 function machineCircles(def) {
+      const a = def.at.ry || 0, own = (def.leads || []).map(q => ({ x: def.at.x + q.x * Math.cos(a) + q.z * Math.sin(a), z: def.at.z - q.x * Math.sin(a) + q.z * Math.cos(a), r: q.r }));   // (what stands on the floor beside it)
+      return [...machineBodyCircles(def), ...own];
+    }
+function machineBodyCircles(def) {
       const sz = def.size || { w: 1, d: 1 };
       const a = def.at.ry || 0;
       const long = Math.max(sz.w, sz.d), short = Math.min(sz.w, sz.d);
@@ -906,7 +911,7 @@ function buildWorkshop3D() {
       // 1.5 x 1.81 m is 6.1)
       for (let z = -hz + 1.6; z < hz - 0.5; z += 1.75) mmBox(wsGroup, liftX0 - deckX0 - 0.3, 0.32, 0.16, mmMat('navy'), (deckX0 + liftX0) / 2 + 0.15, WS_F2 - 0.62, z);
       mmBox(wsGroup, 0.2, 0.32, hz - 0.3 - liftZ0, mmMat('navy'), liftX0 - 0.1, WS_F2 - 0.62, (hz - 0.3 + liftZ0) / 2);   // (along the shaft, between its masts)
-      mmLabel(wsGroup, 'FLOOR LOAD  750 KG/M²', 1.6, 0.3, liftX0 - 0.255, WS_F2 + 2.2, wsLiftGateZ(2), { bg: '#facc15', fg: '#111827', ry: -Math.PI / 2 });
+      mmLabel(wsGroup, 'FLOOR LOAD  750 KG/M²', 1.6, 0.3, liftX0 - 0.255, WS_F2 + WS_LIFT_SIGN, wsLiftGateZ(2), { bg: '#facc15', fg: '#111827', ry: -Math.PI / 2 });
       // (the deck's corner by the freight elevator: two posts stood here, at z -6 and -2, inside door 4's shop-side
       // turning box, 0.9 m in front of the door and in no obstacle list. Now a beam under the deck's edge carries it
       // from door 4's header (bottom at its head, 4.95) to the freight elevator's north mast)
@@ -946,6 +951,7 @@ function buildWorkshop3D() {
       rail3(liftX0, liftZ0 - 0.05, NG.x0, liftZ0 - 0.05);
       rail3(NG.x1, liftZ0 - 0.05, WS_IN.x, liftZ0 - 0.05);
       liftNorthGateBuild(2, WS_F2, yellow);
+      liftShelfBuild(WS_F2, yellow);
       liftNorthGateBuild(3, WS_F3, yellow);
       rail3(liftX0 - 0.05, liftZ0, liftX0 - 0.05, WS_LIFT_GAP[3][0]);
       rail3(liftX0 - 0.05, WS_LIFT_GAP[3][1], liftX0 - 0.05, WS_IN.z - 0.1);
@@ -989,7 +995,7 @@ function buildWorkshop3D() {
         mmCyl(call, 0.035, 0.03, amberLampMat, -0.06, 1.35, 0, { axis: 'x' });
         mmLabel(call, String(i + 1), 0.22, 0.22, -0.06, 1.69, 0, { bg: '#111827', fg: '#facc15', ry: -Math.PI / 2 });
         // a big floor sign over the landing gate, facing the landing
-        mmLabel(wsGroup, `FLOOR ${i + 1}  •  FREIGHT ELEVATOR`, 1.6, 0.34, gx - 0.055, y + 2.55, wsLiftGateZ(i + 1), { bg: '#facc15', fg: '#111827', ry: -Math.PI / 2 });
+        mmLabel(wsGroup, `FLOOR ${i + 1}  •  FREIGHT ELEVATOR`, 1.6, 0.34, gx - 0.055, y + WS_LIFT_SIGN + 0.35, wsLiftGateZ(i + 1), { bg: '#facc15', fg: '#111827', ry: -Math.PI / 2 });
         // the landing gate: folds open on the floor where the lift is parked, slides shut when away
         const [g0, g1] = WS_LIFT_GAP[i + 1], gate = mmGroup(wsGroup, gx + 0.1, y, g0 - 0.1);
         // (wsKeep: kept out of the joined static parts: its leaves were joined shut, and he walked through them)
@@ -1001,7 +1007,8 @@ function buildWorkshop3D() {
         const leafMesh = new THREE.InstancedMesh(one.geometry, one.material, leaves.length);
         leafMesh.scale.copy(one.scale); leafMesh.castShadow = one.castShadow; leafMesh.receiveShadow = one.receiveShadow; leafMesh.frustumCulled = false; leafMesh.userData.wsKeep = true;
         gate.add(leafMesh);
-        mmBox(gate, 0.05, 0.05, g1 - g0 + 0.2, 'steel', 0, 1.95, (g1 - g0 + 0.2) / 2);
+        // (they run in a track in the floor: the bar they hung from, 1.22 m up, went through his head and through every machine)
+        mmBox(gate, 0.05, 0.012, g1 - g0 + 0.2, 'steel', 0, 0, (g1 - g0 + 0.2) / 2);
         wsLiftLandings.push({ floor: i + 1, gate, leaves, leafMesh, greenLampMat, amberLampMat });
       });
       wsGroup.userData.liftLandings = wsLiftLandings;
@@ -1019,7 +1026,7 @@ function buildWorkshop3D() {
       });
       [-1, 1].forEach(sz => mmBox(wsGroup, L.w + 0.64, 0.4, 0.4, yellow, L.x, WS_F3 + LH, mastZ(sz)));
       // (over floor 3's gate; it faced the front wall, 20 cm from it, where nobody can stand)
-      mmLabel(wsGroup, 'FREIGHT ELEVATOR  4,500 KG  •  FLOORS 1-2-3', 3.2, 0.3, liftX0 - 0.255, WS_F3 + 2.95, wsLiftGateZ(3), { bg: '#facc15', fg: '#111827', ry: -Math.PI / 2 });
+      mmLabel(wsGroup, 'FREIGHT ELEVATOR  4,500 KG  •  FLOORS 1-2-3', 3.2, 0.3, liftX0 - 0.255, WS_F3 + WS_LIFT_SIGN, wsLiftGateZ(3), { bg: '#facc15', fg: '#111827', ry: -Math.PI / 2 });
       wsLift = mmGroup(wsGroup, L.x, WS_F1, L.z);
       const plate = new THREE.Mesh(wsUV(new THREE.BoxGeometry(L.w, 0.14, L.d), 0.8), new THREE.MeshStandardMaterial({ color: 0x9aa3ad, roughness: 0.35, metalness: 0.85, map: wsConcreteTexture() }));
       plate.position.y = -0.07;
@@ -2960,8 +2967,8 @@ async function wsChangeFloor(site, cur, floor, via = null) {
 
 // Which decks show: the floor he is on and those below; the ones above him are hidden so you can see in
 function wsSetDecksFor(floor) {
-      wsSetDeck(floor >= 2 ? 0.98 : 0.1);
-      wsDeck3Meshes.forEach(m => { m.material.opacity = 0.98; m.visible = floor >= 3; });
+      wsSetDeck(floor >= 2 ? 1 : 0.1);
+      wsDeck3Meshes.forEach(m => { m.material.opacity = 1; m.visible = floor >= 3; });
       // The machines on the floors above have no deck under them now: they aren't shown either
       wsViewFloor = floor;
       if (wsFloor2) wsFloor2.visible = floor >= 2;
@@ -3136,9 +3143,10 @@ async function wsVehicleTour(site, v, floors, atLanding = null, goHome = null) {
       if (!mesh) return;
       const nm = String(v.name).replace(/^(an?|the)\s+/i, '');
       const ry = Math.PI / 2;
-      tripMood(`Driving the ${nm} onto the freight elevator`);
+      // (no floors: he only gets in, in front of door 1, and drives it home: js/liftpallets.js liftEmptyDown)
+      if (floors.length) tripMood(`Driving the ${nm} onto the freight elevator`);
       await wsDriveAlong(site, v, [{ x: WS_DOORS.vehicle.x, z: WORKSHOP_SITE.d / 2 + 4.2, ry }], 2000);
-      await wsDriveAlong(site, v, [{ x: WS_DOORS.vehicle.x, z: WORKSHOP_SITE.d / 2 + 1.5, ry }, { x: WS_LIFT.x, z: WS_LIFT.z, ry }], 3800);
+      if (floors.length) await wsDriveAlong(site, v, [{ x: WS_DOORS.vehicle.x, z: WORKSHOP_SITE.d / 2 + 1.5, ry }, { x: WS_LIFT.x, z: WS_LIFT.z, ry }], 3800);
       for (const f of floors) {
         if (f > 1) await wsBuildUpperAhead(f);
         if (f > 1) workshopShowFloor(f, true);
@@ -3160,7 +3168,7 @@ async function wsVehicleTour(site, v, floors, atLanding = null, goHome = null) {
       workshopTrip.floor = 1;
       wsSetDecksFor(1);
       const lane = { x: WS_DOORS.vehicle.x, z: WORKSHOP_SITE.d / 2 + 4.2 };
-      await wsDriveAlong(site, v, [{ x: lane.x, z: WORKSHOP_SITE.d / 2 + 1.0, ry }, { x: lane.x, z: lane.z, ry }], 3800);
+      if (floors.length) await wsDriveAlong(site, v, [{ x: lane.x, z: WORKSHOP_SITE.d / 2 + 1.0, ry }, { x: lane.x, z: lane.z, ry }], 3800);
       if (goHome) await goHome(site);
       // (it stays where he drove it to: it was put back at once where he had fetched it)
       v.x = mesh.position.x; v.z = mesh.position.z; v.rotY = mesh.rotation.y;

@@ -39,6 +39,7 @@ async function setup() {
     function wsWhat(n) { return 'the ' + n; }
     async function machineStep(ctx, title, ms, anim) { __said.push(title); for (let i = 0; i <= 10; i++) if (anim) anim(i / 10, i * 0.1); }
   `);
+  runInCtx(ctx, slice(src('js/realplaces.js'), 'const realPlace', '\n// The piece in his hands'));
   runInCtx(ctx, slice(gar, 'function garageCanCarry', '// The side of the car on the lift'));
   runInCtx(ctx, slice(gar, 'async function garageTake', '\n// A job stopped part way (he was called away'));
   runInCtx(ctx, slice(add, 'function wsPartOn', '// --- His hands on the work'));

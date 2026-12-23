@@ -1,0 +1,1 @@
+setTimeout(()=>{lineNewGame();LINE_ORDER.forEach(k=>{lineRecord()[k]={at:'placed'}});const K=window.__standKey||'reflow';lineRecord()[K]={at:'hangar',m:{f:1,...HVY_DOWN,l:'feet',r:'feet'}};lineBringIn=async()=>false;hvyDrop();hvyShow();console.log('DBG stands '+hvyKey()+' circles '+hvyCircles(1).length)},0)

@@ -68,7 +68,10 @@ describe('north building: heavy finished parts come down by the forklift', () =>
     const i = src.indexOf('stops = placeTakeAlong(wsPalletAtEnd(stops, heavyPD, plan.product), plan.product, Boolean(heavyPD)');
     assert.ok(i > 0 && i < src.indexOf('await goIntoWorkshop({ vehicle: job.vehicle', i), 'onto the pallet during the visit');
     const j = src.indexOf('if (ok && heavyPD) await wsBringHeavyDown(key, def, job, wsMadeSince(t0, plan.product));');
-    assert.ok(j > src.indexOf('if (ok && plan.finish) plan.finish();'), 'down after the part is made');
+    const made = src.indexOf('if (ok && plan.finish) {');
+    assert.ok(made > 0 && j > made, 'down after the part is made');
+    // (collected: the "it went wrong, do it again" way only when it went wrong, not for every heavy part)
+    assert.match(src, /if \(ok\) wsFinishAs\(plan, rec\.product\);\s*else \{ if \(plan\.failed\) plan\.failed\(\);[^\n]*wsQueueAgain\(rec\)/);
   });
 
   it('a print he carries down to the Workshop bench himself is not fetched again by the forklift; one that stays upstairs is', () => {

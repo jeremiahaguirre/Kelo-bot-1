@@ -1696,7 +1696,7 @@ registerWorkshopMachine({
   }
 });
 registerWorkshopMachine({
-  key: 'waterjet', name: 'Support-removal waterjet', short: 'waterjet', kind: 'post', floor: 1, at: { x: -1.45, z: 6.95, ry: Math.PI }, size: { w: 0.8, h: 1.4, d: 0.6 }, stand: { x: -1.45, z: 6.25 },
+  key: 'waterjet', name: 'Support-removal waterjet', short: 'waterjet', kind: 'post', floor: 1, at: { x: -1.45, z: 6.95, ry: Math.PI }, size: { w: 0.8, h: 1.4, d: 0.6 }, stand: { x: -1.45, z: 6.15 },
   learnAs: 'waterjet', skill: 'Support removal', model: waterjetBoothModel
 });
 
@@ -1904,7 +1904,7 @@ registerWorkshopMachine({
 // LOM: sheets of paper glued and cut with a knife, one by one; the waste is cut into cubes and broken away
 registerWorkshopMachine({
   key: 'lom', name: 'Mcor LOM printer', short: 'LOM printer', kind: 'printer', floor: 1, at: { x: -0.9, z: 4.35, ry: 0 }, size: { w: 0.9, h: 1.4, d: 0.65 }, color: 0xeef0f2,
-  emoji: '📄', skill: 'LOM printing', teaches: ['printbench'], stand: { x: -0.9, z: 4.8 },
+  emoji: '📄', skill: 'LOM printing', teaches: ['printbench'], stand: { x: -0.9, z: 5.1 },
   model: () => { const g = new THREE.Group(); mmBox(g, 0.9, 0.85, 0.65, 'dark', 0, 0, 0); const m = lomPrinterModel(); m.position.y = 0.85; g.add(m); g.userData = { ...m.userData, inner: m }; return g; },
   wiki: ['Laminated object manufacturing'], learned: 'Laminated object manufacturing glues sheet after sheet of paper (or laminate) and cuts each outline with a knife or laser. The waste around the part is cross-hatched into cubes that are broken away afterwards: decubing.',
   needs: ['lomPaper', 'lomGlue', 'lomBlade'], words: [/\blom\b|laminated object|mcor|paper printer/i],

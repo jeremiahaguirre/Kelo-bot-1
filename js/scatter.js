@@ -498,7 +498,7 @@ function scatValleyFlowers(spots) {
       mesh.castShadow = false;
       mesh.receiveShadow = true;
       mesh.userData.noShadow = true;
-      mesh.userData.fx = 'valley flowers';
+      mesh.userData.fx = 'valley flowers'; mesh.userData.solidPass = 'soft plants bend aside';   // (js/solid.js: the same wild flowers as the others)
       scene.add(mesh);
       return mesh;
     }

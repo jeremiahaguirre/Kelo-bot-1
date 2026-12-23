@@ -145,6 +145,8 @@ Original work made for Kelo-1 in Blender 4.0 from `tools/blender/workshop/north_
 | `workshop/garage-*.glb` | the garage hall's machines (`tools/blender/workshop/garage.py`, `blender -b -P`): two-post and four-post lift, tire changer, wheel balancer, brake lathe, engine hoist, shop press, spray-cabinet parts washer, air compressor, air tools, MIG welder. Own work, CC0; real sizes in the script's head |
 | `workshop/weld_jib.glb` | the Welding Studio's pillar jib crane, from `tools/blender/workshop/weld_jib.py` (500 kg, 2 m jib: pillar, slewing arm, trolley and chain hoist, hook, radio remote) |
 | `workshop/weld-cart.glb` | the Welding Studio's MIG/TIG welder on its cart (`tools/blender/workshop/weld_cart.py`, Power MIG 215 MPi size) |
+| `workshop/machine-crate.glb` | the crates floor 2's three small machines come in, plywood on battens, a lid and two sides that lift off (`tools/blender/workshop/machine_crate.py`) |
+| `workshop/machine-mover.glb` | what floor 2's machines are moved with: a rotating machine skate, a hydraulic toe jack, a walk-behind electric tug and a hand pallet truck with short forks (`tools/blender/workshop/machine_mover.py`) |
 | `workshop/weld-tools.glb` | what he welds with: a WP-17 size TIG torch, a 250 A size MIG gun, electrode tongs, filler rods in their tray (`tools/blender/workshop/weld_tools.py`) |
 | `workshop/weld-bench.glb` | on the welding table: a 5 inch machinist's vise, a 4 1/2 inch angle grinder, a 400 ml spray can (`tools/blender/workshop/weld_bench.py`) |
 | `workshop/weld-hood.glb` | his welding hood at real size for his head (0.60 m wide over the knobs) and the hook it hangs on (`tools/blender/workshop/weld_hood.py`) |
@@ -152,6 +154,7 @@ Original work made for Kelo-1 in Blender 4.0 from `tools/blender/workshop/north_
 | `workshop/plasma-table.glb`, `workshop/roll-cabinet.glb`, `workshop/swarf-bin.glb` | 179 + 122 + 94 KB | CC0 1.0 (original work) | Wing plasma table (Torchmate 4400 size), tool roll cabinet and swarf bin on Workshop floor 1 |
 | `workshop/glove-station.glb` | 74 KB | CC0 1.0 (original work) | glove box on its post and the bin beside it (`tools/blender/workshop/glove_station.py`) |
 | `workshop/esd-bench.glb`, `workshop/bench-instruments.glb`, `workshop/parts-storage.glb` | 86, 205, 378 KB | CC0 1.0 (original work) | floor 2's anti-static benches, their instruments and the parts shelving (`tools/blender/workshop/electronics_benches.py`) |
+| `workshop/smt-printer.glb`, `smt-placer.glb`, `smt-oven.glb`, `smt-conveyor.glb`, `smt-mill.glb`, `smt-laser.glb`, `smt-aoi.glb` | 185 to 590 KB each | CC0 1.0 (original work) | floor 2's board line, its belts and its side row at real size (`tools/blender/workshop/smt_line.py`) |
 | `workshop/selective-solder.glb`, `workshop/test-bench.glb`, `workshop/test-instruments.glb` | 93, 86, 44 KB | CC0 1.0 (original work) | floor 2's bench-top solder machine, the test bench and its meter and cradle (`tools/blender/workshop/electronics_test_solder.py`) |
 
 ## Vehicles and machinery (`assets/models/vehicles/`)

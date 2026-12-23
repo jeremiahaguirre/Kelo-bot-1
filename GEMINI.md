@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 04:31 UTC: Jeremiah on farms already on the mountain: "Move it to the meadow". Decided: every farm on the flat east meadow; old saves move once on loading with everything they have, the mountain is natural forest again (Solid LA and farm #4, fix/farm-meadow, BUG-265).
+
 - 2026-12-23 04:30 UTC: Solid LA and farm #3 handed off (LA 172.6 -> 5.0 s, home and farm 146.6 -> 8.8 s in things, 3494 of 3494 on 34b52e4); #4 on the NEW branch fix/farm-meadow c8baab6 (from fix/solid-la 4699e98; the head of fix/solid-la has the dropped trial/seventyninth in it, do not merge it) builds the farm on the flat meadow.
 
 - 2026-12-23 04:28 UTC: trial/seventyninth b335b064 is DROPPED, do not merge it: its road part (fix/play-freeze7 6bb7621, roads in view) makes every frame slower on Low, town +19 to +21 %, north +7.4 % against main (one run each way); Performance #9 took it back. Base for all: trial/seventyeighth 0c28960b. It reads on Low against main: town +3.8 and about +8.5 % (over the limit, being checked with his way pinned), north about -0.3 %. Rule from now on: no READY for a speed change without its frame time measured.

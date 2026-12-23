@@ -18,6 +18,8 @@ const SOLID_AIR = /sky|cloud|water|sea|surf|snow|rain|gull|fog|stars|moon|smoke|
 // Painted on a surface, not a thing: a soft shadow under a house or a tree, a mark, a pool of light. (The dark patch round his house lies flat
 // 0.67 over the ground beside it: it kept him off his own wall, and he could not reach the brush for the solar panel, BUG-334)
 function solidPaint(m) { return m.blending === THREE.MultiplyBlending || Boolean(m.transparent && m.depthWrite === false && m.polygonOffset); }
+// Mist, smoke, steam, foam, flame, spray, dust: see-through, leaving no depth, and either lit by nothing or a ball. (No glass in the game is either)
+function solidMist(m, g) { return Boolean(m.transparent && m.depthWrite === false && (m.isMeshBasicMaterial || /^Sphere/.test(g.type))); }
 const SOLID_PASS = [
   [/grass|tuft|meadow|flower|fern|reed|wheat|barley|canola|crop|underbrush|clover/i, 'soft plants bend aside'],
   [/^(outerLands|farLands|farmGround|choreGround|terrain|siteGround|northPatch|footprints|tracks?|road|streets?|paths?)\b/i, 'the ground itself'],
@@ -38,7 +40,7 @@ function solidThing(o) {
 function solidThingLook(o) {
       if (!o.isMesh || o.isSkinnedMesh || o.isBatchedMesh || !o.geometry || !o.geometry.attributes || !o.geometry.attributes.position) return false;
       const m = Array.isArray(o.material) ? o.material[0] : o.material;
-      if (!m || m.visible === false || m.blending === THREE.AdditiveBlending || solidPaint(m) || m.side === THREE.BackSide || SOLID_AIR.test(o.name || '')) return false;
+      if (!m || m.visible === false || m.blending === THREE.AdditiveBlending || solidPaint(m) || solidMist(m, o.geometry) || m.side === THREE.BackSide || SOLID_AIR.test(o.name || '')) return false;
       if (m.userData && (m.userData.seasonal || m.userData.solidPass)) return false;   // (a tree's crown: twigs and needles give way, its trunk does not)
       if (o.userData.gravity !== undefined && o.userData.life !== undefined) return false;   // (drops and splinters in the air)
       if (/^(grass|flowers)$/.test(o.userData.fx || '')) return false;   // (the tufts and wild flowers round the camera have no name: they bent for nobody, and he went round them)
@@ -724,6 +726,9 @@ function solidTileWhat(i, j, own) {   // the still things over a tile
       }
       return out;
     }
+// The floor there, the rail bridge's open spans too: while he is not up there they are the ground under them, and the end of the ramp was a
+// drop with a fence across it to him, he turned round before it (js/railbridge.js)
+function solidTopFloor(x, z) { const y = keloFloorAt(x, z), up = typeof railBridgeRawSurfaceAt === 'function' && typeof railBridgeGroup !== 'undefined' && railBridgeGroup ? railBridgeRawSurfaceAt(x, z) : null; return up !== null && up > y ? up : y; }
 function* solidTileSteps(i, j, what) {
       const T = SOLID_YARD.TILE, C = 0.25, out = [], full = new Set(), W = 2, mx = (i + 0.5) * T, mz = (j + 0.5) * T;
       for (const r of what) yield* solidTreeSteps(r.geo);
@@ -745,6 +750,18 @@ function* solidTileSteps(i, j, what) {
           });
           yield;
         }
+        // (where a floor ends more than a step over the one beside it, a porch, a dock, the weighbridge: its edge. Its face often lies between two
+        // squares' middles, and what is higher was taken for what he stands on: his way led slanting over the porch step's side, and he stood before it)
+        // (only by something built whose top is about there, and each square's floor asked for once: on a hillside it looked at every square)
+        const by = what.size ? [...what].filter(r => r.b[0] < x0 + W && r.b[3] > x0 && r.b[2] < z0 + W && r.b[5] > z0 && r.b[4] > g - 2 && r.b[1] < g + 2) : [];
+        if (!by.length) continue;
+        const lie = [solidTopFloor(x0 + W / 2, z0 + W / 2), solidTopFloor(x0, z0), solidTopFloor(x0 + W, z0), solidTopFloor(x0, z0 + W), solidTopFloor(x0 + W, z0 + W)];
+        if (Math.max(...lie) - Math.min(...lie) <= SOLID.FOOT) continue;
+        // (low for two squares on end: a crack between two pieces of a floor is no edge)
+        const n = Math.round(W / C) + 4, at = new Float32Array(n * n), u0 = Math.round(x0 / C) - 2, v0 = Math.round(z0 / C) - 2;
+        for (let a = 0; a < n; a++) { for (let b = 0; b < n; b++) at[a * n + b] = solidTopFloor((u0 + a + 0.5) * C, (v0 + b + 0.5) * C); if (a % 3 === 2) yield; }
+        for (let a = 2; a < n - 2; a++) for (let b = 2; b < n - 2; b++) { const q = a * n + b, f = at[q] - SOLID.FOOT, low = d => at[q + d] < f && at[q + 2 * d] < f; if (low(n) || low(-n) || low(1) || low(-1)) full.add((u0 + a) * 100003 + v0 + b); }
+        yield;
       }
       for (const k of full) {
         const v = ((k % 100003) + 100003 + 50001) % 100003 - 50001, u = Math.round((k - v) / 100003), x = (u + 0.5) * C, z = (v + 0.5) * C;
@@ -790,7 +807,24 @@ function* solidYardSteps(p) {
         next.set(k, { i, j, sign, list: r.value });
         if (r.value.length || (had && had.list.length)) changed = true;
       }
+      const swung = solidDoorSwings(p), sign = swung.reduce((q, o) => q + o.x * 3.7 + o.z * 7.1, 0);
+      if (swung.length) next.set('doors', { i: Math.floor(p.x / T), j: Math.floor(p.z / T), sign, list: swung }); else next.delete('doors');
+      if (sign !== ((Y.tiles.get('doors') || {}).sign || 0)) changed = true;
       return { next, changed };
+    }
+// Where a staff door's leaf stands once it has swung open: it opens as he comes by, across a way planned along the shut one, and he
+// brushed its end. So his planner goes round the open leaf, whether it is open yet or not; the doorway beside it stays free
+function solidDoorSwings(p) {
+      const out = [], v = new THREE.Vector3();
+      if (typeof WS_DOOR_LIST === 'undefined' || typeof wsDoorLeafLocal !== 'function') return out;
+      for (const d of WS_DOOR_LIST) {
+        if (d.kind !== 'man' || !d.part || !d.part.parent) continue;
+        const L = d.part, up = L.parent, a = -WS_DOOR.swing * (L.userData.wsOut || 1), at = s => v.set(L.position.x + Math.cos(a) * s, L.position.y, L.position.z - Math.sin(a) * s).applyMatrix4(up.matrixWorld);
+        at(0); if (Math.hypot(v.x - p.x, v.z - p.z) > SOLID_YARD.NEAR || Math.abs(v.y - keloFloorAt(p.x, p.z)) > 1.5) continue;
+        const B = wsDoorLeafLocal(d); if (!B) continue;
+        for (let s = 0.35, e = B.max.x; s < e + 0.24; s += 0.25) { at(Math.min(s, e)); out.push({ x: v.x, z: v.z, r: SOLID_YARD.R, drawn: true }); }
+      }
+      return out;
     }
 function solidYardFrame() {
       const Y = solidYard, trip = typeof indoorTrip !== 'undefined' && indoorTrip.active, away = typeof laIsAway === 'function' && laIsAway();

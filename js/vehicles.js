@@ -2033,10 +2033,10 @@ async function returnVehicleHome(v) {
       if (typeof tripLoadOf === 'function' && tripLoadOf(v)) return false;
       const bay = homeBayFor(v);
       if (!bay || Math.hypot(v.x - bay.x, v.z - bay.z) < (type.kind === 'scooter' ? 0.2 : 2.2)) return false;
-      if (type.mode === 'land' && typeof canDriveThere === 'function' && !canDriveThere(v, bay)) return false;
       returningVehicleHome = true;
       state.isBusy = true;
       try {
+        if (type.mode === 'land' && typeof canDriveWay === 'function' && !(await canDriveWay(v, bay, true))) return false;
         // (an articulated rig drives through its place: in straight from behind it, js/lowloader.js LL_RUN_IN,
         // and it is never turned on the spot into it)
         const A = type.articulated, ax = Math.cos(bay.rotY || 0), az = -Math.sin(bay.rotY || 0);
@@ -2078,13 +2078,13 @@ async function travelTo(target, label) {
       const dist = Math.hypot(target.x - state.botPos.x, target.z - state.botPos.z);
       // Only something he knows how to use and that has fuel/charge in it (otherwise he walks)
       const usable = v => !v.broken && (typeof readyToOperate !== 'function' || readyToOperate(v.name, v, { quiet: true })) && (typeof safeToFly !== 'function' || safeToFly(v))
-        && (v.kind !== 'scooter' || typeof scooterRangeOk !== 'function' || scooterRangeOk(v, target)) // charge for there and back to the dock
-        && (typeof canDriveThere !== 'function' || canDriveThere(v, target)); // its terrain all the way (js/trips.js)
-      const ride = dist > 14 && (state.vehicles.find(v => v.kind === 'scooter' && usable(v))
-        // (not one that stands further off than where he is going: he walked 110 u to the helicopter to throw an umbrella away 47 u from him)
-        || state.vehicles.find(v => v.kind === 'air' && Math.hypot(v.x - state.botPos.x, v.z - state.botPos.z) < dist * 0.7 && usable(v))
-        || state.vehicles.find(v => v.kind === 'bike' && usable(v))
-        || (typeof inSnow === 'function' && inSnow(target) ? state.vehicles.find(v => v.kind === 'snowmobile' && usable(v)) : null));
+        && (v.kind !== 'scooter' || typeof scooterRangeOk !== 'function' || scooterRangeOk(v, target)); // charge for there and back to the dock
+      const kinds = dist > 14 ? ['scooter', 'air', 'bike', ...(typeof inSnow === 'function' && inSnow(target) ? ['snowmobile'] : [])] : [];
+      let ride = null;
+      // its terrain all the way (js/trips.js)
+      // (no aircraft that stands further off than where he is going: he walked 110 u to the helicopter to throw an umbrella away 47 u from him)
+      const near = v => v.kind !== 'air' || Math.hypot(v.x - state.botPos.x, v.z - state.botPos.z) < dist * 0.7;
+      for (const v of kinds.flatMap(k => state.vehicles.filter(o => o.kind === k))) if (near(v) && usable(v) && (typeof canDriveWay !== 'function' || await canDriveWay(v, target))) { ride = v; break; }
       // (one he could not get to: he walks instead)
       if (ride && (await driveVehicle(ride, target, label)) !== false) {
         state.targetPos = { x: state.botPos.x, z: state.botPos.z };
@@ -2259,23 +2259,25 @@ function boatRoundPoint(from, to, things, wet) {
       for (const t of list) for (const R of BOAT_BY.round) for (const x of [t.x0 - R, t.x1 + R]) for (const z of [t.z0 - R, t.z1 + R]) if (wet(x, z) && !list.some(q => boatInBox({ x, z }, q, q.m))) P.push({ x, z, d: Infinity });
       for (;;) {
         let c = null; for (const q of P) if (!q.done && q.d < Infinity && (!c || q.d < c.d)) c = q;
-        if (!c) return to;
+        // (no way: between the trailer and the beach he rowed at the trailer over and over. Out to open water first, the nearest to where he is bound)
+        if (!c) { let best = null; for (const r of [6, 10, 14]) for (let a = 0; a < 16; a++) { const q = { x: from.x + Math.cos(a * Math.PI / 8) * r, z: from.z + Math.sin(a * Math.PI / 8) * r }; if (!wet(q.x, q.z) || !clear(from, q)) continue; const d = r + 2 * Math.hypot(to.x - q.x, to.z - q.z) + (clear(q, to) ? 0 : 40); if (!best || d < best.d) best = { ...q, d }; } return best ? { x: best.x, z: best.z } : to; }
         if (c === P[1]) { while (c.by !== P[0]) c = c.by; return { x: c.x, z: c.z }; }
         c.done = true;
         for (const q of P) { if (q.done) continue; const d = c.d + Math.hypot(q.x - c.x, q.z - c.z) + 0.5; if (d < q.d && (c !== P[0] || Math.hypot(q.x - c.x, q.z - c.z) > 0.3) && clear(c, q)) { q.d = d; q.by = c; } }
       }
     }
-// Held, its bow at something: after two seconds he backs water, half its length, and rows on round it from there
-const BOAT_BACK = { MS: 2000, FAR: 3 };
+// Held, its bow at something: after two seconds he backs water, half its length, and rows on round it from there. Something astern too (its
+// stern or an oar at the buoy): straight ahead as far, without a turn (turning is what brought the oar to it, BUG-401)
+const BOAT_BACK = { MS: 2000, FAR: 3, TURN_MS: 600 };   // (TURN_MS: a bob of the buoy or a stroke of the oars at it is no reason to go the other way)
 function boatHeld(ms) {
-      const B = boatSteer; if (B.back) { B.back = null; return true; }   // (something astern too: ahead again)
+      const B = boatSteer; if (B.back) { if (ms < BOAT_BACK.TURN_MS) return false; B.back = B.back.ahead ? null : { id: state.riding, x: state.botPos.x, z: state.botPos.z, ahead: true }; return true; }
       if (ms < BOAT_BACK.MS) return false;
       B.back = { id: state.riding, x: state.botPos.x, z: state.botPos.z }; return true;
     }
 function boatBackStep(p) {
       const B = boatSteer, b = B.back; if (!b) return null;
       if (b.id !== state.riding || Math.hypot(p.x - b.x, p.z - b.z) >= BOAT_BACK.FAR) { B.back = null; B.at = -1e9; return null; }
-      return { rev: true, rateCap: 0.05, creep: 0.8, hold: false };
+      return { rev: !b.ahead, rateCap: 0, creep: 0.8, hold: false };
     }
 // Water under the whole of a boat that turns there (its corner by Ogopogo's east end lay over the rocks of the shore)
 function boatAfloatAt(x, z) { return [[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]].every(([a, b]) => getAnalyticalGroundHeight(x + a, z + b) < WATER_LEVEL - 0.45); }

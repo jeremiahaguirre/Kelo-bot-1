@@ -43,6 +43,23 @@ test('what is painted on a surface is not a thing: a soft shadow, a mark, a pool
   w.look(); w.put(0, -2); let p; for (let i = 1; i <= 60; i++) p = w.put(0, -2 + i * 0.05);
   assert.ok(Math.abs(p.z - 1) < 1e-6, `held at ${p.z}`);
 });
+// (on Medium and High only: they were a wall at the water's edge, and a ball in the way at a running plant)
+test('the foam at the shore, the morning mist and the dust over a plant are nothing to walk into', () => {
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'js', 'realism.js'), 'utf8');
+  assert.equal((JS('farmmodels.js').match(/userData\.mist = true; \w+\.userData\.solidPass = '/g) || []).length, 2, 'the field sprayer and the spreader');
+  assert.match(src, /foamA\.userData\.solidPass = foamB\.userData\.solidPass = '/); assert.match(src, /m\.userData\.solidPass = 'morning mist'/); assert.match(src, /hazeGroup\.userData = \{[^}]*solidPass: '/);
+  const w = world(), T = w.ctx.THREE, g = new T.Group(); g.userData.solidPass = 'dust in the air'; const ball = new T.Mesh(new T.SphereGeometry(2.8, 8, 6), new T.MeshBasicMaterial({ transparent: true, depthWrite: false })); ball.position.set(0, 3, 3); g.add(ball); w.ctx.scene.add(g);
+  w.look(); w.put(0, -2); let p; for (let i = 1; i <= 100; i++) p = w.put(0, -2 + i * 0.05);
+  assert.ok(Math.abs(p.z - 3) < 1e-6, `held at ${p.z}`);
+});
+test('mist, smoke and dust are walked through by what they are made of, a pane of glass is not', () => {
+  const walk = (geo, mat) => { const w = world(), T = w.ctx.THREE, o = new T.Mesh(geo(T), mat(T)); o.position.set(0, 1, 1); w.ctx.scene.add(o); w.look(); w.put(0, -2); let p; for (let i = 1; i <= 60; i++) p = w.put(0, -2 + i * 0.05); return p; }, held = p => Math.abs(p.z - 1) > 0.2 || Math.abs(p.x) > 0.2;   // (asked to stand where it is)
+  const air = { transparent: true, opacity: 0.4, depthWrite: false };
+  assert.ok(!held(walk(T => new T.BoxGeometry(3, 2, 0.1), T => new T.MeshBasicMaterial(air))), 'an unlit veil');
+  assert.ok(!held(walk(T => new T.SphereGeometry(0.8, 8, 6), T => new T.MeshStandardMaterial(air))), 'a ball of dust');
+  assert.ok(held(walk(T => new T.BoxGeometry(3, 2, 0.1), T => new T.MeshStandardMaterial(air))), 'glass holds him');
+  assert.ok(held(walk(T => new T.SphereGeometry(0.8, 8, 6), T => new T.MeshStandardMaterial({}))), 'a solid ball turns him');
+});
 test('a spot to work at that its thing keeps him off moves straight back from it, and no further than 0.6', () => {
   const w = world(`this.spot = solidStandSpot;`); w.add(3, 2, 1, 0, 1); w.look();   // (its front at z 0.5)
   assert.deepStrictEqual({ ...w.ctx.spot(0, 0, 0) }, { x: 0, z: 0 }, 'a free spot stays');
@@ -229,4 +246,24 @@ test('a deck over low ground is no wall to his planner, a post on it is, and so 
   const on = l => l.filter(o => Math.abs(o.x) < 3.8 && o.z > 1.1 && o.z < 2.8);
   assert.strictEqual(on(plan(false)).length, 0, 'the deck he walks on');
   const l = on(plan(true)); assert.ok(l.length > 0 && l.every(o => Math.hypot(o.x - 1, o.z - 2.2) < 0.6), JSON.stringify(l));
+});
+test('the edge of a floor more than a step high is known to his planner, that of a low one is not (the porch\'s upper step, the weighbridge)', () => {
+  const edge = high => {
+    const w = world(`keloFloorAt = (x, z) => (Math.abs(x) <= 1 && z >= 2 && z <= 4 ? ${high} : 0);`);
+    w.add(2, high, 2, 0, 3); w.look(); w.put(0, -1); for (let i = 0; i < 400; i++) w.ctx.solidYardFrame();
+    return w.ctx.worldObstacles.filter(o => o.drawn);
+  };
+  const l = edge(0.52), by = (x, z) => l.some(o => Math.hypot(o.x - x, o.z - z) < 0.3);
+  for (const p of [[-1, 3], [1, 3], [0, 2], [0, 4]]) assert.ok(by(...p), 'known at ' + p);
+  assert.ok(!by(0, 3), 'its middle is free'); assert.strictEqual(edge(0.28).length, 0, 'a low one he steps up on to');
+  // (a crack between two pieces of it is no edge)
+  const w = world('keloFloorAt = (x, z) => (Math.abs(x) <= 6 && z >= -6 && z <= 6 && Math.abs(z - 1.1) > 0.1 ? 3 : 0);'); w.add(12, 3, 7, 0, -2.5); w.add(12, 3, 4.8, 0, 3.6); w.look(); w.put(0, -1); for (let i = 0; i < 400; i++) w.ctx.solidYardFrame();
+  assert.strictEqual(w.ctx.worldObstacles.filter(o => o.drawn && Math.abs(o.x) < 4 && Math.abs(o.z - 1.1) < 1).length, 0, 'the crack');
+});
+test('a staff door\'s leaf is known to his planner where it will stand open, shut as it is; the doorway beside it is free', () => {
+  const w = world(`var WS_DOOR = { swing: 1.5 }, host = new THREE.Group(), leaf = new THREE.Group(); scene.add(host); host.add(leaf); leaf.position.set(-0.75, 0, 2); leaf.userData.wsOut = 1;
+    var WS_DOOR_LIST = [{ kind: 'man', part: leaf }, { kind: 'roll', part: leaf }]; function wsDoorLeafLocal() { return { max: { x: 1.42 } }; }`);
+  w.add(0.2, 1, 0.2, 9, 9); w.look(); w.put(0, -1); for (let i = 0; i < 400; i++) w.ctx.solidYardFrame();
+  const l = w.ctx.worldObstacles.filter(o => o.drawn && Math.abs(o.x) < 3);
+  assert.ok(l.length >= 5 && l.every(o => o.x < -0.6 && o.z > 2.3), JSON.stringify(l)); assert.ok(Math.max(...l.map(o => o.z)) > 3.35, 'to its very end');
 });

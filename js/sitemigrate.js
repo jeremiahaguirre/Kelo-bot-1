@@ -120,10 +120,17 @@ function siteMigrate() {
 // end; if anything goes wrong the save is as it was, the farm still up there, and the next load tries again.
 function farmMigrateSave() {
       const F = state.farm, up = Boolean(F && F.site && F.site.id === 'west' && Number.isFinite(F.site.minX));
-      const r = up ? farmToMeadow() : F && F.site && F.site.id === 'east' && farmPoursDown() ? { pours: true } : null;
+      const r = up ? farmToMeadow() : F && F.site && F.site.id === 'east' ? farmLeftovers() : null;
       if (r && typeof savePersistentBrainStateNow === 'function') savePersistentBrainStateNow();
       return r;
     }
+// A farm that is down here already: foundations left behind, and a compact tractor saved in its old bay, inside the grain bin
+function farmLeftovers() {
+      const pours = farmPoursDown(), v = farmMachineOf('compact'), o = farmOldCompactBay(), stuck = Boolean(v && Math.hypot(v.x - o.x, v.z - o.z) < 1.5);
+      if (stuck) { const p = farmWorld(...FARM2_COMPACT_BAY); v.x = p.x; v.z = p.z; v.rotY = 0; }
+      return pours || stuck ? { pours, stuck } : null;
+    }
+function farmOldCompactBay() { const r = farmBuildingRect('hayshed'), s = farmSite().id === 'west' ? -1 : 1; return { x: r.x + s * (r.hw + 3.5 * FARM_U), z: r.z + r.hd - 1.5 * FARM_U }; }
 const farmMoveRound = n => Math.round(n * 1000) / 1000;
 // The foundations he poured for it: { x, z } to { toX, toZ }, turned with the farm. They are saved under a key of their own,
 // so a page closed between the two writes can leave them behind: looked at on every load
@@ -162,6 +169,7 @@ function farmToMeadow() {
         // (a farm machine in its own bay: which one, to stand in the same one down there)
         const baysOf = v => { const t = vehicleTypeFor(v.name), L = t && FARM_VEHICLE_KINDS.has(t.kind) ? parkingSlotsFor(t, v.name) : []; return L.map(q => ({ x: q[0], z: q[1], rotY: q[2] || 0 })); };
         const bays = new Map(all.map(v => [v.id, baysOf(v).findIndex(b => Math.hypot(b.x - v.x, b.z - v.z) < 4)]));
+        { const v = farmMachineOf('compact'), o = farmOldCompactBay(); if (v && Math.hypot(v.x - o.x, v.z - o.z) < 1.5) bays.set(v.id, 0); }   // (in the grain bin, where its bay was)
         const inYard = p => siteInBox(W, p.x, p.z, 0);
         // --- The land, the fields, the animals, the foundations
         F.site = null;
@@ -184,9 +192,9 @@ function farmToMeadow() {
         const pens = FARM2_LAYOUT.plots.concat([FARM2_LAYOUT.orchard, FARM2_LAYOUT.pasture, FARM2_LAYOUT.pen, FARM2_LAYOUT.run]).map(L => { const q = farm2RectWorld(L); return { x: (q.x0 + q.x1) / 2, z: (q.z0 + q.z1) / 2, hw: (q.x1 - q.x0) / 2, hd: (q.z1 - q.z0) / 2 }; });
         const inBox = (b, q, pad) => vsInto(b, { x: q.x, z: q.z, ux: 1, uz: 0, hl: q.hw, hw: q.hd }, pad) > 0;
         const tools = Object.keys(FARM_IMPLEMENTS).filter(k => F.owned[k] && FARM_IMPLEMENTS[k] && !/mill/.test(k) && !(F.hitch && F.hitch.impl === k)).map(farmImplParkSpot);
-        const roomAt = (b, old, ids, strict) => {
+        const roomAt = (b, old, ids, strict, gap = 0.6) => {
           if (here.some(q => !old.includes(q.key) && inBox(b, q, ids.length ? 0.4 : 0.2))) return false;
-          if (all.some(o => !ids.includes(o.id) && vsInto(b, room(o), 0.6) > 0)) return false;
+          if (all.some(o => !ids.includes(o.id) && vsInto(b, room(o), gap) > 0)) return false;
           if (!strict) return true;
           const S = F.site, ex = Math.abs(b.ux) * b.hl + Math.abs(b.uz) * b.hw, ez = Math.abs(b.uz) * b.hl + Math.abs(b.ux) * b.hw, m = 5 * FARM_U, g = farmGatePoint();
           if (b.x - ex < S.minX + m || b.x + ex > S.maxX - m || b.z - ez < S.minZ + m || b.z + ez > S.maxZ - m) return false;
@@ -216,8 +224,8 @@ function farmToMeadow() {
             return { o, x: q.x + dx * Math.cos(t) + dz * Math.sin(t), z: q.z - dx * Math.sin(t) + dz * Math.cos(t), rotY: Math.atan2(Math.sin(s.rotY + t), Math.cos(s.rotY + t)) };
           });
           const box = s => parkRoomBox(parkRoomOf(s.o.kind, s.o), s.x, s.z, s.rotY);
-          const own = bays.get(v.id) >= 0 && ids.length === 1 ? [{ ...baysOf(v)[bays.get(v.id)], old: [] }] : [];
-          const q = own.concat(places(from(v))).find(c => at(c).every(s => roomAt(box(s), c.old, ids, c.strict)));
+          const own = bays.get(v.id) >= 0 && ids.length === 1 ? [{ ...baysOf(v)[bays.get(v.id)], old: [], gap: PARK_GAP }] : [];
+          const q = own.concat(places(from(v))).find(c => at(c).every(s => roomAt(box(s), c.old, ids, c.strict, c.gap)));
           if (!q) { L.forEach(o => goHome(o, homeBayFor(o) || { ...farmGatePoint(12), rotY: 0 })); return; }   // (the yard is full: each to its own place)
           at(q).forEach(s => { Object.assign(s.o, { x: farmMoveRound(s.x), z: farmMoveRound(s.z), rotY: s.rotY }); set.add(s.o.id); r.vehicles.push([s.o.name, s.o.x, s.o.z]); });
         };

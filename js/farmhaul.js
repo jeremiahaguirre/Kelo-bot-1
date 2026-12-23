@@ -111,8 +111,10 @@ function farmHaulRigs() {
 function farmHaulInWay(ways) {
       const found = new Set(), all = []; if (!farmHaulSolidOn()) return [];
       vsVehiclesNear(0, 0, 1e6, new Set(FARM_HAUL_IDS), all);
+      // (one measured while it was not drawn has no body yet: by the room it takes where it is parked. Without this the first such vehicle, anywhere, called the hauler off for good)
+      for (const w of all) if (!w.boxes.length) { const v = state.vehicles.find(o => o.id === w.id); if (v) { const y = farmHaulGroundY(v.x, v.z); w.boxes = [{ ...parkRoomBox(parkRoomOf(v.kind), v.x, v.z, v.rotY || 0), y0: y, y1: y + 3 }]; } }
       for (const [P, rev, s0 = 0] of ways) for (let s = s0, L = farmHaulLen(P); s <= L; s += 1.5) {
-        const T = farmHaulPose(P, s, rev), near = all.filter(w => !found.has(w.id) && Math.hypot(w.boxes[0].x - T.h.x, w.boxes[0].z - T.h.z) < 45);
+        const T = farmHaulPose(P, s, rev), near = all.filter(w => w.boxes.length && !found.has(w.id) && Math.hypot(w.boxes[0].x - T.h.x, w.boxes[0].z - T.h.z) < 45);
         if (near.length) for (const w of vsTouches(farmHaulBody(P, s, rev), near, 0.4).keys()) found.add(w.id);
       }
       return [...found];

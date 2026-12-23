@@ -49,8 +49,8 @@ function farmMachineSpec(v) { return Object.values(FARM_MACHINES).find(M => M.re
 function farmParkingSlots() {
       if (!farmSite()) return null;
       const r = farmBuildingRect('shed');
-      // (the last one 12.4 m out, not 14: the grain truck's nose stood 0.6 u inside the barn's wall there, measured 2026-12-23)
-      const xs = [-16, -6, 4, 12.4].map(m => r.x + m * FARM_U * (farmSite().id === 'west' ? -1 : 1));
+      // (the last one 12.4 m out, not 14, the others closed up a little: the grain truck's nose stood 0.6 u inside the barn's wall there, measured 2026-12-23)
+      const xs = [-16, -6.2, 3.6, 12.4].map(m => r.x + m * FARM_U * (farmSite().id === 'west' ? -1 : 1));
       const z = r.z + r.hd + 6 * FARM_U;
       return xs.map(x => [x, z]);
     }
@@ -222,7 +222,9 @@ function farmCouplingPoint(key) {
       const p = farmImplParkSpot(key);
       if (key === 'header') return { x: p.x, z: p.z + 7 };
       if (key === 'cart' || key === 'spreader') return { x: p.x, z: p.z - 6.5 };
-      return { x: p.x + (farmSite().id === 'west' ? -1 : 1) * 6.5, z: p.z };
+      // (the row's tongues point north, onto the open way before it: he comes along that. It was 6.5 u beside each, where the next
+      // implement stands, and since vehicles are solid he stopped 2 u short and hitched nothing, 2026-12-23)
+      return { x: p.x, z: p.z - (FARM_IMPLEMENTS[key].stage2 ? 1.8 : 45 - farmLocalOf(p.x, p.z).dm) * FARM_U };
     }
 function farmRenderImplements() {
       const F = farmState();
@@ -233,6 +235,7 @@ function farmRenderImplements() {
         if (!m) {
           m = farmImplementModel(key);
           m.name = 'farmImpl:' + key;
+          (m.userData.booms || []).forEach(b => { b.rotation.y = -b.userData.fold.side * Math.PI / 2 * 0.98; });   // (parked with its booms folded: open they lay through the drill and the barn)
           if (typeof chunkDynamic !== 'undefined') chunkDynamic.add(m);
           farmGroup.add(m);
           farmImplMeshes[key] = m;

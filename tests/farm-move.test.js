@@ -14,7 +14,7 @@ const UP = `state.vehicles = []; state.belongings = []; state.concretePours = []
   for (let i = 0; i < 4; i++) { const a = farm2NewAnimal('dairy'), p = farmWorld(62 + i * 2, 40 + i); a.x = p.x; a.z = p.z; X.herd.push(a); }
   F.stock.hay_bought = 5000; F.toHaul = { posts: 40 }; F.earnings = 77; X.incoming.push({ kind: 'dairy', qty: 2 });
   const car = (name, x, z, rotY = 0) => { state.belongings.push({ name, category: 'vehicle' }); const v = registerVehicle(name) || state.vehicles[state.vehicles.length - 1]; Object.assign(v, { x, z, rotY }); return v; };
-  Object.values(FARM_MACHINES).forEach(M => { const v = car(M.ask, 0, 0), bay = homeBayFor(v); Object.assign(v, { x: bay.x, z: bay.z, rotY: bay.rotY }); });
+  Object.values(FARM_MACHINES).forEach(M => { const L = parkingSlotsFor(vehicleTypeFor(M.ask), M.ask), b = L[Math.min(L.length, state.vehicles.length + 1) - 1]; car(M.ask, b[0], b[1]); });
   state.botPos = farmWorld(30, 14); state.targetPos = { ...state.botPos }; state.botRotY = 0.5;`;
 // Everything of the farm that is no place: counts, stages, stock, money, time
 const SAME = `const bare = o => JSON.stringify(o, (k, v) => (['x', 'z', 'x0', 'x1', 'z0', 'z1', 'site', 'dir', 'log'].includes(k) ? undefined : v));`;
@@ -64,6 +64,12 @@ it('a move that fails half way keeps the old farm and loses nothing', () => {
     car('A pickup truck', 420, -90); const was2 = all(), w = console.warn; console.warn = () => {}; homeBayFor = () => { throw new Error('half way'); };
     try { out.push(farmMigrateSave(), all() === was2, state.farm.site.id); } finally { homeBayFor = real; console.warn = w; } out.push(Boolean(farmMigrateSave()), state.farm.site.id); return out;`);
   assert.deepEqual(r, [null, true, 'west', true, 'east']);
+});
+
+it('every farm machine has a bay clear of the buildings, and one saved in the old bay in the grain bin stands clear after a load', () => {
+  const r = J(`${UP} farmMigrateSave(); const B = Object.keys(FARM_BUILDINGS).filter(k => !FARM_BUILDINGS[k].inside && k !== 'shed').map(k => [k, farmBuildingRect(k)]), into = () => state.vehicles.flatMap(v => B.filter(([, b]) => vsInto(parkRoomBox(parkRoomOf(v.kind, v), v.x, v.z, v.rotY), { x: b.x, z: b.z, ux: 1, uz: 0, hl: b.hw, hw: b.hd }, 0) > 0).map(([k]) => v.name + ' in ' + k));
+    const first = into(), c = farmMachineOf('compact'), o = farmOldCompactBay(); Object.assign(c, o); const there = into().length, did = Boolean(farmMigrateSave()); return { first, there, did, after: into(), n: state.vehicles.length, again: farmMigrateSave() };`);
+  assert.deepEqual(r, { first: [], there: 1, did: true, after: [], n: 5, again: null });
 });
 
 it('a farm in the east and a save without a farm are left alone', () => {

@@ -266,6 +266,18 @@ function drvRoadsBuild(ms) {
       return drvRoadGrid;
     }
 function drvRoads() { return drvRoadsBuild(Infinity); }
+// The strip of road along its edge, where a machine with its middle on the road has its wheels on the verge: dearer than the road, so
+// the way keeps in from the corners where the road has the width for it, and a straight line is not drawn over them (BUG-277)
+const DRV_VERGE_COST = 1.5, drvVerge = { of: null, k: 0, g: null };
+function drvRoadVerge(roads, me) {
+      const k = Math.round(me.half / PATH_CELL);
+      if (drvVerge.of !== roads || drvVerge.k !== k) {
+        const off = new Uint8Array(roads.length);
+        for (let i = 0; i < off.length; i++) off[i] = roads[i] ? 0 : 1;
+        Object.assign(drvVerge, { of: roads, k, g: drvDilate(off, k) });
+      }
+      return drvVerge.g;
+    }
 // No vehicles in the home town (Jeremiah's rule, GEMINI.md 3): the town's box (js/sitedata.js SITE.town) is
 // solid ground for every land machine but a bike or an e-scooter (they keep to its footpaths). A machine that
 // already stands inside it (an old save) may drive out. Null when the town is open to this machine.
@@ -528,9 +540,10 @@ function* drvFindPathSteps(from, to) {
         if (best) { drvNote('goal-moved', { from: [goal.x, goal.z].map(n => +n.toFixed(1)), to: [best.x, best.z].map(n => +n.toFixed(1)) }); goal = best; }
       }
       yield;
-      const nearR = 7 + me.len * 0.5;
+      const nearR = 7 + me.len * 0.5, verge = DRV_TOWN_SMALL.has(me.kind) ? null : drvRoadVerge(roads, me);
+      yield;
       for (let i = 0; i < N; i++) {
-        if (roads[i]) { cost[i] = 1; continue; }
+        if (roads[i]) { cost[i] = verge && verge[i] ? DRV_VERGE_COST : 1; continue; }
         const x = cx(i % C), z = cz((i / C) | 0);
         const near = (Math.abs(x - from.x) < nearR && Math.hypot(x - from.x, z - from.z) < nearR) || (Math.abs(x - goal.x) < nearR && Math.hypot(x - goal.x, z - goal.z) < nearR) || (zones.length && drvNearZone(x, z, zones));
         cost[i] = near ? DRV_NEAR_COST : DRV_OFFROAD_COST;

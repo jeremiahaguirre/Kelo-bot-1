@@ -136,9 +136,9 @@ const planeEase = k => k * k * (3 - 2 * k);
 // The ramp down (1) or up (0), by its left edge
 async function planeRamp(to) {
       const how = planeHow(), from = how.ramp; if (from === to) return true;
-      const at = () => { const r = planeTrailer().m.userData.ramp; r.updateWorldMatrix(true, false); return r.localToWorld(new THREE.Vector3(-0.72 * 1.6, 0, -1.15 * 1.6)); };
+      const at = () => { const r = planeTrailer().m.userData.ramp; r.updateWorldMatrix(true, false); return r.localToWorld(new THREE.Vector3(-0.50 * 1.6, 0, -1.16 * 1.6)); };
       const low = { get on() { return how.ramp > 0.55; } };
-      const ok = await planeTWork(-3.95, -1.50, at, 2600, to ? 'Pins out, and the ramp down. Its springs carry most of it.' : 'Ramp up, pins in.', false, k => { how.ramp = from + (to - from) * planeEase(k); state.microPose = low.on ? 'strap_low' : 'normal'; });
+      const ok = await planeTWork(-3.92, -1.47, at, 2600, to ? 'Pins out, and the ramp down. Its springs carry most of it.' : 'Ramp up, pins in.', false, k => { how.ramp = from + (to - from) * planeEase(k); state.microPose = low.on ? 'strap_low' : 'normal'; });
       state.microPose = 'normal'; if (ok) planeSaved({}); return ok;
     }
 // The rack posts' arms swung in for the wings, or folded back along the deck's edge

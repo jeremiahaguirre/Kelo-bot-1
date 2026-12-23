@@ -2470,6 +2470,8 @@ function answerBuildRequest(ask, visitor) {
 // --- 7. The autonomous tick (js/agent.js) ------------------------------------------------------------
 // What he can do on the build right now, if anything; returns true when he started something
 function assemblyWork() {
+      // (his airplane half way over the pass, or with a wing off: that is finished first, js/planehaul.js)
+      if (typeof planeApart === 'function' && planeApart() && builtAirplane() && planeGear()) return () => planeMove(state.planeTrip.to || 'north');
       const p = activeBuild();
       if (!p) {
         const plane = (state.buildProjects || []).find(x => x.bom && x.bom.vehicle === 'plane' && x.status === 'complete');

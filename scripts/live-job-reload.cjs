@@ -1,8 +1,8 @@
 // Live check, a machine job gone on with after the page is loaded again, from every stop before (and after) its long step (BUG-249, js/machines.js wsGoOn).
 // One run of the job is saved a moment into each of its stops; every save is then loaded in a page of its own and he does the rest: booked once in
-// all, each supply used once in all, nothing left in his hands, no page error, how far he was moved in a frame.
+// all, each supply used once in all, no page error (hands: what he carries at the end, a finished piece on its way home), how far he was moved in a frame.
 //   node scripts/live-job-reload.cjs <machine key> [site]     MAKE='a side table' CUT=1.2 (s into the stop) ONLY=2,3 TOGETHER=2 MAX_S=500
-// Setup (said in every report): free will paused, supplies said to be had and in the Workshop, the long steps / 100, nothing drawn, its own clock.
+// Setup (said in every report): free will paused, supplies said to be had and in the Workshop, the long steps / 100, the woodshop's filling work / 60, nothing drawn, its own clock.
 const { chromium } = require('playwright'), path = require('path'), { serve } = require('./perf-lib.cjs'), liveClock = require('./live-clock.cjs');
 const E = process.env, KEY = process.argv[2] || 'woodshop', MAX = +(E.MAX_S || 500) * 1000, t0 = Date.now(), sec = () => Math.round((Date.now() - t0) / 1000), late = () => Date.now() - t0 > MAX;
 (async () => {
@@ -15,7 +15,7 @@ const E = process.env, KEY = process.argv[2] || 'woodshop', MAX = +(E.MAX_S || 5
       Object.assign(window, { __use: {}, __jump: [] });
       document.addEventListener('DOMContentLoaded', () => { decideNextAction = async () => {}; tryActivity = async () => false; agendaTick = goalsTick = runAutonomousLifeTick = runFamiliarRoutineTick = agendaLifeTick = () => false; noticeNewPlaces = async () => false;
         const q = doWhenFree; doWhenFree = (f, o = {}) => /^ws-(collect|go-on)/.test(o.key || '') ? q(f, o) : false; freeQueue.length = 0;
-        const H = wsWorldHourMs; wsWorldHourMs = () => H() / 100; machineReady = () => true; machineKnown = () => true; wsFetchSupplies = async () => ({ ok: true, fetched: [] }); wsLiftHeavySupplies = async () => ({ ok: true, light: [] }); wsBringHeavyDown = async () => true;
+        if (typeof woodFillSpeed !== 'undefined') woodFillSpeed = 60; const H = wsWorldHourMs; wsWorldHourMs = () => H() / 100; machineReady = () => true; machineKnown = () => true; wsFetchSupplies = async () => ({ ok: true, fetched: [] }); wsLiftHeavySupplies = async () => ({ ok: true, light: [] }); wsBringHeavyDown = async () => true;
         let at = null; const U = useWorkshopSupply, O = supplyOwned, C = isConsumableItem, X = useUpItem;
         useWorkshopSupply = (k, n = 1, ...a) => { const was = at; at = k; try { if (WORKSHOP_SUPPLIES[k] && WORKSHOP_SUPPLIES[k].special === 'filament') __use[k] = __use[k] || 0; return U(k, n, ...a); } finally { at = was; } };
         supplyOwned = k => (at === k ? O(k) || 'Test supply ' + k : O(k)); isConsumableItem = n => /^Test supply/.test(n) || C(n);
@@ -41,7 +41,7 @@ const E = process.env, KEY = process.argv[2] || 'woodshop', MAX = +(E.MAX_S || 5
         return { step: state.moodTitle.replace(/ · .*/, ''), open: w.cycles.length + (w.going ? 1 : 0), busy: state.isPracticing, log: w.log.length, ok: w.log[0] && w.log[0].ok, use: sum, carry: Boolean(carriedObject), jump: __jump.slice(0, 5) }; }, s.use);
       if (r.step !== steps[steps.length - 1]) steps.push(r.step); if (!r.open && !r.busy) break; if (late()) break; await p.waitForTimeout(100);
     }
-    const twice = Object.entries(r.use).filter(([k, n]) => n > 1).map(q => q.join(' ')), ok = !r.open && r.log === log0 + 1 && r.ok && !r.carry && !twice.length && !errs.length; if (!ok) bad++;
+    const twice = Object.entries(r.use).filter(([k, n]) => n > 1).map(q => q.join(' ')), ok = !r.open && r.log === log0 + 1 && r.ok && !twice.length && !errs.length; if (!ok) bad++;
     console.log(`${ok ? 'OK ' : 'BAD'} stop ${s.i} ${s.step} | ${Math.round((Date.now() - ts) / 1000)}s | booked ${r.log - log0} ${r.ok} | used ${JSON.stringify(r.use)}${twice.length ? ' TWICE ' + twice : ''} | hands ${r.carry ? 'FULL' : 'empty'} | jumps ${JSON.stringify(r.jump)} | page errors ${errs.length} ${errs[0] || ''} | warnings ${warns.slice(0, 3).join(' || ')}\n   ${steps.join(' > ')}`); await p.close();
   };
   await Promise.all(Array.from({ length: Math.min(+(E.TOGETHER || 2), todo.length) }, async () => { while (todo.length && !late()) await one(todo.shift()); }));

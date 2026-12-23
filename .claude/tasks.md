@@ -400,6 +400,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-303 (Items and hands #1, fix/item-models11 too; main not looked at) The pickup's oil change stops part way, no fresh oil: the pan finds no way through the hall (js/oilchange.js oilWay). Items and hands #2.
 - [ ] BUG-304 (same) A hand up to 40 cm off the oil jug as it tips. Items and hands #2.
 - [ ] BUG-305 (same, read in the code, not played) At the farmhouse he sleeps standing outside its door. Items and hands #2.
+- [ ] BUG-306 (Vehicle looks #5) On his way to the helicopter and in the pre-flight round other errands overwrite his walking target (js/seasons.js snow look-up, learning the scooter, found places): 2 of 5 runs unfinished after 400 s. How often in real play, and whether on main: not measured. Play check #2.
 - [ ] BUG-234 [seen, Skins B #1, on fix/skins and fix/skins-b only] skinlib bury() leaves a fully buried object in the file ("o.017"), and keloSkinPutOn then throws (js/kelo-model.js:348). Owner: Skins #5. CURED on fix/skins with a test (Skins #5).
 
 **On branches, not on main (fix before their merge)**

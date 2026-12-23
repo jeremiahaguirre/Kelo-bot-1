@@ -15,7 +15,14 @@ const SITE = {
   valley: { minX: -360, maxX: 680, minZ: -1500, maxZ: 40 },
   far: { minX: -900, maxX: 1200, minZ: -2100, maxZ: 420 },
   // The lake along the south of the map (its shore is where it always was, south of the town)
+  // shoreZ is the old straight shore; ask siteShoreZ(x) (js/siteterrain.js) where the water starts.
   lake: { shoreZ: 7.5, bedZ: 9.2, waterY: -0.18 },
+  // The land pushed out into the lake (Jeremiah, 2026-12-22, PLANE-1: "push the shore out south of the workshop to allow
+  // for the space to do this and other things", then his red line on the picture from above): one long gentle curve from
+  // beside the town dock to the far side of the Workshop's road. `line`: where the water starts, [x, z]; west and east of
+  // it the shore is where it was. `y` the level of the ground, `minZ` where the new land starts, `bay` its small bays.
+  southShore: { west: -6, east: 125, y: 0.05, minZ: 6, maxZ: 33, bay: 0.3,
+    line: [[-6, 7.5], [4, 11.6], [13, 16.4], [22, 21.4], [31, 25], [42, 27.4], [55, 29.8], [66, 31], [76, 30.5], [86, 27.8], [96, 23.6], [106, 17.8], [115, 12.2], [125, 7.5]] },
   // The ground: a gently rolling valley floor; foothills rise toward the west and north edges at
   // about 1:7 (never steeper than 1:6 inside the valley) and steepen into mountains past the edges
   terrain: {
@@ -67,6 +74,8 @@ const SITE = {
     { id: 'west', name: 'West loading bay', x: -40.10, z: -1.22, ry: -0.0615, model: true, trolley: { x: -32.92, z: -0.78, ry: -0.0615 }, shops: ['cafe', 'museum'] },
     { id: 'east', name: 'Yard loading', x: 12.6, z: -4.1, ry: 0, model: false, trolley: { x: 12.6, z: -4.1, ry: 0 }, shops: ['cyber', 'post_office'] }
   ],
+  // Beside that trolley's park, its back to the Post Office's wall: the shelf the supply tote lives on (js/loadingbays.js, BUG-240)
+  toteShelf: { x: 8.9, z: -3.9, ry: Math.PI },
   layout: {
     house: { x: -9.5, z: -15.2 }, storehouse: { x: 9.6, z: -14.9 }, weld: { x: 50.7, z: -24.7 }, workBench: { x: 56.3, z: -24.2 },
     museum: { x: -23, z: -15.5 }, windSock: { x: -37.5, z: 3.9 }, stove: { x: -15.6, z: -12.6 }, campfire: { x: -33, z: -12.5 },
@@ -267,3 +276,24 @@ function clipSaid(text, n) {
   const sp = cut.lastIndexOf(' ', n - 1);
   return (sp > n * 0.3 ? cut.slice(0, sp) : cut.slice(0, n - 1)).replace(/[\s,;:\-]+$/, '') + '\u2026';
 }
+
+// 0 to 1 smoothly as t goes 0 to 1
+function siteSmooth(t) { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); }
+
+// Where the lake starts at x: the old shore line, and the long curve of the land pushed out (SITE.southShore.line, smooth
+// through its points and never past them), its edge in small bays. (js/look.js siteShoreGlsl: the points joined straight)
+function siteShoreZ(x) {
+      const S = SITE.southShore, P = S.line, n = P.length;
+      if (!(x > S.west && x < S.east)) return SITE.lake.shoreZ;
+      if (!S.slope) {
+        const d = P.slice(1).map((p, i) => (p[1] - P[i][1]) / (p[0] - P[i][0]));
+        S.slope = P.map((p, i) => (i === 0 || i === n - 1 ? 0 : d[i - 1] * d[i] <= 0 ? 0 : 2 * d[i - 1] * d[i] / (d[i - 1] + d[i])));
+      }
+      let i = 0; while (x > P[i + 1][0]) i++;
+      const w = P[i + 1][0] - P[i][0], t = (x - P[i][0]) / w, u = 1 - t, m = S.slope;
+      const z = P[i][1] * (1 + 2 * t) * u * u + P[i + 1][1] * (3 - 2 * t) * t * t + w * (m[i] * t * u * u - m[i + 1] * t * t * u);
+      const k = S.bay * siteSmooth((x - S.west) / 14) * (1 - siteSmooth((x - S.east + 14) / 14));
+      return z + k * (1.3 * Math.sin(x * 0.23 + 0.8) + 0.5 * Math.sin(x * 0.61 + 2.1) + 0.12 * Math.sin(x * 1.7));
+    }
+// A place on the beach or in the water of the old shore, as far from the water's edge as it was: z moved out with the shore at x
+function siteLakeZ(x, z) { return z + siteShoreZ(x) - SITE.lake.shoreZ; }

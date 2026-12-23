@@ -46,7 +46,7 @@ function setup() {
     var drives = [];
     driveVehicle = async function (v, target) { drives.push({ id: v.id, x: target.x, z: target.z }); v.x = target.x; v.z = target.z; return true; };
     var jobsRun = [];
-    async function runMachineJob(key, job) { jobsRun.push({ key, service: job.service, id: job.vehicle && job.vehicle.id }); return true; }
+    async function runMachineJob(key, job) { jobsRun.push({ key, service: job.service, id: job.vehicle && job.vehicle.id }); if (key === 'garage') maintPartsUsed(job.vehicle, job.service); return true; }   // (booked, as the garage plan's finish does)
   `);
   loadScript(ctx, 'js/towtruck.js');
   loadScript(ctx, 'js/maintenance.js');
@@ -90,7 +90,7 @@ describe('maintenance: battery and hydraulics have a repair, with parts from the
     assert.match(r.say, /sent you the parts list/);
     assert.equal(r.reqs.length, 1);
     assert.equal(r.reqs[0].kind, 'hydraulics');
-    assert.deepEqual([...r.reqs[0].lines], ['A 20 L pail of ISO 46 hydraulic oil']);
+    assert.deepEqual([...r.reqs[0].lines], ['A 20 L pail of ISO 46 hydraulic oil', 'A KX308 hydraulic return filter']);
   });
 
   it('a flat battery: parts asked for, the job waits for them, then the battery job clears the breakdown', () => {
@@ -338,7 +338,7 @@ describe('maintenance: a tracked machine goes on the low-loader', () => {
     loadScript(ctx, 'js/lowloader.js');
     add(ctx, { id: 'x', name: 'A KX308 excavator', kind: 'excavator', x: 0, z: 0, broken: { why: 'a burst hydraulic hose', part: 'hydraulics' } });
     add(ctx, { id: 'w', name: 'A heavy wrecker tow truck', kind: 'wrecker', x: 5, z: 5 });
-    runInCtx(ctx, `VEHICLE_TYPES.unshift({ kind: 'excavator', re: /excavator/i, mode: 'land', speed: 0.8, scale: 1, seatY: 1 }); readyToOperate = () => true; maintParts(state.vehicles[0]).hydraulics && (maintLedgerOf(maintParts(state.vehicles[0]).hydraulics).owned = 1);`);
+    runInCtx(ctx, `VEHICLE_TYPES.unshift({ kind: 'excavator', re: /excavator/i, mode: 'land', speed: 0.8, scale: 1, seatY: 1 }); readyToOperate = () => true; ['hydraulics', 'hydFilter'].forEach(k => { maintLedgerOf(maintParts(state.vehicles[0])[k]).owned = 1; });`);
     assert.match(runInCtx(ctx, `garageServiceDue().why`), /has to come in on a low-loader/);
     assert.equal(await runInCtx(ctx, `runMachineJob('garage', garageServiceDue().job)`), 'no-tow');
     const asks = runInCtx(ctx, `state.requestsToUser.filter(r => r.requestedGear).map(r => r.requestedGear)`);

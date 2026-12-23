@@ -155,6 +155,39 @@ async function pastimeAnimate(ms, step) {
       try { await keloTween(ms, step); } catch (e) { console.warn(e); }
     }
 
+// The rod's place: a steel stand at the lake edge, beside where he fishes. It is there all the time; he takes it out and puts it back
+const ROD_STAND = { x: 0.6, z: 0.3, h: 0.72, lean: 0.25 };   // (from his spot, facing the water)
+let pastimeRodStand = null;
+function buildRodStand3D() {
+      if (pastimeRodStand || typeof scene === 'undefined' || !scene) return pastimeRodStand;
+      const x = PASTIME_SPOTS.dock.x + ROD_STAND.x, z = PASTIME_SPOTS.dock.z + ROD_STAND.z, g = new THREE.Group();
+      const steel = new THREE.MeshStandardMaterial({ color: 0x6b7280, metalness: 0.8, roughness: 0.4 });
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, ROD_STAND.h, 8), steel), cup = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.046, 0.2, 10, 1, true), steel);
+      post.position.y = ROD_STAND.h / 2;
+      cup.position.y = ROD_STAND.h + 0.06;
+      cup.rotation.x = ROD_STAND.lean;
+      steel.side = THREE.DoubleSide;
+      const rod = pastimeRod();
+      rod.position.set(0, ROD_STAND.h, 0);
+      rod.rotation.x = ROD_STAND.lean;
+      [post, cup].forEach(o => { o.castShadow = o.receiveShadow = true; });
+      g.name = 'Rod stand';
+      g.add(post, cup, rod);
+      g.position.set(x, getIslandGroundHeight(x, z), z);
+      scene.add(g);
+      g.userData = { rod };
+      pastimeRodStand = g;
+      return g;
+    }
+// The rod from the stand to his hip or back, his hand on it all the way
+async function pastimeRodMove(rod, to, pos, rot) {
+      to.attach(rod);
+      const p0 = rod.position.clone(), q0 = rod.quaternion.clone(), p1 = new THREE.Vector3(...pos), q1 = new THREE.Quaternion().setFromEuler(new THREE.Euler(rot, 0, 0));
+      await pastimeAnimate(800, u => { const e = u * u * (3 - 2 * u); rod.position.lerpVectors(p0, p1, e); rod.quaternion.slerpQuaternions(q0, q1, e); });
+      rod.position.copy(p1);
+      rod.quaternion.copy(q1);
+    }
+
 async function goFishing(originLabel = 'Gone Fishing') {
       if (pastimeBusy()) return false;
       // A frozen lake has no open water: no cast onto the ice (fishing through the ice would need a hole
@@ -179,15 +212,20 @@ async function goFishing(originLabel = 'Gone Fishing') {
         renderAllUI();
         if (!(await walkThere(spot, 'the lake edge'))) return false;
         pastimeFace(spot.x, spot.z + 5);
-        // The rod rides with him at his right hip; the fishing clips swing it (cast, wait, reel) and
+        // The rod out of its stand beside him, then it rides with him at his hip; the fishing clips swing it (cast, wait, reel) and
         // his hands hold its grip (js/kelo-clips.js, the hand IK in js/kelo-ik.js)
-        rod = pastimeRod();
-        rod.position.set(0.45, 1.0, 0.35);
-        rod.rotation.x = 0.55;
-        keloGroup.add(rod);
+        const stand = buildRodStand3D();
+        rod = stand ? stand.userData.rod : pastimeRod();
         const rodHands = { l: new THREE.Vector3(), r: new THREE.Vector3() };
         fishReach = () => (rod.parent ? { r: rod.localToWorld(rodHands.r.set(0, 0.12, 0)), l: rod.localToWorld(rodHands.l.set(0, 0.42, 0)) } : null);
         if (typeof setKeloReach === 'function') setKeloReach(fishReach);
+        const rodBack = async () => {   // (back in its stand; the line in, the clips let go of it first)
+          if (!stand || rod.parent !== keloGroup) return;
+          if (typeof keloDoing === 'function') keloDoing(null);
+          await pastimeRodMove(rod, stand, [0, ROD_STAND.h, 0], ROD_STAND.lean);
+        };
+        if (stand) { state.moodTitle = 'Taking the rod out of its stand'; renderAllUI(); await pastimeWait(900); }   // (his hands on it before it moves)
+        await pastimeRodMove(rod, keloGroup, [0.45, 1.0, 0.35], 0.55);
         if (typeof keloDoing === 'function') keloDoing('fish', { rod });
         scene.add(props);
         const bobber = pastimeBobberMesh();
@@ -266,6 +304,7 @@ async function goFishing(originLabel = 'Gone Fishing') {
           }
 
           rodFlex += (targetFlex - rodFlex) * 0.18;
+          if (phase === 'done') targetFlex = 0;
           rod.userData.tipPivot.rotation.x = rodFlex;
           if (phase === 'landing') targetFlex = 0.35; // the fish's weight on the line as he lifts it in
           if (phase !== 'landing' && phase !== 'done') {
@@ -290,7 +329,7 @@ async function goFishing(originLabel = 'Gone Fishing') {
         state.moodTitle = 'Fishing at the lake';
         state.speechBubble = 'Cast... and now we wait. Fishing is mostly waiting.';
         renderAllUI();
-        await pastimeWait(Math.max(4800 + Math.random() * 3500, typeof jobMs === 'function' ? jobMs('pastime.fishing') : 0) * (0.7 + Math.random() * 0.25));   // js/jobtimes.js: mostly waiting, the bobber on the water
+        if (!(await keloStay(Math.max(4800 + Math.random() * 3500, typeof jobMs === 'function' ? jobMs('pastime.fishing') : 0) * (0.7 + Math.random() * 0.25)))) return false;   // js/jobtimes.js: mostly waiting, the bobber on the water
         const bite = Math.random() < 0.82;
         if (!bite) {
           state.speechBubble = 'Nothing is biting today. That\'s alright. The lake was nice to look at.';
@@ -299,6 +338,8 @@ async function goFishing(originLabel = 'Gone Fishing') {
           savePersistentBrainState();
           renderAllUI();
           await pastimeWait(2000);
+          props.visible = false;
+          await rodBack();
           return true;
         }
 
@@ -383,10 +424,16 @@ async function goFishing(originLabel = 'Gone Fishing') {
         savePersistentBrainState();
         renderAllUI();
         await pastimeWait(2500);
+        await rodBack();
         return true;
       } finally {
-        if (rod && rod.parent) rod.parent.remove(rod);
-        pastimeDisposeGroup(rod);
+        // (broken off: the rod is back in its stand all the same)
+        if (pastimeRodStand && rod === pastimeRodStand.userData.rod) {
+          if (rod.parent !== pastimeRodStand) pastimeRodStand.add(rod);
+          rod.position.set(0, ROD_STAND.h, 0);
+          rod.rotation.set(ROD_STAND.lean, 0, 0);
+          rod.userData.tipPivot.rotation.x = 0;
+        } else if (rod) { if (rod.parent) rod.parent.remove(rod); pastimeDisposeGroup(rod); }
         if (typeof keloDoing === 'function') keloDoing(null);
         if (fishReach && typeof clearKeloReach === 'function') clearKeloReach(fishReach);
         scene.remove(props);
@@ -490,7 +537,7 @@ async function cookAMeal(originLabel = 'Cooking') {
         state.moodTitle = `Cooking ${recipe.meal}`;
         state.speechBubble = `In goes the ${recipe.from.replace(/ from my garden$/, '').replace(/^the /, '')}. It smells amazing already.`;
         renderAllUI();
-        await pastimeWait(Math.max(9000, typeof jobMs === 'function' ? jobMs('home.cook.meal') : 0));   // js/jobtimes.js home.cook.meal
+        if (!(await keloStay(Math.max(9000, typeof jobMs === 'function' ? jobMs('home.cook.meal') : 0)))) return false;   // js/jobtimes.js home.cook.meal
         recipe.uses.forEach(x => { if (typeof x === 'function') x(); else x.growth = Math.max(5, x.growth - 40); });
         const taste = typeof tasteFood === 'function' ? tasteFood(recipe.meal) : { text: `The ${recipe.meal} tastes good.`, liked: 'likes' };
         if (state.knownNeeds && state.knownNeeds.food) state.fullness = Math.min(100, state.fullness + 35);
@@ -772,22 +819,22 @@ async function goSwimming(originLabel = 'Going for a Swim') {
         state.currentLocKey = 'custom';
         state.customPlaceName = 'the beach';
         state.microPose = 'normal';
-        state.targetPos = { x, z: 8.4 };
+        state.targetPos = { x, z: siteLakeZ(x, 8.4) };
         state.moodEmoji = '🏊';
         state.moodTitle = lesson ? 'Going for his first swimming lesson' : 'Going for a swim';
         state.speechBubble = lesson ? 'I read how to float: lie back, spread out, breathe slow. Let\'s try it where it\'s shallow.' : 'The water looks perfect today.';
         renderAllUI();
-        if (!(await walkThere({ x, z: 8.4 }, 'the beach'))) return false;
+        if (!(await walkThere({ x, z: siteLakeZ(x, 8.4) }, 'the beach'))) return false;
         state.isSwimming = true;
         if (lesson) {
           // The lesson: in the shallows, where his feet can still touch, practising floating
-          state.targetPos = { x, z: 10.6 };
-          if (!(await walkThere({ x, z: 10.6 }, 'the shallows'))) return false;
+          state.targetPos = { x, z: siteLakeZ(x, 10.6) };
+          if (!(await walkThere({ x, z: siteLakeZ(x, 10.6) }, 'the shallows'))) return false;
           state.isSwimLesson = true;
           state.moodTitle = 'Learning to float in the shallows';
           state.speechBubble = 'Lie back... spread my arms... kick slowly... I\'m floating! I\'m FLOATING!';
           renderAllUI();
-          await pastimeWait(Math.max(8000, typeof jobMs === 'function' ? jobMs('pastime.swim') : 0));   // js/jobtimes.js pastime.swim (a first lesson)
+          if (!(await keloStay(Math.max(8000, typeof jobMs === 'function' ? jobMs('pastime.swim') : 0)))) return false;   // js/jobtimes.js pastime.swim (a first lesson)
           state.isSwimLesson = false;
           state.unlockedFeatures.swimming.lessons = true;
           state.calmLevel = Math.min(100, state.calmLevel + 10);
@@ -799,7 +846,7 @@ async function goSwimming(originLabel = 'Going for a Swim') {
         state.moodTitle = 'Swimming in the lake';
         state.speechBubble = lesson ? 'Now for real: out into the deep part!' : 'Stroke, stroke, breathe...';
         renderAllUI();
-        for (const p of [{ x: x + 1, z: 13.2 }, { x: x + 5, z: 13.6 }, { x: x + 4, z: 8.4 }]) {
+        for (const p of [[x + 1, 13.2], [x + 5, 13.6], [x + 4, 8.4]].map(([px, pz]) => ({ x: px, z: siteLakeZ(px, pz) }))) {
           state.targetPos = p;
           await waitForArrival(40000);
         }
@@ -902,7 +949,7 @@ async function sitByCampfire(originLabel = 'By the Campfire') {
         state.moodTitle = 'Sitting by the campfire';
         state.speechBubble = pick(['The fire crackles like it\'s telling a story.', 'Warm on the front, cold on the back. That\'s campfires, I read.', 'The sparks go up and become stars. Or that\'s what it looks like.']);
         renderAllUI();
-        await pastimeWait(Math.max(12000, typeof jobMs === 'function' ? jobMs('pastime.campfire') : 0));   // js/jobtimes.js pastime.campfire
+        if (!(await keloStay(Math.max(12000, typeof jobMs === 'function' ? jobMs('pastime.campfire') : 0)))) return false;   // js/jobtimes.js pastime.campfire
         state.calmLevel = Math.min(100, state.calmLevel + 14);
         state.happiness = Math.min(100, state.happiness + 8);
         const company = [featureOn('friend') ? companionName() : null, featureOn('pet') ? petName() : null].filter(Boolean);
@@ -1016,7 +1063,7 @@ async function learnConstellation(originLabel = 'Naming the Stars') {
         state.moodTitle = `Found ${c.name}`;
         state.speechBubble = `There! That's ${c.name}, ${c.also}. ${c.fact}`;
         renderAllUI();
-        await pastimeWait(12000);
+        if (!(await keloStay(12000))) return false;
         if (!Array.isArray(state.unlockedFeatures.stars.known)) state.unlockedFeatures.stars.known = [];
         if (!state.unlockedFeatures.stars.known.includes(c.name)) state.unlockedFeatures.stars.known.push(c.name);
         state.wonderLevel = Math.min(100, state.wonderLevel + 12);

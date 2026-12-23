@@ -143,7 +143,9 @@ function keloFloorAt(x, z) {
       if (dock !== null && dock > y) y = dock;
       const hall = typeof hallFloorAt === 'function' ? hallFloorAt(x, z) : null;
       if (hall !== null && hall > y) y = hall;
-      return road !== null && road > y ? road : y;
+      // (the drawn ground stays under a road, js/roads.js; a hair of the bare ground between the road's own corners is not
+      // stood on, but a heap on the road, or the bridge over it, is)
+      return road !== null && road > y - 0.05 ? road : y;
     }
 // The floor inside the north yard's halls and the north building with its bay (js/workshopnorth.js wnShed: its top 0.12
 // over the pad), or null: on an ordinary walk he stood on the ground under it, 8 cm down in the floor (BUG-209)
@@ -192,6 +194,7 @@ function initDiorama3D() {
       controls.maxDistance = 160;
 
       clock = keloMakeClock();
+      if (typeof signsRestTick === 'function') { if (typeof perfEvery === 'function') perfEvery(1000, signsRestTick); else setInterval(signsRestTick, 1000); }   // (signs hang on what is there: js/signs.js)
 
       hemiLight = new THREE.HemisphereLight(AMBIANCE_PRESETS[0].hemiSky, AMBIANCE_PRESETS[0].hemiGround, 0.8);
       scene.add(hemiLight);
@@ -294,7 +297,7 @@ function initDiorama3D() {
             const pt = hits[0].point;
             const rx = Math.round(pt.x * 10) / 10;
             const rz = Math.round(pt.z * 10) / 10;
-            if (rz > 12) {
+            if (rz > siteShoreZ(rx) + 4.5) {
               splashOgopogo();
               return;
             }
@@ -369,6 +372,7 @@ function buildAlpineTerrainAndMountains3D() {
       const colors = [];
 
       for (let i = 0; i < pos.count; i++) pos.setY(i, getAnalyticalGroundHeight(pos.getX(i), pos.getZ(i)));
+      if (typeof roadsCutGround === 'function') roadsCutGround(pos.array, groundGeo.parameters.widthSegments + 1, groundGeo.parameters.heightSegments + 1);   // (the ground stays under the roads: js/roads.js)
       groundGeo.computeVertexNormals();
       const nrm = groundGeo.attributes.normal;
       const rockA = new THREE.Color(), rockB = new THREE.Color(0x5e5b55), snowC = new THREE.Color(0xeef1f5);
@@ -390,12 +394,14 @@ function buildAlpineTerrainAndMountains3D() {
           c.lerp(rockB, (1 - snowHoldsOn(nrm.getY(i) + 0.12)) * 0.45);
           if (vy > 8.5) c.lerp(snowC, snowHoldsOn(nrm.getY(i)) * Math.min(1, (vy - 8.5) / 0.6 + 0.4));
         }
-        else if (vz > 8.2) c.setHex(0xc8b48c); // Sandy beach
+        else if (vz > siteShoreZ(vx) + 0.7) c.setHex(0xc8b48c); // Sandy beach
         else c.setHex(0x5d7d33).lerp(new THREE.Color(0x46662a), Math.max(0, wobble)).lerp(new THREE.Color(0x87884a), dry * 0.55); // Meadow grass, drier in patches
         // Grass thins into bare ground and scree where the slope starts to climb
         if (vy > 1.6 && vy <= 2.6) c.lerp(new THREE.Color(0x76705f), (vy - 1.6) / 1.0 * 0.7);
+        const beach = vy < 1 ? siteNewBeach(vx, vz, -3.4, -1.0) : 0;   // (the new land's beach, js/siteterrain.js)
+        if (beach > 0) c.lerp(siteBeachSand, beach);
         // His roads and paths (js/roads.js) are worn into the ground
-        if (vy < 2.6 && vz < 8.2) keloRoadColour(c, vx, vz);
+        if (vy < 2.6 && vz < SITE.southShore.maxZ) keloRoadColour(c, vx, vz);
         colors.push(c.r, c.g, c.b);
       }
       groundGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
@@ -454,7 +460,7 @@ function buildAlpineTerrainAndMountains3D() {
       scene.add(sailboatGroup);
 
       ogopogoGroup = buildSeaDragon3D();
-      ogopogoGroup.position.set(6, -0.2, 16.5);
+      ogopogoGroup.position.set(6, -0.2, 27);   // (off the end of the ferry pier)
       scene.add(ogopogoGroup);
 
       // Soaring Alpine Bird Flock
@@ -609,6 +615,12 @@ function refreshTerrainAround(cx, cz, radius) {
           if (typeof mottleGround === 'function') mottleGround(c, vx, vz, 0.1);
           col.setXYZ(i, c.r, c.g, c.b);
         }
+      }
+      // (the roads there lie on the ground as it is now, and the drawn ground stays under them: js/roads.js)
+      if (typeof roadsCutGround === 'function') {
+        const box = { minX: cx - radius - 1.5, maxX: cx + radius + 1.5, minZ: cz - radius - 1.5, maxZ: cz + radius + 1.5 };
+        roadsGroundMoved(box);
+        roadsCutGround(pos.array, geo.parameters.widthSegments + 1, geo.parameters.heightSegments + 1, box);
       }
       pos.needsUpdate = true;
       col.needsUpdate = true;
@@ -825,6 +837,10 @@ const ISLAND_MIN_X = -64, ISLAND_MAX_X = 90, ISLAND_HALF_Z = 48;
 // the far lands are a coarse mesh (cells 6 to 60 units, fine only where the field's edges blend) under
 // everything else out to FAR_LANDS: the runway field, the hills either side of it and the coast.
 const NORTH_PATCH = { minX: -6, maxX: 124, minZ: -180, maxZ: -48, cell: 1.5 };
+// The new shore past the island's own fine ground, as fine as it needs to be for a beach (the valley's tiles are 3 to 24 units)
+// (its north and east edges on lines every level of the tiles has a row of corners on: no trench beside it)
+const SHORE_PATCH = { minX: 90, maxX: 144, minZ: -12, maxZ: 40, cell: 0.75 };
+function inGroundPatch(x, z, pad = 0) { return inRectXZ(NORTH_PATCH, x, z, pad) || inRectXZ(SHORE_PATCH, x, z, pad); }
 const FAR_LANDS = { minX: SITE.far.minX, maxX: SITE.far.maxX, minZ: SITE.far.minZ, maxZ: 22 };
 const OUTER_LANDS_HALF = 170;
 // How far the far lands sink where the outer lands, the north patch or the island cover them
@@ -870,10 +886,10 @@ let siteValleyTiles = [], siteValleyMaterial = null;
 function siteValleyMeshes() { return siteValleyTiles.flatMap(t => t.levels).filter(Boolean); }
 function siteValleyTileGeometry(...a) { const steps = siteValleyTileSteps(...a); let r; do r = steps.next(); while (!r.done); return r.value; }
 // (row by row: a near tile took 25 to 90 ms in one frame as he went by)
-function* siteValleyTileSteps(x0, x1, z0, z1, step, heightAt, coarseBorder = false) {
+function* siteValleyTileSteps(x0, x1, z0, z1, step, groundAt, coarseBorder = false) {
       // (coarseBorder: the edge follows the ground sampled every 24 units, straight between, so the medium
       // and far levels of neighbouring tiles meet exactly; the near level keeps its true edge, under skirts)
-      const B = 24, edgeH = (x, z) => {
+      const cell = coarseBorder ? 24 : Math.max(3, step), heightAt = (x, z) => groundAt(x, z, cell), B = 24, edgeH = (x, z) => {
         if (x === x0 || x === x1) { const a = Math.floor((z - z0) / B) * B + z0, b = Math.min(z1, a + B), t = b > a ? (z - a) / (b - a) : 0; return heightAt(x, a) + (heightAt(x, b) - heightAt(x, a)) * t; }
         const a = Math.floor((x - x0) / B) * B + x0, b = Math.min(x1, a + B), t = b > a ? (x - a) / (b - a) : 0; return heightAt(a, z) + (heightAt(b, z) - heightAt(a, z)) * t;
       };
@@ -895,6 +911,7 @@ function* siteValleyTileSteps(x0, x1, z0, z1, step, heightAt, coarseBorder = fal
         uv[i * 2] = x / 20; uv[i * 2 + 1] = z / 20;
         i++;
       } yield; }
+      if (typeof roadsCutSteps === 'function') yield* roadsCutSteps(pos, W, H);   // (under the roads, at this level's own cells: js/roads.js)
       // (deep enough to close any crack to a neighbour of another level: more on hilly edges)
       let eLo = Infinity, eHi = -Infinity;
       border.forEach(k => { const y = pos[k * 3 + 1]; if (y < eLo) eLo = y; if (y > eHi) eHi = y; });
@@ -952,7 +969,7 @@ function siteValleyLodTick() {
     }
 // Building the missing near levels: nearest first, a few milliseconds a frame
 const siteValleyQueue = new Set();
-let siteValleyBuild = null;
+let siteValleyBuild = null, lakeWaterMesh = null;
 function siteValleyBuildLevel(t, k, geo = null) {
       if (t.levels[k] || !siteValleyBuild) return null;
       const B = siteValleyBuild;
@@ -1005,15 +1022,17 @@ function siteValleyBuildTick() {
         if (done) { siteValleyJob = null; siteValleyLodTick(); }
       }
     }
+// The ground the valley's tiles are made of, `cell` the size of the tile's cells. Under the island and the patches it only
+// matters at the seam; deeper in, it drops well below so holes and the pit stay open. (A whole cell in from the edge: with a
+// corner 4 units in sunk by 8, a 12 or 24-unit cell drew a trench up to 6 units deep along the outside, a dark band from above)
+function siteTileGround(x, z, cell = 3) {
+      const y = getAnalyticalGroundHeight(x, z), onIsland = islandContains(x, z);
+      if (!onIsland && !inGroundPatch(x, z)) return y;
+      return y - ((onIsland ? islandContains(x, z, cell) : inGroundPatch(x, z, cell)) ? 8 : 0.4);
+    }
 function buildOuterLands3D() {
       const lvl = typeof graphicsLevel !== 'undefined' && graphicsLevel ? graphicsLevel : 'balanced';
       const fine = lvl === 'high' ? 3 : lvl === 'fast' ? 6 : 4, V = SITE.valley;   // (the island's own 0.6-unit mesh carries the town's fine detail)
-      const heightAt = (x, z) => {
-        const inside = islandContains(x, z) || inRectXZ(NORTH_PATCH, x, z);
-        // Under the island (and the north patch) it only matters at the seam; deeper in, it drops well below so holes and the pit stay open
-        const nearSeam = islandContains(x, z) ? !islandContains(x, z, 3) : !inRectXZ(NORTH_PATCH, x, z, 3);
-        return inside ? getAnalyticalGroundHeight(x, z) - (nearSeam ? 0.4 : 8) : getAnalyticalGroundHeight(x, z);
-      };
       const size = 0;   // (the old 340-unit square's size; the sea below still measures from it)
       // The same textured ground as the island (js/realism.js), so the seam doesn't show
       siteValleyMaterial = terrainGroundMesh && terrainGroundMesh.material.userData.keloTerrain ? terrainGroundMesh.material : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
@@ -1028,7 +1047,7 @@ function buildOuterLands3D() {
         const steps = [rough ? 6 : fine, 12, 24];
         siteValleyTiles.push({ x0, x1, z0, z1, steps, shown: -1, wantD: Infinity, levels: [null, null, null] });
       }
-      siteValleyBuild = { heightAt, group: outer };
+      siteValleyBuild = { heightAt: siteTileGround, group: outer };
       // Far and middle levels of every tile up front; near level only where the camera starts
       siteValleyTiles.forEach(t => {
         siteValleyBuildLevel(t, 2); siteValleyBuildLevel(t, 1);
@@ -1054,6 +1073,7 @@ function buildOuterLands3D() {
       sea.receiveShadow = true;
       sea.rotation.x = -Math.PI / 2;
       sea.position.set((FAR_LANDS.minX + FAR_LANDS.maxX) / 2, -0.18, 6 + (seaDepth + 120) / 2); // starts at the shoreline, so it never shows through the valley
+      sea.name = 'theLake'; lakeWaterMesh = sea;   // (js/weather.js applyIceLook: not drawn under thick ice)
       scene.add(sea);
 
       // Pine forests on the far hills
@@ -1116,16 +1136,18 @@ function outerLandColour(c, x, y, z) {
     }
 
 // A ground mesh over a grid of x and z lines (not necessarily even), heights and colours from fn
-function groundGridMesh(xs, zs, heightAt, colourAt, material) {
+// (sinkAt: how far a point is lowered out of sight; the light and the rock still see the ground as it really runs there)
+function groundGridMesh(xs, zs, heightAt, colourAt, material, sinkAt = null) {
       const n = xs.length * zs.length, pos = new Float32Array(n * 3), col = new Float32Array(n * 3), c = new THREE.Color();
       let i = 0;
       for (const z of zs) for (const x of xs) {
         const y = heightAt(x, z);
         pos[i * 3] = x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z;
-        colourAt(c, x, y, z);
+        colourAt(c, x, sinkAt ? y - sinkAt(x, z) : y, z);
         col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
         i++;
       }
+      if (typeof roadsCutGround === 'function') roadsCutGround(pos, xs.length, zs.length);   // (js/roads.js)
       const idx = [], W = xs.length;
       for (let r = 0; r < zs.length - 1; r++) for (let q = 0; q < W - 1; q++) {
         const a = r * W + q, b = a + W;
@@ -1140,6 +1162,7 @@ function groundGridMesh(xs, zs, heightAt, colourAt, material) {
       geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
       geo.setIndex(n > 65535 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1));
       geo.computeVertexNormals();
+      if (sinkAt) for (let k = 0; k < n; k++) pos[k * 3 + 1] -= sinkAt(pos[k * 3], pos[k * 3 + 2]);
       geo.computeBoundingSphere();
       const mesh = new THREE.Mesh(geo, material);
       mesh.receiveShadow = true;
@@ -1156,7 +1179,7 @@ function rangeSteps(a, b, step) {
 
 // The Workshop's pass over the range and its north yard: 1.5-unit cells (the island's own are 0.6),
 // so the cut slopes and the yard's edges look as they walk (getAnalyticalGroundHeight)
-let northPatchMesh = null;
+let northPatchMesh = null, shorePatchMesh = null;
 const northWorn = new THREE.Color(0x8a8070);
 function buildNorthPatch3D(material) {
       const P = NORTH_PATCH;
@@ -1177,6 +1200,11 @@ function buildNorthPatch3D(material) {
           return c;
         }, material);
       northPatchMesh.name = 'northPatch';
+      const Q = SHORE_PATCH;
+      shorePatchMesh = groundGridMesh(rangeSteps(Q.minX, Q.maxX, Q.cell), rangeSteps(Q.minZ, Q.maxZ, Q.cell), (x, z) => getAnalyticalGroundHeight(x, z), siteLandColour, material);
+      shorePatchMesh.name = 'northPatch shore';
+      siteGroundShadows(shorePatchMesh);
+      northPatchMesh.add(shorePatchMesh);   // (shown and hidden with it)
       siteGroundShadows(northPatchMesh);
       scene.add(northPatchMesh);
       // The paved roads over the pass and through the yard (js/roads.js)
@@ -1199,11 +1227,13 @@ function buildFarLands3D(material) {
       // field blends into the hills and along the coast)
       const xs = lines(F.minX, F.maxX, 60, 12, [[R.minX - b - 6, R.minX + 6], [R.maxX - 6, R.maxX + b + 6], [SITE.valley.minX - 200, SITE.valley.minX], [SITE.valley.maxX, SITE.valley.maxX + 200]]);
       const zs = lines(F.minZ, F.maxZ, 60, 12, [[R.minZ - b - 6, R.minZ + 6], [R.maxZ - b - 6, R.maxZ + 6], [SITE.valley.minZ - 200, SITE.valley.minZ], [-10, F.maxZ]]);
-      const under = (x, z) => siteInBox(SITE.valley, x, z, -3) || inRectXZ(NORTH_PATCH, x, z, 3) || islandContains(x, z);
+      const under = (x, z) => siteInBox(SITE.valley, x, z, -3) || inGroundPatch(x, z, 3) || islandContains(x, z);
       // (sunk well down where a finer mesh covers it: a 60-unit cell between a sunken point in the pass or
       // the yard and a high ridge point would otherwise slope up through the pass, the gap between the
       // north yard's buildings and the garage hall's floor; FAR_LANDS_SINK keeps every such slope under)
-      farLandsMesh = groundGridMesh(xs, zs, (x, z) => outerTerrainHeight(x, z) - (under(x, z) ? FAR_LANDS_SINK : 0), outerLandColour, material);
+      // (sunk after its slopes are known: the flat ground at the seam took the hidden drop beside it for a cliff, and rock was
+      // smeared over it in long stripes, by the LA tunnel for one, BUG-242)
+      farLandsMesh = groundGridMesh(xs, zs, outerTerrainHeight, outerLandColour, material, (x, z) => (under(x, z) ? FAR_LANDS_SINK : 0));
       farLandsMesh.name = 'farLands';
       siteGroundShadows(farLandsMesh);
       scene.add(farLandsMesh);
@@ -1359,24 +1389,6 @@ function buildValleyScenery3D() {
       }
     }
 
-// A flat sign with text drawn on a canvas, readable from the front
-function makeSignMesh(text, { bg = '#1e293b', fg = '#f8fafc', width = 2.4, height = 0.5 } = {}) {
-      const canvas = document.createElement('canvas');
-      canvas.width = 512;
-      canvas.height = Math.round(512 * (height / width));
-      const ctx = canvas.getContext('2d');
-      ctx.fillStyle = bg;
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.fillStyle = fg;
-      ctx.font = `bold ${Math.round(canvas.height * 0.58)}px Inter, Arial, sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(text, canvas.width / 2, canvas.height / 2 + 2, canvas.width - 24);
-      const texture = new THREE.CanvasTexture(canvas);
-      texture.anisotropy = 4;
-      return new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshBasicMaterial({ map: texture }));
-    }
-
 // --- Garden crops: each looks like what it is ---------------------------------
 function buildPeachTree3D() {
       const g = new THREE.Group();
@@ -1489,7 +1501,7 @@ function buildCafe3D() {
       const windowMat = K ? K.litGlass : new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 0.35 });
       const shopWindow = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.9, 0.06), windowMat);
       shopWindow.position.set(-0.7, 1.05, 1.42);
-      const sign = makeSignMesh('BEAN & BYTE CAFE', { bg: '#7c2d12', fg: '#fde68a', width: 2.8, height: 0.42 });
+      const sign = makeSignMesh('BEAN & BYTE CAFE', { scale: 2.4, bg: '#7c2d12', fg: '#fde68a', width: 2.8, height: 0.42 });
       sign.position.set(0, 2.2, 1.43);
       // Giant coffee cup on the roof so it reads from far away
       const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.32, 0.6, 16), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.28 }));
@@ -1542,6 +1554,7 @@ function buildCafe3D() {
       // The Blender model takes the static shell's place once it loads (js/buildingmodels.js)
       // (the roof's cup sign is in the model's roof; the patio table is the first patio set's stand-in below)
       if (typeof buildingModelAttachRoom === 'function') buildingModelAttachRoom('cafe', cafe, [sign, patio]);
+      cafeDoorHang(cafe);
       scene.add(cafe);
       // Solid walls (3.8 x 2.8 model units); he stands at the counter door out front. The patio sets are their footprints (below).
       addObstacle(obstacleBox(cx, cz, 1.95 * S, 1.45 * S, { placeR: 2.3 * S, building: 'cafe', door: { x: TOWN_LOCATIONS.cafe.x, z: TOWN_LOCATIONS.cafe.z } }));
@@ -1614,8 +1627,11 @@ function buildCafe3D() {
       const shoreZ = typeof SITE !== 'undefined' && SITE.lake ? SITE.lake.shoreZ : 7.5;
       const pebMat = new THREE.MeshStandardMaterial({ color: 0x78716c, roughness: 0.85 });
       const reedMat = new THREE.MeshStandardMaterial({ color: 0x4d7c0f, roughness: 0.9 });
+      reedMat.userData.solidPass = 'reeds bend aside';   // (js/solid.js)
       for (let rx = -34; rx <= 26; rx += 3.2) {
-        const rz = shoreZ + Math.sin(rx * 0.7) * 0.45, ry = getAnalyticalGroundHeight(rx, rz);
+        const rz = siteShoreZ(rx) + Math.sin(rx * 0.7) * 0.45;
+        if (shoreGroundEdge(rx + 0.2, rz) < 0.8 || Math.abs(rx - 24) < 3.6) continue;   // (none on the shore's gravel, nor where boats are launched)
+        const ry = getAnalyticalGroundHeight(rx, rz);
         const peb = new THREE.Mesh(new THREE.DodecahedronGeometry(0.22 + (Math.abs(rx) % 3) * 0.06, 0), pebMat);
         peb.scale.set(1.4, 0.45, 1.1); peb.position.set(rx, ry + 0.04, rz); peb.castShadow = false;
         streetProps.add(peb);
@@ -1663,7 +1679,7 @@ function buildNetNode3D() {
         const led = new THREE.Mesh(new THREE.BoxGeometry(0.05, 2.56, 0.06), cyanTrim);
         led.position.set(bx, 1.34, 1.71); led.userData.interiorPart = 'front'; net.add(led);
       });
-      const sign = makeSignMesh('NETNODE // CYBER', { bg: '#090d16', fg: '#22d3ee', width: 3.4, height: 0.42 });
+      const sign = makeSignMesh('NETNODE // CYBER', { scale: 2.4, bg: '#090d16', fg: '#22d3ee', width: 3.4, height: 0.42 });
       sign.position.set(0, 2.34, 1.62);
       // Cantilevered razor-thin tech canopy with cyan edge strip
       const canopy = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.09, 0.85), slatePanel);
@@ -1673,6 +1689,7 @@ function buildNetNode3D() {
       // Animated sliding glass entry door (right bay x = 1.3)
       const slideDoor = new THREE.Group();
       slideDoor.userData.interiorPart = 'front';
+      slideDoor.userData.solidDoor = true;
       const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(0.86, 1.76, 0.06), obsidian);
       const doorPane = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 1.6), new THREE.MeshStandardMaterial({ color: 0x67e8f9, emissive: 0x0891b2, emissiveIntensity: 0.25, transparent: true, opacity: 0.5 }));
       doorPane.position.z = 0.035;
@@ -1681,7 +1698,7 @@ function buildNetNode3D() {
       slideDoor.add(doorFrame, doorPane, doorHandle);
       slideDoor.position.set(1.3, 0.9, 1.57);
       let netDoorOpen = 0, netDoorLast = null;
-      doorFrame.onBeforeRender = () => {
+      const netDoorFrame = () => {
         const p = state.botPos || { x: 999, z: 999 };
         const near = Math.hypot(p.x - TOWN_LOCATIONS.cyber.x, p.z - TOWN_LOCATIONS.cyber.z) < 2.6 || (typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.site && indoorTrip.site.key === 'interior-cyber');
         const now = performance.now(), dt = netDoorLast === null ? 1 / 60 : Math.min(0.1, (now - netDoorLast) / 1000);
@@ -1689,6 +1706,7 @@ function buildNetNode3D() {
         netDoorOpen += ((near ? 1 : 0) - netDoorOpen) * (1 - Math.exp(-6 * dt));
         slideDoor.position.x = 1.3 - netDoorOpen * 0.78;
       };
+      keloEveryFrame(netDoorFrame);   // (also when it is out of the picture: shut, it stops him, js/solid.js)
       // Modern rooftop: frosted glass skylight atrium, scanning dish, and fiber-optic data mast
       const skyBox = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.28, 1.2), new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0891b2, emissiveIntensity: 0.35, transparent: true, opacity: 0.7 }));
       skyBox.position.set(-0.4, 2.66, 0.1);
@@ -1764,6 +1782,7 @@ function buildPostOffice3D() {
       const leafGlass = new THREE.MeshStandardMaterial({ color: 0xbae6fd, emissive: 0x0284c7, emissiveIntensity: 0.15, transparent: true, opacity: 0.55 });
       const makeSlideLeaf = (side) => {
         const lg = new THREE.Group();
+        lg.userData.solidDoor = true;
         const fr = new THREE.Mesh(new THREE.BoxGeometry(0.46, 1.62, 0.05), darkSteel);
         const gl = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 1.46), leafGlass);
         gl.position.z = 0.03;
@@ -1776,7 +1795,7 @@ function buildPostOffice3D() {
       };
       const poLeafL = makeSlideLeaf(-1), poLeafR = makeSlideLeaf(1);
       let poDoorOpen = 0, poDoorLast = null;
-      poLeafL.children[0].onBeforeRender = () => {
+      const poDoorFrame = () => {
         const p = state.botPos || { x: 999, z: 999 };
         const near = Math.hypot(p.x - TOWN_LOCATIONS.post_office.x, p.z - TOWN_LOCATIONS.post_office.z) < 2.6 || (typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.site && indoorTrip.site.key === 'interior-post_office');
         const now = performance.now(), dt = poDoorLast === null ? 1 / 60 : Math.min(0.1, (now - poDoorLast) / 1000);
@@ -1785,6 +1804,7 @@ function buildPostOffice3D() {
         poLeafL.position.x = -0.23 - poDoorOpen * 0.42;
         poLeafR.position.x = 0.23 + poDoorOpen * 0.42;
       };
+      keloEveryFrame(poDoorFrame);
       // Sleek cantilevered steel entry canopy + live gold mail-waiting LED bar
       const portico = new THREE.Group();
       portico.userData.interiorPart = 'front';
@@ -1809,7 +1829,7 @@ function buildPostOffice3D() {
         po.add(win);
         return win;
       });
-      const sign = makeSignMesh('POST OFFICE · HUB', { bg: '#0f172a', fg: '#f8fafc', width: 2.8, height: 0.42 });
+      const sign = makeSignMesh('POST OFFICE · HUB', { scale: 2.4, bg: '#0f172a', fg: '#f8fafc', width: 2.8, height: 0.42 });
       sign.position.set(0, 2.34, 1.66);
 
       // Sleek brushed-steel flagpole and modern red/blue parcel drop kiosks
@@ -2211,6 +2231,50 @@ function createPOILabelsDOM() {
       });
     }
 
+// The cafe's timber door hangs on its left side and swings in for him (it was one with the front, always shut, and he walked
+// through it). The leaf, its handle and the glass in it are taken out of the front's joined shapes and hung on a hinge.
+function cafeDoorHang(cafe) {
+      let hinge = null, open = 0, last = null;
+      const cut = (mesh, box, into) => {   // the triangles of a mesh that lie in the box, as a mesh of its own under the hinge
+        const g = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone(), pos = g.attributes.position, v = new THREE.Vector3(), leaf = [], rest = [];
+        mesh.updateMatrix();
+        for (let i = 0; i < pos.count; i += 3) {
+          let inside = true;
+          for (let j = 0; j < 3 && inside; j++) inside = box.containsPoint(v.fromBufferAttribute(pos, i + j).applyMatrix4(mesh.matrix));
+          (inside ? leaf : rest).push(i, i + 1, i + 2);
+        }
+        if (!leaf.length) return;
+        const h = g.clone(); h.setIndex(leaf); g.setIndex(rest);
+        const part = new THREE.Mesh(h, mesh.material);
+        part.position.copy(mesh.position).sub(into.position); part.quaternion.copy(mesh.quaternion); part.scale.copy(mesh.scale);
+        part.castShadow = mesh.castShadow; part.receiveShadow = mesh.receiveShadow; part.name = mesh.name + '_leaf';
+        into.add(part);
+        if (rest.length) mesh.geometry = g; else mesh.parent.remove(mesh);
+      };
+      const hang = () => {
+        let leaf = null;
+        cafe.traverse(o => { if (o.isMesh && o.name === 'front__fin_paintedwood') leaf = o; });
+        if (!leaf || !leaf.parent) return;
+        leaf.updateMatrix();
+        const front = leaf.parent, box = new THREE.Box3().setFromBufferAttribute(leaf.geometry.attributes.position).applyMatrix4(leaf.matrix);
+        hinge = new THREE.Group();
+        hinge.name = 'cafeDoor';
+        hinge.userData.solidDoor = true;
+        hinge.position.set(box.min.x, 0, (box.min.z + box.max.z) / 2);
+        front.add(hinge);
+        box.min.x -= 0.005; box.max.x += 0.005; box.min.y -= 0.01; box.max.y += 0.01; box.min.z -= 0.06; box.max.z += 0.16;
+        front.children.filter(o => o.isMesh && /paintedwood|litGlass|brass/.test(o.name)).forEach(o => cut(o, box, hinge));
+      };
+      keloEveryFrame(() => {
+        if (!hinge) { hang(); return; }
+        const p = state.botPos || { x: 999, z: 999 }, at = TOWN_LOCATIONS.cafe, trip = typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.site;
+        const near = Math.hypot(p.x - at.x, p.z - at.z) < 2.6 || Boolean(trip && trip.key === 'cafe'), now = performance.now(), dt = last === null ? 1 / 60 : Math.min(0.1, (now - last) / 1000);
+        last = now;
+        open += ((near ? 1 : 0) - open) * (1 - Math.exp(-6 * dt));
+        hinge.rotation.y = open * 1.5;
+      });
+    }
+
 // --- Walking around obstacles ----------------------------------------------------
 // worldObstacles holds two shapes:
 //   circles {x, z, r}                          trees, posts, small things
@@ -2308,7 +2372,7 @@ function obstacleClearAt(x, z, pad = 0) {
 // Is a round patch `radius` across this spot open, dry, gentle ground with nothing solid on it?
 // opts.offLimits also keeps it off buildings' grounds, the town, the yard and the pit (landscape.js).
 function openGroundAt(x, z, radius = 2, opts = {}) {
-      if (x < WORLD_MIN_X + 2 || x > WORLD_MAX_X - 2 || z < WORLD_MIN_Z + 2 || z > WORLD_MAX_Z + 2 || !islandContains(x, z, 2)) return false;
+      if (x < WORLD_MIN_X + 2 || x > WORLD_MAX_X - 2 || z < WORLD_MIN_Z + 2 || z > Math.max(WORLD_MAX_Z + 2, siteShoreZ(x)) || !islandContains(x, z, 2)) return false;
       const h = getAnalyticalGroundHeight;
       for (const k of [0, 0.5, 1]) {
         const n = k ? 10 : 1;
@@ -2396,7 +2460,7 @@ function boxEdgeSpot(o, target, from) {
 
 // He has arrived when he is next to the target, or as close as a solid object allows
 function arrivalRadius(target) {
-      let r = 0.16;
+      let r = Math.max(0.16, typeof solidArrival === 'function' ? solidArrival(target) : 0);
       // A target inside a building counts as reached once he stands at its door or edge (walkGoalFor),
       // and not before, whichever side of the building he happens to be on
       const goal = walkGoalFor(target);
@@ -2416,7 +2480,7 @@ function arrivalRadius(target) {
 const PATH_CELL = 0.75;
 // (the grid's cells stay where they were before the world grew north: its south-west corner is still
 // on the old -46 line's lattice, so every path in the valley is planned exactly as before)
-const PATH_MIN_X = WORLD_MIN_X - 2, PATH_MAX_X = WORLD_MAX_X + 2, PATH_MAX_Z = WORLD_MAX_Z + 4;
+const PATH_MIN_X = WORLD_MIN_X - 2, PATH_MAX_X = WORLD_MAX_X + 2, PATH_MAX_Z = Math.max(WORLD_MAX_Z + 4, SITE.southShore.maxZ + 3);
 const PATH_MIN_Z = -46 - 0.75 * Math.ceil((-46 - (WORLD_MIN_Z - 2)) / 0.75);
 const PATH_COLS = Math.ceil((PATH_MAX_X - PATH_MIN_X) / PATH_CELL);
 const PATH_ROWS = Math.ceil((PATH_MAX_Z - PATH_MIN_Z) / PATH_CELL);
@@ -2495,12 +2559,14 @@ function footNearGoal(x, z, to) { return Math.hypot(x - to.x, z - to.z) < FOOT_G
 function segmentInLake(ax, az, bx, bz, target) {
       if (az <= FOOT_LAKE_Z && bz <= FOOT_LAKE_Z) return false;
       const a = { x: ax, z: az }, b = { x: bx, z: bz };
-      const goal = target && Math.abs(target.x) < 900 ? target : b, lim = Math.min(footWetLimit(a, goal), footWetLimit(a, b));
-      if (lim === Infinity) return false;
+      // (two rules, each with its own end: the whole walk's, near its goal, and this leg's, near where the leg ends. The
+      // leg's limit with the goal's nearness refused every step along the ice's edge on a walk to somewhere far out on it)
+      const goal = target && Math.abs(target.x) < 900 ? target : b, lim = footWetLimit(a, goal), legLim = goal === b ? Infinity : footWetLimit(a, b);
+      if (lim === Infinity && legLim === Infinity) return false;
       const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.4);
       for (let i = 1; i < n; i++) {
-        const x = ax + (bx - ax) * i / n, z = az + (bz - az) * i / n;
-        if (footLakeDepth(x, z) >= lim && !footNearGoal(x, z, goal)) return true;
+        const x = ax + (bx - ax) * i / n, z = az + (bz - az) * i / n, d = footLakeDepth(x, z);
+        if ((d >= lim && !footNearGoal(x, z, goal)) || (d >= legLim && !footNearGoal(x, z, lim === Infinity ? b : goal))) return true;
       }
       return false;
     }
@@ -2700,11 +2766,19 @@ let pathRoadMask = null;
 function pathRoadCells() {
       if (pathRoadMask) return pathRoadMask;
       pathRoadMask = new Uint8Array(PATH_COLS * PATH_ROWS);
+      // (piece by piece of each road, only the cells round that piece: every cell against every piece took 60 to 100 ms, in the
+      // frame of his first walk)
       KELO_ROAD_BOXES.forEach(b => {
-        const c0 = Math.max(0, Math.floor((b.minX - PATH_MIN_X) / PATH_CELL)), c1 = Math.min(PATH_COLS - 1, Math.floor((b.maxX - PATH_MIN_X) / PATH_CELL));
-        const r0 = Math.max(0, Math.floor((b.minZ - PATH_MIN_Z) / PATH_CELL)), r1 = Math.min(PATH_ROWS - 1, Math.floor((b.maxZ - PATH_MIN_Z) / PATH_CELL));
-        for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
-          if (roadCentreDistance(b.r, PATH_MIN_X + (c + 0.5) * PATH_CELL, PATH_MIN_Z + (r + 0.5) * PATH_CELL) < b.r.w / 2) pathRoadMask[r * PATH_COLS + c] = 1;
+        const w = b.r.w / 2, P = b.r.pts;
+        if (b.r.area) { for (let r = Math.max(0, Math.floor((b.minZ - PATH_MIN_Z) / PATH_CELL)); r < PATH_ROWS && PATH_MIN_Z + r * PATH_CELL < b.maxZ; r++) for (let c = Math.max(0, Math.floor((b.minX - PATH_MIN_X) / PATH_CELL)); c < PATH_COLS && PATH_MIN_X + c * PATH_CELL < b.maxX; c++) if (roadCentreDistance(b.r, PATH_MIN_X + (c + 0.5) * PATH_CELL, PATH_MIN_Z + (r + 0.5) * PATH_CELL) < w) pathRoadMask[r * PATH_COLS + c] = 1; return; }
+        for (let i = 1; i < P.length; i++) {
+          const [ax, az] = P[i - 1], [bx, bz] = P[i], dx = bx - ax, dz = bz - az, len2 = dx * dx + dz * dz || 1;
+          const c0 = Math.max(0, Math.floor((Math.max(b.minX, Math.min(ax, bx) - w) - PATH_MIN_X) / PATH_CELL)), c1 = Math.min(PATH_COLS - 1, Math.floor((Math.min(b.maxX, Math.max(ax, bx) + w) - PATH_MIN_X) / PATH_CELL));
+          const r0 = Math.max(0, Math.floor((Math.max(b.minZ, Math.min(az, bz) - w) - PATH_MIN_Z) / PATH_CELL)), r1 = Math.min(PATH_ROWS - 1, Math.floor((Math.min(b.maxZ, Math.max(az, bz) + w) - PATH_MIN_Z) / PATH_CELL));
+          for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+            const x = PATH_MIN_X + (c + 0.5) * PATH_CELL, z = PATH_MIN_Z + (r + 0.5) * PATH_CELL, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / len2));
+            if (Math.hypot(x - (ax + dx * t), z - (az + dz * t)) < w) pathRoadMask[r * PATH_COLS + c] = 1;
+          }
         }
       });
       return pathRoadMask;
@@ -3217,11 +3291,14 @@ function nextPathDirection(px, pz, target, dt = 0) {
     }
 
 // Hard guarantee: never end a step inside something solid
-function pushOutOfObstacles(pos, target) {
+function pushOutOfObstacles(pos, target, among = worldObstacles) {
       // (edging out of a pocket, sideways: walkSqueezeTo)
       const room = walkSqueezeTo && Math.hypot(walkSqueezeTo.x - pos.x, walkSqueezeTo.z - pos.z) < SQUEEZE_REACH ? SQUEEZE_RADIUS : KELO_RADIUS;
       for (let pass = 0; pass < 2; pass++) {
-        for (const o of worldObstacles) {
+        for (const o of among) {
+          // (the small circles drawn things leave in the list are for his planner: his body is kept off the things themselves by the
+          // last check, js/solid.js. Standing among them, in an old save, they pushed him back from every side and he never got out)
+          if (o.drawn) continue;
           if (obstacleHoldsTarget(o, target)) {
             // Still keep him out of the thing itself
             const minD = o.r * 0.75;
@@ -3362,6 +3439,21 @@ function keloSimSnap() {
       s.has = true;
     }
 
+// A step that would come onto ice he does not trust, on a walk to somewhere ashore: along the shore instead, where it is
+// shallowest. (His way kept to the shore, but a step a hair over the edge ended the whole walk, 48 u short of the Workshop.)
+// null: his goal is out there itself, or he has gone along like this for a long while and gets no farther: he stops at the edge
+const iceShore = { x: NaN, z: NaN, n: 0 };
+function iceShoreStep(p, sx, sz, step, goal) {
+      if (typeof waterDepthAt !== 'function' || waterDepthAt(goal) >= 0.06) return null;
+      if (iceShore.x !== goal.x || iceShore.z !== goal.z) Object.assign(iceShore, { x: goal.x, z: goal.z, n: 0 });
+      if (++iceShore.n > 600) return null;
+      let best = null, least = 0.12;
+      for (const a of [0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.57, -1.57]) {
+        const c = Math.cos(a), s = Math.sin(a), q = { x: p.x + (sx * c - sz * s) * step, z: p.z + (sx * s + sz * c) * step }, d = waterDepthAt(q);
+        if (d < least - 1e-6) { least = d; best = q; }
+      }
+      return best;
+    }
 // One step of his walking (or driving): the A* path, steering, braking, sliding along obstacles
 function keloWalkStep(h, st) {
       const trip = typeof indoorTrip !== 'undefined' ? indoorTrip : null;
@@ -3390,7 +3482,9 @@ function keloWalkStep(h, st) {
       if (typeof iceStepBlocked === 'function' && iceStepBlocked(state.botPos)) {
         state.botPos.x -= sx * step;
         state.botPos.z -= sz * step;
-        state.targetPos = { x: state.botPos.x, z: state.botPos.z };
+        const on = iceShoreStep(state.botPos, sx, sz, step, state.targetPos);
+        if (on) { state.botPos.x = on.x; state.botPos.z = on.z; }
+        else state.targetPos = { x: state.botPos.x, z: state.botPos.z };
       }
       // Exhausted legs give way now and then (js/needs.js); he stops while he picks himself up
       if (typeof maybeStumble === 'function' && maybeStumble(st)) {
@@ -3684,7 +3778,7 @@ function animateDiorama() {
           weldingSparks.visible = false;
           if (miningDebrisParticles) miningDebrisParticles.visible = false;
           forgeArcLight.intensity = 0;
-        } else if (state.currentLocKey === 'shoreline' && Math.hypot(state.botPos.x - 4.2, state.botPos.z - 10.2) < 2.2) {
+        } else if (state.currentLocKey === 'shoreline' && Math.hypot(state.botPos.x - 4.2, state.botPos.z - TOWN_LOCATIONS.shoreline.z) < 2.2) {
           // Sitting on the flat shoreline stones, knees up, leaning back on his hands: he lowers himself
           // down and gets back up with the clip (js/kelo-clips.js), so his root stays on the ground
           keloGroup.position.set(state.botPos.x, groundY, state.botPos.z);
@@ -3693,11 +3787,11 @@ function animateDiorama() {
           weldingSparks.visible = false;
           if (miningDebrisParticles) miningDebrisParticles.visible = false;
           forgeArcLight.intensity = 0;
-        } else if (state.currentLocKey === 'meadow' || state.microPose === 'crouch_inspect') {
+        } else if (state.currentLocKey === 'meadow' || state.microPose === 'crouch_inspect' || state.microPose === 'strap_low') {
           // Crouched down looking closely at something, head tilting, a hand reaching to touch it (js/kelo-clips.js)
           keloGroup.position.set(state.botPos.x, groundY, state.botPos.z);
           keloGroup.rotation.set(0, state.botRotY, 0);
-          keloAction('inspect');
+          keloAction(state.microPose === 'strap_low' ? 'strap' : 'inspect');
           weldingSparks.visible = false;
           if (miningDebrisParticles) miningDebrisParticles.visible = false;
           forgeArcLight.intensity = 0;
@@ -3736,6 +3830,8 @@ function animateDiorama() {
         }
       }
 
+      // The last check on where he is this frame, whoever moved him: never in something solid (js/solid.js)
+      if (typeof solidFrame === 'function') solidFrame();
       if (typeof updateCarriedObject === 'function') updateCarriedObject(t);
       if (typeof updateHobbyProps === 'function') updateHobbyProps(t);
       // Setting up and welding at the studio, or working at the bench (js/welding.js, js/workbench.js)

@@ -151,17 +151,19 @@ function routeInside(site, a, b) {
 // straight through what is in the way)
 function routeInsideOrNull(site, a, b) {
       const k = siteScale(site) || 1;
-      for (const room of site.bodyRoom || INDOOR_BODY_ROOM.map(r => r / k)) {
-        const route = routeInsideWith(site, a, b, room);
+      for (const bare of [false, true]) for (const room of site.bodyRoom || INDOOR_BODY_ROOM.map(r => r / k)) {
+        const route = routeInsideWith(site, a, b, room, false, bare);
         if (route) return route;
       }
       return null;
     }
+// (bare: only round the circles the building gives itself, when what else is drawn there, js/solid.js, leaves no way by its
+// squares: between a bench and a chair he turns sideways. The last check still keeps him out of all of it)
 
 // The search itself, in steps: it may be left after any spot it has settled (a first search over the Workshop's spots takes
 // 50-76 ms). routeInsideWith runs it in one go; with `steps` it hands the search over instead, for routeInsideOverFrames.
-function routeInsideWith(site, a, b, room, steps = false) {
-      const search = routeInsideSteps(site, a, b, room);
+function routeInsideWith(site, a, b, room, steps = false, bare = false) {
+      const search = routeInsideSteps(site, a, b, room, bare);
       if (steps) return search;
       let r;
       do r = search.next(); while (!r.done);
@@ -175,10 +177,10 @@ async function routeInsideOverFrames(search) {
         if (performance.now() - t0 >= INDOOR_ROUTE_MS) { await tripPause(16); t0 = performance.now(); }
       }
     }
-function* routeInsideSteps(site, a, b, room) {
+function* routeInsideSteps(site, a, b, room, bare = false) {
       // (a spot he starts from or walks to inside the extra room only trims that circle back to it,
       // so the walk up to a machine still goes round the machine, not through it)
-      const all = site.obstacles(), trimmed = new Uint8Array(all.length);
+      const own = site.obstacles(), all = !bare && typeof solidExtras === 'function' ? own.concat(solidExtras(site, own)) : own, trimmed = new Uint8Array(all.length);
       const circles = all.map((c, i) => {
         const near = Math.min(Math.hypot(a.x - c.x, a.z - c.z), Math.hypot(b.x - c.x, b.z - c.z));
         const r = near > c.r ? Math.min(c.r + room, near - 0.02) : 0;
@@ -308,8 +310,8 @@ function updateIndoorTrip(t) {
         || (trip.path && typeof wsDoorWalkBlocked === 'function' && wsDoorWalkBlocked(trip, trip.speed * dt));
       if (trip.path && !hold) {
         let move = indoorPace(trip, dt, t);
-        // A hidden tab can stall the frames: never leave a walk hanging for long
-        if (Date.now() - trip.walkStarted > (trip.walkMaxMs || 90000)) move = Infinity;
+        // A hidden tab can stall the frames: never leave a walk hanging for long (seen, he walks every step of it)
+        if (typeof document !== 'undefined' && document.hidden && Date.now() - trip.walkStarted > (trip.walkMaxMs || 90000)) move = Infinity;
         while (move > 0 && trip.path.length) {
           const p = trip.path[0];
           const dx = p.x - pos.x, dz = p.z - pos.z, h = Math.hypot(dx, dz);
@@ -326,7 +328,7 @@ function updateIndoorTrip(t) {
         if (!trip.path.length) {
           trip.path = null;
           const done = trip.resolve;
-          trip.resolve = null;
+          trip.resolve = trip.reject = null;
           if (done) done();
         }
       }
@@ -354,8 +356,9 @@ function updateIndoorTrip(t) {
     }
 
 function tripWalk(points, speed = INDOOR_WALK_SPEED) {
-      return new Promise(resolve => {
+      return new Promise((resolve, reject) => {
         if (!points.length) return resolve();
+        indoorTrip.seated = false;
         indoorTrip.pose = null;
         indoorTrip.crouchTarget = 0;
         indoorTrip.speed = speed;
@@ -365,6 +368,7 @@ function tripWalk(points, speed = INDOOR_WALK_SPEED) {
         indoorTrip.walkMaxMs = Math.max(90000, (dist / Math.max(0.5, speed || INDOOR_WALK_SPEED)) * 3000 + 60000);
         indoorTrip.path = points.map(p => ({ ...p }));
         indoorTrip.resolve = resolve;
+        indoorTrip.reject = reject;   // (something solid in the way and no way round it: js/solid.js solidTripWatch)
       });
     }
 
@@ -960,7 +964,13 @@ function tripCamArm(W, dt) {
 // Where he is saved while on a trip into the Storehouse or the Museum: at its door (the trip itself
 // isn't saved), so a reload never finds him sunk into a floor or down a basement
 function indoorTripSaveSpot() {
-      return indoorTrip.active && indoorTrip.door ? { x: indoorTrip.door.x, z: indoorTrip.door.z } : null;
+      const T = indoorTrip, S = T.active && !state.riding ? T.site : null;
+      if (T.active && T.door) return { x: T.door.x, z: T.door.z };
+      // (the Workshop, the north building and the garage hall: saved on a floor of theirs he stood in the walls after a
+      // reload, and his next walk outdoors put him out through them, 3 m in one frame)
+      if (!S || !S.outside || !S.group) return null;
+      const at = siteToWorld(S, S.outside.x, S.outside.z, 0);
+      return { x: at.x, z: at.z };
     }
 
 // --- Moving a thing between his hands and its place ------------------------------------------
@@ -1433,6 +1443,7 @@ async function runIndoorTrip(siteKey, jobs) {
       state.targetPos = { x: outside.x, z: outside.z };
       const far = Math.hypot(state.botPos.x - outside.x, state.botPos.z - outside.z);
       await waitForArrival(Math.min(150000, 15000 + far * 1500));
+      if (Math.hypot(state.botPos.x - outside.x, state.botPos.z - outside.z) <= 1.6 && typeof snowGearOffFirst === 'function') await snowGearOffFirst();
       if (Math.hypot(state.botPos.x - outside.x, state.botPos.z - outside.z) > 1.6 || state.riding) {
         // He never made it to the door, so he doesn't go in (and nothing happens underground)
         finishSkippedJobs(jobs);
@@ -1516,6 +1527,10 @@ async function runIndoorTrip(siteKey, jobs) {
         const back = routeInside(site, cur, hub).map(p => atFloor(p, 0));
         await tripWalk([...back, ...site.walkIn.slice().reverse().map(p => siteToWorld(site, p.x, p.z, p.y)), outside]);
         return true;
+      } catch (e) {   // (something solid in the way and no way round: js/solid.js. He walks out below, and what he did not do is said so)
+        if (!e || !e.solid) throw e;
+        console.warn('indoor trip', e.message);
+        return false;
       } finally {
         // (cut short part way on the ground floor: he still walks out by the door, never put outside at once)
         if (indoorTrip.active && indoorTrip.pos && level === 0 && Math.hypot(indoorTrip.pos.x - outside.x, indoorTrip.pos.z - outside.z) > 0.3) {

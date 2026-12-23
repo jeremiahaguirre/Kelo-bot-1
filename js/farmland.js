@@ -566,7 +566,7 @@ function farmGroundColour(c, x, y, z) {
     }
 function farmSinkOldGround() {
       const C = farmCoverage(), m = 4;
-      const meshes = [typeof farLandsMesh !== 'undefined' ? farLandsMesh : null, typeof northPatchMesh !== 'undefined' ? northPatchMesh : null, ...(typeof siteValleyMeshes === 'function' ? siteValleyMeshes() : [scene.getObjectByName('outerLands')])].filter(m => m && m.geometry);
+      const meshes = [typeof farLandsMesh !== 'undefined' ? farLandsMesh : null, typeof northPatchMesh !== 'undefined' ? northPatchMesh : null, typeof shorePatchMesh !== 'undefined' ? shorePatchMesh : null, ...(typeof siteValleyMeshes === 'function' ? siteValleyMeshes() : [scene.getObjectByName('outerLands')])].filter(m => m && m.geometry);
       meshes.forEach(mesh => {
         if (farmSunk.has(mesh)) return;
         const pos = mesh.geometry.attributes.position;
@@ -620,6 +620,10 @@ function farmRefreshGround() {
         pos.setY(i, y);
         farmGroundColour(c, x, y, z);
         col.setXYZ(i, c.r, c.g, c.b);
+      }
+      if (typeof roadsCutGround === 'function') {   // (the roads over it lie on the ground as it is now, the drawn ground under them: js/roads.js)
+        const C = farmCoverage(); let W = 1; while (W < pos.count && pos.getZ(W) === pos.getZ(0)) W++;
+        roadsGroundMoved(C); roadsCutGround(pos.array, W, pos.count / W);
       }
       pos.needsUpdate = true; col.needsUpdate = true;
       g.computeVertexNormals(); g.computeBoundingSphere();

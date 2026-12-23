@@ -483,7 +483,10 @@
       new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.75 })
     );
     porchWreath.position.set(hx + 0.05, 2.25, hz + 3.05);
+    porchWreath.userData.solidDoor = true;   // (part of the door: js/solid.js)
     scene.add(porchWreath);
+    // (it hangs on the left leaf and slides away with it; in the middle of the doorway it stayed in the air when the door opened)
+    if (typeof keloEveryFrame === 'function') keloEveryFrame(() => { if (porchWreath && HOUSE.doorLeaf) porchWreath.position.x = HOUSE.x + HOUSE.doorLeaf.position.x; });
 
     annivBanner = new THREE.Mesh(
       new THREE.BoxGeometry(2.6, 0.32, 0.06),

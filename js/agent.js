@@ -151,7 +151,7 @@ const TOWN_LOCATIONS = {
     "building": "Driftwood Lake Edge",
     "icon": "🌊",
     "x": 4.2,
-    "z": 10.2,
+    "z": 15.1,
     "showPin": true,
     "pinColor": "from-sky-500/90 to-blue-600/90",
     "groundY": -0.23773104548453716
@@ -389,6 +389,7 @@ const state = {
   "rainShelters": 0,
   "plantCare": { "can": 0, "waterings": 0, "feedings": 0, "refills": 0, "firstWiltAt": null },
   "chores": { "tools": {}, "lawn": {}, "last": {}, "counts": {}, "battery": "charger" },   // js/chores.js
+  "snowGear": null,   // where his snowshoes and skis are: js/snowgear.js
   "knowsIceRule": false,
   "knowsIceSafe": false,
   "iceTestedWinter": null,
@@ -440,6 +441,7 @@ const state = {
   "poCrate": null,           // js/cratepad.js: the crate waiting on the Post Office pad
   "pushTools": {},           // js/pushtools.js: where the wheelbarrow, compactor and roller stand
   "heavyGoods": [],          // js/heavygoods.js: where the hydrant, the barrels and the net wrap stand
+  "trolleyTote": null,       // js/loadingbays.js: the supply tote off its shelf, { names, held, down }
   "trolleyAt": {},           // js/loadingbays.js: a trolley left away from its bay, by bay id
   "machineParkV": null,      // js/machinepark.js: old heavy machines were moved to their new bays (once)
   "la": { "v": 1, "trips": 0, "bag": [], "bought": [], "roles": [], "lastTripAt": 0, "fares": 0, "resume": null },
@@ -2032,6 +2034,52 @@ async function workAtPoint(spot, minutes, present = atJobSpot) {
         return true;
       } finally { handWorkActive--; }
     }
+// A long wait in one place (the bobber on the water, a pot on the stove): true once it is over. False as soon as he is no longer
+// at it: he has left the spot, or none of the busy flags is his any more. Then the activity ends there and then, with no
+// catch, card or booking later from somewhere else.
+async function keloStay(ms, reach = 2) {
+      const at = { x: state.botPos.x, z: state.botPos.z };
+      const here = () => Math.hypot(state.botPos.x - at.x, state.botPos.z - at.z) < reach && Boolean(state.isBusy || state.isPracticing || state.isBuilding);
+      for (let left = ms; left > 0;) {
+        const step = Math.min(1000, left), t = Date.now();
+        await new Promise(r => setTimeout(r, step));
+        if (!here()) return false;
+        left -= Math.max(step, Date.now() - t);   // (a hidden tab's timers come late)
+      }
+      return true;
+    }
+
+// --- What is really running (BUG-252) ---------------------------------------------------------------
+// Every activity that sets a busy flag is on a list (js/holds.js) and is held from its start until its promise ends. The busy
+// watchdog below takes a flag for stale only when nothing holds it. One that hangs for good is let go too, once nothing
+// about him (his place, the card, what he says) has changed for KELO_HOLD_QUIET_MS.
+const KELO_HOLD_QUIET_MS = 15 * 60000;
+const keloHolds = new Set();
+let keloHoldSign = '', keloHoldSignAt = 0;
+function keloHoldLife() {
+      const s = [Math.round(state.botPos.x * 2), Math.round(state.botPos.z * 2), state.moodTitle, state.speechBubble].join('|');
+      if (s !== keloHoldSign) { keloHoldSign = s; keloHoldSignAt = Date.now(); }
+      return Date.now() - keloHoldSignAt;
+    }
+function keloHeld() {
+      if (!keloHolds.size) return false;
+      if (keloHoldLife() < KELO_HOLD_QUIET_MS) return true;
+      console.warn('hung for good:', [...keloHolds].map(h => h.name).join(', '));
+      keloHolds.clear();
+      return false;
+    }
+function keloHeldRun(name, fn) {
+      return function (...a) {
+        const h = { name };
+        keloHolds.add(h);
+        keloHoldSignAt = Date.now();
+        const end = () => { keloHolds.delete(h); };
+        let p;
+        try { p = fn.apply(this, a); } catch (e) { end(); throw e; }
+        if (p && typeof p.then === 'function') p.then(end, end); else end();
+        return p;
+      };
+    }
 
 // A saved batch keeps completed intervals by phase. Time spent away from
 // the job never advances it. A new batch starts with a fresh record.
@@ -2074,7 +2122,7 @@ function scheduleNextOrganicImpulse() {
           const onLATrip = typeof laTrip !== 'undefined' && (laTrip.busy || laTrip.inLA);
           // (a job that is really running keeps its flags however long it takes: a weld at the rig, a
           // Workshop machine job, or a walk through a building; only flags nothing is holding are stale)
-          const realJob = handWorkActive > 0 || (typeof farmBusy !== 'undefined' && farmBusy)
+          const realJob = keloHeld() || handWorkActive > 0 || (typeof farmBusy !== 'undefined' && farmBusy)
             || (typeof paintSessionRunning !== 'undefined' && paintSessionRunning)
             || (typeof vorderTripRunning !== 'undefined' && vorderTripRunning)
             || (typeof firewoodWorkers !== 'undefined' && firewoodWorkers.size)

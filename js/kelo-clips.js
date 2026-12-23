@@ -572,6 +572,16 @@ const KELO_CLIP_DEFS = {
     [0.55, keloClipSquat(0.42, { bodyX: 0.42, headX: 0.3, lArmX: -0.5, rArmX: -0.5, lElbowX: -0.25, rElbowX: -0.25, lGrip: 1, rGrip: 1 }), 'o'],
     [1.1, keloClipSquat(0.22, { bodyX: 0.2, headX: -0.1, lGrip: 1, rGrip: 1 }), 's'],   // the effort of lifting it
     [1.45, { bodyX: -0.12, headX: -0.05, bodyLift: 0.02 }, 's'], [1.75, {}, 'b']] },
+  // Down at his snowshoes' bindings, on his haunches, both hands to the ground (js/snowgear.js)
+  strapDown: { k: [
+    [0, {}],
+    [0.5, keloClipSquat(0.68, { bodyX: 0.92, headX: 0.1, lGrip: 0.3, rGrip: 0.3 }), 's']] },
+  strapDo: { k: [
+    [0, keloClipSquat(0.68, { bodyX: 0.92, headX: 0.1, lGrip: 0.6, rGrip: 0.6 })],
+    [0.4, { lGrip: 0.9, rGrip: 0.4, headY: 0.08 }, 's'], [0.8, { lGrip: 0.4, rGrip: 0.9 }, 's'], [1.2, {}, 's']], base: 'first' },
+  strapUp: { k: [
+    [0, keloClipSquat(0.68, { bodyX: 0.92, headX: 0.1, lGrip: 0.6, rGrip: 0.6 })],
+    [0.6, { bodyX: 0.02, headX: 0.1 }, 's'], [0.8, {}, 'b']] },
   // A long tool off the ground, or laid down flat on it: right down on his haunches, both hands to the grass
   pickLow: { k: [
     [0, {}],
@@ -666,6 +676,7 @@ const KELO_ACTS = {
   greet: { loop: ['wave'] },
   think: { loop: ['think'] },
   celebrate: { loop: ['celebrate'] },
+  strap: { in: 'strapDown', loop: ['strapDo'], out: 'strapUp', hold: 1 },   // (down at his bindings, his hands on them: js/snowgear.js)
   inspect: { in: 'crouchDown', loop: ['inspectLook', 'inspectTouch'], out: 'crouchUp', hold: 1 },
   water: { loop: ['waterPour'], bi: 0.5 },
   paint: { loop: ['paintDab', 'paintStroke', 'paintStroke', 'paintMix', 'paintLook'], hand: 'r' },

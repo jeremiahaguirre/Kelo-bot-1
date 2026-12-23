@@ -12,7 +12,10 @@ const bedGrids = new Map(); // fill id -> sampled lake bed around it (sampled on
 const fillLevelCache = new Map();          // fill id + volume -> the height its top has reached
 
 function activeLandFill() {
-      return state.landFills.find(f => !f.done) || null;
+      const f = state.landFills.find(f => !f.done) || null;
+      // (one begun where the new shore lies now, 2026-12-22: its dirt goes on in front of the beach there)
+      if (f && f.z < siteShoreZ(f.x) + 1) { f.z = Math.round(siteLakeZ(f.x, 10.6) * 10) / 10; f.needed = 0; bedGrids.delete(f.id); }
+      return f;
     }
 
 // Where the dump truck stands to tip into a fill: on the shore, 3.2 u short of the patch's near edge
@@ -111,7 +114,7 @@ function startLandFill(x = null, why = '') {
       // and off the town's shore, which no truck may drive to: the reachable column nearest to it
       if (landFillTipInTown({ x: fx, z: 10.6, r: FILL_RADIUS })) fx = LAND_FILL_COLUMNS.reduce((a, b) => Math.abs(b - fx) < Math.abs(a - fx) ? b : a);
       const sameColumn = state.landFills.filter(f => f.done && Math.abs(f.x - fx) < 1);
-      const fz = sameColumn.length ? Math.max(...sameColumn.map(f => f.z)) + FILL_RADIUS * 1.6 : 10.6;
+      const fz = Math.max(siteLakeZ(fx, 10.6), ...sameColumn.map(f => f.z + FILL_RADIUS * 1.6));
       const f = { id: 'fill-' + Date.now().toString(36), x: fx, z: Math.round(fz * 10) / 10, r: FILL_RADIUS, volume: 0, done: false, startedAt: Date.now(), why: String(why).slice(0, 160) };
       state.landFills.push(f);
       totalVolumeNeeded(f);

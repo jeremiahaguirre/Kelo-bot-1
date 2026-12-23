@@ -815,7 +815,8 @@ function makerCycleLink(rec) {
       }
       return null;
     }
-function makerCycles() { return state.workshop && Array.isArray(state.workshop.cycles) ? state.workshop.cycles : []; }
+// (and the job a reload cut off before its long step, js/machines.js w.going)
+function makerCycles() { const w = state.workshop; return w && Array.isArray(w.cycles) ? (w.going ? [w.going, ...w.cycles] : w.cycles) : []; }
 function makerOrderCycle(o) { return makerCycles().find(c => { const link = makerCycleLink(c); return Boolean(link && link.order === o); }) || null; }
 function makerLineCycle(p, l) { return makerCycles().find(c => c.job && c.job.line && c.job.line.project === p.id && c.job.line.id === l.id) || null; }
 
@@ -829,6 +830,17 @@ if (typeof wsCollectCycle === 'function') {
     let r = false;
     try { r = await baseCollectCycle(rec); } finally { makerJob = null; }
     // (he couldn't get to it, or it isn't done: the cycle is still there and he comes back)
+    if (link.order && !(r === false && makerCycles().includes(rec))) makerOrderAfterRun(link.order, r);
+    return r;
+  };
+  const baseGoOn = wsGoOn;
+  wsGoOn = async function (rec) {
+    const link = makerCycleLink(rec);
+    if (!link) return baseGoOn(rec);
+    if (makerJob) return false;
+    makerJob = link;
+    let r = false;
+    try { r = await baseGoOn(rec); } finally { makerJob = null; }
     if (link.order && !(r === false && makerCycles().includes(rec))) makerOrderAfterRun(link.order, r);
     return r;
   };
@@ -978,10 +990,10 @@ async function makerCastRun(job, label = 'Casting Concrete') {
         const yard = plantSpot('batch', 'stockpile');
         const spot = (typeof openGroundNear === 'function' && openGroundNear({ x: yard.x - 2.5, z: yard.z + 1.5 }, 0.8)) || { x: yard.x - 2.5, z: yard.z + 1.5 };
         state.currentLocKey = 'aggregate_plant';
-        state.targetPos = { x: spot.x + 0.9, z: spot.z };
         state.moodEmoji = '🧱';
         renderAllUI();
-        await waitForArrival(60000);
+        // (no form filled from afar: the order waits and is tried again, its ready-mix still there)
+        if (!(await walkThere({ x: spot.x + 0.9, z: spot.z }, 'the casting yard'))) return 'blocked';
         state.botRotY = Math.atan2(spot.x - state.botPos.x, spot.z - state.botPos.z);
         mesh = lifeSize(buildItemModel3D(job.product, { label: false }), 1);
         mesh.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.color.set('#b9b6ae'); o.material.roughness = 0.95; o.material.metalness = 0; } });
@@ -1551,11 +1563,10 @@ async function arrangeFlowersIn(name, originLabel = 'Picking Flowers') {
         const at = bed ? { x: bed.x + 0.8, z: bed.z + 0.8 } : (openGroundNear({ x: -22, z: 2 }, 1) || { x: -22, z: 2 });
         state.currentLocKey = 'custom';
         state.customPlaceName = bed ? 'his flower patch' : 'the West Meadow';
-        state.targetPos = at;
         state.moodEmoji = '💐';
         state.moodTitle = `Picking flowers for the ${plain}`.slice(0, 80);
         renderAllUI();
-        await waitForArrival(90000);
+        if (!(await walkThere(at, bed ? 'my flower patch' : 'the meadow'))) return 'blocked';
         state.microPose = 'crouch_inspect';
         await new Promise(r => setTimeout(r, 4000));
         state.microPose = 'normal';
@@ -1679,12 +1690,11 @@ async function makerIdeaFromInternet(topic = null, originLabel = 'An Idea From N
         const cafe = TOWN_LOCATIONS.cyber;
         state.currentLocKey = 'cyber';
         state.customPlaceName = null;
-        state.targetPos = { x: cafe.x, z: cafe.z };
         state.moodEmoji = '💡';
         state.moodTitle = `Reading about ${plainItem(topic).replace(/\s*\(.*\)$/, '').toLowerCase()} to make one`.slice(0, 80);
         state.speechBubble = 'I want to make something real. Let me read how it\'s done, and what it\'s made of.';
         renderAllUI();
-        await waitForArrival(90000);
+        if (!(await walkThere(cafe, 'the NetNode cafe'))) return 'blocked';
         await new Promise(r => setTimeout(r, 2000));
         const article = await makerFetchArticle(topic);
         if (!article) { state.speechBubble = `I couldn't find anything about ${topic} just now.`; return 'no-article'; }
@@ -2068,6 +2078,7 @@ function foodAdvance(o) {
       if (!o || o.status === 'done' || o.status === 'cooking') return o && o.status;
       if (o.ingredients.some(i => !foodIngredientOwned(i))) { o.status = 'waiting'; return o.status; }
       o.status = 'ready';
+      if (o.retryAt > Date.now()) return o.status;
       doWhenFree(() => cookFoodOrder(o.id), { key: `cook:${o.id}`, maxWaitMs: 6 * 3600000 });
       return o.status;
     }
@@ -2085,12 +2096,12 @@ async function cookFoodOrder(id) {
         const st = PASTIME_SPOTS.stove;
         state.currentLocKey = 'custom';
         state.customPlaceName = 'the stove by his house';
-        state.targetPos = { x: st.x + 1.3, z: st.z };
         state.moodEmoji = o.drink ? '🥤' : '🍳';
         state.moodTitle = `Making ${o.dish} for ${o.for}`.slice(0, 80);
         state.speechBubble = `Everything for the ${o.dish} came. Off to my stove.`;
         renderAllUI();
-        await waitForArrival(60000);
+        // (nothing cooked and no ingredient used; the order stays ready and he tries again in a while)
+        if (!(await walkThere({ x: st.x + 1.3, z: st.z }, 'my stove'))) { o.retryAt = Date.now() + 10 * 60000; return 'blocked'; }
         if (typeof pastimeFace === 'function') pastimeFace(st.x, st.z);
         if (u) { u.cooking = !o.drink || /hot|tea|coffee|cocoa/.test(o.dish); u.pan.visible = true; if (u.food) u.food.material.color.setHex(o.drink ? 0xfef3c7 : 0xd97706); }
         state.microPose = 'procedural_custom';

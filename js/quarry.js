@@ -79,40 +79,62 @@ function quarryCutAt(x, z, natural) {
       return cut;
     }
 // The valley mesh round the quarry is redrawn when its ground changes
-function siteRefreshValley(box) {
+function siteRefreshValley(box) { const steps = siteRefreshValleySteps(box); while (!steps.next().done); }
+// The same in small steps (js/railbridge.js, js/railway.js: up to 176 ms in one). All of it is worked out beside what is drawn;
+// the roads and the ground then take their new shape together, in the last step.
+function* siteRefreshValleySteps(box) {
       const meshes = typeof siteValleyMeshes === 'function' ? siteValleyMeshes() : [];
       if (typeof siteValleyJob !== 'undefined' && siteValleyJob) siteValleyJob.redo = true;   // (a tile being made: once more)
-      const c = new THREE.Color();
-      meshes.forEach(mesh => {
-        const g = mesh.geometry, pos = g.attributes.position, col = g.attributes.color, G = g.userData.siteGrid;
-        if (!G || !g.boundingSphere) return;
-        const S = g.boundingSphere;
-        if (S.center.x + S.radius < box.minX || S.center.x - S.radius > box.maxX || S.center.z + S.radius < box.minZ || S.center.z - S.radius > box.maxZ) return;
-        let changed = false;
-        for (let i = 0; i < G.n; i++) {
-          const x = pos.getX(i), z = pos.getZ(i);
-          if (x < box.minX || x > box.maxX || z < box.minZ || z > box.maxZ) continue;
-          if (G.coarse && (x === G.x0 || x === G.x1 || z === G.z0 || z === G.z1)) continue;   // (coarse edges stay matched to their neighbours)
-          const y = getAnalyticalGroundHeight(x, z);
-          pos.setY(i, y);
-          siteLandColour(c, x, y, z);
-          const cut = quarryNaturalNoCut(x, z) - siteNaturalHeight(x, z);
-          if (cut > 0.3) {
-            // a fresh rock face where the cut stands steep, crushed stone on the benches and the floor
-            const steep = Math.max(Math.abs(getAnalyticalGroundHeight(x + 1.5, z) - y), Math.abs(getAnalyticalGroundHeight(x, z + 1.5) - y)) / 1.5;
-            if (steep > 0.8) c.setHex(0x7d756a).lerp(new THREE.Color(0x5e5850), Math.abs(Math.sin(y * 2.1 + x * 0.3)) * 0.6);   // (horizontal bands: the rock's beds)
-            else c.setHex(0xa39c90).lerp(new THREE.Color(0x8a8378), Math.abs(Math.sin(x * 0.7 + z * 1.1)) * 0.5);
-          }
-          col.setXYZ(i, c.r, c.g, c.b);
-          changed = true;
+      const roads = typeof roadsGroundMovedSteps === 'function' ? yield* roadsGroundMovedSteps(box) : null;   // (the roads lie on the ground as it is now: js/roads.js)
+      const done = [];
+      for (const mesh of meshes) { const put = yield* siteRefreshMeshSteps(mesh, box); if (put) done.push({ mesh, put }); }
+      // (one that was changed meanwhile, by a dig or a tile made anew, is worked out again on what it is now)
+      for (const d of done) while (d.put && !d.put.fits()) d.put = yield* siteRefreshMeshSteps(d.mesh, box);
+      if (typeof siteValleyJob !== 'undefined' && siteValleyJob) siteValleyJob.redo = true;
+      if (roads) roads();
+      done.forEach(d => { if (d.put) d.put(); });
+    }
+function* siteRefreshMeshSteps(mesh, box) {
+      const g = mesh.geometry, pos = g.attributes.position, col = g.attributes.color, G = g.userData.siteGrid, S = g.boundingSphere, c = new THREE.Color();
+      if (!G || !S || S.center.x + S.radius < box.minX || S.center.x - S.radius > box.maxX || S.center.z + S.radius < box.minZ || S.center.z - S.radius > box.maxZ) return null;
+      const version = pos.version, next = new THREE.BufferGeometry(), at = pos.clone(), hue = col.clone();
+      let changed = false, n = 0;
+      for (let i = 0; i < G.n; i++) {
+        const x = at.getX(i), z = at.getZ(i);
+        if (x < box.minX || x > box.maxX || z < box.minZ || z > box.maxZ) continue;
+        if (G.coarse && (x === G.x0 || x === G.x1 || z === G.z0 || z === G.z1)) continue;   // (coarse edges stay matched to their neighbours)
+        const y = getAnalyticalGroundHeight(x, z);
+        // (as the tile was made: sunk under the island and the patches by the same rule, js/scene.js)
+        const t = typeof siteTileGround === 'function' ? siteTileGround(x, z, G.coarse ? 24 : Math.max(3, G.step)) : y;
+        at.setY(i, t);
+        siteLandColour(c, x, t, z);
+        const cut = quarryNaturalNoCut(x, z) - siteNaturalHeight(x, z);
+        if (cut > 0.3) {
+          // a fresh rock face where the cut stands steep, crushed stone on the benches and the floor
+          const steep = Math.max(Math.abs(getAnalyticalGroundHeight(x + 1.5, z) - y), Math.abs(getAnalyticalGroundHeight(x, z + 1.5) - y)) / 1.5;
+          if (steep > 0.8) c.setHex(0x7d756a).lerp(new THREE.Color(0x5e5850), Math.abs(Math.sin(y * 2.1 + x * 0.3)) * 0.6);   // (horizontal bands: the rock's beds)
+          else c.setHex(0xa39c90).lerp(new THREE.Color(0x8a8378), Math.abs(Math.sin(x * 0.7 + z * 1.1)) * 0.5);
         }
-        if (!changed) return;
-        // (the skirt follows its edge)
-        G.border.forEach((k, j) => pos.setY(G.n + j, pos.getY(k) - G.drop));
+        hue.setXYZ(i, c.r, c.g, c.b);
+        changed = true;
+        if (++n % 64 === 0) yield;
+      }
+      if (!changed) return null;
+      if (typeof roadsCutSteps === 'function') yield* roadsCutSteps(at.array, G.W, G.H, { minX: box.minX - G.step, maxX: box.maxX + G.step, minZ: box.minZ - G.step, maxZ: box.maxZ + G.step });
+      // (the skirt follows its edge)
+      G.border.forEach((k, j) => at.setY(G.n + j, at.getY(k) - G.drop));
+      yield;
+      next.setIndex(g.index); next.setAttribute('position', at); next.computeVertexNormals(); next.computeBoundingSphere();
+      const nr = next.attributes.normal; G.border.forEach((k, j) => nr.setXYZ(G.n + j, nr.getX(k), nr.getY(k), nr.getZ(k)));   // (lit as its edge is, as when the tile is made)
+      yield;
+      const put = () => {
+        pos.array.set(at.array); col.array.set(hue.array);
         pos.needsUpdate = true; col.needsUpdate = true;
-        g.computeVertexNormals();
-        g.computeBoundingSphere();
-      });
+        if (g.attributes.normal && g.attributes.normal.count === at.count) { g.attributes.normal.array.set(next.attributes.normal.array); g.attributes.normal.needsUpdate = true; } else g.setAttribute('normal', next.attributes.normal);
+        g.boundingSphere.copy(next.boundingSphere);
+      };
+      put.fits = () => mesh.geometry === g && pos.version === version;
+      return put;
     }
 
 // --- 3D: stakes, the crusher, screens and stackers, stockpiles, the office and weighbridge ------------

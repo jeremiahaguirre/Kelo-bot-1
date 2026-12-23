@@ -17,7 +17,7 @@ const SETUP = `setTimeout = f => { Promise.resolve().then(f); return 0; }; rende
   wnCabTo = async (f, onY) => { if (onY) onY(WORKSHOP_PAD_Y + NORTH_BUILDING.floors[f - 1]); }; wsHoldVehicle = wsSeatKelo = () => {};
   goIntoWorkshop = async o => { for (const s of o.stops) if ((await s.act({ site: workshopSite(), say: () => {} })) === false) return [false]; return [true]; };
   const run0 = forkliftRunPlan; forkliftRunPlan = async (...a) => { const r = await run0(...a); FM.position.set(C.x, wsGroup.position.y + WS_F1, C.z); FM.rotation.set(0, C.rotY, 0); forkliftMast(FV, 0, 0); return r; };
-  var fresh = (n, gone = true) => { state.vehicles = [FV]; FV.charge = 95; delete FV.flCrate; state.isBusy = state.isBuilding = state.isPracticing = state.isSleeping = forkliftBusy = false; asked.length = 0; flEmptyFails = 0; counts.clear();
+  var fresh = (n, gone = true) => { state.vehicles = [FV]; FV.charge = 95; delete FV.flCrate; state.isBusy = state.isBuilding = state.isPracticing = state.isSleeping = forkliftBusy = false; asked.length = 0; Object.assign(flFetch.shop, { fails: 0, rests: 0, until: 0, why: '' }); counts.clear();
     all().forEach(o => o.parent && o.parent.remove(o)); flOwnDrawn.clear(); forkliftPartsPallet = null; forkliftPlacedPallets.length = 0; flRackPallets.fill(null); state.workshop = { rack: [null, null], pallets: [] };
     if (weldRig.group) scene.remove(weldRig.group); weldRig.group = new THREE.Group(); scene.add(weldRig.group); weldRig.pallet = null; weldRig.spares = [];
     state.weldSetup = { ...(n === undefined ? {} : { pallets: n }), palletGone: gone, hoses: {}, kept: [] }; weldRig.built = true; weldPalletsDraw(); FM.position.set(C.x, wsGroup.position.y + WS_F1, C.z); FM.rotation.set(0, C.rotY, 0); forkliftMast(FV, 0, 0); FM.updateMatrixWorld(true); };
@@ -100,5 +100,15 @@ describe('one stack of empty pallets for the forklift and the welding (BUG-180)'
     const r = await J(`fresh(2); await forkliftEmptyReady('machine parts', PD1); await forkliftSupplyDelivery(PD1, 'machine parts', () => {}); const n0 = all().length, early = await flEmptyBack(), pd = northBuildingPD().find(q => q.key === PD1); workshopState().log.unshift({ key: pd.machine, at: Date.now() + 5, ok: true });
       const ok = await flEmptyBack(), more = flBackNext(); look(); return JSON.stringify({ early, ok, more, stack: stackY(), out: flOwnRecs().length, n0, n: all().length, busy: state.isPracticing });`);
     assert.deepEqual([r.early, r.ok, r.more, r.out, r.busy], [false, true, null, 0, false], JSON.stringify(r)); assert.equal(r.stack.length, 2); assert.equal(r.n, r.n0);
+  });
+
+  it('three tries for an empty one that fail: no pallet is made up, the card says so, and he tries again later', async () => {
+    const r = await J(`fresh(3); const n0 = all().length, real = flEmptyPlan, out = { got: [], text: [] }; let tries = 0; flEmptyPlan = async () => { tries++; return { fail: 'parking bay 1 is not clear' }; };
+      for (let i = 0; i < 5; i++) { out.got.push(await forkliftEmptyReady('machine parts', PD1)); out.text.push(flFetchText()); } out.tries = tries; out.holds = Boolean(flFetchHolds('shop')); out.n = all().length; out.fetch = await (async () => { const f = forkliftSupplyDelivery; forkliftSupplyDelivery = async () => { out.ran = true; return true; }; try { return await forkliftCarryBuildParts({ id: 'b', bom: { name: 'Plane', subs: [] }, site: {} }, { name: 'Engine' }); } finally { forkliftSupplyDelivery = f; } })();
+      flFetch.shop.until = 0; flEmptyPlan = real; out.later = await forkliftEmptyReady('machine parts', PD1); out.after = flFetchText(); flFetch.shop.rests = 2; flFetch.shop.fails = 1; out.hand = flFetchHolds('shop'); return JSON.stringify({ ...out, n0 });`);
+    assert.deepEqual(r.got, [false, false, false, false, false]); assert.equal(r.tries, 3, 'then he leaves it for a while');
+    assert.match(r.text[0], /^an empty pallet for the forklift \(parking bay 1 is not clear; he tries again\)$/); assert.match(r.text[2], /tried 3 times, again in about 5 minutes/);
+    assert.deepEqual([r.n, r.fetch, r.holds], [r.n0, false, true]); assert.equal(r.later, true); assert.equal(r.after, null);
+    assert.equal(r.hand, null, 'a build does not wait for ever: after two rests its parts go by hand');
   });
 });

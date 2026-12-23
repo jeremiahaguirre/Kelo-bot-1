@@ -705,8 +705,18 @@ function buildKeloHouse3D() {
       [[-half, pz0 + 0.65], [-half, pz1], [half, pz0 + 0.65], [half, pz1], [-gap - 0.6, pz1], [gap + 0.6, pz1]].forEach(p => walls.push(p));
       // (the bookshelf is 1.6 wide and 0.44 deep: three circles along it, so he can stand close enough to take a book)
       const furniture = [[bsX - 0.55, bsZ, 0.25], [bsX, bsZ, 0.25], [bsX + 0.55, bsZ, 0.25], [2.85, -d / 2 + 0.6, 0.5], [3.4, -d / 2 + 0.6, 0.45], [nsX, nsZ, 0.3]];
+      // (the porch rail as a line of thin posts too. A round post that a spot lies close behind is left out of the way there, js/scene.js
+      // obstacleHoldsTarget, as a tree he walks up to is: for his snow shovel's place all three of that side were, his way led straight through
+      // the rail, and he stood before it and gave up, BUG-368. These are thinner than any spot behind the rail is near it)
+      const rail = [];
+      [-1, 1].forEach(sx => {
+        for (let z = pz0 + 0.2; z < pz1; z += 0.25) rail.push([sx * half, z]);
+        for (let x = half; x > gap + 0.1; x -= 0.25) rail.push([sx * x, pz1]);
+        // (and the upper step's sides, half a unit high: from beside it his way led slanting over them)
+        for (const z of [0.05, 0.25, 0.45]) rail.push([sx * 0.95, d / 2 + porchD + z]);
+      });
       HOUSE.obstacles = walls.map(([x, z]) => ({ x: wx(x), z: wz(z), r: 0.32 }))
-        .concat(furniture.map(([x, z, r]) => ({ x: wx(x), z: wz(z), r })));
+        .concat(furniture.map(([x, z, r]) => ({ x: wx(x), z: wz(z), r })), rail.map(([x, z]) => ({ x: wx(x), z: wz(z), r: -0.2 })));
       // Added once the rest of the scene is built, so the seeded valley trees keep their old spots and ids
       queueMicrotask(() => worldObstacles.push(...HOUSE.obstacles));
 

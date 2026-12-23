@@ -1073,18 +1073,35 @@ async function farmApproachStrip(v, a, dir) {
       if (traj) return follow(traj);
       // (no room to back round at this end: over the field and back)
       const round = me && (traj === false || Math.hypot(a.x - state.botPos.x, a.z - state.botPos.z) < 60) && farmRoundPath(me, a, dir);
-      if (me && traj === false && !round) return false;
-      if (round) return follow(round);
+      if (round && (await follow(round))) return true;
       // From elsewhere: to a point short of the strip, where there is one with a clear way on to it, then lined up
       const lead = !me ? null : [16, 11].map(d => ({ x: a.x - dir * d, z: a.z })).find(q => farmInSite(q.x - dir * me.len, q.z) && segmentClear(q.x, q.z, a.x, a.z, a));
-      if (!(await farmDrive(v, lead || a, 1))) { if (!lead || !(await farmDrive(v, a, 1))) return false; }
-      const now = riding(); let line = now && farmLineUpPath(now, a, dir);
-      // (it stood across the end of the strip, 4 m from the fence, and set off on it like that: 'a clear run across the field', over and
-      // over, on main too, 2026-12-23)
-      if (line === false) line = farmRoundPath(now, a, dir);
-      if (line === false) return false;
-      return line ? follow(line) : farmDrive(v, a, 1);
+      const lineUp = async () => {
+        const now = riding(); let line = now && farmLineUpPath(now, a, dir);
+        // (it stood across the end of the strip, 4 m from the fence, and set off on it like that: 'a clear run across the field', over and
+        // over, on main too, 2026-12-23)
+        if (line === false) line = farmRoundPath(now, a, dir);
+        return line === false ? false : line ? follow(line) : farmDrive(v, a, 1);
+      };
+      const near = () => riding() && Math.hypot(state.botPos.x - a.x, state.botPos.z - a.z) < 40;
+      const outside = async () => (((await farmDrive(v, lead || a, 1)) || near()) && (await lineUp())) || (state.riding === v.id && lead && (await farmDrive(v, a, 1)) && (await lineUp()));
+      if (!me) return outside();
+      // (from the field's other end, or with no room to turn at this one: to open ground in the field first, turned round there and backed on to
+      // the strip's start. Between the field and the pens the tractor with the drill got wedged 0.9 u short of its point, and the orchard
+      // sprayer gave up at the fence without a try: seeding and spraying stopped after one strip, 2026-12-23. One way shut, the next is tried)
+      const inside = async () => {
+        const S = farmSite(), up = a.z < (S.minZ + S.maxZ) / 2 ? 1 : -1;
+        for (const [on, aside] of FARM_APPROACH_FROM) {
+          const q = { x: a.x + dir * on, z: a.z + up * aside };
+          if (state.riding !== v.id) return false;
+          if (farmInSite(q.x, q.z) && ((await farmDrive(v, q, 1, 60000)) || near()) && (await lineUp())) return true;
+        }
+        return false;
+      };
+      const across = traj === false || Boolean(round) || (state.botPos.x - a.x) * dir > 40;
+      return across ? (await inside()) || outside() : (await outside()) || inside();
     }
+const FARM_APPROACH_FROM = [[30, 0], [30, 14], [24, -14], [40, 22], [40, -22]];   // (units: on along the strip, and beside it)
 // Where a strip starts: so far in that what hangs behind the machine has room between the crop and the pens, the milk house or the fence.
 // (At the field's very edge the plough and the drill stood in the milk house, and no way there was clear.) At most 24 u: the sprayer is 16 m long
 function farmStripRoom(v, a, dir) {

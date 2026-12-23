@@ -17,6 +17,7 @@ function postMail(parcel) {
         category: parcel.category || '',
         emoji: parcel.emoji || (parcel.kind === 'photo' ? '📷' : parcel.kind === 'message' ? '✉️' : '📦'),
         note: String(parcel.note || '').slice(0, 500),
+        ...(parcel.full ? { full: true } : {}),   // (stands there at its real size, however long: a surfboard was 0.9 m)
         thumbs: Array.isArray(parcel.thumbs) ? parcel.thumbs.slice(0, 4) : [],
         palette: parcel.palette || null,
         time: new Date().toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
@@ -195,7 +196,7 @@ function mailThing(parcel) {
       const slip = !keys && parcel.kind === 'request' && typeof poCrateTakes === 'function' && poCrateTakes(parcel.name);
       const model = buildItemModel3D(parcel.kind === 'message' ? 'Letter' : keys ? 'keys' : slip ? 'A delivery slip' : parcel.name, { kind: parcel.kind, thumb: parcel.thumbs && parcel.thumbs[0], label: false });
       const gift = parcel.kind === 'gift' && !keys && typeof unboxInHands === 'function', table = parcel.kind !== 'message';
-      if (gift && !keys || (table && !keys && !slip && model.scale.x === 1 && !model.userData.ownSize)) lifeSize(model, 1.4);
+      if (gift && !keys || (table && !keys && !slip && model.scale.x === 1 && !model.userData.ownSize)) lifeSize(model, parcel.full && !gift ? Infinity : 1.4);
       const box = gift ? giftBoxAround(model) : null, T = { model, box, thing: box || model, table };
       mailThings.set(parcel.id, T);
       return T;

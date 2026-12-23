@@ -1315,6 +1315,11 @@ function laUnpackBag() {
       const bag = L.bag.splice(0);
       bag.forEach(it => {
         try {
+          // (too big to carry home, js/lashops.js laLeaveForPost: a parcel at the Post Office; with no room there, another time)
+          if (it.parcel && typeof postMail === 'function') {
+            if (!postMail({ kind: 'request', full: true, from: it.shop || 'a shop in LA', name: it.name, category: it.category || (it.kind === 'toy' ? 'toy' : 'other'), emoji: '📦', note: 'Paid for in the shop, sent on.' })) L.bag.push(it);
+            return;
+          }
           if (typeof laDeliverPurchase === 'function') laDeliverPurchase(it);
           else if (Array.isArray(state.unstoredItems)) { state.toolInventory.push(it.name); state.unstoredItems.push(it.name); }
         } catch (e) { console.warn('LA purchase home', e); }

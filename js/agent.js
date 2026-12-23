@@ -392,6 +392,7 @@ const state = {
   "snowGear": null,   // where his snowshoes and skis are: js/snowgear.js
   "knowsIceRule": false,
   "knowsIceSafe": false,
+  "iceAugerSeen": false,
   "iceTestedWinter": null,
   "iceLastTest": null,
   "knowsKiteWind": false,

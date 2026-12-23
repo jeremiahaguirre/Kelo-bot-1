@@ -521,6 +521,41 @@ async function laReachCarrying(at) {
         delete u.armHold;
       };
     }
+// Too big for his bag (over a metre: a surfboard, a rolled rug): paid, back on its stand with a sold tag on it, and the shop sends it on. It
+// comes home as a parcel at the Post Office (js/latrip.js laUnpackBag). Returns the way he went, for the way out
+function laTooBig(kind) { const s = LA_GARMENT_SIZE[kind]; return Boolean(s && Math.max(s.w, s.h, s.d || 0) > 1); }
+async function laLeaveForPost(shop, { sl, b }, S) {
+      const st = shop.stock, inner = st.group.parent, o = carriedObject, way = b.via ? b.via : laAisleWay(shop, b);
+      state.speechBubble = 'It is too big for my bag. They will send it on to the Post Office.';
+      await laWalkLocal([...way.map(v => S(v.x, v.z)), S(b.x, b.z)]);
+      laFace(laShopYaw(shop, b.faceY));
+      if (!o || carriedObject !== o) return way;
+      const p0 = { ...indoorTrip.pos }, at = inner.localToWorld(new THREE.Vector3(sl.x, sl.y, sl.z));
+      await laStepNear(at);
+      await laStockReturn(st, sl);
+      if (typeof keloHandoffSettled === 'function') await keloHandoffSettled();
+      sl.sold = true;
+      // (the tag: a red card on the side he stands at, hung on by his right hand)
+      const box = laSlotBox(sl), c = box.getCenter(new THREE.Vector3()), me = inner.worldToLocal(new THREE.Vector3(indoorTrip.pos.x, 0, indoorTrip.pos.z)), dx = me.x - c.x, dz = me.z - c.z, d = Math.hypot(dx, dz) || 1, half = box.getSize(new THREE.Vector3()).multiplyScalar(0.5);
+      const out = Math.min(half.x / Math.max(1e-3, Math.abs(dx / d)), half.z / Math.max(1e-3, Math.abs(dz / d))) + 0.015, tag = laSignPlane('SOLD', 0.26, 0.13, { bg: '#b91c1c', fg: '#ffffff' });
+      tag.position.set(c.x + dx / d * out, Math.min(1.45, Math.max(box.min.y + 0.1, box.max.y - 0.15)), c.z + dz / d * out); tag.rotation.y = Math.atan2(dx, dz); tag.name = 'sold tag'; tag.userData.popOk = 'the tag he hangs on it'; tag.layers.enable(LA_LAYER);
+      const w = inner.localToWorld(tag.position.clone()), reach = () => ({ l: null, r: w });
+      if (typeof setKeloReach === 'function') setKeloReach(reach, 20000);
+      await laWait(700);
+      inner.add(tag);
+      await laWait(400);
+      if (typeof clearKeloReach === 'function') clearKeloReach(reach);
+      if (Math.hypot(indoorTrip.pos.x - p0.x, indoorTrip.pos.z - p0.z) > 0.1) { indoorTrip.back = true; try { await tripWalk([p0], 1.6); } finally { indoorTrip.back = false; } }
+      return way;
+    }
+// The room a thing on its slot takes, in the shop's frame
+function laSlotBox(sl) {
+      const s = LA_GARMENT_SIZE[sl.kind], U = LA_U, deco = LA_DECOR_KINDS.has(sl.kind), sits = LA_STOCK_SITS.has(sl.kind), long = sl.kind === 'surfboard' || sl.kind === 'boogie';
+      const b = new THREE.Box3(new THREE.Vector3(-(deco ? s.w : s.d || s.w) / 2, sits || long ? 0 : -s.h, -(deco ? s.d : s.w) / 2), new THREE.Vector3((deco ? s.w : s.d || s.w) / 2, sits || long ? s.h : 0, (deco ? s.d : s.w) / 2));
+      b.min.multiplyScalar(U); b.max.multiplyScalar(U);
+      const m = sl.m ? new THREE.Matrix4().fromArray(sl.m) : new THREE.Matrix4().compose(new THREE.Vector3(sl.x, sl.y, sl.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, sl.ry || 0, sl.rz || 0, 'YXZ')), new THREE.Vector3(1, 1, 1));
+      return b.applyMatrix4(m);
+    }
 async function laShopVisit(shopId, wantId = null) {
       const W = laWorld, shop = W && W.shops && W.shops[shopId];
       if (!shop) return false;
@@ -551,7 +586,7 @@ async function laShopVisit(shopId, wantId = null) {
       // he looks round the shop for the job's time (js/jobtimes.js la.shop.browse), more displays before the one
       // he came for; each look is a real look (walk there, face it, reach for something), never a bar while he idles
       const t0 = Date.now(), queue = look.slice();
-      let extra = 0, inHand = false;
+      let extra = 0, inHand = false, big = null;
       while (queue.length) {
         // (called home before he has what he came for in his hands: another time)
         if (!inHand && typeof laCalledHome === 'function' && laCalledHome()) { item = null; break; }
@@ -578,7 +613,7 @@ async function laShopVisit(shopId, wantId = null) {
           // the thing comes off the display into his hands: the very one on show where the shop has real stock
           const sl = shop.stock && shop.stock.ready && typeof laGarmentSlotFor === 'function' ? laGarmentSlotFor(shop.stock, item.id, b.reach) : null;
           if (item.kind === 'vehicle') await laWait(900);   // (it stays on its stand, he gets its keys at the desk: a toy of it, 44 cm long, was in his hands)
-          else if (sl) await laStockTake(shop.stock, sl);
+          else if (sl) { await laStockTake(shop.stock, sl); if (laTooBig(sl.kind)) big = { sl, b }; }
           else await laTake(laItemModel(item), reach, { back: true });
           state.speechBubble = `${item.name}. ${walletMoney(item.price)}… I can afford that.`;
           inHand = true;
@@ -614,6 +649,7 @@ async function laShopVisit(shopId, wantId = null) {
           await laWait(900);
           if (item.kind === 'food' && typeof setCarriedObject === 'function') setCarriedObject(null, 0, { stow: true });
           if (item.kind === 'wear') await laPutOn(bought);
+          if (big) { bought.parcel = true; back = await laLeaveForPost(shop, big, S); }
         } else if (typeof setCarriedObject === 'function') setCarriedObject(null);
       } else {
         state.speechBubble = picks.length ? 'Just looking today.' : shop.catalog.some(c => walletCanAfford(c.price)) ? 'Nothing here I still need.' : `Nothing I can afford here right now (${walletMoney(walletBalance())}).`;

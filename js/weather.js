@@ -613,7 +613,8 @@ async function researchIce(originLabel = 'Reading About Ice') {
         if (state.webHistory.length > 12) state.webHistory.length = 12;
         state.knowsIceRule = true;
         state.moodTitle = 'Learned how to test lake ice';
-        state.speechBubble = `About ${ICE_SAFE_CM} centimetres of clear ice holds a person. I can drill a test hole and measure it. I have a drill built into my arm!`;
+        state.speechBubble = `About ${ICE_SAFE_CM} centimetres of clear ice holds a person. With a hand auger I can drill a test hole and measure it.`;
+        iceAugerAsk();
         state.diaryEntries.unshift({
           time: originLabel, location: 'NetNode Cyber Cafe', mood: '📘 When ice is safe',
           vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
@@ -623,7 +624,7 @@ async function researchIce(originLabel = 'Reading About Ice') {
         showToast('🧊 Kelo-1 learned how to test lake ice');
         savePersistentBrainState();
         renderAllUI();
-        doWhenFree(() => testTheIce(), { key: 'test-ice' });
+        if (iceAuger()) doWhenFree(() => testTheIce(), { key: 'test-ice' });
         return true;
       } finally {
         state.isBusy = false;
@@ -631,11 +632,55 @@ async function researchIce(originLabel = 'Reading About Ice') {
       }
     }
 
-// He kneels at the shore and drills a hole through the ice at arm's length, then measures it
+// --- His hand ice auger (tools/blender/items/models/ice-auger.py: a 150 mm one, 1.20 m tall): his own, asked for with what he reads about
+// ice. Who was out on the ice or fishing before there was one (an old save) has it with that gear
+const ICE_AUGER_NAME = 'A hand ice auger', ICE_AUGER_RE = /\bice auger\b/i;
+const ICE_AUGER = { ahead: 0.5, knob: 1.88, grip: 1.51, crank: 0.224, turns: 9, ms: 9000, shaft: -0.065 };   // (units: before him, its knob and its crank's grip over its point, the crank's throw, and where its shaft runs beside the middle of the model)
+function iceAuger() { return ownedItemNames().find(n => ICE_AUGER_RE.test(n)) || null; }
+function iceAugerAsk() {
+      if (!iceAuger()) addItemRequest(ICE_AUGER_NAME, 'tool', 'To know if the lake ice holds me I have to drill through it and measure. A hand auger with a crank does that.', 'Ice');
+    }
+function iceAugerOldSave() {
+      if (state.iceAugerSeen) return false;
+      state.iceAugerSeen = true;
+      if (iceAuger() || !(state.knowsIceRule || state.knowsIceSafe || ownedItemNames().some(n => /(fishing|fly|spinning|casting) (rod|pole)/i.test(n)))) return false;
+      state.toolInventory.push(ICE_AUGER_NAME);
+      state.unstoredItems.push(ICE_AUGER_NAME);
+      return true;
+    }
+if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('DOMContentLoaded', () => setTimeout(() => { try { iceAugerOldSave(); } catch (e) { console.warn('ice auger', e); } }, 900));
+// Upright on its point over (x, z), his left palm on the knob, his right on the crank's grip, round and round and down; then up and out again
+async function iceAugerDrill(x, z, grow) {
+      const A = ICE_AUGER, o = typeof carriedObject !== 'undefined' ? carriedObject : null;
+      if (!o || o.parent !== keloGroup || !ICE_AUGER_RE.test(o.userData.itemName || '')) return keloTween(A.ms, grow);
+      for (let i = 0; i < 60 && Math.abs(Math.sin(keloGroup.rotation.y / 2)) > 0.02; i++) await new Promise(r => setTimeout(r, 30));   // (turned to the lake)
+      const u = o.userData, p0 = o.position.clone(), q0 = o.quaternion.clone(), at = new THREE.Vector3(), q1 = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), side = new THREE.Vector3(), g = keloMeasureFoot(o);
+      const H = u.armHold = { p: p0.clone(), q: q0.clone() };
+      let turn = -Math.PI / 2, deep = 0;
+      const place = () => { keloGroup.updateMatrixWorld(true); at.set(x, ICE_Y + 0.01 - deep, z); keloGroup.worldToLocal(at); at.y -= g * o.scale.y; q1.setFromAxisAngle(up, turn - keloGroup.rotation.y); at.sub(side.set(A.shaft, 0, 0).applyQuaternion(q1)); };
+      const knob = new THREE.Vector3(), grip = new THREE.Vector3(), hands = () => { const c = Math.cos(turn), n = Math.sin(turn); return { l: knob.set(x, ICE_Y - deep + A.knob, z), r: grip.set(x + c * A.crank, ICE_Y - deep + A.grip, z - n * A.crank) }; };
+      const ease = async (ms, back) => { const p = H.p.clone(), q = H.q.clone(); await keloTween(ms, k => { const e = k * k * (3 - 2 * k); place(); H.p.lerpVectors(p, back ? p0 : at, e); H.q.slerpQuaternions(q, back ? q0 : q1, e); }); };
+      const cm = Math.min(0.62, 0.12 + iceThicknessCm() / 100 * 1.6);
+      try {
+        await ease(700, false);
+        setKeloReach(hands, 60000, { held: true });
+        await keloTween(500, () => { place(); H.p.copy(at); H.q.copy(q1); });
+        await keloTween(A.ms, k => { turn = -Math.PI / 2 - k * A.turns * Math.PI * 2; deep = cm * k; place(); H.p.copy(at); H.q.copy(q1); grow(k); });
+        await keloTween(900, k => { deep = cm * (1 - k * k * (3 - 2 * k)); place(); H.p.copy(at); H.q.copy(q1); });
+        clearKeloReach(hands);
+        await ease(600, true);
+      } finally { clearKeloReach(hands); delete u.armHold; }
+    }
+// (how far its foot is below its origin, in its own scale)
+function keloMeasureFoot(o) { return typeof keloHandoffMeasure === 'function' ? keloHandoffMeasure(o).hoBottom : 0; }
+
+// He stands at the shore and drills a hole through the ice before him, then measures it
 async function testTheIce(originLabel = 'Testing the Ice') {
       if (!lakeFrozen() || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
+      if (!iceAuger()) { iceAugerAsk(); state.speechBubble = 'I need an ice auger to drill a test hole. Until then I stay on the shore.'; renderAllUI(); return false; }
       state.isPracticing = true;
       try {
+        if (typeof holdJobTool === 'function' && !(await holdJobTool(ICE_AUGER_RE, 'normal'))) return false;
         const spot = iceShoreSpot();
         state.currentLocKey = 'custom';
         state.customPlaceName = 'the edge of the frozen lake';
@@ -646,17 +691,16 @@ async function testTheIce(originLabel = 'Testing the Ice') {
         renderAllUI();
         if (!(await walkThere(spot, 'the lake'))) return false;
         state.botRotY = 0;
-        state.microPose = 'digging';
         state.moodTitle = 'Drilling a test hole in the ice';
-        state.speechBubble = 'Brrrrr... through the ice...';
+        state.speechBubble = 'Round and round... through the ice...';
         renderAllUI();
         // The hole stays there for the rest of the winter's visit: dark water in a ring of ice shavings, both
         // growing while he drills (it was there at once when he had done)
         if (iceHoleMesh) scene.remove(iceHoleMesh);
-        const hx = spot.x, hz = spot.z + 1.0;
-        const water = new THREE.Mesh(new THREE.CircleGeometry(0.16, 18), new THREE.MeshStandardMaterial({ color: 0x0b2f4a, roughness: 0.05, metalness: 0.2 }));
+        const hx = spot.x, hz = spot.z + ICE_AUGER.ahead;
+        const water = new THREE.Mesh(new THREE.CircleGeometry(0.12, 22), new THREE.MeshStandardMaterial({ color: 0x0b2f4a, roughness: 0.05, metalness: 0.2 }));
         water.rotation.x = -Math.PI / 2;
-        const shavings = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.42, 24), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.9, transparent: true, opacity: 0.9 }));
+        const shavings = new THREE.Mesh(new THREE.RingGeometry(0.12, 0.34, 28), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.9, transparent: true, opacity: 0.9 }));
         shavings.rotation.x = -Math.PI / 2;
         shavings.position.y = 0.004;
         iceHoleMesh = new THREE.Group();
@@ -665,9 +709,8 @@ async function testTheIce(originLabel = 'Testing the Ice') {
         const grow = k => { const w = Math.max(0.005, Math.min(1, k * 1.6)); water.scale.setScalar(w); shavings.scale.setScalar(w); };
         grow(0);
         scene.add(iceHoleMesh);
-        await keloTween(3500, grow);
+        await iceAugerDrill(hx, hz, grow);
         grow(1);
-        state.microPose = 'normal';
         const cm = iceThicknessCm();
         state.iceLastTest = { winter: winterId(), cm, at: Date.now() };
         if (cm >= ICE_SAFE_CM) {

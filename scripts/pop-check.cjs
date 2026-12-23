@@ -56,10 +56,16 @@ PARTS.practice = { extra: true, game: 600, play: told(async ({ step, own, wait }
   readyToOperate = () => true; scheduleReturnHome = () => {}; startProject = async () => false; const v = findScooter(); renderVehicles3D(); await wait(12000);
   await step('practice', () => own(async () => { const r = await practiseSkill({ key: 'vehicle-scooter', label: 'riding the bike', kind: 'scooter', vehicle: v }); await wait(3000); return JSON.stringify([r, v.plugged, +Math.hypot(v.x - SCOOTER_DOCK.x, v.z - SCOOTER_DOCK.z).toFixed(2)]) + told(); }), 500000);
 }) };
+// parcel: a thing sent on by an LA shop, too big for his bag, waiting at the Post Office (PARCEL='Pacific Surf Co. longboard')
+PARTS.parcel = { extra: true, game: 600, arg: { name: process.env.PARCEL || 'Pacific Surf Co. longboard' }, play: told(async ({ step, own, wait, arg }) => {
+  startProject = megaPlanOnMyOwn = async () => false; state.mailbox = []; await preloadRealModel(arg.name); await ensureLaLoaded(); laState().bag.push({ id: 'x', name: arg.name, kind: 'thing', shop: 'Pacific Surf Co.', parcel: true }); laUnpackBag(); await wait(1500);
+  await step('the parcel', () => own(async () => { const had = state.mailbox.length, r = await pickUpMail('x'); await wait(12000); return JSON.stringify([had, r, state.mailbox.length, carriedObject && carriedObject.userData.itemName, state.unstoredItems.slice(-2)]) + told(); }), 400000);
+}) };
 PARTS.snowman = { extra: true, game: 300, play: told(async ({ step, own, wait }) => {
   startProject = megaPlanOnMyOwn = async () => false; currentSeason = () => 'Winter'; state.knowsSnow = true; await wait(1500);
   await step('the snowman', () => own(async () => { const r = await buildSnowmanActivity('test'); await wait(1500); return r + ' ' + (weatherSnowmanMesh ? weatherSnowmanMesh.children.length : 0) + ' parts' + told(); }), 250000);
-  await step('the ice', () => own(async () => { const r = await testTheIce('test'); await wait(1500); return r + told(); }), 250000);
+  state.toolInventory.push('A hand ice auger'); state.unstoredItems.push('A hand ice auger'); await preloadRealModel('A hand ice auger');
+  await step('the ice', () => own(async () => { const r = await testTheIce('test'); await wait(4000); return r + told(); }), 250000);
 }) };
 // buy: everything on sale in an LA shop, one after the other, each looked for, taken off its display, paid and carried out (SHOP=beachGear, ITEMS='st-tee|st-cap': only these)
 { const { laEnter, laPut } = require('./solid-parts-out.cjs');

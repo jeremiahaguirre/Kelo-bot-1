@@ -1086,7 +1086,7 @@ async function takeJob(site, job) {
 function asrsTransitModel(site, builder) {
       if (!builder) return null;
       const obj = builder();
-      if (typeof lifeSize === 'function') lifeSize(obj, 1.4);
+      if (typeof lifeSize === 'function') lifeSize(obj, obj.userData.realSize ? Infinity : 1.4);   // (as large as he holds it next: a 1.2 m auger came along the belt as 0.88 m)
       // (a long tool stands on the belt the way he carries it: he faces it from the belt's end, js/longtools.js)
       const stood = typeof keloLongUpright === 'function' && keloLongKind(obj) ? keloLongUpright(obj) : null;
       if (stood) obj.quaternion.setFromEuler(new THREE.Euler(0, Math.PI, 0)).multiply(stood.q);

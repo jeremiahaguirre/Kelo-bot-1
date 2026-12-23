@@ -258,7 +258,7 @@ function laStockReturn(st, slot) {
 // The free slot of an item on a rack nearest a point (interior frame)
 function laGarmentSlotFor(stock, id, near) {
       let best = null, bd = Infinity;
-      stock.slots.forEach(s => { if (s.id !== id || s.taken) return; const d = Math.hypot(s.x - near.x, s.z - near.z); if (d < bd) { bd = d; best = s; } });
+      stock.slots.forEach(s => { if (s.id !== id || s.taken || s.sold) return; const d = Math.hypot(s.x - near.x, s.z - near.z); if (d < bd) { bd = d; best = s; } });
       return best;
     }
 // Hangers round a round rack (the ring at y, radius r, every garment hanging out from the ring; the one facing

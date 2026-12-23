@@ -282,7 +282,7 @@ function openSkinPreview(id) {
       canvas.style.width = canvas.style.height = `${css}px`;
       canvas.width = canvas.height = Math.round(css * dpr);
       const P0 = skinUI.preview = { id, fig: null, yaw: 0.4, spin: 0.6, drag: null, raf: 0, last: 0 }, wait = typeof keloSkinHasFile === 'function' && keloSkinHasFile(skin) && !keloSkinFile(id);
-      if (wait) loadKeloSkinFile(id).then(ok => { if (skinUI.preview === P0) P0.fig = buildKeloFigure(ok ? id : 'classic'); }); else P0.fig = buildKeloFigure(id);
+      if (wait) loadKeloSkinFile(id).then(ok => { if (skinUI.preview === P0) P0.fig = buildKeloFigure(ok ? id : 'classic'); else if (typeof dropKeloSkinFile === 'function') dropKeloSkinFile(id); }); else P0.fig = buildKeloFigure(id);
       skinPreviewActions();
       dlg.classList.remove('hidden');
       const tick = now => {

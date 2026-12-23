@@ -255,7 +255,7 @@ function keloSkinReadFile(root) {
       if (!parts.body || !parts.head || !parts.lFoot) throw new Error('joints are missing');
       return { parts, moves };
     }
-// The picker is done with it: let it go, unless he wears it, is about to, or the preview shows it
+// The picker, or a change of skin, is done with it: let it go, unless he wears it, is about to, or the preview shows it
 function dropKeloSkinFile(id) {
       const f = keloSkinFile(id), P = typeof skinUI !== 'undefined' && skinUI.preview;
       if (!f || (keloSkinBuilt && keloSkinBuilt.skin === id) || keloSkinWait.id === id || (P && P.id === id)) return;
@@ -406,7 +406,7 @@ function keloSkinPutOn(file, skin, M, joints, R) {
 // Put a skin on as soon as its file and its shaders are there; the last one asked for wins
 async function keloWearSoon(id) {
       const turn = ++keloSkinWait.turn; keloSkinWait.id = id;
-      const mine = () => turn === keloSkinWait.turn;
+      const mine = () => turn === keloSkinWait.turn, was = keloSkinBuilt ? keloSkinBuilt.skin : null;
       let fig = null;
       try {
         const ok = await loadKeloSkinFile(id);
@@ -422,6 +422,7 @@ async function keloWearSoon(id) {
       } finally {
         if (fig && typeof disposeKeloFigure === 'function') disposeKeloFigure(fig);
         if (mine()) keloSkinWait.id = null;
+        if (was) dropKeloSkinFile(was); dropKeloSkinFile(id);   // (only the file of what he wears stays)
       }
     }
 // The first picture waits for the skin he wears (js/shaderwarm.js), three seconds at most

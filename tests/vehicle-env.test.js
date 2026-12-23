@@ -70,7 +70,7 @@ describe('vehicles: lights at night', () => {
         return { light: m.userData.headlight.children[0].material.emissiveIntensity, pool: Boolean(p && p.visible) };
       };
       let t = 1000; vehHeadPoolPlace = () => {}; _vehEmitPuff = () => {};
-      m.position.set(40, 0, 5); new THREE.Group().add(m); m.userData = { standRide: true, headlight: { material: {} } };
+      m.position.set(40, 0, 5); new THREE.Group().add(m); m.userData = { standRide: true, headlight: { children: [{ isMesh: true, material: { emissive: {} }, children: [] }] } };
       state.vehicles = [V]; state.riding = 'sc'; state.ridingMode = 'land'; vehicleMeshes.sc = m; scene = new THREE.Group();
       return JSON.stringify({ night: at(22), day: at(12) });
     })()`));

@@ -179,6 +179,16 @@ describe('Pallets upstairs in the Workshop (BUG-159)', () => {
     assert.deepEqual(r, [[2, 3, null, null], [2, 3, null, null], [null, 3, null, null], [null, 3, null, null]]);
   });
 
+  it('the way the planner gives begins at its first bend: the truck goes by that one too, not across the corner behind it', () => {
+    const r = J(`(() => {
+      const S = WORKSHOP_SITE, find = flRoadRoute, W = q => ({ x: S.x + flAxle(q).x, z: S.z + flAxle(q).z }), a = flSnap({ x: 6, z: 11.7 }, Math.PI), b = flSnap({ x: -20, z: 1 }, Math.PI / 2);
+      const bend = { x: S.x - 10, z: W(a).z }; flRoadRoute = (v, p, q) => [bend, q];
+      const way = flRoadPoses({ id: 'x' }, a, W(a), W(b), flAxle(b), Math.PI / 2, () => null, null); flRoadRoute = find;
+      return { fail: way.fail || null, by: Math.min(...way.poses.map(q => Math.hypot(W(q).x - bend.x, W(q).z - bend.z))) };
+    })()`);
+    assert.equal(r.fail, null); assert.ok(r.by < 0.05, `${r.by} from the bend`);
+  });
+
   it('the empty pallet comes home on the forks: into bay 1 as one of the stack\'s own, or the hangar\'s place; from door 1 and from the charger', async () => {
     const r = JSON.parse(await run(`(async () => {
       const S = WORKSHOP_SITE, C = FORKLIFT_CHARGER.park, m = forkliftModel(), v = { id: 'fl4', name: 'An electric forklift', charge: 90 }, out = []; scene.add(m); vehicleMeshes.fl4 = m; m.userData.mini.scale.setScalar(1);

@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 02:55 UTC: fix/solid-forklift f676ee93 READY (Forklift #7, archived): 16 lifting parts, machines in things main 61.4 s, here 0.0 s, every job finishes; joined in trial/seventythird 09ea754d with trial/seventysecond, full gates running. Its check costs 0.7 ms a frame while the truck drives: Forklift #8 (fix/solid-forklift2) makes that cheaper, then the lighthouse stage, then fix/item-models11. Welding goes on with Workshop work #26 (fix/weld-look; gloves, cuffs, arc light, round parts, hood on the big heads).
+
 - 2026-12-23 03:00 UTC: trial/seventysecond e03e3f1e, the coordinator's full gates: 3460 pass, 0 fail, 0 skipped; both builds; smoke 161 models, 0 page errors; old save ok. Garage hall looked at before and after by day and by night (doors 4.4 x 4.6 m, bay numbers whole, lamps lit, road corner closed), sent to Jeremiah. For pictures from a camera that is set by hand: draw about 14 frames first, else the far stand-in of a building is on the picture.
 
 - 2026-12-23 02:47 UTC: welding pictures with the new hood (fix/weld-look, hood-tig-mig.jpg) looked at by the coordinator: hood, torch tip at the joint, lead and lens view right; sent back for the closed gloves (no fingers to be told apart), torn cuff hems, an arc that lights nothing, ten-sided work pieces, a blue ball and block on the table. Shown to Jeremiah only after that.

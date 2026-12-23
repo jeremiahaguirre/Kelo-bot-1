@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 04:57 UTC: fix/vehicle-looks READY at dfbb93fe: the first six vehicles, BUG-255 and the triangle budget; its own gates 3642 of 3642, both builds, smoke, old save. Speed against the trial without it: High -0.6 to +2.9, Low -2.2 to +2.3 % (software drawing); the six alone filling the view +7 / +4 % (before +49). To the eye: sun now comes through cab glass. It has trial/seventyninth in it: before joining it, js/roads.js must be the repaired one or main's. Vehicle looks #3 goes on (low-loader tractor, rollers, helicopter, pickup, trucks).
+
 - 2026-12-23 04:57 UTC: fix/page-windows 68e93d9a (BUG-273) READY: 3119 of 3119, both builds, smoke 154 models 0 errors, old save ok; waits for Jeremiah's yes. Airplane #6 handed off (fix/airplane-trailer bc07f08): the crane takes a wing off and puts it back on, played in the Workshop (left) and the north hangar (right), hands 1.5 to 18.8 cm but one pin 23.8 and the fuel line; Airplane #7 goes on with BUG-274 and the trip.
 
 - 2026-12-23 04:51 UTC: VOID: every speed number for the clean trial/seventyeighth (Low town +3 to +8.5 %, north +1.7 %, and the repaired roads against it): Performance #9's build of it had crashed and held 241 loose scripts instead of one bundle. Numbers for main, seventysixth and fix/play-freeze7 stand. Measured again on a checked build of trial/eightieth; perf-same.cjs is to refuse such a build.

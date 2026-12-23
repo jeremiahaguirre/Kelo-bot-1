@@ -7,6 +7,8 @@ Branch fix/airplane-trailer (Airplane #4), from trial/seventyfifth e2f11e4, main
   the way; planeClearWay drives parked vehicles aside (js/assembly.js); he holds it from behind its tail (PLANE_HOLDS). tests/airplane-bay.test.js.
 - B. Trailer: tools/blender/vehicles/planetrailer.py (418 KB, limit 420), js/planetrailer.js (PLANE_TRAILER sizes, planeTrailerSet(m, { ramp, racks, jack, lid, chocks, straps, hook, ground })), kind
   'aircraft trailer' in js/trips.js, tests/planetrailer.test.js (every part held). Pictures: fix-airplane-trailer/planetrailer-*.jpg, sent to the coordinator; Jeremiah has not answered yet.
+- From origin/fix/vehicle-looks, unchanged: look.py, machine-attach.js, js/vehiclesurfaces.js, js/surfaces.js, the OWN line of tests/vehicle-surfaces.test.js (a merge with it stays clean).
+- Affected tests: one failure (that missing surface), cured; its test files, the airplane's and the vehicles' then 149 of 149; smoke 161 models, 0 errors. The whole affected run was not repeated after the cure and the reeds.
 - 0. Only this: the lakeside reeds follow the new shore and stay off the gravel (js/realism.js).
 
 ## Next

@@ -55,6 +55,7 @@ const SURFACES = {
   floorconcrete: { set: 'brushed_concrete', nor: '512', tile: 2.5, relief: 0.6, rough: 0.8, drawn: 'grit', mean: [0.395, 0.388, 0.375], colour: 0xb4b2ab },
   marble:     { set: 'marble_slab', nor: false, tile: 2.4, relief: 0, rough: 0.18, drawn: 'fine', mean: [0.89, 0.888, 0.897], colour: 0xe9e6df },
   terrazzo:   { set: 'terrazzo_fine', nor: false, tile: 0.6, relief: 0, rough: 0.26, drawn: 'cast', mean: [0.798, 0.793, 0.783], colour: 0xc9c5bc },
+  wicker:     { tile: 0.26, relief: 1.6, rough: 0.92, drawn: 'weave', colour: 0xa8763f },                       // a basket's withies round their stakes (32 mm apart)
   carpet:     { set: 'carpet_loop', px: 512, tile: 0.5, relief: 1, rough: 1, drawn: 'pebble', mean: [0.554, 0.554, 0.554], colour: 0x5b6470, soft: 0.05 },
   sand:       { set: 'ground_sand', px: 512, nor: false, tile: 1.25, relief: 0, rough: 0.95, drawn: 'fine', mean: [0.804, 0.73, 0.601], colour: 0xd9c8a0 },
   treadplate: { tile: 0.16, relief: 1, rough: 0.5, drawn: 'tread', colour: 0x7b8086 },                                 // steel checker plate, lozenges 40 mm apart
@@ -165,6 +166,8 @@ function surfaceDrawn(kind) {
         each((x, y) => w[((y + 5 * Math.sin(x * T) + N) | 0) % N]); streaks(900, 0.14, 60);
       } else if (kind === 'tread') { // raised lozenges, every other one turned
         each((x, y) => { const c = 64, i = x / c | 0, j = y / c | 0, dx = x % c - c / 2, dy = y % c - c / 2, s = (i + j) % 2 ? 1 : -1, u = (dx + s * dy) / 1.414, v = (dx - s * dy) / 1.414; return 0.16 * Math.max(0, Math.min(1, (1 - (u * u / 720 + v * v / 62)) * 3)) - 0.06; }); streaks(500, 0.05, 40); noise(0.03);
+      } else if (kind === 'weave') { // withies before one stake and behind the next, each row the other way round
+        each((x, y) => { const row = y >> 3, d = (y % 8 + 0.5) / 4 - 1; return 0.36 * Math.sqrt(1 - d * d) * (0.66 + 0.34 * Math.cos((x / 32 + row) * Math.PI)) - 0.36; }); noise(0.05);
       } else if (kind === 'boards') { // planed floorboards: fine straight grain, no wide waves (those read as stripes on a whole floor)
         each((x, y) => 0.012 * Math.sin(y * T * 5 + 0.5 * Math.sin(x * T))); streaks(2600, 0.13, 170); streaks(1200, -0.07, 24); noise(0.03);
       } else { blobs(700, 2, 5, 0.03); noise(0.04); } // 'fine'

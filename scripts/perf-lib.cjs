@@ -47,6 +47,9 @@ async function holdArea(page, name) {
     else if (name === 'northyard') p = { ...C(SITE.northYard), dist: 40, pitch: 0.5 };
     else if (name === 'quarry') p = { ...C(SITE.quarry), dist: 40, pitch: 0.5 };
     else if (name === 'sky') p = { ...C(SITE.town), dist: 30, pitch: 0.06, eye: [0, 30, 60], at: [0, 75, -300] };   // (over the town's roofs to the hills and the clouds)
+    else if (name === 'lake') p = { x: 44, z: 6, dist: 90, pitch: 0.8, eye: [44, 62, 78], at: [44, 0, 6] };   // (the south shore from above)
+    else if (name === 'shore') p = { x: 38, z: 18, dist: 24, pitch: 0.5, eye: [27, 14, 34], at: [38, 0, 18] };
+    else if (name === 'ice') p = { x: 60, z: 64, dist: 36, pitch: 0.1, eye: [40, 3, 34], at: [60, 0, 64] };
     else if (name === 'kelo') { decideNextAction = async () => {}; state.isBusy = true; p = { x: state.botPos.x, z: state.botPos.z, dist: 7, pitch: 0.04 }; }   // (him close by, the sky behind)
     else if (name === 'farm') p = { ...C(SITE.farmSites[0]), dist: 40, pitch: 0.4 };
     else if (name === 'station') { const s = laHomeStation(); p = { x: s.waitSpot.x, z: s.waitSpot.z, dist: 26, pitch: 0.35 }; }

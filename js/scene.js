@@ -969,7 +969,7 @@ function siteValleyLodTick() {
     }
 // Building the missing near levels: nearest first, a few milliseconds a frame
 const siteValleyQueue = new Set();
-let siteValleyBuild = null;
+let siteValleyBuild = null, lakeWaterMesh = null;
 function siteValleyBuildLevel(t, k, geo = null) {
       if (t.levels[k] || !siteValleyBuild) return null;
       const B = siteValleyBuild;
@@ -1073,6 +1073,7 @@ function buildOuterLands3D() {
       sea.receiveShadow = true;
       sea.rotation.x = -Math.PI / 2;
       sea.position.set((FAR_LANDS.minX + FAR_LANDS.maxX) / 2, -0.18, 6 + (seaDepth + 120) / 2); // starts at the shoreline, so it never shows through the valley
+      sea.name = 'theLake'; lakeWaterMesh = sea;   // (js/weather.js applyIceLook: not drawn under thick ice)
       scene.add(sea);
 
       // Pine forests on the far hills

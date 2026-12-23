@@ -256,7 +256,8 @@ function applyIceLook() {
         iceSheet.visible = cm > 0;
         // Thin new ice is dark and see-through; thick ice is white and solid
         const k = Math.min(1, cm / 25);
-        iceSheet.material.opacity = 0.55 + 0.43 * k;
+        iceSheet.material.opacity = Math.min(1, 0.55 + 0.75 * k);   // (nothing of the water shows through 15 cm: it need not be drawn)
+        if (typeof lakeWaterMesh !== 'undefined' && lakeWaterMesh) lakeWaterMesh.visible = iceSheet.material.opacity < 1;
         iceSheet.material.color.setHex(0x8fb3cf).lerp(_weatherIceWhite, k);
       }
       // The sailboat is hauled out and Ogopogo stays down under the ice

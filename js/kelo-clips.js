@@ -21,6 +21,7 @@
 //
 // Special channels: root and tilt (1 = where he was when the clip started, 0 = where the code put
 // him: sitting down onto a seat, lying on the bed, climbing into a cab glide instead of popping),
+// bed (how far he is on his way out of bed, keloBedPose below),
 // tool/toolZ (extra turn of a held tool, js/animations.js keloHoldInHands), lit (the welding torch
 // is on), reach (how much the step-1 hand IK target counts, js/kelo-ik.js) and rod (fishing rod).
 
@@ -28,7 +29,7 @@ const KELO_CLIP_CHANNELS = (() => {
   const c = [];
   ['lArm', 'rArm', 'lLeg', 'rLeg', 'head', 'body', 'lElbow', 'rElbow', 'lHand', 'rHand', 'lKnee', 'rKnee', 'lFoot', 'rFoot']
     .forEach(j => c.push(j + 'X', j + 'Y', j + 'Z'));
-  return c.concat(['lGrip', 'rGrip', 'bodyLift', 'bodyShift', 'lift', 'yaw', 'root', 'tilt', 'tool', 'toolY', 'toolZ', 'lit', 'reach', 'rod', 'rodZ']);
+  return c.concat(['lGrip', 'rGrip', 'bodyLift', 'bodyShift', 'lift', 'yaw', 'root', 'tilt', 'bed', 'tool', 'toolY', 'toolZ', 'lit', 'reach', 'rod', 'rodZ']);
 })();
 const KELO_CLIP_IDX = {};
 KELO_CLIP_CHANNELS.forEach((ch, i) => { KELO_CLIP_IDX[ch] = i; });
@@ -86,7 +87,7 @@ const KELO_CLIP_DEFS = {
     [1.25, kpm(KP.chair, { bodyX: 0.06, lArmX: -0.5, rArmX: -0.5, lElbowX: -0.9, rElbowX: -0.9, root: 0 }), 'b']] },
   standUp: { k: [
     [0, kpm(KP.chair, { bodyX: 0.06, lArmX: -0.5, rArmX: -0.5, lElbowX: -0.9, rElbowX: -0.9, root: 1 })],
-    [0.35, kpm(KP.chair, { lKneeX: 1.65, rKneeX: 1.65, bodyX: 0.6, headX: 0.15, lArmX: -0.6, rArmX: -0.6, lElbowX: -0.3, rElbowX: -0.3, root: 1 }), 's'],
+    [0.35, kpm(KP.chair, { lKneeX: 1.38, rKneeX: 1.38, bodyX: 0.6, headX: 0.15, lArmX: -0.6, rArmX: -0.6, lElbowX: -0.3, rElbowX: -0.3, root: 1 }), 's'],
     [0.75, { lLegX: -0.55, rLegX: -0.55, lKneeX: 0.9, rKneeX: 0.9, lift: -0.08, bodyX: 0.35, headX: -0.05, lArmX: -0.4, rArmX: -0.4, root: 0.2 }, 's'],
     [1.05, { bodyX: -0.05, headX: -0.08, root: 0 }, 'o'],
     [1.3, { root: 0 }, 's']] },
@@ -131,13 +132,16 @@ const KELO_CLIP_DEFS = {
     [3.9, {}, 's']], base: 'first' },
 
   // Bed: sit on the edge, swing round and lie back; breathe; stretch, sit up and get up
+  // (his hips go down to the mattress and stay on it, 0.84 above the floor: lift = 0.84 - 0.84 (1 - root) - 1.04 cos(his tilt). He sits down on the
+  // edge, takes his legs up and only then moves in. Before, he lay back 32 cm above the bed and his shins went through its edge, BUG-281)
   lieDown: { k: [
     [0, { root: 1, tilt: 1 }],
-    [0.45, keloClipSquat(0.15, { bodyX: 0.3, headX: 0.2, root: 0.85, tilt: 1 }), 's'],
-    [0.9, { lLegX: -1.35, rLegX: -1.35, lKneeX: 1.3, rKneeX: 1.3, lift: -0.3, bodyX: 0.1, lArmX: 0.3, rArmX: 0.3, root: 0.55, tilt: 1 }, 's'],
-    [1.5, { lLegX: -0.9, rLegX: -0.9, lKneeX: 0.9, rKneeX: 0.9, bodyX: -0.15, headX: 0.25, lArmX: 0.4, rArmX: 0.4, root: 0.2, tilt: 0.45 }, 's'],
-    [2.0, kpm(KP.lie, { headX: 0.1, root: 0, tilt: 0 }), 'o'],
-    [2.4, kpm(KP.lie, { bodyZ: 0.06, headY: 0.35, lKneeX: 0.3 }), 'b']] },
+    [0.45, keloClipSquat(0.13, { bodyX: 0.3, headX: 0.2, root: 0.92, tilt: 1 }), 's'],
+    [0.95, { lLegX: -1.45, rLegX: -1.45, lKneeX: 1.3, rKneeX: 1.3, lift: -0.4, bodyX: 0.12, lArmX: 0.3, rArmX: 0.3, root: 0.8, tilt: 1, yaw: 0.6 }, 's'],
+    [1.4, { lLegX: -1.9, rLegX: -1.9, lKneeX: 0.45, rKneeX: 0.45, lift: -0.5, bodyX: -0.2, headX: 0.2, lArmX: 0.5, rArmX: 0.5, root: 0.7, tilt: 0.97, yaw: 0.45 }, 's'],
+    [2.0, { lLegX: -0.85, rLegX: -0.85, lKneeX: 0.15, rKneeX: 0.15, lift: -0.53, bodyX: -0.1, headX: 0.25, lArmX: 0.4, rArmX: 0.4, root: 0.25, tilt: 0.5 }, 's'],
+    [2.55, kpm(KP.lie, { headX: 0.1, root: 0, tilt: 0 }), 'o'],
+    [2.95, kpm(KP.lie, { bodyZ: 0.06, headY: 0.35, lKneeX: 0.3 }), 'b']] },
   collapse: { k: [   // knees buckle and he folds over where he stands
     [0, { root: 1, tilt: 1 }],
     [0.35, keloClipSquat(0.25, { bodyX: 0.4, headX: 0.5, lArmX: 0.1, rArmX: 0.1, root: 1, tilt: 1 }), 'i'],
@@ -163,6 +167,19 @@ const KELO_CLIP_DEFS = {
     [2.3, { lLegX: -1.3, rLegX: -1.3, lKneeX: 1.35, rKneeX: 1.35, lift: -0.3, bodyX: 0.45, headX: 0.1, lArmX: -0.4, rArmX: -0.4, root: 0.4, tilt: 0.05 }, 's'],
     [2.8, { bodyX: -0.05, headX: -0.1, root: 0, tilt: 0 }, 'o'],
     [3.1, { root: 0, tilt: 0 }, 's']] },
+  // Out of bed: his legs and where his hips are come from keloBedPose (bed: 3 on his back, 2 sitting up, 1.4 turned round, his legs over the edge,
+  // 1 on its edge, 0 on his feet, his back to it); here his upper body
+  wakeBed: { k: [
+    [0, kpm(KP.lie, { bodyZ: 0.06, headY: 0.35, lKneeX: 0.3, bed: 3 })],
+    [0.7, kpm(KP.lie, { lArmZ: -2.7, rArmZ: 2.7, lArmX: 0, rArmX: 0, lElbowX: -0.1, rElbowX: -0.1, lGrip: 0, rGrip: 0, headX: -0.1, bodyX: -0.05, bed: 3 }), 's'],
+    [1.1, kpm(KP.lie, { lArmZ: -2.8, rArmZ: 2.8, lArmX: 0, rArmX: 0, lElbowX: -0.1, rElbowX: -0.1, lGrip: 0, rGrip: 0, headX: -0.12, bed: 3 }), 'l'],
+    [1.8, kpm(KP.lie, { lArmX: 0.3, rArmX: 0.3, lArmZ: -0.25, rArmZ: 0.25, headX: 0.35, bodyX: 0.2, bed: 2.9 }), 's'],
+    [2.5, { bodyX: 0.25, headX: 0.25, lArmX: 0.6, rArmX: 0.6, lArmZ: -0.3, rArmZ: 0.3, lElbowX: -0.2, rElbowX: -0.2, lGrip: 0.1, rGrip: 0.1, bed: 2 }, 's'],
+    [3.95, { bodyX: -0.3, headX: 0.2, lArmX: 0.75, rArmX: 0.75, lArmZ: -0.3, rArmZ: 0.3, lElbowX: -0.1, rElbowX: -0.1, lGrip: 0.1, rGrip: 0.1, bed: 1.4 }, 's'],
+    [4.45, { bodyX: 0.12, headX: 0.12, lArmX: 0.4, rArmX: 0.4, lArmZ: -0.3, rArmZ: 0.3, lElbowX: -0.12, rElbowX: -0.12, lGrip: 0.1, rGrip: 0.1, bed: 1 }, 's'],
+    [5.05, { bodyX: 0.55, headX: -0.1, lArmX: -0.1, rArmX: -0.1, lElbowX: -0.3, rElbowX: -0.3, bed: 0.5 }, 's'],
+    [5.55, { bodyX: 0, bed: 0 }, 's'],
+    [5.65, { bed: 0 }, 's']] },
 
   // Shovel: drive it in, lift the load, swing it aside and toss, back to ready
   dig: { k: [   // shovel: drive the blade in, lift the load, turn at the waist and toss it off to the side
@@ -657,7 +674,7 @@ const KELO_ACTS = {
   eat: { in: 'sitDown', loop: ['eatBite', 'eatChew', 'eatBite', 'eatSip'], out: 'standUp', grp: 'seat', hold: 1, add: KP.chair },
   typeStand: { loop: ['typeBurst', 'typeBurst', 'typePause'] },
   sitGround: { in: 'sitDownGround', loop: ['shoreIdle', 'shoreLook'], out: 'standUpGround', hold: 1 },
-  sleep: { in: 'lieDown', loop: ['sleepBreathe', 'sleepBreathe', 'sleepShift'], out: 'wake', hold: 1, bi: 0.1 },
+  sleep: { in: 'lieDown', loop: ['sleepBreathe', 'sleepBreathe', 'sleepShift'], out: 'wakeBed', hold: 1, bi: 0.1 },
   doze: { in: 'collapse', loop: ['sleepBreathe', 'sleepShift'], out: 'wake', hold: 1, bi: 0.1 },
   dig: { loop: ['dig', 'dig', 'dig', 'digRest'], mode: 'dig', sep: 0.32 },
   pick: { loop: ['pick'], mode: 'dig', grip: 0.15, sep: 0.13 },
@@ -832,6 +849,11 @@ function keloClipStartPhase(cur, phase) {
       cur.t = 0;
       cur.sp = phase === 'loop' ? 0.9 + Math.random() * 0.22 : 1;
       if (clip.root) C.root.cap = true;
+      // Out of bed he faces the room: with the way he had come (toward the bed) he slid off backwards, his legs through the mattress
+      if (name === 'wakeBed' && C.last) {
+        const dx = state.botPos.x - C.last.x, dz = state.botPos.z - C.last.z;
+        if (Math.hypot(dx, dz) > 0.2) { state.botRotY = keloAnim.yaw = Math.atan2(dx, dz); keloAnim.yawVel = 0; keloAnim.turn = null; }
+      }
     }
 
 function keloClipStart(name) {
@@ -910,7 +932,7 @@ function keloClipLayer(out, t, dt, ctx) {
           const k = cur ? smoothstep(Math.max(0, C.prev.k)) : 1;
           for (let c = 0; c < KELO_CLIP_N; c++) {
             if (!pm[c] && !mask[c]) continue;
-            if (mask[c] && (c === KELO_CLIP_IDX.root || c === KELO_CLIP_IDX.tilt)) continue;   // (never crossfaded: they are offsets)
+            if (mask[c] && (c === KELO_CLIP_IDX.root || c === KELO_CLIP_IDX.tilt || c === KELO_CLIP_IDX.bed)) continue;   // (never crossfaded: they are offsets)
             const ch = KELO_CLIP_CHANNELS[c];
             const base = c >= KELO_CLIP_SPECIAL ? (ch === 'reach' ? 1 : 0) : out[ch] !== undefined ? out[ch] : 0;
             const a = pm[c] ? pv[c] : base, b = mask[c] ? vals[c] : base;
@@ -931,8 +953,11 @@ function keloClipLayer(out, t, dt, ctx) {
 
 function keloClipApply(out, vals, mask, W, ctx, A) {
       const C = keloClip;
-      const upperOnly = (ctx.walking && !(A && A.ride && ctx.riding)) || (ctx.riding && !(A && A.ride));
-      const legsW = 1 - keloAnim.walkW;
+      // (getting up, sent somewhere already: he does not walk until he is up (keloClipHolds), so his legs and hips go with the clip to its end.
+      // Left out, he rose out of his bed on straight legs, 40 cm above it)
+      const rises = Boolean(A && A.hold && C.cur && C.cur.phase === 'out' && !ctx.riding);
+      const upperOnly = (ctx.walking && !rises && !(A && A.ride && ctx.riding)) || (ctx.riding && !(A && A.ride));
+      const legsW = rises ? 1 : 1 - keloAnim.walkW;
       for (let c = 0; c < KELO_CLIP_N; c++) {
         if (!mask[c]) continue;
         const ch = KELO_CLIP_CHANNELS[c], v = vals[c];
@@ -945,6 +970,7 @@ function keloClipApply(out, vals, mask, W, ctx, A) {
       // the special channels fade with the clip (reach toward 1, the rest toward 0)
       if (C.ch.reach !== undefined) C.ch.reach = 1 + (C.ch.reach - 1) * W;
       if (C.ch.root !== undefined && !C.cur) C.ch.root = 0;
+      if (!C.cur) C.ch.bed = undefined;
     }
 
 // Picking up and putting down, and carrying light or heavy things, on top of everything else
@@ -989,10 +1015,48 @@ function keloClipOneShots(out, t, dt, ctx) {
       }
     }
 
+// Whether he is getting up out of his bed (his feet are not on the floor then: js/animations.js)
+function keloBedOn() { const c = keloClip.cur; return Boolean(c && c.clip && c.clip.name === 'wakeBed' && HOUSE.bedLie); }
+
+// Out of his bed as a person does it, by the clip's bed channel (BUG-281: his body turned over as it glided, his shins went 40 cm through
+// the mattress). He sits up, turns on his seat with his legs over the edge raised, his hips come out to its edge, his feet go down on
+// the floor beside it, and he stands up there.
+const _bedH = new THREE.Vector3(), _bedR = new THREE.Vector3();
+function keloBedPose(s) {
+      const C = keloClip, B = HOUSE.bedLie, P = keloGroup.position, rot = keloGroup.rotation, mix = (a, b, k) => a + (b - a) * k, ease = k => smoothstep(Math.max(0, Math.min(1, k)));
+      const away = Math.PI / 2, T = KELO_THIGH, S = KELO_SHIN, ankle = KELO_LEG_Y - T - S, footX = B.edge + 0.46, k1 = Math.max(0, Math.min(1, s)), kt = ease((s - 1.4) / 0.6), kl = ease(s - 2);
+      let yaw = mix(away, 0, kt), pitch = -Math.PI / 2 * kl;
+      // (beside it, on his feet: his hips back over the edge before they go all the way down)
+      const h = _bedH.set(mix(mix(footX, B.edge - 0.16, ease(k1 * 1.15)), B.x, kt), mix(mix(B.floor + KELO_LEG_Y, B.sit, ease(k1)), B.y, kl), B.hipZ);
+      const legs = [0, 1].map(i => {
+        if (s <= 1) {   // both feet on the floor
+          const dx = footX - h.x, dy = h.y - B.floor - ankle, D = Math.min(Math.hypot(dx, dy), (T + S) * 0.9999), K = Math.PI - Math.acos(Math.max(-1, Math.min(1, (T * T + S * S - D * D) / (2 * T * S))));
+          return [-(Math.atan2(dx, dy) + Math.acos(Math.max(-1, Math.min(1, (T * T + D * D - S * S) / (2 * T * D))))), K, 1];
+        }
+        return null;
+      });
+      if (s > 1) {
+        // (from the edge: where they stand on the floor, up level, then on the mattress with the knees a little up, then flat)
+        const dx = 0.62, dy = B.sit - B.floor - ankle, D = Math.min(Math.hypot(dx, dy), (T + S) * 0.9999), K0 = Math.PI - Math.acos((T * T + S * S - D * D) / (2 * T * S)), A0 = -(Math.atan2(dx, dy) + Math.acos((T * T + D * D - S * S) / (2 * T * D)));
+        const up = ease((s - 1) / 0.4), on = ease((s - 1.7) / 0.3);
+        for (let i = 0; i < 2; i++) legs[i] = [mix(mix(mix(A0, -1.8, up), -1.95, on), -Math.PI / 2, kl) - pitch, mix(mix(mix(K0, 0.2, up), 0.78, on), i ? 0.08 : 0.3, kl), 0];
+      }
+      rot.set(pitch, yaw, 0);
+      _bedR.set(0, KELO_LEG_Y, 0).applyEuler(rot);
+      P.copy(h).sub(_bedR);
+      [[keloLeftLeg, keloLeftKnee, keloLeftFoot], [keloRightLeg, keloRightKnee, keloRightFoot]].forEach(([leg, knee, foot], i) => { const [a, k, flat] = legs[i]; leg.rotation.set(a, 0, 0); knee.rotation.set(k, 0, 0); foot.rotation.set(flat ? -(a + k) : 0, 0, 0); });
+      keloAnim.groupX = pitch; keloAnim.groupZ = 0; keloAnim.yaw = yaw; keloAnim.yawVel = 0;
+      // (out of it he stands as he got up: his back to the bed)
+      state.botRotY = away; if (Math.hypot(state.botPos.x - footX, state.botPos.z - B.hipZ) < 1.2) { state.botPos.x = footX; state.botPos.z = B.hipZ; }
+      const M = typeof keloMotion !== 'undefined' && keloMotion.root;
+      if (M) { if (M.corr) M.corr.set(0, 0, 0); if (M.vel) M.vel.set(0, 0, 0); if (M.prev) M.prev.copy(P); }
+    }
+
 // After finishKeloPose has placed him: glide from where he was to where the code put him (sitting
 // down onto a seat, lying on the bed, climbing into a cab), by the clip's root and tilt channels
 function keloClipRoot(dt) {
       const C = keloClip, R = C.root, P = keloGroup.position, rot = keloGroup.rotation;
+      if (C.ch.bed !== undefined && keloBedOn()) { keloBedPose(C.ch.bed); return; }
       if (!R.O) R.O = new THREE.Vector3();
       const kp = C.ch.root !== undefined ? C.ch.root : 0;
       const kt = C.ch.tilt !== undefined ? C.ch.tilt : kp;

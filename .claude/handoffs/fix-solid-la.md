@@ -1,31 +1,43 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
-Branch fix/solid-la (Solid LA and farm #2). In it: trial/sixtyfifth 4770c749 (so sixty-fourth, solid-world). Main measured at 54cfb98c.
-
-Done
-- Checker: fix/solid-world2 5680fa1 (its three files) + our parts (solid-parts-out.cjs, solid-page-out.js: two lines in solid-check.cjs, both in the version hash). Asked of Solid world #2: take our lines into theirs.
-- LA doors (js/lashops.js laDoorsTick): open for him when his way leads through, shut behind him. The office tower's and the surf shop's never opened (main walks through the glass). Both reached now.
-- LA lifts (js/ladowntown.js): a real shaft cut through tower body, slabs, crown (laShaftCut); car and he move in one frame (tripRide). Sky Lounge 35.5 s -> 0.03 s; no exception in the checker.
-- LA people pass somebody standing only where the other side is free (laWalkSideFree; bus shelter): not measured yet.
-- Farm: the wire of pasture, pen and run in his plans (farm2FenceSolidFrame, on foot only), hen run gate folds back, narrow squares when nothing else leads out, the spot under a truck's tail, he stands beside the gates while the herd passes (FARM2_HERD_SIDE), latch spot 1.8 m in.
-- Tests: farm-fence-ways, farm-animals, la-towers, tower-rooms, solid-out.
-
-- LA measured, one checker version, 50 parts, main / branch (build before the people's passing side and the latch spot): steps done 99 / 99 of 101, he 172.6 / 5.2 s in things, people standing 3253 / 0 s, 0 page errors.
-
-- Farm, yard, quarry, built places, boarding, winter, one checker version, 52 parts, main / branch (the branch's code as it is now): steps done 572 of 590 / 590 of 608 (18 not done on each; the branch has 18 more steps, most of them yard spots, which the checker leaves out on main for want of room there), he 139.8 / 9.5 s in things, vehicles at home 0.6 / 1.0 s (the e-scooter leaving its place, 21.4,4.4), 0 page errors, none cut short. No walk that main finishes is missing here. Not finished on either: stalls south, stalls north-east, workshop north-east (inside or against buildings, four seasons), the plant's office.
-- Winter lift, soles: main -6.3 to -5 cm, here -1.8 to -0.2.
-
-Next, in order (coordinator)
-1. Merge trial/sixtyeighth 0d5b6863. Against sixtyseventh the conflicts were js/solid.js, scripts/solid-check.cjs, solid-parts.cjs, solid-parts-out.cjs. After it our counts must be measured again on the parts it touches.
-   Then full gates on a clean checkout, both builds, old saves (scripts/live-old-save.cjs, also IN_LA=1), READY. Affected tests passed before the merge (clock test cured after). "Herd out" is BUG-257, ours, after READY. Frame time: the steadier measure of Solid world #3, session_014qc4kKXDQHfSQ91a5EBEoY, not perf-two-builds.
-   Winter day (winterday, branch only): done unbroken, 720 game s, 33 things done, never stood waiting, he 2.6 s in things (snowman 12.5 cm, NetNode door 9 cm), scooter 0.8 s (38 cm at the Workshop, 32.2,3.9), 0 page errors.
-2. LA left over, 5.2 s: getting out of the Ferris wheel (his way out and the end of the pier pass its booth and bars at pier 11633,-22), the carousel's edge 5 cm, people under the pier arch at 11701,-21 (10 cm).
-3. Yard: he stands 1.2 s against a door frame at 48.6,-112 (9 cm).
-
-Open
-- Skins #9 (fix/skins) changes laTopMeshes in js/lashops.js; we do not touch it: leave it alone, and keep theirs if git asks when the two meet.
-- "Herd out" ends after about 312 s with "moving the whole herd", on main as well.
-- The game's own view in the LA lift looks at the shut doors from outside the car (lift-shots.cjs, 0-game-view); main not looked at.
-
-Commands
-- One spot, a few lines of play: node .claude/handoffs/fix-solid-la/dbg.cjs <_site> <play.js> [la|east|west]
-- Main and branch, every part, 4 at once: both.sh <tag> <list> <site> 4 (paths at its top); then cmp.cjs <main> <branch>
+Branch fix/farm-meadow, origin/trial/eightythird 94249f3 merged in (never fix/solid-la's head or trial/seventyninth). NOT READY: field work, see Next 1. Main measured at 42b6a39.
+## Part C, old mountain farms move to the meadow (Jeremiah, 2026-12-23: "Move it to the meadow"): BUILT, Solid LA #5
+- js/sitemigrate.js farmMigrateSave (called in js/main.js right after loading) > farmToMeadow. The site's id is the stamp; worked out first, put back whole when anything throws (then the farm stays up there and the next load tries again). farmLeftovers: pours left behind by a half-written save, a compact tractor saved in its old bay in the grain bin.
+- tests/farm-move.test.js: 7. Live, 8 saves from main (farm-saves.cjs, now also westherd, westpour, westthings, eastherd) with farm-moved.cjs: 0 differences in buildings, land, fields, plots, herd, hens, orchard, hay, stock, implements, money, vehicles; fields 0 m off; second load the same; 0 page errors. Measured at 82dacce; the bays and implement rows have moved since: run it again.
+- Played on the moved farm (westherd): hens fed, cattle fed, herd in, all true, no touches (before the implements moved); hauler takes the sold cow and brings two heifers, herd 5 > 7, gone, no touches (after).
+- Found on the way, the same on a farm always in the east (whether main has it: not checked): the hauler was called off by any vehicle with an empty measured body (guard in js/farmhaul.js farmHaulInWay; root in js/vehiclesolid.js vsBoxes, told Driving #31); the grain truck's bay 0.6 u in the barn wall, the compact's in the first grain bin; implements in one another; a tractor held still by its own hitched implement (userData.vsVehicle, js/farm.js farmImplFrame); vehicles sent through the machine shed (farmDrivePath in js/farmland.js: a way as wide as the vehicle; js/farm.js farmImplParkSpot and farmCouplingPoint laid out anew).
+## Field work (Solid LA #6, 2026-12-23): BUILT
+- main 54cfb98c, moved farm, all implements his: ploughing gave up 5 of 5 tries (a clear run / a clear approach), spraying the first time.
+- Causes, all in js/farm.js unless said: weeds and the fields' survey stakes (js/farmland.js farmBuildStakes) were solid; farmFollow took "already at the start" for an arrival and he set off askew; no room to turn at a field's end (farmRoundPath: back, one curve over the field, back to the start; farmStripRoom: how far in a strip starts); the tool's box took hidden mist and fan (farmSeenBox); combine boxed in and its header in a 7 m gap (FARM_BAYS, farmImplParkSpot); the cart's stop inside the cattle pen (farmUnloadSpots); a mounted header was nobody's thing (farmImplFrame vsVehicle: only while he drives that machine).
+- Coupling: farmAtCoupling measures the machine's own hitch, backs up to the tongue (the combine nose on to its header; cart and spreader drawn in from the lane), farmClearOf drives off straight, farmImplState.coupling = the implement counts as his own till he is clear of it. Header, sprayer, cart, spreader: no jump either way. PLOUGH, DISC, DRILL still jump: hitched from a slant and set back into the row, no room to turn between shed and row; for after the update.
+- Old bays: sitemigrate.js farmLeftovers / farmInOldBay sets machines saved there in their own bay at load.
+- Checks: tests/farm-fieldwork.test.js; live: field-all.sh (jobs on stdin: save, start implement, ops), field-work.play.js, hitch-all.play.js (PLAY=hitch-all), what-here.play.js (what a vehicle is held by at a spot).
+## Next
+1. After the update: room for plough, disc and drill so they too are set down without a jump (as the sprayer: tongue to open ground, a straight run in).
+2. BUG-285 second half (the lane meets the road with a hard step in width), a whole farm from survey to harvest, BUG-286, the leftovers below. Not tried: LA done, a combine or the hauler under way when saved.
+- GEMINI.md's farm lines hold only the short status; run-saved.sh plays several files side by side on one save (paths at its top are the old scratch folder); drive-spots.play.js drives one tractor from spot to spot.
+## BUG-265, the farm on flat meadow (Jeremiah, 2026-12-23: "The whole farm should be on flat meadow", "And just make the current location of the farm flat")
+A and B BUILT (new farms, farms already in the east); C: above.
+- js/farmland.js: the plants' pad stays level up to x 304, so the level is the highest the lane reaches from there at 1 in 8 (farmTopLevel 1.3; the old 2.9 left a 1 m cliff across the lane), farmSiteY caps farms saved at 2.9, farmRampAt is the ramp, no swell, the bank ends at the shore. The survey refuses the west by the same 1 in 8. Gate swing past square, culvert 9 u, gravel 0.015 on the ground, in fine strips up the ramp.
+- js/farmhaul.js: the rig stands on its axles; the gate waits for the trailer's tail. js/farm.js: farmStrayHome (a vehicle left on the meadow goes home before the land is worked), barn as wide as drawn. js/plantsite.js: the plant's barrier goes up for him on foot.
+- On the meadow in saves without a farm: own builds, plantings, digs end at x 86 (WORLD_MAX_X; read in the code), no snow turn-back past x 146 (snowOffHomeMap), siteMeadowTreeSpots keeps off the site; only vehicles can stand there.
+- Saves: node farm-saves.cjs <main _site> <out> [names], then node farm-load.cjs or farm-moved.cjs <new _site> <out>.
+- Numbers: farm year and farm work (8 parts) main / branch 117.4 / 0.5 s (the 0.5 cured after), steps 114 / 115 of 118; m7a, m7c 45 and 126 / 0 s; combine, forklift in and out 0 touches; frame time at the finished east farm +2.5 % High, +2.5 % Low (both orders averaged, +/- about 1).
+- Commands: farm-shots.cjs (pictures), perf-same-farm.cjs, lane-drive, stray, new-farm .play.js with dbg.cjs.
+- Open, not ours: the dark seam at the valley's east edge x 680 and the pickup that circles a spot behind it off the road map (both on main too; reported).
+READY reported at 326e966: 3517 of 3517, both builds, smoke, old saves at home and in LA. After it only the checker and this note changed.
+Unverified: a whole new farm from survey to harvest in one go; Medium, a graphics card; LA on together with the farm; an aircraft left on the meadow. The survey says 49k m3 cut, 5k filled; the game does not show where the rest goes.
+## After it
+5. DONE: yardWalk (4 parts 0 s; halls are built whole only when he is near, so the checker looks again there, S.off); no outdoor start inside the Workshop. Orchard post and barn corners: farmeast 1 to 10 all 0 s.
+6. Left: station steps 121.7,-28 and the coaster ramp (5 cm), not looked at; board2: 0.2 s in the excavator's door at 55.5,-160.7; yard1: a spot beside 94,-140 not reached (20 u off), not looked at.
+7. For Solid world (reported): put outdoors at the Workshop's door he hangs on its open leaf (53.45, 1.37) for good; seen only when the checker put him inside, not in play.
+## Done, main / branch, one checker version each time
+- LA, 50 parts (64c809f): finished 99 / 99 of 101, he 172.6 / 5.0 s in things, people standing 3253 / 0 s. Farm, yard, quarry, built, boarding, winter, 53 parts: finished 600 of 618 / 618 of 637, he 146.6 / 8.8 s.
+- e17f11b, 10 parts (hauler west, boarding, farm chores, winter day, pier, one LA walk): he 79.2 / 1.3 s, vehicles 186.2 / 8.8 s, all of the 8.8 in m7b; 0 page errors. m7b: main delivers 2, here 0.
+- Pier: floors under his feet, out of the gondola by its opening, round the wheel: 0 s there. BUG-264: 26 of 26 ways by the east gate. The scooter's dock: cured by Driving.
+- BUG-257: herd out 228 s, in 215 s; main gives up after 312 s, WITHOUT a calf in the herd too. The calf's pace (test) is one cause; what else held main's herd is not isolated.
+- Frame time against trial/seventythird, High: LA about +1 % (order swapped; +2.3 % as second build, +0.3 % as first), town -0.6 %. Low, LA: -2.4 %, one run. Medium not measured.
+- Gates on 34b52e4, clean checkout: 3494 of 3494, both builds, smoke, old saves at home and in LA. On trial/seventyninth the coordinator runs them. Three farm stops inside the barn and the shed taken out of the checker; the kelo-cab wait on a still clock (162 of 162).
+## Commands (.claude/handoffs/fix-solid-la/)
+- One spot: node dbg.cjs <_site> <play.js> [la|east|west] (names step, wait, F, site, X are taken)
+- Main and branch: S=<scratch> bash both.sh <tag> <list, a part a line> <site> 4; cmp.cjs <main> <branch>; places.cjs <folder>. A run stopped half way leaves cut-off json files: delete them.
+- Frame time with LA: perf-same-la.cjs beside the scripts of fix/solid-world2; four browsers at most, draws alike, order swapped

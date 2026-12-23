@@ -2,12 +2,14 @@
 // Nothing here reads the game's own lists of what is solid (worldObstacles, wsObstacles): it measures triangles.
 //   body    a capsule along his trunk (hips to shoulders, as thick as his waist) and one along each thigh and shin, at the
 //           places his joints are drawn this frame. From 0.35 u over his soles up: what is lower he steps over. Not his
-//           arms, hands, head, feet, nor what he carries.
+//           head, feet, nor what he carries.
+//   arms    forearms and hands while he walks, a number of their own (S.arms), never in the seconds of his body.
+//   (not what is painted on a surface: soft shadows, marks, pools of light)
 //   things  every mesh drawn and every copy of an instanced one, by its own triangles (a tree of boxes per shape).
 // window.__solid: { hits, frames, ... }; __solid.frame(ms) once after every frame.
 (() => {
   const S = window.__solid = { hits: new Map(), frames: 0, walked: 0, tol: 0.048, veh: new Map(), step: '', skipNames: {}, cost: 0 };
-  const U = 1.6, FOOT = 0.35, R_TRUNK = 0.18, R_THIGH = 0.09, R_SHIN = 0.06;
+  const U = 1.6, FOOT = 0.35, R_TRUNK = 0.18, R_THIGH = 0.09, R_SHIN = 0.06, R_ARM = 0.055;
   // --- a tree of boxes over a shape's triangles
   const trees = new WeakMap();
   function build(tri) {   // tri: Float32Array, 9 numbers a triangle
@@ -113,7 +115,7 @@
       if (!o.visible || COPIES.has(o.name) || own.has(o) || homeKids.has(o)) return;
       if (o.isMesh && o.geometry && o.geometry.attributes.position && !o.isSkinnedMesh && !o.isBatchedMesh) {
         const mt = Array.isArray(o.material) ? o.material[0] : o.material;
-        const air = !mt || mt.visible === false || mt.blending === THREE.AdditiveBlending || mt.side === THREE.BackSide || (mt.opacity < 0.05) || AIR.test(o.name || '');
+        const air = !mt || mt.visible === false || mt.blending === THREE.AdditiveBlending || mt.blending === THREE.MultiplyBlending || (mt.transparent && mt.depthWrite === false && mt.polygonOffset) || mt.side === THREE.BackSide || (mt.opacity < 0.05) || AIR.test(o.name || '');
         if (!air) {
           let k = same2(o); if (!k) { k = { m: o.matrixWorld.clone(), box: o.isInstancedMesh ? null : boxOf(o.geometry, o.matrixWorld), geo: o.geometry }; keep.set(o, k); }
           // (all its copies far off: one look at the box round them. A moved copy has a new version)
@@ -129,6 +131,8 @@
       for (const c of o.children) go(c);
     })(scene);
     for (const it of out) { it.name = path(it.o); const p = PASS.find(q => q[0].test(it.name)), mt = Array.isArray(it.o.material) ? it.o.material[0] : it.o.material; let up = it.o, said = null; while (up && !said) { said = up.userData && (up.userData.solidPass || (up.userData.natureModel === 'reeds' && 'reeds bend aside') || (/^(grass|flowers)$/.test(up.userData.fx) && 'soft plants bend aside')); up = up.parent; } if (p) it.pass = p[1]; else if (it.o.userData.gravity !== undefined && it.o.userData.life !== undefined) it.pass = 'drops and splinters in the air'; else if (/^(grass|flowers)$/.test(it.o.userData.fx || '')) it.pass = 'soft plants bend aside'; else if (said || mt.userData.solidPass) it.pass = said || mt.userData.solidPass; else if (mt.userData.seasonal) it.pass = "a tree's crown: twigs and needles give way"; else if (it.i < 0 && isGround(it.o)) it.pass = 'the ground itself: he walks on it, and wades where snow lies on it'; }
+    // (rings that spread on the lake round him as he swims: flat, see-through, lying on the water)
+    for (const it of out) if (!it.pass && it.geo.type === 'RingGeometry') { const mt = Array.isArray(it.o.material) ? it.o.material[0] : it.o.material, y = it.m ? it.m.elements[13] : it.o.matrixWorld.elements[13]; if (mt.transparent && !(it.geo.boundingBox || (it.geo.computeBoundingBox(), it.geo.boundingBox)).max.z && Math.abs(y - WATER_LEVEL) < 0.15) it.pass = 'a ripple on the water'; }
     return out.filter(it => { if (it.pass) S.skipNames[it.name] = it.pass; return !it.pass; });
   }
   // (the big sheets with no name: wide, and laid flat)
@@ -165,7 +169,7 @@
   { let bp = state.botPos; Object.defineProperty(state, 'botPos', { configurable: true, enumerable: true, get: () => bp, set: v => { bp = v; writer = new Error(); } }); }
   const who = () => { const l = String(writer && writer.stack || '').split('\n').slice(2).map(s => (s.match(/at (?:async )?(?:Object\.)?([\w$.]+)/) || [])[1]).filter(n => n && !/^(http|new|Promise|run|step)/.test(n)); return l.slice(0, 2).join('<'); };
   const V = () => new THREE.Vector3(), J = { hip: V(), top: V(), lh: V(), lk: V(), lf: V(), rh: V(), rk: V(), rf: V(), a: V(), b: V(), up: V() };
-  const last = { x: null, z: null, y: null };   // (y: his height a frame ago. Going up or down stairs his shins pass close over the treads: told apart)
+  const last = { x: null, z: null, y: null };
   // Cut a limb at the height below which he steps over things
   function cut(a, b, y) { if (a.y <= y && b.y <= y) return false; const lo = a.y < b.y ? a : b, hi = lo === a ? b : a; if (lo.y < y) lo.lerp(hi, (y - lo.y) / (hi.y - lo.y)); return true; }
   S.body = () => {   // the capsules of his drawn body now: [[name, from, to, radius]]
@@ -194,7 +198,7 @@
     const t0 = S.real(); S.frames++;
     if (typeof keloGroup === 'undefined' || !keloGroup || keloGroup.visible === false) return;
     const px = keloGroup.position.x, pz = keloGroup.position.z, moved = last.x === null ? 0 : Math.hypot(px - last.x, pz - last.z); last.x = px; last.z = pz; if (moved < 3) S.walked += moved;
-    place(px);
+    place(px); if (S.off) { listAt = -9; return; }   // (a part looks for a place to put him down: nothing is counted)
     if (S.frames - listAt >= 8 || moved > 0.5) { items = gather(px, pz, 1.6); listAt = S.frames; }
     const body = S.body(), ride = state.riding && typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[state.riding] : null;
     const bent = Math.max(J.lh.y, J.rh.y) - Math.min(J.lf.y, J.rf.y) < KELO_LEG_Y * 0.72, lying = J.up.y < 0.6;
@@ -205,19 +209,32 @@
       for (const [n, a, b, r] of body) { const d = depth(it, a, b, r); if (d > deep) { deep = d; part = n; } }
       if (deep <= S.tol || !shown(it.o)) continue;
       if (ride && under(it.o, ride)) continue;
-      { let q = it.o, held = false; while (q && !held) { held = Boolean(q.userData && (q.userData.heldTool || q.userData.grips || q.userData.grip)) || /^(heatGlove|glass_tool_|glove)/.test(q.name || ''); q = q.parent; } if (held && Math.hypot(it.box.getCenter(new THREE.Vector3()).x - px, it.box.getCenter(new THREE.Vector3()).z - pz) < 2) continue; }   // (worn, or in his hands)
+      { let q = it.o, held = false; while (q && !held) { held = Boolean(q.userData && (q.userData.heldTool || q.userData.grips || q.userData.grip)) || /^(heatGlove|nitrileGlove|glass_tool_|glove)/.test(q.name || ''); q = q.parent; } if (held && Math.hypot(it.box.getCenter(new THREE.Vector3()).x - px, it.box.getCenter(new THREE.Vector3()).z - pz) < 2) continue; }   // (worn, or in his hands)
       if ((typeof carriedObject !== 'undefined' && carriedObject && under(it.o, carriedObject)) || under(it.o, keloGroup)) continue;
-      const trip = typeof indoorTrip !== 'undefined' && indoorTrip.active, how = ride ? 'riding' : trip && indoorTrip.seated ? 'seated' : trip && part === 'shin' && Math.abs(keloGroup.position.y - (last.y ?? keloGroup.position.y)) > 0.004 ? 'on stairs' : (typeof vehClimb !== 'undefined' && vehClimb && under(it.o, vehicleMeshes[vehClimb.id])) || (trip && indoorTrip.into && under(it.o, indoorTrip.into)) || offTruck(it.o) ? 'boarding' : lying ? 'lying' : bent && (moved < 0.01 || (trip && !indoorTrip.path)) ? 'seated' : moved < 0.002 ? 'standing' : trip && indoorTrip.path ? 'indoor walk' : keloSim.walking && !trip ? 'outdoor walk' : trip ? 'indoor script' : 'script ' + who();
+      const trip = typeof indoorTrip !== 'undefined' && indoorTrip.active, how = ride ? 'riding' : trip && indoorTrip.seated ? 'seated' : (typeof vehClimb !== 'undefined' && vehClimb && under(it.o, vehicleMeshes[vehClimb.id])) || (trip && indoorTrip.into && under(it.o, indoorTrip.into)) || offTruck(it.o) ? 'boarding' : lying ? 'lying' : bent && (moved < 0.01 || (trip && !indoorTrip.path)) ? 'seated' : moved < 0.002 ? 'standing' : trip && indoorTrip.path ? 'indoor walk' : keloSim.walking && !trip ? 'outdoor walk' : trip ? 'indoor script' : 'script ' + who();
       const site = trip && indoorTrip.site ? indoorTrip.site.key || indoorTrip.site.name : '', nm = it.name || 'unnamed ' + it.geo.type + ' in ' + (path(it.o.parent) || 'the scene');
       const c = it.box.getCenter(new THREE.Vector3()), key = [nm, it.geo.uuid, it.i, how, Math.round(px / 2), Math.round(pz / 2)].join('|');
       let h = S.hits.get(key); if (!h) S.hits.set(key, h = { what: nm + (it.name ? '' : nearBy(c)), kind: it.geo.type, mat: ((Array.isArray(it.o.material) ? it.o.material[0] : it.o.material).name || ''), size: it.box.getSize(new THREE.Vector3()).toArray().map(v => +v.toFixed(2)), copy: it.i, chain: (() => { const c = []; let q = it.o; while (q && q !== scene && c.length < 6) { c.push((q.name || q.type) + Object.keys(q.userData).slice(0, 6).join('+')); q = q.parent; } const m = Array.isArray(it.o.material) ? it.o.material[0] : it.o.material; return c.join('<') + ' #' + (m.color ? m.color.getHexString() : '') + ' op' + m.opacity + ' ' + m.type; })(), how, part, at: [px, keloGroup.position.y, pz].map(v => +v.toFixed(2)), thing: [c.x, c.y, c.z].map(v => +v.toFixed(2)), deep: 0, ms: 0, doing: '', step: S.step, floor: site });
-      if (!/^(seated|lying|boarding|on stairs)/.test(how)) event('he', px, pz, deep, ms, S.step);
+      if (!/^(seated|lying|boarding)/.test(how)) event('he', px, pz, deep, ms, S.step);
       h.ms += ms; if (deep > h.deep) { h.deep = deep; h.part = part; h.at = [px, keloGroup.position.y, pz].map(v => +v.toFixed(2)); h.doing = String(state.moodTitle || '').slice(0, 60); }
     }
+    arms(ms);
     vehicles(ms);
     last.y = keloGroup.position.y;
     S.cost += S.real() - t0;
   };
+  // His forearms and hands while he walks (at work they are meant to be on things): each frame with one of them over 3 cm deep in a thing once
+  S.arms = { walking: 0, ms: 0, things: new Map() };
+  const A1 = V(), A2 = V();
+  function arms(ms) {
+    if (state.riding || !(typeof indoorTrip !== 'undefined' && indoorTrip.active ? indoorTrip.path : typeof keloSim !== 'undefined' && keloSim.walking)) return;
+    S.arms.walking += ms; let any = false; const held = typeof carriedObject !== 'undefined' && carriedObject;
+    for (const [E, H] of [[keloLeftElbow, keloLeftHand], [keloRightElbow, keloRightHand]]) { E.getWorldPosition(A1); H.localToWorld(A2.set(0, -KELO_PALM, 0));
+      for (const it of items) { const d = depth(it, A1, A2, R_ARM); if (d <= S.tol || under2(it.o, keloGroup) || (held && under2(it.o, held))) continue;
+        let q = it.o, own = false; while (q && !own) { own = !q.visible || Boolean(q.userData && (q.userData.heldTool || q.userData.grips || q.userData.grip)) || /^(heatGlove|nitrileGlove|glass_tool_|glove)/.test(q.name || ''); q = q.parent; } if (own) continue;
+        any = true; const c = it.box.getCenter(new THREE.Vector3()), k = (it.name || 'unnamed ' + it.geo.type) + ' @' + c.x.toFixed(1) + ',' + c.z.toFixed(1), l = S.arms.things.get(k) || { ms: 0, d: 0 }; l.ms += ms; if (d > l.d) { l.d = d; l.at = [keloGroup.position.x, keloGroup.position.z].map(v => +v.toFixed(2)); l.step = S.step; } S.arms.things.set(k, l); } }
+    if (any) S.arms.ms += ms;
+  }
   // --- vehicles: chords straight through what is drawn of each, from side to side and from end to end, drawn in by 3 cm at
   // both ends (its own shape as it was when first seen; a boom or a bed that has moved since is not followed). A chord that
   // meets a face of anything else is a touch deeper than 3 cm. Only vehicles that move this frame; the one it tows, and
@@ -265,14 +282,16 @@
   function vehicles(ms) {
     if (typeof vehicleMeshes === 'undefined') return;
     const LL = lifters(), has = new Set(LL.map(l => l.id));
-    for (const l of (state.vehicles || []).concat(bowser, rig).filter(v => !has.has(v.id)).map(v => ({ v, id: v.id, name: v.name, g: meshOf(v.id), sig: '' })).concat(LL)) {
+    for (const l of (state.vehicles || []).concat(bowser, rig).filter(v => !has.has(v.id)).flatMap(v => { const g = meshOf(v.id), t = g && g.userData && g.userData.trailer, a = { v, id: v.id, name: v.name, g, sig: '' };
+      // (the low-loader's trailer turns on its kingpin: a shape of its own, where it is drawn. Kept straight behind the tractor it "stood" in the Workshop in every bend it passed clear)
+      return t && t.isObject3D ? [{ ...a, less: t }, { ...a, id: v.id + ':trailer', g: t }] : [a]; }).concat(LL)) {
       const v = l.v || l, g = l.g; if (!g || !g.visible || !g.parent) continue;
       const e = g.matrixWorld.elements; let L = vlast.get(g); if (!L) vlast.set(g, L = { m: Array.from(e), n: 0, items: [], at: -99, C: null });
       let far = 0; for (const i of [0, 2, 12, 13, 14]) far = Math.max(far, Math.abs(e[i] - L.m[i])); const gone = Math.hypot(e[12] - L.m[12], e[14] - L.m[14]); if (gone > 0.002 && gone < 3) S.rolled[l.id] = (S.rolled[l.id] || 0) + gone; L.m = Array.from(e); if (L.sig !== undefined && L.sig !== l.sig) { far = 1; L.C = null; L.at = -99; } L.sig = l.sig; if (far < 0.002) continue;
       if (typeof flyAloft === 'function' && state.riding === v.id && flyAloft()) continue;
-      if (!L.C) { L.C = chordsOf(g, l.foot); if (!L.C) continue; }
+      if (!L.C) { const on = l.less && l.less.visible; if (l.less) l.less.visible = false; try { L.C = chordsOf(g, l.foot); } finally { if (l.less) l.less.visible = on; } if (!L.C) continue; }
       if (S.frames - L.at >= 10) { L.items = gather(e[12], e[14], L.C.r + 1.2); L.at = S.frames; }
-      const own = new Set([g, keloGroup]); ownOf(v, own); if (/^haul-/.test(v.id)) rig.forEach(q => { const m = meshOf(q.id); if (m) own.add(m); }); if (v.trailer && vehicleMeshes[v.trailer]) own.add(vehicleMeshes[v.trailer]); (state.vehicles || []).forEach(w => { if ((w.towedBy === v.id || w.id === v.towing || w.id === v.towedBy || w.hitchedTo === v.id || w.on === v.id || v.on === w.id) && vehicleMeshes[w.id]) own.add(vehicleMeshes[w.id]); });
+      const own = new Set([g, keloGroup, vehicleMeshes[v.id]]); ownOf(v, own); if (/^haul-/.test(v.id)) rig.forEach(q => { const m = meshOf(q.id); if (m) own.add(m); }); if (v.trailer && vehicleMeshes[v.trailer]) own.add(vehicleMeshes[v.trailer]); (state.vehicles || []).forEach(w => { if ((w.towedBy === v.id || w.id === v.towing || w.id === v.towedBy || w.hitchedTo === v.id || w.on === v.id || v.on === w.id) && vehicleMeshes[w.id]) own.add(vehicleMeshes[w.id]); });
       const A = L.C.chords.map(c => [c[0].clone().applyMatrix4(g.matrixWorld), c[1].clone().applyMatrix4(g.matrixWorld)]);
       for (const it of L.items) {
         let o = it.o, mine = false; while (o) { if (own.has(o)) { mine = true; break; } o = o.parent; } if (mine || (l.own && l.own(it.o))) continue;
@@ -297,5 +316,5 @@
   S.events = new Map();
   const event = (who, x, z, cm, ms, step) => { const now = S.frames; let e = S.events.get(who); if (!e || now - e.last > 30 || Math.hypot(x - e.x, z - e.z) > 6) { if (e) S.done.push(e); S.events.set(who, e = { who, x, z, ms: 0, cm: 0, last: -1, step }); } e.x = x; e.z = z; e.cm = Math.max(e.cm, cm); if (e.last !== now) { e.ms += ms; e.last = now; } };
   S.done = []; S.event = event;
-  S.report = () => ({ frames: S.frames, walked: +(S.walked / U).toFixed(0), rolled: Object.fromEntries(Object.entries(S.rolled).map(([k, d]) => [k, Math.round(d / U)])), costMs: +(S.cost / Math.max(1, S.frames)).toFixed(2), passed: S.skipNames, events: S.done.concat([...S.events.values()]).map(e => ({ who: e.who, at: [+e.x.toFixed(1), +e.z.toFixed(1)], s: +(e.ms / 1000).toFixed(2), cm: +(e.cm / U * 100).toFixed(1), step: e.step })), hits: [...S.hits.values()].map(h => ({ ...h, cm: +(h.deep / U * 100).toFixed(1), s: +(h.ms / 1000).toFixed(2) })) });
+  S.report = () => ({ arms: { walking: +(S.arms.walking / 1000).toFixed(1), s: +(S.arms.ms / 1000).toFixed(2), things: [...S.arms.things].map(([what, l]) => ({ what, s: +(l.ms / 1000).toFixed(2), cm: +(l.d / U * 100).toFixed(1), at: l.at, step: l.step })).sort((a, b) => b.s - a.s).slice(0, 40) }, frames: S.frames, walked: +(S.walked / U).toFixed(0), rolled: Object.fromEntries(Object.entries(S.rolled).map(([k, d]) => [k, Math.round(d / U)])), costMs: +(S.cost / Math.max(1, S.frames)).toFixed(2), passed: S.skipNames, events: S.done.concat([...S.events.values()]).map(e => ({ who: e.who, at: [+e.x.toFixed(1), +e.z.toFixed(1)], s: +(e.ms / 1000).toFixed(2), cm: +(e.cm / U * 100).toFixed(1), step: e.step })), hits: [...S.hits.values()].map(h => ({ ...h, cm: +(h.deep / U * 100).toFixed(1), s: +(h.ms / 1000).toFixed(2) })) });
 })();

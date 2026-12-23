@@ -1,0 +1,1 @@
+state.belongings.push({ name: 'A pickup truck', category: 'vehicle', at: Date.now() }); const v = registerVehicle('A pickup truck'); v.fuel = 0; state.knowHow.pickup = state.knowHow.pickup || { at: Date.now(), from: 'x', how: '' }; renderVehicles3D(); return 'fuel ' + v.fuel;

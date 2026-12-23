@@ -161,15 +161,18 @@ function roundPointTexture() {
     }
 
 // Solid things cast shadows; tiny ones (and glass, labels, effects) don't bother
-function updateShadowCasters() {
+// (`only`: the parts about to be joined; a whole look round the world for each of 38 joins cost 47 ms at the start)
+function updateShadowCasters(only = null) {
       if (!scene) return;
       const min = graphics().castMin;
-      scene.traverse(o => {
+      (only && only.isObject3D ? only : scene).traverse(o => {
         if (!o.isMesh || shadowCastersChecked.has(o)) return;
         shadowCastersChecked.add(o);
         // (castLocked: the builder already chose its shadows, e.g. ground and far trees that cast on High only)
         if (o.userData.castLocked) return;
         const m = Array.isArray(o.material) ? o.material[0] : o.material;
+        // (a pane throws no shadow, but stands in one: the moon shone through the roof and as a star in the windows' inside)
+        if (m && m.isMeshStandardMaterial && m.transparent && m.roughness < 0.2 && m.opacity > 0.1 && m.opacity < 0.9 && !o.userData.noShadow) o.receiveShadow = true;
         if (!m || m.isMeshBasicMaterial || m.isShaderMaterial || (m.transparent && m.opacity < 0.9) || o.userData.noShadow) return;
         if (o === terrainGroundMesh || (o.geometry && o.geometry.parameters && o.geometry.parameters.width >= 300)) return;
         o.receiveShadow = true;
@@ -407,6 +410,21 @@ function envDrawInto(kept, from) {
       renderer.autoClear = autoClear;
       pmremGenerator.fromCubemap(R.cube.texture, kept);
       return kept;
+    }
+
+// The way every later refresh of the light goes, gone once at the start (js/shaderwarm.js shaderWarmPasses): the sky drawn again
+// into the textures it already has, the same picture, and the photos' blend prepared before the photos are here. The first use
+// of a shader waits for every one the driver was given before it: when the photo came after the world's, 2 to 3.6 s in one frame
+function envShaderAhead() {
+      if (!pmremGenerator || !skyEnvScene || !envTarget) return;
+      SKY_STATE.envKey = SKY_STATE.skyKey = '';
+      updateEnvironment();
+      if (!envRefresh.cube || !THREE.HDRLoader) return;
+      if (!envScene) buildEnvScene();
+      renderer.setRenderTarget(envRefresh.cube);
+      renderer.compile(envScene, envRefresh.cam.children[0]);
+      const made = renderer.properties.get(envSphere.material).currentProgram;
+      if (made) made.getUniforms();
     }
 
 // Re-render the lighting environment when the light has changed enough to notice
@@ -1585,9 +1603,23 @@ function updateGrassTufts() {
     }
 
 // --- 15. Homeworld Shoreline Foam, Mist, Reeds, Fireflies, Rain Puddles & Dust Haze -----------------
+// Where the fireflies are at dusk: in the garden between the cafe and the NetNode, over the grass before his house, and along the
+// lake; each stays within 0.8 of its place. (Half of them flew in the NetNode and the shops, through the walls)
+function fireflyPlace(i) {
+  const u = 0.5 + 0.5 * Math.sin(i * 7.3), w = 0.5 + 0.5 * Math.cos(i * 5.1);
+  return i % 3 === 0 ? [-12 + u * 3.4, -2 + w * 7] : i % 3 === 1 ? [-4 + u * 6, -10 + w * 5] : [-16 + u * 34, 9 + w * 2.5];
+}
 (function initHomeRealismExtras() {
   if (typeof window === 'undefined' || typeof keloEveryFrame !== 'function') return;
   let built = false, foamA = null, foamB = null, mistGroup = null, reedMesh = null;
+  // A point of light, soft all round (they were bare squares)
+  function fireflyPicture() {
+    const c = document.createElement('canvas'); c.width = c.height = 32;
+    const x = c.getContext('2d'), g = x.createRadialGradient(16, 16, 0, 16, 16, 16);
+    g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.3, 'rgba(255,255,255,0.9)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = g; x.fillRect(0, 0, 32, 32);
+    return new THREE.CanvasTexture(c);
+  }
   let fireflies = null, fireflyData = [], puddleGroup = null, hazeGroup = null;
   let seasonPts = null, seasonData = [];
   const roadMats = [];
@@ -1612,6 +1644,7 @@ function updateGrassTufts() {
     const mistMat = new THREE.MeshBasicMaterial({ color: 0xf1f5f9, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
     for (let i = 0; i < 4; i++) {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(24 + i * 4, 5.5).rotateX(-Math.PI / 2), mistMat);
+      m.userData.solidPass = 'morning mist';   // (it lay across the lake as solid as a wall: the rowboat stood behind it for good)
       m.position.set(-18 + i * 12, wl + 0.45 + i * 0.12, Math.max(...[-1, 0, 1].map(k => siteShoreZ(-18 + i * 12 + k * (12 + i * 2)))) + 6.5 + (i % 2) * 5);
       mistGroup.add(m);
     }
@@ -1642,14 +1675,13 @@ function updateGrassTufts() {
     const ffCount = 28;
     const ffPos = new Float32Array(ffCount * 3);
     for (let i = 0; i < ffCount; i++) {
-      const gx = (i % 2 === 0 ? -10 : 4) + (Math.sin(i * 7.3) * 9);
-      const gz = (i % 2 === 0 ? -2 : 6.5) + (Math.cos(i * 5.1) * 4);
+      const [gx, gz] = fireflyPlace(i);
       fireflyData.push({ bx: gx, bz: gz, phase: i * 0.9 });
       ffPos[i * 3] = gx; ffPos[i * 3 + 1] = 0.8; ffPos[i * 3 + 2] = gz;
     }
     const ffGeo = new THREE.BufferGeometry();
     ffGeo.setAttribute('position', new THREE.BufferAttribute(ffPos, 3));
-    const ffMat = new THREE.PointsMaterial({ color: 0xfef08a, size: 0.16, transparent: true, opacity: 0, depthWrite: false });
+    const ffMat = new THREE.PointsMaterial({ color: 0xfef08a, map: fireflyPicture(), size: 0.2, transparent: true, opacity: 0, depthWrite: false });
     fireflies = perfDriftBall(new THREE.Points(ffGeo, ffMat), 1.4);
     scene.add(fireflies);
 

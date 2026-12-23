@@ -73,7 +73,7 @@ const RIDE = (f) => `const v = { id: 'veh-t', name: 'A dump truck', kind: 'truck
   const m = new THREE.Group(); m.add(new THREE.Mesh(new THREE.BoxGeometry(9.6, 4, 4))); m.position.set(v.x, 0, v.z); vehicleMeshes[v.id] = m;
   state.botPos.x = ${f[0]}; state.botPos.z = ${f[1]}; railBridgeBot = null; drvLog.length = 0;`;
 
-test('driving a motor vehicle: the ground beside the span is as before; on foot, the bike or the e-scooter it is open', () => {
+test('the ground beside the span is open to him on foot, on wheels and in a motor vehicle on the ground (the airplane goes under it on its trailer)', () => {
   const J = setup();
   const cell = `const c = Math.floor((62 - PATH_MIN_X) / PATH_CELL), r = Math.floor((-100.5 - PATH_MIN_Z) / PATH_CELL);`;
   const foot = J(`state.botPos.x = 12; state.botPos.z = -14; ${cell} return pathBlockedGrid({ x: 60, z: -128 }, { x: 12, z: -14 })[r * PATH_COLS + c];`);
@@ -83,7 +83,7 @@ test('driving a motor vehicle: the ground beside the span is as before; on foot,
   assert.strictEqual(foot, 0, 'on foot, just north of the span: open');
   assert.strictEqual(bike, 0, 'on the bike (the footpath rule): open');
   assert.strictEqual(scooter, 0, 'on the e-scooter: open');
-  assert.strictEqual(ride, 1, 'riding: as before');
+  assert.strictEqual(ride, 0, 'in a truck on the ground: open too (it shut the whole of Pass Road there)');
 });
 
 test('a drive from Bridge Lane to the east ramp takes the deck', () => {
@@ -147,4 +147,27 @@ test('a truck on the deck: the deck ahead is clear to the east ramp; on the grou
   assert.deepStrictEqual(r.ahead, [], `in the way on the deck: ${JSON.stringify(r.ahead)}`);
   assert.ok(!r.partial && Math.hypot(r.end.x - 160, r.end.z + 94) < 0.5, JSON.stringify(r));
   assert.ok(r.found && r.under < 0, `the platform under the deck is solid on the ground (${r.under})`);
+});
+
+// BUG-318: from the east ramp to the west one he turned round and walked down again: the deck more than 12 u ahead of him was
+// planned as the ground under it, an abutment's face and the piers across his way.
+test('from anywhere on the ramps he is sent over the deck, from the ground up a ramp by its foot, and from the ramp down it', () => {
+  const J = setup();
+  const PLAN = (f, t, y) => `state.riding = null; state.botPos.x = ${f[0]}; state.botPos.z = ${f[1]}; railBridgeBot = null; ${y ? `railBridgeNoteBot(railBridgeRawSurfaceAt(${f[0]}, ${f[1]}));` : ''}
+    const p = findPath({ x: ${f[0]}, z: ${f[1]} }, { x: ${t[0]}, z: ${t[1]} }), partial = currentPathPartial; let len = 0, a = { x: ${f[0]}, z: ${f[1]} };
+    for (const q of p) { len += Math.hypot(q.x - a.x, q.z - a.z); a = q; }
+    return { partial, end: [a.x, a.z], len, plan: railBridgePlan };`;
+  const there = (r, t, what) => assert.ok(!r.partial && !r.plan && Math.hypot(r.end[0] - t[0], r.end[1] - t[1]) < 0.01, `${what}: ${JSON.stringify(r)}`);
+  for (const [f, t] of [[[200, -96], [90, -94]], [[192, -97], [90, -94]], [[165, -97], [90, -94]], [[138, -98], [90, -94]], [[116, -95], [90, -94]], [[90, -94], [200, -96]]]) {
+    const r = J(PLAN(f, t, true));
+    there(r, t, `${f} -> ${t}`);
+    assert.ok(r.len < Math.hypot(f[0] - t[0], f[1] - t[1]) + 4, `${f} -> ${t}: straight over the deck (${r.len})`);
+  }
+  for (const [f, t, y] of [[[20, -50], [200, -96]], [[200, -96], [20, -50], true], [[126, -98], [90, -94]]]) there(J(PLAN(f, t, y)), t, `${f} -> ${t}`);
+});
+
+test('his shoreline place is dry, a step from the water', () => {
+  const { run } = loadBundle();
+  const r = JSON.parse(run(`JSON.stringify((() => { const s = TOWN_LOCATIONS.shoreline, d = z => WATER_LEVEL - getAnalyticalGroundHeight(s.x, z); return [d(s.z), d(s.z + 1.6)]; })())`));
+  assert.ok(r[0] < 0 && r[1] > 0, `water over the ground there ${r[0]}, 1 m on ${r[1]}`);
 });

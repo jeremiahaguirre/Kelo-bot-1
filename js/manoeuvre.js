@@ -411,6 +411,7 @@ function manLoop(s, goal, me, share = null) {
 // corner by the Disposal Pit into the end of Main Street and it stopped there for good (BUG-127). Its ground is
 // js/rigplan.js rigGround: with the walking grid's 0.73 u round every wall no curve at all fits that corner.
 const MAN_CORNER_LEN = 8;        // machines at least this long (5 m)
+const MAN_CURVE_LEN = 7;         // the curve before a corner from this length on (4.4 m): the pickup swung out to the far side of a crossing first (BUG-277)
 const MAN_CORNER_TURN = 0.35;    // corners sharper than this (20 degrees)
 const MAN_CORNER_SPEED = 4;      // units a second (9 km/h)
 const MAN_CORNER_ON = 7;         // the curve ends where the way goes on straight for this far
@@ -427,7 +428,7 @@ function manAlong(p, route, ahead) {
       return null;
     }
 function manCorner(p, heading, speed, me) {
-      if (manState.traj || !me || me.tracked || me.artic || me.len < MAN_CORNER_LEN || typeof currentPath === 'undefined' || currentPath.length < 2 || typeof rigGround !== 'function') return false;
+      if (manState.traj || !me || me.tracked || me.artic || me.len < MAN_CURVE_LEN || typeof currentPath === 'undefined' || currentPath.length < 2 || typeof rigGround !== 'function') return false;
       if ((typeof pathOffGrid === 'function' && pathOffGrid(p)) || (typeof maintTow !== 'undefined' && maintTow && maintTow.following && maintTow.tow && maintTow.tow.id === state.riding)) return false;
       const K = manCornerLast, R = me.turnR, dc = Math.hypot(currentPath[0].x - p.x, currentPath[0].z - p.z), gone = Math.hypot(p.x - K.x, p.z - K.z);
       if (dc > 2 * R + 8) return false;
@@ -766,18 +767,30 @@ function manStart(s, goal, me, opts, to, next = null) {
       if (roll) s = roll.to;
       if (roll && manFailedHere(s, goal)) { drvNote('manoeuvre-skip'); return false; }
       const begin = traj => { Object.assign(manState, { traj, i: 0, s: 0, v: 0, pause: 0, goal: to, rider: state.riding }); return true; };
-      const share = {}, loop = manLoop(s, goal, me, share);
-      if (loop && !roll) return begin(loop);
-      // (found at once, from where it will stand: it rolls out to there first. Begun at once it jumped there, 2.3 u, BUG-212)
-      if (loop) {
-        const wait = [{ x: s.x, z: s.z, h: s.h, rev: false }];
-        return begin(Object.assign(wait, { roll, from: s, goal, next: null, ready: { done: true, traj: loop }, pending: { step: () => wait.ready } }));
+      const share = {}, search = () => (opts.aims ? rigCornerJob(s, opts.aims, me, opts) : manPlanJob(s, goal, me, opts, share));
+      // (still rolling: the loop in the next frame, what the search needs in the one after, then the search. All of it in the frame that
+      // had looked for the way as well was one frame of 97 to 111 ms in the middle of the mixer's drive)
+      if (roll) {
+        let looked = false, job = null;
+        const hold = [{ x: s.x, z: s.z, h: s.h, rev: false }];
+        hold.pending = { step: ms => {
+          // (found at once, from where it will stand: it rolls out to there first. Begun at once it jumped there, 2.3 u, BUG-212)
+          if (!looked) { looked = true; const loop = manLoop(s, goal, me, share); return loop ? { done: true, traj: loop } : { done: false }; }
+          if (!job) { job = search(); return { done: false }; }
+          return job.step(ms);
+        } };
+        if (typeof keloSim !== 'undefined') hold.pending.frame = keloSim.lastT;
+        Object.assign(hold, { from: s, goal, next: null, roll });   // (next plans from where it was when it began to roll: set back there it jumped 2.4 u)
+        drvNote('manoeuvre-planning');
+        return begin(hold);
       }
+      const loop = manLoop(s, goal, me, share);
+      if (loop) return begin(loop);
       // (the search itself begins with the next frame: this one has had the route search and the loop)
-      const job = opts.aims ? rigCornerJob(s, opts.aims, me, opts) : manPlanJob(s, goal, me, opts, share);
+      const job = search();
       const hold = [{ x: s.x, z: s.z, h: s.h, rev: false }];
       if (typeof keloSim !== 'undefined') job.frame = keloSim.lastT;   // (not in the second step of this same frame either: manPose)
-      hold.pending = job; hold.from = s; hold.goal = goal; hold.next = roll ? null : next; hold.roll = roll;   // (next plans from where it was when it began to roll: set back there it jumped 2.4 u)
+      hold.pending = job; hold.from = s; hold.goal = goal; hold.next = next;
       drvNote('manoeuvre-planning');
       return begin(hold);
     }
@@ -914,10 +927,12 @@ function manPose(dt) {
         else if (r.done) {
           if (r.failed) manRememberFailed(T.from, T.goal);
           M.traj = null;
-          // (found at once that there is none: the route he has stands, or what else there was to try)
+          // (none: what else there was to try, a turn onto the route where the bay itself cannot be turned into; else the route he has stands.
+          // However long the search took: tried only when it failed within one slice, that hung on how fast the machine is, and the
+          // bulldozer gave up at (68, -143) wherever the search took longer than 12 ms)
           if (T.roll) { M.tried = ''; if (typeof currentPathKey !== 'undefined') currentPathKey = ''; return null; }
           if (r.quick) { if (!T.next || !T.next()) return null; }
-          else { if (typeof currentPathKey !== 'undefined') currentPathKey = ''; return null; }
+          else if (!T.next || !T.next()) { if (typeof currentPathKey !== 'undefined') currentPathKey = ''; return null; }
         }
         return still;
       }

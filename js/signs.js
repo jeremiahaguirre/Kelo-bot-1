@@ -36,7 +36,8 @@ const signSent = { at: 0, n: 0, MOST: 4 };
 function signSend(s, x, y, w, h) {
       const t = s.tex, R = typeof renderer !== 'undefined' && renderer, now = performance.now();
       if (now - signSent.at > 12) { signSent.at = now; signSent.n = 0; }
-      if (!R || !R.properties || !R.copyTextureToTexture || !t.version || R.properties.get(t).__version !== t.version || ++signSent.n > signSent.MOST) { t.needsUpdate = true; return; }
+      const unseen = typeof shaderWarmFirst !== 'undefined' && shaderWarmFirst.hold;   // (before the first picture: the whole sheet, with the other pictures)
+      if (!R || unseen || !R.properties || !R.copyTextureToTexture || !t.version || R.properties.get(t).__version !== t.version || ++signSent.n > signSent.MOST) { t.needsUpdate = true; return; }
       const c = document.createElement('canvas'); c.width = w; c.height = h;
       c.getContext('2d').drawImage(s.canvas, x, y, w, h, 0, 0, w, h);
       try { R.copyTextureToTexture(new THREE.CanvasTexture(c), t, null, new THREE.Vector2(x, SIGN.sheet - y - h)); } catch (e) { t.needsUpdate = true; }
@@ -180,11 +181,12 @@ function signsMount(root) {
       const cut = new Set([...(typeof wsDeckMeshes !== 'undefined' ? wsDeckMeshes : []), ...(typeof wsDeck3Meshes !== 'undefined' ? wsDeck3Meshes : []), ...(typeof cutawayRoofMeshes !== 'undefined' ? cutawayRoofMeshes : [])]);
       (function walk(o) { if (o.visible === false && o !== top) return; o.children.forEach(walk); if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || o.isBatchedMesh || signs.has(o) || !o.geometry || !o.geometry.attributes.position || (!cut.has(o) && o.material && o.material.transparent && o.material.opacity < 0.5)) return; solids.push([o, new THREE.Box3().setFromObject(o)]); })(top);
       // the first face met from p along d, within `reach`: its distance, or null (both sides of a face count)
+      let near = solids; const reach = new THREE.Box3();
       const others = signList.filter(s => s.make && !s.mounted || s.root === top).map(s => s.mesh);
       const cast = (p, d, reach, more = null) => {
         far.makeEmpty().expandByPoint(p).expandByPoint(a.copy(p).addScaledVector(d, reach)).expandByScalar(0.002);
         let best = null; ray.set(p, d); ray.near = 0;
-        for (const [o, b] of more ? [...solids, ...more] : solids) {
+        for (const [o, b] of more ? [...near, ...more] : near) {
           if (!b.intersectsBox(far)) continue;
           const mats = Array.isArray(o.material) ? o.material : [o.material], was = mats.map(m => m.side); mats.forEach(m => { m.side = THREE.DoubleSide; });
           ray.far = best === null ? reach : best; const h = ray.intersectObject(o, false)[0]; mats.forEach((m, i) => { m.side = was[i]; });
@@ -193,6 +195,8 @@ function signsMount(root) {
         return best;
       };
       for (const s of mine) {
+        // (only what a ray of this sign can meet: the longest goes up to its ceiling)
+        reach.setFromObject(s.mesh).expandByScalar(SIGN_REACH.up + 1); near = solids.filter(q => q[1].intersectsBox(reach));
         const m = s.mesh, k = m.getWorldScale(V(0, 0, 0)).x || 1, n = V(0, 0, 1).transformDirection(m.matrixWorld), at = (u, v, z = 0) => V(u * s.w / 2, v * s.h / 2, z).applyMatrix4(m.matrixWorld);
         s.mounted = true;
         if (!s.make) {   // painted words

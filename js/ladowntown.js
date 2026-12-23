@@ -843,8 +843,7 @@ async function laPenthouseDown(ph) {
 async function laSitFor(seat, ms, key = null) {
       const x0 = indoorTrip.pos.x, z0 = indoorTrip.pos.z, y0 = indoorTrip.pos.y;
       const sy = seat.y - (KELO_LEG_Y - KELO_THIGH_R), sx = seat.x + LA_ORIGIN.x, sz = seat.z + LA_ORIGIN.z;
-      indoorTrip.pose = () => keloAction('sit');
-      await laTween(700, k => { indoorTrip.pos.x = x0 + (sx - x0) * k; indoorTrip.pos.z = z0 + (sz - z0) * k; indoorTrip.pos.y = y0 + (sy - y0) * k; });
+      await laTakeSeat({ x: sx, y: sy, z: sz });
       const L = key && typeof laState === 'function' ? laState() : null;
       const prev = L && L.sit && L.sit.key === key ? Math.max(0, Number(L.sit.doneMs) || 0) : 0;
       if (L) L.sit = { key, doneMs: prev };
@@ -856,8 +855,7 @@ async function laSitFor(seat, ms, key = null) {
         if (L && L.sit) { L.sit.doneMs += d; if (typeof savePersistentBrainState === 'function') savePersistentBrainState(); }
       }
       if (L) L.sit = null;
-      indoorTrip.pose = null;
-      await laTween(600, k => { indoorTrip.pos.x = sx + (x0 - sx) * k; indoorTrip.pos.z = sz + (z0 - sz) * k; indoorTrip.pos.y = sy + (y0 - sy) * k; });
+      await laLeaveSeat({ x: x0, y: y0, z: z0 });
     }
 
 // A visit to his penthouse (only once it is his): the tower from the street, in through the lobby to the
@@ -1007,12 +1005,12 @@ async function laVisitSkyLounge(W) {
         await laWait(4200);
         indoorTrip.pose = null;
         // a sit in the lounge chair at the west end, facing the view
-        await laWalkLocal([P(bino, -6.6), P(seat.x + 0.75, -6.6), P(seat.x + 0.75, seat.z)], 1.2);
+        await laWalkLocal([P(bino, -6.6), P(seat.x + 0.75, -6.6), P(seat.x + 0.75, seat.z - 0.65), P(seat.x, seat.z - 0.65)], 1.2);   // (on and off it from the front: from beside it he went through its arm)
         laFace(0);
         state.moodTitle = 'Taking in the view from the Sky Lounge';
         const sp = P(seat.x, seat.z);
         await laSitFor({ x: sp.x, z: sp.z, y: R.g.position.y + laM(0.46) }, Math.max(6000, (typeof laJobLeft === 'function' ? laJobLeft('la.skylounge', t0) : 0) / (LA_TIME_SCALE || 1) - 40000), 'la.skylounge');
-        await laWalkLocal([P(seat.x + 0.75, -6.6), P(1.8, -5.2), P(0, S.exitIn.z)], 1.2);
+        await laWalkLocal([P(seat.x + 0.75, seat.z - 0.65), P(seat.x + 0.75, -6.6), P(1.8, -5.2), P(0, S.exitIn.z)], 1.2);
         laShowRoomOf(R, false);
         await laWalkLocal([L.roofIn, at(L.x, L.z, L.y1)], 1.2);
         laFace(0);
@@ -1262,6 +1260,7 @@ async function laCoffee(W) {
       const t0 = Date.now();   // js/jobtimes.js la.cafe.coffee: ordering to the last sip
       await laWalkLocal([{ x: C.counter.x - 2.2, z: C.counter.z, y: LA_CURB + 0.05 }]);
       laFace(Math.PI / 2);
+      state.moodTitle = 'Buying a coffee at Café Solana';
       state.speechBubble = 'One flat white, please.';
       await laWait(1500);
       if (!walletSpend(4.5, 'Coffee (Café Solana)', 'la-food')) return;
@@ -1273,6 +1272,7 @@ async function laCoffee(W) {
       laFace(0);
       indoorTrip.pos.x = tb.x + LA_ORIGIN.x; indoorTrip.pos.z = tb.z - 1.3 + LA_ORIGIN.z; indoorTrip.pos.y = LA_CURB + 0.06 + 0.69 - (KELO_LEG_Y - KELO_THIGH_R);
       indoorTrip.pose = () => keloAction('sit');
+      state.moodTitle = 'Having a coffee at Café Solana';
       state.speechBubble = 'Coffee, a sunny patio and the city going by.';
       await laWait(6000);
       // he sits over it for the coffee's time, a sip now and then, watching the street
@@ -1293,6 +1293,7 @@ async function laAtm(W) {
       if (!(await laGoTo('bank', W))) return;
       await laWalkLocal([{ x: B.atm.x - 0.75, z: B.atm.z, y: LA_CURB }]);
       laFace(Math.PI / 2);
+      state.moodTitle = 'Checking his balance at the bank\'s machine';
       const t0 = Date.now();   // js/jobtimes.js la.atm
       const p = new THREE.Vector3(B.atm.x + LA_ORIGIN.x, B.atm.y, B.atm.z + LA_ORIGIN.z), fn = () => ({ l: null, r: p });
       if (typeof setKeloReach === 'function') setKeloReach(fn);
@@ -1314,10 +1315,11 @@ async function laParkVisit(W) {
       laFace(Math.PI / 2);
       indoorTrip.pos.y = 0.45 + 0.2 - 0.3;
       indoorTrip.pose = () => keloAction('sitGround');
-      state.speechBubble = 'A busker is playing. I could sit here all afternoon.';
+      state.moodTitle = 'Sitting in Oceanfront Park';
+      state.speechBubble = 'Grass, sea air and nobody in a hurry. I could sit here all afternoon.';
       await laWait(7000);
       if (typeof laJobFill === 'function') await laJobFill('la.park', t0, async k => {
-        state.speechBubble = ['Another song.', 'Clapping along.', 'The sun on the terraces.', ''][k % 4];
+        state.speechBubble = ['The palms are moving in the wind.', 'I can hear the city from here.', 'The sun on the terraces.', ''][k % 4];
         await laWait(6000 + Math.random() * 5000);
       });
       indoorTrip.pose = null;
@@ -1432,7 +1434,7 @@ function* laBuildOfficeTower(W) {
         laBox(inner, 0.68, 0.1, 0.68, chairMat, dx, 0.62, dz + 0.95);
         laBox(inner, 0.68, 0.85, 0.1, chairMat, dx, 1.05, dz + 1.25);
         laCyl(inner, 0.06, 0.08, 0.55, M.steel, dx, 0.3, dz + 0.95, 8);
-        desks.push({ x: dx, z: dz, chairZ: dz + 0.95, approachZ: dz + 1.85, faceY: Math.PI, screenZ: dz - 0.38, kbZ: dz + 0.12, seatH: 0.67 });
+        desks.push({ x: dx, z: dz, chairZ: dz + 0.95, approachZ: dz + 1.85, side: [[dx + 0.95, dz + 1.85], [dx + 0.95, dz + 0.95]], faceY: Math.PI, screenZ: dz - 0.38, kbZ: dz + 0.12, seatH: 0.67 });
       });
       yield;
       // Conference table on east-back side
@@ -1442,7 +1444,7 @@ function* laBuildOfficeTower(W) {
       laBox(inner, 0.08, 1.4, 2.4, scrMat, cx + 2.8, 2.0, cz, { shadow: false });
       laBox(inner, 0.68, 0.1, 0.68, chairMat, cx - 1.4, 0.62, cz);
       laBox(inner, 0.68, 0.85, 0.1, chairMat, cx - 1.7, 1.05, cz);
-      desks.push({ x: cx - 1.4, z: cz, chairZ: cz, approachX: cx - 2.3, approachZ: cz, faceY: Math.PI / 2, screenX: cx + 2.8, screenZ: cz, kbX: cx - 0.6, kbZ: cz, seatH: 0.67 });
+      desks.push({ x: cx - 1.4, z: cz, chairZ: cz, approachX: cx - 2.3, approachZ: cz, side: [[cx - 2.3, cz + 0.95], [cx - 1.45, cz + 0.95]], faceY: Math.PI / 2, screenX: cx + 2.8, screenZ: cz, kbX: cx - 0.6, kbZ: cz, seatH: 0.67 });
 
       laMergeStatic(g);
       W.group.add(g);
@@ -1468,13 +1470,10 @@ async function laOfficeShift(W) {
       try {
         const appX = d.approachX !== undefined ? d.approachX : d.x;
         const appZ = d.approachZ !== undefined ? d.approachZ : d.z;
-        await laWalkLocal([S(0, 1.8, LA_CURB), S(0, -2.2), S(appX, -2.2), S(appX, appZ)]);
-        const seat = S(d.x, d.chairZ);
-        indoorTrip.pos.x = seat.x + LA_ORIGIN.x;
-        indoorTrip.pos.z = seat.z + LA_ORIGIN.z;
-        indoorTrip.pos.y = LA_CURB + 0.05 + d.seatH - (KELO_LEG_Y - KELO_THIGH_R);
+        await laWalkLocal([S(0, 1.8, LA_CURB), S(0, -2.2), S(appX, -2.2), S(appX, appZ), ...d.side.map(q => S(...q))]);   // (on and off the chair from beside it: from behind he went through its back)
+        const seat = S(d.x, d.chairZ), stood = { ...indoorTrip.pos };
         laFace(laShopYaw(O, d.faceY));
-        indoorTrip.pose = () => keloAction('sit');
+        await laTakeSeat({ x: seat.x + LA_ORIGIN.x, y: LA_CURB + 0.05 + d.seatH - (KELO_LEG_Y - KELO_THIGH_R), z: seat.z + LA_ORIGIN.z });
         const kbLoc = laShopToLocal(O, d.kbX !== undefined ? d.kbX : d.x, d.kbZ !== undefined ? d.kbZ : d.z);
         const scrLoc = laShopToLocal(O, d.screenX !== undefined ? d.screenX : d.x, d.screenZ !== undefined ? d.screenZ : d.z);
         const kbV = new THREE.Vector3(kbLoc.x + LA_ORIGIN.x, LA_CURB + 0.98 + 0.22, kbLoc.z + LA_ORIGIN.z);   // (the keyboard on the 0.74 m desk)
@@ -1500,12 +1499,8 @@ async function laOfficeShift(W) {
         if (!interrupted()) L0.shift = null;
         if (typeof clearKeloReach === 'function') clearKeloReach(reach);
         if (typeof clearKeloFocus === 'function') clearKeloFocus();
-        indoorTrip.pose = null;
-        const stand = S(appX, appZ);
-        indoorTrip.pos.x = stand.x + LA_ORIGIN.x;
-        indoorTrip.pos.z = stand.z + LA_ORIGIN.z;
-        indoorTrip.pos.y = LA_CURB + 0.05;
-        const exit = [S(appX, -2.2), S(0, -2.2), S(0, 1.8, LA_CURB)];
+        await laLeaveSeat(stood);
+        const exit = [S(...d.side[0]), S(appX, appZ), S(appX, -2.2), S(0, -2.2), S(0, 1.8, LA_CURB)];
         if (interrupted()) {
           await laWalkLocal(exit);
           return false;

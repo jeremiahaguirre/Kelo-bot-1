@@ -36,6 +36,19 @@ test('what is low, high over him, soft or marked as passed does not stop him', (
   w.look(); w.put(0, 0); for (let i = 1; i <= 20; i++) w.put(0, i * 0.06);
   assert.ok(Math.abs(w.ctx.keloGroup.position.z - 1.2) < 1e-6);
 });
+// BUG-334: the soft dark patch drawn round his house (js/scatter.js) lies flat 0.67 over the ground beside it. Taken for a thing it kept him off his own wall
+test('what is painted on a surface is not a thing: a soft shadow, a mark, a pool of light', () => {
+  const w = world(), T = w.ctx.THREE, flat = m => { const o = new T.Mesh(new T.PlaneGeometry(4, 4).rotateX(-Math.PI / 2), m); o.position.set(0, 0.7, 1); w.ctx.scene.add(o); };
+  flat(new T.MeshBasicMaterial({ blending: T.MultiplyBlending, transparent: true, depthWrite: false })); flat(new T.MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true }));
+  w.look(); w.put(0, -2); let p; for (let i = 1; i <= 60; i++) p = w.put(0, -2 + i * 0.05);
+  assert.ok(Math.abs(p.z - 1) < 1e-6, `held at ${p.z}`);
+});
+test('a spot to work at that its thing keeps him off moves straight back from it, and no further than 0.6', () => {
+  const w = world(`this.spot = solidStandSpot;`); w.add(3, 2, 1, 0, 1); w.look();   // (its front at z 0.5)
+  assert.deepStrictEqual({ ...w.ctx.spot(0, 0, 0) }, { x: 0, z: 0 }, 'a free spot stays');
+  const p = w.ctx.spot(0, 0.4, 0); assert.ok(Math.abs(p.x) < 0.01 && p.z <= 0.5 - w.ctx.SOLID.R && p.z > 0, JSON.stringify(p));
+  assert.equal(w.ctx.spot(0, 1, 0), null, 'nowhere near: said so');
+});
 test('an old save in which he stands inside something: he walks out, not deeper in', () => {
   const w = world(); w.add(1, 2, 1, 0, 0); w.look(); w.put(0.4, 0);
   const at = w.ctx.keloGroup.position.x; w.put(at - 0.06, 0); assert.ok(w.ctx.keloGroup.position.x >= at - 0.061);
@@ -43,6 +56,21 @@ test('an old save in which he stands inside something: he walks out, not deeper 
   assert.ok(w.ctx.keloGroup.position.x > 0.5 + w.ctx.SOLID.R);
   // (out again, it is solid to him)
   for (let i = 0; i < 70; i++) w.put(w.ctx.state.botPos.x - 0.06, 0); assert.ok(w.ctx.keloGroup.position.x >= 0.5 + w.ctx.SOLID.R - 0.002);
+});
+// One long mesh with an open strip in it (the coping of the rail bridge's ramps) had him inside it on open ground: he stopped 2 u short of the pickup's door
+test('beside a long open wall he is not inside it: he gets to what he walks up to there, and the wall stays one to him; in a closed thing he is', () => {
+  const w = world(), T = w.ctx.THREE, g = new T.BufferGeometry();
+  // (two upright sheets across his line to +x, one of them only below his middle, and one lid: 1 face that way, none back or up)
+  const quad = (a, b, c, d) => [...a, ...b, ...c, ...a, ...c, ...d];
+  g.setAttribute('position', new T.Float32BufferAttribute([...quad([6, 0, -9], [6, 0, 9], [6, 3, 9], [6, 3, -9]), ...quad([-6, 0, -9], [-6, 0, 9], [-6, 0.2, 9], [-6, 0.2, -9])], 3));
+  const m = new T.Mesh(g, new T.MeshStandardMaterial()); w.ctx.scene.add(m); w.add(4, 3, 4, 20, 20, 1.5); w.look();
+  const run = src => vm.runInContext(src, w.ctx);
+  const inside = (x, z) => run(`solidWithin(solidNear(${x} - 0.3, 0.3, ${z} - 0.3, ${x} + 0.3, 2, ${z} + 0.3, []), ${x}, ${z}, 0)`);
+  assert.equal(run('solidNear(-0.3, 0.3, -0.3, 0.3, 2, 0.3, []).length'), 1);   // (its box is round him)
+  for (const [x, z] of [[0, 0], [3, 2], [-4, -5]]) assert.equal(inside(x, z), false, `open ground at ${x},${z}`);
+  assert.equal(inside(20, 20), true); assert.equal(inside(19, 21.5), true);
+  w.put(1, 0); assert.equal(run('solidArrival({ x: 0, z: 0 })'), 0);
+  run('solidPutIn(0, 0, 0)'); assert.equal(run('solid.inOf'), null);
 });
 test('a thing that was moved is solid where it stands now', () => {
   const w = world(), m = w.add(1, 2, 1, 5, 5); w.look(); m.position.set(0, 1, 1.2); w.ctx.scene.updateMatrixWorld(true); w.look();
@@ -66,6 +94,18 @@ async function walk(w, secs) {
   let t = 0;
   for (let i = 0; i < secs * 60; i++) { t += 1 / 60; w.tick(1000 / 60); w.ctx.updateIndoorTrip(t); w.ctx.solidFrame(); w.ctx.solidPlanFrame(); await null; }
 }
+test('an old save in which he stands in a heap: his planner does not count that heap until he is out, and nothing else is forgotten', () => {
+  const w = world(); w.add(4, 3, 4, 3, 0); w.add(1, 3, 1, 9, 0); w.look();
+  const at = x => { w.ctx.state.botPos.x = x; w.ctx.keloGroup.position.x = x; w.ctx.solidFrame(); }, plan = () => { w.tick(5000); for (let i = 0; i < 400; i++) w.ctx.solidYardFrame(); return w.ctx.worldObstacles.filter(o => o.drawn); };
+  at(3); let l = plan(); assert.ok(!l.some(o => o.x < 6), 'the heap he stands in is a wall to his planner'); assert.ok(l.some(o => o.x > 8), 'the other thing is forgotten');
+  for (let x = 3; x > 0.3; x -= 0.05) at(x);
+  l = plan(); assert.ok(l.some(o => o.x < 6), 'out of it, it is a wall again');
+});
+test('in one part of a big machine: only that part is let go of by his planner, as by his body; the rest of it he goes round', () => {
+  const w = world(), g = new w.ctx.THREE.Group(); w.ctx.scene.add(g); for (let i = 0; i < 14; i++) g.add(w.add(0.6, 2, 0.6, 3 + i, 0)); w.look();
+  w.ctx.state.botPos.x = 5; w.ctx.keloGroup.position.x = 5; w.ctx.solidFrame(); w.tick(5000); for (let i = 0; i < 400; i++) w.ctx.solidYardFrame();
+  const l = w.ctx.worldObstacles.filter(o => o.drawn); assert.ok(!l.some(o => Math.abs(o.x - 5) < 0.4), 'the part he stands in'); assert.ok(l.some(o => Math.abs(o.x - 7) < 0.4), 'the rest of it is forgotten');
+});
 test('his bed: beside it is there, an open spot is not reached from afar', () => {
   const w = world('this.solidArrival = solidArrival;'); w.add(2, 1, 2, 0, 3); w.look(); w.tick(3000);
   const near = w.ctx.solidArrival({ x: 0, z: 2.6 }); w.tick(500); const r = w.ctx.solidArrival({ x: 0, z: 2.6 });
@@ -117,7 +157,11 @@ test('his scooter left in the line of a walk: a step aside and past it', async (
 // one: does it have to? Walk him there (state.targetPos, tripWalk) instead. If it must, add it here with its reason.
 // (scene.js: 2 of its 10 are the step along the shore at the edge of the ice, iceShoreStep, as long as a step of his)
 // (liftsolid.js: lsCartFrame, right after that check, takes a step of his back when what he pushes would go into something)
-const WRITERS = { 'assembly.js': 2, 'basements.js': 3, 'benchtools.js': 1, 'blasting.js': 1, 'farm.js': 2, 'farmland.js': 1, 'forklift.js': 3, 'garage.js': 1, 'garagehall.js': 2, 'grading.js': 1, 'interiors.js': 2, 'latrip.js': 3, 'liftsolid.js': 2, 'lowloader.js': 2, 'motion.js': 2, 'projects.js': 1, 'scene.js': 10, 'shopmaker.js': 1, 'sitemigrate.js': 1, 'town.js': 2, 'trips.js': 1, 'vehicles.js': 5, 'welding.js': 3, 'workshopbuilding.js': 5, 'workshopnorth.js': 7 };
+// (escooter.js: a step of 30 cm at its dock, to where the bar and the cable are within his reach, scooterStepTo)
+// (sitemigrate.js: both while a save loads, before anything is drawn: the old map's, and with the farm that comes down to the meadow)
+// (kelo-clips.js: out of his bed his feet come down beside it, less than a step from where he stood when he got in, keloBedPose)
+// (plants.js: up to the panel, the last step of at most 25 cm that his walk leaves, eased, with his turn, plantAtPanel)
+const WRITERS = { 'assembly.js': 2, 'basements.js': 3, 'benchtools.js': 1, 'blasting.js': 1, 'escooter.js': 2, 'farm.js': 2, 'farmland.js': 1, 'forklift.js': 3, 'garage.js': 1, 'garagehall.js': 2, 'grading.js': 1, 'interiors.js': 2, 'kelo-clips.js': 2, 'latrip.js': 3, 'liftsolid.js': 2, 'lowloader.js': 2, 'motion.js': 2, 'plants.js': 1, 'projects.js': 1, 'scene.js': 10, 'shopmaker.js': 1, 'sitemigrate.js': 2, 'town.js': 2, 'trips.js': 1, 'vehicles.js': 5, 'welding.js': 3, 'workshopbuilding.js': 5, 'workshopnorth.js': 7 };
 test('no new file moves him by itself', () => {
   const now = {};
   for (const f of fs.readdirSync(path.join(__dirname, '..', 'js')).filter(n => n.endsWith('.js') && n !== 'solid.js')) { const n = (JS(f).match(/state\.botPos(\.[xz])? [-+]?= /g) || []).length; if (n) now[f] = n; }
@@ -159,4 +203,30 @@ test('what stops him outdoors is known to his planner at once, however lately it
   assert.strictEqual(list(), 0, 'moved a second ago: not yet in the list');
   for (let i = 0; i < 40; i++) w.put(0, w.ctx.state.botPos.z + 0.05); assert.ok(w.ctx.state.botPos.z < 1.0);
   assert.ok(list() > 4);
+});
+test('a door that stands open across his way is known to his planner while it holds him, and forgotten after; one that moves is not', () => {
+  const w = world(), leaf = w.add(3, 2, 0.1, 0, 1.4); leaf.userData.solidDoor = true; w.look(); w.put(0, 0); w.ctx.solid.frames += 100;
+  const list = () => { for (let i = 0; i < 300; i++) w.ctx.solidYardFrame(); return w.ctx.worldObstacles.filter(o => o.drawn && o.z < 3).length; };
+  const press = n => { for (let i = 0; i < n; i++) w.put(0, w.ctx.state.botPos.z + 0.05); };
+  assert.strictEqual(list(), 0); press(25); assert.strictEqual(list(), 0, 'touched only now');
+  press(60); assert.ok(list() > 4, 'it holds him');
+  w.tick(7000); w.put(0, 0); assert.strictEqual(list(), 0, 'forgotten');
+});
+test('beside something at the height of his hands that arm gives way, the other does not; low or far off neither; turning on the spot both', () => {
+  const arms = (h, z, speed) => { const w = world('this.solidArmRoom = solidArmRoom;'); w.add(20, h, 0.4, 0, z); w.look(); w.put(0, 0); w.ctx.keloGroup.rotation.y = Math.PI / 2; w.ctx.solidArmRoom(speed); const r = w.ctx.solidArmRoom(speed); return [r.l, r.r]; };
+  const past = arms(1.4, 0.56, 1.8), one = Math.max(...past), other = Math.min(...past);   // (he walks along +x, its face 0.36 from his middle)
+  assert.strictEqual(one, 1); assert.strictEqual(other, 0);
+  assert.deepStrictEqual(arms(0.6, 0.56, 1.8), [0, 0], 'knee-high'); assert.deepStrictEqual(arms(1.4, 1.2, 1.8), [0, 0], 'far off');
+  assert.ok(Math.min(...arms(1.4, 0.56, 0)) > 0.9, 'turning');
+});
+test('a deck over low ground is no wall to his planner, a post on it is, and so is its side from below', () => {
+  const plan = post => {
+    const w = world('keloFloorAt = (x, z) => (Math.abs(x) <= 4 && z >= 1 && z <= 2.9 ? 0.2 : z > 1 ? -1.5 : 0);');
+    w.add(8, 0.15, 1.9, 0, 1.95, 0.125); if (post) w.add(0.4, 1, 0.4, 1, 2.2, 0.7); w.look(); w.put(0, -1);
+    for (let i = 0; i < 400; i++) w.ctx.solidYardFrame();
+    return w.ctx.worldObstacles.filter(o => o.drawn);
+  };
+  const on = l => l.filter(o => Math.abs(o.x) < 3.8 && o.z > 1.1 && o.z < 2.8);
+  assert.strictEqual(on(plan(false)).length, 0, 'the deck he walks on');
+  const l = on(plan(true)); assert.ok(l.length > 0 && l.every(o => Math.hypot(o.x - 1, o.z - 2.2) < 0.6), JSON.stringify(l));
 });

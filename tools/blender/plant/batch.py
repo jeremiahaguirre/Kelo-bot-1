@@ -237,7 +237,10 @@ box('aircon', (0.6, 0.5, 0.9), (CX + CW / 2 + 0.3, 1.9, CZ + 1.5), galv, cr)
 for i, (m, nm) in enumerate(((green, 'beacon_green'), (amber, 'beacon_amber'))):
     bnode = node(nm, (CX, 0.3 + CHH + 0.3, CZ + 2.2 - i * 0.6), cr, 'Running light' if i == 0 else 'Service light (filters or mixer wear)')
     cyl('beacon', 0.12, 0.25, (0, 0, 0), m, 'y', bnode, 12)
-mark('control', CX - CW / 2 - 1.0, 0.0, CZ - 2.0, 'work: the batch control room door')
+# (he works the plant from the panel beside the cabin: from there he looks along the belt to the mixer and the truck)
+red = mat('panel_red', 0xb91c1c, rough=0.45)
+control_panel('panel', 'Batching panel (weigh hoppers, mixer, discharge gate)', 2.9, -14.0, math.pi,
+              dict(body=white, dark=dark, galv=galv, glass=glass, green=green, amber=amber, red=red, yellow=yellow))
 
 finish('batch', {
     'source': 'MEKA MB-100M brochure / datasheets and Galadari dealer sheet (as quoted); est. where noted',

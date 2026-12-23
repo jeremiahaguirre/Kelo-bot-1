@@ -12,7 +12,7 @@ const [SITE, KEYS = 'bed,couch', MADE = ''] = process.argv.slice(2);
     window.renderWorld = renderWorld = () => {}; const hold = () => { state.isPracticing = true; if (typeof _busyStuckSince !== 'undefined') _busyStuckSince = 0; };
     await C.idle(); let R = null; while (C.now < 60000) { hold(); await C.go(50); if (typeof renderer !== 'undefined' && renderer && renderer !== R) { R = renderer; R.render = () => { R.info.render.frame++; }; R.compile = () => new Set(); R.compileAsync = async () => {}; } }
     const out = [], v = new THREE.Vector3();
-    for (const key of KEYS === 'all' ? Object.keys(TOWN_LOCATIONS) : KEYS ? KEYS.split(',') : []) for (const from of [{ x: 6, z: 4 }]) {
+    for (const key of KEYS === 'all' ? Object.keys(TOWN_LOCATIONS) : KEYS ? KEYS.split(',').filter(k => TOWN_LOCATIONS[k]) : []) for (const from of [{ x: 6, z: 4 }]) {
       const P = TOWN_LOCATIONS[key]; state.currentLocKey = 'custom'; state.isBusy = true; state.targetPos = { ...from }; for (let i = 0; i < 3600 && Math.hypot(state.botPos.x - from.x, state.botPos.z - from.z) > 0.5; i++) { hold(); await C.go(1000 / 60); }
       state.targetPos = { x: P.x, z: P.z }; let ok = null; state.currentLocKey = key; waitForArrival(90000).then(r => { ok = r; }); let still = 0, was = null, most = 0, root = 0, stood = null, n = 0; const path = [];
       for (; n < 6000 && still < 240; n++) { hold(); await C.go(1000 / 60); keloGroup.updateWorldMatrix(true, true); keloBody.getWorldPosition(v); const walk = keloSim.walking || state.isWalking, p = keloGroup.position;

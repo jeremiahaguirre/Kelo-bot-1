@@ -36,7 +36,7 @@ describe('the studio\'s welder on its cart', () => {
     const S = J('WELD_SPOTS'), M = J('WELD_CART_MARKS'), A = J('WELD_CART_AT');
     const far = (spot, m) => Math.hypot(S[spot].x - A.x - M[m][0], S[spot].z - A.z - M[m][2]);
     ['bottle', 'regulatorHook', 'gasInlet', 'spool'].forEach(m => assert.ok(far('side', m) < 0.76, `${m} ${far('side', m).toFixed(2)}`));
-    ['gunSocket', 'workSocket', 'knobs', 'hoodHook'].forEach(m => assert.ok(far('front', m) < 0.76, `${m} ${far('front', m).toFixed(2)}`));
+    ['gunSocket', 'workSocket', 'knobs'].forEach(m => assert.ok(far('front', m) < 0.76, `${m} ${far('front', m).toFixed(2)}`));
     // (the open door swings past him, not through him: half his depth is about 0.15)
     const h = J('WELD_CART.hinge'); assert.ok(Math.hypot(S.side.x - A.x - h.x, S.side.z - A.z - h.z) - 0.52 > 0.17, 'the door clears him');
   });

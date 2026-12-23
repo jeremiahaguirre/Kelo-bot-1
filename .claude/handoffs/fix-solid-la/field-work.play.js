@@ -1,0 +1,16 @@
+// Field work, one implement after another, each fetched, two strips worked, put back: SAVE=<saves>/westherd.json node dbg.cjs <_site> field-work.play.js
+// @OPS@: spray,plough,... ; @START@: none, or the implement on the tractor at the start; @TRACE@: 1 = his way, a line a step
+const F = farmState(), X = farm2State(), OPS = '@OPS@'.split(','), START = '@START@', loc = v => { const q = farmLocalOf(v.x, v.z); return q.xm.toFixed(1) + ' ' + q.dm.toFixed(1); };
+state.placesNoticed = Object.assign(state.placesNoticed || {}, { workshop: Date.now(), plant: Date.now(), netnode: Date.now() }); state.health = state.fullness = 100;
+for (const k in FARM_MACHINES) { const v = farmMachineOf(k); if (v) { v.fuel = 95; v.wear = 0; } } for (const k in FARM_SUPPLIES) F.stock[k] = Math.max(5000, F.stock[k] || 0);
+for (const k of ['farmtractor', 'farmbigtractor', 'combine', 'graintruck']) state.knowHow[k] = state.knowHow[k] || { at: Date.now(), done: true, learned: true };
+F.hitch = START === 'none' ? null : { vid: farmMachineOf('tractor').id, impl: START }; F.combineT = F.cartT = F.truckT = 0; farmRenderImplements(); farmWeatherWait = () => null; await wait(3000);
+const t0 = Date.now(), sec = () => ((Date.now() - t0) / 1000).toFixed(0), tell = s => console.log('~' + sec() + ' ' + s), jumps = [], at = {}; let on = true, was = '', hit = '', seen = 0;
+(async () => { while (on) { at.n = at.n || 0; const m = state.riding && state.vehicles.find(v => v.id === state.riding), h = F.hitch ? F.hitch.impl : '-', s = [m ? m.name.slice(2, 12) : 'foot', loc(state.botPos), (state.botRotY || 0).toFixed(1), h, 'to ' + loc(state.targetPos), farmImplState.strip ? 'strip' : ''].join(' ');
+  if (@TRACE@ && s !== was && ++seen % @TRACE@ === 0) tell(s); was = s; for (; drvLog.length > (at.n || 0); at.n++) { at.n = at.n || 0; if (@TRACE@) tell('   ' + JSON.stringify(drvLog[at.n]).slice(0, 260)); } if (drvLog.length < at.n) at.n = drvLog.length;
+  // (an implement moves by itself: when it is hitched or set down, or when it is on nothing)
+  for (const k in farmImplMeshes) { const p = farmImplMeshes[k].position, a = at[k], d = a ? Math.hypot(p.x - a.x, p.z - a.z) : 0; if (d > 0.3 && (h !== hit || k !== h) && !(k === 'header' && F.headerOn)) jumps.push(k + ' ' + d.toFixed(1)); at[k] = { x: p.x, z: p.z }; } hit = h; await wait(100); } })();
+for (const op of OPS) { const f = F.fields[0], n = farmStrips(f, op); f.op = { key: op, at: Date.now(), n, done: Array.from({ length: n }, (_, i) => (i < n - 2 ? 1 : 0)) }; if (op === 'harvest') { f.crop = f.crop || 'wheat'; f.g = 1; }
+  await step(op, async () => { let r, tries = 0, all = []; const a = Date.now(); jumps.length = 0; while (tries++ < 5) { try { r = await own(() => farm2Locked(() => farmWorkField(f, op))); } catch (e) { r = String(e.stack).slice(0, 400); } all.push(r === true ? 'done' : (r && r.label) || JSON.stringify(r)); if (r === true || typeof r === 'string') break; await wait(4000); }
+    const s = op + ': ' + all.join(' > ') + ', ' + ((Date.now() - a) / 1000).toFixed(0) + ' s, op ' + (f.op ? f.op.key + ' ' + f.op.done.filter(Boolean).length + '/' + f.op.n : 'over') + ', on the hitch ' + (F.hitch ? F.hitch.impl : '-') + ', moved by itself: ' + jumps.join('; '); tell('## ' + s); return s; }, 1900000); }
+on = false;

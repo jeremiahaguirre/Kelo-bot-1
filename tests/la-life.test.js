@@ -617,7 +617,7 @@ it('does not count a studio gate arrival when the casting office is unreachable'
       if (to.id === 'bank') { blocked++; return null; }
       return path(W, from, to);
     };
-    laBuildStudioNorth = function* () {}; laBuildStudioSouth = laBuildWalkOfFameStar = () => {};
+    laBuildStudioNorth = laBuildStudioSouth = function* () {}; laBuildWalkOfFameStar = () => {};
     laRunAll(LA_BUILDERS.find(build => build.name === 'laStudio')(laWorld));
     const activity = LA_ACTIVITIES.find(a => a.key === 'studio:act');
     laPickActivity = () => activity;
@@ -633,7 +633,7 @@ for (const [stage, credit] of [['wardrobe', 0], ['shoot', 0], ['callback', 1], [
     const ctx = setup();
     loadScript(ctx, 'js/lastudio.js');
     const visits = await runInCtx(ctx, `(async () => {
-      laBuildStudioNorth = function* () {}; laBuildStudioSouth = laBuildWalkOfFameStar = () => {};
+      laBuildStudioNorth = laBuildStudioSouth = function* () {}; laBuildWalkOfFameStar = () => {};
       laRunAll(LA_BUILDERS.find(build => build.name === 'laStudio')(laWorld));
       laPickActivity = () => LA_ACTIVITIES.find(a => a.key === 'studio:act');
       const stage = '${stage}';

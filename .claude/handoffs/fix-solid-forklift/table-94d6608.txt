@@ -1,0 +1,21 @@
+l1 | main he 0.0 mach 0.0 81m 67+69 | here he 0.0 mach 0.0 62m 58+56
+l2 | main he 0.0 mach 6.0 142m 223 | here he 0.0 mach 0.0 130m 216
+l3 | main he 0.0 mach 1.7 315m 231+209 | here he 0.0 mach 0.0 319m 235+213
+l4 | main he 6.5 mach 3.2 166m 104+8+234 | here he 0.1 mach 0.0 127m 119+8+297
+l5 | main he 0.0 mach 15.1 334m 287+261 | here he 0.0 mach 0.0 335m 291+261
+l6 | main he 0.0 mach 2.3 96m 119 | here he 0.0 mach 0.0 71m 118
+l7 | main he 0.0 mach 6.2 257m 284 | here he 0.0 mach 0.0 259m 292
+l8 | main he 0.0 mach 0.0 56m 81 | here he 0.0 mach 0.0 109m 163
+l9 | main he 0.0 mach 2.2 31m 43 | here he 0.0 mach 0.0 35m 63
+l10 | main he 43.4 mach 2.2 83m 54+745 | here he 8.0 mach 0.0 100m 66+814
+l11 | main he 0.7 mach 0.3 185m 63+37+104 | here he 0.0 mach 0.0 196m 67+39+107
+l12 | main he 1.2 mach 0.7 198m 73+38+105 | here he 0.0 mach 0.0 193m 74+50+116
+l13 | main he 0.0 mach 8.9 182m 191 | here he 0.0 mach 0.0 137m 214
+l14 | main - | here -
+l15 | main he 0.0 mach 8.0 232m 100+289 | here he 0.0 mach 0.0 235m 115+363
+l16 | main he 42.6 mach 2.2 48m 746 | here he 9.1 mach 0.0 64m 794
+l17 | main he 6.4 mach 2.4 104m 240 | here he 0.1 mach 0.0 63m 256
+{
+  main: [ 100.8200000000001, 61.41, 2510, 5005 ],
+  here: [ 17.35, 0, 2435, 5465 ]
+}

@@ -1005,7 +1005,7 @@ async function tripReverse(v, to, speed = 1.3) {
       const len = Math.hypot(to.x - from.x, to.z - from.z), ms = Math.max(300, len / Math.abs(speed) * 1000);
       const at = t => { const p = Math.min(1, t / ms); return { x: from.x + (to.x - from.x) * p, z: from.z + (to.z - from.z) * p, rotY: rot - Math.PI / 2 }; };
       // (it waits while something is in its way, js/vehiclesolid.js; false when that does not go away)
-      const ran = typeof vsClock === 'function' ? vsClock(v, at) : keloClock();
+      const ran = typeof vsClock === 'function' ? vsClock(v, at, typeof lsClockOpts === 'function' ? await lsClockOpts(v) : undefined) : keloClock();
       let ok = true;
       for (;;) {
         if (ran.over && ran.over()) { ok = false; break; }

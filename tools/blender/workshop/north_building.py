@@ -88,8 +88,8 @@ ubox('wall', L['w'] + 0.3, shaftH, 0.2, L['x'] - 0.15, 0.12, lz1 + 0.1, steel, e
 ubox('rail', 0.2, shaftH, 0.14, CAR['cx'], 0.12, lz0 + 0.07, dark, empty('lift__rail_n'))
 ubox('rail', 0.2, shaftH, 0.14, CAR['cx'], 0.12, lz1 - 0.07, dark, empty('lift__rail_s'))
 drv = empty('lift__drive')
-ubox('machine', 1.6, 1.1, 2.0, lx0 + 1.2, shaftH + 0.12, L['z'], navy, drv)
-ubox('sheave', 0.9, 0.5, 0.9, lx0 + 1.2, shaftH + 1.22, L['z'], steel, drv)
+ubox('machine', 1.6, 1.1, 2.0, lx0 + 1.2, shaftH + 0.32, L['z'], navy, drv)
+ubox('sheave', 0.9, 0.5, 0.9, lx0 + 1.2, shaftH + 1.42, L['z'], steel, drv)
 ubox('weight', L['cw'] - 0.1, 1.6 * 1.6, 1.4, lx0 + L['cw'] / 2, B['floors'][-1] + 0.6, L['z'], dark, empty('lift__counterweight'))
 ubox('header', 0.3, 0.6, L['d'] + 0.3, lx1 + 0.15, B['floors'][0] + 5.0, L['z'], navy, empty('lift__header'))
 car = empty('lift_car', (m(CAR['cx']), m(0.12), m(L['z'])))
@@ -98,7 +98,7 @@ ubox('platform', CAR['w'], 0.08, CAR['d'], 0, 0, 0, dark, plat)
 for sx in (-1, 1):
     for sz in (-1, 1):
         ubox('post', 0.14, CAR['h'], 0.14, sx * (CAR['w'] / 2 - 0.07), 0.08, sz * (CAR['d'] / 2 - 0.07), yellow, posts)
-ubox('roof', CAR['w'], 0.16, CAR['d'], 0, 0.08 + CAR['h'], 0, steel, roof)
+ubox('roof', CAR['w'], 0.08, CAR['d'], 0, 0.08 + CAR['h'], 0, steel, roof)
 
 # --- The NW stair (js/workshopnorth.js northStairGeom): per storey the west flight up to the half landing and
 # the east flight up to the next floor's landing; the flights and half landings are one collider piece

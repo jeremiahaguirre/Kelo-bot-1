@@ -381,6 +381,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 - 2026-12-23: BUG-256 (arm jump as he stops) is in the live game too, not from the trials; cured on fix/solid-world2 (js/animations.js: hips and back eased too; worst at a stop 12 cm, now 5). Clip still to be looked at. New BUG-268 (foot jumps). Touch checker with the 0.3 s rest running at Solid world #3.
 
+- 2026-12-23: fix/item-models11 (Forklift #9), trial/eightythird merged: BUG-245, 246, 247 cured and seen live, 241 seen live; the e-scooter leaves its dock again (551067db, 1d0e48f7, be8447bb in trial/eightythird). scripts/pop-check.cjs runs on the solid checker's clock; NOCULL=1 leaves out what the Workshop hides behind walls and decks. Numbers and what is open: .claude/handoffs/fix-item-models11.md.
+
 - 2026-12-23: trial/seventythird 09ea754d, the coordinator's full gates: 3472 pass, 0 fail, 0 skipped; both builds (80.9 and 61.4 MB); smoke 161 models, 0 page errors; old save ok. Full gates on trial/seventyfifth e2f11e41 running.
 
 - 2026-12-23: Jeremiah approved the look of machines sheet 2 ("Yes"); going live is still a separate yes. Next: Haas VS-1, VS-3, GM-2-5AX as sheet 3 (Machine looks #2).

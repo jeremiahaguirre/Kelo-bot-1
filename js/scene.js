@@ -2748,11 +2748,18 @@ let pathRoadMask = null;
 function pathRoadCells() {
       if (pathRoadMask) return pathRoadMask;
       pathRoadMask = new Uint8Array(PATH_COLS * PATH_ROWS);
+      // (piece by piece of each road, only the cells round that piece: every cell against every piece took 60 to 100 ms, in the
+      // frame of his first walk)
       KELO_ROAD_BOXES.forEach(b => {
-        const c0 = Math.max(0, Math.floor((b.minX - PATH_MIN_X) / PATH_CELL)), c1 = Math.min(PATH_COLS - 1, Math.floor((b.maxX - PATH_MIN_X) / PATH_CELL));
-        const r0 = Math.max(0, Math.floor((b.minZ - PATH_MIN_Z) / PATH_CELL)), r1 = Math.min(PATH_ROWS - 1, Math.floor((b.maxZ - PATH_MIN_Z) / PATH_CELL));
-        for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
-          if (roadCentreDistance(b.r, PATH_MIN_X + (c + 0.5) * PATH_CELL, PATH_MIN_Z + (r + 0.5) * PATH_CELL) < b.r.w / 2) pathRoadMask[r * PATH_COLS + c] = 1;
+        const w = b.r.w / 2, P = b.r.pts;
+        for (let i = 1; i < P.length; i++) {
+          const [ax, az] = P[i - 1], [bx, bz] = P[i], dx = bx - ax, dz = bz - az, len2 = dx * dx + dz * dz || 1;
+          const c0 = Math.max(0, Math.floor((Math.max(b.minX, Math.min(ax, bx) - w) - PATH_MIN_X) / PATH_CELL)), c1 = Math.min(PATH_COLS - 1, Math.floor((Math.min(b.maxX, Math.max(ax, bx) + w) - PATH_MIN_X) / PATH_CELL));
+          const r0 = Math.max(0, Math.floor((Math.max(b.minZ, Math.min(az, bz) - w) - PATH_MIN_Z) / PATH_CELL)), r1 = Math.min(PATH_ROWS - 1, Math.floor((Math.min(b.maxZ, Math.max(az, bz) + w) - PATH_MIN_Z) / PATH_CELL));
+          for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+            const x = PATH_MIN_X + (c + 0.5) * PATH_CELL, z = PATH_MIN_Z + (r + 0.5) * PATH_CELL, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / len2));
+            if (Math.hypot(x - (ax + dx * t), z - (az + dz * t)) < w) pathRoadMask[r * PATH_COLS + c] = 1;
+          }
         }
       });
       return pathRoadMask;
@@ -3413,6 +3420,21 @@ function keloSimSnap() {
       s.has = true;
     }
 
+// A step that would come onto ice he does not trust, on a walk to somewhere ashore: along the shore instead, where it is
+// shallowest. (His way kept to the shore, but a step a hair over the edge ended the whole walk, 48 u short of the Workshop.)
+// null: his goal is out there itself, or he has gone along like this for a long while and gets no farther: he stops at the edge
+const iceShore = { x: NaN, z: NaN, n: 0 };
+function iceShoreStep(p, sx, sz, step, goal) {
+      if (typeof waterDepthAt !== 'function' || waterDepthAt(goal) >= 0.06) return null;
+      if (iceShore.x !== goal.x || iceShore.z !== goal.z) Object.assign(iceShore, { x: goal.x, z: goal.z, n: 0 });
+      if (++iceShore.n > 600) return null;
+      let best = null, least = 0.12;
+      for (const a of [0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.57, -1.57]) {
+        const c = Math.cos(a), s = Math.sin(a), q = { x: p.x + (sx * c - sz * s) * step, z: p.z + (sx * s + sz * c) * step }, d = waterDepthAt(q);
+        if (d < least - 1e-6) { least = d; best = q; }
+      }
+      return best;
+    }
 // One step of his walking (or driving): the A* path, steering, braking, sliding along obstacles
 function keloWalkStep(h, st) {
       const trip = typeof indoorTrip !== 'undefined' ? indoorTrip : null;
@@ -3441,7 +3463,9 @@ function keloWalkStep(h, st) {
       if (typeof iceStepBlocked === 'function' && iceStepBlocked(state.botPos)) {
         state.botPos.x -= sx * step;
         state.botPos.z -= sz * step;
-        state.targetPos = { x: state.botPos.x, z: state.botPos.z };
+        const on = iceShoreStep(state.botPos, sx, sz, step, state.targetPos);
+        if (on) { state.botPos.x = on.x; state.botPos.z = on.z; }
+        else state.targetPos = { x: state.botPos.x, z: state.botPos.z };
       }
       // Exhausted legs give way now and then (js/needs.js); he stops while he picks himself up
       if (typeof maybeStumble === 'function' && maybeStumble(st)) {

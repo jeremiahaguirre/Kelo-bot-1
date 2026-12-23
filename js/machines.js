@@ -290,6 +290,102 @@ const wsCyclePlans = new Map();
 // Cycles being worked in a visit right now (an attended one is resumed only if nobody is at it)
 const wsCycleLive = new Set();
 
+// --- A job goes on after a reload (BUG-249) ---------------------------------------------------------
+// From its start until its first long step has a record of its own (w.cycles above), the job under way is w.going: which
+// stop he is at (at; -1: not begun, still fetching), what each stop has used up (used), and the dice its plan was made
+// with (seed), so the same plan comes out again. After a reload he goes back to that stop and does it again from its start:
+// what it had used up already is not taken a second time, and the job is booked once. A long step's own record takes used
+// and at over, for the stops after it.
+let wsGoingNextAt = 0;   // (not saved: loaded again, he tries at once)
+let wsGoingLive = null;   // (the one being worked in this session)
+function wsPlanOf(def, job, seed) {
+      if (!Number.isFinite(seed)) return def.plan(job);
+      const dice = Math.random; let q = seed >>> 0;
+      Math.random = () => { q = (q + 0x6D2B79F5) >>> 0; let t = Math.imul(q ^ (q >>> 15), 1 | q); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+      try { return def.plan(job); } finally { Math.random = dice; }
+    }
+function wsGoingStart(key, job, plan, origin, seed) {
+      const kept = { ...job };
+      if (kept.vehicle) kept.vehicle = { id: kept.vehicle.id, name: kept.vehicle.name, kind: kept.vehicle.kind };   // (his own one is looked up by its id)
+      wsGoingLive = workshopState().going = { id: 'job-' + Date.now().toString(36) + Math.floor(Math.random() * 1000), key, job: kept, product: plan.product || null, title: plan.title || '', origin, seed, begunAt: Date.now(), at: -1, used: {} };
+      savePersistentBrainState();
+      return wsGoingLive;
+    }
+function wsGoingEnd(rec) {
+      const w = workshopState();
+      if (rec && w.going === rec) delete w.going;
+      if (wsGoingLive === rec) wsGoingLive = null;
+    }
+// A job a reload cut off, not taken up again yet
+function wsGoingWaits() {
+      const g = state.workshop && state.workshop.going;
+      return g && typeof g === 'object' && g.key && g !== wsGoingLive ? g : null;
+    }
+// What the stop he is at (run.slot) had used up of this before the reload: { n, ... } is taken off, and handed back as used
+function wsPaidTake(key, amount) {
+      const run = wsCycleRun, had = run && run.paid && run.paid[run.slot] && run.paid[run.slot][key];
+      if (!had || !(had.n > 0)) return null;
+      const n = Math.min(had.n, amount);
+      had.n -= n;
+      return { ...had, n };
+    }
+function wsPaidNote(key, r) {
+      const run = wsCycleRun, L = run && run.ledger;
+      if (!L || !r || !(r.used > 0)) return;
+      const slot = (L.used = L.used || {})[run.slot] = L.used[run.slot] || {}, e = slot[key] = slot[key] || { n: 0 };
+      e.n += r.used;
+      if (r.color) Object.assign(e, { color: r.color, material: r.material });
+    }
+// The stops, each noting where the job is as it begins and once it is done
+function wsNotedStops(stops) {
+      return stops.map((st, i) => {
+        const idx = Number.isFinite(st.origIdx) ? st.origIdx : i;
+        return { ...st, act: async ctx => {
+          const run = wsCycleRun;
+          if (run) { run.slot = st.slot || String(idx); if (run.ledger && !st.slot) run.ledger.at = idx; }
+          savePersistentBrainState();
+          const res = await st.act(ctx);
+          if (run && run === wsCycleRun && run.ledger && res !== false && !run.leave) { run.ledger.at = idx + 1; savePersistentBrainState(); }
+          return res;
+        } };
+      });
+    }
+// The stops still to do from stop i on. Some need what the one before left in his hands or got ready: the plan names those to do
+// again (plan.goFrom(i): the stops' numbers, in order)
+// (electronics: the blank or the sheet he took at the bench goes to the mill or the laser in his hands)
+const WS_GO_FROM = { pcbmill: i => (i === 1 ? 0 : i), pcbline: i => (i === 1 ? 0 : i), laser: i => (i === 1 ? 0 : i) };
+function wsStopsFrom(plan, i, key = null) {
+      const all = (plan.stops || []).map((st, k) => ({ ...st, origIdx: k })), at = Math.max(0, i || 0);
+      if (at >= all.length) return [];
+      const pick = plan.goFrom || WS_GO_FROM[key], list = pick ? pick(at) : null;
+      return Array.isArray(list) ? list.map(k => all[k]).filter(Boolean) : all.slice(Number.isFinite(list) ? list : at);
+    }
+// A queued job that was cut off and is now done (or failed): off the queue, or back in it
+function wsQueueSettle(job, ok) {
+      const q = job && job.queued, w = workshopState(), item = q && w.queue.find(x => x.id === q.id && x.status === 'running');
+      if (!item) return false;
+      if (!ok || (item.batchCount || 1) > 1) { if (ok) item.batchCount -= 1; item.status = 'queued'; }
+      else w.queue.splice(w.queue.indexOf(item), 1);
+      return true;
+    }
+// Back to a job a reload cut off. He couldn't get to it: tried again, five times at most, then it is let go
+async function wsGoOn(rec) {
+      const w = workshopState();
+      if (!rec || w.going !== rec || rec === wsGoingLive) return false;
+      const def = WORKSHOP_MACHINES[rec.key];
+      if (!def || !def.plan) { wsGoingEnd(rec); wsQueueSettle(rec.job, false); savePersistentBrainState(); return false; }
+      if (workshopJobRunning || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping || !wsHandsFree()) return false;
+      if (Date.now() < wsGoingNextAt) return false;
+      rec.tries = (rec.tries || 0) + 1;
+      wsGoingNextAt = Date.now() + rec.tries * 60000;   // (whatever is in the way has time to go)
+      const r = await runMachineJob(rec.key, { ...rec.job }, rec.origin || 'In the Workshop', rec);
+      if (w.going === rec && rec.tries < 5) { savePersistentBrainState(); return false; }
+      wsGoingEnd(rec);
+      wsQueueSettle(rec.job, r === true || r === 'running');
+      savePersistentBrainState();
+      return r;
+    }
+
 // --- Supplies kept in the Workshop -----------------------------------------------------------------
 // A delivery goes onto a Storehouse shelf. Before a job he takes what the machine needs off the shelf and
 // carries it into the Workshop; it stays there (and off the shelves) until it is used up.
@@ -766,6 +862,12 @@ function requestSupplies(def, missing, context = 'Workshop') {
 function useWorkshopSupply(key, amount = 1, why = '') {
       const s = WORKSHOP_SUPPLIES[key];
       if (!s) return null;
+      // (this stop had used it before the reload that cut it off)
+      const had = wsPaidTake(key, amount);
+      if (had) {
+        if (had.n < amount) useWorkshopSupply(key, amount - had.n, why);
+        return { used: amount, name: supplyOwned(key) || s.ask, color: had.color, material: had.material };
+      }
       if (s.special === 'filament') {
         if (typeof loadSpool !== 'function') return null;
         const spool = loadSpool();
@@ -774,13 +876,16 @@ function useWorkshopSupply(key, amount = 1, why = '') {
         spool.grams = Math.max(0, Math.round((spool.grams - grams) * 10) / 10);
         if (spool.grams <= 0 && typeof finishSpool === 'function') finishSpool(spool);
         if (typeof refreshPrinterSpool === 'function') refreshPrinterSpool();
-        return { used: grams, color: spool.color, material: spool.material };
+        const out = { used: grams, color: spool.color, material: spool.material };
+        wsPaidNote(key, out);
+        return out;
       }
       const name = supplyOwned(key);
       if (!name) return null;
       // Things that don't get used up (a respirator, a vise) are simply used
       if (typeof isConsumableItem === 'function' && !isConsumableItem(name)) return { used: 0, name };
       const r = useUpItem(name, amount, { why });
+      wsPaidNote(key, r);
       wsKeptSync();
       // The last of it: he'll need more for this machine, so he asks (once)
       if (r && r.ranOut && !supplyOwned(key) && !supplyAwaited(key)) {
@@ -846,17 +951,23 @@ async function researchMachine(key, originLabel = 'Reading Up on a Machine') {
 let workshopJobRunning = null;
 
 // key: the machine; job: { make: product idea, vehicle, service ... } (each machine file reads it)
-async function runMachineJob(key, job = {}, originLabel = 'In the Workshop') {
+// again: the record of a job a reload cut off (wsGoOn), gone on with at the stop it was at
+async function runMachineJob(key, job = {}, originLabel = 'In the Workshop', again = null) {
       const def = WORKSHOP_MACHINES[key];
       if (!def || !def.plan) return false;
       if (workshopJobRunning || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
+      // (the one a reload cut off comes first)
+      if (!again && wsGoingWaits()) { const g = wsGoingWaits(); doWhenFree(() => wsGoOn(g), { key: 'ws-go-on:' + g.id }); return false; }
       if (typeof buildWorkshop3D === 'function') buildWorkshop3D();
-      if (!machineReady(key, job, { context: originLabel })) return 'not-ready';
+      // (once he was at the first stop its supplies were there, and some are used up by now)
+      const begun = Boolean(again && again.at >= 0);
+      if (!begun && !machineReady(key, job, { context: originLabel })) { if (again) wsGoingEnd(again); return 'not-ready'; }
       if (typeof gloveHomeNeeded === 'function' && gloveHomeNeeded()) {   // (his leather pair never comes near a machine that turns)
         await gloveHomeFirst();
         if (workshopJobRunning || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
       }
-      const plan = def.plan(job);
+      const seed = again && Number.isFinite(again.seed) ? again.seed : Math.floor(Math.random() * 4294967296);
+      const plan = wsPlanOf(def, job, seed);
       if (!plan) return false;
       // (the plan's clean-up runs once, however the job ends: refused before it starts, or after the visit)
       let cleaned = false;
@@ -877,11 +988,17 @@ async function runMachineJob(key, job = {}, originLabel = 'In the Workshop') {
           return false;
         }
       }
+      if (again) plan.product = again.product || plan.product;
+      const going = again || wsGoingStart(key, job, plan, originLabel, seed), paid = again ? JSON.parse(JSON.stringify(again.used || {})) : null;
+      wsGoingLive = going;
+      let reached = !again;   // (gone on with, and he couldn't get there: the record stays)
       workshopJobRunning = { key, at: Date.now(), title: plan.title || '', product: plan.product || '' };
       state.isPracticing = true;
       try {
         // First the supplies: off the Storehouse shelves and into his hands (they come with him)
-        const sup = await wsFetchSupplies(def, job);
+        // (gone on with after a reload: not again what a stop has used up already)
+        const spent = new Set(Object.values(paid || {}).flatMap(o => Object.keys(o))), supDef = spent.size ? { ...def, needsFor: j => jobNeeds(def, j).filter(k => !spent.has(k)) } : def;
+        const sup = await wsFetchSupplies(supDef, job);
         if (!sup.ok) {
           const pal = typeof flFetchText === 'function' ? flFetchText('shop') : null;
           state.speechBubble = pal ? `The job on the ${def.name} waits for ${pal}.` : `I couldn't get what the ${def.name} needs out of the Storehouse just now. I'll try later.`;
@@ -889,7 +1006,7 @@ async function runMachineJob(key, job = {}, originLabel = 'In the Workshop') {
           return false;
         }
         // Heavy stock for a machine upstairs goes up by the forklift first; the job waits for it
-        const lift = await wsLiftHeavySupplies(key, def, job, sup.fetched);
+        const lift = await wsLiftHeavySupplies(key, supDef, job, sup.fetched);
         if (!lift.ok) {
           wsSetDownSupplies(lift.light);
           const many = typeof flAre === 'function' && flAre(lift.what) === 'are';
@@ -902,7 +1019,7 @@ async function runMachineJob(key, job = {}, originLabel = 'In the Workshop') {
         // before the visit, e.g. the sheet off its pallet onto the router bed (js/cnc.js forkliftSheetToBed). The job
         // holds the busy state here, as the delivery did. false or a throw: what he carries is set down, the job does
         // not start (the plan's clean-up still runs once, below)
-        if (typeof plan.afterLift === 'function') {
+        if (again && typeof plan.goOn === 'function' && plan.goOn(spent)) { /* (its stock is on the machine already) */ } else if (typeof plan.afterLift === 'function') {
           let post;
           try { post = await plan.afterLift({ key, def, job, origin: originLabel, plan, fetched: sup.fetched.slice() }); }
           catch (e) { console.warn('job afterLift', e); post = false; }
@@ -919,14 +1036,19 @@ async function runMachineJob(key, job = {}, originLabel = 'In the Workshop') {
           : plan.speech || `Off to the Workshop to use the ${def.name}.`;
         renderAllUI();
         // He sets them down at the machine, at the first stop, before he starts
-        let stops = (plan.stops || []).map((st, i) => (i === 0 && sup.fetched.length ? { ...st, act: async ctx => { await wsSetDownLow(ctx, sup.fetched, st); return st.act(ctx); } } : st));
+        let stops = (again ? wsStopsFrom(plan, again.at, key) : plan.stops || []).map((st, i) => (i === 0 && sup.fetched.length ? { ...st, act: async ctx => { await wsSetDownLow(ctx, sup.fetched, st); return st.act(ctx); } } : st));
         // A heavy part made upstairs: at the end of the last stop he puts it on the pallet at the machine's P/D
         const heavyPD = plan.product && wsHeavyMade(def, job) ? wsHeavyPD(key) : null;
         stops = wsPalletAtEnd(stops, heavyPD, plan.product);
+        // (every step of it done before the reload: only driven out, or only booked)
+        const over = !again ? '' : (plan.over && plan.over()) || (!plan.visit && !stops.length ? 'book' : '');
+        if (over === 'drive') stops = [{ key, floor: 1, origIdx: (plan.stops || []).length - 1, act: async () => true }];
         // (a plan with its own visit, like the garage hall's, goes there instead of into the Workshop)
-        wsCycleRun = { key, job, plan, rec: null, leave: false };
-        const results = plan.visit ? await plan.visit() : await goIntoWorkshop({ vehicle: job.vehicle || null, stops, leave: () => Boolean(wsCycleRun && wsCycleRun.leave) });
+        wsCycleRun = { key, job, plan, rec: null, leave: false, ledger: going, paid, slot: 'visit' };
+        if (again) { state.speechBubble = `I was in the middle of this. Back to it.`; renderAllUI(); }
+        const results = over === 'book' ? [] : plan.visit ? await plan.visit() : await goIntoWorkshop({ vehicle: job.vehicle || null, stops: wsNotedStops(stops), ...(again ? { stepCount: (plan.stops || []).length } : {}), leave: () => Boolean(wsCycleRun && wsCycleRun.leave) });
         const started = wsCycleRun && wsCycleRun.leave && wsCycleRun.rec;
+        if (results) reached = true;
         if (wsCycleRun && wsCycleRun.rec) {
           wsCycleLive.delete(wsCycleRun.rec.id);
           // a hands-on cycle finished in this visit is done with; one left half done is resumed later
@@ -949,11 +1071,12 @@ async function runMachineJob(key, job = {}, originLabel = 'In the Workshop') {
         state.moodTitle = wsBadgeTitle(plan.title || `Using the ${def.name}`);
         const ok = results.every(r => r !== false);
         const w = workshopState();
+        wsGoingEnd(going);   // (booked from here on, in one go)
         w.jobs += 1;
         w.log.unshift({ key, at: Date.now(), ok, what: plan.product || plan.title || def.name });
         if (w.log.length > 30) w.log.length = 30;
         const t0 = Date.now();
-        if (ok && plan.finish) plan.finish();
+        if (ok && plan.finish) { if (again) wsFinishAs(plan, again.product); else plan.finish(); }
         // (a heavy part made upstairs: down by the forklift to the hangar, under the name it was made as)
         if (ok && heavyPD) await wsBringHeavyDown(key, def, job, wsMadeSince(t0, plan.product));
         else if (!ok && plan.failed) plan.failed();
@@ -963,6 +1086,7 @@ async function runMachineJob(key, job = {}, originLabel = 'In the Workshop') {
       } finally {
         wsCycleRun = null;
         workshopJobRunning = null;
+        if (reached) wsGoingEnd(going); else if (wsGoingLive === going) wsGoingLive = null;
         // (a plan's own clean-up: what a job stopped part way left in his hands is set down, js/garage.js)
         await cleanup();
         state.isPracticing = false;
@@ -1143,10 +1267,14 @@ async function wsCycleStep(ctx, cyc, title, anim) {
           job: { ...(run.job || {}), product: run.plan && run.plan.product || (run.job && run.job.product) || null },
           product: run.plan && run.plan.product || null, title, alone: Boolean(cyc.alone),
           startAt: Date.now(), durMs: Math.round(cyc.hours * wsWorldHourMs()), doneMs: 0,
+          seed: run.ledger ? run.ledger.seed : undefined, at: stopIdx, used: run.ledger && run.ledger.used || {},
           stopIdx, stopKey: stop.key || run.key, floor: planStop && planStop.floor || 1, collect: cyc.collect || null
         };
         if (cyc.alone && run.fail) rec.fail = run.fail;   // (it goes wrong while he is away: he finds it when he collects)
         w.cycles.push(rec);
+        // (its own record stands for the job from here on)
+        if (run.ledger && run.ledger === w.going) wsGoingEnd(run.ledger);
+        run.ledger = rec;
         wsCycleLive.add(rec.id);
         if (run.plan) wsCyclePlans.set(rec.id, run.plan);
         savePersistentBrainState();
@@ -1209,13 +1337,13 @@ async function wsCollectCycle(rec) {
       if (rec.alone && wsCycleLeft(rec) > 0) return false;
       // (his hands first: nothing carried or held. It stays in w.cycles, so wsCycleTick queues it again)
       if (!wsHandsFree()) return false;
-      const plan = wsCyclePlans.get(rec.id) || def.plan({ ...(rec.job || {}) });
+      const plan = wsCyclePlans.get(rec.id) || wsPlanOf(def, { ...(rec.job || {}) }, rec.seed);
       if (!plan) return false;
       const collectTitle = rec.collect || (WS_CYCLES[rec.key] && WS_CYCLES[rec.key].collect) || `Taking it off the ${def.short || def.name}`;
       workshopJobRunning = { key: rec.key, at: Date.now(), title: plan.title || '', product: rec.product || plan.product || '' };
       state.isPracticing = true;
       wsCycleLive.add(rec.id);
-      wsCycleRun = { key: rec.key, job: rec.job, plan, rec, leave: false };
+      wsCycleRun = { key: rec.key, job: rec.job, plan, rec, leave: false, ledger: rec, paid: JSON.parse(JSON.stringify(rec.used || {})), slot: 'collect' };
       try {
         state.currentLocKey = 'workshop';
         state.customPlaceName = 'his Workshop';
@@ -1224,13 +1352,13 @@ async function wsCollectCycle(rec) {
         state.speechBubble = rec.alone ? `The ${def.name} should be done. Let's see.` : `I left this half done. Back to it.`;
         renderAllUI();
         const collect = {
-          key: rec.stopKey || rec.key, floor: rec.floor || 1, origIdx: rec.stopIdx || 0, act: async ctx => {
+          key: rec.stopKey || rec.key, floor: rec.floor || 1, origIdx: rec.stopIdx || 0, slot: 'collect', act: async ctx => {
             // a hands-on job whose stop shows the work itself (the tool in his hands, the workpiece's progress:
             // js/woodshop.js's lathe) is carried on by that stop again; its step picks up the saved cycle
             const own = !rec.alone && plan.stops ? plan.stops[rec.stopIdx || 0] : null;
             // (rest: the timed step is not the end of that stop. A reload as the old oil had run out left out the filter and the
             // fresh oil, and booked the job as done)
-            if (own && own.resumable && (own.rest || wsCycleLeft(rec) > 0)) return own.act(ctx);
+            if (own && own.resumable && (own.rest || wsCycleLeft(rec) > 0)) { wsCycleRun.slot = String(rec.stopIdx || 0); return own.act(ctx); }
             if (!rec.alone && wsCycleLeft(rec) > 0) await machineStep(ctx, rec.title, 0);
             // (the collecting itself is never a new cycle)
             wsCycleRun.collecting = true;
@@ -1253,11 +1381,13 @@ async function wsCollectCycle(rec) {
         // the machine's P/D at the end, and down by the forklift once collected, as a hands-on job's does)
         const product = rec.product || plan.product || '';
         const heavyPD = product && wsHeavyMade(def, rec.job || {}) ? wsHeavyPD(rec.key) : null;
-        const stops = wsPalletAtEnd([collect, ...(plan.stops || []).map((st, i) => ({ ...st, origIdx: i })).slice((rec.stopIdx || 0) + 1)], heavyPD, product);
+        // (his own work at it done, and a later stop begun before the reload: on from that one)
+        const later = !rec.alone && rec.done && rec.at > (rec.stopIdx || 0) ? wsStopsFrom(plan, rec.at, rec.key) : null;
+        const stops = wsPalletAtEnd(later || [collect, ...(plan.stops || []).map((st, i) => ({ ...st, origIdx: i })).slice((rec.stopIdx || 0) + 1)], heavyPD, product);
         // (every step of it done before a reload: only driven out, or only booked)
-        const over = plan.over ? plan.over() : '';
+        const over = (plan.over && plan.over()) || (later && !later.length ? 'book' : '');
         if (over) stops.splice(0, stops.length, { key: rec.key, floor: rec.floor || 1, origIdx: (plan.stops || []).length - 1, act: async () => true });
-        const results = over === 'book' ? [] : await goIntoWorkshop({ vehicle: null, stops, stepCount: (plan.stops || []).length || stops.length, leave: () => Boolean(wsCycleRun && wsCycleRun.leave) });
+        const results = over === 'book' ? [] : await goIntoWorkshop({ vehicle: null, stops: wsNotedStops(stops), stepCount: (plan.stops || []).length || stops.length, leave: () => Boolean(wsCycleRun && wsCycleRun.leave) });
         if (!results) return false;
         const next = wsCycleRun && wsCycleRun.leave && wsCycleRun.rec && wsCycleRun.rec !== rec ? wsCycleRun.rec : null;
         w.cycles = w.cycles.filter(c => c !== rec);
@@ -1279,7 +1409,8 @@ async function wsCollectCycle(rec) {
         if (w.log.length > 30) w.log.length = 30;
         const t0 = Date.now();
         if (ok) wsFinishAs(plan, rec.product);
-        else { if (plan.failed) plan.failed(); wsQueueAgain(rec); }
+        else { if (plan.failed) plan.failed(); if (!wsQueueSettle(rec.job, false)) wsQueueAgain(rec); }
+        if (ok) wsQueueSettle(rec.job, true);
         if (ok && heavyPD) await wsBringHeavyDown(rec.key, def, rec.job || {}, wsMadeSince(t0, product));
         savePersistentBrainState();
         renderAllUI();
@@ -1317,7 +1448,8 @@ function wsQueueAgain(rec) {
 // Every few seconds: a cycle that is done, or a hands-on job left half done (a reload), gets him back
 // (not while his hands are full: it waits, queued, until they are free)
 function wsCycleTick() {
-      const w = state.workshop;
+      const w = state.workshop, cut = wsGoingWaits();
+      if (cut && Date.now() >= wsGoingNextAt && typeof doWhenFree === 'function' && wsHandsFree()) { doWhenFree(() => wsGoOn(cut), { key: 'ws-go-on:' + cut.id }); return; }
       if (!w || !Array.isArray(w.cycles) || !w.cycles.length) return;
       const rec = w.cycles.find(c => !wsCycleLive.has(c.id) && !c.collecting && (c.alone ? wsCycleLeft(c) <= 0 : true));
       if (!rec || typeof doWhenFree !== 'function' || !wsHandsFree()) return;
@@ -1867,7 +1999,9 @@ window.addEventListener('DOMContentLoaded', () => {
   setTimeout(() => {
     const w = workshopState();
     let wasRunning = false;
-    w.queue.forEach(q => { if (q.status === 'running') { q.status = 'queued'; wasRunning = true; } });
+    // (one that goes on after the reload, js/machines.js wsGoOn and wsCollectCycle, stays its own: queued again it was made twice)
+    const goesOn = id => [w.going, ...w.cycles].find(c => c && c.job && c.job.queued && c.job.queued.id === id);
+    w.queue.slice().forEach(q => { if (q.status !== 'running') return; const c = goesOn(q.id); if (c) { if (c.alone) wsQueueSettle(c.job, true); return; } q.status = 'queued'; wasRunning = true; });
     renderWorkshopBrain();
     if (typeof perfEvery === 'function') { perfEvery(5000, renderWorkshopBrain); perfEvery(5000, wsCycleTick); }
     else { setInterval(renderWorkshopBrain, 5000); setInterval(wsCycleTick, 5000); }

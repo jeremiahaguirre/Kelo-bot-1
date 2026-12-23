@@ -12,7 +12,7 @@
 // People and animals have no still shape for the index: who keeps them gives their round bodies when asked (solid.living, a list
 // of functions (x, z, reach, put(object, x, z, radius, y0, y1))).
 // window.KELO_SOLID_OFF = true turns it off (for comparisons).
-const SOLID = { R: 0.3, FOOT: 0.36, TOP: 1.62, PIECE: 0.09, SCAN_MS: 0.18, CELL: 4, WIDE: 160, COPIES: 6000, PLAN_CELL: 0.2, PLAN_MS: 1.5, PLAN_AGAIN_MS: 2500 };
+const SOLID = { R: 0.3, EASE: 0.38, FOOT: 0.36, TOP: 1.62, PIECE: 0.09, SCAN_MS: 0.18, CELL: 4, WIDE: 160, COPIES: 6000, PLAN_CELL: 0.2, PLAN_MS: 1.5, PLAN_AGAIN_MS: 2500 };
 const SOLID_COPIES = new Set(['chunkProxies', 'pictureBatches', 'shadowBatches', 'twins']);   // (the same things once more, for the graphics card)
 const SOLID_AIR = /sky|cloud|water|sea|surf|snow|rain|gull|fog|stars|moon|smoke|steam|spark|glow|beam|halo|shadow|flame|dust|debris/i;
 const SOLID_PASS = [
@@ -37,6 +37,8 @@ function solidThingLook(o) {
       const m = Array.isArray(o.material) ? o.material[0] : o.material;
       if (!m || m.visible === false || m.blending === THREE.AdditiveBlending || m.side === THREE.BackSide || SOLID_AIR.test(o.name || '')) return false;
       if (m.userData && (m.userData.seasonal || m.userData.solidPass)) return false;   // (a tree's crown: twigs and needles give way, its trunk does not)
+      if (o.userData.gravity !== undefined && o.userData.life !== undefined) return false;   // (drops and splinters in the air)
+      if (/^(grass|flowers)$/.test(o.userData.fx || '')) return false;   // (the tufts and wild flowers round the camera have no name: they bent for nobody, and he went round them)
       let q = o;
       for (let i = 0; q && i < 4; i++, q = q.parent) if ((q.userData && (q.userData.solidPass || q.userData.natureModel === 'reeds')) || (q.name && SOLID_PASS.some(p => p[0].test(q.name)))) return false;
       return true;
@@ -273,6 +275,17 @@ function solidMove(a, b, y) {
       }
       return { x, z, hit };
     }
+// On his way his knees and shins swing out further than his body is thick: with room beside him he keeps SOLID.EASE from a face,
+// a little further off with every step (a quarter of the step at most). Never nearer to the other side: in a narrow place the middle
+function solidEase(q, y, step) {
+      const E = SOLID.EASE, list = solidAround(q.x, q.z, y, E + 0.02);
+      if (!list.length) return false;
+      const H = solidRoom(list, q.x, q.z, y, E), d = H.d;
+      if (!H.r || d >= E - 0.002 || d < SOLID.R - 0.01) return false;   // (nearer than his body is thick he is in something: that is the check's own affair)
+      const k = Math.min(E - d, step * 0.25) / d, x = q.x + (q.x - H.x) * k, z = q.z + (q.z - H.z) * k;
+      if (solidRoom(list, x, z, y, E).d < d + 1e-4) return false;
+      q.x = x; q.z = z; return true;
+    }
 // Something was set down on him, or grew round him: held in it for half a second, he is let out of it, and of nothing else
 // (solidPutIn). Nothing brings him in there but that and being put: the check keeps him SOLID.R away.
 function solidLetOut(a, want, q, y) {
@@ -317,15 +330,21 @@ function solidFree() {
 // Outdoors: what he walks up to is itself a solid thing (his bed, a wall, a machine): beside it is there. How near counts, for
 // js/scene.js arrivalRadius: the nearest spot he can stand on, and an arm's length (the planner's squares are 0.75 wide)
 function solidArrival(target) {
-      const N = solid.near, now = performance.now();
-      if (N && N.x === target.x && N.z === target.z && now - N.at < 2000) return N.r;
-      let r = 0;
-      if (solid.pass > 1 && !window.KELO_SOLID_OFF && !(indoorTrip.active && indoorTrip.pos) && !state.riding && Math.hypot(target.x - state.botPos.x, target.z - state.botPos.z) < 8) {
-        const y = keloFloorAt(target.x, target.z), list = solidAround(target.x, target.z, y, 2.4), free = (x, z) => solidRoom(list, x, z, y, SOLID.R).d >= SOLID.R && !solidWithin(list, x, z, y);
-        if (!free(target.x, target.z)) for (let d = 0.2; d <= 2 && !r; d += 0.2) for (let k = 0; k < 12 && !r; k++) if (free(target.x + Math.cos(k * Math.PI / 6) * d, target.z + Math.sin(k * Math.PI / 6) * d)) r = d + 0.7;
+      const now = performance.now(), here = Math.hypot(target.x - state.botPos.x, target.z - state.botPos.z);
+      let N = solid.near;
+      if (!N || N.x !== target.x || N.z !== target.z || now - N.at >= 2000) {
+        let r = 0;
+        if (solid.pass > 1 && !window.KELO_SOLID_OFF && !(indoorTrip.active && indoorTrip.pos) && !state.riding && here < 8) {
+          const y = keloFloorAt(target.x, target.z), list = solidAround(target.x, target.z, y, 2.4), free = (x, z) => solidRoom(list, x, z, y, SOLID.R).d >= SOLID.R && !solidWithin(list, x, z, y);
+          if (!free(target.x, target.z)) for (let d = 0.2; d <= 2 && !r; d += 0.2) for (let k = 0; k < 12 && !r; k++) if (free(target.x + Math.cos(k * Math.PI / 6) * d, target.z + Math.sin(k * Math.PI / 6) * d)) r = d;
+        }
+        const same = N && N.x === target.x && N.z === target.z;
+        N = solid.near = { x: target.x, z: target.z, at: now, r, best: same ? N.best : here, since: same ? N.since : now };
       }
-      solid.near = { x: target.x, z: target.z, at: now, r };
-      return r;
+      // (the arm's length only once he gets no nearer, or on the last piece of a way that does not lead all the way there, as to his bed:
+      // stopped 0.9 u from the wheel he was to kneel at, the tow was given up)
+      if (here < N.best - 0.05) { N.best = here; N.since = now; }
+      return N.r ? N.r + (typeof currentPathPartial !== 'undefined' && currentPathPartial && currentPath.length <= 1 ? 1 : now - N.since > 350 ? 0.7 : 0.1) : 0;
     }
 // Once a frame, js/scene.js: keloGroup stands where this frame wants him. Moves him (and his place in the state) to where he may stand.
 function solidFrame() {
@@ -343,8 +362,9 @@ function solidFrame() {
       else if (solid.put && solid.pass > 1) { solid.put = false; solidPutIn(L.x, L.z, y); }
       const q = solidMove(L, p, y);
       solidLetOut(L, p, q, y);
-      if (q.hit) {
-        solid.hit = q.hit; solid.held++;
+      const eased = !solid.inOf && (trip ? trip.path && trip.path.length : typeof keloSim !== 'undefined' && keloSim.walking) && solidEase(q, y, Math.min(0.2, Math.hypot(q.x - L.x, q.z - L.z)));
+      if (q.hit) { solid.hit = q.hit; solid.held++; if (!trip) solidYardKnow(q.hit); }
+      if (q.hit || eased) {
         p.x = q.x; p.z = q.z;
         if (trip) { trip.pos.x = q.x; trip.pos.z = q.z; }
         state.botPos.x = q.x; state.botPos.z = q.z;
@@ -578,12 +598,12 @@ function solidExtras(site, circles) {
 // (R: the walkers' rules keep KELO_RADIUS, 0.55, and a margin from a circle; so much less than that is what his body needs from the
 // middle of a square, SOLID.R and half the square. With more, his own front door, 1.75 between the posts, was no way for the planner)
 const SOLID_YARD = { R: -0.25, TILE: 8, NEAR: 18, FAR: 34, AGAIN_MS: 4000, STILL: 240 };
-const solidYard = { tiles: new Map(), job: null, at: 0, put: 0 };
+const solidYard = { tiles: new Map(), job: null, at: 0, put: 0, known: new WeakSet() };
 function solidTileWhat(i, j, own) {   // the still things over a tile
       const T = SOLID_YARD.TILE, C = SOLID.CELL, out = new Set();
       for (let a = Math.floor(i * T / C); a < (i + 1) * T / C; a++) for (let b = Math.floor(j * T / C); b < (j + 1) * T / C; b++) {
         const s = solid.grid.get(a * 100003 + b);
-        if (s) for (const r of s) if (!out.has(r) && solid.frames - r.moved > SOLID_YARD.STILL && !solidDoor(r.o) && solidShown(r.o) && !solidIsOwn(r.o, own)) out.add(r);
+        if (s) for (const r of s) if (!out.has(r) && (solid.frames - r.moved > SOLID_YARD.STILL || solidYard.known.has(r) || (solid.frames - r.moved > 8 && solidVehicle(r.o))) && !solidDoor(r.o) && solidShown(r.o) && !solidIsOwn(r.o, own)) out.add(r);
       }
       return out;
     }
@@ -615,6 +635,12 @@ function* solidTileSteps(i, j, what) {
       }
       return out;
     }
+// What the last check stops him at outdoors his planner must know too, whatever it is and however lately it came to stand there
+function solidYardKnow(r) {
+      const Y = solidYard;
+      if (Y.known.has(r) || r.i === undefined || r.round || solidDoor(r.o)) return;   // (somebody he meets is no still thing)
+      Y.known.add(r); Y.from = null; Y.job = null;
+    }
 function solidYardClear() {
       if (!solidYard.put && !solidYard.tiles.size) return;
       solidYard.tiles.clear(); solidYard.job = null;
@@ -640,7 +666,7 @@ function* solidYardSteps(p) {
 function solidYardFrame() {
       const Y = solidYard, trip = typeof indoorTrip !== 'undefined' && indoorTrip.active, away = typeof laIsAway === 'function' && laIsAway();
       if (window.KELO_SOLID_OFF || typeof rayFastBuild !== 'function' || !state.botPos) return;
-      if (state.riding || away) { solidYardClear(); return; }
+      if (state.riding || away) { solidYardClear(); Y.from = null; return; }   // (got out: looked at again at once, his way round the pickup he has just parked was a straight line through it)
       if (trip || solid.pass < 2) return;
       const now = performance.now(), p = state.botPos;
       if (!Y.job) { if (now - Y.at < SOLID_YARD.AGAIN_MS && Y.from && Math.hypot(p.x - Y.from.x, p.z - Y.from.z) < 6) return; Y.at = now; Y.from = { x: p.x, z: p.z }; Y.job = solidYardSteps(Y.from); }

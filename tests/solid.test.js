@@ -231,3 +231,20 @@ test('a deck over low ground is no wall to his planner, a post on it is, and so 
   assert.strictEqual(on(plan(false)).length, 0, 'the deck he walks on');
   const l = on(plan(true)); assert.ok(l.length > 0 && l.every(o => Math.hypot(o.x - 1, o.z - 2.2) < 0.6), JSON.stringify(l));
 });
+test('the edge of a floor more than a step high is known to his planner, that of a low one is not (the porch\'s upper step, the weighbridge)', () => {
+  const edge = high => {
+    const w = world(`keloFloorAt = (x, z) => (Math.abs(x) <= 1 && z >= 2 && z <= 4 ? ${high} : 0);`);
+    w.add(2, high, 2, 0, 3); w.look(); w.put(0, -1); for (let i = 0; i < 400; i++) w.ctx.solidYardFrame();
+    return w.ctx.worldObstacles.filter(o => o.drawn);
+  };
+  const l = edge(0.52), by = (x, z) => l.some(o => Math.hypot(o.x - x, o.z - z) < 0.3);
+  for (const p of [[-1, 3], [1, 3], [0, 2], [0, 4]]) assert.ok(by(...p), 'known at ' + p);
+  assert.ok(!by(0, 3), 'its middle is free'); assert.strictEqual(edge(0.28).length, 0, 'a low one he steps up on to');
+});
+test('a staff door\'s leaf is known to his planner where it will stand open, shut as it is; the doorway beside it is free', () => {
+  const w = world(`var WS_DOOR = { swing: 1.5 }, host = new THREE.Group(), leaf = new THREE.Group(); scene.add(host); host.add(leaf); leaf.position.set(-0.75, 0, 2); leaf.userData.wsOut = 1;
+    var WS_DOOR_LIST = [{ kind: 'man', part: leaf }, { kind: 'roll', part: leaf }]; function wsDoorLeafLocal() { return { max: { x: 1.42 } }; }`);
+  w.add(0.2, 1, 0.2, 9, 9); w.look(); w.put(0, -1); for (let i = 0; i < 400; i++) w.ctx.solidYardFrame();
+  const l = w.ctx.worldObstacles.filter(o => o.drawn && Math.abs(o.x) < 3);
+  assert.ok(l.length >= 5 && l.every(o => o.x < -0.6 && o.z > 2.3), JSON.stringify(l)); assert.ok(Math.max(...l.map(o => o.z)) > 3.35, 'to its very end');
+});

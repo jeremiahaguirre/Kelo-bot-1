@@ -437,6 +437,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-340 (Play check #4, trial 83, BLOCKS the update) Fuel depot, dump truck at 20 %: main ends in 84 s, the trial gives up after 53 s, "something is in the way" at (-7, -149). Driving #34.
 - [ ] BUG-341 (Play check #4, trial 83, BLOCKS the update) Asphalt plant: he gives up at the new panel ("controls-out-of-reach", (248, -75)); main gets past it and fails later ("truck-out-of-reach"). Play check #4.
 - [ ] BUG-342 (Driving #34, main too) At the fuel depot no hose or nozzle goes to the vehicle: he stands at the pump and the tank fills by itself. Hand on the nozzle, hose to the filler, cap off and on; the pump is 3.9 to 4.8 m from the big trucks' side. Driving, after the update.
+- [ ] BUG-343 (Play check #4, main too) With a jaw crusher and a screening plant owned, the game parks them on Workshop Road, and trucks cannot get by. They belong in the quarry or the heavy yard. Driving, after the update; old saves too.
 - [ ] BUG-234 [seen, Skins B #1, on fix/skins and fix/skins-b only] skinlib bury() leaves a fully buried object in the file ("o.017"), and keloSkinPutOn then throws (js/kelo-model.js:348). Owner: Skins #5. CURED on fix/skins with a test (Skins #5).
 
 **On branches, not on main (fix before their merge)**

@@ -6,7 +6,7 @@
 const path = require('path'), fs = require('fs'), R = path.join(__dirname, '..'); const { serve, boot } = require('./perf-lib.cjs');
 const [OUT = 'weld-hood', HOUR = '11'] = process.argv.slice(2), PICS = process.env.PICS !== '0';
 (async () => {
-  fs.mkdirSync(OUT, { recursive: true }); const srv = await serve(path.resolve(R, process.env.SITE || '_site')), t0 = Date.now(), { browser, page, errors } = await boot(srv, { level: process.env.LEVEL || 'high', seed: 11, settle: 1500, width: +(process.env.W || 960), height: +(process.env.H || 720) });
+  fs.mkdirSync(OUT, { recursive: true }); const srv = await serve(path.resolve(R, process.env.SITE || '_site')), t0 = Date.now(), { browser, page, errors } = await boot(srv, { level: process.env.LEVEL || 'high', seed: 11, settle: 1500, nodraw: true, width: +(process.env.W || 960), height: +(process.env.H || 720) });
   await page.evaluate(async ([HOUR, PICS]) => {
     decideNextAction = async () => {}; tryActivity = async () => false; agendaTick = goalsTick = runAutonomousLifeTick = runFamiliarRoutineTick = agendaLifeTick = () => false; noticeNewPlaces = async () => false; freeQueue.length = 0;
     const cal = ensureCalendar(); cal.epoch -= ((+HOUR - worldNow().hour + 24) % 24) / 24 * WORLD_DAY_MS; applyTimeOfDay(); window.__nodraw = true; inSnow = () => false; buildWorkshop3D();

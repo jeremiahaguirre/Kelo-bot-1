@@ -11,7 +11,7 @@ const [OUT = 'weld-look', PROC = 'tig', HOUR = '2.1', LEVEL = 'high', VIEWS = 'e
 const W = +(process.env.W || 1280), H = +(process.env.H || 720), AT = (process.env.AT || '0.45').split(',').map(Number), CLIP = +(process.env.CLIP || 0);
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
-  const srv = await serve(path.resolve(R, process.env.SITE || '_site')), t0 = Date.now(), { browser, page, errors } = await boot(srv, { level: LEVEL, seed: 11, settle: 1500, width: W, height: H });
+  const srv = await serve(path.resolve(R, process.env.SITE || '_site')), t0 = Date.now(), { browser, page, errors } = await boot(srv, { level: LEVEL, seed: 11, settle: 1500, width: W, height: H, nodraw: true });
   page.on('console', m => { if (/error|weld/i.test(m.text()) && m.type() !== 'log') console.log('W', m.text().slice(0, 300)); });
   await page.evaluate(async ([PROC, HOUR, JOB, SEAM]) => {
     decideNextAction = async () => {}; tryActivity = async () => false; agendaTick = goalsTick = runAutonomousLifeTick = runFamiliarRoutineTick = agendaLifeTick = () => false; noticeNewPlaces = async () => false; freeQueue.length = 0;

@@ -707,11 +707,17 @@ function giftBoxFor(w, h, d) {
     }
 // Opening a parcel as anyone does: the box, as large as the thing in it, set down in front of him, its lid lifted off and laid beside it, the
 // thing taken out in both hands. (It shrank away in his hands while the thing grew out of nothing.) The empty box stands there until he has gone.
-async function unboxInHands(itemModel) {
+const giftFit = v => Math.max(0.3, v + 0.08);
+function giftBoxAround(itemModel) {
+      const Z = new THREE.Box3().setFromObject(itemModel), sz = Z.isEmpty() ? new THREE.Vector3(0.3, 0.2, 0.3) : Z.getSize(new THREE.Vector3());
+      const box = giftBoxFor(giftFit(sz.x), giftFit(sz.y), giftFit(sz.z)); box.userData.ownSize = true;
+      return box;
+    }
+// (box: the one he has in his hands already, off the shelf at the Post Office)
+async function unboxInHands(itemModel, box = giftBoxAround(itemModel)) {
       if (typeof setCarriedObject !== 'function') return;
-      const Z = new THREE.Box3().setFromObject(itemModel), sz = Z.isEmpty() ? new THREE.Vector3(0.3, 0.2, 0.3) : Z.getSize(new THREE.Vector3()), fit = v => Math.max(0.3, v + 0.08);
-      const box = giftBoxFor(fit(sz.x), fit(sz.y), fit(sz.z)), lid = box.userData.lid;
-      setCarriedObject(box);
+      const Z = new THREE.Box3().setFromObject(itemModel), sz = Z.isEmpty() ? new THREE.Vector3(0.3, 0.2, 0.3) : Z.getSize(new THREE.Vector3()), fit = giftFit, lid = box.userData.lid;
+      if (carriedObject !== box) setCarriedObject(box);
       if (typeof keloHandoffSettled !== 'function' || typeof garageSetDown !== 'function' || !keloGroup) { setCarriedObject(itemModel); return; }
       // (he has it in his hands before he opens it: js/kelo-handoff.js)
       await keloHandoffSettled();
@@ -728,11 +734,21 @@ async function unboxInHands(itemModel) {
       // (in it from the start: seen once the lid is off)
       itemModel.position.copy(there.position).sub(new THREE.Vector3((Z.min.x + Z.max.x) / 2 || 0, 0, (Z.min.z + Z.max.z) / 2 || 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), there.rotation.y)); itemModel.position.y = floor + 0.025 - (Z.isEmpty() ? 0 : Z.min.y); itemModel.rotation.y += there.rotation.y;
       itemModel.userData.popOk = 'it was in the box'; scene.add(itemModel);
-      const h0 = lid.position.y, half = fit(sz.x) / 2, L = new THREE.Vector3(), R = new THREE.Vector3(), hands = () => ({ l: lid.localToWorld(L.set(half - 0.03, 0, 0)), r: lid.localToWorld(R.set(-half + 0.03, 0, 0)) });
-      if (typeof setKeloReach === 'function') setKeloReach(hands);
-      await new Promise(r => setTimeout(r, 700));
-      await keloTween(1100, t => { const e = smoothstep(t); lid.position.set(e * (2 * half + 0.08) * 0.75, h0 + Math.sin(e * Math.PI) * 0.3 * (1 - e * 0.4) - e * (h0 - 0.02), 0); });
-      if (typeof clearKeloReach === 'function') clearKeloReach(hands);
+      const half = fit(sz.x) / 2;
+      if (typeof indoorTrip !== 'undefined' && indoorTrip.active) {
+        const h0 = lid.position.y, L = new THREE.Vector3(), R = new THREE.Vector3(), hands = () => ({ l: lid.localToWorld(L.set(half - 0.03, 0, 0)), r: lid.localToWorld(R.set(-half + 0.03, 0, 0)) });
+        if (typeof setKeloReach === 'function') setKeloReach(hands);
+        await new Promise(r => setTimeout(r, 700));
+        await keloTween(1100, t => { const e = smoothstep(t); lid.position.set(e * (2 * half + 0.08) * 0.75, h0 + Math.sin(e * Math.PI) * 0.3 * (1 - e * 0.4) - e * (h0 - 0.02), 0); });
+        if (typeof clearKeloReach === 'function') clearKeloReach(hands);
+      } else {
+        // (outdoors he goes down to it as to anything he takes up or lays down: js/kelo-handoff.js)
+        const w = new THREE.Vector3(), aside = there.localToWorld(new THREE.Vector3(2 * half + 0.3, 0, 0)), gone = o => { if (!o || o === lid) { if (lid.parent !== there) there.attach(lid); } };
+        lid.getWorldPosition(w); scene.attach(lid); Object.assign(lid.userData, { ownSize: true, popOk: 'its lid' });
+        setCarriedObject(lid, 0, { from: { x: w.x, y: w.y, z: w.z }, lies: true });
+        await keloHandoffSettled();
+        if (carriedObject === lid) { setCarriedObject(null, 0, { to: { x: aside.x, y: floor, z: aside.z }, placed: gone }); await keloHandoffSettled(); }
+      }
       const p = itemModel.position; delete itemModel.userData.popOk;
       setCarriedObject(itemModel, 0, { from: { x: p.x, y: p.y, z: p.z }, lies: true });
       await keloHandoffSettled();
@@ -872,20 +888,34 @@ function renderPostOfficeParcels3D() {
         parcelDisplayGroup.rotation.y = T.rotY;
         scene.add(parcelDisplayGroup);
       }
-      // Only rebuild when the mail actually changed
-      const key = state.mailbox.slice(0, 6).map(m => m.id).join('|');
+      // Only rebuild when the mail actually changed. What stands there is what he takes away in his hands (js/postoffice.js mailThing), at that
+      // size, and it keeps its place while others come and go; his letters wait in his box inside.
+      const waiting = state.mailbox.filter(m => m.kind !== 'message'), key = waiting.map(m => m.id).join('|');
       if (key === parcelDisplayKey) return;
+      const again = parcelDisplayKey === null, all = parcelDisplayGroup;
       parcelDisplayKey = key;
-      while (parcelDisplayGroup.children.length) {
-        const old = parcelDisplayGroup.children.pop();
+      for (const old of all.children.slice()) {
+        if (!again && waiting.some(m => m.id === old.userData.mailId)) continue;
+        all.remove(old); mailThings.delete(old.userData.mailId);
         old.traverse(o => { if (o.geometry) o.geometry.dispose(); });
       }
-      state.mailbox.slice(0, 6).forEach((m, i) => {
-        const model = buildItemModel3D(m.kind === 'message' ? 'Letter' : m.name, { kind: m.kind, thumb: m.thumbs && m.thumbs[0] });
-        model.position.set((-0.9 + (i % 3) * 0.9) * PICKUP_TABLE.scale, 0, (i < 3 ? 0.15 : -0.3) * PICKUP_TABLE.scale);
-        lifeSize(model, 0.8);
-        parcelDisplayGroup.add(model);
-      });
+      const half = 1.27 * PICKUP_TABLE.scale, front = 0.46 * PICKUP_TABLE.scale, Z = new THREE.Box3(), took = all.children.map(o => o.userData.slot);
+      for (const m of waiting) {
+        if (all.children.some(o => o.userData.mailId === m.id)) continue;
+        const had = mailThings.get(m.id); if (had && had.thing.parent) continue;   // (in his hands)
+        const T = mailThing(m).thing;
+        T.position.set(0, 0, 0); T.rotation.set(0, 0, 0); T.updateMatrixWorld(true); Z.setFromObject(T);
+        if (Z.isEmpty()) Z.set(new THREE.Vector3(-0.2, 0, -0.2), new THREE.Vector3(0.2, 0.3, 0.2));
+        const w = Z.max.x - Z.min.x + 0.1; let x = -half;
+        for (const s of took.slice().sort((a, b) => a[0] - b[0])) if (s[0] < x + w && s[1] > x) x = s[1];
+        if (x + w > half + 0.05 && took.length) continue;   // (no room left on it: when the others are gone)
+        const slot = [x, x + w]; took.push(slot);
+        T.position.set(x + w / 2 - (Z.min.x + Z.max.x) / 2, -Z.min.y, front - Math.min(front * 2, Z.max.z - Z.min.z) - Z.min.z);
+        Object.assign(T.userData, { mailId: m.id, slot });
+        const tag = makeSignMesh(String(m.name || 'Parcel').replace(/^(an?|the|some)\s+/i, '').slice(0, 22).toUpperCase(), { bg: '#fff7ed', fg: '#7c2d12', width: 0.75, height: 0.16, loose: true });
+        tag.position.y = (Z.max.y - Z.min.y + 0.25) / T.scale.y; tag.scale.divideScalar(T.scale.x); tag.userData.isLabel = true; tag.visible = false;   // (shown only while the cursor is over it)
+        T.add(tag); all.add(T);
+      }
     }
 
 // Reveal the name tag of the parcel under the cursor, hide the rest

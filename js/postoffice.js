@@ -176,9 +176,54 @@ async function openParcel(parcel) {
     }
 
 // Kelo-1 walks to the post office and opens a few parcels. He only does this when he chooses to.
+// What he takes in his hands for a piece of mail: { model, thing (as it stands on the pick-up table: a gift in its box), box, table }. One and
+// the same from the table (js/items3d.js renderPostOfficeParcels3D) to his hands: the little parcel out of his box was a big one at once.
+const mailThings = new Map();
+function mailThing(parcel) {
+      const had = mailThings.get(parcel.id); if (had) return had;
+      // A vehicle is too big to carry: it gets parked, and he walks home with the keys
+      const keys = parcel.kind !== 'message' && typeof vehicleTypeFor === 'function' && vehicleTypeFor(parcel.name);
+      // (heavy goods wait in a crate on the pad outside: he takes the delivery slip, js/cratepad.js)
+      const slip = !keys && parcel.kind === 'request' && typeof poCrateTakes === 'function' && poCrateTakes(parcel.name);
+      const model = buildItemModel3D(parcel.kind === 'message' ? 'Letter' : keys ? 'keys' : slip ? 'A delivery slip' : parcel.name, { kind: parcel.kind, thumb: parcel.thumbs && parcel.thumbs[0], label: false });
+      const gift = parcel.kind === 'gift' && !keys && typeof unboxInHands === 'function', table = parcel.kind !== 'message';
+      if (gift && !keys || (table && !keys && !slip && model.scale.x === 1 && !model.userData.ownSize)) lifeSize(model, 1.4);
+      const box = gift ? giftBoxAround(model) : null, T = { model, box, thing: box || model, table };
+      mailThings.set(parcel.id, T);
+      return T;
+    }
+// Out to the pick-up table with the slip from his box, his parcel up in both hands, and a step back with it. False: it does not stand there.
+async function mailTakeAtTable(T) {
+      const thing = T.thing, by = thing.parent;
+      if (!T.table || !by || by !== parcelDisplayGroup || typeof keloHandoffSettled !== 'function') return false;
+      const p = thing.getWorldPosition(new THREE.Vector3()), size = new THREE.Box3().setFromObject(thing), mid = (size.min.x + size.max.x) / 2, spot = { x: mid, z: PICKUP_TABLE.z + 1.5 };
+      if (keloHand.placeholder) keloHand.placeholderAt = Date.now() + 120000;
+      if (!(await walkThere(spot, 'the pick-up table')) || thing.parent !== by) return false;
+      const face = async a => { state.botRotY = a; for (let i = 0; i < 30 && Math.abs(Math.atan2(Math.sin(keloGroup.rotation.y - a), Math.cos(keloGroup.rotation.y - a))) > 0.1; i++) await sleep(60); };
+      await face(Math.atan2(mid - state.botPos.x, (size.min.z + size.max.z) / 2 - state.botPos.z));
+      // (the slip laid down first, where his parcel stood on it)
+      const slip = keloHand.placeholder;
+      if (slip) {
+        keloHand.placeholder = null; slip.userData.popOk = 'the slip, out of his hand'; scene.attach(slip);
+        const from = slip.position.clone(), q0 = slip.quaternion.clone(), at = new THREE.Vector3(size.min.x > PICKUP_TABLE.x - 1.7 ? size.min.x - 0.16 : size.max.x + 0.16, by.position.y + 0.012, PICKUP_TABLE.z + 0.55), q1 = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, Math.PI / 2)), h = new THREE.Vector3(), hand = () => ({ l: h.copy(slip.position), r: null });
+        setKeloReach(hand);
+        await keloTween(900, k => { const e = smoothstep(k); slip.position.lerpVectors(from, at, e); slip.position.y += 0.1 * Math.sin(Math.PI * e); slip.quaternion.slerpQuaternions(q0, q1, e); });
+        clearKeloReach(hand);
+        // (tidied away once he is well off)
+        const iv = setInterval(() => { if (Math.hypot(keloGroup.position.x - at.x, keloGroup.position.z - at.z) < 14 || typeof farmHaulBoxUnseen === 'function' && !farmHaulBoxUnseen([at], 1, 2, true)) return; clearInterval(iv); scene.remove(slip); if (slip.geometry) slip.geometry.dispose(); }, 2000);
+      }
+      scene.attach(thing);
+      setCarriedObject(thing, 0, { from: { x: p.x, y: p.y, z: p.z }, lies: true });
+      await keloHandoffSettled();
+      await walkThere({ x: mid, z: PICKUP_TABLE.z + 2.9 }, 'the pick-up table');
+      await face(0);
+      return carriedObject === thing;
+    }
+
 async function pickUpMail(originLabel = 'Checking the Mail') {
       if (state.mailbox.length === 0 || state.isCollectingMail || state.isBusy || state.isBuilding || state.isPracticing) return false;
       state.isCollectingMail = true;
+      if (typeof preloadRealModel === 'function') state.mailbox.slice(0, MAX_PARCELS_PER_TRIP).forEach(m => { if (m.kind !== 'message' && m.name) Promise.resolve(preloadRealModel(m.name)).catch(() => {}); });
       try {
         { const n = state.mailbox.length, first = state.mailbox[0], what = first ? (first.kind === 'message' ? `a letter from ${first.from}` : first.name ? String(first.name).slice(0, 40).toLowerCase() : `a parcel from ${first.from}`) : 'my mail';
         directKeloToActivity('post_office', pick([`Walked to the post office to see what people sent (${n} waiting).`, `Off to the post office: ${what}${n > 1 ? ` and ${n - 1} more` : ''} waiting for me.`, `The post office had ${n === 1 ? 'something' : `${n} things`} for me, starting with ${what}.`, `I went down for the mail. ${n === 1 ? 'Just one' : `${n} things`} waiting, ${what} first.`]), originLabel); }
@@ -210,21 +255,19 @@ async function pickUpMail(originLabel = 'Checking the Mail') {
             // He picks up the actual item and carries it; food gets eaten, so he only holds it briefly
             if (typeof setCarriedObject === 'function') {
               const isFood = categorizeItem(parcel.name, parcel.category) === 'food';
-              // A vehicle is too big to carry: it gets parked, and he walks home with the keys
-              const carried = parcel.kind !== 'message' && typeof vehicleTypeFor === 'function' && vehicleTypeFor(parcel.name) ? 'keys'
-                // (heavy goods wait in a crate on the pad outside: he takes the delivery slip, js/cratepad.js)
-                : parcel.kind === 'request' && typeof poCrateTakes === 'function' && poCrateTakes(parcel.name) ? 'A delivery slip' : parcel.name;
-              const model = buildItemModel3D(parcel.kind === 'message' ? 'Letter' : carried, { kind: parcel.kind, thumb: parcel.thumbs && parcel.thumbs[0], label: false });
-              if (parcel.kind === 'gift' && typeof unboxInHands === 'function') {
+              const T = mailThing(parcel), taken = await mailTakeAtTable(T);
+              mailThings.delete(parcel.id);
+              if (T.box) {
                 // Gifts come wrapped: he opens the box and takes the real thing out
                 state.moodEmoji = '🎁';
                 state.moodTitle = `Unwrapping ${String(parcel.name).replace(/^(an?|the)\s+/i, '')}`.slice(0, 80);
                 renderAllUI();
-                lifeSize(model, 1.4);
-                await unboxInHands(model);
+                await unboxInHands(T.model, T.box);
                 if (isFood) setTimeout(() => setCarriedObject(null), 4000);
+              } else if (taken) {
+                carriedUntil = Date.now() + (isFood ? 4000 : 30000);
               } else {
-                setCarriedObject(model, parcel.kind === 'message' || isFood ? 4000 : 30000);
+                setCarriedObject(T.model, parcel.kind === 'message' || isFood ? 4000 : 30000);
               }
             }
             if (!state.mailbox.includes(parcel)) continue;

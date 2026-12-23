@@ -178,7 +178,7 @@ describe('the MJF build unit on its casters', () => {
       return JSON.stringify({ atStation, holding, towNear, towHandle, n: handle.length, hs, home: u.unit.parent === mjf && Math.abs(u.unit.position.z - MJF_BAY_Z) < 1e-6 && u.unit.visible, homeNear: Math.min(...near) });
     })()`);
     const o = JSON.parse(r);
-    assert.ok(o.atStation !== null && o.atStation < 0.12, `stands beside the station's end (${o.atStation})`);
+    assert.ok(o.atStation !== null && o.atStation < 0.26, `stands beside the station's end (${o.atStation})`);
     assert.equal(o.holding, true, 'the parts dug out into his hands');
     assert.ok(o.n > 20 && o.towNear > 0.55, `never closer to him than its own half-depth plus his (${o.towNear})`);
     assert.ok(o.towHandle > 0.8, `its handle toward him while towed (${o.towHandle}: ${o.hs})`);

@@ -948,7 +948,7 @@ function vehicleRideFrame(now) {
             }
             if (!rs.wakeRings && riding && moving) {
               if (!_wakeRingGeo) _wakeRingGeo = new THREE.RingGeometry(0.28, 0.36, 20);
-              rs.wakeRings = Array.from({ length: 4 }, () => {
+              rs.wakeRings = Array.from({ length: 7 }, () => {   // (enough that one is never taken again before it has faded: with four they jumped)
                 const ring = new THREE.Mesh(
                   _wakeRingGeo,
                   new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })
@@ -979,7 +979,7 @@ function vehicleRideFrame(now) {
                 const k = r.age / r.maxAge;
                 r.mesh.visible = true;
                 r.mesh.scale.setScalar(1 + k * 2.2);
-                r.mesh.material.opacity = 0.28 * (1 - k);
+                r.mesh.material.opacity = 0.28 * Math.min(1, k * 6) * (1 - k);   // (it comes up out of the water, not all at once)
               }
             }
           }

@@ -853,8 +853,9 @@ function amStationSpot(ctx, def, S = { hw: 0.25, hd: 0.225, half: 0.34 }, near =
       const ends = [1, -1].sort((p, q) => near ? Math.hypot(def.at.x + ex.x * p * w / 2 - near.x, def.at.z + ex.z * p * w / 2 - near.z) - Math.hypot(def.at.x + ex.x * q * w / 2 - near.x, def.at.z + ex.z * q * w / 2 - near.z) : 0);
       const at = (t, b) => ({ x: def.at.x + ex.x * t + ez.x * b, z: def.at.z + ex.z * t + ez.z * b });
       // (its long side across the gap)
-      for (const sd of [1, -1]) {
-        const p = at(sd * (w / 2 + S.hw + 0.05), d / 2 - S.hd);
+      // (a hand's breadth off the station where there is that much room: 3 cm each side, it never went in as he pushed)
+      for (const gap of [0.25, 0.05]) for (const sd of [1, -1]) {
+        const p = at(sd * (w / 2 + S.hw + gap), d / 2 - S.hd);
         if (amRoomAt(things, amRectOf(p.x, p.z, a, S.hw, S.hd), self) >= AM_ROOM) return p;
       }
       // (turned: its own x along the row's depth; the middle of the room there, found along the end)

@@ -214,7 +214,7 @@ async function farmFuelUp(v) {
 // --- The implements: parked in a row by the shed, or on the hitch -----------------------------------
 const farmImplMeshes = {};
 // The heading of the machine when it is at the implement in its place: north, but the sprayer's (east) and the header's (west)
-function farmImplFacing(key) { const e = key === 'sprayer' ? 1 : key === 'header' ? -1 : 0; return e ? e * (farmSite().id === 'west' ? -1 : 1) * Math.PI / 2 : Math.PI; }
+function farmImplFacing(key) { const e = key === 'sprayer' ? 1 : key === 'header' ? -1 : 0; return e ? e * (farmSite() && farmSite().id === 'west' ? -1 : 1) * Math.PI / 2 : Math.PI; }
 function farmImplParkSpot(key) {
       // Park clear of both doors and keep each coupling point on the apron. (The spreader and the cart by the farmhouse: west of the
       // shed they shut the only way to the row behind it.)
@@ -1221,7 +1221,7 @@ function farmFieldOpDone(f, opKey) {
 // Where the grain changes over: the carrier on the field road, the combine beside it in the stubble. (The carrier's spot was 3.8 m west of
 // the road's middle, by the first field inside the cattle pen's fence)
 function farmUnloadSpots(f) {
-      const road = farmWorld(FARM_FIELD_ROAD_XM, farmLocalOf((f.x0 + f.x1) / 2, (f.z0 + f.z1) / 2).dm), e = farmSite().id === 'west' ? -1 : 1;
+      const road = farmWorld(FARM_FIELD_ROAD_XM, farmLocalOf((f.x0 + f.x1) / 2, (f.z0 + f.z1) / 2).dm), e = farmSite() && farmSite().id === 'west' ? -1 : 1;
       return { spot: { x: road.x + e, z: road.z }, combine: { x: road.x + 12 * e, z: road.z + 3 } };
     }
 // The combine's tank (8 t) goes into the grain cart at the field road (or straight into the truck)

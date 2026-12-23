@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 03:24 UTC: speed of the join, Performance #9's second quiet run (High, three rounds): trial/seventyfifth against main town +4.4, +2.4, +2.8 %, north +2.1, +0.8, -1.9; the first run had read up to +11.9: one browser of each build is not steady enough, a run with three of each in both orders is going. Steady in every round: the join is 3 to 7 % slower than fix/solid-world2 alone. Profile: vsMapFrame 0.4 ms (cured in trial/seventysixth), exploreNearBuildings +0.3, render +1.7 (setProgram, cause open).
+
 - 2026-12-23: Forklift #8, frame cost of the lifts' check while the truck drives 0.7 -> 0.2 ms, same answers in 1381 live comparisons; check off against on: High -0.2 % (+/- 1.3), Low +0.7 (1.8). In trial/seventysixth already. Next there: lighthouse stage, the card's words, the lift car.
 
 - 2026-12-23: Vehicle looks #1 archived (handoff eb6c030), Vehicle looks #2 goes on. The six new vehicles draw 49 % slower when they alone fill the view (High 116.7 -> 173.8 ms, software drawing; triangles with shadows 41k -> 145k): a budget per file, cheap shadows and far versions come before any further vehicle; at most 3 % over the live game in normal views. BUG-255 cured there.

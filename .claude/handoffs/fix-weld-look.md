@@ -1,3 +1,17 @@
+# fix/weld-look (Workshop work #27; follow GEMINI.md section 3 Blender rules and 4.5 owners)
+
+State 2026-12-23: trial/eightythird merged in. Full gates on the join are the coordinator's; run here: tests/weld*, surfaces, materials. No attribution lines, no PR.
+Done by #27
+- Drawing cost. Shadows: one coarse shape each (weldShadowOf, weldCoarse; the parts carry userData.noShadow or js/realism.js switches them on again). Plain painted parts of hood, fume arm, vise, grinder, can joined by a colour palette (weldJoinPlain).
+  The arc's light: his body as WELD_BARS worked out once a frame (weldArcBar); only what stands within reach has its code (define KELO_ARC 2: he, table, tools, part; 1: the floor, the table's shadow alone; weldArcSee, made ready by shaderWarmTurned). Never write `#if KELO_ARC > 1` outside `defined( KELO_ARC )`: WebGL does not compile it.
+- Measured on Low, software drawing, scripts/weld-perf-rounds.sh (both starting orders, fresh browsers): before these cures about +14 % over trial 83, now +1.0 % (cheaper quarter) / +4.8 +-1.6 % (mean of pairs), 4 rounds; over main +0.7 / +4.8 +-2.5 %, 2 rounds. No finer ruler here; High and a graphics card not measured.
+  The earlier +5.5 % of #26 came from scripts/weld-perf-ab.mjs: the same site against itself read 5 to 10 % dearer when started second. Use the rounds.
+- MIG and stick: his free hand lies flat on the table (WELD_FLAT, weldHandFlat). The first part gets no bead (it only stands on the table); a part beside another is welded along that one's edge (weldFootSeam).
+- Gloves: split leather (surface suede, wgCreased: creases and soot in the points' colours). Brushed metal in js/surfaces.js drawn finer, and round on turned pieces: whole game; seen on brake lathe, wood lathe, Haas VS-1, High and Low (only the wood lathe's bed changes to the eye); a corner of the kitchen without steel in it.
+- BUG-293: the plate that waits for the crane lies where he stands at the cylinder. The crane reaches free floor in two places only: that one, and the strip every way he walks goes through. So he steps up onto it (weldStepUp): seen live, play-check part l16, 28 to 42 s.
+Open: the carried part 23 to 30 cm off his hand at "Fitting part 2" of the heavy job; an arc away from the table (weldRig.loose) not seen; the work clamp's step only seen from afar; fix/workshop-next 08fcaf6c with BUG-227; the parked jib hook (tell Forklift #9).
+
+# What #26 left
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
 
 Branch fix/weld-look (Workshop work #26), READY: code e429a6d, full gates 3541 pass, 0 fail; both builds, smoke 161 / 0, a save from main f08d3c3 loads. trial/eightysecond 4544ec0d merged in. BUG-230, 237. No attribution lines, no PR.

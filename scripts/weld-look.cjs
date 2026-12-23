@@ -5,6 +5,7 @@
 //   PERF=1: what a frame costs while he welds and with the arc out, seen from Follow (script ms with nothing drawn; ms of a drawn picture)
 //   (SEAM=1: part 2, a joint seen from above; without it part 3, a joint under an overhang; open: from the open side of the table, torch, rod and bead together)
 //   HOT=<port>: the scene stays open, the bead held where it is (__still = null: on again), and answers over http (try code in it, picture after picture)
+//   WHOLE=<s>: with CLIP and CLIP_VIEW=follow, the bead takes so many seconds and the clip begins before he strikes the arc (hood down, bead, hood up)
 //   AT=0.35,0.6 (shares of the bead), CLEAR=1 (one more from his eyes, between beads), CLIP=<s> (a clip of it, CLIP_VIEW=eyes, an mp4), W=, H=
 // Setup (said in every report): free will paused, his gear given and on, parts 1 and 2 laid as welded, he walks in and welds part 3 by the game's own code.
 const path = require('path'), fs = require('fs'), R = path.join(__dirname, '..'); const { serve, boot } = require('./perf-lib.cjs');
@@ -14,7 +15,7 @@ const W = +(process.env.W || 1280), H = +(process.env.H || 720), AT = (process.e
   fs.mkdirSync(OUT, { recursive: true });
   const srv = await serve(path.resolve(R, process.env.SITE || '_site')), t0 = Date.now(), { browser, page, errors } = await boot(srv, { level: LEVEL, seed: 11, settle: 1500, width: W, height: H, nodraw: true });
   page.on('console', m => { if (/error|weld/i.test(m.text()) && m.type() !== 'log') console.log('W', m.text().slice(0, 300)); });
-  await page.evaluate(async ([PROC, HOUR, JOB, SEAM]) => {
+  await page.evaluate(async ([PROC, HOUR, JOB, SEAM, WHOLE]) => { if (WHOLE) state.cameraMode = 'follow';
     decideNextAction = async () => {}; tryActivity = async () => false; agendaTick = goalsTick = runAutonomousLifeTick = runFamiliarRoutineTick = agendaLifeTick = () => false; noticeNewPlaces = async () => false; freeQueue.length = 0;
     const cal = ensureCalendar(); cal.epoch -= ((+HOUR - worldNow().hour + 24) % 24) / 24 * WORLD_DAY_MS; applyTimeOfDay(); window.__nodraw = true; inSnow = () => false;
     const wait = ms => new Promise(q => setTimeout(q, ms)); buildWorkshop3D();
@@ -29,7 +30,7 @@ const W = +(process.env.W || 1280), H = +(process.env.H || 720), AT = (process.e
     window.__u = -1; window.__go = false; window.__trip = null;
     weldGoToTable(async () => {
       weldRig.active = true; weldRig.plan = plan; syncWeldRig(); weldGlovesSettle('hands'); for (let i = 0; i < 50 && !weldGloves.left; i++) await wait(100); weldGlovesSettle('hands'); syncWeldRig(); weldRig.work = { piece: benchWorkpiece, parts: M }; weldRig.beadFrame = benchWorkpiece;
-      window.__ms = 60000; const ms = { valueOf: () => __ms }, box = new THREE.Box3();
+      window.__ms = WHOLE ? WHOLE * 1000 : 60000; const ms = { valueOf: () => __ms }, box = new THREE.Box3();
       if (JOB) {
         const H = window.__h = {}, J = window.__j = [], last = {}, W = o => o.getWorldPosition(new THREE.Vector3()), RR = renderer.render.bind(renderer); let lt = performance.now(), d1 = 0;
         window.__steps = []; const every = () => {
@@ -50,7 +51,7 @@ const W = +(process.env.W || 1280), H = +(process.env.H || 720), AT = (process.e
       weldSay(`${plan.info.name} welding part ${SEAM + 1} of 4`, ''); window.__go = true;
       await weldRunBead(ms, u => { window.__u = u; }, `${plan.info.name} welding part ${SEAM + 1} of 4`); window.__u = 2; await wait(1e6); return true;
     }).then(r => { window.__trip = r; }, e => { window.__trip = 'error ' + e.stack; });
-  }, [PROC, HOUR, Boolean(process.env.JOB), +(process.env.SEAM || 2)]);
+  }, [PROC, HOUR, Boolean(process.env.JOB), +(process.env.SEAM || 2), +(process.env.WHOLE || 0)]);
   const wait = (f, a, ms = 120000) => page.waitForFunction(f, a, { timeout: ms, polling: 50 }); await wait(() => window.__go || window.__trip !== null); if (await page.evaluate(() => window.__trip)) throw new Error('did not weld: ' + await page.evaluate(() => window.__trip));
   if (process.env.JOB) {
     await wait(() => window.__done !== undefined || window.__trip !== null, null, 400000); const o = await page.evaluate(() => ({ h: __h, j: __j, steps: __steps, done: window.__done, trip: __trip, ripples: weldRig.bead.ripples.length, reach: window.__reach, focus: Boolean(keloFocus.fn), rod: weldRod.at }));
@@ -87,7 +88,7 @@ const W = +(process.env.W || 1280), H = +(process.env.H || 720), AT = (process.e
     await until(AT[0] - 0.05); await page.evaluate(() => { window.__still = [__u, __u * __ms]; }); require('http').createServer((q, r) => { let b = ''; q.on('data', d => { b += d; }); q.on('end', async () => { try { if (q.method === 'POST') r.end(JSON.stringify(await page.evaluate(b)) + '\n'); else { const v = q.url.slice(1); await view(v); r.end(JSON.stringify(await shot(`hot-${PROC}-${v}.png`, ['eyes', 'follow'].includes(v) ? null : v)) + '\n'); } } catch (e) { r.end('ERR ' + String(e).slice(0, 600) + '\n'); } }); }).listen(+process.env.HOT); console.log('hot'); await new Promise(() => {});
   }
   if (CLIP) {   // (15 pictures a second of the game's own time)
-    const v = process.env.CLIP_VIEW || 'eyes'; await view(v); const n = Math.round(CLIP * 15), at = +(process.env.AT || 0.3); await until(at);
+    const v = process.env.CLIP_VIEW || 'eyes'; if (!process.env.WHOLE) await view(v); const n = Math.round(CLIP * 15), at = +(process.env.AT || 0.3); if (!process.env.WHOLE) await until(at);
     for (let i = 0; i < n; i++) { await page.evaluate(() => { __nodraw = true; return __step(); }); const q = await shot(`clip-${v}-${String(i).padStart(4, '0')}.jpg`, ['eyes', 'follow'].includes(v) ? null : v); if (i % 15 === 0) console.log(i, JSON.stringify(q)); }
     require('child_process').execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', '15', '-i', path.join(OUT, `clip-${v}-%04d.jpg`), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '21', path.join(OUT, `clip-${PROC}-${v}.mp4`)]);
   } else for (const at of AT) for (const v of VIEWS.split(',')) {

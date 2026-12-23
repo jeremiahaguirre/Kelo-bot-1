@@ -37,7 +37,7 @@ function drvNote(what, extra) {
 // The vehicle he is driving now (a land one), with its size
 const drvDims = {};
 function drvRiding() {
-      if (!state.riding || state.ridingMode !== 'land') return null;
+      if (!state.riding || (state.ridingMode !== 'land' && state.ridingMode !== 'snow')) return null;   // (the snowmobile too: it got a walker's way, through the parked pickup, and stood there, BUG-381)
       const v = (state.vehicles || []).find(x => x.id === state.riding);
       const m = v && typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[v.id] : null;
       if (!v || !m) return null;
@@ -136,7 +136,7 @@ function drvGroundHeights(r0, r1, c0, c1) {
       }
     }
 // The grid's cells in a window, from the heights; the box of those that changed, or null
-function drvTerrainCells(g, r0, r1, c0, c1) {
+function drvTerrainCells(g, r0, r1, c0, c1, max = DRV_MAX_GRADE) {
       const h = drvGround.h, W = PATH_COLS + 2, e = PATH_CELL;
       let box = null;
       for (let r = Math.max(0, r0); r <= Math.min(PATH_ROWS - 1, r1); r++) {
@@ -144,7 +144,7 @@ function drvTerrainCells(g, r0, r1, c0, c1) {
         for (let c = Math.max(0, c0); c <= Math.min(PATH_COLS - 1, c1); c++) {
           const i = (r + 1) * W + c + 1;
           const grade = Math.max(Math.abs(h[i + 1] - h[i - 1]), Math.abs(h[i + W] - h[i - W])) / (2 * e);
-          const v = grade > DRV_MAX_GRADE || (wet && h[i] < WATER_LEVEL + 0.02) ? 1 : 0;
+          const v = grade > max || (wet && h[i] < WATER_LEVEL + 0.02) ? 1 : 0;
           if (g[r * PATH_COLS + c] === v) continue;
           g[r * PATH_COLS + c] = v;
           if (!box) box = { r0: r, r1: r, c0: c, c1: c };
@@ -184,7 +184,16 @@ function drvGroundUpdate(g) {
         if (box) drvWide.forEach((out, k) => { if (out !== g) drvDilateInto(out, g, k, box.r0 - k, box.r1 + k, box.c0 - k, box.c1 + k); });
       }
     }
+// The snowmobile climbs what no truck does (js/trips.js VEHICLE_TERRAIN): its own grid, from the same heights, while he rides it
+const drvSnowRide = () => { const m = drvDims[state.riding]; return state.riding ? state.ridingMode === 'snow' || Boolean(m && m.kind === 'snowmobile') : false; }, drvMaxGrade = () => (drvSnowRide() ? VEHICLE_TERRAIN.snowmobile.max : DRV_MAX_GRADE);
+const drvSnow = { key: null, g: null, wide: new Map() };
 function drvTerrain() {
+      const g = drvTerrainLand();
+      if (!drvSnowRide()) return g;
+      if (drvSnow.key !== drvTerrainKey) { drvSnow.g = new Uint8Array(PATH_COLS * PATH_ROWS); drvTerrainCells(drvSnow.g, 0, PATH_ROWS - 1, 0, PATH_COLS - 1, drvMaxGrade()); drvSnow.key = drvTerrainKey; drvSnow.wide.clear(); }
+      return drvSnow.g;
+    }
+function drvTerrainLand() {
       const now = performance.now();
       if (!drvTerrainGrid || now - drvKeyAt > 1000) { drvKeyAt = now; drvKeyLast = drvTerrainKeyNow(); }
       const key = drvKeyLast;
@@ -202,7 +211,7 @@ function drvTerrain() {
 // The first build is done ahead, a slice a frame, so his first drive does not wait for it
 function drvGroundFrame() {
       if (typeof state === 'undefined' || !state) return;
-      if (!drvTerrainGrid) { if (drvGroundBuild(DRV_GROUND_SLICE_MS)) drvTerrain(); return; }
+      if (!drvTerrainGrid) { if (drvGroundBuild(DRV_GROUND_SLICE_MS)) drvTerrainLand(); return; }
       if (!drvRoadGrid && typeof tripOnRoad === 'function') drvRoadsBuild(DRV_GROUND_SLICE_MS);
     }
 if (typeof keloEveryFrame === 'function') keloEveryFrame(drvGroundFrame);
@@ -244,9 +253,9 @@ function drvDilate(src, k) {
       return k <= 0 ? src : drvDilateInto(new Uint8Array(src.length), src, k, 0, PATH_ROWS - 1, 0, PATH_COLS - 1);
     }
 function drvTerrainWide(k) {
-      const t = drvTerrain();
-      if (!drvWide.has(k)) drvWide.set(k, drvDilate(t, k));
-      return drvWide.get(k);
+      const t = drvTerrain(), wide = drvSnowRide() ? drvSnow.wide : drvWide;
+      if (!wide.has(k)) wide.set(k, drvDilate(t, k));
+      return wide.get(k);
     }
 // Roads: the town's roads and streets, the parking yards, the roads he has built
 let drvRoadGrid = null, drvRoadKey = '';
@@ -678,7 +687,7 @@ function drvOffGridGrade(x, z) {
       if (typeof getAnalyticalGroundHeight !== 'function') return false;
       const H = getAnalyticalGroundHeight, e = PATH_CELL, h = H(x, z);
       const grade = Math.max(Math.abs(H(x + e, z) - H(x - e, z)), Math.abs(H(x, z + e) - H(x, z - e))) / (2 * e);
-      return grade > DRV_MAX_GRADE || (z > 7 && typeof WATER_LEVEL !== 'undefined' && h < WATER_LEVEL + 0.02);
+      return grade > drvMaxGrade() || (z > 7 && typeof WATER_LEVEL !== 'undefined' && h < WATER_LEVEL + 0.02);
     }
 // Room to turn round here: a clear circle about half its length across, on the planner's grid
 function drvRoom(x, z, me) {
@@ -1651,7 +1660,7 @@ function vehicleMotionHint() {
         for (let s = f.s; s <= f.plan.sEnd; s += 10) route.push({ x: +planeSample(f.plan, f.plan.X, s).toFixed(1), z: +planeSample(f.plan, f.plan.Z, s).toFixed(1) });
       } else if (typeof manState !== 'undefined' && manState.traj) {
         for (let i = manState.i; i < manState.traj.length; i += 3) route.push({ x: +manState.traj[i].x.toFixed(1), z: +manState.traj[i].z.toFixed(1) });
-      } else if (state.ridingMode === 'land' && typeof currentPath !== 'undefined' && currentPath.length) {
+      } else if ((state.ridingMode === 'land' || state.ridingMode === 'snow') && typeof currentPath !== 'undefined' && currentPath.length) {
         currentPath.forEach(q => route.push({ x: +q.x.toFixed(1), z: +q.z.toFixed(1) }));
       }
       if (state.targetPos && !route.length) route.push({ x: +state.targetPos.x.toFixed(1), z: +state.targetPos.z.toFixed(1) });

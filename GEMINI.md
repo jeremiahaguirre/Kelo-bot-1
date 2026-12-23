@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 02:47 UTC: welding pictures with the new hood (fix/weld-look, hood-tig-mig.jpg) looked at by the coordinator: hood, torch tip at the joint, lead and lens view right; sent back for the closed gloves (no fingers to be told apart), torn cuff hems, an arc that lights nothing, ten-sided work pieces, a blue ball and block on the table. Shown to Jeremiah only after that.
+
 - 2026-12-23 02:44 UTC: trial/seventysecond e03e3f1e = seventyfirst + fix/play-freeze7 57bc285 (BUG-258 and the hidden triangles, BUG-262 with a test that brings the exact error on the old code, LA builders in smaller steps). 144 nearest tests pass; the coordinator's full gates run on it (the run on seventieth was stopped after 724 passes and no failure, because this one holds all of it). Processor time against main is still the open point.
 
 - 2026-12-23 02:41 UTC: fix/solid-moves e99eb663 READY (Solid moves #2, archived): checker, 25 parts, main against it: steps done 30 / 32 of 32, vehicles in things 89.5 / 0.5 s, Kelo 31.2 / 0.4 s; 3443 of 3443 tests, smoke, old save ok. Joined as trial/seventyfirst 2ad2422a (seventieth + it; full gates still to run on it). Hall doors now 4.4 x 4.6 m, sign at the back smaller: pictures of the front for Jeremiah still to be taken. Frame JS on Balanced standing 14.6 ms against main 12.1, there before this branch: Driving #30 and Performance #9. New BUG-264 to 267. Vehicle looks #1 started on LOOK-6.

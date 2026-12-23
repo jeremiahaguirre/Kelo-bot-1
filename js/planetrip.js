@@ -118,25 +118,25 @@ function planeTripDress() {
     }
 if (typeof updateVehicles === 'function') {
   const updateVehiclesBeforePlaneTrip = updateVehicles;
-  updateVehicles = function (t) { updateVehiclesBeforePlaneTrip(t); try { planeTripDress(); planeStoolFrame(); } catch (e) { /* never break the frame */ } };
+  updateVehicles = function (t) { updateVehiclesBeforePlaneTrip(t); try { planeTripDress(); planeStoolFrame(); planeSlingsFrame(); } catch (e) { /* never break the frame */ } };
 }
 
 // --- The crane with a wing in its slings
 const PLANE_SLING = 2.6;   // units from the hook to the middle of the wing
 const PLANE_BANDS = [[0.84, 1.655], [0.35, 1.545], [-0.30, 1.545], [-0.90, 1.585]];   // round it: over the leading edge, along the underside, up behind the flaperon
-function planeSlingsDraw(wing) {
+function planeSlingsDraw(wing, on = 1) {   // (on: 0 they hang from the hook, gathered up; 1 round the wing)
       if (!planeCrane.slings) {
         const g = planeCrane.slings = new THREE.Group(); g.name = 'wing slings';
         for (let i = 0; i < 10; i++) { const r = mesh(new THREE.BoxGeometry(0.075, 1, 0.012), 0x1f6fb2, { roughness: 0.9 }); g.add(r); }
         scene.add(g);
       }
-      const g = planeCrane.slings; g.visible = Boolean(wing); if (!wing) return;
-      wing.updateMatrixWorld(true);
-      const rig = planeCrane.rig, s = wing.name === 'wing_L' ? -1 : 1, top = rig.block.getWorldPosition(new THREE.Vector3()); top.y -= rig.blockH;
-      const along = new THREE.Vector3(0, 0, 1).transformDirection(wing.matrixWorld), up = new THREE.Vector3(0, 1, 0), m = new THREE.Matrix4();
+      const g = planeCrane.slings, rig = planeCrane.rig; if (wing) wing.updateMatrixWorld(true); else on = 0;
+      const s = wing && wing.name === 'wing_L' ? -1 : 1, top = rig.block.getWorldPosition(new THREE.Vector3()); top.y -= rig.blockH;
+      const m = new THREE.Matrix4(), along = wing ? new THREE.Vector3(0, 0, 1).transformDirection(wing.matrixWorld) : new THREE.Vector3(0, 0, 1);
       let i = 0;
-      for (const z of [1.35, 3.75]) {
-        const L = [top, ...PLANE_BANDS.map(([x, y]) => wing.localToWorld(new THREE.Vector3(x, y, s * z))), top];
+      for (const [z, side] of [[1.35, -0.07], [3.75, 0.07]]) {
+        const hang = [[-0.05, -0.5], [-0.07, -1.0], [0.07, -1.0], [0.05, -0.5]].map(([x, y]) => new THREE.Vector3(top.x + x, top.y + y, top.z + side));
+        const L = [top, ...PLANE_BANDS.map(([x, y], k) => (wing && on > 0 ? hang[k].lerp(wing.localToWorld(new THREE.Vector3(x, y, s * z)), on) : hang[k])), top];
         for (let k = 0; k < 5; k++, i++) {
           const a = L[k], c = L[k + 1], d = c.clone().sub(a), len = d.length(), o = g.children[i]; d.divideScalar(len || 1);
           const x = along.clone().addScaledVector(d, -along.dot(d)).normalize();
@@ -144,23 +144,51 @@ function planeSlingsDraw(wing) {
         }
       }
     }
-// The crane goes to { b, t, d } at its own speeds; each(k) as it moves
-async function planeCraneGo(rig, to, each) {
+// Every frame while he has the crane: they hang from its hook, or are where he put them (planeCrane.sling: { n, k })
+function planeSlingsFrame() {
+      const rig = planeCrane.rig, on = Boolean(rig && rig.operator && planeCrane.worn), g = planeCrane.slings; if (!on) { if (g) g.visible = false; return; }
+      const q = planeCrane.sling, root = q && planeRoot(planeTripV()); planeSlingsDraw(root ? root.userData.wings[q.n] : null, q ? q.k : 0); planeCrane.slings.visible = true;
+    }
+// Round the wing (on) or off it and back up to the hook, by hand
+async function planeSling(n, on, spot, at) {
+      planeCrane.sling = { n, k: on ? 0 : 1 }; planeCrane.hand = 'r';
+      const ok = await planeWorkAt(spot, at, 1700, on ? 'Two wide slings round it, up to the hook. Snug, no more.' : 'Slings off, up on the hook again.', false, k => { planeCrane.sling.k = on ? k : 1 - k; });
+      planeCrane.sling = on ? { n, k: 1 } : null; return ok;
+    }
+// So far, so fast: under way with a soft start and stop (0.8 s each). { T, at(t), when(x): the time it has gone x }
+function planeGlide(L, v) {
+      const a = 0.8, d = Math.abs(L), sg = Math.sign(L) || 1; if (d < 1e-6) return { T: 0, at: () => 0, when: () => 0 };
+      const slow = d < v * a, T = slow ? 2 * Math.sqrt(d * a / v) : d / v + a, h = slow ? T / 2 : a, w = slow ? v * h / a : v;
+      const at = t => { const q = Math.max(0, Math.min(T, t)); return sg * (q < h ? w * q * q / (2 * h) : q > T - h ? d - w * (T - q) ** 2 / (2 * h) : w * (q - h / 2)); };
+      return { T, at, when: x => { let lo = 0, hi = T; for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (Math.abs(at(m)) < x) lo = m; else hi = m; } return hi; } };
+    }
+// The crane goes to { b, t, d } at its own speeds, all at once
+async function planeCraneGo(rig, to) {
       if (!rig.operator) return false;
-      const from = { ...rig.pose }, end = wsCraneClamp(rig, { ...from, ...to });
-      if (['b', 't', 'd'].some(a => to[a] !== undefined && Math.abs(end[a] - to[a]) > 0.05)) return false;   // (it does not reach there)
-      setKeloReach(planeRemoteHands, 120000);
-      const secs = Math.max(0.05, ...['b', 't', 'd'].map(a => Math.abs(end[a] - from[a]) / WS_CRANE_SPEED[a]));
-      await keloTween(secs * 1000, k => { const e = k * k * (3 - 2 * k); ['b', 't', 'd'].forEach(a => { rig.pose[a] = from[a] + (end[a] - from[a]) * e; }); wsCraneApply(rig); if (each) each(e); });
+      const from = { ...rig.pose }, end = wsCraneClamp(rig, { ...from, ...to }), axes = ['b', 't', 'd'].filter(a => to[a] !== undefined);
+      if (axes.some(a => Math.abs(end[a] - to[a]) > 0.05)) return false;   // (it does not reach there)
+      const G = axes.map(a => [a, planeGlide(end[a] - from[a], WS_CRANE_SPEED[a])]);
+      return planeCraneRun(rig, Math.max(0.05, ...G.map(g => g[1].T)), t => { G.forEach(([a, g]) => { rig.pose[a] = from[a] + g.at(t); }); });
+    }
+// (his hands are on the remote as long as it moves; a job he does with one hand meanwhile leaves the other one there: planeWorkAt)
+async function planeCraneRun(rig, secs, set) {
+      const hold = () => { if (!keloReach.fn) setKeloReach(planeRemoteHands, 120000); };
+      clearKeloReach(planeRemoteHands);
+      await keloTween(secs * 1000, k => { hold(); set(k * secs); wsCraneApply(rig); });
       clearKeloReach(planeRemoteHands);
       return true;
+    }
+// It goes there while he walks and does something else: the promise says whether it got there
+function planeCraneSend(go) {
+      const run = planeCrane.sent = (async () => { try { return await go(); } catch (e) { return false; } finally { if (planeCrane.sent === run) planeCrane.sent = null; } })();
+      return run;
     }
 // To a spot: he walks there; the last metre, or a side step at the wing, in small steps (keloGoTo puts him there at once)
 async function planeStepTo(spot) {
       const far = () => Math.hypot(spot.x - state.botPos.x, spot.z - state.botPos.z);
       if (far() > 1.0 && !(await keloGoTo(spot, 30000, 3))) return false;
       const d = far(), a = { ...state.botPos }; if (d < 0.01) return true;
-      await keloTween(Math.max(120, d * 560), k => { const e = k * k * (3 - 2 * k); state.botPos = { x: a.x + (spot.x - a.x) * e, z: a.z + (spot.z - a.z) * e }; state.targetPos = { ...state.botPos }; });
+      await keloTween(Math.max(120, d * 450), k => { const e = k * k * (3 - 2 * k); state.botPos = { x: a.x + (spot.x - a.x) * e, z: a.z + (spot.z - a.z) * e }; state.targetPos = { ...state.botPos }; });
       return true;
     }
 // Hands on a point of the airplane while he works there: he walks to `spot`, looks at it, reaches. at(): the point in the world
@@ -171,7 +199,7 @@ async function planeWorkAt(spot, at, ms, say, low = false, during = null) {
       await keloTween(Math.max(150, Math.abs(d) * 350), k => { state.botRotY = r0 + d * k; });
       if (low === 'duck') planeDuck.on = true; else if (low) state.microPose = 'strap_low';
       // (a job that ended just before may let go of his hands or turn him: every frame they are where he works)
-      const fn = () => (planeCrane.hand === 'l' ? { l: at(), r: null } : { l: null, r: at() }), face = () => { if (keloReach.fn !== fn) setKeloReach(fn, ms + 12000); planeStay(spot); const e = Math.atan2(Math.sin(ry - state.botRotY), Math.cos(ry - state.botRotY)); if (Math.abs(e) > 0.05) { (planeCrane.turned = planeCrane.turned || []).push([say, +e.toFixed(2)]); state.botRotY = ry; } }; setKeloReach(fn, ms + 12000);
+      const fn = () => { const o = planeCrane.sent && planeRemoteHands(); return planeCrane.hand === 'l' ? { l: at(), r: o ? o.r : null } : { l: o ? o.l : null, r: at() }; }, face = () => { if (keloReach.fn !== fn) setKeloReach(fn, ms + 12000); planeStay(spot); const e = Math.atan2(Math.sin(ry - state.botRotY), Math.cos(ry - state.botRotY)); if (Math.abs(e) > 0.05) { (planeCrane.turned = planeCrane.turned || []).push([say, +e.toFixed(2)]); state.botRotY = ry; } }; setKeloReach(fn, ms + 12000);
       await planeHandThere(at, face);
       await keloTween(ms, k => { face(); if (during) during(k); });
       planeCrane.gap = planeHandGap(at());
@@ -189,7 +217,7 @@ async function planeHandThere(at, each = null) {
       while (performance.now() - t0 < 6000) {
         await keloNextFrame(); if (each) each(); const now = performance.now(), g = planeHandGap(at()); if (g === null) return;
         if (g < best - 0.004) { best = g; still = 0; } else if (keloIK.reachWR > 0.97 || keloIK.reachWL > 0.97 || now - t0 > 4000) still += Math.min(100, now - was);   // (his arm on its way first)
-        was = now; if (now - t0 > 350 && (g < 0.05 || still > 500)) return;
+        was = now; if (now - t0 > 300 && (g < 0.05 || still > 300)) return;
       }
     }
 // Under the wing he stands with his knees bent: the top of him stays 5 cm under it
@@ -273,6 +301,7 @@ async function planeStoolTake(s) {
 // He fetches it from where it stands, sets it at `at` (from `from`, beside it) and steps up. planeStoolDown: down again, and it goes along
 async function planeStoolUp(H, at, from, r) {
       const s = planeStool(H);
+      if (!s.held && s.on && Math.hypot(s.g.position.x - at.x, s.g.position.z - at.z) < 0.05) return (await planeStepTo(from)) && planeStepTo(at);   // (put there before)
       if (!s.held) {
         const g = s.g.position, d = Math.hypot(state.botPos.x - g.x, state.botPos.z - g.z) || 1, side = { x: g.x + (state.botPos.x - g.x) / d * 0.85, z: g.z + (state.botPos.z - g.z) / d * 0.85 };
         if (!(await planeStepTo(side))) return false;
@@ -320,46 +349,57 @@ async function planeTakeCrane(H) {
     }
 async function planeReturnCrane() {
       const rig = planeCrane.rig; if (!rig || !rig.operator) return;
-      await planeCraneGo(rig, { d: rig.park.d });
+      planeCrane.over = null; const up = planeCrane.sent || planeCraneSend(() => planeCraneGo(rig, { d: rig.park.d }));
       const s = rig.remote.stand, p = rig.parent.localToWorld(new THREE.Vector3(s.x, 0, s.z));
-      await planeStepTo({ x: p.x, z: p.z });
-      planeRemoteTaken(rig); await wsCraneReturnRemote(rig);
+      await planeStepTo({ x: p.x, z: p.z }); await up;
+      if (Math.abs(rig.pose.d - rig.park.d) > 0.05) await planeCraneGo(rig, { d: rig.park.d });
+      planeCrane.sling = null; planeRemoteTaken(rig); await wsCraneReturnRemote(rig);
     }
 
-// The way of a wing between the airplane (k 0) and its stand (k 1): out of its fork, up, over and round, tilted, down. [{ p: the middle of the wing, k1, k2 }]
-function planeWingWay(H, n, root) {
-      const b = planeStandAt(H, n).b, s = n === 'L' ? -1 : 1, side = new THREE.Vector3(Math.sin(b), 0, Math.cos(b)).multiplyScalar(s), up = new THREE.Vector3(0, 1, 0);
-      const a = planePoint(root, ...planeWingHold(n).toArray()), S = planeWingOnStand(H, n), e = planeWingHold(n).multiplyScalar(1.6).applyQuaternion(S.q).add(S.p), y = a.y - 1.65 * 1.6 + 5.6;
-      const out = a.clone().addScaledVector(side, 0.35);
-      return [{ p: a, k1: 0, k2: 0 }, { p: out, k1: 0, k2: 0 }, { p: out.clone().setY(y), k1: 0, k2: 0 }, { p: e.clone().setY(y), k1: 1, k2: 0 }, { p: e.clone().setY(y), k1: 1, k2: 1 }, { p: e.clone(), k1: 1, k2: 1 }].map(w => ({ ...w, p: w.p, b }));
+// The way of a wing between two of its places, as fast as the crane goes and no higher than it must. A, B: { p: the middle of the wing, k1, k2, up: how far it
+// has to rise there before it may go sideways }, b: the turn of its frame, out: the first bit sideways out of its fork. Times in seconds: { T, at(t) }
+const PLANE_RISE = { on: 0.55 * 1.6, stand: 0.84 * 1.6, trailer: 0.94 * 1.6 };   // over the cabin's roof; over the stand's uprights (1.37 m); over the rack posts (2.14 m)
+function planeWingTrack(rig, A, B, b, out = null) {
+      const V = WS_CRANE_SPEED, pose = w => wsCranePoseAt(rig, { x: w.x, y: w.y + PLANE_SLING, z: w.z }), O = out ? A.p.clone().add(out) : A.p, top = Math.max(A.p.y + A.up, B.p.y + B.up);
+      const first = planeGlide(out ? out.length() : 0, V.t), up = planeGlide(top - A.p.y, V.d), down = planeGlide(top - B.p.y, V.d), c = pose(O), e = pose(B.p), turn = A.k1 !== B.k1;
+      const go = [planeGlide(1, V.b / Math.max(1e-6, Math.abs(e.b - c.b))), planeGlide(1, V.t / Math.max(1e-6, Math.abs(e.t - c.t)))].reduce((p, q) => (q.T > p.T ? q : p)), H = Math.max(go.T, turn ? 6 : 0), ease = k => k * k * (3 - 2 * k), u = t => Math.max(0, Math.min(1, t));
+      // (full height three seconds before it is there: by then it is over the posts)
+      const t1 = Math.max(first.T + up.when(A.up), first.T + up.T + (top - A.p.y > A.up + 0.05 ? 3 - H : -9)), lean = t1 + (turn ? 0.55 * H : 0), there = Math.max(t1 + H, A.k2 !== B.k2 ? lean + 5 : 0), t2 = Math.max(first.T + up.T, there - down.when(Math.max(0, top - B.p.y - B.up)));
+      const p = new THREE.Vector3(), at = t => {
+        const k = H > go.T ? ease(u((t - t1) / H)) : go.at(t - t1);
+        p.lerpVectors(O, B.p, k); if (out && t < first.T) p.copy(A.p).addScaledVector(out, first.at(t) / out.length());
+        p.y = A.p.y + up.at(t - first.T) - down.at(t - t2);
+        return { p, k1: A.k1 + (B.k1 - A.k1) * (turn ? ease(u((t - t1) / H)) : 1), k2: A.k2 + (B.k2 - A.k2) * ease(u((t - lean) / 5)), b };
+      };
+      return { T: t2 + down.T, at };
     }
+function planeTrackBack(W) { return { T: W.T, at: t => W.at(W.T - t) }; }
+// From the airplane (out of its fork, up, over and round, tilted, down) to its stand
+function planeWingWay(H, n, root, rig = wsCraneRigs[PLANE_HALLS[H].rig]) {
+      const b = planeStandAt(H, n).b, s = n === 'L' ? -1 : 1, side = new THREE.Vector3(Math.sin(b), 0, Math.cos(b)).multiplyScalar(s);
+      return planeWingTrack(rig, { p: planePoint(root, ...planeWingHold(n).toArray()), k1: 0, k2: 0, up: PLANE_RISE.on }, { p: planeWingMiddle(n, planeWingOnStand(H, n)), k1: 1, k2: 1, up: PLANE_RISE.stand }, b, side.multiplyScalar(0.35));
+    }
+function planeWingMiddle(n, w) { return planeWingHold(n).multiplyScalar(1.6).applyQuaternion(w.q).add(w.p); }
 function planeWingPose(wing, n, p, k1, k2, b) {
       const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), b).multiply(planeWingTurn(n, k1, k2));
       wing.quaternion.copy(q); wing.position.copy(planeWingHold(n)).multiplyScalar(-1.6).applyQuaternion(q).add(p); wing.updateMatrixWorld(true);
     }
-function planeCraneReaches(rig, way) {
-      return way.every(w => { const q = wsCranePoseAt(rig, { x: w.p.x, y: w.p.y + PLANE_SLING, z: w.p.z }), c = wsCraneClamp(rig, q); return ['b', 't', 'd'].every(a => Math.abs(c[a] - q[a]) <= 0.05); });
-    }
-// The crane carries the wing along that way; false when the crane does not reach a point of it
-async function planeWingCarry(rig, wing, n, way) {
-      const at = w => wsCranePoseAt(rig, { x: w.p.x, y: w.p.y + PLANE_SLING, z: w.p.z });
-      if (!planeCraneReaches(rig, way)) return false;
-      setKeloReach(planeRemoteHands, 600000);
-      for (let i = 1; i < way.length; i++) {
-        const A = way[i - 1], B = way[i], a = at(A), c = at(B), far = Math.max(...['b', 't', 'd'].map(q => Math.abs(c[q] - a[q]) / WS_CRANE_SPEED[q])), secs = Math.max(far, Math.abs(B.k1 - A.k1) * 6, Math.abs(B.k2 - A.k2) * 5);
-        await keloTween(secs * 1000, k => {
-          const e = k * k * (3 - 2 * k), p = A.p.clone().lerp(B.p, e);
-          ['b', 't', 'd'].forEach(q => { rig.pose[q] = a[q] + (c[q] - a[q]) * e; }); wsCraneApply(rig);
-          planeWingPose(wing, n, p, A.k1 + (B.k1 - A.k1) * e, A.k2 + (B.k2 - A.k2) * e, A.b); planeSlingsDraw(wing);
-        });
-      }
-      clearKeloReach(planeRemoteHands);
+function planeCraneReaches(rig, W) {
+      for (let i = 0; i <= 12; i++) { const p = W.at(W.T * i / 12).p, q = wsCranePoseAt(rig, { x: p.x, y: p.y + PLANE_SLING, z: p.z }), c = wsCraneClamp(rig, q); if (['b', 't', 'd'].some(a => Math.abs(c[a] - q[a]) > 0.05)) return false; }
       return true;
     }
-// The hook over a point, then down to it (empty)
+// The crane carries the wing along that way; false when the crane does not reach a point of it
+async function planeWingCarry(rig, wing, n, W) {
+      if (!planeCraneReaches(rig, W)) return false; planeCrane.over = null;
+      return planeCraneRun(rig, W.T, t => { const w = W.at(t); Object.assign(rig.pose, wsCranePoseAt(rig, { x: w.p.x, y: w.p.y + PLANE_SLING, z: w.p.z })); planeWingPose(wing, n, w.p, w.k1, w.k2, w.b); });
+    }
+// The hook over a point, then down to it (empty). High up as far as the hangar is not its own, over the lane 6 units up: that clears wings on the trailer
+// (4.5) with the slings that hang from it; down to the wing over the last bit
 async function planeHookTo(rig, p) {
-      const q = wsCranePoseAt(rig, { x: p.x, y: p.y + PLANE_SLING, z: p.z });
-      return await planeCraneGo(rig, { d: Math.min(rig.pose.d, wsCraneSafeDrop(rig, 0)) }) && await planeCraneGo(rig, { b: q.b, t: q.t }) && await planeCraneGo(rig, { d: q.d });
+      const V = WS_CRANE_SPEED, a = { ...rig.pose }, q = wsCranePoseAt(rig, { x: p.x, y: p.y + PLANE_SLING, z: p.z }), c = wsCraneClamp(rig, q); if (['b', 't', 'd'].some(k => Math.abs(c[k] - q[k]) > 0.05)) return false;
+      const low = q.d - (WORKSHOP_PAD_Y + 0.12 + 6 - p.y - PLANE_SLING), over = Math.min(low, q.d), B = planeGlide(q.b - a.b, V.b), S = planeGlide(q.t - a.t, V.t), H = Math.max(B.T, S.T), M = planeGlide(over - a.d, V.d), D = planeGlide(q.d - over, V.d);
+      const far = Math.hypot(q.b - a.b, q.t - a.t), t1 = a.d < over && far > 6 ? Math.max(0, H - 6 / V.t) : 0, t2 = Math.max(t1 + M.T, H - 1);
+      return planeCraneRun(rig, Math.max(H, t2 + D.T, 0.05), t => { rig.pose.b = a.b + B.at(t); rig.pose.t = a.t + S.at(t); rig.pose.d = a.d + M.at(t - t1) + D.at(t - t2); });
     }
 // A pin of the wing out of its fork (k 0) or home in it (k 1); where it is in the world
 function planePin(root, n, i) { return root.userData.controls && root.userData.controls[`pin_${n}${i}`]; }
@@ -369,7 +409,7 @@ function planePinAt(pin) { return pin.getWorldPosition(new THREE.Vector3()); }
 // rear pin's pull handle (ducked: the wing is 1.58 m up, he is 1.64); in front of the leading edge on the stool, and beside it with the stool in his hand
 const PLANE_ROOT_SPOTS = { back: [-1.10, 0.66], front: [1.02, 0.50], frontBy: [1.50, 0.82], foot: [-0.40, 0.74], pull: [-0.20, 0.61], fold: [-0.20, 0.95], line: [-0.08, 0.64] };   // (the line once the struts are up: they come down where he stands)
 const PLANE_PULL = [0.044, -0.272, 0.046];   // (the grip of the rear pin's handle, from the pin: tools/blender/vehicles/ultralight.py)
-async function planePins(root, n, home, H = 'ws') {
+async function planePins(root, n, home, H = 'ws', lines0 = false) {   // (lines0: the fuel line alone, while the hook is on its way)
       const s = n === 'L' ? -1 : 1, spot = k => planeSpot(root, PLANE_ROOT_SPOTS[k][0], s * PLANE_ROOT_SPOTS[k][1]), wing = root.userData.wings[n], gaps = [];
       planeCrane.hand = n === 'L' ? 'r' : 'l';   // (mirrored: the hand away from the cabin)
       const work = async (i, where, low, say) => {
@@ -382,55 +422,73 @@ async function planePins(root, n, home, H = 'ws') {
       const struts = async () => await work(4, 'foot', true, home ? 'Rear strut on its lug, pin in.' : 'Pins out of the lift struts.') && await work(3, 'foot', true, home ? 'Front strut too. Clipped, and a tug on both.' : 'And the front one.');
       const fold = async (a, b) => { const hand = () => root.userData.hoses[n].userData.loop.localToWorld(new THREE.Vector3(0, -PLANE_HOSE.loop[3], 0)); await planeWorkAt(spot('fold'), hand, 1600, a < b ? 'Struts up against the wing by their loop, strapped flat.' : 'Struts down again.', 'duck', k => { ultralightFoldStruts(wing, a + (b - a) * k * k * (3 - 2 * k)); planeHoseFold(root); }); gaps.push(['fold', planeCrane.gap && +planeCrane.gap.toFixed(3)]); };
       const lines = async () => { const ok = await planeWorkAt(spot('line'), () => planePoint(root, PLANE_HOSE.at[0], PLANE_HOSE.at[1], s * PLANE_HOSE.at[2]), 1800, home ? 'Fuel coupling clicked home, lights plugged in, push rod on.' : 'Fuel tap shut, coupling off, plug out, push rod off.', 'duck'); gaps.push(['lines', planeCrane.gap && +planeCrane.gap.toFixed(3)]); return ok; };
-      const ok = home ? await spars() && await lines() && (await fold(1, 0), true) && await struts() : await struts() && (await fold(0, 1), true) && await lines() && await spars();
+      if (lines0) return lines();
+      const ok = home ? await spars() && await lines() && (await fold(1, 0), true) && await struts() : await struts() && (await fold(0, 1), true) && await spars();
       planeCrane.gaps = gaps;
       return ok;
     }
 
-async function planeWingOff(H, n) {
+// Where he takes the slings to a wing: on the airplane behind it, at its stand beside it
+function planeSlingSpot(H, n, on) {
+      const root = planeRoot(planeTripV()), s = n === 'L' ? -1 : 1;
+      if (on) return [planeSpot(root, -1.35, s * 2.4), () => planePoint(root, -0.86, 1.60, s * 2.4)];
+      const g = planeStand(H, n), p = g.localToWorld(new THREE.Vector3(0, 0, s * 0.95 * 1.6)); return [{ x: p.x, z: p.z }, () => g.localToWorld(new THREE.Vector3(0, 1.3 * 1.6, s * 0.10 * 1.6))];
+    }
+// The hook on its way to where a wing hangs or stands now, while he does something else
+function planeHookSend(rig, n) { planeCrane.over = n; const w = planeRoot(planeTripV()).userData.wings[n]; w.updateWorldMatrix(true, false); const p = planeWingMiddle(n, { p: w.getWorldPosition(new THREE.Vector3()), q: w.getWorldQuaternion(new THREE.Quaternion()) }); return planeCraneSend(() => planeHookTo(rig, p)); }
+// ...or it is there or on its way already
+async function planeHookOver(rig, n) { if (planeCrane.over !== n) { if (planeCrane.sent) await planeCrane.sent; return planeHookSend(rig, n); } return planeCrane.sent || true; }
+// The stool from one wing's front pin straight to the other's, when that is where it is needed next
+async function planeStoolNext(H, root, n) {
+      const s = planeStool(H), z = n === 'L' ? -1 : 1, [a, by] = ['front', 'frontBy'].map(k => planeSpot(root, PLANE_ROOT_SPOTS[k][0], z * PLANE_ROOT_SPOTS[k][1])), pin = planePinAt(planePin(root, n, 1)); if (!s.held) return;
+      await planeStepTo(by); await planeFace(a); await planeStoolSet(s, { ...a, y: s.home.y }, Math.atan2(pin.x - a.x, pin.z - a.z));
+    }
+async function planeWingOff(H, n, next = null) {   // (next: the wing that comes after it)
       const v = planeTripV(), root = planeRoot(v), t = planeTripNow(); if (!root || t.wings[n] !== 'on') return Boolean(root);
       const rig = await planeTakeCrane(H); if (!rig) return false;
-      const side = n === 'L' ? 'left' : 'right', wing = root.userData.wings[n], way = planeWingWay(H, n, root), s = n === 'L' ? -1 : 1;
-      state.moodEmoji = '🏗️'; state.moodTitle = `Taking the ${side} wing off`; state.speechBubble = `Hook over the ${side} wing.`; renderAllUI();
-      await planeStepTo(planeSpot(root, -2.0, s * 2.4));
-      if (!planeCraneReaches(rig, way) || !(await planeHookTo(rig, way[0].p))) return false;   // (asked before a pin is out)
-      await planeWorkAt(planeSpot(root, -1.35, s * 2.4), () => planePoint(root, -0.86, 1.60, s * 2.4), 2200, 'Two wide slings round it, up to the hook. Snug, no more.');
+      const side = n === 'L' ? 'left' : 'right', wing = root.userData.wings[n], way = planeWingWay(H, n, root, rig), s = n === 'L' ? -1 : 1;
+      if (!planeCraneReaches(rig, way)) return false;   // (asked before a pin is out)
+      state.moodEmoji = '🏗️'; state.moodTitle = `Taking the ${side} wing off`; state.speechBubble = `The hook is on its way over the ${side} wing.`; renderAllUI();
+      const hook = planeHookOver(rig, n);
+      await planePins(root, n, false, H, true);
+      if (!(await hook)) return false;
+      await planeSling(n, true, ...planeSlingSpot(H, n, true));
       planeCrane.wing = n;
-      planeSlingsDraw(wing);
       let done = false;
       try {
         if (!(await planePins(root, n, false, H))) { await planePins(root, n, true, H); return false; }
         scene.attach(wing); wing.scale.setScalar(1.6); [1, 2, 3, 4].forEach(i => { const p = planePin(root, n, i); if (p) p.position.x = p.userData.homeX; });   // (the pins travel in their own lugs)
         delete vsShapes[v.id];
-        await planeStoolHome(H);
+        await (next ? planeStoolNext(H, root, next) : planeStoolHome(H));
         await planeStepTo(planeSpot(root, -3.2, s * 1.6));
         state.speechBubble = 'Up she goes, slowly. Round... and over to its stand.'; renderAllUI();
         done = await planeWingCarry(rig, wing, n, way);
       } finally {
         if (done) t.wings[n] = 'stand:' + H;
-        wing.userData.hung = null; planeCrane.wing = null; planeSlingsDraw(null); planeTripDress(); savePersistentBrainState();
+        wing.userData.hung = null; planeCrane.wing = null; if (!done) planeCrane.sling = null; planeTripDress(); savePersistentBrainState();
       }
-      if (done) await planeCraneGo(rig, { d: wsCraneSafeDrop(rig, 0) });
+      if (done) { await planeSling(n, false, ...planeSlingSpot(H, n, false)); next ? planeHookSend(rig, next) : planeCraneSend(() => planeCraneGo(rig, { d: rig.park.d })); }
       return done;
     }
-async function planeWingFit(H, n) {
+async function planeWingFit(H, n, next = null) {
       const v = planeTripV(), root = planeRoot(v), t = planeTripNow(); if (!root || t.wings[n] !== 'stand:' + H) return Boolean(root) && t.wings[n] === 'on';
       const rig = await planeTakeCrane(H); if (!rig) return false;
-      const side = n === 'L' ? 'left' : 'right', wing = root.userData.wings[n], way = planeWingWay(H, n, root).reverse(), s = n === 'L' ? -1 : 1, g = planeStand(H, n);
+      const side = n === 'L' ? 'left' : 'right', wing = root.userData.wings[n], way = planeTrackBack(planeWingWay(H, n, root, rig)), s = n === 'L' ? -1 : 1;
       state.moodEmoji = '🏗️'; state.moodTitle = `Putting the ${side} wing on`; renderAllUI();
-      if (!planeCraneReaches(rig, way) || !(await planeHookTo(rig, way[0].p))) return false;   // (asked before a pin is out)
-      const by = (x, z) => { const p = g.localToWorld(new THREE.Vector3(x * 1.6, 0, z * 1.6)); return { x: p.x, z: p.z }; };
-      await planeWorkAt(by(0, s * 0.95), () => g.localToWorld(new THREE.Vector3(0, 1.3 * 1.6, s * 0.10 * 1.6)), 2200, 'Slings round the wing and up to the hook.');
+      if (!planeCraneReaches(rig, way)) return false;
+      const hook = planeHookOver(rig, n), [spot, at] = planeSlingSpot(H, n, false);
+      await planeStepTo(spot); if (!(await hook)) return false;
+      await planeSling(n, true, spot, at);
       planeCrane.wing = n;
       let done = false;
       try {
         await planeStepTo(planeSpot(root, -3.2, s * 1.6));
         done = await planeWingCarry(rig, wing, n, way);
-        if (done) { planeWingHang(wing, root, planeNil.p, planeNil.q, 1, 1); done = await planePins(root, n, true, H); await planeStoolHome(H); }
+        if (done) { planeWingHang(wing, root, planeNil.p, planeNil.q, 1, 1); done = await planePins(root, n, true, H); await (next ? planeStoolNext(H, root, next) : planeStoolHome(H)); }
       } finally {
         if (done) t.wings[n] = 'on';
-        wing.userData.hung = null; planeCrane.wing = null; planeSlingsDraw(null); planeTripDress(); savePersistentBrainState();
+        wing.userData.hung = null; planeCrane.wing = null; if (!done) planeCrane.sling = null; planeTripDress(); savePersistentBrainState();
       }
-      if (done) await planeCraneGo(rig, { d: wsCraneSafeDrop(rig, 0) });
+      if (done) { await planeSling(n, false, ...planeSlingSpot(H, n, true)); next ? planeHookSend(rig, next) : planeCraneSend(() => planeCraneGo(rig, { d: rig.park.d })); }
       return done;
     }

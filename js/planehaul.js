@@ -12,7 +12,7 @@ const PLANE_YARD = {
   ws: { park: [42.5, 22.9], front: 1, line: 6, bay: -16 },         // (front: which way along x the parked trailer looks; line, bay: z of its middle)
   north: { park: [36.4, -168], front: -1, line: -156, bay: -129.8 }
 };
-const PLANE_HAUL = { turn: 10, start: -6.3, on: PLANE_TRAILER.at, wheels: [0.55, -3.485], hook: [0.80, 0.365, 0], back: 1.96, speed: 1.1, winch: 0.16 };
+const PLANE_HAUL = { turn: 10, start: -6.3, on: PLANE_TRAILER.at, wheels: [0.55, -3.485], hook: [0.80, 0.365, 0], back: 1.96, speed: 2, lean: 0.26, winch: 0.16 };
 const planeHaulNow = { hook: null, deck: null, key: '', m: null, ways: {}, climb: 0 };
 
 function planeTrailer() { const v = trailerFor('airplane'); return v ? { v, m: vehicleMeshes[v.id] || null } : null; }
@@ -75,7 +75,7 @@ function planeBodyOn(x) {   // its origin at x: { y, pitch }
 function planeHaulFrame() {
       const t = state.planeTrip; if (!t) return;
       const T = planeTrailer(), v = planeTripV(), vm = v && vehicleMeshes[v.id];
-      if (vm && vm.userData.prop && state.riding !== v.id && (t.prop || t.propA !== undefined)) vm.userData.prop.rotation.x = t.propA || 0;
+      if (vm && vm.userData.prop && state.riding !== v.id && (t.prop || t.propA !== undefined)) vm.userData.prop.rotation.x = t.propA ?? PLANE_HAUL.lean;
       if (!T || !T.m || !T.m.userData.rack_L1) return;
       const u = T.m.userData;
       if (t.body === 'trailer' && vm) {
@@ -113,7 +113,7 @@ async function planeWalk(pts) {
       for (const p of pts) {
         const a = { ...state.botPos }, L = Math.hypot(p.x - a.x, p.z - a.z); if (L < 0.05) continue;
         await planeFace(p);
-        await keloTween(L * 560, k => { state.botPos = { x: a.x + (p.x - a.x) * k, z: a.z + (p.z - a.z) * k }; state.targetPos = { ...state.botPos }; });
+        await keloTween(L * 450, k => { state.botPos = { x: a.x + (p.x - a.x) * k, z: a.z + (p.z - a.z) * k }; state.targetPos = { ...state.botPos }; });
       }
       return true;
     }
@@ -150,18 +150,32 @@ async function planeRacks(n, to) {
       }
       planeSaved({}); return true;
     }
-// Chocks and strap on a main wheel, from the deck in front of it
+// Chocks and strap on a main wheel; he is up on the deck, in front of it
 async function planeWheelTie(n, on) {
-      const how = planeHow(), s = n === 'L' ? -1 : 1, x = 2.2, A = [1.62, 0.72], strap = 'gear_' + n;
+      const how = planeHow(), s = n === 'L' ? -1 : 1, A = [1.62, 0.72], strap = 'gear_' + n;
       if (Boolean(how.chocks[n]) === on && Boolean(how.straps[strap]) === on) return true;
-      if (!(await planeDeckUp(n, x, [planeTSpot(x, s * A[1])]))) return false;
+      await planeWalk([planeTSpot(2.75, s * A[1]), planeTSpot(A[0], s * A[1])]);
       const chock = async () => { await planeTWork(A[0], s * A[1], () => planeT(1.30, 0.70, s * 0.85), 1200, on ? 'Chocks tight against the tyre, front and back.' : 'Chocks out.', true); how.chocks[n] = on; };
       const tie = async () => {
         await planeTWork(A[0], s * A[1], () => planeT(1.60, 1.06, s * 1.10), 800, on ? 'This strap goes over the tyre.' : 'Ratchet open.', true); how.straps[strap] = 'hand';
         await planeTWork(A[0], s * A[1], () => planeT(1.42, 0.72, s * 0.85), 1700, on ? 'Over the tyre, hooked, click, click, click.' : 'Strap off and rolled up.', true); how.straps[strap] = on;
       };
       if (on) { await chock(); await tie(); } else { await tie(); await chock(); }
-      planeSaved({}); return planeDeckDown(n, x, [planeTSpot(x, s * A[1])]);
+      planeSaved({}); await planeWalk([planeTSpot(2.75, s * A[1])]); return true;
+    }
+// Everything there is to do up there in one round, up on the left and down on the right. Loaded (on): propeller up, both wheels, the hook off;
+// before she is let down: the hook on, both wheels, the propeller level
+async function planeDeckRound(on) {
+      const t = planeTripNow(); if (!(await planeDeckUp('L', 2.75, [planeTSpot(2.75, -0.55)]))) return false;
+      const hook = async s => {
+        if ((t.hook === 'body') !== on) return;
+        const T = PLANE_TRAILER, at = on ? () => planePoint(planeRoot(planeTripV()), ...PLANE_HAUL.hook) : () => planeT(T.hook[0] - 0.06, T.hook[1], 0);
+        await planeWalk([planeTSpot(2.75, s * 0.75), planeTSpot(1.95, s * 0.55)]); await planeTWork(1.95, s * 0.55, at, 900, on ? 'Hook off. The straps have it.' : 'Hook out again.', true); t.hook = on ? null : 'body'; planeSaved({}); await planeWalk([planeTSpot(2.75, s * 0.75)]);
+      };
+      if (on) await planeProp(1); else await hook(-1);
+      await planeWheelTie('L', on); await planeWheelTie('R', on);
+      if (on) await hook(1); else { await planeWalk([planeTSpot(2.75, 0.55)]); await planeProp(0); }
+      return planeDeckDown('R', 2.75);
     }
 // The strap over the tail spring, from the ramp
 async function planeTailTie(on) {
@@ -172,24 +186,25 @@ async function planeTailTie(on) {
       await planeTWork(-3.58, -0.42, () => planeT(-2.97, 0.76, -0.28), 2000, on ? 'And one over the tail spring.' : 'Tail strap off.', true); how.straps.tail = on; planeSaved({});
       await planeWalk([planeTSpot(-6.0, -0.55)]); planeHaulNow.deck = null; return true;
     }
-// Both straps over a wing in its racks
-async function planeWingTie(n, on) {
+// Both straps over a wing in its racks. He climbs up beside it between the rack posts (up: he is there already; stay: he does not come down)
+async function planeWingTie(n, on, up = false, stay = false) {
       const how = planeHow(), s = n === 'L' ? -1 : 1;
-      for (const [i, x] of [[1, 2.02], [2, -1.12]]) {
+      if ([1, 2].every(i => Boolean(how.straps[`wing_${n}${i}`]) === on)) return true;
+      if (!up && !(await planeDeckUp(n, 0.1))) return false;
+      for (const [i, x] of on ? [[2, -1.16], [1, 1.24]] : [[1, 1.24], [2, -1.16]]) {
         const key = `wing_${n}${i}`; if (Boolean(how.straps[key]) === on) continue;
-        if (!(await planeDeckUp(n, x))) return false;
-        await planeTWork(x, s * 1.02, () => planeT(PLANE_TRAILER.posts[i - 1] + 0.10, 1.50, s * 0.74), 1900, on ? 'Strap over the wing, down to the rack. Snug.' : 'Wing strap off.'); how.straps[key] = on; planeSaved({});
-        await planeDeckDown(n, x);
+        await planeWalk([planeTSpot(x, s * 1.02)]);
+        await planeTWork(x, s * 1.02, () => planeT(PLANE_TRAILER.posts[i - 1] + (i === 1 ? -0.10 : 0.10), 1.50, s * 0.74), 1900, on ? 'Strap over the wing, down to the rack. Snug.' : 'Wing strap off.'); how.straps[key] = on; planeSaved({});
       }
-      return true;
+      return stay || planeDeckDown(n, 0.1);
     }
-// The propeller stood upright (1) or level again (0): beside the wings there is no room for it across. Its blades lie along its own y (level at a
-// quarter turn: js/buildmodels.js). He takes the blade that points up, or the one on his side when it is level, and stands on that side. Level all the way up the ramp:
-// upright its tip is 14 cm over the wheels' ground, lower than the ramp in front of them; and the rope runs where the lower blade would stand
+// The propeller stood up (1) or level again (0): beside the wings there is no room for it across. Its blades lie along its own y (level at a quarter
+// turn: js/buildmodels.js). He takes the blade that points up, or the one on his side when it is level, and stands on that side. Level all the way up
+// the ramp: upright its tip is 14 cm over the wheels' ground, lower than the ramp in front of them; and 15 degrees off upright, clear of the winch's rope
 async function planeProp(to) {
       const t = planeTripNow(), root = planeRoot(planeTripV()), prop = root.userData.prop; if ((t.prop || 0) === to) return true;
-      const a0 = t.propA ?? (t.prop ? 0 : prop.rotation.x), c = Math.cos(a0), n = Math.sin(a0), wrap = q => Math.atan2(Math.sin(q), Math.cos(q)), s = Math.abs(c) > 0.05 ? Math.sign(c) : -Math.sign(n) || 1;   // (s: which of the two blades)
-      const side = to && s * n > 0.05 ? 1 : -1, d = wrap((to ? (s > 0 ? 0 : Math.PI) : -s * Math.PI / 2) - a0), grip = () => { prop.updateWorldMatrix(true, false); return prop.localToWorld(new THREE.Vector3(0, s * 0.42, 0)); };
+      const a0 = t.propA ?? (t.prop ? PLANE_HAUL.lean : prop.rotation.x), c = Math.cos(a0), n = Math.sin(a0), wrap = q => Math.atan2(Math.sin(q), Math.cos(q)), s = Math.abs(c) > 0.05 ? Math.sign(c) : -Math.sign(n) || 1;   // (s: which of the two blades)
+      const side = to && s * n > 0.05 ? 1 : -1, d = wrap((to ? (s > 0 ? 0 : Math.PI) + PLANE_HAUL.lean : -s * Math.PI / 2) - a0), grip = () => { prop.updateWorldMatrix(true, false); return prop.localToWorld(new THREE.Vector3(0, s * 0.42, 0)); };
       const climb = planeBodyHall() === 'trailer' && !planeHaulNow.deck; if (climb && !(await planeDeckUp('L', 2.75, [planeTSpot(2.75, -0.5)]))) return false;
       t.propA = a0; planeCrane.hand = 'r';
       const ok = await planeWorkAt(planeSpot(root, 2.18, side * 0.42), grip, 1500, to ? 'Propeller upright.' : 'Propeller level again.', false, k => { t.propA = prop.rotation.x = a0 + d * planeEase(k); });
@@ -213,11 +228,7 @@ async function planeHook(on) {
         planeSaved({}); await planeWalk(on ? [planeTSpot(-5.3, -1.0), planeTSpot(-6.2, -1.3)] : [planeTSpot(-3.0, -0.55), planeTSpot(-5.3, -1.0), planeTSpot(-6.2, -1.3)]);
         planeHaulNow.deck = null; return true;
       }
-      // (up on the deck the hook is an arm's length from the winch)
-      if (!(await planeDeckUp('L', 2.75, [planeTSpot(2.75, -0.5)]))) return false;
-      if (on) await planeProp(0);
-      await planeTWork(1.95, -0.55, on ? atHome : atBody, 900, on ? 'Hook out again.' : 'Hook off. The straps have it.', true); t.hook = on ? 'body' : null; planeSaved({}); if (!on) await planeProp(1);
-      return planeDeckDown('L', 2.75, [planeTSpot(2.75, -0.5)]);
+      return planeDeckRound(!on);   // (up on the deck)
     }
 // The winch pulls the body up the ramp onto the deck (up), or lets it down
 async function planeWinch(up) {
@@ -288,8 +299,8 @@ async function planeRoad(H) {
       planeSay('Towing his airplane', H === 'north' ? 'Over the pass to the north yard, wide in the bends. Under the bridge there is room: the wings are off.' : 'Home over the pass, wide in the bends.');
       // (leg by leg, so that each bend is one planned curve for the long trailer: on the road's own middle it cut the corner by the plant)
       const up = H === 'north', runs = (list, x, z, h) => list.flatMap((run, j) => [0, 1, -1].map(d => ({ x: x + d, z, h, run, cost: j * 3 + Math.abs(d) }))), here = () => ({ x: state.riding === tow.id ? state.botPos.x : tow.x, z: state.riding === tow.id ? state.botPos.z : tow.z });
-      const legs = up ? [[66, -14, Math.PI, [26, 20, 14]], [68, -136, Math.PI, [12, 8]]] : [[68, -134, 0, [14, 10]], [62.2, -84, 0, [12, 8, 5]], [66, -20, 0, [12, 8]]];
-      for (const [lx, lz, lh, run] of legs) { const past = up ? here().z < lz + 4 : here().z > lz - 4; if (!past && !(await rigTow(tow, runs(run, lx, lz, lh), 'Towing his airplane over the pass'))) return false; }
+      const legs = up ? [[66, -14, Math.PI, [26, 20, 14]], [68, -136, Math.PI, [12, 8]], [44, -168, -Math.PI / 2, [9, 6, 3]]] : [[68, -134, 0, [14, 10]], [62.2, -84, 0, [12, 8, 5]], [66, -20, 0, [12, 8]]];
+      for (const [lx, lz, lh, run] of legs) { const past = up ? here().z < lz + 4 && (lh === Math.PI || here().x < lx + 4) : here().z > lz - 4; if (!past && !(await rigTow(tow, runs(run, lx, lz, lh), 'Towing his airplane over the pass'))) return false; }
 // (the end: crosswise in front of the lane with the trailer nearly straight behind; at the Workshop on Workshop Road, looking east, from a round over the shore)
       const ends = up ? [0, 2, 4, 6].flatMap((d, i) => [25, 21, 17].map((run, j) => ({ x: 36.4 - L + hx - d, z: -168, h: -Math.PI / 2, run, cost: i * 2 + j * 3 })))
         : [58, 61, 55].flatMap((x, i) => [7.6, 8.6, 6.6].flatMap((z, k) => [18, 14, 11].map((run, j) => ({ x, z, h: Math.PI / 2, run, cost: i * 2 + k + j * 3 }))));
@@ -297,31 +308,35 @@ async function planeRoad(H) {
     }
 
 // --- A wing from its stand into the trailer's racks, or back, by the crane of the hangar it is in
-function planeWingShift(H, n, toTrailer) {
-      const h = planeWingHold(n), m = planeTrailer().m; m.updateMatrixWorld(true);
-      const S = planeWingOnStand(H, n), P = planeWingOnTrailer(n), Q = { p: m.localToWorld(P.p.clone().multiplyScalar(1.6)), q: m.getWorldQuaternion(new THREE.Quaternion()).multiply(P.q) };
-      const mid = w => h.clone().multiplyScalar(1.6).applyQuaternion(w.q).add(w.p), a = mid(S), c = mid(Q), y = WORKSHOP_PAD_Y + 0.12 + 5.6, b = planeStandAt(H, n).b, one = p => ({ p, k1: 1, k2: 1, b });
-      const way = [one(a), one(a.clone().setY(y)), one(c.clone().setY(y)), one(c)]; return toTrailer ? way : way.reverse();
+function planeWingShift(rig, H, n, toTrailer) {
+      const m = planeTrailer().m; m.updateMatrixWorld(true);
+      const P = planeWingOnTrailer(n), S = { p: planeWingMiddle(n, planeWingOnStand(H, n)), k1: 1, k2: 1, up: PLANE_RISE.stand }, Q = { p: planeWingMiddle(n, { p: m.localToWorld(P.p.clone().multiplyScalar(1.6)), q: m.getWorldQuaternion(new THREE.Quaternion()).multiply(P.q) }), k1: 1, k2: 1, up: PLANE_RISE.trailer };
+      const b = planeStandAt(H, n).b; return toTrailer ? planeWingTrack(rig, S, Q, b) : planeWingTrack(rig, Q, S, b);
     }
-async function planeWingRack(H, n, toTrailer) {
+async function planeWingRack(H, n, toTrailer, next = null) {   // (next: the wing after it)
       const t = planeTripNow(), root = planeRoot(planeTripV()), wing = root.userData.wings[n], s = n === 'L' ? -1 : 1, from = toTrailer ? 'stand:' + H : 'trailer'; if (t.wings[n] !== from) return true;
-      if (toTrailer) { if (!(await planeRacks(n, 1))) return false; } else if (!(await planeWingTie(n, false))) return false;
       const rig = await planeTakeCrane(H); if (!rig) return false;
-      const way = planeWingShift(H, n, toTrailer), side = n === 'L' ? 'left' : 'right'; planeSay(toTrailer ? `Lifting the ${side} wing onto the trailer` : `Lifting the ${side} wing off the trailer`, `Hook over the ${side} wing.`, '🏗️');
-      if (!planeCraneReaches(rig, way) || !(await planeHookTo(rig, way[0].p))) { state.speechBubble = 'The crane does not reach that far. The trailer has to stand better.'; return false; }
-      if (toTrailer) { const g = planeStand(H, n), by = (x, z) => { const p = g.localToWorld(new THREE.Vector3(x * 1.6, 0, z * 1.6)); return { x: p.x, z: p.z }; }; await planeWorkAt(by(0, s * 0.95), () => g.localToWorld(new THREE.Vector3(0, 1.3 * 1.6, s * 0.10 * 1.6)), 2000, 'Slings round the wing and up to the hook.'); }
-      else { if (!(await planeDeckUp(n, 0.1))) return false; await planeTWork(0.1, s * 1.02, () => planeT(0.1, 1.55, s * 0.76), 2000, 'Slings round the wing and up to the hook.'); await planeDeckDown(n, 0.1); }
+      const way = planeWingShift(rig, H, n, toTrailer), side = n === 'L' ? 'left' : 'right', onDeck = [planeTSpot(0.1, s * 1.02), () => planeT(0.1, 1.55, s * 0.76)], onStand = planeSlingSpot(H, n, false);
+      planeSay(toTrailer ? `Lifting the ${side} wing onto the trailer` : `Lifting the ${side} wing off the trailer`, `The hook is on its way over the ${side} wing.`, '🏗️');
+      if (!planeCraneReaches(rig, way)) { state.speechBubble = 'The crane does not reach that far. The trailer has to stand better.'; return false; }
+      const hook = planeHookOver(rig, n);
+      if (toTrailer) { if (!(await planeRacks(n, 1)) || !(await planeStepTo(onStand[0])) || !(await hook)) return false; await planeSling(n, true, ...onStand); }
+      else {
+        if (!(await planeDeckUp(n, 0.1)) || !(await planeWingTie(n, false, true, true))) return false;
+        await planeWalk([onDeck[0]]); if (!(await hook)) { await planeDeckDown(n, 0.1); return false; } await planeSling(n, true, ...onDeck); await planeDeckDown(n, 0.1);
+      }
       planeCrane.wing = n; let done = false;
       try {
         await planeStepTo(planeTSpot(-4.6, s * 2.9)); state.speechBubble = toTrailer ? 'Up, over, and down into its rack. Gently.' : 'Up, over, and down onto its stand.'; renderAllUI();
         done = await planeWingCarry(rig, wing, n, way);
       } finally {
         if (done) t.wings[n] = toTrailer ? 'trailer' : 'stand:' + H;
-        wing.userData.hung = null; planeCrane.wing = null; planeSlingsDraw(null); planeTripDress(); const T = planeTrailer(); delete vsShapes[T.v.id]; savePersistentBrainState();
+        wing.userData.hung = null; planeCrane.wing = null; if (!done) planeCrane.sling = null; planeTripDress(); const T = planeTrailer(); delete vsShapes[T.v.id]; savePersistentBrainState();
       }
-      if (done) await planeCraneGo(rig, { d: wsCraneSafeDrop(rig, 0) });
-      if (done && toTrailer) return planeWingTie(n, true);
-      return done && planeRacks(n, 0);
+      if (!done) return false;
+      const on = () => (next ? planeHookSend(rig, next) : planeCraneSend(() => planeCraneGo(rig, { d: rig.park.d })));
+      if (toTrailer) { if (!(await planeDeckUp(n, 0.1))) return false; await planeSling(n, false, ...onDeck); on(); return planeWingTie(n, true, true); }
+      await planeSling(n, false, ...onStand); on(); return planeRacks(n, 0);
     }
 
 // With its wings on it rolls over the empty stands beside it: they are 1.36 m high and begin 3.04 m out; out there nothing of it is lower than the
@@ -359,13 +374,13 @@ function planeHaulStep(to) {
         if (tripStateNow().hitch && tripStateNow().hitch.trailer === planeTrailer().v.id && H === to && !on('park')) return step('park', async () => (await planeYardGo(H, 'park', 'Trailer out of the way, back to its place.')) && planeOut());
         if (planeHow().jack === 0 && on('park')) return step('unhitch', async () => { await planeOut(); await planeTWork(4.5, 0.84, () => planeT(4.50, 0.90, 0.42), 1600, 'Jockey wheel down, coupler off the ball.', false, k => { how.jack = k; }); how.jack = 1; tripUnhitch(); planeSaved({}); return true; });
         if (Math.hypot(v.x - planeSite(to).x, v.z - planeSite(to).z) > 0.4) return step('push-in', async () => { const S = planeSite(to); return (await pushPlane(v, { x: S.x, z: S.z }, 'Pushing his airplane back into the hangar', [planeTrailer().v.id])) !== false; });
-        if (off.length) return step('wing-on-' + off[0], () => crane(async () => { for (const n of off) if (!(await planeWingFit(to, n))) return false; return true; }));
+        if (off.length) return step('wing-on-' + off[0], () => crane(async () => { for (const [i, n] of off.entries()) if (!(await planeWingFit(to, n, off[i + 1]))) return false; return true; }));
         if (t.prop) return step('prop-level', () => planeProp(0));
         return null;
       }
       if (at !== 'trailer') {
         const off = W.filter(n => w(n) === 'on');
-        if (off.length) return step('wing-off-' + off[0], () => crane(async () => { for (const n of off) if (!(await planeWingOff(at, n))) return false; return true; }));
+        if (off.length) return step('wing-off-' + off[0], () => crane(async () => { for (const [i, n] of off.entries()) if (!(await planeWingOff(at, n, off[i + 1]))) return false; return true; }));
         if (H !== at) return step('fetch-trailer', () => planeRoad(at));
         if (!near) return step('trailer-to-yard', () => planeRoad(at));
         if (!on('line')) return step('yard-line', async () => (await planeLaneFree(at)) && (await planeYardGo(H, 'line', 'Back... back... round onto the hangar\'s lane.')) && planeOut());
@@ -380,15 +395,13 @@ function planeHaulStep(to) {
       if (!there || trail.length) {
         if (t.bodyX < PLANE_HAUL.on - 0.01) return step('winch-up', () => planeWinch(true));
         if (!how.straps.tail && how.ramp) return step('tail-on', () => planeTailTie(true));
-        if (!(tied('L') && tied('R'))) return step('wheels-on', async () => (await planeWheelTie('L', true)) && planeWheelTie('R', true));
-        if (t.hook === 'body') return step('hook-off', () => planeHook(false));
-        if (t.prop !== 1) return step('prop-up', () => planeProp(1));
         if (how.ramp) return step('ramp-up', () => planeRamp(0));
+        if (!(tied('L') && tied('R')) || t.hook === 'body' || t.prop !== 1) return step('deck-tie', () => planeDeckRound(true));
       }
       if (!there) {
         if (stands.length) {
           if (!on('bay')) return go('bay', 'Straight back under the crane, easy.');
-          return step('wing-load-' + stands[0], () => crane(async () => { for (const n of stands) if (!(await planeWingRack(H, n, true))) return false; return true; }));
+          return step('wing-load-' + stands[0], () => crane(async () => { for (const [i, n] of stands.entries()) if (!(await planeWingRack(H, n, true, stands[i + 1]))) return false; return true; }));
         }
         for (const n of W) if (!how.straps[`wing_${n}1`] || !how.straps[`wing_${n}2`]) return step('wing-tie-' + n, () => planeWingTie(n, true));
         if (s !== null && !on('park')) return step('pull-out', () => planeYardGo(H, 'park', 'Out of the hangar and round, nice and wide.'));
@@ -397,14 +410,13 @@ function planeHaulStep(to) {
       if (trail.length) {
         if (!near) return step('road', () => planeRoad(to));
         if (!on('bay')) return step('back-in', async () => (await planeLaneFree(to)) && (await planeYardGo(H, 'bay', 'Round, and back into the hangar, under the crane.')) && planeOut());
-        return step('wing-unload-' + trail[0], () => crane(async () => { for (const n of trail) if (!(await planeWingRack(H, n, false))) return false; return true; }));
+        return step('wing-unload-' + trail[0], () => crane(async () => { for (const [i, n] of trail.entries()) if (!(await planeWingRack(H, n, false, trail[i + 1]))) return false; return true; }));
       }
+      for (const n of W) if (how.racks[n + 1] || how.racks[n + 2]) return step('racks-' + n, () => planeRacks(n, 0));
       if (!on('line')) return go('line', 'Out of the hangar again, to let her down.');
       if (!how.ramp) return step('ramp-down', () => planeRamp(1));
       if (how.straps.tail) return step('tail-off', () => planeTailTie(false));
-      if (t.prop) return step('prop-level', () => planeProp(0));
-      if (t.hook !== 'body') return step('hook-on', () => planeHook(true));
-      if (tied('L') || tied('R') || how.chocks.L || how.chocks.R) return step('wheels-off', async () => (await planeWheelTie('L', false)) && planeWheelTie('R', false));
+      if (t.prop || t.hook !== 'body' || W.some(n => how.straps['gear_' + n] || how.chocks[n])) return step('deck-free', () => planeDeckRound(false));
       return step('winch-down', () => planeWinch(false));
     }
 // After the winch has let it down: the hook comes home and the ramp up, whichever way the trip went on
@@ -422,6 +434,7 @@ async function planeHaul(to, each = null) {
       for (let n = 0; n < 60; n++) {
         const s = planeAfterStep() || planeHaulStep(to); if (!s) break;
         if (s.key === last) return false;   // (it did not get on)
+        state.currentLocKey = 'custom'; state.customPlaceName = PLANE_HALL_NAMES[planeTrailerHall()];   // (not at his computer or on his sofa any more, where he was last: his body took those poses instead of bending down)
         t.stage = s.key; if (each) await each(s.key);
         if (!(await s.run())) { savePersistentBrainState(); return false; }
         last = s.key;

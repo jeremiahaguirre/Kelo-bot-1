@@ -1259,6 +1259,15 @@ function drvOffGridPath(base, from, to, me) {
       currentPathPartial = false;
       return base(from, to);
     }
+// Through his farm's fence only by its gate, whatever he drives or tows: the farm's own way (js/farmland.js findPath) stops short of it, he opens it and
+// shuts it behind him. The ways above knew nothing of a shut gate: a dump truck stood pushing at it, or went through the wire, 2026-12-23.
+// { path } the farm's way; { to } first to where he stops before the gate, by the ways above (from there, and once through, it is planned again)
+function drvFarmGateWay(base, from, to, me) {
+      if (!me.v || me.kind === 'boat' || typeof farmFenceBetween !== 'function' || !farmFenceBetween(from, to)) return null;
+      const stop = farmGateStop('out', true, false);
+      if (farmInSite(from.x, from.z, 0)) return { path: base(from, stop) };
+      return Math.hypot(from.x - stop.x, from.z - stop.z) < 25 ? { path: base(from, to) } : { to: stop };
+    }
 // The way a parked vehicle would take to a place, asked before he gets in: by the very planner that drives it (canDriveWay,
 // js/trips.js, judged the straight line there, over the town and the hills, and vehicles stayed out for good, BUG-263, 290). The search
 // goes on a slice a frame. The way ([{ x, z }]; one to a turning place counts), null: there is none, undefined: nobody can tell yet
@@ -1300,15 +1309,6 @@ async function drvPlanFor(v, to) {
         await (typeof keloNextFrame === 'function' ? keloNextFrame() : new Promise(done => setTimeout(done, 16)));   // (one slice a frame)
       }
       return undefined;
-    }
-// Through his farm's fence only by its gate, whatever he drives or tows: the farm's own way (js/farmland.js findPath) stops short of it, he opens it and
-// shuts it behind him. The ways above knew nothing of a shut gate: a dump truck stood pushing at it, or went through the wire, 2026-12-23.
-// { path } the farm's way; { to } first to where he stops before the gate, by the ways above (from there, and once through, it is planned again)
-function drvFarmGateWay(base, from, to, me) {
-      if (!me.v || me.kind === 'boat' || typeof farmFenceBetween !== 'function' || !farmFenceBetween(from, to)) return null;
-      const stop = farmGateStop('out', true, false);
-      if (farmInSite(from.x, from.z, 0)) return { path: base(from, stop) };
-      return Math.hypot(from.x - stop.x, from.z - stop.z) < 25 ? { path: base(from, to) } : { to: stop };
     }
 if (typeof findPath === 'function') {
   const drvBaseFindPath = findPath;

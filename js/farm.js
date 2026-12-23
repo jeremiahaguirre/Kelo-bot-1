@@ -201,7 +201,7 @@ async function farmDrive(v, target, speedK = 1, ms = 300000, straight = 0) {   /
       // (nearer than that the grader shunted to and fro at the corner of the yard road for a spot it only had to pass)
       if (!straight) for (const q of farmRoadWay(state.botPos, target, !FARM_BAYS[v.kind])) if (!(await farmDrive(v, q, speedK, ms, q.near || 3)) || state.riding !== v.id) return false;
       const type = vehicleTypeFor(v.name);
-      state.ridingSpeed = type.speed * speedK * Math.min(3, farmFastK());
+      state.ridingSpeed = type.speed * speedK;   // (not faster in the tests' fast mode: at three times the speed the tractor overshot its bends and went through the fence, which no player can see)
       const from = { ...state.botPos };
       const ok = await farmGo(target, ms, straight);
       if (state.riding !== v.id) return false;
@@ -2448,7 +2448,15 @@ function farmAfterGroundChange() {
       farmBuildFence(); farmBuildLane(); farmBuildStakes();
       (state.concretePours || []).filter(p => /^farm:/.test(p.forBuild || '')).forEach(p => { if (typeof renderConcretePour === 'function') renderConcretePour(p, 1); });
     }
+// A save in which the combine's header became a vehicle of its own (js/farmdata.js FARM_MACHINES.combine): it is the implement again
+function farmHeaderNoVehicle() {
+      const V = state.vehicles || [], bad = V.filter(v => v && v.kind === 'combine' && FARM_IMPLEMENTS.header.re.test(v.name || ''));
+      if (!bad.length) return;
+      state.vehicles = V.filter(v => !bad.includes(v));
+      const F = state.farm; if (F && F.hitch && bad.some(v => v.id === F.hitch.vid)) F.hitch = null;
+    }
 function farmInit3D() {
+      farmHeaderNoVehicle();
       const F = farmState();
       if (!farmSite()) return;
       farmBuildLand3D();

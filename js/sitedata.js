@@ -29,6 +29,7 @@ const SITE = {
     roll: 0.9,                         // the valley floor's broad swell (units)
     westFoot: -200,                    // the west foothills start here (x)
     northFoot: -260,                   // the north foothills start here (z), except where the runway field cuts its gap
+    meadowFoot: { minX: 235, maxX: 665, ease: 80, back: 118, over: 300 },   // where they start further back, behind the farm (js/siteterrain.js siteMeadowFoot)
     eastFoot: 660,                     // low hills past the farm (x)
     footGrade: 1 / 7,                  // the foothills' grade
     footDepth: 150,                    // how far in they stay foothills before the mountains

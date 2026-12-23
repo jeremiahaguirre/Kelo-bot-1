@@ -326,6 +326,92 @@ async function farm2FeedCattle() {
       if (b.hayShortKg > 0 && farm2HayKg() < dem.hay * 21) farm2OrderHay(Math.ceil(Math.min(b.hayShortKg, dem.hay * 60) / 450), `Only ${Math.round(farm2HayKg() / Math.max(1, dem.hay))} days of hay left in the shed`);
       return true;
     }
+// --- The hens by hand: feed out of the sack into the hopper on the coop's wall, eggs out of the tray under the nest boxes ----------------------
+// (he stood 2.5 m off the coop with hanging arms and empty hands, 87 and 104 seconds, BUG-294)
+// The hopper hangs between the door and the window; the tray lies along the foot of the nest-box bank on the west wall (js/farm2models.js)
+const FARM2_HOPPER = { h: 0.12, stand: 0.8 }, FARM2_EGG_TRAY = { h: 0.66, out: 0.6, stand: 0.4, cells: 20 };   // (metres: their foot over the coop's ground, how far he stands off)
+function farm2CoopAt(x, z) { const r = farmBuildingRect('coop'), y = getAnalyticalGroundHeight(r.x, r.z); return { x: r.x + x, z: r.z + z, y, r }; }
+function farm2HopperSpot() { const r = farmBuildingRect('coop'); return { x: r.x, z: r.z + r.hd + FARM2_HOPPER.stand * FARM_U, face: Math.PI }; }
+function farm2EggSpot() { const r = farmBuildingRect('coop'); return { x: r.x - r.hw - (FARM2_EGG_TRAY.out + FARM2_EGG_TRAY.stand) * FARM_U, z: r.z, face: Math.PI / 2 }; }
+const farm2CoopGear = { tray: null };
+// Both, at the finished coop (js/farm2view.js, with its run)
+function farm2CoopGearModel() {
+      const g = new THREE.Group(), r = farmBuildingRect('coop'), y = getAnalyticalGroundHeight(r.x, r.z), one = n => lifeSize(buildItemModel3D(n, { label: false }), Infinity);
+      const hop = one('hen feed hopper'), tray = one('nest egg tray');
+      // (its back against the wall, as the model really stands once it is in: a model's own middle is not where its file has it)
+      const put = (m, x, h, z, turn, back) => {
+        const set = () => { m.rotation.y = turn; m.position.set(0, 0, 0); m.updateMatrixWorld(true); const p = m.parent; if (p) p.remove(m); m.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(m); if (p) p.add(m);
+          m.position.set(back === 'x' ? x - b.max.x : x, y + h * FARM_U - b.min.y, back === 'z' ? z - b.min.z : z); };
+        set(); const w = realModelsPending(m); if (w) w.then(set);
+      };
+      put(hop, r.x, FARM2_HOPPER.h, r.z + r.hd + 0.04 * FARM_U, 0, 'z');
+      put(tray, r.x - r.hw - FARM2_EGG_TRAY.out * FARM_U, FARM2_EGG_TRAY.h, r.z, -Math.PI / 2, 'x');
+      g.add(hop, tray); g.name = 'coopGear'; farm2CoopGear.tray = tray; farm2CoopGear.shown = -1;
+      return g;
+    }
+// The eggs of a tray or a flat: so many of them to be seen (once its model is in)
+function farm2ShowEggs(m, n) {
+      let k = 0; m.traverse(o => { const q = /^egg_(\d+)/.exec(o.name || ''); if (q) { o.visible = +q[1] < n; k++; } });
+      return k > 0;
+    }
+function farm2EggTrayFrame() {
+      const G = farm2CoopGear, X = state.farm && state.farm.mixed; if (!G.tray || !G.tray.parent || !X || !X.flock || G.busy) return;
+      const c = camera.position, t = G.tray.position, n = Math.hypot(c.x - t.x, c.z - t.z) > 45 ? 0 : Math.min(FARM2_EGG_TRAY.cells, X.flock.nestEggs || 0);   // (an egg is under a pixel from there, and each a draw of its own)
+      if (n !== G.shown && farm2ShowEggs(G.tray, n)) G.shown = n;
+    }
+// In his hands, in a group that tips forward
+function farm2InHands(name, from = null) {
+      const item = lifeSize(buildItemModel3D(name, { label: false }), Infinity), tilt = new THREE.Group(), obj = new THREE.Group(); tilt.add(item); obj.add(tilt);
+      Object.assign(obj.userData, { itemName: name, ownSize: true, jobTool: true }); setCarriedObject(obj, 0, from ? { from } : null);
+      return { obj, tilt, item };
+    }
+// To the spot, and turned to what he works at
+async function farm2StandAt(q) {
+      if (!(await farmGo(q, 240000)) || (Math.hypot(q.x - state.botPos.x, q.z - state.botPos.z) > 0.15 && !(await keloGoTo(q)))) return false;
+      state.botRotY = q.face;
+      for (let i = 0; i < 20 && Math.abs(Math.atan2(Math.sin(keloGroup.rotation.y - q.face), Math.cos(keloGroup.rotation.y - q.face))) > 0.08; i++) await new Promise(r => setTimeout(r, 150));
+      return true;
+    }
+// The sack goes up in both hands, over the hopper's lip, and is tipped further and further as it empties; then down again
+async function farm2PourFeed(sack, ms) {
+      const ground = farm2CoopAt(0, 0).y, floor = ground + (FARM2_HOPPER.h + 0.5) * FARM_U, at = new THREE.Vector3(), L = new THREE.Vector3(), R = new THREE.Vector3(), clock = keloClock(), T = sack.tilt; let on = true;
+      const src = () => { if (!on || !sack.obj.parent || T.rotation.x < 1.2) return null; T.updateWorldMatrix(true, false); at.set(0, 0.62 * FARM_U, 0).applyMatrix4(T.matrixWorld); return { pos: at, dir: new THREE.Vector3(0, -1, 0), speed: 0.6, spread: 0.12, rate: 90, floorY: floor, splash: false }; };
+      // (a hand at either side of it, a third up)
+      const reach = () => { T.updateWorldMatrix(true, false); return { l: L.set(-0.2 * FARM_U, 0.2 * FARM_U, 0).applyMatrix4(T.matrixWorld), r: R.set(0.2 * FARM_U, 0.2 * FARM_U, 0).applyMatrix4(T.matrixWorld) }; };
+      if (typeof pcGrain !== 'undefined' && pcGrain) pcGrain.source = src;
+      if (typeof setKeloReach === 'function') setKeloReach(reach, ms + 60000, { held: true });
+      const e = q => { q = Math.max(0, Math.min(1, q)); return q * q * (3 - 2 * q); }, w = new THREE.Vector3(), up = Math.min(2500, ms / 4);
+      try {
+        while (clock() < ms && !state.riding) {
+          const t = clock(), k = t / ms, a = e(t / up) * e((ms - t) / up); sack.obj.getWorldPosition(w);
+          T.position.y = a * (ground + (0.86 + 0.16 * k) * FARM_U - w.y); T.position.z = -a * 0.13 * FARM_U; T.rotation.x = a * (1.3 + 0.55 * k);
+          await keloNextFrame();
+        }
+      } finally { on = false; if (typeof pcGrain !== 'undefined' && pcGrain && pcGrain.source === src) pcGrain.source = null; if (typeof clearKeloReach === 'function') clearKeloReach(reach); T.rotation.x = 0; T.position.set(0, 0, 0); }
+    }
+// One egg after another out of the tray into the flat on his other hand: down, picked up, over, laid in. (He stands close, and takes them
+// where they lie before him: 56 cm off and 35 cm to either side his hand stopped up to 37 cm short of them)
+async function farm2GatherEggs(flat, eggs, ms) {
+      const G = farm2CoopGear, clock = keloClock(), S = farm2EggSpot(), lie = Math.min(FARM2_EGG_TRAY.cells, eggs), full = Math.min(30, eggs), trips = Math.max(1, Math.round(ms / 2600)), y = farm2CoopAt(0, 0).y + (FARM2_EGG_TRAY.h + 0.2) * FARM_U;
+      const A = new THREE.Vector3(), B = new THREE.Vector3(), H = new THREE.Vector3(), egg = new THREE.Mesh(new THREE.SphereGeometry(0.0215 * FARM_U, 10, 8), new THREE.MeshStandardMaterial({ color: 0xb5714a, roughness: 0.55 }));
+      egg.scale.set(1.3, 1, 1); egg.castShadow = true; scene.add(egg); G.busy = true;
+      const hand = () => {
+        const t = Math.min(0.9999, clock() / ms) * trips, i = Math.floor(t), k = t - i, e = q => q * q * (3 - 2 * q);
+        A.set(S.x + (FARM2_EGG_TRAY.stand - 0.04) * FARM_U, y, S.z + (((i * 7) % 9) / 8 - 0.5) * 0.3 * FARM_U); flat.obj.getWorldPosition(B); B.y += 0.1 * FARM_U; B.x += 0.02;
+        const f = k < 0.34 ? 1 - e(k / 0.34) : k < 0.52 ? 0 : k < 0.84 ? e((k - 0.52) / 0.32) : 1; H.lerpVectors(A, B, f); H.y += Math.sin(Math.PI * f) * 0.12 * FARM_U;
+        egg.visible = k >= 0.48 && k < 0.96;
+        const got = (i + (k >= 0.48 ? 1 : 0)) / trips, inn = (i + (k >= 0.96 ? 1 : 0)) / trips; farm2ShowEggs(flat.item, Math.round(full * inn)); if (G.tray) farm2ShowEggs(G.tray, Math.round(lie * (1 - got)));
+        return H;
+      };
+      const reach = () => ({ l: null, r: hand() });
+      // (the egg is in his palm, wherever that is: drawn where the hand was meant to be, it flew up to 37 cm before it)
+      const inPalm = () => { const [p, q] = [keloLeftHand, keloRightHand].map((h, i) => h.localToWorld((i ? A2 : A1).set(0, -KELO_PALM, 0))); egg.position.copy(p.distanceToSquared(H) < q.distanceToSquared(H) ? p : q); egg.position.y -= 0.02 * FARM_U; };
+      const A1 = new THREE.Vector3(), A2 = new THREE.Vector3();
+      if (typeof setKeloReach === 'function') setKeloReach(reach);
+      try { while (clock() < ms) { await keloNextFrame(); inPalm(); if (state.riding) break; } }
+      finally { if (typeof clearKeloReach === 'function') clearKeloReach(reach); scene.remove(egg); egg.geometry.dispose(); egg.material.dispose(); farm2ShowEggs(flat.item, full); if (G.tray) farm2ShowEggs(G.tray, 0); G.busy = false; G.shown = -1; }
+    }
+if (typeof keloEveryFrame === 'function') keloEveryFrame(farm2EggTrayFrame);
 async function farm2FeedHens() {
       const X = farm2State(), n = X.flock.n, kg = Math.round(n * FARM_ANIMALS.hen.feedKg * 14);
       const corn = ((farmState().bins.corn || {}).t || 0) * 1000, wheat = Math.max(0, (farmState().bins.wheat?.t || 0) - farmMillBatchT(farmState())) * 1000;
@@ -335,10 +421,12 @@ async function farm2FeedHens() {
         if (farmStock('layerfeed') < kg) farm2SupplyOrder(['layerfeed'], 'The bins are empty and the hens need feed');
         if (farmStock('layerfeed') < 1) return { type: 'supply', label: 'layer ration for the hens' };
         farmSay('Going to feed the hens', '🐔');
-        if (!(await farmGo(farm2Spot('coop', 1), 240000))) return farmRouteWait('reaching the coop');
+        if (!(await farmGo(farm2Spot('workshop', 0, -3), 240000))) return farmRouteWait('fetching the feed');
+        const sack = farm2InHands('A bag of layer ration');
+        if (!(await farm2StandAt(farm2HopperSpot()))) { setCarriedObject(null); return farmRouteWait('reaching the coop'); }
         const got = Math.min(kg, farmStock('layerfeed'));
         farmSay('Filling the hen feeder', '🐔', `My own grain is gone, so it is bought layer ration this time: ${Math.round(got)} kg in the feeder.`);
-        await farmPause(jobMinutesMs(1 + got / 25));
+        await farm2PourFeed(sack, Math.max(60, jobMinutesMs(1 + got / 25) / farmFastK())); setCarriedObject(null);
         const used = farmUse('layerfeed', got);
         X.feeder = Math.round((X.feeder + used) * 10) / 10;
         return true;
@@ -350,9 +438,10 @@ async function farm2FeedHens() {
       await farmPause(jobMinutesMs(1 + kg / (mill ? 20 : 5)));
       const c = Math.min(corn, kg * FARM_FEED.layer.corn + Math.max(0, kg * FARM_FEED.layer.wheat - wheat)), wh = Math.min(wheat, kg - c - kg * 0.25);
       farmSay('Taking the mash to the hens', '🐔');
-      if (!(await farmGo(farm2Spot('coop', 1), 240000))) return farmRouteWait('reaching the coop');
+      const sack = farm2InHands('A bag of layer ration');
+      if (!(await farm2StandAt(farm2HopperSpot()))) { setCarriedObject(null); return farmRouteWait('reaching the coop'); }
       farmSay('Filling the hen feeder', '🐔', 'Layer mash into the feeder, fresh water and a look at the flock.');
-      await farmPause(jobMinutesMs(1 + kg / 25));
+      await farm2PourFeed(sack, Math.max(60, jobMinutesMs(1 + kg / 25) / farmFastK())); setCarriedObject(null);
       const grain = farmTakeGrain('corn', c / 1000) + farmTakeGrain('wheat', Math.max(0, wh) / 1000);
       const pm = farmUse('premix', kg * FARM_FEED.layer.premix), oy = farmUse('oyster', kg * FARM_FEED.layer.oyster);
       const made = grain * 1000 + pm + oy;
@@ -385,16 +474,51 @@ function farm2SupplyOrder(keys, why) {
 
 // --- Health, calving and the daily look ------------------------------------------------------------------------
 function farm2AnimalSpot(a) { const R = farm2Rects(); const r = a.inPen || !R.herdOut ? R.pen : R.pasture; return a.x != null ? { x: a.x, z: a.z } : { x: (r.x0 + r.x1) / 2, z: (r.z0 + r.z1) / 2 }; }
+// Up to a cow or a calf, to her side: she stands for him, his hands on her flank. (He went for a spot 1.7 u from her middle whichever way she stood, inside
+// her as often as not: solid, he never got there and gave the sick one up.) From the barn or the milk house, where he does not go in, she comes out to the
+// pen for it and goes back after (he treated her from outside the wall, 21 u off). a.outFor, saved: she is in the pen for this only. A function that lets her go
+// again, or null
+async function farm2Beside(a) {
+      const s0 = farm2Sprite(a.id), back = () => { if (a.outFor) { a.outFor = false; a.inPen = false; farm2Place3D(); } };
+      if (s0 && !a.inPen && (s0.area === 'barn' || s0.area === 'milk')) {
+        a.inPen = a.outFor = true; farm2Place3D();
+        farmSay(`Bringing ${a.name || 'her'} out to the pen`, '🐄');
+        const t0 = Date.now(); while (s0.path.length > s0.pi && Date.now() - t0 < 240000 / farmFastK()) await farmPause(500);
+      }
+      const letGo = await farm2BesideHer(a);
+      if (!letGo) { back(); return null; }
+      return () => { letGo(); back(); };
+    }
+async function farm2BesideHer(a) {
+      for (let n = 0; n < 3; n++) {
+        const s = farm2Sprite(a.id), at = s || farm2AnimalSpot(a);
+        if (Math.hypot(at.x - state.botPos.x, at.z - state.botPos.z) > 14 && !(await farmGo(at, 240000, 12))) { if (n > 1) return null; continue; }
+        if (!s) return () => {};
+        s.held = Date.now() + 90000;
+        const B = FARM2_BREEDS[s.kind] || FARM2_BREEDS.dairy, r = B.body[1] * FARM_U * s.sc, d = r + (typeof SOLID !== 'undefined' ? SOLID.R : 0.4) + (a.calf ? 0.15 : 0.27), nx = Math.sin(s.h), nz = Math.cos(s.h);
+        const sides = [1, -1].map(k => ({ k, x: s.x + nx * d * k, z: s.z + nz * d * k })).sort((p, q) => Math.hypot(p.x - state.botPos.x, p.z - state.botPos.z) - Math.hypot(q.x - state.botPos.x, q.z - state.botPos.z));
+        for (const q of sides) {
+          if (!(await farm2StandAt({ x: q.x, z: q.z, face: Math.atan2(-nx * q.k, -nz * q.k) }))) continue;
+          s.held = Date.now() + 30 * 60000;
+          const y = s.y + (s.lie > 0.5 ? 0.6 : B.bodyY + (a.calf ? 0.42 : 0.1)) * FARM_U * s.sc, inn = a.calf ? r * 0.5 : r + 0.16, ux = Math.cos(s.h), uz = -Math.sin(s.h);
+          const hand = k => new THREE.Vector3(s.x + nx * inn * q.k + ux * k, Math.max(y, s.y + 0.5), s.z + nz * inn * q.k + uz * k), l = hand(0.3 * s.sc), rr = hand(-0.3 * s.sc), reach = () => ({ l, r: rr });
+          if (typeof setKeloReach === 'function') setKeloReach(reach);
+          return () => { s.held = 0; if (typeof clearKeloReach === 'function') clearKeloReach(reach); };
+        }
+        s.held = 0;   // (she stands against a rail or another one: again, from where she is then)
+      }
+      return null;
+    }
 async function farm2Treat(a) {
       const X = farm2State();
-      const p = farm2Sprite(a.id) || farm2AnimalSpot(a);
-      if (!(await farmGo({ x: p.x + 1.2, z: p.z + 1.2 }, 240000))) return farmRouteWait('reaching the animal');
+      const letGo = await farm2Beside(a);
+      if (!letGo) return farmRouteWait('reaching the animal');
       const T = { mastitis: 'Strip the quarter, a CMT paddle: clinical mastitis. Intramammary antibiotic, her milk kept out of the tank for the withdrawal days.',
         lameness: 'Lift the foot, trim it, a block on the good claw.', 'foot rot': 'Swollen between the claws: clean, a long-acting antibiotic, dry bedding.',
         pinkeye: 'A cloudy eye: a patch and an antibiotic shot.', scours: 'Weak and loose: electrolytes in a bottle twice a day, kept warm.' }[a.sick] || 'Temperature, a look, the right treatment.';
       const kit = farmStock('vetkit') >= 0.1;
       farmSay(`Treating ${a.name}`, '🩺', kit ? T : `I have no vet supplies left, so I call the vet out for ${a.name}.`);
-      await farmPause(jobMinutesMs(kit ? 5 : 10));
+      try { await farmPause(jobMinutesMs(kit ? 5 : 10)); } finally { letGo(); }
       if (kit) farmUse('vetkit', 0.15);
       else { farm2Earn(-180, `Vet call for ${a.name}`); farm2SupplyOrder(['vetkit'], 'The vet kit is used up'); }
       X.vet.unshift({ day: Math.floor(farmDayNow()), who: a.name, what: a.sick, by: kit ? 'him' : 'the vet' });
@@ -405,10 +529,10 @@ async function farm2Treat(a) {
 async function farm2CheckCalf(b) {
       const X = farm2State(), calf = X.herd.find(a => a.id === b.id);
       if (!calf) return farmRouteWait('finding the calf');
-      const p = farm2Sprite(calf.id) || farm2AnimalSpot(calf);
-      if (!(await farmGo({ x: p.x + 1, z: p.z + 1 }, 240000))) return farmRouteWait('reaching the calf');
+      const letGo = await farm2Beside(calf);
+      if (!letGo) return farmRouteWait('reaching the calf');
       farmSay('A new calf', '🐮', `${b.dam}'s ${b.sex === 'm' ? 'bull' : 'heifer'} calf: up and sucking, navel dipped in iodine, an ear tag in. Colostrum in the first hours is everything.`);
-      await farmPause(jobMinutesMs(4));
+      try { await farmPause(jobMinutesMs(4)); } finally { letGo(); }
       if (farmStock('vetkit') > 0.05) farmUse('vetkit', 0.05);
       b.checked = true;
       const dam = X.herd.find(a => a.name === b.dam); if (dam) dam.inPen = false;
@@ -488,14 +612,15 @@ async function farm2BottleMilk() {
     }
 async function farm2CollectEggs() {
       const X = farm2State(), eggs = X.flock.nestEggs;
-      if (typeof holdJobTool === 'function') await holdJobTool(/basket|bucket/i, 'normal');
-      if (!(await farmGo(farm2Spot('coop', -1.5), 240000))) return { type: 'time', label: 'getting to the coop' };
-      farmSay('Collecting eggs', '🥚', `${eggs} eggs from the nest boxes into the basket.`);
-      await farmPause(jobMinutesMs(1 + eggs / 24));
+      if (!(await farmGo(farm2EggSpot(), 240000))) return { type: 'time', label: 'getting to the coop' };
+      const flat = farm2InHands('egg flat'); farm2ShowEggs(flat.item, 0); if (realModelsPending(flat.obj)) { await realModelsPending(flat.obj); farm2ShowEggs(flat.item, 0); }
+      if (!(await farm2StandAt(farm2EggSpot()))) { setCarriedObject(null); return { type: 'time', label: 'getting to the coop' }; }
+      farmSay('Collecting eggs', '🥚', `${eggs} eggs from the tray under the nest boxes into the flat.`);
+      await farm2GatherEggs(flat, eggs, Math.max(60, jobMinutesMs(1 + eggs / 24) / farmFastK()));
       if (X.flock.dead > 0) { const r = await farm2PickUpDeadHens(); if (r !== true) return r; }
       // he carries them to the packing shed (its cooler), or the farmhouse kitchen before the shed is built
       const cool = farm2Done('packshed');
-      // (until he is there the eggs are in his basket, not in the cooler: nothing is booked)
+      // (until he is there the eggs are in his hands, not in the cooler: nothing is booked)
       farmSay(`Taking the eggs to the ${cool ? 'packing shed' : 'kitchen'}`, '🥚');
       if (!(await farmGo(farm2Spot(cool ? 'packshed' : 'farmhouse'), 240000))) { if (typeof setCarriedObject === 'function') setCarriedObject(null); return { type: 'time', label: `getting the eggs to the ${cool ? 'cooler' : 'kitchen'}` }; }
       const dozen = Math.min(Math.floor(eggs / 12), Math.floor(farmStock('cartons'))), loose = eggs - dozen * 12;

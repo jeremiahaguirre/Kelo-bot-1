@@ -1,5 +1,5 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
-Branch fix/machine-looks (Machine looks #1 to #4), trial/eightythird 2627201 merged. LOOK-7, BUG-254 (machines' part), BUG-261.
+Branch fix/machine-looks (Machine looks #1 to #5), trial/eightythird a590fdf merged. LOOK-7, BUG-254 (machines' part), BUG-261.
 Jeremiah 2026-12-23: "I want the same attention to detail you are giving the skins to all machines and vehicles".
 
 ## How it works
@@ -41,11 +41,28 @@ Jeremiah 2026-12-23: "I want the same attention to detail you are giving the ski
 - Routers: tools/blender/workshop/machines/routerlib.py (what they share, places from marks.json), avid4896.py and avid60120.py (T-slot extrusion on folded steel legs; the big one four braced pairs). In the game by ML_KEYS; machine-looks, cnc-router-real-size and cnc-router-work tests pass; PRO4896 seen in the running game by day.
 - look-views.cjs MILL=0.5 FORM=bar shows the casting; look-live.cjs prints his palms' distance (holds), PRE=<js> runs a script in the page first.
 
+## Done (#5, 2026-12-23): the light, and three routers. NOT READY
+- scripts/light-check.cjs (its head says how): stands him at each machine and marks what is over the game's glow threshold, names the lamp or sun that does it. About 15 s a machine, 60 s to start; two or three side by side at most. PLAY=<part> looks on while a job is played, SPOTS=<name:x:z:yaw> in the open (not used yet).
+- VS-3's star: a polished guide rail mirrored the bay's lamp (material groundSteel now, on the mills and Avids too). Sheet: fix-machine-looks/vs3-light-before-after.jpg, 0 marks at 10, 14, 20 h.
+- Shade: mmFinish (js/machinemodels.js), mlApply and wsBuildModel let every machine take it; the decks over him are hidden on Workshop floor 1, a shape only for their shadow stays (mergeDeckShade); panes take it (js/realism.js updateShadowCasters: roughness under 0.2, opacity 0.1 to 0.9).
+- Lamps: KELO_LAMP_GLINT (js/lighting.js; point and spot lamps only). wnMachineLamp and wnLampSpot (north), wsTaskLampSpot and WS_TASK_LAMP (Workshop): they hang clear of machines, walls and his head. Workshop panes are dark seen from inside at night (wsGlassFrame).
+- Town and LA at 22 h, old against final build: only snow, footprints and leaves differ by eye. Wet road, his house and LA's rooms not compared.
+- 146 affected test files pass at b7065fb (`node scripts/affected-tests.mjs 2fa3cd1`; without a base it tests nothing here, origin/main is not in the clone).
+- AltMill, IS 510, SmartShop II: altmill.py, shopsaber.py, laguna.py on routerlib.py, in ML_KEYS, held together, seen on the plate only (look-views), not close by and not in the running game.
+
+- BUG-295 cured: it was the lamp on the steel round the window (1383 x white at 118.3 s on the old build), not the sun. New build, PLAY=jobs1 HOUR=14 DAY=200 FROM=112 TO=126 EVERY=0.7: no mark on window or frame, 17 pictures looked at; the ducts still marked.
+
+### Light, still open
+- Seen idle on High at 10 and 22 h: Workshop floors 1 to 3 (not laser, pcbmill), north 1, 2, most of 4, hall (part). The lamps moved after some of these; only the marked ones and north 1 were looked at again. North 3 only in part.
+- Not looked at: machines at work (PLAY), Low, home, hangars, factory line, quarry, yard plants, LA.
+- Small marks left: north floor 3's ducts (5 to 12 x white, the lamp hangs 1.4 under them), lift2's post at 10 h (cause not proven), the lamp lens by the plasma table at 22 h. Real sun through a window: bead blaster 10 h.
+- Lamps shine through floors (floor 1's bay lamps lit the annealer on floor 3): light system, not touched.
+
 ## Next, in this order
 Coordinator (Jeremiah: faster, fewer tokens): report only READY, a blocker, a handoff or a sheet; repeat no measurement; long output into a file. NEVER merge trial/seventyninth b335b064 or anything holding it. tests/machine-attach.js: the copy of fix/vehicle-looks wins at the join.
-1. Jeremiah's word on sheet 3.
-2. Routers left: AltMill (floor 3; rack and pinion, NEMA 23, 1.88 m on its stand), ShopSabre IS 510 (welded steel, HSD spindle, 10-place tool changer, 4-zone vacuum table), Laguna SmartShop II (HSD spindle, 8-place changer, vacuum table, cabinet sides; about 90 x 160 in). Facts from dealers' listings in search results, shapes est. One script each on routerlib.py (Router.bed(True) is the vacuum table), key into ML_KEYS, labels name-altmill, name-is510, name-smart are there.
-3. A whole router job live (hands, sheet on the bed, dust shoe), night, Low; floors 3 and 4 speed. Then the flaws below, worst first. Sheet 4 (before from a build of trial/eightythird).
+1. The rest of the light check above; the lamp under north floor 3's ducts.
+2. Frame time against trial 83, north floors 1 and 2, High and Low, both orders, limit 3 %: the shade and the lamps' shader touch everything, so town and LA too. Then full gates once: READY for the 13 and the three mills.
+3. Routers in the running game, one whole router job live (hands, sheet, dust shoe), night, Low; sheet 4 (before from trial/eightythird). Then the flaws below, worst first.
 Speed: `node scripts/perf-same.cjs <A> <B> high|fast north 240 3`, both orders, nothing beside it. Before READY: full gates once.
 
 ## Not verified
@@ -65,7 +82,7 @@ Speed: `node scripts/perf-same.cjs <A> <B> high|fast north 240 3`, both orders, 
 7. [cured] Sinter furnace: plain box, no hinges to speak of, no thermocouple, vent or cable.
 8. [cured] Wire EDM: three loose blocks (body, control, reservoir), no wire path, no doors on the tank, no filters.
 9. [cured] VS-1, VS-3: good outline, white and empty: panels without seams, no chip auger, coolant tank, pipes or lamps. GM-2-5AX: beam and posts are bare boxes.
-10. [the two Avids cured] The five routers are one model in five sizes: each real one has its own gantry, legs and spindle.
+10. [cured, the last three to be seen in the game] The five routers were one model in five sizes.
 11. DLP, MSLA and SLA are one model with three covers; Form Wash's basket hangs beside its arm; Form Cure is a box under an orange bubble.
 12. DED cell: fence is one yellow sheet; the robot is boxes. LOM: glass box on a black block. Metal bandsaw: no blade, no vice screw, no bow pivot. Laser: lid is a flat board above the bed. Dust collector: inlet pipe ends in the air.
 13. Glass studio: furnace is a brick cube, glory hole flat discs with a flickering mouth, annealer a chest, hood a box, bench without its rails' worn steel, bins plain.

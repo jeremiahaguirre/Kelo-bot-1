@@ -837,7 +837,7 @@ function vehicleRideFrame(now) {
         // Stand-up e-scooter steered T-bar, kickstand, headlight/taillight & deck LEDs
         if (m.userData.standRide) {
           if (m.userData.steerPivot) m.userData.steerPivot.rotation.y = rs.steer * 0.65;
-          if (m.userData.kickstand) m.userData.kickstand.rotation.z = dampTo(m.userData.kickstand.rotation.z || 0, riding ? 1.15 : 0, 10, dt);
+          if (m.userData.kickstand) m.userData.kickstand.rotation.z = dampTo(m.userData.kickstand.rotation.z || 0, riding ? -1.15 : 0, 10, dt);
           vehGlow(m.userData.taillight, riding ? (rs.acc < -0.5 ? 2.2 : 0.9) : (v.plugged ? 0.35 : 0.15));
           vehGlow(m.userData.headlight, riding ? (isDark ? 2.4 : 1.0) : 0.1);
           const led = riding ? 1.1 : (v.plugged ? 0.45 + 0.35 * Math.sin(t * 3) : 0.15);

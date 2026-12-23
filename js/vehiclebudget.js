@@ -89,12 +89,12 @@ const _vbAt = new THREE.Vector3();
 function vehicleDots(r, o, cam, shadow = false) {
       const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere();
       const e = o.matrixWorld.elements, k = Math.hypot(e[0], e[1], e[2]), T = shadow ? null : r.getRenderTarget(), h = T ? T.height : r.domElement.height;
-      const low = typeof graphicsLevel !== 'undefined' && graphicsLevel === 'fast' ? 0.45 : 1;   // (Low: 0.9 of a dot)
+      const low = typeof graphicsLevel !== 'undefined' && graphicsLevel === 'fast' ? 0.38 : 1;   // (Low: one dot)
       if (!cam.isPerspectiveCamera) return cam.isOrthographicCamera ? h * k * low * cam.zoom / Math.abs(cam.top - cam.bottom) : 1e9;
       const d = _vbAt.copy(g.boundingSphere.center).applyMatrix4(o.matrixWorld).distanceTo(_vbC.setFromMatrixPosition(cam.matrixWorld)) - g.boundingSphere.radius * k;
       return d <= 0 ? 1e9 : low * h * k * cam.projectionMatrix.elements[5] / 2 / d;
     }
-function vehicleDotsAt(r, cam, d) { const T = r.getRenderTarget(), h = T ? T.height : r.domElement.height; return d <= 0 ? 1e9 : (typeof graphicsLevel !== 'undefined' && graphicsLevel === 'fast' ? 0.45 : 1) * h * cam.projectionMatrix.elements[5] / 2 / d; }
+function vehicleDotsAt(r, cam, d) { const T = r.getRenderTarget(), h = T ? T.height : r.domElement.height; return d <= 0 ? 1e9 : (typeof graphicsLevel !== 'undefined' && graphicsLevel === 'fast' ? 0.38 : 1) * h * cam.projectionMatrix.elements[5] / 2 / d; }
 const _vbC = new THREE.Vector3();
 // Which list: 0 the near one. (A tenth of slack before it goes back to the finer one, so it never flutters at the edge)
 function vehicleListAt(dots, was, n, at = VEHICLE_FAR) {

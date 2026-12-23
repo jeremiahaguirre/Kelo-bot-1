@@ -411,6 +411,7 @@ function laKuberDress(g, lamps, M) {
         g.add(parts[0]); K.door.add(parts[1]);
         laGlbWheels(g, root, U, own, K.wheels.map((spin, i) => ({ to: spin, side: i % 2 ? 1 : -1, gone: spin.children.slice() })));
         ['Sig_L', 'Sig_R'].forEach((n, i) => { const list = [K.sigL, K.sigR][i], on = list.length > 0 && list[0].visible, m = laCloneVehicleGlb(root, n, U, { SigLamp: laCarSigMat }, own); list.length = 0; if (m) { list.push(m); m.visible = on; g.add(m); } });
+        g.traverse(o => { if (o.isMesh) o.userData.fcamKeep = true; });
         g.userData.blenderModel = 'coupe.glb';
       });
     }

@@ -16,7 +16,7 @@ Branch fix/factory-line11, Electronics floor #17 (after #16, fix-factory-line10.
 ## Open
 - He brushes the jack's lever (9 cm, 0.4 s) at local (3.64, -3.15), and the crossbar 3 cm, in l24.
 - LOM touch 3.6 to 3.8 cm: Part 2 #1 has it. Prices as in #16's note: placer 26,000 and DEK 16,000 are est.
-- Affected tests against 06fb772e: see the last line of this file.
+- Affected tests against 06fb772e: 187 files passed (code of d03a08c0). Full gates, frame time and old saves not run.
 - Workshop North's gates: only read in the code.
 
 ## Next

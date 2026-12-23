@@ -822,7 +822,7 @@ function drvChainRoute(from, to, me) {
       // (from one of these roads out there to a place on the grid that none of them passes: along them to where they meet the grid, and on
       // from there by the grid's planner. Straight for it, the pickup left the bridge through its parapet, BUG-307)
       // (and from the bridge itself to any place beside it, off the grid too)
-      const inward = !exit && !onGrid && (!off(to) || (typeof railBridgeRawSurfaceAt === 'function' && drvChainOnBridge(from)));
+      const inward = !exit && ((!onGrid && !off(to)) || drvChainOnBridge(from));
       if (!exit && !inward) return null;
       const N = g.nodes.length, S = N, T = N + 1, adj = g.adj.map(a => a.slice());
       adj.push([], []);
@@ -1104,6 +1104,11 @@ if (typeof findPath === 'function') {
         let edge = null;
         try { edge = me.v && me.kind !== 'boat' && !me.artic && pathOffGrid(from) !== pathOffGrid(to) ? drvEdgeRoute(from, to, me) : null; } catch (e) { if (e === DRV_LATER) throw e; console.warn('driving.js edge route:', e); currentPathPartial = false; }
         return edge || drvOffGridPath(drvBaseFindPath, from, to, me);
+      }
+      // (on the bridge now, or going to a place on it: by its road there too, though both are on the grid)
+      if (me.v && me.kind !== 'boat' && (drvChainOnBridge(from) || drvChainOnBridge(to))) {
+        try { const chain = drvChainRoute(from, to, me); if (chain) return chain; } catch (e) { if (e === DRV_LATER) throw e; console.warn('driving.js road chain:', e); }
+        currentPathPartial = false;
       }
       try { return drvGridRoute(from, to) || drvBaseFindPath(from, to); }
       catch (e) { if (e === DRV_LATER) throw e; console.warn('driving.js route:', e); return drvBaseFindPath(from, to); }

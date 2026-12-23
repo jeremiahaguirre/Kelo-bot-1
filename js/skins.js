@@ -268,7 +268,7 @@ function skinGloves(R) {
       for (const [k, g] of [['cuffL', weldGloves.left], ['cuffR', weldGloves.right]]) P[k].visible = !(g && g.at === 'on') && !(R.sleeved || []).includes(P[k]);
     }
 function skinHeadwear(skin, R) {
-      const hood = typeof weldRig !== 'undefined' && weldRig.hood; if (hood && R.hoodFor !== hood) { R.hoodFor = hood; hood.scale.set(...(skin.hood || [1, 1, 1])); }
+      const hood = typeof weldRig !== 'undefined' && weldRig.hood, hook = hood && weldRig.parts && weldRig.parts.hoodOnHook; if (hood && (R.hoodFor !== hood || R.hookFor !== hook)) { R.hoodFor = hood; R.hookFor = hook; const k = skin.hood || [1, 1, 1]; if (typeof weldHoodFitAll === 'function') weldHoodFitAll(k); else hood.scale.set(...k); }   // (js/weldhood.js: the one on his head and the one on its hook)
       const worn = typeof laDressed !== 'undefined' && laDressed.group; if (worn !== R.hatFor) { R.hatFor = worn; R.hatOn = Boolean(worn) && skinHatFit(R, worn); skinUnder(skin, R, worn); }
       return Number(Boolean(hood && hood.visible || R.hatOn));
     }

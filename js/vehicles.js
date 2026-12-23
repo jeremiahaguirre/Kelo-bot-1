@@ -1898,7 +1898,16 @@ async function driveVehicleRun(v, target, label, opts = {}) {
             if (d <= ARTIC_NEAR && tried - d >= 10) {
               tried = d;
               // (planned while it rolls on, a few units at most: the points are 8 u apart and taken from 8 u off)
-              const pts = await articRouteSlow(v, artA, { x: state.botPos.x, z: state.botPos.z, h: state.botRotY }, { x: g.x, z: g.z, h });
+              const plan = () => articRouteSlow(v, artA, { x: state.botPos.x, z: state.botPos.z, h: state.botRotY }, { x: g.x, z: g.z, h });
+              const x0 = state.botPos.x, z0 = state.botPos.z, gone = () => Math.hypot(state.botPos.x - x0, state.botPos.z - z0);
+              let pts = await plan();
+              // (a longer plan, and it had rolled past where the way begins: it stands and plans from there. Its first points lay
+              // behind it, and the rig with the crusher on turned about before the quarry and gave up: BUG-362)
+              if (pts.length && gone() > 4 && state.riding === v.id) {
+                for (let was = null; !was || Math.hypot(state.botPos.x - was.x, state.botPos.z - was.z) > 0.02;) { was = { ...state.botPos }; state.targetPos = { ...state.botPos }; currentPathKey = ''; await new Promise(r => setTimeout(r, 400)); }
+                pts = await plan();
+                if (!pts.length) state.targetPos = { x: g.x, z: g.z };
+              }
               if (pts.length) { near = pts; break; }
             }
             if (d < 8) break;

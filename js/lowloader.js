@@ -343,6 +343,13 @@ function* articRouteJob(v, A, from, goal, opts = {}) {
       };
       const take = function* (pts, dense, note) {
         dense.n = pts.length; pts.dense = dense;
+        // (beyond the route grid nothing was looked at yet: what is drawn along the way there, now, a little at a time. The
+        // loaded rig was laid through the quarry's topsoil berms, which nobody had looked at, and held at them for good: BUG-362)
+        if (whole && typeof vsLookAt === 'function' && typeof vsReady === 'function' && vsReady() && typeof drvCell === 'function') {
+          const ver = vsMap.ver;
+          for (let n = 0; n < dense.length; n += 3) if (drvCell(dense[n].x, dense[n].z) < 0) { vsLookAt([dense[n]], LL_ROUND + cut + 1.5); yield; }
+          if (vsMap.ver !== ver) { cache.clear(); rounds.clear(); }
+        }
         const ok = !whole || (yield* articBodyClear(v, A, from, pts.dense, fits));
         if (!ok) { if (!first) first = { pts, note }; return false; }
         if (typeof maintNote === 'function') maintNote('artic-route', note);

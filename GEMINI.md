@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 02:02 UTC: frame time can be told apart now (scripts/perf-same.cjs, fix/solid-world2, spread 0.6 to 2.2 %). main against fix/solid-world2 4e05705: High town +7.2 %, Workshop +1.6 %, north +6.6 %; Low +2.8, +0.8, +7.7 %: OVER the 3 % limit, the update stays on hold. Most of it was in trial/sixtysixth already; js/solid.js is about a third; triangles a frame 19 to 42 % above main. Split: Solid world #3 js/solid.js and the processor side, Performance #9 the triangles. LA and farm half measured (fix/solid-la 16ea54ee): LA 172.6 -> 5.2 s, farm, yard, winter 139.8 -> 9.5 s in things, no walk that main finishes missing; not ready (merge of trial/sixtyeighth, gates, old saves), Solid LA and farm #3.
+
 - 2026-12-23 01:58 UTC: the weekly usage limit stopped all machines at about 01:40 UTC; it is lifted (a machine's own counter read 0 % at 01:56), Jeremiah: "Resume". All eleven told to carry on.
 
 - 2026-12-23 01:45 UTC: trial/sixtyeighth 0d5b6863, the coordinator's full gates: 3291 pass, 0 fail, 0 skipped; build:site 80.3 MB, build:web 61.3 MB; smoke 161 models, 0 page errors; old save ok; first 20 s in play on High: 0 frames of 100 ms or more (worst 95). Still off live: frame time of js/solid.js against main (Solid world #3), BUG-256, the vehicle fix.

@@ -15,7 +15,7 @@ Branch fix/factory-line10, Electronics floor #16 (after #15, fix-factory-line9.m
 - l24 with QUICK=1, the whole way in one go from the order (wallet $19,500 paid, papers opened, carrier) to placed and the kit home: runs to its end, 638 game s, 0 page errors, no page reload in it. QUICK measures nothing against what is drawn. Staged: he starts outside, the money is given, the two waits are cut short.
 - l25 with the measuring, from the oven on its skates downstairs: placed on floor 2; my limit of 420 game s ended it with only the jack still to go home. The limit has to be longer there.
 - l26 (from the platform) last ran before the hand-push bug was cured (his position became NaN); not run since. A real page reload (F5) was not done, only starts from such a save.
-@@TESTS@@
+- Affected tests against cddb0a03: were still running when this was written, see the last commit for the result.
 
 ## Open
 - Hands over 20 cm: jack picked up from and set on the floor (36 cm, 18 to 50 frames), the tug's turns (40 cm, 13 frames), pulling the pair (27 cm, 13 to 29 frames), one frame at 32 cm as he sets off with the jack.

@@ -193,9 +193,9 @@ def cure():
     with at(.075, .044, .1602): screen(.052, .022, .004, .006)
     cyl((-.08, .044, .158), (-.08, .044, .172), .013, 'plasticDark', seg=20, bev=.002, fine=False); box(-.05, .0, .042, .046, .1595, .1612, 'plasticDark', 0)
 
-# --- the bench: metres on the floor (3.0 x 0.8 units in the game: 1.875 x 0.5 m), its top at 0.6125 ----------------------------------------------
+# --- the bench: metres on the floor (2.75 x 0.8 units in the game: 1.72 x 0.5 m), its top at 0.6125 ----------------------------------------------
 def printbench():
-    W, D, T = .9375, .25, .6125
+    W, D, T = .859375, .25, .6125
     for i in range(5): box(-W + i*2*W/5 + (0 if i == 0 else 0), -W + (i+1)*2*W/5, T-.036, T, -D, D, 'bench', .0012)       # beech staves
     for sx in (-1, 1):
         for sz in (-1, 1):
@@ -206,19 +206,19 @@ def printbench():
         screws([(sx*(W-.035), y) for sx in (-1, 1) for y in (T-.055, .12)], sz*(D-.0145) if sz > 0 else -(D-.0145), .005)
     box(-(W-.04), W-.04, .134, .150, -(D-.03), D-.03, 'mdf', .002)
     # what lies on the shelf: resin, alcohol, reels in their boxes, gloves
-    for i, (m, c) in enumerate((('dark', 'black'), ('plasticGrey', 'black'), ('orange', 'black'))): lathe([(.036, 0), (.038, .004), (.038, .13), (.030, .148), (.014, .155), (.014, .165)], -.72+i*.09, .02, m, .149, 20); cyl((-.72+i*.09, .312, .02), (-.72+i*.09, .334, .02), .018, c, seg=14, fine=False); label('text', -.72+i*.09, .22, .0585, .045, .05)
+    for i, (m, c) in enumerate((('dark', 'black'), ('plasticGrey', 'black'), ('orange', 'black'))): lathe([(.036, 0), (.038, .004), (.038, .13), (.030, .148), (.014, .155), (.014, .165)], -.68+i*.09, .02, m, .149, 20); cyl((-.68+i*.09, .312, .02), (-.68+i*.09, .334, .02), .018, c, seg=14, fine=False); label('text', -.68+i*.09, .22, .0585, .045, .05)
     for i in range(3): box(.38+i*.078, .452+i*.078, .149, .355, -.13, .075, 'ply' if i % 2 else 'mdf', .003); label('text', .416+i*.078, .26, .0757, .05, .06)
     lathe([(.075, 0), (.08, .01), (.08, .2), (.03, .235), (.022, .24), (.022, .262)], -.34, -.03, 'white', .149, 24); cyl((-.34, .40, -.03), (-.34, .43, -.03), .026, 'red', seg=16, fine=False); label('text', -.34, .26, .0507, .09, .08)
     # the pegboard on its uprights, the power strip along its foot
     for sx in (-1, 1): box(sx*(W-.02)-.0125, sx*(W-.02)+.0125, T-.075, 1.175, -D, -D+.025, 'anthracite', .002); box(min(sx*(W-.05), sx*(W-.0)), max(sx*(W-.05), sx*W), T-.072, T-.04, -D+.002, -D+.04, 'anthracite', .001)
     box(-(W-.012), W-.012, T+.0125, 1.165, -D+.024, -D+.031, 'mdf', .001); box(-(W-.012), W-.012, 1.16, 1.177, -D+.001, -D+.032, 'anthracite', .002)
     Z = -D+.031
-    for i in range(23):
-        for j in range(3): cyl((-.88+i*.08, 1.135-j*.17, Z-.001), (-.88+i*.08, 1.135-j*.17, Z+.0006), .0032, 'black', seg=6, fine=True)
+    for i in range(21):
+        for j in range(3): cyl((-.80+i*.08, 1.135-j*.17, Z-.001), (-.80+i*.08, 1.135-j*.17, Z+.0006), .0032, 'black', seg=6, fine=True)
     box(-.36, .12, T+.002, T+.034, Z-.001, Z+.03, 'plasticGrey', .004)
     for i in range(6): cbox(-.31+i*.066, T+.019, Z+.0302, .034, .02, .002, 'black', .001, fine=False)
     cbox(.095, T+.019, Z+.031, .02, .014, .006, 'red', .002, fine=False)
-    tube([(-.355, T+.018, Z+.014), (-.42, T+.016, Z+.02), (-.86, T+.012, Z+.02), (-.905, T+.02, Z+.02), (-.905, T-.1, Z-.005), (-.90, .2, -.236), (-.89, .012, -.24)], .0045, 'cable', 8, .05, fine=False)
+    tube([(-.355, T+.018, Z+.014), (-.42, T+.016, Z+.02), (-.78, T+.012, Z+.02), (-.827, T+.02, Z+.02), (-.827, T-.1, Z-.005), (-.822, .2, -.236), (-.812, .012, -.24)], .0045, 'cable', 8, .05, fine=False)
     # on its hooks: screwdrivers, two scrapers, side cutters, a brush, a reel of tape, calipers
     def hook(x, y): cyl((x, y, Z-.002), (x, y, Z+.03), .0025, 'steel', seg=6, fine=False)
     for i, m in enumerate(('red', 'orange', 'blue')):
@@ -231,7 +231,7 @@ def printbench():
     hook(.02, 1.09); box(.006, .034, 1.0, 1.108, Z+.008, Z+.024, 'wood', .005); box(.0, .04, .965, 1.004, Z+.006, Z+.026, 'steel', .001); box(.002, .038, .925, .968, Z+.008, Z+.024, 'black', .001)
     hook(.17, 1.045); lathe_x(.17, 1.02, Z)
     hook(.31, 1.10); hook(.43, 1.10); box(.28, .50, 1.092, 1.108, Z+.010, Z+.014, 'steel', .0005, fine=False); prism([(.29, 1.108), (.302, 1.108), (.302, 1.06), (.29, 1.045)], Z+.010, Z+.014, 'steel', 'z', 0, fine=False); box(.305, .375, 1.085, 1.115, Z+.008, Z+.018, 'dark', .002); quad(.34, 1.10, Z+.0184, .035, .014, 'hmi')
-    label('glove', .62, 1.06, Z+.001, .10, .10); label('mask', .74, 1.06, Z+.001, .10, .10); label('hot', .86, 1.06, Z+.001, .10, .10)
+    label('glove', .56, 1.06, Z+.001, .10, .10); label('mask', .67, 1.06, Z+.001, .10, .10); label('hot', .78, 1.06, Z+.001, .10, .10)
 def lathe_x(x, y, z):
     cyl((x, y, z+.004), (x, y, z+.024), .045, 'yellow', seg=28); cyl((x, y, z+.003), (x, y, z+.0252), .03, 'mdf', seg=24)
 

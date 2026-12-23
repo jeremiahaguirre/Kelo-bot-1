@@ -1371,22 +1371,23 @@ const PRINT_FAILS = {
 
 // --- The printers ------------------------------------------------------------------------------------
 // Positions are local to the Workshop (x across, z toward the front doors), floor 1.
-const DESK = { x: 2.35, z: 3.95 }; // the desktop printer bench (FDM, SLA, DLP, MSLA, wash and cure)
+const DESK = { x: 2.225, z: 3.95, w: 2.75 }; // (its east end stops short of the lift's gate: folded, its leaves stood through the bench and the cure station)
+// the desktop printer bench (FDM, SLA, DLP, MSLA, wash and cure)
 // (he stands close to the bench's front edge, 0.26 units off it (closer stands inside the walk circles round
 // the bench, tests/workshop-access.test.js): the small Kelo's hands nearer the printers (at 0.85, 19-36 cm short live)
 const DESK_STAND = 0.66;
 
 function deskSpot(i) {
-      return { x: DESK.x - 1.25 + i * 0.5, z: DESK.z };
+      return { x: DESK.x - 1.125 + i * 0.46, z: DESK.z };
     }
 
 registerWorkshopMachine({
-  key: 'printbench', name: 'Desktop printer bench', kind: 'post', floor: 1, at: { x: DESK.x, z: DESK.z, ry: Math.PI }, size: { w: 3.0, h: 1.4, d: 0.8 }, color: 0x8a6a45, stand: { x: DESK.x, z: DESK.z - DESK_STAND },
-  // (bench space, ry PI: +z is its front, toward where he stands; the desk printers along it at x 1.25 .. -0.25, the
-  // wash and cure at -0.75 and -1.25.) The print scraper lies in front of the FDM printer, the flush cutters in the
+  key: 'printbench', name: 'Desktop printer bench', kind: 'post', floor: 1, at: { x: DESK.x, z: DESK.z, ry: Math.PI }, size: { w: DESK.w, h: 1.4, d: 0.8 }, color: 0x8a6a45, stand: { x: DESK.x, z: DESK.z - DESK_STAND },
+  // (bench space, ry PI: +z is its front, toward where he stands; the desk printers along it at x 1.125 .. -0.255, the
+  // wash and cure at -0.715 and -1.175.) The print scraper lies in front of the FDM printer, the flush cutters in the
   // middle, where he clips the supports off a resin print (Blender models, picked up and put back)
   model: () => {
-    const g = workBenchModel(3.0, 0.8);
+    const g = workBenchModel(DESK.w, 0.8);
     g.userData.machineKey = 'printbench';
     wshBenchTool(g, 'print-scraper', { tip: [0.95, 0.98 + 0.009, 0.3], dir: [1, 0, 0] });
     wshBenchTool(g, 'flush-cutter', { tip: [-0.12, 0.98 + 0.006, 0.3], dir: [1, 0, 0.2] });

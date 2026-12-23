@@ -9,7 +9,7 @@ const file = k => path.join(DIR, 'machines', k + '.glb');
 const ctx = machineContext(); ctx.console = console;
 loadScript(ctx, 'js/machinelooks.js');
 // (the Workshop's own floors: they stand where the drawn ones do, js/machinemodels.js; the model and its place on the bench or floor)
-const SHOP = { printbench: 'workBenchModel(3.0, 0.8)', fdm: 'fdmPrinterModel()', sla: 'slaPrinterModel()', dlp: 'dlpPrinterModel()', msla: 'msslaPrinterModel()', wash: 'washStationModel()', cure: 'cureStationModel()' };
+const SHOP = { printbench: 'workBenchModel(2.75, 0.8)', fdm: 'fdmPrinterModel()', sla: 'slaPrinterModel()', dlp: 'dlpPrinterModel()', msla: 'msslaPrinterModel()', wash: 'washStationModel()', cure: 'cureStationModel()' };
 const KEYS = JSON.parse(runInCtx(ctx, 'JSON.stringify([...ML_KEYS])')).filter(k => !SHOP[k]);
 
 describe('the big machines\' looks', () => {

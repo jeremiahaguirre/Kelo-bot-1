@@ -121,13 +121,14 @@ def mower():
         # telescoping handle: lower tube, clamp, upper tube
         kb.box('body', 0.03, 0.09, 0.07, s * 0.235, 0.25, 0.93, M['steel'])
         rod('body', (s * 0.235, 0.26, 0.92), (s * 0.235, 0.66, 0.44), 0.014, M['alu'])
-        rod('body', (s * 0.225, 0.58, 0.535), (s * 0.225, 0.965, 0.03), 0.011, M['black'])
+        rod('body', (s * 0.225, 0.58, 0.535), (s * 0.225, 0.978, 0.005), 0.011, M['black'])
         kb.box('body', 0.035, 0.05, 0.05, s * 0.232, 0.655, 0.44, M['green'])
     # the bar (0.98 m up), its two foam grips, the bail and the control pod
     kb.cyl('body', 0.013, 0.46, 0, 0.98, 0, M['black'], axis='x')
     for s in (-1, 1):
         kb.cyl('body', 0.018, 0.14, s * 0.15, 0.98, 0, M['rubber'], axis='x', verts=12)
     kb.cyl('bail', 0.006, 0.44, 0, 1.005, 0.045, M['steel'], axis='x')
+    for s in (-1, 1): rod('bail', (s * 0.217, 1.005, 0.045), (s * 0.222, 0.945, 0.045), 0.006, M['steel'], 8)
     kb.box('body', 0.12, 0.05, 0.08, 0, 0.965, 0.02, M['grey'])
     kb.FOOT_STEP = 0.1
     kb.finish(os.path.join(OUT, 'chore-mower.glb'), render=os.environ.get('KELO_RENDER') and os.environ['KELO_RENDER'] + '-mower.png',
@@ -164,16 +165,18 @@ def blower():
     # the chute on its ring, and its deflector
     kb.cyl('body', 0.085, 0.03, 0, 0.36, z1 - 0.20, M['grey'], verts=16)
     shell('chute', [ring(0.13, 0.12, 0.36, z1 - 0.20, 0.02), ring(0.12, 0.11, 0.56, z1 - 0.19, 0.02), ring(0.12, 0.09, 0.66, z1 - 0.15, 0.02)], M['black'])
-    kb.box('chute', 0.13, 0.012, 0.13, 0, 0.675, z1 - 0.11, M['green'], rx=0.35)
+    kb.box('chute', 0.13, 0.012, 0.13, 0, 0.666, z1 - 0.11, M['green'], rx=0.35)
     for s in (-1, 1):
         wheel('wheels_rear', s * 0.215, 0.62, 3.5 * IN, 0.045, M)
         rod('body', (s * 0.19, 0.24, 0.60), (s * 0.19, 0.55, 0.36), 0.014, M['alu'])
         rod('body', (s * 0.19, 0.55, 0.36), (s * 0.20, 0.86, 0.02), 0.012, M['black'])
         kb.box('body', 0.035, 0.05, 0.05, s * 0.19, 0.55, 0.36, M['green'])
+    kb.cyl('body', 0.013, 0.42, 0, 3.5 * IN, 0.62, M['steel'], axis='x')                     # the axle, under the motor's housing
     kb.cyl('body', 0.013, 0.42, 0, H - 0.018, 0, M['black'], axis='x')
     for s in (-1, 1):
         kb.cyl('body', 0.018, 0.14, s * 0.14, H - 0.018, 0, M['rubber'], axis='x', verts=12)
     kb.cyl('bail', 0.006, 0.40, 0, H - 0.012, 0.045, M['steel'], axis='x')
+    for s in (-1, 1): rod('bail', (s * 0.197, H - 0.012, 0.045), (s * 0.197, H - 0.075, 0.05), 0.006, M['steel'], 8)
     kb.box('body', 0.10, 0.05, 0.08, 0, H - 0.045, 0.02, M['grey'])
     kb.FOOT_STEP = 0.1
     kb.finish(os.path.join(OUT, 'chore-snowblower.glb'), render=os.environ.get('KELO_RENDER') and os.environ['KELO_RENDER'] + '-blower.png',

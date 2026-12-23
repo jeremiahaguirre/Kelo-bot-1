@@ -172,8 +172,8 @@ const KELO_CLIP_DEFS = {
     [0.7, kpm(KP.lie, { lArmZ: -2.7, rArmZ: 2.7, lArmX: 0, rArmX: 0, lElbowX: -0.1, rElbowX: -0.1, lGrip: 0, rGrip: 0, lFootX: 0.4, rFootX: 0.4, headX: -0.25, bodyX: -0.12, root: 1, tilt: 1 }), 's'],
     [1.1, kpm(KP.lie, { lArmZ: -2.8, rArmZ: 2.8, lArmX: 0, rArmX: 0, lFootX: 0.5, rFootX: 0.5, headX: -0.3, root: 1, tilt: 1 }), 'l'],
     [1.7, { lLegX: -0.85, rLegX: -0.85, lKneeX: 0.15, rKneeX: 0.15, lift: -0.53, bodyX: 0.1, headX: 0.15, lArmX: 0.3, rArmX: 0.3, root: 0.75, tilt: 0.5 }, 's'],
-    [2.3, { lLegX: -1.9, rLegX: -1.9, lKneeX: 0.45, rKneeX: 0.45, lift: -0.5, bodyX: -0.1, headX: 0.1, lArmX: 0.4, rArmX: 0.4, root: 0.3, tilt: 0.03, yaw: 0.45 }, 's'],
-    [2.75, { lLegX: -1.45, rLegX: -1.45, lKneeX: 1.3, rKneeX: 1.3, lift: -0.4, bodyX: 0.35, headX: 0.1, lArmX: -0.2, rArmX: -0.2, root: 0.2, tilt: 0, yaw: 0.6 }, 's'],
+    [2.3, { lLegX: -1.9, rLegX: -1.9, lKneeX: 0.45, rKneeX: 0.45, lift: -0.5, bodyX: -0.1, headX: 0.1, lArmX: 0.4, rArmX: 0.4, root: 0.3, tilt: 0.03, yaw: -0.3 }, 's'],
+    [2.75, { lLegX: -1.45, rLegX: -1.45, lKneeX: 1.3, rKneeX: 1.3, lift: -0.4, bodyX: 0.35, headX: 0.1, lArmX: -0.2, rArmX: -0.2, root: 0.2, tilt: 0, yaw: 0 }, 's'],
     [3.25, { bodyX: -0.05, headX: -0.1, root: 0, tilt: 0 }, 'o'],
     [3.55, { root: 0, tilt: 0 }, 's']] },
 
@@ -845,6 +845,11 @@ function keloClipStartPhase(cur, phase) {
       cur.t = 0;
       cur.sp = phase === 'loop' ? 0.9 + Math.random() * 0.22 : 1;
       if (clip.root) C.root.cap = true;
+      // Out of bed he faces the room: with the way he had come (toward the bed) he slid off backwards, his legs through the mattress
+      if (name === 'wakeBed' && C.last) {
+        const dx = state.botPos.x - C.last.x, dz = state.botPos.z - C.last.z;
+        if (Math.hypot(dx, dz) > 0.2) { state.botRotY = keloAnim.yaw = Math.atan2(dx, dz); keloAnim.yawVel = 0; keloAnim.turn = null; }
+      }
     }
 
 function keloClipStart(name) {

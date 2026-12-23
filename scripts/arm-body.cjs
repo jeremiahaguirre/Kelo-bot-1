@@ -1,0 +1,39 @@
+// How deep his forearms and hands go into his own body (chest, head, pack, the other arm) while they fold beside close things (BUG-280), on every skin:
+// the poses of a real walk on Workshop floor 1 (the checker's clock, 10 a second), put on each skin in turn (with its own KELO_FOLD_SKIN); folded and swinging apart.
+//   node scripts/arm-body.cjs <site> [skin,skin|all] [fold as JSON: other angles for KELO_FOLD] [cm=1]
+const path = require('path'), { chromium } = require('playwright'), { serve } = require('./perf-lib.cjs'), { CLOCK } = require('./solid-check.cjs'), PARTS = require('./solid-parts.cjs');
+const [SITE, SKINS = 'all', FOLD = '{}', CM = '1'] = process.argv.slice(2);
+(async () => {
+  const srv = await serve(path.resolve(SITE)), base = `http://127.0.0.1:${srv.address().port}`, browser = await chromium.launch(), page = await (await browser.newContext({ viewport: { width: 320, height: 180 }, serviceWorkers: 'block' })).newPage(), errors = [];
+  page.on('pageerror', e => errors.push(String(e.message || e)));
+  await page.route('**/*', r => (r.request().url().startsWith(base) ? r.continue() : r.fulfill({ status: 404, body: '' })));
+  await page.addInitScript(CLOCK, 7); await page.goto(base + '/index.html', { timeout: 120000, waitUntil: 'load' });
+  await page.evaluate('window.__play = ' + PARTS.shop1.play.toString() + '; 0');
+  const out = await page.evaluate(async ([skins, fold, cm, arg]) => {
+    const C = window.__clock; window.alert = () => {}; decideNextAction = async () => {}; getStuckInSnow = () => {}; shaderWarmFrame = () => {}; shaderWarmModel = async () => null; window.renderWorld = renderWorld = () => {};
+    const hold = () => { state.isPracticing = true; if (typeof _busyStuckSince !== 'undefined') _busyStuckSince = 0; }; await C.idle(); let R = null;
+    while (C.now < 60000) { hold(); await C.go(50); if (typeof renderer !== 'undefined' && renderer && renderer !== R) { R = renderer; R.render = () => { R.info.render.frame++; }; R.compile = () => new Set(); R.compileAsync = async () => {}; } }
+    Object.assign(KELO_FOLD, fold); const S = window.__solid = { step: '' }; window.__play({ wait: ms => new Promise(r => setTimeout(r, ms)), step: async (w, f) => f(), arg, S });
+    const joints = () => ({ lArm: keloLeftArm, rArm: keloRightArm, body: keloBody, head: keloHead, lElbow: keloLeftElbow, rElbow: keloRightElbow, lHand: keloLeftHand, rHand: keloRightHand }), poses = [];
+    for (let i = 0; i < 1100; i++) { hold(); await C.go(1000 / 30); if (i % 3 || !(indoorTrip.active && indoorTrip.path)) continue; const J = joints(), q = {}; for (const k in J) q[k] = J[k].quaternion.toArray(); poses.push({ q, l: keloAnim.lFold || 0, r: keloAnim.rFold || 0 }); }
+    // (at most 14 of each kind: folded, on the way, swinging)
+    const kind = P => { const w = Math.max(P.l, P.r); return w > 0.6 ? 0 : w < 0.05 ? 2 : 1; }, some = [0, 1, 2].flatMap(c => { const l = poses.map((P, k) => k).filter(k => kind(poses[k]) === c), e = Math.max(1, l.length / 14); return l.filter((k, i) => Math.floor(i / e) !== Math.floor((i - 1) / e)); });
+    normalizeKeloSkins(); const rows = [], v = new THREE.Vector3(), I = new THREE.Matrix4(), ids = skins === 'all' ? KELO_SKINS.map(s => s.id) : skins.split(','), T = new THREE.Triangle(), q = new THREE.Vector3(), ray = new THREE.Ray(), hit = new THREE.Vector3(), dirs = [new THREE.Vector3(0.93, 0.31, 0.21).normalize(), new THREE.Vector3(-0.21, 0.22, 0.95).normalize(), new THREE.Vector3(0.1, -0.35, -0.93).normalize()];
+    for (const id of ids) { if (!state.skins.owned.includes(id)) state.skins.owned.push(id); equipKeloSkin(id, { quiet: true }); for (let i = 0; i < 40; i++) { hold(); await C.go(1000 / 30); }
+      const J = joints(), under = (root, stop) => { const l = []; (function go(o) { if (stop.includes(o) || !o.visible) return; const m = Array.isArray(o.material) ? o.material[0] : o.material; if (o.isMesh && !o.isInstancedMesh && o.geometry.attributes.position && !(m && m.transparent && m.opacity < 0.9)) l.push(o); o.children.forEach(go); })(root); return l; };
+      const tri = (l, root) => { root.updateWorldMatrix(true, true); I.copy(root.matrixWorld).invert(); return l.map(o => { const M = I.clone().multiply(o.matrixWorld), g = o.geometry, p = g.attributes.position, ix = g.index, n = ix ? ix.count : p.count, a = new Float32Array(n * 3), b = new THREE.Box3(); for (let i = 0; i < n; i++) { v.fromBufferAttribute(p, ix ? ix.getX(i) : i).applyMatrix4(M); b.expandByPoint(v); v.toArray(a, i * 3); } return { a, b, n: o.name || o.parent.name || 'part' }; }); };
+      const pts = E => { const l = under(E, []), P = []; E.updateWorldMatrix(true, true); I.copy(E.matrixWorld).invert(); l.forEach(o => { const p = o.geometry.attributes.position, M = I.clone().multiply(o.matrixWorld); for (let i = 0; i < p.count; i += Math.max(1, Math.ceil(p.count / 60))) P.push(new THREE.Vector3().fromBufferAttribute(p, i).applyMatrix4(M)); }); return P; };
+      const arms = Object.values(J).filter(j => j !== J.body && j !== J.head).concat([keloLeftLeg, keloRightLeg]), body = tri(under(J.body, arms.concat(J.head)), J.body), head = tri(under(J.head, []), J.head), side = { l: { E: J.lElbow, o: J.rElbow }, r: { E: J.rElbow, o: J.lElbow } }; for (const k in side) { side[k].p = pts(side[k].E); side[k].t = tri(under(side[k].E, []), side[k].E); }
+      // (inside a part: two of three rays cross it an odd number of times; how deep: to its nearest triangle)
+      const inside = (m, w) => { if (!m.b.containsPoint(w)) return 0; let odd = 0; for (const d of dirs) { ray.set(w, d); let n = 0; for (let i = 0; i < m.a.length; i += 9) { T.a.fromArray(m.a, i); T.b.fromArray(m.a, i + 3); T.c.fromArray(m.a, i + 6); if (ray.intersectTriangle(T.a, T.b, T.c, false, hit)) n++; } odd += n % 2; } if (odd < 2) return 0; let best = 9; for (let i = 0; i < m.a.length; i += 9) { T.a.fromArray(m.a, i); T.b.fromArray(m.a, i + 3); T.c.fromArray(m.a, i + 6); T.closestPointToPoint(w, q); best = Math.min(best, q.distanceTo(w)); } return best * keloGroup.scale.x * 62.5; };
+      const res = { id, folded: {}, swinging: {} }, note = (P, w, what, d) => { const o = w > 0.6 ? res.folded : w < 0.05 ? res.swinging : (res.between = res.between || {}), e = o[what] || (o[what] = { cm: 0, n: 0 }); if (d > cm) e.n++; if (d > e.cm) { e.cm = +d.toFixed(1); e.at = P; } };
+      const M = new THREE.Matrix4(); some.forEach(k => { const P = poses[k]; for (const j in J) J[j].quaternion.fromArray(P.q[j]); for (const [n, d] of KELO_FOLD_SIDES) { const A = J[n + 'Arm'].rotation, w = P[n] * ((typeof KELO_FOLD_SKIN !== 'undefined' && KELO_FOLD_SKIN[id]) || 0); if (w) A.set(A.x + w * KELO_FOLD_BROAD.ArmX, A.y + d * w * KELO_FOLD_BROAD.ArmY, A.z + d * w * KELO_FOLD_BROAD.ArmZ); if (w) J[n + 'Elbow'].rotation.x += w * KELO_FOLD_BROAD.ElbowX; } keloGroup.updateMatrixWorld(true);
+        for (const s of ['l', 'r']) { const D = side[s]; for (const [what, parts, root] of [['body', body, J.body], ['head', head, J.head], ['other arm', side[s === 'l' ? 'r' : 'l'].t, D.o]]) { M.copy(root.matrixWorld).invert().multiply(D.E.matrixWorld); let d = 0; for (const p of D.p) { v.copy(p).applyMatrix4(M); const w = v.clone(); for (const m of parts) d = Math.max(d, inside(m, w)); } note(k, P[s], what, d); } } });
+      rows.push(res); }
+    return { poses: poses.length, folded: poses.filter(p => p.l > 0.6 || p.r > 0.6).length, rows };
+  }, [SKINS, JSON.parse(FOLD), +CM, PARTS.shop1.arg]);
+  console.log(`${out.poses} poses, ${out.folded} with an arm folded; page errors ${errors.length} ${errors[0] || ''}`);
+  const f = o => Object.entries(o || {}).map(([k, e]) => `${k} ${e.cm} (${e.n})`).join(', ');
+  out.rows.forEach(r => console.log(`${r.id.padEnd(16)} folded: ${f(r.folded)} | between: ${f(r.between)} | swinging: ${f(r.swinging)}`));
+  await browser.close(); srv.close();
+})().catch(e => { console.error(e); process.exit(1); });

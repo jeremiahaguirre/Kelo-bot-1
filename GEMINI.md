@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 07:27 UTC: full gates on trial/eightythird a590fdfd: 3543/3543 tests, both builds (81.2 and 61.5 MB), smoke 161 models, 0 page errors, an old save loads. Still to join before the update: the welding, the farm (field work), BUG-292, 293, 297.
+
 - 2026-12-23 07:25 UTC: Machine looks #4 done, #5 runs (fix/machine-looks a1763ec; READY stays 80c36e1): first the last glare on the VS-3, then a light check over every machine (scripts/light-check.cjs, "Check all machines"), then the routers.
 
 - 2026-12-23 07:22 UTC: Play check #1 done, #2 runs (fix/play-check): cures BUG-297 first (an empty vehicle keeps him busy for minutes, live too), then plays on: a whole day, boat, Post Office, LA on foot, north floors 1, 2, 4.

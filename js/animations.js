@@ -600,7 +600,8 @@ function finishKeloPose(t) {
           keloEmote = null;
         } else {
           const pose = KELO_EMOTES[em.name].pose(Math.min(e, em.dur), Math.max(0, r));
-          const upperOnly = walking || riding;
+          // (nor does it take his legs and hips while he sits, lies or is getting up: waking, his stretch lifted him off the mattress)
+          const upperOnly = walking || riding || (typeof keloClip !== 'undefined' && Boolean(keloClip.cur && keloClip.cur.A.hold));
           // (the arms that hold something stay with it: a wave took a hen up over his head)
           const busyArms = !holding ? null : Math.max(keloCarrySize(carriedObject).x, keloCarrySize(carriedObject).z) < 0.5 ? /^r(Arm|Elbow|Hand|Grip)/ : /^[lr](Arm|Elbow|Hand|Grip)/;
           for (const ch in pose) {

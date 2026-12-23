@@ -1062,7 +1062,7 @@ function waterjetBoothModel() {
       // switch in front that he starts the jet with, js/additive.js)
       const door = mmDoor(g, 0, 1.092, -0.31);
       mmRBox(door.doorLeaf, 0.82, 0.035, 0.62, 'lightGrey', 0, -0.017, 0.31, { r: 0.008 });
-      door.doorGrip = { x: 0, y: -0.449, z: 0.648, up: true, open: -0.8, back: 1.2 };
+      door.doorGrip = { x: 0, y: -0.449, z: 0.648, up: true, open: -0.76, back: 1.16 };
       const pedal = mmGroup(g, 0.17, 0.024, 0.36);
       mmBox(pedal, 0.12, 0.01, 0.1, 'yellow', 0, 0.018, 0.05);
       mmCable(g, [[0, 1.05, 0], [-0.15, 1.08, -0.1], [-0.3, 0.95, -0.2]], 0.012, 'cable');

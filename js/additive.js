@@ -516,12 +516,21 @@ async function amDoorAlong(ctx, u, from, to) {
       await ctx.wait(300);
       return true;
     }
+// A step back from a machine, his face to it (or up to there, when he comes from further off), and turned to it before he goes on
+async function amStepBack(ctx, def, x, z) {
+      const G = amGroup(ctx), trip = typeof indoorTrip !== 'undefined' && indoorTrip.active && G, c = trip ? ctx.world(def.at.x, def.at.z) : null, me = trip ? G.worldToLocal(keloGroup.getWorldPosition(new THREE.Vector3())) : null;
+      const near = trip && Math.hypot(me.x - x, me.z - z) < 0.6 && Math.hypot(x - def.at.x, z - def.at.z) > Math.hypot(me.x - def.at.x, me.z - def.at.z), look = () => Math.atan2(c.x - indoorTrip.pos.x, c.z - indoorTrip.pos.z), iv = near ? setInterval(() => { indoorTrip.back = true; }, 50) : 0;
+      try { if (near) { indoorTrip.faceFn = look; indoorTrip.back = true; } await ctx.walk(x, z); } finally { if (near) { clearInterval(iv); indoorTrip.faceFn = null; indoorTrip.back = false; } }
+      if (ctx.face) ctx.face(def.at.x, def.at.z);
+      for (let i = 0; trip && i < 90 && typeof keloNextFrame === 'function' && Math.cos(keloGroup.rotation.y - look()) < 0.999; i++) await keloNextFrame();
+    }
 async function amDoor(ctx, u, open) {
       if (!u || !u.doorTurn || amDoorIsOpen(u) === open) return;
       const g = u.doorGrip, G = amGroup(ctx), to = open ? (g.up ? g.open || AM_LID_OPEN : AM_DOOR_OPEN) : 0, from = u.doorTurn.userData.at || 0;
       if (!g.up && await amDoorAlong(ctx, u, from, to)) return;
-      const off = g.up && g.back && ctx.def && ctx.walk ? ctx.def : null;   // (a hood that swings out in front of him: a step back from it while it moves, his head was in its pane)
-      if (off) { const a = off.at.ry || 0; await ctx.walk(off.at.x + Math.sin(a) * g.back, off.at.z + Math.cos(a) * g.back); if (ctx.face) ctx.face(off.at.x, off.at.z); }
+      const off = g.up && g.back && ctx.def && ctx.walk ? ctx.def : null;   // (a hood that swings out in front of him: he steps back as it comes up, and in again as it goes down; his head was in its pane)
+      const away = off && { x: off.at.x + Math.sin(off.at.ry || 0) * g.back, z: off.at.z + Math.cos(off.at.ry || 0) * g.back }, home = off && machineStand(off);
+      if (off) await amStepBack(ctx, off, (open ? home : away).x, (open ? home : away).z);
       else if (g.up && ctx.def) await wshStepIn(ctx, ctx.def.key);   // (a deep lid: from the usual spot its handle left his hand after 3 degrees)
       const P = new THREE.Vector3(), grip = () => u.doorLeaf.localToWorld(P.set(g.x, g.y, g.z));
       if (G && ctx.walk && typeof keloGroup !== 'undefined' && keloGroup && !g.up) {
@@ -567,8 +576,13 @@ async function amDoor(ctx, u, open) {
       try {
         await ctx.wait(550);
         moving = true;
-        await ctx.animate(g.up ? 900 : 1500, e => amDoorSet(u, from + (to - from) * e * e * (3 - 2 * e)));
+        let step = null;
+        const go = () => { if (off && !step) step = amStepBack(ctx, off, (open ? away : home).x, (open ? away : home).z); };
+        if (!open) go();
+        await ctx.animate(off ? 1600 : g.up ? 900 : 1500, e => { const k = e * e * (3 - 2 * e); amDoorSet(u, from + (to - from) * k); if (k > 0.26) go(); });   // (its foot has come up toward his arm before he gives way)
+        go();
         amDoorSet(u, to);
+        if (step) await step;
       } finally { free(); }
       await ctx.wait(300);
       if (obj) delete obj.userData.armHold;

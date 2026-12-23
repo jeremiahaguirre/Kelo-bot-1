@@ -1,13 +1,13 @@
 // Live check, a machine job gone on with after the page is loaded again, from every stop before (and after) its long step (BUG-249, js/machines.js wsGoOn).
 // One run of the job is saved a moment into each of its stops; every save is then loaded in a page of its own and he does the rest: booked once in
 // all, each supply used once in all, no page error (hands: what he carries at the end, a finished piece on its way home), how far he was moved in a frame.
-//   node scripts/live-job-reload.cjs <machine key> [site]     MAKE='a side table' CUT=1.2 (s into the stop) ONLY=2,3 TOGETHER=2 MAX_S=500
+//   node scripts/live-job-reload.cjs <machine key> [site]     MAKE='a side table' CUT=1.2 (s into the stop) ONLY=2,3 TOGETHER=2 MAX_S=500 NEW=<site>: the saves are loaded on this other build
 // Setup (said in every report): free will paused, supplies said to be had and in the Workshop, the long steps / 100, the woodshop's filling work / 60, nothing drawn, its own clock.
 const { chromium } = require('playwright'), path = require('path'), { serve } = require('./perf-lib.cjs'), liveClock = require('./live-clock.cjs');
 const E = process.env, KEY = process.argv[2] || 'woodshop', MAX = +(E.MAX_S || 500) * 1000, t0 = Date.now(), sec = () => Math.round((Date.now() - t0) / 1000), late = () => Date.now() - t0 > MAX;
 (async () => {
-  const srv = await serve(path.resolve(process.argv[3] || path.join(__dirname, '..', '_site'))), b = await chromium.launch(); let bad = 0;
-  const open = async (store, errs, warns) => {
+  const srv1 = await serve(path.resolve(process.argv[3] || path.join(__dirname, '..', '_site'))), srv2 = E.NEW ? await serve(path.resolve(E.NEW)) : srv1, b = await chromium.launch(); let bad = 0;
+  const open = async (store, errs, warns) => { const srv = store ? srv2 : srv1;
     const p = await (await b.newContext({ viewport: { width: 480, height: 320 } })).newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'warning' && !/WebGL|GPU|THREE/.test(m.text())) warns.push(m.text().slice(0, 140)); });
     await p.addInitScript(liveClock);
     await p.addInitScript(st => { if (st && !localStorage.getItem('__in')) { for (const k in st) localStorage.setItem(k, st[k]); localStorage.setItem('__in', '1'); }
@@ -31,6 +31,8 @@ const E = process.env, KEY = process.argv[2] || 'woodshop', MAX = +(E.MAX_S || 5
       setTimeout(() => { if (__run !== 1 || w.cycles.some(c => c.alone)) return; savePersistentBrainStateNow(); __saves.push({ i, use: { ...__use }, step: state.moodTitle, by: w.going ? 'job' : 'long step', store: { ...localStorage } }); }, cut * 1000); }, 50);
     setTimeout(() => { __warp = true; }, 500); runMachineJob(key, make ? { make } : {}).then(r => { __run = JSON.stringify(r) || 'end'; }, e => { __run = 'error ' + e.message; }); }, [KEY, E.MAKE || '', +(E.CUT || 1.2)]);
   let run = 1; while (run === 1 && !late()) { await a.waitForTimeout(250); run = await a.evaluate(() => __run); }
+  // (left running by itself: a save while it waits for him)
+  await a.evaluate(() => { const w = workshopState(), c = w.cycles.find(q => q.alone); if (c) { savePersistentBrainStateNow(); __saves.push({ i: 'waiting', use: { ...__use }, step: state.moodTitle, by: 'alone', store: { ...localStorage } }); } });
   const saves = await a.evaluate(() => __saves), whole = await a.evaluate(() => ({ ...__use }));
   console.log(`${KEY}: first run ${run === 1 ? 'still at ' + await a.evaluate(() => state.moodTitle) : run} at ${sec()} s, ${saves.length} saves: ${saves.map(s => s.i + ' ' + s.step + ' (' + s.by + ')').join(' | ')}; used ${JSON.stringify(whole)}; page errors ${errs.length} ${errs[0] || ''}; jumps ${JSON.stringify(await a.evaluate(() => __jump.slice(1, 5)))}`);
   await a.close(); if (run === 1 || !saves.length) bad++;
@@ -46,5 +48,5 @@ const E = process.env, KEY = process.argv[2] || 'woodshop', MAX = +(E.MAX_S || 5
     console.log(`${ok ? 'OK ' : 'BAD'} stop ${s.i} ${s.step} | ${Math.round((Date.now() - ts) / 1000)}s | booked ${r.log - log0} ${r.ok} | used ${JSON.stringify(r.use)}${twice.length ? ' TWICE ' + twice : ''} | hands ${r.carry ? 'FULL' : 'empty'} | jumps ${JSON.stringify(r.jump)} | page errors ${errs.length} ${errs[0] || ''} | warnings ${warns.slice(0, 3).join(' || ')}\n   ${steps.join(' > ')}`); await p.close();
   };
   await Promise.all(Array.from({ length: Math.min(+(E.TOGETHER || 2), todo.length) }, async () => { while (todo.length && !late()) await one(todo.shift()); }));
-  await b.close(); srv.close(); console.log(`${KEY} ${bad ? 'FAILED ' + bad : 'all fine'}${todo.length ? ', not run: ' + todo.map(s => s.i) : ''}, ${sec()} s`); process.exit(bad || todo.length ? 1 : 0);
+  await b.close(); srv1.close(); srv2.close(); console.log(`${KEY} ${bad ? 'FAILED ' + bad : 'all fine'}${todo.length ? ', not run: ' + todo.map(s => s.i) : ''}, ${sec()} s`); process.exit(bad || todo.length ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

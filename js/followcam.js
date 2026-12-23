@@ -816,6 +816,9 @@ function fcamFadeable(o) {
 }
 function fcamFadeCopy(m) {
   const c = m.clone();
+  // (three's clone leaves the defines behind: without them a loaded model's colours turned darker as it faded, and the table under his welding arc
+  // lost what keeps that light soft and flared up white, js/weldlook.js KELO_ARC)
+  if (m.defines) c.defines = { ...m.defines };
   c.onBeforeCompile = m.onBeforeCompile;
   if (Object.prototype.hasOwnProperty.call(m, 'customProgramCacheKey')) c.customProgramCacheKey = m.customProgramCacheKey;
   c.transparent = true; Object.assign(c.userData, m.userData, { fcamFade: true });

@@ -12,7 +12,7 @@ const [SITE, PORT, LEVEL = 'high'] = process.argv.slice(2);
     decideNextAction = async () => {};
     window.__rw = renderWorld; renderWorld = () => { if (window.__cam) exploreCameraUpdate(); };   // (between frames too: the ground near it is built by its place)
     window.__cam = null; const was = exploreCameraUpdate;
-    exploreCameraUpdate = function (...a) { if (!window.__cam) return was.apply(this, a); camera.position.set(...__cam.p); camera.lookAt(...__cam.l); camera.updateMatrixWorld(true); return true; };
+    exploreCameraUpdate = function (...a) { if (!window.__cam) return was.apply(this, a); camera.position.set(...__cam.p); controls.target.set(...__cam.l); camera.lookAt(...__cam.l); camera.updateMatrixWorld(true); return true; };
     const wn = worldNow; window.__when = {};
     worldNow = function () { const r = wn.apply(this, arguments), w = __when; return w.hour === undefined ? r : { ...r, hour: w.hour, season: w.season, dayOfYear: w.season === 'Winter' ? 20 : 200, isNight: w.hour < 6 || w.hour > 20 }; };
     window.g = (x, z) => getIslandGroundHeight(x, z);

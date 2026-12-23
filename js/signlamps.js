@@ -159,7 +159,7 @@ function signLampShown(S) {
     }
 function signLampsFrame() {
       const T = signLamps; if (typeof scene === 'undefined' || !scene || typeof camera === 'undefined' || !camera) return;
-      if (!(T.tick = ((T.tick || 0) + 1) % 30)) signLampsFind();
+      const now = performance.now(); if (now - (T.looked || 0) > 700) { T.looked = now; signLampsFind(); }
       if (!T.list.length) return;
       const away = typeof laIsAway === 'function' && laIsAway(), dark = typeof skyDarkness === 'function' ? skyDarkness() : 0, glow = away ? 0 : Math.max(0, Math.min(1, (dark - 0.15) / 0.55));
       T.glow.value = glow; if (T.lens) T.lens.emissiveIntensity = glow * 1.5;

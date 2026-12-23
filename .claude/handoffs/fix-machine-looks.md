@@ -12,12 +12,16 @@ Jeremiah 2026-12-23: "I want the same attention to detail you are giving the ski
 
 ## Done
 - EOS M 290, Formiga P 110, Q10plus, Jet Fusion 5200 with its build unit, processing station; planer and mitre saw (BUG-254), jointer fence, table saw switch.
-- Sheet for Jeremiah: .claude/handoffs/fix-machine-looks/sheet-1-before-after.jpg (his word is not in).
+- Sheet for Jeremiah: .claude/handoffs/fix-machine-looks/sheet-1-before-after.jpg (Jeremiah through the coordinator, 2026-12-23, asked if this is the level for all other machines: "Yes". The look, not the merge.)
 
 ## Next
 1. The rest of the north printers: InnoventX, J850, depowder, bead blast, furnace, wire EDM; then the order in the coordinator's brief (mills, routers, desktop printers, DED, LOM, waterjet, bandsaw, laser (not floor 2's), dust collector, glass studio, wood, hall).
 2. STILL in tests/machine-looks.test.js: 19 files with loose parts. The code-drawn machines are not in that test yet.
 3. PolyJet, wire EDM and the others work in other parts' names: read marks.json first.
+
+## Speed
+- North floor 2 seen from inside, on High, after 40 s of drawing (js/picturebatch.js and shadowbatch.js settled): 1002 calls, base 1004; all 201 overlay meshes are in the batches. Before they settle the count is higher (1201 falling to 1002): measure with WARM.
+- Low 230 ms (base 247), High 1068 ms (base 1109), one view, software GL. Balanced and other seats not measured.
 
 ## Not verified
 - In the running game: a whole job at each of the five (hands, door, build unit to the station), the follow camera at his height, pop-check, load freeze, old save, phone. Full gates not run.

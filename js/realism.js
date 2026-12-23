@@ -1626,7 +1626,10 @@ function updateGrassTufts() {
     const reedSpots = [];
     for (let x = -26; x <= 26; x += 0.85) {
       if (x > -3.5 && x < 7.5) continue;
-      if (Math.sin(x * 1.9) > -0.15) reedSpots.push([x + Math.sin(x * 3.7) * 0.25, 7.6 + Math.cos(x * 2.3) * 0.45, 0.75 + (Math.sin(x * 4.1) * 0.5 + 0.5) * 0.6]);
+      // (where the lake begins now, js/sitedata.js siteShoreZ, and none on the shore's gravel: they stood on it along the old line)
+      const rx = x + Math.sin(x * 3.7) * 0.25, rz = siteShoreZ(rx) + 0.1 + Math.cos(x * 2.3) * 0.45;
+      if (shoreGroundEdge(rx, rz) < 0.8 || Math.abs(rx - 24) < 3.6) continue;
+      if (Math.sin(x * 1.9) > -0.15) reedSpots.push([rx, rz, 0.75 + (Math.sin(x * 4.1) * 0.5 + 0.5) * 0.6]);
     }
     reedMesh = new THREE.InstancedMesh(reedGeo, reedMat, reedSpots.length);
     const rm4 = new THREE.Matrix4(), rq = new THREE.Quaternion(), rs = new THREE.Vector3(), rp = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);

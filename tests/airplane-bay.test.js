@@ -27,6 +27,10 @@ describe('the airplane out of bay 1', () => {
   it('what stands loose there is in his way from outside too', () => {
     assert.match(run('buildWorkshopHangar3D.toString()'), /addObstacle\(wsHangarThings\(\)\.map/);
   });
+  it('the lakeside reeds stand where the lake begins now, none on the gravel', () => {
+    const src = require('fs').readFileSync(require('path').join(__dirname, '../js/realism.js'), 'utf8');
+    assert.match(src, /rz = siteShoreZ\(rx\) \+ 0\.1[\s\S]{0,60}shoreGroundEdge\(rx, rz\) < 0\.8/);
+  });
   it('no wild flowers on the hangar\'s concrete, and none of them solid', () => {
     const fs = require('fs'), path = require('path'), src = f => fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8');
     assert.notEqual(run('workshopSlabTopAt(24.7, -7.2)'), null);

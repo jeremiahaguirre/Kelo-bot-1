@@ -58,3 +58,13 @@ it('an implement stays where he sets it down, is fetched from there, and is draw
   assert.equal(r.goal, 0); [1.5, -2, 0.2].forEach((q, i) => assert.ok(Math.abs(r.off[i] - q) < 0.002, JSON.stringify(r)));
   assert.ok(r.turn < 1e-6); assert.ok(Math.abs(r.join[0] - 1.5) < 0.002 && Math.abs(r.join[1] + 2) < 0.002); assert.equal(r.left, false); assert.equal(r.clean, true);
 });
+// (the drill lay across the only way out of the apron, and the big tractor did not get out with the disc or the plough, BUG-308)
+it('where the tools lie leaves the way out between the farmhouse and the fuel tank free, as wide as the disc', async () => {
+  const r = await J(`${FARM} const at = k => { const p = farmImplParkSpot(k), l = farmLocalOf(p.x, p.z); return [l.xm, l.dm]; };
+    return { drill: at('drill'), sprayer: at('sprayer'), out: FARM_RUN_OUT, faces: ['drill', 'disc', 'plough', 'sprayer'].map(k => Math.sin(farmImplFacing(k))) };`);
+  // (as drawn, metres round the spot: drill 4.3 either side, its tail 6.3 north; the sprayer reaches 0.5 before its spot and 15.5 behind it)
+  const mid = r.out.disc[0][0], half = 3.8;
+  assert.ok(r.drill[0] - 4.3 > mid + half + 0.5, JSON.stringify(r)); assert.ok(r.drill[1] + 6.3 < 30.5, 'clear of the fuel tank');
+  assert.ok(r.sprayer[0] + 0.5 < 30 && r.sprayer[1] + 1.6 < 8.7, 'south of the lane'); assert.ok(r.sprayer[1] - 1.6 > 4.3, 'clear of the ditch');
+  assert.deepEqual(r.out.plough, r.out.disc); assert.ok(Math.abs(r.faces[0]) < 1e-9); assert.deepEqual(r.faces.slice(1), [1, 1, 1]);
+});

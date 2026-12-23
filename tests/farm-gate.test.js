@@ -160,6 +160,39 @@ describe('the card after a short act on the way', () => {
   });
 });
 
+describe('Up to an implement from a spot beside it', () => {
+  it('held a metre short of that spot (the hay shed is in the way) he backs on from where he stands: he never mowed, 2026-12-23', { timeout: 60000 }, async () => {
+    const ctx = setup(0);
+    const r = JSON.parse(await runInCtx(ctx, `(async () => {
+      clearInterval(__timer);   // (held: nothing moves him on)
+      const v = { id: 'tr1', name: 'Row-crop tractor', x: 0, z: 0, rotY: 0, fuel: 90 }, tries = []; state.vehicles.push(v); state.riding = v.id;
+      farmBoard = async () => true; drvRiding = () => ({ turnR: 4, len: 4, half: 1 }); farmPathClear = () => true; vsPoseHits = undefined;
+      const short = farmCouplingPoint('mower');
+      farmDrive = async (q, t, k, ms, near) => { const there = Math.hypot(t.x - short.x, t.z - short.z) < 0.1; state.botPos = { x: t.x + (there ? 3 : 1), z: t.z }; if (there) return true; const ok = await farmGo(t, 700, near); tries.push(ok); return ok; };
+      let back = null; farmRoundPath = () => (tries.length ? [{ ...state.botPos }] : false); farmFollow = async (q, p, path) => { back = path; state.botPos = { x: p.x, z: p.z }; return true; };
+      const ok = await farmAtCoupling(v, 'mower');
+      return JSON.stringify({ ok, tries, back: Boolean(back) });
+    })()`));
+    stop(ctx);
+    assert.deepEqual(r, { ok: true, tries: [true], back: true });
+  });
+});
+
+describe('Putting a farm machine away', () => {
+  it('held by the implement he has just set down he tries for the bay again, and gives up after three times (BUG-439)', async () => {
+    const ctx = setup(0);
+    const r = JSON.parse(await runInCtx(ctx, `(async () => {
+      const v = { id: 'tr1', name: 'Row-crop tractor', kind: 'farmtractor', x: 0, z: 0, rotY: 0, fuel: 90 }, out = []; state.vehicles.push(v); let n = 0, held = 1;
+      parkingSlotsFor = () => [[10, 20]]; farmUnboard = async () => { state.riding = null; }; farmDrive = async () => ++n > held;
+      for (held of [0, 1, 9]) { n = 0; state.riding = v.id; out.push([await farmPark(v), n, state.riding]); }
+      n = 0; held = 9; state.riding = v.id; farmDrive = async () => { n++; state.riding = null; return false; }; out.push([await farmPark(v), n]);   // (out of the seat: not in again)
+      return JSON.stringify(out);
+    })()`));
+    stop(ctx);
+    assert.deepEqual(r, [[true, 1, null], [true, 2, null], [false, 3, null], [false, 1]]);
+  });
+});
+
 for (const site of [0, 1]) {
   describe(`farm gate and the livestock hauler (${site ? 'west' : 'east'} site)`, () => {
     it('the rig stops short of the shut gate; Kelo opens it, it goes through, he shuts it behind it, in and out', { timeout: 240000 }, async () => {

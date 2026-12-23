@@ -636,6 +636,13 @@ function farmPostOfficeSpot() {
       const B = typeof TOWN_BUILDINGS !== 'undefined' && TOWN_BUILDINGS.post_office;
       return B ? { x: B.x, z: B.z + B.d / 2 + 1.5 } : { x: 11, z: 6 };
     }
+// He brings them out on foot, with the hand truck. By the farm truck he never got there: it finds no way to the Post Office's door
+// (BUG-440), and he began the same drive again every few seconds for as long as the goods waited (BUG-442)
+const FARM_HAUL_BY_TRUCK = false;
+// A trip that came to nothing is tried again half an hour of his day later, not at once
+let farmHaulAgainAt = 0;
+function farmHaulLater(label) { farmHaulAgainAt = Date.now() + jobMinutesMs(30); return { type: 'time', label, until: farmHaulAgainAt }; }
+function farmHaulWaits() { return farmToHaulKeys().length > 0 && Date.now() >= farmHaulAgainAt; }
 async function farmHaulSupplies() {
       // Deliver only the quantities assigned to this trip. Parcels received
       // while he travels or unloads stay at the Post Office for the next run.
@@ -644,24 +651,24 @@ async function farmHaulSupplies() {
       if (!keys.length) return true;
       const truck = farmMachineOf('truck'), po = farmPostOfficeSpot(), shed = farmBuildingRect('shed');
       const what = keys.map(k => `${farmFmt(k, cargo[k])} of ${FARM_SUPPLIES[k].label}`);
-      if (truck && !farmVehicleBlock(truck)) {
-        if (!(await farmBoard(truck))) return { type: 'time', label: 'getting to the farm truck' };
-        if (!(await farmDrive(truck, po))) { await farmUnboard(truck); return { type: 'time', label: 'getting to the Post Office' }; }
+      if (FARM_HAUL_BY_TRUCK && truck && !farmVehicleBlock(truck)) {
+        if (!(await farmBoard(truck))) return farmHaulLater('getting to the farm truck');
+        if (!(await farmDrive(truck, po))) { await farmUnboard(truck); return farmHaulLater('getting to the Post Office'); }
         farmSay('Loading farm supplies', '🚚', `At the Post Office: ${what.slice(0, 4).join(', ')}${what.length > 4 ? ` and ${what.length - 4} more` : ''} into the truck.`);
         await farmPause(jobMinutesMs(2 + keys.length));
         farmSay('Driving the supplies to the farm', '🚚');
         const back = await farmDrive(truck, { x: shed.x, z: shed.z + shed.hd + 3 * FARM_U });
         await farmUnboard(truck);
         // (still in the truck, wherever it got to: on the books once it is at the shed)
-        if (!back) return { type: 'time', label: 'getting the supplies out to the farm' };
+        if (!back) return farmHaulLater('getting the supplies out to the farm');
       } else {
-        if (!(await farmGo(po, 600000))) return { type: 'time', label: 'getting to the Post Office' };
+        if (!(await farmGo(po, 600000))) return farmHaulLater('getting to the Post Office');
         farmSay('Carrying farm supplies', '📦', `From the Post Office: ${what.slice(0, 4).join(', ')}${what.length > 4 ? ` and ${what.length - 4} more` : ''}, out to the farm on the hand truck.`);
         if (typeof holdJobTool === 'function') await holdJobTool(/box|crate|bag/i, 'normal', { here: true });
         await farmPause(jobMinutesMs(1 + keys.length / 2));
         const ok = await farmGo({ x: shed.x, z: shed.z + shed.hd + 2 * FARM_U }, 600000);
         if (typeof setCarriedObject === 'function') setCarriedObject(null);
-        if (!ok) return { type: 'time', label: 'getting the supplies out to the farm' };
+        if (!ok) return farmHaulLater('getting the supplies out to the farm');
       }
       farmSay('Unloading at the shed', '📦', `${what.slice(0, 3).join(', ')}${what.length > 3 ? '…' : ''} into the machine shed.`);
       await farmPause(jobMinutesMs(1 + keys.length));
@@ -677,10 +684,10 @@ async function farmHaulSupplies() {
     }
 // Stage 1 has no chore list of its own for this: when he is free, he goes and gets them
 function farmHaulSuppliesTick() {
-      if (!farmToHaulKeys().length || farmBusy || typeof keloIsFree !== 'function' || !keloIsFree()) return;
+      if (!farmHaulWaits() || farmBusy || typeof keloIsFree !== 'function' || !keloIsFree()) return;
       if (typeof farm2Started === 'function' && farm2Started()) return;   // (the mixed farm's chore list does it)
       farmBusy = 'supplies'; state.isPracticing = true;
-      farmHaulSupplies().catch(e => console.warn('farm supplies', e)).finally(async () => { farmBusy = null; state.isPracticing = false; if (state.riding) await farmUnboard(state.vehicles.find(x => x.id === state.riding)); });
+      farmHaulSupplies().catch(e => { farmHaulLater(''); console.warn('farm supplies', e); }).finally(async () => { farmBusy = null; state.isPracticing = false; if (state.riding) await farmUnboard(state.vehicles.find(x => x.id === state.riding)); });
     }
 
 // --- The dead: collected by the deadstock truck while that part of the farm is out of view -------------------------

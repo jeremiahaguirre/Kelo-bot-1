@@ -236,6 +236,19 @@ async function farmHaulDrive(P, rev, mps, s0 = 0, stopAt = null) {
       farmHaulV.run = null;
       return true;
     }
+// Where he stands while the rig comes through the gate at sG along P: at the latch, or as little further in or along the fence as it takes
+// for the whole rig to pass clear of him. Null: nowhere (he stays where he is)
+function farmHaulAside(P, sG) {
+      const L = farmHaulLen(P), poses = [], u = FARM_U, at = farmGateLatch('in'), far = 1.3 * u + 1.2;
+      for (let s = Math.max(0, sG - 25); s <= Math.min(L, sG + 45); s++) { const T = farmHaulPose(P, s, false); poses.push([T.f, T.h, T.r].map(q => ({ x: q.x, z: q.z }))); }
+      const off = (p, a, b) => { const x = b.x - a.x, z = b.z - a.z, k = Math.max(0, Math.min(1, ((p.x - a.x) * x + (p.z - a.z) * z) / (x * x + z * z || 1))); return Math.hypot(p.x - a.x - x * k, p.z - a.z - z * k); };
+      const clear = p => poses.every(([f, h, r]) => off(p, f, h) >= far && off(p, h, r) >= far);
+      if (clear(at)) return at;
+      const along = -(FARM_GATE_HALF_W / u - 0.3);
+      // (first further in along the lane: at the west farm the next fence runs 1.3 beside the latch, and one spot further along he stood across it)
+      for (let k = 0; k <= 12; k++) for (const a of k ? [1.8, 3, 4.5] : [3, 4.5, 6, 8, 10]) { const p = farmGateSpot(a, along - k); if (clear(p) && !(typeof pointBlocked === 'function' && pointBlocked(p.x, p.z, p)) && Math.abs(farmHaulGroundY(p.x, p.z) - farmHaulGroundY(at.x, at.z)) < 0.8 * u) return p; }
+      return null;
+    }
 // Kelo is there to receive it: he walks to the gate, opens it for the rig, and once the trailer is through
 // shuts it again (unless someone else is still going through). sNow: how far along P the truck is now.
 async function farmGateHaul(P, sNow, done) {
@@ -246,6 +259,8 @@ async function farmGateHaul(P, sNow, done) {
       try {
         if (!(await farmGo(farmGateLatch('in'), 240000))) return false;
         if (!farmGateOpen()) { const back = farmSay('Opening the gate for the hauler', '🚪', 'Chain off, swing it in, and wave him through.'); await farmGateSwing(true); back(); }
+        // (out of its way while it comes through: at the latch he stood in it at the west farm, it waited for him and left with the cattle aboard)
+        const aside = farmHaulAside(P, sG); if (aside) await farmGo(aside, 60000);
         // (until the trailer's rear is through and clear of the leaf, which swings in after it, or the drive is over)
         while (!done() && sNow() - rig < sG + FARM_GATE_LEAF_LEN + 1.5) await farmPause(400);
       } finally { R.holders.delete('hauler'); }

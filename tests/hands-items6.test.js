@@ -20,3 +20,7 @@ it('no vehicle is built as a row of separate things', () => {
     'A crawler bulldozer with a six-way blade', 'A motor grader with a 14 ft moldboard', 'A single-drum vibratory soil compactor', 'A snowmobile trailer with a tilt deck']).filter(n => splitItemList(n.toLowerCase())))`));
   assert.deepEqual(bad, []);
 });
+it('celebrating, his arms stay up as the turn starts over', () => {
+  const m = JSON.parse(run(`JSON.stringify((() => { let d = 0, was = null; for (let t = 0.6; t < 1.2; t += 1 / 60) { const p = keloActPose('celebrate', t, 9), q = [p.lArmZ, p.rArmZ, p.lArmX, p.lElbowX]; if (was) q.forEach((v, i) => { d = Math.max(d, Math.abs(v - was[i])); }); was = q; } return d; })())`));
+  assert.ok(m < 0.5, m.toFixed(2) + ' rad in a frame');
+});

@@ -37,7 +37,17 @@
       if (was && was.z) most('nozzle a frame', cm(z.distanceTo(was.z)), H.nozzle.parent === scene ? 'at the filler' : H.nozzle.parent === keloGroup ? 'carried' : 'at the pump');
       const p = H.pts; if (p) { const a = H.home.localToWorld(p[p.length - 1].clone()); S.gap('hose end to the nozzle', cm(a.distanceTo(z))); let l = 0; for (let i = 1; i < p.length; i++) l += p[i].distanceTo(p[i - 1]); const r = S.row('hose length'); r.max = Math.max(r.max || 0, cm(l)); }
     }
+    // what he carries, as it moves (it lies still until his hand is there): the nearer palm to its surface (its triangles in its own frame, taken once; a big one's every few)
+    const Y = typeof carriedObject !== 'undefined' && carriedObject; now.y = Y && Y.parent ? W(Y) : null; if (now.y && was && was.y && was.Y === Y && cm(now.y.distanceTo(was.y)) > 0.4) S.gap('carried ' + String(Y.userData.itemName || Y.name || state.moodTitle).slice(0, 40), cm(Math.min(...['l', 'r'].map(h => S.near(Y, now[h]))))); now.Y = Y;
     if (S.more) S.more(now, was, cm); was = now;
+  };
+  const kept = new WeakMap(), T = new THREE.Triangle(), Q = new THREE.Vector3();
+  S.near = (Y, p) => {
+    Y.updateMatrixWorld(true); let L = kept.get(Y); if (!L || L.at < frames - 90) {   // (its real model may arrive later)
+      const inv = Y.matrixWorld.clone().invert(), M = new THREE.Matrix4(); L = { at: frames, t: [] };
+      Y.traverse(o => { const g = o.isMesh && o.visible && !o.userData.isLabel && o.geometry, a = g && g.attributes.position; if (!a) return; M.multiplyMatrices(inv, o.matrixWorld); const n = g.index ? g.index.count : a.count, st = 3 * Math.max(1, Math.ceil(n / 6000)); for (let i = 0; i + 2 < n; i += st) L.t.push([0, 1, 2].map(k => new THREE.Vector3().fromBufferAttribute(a, g.index ? g.index.getX(i + k) : i + k).applyMatrix4(M))); });
+      kept.set(Y, L); }
+    const q = Y.worldToLocal(p.clone()), k = Y.getWorldScale(new THREE.Vector3()).x; let d = 1e9; for (const t of L.t) { T.set(...t); T.closestPointToPoint(q, Q); d = Math.min(d, Q.distanceToSquared(q)); } return L.t.length ? Math.sqrt(d) * k : 0;
   };
   const go = window.__clock.go; window.__clock.go = async ms => { const r = await go(ms); S.frame(); return r; };
   S.report = () => ({ hits: Object.entries(rows).map(([k, r]) => ({ k, ...r })), frames });

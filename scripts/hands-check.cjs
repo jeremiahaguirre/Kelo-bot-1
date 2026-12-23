@@ -38,6 +38,6 @@ if (require.main === module) (async () => {
     console.log(`${n}: ${r.game} game s in ${r.real} s, page errors ${r.errors.length} ${r.errors[0] || ''} ${r.fail || ''}`); r.log.forEach(l => console.log(`   ${l.what}: ${String(l.end).slice(0, process.env.LOOK ? 4000 : 160)}`));
     if (process.env.TENTHS) r.hits.filter(h => h.t).forEach(h => console.log('   ' + h.k.slice(-10) + ' ' + Object.entries(h.t).map(([a, b]) => a + ':' + b).join(' ')));
     r.hits.filter(h => /held/.test(h.k) && h.n < 6).forEach(h => console.log(`   ${h.k}: only ${h.n} frames on the handle`));
-    r.hits.filter(h => h.max > LEAST || /handle|nozzle|hose|cap/.test(h.k) && h.max !== undefined).forEach(h => console.log(`   ${h.k}: most ${h.max.toFixed(0)} cm${h.over20 || h.over ? ', over 20 in ' + (h.over20 || h.over) + ' frames' : ''}${h.n ? ' of ' + h.n : ''} ${h.at || ''}${h.spans ? ' (seconds, cm: ' + h.spans.map(q => q[0] + '-' + q[1] + ' ' + q[2]).join(', ') + ')' : ''}`)); } await b.close(); }));
+    r.hits.filter(h => h.max > LEAST || /handle|nozzle|hose|cap|carried/.test(h.k) && h.max !== undefined).forEach(h => console.log(`   ${h.k}: most ${h.max.toFixed(0)} cm${h.over20 || h.over ? ', over 20 in ' + (h.over20 || h.over) + ' frames' : ''}${h.n ? ' of ' + h.n : ''} ${h.at || ''}${h.spans ? ' (seconds, cm: ' + h.spans.map(q => q[0] + '-' + q[1] + ' ' + q[2]).join(', ') + ')' : ''}`)); } await b.close(); }));
   if (process.argv[3]) fs.writeFileSync(process.argv[3], JSON.stringify(out)); srv.close();
 })().catch(e => { console.log(e.stack); process.exit(1); });

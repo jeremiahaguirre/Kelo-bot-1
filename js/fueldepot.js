@@ -298,8 +298,11 @@ async function fuelHitchUp(tow) {
           if (!(await fuelWalkTo(fuelDrawbarSpot(cx, cz, r), 0.8, 30000, 2))) return false;
           fuelSay('Hitching up the fuel trailer', 'Rolling it onto the hitch on the jockey wheel.');
           const sx = b.position.x, sz = b.position.z, dx = L.hx - cx, dz = L.hz - cz, ms = Math.max(800, L.d / 0.8 * 1000);
-          const ran = keloClock();   // (rolled by hand onto the hitch, 1.2 u at the most: the truck itself is what it meets)
+          // (rolled by hand onto the hitch, 1.2 u at the most: the truck itself is what it meets, js/scriptmoves.js)
+          const roll = t => { const k = Math.min(1, t / ms); return { x: sx + dx * k, z: sz + dz * k, rotY: r }; };
+          const ran = typeof smClock === 'function' ? smClock({ id: 'bowser', name: 'the fuel trailer' }, roll, ['kelo', tow.id]) : keloClock();
           for (;;) {
+            if (ran.over && ran.over()) return false;
             const k = Math.min(1, ran() / ms), x = sx + dx * k, z = sz + dz * k;
             b.position.set(x, (typeof wheelFloorAt === 'function' ? wheelFloorAt : getIslandGroundHeight)(x, z), z);
             if (k >= 1) break;

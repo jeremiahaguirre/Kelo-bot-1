@@ -12,7 +12,7 @@
 // Lengths are units (1.6 a metre) unless they say metres. What is done is saved on the vehicle: v.oilDone.
 const OIL_U = 1.6;
 const OIL_FLOOR_KINDS = new Set(['excavator', 'dozer', 'paver', 'soilroller', 'tandemroller']);
-const OIL_HOME = { pan: { x: -14.5, z: 10.6, h: 0 }, dolly: { x: -14.6, z: 6.75, h: Math.PI / 2 }, hyd: { x: -8.3, z: -11.95, h: 0 }, drums: [{ x: -14.9, z: 8.2 }, { x: -14.9, z: 9.3 }], shelf: { x: -15.62, z: 4.9 } };
+const OIL_HOME = { pan: { x: -14.95, z: 10.6, h: 0 }, dolly: { x: -15.05, z: 6.75, h: Math.PI / 2 }, hyd: { x: -8.3, z: -11.95, h: 0 }, drums: [{ x: -14.9, z: 8.2 }, { x: -14.9, z: 9.3 }], shelf: { x: -15.62, z: 4.9 } };
 // (len: middle to grip; gy: the grip over the floor; him: he stands this far past the grip; half: for the way it needs)
 const OIL_ROLL = { pan: { len: 1.3, gy: 1.1, half: 0.85 }, dolly: { len: 0.62, gy: 1.12, half: 0.45 } }, OIL_HIM = 0.36;
 // On the grate (metres, the pan's own frame, its handle toward -x, he works from its +z side)

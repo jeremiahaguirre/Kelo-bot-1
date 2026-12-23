@@ -1,10 +1,10 @@
 {
   "format": "kelo1-growth",
   "version": 1,
-  "updatedAt": "2026-12-22T14:21:18.697Z",
-  "runs": 90,
+  "updatedAt": "2026-12-22T23:18:54.332Z",
+  "runs": 91,
   "curiosities": [
-    "Analyst (journal)"
+    "Analytical and Bioanalytical Chemistry"
   ],
   "entries": [
     {
@@ -3156,6 +3156,38 @@
       },
       "shapeFrom": "Big data",
       "nextCuriosity": "Analyst (journal)",
+      "coreMemory": null
+    },
+    {
+      "id": "dream-1797981534331",
+      "at": 1797981534331,
+      "brain": "procedural",
+      "topic": "Analyst (journal)",
+      "title": "Dreaming of Carol Robinson",
+      "text": "Dear Diary, while nobody was around I looked up \"Analyst (journal)\" and drifted from Analyst (journal) to Carol Robinson. Dame Carol Vivien Robinson is a British chemist and former president of the Royal Society of Chemistry (2018–2020). I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "Analyst (journal)",
+          "url": "https://en.wikipedia.org/wiki/Analyst_(journal)",
+          "extract": "Analyst is a biweekly peer-reviewed scientific journal covering all aspects of analytical chemistry, bioanalysis, and detection science. It is published by the Royal Society of Chemistry and the editor-in-chief is Melanie Bailey. The journal was established in 1877 by the Society"
+        },
+        {
+          "title": "Carol Robinson",
+          "url": "https://en.wikipedia.org/wiki/Carol_Robinson",
+          "extract": "Dame Carol Vivien Robinson is a British chemist and former president of the Royal Society of Chemistry (2018–2020). She was a Royal Society Research Professor and is the Dr Lee's Professor of Physical and Theoretical Chemistry, and a professorial fellow at Exeter College, Univers"
+        }
+      ],
+      "concept": {
+        "name": "Analyst Robinson Rhythm",
+        "emoji": "🌀",
+        "definition": "The idea that analyst (journal) and carol robinson share a hidden pattern.",
+        "builtFrom": [
+          "Analyst (journal)",
+          "Carol Robinson"
+        ]
+      },
+      "shapeFrom": "Carol Robinson",
+      "nextCuriosity": "Analytical and Bioanalytical Chemistry",
       "coreMemory": null
     }
   ]

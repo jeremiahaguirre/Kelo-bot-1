@@ -64,4 +64,4 @@ const P = {
 // Each part runs to its end (max: real seconds, only against a run that hangs). A part of several trips also comes one vehicle at a
 // time, v1a, v1b...: they run side by side, and one that is held cannot take the others' time.
 for (const [k, a] of Object.entries(P)) if (a.trips && a.trips.length > 1) a.trips.forEach((t, i) => { P[k + 'abcdefg'[i]] = { ...a, trips: [t] }; });
-module.exports = Object.fromEntries(Object.entries(P).map(([k, a]) => [k, { play, arg: { fleet: FLEET, ...a }, extra: true, max: 1500 }]));
+module.exports = Object.fromEntries(Object.entries(P).map(([k, a]) => [k, { play, arg: { fleet: FLEET, ...a }, extra: true, max: 1500, game: 3000 }]));

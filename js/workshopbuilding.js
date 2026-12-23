@@ -3022,6 +3022,7 @@ function wsHitchTrailer(v, name = 'A utility trailer') {
       tb.getSize(ts);
       const truckLen = Math.max(ts.x, ts.z);
       m.userData.isWorkshop = true;
+      m.userData.vsVehicle = true;   // (it goes with the truck: nothing that stands in the truck's way)
       scene.add(m);
       workshopTrip.trailer = { mesh: m, hitchBack: truckLen / 2 + 0.2, len: size.x, centreBack: 0, axle: null, flip: false, size: { x: size.x, y: size.y, z: size.z } };
       wsTowTrailer(truck);

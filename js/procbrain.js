@@ -23,8 +23,26 @@ const PB_VERBS = {
   nature: ['photograph', 'sketch', 'listen to', 'write a poem about', 'measure', 'compose a song about', 'sit quietly with'],
   idea: ['teach himself about', 'redesign', 'write a poem about', 'invent a game around', 'experiment with', 'argue with himself about'],
   thing: ['try out', 'study', 'take a closer look at', 'test the limits of', 'find the perfect spot for', 'invent a game with'],
-  free: null
+  // (a plan of his own is thought over, not experimented with; what can only be seen or heard is not taken apart)
+  plan: ['think over', 'write down', 'take a fresh look at', 'talk himself through'],
+  topic: ['teach himself about', 'read more about', 'write a poem about', 'invent a game around'],
+  hobby: ['think up something new for', 'write a poem about', 'invent a game around', 'plan the next step of'],
+  sound: ['listen to', 'write a poem about', 'compose a song about', 'sit quietly with'],
+  smell: ['write a poem about', 'sit quietly with', 'compose a song about'],
+  sight: ['photograph', 'sketch', 'write a poem about', 'sit quietly with', 'compose a song about'],
+  find: ['study', 'sketch', 'photograph', 'measure', 'take a closer look at', 'write a poem about']
 };
+// What goes with a subject: by what it is, not only by its kind ("race across the night sky", "photograph the smell of wet soil")
+const PB_FIND = /\b(fir|pipe|titanium|trail|footprints|soil|rope|spike|moss|tracks|icicles|needles|buds|stones|nest)\b/i;
+function pbVerbKind(s) {
+      if (!s || (s.cat !== 'nature' && s.cat !== 'free')) return s ? s.cat : 'free';
+      return /\bsmell\b/i.test(s.text) ? 'smell' : /\b(sound|echo|hum|wind)\b/i.test(s.text) ? 'sound' : PB_FIND.test(s.text) ? 'find' : 'sight';
+    }
+const PB_DOING = { get: 'getting', become: 'becoming', learn: 'learning', build: 'building', paint: 'painting', grow: 'growing', explore: 'exploring', print: 'printing', spend: 'spending', take: 'taking' };
+function pbPlanName(title) {
+      const t = keloTopicName(keloLowerTitle(title)), m = /^(\w+)\s+(.+)$/.exec(t);
+      return m && Object.hasOwn(PB_DOING, m[1]) ? `the plan for ${PB_DOING[m[1]]} ${m[2]}` : `the plan "${t}"`;
+    }
 const PB_FEELINGS = ['restless', 'tender', 'stubborn', 'giddy', 'quietly proud', 'unsure', 'playful', 'homesick for nowhere', 'brave', 'curious', 'slow and content', 'fizzy', 'thoughtful', 'a little lonely', 'wide awake'];
 
 function pbRecentTitles(n = 8) { return (state.recentDecisionTitles || []).slice(0, n).join(' ').toLowerCase(); }
@@ -45,9 +63,9 @@ function pbSubjects() {
       if (now.isNight) PB_NIGHT_SUBJECTS.forEach(t => add(t, 'nature', { w: 1.6 }));
       if (typeof GOAL_SPOTS !== 'undefined') GOAL_SPOTS.forEach(s => add(s.place, 'place', { spot: s, w: 0.9 }));
       (state.concepts || []).slice(0, 6).forEach(c => add(`the idea of "${c.name}"`, 'idea', { revisit: c, w: 0.8 }));
-      (state.webHistory || []).slice(0, 4).forEach(h => h && h.query && add(String(h.query).toLowerCase().replace(/^(how to|what is)\s+/, ''), 'idea', { w: 0.9 }));
-      (state.hobbies || []).forEach(h => add(`my ${String(h.name).toLowerCase()}`, 'idea', { w: 0.7 }));
-      (typeof goalsOpen === 'function' ? goalsOpen() : []).forEach(g => add(`the plan for ${keloLowerTitle(g.title).replace(/^(get|become|learn|build|paint|grow|explore|print)\s+/, '')}`, 'idea', { w: 1.2, goal: g }));
+      (state.webHistory || []).slice(0, 4).forEach(h => h && h.query && add(keloTopicName(String(h.query).toLowerCase().replace(/^what is\s+/, '')), 'topic', { w: 0.9 }));
+      (state.hobbies || []).forEach(h => add(`my ${String(h.name).toLowerCase()}`, 'hobby', { w: 0.7 }));
+      (typeof goalsOpen === 'function' ? goalsOpen() : []).forEach(g => add(pbPlanName(g.title), 'plan', { w: 1.2, goal: g }));
       const things = typeof ownedItemNames === 'function' ? [...new Set(ownedItemNames())] : [];
       things.slice(0, 10).forEach(n => add(`my ${String(n).replace(/^(an?|the|some)\s+/i, '').toLowerCase()}`, 'thing', { w: 0.5 }));
       (typeof FREE_SUBJECTS !== 'undefined' ? FREE_SUBJECTS : []).forEach(t => add(t, 'free', { w: 0.6 }));
@@ -72,8 +90,8 @@ function pbChooseSubject() {
       return pbPickWeighted(cands.slice(0, 7));
     }
 
-function pbChooseVerb(cat) {
-      const pool = PB_VERBS[cat] || (typeof FREE_VERBS !== 'undefined' ? FREE_VERBS : ['explore']);
+function pbChooseVerb(s) {
+      const pool = PB_VERBS[pbVerbKind(s)] || (typeof FREE_VERBS !== 'undefined' ? FREE_VERBS : ['explore']);
       const recent = pbRecentTitles(5);
       const fresh = pool.filter(v => !recent.includes(v));
       return pick(fresh.length ? fresh : pool);
@@ -165,7 +183,7 @@ function smartProceduralDecision(context = {}) {
       if (context.focus || context.image || context.declined) return null;
       const s = pbChooseSubject();
       if (!s) return null;
-      const verb = pbChooseVerb(s.cat);
+      const verb = pbChooseVerb(s);
       const d = generateProceduralDecision({ ...context, raw: true, verb, subject: s.text, revisit: s.revisit || null });
       // (an idea he first worked out with the AI, or a foggy moment: kept as the original made it)
       if (!d || /remember|worked this out|Drawing on/i.test(String(d.thought || '')) || d.foggy) return d;

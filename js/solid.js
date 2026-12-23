@@ -56,7 +56,7 @@ function solidPut(o, i, m, moved, hand = -1e9) {   // (one thing, or one copy of
       if (!g.boundingBox) g.computeBoundingBox();
       const b = _solidBox.copy(g.boundingBox).applyMatrix4(m), e = [b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z];
       // (what is nowhere, wider than any building, a big sheet laid flat, or lower than he steps is not in his way)
-      if (!e.every(Number.isFinite) || e[3] - e[0] > SOLID.WIDE || e[5] - e[2] > SOLID.WIDE) return null;
+      if (!e.every(Number.isFinite) || ((e[3] - e[0] > SOLID.WIDE || e[5] - e[2] > SOLID.WIDE) && !(o.userData && o.userData.solidWide))) return null;
       if (/Plane|Circle|Shape/.test(g.type) && e[3] - e[0] > 12 && e[5] - e[2] > 6) return null;
       const r = { o, i, b: e, m: Array.from(m.elements), geo: g, moved, hand, cells: null };
       solidCells(r, k => { let s = solid.grid.get(k); if (!s) solid.grid.set(k, s = new Set()); s.add(r); });
@@ -335,15 +335,23 @@ function solidModel(o) {
       for (let i = 0; i < 3 && o.parent && o.parent !== scene && o.parent.children.length <= 12 && !/^(farm|farm2|la-world)$/.test(o.parent.name); i++) o = o.parent;
       return o;
     }
-// Is his middle inside something closed? (faces on every side of him, close by)
+// Is his middle inside something closed? An odd number of faces whichever way he looks: to all four sides and up. (Toward +x alone the
+// ramps' coping of the rail bridge, one open mesh 359 u long, had him inside it on open ground all over the north yard: he stopped 2.1 u
+// short of the pickup's door, "I can't get over to the pickup", and its walls were none to him)
+const SOLID_WAYS = [[0, 1], [0, -1], [2, 1], [2, -1], [1, 1]];   // (axis, direction)
 function solidWithin(list, x, z, y) {
-      const h = y + (SOLID.FOOT + SOLID.TOP) / 2;
-      return list.some(r => { let n = 0; if (r.round || r.b[0] > x || r.b[3] < x || r.b[2] > z || r.b[5] < z) return false; solidTriangles(r, x, h, z, r.b[3] + 0.1, h, z, t => { if (solidRayX(t, x, h, z)) n++; }); return n % 2 === 1; });
+      const p = [x + 1.3e-4, y + (SOLID.FOOT + SOLID.TOP) / 2 + 2.1e-4, z + 1.7e-4];   // (a hair off: straight at the edge between two triangles both count)
+      return list.some(r => !r.round && r.b[0] <= x && r.b[3] >= x && r.b[2] <= z && r.b[5] >= z && SOLID_WAYS.every(([a, s]) => {
+        const lo = [...p], hi = [...p], u = (a + 1) % 3, v = (a + 2) % 3;
+        if (s > 0) hi[a] = r.b[a + 3] + 0.1; else lo[a] = r.b[a] - 0.1;
+        let n = 0; solidTriangles(r, lo[0], lo[1], lo[2], hi[0], hi[1], hi[2], t => { if (solidRayHits(t, p, a, u, v, s)) n++; });
+        return n % 2 === 1;
+      }));
     }
-function solidRayX(t, x, y, z) {   // (does the line from there toward +x go through the triangle?)
-      const s = (a, b) => (t[b + 1] - t[a + 1]) * (z - t[a + 2]) - (t[b + 2] - t[a + 2]) * (y - t[a + 1]), a = s(0, 3), b = s(3, 6), c = s(6, 0);
-      if (!((a >= 0 && b >= 0 && c >= 0) || (a <= 0 && b <= 0 && c <= 0)) || a + b + c === 0) return false;
-      return (t[6] * a + t[0] * b + t[3] * c) / (a + b + c) > x;
+function solidRayHits(t, p, a, u, v, s) {   // (does the line from p along axis a, u and v the other two, toward s go through the triangle?)
+      const e = (i, j) => (t[j + u] - t[i + u]) * (p[v] - t[i + v]) - (t[j + v] - t[i + v]) * (p[u] - t[i + u]), A = e(0, 3), B = e(3, 6), C = e(6, 0), D = A + B + C;
+      if (!((A >= 0 && B >= 0 && C >= 0) || (A <= 0 && B <= 0 && C <= 0)) || D === 0) return false;
+      return ((B * t[a] + C * t[a + 3] + A * t[a + 6]) / D - p[a]) * s > 0;
     }
 // Sitting, lying, climbing, riding, flying: his body is where that puts it, and is not kept out of what holds him
 const SOLID_SEATS = new Set(['sit', 'read', 'type', 'eat', 'sitGround', 'sleep', 'doze']);   // (js/kelo-clips.js: what he does down on a thing)
@@ -685,7 +693,7 @@ function solidTileWhat(i, j, own) {   // the still things over a tile
       const T = SOLID_YARD.TILE, C = SOLID.CELL, out = new Set();
       for (let a = Math.floor(i * T / C); a < (i + 1) * T / C; a++) for (let b = Math.floor(j * T / C); b < (j + 1) * T / C; b++) {
         const s = solid.grid.get(a * 100003 + b);
-        if (s) for (const r of s) if (!out.has(r) && (solid.frames - r.moved > SOLID_YARD.STILL || solidYard.known.has(r) || solidYard.doors.size && solidDoor(r.o) || (solid.frames - r.moved > 8 && solidVehicle(r.o))) && !solidDoorLets(r) && solidShown(r.o) && !solidIsOwn(r.o, own)) out.add(r);
+        if (s) for (const r of s) if (!out.has(r) && (solid.frames - r.moved > SOLID_YARD.STILL || solidYard.known.has(r) || solidYard.doors.size && solidDoor(r.o) || (solid.frames - r.moved > 8 && solidVehicle(r.o))) && !solidDoorLets(r) && solidShown(r.o) && !solidIsOwn(r.o, own) && !(solid.inOf && solid.inOf.has(solidModel(r.o)))) out.add(r);   // (what he stands in: as in solidAround)
       }
       return out;
     }
@@ -761,6 +769,11 @@ function solidYardFrame() {
       if (state.riding || away) { solidYardClear(); Y.from = null; return; }   // (got out: looked at again at once, his way round the pickup he has just parked was a straight line through it)
       if (trip || solid.pass < 2) return;
       const now = performance.now(), p = state.botPos;
+      // (he stands in a heap or a wall that an old save, or its growing, put round him: his body may walk out of it, so it is no wall to
+      // his planner either until he is out. It was one, with no first step anywhere, and he stood in there for good)
+      if (!solid.inOf && (solid.put || state.walkBlocked && now - (Y.shutAt || -1e9) > 2000)) { solid.put = false; Y.shutAt = now; solidPutIn(p.x, p.z, keloFloorAt(p.x, p.z)); }
+      const inOf = solid.inOf ? [...solid.inOf].map(o => o.id).join() : '';
+      if (inOf !== (Y.inOf || '')) { Y.inOf = inOf; Y.from = null; Y.job = null; }
       if (!Y.job) { if (now - Y.at < SOLID_YARD.AGAIN_MS && Y.from && Math.hypot(p.x - Y.from.x, p.z - Y.from.z) < 6) return; Y.at = now; Y.from = { x: p.x, z: p.z }; Y.job = solidYardSteps(Y.from); }
       for (const t0 = performance.now(); performance.now() - t0 < 1;) {
         const r = Y.job.next(); if (!r.done) continue;

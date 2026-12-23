@@ -52,6 +52,18 @@ describe('the oil change', () => {
     assert.ok(r.pan <= 0.081 && r.him <= 0.1 && r.turn < 0.08, JSON.stringify(r));
     assert.ok(Math.abs(r.end.x - 8.3) < 1e-6 && Math.abs(r.end.z + 6.4) < 1e-6);
   });
+  it('standing still it is not in its own way, and he walks round it only where there is room (BUG-303)', () => {
+    const r = J(`(() => { const R = oilKit.pan, was = [solidExtras, routeInsideWith, oilJob], post = { x: 7.64, z: -7.4, r: 0.62 }, box = { x: 8.1, z: -3.9, r: 0.42 }; let seen = null;
+      oilPut(R, { x: 8.3, z: -6.09, h: -Math.PI / 2 }); oilJob = {};
+      solidExtras = () => [[-1.4, 0.2], [-1, 0], [0.4, 0], [0.6, -0.2]].map(([x, z]) => ({ x: 8.3 + x, z: -6.09 + z, r: 0.42, drawn: true })).concat({ ...box, drawn: true });
+      routeInsideWith = (site, a, b, room, steps, bare) => { seen = { n: site.obstacles().length, bare }; return [{ x: a.x - 0.7, z: a.z + 0.7 }, b]; };
+      try { const P = oilWay({ site: { obstacles: () => [post] } }, R, { x: -11.85, z: 10.9 }); let near = 9, step = 0;
+        P.forEach((p, i) => { const h = oilHimAt(R, p); [post, box].forEach(o => { near = Math.min(near, Math.hypot(h.x - o.x, h.z - o.z) - o.r); }); if (i) step = Math.max(step, Math.hypot(p.x - P[i - 1].x, p.z - P[i - 1].z)); }); return { seen, near, step, end: P[P.length - 1] }; }
+      finally { [solidExtras, routeInsideWith, oilJob] = was; oilPut(R, OIL_HOME.pan); } })()`);
+    assert.deepEqual(r.seen, { n: 2, bare: true }, 'the post and the box in its way, the pan itself not');
+    assert.ok(r.near > 0.3, 'he comes round clear of both: ' + r.near); assert.ok(r.step < 0.09, 'step ' + r.step);
+    assert.ok(Math.abs(r.end.x + 11.85) < 1e-6 && Math.abs(r.end.z - 10.9) < 1e-6);
+  });
   it('its place by the drums and the way out of it are clear of the drums, the shelf, the dolly and the walls', () => {
     const r = J(`(() => { const R = OIL_ROLL.pan, out = [], others = [...OIL_HOME.drums.map(d => ({ ...d, r: 0.467 })), { ...OIL_HOME.dolly, r: 0.36 }, { ...OIL_HOME.hyd, r: 0.36 }]; let near = 9, wall = 9, himNear = 9;
       for (const p of [...oilEasePoses(OIL_HOME.pan, { x: OIL_HOME.pan.x + 3.1, z: 10.9, h: -Math.PI / 2 }), ...oilEasePoses({ x: OIL_HOME.pan.x + 3.1, z: 10.9, h: Math.PI / 2 }, OIL_HOME.pan)]) { const c = Math.sin(p.h), s = Math.cos(p.h), h = oilHimAt(R, p);

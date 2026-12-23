@@ -2672,9 +2672,11 @@ function pathOffGrid(p) {
 function pathGridEdge(p) {
       const e = { x: Math.max(PATH_MIN_X + 0.6, Math.min(PATH_MAX_X - 0.6, p.x)), z: Math.max(PATH_MIN_Z + 0.6, Math.min(PATH_MAX_Z - 0.6, p.z)) };
       // (in a fence there: along the edge to the nearest open spot. Level with the north yard's fence every walk to beyond it gave up)
-      if (pointBlocked(e.x, e.z, p)) for (let d = PATH_CELL; d < 9; d += PATH_CELL) for (const s of [-1, 1]) {
+      // (and from the ground not to a spot up on the rail bridge's ramp)
+      const high = q => typeof railBridgePlan !== 'undefined' && !railBridgePlan && !railBridgeUp(p) && railBridgeUp(q);
+      if (pointBlocked(e.x, e.z, p) || high(e)) for (let d = PATH_CELL; d < 9; d += PATH_CELL) for (const s of [-1, 1]) {
         const q = e.x !== p.x ? { x: e.x, z: e.z + s * d } : { x: e.x + s * d, z: e.z };
-        if (!pathOffGrid(q) && !pointBlocked(q.x, q.z, p)) return q;
+        if (!pathOffGrid(q) && !pointBlocked(q.x, q.z, p) && !high(q)) return q;
       }
       return e;
     }
@@ -2818,7 +2820,7 @@ function pathOffGridLeg(from, to) {
 // The same leg looked for a little at a time (60 to 90 ms when there is no way), kept for the findPath that needs it next: for a
 // planner that has the time (js/pushroute.js)
 let pathLegsKept = [];
-function pathLegKey(from, to) { return `${from.x},${from.z},${to.x},${to.z},${footWetLimit(from, to)},${obstacleSignature()}`; }
+function pathLegKey(from, to) { return `${from.x},${from.z},${to.x},${to.z},${footWetLimit(from, to)},${typeof railBridgePlan !== 'undefined' && railBridgePlan},${obstacleSignature()}`; }
 function* pathLegAhead(from, to) {
       const a = pathOffGrid(from), b = pathOffGrid(to);
       for (const [p, q] of a && b ? [[from, to]] : a ? [[from, pathGridEdge(from)]] : b ? [[pathGridEdge(to), to]] : []) {
@@ -3050,6 +3052,8 @@ function walkReaches(to, from = null) {
     }
 function findPath(from, to) {
       currentPathPartial = false;
+      const over = typeof railBridgeWay === 'function' ? railBridgeWay(from, to) : null;   // (up on the rail bridge, js/railbridge.js)
+      if (over) return over;
       const pass = pathPassRoute(from, to);
       if (pass) {
         const first = findPath(from, pass[0]);
@@ -3061,6 +3065,8 @@ function findPath(from, to) {
       // (straight there, unless a good deal of it is snow: then the search weighs it against the roads)
       if (segmentClear(from.x, from.z, to.x, to.z, to) && !(snow && pathSnowLine(from.x, from.z, to.x, to.z, snow) > straight + 6)) return [{ x: to.x, z: to.z }];
       if (pathOffGrid(from) && pathOffGrid(to)) {
+        // (round something small close by: a step aside. Against his parked bicycle only the widest of the turns below was clear, 22 u out and back)
+        if (straight < 24 && !(typeof state !== 'undefined' && state.riding)) { const near = pathLegSearch(from, to, 8, PATH_FINE, true); if (!near.partial) return near.path; }
         const mx = (from.x + to.x) / 2, mz = (from.z + to.z) / 2;
         const dx = to.x - from.x, dz = to.z - from.z, len = Math.hypot(dx, dz) || 1;
         const px = -dz / len, pz = dx / len;
@@ -3312,7 +3318,8 @@ function nextPathDirection(px, pz, target, dt = 0) {
       }
       pathTripTrack(px, pz, target);
       const goal = walkGoalFor(target, { x: px, z: pz });
-      const key = `${goal.x.toFixed(2)},${goal.z.toFixed(2)},${obstacleSignature()}`;
+      // (off the rail bridge, or onto it: what is in his way is another)
+      const key = `${goal.x.toFixed(2)},${goal.z.toFixed(2)},${obstacleSignature()}${typeof railBridgeUp === 'function' && railBridgeUp({ x: px, z: pz }) ? ',up' : ''}`;
       // ...and when he was put somewhere else since the last step (a scripted move, a vehicle ride)
       const moved = !pathLastPos || Math.hypot(px - pathLastPos.x, pz - pathLastPos.z) > 1.5;
       pathLastPos = { x: px, z: pz };

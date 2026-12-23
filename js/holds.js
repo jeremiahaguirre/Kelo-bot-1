@@ -65,6 +65,23 @@ const KELO_ACTIVITIES = {
   'woodshop.js': 'buildProject',
   'workshop.js': 'runWeldJob'
 };
+// Seeing to something on his way (his snowshoes, js/snowgear.js; the farm's gate, js/farmland.js): he walks to and fro on his
+// own account and goes on afterwards. Whoever waits for him to arrive waits for that too, and sets no target meanwhile: the
+// trip to the train and the gate each set theirs, and he went to and fro at the gate for 90 s
+function keloSeeingTo() {
+      return Boolean((typeof snowGearBusy === 'function' && snowGearBusy()) || (typeof farmGateRt !== 'undefined' && farmGateRt.busy));
+    }
+// A drive or flight is under way from its first step, the round before a flight and the walk to the door included, not only
+// once the drive itself runs (vehDriveRunning): a fill-up or a look-up began in that round and took his target (BUG-306)
+var keloDrivesUnderWay = 0;
+function keloDriveHeld(fn) {
+      return async function (...a) {
+        keloDrivesUnderWay++;
+        try { return await fn.apply(this, a); } finally { keloDrivesUnderWay--; }
+      };
+    }
+if (typeof driveVehicle === 'function') driveVehicle = keloDriveHeld(driveVehicle);
+if (typeof flyPlaneCircuit === 'function') flyPlaneCircuit = keloDriveHeld(flyPlaneCircuit);
 (function keloHoldActivities() {
       const G = globalThis;
       new Set(Object.values(KELO_ACTIVITIES).join(' ').split(' ')).forEach(n => { if (typeof G[n] === 'function') G[n] = keloHeldRun(n, G[n]); });

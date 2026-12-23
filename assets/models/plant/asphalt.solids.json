@@ -31,6 +31,7 @@
   "fan_stack_round": "Exhaust fan and stack",
   "feeders": "Cold feed: feeder belts and the collecting conveyor",
   "heater_solid": "Hot-oil heater (for the bitumen tank)",
+  "panel_solid": "Plant panel (burner, feeders, drum, silo gate)",
   "silo": "Hot storage silo (90 t, heated, insulated)",
   "silo_ladder": "Silo ladder",
   "silo_leg1_solid": "Hot storage silo leg (north side of the load lane)",
@@ -72,8 +73,8 @@
    "z": -15.8
   },
   "control": {
-   "what": "work: the control cab (foot of its steps)",
-   "x": 6.7,
+   "what": "work: at the operator's panel, facing it",
+   "x": 5.82,
    "y": 0.0,
    "z": -11.2
   },
@@ -124,6 +125,12 @@
    "x": 1.0,
    "y": 10.45,
    "z": 0.6
+  },
+  "panel": {
+   "what": "hands: the buttons of the operator's panel",
+   "x": 5.335,
+   "y": 1.1,
+   "z": -11.2
   },
   "screen": {
    "what": "work: the scalping screen and the charging belt's head",
@@ -295,6 +302,17 @@
    "y0": 1.1,
    "y1": 4.06,
    "z": -7.0
+  },
+  {
+   "d": 0.62,
+   "label": "Plant panel (burner, feeders, drum, silo gate)",
+   "piece": "panel_solid",
+   "round": false,
+   "w": 0.363,
+   "x": 5.199,
+   "y0": 0.0,
+   "y1": 1.402,
+   "z": -11.2
   },
   {
    "d": 0.8,

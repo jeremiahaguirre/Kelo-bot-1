@@ -1,4 +1,13 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
+# Driving #32 (2026-12-23), branch fix/solid-vehicles2
+- E on 330a140d, 54 trips: 44, the ten not finished the same as #31's. With LA unlocked, one run each: main 23 of 54, 330a140d + BUG-299's cure 37; vehicles in things 275.8 s > 14.0 s.
+- LA=1 needs other goals: (72, -100) and (100..104, -100) lie in the rail bridge's walls (the game moves the goal 54 u and calls it there): (62, -106) and (90, -103.5). The garage hall part starts inside the abutment with LA: from (62, -103).
+- BUG-277: the pickup plans its curve before a corner like the long trucks (js/manoeuvre.js MAN_CURVE_LEN 7; MAN_CORNER_LEN stays 8: lowered for all, the loaded forklift's plans brushed trees). Wheels off the road to (90, -103.5): 5.8 > 0.0 s. A price on the road's edge did not help: it sent him over the grass.
+- BUG-287: Pass Road was a fixed line that knew no parked vehicle; now planned round from the start (js/driving.js drvPassRound). 48 > 35 s, no backing off. The mixer beside the parked pickup at (69, -20): the road left is too narrow for it, the verge is its only way.
+- BUG-307: roads told apart by level (drvChainOnBridge), from the bridge along its road to the grid and on (drvChainRoute `inward`), a later leg planned from its own level (drvFromLevel). The ramp's walls were in no index: one mesh 359 u wide, js/solid.js left out what is wider than 160 u (userData.solidWide).
+- Frame time: my changes against the trial without them, driving: Low +1.5 %, High 0.0 %. The trial against main: Low +1.7, High +4.7 %, the pickup's long frames in the drawing, not the driving.
+- Open: BUG-310, 311 (boat launch), then BUG-317 (with LA neither build does: excavator haul from (104.7, -110), towing in, mixer to (20, -30), grader to (20, -140)).
+- probes/scene.cjs: LA=1, NAMES=x,z;x,z (what is drawn there), EVAL=<expression>, and per trip the seconds with a wheel off the road.
 # Part A by Driving #31 (2026-12-23), code head 4144a5a4: READY for the update
 - E on main 54cfb98c and here, checker e7d53fbd18, one run each: main 32 of 54, here 44; no trip main finishes is lost. In things: vehicles 327.9 s > 3.7 s, he 27.4 s > 7.4 s, 0 page errors. Not finished, on main neither: v5b mixer to (30,-8), v1b dump home, v1a pickup home, v2b wrecker to (30,-8), v4b paver twice, v4d bike home, drive2 excavator twice and bike to (-20,6).
 - The bar at (39.3, 0.15, 0.24): the apron's edge beam, driven over is right. Four-wheelers leaned INTO turns by up to 11 degrees, wheels and all: now out of it, 1 degree at most (js/motion.js `most`, tests/vehicle-lean.test.js).

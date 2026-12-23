@@ -1,0 +1,12 @@
+Object.assign(module.exports, require('../fix-solid-world7/parts.cjs'));
+const hyd = async ({ step, arg, wait, free, own }) => {
+  readyToOperate = () => true; getStuckInSnow = async () => {}; checkSnowStuck = () => {}; scheduleReturnHome = () => {};
+  jobKnown = () => true; machineKnown = () => true; missingSupplies = () => []; missingForJob = () => []; GEAR_KNOWHOW.forEach(r => { (state.knowHow = state.knowHow || {})[r.key] = { at: 1 }; });
+  state.toolInventory.push(arg.v); const v = registerVehicle(arg.v); const rule = typeof knowHowRule === 'function' && knowHowRule(v.name); if (rule) (state.knowHow = state.knowHow || {})[rule.key] = { at: 1 };
+  for (const r of Object.keys(GARAGE_SERVICES)) for (const n of GARAGE_SERVICES[r].needs || []) (void n); state.skills = state.skills || {};
+  renderVehicles3D(); for (let i = 0; i < 100 && !vehicleMeshes[v.id]; i++) await wait(100); v.fuel = 100; await wait(4000); if (arg.v.includes('paver')) { const b = garageHallBays().find(q => q.key === 'g2').front; Object.assign(v, { x: b.x, z: b.z + 8, rotY: Math.PI / 2 }); renderVehicles3D(); const m = vehicleMeshes[v.id]; m.position.x = v.x; m.position.z = v.z; m.rotation.y = v.rotY; } await free();
+  { const w = workshopState(); w.kept = w.kept || {}; for (const k in WORKSHOP_MACHINES) { const def = WORKSHOP_MACHINES[k]; w.known[def.learnAs || k] = w.known[k] = { at: 1, from: [] }; } const mp = maintParts(v); maintServiceLines(v, 'hydraulics').forEach(l => { maintLedgerOf(l.key).owned = 9; }); for (const k in mp) if (typeof mp[k] === 'string') state.toolInventory.push(mp[k]); if (mp.hydFilter) state.toolInventory.push(mp.hydFilter); for (const k in WORKSHOP_SUPPLIES) try { if (!supplyOwned(k)) { state.toolInventory.push(WORKSHOP_SUPPLIES[k].ask); w.kept[WORKSHOP_SUPPLIES[k].ask.toLowerCase()] = 1; } } catch (e) {} }
+  await step('hyd ' + arg.v.slice(0, 30), async () => { vehicleService(v); Object.keys(v.service).forEach(k => { v.service[k] = 95; }); const r = await own(() => runMachineJob('garage', { vehicle: v, service: 'hydraulics' })); return JSON.stringify(r) + ' ' + String(state.speechBubble).slice(0, 120); }, 1500000);
+};
+const H = { hydexc: 'A KX308 excavator', hydroller: 'A tandem vibratory asphalt roller', hydpaver: 'A tracked asphalt paver with a heated screed', hydsoil: 'A single-drum vibratory soil compactor' };
+for (const k in H) module.exports[k] = { play: hyd, arg: { v: H[k] }, game: 1600 };

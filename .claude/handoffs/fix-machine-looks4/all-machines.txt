@@ -20,12 +20,12 @@ Laser cutter                fine now: new look, a closing hood instead of a boar
 
 WORKSHOP FLOOR 3 (GLASS)
 Furnace, annealer, marver, bench, pipe warmer, tools, bins, safety wall, hood    fine, still the older look; what glows is hot glass
-Glory hole                  its mouth flickered: changed, not looked at again yet
+Glory hole                  fine now: its glowing mouth flickered
 
 NORTH BUILDING
 Floor 1  Haas VS-1, VS-3, GM-2-5AX          fine; on Low a soft bright patch on the VS-1's head from the hall lamp
 Floor 2  all printers, sifter, blaster, wire EDM, furnace    fine; morning sun through a window makes a small glint on the blaster
-Floor 3  drill press, router table, sanders    fine now on the drill press: the morning sun burnt the tables white, they are dull cast iron now; router table nearly, dulled once more after that and not measured again
+Floor 3  drill press, router table, sanders    fine now: the morning sun burnt the tables white, they are dull cast iron now
          table saw                          push stick was in three loose pieces: cured
          woodworking bench                  the hand plane's wheel hung in the air: cured
          AltMill, jointer, planer, band saw, mitre saw, lathe, racks, spray booth    fine
@@ -48,4 +48,4 @@ Tower lifts                     the lamp burnt a white spot into the wall: dimme
 Arcade machines                 fine
 Bank machine                    only seen from behind
 
-NOT CHECKED: machines while they work (only a filament and a resin print were played), farm implements, inside the farm buildings, the factory line at work, LA's other rooms, inside the hangars.
+NOT CHECKED: machines while they work (only the two print jobs, the laser cutter and the welding robot were played), farm implements, inside the farm buildings, the factory line at work, LA's other rooms, inside the hangars.

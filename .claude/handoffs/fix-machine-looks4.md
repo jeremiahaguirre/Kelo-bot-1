@@ -9,17 +9,15 @@ Base: trial/eightythird b7b4a47 merged (1ebd611). Read with fix-machine-looks3.m
 - DESK 2.75 wide, machines 0.46 apart (the lift's folded gate stood in the bench).
 
 ## Tests
-- Affected tests at the bench commit: 2 causes failed (lom's test, footprints), both cured, 184 related pass at 334e280. Not run again as a whole since; glory hole, lift lamp 8 and satinSteel 0.54 came after.
+- Affected: 184 at 334e280, then the 28 files picked for 008ed4e, all pass. Full gates, smoke, old save, frame time: not run.
+- Light on Low: all of the Workshop, through; router table and glory hole looked at again: clean.
 
-## Not verified
-- Jobs on waterjet, ded, lom, band saw, laser; glory hole and router table after their last change; the whole-part fading in js/followcam.js live (still owed).
-- Garage hall: no lamp in the code, nearly black at 22 h. Coordinator's decision (a lamp costs frame time).
-
-## Next
-1. Affected tests; play the five jobs of sheet 6 (look-live.cjs whole <key>); followcam fade once.
-2. C: glass studio (flaws 13; js/glassstudio.js), then paste, pnp, reflow, aoi, wave, encbench, pcbmill (ask Electronics floor), wood and hall files (14).
-3. D: frame time against the trial, both buildings, High and Low, both orders, +1 % at most. Nothing measured on this branch. DED cell is 20k triangles.
-4. Old save from main, smoke, READY.
+## Coordinator's decisions (2026-12-23), in this order
+1. The sheet 6 machines at work once each: hands within 20 cm; lid, door and pedal really used. Laser and DED were played (both whole on High, to the end, 0 page errors); waterjet, lom, band saw not. His hand distances were not printed for any of them (look-live holds is empty): add them. The laser's exhaust ends open in the air at 1.6 m: take it to the roof or the wall.
+2. Frame time High and Low against the trial (within 3 %; the DED cell has 20k triangles), old save from main, smoke, READY with one sha.
+3. BUG-344, its own commit after that: the desktop machines at real size (62 % now, ML_FIT s 1 -> 1.6). No longer bench: a steel printer rack of two or three decks, 0.6 m deep, or a shelf over the bench, within the free footprint of floor 1; screens and plates 0.8 to 1.5 m up; wash and cure side by side; old saves and running prints carry over; colliders, measuring test. If floor 1 cannot take it: one line, what would have to go. The five of sheet 6 are at 62 % too.
+4. Then C: glass studio (js/glassstudio.js), the older ones of floor 2, wood and hall files.
+Still owed: the whole-part fading in js/followcam.js looked at live once. Garage hall has no lamp (nearly black at 22 h): coordinator decides.
 
 ## Tools (fix-machine-looks4/)
 float.cjs (loose parts of every standing machine), gaps.cjs <glb> (gap sizes), hot.cjs + shop.js, see.js, built.js (outdoor views; the page needs the sky drawn and controls.target set).

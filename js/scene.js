@@ -1252,10 +1252,36 @@ function buildNorthPatch3D(material) {
 // The coarse grid's edge runs straight over up to 60 units where the valley's own edge follows the ground every 24: it lay up to 2 units
 // higher, and one looked under it into the dark (BUG-275). A skirt hangs from it along the valley's sides, as from the valley's tiles.
 const FAR_LANDS_SKIRT = 6;
-function farLandsSkirt(geo, xs, zs, V, hidden) {
-      const P = geo.attributes.position, W = xs.length, X = v => xs.indexOf(v), Z = v => zs.indexOf(v), runs = [];
+// (heightAt: with corners of its own on that edge every FAR_LANDS_RIM units, at each line the valley's edge bends at from afar and close enough to
+// the ground's own run near by, so that both go together: a step of up to a unit stood along it in the snow)
+const FAR_LANDS_RIM = 8;
+function farLandsSkirt(geo, xs, zs, V, hidden, heightAt = null) {
+      let P = geo.attributes.position; const W = xs.length, X = v => xs.indexOf(v), Z = v => zs.indexOf(v), runs = [];
       [V.minX, V.maxX].forEach(x => { const q = X(x); if (q >= 0) runs.push(zs.map((z, r) => z >= V.minZ && z <= V.maxZ ? r * W + q : -1).filter(k => k >= 0)); });
       { const r = Z(V.minZ); if (r >= 0) runs.push(xs.map((x, q) => x >= V.minX && x <= V.maxX ? r * W + q : -1).filter(k => k >= 0)); }
+      if (heightAt) {
+        const base = P.count, more = [], cut = new Map();
+        runs.forEach((R, k) => { const out = [R[0]]; for (let i = 1; i < R.length; i++) {
+          const u = R[i - 1], v = R[i], ax = P.getX(u), az = P.getZ(u), bx = P.getX(v), bz = P.getZ(v), east = az === bz, from = east ? V.minX : V.minZ, t0 = east ? ax : az, t1 = east ? bx : bz, mid = [];
+          if (!hidden(ax, az) && !hidden(bx, bz)) for (let t = from + (Math.floor((t0 - from) / FAR_LANDS_RIM) + 1) * FAR_LANDS_RIM; t < t1 - 0.01; t += FAR_LANDS_RIM) { mid.push(base + more.length); more.push({ x: east ? t : ax, z: east ? az : t, u, v, k: (t - t0) / (t1 - t0) }); }
+          if (mid.length) { cut.set(u + ',' + v, mid); cut.set(v + ',' + u, mid.slice().reverse()); }
+          out.push(...mid, v);
+        } runs[k] = out; });
+        // (the triangles on that edge, in a fan round their third corner)
+        const old = geo.index.array, tris = [];
+        for (let i = 0; i < old.length; i += 3) {
+          const T = [old[i], old[i + 1], old[i + 2]], k = [0, 1, 2].find(q => cut.has(T[q] + ',' + T[(q + 1) % 3]));
+          if (k === undefined) { tris.push(...T); continue; }
+          const u = T[k], v = T[(k + 1) % 3], w = T[(k + 2) % 3], L = [u, ...cut.get(u + ',' + v), v]; for (let q = 1; q < L.length; q++) tris.push(L[q - 1], L[q], w);
+        }
+        Object.entries(geo.attributes).forEach(([k, A]) => {
+          const s = A.itemSize, out = new Float32Array((base + more.length) * s); out.set(A.array);
+          more.forEach((m, j) => { for (let q = 0; q < s; q++) out[(base + j) * s + q] = A.array[m.u * s + q] * (1 - m.k) + A.array[m.v * s + q] * m.k; });
+          geo.setAttribute(k, new THREE.BufferAttribute(out, s));
+        });
+        more.forEach((m, j) => { const nx = heightAt(m.x - 2, m.z) - heightAt(m.x + 2, m.z), nz = heightAt(m.x, m.z - 2) - heightAt(m.x, m.z + 2), nl = Math.hypot(nx, 4, nz); geo.attributes.normal.setXYZ(base + j, nx / nl, 4 / nl, nz / nl); geo.attributes.position.setXYZ(base + j, m.x, heightAt(m.x, m.z), m.z); geo.attributes.uv.setXY(base + j, m.x / 20, m.z / 20); });
+        geo.setIndex(new THREE.Uint32BufferAttribute(tris, 1)); P = geo.attributes.position;
+      }
       const verts = [], idx = Array.from(geo.index.array), n = P.count;
       runs.forEach(R => { for (let i = 1; i < R.length; i++) {
         const a = R[i - 1], b = R[i];
@@ -1290,7 +1316,7 @@ function buildFarLands3D(material) {
       // (sunk after its slopes are known: the flat ground at the seam took the hidden drop beside it for a cliff, and rock was
       // smeared over it in long stripes, by the LA tunnel for one, BUG-242)
       farLandsMesh = groundGridMesh(xs, zs, outerTerrainHeight, outerLandColour, material, (x, z) => (under(x, z) ? FAR_LANDS_SINK : 0));
-      farLandsSkirt(farLandsMesh.geometry, xs, zs, SITE.valley, under);
+      farLandsSkirt(farLandsMesh.geometry, xs, zs, SITE.valley, under, outerTerrainHeight);
       farLandsMesh.name = 'farLands';
       siteGroundShadows(farLandsMesh);
       scene.add(farLandsMesh);

@@ -35,6 +35,23 @@ test('how deep a body is in a drawn thing, to the face; beside, under and over i
   assert.equal(deep(body({ y0: 1.4, y1: 2 })).max, 0, 'over it');
   assert.ok(deep(body({ ux: Math.SQRT1_2, uz: Math.SQRT1_2, x: 0.3, z: -0.4 })).max > 0, 'turned, its side is in it');
 });
+test('the faces it keeps from one picture to the next say the same as all of them asked anew', () => {
+  const w = world(); let n = 5; const rnd = () => (n = (n * 16807) % 2147483647) / 2147483647, things = [];
+  for (let i = 0; i < 60; i++) { const m = w.box(0.1 + rnd(), 0.1 + rnd() * 2, 0.1 + rnd(), rnd() * 14 - 2, rnd() * 2.5, rnd() * 6 - 3, undefined, 'thing ' + i); m.rotation.y = rnd() * 3; things.push(m); }
+  w.look(); w.run('var memo = lsMemo(), kept = lsInDrawn([], 0, memo), anew = lsInDrawn([], 0)');
+  let into = 0, rooms = 0, room = null;
+  for (let k = 0; k < 400; k++) {
+    // (it drives and turns, its load goes up; now and then a thing is moved, hidden, shown, taken away)
+    const x = k * 0.025, a = Math.sin(k / 40), at = (d, o) => ({ x: x + Math.cos(a) * d, z: Math.sin(a) * d, ux: Math.cos(a), uz: Math.sin(a), hl: 0.4, hw: 0.5, y0: 0.05, y1: 1.4, ...o });
+    if (k % 7 === 3) { const m = things[Math.floor(rnd() * 60)]; if (k % 3 === 0) m.visible = !m.visible; else m.position.x += 0.3; w.ctx.scene.updateMatrixWorld(true); }
+    if (k === 200) w.ctx.scene.remove(things[4]);
+    if (k % 30 === 0) w.look();
+    w.ctx._b = [at(0), at(0.8), at(1.4, { y0: 0.3 + k / 400, y1: 1.6 + k / 400, hw: 0.7 })];
+    const [p, q] = w.run('[kept(_b), lsInDrawn([], 0)(_b)]');
+    assert.equal(p.max, q.max, `picture ${k}`); if (q.max) into++; if (w.ctx.memo.room !== room) { room = w.ctx.memo.room; rooms++; }
+  }
+  assert.ok(into > 40 && into < 400, `${into} times in something`); assert.ok(rooms < 14, `${rooms} rooms looked up`);
+});
 test('a kerb stops it indoors and not outdoors', () => {
   const w = world(); w.box(0.4, 0.24, 4, 1, 0.12, 0); w.look(); w.ctx._b = body({ y0: 0.05 });
   assert.ok(w.run('lsInDrawn([], 0)(_b)').max > 0); w.run('indoors = false'); assert.equal(w.run('lsInDrawn([], 0)(_b)').max, 0);

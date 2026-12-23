@@ -44,6 +44,13 @@ describe('Follow view in the small rooms', { skip: !has && 'the bundle did not l
     assert.deepEqual([...r], [false, true, true, false]);
   });
 
+  it('and through his eyes the walls and the roof are on wherever he is inside (BUG-313)', () => {
+    const r = run(`(() => {
+      const mode0 = state.cameraMode, cam0 = camera; state.cameraMode = 'eyes'; const at = x => { camera = { position: { x, y: 1, z: 0 } }; return fcamLensInRoom(-3, 3, -2, 2, 4, false); };
+      const out = [at(-5), at(0)]; state.cameraMode = 'explore'; out.push(at(0)); state.cameraMode = mode0; camera = cam0; return out; })()`);
+    assert.deepEqual([...r], [false, true, false]);
+  });
+
   it('the picture is wider indoors, eased, and exactly as it was after', () => {
     const r = run(`(() => {
       const V = fcamView, cam0 = camera, on0 = fcamViewOn; fcamViewOn = () => true;

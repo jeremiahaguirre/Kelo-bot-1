@@ -355,13 +355,13 @@ button.ui-chip:hover { border-color: var(--hud-accent-line); color: var(--hud-te
 .hud-activity-card { padding: 10px 14px 11px; }
 .hud-activity-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; }
 .hud-activity-emoji { flex: none; font-size: var(--hud-fs-md); line-height: 1; }
-.hud-activity-title { flex: 1 1 auto; max-width: 100%; min-width: 0; font-size: var(--hud-fs-base); font-weight: var(--hud-fw-bold); color: var(--hud-text); line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.hud-activity-title { flex: 1 1 auto; max-width: calc(100% - 30px); min-width: 0; font-size: var(--hud-fs-base); font-weight: var(--hud-fw-bold); color: var(--hud-text); line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .hud-chip { display: inline-flex; align-items: center; gap: 5px; height: 28px; min-width: 0; padding: 0 10px; border-radius: var(--hud-r-pill); font-size: var(--hud-fs-xs); font-weight: var(--hud-fw-semibold); white-space: nowrap; background: rgb(var(--hud-n-400) / 0.12); color: var(--hud-text-2); }
 .hud-chip i { font-size: var(--hud-fs-sm); flex: none; }
-.hud-chip-place { margin-left: auto; max-width: min(100%, 12rem); }
+.hud-chip-place { margin-left: auto; max-width: 100%; }
 .hud-activity-speech { margin-top: 5px; font-size: var(--hud-fs-base); line-height: 1.45; color: var(--hud-text-2); overflow-wrap: anywhere; max-height: 2.9em; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; cursor: text; user-select: text; }
 .hud-activity-speech:focus-visible { outline: 2px solid var(--hud-accent); outline-offset: 2px; }
-@media (max-width: 639px) { .hud-chip-place { max-width: 8.5rem; } .hud-activity-speech { font-size: var(--hud-fs-base); } }
+@media (max-width: 639px) { .hud-activity-speech { font-size: var(--hud-fs-base); } }
 
 /* Through his eyes: a small note above the activity card that fades after a few seconds */
 #eyeCamHud { left: 50%; bottom: var(--explore-above-panel); transform: translateX(-50%); max-width: min(440px, calc(100% - 2 * var(--hud-gap))); padding: 5px 5px 5px 12px; border-radius: var(--hud-r-md); pointer-events: auto; transition: left var(--hud-dur-slow) var(--hud-ease); }
@@ -440,11 +440,19 @@ body.hud-kelo-away #exploreTouchColumn .explore-touch-where { display: flex; }
   :root { --hud-stick: 76px; }
   .hud-activity-card { padding: 7px 12px 8px; }
   .hud-activity-speech { max-height: 1.45em; margin-top: 3px; }
+  .hud-activity-title { -webkit-line-clamp: 1; }
 }
 /* Tablets: the controls have room beside the activity card, so they sit at the bottom edge */
 @media (pointer: coarse) and (min-width: 640px) {
   #exploreJoystick, #exploreTouchColumn { bottom: calc(var(--hud-gap) + var(--hud-sb)); }
   #exploreMinimapWrap, #btnShowMinimap { bottom: calc(var(--hud-gap) + var(--hud-sb) + var(--hud-stick) + 8px); }
+}
+
+/* A small phone held sideways: there is no room above the card, the stick lay over the Follow button. Beside the card there is */
+@media (pointer: coarse) and (orientation: landscape) and (min-width: 480px) and (max-width: 639px) {
+  #exploreJoystick, #exploreTouchColumn { bottom: calc(var(--hud-gap) + var(--hud-sb)); }
+  #exploreMinimapWrap, #btnShowMinimap { bottom: calc(var(--hud-gap) + var(--hud-sb) + var(--hud-stick) + 8px); }
+  #keloOverheadHUD { left: calc(2 * var(--hud-gap) + var(--hud-sl) + var(--hud-stick)); right: calc(2 * var(--hud-gap) + var(--hud-sr) + 94px); width: auto; max-width: none; transform: none; }
 }
 
 /* Toasts sit under the camera control and never cover the open menu */

@@ -18,3 +18,8 @@ test('a post before his hands fades while he works, and not while he only walks 
   assert.ok(faded({ isPracticing: true, isWalking: false }, 0.36).includes('post')); assert.ok(faded({ isPracticing: true, isWalking: false }, -0.28).includes('post')); assert.deepEqual(faded({ isPracticing: true, isWalking: false }, 0.9), []);
   assert.deepEqual(faded({ isPracticing: true, isWalking: true }), []); assert.deepEqual(faded({ isPracticing: false, isBusy: false, isWalking: false }), []);
 });
+test('the see-through copy of a material keeps its defines: its colours, and the soft light of the welding arc on it', () => {
+  const THREE = require('../node_modules/three'), i = src.indexOf('function fcamFadeCopy'), ctx = vm.createContext({ Object }), copy = vm.runInContext(src.slice(i, src.indexOf('\n}', i) + 2) + '; fcamFadeCopy', ctx);
+  const m = new THREE.MeshStandardMaterial(); m.defines = { ...m.defines, KELO_LINEAR_COLORS: '', KELO_ARC: 2 }; const c = copy(m);
+  assert.deepEqual({ ...c.defines }, { STANDARD: '', KELO_LINEAR_COLORS: '', KELO_ARC: 2 }); assert.notEqual(c.defines, m.defines); assert.ok(c.transparent && !m.transparent);
+});

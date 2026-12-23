@@ -1,8 +1,9 @@
 // In the page, for scripts/pop-check.cjs: every tenth of a second, which drawn things near him are there that were not there a moment ago, which are
 // gone, and which have jumped; and what comes into or goes out of his hands without having lain anywhere. Nothing is judged here, only logged.
+// (gather and depth, scripts/solid-page.js's: the walks round what is built and the soles in snow are planned with them)
 (() => {
   const NEAR = 19, EVERY = 3, U = 1.6;             // units (12 m), frames
-  const S = window.__solid = { step: '', real: null }, log = new Map(), box = new THREE.Box3(), c = new THREE.Vector3(), sz = new THREE.Vector3();
+  const { gather, depth, shapeOf, treeFor } = window.__solid || {}, S = window.__solid = { gather, depth, shapeOf, treeFor, step: '', real: null }, log = new Map(), box = new THREE.Box3(), c = new THREE.Vector3(), sz = new THREE.Vector3();
   let n = 0, prev = null, held = null, walked = 0, at = null, warm = 0;
   // (not things: weather, light, marks on the ground, labels, the ground itself, he himself)
   const skip = o => o === keloGroup || o.isLight || o.isCamera || o.isSprite || o.isPoints || o.isLine || (o.userData && (o.userData.isLabel || o.userData.noPop)) || (o === terrainGroundMesh) || /batch|snow|rain|foot|mark|dust|smoke|spark|steam|splash|shadow|sky|cloud|star|chunk|decal|glow|beam|label/i.test(o.name || '');
@@ -37,7 +38,20 @@
   }
   const same = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) < 0.35 && Math.abs(Math.max(a.w, a.h, a.d) / Math.max(b.w, b.h, b.d) - 1) < 0.35;
   const places = new Map();                          // object -> where it was (only what is near)
+  // His hands, every frame: how far the palm of each is from what it goes for (js/kelo-ik.js, once it is fully on it), and how far the nearer
+  // one is from the thing he carries (the boxes of its drawn parts, each in its own frame). Over 20 cm is logged, with the furthest and the frames
+  let goal = null; { const f = keloReachTargets; keloReachTargets = (...q) => (goal = f(...q)); }
+  const palm = h => h.localToWorld(new THREE.Vector3(0, -KELO_PALM, 0)), bx = new THREE.Box3(), q1 = new THREE.Vector3(), q2 = new THREE.Vector3(), HAND = 0.2 * U;
+  const toThing = (o, p) => { let best = 1e9; o.traverseVisible(m => { if (!m.isMesh || faint(m.material)) return; if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); bx.copy(m.geometry.boundingBox); q1.copy(p); m.worldToLocal(q1); bx.clampPoint(q1, q2); best = Math.min(best, m.localToWorld(q2).distanceTo(p)); }); return best; };
+  const far = (what, d) => { const cm = Math.round(d / U * 1000) / 10, P = keloGroup.position, k = 'hand|' + what + '|' + S.step + '|' + state.moodTitle, e = log.get(k) || { kind: 'hand', what, size: [0, 0, 0], m: 0, n: 0, step: S.step, title: state.moodTitle, first: +(performance.now() / 1000).toFixed(1), at: [], cm: 0, extra: '', inside: indoorTrip.active }; e.n++; if (cm > e.cm) { e.cm = cm; e.extra = cm + ' cm'; e.at = [P.x, P.y, P.z].map(v => +v.toFixed(1)); } log.set(k, e); };
+  function hands() {
+    const K = keloIK, H = carriedObject, g = goal; goal = null; if (!g && !H) return;
+    const l = palm(keloLeftHand), r = palm(keloRightHand); known['frames his hands were measured'] = (known['frames his hands were measured'] || 0) + 1;
+    if (g && !(K.reachWL < 0.98 && K.reachWR < 0.98)) { const L = g.both || g.l, R = g.both || g.r; if (L && K.reachWL > 0.98 && l.distanceTo(L) > HAND) far('left hand from its place', l.distanceTo(L)); if (R && K.reachWR > 0.98 && r.distanceTo(R) > HAND) far('right hand from its place', r.distanceTo(R)); }
+    if (H && under(H)) { H.updateWorldMatrix(true, true); const d = Math.min(toThing(H, l), toThing(H, r)); if (d < 1e8 && d > HAND) far('both hands from ' + name(H), d); }
+  }
   S.frame = () => {
+    hands();
     const P = keloGroup.position;
     if (at) walked += Math.min(1, Math.hypot(P.x - at.x, P.z - at.z)); at = { x: P.x, z: P.z };
     if (++n % EVERY) return;

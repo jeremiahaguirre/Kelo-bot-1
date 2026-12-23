@@ -6,7 +6,7 @@ const file = path.join(__dirname, 'solid-check.cjs'), src = fs.readFileSync(file
 if (!src.includes("'solid-page.js'")) throw new Error('solid-check.cjs has changed: no solid-page.js in it');
 const swap = (t, a, b) => { if (t.split(a).length !== 2) throw new Error('solid-check.cjs has changed: ' + a.slice(0, 60)); return t.replace(a, () => b); };
 // (one list of parts for both; what stands in what, solid-page-out.js, is not asked here)
-const text = swap(swap(swap(src, "path.join(__dirname, 'solid-page.js')", "path.join(__dirname, 'pop-page.js')"), "PARTS = { ...require('./solid-parts.cjs'),", "PARTS = Object.assign(require('./solid-parts.cjs'), {").replace("...require('./solid-parts-out.cjs') };", "...require('./solid-parts-out.cjs') });"), "path.join(__dirname, 'solid-page-out.js')", "require('os').devNull");
+const text = swap(swap(swap(swap(src, 'RD.UTC(2026, 11, 22, 17, 0)', 'RD.UTC(2026, 11, 22, 17, 0) + (window.__later || 0)'), "fs.readFileSync(path.join(__dirname, 'solid-page.js'), 'utf8')", "['solid-page.js', 'pop-page.js'].map(f => fs.readFileSync(path.join(__dirname, f), 'utf8')).join('\\n')"), "PARTS = { ...require('./solid-parts.cjs'),", "PARTS = Object.assign(require('./solid-parts.cjs'), {").replace("...require('./solid-parts-out.cjs') };", "...require('./solid-parts-out.cjs') });"), "path.join(__dirname, 'solid-page-out.js')", "require('os').devNull");
 // (the day, the dice and the clock are solid-check.cjs's own: the same run every time)
 const m = new Module(file, module); m.filename = file; m.paths = Module._nodeModulePaths(__dirname);
 m._compile(text, file);
@@ -14,6 +14,21 @@ const { run, CLOCK } = m.exports, PARTS = require('./solid-parts.cjs'), { serve 
 // More parts of its own: every machine's job a few at a time, and free will for ten game minutes with other dice each time
 const { job, KEYS } = { job: PARTS.jobs1.play, KEYS: ['sla', 'fdm', 'pcbmill', 'laser', 'garage', 'plasma', 'migtig', 'glassstudio', 'woodshop', 'woodturning', 'haasvs1', 'altmill', 'mjf', 'edm', 'polyjet', 'ded'] };
 KEYS.forEach(k => { PARTS['job-' + k] = { play: job, arg: { jobs: [k] }, extra: true }; });
+// back-<machine>: its job, then what runs by itself is done (its clock put forward) and he goes back for it, as often as it takes. re-<machine>: the
+// same with the page loaded anew in between, from the save, two hours later
+const forth = async ({ step, own, wait, arg }) => {
+  buildWorkshop3D(); state.placesNoticed = Object.assign(state.placesNoticed || {}, { workshop: Date.now(), plant: Date.now() }); wsCycleTick = () => {}; const w = workshopState();
+  const s = workshopSite(), o = siteToWorld(s, s.outside.x, s.outside.z, 0); if (arg.re) { state.botPos = { x: o.x, z: o.z }; state.targetPos = { ...state.botPos }; await wait(4000); }
+  for (let i = 0; i < 6 && w.cycles.length; i++) { const rec = w.cycles[0]; if (rec.alone) rec.startAt = Date.now() - rec.durMs - 1000; wsCycleLive.delete(rec.id);
+    await step('back ' + i + ' for ' + rec.key + ' ' + (rec.collect || rec.title), () => own(async () => { let r = false; for (let k = 0; k < 60 && r === false; k++) { r = await wsCollectCycle(rec); if (r === false) await wait(500); } return String(r) + ' ' + w.cycles.length + ' left'; }), 900000); if (w.cycles.includes(rec)) break; }
+  await step('made', async () => JSON.stringify([w.log.slice(0, 2).map(l => [l.key, l.ok, l.what]), carriedObject ? 'in his hands: ' + carriedObject.name : '']), 1000);
+};
+const both = (f, g) => ({ toString: () => 'async t => { await (' + f + ')(t); await (' + g + ')(t); }' });
+[...KEYS, 'sls', 'dmls', 'binder', 'ebm', 'lom', 'haasvs3', 'haasgm', 'pcbline'].forEach(k => {
+  PARTS['back-' + k] = { extra: true, game: 2400, play: both(job, forth), arg: { jobs: [k] } };
+  PARTS['re-' + k] = { extra: true, game: 2400, first: 'job-' + k, play: forth, arg: { jobs: [k], re: true } };
+  PARTS['job-' + k] = PARTS['job-' + k] || { play: job, arg: { jobs: [k] }, extra: true };
+});
 const live = async ({ step, wait }) => { for (let i = 0; i < 20; i++) await step('free will', () => wait(30000), 40000); };
 for (let i = 1; i <= 6; i++) PARTS['live' + i] = { play: live, arg: { freeWill: true }, seed: 100 + i * 17, max: 100, extra: true };
 // (what his card said meanwhile, for the log)
@@ -46,7 +61,9 @@ if (require.main === module) (async () => {
     const browser = await chromium.launch();
     while (todo.length) {
       const n = todo.shift(); let r;
-      try { r = await run(browser, base, n); } catch (e) { r = { name: n, fail: String(e.message || e).slice(0, 300), hits: [], errors: [], log: [] }; }
+      // (from the save of its first part: that one is played only for the save)
+      const keep = async (name, from) => { let store = null; const with_ = { newContext: async o => { const c = await browser.newContext(o); if (from) await c.addInitScript(s => { window.__later = 2 * 3600000; for (const k in s) localStorage.setItem(k, s[k]); }, from); const close = c.close.bind(c); c.close = async () => { store = await c.pages()[0].evaluate(() => { savePersistentBrainStateNow(); return { ...localStorage }; }).catch(() => null); return close(); }; return c; } }; const r = await run(with_, base, name); return { r, store }; };
+      try { r = PARTS[n].first ? (await keep(n, (await keep(PARTS[n].first)).store)).r : await run(browser, base, n); } catch (e) { r = { name: n, fail: String(e.message || e).slice(0, 300), hits: [], errors: [], log: [] }; }
       out.push(r);
       console.log(`${n}: ${r.hits.length} kinds, ${r.hits.reduce((a, h) => a + h.n, 0)} times; ${r.game} game s in ${r.real} s, ${r.walked} m walked; page errors ${r.errors.length} ${r.errors[0] || ''} ${r.fail || ''}`);
       if (process.env.LOG) r.log.forEach(l => console.log(`   ${l.s} s ${l.what}: ${l.end}`));

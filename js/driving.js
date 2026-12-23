@@ -467,6 +467,14 @@ if (typeof nextPathDirection === 'function') {
   const drvBaseDirection = nextPathDirection;
   nextPathDirection = function (...a) { drvAhead.may = true; try { return drvBaseDirection(...a); } finally { drvAhead.may = false; } };
 }
+// A leg that begins further on, on the ground, is planned as from there: by his own height, up on the rail bridge, the way under its span
+// over Pass Road was shut (js/railbridge.js judges by where he stood last)
+function drvFromLevel(from, ask) {
+      const high = typeof railBridgeBot !== 'undefined' ? railBridgeBot : null;
+      if (!high || Math.hypot(from.x - state.botPos.x, from.z - state.botPos.z) < 12 || drvChainOnBridge(from)) return ask();
+      railBridgeBot = { x: from.x, z: from.z, y: getAnalyticalGroundHeight(from.x, from.z) };
+      try { return ask(); } finally { railBridgeBot = high; }
+    }
 const DRV_NEAR_END = 9, DRV_SMALL = 4, DRV_SMALL_AIR = [0.3, 0.15], DRV_SMALL_MORE = 3;   // (MORE: points it may have more than the shortest line; at a tight place all shortcuts were refused, and it went from cell to cell)
 function* drvFindPathSteps(from, to) {
       const me = drvRiding();
@@ -483,7 +491,7 @@ function* drvFindPathSteps(from, to) {
       if (typeof vsLookAt === 'function') vsLookAt([from, to], 10);
       const seen = typeof vsNearGrid === 'function' ? vsNearGrid(vsHigh(me.v)) : null, keep = me.half + DRV_DRAWN_PAD;
       yield;
-      const listed = pathBlockedGrid(to, from);
+      const listed = drvFromLevel(from, () => pathBlockedGrid(to, from));
       yield;
       const base = drvListed(listed, seen), solid = drvDilate(base, drvSolidWiden(me));
       yield;
@@ -821,8 +829,8 @@ function drvChainRoute(from, to, me) {
       const onGrid = !off(from);
       // (from one of these roads out there to a place on the grid that none of them passes: along them to where they meet the grid, and on
       // from there by the grid's planner. Straight for it, the pickup left the bridge through its parapet, BUG-307)
-      // (and from the bridge itself to any place beside it, off the grid too)
-      const inward = !exit && ((!onGrid && !off(to)) || drvChainOnBridge(from));
+      // (and to a place off the grid no other way either: from the ramp's foot straight for the yard, the dump truck cut through the wall)
+      const inward = !exit && (!onGrid || drvChainOnBridge(from));
       if (!exit && !inward) return null;
       const N = g.nodes.length, S = N, T = N + 1, adj = g.adj.map(a => a.slice());
       adj.push([], []);
@@ -853,11 +861,7 @@ function drvChainRoute(from, to, me) {
       let out = [...head, ...pts];
       if (inward) {
         currentPathPartial = false;
-        // (planned as from the ground: by his height up on the bridge the way under its span over Pass Road is shut)
-        const gate = out[out.length - 1], high = typeof railBridgeBot !== 'undefined' ? railBridgeBot : null;
-        let tail = null;
-        if (high) railBridgeBot = { x: gate.x, z: gate.z, y: getAnalyticalGroundHeight(gate.x, gate.z) };
-        try { tail = off(to) ? drvEdgeRoute(gate, to, me) : drvGridRoute(gate, to); } finally { if (high) railBridgeBot = high; }
+        const gate = out[out.length - 1], tail = off(to) ? drvEdgeRoute(gate, to, me) : drvGridRoute(gate, to);
         if (!tail || currentPathPartial) { currentPathPartial = false; return null; }
         out.push(...tail);
       } else {

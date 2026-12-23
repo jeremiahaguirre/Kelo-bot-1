@@ -24,7 +24,9 @@ Tail to the raised ramp: 10.9 cm (worked out from the models, not measured live)
 - Shorter (js/planetrip.js, js/planehaul.js): planeWingTrack (a wing goes only as high as it must, all axes at the crane's real speeds), planeCraneSend (the hook travels while he works, his other hand on the remote), planeDeckRound (one climb for propeller, wheels, hook), one climb for a wing's straps and slings, the stool straight to the next wing, yard at 4.5 km/h (2.5 before), a third leg into the north yard (the planner made a loop of 90 s).
 - New: slings hang from the hook and go on and off by hand (they appeared and vanished before).
 - Cause of hands up to 0.98 m off and of him standing straight at the straps: state.currentLocKey was still his last place ('cyber'), js/scene.js then draws him at his computer. planeHaul sets 'custom' at each step. Probably also "feet off the floor" in picture 02 and "hook home" 0.40 m: NOT looked at again.
-- Seconds, game time (before -> now): @@
+- Seconds, game time (before -> now; before = #7's 5.9 minutes for wings on): wings off 285 -> 201, load wings 252 -> 151, pull out 53 -> 35, road 155 -> 66, back in 52 -> 33, unload 302 -> 143, wings on 354 -> 196, all else about 430 now. Sum of the pieces about 1,260 s = 21 minutes (33 before), added up from separate runs, not one run; the Workshop's yard-line (27 s) is taken from the north's.
+- Played after the pose cure, LA=1, in pieces, each to its end: road to the north; back-in, unload, line, ramp, tail (north); from the line to both wings on (planeHaul true); at the Workshop push-out to deck-tie. Hands 0.015 to 0.183 m. NOT played after it: wings off and the loading at the Workshop, the way home.
+- 57 of 57 in planehaul, planetrip, solid, rail-bridge*, guard-names (before the last two small edits to js/planehaul.js: the hook by hand, the propeller's side)
 - Rail bridge (bridge.cjs, LA=1, a pickup; ok = arrived, right level, nothing touched): Pass Road north and south ok here, on trial/eightythird it does not leave the start at all; Bridge Lane east and west ok on both, on the deck. "To the helipad" and back to (205, -170) fail on BOTH builds (left 117 and 174 u there, 115 and 176 here): pre-existing or a goal no road reaches, not looked at.
 
 ## Open
@@ -35,7 +37,7 @@ Tail to the raised ramp: 10.9 cm (worked out from the models, not measured live)
 5. The strip (STRIP=1; its places and moments must follow the new steps: hook on/off is in 'deck-tie' and 'deck-free'), 12 to 16 pictures in daylight.
 6. Real save and reload in three places, half-built and old saves, trailer by the Post Office, visitor's ask, planeParkAfterFlight going home, choice of hangar.
 7. Winter: hard dark line at the gravel's edge. Frame time at both hangars against the trial (Low, High), at most +3 %.
-8. Affected tests after this work: only planehaul, planetrip, solid, rail-bridge run (52 pass before the time work, 11 of the first two after). Then READY.
+8. The affected tests in full, then READY.
 
 ## Commands
 - export NODE_PATH=$(npm root -g); npm run build:site

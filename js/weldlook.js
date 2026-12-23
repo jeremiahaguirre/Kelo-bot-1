@@ -50,13 +50,19 @@ float keloArcLit( vec3 P ) {
 	return k;
 }
 #endif`;
+      // (worked out once for a point, before the lamps: written into their loop it stood in every surface's shader fifteen times over, once a lamp, and cost
+      // a tenth of the picture whether anything was welded or not)
       C.lights_fragment_begin = C.lights_fragment_begin.replace(at, at + `
 		#ifdef STANDARD
-		if ( keloArc[ 0 ].w > 0.0 && pointLight.decay > 2.0005 && directLight.visible && dot( geometryNormal, directLight.direction ) > 0.0 ) { directLight.color *= keloArcLit( vKeloWorld );
-			reflectedLight.directDiffuse += saturate( dot( geometryNormal, directLight.direction ) ) * directLight.color * material.specularColorBlended * ( metalnessFactor * ${WELD_ARC.scatter.toFixed(2)} * RECIPROCAL_PI ); }
-		#endif`);
+		if ( pointLight.decay > 2.0005 ) { directLight.color *= keloArcK; keloArcBack = directLight.color * saturate( dot( geometryNormal, directLight.direction ) ); }
+		#endif`).replace('IncidentLight directLight;', `IncidentLight directLight;
+#ifdef STANDARD
+	float keloArcK = 1.0; vec3 keloArcBack = vec3( 0.0 );
+	if ( keloArc[ 0 ].w > 0.0 && dot( geometryNormal, ( viewMatrix * vec4( keloArc[ 0 ].xyz - vKeloWorld, 0.0 ) ).xyz ) > -0.2 ) keloArcK = keloArcLit( vKeloWorld );
+#endif`);
       C.lights_fragment_end += `
 #ifdef STANDARD
+	reflectedLight.directDiffuse += keloArcBack * material.specularColorBlended * ( metalnessFactor * ${WELD_ARC.scatter.toFixed(2)} * RECIPROCAL_PI );
 	if ( keloArc[ 0 ].w > 0.0 && distance( vKeloWorld, keloArc[ 0 ].xyz ) < 3.0 ) { vec3 kS = reflectedLight.directSpecular; reflectedLight.directSpecular = kS / ( 1.0 + kS * ${(1 / WELD_ARC.specular).toFixed(2)} ); }
 #endif`;
       ['standard', 'physical'].forEach(k => { if (L[k]) L[k].uniforms.keloArc = { value: weldArcU }; });
@@ -247,8 +253,70 @@ function weldBeadFrame() {
       if (dirty) { b.solid.instanceMatrix.needsUpdate = b.tint.instanceMatrix.needsUpdate = b.bend.needsUpdate = b.heat.needsUpdate = true; if (b.solid.instanceColor) b.solid.instanceColor.needsUpdate = true; }
     }
 
+// --- What it all costs to draw ------------------------------------------------------------------------------------------------------
+// A shadow needs only an outline: each of his welding things casts one coarse shape (points nearer each other than the shadow map can tell
+// apart are one), drawn in the shadow pass alone, in place of all its rounded parts a second time. Joined by js/shadowbatch.js like any other still thing
+const WeldShadowLayers = typeof KeloChunkLayers === 'undefined' ? THREE.Layers : class extends KeloChunkLayers { constructor() { super(null, 1); this.nofog = true; } test(layers) { return chunkShadowPhase && super.test(layers); } };
+let weldShadowMat = null;
+function weldShadowMesh(geo) {
+      if (!weldShadowMat) { weldShadowMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }); weldShadowMat.name = 'weldShadow'; weldShadowMat.onBeforeCompile = () => {}; weldShadowMat.userData.keepLook = true; }   // (a hook of its own: never joined into a picture)
+      const m = new THREE.Mesh(geo, weldShadowMat); m.name = 'weldShadow'; m.castShadow = true; m.receiveShadow = false; m.raycast = () => {}; m.layers = new WeldShadowLayers(); m.userData.sharedGeometry = true; m.userData.eyeKeep = true; return m;
+    }
+// The index of a coarser shape over the same points: at(i, v) is point i, cell the size within which they are one
+function weldCoarse(n, at, idx, cell) {
+      const of = new Map(), rep = new Uint32Array(n), v = new THREE.Vector3(), out = [], seen = new Set();
+      for (let i = 0; i < n; i++) { at(i, v); const k = Math.round(v.x / cell) + ',' + Math.round(v.y / cell) + ',' + Math.round(v.z / cell); if (!of.has(k)) of.set(k, i); rep[i] = of.get(k); }
+      for (let t = 0; t + 2 < idx.length; t += 3) {
+        const a = rep[idx[t]], b = rep[idx[t + 1]], c = rep[idx[t + 2]]; if (a === b || b === c || a === c) continue;
+        const k = [a, b, c].sort((x, y) => x - y).join(); if (seen.has(k)) continue; seen.add(k); out.push(a, b, c);
+      }
+      return out;
+    }
+const weldShadowGeo = new Map();   // (once for each thing in the files, whatever number of copies there are)
+// node: a copy of a thing out of a file, just made; cell: metres. Its parts cast nothing themselves from then on
+function weldShadowOf(node, key, cell) {
+      const parts = []; node.updateWorldMatrix(true, true); node.traverse(o => { if (o.isMesh && o.castShadow) parts.push(o); }); if (!parts.length) return;
+      parts.forEach(o => { o.castShadow = false; o.userData.noShadow = true; });
+      let geo = weldShadowGeo.get(key);
+      if (!geo) {
+        const inv = new THREE.Matrix4().copy(node.matrixWorld).invert(), m = new THREE.Matrix4(), v = new THREE.Vector3(), P = [], I = [];
+        for (const o of parts) { const p = o.geometry.attributes.position, ix = o.geometry.index, base = P.length / 3, n = ix ? ix.count : p.count; m.multiplyMatrices(inv, o.matrixWorld); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(m); P.push(v.x, v.y, v.z); } for (let i = 0; i < n; i++) I.push(base + (ix ? ix.getX(i) : i)); }
+        const C = weldCoarse(P.length / 3, (i, q) => q.set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]), I, cell), own = new Map(), Q = [], idx = C.map(i => { let q = own.get(i); if (q === undefined) { own.set(i, q = Q.length / 3); Q.push(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); } return q; });
+        geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(Q), 3)); geo.setIndex(idx); weldShadowGeo.set(key, geo);
+      }
+      node.add(weldShadowMesh(geo));
+    }
+// Parts that differ only in plain colour, shine and metal are one draw: each looks its own up in a little palette (colour; roughness and metal)
+const weldPalette = { list: [], keys: new Map(), n: 32, map: null, rm: null, mat: null, geo: new Map() };
+function weldPaletteSpot(m) {
+      const L = weldPalette, k = [m.color.r, m.color.g, m.color.b, m.roughness, m.metalness].map(v => v.toFixed(4)).join(); let i = L.keys.get(k); if (i !== undefined) return i;
+      if (!L.map) {
+        const tex = () => { const t = new THREE.DataTexture(new Uint8Array(L.n * 4), L.n, 1); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; return t; }; L.map = tex(); L.rm = tex();
+        L.mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 1, map: L.map, roughnessMap: L.rm, metalnessMap: L.rm, side: THREE.DoubleSide }); L.mat.name = 'weld_palette'; Object.assign(L.mat.userData, { keepLook: true, keepMap: true, shared: true });
+      }
+      if (L.list.length >= L.n) return -1;
+      i = L.list.length; L.list.push(k); L.keys.set(k, i);
+      const lin = m.defines && 'KELO_LINEAR_COLORS' in m.defines, c = v => Math.round(255 * Math.max(0, Math.min(1, lin ? (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055) : v)));   // (a picture is read as sRGB, js/lighting.js)
+      L.map.image.data.set([c(m.color.r), c(m.color.g), c(m.color.b), 255], i * 4); L.rm.image.data.set([255, Math.round(m.roughness * 255), Math.round(m.metalness * 255), 255], i * 4); L.map.needsUpdate = L.rm.needsUpdate = true;
+      return i;
+    }
+const weldPlain = m => m && !/lens|lamp/.test(m.name) && !Array.isArray(m) && m.isMeshStandardMaterial && !m.isMeshPhysicalMaterial && !m.transparent && !m.map && !m.normalMap && !m.bumpMap && !m.roughnessMap && !m.vertexColors && !(m.emissive && m.emissive.getHex()) && m.onBeforeCompile === THREE.Material.prototype.onBeforeCompile;
+// The plain parts right under one node, all in its own place, as one
+function weldJoinPlain(node, key) {
+      const parts = node.children.filter(o => o.isMesh && !o.children.length && weldPlain(o.material) && o.position.lengthSq() < 1e-12 && Math.abs(o.quaternion.w) > 0.999999 && o.scale.x === 1 && o.scale.y === 1 && o.scale.z === 1); if (parts.length < 2) return null;
+      const at = parts.map(o => weldPaletteSpot(o.material)); if (at.some(i => i < 0)) return null;
+      let geo = weldPalette.geo.get(key);
+      if (!geo) {
+        const P = [], N = [], U = [], I = [];
+        parts.forEach((o, k) => { const g = o.geometry, p = g.attributes.position, n = g.attributes.normal, base = P.length / 3, c = g.index ? g.index.count : p.count; for (let i = 0; i < p.count; i++) { P.push(p.getX(i), p.getY(i), p.getZ(i)); N.push(n.getX(i), n.getY(i), n.getZ(i)); U.push((at[k] + 0.5) / weldPalette.n, 0.5); } for (let i = 0; i < c; i++) I.push(base + (g.index ? g.index.getX(i) : i)); });
+        geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N), 3)); geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(U), 2)); geo.setIndex(I); geo.userData.surfaceUV = 'palette'; weldPalette.geo.set(key, geo);
+      }
+      const j = parts[0].clone(false); j.geometry = geo; j.material = weldPalette.mat; j.castShadow = parts.some(o => o.castShadow); j.name = node.name + '_joined'; parts.forEach(o => node.remove(o)); node.add(j); return j;
+    }
+
 // --- His tools ------------------------------------------------------------------------------------------------------------------
 const WELD_TOOL = { mig: 'mig_gun', tig: 'tig_torch', stick: 'stick_holder' };
+const WELD_TOOL_SHADOW = { mig_gun: 0.012, tig_torch: 0.010, stick_holder: 0.012 };   // (how coarse, metres)
 const weldTool = { host: null, name: '', node: null, src: null, asked: false, drawn: new THREE.Matrix4() };
 const weldProcessNowOn = () => (weldLastPlan && WELD_TOOL[weldLastPlan.process] ? weldLastPlan.process : 'mig');
 function weldToolsLoad() {
@@ -271,6 +339,7 @@ function weldToolMake(name) {
       const g = new THREE.Group(), c = o.clone(true); c.scale.setScalar(WELD_U); g.add(c); g.name = name;
       c.traverse(q => { if (q.userData) delete q.userData.name; if (q.isMesh) { q.castShadow = q.receiveShadow = true; q.userData.sharedGeometry = true; q.material = weldToolMat(q.material); } });
       const mark = n => { const q = c.getObjectByName(name + '_' + n); if (!q) return null; q.updateWorldMatrix(true, false); return q; };
+      if (WELD_TOOL_SHADOW[name]) weldShadowOf(c, name, WELD_TOOL_SHADOW[name]);
       g.userData = { weldTool: name, tip: mark('tip'), axis: mark('axis'), back: mark('back') };
       if (g.userData.back) g.userData.back.name = 'back';
       return g;

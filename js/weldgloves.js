@@ -105,6 +105,8 @@ function weldGlovePart(m, s, W = WELD_GLOVE) {
       const mat = W.look ? workGloveMat(W, name) : thin ? weldMat(color, 0.42, 0, { side: THREE.DoubleSide }) : /welt/.test(name) || typeof surfaceMaterial !== 'function' ? weldMat(color, 0.8, 0, { side: THREE.DoubleSide }) : surfaceMaterial('leather', color, { side: THREE.DoubleSide });
       const mesh = new THREE.Mesh(geo, mat); mesh.name = name; mesh.castShadow = true; mesh.receiveShadow = true; mesh.userData.realModel = true;
       const half = new Float32Array(c * 2); for (let q = 0; q < c; q++) { const a = wgHalf(W.half, L[q * 3 + 1]); half[q * 2] = a[0]; half[q * 2 + 1] = a[1]; }
+      // (their shadow: a coarser skin over the same points, each finger by itself; the hem casts none of its own)
+      if (!thin && !W.look && typeof weldCoarse === 'function') { mesh.castShadow = false; mesh.userData.noShadow = true; if (name !== 'welt') { const low = new THREE.BufferGeometry(); low.setAttribute('position', geo.attributes.position); low.setIndex(weldCoarse(c, (i, v) => v.set(L[i * 3] + (fin[i] + 1) * 10, L[i * 3 + 1], L[i * 3 + 2]), idx, 0.02)); low.boundingSphere = geo.boundingSphere; mesh.add(weldShadowMesh(low)); } }
       return { mesh, tuck: name === 'hide', L, fin, F, half, same, idx, n: c, off, sewn };
     }
 // A glove whose fingers are pieces of their own, sewn in (the welding gloves): each goes whole with its finger, its round root turning in the

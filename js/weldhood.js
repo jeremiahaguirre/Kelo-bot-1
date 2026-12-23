@@ -27,7 +27,15 @@ function weldHoodPart(name, file = 'weld-hood') {
       if (!o) return null;
       const c = o.clone(true); c.position.set(0, 0, 0); c.scale.setScalar(WELD_U);
       c.traverse(q => { if (q.userData) delete q.userData.name; if (q.isMesh) { q.castShadow = !/gear|lens/.test(q.name) && !/gear/.test((q.parent || {}).name || ''); q.receiveShadow = true; q.userData.sharedGeometry = true; q.userData.realModel = true; q.material.userData.keepLook = true; } });   // (its own finish: by the word "lens" in the item's name js/materials.js made all of it glass, the one on his head too)
+      weldHoodCheap(c, name);
       return c;
+    }
+// The same thing in fewer draws: plain parts as one (js/weldlook.js weldJoinPlain), one coarse shadow each for what turns by itself
+const WELD_SHADOW_CELL = { weld_hood: 0.030, hood_hook: 0.012, weld_extractor: 0.030, bench_vise: 0.016, angle_grinder: 0.014, spray_can: 0.012 };
+function weldHoodCheap(c, name) {
+      const cell = WELD_SHADOW_CELL[name]; if (!cell || typeof weldJoinPlain !== 'function') return;
+      const all = []; c.traverse(o => { if (!o.isMesh) all.push(o); }); all.forEach(o => { if (o.children.length > 1) weldJoinPlain(o, name + '/' + o.name); });
+      weldShadowOf(name === 'weld_hood' && c.getObjectByName('hood_shell') || c, name, cell);
     }
 // then(part) now, or as soon as the file is there
 function weldHoodWhen(name, then, file = 'weld-hood') {

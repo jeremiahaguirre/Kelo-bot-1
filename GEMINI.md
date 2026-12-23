@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 10:08 UTC: trial/eightythird 0ecd5516: THE FARM CHECKS ARE PASSED (Solid LA and farm #7, a6c6880, js/farmmodels.js: the farm tools were drawn in up to 223 pieces, now joined, pictures alike): frame time against main at the farm -5 to -10 % (Low and High, both orders; the moved farm in one order -6 to -7 %). LA unlocked: plough job 499 s, harvest 897 s, the walk there and back twice, the grain truck past the plants and back, all done; two single frames of 3 and 4.5 cm. The 91 cm frame was his own drill counted as he climbs out, no collision; cure with BUG-308. Speed while driving (Performance #9, 6da97a4 + oil cure against main): Low +1.5 % (±0.8), High 1 of 4 runs +2.4 %.
+
 - 2026-12-23 10:05 UTC: trial/eightythird bd0f4710: one more for the welding (Workshop work #27): three's clone() drops a material's defines, so a table that Follow fades lost the soft arc light and flared white; js/followcam.js fcamFadeCopy keeps them (936 to 133 white pixels, the arc itself; seen live on High). A fade makes shader variants with these defines, cost not measured. A save of main in the middle of a weld loads and goes on to part 3 of 3, the end not seen yet. Clips are being made again.
 
 - 2026-12-23 10:03 UTC: trial/eightythird 47e3d2b0: BUG-318 CURED AND JOINED (Solid world #7, f254bb2f): over the rail bridge on foot 28 s west, 29 s east (main 34), both ramps, under the deck and the span, LA on and off, ramp walls solid, 0 touches (main 31 on one part alone); checker parts bridge1 to bridge4 and bridgeoff are new. Shoreline place (4.2, 11.5), dry. Full gates start on it now. Solid world #7 goes on with the lines a little worse than main.

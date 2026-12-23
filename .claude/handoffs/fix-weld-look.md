@@ -1,6 +1,6 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
 
-Branch fix/weld-look (Workshop work #26). trial/seventysixth c5a30f8d merged in. BUG-230, 237. No attribution lines, no PR.
+Branch fix/weld-look (Workshop work #26). trial/eightysecond 4544ec0d merged in. BUG-230, 237. No attribution lines, no PR.
 Done by #26 (2026-12-23)
 - The crumpled gloves were his wrists: aimed while the arms still hung at rest, both hands were folded back 112 and 157 degrees into their own cuffs. weldHandRound now goes by his forearm as drawn (weldForesDrawn): 0 and 28 degrees, live.
 - Gloves (welding-gloves.py, js/weldgloves.js wgSewn, wgHemOff): palm, three fingers (he has three) and thumb sewn from pieces of their own, a hem that keeps its thickness. The other glove pairs are one skin and bend as before.
@@ -10,6 +10,19 @@ Done by #26 (2026-12-23)
 - Round parts in js/scene.js buildCreationGroup and js/weldstudio.js. weld-bench.glb (tools/blender/workshop/weld_bench.py): vise, grinder, spray can. MIG gun's neck one smooth bend.
 - A part with a painted finish is bare steel on the stock and while welded (weldStockLook); after grinding he sprays it (weldPaintParts).
 - Hood on the biggest heads: WELD_HOOD.big, weldHoodBig; numbers from a search in the game.
+- Stick: the electrode leans along the seam (WELD_ARC.stick.lean): his glove was 12 cm inside the hood, now 3.6 cm clear.
+- The lead (weldLeadWay, weldLeadFloor, weldLeadEase): over the table, over its edge to a lowered hand, along the floor round him; one tube moved.
+Measured (one run each unless said)
+- Whole jobs, torch to pool at most: TIG 0.7, MIG 2.1, stick 7.2 cm (0.4 median, before its new lean). First-time set-up from the Storehouse up to the gloves going on (the run ends there): every step done, hands within 20 cm but the work clamp (28 cm, 15 frames; he takes a step now, not seen live).
+- Heavy piece on the pallet by the crane: finished, on its pallet; the forklift's part not awaited.
+- He in things (solid-check l10 / l16): main 45.6 / 44.8 s, before the lead's new way 5.0 / 4.7 s, now 1.8 s for l10.
+- Frame while welding against trial/seventysixth (which has none of this branch), in turns, software drawing: script +1.8 %, a drawn picture +5.5 % on Low; High measured before the last savings +5.3 %. Over the 3 % wanted; no graphics card measured.
+- Hood on big heads, hand to hood / into the head at most: Lightning Bot 15.4 / 9.6 cm, Dragon 18 / 10.9, Surfer 10.4 / 2.6, Dancer 10.7 / 4.2, Explorer 9.4 / 3.0.
+Open
+- An arc elsewhere than at the table (weldRig.loose): not seen with this code. Paint step: its numbers are measured (hand 6.3 cm), no picture of it looked at.
+- "held gap" 23 to 30 cm at "Fitting part 2" of the heavy job for about 50 frames; the trial without this branch has it too (69 frames).
+- The parked jib hook hangs at 1.4 u beside the hood's hook: he brushes it 0.6 s a job (Forklift #8).
+- Drawing cost, see above. Then fix/workshop-next (.claude/handoffs/fix-workshop-next.md), BUG-227 first.
 Tools
 - scripts/weld-look.cjs HOT=<port> and scripts/weld-hood.cjs HOT=<port> SKIN=<id>: the scene stays open, POST game code to try it, GET /<view> for a picture.
 - node scripts/weld-hood.cjs <out> 11 (PICS=0: numbers only); SEAM=1 node scripts/weld-look.cjs <out> tig|mig|stick 2.1 high eyes,explore,open,torch; JOB=1 TRACE=1 node scripts/weld-look.cjs <out> tig 13 fast. At most two browsers at once: three timed out.

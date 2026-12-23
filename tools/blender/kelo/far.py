@@ -36,6 +36,16 @@ def coarser(P, I, most, N, Q, bend=BEND, off=(0.08, 0.012, 0.012)):      # P: co
         q = [at[i] for i in c]
         for a, b in ((0, 1), (1, 2), (2, 0)): k = (min(q[a], q[b]), max(q[a], q[b])); rim[k] = rim.get(k, 0) + 1
     edge = {i for k, n in rim.items() if n == 1 for i in k}
+    border = {k: [] for k, n in rim.items() if n == 1}      # an open edge keeps its outline: each stretch of it with the corners left out along it, which stay within `most` of it
+    # (without this the hem of a sleeve crept inwards until a flat plate with a three-cornered hole closed it)
+    def bend_(u, v):      # the open edge u - v goes, and u's other open edge now runs on to v: (that other end, what lies along it), or None if the outline would change
+        W = [q for q in near(u) if q != v and (min(u, q), max(u, q)) in border]; k = (min(u, v), max(u, v))
+        if len(W) != 1 or k not in border or (min(v, W[0]), max(v, W[0])) in border: return None
+        w = W[0]; L = border[k] + border[(min(u, w), max(u, w))] + [u]; a, e = X[v], sub(X[w], X[v]); ee = dot(e, e)
+        for i in L:
+            d = sub(X[i], a); t = max(0, min(1, dot(d, e) / ee)) if ee else 0; q = (d[0] - e[0] * t, d[1] - e[1] * t, d[2] - e[2] * t)
+            if dot(q, q) > most * most: return None
+        return w, L
     age = [0] * len(X); heap = []
     def near(i): return {at[c] for t in on[i] for c in T[t]} - {i}
     def offer(u, v): d = sub(X[u], X[v]); heapq.heappush(heap, (dot(d, d), u, v, age[u], age[v]))      # (short edges first)
@@ -46,6 +56,8 @@ def coarser(P, I, most, N, Q, bend=BEND, off=(0.08, 0.012, 0.012)):      # P: co
         if a != age[u] or b != age[v] or not on[u]: continue
         both = [t for t in on[u] if any(at[c] == v for c in T[t])]
         if not both or len(both) > 2 or (u in edge and len(both) != 1) or len(near(u) & near(v)) != len(both): continue
+        turn = bend_(u, v) if u in edge else None
+        if u in edge and turn is None: continue
         to = {}
         for t in both: to.setdefault(next(c for c in T[t] if at[c] == u), next(c for c in T[t] if at[c] == v))
         rest = [t for t in on[u] if t not in both]; ok = bool(rest); tris = []
@@ -66,6 +78,7 @@ def coarser(P, I, most, N, Q, bend=BEND, off=(0.08, 0.012, 0.012)):      # P: co
             for c in T[t]: on[at[c]].discard(t)
             del T[t], left[t]
         for t, k, _ in tris: T[t] = k; left[t] = new[t]; on[v].add(t)
+        if turn: w = turn[0]; border.pop((min(u, v), max(u, v))); border.pop((min(u, w), max(u, w))); border[(min(v, w), max(v, w))] = turn[1]
         on[u] = set(); age[u] += 1; age[v] += 1
         for w in near(v): offer(v, w); offer(w, v)
     return [c for t in sorted(T) for c in T[t]]

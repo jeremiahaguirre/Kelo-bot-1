@@ -1,6 +1,6 @@
 # Taxi: the front of a taxi on two legs: bonnet and grille for a chest, a windscreen for a face, doors on his arms, a lit sign, wheels at his heels.
 import os, sys; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
-from skinlib import *
+from clothes import *
 X90 = RX(PI / 2); Z = 0.15
 # --- chest: a car's nose, rounder at the bonnet; wings (mudguards) that flare over the shoulders
 put('body', 'shell', [box(0.46, 0.5, 0.3, 0.06, 4, T(0, 0.27, 0))]); node('front', 'body'); put('front', 'shell', soft(box(0.42, 0.09, 0.2, 0.03, 1, T(0, 0.4, 0.09) @ RX(0.32)))); put('body', 'cover', lathe([(0, -0.15), (0.1, -0.145), (0.17, -0.1), (0.19, -0.03), (0.18, 0.04), (0, 0.06)], 30, 1.08, 0.8))
@@ -35,4 +35,4 @@ d = pair('door', 'body', (0.17, 0.3, -0.17)); out = [(0.0, -0.2), (0.3, -0.2), (
 put(d, 'shell', [fine(plate(out[::-1], 0.04, 0.012, 3), 0.1), tube([(x, y, 0) for x, y in top], 0.016, 8, 3)]); put(d, 'glass', plate([(0.01, 0.05), (0.03, 0.23), (0.085, 0.262), (0.255, 0.252), (0.31, 0.212), (0.375, 0.05)][::-1], 0.012, 0.002, 1)); put(d, 'amber', [box(0.375, 0.012, 0.05, 0.003, 1, T(0.195, 0.062, 0)), box(0.06, 0.018, 0.062, 0.006, 1, T(0.32, 0.02, 0)), cyl(0.02, 0.02, 0.3, 12, 0.003, T(0, -0.05, 0)), box(0.28, 0.02, 0.046, 0.004, 1, T(0.16, -0.17, 0))])
 put(d, 'chequer', [sticker(0.3, 0.06, T(0.185, -0.08, 0.02)), sticker(0.3, 0.06, T(0.185, -0.08, -0.02) @ RY(PI))], 'keep')
 put('body', 'cover', [cyl(0.03, 0.03, 0.05, 12, 0.004, T(s * 0.17, y, -0.165)) for s in (1, -1) for y in (0.15, 0.36)])
-save('kuber_vip')
+dress(lift=9, also=lambda slot, c: slot == 'shell' and c.z < -0.1 and c.y > 0.35 or slot in ('chequer', 'seam') and abs(c.x) > 0.2 or slot == 'amber' and abs(c.x) > 0.22); save('kuber_vip')

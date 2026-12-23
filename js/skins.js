@@ -1076,7 +1076,7 @@ const KELO_SKINS = [
           { kind: 'box', w: 0.092, h: 0.09, l: 0.17, toe: 0.04, sole: 0.016, lift: 0.052, toeH: 0.66, shaft: 0.13 },
           { ears: 'none', antenna: false, mouth: true, cheeks: true, face: { yc: 0.31, hy: 0.13, phi: 1.1 }, faceFrame: 'cream', eyes: { y: 0.33, phi: 0.33, r: 0.062, lift: 0.036, mouthDy: 0.1, cheekOut: 0.1, cheek: 0.8 }, belly: { yc: 0.22, w: 0.001, h: 0.001, hy: 0.001 }, pack: { w: 0.001, h: 0.001, d: 0.001 }, pelvisMat: 'cover' }),
         view: { yaw: 0.35, elev: 0.03 },
-        model: true, under: ['coneL', 'coneR', 'spoolL', 'spoolR', 'bar0', 'bar1', 'bar2'],
+        model: true, under: ['dress'],
         stuff() {
           const lit = c => skinGlow(c, 1), mirror = (c, r) => new THREE.MeshStandardMaterial({ color: c, metalness: 1, roughness: r, emissive: 0x7a5a90, emissiveIntensity: 0.34 });
           return { chrome: new THREE.MeshStandardMaterial({ color: 0xe8e4f4, metalness: 1, roughness: 0.14 }), satin: new THREE.MeshPhysicalMaterial({ color: 0x8a5ae6, roughness: 0.4, sheen: 1, sheenColor: new THREE.Color(0xffa8f0), side: THREE.DoubleSide }),
@@ -1100,7 +1100,7 @@ const KELO_SKINS = [
           { kind: 'box', w: 0.104, h: 0.1, l: 0.19, toe: 0.05, sole: 0.026, toeH: 0.62, mat: 'cream' },
           { ears: 'none', antenna: false, mouth: true, cheeks: false, face: { yc: 0.185, w: 0.44, h: 0.23 }, faceFrame: 'amber', eyes: { y: 0.2, x: 0.1, r: 0.058, mouthDy: 0.085 }, belly: { yc: 0.22, w: 0.001, h: 0.001, hy: 0.001 }, pack: { w: 0.001, h: 0.001, d: 0.001 }, pelvisMat: 'cover' }),
         view: { yaw: 0.45, elev: 0.05 },
-        model: true, wide: true, under: ['front'],
+        model: true, wide: true, under: ['front', 'dress'],
         stuff() {
           const lit = c => new THREE.MeshBasicMaterial({ color: c }), check = skinTexture('chequer', 128, 32, g => { for (let y = 0; y < 2; y++) for (let x = 0; x < 8; x++) { g.fillStyle = (x + y) % 2 ? '#111318' : '#f6f7f9'; g.fillRect(x * 16, y * 16, 16, 16); } });
           const plate = (t, bg, fg) => skinTexture('plate' + t + bg, 256, 96, g => { g.fillStyle = bg; g.fillRect(0, 0, 256, 96); g.strokeStyle = fg; g.lineWidth = 6; g.strokeRect(6, 6, 244, 84); g.fillStyle = fg; g.font = 'bold 66px Arial, Helvetica, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, 128, 52, 226); });

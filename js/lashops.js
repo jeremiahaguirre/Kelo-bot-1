@@ -943,8 +943,18 @@ function laTopMeshes(w) {
       const body = new THREE.Group(); body.name = 'la-top';
       const y0 = jacket ? -0.03 : 0.02, sx = T.sx || 1, sz = T.sz || 1;
       if (T.kind === 'box' || !T.profile) {
-        const h = (T.h || 0.62) * 0.92 - y0;
-        laBox(body, (T.w || 0.48) + 2 * off, h, (T.d || 0.4) + 2 * off, cloth, 0, y0 + h / 2, 0);
+        // a square chest: the cloth goes right over it, round at the edges as cloth is, with a hem, a neck and a jacket's front (a bare sharp box, shorter than his chest, let the Taxi's bonnet out at the top)
+        const H = (T.h || 0.62) + off + 0.012, W = (T.w || 0.48) + 2 * off, D = (T.d || 0.4) + 2 * off, h = H - y0, at = (m, x, y, z) => { m.position.set(x, y, z); m.castShadow = true; body.add(m); return m; };
+        // (rows up his sides, round over his shoulders and in to his neck; round the corners; a little fuller at the hem)
+        const pw = c => Math.sign(c) * Math.pow(Math.abs(c), 0.26), wrap = (grow, rows) => (u, v) => { const [d, y] = rows(v), t = u * Math.PI * 2; return [(W / 2 - d + grow) * pw(Math.sin(t)), y, (D / 2 - d + grow) * pw(Math.cos(t))]; };
+        at(new THREE.Mesh(keloGrid(56, 14, wrap(0, v => { const j = Math.round(v * 14), a = Math.max(0, j - 7) / 6 * Math.PI / 2; return j < 8 ? [-0.006 * (1 - j / 7), y0 + (H - 0.05 - y0) * j / 7] : j < 14 ? [0.05 * (1 - Math.cos(a)), H - 0.05 + 0.05 * Math.sin(a)] : [D / 2 - 0.09, H]; }), true), cloth), 0, 0, 0);
+        at(new THREE.Mesh(keloGrid(56, 5, wrap(0.006, v => [[0.02, y0 - 0.002], [0.004, y0 - 0.004], [-0.002, y0 + 0.004], [-0.002, y0 + 0.016], [0.004, y0 + 0.022], [0.02, y0 + 0.02]][Math.round(v * 5)]), true), rib), 0, 0, 0);
+        at(new THREE.Mesh(new THREE.TorusGeometry(0.105 + off, 0.012, 6, 24).rotateX(Math.PI / 2), rib), 0, H + 0.002, 0).scale.z = 0.95;
+        if (jacket) {
+          at(new THREE.Mesh(keloRoundedBox(0.055, h - 0.07, 0.012, 0.01, 0.003), rib), 0, y0 + h / 2 - 0.01, D / 2);
+          for (let k = 0; k < 5; k++) laCyl(body, 0.012, 0.012, 0.014, new THREE.MeshStandardMaterial({ color: 0xc69c4d, metalness: 0.8, roughness: 0.35 }), 0, y0 + 0.07 + k * (h - 0.15) / 4, D / 2 + 0.008, 10, { rx: Math.PI / 2, shadow: false });
+          [-1, 1].forEach(sd => laBox(body, 0.09, 0.05, 0.012, rib, sd * 0.075, H - 0.045, D / 2 + 0.004, { rz: sd * 0.5, shadow: false }));
+        }
       } else {
         const top = T.profile[T.profile.length - 1][1], yTop = Math.min(0.6, top - 0.05);
         const cut = y => Math.max(keloProfileR(T.profile, Math.max(0.02, y)), P && P.profile ? keloProfileR(P.profile, y) * (P.sx || 1) / sx : 0) + off;
